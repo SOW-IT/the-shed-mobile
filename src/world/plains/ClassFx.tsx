@@ -5,6 +5,7 @@ import { flatQuad } from "../Shapes";
 import { garden, plains as colours } from "../palette";
 import { ARROW_FLIGHT_MS, FIREBALL_BURST_MS, FIREBALL_FLIGHT_MS, ZONE_FADE_MS, zoneLasts } from "./fieldEffects";
 import { GroundRing, Streak } from "./fxParts";
+import { ArrowStormFx, FallingStarFx } from "./ArcherFx";
 import { GuardianLightFx, NovaBurstFx, SanctuaryFx, WormholeFx } from "./MageFx";
 import type { WeaponLook } from "./gearLook";
 import { TILT, type PlainsCamera } from "./plainsCamera";
@@ -41,18 +42,25 @@ const groundUnder = (cam: PlainsCamera, to: Spot, rise: number) => {
   return { x: foot.x, y: foot.y - rise };
 };
 
-export const ArrowShot = ({ cam, start, to, rise, age }: { cam: PlainsCamera; start: { x: number; y: number }; to: Spot; rise: number; age: number }) => {
+/** How much longer and thicker a Piercing Arrow is drawn than an arrow. */
+const HEAVY_ARROW = 2.2;
+
+/** An arrow in flight. `heavy`: a Piercing Arrow, bigger and brighter, with a wake of light along the line it flew. */
+export const ArrowShot = ({ cam, start, to, rise, age, heavy = false }: { cam: PlainsCamera; start: { x: number; y: number }; to: Spot; rise: number; age: number; heavy?: boolean }) => {
   const fade = Math.max(0, 1 - Math.max(0, age - ARROW_FLIGHT_MS) / (SHOT_MS - ARROW_FLIGHT_MS));
   const end = groundUnder(cam, to, rise);
   const flown = Math.min(1, age / ARROW_FLIGHT_MS);
   const length = Math.hypot(end.x - start.x, end.y - start.y) || 1;
-  const back = Math.max(0, flown - (ARROW_TAIL * cam.k) / length);
+  const big = heavy ? HEAVY_ARROW : 1;
+  const back = Math.max(0, flown - (ARROW_TAIL * big * cam.k) / length);
   const head = { x: start.x + (end.x - start.x) * flown, y: start.y + (end.y - start.y) * flown };
   const tail = { x: start.x + (end.x - start.x) * back, y: start.y + (end.y - start.y) * back };
   return (
-    <View pointerEvents="none" style={StyleSheet.absoluteFill} testID="plains-shot-arrow">
-      <Streak a={tail} b={head} thick={Math.max(3, 0.12 * cam.k)} colour={colours.arrowGlow} opacity={0.6 * fade} />
-      <Streak a={tail} b={head} thick={Math.max(1.5, 0.05 * cam.k)} colour={colours.arrowShaft} opacity={fade} />
+    <View pointerEvents="none" style={StyleSheet.absoluteFill} testID={heavy ? "plains-shot-piercing" : "plains-shot-arrow"}>
+      {heavy ? <Streak a={start} b={head} thick={Math.max(4, 0.16 * cam.k)} colour={colours.arrowGlow} opacity={0.5 * fade} /> : null}
+      {heavy ? <Streak a={start} b={head} thick={Math.max(1.5, 0.045 * cam.k)} colour={colours.starCore} opacity={0.85 * fade} /> : null}
+      <Streak a={tail} b={head} thick={Math.max(3, 0.12 * cam.k) * big} colour={colours.arrowGlow} opacity={(heavy ? 0.8 : 0.6) * fade} />
+      <Streak a={tail} b={head} thick={Math.max(1.5, 0.05 * cam.k) * (heavy ? 1.7 : 1)} colour={colours.arrowShaft} opacity={fade} />
     </View>
   );
 };
@@ -248,6 +256,8 @@ export const ZoneFx = ({ cam, skill, at, heading, size, lasts, age }: { cam: Pla
   if (skill === "novastep") return <NovaBurstFx cam={cam} at={at} size={size} lasts={lasts} age={age} />;
   if (skill === "sanctuary") return <SanctuaryFx cam={cam} at={at} size={size} lasts={lasts} age={age} />;
   if (skill === "guardianlight") return <GuardianLightFx cam={cam} at={at} size={size} lasts={lasts} age={age} />;
+  if (skill === "arrowstorm") return <ArrowStormFx cam={cam} at={at} size={size} lasts={lasts} age={age} />;
+  if (skill === "fallingstar") return <FallingStarFx cam={cam} at={at} size={size} lasts={lasts} age={age} />;
   if (skill === "cleave")
     return (
       <>

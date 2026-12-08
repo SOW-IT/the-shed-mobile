@@ -70,12 +70,11 @@ const holdAndLetGo = (field: Field, skill: JobSkillId, spot?: { x: number; z: nu
 };
 
 describe("which skills are the Mage's upgrades", () => {
-  test("every Mage skill opens a pair, and nobody else's does yet", () => {
+  test("every Mage skill opens a pair (the Archer's: plainsArcherUpgrades.test.ts); the Rogue's and the Warrior's don't yet", () => {
     expect(upgradesOf("twinclaw")).toEqual(["tripleclaw", "fireball"]);
     expect(upgradesOf("blink")).toEqual(["warp", "novastep"]);
     expect(upgradesOf("groupheal")).toEqual(["sanctuary", "guardianlight"]);
-    const mages = skillsOfJob("mage");
-    for (const id of JOB_SKILL_IDS.filter((skill) => !mages.includes(skill))) expect(upgradesOf(id)).toEqual([]);
+    for (const id of [...skillsOfJob("rogue"), ...skillsOfJob("warrior")]) expect(upgradesOf(id)).toEqual([]);
     expect(skillsOfJob("mage")).toEqual(["twinclaw", "blink", "groupheal"]);
   });
 
@@ -87,7 +86,7 @@ describe("which skills are the Mage's upgrades", () => {
   });
 
   test("they came in a second round: a phone on the first build with upgrades knows them by the skill they come from", () => {
-    expect(UPGRADE_SET).toBe(2);
+    expect(UPGRADE_SET).toBeGreaterThanOrEqual(2);
     for (const id of ["warp", "novastep"] as const) {
       expect(knownBefore(id)).toBe("blink");
       expect(knownBefore(id, 1)).toBe("blink");

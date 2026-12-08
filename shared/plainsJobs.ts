@@ -79,13 +79,19 @@ type JobSkillRow = {
   set?: number;
   /** What monsters around the target take (Fireball): less than the target, and it grows each rank. */
   splash?: Scale;
-  /** How many times it lands, for a skill that pulses: Warp's wormhole and Sanctuary's circle. */
+  /** How many times it lands, for a skill that pulses: Warp's wormhole, Sanctuary's circle, Falling Star's one arrow, and the most volleys of an Arrow Storm. */
   pulses?: number;
   /** How far a pulse drags a monster toward its middle (Warp), in units. */
   pull?: number;
   /** What it soaks up on each fighter it covers (Guardian Light), in HP, and for how long. */
   shield?: Scale;
   shieldMs?: number;
+  /** How long its target can't move (Pinning Shot), in ms. */
+  pinMs?: Scale;
+  /** How many monsters one cast can hit, one arrow each (Scatter Shot). */
+  fan?: number;
+  /** How long after the cast it lands (Falling Star), in ms. */
+  landsMs?: number;
   heal?: Scale;
   radius?: Scale;
   reach?: Scale;
@@ -117,6 +123,13 @@ export const JOB_SKILL_TABLE = {
   guardianlight: { job: "mage", name: "Guardian Light", blurb: "Heal you, and everyone else around you twice as much, at once, and put a shield on everyone it reaches.", from: "groupheal", set: 2, charge: false, cooldownMs: [10500, 0], lastsMs: 300, heal: [56, 4], radius: [3.4, 0], shield: [20, 3.3333], shieldMs: 5000 },
   blink: { job: "mage", name: "Blink", blurb: "Vanish and reappear a short way off, the way the stick points or you face.", charge: false, cooldownMs: [8000, -300], lastsMs: 50, distance: [3.5, 0.15], moveMs: 50 },
   groupheal: { job: "mage", name: "Group Heal", blurb: "Hold to grow a healing circle, let go to heal you, and everyone else inside it twice as much.", charge: true, cooldownMs: [15000, -500], lastsMs: 300, heal: [25, 3], radius: [2.5, 0.1], fullMs: 1500, minHoldMs: 300, smallest: 1.2, weakest: 0.4 },
+  // The Archer's upgrades, the third round. Triple Shot's cooldown is Triple Claw's: 6 s at rank 1 and 0.1 s less each rank. The rest keep their skill's rank-10 cooldown: 4200 shows 5.46 s, 5300 6.89 s, 9500 12.35 s.
+  tripleshot: { job: "archer", name: "Triple Shot", blurb: "Three arrows in quick succession at your locked or closest monster in reach, or straight ahead when none is.", from: "doubleshot", set: 3, charge: false, cooldownMs: [4615.4, -76.92], lastsMs: 850, hitsAtMs: [250, 450, 650], damage: [1.1, 0.042222], reach: [JOB_BASICS.archer.reach, 0], knockback: 0.1, stunMs: RANGED_STUN_MS },
+  piercingarrow: { job: "archer", name: "Piercing Arrow", blurb: "One heavy arrow at your locked or closest monster in reach, or straight ahead when none is. It flies on through every monster in its line, and those behind the first take a smaller hit.", from: "doubleshot", set: 3, charge: false, cooldownMs: [4200, 0], lastsMs: 700, hitsAtMs: [450], damage: [2.8, 0.11111], splash: [1.1, 0.15556], reach: [JOB_BASICS.archer.reach, 0], knockback: 0.3, stunMs: RANGED_STUN_MS },
+  pinningshot: { job: "archer", name: "Pinning Shot", blurb: "Roll backwards while loosing an arrow that pins its target to the spot. A pinned monster can't move, but still hurts whoever is beside it. A boss takes the hit and is never pinned.", from: "rollshot", set: 3, charge: false, cooldownMs: [5300, 0], lastsMs: 500, hitsAtMs: [200], damage: [1.4, 0.077778], pinMs: [1500, 166.6667], reach: [JOB_BASICS.archer.reach, 0], distance: [2.5, 0], moveMs: 500, knockback: 0.15, stunMs: RANGED_STUN_MS },
+  scattershot: { job: "archer", name: "Scatter Shot", blurb: "Roll backwards while loosing a fan of three arrows, one each at up to three monsters in front of you.", from: "rollshot", set: 3, charge: false, cooldownMs: [5300, 0], lastsMs: 500, hitsAtMs: [200], damage: [1.3, 0.066667], fan: 3, reach: [JOB_BASICS.archer.reach, 0], distance: [2.5, 0], moveMs: 500, knockback: 0.15, stunMs: RANGED_STUN_MS },
+  arrowstorm: { job: "archer", name: "Arrow Storm", blurb: "Hold to aim a wider volley, let go to rain arrows on the spot: the longer the hold, the longer the storm.", from: "arrowrain", set: 3, charge: true, cooldownMs: [9500, 0], lastsMs: 300, damage: [0.45, 0.022222], radius: [2.4, 0.066667], reach: [JOB_BASICS.archer.reach, 0], fullMs: 1500, minHoldMs: 300, pulses: 8, knockback: 0.1, stunMs: RAIN_STUN_MS },
+  fallingstar: { job: "archer", name: "Falling Star", blurb: "Hold and aim, let go to call one great arrow down on the spot. It lands a moment later, on a mark everyone can see, and hits every monster there.", from: "arrowrain", set: 3, charge: true, cooldownMs: [9500, 0], lastsMs: 300, damage: [4, 0.222222], radius: [1.6, 0.044444], reach: [JOB_BASICS.archer.reach, 0], fullMs: 300, minHoldMs: 300, pulses: 1, landsMs: 800, knockback: 0.6, stunMs: RANGED_STUN_MS },
   doubleshot: { job: "archer", name: "Double Shot", blurb: "Two arrows in quick succession at your locked or closest monster in reach, or straight ahead when none is.", charge: false, cooldownMs: [6000, -200], lastsMs: 650, hitsAtMs: [250, 450], damage: [1.3, 0.005], reach: [JOB_BASICS.archer.reach, 0], knockback: 0.1, stunMs: RANGED_STUN_MS },
   rollshot: { job: "archer", name: "Roll Shot", blurb: "Roll backwards out of trouble while loosing an arrow at your target, or straight ahead.", charge: false, cooldownMs: [8000, -300], lastsMs: 500, hitsAtMs: [200], damage: [0.9, 0.03], reach: [JOB_BASICS.archer.reach, 0], distance: [2.5, 0], moveMs: 500, knockback: 0.15, stunMs: RANGED_STUN_MS },
   arrowrain: { job: "archer", name: "Arrow Rain", blurb: "Hold to aim a volley, let go to rain arrows on the spot: the longer the hold, the longer the rain.", charge: true, cooldownMs: [14000, -500], lastsMs: 300, damage: [0.4, 0.015], radius: [1.6, 0.05], reach: [JOB_BASICS.archer.reach, 0], fullMs: 1500, minHoldMs: 300, knockback: 0.1, stunMs: RAIN_STUN_MS },
@@ -140,11 +153,19 @@ export const upgradeFrom = (id: JobSkillId): JobSkillId | undefined => {
 };
 const isUpgrade = (id: JobSkillId) => upgradeFrom(id) !== undefined;
 /** The latest round of upgrades this build knows: what a phone says in its hello (`upgradeSet`). */
-export const UPGRADE_SET = 2;
+export const UPGRADE_SET = 3;
 const upgradeSetOf = (id: JobSkillId) => jobSkillRow(id).set ?? 1;
 /** Blink and its upgrades: you vanish and are at once where it lands. */
 const BLINKS: readonly CastSkill[] = ["blink", "warp", "novastep"];
 export const isBlinkSkill = (skill: CastSkill) => BLINKS.includes(skill);
+/** Roll Shot and its upgrades: you roll backwards as the arrow leaves. */
+const ROLLS: readonly CastSkill[] = ["rollshot", "pinningshot", "scattershot"];
+export const isRollSkill = (skill: CastSkill) => ROLLS.includes(skill);
+/** Arrow Rain and Arrow Storm: volleys on a spot, more of them the longer the hold. */
+export type RainSkill = "arrowrain" | "arrowstorm";
+export const isRainSkill = (skill: CastSkill): skill is RainSkill => skill === "arrowrain" || skill === "arrowstorm";
+/** One loose that can land on several monsters at once (Piercing Arrow, Scatter Shot): every hit of it is the same moment's. */
+export const loosesOnce = (skill: CastSkill) => skill === "piercingarrow" || skill === "scattershot";
 /** A job's three class skills, without their upgrades. */
 export const skillsOfJob = (job: Job) => JOB_SKILL_IDS.filter((id) => JOB_SKILL_TABLE[id].job === job && !isUpgrade(id));
 /** The two upgrades a class skill opens at its top rank; none for a skill that has no pair yet. */
@@ -197,10 +218,18 @@ const RAIN_EVERY_MS = 400;
 const RAIN_LEAST_TICKS = 2;
 const RAIN_MORE_TICKS = 4;
 
-export const rainVolley = (rank: number, heldMs: number) => {
-  const ticks = RAIN_LEAST_TICKS + Math.round(chargeGrowth("arrowrain", heldMs) * RAIN_MORE_TICKS);
-  return { ticks, radius: jobRadius("arrowrain", rank), share: jobDamageShare("arrowrain", rank), firstMs: RAIN_FIRST_MS, everyMs: RAIN_EVERY_MS, lastsMs: RAIN_FIRST_MS + (ticks - 1) * RAIN_EVERY_MS };
+/** The volleys of an Arrow Rain, or of the Arrow Storm that comes from it (`id`): two at the shortest hold, up to six, or a storm's eight, at the longest. */
+export const rainVolley = (rank: number, heldMs: number, id: RainSkill = "arrowrain") => {
+  const more = id === "arrowstorm" ? JOB_SKILL_TABLE.arrowstorm.pulses - RAIN_LEAST_TICKS : RAIN_MORE_TICKS;
+  const ticks = RAIN_LEAST_TICKS + Math.round(chargeGrowth(id, heldMs) * more);
+  return { ticks, radius: jobRadius(id, rank), share: jobDamageShare(id, rank), firstMs: RAIN_FIRST_MS, everyMs: RAIN_EVERY_MS, lastsMs: RAIN_FIRST_MS + (ticks - 1) * RAIN_EVERY_MS };
 };
+
+/** Falling Star: one great arrow on the spot, `landsMs` after the Archer lets go. */
+export const fallingStar = (rank: number) => ({ radius: jobRadius("fallingstar", rank), share: jobDamageShare("fallingstar", rank), landsMs: JOB_SKILL_TABLE.fallingstar.landsMs });
+
+/** How long a Pinning Shot holds its target, in ms. */
+export const pinMsOf = (rank: number) => Math.round(atRank(JOB_SKILL_TABLE.pinningshot.pinMs, rank));
 
 /** Warp's wormhole: Arrow Rain's pulses on the spot you left, each one dragging what it hits toward the middle. */
 export const wormhole = (rank: number) => {
@@ -245,7 +274,7 @@ export const hitStunOf = (job: Job | undefined, skill: CastSkill | undefined) =>
 };
 
 const hitsOnOne = (id: JobSkillId, rank: number) => {
-  if (id === "arrowrain") return rainVolley(rank, Infinity).ticks;
+  if (isRainSkill(id)) return rainVolley(rank, Infinity, id).ticks;
   const pulses = jobSkillRow(id).pulses;
   if (pulses !== undefined) return pulses;
   const lunge = id === "twinstab" || id === "rush" ? 1 : 0;
@@ -486,7 +515,15 @@ export const jobSkillNumbers = (id: JobSkillId, rank: number) => {
   if (id === "ironwall") return `${percent(ironWallOf(rank).cut)} less damage for ${ironWallOf(rank).ms / 1000} s, ${cooldown}`;
   const reach = id === "cleave" || !jobSkillRow(id).reach ? "" : `, ${jobReach(id, rank)} units away`;
   if (id === "twinclaw" || id === "doubleshot" || id === "twinstab") return `2 x ${percent(jobDamageShare(id, rank))} damage${reach}, ${cooldown}`;
-  if (id === "tripleclaw") return `3 x ${percent(jobDamageShare(id, rank))} damage${reach}, ${cooldown}`;
+  if (id === "piercingarrow") return `${percent(jobDamageShare(id, rank))} damage, ${percent(jobSplashShare(id, rank))} to those behind it in a line ${jobReach(id, rank)} units long, ${cooldown}`;
+  if (id === "pinningshot") return `${percent(jobDamageShare(id, rank))} damage${reach}, pinned ${Math.round(pinMsOf(rank) / 10) / 100} s, ${cooldown}`;
+  if (id === "scattershot") return `${percent(jobDamageShare(id, rank))} damage each to up to ${JOB_SKILL_TABLE.scattershot.fan} monsters${reach}, ${cooldown}`;
+  if (id === "arrowstorm") return `${percent(jobDamageShare(id, rank))} damage a volley, up to ${rainVolley(rank, Infinity, id).ticks}, in ${jobRadius(id, rank).toFixed(1)} units${reach}, ${cooldown}`;
+  if (id === "fallingstar") {
+    const star = fallingStar(rank);
+    return `${percent(star.share)} damage in ${star.radius.toFixed(1)} units${reach}, lands after ${star.landsMs / 1000} s, ${cooldown}`;
+  }
+  if (id === "tripleclaw" || id === "tripleshot") return `3 x ${percent(jobDamageShare(id, rank))} damage${reach}, ${cooldown}`;
   if (id === "fireball") return `${percent(jobDamageShare(id, rank))} damage, ${percent(jobSplashShare(id, rank))} to others within ${jobRadius(id, rank).toFixed(1)} units${reach}, ${cooldown}`;
   if (id === "arrowrain") return `${percent(jobDamageShare(id, rank))} damage a volley, up to ${rainVolley(rank, Infinity).ticks}${reach}, ${cooldown}`;
   if (id === "cleave") return `Up to ${percent(cleaveArea(rank, Infinity).share)} damage, ${cooldown}`;

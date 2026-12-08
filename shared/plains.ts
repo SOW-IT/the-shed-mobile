@@ -9,6 +9,7 @@ import {
   critChanceOf,
   critMultiplierOf,
   dodgeSafeMs,
+  fallingStar,
   guardianLight,
   healCircle,
   hitStunOf,
@@ -17,6 +18,8 @@ import {
   isBlinkSkill,
   isChargeSkill,
   isJobSkillId,
+  isRainSkill,
+  isRollSkill,
   JOB_BASICS,
   JOB_IDS,
   jobCooldownOf,
@@ -27,6 +30,7 @@ import {
   jobSafeMs,
   jobSkillRow,
   legacyGrowthHold,
+  pinMsOf,
   rainVolley,
   sanctuaryCircle,
   wormhole,
@@ -928,7 +932,11 @@ export type Monster = {
   aloftSince?: number | null;
   lowUntil?: number;
   trampled?: string[];
+  /** Until when a Pinning Shot holds it where it is: it can't walk, chase, be knocked back or start a move, but still hurts whoever touches it. */
+  pinnedUntil?: number;
 };
+
+export const pinned = (m: Pick<Monster, "pinnedUntil">, now: number) => m.pinnedUntil !== undefined && now < m.pinnedUntil;
 
 export const outOfReach = (m: Pick<Monster, "aloftSince">, at: number) => m.aloftSince !== undefined && m.aloftSince !== null && at >= m.aloftSince;
 
@@ -1086,12 +1094,12 @@ export const jobSkillRoll = (fighter: Pick<Fighter, "id" | "level"> & Armed, mon
   weaponHit(fighter, monster, `${skill}:${hit}`, skill === "arrowrain" ? rainVolley(level, 0).share : jobDamageShare(skill, level)).damage;
 
 export const castLasts = (skill: CastSkill) => (isUltimateId(skill) ? ULTIMATES[skill].castMs : isJobSkillId(skill) ? jobSkillRow(skill).lastsMs : skill === "heavy" ? HEAVY_MS : skill === "dash" ? DASH_MS : PIERCE_MS);
-/** Skills aimed at one monster in reach, by the lock or the closest: the claws, the Fireball and the Archer's shots. */
-const AIMED_SHOTS: readonly CastSkill[] = ["twinclaw", "tripleclaw", "fireball", "doubleshot", "rollshot"];
+/** Skills aimed at one monster in reach, by the lock or the closest: the claws, the Fireball, and the Archer's shots and their upgrades. */
+const AIMED_SHOTS: readonly CastSkill[] = ["twinclaw", "tripleclaw", "fireball", "doubleshot", "tripleshot", "piercingarrow", "rollshot", "pinningshot", "scattershot"];
 /** The Mage's aimed skills: with no monster in reach there is nothing to cast at. */
 const NEEDS_TARGET: readonly CastSkill[] = ["twinclaw", "tripleclaw", "fireball"];
 export const needsTarget = (skill: CastSkill) => NEEDS_TARGET.includes(skill);
-export const castRoots = (skill: CastSkill) => skill === "heavy" || NEEDS_TARGET.includes(skill) || skill === "doubleshot" || skill === "cleave" || skill === "galearrow";
+export const castRoots = (skill: CastSkill) => skill === "heavy" || NEEDS_TARGET.includes(skill) || skill === "doubleshot" || skill === "tripleshot" || skill === "piercingarrow" || skill === "cleave" || skill === "galearrow";
 const castHoldsFacing = (skill: CastSkill) => skill === "heavy" || skill === "pierce" || skill === "galearrow" || (isJobSkillId(skill) && !isBlinkSkill(skill) && skill !== "dodge" && skill !== "ironwall");
 const ultimateKnockback = (skill: UltimateId) => (skill === "galearrow" ? GALE.knockback : skill === "arcanebeam" ? BEAM.knockback : HIT_KNOCKBACK);
 export const castKnockback = (skill: CastSkill) => (isUltimateId(skill) ? ultimateKnockback(skill) : isJobSkillId(skill) ? (jobSkillRow(skill).knockback ?? HIT_KNOCKBACK) : skill === "pierce" ? PIERCE_KNOCKBACK : HEAVY_KNOCKBACK);
@@ -1168,6 +1176,11 @@ const rangedTarget = <M extends Targetable>(now: number, from: Spot & { lockedOn
 };
 
 const LINE_WIDTH = 0.45;
+/** How far either side of its line a Piercing Arrow reaches a monster. */
+const PIERCING_WIDTH = 0.6;
+/** Scatter Shot's fan: how far either side of straight ahead it finds a monster, and how far apart its arrows fly when they have none. */
+const SCATTER_HALF = Math.PI / 4;
+const SCATTER_SPREAD = 0.35;
 
 const lineTarget = <M extends Targetable>(now: number, from: Spot, heading: number, monsters: readonly M[], reach: number): M | null => {
   const dir = facing(heading);
@@ -1183,6 +1196,34 @@ const lineTarget = <M extends Targetable>(now: number, from: Spot, heading: numb
     nearest = along;
   }
   return target;
+};
+
+/** Every monster within `width` of the line from `from` along `heading`, up to `reach` away, the nearest along it first. */
+const lineTargets = <M extends Targetable>(now: number, from: Spot, heading: number, monsters: readonly M[], reach: number, width: number): M[] => {
+  const dir = facing(heading);
+  return monsters
+    .flatMap((m) => {
+      const dx = m.x - from.x;
+      const dz = m.z - from.z;
+      const along = dx * dir.x + dz * dir.z;
+      return spawning({ now }, m) || along < 0 || Math.hypot(dx, dz) > reach || Math.abs(dx * dir.z - dz * dir.x) > width ? [] : [{ m, along }];
+    })
+    .sort((a, b) => a.along - b.along)
+    .map(({ m }) => m);
+};
+
+/** Every monster within `reach` and no more than `SCATTER_HALF` either side of `heading`, the closest first. */
+const fanTargets = <M extends Targetable>(now: number, from: Spot, heading: number, monsters: readonly M[], reach: number): M[] => {
+  const dir = facing(heading);
+  return monsters
+    .flatMap((m) => {
+      const dx = m.x - from.x;
+      const dz = m.z - from.z;
+      const distance = Math.hypot(dx, dz);
+      return spawning({ now }, m) || distance > reach || (distance > 0.3 && (dx * dir.x + dz * dir.z) / distance < Math.cos(SCATTER_HALF)) ? [] : [{ m, distance }];
+    })
+    .sort((a, b) => a.distance - b.distance)
+    .map(({ m }) => m);
 };
 
 const shotEnd = (from: Spot, heading: number, reach: number): Spot => ({ x: from.x + Math.sin(heading) * reach, z: from.z + Math.cos(heading) * reach });
@@ -1224,7 +1265,7 @@ export const jobMotion = <M extends Targetable>(skill: JobSkillId, level: number
   if (AIMED_SHOTS.includes(skill)) {
     const target = rangedTarget(now, from, monsters, jobReach(skill, level));
     const heading = target ? headingTo(from, target, aimed) : aimed;
-    return { heading, push: skill === "rollshot" ? skillPush(heading + Math.PI, full, moveMs) : null, target, moveMs };
+    return { heading, push: isRollSkill(skill) ? skillPush(heading + Math.PI, full, moveMs) : null, target, moveMs };
   }
   if (skill === "twinstab" || skill === "rush") {
     const { target, distance } = pierceTarget(now, from, aimed, monsters, full);
@@ -1844,7 +1885,8 @@ const strike = (field: Field, f: Fighter, target: Monster, damage: number, aimed
   target.hitAt = field.now;
   if (!stomping) {
     target.stunUntil = Math.max(target.stunUntil, field.now + (hitStunOf(f.job, skill) ?? HIT_STUN_MS));
-    if (!aloftSinceThen(field, target, seenAt)) target.push = push;
+    // A pinned monster stays where it is: the hit stuns it and nothing more.
+    if (!aloftSinceThen(field, target, seenAt) && !pinned(target, field.now)) target.push = push;
   }
   target.damage[f.id] = (target.damage[f.id] ?? 0) + damage;
   if (!veiled(f, field.now)) {
@@ -2111,11 +2153,19 @@ const beginJobCast = (field: Field, f: Fighter, ask: CastAsk, skill: JobSkillId,
     healAround(field, f, from, circle, events);
     return true;
   }
-  if (skill === "arrowrain") {
-    const volley = rainVolley(level, held);
+  if (isRainSkill(skill)) {
+    const volley = rainVolley(level, held, skill);
     const spot = aimed ?? rainSpot(from, heading, locked, jobReach(skill, level), ask.steered);
-    f.volley = { ...spot, at: at + volley.firstMs, every: volley.everyMs, ticks: volley.ticks, landed: 0, radius: volley.radius, share: volley.share };
+    f.volley = { ...spot, at: at + volley.firstMs, every: volley.everyMs, ticks: volley.ticks, landed: 0, radius: volley.radius, share: volley.share, ...(skill === "arrowstorm" ? { skill } : {}) };
     events.push(castEvent(f, cast, from, { spot, size: volley.radius, lasts: volley.lastsMs }));
+    return true;
+  }
+  if (skill === "fallingstar") {
+    // One volley of one arrow: it lands on the mark, on whatever stands there by then.
+    const star = fallingStar(level);
+    const spot = aimed ?? rainSpot(from, heading, locked, jobReach(skill, level), ask.steered);
+    f.volley = { ...spot, at: at + star.landsMs, every: star.landsMs, ticks: 1, landed: 0, radius: star.radius, share: star.share, skill };
+    events.push(castEvent(f, cast, from, { spot, size: star.radius, lasts: star.landsMs }));
     return true;
   }
   if (skill === "cleave") {
@@ -2126,7 +2176,7 @@ const beginJobCast = (field: Field, f: Fighter, ask: CastAsk, skill: JobSkillId,
     return true;
   }
   const size = skill === "fanofknives" ? { size: jobRadius(skill, level) } : {};
-  events.push(castEvent(f, cast, from, { ...to, ...size, ...(motion.target || skill === "twinstab" || skill === "rush" || skill === "rollshot" ? { target: motion.target?.id ?? null } : {}) }));
+  events.push(castEvent(f, cast, from, { ...to, ...size, ...(motion.target || skill === "twinstab" || skill === "rush" || isRollSkill(skill) ? { target: motion.target?.id ?? null } : {}) }));
   if (skill === "twinstab" || skill === "rush") {
     cast.moveMs = motion.moveMs;
     f.lungedAt = skill === "twinstab" ? at : f.lungedAt;
@@ -2159,11 +2209,71 @@ const landLineShot = (field: Field, f: Fighter, cast: Cast, skill: JobSkillId, p
     return;
   }
   const { damage, crit } = weaponHit(f, hit.real, prefix, jobDamageShare(skill, cast.level), field.now);
+  pin(field, cast, hit.real);
   strike(field, f, hit.real, damage, knockFor(f, hit, cast.heading, jobSkillRow(skill).knockback ?? HIT_KNOCKBACK, HIT_STOP_MS), events, skill, crit, f, field.now - ledRewind(f));
   followHits(field, f, [hit.real]);
 };
 
-const followUpTarget = (field: Field, f: Fighter, cast: Cast, skill: "twinclaw" | "tripleclaw" | "fireball" | "doubleshot" | "twinstab"): Monster | undefined => {
+/**
+ * Pinning Shot holds what it hits where it is, from the hit itself: no knockback, no walking, no new move. A boss
+ * is never pinned, and one already pinned for longer keeps the longer time.
+ */
+const pin = (field: Field, cast: Cast, target: Monster) => {
+  if (cast.skill !== "pinningshot" || isBossKind(target.kind)) return;
+  target.pinnedUntil = Math.max(target.pinnedUntil ?? 0, field.now + pinMsOf(cast.level));
+  target.push = null;
+};
+
+/**
+ * Piercing Arrow: one arrow along a line from the Archer, toward the monster it was cast at (where the Archer sees
+ * it now) or straight ahead. The first monster on the line takes the full hit and each one behind it the smaller.
+ * The `shot` is the arrow's whole flight, which the phone draws once, however many it hits.
+ */
+const landPiercingArrow = (field: Field, f: Fighter, cast: Cast, skill: JobSkillId, prefix: string, events: FieldEvent[]) => {
+  const reach = jobReach(skill, cast.level);
+  const seen = seenBy(field, f, ledRewind(f));
+  const aimedAt = seen.find((m) => m.id === cast.target && !spawning(field, m));
+  const heading = aimedAt ? headingTo(f, aimedAt, cast.heading) : cast.heading;
+  events.push({ kind: "shot", fighter: f.id, skill, from: { x: f.x, z: f.z }, to: shotEnd(f, heading, reach) });
+  const struck: Monster[] = [];
+  for (const hit of lineTargets(field.now, f, heading, seen, reach, PIERCING_WIDTH)) {
+    if (!field.monsters.includes(hit.real)) continue;
+    const first = struck.length === 0;
+    const { damage, crit } = weaponHit(f, hit.real, first ? prefix : `${prefix}:through`, first ? jobDamageShare(skill, cast.level) : jobSplashShare(skill, cast.level), field.now);
+    struck.push(hit.real);
+    strike(field, f, hit.real, damage, knockFor(f, hit, heading, castKnockback(skill), HIT_STOP_MS), events, skill, crit, f, field.now - ledRewind(f));
+  }
+  followHits(field, f, struck);
+};
+
+/**
+ * Scatter Shot: three arrows, one each at up to three monsters in a fan in front: the one it was cast at first,
+ * then the closest. An arrow with no monster to go to flies on as a `shot`, so three always leave the bow.
+ */
+const landScatterShot = (field: Field, f: Fighter, cast: Cast, skill: JobSkillId, prefix: string, events: FieldEvent[]) => {
+  const reach = jobReach(skill, cast.level);
+  const arrows = jobSkillRow(skill).fan ?? 1;
+  const seen = seenBy(field, f, ledRewind(f));
+  const aimedAt = seen.find((m) => m.id === cast.target && !spawning(field, m) && Math.hypot(m.real.x - f.x, m.real.z - f.z) <= reach + RANGED_SLACK);
+  const heading = aimedAt ? headingTo(f, aimedAt, cast.heading) : cast.heading;
+  const targets = [...(aimedAt ? [aimedAt] : []), ...fanTargets(field.now, f, heading, seen, reach).filter((m) => m !== aimedAt)].slice(0, arrows);
+  const struck: Monster[] = [];
+  for (const hit of targets) {
+    if (!field.monsters.includes(hit.real)) continue;
+    const { damage, crit } = weaponHit(f, hit.real, `${prefix}:${struck.length}`, jobDamageShare(skill, cast.level), field.now);
+    struck.push(hit.real);
+    strike(field, f, hit.real, damage, knockFor(f, hit, heading, castKnockback(skill), HIT_STOP_MS), events, skill, crit, f, field.now - ledRewind(f));
+  }
+  const spare = arrows - targets.length;
+  for (let n = 0; n < spare; n++) {
+    // The spare arrows fan out either side of the middle: one goes straight ahead only when all three are spare.
+    const side = spare === arrows ? n - (arrows - 1) / 2 : n % 2 === 0 ? 1 + Math.floor(n / 2) : -1 - Math.floor(n / 2);
+    events.push({ kind: "shot", fighter: f.id, skill, from: { x: f.x, z: f.z }, to: shotEnd(f, heading + side * SCATTER_SPREAD, reach) });
+  }
+  followHits(field, f, struck);
+};
+
+const followUpTarget = (field: Field, f: Fighter, cast: Cast, skill: "twinclaw" | "tripleclaw" | "fireball" | "doubleshot" | "tripleshot" | "twinstab"): Monster | undefined => {
   if (cast.target === undefined || cast.target === null) return undefined;
   const seen = seenBy(field, f, ledRewind(f)).filter((m) => m.id !== cast.target);
   const from = skill === "twinstab" ? pushEnd(f, f.push, field.map) : { x: f.x, z: f.z };
@@ -2206,12 +2316,21 @@ const landJobHit = (field: Field, f: Fighter, cast: Cast, n: number, events: Fie
   const row = jobSkillRow(skill);
   const prefix = `${skill}:${n + 1}`;
   const knock = row.knockback ?? HIT_KNOCKBACK;
-  if (skill === "twinclaw" || skill === "tripleclaw" || skill === "fireball" || skill === "doubleshot" || skill === "rollshot" || skill === "twinstab") {
-    if ((skill === "doubleshot" || skill === "rollshot") && (cast.target ?? null) === null) {
+  if (skill === "piercingarrow") {
+    landPiercingArrow(field, f, cast, skill, prefix, events);
+    return;
+  }
+  if (skill === "scattershot") {
+    landScatterShot(field, f, cast, skill, prefix, events);
+    return;
+  }
+  if (skill === "twinclaw" || skill === "tripleclaw" || skill === "fireball" || skill === "doubleshot" || skill === "tripleshot" || skill === "rollshot" || skill === "pinningshot" || skill === "twinstab") {
+    const arrow = skill === "doubleshot" || skill === "tripleshot" || skill === "rollshot" || skill === "pinningshot";
+    if (arrow && (cast.target ?? null) === null) {
       landLineShot(field, f, cast, skill, prefix, events);
       return;
     }
-    const target = field.monsters.find((m) => m.id === cast.target) ?? (skill === "rollshot" ? undefined : followUpTarget(field, f, cast, skill));
+    const target = field.monsters.find((m) => m.id === cast.target) ?? (skill === "rollshot" || skill === "pinningshot" ? undefined : followUpTarget(field, f, cast, skill));
     const reach = skill === "twinstab" ? TWIN_STAB_REACH : jobReach(skill, cast.level) + RANGED_SLACK;
     const from = skill === "twinstab" ? pushEnd(f, f.push, field.map) : f;
     if (!target || spawning(field, target) || Math.hypot(target.x - from.x, target.z - from.z) > reach) return;
@@ -2219,6 +2338,7 @@ const landJobHit = (field: Field, f: Fighter, cast: Cast, n: number, events: Fie
     const burstAt = { x: target.x, z: target.z };
     // Where the caster saw every monster, read before the hit moves the target.
     const burstSeen = skill === "fireball" ? seenBy(field, f, ledRewind(f)) : [];
+    pin(field, cast, target);
     strike(field, f, target, damage, knockFor(f, target, cast.heading, knock, HIT_STOP_MS), events, skill, crit, skill === "twinstab" ? undefined : f, field.now - ledRewind(f));
     if (skill === "fireball") {
       const landed = events.findLast((event) => event.kind === "hit" && event.monster === target.id);
@@ -2755,14 +2875,15 @@ const flies = (field: Field, m: Monster, spec: MoveSpec, target: Fighter | undef
     return true;
   }
   if (!aloft) {
-    if (spawning(field, m)) return false;
+    // A pinned hawk stays on the ground it was pinned to.
+    if (spawning(field, m) || pinned(m, now)) return false;
     m.aloftSince = now;
     if ((m.nextMoveAt ?? 0) <= now) m.nextMoveAt = now + gapAfter(spec.gapMs, m.id, now) - (spec.lowMs ?? 0);
     m.push = null;
     m.moving = false;
     return true;
   }
-  if (now - (m.aloftSince ?? now) < TAKEOFF_MS || now < m.stunUntil) {
+  if (now - (m.aloftSince ?? now) < TAKEOFF_MS || now < m.stunUntil || pinned(m, now)) {
     m.moving = false;
     return true;
   }
@@ -2799,6 +2920,8 @@ const closeIn = (field: Field, m: Monster, target: Fighter | undefined, dt: numb
 
 const moveMonster = (field: Field, m: Monster, dt: number, events: FieldEvent[]) => {
   const spec = MONSTERS[m.kind];
+  // A pin that has run out is forgotten, so phones stop being sent it.
+  if (m.pinnedUntil !== undefined && field.now >= m.pinnedUntil) delete m.pinnedUntil;
   const target = m.chasing ? field.fighters[m.chasing] : undefined;
   if (m.chasing && (!target || target.dead)) stopChasing(m);
   const diveTarget = m.move?.chases === undefined ? m.chasing : m.move.chases;
@@ -2837,6 +2960,11 @@ const moveMonster = (field: Field, m: Monster, dt: number, events: FieldEvent[])
     return;
   }
   if (field.now < m.stunUntil) {
+    m.moving = false;
+    return;
+  }
+  // Pinned: it can't walk, chase or start a move. Whoever touches it is still hurt (`touches`).
+  if (pinned(m, field.now)) {
     m.moving = false;
     return;
   }

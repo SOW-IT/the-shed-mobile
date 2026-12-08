@@ -102,11 +102,17 @@ describe("which skills are upgrades", () => {
   });
 
   test("the skills badge counts class points only while some class skill or upgrade can still take one (the cap at 50 leaves points over)", () => {
+    // A Warrior has no upgrades yet: with its three skills at the top rank, its points have nowhere to go.
+    const warriorMaxed: LearnedJobSkills = skillsOfJob("warrior").map((id) => ({ id, level: JOB_SKILL_MAX }));
+    expect(jobPointsLeft(38, warriorMaxed)).toBe(1);
+    expect(jobSkillsWaiting(38, "warrior", warriorMaxed)).toBe(0);
+    expect(jobSkillsWaiting(50, "warrior", warriorMaxed)).toBe(0);
+    expect(jobSkillsWaiting(38, "warrior", warriorMaxed.slice(0, 2))).toBe(11);
+    // An Archer's go into its upgrades (the third round), until the points run out.
     const archerMaxed: LearnedJobSkills = skillsOfJob("archer").map((id) => ({ id, level: JOB_SKILL_MAX }));
-    expect(jobPointsLeft(38, archerMaxed)).toBe(1);
-    expect(jobSkillsWaiting(38, "archer", archerMaxed)).toBe(0);
-    expect(jobSkillsWaiting(50, "archer", archerMaxed)).toBe(0);
-    expect(jobSkillsWaiting(38, "archer", archerMaxed.slice(0, 2))).toBe(11);
+    expect(jobSkillsWaiting(38, "archer", archerMaxed)).toBe(1);
+    expect(jobSkillsWaiting(50, "archer", archerMaxed)).toBe(13);
+    expect(jobSkillsWaiting(50, "archer", [...archerMaxed, { id: "tripleshot", level: JOB_SKILL_MAX }, { id: "pinningshot", level: 3 }])).toBe(0);
     const mageSkills: LearnedJobSkills = skillsOfJob("mage").map((id) => ({ id, level: JOB_SKILL_MAX }));
     expect(jobSkillsWaiting(41, "mage", mageSkills)).toBe(4);
     const mageHalfway: LearnedJobSkills = [...mageSkills, { id: "tripleclaw", level: 5 }];

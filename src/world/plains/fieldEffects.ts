@@ -1,20 +1,24 @@
 import { type FieldEvent, SPOIL_NAMES } from "../../../shared/plains";
 import { GEAR, type GearId } from "../../../shared/plainsGear";
 import { isPotionId } from "../../../shared/plainsPotions";
-import { isBlinkSkill, type CastSkill, type Job } from "../../../shared/plainsJobs";
+import { isBlinkSkill, isRollSkill, type CastSkill, type Job } from "../../../shared/plainsJobs";
 import { GALE } from "../../../shared/plainsUltimates";
 import type { ShotTime } from "./shotTiming";
 import type { Effect, TrailSkill, ZoneSkill } from "./usePlainsRoom";
 
 const TRAILS: readonly CastSkill[] = ["dash", "pierce", "blink", "dodge", "rollshot", "twinstab", "rush"] satisfies TrailSkill[];
-const ZONES: readonly CastSkill[] = ["groupheal", "arrowrain", "fanofknives", "cleave", "warp", "novastep", "sanctuary", "guardianlight"] satisfies ZoneSkill[];
+const ZONES: readonly CastSkill[] = ["groupheal", "arrowrain", "arrowstorm", "fallingstar", "fanofknives", "cleave", "warp", "novastep", "sanctuary", "guardianlight"] satisfies ZoneSkill[];
 /** Zones that last as long as the room says and are timed by its clock, so what they show keeps step with what lands. */
-const TIMED_ZONES: readonly CastSkill[] = ["arrowrain", "cleave", "warp", "sanctuary"];
+const TIMED_ZONES: readonly CastSkill[] = ["arrowrain", "arrowstorm", "fallingstar", "cleave", "warp", "sanctuary"];
+/** How long a Falling Star's strike shows after the arrow lands. */
+export const STAR_BURST_MS = 450;
+/** Zones that fade out after the room's time for them is up, rather than within it. */
+const FADING_ZONES: readonly CastSkill[] = ["arrowrain", "arrowstorm", "warp", "sanctuary"];
 /** How long Nova Step's burst shows where the Mage lands. */
 export const NOVA_MS = 450;
 const isTrail = (skill: CastSkill): skill is TrailSkill => TRAILS.includes(skill);
-/** The trail a cast leaves: Blink's for its upgrades too. */
-const trailOf = (skill: CastSkill): TrailSkill | null => (isBlinkSkill(skill) ? "blink" : isTrail(skill) ? skill : null);
+/** The trail a cast leaves: Blink's for its upgrades too, and Roll Shot's for its own. */
+export const trailOf = (skill: CastSkill): TrailSkill | null => (isBlinkSkill(skill) ? "blink" : isRollSkill(skill) ? "rollshot" : isTrail(skill) ? skill : null);
 const isZone = (skill: CastSkill): skill is ZoneSkill => ZONES.includes(skill);
 /** Zones drawn on the ground, under everyone standing on them. */
 const GROUND_ZONES: readonly CastSkill[] = ["cleave", "warp", "novastep", "sanctuary", "guardianlight"];
@@ -25,7 +29,8 @@ export const ARROW_FLIGHT_MS = 160;
 
 const droppedNotice = (item: GearId) => `Dropped: ${GEAR[item].name}`;
 
-export const zoneLasts = (skill: ZoneSkill, lasts: number) => (skill === "arrowrain" || skill === "warp" || skill === "sanctuary" ? lasts + ZONE_FADE_MS : lasts);
+/** How long a zone is drawn: a Falling Star's `lasts` is the time until it lands, and its strike shows after that. */
+export const zoneLasts = (skill: ZoneSkill, lasts: number) => (skill === "fallingstar" ? lasts + STAR_BURST_MS : FADING_ZONES.includes(skill) ? lasts + ZONE_FADE_MS : lasts);
 
 const GALE_KEEP_MS = GALE.gatherMs + 2000;
 
@@ -36,10 +41,14 @@ export const FIREBALL_FLIGHT_MS = 220;
 /** How long its burst shows after that. */
 export const FIREBALL_BURST_MS = 420;
 
+/** The Archer's skills whose hits arrive as arrows from the bow. */
+const ARROW_SKILLS: readonly CastSkill[] = ["doubleshot", "tripleshot", "piercingarrow", "rollshot", "pinningshot", "scattershot"];
+
 export const shotOf = (skill: CastSkill | undefined, job: Job | undefined): "claw" | "arrow" | "fireball" | null => {
   if (skill === "fireball") return "fireball";
   if (skill === "twinclaw" || skill === "tripleclaw" || (skill === undefined && job === "mage")) return "claw";
-  if (skill === "doubleshot" || skill === "rollshot" || (skill === undefined && job === "archer")) return "arrow";
+  if (skill !== undefined && ARROW_SKILLS.includes(skill)) return "arrow";
+  if (skill === undefined && job === "archer") return "arrow";
   return null;
 };
 
@@ -69,8 +78,9 @@ export const effectsOf = (
   const stompShownAt = shown.stamp + shown.behind;
   const shotAt = (event: FieldEvent, by: string) => {
     const time = timed(event);
-    const rolled = (event.kind === "hit" || event.kind === "shot") && event.skill === "rollshot";
-    return { by, at: at + (time?.wait ?? 0), ...(time && time.nth > 0 ? { nth: time.nth } : {}), ...(rolled ? { rolled: true as const } : {}) };
+    const rolled = (event.kind === "hit" || event.kind === "shot") && event.skill !== undefined && isRollSkill(event.skill);
+    const heavy = event.kind === "shot" && event.skill === "piercingarrow";
+    return { by, at: at + (time?.wait ?? 0), ...(time && time.nth > 0 ? { nth: time.nth } : {}), ...(rolled ? { rolled: true as const } : {}), ...(heavy ? { heavy: true as const } : {}) };
   };
   // A stomp's or a special move's hurt shows when the landing is shown, not when the batch arrives.
   const hurtAt = events.some((event) => event.kind === "stomp" || event.kind === "landed") ? stompShownAt : at;
@@ -82,7 +92,8 @@ export const effectsOf = (
     }
     if (event.kind === "hit") {
       const damage: Effect = { id: id(), kind: "damage", x: event.x, z: event.z, text: `${event.damage}`, at, mine: false, ...(event.crit ? { crit: true } : {}) };
-      const shot = event.from ? shotOf(event.skill, where(event.by)?.job) : null;
+      // A Piercing Arrow is one arrow however many it hits: its `shot` draws it, and each hit only waits for it.
+      const shot = event.from && event.skill !== "piercingarrow" ? shotOf(event.skill, where(event.by)?.job) : null;
       return shot && event.from ? [{ id: id(), kind: "shot", shot, from: event.from, to: { x: event.x, z: event.z }, monster: event.monster, ...shotAt(event, event.by), ...(event.burst === undefined ? {} : { burst: event.burst }) }, damage] : [damage];
     }
     if (event.kind === "miss" && event.from && event.to) return [{ id: id(), kind: "shot", shot: "arrow", from: event.from, to: event.to, ...shotAt(event, event.fighter) }];

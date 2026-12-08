@@ -61,13 +61,13 @@ import { cachedBehind, drawnBehind, drawnLater, glide, holdsGround, keepLate, ke
 import type { GearId } from "../../../shared/plainsGear";
 import { DRINK_GAP_MS, POTIONS, type PotionId, type Potions } from "../../../shared/plainsPotions";
 import type { Learned } from "../../../shared/plainsSkills";
-import { basicKnockbackOf, castCooldownOf, castLevelOf, isBlinkSkill, isChargeSkill, isJobSkillId, JOB_SKILL_TABLE, jobSkillLevel, UPGRADE_SET, type CastSkill, type LearnedJobSkills } from "../../../shared/plainsJobs";
+import { basicKnockbackOf, castCooldownOf, castLevelOf, isBlinkSkill, isChargeSkill, isJobSkillId, isRollSkill, JOB_SKILL_TABLE, jobSkillLevel, UPGRADE_SET, type CastSkill, type LearnedJobSkills } from "../../../shared/plainsJobs";
 import { killsAfterEvents, killsAfterSave, NO_KILLS, type KillCount } from "./killCount";
 import { bagShown, lootAfter, lootSaved, NO_LOOT, type Loot } from "./unsavedLoot";
 import { aimingStick, fineStick, groundAim, holdAim, nextAim, NO_AIM, type AimState } from "./groundAim";
 import { MAX_COPY, roomPath, type ClientMessage, type Profile, type SeenFighter, type SeenMonster, type ServerMessage, type Stick, type UltimateShown } from "../../../shared/plainsRoom";
 import { PARTY_REFUSALS, type PartyAskKind } from "../../../shared/plainsParty";
-import { effectsOf, flightMs, keptFor } from "./fieldEffects";
+import { effectsOf, flightMs, keptFor, trailOf } from "./fieldEffects";
 import { timeShots, type ShotTime, type Volleys } from "./shotTiming";
 import { afterStall, firstCopy, linkStalled, newKnownState, retryWait, roomStalled, STALL_MS, wholeState, withProfiles } from "./roomWire";
 
@@ -103,14 +103,14 @@ export type Effect =
   | { id: number; kind: "levelup"; fighter: string; level: number; at: number }
   | { id: number; kind: "claimReward"; coins: number; exp: number; at: number }
   | { id: number; kind: "trail"; skill: TrailSkill; from: { x: number; z: number }; to: { x: number; z: number }; at: number }
-  | { id: number; kind: "shot"; shot: "claw" | "arrow" | "fireball"; from: { x: number; z: number }; to: { x: number; z: number }; at: number; by: string; nth?: number; monster?: number; rolled?: true; burst?: number }
+  | { id: number; kind: "shot"; shot: "claw" | "arrow" | "fireball"; from: { x: number; z: number }; to: { x: number; z: number }; at: number; by: string; nth?: number; monster?: number; rolled?: true; /** A Piercing Arrow: drawn bigger, and it flies its whole line. */ heavy?: true; burst?: number }
   | { id: number; kind: "zone"; skill: ZoneSkill; x: number; z: number; heading: number; size: number; lasts: number; at: number }
   | { id: number; kind: "banner"; text: string; at: number }
   | { id: number; kind: "stomp"; x: number; z: number; radius: number; at: number }
   | { id: number; kind: "gale"; from: { x: number; z: number }; to: { x: number; z: number }; heading: number; at: number };
 
 export type TrailSkill = "dash" | "pierce" | "blink" | "dodge" | "rollshot" | "twinstab" | "rush";
-export type ZoneSkill = "groupheal" | "arrowrain" | "fanofknives" | "cleave" | "warp" | "novastep" | "sanctuary" | "guardianlight";
+export type ZoneSkill = "groupheal" | "arrowrain" | "arrowstorm" | "fallingstar" | "fanofknives" | "cleave" | "warp" | "novastep" | "sanctuary" | "guardianlight";
 
 type ChargeAim = { heading: number; spot: { x: number; z: number } | null };
 
@@ -329,7 +329,9 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         if (stale) return;
         const target = lastShown.get(monster);
         const push = aimed && target && !dragged ? hitPush(aimed, myLevel, target.kind, damage, skill) : aimed;
-        if (target && aimFrom && !holdsGround(target)) strikes.set(monster, { ...startStrike(aimFrom, target, now, STRIKE_KEEP_MS + (push?.wait ?? 0), push), ackAt: stamp });
+        // A pinned monster, or the one a Pinning Shot is pinning with this hit, isn't knocked anywhere.
+        const held = skill === "pinningshot" || (target?.pinnedUntil !== undefined && now < target.pinnedUntil);
+        if (target && aimFrom && !holdsGround(target) && !held) strikes.set(monster, { ...startStrike(aimFrom, target, now, STRIKE_KEEP_MS + (push?.wait ?? 0), push), ackAt: stamp });
       };
       if (!stale) for (const monster of flashedBy(events, me, flown)) flashes.set(monster, { server: stamp, local: now, at: local });
       let answered = false;
@@ -519,7 +521,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         const placed = placedFor(m, strike, now);
         const known = hpKnown.get(m.id);
         const hp = known && shownAt < known.at ? Math.min(m.hp, known.hp) : m.hp;
-        return { ...placed, hp, hitAt: strike ? Math.max(hitAt, strike.at) : hitAt, bornAt: m.bornAt + behind, ...(m.stompAt !== undefined && m.stompAt !== null ? { stompAt: m.stompAt + behind } : {}), ...(m.move ? { move: { ...m.move, at: m.move.at + behind } } : {}), ...(m.aloftSince !== undefined && m.aloftSince !== null ? { aloftSince: m.aloftSince + behind } : {}), ...(m.lowUntil !== undefined ? { lowUntil: m.lowUntil + behind } : {}), moving: stalled ? false : placed.moving };
+        return { ...placed, hp, hitAt: strike ? Math.max(hitAt, strike.at) : hitAt, bornAt: m.bornAt + behind, ...(m.stompAt !== undefined && m.stompAt !== null ? { stompAt: m.stompAt + behind } : {}), ...(m.move ? { move: { ...m.move, at: m.move.at + behind } } : {}), ...(m.aloftSince !== undefined && m.aloftSince !== null ? { aloftSince: m.aloftSince + behind } : {}), ...(m.lowUntil !== undefined ? { lowUntil: m.lowUntil + behind } : {}), ...(m.pinnedUntil !== undefined ? { pinnedUntil: m.pinnedUntil + behind } : {}), moving: stalled ? false : placed.moving };
       });
       lastShown = new Map(shownMonsters.map((m) => [m.id, m]));
       const asked = lockRef.current;
@@ -644,7 +646,8 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         } else if (push) {
           own = pushOwn(own, push);
           if (skill === "rush") lungeUntil = now + (motion?.moveMs ?? 0);
-          if (skill === "dash" || skill === "dodge" || skill === "rollshot" || skill === "rush") effects = [...effects, { id: id(), kind: "trail", skill, from: { x: me.x, z: me.z }, to: pushEnd(me, push, map), at: now }];
+          const trail = skill === "dash" || skill === "dodge" || skill === "rush" || isRollSkill(skill) ? trailOf(skill) : null;
+          if (trail) effects = [...effects, { id: id(), kind: "trail", skill: trail, from: { x: me.x, z: me.z }, to: pushEnd(me, push, map), at: now }];
         }
         put(ws0, { t: "skill", skill, phase: "cast", aim, ...timing(), at: Date.now() });
       }

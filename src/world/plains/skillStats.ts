@@ -4,11 +4,14 @@ import { cooldownOf, damageShare, type SkillId } from "../../../shared/plainsSki
 import {
   cleaveArea,
   dodgeSafeMs,
+  fallingStar,
   guardianLight,
   healCircle,
   ironWallOf,
   isJobSkillId,
+  isRainSkill,
   JOB_BASICS,
+  JOB_SKILL_TABLE,
   jobCooldownOf,
   jobDamageShare,
   jobDistance,
@@ -17,6 +20,7 @@ import {
   jobReach,
   JOBS,
   jobSkillRow,
+  pinMsOf,
   rainVolley,
   safeSeconds,
   sanctuaryCircle,
@@ -27,7 +31,7 @@ import {
 } from "../../../shared/plainsJobs";
 import { BEAM, BEAM_TICKS, beamShare, GALE, galeShare, isUltimateId, RAGE, VEIL, type UltimateId } from "../../../shared/plainsUltimates";
 
-export type StatKind = "hp" | "damage" | "splash" | "heal" | "healOthers" | "guard" | "shield" | "lasts" | "safe" | "crit" | "reach" | "area" | "distance" | "speed" | "cooldown";
+export type StatKind = "hp" | "damage" | "splash" | "heal" | "healOthers" | "guard" | "shield" | "pin" | "lasts" | "safe" | "crit" | "reach" | "area" | "distance" | "speed" | "cooldown";
 
 export type Stat = { kind: StatKind; value: string };
 
@@ -41,6 +45,7 @@ export const STAT_ICONS: Record<StatKind, keyof typeof Ionicons.glyphMap> = {
   healOthers: "people",
   guard: "shield-half",
   shield: "shield-checkmark",
+  pin: "pin",
   lasts: "hourglass",
   safe: "sparkles",
   crit: "star",
@@ -59,6 +64,7 @@ export const STAT_TAGS: Record<StatKind, string> = {
   healOthers: "Others",
   guard: "Guard",
   shield: "Shield",
+  pin: "Pinned",
   lasts: "Lasts",
   safe: "Safe",
   crit: "Crit",
@@ -77,6 +83,7 @@ export const STAT_NAMES: Record<StatKind, string> = {
   healOthers: "heals others",
   guard: "less damage taken",
   shield: "shield",
+  pin: "pinned for",
   lasts: "lasts",
   safe: "untouchable",
   crit: "critical hits",
@@ -128,10 +135,17 @@ const jobSkillStats = (id: JobSkillId, rank: number): Stat[] => {
     return [{ kind: "guard", value: `-${percent(wall.cut)} ${seconds(wall.ms)}` }, cooldown];
   }
   if (TWO_HITS.includes(id)) return [{ kind: "damage", value: `2×${percent(jobDamageShare(id, rank))}` }, ...reach, cooldown];
-  if (id === "tripleclaw") return [{ kind: "damage", value: `3×${percent(jobDamageShare(id, rank))}` }, ...reach, cooldown];
+  if (id === "tripleclaw" || id === "tripleshot") return [{ kind: "damage", value: `3×${percent(jobDamageShare(id, rank))}` }, ...reach, cooldown];
+  if (id === "piercingarrow") return [{ kind: "damage", value: percent(jobDamageShare(id, rank)) }, { kind: "splash", value: percent(jobSplashShare(id, rank)) }, ...reach, cooldown];
+  if (id === "pinningshot") return [{ kind: "damage", value: percent(jobDamageShare(id, rank)) }, { kind: "pin", value: `${Math.round(pinMsOf(rank) / 10) / 100}s` }, ...reach, cooldown];
+  if (id === "scattershot") return [{ kind: "damage", value: `${percent(jobDamageShare(id, rank))} ×${JOB_SKILL_TABLE.scattershot.fan}` }, ...reach, cooldown];
+  if (id === "fallingstar") {
+    const star = fallingStar(rank);
+    return [{ kind: "damage", value: percent(star.share) }, { kind: "area", value: units(star.radius) }, ...reach, cooldown];
+  }
   if (id === "fireball") return [{ kind: "damage", value: percent(jobDamageShare(id, rank)) }, { kind: "splash", value: percent(jobSplashShare(id, rank)) }, { kind: "area", value: units(jobRadius(id, rank)) }, ...reach, cooldown];
-  if (id === "arrowrain") {
-    const volley = rainVolley(rank, Infinity);
+  if (isRainSkill(id)) {
+    const volley = rainVolley(rank, Infinity, id);
     return [{ kind: "damage", value: `${volley.ticks}×${percent(volley.share)}` }, { kind: "area", value: units(volley.radius) }, ...reach, cooldown];
   }
   if (id === "cleave") return [{ kind: "damage", value: percent(cleaveArea(rank, Infinity).share) }, { kind: "reach", value: units(jobReach(id, rank)) }, cooldown];
