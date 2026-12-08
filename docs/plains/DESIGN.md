@@ -1215,7 +1215,7 @@ Daniel's brief (6 Dec 2026): "finish forest 2 and 3 on the same trajectory of le
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Horned mushroom | Forest 2 | 12 | 250 | 33-38 | 23 | hop | none | Mushroom horn, 2% |
 | Blue slime | Forest 2 | 14 | 310 | 37-43 | 28 | bounce | none | Blue slime gel, 2.5% |
-| Monkey | Forest 3 | 16 | 350 | 40-46 | 34 | leap | throws a coconut | Banana, 2.5% |
+| Monkey | Forest 3 | 16 | 370 (350 until 8 Dec 2026) | 40-46 | 34 | leap | throws a coconut | Banana, 2.5% |
 | Snake | Forest 3 | 18 | 420 | 43-49 | 40 | slither | lunges | Snake skin, 2.5% |
 
 - **Special moves** (Q83, Q84; `MoveSpec` on a monster, `Move` on it while it makes one): in chase and in range (`triggerRange`) with its cooldown done, a monster stops and winds up for 0.6 s (`MOVE_WINDUP_MS`), then the move flies for `flightMs`; whoever is in the mark when it lands is hit (`inMoveMark`), through the same guards as the stomp (bump guard, Pierce, a safe window). The **monkey** throws at where you stood (4.2 units, a ring 0.85 wide, 550 ms flight, 30-35 before armour, every 3.8 s) and keeps 2.6 units away while it cools down (`keepAway`). The **snake** lunges 2 units at you along a lane 0.55 wide in 220 ms (52-60, every 4.5 s, a bigger knockback), and ends where the lunge does. Mid-move a monster takes hits but isn't stunned or knocked back (as the Giant Snail while it stomps) and its body doesn't hurt on touch. The room sends the move with the monster (`SeenMonster.move`) and a `landed` event; the phone draws the mark (`MoveMark`: it fills as the wind-up runs), the coconut in an arc (`MoveShot`), a crouch-and-shake wind-up on the monster, and the stomp's wave where it lands. An older app's room filter drops `landed` with the monster, like `stomp`.
@@ -1411,7 +1411,7 @@ Built from the plan in `docs/plains/plans/highlands.md` (draft #795) on top of t
 | Deer | Highlands 1 | 19 | 435 | 45-51 | 59 | 0.45 / 0.70 | bound | none | Antler, 2.5% |
 | Boar | Highlands 1 and 2 | 21 | 590 | 48-55 | 71 | 0.40 / 0.68 | trot | none | Boar tusk, 2.5% |
 | Hawk | Highlands 2 and 3 | 23 | 430 | 52-59 | 86 | 0.30 perched / 0.85 aloft | hop (perched) | dive | Hawk feather, 2.5% |
-| Bull | Highlands 3 | 26 | 880 (820 until 8 Dec 2026) | 57-65 | 115 | 0.30 / 0.52 | trot | charge | Bull horn, 2.5% |
+| Bull | Highlands 3 | 26 | 970 (880 from the weapon spread, 820 before; 970 with the level cap 50, 8 Dec 2026) | 57-65 | 115 | 0.30 / 0.52 | trot | charge | Bull horn, 2.5% |
 
   The plan's HP (470, 550, 420, 740) and EXP (46, 53, 64, 88) were set before `monsterExp`; with its EXP the plan's HP made Lv. 20 7% quicker than Lv. 19 and Lv. 21 quicker than Lv. 20 on the yardstick. The HP above is the nearest set (searched in steps of 5 and 10) that keeps every level no quicker than the one before (Lv. 20 within 5%), at most 13% slower, deer < boar < bull and the hawk under the boar.
 - **Gaits**: the **deer bounds** (`bound`: 1000 ms hops, in the air 0.6 of each, moving only then and still when it stands, drawn at the hop's height scale with lift up to 1.0 against the monkey's leap of 1.4). The boar and the bull **trot** (the Beaches' gait); the bull's slow speed makes it a plod. A perched hawk **hops** as it wanders; in the low window after a dive it stands still (`flies` keeps `moving` false until `lowUntil`), so it doesn't hop.
@@ -1929,6 +1929,80 @@ Daniel, 8 Dec: "quests should give a bit more than current overall".
 | The Highlands 3 (25) | 15 / 17 / 18 | 20 / 22 / 23 | 3,265 / 3,917 / 4,701 | 3,730 / 4,475 / 5,375 | 32% / 38% / 46% | 15 / 30 / 48 | 5 / 10 / 15 |
 
 "Kill coins" is what the quest's own kills bring on average: spoils at 2 coins each by their drop chance, plus `GEAR_DROP_CHANCE` of a gear drop near the monster's level sold at half price.
+
+## Level cap 50 and a softer level gap (8 Dec 2026, `balance/level-cap-50-gap`)
+
+The first slice of the Ruins and Mountains plan (Q3 and Q4, Daniel, 8 Dec 2026). No new maps, monsters or gear: those come with The Ruins.
+
+- **Level cap** (Q3): `MAX_LEVEL` is 50 (was 30). The EXP curve keeps its shape, "every level is harder and longer than previous but not by a crazy amount": the bar still grows 1.12 times a level from Lv. 10's 2,130 and a monster's EXP 10% a level from Lv. 10's 25. Nothing else in the code assumed 30 as the top: the EXP bar and the fighter card show "Top" at `MAX_LEVEL`, `gainExp` and `settledProgress` stop there, and quests, the death penalty and points read the level as it is. A saved Lv. 30 profile keeps its level with an empty bar and starts filling it. Phones older than this release clamp anyone above 30 to Lv. 30 with a full bar in their own HUD; the room and Convex use the real level.
+
+| Level | EXP to the next | Monster EXP at that level |
+| --- | --- | --- |
+| 30 | 20,547 | 168 |
+| 31 | 23,012 | 185 |
+| 32 | 25,774 | 204 |
+| 33 | 28,866 | 224 |
+| 34 | 32,330 | 246 |
+| 35 | 36,210 | 271 |
+| 36 | 40,555 | 298 |
+| 37 | 45,422 | 328 |
+| 38 | 50,873 | 361 |
+| 39 | 56,977 | 397 |
+| 40 | 63,815 | 436 |
+| 41 | 71,472 | 480 |
+| 42 | 80,049 | 528 |
+| 43 | 89,655 | 581 |
+| 44 | 100,414 | 639 |
+| 45 | 112,463 | 703 |
+| 46 | 125,959 | 773 |
+| 47 | 141,074 | 850 |
+| 48 | 158,003 | 935 |
+| 49 | 176,963 | 1,029 |
+| 50 | top | 1,131 |
+
+  Lv. 30 to 50 is 1,480,433 EXP (Lv. 10 to 30 is 153,473). Class points keep growing one a level, so Lv. 50 has 43; what they buy past Lv. 30 is the class progression PR's question (Q12).
+- **Level gap** (Q4, Daniel: "make the damage you do and take be less per level, currently it's 10% per level that is lower"): for each level a monster is above you, you deal 5% less (`dealtMultiplier`, never under 40%) and it hits you 8% harder (`takenMultiplier`). It was 10% less (never under 20%) and 15% harder. Being above a monster still gives no bonus.
+
+| Levels above you | You deal (was) | It hits you (was) |
+| --- | --- | --- |
+| 1 | 95% (90%) | 108% (115%) |
+| 2 | 90% (80%) | 116% (130%) |
+| 3 | 85% (70%) | 124% (145%) |
+| 4 | 80% (60%) | 132% (160%) |
+| 12 and more | 40% (20% from 8) | +8% a level, no cap (+15%) |
+
+  Hits to kill and damage taken a touch, before -> after, for a Warrior (a beginner below Lv. 10) with the best weapon and full armour Wilfred sells for their level, an average roll (the yardstick of `shared/plainsPace.test.ts`), after defence:
+
+| Monster | Your level | Gap | Weapon, average hit | HP | Hits to kill | Defence | Damage a touch |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Slime (Lv. 11) | 11 | 0 | Apprentice greatsword 37 | 230 -> 220 | 7 -> 6 | 11 | 21 -> 21 |
+| Slime (Lv. 11) | 10 | 1 | Apprentice greatsword 36 | 230 -> 220 | 8 -> 7 | 11 | 25 -> 23 |
+| Slime (Lv. 11) | 9 | 2 | Steel sword 28.5 | 230 -> 220 | 11 -> 9 | 11 | 30 -> 26 |
+| Slime (Lv. 11) | 8 | 3 | Iron sword 22 | 230 -> 220 | 15 -> 12 | 8 | 38 -> 31 |
+| Slime (Lv. 11) | 7 | 4 | Iron sword 21 | 230 -> 220 | 19 -> 14 | 8 | 42 -> 34 |
+| Blue slime (Lv. 14) | 13 | 1 | Apprentice greatsword 39 | 310 | 9 -> 9 | 11 | 35 -> 32 |
+| Blue slime (Lv. 14) | 12 | 2 | Apprentice greatsword 38 | 310 | 11 -> 10 | 11 | 41 -> 35 |
+| Blue slime (Lv. 14) | 11 | 3 | Apprentice greatsword 37 | 310 | 12 -> 10 | 11 | 47 -> 39 |
+| Blue slime (Lv. 14) | 10 | 4 | Apprentice greatsword 36 | 310 | 15 -> 11 | 11 | 53 -> 42 |
+| Snake (Lv. 18) | 17 | 1 | Apprentice greatsword 43 | 420 | 11 -> 11 | 16 | 37 -> 34 |
+| Snake (Lv. 18) | 16 | 2 | Apprentice greatsword 42 | 420 | 13 -> 12 | 16 | 44 -> 37 |
+| Snake (Lv. 18) | 15 | 3 | Apprentice greatsword 41 | 420 | 15 -> 13 | 16 | 51 -> 41 |
+| Snake (Lv. 18) | 14 | 4 | Apprentice greatsword 40 | 420 | 18 -> 14 | 11 | 63 -> 50 |
+| Bull (Lv. 26) | 26 | 0 | Knight greatsword 61.5 | 880 -> 970 | 15 -> 16 | 20 | 41 -> 41 |
+| Bull (Lv. 26) | 25 | 1 | Knight greatsword 60.5 | 880 -> 970 | 17 -> 17 | 20 | 50 -> 46 |
+| Bull (Lv. 26) | 24 | 2 | Knight greatsword 59.5 | 880 -> 970 | 19 -> 19 | 20 | 59 -> 51 |
+| Bull (Lv. 26) | 23 | 3 | Knight greatsword 58.5 | 880 -> 970 | 22 -> 20 | 20 | 68 -> 56 |
+| Bull (Lv. 26) | 22 | 4 | Knight greatsword 57.5 | 880 -> 970 | 26 -> 22 | 20 | 78 -> 61 |
+
+- **Keeping the pace rule** (`shared/plainsPace.test.ts`, unchanged: no level quicker than the one before but Lv. 20, Lv. 20 5% to 15% quicker than Lv. 19, Lv. 2 to 10 each 10% to 30% longer, from Lv. 11 at most 13% longer). The softer gap makes the first level on each new map cheaper, because the harder monster there is above you. With today's monsters it broke the rule four times: Lv. 10 took 30.01% longer than Lv. 9 (Lv. 9 got quicker on The Forest 1's slime), Lv. 12 was 0.4% quicker than Lv. 11, Lv. 15 1.3% quicker than Lv. 14, and Lv. 24 4.2% quicker than Lv. 23 (#855's measurement). Monster HP, searched in steps of 5 to 10 against the same model, fixes all four; EXP is untouched, so every monster still pays `monsterExp` of its level:
+  - **Mushroom** (The Forest 1, Lv. 9): 160 -> **180** HP. Lv. 10 is now 22% longer than Lv. 9.
+  - **Slime** (The Forest 1, Lv. 11): 230 -> **220** HP. With the mushroom, Lv. 12 is 3.6% longer than Lv. 11.
+  - **Monkey** (The Forest 3, Lv. 16): 350 -> **370** HP. Lv. 15 is 3.6% longer than Lv. 14 (still under the lobster's 385, as the Beach test wants).
+  - **Bull** (The Highlands 3, Lv. 26): 880 -> **970** HP. Lv. 24 is 0.4% longer than Lv. 23, as #855 left it.
+  - Tried first: the horned mushroom (The Forest 2) at 275 to 280 fixes Lv. 12 too, but it is in the knockback test's three kinds, and a Warrior's hits stop holding it still (your knockback scales with the share of its HP a hit takes), so the fix sits on The Forest 1 instead. The blue slime at 350 fixes it as well but breaks the order the Beach test pins (it must stay under the pig's 325).
+
+  Minutes a level on the yardstick, main -> this PR (unchanged levels left out): Lv. 6 6.5 -> 6.0, Lv. 10 14.1 -> 13.6, Lv. 11 15.2 -> 14.6, Lv. 12 15.6 -> 15.2, Lv. 15 19.4 -> 18.5, Lv. 16 19.7 -> 19.2, Lv. 18 23.7 -> 21.9, Lv. 19 24.0 -> 22.9, Lv. 21 22.2 -> 21.7, Lv. 22 24.3 -> 23.7, Lv. 26 28.8 -> 29.6, Lv. 27 32.3 -> 33.1, Lv. 28 35.2 -> 37.1, Lv. 29 39.4 -> 41.6. Lv. 1 to 10 is 52.1 minutes (52.5), Lv. 10 to 30 7.85 hours (7.87), Lv. 20 6% quicker than Lv. 19 (10%).
+- **Tests**: the pace test still covers Lv. 1 to 29 (`PACED_UNTIL`, the levels today's maps are built for); levels past 30 have no map yet, so The Ruins PR moves it up with its maps. The armour test pins Runed at Lv. 30 instead of the cap. `shared/plains.test.ts` pins the Lv. 30 to 49 bars, monster EXP to Lv. 50 and the new gap rates.
 
 ## Next agent: start here
 
