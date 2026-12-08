@@ -16,6 +16,7 @@ const TIMEOUT_MS = 60_000;
 const OFF_BY = 90;
 const HOLD_MS = 900;
 const SETTLE_MS = 800;
+const AWAY_UNITS = 4;
 const SKILL_IDS = { Blink: "blink", "Group Heal": "groupheal" };
 const CANCEL_FILL = "rgba(214, 40, 40, 0.8)";
 
@@ -33,9 +34,9 @@ const expect = async (page, what, ok) => {
 };
 
 const traceFrames = () => {
-  window.cancelSeen = { now: 0, charging: null, readyAt: {} };
+  window.cancelSeen = { now: 0, charging: null, readyAt: {}, x: null };
   window.plainsTrace = (frame) => {
-    window.cancelSeen = { now: frame.now, charging: frame.skills.charging, readyAt: { ...frame.skills.readyAt } };
+    window.cancelSeen = { now: frame.now, charging: frame.skills.charging, readyAt: { ...frame.skills.readyAt }, x: frame.me.x };
   };
 };
 
@@ -78,6 +79,12 @@ const toThePlains = async (page) => {
     await page.getByTestId("plains-me").waitFor({ state: "attached" });
   }
   await page.getByTestId("plains-connecting").waitFor({ state: "detached" });
+  // You arrive beside the Garden's portal, and a snail's bump onto its pad takes you back to the Garden mid-check
+  // (CI on #859: the Group Heal hold then never started). Walk well clear of it first.
+  await page.waitForFunction(() => window.cancelSeen.x !== null);
+  const from = await page.evaluate(() => window.cancelSeen.x);
+  await page.keyboard.down("ArrowRight");
+  await page.waitForFunction(({ from, away }) => window.cancelSeen.x - from > away, { from, away: AWAY_UNITS }).finally(() => page.keyboard.up("ArrowRight"));
 };
 
 try {
