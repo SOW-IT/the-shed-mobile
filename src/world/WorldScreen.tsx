@@ -675,9 +675,10 @@ export const WorldScreen = ({
   const [chatAsked, setChatAsked] = useState(0);
   const worldPanel: KeyPanel | null = keysOpen ? "keys" : worldMapOpen ? "map" : bagOpen ? "bag" : skillsOpen ? "skills" : questsOpen !== null ? "quests" : settingsOpen ? "settings" : null;
   const cardsOver = [person, tapped, awaySheet].some((card) => card !== null);
+  const leaveDialogAsked = leaveAsked && backFrom(world.place, world.home, world.homeLoading).kind === "leave";
   const worldOverlays = [
     cardsOver, cafe.game !== null, inMahjongLobby, watching !== null, mahjongWatch !== null, picking !== null, penSheet !== null, pickPlot !== null, buildingOffer !== null, plotCard !== null, yardCard !== null,
-    decorating, peopleOpen, shopOpen, coinsOpen, boardOpen, arcadeOpen, offerOpen, leaving, leaveAsked && backFrom(world.place, world.home, world.homeLoading).kind === "leave", devotionalAsked,
+    decorating, peopleOpen, shopOpen, coinsOpen, boardOpen, arcadeOpen, offerOpen, leaving, leaveDialogAsked, devotionalAsked,
   ];
   const worldBusy = worldOverlays.includes(true);
   const closeWorldPanels = () => {
@@ -695,16 +696,35 @@ export const WorldScreen = ({
   });
   useWebShortcuts(active && awayKind === null && world.status === "in" && !inPlains && !mahjongCovers && !editing, "world", (shortcut) => {
     if (shortcut === "close")
-      return (
-        !worldBusy &&
-        closeTopmost([
-          [worldPanel !== null, closeWorldPanels],
-          [placesOpen, () => setPlacesOpen(false)],
-          [tray, () => setTray(false)],
-          [guideOpen, () => setGuideOpen(false)],
-          [true, () => setSettingsOpen(true)],
-        ])
-      );
+      return closeTopmost([
+        [leaving || leaveDialogAsked, () => {
+          setLeaving(false);
+          onStay();
+        }],
+        [worldPanel !== null, closeWorldPanels],
+        [devotionalAsked, () => setDevotionalAsked(false)],
+        [picking !== null, () => setPicking(null)],
+        [arcadeOpen, () => setArcadeOpen(false)],
+        [peopleOpen, () => setPeopleOpen(false)],
+        [awaySheet !== null, () => setAwaySheet(null)],
+        [tapped !== null || person !== null, () => {
+          setSheet(null);
+          setPerson(null);
+        }],
+        [coinsOpen, () => setCoinsOpen(false)],
+        [plotCard !== null, () => setPlotCard(null)],
+        [yardCard !== null, () => setYardCard(null)],
+        [pickPlot !== null, () => setPickPlot(null)],
+        [penSheet !== null, () => setPenSheet(null)],
+        [buildingOffer !== null, () => setBuildingOffer(null)],
+        [offerOpen, () => setOfferOpen(false)],
+        [shopOpen, () => setShopOpen(false)],
+        [boardOpen, () => setBoardOpen(false)],
+        [placesOpen, () => setPlacesOpen(false)],
+        [tray, () => setTray(false)],
+        [guideOpen, () => setGuideOpen(false)],
+        [!worldBusy, () => setSettingsOpen(true)],
+      ]);
     const outcome = keyOutcome(shortcut, worldPanel, worldBusy || placesOpen);
     if (!outcome) return false;
     if ("chat" in outcome) {

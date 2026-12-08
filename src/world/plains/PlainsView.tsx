@@ -391,6 +391,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
         if (event.repeat || event.defaultPrevented || !shortcutRef.current(shortcut)) return;
         event.preventDefault();
         event.stopPropagation();
+        clear();
         return;
       }
       if (!playFreeRef.current()) return;
