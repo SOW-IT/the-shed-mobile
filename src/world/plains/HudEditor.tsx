@@ -11,7 +11,7 @@ import { RED_POTION } from "@shared/plainsPotions";
 import { api } from "../../../convex/_generated/api";
 import { garden, hud, plains as colours, ultimates as tint } from "../palette";
 import { ULTIMATES, type UltimateId } from "@shared/plainsUltimates";
-import { defaultSpots, fitSpots, HUD_PIECES, pieceSize, placeSpot, sameSpots, SKILL_ICON_SIZE, spotOf, type HudLayout, type HudPiece, type HudScreen } from "./hudLayout";
+import { defaultSpots, fitSpots, HUD_PIECES, pieceSize, placeSpot, sameSpots, shownSpots, SKILL_ICON_SIZE, spotOf, type HudLayout, type HudPiece, type HudScreen } from "./hudLayout";
 import { PotionIcon } from "./PotionIcon";
 import { SKILL_ICONS } from "./skillIcons";
 import { touchOf, unturnedTouches, type Touch } from "./touches";
@@ -146,7 +146,7 @@ export const HudEditor = ({ screen, left, turned, learned, slots, classSlots, sp
     }
     const size = pieceSize(held.piece);
     const want = { right: now.width - (touch.x - held.grabX) - size, bottom: now.height - (touch.y - held.grabY) - size };
-    setDraft((was) => ({ ...was, spots: placeSpot(was.spots, held.piece, want, now) }));
+    setDraft((was) => ({ ...was, spots: placeSpot(was.spots, held.piece, want, now, pieces) }));
   };
 
   const handlers = useRef({ down, move, up });
@@ -184,7 +184,7 @@ export const HudEditor = ({ screen, left, turned, learned, slots, classSlots, sp
     setBusy(true);
     setProblem(null);
     const moved = !sameSpots(draft.spots, defaultSpots(screen));
-    save({ slots: draft.slots, ...(moved ? { spots: fitSpots(draft.spots, screen) } : {}) })
+    save({ slots: draft.slots, ...(moved ? { spots: shownSpots(fitSpots(draft.spots, screen), ultimate !== null) } : {}) })
       .then(onSaved)
       .catch((error: unknown) => setProblem(error instanceof ConvexError && typeof error.data === "string" ? error.data : "Couldn't save your HUD. Try again."))
       .finally(() => setBusy(false));

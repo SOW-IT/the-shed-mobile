@@ -467,7 +467,7 @@ export class PlainsRoom<Conn> {
     const fresh = { name: joined.name, look: joined.look, ...(joined.member === undefined ? {} : { member: joined.member }), batch, visitFrom: batch + 1, visit: joined.visit, pending: NOTHING_PENDING, lastSaveAt: now, bag, hpSaved: joined.visit !== undefined && queued.some((sent) => sent.hp !== undefined) ? null : fighter.hp, skillsAt: now, quests: joined.quests, killedAt: {}, heardAt: now, ack: null, known: new Map<string, string>(), usual: null, appVersion, upgrades: saysUpgrades, delta: delta ? { fighters: new Map(), monsters: new Map() } : null, partyable, partyPeak: 1, partyAt: now, partyAsk: 0, readySaved };
     const player: Player = left ? Object.assign(left, fresh) : { id: userId, unsent: [], unsavedExp: 0, ...fresh };
     this.players.set(conn, player);
-    player.ultSaved = ultSaved;
+    player.ultSaved = ultQueued ?? ultSaved;
     player.ultimates = this.saysUltimates.get(conn) === true;
     this.saysUltimates.delete(conn);
     this.deps.send(conn, { t: "welcome", you: userId, now, bag, potions, skills, slots: slotsFor(skills, joined.hud), ...(job ? learnedFields(jobSkills, saysUpgrades) : {}), ...(Object.keys(readyAt).length > 0 ? { readyAt: saysUpgrades ? readyAt : readyKnownBefore(readyAt) } : {}) });

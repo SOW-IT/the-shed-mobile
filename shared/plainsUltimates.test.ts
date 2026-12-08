@@ -6,9 +6,9 @@ import { BEAM, BEAM_TICKS, beamShare, DAMAGE_CUT_CAP, damageCut, GALE, galeShare
 
 const T0 = 1_000_000;
 
-const classed = (job: Job, at = { x: 0, z: 0 }) => {
+const classed = (job: Job, at = { x: 0, z: 0 }, jobSkills: { id: "twinclaw"; level: number }[] = []) => {
   const field = newField("forest1", T0, 11);
-  addFighter(field, newFighter("me", { level: 15, exp: 0 }, at, T0, undefined, {}, [], job, []));
+  addFighter(field, newFighter("me", { level: 15, exp: 0 }, at, T0, undefined, {}, [], job, jobSkills));
   return field;
 };
 
@@ -156,7 +156,7 @@ describe("Arcane Beam", () => {
   });
 
   test("walks at 70%, blocks the basic attack and other skills, and follows the lock", () => {
-    const field = classed("mage");
+    const field = classed("mage", undefined, [{ id: "twinclaw", level: 1 }]);
     const [, right] = monsters(field, [{ x: 0, z: -3 }, { x: 3, z: 0 }]);
     full(field);
     askCast(field, "me", "arcanebeam", "cast", null);
@@ -171,6 +171,10 @@ describe("Arcane Beam", () => {
     const events = run(field, 2000);
     expect(ofKind(events, "hit").every((hit) => hit.skill === "arcanebeam")).toBe(true);
     expect(ofKind(events, "hit").some((hit) => hit.monster === right.id)).toBe(true);
+    run(field, BEAM.lastsMs);
+    steer(field, "me", { attack: false });
+    askCast(field, "me", "twinclaw", "cast", null);
+    expect(ofKind(run(field, 1500), "hit").some((hit) => hit.skill === "twinclaw")).toBe(true);
   });
 });
 
@@ -288,6 +292,10 @@ describe("Shadow Veil", () => {
     expect(share).toBeGreaterThan(0.4);
     expect(share).toBeLessThan(0.6);
     expect(VEIL.crit).toBe(0.5);
+    const until = me.ultimate?.until ?? 0;
+    const plainRolls = Array.from({ length: 400 }, (_, hp) => isCrit({ id: me.id, job: "rogue" }, { id: 7, hp: hp + 1 }, "sword"));
+    expect(Array.from({ length: 400 }, (_, hp) => isCrit(me, { id: 7, hp: hp + 1 }, "sword", until))).toEqual(plainRolls);
+    expect(Array.from({ length: 400 }, (_, hp) => isCrit(me, { id: 7, hp: hp + 1 }, "sword", until - 1))).toEqual(rolls);
   });
 });
 

@@ -1089,6 +1089,24 @@ describe("the map room", () => {
     expect(field().fighters.a.ult).toBe(0);
   });
 
+  test("after a rejoin before a failed meter save lands, the next leaving save compares against the queued meter", async () => {
+    const down = { now: false };
+    const { room, join, field, saves } = setup({ down, joined: () => ({ name: "A", look: LOOK, level: 12, exp: 0, batch: 0, spoils: {}, job: "warrior" }) });
+    await join("a");
+    field().fighters.a.ult = 0.42;
+    down.now = true;
+    await room.message("a", JSON.stringify({ t: "leave", fled: false }));
+    await room.settled;
+    expect(room.waitingSaves).toBe(1);
+    await join("a2", "a");
+    expect(field().fighters.a.ult).toBe(0.42);
+    down.now = false;
+    field().fighters.a.ult = 0;
+    await room.message("a2", JSON.stringify({ t: "leave", fled: false }));
+    await room.settled;
+    expect(saves.at(-1)?.claim.combat).toEqual({ ult: 0 });
+  });
+
   test("a phone that says it knows Ultimates sees them; an older one sees plain hits and no meter", async () => {
     const { room, join, step, field, to } = setup({ joined: (id) => ({ name: `Sweep ${id}`, look: LOOK, level: 12, exp: 0, batch: 0, spoils: {}, job: "warrior" }) });
     room.open("a");

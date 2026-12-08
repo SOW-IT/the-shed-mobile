@@ -1021,14 +1021,14 @@ const weaponRoll = (fighter: Pick<Fighter, "id" | "level"> & Armed, monster: Pic
   return Math.max(1, Math.round(roll * share * dealtMultiplier(fighter.level, MONSTERS[monster.kind].level)));
 };
 
-export const isCrit = (fighter: Pick<Fighter, "id"> & { job?: Job; ultimate?: UltimateOn | null }, monster: Pick<Monster, "id" | "hp">, prefix: string) => {
-  const chance = fighter.ultimate?.skill === "shadowveil" ? VEIL.crit : critChanceOf(fighter.job);
+export const isCrit = (fighter: Pick<Fighter, "id"> & { job?: Job; ultimate?: UltimateOn | null }, monster: Pick<Monster, "id" | "hp">, prefix: string, now = -Infinity) => {
+  const chance = fighter.ultimate?.skill === "shadowveil" && now < fighter.ultimate.until ? VEIL.crit : critChanceOf(fighter.job);
   return chance > 0 && hashShare(`crit:${prefix}:${fighter.id}:${monster.id}:${monster.hp}`) < chance;
 };
 
-const weaponHit = (fighter: Pick<Fighter, "id" | "level"> & Armed & { ultimate?: UltimateOn | null }, monster: Pick<Monster, "id" | "kind" | "hp">, prefix: string, share: number) => {
+const weaponHit = (fighter: Pick<Fighter, "id" | "level"> & Armed & { ultimate?: UltimateOn | null }, monster: Pick<Monster, "id" | "kind" | "hp">, prefix: string, share: number, now?: number) => {
   const base = weaponRoll(fighter, monster, prefix, share);
-  const crit = isCrit(fighter, monster, prefix);
+  const crit = isCrit(fighter, monster, prefix, now);
   return { damage: crit ? Math.max(1, Math.round(base * critMultiplierOf(fighter.job))) : base, crit };
 };
 
@@ -1887,7 +1887,7 @@ const landBasic = (field: Field, f: Fighter, job: Job, aimer: Spot & { heading: 
   const struck: Monster[] = [];
   for (const hit of targets) {
     if (!field.monsters.includes(hit.real)) continue;
-    const { damage, crit } = weaponHit(f, hit.real, "sword", basic.share);
+    const { damage, crit } = weaponHit(f, hit.real, "sword", basic.share, field.now);
     struck.push(hit.real);
     strike(field, f, hit.real, damage, knockFor(aimer, hit, aimer.heading, knock, HIT_STOP_MS), events, undefined, crit, ranged ? aimer : undefined, field.now - rewind);
   }
@@ -1909,7 +1909,7 @@ const landSwing = (field: Field, f: Fighter, events: FieldEvent[]) => {
     return;
   }
   const seenAt = rewind > 0 ? monsterAt(field, target, field.now - rewind) : target;
-  const { damage, crit } = weaponHit(f, target, "sword", 1);
+  const { damage, crit } = weaponHit(f, target, "sword", 1, field.now);
   strike(field, f, target, damage, knockFor(aimer, seenAt, aimer.heading, HIT_KNOCKBACK, HIT_STOP_MS), events, undefined, crit, undefined, field.now - rewind);
   followHits(field, f, [target]);
 };
@@ -1919,7 +1919,7 @@ const landHeavy = (field: Field, f: Fighter, cast: Cast, events: FieldEvent[]) =
   const struck: Monster[] = [];
   for (const hit of heavyTargets(field.now, { x: f.x, z: f.z, heading: cast.heading }, seen)) {
     if (!field.monsters.includes(hit.real)) continue;
-    const { damage, crit } = weaponHit(f, hit.real, "heavy", damageShare("heavy", cast.level));
+    const { damage, crit } = weaponHit(f, hit.real, "heavy", damageShare("heavy", cast.level), field.now);
     struck.push(hit.real);
     strike(field, f, hit.real, damage, knockFor(f, hit, cast.heading, HEAVY_KNOCKBACK, HIT_STOP_MS), events, "heavy", crit, undefined, field.now - ledRewind(f));
   }
@@ -1961,7 +1961,7 @@ const beginCast = (field: Field, f: Fighter, ask: CastAsk & { skill: SkillId }, 
   f.safe = { from: at, until: at + pierceSafeMs(held) };
   events.push({ kind: "cast", fighter: f.id, skill: "pierce", at, ...from, heading, to: pushEnd(from, f.push, field.map), target: target?.id ?? null });
   if (target) {
-    const { damage, crit } = weaponHit(f, target.real, "pierce", charged.share);
+    const { damage, crit } = weaponHit(f, target.real, "pierce", charged.share, field.now);
     strike(field, f, target.real, damage, knockFor(from, target, heading, PIERCE_KNOCKBACK, lungeMs(distance)), events, "pierce", crit);
     followHits(field, f, [target.real]);
   }
@@ -2068,7 +2068,7 @@ const beginJobCast = (field: Field, f: Fighter, ask: CastAsk, skill: JobSkillId,
     const landed: Monster[] = [];
     for (const hit of struck) {
       if (!field.monsters.includes(hit.real)) continue;
-      const { damage, crit } = weaponHit(f, hit.real, `${skill}:0`, share);
+      const { damage, crit } = weaponHit(f, hit.real, `${skill}:0`, share, field.now);
       landed.push(hit.real);
       strike(field, f, hit.real, damage, knockFor(hit === target ? from : stopAt, hit, heading, row.knockback ?? HIT_KNOCKBACK, motion.moveMs), events, skill, crit);
     }
@@ -2084,7 +2084,7 @@ const landLineShot = (field: Field, f: Fighter, cast: Cast, skill: JobSkillId, p
     events.push({ kind: "shot", fighter: f.id, skill, from: { x: f.x, z: f.z }, to: shotEnd(f, cast.heading, reach) });
     return;
   }
-  const { damage, crit } = weaponHit(f, hit.real, prefix, jobDamageShare(skill, cast.level));
+  const { damage, crit } = weaponHit(f, hit.real, prefix, jobDamageShare(skill, cast.level), field.now);
   strike(field, f, hit.real, damage, knockFor(f, hit, cast.heading, jobSkillRow(skill).knockback ?? HIT_KNOCKBACK, HIT_STOP_MS), events, skill, crit, f, field.now - ledRewind(f));
   followHits(field, f, [hit.real]);
 };
@@ -2116,7 +2116,7 @@ const burstAround = (field: Field, f: Fighter, cast: Cast, hit: Monster, at: Spo
   const struck: Monster[] = [];
   for (const near of ringTargets(field.now, centre, seen, jobRadius(cast.skill, cast.level))) {
     if (near.real === hit || !field.monsters.includes(near.real)) continue;
-    const { damage, crit } = weaponHit(f, near.real, `${prefix}:burst`, share);
+    const { damage, crit } = weaponHit(f, near.real, `${prefix}:burst`, share, field.now);
     strike(field, f, near.real, damage, knockFor(centre, near, cast.heading, castKnockback(cast.skill), HIT_STOP_MS), events, cast.skill, crit, undefined, field.now - ledRewind(f));
     // The phone predicts its own skill's push from the caster: this one is from the burst's middle.
     const landed = events.findLast((event) => event.kind === "hit" && event.monster === near.real.id);
@@ -2141,7 +2141,7 @@ const landJobHit = (field: Field, f: Fighter, cast: Cast, n: number, events: Fie
     const reach = skill === "twinstab" ? TWIN_STAB_REACH : jobReach(skill, cast.level) + RANGED_SLACK;
     const from = skill === "twinstab" ? pushEnd(f, f.push, field.map) : f;
     if (!target || spawning(field, target) || Math.hypot(target.x - from.x, target.z - from.z) > reach) return;
-    const { damage, crit } = weaponHit(f, target, prefix, jobDamageShare(skill, cast.level));
+    const { damage, crit } = weaponHit(f, target, prefix, jobDamageShare(skill, cast.level), field.now);
     const burstAt = { x: target.x, z: target.z };
     // Where the caster saw every monster, read before the hit moves the target.
     const burstSeen = skill === "fireball" ? seenBy(field, f, ledRewind(f)) : [];
@@ -2162,7 +2162,7 @@ const landJobHit = (field: Field, f: Fighter, cast: Cast, n: number, events: Fie
   const struck: Monster[] = [];
   for (const hit of hits) {
     if (!field.monsters.includes(hit.real)) continue;
-    const { damage, crit } = weaponHit(f, hit.real, prefix, share);
+    const { damage, crit } = weaponHit(f, hit.real, prefix, share, field.now);
     struck.push(hit.real);
     strike(field, f, hit.real, damage, knockFor(f, hit, cast.heading, knock, HIT_STOP_MS), events, skill, crit, undefined, field.now - ledRewind(f));
   }
@@ -2178,7 +2178,7 @@ const rain = (field: Field, f: Fighter, events: FieldEvent[]) => {
     const struck: Monster[] = [];
     for (const m of ringTargets(field.now, volley, field.monsters.filter((target) => fightsWith(f, target)), volley.radius)) {
       if (!field.monsters.includes(m)) continue;
-      const { damage, crit } = weaponHit(f, m, `arrowrain:${n}`, volley.share);
+      const { damage, crit } = weaponHit(f, m, `arrowrain:${n}`, volley.share, field.now);
       struck.push(m);
       strike(field, f, m, damage, knockFor(volley, m, 0, castKnockback("arrowrain"), HIT_STOP_MS), events, "arrowrain", crit, undefined, field.now);
     }
@@ -2326,7 +2326,7 @@ const beamTick = (field: Field, f: Fighter, on: UltimateOn, events: FieldEvent[]
     const struck: Monster[] = [];
     for (const hit of beamTargets(field.now, f, f.heading, seenBy(field, f, ledRewind(f)))) {
       if (!field.monsters.includes(hit.real)) continue;
-      const { damage, crit } = weaponHit(f, hit.real, `arcanebeam:${n}`, share);
+      const { damage, crit } = weaponHit(f, hit.real, `arcanebeam:${n}`, share, field.now);
       struck.push(hit.real);
       strike(field, f, hit.real, damage, knockFor(f, hit, f.heading, BEAM.knockback, HIT_STOP_MS), events, "arcanebeam", crit, undefined, field.now - ledRewind(f));
     }
@@ -2357,7 +2357,7 @@ const galeTick = (field: Field, f: Fighter, arrow: GaleFlight, events: FieldEven
   arrow.flown = flown;
   for (const m of galeHits(field.now, arrow, field.monsters.filter((target) => fightsWith(f, target)), swept, flown)) {
     arrow.hit.push(m.id);
-    const { damage, crit } = weaponHit(f, m, "galearrow", share);
+    const { damage, crit } = weaponHit(f, m, "galearrow", share, field.now);
     struck.push(m);
     strike(field, f, m, damage, { ...facing(arrow.heading), speed: GALE.knockback / (KNOCK_MS / 1000), left: GALE.knockback, wait: HIT_STOP_MS }, events, "galearrow", crit, undefined, field.now);
     const landed = events.findLast((event) => event.kind === "hit" && event.monster === m.id);

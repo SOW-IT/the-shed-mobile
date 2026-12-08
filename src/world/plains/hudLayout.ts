@@ -178,12 +178,14 @@ const nearestFree = (piece: HudPiece, want: HudSpot, others: Placed, screen: Hud
   return best;
 };
 
-const placedOf = (spots: HudLayout): Placed => HUD_PIECES.map((piece) => ({ piece, spot: spotOf(spots, piece) }));
+const placedOf = (spots: HudLayout, shown: readonly HudPiece[]): Placed => shown.map((piece) => ({ piece, spot: spotOf(spots, piece) }));
 
-export const placeSpot = (spots: HudLayout, piece: HudPiece, want: HudSpot, screen: HudScreen): HudLayout => {
-  const spot = nearestFree(piece, want, placedOf(spots), screen);
+export const placeSpot = (spots: HudLayout, piece: HudPiece, want: HudSpot, screen: HudScreen, shown: readonly HudPiece[] = HUD_PIECES): HudLayout => {
+  const spot = nearestFree(piece, want, placedOf(spots, shown), screen);
   return spot ? withSpot(spots, piece, spot) : spots;
 };
+
+export const shownSpots = (spots: HudLayout, withUltimate: boolean): HudSpots => (withUltimate ? spots : { skills: spots.skills, potion: spots.potion, attack: spots.attack });
 
 export const fitSpots = (saved: HudSpots | undefined, screen: HudScreen): HudLayout => {
   const fallback = defaultSpots(screen);

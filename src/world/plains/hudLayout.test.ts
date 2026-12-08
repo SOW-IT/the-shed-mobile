@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { ULTIMATE_SIZE, ATTACK_BOTTOM, ATTACK_NUDGE, ATTACK_SIZE, barsHalfWidth, clashes, NOTICE_HEIGHT, NOTICE_MIN_WIDTH, noticeSpan, noticeSpot, defaultSpots, fitSpots, HUD_GRID, HUD_PIECES, LABEL_WIDTH, labelSpot, mapWindowHeight, mapWindowWidth, POTION_BOTTOM, POTION_RING_SIZE, POTIONS_LIFT, placeSpot, POTIONS_RIGHT, potionsLifted, portalInView, SKILL_BOX_SIZE, snapSpot, spotBounds, spotOf, type HudLayout, type HudScreen, SKILL_EDGE, SKILL_RING_SIZE, SKILL_RINGS, worldBoardWidth, worldMapZoom } from "./hudLayout";
+import { ULTIMATE_SIZE, ATTACK_BOTTOM, ATTACK_NUDGE, ATTACK_SIZE, barsHalfWidth, clashes, NOTICE_HEIGHT, NOTICE_MIN_WIDTH, noticeSpan, noticeSpot, defaultSpots, fitSpots, HUD_GRID, HUD_PIECES, LABEL_WIDTH, labelSpot, mapWindowHeight, mapWindowWidth, POTION_BOTTOM, POTION_RING_SIZE, POTIONS_LIFT, placeSpot, POTIONS_RIGHT, shownSpots, potionsLifted, portalInView, SKILL_BOX_SIZE, snapSpot, spotBounds, spotOf, type HudLayout, type HudScreen, SKILL_EDGE, SKILL_RING_SIZE, SKILL_RINGS, worldBoardWidth, worldMapZoom } from "./hudLayout";
 
 test("the potion slot goes up above the bars only where it would cover them and the Bag", () => {
   expect(potionsLifted(667, 24)).toBe(true);
@@ -169,6 +169,19 @@ describe("the HUD editor's layout", () => {
     const moved = placeSpot(defaultSpots(wide), "potion", { right: 203, bottom: 150 }, wide);
     expect(moved.potion).toEqual({ right: 208, bottom: 144 });
     expect(moved.skills).toEqual(defaultSpots(wide).skills);
+  });
+
+  test("a hidden Ultimate button takes no room in the editor and isn't saved", () => {
+    const shown = HUD_PIECES.filter((piece) => piece !== "ultimate");
+    for (const screen of [narrow, wide]) {
+      const at = defaultSpots(screen).skills[0];
+      const landed = placeSpot(defaultSpots(screen), 0, at, screen, shown).skills[0];
+      const hiddenThere = { ...defaultSpots(screen), ultimate: landed };
+      expect(placeSpot(hiddenThere, 0, at, screen, shown).skills[0]).toEqual(landed);
+      expect(placeSpot(hiddenThere, 0, at, screen).skills[0]).not.toEqual(landed);
+    }
+    expect(shownSpots(defaultSpots(wide), false)).not.toHaveProperty("ultimate");
+    expect(shownSpots(defaultSpots(wide), true).ultimate).toEqual(defaultSpots(wide).ultimate);
   });
 
   test("slots stay in the right half, below the top buttons and inside the safe area", () => {
