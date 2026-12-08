@@ -250,7 +250,7 @@ export const SkillsBody = ({ onLearned }: { onLearned?: (() => void) | undefined
                               testID={`plains-skill-row-${up.id}`}
                               levelTestID={`plains-skill-level-${up.id}`}
                             />
-                            {short ? null : <Text style={[styles.pairName, state === "closed" ? styles.pairNameOff : null]} numberOfLines={2}>{up.name}</Text>}
+                            {short ? null : <Text style={[styles.pairName, state === "closed" ? styles.pairNameOff : null]} numberOfLines={up.name.includes(" ") ? 2 : 1} adjustsFontSizeToFit={!up.name.includes(" ")} minimumFontScale={0.75}>{up.name}</Text>}
                             {state === "open" && !short ? <Text style={styles.choose} testID={`plains-skill-choose-tag-${up.id}`}>Choose</Text> : null}
                           </View>
                         );
