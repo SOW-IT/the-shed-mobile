@@ -603,7 +603,7 @@ export const WorldScreen = ({
   useLandscape(inFront && (tableLandscape === "on" || asked?.sideways === true));
   const inPlains = isPlainsMap(world.place) && active && awayKind === null;
   useLandscape(inPlains);
-  const [questsOpen, setQuestsOpen] = useState(false);
+  const [questsOpen, setQuestsOpen] = useState<"intro" | "quests" | null>(null);
   const [skillsOpen, setSkillsOpen] = useState(false);
   // The table's own layout decides (MahjongTable): drawn turned, it has no chat at all, so the bar is hidden and chat closes;
   // sideways (the app landscape), chat waits behind its button; upright (a tall desktop window with the option on), the bar stays.
@@ -673,11 +673,11 @@ export const WorldScreen = ({
   }, [typingAt, wake]);
   const [keysOpen, setKeysOpen] = useState(false);
   const [chatAsked, setChatAsked] = useState(0);
-  const worldPanel: KeyPanel | null = keysOpen ? "keys" : worldMapOpen ? "map" : bagOpen ? "bag" : skillsOpen ? "skills" : questsOpen ? "quests" : settingsOpen ? "settings" : null;
-  const cardsOver = [person, sheet, awaySheet].some((card) => card !== null);
+  const worldPanel: KeyPanel | null = keysOpen ? "keys" : worldMapOpen ? "map" : bagOpen ? "bag" : skillsOpen ? "skills" : questsOpen !== null ? "quests" : settingsOpen ? "settings" : null;
+  const cardsOver = [person, tapped, awaySheet].some((card) => card !== null);
   const worldOverlays = [
-    cardsOver, watching !== null, mahjongWatch !== null, picking !== null, penSheet !== null, pickPlot !== null, buildingOffer !== null, plotCard !== null, yardCard !== null,
-    decorating, peopleOpen, shopOpen, coinsOpen, boardOpen, arcadeOpen, offerOpen, leaving, leaveAsked, devotionalAsked,
+    cardsOver, cafe.game !== null, watching !== null, mahjongWatch !== null, picking !== null, penSheet !== null, pickPlot !== null, buildingOffer !== null, plotCard !== null, yardCard !== null,
+    decorating, peopleOpen, shopOpen, coinsOpen, boardOpen, arcadeOpen, offerOpen, leaving, leaveAsked && backFrom(world.place, world.home, world.homeLoading).kind === "leave", devotionalAsked,
   ];
   const worldBusy = worldOverlays.includes(true);
   const closeWorldPanels = () => {
@@ -685,7 +685,7 @@ export const WorldScreen = ({
     setWorldMapOpen(false);
     setBagOpen(false);
     setSkillsOpen(false);
-    setQuestsOpen(false);
+    setQuestsOpen(null);
     setSettingsOpen(false);
   };
   useWebShortcuts(inPlains && plainsChat, "plains", (shortcut) => {
@@ -718,7 +718,7 @@ export const WorldScreen = ({
     if (outcome.open === "map") setWorldMapOpen(true);
     else if (outcome.open === "bag") setBagOpen(true);
     else if (outcome.open === "skills") setSkillsOpen(true);
-    else if (outcome.open === "quests") setQuestsOpen(true);
+    else if (outcome.open === "quests") setQuestsOpen("quests");
     else if (outcome.open === "settings") setSettingsOpen(true);
     else setKeysOpen(true);
     return true;
@@ -831,7 +831,7 @@ export const WorldScreen = ({
       else if (kind === "noticeboard") onCalendar();
       else if (kind === "notices") openBoard();
       else if (kind === "piano") onPraise();
-      else if (kind === "signpost") setQuestsOpen(true);
+      else if (kind === "signpost") setQuestsOpen("intro");
     }, 120);
     return () => clearInterval(id);
   }, [propTrip, openArcade, openBoard, onCalendar, onPraise]);
@@ -1323,7 +1323,7 @@ export const WorldScreen = ({
   const goToNoticeBoard = () => goToObject("noticeboard", onCalendar);
   const goToNotices = () => goToObject("notices", openBoard);
   const goToPiano = () => goToObject("piano", onPraise);
-  const goToSignpost = () => goToObject("signpost", () => setQuestsOpen(true));
+  const goToSignpost = () => goToObject("signpost", () => setQuestsOpen("intro"));
   // The first tap takes you behind the lectern to face the room; a tap while
   // you stand there offers Devotionals.
   const goToLectern = () => goToObject("lectern", () => setDevotionalAsked(true));
@@ -2089,7 +2089,8 @@ export const WorldScreen = ({
           onDevotional();
         }}
       />
-      {questsOpen ? <QuestCard intro maps={[]} onClose={() => setQuestsOpen(false)} /> : null}
+      {questsOpen === "intro" ? <QuestCard intro maps={[]} onClose={() => setQuestsOpen(null)} /> : null}
+      {questsOpen === "quests" ? <QuestCard intro={false} onClose={() => setQuestsOpen(null)} /> : null}
       {skillsOpen ? <SkillsCard onClose={() => setSkillsOpen(false)} /> : null}
       {keysOpen ? <KeysCard where="world" onClose={() => setKeysOpen(false)} /> : null}
       {worldMapOpen ? (

@@ -272,7 +272,8 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
   const [keysOpen, setKeysOpen] = useState(false);
   const keyPanel: KeyPanel | null = keysOpen ? "keys" : mapOpen ? "map" : bagOpen ? "bag" : menu;
   const stuck = covered || game.defeated !== null || cantOpen || leaving;
-  const keyBusy = stuck || leaveOpen || questsOpen !== null || fighterOpen !== null || partyOpen || reactionsOpen;
+  const partyShown = Boolean(party && partyOpen);
+  const keyBusy = stuck || leaveOpen || questsOpen !== null || fighterOpen !== null || partyShown || reactionsOpen;
   const onShortcut = (shortcut: Shortcut) => {
     if (shortcut === "close")
       return (
@@ -285,7 +286,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
           [keysOpen, () => setKeysOpen(false)],
           [questsOpen !== null, () => setQuestsOpen(null)],
           [fighterOpen !== null, () => setFighterOpen(null)],
-          [partyOpen, () => setPartyOpen(false)],
+          [partyShown, () => setPartyOpen(false)],
           [reactionsOpen, () => setReactionsOpen(false)],
           [true, () => setMenu("settings")],
         ])
