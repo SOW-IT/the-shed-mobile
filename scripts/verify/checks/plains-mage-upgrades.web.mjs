@@ -155,8 +155,10 @@ try {
   const before = await warper.evaluate(hpText);
   const lightWants = Math.min(LIGHT_HEAL, before.top - before.hp);
   await expect(warper, `the Warp Mage starts hurt enough to heal (${before.hp} / ${before.top})`, lightWants > 0);
+  // Timed from the press itself: waiting for the ring to be ready can take a cooldown.
+  const lightKey = await ringKey(warper, "Guardian Light");
   const lit = Date.now();
-  await warper.keyboard.press(await ringKey(warper, "Guardian Light"));
+  await warper.keyboard.press(lightKey);
   await expect(warper, "Guardian Light's flash is drawn", drew(warper, "plains-zone-guardianlight"));
   await expect(warper, "the Mage wears the shield", drew(warper, "plains-shield"));
   await warper.screenshot({ path: `${OUT}/plains-mage-upgrades-3-guardian-light.png` });
