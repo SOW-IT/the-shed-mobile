@@ -2908,8 +2908,8 @@ const touchedLately = (field: Field, f: Fighter, m: Monster) => {
     if (outOfReachThen(field, m, at)) return false;
     const seen = monsterAt(field, m, at);
     const when = Math.min(field.now, at + f.rewind);
-    // A late report of a bump during Pierce's lunge doesn't count either (Greptile on #771).
-    if (lungingAt(f, when) || isSafe(f, when)) return false;
+    // A late report of a bump during Pierce's lunge, or Trample's run, doesn't count either (Greptile on #771).
+    if (lungingAt(f, when) || isSafe(f, when) || trampling(f.cast, when)) return false;
     const me = fighterAt(field, f, when);
     return Math.hypot(me.x - seen.x, me.z - seen.z) < TOUCH_RANGE + TOUCH_SLACK;
   });

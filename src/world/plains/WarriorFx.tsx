@@ -68,7 +68,15 @@ export const CrushingBlowFx = ({ cam, at, heading, size, lasts, age }: Zone & { 
 /** When Whirlwind's swing lands, from the release. */
 const WHIRL_HIT_MS = 200;
 const WHIRL_SWEEP_MS = 350;
-const WHIRL_SEGMENTS = 14;
+const WHIRL_SEGMENTS = 36;
+// Each piece of the sweep runs a little into the next, so the arc reads as one stroke, not a string of beads.
+const WHIRL_OVERLAP = 0.6;
+/** The sweep's three strokes, back to front: its shadow, its glow and the steel's edge. */
+const WHIRL_LAYERS = [
+  { colour: colours.bladeShadow, opacity: 0.55, thick: 0.3, least: 5 },
+  { colour: colours.bladeGlow, opacity: 0.7, thick: 0.2, least: 3 },
+  { colour: colours.bladeArc, opacity: 0.95, thick: 0.08, least: 1.5 },
+];
 
 /** Whirlwind: one broad steel sweep all the way round the Warrior, out to `size`, the ground ring flashing as it lands. */
 export const WhirlwindFx = ({ cam, at, size, lasts, age }: Zone) => {
@@ -77,29 +85,29 @@ export const WhirlwindFx = ({ cam, at, size, lasts, age }: Zone) => {
   const head = sweep * 2 * Math.PI;
   const flash = age >= WHIRL_HIT_MS ? Math.exp(-(age - WHIRL_HIT_MS) / 120) : 0;
   const reach = size * 0.92;
+  const gone = 1 - clamp01((age - WHIRL_SWEEP_MS) / 200);
+  // The tail trails most of a turn behind the sword's tip, thinning toward its end.
+  const pieces = Array.from({ length: WHIRL_SEGMENTS }, (_, n) => {
+    const t1 = (n + 1) / WHIRL_SEGMENTS;
+    const a0 = head - (1 - n / WHIRL_SEGMENTS) * 1.6 * Math.PI;
+    const a1 = head - (1 - t1) * 1.6 * Math.PI + (WHIRL_OVERLAP * 1.6 * Math.PI) / WHIRL_SEGMENTS;
+    if (a1 < 0) return null;
+    const a = cam.project([at.x + Math.sin(Math.max(0, a0)) * reach, 0.7, at.z + Math.cos(Math.max(0, a0)) * reach]);
+    const b = cam.project([at.x + Math.sin(a1) * reach, 0.7, at.z + Math.cos(a1) * reach]);
+    return { id: n, a, b, tail: 0.15 + 0.85 * t1 };
+  }).filter((piece) => piece !== null);
   return (
     <View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: fade }]} testID="plains-zone-whirlwind">
       <GroundRing cam={cam} at={at} radius={size} fill={colours.bladeGlow} edge={colours.bladeShadow} opacity={0.35 + 0.5 * flash} width={2 + 2.5 * flash} />
       {age >= WHIRL_HIT_MS ? <GroundRing cam={cam} at={at} radius={size * (0.6 + 0.5 * easeOut2(clamp01((age - WHIRL_HIT_MS) / 300)))} fill="transparent" edge={colours.dust} opacity={0.7 * (1 - clamp01((age - WHIRL_HIT_MS) / 300))} width={3} /> : null}
-      {Array.from({ length: WHIRL_SEGMENTS }, (_, n) => {
-        // The tail trails a full turn behind the sword's tip, fading toward its end.
-        const t0 = n / WHIRL_SEGMENTS;
-        const t1 = (n + 1) / WHIRL_SEGMENTS;
-        const a0 = head - (1 - t0) * 1.6 * Math.PI;
-        const a1 = head - (1 - t1) * 1.6 * Math.PI;
-        if (a1 < 0) return null;
-        const p0 = cam.project([at.x + Math.sin(Math.max(0, a0)) * reach, 0.7, at.z + Math.cos(Math.max(0, a0)) * reach]);
-        const p1 = cam.project([at.x + Math.sin(a1) * reach, 0.7, at.z + Math.cos(a1) * reach]);
-        const tail = 0.15 + 0.85 * t1;
-        const gone = 1 - clamp01((age - WHIRL_SWEEP_MS) / 200);
-        return (
-          <View key={n}>
-            <Streak a={p0} b={p1} thick={Math.max(5, 0.3 * cam.k * tail)} colour={colours.bladeShadow} opacity={0.6 * tail * gone} />
-            <Streak a={p0} b={p1} thick={Math.max(3, 0.2 * cam.k * tail)} colour={colours.bladeGlow} opacity={0.7 * tail * gone} />
-            <Streak a={p0} b={p1} thick={Math.max(1.5, 0.08 * cam.k * tail)} colour={colours.bladeArc} opacity={0.95 * tail * gone} />
-          </View>
-        );
-      })}
+      {WHIRL_LAYERS.map((layer) => (
+        // Each layer fades as one, so where its pieces overlap they don't darken into beads.
+        <View key={layer.colour} style={[StyleSheet.absoluteFill, { opacity: layer.opacity * gone }]}>
+          {pieces.map((piece) => (
+            <Streak key={piece.id} a={piece.a} b={piece.b} thick={Math.max(layer.least, layer.thick * cam.k * piece.tail)} colour={layer.colour} opacity={1} />
+          ))}
+        </View>
+      ))}
     </View>
   );
 };
@@ -162,24 +170,34 @@ export const FortressGlow = ({ cam, at, now }: { cam: PlainsCamera; at: Spot; no
 const STARS = 3;
 const STAR_TURN_MS = 1000;
 const STAR_FADE_MS = 300;
+/** How far from the middle of its head the stars circle, in units. */
+const STAR_ORBIT = 0.42;
 
 /** A stunned monster: three stars circling over its head, fading out as the stun runs out. */
 export const DazedStars = ({ cam, at, left, now, height }: { cam: PlainsCamera; at: Spot; left: number; now: number; height: number }) => {
   const fade = clamp01(left / STAR_FADE_MS);
-  const size = Math.max(6, 0.2 * cam.k);
+  const size = Math.max(12, 0.36 * cam.k);
+  const centre = cam.project([at.x, height, at.z]);
+  const ring = cam.project([at.x + STAR_ORBIT, height, at.z]);
+  const ringTop = cam.project([at.x, height, at.z + STAR_ORBIT]);
+  const rx = Math.abs(ring.x - centre.x);
+  const ry = Math.max(2, Math.abs(ringTop.y - centre.y));
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill} testID="plains-dazed">
+      <View style={[styles.orbit, { left: centre.x - rx, top: centre.y - ry, width: rx * 2, height: ry * 2, borderRadius: rx, opacity: 0.55 * fade }]} />
       {Array.from({ length: STARS }, (_, n) => {
         const angle = (now / STAR_TURN_MS) * 2 * Math.PI + (n * 2 * Math.PI) / STARS;
-        const spot = cam.project([at.x + Math.sin(angle) * 0.35, height + 0.06 * Math.cos(angle), at.z + Math.cos(angle) * 0.35]);
+        const spot = cam.project([at.x + Math.sin(angle) * STAR_ORBIT, height, at.z + Math.cos(angle) * STAR_ORBIT]);
         // The stars behind its head are smaller and dimmer.
         const near = 0.75 + 0.25 * Math.cos(angle);
         const s = size * near;
         return (
-          <View key={n} style={{ position: "absolute", left: spot.x - s / 2, top: spot.y - s / 2, width: s, height: s, opacity: fade * (0.55 + 0.45 * near) }}>
-            <View style={[styles.ray, { width: s, height: s / 4, top: (s * 3) / 8 }]} />
-            <View style={[styles.ray, { width: s / 4, height: s, left: (s * 3) / 8 }]} />
-            <View style={[styles.core, { left: s * 0.3, top: s * 0.3, width: s * 0.4, height: s * 0.4, borderRadius: s * 0.2 }]} />
+          <View key={n} style={{ position: "absolute", left: spot.x - s / 2, top: spot.y - s / 2, width: s, height: s, opacity: fade * (0.6 + 0.4 * near), transform: [{ rotate: `${(now / 4) % 360}deg` }] }}>
+            <View style={[styles.rayEdge, { width: s, height: s / 3, top: s / 3, borderRadius: s / 6 }]} />
+            <View style={[styles.rayEdge, { width: s / 3, height: s, left: s / 3, borderRadius: s / 6 }]} />
+            <View style={[styles.ray, { left: 1.5, width: s - 3, height: s / 3 - 3, top: s / 3 + 1.5, borderRadius: s / 6 }]} />
+            <View style={[styles.ray, { top: 1.5, width: s / 3 - 3, height: s - 3, left: s / 3 + 1.5, borderRadius: s / 6 }]} />
+            <View style={[styles.core, { left: s * 0.32, top: s * 0.32, width: s * 0.36, height: s * 0.36, borderRadius: s * 0.18 }]} />
           </View>
         );
       })}
@@ -189,6 +207,8 @@ export const DazedStars = ({ cam, at, left, now, height }: { cam: PlainsCamera; 
 
 const styles = StyleSheet.create({
   shell: { position: "absolute", borderWidth: 3, borderColor: colours.fortressEdge, backgroundColor: colours.fortressGlow },
-  ray: { position: "absolute", backgroundColor: colours.dazeStar, borderRadius: 2 },
+  ray: { position: "absolute", backgroundColor: colours.dazeStar },
+  rayEdge: { position: "absolute", backgroundColor: colours.dazeEdge },
+  orbit: { position: "absolute", borderWidth: 1.5, borderColor: colours.dazeStar },
   core: { position: "absolute", backgroundColor: colours.dazeCore },
 });

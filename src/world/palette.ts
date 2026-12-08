@@ -1021,6 +1021,8 @@ export const plains = {
   warCryShade: "rgba(120, 30, 10, 0.55)",
   /** A stunned monster's stars. */
   dazeStar: "#FFE066",
+  // The dark edge round each star, so it reads over grass and sky alike.
+  dazeEdge: "#5B4500",
   dazeCore: "#FFFBE6",
   crit: "#FFD43B",
   critCore: "#FFF8D6",

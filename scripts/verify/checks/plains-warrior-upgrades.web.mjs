@@ -4,7 +4,8 @@
 // seeded Warriors, each at rank 3 of what they took:
 //  - Fortress: the heavier guard is drawn on the Warrior.
 //  - Crushing Blow: holding shows the blow's reach, letting go brings it down.
-//  - Stunning Charge: next to a monster, the Warrior rushes into it and stars circle its head.
+//  - Stunning Charge: in The Forest 1, whose mushrooms and slimes live through the charge, the Warrior lines up on one,
+//    rushes into it, and stars circle its head.
 //  - War Cry: the shout rolls out as far as its reach, and the guard is drawn on the Warrior.
 //  - Whirlwind: holding shows the circle, letting go sweeps all the way round.
 //  - Trample: the Warrior rushes on, as far as its reach, leaving a rush trail.
@@ -32,6 +33,10 @@ const CRY_UNITS = 3.22;
 const TRAMPLE_UNITS = 4.22;
 // Cleave's upgrades grow to their full size in 1.2 s of holding.
 const FULL_HOLD_MS = 1200;
+// Charge's rush hits the first monster straight ahead (pierceTarget in shared/plains.ts): at rank 3 up to 1.2 units
+// on and PIERCE_STOP (0.55) past that, and no more than PIERCE_WIDTH (0.6) to the side.
+const CHARGE_AHEAD = { min: 0.7, max: 1.6 };
+const CHARGE_SIDE = 0.35;
 
 mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
@@ -49,7 +54,7 @@ const traceFrames = () => {
   window.seen = { me: null, monsters: [], zones: [], trails: [], ids: {}, charging: null, now: 0 };
   window.plainsTrace = (frame) => {
     const seen = window.seen;
-    seen.me = { id: frame.me.id, x: frame.me.x, z: frame.me.z };
+    seen.me = { id: frame.me.id, x: frame.me.x, z: frame.me.z, heading: frame.me.heading };
     seen.monsters = frame.monsters.map((m) => ({ id: m.id, x: m.x, z: m.z, bornAt: m.bornAt }));
     seen.now = frame.now;
     seen.charging = frame.skills.charging;
@@ -89,10 +94,10 @@ const readTree = async (page, who, taken, closed) => {
   await page.getByTestId(`plains-skill-row-${taken[0]}`).click();
   await page.getByTestId("plains-skill-detail").waitFor();
 };
-const intoPlains = async (page) => {
+const intoPlains = async (page, map = "plains1") => {
   await page.getByTestId("plains-skills-close").click();
   await page.getByTestId("world-map-open").click();
-  await page.getByTestId("world-map-spot-plains1").click();
+  await page.getByTestId(`world-map-spot-${map}`).click();
   await page.getByTestId("teleport-yes").click();
   await page.getByTestId("plains-me").waitFor({ state: "attached" });
   await page.getByTestId("plains-connecting").waitFor({ state: "detached" });
@@ -124,6 +129,8 @@ const ringKey = (page, name) =>
   }, `${name}, ready`, { timeout: 30_000 }).then((handle) => handle.jsonValue());
 const zoneOf = (page, skill) => page.waitForFunction((skill) => window.seen.zones.find((zone) => zone.skill === skill) ?? null, skill, { timeout: 10_000 }).then((zone) => zone.jsonValue(), () => null);
 const drew = (page, id) => page.waitForFunction((id) => window.seen.ids[id] === true, id, { timeout: 10_000 }).then(() => true, () => false);
+/** Waits `ms` on the room's clock from now. */
+const landed = async (page, ms) => page.waitForFunction((at) => window.seen.now >= at, (await page.evaluate(() => window.seen.now)) + ms);
 const gap = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 /** Holds `key` for `ms` on the room's clock, takes a screenshot of the aim, and lets go. */
 const holdAndLetGo = async (page, key, ms, shot) => {
@@ -141,26 +148,50 @@ const movesOn = async (page, key, far, ms = 3000) => {
 };
 // A monster in its first second (SPAWN_MS in shared/plains.ts) can't be targeted: a charge passes over it.
 const SPAWN_MS = 1000;
-/** Walks with the arrow keys until a monster a charge can hit (one past its first second) is within `near` units, and stops. */
-const walkUpTo = async (page, near) => {
+/** Steps with `keys` held for 150 ms on the room's clock. */
+const stepWith = async (page, keys) => {
+  for (const key of keys) await page.keyboard.down(key);
+  await page.waitForFunction((at) => window.seen.now >= at, (await page.evaluate(() => window.seen.now)) + 150);
+  for (const key of keys) await page.keyboard.up(key);
+};
+/**
+ * Walks with the arrow keys until a monster a charge can hit (one past its first second) is straight east or west of
+ * the Warrior, within the charge's reach, and the Warrior faces it. Returns which way, or null.
+ */
+const lineUp = async (page) => {
   // Which way ArrowUp walks on this camera: a short step tells.
   const before = await page.evaluate(() => window.seen.me.z);
   await page.keyboard.down("ArrowUp");
   await page.waitForFunction((z) => Math.abs(window.seen.me.z - z) > 0.2, before, { timeout: 5000 });
   await page.keyboard.up("ArrowUp");
   const upIsMinusZ = (await page.evaluate(() => window.seen.me.z)) < before;
-  for (let tries = 0; tries < 80; tries++) {
-    const closest = await page.evaluate((spawnMs) => {
+  for (let tries = 0; tries < 120; tries++) {
+    const seen = await page.evaluate((spawnMs) => {
       const me = window.seen.me;
-      return window.seen.monsters.filter((m) => window.seen.now - m.bornAt >= spawnMs).map((m) => ({ dx: m.x - me.x, dz: m.z - me.z })).sort((a, b) => Math.hypot(a.dx, a.dz) - Math.hypot(b.dx, b.dz))[0] ?? null;
+      const closest = window.seen.monsters.filter((m) => window.seen.now - m.bornAt >= spawnMs).map((m) => ({ dx: m.x - me.x, dz: m.z - me.z })).sort((a, b) => Math.hypot(a.dx, a.dz) - Math.hypot(b.dx, b.dz))[0] ?? null;
+      return { closest, heading: me.heading };
     }, SPAWN_MS);
-    if (closest && Math.hypot(closest.dx, closest.dz) <= near) return true;
-    const keys = closest ? [Math.abs(closest.dx) > 0.4 ? (closest.dx > 0 ? "ArrowRight" : "ArrowLeft") : null, Math.abs(closest.dz) > 0.4 ? ((closest.dz < 0) === upIsMinusZ ? "ArrowUp" : "ArrowDown") : null].filter(Boolean) : ["ArrowRight"];
-    for (const key of keys) await page.keyboard.down(key);
-    await page.waitForFunction((at) => window.seen.now >= at, (await page.evaluate(() => window.seen.now)) + 150);
-    for (const key of keys) await page.keyboard.up(key);
+    const m = seen.closest;
+    if (!m) {
+      await stepWith(page, ["ArrowRight"]);
+      continue;
+    }
+    const toward = m.dx > 0 ? "ArrowRight" : "ArrowLeft";
+    const away = m.dx > 0 ? "ArrowLeft" : "ArrowRight";
+    const ahead = Math.abs(m.dx);
+    if (Math.abs(m.dz) > CHARGE_SIDE) await stepWith(page, [(m.dz < 0) === upIsMinusZ ? "ArrowUp" : "ArrowDown"]);
+    else if (ahead > CHARGE_AHEAD.max) await stepWith(page, [toward]);
+    else if (ahead < CHARGE_AHEAD.min) await stepWith(page, [away]);
+    else {
+      // In place: east is heading π/2, west −π/2. Turn with a tap toward it if the Warrior faces elsewhere.
+      const want = m.dx > 0 ? Math.PI / 2 : -Math.PI / 2;
+      if (Math.abs(Math.atan2(Math.sin(seen.heading - want), Math.cos(seen.heading - want))) < 0.2) return toward;
+      await page.keyboard.down(toward);
+      await page.waitForFunction((want) => Math.abs(Math.atan2(Math.sin(window.seen.me.heading - want), Math.cos(window.seen.me.heading - want))) < 0.2, want, { timeout: 3000 }).catch(() => {});
+      await page.keyboard.up(toward);
+    }
   }
-  return false;
+  return null;
 };
 
 try {
@@ -177,18 +208,27 @@ try {
 
   await holdAndLetGo(crusher, await ringKey(crusher, "Crushing Blow"), FULL_HOLD_MS, `${OUT}/plains-warrior-upgrades-3-crushing-blow-aim.png`);
   const blow = await zoneOf(crusher, "crushingblow");
+  // The blow lands 250 ms after the release and is gone again in half a second: the screenshot is taken as it lands.
+  await landed(crusher, 280);
+  await crusher.screenshot({ path: `${OUT}/plains-warrior-upgrades-4-crushing-blow.png` });
   await expect(crusher, "Crushing Blow comes down", blow !== null);
   if (blow) await expect(crusher, `the blow reaches ${CRUSH_UNITS} units (got ${blow.size})`, Math.abs(blow.size - CRUSH_UNITS) < 0.05);
   await expect(crusher, "the blow is drawn", drew(crusher, "plains-zone-crushingblow"));
-  await crusher.screenshot({ path: `${OUT}/plains-warrior-upgrades-4-crushing-blow.png` });
 
-  await expect(crusher, "the Warrior walks up to a monster", walkUpTo(crusher, 1.6));
-  // A swing at it locks on, so the charge is aimed at it.
-  await crusher.keyboard.press("Space");
-  const chargeKey = await ringKey(crusher, "Stunning Charge");
-  await crusher.waitForFunction(({ spawnMs }) => window.seen.monsters.some((m) => window.seen.now - m.bornAt >= spawnMs && Math.hypot(m.x - window.seen.me.x, m.z - window.seen.me.z) <= 1.7), { spawnMs: SPAWN_MS }, { timeout: 5000 });
-  await crusher.keyboard.press(chargeKey);
-  await expect(crusher, "the monster Stunning Charge hits is stunned: stars circle its head", drew(crusher, "plains-dazed"));
+  await backToGarden(crusher);
+  // The Plains 1's snails die of a Lv. 30 Warrior's charge before a stun could show: The Forest 1's mushrooms don't.
+  await readTree(crusher, "the Crushing Blow Warrior", ["crushingblow"], []);
+  await intoPlains(crusher, "forest1");
+  // The monster can step out of the way between lining up and the press reaching the room: up to three tries, each
+  // from a ready ring.
+  let stunned = false;
+  for (let tries = 0; tries < 3 && !stunned; tries++) {
+    const chargeKey = await ringKey(crusher, "Stunning Charge");
+    if ((await lineUp(crusher)) === null) continue;
+    await crusher.keyboard.press(chargeKey);
+    stunned = await crusher.waitForFunction(() => document.querySelector('[data-testid="plains-dazed"]') !== null, undefined, { timeout: 2000 }).then(() => true, () => false);
+  }
+  await expect(crusher, "the monster Stunning Charge hits is stunned: stars circle its head", stunned);
   await crusher.screenshot({ path: `${OUT}/plains-warrior-upgrades-5-stunning-charge.png` });
   await expect(crusher, "Stunning Charge leaves a rush trail", crusher.evaluate(() => window.seen.trails.some((trail) => trail.skill === "rush")));
   await backToGarden(crusher);
@@ -212,10 +252,12 @@ try {
   await holdAndLetGo(whirler, await ringKey(whirler, "Whirlwind"), FULL_HOLD_MS, `${OUT}/plains-warrior-upgrades-8-whirlwind-aim.png`);
   await expect(whirler, "holding Whirlwind shows its circle", drew(whirler, "plains-whirlwind-area"));
   const whirl = await zoneOf(whirler, "whirlwind");
+  // Half way round its sweep, which takes 350 ms.
+  await landed(whirler, 200);
+  await whirler.screenshot({ path: `${OUT}/plains-warrior-upgrades-9-whirlwind.png` });
   await expect(whirler, "Whirlwind sweeps", whirl !== null);
   if (whirl) await expect(whirler, `the sweep is ${WHIRL_UNITS} units round (got ${whirl.size})`, Math.abs(whirl.size - WHIRL_UNITS) < 0.05);
   await expect(whirler, "the sweep is drawn", drew(whirler, "plains-zone-whirlwind"));
-  await whirler.screenshot({ path: `${OUT}/plains-warrior-upgrades-9-whirlwind.png` });
 
   const run = await movesOn(whirler, await ringKey(whirler, "Trample"), TRAMPLE_UNITS - 0.3);
   await whirler.screenshot({ path: `${OUT}/plains-warrior-upgrades-10-trample.png` });
