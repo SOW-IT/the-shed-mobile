@@ -645,8 +645,8 @@ describe("fighting", () => {
       touches.push(...ofKind(run(field, STEP_MS), "hurt").map((h) => h.damage));
     }
     expect(touches.length).toBeGreaterThan(0);
-    for (const d of touches) expect(d).toBeGreaterThanOrEqual(6);
-    for (const d of touches) expect(d).toBeLessThanOrEqual(8);
+    for (const d of touches) expect(d).toBeGreaterThanOrEqual(5);
+    for (const d of touches) expect(d).toBeLessThanOrEqual(7);
   });
 
   test("the phone predicts the same hits with gear as the room deals", () => {
@@ -655,7 +655,7 @@ describe("fighting", () => {
     const bare = { id: "me", level: 1, hp: 50 };
     expect(swordRoll(geared, snail)).toBeGreaterThanOrEqual(18);
     expect(swordRoll(bare, snail)).toBeLessThanOrEqual(9);
-    expect(touchRoll(geared, snail)).toBe(Math.max(1, touchRoll(bare, snail) - 2));
+    expect(touchRoll(geared, snail)).toBe(Math.max(1, touchRoll(bare, snail) - 3));
     expect(swordRoll({ ...bare, gear: { sword: "made-up" } }, snail)).toBe(swordRoll(bare, snail));
   });
 
