@@ -8,6 +8,33 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.25] - 2026-12-08
+
+### Changed
+- **The Plains menu is one panel.** The Settings button opens Skills, Quests and Settings in one card that keeps its size and place on every tab, with icon tabs on a dark bar and badges for skill points to spend and quests ready to claim.
+- **Quests are grouped by map.** The Quests tab lists each map from The Highlands 3 down to The Plains 1. The map you're on starts open and in view, marked Here; the rest stay closed, each showing how many of its quests you've done and how many are ready to claim. Quests you haven't taken show their monsters as chips beside Accept.
+- **Settings are icon rows.** Small minimap and Auto-lock on hit are switches that read on the cream card, and Edit HUD is a row of its own.
+
+## [2.17.24] - 2026-12-08
+
+### Changed
+- **The Plains HUD.** The HP and EXP bars are longer (up to 360 wide where the screen has room), the class letter beside the level is gone, and the level is a small chip on the bars' top-left corner instead of its own box. The Bag moves to the left end of the bars to make room.
+- Edit HUD moves the attack button too, saved with the other rings. By default it sits 12 pt further in from the right edge, and the Q ring moves up a little to stay clear of it.
+- The chat log in The Plains shows 3 lines instead of 5.
+- The minimap and the chat log still fade strongly when your own fighter walks behind them, but only slightly for monsters, so they stay readable.
+
+### Fixed
+- Tapping a monster behind the chat log locks onto it instead of being caught by the chat.
+- Tapping empty ground on the left half of the screen (where the joystick is) no longer drops your lock.
+
+## [2.17.23] - 2026-12-08
+
+### Changed
+- **A hawk in the air can be hit.** Any attack or skill that reaches it hits it for the usual damage and stuns it, and a stunned hawk hovers until the stun ends; it isn't knocked down and still doesn't hurt by touch. Locking onto a hawk in the air now turns you toward it, on the phone and in the room alike.
+
+### Fixed
+- **Twin Claw, Double Shot and Twin Stab no longer waste their second hit.** If the first hit kills its target, the second claw, arrow or stab goes to another monster in the skill's reach (for Twin Stab, on the blade's side of where the lunge ends). With none nearby it lands nothing, as before.
+
 ## [2.17.22] - 2026-12-08
 
 ### Fixed

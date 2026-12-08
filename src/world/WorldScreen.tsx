@@ -108,7 +108,7 @@ import { inLobbyAt, playingAtTable, useSatIn } from "./mahjong/sat";
 import { mahjongTags, mahjongTap, tableToWatch, takeoverSeats } from "./mahjong/tap";
 import { useMahjong } from "./mahjong/useMahjong";
 
-const PLAINS_CHAT_LINES = 5;
+const PLAINS_CHAT_LINES = 3;
 
 const KEYBOARD_GAP = 8;
 

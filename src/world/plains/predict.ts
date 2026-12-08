@@ -1,4 +1,4 @@
-import { inBounds, maxHp, moveToward, outOfReach, PIERCE_MS, pierceSafeMs, PRESS_KEEP_MS, slideStep, SWING_MS, walkSpeed, walkStep, type Cast, type PlainsMap, type Push } from "../../../shared/plains";
+import { inBounds, maxHp, moveToward, PIERCE_MS, pierceSafeMs, PRESS_KEEP_MS, slideStep, SWING_MS, walkSpeed, walkStep, type Cast, type PlainsMap, type Push } from "../../../shared/plains";
 import { dodgeSafeMs, type CastSkill, type Job } from "../../../shared/plainsJobs";
 import { POTIONS, type PotionId } from "../../../shared/plainsPotions";
 import type { SeenFighter, Stick } from "../../../shared/plainsRoom";
@@ -130,9 +130,6 @@ export const hpWhileDrinking = (shown: Pick<SeenFighter, "hp" | "level" | "dead"
   sipping === null || shown.dead ? shown.hp : Math.min(maxHp(shown.level, shown.job), shown.hp + POTIONS[sipping].amount);
 
 export type AttackFacing = { key: string; heading: number } | null;
-
-export const headingToLock = (lock: (Spot & { aloftSince?: number | null }) | undefined, from: Spot, now: number): number | null =>
-  lock && !outOfReach(lock, now) && Math.hypot(lock.x - from.x, lock.z - from.z) > 1e-3 ? Math.atan2(lock.x - from.x, lock.z - from.z) : null;
 
 export const nextAttackFacing = (
   held: AttackFacing,
