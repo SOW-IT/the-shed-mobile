@@ -154,6 +154,20 @@ describe("hits shown before the room confirms them", () => {
     expect(struck(target, strike, 1400).z).toBeCloseTo(1 + HIT_KNOCKBACK, 5);
   });
 
+  test("a knockback already sliding stops when the monster is shown pinned, and blends back to where the room holds it (CodeRabbit on #864)", () => {
+    let strike = startStrike(me, target, 1000, 500);
+    for (let t = 1050; t <= 1150; t += 50) strike = live(stepStrike(strike, target, 600, t, 0.05, "plains1"));
+    const slid = struck(target, strike, 1150).z;
+    expect(slid).toBeGreaterThan(1);
+    const pinned = live(stepStrike(strike, { ...target, pinnedUntil: 2000 }, 700, 1200, 0.05, "plains1"));
+    expect(pinned.push).toBeNull();
+    expect(pinned.release).toMatchObject({ at: 1200 });
+    expect(struck(target, pinned, 1200).z).toBeCloseTo(slid, 5);
+    expect(stepStrike(pinned, { ...target, pinnedUntil: 2000 }, 700, 1200 + BLEND_MS, 0.05, "plains1")).toBeNull();
+    // A pin that has run out by the time shown leaves a knockback alone.
+    expect(live(stepStrike(strike, { ...target, pinnedUntil: 650 }, 700, 1200, 0.05, "plains1")).release).toBeNull();
+  });
+
   test("it ignores the room's position until the room's own knockback has been drawn, then blends the gap away", () => {
     let strike: Strike = { ...startStrike(me, target, 1000, 5000), ackAt: 1100 };
     for (let t = 1050; t <= 1400; t += 50) strike = live(stepStrike(strike, target, 1200, t, 0.05, "plains1"));
@@ -203,17 +217,21 @@ describe("another player is drawn behind the room, their swing and casts include
   const archer: SeenFighter = { id: "you", x: 0, z: 0, heading: 0, walking: false, level: 12, exp: 0, hp: 50, swingAt: 1000, guardUntil: 900, lockedOn: null, portalSince: null, dead: false, name: "You", look: {} as SeenFighter["look"], job: "archer" };
 
   test("every moment they carry moves by the playout delay, so the bow draws from its start in step with where they stand", () => {
-    expect(drawnLater({ ...archer, cast: { skill: "doubleshot", at: 2000, heading: 1 }, charging: 3000, wallUntil: 4000, portalSince: 5000 }, 150)).toMatchObject({
+    expect(drawnLater({ ...archer, cast: { skill: "doubleshot", at: 2000, heading: 1 }, charging: 3000, wallUntil: 4000, shieldUntil: 4500, portalSince: 5000 }, 150)).toMatchObject({
       swingAt: 1150,
       guardUntil: 1050,
       cast: { skill: "doubleshot", at: 2150, heading: 1 },
       charging: 3150,
       wallUntil: 4150,
+      shieldUntil: 4650,
       portalSince: 5150,
     });
     const still = drawnLater({ ...archer, swingAt: null, cast: null, charging: null }, 150);
     expect(still).toMatchObject({ swingAt: null, cast: null, charging: null, portalSince: null });
     expect(still).not.toHaveProperty("wallUntil");
+    expect(still).not.toHaveProperty("shieldUntil");
+    expect(still).not.toHaveProperty("ultimate");
+    expect(drawnLater({ ...archer, ultimate: { skill: "shadowveil", at: 2000, until: 12000 } }, 150).ultimate).toEqual({ skill: "shadowveil", at: 2150, until: 12150 });
   });
 
   test("the delay moves in steps, so a gliding playout doesn't redraw everyone each frame", () => {

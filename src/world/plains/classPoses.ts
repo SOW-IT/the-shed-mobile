@@ -1,5 +1,6 @@
-import { castLasts, HEAVY_HIT_MS, HEAVY_MS, hitAtMs, swingMs } from "../../../shared/plains";
-import { chargeGrowth, isJobSkillId, jobSkillRow, type CastSkill, type Job } from "../../../shared/plainsJobs";
+import { castLasts, HEAVY_HIT_MS, HEAVY_MS, hitAtMs, swingMs, ultimateHaste } from "../../../shared/plains";
+import { GALE, RAGE, type UltimateId } from "../../../shared/plainsUltimates";
+import { chargeGrowth, isJobSkillId, isLungeStab, isRollSkill, jobSkillRow, type CastSkill, type Job } from "../../../shared/plainsJobs";
 
 export type Pose = { hand: [number, number]; angle: number; lean: number; lunge: number };
 export type BowDraw = { raise: number; draw: number; nocked: boolean; sky: boolean };
@@ -153,24 +154,32 @@ type Motion =
   | { kind: "bow"; bow: BowDraw; roll?: Roll }
   | null;
 
-type Moving = { job?: Job; swingAt: number | null; cast?: { skill: CastSkill; at: number; moveMs?: number } | null; charging?: number | null; charged?: CastSkill | null };
+type Moving = { job?: Job; swingAt: number | null; cast?: { skill: CastSkill; at: number; moveMs?: number } | null; charging?: number | null; charged?: CastSkill | null; ultimate?: { skill: UltimateId; at: number; until: number } | null };
+
+const BEAM_STAFF_MS = 600;
+const BEAM_THRUST_MS = 250;
 
 const castMotion = (skill: CastSkill, at: number, now: number, lunged: number | undefined): Motion => {
   const age = now - at;
   if (age < 0) return null;
   if (skill === "heavy") return age < HEAVY_MS ? { kind: "swing", at, ms: HEAVY_MS, hitShare: HEAVY_HIT_MS / HEAVY_MS, big: true, stomp: false } : null;
+  if (skill === "arcanebeam") return age < castLasts(skill) ? { kind: "pose", pose: keyed(Math.min(age, BEAM_THRUST_MS), keysOf("beam", BEAM_STAFF_MS, [BEAM_THRUST_MS], () => staffKeys(BEAM_STAFF_MS, [BEAM_THRUST_MS]))) } : null;
+  if (skill === "galearrow") return age < castLasts(skill) ? { kind: "bow", bow: age < GALE.gatherMs ? { raise: 1, draw: 1, nocked: true, sky: false } : bowDraw(age, castLasts(skill), [GALE.gatherMs]) } : null;
+  if (skill === "rage") return age < RAGE.castMs ? { kind: "swing", at, ms: RAGE.castMs, hitShare: 0.55, big: true, stomp: true } : null;
   if (!isJobSkillId(skill) || age >= castLasts(skill)) return null;
   const row = jobSkillRow(skill);
   const hits = row.hitsAtMs ?? [];
   if (skill === "cleave") return { kind: "swing", at, ms: row.lastsMs, hitShare: hits[0] / row.lastsMs, big: true, stomp: true };
-  if (skill === "doubleshot") return { kind: "bow", bow: bowDraw(age, row.lastsMs, hits) };
-  if (skill === "rollshot") return { kind: "bow", bow: bowDraw(age, row.lastsMs, hits), roll: rollOf(age, row.lastsMs, hits[0]) };
-  if (skill === "twinclaw") return { kind: "pose", pose: keyed(age, keysOf("staff", row.lastsMs, hits, () => staffKeys(row.lastsMs, hits))) };
+  if (skill === "doubleshot" || skill === "tripleshot" || skill === "piercingarrow") return { kind: "bow", bow: bowDraw(age, row.lastsMs, hits) };
+  if (isRollSkill(skill)) return { kind: "bow", bow: bowDraw(age, row.lastsMs, hits), roll: rollOf(age, row.lastsMs, hits[0]) };
+  if (skill === "twinclaw" || skill === "tripleclaw" || skill === "fireball") return { kind: "pose", pose: keyed(age, keysOf("staff", row.lastsMs, hits, () => staffKeys(row.lastsMs, hits))) };
   const moveMs = lunged ?? row.moveMs ?? 0;
-  if (skill === "twinstab") {
+  if (isLungeStab(skill)) {
     const lunged = Math.round(moveMs);
-    return { kind: "pose", pose: keyed(age, keysOf("twinstab", row.lastsMs, [lunged], () => stabKeys(row.lastsMs, [Math.max(STAB_LEAST_MS, lunged), ...hits.map((ms) => lunged + ms)]))) };
+    return { kind: "pose", pose: keyed(age, keysOf(skill, row.lastsMs, [lunged], () => stabKeys(row.lastsMs, [Math.max(STAB_LEAST_MS, lunged), ...hits.map((ms) => lunged + ms)]))) };
   }
+  // Backstab's one stab from behind, and Dagger Volley's throw: a thrust at the hit.
+  if (skill === "backstab" || skill === "daggervolley") return { kind: "pose", pose: keyed(age, keysOf(skill, row.lastsMs, hits, () => stabKeys(row.lastsMs, hits))) };
   if (skill === "rush") return { kind: "pose", pose: keyed(age, keysOf("rush", row.lastsMs, [Math.round(moveMs)], () => rushKeys(row.lastsMs, Math.round(moveMs)))) };
   return null;
 };
@@ -180,16 +189,25 @@ export const motionOf = (fighter: Moving, now: number): Motion => {
     const cast = castMotion(fighter.cast.skill, fighter.cast.at, now, fighter.cast.moveMs);
     if (cast) return cast;
   }
-  if (fighter.charging !== null && fighter.charging !== undefined && fighter.charged === "arrowrain") {
-    const share = chargeGrowth("arrowrain", now - fighter.charging);
+  if (fighter.ultimate && now < fighter.ultimate.until) {
+    const held = castMotion(fighter.ultimate.skill, fighter.ultimate.at, now, undefined);
+    if (held) return held;
+  }
+  if (fighter.charging !== null && fighter.charging !== undefined && fighter.charged === "galearrow") {
+    const raised = ease(clamp01((now - fighter.charging) / BOW_RAISE_MS));
+    return { kind: "bow", bow: { raise: raised, draw: raised, nocked: true, sky: false } };
+  }
+  if (fighter.charging !== null && fighter.charging !== undefined && (fighter.charged === "arrowrain" || fighter.charged === "arrowstorm" || fighter.charged === "fallingstar")) {
+    const share = chargeGrowth(fighter.charged, now - fighter.charging);
     return { kind: "bow", bow: { raise: ease(clamp01((now - fighter.charging) / BOW_RAISE_MS)), draw: share, nocked: true, sky: true } };
   }
   const at = fighter.swingAt;
   if (at === null) return null;
-  const ms = swingMs(fighter.job);
+  const haste = ultimateHaste(fighter, now);
+  const ms = swingMs(fighter.job, haste);
   const age = now - at;
   if (age < 0 || age >= ms) return null;
-  const hitMs = hitAtMs(fighter.job);
+  const hitMs = hitAtMs(fighter.job, haste);
   if (fighter.job === "archer") return { kind: "bow", bow: bowDraw(age, ms, [hitMs]) };
   if (fighter.job === "mage") return { kind: "pose", pose: keyed(age, keysOf("staff", ms, [hitMs], () => staffKeys(ms, [hitMs]))) };
   if (fighter.job === "rogue") return { kind: "pose", pose: keyed(age, keysOf("stab", ms, [hitMs], () => stabKeys(ms, [hitMs]))) };

@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { STOMP_WINDUP_MS, type FieldEvent } from "../../../shared/plains";
-import { effectsOf, fliesAsArrow, keptFor, zoneLasts } from "./fieldEffects";
+import { ARROW_FLIGHT_MS, effectsOf, FIREBALL_FLIGHT_MS, flightMs, isGroundZone, keptFor, NOVA_MS, shotOf, STAR_BURST_MS, trailOf, zoneLasts } from "./fieldEffects";
 
 const shown = (events: FieldEvent[]) => {
   let next = 1;
@@ -129,14 +129,26 @@ test("an arrow loosed with nothing hit still flies to full reach; a plain miss d
   expect(shown([{ kind: "miss", fighter: "a" }])).toEqual([]);
 });
 
-test("only an archer's arrows fly: a claw lands where it's cast, and a hit with no start is a sword's", () => {
-  const hit = (skill?: "doubleshot" | "rollshot" | "twinclaw", from: { x: number; z: number } | null = { x: 0, z: 0 }): Extract<FieldEvent, { kind: "hit" }> => ({ kind: "hit", monster: 1, by: "a", damage: 3, x: 3, z: 0, at: 900, ...(from ? { from } : {}), ...(skill ? { skill } : {}) });
-  expect(fliesAsArrow(hit(), "archer")).toBe(true);
-  expect(fliesAsArrow(hit("doubleshot"), undefined)).toBe(true);
-  expect(fliesAsArrow(hit("rollshot"), "archer")).toBe(true);
-  expect(fliesAsArrow(hit(), "mage")).toBe(false);
-  expect(fliesAsArrow(hit("twinclaw"), "mage")).toBe(false);
-  expect(fliesAsArrow(hit(undefined, null), "archer")).toBe(false);
+test("an archer's arrows and the Fireball fly before they land: a claw lands where it's cast, and a hit with no start is a sword's", () => {
+  const hit = (skill?: "doubleshot" | "rollshot" | "twinclaw" | "tripleclaw" | "fireball", from: { x: number; z: number } | null = { x: 0, z: 0 }): Extract<FieldEvent, { kind: "hit" }> => ({ kind: "hit", monster: 1, by: "a", damage: 3, x: 3, z: 0, at: 900, ...(skill ? { skill } : {}), ...(from ? { from } : {}) });
+  expect(flightMs(hit(), "archer")).toBe(ARROW_FLIGHT_MS);
+  expect(flightMs(hit("doubleshot"), undefined)).toBe(ARROW_FLIGHT_MS);
+  expect(flightMs(hit("rollshot"), "archer")).toBe(ARROW_FLIGHT_MS);
+  expect(flightMs(hit(), "mage")).toBe(0);
+  expect(flightMs(hit("twinclaw"), "mage")).toBe(0);
+  expect(flightMs(hit("tripleclaw"), "mage")).toBe(0);
+  expect(flightMs(hit("fireball"), "mage")).toBe(FIREBALL_FLIGHT_MS);
+  expect(flightMs(hit("fireball", null), "mage")).toBe(0);
+  expect(flightMs(hit(undefined, null), "archer")).toBe(0);
+});
+
+test("a Fireball's hit shows as a ball that bursts as wide as the room says, and Triple Claw's hits as claws", () => {
+  const fire = shown([{ kind: "hit", monster: 1, by: "a", damage: 30, x: 3, z: 0, at: 900, skill: "fireball", from: { x: 0, z: 0 }, burst: 1.5 }]);
+  expect(fire).toEqual([expect.objectContaining({ kind: "shot", shot: "fireball", burst: 1.5, to: { x: 3, z: 0 } }), expect.objectContaining({ kind: "damage", text: "30" })]);
+  // The smaller hits around it carry no start: a number each and no second ball.
+  expect(shown([{ kind: "hit", monster: 2, by: "a", damage: 9, x: 4, z: 0, at: 900, skill: "fireball" }]).map((e) => e.kind)).toEqual(["damage"]);
+  const claw = shown([{ kind: "hit", monster: 1, by: "a", damage: 12, x: 3, z: 0, at: 900, skill: "tripleclaw", from: { x: 0, z: 0 } }]);
+  expect(claw[0]).toEqual(expect.objectContaining({ kind: "shot", shot: "claw" }));
 });
 
 test("another player's trail and zone play on the clock their fighter is drawn with, yours on your own", () => {
@@ -198,4 +210,101 @@ test("gear that drops for you flies to you and shows a Dropped notice; someone e
     expect.objectContaining({ kind: "banner", text: "Dropped: Steel helmet" }),
   ]);
   expect(shown([{ kind: "gear", item: "steel-helmet", to: "other", x: 1, z: 2 }]).map((e) => e.kind)).toEqual(["drop"]);
+});
+
+// The Mage's second round of upgrades (shared/plainsMageUpgrades.test.ts).
+test("Warp leaves its wormhole where the Mage left, on the cast's own clock, with Blink's trail for others", () => {
+  const cast = (fighter: string): FieldEvent => ({ kind: "cast", fighter, skill: "warp", at: 900, x: 2, z: 3, heading: 0, to: { x: 2, z: 8 }, spot: { x: 2, z: 3 }, size: 1.6, lasts: 2300 });
+  expect(shown([cast("you")])).toEqual([
+    expect.objectContaining({ kind: "trail", skill: "blink", from: { x: 2, z: 3 }, to: { x: 2, z: 8 } }),
+    expect.objectContaining({ kind: "zone", skill: "warp", x: 2, z: 3, size: 1.6, lasts: 2300, at: 900 }),
+  ]);
+  // Your own trail was drawn when you pressed it.
+  expect(shown([cast("me")])).toEqual([expect.objectContaining({ kind: "zone", skill: "warp", x: 2, z: 3, at: 900 })]);
+  const hole = { id: 1, kind: "zone", skill: "warp", x: 0, z: 0, heading: 0, size: 1.6, lasts: 2300, at: 0 } as const;
+  expect(keptFor(hole, 1600)).toBe(zoneLasts("warp", 2300));
+  expect(zoneLasts("warp", 2300)).toBeGreaterThan(2300);
+});
+
+test("Nova Step bursts where the Mage lands, for 450 ms", () => {
+  const [trail, burst] = shown([{ kind: "cast", fighter: "you", skill: "novastep", at: 900, x: 0, z: 0, heading: 0, to: { x: 0, z: 5 }, size: 1.5 }]);
+  expect(trail).toMatchObject({ kind: "trail", skill: "blink", to: { x: 0, z: 5 } });
+  expect(burst).toMatchObject({ kind: "zone", skill: "novastep", x: 0, z: 5, size: 1.5, lasts: NOVA_MS });
+  expect(NOVA_MS).toBe(450);
+  // Mine plays from when my phone hears it; a cast with no landing spot bursts where it was cast.
+  expect(shown([{ kind: "cast", fighter: "me", skill: "novastep", at: 900, x: 1, z: 2, heading: 0, size: 1.5 }])).toEqual([expect.objectContaining({ kind: "zone", skill: "novastep", x: 1, z: 2, at: 1000 })]);
+  expect(zoneLasts("novastep", NOVA_MS)).toBe(NOVA_MS);
+});
+
+test("Sanctuary's circle is drawn on its spot for as long as the room says, and Guardian Light's flash around the Mage", () => {
+  const effects = shown([
+    { kind: "cast", fighter: "me", skill: "sanctuary", at: 900, x: 0, z: 0, heading: 0, spot: { x: 3, z: 1 }, size: 3.4, lasts: 6000 },
+    { kind: "cast", fighter: "you", skill: "guardianlight", at: 900, x: 4, z: 4, heading: 0, size: 3.4 },
+  ]);
+  expect(effects).toEqual([
+    expect.objectContaining({ kind: "zone", skill: "sanctuary", x: 3, z: 1, size: 3.4, lasts: 6000, at: 900 }),
+    expect.objectContaining({ kind: "zone", skill: "guardianlight", x: 4, z: 4, size: 3.4 }),
+  ]);
+  expect(zoneLasts("sanctuary", 6000)).toBeGreaterThan(6000);
+  expect(zoneLasts("guardianlight", 600)).toBe(600);
+});
+
+test("the new circles lie on the ground under the fighters; a rain and a heal's glow stay above", () => {
+  expect((["warp", "novastep", "sanctuary", "guardianlight", "cleave"] as const).map(isGroundZone)).toEqual([true, true, true, true, true]);
+  expect((["arrowrain", "groupheal", "fanofknives"] as const).map(isGroundZone)).toEqual([false, false, false]);
+});
+
+test("a hit a shield took whole reads Blocked; one it took part of shows what got through", () => {
+  expect(shown([{ kind: "hurt", fighter: "me", damage: 0, blocked: 12 }])).toEqual([expect.objectContaining({ kind: "damage", text: "Blocked", mine: true })]);
+  expect(shown([{ kind: "hurt", fighter: "me", damage: 7, blocked: 50 }])).toEqual([expect.objectContaining({ kind: "damage", text: "7" })]);
+  expect(shown([{ kind: "hurt", fighter: "me", damage: 0 }])).toEqual([expect.objectContaining({ kind: "damage", text: "0" })]);
+});
+
+// The Archer's upgrades (shared/plainsArcherUpgrades.test.ts).
+test("a Piercing Arrow is one heavy arrow down its whole line, however many it hits; each hit shows only its number", () => {
+  const hit = (monster: number): FieldEvent => ({ kind: "hit", monster, by: "you", damage: 40, x: 0, z: monster, at: 900, from: { x: 0, z: 0 }, skill: "piercingarrow" });
+  const effects = shown([{ kind: "shot", fighter: "you", skill: "piercingarrow", from: { x: 0, z: 0 }, to: { x: 0, z: 5.5 } }, hit(2), hit(4)]);
+  expect(effects.map((e) => e.kind)).toEqual(["shot", "damage", "damage"]);
+  expect(effects[0]).toMatchObject({ shot: "arrow", heavy: true, to: { x: 0, z: 5.5 } });
+  // Any other arrow is drawn as it always was.
+  const [plain] = shown([{ kind: "shot", fighter: "you", skill: "doubleshot", from: { x: 0, z: 0 }, to: { x: 0, z: 5.5 } }]);
+  expect(plain).not.toHaveProperty("heavy");
+});
+
+test("the Archer's shots are arrows; Roll Shot's upgrades leave its roll and loose from a kneel", () => {
+  for (const skill of ["tripleshot", "piercingarrow", "pinningshot", "scattershot"] as const) expect(shotOf(skill, "archer")).toBe("arrow");
+  expect(shotOf("arrowstorm", "archer")).toBeNull();
+  expect([trailOf("pinningshot"), trailOf("scattershot"), trailOf("rollshot"), trailOf("tripleshot")]).toEqual(["rollshot", "rollshot", "rollshot", null]);
+  const [scatter] = shown([{ kind: "hit", monster: 1, by: "you", damage: 9, x: 0, z: 3, at: 900, from: { x: 0, z: 0 }, skill: "scattershot" }]);
+  expect(scatter).toMatchObject({ kind: "shot", rolled: true });
+  const [trail] = shown([{ kind: "cast", fighter: "you", skill: "pinningshot", at: 900, x: 0, z: 0, heading: 0, to: { x: 0, z: -2.5 }, target: 1 }]);
+  expect(trail).toMatchObject({ kind: "trail", skill: "rollshot", to: { x: 0, z: -2.5 } });
+});
+
+test("Arrow Storm's circle rains for as long as the room says; Falling Star's mark shows until it lands, then its strike", () => {
+  const effects = shown([
+    { kind: "cast", fighter: "me", skill: "arrowstorm", at: 900, x: 0, z: 0, heading: 0, spot: { x: 0, z: 4 }, size: 2.4, lasts: 3100 },
+    { kind: "cast", fighter: "you", skill: "fallingstar", at: 900, x: 0, z: 0, heading: 0, spot: { x: 1, z: 4 }, size: 1.6, lasts: 800 },
+  ]);
+  expect(effects).toEqual([
+    expect.objectContaining({ kind: "zone", skill: "arrowstorm", x: 0, z: 4, size: 2.4, lasts: 3100, at: 900 }),
+    expect.objectContaining({ kind: "zone", skill: "fallingstar", x: 1, z: 4, size: 1.6, lasts: 800 }),
+  ]);
+  expect(zoneLasts("arrowstorm", 3100)).toBe(zoneLasts("arrowrain", 3100));
+  expect(zoneLasts("fallingstar", 800)).toBe(800 + STAR_BURST_MS);
+  expect((["arrowstorm", "fallingstar"] as const).map(isGroundZone)).toEqual([false, false]);
+});
+
+test("Blade Storm's spin moves with the Rogue who cast it; Dagger Volley and Smoke Bomb stay where they were cast", () => {
+  const [storm, volley, smoke] = shown([
+    // (Smoke Bomb's sidestep also draws its trail.)
+    { kind: "cast", fighter: "you", skill: "bladestorm", at: 900, x: 1, z: 2, heading: 0, size: 3.1, lasts: 700 },
+    { kind: "cast", fighter: "you", skill: "daggervolley", at: 900, x: 1, z: 2, heading: 0, size: 4.5, lasts: 450 },
+    { kind: "cast", fighter: "you", skill: "smokebomb", at: 900, x: 1, z: 2, heading: 0, to: { x: 3, z: 2 }, spot: { x: 1, z: 2 }, size: 1.6, lasts: 1500 },
+  ]).filter((effect) => effect.kind === "zone");
+  expect(storm).toMatchObject({ kind: "zone", skill: "bladestorm", x: 1, z: 2, by: "you" });
+  expect(volley).toMatchObject({ kind: "zone", skill: "daggervolley" });
+  expect(volley).not.toHaveProperty("by");
+  expect(smoke).toMatchObject({ kind: "zone", skill: "smokebomb", x: 1, z: 2 });
+  expect(smoke).not.toHaveProperty("by");
 });

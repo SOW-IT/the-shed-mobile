@@ -98,12 +98,15 @@ import { PlainsView } from "./plains/PlainsView";
 import { WorldMapCard } from "./plains/WorldMapCard";
 import { QuestCard } from "./plains/QuestCard";
 import { SkillsCard } from "./plains/SkillsCard";
+import { KeysCard } from "./KeysCard";
+import { useWebShortcuts } from "./useWebShortcuts";
+import { closeTopmost, keyOutcome, type KeyPanel } from "./webKeys";
 import { TapBox } from "./plains/TapBox";
 import { allMaxed, learnedOf, pointsLeft } from "@shared/plainsSkills";
 import { isPlainsMap, maxHp, settledProgress } from "@shared/plains";
 import { ClassNotice } from "./plains/ClassNotice";
 import { classNoticeDue } from "@shared/plainsClassNotice";
-import { classNpcMark, jobOf, jobPointsLeft, learnedJobSkillsOf } from "@shared/plainsJobs";
+import { classNpcMark, jobOf, jobSkillsWaiting, classLearnedOf } from "@shared/plainsJobs";
 import { inLobbyAt, playingAtTable, useSatIn } from "./mahjong/sat";
 import { mahjongTags, mahjongTap, tableToWatch, takeoverSeats } from "./mahjong/tap";
 import { useMahjong } from "./mahjong/useMahjong";
@@ -402,7 +405,7 @@ export const WorldScreen = ({
   const skillsWaiting = !fieldsProgress
     ? 0
     : fieldsJob
-      ? jobPointsLeft(settledProgress(fieldsProgress).level, learnedJobSkillsOf(fieldsProgress.jobSkills, fieldsJob))
+      ? jobSkillsWaiting(settledProgress(fieldsProgress).level, fieldsJob, classLearnedOf(fieldsProgress.jobSkills, fieldsProgress.jobUpgrades, fieldsJob))
       : allMaxed(fieldsLearned)
         ? 0
         : pointsLeft(settledProgress(fieldsProgress).level, fieldsLearned);
@@ -600,7 +603,7 @@ export const WorldScreen = ({
   useLandscape(inFront && (tableLandscape === "on" || asked?.sideways === true));
   const inPlains = isPlainsMap(world.place) && active && awayKind === null;
   useLandscape(inPlains);
-  const [questsOpen, setQuestsOpen] = useState(false);
+  const [questsOpen, setQuestsOpen] = useState<"intro" | "quests" | null>(null);
   const [skillsOpen, setSkillsOpen] = useState(false);
   // The table's own layout decides (MahjongTable): drawn turned, it has no chat at all, so the bar is hidden and chat closes;
   // sideways (the app landscape), chat waits behind its button; upright (a tall desktop window with the option on), the bar stays.
@@ -668,6 +671,78 @@ export const WorldScreen = ({
   useEffect(() => {
     if (typingAt !== null) wake();
   }, [typingAt, wake]);
+  const [keysOpen, setKeysOpen] = useState(false);
+  const [chatAsked, setChatAsked] = useState(0);
+  const worldPanel: KeyPanel | null = keysOpen ? "keys" : worldMapOpen ? "map" : bagOpen ? "bag" : skillsOpen ? "skills" : questsOpen !== null ? "quests" : settingsOpen ? "settings" : null;
+  const cardsOver = [person, tapped, awaySheet].some((card) => card !== null);
+  const leaveDialogAsked = leaveAsked && backFrom(world.place, world.home, world.homeLoading).kind === "leave";
+  const worldOverlays = [
+    cardsOver, cafe.game !== null, inMahjongLobby, watching !== null, mahjongWatch !== null, picking !== null, penSheet !== null, pickPlot !== null, buildingOffer !== null, plotCard !== null, yardCard !== null,
+    decorating, peopleOpen, shopOpen, coinsOpen, boardOpen, arcadeOpen, offerOpen, leaving, leaveDialogAsked, devotionalAsked,
+  ];
+  const worldBusy = worldOverlays.includes(true);
+  const closeWorldPanels = () => {
+    setKeysOpen(false);
+    setWorldMapOpen(false);
+    setBagOpen(false);
+    setSkillsOpen(false);
+    setQuestsOpen(null);
+    setSettingsOpen(false);
+  };
+  useWebShortcuts(inPlains && plainsChat, "plains", (shortcut) => {
+    if (shortcut === "close") setPlainsChat(false);
+    else if (shortcut === "chat") setChatAsked((n) => n + 1);
+    return shortcut === "close" || shortcut === "chat";
+  });
+  useWebShortcuts(active && awayKind === null && world.status === "in" && !inPlains && !mahjongCovers && !editing, "world", (shortcut) => {
+    if (shortcut === "close")
+      return closeTopmost([
+        [leaving || leaveDialogAsked, () => {
+          setLeaving(false);
+          onStay();
+        }],
+        [worldPanel !== null, closeWorldPanels],
+        [devotionalAsked, () => setDevotionalAsked(false)],
+        [picking !== null, () => setPicking(null)],
+        [arcadeOpen, () => setArcadeOpen(false)],
+        [peopleOpen, () => setPeopleOpen(false)],
+        [awaySheet !== null, () => setAwaySheet(null)],
+        [tapped !== null || person !== null, () => {
+          setSheet(null);
+          setPerson(null);
+        }],
+        [coinsOpen, () => setCoinsOpen(false)],
+        [plotCard !== null, () => setPlotCard(null)],
+        [yardCard !== null, () => setYardCard(null)],
+        [pickPlot !== null, () => setPickPlot(null)],
+        [penSheet !== null, () => setPenSheet(null)],
+        [buildingOffer !== null, () => setBuildingOffer(null)],
+        [offerOpen, () => setOfferOpen(false)],
+        [shopOpen, () => setShopOpen(false)],
+        [boardOpen, () => setBoardOpen(false)],
+        [placesOpen, () => setPlacesOpen(false)],
+        [tray, () => setTray(false)],
+        [guideOpen, () => setGuideOpen(false)],
+        [!worldBusy, () => setSettingsOpen(true)],
+      ]);
+    const outcome = keyOutcome(shortcut, worldPanel, worldBusy || placesOpen);
+    if (!outcome) return false;
+    if ("chat" in outcome) {
+      setChatAsked((n) => n + 1);
+      return true;
+    }
+    closeWorldPanels();
+    if (!("open" in outcome)) return true;
+    setTray(false);
+    setGuideOpen(false);
+    if (outcome.open === "map") setWorldMapOpen(true);
+    else if (outcome.open === "bag") setBagOpen(true);
+    else if (outcome.open === "skills") setSkillsOpen(true);
+    else if (outcome.open === "quests") setQuestsOpen("quests");
+    else if (outcome.open === "settings") setSettingsOpen(true);
+    else setKeysOpen(true);
+    return true;
+  });
   const botStools = takeoverSeats(mahjong.tables);
   const challengeTo = (to: Id<"worldMembers">, kind: string) => {
     setPicking(null);
@@ -776,7 +851,7 @@ export const WorldScreen = ({
       else if (kind === "noticeboard") onCalendar();
       else if (kind === "notices") openBoard();
       else if (kind === "piano") onPraise();
-      else if (kind === "signpost") setQuestsOpen(true);
+      else if (kind === "signpost") setQuestsOpen("intro");
     }, 120);
     return () => clearInterval(id);
   }, [propTrip, openArcade, openBoard, onCalendar, onPraise]);
@@ -1268,7 +1343,7 @@ export const WorldScreen = ({
   const goToNoticeBoard = () => goToObject("noticeboard", onCalendar);
   const goToNotices = () => goToObject("notices", openBoard);
   const goToPiano = () => goToObject("piano", onPraise);
-  const goToSignpost = () => goToObject("signpost", () => setQuestsOpen(true));
+  const goToSignpost = () => goToObject("signpost", () => setQuestsOpen("intro"));
   // The first tap takes you behind the lectern to face the room; a tap while
   // you stand there offers Devotionals.
   const goToLectern = () => goToObject("lectern", () => setDevotionalAsked(true));
@@ -2034,8 +2109,10 @@ export const WorldScreen = ({
           onDevotional();
         }}
       />
-      {questsOpen ? <QuestCard intro maps={[]} onClose={() => setQuestsOpen(false)} /> : null}
+      {questsOpen === "intro" ? <QuestCard intro maps={[]} onClose={() => setQuestsOpen(null)} /> : null}
+      {questsOpen === "quests" ? <QuestCard intro={false} onClose={() => setQuestsOpen(null)} /> : null}
       {skillsOpen ? <SkillsCard onClose={() => setSkillsOpen(false)} /> : null}
+      {keysOpen ? <KeysCard where="world" onClose={() => setKeysOpen(false)} /> : null}
       {worldMapOpen ? (
         <WorldMapCard
           here={world.place === WORLD_PLACE ? WORLD_PLACE : null}
@@ -2239,6 +2316,8 @@ export const WorldScreen = ({
           onBackSeen={onStay}
           chatLog={<ChatLog roomId={world.roomId} onLine={openSpeaker} muted={muted} serverNow={world.serverNow} status={null} lines={PLAINS_CHAT_LINES} text={tableLog.text} fresh={chatFresh} />}
           onChat={() => setPlainsChat(true)}
+          covered={cardsOver}
+          chatOpen={plainsChat}
           placeCounts={world.placeCounts}
           talkers={plainsTalkers}
           talkNow={world.serverNow}
@@ -2275,6 +2354,8 @@ export const WorldScreen = ({
                 savedDraft={savedDraft}
                 keepDraft={keepDraft}
                 autoFocus
+                onClose={() => setPlainsChat(false)}
+                focusAsked={chatAsked}
               />
             </Reanimated.View>
           </>
@@ -2646,6 +2727,7 @@ export const WorldScreen = ({
             }}
             onBlurChat={() => setChatFocused(false)}
             autoFocus={tableSideways}
+            focusAsked={chatAsked}
           />
         ) : null}
       </Reanimated.View>

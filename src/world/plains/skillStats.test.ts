@@ -49,6 +49,31 @@ describe("the Skills card's stat chips", () => {
     expect(statsOf("rollshot", 1).map((stat) => stat.kind)).toEqual(["damage", "reach", "cooldown"]);
   });
 
+  test("the Archer's upgrades show what they add: a third arrow, the hit behind, the pin, the fan, a wider storm, the star", () => {
+    expect(statsOf("tripleshot", 1)).toEqual([{ kind: "damage", value: "3×110%" }, { kind: "reach", value: "5.5" }, { kind: "cooldown", value: "6s" }]);
+    expect(statsOf("tripleshot", 10)).toContainEqual({ kind: "cooldown", value: "5.1s" });
+    expect(statsOf("piercingarrow", 1).slice(0, 2)).toEqual([{ kind: "damage", value: "280%" }, { kind: "behind", value: "110%" }]);
+    expect(statLabel({ kind: "behind", value: "110%" })).toBe("damage to monsters behind it 110%");
+    expect(statsOf("pinningshot", 1).slice(0, 2)).toEqual([{ kind: "damage", value: "140%" }, { kind: "pin", value: "1.5s" }]);
+    expect(statsOf("pinningshot", 10)).toContainEqual({ kind: "pin", value: "3s" });
+    expect(statsOf("scattershot", 1)[0]).toEqual({ kind: "damage", value: "130% ×3" });
+    expect(statsOf("arrowstorm", 1)).toContainEqual({ kind: "area", value: "2.4" });
+    expect(statsOf("fallingstar", 1).slice(0, 2)).toEqual([{ kind: "damage", value: "400%" }, { kind: "area", value: "1.6" }]);
+    expect(statLabel({ kind: "pin", value: "1.5s" })).toBe("pinned for 1.5s");
+  });
+
+  test("the Mage's second upgrades show what they add: a wormhole, a burst, a heal a second, a shield", () => {
+    expect(statsOf("warp", 1)).toEqual([{ kind: "distance", value: "5.0" }, { kind: "damage", value: "6×10%" }, { kind: "area", value: "1.6" }, { kind: "cooldown", value: "6.9s" }]);
+    expect(statsOf("warp", 10).slice(0, 3)).toEqual([{ kind: "distance", value: "5.5" }, { kind: "damage", value: "6×20%" }, { kind: "area", value: "2.2" }]);
+    expect(statsOf("novastep", 1)).toEqual([{ kind: "distance", value: "5.0" }, { kind: "damage", value: "150%" }, { kind: "area", value: "1.5" }, { kind: "safe", value: "0.4s" }, { kind: "cooldown", value: "6.9s" }]);
+    expect(statsOf("novastep", 10)).toContainEqual({ kind: "safe", value: "0.7s" });
+    expect(statsOf("sanctuary", 1)).toEqual([{ kind: "heal", value: "+12/s" }, { kind: "healOthers", value: "+24/s" }, { kind: "lasts", value: "6s" }, { kind: "area", value: "3.4" }, { kind: "reach", value: "4.5" }, { kind: "cooldown", value: "13.7s" }]);
+    expect(statsOf("guardianlight", 1)).toEqual([{ kind: "heal", value: "+56" }, { kind: "healOthers", value: "+112" }, { kind: "shield", value: "20 5s" }, { kind: "area", value: "3.4" }, { kind: "cooldown", value: "13.7s" }]);
+    expect(statsOf("guardianlight", 10)).toContainEqual({ kind: "shield", value: "50 5s" });
+    expect(statLabel({ kind: "shield", value: "20 5s" })).toBe("shield 20 5s");
+    expect(statLabel({ kind: "lasts", value: "6s" })).toBe("lasts 6s");
+  });
+
   test("a basic attack shows its reach and crits, the Rogue's stab its crits alone", () => {
     expect(basicStats("warrior")).toEqual([{ kind: "damage", value: "150%" }, { kind: "reach", value: "2.0" }, { kind: "crit", value: "5% ×1.5" }, { kind: "speed", value: "1.1s" }]);
     expect(basicStats("archer")).toEqual([{ kind: "damage", value: "115%" }, { kind: "reach", value: "5.5" }, { kind: "crit", value: "7% ×1.5" }, { kind: "speed", value: "1.5s" }]);

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { api, internal } from "./_generated/api";
 import { asUser, newConvex, PINNED_NOW, type T } from "../test/convexFixture";
-import { classQuestExp, expToNext, GIANT_SNAIL_KIND } from "../shared/plains";
+import { classQuestExp, GIANT_SNAIL_KIND } from "../shared/plains";
 import { classWeaponOf, GEAR } from "../shared/plainsGear";
 import { CLASS_MIN_APP_VERSION, CLASS_QUEST_COINS, CLASS_QUEST_LEDGER_ITEM, JOB_RESET_COINS } from "../shared/plainsJobs";
 
@@ -194,7 +194,7 @@ describe("class quest mutations", () => {
     await recordGiantSnailKill(t, userId, 1, Date.now());
 
     const res = await anna.mutation(api.plains.chooseClass, { job: "warrior", appVersion: CLASS_MIN_APP_VERSION });
-    const expectedExp = Math.round(expToNext(10) / 2);
+    const expectedExp = 1065;
     expect(classQuestExp()).toBe(expectedExp);
     expect(res).toMatchObject({
       job: "warrior",
@@ -263,6 +263,34 @@ describe("class quest mutations", () => {
     expect(afterSecond?.gear?.["apprentice-dagger"]).toBeUndefined();
     const balanceAfterSecond = (await t.run(async (ctx) => (await ctx.db.query("worldWallets").unique())?.balance)) ?? 0;
     expect(balanceAfterSecond).toBe(balanceBeforeRechoose);
+  });
+
+  test("choosing a class drops a stale Ultimate meter but keeps cooldowns, on the first choice and after a reset", async () => {
+    const t = newConvex();
+    const anna = asUser(t, ANNA);
+    await seedLevel(t, ANNA, 10, JOB_RESET_COINS);
+    const userId = await userFor(t, ANNA);
+    await anna.mutation(api.world.join, {});
+    await anna.mutation(api.plains.acceptClassQuest, { job: "archer" });
+    later(1000);
+    await recordGiantSnailKill(t, userId, 1, Date.now());
+    const readyAt = { dash: Date.now() + 60_000 };
+    const staleMeter = async () => {
+      await t.run(async (ctx) => {
+        const row = await ctx.db.query("plainsProfiles").unique();
+        if (row) await ctx.db.patch("plainsProfiles", row._id, { combat: { readyAt, ult: 0.8 } });
+      });
+    };
+    const combat = () => t.run(async (ctx) => (await ctx.db.query("plainsProfiles").unique())?.combat);
+
+    await staleMeter();
+    await anna.mutation(api.plains.chooseClass, { job: "archer", appVersion: CLASS_MIN_APP_VERSION });
+    expect(await combat()).toEqual({ readyAt });
+
+    await anna.mutation(api.plains.resetJob, {});
+    await staleMeter();
+    await anna.mutation(api.plains.chooseClass, { job: "rogue", appVersion: CLASS_MIN_APP_VERSION });
+    expect(await combat()).toEqual({ readyAt });
   });
 
   test("Wilfred sells a class weapon to its own class only, and that class can equip it", async () => {

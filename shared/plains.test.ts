@@ -24,6 +24,7 @@ import {
   isPlainsMap,
   questExp,
   questBarShare,
+  questKillExp,
   questLevel,
   questBefore,
   questGoal,
@@ -123,72 +124,94 @@ const run = (field: Field, ms: number) => advance(field, field.now + ms);
 const ofKind = <K extends FieldEvent["kind"]>(events: FieldEvent[], kind: K) => events.filter((e): e is Extract<FieldEvent, { kind: K }> => e.kind === kind);
 
 describe("levels and EXP", () => {
-  test("the EXP bar: 92 at Lv. 1, 1.29 times a level and 1.71 times into a new map to Lv. 10's 2,130, then 1.12 times a level to 30, where it stops (the levelling review, Daniel 6 Dec)", () => {
+  test("the EXP bar: 74 at Lv. 1, 1.29 times a level and 1.71 times into a new map to Lv. 10's 1,704, then 1.12 times a level to 30 and 1.09 times a level to 50, where it stops (the levelling review, Daniel 6 Dec; cap 50 on 8 Dec; 20% smaller to Lv. 30 and 15 hours from 30 to 50 on 9 Dec)", () => {
     const bars = Array.from({ length: MAX_LEVEL - 1 }, (_, i) => expToNext(i + 1));
-    expect(MAX_LEVEL).toBe(30);
-    expect(bars.slice(0, 10)).toEqual([92, 119, 204, 263, 339, 580, 749, 966, 1651, 2130]);
-    expect(bars.slice(10)).toEqual([2386, 2672, 2992, 3352, 3754, 4204, 4709, 5274, 5907, 6615, 7409, 8298, 9294, 10410, 11659, 13058, 14625, 16380, 18345]);
+    expect(MAX_LEVEL).toBe(50);
+    expect(bars.slice(0, 10)).toEqual([74, 95, 163, 210, 271, 464, 599, 772, 1321, 1704]);
+    expect(bars.slice(10, 29)).toEqual([1908, 2137, 2394, 2681, 3003, 3363, 3767, 4219, 4725, 5292, 5927, 6639, 7435, 8328, 9327, 10446, 11700, 13104, 14676]);
+    expect(bars.slice(29)).toEqual([16437, 17917, 19529, 21287, 23203, 25291, 27567, 30048, 32752, 35700, 38913, 42415, 46233, 50393, 54929, 59873, 65261, 71135, 77537, 84515]);
     // The bigger step is the first level of each map below Lv. 10, where the monsters' EXP jumps.
     const newMap = new Set((["plains2", "plains3", "forest1"] as const).map(levelToEnter));
     expect([...newMap]).toEqual([3, 6, 9]);
-    for (let i = 1; i < 10; i++) expect(bars[i] / bars[i - 1]).toBeCloseTo(newMap.has(i + 1) ? 1.71 : 1.29, 2);
-    for (let i = 10; i < bars.length; i++) expect(bars[i] / bars[i - 1]).toBeCloseTo(1.12, 2);
-    expect(bars.slice(0, 9).reduce((a, b) => a + b, 0)).toBe(4963);
-    expect(bars.slice(9).reduce((a, b) => a + b, 0)).toBe(153473);
-    expect(expToNext(30)).toBe(0);
-    expect(expToNext(0)).toBe(92);
-    expect(gainExp({ level: 1, exp: 0 }, 4963)).toEqual({ level: 10, exp: 0, levels: 9 });
-    expect(gainExp({ level: 1, exp: 0 }, 18495)).toEqual({ level: 15, exp: 0, levels: 14 });
-    expect(gainExp({ level: 15, exp: 0 }, 3754 + 500)).toEqual({ level: 16, exp: 500, levels: 1 });
-    expect(gainExp({ level: 29, exp: 0 }, 18345)).toEqual({ level: MAX_LEVEL, exp: 0, levels: 1 });
-    expect(gainExp({ level: 30, exp: 0 }, 500)).toEqual({ level: 30, exp: 0, levels: 0 });
+    for (let i = 1; i < 10; i++) expect(bars[i] / bars[i - 1]).toBeCloseTo(newMap.has(i + 1) ? 1.71 : 1.29, 1);
+    for (let i = 10; i < bars.length; i++) expect(bars[i] / bars[i - 1]).toBeCloseTo(i < 30 ? 1.12 : 1.09, 2);
+    expect(bars.slice(0, 9).reduce((a, b) => a + b, 0)).toBe(3969);
+    expect(bars.slice(9, 29).reduce((a, b) => a + b, 0)).toBe(122775);
+    expect(bars.slice(29).reduce((a, b) => a + b, 0)).toBe(840935);
+    expect(expToNext(50)).toBe(0);
+    expect(expToNext(0)).toBe(74);
+    expect(gainExp({ level: 1, exp: 0 }, 3969)).toEqual({ level: 10, exp: 0, levels: 9 });
+    expect(gainExp({ level: 1, exp: 0 }, 14793)).toEqual({ level: 15, exp: 0, levels: 14 });
+    expect(gainExp({ level: 15, exp: 0 }, 3003 + 500)).toEqual({ level: 16, exp: 500, levels: 1 });
+    expect(gainExp({ level: 29, exp: 0 }, 14676)).toEqual({ level: 30, exp: 0, levels: 1 });
+    expect(gainExp({ level: 30, exp: 0 }, 500)).toEqual({ level: 30, exp: 500, levels: 0 });
+    expect(gainExp({ level: 49, exp: 0 }, 84515)).toEqual({ level: MAX_LEVEL, exp: 0, levels: 1 });
+    expect(gainExp({ level: 50, exp: 0 }, 500)).toEqual({ level: 50, exp: 0, levels: 0 });
   });
 
   test("one batch can carry you over a level with the rest left over", () => {
-    expect(gainExp({ level: 1, exp: 82 }, 20)).toEqual({ level: 2, exp: 10, levels: 1 });
+    expect(gainExp({ level: 1, exp: 64 }, 20)).toEqual({ level: 2, exp: 10, levels: 1 });
   });
 
   test("saved EXP past the new bar for your level carries over into the next levels", () => {
-    expect(settledProgress({ level: 3, exp: 230 })).toEqual({ level: 4, exp: 26 });
-    expect(settledProgress({ level: 7, exp: 979 })).toEqual({ level: 8, exp: 230 });
-    expect(settledProgress({ level: 9, exp: 1500 })).toEqual({ level: 9, exp: 1500 });
-    expect(settledProgress({ level: 9, exp: 1700 })).toEqual({ level: 10, exp: 49 });
+    expect(settledProgress({ level: 3, exp: 230 })).toEqual({ level: 4, exp: 67 });
+    expect(settledProgress({ level: 7, exp: 979 })).toEqual({ level: 8, exp: 380 });
+    expect(settledProgress({ level: 9, exp: 900 })).toEqual({ level: 9, exp: 900 });
+    expect(settledProgress({ level: 9, exp: 1700 })).toEqual({ level: 10, exp: 379 });
     expect(settledProgress({ level: 10, exp: 0 })).toEqual({ level: 10, exp: 0 });
-    expect(settledProgress({ level: 14, exp: 99999 })).toEqual({ level: 27, exp: 6056 });
+    expect(settledProgress({ level: 14, exp: 99999 })).toEqual({ level: 29, exp: 43 });
     // The 6 Dec curve's smaller bars from Lv. 11 move someone at Lv. 13 with 5,000 EXP (of 6,360 then) up to 14.
-    expect(settledProgress({ level: 13, exp: 5000 })).toEqual({ level: 14, exp: 2008 });
+    expect(settledProgress({ level: 13, exp: 5000 })).toEqual({ level: 14, exp: 2606 });
     // Lv. 15 under the old cap saved no EXP, so the cap going up leaves them at 15 with an empty bar.
     expect(settledProgress({ level: 15, exp: 0 })).toEqual({ level: 15, exp: 0 });
     expect(settledProgress({ level: 20, exp: 5 })).toEqual({ level: 20, exp: 5 });
-    expect(settledProgress({ level: 31, exp: 5 })).toEqual({ level: 30, exp: 0 });
+    expect(settledProgress({ level: 31, exp: 5 })).toEqual({ level: 31, exp: 5 });
+    expect(settledProgress({ level: 51, exp: 5 })).toEqual({ level: 50, exp: 0 });
     expect(settledProgress({ level: 0, exp: 5 })).toEqual({ level: 1, exp: 5 });
   });
 
-  test("the levelling review moves nobody down, and up only from the two bars it made smaller (Lv. 5 and 8)", () => {
+  test("a smaller bar moves nobody down: EXP saved under an earlier curve past its new bar carries into the next levels, all of it kept below Lv. 50 (the levelling review, 6 Dec; bars 20% smaller to Lv. 30 and more from 31, 9 Dec)", () => {
     // The bars before the review (80 × 1.44^(L − 1)). A saved Lv. 1-9 profile holds less than its old bar.
-    const before = [80, 115, 166, 239, 344, 495, 713, 1027, 1479];
-    for (let level = 1; level <= 9; level++) {
-      const old = before[level - 1];
-      const now = expToNext(level);
-      for (const exp of [0, Math.floor(old / 2), old - 1]) {
-        const settled = settledProgress({ level, exp });
-        if (exp < now) expect(settled).toEqual({ level, exp });
-        // Past the new, smaller bar: it carries over, so they are a level up with the rest, as when a quest pays out.
-        else expect(settled).toEqual({ level: level + 1, exp: exp - now });
+    const before = Array.from({ length: 14 }, (_, i) => Math.round(80 * 1.44 ** i));
+    expect(before.slice(0, 9)).toEqual([80, 115, 166, 239, 344, 495, 713, 1027, 1479]);
+    const cap50 = [
+      92, 119, 204, 263, 339, 580, 749, 966, 1651, 2130, 2386, 2672, 2992, 3352, 3754, 4204, 4709, 5274, 5907, 6615, 7409, 8298, 9294, 10410, 11659, 13058, 14625, 16380, 18345,
+      20547, 23012, 25774, 28866, 32330, 36210, 40555, 45422, 50873, 56977, 63815, 71472, 80049, 89655, 100414, 112463, 125959, 141074, 158003, 176963,
+    ];
+    for (const bars of [before, cap50]) {
+      for (let level = 1; level <= bars.length; level++) {
+        const old = bars[level - 1];
+        const now = expToNext(level);
+        for (const exp of [0, Math.floor(old / 2), old - 1]) {
+          const settled = settledProgress({ level, exp });
+          expect(settled.level, `Lv. ${level} with ${exp}`).toBeGreaterThanOrEqual(level);
+          if (exp < now) expect(settled).toEqual({ level, exp });
+          // Past the new, smaller bar: it carries over, so they are a level up with the rest, as when a quest pays out.
+          else if (settled.level < MAX_LEVEL) {
+            let crossed = 0;
+            for (let at = level; at < settled.level; at++) crossed += expToNext(at);
+            expect(crossed + settled.exp, `Lv. ${level} with ${exp}`).toBe(exp);
+            expect(settled.exp, `Lv. ${level} with ${exp}`).toBeLessThan(expToNext(settled.level));
+            if (bars === cap50) expect(settled.level, `Lv. ${level} with ${exp}`).toBe(level + 1);
+          } else expect(settled).toEqual({ level: MAX_LEVEL, exp: 0 });
+        }
       }
-      if (now < old) expect([5, 8]).toContain(level);
     }
-    expect(settledProgress({ level: 5, exp: 343 })).toEqual({ level: 6, exp: 4 });
-    expect(settledProgress({ level: 8, exp: 1026 })).toEqual({ level: 9, exp: 60 });
-    expect(settledProgress({ level: 5, exp: 338 })).toEqual({ level: 5, exp: 338 });
-    expect(settledProgress({ level: 8, exp: 965 })).toEqual({ level: 8, exp: 965 });
+    for (let level = 1; level < MAX_LEVEL; level++) expect(expToNext(level), `Lv. ${level}`).toBeLessThan(cap50[level - 1]);
+    expect(settledProgress({ level: 5, exp: 338 })).toEqual({ level: 6, exp: 67 });
+    expect(settledProgress({ level: 9, exp: 1650 })).toEqual({ level: 10, exp: 329 });
+    expect(settledProgress({ level: 30, exp: 20546 })).toEqual({ level: 31, exp: 4109 });
+    expect(settledProgress({ level: 13, exp: 6359 })).toEqual({ level: 15, exp: 1284 });
+    expect(settledProgress({ level: 30, exp: 16398 })).toEqual({ level: 30, exp: 16398 });
+    expect(settledProgress({ level: 49, exp: 176962 })).toEqual({ level: MAX_LEVEL, exp: 0 });
   });
 
   test("a monster's EXP comes from its level alone: 4 at Lv. 1, about 23% more a level to 25 at Lv. 10, then 10% more a level (Daniel, 6 Dec; 25% more on 7 Dec)", () => {
-    expect(Array.from({ length: 30 }, (_, i) => monsterExp(i + 1))).toEqual([
+    expect(Array.from({ length: 50 }, (_, i) => monsterExp(i + 1))).toEqual([
       4, 5, 6, 7, 9, 11, 13, 16, 20, 25, 28, 30, 33, 37, 40, 44, 49, 54, 59, 65, 71, 78, 86, 95, 104, 115, 126, 139, 153, 168,
+      185, 204, 224, 246, 271, 298, 328, 361, 397, 436, 480, 528, 581, 639, 703, 773, 850, 935, 1029, 1131,
     ]);
-    for (let level = 2; level <= 30; level++) expect(monsterExp(level)).toBeGreaterThan(monsterExp(level - 1));
+    for (let level = 2; level <= MAX_LEVEL; level++) expect(monsterExp(level)).toBeGreaterThan(monsterExp(level - 1));
     expect(monsterExp(0)).toBeGreaterThanOrEqual(1);
   });
 
@@ -228,11 +251,15 @@ describe("levels and EXP", () => {
     expect(deathPenalty({ level: 2, exp: 0 })).toEqual({ level: 2, exp: 0, lost: 0 });
   });
 
-  test("a monster above you takes 10% less from you a level, never under 20%, and hits 15% harder", () => {
+  test("a monster above you takes 5% less from you a level, never under 40%, and hits 8% harder; no bonus for outlevelling it (Daniel, 8 Dec)", () => {
     expect(dealtMultiplier(1, 1)).toBe(1);
-    expect(dealtMultiplier(1, 3)).toBeCloseTo(0.8);
-    expect(dealtMultiplier(1, 20)).toBe(0.2);
-    expect(takenMultiplier(1, 3)).toBeCloseTo(1.3);
+    expect([1, 2, 3, 4].map((gap) => Math.round(100 * dealtMultiplier(10, 10 + gap)))).toEqual([95, 90, 85, 80]);
+    expect([1, 2, 3, 4].map((gap) => Math.round(100 * takenMultiplier(10, 10 + gap)))).toEqual([108, 116, 124, 132]);
+    expect(dealtMultiplier(10, 21)).toBeCloseTo(0.45);
+    expect(dealtMultiplier(1, 13)).toBeCloseTo(0.4);
+    expect(dealtMultiplier(1, 20)).toBe(0.4);
+    expect(takenMultiplier(1, 20)).toBeCloseTo(2.52);
+    expect(dealtMultiplier(5, 3)).toBe(1);
     expect(takenMultiplier(5, 3)).toBe(1);
   });
 
@@ -567,7 +594,7 @@ describe("fighting", () => {
   test("a level up fills your HP", () => {
     const field = fieldWith();
     const me = field.fighters.me;
-    me.exp = 90;
+    me.exp = 72;
     me.hp = 10;
     only(field, { x: 0, z: 1 }, { hp: 1 });
     me.input.attack = true;
@@ -944,7 +971,7 @@ describe("what Convex accepts", () => {
   test("a fair minute of kills is taken as sent", () => {
     const after = acceptClaim("plains1", saved, { batch: 1, exp: 60, kills: 30, spoils: { "green-snail-shell": 1 }, died: false }, T0 + 60_000);
     expect(after).toMatchObject({ level: 1, exp: 60, kills: 30, gained: 60, spoils: { "green-snail-shell": 1 } });
-    expect(acceptClaim("plains1", { ...saved, exp: 42 }, { batch: 1, exp: 60, kills: 30, spoils: {}, died: false }, T0 + 60_000)).toMatchObject({ level: 2, exp: 10 });
+    expect(acceptClaim("plains1", { ...saved, exp: 24 }, { batch: 1, exp: 60, kills: 30, spoils: {}, died: false }, T0 + 60_000)).toMatchObject({ level: 2, exp: 10 });
   });
 
   test("more kills than the map could give in the time are cut to what it could", () => {
@@ -968,7 +995,7 @@ describe("what Convex accepts", () => {
     const fled = { batch: 1, kills: 5, spoils: {}, died: false, fled: true };
     expect(acceptClaim("plains1", { ...saved, exp: 40 }, { ...fled, exp: 0, kills: 0 }, T0 + 60_000)).toMatchObject({ level: 1, exp: 40, lost: 0 });
     expect(acceptClaim("plains1", { ...saved, exp: 40 }, { ...fled, exp: 10 }, T0 + 60_000)).toMatchObject({ level: 1, exp: 50, lost: 0 });
-    expect(acceptClaim("plains1", { ...saved, exp: 82 }, { ...fled, exp: 20, kills: 10 }, T0 + 60_000)).toMatchObject({ level: 2, exp: 10, lost: 0 });
+    expect(acceptClaim("plains1", { ...saved, exp: 64 }, { ...fled, exp: 20, kills: 10 }, T0 + 60_000)).toMatchObject({ level: 2, exp: 10, lost: 0 });
   });
 
   test("a room still on the numbers before the levelling review has its claims taken whole on every map (Convex deploys first)", () => {
@@ -1072,7 +1099,7 @@ describe("quests", () => {
         for (const [kind] of questTargets(id)) expect(PLAINS[map].monsters).toContain(kind);
       }
     }
-    expect(QUESTS["more-snail-trouble"]).toMatchObject({ goal: { "green-snail": 24 }, coins: 3 });
+    expect(QUESTS["more-snail-trouble"]).toMatchObject({ goal: { "green-snail": 24 }, coins: 2 });
     expect(QUESTS["still-feeling-blue"]).toMatchObject({ goal: { "blue-snail": 20, "red-snail": 10 } });
     expect(QUESTS["stumped-for-good"]).toMatchObject({ goal: { stump: 25, "red-snail": 20 } });
     expect(questGoal("more-snail-trouble")).toBe("Beat 24 green snails in The Plains 1");
@@ -1085,34 +1112,34 @@ describe("quests", () => {
     expect(questReady("still-feeling-blue", { kills: 24, acceptedAt: 0 })).toBe(false);
   });
 
-  test("quest EXP is a share of the bar at the map's middle level on every map: 60% at Lv. 1 tapering to 20%, 20% more for each follow-up, a bump on top of 8 to 40 kills' worth (Daniel, 6 Dec, Q92; 7 Dec: all maps by level, then 60% / 50% / 40% at Lv. 1 / 3 / 8 down toward 20%); The Plains 3's land in 200 to 330", () => {
+  test("quest EXP is a share of the bar at the map's middle level on every map: 72% at Lv. 1 tapering to 24%, 20% more for each follow-up, to the nearest 5, a bump on top of 8 to 40 kills' worth (at most 39) (Daniel, 6 Dec, Q92; 7 Dec: all maps by level, then 60% / 50% / 40% at Lv. 1 / 3 / 8 down toward 20%; 8 Dec: \"for exp, instead of 30% just do around 20% more than before\")", () => {
     const table: Record<PlainsMap, [number, number, number]> = {
-      plains1: [65, 78, 93],
-      plains2: [123, 147, 177],
-      plains3: [300, 360, 431],
-      forest1: [767, 920, 1104],
-      forest2: [997, 1197, 1436],
-      forest3: [1321, 1586, 1903],
-      beach1: [997, 1197, 1436],
-      beach2: [1201, 1442, 1730],
-      highlands1: [1772, 2127, 2552],
-      highlands2: [2397, 2877, 3452],
-      highlands3: [3265, 3917, 4701],
+      plains1: [80, 95, 110],
+      plains2: [145, 175, 210],
+      plains3: [360, 430, 520],
+      forest1: [885, 1060, 1275],
+      forest2: [1195, 1435, 1725],
+      forest3: [1585, 1905, 2285],
+      beach1: [1195, 1435, 1725],
+      beach2: [1440, 1730, 2075],
+      highlands1: [2125, 2550, 3060],
+      highlands2: [2875, 3450, 4140],
+      highlands3: [3730, 4475, 5375],
     };
     for (const map of PLAINS_MAPS) expect(questsOn(map).map(questExp), map).toEqual(table[map]);
-    expect(questBarShare(1)).toBeCloseTo(0.6, 6);
-    expect(questBarShare(3)).toBeCloseTo(0.5, 6);
-    expect(questBarShare(8)).toBeCloseTo(0.385, 3);
-    expect(questBarShare(19)).toBeCloseTo(0.3, 3);
-    expect(questBarShare(100)).toBeCloseTo(0.223, 3);
+    expect(questBarShare(1)).toBeCloseTo(0.72, 6);
+    expect(questBarShare(3)).toBeCloseTo(0.6, 6);
+    expect(questBarShare(8)).toBeCloseTo(0.462, 3);
+    expect(questBarShare(19)).toBeCloseTo(0.36, 3);
+    expect(questBarShare(100)).toBeCloseTo(0.267, 3);
     for (let level = 2; level <= 100; level++) {
       expect(questBarShare(level), `Lv. ${level}`).toBeLessThan(questBarShare(level - 1));
-      expect(questBarShare(level), `Lv. ${level}`).toBeGreaterThan(0.2);
+      expect(questBarShare(level), `Lv. ${level}`).toBeGreaterThan(0.24);
     }
     for (let level = 2; level < 30; level++) expect(expToNext(level) * questBarShare(level), `Lv. ${level}`).toBeGreaterThan(expToNext(level - 1) * questBarShare(level - 1));
-    for (const map of PLAINS_MAPS) expect(questExp(questsOn(map)[0]) / expToNext(questLevel(map)), map).toBeCloseTo(questBarShare(questLevel(map)), 2);
+    for (const map of PLAINS_MAPS) expect(Math.abs(questExp(questsOn(map)[0]) - Math.min((expToNext(questLevel(map)) / 0.8) * questBarShare(questLevel(map)), 39 * questKillExp(map))), map).toBeLessThanOrEqual(3);
     for (const map of PLAINS_MAPS) {
-      const kills = questExp(questsOn(map)[0]) / (PLAINS[map].monsters.reduce((sum, kind) => sum + MONSTERS[kind].exp, 0) / PLAINS[map].monsters.length);
+      const kills = questExp(questsOn(map)[0]) / questKillExp(map);
       expect(kills, map).toBeGreaterThan(8);
       expect(kills, map).toBeLessThan(40);
     }
@@ -1162,13 +1189,14 @@ describe("quests", () => {
 });
 
 describe("The Plains 2 and 3", () => {
-  test("monsters have the agreed numbers, and every spoil sells for 2 coins", () => {
+  test("monsters have the agreed numbers, and spoils sell for 1 coin below The Highlands and 2 from there (Daniel, 8 Dec: \"1 coin for mobs in plains and forest, and 2 for highlands and ruins\")", () => {
     expect(MONSTERS["blue-snail"]).toMatchObject({ level: 3, hp: 45, touch: { min: 11, max: 13 }, exp: 6 });
     expect(MONSTERS["red-snail"]).toMatchObject({ level: 5, hp: 70, touch: { min: 15, max: 18 }, exp: 9 });
     expect(MONSTERS.stump).toMatchObject({ level: 7, hp: 110, touch: { min: 20, max: 24 }, exp: 13 });
     expect(MONSTERS.stump.chaseSpeed).toBeLessThan(MONSTERS["green-snail"].chaseSpeed);
-    for (const id of ["green-snail-shell", "blue-snail-shell", "red-snail-shell", "tree-branch"] as const) expect(spoilPrice(id)).toBe(2);
+    for (const id of ["green-snail-shell", "blue-snail-shell", "red-snail-shell", "tree-branch"] as const) expect(spoilPrice(id)).toBe(1);
     for (const spec of Object.values(MONSTERS)) expect(Object.hasOwn(SPOILS, spec.spoil.id)).toBe(true);
+    for (const map of PLAINS_MAPS) for (const kind of PLAINS[map].monsters) expect(spoilPrice(MONSTERS[kind].spoil.id), `${map} ${kind}`).toBe(map.startsWith("highlands") ? 2 : 1);
   });
 
   test("each map's monsters and recommended levels", () => {
@@ -1360,11 +1388,11 @@ describe("potions", () => {
 });
 
 describe("The Forest 1", () => {
-  test("the mushroom and the slime have the agreed numbers, and their spoils sell for 2 coins", () => {
-    expect(MONSTERS.mushroom).toMatchObject({ level: 9, hp: 160, touch: { min: 24, max: 28 }, exp: 20, gait: "hop" });
-    expect(MONSTERS.slime).toMatchObject({ level: 11, hp: 230, touch: { min: 29, max: 34 }, exp: 28, gait: "hop" });
-    expect(spoilPrice("mushroom-cap")).toBe(2);
-    expect(spoilPrice("slime-gel")).toBe(2);
+  test("the mushroom and the slime have the agreed numbers, and their spoils sell for 1 coin", () => {
+    expect(MONSTERS.mushroom).toMatchObject({ level: 9, hp: 180, touch: { min: 24, max: 28 }, exp: 20, gait: "hop" });
+    expect(MONSTERS.slime).toMatchObject({ level: 11, hp: 220, touch: { min: 29, max: 34 }, exp: 28, gait: "hop" });
+    expect(spoilPrice("mushroom-cap")).toBe(1);
+    expect(spoilPrice("slime-gel")).toBe(1);
     expect(SPOILS["mushroom-cap"].name).toBe("Mushroom cap");
   });
 
@@ -1388,13 +1416,13 @@ describe("The Forest 1", () => {
     }
   });
 
-  test("a fair next step at Lv. 10: a mushroom takes full hits, a slime 90% and hits 15% harder", () => {
+  test("a fair next step at Lv. 10: a mushroom takes full hits, a slime 95% and hits 8% harder", () => {
     expect(dealtMultiplier(10, MONSTERS.mushroom.level)).toBeCloseTo(1);
     expect(takenMultiplier(10, MONSTERS.mushroom.level)).toBeCloseTo(1);
-    expect(dealtMultiplier(10, MONSTERS.slime.level)).toBeCloseTo(0.9);
-    expect(takenMultiplier(10, MONSTERS.slime.level)).toBeCloseTo(1.15);
+    expect(dealtMultiplier(10, MONSTERS.slime.level)).toBeCloseTo(0.95);
+    expect(takenMultiplier(10, MONSTERS.slime.level)).toBeCloseTo(1.08);
     const me = { id: "me", level: 10, hp: maxHp(10) };
-    expect(touchRoll(me, { id: 1, kind: "slime" })).toBeGreaterThanOrEqual(Math.round(29 * 1.15));
+    expect(touchRoll(me, { id: 1, kind: "slime" })).toBeGreaterThanOrEqual(Math.round(29 * 1.08));
   });
 
   test("a mushroom hops: it moves only in the air, as far on average as gliding, and lands", () => {
@@ -1480,8 +1508,8 @@ describe("The Forest 1", () => {
   test("a two-kind quest counts each kind to its own goal, and becomes ready when both are met", () => {
     expect(questGoal("into-the-woods")).toBe("Beat 10 mushrooms and 5 slimes in The Forest 1");
     expect(questCount("into-the-woods")).toBe(15);
-    expect(QUESTS["into-the-woods"].coins).toBe(7);
-    expect(QUESTS["deeper-into-the-woods"]).toMatchObject({ goal: { mushroom: 20, slime: 10 }, coins: 8 });
+    expect(QUESTS["into-the-woods"].coins).toBe(5);
+    expect(QUESTS["deeper-into-the-woods"]).toMatchObject({ goal: { mushroom: 20, slime: 10 }, coins: 6 });
     const started = { "into-the-woods": { kills: 0, acceptedAt: 1 } };
     const some = questsAfterKills(started, { mushroom: 14, slime: 2, "green-snail": 3 });
     expect(some).toEqual({ quests: { "into-the-woods": { kills: 12, killsBy: { mushroom: 10, slime: 2 }, acceptedAt: 1 } }, ready: [] });

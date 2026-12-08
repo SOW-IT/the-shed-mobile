@@ -46,7 +46,7 @@ const profileRow = (t: T) => t.run(async (ctx) => await ctx.db.query("plainsProf
 
 const userFor = (t: T, email: string) => t.run(async (ctx) => await ctx.db.insert("users", { email }));
 
-type Sent = { map: string; visit?: number; batch: number; exp: number; kills: number; killsBy?: Record<string, number>; killedAt?: Record<string, number[]>; spoils: Record<string, number>; gear?: Record<string, number>; potions?: Record<string, number>; hp?: number; died: boolean; fled?: boolean; combat?: { readyAt?: Record<string, number> } };
+type Sent = { map: string; visit?: number; batch: number; exp: number; kills: number; killsBy?: Record<string, number>; killedAt?: Record<string, number[]>; spoils: Record<string, number>; gear?: Record<string, number>; potions?: Record<string, number>; hp?: number; died: boolean; fled?: boolean; combat?: { readyAt?: Record<string, number>; ult?: number } };
 
 const saver = (t: T, userId: Id<"users">) => (sent: Sent) => t.mutation(internal.plains.saveFor, { userId, ...sent });
 
@@ -134,7 +134,7 @@ describe("your progress", () => {
 
   test("a batch is saved once, and a resent one changes nothing", async () => {
     const { t, anna, save } = await inThePlains();
-    const saved = await save(claim(1, { exp: 102, kills: 55, spoils: { "green-snail-shell": 1 } }));
+    const saved = await save(claim(1, { exp: 84, kills: 55, spoils: { "green-snail-shell": 1 } }));
     expect(saved).toEqual({ level: 2, exp: 10, batch: 1, lost: 0, spoils: { "green-snail-shell": 1 }, gear: {} });
     const row = await profileRow(t);
     expect(row).toMatchObject({ level: 2, exp: 10, kills: 55, deaths: 0, batch: 1 });
@@ -158,7 +158,7 @@ describe("your progress", () => {
     later(30_000);
     expect(await save({ ...claim(2), fled: true })).toMatchObject({ level: 1, exp: 70, lost: 0 });
     later(30_000);
-    expect(await save({ ...claim(3, { exp: 42, kills: 15 }), fled: true })).toMatchObject({ level: 2, exp: 20, lost: 0 });
+    expect(await save({ ...claim(3, { exp: 24, kills: 15 }), fled: true })).toMatchObject({ level: 2, exp: 20, lost: 0 });
     later(30_000);
     expect(await save({ ...claim(4, { exp: 2, kills: 1, died: true }), fled: true })).toMatchObject({ exp: 11, lost: 11 });
     expect(await profileRow(t)).toMatchObject({ exp: 11, deaths: 1 });
@@ -172,7 +172,7 @@ describe("your progress", () => {
       spoils: { "green-snail-shell": PLAINS.plains1.maxKillsPerMinute },
       // 60 green snails at 3 EXP: the Lv. 1 bar (92) and 88 into Lv. 2's.
       level: 3,
-      exp: 29,
+      exp: 71,
     });
   });
 
@@ -194,7 +194,7 @@ describe("your progress", () => {
     expect(await t.query(internal.plains.joinFor, { userId: "nobody", map: "plains1" })).toBeNull();
     const stranger = await userFor(t, "stranger@sow.org.au");
     expect(await t.query(internal.plains.joinFor, { userId: stranger, map: "plains1" })).toBeNull();
-    await saver(t, userId)(claim(1, { exp: 102, kills: 55 }));
+    await saver(t, userId)(claim(1, { exp: 84, kills: 55 }));
     expect(await t.query(internal.plains.joinFor, { userId, map: "plains1" })).toMatchObject({ level: 2, exp: 10, batch: 1 });
   });
 
@@ -209,6 +209,27 @@ describe("your progress", () => {
     later(5000);
     expect(await t.query(internal.plains.joinFor, { userId, map: "plains1" })).not.toHaveProperty("combat");
     expect(await t.mutation(internal.plains.admitFor, { userId, map: "plains1" })).not.toHaveProperty("combat");
+  });
+
+  test("the Ultimate meter a leaving save carries is kept beside the cooldowns and comes back with the next join", async () => {
+    const { t, userId, save } = await inThePlains();
+    const now = Date.now();
+    await save({ ...claim(1, { exp: 0, kills: 0 }), combat: { readyAt: { dash: now + 4000 }, ult: 0.6 } });
+    await save({ ...claim(2, { exp: 0, kills: 0 }), combat: { ult: 0 } });
+    expect((await profileRow(t))?.combat).toEqual({ readyAt: { dash: now + 4000 }, ult: 0 });
+    await save({ ...claim(3, { exp: 0, kills: 0 }), combat: { ult: 0.25 } });
+    expect(await t.query(internal.plains.joinFor, { userId, map: "plains1" })).toMatchObject({ combat: { ult: 0.25 } });
+  });
+
+  test("dying empties the saved Ultimate meter, unless the same save carries the meter filled again since", async () => {
+    const { t, save } = await inThePlains();
+    const now = Date.now();
+    await save({ ...claim(1, { exp: 0, kills: 0 }), combat: { readyAt: { dash: now + 4000 }, ult: 0.6 } });
+    await save(claim(2, { died: true }));
+    expect((await profileRow(t))?.combat).toEqual({ readyAt: { dash: now + 4000 }, ult: 0 });
+    await save({ ...claim(3, { exp: 0, kills: 0 }), combat: { ult: 0.6 } });
+    await save({ ...claim(4, { died: true }), combat: { ult: 0.1 } });
+    expect((await profileRow(t))?.combat?.ult).toBe(0.1);
   });
 
   test("a leaving save from another room copy keeps a later cooldown already saved for another skill or the same one", async () => {
@@ -254,20 +275,40 @@ describe("your progress", () => {
       if (row) await ctx.db.patch("plainsProfiles", row._id, { level: 8, exp: 1000, hp: 40, restSince: Date.now() });
     });
     const shownCarried = await anna.query(api.plains.mine, {});
-    expect(shownCarried).toMatchObject({ level: 9, exp: 34 });
+    expect(shownCarried).toMatchObject({ level: 9, exp: 228 });
     expect(shownCarried).not.toHaveProperty("hp");
     expect(shownCarried).not.toHaveProperty("restSince");
-    expect(await t.query(internal.plains.joinFor, { userId, map: "plains1" })).toMatchObject({ level: 9, exp: 34, hp: 130 });
-    expect(await save(claim(1, { exp: 2, kills: 1 }))).toMatchObject({ level: 9, exp: 34, batch: 1 });
+    expect(await t.query(internal.plains.joinFor, { userId, map: "plains1" })).toMatchObject({ level: 9, exp: 228, hp: 130 });
+    expect(await save(claim(1, { exp: 2, kills: 1 }))).toMatchObject({ level: 9, exp: 228, batch: 1 });
     later(60_000);
-    expect(await save(claim(2, { exp: 2, kills: 1 }))).toMatchObject({ level: 9, exp: 36 });
-    expect(await profileRow(t)).toMatchObject({ level: 9, exp: 36 });
+    expect(await save(claim(2, { exp: 2, kills: 1 }))).toMatchObject({ level: 9, exp: 230 });
+    expect(await profileRow(t)).toMatchObject({ level: 9, exp: 230 });
     await t.run(async (ctx) => {
       const row = await ctx.db.query("plainsProfiles").unique();
       if (row) await ctx.db.patch("plainsProfiles", row._id, { level: 10, exp: 0, hp: 40, restSince: undefined });
     });
     expect(await t.query(internal.plains.joinFor, { userId, map: "plains1" })).toMatchObject({ level: 10, exp: 0, hp: 40 });
     expect(await anna.query(api.plains.mine, {})).toMatchObject({ level: 10, exp: 0, hp: 40 });
+  });
+
+  test("a row saved under the 8 Dec bars, past the 9 Dec bar for its level, goes up a level with the rest on the next read and save", async () => {
+    const { t, anna, userId, save } = await inThePlains();
+    await save(claim(1, { exp: 2, kills: 1 }));
+    const patch = (level: number, exp: number) =>
+      t.run(async (ctx) => {
+        const row = await ctx.db.query("plainsProfiles").unique();
+        if (row) await ctx.db.patch("plainsProfiles", row._id, { level, exp, hp: 40, restSince: undefined });
+      });
+    await patch(30, 20546);
+    expect(await anna.query(api.plains.mine, {})).toMatchObject({ level: 31, exp: 4109 });
+    expect(await t.query(internal.plains.joinFor, { userId, map: "plains1" })).toMatchObject({ level: 31, exp: 4109, hp: 350 });
+    later(60_000);
+    expect(await save(claim(2, { exp: 4, kills: 1 }))).toMatchObject({ level: 31, exp: 4113 });
+    expect(await profileRow(t)).toMatchObject({ level: 31, exp: 4113 });
+    await patch(30, 16398);
+    expect(await anna.query(api.plains.mine, {})).toMatchObject({ level: 30, exp: 16398, hp: 40 });
+    await patch(49, 176962);
+    expect(await anna.query(api.plains.mine, {})).toMatchObject({ level: 50, exp: 0 });
   });
 
   test("joining reads the gear you wear, as long as you own it and are at its level", async () => {
@@ -337,6 +378,60 @@ describe("class skills", () => {
     expect(await anna.query(api.plains.mine, {})).toMatchObject({ job: "mage", jobSkills: [{ id: "blink", level: 2 }, { id: "twinclaw", level: 1 }] });
     expect(await t.query(internal.plains.joinFor, { userId, map: "plains1" })).toMatchObject({ jobSkills: [{ id: "blink", level: 2 }, { id: "twinclaw", level: 1 }] });
     await expect(t.mutation(api.plains.learnJobSkill, { skill: "blink" })).rejects.toThrow();
+  });
+
+  test("an upgrade is refused until its skill is at rank 10, then one of the pair is chosen for a class point and the other is closed for good", async () => {
+    const { t, anna, save, userId } = await inThePlains();
+    await save(claim(1, { exp: 2, kills: 1 }));
+    const patch = async (fields: Partial<Doc<"plainsProfiles">>) =>
+      t.run(async (ctx) => {
+        const row = await ctx.db.query("plainsProfiles").unique();
+        if (row) await ctx.db.patch("plainsProfiles", row._id, fields);
+      });
+    await patch({ level: 20, job: "mage", jobSkills: [{ id: "twinclaw", level: 9 }] });
+    await expect(anna.mutation(api.plains.learnJobSkill, { skill: "tripleclaw" })).rejects.toThrow("Triple Claw unlocks when Twin Claw reaches rank 10.");
+    await anna.mutation(api.plains.learnJobSkill, { skill: "twinclaw" });
+    // Choosing returns the class skills, which don't change; the upgrade is saved beside them.
+    expect(await anna.mutation(api.plains.learnJobSkill, { skill: "tripleclaw" })).toEqual([{ id: "twinclaw", level: 10 }]);
+    expect(await profileRow(t)).toMatchObject({ jobSkills: [{ id: "twinclaw", level: 10 }], jobUpgrades: [{ id: "tripleclaw", level: 1 }] });
+    await expect(anna.mutation(api.plains.learnJobSkill, { skill: "fireball" })).rejects.toThrow("You chose the other path from Twin Claw. Fireball stays locked.");
+    await anna.mutation(api.plains.learnJobSkill, { skill: "tripleclaw" });
+    // Lv. 20 has 13 class points: 10 in Twin Claw, 2 in Triple Claw, 1 left.
+    await anna.mutation(api.plains.learnJobSkill, { skill: "blink" });
+    await expect(anna.mutation(api.plains.learnJobSkill, { skill: "tripleclaw" })).rejects.toThrow("You have no class points left");
+    const learned = { jobSkills: [{ id: "twinclaw", level: 10 }, { id: "blink", level: 1 }], jobUpgrades: [{ id: "tripleclaw", level: 2 }] };
+    expect(await anna.query(api.plains.mine, {})).toMatchObject(learned);
+    expect(await t.query(internal.plains.joinFor, { userId, map: "plains1" })).toMatchObject(learned);
+    expect(await anna.query(api.plains.fighterCard, { fighter: userId })).toMatchObject(learned);
+  });
+
+  test("an upgrade stops at rank 10, and a class with none has no upgrades field", async () => {
+    const { t, anna, save } = await inThePlains();
+    await save(claim(1, { exp: 2, kills: 1 }));
+    await t.run(async (ctx) => {
+      const row = await ctx.db.query("plainsProfiles").unique();
+      if (row) await ctx.db.patch("plainsProfiles", row._id, { level: 30, job: "mage", jobSkills: [{ id: "twinclaw", level: 10 }] });
+    });
+    const before = await anna.query(api.plains.mine, {});
+    expect(before && "jobUpgrades" in before).toBe(false);
+    await t.run(async (ctx) => {
+      const row = await ctx.db.query("plainsProfiles").unique();
+      if (row) await ctx.db.patch("plainsProfiles", row._id, { jobUpgrades: [{ id: "fireball", level: 10 }] });
+    });
+    await expect(anna.mutation(api.plains.learnJobSkill, { skill: "fireball" })).rejects.toThrow("Fireball is already at its top level.");
+    expect((await profileRow(t))?.jobUpgrades).toEqual([{ id: "fireball", level: 10 }]);
+  });
+
+  test("a saved upgrade whose skill isn't at rank 10, or of another class, is not read back", async () => {
+    const { t, anna, save } = await inThePlains();
+    await save(claim(1, { exp: 2, kills: 1 }));
+    await t.run(async (ctx) => {
+      const row = await ctx.db.query("plainsProfiles").unique();
+      if (row) await ctx.db.patch("plainsProfiles", row._id, { level: 20, job: "mage", jobSkills: [{ id: "twinclaw", level: 4 }], jobUpgrades: [{ id: "fireball", level: 3 }] });
+    });
+    const mine = await anna.query(api.plains.mine, {});
+    expect(mine).toMatchObject({ jobSkills: [{ id: "twinclaw", level: 4 }] });
+    expect(mine && "jobUpgrades" in mine).toBe(false);
   });
 
   test("a class skill stops at rank 10", async () => {
@@ -685,7 +780,7 @@ describe("Wilfred Teh", () => {
     await expect(anna.mutation(api.plains.sellGear, { item: "leather-cap" })).rejects.toThrow(/Find Wilfred Teh/);
   });
 
-  test("with the cap at 30, a class equips its Lv. 20 and Lv. 30 weapons and armour at their levels (Daniel, 5 Dec)", async () => {
+  test("a class equips its Lv. 20 and Lv. 30 weapons and armour at their levels, not before (Daniel, 5 Dec)", async () => {
     const { t, anna, setLevel } = await inGarden();
     await reachLevel(t, ANNA, 19);
     await t.run(async (ctx) => {
@@ -746,17 +841,17 @@ describe("Wilfred Teh", () => {
     expect(await ledger()).toEqual([["gear-buy", "padded-tunic", -15], ["gear-sell", "padded-tunic", 7], ["gear-sell", "bronze-sword", 10]]);
   });
 
-  test("Wilfred buys the new shells and branches for 2 coins each", async () => {
+  test("Wilfred buys the new shells and branches for 1 coin each", async () => {
     const { t, anna } = await inGarden();
     await anna.query(api.coins.mine, {});
     await t.run(async (ctx) => {
       await ctx.db.insert("plainsProfiles", { email: ANNA, level: 1, exp: 0, kills: 0, deaths: 0, spoils: { "green-snail-shell": 1, "blue-snail-shell": 2, "red-snail-shell": 1, "tree-branch": 3 }, batch: 0, credit: 0, creditAt: 0, savedAt: 0 });
     });
-    expect(await anna.mutation(api.plains.sellSpoils, { stack: "tree-branch" })).toMatchObject({ coins: 6 });
-    expect(await anna.mutation(api.plains.sellSpoils, {})).toMatchObject({ coins: 2 + 4 + 2 });
+    expect(await anna.mutation(api.plains.sellSpoils, { stack: "tree-branch" })).toMatchObject({ coins: 3 });
+    expect(await anna.mutation(api.plains.sellSpoils, {})).toMatchObject({ coins: 1 + 2 + 1 });
   });
 
-  test("buys every shell for 2 coins, one stack or all", async () => {
+  test("buys every shell for 1 coin, one stack or all", async () => {
     const { t, anna, balance, ledger } = await inGarden();
     await expect(anna.mutation(api.plains.sellSpoils, {})).rejects.toThrow(/Nothing to sell/);
     await anna.query(api.coins.mine, {});
@@ -764,11 +859,11 @@ describe("Wilfred Teh", () => {
       await ctx.db.insert("plainsProfiles", { email: ANNA, level: 1, exp: 0, kills: 0, deaths: 0, spoils: { "green-snail-shell": 7, "gold-bar": 3 }, batch: 0, credit: 0, creditAt: 0, savedAt: 0 });
     });
     const before = await balance();
-    expect(await anna.mutation(api.plains.sellSpoils, { stack: "green-snail-shell" })).toMatchObject({ coins: 14 });
-    expect(await balance()).toBe(before + 14);
+    expect(await anna.mutation(api.plains.sellSpoils, { stack: "green-snail-shell" })).toMatchObject({ coins: 7 });
+    expect(await balance()).toBe(before + 7);
     expect((await profileRow(t))?.spoils).toEqual({ "gold-bar": 3 });
     await expect(anna.mutation(api.plains.sellSpoils, {})).rejects.toThrow(/Nothing to sell/);
-    expect(await ledger()).toEqual([["spoil-sell", "green-snail-shell", 14]]);
+    expect(await ledger()).toEqual([["spoil-sell", "green-snail-shell", 7]]);
   });
 });
 
@@ -976,7 +1071,7 @@ describe("quests", () => {
     await expect(save({ ...claim(2, { exp: 2, kills: 1 }), killedAt: { "green-snail": [after, after] } })).rejects.toThrow(/doesn't add up/);
   });
 
-  test("a claimed quest pays its EXP, and its follow-up opens only after claiming and pays three times the coins", async () => {
+  test("a claimed quest pays its EXP, and its follow-up opens only after claiming and pays twice the coins", async () => {
     const { t, anna, userId, save } = await inThePlains();
     await expect(anna.mutation(api.plains.acceptQuest, { quest: "more-snail-trouble" })).rejects.toThrow(/Finish Snail trouble first/);
     await anna.mutation(api.plains.acceptQuest, { quest: "snail-trouble" });
@@ -999,7 +1094,7 @@ describe("quests", () => {
     const ledger = await t.run(async (ctx) => await ctx.db.query("coinLedger").collect());
     expect(ledger.filter((row) => row.kind === "quest").map((row) => [row.delta, row.item])).toEqual([
       [1, "snail-trouble"],
-      [3, "more-snail-trouble"],
+      [2, "more-snail-trouble"],
     ]);
   });
 
@@ -1026,7 +1121,7 @@ describe("quests", () => {
     expect((await anna.query(api.plains.mine, {}))?.quests["feeling-blue"]).toMatchObject({ kills: 3 });
   });
 
-  test("Oh deer in The Highlands 1 counts deer and boars, not hawks, and pays 12 coins and its quest EXP at the signpost", async () => {
+  test("Oh deer in The Highlands 1 counts deer and boars, not hawks, and pays 8 coins and its quest EXP at the signpost", async () => {
     const { t, anna, userId, save } = await inThePlains();
     await reachLevel(t, ANNA, 18);
     expect(await anna.mutation(api.world.travel, { to: "highlands1", teleport: true })).toMatchObject({ ok: true, place: "highlands1" });
@@ -1036,12 +1131,12 @@ describe("quests", () => {
     expect((await anna.query(api.plains.mine, {}))?.quests["oh-deer"]).toMatchObject({ killsBy: { deer: 10, boar: 5 } });
     const balanceBefore = (await anna.query(api.coins.mine, {}))?.balance ?? 0;
     const claimed = await t.mutation(internal.plains.claimQuestFor, { userId, map: "highlands1", quest: "oh-deer" });
-    expect(claimed).toMatchObject({ coins: 12, expGained: questExp("oh-deer") });
-    expect(questExp("oh-deer")).toBe(1772);
-    expect((await anna.query(api.coins.mine, {}))?.balance).toBe(balanceBefore + 12);
+    expect(claimed).toMatchObject({ coins: 8, expGained: questExp("oh-deer") });
+    expect(questExp("oh-deer")).toBe(2125);
+    expect((await anna.query(api.coins.mine, {}))?.balance).toBe(balanceBefore + 8);
   });
 
-  test("Pinch and oink in The Beach 1 counts crabs and pigs, not lobsters, and pays 8 coins and its quest EXP at the signpost", async () => {
+  test("Pinch and oink in The Beach 1 counts crabs and pigs, not lobsters, and pays 6 coins and its quest EXP at the signpost", async () => {
     const { t, anna, userId, save } = await inThePlains();
     await reachLevel(t, ANNA, 13);
     expect(await anna.mutation(api.world.travel, { to: "beach1", teleport: true })).toMatchObject({ ok: true, place: "beach1" });
@@ -1051,9 +1146,9 @@ describe("quests", () => {
     expect((await anna.query(api.plains.mine, {}))?.quests["pinch-and-oink"]).toMatchObject({ killsBy: { crab: 10, pig: 5 } });
     const balanceBefore = (await anna.query(api.coins.mine, {}))?.balance ?? 0;
     const claimed = await t.mutation(internal.plains.claimQuestFor, { userId, map: "beach1", quest: "pinch-and-oink" });
-    expect(claimed).toMatchObject({ coins: 8, expGained: questExp("pinch-and-oink") });
-    expect(questExp("pinch-and-oink")).toBe(997);
-    expect((await anna.query(api.coins.mine, {}))?.balance).toBe(balanceBefore + 8);
+    expect(claimed).toMatchObject({ coins: 6, expGained: questExp("pinch-and-oink") });
+    expect(questExp("pinch-and-oink")).toBe(1195);
+    expect((await anna.query(api.coins.mine, {}))?.balance).toBe(balanceBefore + 6);
   });
 
   test("a quest is taken only in its own map: not from the Garden, and not from another map", async () => {
@@ -1291,7 +1386,7 @@ describe("classes: setJobFor and resetJob", () => {
     await anna.mutation(api.plains.equip, { slot: "body", item: "steel-plate" });
     await t.run(async (ctx) => {
       const row = await ctx.db.query("plainsProfiles").unique();
-      if (row) await ctx.db.patch("plainsProfiles", row._id, { jobSkills: [{ id: "phantom-arrow", level: 3 }], hp: 100 });
+      if (row) await ctx.db.patch("plainsProfiles", row._id, { jobSkills: [{ id: "phantom-arrow", level: 3 }], jobUpgrades: [{ id: "tripleclaw", level: 2 }], hp: 100, combat: { readyAt: { doubleshot: Date.now() + 60_000 }, ult: 0.8 } });
       const wallet = await ctx.db.query("worldWallets").withIndex("by_email", (q) => q.eq("email", ANNA)).unique();
       if (wallet) await ctx.db.patch("worldWallets", wallet._id, { balance: 450 });
       else await ctx.db.insert("worldWallets", { email: ANNA, balance: 450, earnedDay: "2026-12-05", earnedToday: 0, items: {}, wallpapers: [] });
@@ -1309,7 +1404,11 @@ describe("classes: setJobFor and resetJob", () => {
     });
     expect(afterRow?.job).toBeUndefined();
     expect(afterRow?.jobSkills).toBeUndefined();
+    // The reset is the one way back from a path: the upgrade goes with the class.
+    expect(afterRow?.jobUpgrades).toBeUndefined();
     expect(afterRow?.jobSince).toBeUndefined();
+    expect(afterRow?.combat?.ult).toBeUndefined();
+    expect(afterRow?.combat?.readyAt).toHaveProperty("doubleshot");
     expect(jobPoints(afterRow?.level ?? 0)).toBe(5);
     const mine = await anna.query(api.plains.mine, {});
     expect(mine?.job).toBeUndefined();

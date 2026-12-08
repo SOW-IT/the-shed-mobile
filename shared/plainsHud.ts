@@ -2,7 +2,7 @@ import { isSkillId, SKILL_SLOTS, slotsOf, type Learned, type SkillId } from "./p
 
 export type Slots = (SkillId | null)[];
 export type HudSpot = { right: number; bottom: number };
-export type HudSpots = { skills: HudSpot[]; potion: HudSpot; attack?: HudSpot };
+export type HudSpots = { skills: HudSpot[]; potion: HudSpot; attack?: HudSpot; ultimate?: HudSpot };
 type Hud = { slots: Slots; spots?: HudSpots };
 type SentHud = { slots: (string | null)[]; spots?: HudSpots };
 
@@ -54,7 +54,7 @@ export const cleanHud = (sent: SentHud, learned: Learned): Hud | string => {
   if (sent.slots.length > SKILL_SLOTS) return `A HUD has at most ${SKILL_SLOTS} skill slots.`;
   const slots = keptSlots(sent.slots, learned);
   if (!sent.spots) return { slots };
-  const { skills, potion, attack } = sent.spots;
-  if (skills.length !== SKILL_SLOTS || ![...skills, potion, ...(attack ? [attack] : [])].every(spotOk)) return "That HUD layout doesn't add up.";
-  return { slots, spots: { skills: skills.map(clampedSpot), potion: clampedSpot(potion), ...(attack ? { attack: clampedSpot(attack) } : {}) } };
+  const { skills, potion, attack, ultimate } = sent.spots;
+  if (skills.length !== SKILL_SLOTS || ![...skills, potion, ...(attack ? [attack] : []), ...(ultimate ? [ultimate] : [])].every(spotOk)) return "That HUD layout doesn't add up.";
+  return { slots, spots: { skills: skills.map(clampedSpot), potion: clampedSpot(potion), ...(attack ? { attack: clampedSpot(attack) } : {}), ...(ultimate ? { ultimate: clampedSpot(ultimate) } : {}) } };
 };

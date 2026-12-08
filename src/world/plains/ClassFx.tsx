@@ -1,9 +1,13 @@
 import { memo } from "react";
-import { StyleSheet, View } from "react-native";
+import { StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 import { JOB_SKILL_TABLE, type WeaponKind } from "@shared/plainsJobs";
 import { flatQuad } from "../Shapes";
 import { garden, plains as colours } from "../palette";
-import { ARROW_FLIGHT_MS, ZONE_FADE_MS, zoneLasts } from "./fieldEffects";
+import { ARROW_FLIGHT_MS, FIREBALL_BURST_MS, FIREBALL_FLIGHT_MS, ZONE_FADE_MS, zoneLasts } from "./fieldEffects";
+import { GroundRing, Streak } from "./fxParts";
+import { ArrowStormFx, FallingStarFx } from "./ArcherFx";
+import { GuardianLightFx, NovaBurstFx, SanctuaryFx, WormholeFx } from "./MageFx";
+import { BladeStormFx, DaggerVolleyFx, SmokeBombFx } from "./RogueFx";
 import type { WeaponLook } from "./gearLook";
 import { TILT, type PlainsCamera } from "./plainsCamera";
 import type { ZoneSkill } from "./usePlainsRoom";
@@ -17,18 +21,6 @@ const ARC_STEPS = 8;
 const KNIVES = 12;
 const RAIN_DROPS = 7;
 const RAIN_FALL_MS = 400;
-
-const GroundRing = ({ cam, at, radius, fill, edge, opacity, testID, width = 2 }: { cam: PlainsCamera; at: Spot; radius: number; fill: string; edge: string; opacity: number; testID?: string; width?: number }) => {
-  const centre = cam.project([at.x, 0.02, at.z]);
-  const across = 2 * radius * cam.k;
-  return (
-    <View
-      pointerEvents="none"
-      testID={testID}
-      style={[styles.ring, { left: centre.x - across / 2, top: centre.y - across / 2, width: across, height: across, borderRadius: across / 2, borderWidth: width / TILT, backgroundColor: fill, borderColor: edge, opacity, transform: [{ scaleY: TILT }] }]}
-    />
-  );
-};
 
 const Wedge = ({ cam, at, heading, reach, opacity, testID }: { cam: PlainsCamera; at: Spot; heading: number; reach: number; opacity: number; testID?: string }) => {
   const ground = (angle: number, length: number) => cam.project([at.x + Math.sin(angle) * length, 0.02, at.z + Math.cos(angle) * length]);
@@ -44,26 +36,6 @@ const Wedge = ({ cam, at, heading, reach, opacity, testID }: { cam: PlainsCamera
   );
 };
 
-const Streak = ({ a, b, thick, colour, opacity }: { a: { x: number; y: number }; b: { x: number; y: number }; thick: number; colour: string; opacity: number }) => {
-  const length = Math.hypot(b.x - a.x, b.y - a.y);
-  if (length < 0.5) return null;
-  return (
-    <View
-      style={{
-        position: "absolute",
-        left: (a.x + b.x) / 2 - length / 2,
-        top: (a.y + b.y) / 2 - thick / 2,
-        width: length,
-        height: thick,
-        borderRadius: thick / 2,
-        backgroundColor: colour,
-        opacity,
-        transform: [{ rotate: `${Math.atan2(b.y - a.y, b.x - a.x)}rad` }],
-      }}
-    />
-  );
-};
-
 const ARROW_TAIL = 0.7;
 
 const groundUnder = (cam: PlainsCamera, to: Spot, rise: number) => {
@@ -71,18 +43,143 @@ const groundUnder = (cam: PlainsCamera, to: Spot, rise: number) => {
   return { x: foot.x, y: foot.y - rise };
 };
 
-export const ArrowShot = ({ cam, start, to, rise, age }: { cam: PlainsCamera; start: { x: number; y: number }; to: Spot; rise: number; age: number }) => {
+/** How much longer and thicker a Piercing Arrow is drawn than an arrow. */
+const HEAVY_ARROW = 2.2;
+
+/** An arrow in flight. `heavy`: a Piercing Arrow, bigger and brighter, with a wake of light along the line it flew. */
+export const ArrowShot = ({ cam, start, to, rise, age, heavy = false }: { cam: PlainsCamera; start: { x: number; y: number }; to: Spot; rise: number; age: number; heavy?: boolean }) => {
   const fade = Math.max(0, 1 - Math.max(0, age - ARROW_FLIGHT_MS) / (SHOT_MS - ARROW_FLIGHT_MS));
   const end = groundUnder(cam, to, rise);
   const flown = Math.min(1, age / ARROW_FLIGHT_MS);
   const length = Math.hypot(end.x - start.x, end.y - start.y) || 1;
-  const back = Math.max(0, flown - (ARROW_TAIL * cam.k) / length);
+  const big = heavy ? HEAVY_ARROW : 1;
+  const back = Math.max(0, flown - (ARROW_TAIL * big * cam.k) / length);
   const head = { x: start.x + (end.x - start.x) * flown, y: start.y + (end.y - start.y) * flown };
   const tail = { x: start.x + (end.x - start.x) * back, y: start.y + (end.y - start.y) * back };
   return (
-    <View pointerEvents="none" style={StyleSheet.absoluteFill} testID="plains-shot-arrow">
-      <Streak a={tail} b={head} thick={Math.max(3, 0.12 * cam.k)} colour={colours.arrowGlow} opacity={0.6 * fade} />
-      <Streak a={tail} b={head} thick={Math.max(1.5, 0.05 * cam.k)} colour={colours.arrowShaft} opacity={fade} />
+    <View pointerEvents="none" style={StyleSheet.absoluteFill} testID={heavy ? "plains-shot-piercing" : "plains-shot-arrow"}>
+      {heavy ? <Streak a={start} b={head} thick={Math.max(4, 0.16 * cam.k)} colour={colours.arrowGlow} opacity={0.5 * fade} /> : null}
+      {heavy ? <Streak a={start} b={head} thick={Math.max(1.5, 0.045 * cam.k)} colour={colours.starCore} opacity={0.85 * fade} /> : null}
+      <Streak a={tail} b={head} thick={Math.max(3, 0.12 * cam.k) * big} colour={colours.arrowGlow} opacity={(heavy ? 0.8 : 0.6) * fade} />
+      <Streak a={tail} b={head} thick={Math.max(1.5, 0.05 * cam.k) * (heavy ? 1.7 : 1)} colour={colours.arrowShaft} opacity={fade} />
+    </View>
+  );
+};
+
+/** How high above the ground a Fireball leaves the staff, in units. */
+const FIREBALL_FROM_HEIGHT = 1.15;
+const FIREBALL_SIZE = 0.42;
+/** How far the ball lifts off its straight line at the middle of its flight, in units. */
+const FIREBALL_ARC = 0.45;
+/** The trail: how far behind the ball each ember is, as a share of the flight. */
+const FIREBALL_TRAIL = [0.09, 0.17, 0.26, 0.36, 0.47];
+/** The burst's embers: angle, reach share, peak rise in ball widths, and relative size. */
+const FIREBALL_EMBERS = [0.2, 1.05, 1.8, 2.6, 3.35, 4.2, 4.9, 5.75].map((angle, n) => ({
+  angle,
+  far: 0.65 + 0.35 * (((n * 5) % 3) / 2),
+  peak: 0.8 + 0.55 * (((n * 3) % 3) / 2),
+  size: 0.24 + 0.08 * ((n + 1) % 2),
+}));
+/** Rising smoke puffs after impact: offset in ball widths and puff scale. */
+const FIREBALL_SMOKE = [
+  { dx: -0.38, dy: 0.85, scale: 0.9 },
+  { dx: 0.08, dy: 1.25, scale: 1.15 },
+  { dx: 0.42, dy: 0.78, scale: 0.85 },
+];
+
+/**
+ * The Mage's Fireball: a ball of fire that arcs from the staff to the monster
+ * it hits, trailing embers, then a burst as wide as its smaller hit reaches
+ * (`burst`, in units): a flash, a ring over the ground and embers thrown out.
+ */
+export const FireballShot = ({ cam, from, to, rise, age, burst }: { cam: PlainsCamera; from: Spot; to: Spot; rise: number; age: number; burst: number }) => {
+  const start = cam.project([from.x, FIREBALL_FROM_HEIGHT, from.z]);
+  const end = groundUnder(cam, to, rise);
+  const ball = FIREBALL_SIZE * cam.k;
+  const disc = (look: StyleProp<ViewStyle>, at: { x: number; y: number }, size: number, opacity: number, squash = 1): StyleProp<ViewStyle> => [look, { left: at.x - size / 2, top: at.y - size / 2, width: size, height: size, borderRadius: size / 2, opacity, transform: [{ scaleY: squash }] }];
+  if (age < FIREBALL_FLIGHT_MS) {
+    const flown = Math.max(0, age) / FIREBALL_FLIGHT_MS;
+    const at = (share: number) => ({ x: start.x + (end.x - start.x) * share, y: start.y + (end.y - start.y) * share - FIREBALL_ARC * cam.k * 4 * share * (1 - share) });
+    const head = at(flown);
+    const tx = end.x - start.x;
+    const ty = end.y - start.y - FIREBALL_ARC * cam.k * 4 * (1 - 2 * flown);
+    const tLen = Math.hypot(tx, ty) || 1;
+    const ux = tx / tLen;
+    const uy = ty / tLen;
+    const fromFoot = cam.project([from.x, 0, from.z]);
+    const toFoot = cam.project([to.x, 0, to.z]);
+    // Its light on the grass, under where it is along the way, softening slightly at the peak of the arc.
+    const under = { x: fromFoot.x + (toFoot.x - fromFoot.x) * flown, y: fromFoot.y + (toFoot.y - fromFoot.y) * flown };
+    const groundDim = 1 - 0.25 * 4 * flown * (1 - flown);
+    const flicker = 1 + 0.14 * Math.sin(age / 16) + 0.06 * Math.cos(age / 29);
+    const wakeMid = at(Math.max(0, flown - 0.07));
+    const wakeTail = at(Math.max(0, flown - 0.15));
+    const wakeJoint = at(Math.max(0, flown - 0.05));
+    return (
+      <View pointerEvents="none" style={StyleSheet.absoluteFill} testID="plains-shot-fireball">
+        <View style={disc(styles.fireFill, under, ball * 2.7 * flicker, 0.85 * groundDim, TILT)} />
+        <View style={disc(styles.fireGlow, under, ball * 1.25 * flicker, 0.18 * groundDim, TILT)} />
+        {FIREBALL_TRAIL.map((back, n) => {
+          if (flown <= back) return null;
+          const base = at(flown - back);
+          const driftUp = ball * (0.45 * back + 0.08 * Math.sin(n * 2.3 + age / 28));
+          const driftSide = ball * 0.26 * back * (n % 2 === 0 ? 1 : -1) * Math.cos(n * 1.7);
+          const look = n === 0 ? styles.fireGlow : n < 3 ? styles.fireBall : styles.fireEmber;
+          return <View key={back} style={disc(look, { x: base.x + driftSide, y: base.y - driftUp }, ball * (0.32 - 0.045 * n), 0.88 - 0.16 * n)} />;
+        })}
+        <Streak a={wakeTail} b={wakeJoint} thick={ball * 0.48} colour={colours.fireEmber} opacity={0.65} />
+        <Streak a={wakeMid} b={head} thick={ball * 0.86} colour={colours.fire} opacity={0.88} />
+        <View style={disc(styles.fireGlow, head, ball * 1.85 * flicker, 0.36 + 0.08 * Math.sin(age / 21))} />
+        <View style={disc(styles.fireEmber, { x: head.x - ux * ball * 0.08, y: head.y - uy * ball * 0.08 }, ball * 1.12, 0.92)} />
+        <View style={disc(styles.fireBall, head, ball * 0.96, 1)} />
+        <View style={disc(styles.fireGlow, { x: head.x + ux * ball * 0.05, y: head.y + uy * ball * 0.05 }, ball * 0.7, 0.95)} />
+        <View style={disc(styles.fireCore, { x: head.x + ux * ball * 0.11, y: head.y + uy * ball * 0.11 }, ball * (0.44 + 0.04 * Math.sin(age / 14)), 1)} />
+      </View>
+    );
+  }
+  const share = Math.min(1, (age - FIREBALL_FLIGHT_MS) / FIREBALL_BURST_MS);
+  const out = 1 - (1 - share) ** 3;
+  const softOut = 1 - (1 - share) ** 2;
+  const foot = cam.project([to.x, 0.02, to.z]);
+  const reach = Math.max(ball, burst * cam.k);
+  const ring = burst > 0 ? 2 * burst * cam.k * (0.2 + 0.8 * out) : 0;
+  const ringBorder = Math.max(1.5, 3.2 * (1 - 0.45 * share)) / TILT;
+  const scorch = Math.max(ball * 1.6, burst * cam.k * 0.9) * (0.45 + 0.55 * softOut);
+  // The flash is brightest as it lands and gone in the first third; the ring, smoke and embers carry the rest.
+  const flash = Math.max(0, 1 - share * 3.2);
+  const bloom = Math.max(0, 1 - share * 2.1);
+  return (
+    <View pointerEvents="none" style={StyleSheet.absoluteFill} testID="plains-fireball-burst">
+      <View style={disc(styles.fireSmoke, foot, scorch, 0.65 * (1 - share * share), TILT)} />
+      {ring > 0 ? (
+        <>
+          <View style={disc(styles.fireFill, foot, ring, 1 - share, TILT)} />
+          <View style={[disc(styles.fireRing, foot, ring, 0.92 * (1 - share * share), TILT), { borderWidth: ringBorder }]} />
+        </>
+      ) : null}
+      {FIREBALL_SMOKE.map(({ dx, dy, scale }) => (
+        <View
+          key={dx}
+          style={disc(
+            styles.fireSmoke,
+            { x: end.x + dx * ball * (0.4 + 1.1 * softOut), y: end.y - dy * ball * (0.25 + 1.35 * softOut) },
+            ball * scale * (0.55 + 0.75 * softOut),
+            0.65 * Math.sin(Math.PI * share) * (1 - 0.35 * share),
+          )}
+        />
+      ))}
+      {FIREBALL_EMBERS.map(({ angle, far, peak, size }, n) => {
+        const rad = reach * far * (1 - (1 - share) ** 2.2);
+        const groundY = foot.y + Math.sin(angle) * rad * TILT;
+        const arcY = ball * peak * 4 * share * (1 - share);
+        const spot = { x: foot.x + Math.cos(angle) * rad, y: groundY - rise * (1 - share) - arcY };
+        const look = share > 0.55 ? styles.fireEmber : n % 2 === 0 ? styles.fireGlow : styles.fireBall;
+        return <View key={angle} style={disc(look, spot, ball * size * (1 - 0.68 * share), (1 - share) * (1 - 0.2 * share))} />;
+      })}
+      <View style={disc(styles.fireEmber, end, ball * (1.2 + 2.3 * out), 0.55 * bloom)} />
+      <View style={disc(styles.fireBall, end, ball * (1.0 + 1.8 * out), 0.75 * bloom)} />
+      <View style={disc(styles.fireGlow, end, ball * (1.1 + 1.8 * out), 0.8 * flash)} />
+      <View style={disc(styles.fireCore, end, ball * (0.85 + 1.15 * out), flash)} />
     </View>
   );
 };
@@ -100,20 +197,36 @@ const clawPoint = (t: number, offset: number, mirror: number) => {
   return { x: mirror * (x - offset * Math.SQRT1_2), y: y + offset * Math.SQRT1_2 };
 };
 
-export const ClawShot = ({ cam, to, rise, age, crossed }: { cam: PlainsCamera; to: Spot; rise: number; age: number; crossed: boolean }) => {
+/** How much bigger Triple Claw's third claw is drawn than the two before it. */
+const THIRD_CLAW = 1.35;
+
+export const ClawShot = ({ cam, to, rise, age, crossed, third = false }: { cam: PlainsCamera; to: Spot; rise: number; age: number; crossed: boolean; third?: boolean }) => {
   const fade = Math.max(0, 1 - Math.max(0, age - CLAW_IN_MS) / (SHOT_MS - CLAW_IN_MS));
   const drawn = Math.min(1, age / CLAW_IN_MS);
   const centre = groundUnder(cam, to, rise);
-  const size = 0.5 * cam.k;
+  const size = 0.5 * cam.k * (third ? THIRD_CLAW : 1);
   const mirror = crossed ? -1 : 1;
   const at = (t: number, offset: number) => {
     const p = clawPoint(t, offset, mirror);
     return { x: centre.x + p.x * size, y: centre.y + p.y * size };
   };
-  const glow = Math.max(3, 0.14 * cam.k);
-  const core = Math.max(1.5, 0.05 * cam.k);
+  const weight = third ? 1.15 : 1;
+  const glow = Math.max(3, 0.14 * cam.k) * weight;
+  const core = Math.max(1.5, 0.05 * cam.k) * weight;
+  // The finisher lands with a quick, crisp spark that fades as the claw finishes drawing.
+  const flash = Math.max(0, 1 - age / (1.4 * CLAW_IN_MS));
+  const spark = size * (0.55 + 0.45 * (1 - flash));
+  const ray = Math.max(1.5, spark * 0.13);
   return (
-    <View pointerEvents="none" style={StyleSheet.absoluteFill} testID={crossed ? "plains-shot-claw-crossed" : "plains-shot-claw"}>
+    <View pointerEvents="none" style={StyleSheet.absoluteFill} testID={third ? "plains-shot-claw-third" : crossed ? "plains-shot-claw-crossed" : "plains-shot-claw"}>
+      {third && flash > 0 ? (
+        <View style={[styles.spark, { left: centre.x - spark / 2, top: centre.y - spark / 2, width: spark, height: spark, opacity: 0.8 * flash, transform: [{ rotate: `${mirror * 18}deg` }] }]}>
+          <View style={[styles.clawHalo, { left: spark * 0.15, top: spark * 0.15, width: spark * 0.7, height: spark * 0.7, borderRadius: spark * 0.35 }]} />
+          <View style={[styles.clawFlash, { left: 0, top: (spark - ray) / 2, width: spark, height: ray, borderRadius: ray / 2 }]} />
+          <View style={[styles.clawFlash, { left: (spark - ray) / 2, top: 0, width: ray, height: spark, borderRadius: ray / 2 }]} />
+          <View style={[styles.clawFlash, { left: spark * 0.36, top: spark * 0.36, width: spark * 0.28, height: spark * 0.28, borderRadius: spark * 0.14 }]} />
+        </View>
+      ) : null}
       {[-1, 0, 1].map((n) =>
         Array.from({ length: CLAW_SEGMENTS }, (_, step) => {
           const from = step / CLAW_SEGMENTS;
@@ -140,6 +253,15 @@ export const ZoneFx = ({ cam, skill, at, heading, size, lasts, age }: { cam: Pla
     const grow = 0.6 + 0.4 * Math.min(1, age / ZONE_FADE_MS);
     return <GroundRing cam={cam} at={at} radius={size * grow} fill={colours.healFill} edge={colours.healRing} opacity={fade} testID="plains-zone-groupheal" />;
   }
+  if (skill === "warp") return <WormholeFx cam={cam} at={at} size={size} lasts={lasts} age={age} />;
+  if (skill === "novastep") return <NovaBurstFx cam={cam} at={at} size={size} lasts={lasts} age={age} />;
+  if (skill === "sanctuary") return <SanctuaryFx cam={cam} at={at} size={size} lasts={lasts} age={age} />;
+  if (skill === "guardianlight") return <GuardianLightFx cam={cam} at={at} size={size} lasts={lasts} age={age} />;
+  if (skill === "arrowstorm") return <ArrowStormFx cam={cam} at={at} size={size} lasts={lasts} age={age} />;
+  if (skill === "fallingstar") return <FallingStarFx cam={cam} at={at} size={size} lasts={lasts} age={age} />;
+  if (skill === "bladestorm") return <BladeStormFx cam={cam} at={at} size={size} lasts={lasts} age={age} />;
+  if (skill === "daggervolley") return <DaggerVolleyFx cam={cam} at={at} heading={heading} half={JOB_SKILL_TABLE.daggervolley.halfAngle} size={size} lasts={lasts} age={age} />;
+  if (skill === "smokebomb") return <SmokeBombFx cam={cam} at={at} size={size} lasts={lasts} age={age} />;
   if (skill === "cleave")
     return (
       <>
@@ -397,7 +519,15 @@ export const Bow = ({ cam, hand, angle, look, draw, nocked }: { cam: PlainsCamer
 };
 
 const styles = StyleSheet.create({
-  ring: { position: "absolute" },
+  fireGlow: { position: "absolute", backgroundColor: colours.fireGlow },
+  fireBall: { position: "absolute", backgroundColor: colours.fire },
+  fireEmber: { position: "absolute", backgroundColor: colours.fireEmber },
+  fireCore: { position: "absolute", backgroundColor: colours.fireCore },
+  fireRing: { position: "absolute", borderWidth: 3, borderColor: colours.fire },
+  fireFill: { position: "absolute", backgroundColor: colours.fireFill },
+  fireSmoke: { position: "absolute", backgroundColor: colours.fireSmoke },
+  clawHalo: { position: "absolute", backgroundColor: colours.claw, opacity: 0.35 },
+  clawFlash: { position: "absolute", backgroundColor: colours.clawCore },
   cross: { position: "absolute", borderRadius: 1 },
   dust: { position: "absolute", backgroundColor: colours.dust },
   aura: { position: "absolute", borderWidth: 2 },

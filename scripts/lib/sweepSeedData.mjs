@@ -230,7 +230,7 @@ export const HEAL_MAGE = 70;
 export const HEAL_FRIEND = 71;
 export const LEVEL_UP_WATCHER = 52;
 export const LEVEL_UP_PEOPLE = [53, 54, 55];
-export const ONE_KILL_TO_LV2 = 91;
+export const ONE_KILL_TO_LV2 = 73;
 export const MAP_COUNT_TRAVELLER = LEVEL_UP_WATCHER;
 export const MAP_COUNT_VIEWER = 55;
 export const MAP_ZOOM_PERSON = 64;
@@ -238,6 +238,26 @@ export const SKILLS_BEGINNER = 72;
 export const SKILLS_CLASSED = 73;
 export const SKILLS_SPENDER = 74;
 export const SKILLS_MAXED = 75;
+// The skill tree check (plains-skill-tree): Mages at each stage of Twin Claw's
+// pair of upgrades. Choosing is for good, so there's one chooser a run (CI
+// runs a check up to three times on one backend), as with the fountain.
+// The admin is one more Mage with both upgrades open: the iOS check signs in as the admin (as every iOS check
+// does), reads the warning and cancels, so it leaves the choice as it found it.
+export const UPGRADE_CHOOSERS = [80, 81, 82];
+export const UPGRADE_LOCKED = 83;
+export const UPGRADE_CASTER = 84;
+// The Mage's other two pairs: one who took Warp and Guardian Light, one who took Nova Step and Sanctuary, each
+// with a point left, so the check casts all four in The Plains 1. Their HP is low so the heals have HP to give.
+export const UPGRADE_WARPER = 85;
+export const UPGRADE_NOVA = 86;
+// The Archer's three pairs: one who took Triple Shot, Pinning Shot and Falling Star, one who took Piercing Arrow,
+// Scatter Shot and Arrow Storm, each at rank 3, so the check casts all six in The Plains 1.
+export const UPGRADE_TRIPLE = 87;
+export const UPGRADE_PIERCER = 88;
+// The Rogue's three pairs: one who took Triple Stab, Shadow Step and Blade Storm, one who took Backstab, Smoke Bomb
+// and Dagger Volley, each at rank 3, so the check casts all six in The Plains 1.
+export const UPGRADE_STABBER = 89;
+export const UPGRADE_BACKSTABBER = 90;
 export const QUEST_KILLER = 76;
 export const QUEST_KILLER_QUESTS = { "snail-trouble": { kills: 3 }, "feeling-blue": { kills: 5 }, "into-the-woods": { kills: 4, killsBy: { mushroom: 3, slime: 1 } } };
 export const KIT_PERSON = 77;
@@ -260,6 +280,22 @@ const SKILLS_BEGINNER_ROW = { level: 6, skills: [{ id: "heavy", level: 2 }, { id
 const SKILLS_CLASSED_ROW = { level: 16, job: "warrior", jobSkills: [{ id: "cleave", level: 4 }, { id: "rush", level: 2 }], gear: { "apprentice-greatsword": 1 }, equipped: { sword: "apprentice-greatsword" }, classQuest: { doneAt: 0 } };
 const SKILLS_SPENDER_ROW = { level: 20, job: "rogue", jobSkills: [{ id: "twinstab", level: 1 }], gear: { "apprentice-dagger": 1 }, equipped: { sword: "apprentice-dagger" }, classQuest: { doneAt: 0 } };
 const SKILLS_MAXED_ROW = { level: 30, job: "mage", jobSkills: [{ id: "twinclaw", level: 10 }, { id: "blink", level: 10 }, { id: "groupheal", level: 3 }], gear: { "apprentice-staff": 1 }, equipped: { sword: "apprentice-staff" }, classQuest: { doneAt: 0 } };
+const MAGE_KIT = { job: "mage", gear: { "apprentice-staff": 1 }, equipped: { sword: "apprentice-staff" }, classQuest: { doneAt: 0 } };
+// Lv. 20 has 13 class points: 10 in Twin Claw leaves 3 to choose and raise an upgrade with.
+const UPGRADE_CHOOSER_ROW = { level: 20, ...MAGE_KIT, jobSkills: [{ id: "twinclaw", level: 10 }] };
+const UPGRADE_LOCKED_ROW = { level: 14, ...MAGE_KIT, jobSkills: [{ id: "twinclaw", level: 4 }] };
+const UPGRADE_CASTER_ROW = { level: 20, ...MAGE_KIT, jobSkills: [{ id: "twinclaw", level: 10 }], jobUpgrades: [{ id: "fireball", level: 3 }] };
+const MAGE_MAXED = [{ id: "twinclaw", level: 10 }, { id: "blink", level: 10 }, { id: "groupheal", level: 10 }];
+const UPGRADE_WARPER_ROW = { level: 30, hp: 40, ...MAGE_KIT, jobSkills: MAGE_MAXED, jobUpgrades: [{ id: "tripleclaw", level: 3 }, { id: "warp", level: 3 }, { id: "guardianlight", level: 3 }] };
+const ARCHER_KIT = { job: "archer", gear: { "apprentice-bow": 1 }, equipped: { sword: "apprentice-bow" }, classQuest: { doneAt: 0 } };
+const ARCHER_MAXED = [{ id: "doubleshot", level: 10 }, { id: "rollshot", level: 10 }, { id: "arrowrain", level: 10 }];
+const UPGRADE_TRIPLE_ROW = { level: 30, ...ARCHER_KIT, jobSkills: ARCHER_MAXED, jobUpgrades: [{ id: "tripleshot", level: 3 }, { id: "pinningshot", level: 3 }, { id: "fallingstar", level: 3 }] };
+const UPGRADE_PIERCER_ROW = { level: 30, ...ARCHER_KIT, jobSkills: ARCHER_MAXED, jobUpgrades: [{ id: "piercingarrow", level: 3 }, { id: "scattershot", level: 3 }, { id: "arrowstorm", level: 3 }] };
+const ROGUE_KIT = { job: "rogue", gear: { "apprentice-dagger": 1 }, equipped: { sword: "apprentice-dagger" }, classQuest: { doneAt: 0 } };
+const ROGUE_MAXED = [{ id: "twinstab", level: 10 }, { id: "dodge", level: 10 }, { id: "fanofknives", level: 10 }];
+const UPGRADE_STABBER_ROW = { level: 30, ...ROGUE_KIT, jobSkills: ROGUE_MAXED, jobUpgrades: [{ id: "triplestab", level: 3 }, { id: "shadowstep", level: 3 }, { id: "bladestorm", level: 3 }] };
+const UPGRADE_BACKSTABBER_ROW = { level: 30, ...ROGUE_KIT, jobSkills: ROGUE_MAXED, jobUpgrades: [{ id: "backstab", level: 3 }, { id: "smokebomb", level: 3 }, { id: "daggervolley", level: 3 }] };
+const UPGRADE_NOVA_ROW = { level: 30, hp: 40, ...MAGE_KIT, jobSkills: MAGE_MAXED, jobUpgrades: [{ id: "fireball", level: 3 }, { id: "novastep", level: 3 }, { id: "sanctuary", level: 3 }] };
 const FIGHTER_GEAR = [
   { level: 2, gear: {}, equipped: { sword: "starter-sword" } },
   { level: 4, gear: { "bronze-sword": 1, "leather-cap": 1 }, equipped: { sword: "bronze-sword", helmet: "leather-cap" } },
@@ -289,6 +325,16 @@ const plainsRows = (now) => [
   plainsRow(person(SKILLS_CLASSED).email, now, { kills: 400, ...SKILLS_CLASSED_ROW, jobSince: now - DAY }),
   plainsRow(person(SKILLS_SPENDER).email, now, { kills: 500, ...SKILLS_SPENDER_ROW, jobSince: now - DAY }),
   plainsRow(person(SKILLS_MAXED).email, now, { kills: 900, ...SKILLS_MAXED_ROW, jobSince: now - DAY }),
+  ...UPGRADE_CHOOSERS.map((i) => plainsRow(person(i).email, now, { kills: 600, ...UPGRADE_CHOOSER_ROW, jobSince: now - DAY })),
+  plainsRow(SWEEP_PEOPLE.admin, now, { kills: 600, ...UPGRADE_CHOOSER_ROW, jobSince: now - DAY }),
+  plainsRow(person(UPGRADE_LOCKED).email, now, { kills: 300, ...UPGRADE_LOCKED_ROW, jobSince: now - DAY }),
+  plainsRow(person(UPGRADE_CASTER).email, now, { kills: 600, ...UPGRADE_CASTER_ROW, jobSince: now - DAY }),
+  plainsRow(person(UPGRADE_WARPER).email, now, { kills: 900, ...UPGRADE_WARPER_ROW, jobSince: now - DAY }),
+  plainsRow(person(UPGRADE_NOVA).email, now, { kills: 900, ...UPGRADE_NOVA_ROW, jobSince: now - DAY }),
+  plainsRow(person(UPGRADE_TRIPLE).email, now, { kills: 900, ...UPGRADE_TRIPLE_ROW, jobSince: now - DAY }),
+  plainsRow(person(UPGRADE_PIERCER).email, now, { kills: 900, ...UPGRADE_PIERCER_ROW, jobSince: now - DAY }),
+  plainsRow(person(UPGRADE_STABBER).email, now, { kills: 900, ...UPGRADE_STABBER_ROW, jobSince: now - DAY }),
+  plainsRow(person(UPGRADE_BACKSTABBER).email, now, { kills: 900, ...UPGRADE_BACKSTABBER_ROW, jobSince: now - DAY }),
   plainsRow(person(QUEST_KILLER).email, now, { kills: 70, ...FIGHTER_GEAR[2], quests: Object.fromEntries(Object.entries(QUEST_KILLER_QUESTS).map(([id, quest]) => [id, { ...quest, acceptedAt: now - DAY }])) }),
   plainsRow(person(KIT_PERSON).email, now, { ...KIT_ROW, jobSince: now - DAY, quests: { "snail-trouble": { kills: 12, acceptedAt: now - DAY, doneAt: now - DAY }, "more-snail-trouble": { kills: 24, acceptedAt: now - DAY }, "feeling-blue": { kills: 5, acceptedAt: now - DAY } } }),
   plainsRow(person(KIT_BEGINNER).email, now, { kills: 20, level: 3 }),

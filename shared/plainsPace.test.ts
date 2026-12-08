@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { dealtMultiplier, expToNext, levelToEnter, MAX_LEVEL, MONSTERS, PLAINS, PLAINS_MAPS, SWING_MS, type MonsterKind, type PlainsMap } from "./plains";
+import { dealtMultiplier, expToNext, levelToEnter, MONSTERS, PLAINS, PLAINS_MAPS, SWING_MS, type MonsterKind, type PlainsMap } from "./plains";
 import { GEAR, isGearId, swordDamage, type GearId, type GearSpec } from "./plainsGear";
 
 /**
@@ -51,7 +51,8 @@ const minutesAt = (level: number, on: PlainsMap = mapFor(level)) => {
   return expToNext(level) / ((exp * 60_000) / ms);
 };
 
-const minutes = Array.from({ length: MAX_LEVEL - 1 }, (_, i) => minutesAt(i + 1));
+const PACED_UNTIL = 30;
+const minutes = Array.from({ length: PACED_UNTIL - 1 }, (_, i) => minutesAt(i + 1));
 const growth = (level: number) => minutes[level - 1] / minutes[level - 2];
 const total = (from: number, to: number) => minutes.slice(from - 1, to - 1).reduce((a, b) => a + b, 0);
 /** The Lv. 20 class weapons are 20% stronger, so Lv. 20 may be a little quicker than Lv. 19: the reward for buying one. */
@@ -63,19 +64,19 @@ describe("the levelling pace, hunting on the right map", () => {
     expect([1, 2, 3, 5, 6, 8, 9, 11, 12, 15, 17, 18, 21, 24, 29].map(mapFor)).toEqual(["plains1", "plains1", "plains2", "plains2", "plains3", "plains3", "forest1", "forest1", "forest2", "forest3", "forest3", "highlands1", "highlands2", "highlands3", "highlands3"]);
   });
 
-  test("Lv. 1 takes 2 to 3 minutes, Lv. 10 about 14, and Lv. 1 to 10 under an hour (Daniel, Q97: keep Lv. 1 quick; 7 Dec: monsters give 25% more)", () => {
-    expect(minutes[0]).toBeGreaterThan(2);
-    expect(minutes[0]).toBeLessThan(3);
-    expect(minutes[9]).toBeGreaterThan(12);
-    expect(minutes[9]).toBeLessThan(16);
-    expect(total(1, 10)).toBeGreaterThan(45);
-    expect(total(1, 10)).toBeLessThan(60);
-    expect(total(10, 30) / 60).toBeGreaterThan(7);
-    expect(total(10, 30) / 60).toBeLessThan(9);
+  test("Lv. 1 takes about 2 minutes, Lv. 10 about 11, Lv. 1 to 10 about 40 minutes and Lv. 10 to 30 about 6 hours (Daniel, Q97: keep Lv. 1 quick; 7 Dec: monsters give 25% more; 9 Dec: Lv. 1 to 30 about 20% faster than before)", () => {
+    expect(minutes[0]).toBeGreaterThan(1.6);
+    expect(minutes[0]).toBeLessThan(2.2);
+    expect(minutes[9]).toBeGreaterThan(9.5);
+    expect(minutes[9]).toBeLessThan(12);
+    expect(total(1, 10)).toBeGreaterThan(36);
+    expect(total(1, 10)).toBeLessThan(48);
+    expect(total(10, 30) / 60).toBeGreaterThan(5.6);
+    expect(total(10, 30) / 60).toBeLessThan(7);
   });
 
   test("no level is quicker than the one before, but Lv. 20 with its new weapon", () => {
-    for (let level = 2; level < MAX_LEVEL; level++) expect(growth(level)).toBeGreaterThanOrEqual(level === WEAPON_LEVEL ? 0.85 : 1);
+    for (let level = 2; level < PACED_UNTIL; level++) expect(growth(level)).toBeGreaterThanOrEqual(level === WEAPON_LEVEL ? 0.85 : 1);
   });
 
   test("the Lv. 20 weapon is a clear jump: Lv. 20 takes 5% to 15% less time than Lv. 19 (Daniel, 8 Dec: \"the weapons should be a bit more further apart\")", () => {
@@ -91,7 +92,7 @@ describe("the levelling pace, hunting on the right map", () => {
   });
 
   test("from Lv. 11 each level takes at most 13% longer than the last (about 6% while a map fits your level)", () => {
-    for (let level = 11; level < MAX_LEVEL; level++) expect(growth(level)).toBeLessThanOrEqual(1.13);
+    for (let level = 11; level < PACED_UNTIL; level++) expect(growth(level)).toBeLessThanOrEqual(1.13);
     const forest = Array.from({ length: 8 }, (_, i) => growth(11 + i));
     const perLevel = forest.reduce((a, b) => a * b, 1) ** (1 / forest.length);
     expect(perLevel).toBeGreaterThan(1.04);

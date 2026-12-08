@@ -1,0 +1,84 @@
+appId: au.org.sow.theshed
+---
+# The skill tree's second row on a phone (SkillsCard.tsx): the admin is
+# seeded as a Lv. 20 Mage with Twin Claw at rank 10 and class points left
+# (scripts/lib/sweepSeedData.mjs), so both of Twin Claw's upgrades are ready
+# to choose. The check reads Fireball, opens the one-path warning and
+# cancels: choosing is for good, and cancelling leaves the admin as the next
+# run and the next check find them. The web check of the same name chooses.
+- openLink: "theshedmobile://world"
+# The route screens end on the character editor (/world?sheet=character), and the plain link doesn't shut it: when
+# this check runs straight after them, the editor is still over the World. Wait for either, then close the editor.
+- extendedWaitUntil:
+    visible:
+      id: "world-title|world-editor-close"
+    timeout: 60000
+- runFlow:
+    when:
+      visible:
+        id: world-editor-close
+    commands:
+      - tapOn:
+          id: world-editor-close
+          waitToSettleTimeoutMs: 2000
+- extendedWaitUntil:
+    visible:
+      id: world-title
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 5000
+- runFlow: flows/open-world-menu.yaml
+- tapOn:
+    id: world-menu-skills
+    waitToSettleTimeoutMs: 2000
+# The second row, under Twin Claw: both upgrades, each with its Choose tag.
+- extendedWaitUntil:
+    visible:
+      id: plains-skill-upgrades
+    timeout: 30000
+- assertVisible:
+    id: plains-skill-row-tripleclaw
+- assertVisible:
+    id: plains-skill-choose-tag-tripleclaw
+- assertVisible:
+    id: plains-skill-choose-tag-fireball
+- takeScreenshot: "${OUT}/check-plains-skill-tree-ready"
+# Fireball's detail: ready to choose, with its numbers beside Twin Claw's.
+- tapOn:
+    id: plains-skill-row-fireball
+    waitToSettleTimeoutMs: 2000
+- extendedWaitUntil:
+    visible:
+      id: plains-skill-detail-tag
+      text: "Ready to choose"
+    timeout: 10000
+- assertVisible: "Burns a monster and those near it."
+# The warning names the path that closes, inside the Skills window.
+- tapOn:
+    id: plains-skill-spend
+    waitToSettleTimeoutMs: 2000
+- extendedWaitUntil:
+    visible:
+      id: plains-skill-confirm
+    timeout: 10000
+- assertVisible: ".*Take the Fireball path.*Triple Claw will stay locked for good.*You can only choose one.*"
+- takeScreenshot: "${OUT}/check-plains-skill-tree-warning"
+# Cancel: the warning goes and both are still there to choose.
+- tapOn:
+    id: plains-skill-confirm-cancel
+    waitToSettleTimeoutMs: 2000
+- extendedWaitUntil:
+    notVisible:
+      id: plains-skill-confirm
+    timeout: 10000
+- assertVisible:
+    id: plains-skill-choose-tag-tripleclaw
+- assertVisible:
+    id: plains-skill-choose-tag-fireball
+- tapOn:
+    id: plains-skills-close
+    waitToSettleTimeoutMs: 2000
+- extendedWaitUntil:
+    notVisible:
+      id: plains-skill-upgrades
+    timeout: 10000

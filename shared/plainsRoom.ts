@@ -30,6 +30,7 @@ import {
   setLead,
   setRewind,
   setSkills,
+  shieldLeft,
   steer,
   questsOn,
   supports,
@@ -56,11 +57,12 @@ import {
   type QuestState,
 } from "./plains";
 import { GEAR, gearSeen, STARTER_SWORD, type Equipped, type GearSpec } from "./plainsGear";
-import { isCastSkill, isJobSkillId, jobOf, jobSkillLevel, learnedJobSkillsOf, type CastSkill, type Job, type LearnedJobSkills } from "./plainsJobs";
+import { classLearnedOf, isCastSkill, isJobSkillId, jobOf, jobSkillLevel, knownBefore, savedLearned, UPGRADE_SET, type CastSkill, type Job, type LearnedJobSkills } from "./plainsJobs";
 import { afterDrinking, isPotionId, potionsOf, type Potions } from "./plainsPotions";
 import { savedUpTo, type VisitSaved } from "./plainsVisits";
 import { learnedOf, type Learned } from "./plainsSkills";
 import { combatOf, cooldownsMoved, laterCooldowns, runningCooldowns, type ReadyAt } from "./plainsCombat";
+import { isUltimateId, keptMeter, meterFull, type UltimateId } from "./plainsUltimates";
 import { slotsFor, type Slots } from "./plainsHud";
 import { deltaOf, NO_KEYS, PROFILE_KEYS, type Delta, type FieldTexts, type SentFields } from "./plainsDelta";
 import type { Look } from "./world";
@@ -90,7 +92,7 @@ const USUAL_SLIP_MS = 50;
 const PENDING_CAP = 2 * ROOM_CAP;
 export const BROADCAST_EVERY = 2;
 
-export type Joined = { name: string; look: Look; member?: string; level: number; exp: number; batch: number; spoils: Record<string, number>; gear?: Record<string, number>; equipped?: Equipped; potions?: Record<string, number>; hp?: number; skills?: unknown; job?: Job; jobSkills?: unknown; jobSince?: number; hud?: unknown; quests?: Record<string, QuestState>; visit?: number; visits?: VisitSaved[]; party?: PartyView | null; combat?: unknown };
+export type Joined = { name: string; look: Look; member?: string; level: number; exp: number; batch: number; spoils: Record<string, number>; gear?: Record<string, number>; equipped?: Equipped; potions?: Record<string, number>; hp?: number; skills?: unknown; job?: Job; jobSkills?: unknown; jobUpgrades?: unknown; jobSince?: number; hud?: unknown; quests?: Record<string, QuestState>; visit?: number; visits?: VisitSaved[]; party?: PartyView | null; combat?: unknown };
 export type Saved = { level: number; exp: number; batch: number; lost: number; spoils: Record<string, number>; gear?: Record<string, number>; quests?: Record<string, QuestState>; replaced?: boolean };
 export type PartyAsked = { op: "of"; userId: string } | { op: "join"; host: string; guest: string };
 export type PartyAnswer = { party: PartyView | null } | { refused: PartyRefusal };
@@ -125,7 +127,7 @@ export type Stick = { x: number; z: number };
 
 export type ClientMessage =
   /** `back`: this phone was in this room a moment ago and lost its socket, so it asks for the place it stood. */
-  | { t: "hello"; token: string; autoLock?: boolean; touch?: boolean; from?: string; back?: boolean; appVersion?: string; delta?: boolean; party?: boolean }
+  | { t: "hello"; token: string; autoLock?: boolean; touch?: boolean; from?: string; back?: boolean; appVersion?: string; delta?: boolean; party?: boolean; upgrades?: boolean; /** The latest round of upgrades this phone can draw (UPGRADE_SET); left out by the first build with upgrades, which knows round 1. */ upgradeSet?: number; ultimates?: boolean }
   | { t: "input"; stick: Stick | null; attack: boolean; rewind?: number; lead?: number; at?: number; from?: { x: number; z: number; heading: number } }
   | { t: "touch"; monster: number; rewind?: number; at?: number }
   | { t: "walk"; to: Stick; at?: number }
@@ -150,22 +152,29 @@ export type SeenFighter = Pick<Fighter, "id" | "x" | "z" | "heading" | "walking"
     charged?: CastSkill;
     chargedRank?: number;
     wallUntil?: number;
+    /** Until when Guardian Light's shield is on them, while it still has HP left to soak up. */
+    shieldUntil?: number;
+    /** Until when a Shadow Step primes their next stab, while it hasn't landed yet: the dagger glows. */
+    primedUntil?: number;
+    ult?: number;
+    ultimate?: UltimateShown;
   };
+export type UltimateShown = { skill: UltimateId; at: number; until: number };
 /** What doesn't change while someone is in a map (gear can't be changed there): sent to each phone once, then left out. */
 export type Profile = { name: string; look: Look; gear?: Equipped; job?: Job; party?: string; partyable?: true; member?: string };
 /** A fighter as the state message carries it: the profile only the first time this phone sees them (or when it changes). */
 export type SentFighter = Omit<SeenFighter, keyof Profile> & Partial<Profile>;
-export type SeenMonster = Pick<Monster, "id" | "kind" | "x" | "z" | "heading" | "moving" | "hp" | "hitAt" | "bornAt"> & { stompAt?: number | null; move?: Move | null; aloftSince?: number | null; lowUntil?: number };
+export type SeenMonster = Pick<Monster, "id" | "kind" | "x" | "z" | "heading" | "moving" | "hp" | "hitAt" | "bornAt"> & { stompAt?: number | null; move?: Move | null; aloftSince?: number | null; lowUntil?: number; /** Until when a Pinning Shot holds it where it is, and since when. */ pinnedUntil?: number; pinnedAt?: number };
 
 export type ServerMessage =
-  | { t: "welcome"; you: string; now: number; bag: number; potions?: Potions; skills?: Learned; jobSkills?: LearnedJobSkills; slots?: Slots; readyAt?: ReadyAt }
+  | { t: "welcome"; you: string; now: number; bag: number; potions?: Potions; skills?: Learned; jobSkills?: LearnedJobSkills; jobUpgrades?: LearnedJobSkills; slots?: Slots; readyAt?: ReadyAt }
   | { t: "full" }
   | { t: "denied" }
   | { t: "state"; now: number; fighters: SentFighter[]; monsters: SeenMonster[]; events: FieldEvent[]; ack?: number }
   | { t: "state"; d: 1; now: number; fighters: Delta[]; monsters: Delta[]; events: FieldEvent[]; ack?: number }
   | { t: "saved"; level: number; exp: number; bag: number; batchExp: number; batchKills: number; batchKillsBy?: Kills; batchSpoils?: Claim["spoils"]; batchGear?: Claim["gear"] }
   | { t: "pong"; at: number }
-  | { t: "skills"; skills: Learned; jobSkills?: LearnedJobSkills; slots?: Slots }
+  | { t: "skills"; skills: Learned; jobSkills?: LearnedJobSkills; jobUpgrades?: LearnedJobSkills; slots?: Slots }
   | { t: "claimed"; quest: string; ok: boolean; coins?: number; exp?: number; level?: number }
   /** `why: "level"`: the map is above your level (tooLowFor); older apps read it as any refusal. */
   | { t: "teleport"; to: string; ok: boolean; why?: "level" }
@@ -213,6 +222,11 @@ type Player = {
   /** The smallest gap lately between this phone's clock on a message and the room's when it came (STALE_PRESS_MS). */
   usual: number | null;
   appVersion: string | undefined;
+  /**
+   * The latest round of upgrades this phone said it can draw: 0 for one that didn't say it knows upgrades. It is
+   * told the skill an upgrade from a later round comes from instead (docs/adr/0026).
+   */
+  upgradeSet: number;
   delta: { fighters: SentFields; monsters: SentFields } | null;
   partyable: boolean;
   partyPeak: number;
@@ -220,6 +234,8 @@ type Player = {
   partyDue?: boolean;
   partyAsk: number;
   readySaved: ReadyAt;
+  ultSaved?: number;
+  ultimates?: boolean;
 };
 
 type PartyAskOpen = { from: string; to: string; kind: PartyAskKind; at: number };
@@ -281,6 +297,7 @@ export class PlainsRoom<Conn> {
   private readonly players = new Map<Conn, Player>();
   private readonly waiting = new Set<Conn>();
   private readonly admitting = new Set<Conn>();
+  private readonly saysUltimates = new Map<Conn, boolean>();
   private readonly departed = new Map<string, { player: Player; leftAt: number }>();
   /** Where each fighter whose socket dropped stood, for KEEP_LOST_MS. */
   private readonly lost = new Map<string, { x: number; z: number; heading: number; at: number }>();
@@ -332,7 +349,8 @@ export class PlainsRoom<Conn> {
   async message(conn: Conn, data: string) {
     const message = parse(data);
     if (!message) return;
-    if (message.t === "hello") return this.hello(conn, message.token, message.autoLock !== false, message.touch === true, message.from, message.back === true, typeof message.appVersion === "string" ? message.appVersion : undefined, message.delta === true, message.party === true);
+    if (message.t === "hello") this.saysUltimates.set(conn, message.ultimates === true);
+    if (message.t === "hello") return this.hello(conn, message.token, message.autoLock !== false, message.touch === true, message.from, message.back === true, typeof message.appVersion === "string" ? message.appVersion : undefined, message.delta === true, message.party === true, message.upgrades === true ? upgradeSetOf(message.upgradeSet) : 0);
     const player = this.players.get(conn);
     const field = this.field;
     if (!player || !field) return;
@@ -393,6 +411,7 @@ export class PlainsRoom<Conn> {
   }
 
   closed(conn: Conn) {
+    this.saysUltimates.delete(conn);
     this.waiting.delete(conn);
     this.admitting.delete(conn);
     const player = this.players.get(conn);
@@ -400,7 +419,7 @@ export class PlainsRoom<Conn> {
     this.drop(conn, true);
   }
 
-  private async hello(conn: Conn, token: string, autoLock: boolean, touch: boolean, from: unknown, back: boolean, appVersion?: string, delta = false, saysParty = false) {
+  private async hello(conn: Conn, token: string, autoLock: boolean, touch: boolean, from: unknown, back: boolean, appVersion?: string, delta = false, saysParty = false, upgradeSet = 0) {
     if (!this.waiting.has(conn)) return;
     this.waiting.delete(conn);
     this.admitting.add(conn);
@@ -431,7 +450,7 @@ export class PlainsRoom<Conn> {
     const potions = queued.reduce((held, sent) => afterDrinking(held, sent.potions ?? {}), potionsOf(joined.potions));
     const skills = learnedOf(joined.skills);
     const job = classFor(appVersion, joined.job);
-    const jobSkills = learnedJobSkillsOf(joined.jobSkills, job);
+    const jobSkills = classLearnedOf(joined.jobSkills, joined.jobUpgrades, job);
     const stood = this.lost.get(userId);
     this.lost.delete(userId);
     const again = back && stood && now - stood.at < KEEP_LOST_MS ? stood : null;
@@ -440,6 +459,9 @@ export class PlainsRoom<Conn> {
     const readySaved = combatOf(joined.combat, now).readyAt ?? {};
     const readyAt = laterCooldowns(readySaved, ...queued.map((sent) => runningCooldowns(sent.combat?.readyAt, now)));
     fighter.readyAt = { ...readyAt };
+    const ultSaved = combatOf(joined.combat, now).ult ?? 0;
+    const ultQueued = queued.map((sent) => sent.combat?.ult ?? (sent.died ? 0 : undefined)).filter((ult): ult is number => ult !== undefined).at(-1);
+    if (job) fighter.ult = ultQueued ?? ultSaved;
     fighter.unseen = unseenBy(appVersion);
     const partyable = saysParty || supports(appVersion, "party");
     fighter.party = partyable ? (joined.party ?? null) : null;
@@ -450,10 +472,13 @@ export class PlainsRoom<Conn> {
     this.field.fighters[userId].reportsTouch = touch;
     const bag = bagCount(joined.spoils, joined.gear);
     const batch = joined.visit === undefined ? Math.max(joined.batch, left?.batch ?? 0) : 0;
-    const fresh = { name: joined.name, look: joined.look, ...(joined.member === undefined ? {} : { member: joined.member }), batch, visitFrom: batch + 1, visit: joined.visit, pending: NOTHING_PENDING, lastSaveAt: now, bag, hpSaved: joined.visit !== undefined && queued.some((sent) => sent.hp !== undefined) ? null : fighter.hp, skillsAt: now, quests: joined.quests, killedAt: {}, heardAt: now, ack: null, known: new Map<string, string>(), usual: null, appVersion, delta: delta ? { fighters: new Map(), monsters: new Map() } : null, partyable, partyPeak: 1, partyAt: now, partyAsk: 0, readySaved };
+    const fresh = { name: joined.name, look: joined.look, ...(joined.member === undefined ? {} : { member: joined.member }), batch, visitFrom: batch + 1, visit: joined.visit, pending: NOTHING_PENDING, lastSaveAt: now, bag, hpSaved: joined.visit !== undefined && queued.some((sent) => sent.hp !== undefined) ? null : fighter.hp, skillsAt: now, quests: joined.quests, killedAt: {}, heardAt: now, ack: null, known: new Map<string, string>(), usual: null, appVersion, upgradeSet, delta: delta ? { fighters: new Map(), monsters: new Map() } : null, partyable, partyPeak: 1, partyAt: now, partyAsk: 0, readySaved };
     const player: Player = left ? Object.assign(left, fresh) : { id: userId, unsent: [], unsavedExp: 0, ...fresh };
     this.players.set(conn, player);
-    this.deps.send(conn, { t: "welcome", you: userId, now, bag, potions, skills, slots: slotsFor(skills, joined.hud), ...(job ? { jobSkills } : {}), ...(Object.keys(readyAt).length > 0 ? { readyAt } : {}) });
+    player.ultSaved = ultQueued ?? ultSaved;
+    player.ultimates = this.saysUltimates.get(conn) === true;
+    this.saysUltimates.delete(conn);
+    this.deps.send(conn, { t: "welcome", you: userId, now, bag, potions, skills, slots: slotsFor(skills, joined.hud), ...(job ? learnedFields(jobSkills, upgradeSet) : {}), ...(Object.keys(readyAt).length > 0 ? { readyAt: readyKnownBefore(readyAt, upgradeSet) } : {}) });
     this.start();
     this.claimForOldApp(conn, player);
   }
@@ -602,10 +627,10 @@ export class PlainsRoom<Conn> {
     if (!joined) return;
     const skills = learnedOf(joined.skills);
     const job = classFor(player.appVersion, joined.job);
-    const jobSkills = learnedJobSkillsOf(joined.jobSkills, job);
+    const jobSkills = classLearnedOf(joined.jobSkills, joined.jobUpgrades, job);
     setSkills(this.field, player.id, skills);
     setJob(this.field, player.id, job, jobSkills, joined.equipped === undefined ? undefined : gearSeen(joined.equipped));
-    this.deps.send(conn, { t: "skills", skills, slots: slotsFor(skills, joined.hud), ...(job ? { jobSkills } : {}) });
+    this.deps.send(conn, { t: "skills", skills, slots: slotsFor(skills, joined.hud), ...(job ? learnedFields(jobSkills, player.upgradeSet) : {}) });
   }
 
   /** `forOldApp`: the room claims for an app that can't (claimForOldApp), wherever the fighter stands. */
@@ -773,11 +798,8 @@ export class PlainsRoom<Conn> {
       // The position sent is at field.now; the phone's own walk at the same
       // point is its clock on the last move plus the time since the room heard it.
       const ack = to.ack ? Math.round(to.ack.at + field.now - to.ack.heard) : undefined;
-      const state = filterStateFor(
-        to.appVersion,
-        { t: "state", now: field.now, fighters: sent, monsters, events: this.events, ...(ack === undefined ? {} : { ack }) },
-        monsterKinds,
-      );
+      const whole: StateMessage = { t: "state", now: field.now, fighters: sent, monsters, events: this.events, ...(ack === undefined ? {} : { ack }) };
+      const state = filterStateFor(to.appVersion, to.ultimates ? whole : withoutUltimates(whole), monsterKinds, (version, capability) => (capability === "upgrades" ? to.upgradeSet > 0 : supports(version, capability)), to.upgradeSet);
       this.deps.send(conn, to.delta ? { ...state, d: 1, fighters: deltaOf(to.delta.fighters, state.fighters, PROFILE_KEYS, texts), monsters: deltaOf(to.delta.monsters, state.monsters, NO_KEYS, texts) } : state);
     }
     this.events = [];
@@ -807,6 +829,10 @@ export class PlainsRoom<Conn> {
         ...(f.charging !== null && f.charged !== null && f.charged !== "pierce" ? { charged: f.charged } : {}),
         ...(f.charging !== null && f.charged !== null && isJobSkillId(f.charged) ? { chargedRank: Math.max(1, jobSkillLevel(f.jobSkills ?? [], f.charged)) } : {}),
         ...(f.wall && f.wall.until > field.now ? { wallUntil: f.wall.until } : {}),
+        ...(f.shield && shieldLeft(f, field.now) > 0 ? { shieldUntil: f.shield.until } : {}),
+        ...(f.primed && field.now < f.primed.until ? { primedUntil: f.primed.until } : {}),
+        ...(f.job ? { ult: meterFull(f.ult) ? 1 : Math.floor(f.ult * 100) / 100 } : {}),
+        ...(f.ultimate && f.ultimate.until > field.now ? { ultimate: { skill: f.ultimate.skill, at: f.ultimate.at, until: Math.round(f.ultimate.until) } } : {}),
       };
       const partyable = player.partyable;
       const profile: Profile = { name: player.name, look: player.look, gear: f.gear, ...(f.job ? { job: f.job } : {}), ...(partyable ? { partyable: true as const } : {}), ...(partyable && f.party ? { party: f.party.id } : {}), ...(player.member === undefined ? {} : { member: player.member }) };
@@ -822,7 +848,9 @@ export class PlainsRoom<Conn> {
     const hpMoved = leaving && hp !== undefined && hp !== player.hpSaved;
     const running = leaving && fighter ? runningCooldowns(fighter.readyAt, this.deps.now()) : null;
     const cooling = running !== null && cooldownsMoved(running, player.readySaved) ? running : null;
-    const fresh = claim.kills > 0 || claim.died || claim.levelled || claim.fled || potionsDrunk(claim) > 0 || hpMoved || cooling !== null;
+    const meter = leaving && fighter?.job ? keptMeter(fighter.ult) : undefined;
+    const metered = meter !== undefined && meter !== (player.ultSaved ?? 0) ? meter : undefined;
+    const fresh = claim.kills > 0 || claim.died || claim.levelled || claim.fled || potionsDrunk(claim) > 0 || hpMoved || cooling !== null || metered !== undefined;
     if (!fresh && player.unsent.length === 0) return;
     player.lastSaveAt = this.deps.now();
     const resend = player.unsent;
@@ -848,9 +876,11 @@ export class PlainsRoom<Conn> {
       ...(potionsDrunk(claim) > 0 ? { potions: claim.potions } : {}),
       ...(hp === undefined || claim.died ? {} : { hp }),
       ...(party > 1 ? { party } : {}),
-      ...(cooling ? { combat: { readyAt: cooling } } : {}),
+      ...(cooling || metered !== undefined ? { combat: { ...(cooling ? { readyAt: cooling } : {}), ...(metered === undefined ? {} : { ult: metered }) } } : {}),
     };
     if (cooling) player.readySaved = cooling;
+    if (metered !== undefined) player.ultSaved = metered;
+    else if (claim.died) player.ultSaved = 0;
     if (hp !== undefined && !claim.died) player.hpSaved = hp;
     this.hpAsOf.set(sent, player.refills ?? 0);
     player.unsavedExp += sent.exp;
@@ -949,7 +979,7 @@ export class PlainsRoom<Conn> {
   }
 }
 
-export const seenMonster = (m: Monster): SeenMonster => ({ id: m.id, kind: m.kind, x: round2(m.x), z: round2(m.z), heading: round2(m.heading), moving: m.moving, hp: m.hp, hitAt: m.hitAt, bornAt: m.bornAt, ...(m.stompAt !== undefined && m.stompAt !== null ? { stompAt: m.stompAt } : {}), ...(m.move ? { move: { kind: m.move.kind, at: m.move.at, from: spot2(m.move.from), to: spot2(m.move.to) } } : {}), ...(m.aloftSince !== undefined && m.aloftSince !== null ? { aloftSince: m.aloftSince } : {}), ...(m.lowUntil !== undefined ? { lowUntil: m.lowUntil } : {}) });
+export const seenMonster = (m: Monster): SeenMonster => ({ id: m.id, kind: m.kind, x: round2(m.x), z: round2(m.z), heading: round2(m.heading), moving: m.moving, hp: m.hp, hitAt: m.hitAt, bornAt: m.bornAt, ...(m.stompAt !== undefined && m.stompAt !== null ? { stompAt: m.stompAt } : {}), ...(m.move ? { move: { kind: m.move.kind, at: m.move.at, from: spot2(m.move.from), to: spot2(m.move.to) } } : {}), ...(m.aloftSince !== undefined && m.aloftSince !== null ? { aloftSince: m.aloftSince } : {}), ...(m.lowUntil !== undefined ? { lowUntil: m.lowUntil } : {}), ...(m.pinnedUntil !== undefined ? { pinnedUntil: m.pinnedUntil, ...(m.pinnedAt !== undefined ? { pinnedAt: m.pinnedAt } : {}) } : {}) });
 const spot2 = (at: { x: number; z: number }) => ({ x: round2(at.x), z: round2(at.z) });
 
 const splitAfterDeath = (events: readonly FieldEvent[], me: string): (readonly FieldEvent[])[] => {
@@ -964,6 +994,8 @@ export const filterStateFor = (
   state: StateMessage,
   monsterKinds: ReadonlyMap<number, MonsterKind>,
   can: (version: string | undefined, capability: PlainsCapability) => boolean = supports,
+  /** The latest round of upgrades the phone can draw, when it knows upgrades at all (`can`). */
+  upgradeSet: number = UPGRADE_SET,
 ): StateMessage => {
   const hidden = new Set<number>();
   for (const [id, kind] of monsterKinds) if (!can(version, kind)) hidden.add(id);
@@ -992,8 +1024,47 @@ export const filterStateFor = (
     : state.fighters.map((f) => (f.lockedOn !== null && hidden.has(f.lockedOn) ? { ...f, lockedOn: null } : f));
   const skilled = classes ? unlocked : unlocked.map(fighterWithoutClassSkills);
   const armed = can(version, "class-weapons") ? skilled : skilled.map(withoutClassWeapon);
-  const fighters = can(version, "chat") ? armed : armed.map(withoutMember);
-  return { ...state, fighters, monsters, events };
+  const chatting = can(version, "chat") ? armed : armed.map(withoutMember);
+  const set = can(version, "upgrades") ? upgradeSet : 0;
+  if (set >= UPGRADE_SET) return { ...state, fighters: chatting, monsters, events };
+  return { ...state, fighters: chatting.map((f) => fighterKnownBefore(f, set)), monsters, events: events.map((event) => eventKnownBefore(event, set)) };
+};
+
+const upgradeSetOf = (said: unknown) => (typeof said === "number" && Number.isFinite(said) ? Math.max(1, Math.floor(said)) : 1);
+
+/** What a learned list is sent as: the class skills every app knows, and beside them the upgrades this phone can draw (`set`: its round, 0 for none). */
+const learnedFields = (learned: LearnedJobSkills, set: number): { jobSkills: LearnedJobSkills; jobUpgrades?: LearnedJobSkills } => {
+  const { jobSkills, jobUpgrades } = savedLearned(learned);
+  const drawn = jobUpgrades.filter((entry) => isCastSkill(entry.id) && knownBefore(entry.id, set) === entry.id);
+  return { jobSkills, ...(drawn.length > 0 ? { jobUpgrades: drawn } : {}) };
+};
+
+/**
+ * An event for a phone that can't draw the upgrade in it (`set`: the latest round it can): the upgrade goes by the
+ * skill it comes from, which that phone can draw. A wormhole's drag is told as a push from the monster's far side,
+ * which the first build with upgrades plays (`pushedFrom`).
+ */
+const eventKnownBefore = (event: FieldEvent, set: number): FieldEvent => {
+  if (event.kind !== "hit" && event.kind !== "cast" && event.kind !== "fizzle" && event.kind !== "shot") return event;
+  if (event.skill === undefined || knownBefore(event.skill, set) === event.skill) return event;
+  const known = { ...event, skill: knownBefore(event.skill, set) };
+  if (known.kind !== "hit" || known.pull === undefined) return known;
+  const { pull, ...hit } = known;
+  return { ...hit, pushedFrom: { x: 2 * hit.x - pull.x, z: 2 * hit.z - pull.z } };
+};
+
+const fighterKnownBefore = (f: SentFighter, set: number): SentFighter => {
+  const cast = f.cast !== undefined && f.cast !== null && knownBefore(f.cast.skill, set) !== f.cast.skill ? { ...f.cast, skill: knownBefore(f.cast.skill, set) } : f.cast;
+  const charged = f.charged !== undefined && knownBefore(f.charged, set) !== f.charged ? knownBefore(f.charged, set) : f.charged;
+  if (cast === f.cast && charged === f.charged) return f;
+  return { ...f, ...(cast === undefined ? {} : { cast }), ...(charged === undefined ? {} : { charged }) };
+};
+
+/** Running cooldowns for a phone that can't draw every upgrade: one it can't goes on the skill it comes from. */
+const readyKnownBefore = (readyAt: ReadyAt, set: number): ReadyAt => {
+  const known: ReadyAt = {};
+  for (const [skill, at] of Object.entries(readyAt)) if (isCastSkill(skill) && at !== undefined) known[knownBefore(skill, set)] = Math.max(known[knownBefore(skill, set)] ?? 0, at);
+  return known;
 };
 
 const withoutMember = (f: SentFighter): SentFighter => {
@@ -1023,14 +1094,41 @@ const withoutClassSkills = (event: FieldEvent): FieldEvent | null => {
 
 const fighterWithoutClassSkills = (f: SentFighter): SentFighter => {
   const classCast = f.cast !== undefined && f.cast !== null && isJobSkillId(f.cast.skill);
-  if (!classCast && f.charged === undefined && f.wallUntil === undefined) return f;
+  if (!classCast && f.charged === undefined && f.wallUntil === undefined && f.shieldUntil === undefined && f.primedUntil === undefined) return f;
   const plain: SentFighter = { ...f };
   delete plain.charged;
   delete plain.chargedRank;
   delete plain.wallUntil;
+  delete plain.shieldUntil;
+  delete plain.primedUntil;
   if (classCast) plain.cast = null;
   if (f.charged !== undefined && isJobSkillId(f.charged)) plain.charging = null;
   return plain;
+};
+
+export const withoutUltimates = (state: StateMessage): StateMessage => {
+  const events = state.events.flatMap((event): FieldEvent[] => {
+    if ((event.kind === "cast" || event.kind === "fizzle" || event.kind === "shot") && isUltimateId(event.skill)) return [];
+    if (event.kind !== "hit" || event.skill === undefined || !isUltimateId(event.skill)) return [event];
+    const plain: FieldEvent = { ...event };
+    delete plain.skill;
+    return [plain];
+  });
+  const fighters = state.fighters.map((f) => {
+    const cast = f.cast !== undefined && f.cast !== null && isUltimateId(f.cast.skill);
+    const charged = f.charged !== undefined && isUltimateId(f.charged);
+    if (!cast && !charged && f.ult === undefined && f.ultimate === undefined) return f;
+    const plain: SentFighter = { ...f };
+    delete plain.ult;
+    delete plain.ultimate;
+    if (cast) plain.cast = null;
+    if (charged) {
+      delete plain.charged;
+      plain.charging = null;
+    }
+    return plain;
+  });
+  return { ...state, fighters, events };
 };
 
 export const roomPath = (map: PlainsMap, copy: number) => `/rooms/${map}/${copy}`;

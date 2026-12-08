@@ -8,6 +8,97 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.49] - 2026-12-09
+
+### Changed
+- The Plains: the Rogue's Dodge starts with a longer cooldown, 3 s at rank 1 (was 2.6 s), falling evenly to 2 s at rank 10 as before. Shadow Step now starts at Dodge's rank-5 cooldown (2.6 s) and falls to Dodge's rank 10 (2 s), so its numbers stay the same.
+
+## [2.17.48] - 2026-12-09
+
+### Added
+- On the web, keyboard shortcuts in the World and the Plains: Enter opens the chat (Enter again sends, Esc closes it), M the world map, B the bag, K Skills, J Quests, C (in the Plains) your fighter card, T your Ultimate, 1 drinks the potion in the potion slot, and Esc closes what's open or opens Settings. Press ? or H for a card listing every key.
+- Every key on that card except Esc and ? can be changed: click it and press the new key. A key another action already uses swaps the two, and Reset to defaults puts them all back. The keys are kept in this browser.
+
+## [2.17.47] - 2026-12-09
+
+### Changed
+- Plains: the Rogue's Shadow Step starts weaker. At rank 1 the next stab is a sure critical hit only within 1.2 seconds (up to 2 seconds at rank 10), and its cooldown starts at 2.6 seconds, longer than a maxed Dodge, falling to 2 seconds at rank 10.
+
+## [2.17.46] - 2026-12-09
+
+### Added
+- **The Plains: the Rogue's upgrades.** Twin Stab, Dodge and Fan of Knives at rank 10 each open a pair in the Skills window, chosen the same way as the Mage's and the Archer's.
+- **From Twin Stab.** **Triple Stab**: hold and let go to lunge and stab three times, 110% each at a 7.4 s cooldown (168% at 6.5 s at rank 10). **Backstab**: vanish and appear behind your locked monster, or the closest one, within 4 units for one stab of 280% with a 40% critical chance (315% and 70% at rank 10), at a 6.9 s cooldown.
+- **From Dodge.** **Shadow Step**: sidestep, and your next stab within 2 s is a sure critical hit with 50% extra (120% at rank 10); your dagger glows until then. **Smoke Bomb**: sidestep out of a cloud of smoke, and monsters chasing you lose you for 1.5 s (3 s at rank 10) or until you hit them. A boss is never fooled. Both make you untouchable a little longer than Dodge, 0.55 s (0.7 s at rank 10), at Dodge's 2 s cooldown.
+- **From Fan of Knives.** **Blade Storm**: a spin of three hits on everything within 3.1 units, 60% each (95% in 3.6 units at rank 10). **Dagger Volley**: stand and throw a fan of daggers 4.5 units long ahead of you, 140% on each monster in it (220% and 5.5 units at rank 10). Both at Fan of Knives' 8.2 s cooldown.
+
+### Changed
+- A phone on an earlier version sees these six under the name of the skill they come from (a Backstab looks like a Twin Stab), and pressing Twin Stab, Dodge or Fan of Knives there casts the upgrade you took.
+
+## [2.17.45] - 2026-12-09
+
+### Added
+- **The Plains: the Archer's upgrades.** Double Shot, Roll Shot and Arrow Rain at rank 10 each open a pair in the Skills window, chosen the same way as the Mage's.
+- **From Double Shot.** **Triple Shot**: three arrows at your target, 110% each at a 6 s cooldown (148% at 5.1 s at rank 10). **Piercing Arrow**: one heavy arrow that flies through every monster in its line, 280% to the first and 110% to each behind it (380% and 250% at rank 10), at Double Shot's 5.5 s cooldown.
+- **From Roll Shot.** **Pinning Shot**: roll back and pin your target to the spot for 1.5 s with a 140% arrow (3 s and 210% at rank 10); a pinned monster can't move or be knocked back, but still hurts whoever stands beside it. **Scatter Shot**: roll back and loose a fan of three arrows, one each at up to three monsters in front, 130% each (190% at rank 10). Both keep Roll Shot's 6.9 s cooldown. A boss takes the hit but is never pinned.
+- **From Arrow Rain.** **Arrow Storm**: a wider, longer rain, up to eight volleys of 45% in 2.4 units (65% in 3 units at rank 10). **Falling Star**: hold and aim, and one great arrow lands 0.8 s after you let go on a mark everyone can see, 400% within 1.6 units (600% within 2 units at rank 10). Both are aimed with the joystick like Arrow Rain, at its 12.4 s cooldown.
+
+### Changed
+- A phone on an earlier version sees these six under the name of the skill they come from (a Triple Shot looks like a Double Shot), and pressing Double Shot, Roll Shot or Arrow Rain there casts the upgrade you took.
+
+## [2.17.44] - 2026-12-09
+
+### Added
+- **The Plains: the rest of the Mage's upgrades.** Blink and Group Heal at rank 10 each open a pair in the Skills window, chosen the same way as Twin Claw's.
+- **From Blink.** **Warp**: blink 5 units and leave a wormhole where you left, which drags monsters on it toward its middle and hits them six times for 10% (5.5 units and 20% in a wider wormhole at rank 10). **Nova Step**: blink 5 units and burst where you land for 150% within 1.5 units, and nothing can touch you for 0.4 s (5.5 units, 240% within 2 units and 0.7 s at rank 10). Both keep Blink's 6.9 s cooldown. A boss takes the damage but is never dragged.
+- **From Group Heal.** **Sanctuary**: hold and aim with the joystick, and let go to lay a circle that stays 6 s and heals you 12 HP and others 24 each second (24 and 48 in a wider circle at rank 10); with the stick at rest it lands on you. **Guardian Light**: one press heals you 56 HP and others 112, and gives everyone it reaches a shield that takes the next 20 HP of damage within 5 s (92, 184 and a 50 HP shield at rank 10). Both keep Group Heal's 13.7 s cooldown, with no 1.5 s hold.
+- A hit a shield takes whole shows "Blocked" instead of a number.
+
+### Changed
+- A phone on an earlier version sees these four under the name of the skill they come from: a Warp looks like a Blink and a Guardian Light like a Group Heal, and pressing Blink or Group Heal there casts the upgrade you took.
+
+## [2.17.43] - 2026-12-09
+
+### Changed
+- **Levelling in The Plains is faster.** EXP bars up to Lv. 30 are 20% smaller (74 EXP from Lv. 1 to 2, was 92; 1,704 from Lv. 10 to 11, was 2,130), and from Lv. 30 they grow 9% a level instead of 12% (84,515 from Lv. 49 to 50, was 176,963). Each level still takes a little longer than the one before. Hunting from Lv. 1 to 30 takes about 7 hours (was about 9), and Lv. 30 to 50 is planned at about 15 hours (was 25). Quests and the class quest pay the same EXP as before, so each is now a bigger share of a level. Anyone whose saved EXP is now past their bar goes up a level and keeps the rest.
+
+## [2.17.42] - 2026-12-09
+
+### Changed
+- **The Plains level cap is 50.** The EXP bar keeps growing as it did up to Lv. 30 (20,547 EXP from Lv. 30 to 31, 176,963 from 49 to 50), ready for The Ruins and The Mountains.
+- **Monsters above your level are less punishing.** Each level a monster is above you now takes 5% off your damage (never below 40%) and adds 8% to its hits, instead of 10% (never below 20%) and 15%. To keep every level a little slower than the last, the mushroom has 180 HP (was 160), the slime 220 (was 230), the monkey 370 (was 350) and the bull 970 (was 880).
+
+### Fixed
+- **The skills badge no longer sticks on for a class with every skill maxed.** Past Lv. 38 a class has more points than its skills can take; the badge now counts them only while a class skill or upgrade can still be raised.
+
+## [2.17.41] - 2026-12-08
+
+### Added
+- Every class has an Ultimate, ready as soon as you have a class: Arcane Beam (Mage), Gale Arrow (Archer), Rage (Warrior) and Shadow Veil (Rogue). A round button above the attack button (T on the web) fills its ring as you deal damage, about a minute and a half of steady fighting, and glows when it's ready. The meter is kept between maps, and empties when you die or reset your class. Move the button in Edit HUD; the default R and F rings moved out a little to make room.
+
+## [2.17.40] - 2026-12-08
+
+### Changed
+- **Quests pay fewer coins and a little more EXP.** Every Plains quest now pays about 30% fewer SOW coins than before the last quest change, and about 20% more EXP than before it (instead of 30%). Follow-ups still pay more than the quest before them.
+- **Spoils sell by region.** Wilfred pays 1 coin for a spoil from The Plains, The Forest or The Beach, and 2 for one from The Highlands.
+
+### Fixed
+- **"1 coin", not "1 coins".** Wilfred's sale messages and the quest reward pop-up say "1 coin" for a single coin.
+
+## [2.17.39] - 2026-12-08
+
+### Changed
+- **Quests pay about 30% more.** Every Plains quest gives more SOW coins and more EXP than before, and follow-ups still pay more than the quest before them. The Forest 1, The Forest 2, The Highlands 2 and The Highlands 3 get a little less extra EXP, so a first quest stays under 40 kills' worth.
+
+## [2.17.38] - 2026-12-08
+
+### Added
+- **The Plains: upgrades, a second row in the skill tree.** A class skill at rank 10 opens two stronger skills, and you choose one for good; the other stays locked. The Skills window shows both under the skill from the day you get your class, locked, and tapping one shows what it does and its numbers beside the skill it comes from. Choosing costs 1 class point and warns you first; each rank after is 1 point, up to rank 10. The upgrade takes its skill's place on your ring. Wilfred's class reset (200 coins) is the one way back.
+- **The Mage's first pair, from Twin Claw.** **Triple Claw**: three claws of 110% at one monster every 6 s, up to 155% every 5.1 s at rank 10. **Fireball**: 310% on its target and 120% to monsters within 1.5 units every 5.5 s, up to 410% and 260% within 2 units. A maxed Triple Claw lifts a Mage's damage a second on one monster by about 24%. The other classes' upgrades, and the Mage's other two pairs, follow.
+
+### Changed
+- The Skills window says "Rank 3 → 4" for a class skill, where it said "Lv. 3 → 4".
+
 ## [2.17.37] - 2026-12-08
 
 ### Added

@@ -1,5 +1,5 @@
 import { inBounds, maxHp, moveToward, PIERCE_MS, pierceSafeMs, PRESS_KEEP_MS, slideStep, SWING_MS, walkSpeed, walkStep, type Cast, type PlainsMap, type Push } from "../../../shared/plains";
-import { dodgeSafeMs, type CastSkill, type Job } from "../../../shared/plainsJobs";
+import { isJobSkillId, isLungeStab, jobSafeMs, type CastSkill, type Job } from "../../../shared/plainsJobs";
 import { POTIONS, type PotionId } from "../../../shared/plainsPotions";
 import type { SeenFighter, Stick } from "../../../shared/plainsRoom";
 
@@ -16,7 +16,7 @@ const HISTORY_MS = 1500;
 const CHAIN_MS = 100;
 
 type Spot = { x: number; z: number };
-type Moving = { map: PlainsMap; stick: Stick | null; walkTo: Spot | null; swinging: boolean; job?: Job };
+type Moving = { map: PlainsMap; stick: Stick | null; walkTo: Spot | null; swinging: boolean; job?: Job; pace?: number };
 
 export type Own = { x: number; z: number; heading: number; walking: boolean; at: number; walkTo: Spot | null; push: Push | null; fix: Spot; history: { at: number; x: number; z: number }[] };
 
@@ -32,7 +32,7 @@ export const moveOwn = (own: Own, moving: Moving, now: number): Own => {
   let walkTo = moving.stick ? null : (moving.walkTo ?? own.walkTo);
   let walking = false;
   let push = own.push;
-  const walked = moving.stick && !moving.swinging && !push ? walkStep(own, moving.stick, dt, moving.map, moving.job) : null;
+  const walked = moving.stick && !moving.swinging && !push ? walkStep(own, moving.stick, dt, moving.map, moving.job, moving.pace ?? 1) : null;
   if (moving.stick && Math.hypot(moving.stick.x, moving.stick.z) > 0) heading = Math.atan2(moving.stick.x, moving.stick.z);
   if (push) {
     const slid = slideStep(own, push, dt, moving.map);
@@ -46,7 +46,7 @@ export const moveOwn = (own: Own, moving: Moving, now: number): Own => {
     walking = true;
   } else if (walkTo && !moving.swinging) {
     const at = { x, z, heading };
-    const arrived = moveToward(at, inBounds(walkTo, moving.map), walkSpeed(moving.job) * dt, moving.map);
+    const arrived = moveToward(at, inBounds(walkTo, moving.map), walkSpeed(moving.job) * (moving.pace ?? 1) * dt, moving.map);
     ({ x, z, heading } = at);
     walking = !arrived;
     if (arrived) walkTo = null;
@@ -144,9 +144,10 @@ export const nextAttackFacing = (
   return { held: null, heading: fallback };
 };
 
-export const safeAfterCast = (skill: CastSkill, level: number, now: number, safeUntil: number) => (skill === "dodge" ? now + dodgeSafeMs(level) : safeUntil);
+/** Dodge and its upgrades, Nova Step and Backstab: nothing touches you for a moment after the press. */
+export const safeAfterCast = (skill: CastSkill, level: number, now: number, safeUntil: number) => (isJobSkillId(skill) && jobSafeMs(skill, level) > 0 ? now + jobSafeMs(skill, level) : safeUntil);
 
 export const safeAfterRelease = (skill: CastSkill, heldMs: number, now: number, safeUntil: number) => (skill === "pierce" ? Math.max(safeUntil, now + pierceSafeMs(heldMs)) : safeUntil);
 
 export const bumpProof = (cast: Pick<Cast, "skill" | "at"> | null, safeUntil: number, now: number) =>
-  now < safeUntil || (cast !== null && (cast.skill === "pierce" || cast.skill === "twinstab") && now < cast.at + PIERCE_MS);
+  now < safeUntil || (cast !== null && (cast.skill === "pierce" || isLungeStab(cast.skill)) && now < cast.at + PIERCE_MS);

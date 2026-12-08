@@ -6,16 +6,17 @@ import Reanimated, { useAnimatedStyle, type AnimatedStyle, type SharedValue } fr
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Sideways, useSideways } from "@/components/games/Sideways";
 import { GoldCoin } from "@/components/games/GoldCoin";
+import { coinCount } from "@shared/coins";
 import { allMaxed, learnedOf, pointsLeft } from "@shared/plainsSkills";
-import { atSignpost, expToNext, facesCamera, gaitLift, gaitTilt, HAWK_HIGH, hawkHeight, isBossKind, isPlainsMap, KNOCK_MS, MAP_ART, MAX_LEVEL, maxHp, MONSTERS, PLAINS, PORTAL_STAND_MS, portalAt, questMark, questProgressText, QUESTS, recommendedLabel, RUINS, settledProgress, shutGateAt, SPAWN_MS, STOMP_RADIUS, STOMP_WINDUP_MS, swingMs, tooLowFor, treesOf, type PlainsMap, type QuestId, type QuestMark, type QuestState, type Signpost } from "@shared/plains";
-import { castCooldownOf, castLevelOf, castName, chargeGrowth, isChargeSkill, isJobSkillId, jobOf, jobRadius, jobPointsLeft, jobSkillLevel, jobSlotsOf, learnedJobSkillsOf, type CastSkill } from "@shared/plainsJobs";
+import { atSignpost, expToNext, facesCamera, galeLength, gaitLift, gaitTilt, HAWK_HIGH, hawkHeight, isBossKind, isPlainsMap, KNOCK_MS, MAP_ART, MAX_LEVEL, maxHp, MONSTERS, PLAINS, PORTAL_STAND_MS, portalAt, questMark, questProgressText, QUESTS, recommendedLabel, RUINS, settledProgress, shutGateAt, SPAWN_MS, STOMP_RADIUS, STOMP_WINDUP_MS, swingMs, tooLowFor, treesOf, type PlainsMap, type QuestId, type QuestMark, type QuestState, type Signpost } from "@shared/plains";
+import { castCooldownOf, castLevelOf, castName, chargeGrowth, isChargeSkill, isJobSkillId, jobOf, jobRadius, jobSkillsWaiting, jobSkillLevel, jobSlotsOf, classLearnedOf, type CastSkill } from "@shared/plainsJobs";
 import { slotsFor } from "@shared/plainsHud";
 import type { SeenFighter, SeenMonster } from "@shared/plainsRoom";
 import type { EmoteId, Look } from "@shared/world";
 import { garden, gold, hud, plains as colours, tiles } from "../palette";
 import { depthOf, inView, originCamera, plainsCamera, sightAround, sightCell, TILT, type PlainsCamera } from "./plainsCamera";
 import { useBatterySaver, useWorldSetting } from "../settings";
-import { zoneLasts } from "./fieldEffects";
+import { FIREBALL_BURST_MS, FIREBALL_FLIGHT_MS, isGroundZone, zoneLasts } from "./fieldEffects";
 import { BANNER_MS, usePlainsRoom, type Effect, type FieldView } from "./usePlainsRoom";
 import { Birds, birdsFlying, Butterflies, Ground, Plants } from "./Scenery";
 import { WorldMapCard, type Teleport } from "./WorldMapCard";
@@ -26,7 +27,10 @@ import { classNoticeDue } from "@shared/plainsClassNotice";
 import { PARTY_PANEL_HEIGHT, PartyAskCard, PartyCard, PartyPanel, partyActionFor, usePartyControls, type PartyShown } from "./PartyPanel";
 import { weaponLook } from "./gearLook";
 import { GEAR, gearSeen } from "@shared/plainsGear";
-import { ClawShot, CritSpark, RainCharge, SHOT_MS, StompDust, STOMP_DUST_MS, ZoneFx } from "./ClassFx";
+import { ClawShot, CritSpark, FireballShot, RainCharge, SHOT_MS, StompDust, STOMP_DUST_MS, ZoneFx } from "./ClassFx";
+import { SanctuaryAim } from "./MageFx";
+import { PinMark, StarAim } from "./ArcherFx";
+import { aimsCircle } from "@shared/plainsGroundAim";
 import { ROLL_KNEEL } from "./classPoses";
 import { GearThumb } from "./GearThumb";
 import { PotionIcon } from "./PotionIcon";
@@ -38,8 +42,11 @@ import { FlyingArrow } from "./FlyingArrow";
 import { MonsterArt, MovingMonsterArt } from "./MonsterArt";
 import { THROW_FOLLOW_MS } from "./monsterPose";
 import { TapBox } from "./TapBox";
-import { ATTACK_EDGE, ATTACK_SIZE, BAG_BOTTOM, BAG_GAP, BARS_CLEAR, barsHalfWidth, fitSpots, LABEL_HEIGHT, LABEL_WIDTH, labelSpot, NOTICE_GAP, noticeSpot, portalInView, POTION_RING_SIZE, SKILL_BOX_SIZE, SKILL_ICON_SIZE, SKILL_RING_SIZE, SKILL_RINGS, type ButtonRow, type HudScreen } from "./hudLayout";
+import { ATTACK_EDGE, ATTACK_SIZE, BAG_BOTTOM, BAG_GAP, BARS_CLEAR, barsHalfWidth, fitSpots, LABEL_HEIGHT, LABEL_WIDTH, labelSpot, NOTICE_GAP, noticeSpot, portalInView, POTION_RING_SIZE, SKILL_BOX_SIZE, SKILL_ICON_SIZE, SKILL_RING_SIZE, SKILL_RINGS, ULTIMATE_KEY, ULTIMATE_SIZE, type ButtonRow, type HudScreen } from "./hudLayout";
 import { HudEditor } from "./HudEditor";
+import { UltimateButton } from "./UltimateButton";
+import { ultimateOf } from "@shared/plainsUltimates";
+import { ArcaneBeam, GaleAim, GaleArrowFx, GaleGather, galeLastsMs } from "./UltimateFx";
 import { CROWD_FADED, fadeFor, gapToBox } from "./fade";
 import { questsThisKillCounts, trackedQuests, type KillCount } from "./killCount";
 import { everyMs, gatedFrames, newFrames, perFrame, sameEntries, sameList, useFrame, type Frames } from "./frames";
@@ -63,12 +70,17 @@ import { SettingsTab } from "./SettingsTab";
 import { ReactionsCard } from "./ReactionsCard";
 import { overHeadOf, talkerOf, talkUntil, type Talker } from "./overHead";
 import { Tag } from "../Person";
+import { useWebFocusTrap } from "../Overlays";
 import { SKILL_ICONS } from "./skillIcons";
 import { COOLING_ICON_OPACITY, cooldownLeft } from "./skillReady";
 import { ReadyBorder, ReadyHalo, ReadyIcon, useReadyFlash } from "./ReadyFlash";
 import { touchOf, unturnedTouches } from "./touches";
-import { BODY_REACH, bodyGap, fieldTap, onBody, opensOwnCard, toggledOwnCard } from "./fieldTap";
+import { BODY_REACH, bodyGap, fieldTap, onBody, unmodified } from "./fieldTap";
 import { offButton, touchAsk, withOff } from "./skillQueue";
+import { KeysCard } from "../KeysCard";
+import { closeTopmost, drinksPotion, swallowsHeldPress, fighterPanelOf, keyOutcome, moveOf, playKeysFree, shortcutOf, skillSlotOf, steersOrAttacks, typingIn, type KeyPanel, type Shortcut } from "../webKeys";
+import { currentBindings, keyCapturing, keyLabel, keyName, SKILL_ACTIONS } from "../keyBindings";
+import { useKeyBindings } from "../useKeyBindings";
 
 const PORTAL_ART = require("../../../assets/images/plains/portal.png") as ImageSourcePropType;
 
@@ -122,6 +134,8 @@ type Props = {
   talkers?: readonly Talker[];
   talkNow?: () => number;
   onReact?: (id: EmoteId) => void;
+  covered?: boolean;
+  chatOpen?: boolean;
 };
 
 type Joystick = { finger: number; x: number; y: number; dx: number; dy: number; moved: boolean };
@@ -143,7 +157,7 @@ export const PlainsView = (props: Props) => {
   );
 };
 
-const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onExit, onDepart, onDrawn, chatLog, onChat, backAsked = false, onBackSeen, onProfile, placeCounts, talkers = NO_TALKERS, talkNow = Date.now, onReact, sideways }: Props & { sideways: SidewaysView }) => {
+const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onExit, onDepart, onDrawn, chatLog, onChat, covered = false, chatOpen = false, backAsked = false, onBackSeen, onProfile, placeCounts, talkers = NO_TALKERS, talkNow = Date.now, onReact, sideways }: Props & { sideways: SidewaysView }) => {
   const safe = useSafeAreaInsets();
   const insets = sideways.insets ?? safe;
   const turnedRef = useRef(sideways.turned);
@@ -205,11 +219,13 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
 
   const myLevel = useFrame(frames, (view) => view?.me.level ?? null);
   const myJob = useFrame(frames, (view) => view?.me.job) ?? jobOf(progress?.job);
+  const myUltimate = ultimateOf(myJob ?? undefined);
+  const ultimateRef = useRef(myUltimate);
   const stillFlash = useBatterySaver();
   const stalled = useFrame(frames, (view) => view?.stalled ?? false);
   const learned = learnedOf(progress?.skills);
   const classed = jobOf(progress?.job);
-  const jobLearned = learnedJobSkillsOf(progress?.jobSkills, classed);
+  const jobLearned = classLearnedOf(progress?.jobSkills, progress?.jobUpgrades, classed);
   const savedHud = progress && "hud" in progress ? progress.hud : undefined;
   const slotPotion = slotPotionOf(progress?.potionSlot);
   const hudSlots = slotsFor(learned, savedHud);
@@ -217,7 +233,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
   const [editingHud, setEditingHud] = useState(false);
   const editingRef = useRef(false);
   const slotsRef = useRef(slots);
-  const skillsWaiting = !progress ? 0 : classed ? jobPointsLeft(settledProgress(progress).level, jobLearned) : allMaxed(learned) ? 0 : pointsLeft(settledProgress(progress).level, learned);
+  const skillsWaiting = !progress ? 0 : classed ? jobSkillsWaiting(settledProgress(progress).level, classed, jobLearned) : allMaxed(learned) ? 0 : pointsLeft(settledProgress(progress).level, learned);
   const leaveOpen = askLeave || (backAsked && !game.defeated);
   const stay = () => {
     setAskLeave(false);
@@ -269,6 +285,56 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
   const [stickShown] = useState(() => newFrames<Joystick>());
   const [mapOpen, setMapOpen] = useState(false);
   const [bagOpen, setBagOpen] = useState(false);
+  const [keysOpen, setKeysOpen] = useState(false);
+  const fighterPanel = () => {
+    const view = frames.get();
+    return fighterPanelOf(fighterOpen, view?.me.id ?? null, fighterOpen !== null && fighterIn(view, fighterOpen) !== null);
+  };
+  const stuck = covered || game.defeated !== null || cantOpen || leaving;
+  const partyShown = Boolean(party && partyOpen);
+  const keyBusy = stuck || leaveOpen || questsOpen !== null || partyShown || reactionsOpen;
+  const panelNow = (): KeyPanel | null => (keysOpen ? "keys" : mapOpen ? "map" : bagOpen ? "bag" : (menu ?? fighterPanel()));
+  const onShortcut = (shortcut: Shortcut) => {
+    if (chatOpen) return false;
+    if (shortcut === "close")
+      return (
+        !covered &&
+        !leaving &&
+        closeTopmost([
+          [leaveOpen, stay],
+          [mapOpen, () => setMapOpen(false)],
+          [bagOpen, () => setBagOpen(false)],
+          [menu !== null, () => setMenu(null)],
+          [keysOpen, () => setKeysOpen(false)],
+          [questsOpen !== null, () => setQuestsOpen(null)],
+          [fighterPanel() !== null, () => setFighterOpen(null)],
+          [partyShown, () => setPartyOpen(false)],
+          [reactionsOpen, () => setReactionsOpen(false)],
+          [!stuck, () => setMenu("settings")],
+        ])
+      );
+    const outcome = keyOutcome(shortcut, panelNow(), keyBusy);
+    if (!outcome) return false;
+    if ("chat" in outcome) {
+      onChat?.();
+      return onChat !== undefined;
+    }
+    const opening = "open" in outcome;
+    const panel = opening ? outcome.open : outcome.close;
+    if (panel === "map") setMapOpen(opening);
+    else if (panel === "bag") setBagOpen(opening);
+    else if (panel === "keys") setKeysOpen(opening);
+    else if (panel === "card" || panel === "fighter") setFighterOpen(opening ? (frames.get()?.me.id ?? null) : null);
+    else setMenu(opening ? panel : null);
+    return true;
+  };
+  const shortcutRef = useRef(onShortcut);
+  const playFree = () => playKeysFree(keyBusy, panelNow());
+  const playFreeRef = useRef(playFree);
+  const drinkSlot = () => drink(slotPotion);
+  const drinkRef = useRef(drinkSlot);
+  const leaveBox = useWebFocusTrap(leaveOpen);
+  const defeatBox = useWebFocusTrap(game.defeated !== null);
   const joystick = useRef<Joystick | null>(null);
   const taps = useRef(new Map<number, { x: number; y: number }>());
   const bottomClear = BARS_CLEAR + insets.bottom;
@@ -277,30 +343,29 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
     stageRef.current = { ...size, bottomClear };
     turnedRef.current = sideways.turned;
     slotsRef.current = slots;
+    ultimateRef.current = myUltimate;
     editingRef.current = editingHud;
+    shortcutRef.current = onShortcut;
+    playFreeRef.current = playFree;
+    drinkRef.current = drinkSlot;
   });
   const camNow = useCallback(() => camFor(stageRef.current, frames.get(), stageRef.current.bottomClear), [frames]);
 
   useEffect(() => {
     if (Platform.OS !== "web" || typeof window === "undefined") return;
     const held = new Set<string>();
-    const heldSkills = new Set<string>();
-    const KEYS: Record<string, [number, number]> = {
-      ArrowLeft: [-1, 0],
-      ArrowRight: [1, 0],
-      ArrowUp: [0, -1],
-      ArrowDown: [0, 1],
-      a: [-1, 0],
-      d: [1, 0],
-      w: [0, -1],
-      s: [0, 1],
+    const heldSkills = new Map<string, string>();
+    const keyOf = (event: KeyboardEvent) => keyName(event.key);
+    const slotIdOf = (key: string) => {
+      if (key === currentBindings().ultimate) return ULTIMATE_KEY;
+      return SKILL_KEYS[skillSlotOf(key)] ?? null;
     };
-    const keyOf = (event: KeyboardEvent) => (event.key.length === 1 ? event.key.toLowerCase() : event.key);
+    const skillIn = (slotId: string) => (slotId === ULTIMATE_KEY ? ultimateRef.current : slotsRef.current[SKILL_KEYS.indexOf(slotId)]);
     const apply = () => {
       let x = 0;
       let z = 0;
       for (const key of held) {
-        const dir = KEYS[key];
+        const dir = moveOf(key);
         if (dir) {
           x += dir[0];
           z += dir[1];
@@ -308,42 +373,63 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
       }
       const length = Math.hypot(x, z);
       setStick(length > 0 ? { x: x / length, z: z / length } : null);
-      setAttack(held.has(" "));
+      setAttack(held.has(currentBindings().attack));
     };
-    const typing = (event: KeyboardEvent) => event.target instanceof HTMLElement && (event.target.isContentEditable || ["INPUT", "TEXTAREA"].includes(event.target.tagName));
     const down = (event: KeyboardEvent) => {
       const key = keyOf(event);
       // Typing in chat isn't playing: the letters and spaces go to the text box, and the fighter stops (Greptile on #764).
-      if (typing(event) || editingRef.current) {
+      if (typingIn(event.target) || editingRef.current || keyCapturing()) {
         if (held.size > 0) {
           held.clear();
           apply();
         }
         return;
       }
-      if (opensOwnCard(key, event)) {
-        if (!event.repeat) setFighterOpen((open) => toggledOwnCard(open, frames.get()?.me.id ?? null));
+      if (swallowsHeldPress(key, event.repeat, playFreeRef.current())) {
+        event.preventDefault();
+        event.stopPropagation();
         return;
       }
-      if (SKILL_KEYS.includes(key)) {
+      const shortcut = shortcutOf(event, "plains");
+      if (shortcut) {
+        if (event.repeat || event.defaultPrevented || !shortcutRef.current(shortcut)) return;
+        event.preventDefault();
+        event.stopPropagation();
+        clear();
+        return;
+      }
+      if (!playFreeRef.current()) return;
+      if (unmodified(event) && key === currentBindings().potion) {
+        event.preventDefault();
+        event.stopPropagation();
+        if (drinksPotion(event)) drinkRef.current();
+        return;
+      }
+      const slotId = unmodified(event) ? slotIdOf(key) : null;
+      if (slotId !== null) {
+        event.preventDefault();
+        event.stopPropagation();
         if (event.repeat) return;
-        heldSkills.add(key);
-        setSkillHeld(key);
-        const skill = slotsRef.current[SKILL_KEYS.indexOf(key)];
+        heldSkills.set(key, slotId);
+        setSkillHeld(slotId);
+        const skill = skillIn(slotId);
         if (skill) pressSkill(skill);
         return;
       }
-      if (!(key in KEYS) && key !== " ") return;
+      if (!steersOrAttacks(event)) return;
       event.preventDefault();
+      event.stopPropagation();
       held.add(key);
       apply();
     };
     const up = (event: KeyboardEvent) => {
       const key = keyOf(event);
-      if (SKILL_KEYS.includes(key)) {
+      const slotId = heldSkills.get(key);
+      if (slotId !== undefined) {
+        event.preventDefault();
         heldSkills.delete(key);
-        setSkillHeld((was) => (was === key ? null : was));
-        const skill = slotsRef.current[SKILL_KEYS.indexOf(key)];
+        setSkillHeld((was) => (was === slotId ? null : was));
+        const skill = skillIn(slotId);
         if (skill) releaseSkill(skill, editingRef.current);
       }
       if (held.has(key)) event.preventDefault();
@@ -355,18 +441,18 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
     const clear = () => {
       held.clear();
       apply();
-      for (const key of heldSkills) {
-        const skill = slotsRef.current[SKILL_KEYS.indexOf(key)];
+      for (const slotId of heldSkills.values()) {
+        const skill = skillIn(slotId);
         if (skill) releaseSkill(skill, true);
       }
       heldSkills.clear();
       setSkillHeld(null);
     };
-    window.addEventListener("keydown", down);
+    window.addEventListener("keydown", down, true);
     window.addEventListener("keyup", up);
     window.addEventListener("blur", clear);
     return () => {
-      window.removeEventListener("keydown", down);
+      window.removeEventListener("keydown", down, true);
       window.removeEventListener("keyup", up);
       window.removeEventListener("blur", clear);
     };
@@ -609,6 +695,47 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
   );
   /* eslint-enable react-hooks/refs */
 
+  /* eslint-disable react-hooks/refs -- the button's handlers read the class only when a touch arrives, never while rendering */
+  const ultimateGesture = useMemo(() => {
+    const ask = (phase: ReturnType<typeof touchAsk>) => {
+      const skill = ultimateRef.current;
+      if (!skill || phase === null) return;
+      if (phase === "press") pressSkill(skill);
+      else releaseSkill(skill, phase === "drop");
+    };
+    const up = (off: boolean) => {
+      setSkillHeld((was) => (was === ULTIMATE_KEY ? null : was));
+      markOff(ULTIMATE_KEY, false);
+      const skill = ultimateRef.current;
+      if (skill) ask(touchAsk(skill, "up", off));
+    };
+    return Gesture.Manual()
+      .runOnJS(true)
+      .onTouchesDown((_event, manager) => {
+        manager.activate();
+        setSkillHeld(ULTIMATE_KEY);
+        markOff(ULTIMATE_KEY, false);
+        const skill = ultimateRef.current;
+        if (skill) ask(touchAsk(skill, "down", false));
+      })
+      .onTouchesMove((event) => {
+        const finger = event.allTouches[0];
+        if (finger) markOff(ULTIMATE_KEY, offButton(finger, ULTIMATE_SIZE));
+      })
+      .onTouchesUp((event, manager) => {
+        if (event.numberOfTouches > 0) return;
+        const finger = event.changedTouches[0] ?? event.allTouches[0];
+        up(finger ? offButton(finger, ULTIMATE_SIZE) : false);
+        manager.end();
+      })
+      .onTouchesCancelled((_event, manager) => {
+        up(true);
+        manager.fail();
+      })
+      .simultaneousWithExternalGesture(stage);
+  }, [stage, pressSkill, releaseSkill, markOff]);
+  /* eslint-enable react-hooks/refs */
+
   const minimapLeft = Platform.OS === "ios" ? MINIMAP_EDGE : MINIMAP_EDGE + insets.left;
   const chatFrom = minimapLeft + minimap + CHAT_GAP;
   const buttonRow: ButtonRow = useMemo(() => ({ left: size.width - (14 + insets.right + TOP_BUTTONS * 44 + (TOP_BUTTONS - 1) * 8), bottom: 14 + insets.top + 44 }), [size.width, insets.right, insets.top]);
@@ -624,6 +751,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
     ...spots.skills.map((spot) => ({ right: spot.right - 2, bottom: spot.bottom - 2, size: SKILL_BOX_SIZE })),
     { right: spots.potion.right, bottom: spots.potion.bottom, size: POTION_RING_SIZE },
     { right: spots.attack.right, bottom: spots.attack.bottom, size: ATTACK_SIZE },
+    ...(myUltimate ? [{ right: spots.ultimate.right, bottom: spots.ultimate.bottom, size: ULTIMATE_SIZE }] : []),
   ]);
   const editHud = () => {
     setMenu(null);
@@ -639,7 +767,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
       <PanelInsets value={insets}>
       <GestureDetector gesture={stage} touchAction="none">
         <View style={styles.fill} accessibilityLabel={`${PLAINS[map].title}. Drag in the bottom left to walk, tap to walk somewhere.`}>
-          <FieldStage frames={frames} size={size} bottomClear={bottomClear} bagX={size.width - bagRight - BAG_CENTRE} map={map} look={look} mark={signMark} buttons={buttonRow} covered={mapOpen || bagOpen || menu !== null || questsOpen !== null} calm={stillFlash} />
+          <FieldStage frames={frames} size={size} bottomClear={bottomClear} bagX={size.width - bagRight - BAG_CENTRE} map={map} look={look} mark={signMark} buttons={buttonRow} covered={mapOpen || bagOpen || keysOpen || menu !== null || questsOpen !== null} calm={stillFlash} />
           <FieldTalk frames={frames} size={size} bottomClear={bottomClear} talkers={talkers} talkNow={talkNow} calm={stillFlash} />
           <StickView shown={stickShown} />
         </View>
@@ -727,9 +855,30 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
         </View>
       </GestureDetector>
 
+      {myUltimate ? (
+        <UltimateButton
+          ultimate={myUltimate}
+          frames={frames}
+          spot={spots.ultimate}
+          gesture={ultimateGesture}
+          hidden={editingHud}
+          held={skillHeld === ULTIMATE_KEY}
+          off={offKeys.has(ULTIMATE_KEY)}
+          still={stillFlash}
+          onAccessibilityTap={() => {
+            if (!isChargeSkill(myUltimate)) {
+              pressSkill(myUltimate);
+              return;
+            }
+            const held = frames.get()?.skills.charging;
+            if (held !== null && held !== undefined) releaseSkill(myUltimate);
+            else pressSkill(myUltimate);
+          }}
+        />
+      ) : null}
       {game.defeated ? (
         <View style={styles.scrim} testID="plains-defeated">
-          <View style={styles.card}>
+          <View ref={defeatBox} style={styles.card}>
             <Text style={styles.cardTitle}>You were defeated.</Text>
             <Text style={styles.cardBody}>{`You lost ${game.defeated.lost} EXP.`}</Text>
             <Pressable style={styles.cardButton} accessibilityRole="button" onPress={leave} disabled={leaving}>
@@ -765,6 +914,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
           learned={learned}
           slots={hudSlots}
           {...(classed ? { classSlots: slots } : {})}
+          ultimate={myUltimate}
           spots={spots}
           onCancel={() => setEditingHud(false)}
           onSaved={() => {
@@ -773,6 +923,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
           }}
         />
       ) : null}
+      {keysOpen ? <KeysCard where="plains" onClose={() => setKeysOpen(false)} /> : null}
       {mapOpen ? <WorldMapCard here={map} onClose={() => setMapOpen(false)} teleport={teleport} counts={placeCounts} /> : null}
       {bagOpen ? <FieldsCardNow frames={frames} unsaved={game.loot} onClose={() => setBagOpen(false)} joined={joined} onEquipped={game.regear} /> : null}
       {menu ? (
@@ -821,7 +972,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
       {leaveOpen ? (
         <View style={styles.scrim} testID="plains-leave-dialog">
           <Pressable style={StyleSheet.absoluteFill} accessibilityRole="button" accessibilityLabel="Stay" onPress={stay} />
-          <View style={styles.card}>
+          <View ref={leaveBox} style={styles.card}>
             <Text style={styles.cardTitle}>{`Leave ${PLAINS[map].title}?`}</Text>
             <Text style={styles.cardBody}>Your EXP, kills and spoils are saved.</Text>
             <Pressable style={styles.cardButton} accessibilityRole="button" onPress={() => leaveBy(() => onLeave(stayed), true)} disabled={leaving} testID="plains-leave-garden">
@@ -875,9 +1026,9 @@ const Bars = ({ frames, bottom, left, width, level, job, joined, onLevel }: { fr
           <View style={styles.barLine} accessibilityLabel={level >= MAX_LEVEL ? "Top level" : `${exp} of ${need} EXP`}>
             <Ionicons name="sparkles" size={11} color={colours.exp} />
             <View style={styles.expTrack}>
-              <View style={[styles.expFill, { width: level >= MAX_LEVEL ? "100%" : `${(100 * exp) / need}%` }]} />
+              <View style={[styles.expFill, { width: level >= MAX_LEVEL ? "100%" : `${Math.min(100, (100 * exp) / need)}%` }]} />
             </View>
-            <Text style={styles.barNumber}>{level >= MAX_LEVEL ? "Top" : `${Math.floor((100 * exp) / need)}%`}</Text>
+            <Text style={styles.barNumber}>{level >= MAX_LEVEL ? "Top" : `${Math.min(100, Math.floor((100 * exp) / need))}%`}</Text>
           </View>
         </View>
       </View>
@@ -968,6 +1119,7 @@ type SkillRingProps = {
 };
 
 const SkillRing = ({ spotKey, skill, frames, gesture, box, held, off, still, onAccessibilityTap }: SkillRingProps) => {
+  const bindings = useKeyBindings();
   const state = useFrame(
     frames,
     (view) => ({ cooling: skill !== null && view !== null && skillLevel(view, skill) >= 1 && cooldownLeft(view.skills.readyAt[skill], view.now) > 0, rejoins: view?.skills.rejoins ?? 0 }),
@@ -995,7 +1147,7 @@ const SkillRing = ({ spotKey, skill, frames, gesture, box, held, off, still, onA
               </ReadyIcon>
             ) : null}
             {skill ? <ReadyBorder flash={flash} still={still} /> : null}
-            {Platform.OS === "web" ? <Text style={[styles.skillKey, skill ? styles.skillKeyCorner : null]}>{spotKey.toUpperCase()}</Text> : null}
+            {Platform.OS === "web" ? <Text style={[styles.skillKey, skill ? styles.skillKeyCorner : null]}>{keyLabel(bindings[SKILL_ACTIONS[SKILL_KEYS.indexOf(spotKey)]])}</Text> : null}
           </View>
         </View>
       </View>
@@ -1087,8 +1239,11 @@ const FieldShown = ({ frames, size, bottomClear, bagX, map, look, mark, buttons,
   );
 };
 
-const drawnUnder = (e: FieldView["effects"][number]) => (e.kind === "zone" && e.skill === "cleave") || (e.kind === "shot" && e.shot === "arrow");
-const hasScreenEffects = (view: FieldView | null) => view !== null && view.effects.some((e) => e.kind !== "corpse" && e.kind !== "banner" && e.kind !== "trail" && !drawnUnder(e));
+const drawnUnder = (e: FieldView["effects"][number]) => (e.kind === "zone" && isGroundZone(e.skill)) || (e.kind === "shot" && e.shot === "arrow");
+/** Where a zone is drawn: round its caster where they're shown now when it moves with them (Blade Storm), else where it was cast. */
+const zoneSpot = (view: FieldView, zone: { x: number; z: number; by?: string }) => (zone.by === undefined ? zone : ([view.me, ...view.others].find((f) => f.id === zone.by) ?? zone));
+const beaming = (view: FieldView) => [view.me, ...view.others].some((f) => f.ultimate?.skill === "arcanebeam" && view.now < f.ultimate.until);
+const hasScreenEffects = (view: FieldView | null) => view !== null && (beaming(view) || view.effects.some((e) => e.kind !== "corpse" && e.kind !== "banner" && e.kind !== "trail" && !drawnUnder(e)));
 
 const FieldEffects = ({ frames, size, bottomClear, bagX }: { frames: Frames<FieldView>; size: Stage; bottomClear: number; bagX: number }) => {
   const live = useFrame(frames, hasScreenEffects);
@@ -1422,7 +1577,8 @@ const sameRoster = (a: Roster, b: Roster) => a.me === b.me && a.under === b.unde
 
 const monsterInView = (cam: PlainsCamera, m: SeenMonster) => inView(cam, m, isBossKind(m.kind) ? STOMP_RADIUS + 1 : MONSTER_REACH, isBossKind(m.kind) ? 3.4 : MONSTERS[m.kind].move?.kind === "dive" ? MONSTER_TALL + HAWK_HIGH : MONSTER_TALL);
 
-const rainAimOf = (view: FieldView) => (view.me.charged === "arrowrain" ? (view.skills.aim?.spot ?? null) : null);
+/** Where a held Arrow Rain or Sanctuary is aimed: the circle drawn on the ground while you hold it. Gale Arrow is ground-aimed too, but draws its own line (`LiveGaleAim`). */
+const rainAimOf = (view: FieldView) => (view.me.charged !== undefined && aimsCircle(view.me.charged) ? (view.skills.aim?.spot ?? null) : null);
 
 const rosterOf = (cam: PlainsCamera | null, view: FieldView | null, map: PlainsMap): Roster => {
   if (!cam || !view) return NO_ROSTER;
@@ -1431,8 +1587,8 @@ const rosterOf = (cam: PlainsCamera | null, view: FieldView | null, map: PlainsM
     monsters: view.monsters.filter((m) => monsterInView(cam, m)).map((m) => m.id),
     others: view.others.map((f) => f.id),
     me: view.me.id,
-    under: view.effects.some((e) => (e.kind === "corpse" && now - e.at <= corpseLasts(e)) || (e.kind === "trail" && now - e.at <= TRAIL_MS) || (e.kind === "zone" && e.skill === "cleave" && now - e.at <= zoneLasts(e.skill, e.lasts)) || (e.kind === "shot" && e.shot === "arrow" && now - e.at <= SHOT_MS)),
-    rain: rainAimOf(view) !== null && view.me.charging !== null && view.me.charging !== undefined,
+    under: view.effects.some((e) => (e.kind === "corpse" && now - e.at <= corpseLasts(e)) || (e.kind === "trail" && now - e.at <= TRAIL_MS) || (e.kind === "zone" && isGroundZone(e.skill) && now - e.at <= zoneLasts(e.skill, e.lasts)) || (e.kind === "shot" && e.shot === "arrow" && now - e.at <= SHOT_MS)),
+    rain: (rainAimOf(view) !== null || view.me.charged === "galearrow") && view.me.charging !== null && view.me.charging !== undefined,
     timer: view.me.portalSince !== null && portalAt(map, view.me) !== null,
   };
 };
@@ -1449,6 +1605,7 @@ const Cast = ({ frames, size, bottomClear, flat, look, map, calm }: { frames: Fr
         <FieldFighter key={id} frames={frames} flat={flat} id={id} look={null} />
       ))}
       {roster.rain ? <LiveRain frames={frames} flat={flat} /> : null}
+      {roster.rain ? <LiveGaleAim frames={frames} flat={flat} /> : null}
       {roster.me ? <FieldFighter key={roster.me} frames={frames} flat={flat} id={roster.me} look={look} /> : null}
       <View pointerEvents="none" style={[styles.origin, { zIndex: TOP_DEPTH }]}>
         <FieldButterflies frames={frames} flat={flat} calm={calm} />
@@ -1497,7 +1654,7 @@ const LiveUnder = ({ frames, flat, look }: { frames: Frames<FieldView>; flat: Pl
         ) : null
       )}
       {view.effects.map((e) =>
-        e.kind === "zone" && e.skill === "cleave" && now >= e.at && now - e.at <= zoneLasts(e.skill, e.lasts) ? (
+        e.kind === "zone" && isGroundZone(e.skill) && now >= e.at && now - e.at <= zoneLasts(e.skill, e.lasts) ? (
           <View key={`z${e.id}`} pointerEvents="none" style={[styles.origin, { zIndex: GROUND_DEPTH + 2 }]}>
             <ZoneFx cam={flat} skill={e.skill} at={e} heading={e.heading} size={e.size} lasts={e.lasts} age={now - e.at} />
           </View>
@@ -1506,7 +1663,7 @@ const LiveUnder = ({ frames, flat, look }: { frames: Frames<FieldView>; flat: Pl
       {view.effects.map((e) => {
         if (e.kind !== "shot" || e.shot !== "arrow" || now < e.at || now - e.at > SHOT_MS) return null;
         const shooter = e.by === view.me.id ? { look, gear: view.me.gear } : view.others.find((f) => f.id === e.by);
-        return <FlyingArrow key={`a${e.id}`} cam={flat} from={e.from} to={e.to} rise={shotRise(view, e.monster, flat.k)} age={now - e.at} look={shooter?.look ?? null} size={weaponLook(gearSeen(shooter?.gear).sword).size} kneel={e.rolled ? ROLL_KNEEL : 0} />;
+        return <FlyingArrow key={`a${e.id}`} cam={flat} from={e.from} to={e.to} rise={shotRise(view, e.monster, flat.k)} age={now - e.at} look={shooter?.look ?? null} size={weaponLook(gearSeen(shooter?.gear).sword).size} kneel={e.rolled ? ROLL_KNEEL : 0} heavy={e.heavy === true} />;
       })}
     </>
   );
@@ -1516,9 +1673,28 @@ const LiveRain = ({ frames, flat }: { frames: Frames<FieldView>; flat: PlainsCam
   const view = useFrame(frames, (frame) => frame);
   const rainAim = view ? rainAimOf(view) : null;
   if (!view || !rainAim || view.me.charging === null || view.me.charging === undefined) return null;
+  // An Arrow Storm's circle is its own, wider one; anything else held here is an Arrow Rain.
+  const rained = view.me.charged === "arrowstorm" ? "arrowstorm" : "arrowrain";
   return (
     <View pointerEvents="none" style={[styles.origin, { zIndex: GROUND_DEPTH + 2 }]}>
-      <RainCharge cam={flat} at={rainAim} radius={jobRadius("arrowrain", Math.max(1, jobSkillLevel(view.skills.jobLearned, "arrowrain")))} share={chargeGrowth("arrowrain", view.now - view.me.charging)} now={view.now} />
+      {view.me.charged === "sanctuary" ? (
+        <SanctuaryAim cam={flat} at={rainAim} radius={jobRadius("sanctuary", Math.max(1, jobSkillLevel(view.skills.jobLearned, "sanctuary")))} now={view.now} />
+      ) : view.me.charged === "fallingstar" ? (
+        <StarAim cam={flat} at={rainAim} radius={jobRadius("fallingstar", Math.max(1, jobSkillLevel(view.skills.jobLearned, "fallingstar")))} now={view.now} />
+      ) : (
+        <RainCharge cam={flat} at={rainAim} radius={jobRadius(rained, Math.max(1, jobSkillLevel(view.skills.jobLearned, rained)))} share={chargeGrowth(rained, view.now - view.me.charging)} now={view.now} />
+      )}
+    </View>
+  );
+};
+
+const LiveGaleAim = ({ frames, flat }: { frames: Frames<FieldView>; flat: PlainsCamera }) => {
+  const view = useFrame(frames, (frame) => frame);
+  if (!view || view.me.charged !== "galearrow" || view.me.charging === null || view.me.charging === undefined || view.me.dead) return null;
+  const heading = view.skills.aim?.heading ?? view.me.heading;
+  return (
+    <View pointerEvents="none" style={[styles.origin, { zIndex: GROUND_DEPTH + 2 }]}>
+      <GaleAim cam={flat} at={view.me} heading={heading} length={galeLength(view.me, heading)} now={view.now} />
     </View>
   );
 };
@@ -1725,7 +1901,9 @@ const monsterLook = (k: number, view: FieldView | null, id: number) => {
   const flying = spec.move?.kind === "dive" && hawkHeight(monster, tick) > 0;
   const charging = monster.move !== null && monster.move !== undefined && monster.move.kind === "charge" && spec.move !== undefined && tick < monster.move.at + spec.move.windupMs + spec.move.flightMs;
   const dust = charging && monster.move ? (tick - monster.move.at) % STOMP_DUST_MS : null;
-  return { k, kind: monster.kind, right, hit: view.now - monster.hitAt < 160, hp: monster.hp, stomp, flying, dust, locked: view.me.lockedOn === monster.id };
+  // A Pinning Shot's pin: how long it has held (from the pin itself, not the latest hit), stepped as the art is, until it lets go.
+  const pinnedFor = monster.pinnedUntil !== undefined && tick < monster.pinnedUntil ? { left: monster.pinnedUntil - tick, age: Math.max(0, tick - (monster.pinnedAt ?? monster.hitAt)) } : null;
+  return { k, kind: monster.kind, right, hit: view.now - monster.hitAt < 160, hp: monster.hp, stomp, flying, dust, pinLeft: pinnedFor?.left ?? null, pinAge: pinnedFor?.age ?? null, locked: view.me.lockedOn === monster.id };
 };
 
 const sameLook = <T extends object>(a: T | null, b: T | null) => (a === null || b === null ? a === b : sameEntries(a, b));
@@ -1743,11 +1921,12 @@ const FieldMonster = ({ frames, flat, id }: { frames: Frames<FieldView>; flat: P
   const art = useFrame(frames, (view) => monsterLook(flat.k, view, id), sameLook);
   const style = useAnimatedStyle(() => placed(place));
   if (!art) return null;
-  const { dust, ...still } = art;
+  const { dust, pinLeft, pinAge, ...still } = art;
   return (
     <Reanimated.View pointerEvents="none" style={[styles.origin, style]} testID={art.locked ? "plains-monster-locked" : "plains-monster"}>
       <MovingMonsterArt {...still} motion={place} />
       {dust !== null ? <StompDust cam={flat} at={FOOT} age={dust} front /> : null}
+      {pinLeft !== null && pinAge !== null ? <PinMark cam={flat} at={FOOT} left={pinLeft} age={pinAge} /> : null}
     </Reanimated.View>
   );
 };
@@ -1812,9 +1991,22 @@ const Effects = ({ cam, view, bagAt }: { cam: PlainsCamera; view: FieldView; bag
   let gains = 0;
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+      {[me, ...view.others].map((f) =>
+        f.ultimate?.skill === "arcanebeam" && !f.dead && now < f.ultimate.until ? <ArcaneBeam key={`beam-${f.id}`} cam={cam} at={f} heading={f.heading} age={now - f.ultimate.at} left={f.ultimate.until - now} now={now} /> : null
+      )}
       {effects.map((e) => {
         const age = now - e.at;
         if (e.kind === "corpse" || e.kind === "banner" || e.kind === "trail") return null;
+        if (e.kind === "gale") {
+          const length = Math.hypot(e.to.x - e.from.x, e.to.z - e.from.z);
+          if (age < 0 || age > galeLastsMs(length)) return null;
+          return (
+            <View key={e.id} pointerEvents="none" style={StyleSheet.absoluteFill}>
+              <GaleGather cam={cam} at={e.from} age={age} />
+              <GaleArrowFx cam={cam} from={e.from} heading={e.heading} length={length} age={age} />
+            </View>
+          );
+        }
         if (e.kind === "stomp") {
           if (age < 0 || age > STOMP_FX_MS) return null;
           const share = age / STOMP_FX_MS;
@@ -1823,8 +2015,9 @@ const Effects = ({ cam, view, bagAt }: { cam: PlainsCamera; view: FieldView; bag
           const h = w * TILT;
           return <View key={e.id} style={[styles.stompWave, { left: at.x - w / 2, top: at.y - h / 2, width: w, height: h, borderRadius: w / 2, opacity: 1 - share }]} testID="plains-stomp-wave" />;
         }
-        if (e.kind === "shot") return e.shot === "arrow" || age < 0 || age > SHOT_MS ? null : <ClawShot key={e.id} cam={cam} to={e.to} rise={shotRise(view, e.monster, cam.k)} age={age} crossed={(e.nth ?? 0) % 2 === 1} />;
-        if (e.kind === "zone") return age < 0 || age > zoneLasts(e.skill, e.lasts) || e.skill === "cleave" ? null : <ZoneFx key={e.id} cam={cam} skill={e.skill} at={e} heading={e.heading} size={e.size} lasts={e.lasts} age={age} />;
+        if (e.kind === "shot" && e.shot === "fireball") return age < 0 || age > FIREBALL_FLIGHT_MS + FIREBALL_BURST_MS ? null : <FireballShot key={e.id} cam={cam} from={e.from} to={e.to} rise={shotRise(view, e.monster, cam.k)} age={age} burst={e.burst ?? 0} />;
+        if (e.kind === "shot") return e.shot === "arrow" || age < 0 || age > SHOT_MS ? null : <ClawShot key={e.id} cam={cam} to={e.to} rise={shotRise(view, e.monster, cam.k)} age={age} crossed={(e.nth ?? 0) % 2 === 1} third={(e.nth ?? 0) === 2} />;
+        if (e.kind === "zone") return age < 0 || age > zoneLasts(e.skill, e.lasts) || isGroundZone(e.skill) ? null : <ZoneFx key={e.id} cam={cam} skill={e.skill} at={zoneSpot(view, e)} heading={e.heading} size={e.size} lasts={e.lasts} age={age} />;
         if (e.kind === "levelup") {
           const who = e.fighter === me.id ? me : view.others.find((f) => f.id === e.fighter);
           if (!who || age < 0 || age > LEVEL_UP_MS) return null;
@@ -1838,7 +2031,7 @@ const Effects = ({ cam, view, bagAt }: { cam: PlainsCamera; view: FieldView; bag
             <View key={e.id} pointerEvents="none" style={[styles.claimReward, { left: head.x - 100, top: head.y - 46 - rise, opacity: fade }]} testID="plains-claim-reward">
               <View style={styles.claimCoinsRow}>
                 <GoldCoin size={18} />
-                <Text style={styles.claimCoins}>{`+${e.coins} coins`}</Text>
+                <Text style={styles.claimCoins}>{`+${coinCount(e.coins)}`}</Text>
               </View>
               <Text style={styles.claimExp}>{`+${e.exp} EXP`}</Text>
             </View>

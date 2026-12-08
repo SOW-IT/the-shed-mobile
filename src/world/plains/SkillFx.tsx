@@ -205,9 +205,9 @@ export const PierceAim = ({ cam, at, heading, since, now, fullMs = PIERCE_CHARGE
   );
 };
 
-export const CooldownPie = ({ size, share }: { size: number; share: SharedValue<number> }) => {
+export const CooldownPie = ({ size, share, colour = colours.cooldown }: { size: number; share: SharedValue<number>; colour?: string }) => {
   const half = size / 2;
-  const disc = { width: half, height: size, backgroundColor: colours.cooldown };
+  const disc = { width: half, height: size, backgroundColor: colour };
   const first = useAnimatedStyle(() => ({ transform: [{ rotate: `${Math.min(360 * Math.min(1, Math.max(0, share.value)), 180)}deg` }] }));
   const second = useAnimatedStyle(() => ({ transform: [{ rotate: `${Math.max(0, 360 * Math.min(1, Math.max(0, share.value)) - 180)}deg` }] }));
   return (

@@ -244,17 +244,21 @@ fields or the Garden.
 _Avoid_: travel (in copy)
 
 **Level**:
-How far a person has come in the fields, from 1 to 30. The EXP to the next
-level (the bar) is 92 at level 1 and grows 1.29 times a level, and 1.71 times
-on the first level of a new map (3, 6 and 9), to 2,130 at level 10; then 1.12
-times a level. Hunting on the right map, each level takes a bit longer than
-the last, except level 20, about 10% quicker than 19 because of its new class
+How far a person has come in the fields, from 1 to 50 (30 until 8 Dec 2026). The EXP to the next
+level (the bar) is 74 at level 1 and grows 1.29 times a level, and 1.71 times
+on the first level of a new map (3, 6 and 9), to 1,704 at level 10; then 1.12
+times a level to 16,437 at level 30, and 1.09 times a level to 84,515 at level 49
+(20% smaller to level 30 and slower growing from there since 9 Dec 2026; quests
+still pay what they did on the old bar). Hunting on the right map, each level takes a bit longer than
+the last, except level 20, about 6% quicker than 19 because of its new class
 weapon (the levelling review, 6 Dec 2026; the weapon tier spread, 8 Dec 2026).
 Never an area.
 
 **Monster level**:
-The level shown over a monster. Monsters above your level take less damage
-from you and hit you harder. A monster's EXP comes from its level alone
+The level shown over a monster. Monsters above your level take 5% less damage
+from you for each level they are above you (never under 40%) and hit you 8%
+harder a level (`dealtMultiplier`, `takenMultiplier`; 10% and 15%, floor 20%,
+until 8 Dec 2026). Being above a monster gives no bonus. A monster's EXP comes from its level alone
 (`monsterExp`): 4 at level 1, about 23% more for each level up to 25 at level
 10 (rounded: 4, 6, 9, 13, 20 at levels 1, 3, 5, 7, 9), then 10% more for each
 level above. Your own level never changes it. Your hits knock a monster
@@ -270,8 +274,10 @@ _Avoid_: server, instance (in copy); **Room** is the World's copy of a place
 What a monster sometimes leaves when it dies, such as a Green snail shell.
 Each monster has its own small chance of leaving one. It goes into the Bag
 of whoever did the most damage, and of each of their party members on the
-same copy of the map. Wilfred buys each spoil for 2 SOW coins:
-the Green, Blue and Red snail shells and the stump's Tree branch.
+same copy of the map. Wilfred buys a spoil by where its monster lives: 1 SOW
+coin for The Plains, The Forest and The Beach (such as the Green, Blue and Red
+snail shells and the stump's Tree branch), 2 SOW coins for The Highlands, and 2
+for The Ruins and later regions.
 Rarer than a spoil, a kill can also drop a piece of **Gear** (see Gear).
 _Avoid_: loot, drop (in copy)
 
@@ -354,9 +360,9 @@ and portals.
 A task a map's signpost gives you, such as "Beat 12 green snails". Each map
 has a first quest and a **follow-up** that opens once the earlier one is
 claimed, asking for more kills for better coins and EXP. A first quest pays a
-share of the EXP bar at the map's middle level (60% at Lv. 1, 50% at Lv. 3,
-tapering toward 20%), the same rule on every map unless a map sets its own, and each
-follow-up 20% more. Reaching the kill goal
+share of the EXP bar at the map's middle level (72% at Lv. 1, 60% at Lv. 3,
+tapering toward 24%) but never more than 39 of that map's kills, the same rule on
+every map unless a map sets its own, and each follow-up 20% more. Reaching the kill goal
 makes the quest ready; stand at that map's signpost and claim it to receive its
 SOW coins and EXP once.
 _Avoid_: mission, task (in copy)
@@ -481,6 +487,71 @@ Double Shot, Roll Shot, Arrow Rain. Rogue: Twin Stab, Dodge, Fan of Knives.
 Warrior: Cleave, Charge, Iron Wall. Once you have a job, Heavy attack, Dash and
 Pierce no longer work.
 
+**Rank**:
+One step of a **Class skill** or an **Upgrade**, from 1 to 10. Rank 10 is the
+top rank.
+_Avoid_: level, skill level (a level is yours or a monster's; beginner skills
+keep "skill level", 1 to 3)
+
+**Upgrade**:
+One of the two stronger skills a **Class skill** opens at **Rank** 10, such as
+Triple Claw or Fireball from Twin Claw. You choose one for good and the other
+stays locked; the one you choose takes the place of the skill it came from in
+its **Skill slot**. Rank 1 of an upgrade does more than rank 10 of the skill
+it came from, in one use and over a fight.
+_Avoid_: evolution, advanced skill, tier 2, second job
+
+**Path**:
+The **Upgrade** you chose from a pair. Only a class reset undoes it.
+_Avoid_: branch, build, spec
+
+**Skill tree**:
+The board in the Skills window: the basic attack on top, your class skills
+under it, and under each of those its two **Upgrades**, shown even while
+locked.
+_Avoid_: skill board, talent tree
+
+**Wormhole**:
+What a Mage's Warp leaves where they blinked from: for about two seconds it
+drags the monsters on it toward its middle and hurts them a little each
+pulse. A boss is hurt but never dragged.
+_Avoid_: black hole, vortex, portal (a portal joins two maps)
+
+**Sanctuary**:
+A healing circle a Mage lays on the ground. It stays where it was laid for
+6 seconds and heals whoever stands in it each second. Aimed by the joystick
+alone, never the lock; with the stick at rest it lands on the Mage.
+_Avoid_: heal zone, healing field
+
+**Shield**:
+What a Mage's Guardian Light puts on everyone it reaches: it takes the next
+damage in their place, up to its HP, and is gone after 5 seconds. A new one
+replaces the old; they don't add up. A hit it takes whole shows "Blocked".
+_Avoid_: barrier, guard (a guard, as Iron Wall's, cuts every hit by a share)
+
+**Pinned**:
+What an Archer's Pinning Shot does to the monster it hits: for a second and a
+half to three seconds it can't move, chase or be knocked back, but still hurts
+whoever stands against it. A boss is never pinned.
+_Avoid_: rooted, frozen, stunned (a stun is the short pause after any hit)
+
+**Falling Star mark**:
+The golden mark an Archer's Falling Star puts on the ground where it will land,
+0.8 seconds before it does. Everyone in the map sees it.
+_Avoid_: target, reticle (the Archer's own aim ring while holding)
+
+**Primed stab**:
+A Rogue's next basic stab soon after a Shadow Step (within 1.2 seconds at
+rank 1, up to 2 at rank 10): a sure critical hit with extra damage. The
+dagger glows while it lasts.
+_Avoid_: charged stab (a charge is a held skill)
+
+**Lost** (a monster):
+What a Rogue's Smoke Bomb does to the monsters chasing them: they stop chasing
+until the smoke clears or the Rogue hits them, then come back. A boss is never
+lost.
+_Avoid_: blinded, confused, stealth
+
 **Arrow Rain aim**:
 Where an Archer's Arrow Rain lands. While it's held the joystick aims the
 ring instead of walking: the stick's direction is the bearing and its tilt the
@@ -507,6 +578,21 @@ A weapon only one job can buy and equip, drawn in the hand by its kind: bow,
 dagger, greatsword or staff. A beginner can buy none. One already owned by
 someone of another job (bought before 7 Dec 2026, or kept after a class reset)
 stays in their Bag and can be sold, but not equipped.
+
+**Ultimate**:
+A class's one big move, there from the moment you have a class (no skill
+point): Arcane Beam (Mage), Gale Arrow (Archer), Rage (Warrior) and Shadow Veil
+(Rogue). It has its own round button just above the attack button (T on the
+web) and can be used only when the **Ultimate meter** is full, which it empties.
+_Avoid_: super, special (a **Special move** is a monster's), limit break
+
+**Ultimate meter**:
+The ring round the Ultimate button. It fills only from damage you deal to
+monsters yourself (not overkill, not a party member's), about 90 s of steady
+fighting with your basic attack to fill, and glows when full. It never drains,
+doesn't fill while an Ultimate runs, empties when you die or reset your class,
+and is kept between maps the same way skill cooldowns are.
+_Avoid_: rage bar, energy, charge (a **Class skill** charges)
 
 **Class advancement notice**:
 The card a beginner sees from Lv. 10 until they accept a Class quest: above

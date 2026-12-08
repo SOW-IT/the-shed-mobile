@@ -1,5 +1,6 @@
 import { compareVersions, isAppVersion } from "./appLinks";
 import { cooldownOf, isSkillId, longerCooldown, SKILLS, skillLevel, type Learned, type SkillId } from "./plainsSkills";
+import { BEAM, GALE, isUltimateId, ULTIMATE_OF, ULTIMATES, type UltimateId } from "./plainsUltimates";
 
 export type WeaponKind = "bow" | "dagger" | "greatsword" | "staff";
 
@@ -64,11 +65,42 @@ type JobSkillRow = {
   job: Job;
   name: string;
   blurb: string;
+  /** An upgrade names the class skill it comes from: learned once that skill is at its top rank, in its place (docs/adr/0026). */
+  from?: string;
   charge: boolean;
   cooldownMs: Scale;
   lastsMs: number;
   hitsAtMs?: readonly number[];
   damage?: Scale;
+  /**
+   * Which round of upgrades this one came in, when it isn't the first (Triple Claw and Fireball, 2.17.38). A phone
+   * says in its hello the latest round it can draw, and is told the skill a later upgrade comes from instead.
+   */
+  set?: number;
+  /** What monsters around the target take (Fireball): less than the target, and it grows each rank. */
+  splash?: Scale;
+  /** How many times it lands, for a skill that pulses: Warp's wormhole, Sanctuary's circle, Falling Star's one arrow, and the most volleys of an Arrow Storm. */
+  pulses?: number;
+  /** How far a pulse drags a monster toward its middle (Warp), in units. */
+  pull?: number;
+  /** What it soaks up on each fighter it covers (Guardian Light), in HP, and for how long. */
+  shield?: Scale;
+  shieldMs?: number;
+  /** How long its target can't move (Pinning Shot), in ms. */
+  pinMs?: Scale;
+  /** How many monsters one cast can hit, one arrow each (Scatter Shot). */
+  fan?: number;
+  /** How long after the cast it lands (Falling Star), in ms. */
+  landsMs?: number;
+  /** Its own chance of a critical hit (Backstab), in place of the class's. */
+  critChance?: Scale;
+  /** How long after the cast the next stab is primed (Shadow Step), in ms (to the nearest 0.1 s), and what it adds to a critical hit's multiplier. */
+  primeMs?: Scale;
+  primed?: Scale;
+  /** How long the monsters chasing you lose you (Smoke Bomb), in ms. */
+  lostMs?: Scale;
+  /** How far either side of straight ahead a forward fan reaches (Dagger Volley), in radians. */
+  halfAngle?: number;
   heal?: Scale;
   radius?: Scale;
   reach?: Scale;
@@ -90,13 +122,37 @@ const RAIN_STUN_MS = 200;
 
 export const JOB_SKILL_TABLE = {
   twinclaw: { job: "mage", name: "Twin Claw", blurb: "Two quick claw swipes at your locked or closest monster in reach.", charge: false, cooldownMs: [6000, -200], lastsMs: 600, hitsAtMs: [200, 420], damage: [1, 0.05], reach: [JOB_BASICS.mage.reach, 0], knockback: 0.1, stunMs: RANGED_STUN_MS },
+  // Cooldowns are stored before `longerCooldown`'s 1.3: 4615.4 falling 76.92 a rank shows 6 s at rank 1 and 0.1 s less each rank, 5.1 s at rank 10; 4200 shows 5.5 s.
+  tripleclaw: { job: "mage", name: "Triple Claw", blurb: "Three quick claw swipes at your locked or closest monster in reach.", from: "twinclaw", charge: false, cooldownMs: [4615.4, -76.92], lastsMs: 800, hitsAtMs: [200, 420, 640], damage: [1.1, 0.05], reach: [JOB_BASICS.mage.reach, 0], knockback: 0.1, stunMs: RANGED_STUN_MS },
+  fireball: { job: "mage", name: "Fireball", blurb: "A ball of fire at your locked or closest monster in reach. It bursts on the monster it hits, and the monsters around that one take a smaller hit.", from: "twinclaw", charge: false, cooldownMs: [4200, 0], lastsMs: 800, hitsAtMs: [550], damage: [3.1, 0.1111], splash: [1.2, 0.1556], radius: [1.5, 0.0556], reach: [JOB_BASICS.mage.reach, 0], knockback: 0.3, stunMs: RANGED_STUN_MS },
+  // Blink's and Group Heal's upgrades keep their skill's rank-10 cooldown: 5300 shows 6.89 s, 10500 shows 13.65 s.
+  warp: { job: "mage", name: "Warp", blurb: "Blink further and leave a wormhole where you stood. It drags the monsters on it toward its middle and hurts them a little each pulse.", from: "blink", set: 2, charge: false, cooldownMs: [5300, 0], lastsMs: 50, damage: [0.1, 0.01111], radius: [1.6, 0.0667], distance: [5, 0.0556], moveMs: 50, pulses: 6, pull: 0.6, stunMs: RANGED_STUN_MS },
+  novastep: { job: "mage", name: "Nova Step", blurb: "Blink further and burst where you land, hitting every monster around you. Nothing can touch you for a moment.", from: "blink", set: 2, charge: false, cooldownMs: [5300, 0], lastsMs: 250, hitsAtMs: [100], damage: [1.5, 0.1], radius: [1.5, 0.0556], distance: [5, 0.0556], safeMs: [400, 33.3333], moveMs: 50, knockback: 0.6 },
+  sanctuary: { job: "mage", name: "Sanctuary", blurb: "Hold and aim with the stick, let go to lay a healing circle there. It stays 6 seconds and heals you, and everyone else in it twice as much, each second.", from: "groupheal", set: 2, charge: true, cooldownMs: [10500, 0], lastsMs: 300, heal: [12, 1.3333], radius: [3.4, 0.0667], reach: [4.5, 0], fullMs: 300, minHoldMs: 300, pulses: 6 },
+  guardianlight: { job: "mage", name: "Guardian Light", blurb: "Heal you, and everyone else around you twice as much, at once, and put a shield on everyone it reaches.", from: "groupheal", set: 2, charge: false, cooldownMs: [10500, 0], lastsMs: 300, heal: [56, 4], radius: [3.4, 0], shield: [20, 3.3333], shieldMs: 5000 },
   blink: { job: "mage", name: "Blink", blurb: "Vanish and reappear a short way off, the way the stick points or you face.", charge: false, cooldownMs: [8000, -300], lastsMs: 50, distance: [3.5, 0.15], moveMs: 50 },
   groupheal: { job: "mage", name: "Group Heal", blurb: "Hold to grow a healing circle, let go to heal you, and everyone else inside it twice as much.", charge: true, cooldownMs: [15000, -500], lastsMs: 300, heal: [25, 3], radius: [2.5, 0.1], fullMs: 1500, minHoldMs: 300, smallest: 1.2, weakest: 0.4 },
+  // The Archer's upgrades, the third round. Triple Shot's cooldown is Triple Claw's: 6 s at rank 1 and 0.1 s less each rank. The rest keep their skill's rank-10 cooldown: 4200 shows 5.46 s, 5300 6.89 s, 9500 12.35 s.
+  tripleshot: { job: "archer", name: "Triple Shot", blurb: "Three arrows in quick succession at your locked or closest monster in reach, or straight ahead when none is.", from: "doubleshot", set: 3, charge: false, cooldownMs: [4615.4, -76.92], lastsMs: 850, hitsAtMs: [250, 450, 650], damage: [1.1, 0.042222], reach: [JOB_BASICS.archer.reach, 0], knockback: 0.1, stunMs: RANGED_STUN_MS },
+  piercingarrow: { job: "archer", name: "Piercing Arrow", blurb: "One heavy arrow at your locked or closest monster in reach, or straight ahead when none is. It flies on through every monster in its line, and those behind the first take a smaller hit.", from: "doubleshot", set: 3, charge: false, cooldownMs: [4200, 0], lastsMs: 700, hitsAtMs: [450], damage: [2.8, 0.11111], splash: [1.1, 0.15556], reach: [JOB_BASICS.archer.reach, 0], knockback: 0.3, stunMs: RANGED_STUN_MS },
+  pinningshot: { job: "archer", name: "Pinning Shot", blurb: "Roll backwards while loosing an arrow that pins its target to the spot. A pinned monster can't move, but still hurts whoever is beside it. A boss takes the hit and is never pinned.", from: "rollshot", set: 3, charge: false, cooldownMs: [5300, 0], lastsMs: 500, hitsAtMs: [200], damage: [1.4, 0.077778], pinMs: [1500, 166.6667], reach: [JOB_BASICS.archer.reach, 0], distance: [2.5, 0], moveMs: 500, knockback: 0.15, stunMs: RANGED_STUN_MS },
+  scattershot: { job: "archer", name: "Scatter Shot", blurb: "Roll backwards while loosing a fan of three arrows, one each at up to three monsters in front of you.", from: "rollshot", set: 3, charge: false, cooldownMs: [5300, 0], lastsMs: 500, hitsAtMs: [200], damage: [1.3, 0.066667], fan: 3, reach: [JOB_BASICS.archer.reach, 0], distance: [2.5, 0], moveMs: 500, knockback: 0.15, stunMs: RANGED_STUN_MS },
+  arrowstorm: { job: "archer", name: "Arrow Storm", blurb: "Hold to aim a wider volley, let go to rain arrows on the spot: the longer the hold, the longer the storm.", from: "arrowrain", set: 3, charge: true, cooldownMs: [9500, 0], lastsMs: 300, damage: [0.45, 0.022222], radius: [2.4, 0.066667], reach: [JOB_BASICS.archer.reach, 0], fullMs: 1500, minHoldMs: 300, pulses: 8, knockback: 0.1, stunMs: RAIN_STUN_MS },
+  fallingstar: { job: "archer", name: "Falling Star", blurb: "Hold and aim, let go to call one great arrow down on the spot. It lands a moment later, on a mark everyone can see, and hits every monster there.", from: "arrowrain", set: 3, charge: true, cooldownMs: [9500, 0], lastsMs: 300, damage: [4, 0.222222], radius: [1.6, 0.044444], reach: [JOB_BASICS.archer.reach, 0], fullMs: 300, minHoldMs: 300, pulses: 1, landsMs: 800, knockback: 0.6, stunMs: RANGED_STUN_MS },
   doubleshot: { job: "archer", name: "Double Shot", blurb: "Two arrows in quick succession at your locked or closest monster in reach, or straight ahead when none is.", charge: false, cooldownMs: [6000, -200], lastsMs: 650, hitsAtMs: [250, 450], damage: [1.3, 0.005], reach: [JOB_BASICS.archer.reach, 0], knockback: 0.1, stunMs: RANGED_STUN_MS },
   rollshot: { job: "archer", name: "Roll Shot", blurb: "Roll backwards out of trouble while loosing an arrow at your target, or straight ahead.", charge: false, cooldownMs: [8000, -300], lastsMs: 500, hitsAtMs: [200], damage: [0.9, 0.03], reach: [JOB_BASICS.archer.reach, 0], distance: [2.5, 0], moveMs: 500, knockback: 0.15, stunMs: RANGED_STUN_MS },
   arrowrain: { job: "archer", name: "Arrow Rain", blurb: "Hold to aim a volley, let go to rain arrows on the spot: the longer the hold, the longer the rain.", charge: true, cooldownMs: [14000, -500], lastsMs: 300, damage: [0.4, 0.015], radius: [1.6, 0.05], reach: [JOB_BASICS.archer.reach, 0], fullMs: 1500, minHoldMs: 300, knockback: 0.1, stunMs: RAIN_STUN_MS },
+  // The Rogue's upgrades, the fourth round. Triple Stab's cooldown falls 0.1 s a rank from 7.4 s (5692.3 shows 7.4 s, 5000 6.5 s). The rest keep their skill's rank-10 cooldown: 5300 shows 6.89 s, 1550 2.015 s, 6300 8.19 s.
+  // Shadow Step (Daniel, 9 Dec 2026) is the exception: its cooldown starts at Dodge's rank 5 (2.6 s) and falls to Dodge's rank 10 (2 s), and its primed window grows from 1.2 s to 2 s.
+  triplestab: { job: "rogue", name: "Triple Stab", blurb: "Hold briefly, let go to lunge into the first monster in your way and stab it three times.", from: "twinstab", set: 4, charge: true, cooldownMs: [5692.3, -76.92], lastsMs: 550, hitsAtMs: [150, 300], damage: [1.1, 0.064444], distance: [3, 0], fullMs: 350, minHoldMs: 350, moveMs: 200, knockback: 0.6 },
+  backstab: { job: "rogue", name: "Backstab", blurb: "Vanish and reappear behind your locked or closest monster in reach for one giant stab, far more likely than a stab to land as a critical hit.", from: "twinstab", set: 4, charge: false, cooldownMs: [5300, 0], lastsMs: 450, hitsAtMs: [200], damage: [2.8, 0.038889], critChance: [0.4, 0.033333], reach: [4, 0], moveMs: 50, safeMs: [450, 0], knockback: 0.6 },
+  shadowstep: { job: "rogue", name: "Shadow Step", blurb: "A quick sidestep that nothing can touch for a moment. Your next stab within a second or two is a sure critical hit, and hits harder still.", from: "dodge", set: 4, charge: false, cooldownMs: [2000, -50], lastsMs: 150, distance: [1.8, 0], safeMs: [550, 16.6667], moveMs: 150, primeMs: [1200, 88.8889], primed: [0.5, 0.077778] },
+  smokebomb: { job: "rogue", name: "Smoke Bomb", blurb: "A quick sidestep in a burst of smoke that nothing can touch for a moment. The monsters chasing you lose you until the smoke clears or you hit them. A boss is never fooled.", from: "dodge", set: 4, charge: false, cooldownMs: [1550, 0], lastsMs: 150, distance: [1.8, 0], safeMs: [550, 16.6667], moveMs: 150, lostMs: [1500, 166.6667] },
+  bladestorm: { job: "rogue", name: "Blade Storm", blurb: "Spin with your knives out, hitting every monster all around you three times.", from: "fanofknives", set: 4, charge: false, cooldownMs: [6300, 0], lastsMs: 700, hitsAtMs: [150, 330, 510], damage: [0.6, 0.038889], radius: [3.1, 0.055556], knockback: 0.3 },
+  daggervolley: { job: "rogue", name: "Dagger Volley", blurb: "Throw a fan of daggers far ahead of you, hitting every monster in it.", from: "fanofknives", set: 4, charge: false, cooldownMs: [6300, 0], lastsMs: 450, hitsAtMs: [200], damage: [1.4, 0.088889], reach: [4.5, 0.11111], halfAngle: 0.6, knockback: 0.4 },
   twinstab: { job: "rogue", name: "Twin Stab", blurb: "Hold briefly, let go to lunge into the first monster in your way and stab it twice.", charge: true, cooldownMs: [8000, -300], lastsMs: 400, hitsAtMs: [150], damage: [0.9, 0.05], distance: [3, 0], fullMs: 350, minHoldMs: 350, moveMs: 200, knockback: 0.6 },
-  dodge: { job: "rogue", name: "Dodge", blurb: "A quick sidestep that nothing can touch for a moment.", charge: false, cooldownMs: [2000, -50], lastsMs: 150, distance: [1.8, 0], safeMs: [400, 10], moveMs: 150 },
+  // Dodge (Daniel, 9 Dec 2026: "dodge should start with more cooldown") stores 2307.6923 falling 85.4701 a rank: 3 s at rank 1, 0.11 s less a rank, 2 s at rank 10.
+  dodge: { job: "rogue", name: "Dodge", blurb: "A quick sidestep that nothing can touch for a moment.", charge: false, cooldownMs: [2307.6923, -85.4701], lastsMs: 150, distance: [1.8, 0], safeMs: [400, 10], moveMs: 150 },
   fanofknives: { job: "rogue", name: "Fan of Knives", blurb: "Throw knives all around you, hitting every monster close by.", charge: false, cooldownMs: [9000, -300], lastsMs: 400, hitsAtMs: [150], damage: [0.8, 0.05], radius: [2.2, 0.1], knockback: 0.6 },
   cleave: { job: "warrior", name: "Cleave", blurb: "Hold to widen a great swing in front of you, let go to hit everything in it.", charge: true, cooldownMs: [10000, -300], lastsMs: 500, hitsAtMs: [150], damage: [2.2, 0.1], reach: [2.8, 0.08], fullMs: 1200, minHoldMs: 300, smallest: 1.8, weakest: 0.6, knockback: 0.75 },
   rush: { job: "warrior", name: "Charge", blurb: "Rush ahead into the first monster in your way, knocking it and those beside it back.", charge: false, cooldownMs: [9000, -300], lastsMs: 400, damage: [1.5, 0.1], distance: [1.2, 0], radius: [1.2, 0], moveMs: 400, knockback: 1.6 },
@@ -107,7 +163,39 @@ export type JobSkillId = keyof typeof JOB_SKILL_TABLE;
 export const JOB_SKILL_IDS = Object.keys(JOB_SKILL_TABLE) as JobSkillId[];
 export const isJobSkillId = (id: unknown): id is JobSkillId => typeof id === "string" && Object.hasOwn(JOB_SKILL_TABLE, id);
 export const jobSkillRow = (id: JobSkillId): JobSkillRow => JOB_SKILL_TABLE[id];
-export const skillsOfJob = (job: Job) => JOB_SKILL_IDS.filter((id) => JOB_SKILL_TABLE[id].job === job);
+
+/** The class skill an upgrade comes from, or undefined for a class skill itself. */
+export const upgradeFrom = (id: JobSkillId): JobSkillId | undefined => {
+  const from = jobSkillRow(id).from;
+  return from !== undefined && isJobSkillId(from) ? from : undefined;
+};
+const isUpgrade = (id: JobSkillId) => upgradeFrom(id) !== undefined;
+/** The latest round of upgrades this build knows: what a phone says in its hello (`upgradeSet`). */
+export const UPGRADE_SET = 4;
+const upgradeSetOf = (id: JobSkillId) => jobSkillRow(id).set ?? 1;
+/** Blink and its upgrades: you vanish and are at once where it lands. */
+const BLINKS: readonly CastSkill[] = ["blink", "warp", "novastep"];
+export const isBlinkSkill = (skill: CastSkill) => BLINKS.includes(skill);
+/** Roll Shot and its upgrades: you roll backwards as the arrow leaves. */
+const ROLLS: readonly CastSkill[] = ["rollshot", "pinningshot", "scattershot"];
+export const isRollSkill = (skill: CastSkill) => ROLLS.includes(skill);
+/** Arrow Rain and Arrow Storm: volleys on a spot, more of them the longer the hold. */
+type RainSkill = "arrowrain" | "arrowstorm";
+export const isRainSkill = (skill: CastSkill): skill is RainSkill => skill === "arrowrain" || skill === "arrowstorm";
+/** One loose that can land on several monsters at once (Piercing Arrow, Scatter Shot): every hit of it is the same moment's. */
+export const loosesOnce = (skill: CastSkill) => skill === "piercingarrow" || skill === "scattershot";
+/** Twin Stab and Triple Stab: hold briefly, lunge into the first monster in the way and stab it. */
+type LungeStab = "twinstab" | "triplestab";
+export const isLungeStab = (skill: CastSkill | undefined): skill is LungeStab => skill === "twinstab" || skill === "triplestab";
+/** Dodge and its upgrades: a sidestep that nothing can touch for a moment. */
+const DODGES: readonly CastSkill[] = ["dodge", "shadowstep", "smokebomb"];
+export const isDodgeSkill = (skill: CastSkill) => DODGES.includes(skill);
+/** Skills that put you somewhere else at once: Blink and its upgrades, and Backstab. */
+export const isTeleportSkill = (skill: CastSkill) => isBlinkSkill(skill) || skill === "backstab";
+/** A job's three class skills, without their upgrades. */
+export const skillsOfJob = (job: Job) => JOB_SKILL_IDS.filter((id) => JOB_SKILL_TABLE[id].job === job && !isUpgrade(id));
+/** The two upgrades a class skill opens at its top rank; none for a skill that has no pair yet. */
+export const upgradesOf = (id: JobSkillId) => JOB_SKILL_IDS.filter((upgrade) => upgradeFrom(upgrade) === id);
 
 const rankOf = (rank: number) => Math.min(JOB_SKILL_MAX, Math.max(1, Math.floor(rank)));
 export const atRank = (scale: Scale | undefined, rank: number) => (scale ? Math.round((scale[0] + scale[1] * (rankOf(rank) - 1)) * 10000) / 10000 : 0);
@@ -117,7 +205,12 @@ export const jobDamageShare = (id: JobSkillId, rank: number) => atRank(jobSkillR
 export const jobDistance = (id: JobSkillId, rank: number) => atRank(jobSkillRow(id).distance, rank);
 export const jobReach = (id: JobSkillId, rank: number) => atRank(jobSkillRow(id).reach, rank);
 export const jobRadius = (id: JobSkillId, rank: number) => atRank(jobSkillRow(id).radius, rank);
+export const jobSplashShare = (id: JobSkillId, rank: number) => atRank(jobSkillRow(id).splash, rank);
 export const dodgeSafeMs = (rank: number) => atRank(JOB_SKILL_TABLE.dodge.safeMs, rank);
+/** How long nothing can touch you after casting `id`: Dodge and its upgrades, Nova Step, and Backstab for its stab; 0 for the rest. */
+export const jobSafeMs = (id: JobSkillId, rank: number) => atRank(jobSkillRow(id).safeMs, rank);
+/** That time as the app shows it, in seconds to the hundredth: Nova Step's grows a third of a tenth a rank. */
+export const safeSeconds = (id: JobSkillId, rank: number) => Math.round(jobSafeMs(id, rank) / 10) / 100;
 export const ironWallOf = (rank: number) => ({ cut: atRank(JOB_SKILL_TABLE.ironwall.cut, rank), ms: atRank(JOB_SKILL_TABLE.ironwall.wallMs, rank) });
 
 export const chargeGrowth = (id: JobSkillId, heldMs: number) => {
@@ -151,9 +244,48 @@ const RAIN_EVERY_MS = 400;
 const RAIN_LEAST_TICKS = 2;
 const RAIN_MORE_TICKS = 4;
 
-export const rainVolley = (rank: number, heldMs: number) => {
-  const ticks = RAIN_LEAST_TICKS + Math.round(chargeGrowth("arrowrain", heldMs) * RAIN_MORE_TICKS);
-  return { ticks, radius: jobRadius("arrowrain", rank), share: jobDamageShare("arrowrain", rank), firstMs: RAIN_FIRST_MS, everyMs: RAIN_EVERY_MS, lastsMs: RAIN_FIRST_MS + (ticks - 1) * RAIN_EVERY_MS };
+/** The volleys of an Arrow Rain, or of the Arrow Storm that comes from it (`id`): two at the shortest hold, up to six, or a storm's eight, at the longest. */
+export const rainVolley = (rank: number, heldMs: number, id: RainSkill = "arrowrain") => {
+  const more = id === "arrowstorm" ? JOB_SKILL_TABLE.arrowstorm.pulses - RAIN_LEAST_TICKS : RAIN_MORE_TICKS;
+  const ticks = RAIN_LEAST_TICKS + Math.round(chargeGrowth(id, heldMs) * more);
+  return { ticks, radius: jobRadius(id, rank), share: jobDamageShare(id, rank), firstMs: RAIN_FIRST_MS, everyMs: RAIN_EVERY_MS, lastsMs: RAIN_FIRST_MS + (ticks - 1) * RAIN_EVERY_MS };
+};
+
+/** Falling Star: one great arrow on the spot, `landsMs` after the Archer lets go. */
+export const fallingStar = (rank: number) => ({ radius: jobRadius("fallingstar", rank), share: jobDamageShare("fallingstar", rank), landsMs: JOB_SKILL_TABLE.fallingstar.landsMs });
+
+/** Backstab's chance of a critical hit. */
+export const backstabCritOf = (rank: number) => atRank(JOB_SKILL_TABLE.backstab.critChance, rank);
+/** Shadow Step: how long the next stab is primed, and what it adds to a critical hit's multiplier. */
+export const shadowStepOf = (rank: number) => ({ ms: Math.round(atRank(JOB_SKILL_TABLE.shadowstep.primeMs, rank) / 100) * 100, bonus: atRank(JOB_SKILL_TABLE.shadowstep.primed, rank) });
+/** How long Smoke Bomb's smoke hides you from the monsters that were chasing you, in ms. */
+export const smokeMsOf = (rank: number) => Math.round(atRank(JOB_SKILL_TABLE.smokebomb.lostMs, rank));
+
+/** How long a Pinning Shot holds its target, in ms. */
+export const pinMsOf = (rank: number) => Math.round(atRank(JOB_SKILL_TABLE.pinningshot.pinMs, rank));
+
+/** Warp's wormhole: Arrow Rain's pulses on the spot you left, each one dragging what it hits toward the middle. */
+export const wormhole = (rank: number) => {
+  const row = JOB_SKILL_TABLE.warp;
+  return { ticks: row.pulses, radius: jobRadius("warp", rank), share: jobDamageShare("warp", rank), pull: row.pull, firstMs: RAIN_FIRST_MS, everyMs: RAIN_EVERY_MS, lastsMs: RAIN_FIRST_MS + (row.pulses - 1) * RAIN_EVERY_MS };
+};
+
+const SANCTUARY_FIRST_MS = 500;
+const SANCTUARY_EVERY_MS = 1000;
+export const SANCTUARY_MS = 6000;
+
+/** Sanctuary's circle: it stays 6 s and heals six times, a second apart, the first half a second after it is laid. */
+export const sanctuaryCircle = (rank: number) => {
+  const row = JOB_SKILL_TABLE.sanctuary;
+  const amount = Math.round(atRank(row.heal, rank));
+  return { radius: jobRadius("sanctuary", rank), amount, others: amount * HEAL_OTHERS_TIMES, ticks: row.pulses, firstMs: SANCTUARY_FIRST_MS, everyMs: SANCTUARY_EVERY_MS, lastsMs: SANCTUARY_MS };
+};
+
+/** Guardian Light: one heal around you, and a shield on everyone it reaches. */
+export const guardianLight = (rank: number) => {
+  const row = JOB_SKILL_TABLE.guardianlight;
+  const amount = Math.round(atRank(row.heal, rank));
+  return { radius: jobRadius("guardianlight", rank), amount, others: amount * HEAL_OTHERS_TIMES, shield: Math.round(atRank(row.shield, rank)), shieldMs: row.shieldMs };
 };
 
 export const cleaveArea = (rank: number, heldMs: number) => {
@@ -163,52 +295,78 @@ export const cleaveArea = (rank: number, heldMs: number) => {
   return { reach: between(row.smallest, atRank(row.reach, rank), grown), share: between(most * row.weakest, most, grown) };
 };
 
-export type CastSkill = SkillId | JobSkillId;
-export const isCastSkill = (id: unknown): id is CastSkill => isSkillId(id) || isJobSkillId(id);
-export const castCooldownOf = (skill: CastSkill, level: number) => (isJobSkillId(skill) ? jobCooldownOf(skill, level) : cooldownOf(skill, level));
+export type CastSkill = SkillId | JobSkillId | UltimateId;
+export const isCastSkill = (id: unknown): id is CastSkill => isSkillId(id) || isJobSkillId(id) || isUltimateId(id);
+export const castCooldownOf = (skill: CastSkill, level: number) => (isUltimateId(skill) ? 0 : isJobSkillId(skill) ? jobCooldownOf(skill, level) : cooldownOf(skill, level));
 export const basicShareOf = (job?: Job) => (job ? JOB_BASICS[job].share : 1);
 const basicOf = (job: Job): BasicSpec => JOB_BASICS[job];
 export const basicKnockbackOf = (job: Job) => basicOf(job).knockback;
 export const hitStunOf = (job: Job | undefined, skill: CastSkill | undefined) => {
-  if (skill !== undefined) return isJobSkillId(skill) ? jobSkillRow(skill).stunMs : undefined;
+  if (skill !== undefined) return isJobSkillId(skill) ? jobSkillRow(skill).stunMs : skill === "galearrow" ? GALE.stunMs : skill === "arcanebeam" ? BEAM.stunMs : undefined;
   return job ? basicOf(job).stunMs : undefined;
 };
 
 const hitsOnOne = (id: JobSkillId, rank: number) => {
-  if (id === "arrowrain") return rainVolley(rank, Infinity).ticks;
-  const lunge = id === "twinstab" || id === "rush" ? 1 : 0;
+  if (isRainSkill(id)) return rainVolley(rank, Infinity, id).ticks;
+  const pulses = jobSkillRow(id).pulses;
+  if (pulses !== undefined) return pulses;
+  const lunge = isLungeStab(id) || id === "rush" ? 1 : 0;
   return (jobSkillRow(id).hitsAtMs?.length ?? 0) + lunge;
 };
 
 const fullShare = (id: JobSkillId, rank: number) => (id === "cleave" ? cleaveArea(rank, Infinity).share : jobDamageShare(id, rank));
 
-export const sustainedDps = (job: Job, rank: number) => {
+/**
+ * Damage a second on one monster, in weapon hits, with every class skill at
+ * `rank`. `taken` puts one upgrade, at its own rank, in place of the skill it
+ * comes from.
+ */
+export const sustainedDps = (job: Job, rank: number, taken?: { id: JobSkillId; rank: number }) => {
   const spec = JOBS[job];
   const basic = JOB_BASICS[job];
   let fromSkills = 0;
   let busyShare = 0;
-  for (const id of skillsOfJob(job)) {
+  for (const skill of skillsOfJob(job)) {
+    const swapped = taken !== undefined && upgradeFrom(taken.id) === skill;
+    const id = swapped ? taken.id : skill;
+    const at = swapped ? taken.rank : rank;
     const row = jobSkillRow(id);
     if (!row.damage) continue;
     const hold = row.charge ? (row.fullMs ?? 0) : 0;
-    const everyMs = jobCooldownOf(id, rank) + hold;
-    fromSkills += (fullShare(id, rank) * hitsOnOne(id, rank) * 1000) / everyMs;
+    const everyMs = jobCooldownOf(id, at) + hold;
+    // A skill with its own critical chance (Backstab) crits that often instead of the class's.
+    const crits = 1 + (row.critChance ? atRank(row.critChance, at) : spec.critChance) * (spec.critMultiplier - 1);
+    fromSkills += (fullShare(id, at) * hitsOnOne(id, at) * crits * 1000) / everyMs;
     busyShare += (hold + row.lastsMs) / everyMs;
   }
   const fromBasic = (basic.share * (1 - busyShare) * 1000 * spec.swingSpeed) / basic.ms;
-  return (fromBasic + fromSkills) * (1 + spec.critChance * (spec.critMultiplier - 1));
+  return fromBasic * (1 + spec.critChance * (spec.critMultiplier - 1)) + fromSkills;
 };
 
-export const castName = (skill: CastSkill) => (isJobSkillId(skill) ? JOB_SKILL_TABLE[skill].name : SKILLS[skill].name);
-export const isChargeSkill = (id: CastSkill) => id === "pierce" || (isJobSkillId(id) && jobSkillRow(id).charge);
+export const castName = (skill: CastSkill) => (isUltimateId(skill) ? ULTIMATES[skill].name : isJobSkillId(skill) ? JOB_SKILL_TABLE[skill].name : SKILLS[skill].name);
+export const isChargeSkill = (id: CastSkill) => id === "pierce" || (isJobSkillId(id) && jobSkillRow(id).charge) || (isUltimateId(id) && ULTIMATES[id].charge);
 
 export const castLevelOf = (f: { job?: Job; skills: Learned; jobSkills?: LearnedJobSkills }, skill: CastSkill) => {
+  if (isUltimateId(skill)) return f.job && ULTIMATE_OF[f.job] === skill ? 1 : 0;
   if (isJobSkillId(skill)) return f.job && JOB_SKILL_TABLE[skill].job === f.job ? jobSkillLevel(f.jobSkills ?? [], skill) : 0;
   return f.job ? 0 : skillLevel(f.skills, skill);
 };
 
+/**
+ * The skill a press of `skill` casts: the upgrade you took from it, when you
+ * took one. An app from before upgrades still presses the skill it knows.
+ */
+export const castAs = (f: { jobSkills?: LearnedJobSkills }, skill: CastSkill): CastSkill => (isJobSkillId(skill) ? (upgradeTaken(f.jobSkills ?? [], skill) ?? skill) : skill);
+/**
+ * The name a phone knows a skill by, when the latest round of upgrades it can draw is `set` (0: none, an app from
+ * before upgrades): an upgrade from a later round goes by the skill it comes from.
+ */
+export const knownBefore = (skill: CastSkill, set = 0): CastSkill => (isJobSkillId(skill) && upgradeSetOf(skill) > set ? (upgradeFrom(skill) ?? skill) : skill);
+
 export type JobSkillSpec = { job: Job; maxLevel: number };
-const JOB_SKILLS: Readonly<Record<string, JobSkillSpec>> = Object.fromEntries(JOB_SKILL_IDS.map((id) => [id, { job: JOB_SKILL_TABLE[id].job, maxLevel: JOB_SKILL_MAX }]));
+const catalogueOf = (ids: readonly JobSkillId[]): Readonly<Record<string, JobSkillSpec>> => Object.fromEntries(ids.map((id) => [id, { job: JOB_SKILL_TABLE[id].job, maxLevel: JOB_SKILL_MAX }]));
+const JOB_SKILLS = catalogueOf(JOB_SKILL_IDS.filter((id) => !isUpgrade(id)));
+const JOB_UPGRADES = catalogueOf(JOB_SKILL_IDS.filter(isUpgrade));
 export type LearnedJobSkills = { id: string; level: number }[];
 
 export const learnedJobSkillsOf = (
@@ -228,6 +386,28 @@ export const learnedJobSkillsOf = (
   }
   return out;
 };
+
+/**
+ * Everything a class has learned, as one list: its class skills (`jobSkills`)
+ * and then the upgrades taken from them (`jobUpgrades`, saved beside them:
+ * docs/adr/0026). An upgrade counts only while the skill it comes from is at
+ * its top rank, and one for each skill: the first saved wins.
+ */
+export const classLearnedOf = (rawSkills: unknown, rawUpgrades: unknown, job: Job | undefined): LearnedJobSkills => {
+  const skills = learnedJobSkillsOf(rawSkills, job);
+  const upgrades: LearnedJobSkills = [];
+  for (const entry of learnedJobSkillsOf(rawUpgrades, job, JOB_UPGRADES)) {
+    const from = isJobSkillId(entry.id) ? upgradeFrom(entry.id) : undefined;
+    if (from === undefined || jobSkillLevel(skills, from) < JOB_SKILL_MAX) continue;
+    if (upgrades.some((kept) => isJobSkillId(kept.id) && upgradeFrom(kept.id) === from)) continue;
+    upgrades.push(entry);
+  }
+  return [...skills, ...upgrades];
+};
+
+const isUpgradeEntry = (entry: { id: string }) => isJobSkillId(entry.id) && isUpgrade(entry.id);
+/** A learned list back into the two fields it is saved in. */
+export const savedLearned = (learned: LearnedJobSkills) => ({ jobSkills: learned.filter((entry) => !isUpgradeEntry(entry)), jobUpgrades: learned.filter(isUpgradeEntry) });
 
 export const jobPointsSpent = (learned: LearnedJobSkills) => learned.reduce((sum, s) => sum + s.level, 0);
 export const jobPointsLeft = (level: number, learned: LearnedJobSkills) => Math.max(0, jobPoints(level) - jobPointsSpent(learned));
@@ -291,11 +471,41 @@ export const classNpcMark = (
 export const jobArticle = (job: Job) => (job === "archer" ? `an ${JOBS[job].name}` : `a ${JOBS[job].name}`);
 
 export const jobSkillLevel = (learned: LearnedJobSkills, id: JobSkillId) => learned.find((s) => s.id === id)?.level ?? 0;
-export const canRaiseJobSkill = (level: number, job: Job | undefined, learned: LearnedJobSkills, id: JobSkillId) =>
-  job !== undefined && JOB_SKILL_TABLE[id].job === job && jobSkillLevel(learned, id) < JOB_SKILL_MAX && jobPointsLeft(level, learned) > 0;
+/** The upgrade taken from a class skill, if one was. */
+function upgradeTaken(learned: LearnedJobSkills, from: JobSkillId): JobSkillId | undefined {
+  return upgradesOf(from).find((upgrade) => jobSkillLevel(learned, upgrade) > 0);
+}
+
+/**
+ * Where an upgrade stands: `locked` until the skill it comes from is at its
+ * top rank, then `open` to choose, `taken` once chosen, and `closed` for good
+ * when the other of the pair was chosen instead.
+ */
+export type UpgradeState = "locked" | "open" | "taken" | "closed";
+export const upgradeState = (learned: LearnedJobSkills, id: JobSkillId): UpgradeState | null => {
+  const from = upgradeFrom(id);
+  if (from === undefined) return null;
+  const taken = upgradeTaken(learned, from);
+  if (taken !== undefined) return taken === id ? "taken" : "closed";
+  return jobSkillLevel(learned, from) >= JOB_SKILL_MAX ? "open" : "locked";
+};
+
+export const canRaiseJobSkill = (level: number, job: Job | undefined, learned: LearnedJobSkills, id: JobSkillId) => {
+  if (job === undefined || JOB_SKILL_TABLE[id].job !== job || jobSkillLevel(learned, id) >= JOB_SKILL_MAX || jobPointsLeft(level, learned) < 1) return false;
+  const state = upgradeState(learned, id);
+  return state === null || state === "open" || state === "taken";
+};
+export const jobSkillsWaiting = (level: number, job: Job, learned: LearnedJobSkills) => (JOB_SKILL_IDS.some((id) => canRaiseJobSkill(level, job, learned, id)) ? jobPointsLeft(level, learned) : 0);
 export const raisedJobSkill = (learned: LearnedJobSkills, id: JobSkillId): LearnedJobSkills =>
   learned.some((s) => s.id === id) ? learned.map((s) => (s.id === id ? { id, level: Math.min(JOB_SKILL_MAX, s.level + 1) } : s)) : [...learned, { id, level: 1 }];
-export const jobSlotsOf = (learned: LearnedJobSkills): JobSkillId[] => learned.map((s) => s.id).filter(isJobSkillId).slice(0, JOB_SKILL_SLOTS);
+/** The class skills in the order learned, each with the upgrade taken from it in its place. */
+export const jobSlotsOf = (learned: LearnedJobSkills): JobSkillId[] =>
+  learned
+    .map((s) => s.id)
+    .filter(isJobSkillId)
+    .filter((id) => !isUpgrade(id))
+    .map((id) => upgradeTaken(learned, id) ?? id)
+    .slice(0, JOB_SKILL_SLOTS);
 
 export const JOB_BASIC_BLURBS: Record<Job, string> = {
   mage: "A claw of arcane light at your locked or closest monster in reach.",
@@ -323,10 +533,41 @@ export const jobSkillNumbers = (id: JobSkillId, rank: number) => {
     return `Heals you ${full.amount} HP and others ${full.others} HP in ${full.radius.toFixed(1)} units, ${cooldown}`;
   }
   if (id === "blink") return `${jobDistance(id, rank).toFixed(1)} units, ${cooldown}`;
+  if (id === "warp") {
+    const hole = wormhole(rank);
+    return `${jobDistance(id, rank).toFixed(1)} units, a wormhole of ${hole.ticks} pulses of ${percent(hole.share)} damage in ${hole.radius.toFixed(1)} units, ${cooldown}`;
+  }
+  if (id === "novastep") return `${jobDistance(id, rank).toFixed(1)} units, ${percent(jobDamageShare(id, rank))} damage in ${jobRadius(id, rank).toFixed(1)} units where you land, ${safeSeconds(id, rank)} s untouchable, ${cooldown}`;
+  if (id === "sanctuary") {
+    const circle = sanctuaryCircle(rank);
+    return `Heals you ${circle.amount} HP and others ${circle.others} HP a second for ${circle.lastsMs / 1000} s in ${circle.radius.toFixed(1)} units, up to ${jobReach(id, rank)} units away, ${cooldown}`;
+  }
+  if (id === "guardianlight") {
+    const light = guardianLight(rank);
+    return `Heals you ${light.amount} HP and others ${light.others} HP in ${light.radius.toFixed(1)} units, with a ${light.shield} HP shield for ${light.shieldMs / 1000} s, ${cooldown}`;
+  }
   if (id === "dodge") return `${dodgeSafeMs(rank) / 1000} s untouchable, ${cooldown}`;
+  if (id === "shadowstep") {
+    const step = shadowStepOf(rank);
+    return `${safeSeconds(id, rank)} s untouchable, your next stab within ${step.ms / 1000} s a sure critical hit for ${percent(JOBS.rogue.critMultiplier + step.bonus)}, ${cooldown}`;
+  }
+  if (id === "smokebomb") return `${safeSeconds(id, rank)} s untouchable, monsters chasing you lose you for ${smokeMsOf(rank) / 1000} s, ${cooldown}`;
+  if (id === "backstab") return `${percent(jobDamageShare(id, rank))} damage, ${percent(backstabCritOf(rank))} critical chance, ${jobReach(id, rank)} units away, ${cooldown}`;
+  if (id === "bladestorm") return `3 x ${percent(jobDamageShare(id, rank))} damage in ${jobRadius(id, rank).toFixed(1)} units, ${cooldown}`;
+  if (id === "daggervolley") return `${percent(jobDamageShare(id, rank))} damage in a fan ${jobReach(id, rank).toFixed(1)} units long, ${cooldown}`;
   if (id === "ironwall") return `${percent(ironWallOf(rank).cut)} less damage for ${ironWallOf(rank).ms / 1000} s, ${cooldown}`;
   const reach = id === "cleave" || !jobSkillRow(id).reach ? "" : `, ${jobReach(id, rank)} units away`;
   if (id === "twinclaw" || id === "doubleshot" || id === "twinstab") return `2 x ${percent(jobDamageShare(id, rank))} damage${reach}, ${cooldown}`;
+  if (id === "piercingarrow") return `${percent(jobDamageShare(id, rank))} damage, ${percent(jobSplashShare(id, rank))} to those behind it in a line ${jobReach(id, rank)} units long, ${cooldown}`;
+  if (id === "pinningshot") return `${percent(jobDamageShare(id, rank))} damage${reach}, pinned ${Math.round(pinMsOf(rank) / 10) / 100} s, ${cooldown}`;
+  if (id === "scattershot") return `${percent(jobDamageShare(id, rank))} damage each to up to ${JOB_SKILL_TABLE.scattershot.fan} monsters${reach}, ${cooldown}`;
+  if (id === "arrowstorm") return `${percent(jobDamageShare(id, rank))} damage a volley, up to ${rainVolley(rank, Infinity, id).ticks}, in ${jobRadius(id, rank).toFixed(1)} units${reach}, ${cooldown}`;
+  if (id === "fallingstar") {
+    const star = fallingStar(rank);
+    return `${percent(star.share)} damage in ${star.radius.toFixed(1)} units${reach}, lands after ${star.landsMs / 1000} s, ${cooldown}`;
+  }
+  if (id === "tripleclaw" || id === "tripleshot" || id === "triplestab") return `3 x ${percent(jobDamageShare(id, rank))} damage${reach}, ${cooldown}`;
+  if (id === "fireball") return `${percent(jobDamageShare(id, rank))} damage, ${percent(jobSplashShare(id, rank))} to others within ${jobRadius(id, rank).toFixed(1)} units${reach}, ${cooldown}`;
   if (id === "arrowrain") return `${percent(jobDamageShare(id, rank))} damage a volley, up to ${rainVolley(rank, Infinity).ticks}${reach}, ${cooldown}`;
   if (id === "cleave") return `Up to ${percent(cleaveArea(rank, Infinity).share)} damage, ${cooldown}`;
   if (id === "fanofknives") return `${percent(jobDamageShare(id, rank))} damage in ${jobRadius(id, rank).toFixed(1)} units, ${cooldown}`;

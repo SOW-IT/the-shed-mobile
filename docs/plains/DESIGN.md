@@ -1109,7 +1109,7 @@ Class skills (rank 1 to rank 10; "x2" is two hits; cooldowns are the table's tim
 | Roll Shot | Archer | cast (escape) | 10.4 s to 6.9 s (8 to 5.3) | rolls 2.5 units away from the target (or from where you aim) in 500 ms, arrow at 200 ms for 90% to 117%, reach 5.5 |
 | Arrow Rain | Archer | charge | 18.2 s to 12.4 s (14 to 9.5) | full at 1.5 s, least 0.3 s; 2 volleys growing to 6, every 400 ms from 300 ms, radius 1.6 to 2.05, 40% to 54% a volley, at reach 5.5: the lock (clamped to reach), else the stick (its tilt sets the distance, 1 to 5.5), else facing at full reach (`aimedGroundSpot`, `rainSpot` for older phones) |
 | Twin Stab | Rogue | charge | 10.4 s to 6.9 s (8 to 5.3) | charge 0.35 s (full needed), lunge up to 3 units in 200 ms to the first monster, x2 (on arrival and 150 ms later), 90% to 135% each, bumps don't hurt during the lunge; the second stab goes to another monster on the blade's arc if the first killed its target |
-| Dodge | Rogue | cast (escape) | 2.6 s to 2 s (2 to 1.55) | 1.8 units sideways (left of facing, or the stick) in 150 ms, untouchable 400 to 490 ms |
+| Dodge | Rogue | cast (escape) | 3 s to 2 s (2.31 to 1.54) | 1.8 units sideways (left of facing, or the stick) in 150 ms, untouchable 400 to 490 ms |
 | Fan of Knives | Rogue | cast | 11.7 s to 8.2 s (9 to 6.3) | every monster within 2.2 to 3.1 units at 150 ms, 80% to 125% |
 | Cleave | Warrior | charge | 13 s to 9.5 s (10 to 7.3) | full at 1.2 s, least 0.3 s; reach 1.8 growing to 2.8..3.52 in the Heavy attack's arc, damage 60% growing to 220%..310%, lands 150 ms after release |
 | Charge | Warrior | cast | 11.7 s to 8.2 s (9 to 6.3) | rush up to 1.2 units in 400 ms, stopping at the first monster; it and others within 1.2 of the stop take 150% to 240%, knocked back 1.6; not an escape (no shield) |
@@ -1215,7 +1215,7 @@ Daniel's brief (6 Dec 2026): "finish forest 2 and 3 on the same trajectory of le
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Horned mushroom | Forest 2 | 12 | 250 | 33-38 | 23 | hop | none | Mushroom horn, 2% |
 | Blue slime | Forest 2 | 14 | 310 | 37-43 | 28 | bounce | none | Blue slime gel, 2.5% |
-| Monkey | Forest 3 | 16 | 350 | 40-46 | 34 | leap | throws a coconut | Banana, 2.5% |
+| Monkey | Forest 3 | 16 | 370 (350 until 8 Dec 2026) | 40-46 | 34 | leap | throws a coconut | Banana, 2.5% |
 | Snake | Forest 3 | 18 | 420 | 43-49 | 40 | slither | lunges | Snake skin, 2.5% |
 
 - **Special moves** (Q83, Q84; `MoveSpec` on a monster, `Move` on it while it makes one): in chase and in range (`triggerRange`) with its cooldown done, a monster stops and winds up for 0.6 s (`MOVE_WINDUP_MS`), then the move flies for `flightMs`; whoever is in the mark when it lands is hit (`inMoveMark`), through the same guards as the stomp (bump guard, Pierce, a safe window). The **monkey** throws at where you stood (4.2 units, a ring 0.85 wide, 550 ms flight, 30-35 before armour, every 3.8 s) and keeps 2.6 units away while it cools down (`keepAway`). The **snake** lunges 2 units at you along a lane 0.55 wide in 220 ms (52-60, every 4.5 s, a bigger knockback), and ends where the lunge does. Mid-move a monster takes hits but isn't stunned or knocked back (as the Giant Snail while it stomps) and its body doesn't hurt on touch. The room sends the move with the monster (`SeenMonster.move`) and a `landed` event; the phone draws the mark (`MoveMark`: it fills as the wind-up runs), the coconut in an arc (`MoveShot`), a crouch-and-shake wind-up on the monster, and the stomp's wave where it lands. An older app's room filter drops `landed` with the monster, like `stomp`.
@@ -1411,7 +1411,7 @@ Built from the plan in `docs/plains/plans/highlands.md` (draft #795) on top of t
 | Deer | Highlands 1 | 19 | 435 | 45-51 | 59 | 0.45 / 0.70 | bound | none | Antler, 2.5% |
 | Boar | Highlands 1 and 2 | 21 | 590 | 48-55 | 71 | 0.40 / 0.68 | trot | none | Boar tusk, 2.5% |
 | Hawk | Highlands 2 and 3 | 23 | 430 | 52-59 | 86 | 0.30 perched / 0.85 aloft | hop (perched) | dive | Hawk feather, 2.5% |
-| Bull | Highlands 3 | 26 | 880 (820 until 8 Dec 2026) | 57-65 | 115 | 0.30 / 0.52 | trot | charge | Bull horn, 2.5% |
+| Bull | Highlands 3 | 26 | 970 (880 from the weapon spread, 820 before; 970 with the level cap 50, 8 Dec 2026) | 57-65 | 115 | 0.30 / 0.52 | trot | charge | Bull horn, 2.5% |
 
   The plan's HP (470, 550, 420, 740) and EXP (46, 53, 64, 88) were set before `monsterExp`; with its EXP the plan's HP made Lv. 20 7% quicker than Lv. 19 and Lv. 21 quicker than Lv. 20 on the yardstick. The HP above is the nearest set (searched in steps of 5 and 10) that keeps every level no quicker than the one before (Lv. 20 within 5%), at most 13% slower, deer < boar < bull and the hawk under the boar.
 - **Gaits**: the **deer bounds** (`bound`: 1000 ms hops, in the air 0.6 of each, moving only then and still when it stands, drawn at the hop's height scale with lift up to 1.0 against the monkey's leap of 1.4). The boar and the bull **trot** (the Beaches' gait); the bull's slow speed makes it a plod. A perched hawk **hops** as it wanders; in the low window after a dive it stands still (`flies` keeps `moving` false until `lowUntil`), so it doesn't hop.
@@ -1519,7 +1519,7 @@ Daniel's decisions, 7 Dec: parties of up to 4; EXP and drops shared only with me
 Daniel, 7 Dec: "mage/archer still allows too much knockback and attacks still too fast, make them attack slower so mobs can actually get closer (albeit slower than usual) even if the mage/archer is holding the attack constantly". Then: "actually, the current knockback isn't too bad, the knockback should increase depending on how higher of a level/damage you are doing to the mob (each mob has a damage spectrum of what % of its health is actually counted as should be more of a knockback) than the mob and be lower for mobs that are higher lvl than you". And: "all skills should have higher cooldown in general".
 
 - **Basics** (`JOB_BASICS`): the Mage swings every 1.4 s (was 1.05 s) at 135% damage (was 100%) with a 0.4 s stun (was 0.6 s); the Archer every 1.7 s (was 1.3 s) at 130% (was 100%) with a 0.45 s stun (was 0.75 s). Their base knockback stays 0.15 and the wind-up (`hitAtMs`) is unchanged. The higher share keeps damage a second near where it was.
-- **Cooldowns**: `COOLDOWN_SCALE = 1.3` in `plainsSkills.ts`. `cooldownOf` (beginner skills) and `jobCooldownOf` (class skills) both go through `longerCooldown`, which multiplies by it and rounds to 100 ms. Heavy 8 / 7 / 6 s is now 10.4 / 9.1 / 7.8 s, Dash 10 / 8 / 6 s is 13 / 10.4 / 7.8 s, Pierce 12 / 11 / 10 s is 15.6 / 14.3 / 13 s; the class skill table above lists the new class cooldowns. Escapes too: Dodge 2.6 s to 2 s, Blink and Roll Shot 10.4 s to 6.9 s. After rounding, some adjacent class ranks near rank 10 share a cooldown, so the test asks for "never longer" a rank and "shorter" from rank 1 to 10.
+- **Cooldowns**: `COOLDOWN_SCALE = 1.3` in `plainsSkills.ts`. `cooldownOf` (beginner skills) and `jobCooldownOf` (class skills) both go through `longerCooldown`, which multiplies by it and rounds to 100 ms. Heavy 8 / 7 / 6 s is now 10.4 / 9.1 / 7.8 s, Dash 10 / 8 / 6 s is 13 / 10.4 / 7.8 s, Pierce 12 / 11 / 10 s is 15.6 / 14.3 / 13 s; the class skill table above lists the new class cooldowns. Escapes too: Dodge 2.6 s to 2 s (3 s to 2 s since Daniel's 9 Dec ask), Blink and Roll Shot 10.4 s to 6.9 s. After rounding, some adjacent class ranks near rank 10 share a cooldown, so the test asks for "never longer" a rank and "shorter" from rank 1 to 10.
 - **Closing pace**, the share of its chase speed a monster still gains on a Lv. 15 Mage or Archer holding attack on it from just inside reach (4 s, green snail, stump and horned mushroom, locked on):
 
   | | Before | After | Pinned |
@@ -1752,6 +1752,145 @@ Daniel chose this because the Rogue's damage a second (`sustainedDps`) sat far a
 - **Copy**: the Moves card reads "100% damage, 15% critical hits for 150%, every 0.6 s" (`basicNumbers`), and the Skills card's speed stat "0.6s" (was "0.55 s" and "0.55s"). The class description says the Rogue "Stabs 33% faster than a sword swings" (800 / 600; it said 45%, 800 / 550).
 - **Older apps**: the room decides when a swing lands and sends every hit, so older phones' Rogues deal damage at the new pace. Their own predicted swing and Moves card keep 550 ms until they update. No wire change.
 - **Tests**: `shared/plainsJobs.test.ts` and `shared/plainsJobSkills.test.ts` pin 1.2, 600 ms and 261 ms and the Moves card copy; `src/world/plains/skillStats.test.ts` the speed stat; `src/world/plains/classPoses.test.ts` keys the stab on the new timings. The sim test that a Rogue swings faster than a beginner now counts swings started over 4 s (7 to 5) instead of hits, since the shared slime's knockback left hits at 3 each. No verify check pins the Rogue's numbers.
+## Plan: upgrades, the second layer of the skill tree (grilled 8 Dec 2026, `feat/plains-skill-tree`)
+
+A plan, not built yet. Daniel, 8 Dec: "show skill tree that the next part is unlocked but shown even when locked of skills you can unlock when you up one of the skills to lvl 10 (max). it upgrades the skill e.g. twin claw -> triple claw or fireball which both do more damage than twin claw's lvl10 (lvl1 of both is higher dmg than lvl10 of twin claw). same with other skills, help me think of the next layer of skill trees for all the classes, start from mage". Grilled over eight rounds the same day; this is what he decided. Words: `docs/context/world.md` (Rank, Upgrade, Path, Skill tree). How upgrades are saved and shown to older phones: [ADR 0026](../adr/0026-plains-upgrades-beside-their-skill.md).
+
+### Rules
+
+- **Each class skill opens two upgrades at rank 10.** You choose one; the other stays locked for good. Only a class reset (200 coins at Wilfred, which already wipes every rank) undoes it.
+- **The upgrade replaces its parent** in the skill slot. The parent stays on the tree as MAX.
+- **Cost:** 1 class point to take an upgrade (that is rank 1), then 1 point a rank, 10 ranks. No coins, level or quest. Rank 10 of a skill needs Lv. 17, so the first upgrade comes at Lv. 18 and is maxed at Lv. 27 (20 points). At today's Lv. 30 cap (23 points) nobody maxes two upgrades. This work leaves the cap and the points alone: another PR raises the cap (Daniel, 8 Dec: "don't worry about the level cap as that will be increased by another pr"), and nothing here depends on it staying at 30.
+- **Rank 1 of an upgrade beats rank 10 of its parent**, in one cast and over a fight (the class's damage a second with it, lost basic attacks counted). For a skill that does no damage it does more of what the skill is for, or adds something: Blink's upgrades go only a little further. Daniel accepted one tie: Triple Claw at rank 1 equals Twin Claw rank 10 over a fight.
+- **No MP.** Cooldown is the only price.
+- **Bosses** take the damage of any upgrade but are never pinned, stunned or dragged, and Smoke Bomb doesn't fool them. War Cry does turn a boss on the Warrior.
+- **No immunity window:** a monster can be pinned or stunned again straight away.
+- **A third layer** may come later: build so an upgrade can open two more; design and show none now.
+
+### The upgrades (rank 1 → rank 10; cooldowns as shown in the app)
+
+Parents at rank 10, from the code on 8 Dec (after #842): Twin Claw 2 x 145%, 5.5 s; Blink 4.85 units, 6.9 s; Group Heal 52 HP you and 104 others, 3.4 units, 13.7 s; Double Shot 2 x 134.5%, 5.5 s; Roll Shot 117%, 6.9 s; Arrow Rain 6 x 54%, 2.05 units, 12.4 s; Twin Stab 2 x 135%, 6.9 s; Dodge 0.49 s, 2 s; Fan of Knives 125% in 3.1 units, 8.2 s; Cleave up to 310%, 9.5 s; Charge 240%, 8.2 s; Iron Wall 39% for 8.7 s, 20.2 s. Take them from the code again when building.
+
+| Class | From | Upgrade | What it does | Rank 1 | Rank 10 |
+| --- | --- | --- | --- | --- | --- |
+| Mage | Twin Claw | Triple Claw | Three claws at one monster | 3 x 110%, 6 s | 3 x 155%, 5.1 s (0.1 s less a rank) |
+| Mage | Twin Claw | Fireball | Bursts on its target; monsters near it take a smaller hit that grows each rank | 310% target, 120% others within 1.5 units, 5.5 s | 410% target, 260% others within 2.0 units, 5.5 s |
+| Mage | Blink | Warp | Leaves a wormhole of arcane energy where you left: it drags monsters on it toward its middle and hurts them a little each pulse (Arrow Rain's pulses, the push turned inward) | 5.0 units; 6 pulses of 10%, 1.6 units wide, 6.9 s | 5.5 units; 6 pulses of 20%, 2.2 units wide, 6.9 s |
+| Mage | Blink | Nova Step | Bursts where you land; untouchable for a moment | 5.0 units; 150% within 1.5 units, 0.4 s, 6.9 s | 5.5 units; 240% within 2.0 units, 0.7 s, 6.9 s |
+| Mage | Group Heal | Sanctuary | Hold and aim with the joystick like Arrow Rain (the stick only, never a monster lock); the circle stays 6 s and heals each second | You 12 HP a second, others 24, 3.4 units wide, up to 4.5 away, 13.7 s | You 20, others 40, 4.0 units wide, 13.7 s |
+| Mage | Group Heal | Guardian Light | An instant heal around you plus a shield on everyone in it | You 56, others 112, shield 20 HP for 5 s, 13.7 s | You 92, others 184, shield 50 HP for 5 s, 13.7 s |
+| Archer | Double Shot | Triple Shot | Three arrows at one monster | 3 x 110%, 6 s | 3 x 148%, 5.1 s (0.1 s less a rank) |
+| Archer | Double Shot | Piercing Arrow | Flies through every monster in a line; those behind the first take less, growing each rank | 280% first, 110% behind, 5.5 units, 5.5 s | 380% first, 250% behind, 5.5 s |
+| Archer | Roll Shot | Pinning Shot | Roll back 2.5 units; the arrow pins its target to the spot (it can still attack what's beside it) | 140%, pinned 1.5 s, 6.9 s | 210%, pinned 3 s, 6.9 s |
+| Archer | Roll Shot | Scatter Shot | Roll back 2.5 units and loose a fan at up to three monsters in front | 130% each, 6.9 s | 190% each, 6.9 s |
+| Archer | Arrow Rain | Arrow Storm | A wider, longer rain | Up to 8 volleys of 45%, 2.4 units wide, 12.4 s | Up to 8 of 65%, 3.0 units wide, 12.4 s |
+| Archer | Arrow Rain | Falling Star | One great arrow lands 0.8 s after you let go, on a mark everyone sees | 400% within 1.6 units, 12.4 s | 600% within 2.0 units, 12.4 s |
+| Rogue | Twin Stab | Triple Stab | Lunge in and stab three times | 3 x 110%, 7.4 s | 3 x 168%, 6.5 s (0.1 s less a rank) |
+| Rogue | Twin Stab | Backstab | Teleport behind the monster for one giant stab with a high critical chance (the game has no misses, so "hit chance" was read as critical chance) | 280%, 40% critical chance, 6.9 s | 315%, 70% critical chance, 6.9 s |
+| Rogue | Dodge | Shadow Step | Your next stab within 1.2 s to 2 s is a sure critical hit with extra; the blade glows or shows a charge while it lasts | 0.55 s untouchable, +50% within 1.2 s, 2.6 s (Dodge's rank 5) | 0.7 s, +120% within 2 s, 2 s (Dodge's rank 10; Daniel 9 Dec) |
+| Rogue | Dodge | Smoke Bomb | Monsters chasing you lose you until the time is up or you hit them | 0.55 s untouchable, lost 1.5 s, 2 s | 0.7 s, lost 3 s, 2 s |
+| Rogue | Fan of Knives | Blade Storm | A fast spin, three hits all around | 3 x 60% within 3.1 units, 8.2 s | 3 x 95% within 3.6 units, 8.2 s |
+| Rogue | Fan of Knives | Dagger Volley | A forward fan with long reach, the Rogue's only ranged hit | 140% in a fan 4.5 units long, 8.2 s | 220% in a fan 5.5 units long, 8.2 s |
+| Warrior | Cleave | Crushing Blow | Hold, then one great hit on one monster | Up to 440%, 10.4 s | Up to 630%, 9.5 s (0.1 s less a rank) |
+| Warrior | Cleave | Whirlwind | Hold, then a swing all the way round you | Up to 350% within 3.0 units, 10.4 s | Up to 480% within 3.6 units, 9.5 s |
+| Warrior | Charge | Stunning Charge | Rush into one monster and stun it | 280%, stunned 1.5 s, 8.2 s | 400%, stunned 3 s, 8.2 s |
+| Warrior | Charge | Trample | Rush further and through, hitting every monster on the way | 260% along 4 units, 8.2 s | 360% along 5 units, 8.2 s |
+| Warrior | Iron Wall | Fortress | The biggest guard, you alone; nothing knocks you back | 45% less for 9 s, 20.2 s | 60% less for 12 s, 20.2 s |
+| Warrior | Iron Wall | War Cry | A guard shared with every player near you (not only your party); monsters near you, bosses too, turn on you | You 42%, others within 3 units 25%, 9 s, 20.2 s | You 50%, others within 4 units 40%, 12 s, 20.2 s |
+
+Rank-1 numbers are Daniel's or accepted by him; don't change them without asking. Rank-10 numbers are tuned to the balance rule below and may move a few points when the tests are written.
+
+### Balance
+
+- **Gain at rank 10** of each class's main upgrade over the class today (damage a second on one monster, every skill at rank 10, `sustainedDps`): Mage and Archer about 25%, Warrior about 18%, Rogue about 15% (Daniel: "for warrior and rogue, don't need to increase as much as their attacks are already a lot stronger"). Estimates on 8 Dec: Mage 1.42 → 1.77, Archer 1.46 → 1.82, Warrior 1.70 → 2.01, Rogue 2.22 → 2.55 (Triple Stab and Backstab level on average).
+- The Rogue's figures here predate #845 (swing speed 1.3 to 1.2, merged later on 8 Dec: 2.08 today, not 2.22). Work its rank-10 numbers out again for the 15% target when building the Rogue's PR.
+- **Order** stays Rogue, Warrior, Archer, Mage. The Warrior's lead over the Archer narrows from 17% to 10% with upgrades maxed, which Daniel accepted; the 6 Dec rule of 15% holds only for today's skills.
+- **Area upgrades** (Fireball, Piercing Arrow, Whirlwind) gain less on one monster on purpose and far more on a pack. Fireball making the Mage quick on packs is intended.
+- **Heals and guards** (Sanctuary, Guardian Light, Fortress, War Cry): tune so that at rank 10 in The Highlands 3 a party of two stands in a pack about twice as long as with today's rank-10 Group Heal or Iron Wall; show the numbers in the PR.
+- **EXP** needed per level is unchanged; quicker kills are the reward.
+- **Tests** in each class's PR: rank 1 of each upgrade beats rank 10 of its parent in one cast and over a fight (Triple Claw's tie allowed); the main upgrade's gain at rank 10 within 3 points of its class's target; the order. The Mage and the Archer are out of step between PR 1 and PR 3, accepted.
+
+### The tree screen
+
+- Board, top to bottom: the basic attack, the three class skills, and under each skill its two upgrades as smaller tiles (six in a row), with a line from the parent to each. The tree shows a pair only under a skill that has one.
+- **Locked** (from the day you get your class): dimmed, a padlock, the name under it. Tapping it shows what it does, its rank-1 numbers beside its parent's rank-10 numbers, and "Unlocks when Twin Claw reaches rank 10 (you're at 4)".
+- **Parent at rank 10:** both upgrades light up gold with Choose. Choosing asks inside the Skills window, where today's confirm box is (a pop-up over an open window doesn't show on iPhone): "Take the Triple Claw path? Fireball will stay locked for good. You can only choose one." Cancel / Choose.
+- **After choosing:** the one taken shows its rank (1/10) and takes the parent's key or slot number; the parent stays gold with MAX. The one not taken is just grey; tapping it says you did not choose this path.
+- The detail panel's "Lv. 3 → 4" becomes "Rank 3 → 4".
+- Animated previews of upgrades (as on the Class tab's Moves card) come in a later PR; the first shows the line and numbers.
+
+### Older phones
+
+The room tells phones apart by what they say when they join: a phone that knows upgrades sends `upgrades: true` in its hello, and every other phone is treated as older. Don't use `supports(version, "upgrades")` for this: `upgrades` has no version entry, so it answers true for every version. Upgrades are saved in their own field and the parent stays learned at rank 10 (ADR 0026), so on an older phone: the slot still says Twin Claw and pressing it casts the upgrade you chose (the room decides every hit); anyone's upgrade cast is sent to it under the parent's name; its Skills window can't show or choose upgrades and shows the points spent on them as free, which Convex refuses. Test this against a released version in PR 1.
+
+### The split
+
+Every PR changes the map room, so each needs a review of its final head, and each waits for Daniel to try it on the staging app (STAGING READY, with what to try) before it merges. Each PR's skills are usable by everyone when it merges: no "coming soon" tiles.
+
+1. The tree (second row, locked upgrades, choosing, saving, older phones) plus **Triple Claw and Fireball**.
+2. The rest of the Mage: Warp, Nova Step, Sanctuary, Guardian Light. Sanctuary's aim uses `shared/plainsGroundAim.ts` from #851.
+3. The Archer. 4. The Rogue. 5. The Warrior.
+6. Two bosses. **The Highlands 3 boss** (around Lv. 27, in the Giant Snail's mould). **The Forest 3 boss** (Daniel: "a big monkey that throws many many coconuts and many directions and charges towards you as well"). Forest 3 today is Lv. 15 to 18 with monkeys (Lv. 16, 350 HP, one thrown coconut at 4.2 units) and snakes, and no boss. Both count as bosses for the rules above. Their level, HP, where they appear and their drops are not decided: ask a short round before building PR 6.
+7. Animated previews of upgrades.
+
+Art: Gemini (`agy-do.sh`) makes the new icons and effect animations to the quality of the existing ones (`skillIcons.ts`, `SkillFx.tsx`, `ClassFx.tsx`, `classPoses.ts`); look at each in screenshots and redo any that look bad or unrealistic; say in the PR which it made (Daniel, 8 Dec).
+
+## Upgrades, PR 1 as built: the tree's second row, Triple Claw and Fireball (8 Dec 2026, `feat/plains-skill-tree`)
+
+What the plan above became in code. Where the two differ, this section is what shipped.
+
+- **The table.** An upgrade is a row of `JOB_SKILL_TABLE` with `from` (the skill it comes from). `skillsOfJob` still returns a class's three skills; `upgradesOf(skill)` returns its pair. A later class's upgrades are rows, their branch in `landJobHit`, an icon, a tagline, stat chips and an effect: the tree, choosing, saving and older phones need no change.
+- **Saving (ADR 0026).** `plainsProfiles.jobUpgrades` beside `jobSkills`, optional. `classLearnedOf(jobSkills, jobUpgrades, job)` is the one reader and gives the merged list a fighter fights with; it keeps an upgrade only for its class, with its skill at rank 10, one for each skill. `savedLearned` splits the list back for the two fields. `learnJobSkill` takes an upgrade's id as well; `resetJob` and the class changes clear both fields.
+- **Casting.** The ring holds the upgrade (`jobSlotsOf`). The room casts the upgrade for either name (`castAs`), so a press of Twin Claw from a phone that doesn't know upgrades casts the one you took. Triple Claw and Fireball need a monster in reach, as Twin Claw does, and fizzle with no cooldown spent otherwise.
+- **Fireball** lands 550 ms after the press (a wind-up, then the ball's flight on the phone) and its cast lasts 800 ms, the same as Triple Claw's. With the 600 ms cast of the first draft it out-damaged Triple Claw on one monster at ranks 1 to 3; at 800 ms the two start level (within 0.2%) and Triple Claw is ahead on one monster from rank 2, Fireball on a pack of three at every rank. The burst is drawn as wide as the room says (`burst` on the hit), and the monsters around the target take `jobSplashShare` of a weapon hit, rolled as any hit is.
+- **Numbers pinned by `shared/plainsUpgrades.test.ts`:** rank 1 of each beats Twin Claw rank 10 in one cast (330% and 310% against 290%); over a fight Fireball rank 1 is ahead and Triple Claw level within 0.1% (the tie Daniel accepted); a maxed Triple Claw lifts the Mage 24%, inside 25% give or take 3 points. The class order test still compares today's skills only: with a maxed Triple Claw the Mage (1.77) passes today's Archer and Warrior until their PRs land, as the plan accepted.
+- **Older phones.** A phone says `upgrades: true` in its hello when it can draw them (there is no version to compare: the number isn't known until the PR merges). To any other phone the room sends an upgrade's cast, hits and fizzle, the caster's `cast`, and its own cooldowns under the parent's name (`knownBefore`, at the end of `filterStateFor`), and the welcome's `jobSkills` never holds an upgrade.
+- **The tree.** As planned, with two changes: the pair sits under its own skill's column (two tiles under Twin Claw, not six in a row, until the other skills have pairs), and a landscape phone under 400 points tall shows the pair's tiles without names or the Choose tag so the whole tree fits without scrolling; the detail beside it names them. The locked note reads "Unlocks when Twin Claw reaches rank 10 (you're at 4)."
+- **Check.** `plains-skill-tree` (web): locked, ready, the warning, Cancel, choosing, the path not chosen, a 667x375 phone, a Warrior with no second row, and a Fireball cast in The Plains 1. One seeded chooser a run, as choosing is for good.
+
+## Upgrades, PR 2 as built: Warp, Nova Step, Sanctuary and Guardian Light (8 Dec 2026, `feat/plains-skill-tree-2`)
+
+The rest of the Mage. The tree, choosing and saving needed no change: each of these is a row with `from`, a branch in the room, an icon, a tagline, stat chips and an effect, as PR 1 said. Where this differs from the plan's table, this is what shipped.
+
+- **Warp.** A Blink (`isBlinkSkill`) that also leaves a wormhole where the Mage left. The wormhole is Arrow Rain's volley on the caster (`Volley` with `skill` and `pull`): six pulses, the first 300 ms after the cast and one every 400 ms, 10% of a weapon hit each at rank 1 to 20% at rank 10, in 1.6 to 2.2 units. Each pulse drags a monster on it 0.6 units toward its middle and never past it (`pullFor`), where a rain pushes it away. A boss takes the damage and is not moved at all. The hit carries `pull`, the middle, so the phone plays the same drag.
+- **Nova Step.** A Blink whose cast lasts 250 ms: the burst lands 100 ms after the Mage does, on every monster within 1.5 to 2.0 units of where they landed, for 150% to 240%, with a small knockback away from that spot (`Cast.spot`, saved at the press: the Mage can walk on before the burst lands). Nothing touches the Mage for 0.4 s to 0.7 s from the press (`jobSafeMs`, the same window Dodge uses, and the phone predicts it the same way).
+- **Sanctuary.** Held like Arrow Rain, but the hold only aims: 0.3 s is enough, and there is no charge to fill. Ground-aimed by the stick alone (`GROUND_AIMED.sanctuary`, `lockWins: false`); with the stick at rest it lands on the Mage (`rest: "here"`), where Arrow Rain's lands a full reach ahead. The circle (`Fighter.haven`) stays where it was laid for 6 s and heals six times, the first 0.5 s after it is laid and then each second: whoever stands in it at that moment, so walking in or out counts. It ends early only if the Mage falls. **Rank 10 is 24 HP a second for the Mage and 48 for others, not the plan's 20 and 40**: at 20 and 40 the party of two below stood 1.6 times as long, short of "about twice".
+- **Guardian Light.** One press, no hold: heals as the plan says in 3.4 units (Group Heal's full circle), and gives everyone it reaches a shield (`Fighter.shield`) of 20 to 50 HP for 5 s. The shield takes damage before HP does, after armour and Iron Wall have cut the hit; a second shield replaces the first, its amount and its time both, and never adds to it (a rank-1 cast over a rank-10 shield leaves 20 HP). The `hurt` event says how much the shield took (`blocked`), and a hit it took whole shows "Blocked". The fighter is sent with `shieldUntil` while it lasts, which draws the bubble.
+- **Cooldowns** are the parents' rank-10 cooldowns at every rank (6.9 s and 13.7 s), as the plan's table has them.
+- **Balance, pinned by `shared/plainsMageUpgrades.test.ts`.** Blink's upgrades go 5.0 units at rank 1 against Blink's 4.85 at rank 10, and add damage Blink never had; a whole wormhole at rank 10 (120%) is less than one Twin Claw, and neither lifts the Mage as much as a maxed Triple Claw. Group Heal's upgrades heal more in one cast at rank 1 (72 and 144 over 6 s, or 56 and 112 at once) than Group Heal at rank 10 (52 and 104), with no 1.5 s hold. **Standing in a pack:** a Lv. 27 Mage (248 HP) and a Lv. 27 Warrior (388 HP) in gilded armour in The Highlands 3, each bumped for 37 HP (the map's two hawks to a bull, less 20 defence) every 2.5 s, half a beat apart, the Mage healing whenever it is ready and someone is down a third. They stand 17.5 s with no heal, 22.5 s with Group Heal at rank 10, 47.5 s with Sanctuary at rank 10 (2.1 times) and 45 s with Guardian Light at rank 10 (2.0 times); at rank 1 22.5 s and 27.5 s. It is a model, as `sustainedDps` is: a room run of the same fight swung too much on where the monsters happened to walk to tune against.
+- **Older phones, a second round (ADR 0026).** A phone now says which round of upgrades it can draw: `upgradeSet: 2` beside `upgrades: true`. The first build with upgrades (2.17.38) says only `upgrades: true` and is round 1: it is told Triple Claw and Fireball by name and these four as Blink and Group Heal (`knownBefore(skill, set)`), in events, on the fighter, in its welcome's `jobUpgrades` and in running cooldowns. A wormhole's drag is told to it as a push from the monster's far side, which it already plays. Pressing Group Heal there is a hold and a release: with Guardian Light taken the release is the press, and the hold is dropped. With Sanctuary taken the release sends no spot, so it is laid on the Mage.
+- **On screen.** `MageFx.tsx`: the wormhole, the burst, the Sanctuary, Guardian Light's flash, the shield bubble on a fighter, and Sanctuary's aim ring. Zones that lie on the ground are drawn under the fighters (`isGroundZone`). Gemini drew these; the icons are Ionicons (`aperture`, `sparkles`, `flower`, `shield-checkmark`).
+- **Check.** `plains-mage-upgrades` (web): two seeded Mages cast all four in The Plains 1.
+
+## Upgrades, PR 3 as built: the Archer's six (9 Dec 2026, `feat/plains-skill-tree-3`)
+
+Double Shot, Roll Shot and Arrow Rain each open a pair at rank 10. As PR 2 said, each is a row with `from` (round 3), a branch in the room, an icon, a tagline, stat chips and an effect; the tree, choosing and saving needed no change. The numbers are the plan's table, rank 1 and rank 10 alike.
+
+- **Triple Shot.** Double Shot with a third arrow: hits 250, 450 and 650 ms into an 850 ms cast, 110% to 148% each, 6 s down to 5.1 s.
+- **Piercing Arrow.** One arrow 450 ms into the cast along the line to the monster it was cast at (or straight ahead): every monster within 0.6 units of that line, up to 5.5 units out, is hit, the first for 280% to 380% and each behind it for 110% to 250% (`splash`). The phone draws one heavy arrow the whole length of the line (the `shot` event, which carries the time it was loosed so it waits as its hits do), however many it hits. Its stat chip says "Behind", not Fireball's "Nearby". Double Shot's rank-10 cooldown, 5.5 s.
+- **Pinning Shot.** Roll Shot's roll (2.5 units back) and one arrow, 140% to 210%. The monster it hits is pinned (`Monster.pinnedUntil`) for 1.5 to 3 s: it can't walk, chase, take off, start a move or be knocked back, but still hurts whoever stands against it. Another pin keeps the longer time; there's no immunity, so it can be pinned again at once. A boss takes the hit and is never pinned. A monkey pinned mid-throw stays put while its coconut flies on. A knockback your phone was already playing stops when the pin shows and blends back to where the room holds it. The pin is sent on the monster with when it began (`pinnedAt`, so later hits don't restart its mark), and the phone draws an arrow in the ground at its feet inside a tight ring, fading as the pin runs out.
+- **Scatter Shot.** Roll Shot's roll and three arrows: one at the monster it was cast at, the others at the closest in a 90° fan in front, each 130% to 190%. Arrows with nothing to go to fly on as `shot`s, so three always leave the bow.
+- **Arrow Storm.** Arrow Rain held and aimed the same way (the lock wins, the stick steers): two volleys at the shortest hold and up to eight at the longest, 45% to 65% each, in 2.4 to 3.0 units. Arrow Rain's rank-10 cooldown, 12.4 s.
+- **Falling Star.** Held and aimed as Arrow Rain is, but a 0.3 s hold is the whole charge. One arrow lands 800 ms after the release on every monster within 1.6 to 2.0 units of the mark, for 400% to 600%, with a 0.6 knockback. It lands at 800 ms on the room's clock even for an Archer whose phone runs ahead (the room lands a rain's volleys early by the caster's `lead`; a Falling Star's mark promises the time). The mark is the cast's `spot`, so everyone sees it; the strike shows 450 ms after it lands.
+- **Balance, pinned by `shared/plainsArcherUpgrades.test.ts`.** Rank 1 of each beats its parent at rank 10 in one cast (Triple Shot 330% to Double Shot's 269%, Piercing Arrow 280%, Pinning Shot 140% and Scatter Shot 130% to Roll Shot's 117%, Arrow Storm 8 x 45% = 360% and Falling Star 400% to Arrow Rain's 6 x 54% = 324%) and over a fight. A maxed Triple Shot lifts the Archer 24.4% (1.460 to 1.817), inside 25% give or take 3 points; maxed, the Archer is 2.6% ahead of the maxed Mage (1.770). Falling Star gains 21.6% and Piercing Arrow 13.8% on one monster; Piercing Arrow outdoes Triple Shot on a line of three. Until the Warrior's PR, a maxed Archer passes today's Warrior (1.704), as the plan accepted for the Mage.
+- **Older phones, a third round (ADR 0026).** `UPGRADE_SET` is 3. A phone on 2.17.44 (round 2) or earlier is told these six by the skill they come from, in events, on the fighter, in its welcome and in running cooldowns, and pressing Double Shot, Roll Shot or Arrow Rain there casts the upgrade taken. A pinned monster is sent with `pinnedUntil`, which older phones don't read: they predict a knockback that the next position puts right.
+- **On screen.** `ArcherFx.tsx`: the storm (a wider, darker circle under slanting arrows), the Falling Star's mark, its fall and its strike, its aim ring, and the pin. Piercing Arrow is `ArrowShot` drawn heavy. Icons are Ionicons (`play-skip-forward-sharp`, `git-commit`, `pin`, `share-social`, `rainy-sharp`, `star`).
+- **Check.** `plains-archer-upgrades` (web): two seeded Archers cast all six in The Plains 1.
+
+## Upgrades, PR 4 as built: the Rogue's six (9 Dec 2026, `feat/plains-skill-tree-4`)
+
+Twin Stab, Dodge and Fan of Knives each open a pair at rank 10, built as PR 3's were. The numbers are the plan's table, rank 1 and rank 10 alike: after #845 the Rogue's main upgrade lands at the 15% target without a retune. The brief for this PR said "Backstab and Chain Stab"; the plan says Triple Stab, which this PR builds.
+
+- **Triple Stab.** Twin Stab's held lunge (3 units, the same 0.35 s full hold) with a third stab: hits 150 and 300 ms after the lunge's, 110% to 168% each, 7.4 s down to 6.5 s.
+- **Backstab.** Pressed, at your locked monster within 4 units, or else the closest (`NEEDS_TARGET`; no facing check). The Rogue vanishes and appears 0.9 units past where it is now (a phone that sees it late picks it where it saw it, but lands behind it where the stab will look, even if it has since walked out of the 4 units), facing its back, and stabs 200 ms into the cast for 280% to 315%, with its own critical chance of 40% to 70% (a skill row's `critChance` overrides the class's 15%; Shadow Veil's critical chance still wins if higher). It lands touching the monster, so it is untouchable for the stab's 0.45 s. Twin Stab is held and let go; Backstab is pressed, so letting go of a Twin Stab hold on any phone casts it (`pressOnly`). 6.9 s.
+- **Shadow Step.** Dodge's sidestep with a longer untouchable time (0.55 s to 0.7 s, where Dodge's is 0.4 s to 0.49 s), and the next basic stab within 1.2 s (rank 1) to 2 s (rank 10), 0.1 s more a rank, is a sure critical hit for 150% plus 50% to 120% (`Fighter.primed`, cleared by the first stab that lands). The room sends `primedUntil` on the fighter, and the phone draws the dagger glowing until then. Skills don't use it. Its cooldown starts at Dodge's rank-5 cooldown, 2.6 s, and falls evenly to Dodge's rank 10, 2 s, so rank 1 waits longer than a maxed Dodge (Daniel, 9 Dec 2026: "start with only 1.2s of critical hit chance and cooldown should start longer than lvl 10 of dodge", then "dodge should start with more cooldown, and shadow step should start at around rank 5 of dodge's cooldown").
+- **Smoke Bomb.** Dodge's sidestep, and every monster chasing the Rogue loses them for 1.5 s to 3 s (`Monster.lost`): it stops chasing, and when the time is up it comes back for the Rogue if it is chasing no one else and the Rogue is alive, in the map and not under Shadow Veil. Hitting a monster that lost you ends it at once. A boss is never fooled. A cloud of 1.6 units' radius (`SMOKE_RADIUS`; 3.2 units across) is left where the Rogue stood, for as long as the smoke lasts. 2 s.
+- **Blade Storm.** A spin, three hits 150, 330 and 510 ms in, on every monster within 3.1 to 3.6 units of the Rogue at each hit, 60% to 95% each. The Rogue can walk while spinning, and the spin is drawn round them where they are. Fan of Knives' rank-10 cooldown, 8.2 s.
+- **Dagger Volley.** Daggers in a fan ahead (0.6 rad either side), 4.5 to 5.5 units long, 140% to 220% on each monster in it, 200 ms in. The Rogue stands still for the 0.45 s throw (`castRoots`, as Triple Shot), and the daggers fly from where it began (`Cast.spot`) even if a knock moves the Rogue, so the fan drawn is the fan that hits. 8.2 s.
+- **Balance, pinned by `shared/plainsRogueUpgrades.test.ts`.** `sustainedDps` now counts each skill's own critical chance. Rank 1 of each beats its parent at rank 10 in one cast and over a fight. Maxed, Triple Stab lifts the Rogue 16.3% (2.083 to 2.424) and Backstab 13.7% (2.368), both within 3 points of 15%; Blade Storm gains 6.9% and Dagger Volley 5.5% on one monster and more on a pack. The order holds: the Rogue stays first, and until the Warrior's PR a maxed Archer (1.817) passes today's Warrior (1.704), as PR 3 accepted. Shadow Step isn't counted (it has no damage of its own): a Rogue who casts it every 2 s and stabs inside the window would gain about 39% at rank 10, more than Triple Stab. Daniel's answer (9 Dec): start it weaker, with a 1.2 s window and a 2.6 s cooldown at rank 1; rank 10 is unchanged.
+- **Older phones, a fourth round (ADR 0026).** `UPGRADE_SET` is 4. A phone on 2.17.45 (round 3) or earlier is told these six by the skill they come from, and pressing Twin Stab, Dodge or Fan of Knives there casts the upgrade taken. `primedUntil` and the smoke's `lost` aren't read by older phones; `primedUntil` isn't sent to a phone from before classes.
+- **On screen.** `RogueFx.tsx`: Blade Storm's spinning blades, Dagger Volley's fan of daggers, Smoke Bomb's cloud and the primed dagger's glow. Triple Stab draws as Twin Stab with a third stab, Backstab with Blink's vanishing trail. Icons are Ionicons (`cut-sharp`, `skull`, `contrast`, `cloud`, `sunny-sharp`, `funnel`).
+- **Check.** `plains-rogue-upgrades` (web): two seeded Rogues cast all six in The Plains 1.
 
 ## Class weapon tier spread (8 Dec 2026, `balance/weapon-tier-spread`)
 
@@ -1808,6 +1947,168 @@ Daniel, 8 Dec: "the scaling of attack doesn't match the level of the monsters, t
 | The Highlands 3 | 24 | Lv. 20 (56.5 -> 59.5) | Bull Lv. 26, 820 -> 880 HP | 19 | 19 | 17 | 9.5 / 11.9 / 14.5 / 14.6 |
 | The Highlands 3 | 27 | Lv. 20 (59.5 -> 62.5) | Hawk Lv. 23, 430 HP | 8 | 7 | 7 | 3.5 / 4.3 / 5.3 / 5.3 |
 | The Highlands 3 | 27 | Lv. 20 (59.5 -> 62.5) | Bull Lv. 26, 820 -> 880 HP | 14 | 15 | 15 | 7.2 / 8.9 / 10.8 / 10.9 |
+
+## Ultimates (8 Dec 2026, `feat/plains-ultimates`)
+
+Daniel, 8 Dec: every class gets one Ultimate as soon as it has a class, on a meter filled by fighting. Words: `docs/context/world.md` (Ultimate, Ultimate meter).
+
+- **The meter** (`Fighter.ult`, a share from 0 to 1, `shared/plainsUltimates.ts`). Each hit you land adds its damage up to the monster's remaining HP (overkill doesn't count) divided by `meterSize`: 90 s (`METER_FILL_SECONDS`) of your basic attack's damage a second, from your sword's average damage, the class's basic share, its swing time and its crits (`basicDps`). A better sword fills the same 90 s, so the meter is about time spent fighting, not gear. A party member's hits fill only their own meter. It never drains and doesn't fill while an Ultimate runs. Death ends an active Ultimate and empties it; changing class empties it (`setJob`, and Convex's `resetJob` drops `combat.ult`).
+- **Saved like cooldowns**: the leaving save carries `combat.ult` (rounded to a thousandth, `keptMeter`) only when it differs from what the join had, in the same single write as `combat.readyAt`. Convex merges it into `plainsProfiles.combat` (additive, optional) and hands it back on join; no write during play.
+- **The button** (`UltimateButton.tsx`): a 60 pt round button 6 pt above the attack button, centred on it. The meter is a ring round its face (a gold wedge growing clockwise); full, the face turns gold and a halo pulses (steady with the battery saver). While an Ultimate runs, the ring shows the time left in cyan (`meterOn`) and the icon turns white. It moves in the HUD editor like the attack button (`ultimate` in `HudSpots`, optional; a layout saved before it existed puts it above the attack button, or the nearest free cell). The default skill rings R and F moved out (R 52/142 to 80/160, F -6/152 to 20/182) to make room. Web key T. Letting go off it cancels, as on a skill slot; Gale Arrow, a hold skill, drops its aim and keeps the meter.
+- **Arcane Beam** (Mage): an 8 s beam 4.5 long and 1.2 wide straight ahead, hitting every monster along it every 250 ms (32 ticks) for 3x the Mage's basic damage a second in all (`beamShare`, 0.725 of a weapon hit a tick at rank 1 numbers), with a 150 ms stun and no knockback, so what it holds stays in it. You walk at 70% and can't attack or cast meanwhile. It turns with you: toward the locked monster, else the stick, else your facing.
+- **Gale Arrow** (Archer): hold to aim (a 2.4 wide lane over the whole flight, steered by the stick, `groundAimOf` with no lock override). Letting go on the button roots you for 0.8 s while wind gathers, then a huge arrow flies at 28 a second to the map's edge, hitting each monster in its 2.4 wide path once for 8x a basic arrow (`galeShare`), knockback 3 and a 900 ms stun.
+- **Rage** (Warrior): 12 s, a red aura. Swings 1.5x faster (`ultimateHaste`), walks 1.3x faster (`ultimatePace`), isn't stunned or knocked back, and takes 35% less damage. With Iron Wall the cuts add, capped at 70% (`damageCut`, `DAMAGE_CUT_CAP`).
+- **Shadow Veil** (Rogue): 10 s. Every monster chasing you stops and can't pick you again, even when you hit it. You're invincible (`isSafe`), walk through monsters, crit 50% of the time, and are drawn faded, to yourself and others. Moves already aimed at you do nothing.
+- **Older apps**: the hello now says `ultimates: true`; the room sends Ultimate fields, events and casts only to phones that said so (`withoutUltimates`), so an older phone sees the hits (without a skill name) and never an unknown skill. An older phone can't cast one.
+- **Tests**: `shared/plainsUltimates.test.ts` (meter fill, overkill, party, no fill during an Ultimate, death and class reset, each Ultimate's numbers, the Rage cap), `shared/plainsRoom.test.ts` (saved on leave once, back on join, filtered for older phones), `convex/plains.test.ts` (stored beside cooldowns, dropped by a class reset), `src/world/plains/hudLayout.test.ts` (the button's default spot and older layouts).
+
+## Quests pay about 30% more (8 Dec 2026, `balance/quest-rewards`)
+
+Daniel, 8 Dec: "quests should give a bit more than current overall".
+
+- **Coins**: every quest in `QUESTS` pays about 30% more, rounded, at least 1 more. All 33 together pay 433 coins (was 330, +31%). Each follow-up still pays more than the one before it. The Plains 1's three are 14 coins, under the Lv. 3 Bronze sword (20); a whole map's quests still buy about one piece of its gear, so hunting and selling spoils stays the main income for gear. Over the same kills, spoils and the odd gear drop sold to Wilfred bring 1 to 15 coins, so a quest pays 1.5 to 5 times what its kills sell for (first quests the most).
+- **EXP** (`questBarShare`): `26% + 52% / (1 + (L - 1) / 6)` of the bar at the map's middle level L (was 20% + 40%): 78% at Lv. 1, 65% at Lv. 3, 50% at Lv. 8, 39% at Lv. 19, never under 26%. Follow-ups still pay 20% more each, and every quest's EXP is now rounded to the nearest 5.
+- **At most 39 kills' worth** (`QUEST_MOST_KILLS`): a first quest pays no more than 39 of its map's average kill (`questKillExp`), so it stays under the 40 kills' worth from Daniel's 7 Dec "around 40x overall". The flat 30% took four maps past 40 (The Forest 1 44, The Forest 2 40, The Highlands 2 41, The Highlands 3 44), so these four get less than 30% more: The Forest 1 +15%, The Forest 2 +26%, The Highlands 2 +24%, The Highlands 3 +14%. All quests together pay 59,520 EXP (was 48,068, +24%).
+- **Not changed**: the class quest (`CLASS_QUEST_COINS` 25 and `classQuestExp`, half a Lv. 10 bar), and the levelling pace in `shared/plainsPace.test.ts`, which models hunting only.
+- **Older apps** show the old amounts on the Quest card; Convex pays the new ones and the claim's "+EXP" and "+coins" show what was paid.
+
+| Map (middle level) | Coins before | Coins after | EXP before | EXP after | Share of the bar after | Kills | Kill coins |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| The Plains 1 (2) | 1 / 3 / 6 | 2 / 4 / 8 | 65 / 78 / 93 | 85 / 100 / 120 | 71% / 84% / 101% | 12 / 24 / 40 | 1 / 2 / 3 |
+| The Plains 2 (4) | 1 / 4 / 8 | 2 / 5 / 10 | 123 / 147 / 177 | 160 / 190 / 230 | 61% / 72% / 87% | 12 / 30 / 50 | 1 / 2 / 4 |
+| The Plains 3 (7) | 2 / 5 / 10 | 3 / 7 / 13 | 300 / 360 / 431 | 390 / 465 / 560 | 52% / 62% / 75% | 10 / 30 / 45 | 1 / 4 / 5 |
+| The Forest 1 (10) | 7 / 8 / 10 | 9 / 10 / 13 | 767 / 920 / 1,104 | 885 / 1,060 / 1,275 | 42% / 50% / 60% | 15 / 30 / 48 | 2 / 5 / 7 |
+| The Forest 2 (13) | 8 / 10 / 12 | 10 / 13 / 16 | 997 / 1,197 / 1,436 | 1,260 / 1,515 / 1,815 | 42% / 51% / 61% | 15 / 30 / 48 | 3 / 5 / 9 |
+| The Forest 3 (16) | 10 / 12 / 13 | 13 / 16 / 17 | 1,321 / 1,586 / 1,903 | 1,720 / 2,060 / 2,475 | 41% / 49% / 59% | 15 / 30 / 48 | 3 / 6 / 10 |
+| The Beach 1 (13) | 8 / 10 / 12 | 10 / 13 / 16 | 997 / 1,197 / 1,436 | 1,295 / 1,555 / 1,865 | 43% / 52% / 62% | 15 / 30 / 48 | 3 / 6 / 10 |
+| The Beach 2 (15) | 10 / 12 / 13 | 13 / 16 / 17 | 1,201 / 1,442 / 1,730 | 1,560 / 1,875 / 2,250 | 42% / 50% / 60% | 15 / 30 / 48 | 3 / 6 / 9 |
+| The Highlands 1 (19) | 12 / 13 / 15 | 16 / 17 / 20 | 1,772 / 2,127 / 2,552 | 2,305 / 2,765 / 3,315 | 39% / 47% / 56% | 15 / 30 / 48 | 4 / 8 / 14 |
+| The Highlands 2 (22) | 13 / 15 / 17 | 17 / 20 / 22 | 2,397 / 2,877 / 3,452 | 2,965 / 3,555 / 4,270 | 36% / 43% / 51% | 15 / 30 / 48 | 4 / 8 / 14 |
+| The Highlands 3 (25) | 15 / 17 / 18 | 20 / 22 / 23 | 3,265 / 3,917 / 4,701 | 3,730 / 4,475 / 5,375 | 32% / 38% / 46% | 15 / 30 / 48 | 5 / 10 / 15 |
+
+"Kill coins" is what the quest's own kills bring on average: spoils at 2 coins each by their drop chance, plus `GEAR_DROP_CHANCE` of a gear drop near the monster's level sold at half price.
+
+## Level cap 50 and a softer level gap (8 Dec 2026, `balance/level-cap-50-gap`)
+
+The first slice of the Ruins and Mountains plan (Q3 and Q4, Daniel, 8 Dec 2026). No new maps, monsters or gear: those come with The Ruins.
+
+- **Level cap** (Q3): `MAX_LEVEL` is 50 (was 30). The EXP curve keeps its shape, "every level is harder and longer than previous but not by a crazy amount": the bar still grows 1.12 times a level from Lv. 10's 2,130 and a monster's EXP 10% a level from Lv. 10's 25. Nothing else in the code assumed 30 as the top: the EXP bar and the fighter card show "Top" at `MAX_LEVEL`, `gainExp` and `settledProgress` stop there, and quests, the death penalty and points read the level as it is. A saved Lv. 30 profile keeps its level with an empty bar and starts filling it. Phones older than this release clamp anyone above 30 to Lv. 30 with a full bar in their own HUD; the room and Convex use the real level.
+
+| Level | EXP to the next | Monster EXP at that level |
+| --- | --- | --- |
+| 30 | 20,547 | 168 |
+| 31 | 23,012 | 185 |
+| 32 | 25,774 | 204 |
+| 33 | 28,866 | 224 |
+| 34 | 32,330 | 246 |
+| 35 | 36,210 | 271 |
+| 36 | 40,555 | 298 |
+| 37 | 45,422 | 328 |
+| 38 | 50,873 | 361 |
+| 39 | 56,977 | 397 |
+| 40 | 63,815 | 436 |
+| 41 | 71,472 | 480 |
+| 42 | 80,049 | 528 |
+| 43 | 89,655 | 581 |
+| 44 | 100,414 | 639 |
+| 45 | 112,463 | 703 |
+| 46 | 125,959 | 773 |
+| 47 | 141,074 | 850 |
+| 48 | 158,003 | 935 |
+| 49 | 176,963 | 1,029 |
+| 50 | top | 1,131 |
+
+  Lv. 30 to 50 is 1,480,433 EXP (Lv. 10 to 30 is 153,473). Class points keep growing one a level, so Lv. 50 has 43; what they buy past Lv. 30 is the class progression PR's question (Q12). Points past what a class can spend (from Lv. 38, three skills at rank 10 take 30) no longer keep the skills badge lit: `jobSkillsWaiting` counts class points only while some class skill or open upgrade can still be raised, as the beginner badge already stopped once `allMaxed`.
+- **Level gap** (Q4, Daniel: "make the damage you do and take be less per level, currently it's 10% per level that is lower"): for each level a monster is above you, you deal 5% less (`dealtMultiplier`, never under 40%) and it hits you 8% harder (`takenMultiplier`). It was 10% less (never under 20%) and 15% harder. Being above a monster still gives no bonus.
+
+| Levels above you | You deal (was) | It hits you (was) |
+| --- | --- | --- |
+| 1 | 95% (90%) | 108% (115%) |
+| 2 | 90% (80%) | 116% (130%) |
+| 3 | 85% (70%) | 124% (145%) |
+| 4 | 80% (60%) | 132% (160%) |
+| 12 and more | 40% (20% from 8) | +8% a level, no cap (+15%) |
+
+  Hits to kill and damage taken a touch, before -> after, for a Warrior (a beginner below Lv. 10) with the best weapon and full armour Wilfred sells for their level, an average roll (the yardstick of `shared/plainsPace.test.ts`), after defence:
+
+| Monster | Your level | Gap | Weapon, average hit | HP | Hits to kill | Defence | Damage a touch |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Slime (Lv. 11) | 11 | 0 | Apprentice greatsword 37 | 230 -> 220 | 7 -> 6 | 11 | 21 -> 21 |
+| Slime (Lv. 11) | 10 | 1 | Apprentice greatsword 36 | 230 -> 220 | 8 -> 7 | 11 | 25 -> 23 |
+| Slime (Lv. 11) | 9 | 2 | Steel sword 28.5 | 230 -> 220 | 11 -> 9 | 11 | 30 -> 26 |
+| Slime (Lv. 11) | 8 | 3 | Iron sword 22 | 230 -> 220 | 15 -> 12 | 8 | 38 -> 31 |
+| Slime (Lv. 11) | 7 | 4 | Iron sword 21 | 230 -> 220 | 19 -> 14 | 8 | 42 -> 34 |
+| Blue slime (Lv. 14) | 13 | 1 | Apprentice greatsword 39 | 310 | 9 -> 9 | 11 | 35 -> 32 |
+| Blue slime (Lv. 14) | 12 | 2 | Apprentice greatsword 38 | 310 | 11 -> 10 | 11 | 41 -> 35 |
+| Blue slime (Lv. 14) | 11 | 3 | Apprentice greatsword 37 | 310 | 12 -> 10 | 11 | 47 -> 39 |
+| Blue slime (Lv. 14) | 10 | 4 | Apprentice greatsword 36 | 310 | 15 -> 11 | 11 | 53 -> 42 |
+| Snake (Lv. 18) | 17 | 1 | Apprentice greatsword 43 | 420 | 11 -> 11 | 16 | 37 -> 34 |
+| Snake (Lv. 18) | 16 | 2 | Apprentice greatsword 42 | 420 | 13 -> 12 | 16 | 44 -> 37 |
+| Snake (Lv. 18) | 15 | 3 | Apprentice greatsword 41 | 420 | 15 -> 13 | 16 | 51 -> 41 |
+| Snake (Lv. 18) | 14 | 4 | Apprentice greatsword 40 | 420 | 18 -> 14 | 11 | 63 -> 50 |
+| Bull (Lv. 26) | 26 | 0 | Knight greatsword 61.5 | 880 -> 970 | 15 -> 16 | 20 | 41 -> 41 |
+| Bull (Lv. 26) | 25 | 1 | Knight greatsword 60.5 | 880 -> 970 | 17 -> 17 | 20 | 50 -> 46 |
+| Bull (Lv. 26) | 24 | 2 | Knight greatsword 59.5 | 880 -> 970 | 19 -> 19 | 20 | 59 -> 51 |
+| Bull (Lv. 26) | 23 | 3 | Knight greatsword 58.5 | 880 -> 970 | 22 -> 20 | 20 | 68 -> 56 |
+| Bull (Lv. 26) | 22 | 4 | Knight greatsword 57.5 | 880 -> 970 | 26 -> 22 | 20 | 78 -> 61 |
+
+- **Keeping the pace rule** (`shared/plainsPace.test.ts`, unchanged: no level quicker than the one before but Lv. 20, Lv. 20 5% to 15% quicker than Lv. 19, Lv. 2 to 10 each 10% to 30% longer, from Lv. 11 at most 13% longer). The softer gap makes the first level on each new map cheaper, because the harder monster there is above you. With today's monsters it broke the rule four times: Lv. 10 took 30.01% longer than Lv. 9 (Lv. 9 got quicker on The Forest 1's slime), Lv. 12 was 0.4% quicker than Lv. 11, Lv. 15 1.3% quicker than Lv. 14, and Lv. 24 4.2% quicker than Lv. 23 (#855's measurement). Monster HP, searched in steps of 5 to 10 against the same model, fixes all four; EXP is untouched, so every monster still pays `monsterExp` of its level:
+  - **Mushroom** (The Forest 1, Lv. 9): 160 -> **180** HP. Lv. 10 is now 22% longer than Lv. 9.
+  - **Slime** (The Forest 1, Lv. 11): 230 -> **220** HP. With the mushroom, Lv. 12 is 3.6% longer than Lv. 11.
+  - **Monkey** (The Forest 3, Lv. 16): 350 -> **370** HP. Lv. 15 is 3.6% longer than Lv. 14 (still under the lobster's 385, as the Beach test wants).
+  - **Bull** (The Highlands 3, Lv. 26): 880 -> **970** HP. Lv. 24 is 0.4% longer than Lv. 23, as #855 left it.
+  - Tried first: the horned mushroom (The Forest 2) at 275 to 280 fixes Lv. 12 too, but it is in the knockback test's three kinds, and a Warrior's hits stop holding it still (your knockback scales with the share of its HP a hit takes), so the fix sits on The Forest 1 instead. The blue slime at 350 fixes it as well but breaks the order the Beach test pins (it must stay under the pig's 325).
+
+  Minutes a level on the yardstick, main -> this PR (unchanged levels left out): Lv. 6 6.5 -> 6.0, Lv. 10 14.1 -> 13.6, Lv. 11 15.2 -> 14.6, Lv. 12 15.6 -> 15.2, Lv. 15 19.4 -> 18.5, Lv. 16 19.7 -> 19.2, Lv. 18 23.7 -> 21.9, Lv. 19 24.0 -> 22.9, Lv. 21 22.2 -> 21.7, Lv. 22 24.3 -> 23.7, Lv. 26 28.8 -> 29.6, Lv. 27 32.3 -> 33.1, Lv. 28 35.2 -> 37.1, Lv. 29 39.4 -> 41.6. Lv. 1 to 10 is 52.1 minutes (52.5), Lv. 10 to 30 7.85 hours (7.87), Lv. 20 6% quicker than Lv. 19 (10%).
+- **Tests**: the pace test still covers Lv. 1 to 29 (`PACED_UNTIL`, the levels today's maps are built for); levels past 30 have no map yet, so The Ruins PR moves it up with its maps. The armour test pins Runed at Lv. 30 instead of the cap. `shared/plains.test.ts` pins the Lv. 30 to 49 bars, monster EXP to Lv. 50 and the new gap rates.
+## Quest coins down, quest EXP +20%, spoils by region (8 Dec 2026, `balance/quest-coins-spoils`)
+
+Daniel, 8 Dec, after #858: "for quests paying more, make the coins stay the same or even give less than current, around 30%? For exp, instead of 30% just do around 20% more than before. Also spoils should give 1 coin for mobs in plains and forest, and 2 for highlands and ruins in the future".
+
+- **Quest coins**: about 30% less than before #858, rounded, at least 1. All 33 quests pay 233 coins (330 before #858, 433 with it). Each follow-up still pays more than the one before it.
+- **Quest EXP** (`questBarShare`): `24% + 48% / (1 + (L - 1) / 6)` (20% more than the 20% + 40% before #858): 72% at Lv. 1, 60% at Lv. 3, 46% at Lv. 8, 36% at Lv. 19, never under 24%. #858's 39 kills' worth cap (`QUEST_MOST_KILLS`) and the round to 5 stay. The cap holds The Forest 1 (885, +15%) and The Highlands 3 (3,730, +14%) where #858 had them; every other quest is +18% to +23% on before #858 (the round to 5 moves the small Plains 1 numbers most). All quests pay 56,855 EXP (48,068 before #858, 59,520 with it).
+- **Spoils** (`spoilPrice`): Wilfred pays by the region of the map the spoil's monster lives in (`SPOIL_PRICE`): 1 coin for The Plains, The Forest and The Beach (was 2), 2 for The Highlands (unchanged), and 2 for The Ruins and The Mountains when their maps come (a map id starting `ruins` or `mountains`). `SPOILS` no longer carries a price; Convex's `sellSpoils` and Wilfred's shop both read `spoilPrice`. Gear sells for half its price as before (`sellPrice`).
+- **Class quest**: 25 coins, unchanged. It is a one-off for beating the Giant Snail, and next to The Forest 1's three quests (18 coins now) and the 80-coin class weapon it isn't out of line.
+- **Older apps** show the old quest amounts and 2 coins a spoil in Wilfred's shop; Convex pays the new ones and the sale and claim show what was paid.
+
+| Map (middle level) | Coins before #858 | Coins with #858 | Coins now | EXP before #858 | EXP with #858 | EXP now | Share of the bar now | Kill coins now |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| The Plains 1 (2) | 1 / 3 / 6 | 2 / 4 / 8 | 1 / 2 / 4 | 65 / 78 / 93 | 85 / 100 / 120 | 80 / 95 / 110 | 67% / 80% / 92% | 1 / 1 / 2 |
+| The Plains 2 (4) | 1 / 4 / 8 | 2 / 5 / 10 | 1 / 3 / 6 | 123 / 147 / 177 | 160 / 190 / 230 | 145 / 175 / 210 | 55% / 67% / 80% | 1 / 2 / 4 |
+| The Plains 3 (7) | 2 / 5 / 10 | 3 / 7 / 13 | 1 / 4 / 7 | 300 / 360 / 431 | 390 / 465 / 560 | 360 / 430 / 520 | 48% / 57% / 69% | 1 / 3 / 5 |
+| The Forest 1 (10) | 7 / 8 / 10 | 9 / 10 / 13 | 5 / 6 / 7 | 767 / 920 / 1,104 | 885 / 1,060 / 1,275 | 885 / 1,060 / 1,275 | 42% / 50% / 60% | 2 / 4 / 6 |
+| The Forest 2 (13) | 8 / 10 / 12 | 10 / 13 / 16 | 6 / 7 / 8 | 997 / 1,197 / 1,436 | 1,260 / 1,515 / 1,815 | 1,195 / 1,435 / 1,725 | 40% / 48% / 58% | 2 / 5 / 8 |
+| The Forest 3 (16) | 10 / 12 / 13 | 13 / 16 / 17 | 7 / 8 / 9 | 1,321 / 1,586 / 1,903 | 1,720 / 2,060 / 2,475 | 1,585 / 1,905 / 2,285 | 38% / 45% / 54% | 3 / 6 / 9 |
+| The Beach 1 (13) | 8 / 10 / 12 | 10 / 13 / 16 | 6 / 7 / 8 | 997 / 1,197 / 1,436 | 1,295 / 1,555 / 1,865 | 1,195 / 1,435 / 1,725 | 40% / 48% / 58% | 3 / 5 / 9 |
+| The Beach 2 (15) | 10 / 12 / 13 | 13 / 16 / 17 | 7 / 8 / 9 | 1,201 / 1,442 / 1,730 | 1,560 / 1,875 / 2,250 | 1,440 / 1,730 / 2,075 | 38% / 46% / 55% | 3 / 5 / 8 |
+| The Highlands 1 (19) | 12 / 13 / 15 | 16 / 17 / 20 | 8 / 9 / 11 | 1,772 / 2,127 / 2,552 | 2,305 / 2,765 / 3,315 | 2,125 / 2,550 / 3,060 | 36% / 43% / 52% | 4 / 9 / 14 |
+| The Highlands 2 (22) | 13 / 15 / 17 | 17 / 20 / 22 | 9 / 11 / 12 | 2,397 / 2,877 / 3,452 | 2,965 / 3,555 / 4,270 | 2,875 / 3,450 / 4,140 | 35% / 42% / 50% | 4 / 9 / 14 |
+| The Highlands 3 (25) | 15 / 17 / 18 | 20 / 22 / 23 | 11 / 12 / 13 | 3,265 / 3,917 / 4,701 | 3,730 / 4,475 / 5,375 | 3,730 / 4,475 / 5,375 | 32% / 38% / 46% | 5 / 10 / 15 |
+
+"Kill coins now" is what the quest's own kills bring on average at the new spoil prices: spoils by their drop chance, plus `GEAR_DROP_CHANCE` of a gear drop near the monster's level sold at half price. A quest's coins are now 0.8 to 2.8 times what its own kills sell for: first quests the most, a third quest about level with its kills.
+
+## Faster levelling: smaller EXP bars (9 Dec 2026, `balance/faster-levelling`)
+
+Daniel, 9 Dec: "make it a bit easier to lvl overall so that 30-50 isn't 25 hrs but around 15 hrs, so 1-30 becomes even easier", then: Lv. 1 to 30 about 20% faster than before, Lv. 30 to 50 about 15 hours, keeping "no level quicker than the one before"; and "keep today's quest exp numbers".
+
+- **The bar** (`expToNext`): `LEVEL_10_BAR` 2,130 to 2,130 x `BAR_CUT` (0.8) = 1,704, so every bar up to Lv. 30 is 0.8 of what it was, in the same shape (1.29 a level and 1.71 into a new map below Lv. 10, 1.12 a level from Lv. 10). From Lv. 30 the bar grows 1.09 a level (`TOP_GROWTH`) instead of 1.12, so Lv. 30 to 50 takes 15 hours. Bars: 74 at Lv. 1, 1,704 at Lv. 10, 5,292 at Lv. 20, 16,437 at Lv. 30, 38,913 at Lv. 40, 84,515 at Lv. 49. Lv. 1 to 10 totals 3,969 (was 4,963), Lv. 10 to 30 122,775 (was 153,473), Lv. 30 to 50 840,935 (was 1,480,433).
+- **The pace rule holds**: up to Lv. 30 every level's time is 0.8 of before, so the pace test's growth bounds pass unchanged; only its time targets moved. From Lv. 31 each level's time grows 1.09 / 1.12 (0.973) times what it did. On the planned Ruins and Mountains numbers each level there took at least 4.1% longer than the one before, so it still takes at least 1.3% longer (the Lv. 30 and 40 weapon levels aside, 5% and 9% quicker than the level before).
+- **Monster EXP and HP** unchanged, so the Ruins and Mountains plan's monster numbers stay as they are.
+- **Quest EXP unchanged** (Daniel, 9 Dec: "keep today's quest exp numbers"): `questExp` and `classQuestExp` read `questBar`, the bar before the cut (the unrounded bar / `BAR_CUT`, rounded), so every quest pays exactly what it did: The Plains 1 80 / 95 / 110, The Forest 1 885 / 1,060 / 1,275, The Highlands 3 3,730 / 4,475 / 5,375, the class quest 1,065. A quest is now 1.25 times the share of a level it was. No quest sits at Lv. 30 or above yet; a Ruins 3 or Mountains quest will get the tapered bar / 0.8, not the old 1.12 curve.
+- **Saved progress**: Convex reads every profile through `settledProgress`, so EXP saved under the old bars past the new one carries into the next level with the rest, on the next read, join and save; nobody goes down. A row last saved under the 8 Dec bars goes up one level at most (its EXP is below the old bar, which is under the new bar plus the next). A row last saved before the 4 Dec curve (80 x 1.44^(L - 1)) at Lv. 13 or 14 can go up two or three (6,359 at Lv. 13 is Lv. 15 with 1,284); the test walks every level to 14 and checks every point of EXP is kept. At Lv. 49, EXP past the new bar takes you to Lv. 50, where EXP is 0 as always.
+- **Older apps** draw the EXP bar against the old, bigger bar until they update (the bar looks less full); levels and EXP come from Convex and the room.
+
+Hunting hours on the pace test's yardstick (`shared/plainsPace.test.ts`), with The Ruins and The Mountains as planned in `docs/plains/plans/next-work-guide.md` from Lv. 23:
+
+| Levels | Before | Now |
+| --- | --- | --- |
+| 1 to 10 | 0.87 (52 min) | 0.69 (42 min) |
+| 10 to 20 | 3.0 | 2.4 |
+| 20 to 30 | 4.9 | 3.9 |
+| 30 to 40 | 8.8 | 6.1 |
+| 40 to 50 | 16.6 | 8.8 |
+| 1 to 30 | 8.8 | 7.0 (-20%) |
+| 30 to 50 | 25.4 | 15.0 |
 
 ## Next agent: start here
 

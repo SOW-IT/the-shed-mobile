@@ -1,5 +1,5 @@
 import { hitAtMs, MAX_LEAD_MS, type FieldEvent } from "../../../shared/plains";
-import { isJobSkillId, jobSkillRow, type CastSkill } from "../../../shared/plainsJobs";
+import { isJobSkillId, jobSkillRow, loosesOnce, type CastSkill } from "../../../shared/plainsJobs";
 import type { SeenFighter } from "../../../shared/plainsRoom";
 import { shotOf } from "./fieldEffects";
 
@@ -48,9 +48,11 @@ export const timeShots = (events: readonly FieldEvent[], shooters: readonly Shoo
     const skill = skillOf(event);
     const castAt = skill !== undefined && shooter?.cast?.skill === skill ? shooter.cast.at : null;
     const was = volleys.get(by);
-    const nth = castAt === null ? 0 : was && was.castAt === castAt ? was.n + 1 : 0;
+    // A Piercing Arrow's or a Scatter Shot's hits all left the bow at once: each is that cast's first loose.
+    const nth = castAt === null || (skill !== undefined && loosesOnce(skill)) ? 0 : was && was.castAt === castAt ? was.n + 1 : 0;
     if (castAt !== null) volleys.set(by, { castAt, n: nth });
-    const happened = event.kind === "hit" ? event.at : stamp;
+    // A shot that says when it was loosed (Piercing Arrow, Scatter Shot's spare arrows) is timed from then, as its hits are (CodeRabbit on #864).
+    const happened = event.kind === "hit" ? event.at : event.kind === "shot" && event.at !== undefined ? event.at : stamp;
     const wait = by === me ? ownWait(skill, myCast, nth, arrived) : Math.max(0, Math.round(looseAt(plannedLoose(skill, shooter, nth), happened) + behind - arrived));
     timed.set(event, { wait, nth });
   }

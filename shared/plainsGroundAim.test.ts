@@ -1,10 +1,14 @@
 import { describe, expect, test } from "vitest";
 import { JOB_BASICS } from "./plainsJobs";
-import { GROUND_AIM_DEAD_ZONE, GROUND_AIM_NEAR, groundAimOf, groundAimSpot, isGroundAimed, stickGroundAim, tiltDistance, withinReach } from "./plainsGroundAim";
+import { GROUND_AIM_DEAD_ZONE, GROUND_AIM_NEAR, aimsCircle, groundAimOf, groundAimSpot, isGroundAimed, stickGroundAim, tiltDistance, withinReach } from "./plainsGroundAim";
 
 const REACH = 6.5;
 
 describe("stick-aimed ground targets", () => {
+  test("Arrow Rain and Sanctuary draw a circle where they are aimed; Gale Arrow is ground-aimed but draws its own line", () => {
+    expect((["arrowrain", "sanctuary", "galearrow", "blink"] as const).map((skill) => [isGroundAimed(skill), aimsCircle(skill)])).toEqual([[true, true], [true, true], [true, false], [false, false]]);
+  });
+
   test("a slight tilt lands about 1 unit out, full tilt at full reach, and the distance grows with the tilt in between", () => {
     expect(tiltDistance(GROUND_AIM_DEAD_ZONE, REACH)).toBeCloseTo(GROUND_AIM_NEAR, 5);
     expect(tiltDistance(1, REACH)).toBeCloseTo(REACH, 5);
@@ -59,7 +63,7 @@ describe("stick-aimed ground targets", () => {
   });
 
   test("Arrow Rain is the one ground-aimed skill: the Archer's reach, and the lock wins", () => {
-    expect(groundAimOf("arrowrain", 1)).toEqual({ reach: JOB_BASICS.archer.reach, lockWins: true });
+    expect(groundAimOf("arrowrain", 1)).toEqual({ reach: JOB_BASICS.archer.reach, lockWins: true, bearingOnly: false, rest: "ahead" });
     expect(isGroundAimed("arrowrain")).toBe(true);
     for (const skill of ["doubleshot", "rollshot", "cleave", "groupheal", "pierce", "dash"] as const) {
       expect(isGroundAimed(skill)).toBe(false);

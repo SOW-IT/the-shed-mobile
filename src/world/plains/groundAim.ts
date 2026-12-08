@@ -1,5 +1,5 @@
 import { aimedGroundSpot, aimHeading, spawning } from "../../../shared/plains";
-import { GROUND_AIM_DEAD_ZONE, groundAimOf, stickGroundAim, type GroundAimSource } from "../../../shared/plainsGroundAim";
+import { bearingAim, GROUND_AIM_DEAD_ZONE, groundAimOf, stickGroundAim, type GroundAimSource } from "../../../shared/plainsGroundAim";
 import type { CastSkill } from "../../../shared/plainsJobs";
 
 type Spot = { x: number; z: number };
@@ -42,7 +42,12 @@ export const groundAim = (skill: CastSkill, level: number, stick: Spot | null, m
   const aim = groundAimOf(skill, level);
   if (!aim) return null;
   const landsOn = aim.lockWins && locked && !spawning({ now }, locked) ? locked : undefined;
-  const aimed = stickGroundAim(stick, me.heading, aim.reach);
+  const aimed = stickGroundAim(stick, me.heading, aim.reach, aim.rest);
+  if (aim.bearingOnly) {
+    const along = bearingAim(aimed.offset, me.heading, aim.reach);
+    const offset = { x: thousandths(along.x), z: thousandths(along.z) };
+    return { spot: { x: me.x + offset.x, z: me.z + offset.z }, offset, heading: aimHeading(offset, me.heading), source: aimed.source };
+  }
   const landed = aimedGroundSpot(me, aimed.offset, landsOn, aim.reach);
   const offset = { x: thousandths(landed.x - me.x), z: thousandths(landed.z - me.z) };
   return { spot: aimedGroundSpot(me, offset, undefined, aim.reach), offset, heading: aimHeading(offset, me.heading), source: landsOn ? "lock" : aimed.source };

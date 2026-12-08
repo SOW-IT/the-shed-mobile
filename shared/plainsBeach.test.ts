@@ -23,7 +23,7 @@ import {
   QUESTS,
   recommendedLabel,
   SCUTTLE_MS,
-  SPOILS,
+  spoilPrice,
   STEP_MS,
   tooLowFor,
   type Monster,
@@ -218,16 +218,16 @@ describe("The Beach 1 and 2, a side road off The Forest 1 (Daniel, 7 Dec: the be
       }
       for (const id of ids) expect(new Set(questTargets(id).map(([kind]) => kind))).toEqual(new Set(PLAINS[map].monsters));
     }
-    expect(questsOn("beach1").map((id) => QUESTS[id].coins)).toEqual([8, 10, 12]);
-    expect(questsOn("beach2").map((id) => QUESTS[id].coins)).toEqual([10, 12, 13]);
+    expect(questsOn("beach1").map((id) => QUESTS[id].coins)).toEqual([6, 7, 8]);
+    expect(questsOn("beach2").map((id) => QUESTS[id].coins)).toEqual([7, 8, 9]);
     expect(questGoal("pinch-and-oink")).toBe("Beat 10 crabs and 5 pigs in The Beach 1");
     expect(questGoal("shore-thing")).toBe("Beat 32 ribboned pigs and 16 lobsters in The Beach 2");
   });
 
-  test("four new 2-coin spoils, and Convex keeps a beach's own kills only", () => {
+  test("four new 1-coin spoils, and Convex keeps a beach's own kills only", () => {
     for (const id of ["crab-claw", "truffle", "pink-ribbon", "lobster-tail"]) {
       expect(isSpoilId(id)).toBe(true);
-      if (isSpoilId(id)) expect(SPOILS[id].price).toBe(2);
+      if (isSpoilId(id)) expect(spoilPrice(id)).toBe(1);
     }
     expect(BEACH.map((kind) => MONSTERS[kind].spoil.id)).toEqual(["crab-claw", "truffle", "pink-ribbon", "lobster-tail"]);
     const saved = { level: 13, exp: 0, credit: 30, creditAt: START, batch: 0 };

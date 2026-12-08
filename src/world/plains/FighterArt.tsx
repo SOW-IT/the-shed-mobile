@@ -1,7 +1,7 @@
 import { memo, useMemo, useState } from "react";
 import { Platform, StyleSheet, Text, View } from "react-native";
 import { castLasts, chargeNeeds, HIT_AT_MS, PIERCE_CHARGE_MS, PIERCE_MS, SWING_MS } from "@shared/plains";
-import { cleaveArea, healCircle, isJobSkillId, jobDistance, jobSkillRow, type CastSkill } from "@shared/plainsJobs";
+import { cleaveArea, healCircle, isJobSkillId, isLungeStab, jobDistance, jobSkillRow, type CastSkill } from "@shared/plainsJobs";
 import { gearSeen } from "@shared/plainsGear";
 import type { SeenFighter } from "@shared/plainsRoom";
 import type { Look } from "@shared/world";
@@ -13,10 +13,13 @@ import { lungeAimLength, pierceAimLength, thrustPose } from "./thrust";
 import { BLINK_MS } from "./artClock";
 import { gearedLook, weaponLook, type WeaponLook } from "./gearLook";
 import { Bow, CleaveCharge, HealCharge, IronWallGlow, RushAura, StompDust, Weapon } from "./ClassFx";
+import { ShieldBubble } from "./MageFx";
+import { PrimedGlow } from "./RogueFx";
 import { AT_REST, bowPose, mixPose, motionOf, stompDrop, stompSquash, type BowDraw, type Pose } from "./classPoses";
 import { HpBar, LABEL_TO_HP_BAR } from "./HpBar";
 import { fighterHpShare } from "./overheadHp";
 import { ChargeGlow, PierceAim, PortalAura, PortalRing } from "./SkillFx";
+import { RageAura, VEIL_FADE, VeilSmoke } from "./UltimateFx";
 
 const FALL_MS = 700;
 const HERE = { x: 0, z: 0 };
@@ -41,6 +44,10 @@ export const sameFighterArt = (a: FighterArtProps, b: FighterArtProps) =>
   a.fighter.charged === b.fighter.charged &&
   a.fighter.chargedRank === b.fighter.chargedRank &&
   a.fighter.wallUntil === b.fighter.wallUntil &&
+  a.fighter.shieldUntil === b.fighter.shieldUntil &&
+  a.fighter.primedUntil === b.fighter.primedUntil &&
+  a.fighter.ultimate?.skill === b.fighter.ultimate?.skill &&
+  a.fighter.ultimate?.until === b.fighter.ultimate?.until &&
   a.rank === b.rank &&
   a.aim === b.aim &&
   a.bare === b.bare &&
@@ -95,6 +102,9 @@ export const FighterArt = memo(function FighterArt({ cam, fighter, look: plainLo
   const chargeFull = isJobSkillId(charged) ? (jobSkillRow(charged).fullMs ?? PIERCE_CHARGE_MS) : PIERCE_CHARGE_MS;
   const heldFor = charging === null ? 0 : now - charging;
   const walled = fighter.wallUntil !== undefined && now < fighter.wallUntil && !fighter.dead;
+  const shielded = fighter.shieldUntil !== undefined && now < fighter.shieldUntil && !fighter.dead ? fighter.shieldUntil - now : null;
+  const primed = fighter.primedUntil !== undefined && now < fighter.primedUntil && !fighter.dead ? fighter.primedUntil - now : null;
+  const ultimate = fighter.ultimate && now < fighter.ultimate.until && !fighter.dead ? fighter.ultimate.skill : null;
   const portal = fighter.portalSince !== null && !fighter.dead ? fighter.portalSince : null;
   const previewHeading = aim ?? fighter.heading;
   const roll = motion?.kind === "bow" ? (motion.roll ?? null) : null;
@@ -105,14 +115,17 @@ export const FighterArt = memo(function FighterArt({ cam, fighter, look: plainLo
   const hpLeft = !bare && name ? fighterHpShare(fighter) : null;
   const rush = !fighter.dead && fighter.cast?.skill === "rush" && now < fighter.cast.at + castLasts("rush") ? (now - fighter.cast.at) / castLasts("rush") : null;
   return (
-    <View pointerEvents="none" style={[styles.origin, { opacity: (hurt ? 0.6 : 1) * (1 - fall * 0.6), transformOrigin: "0px 0px", transform: [{ rotate: `${fall * 90 * side}deg` }] }]}>
+    <View pointerEvents="none" style={[styles.origin, { opacity: (hurt ? 0.6 : 1) * (1 - fall * 0.6) * (ultimate === "shadowveil" ? VEIL_FADE : 1), transformOrigin: "0px 0px", transform: [{ rotate: `${fall * 90 * side}deg` }] }]}>
       {portal !== null ? <PortalAura cam={cam} since={portal} now={now} /> : null}
       {charging !== null && charged === "groupheal" ? <HealCharge cam={cam} at={HERE} radius={healCircle(rank, heldFor).radius} full={heldFor >= chargeFull} now={now} /> : null}
       {charging !== null && charged === "cleave" ? <CleaveCharge cam={cam} at={HERE} heading={previewHeading} reach={cleaveArea(rank, heldFor).reach} /> : null}
       {charging !== null ? <ChargeGlow cam={cam} at={HERE} since={charging} now={now} fullMs={chargeFull} /> : null}
       {!name && charging !== null && charged === "pierce" ? <PierceAim cam={cam} at={HERE} heading={previewHeading} since={charging} now={now} length={pierceAimLength(heldFor)} /> : null}
-      {!name && charging !== null && charged === "twinstab" ? <PierceAim cam={cam} at={HERE} heading={previewHeading} since={charging} now={now} fullMs={chargeFull} length={lungeAimLength(heldFor, chargeNeeds("twinstab"), jobDistance("twinstab", rank), jobDistance("twinstab", rank))} /> : null}
+      {!name && charging !== null && isLungeStab(charged) ? <PierceAim cam={cam} at={HERE} heading={previewHeading} since={charging} now={now} fullMs={chargeFull} length={lungeAimLength(heldFor, chargeNeeds(charged), jobDistance(charged, rank), jobDistance(charged, rank))} /> : null}
       {walled ? <IronWallGlow cam={cam} at={HERE} now={now} /> : null}
+      {shielded !== null ? <ShieldBubble cam={cam} at={HERE} now={now} left={shielded} /> : null}
+      {ultimate === "rage" ? <RageAura cam={cam} now={now} behind /> : null}
+      {ultimate === "shadowveil" ? <VeilSmoke cam={cam} now={now} age={now - (fighter.ultimate?.at ?? now)} /> : null}
       {rush !== null ? <RushAura cam={cam} share={rush} now={now} side={side} /> : null}
       {stomp ? <StompDust cam={cam} at={HERE} age={stomp.age - stomp.hitMs} front={false} /> : null}
       <View pointerEvents="none" style={[styles.origin, { transform: [{ translateX: lunge }, { translateY: drop }] }]}>
@@ -120,6 +133,7 @@ export const FighterArt = memo(function FighterArt({ cam, fighter, look: plainLo
           {towardCamera ? null : sword}
           {doing !== null && SPLIT_HOLD ? <HoldAvatar figure={figure} pose={pose} look={look} stride={stride} doing={doing} capColour={capColour} /> : <Avatar figure={figure} pose={pose} look={look} t={0} seed={1} stride={stride} doing={doing} capColour={capColour} />}
           {towardCamera ? sword : null}
+          {primed !== null ? <PrimedGlow cam={cam} hand={hand} now={now} left={primed} /> : null}
         </View>
         {!bare && name ? (
           <View style={[styles.fighterTag, { left: figure.foot.x - 60, top: figure.foot.y - 1.9 * cam.k }]} testID={mate ? "plains-mate-tag" : "plains-fighter-tag"}>
@@ -133,6 +147,7 @@ export const FighterArt = memo(function FighterArt({ cam, fighter, look: plainLo
         ) : null}
       </View>
       {stomp ? <StompDust cam={cam} at={HERE} age={stomp.age - stomp.hitMs} front /> : null}
+      {ultimate === "rage" ? <RageAura cam={cam} now={now} behind={false} /> : null}
       {portal !== null ? <PortalRing cam={cam} since={portal} now={now} /> : null}
       {swoosh && pivot && anchor ? <Swoosh cam={cam} hand={pivot} from={swoosh.from} to={swoosh.to} fade={swoosh.fade} big={swinging?.big ?? false} /> : null}
     </View>
