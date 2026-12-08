@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { CAST_WAIT_MS, castWaitMs } from "../../../shared/plains";
-import { freshAsks, offButton, pausedAsks, touchAsk, type SkillAsk } from "./skillQueue";
+import { freshAsks, offButton, pausedAsks, touchAsk, withOff, type SkillAsk } from "./skillQueue";
 
 describe("queued skill presses", () => {
   test("a press older than the 0.4 s wait is dropped whatever else is going on, and releases stay", () => {
@@ -57,5 +57,20 @@ describe("letting go of a skill slot", () => {
     expect(offButton({ x: -1, y: 27 }, 54)).toBe(true);
     expect(offButton({ x: 27, y: 55 }, 54)).toBe(true);
     expect(offButton({ x: 60, y: -3 }, 54)).toBe(true);
+  });
+});
+
+describe("red slots per control", () => {
+  test("one control going off leaves another's red alone", () => {
+    const skillOff = withOff(new Set(), "ring0", true);
+    const both = withOff(skillOff, "attack", true);
+    expect([...both].sort()).toEqual(["attack", "ring0"]);
+    expect([...withOff(both, "attack", false)]).toEqual(["ring0"]);
+  });
+
+  test("no change keeps the same set", () => {
+    const keys = withOff(new Set(), "ring0", true);
+    expect(withOff(keys, "ring0", true)).toBe(keys);
+    expect(withOff(keys, "attack", false)).toBe(keys);
   });
 });

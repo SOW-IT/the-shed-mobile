@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { combatOf, cooldownsMoved, COOLDOWN_KEEP_MS, runningCooldowns } from "./plainsCombat";
+import { combatOf, cooldownsMoved, COOLDOWN_KEEP_MS, laterCooldowns, runningCooldowns } from "./plainsCombat";
 
 describe("saved cooldowns", () => {
   test("only skills still cooling are kept, and none further off than the keep limit", () => {
@@ -16,5 +16,16 @@ describe("saved cooldowns", () => {
     expect(cooldownsMoved({ dash: 5 }, { dash: 5, heavy: 9 })).toBe(false);
     expect(cooldownsMoved({ dash: 6 }, { dash: 5 })).toBe(true);
     expect(cooldownsMoved({ heavy: 6 }, {})).toBe(true);
+  });
+});
+
+describe("merging cooldowns", () => {
+  test("each skill keeps its later time", () => {
+    expect(laterCooldowns({ blink: 17_000, dodge: 5_000 }, { blink: 13_000, groupheal: 9_000 })).toEqual({ blink: 17_000, dodge: 5_000, groupheal: 9_000 });
+  });
+
+  test("nothing to merge is empty", () => {
+    expect(laterCooldowns()).toEqual({});
+    expect(laterCooldowns({}, {})).toEqual({});
   });
 });

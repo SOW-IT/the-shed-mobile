@@ -66,7 +66,7 @@ import { SKILL_ICONS } from "./skillIcons";
 import { COOLING_ICON_OPACITY, cooldownLeft } from "./skillReady";
 import { ReadyBorder, ReadyHalo, ReadyIcon, useReadyFlash } from "./ReadyFlash";
 import { touchOf, unturnedTouches } from "./touches";
-import { offButton, touchAsk } from "./skillQueue";
+import { offButton, touchAsk, withOff } from "./skillQueue";
 
 const PORTAL_ART = require("../../../assets/images/plains/portal.png") as ImageSourcePropType;
 
@@ -176,7 +176,8 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
   const [questsOpen, setQuestsOpen] = useState<PlainsMap | null>(null);
   const [fighterOpen, setFighterOpen] = useState<string | null>(null);
   const [skillHeld, setSkillHeld] = useState<string | null>(null);
-  const [offKey, setOffKey] = useState<string | null>(null);
+  const [offKeys, setOffKeys] = useState<ReadonlySet<string>>(() => new Set());
+  const markOff = useCallback((key: string, off: boolean) => setOffKeys((was) => withOff(was, key, off)), []);
   const progress = useQuery(api.plains.mine, {});
   const game = usePlainsRoom(map, through, autoLockSetting === "on", from, instance);
   const party: PartyShown | null | undefined = useQuery(api.plainsParty.mine, {});
@@ -515,23 +516,23 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
           const finger = event.allTouches[0];
           if (!finger) return;
           const off = offButton(finger, ATTACK_SIZE);
-          setOffKey((was) => (off ? ATTACK_KEY : was === ATTACK_KEY ? null : was));
+          markOff(ATTACK_KEY, off);
           setAttack(!off);
         })
         .onTouchesUp((event, manager) => {
           if (event.numberOfTouches === 0) {
             setAttack(false);
-            setOffKey((was) => (was === ATTACK_KEY ? null : was));
+            markOff(ATTACK_KEY, false);
             manager.end();
           }
         })
         .onTouchesCancelled((_event, manager) => {
           setAttack(false);
-          setOffKey((was) => (was === ATTACK_KEY ? null : was));
+          markOff(ATTACK_KEY, false);
           manager.fail();
         })
         .simultaneousWithExternalGesture(stage),
-    [stage, setAttack]
+    [stage, setAttack, markOff]
   );
 
   const potionTap = useMemo(
@@ -561,7 +562,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
         };
         const up = (off: boolean) => {
           setSkillHeld((was) => (was === spot.key ? null : was));
-          setOffKey((was) => (was === spot.key ? null : was));
+          markOff(spot.key, false);
           const skill = skillHere();
           if (skill) ask(skill, touchAsk(skill, "up", off));
         };
@@ -570,7 +571,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
           .onTouchesDown((_event, manager) => {
             manager.activate();
             setSkillHeld(spot.key);
-            setOffKey((was) => (was === spot.key ? null : was));
+            markOff(spot.key, false);
             const skill = skillHere();
             if (skill) ask(skill, touchAsk(skill, "down", false));
           })
@@ -578,7 +579,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
             const finger = event.allTouches[0];
             if (!finger) return;
             const off = offButton(finger, SKILL_BOX_SIZE);
-            setOffKey((was) => (off ? spot.key : was === spot.key ? null : was));
+            markOff(spot.key, off);
           })
           .onTouchesUp((event, manager) => {
             if (event.numberOfTouches > 0) return;
@@ -592,7 +593,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
           })
           .simultaneousWithExternalGesture(stage);
       }),
-    [stage, pressSkill, releaseSkill]
+    [stage, pressSkill, releaseSkill, markOff]
   );
   /* eslint-enable react-hooks/refs */
 
@@ -680,7 +681,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
             gesture={skillGestures[slot]}
             box={[styles.skillBox, { right: spots.skills[slot].right - 2, bottom: spots.skills[slot].bottom - 2 }, editingHud ? styles.hiddenWhileEditing : null]}
             held={skillHeld === spot.key}
-            off={offKey === spot.key}
+            off={offKeys.has(spot.key)}
             still={stillFlash}
             onAccessibilityTap={() => {
               if (!skill) return;
@@ -699,7 +700,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
       <GestureDetector gesture={attack}>
         <View style={[styles.attack, { right: spots.attack.right, bottom: spots.attack.bottom }, editingHud ? styles.hiddenWhileEditing : null]}>
           <View
-            style={[styles.buttonFace, styles.attackFace, offKey === ATTACK_KEY ? styles.cancelling : null]}
+            style={[styles.buttonFace, styles.attackFace, offKeys.has(ATTACK_KEY) ? styles.cancelling : null]}
             accessible
             accessibilityRole="button"
             accessibilityLabel="Attack"

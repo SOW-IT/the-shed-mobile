@@ -14,3 +14,11 @@ export const touchAsk = (skill: CastSkill, finger: "down" | "up", off: boolean):
   if (isChargeSkill(skill)) return off ? "drop" : "release";
   return off ? null : "press";
 };
+
+export const withOff = (keys: ReadonlySet<string>, key: string, off: boolean): ReadonlySet<string> => {
+  if (keys.has(key) === off) return keys;
+  const next = new Set(keys);
+  if (off) next.add(key);
+  else next.delete(key);
+  return next;
+};

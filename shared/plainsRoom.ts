@@ -60,7 +60,7 @@ import { isCastSkill, isJobSkillId, jobOf, jobSkillLevel, learnedJobSkillsOf, ty
 import { afterDrinking, isPotionId, potionsOf, type Potions } from "./plainsPotions";
 import { savedUpTo, type VisitSaved } from "./plainsVisits";
 import { learnedOf, type Learned } from "./plainsSkills";
-import { combatOf, cooldownsMoved, runningCooldowns, type ReadyAt } from "./plainsCombat";
+import { combatOf, cooldownsMoved, laterCooldowns, runningCooldowns, type ReadyAt } from "./plainsCombat";
 import { slotsFor, type Slots } from "./plainsHud";
 import { deltaOf, NO_KEYS, PROFILE_KEYS, type Delta, type FieldTexts, type SentFields } from "./plainsDelta";
 import type { Look } from "./world";
@@ -436,7 +436,7 @@ export class PlainsRoom<Conn> {
     const fighter = newFighter(userId, joined, again ?? arrivalSpot(this.map, from), now, gearSeen(joined.equipped), potions, skills, job, jobSkills);
     if (again) fighter.heading = again.heading;
     const readySaved = combatOf(joined.combat, now).readyAt ?? {};
-    const readyAt = queued.reduce((held, sent) => ({ ...held, ...runningCooldowns(sent.combat?.readyAt, now) }), readySaved);
+    const readyAt = laterCooldowns(readySaved, ...queued.map((sent) => runningCooldowns(sent.combat?.readyAt, now)));
     fighter.readyAt = { ...readyAt };
     fighter.unseen = unseenBy(appVersion);
     const partyable = saysParty || supports(appVersion, "party");

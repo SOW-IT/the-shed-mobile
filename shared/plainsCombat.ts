@@ -21,3 +21,11 @@ export const combatOf = (raw: unknown, now: number): Combat => {
 };
 
 export const cooldownsMoved = (running: ReadyAt, saved: ReadyAt) => Object.entries(running).some(([skill, at]) => saved[skill as CastSkill] !== at);
+
+export const laterCooldowns = (...maps: ReadyAt[]): ReadyAt => {
+  const later: ReadyAt = {};
+  for (const map of maps) {
+    for (const [skill, at] of Object.entries(map) as [CastSkill, number][]) later[skill] = Math.max(later[skill] ?? at, at);
+  }
+  return later;
+};

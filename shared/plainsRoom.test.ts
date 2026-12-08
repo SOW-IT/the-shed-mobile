@@ -1018,6 +1018,25 @@ describe("the map room", () => {
     expect(field().fighters.a.readyAt).toEqual({ dash: ready });
   });
 
+  test("an older unsent cooldown never shortens a later one saved from another map", async () => {
+    const down = { now: false };
+    let stored: unknown;
+    const { room, join, step, field, to } = setup({ down, joined: (id) => ({ name: `Sweep ${id}`, look: LOOK, level: 3, exp: 0, batch: 0, spoils: {}, skills: [{ id: "dash", level: 1 }], ...(stored === undefined ? {} : { combat: stored }) }) });
+    await join("a");
+    await room.message("a", JSON.stringify({ t: "skill", skill: "dash", phase: "cast", aim: { x: 1, z: 0 } }));
+    step(1);
+    const ready = field().fighters.a.readyAt.dash ?? 0;
+    down.now = true;
+    await room.message("a", JSON.stringify({ t: "leave", fled: false }));
+    await room.settled;
+    expect(room.waitingSaves).toBe(1);
+    down.now = false;
+    stored = { readyAt: { dash: ready + 4000 } };
+    await join("a2", "a");
+    expect(to("a2")[0]).toMatchObject({ t: "welcome", readyAt: { dash: ready + 4000 } });
+    expect(field().fighters.a.readyAt).toEqual({ dash: ready + 4000 });
+  });
+
   test("a dropped socket saves the running cooldowns too", async () => {
     const { room, join, step, saves } = setup({ joined: (id) => ({ name: `Sweep ${id}`, look: LOOK, level: 3, exp: 0, batch: 0, spoils: {}, skills: [{ id: "dash", level: 1 }] }) });
     await join("a");

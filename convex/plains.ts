@@ -19,7 +19,7 @@ import { profileOf } from "./plainsRest";
 import { worldLookValidator } from "./worldData";
 import { plainsHudValidator } from "./plainsHudData";
 import { plainsCombatValidator } from "./plainsCombatData";
-import { combatOf } from "../shared/plainsCombat";
+import { combatOf, laterCooldowns, runningCooldowns } from "../shared/plainsCombat";
 import { partyOfUser, partyViewValidator } from "./plainsParty";
 
 
@@ -211,7 +211,7 @@ const saveMilestone = async (ctx: MutationCtx, email: string, map: string, claim
   const keptHp = claim.hp === undefined || stale ? undefined : hpToKeep(claim.hp, maxHp(after.level, jobOf(saved.job)));
   const restingSince = keptHp === undefined ? undefined : (row?.restSince ?? (await fountainArrival(ctx, email, now)) ?? undefined);
   const kept = stale ? {} : claim.died ? { hp: undefined, restSince: undefined } : claim.hp === undefined ? {} : { hp: keptHp, restSince: restingSince };
-  const combat = claim.combat === undefined || stale ? {} : { combat: { ...(saved.combat ?? {}), readyAt: combatOf(claim.combat, now).readyAt ?? {} } };
+  const combat = claim.combat === undefined || stale ? {} : { combat: { ...(saved.combat ?? {}), readyAt: laterCooldowns(runningCooldowns(saved.combat?.readyAt, now), runningCooldowns(claim.combat.readyAt, now)) } };
   const next = {
     level: after.level,
     exp: after.exp,

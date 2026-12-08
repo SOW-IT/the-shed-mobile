@@ -211,6 +211,14 @@ describe("your progress", () => {
     expect(await t.mutation(internal.plains.admitFor, { userId, map: "plains1" })).not.toHaveProperty("combat");
   });
 
+  test("a leaving save from another room copy keeps a later cooldown already saved for another skill or the same one", async () => {
+    const { t, save } = await inThePlains();
+    const now = Date.now();
+    await save({ ...claim(1, { exp: 0, kills: 0 }), combat: { readyAt: { dash: now + 9000, heavy: now + 3000 } } });
+    await save({ ...claim(2, { exp: 0, kills: 0 }), combat: { readyAt: { dash: now + 4000, heavy: now + 6000 } } });
+    expect((await profileRow(t))?.combat).toEqual({ readyAt: { dash: now + 9000, heavy: now + 6000 } });
+  });
+
   test("joining a room names the World member, so phones can put that member's chat and reactions over the fighter", async () => {
     const { t, userId } = await inThePlains();
     const member = await t.run(async (ctx) => (await ctx.db.query("worldMembers").withIndex("by_email", (q) => q.eq("email", ANNA)).unique())?._id);
