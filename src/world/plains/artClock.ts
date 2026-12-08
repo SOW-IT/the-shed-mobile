@@ -9,7 +9,8 @@ export const artClock = (fighter: SeenFighter, now: number) => {
   const casting = fighter.cast !== null && fighter.cast !== undefined && now < fighter.cast.at + Math.max(HEAVY_MS, castLasts(fighter.cast.skill));
   const charging = fighter.charging !== null && fighter.charging !== undefined;
   const walled = fighter.wallUntil !== undefined && now < fighter.wallUntil;
+  const shielded = fighter.shieldUntil !== undefined && now < fighter.shieldUntil;
   const travelling = fighter.portalSince !== null;
-  if (fighter.dead || fighter.walking || swinging || casting || charging || walled || travelling) return now;
+  if (fighter.dead || fighter.walking || swinging || casting || charging || walled || shielded || travelling) return now;
   return now < fighter.guardUntil ? Math.floor(now / BLINK_MS) * BLINK_MS : SETTLED;
 };

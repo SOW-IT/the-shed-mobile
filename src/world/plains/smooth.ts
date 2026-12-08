@@ -91,6 +91,7 @@ export const drawnLater = (fighter: SeenFighter, by: number): SeenFighter => ({
   ...(fighter.cast ? { cast: { ...fighter.cast, at: fighter.cast.at + by } } : {}),
   ...(fighter.charging === null || fighter.charging === undefined ? {} : { charging: fighter.charging + by }),
   ...(fighter.wallUntil === undefined ? {} : { wallUntil: fighter.wallUntil + by }),
+  ...(fighter.shieldUntil === undefined ? {} : { shieldUntil: fighter.shieldUntil + by }),
 });
 
 export const sampleAt = <T extends Placed>(buffer: readonly Snapshot[], pick: (s: Snapshot) => T[], at: number): T[] => {

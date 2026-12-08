@@ -27,6 +27,14 @@ describe("the clock a fighter is drawn at", () => {
     expect(artClock(fighter(), 1000)).toBe(artClock(fighter(), 5000));
   });
 
+  // Found by the plains-mage-upgrades check: a still fighter's clock is far in the future, so the bubble was gone as soon as the cast ended.
+  test("under a Guardian Light's shield every frame is drawn, so a fighter standing still keeps the bubble until its time is up", () => {
+    const shielded = fighter({ shieldUntil: 6000 });
+    expect(artClock(shielded, 1000)).toBe(1000);
+    expect(artClock(shielded, 5999)).toBe(5999);
+    expect(artClock(shielded, 6000)).toBe(artClock(fighter(), 6000));
+  });
+
   test("walking, every frame is drawn", () => {
     expect(artClock(fighter({ walking: true }), 1016)).toBe(1016);
   });

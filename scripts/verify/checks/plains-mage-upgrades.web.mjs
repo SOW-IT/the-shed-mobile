@@ -43,10 +43,12 @@ const expect = async (page, what, ok) => {
 // Keeps what each frame drew: where the Mage stands, every zone and heal by its id, and which test ids were ever
 // in the page (a burst is gone again in under half a second).
 const traceFrames = () => {
-  window.seen = { me: null, zones: [], heals: [], ids: {} };
+  window.seen = { me: null, zones: [], heals: [], ids: {}, charging: null, now: 0 };
   window.plainsTrace = (frame) => {
     const seen = window.seen;
     seen.me = { id: frame.me.id, x: frame.me.x, z: frame.me.z };
+    seen.now = frame.now;
+    seen.charging = frame.skills.charging;
     for (const effect of frame.effects) {
       if (effect.kind === "zone" && !seen.zones.some((zone) => zone.id === effect.id)) seen.zones.push({ id: effect.id, skill: effect.skill, x: effect.x, z: effect.z, size: effect.size, from: { ...seen.me } });
       if (effect.kind === "heal" && !effect.potion && !seen.heals.some((heal) => heal.id === effect.id)) seen.heals.push({ id: effect.id, fighter: effect.fighter, amount: effect.amount });
@@ -99,6 +101,22 @@ const intoPlains = async (page) => {
   await page.waitForFunction(() => window.seen.me !== null);
   await page.waitForFunction(hpText);
 };
+/**
+ * Walks east, away from the map's west edge where the Garden's portal lets you in, and stops facing east: a blink
+ * goes the way the Mage faces and stops at the map's edge, and the map runs east from here.
+ */
+const walkEast = async (page) => {
+  const from = await page.evaluate(() => window.seen.me.x);
+  await page.keyboard.down("ArrowRight");
+  await page.waitForFunction((from) => window.seen.me.x - from > 2, from, { timeout: 8000 });
+  await page.keyboard.up("ArrowRight");
+  // Standing still: two frames in the same place.
+  await page.waitForFunction(() => {
+    const was = window.stoodAt;
+    window.stoodAt = { ...window.seen.me };
+    return was !== undefined && was.x === window.seen.me.x && was.z === window.seen.me.z;
+  }, undefined, { polling: 100 });
+};
 const backToGarden = async (page) => {
   await page.getByTestId("plains-leave").click();
   await page.getByTestId("plains-leave-garden").click();
@@ -122,6 +140,7 @@ try {
   await readTree(warper, "the Warp Mage", ["tripleclaw", "warp", "guardianlight"], ["fireball", "novastep", "sanctuary"]);
   await warper.screenshot({ path: `${OUT}/plains-mage-upgrades-1-tree-warp.png` });
   await intoPlains(warper);
+  await walkEast(warper);
   const start = await warper.evaluate(() => ({ ...window.seen.me }));
   await warper.keyboard.press(await ringKey(warper, "Warp"));
   const hole = await zoneOf(warper, "warp");
@@ -129,9 +148,9 @@ try {
   if (hole) {
     await expect(warper, `the wormhole opens where the Mage left (${gap(hole, start).toFixed(2)} units from it)`, gap(hole, start) < 0.3);
     await expect(warper, "the wormhole is drawn", drew(warper, "plains-zone-warp"));
+    await warper.screenshot({ path: `${OUT}/plains-mage-upgrades-2-warp.png` });
     const landed = await warper.waitForFunction(({ at, far }) => (Math.hypot(window.seen.me.x - at.x, window.seen.me.z - at.z) > far ? { ...window.seen.me } : null), { at: hole, far: BLINK_UNITS - 0.3 }, { timeout: 5000 }).then((me) => me.jsonValue(), () => null);
     await expect(warper, `the Mage lands ${BLINK_UNITS} units from the wormhole (got ${landed ? gap(landed, hole).toFixed(2) : "no move"})`, landed !== null && Math.abs(gap(landed, hole) - BLINK_UNITS) < 0.3);
-    await warper.screenshot({ path: `${OUT}/plains-mage-upgrades-2-warp.png` });
   }
   const before = await warper.evaluate(hpText);
   const lightWants = Math.min(LIGHT_HEAL, before.top - before.hp);
@@ -144,6 +163,8 @@ try {
   await expect(warper, `one press heals the Mage ${lightWants} HP (heals seen: ${JSON.stringify(await healsOf(warper))})`, hpAtLeast(warper, before.hp + lightWants));
   await expect(warper, `the heal's number is ${lightWants} (got ${JSON.stringify(await healsOf(warper))})`, (await healsOf(warper)).join() === `${lightWants}`);
   await warper.getByTestId("plains-shield").waitFor({ state: "attached" });
+  // The bubble by itself, once the flash has gone.
+  await warper.getByTestId("plains-zone-guardianlight").waitFor({ state: "detached" });
   await warper.screenshot({ path: `${OUT}/plains-mage-upgrades-4-shield.png` });
   const gone = await warper.getByTestId("plains-shield").waitFor({ state: "detached", timeout: SHIELD_MS + 3000 }).then(() => Date.now() - lit, () => null);
   await expect(warper, `the shield is gone about 5 s after the press (got ${gone} ms)`, gone !== null && gone >= SHIELD_MS - 500);
@@ -155,9 +176,13 @@ try {
   await readTree(nova, "the Nova Step Mage", ["fireball", "novastep", "sanctuary"], ["tripleclaw", "warp", "guardianlight"]);
   await nova.screenshot({ path: `${OUT}/plains-mage-upgrades-5-tree-nova.png` });
   await intoPlains(nova);
+  await walkEast(nova);
   const from = await nova.evaluate(() => ({ ...window.seen.me }));
   await nova.keyboard.press(await ringKey(nova, "Nova Step"));
   const burst = await zoneOf(nova, "novastep");
+  // Two frames of a burst that lasts under half a second: its start and its spread.
+  await nova.screenshot({ path: `${OUT}/plains-mage-upgrades-6-nova-step.png` });
+  await nova.screenshot({ path: `${OUT}/plains-mage-upgrades-6b-nova-step.png` });
   await expect(nova, "Nova Step bursts", burst !== null);
   if (burst) {
     await expect(nova, `the burst is ${BLINK_UNITS} units from where the Mage stood (got ${gap(burst, from).toFixed(2)})`, Math.abs(gap(burst, from) - BLINK_UNITS) < 0.3);
@@ -165,13 +190,14 @@ try {
     const stands = await nova.waitForFunction((at) => (Math.hypot(window.seen.me.x - at.x, window.seen.me.z - at.z) < 0.3 ? true : null), burst, { timeout: 5000 }).then(() => true, () => false);
     await expect(nova, "the Mage lands where the burst is", stands);
   }
-  await nova.screenshot({ path: `${OUT}/plains-mage-upgrades-6-nova-step.png` });
   const hurt = await nova.evaluate(hpText);
   await expect(nova, `the Nova Step Mage starts hurt enough for three heals (${hurt.hp} / ${hurt.top})`, hurt.top - hurt.hp >= 3 * SANCTUARY_HEAL);
   const key = await ringKey(nova, "Sanctuary");
   await nova.keyboard.down(key);
   await expect(nova, "holding Sanctuary shows where it will land", drew(nova, "plains-sanctuary-aim"));
   await nova.getByTestId("plains-sanctuary-aim").waitFor({ state: "attached" });
+  // The hold only aims, but a tap isn't a hold: it needs 0.3 s.
+  await nova.waitForFunction((ms) => window.seen.charging !== null && window.seen.now - window.seen.charging >= ms, 500);
   await nova.screenshot({ path: `${OUT}/plains-mage-upgrades-7-sanctuary-aim.png` });
   const stood = await nova.evaluate(() => ({ ...window.seen.me }));
   await nova.keyboard.up(key);
