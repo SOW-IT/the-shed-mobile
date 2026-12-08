@@ -2,6 +2,7 @@ import type Ionicons from "@expo/vector-icons/Ionicons";
 import { DASH_DISTANCE, PIERCE_DISTANCE } from "../../../shared/plains";
 import { cooldownOf, damageShare, type SkillId } from "../../../shared/plainsSkills";
 import {
+  backstabCritOf,
   cleaveArea,
   dodgeSafeMs,
   fallingStar,
@@ -24,6 +25,8 @@ import {
   rainVolley,
   safeSeconds,
   sanctuaryCircle,
+  shadowStepOf,
+  smokeMsOf,
   wormhole,
   type CastSkill,
   type Job,
@@ -31,7 +34,7 @@ import {
 } from "../../../shared/plainsJobs";
 import { BEAM, BEAM_TICKS, beamShare, GALE, galeShare, isUltimateId, RAGE, VEIL, type UltimateId } from "../../../shared/plainsUltimates";
 
-export type StatKind = "hp" | "damage" | "splash" | "behind" | "heal" | "healOthers" | "guard" | "shield" | "pin" | "lasts" | "safe" | "crit" | "reach" | "area" | "distance" | "speed" | "cooldown";
+export type StatKind = "hp" | "damage" | "splash" | "behind" | "heal" | "healOthers" | "guard" | "shield" | "pin" | "lost" | "lasts" | "safe" | "crit" | "reach" | "area" | "distance" | "speed" | "cooldown";
 
 export type Stat = { kind: StatKind; value: string };
 
@@ -47,6 +50,7 @@ export const STAT_ICONS: Record<StatKind, keyof typeof Ionicons.glyphMap> = {
   guard: "shield-half",
   shield: "shield-checkmark",
   pin: "pin",
+  lost: "eye-off",
   lasts: "hourglass",
   safe: "sparkles",
   crit: "star",
@@ -67,6 +71,7 @@ export const STAT_TAGS: Record<StatKind, string> = {
   guard: "Guard",
   shield: "Shield",
   pin: "Pinned",
+  lost: "Lost",
   lasts: "Lasts",
   safe: "Safe",
   crit: "Crit",
@@ -87,6 +92,7 @@ export const STAT_NAMES: Record<StatKind, string> = {
   guard: "less damage taken",
   shield: "shield",
   pin: "pinned for",
+  lost: "chasers lose you for",
   lasts: "lasts",
   safe: "untouchable",
   crit: "critical hits",
@@ -133,12 +139,16 @@ const jobSkillStats = (id: JobSkillId, rank: number): Stat[] => {
     return [{ kind: "heal", value: `+${light.amount}` }, { kind: "healOthers", value: `+${light.others}` }, { kind: "shield", value: `${light.shield} ${seconds(light.shieldMs)}` }, { kind: "area", value: units(light.radius) }, cooldown];
   }
   if (id === "dodge") return [{ kind: "safe", value: seconds(dodgeSafeMs(rank)) }, cooldown];
+  if (id === "shadowstep") return [{ kind: "safe", value: `${safeSeconds(id, rank)}s` }, { kind: "crit", value: `100% ×${JOBS.rogue.critMultiplier + shadowStepOf(rank).bonus}` }, { kind: "lasts", value: seconds(shadowStepOf(rank).ms) }, cooldown];
+  if (id === "smokebomb") return [{ kind: "safe", value: `${safeSeconds(id, rank)}s` }, { kind: "lost", value: seconds(smokeMsOf(rank)) }, cooldown];
+  if (id === "backstab") return [{ kind: "damage", value: percent(jobDamageShare(id, rank)) }, { kind: "crit", value: percent(backstabCritOf(rank)) }, ...reach, cooldown];
+  if (id === "bladestorm") return [{ kind: "damage", value: `3×${percent(jobDamageShare(id, rank))}` }, { kind: "area", value: units(jobRadius(id, rank)) }, cooldown];
   if (id === "ironwall") {
     const wall = ironWallOf(rank);
     return [{ kind: "guard", value: `-${percent(wall.cut)} ${seconds(wall.ms)}` }, cooldown];
   }
   if (TWO_HITS.includes(id)) return [{ kind: "damage", value: `2×${percent(jobDamageShare(id, rank))}` }, ...reach, cooldown];
-  if (id === "tripleclaw" || id === "tripleshot") return [{ kind: "damage", value: `3×${percent(jobDamageShare(id, rank))}` }, ...reach, cooldown];
+  if (id === "tripleclaw" || id === "tripleshot" || id === "triplestab") return [{ kind: "damage", value: `3×${percent(jobDamageShare(id, rank))}` }, ...reach, cooldown];
   // Those behind the first in its line, not around it (CodeRabbit on #864).
   if (id === "piercingarrow") return [{ kind: "damage", value: percent(jobDamageShare(id, rank)) }, { kind: "behind", value: percent(jobSplashShare(id, rank)) }, ...reach, cooldown];
   if (id === "pinningshot") return [{ kind: "damage", value: percent(jobDamageShare(id, rank)) }, { kind: "pin", value: `${Math.round(pinMsOf(rank) / 10) / 100}s` }, ...reach, cooldown];

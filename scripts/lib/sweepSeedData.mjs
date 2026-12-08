@@ -254,6 +254,10 @@ export const UPGRADE_NOVA = 86;
 // Scatter Shot and Arrow Storm, each at rank 3, so the check casts all six in The Plains 1.
 export const UPGRADE_TRIPLE = 87;
 export const UPGRADE_PIERCER = 88;
+// The Rogue's three pairs: one who took Triple Stab, Shadow Step and Blade Storm, one who took Backstab, Smoke Bomb
+// and Dagger Volley, each at rank 3, so the check casts all six in The Plains 1.
+export const UPGRADE_STABBER = 89;
+export const UPGRADE_BACKSTABBER = 90;
 export const QUEST_KILLER = 76;
 export const QUEST_KILLER_QUESTS = { "snail-trouble": { kills: 3 }, "feeling-blue": { kills: 5 }, "into-the-woods": { kills: 4, killsBy: { mushroom: 3, slime: 1 } } };
 export const KIT_PERSON = 77;
@@ -287,6 +291,10 @@ const ARCHER_KIT = { job: "archer", gear: { "apprentice-bow": 1 }, equipped: { s
 const ARCHER_MAXED = [{ id: "doubleshot", level: 10 }, { id: "rollshot", level: 10 }, { id: "arrowrain", level: 10 }];
 const UPGRADE_TRIPLE_ROW = { level: 30, ...ARCHER_KIT, jobSkills: ARCHER_MAXED, jobUpgrades: [{ id: "tripleshot", level: 3 }, { id: "pinningshot", level: 3 }, { id: "fallingstar", level: 3 }] };
 const UPGRADE_PIERCER_ROW = { level: 30, ...ARCHER_KIT, jobSkills: ARCHER_MAXED, jobUpgrades: [{ id: "piercingarrow", level: 3 }, { id: "scattershot", level: 3 }, { id: "arrowstorm", level: 3 }] };
+const ROGUE_KIT = { job: "rogue", gear: { "apprentice-dagger": 1 }, equipped: { sword: "apprentice-dagger" }, classQuest: { doneAt: 0 } };
+const ROGUE_MAXED = [{ id: "twinstab", level: 10 }, { id: "dodge", level: 10 }, { id: "fanofknives", level: 10 }];
+const UPGRADE_STABBER_ROW = { level: 30, ...ROGUE_KIT, jobSkills: ROGUE_MAXED, jobUpgrades: [{ id: "triplestab", level: 3 }, { id: "shadowstep", level: 3 }, { id: "bladestorm", level: 3 }] };
+const UPGRADE_BACKSTABBER_ROW = { level: 30, ...ROGUE_KIT, jobSkills: ROGUE_MAXED, jobUpgrades: [{ id: "backstab", level: 3 }, { id: "smokebomb", level: 3 }, { id: "daggervolley", level: 3 }] };
 const UPGRADE_NOVA_ROW = { level: 30, hp: 40, ...MAGE_KIT, jobSkills: MAGE_MAXED, jobUpgrades: [{ id: "fireball", level: 3 }, { id: "novastep", level: 3 }, { id: "sanctuary", level: 3 }] };
 const FIGHTER_GEAR = [
   { level: 2, gear: {}, equipped: { sword: "starter-sword" } },
@@ -325,6 +333,8 @@ const plainsRows = (now) => [
   plainsRow(person(UPGRADE_NOVA).email, now, { kills: 900, ...UPGRADE_NOVA_ROW, jobSince: now - DAY }),
   plainsRow(person(UPGRADE_TRIPLE).email, now, { kills: 900, ...UPGRADE_TRIPLE_ROW, jobSince: now - DAY }),
   plainsRow(person(UPGRADE_PIERCER).email, now, { kills: 900, ...UPGRADE_PIERCER_ROW, jobSince: now - DAY }),
+  plainsRow(person(UPGRADE_STABBER).email, now, { kills: 900, ...UPGRADE_STABBER_ROW, jobSince: now - DAY }),
+  plainsRow(person(UPGRADE_BACKSTABBER).email, now, { kills: 900, ...UPGRADE_BACKSTABBER_ROW, jobSince: now - DAY }),
   plainsRow(person(QUEST_KILLER).email, now, { kills: 70, ...FIGHTER_GEAR[2], quests: Object.fromEntries(Object.entries(QUEST_KILLER_QUESTS).map(([id, quest]) => [id, { ...quest, acceptedAt: now - DAY }])) }),
   plainsRow(person(KIT_PERSON).email, now, { ...KIT_ROW, jobSince: now - DAY, quests: { "snail-trouble": { kills: 12, acceptedAt: now - DAY, doneAt: now - DAY }, "more-snail-trouble": { kills: 24, acceptedAt: now - DAY }, "feeling-blue": { kills: 5, acceptedAt: now - DAY } } }),
   plainsRow(person(KIT_BEGINNER).email, now, { kills: 20, level: 3 }),

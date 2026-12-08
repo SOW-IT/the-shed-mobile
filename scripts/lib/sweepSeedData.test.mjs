@@ -35,7 +35,9 @@ import {
   UPGRADE_CHOOSERS,
   UPGRADE_LOCKED,
   UPGRADE_NOVA,
+  UPGRADE_BACKSTABBER,
   UPGRADE_PIERCER,
+  UPGRADE_STABBER,
   UPGRADE_TRIPLE,
   UPGRADE_WARPER,
   monthsBefore,
@@ -183,7 +185,7 @@ describe("the backyard", () => {
 
 describe("the Plains checks' fighters", () => {
   test("each check signs in as its own fighter, so checks sharing one backend never move each other's gear, HP or potions", () => {
-    const fighters = [BAG_EQUIP_PERSON, BEACH_PERSON, HIGHLANDS_PERSON, FENCE_PERSON, CLASSED_PERSON, CREEP_ARCHER, POTION_PERSON, HP_WATCHER, ...HURT_PEOPLE, ...FOUNTAIN_PEOPLE, LEVEL_UP_WATCHER, ...LEVEL_UP_PEOPLE, MAP_ZOOM_PERSON, HEAL_MAGE, HEAL_FRIEND, SKILLS_BEGINNER, SKILLS_CLASSED, SKILLS_SPENDER, SKILLS_MAXED, QUEST_KILLER, KIT_PERSON, KIT_BEGINNER, ...UPGRADE_CHOOSERS, UPGRADE_LOCKED, UPGRADE_CASTER, UPGRADE_WARPER, UPGRADE_NOVA, UPGRADE_TRIPLE, UPGRADE_PIERCER];
+    const fighters = [BAG_EQUIP_PERSON, BEACH_PERSON, HIGHLANDS_PERSON, FENCE_PERSON, CLASSED_PERSON, CREEP_ARCHER, POTION_PERSON, HP_WATCHER, ...HURT_PEOPLE, ...FOUNTAIN_PEOPLE, LEVEL_UP_WATCHER, ...LEVEL_UP_PEOPLE, MAP_ZOOM_PERSON, HEAL_MAGE, HEAL_FRIEND, SKILLS_BEGINNER, SKILLS_CLASSED, SKILLS_SPENDER, SKILLS_MAXED, QUEST_KILLER, KIT_PERSON, KIT_BEGINNER, ...UPGRADE_CHOOSERS, UPGRADE_LOCKED, UPGRADE_CASTER, UPGRADE_WARPER, UPGRADE_NOVA, UPGRADE_TRIPLE, UPGRADE_PIERCER, UPGRADE_STABBER, UPGRADE_BACKSTABBER];
     expect(new Set(fighters).size).toBe(fighters.length);
   });
 
@@ -282,6 +284,17 @@ describe("the Plains checks' fighters", () => {
     };
     expect(states(UPGRADE_TRIPLE)).toEqual({ job: "archer", tripleshot: "taken", piercingarrow: "closed", pinningshot: "taken", scattershot: "closed", arrowstorm: "closed", fallingstar: "taken", ranks: [3, 3, 3] });
     expect(states(UPGRADE_PIERCER)).toEqual({ job: "archer", tripleshot: "closed", piercingarrow: "taken", pinningshot: "closed", scattershot: "taken", arrowstorm: "taken", fallingstar: "closed", ranks: [3, 3, 3] });
+  });
+
+  test("the Rogue upgrades check's Rogues hold all six of the Rogue's upgrades between them, at rank 3", () => {
+    const six = ["triplestab", "backstab", "shadowstep", "smokebomb", "bladestorm", "daggervolley"];
+    const states = (i) => {
+      const row = rows().plainsProfiles.find((profile) => profile.email === person(i).email);
+      const learned = classLearnedOf(row.jobSkills, row.jobUpgrades, row.job);
+      return { job: row.job, ...Object.fromEntries(six.map((id) => [id, upgradeState(learned, id)])), ranks: learned.filter((entry) => six.includes(entry.id)).map((entry) => entry.level) };
+    };
+    expect(states(UPGRADE_STABBER)).toEqual({ job: "rogue", triplestab: "taken", backstab: "closed", shadowstep: "taken", smokebomb: "closed", bladestorm: "taken", daggervolley: "closed", ranks: [3, 3, 3] });
+    expect(states(UPGRADE_BACKSTABBER)).toEqual({ job: "rogue", triplestab: "closed", backstab: "taken", shadowstep: "closed", smokebomb: "taken", bladestorm: "closed", daggervolley: "taken", ranks: [3, 3, 3] });
   });
 
   test("the Bag equip check's fighter wears the Bronze sword and owns it, with the Starter sword to swap to", () => {

@@ -2601,4 +2601,77 @@ describe("upgrades in the room (docs/adr/0026)", () => {
       }
     });
   });
+
+  // The fourth round (the Rogue's six): a phone on the build with the Archer's third round (upgradeSet: 3) knows them
+  // by the skill they come from, as does every phone before it.
+  describe("the fourth round of upgrades", () => {
+    const ROGUE: Joined = { name: "Rogue R", look: LOOK, level: 20, exp: 0, batch: 1, spoils: {}, job: "rogue", jobSkills: [{ id: "twinstab", level: 10 }, { id: "dodge", level: 10 }, { id: "fanofknives", level: 10 }], jobUpgrades: [{ id: "backstab", level: 2 }, { id: "shadowstep", level: 1 }, { id: "bladestorm", level: 3 }], jobSince: 900_000 };
+    const says = async (room: PlainsRoom<Conn>, conn: Conn, extra: Record<string, unknown>) => {
+      room.open(conn);
+      await room.message(conn, JSON.stringify({ t: "hello", token: `ok:${conn}`, appVersion: CLASS_MIN_APP_VERSION, ...extra }));
+    };
+    const room5 = async () => {
+      const made = setup({ map: "forest1", joined: (id) => (id === "a" ? ROGUE : WATCHER) });
+      await says(made.room, "a", { upgrades: true, upgradeSet: 4 });
+      await says(made.room, "four", { upgrades: true, upgradeSet: 4 });
+      await says(made.room, "three", { upgrades: true, upgradeSet: 3 });
+      await says(made.room, "one", { upgrades: true });
+      await says(made.room, "none", {});
+      const field = made.field();
+      for (const id of ["a", "four", "three", "one", "none"]) Object.assign(field.fighters[id], { x: id === "a" ? 0 : -6, z: 0, hp: 9999 });
+      field.fighters.a.heading = Math.PI / 2;
+      field.monsters = [slime(900, 2), slime(901, 3.5)];
+      field.respawns = Array.from({ length: 30 }, () => Infinity);
+      return made;
+    };
+    const eventsOf = (messages: WholeServerMessage[]) => statesOf(messages).flatMap((state) => state.events);
+    const named = (messages: WholeServerMessage[], kind: "cast" | "hit") => [...new Set(eventsOf(messages).flatMap((e) => (e.kind === kind ? [e.skill] : [])))];
+    const ROGUE_UPGRADES = /triplestab|backstab|shadowstep|smokebomb|bladestorm|daggervolley/;
+
+    test("the welcome lists the Rogue's upgrades only to a phone that knows the fourth round", async () => {
+      for (const [extra, upgrades] of [
+        [{ upgrades: true, upgradeSet: 4 }, ROGUE.jobUpgrades],
+        [{ upgrades: true, upgradeSet: 3 }, undefined],
+        [{ upgrades: true }, undefined],
+        [{}, undefined],
+      ] as const) {
+        const { room, to } = setup({ joined: () => ROGUE });
+        await says(room, "a", extra);
+        const welcome = to("a").find((m) => m.t === "welcome");
+        expect(welcome, JSON.stringify(extra)).toMatchObject({ jobSkills: ROGUE.jobSkills });
+        expect(welcome && "jobUpgrades" in welcome ? welcome.jobUpgrades : undefined, JSON.stringify(extra)).toEqual(upgrades);
+      }
+    });
+
+    test("a Backstab held and let go as Twin Stab on an older phone lands, and is told to older phones as Twin Stab", async () => {
+      const { room, step, to, field } = await room5();
+      await room.message("a", JSON.stringify({ t: "skill", skill: "twinstab", phase: "charge" }));
+      step(8);
+      await room.message("a", JSON.stringify({ t: "skill", skill: "twinstab", phase: "release", heldMs: 400 }));
+      step(10);
+      for (const conn of ["a", "four"]) expect([named(to(conn), "cast"), named(to(conn), "hit")], conn).toEqual([["backstab"], ["backstab"]]);
+      for (const conn of ["three", "one", "none"]) expect([named(to(conn), "cast"), named(to(conn), "hit")], conn).toEqual([["twinstab"], ["twinstab"]]);
+      for (const conn of ["three", "one", "none"]) expect(to(conn).some((m) => ROGUE_UPGRADES.test(JSON.stringify(m))), conn).toBe(false);
+      // The Rogue stands behind the slime it stabbed.
+      expect(field().fighters.a.x).toBeCloseTo(2.9, 1);
+      expect(field().fighters.a.readyAt.backstab).toBeGreaterThan(0);
+    });
+
+    test("a Shadow Step's primed stab is sent on the fighter while it lasts, but not to a phone from before classes", async () => {
+      const { room, step, to } = await room5();
+      await room.message("a", JSON.stringify({ t: "skill", skill: "dodge", phase: "cast" }));
+      step(4);
+      for (const conn of ["four", "three"]) {
+        const seen = statesOf(to(conn)).flatMap((state) => state.fighters).filter((f) => f.id === "a" && f.primedUntil !== undefined);
+        expect(seen.length, conn).toBeGreaterThan(0);
+      }
+      const beginner = setup({ map: "forest1", joined: (id) => (id === "a" ? ROGUE : WATCHER) });
+      await says(beginner.room, "a", { upgrades: true, upgradeSet: 4 });
+      beginner.room.open("old");
+      await beginner.room.message("old", JSON.stringify({ t: "hello", token: "ok:old", appVersion: "2.15.0" }));
+      await beginner.room.message("a", JSON.stringify({ t: "skill", skill: "dodge", phase: "cast" }));
+      beginner.step(4);
+      expect(statesOf(beginner.to("old")).flatMap((state) => state.fighters).some((f) => f.id === "a" && f.primedUntil !== undefined)).toBe(false);
+    });
+  });
 });

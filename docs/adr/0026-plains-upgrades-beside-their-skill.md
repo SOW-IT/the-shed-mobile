@@ -39,6 +39,10 @@ Tested as PR 1 was, against the web builds of 2.17.38 (round 1) and 2.17.37 (bef
 
 The Archer's six (Triple Shot, Piercing Arrow, Pinning Shot, Scatter Shot, Arrow Storm, Falling Star) are round 3, and this build says `upgradeSet: 3`. As the second round said, nothing else in the room changed: a phone on round 2 (2.17.44) or earlier is told each by the skill it comes from. None of the six needs more than the name: each is pressed or held exactly as its parent is, so an older phone's press casts it. Falling Star's 0.3 s hold is Arrow Rain's shortest, so any hold an older phone sends for Arrow Rain lets it go. The pin travels on the monster (`pinnedUntil`), which an older phone ignores. Tested in `shared/plainsRoom.test.ts` ("the third round of upgrades"): what phones on rounds 3, 2, 1 and before upgrades are sent for a Piercing Arrow and a Falling Star, their welcomes and their running cooldowns.
 
+## A fourth round (9 Dec 2026, PR 4)
+
+The Rogue's six (Triple Stab, Backstab, Shadow Step, Smoke Bomb, Blade Storm, Dagger Volley) are round 4, and this build says `upgradeSet: 4`. A phone on round 3 (2.17.45) or earlier is told each by the skill it comes from. Five are pressed or held as their parent is. Backstab is pressed but comes from Twin Stab, which is held: the room takes Twin Stab's charge and release from any phone as a Backstab press (`pressOnly`), so an older phone's hold casts it on letting go. Shadow Step's primed stab travels on the fighter (`primedUntil`) and Smoke Bomb's lost chase on the monster, neither of which an older phone reads. Tested in `shared/plainsRoom.test.ts` ("the fourth round of upgrades"): welcomes on rounds 4, 3, 1 and before upgrades, a Backstab told to older phones as Twin Stab, and `primedUntil` kept from a phone from before classes.
+
 ## Consequences
 
 - An older app's Skills window counts only `jobSkills`, so it shows the points spent on upgrades as free. Convex refuses the spend ("You have no class points left").

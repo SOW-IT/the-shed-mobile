@@ -540,6 +540,17 @@ The golden mark an Archer's Falling Star puts on the ground where it will land,
 0.8 seconds before it does. Everyone in the map sees it.
 _Avoid_: target, reticle (the Archer's own aim ring while holding)
 
+**Primed stab**:
+A Rogue's next basic stab within 2 seconds of a Shadow Step: a sure critical
+hit with extra damage. The dagger glows while it lasts.
+_Avoid_: charged stab (a charge is a held skill)
+
+**Lost** (a monster):
+What a Rogue's Smoke Bomb does to the monsters chasing them: they stop chasing
+until the smoke clears or the Rogue hits them, then come back. A boss is never
+lost.
+_Avoid_: blinded, confused, stealth
+
 **Arrow Rain aim**:
 Where an Archer's Arrow Rain lands. While it's held the joystick aims the
 ring instead of walking: the stick's direction is the bearing and its tilt the

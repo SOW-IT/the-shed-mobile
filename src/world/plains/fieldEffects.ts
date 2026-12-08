@@ -1,24 +1,25 @@
 import { type FieldEvent, SPOIL_NAMES } from "../../../shared/plains";
 import { GEAR, type GearId } from "../../../shared/plainsGear";
 import { isPotionId } from "../../../shared/plainsPotions";
-import { isBlinkSkill, isRollSkill, type CastSkill, type Job } from "../../../shared/plainsJobs";
+import { isDodgeSkill, isLungeStab, isRollSkill, isTeleportSkill, type CastSkill, type Job } from "../../../shared/plainsJobs";
 import { GALE } from "../../../shared/plainsUltimates";
 import type { ShotTime } from "./shotTiming";
 import type { Effect, TrailSkill, ZoneSkill } from "./usePlainsRoom";
 
 const TRAILS: readonly CastSkill[] = ["dash", "pierce", "blink", "dodge", "rollshot", "twinstab", "rush"] satisfies TrailSkill[];
-const ZONES: readonly CastSkill[] = ["groupheal", "arrowrain", "arrowstorm", "fallingstar", "fanofknives", "cleave", "warp", "novastep", "sanctuary", "guardianlight"] satisfies ZoneSkill[];
+const ZONES: readonly CastSkill[] = ["groupheal", "arrowrain", "arrowstorm", "fallingstar", "fanofknives", "bladestorm", "daggervolley", "smokebomb", "cleave", "warp", "novastep", "sanctuary", "guardianlight"] satisfies ZoneSkill[];
 /** Zones that last as long as the room says and are timed by its clock, so what they show keeps step with what lands. */
-const TIMED_ZONES: readonly CastSkill[] = ["arrowrain", "arrowstorm", "fallingstar", "cleave", "warp", "sanctuary"];
+const TIMED_ZONES: readonly CastSkill[] = ["arrowrain", "arrowstorm", "fallingstar", "bladestorm", "daggervolley", "smokebomb", "cleave", "warp", "sanctuary"];
 /** How long a Falling Star's strike shows after the arrow lands. */
 export const STAR_BURST_MS = 450;
 /** Zones that fade out after the room's time for them is up, rather than within it. */
-const FADING_ZONES: readonly CastSkill[] = ["arrowrain", "arrowstorm", "warp", "sanctuary"];
+const FADING_ZONES: readonly CastSkill[] = ["arrowrain", "arrowstorm", "smokebomb", "warp", "sanctuary"];
 /** How long Nova Step's burst shows where the Mage lands. */
 export const NOVA_MS = 450;
 const isTrail = (skill: CastSkill): skill is TrailSkill => TRAILS.includes(skill);
-/** The trail a cast leaves: Blink's for its upgrades too, and Roll Shot's for its own. */
-export const trailOf = (skill: CastSkill): TrailSkill | null => (isBlinkSkill(skill) ? "blink" : isRollSkill(skill) ? "rollshot" : isTrail(skill) ? skill : null);
+/** The trail a cast leaves: Blink's for its upgrades and Backstab, Roll Shot's, Dodge's and Twin Stab's for theirs. */
+export const trailOf = (skill: CastSkill): TrailSkill | null =>
+  isTeleportSkill(skill) ? "blink" : isRollSkill(skill) ? "rollshot" : isDodgeSkill(skill) ? "dodge" : isLungeStab(skill) ? "twinstab" : isTrail(skill) ? skill : null;
 const isZone = (skill: CastSkill): skill is ZoneSkill => ZONES.includes(skill);
 /** Zones drawn on the ground, under everyone standing on them. */
 const GROUND_ZONES: readonly CastSkill[] = ["cleave", "warp", "novastep", "sanctuary", "guardianlight"];
