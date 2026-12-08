@@ -8,6 +8,20 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.27] - 2026-12-08
+
+### Changed
+- The Plains: on a phone, letting go of a skill slot off it cancels the skill, with no cooldown spent, and tap skills now cast when you lift your finger on the slot. Sliding off the attack button stops further swings, though a swing already started still lands. A slot or the attack button turns red while your finger is off it.
+- The Plains: skill cooldowns carry over into the next map, the Garden and an app restart.
+- The Plains: every class can land critical hits for 1.5x damage, on basic attacks and damaging skills alike: Mage and Warrior 5%, Archer 7%, Rogue 15% as before.
+
+## [2.17.26] - 2026-12-08
+
+### Fixed
+- **Trips between areas fade.** Going through a portal, leaving The Plains or teleporting from the World map now fades the area you're in out and the next one in once it has drawn, or after six seconds if it's slow to draw. The Garden no longer shows for a moment on the way, and the Garden's portal no longer flashes The Plains 2 before The Plains 1.
+- **Leave and teleport try again.** A trip turned away because you'd made a few in a row now waits and tries again for up to nine seconds, instead of looking like the button did nothing. If it still can't go, you're told why. If The Plains is slow to open after a trip, a Back to the Garden button shows.
+- **No pull back after a trip.** A walk sent from where you were before a trip can no longer move you back there afterwards, and a teleport into The Plains starts you at the map's start, not beside the portal to where you came from.
+
 ## [2.17.25] - 2026-12-08
 
 ### Changed

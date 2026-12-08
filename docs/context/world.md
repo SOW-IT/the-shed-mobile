@@ -382,7 +382,14 @@ order you learned them until you choose otherwise in the **HUD editor**; on
 the web they're Q, E, R and F, and the key follows the slot. With a job,
 your class skills take the slots instead, in the order learned. A slot
 fades while its skill cools down and lights up when it's ready again;
-there's no countdown number.
+there's no countdown number. On a phone a tap skill casts when your finger
+lifts on the slot, and a hold skill charges while it's down and casts when it
+lifts; drag off the slot and it turns red, and letting go there cancels with
+no cooldown spent (keys on the web are unaffected). Sliding off the sword
+button stops swinging the same way. A skill's cooldown is the same clock
+time wherever you go: it carries into the next map, the Garden and a restart
+of the app, saved once as you leave a map (`combat.readyAt` on
+`plainsProfiles`).
 
 **HUD editor**:
 Opened from Edit HUD in a map's Settings: move the skill slots and the
@@ -395,7 +402,10 @@ A path chosen from Lv. 10: Mage (Sijin Yang, staff), Archer (Josh Kim, bow),
 Rogue (Wilfred Teh, dagger) or Warrior (Josh Quek, greatsword). Stored on
 `plainsProfiles` as optional `job`, `jobSkills` and `jobSince`, and resettable
 at Wilfred Teh for 200 SOW coins. Shown as a colour-coded initial badge next to
-names in the World and in the fields.
+names in the World and in the fields. Every hit from a job (basic attacks
+and every damaging class skill, each hit of a two-hit skill on its own roll)
+can be a critical hit for 1.5x damage: Mage and Warrior 5%, Archer 7%, Rogue
+15%. Beginners never crit.
 _Avoid_: class (in backend identifiers; "Class" is used in player-facing copy)
 
 **Class quest**:
