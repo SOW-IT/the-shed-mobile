@@ -1,5 +1,5 @@
 import { compareVersions, isAppVersion } from "./appLinks";
-import { BARE, defenceOf, gearSeen, hitTaken, isGearId, swordDamage, type Equipped, type GearId } from "./plainsGear";
+import { BARE, defenceOf, GEAR_DROP_CHANCE, gearDropAt, gearDropsAt, gearSeen, hitTaken, isGearId, swordDamage, type Equipped, type GearId } from "./plainsGear";
 import {
   basicKnockbackOf,
   basicShareOf,
@@ -16,6 +16,7 @@ import {
   isChargeSkill,
   isJobSkillId,
   JOB_BASICS,
+  JOB_IDS,
   jobCooldownOf,
   jobDamageShare,
   jobDistance,
@@ -574,7 +575,6 @@ type MapSpec = {
   portals: readonly Portal[];
   signpost?: Signpost;
   maxKillsPerMinute: number;
-  gearDrop: { id: GearId; chance: number } | null;
   boss?: BossSpec;
   trees: readonly FieldTree[];
   firstQuestExp?: number;
@@ -596,7 +596,6 @@ const edgeTrees = (map: PlainsMap, kinds: readonly TreeKind[], spots: readonly (
   });
 };
 
-const SWORD_DROP = 1 / 3000;
 const NEAR_GATE = { x: -10.6, z: 7.6 };
 const FAR_GATE = { x: 10.6, z: -7.4 };
 const BRANCH_GATE = { x: 3.0, z: 7.9 };
@@ -621,7 +620,6 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     signpost: { ...SIGNPOST_SPOT, quests: "plains1" },
     trees: edgeTrees("plains1", ["round"], [[-11, -6], [-11.1, -3.1], [11, -3.4], [-11, -0.5], [10.9, -0.6], [-11, 2.6], [11.1, 2.5], [10.8, 5.3], [11.1, 7.9]]),
     maxKillsPerMinute: 60,
-    gearDrop: { id: "bronze-sword", chance: SWORD_DROP },
   },
   plains2: {
     title: "The Plains 2",
@@ -635,7 +633,6 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     signpost: { ...SIGNPOST_SPOT, quests: "plains2" },
     trees: edgeTrees("plains2", ["round"], [[-10.9, -6], [-10.7, -3.3], [10.9, -3.4], [-10.9, -0.4], [10.7, -0.3], [-11.1, 2.4], [10.8, 2.6], [11, 5.3], [11, 7.9]]),
     maxKillsPerMinute: 40,
-    gearDrop: { id: "iron-sword", chance: SWORD_DROP },
   },
   plains3: {
     title: "The Plains 3",
@@ -649,7 +646,6 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     signpost: { ...SIGNPOST_SPOT, quests: "plains3" },
     trees: edgeTrees("plains3", ["autumn"], [[-10.8, -6], [-10.9, -3.1], [10.7, -3.3], [-10.9, -0.6], [11, -0.4], [-10.7, 2.3], [11.1, 2.2], [10.7, 5.2], [11, 8]]),
     maxKillsPerMinute: 30,
-    gearDrop: { id: "steel-sword", chance: SWORD_DROP },
     boss: { kind: GIANT_SNAIL_KIND, banner: GIANT_SNAIL_BANNER, drops: GIANT_SNAIL_DROPS, dropChance: GIANT_SNAIL_DROP_CHANCE },
   },
   forest1: {
@@ -666,7 +662,6 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     signpost: { ...SIGNPOST_SPOT, quests: "forest1" },
     trees: edgeTrees("forest1", ["pine", "round"], [[-10.9, -6.7], [-10.9, -4.7], [10.9, -5], [-10.8, -2.9], [11, -3], [-11, -1], [10.9, -0.8], [-10.7, 1.3], [11, 1.3], [-11, 3.2], [11, 3.1], [10.9, 5.4], [11.1, 7.3]]),
     maxKillsPerMinute: 20,
-    gearDrop: null,
   },
   forest2: {
     title: "The Forest 2",
@@ -680,7 +675,6 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     signpost: { ...SIGNPOST_SPOT, quests: "forest2" },
     trees: edgeTrees("forest2", ["pine", "round"], [[-11.1, -6.7], [-11.1, -4.8], [10.8, -4.7], [-11, -2.8], [10.9, -2.7], [-10.8, -0.6], [10.9, -0.9], [-10.8, 1.3], [10.8, 1.3], [-10.7, 3], [10.8, 3.1], [11.1, 5.1], [10.7, 7.3]]),
     maxKillsPerMinute: 20,
-    gearDrop: null,
   },
   forest3: {
     title: "The Forest 3",
@@ -694,7 +688,6 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     signpost: { ...SIGNPOST_SPOT, quests: "forest3" },
     trees: edgeTrees("forest3", ["palm"], [[-10.9, -6.6], [-10.8, -4.4], [11, -4.5], [-11.1, -2.3], [11.1, -2.2], [-10.9, -0.1], [10.7, 0.1], [-11, 2], [11, 2.4], [-11.1, 4.4], [10.9, 4.4], [10.8, 6.6], [10.9, 9]]),
     maxKillsPerMinute: 20,
-    gearDrop: null,
   },
   beach1: {
     title: "The Beach 1",
@@ -708,7 +701,6 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     signpost: { ...SIGNPOST_SPOT, quests: "beach1" },
     trees: edgeTrees("beach1", ["palm"], [[-10.8, -6.3], [-11.1, -3.6], [11, -3.4], [-10.9, -1], [10.9, -1.1], [-10.9, 1.7], [10.8, 1.5], [-11, 4.1], [10.7, 4.3], [11.1, 6.9]]),
     maxKillsPerMinute: 20,
-    gearDrop: null,
   },
   beach2: {
     title: "The Beach 2",
@@ -719,7 +711,6 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     signpost: { ...SIGNPOST_SPOT, quests: "beach2" },
     trees: edgeTrees("beach2", ["palm"], [[-10.7, -6.4], [-10.7, -3.6], [11, -3.6], [-11.1, -1.1], [10.8, -0.8], [-11.1, 1.8], [10.7, 1.7], [-10.8, 4.1], [10.7, 4.2], [11, 6.8]]),
     maxKillsPerMinute: 20,
-    gearDrop: null,
   },
   highlands1: {
     title: "The Highlands 1",
@@ -733,7 +724,6 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     signpost: { ...SIGNPOST_SPOT, quests: "highlands1" },
     trees: edgeTrees("highlands1", ["pine", "round"], [[-10.7, -6.4], [-10.7, -4], [10.9, -4.2], [-10.8, -1.6], [10.9, -1.6], [-10.7, 0.7], [10.8, 0.8], [-10.8, 3.3], [11.1, 3.2], [10.9, 5.7], [10.8, 8.1]]),
     maxKillsPerMinute: 20,
-    gearDrop: null,
   },
   highlands2: {
     title: "The Highlands 2",
@@ -747,7 +737,6 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     signpost: { ...SIGNPOST_SPOT, quests: "highlands2" },
     trees: edgeTrees("highlands2", ["pine", "round"], [[-10.9, -6.5], [-10.7, -3.9], [10.7, -3.9], [-10.9, -1.8], [10.7, -1.6], [-10.7, 0.9], [11, 0.8], [-10.9, 3.3], [11, 3.3], [10.7, 5.5], [11, 8]]),
     maxKillsPerMinute: 20,
-    gearDrop: null,
     shut: { ...BRANCH_GATE, title: RUINS.title, note: RUINS.note },
   },
   highlands3: {
@@ -759,7 +748,6 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     signpost: { ...SIGNPOST_SPOT, quests: "highlands3" },
     trees: edgeTrees("highlands3", ["pine", "round"], [[-11, -6.3], [-11.1, -4.1], [11, -4], [-11, -1.5], [11, -1.5], [-10.8, 0.8], [10.7, 0.7], [-10.9, 3.2], [11, 3.3], [11, 5.7], [10.7, 7.9]]),
     maxKillsPerMinute: 20,
-    gearDrop: null,
   },
 };
 
@@ -1787,9 +1775,8 @@ const strike = (field: Field, f: Fighter, target: Monster, damage: number, aimed
   if (boss) {
     const bossGear = top ? bossDropFor(target.kind, target.id, top, field.now) : null;
     if (bossGear) for (const to of sharers) events.push({ kind: "gear", item: bossGear, to, x: target.x, z: target.z });
-  } else {
-    const drop = PLAINS[field.map].gearDrop;
-    if (top && drop && random(field) < drop.chance) for (const to of sharers) events.push({ kind: "gear", item: drop.id, to, x: target.x, z: target.z });
+  } else if (random(field) < GEAR_DROP_CHANCE) {
+    for (const to of [f.id, ...mates(f.id).filter(eligible)]) events.push({ kind: "gear", item: gearDropAt(spec.level, field.fighters[to].job, random(field)), to, x: target.x, z: target.z });
   }
   field.monsters = field.monsters.filter((m) => m !== target);
   if (boss) field.bossAt = nextBossAt(field);
@@ -2637,6 +2624,10 @@ const creditNow = (map: PlainsMap, saved: Pick<Saved, "credit" | "creditAt">, no
   return Math.min(perMinute * CREDIT_MAX_MINUTES, saved.credit + (perMinute * Math.max(0, now - saved.creditAt)) / 60_000);
 };
 
+const DROP_JOBS: readonly (Job | undefined)[] = [undefined, ...JOB_IDS];
+const mapGearDrops = (map: PlainsMap): ReadonlySet<GearId> =>
+  new Set([...PLAINS[map].monsters.flatMap((kind) => DROP_JOBS.flatMap((job) => gearDropsAt(MONSTERS[kind].level, job))), ...(PLAINS[map].boss?.drops ?? [])]);
+
 export const acceptClaim = (map: PlainsMap, saved: Saved, claim: Claim, now: number) => {
   const credit = creditNow(map, saved, now, partySizeOf(claim.party));
   const kills = Math.max(0, Math.min(Math.floor(claim.kills), Math.floor(credit)));
@@ -2651,9 +2642,9 @@ export const acceptClaim = (map: PlainsMap, saved: Saved, claim: Claim, now: num
   }
   const gear: Partial<Record<GearId, number>> = {};
   let gearRoom = kills;
-  const bossDrops = PLAINS[map].boss?.drops ?? [];
+  const drops = mapGearDrops(map);
   for (const [id, count] of Object.entries(claim.gear ?? {})) {
-    if (!isGearId(id) || (id !== PLAINS[map].gearDrop?.id && !bossDrops.includes(id))) continue;
+    if (!isGearId(id) || !drops.has(id)) continue;
     const taken = Math.max(0, Math.min(Math.floor(count ?? 0), gearRoom));
     if (taken > 0) gear[id] = taken;
     gearRoom -= taken;

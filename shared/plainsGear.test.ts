@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { BARE, canEquip, classLockOf, classOnlyLabel, compareToWorn, defenceOf, equippedFor, GEAR, GEAR_IDS, gearOfSlot, gearSeen, hitTaken, isGearId, needsConfirm, ownedCount, sellPrice, statOf, swordDamage, weaponKindOf, type GearCatalogue, type GearSpec } from "./plainsGear";
+import { BARE, canEquip, classLockOf, classOnlyLabel, compareToWorn, defenceOf, equippedFor, GEAR, GEAR_DROP_CHANCE, GEAR_IDS, gearDropAt, gearDropsAt, gearOfSlot, gearSeen, hitTaken, isGearId, needsConfirm, ownedCount, sellPrice, statOf, swordDamage, weaponKindOf, type GearCatalogue, type GearSpec } from "./plainsGear";
 import { MAX_LEVEL } from "./plains";
 
 describe("Wilfred's catalogue", () => {
@@ -191,5 +191,36 @@ describe("class weapons are sold to their own class only (Daniel, 7 Dec)", () =>
     expect(classOnlyLabel("rogue")).toBe("Rogues only");
     expect(classOnlyLabel("warrior")).toBe("Warriors only");
     expect(GEAR_IDS.filter((id) => classLockOf(id, undefined) !== null)).toHaveLength(12);
+  });
+});
+
+describe("gear a monster drops", () => {
+  test("one kill in 200 drops a piece", () => {
+    expect(GEAR_DROP_CHANCE).toBe(1 / 200);
+  });
+
+  test("the piece's level is within 3 of the monster's", () => {
+    expect(gearDropsAt(1, undefined).sort()).toEqual(["bronze-helmet", "bronze-mail", "bronze-sword", "leather-cap", "padded-tunic"].sort());
+    expect(gearDropsAt(12, "warrior").sort()).toEqual(["apprentice-greatsword", "mithril-helmet", "mithril-plate", "steel-helmet", "steel-plate"].sort());
+    for (let level = 1; level <= 20; level++) for (const id of gearDropsAt(level, "mage")) expect(Math.abs(GEAR[id].level - level)).toBeLessThanOrEqual(3);
+  });
+
+  test("with nothing within 3 levels, the nearest level drops", () => {
+    expect(gearDropsAt(24, "archer").sort()).toEqual(["gilded-helmet", "gilded-plate", "hunter-bow"].sort());
+    expect(gearDropsAt(40, undefined).sort()).toEqual(["runed-helmet", "runed-plate"].sort());
+  });
+
+  test("weapons are only the killer's class, a beginner's only the beginner swords, and the Starter sword never drops", () => {
+    const weapons = (job: Parameters<typeof gearDropsAt>[1]) => [...new Set(Array.from({ length: MAX_LEVEL }, (_, i) => gearDropsAt(i + 1, job)).flat())].filter((id) => GEAR[id].slot === "sword").sort();
+    expect(weapons(undefined)).toEqual(["bronze-sword", "iron-sword", "steel-sword"]);
+    expect(weapons("rogue")).toEqual(["apprentice-dagger", "phantom-dagger", "shadow-dagger"]);
+    expect(weapons("archer")).toEqual(["apprentice-bow", "hunter-bow", "ranger-bow"]);
+  });
+
+  test("the roll picks evenly across the window", () => {
+    const drops = gearDropsAt(9, undefined);
+    expect(gearDropAt(9, undefined, 0)).toBe(drops[0]);
+    expect(gearDropAt(9, undefined, 0.999999)).toBe(drops.at(-1));
+    expect(new Set(Array.from({ length: drops.length }, (_, i) => gearDropAt(9, undefined, (i + 0.5) / drops.length)))).toEqual(new Set(drops));
   });
 });

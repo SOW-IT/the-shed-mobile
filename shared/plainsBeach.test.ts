@@ -82,7 +82,6 @@ describe("The Beach 1 and 2, a side road off The Forest 1 (Daniel, 7 Dec: the be
     expect([recommendedLabel("beach1"), recommendedLabel("beach2")]).toEqual(["Lv. 13-14", "Lv. 15-16"]);
     expect([PLAINS.beach1.title, PLAINS.beach2.title]).toEqual(["The Beach 1", "The Beach 2"]);
     expect([PLAINS.beach1.signpost?.quests, PLAINS.beach2.signpost?.quests]).toEqual(["beach1", "beach2"]);
-    expect([PLAINS.beach1.gearDrop, PLAINS.beach2.gearDrop]).toEqual([null, null]);
   });
 
   test("the branch gate sits mid-way along the bottom edge, clear of the other gates, the signpost and the start", () => {
