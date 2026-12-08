@@ -1,6 +1,14 @@
 import { describe, expect, test } from "vitest";
-import { boardOf, coinDay, coinsForPlace, ordinal, PLACE_COINS, placePayout } from "./coins";
+import { boardOf, coinCount, coinDay, coinsForPlace, ordinal, PLACE_COINS, placePayout } from "./coins";
 import { SCORES_RESET_AT } from "./games";
+
+describe("a count of coins", () => {
+  test("says coin for 1 and coins otherwise", () => {
+    expect(coinCount(1)).toBe("1 coin");
+    expect(coinCount(2)).toBe("2 coins");
+    expect(coinCount(0)).toBe("0 coins");
+  });
+});
 
 describe("coins for a place", () => {
   test.each([

@@ -14,6 +14,8 @@ export const payoutMinEntries = (version: GameVersion): number => (version === 1
 
 export const coinsForPlace = (place: number): number => PLACE_COINS[place - 1] ?? 0;
 
+export const coinCount = (count: number): string => `${count} ${count === 1 ? "coin" : "coins"}`;
+
 /**
  * Which leaderboard a payout belongs to. A game has one board for everyone,
  * kept until its scores are wiped, so the reset time names the board: after
