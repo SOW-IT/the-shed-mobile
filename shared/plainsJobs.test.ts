@@ -239,7 +239,7 @@ describe("rogue swing speed and walk speed", () => {
     expect(swingSpeedOf("rogue")).toBe(1.2);
     expect(swingMs(undefined)).toBe(SWING_MS);
     expect(hitAtMs(undefined)).toBe(HIT_AT_MS);
-    expect(swingMs("rogue")).toBe(596);
+    expect(swingMs("rogue")).toBe(600);
     expect(hitAtMs("rogue")).toBe(261);
     expect(walkMultiplier(undefined)).toBe(1);
     expect(walkMultiplier("rogue")).toBe(1.15);
@@ -377,7 +377,7 @@ describe("the Class tab's Moves card copy", () => {
   test("each class's basic attack reads its rank-1 numbers from the tables", () => {
     expect(basicNumbers("mage")).toBe("116% damage, 4.5 units away, every 1.2 s");
     expect(basicNumbers("archer")).toBe("115% damage, 5.5 units away, every 1.5 s");
-    expect(basicNumbers("rogue")).toBe("100% damage, 15% critical hits for 150%, every 0.596 s");
+    expect(basicNumbers("rogue")).toBe("100% damage, 15% critical hits for 150%, every 0.6 s");
     expect(basicNumbers("warrior")).toBe("150% damage, 2 units, every 1.1 s");
   });
 

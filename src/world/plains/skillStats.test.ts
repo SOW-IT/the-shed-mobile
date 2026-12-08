@@ -51,7 +51,7 @@ describe("the Skills card's stat chips", () => {
 
   test("a basic attack shows its reach, or its crits for the Rogue", () => {
     expect(basicStats("warrior")).toEqual([{ kind: "damage", value: "150%" }, { kind: "reach", value: "2.0" }, { kind: "speed", value: "1.1s" }]);
-    expect(basicStats("rogue")).toEqual([{ kind: "damage", value: "100%" }, { kind: "crit", value: "15% ×1.5" }, { kind: "speed", value: "0.596s" }]);
+    expect(basicStats("rogue")).toEqual([{ kind: "damage", value: "100%" }, { kind: "crit", value: "15% ×1.5" }, { kind: "speed", value: "0.6s" }]);
     expect(classStats("warrior")).toEqual([{ kind: "hp", value: "125%" }]);
     expect(isRanged("archer")).toBe(true);
     expect(isRanged("rogue")).toBe(false);

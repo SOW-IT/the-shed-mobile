@@ -56,7 +56,7 @@ type BasicSpec = { name: string; shape: BasicShape; ms: number; hitAtMs: number;
 export const JOB_BASICS = {
   mage: { name: "Arcane Claw", shape: "ranged", ms: 1200, hitAtMs: 450, reach: 4.5, share: 1.16, knockback: 0.15, stunMs: 340 },
   archer: { name: "Arrow", shape: "ranged", ms: 1500, hitAtMs: 650, reach: 5.5, share: 1.15, knockback: 0.15, stunMs: 400 },
-  rogue: { name: "Stab", shape: "stab", ms: 715, hitAtMs: 313, reach: 1.5, share: 1 },
+  rogue: { name: "Stab", shape: "stab", ms: 720, hitAtMs: 313, reach: 1.5, share: 1 },
   warrior: { name: "Greatsword arc", shape: "arc", ms: 1100, hitAtMs: 500, reach: 2, share: 1.5 },
 } as const satisfies Record<Job, BasicSpec>;
 
@@ -244,7 +244,7 @@ const basicPercent = (job: Job) => `${Math.round(JOB_BASICS[job].share * 100)}%`
 export const JOB_DESCRIPTIONS: Record<Job, string> = {
   mage: `A spellcaster wielding a staff. Arcane Claw strikes from ${JOB_BASICS.mage.reach} units away for ${basicPercent("mage")} damage. Lower max HP (80%), with magic skills.`,
   archer: `A sharpshooter wielding a bow. Arrows reach ${JOB_BASICS.archer.reach} units for ${basicPercent("archer")} damage. Agile fighter with 85% max HP and ranged skills.`,
-  rogue: "A swift fighter wielding a dagger, and the hardest hitter. Stabs 45% faster than a sword swings, moves 15% faster, and lands 15% critical hits (85% max HP).",
+  rogue: "A swift fighter wielding a dagger, and the hardest hitter. Stabs 33% faster than a sword swings, moves 15% faster, and lands 15% critical hits (85% max HP).",
   warrior: `A stalwart fighter wielding a greatsword. Each swing hits everything in its arc for ${basicPercent("warrior")} damage. High max HP (125%) built to stand firm in battle.`,
 };
 

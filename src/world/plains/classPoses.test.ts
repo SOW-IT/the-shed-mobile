@@ -60,13 +60,13 @@ describe("one beat per class", () => {
   });
 
   test("the Rogue's stab coils, drives straight out at the hit, and comes back", () => {
-    const keys = stabKeys(596, [261]);
+    const keys = stabKeys(600, [261]);
     expect(keyed(130, keys).hand[0]).toBeLessThan(AT_REST.hand[0]);
     const out = keyed(261, keys);
     expect(out.hand[0]).toBeGreaterThan(0.8);
     expect(out.angle).toBeGreaterThan(85);
     expect(keyed(270, keys)).toEqual(out);
-    expect(keyed(596, keys)).toEqual(AT_REST);
+    expect(keyed(600, keys)).toEqual(AT_REST);
     expect(keyed(-5, keys)).toEqual(AT_REST);
   });
 

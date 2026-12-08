@@ -1095,7 +1095,7 @@ Basic attacks (replace the sword swing; damage is the weapon roll, crit for Rogu
 | --- | --- | --- | --- | --- | --- | --- |
 | Mage | Arcane Claw | 1200 ms (800, then 1050, then 1400 in the second 7 Dec round) | 450 ms | 4.5 | 116% (85%, then 100%, then 135%) | locked monster if in reach, else the closest in reach, any direction |
 | Archer | Arrow | 1500 ms (1000, then 1300, then 1700 in the second 7 Dec round) | 650 ms | 5.5 | 115% (90%, then 100%, then 130%) | as Arcane Claw |
-| Rogue | Stab | 715 / 1.2 = 596 ms (715 / 1.3 = 550 before 8 Dec 2026) | 261 ms (241) | 1.5 | 100%, 15% crits for 150% | as the sword swing |
+| Rogue | Stab | 720 / 1.2 = 600 ms (715 / 1.3 = 550 before 8 Dec 2026) | 261 ms (241) | 1.5 | 100%, 15% crits for 150% | as the sword swing |
 | Warrior | Greatsword arc | 1100 ms | 500 ms | 2 | 150% | every monster in a wide arc in front |
 
 Class skills (rank 1 to rank 10; "x2" is two hits; cooldowns are the table's times 1.3, rounded to 0.1 s, since 7 Dec 2026, with the old ones in brackets):
@@ -1673,19 +1673,19 @@ Daniel, 8 Dec: if the first hit of Twin Claw, Twin Stab or Double Shot kills its
 
 Daniel chose this because the Rogue's damage a second (`sustainedDps`) sat far ahead of the Mage's and the Archer's (2.005 to about 1.14 at rank 1).
 
-- **Swing speed** (`JOBS.rogue.swingSpeed`, 1.2, was 1.3): the stab cycle is 715 / 1.2 = 596 ms, landing at 313 / 1.2 = 261 ms (was 550 and 241). Nothing else changed: crits, walk speed, skills and the other classes are as they were.
+- **Swing speed** (`JOBS.rogue.swingSpeed`, 1.2, was 1.3): the stab cycle is 720 / 1.2 = 600 ms, landing at 313 / 1.2 = 261 ms (was 550 and 241). `JOB_BASICS.rogue.ms` went from 715 to 720 so the cycle is a whole number of room steps (`STEP_MS`, 50): the room only starts a swing on a step, so 715 / 1.2 = 596 ms would have run every 600 ms in the room while the phone's prediction chained every 596, drifting 4 ms a held swing, and the cards would have said 0.596 s. Every class's swing is now a whole number of steps (a test holds it). Nothing else changed: crits, walk speed, skills and the other classes are as they were.
 - **Damage a second** (`sustainedDps`):
 
 | Rank | Rogue before | Rogue | Warrior | Archer | Mage |
 | --- | --- | --- | --- | --- | --- |
-| 1 | 2.005 | 1.870 | 1.437 | 1.138 | 1.149 |
-| 5 | 2.082 | 1.950 | 1.520 | 1.235 | 1.234 |
-| 10 | 2.221 | 2.094 | 1.663 | 1.411 | 1.388 |
+| 1 | 2.005 | 1.859 | 1.437 | 1.138 | 1.149 |
+| 5 | 2.082 | 1.939 | 1.520 | 1.235 | 1.234 |
+| 10 | 2.221 | 2.083 | 1.663 | 1.411 | 1.388 |
 
-  Rogue > Warrior > Archer and Mage by 15% still holds (the Rogue over the Warrior is closest at rank 1: 1.870 / 1.437 = 1.30).
-- **Copy**: the Moves card reads "100% damage, 15% critical hits for 150%, every 0.596 s" (`basicNumbers`), and the Skills card's speed stat "0.596s" (was "0.55 s" and "0.55s").
+  Rogue > Warrior > Archer and Mage by 15% still holds (the Rogue over the Warrior is closest at rank 1: 1.859 / 1.437 = 1.29).
+- **Copy**: the Moves card reads "100% damage, 15% critical hits for 150%, every 0.6 s" (`basicNumbers`), and the Skills card's speed stat "0.6s" (was "0.55 s" and "0.55s"). The class description says the Rogue "Stabs 33% faster than a sword swings" (800 / 600; it said 45%, 800 / 550).
 - **Older apps**: the room decides when a swing lands and sends every hit, so older phones' Rogues deal damage at the new pace. Their own predicted swing and Moves card keep 550 ms until they update. No wire change.
-- **Tests**: `shared/plainsJobs.test.ts` and `shared/plainsJobSkills.test.ts` pin 1.2, 596 ms and 261 ms and the Moves card copy; `src/world/plains/skillStats.test.ts` the speed stat; `src/world/plains/classPoses.test.ts` keys the stab on the new timings. The sim test that a Rogue swings faster than a beginner now counts swings started over 4 s (7 to 5) instead of hits, since the shared slime's knockback left hits at 3 each. No verify check pins the Rogue's numbers.
+- **Tests**: `shared/plainsJobs.test.ts` and `shared/plainsJobSkills.test.ts` pin 1.2, 600 ms and 261 ms and the Moves card copy; `src/world/plains/skillStats.test.ts` the speed stat; `src/world/plains/classPoses.test.ts` keys the stab on the new timings. The sim test that a Rogue swings faster than a beginner now counts swings started over 4 s (7 to 5) instead of hits, since the shared slime's knockback left hits at 3 each. No verify check pins the Rogue's numbers.
 
 ## Next agent: start here
 
