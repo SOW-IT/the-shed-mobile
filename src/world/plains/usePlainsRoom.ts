@@ -30,7 +30,8 @@ import {
   pierceTarget,
   pushEnd,
   PIERCE_MS,
-  rainSpot,
+  aimedRainSpot,
+  aimHeading,
   skillAim,
   stickPushed,
   portalAt,
@@ -57,6 +58,7 @@ import type { Learned } from "../../../shared/plainsSkills";
 import { basicKnockbackOf, castCooldownOf, castLevelOf, isChargeSkill, isJobSkillId, jobReach, jobSkillLevel, type CastSkill, type LearnedJobSkills } from "../../../shared/plainsJobs";
 import { killsAfterEvents, killsAfterSave, NO_KILLS, type KillCount } from "./killCount";
 import { lootAfter, lootSaved, NO_LOOT, type Loot } from "./unsavedLoot";
+import { stickGroundOffset } from "../../../shared/plainsGroundAim";
 import { MAX_COPY, roomPath, type ClientMessage, type Profile, type SeenFighter, type SeenMonster, type ServerMessage, type Stick } from "../../../shared/plainsRoom";
 import { PARTY_REFUSALS, type PartyAskKind } from "../../../shared/plainsParty";
 import { ARROW_FLIGHT_MS, effectsOf, fliesAsArrow, keptFor } from "./fieldEffects";
@@ -78,6 +80,7 @@ const DRINK_WAIT_MS = 1000;
 /** The longest a knockback is drawn here before the snapshots that carry it are: past this the snail goes back to where the room has it. */
 const STRIKE_KEEP_MS = 1000;
 const DIM_MS = 250;
+const AIM_LET_GO_MS = 200;
 const AWAIT_MS = 2000;
 const GONE_MS = 3000;
 const NOTHING_UNLANDED: Unlanded = { sword: false, cast: null };
@@ -153,11 +156,30 @@ const quantizeStick = (stick: Stick | null): Stick | null => {
   return { x: Math.round(Math.cos(angle) * level * 1000) / 1000, z: Math.round(Math.sin(angle) * level * 1000) / 1000 };
 };
 
-const chargeAim = (skill: CastSkill, stick: Stick | null, me: { x: number; z: number; heading: number }, locked: { x: number; z: number; bornAt: number } | undefined, jobLearned: LearnedJobSkills, now: number): ChargeAim => {
-  const aim = skillAim(skill, stick, me, locked);
-  const heading = Math.atan2(aim.x, aim.z);
+const fineStick = (stick: Stick | null): Stick | null => {
+  if (!stick) return null;
+  const length = Math.hypot(stick.x, stick.z);
+  const scale = length > 1 ? 1 / length : 1;
+  return { x: Math.round(stick.x * scale * 1000) / 1000, z: Math.round(stick.z * scale * 1000) / 1000 };
+};
+
+const rainAim = (stick: Stick | null, me: { x: number; z: number; heading: number }, locked: { x: number; z: number; bornAt: number } | undefined, jobLearned: LearnedJobSkills, now: number) => {
+  const reach = jobReach("arrowrain", jobSkillLevel(jobLearned, "arrowrain"));
   const landsOn = locked && !spawning({ now }, locked) ? locked : undefined;
-  return { heading, spot: skill === "arrowrain" ? rainSpot(me, heading, landsOn, jobReach("arrowrain", jobSkillLevel(jobLearned, "arrowrain")), stickPushed(stick)) : null };
+  const spot = aimedRainSpot(me, stickGroundOffset(stick, me.heading, reach), landsOn, reach);
+  const offset = { x: Math.round((spot.x - me.x) * 1000) / 1000, z: Math.round((spot.z - me.z) * 1000) / 1000 };
+  return { spot, offset, heading: aimHeading(offset, me.heading) };
+};
+
+const aimingStick = (held: Stick | null, letGo: { stick: Stick; at: number } | null, at: number) => held ?? (letGo && at - letGo.at <= AIM_LET_GO_MS ? letGo.stick : null);
+
+const chargeAim = (skill: CastSkill, stick: Stick | null, me: { x: number; z: number; heading: number }, locked: { x: number; z: number; bornAt: number } | undefined, jobLearned: LearnedJobSkills, now: number): ChargeAim => {
+  if (skill === "arrowrain") {
+    const rain = rainAim(stick, me, locked, jobLearned, now);
+    return { heading: rain.heading, spot: rain.spot };
+  }
+  const aim = skillAim(skill, stick, me, locked);
+  return { heading: Math.atan2(aim.x, aim.z), spot: null };
 };
 
 const sameStick = (a: Stick | null, b: Stick | null) => (a === null || b === null ? a === b : a.x === b.x && a.z === b.z);
@@ -175,6 +197,8 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
   const [partyNote, setPartyNote] = useState<PartyNote | null>(null);
   const socket = useRef<WebSocket | null>(null);
   const sentStick = useRef<Stick | null>(null);
+  const aimStick = useRef<Stick | null>(null);
+  const aimLetGo = useRef<{ stick: Stick; at: number } | null>(null);
   const sentAttack = useRef(false);
   /** What the attack button is doing; `sentAttack` is what the room was told, which is "not attacking" while the link is stalled. */
   const wantAttack = useRef(false);
@@ -557,8 +581,9 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         }
         if (level < 1 || seenMe.dead || !ws0) continue;
         const stick = sentStick.current;
-        const aim = skillAim(ask.skill, stick, me, lockTarget);
-        const heading = Math.atan2(aim.x, aim.z);
+        const rain = ask.skill === "arrowrain" ? rainAim(aimingStick(aimStick.current, aimLetGo.current, local), me, lockTarget, jobLearned, now) : null;
+        const aim = rain ? rain.offset : skillAim(ask.skill, stick, me, lockTarget);
+        const heading = rain ? rain.heading : Math.atan2(aim.x, aim.z);
         const skill = ask.skill;
         if (ask.phase !== "press") {
           if (!isChargeSkill(skill)) continue;
@@ -582,7 +607,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
             lungeUntil = now + (stab ? stab.moveMs : lungeMs(lunge?.left ?? 0));
             effects = [...effects, { id: id(), kind: "trail", skill, from: { x: me.x, z: me.z }, to: pushEnd(me, lunge, map), at: now }];
           }
-          put(ws0, { t: "skill", skill, phase: "release", aim, ...(stickPushed(stick) ? { steered: true } : {}), heldMs: held, ...timing(), at: Date.now() });
+          put(ws0, { t: "skill", skill, phase: "release", aim, ...(stickPushed(stick) ? { steered: true } : {}), ...(rain ? { spot: rain.offset } : {}), heldMs: held, ...timing(), at: Date.now() });
           continue;
         }
         const swingBusy = localSwing.at !== null && now < localSwing.at + hitAt;
@@ -654,7 +679,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         unsavedExp,
         potions,
         drinkReady: local >= readyRef.current && drinkRef.current === null,
-        skills: { learned, jobLearned, readyAt, rejoins, charging: localCharge, charged: localCharged, aim: localCharge === null || seenMe.dead ? null : chargeAim(localCharged ?? "pierce", sentStick.current, me, lockTarget, jobLearned, now) },
+        skills: { learned, jobLearned, readyAt, rejoins, charging: localCharge, charged: localCharged, aim: localCharge === null || seenMe.dead ? null : chargeAim(localCharged ?? "pierce", localCharged === "arrowrain" ? aimingStick(aimStick.current, aimLetGo.current, local) : sentStick.current, me, lockTarget, jobLearned, now) },
       };
       frames.set(frame);
       traceFrame(frame);
@@ -911,6 +936,8 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
   const setStick = useCallback(
     (stick: Stick | null) => {
       const next = quantizeStick(stick);
+      if (!next && aimStick.current) aimLetGo.current = { stick: aimStick.current, at: Date.now() };
+      aimStick.current = next ? fineStick(stick) : null;
       if (sameStick(next, sentStick.current)) return;
       sentStick.current = next;
       send({ t: "input", stick: next, attack: sentAttack.current });
