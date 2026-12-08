@@ -134,7 +134,7 @@ describe("your progress", () => {
 
   test("a batch is saved once, and a resent one changes nothing", async () => {
     const { t, anna, save } = await inThePlains();
-    const saved = await save(claim(1, { exp: 102, kills: 55, spoils: { "green-snail-shell": 1 } }));
+    const saved = await save(claim(1, { exp: 84, kills: 55, spoils: { "green-snail-shell": 1 } }));
     expect(saved).toEqual({ level: 2, exp: 10, batch: 1, lost: 0, spoils: { "green-snail-shell": 1 }, gear: {} });
     const row = await profileRow(t);
     expect(row).toMatchObject({ level: 2, exp: 10, kills: 55, deaths: 0, batch: 1 });
@@ -158,7 +158,7 @@ describe("your progress", () => {
     later(30_000);
     expect(await save({ ...claim(2), fled: true })).toMatchObject({ level: 1, exp: 70, lost: 0 });
     later(30_000);
-    expect(await save({ ...claim(3, { exp: 42, kills: 15 }), fled: true })).toMatchObject({ level: 2, exp: 20, lost: 0 });
+    expect(await save({ ...claim(3, { exp: 24, kills: 15 }), fled: true })).toMatchObject({ level: 2, exp: 20, lost: 0 });
     later(30_000);
     expect(await save({ ...claim(4, { exp: 2, kills: 1, died: true }), fled: true })).toMatchObject({ exp: 11, lost: 11 });
     expect(await profileRow(t)).toMatchObject({ exp: 11, deaths: 1 });
@@ -172,7 +172,7 @@ describe("your progress", () => {
       spoils: { "green-snail-shell": PLAINS.plains1.maxKillsPerMinute },
       // 60 green snails at 3 EXP: the Lv. 1 bar (92) and 88 into Lv. 2's.
       level: 3,
-      exp: 29,
+      exp: 71,
     });
   });
 
@@ -194,7 +194,7 @@ describe("your progress", () => {
     expect(await t.query(internal.plains.joinFor, { userId: "nobody", map: "plains1" })).toBeNull();
     const stranger = await userFor(t, "stranger@sow.org.au");
     expect(await t.query(internal.plains.joinFor, { userId: stranger, map: "plains1" })).toBeNull();
-    await saver(t, userId)(claim(1, { exp: 102, kills: 55 }));
+    await saver(t, userId)(claim(1, { exp: 84, kills: 55 }));
     expect(await t.query(internal.plains.joinFor, { userId, map: "plains1" })).toMatchObject({ level: 2, exp: 10, batch: 1 });
   });
 
@@ -275,20 +275,40 @@ describe("your progress", () => {
       if (row) await ctx.db.patch("plainsProfiles", row._id, { level: 8, exp: 1000, hp: 40, restSince: Date.now() });
     });
     const shownCarried = await anna.query(api.plains.mine, {});
-    expect(shownCarried).toMatchObject({ level: 9, exp: 34 });
+    expect(shownCarried).toMatchObject({ level: 9, exp: 229 });
     expect(shownCarried).not.toHaveProperty("hp");
     expect(shownCarried).not.toHaveProperty("restSince");
-    expect(await t.query(internal.plains.joinFor, { userId, map: "plains1" })).toMatchObject({ level: 9, exp: 34, hp: 130 });
-    expect(await save(claim(1, { exp: 2, kills: 1 }))).toMatchObject({ level: 9, exp: 34, batch: 1 });
+    expect(await t.query(internal.plains.joinFor, { userId, map: "plains1" })).toMatchObject({ level: 9, exp: 229, hp: 130 });
+    expect(await save(claim(1, { exp: 2, kills: 1 }))).toMatchObject({ level: 9, exp: 229, batch: 1 });
     later(60_000);
-    expect(await save(claim(2, { exp: 2, kills: 1 }))).toMatchObject({ level: 9, exp: 36 });
-    expect(await profileRow(t)).toMatchObject({ level: 9, exp: 36 });
+    expect(await save(claim(2, { exp: 2, kills: 1 }))).toMatchObject({ level: 9, exp: 231 });
+    expect(await profileRow(t)).toMatchObject({ level: 9, exp: 231 });
     await t.run(async (ctx) => {
       const row = await ctx.db.query("plainsProfiles").unique();
       if (row) await ctx.db.patch("plainsProfiles", row._id, { level: 10, exp: 0, hp: 40, restSince: undefined });
     });
     expect(await t.query(internal.plains.joinFor, { userId, map: "plains1" })).toMatchObject({ level: 10, exp: 0, hp: 40 });
     expect(await anna.query(api.plains.mine, {})).toMatchObject({ level: 10, exp: 0, hp: 40 });
+  });
+
+  test("a row saved under the 8 Dec bars, past the 9 Dec bar for its level, goes up a level with the rest on the next read and save", async () => {
+    const { t, anna, userId, save } = await inThePlains();
+    await save(claim(1, { exp: 2, kills: 1 }));
+    const patch = (level: number, exp: number) =>
+      t.run(async (ctx) => {
+        const row = await ctx.db.query("plainsProfiles").unique();
+        if (row) await ctx.db.patch("plainsProfiles", row._id, { level, exp, hp: 40, restSince: undefined });
+      });
+    await patch(30, 20546);
+    expect(await anna.query(api.plains.mine, {})).toMatchObject({ level: 31, exp: 4147 });
+    expect(await t.query(internal.plains.joinFor, { userId, map: "plains1" })).toMatchObject({ level: 31, exp: 4147, hp: 350 });
+    later(60_000);
+    expect(await save(claim(2, { exp: 4, kills: 1 }))).toMatchObject({ level: 31, exp: 4151 });
+    expect(await profileRow(t)).toMatchObject({ level: 31, exp: 4151 });
+    await patch(30, 16398);
+    expect(await anna.query(api.plains.mine, {})).toMatchObject({ level: 30, exp: 16398, hp: 40 });
+    await patch(49, 176962);
+    expect(await anna.query(api.plains.mine, {})).toMatchObject({ level: 50, exp: 0 });
   });
 
   test("joining reads the gear you wear, as long as you own it and are at its level", async () => {
@@ -1112,7 +1132,7 @@ describe("quests", () => {
     const balanceBefore = (await anna.query(api.coins.mine, {}))?.balance ?? 0;
     const claimed = await t.mutation(internal.plains.claimQuestFor, { userId, map: "highlands1", quest: "oh-deer" });
     expect(claimed).toMatchObject({ coins: 8, expGained: questExp("oh-deer") });
-    expect(questExp("oh-deer")).toBe(2125);
+    expect(questExp("oh-deer")).toBe(1695);
     expect((await anna.query(api.coins.mine, {}))?.balance).toBe(balanceBefore + 8);
   });
 
@@ -1127,7 +1147,7 @@ describe("quests", () => {
     const balanceBefore = (await anna.query(api.coins.mine, {}))?.balance ?? 0;
     const claimed = await t.mutation(internal.plains.claimQuestFor, { userId, map: "beach1", quest: "pinch-and-oink" });
     expect(claimed).toMatchObject({ coins: 6, expGained: questExp("pinch-and-oink") });
-    expect(questExp("pinch-and-oink")).toBe(1195);
+    expect(questExp("pinch-and-oink")).toBe(955);
     expect((await anna.query(api.coins.mine, {}))?.balance).toBe(balanceBefore + 6);
   });
 

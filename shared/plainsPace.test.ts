@@ -64,15 +64,15 @@ describe("the levelling pace, hunting on the right map", () => {
     expect([1, 2, 3, 5, 6, 8, 9, 11, 12, 15, 17, 18, 21, 24, 29].map(mapFor)).toEqual(["plains1", "plains1", "plains2", "plains2", "plains3", "plains3", "forest1", "forest1", "forest2", "forest3", "forest3", "highlands1", "highlands2", "highlands3", "highlands3"]);
   });
 
-  test("Lv. 1 takes 2 to 3 minutes, Lv. 10 about 14, and Lv. 1 to 10 under an hour (Daniel, Q97: keep Lv. 1 quick; 7 Dec: monsters give 25% more)", () => {
-    expect(minutes[0]).toBeGreaterThan(2);
-    expect(minutes[0]).toBeLessThan(3);
-    expect(minutes[9]).toBeGreaterThan(12);
-    expect(minutes[9]).toBeLessThan(16);
-    expect(total(1, 10)).toBeGreaterThan(45);
-    expect(total(1, 10)).toBeLessThan(60);
-    expect(total(10, 30) / 60).toBeGreaterThan(7);
-    expect(total(10, 30) / 60).toBeLessThan(9);
+  test("Lv. 1 takes about 2 minutes, Lv. 10 about 11, Lv. 1 to 10 about 40 minutes and Lv. 10 to 30 about 6 hours (Daniel, Q97: keep Lv. 1 quick; 7 Dec: monsters give 25% more; 9 Dec: Lv. 1 to 30 about 20% faster than before)", () => {
+    expect(minutes[0]).toBeGreaterThan(1.6);
+    expect(minutes[0]).toBeLessThan(2.2);
+    expect(minutes[9]).toBeGreaterThan(9.5);
+    expect(minutes[9]).toBeLessThan(12);
+    expect(total(1, 10)).toBeGreaterThan(36);
+    expect(total(1, 10)).toBeLessThan(48);
+    expect(total(10, 30) / 60).toBeGreaterThan(5.6);
+    expect(total(10, 30) / 60).toBeLessThan(7);
   });
 
   test("no level is quicker than the one before, but Lv. 20 with its new weapon", () => {

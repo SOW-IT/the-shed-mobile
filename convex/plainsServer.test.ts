@@ -88,7 +88,7 @@ describe("the room's way into Convex", () => {
 
   test("a signed milestone is saved once", async () => {
     const { t, userId } = await annaInThePlains();
-    const milestone = { userId, map: "plains1", batch: 1, exp: 102, kills: 55, spoils: { "green-snail-shell": 1 }, died: false };
+    const milestone = { userId, map: "plains1", batch: 1, exp: 84, kills: 55, spoils: { "green-snail-shell": 1 }, died: false };
     expect(await post(t, "/plains/milestone", milestone)).toEqual({ status: 200, body: { level: 2, exp: 10, batch: 1, lost: 0, spoils: { "green-snail-shell": 1 }, gear: {} } });
     expect((await post(t, "/plains/milestone", milestone)).body).toMatchObject({ batch: 1, exp: 10 });
     expect((await post(t, "/plains/milestone", { ...milestone, batch: 2, exp: 0, kills: 0, spoils: {}, fled: true })).body).toMatchObject({ batch: 2, exp: 10, lost: 0 });

@@ -66,12 +66,15 @@ export const MAX_LEVEL = 50;
  * From Lv. 10 the bar grows 12% a level (#787, Q81: "every level is harder and longer than previous but not by a
  * crazy amount"), so a level takes about 6% longer than the last: an hour by Lv. 29.
  */
-const LEVEL_10_BAR = 2130;
+const LEVEL_10_BAR = 1700;
 const EARLY_GROWTH = 1.29;
 const NEW_MAP_GROWTH = 1.71;
 const NEW_MAP_LEVELS: readonly number[] = [3, 6, 9];
 const LATE_FROM = 10;
 const LATE_GROWTH = 1.12;
+const TOP_FROM = 30;
+const TOP_GROWTH = 1.09;
+const lateBar = (level: number) => LEVEL_10_BAR * LATE_GROWTH ** (Math.min(level, TOP_FROM) - LATE_FROM) * TOP_GROWTH ** Math.max(0, level - TOP_FROM);
 const earlyBar = (level: number) => {
   let bar = LEVEL_10_BAR;
   for (let at = LATE_FROM - 1; at >= level; at--) bar /= NEW_MAP_LEVELS.includes(at + 1) ? NEW_MAP_GROWTH : EARLY_GROWTH;
@@ -80,7 +83,7 @@ const earlyBar = (level: number) => {
 export const expToNext = (level: number) => {
   if (level >= MAX_LEVEL) return 0;
   const at = Math.max(1, level);
-  return at < LATE_FROM ? earlyBar(at) : Math.round(LEVEL_10_BAR * LATE_GROWTH ** (at - LATE_FROM));
+  return at < LATE_FROM ? earlyBar(at) : Math.round(lateBar(at));
 };
 export const maxHp = (level: number, job?: Job) => Math.round((50 + 10 * (level - 1)) * hpMultiplier(job));
 

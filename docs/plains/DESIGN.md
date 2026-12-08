@@ -2043,6 +2043,29 @@ Daniel, 8 Dec, after #858: "for quests paying more, make the coins stay the same
 
 "Kill coins now" is what the quest's own kills bring on average at the new spoil prices: spoils by their drop chance, plus `GEAR_DROP_CHANCE` of a gear drop near the monster's level sold at half price. A quest's coins are now 0.8 to 2.8 times what its own kills sell for: first quests the most, a third quest about level with its kills.
 
+## Faster levelling: smaller EXP bars (9 Dec 2026, `balance/faster-levelling`)
+
+Daniel, 9 Dec: "make it a bit easier to lvl overall so that 30-50 isn't 25 hrs but around 15 hrs, so 1-30 becomes even easier", then: Lv. 1 to 30 about 20% faster than before, Lv. 30 to 50 about 15 hours, keeping "no level quicker than the one before".
+
+- **The bar** (`expToNext`): `LEVEL_10_BAR` 2,130 to 1,700, so every bar up to Lv. 30 is 0.8 of what it was, in the same shape (1.29 a level and 1.71 into a new map below Lv. 10, 1.12 a level from Lv. 10). From Lv. 30 the bar grows 1.09 a level (`TOP_GROWTH`) instead of 1.12, so Lv. 30 to 50 takes 15 hours. Bars: 74 at Lv. 1, 1,700 at Lv. 10, 5,280 at Lv. 20, 16,399 at Lv. 30, 38,822 at Lv. 40, 84,317 at Lv. 49. Lv. 1 to 10 totals 3,962 (was 4,963), Lv. 10 to 30 122,488 (was 153,473), Lv. 30 to 50 838,960 (was 1,480,433).
+- **The pace rule holds**: up to Lv. 30 every level's time is 0.8 of before, so the pace test's growth bounds pass unchanged; only its time targets moved. From Lv. 31 each level's time grows 1.09 / 1.12 (0.973) times what it did. On the planned Ruins and Mountains numbers each level there took at least 4.1% longer than the one before, so it still takes at least 1.3% longer (the Lv. 30 and 40 weapon levels aside, 5% and 9% quicker than the level before).
+- **Monster EXP and HP** unchanged, so the Ruins and Mountains plan's monster numbers stay as they are.
+- **Quest EXP** follows the bar as before (`questBarShare` of the bar at the map's middle level, capped at 39 kills' worth): every quest is the same share of a level, so the numbers drop about 20% (The Plains 1 60 / 75 / 90, The Forest 1 735 / 880 / 1,060, The Highlands 3 3,125 / 3,750 / 4,500). The cap no longer binds anywhere. The class quest pays `expToNext(10) / 2`, 850 (was 1,065).
+- **Saved progress**: Convex reads every profile through `settledProgress`, so EXP saved under the old bars past the new one carries into the next level with the rest, on the next read, join and save; nobody goes down. EXP saved under an old bar is always below that bar, which is under the new bar plus the next one, so it is one level up at most. At Lv. 49, EXP past the new bar takes you to Lv. 50, where EXP is 0 as always.
+- **Older apps** draw the EXP bar against the old, bigger bar until they update (the bar looks less full); levels and EXP come from Convex and the room.
+
+Hunting hours on the pace test's yardstick (`shared/plainsPace.test.ts`), with The Ruins and The Mountains as planned in `docs/plains/plans/next-work-guide.md` from Lv. 23:
+
+| Levels | Before | Now |
+| --- | --- | --- |
+| 1 to 10 | 0.87 (52 min) | 0.69 (42 min) |
+| 10 to 20 | 3.0 | 2.4 |
+| 20 to 30 | 4.9 | 3.9 |
+| 30 to 40 | 8.8 | 6.1 |
+| 40 to 50 | 16.6 | 8.8 |
+| 1 to 30 | 8.8 | 7.0 |
+| 30 to 50 | 25.4 | 14.9 |
+
 ## Next agent: start here
 
 1. **PR 1 and PR 2 are fully decided** (rounds 1 to 4, 3 Dec 2026). Build from the statuses above, not the recommendations: where they differ, the status wins.
