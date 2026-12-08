@@ -131,9 +131,11 @@ describe("the numbers Daniel decided (8 Dec; rank 1 are his)", () => {
     }
     for (let rank = 1; rank <= 10; rank++) expect(jobCooldownOf("smokebomb", rank)).toBe(jobCooldownOf("dodge", 10));
     // Daniel, 9 Dec 2026: "start with only 1.2s of critical hit chance and cooldown should start longer than lvl 10 of dodge".
-    // The cooldown falls as Dodge's does, 2.6 s to 2 s, never under Dodge at rank 10; the window grows 1.2 s to 2 s.
+    // Then (7:48am): "shadow step should start at around rank 5 of dodge's cooldown". It falls from there to Dodge's rank 10, never under it; the window grows 1.2 s to 2 s.
     expect(Array.from({ length: 10 }, (_, i) => jobCooldownOf("shadowstep", i + 1))).toEqual([2600, 2500, 2500, 2400, 2300, 2300, 2200, 2100, 2100, 2000]);
-    for (let rank = 1; rank <= 10; rank++) expect(jobCooldownOf("shadowstep", rank)).toBe(jobCooldownOf("dodge", rank));
+    expect(jobCooldownOf("shadowstep", 1)).toBe(jobCooldownOf("dodge", 5));
+    expect(jobCooldownOf("shadowstep", 10)).toBe(jobCooldownOf("dodge", 10));
+    for (let rank = 1; rank <= 10; rank++) expect(jobCooldownOf("shadowstep", rank)).toBeGreaterThanOrEqual(jobCooldownOf("dodge", 10));
     expect(jobCooldownOf("shadowstep", 1)).toBeGreaterThan(jobCooldownOf("dodge", 10));
     expect(Array.from({ length: 10 }, (_, i) => shadowStepOf(i + 1).ms)).toEqual([1200, 1300, 1400, 1500, 1600, 1600, 1700, 1800, 1900, 2000]);
     expect(shadowStepOf(1)).toEqual({ ms: 1200, bonus: 0.5 });
