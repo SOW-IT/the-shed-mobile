@@ -94,8 +94,8 @@ type JobSkillRow = {
   landsMs?: number;
   /** Its own chance of a critical hit (Backstab), in place of the class's. */
   critChance?: Scale;
-  /** How long after the cast the next stab is primed (Shadow Step), in ms, and what it adds to a critical hit's multiplier. */
-  primeMs?: number;
+  /** How long after the cast the next stab is primed (Shadow Step), in ms (to the nearest 0.1 s), and what it adds to a critical hit's multiplier. */
+  primeMs?: Scale;
   primed?: Scale;
   /** How long the monsters chasing you lose you (Smoke Bomb), in ms. */
   lostMs?: Scale;
@@ -143,9 +143,10 @@ export const JOB_SKILL_TABLE = {
   rollshot: { job: "archer", name: "Roll Shot", blurb: "Roll backwards out of trouble while loosing an arrow at your target, or straight ahead.", charge: false, cooldownMs: [8000, -300], lastsMs: 500, hitsAtMs: [200], damage: [0.9, 0.03], reach: [JOB_BASICS.archer.reach, 0], distance: [2.5, 0], moveMs: 500, knockback: 0.15, stunMs: RANGED_STUN_MS },
   arrowrain: { job: "archer", name: "Arrow Rain", blurb: "Hold to aim a volley, let go to rain arrows on the spot: the longer the hold, the longer the rain.", charge: true, cooldownMs: [14000, -500], lastsMs: 300, damage: [0.4, 0.015], radius: [1.6, 0.05], reach: [JOB_BASICS.archer.reach, 0], fullMs: 1500, minHoldMs: 300, knockback: 0.1, stunMs: RAIN_STUN_MS },
   // The Rogue's upgrades, the fourth round. Triple Stab's cooldown falls 0.1 s a rank from 7.4 s (5692.3 shows 7.4 s, 5000 6.5 s). The rest keep their skill's rank-10 cooldown: 5300 shows 6.89 s, 1550 2.015 s, 6300 8.19 s.
+  // Shadow Step (Daniel, 9 Dec 2026) is the exception: its cooldown falls as Dodge's does, 2.6 s at rank 1 to 2 s at rank 10, and its primed window grows from 1.2 s to 2 s.
   triplestab: { job: "rogue", name: "Triple Stab", blurb: "Hold briefly, let go to lunge into the first monster in your way and stab it three times.", from: "twinstab", set: 4, charge: true, cooldownMs: [5692.3, -76.92], lastsMs: 550, hitsAtMs: [150, 300], damage: [1.1, 0.064444], distance: [3, 0], fullMs: 350, minHoldMs: 350, moveMs: 200, knockback: 0.6 },
   backstab: { job: "rogue", name: "Backstab", blurb: "Vanish and reappear behind your locked or closest monster in reach for one giant stab, far more likely than a stab to land as a critical hit.", from: "twinstab", set: 4, charge: false, cooldownMs: [5300, 0], lastsMs: 450, hitsAtMs: [200], damage: [2.8, 0.038889], critChance: [0.4, 0.033333], reach: [4, 0], moveMs: 50, safeMs: [450, 0], knockback: 0.6 },
-  shadowstep: { job: "rogue", name: "Shadow Step", blurb: "A quick sidestep that nothing can touch for a moment. Your next stab within 2 seconds is a sure critical hit, and hits harder still.", from: "dodge", set: 4, charge: false, cooldownMs: [1550, 0], lastsMs: 150, distance: [1.8, 0], safeMs: [550, 16.6667], moveMs: 150, primeMs: 2000, primed: [0.5, 0.077778] },
+  shadowstep: { job: "rogue", name: "Shadow Step", blurb: "A quick sidestep that nothing can touch for a moment. Your next stab within a second or two is a sure critical hit, and hits harder still.", from: "dodge", set: 4, charge: false, cooldownMs: [2000, -50], lastsMs: 150, distance: [1.8, 0], safeMs: [550, 16.6667], moveMs: 150, primeMs: [1200, 88.8889], primed: [0.5, 0.077778] },
   smokebomb: { job: "rogue", name: "Smoke Bomb", blurb: "A quick sidestep in a burst of smoke that nothing can touch for a moment. The monsters chasing you lose you until the smoke clears or you hit them. A boss is never fooled.", from: "dodge", set: 4, charge: false, cooldownMs: [1550, 0], lastsMs: 150, distance: [1.8, 0], safeMs: [550, 16.6667], moveMs: 150, lostMs: [1500, 166.6667] },
   bladestorm: { job: "rogue", name: "Blade Storm", blurb: "Spin with your knives out, hitting every monster all around you three times.", from: "fanofknives", set: 4, charge: false, cooldownMs: [6300, 0], lastsMs: 700, hitsAtMs: [150, 330, 510], damage: [0.6, 0.038889], radius: [3.1, 0.055556], knockback: 0.3 },
   daggervolley: { job: "rogue", name: "Dagger Volley", blurb: "Throw a fan of daggers far ahead of you, hitting every monster in it.", from: "fanofknives", set: 4, charge: false, cooldownMs: [6300, 0], lastsMs: 450, hitsAtMs: [200], damage: [1.4, 0.088889], reach: [4.5, 0.11111], halfAngle: 0.6, knockback: 0.4 },
@@ -255,7 +256,7 @@ export const fallingStar = (rank: number) => ({ radius: jobRadius("fallingstar",
 /** Backstab's chance of a critical hit. */
 export const backstabCritOf = (rank: number) => atRank(JOB_SKILL_TABLE.backstab.critChance, rank);
 /** Shadow Step: how long the next stab is primed, and what it adds to a critical hit's multiplier. */
-export const shadowStepOf = (rank: number) => ({ ms: JOB_SKILL_TABLE.shadowstep.primeMs, bonus: atRank(JOB_SKILL_TABLE.shadowstep.primed, rank) });
+export const shadowStepOf = (rank: number) => ({ ms: Math.round(atRank(JOB_SKILL_TABLE.shadowstep.primeMs, rank) / 100) * 100, bonus: atRank(JOB_SKILL_TABLE.shadowstep.primed, rank) });
 /** How long Smoke Bomb's smoke hides you from the monsters that were chasing you, in ms. */
 export const smokeMsOf = (rank: number) => Math.round(atRank(JOB_SKILL_TABLE.smokebomb.lostMs, rank));
 
