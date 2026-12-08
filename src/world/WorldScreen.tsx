@@ -39,7 +39,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { keyboardLift } from "@/hooks/keyboardOverlap";
 import { useKeyboardHeight } from "@/hooks/useKeyboardInset";
 import { announce } from "./announce";
-import { ARRIVE_WAIT_MS, arrivedAt, FADE_IN_MS, FADE_OUT_MS, sceneFor, TRIP_GIVE_UP_MS } from "./trip";
+import { ARRIVE_WAIT_MS, arrivedAt, FADE_IN_MS, FADE_OUT_MS, sceneFor, TRIP_CANCELLED, TRIP_GIVE_UP_MS } from "./trip";
 import { APPROACH_MS, approachStep } from "./approach";
 import { CharacterEditor } from "./CharacterEditor";
 import { Garden, type GardenFarm, type GardenYard } from "./Garden";
@@ -966,6 +966,11 @@ export const WorldScreen = ({
         if (settled) return;
         settled = true;
         tripping.current = false;
+        if (problem === TRIP_CANCELLED) {
+          lighten();
+          onFailed?.();
+          return;
+        }
         if (problem) {
           lighten();
           setNote(problem);
@@ -2676,7 +2681,7 @@ const styles = StyleSheet.create({
   veil: { backgroundColor: garden.ink },
   between: { backgroundColor: garden.ink, alignItems: "center", justifyContent: "center" },
   betweenText: { color: hud.cream, fontFamily: fonts.displaySemi, fontSize: 15 },
-  betweenLeave: { marginTop: 18, paddingHorizontal: 18, paddingVertical: 10, borderRadius: 999, backgroundColor: hud.cream },
+  betweenLeave: { marginTop: 18, minHeight: 44, justifyContent: "center", paddingHorizontal: 18, paddingVertical: 10, borderRadius: 999, backgroundColor: hud.cream },
   betweenLeaveText: { color: hud.forest, fontFamily: fonts.displaySemi, fontSize: 14 },
   pressed: { opacity: 0.75 },
   badge: {
