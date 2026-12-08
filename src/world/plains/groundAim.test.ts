@@ -136,6 +136,22 @@ describe("the phone's ground aim", () => {
     expect(landsWhereShown(tooLate, 600 + 300)).toBeCloseTo(GROUND_AIM_NEAR, 2);
   });
 
+  test("a dead-zone aim lifted just before the press is not carried, so the ring starts at the default and stays there", () => {
+    const lifted = holdAim(feed([[0, { x: 0.1, z: 0 }], [50, null]]), T0 + 100);
+    expect(aimingStick(lifted, T0 + 100)).toBeNull();
+    expect(landsWhereShown(lifted, 100)).toBeCloseTo(REACH, 2);
+    expect(landsWhereShown(lifted, 100 + 300)).toBeCloseTo(REACH, 2);
+  });
+
+  test("an aim carried into a hold that is cancelled is not carried again by a quick re-press", () => {
+    const carried = holdAim(feed([[0, { x: 0, z: 0.45 }], [50, null]]), T0 + 600, T0 + 150);
+    const cancelled = holdAim(carried, null);
+    expect(aimingStick(cancelled, T0 + 700)).toBeNull();
+    const repressed = holdAim(cancelled, T0 + 750);
+    expect(aimingStick(repressed, T0 + 750 + 300)).toBeNull();
+    expect(landsWhereShown(repressed, 750 + 300)).toBeCloseTo(REACH, 2);
+  });
+
   test("letting go of the skill ends the hold, so the kept aim expires again", () => {
     const released = holdAim(feedHolding(0, [[10, { x: 0, z: 0.45 }], [100, null]]), null);
     expect(aimingStick(released, T0 + 100 + AIM_LET_GO_MS + 1)).toBeNull();
