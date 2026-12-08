@@ -3,12 +3,14 @@ import {
   addFighter,
   FIELD_TOP,
   advance,
+  gapAfter,
   inBounds,
   inMoveMark,
   maxHp,
   MONSTERS,
   reachPastTrees,
   treesOf,
+  TOUCH_RANGE,
   TREE_TRUNK,
   MOVE_WINDUP_MS,
   newField,
@@ -25,8 +27,8 @@ import {
 import { seenMonster } from "./plainsRoom";
 
 const sideTree = () => {
-  const tree = treesOf("forest3").find((t) => t.x === -11.1 && t.z === 4.4);
-  if (!tree) throw new Error("The Forest 3 has no tree at (-11.1, 4.4)");
+  const tree = treesOf("forest3").find((t) => t.x === -4.2 && t.z === 0.4);
+  if (!tree) throw new Error("The Forest 3 has no tree at (-4.2, 0.4)");
   return tree;
 };
 
@@ -121,8 +123,26 @@ describe("special moves (Daniel, 6 Dec: wind-up + ground mark)", () => {
     expect(field.fighters.target.hp).toBe(maxHp(16));
     expect(field.fighters.beside.hp).toBeLessThan(maxHp(16));
     expect(m.move).toBeNull();
-    expect(m.nextMoveAt).toBe(field.now + spec.cooldownMs);
-    expect(m.x).toBe(0);
+    expect(m.nextMoveAt).toBe(field.now + gapAfter(spec.gapMs, 7, field.now));
+    expect(m.x).toBeGreaterThan(0);
+  });
+
+  test("a monkey keeps walking at you while it throws, and the coconut leaves from where it stood at the release", () => {
+    const m = monster("monkey", { x: 0, z: 0 }, "target");
+    const field = fieldWith("forest3", [{ id: "target", at: { x: 0, z: 4 } }], m);
+    const spec = moveOf("monkey");
+    advance(field, START + STEP_MS);
+    expect(m.move?.kind).toBe("throw");
+    advance(field, START + STEP_MS + spec.windupMs / 2);
+    expect(m.moving).toBe(true);
+    advance(field, START + STEP_MS + spec.windupMs);
+    expect(m.z).toBeGreaterThan(0.2);
+    const released = { x: m.x, z: m.z };
+    expect(m.move?.from).toEqual(released);
+    advance(field, START + STEP_MS + spec.windupMs + spec.flightMs - STEP_MS);
+    expect(m.move?.from).toEqual(released);
+    expect(m.z).toBeGreaterThan(released.z);
+    expect(m.move?.to).toEqual({ x: 0, z: 4 });
   });
 
   test("a snake lunges 2 units along a lane: it hits whoever is in the lane and ends there, not someone to the side", () => {
@@ -167,7 +187,7 @@ describe("special moves (Daniel, 6 Dec: wind-up + ground mark)", () => {
     expect(to.z).toBeCloseTo(at.z);
   });
 
-  test("inBounds keeps every spot inside the map and out of every trunk, even by a tree that stands over the edge (CodeRabbit on #798)", () => {
+  test("inBounds keeps every spot inside the map and out of every trunk (CodeRabbit on #798)", () => {
     const edge = { minX: -11.4, maxX: 11.4, minZ: FIELD_TOP, maxZ: 9.3 };
     const maps = Object.keys(PLAINS) as PlainsMap[];
     for (const map of maps) {
@@ -185,11 +205,26 @@ describe("special moves (Daniel, 6 Dec: wind-up + ground mark)", () => {
         }
       }
     }
-    const tree = treesOf("plains1").find((t) => t.x === 11.1 && t.z === 2.5);
-    expect(tree).toBeDefined();
-    const kept = inBounds({ x: 11.3, z: 2.5 }, "plains1");
-    expect(kept.x).toBe(edge.maxX);
-    expect(Math.hypot(kept.x - 11.1, kept.z - 2.5)).toBeCloseTo(TREE_TRUNK);
+  });
+
+  test("a monster chasing you round a tree walks round its trunk instead of stalling against it, on every map from every side (Daniel, 8 Dec)", () => {
+    for (const map of Object.keys(PLAINS) as PlainsMap[]) {
+      for (const tree of treesOf(map)) {
+        for (let turn = 0; turn < 8; turn++) {
+          const angle = (turn * Math.PI) / 4;
+          const away = { x: Math.sin(angle), z: Math.cos(angle) };
+          const m = monster("stump", { x: tree.x - away.x * 1.6, z: tree.z - away.z * 1.6 }, "target");
+          const field = fieldWith(map, [{ id: "target", at: { x: tree.x + away.x * 1, z: tree.z + away.z * 1 } }], m);
+          field.fighters.target.guardUntil = Infinity;
+          let closest = Infinity;
+          while (field.now < START + 8000 && closest > TOUCH_RANGE) {
+            advance(field, field.now + STEP_MS);
+            closest = Math.min(closest, Math.hypot(m.x - field.fighters.target.x, m.z - field.fighters.target.z));
+          }
+          expect(closest, `${map} ${tree.id} from ${turn}`).toBeLessThanOrEqual(TOUCH_RANGE);
+        }
+      }
+    }
   });
 
   test("reachPastTrees: full reach with nothing in the way, short of the first trunk otherwise", () => {
@@ -228,15 +263,11 @@ describe("special moves (Daniel, 6 Dec: wind-up + ground mark)", () => {
     expect(field.fighters.target.hp).toBe(maxHp(16));
   });
 
-  test("a monkey keeps a few steps away while its throw cools down", () => {
+  test("a monkey walks right up to you while its throw cools down, with no standing off (Daniel, 8 Dec)", () => {
     const m = monster("monkey", { x: 0, z: 0 }, "target", { nextMoveAt: START + 60_000 });
     const field = fieldWith("forest3", [{ id: "target", at: { x: 0, z: 2 } }], m);
-    advance(field, START + 500);
-    expect(m.x).toBe(0);
-    expect(m.z).toBe(0);
-    field.fighters.target.z = 5;
-    advance(field, START + 1500);
-    expect(m.z).toBeGreaterThan(0);
+    advance(field, START + 3000);
+    expect(2 - m.z).toBeLessThan(1);
   });
 
   test("the mark: a lane for a lunge, a ring for a throw", () => {

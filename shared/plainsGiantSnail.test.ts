@@ -19,7 +19,8 @@ import {
   SPAWN_MS,
   steer,
   STEP_MS,
-  STOMP_COOLDOWN_MS,
+  gapAfter,
+  STOMP_GAP_MS,
   STOMP_RADIUS,
   STOMP_WINDUP_MS,
   supports,
@@ -169,7 +170,8 @@ describe("Giant Snail in The Plains 3", () => {
     expect(far.hp).toBe(140);
     expect(dodging.hp).toBe(140);
 
-    const duringCooldown = advance(field, field.now + STOMP_COOLDOWN_MS - STEP_MS);
+    const duringCooldown = advance(field, field.now + STOMP_GAP_MS.min - STEP_MS);
+    expect(boss.nextStompAt).toBe(start + STEP_MS + STOMP_WINDUP_MS + gapAfter(STOMP_GAP_MS, 77, start + STEP_MS + STOMP_WINDUP_MS));
     expect(boss.stompAt).toBeNull();
     expect(ofKind(duringCooldown, "stomp")).toHaveLength(0);
   });

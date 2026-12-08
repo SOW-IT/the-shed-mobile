@@ -221,9 +221,11 @@ Portals join neighbouring maps, and each portal shows its map's
 **recommended level**. A portal takes you at any level (since 6 Dec): below
 the map's lowest recommended level it warns "Your level is too low for this
 area" and still takes you. Only the World map's teleport is locked below that
-level. Each map has its own row of trees along its side edges, with
-trunks you walk round, and a wooden **fence** along its top (since 7 Dec)
-that nobody, monster or person, gets past into the sky.
+level. Each map has its own trees, with trunks you and the monsters walk
+round, scattered through the middle of the map and kept well clear of every
+edge (since 8 Dec; they used to line the side edges, where monsters got
+stuck), and a wooden **fence** along its top (since 7 Dec) that nobody,
+monster or person, gets past into the sky.
 _Avoid_: level, stage, zone
 
 **Portal**:
@@ -428,7 +430,11 @@ dashing out of it dodges it. A hawk whose target falls or leaves mid-dive
 comes down where it is instead, and its mark hurts nobody. A monster making one isn't
 stunned or knocked back, and its body doesn't hurt on touch. The Giant Snail's
 stomp came first and works much the same, but with a 1.2 s wind-up, and its
-body still hurts on touch while it stomps.
+body still hurts on touch while it stomps. The wait before the next move is
+random each time, within a range set per monster (since 8 Dec, Daniel: moves
+come more often and less predictably), so you can't count the beat. The monkey
+keeps walking at you while it throws and between throws; it no longer stands
+off a few steps away.
 _Avoid_: attack, skill (those are yours)
 
 **Out of reach**:
