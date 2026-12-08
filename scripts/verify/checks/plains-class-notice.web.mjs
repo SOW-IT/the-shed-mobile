@@ -122,6 +122,16 @@ try {
       }
       await expect(page, `at ${screen.width}x${screen.height} the notice is clear of ${id} (${JSON.stringify(notice)} vs ${JSON.stringify(other)})`, !overlaps(notice, other));
     }
+    const bag = await page.getByTestId("plains-bag").boundingBox();
+    const bars = await page.getByTestId("plains-bars").boundingBox();
+    if (bag && bars) {
+      await expect(page, `at ${screen.width}x${screen.height} the Bag is under the bars (${JSON.stringify(bag)} vs ${JSON.stringify(bars)})`, bag.y >= bars.y + bars.height && bag.y + bag.height <= screen.height);
+      await expect(page, `at ${screen.width}x${screen.height} the Bag is at the bars' right end (${JSON.stringify(bag)} vs ${JSON.stringify(bars)})`, bag.x > bars.x + bars.width / 2 && Math.abs(bag.x + bag.width - (bars.x + bars.width)) <= 1);
+      for (const id of ["plains-attack", "plains-skill-q", "plains-skill-e", "plains-skill-r", "plains-skill-f", "plains-potions"]) {
+        const other = await page.getByTestId(id).first().boundingBox();
+        await expect(page, `at ${screen.width}x${screen.height} the Bag is clear of ${id} (${JSON.stringify(bag)} vs ${JSON.stringify(other)})`, other !== null && !overlaps(bag, other));
+      }
+    } else failures.push(`at ${screen.width}x${screen.height} the Bag or the bars have no box`);
     await page.screenshot({ path: `${OUT}/plains-notice-${screen.width}x${screen.height}.png` });
   }
   await page.getByTestId("plains-leave").click();
