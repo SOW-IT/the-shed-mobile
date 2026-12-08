@@ -212,7 +212,7 @@ describe("Giant Snail in The Plains 3", () => {
     let kills = 0;
     const drops: Extract<FieldEvent, { kind: "gear" }>[] = [];
     for (let id = 1; id <= 400; id++) {
-      const field = newField("plains3", start, 13);
+      const field = newField("plains3", start, id);
       addFighter(field, newFighter("a", { level: 10, exp: 0 }, { x: 0, z: 0 }, start));
       field.bossAt = null;
       field.respawns = [];
