@@ -75,7 +75,7 @@ import { touchOf, unturnedTouches } from "./touches";
 import { BODY_REACH, bodyGap, fieldTap, onBody, unmodified } from "./fieldTap";
 import { offButton, touchAsk, withOff } from "./skillQueue";
 import { KeysCard } from "../KeysCard";
-import { closeTopmost, drinksPotion, fighterPanelOf, keyName, keyOutcome, MOVE_KEYS, playKeysFree, shortcutOf, SWING_KEY, typingIn, type KeyPanel, type Shortcut } from "../webKeys";
+import { closeTopmost, drinksPotion, swallowsHeldPress, fighterPanelOf, keyName, keyOutcome, MOVE_KEYS, playKeysFree, shortcutOf, SWING_KEY, typingIn, type KeyPanel, type Shortcut } from "../webKeys";
 
 const PORTAL_ART = require("../../../assets/images/plains/portal.png") as ImageSourcePropType;
 
@@ -130,6 +130,7 @@ type Props = {
   talkNow?: () => number;
   onReact?: (id: EmoteId) => void;
   covered?: boolean;
+  chatOpen?: boolean;
 };
 
 type Joystick = { finger: number; x: number; y: number; dx: number; dy: number; moved: boolean };
@@ -151,7 +152,7 @@ export const PlainsView = (props: Props) => {
   );
 };
 
-const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onExit, onDepart, onDrawn, chatLog, onChat, covered = false, backAsked = false, onBackSeen, onProfile, placeCounts, talkers = NO_TALKERS, talkNow = Date.now, onReact, sideways }: Props & { sideways: SidewaysView }) => {
+const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onExit, onDepart, onDrawn, chatLog, onChat, covered = false, chatOpen = false, backAsked = false, onBackSeen, onProfile, placeCounts, talkers = NO_TALKERS, talkNow = Date.now, onReact, sideways }: Props & { sideways: SidewaysView }) => {
   const safe = useSafeAreaInsets();
   const insets = sideways.insets ?? safe;
   const turnedRef = useRef(sideways.turned);
@@ -289,6 +290,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
   const keyBusy = stuck || leaveOpen || questsOpen !== null || partyShown || reactionsOpen;
   const panelNow = (): KeyPanel | null => (keysOpen ? "keys" : mapOpen ? "map" : bagOpen ? "bag" : (menu ?? fighterPanel()));
   const onShortcut = (shortcut: Shortcut) => {
+    if (chatOpen) return false;
     if (shortcut === "close")
       return (
         !stuck &&
@@ -370,6 +372,11 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
           held.clear();
           apply();
         }
+        return;
+      }
+      if (swallowsHeldPress(key, event.repeat, playFreeRef.current())) {
+        event.preventDefault();
+        event.stopPropagation();
         return;
       }
       const shortcut = shortcutOf(event, "plains");

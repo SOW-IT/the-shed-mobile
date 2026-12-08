@@ -2296,7 +2296,8 @@ export const WorldScreen = ({
           onBackSeen={onStay}
           chatLog={<ChatLog roomId={world.roomId} onLine={openSpeaker} muted={muted} serverNow={world.serverNow} status={null} lines={PLAINS_CHAT_LINES} text={tableLog.text} fresh={chatFresh} />}
           onChat={() => setPlainsChat(true)}
-          covered={plainsChat || cardsOver}
+          covered={cardsOver}
+          chatOpen={plainsChat}
           placeCounts={world.placeCounts}
           talkers={plainsTalkers}
           talkNow={world.serverNow}

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { closeTopmost, drinksPotion, fighterPanelOf, keyName, keyOutcome, keysFor, MOVE_KEYS, playKeysFree, shortcutOf, SWING_KEY, typingIn, WEB_KEYS } from "./webKeys";
+import { closeTopmost, drinksPotion, swallowsHeldPress, fighterPanelOf, keyName, keyOutcome, keysFor, MOVE_KEYS, playKeysFree, shortcutOf, SWING_KEY, typingIn, WEB_KEYS } from "./webKeys";
 
 const press = (key: string, mods: Partial<{ ctrlKey: boolean; metaKey: boolean; altKey: boolean }> = {}) => ({ key, ctrlKey: false, metaKey: false, altKey: false, ...mods });
 
@@ -186,4 +186,18 @@ test("the keys card lists T for the Ultimate in the Plains only, and T is no sho
   expect(keysFor("plains").find((row) => row.shown === "T")?.does).toBe("Use your Ultimate");
   expect(keysFor("world").some((row) => row.shown === "T")).toBe(false);
   expect(shortcutOf(press("t"), "plains")).toBeNull();
+});
+
+describe("swallowsHeldPress", () => {
+  test("a Space or Enter held from before a dialog opened never presses its button", () => {
+    expect(swallowsHeldPress(" ", true, false)).toBe(true);
+    expect(swallowsHeldPress("Enter", true, false)).toBe(true);
+  });
+
+  test("a fresh press in the dialog, or a held Space in play, goes through", () => {
+    expect(swallowsHeldPress(" ", false, false)).toBe(false);
+    expect(swallowsHeldPress("Enter", false, false)).toBe(false);
+    expect(swallowsHeldPress(" ", true, true)).toBe(false);
+    expect(swallowsHeldPress("Tab", true, false)).toBe(false);
+  });
 });

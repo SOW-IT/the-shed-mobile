@@ -79,4 +79,6 @@ export const closeTopmost = (layers: readonly (readonly [boolean, () => void])[]
 
 export const fighterPanelOf = (open: string | null, me: string | null, shown: boolean): KeyPanel | null => (open === null || !shown ? null : open === me ? "card" : "fighter");
 
+export const swallowsHeldPress = (key: string, repeat: boolean, playFree: boolean) => repeat && !playFree && (key === SWING_KEY || key === "Enter");
+
 export const playKeysFree = (busy: boolean, panel: KeyPanel | null) => !busy && panel === null;
