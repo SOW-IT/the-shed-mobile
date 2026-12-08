@@ -53,7 +53,7 @@ import {
   raging,
 } from "../../../shared/plains";
 import { isUltimateId, meterFull, ultimateLastsMs, GALE } from "../../../shared/plainsUltimates";
-import { firstHitMs, flashedBy, holdOver, keptAfterShown, keptWhileHeld, leadOf, splitEarly, splitLandings, type Unlanded } from "./earlyHits";
+import { firstHitMs, flashedBy, holdOver, keptAfterShown, keptWhileHeld, landsAtLungeEnd, leadOf, splitEarly, splitLandings, type Unlanded } from "./earlyHits";
 import { laggedLine, traceFrame } from "./lagSim";
 import { freshAsks, pausedAsks, type SkillAsk } from "./skillQueue";
 import { bumpProof, heardOwn, hpWhileDrinking, moveOwn, nextAttackFacing, nextLocalSwing, pushOwn, safeAfterCast, safeAfterRelease, shownOwn, shownSwingAt, startOwn, type AttackFacing, type LocalSwing, type Own, type Press } from "./predict";
@@ -417,7 +417,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
       const jobOf = (fighter: string) => fighters.find((f) => f.id === fighter)?.job;
       const where = (fighter: string) => fighters.find((f) => f.id === fighter) ?? null;
       const lungeLeft = lungeUntil - effectAt;
-      const lunging = (hit: Extract<FieldEvent, { kind: "hit" }>) => lungeLeft > 0 && hit.by === me && (hit.skill === "pierce" || isLungeStab(hit.skill) || isRushSkill(hit.skill));
+      const lunging = (hit: Extract<FieldEvent, { kind: "hit" }>) => lungeLeft > 0 && hit.by === me && landsAtLungeEnd(hit.skill);
       const landsIn = (hit: Extract<FieldEvent, { kind: "hit" }>) => (lunging(hit) ? lungeLeft : (shotTimes.get(hit)?.wait ?? 0) + flightMs(hit, jobOf(hit.by)));
       const { shown, landing } = splitLandings(events, me, landsIn);
       for (const { wait, events: held } of landing) {
