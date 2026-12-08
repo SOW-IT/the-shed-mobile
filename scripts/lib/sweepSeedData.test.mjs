@@ -246,6 +246,12 @@ describe("the Plains checks' fighters", () => {
       // One point to choose, and one more so the check can raise it a rank.
       expect(jobPointsLeft(chooser.level, chooser.learned)).toBeGreaterThanOrEqual(2);
     }
+    // The iOS check's admin has both open too; it only reads the warning and cancels.
+    const adminRow = rows().plainsProfiles.filter((profile) => profile.email === SWEEP_PEOPLE.admin);
+    expect(adminRow).toHaveLength(1);
+    const admin = classLearnedOf(adminRow[0].jobSkills, adminRow[0].jobUpgrades, adminRow[0].job);
+    expect([upgradeState(admin, "tripleclaw"), upgradeState(admin, "fireball")]).toEqual(["open", "open"]);
+    expect(jobPointsLeft(adminRow[0].level, admin)).toBeGreaterThanOrEqual(1);
     const locked = learned(UPGRADE_LOCKED);
     expect([upgradeState(locked.learned, "tripleclaw"), upgradeState(locked.learned, "fireball")]).toEqual(["locked", "locked"]);
     const caster = learned(UPGRADE_CASTER);

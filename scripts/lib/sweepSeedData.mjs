@@ -241,6 +241,8 @@ export const SKILLS_MAXED = 75;
 // The skill tree check (plains-skill-tree): Mages at each stage of Twin Claw's
 // pair of upgrades. Choosing is for good, so there's one chooser a run (CI
 // runs a check up to three times on one backend), as with the fountain.
+// The admin is one more Mage with both upgrades open: the iOS check signs in as the admin (as every iOS check
+// does), reads the warning and cancels, so it leaves the choice as it found it.
 export const UPGRADE_CHOOSERS = [80, 81, 82];
 export const UPGRADE_LOCKED = 83;
 export const UPGRADE_CASTER = 84;
@@ -301,6 +303,7 @@ const plainsRows = (now) => [
   plainsRow(person(SKILLS_SPENDER).email, now, { kills: 500, ...SKILLS_SPENDER_ROW, jobSince: now - DAY }),
   plainsRow(person(SKILLS_MAXED).email, now, { kills: 900, ...SKILLS_MAXED_ROW, jobSince: now - DAY }),
   ...UPGRADE_CHOOSERS.map((i) => plainsRow(person(i).email, now, { kills: 600, ...UPGRADE_CHOOSER_ROW, jobSince: now - DAY })),
+  plainsRow(SWEEP_PEOPLE.admin, now, { kills: 600, ...UPGRADE_CHOOSER_ROW, jobSince: now - DAY }),
   plainsRow(person(UPGRADE_LOCKED).email, now, { kills: 300, ...UPGRADE_LOCKED_ROW, jobSince: now - DAY }),
   plainsRow(person(UPGRADE_CASTER).email, now, { kills: 600, ...UPGRADE_CASTER_ROW, jobSince: now - DAY }),
   plainsRow(person(QUEST_KILLER).email, now, { kills: 70, ...FIGHTER_GEAR[2], quests: Object.fromEntries(Object.entries(QUEST_KILLER_QUESTS).map(([id, quest]) => [id, { ...quest, acceptedAt: now - DAY }])) }),

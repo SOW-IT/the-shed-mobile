@@ -2,7 +2,7 @@
 // 8 Dec 2026; docs/plains/DESIGN.md "Plan: upgrades", docs/adr/0026). This PR
 // has the Mage's first pair, Triple Claw and Fireball, from Twin Claw.
 import { describe, expect, test } from "vitest";
-import { addFighter, advance, askCast, jobSkillRoll, newField, newFighter, STEP_MS, type Field, type FieldEvent, type Monster } from "./plains";
+import { addFighter, advance, askCast, jobSkillRoll, needsTarget, newField, newFighter, STEP_MS, type Field, type FieldEvent, type Monster } from "./plains";
 import {
   canRaiseJobSkill,
   castAs,
@@ -234,6 +234,11 @@ describe("Triple Claw in a map", () => {
     }
     expect(hits.every((hit) => hit.skill === "tripleclaw" && hit.from !== undefined && hit.monster === target.id)).toBe(true);
     expect(ofKind(run(field, 400), "hit")).toHaveLength(0);
+  });
+
+  test("the phone asks for a monster in reach before it sends Twin Claw or either upgrade, and for no other skill", () => {
+    expect((["twinclaw", "tripleclaw", "fireball"] as const).map(needsTarget)).toEqual([true, true, true]);
+    expect((["blink", "groupheal", "doubleshot", "arrowrain", "cleave", "heavy"] as const).map(needsTarget)).toEqual([false, false, false, false, false, false]);
   });
 
   test("with nothing in reach it fizzles and spends no cooldown", () => {
