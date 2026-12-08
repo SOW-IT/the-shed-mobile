@@ -1,0 +1,58 @@
+appId: au.org.sow.theshed
+---
+- openLink: "theshedmobile://world"
+- extendedWaitUntil:
+    visible:
+      id: world-title
+    timeout: 60000
+- runFlow:
+    when:
+      notVisible:
+        id: plains-level-open
+    commands:
+      - runFlow: flows/open-world-menu.yaml
+      - tapOn:
+          id: world-menu-world-map
+          waitToSettleTimeoutMs: 2000
+      - tapOn:
+          id: world-map-spot-plains1
+          waitToSettleTimeoutMs: 2000
+      - tapOn:
+          id: teleport-yes
+          waitToSettleTimeoutMs: 2000
+- extendedWaitUntil:
+    visible:
+      id: plains-level-open
+    timeout: 60000
+- extendedWaitUntil:
+    notVisible:
+      id: plains-connecting
+    timeout: 60000
+- tapOn:
+    id: plains-level
+    retryTapIfNoChange: false
+    waitToSettleTimeoutMs: 2000
+- extendedWaitUntil:
+    visible:
+      id: fighter-card
+    timeout: 15000
+- assertNotVisible:
+    id: fighter-card-profile
+- takeScreenshot: "${OUT}/check-plains-own-stats-card"
+- tapOn:
+    id: fighter-card-close
+    waitToSettleTimeoutMs: 2000
+- extendedWaitUntil:
+    notVisible:
+      id: fighter-card
+    timeout: 10000
+- tapOn:
+    id: plains-leave
+    waitToSettleTimeoutMs: 2000
+- tapOn:
+    id: plains-leave-garden
+    waitToSettleTimeoutMs: 2000
+- extendedWaitUntil:
+    visible:
+      id: world-title
+    timeout: 60000

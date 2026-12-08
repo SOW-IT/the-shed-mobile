@@ -18,6 +18,8 @@ const LEVEL = "Lv. 16";
 const CLASS = "Warrior";
 const SKILLS = ["cleave", "rush"];
 const TRIES = 5;
+const MAP_SPAN = 24;
+const CLEAR_OF_GATE = 4;
 
 mkdirSync(OUT, { recursive: true });
 const email = person(SKILLS_CLASSED).email;
@@ -46,6 +48,7 @@ const plainsScale = (height) => Math.max(44, Math.min(84, height / 6.5));
 const cardSays = async (page, how) => {
   const card = page.getByTestId("fighter-card");
   await card.waitFor();
+  await card.getByTestId(`fighter-card-skill-${SKILLS[0]}`).waitFor({ timeout: 15_000 });
   const said = {
     name: await card.getByTestId("fighter-card-name").innerText(),
     level: await card.getByTestId("fighter-card-level").innerText(),
@@ -58,7 +61,6 @@ const cardSays = async (page, how) => {
   await expect(page, `${how}: the card names the class ${CLASS} (got ${said.job})`, said.job === CLASS);
   await expect(page, `${how}: your own card shows your EXP to the next level (got ${said.exp})`, /^\d+ of \d+ EXP$/.test(said.exp ?? ""));
   await expect(page, `${how}: your own card has no Profile button`, said.profile === 0);
-  await card.getByTestId(`fighter-card-skill-${SKILLS[0]}`).waitFor({ timeout: 15_000 });
   for (const skill of SKILLS) await expect(page, `${how}: the card lists ${skill}`, (await card.getByTestId(`fighter-card-skill-${skill}`).count()) === 1);
   return said;
 };
@@ -80,6 +82,23 @@ const monsterInView = ({ width, height }) => {
   }
   const nearest = feet.sort(byGap)[0];
   return { walk: { dx: nearest.left - me.left, dy: nearest.top - me.top } };
+};
+
+const gateCleared = ({ span, clear }) => {
+  const me = document.querySelector('[data-testid="plains-minimap-me"]');
+  const gate = document.querySelector('[data-testid="plains-minimap-portal-garden"]')?.getBoundingClientRect();
+  const board = me?.parentElement?.getBoundingClientRect();
+  const dot = me?.getBoundingClientRect();
+  if (!gate || !board || !dot) return false;
+  return ((dot.x + dot.width / 2 - (gate.x + gate.width / 2)) / board.width) * span >= clear;
+};
+
+const walkClearOfGate = async (page) => {
+  await page.getByTestId("plains-minimap-me").waitFor({ state: "attached" });
+  if (await page.evaluate(gateCleared, { span: MAP_SPAN, clear: CLEAR_OF_GATE })) return;
+  await page.keyboard.down("d");
+  await page.waitForFunction(gateCleared, { span: MAP_SPAN, clear: CLEAR_OF_GATE });
+  await page.keyboard.up("d");
 };
 
 const lockAMonster = async (page) => {
@@ -155,6 +174,7 @@ try {
   }
   await page.getByTestId("plains-connecting").waitFor({ state: "detached" });
   await page.waitForFunction(() => window.ownSeen !== null);
+  await walkClearOfGate(page);
 
   const chip = page.getByRole("button", { name: /^Your stats/ });
   const chipBox = await chip.boundingBox();
@@ -165,7 +185,15 @@ try {
   await cardSays(page, "from the chip");
   await page.screenshot({ path: `${OUT}/plains-own-stats-chip.png` });
   await page.getByTestId("fighter-card").screenshot({ path: `${OUT}/plains-own-stats-card.png` });
-  await closeCard(page);
+  await page.keyboard.press("c");
+  await page.getByTestId("fighter-card").waitFor({ state: "detached" });
+  const focused = await page.evaluate(() => document.activeElement?.getAttribute("aria-label") ?? document.activeElement?.tagName ?? null);
+  console.log(`after the chip and C, focus is on ${focused}`);
+  await expect(page, `the chip lets go of keyboard focus once pressed (focus on ${focused})`, focused !== (await chip.getAttribute("aria-label")));
+  await page.keyboard.press(" ");
+  const reopened = await page.getByTestId("fighter-card").waitFor({ state: "attached", timeout: 2000 }).then(() => true, () => false);
+  await expect(page, "Space (attack) after the chip and C leaves your card closed", !reopened);
+  if (reopened) await closeCard(page);
 
   const locked = await lockAMonster(page);
   console.log(`locked on to monster ${locked}`);

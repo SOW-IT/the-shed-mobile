@@ -1,6 +1,6 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Image, Platform, Pressable, StyleSheet, Text, View, type ImageSourcePropType, type StyleProp, type ViewStyle } from "react-native";
+import { Image, Platform, Pressable, StyleSheet, Text, View, type GestureResponderEvent, type ImageSourcePropType, type StyleProp, type ViewStyle } from "react-native";
 import { Gesture, GestureDetector, type GestureTouchEvent } from "react-native-gesture-handler";
 import Reanimated, { useAnimatedStyle, type AnimatedStyle, type SharedValue } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -80,6 +80,7 @@ const SPOIL_BAG_MS = 300;
 const BAG_CENTRE = 28;
 const LEVEL_CHIP_RISE = 8;
 const LEVEL_CHIP_PAD = 6;
+const LEVEL_CHIP_HEADROOM = LEVEL_CHIP_RISE + (44 - 16) / 2;
 const LABEL_MS = 1500;
 const MINIMAP = 176;
 const MINIMAP_EDGE = 8;
@@ -849,32 +850,40 @@ const StickView = ({ shown }: { shown: Frames<Joystick> }) => {
   ) : null;
 };
 
+const releaseWebFocus = (event: GestureResponderEvent) => {
+  if (Platform.OS !== "web" || typeof HTMLElement === "undefined") return;
+  const node: unknown = event.currentTarget;
+  if (node instanceof HTMLElement) node.blur();
+};
+
 const Bars = ({ frames, bottom, left, width, level, job, joined, onLevel }: { frames: Frames<FieldView>; bottom: number; left: number; width: number; level: number; job: ReturnType<typeof jobOf>; joined: boolean; onLevel: () => void }) => {
   const hp = useFrame(frames, (view) => view?.me.hp ?? 0);
   const exp = useFrame(frames, (view) => view?.me.exp ?? 0);
   const topHp = maxHp(level, job);
   const need = expToNext(level);
   return (
-    <View pointerEvents="box-none" style={[styles.bars, { bottom, left, width }]} testID="plains-bars">
-      <TapBox box={styles.levelChipBox} look={styles.levelChip} accessibilityRole="button" accessibilityLabel={`Your stats, level ${level}`} onPress={onLevel} testID="plains-level-open">
-        <Text style={styles.levelChipText} testID="plains-level">{`Lv. ${level}`}</Text>
-      </TapBox>
-      <View pointerEvents="none" style={styles.barStack}>
-        <View style={styles.barLine}>
-          <Ionicons name="heart" size={11} color={colours.hp} />
-          <View style={styles.hpTrack}>
-            <View style={[styles.hpFill, { width: `${(100 * hp) / topHp}%` }]} />
+    <View pointerEvents="box-none" style={[styles.barsRoom, { bottom, left, width }]}>
+      <View pointerEvents="none" style={styles.bars} testID="plains-bars">
+        <View style={styles.barStack}>
+          <View style={styles.barLine}>
+            <Ionicons name="heart" size={11} color={colours.hp} />
+            <View style={styles.hpTrack}>
+              <View style={[styles.hpFill, { width: `${(100 * hp) / topHp}%` }]} />
+            </View>
+            <Text style={styles.barNumber}>{joined ? `${hp} / ${topHp}` : "…"}</Text>
           </View>
-          <Text style={styles.barNumber}>{joined ? `${hp} / ${topHp}` : "…"}</Text>
-        </View>
-        <View style={styles.barLine} accessibilityLabel={level >= MAX_LEVEL ? "Top level" : `${exp} of ${need} EXP`}>
-          <Ionicons name="sparkles" size={11} color={colours.exp} />
-          <View style={styles.expTrack}>
-            <View style={[styles.expFill, { width: level >= MAX_LEVEL ? "100%" : `${(100 * exp) / need}%` }]} />
+          <View style={styles.barLine} accessibilityLabel={level >= MAX_LEVEL ? "Top level" : `${exp} of ${need} EXP`}>
+            <Ionicons name="sparkles" size={11} color={colours.exp} />
+            <View style={styles.expTrack}>
+              <View style={[styles.expFill, { width: level >= MAX_LEVEL ? "100%" : `${(100 * exp) / need}%` }]} />
+            </View>
+            <Text style={styles.barNumber}>{level >= MAX_LEVEL ? "Top" : `${Math.floor((100 * exp) / need)}%`}</Text>
           </View>
-          <Text style={styles.barNumber}>{level >= MAX_LEVEL ? "Top" : `${Math.floor((100 * exp) / need)}%`}</Text>
         </View>
       </View>
+      <TapBox box={styles.levelChipBox} look={styles.levelChip} accessibilityRole="button" accessibilityLabel={`Your stats, level ${level}`} onPress={(event) => { releaseWebFocus(event); onLevel(); }} testID="plains-level-open">
+        <Text style={styles.levelChipText} testID="plains-level">{`Lv. ${level}`}</Text>
+      </TapBox>
     </View>
   );
 };
@@ -2084,12 +2093,13 @@ const styles = StyleSheet.create({
   cardButtonQuietText: { color: hud.primary, fontSize: 15, fontWeight: "700" },
   cardLink: { minHeight: 44, alignItems: "center", justifyContent: "center" },
   roundButton: { width: 44, height: 44, borderRadius: 22, backgroundColor: colours.glass, borderWidth: 1.5, borderColor: colours.ring, alignItems: "center", justifyContent: "center" },
-  bars: { position: "absolute", flexDirection: "row", alignItems: "center", paddingTop: 6, paddingBottom: 4, paddingHorizontal: 10, borderRadius: 14, backgroundColor: colours.glass, borderWidth: 1, borderColor: colours.ring },
+  barsRoom: { position: "absolute", paddingTop: LEVEL_CHIP_HEADROOM },
+  bars: { flexDirection: "row", alignItems: "center", paddingTop: 6, paddingBottom: 4, paddingHorizontal: 10, borderRadius: 14, backgroundColor: colours.glass, borderWidth: 1, borderColor: colours.ring },
   classNotice: { position: "absolute" },
   partyRow: { position: "absolute", left: 0, right: 0, alignItems: "center" },
   partyToast: { position: "absolute", alignSelf: "center", top: 140, backgroundColor: colours.pill, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 6 },
   partyToastText: { color: hud.card, fontSize: 13, fontWeight: "800" },
-  levelChipBox: { position: "absolute", left: 10 - LEVEL_CHIP_PAD, top: -LEVEL_CHIP_RISE - (44 - 16) / 2, paddingHorizontal: LEVEL_CHIP_PAD, alignItems: "flex-start" },
+  levelChipBox: { position: "absolute", left: 10 - LEVEL_CHIP_PAD, top: 0, paddingHorizontal: LEVEL_CHIP_PAD, alignItems: "flex-start" },
   levelChip: { height: 16, paddingHorizontal: 7, borderRadius: 9, overflow: "hidden", backgroundColor: colours.pill, justifyContent: "center" },
   levelChipText: { lineHeight: 16, color: gold.light, fontSize: 11, fontWeight: "900", fontVariant: ["tabular-nums"] },
   barStack: { flex: 1, gap: 4 },
