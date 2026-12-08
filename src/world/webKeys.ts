@@ -17,6 +17,7 @@ export const MOVE_KEYS: Readonly<Record<string, readonly [number, number]>> = {
   s: [0, 1],
 };
 export const SWING_KEY = " ";
+const POTION_KEY = "1";
 const BOTH: readonly KeysPlace[] = ["plains", "world"];
 const PLAINS_ONLY: readonly KeysPlace[] = ["plains"];
 
@@ -24,6 +25,7 @@ export const WEB_KEYS: readonly KeyRow[] = [
   { keys: Object.keys(MOVE_KEYS), shown: "W A S D or arrows", does: "Walk", where: PLAINS_ONLY },
   { keys: [SWING_KEY], shown: "Space", does: "Attack", where: PLAINS_ONLY },
   { keys: SKILL_RINGS.map((ring) => ring.key), shown: SKILL_RINGS.map((ring) => ring.key.toUpperCase()).join(" "), does: "Use the skill in that slot", where: PLAINS_ONLY },
+  { keys: [POTION_KEY], shown: "1", does: "Drink a potion", where: PLAINS_ONLY },
   { keys: ["Enter"], shown: "Enter", does: "Chat. Enter again sends, or closes an empty chat", where: BOTH, shortcut: "chat" },
   { keys: ["m"], shown: "M", does: "World map", where: BOTH, shortcut: "map" },
   { keys: ["b"], shown: "B", does: "Bag", where: BOTH, shortcut: "bag" },
@@ -39,6 +41,8 @@ export const keysFor = (where: KeysPlace) => WEB_KEYS.filter((row) => row.where.
 export const keyName = (key: string) => (key.length === 1 ? key.toLowerCase() : key);
 
 type Pressed = { key: string; ctrlKey: boolean; metaKey: boolean; altKey: boolean };
+
+export const drinksPotion = (event: Pressed & { repeat: boolean }) => event.key === POTION_KEY && !event.repeat && !event.ctrlKey && !event.metaKey && !event.altKey;
 
 export const shortcutOf = (event: Pressed, where: KeysPlace): Shortcut | null => {
   if (event.ctrlKey || event.metaKey || event.altKey) return null;

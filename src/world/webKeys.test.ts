@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { closeTopmost, fighterPanelOf, keyName, keyOutcome, keysFor, MOVE_KEYS, playKeysFree, shortcutOf, SWING_KEY, typingIn, WEB_KEYS } from "./webKeys";
+import { closeTopmost, drinksPotion, fighterPanelOf, keyName, keyOutcome, keysFor, MOVE_KEYS, playKeysFree, shortcutOf, SWING_KEY, typingIn, WEB_KEYS } from "./webKeys";
 
 const press = (key: string, mods: Partial<{ ctrlKey: boolean; metaKey: boolean; altKey: boolean }> = {}) => ({ key, ctrlKey: false, metaKey: false, altKey: false, ...mods });
 
@@ -157,5 +157,27 @@ describe("playKeysFree", () => {
   test("with a panel or dialog open they are left to it", () => {
     for (const panel of ["map", "bag", "skills", "quests", "settings", "keys", "card", "fighter"] as const) expect(playKeysFree(false, panel)).toBe(false);
     expect(playKeysFree(true, null)).toBe(false);
+  });
+});
+
+describe("drinksPotion", () => {
+  const key1 = { ...press("1"), repeat: false };
+
+  test("1 drinks the slot's potion", () => {
+    expect(drinksPotion(key1)).toBe(true);
+  });
+
+  test("a held 1 drinks once, and Cmd, Ctrl or Alt with 1 is left to the browser", () => {
+    expect(drinksPotion({ ...key1, repeat: true })).toBe(false);
+    expect(drinksPotion({ ...key1, metaKey: true })).toBe(false);
+    expect(drinksPotion({ ...key1, ctrlKey: true })).toBe(false);
+    expect(drinksPotion({ ...key1, altKey: true })).toBe(false);
+    expect(drinksPotion({ ...key1, key: "2" })).toBe(false);
+  });
+
+  test("the keys card lists 1 in the Plains only", () => {
+    expect(keysFor("plains").find((row) => row.shown === "1")?.does).toBe("Drink a potion");
+    expect(keysFor("world").some((row) => row.shown === "1")).toBe(false);
+    expect(shortcutOf(press("1"), "plains")).toBeNull();
   });
 });

@@ -72,7 +72,7 @@ import { touchOf, unturnedTouches } from "./touches";
 import { BODY_REACH, bodyGap, fieldTap, onBody } from "./fieldTap";
 import { offButton, touchAsk, withOff } from "./skillQueue";
 import { KeysCard } from "../KeysCard";
-import { closeTopmost, fighterPanelOf, keyName, keyOutcome, MOVE_KEYS, playKeysFree, shortcutOf, SWING_KEY, typingIn, type KeyPanel, type Shortcut } from "../webKeys";
+import { closeTopmost, drinksPotion, fighterPanelOf, keyName, keyOutcome, MOVE_KEYS, playKeysFree, shortcutOf, SWING_KEY, typingIn, type KeyPanel, type Shortcut } from "../webKeys";
 
 const PORTAL_ART = require("../../../assets/images/plains/portal.png") as ImageSourcePropType;
 
@@ -318,6 +318,8 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
   const shortcutRef = useRef(onShortcut);
   const playFree = () => playKeysFree(keyBusy, panelNow());
   const playFreeRef = useRef(playFree);
+  const drinkSlot = () => drink(slotPotion);
+  const drinkRef = useRef(drinkSlot);
   const leaveBox = useWebFocusTrap(leaveOpen);
   const defeatBox = useWebFocusTrap(game.defeated !== null);
   const joystick = useRef<Joystick | null>(null);
@@ -331,6 +333,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
     editingRef.current = editingHud;
     shortcutRef.current = onShortcut;
     playFreeRef.current = playFree;
+    drinkRef.current = drinkSlot;
   });
   const camNow = useCallback(() => camFor(stageRef.current, frames.get(), stageRef.current.bottomClear), [frames]);
 
@@ -371,6 +374,12 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
         return;
       }
       if (!playFreeRef.current()) return;
+      if (drinksPotion(event)) {
+        event.preventDefault();
+        event.stopPropagation();
+        drinkRef.current();
+        return;
+      }
       if (SKILL_KEYS.includes(key)) {
         event.stopPropagation();
         if (event.repeat) return;
