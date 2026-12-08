@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.50] - 2026-12-09
+
+### Changed
+- The Plains: the Bag button now sits under the HP and EXP bars, at their right end, so the joystick's corner is clear. The bars move up a little to make room.
+
 ## [2.17.49] - 2026-12-09
 
 ### Changed
