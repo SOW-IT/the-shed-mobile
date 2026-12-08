@@ -4,10 +4,13 @@ import { cooldownOf, damageShare, type SkillId } from "../../../shared/plainsSki
 import {
   backstabCritOf,
   cleaveArea,
+  dazeMsOf,
   dodgeSafeMs,
   fallingStar,
   guardianLight,
+  guardOf,
   healCircle,
+  heldSwing,
   ironWallOf,
   isJobSkillId,
   isRainSkill,
@@ -34,7 +37,7 @@ import {
 } from "../../../shared/plainsJobs";
 import { BEAM, BEAM_TICKS, beamShare, GALE, galeShare, isUltimateId, RAGE, VEIL, type UltimateId } from "../../../shared/plainsUltimates";
 
-export type StatKind = "hp" | "damage" | "splash" | "behind" | "heal" | "healOthers" | "guard" | "shield" | "pin" | "lost" | "lasts" | "safe" | "crit" | "reach" | "area" | "distance" | "speed" | "cooldown";
+export type StatKind = "hp" | "damage" | "splash" | "behind" | "heal" | "healOthers" | "guard" | "guardOthers" | "steady" | "shield" | "pin" | "stun" | "lost" | "lasts" | "safe" | "crit" | "reach" | "area" | "distance" | "speed" | "cooldown";
 
 export type Stat = { kind: StatKind; value: string };
 
@@ -48,8 +51,11 @@ export const STAT_ICONS: Record<StatKind, keyof typeof Ionicons.glyphMap> = {
   heal: "medkit",
   healOthers: "people",
   guard: "shield-half",
+  guardOthers: "people",
+  steady: "lock-closed",
   shield: "shield-checkmark",
   pin: "pin",
+  stun: "star-half",
   lost: "eye-off",
   lasts: "hourglass",
   safe: "sparkles",
@@ -69,8 +75,11 @@ export const STAT_TAGS: Record<StatKind, string> = {
   heal: "Heal you",
   healOthers: "Others",
   guard: "Guard",
+  guardOthers: "Others",
+  steady: "Steady",
   shield: "Shield",
   pin: "Pinned",
+  stun: "Stunned",
   lost: "Lost",
   lasts: "Lasts",
   safe: "Safe",
@@ -90,8 +99,11 @@ export const STAT_NAMES: Record<StatKind, string> = {
   heal: "heals you",
   healOthers: "heals others",
   guard: "less damage taken",
+  guardOthers: "less damage taken by players near you",
+  steady: "knocked back",
   shield: "shield",
   pin: "pinned for",
+  stun: "stunned for",
   lost: "chasers lose you for",
   lasts: "lasts",
   safe: "untouchable",
@@ -147,6 +159,18 @@ const jobSkillStats = (id: JobSkillId, rank: number): Stat[] => {
     const wall = ironWallOf(rank);
     return [{ kind: "guard", value: `-${percent(wall.cut)} ${seconds(wall.ms)}` }, cooldown];
   }
+  if (id === "fortress") {
+    const guard = guardOf(id, rank);
+    return [{ kind: "guard", value: `-${percent(guard.cut)} ${seconds(guard.ms)}` }, { kind: "steady", value: "Never" }, cooldown];
+  }
+  if (id === "warcry") {
+    const cry = guardOf(id, rank);
+    return [{ kind: "guard", value: `-${percent(cry.cut)} ${seconds(cry.ms)}` }, { kind: "guardOthers", value: `-${percent(cry.others)}` }, { kind: "area", value: units(cry.radius) }, cooldown];
+  }
+  if (id === "crushingblow") return [{ kind: "damage", value: percent(heldSwing(id, rank, Infinity).share) }, { kind: "reach", value: units(heldSwing(id, rank, Infinity).reach) }, cooldown];
+  if (id === "whirlwind") return [{ kind: "damage", value: percent(heldSwing(id, rank, Infinity).share) }, { kind: "area", value: units(heldSwing(id, rank, Infinity).reach) }, cooldown];
+  if (id === "stunningcharge") return [{ kind: "damage", value: percent(jobDamageShare(id, rank)) }, { kind: "stun", value: `${Math.round(dazeMsOf(rank) / 10) / 100}s` }, { kind: "distance", value: units(jobDistance(id, rank)) }, cooldown];
+  if (id === "trample") return [{ kind: "damage", value: percent(jobDamageShare(id, rank)) }, { kind: "distance", value: units(jobDistance(id, rank)) }, cooldown];
   if (TWO_HITS.includes(id)) return [{ kind: "damage", value: `2×${percent(jobDamageShare(id, rank))}` }, ...reach, cooldown];
   if (id === "tripleclaw" || id === "tripleshot" || id === "triplestab") return [{ kind: "damage", value: `3×${percent(jobDamageShare(id, rank))}` }, ...reach, cooldown];
   // Those behind the first in its line, not around it (CodeRabbit on #864).

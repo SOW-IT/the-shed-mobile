@@ -6,7 +6,7 @@
 //    other closes for good, can cancel, and then takes Triple Claw: it has a
 //    rank and the Q key, Fireball is grey and says it wasn't chosen.
 //  - A Mage who took Fireball casts it from the Q ring in The Plains 1.
-//  - A Warrior, whose skills have no upgrades yet, has no second row.
+//  - A Warrior with Cleave at rank 4 has a second row too (PR 5), Cleave's pair locked.
 // Choosing is for good, so each run (verify --repeat, CI's x3) takes the next
 // seeded chooser, as fountain-aura does.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -188,10 +188,13 @@ try {
   await expect(small, "the locked note fits a 667x375 phone", inView(small, "plains-skill-locked-note", SMALL));
   await small.screenshot({ path: `${OUT}/plains-skill-tree-5-small.png` });
 
-  // 4. A class whose skills have no upgrades yet has no second row.
+  // 4. Every class has upgrades since the Warrior's (PR 5): a Warrior with Cleave at rank 4 sees Cleave's pair locked.
   const warrior = await openSkills(SKILLS_CLASSED, WIDE);
-  await warrior.getByTestId("plains-skill-row-cleave").waitFor();
-  await expect(warrior, "a Warrior's tree has no second row yet", (await warrior.getByTestId("plains-skill-upgrades").count()) === 0);
+  await warrior.getByTestId("plains-skill-upgrades").waitFor();
+  for (const skill of ["crushingblow", "whirlwind"]) {
+    const label = (await labelOf(warrior, skill)) ?? "";
+    await expect(warrior, `the Warrior's ${skill} is shown locked while Cleave is at rank 4 (got "${label}")`, /, locked/.test(label));
+  }
 
   // 5. The Mage who took Fireball casts it from the Q ring.
   const caster = await openSkills(UPGRADE_CASTER, WIDE);

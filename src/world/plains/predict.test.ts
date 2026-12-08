@@ -428,6 +428,12 @@ describe("Dodge's bump-proof window on the phone", () => {
     expect(bumpProof({ skill: "dodge", at: 0 }, 0, 100)).toBe(false);
     expect(bumpProof(null, 0, 100)).toBe(false);
   });
+
+  test("Trample's run is bump-proof for as long as it runs, as in the room, and no longer", () => {
+    expect(bumpProof({ skill: "trample", at: 0, moveMs: 450 }, 0, 449)).toBe(true);
+    expect(bumpProof({ skill: "trample", at: 0, moveMs: 450 }, 0, 450)).toBe(false);
+    expect(bumpProof({ skill: "stunningcharge", at: 0, moveMs: 400 }, 0, 100)).toBe(false);
+  });
 });
 
 test("a released Pierce keeps you bump-proof through its lunge and the leeway, the same window as the room's; other releases change nothing", () => {

@@ -152,6 +152,8 @@ export type SeenFighter = Pick<Fighter, "id" | "x" | "z" | "heading" | "walking"
     charged?: CastSkill;
     chargedRank?: number;
     wallUntil?: number;
+    /** Fortress: nothing knocks them back while their guard lasts. */
+    steady?: true;
     /** Until when Guardian Light's shield is on them, while it still has HP left to soak up. */
     shieldUntil?: number;
     /** Until when a Shadow Step primes their next stab, while it hasn't landed yet: the dagger glows. */
@@ -164,7 +166,7 @@ export type UltimateShown = { skill: UltimateId; at: number; until: number };
 export type Profile = { name: string; look: Look; gear?: Equipped; job?: Job; party?: string; partyable?: true; member?: string };
 /** A fighter as the state message carries it: the profile only the first time this phone sees them (or when it changes). */
 export type SentFighter = Omit<SeenFighter, keyof Profile> & Partial<Profile>;
-export type SeenMonster = Pick<Monster, "id" | "kind" | "x" | "z" | "heading" | "moving" | "hp" | "hitAt" | "bornAt"> & { stompAt?: number | null; move?: Move | null; aloftSince?: number | null; lowUntil?: number; /** Until when a Pinning Shot holds it where it is, and since when. */ pinnedUntil?: number; pinnedAt?: number };
+export type SeenMonster = Pick<Monster, "id" | "kind" | "x" | "z" | "heading" | "moving" | "hp" | "hitAt" | "bornAt"> & { stompAt?: number | null; move?: Move | null; aloftSince?: number | null; lowUntil?: number; /** Until when a Pinning Shot holds it where it is, and since when. */ pinnedUntil?: number; pinnedAt?: number; /** Until when a Stunning Charge stuns it. */ dazedUntil?: number };
 
 export type ServerMessage =
   | { t: "welcome"; you: string; now: number; bag: number; potions?: Potions; skills?: Learned; jobSkills?: LearnedJobSkills; jobUpgrades?: LearnedJobSkills; slots?: Slots; readyAt?: ReadyAt }
@@ -828,7 +830,7 @@ export class PlainsRoom<Conn> {
         charging: f.charging,
         ...(f.charging !== null && f.charged !== null && f.charged !== "pierce" ? { charged: f.charged } : {}),
         ...(f.charging !== null && f.charged !== null && isJobSkillId(f.charged) ? { chargedRank: Math.max(1, jobSkillLevel(f.jobSkills ?? [], f.charged)) } : {}),
-        ...(f.wall && f.wall.until > field.now ? { wallUntil: f.wall.until } : {}),
+        ...(f.wall && f.wall.until > field.now ? { wallUntil: f.wall.until, ...(f.wall.steady ? { steady: true as const } : {}) } : {}),
         ...(f.shield && shieldLeft(f, field.now) > 0 ? { shieldUntil: f.shield.until } : {}),
         ...(f.primed && field.now < f.primed.until ? { primedUntil: f.primed.until } : {}),
         ...(f.job ? { ult: meterFull(f.ult) ? 1 : Math.floor(f.ult * 100) / 100 } : {}),
@@ -979,7 +981,7 @@ export class PlainsRoom<Conn> {
   }
 }
 
-export const seenMonster = (m: Monster): SeenMonster => ({ id: m.id, kind: m.kind, x: round2(m.x), z: round2(m.z), heading: round2(m.heading), moving: m.moving, hp: m.hp, hitAt: m.hitAt, bornAt: m.bornAt, ...(m.stompAt !== undefined && m.stompAt !== null ? { stompAt: m.stompAt } : {}), ...(m.move ? { move: { kind: m.move.kind, at: m.move.at, from: spot2(m.move.from), to: spot2(m.move.to) } } : {}), ...(m.aloftSince !== undefined && m.aloftSince !== null ? { aloftSince: m.aloftSince } : {}), ...(m.lowUntil !== undefined ? { lowUntil: m.lowUntil } : {}), ...(m.pinnedUntil !== undefined ? { pinnedUntil: m.pinnedUntil, ...(m.pinnedAt !== undefined ? { pinnedAt: m.pinnedAt } : {}) } : {}) });
+export const seenMonster = (m: Monster): SeenMonster => ({ id: m.id, kind: m.kind, x: round2(m.x), z: round2(m.z), heading: round2(m.heading), moving: m.moving, hp: m.hp, hitAt: m.hitAt, bornAt: m.bornAt, ...(m.stompAt !== undefined && m.stompAt !== null ? { stompAt: m.stompAt } : {}), ...(m.move ? { move: { kind: m.move.kind, at: m.move.at, from: spot2(m.move.from), to: spot2(m.move.to) } } : {}), ...(m.aloftSince !== undefined && m.aloftSince !== null ? { aloftSince: m.aloftSince } : {}), ...(m.lowUntil !== undefined ? { lowUntil: m.lowUntil } : {}), ...(m.pinnedUntil !== undefined ? { pinnedUntil: m.pinnedUntil, ...(m.pinnedAt !== undefined ? { pinnedAt: m.pinnedAt } : {}) } : {}), ...(m.dazedUntil !== undefined ? { dazedUntil: m.dazedUntil } : {}) });
 const spot2 = (at: { x: number; z: number }) => ({ x: round2(at.x), z: round2(at.z) });
 
 const splitAfterDeath = (events: readonly FieldEvent[], me: string): (readonly FieldEvent[])[] => {
@@ -1094,11 +1096,12 @@ const withoutClassSkills = (event: FieldEvent): FieldEvent | null => {
 
 const fighterWithoutClassSkills = (f: SentFighter): SentFighter => {
   const classCast = f.cast !== undefined && f.cast !== null && isJobSkillId(f.cast.skill);
-  if (!classCast && f.charged === undefined && f.wallUntil === undefined && f.shieldUntil === undefined && f.primedUntil === undefined) return f;
+  if (!classCast && f.charged === undefined && f.wallUntil === undefined && f.shieldUntil === undefined && f.primedUntil === undefined && f.steady === undefined) return f;
   const plain: SentFighter = { ...f };
   delete plain.charged;
   delete plain.chargedRank;
   delete plain.wallUntil;
+  delete plain.steady;
   delete plain.shieldUntil;
   delete plain.primedUntil;
   if (classCast) plain.cast = null;

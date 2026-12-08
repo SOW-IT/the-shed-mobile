@@ -5,7 +5,6 @@ import {
   basicShareOf,
   castLevelOf,
   CLASS_MIN_APP_VERSION,
-  cleaveArea,
   critChanceOf,
   critMultiplierOf,
   fallingStar,
@@ -13,7 +12,6 @@ import {
   healCircle,
   hitStunOf,
   hpMultiplier,
-  ironWallOf,
   isBlinkSkill,
   isChargeSkill,
   isJobSkillId,
@@ -40,7 +38,7 @@ import {
   type JobSkillId,
   type LearnedJobSkills,
 } from "./plainsJobs";
-import { backstabCritOf, castAs, isDodgeSkill, isLungeStab, isTeleportSkill, jobSplashShare, shadowStepOf, smokeMsOf } from "./plainsJobs";
+import { backstabCritOf, castAs, dazeMsOf, guardOf, heldSwing, isDodgeSkill, isGuardSkill, isHeldSwing, isLungeStab, isRushSkill, isTeleportSkill, jobSplashShare, shadowStepOf, smokeMsOf } from "./plainsJobs";
 import { GROUND_AIM_DEAD_ZONE, groundAimOf, groundAimSpot } from "./plainsGroundAim";
 import { BEAM, beamShare, damageCut, GALE, galeShare, isUltimateId, METER_FILL_SECONDS, meterAfter, meterFull, RAGE, ULTIMATES, ultimateLastsMs, VEIL, type UltimateId } from "./plainsUltimates";
 import { afterDrinking, DRINK_GAP_MS, POTIONS, potionsOf, type PotionId, type Potions } from "./plainsPotions";
@@ -872,7 +870,8 @@ export type Fighter = {
   charging: number | null;
   charged: CastSkill | null;
   safe: { from: number; until: number } | null;
-  wall: { until: number; cut: number } | null;
+  /** Iron Wall or an upgrade of it, or a War Cry another Warrior shared: how much less damage, until when, and (Fortress) nothing knocks you back meanwhile. */
+  wall: { until: number; cut: number; steady?: boolean } | null;
   /** Guardian Light's shield: the HP it still soaks up, until it runs out or its time is up. */
   shield?: { until: number; left: number } | null;
   volley: Volley | null;
@@ -882,6 +881,11 @@ export type Fighter = {
   primed?: { until: number; bonus: number } | null;
   /** When the last Pierce lunge began, kept past the cast so a late touch report can tell the lunge was shielded. */
   lungedAt: number | null;
+  /**
+   * The last Trample: its way, and the monsters it has hit so far. Each is hit as the Warrior reaches it, and bumps
+   * reported for its run don't count, even after its cast is over (CodeRabbit on #867).
+   */
+  trample?: Trample | null;
   asks: CastAsk[];
   party?: PartyView | null;
   ult: number;
@@ -939,9 +943,14 @@ export type Monster = {
   pinnedAt?: number;
   /** Smoke Bomb: the fighter it lost, and until when. It chases them again then, or at once if they hit it. */
   lost?: { fighter: string; until: number };
+  /** Until when a Stunning Charge stuns it: it can't walk, chase, start a move or hurt anyone it touches. Never a boss. */
+  dazedUntil?: number;
+  /** War Cry: the Warrior it has turned on, and until when. Until then a hit from anyone else doesn't turn it away. */
+  taunt?: { fighter: string; until: number };
 };
 
 export const pinned = (m: Pick<Monster, "pinnedUntil">, now: number) => m.pinnedUntil !== undefined && now < m.pinnedUntil;
+const dazed = (m: Pick<Monster, "dazedUntil">, now: number) => m.dazedUntil !== undefined && now < m.dazedUntil;
 
 export const outOfReach = (m: Pick<Monster, "aloftSince">, at: number) => m.aloftSince !== undefined && m.aloftSince !== null && at >= m.aloftSince;
 
@@ -1106,8 +1115,8 @@ const AIMED_SHOTS: readonly CastSkill[] = ["twinclaw", "tripleclaw", "fireball",
 /** The Mage's aimed skills, and Backstab: with no monster in reach there is nothing to cast at. */
 const NEEDS_TARGET: readonly CastSkill[] = ["twinclaw", "tripleclaw", "fireball", "backstab"];
 export const needsTarget = (skill: CastSkill) => NEEDS_TARGET.includes(skill);
-export const castRoots = (skill: CastSkill) => skill === "heavy" || NEEDS_TARGET.includes(skill) || skill === "doubleshot" || skill === "tripleshot" || skill === "piercingarrow" || skill === "daggervolley" || skill === "cleave" || skill === "galearrow";
-const castHoldsFacing = (skill: CastSkill) => skill === "heavy" || skill === "pierce" || skill === "galearrow" || (isJobSkillId(skill) && !isBlinkSkill(skill) && !isDodgeSkill(skill) && skill !== "ironwall");
+export const castRoots = (skill: CastSkill) => skill === "heavy" || NEEDS_TARGET.includes(skill) || skill === "doubleshot" || skill === "tripleshot" || skill === "piercingarrow" || skill === "daggervolley" || isHeldSwing(skill) || skill === "galearrow";
+const castHoldsFacing = (skill: CastSkill) => skill === "heavy" || skill === "pierce" || skill === "galearrow" || (isJobSkillId(skill) && !isBlinkSkill(skill) && !isDodgeSkill(skill) && !isGuardSkill(skill));
 const ultimateKnockback = (skill: UltimateId) => (skill === "galearrow" ? GALE.knockback : skill === "arcanebeam" ? BEAM.knockback : HIT_KNOCKBACK);
 export const castKnockback = (skill: CastSkill) => (isUltimateId(skill) ? ultimateKnockback(skill) : isJobSkillId(skill) ? (jobSkillRow(skill).knockback ?? HIT_KNOCKBACK) : skill === "pierce" ? PIERCE_KNOCKBACK : HEAVY_KNOCKBACK);
 export const chargeNeeds = (skill: CastSkill) => (isUltimateId(skill) ? 0 : isJobSkillId(skill) ? (jobSkillRow(skill).minHoldMs ?? 0) : PIERCE_MIN_HOLD_MS);
@@ -1285,7 +1294,9 @@ export const jobMotion = <M extends Targetable>(skill: JobSkillId, level: number
     const heading = target ? headingTo(from, target, aimed) : aimed;
     return { heading, push: isRollSkill(skill) ? skillPush(heading + Math.PI, full, moveMs) : null, target, moveMs };
   }
-  if (isLungeStab(skill) || skill === "rush") {
+  // Trample runs its whole way, through whatever is in it.
+  if (skill === "trample") return { heading: aimed, push: skillPush(aimed, full, moveMs), target: null, moveMs };
+  if (isLungeStab(skill) || isRushSkill(skill)) {
     const { target, distance } = pierceTarget(now, from, aimed, monsters, full);
     return { heading: aimed, push: skillPush(aimed, full, moveMs, distance), target, moveMs: full > 0 ? (distance / full) * moveMs : 0 };
   }
@@ -1909,7 +1920,9 @@ const strike = (field: Field, f: Fighter, target: Monster, damage: number, aimed
   target.damage[f.id] = (target.damage[f.id] ?? 0) + damage;
   // Hit by the Rogue it lost in the smoke: it has found them again.
   if (target.lost?.fighter === f.id) delete target.lost;
-  if (!veiled(f, field.now)) {
+  // A monster a War Cry turned on its Warrior stays on them until the cry is over, whoever else hits it.
+  const taunted = target.taunt !== undefined && target.taunt.fighter !== f.id && field.now < target.taunt.until && field.fighters[target.taunt.fighter]?.dead === false;
+  if (!veiled(f, field.now) && !taunted) {
     target.chasing = f.id;
     target.farSince = null;
     target.wanderTo = null;
@@ -2201,10 +2214,14 @@ const beginJobCast = (field: Field, f: Fighter, ask: CastAsk, skill: JobSkillId,
     shieldAround(field, from, light);
     return true;
   }
-  if (skill === "ironwall") {
-    const wall = ironWallOf(level);
-    f.wall = { until: at + wall.ms, cut: wall.cut };
-    events.push(castEvent(f, cast, from, { lasts: wall.ms }));
+  if (isGuardSkill(skill)) {
+    const guard = guardOf(skill, level);
+    f.wall = { until: at + guard.ms, cut: guard.cut, ...(guard.steady ? { steady: true } : {}) };
+    if (skill === "warcry") {
+      shareGuard(field, f, from, guard, at);
+      turnOnMe(field, f, from, guard.radius, at + guard.ms);
+    }
+    events.push(castEvent(f, cast, from, { lasts: guard.ms, ...(skill === "warcry" ? { size: guard.radius } : {}) }));
     return true;
   }
   if (skill === "groupheal") {
@@ -2228,18 +2245,25 @@ const beginJobCast = (field: Field, f: Fighter, ask: CastAsk, skill: JobSkillId,
     events.push(castEvent(f, cast, from, { spot, size: star.radius, lasts: star.landsMs }));
     return true;
   }
-  if (skill === "cleave") {
-    const area = cleaveArea(level, held);
+  if (isHeldSwing(skill)) {
+    const area = heldSwing(skill, level, held);
     cast.size = area.reach;
     cast.share = area.share;
     events.push(castEvent(f, cast, from, { size: area.reach }));
     return true;
   }
+  if (skill === "trample") {
+    cast.moveMs = motion.moveMs;
+    events.push(castEvent(f, cast, from, { ...to, target: null }));
+    f.trample = { at, moveMs: motion.moveMs, from, to: pushEnd(from, motion.push, field.map), heading, level, hit: [], done: false };
+    trampleThrough(field, f, events);
+    return true;
+  }
   if (skill === "daggervolley") cast.spot = { ...from };
   // Blade Storm's spin and Dagger Volley's throw are drawn for as long as their cast lasts.
   const size = skill === "fanofknives" ? { size: jobRadius(skill, level) } : skill === "bladestorm" ? { size: jobRadius(skill, level), lasts: row.lastsMs } : skill === "daggervolley" ? { size: jobReach(skill, level), lasts: row.lastsMs } : {};
-  events.push(castEvent(f, cast, from, { ...to, ...size, ...(motion.target || isLungeStab(skill) || skill === "rush" || isRollSkill(skill) ? { target: motion.target?.id ?? null } : {}) }));
-  if (isLungeStab(skill) || skill === "rush") {
+  events.push(castEvent(f, cast, from, { ...to, ...size, ...(motion.target || isLungeStab(skill) || isRushSkill(skill) || isRollSkill(skill) ? { target: motion.target?.id ?? null } : {}) }));
+  if (isLungeStab(skill) || isRushSkill(skill)) {
     cast.moveMs = motion.moveMs;
     f.lungedAt = isLungeStab(skill) ? at : f.lungedAt;
     if (isLungeStab(skill)) cast.hitsAt = (row.hitsAtMs ?? []).map((ms) => at + motion.moveMs + ms);
@@ -2257,6 +2281,7 @@ const beginJobCast = (field: Field, f: Fighter, ask: CastAsk, skill: JobSkillId,
       const { damage, crit } = weaponHit(f, hit.real, `${skill}:0`, share, field.now);
       landed.push(hit.real);
       strike(field, f, hit.real, damage, knockFor(hit === target ? from : stopAt, hit, heading, row.knockback ?? HIT_KNOCKBACK, motion.moveMs), events, skill, crit);
+      if (skill === "stunningcharge") daze(field, hit.real, dazeMsOf(level));
     }
     followHits(field, f, landed);
   }
@@ -2363,6 +2388,89 @@ const loseChasers = (field: Field, f: Fighter, until: number) => {
   }
 };
 
+/** Stunning Charge: the monster it hits can't walk, chase, start a move or hurt by touch for `ms`. A boss is never stunned. */
+const daze = (field: Field, m: Monster, ms: number) => {
+  if (isBossKind(m.kind) || !field.monsters.includes(m)) return;
+  m.dazedUntil = Math.max(m.dazedUntil ?? 0, field.now + ms);
+  m.stunUntil = Math.max(m.stunUntil, m.dazedUntil);
+};
+
+/** How far either side of its way Trample hits a monster. */
+const TRAMPLE_WIDTH = 1;
+
+type Trample = { at: number; moveMs: number; from: Spot; to: Spot; heading: number; level: number; hit: number[]; done: boolean };
+
+/**
+ * Trample, each tick of its run: every monster within `TRAMPLE_WIDTH` of the way run so far (measured to the way
+ * itself, not past its ends) and not hit yet is hit once, as the Warrior reaches it, and knocked aside off the way.
+ * One that steps into the way behind the Warrior is passed by.
+ */
+const trampleThrough = (field: Field, f: Fighter, events: FieldEvent[]) => {
+  const run = f.trample;
+  if (!run || run.done) return;
+  const share = run.moveMs > 0 ? Math.max(0, Math.min(1, (field.now - run.at + f.lead) / run.moveMs)) : 1;
+  const reached = { x: run.from.x + (run.to.x - run.from.x) * share, z: run.from.z + (run.to.z - run.from.z) * share };
+  const knock = jobSkillRow("trample").knockback ?? HIT_KNOCKBACK;
+  const ahead = facing(run.heading);
+  const struck: Monster[] = [];
+  const due = seenBy(field, f)
+    .flatMap((hit) => {
+      if (spawning(field, hit) || run.hit.includes(hit.real.id) || !field.monsters.includes(hit.real)) return [];
+      const along = (hit.x - run.from.x) * ahead.x + (hit.z - run.from.z) * ahead.z;
+      const near = nearestOn(hit, run.from, reached, true);
+      return along >= 0 && Math.hypot(hit.x - near.x, hit.z - near.z) <= TRAMPLE_WIDTH ? [{ hit, along }] : [];
+    })
+    .sort((a, b) => a.along - b.along);
+  for (const { hit } of due) {
+    // Thrown aside, off the way, never on ahead where the Warrior stops: one in the middle of it goes to a side by its id.
+    const side = (hit.x - run.from.x) * ahead.z - (hit.z - run.from.z) * ahead.x;
+    const sign = Math.abs(side) > 0.05 ? Math.sign(side) : hit.real.id % 2 === 0 ? 1 : -1;
+    const pushedFrom = { x: hit.x - ahead.z * sign, z: hit.z + ahead.x * sign };
+    const { damage, crit } = weaponHit(f, hit.real, "trample:0", jobDamageShare("trample", run.level), field.now);
+    run.hit.push(hit.real.id);
+    struck.push(hit.real);
+    strike(field, f, hit.real, damage, knockFor(pushedFrom, hit, run.heading, knock, 0), events, "trample", crit);
+    const landed = events.findLast((event) => event.kind === "hit" && event.monster === hit.real.id);
+    if (landed?.kind === "hit") landed.pushedFrom = pushedFrom;
+  }
+  if (share >= 1) run.done = true;
+  if (struck.length > 0) followHits(field, f, struck);
+};
+
+/** Crushing Blow: one great blow on your locked monster if it's in front of you and in reach, else the closest that is. */
+const landCrushingBlow = (field: Field, f: Fighter, cast: Cast, seen: ReturnType<typeof seenBy>, prefix: string, events: FieldEvent[]) => {
+  const inFront = arcTargets(field.now, { x: f.x, z: f.z, heading: cast.heading }, seen, cast.size ?? 0);
+  const hit = rangedTarget(field.now, { x: f.x, z: f.z, lockedOn: f.lockedOn }, inFront, cast.size ?? 0);
+  if (!hit || !field.monsters.includes(hit.real)) return;
+  const { damage, crit } = weaponHit(f, hit.real, prefix, cast.share ?? 0, field.now);
+  strike(field, f, hit.real, damage, knockFor(f, hit, cast.heading, castKnockback("crushingblow"), HIT_STOP_MS), events, "crushingblow", crit, undefined, field.now - ledRewind(f));
+  followHits(field, f, [hit.real]);
+};
+
+/**
+ * War Cry's guard on every other player within `guard.radius`, party or not. A guard they already have that cuts
+ * more, and is still on, stays.
+ */
+const shareGuard = (field: Field, f: Fighter, at: Spot, guard: { cut: number; ms: number; others: number; radius: number }, now: number) => {
+  for (const other of Object.values(field.fighters)) {
+    if (other === f || other.dead || other.away || Math.hypot(other.x - at.x, other.z - at.z) > guard.radius) continue;
+    if (other.wall && now < other.wall.until && other.wall.cut >= guard.others) continue;
+    other.wall = { until: now + guard.ms, cut: guard.others };
+  }
+};
+
+/** War Cry: every monster within `radius`, a boss too, turns on the Warrior and stays on them until `until`. */
+const turnOnMe = (field: Field, f: Fighter, at: Spot, radius: number, until: number) => {
+  for (const m of field.monsters) {
+    if (spawning(field, m) || Math.hypot(m.x - at.x, m.z - at.z) > radius) continue;
+    delete m.lost;
+    m.chasing = f.id;
+    m.farSince = null;
+    m.wanderTo = null;
+    m.taunt = { fighter: f.id, until };
+  }
+};
+
 const followUpTarget = (field: Field, f: Fighter, cast: Cast, skill: "twinclaw" | "tripleclaw" | "fireball" | "doubleshot" | "tripleshot" | "twinstab" | "triplestab"): Monster | undefined => {
   if (cast.target === undefined || cast.target === null) return undefined;
   const seen = seenBy(field, f, ledRewind(f)).filter((m) => m.id !== cast.target);
@@ -2448,8 +2556,19 @@ const landJobHit = (field: Field, f: Fighter, cast: Cast, n: number, events: Fie
   }
   const seen = seenBy(field, f, ledRewind(f));
   const middle = { x: cast.spot?.x ?? f.x, z: cast.spot?.z ?? f.z };
-  const hits = skill === "fanofknives" || skill === "bladestorm" || skill === "novastep" ? ringTargets(field.now, middle, seen, jobRadius(skill, cast.level)) : skill === "cleave" ? arcTargets(field.now, { x: f.x, z: f.z, heading: cast.heading }, seen, cast.size ?? 0) : [];
-  const share = skill === "cleave" ? (cast.share ?? 0) : jobDamageShare(skill, cast.level);
+  if (skill === "crushingblow") {
+    landCrushingBlow(field, f, cast, seen, prefix, events);
+    return;
+  }
+  const hits =
+    skill === "fanofknives" || skill === "bladestorm" || skill === "novastep"
+      ? ringTargets(field.now, middle, seen, jobRadius(skill, cast.level))
+      : skill === "whirlwind"
+        ? ringTargets(field.now, middle, seen, cast.size ?? 0)
+        : skill === "cleave"
+          ? arcTargets(field.now, { x: f.x, z: f.z, heading: cast.heading }, seen, cast.size ?? 0)
+          : [];
+  const share = isHeldSwing(skill) ? (cast.share ?? 0) : jobDamageShare(skill, cast.level);
   const struck: Monster[] = [];
   for (const hit of hits) {
     if (!field.monsters.includes(hit.real)) continue;
@@ -2523,6 +2642,7 @@ const casting = (field: Field, f: Fighter, events: FieldEvent[]) => {
       landJobHit(field, f, cast, isLungeStab(cast.skill) ? total - cast.hitsAt.length : total - cast.hitsAt.length - 1, events);
     }
   }
+  trampleThrough(field, f, events);
   rain(field, f, events);
   shelter(field, f, events);
   if (f.cast && field.now >= f.cast.at + castLasts(f.cast.skill)) {
@@ -2768,8 +2888,10 @@ const die = (field: Field, f: Fighter, events: FieldEvent[]) => {
 };
 
 const hurtWith = (field: Field, f: Fighter, m: Monster, rolled: number, knockback: number, events: FieldEvent[], knockFrom: Spot = m, fallback = m.heading) => {
-  const steady = raging(f, field.now);
-  const walled = wallTaken(rolled, f.wall, field.now, steady);
+  const rage = raging(f, field.now);
+  const walled = wallTaken(rolled, f.wall, field.now, rage);
+  // Rage, and Fortress while it lasts: nothing knocks you back.
+  const steady = rage || (f.wall?.steady === true && field.now < f.wall.until);
   const blocked = shieldTakes(f, walled, field.now);
   const damage = walled - blocked;
   f.hp = Math.max(0, f.hp - damage);
@@ -2794,7 +2916,11 @@ const hurt = (field: Field, f: Fighter, m: Monster, events: FieldEvent[]) => {
  * take any damage if your player collides with a mob during that Pierce"). Only contact damage is skipped, and only
  * for the lunge: the charge can be held as long as you like, so it would make you untouchable.
  */
-const piercing = (field: Field, f: Fighter) => f.cast !== null && (f.cast.skill === "pierce" || isLungeStab(f.cast.skill)) && field.now < f.cast.at + castLasts("pierce");
+const piercing = (field: Field, f: Fighter) => f.cast !== null && (((f.cast.skill === "pierce" || isLungeStab(f.cast.skill)) && field.now < f.cast.at + castLasts("pierce")) || tramplingAt(f, field.now));
+/** Running through a pack with Trample, bumping the monsters it passes doesn't hurt you. */
+export const trampling = (cast: Pick<Cast, "skill" | "at" | "moveMs"> | null, now: number) => cast !== null && cast.skill === "trample" && now < cast.at + (cast.moveMs ?? 0);
+/** Whether `at` falls in the Warrior's last Trample run, kept on the fighter so a late report still finds it. */
+const tramplingAt = (f: Pick<Fighter, "trample">, at: number) => f.trample != null && at >= f.trample.at && at < f.trample.at + f.trample.moveMs;
 const lungingAt = (f: Fighter, at: number) => f.lungedAt !== null && at >= f.lungedAt && at < f.lungedAt + PIERCE_MS;
 
 const touchedLately = (field: Field, f: Fighter, m: Monster) => {
@@ -2804,8 +2930,8 @@ const touchedLately = (field: Field, f: Fighter, m: Monster) => {
     if (outOfReachThen(field, m, at)) return false;
     const seen = monsterAt(field, m, at);
     const when = Math.min(field.now, at + f.rewind);
-    // A late report of a bump during Pierce's lunge doesn't count either (Greptile on #771).
-    if (lungingAt(f, when) || isSafe(f, when)) return false;
+    // A late report of a bump during Pierce's lunge, or Trample's run, doesn't count either (Greptile on #771).
+    if (lungingAt(f, when) || isSafe(f, when) || tramplingAt(f, when)) return false;
     const me = fighterAt(field, f, when);
     return Math.hypot(me.x - seen.x, me.z - seen.z) < TOUCH_RANGE + TOUCH_SLACK;
   });
@@ -2820,11 +2946,11 @@ const touches = (field: Field, events: FieldEvent[]) => {
       f.contactSince = null;
       continue;
     }
-    if (reported && !spawning(field, reported) && !moving(reported) && touchedLately(field, f, reported)) {
+    if (reported && !spawning(field, reported) && !moving(reported) && !dazed(reported, field.now) && touchedLately(field, f, reported)) {
       hurt(field, f, reported, events);
       continue;
     }
-    const near = field.monsters.find((m) => !spawning(field, m) && !moving(m) && !outOfReach(m, field.now) && fightsWith(f, m) && Math.hypot(f.x - m.x, f.z - m.z) < TOUCH_RANGE);
+    const near = field.monsters.find((m) => !spawning(field, m) && !moving(m) && !dazed(m, field.now) && !outOfReach(m, field.now) && fightsWith(f, m) && Math.hypot(f.x - m.x, f.z - m.z) < TOUCH_RANGE);
     if (!near) {
       f.contactSince = null;
       continue;
@@ -2947,6 +3073,9 @@ export const HAWK_HIGH = 2.2;
 export const ORBIT_RADIUS = 2.4;
 const ORBIT_LEAD = 0.8;
 
+/** A War Cry still holds this monster on its Warrior: it doesn't give up the chase however far they get. */
+const tauntHolds = (field: Field, m: Monster) => m.taunt !== undefined && field.now < m.taunt.until && field.fighters[m.taunt.fighter]?.dead === false && m.chasing === m.taunt.fighter;
+
 export const hawkHeight = (m: Pick<Monster, "kind" | "aloftSince" | "move">, now: number) => {
   const spec = MONSTERS[m.kind].move;
   if (spec?.kind !== "dive") return 0;
@@ -2988,7 +3117,7 @@ const flies = (field: Field, m: Monster, spec: MoveSpec, target: Fighter | undef
     return true;
   }
   const distance = Math.hypot(target.x - m.x, target.z - m.z);
-  if (distance > GIVE_UP_DISTANCE) {
+  if (distance > GIVE_UP_DISTANCE && !tauntHolds(field, m)) {
     m.farSince ??= now;
     if (now - m.farSince >= GIVE_UP_MS) {
       stopChasing(m);
@@ -3026,6 +3155,8 @@ const moveMonster = (field: Field, m: Monster, dt: number, events: FieldEvent[])
     delete m.pinnedUntil;
     delete m.pinnedAt;
   }
+  if (m.dazedUntil !== undefined && field.now >= m.dazedUntil) delete m.dazedUntil;
+  if (m.taunt !== undefined && (field.now >= m.taunt.until || field.fighters[m.taunt.fighter]?.dead !== false)) delete m.taunt;
   if (m.lost !== undefined && field.now >= m.lost.until) {
     // The smoke has cleared: it goes back after the Rogue it lost, unless it has someone else to chase by now or the
     // Rogue is under Shadow Veil, which no monster follows.
@@ -3094,7 +3225,7 @@ const moveMonster = (field: Field, m: Monster, dt: number, events: FieldEvent[])
       startMove(field, m, spec.move, target);
       return;
     }
-    if (distance > GIVE_UP_DISTANCE) {
+    if (distance > GIVE_UP_DISTANCE && !tauntHolds(field, m)) {
       m.farSince ??= field.now;
       if (field.now - m.farSince >= GIVE_UP_MS) {
         stopChasing(m);

@@ -8,6 +8,7 @@ import { GroundRing, Streak } from "./fxParts";
 import { ArrowStormFx, FallingStarFx } from "./ArcherFx";
 import { GuardianLightFx, NovaBurstFx, SanctuaryFx, WormholeFx } from "./MageFx";
 import { BladeStormFx, DaggerVolleyFx, SmokeBombFx } from "./RogueFx";
+import { CrushingBlowFx, WarCryFx, WhirlwindFx } from "./WarriorFx";
 import type { WeaponLook } from "./gearLook";
 import { TILT, type PlainsCamera } from "./plainsCamera";
 import type { ZoneSkill } from "./usePlainsRoom";
@@ -262,6 +263,9 @@ export const ZoneFx = ({ cam, skill, at, heading, size, lasts, age }: { cam: Pla
   if (skill === "bladestorm") return <BladeStormFx cam={cam} at={at} size={size} lasts={lasts} age={age} />;
   if (skill === "daggervolley") return <DaggerVolleyFx cam={cam} at={at} heading={heading} half={JOB_SKILL_TABLE.daggervolley.halfAngle} size={size} lasts={lasts} age={age} />;
   if (skill === "smokebomb") return <SmokeBombFx cam={cam} at={at} size={size} lasts={lasts} age={age} />;
+  if (skill === "crushingblow") return <CrushingBlowFx cam={cam} at={at} heading={heading} size={size} lasts={lasts} age={age} />;
+  if (skill === "whirlwind") return <WhirlwindFx cam={cam} at={at} size={size} lasts={lasts} age={age} />;
+  if (skill === "warcry") return <WarCryFx cam={cam} at={at} size={size} age={age} />;
   if (skill === "cleave")
     return (
       <>
