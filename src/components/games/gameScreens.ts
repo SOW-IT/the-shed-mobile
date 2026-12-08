@@ -19,6 +19,7 @@ import { RunnerGame } from "./RunnerGame";
 import { ShooterGame } from "./ShooterGame";
 import { SlicerGame } from "./SlicerGame";
 import { SnakesGame } from "./SnakesGame";
+import { StackGame } from "./StackGame";
 
 type GameScreenProps = {
   onExit: () => void;
@@ -47,7 +48,7 @@ type GameScreenProps = {
   /** Test builds only: a still moment of a Snakes run. */
   snakesScene?: SnakesPreview;
   doublesDrill?: DoublesDrill;
-  /** Test builds only: a practice run that plays itself to this score, then ends (Hop, Garden Dash, Crossing, Slicer and Snakes). */
+  /** Test builds only: a practice run that plays itself to this score, then ends (Hop, Garden Dash, Crossing, Slicer, Snakes and Stack). */
   autoplay?: number;
   /**
    * Test builds only: a Garden Dash practice run for the checks. `corners`
@@ -76,4 +77,5 @@ export const GAME_SCREENS: Record<GameId, ComponentType<GameScreenProps>> = {
   slicer: SlicerGame,
   snakes: SnakesGame,
   doubles: DoublesGame,
+  stack: StackGame,
 };

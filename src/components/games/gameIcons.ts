@@ -14,4 +14,5 @@ export const GAME_ICONS: Record<GameId, keyof typeof Ionicons.glyphMap> = {
   slicer: "nutrition",
   snakes: "pulse",
   doubles: "copy",
+  stack: "layers",
 };

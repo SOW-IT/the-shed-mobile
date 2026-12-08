@@ -40,6 +40,7 @@ const BORDERED: Record<GameId, readonly string[]> = {
   slicer: [],
   snakes: ["iPhone SE", "iPad portrait", "desktop"],
   doubles: ["iPad portrait", "desktop"],
+  stack: ["iPhone SE", "iPad portrait", "desktop"],
 };
 
 describe("each game shows the same distance ahead on every screen, only bigger or smaller", () => {
