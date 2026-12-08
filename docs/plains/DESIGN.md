@@ -1821,7 +1821,7 @@ Rank-1 numbers are Daniel's or accepted by him; don't change them without asking
 
 ### Older phones
 
-The room knows each phone's app version (`supports`). Upgrades are saved in their own field and the parent stays learned at rank 10 (ADR 0026), so on an older phone: the slot still says Twin Claw and pressing it casts the upgrade you chose (the room decides every hit); anyone's upgrade cast is sent to it under the parent's name; its Skills window can't show or choose upgrades and shows the points spent on them as free, which Convex refuses. Test this against a released version in PR 1.
+The room tells phones apart by what they say when they join: a phone that knows upgrades sends `upgrades: true` in its hello, and every other phone is treated as older. Don't use `supports(version, "upgrades")` for this: `upgrades` has no version entry, so it answers true for every version. Upgrades are saved in their own field and the parent stays learned at rank 10 (ADR 0026), so on an older phone: the slot still says Twin Claw and pressing it casts the upgrade you chose (the room decides every hit); anyone's upgrade cast is sent to it under the parent's name; its Skills window can't show or choose upgrades and shows the points spent on them as free, which Convex refuses. Test this against a released version in PR 1.
 
 ### The split
 

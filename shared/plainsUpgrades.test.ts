@@ -2,7 +2,7 @@
 // 8 Dec 2026; docs/plains/DESIGN.md "Plan: upgrades", docs/adr/0026). This PR
 // has the Mage's first pair, Triple Claw and Fireball, from Twin Claw.
 import { describe, expect, test } from "vitest";
-import { addFighter, advance, askCast, jobSkillRoll, needsTarget, newField, newFighter, STEP_MS, type Field, type FieldEvent, type Monster } from "./plains";
+import { addFighter, advance, askCast, jobSkillRoll, needsTarget, newField, newFighter, setRewind, STEP_MS, type Field, type FieldEvent, type Monster } from "./plains";
 import {
   canRaiseJobSkill,
   castAs,
@@ -285,6 +285,45 @@ describe("Triple Claw in a map", () => {
 
 describe("Fireball in a map", () => {
   const FIRE: LearnedJobSkills = [...MAXED, { id: "fireball", level: 1 }];
+
+  // CodeRabbit on #854: three things the burst got wrong.
+  test("a monster the burst hits is pushed from the burst's middle, and its hit says so for the phone's prediction", () => {
+    const field = mage(FIRE);
+    const [target, near] = slimes(field, [{ x: 4, z: 0 }, { x: 4, z: 1 }]);
+    field.fighters.me.lockedOn = target.id;
+    askCast(field, "me", "fireball", "cast", null);
+    const hits = ofKind(run(field, 600), "hit");
+    expect(hits.find((hit) => hit.monster === near.id)?.pushedFrom).toEqual({ x: 4, z: 0 });
+    expect(hits.find((hit) => hit.monster === target.id)?.pushedFrom).toBeUndefined();
+    // Straight away from the target along z, not diagonally away from the Mage at (0, 0).
+    expect(near.push?.x).toBeCloseTo(0, 6);
+    expect(near.push?.z).toBeGreaterThan(0);
+  });
+
+  test("when the burst kills its target, the lock moves to a monster the burst also hit", () => {
+    const field = mage(FIRE);
+    const [target, near] = slimes(field, [{ x: 4, z: 0 }, { x: 4, z: 1 }]);
+    target.hp = 1;
+    field.fighters.me.lockedOn = target.id;
+    askCast(field, "me", "fireball", "cast", null);
+    run(field, 600);
+    expect(field.monsters).not.toContain(target);
+    expect(field.fighters.me.lockedOn).toBe(near.id);
+  });
+
+  test("on a slow connection the burst measures its target and the monsters around it at the same moment", () => {
+    const field = mage(FIRE);
+    setRewind(field, "me", 200);
+    const [target, near] = slimes(field, [{ x: 4, z: 0 }, { x: 2.625, z: 0 }]);
+    field.fighters.me.lockedOn = target.id;
+    askCast(field, "me", "fireball", "cast", null);
+    run(field, 500);
+    // Both step 0.25 the same way just before it lands: still 1.375 apart, inside the 1.5 burst.
+    target.x += 0.25;
+    near.x += 0.25;
+    const hits = ofKind(run(field, 100), "hit");
+    expect(hits.map((hit) => hit.monster).sort()).toEqual([target.id, near.id]);
+  });
 
   test("the target takes the full hit; monsters within its burst take the smaller one; those outside take nothing", () => {
     const field = mage(FIRE);

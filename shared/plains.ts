@@ -902,7 +902,7 @@ export type Monster = {
 export const outOfReach = (m: Pick<Monster, "aloftSince">, at: number) => m.aloftSince !== undefined && m.aloftSince !== null && at >= m.aloftSince;
 
 export type FieldEvent =
-  | { kind: "hit"; monster: number; by: string; damage: number; x: number; z: number; at: number; skill?: CastSkill; left?: number; crit?: boolean; from?: Spot; /** How wide the burst around this hit is drawn (Fireball). */ burst?: number }
+  | { kind: "hit"; monster: number; by: string; damage: number; x: number; z: number; at: number; skill?: CastSkill; left?: number; crit?: boolean; from?: Spot; /** How wide the burst around this hit is drawn (Fireball). */ burst?: number; /** Where this hit pushes its monster from, when that isn't the fighter: the middle of a burst. */ pushedFrom?: Spot }
   | { kind: "cast"; fighter: string; skill: CastSkill; at: number; x: number; z: number; heading: number; to?: Spot; target?: number | null; size?: number; lasts?: number; spot?: Spot }
   | { kind: "fizzle"; fighter: string; skill: CastSkill }
   | { kind: "heal"; fighter: string; by: string; healed: number }
@@ -2076,15 +2076,26 @@ const followUpTarget = (field: Field, f: Fighter, cast: Cast, skill: "twinclaw" 
 };
 
 /** The Fireball's burst: every other monster around the one it hit takes the smaller share, pushed away from the burst. */
-const burstAround = (field: Field, f: Fighter, cast: Cast, hit: Monster, at: Spot, prefix: string, events: FieldEvent[]) => {
-  if (!isJobSkillId(cast.skill)) return;
+/**
+ * The smaller hits of a burst (Fireball): every monster within its radius of the one it landed on, pushed away
+ * from that one. `seen` is the monsters where the caster saw them, the burst's centre among them, so the centre
+ * and the monsters around it are measured at the same moment (CodeRabbit on #854). Returns the monsters it struck.
+ */
+const burstAround = (field: Field, f: Fighter, cast: Cast, hit: Monster, at: Spot, seen: readonly (Monster & { real: Monster })[], prefix: string, events: FieldEvent[]): Monster[] => {
+  if (!isJobSkillId(cast.skill)) return [];
   const share = jobSplashShare(cast.skill, cast.level);
-  const around = ringTargets(field.now, at, seenBy(field, f, ledRewind(f)), jobRadius(cast.skill, cast.level));
-  for (const near of around) {
+  const centre = seen.find((m) => m.real === hit) ?? at;
+  const struck: Monster[] = [];
+  for (const near of ringTargets(field.now, centre, seen, jobRadius(cast.skill, cast.level))) {
     if (near.real === hit || !field.monsters.includes(near.real)) continue;
     const { damage, crit } = weaponHit(f, near.real, `${prefix}:burst`, share);
-    strike(field, f, near.real, damage, knockFor(at, near, cast.heading, castKnockback(cast.skill), HIT_STOP_MS), events, cast.skill, crit, undefined, field.now - ledRewind(f));
+    strike(field, f, near.real, damage, knockFor(centre, near, cast.heading, castKnockback(cast.skill), HIT_STOP_MS), events, cast.skill, crit, undefined, field.now - ledRewind(f));
+    // The phone predicts its own skill's push from the caster: this one is from the burst's middle.
+    const landed = events.findLast((event) => event.kind === "hit" && event.monster === near.real.id);
+    if (landed?.kind === "hit") landed.pushedFrom = { x: at.x, z: at.z };
+    struck.push(near.real);
   }
+  return struck;
 };
 
 const landJobHit = (field: Field, f: Fighter, cast: Cast, n: number, events: FieldEvent[]) => {
@@ -2104,11 +2115,15 @@ const landJobHit = (field: Field, f: Fighter, cast: Cast, n: number, events: Fie
     if (!target || spawning(field, target) || Math.hypot(target.x - from.x, target.z - from.z) > reach) return;
     const { damage, crit } = weaponHit(f, target, prefix, jobDamageShare(skill, cast.level));
     const burstAt = { x: target.x, z: target.z };
+    // Where the caster saw every monster, read before the hit moves the target.
+    const burstSeen = skill === "fireball" ? seenBy(field, f, ledRewind(f)) : [];
     strike(field, f, target, damage, knockFor(f, target, cast.heading, knock, HIT_STOP_MS), events, skill, crit, skill === "twinstab" ? undefined : f, field.now - ledRewind(f));
     if (skill === "fireball") {
       const landed = events.findLast((event) => event.kind === "hit" && event.monster === target.id);
       if (landed?.kind === "hit") landed.burst = jobRadius(skill, cast.level);
-      burstAround(field, f, cast, target, burstAt, prefix, events);
+      // A burst that kills its target leaves the lock on a monster it also hit, as any hit on several does.
+      followHits(field, f, [target, ...burstAround(field, f, cast, target, burstAt, burstSeen, prefix, events)]);
+      return;
     }
     followHits(field, f, [target]);
     return;
