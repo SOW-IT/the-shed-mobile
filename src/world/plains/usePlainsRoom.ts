@@ -274,11 +274,11 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
     let safeUntil = 0;
     let localCharge: number | null = null;
     let localCharged: CastSkill | null = null;
-    const charge = (skill: CastSkill | null, at: number | null) => {
+    const charge = (skill: CastSkill | null, at: number | null, pressedAt?: number) => {
       localCharge = at;
       localCharged = skill;
       if (skill) chargedRef.current = skill;
-      aimStick.current = holdAim(aimStick.current, at === null ? null : Date.now());
+      aimStick.current = at === null ? holdAim(aimStick.current, null) : holdAim(aimStick.current, Date.now(), pressedAt);
     };
     let attackFacing: AttackFacing = null;
     let claimLevelAfter = 0;
@@ -600,7 +600,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         }
         if (now < (readyAt[skill] ?? 0)) continue;
         if (isChargeSkill(skill)) {
-          charge(skill, now);
+          charge(skill, now, ask.at);
           put(ws0, { t: "skill", skill, phase: "charge", ...timing(), at: Date.now() });
           continue;
         }

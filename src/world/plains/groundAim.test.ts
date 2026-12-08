@@ -108,14 +108,32 @@ describe("the phone's ground aim", () => {
     expect(landsWhereShown(lifted, 100 + AIM_LET_GO_MS + 600)).toBeCloseTo(tiltDistance(0.45, REACH), 2);
   });
 
-  test("a stick never pushed during the hold keeps the default, and an aim let go before the hold still expires", () => {
+  test("a stick never pushed during the hold keeps the default", () => {
     const never = feedHolding(0, [[10, { x: 0, z: 0.05 }], [50, null]]);
     expect(landsWhereShown(never, 50 + AIM_LET_GO_MS + 600)).toBeCloseTo(REACH, 2);
     expect(aimingStick(never, T0 + 50 + AIM_LET_GO_MS + 600)).toBeNull();
-    const before = [[0, { x: 0, z: 0.45 }], [50, null]] as [number, { x: number; z: number } | null][];
-    const heldAfter = holdAim(feed(before), T0 + 100);
-    expect(aimingStick(heldAfter, T0 + 50 + AIM_LET_GO_MS)).toEqual({ x: 0, z: 0.45 });
-    expect(aimingStick(heldAfter, T0 + 50 + AIM_LET_GO_MS + 1)).toBeNull();
+  });
+
+  test("an aim let go just before the skill is pressed is carried into the hold and kept to the release", () => {
+    const before: [number, { x: number; z: number } | null][] = [[0, { x: 0, z: 0.45 }], [50, null]];
+    const carried = holdAim(feed(before), T0 + 150);
+    expect(aimingStick(carried, T0 + 150 + 300 + AIM_LET_GO_MS)).toEqual({ x: 0, z: 0.45 });
+    expect(landsWhereShown(carried, 150 + 300 + AIM_LET_GO_MS)).toBeCloseTo(tiltDistance(0.45, REACH), 2);
+    const replaced = nextAim(nextAim(carried, { x: 0.8, z: 0 }, T0 + 200), null, T0 + 220);
+    expect(aimingStick(replaced, T0 + 2000)).toEqual({ x: 0.8, z: 0 });
+    const stale = holdAim(feed(before), T0 + 50 + AIM_LET_GO_MS + 1);
+    expect(aimingStick(stale, T0 + 50 + AIM_LET_GO_MS + 1)).toBeNull();
+  });
+
+  test("a press that waits behind a swing still carries the aim let go just before it was pressed", () => {
+    const before: [number, { x: number; z: number } | null][] = [[0, { x: 0, z: 0.45 }], [50, { x: 0, z: 0.05 }]];
+    const pressedAt = T0 + 150;
+    const holdStarts = T0 + 600;
+    const waited = holdAim(feed(before), holdStarts, pressedAt);
+    expect(aimingStick(waited, holdStarts + 300 + AIM_LET_GO_MS)).toEqual({ x: 0, z: 0.45 });
+    expect(landsWhereShown(waited, 600 + 300 + AIM_LET_GO_MS)).toBeCloseTo(tiltDistance(0.45, REACH), 2);
+    const tooLate = holdAim(feed(before), holdStarts, T0 + 50 + AIM_LET_GO_MS + 1);
+    expect(landsWhereShown(tooLate, 600 + 300)).toBeCloseTo(GROUND_AIM_NEAR, 2);
   });
 
   test("letting go of the skill ends the hold, so the kept aim expires again", () => {

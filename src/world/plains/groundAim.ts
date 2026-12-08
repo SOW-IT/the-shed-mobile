@@ -25,7 +25,10 @@ const pushedThisHold = (aim: AimState) => (aim.kept && aim.holdSince !== null &&
 
 const fresh = (aim: AimState, at: number) => pushedThisHold(aim) ?? (aim.kept && at - aim.kept.at <= AIM_LET_GO_MS ? aim.kept : null);
 
-export const holdAim = (aim: AimState, since: number | null): AimState => ({ ...aim, holdSince: since });
+export const holdAim = (aim: AimState, since: number | null, pressedAt = since): AimState => {
+  const carried = since !== null && pressedAt !== null && aim.kept && pushed(aim.kept.stick) && pressedAt - aim.kept.at <= AIM_LET_GO_MS ? { ...aim.kept, at: since } : aim.kept;
+  return { ...aim, kept: carried, holdSince: since };
+};
 
 export const nextAim = (was: AimState, stick: Spot | null, at: number): AimState => {
   if (pushed(stick)) return { ...was, held: stick, kept: null };
