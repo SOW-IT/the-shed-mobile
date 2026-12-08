@@ -8,6 +8,33 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.31] - 2026-12-08
+
+### Fixed
+- **verify's iOS half runs again on this Mac.** It finds Java itself (JAVA_HOME, then `/usr/libexec/java_home`, sdkman, Homebrew) instead of a fixed Homebrew path that wasn't installed; its screenshots use relative paths, which Maestro 2.12 requires and 2.6.1 accepts; and it uses an iPhone simulator that is already booted when "iPhone 17 Pro" isn't, with `--device` or `VERIFY_DEVICE` to pick one.
+
+## [2.17.30] - 2026-12-08
+
+### Fixed
+- **Trips cut short by a reconnect.** If the World reconnects while a trip is on its way, the trip is now dropped quietly. Before, it could count as an arrival, and the next trip was refused with "You're already on your way."
+- **Back to the Garden button is easier to tap on the web.** It's now at least 44 points tall.
+
+## [2.17.29] - 2026-12-08
+
+### Changed
+- **Monster special moves come more often, on an uneven beat.** The snake's lunge, the monkey's coconut, the hawk's dive, the bull's charge and the Giant Snail's stomp each wait a random time before the next one, from about half to one and a third of a shorter base wait, so they come roughly 13 to 47% more often and you can't count the rhythm. The 0.6 s wind-up and the red mark are unchanged, so every move can still be dodged. The hawk stays low for 2.5 s after a dive (was 3 s).
+- **Monkeys keep coming.** A monkey no longer stops a few steps away to throw: it keeps walking at you and throws its coconut on the move, and it leans back, swings and follows through as it throws.
+- **Every special move has its own animation.** The snake coils and strikes, the bull lowers its horns and paws the ground before it charges, the hawk pulls up and tucks into its dive, and the Giant Snail crouches, heaves up and slams down.
+- **Trees stand in the middle of each map.** Every map's trees moved off the side edges into the middle, with at least 3 units of open ground between any trunk and the edge, so monsters no longer get stuck against trees by the right-hand edge.
+
+### Fixed
+- **Monsters walk round trees.** A monster chasing you round a tree steps round its trunk instead of pressing into it and stalling.
+
+## [2.17.28] - 2026-12-08
+
+### Fixed
+- The Plains: with auto-lock on, the lock moves to the monster your swing or skill hits. A hit that takes in your locked monster keeps the lock, and one that hits several others locks the nearest one still standing. A hit that kills everything it touched leaves the lock where it was. Arrow Rain landing on another monster leaves the lock where it is.
+
 ## [2.17.27] - 2026-12-08
 
 ### Changed

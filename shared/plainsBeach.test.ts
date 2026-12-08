@@ -147,10 +147,7 @@ describe("The Beach 1 and 2, a side road off The Forest 1 (Daniel, 7 Dec: the be
     expect(MONSTERS["ribboned-pig"].hp).toBeLessThan(MONSTERS.monkey.hp);
     expect(MONSTERS.monkey.hp).toBeLessThan(MONSTERS.lobster.hp);
     expect(MONSTERS.lobster.hp).toBeLessThan(MONSTERS.snake.hp);
-    for (const kind of BEACH) {
-      expect(MONSTERS[kind].move, kind).toBeUndefined();
-      expect(MONSTERS[kind].keepAway, kind).toBeUndefined();
-    }
+    for (const kind of BEACH) expect(MONSTERS[kind].move, kind).toBeUndefined();
   });
 
   test("two of the easier monster spawn for each harder one, and only on their own beach", () => {

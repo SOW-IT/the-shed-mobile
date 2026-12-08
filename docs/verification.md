@@ -441,8 +441,12 @@ Everything a run starts lives under `.verify/`, which ignores itself
    ports), both pointed at the local backend and the local Plains room. Both Expo servers get a
    `$TMPDIR` of their own for the checkout (`theshed-verify-tmp-<hash>`), because
    Metro caches there and `--clear` empties the whole folder.
-5. Boots the simulator `iPhone 17 Pro` (`--device` to change it) and waits
-   until it can launch apps. Then it terminates the app, empties its data
+5. Picks the simulator: the one `--device <name>` or `VERIFY_DEVICE` names;
+   else `iPhone 17 Pro` when it is booted; else an iPhone simulator that is
+   already booted (so a run doesn't boot a second one on this Mac); else
+   `iPhone 17 Pro`. It logs which and why
+   (`scripts/lib/simulatorPick.mjs`). Boots it and waits until it can launch
+   apps. Then it terminates the app, empties its data
    container, marks the dev menu as already seen, and opens the app in the
    dev client against Metro. The flow signs out first, which clears the
    session the app keeps in the keychain. The simulator keychain is not
@@ -492,6 +496,16 @@ run's screenshots hang or its Maestro quit with no output. The run holds the
 simulator lock at that point, so such a process is always stale
 (`scripts/lib/strayMaestro.mjs`). One was found on 24 Nov 2026, attached for
 about five hours.
+
+Flows give `takeScreenshot` a relative path under `verify-shots/` (a check
+writes `"${OUT}/check-<name>-<step>"`; verify sets `OUT=verify-shots`), and
+each run of a flow gets its own `--test-output-dir` under
+`.verify/run/<phase>/maestro/`. Maestro 2.12 refuses an absolute path, or
+any path outside its run's folder, and writes the file to
+`<dir>/<timestamp>/<flow>/takeScreenshot/`; 2.6.1 (CI's, in
+`eas-update-legacy.yml`) writes it to `<dir>/screenshots/`. verify finds
+the `verify-shots/` folder either way and moves the screenshots into the
+phase's artifacts (`scripts/lib/maestroShots.mjs`).
 
 Every `maestro test` runs with `--no-reinstall-driver` and the run's own
 `--driver-host-port` (`VERIFY_MAESTRO_DRIVER_PORT`, from 22187 up), so the
@@ -609,8 +623,12 @@ Maestro takes `index:` and Playwright `.nth()`.
 
 ## Requirements on this Mac
 
-- Maestro at `~/.maestro/bin` and Homebrew OpenJDK. The script sets
-  `JAVA_HOME` and `PATH` itself. If either is missing, the iOS half can't
+- Maestro at `~/.maestro/bin` and a Java 17 or later. The script finds Java
+  itself (`scripts/lib/javaHome.mjs`): `JAVA_HOME` when it has a `bin/java`,
+  then `/usr/libexec/java_home -v 21` and `-v 17+`, then sdkman
+  (`~/.sdkman/candidates/java`, 21 first), then Homebrew's `openjdk@21`,
+  `openjdk` and `openjdk@17`, and fails naming what it tried. It logs the
+  one it uses. If Maestro or Java is missing, the iOS half can't
   run: say so to the user and in the PR as a blocker, and drive the
   simulator by hand (baguette) for what the iOS half would have shown. Web
   checks don't stand in for it: on 6 and 7 Dec 2026 Java was missing all
