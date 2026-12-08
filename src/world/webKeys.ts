@@ -1,54 +1,62 @@
-import { SKILL_RINGS, ULTIMATE_KEY } from "./plains/hudLayout";
+import { ARROWS, currentBindings, keyLabel, keyName, SKILL_ACTIONS, type Bindings, type KeyAction } from "./keyBindings";
 
 export type KeysPlace = "plains" | "world";
 export type Shortcut = "chat" | "map" | "bag" | "skills" | "quests" | "card" | "close" | "keys";
 export type KeyPanel = "map" | "bag" | "skills" | "quests" | "settings" | "keys" | "card" | "fighter";
 
-type KeyRow = { keys: readonly string[]; shown: string; does: string; where: readonly KeysPlace[]; shortcut?: Shortcut };
+type RowSpec = { action?: KeyAction; fixed?: readonly string[]; fixedShown?: string; does: string; where: readonly KeysPlace[]; shortcut?: Shortcut };
+type KeyRow = { action: KeyAction | null; keys: readonly string[]; shown: string; extra: string | null; extraFirst: boolean; does: string; where: readonly KeysPlace[]; shortcut: Shortcut | null };
 
-export const MOVE_KEYS: Readonly<Record<string, readonly [number, number]>> = {
-  ArrowLeft: [-1, 0],
-  ArrowRight: [1, 0],
-  ArrowUp: [0, -1],
-  ArrowDown: [0, 1],
-  a: [-1, 0],
-  d: [1, 0],
-  w: [0, -1],
-  s: [0, 1],
-};
-export const SWING_KEY = " ";
-const POTION_KEY = "1";
 const BOTH: readonly KeysPlace[] = ["plains", "world"];
 const PLAINS_ONLY: readonly KeysPlace[] = ["plains"];
-
-export const WEB_KEYS: readonly KeyRow[] = [
-  { keys: Object.keys(MOVE_KEYS), shown: "W A S D or arrows", does: "Walk", where: PLAINS_ONLY },
-  { keys: [SWING_KEY], shown: "Space", does: "Attack", where: PLAINS_ONLY },
-  { keys: SKILL_RINGS.map((ring) => ring.key), shown: SKILL_RINGS.map((ring) => ring.key.toUpperCase()).join(" "), does: "Use the skill in that slot", where: PLAINS_ONLY },
-  { keys: [ULTIMATE_KEY], shown: ULTIMATE_KEY.toUpperCase(), does: "Use your Ultimate", where: PLAINS_ONLY },
-  { keys: [POTION_KEY], shown: "1", does: "Drink a potion", where: PLAINS_ONLY },
-  { keys: ["Enter"], shown: "Enter", does: "Chat. Enter again sends, or closes an empty chat", where: BOTH, shortcut: "chat" },
-  { keys: ["m"], shown: "M", does: "World map", where: BOTH, shortcut: "map" },
-  { keys: ["b"], shown: "B", does: "Bag", where: BOTH, shortcut: "bag" },
-  { keys: ["k"], shown: "K", does: "Skills", where: BOTH, shortcut: "skills" },
-  { keys: ["j"], shown: "J", does: "Quests", where: BOTH, shortcut: "quests" },
-  { keys: ["c"], shown: "C", does: "Your fighter card", where: PLAINS_ONLY, shortcut: "card" },
-  { keys: ["Escape"], shown: "Esc", does: "Close what's open, or Settings when nothing is", where: BOTH, shortcut: "close" },
-  { keys: ["?", "h"], shown: "? or H", does: "These keys", where: BOTH, shortcut: "keys" },
+const WALKS: readonly (readonly [KeyAction, (typeof ARROWS)[number], string, string, readonly [number, number]])[] = [
+  ["up", "ArrowUp", "\u2191", "Walk up", [0, -1]],
+  ["left", "ArrowLeft", "\u2190", "Walk left", [-1, 0]],
+  ["down", "ArrowDown", "\u2193", "Walk down", [0, 1]],
+  ["right", "ArrowRight", "\u2192", "Walk right", [1, 0]],
 ];
 
-export const keysFor = (where: KeysPlace) => WEB_KEYS.filter((row) => row.where.includes(where));
+const ROWS: readonly RowSpec[] = [
+  ...WALKS.map(([action, arrow, glyph, does]) => ({ action, fixed: [arrow], fixedShown: glyph, does, where: PLAINS_ONLY })),
+  { action: "attack", does: "Attack", where: PLAINS_ONLY },
+  ...SKILL_ACTIONS.map((action, i) => ({ action, does: `Skill in slot ${i + 1}`, where: PLAINS_ONLY })),
+  { action: "ultimate", does: "Use your Ultimate", where: PLAINS_ONLY },
+  { action: "potion", does: "Drink a potion", where: PLAINS_ONLY },
+  { action: "chat", does: "Chat. Again sends, or closes an empty chat", where: BOTH, shortcut: "chat" },
+  { action: "map", does: "World map", where: BOTH, shortcut: "map" },
+  { action: "bag", does: "Bag", where: BOTH, shortcut: "bag" },
+  { action: "skills", does: "Skills", where: BOTH, shortcut: "skills" },
+  { action: "quests", does: "Quests", where: BOTH, shortcut: "quests" },
+  { action: "card", does: "Your fighter card", where: PLAINS_ONLY, shortcut: "card" },
+  { fixed: ["Escape"], fixedShown: "Esc", does: "Close what's open, or Settings when nothing is", where: BOTH, shortcut: "close" },
+  { action: "keys", fixed: ["?"], fixedShown: "?", does: "These keys", where: BOTH, shortcut: "keys" },
+];
 
-export const keyName = (key: string) => (key.length === 1 ? key.toLowerCase() : key);
+const rowOf = (spec: RowSpec, bindings: Bindings): KeyRow => {
+  const bound = spec.action ? [bindings[spec.action]] : [];
+  const fixed = spec.fixed ?? [];
+  const extraFirst = spec.action === "keys";
+  const extra = spec.fixedShown ?? null;
+  const shown = [...(extra && extraFirst ? [extra] : []), ...bound.map(keyLabel), ...(extra && !extraFirst ? [extra] : [])].join(" or ");
+  return { action: spec.action ?? null, keys: [...bound, ...fixed], shown, extra: spec.action ? extra : null, extraFirst, does: spec.does, where: spec.where, shortcut: spec.shortcut ?? null };
+};
+
+export const keysFor = (where: KeysPlace, bindings: Bindings = currentBindings()) => ROWS.filter((spec) => spec.where.includes(where)).map((spec) => rowOf(spec, bindings));
+
+export const moveOf = (key: string, bindings: Bindings = currentBindings()): readonly [number, number] | null =>
+  WALKS.find(([action, arrow]) => key === arrow || key === bindings[action])?.[4] ?? null;
+
+export const skillSlotOf = (key: string, bindings: Bindings = currentBindings()) => SKILL_ACTIONS.findIndex((action) => bindings[action] === key);
 
 type Pressed = { key: string; ctrlKey: boolean; metaKey: boolean; altKey: boolean };
 
-export const drinksPotion = (event: Pressed & { repeat: boolean }) => event.key === POTION_KEY && !event.repeat && !event.ctrlKey && !event.metaKey && !event.altKey;
+export const drinksPotion = (event: Pressed & { repeat: boolean }, bindings: Bindings = currentBindings()) =>
+  keyName(event.key) === bindings.potion && !event.repeat && !event.ctrlKey && !event.metaKey && !event.altKey;
 
-export const shortcutOf = (event: Pressed, where: KeysPlace): Shortcut | null => {
+export const shortcutOf = (event: Pressed, where: KeysPlace, bindings: Bindings = currentBindings()): Shortcut | null => {
   if (event.ctrlKey || event.metaKey || event.altKey) return null;
   const key = keyName(event.key);
-  return WEB_KEYS.find((row) => row.shortcut && row.where.includes(where) && row.keys.includes(key))?.shortcut ?? null;
+  return keysFor(where, bindings).find((row) => row.shortcut && row.keys.includes(key))?.shortcut ?? null;
 };
 
 const TYPING_TAGS: readonly string[] = ["INPUT", "TEXTAREA", "SELECT"];
@@ -79,6 +87,6 @@ export const closeTopmost = (layers: readonly (readonly [boolean, () => void])[]
 
 export const fighterPanelOf = (open: string | null, me: string | null, shown: boolean): KeyPanel | null => (open === null || !shown ? null : open === me ? "card" : "fighter");
 
-export const swallowsHeldPress = (key: string, repeat: boolean, playFree: boolean) => repeat && !playFree && (key === SWING_KEY || key === "Enter");
+export const swallowsHeldPress = (key: string, repeat: boolean, playFree: boolean) => repeat && !playFree && (key === " " || key === "Enter");
 
 export const playKeysFree = (busy: boolean, panel: KeyPanel | null) => !busy && panel === null;

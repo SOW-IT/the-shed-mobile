@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { Platform } from "react-native";
+import { keyCapturing } from "./keyBindings";
 import { escapeHeld } from "./useEscape";
 import { shortcutOf, typingIn, type KeysPlace, type Shortcut } from "./webKeys";
 
@@ -11,7 +12,7 @@ export const useWebShortcuts = (on: boolean, where: KeysPlace, onShortcut: (shor
   useEffect(() => {
     if (!on || Platform.OS !== "web" || typeof window === "undefined") return;
     const down = (event: KeyboardEvent) => {
-      if (event.repeat || event.defaultPrevented || escapeHeld() || typingIn(event.target)) return;
+      if (event.repeat || event.defaultPrevented || keyCapturing() || escapeHeld() || typingIn(event.target)) return;
       const shortcut = shortcutOf(event, where);
       if (!shortcut || !latest.current(shortcut)) return;
       event.preventDefault();

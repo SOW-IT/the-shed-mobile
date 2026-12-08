@@ -75,7 +75,9 @@ import { touchOf, unturnedTouches } from "./touches";
 import { BODY_REACH, bodyGap, fieldTap, onBody, unmodified } from "./fieldTap";
 import { offButton, touchAsk, withOff } from "./skillQueue";
 import { KeysCard } from "../KeysCard";
-import { closeTopmost, drinksPotion, swallowsHeldPress, fighterPanelOf, keyName, keyOutcome, MOVE_KEYS, playKeysFree, shortcutOf, SWING_KEY, typingIn, type KeyPanel, type Shortcut } from "../webKeys";
+import { closeTopmost, drinksPotion, swallowsHeldPress, fighterPanelOf, keyOutcome, moveOf, playKeysFree, shortcutOf, skillSlotOf, typingIn, type KeyPanel, type Shortcut } from "../webKeys";
+import { currentBindings, keyCapturing, keyLabel, keyName, SKILL_ACTIONS } from "../keyBindings";
+import { useKeyBindings } from "../useKeyBindings";
 
 const PORTAL_ART = require("../../../assets/images/plains/portal.png") as ImageSourcePropType;
 
@@ -348,13 +350,18 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
   useEffect(() => {
     if (Platform.OS !== "web" || typeof window === "undefined") return;
     const held = new Set<string>();
-    const heldSkills = new Set<string>();
+    const heldSkills = new Map<string, string>();
     const keyOf = (event: KeyboardEvent) => keyName(event.key);
+    const slotIdOf = (key: string) => {
+      if (key === currentBindings().ultimate) return ULTIMATE_KEY;
+      return SKILL_KEYS[skillSlotOf(key)] ?? null;
+    };
+    const skillIn = (slotId: string) => (slotId === ULTIMATE_KEY ? ultimateRef.current : slotsRef.current[SKILL_KEYS.indexOf(slotId)]);
     const apply = () => {
       let x = 0;
       let z = 0;
       for (const key of held) {
-        const dir = MOVE_KEYS[key];
+        const dir = moveOf(key);
         if (dir) {
           x += dir[0];
           z += dir[1];
@@ -362,12 +369,12 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
       }
       const length = Math.hypot(x, z);
       setStick(length > 0 ? { x: x / length, z: z / length } : null);
-      setAttack(held.has(SWING_KEY));
+      setAttack(held.has(currentBindings().attack));
     };
     const down = (event: KeyboardEvent) => {
       const key = keyOf(event);
       // Typing in chat isn't playing: the letters and spaces go to the text box, and the fighter stops (Greptile on #764).
-      if (typingIn(event.target) || editingRef.current) {
+      if (typingIn(event.target) || editingRef.current || keyCapturing()) {
         if (held.size > 0) {
           held.clear();
           apply();
@@ -393,24 +400,17 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
         drinkRef.current();
         return;
       }
-      if (key === ULTIMATE_KEY && unmodified(event)) {
+      const slotId = unmodified(event) ? slotIdOf(key) : null;
+      if (slotId !== null) {
         event.stopPropagation();
         if (event.repeat) return;
-        heldSkills.add(key);
-        setSkillHeld(key);
-        if (ultimateRef.current) pressSkill(ultimateRef.current);
-        return;
-      }
-      if (SKILL_KEYS.includes(key)) {
-        event.stopPropagation();
-        if (event.repeat) return;
-        heldSkills.add(key);
-        setSkillHeld(key);
-        const skill = slotsRef.current[SKILL_KEYS.indexOf(key)];
+        heldSkills.set(key, slotId);
+        setSkillHeld(slotId);
+        const skill = skillIn(slotId);
         if (skill) pressSkill(skill);
         return;
       }
-      if (!(key in MOVE_KEYS) && key !== SWING_KEY) return;
+      if (moveOf(key) === null && key !== currentBindings().attack) return;
       event.preventDefault();
       event.stopPropagation();
       held.add(key);
@@ -418,15 +418,11 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
     };
     const up = (event: KeyboardEvent) => {
       const key = keyOf(event);
-      if (key === ULTIMATE_KEY && heldSkills.has(key)) {
+      const slotId = heldSkills.get(key);
+      if (slotId !== undefined) {
         heldSkills.delete(key);
-        setSkillHeld((was) => (was === key ? null : was));
-        if (ultimateRef.current) releaseSkill(ultimateRef.current, editingRef.current);
-      }
-      if (SKILL_KEYS.includes(key)) {
-        heldSkills.delete(key);
-        setSkillHeld((was) => (was === key ? null : was));
-        const skill = slotsRef.current[SKILL_KEYS.indexOf(key)];
+        setSkillHeld((was) => (was === slotId ? null : was));
+        const skill = skillIn(slotId);
         if (skill) releaseSkill(skill, editingRef.current);
       }
       if (held.has(key)) event.preventDefault();
@@ -438,8 +434,8 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
     const clear = () => {
       held.clear();
       apply();
-      for (const key of heldSkills) {
-        const skill = key === ULTIMATE_KEY ? ultimateRef.current : slotsRef.current[SKILL_KEYS.indexOf(key)];
+      for (const slotId of heldSkills.values()) {
+        const skill = skillIn(slotId);
         if (skill) releaseSkill(skill, true);
       }
       heldSkills.clear();
@@ -1116,6 +1112,7 @@ type SkillRingProps = {
 };
 
 const SkillRing = ({ spotKey, skill, frames, gesture, box, held, off, still, onAccessibilityTap }: SkillRingProps) => {
+  const bindings = useKeyBindings();
   const state = useFrame(
     frames,
     (view) => ({ cooling: skill !== null && view !== null && skillLevel(view, skill) >= 1 && cooldownLeft(view.skills.readyAt[skill], view.now) > 0, rejoins: view?.skills.rejoins ?? 0 }),
@@ -1143,7 +1140,7 @@ const SkillRing = ({ spotKey, skill, frames, gesture, box, held, off, still, onA
               </ReadyIcon>
             ) : null}
             {skill ? <ReadyBorder flash={flash} still={still} /> : null}
-            {Platform.OS === "web" ? <Text style={[styles.skillKey, skill ? styles.skillKeyCorner : null]}>{spotKey.toUpperCase()}</Text> : null}
+            {Platform.OS === "web" ? <Text style={[styles.skillKey, skill ? styles.skillKeyCorner : null]}>{keyLabel(bindings[SKILL_ACTIONS[SKILL_KEYS.indexOf(spotKey)]])}</Text> : null}
           </View>
         </View>
       </View>

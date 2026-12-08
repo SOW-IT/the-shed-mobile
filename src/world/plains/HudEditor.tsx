@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { Gesture, GestureDetector, type GestureTouchEvent } from "react-native-gesture-handler";
 import { assignSlot, slotsFor, type Slots } from "@shared/plainsHud";
-import { SKILLS, SLOT_KEYS, type Learned, type SkillId } from "@shared/plainsSkills";
+import { SKILLS, type Learned, type SkillId } from "@shared/plainsSkills";
 import { castName, type CastSkill } from "@shared/plainsJobs";
 import { RED_POTION } from "@shared/plainsPotions";
 import { api } from "../../../convex/_generated/api";
@@ -15,6 +15,8 @@ import { defaultSpots, fitSpots, HUD_PIECES, pieceSize, placeSpot, sameSpots, sh
 import { PotionIcon } from "./PotionIcon";
 import { SKILL_ICONS } from "./skillIcons";
 import { touchOf, unturnedTouches, type Touch } from "./touches";
+import { keyLabel, SKILL_ACTIONS, type Bindings } from "../keyBindings";
+import { useKeyBindings } from "../useKeyBindings";
 
 type Chip = SkillId | "clear";
 
@@ -44,10 +46,11 @@ const PAD = 14;
 const TITLE_HEIGHT = 24;
 const PANEL_MAX = 320;
 
-const slotName = (slot: number) => (Platform.OS === "web" ? SLOT_KEYS[slot].toUpperCase() : `${slot + 1}`);
+const slotName = (slot: number, bindings: Bindings) => (Platform.OS === "web" ? keyLabel(bindings[SKILL_ACTIONS[slot]]) : `${slot + 1}`);
 
 export const HudEditor = ({ screen, left, turned, learned, slots, classSlots, spots, ultimate = null, onCancel, onSaved }: Props) => {
   const pieces = HUD_PIECES.filter((piece) => piece !== "ultimate" || ultimate !== null);
+  const bindings = useKeyBindings();
   const save = useMutation(api.plains.saveHud);
   const [draft, setDraft] = useState({ slots, spots });
   const [picked, setPicked] = useState<Chip | null>(null);
@@ -207,11 +210,11 @@ export const HudEditor = ({ screen, left, turned, learned, slots, classSlots, sp
             key={String(piece)}
             pointerEvents="none"
             style={[styles.ring, piece === "attack" ? styles.attack : piece === "ultimate" ? styles.ultimate : null, { left: dragged ? dragged.x : box.x, top: dragged ? dragged.y : box.y, width: box.size, height: box.size, borderRadius: box.size / 2 }, dragged ? styles.ringHeld : null, picked && typeof piece === "number" ? styles.ringTarget : null]}
-            accessibilityLabel={typeof piece === "number" ? `Slot ${slotName(piece)}: ${skill ? castName(skill) : "empty"}` : piece === "attack" ? "Attack" : piece === "ultimate" && ultimate ? ULTIMATES[ultimate].name : undefined}
+            accessibilityLabel={typeof piece === "number" ? `Slot ${slotName(piece, bindings)}: ${skill ? castName(skill) : "empty"}` : piece === "attack" ? "Attack" : piece === "ultimate" && ultimate ? ULTIMATES[ultimate].name : undefined}
             testID={typeof piece === "number" ? `plains-hud-slot-${piece}` : `plains-hud-${piece}`}
           >
             {piece === "attack" ? <Ionicons name="flash" size={34} color={hud.card} /> : piece === "ultimate" && ultimate ? <Ionicons name={SKILL_ICONS[ultimate]} size={28} color={tint.meter} /> : piece === "potion" ? <PotionIcon potion={RED_POTION} size={24} /> : skill ? <Ionicons name={SKILL_ICONS[skill]} size={SKILL_ICON_SIZE} color={hud.card} /> : null}
-            {typeof piece === "number" ? <Text style={styles.slotName}>{slotName(piece)}</Text> : null}
+            {typeof piece === "number" ? <Text style={styles.slotName}>{slotName(piece, bindings)}</Text> : null}
           </View>
         );
       })}

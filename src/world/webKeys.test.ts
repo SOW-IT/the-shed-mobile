@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
-import { closeTopmost, drinksPotion, swallowsHeldPress, fighterPanelOf, keyName, keyOutcome, keysFor, MOVE_KEYS, playKeysFree, shortcutOf, SWING_KEY, typingIn, WEB_KEYS } from "./webKeys";
+import { DEFAULT_BINDINGS, keyName, rebind } from "./keyBindings";
+import { closeTopmost, drinksPotion, swallowsHeldPress, fighterPanelOf, keyOutcome, keysFor, moveOf, playKeysFree, shortcutOf, skillSlotOf, typingIn } from "./webKeys";
 
 const press = (key: string, mods: Partial<{ ctrlKey: boolean; metaKey: boolean; altKey: boolean }> = {}) => ({ key, ctrlKey: false, metaKey: false, altKey: false, ...mods });
 
@@ -36,18 +37,42 @@ describe("shortcutOf", () => {
   });
 
   test("movement, attack and skill keys are not shortcuts", () => {
-    for (const key of [...Object.keys(MOVE_KEYS), SWING_KEY, "1", "q"]) expect(shortcutOf(press(key), "plains")).toBeNull();
+    for (const key of ["w", "a", "s", "d", "ArrowUp", " ", "1", "q", "t"]) expect(shortcutOf(press(key), "plains")).toBeNull();
+  });
+
+  test("follows custom bindings at once", () => {
+    const custom = rebind(DEFAULT_BINDINGS, "bag", "i");
+    expect(shortcutOf(press("i"), "world", custom)).toBe("bag");
+    expect(shortcutOf(press("b"), "world", custom)).toBeNull();
+    expect(shortcutOf(press("?"), "world", rebind(DEFAULT_BINDINGS, "keys", "g"))).toBe("keys");
+    expect(shortcutOf(press("g"), "world", rebind(DEFAULT_BINDINGS, "keys", "g"))).toBe("keys");
+    expect(shortcutOf(press("Escape"), "plains", custom)).toBe("close");
   });
 });
 
 test("no key is bound twice", () => {
-  const keys = WEB_KEYS.flatMap((row) => row.keys);
+  const keys = keysFor("plains").flatMap((row) => row.keys);
   expect(new Set(keys).size).toBe(keys.length);
 });
 
+test("walking keeps the arrows when the letters are rebound", () => {
+  const custom = rebind(DEFAULT_BINDINGS, "up", "i");
+  expect(moveOf("i", custom)).toEqual([0, -1]);
+  expect(moveOf("ArrowUp", custom)).toEqual([0, -1]);
+  expect(moveOf("w", custom)).toBeNull();
+  expect(moveOf("a")).toEqual([-1, 0]);
+});
+
+test("skill slots follow their bindings", () => {
+  expect(skillSlotOf("q")).toBe(0);
+  expect(skillSlotOf("f")).toBe(3);
+  expect(skillSlotOf("q", rebind(DEFAULT_BINDINGS, "skill1", "z"))).toBe(-1);
+  expect(skillSlotOf("z", rebind(DEFAULT_BINDINGS, "skill1", "z"))).toBe(0);
+});
+
 test("the keys card lists walking and skills only in the Plains", () => {
-  expect(keysFor("plains").map((row) => row.does)).toContain("Walk");
-  expect(keysFor("world").map((row) => row.does)).not.toContain("Walk");
+  expect(keysFor("plains").map((row) => row.does)).toContain("Walk up");
+  expect(keysFor("world").map((row) => row.does)).not.toContain("Walk up");
   expect(keysFor("world").map((row) => row.shown)).toEqual(["Enter", "M", "B", "K", "J", "Esc", "? or H"]);
 });
 
@@ -173,6 +198,11 @@ describe("drinksPotion", () => {
     expect(drinksPotion({ ...key1, ctrlKey: true })).toBe(false);
     expect(drinksPotion({ ...key1, altKey: true })).toBe(false);
     expect(drinksPotion({ ...key1, key: "2" })).toBe(false);
+  });
+
+  test("1 follows its binding", () => {
+    expect(drinksPotion({ ...key1, key: "g" }, rebind(DEFAULT_BINDINGS, "potion", "g"))).toBe(true);
+    expect(drinksPotion(key1, rebind(DEFAULT_BINDINGS, "potion", "g"))).toBe(false);
   });
 
   test("the keys card lists 1 in the Plains only", () => {
