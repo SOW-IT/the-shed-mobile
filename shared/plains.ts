@@ -1805,7 +1805,8 @@ const followHits = (field: Field, f: Fighter, struck: readonly Monster[]) => {
   if (alive.some((m) => m.id === f.lockedOn)) return;
   let nearest: Monster | null = null;
   for (const m of alive) if (!nearest || Math.hypot(m.x - f.x, m.z - f.z) < Math.hypot(nearest.x - f.x, nearest.z - f.z)) nearest = m;
-  f.lockedOn = nearest?.id ?? null;
+  if (nearest) f.lockedOn = nearest.id;
+  else if (!field.monsters.some((m) => m.id === f.lockedOn)) f.lockedOn = null;
 };
 
 const swingFromAim = (field: Field, f: Fighter): Fighter["swingFrom"] => {

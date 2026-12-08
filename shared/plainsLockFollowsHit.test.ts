@@ -66,6 +66,24 @@ describe("the lock follows your hits", () => {
     expect(killed.fighters.me.lockedOn).toBe(survivor.id);
   });
 
+  test("a hit that kills everything it touched keeps a lock on a living monster, and clears a dead one", () => {
+    const keeps = classed("rogue");
+    const [far, near] = slimes(keeps, [{ x: 0, z: 6 }, { x: 0, z: 1 }]);
+    near.hp = 1;
+    lockOn(keeps, "me", far.id);
+    const events = swingOnce(keeps, "rogue");
+    expect(events.some((e) => e.kind === "kill" && e.monster === near.id)).toBe(true);
+    expect(keeps.fighters.me.lockedOn).toBe(far.id);
+
+    const clears = classed("warrior");
+    const [locked, other] = slimes(clears, [{ x: 0.3, z: 1 }, { x: -0.3, z: 1.8 }]);
+    locked.hp = 1;
+    other.hp = 1;
+    lockOn(clears, "me", locked.id);
+    expect(swingOnce(clears, "warrior").filter((e) => e.kind === "kill")).toHaveLength(2);
+    expect(clears.fighters.me.lockedOn).toBeNull();
+  });
+
   test("Arrow Rain ticks on another monster leave the lock where it is", () => {
     const field = classed("archer", [{ id: "arrowrain", level: 1 }]);
     const [locked, under] = slimes(field, [{ x: -4, z: 0 }, { x: 0, z: 5.5 }]);
