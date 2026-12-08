@@ -55,6 +55,12 @@ type Pressed = { key: string; ctrlKey: boolean; metaKey: boolean; altKey: boolea
 export const drinksPotion = (event: Pressed & { repeat: boolean }, bindings: Bindings = currentBindings()) =>
   keyName(event.key) === bindings.potion && !event.repeat && !event.ctrlKey && !event.metaKey && !event.altKey;
 
+export const steersOrAttacks = (event: Pressed, bindings: Bindings = currentBindings()) => {
+  if (event.ctrlKey || event.metaKey || event.altKey) return false;
+  const key = keyName(event.key);
+  return moveOf(key, bindings) !== null || key === bindings.attack;
+};
+
 export const shortcutOf = (event: Pressed, where: KeysPlace, bindings: Bindings = currentBindings()): Shortcut | null => {
   if (event.ctrlKey || event.metaKey || event.altKey) return null;
   const key = keyName(event.key);

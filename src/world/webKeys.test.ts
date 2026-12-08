@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { DEFAULT_BINDINGS, keyName, rebind } from "./keyBindings";
-import { allKeys, closeTopmost, drinksPotion, swallowsHeldPress, fighterPanelOf, keyOutcome, keysFor, moveOf, playKeysFree, shortcutOf, skillSlotOf, typingIn } from "./webKeys";
+import { allKeys, closeTopmost, drinksPotion, swallowsHeldPress, fighterPanelOf, keyOutcome, keysFor, moveOf, playKeysFree, shortcutOf, skillSlotOf, steersOrAttacks, typingIn } from "./webKeys";
 
 const press = (key: string, mods: Partial<{ ctrlKey: boolean; metaKey: boolean; altKey: boolean }> = {}) => ({ key, ctrlKey: false, metaKey: false, altKey: false, ...mods });
 
@@ -239,4 +239,27 @@ test("the keys card lists every action in both places so a swap is never hidden"
   expect(rows.find((row) => row.action === "skill2")?.keys).toContain("b");
   expect(rows.find((row) => row.action === "skill2")?.where).not.toContain("world");
   expect(rows.find((row) => row.action === "bag")?.keys).toContain("e");
+});
+
+describe("steersOrAttacks", () => {
+  test("walk keys, arrows and the attack key steer or attack", () => {
+    expect(steersOrAttacks(press("a"))).toBe(true);
+    expect(steersOrAttacks(press("ArrowUp"))).toBe(true);
+    expect(steersOrAttacks(press(" "))).toBe(true);
+    expect(steersOrAttacks(press("m"))).toBe(false);
+  });
+
+  test("Cmd, Ctrl or Alt with a walk or attack key is left to the browser, so it never sticks as held", () => {
+    for (const mod of ["metaKey", "ctrlKey", "altKey"] as const) {
+      expect(steersOrAttacks({ ...press("a"), [mod]: true })).toBe(false);
+      expect(steersOrAttacks({ ...press("d"), [mod]: true })).toBe(false);
+      expect(steersOrAttacks({ ...press(" "), [mod]: true })).toBe(false);
+    }
+  });
+
+  test("a rebound attack key follows the bindings", () => {
+    const bindings = rebind(DEFAULT_BINDINGS, "attack", "x");
+    expect(steersOrAttacks(press("x"), bindings)).toBe(true);
+    expect(steersOrAttacks(press(" "), bindings)).toBe(false);
+  });
 });

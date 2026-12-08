@@ -75,7 +75,7 @@ import { touchOf, unturnedTouches } from "./touches";
 import { BODY_REACH, bodyGap, fieldTap, onBody, unmodified } from "./fieldTap";
 import { offButton, touchAsk, withOff } from "./skillQueue";
 import { KeysCard } from "../KeysCard";
-import { closeTopmost, drinksPotion, swallowsHeldPress, fighterPanelOf, keyOutcome, moveOf, playKeysFree, shortcutOf, skillSlotOf, typingIn, type KeyPanel, type Shortcut } from "../webKeys";
+import { closeTopmost, drinksPotion, swallowsHeldPress, fighterPanelOf, keyOutcome, moveOf, playKeysFree, shortcutOf, skillSlotOf, steersOrAttacks, typingIn, type KeyPanel, type Shortcut } from "../webKeys";
 import { currentBindings, keyCapturing, keyLabel, keyName, SKILL_ACTIONS } from "../keyBindings";
 import { useKeyBindings } from "../useKeyBindings";
 
@@ -403,6 +403,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
       }
       const slotId = unmodified(event) ? slotIdOf(key) : null;
       if (slotId !== null) {
+        event.preventDefault();
         event.stopPropagation();
         if (event.repeat) return;
         heldSkills.set(key, slotId);
@@ -411,7 +412,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
         if (skill) pressSkill(skill);
         return;
       }
-      if (moveOf(key) === null && key !== currentBindings().attack) return;
+      if (!steersOrAttacks(event)) return;
       event.preventDefault();
       event.stopPropagation();
       held.add(key);
@@ -421,6 +422,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
       const key = keyOf(event);
       const slotId = heldSkills.get(key);
       if (slotId !== undefined) {
+        event.preventDefault();
         heldSkills.delete(key);
         setSkillHeld((was) => (was === slotId ? null : was));
         const skill = skillIn(slotId);
