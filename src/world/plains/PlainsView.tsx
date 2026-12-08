@@ -960,9 +960,9 @@ const Bars = ({ frames, bottom, left, width, level, job, joined, onLevel }: { fr
           <View style={styles.barLine} accessibilityLabel={level >= MAX_LEVEL ? "Top level" : `${exp} of ${need} EXP`}>
             <Ionicons name="sparkles" size={11} color={colours.exp} />
             <View style={styles.expTrack}>
-              <View style={[styles.expFill, { width: level >= MAX_LEVEL ? "100%" : `${(100 * exp) / need}%` }]} />
+              <View style={[styles.expFill, { width: level >= MAX_LEVEL ? "100%" : `${Math.min(100, (100 * exp) / need)}%` }]} />
             </View>
-            <Text style={styles.barNumber}>{level >= MAX_LEVEL ? "Top" : `${Math.floor((100 * exp) / need)}%`}</Text>
+            <Text style={styles.barNumber}>{level >= MAX_LEVEL ? "Top" : `${Math.min(100, Math.floor((100 * exp) / need))}%`}</Text>
           </View>
         </View>
       </View>

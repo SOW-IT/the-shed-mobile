@@ -245,9 +245,11 @@ _Avoid_: travel (in copy)
 
 **Level**:
 How far a person has come in the fields, from 1 to 50 (30 until 8 Dec 2026). The EXP to the next
-level (the bar) is 92 at level 1 and grows 1.29 times a level, and 1.71 times
-on the first level of a new map (3, 6 and 9), to 2,130 at level 10; then 1.12
-times a level to 176,963 at level 49. Hunting on the right map, each level takes a bit longer than
+level (the bar) is 74 at level 1 and grows 1.29 times a level, and 1.71 times
+on the first level of a new map (3, 6 and 9), to 1,704 at level 10; then 1.12
+times a level to 16,437 at level 30, and 1.09 times a level to 84,515 at level 49
+(20% smaller to level 30 and slower growing from there since 9 Dec 2026; quests
+still pay what they did on the old bar). Hunting on the right map, each level takes a bit longer than
 the last, except level 20, about 6% quicker than 19 because of its new class
 weapon (the levelling review, 6 Dec 2026; the weapon tier spread, 8 Dec 2026).
 Never an area.
