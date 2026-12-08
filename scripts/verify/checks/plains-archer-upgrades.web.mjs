@@ -96,11 +96,11 @@ const intoPlains = async (page) => {
   await page.getByTestId("plains-connecting").waitFor({ state: "detached" });
   await page.waitForFunction(() => window.seen.me !== null);
 };
-/** Walks east, away from the map's west edge where the Garden's portal lets you in, and stops facing east. */
+/** Walks east, away from the map's west edge where the Garden's portal lets you in, far enough that a roll back (2.5 units) stays well clear of its pad, and stops facing east. */
 const walkEast = async (page) => {
   const from = await page.evaluate(() => window.seen.me.x);
   await page.keyboard.down("ArrowRight");
-  await page.waitForFunction((from) => window.seen.me.x - from > 3, from, { timeout: 8000 });
+  await page.waitForFunction((from) => window.seen.me.x - from > 7, from, { timeout: 12_000 });
   await page.keyboard.up("ArrowRight");
   // Standing still: two frames in the same place.
   await page.waitForFunction(() => {
