@@ -141,6 +141,12 @@ describe("the map room", () => {
     expect(state?.t === "state" && state.monsters.length).toBeGreaterThan(0);
   });
 
+  test("the welcome's bag counts spoils and owned gear, but not the Starter sword everyone has", async () => {
+    const { join, to } = setup({ joined: (id) => ({ name: `Sweep ${id}`, look: LOOK, level: 1, exp: 0, batch: 0, spoils: { "green-snail-shell": 2 }, gear: { "starter-sword": 1, "bronze-helmet": 2 } }) });
+    await join("a");
+    expect(to("a")[0]).toMatchObject({ t: "welcome", bag: 4 });
+  });
+
   test("an empty room stops ticking and forgets its field, so the Durable Object can sleep", async () => {
     const { room, join, step, timers, sent } = setup();
     await join("a");
