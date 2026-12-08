@@ -74,8 +74,11 @@ export const ChatBar = ({
   };
   const shownAt = useRef<number | null>(null);
   const input = useRef<TextInputInstance>(null);
+  const focusSeen = useRef(focusAsked);
   useEffect(() => {
-    if (focusAsked > 0) input.current?.focus();
+    if (focusAsked === focusSeen.current) return;
+    focusSeen.current = focusAsked;
+    input.current?.focus();
   }, [focusAsked]);
   const close = () => {
     input.current?.blur();

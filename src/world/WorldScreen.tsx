@@ -674,10 +674,12 @@ export const WorldScreen = ({
   const [keysOpen, setKeysOpen] = useState(false);
   const [chatAsked, setChatAsked] = useState(0);
   const worldPanel: KeyPanel | null = keysOpen ? "keys" : worldMapOpen ? "map" : bagOpen ? "bag" : skillsOpen ? "skills" : questsOpen ? "quests" : settingsOpen ? "settings" : null;
-  const worldBusy = Boolean(
-    watching || mahjongWatch || decorating || person || sheet || picking || peopleOpen || shopOpen || coinsOpen || boardOpen || arcadeOpen ||
-      penSheet || pickPlot !== null || buildingOffer || offerOpen || plotCard || yardCard || leaving || devotionalAsked
-  );
+  const cardsOver = [person, sheet, awaySheet].some((card) => card !== null);
+  const worldOverlays = [
+    cardsOver, watching !== null, mahjongWatch !== null, picking !== null, penSheet !== null, pickPlot !== null, buildingOffer !== null, plotCard !== null, yardCard !== null,
+    decorating, peopleOpen, shopOpen, coinsOpen, boardOpen, arcadeOpen, offerOpen, leaving, leaveAsked, devotionalAsked,
+  ];
+  const worldBusy = worldOverlays.includes(true);
   const closeWorldPanels = () => {
     setKeysOpen(false);
     setWorldMapOpen(false);
@@ -2293,7 +2295,7 @@ export const WorldScreen = ({
           onBackSeen={onStay}
           chatLog={<ChatLog roomId={world.roomId} onLine={openSpeaker} muted={muted} serverNow={world.serverNow} status={null} lines={PLAINS_CHAT_LINES} text={tableLog.text} fresh={chatFresh} />}
           onChat={() => setPlainsChat(true)}
-          covered={plainsChat || person !== null || sheet !== null}
+          covered={plainsChat || cardsOver}
           placeCounts={world.placeCounts}
           talkers={plainsTalkers}
           talkNow={world.serverNow}

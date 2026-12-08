@@ -13,9 +13,11 @@ export const useWebShortcuts = (on: boolean, where: KeysPlace, onShortcut: (shor
     const down = (event: KeyboardEvent) => {
       if (event.repeat || event.defaultPrevented || escapeHeld() || typingIn(event.target)) return;
       const shortcut = shortcutOf(event, where);
-      if (shortcut && latest.current(shortcut)) event.preventDefault();
+      if (!shortcut || !latest.current(shortcut)) return;
+      event.preventDefault();
+      event.stopPropagation();
     };
-    window.addEventListener("keydown", down);
-    return () => window.removeEventListener("keydown", down);
+    window.addEventListener("keydown", down, true);
+    return () => window.removeEventListener("keydown", down, true);
   }, [on, where]);
 };

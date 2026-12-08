@@ -349,10 +349,13 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
       }
       const shortcut = shortcutOf(event, "plains");
       if (shortcut) {
-        if (!event.repeat && !event.defaultPrevented && shortcutRef.current(shortcut)) event.preventDefault();
+        if (event.repeat || event.defaultPrevented || !shortcutRef.current(shortcut)) return;
+        event.preventDefault();
+        event.stopPropagation();
         return;
       }
       if (SKILL_KEYS.includes(key)) {
+        event.stopPropagation();
         if (event.repeat) return;
         heldSkills.add(key);
         setSkillHeld(key);
@@ -362,6 +365,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
       }
       if (!(key in MOVE_KEYS) && key !== SWING_KEY) return;
       event.preventDefault();
+      event.stopPropagation();
       held.add(key);
       apply();
     };
@@ -389,11 +393,11 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
       heldSkills.clear();
       setSkillHeld(null);
     };
-    window.addEventListener("keydown", down);
+    window.addEventListener("keydown", down, true);
     window.addEventListener("keyup", up);
     window.addEventListener("blur", clear);
     return () => {
-      window.removeEventListener("keydown", down);
+      window.removeEventListener("keydown", down, true);
       window.removeEventListener("keyup", up);
       window.removeEventListener("blur", clear);
     };
