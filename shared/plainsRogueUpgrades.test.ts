@@ -3,7 +3,7 @@
 // Bomb from Dodge, Blade Storm and Dagger Volley from Fan of Knives. The tree,
 // choosing and saving are in plainsUpgrades.test.ts.
 import { describe, expect, test } from "vitest";
-import { addFighter, advance, askCast, isCrit, jobSkillRoll, newField, newFighter, STEP_MS, swordRoll, type Field, type FieldEvent, type Monster, type MonsterKind } from "./plains";
+import { addFighter, advance, askCast, isCrit, jobSkillRoll, newField, newFighter, setRewind, steer, STEP_MS, swordRoll, type Field, type FieldEvent, type Monster, type MonsterKind } from "./plains";
 import {
   backstabCritOf,
   castAs,
@@ -233,6 +233,20 @@ describe("Backstab in a map", () => {
     expect([roll, Math.round(roll * JOBS.rogue.critMultiplier)]).toContain(hits[0].damage);
   });
 
+  test("a phone that sees the monster late picks it where it saw it, but lands behind where it is now, where the stab looks", () => {
+    const field = rogue(taking("backstab"));
+    const [slime] = monsters(field, [{ x: 0, z: 3 }]);
+    run(field, 700);
+    // It has moved on since this phone's view of it, 600 ms ago.
+    slime.z = 3.8;
+    setRewind(field, "me", 600);
+    press(field, "backstab");
+    const cast = ofKind(run(field, STEP_MS), "cast");
+    expect(cast).toMatchObject([{ skill: "backstab", target: slime.id }]);
+    expect(field.fighters.me.z).toBeCloseTo(4.7, 5);
+    expect(ofKind(run(field, 400), "hit")).toMatchObject([{ skill: "backstab", monster: slime.id }]);
+  });
+
   test("its own critical chance: about 40% of stabs at rank 1 and 70% at rank 10, where the class's is 15%", () => {
     const me = { id: "me", job: "rogue" as const };
     const share = (chance?: number) => Array.from({ length: 2000 }, (_, hp) => isCrit(me, { id: 7, hp: hp + 1 }, "backstab:1", T0, chance)).filter(Boolean).length / 2000;
@@ -314,6 +328,18 @@ describe("Smoke Bomb in a map", () => {
     expect(near.lost).toBeUndefined();
   });
 
+  test("when the smoke clears under Shadow Veil, a monster that lost you doesn't take up the chase", () => {
+    const field = rogue(taking("smokebomb"));
+    const [slime] = monsters(field, [{ x: 4, z: 4 }], "slime", { chasing: "me", restUntil: 0 });
+    press(field, "smokebomb");
+    run(field, STEP_MS);
+    expect(slime.chasing).toBeNull();
+    field.fighters.me.ultimate = { skill: "shadowveil", at: field.now, until: field.now + 10_000 };
+    run(field, 1600);
+    expect(slime.lost).toBeUndefined();
+    expect(slime.chasing).toBeNull();
+  });
+
   test("hitting a monster that lost you ends it at once", () => {
     const field = rogue(taking("smokebomb", 10));
     const [slime] = monsters(field, [{ x: 0, z: 2.5 }], "slime", { chasing: "me", restUntil: 0 });
@@ -366,5 +392,16 @@ describe("Dagger Volley in a map", () => {
     expect(hits.map((hit) => hit.monster).sort()).toEqual([close.id, far.id, wide.id]);
     for (const untouched of [beside, past, behind]) expect(untouched.hp).toBe(5000);
     expect(jobReach("daggervolley", 10)).toBeCloseTo(5.5, 3);
+  });
+
+  test("the Rogue stands still for the throw, so the fan drawn is the fan that hits", () => {
+    const field = rogue(taking("daggervolley"));
+    monsters(field, [{ x: 0, z: 2 }]);
+    steer(field, "me", { stick: { x: 1, z: 0 } });
+    press(field, "daggervolley");
+    run(field, STEP_MS);
+    const from = { x: field.fighters.me.x, z: field.fighters.me.z };
+    run(field, 300);
+    expect(field.fighters.me).toMatchObject(from);
   });
 });

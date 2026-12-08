@@ -1106,7 +1106,7 @@ const AIMED_SHOTS: readonly CastSkill[] = ["twinclaw", "tripleclaw", "fireball",
 /** The Mage's aimed skills, and Backstab: with no monster in reach there is nothing to cast at. */
 const NEEDS_TARGET: readonly CastSkill[] = ["twinclaw", "tripleclaw", "fireball", "backstab"];
 export const needsTarget = (skill: CastSkill) => NEEDS_TARGET.includes(skill);
-export const castRoots = (skill: CastSkill) => skill === "heavy" || NEEDS_TARGET.includes(skill) || skill === "doubleshot" || skill === "tripleshot" || skill === "piercingarrow" || skill === "cleave" || skill === "galearrow";
+export const castRoots = (skill: CastSkill) => skill === "heavy" || NEEDS_TARGET.includes(skill) || skill === "doubleshot" || skill === "tripleshot" || skill === "piercingarrow" || skill === "daggervolley" || skill === "cleave" || skill === "galearrow";
 const castHoldsFacing = (skill: CastSkill) => skill === "heavy" || skill === "pierce" || skill === "galearrow" || (isJobSkillId(skill) && !isBlinkSkill(skill) && !isDodgeSkill(skill) && skill !== "ironwall");
 const ultimateKnockback = (skill: UltimateId) => (skill === "galearrow" ? GALE.knockback : skill === "arcanebeam" ? BEAM.knockback : HIT_KNOCKBACK);
 export const castKnockback = (skill: CastSkill) => (isUltimateId(skill) ? ultimateKnockback(skill) : isJobSkillId(skill) ? (jobSkillRow(skill).knockback ?? HIT_KNOCKBACK) : skill === "pierce" ? PIERCE_KNOCKBACK : HEAVY_KNOCKBACK);
@@ -2120,6 +2120,20 @@ const shieldAround = (field: Field, at: Spot, light: { radius: number; shield: n
   }
 };
 
+/**
+ * Backstab picks its monster where this phone saw it (rewound), but its stab looks for that monster where it is now:
+ * land behind it there, so a chasing monster isn't already out of the stab's reach. If it has since gone, or gone out
+ * of Backstab's reach, the rewound landing stands.
+ */
+const landBehindNow = <M extends Targetable>(field: Field, skill: JobSkillId, level: number, from: Spot, motion: JobMotion<M>): JobMotion<M> => {
+  if (skill !== "backstab" || !motion.target) return motion;
+  const picked = motion.target;
+  const live = field.monsters.find((m) => m.id === picked.id);
+  if (!live) return motion;
+  const now = jobMotion(skill, level, { ...from, lockedOn: live.id }, motion.heading, field.now, [live]);
+  return now.target ? { ...now, target: picked } : motion;
+};
+
 const beginJobCast = (field: Field, f: Fighter, ask: CastAsk, skill: JobSkillId, level: number, held: number, events: FieldEvent[]) => {
   const at = field.now;
   const row = jobSkillRow(skill);
@@ -2128,7 +2142,7 @@ const beginJobCast = (field: Field, f: Fighter, ask: CastAsk, skill: JobSkillId,
   const locked = seen.find((m) => m.id === f.lockedOn && !spawning(field, m));
   const aim = groundAimOf(skill, level);
   const aimed = aim && ask.spot ? aimedGroundSpot(from, ask.spot, aim.lockWins ? locked : undefined, aim.reach) : null;
-  const motion = jobMotion(skill, level, { ...from, lockedOn: f.lockedOn }, aimHeading(ask.aim, isDodgeSkill(skill) ? f.heading + Math.PI / 2 : f.heading), at, seen);
+  const motion = landBehindNow(field, skill, level, from, jobMotion(skill, level, { ...from, lockedOn: f.lockedOn }, aimHeading(ask.aim, isDodgeSkill(skill) ? f.heading + Math.PI / 2 : f.heading), at, seen));
   if (NEEDS_TARGET.includes(skill) && !motion.target) return false;
   const heading = motion.heading;
   f.charging = null;
@@ -3009,10 +3023,11 @@ const moveMonster = (field: Field, m: Monster, dt: number, events: FieldEvent[])
     delete m.pinnedAt;
   }
   if (m.lost !== undefined && field.now >= m.lost.until) {
-    // The smoke has cleared: it goes back after the Rogue it lost, unless it has someone else to chase by now.
+    // The smoke has cleared: it goes back after the Rogue it lost, unless it has someone else to chase by now or the
+    // Rogue is under Shadow Veil, which no monster follows.
     const found = field.fighters[m.lost.fighter];
     delete m.lost;
-    if (m.chasing === null && found && !found.dead && !found.away) {
+    if (m.chasing === null && found && !found.dead && !found.away && !veiled(found, field.now)) {
       m.chasing = found.id;
       m.farSince = null;
       m.wanderTo = null;

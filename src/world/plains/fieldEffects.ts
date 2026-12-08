@@ -10,6 +10,8 @@ const TRAILS: readonly CastSkill[] = ["dash", "pierce", "blink", "dodge", "rolls
 const ZONES: readonly CastSkill[] = ["groupheal", "arrowrain", "arrowstorm", "fallingstar", "fanofknives", "bladestorm", "daggervolley", "smokebomb", "cleave", "warp", "novastep", "sanctuary", "guardianlight"] satisfies ZoneSkill[];
 /** Zones that last as long as the room says and are timed by its clock, so what they show keeps step with what lands. */
 const TIMED_ZONES: readonly CastSkill[] = ["arrowrain", "arrowstorm", "fallingstar", "bladestorm", "daggervolley", "smokebomb", "cleave", "warp", "sanctuary"];
+/** Zones drawn round their caster as they move: the room centres each of Blade Storm's hits on the Rogue where they are then. */
+const MOVING_ZONES: readonly CastSkill[] = ["bladestorm"];
 /** How long a Falling Star's strike shows after the arrow lands. */
 export const STAR_BURST_MS = 450;
 /** Zones that fade out after the room's time for them is up, rather than within it. */
@@ -125,7 +127,7 @@ export const effectsOf = (
       // Nova Step bursts where the Mage lands; a wormhole, a rain or a Sanctuary where the room put it; the rest around the caster.
       const spot = event.skill === "novastep" ? (event.to ?? { x: event.x, z: event.z }) : (event.spot ?? { x: event.x, z: event.z });
       const lasts = event.lasts ?? (event.skill === "novastep" ? NOVA_MS : ZONE_MS);
-      return [...trail, { id: id(), kind: "zone", skill: event.skill, ...spot, heading: event.heading, size: event.size, lasts, at: event.fighter !== me ? event.at + shown.behind : TIMED_ZONES.includes(event.skill) ? event.at : at }];
+      return [...trail, { id: id(), kind: "zone", skill: event.skill, ...spot, heading: event.heading, size: event.size, lasts, at: event.fighter !== me ? event.at + shown.behind : TIMED_ZONES.includes(event.skill) ? event.at : at, ...(MOVING_ZONES.includes(event.skill) ? { by: event.fighter } : {}) }];
     }
     if (event.kind === "cast" && event.skill === "galearrow" && event.fighter !== me && event.to) return [{ id: id(), kind: "gale", from: { x: event.x, z: event.z }, to: event.to, heading: event.heading, at: event.at + shown.behind }];
     if (trail.length > 0) return trail;

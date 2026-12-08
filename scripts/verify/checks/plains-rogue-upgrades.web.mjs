@@ -46,7 +46,7 @@ const traceFrames = () => {
   window.plainsTrace = (frame) => {
     const seen = window.seen;
     seen.me = { id: frame.me.id, x: frame.me.x, z: frame.me.z };
-    seen.monsters = frame.monsters.map((m) => ({ id: m.id, x: m.x, z: m.z }));
+    seen.monsters = frame.monsters.map((m) => ({ id: m.id, x: m.x, z: m.z, bornAt: m.bornAt }));
     seen.now = frame.now;
     seen.charging = frame.skills.charging;
     for (const effect of frame.effects) {
@@ -135,7 +135,10 @@ const movesOn = async (page, key, far, ms = 3000) => {
   const to = await page.waitForFunction(({ from, far }) => (Math.hypot(window.seen.me.x - from.x, window.seen.me.z - from.z) >= far ? { ...window.seen.me } : null), { from, far }, { timeout: ms }).then((me) => me.jsonValue(), () => null);
   return { from, to };
 };
-/** Walks with the arrow keys until a monster is within `near` units, and stops. */
+// A monster in its first second (SPAWN_MS in shared/plains.ts) can't be targeted: Backstab passes over it.
+const SPAWN_MS = 1000;
+const BACKSTAB_REACH = 4;
+/** Walks with the arrow keys until a monster Backstab can pick (one past its first second) is within `near` units, and stops. */
 const walkUpTo = async (page, near) => {
   // Which way ArrowUp walks on this camera: a short step tells.
   const before = await page.evaluate(() => window.seen.me.z);
@@ -144,10 +147,10 @@ const walkUpTo = async (page, near) => {
   await page.keyboard.up("ArrowUp");
   const upIsMinusZ = (await page.evaluate(() => window.seen.me.z)) < before;
   for (let tries = 0; tries < 80; tries++) {
-    const closest = await page.evaluate(() => {
+    const closest = await page.evaluate((spawnMs) => {
       const me = window.seen.me;
-      return window.seen.monsters.map((m) => ({ dx: m.x - me.x, dz: m.z - me.z })).sort((a, b) => Math.hypot(a.dx, a.dz) - Math.hypot(b.dx, b.dz))[0] ?? null;
-    });
+      return window.seen.monsters.filter((m) => window.seen.now - m.bornAt >= spawnMs).map((m) => ({ dx: m.x - me.x, dz: m.z - me.z })).sort((a, b) => Math.hypot(a.dx, a.dz) - Math.hypot(b.dx, b.dz))[0] ?? null;
+    }, SPAWN_MS);
     if (closest && Math.hypot(closest.dx, closest.dz) <= near) return true;
     const keys = closest ? [Math.abs(closest.dx) > 0.4 ? (closest.dx > 0 ? "ArrowRight" : "ArrowLeft") : null, Math.abs(closest.dz) > 0.4 ? ((closest.dz < 0) === upIsMinusZ ? "ArrowUp" : "ArrowDown") : null].filter(Boolean) : ["ArrowRight"];
     for (const key of keys) await page.keyboard.down(key);
@@ -208,6 +211,12 @@ try {
 
   await expect(backstabber, "the Rogue walks up to a monster", walkUpTo(backstabber, 2.5));
   const backstabKey = await ringKey(backstabber, "Backstab");
+  // Still one in reach that Backstab can pick, the moment it's pressed.
+  await backstabber.waitForFunction(
+    ({ spawnMs, reach }) => window.seen.monsters.some((m) => window.seen.now - m.bornAt >= spawnMs && Math.hypot(m.x - window.seen.me.x, m.z - window.seen.me.z) <= reach - 0.3),
+    { spawnMs: SPAWN_MS, reach: BACKSTAB_REACH },
+    { timeout: 5000 },
+  );
   const behind = await movesOn(backstabber, backstabKey, 0.8);
   await backstabber.screenshot({ path: `${OUT}/plains-rogue-upgrades-9-backstab.png` });
   await expect(backstabber, `Backstab puts the Rogue behind the monster (${behind.to ? gap(behind.to, behind.from).toFixed(2) : "no"} units)`, behind.to !== null);

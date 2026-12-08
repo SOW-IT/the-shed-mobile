@@ -1174,6 +1174,8 @@ const FieldShown = ({ frames, size, bottomClear, bagX, map, look, mark, buttons,
 };
 
 const drawnUnder = (e: FieldView["effects"][number]) => (e.kind === "zone" && isGroundZone(e.skill)) || (e.kind === "shot" && e.shot === "arrow");
+/** Where a zone is drawn: round its caster where they're shown now when it moves with them (Blade Storm), else where it was cast. */
+const zoneSpot = (view: FieldView, zone: { x: number; z: number; by?: string }) => (zone.by === undefined ? zone : ([view.me, ...view.others].find((f) => f.id === zone.by) ?? zone));
 const beaming = (view: FieldView) => [view.me, ...view.others].some((f) => f.ultimate?.skill === "arcanebeam" && view.now < f.ultimate.until);
 const hasScreenEffects = (view: FieldView | null) => view !== null && (beaming(view) || view.effects.some((e) => e.kind !== "corpse" && e.kind !== "banner" && e.kind !== "trail" && !drawnUnder(e)));
 
@@ -1949,7 +1951,7 @@ const Effects = ({ cam, view, bagAt }: { cam: PlainsCamera; view: FieldView; bag
         }
         if (e.kind === "shot" && e.shot === "fireball") return age < 0 || age > FIREBALL_FLIGHT_MS + FIREBALL_BURST_MS ? null : <FireballShot key={e.id} cam={cam} from={e.from} to={e.to} rise={shotRise(view, e.monster, cam.k)} age={age} burst={e.burst ?? 0} />;
         if (e.kind === "shot") return e.shot === "arrow" || age < 0 || age > SHOT_MS ? null : <ClawShot key={e.id} cam={cam} to={e.to} rise={shotRise(view, e.monster, cam.k)} age={age} crossed={(e.nth ?? 0) % 2 === 1} third={(e.nth ?? 0) === 2} />;
-        if (e.kind === "zone") return age < 0 || age > zoneLasts(e.skill, e.lasts) || isGroundZone(e.skill) ? null : <ZoneFx key={e.id} cam={cam} skill={e.skill} at={e} heading={e.heading} size={e.size} lasts={e.lasts} age={age} />;
+        if (e.kind === "zone") return age < 0 || age > zoneLasts(e.skill, e.lasts) || isGroundZone(e.skill) ? null : <ZoneFx key={e.id} cam={cam} skill={e.skill} at={zoneSpot(view, e)} heading={e.heading} size={e.size} lasts={e.lasts} age={age} />;
         if (e.kind === "levelup") {
           const who = e.fighter === me.id ? me : view.others.find((f) => f.id === e.fighter);
           if (!who || age < 0 || age > LEVEL_UP_MS) return null;
