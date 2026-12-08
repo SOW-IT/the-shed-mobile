@@ -1,4 +1,4 @@
-import { SKILL_RINGS } from "./plains/hudLayout";
+import { SKILL_RINGS, ULTIMATE_KEY } from "./plains/hudLayout";
 
 export type KeysPlace = "plains" | "world";
 export type Shortcut = "chat" | "map" | "bag" | "skills" | "quests" | "card" | "close" | "keys";
@@ -25,6 +25,7 @@ export const WEB_KEYS: readonly KeyRow[] = [
   { keys: Object.keys(MOVE_KEYS), shown: "W A S D or arrows", does: "Walk", where: PLAINS_ONLY },
   { keys: [SWING_KEY], shown: "Space", does: "Attack", where: PLAINS_ONLY },
   { keys: SKILL_RINGS.map((ring) => ring.key), shown: SKILL_RINGS.map((ring) => ring.key.toUpperCase()).join(" "), does: "Use the skill in that slot", where: PLAINS_ONLY },
+  { keys: [ULTIMATE_KEY], shown: ULTIMATE_KEY.toUpperCase(), does: "Use your Ultimate", where: PLAINS_ONLY },
   { keys: [POTION_KEY], shown: "1", does: "Drink a potion", where: PLAINS_ONLY },
   { keys: ["Enter"], shown: "Enter", does: "Chat. Enter again sends, or closes an empty chat", where: BOTH, shortcut: "chat" },
   { keys: ["m"], shown: "M", does: "World map", where: BOTH, shortcut: "map" },

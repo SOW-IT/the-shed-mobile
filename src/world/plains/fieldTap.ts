@@ -28,3 +28,7 @@ export const fieldTap = <Sign>({ sign, fighter, monster, me, onStickSide, locked
   if (me) return { mine: true };
   return !onStickSide && locked ? { lock: null } : null;
 };
+
+type Modifiers = { metaKey: boolean; ctrlKey: boolean; altKey: boolean };
+
+export const unmodified = (held: Modifiers) => !held.metaKey && !held.ctrlKey && !held.altKey;

@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { fieldTap, onBody } from "./fieldTap";
+import { fieldTap, onBody, unmodified } from "./fieldTap";
 import { fixedCamera } from "./plainsCamera";
 
 const nothing = { sign: null, fighter: null, monster: null, me: false, onStickSide: false, locked: true };
@@ -34,4 +34,12 @@ test("your body is the area just above your feet, as wide as another player's", 
   expect(onBody(cam, { x: 5, z: 5 }, foot.x + 0.6 * cam.k, foot.y - 0.75 * cam.k)).toBe(true);
   expect(onBody(cam, { x: 5, z: 5 }, foot.x + 0.8 * cam.k, foot.y - 0.75 * cam.k)).toBe(false);
   expect(onBody(cam, { x: 5, z: 5 }, foot.x, foot.y - 2 * cam.k)).toBe(false);
+});
+
+test("a key pressed with Cmd, Ctrl or Alt is not a bare press", () => {
+  const bare = { metaKey: false, ctrlKey: false, altKey: false };
+  expect(unmodified(bare)).toBe(true);
+  expect(unmodified({ ...bare, metaKey: true })).toBe(false);
+  expect(unmodified({ ...bare, ctrlKey: true })).toBe(false);
+  expect(unmodified({ ...bare, altKey: true })).toBe(false);
 });

@@ -181,3 +181,9 @@ describe("drinksPotion", () => {
     expect(shortcutOf(press("1"), "plains")).toBeNull();
   });
 });
+
+test("the keys card lists T for the Ultimate in the Plains only, and T is no shortcut", () => {
+  expect(keysFor("plains").find((row) => row.shown === "T")?.does).toBe("Use your Ultimate");
+  expect(keysFor("world").some((row) => row.shown === "T")).toBe(false);
+  expect(shortcutOf(press("t"), "plains")).toBeNull();
+});
