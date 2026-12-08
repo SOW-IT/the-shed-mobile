@@ -1170,7 +1170,8 @@ const FieldShown = ({ frames, size, bottomClear, bagX, map, look, mark, buttons,
 };
 
 const drawnUnder = (e: FieldView["effects"][number]) => (e.kind === "zone" && e.skill === "cleave") || (e.kind === "shot" && e.shot === "arrow");
-const hasScreenEffects = (view: FieldView | null) => view !== null && view.effects.some((e) => e.kind !== "corpse" && e.kind !== "banner" && e.kind !== "trail" && !drawnUnder(e));
+const beaming = (view: FieldView) => [view.me, ...view.others].some((f) => f.ultimate?.skill === "arcanebeam" && view.now < f.ultimate.until);
+const hasScreenEffects = (view: FieldView | null) => view !== null && (beaming(view) || view.effects.some((e) => e.kind !== "corpse" && e.kind !== "banner" && e.kind !== "trail" && !drawnUnder(e)));
 
 const FieldEffects = ({ frames, size, bottomClear, bagX }: { frames: Frames<FieldView>; size: Stage; bottomClear: number; bagX: number }) => {
   const live = useFrame(frames, hasScreenEffects);

@@ -118,7 +118,7 @@ export const FighterArt = memo(function FighterArt({ cam, fighter, look: plainLo
       {!name && charging !== null && charged === "twinstab" ? <PierceAim cam={cam} at={HERE} heading={previewHeading} since={charging} now={now} fullMs={chargeFull} length={lungeAimLength(heldFor, chargeNeeds("twinstab"), jobDistance("twinstab", rank), jobDistance("twinstab", rank))} /> : null}
       {walled ? <IronWallGlow cam={cam} at={HERE} now={now} /> : null}
       {ultimate === "rage" ? <RageAura cam={cam} now={now} behind /> : null}
-      {ultimate === "shadowveil" ? <VeilSmoke cam={cam} now={now} /> : null}
+      {ultimate === "shadowveil" ? <VeilSmoke cam={cam} now={now} age={now - (fighter.ultimate?.at ?? now)} /> : null}
       {rush !== null ? <RushAura cam={cam} share={rush} now={now} side={side} /> : null}
       {stomp ? <StompDust cam={cam} at={HERE} age={stomp.age - stomp.hitMs} front={false} /> : null}
       <View pointerEvents="none" style={[styles.origin, { transform: [{ translateX: lunge }, { translateY: drop }] }]}>

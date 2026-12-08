@@ -11,15 +11,22 @@ type Point = { x: number; y: number };
 const GALE_FADE_MS = 300;
 const BEAM_IN_MS = 160;
 const BEAM_OUT_MS = 300;
-const BEAM_HAND = 0.95;
-const BEAM_FROM = 0.45;
-const BEAM_SPARKS = 7;
+const BEAM_HAND = 0.82;
+const BEAM_TIP = 0.75;
+const BEAM_FROM = 0.8;
+const BEAM_SPARKS = 9;
 const WIND_ARCS = 4;
-const WIND_STEPS = 5;
-const EMBERS = 6;
+const WIND_STEPS = 8;
+const EMBERS = 12;
+const FLAMES = 6;
+const SMOKE_PUFFS = 4;
+const SMOKE_RISING = 7;
+const VEIL_BURST_MS = 360;
+const VEIL_BURST_DOTS = 6;
 const GALE_SHAFT = 2.2;
-const GALE_RISE = 0.85;
+const GALE_RISE = 0.62;
 const GALE_STREAKS = 5;
+const GALE_WAKE = 5.5;
 
 const ahead = (at: Spot, heading: number, length: number, side = 0): Spot => ({ x: at.x + Math.sin(heading) * length + Math.cos(heading) * side, z: at.z + Math.cos(heading) * length - Math.sin(heading) * side });
 
@@ -55,27 +62,32 @@ const beamShown = (age: number, left: number) => Math.max(0, Math.min(1, age / B
 export const ArcaneBeam = ({ cam, at, heading, age, left, now }: { cam: PlainsCamera; at: Spot; heading: number; age: number; left: number; now: number }) => {
   const shown = beamShown(age, left);
   if (shown <= 0) return null;
-  const pulse = 1 + 0.12 * Math.sin(now / 55) + 0.06 * Math.sin(now / 23);
+  const pulse = 1 + 0.16 * Math.sin(now / 55) + 0.08 * Math.sin(now / 23);
   const start = ahead(at, heading, BEAM_FROM);
   const end = ahead(at, heading, BEAM.reach);
+  const length = BEAM.reach - BEAM_FROM;
+  const rise = (along: number) => BEAM_HAND + (BEAM_TIP - BEAM_HAND) * (along / length);
   const a = cam.project([start.x, BEAM_HAND, start.z]);
-  const b = cam.project([end.x, BEAM_HAND * 0.9, end.z]);
+  const b = cam.project([end.x, BEAM_TIP, end.z]);
   const k = cam.k;
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill} testID="plains-arcane-beam">
-      <View style={[StyleSheet.absoluteFill, { opacity: 0.9 * shown }]}>{lane(cam, start, heading, BEAM.reach - BEAM_FROM, BEAM.halfWidth, colours.beamGround, "beam-ground")}</View>
+      <View style={[StyleSheet.absoluteFill, { opacity: 0.3 * shown }]}>{lane(cam, start, heading, length, BEAM.halfWidth * 0.85, colours.beamGround, "beam-ground")}</View>
       <Streak a={a} b={b} thick={0.62 * k * pulse * shown} colour={colours.beamGlow} opacity={0.9 * shown} />
       <Streak a={a} b={b} thick={0.3 * k * pulse * shown} colour={colours.beam} opacity={0.95 * shown} />
-      <Streak a={a} b={b} thick={0.11 * k * shown} colour={colours.beamCore} opacity={shown} />
+      <Streak a={a} b={b} thick={0.11 * k * pulse * shown} colour={colours.beamCore} opacity={shown} />
       {Array.from({ length: BEAM_SPARKS }, (_, n) => {
-        const along = ((now / 420 + n / BEAM_SPARKS) % 1) * (BEAM.reach - BEAM_FROM);
-        const sway = Math.sin(now / 90 + n * 1.7) * 0.18;
-        const spot = ahead(start, heading, along, sway);
-        return <Dot key={n} at={cam.project([spot.x, BEAM_HAND + Math.cos(now / 70 + n) * 0.12, spot.z])} size={0.12 * k} colour={colours.beamSpark} opacity={shown * (0.5 + 0.5 * Math.sin(now / 40 + n))} />;
+        const dash = 0.45 + 0.25 * ((n * 7) % 3) / 2;
+        const along = ((now / 260 + n / BEAM_SPARKS) % 1) * Math.max(0, length - dash);
+        const sway = Math.sin(now / 90 + n * 1.7) * 0.16;
+        const from = ahead(start, heading, along, sway);
+        const to = ahead(start, heading, along + dash, sway);
+        return <Streak key={n} a={cam.project([from.x, rise(along), from.z])} b={cam.project([to.x, rise(along + dash), to.z])} thick={(n % 2 === 0 ? 0.08 : 0.06) * k} colour={n % 2 === 0 ? colours.beamCore : colours.beamSpark} opacity={0.75 * shown} />;
       })}
-      <Dot at={b} size={0.7 * k * pulse * shown} colour={colours.beamGlow} opacity={shown} />
-      <Dot at={b} size={0.3 * k * pulse * shown} colour={colours.beamCore} opacity={shown} />
-      <Dot at={a} size={0.45 * k * pulse * shown} colour={colours.beam} opacity={0.8 * shown} />
+      <Dot at={b} size={0.4 * k * pulse * shown} colour={colours.beamGlow} opacity={0.45 * shown} />
+      <Dot at={b} size={0.14 * k * pulse * shown} colour={colours.beamCore} opacity={0.8 * shown} />
+      <Dot at={a} size={0.55 * k * pulse * shown} colour={colours.beamGlow} opacity={0.75 * shown} />
+      <Dot at={a} size={0.24 * k * pulse * shown} colour={colours.beamCore} opacity={shown} />
     </View>
   );
 };
@@ -93,9 +105,9 @@ export const GaleAim = ({ cam, at, heading, length, now }: { cam: PlainsCamera; 
       <Streak a={ra} b={rb} thick={Math.max(1.5, 0.05 * cam.k)} colour={colours.galeEdge} opacity={0.8} />
       {Array.from({ length: chevrons }, (_, n) => {
         const along = 0.8 + (((now / 900) + n / chevrons) % 1) * (length - 1);
-        const tip = cam.project([ahead(at, heading, along + 0.35).x, 0.02, ahead(at, heading, along + 0.35).z]);
-        const left = cam.project([ahead(at, heading, along, -0.45).x, 0.02, ahead(at, heading, along, -0.45).z]);
-        const right = cam.project([ahead(at, heading, along, 0.45).x, 0.02, ahead(at, heading, along, 0.45).z]);
+        const tip = cam.project([ahead(at, heading, along + 0.55).x, 0.02, ahead(at, heading, along + 0.55).z]);
+        const left = cam.project([ahead(at, heading, along, -0.78).x, 0.02, ahead(at, heading, along, -0.78).z]);
+        const right = cam.project([ahead(at, heading, along, 0.78).x, 0.02, ahead(at, heading, along, 0.78).z]);
         return (
           <Fragment key={n}>
             <Streak a={left} b={tip} thick={Math.max(2, 0.07 * cam.k)} colour={colours.galeEdge} opacity={0.7} />
@@ -115,18 +127,18 @@ export const GaleGather = ({ cam, at, age }: { cam: PlainsCamera; at: Spot; age:
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill} testID="plains-gale-gather">
       {Array.from({ length: WIND_ARCS }, (_, arc) => {
-        const radius = (1.25 - 0.6 * grown) * (0.8 + 0.12 * arc);
+        const radius = (1.85 - 1.15 * grown) * (0.85 + 0.1 * arc);
         const spin = age / (130 - 20 * grown) + (arc * Math.PI * 2) / WIND_ARCS;
-        const height = 0.25 + 0.4 * arc;
+        const height = 0.3 + 0.22 * arc;
         return Array.from({ length: WIND_STEPS }, (_, step) => {
-          const a0 = spin + step * 0.22;
-          const a1 = a0 + 0.2;
+          const a0 = spin + step * 0.2;
+          const a1 = a0 + 0.25;
           const p0 = cam.project([at.x + Math.sin(a0) * radius, height + step * 0.03, at.z + Math.cos(a0) * radius]);
           const p1 = cam.project([at.x + Math.sin(a1) * radius, height + step * 0.03, at.z + Math.cos(a1) * radius]);
-          return <Streak key={`${arc}-${step}`} a={p0} b={p1} thick={Math.max(2, (0.05 + 0.06 * grown) * k * (1 - step / (WIND_STEPS + 1)))} colour={step === 0 ? colours.wind : colours.windSoft} opacity={fade * (0.35 + 0.65 * grown)} />;
+          return <Streak key={`${arc}-${step}`} a={p0} b={p1} thick={Math.max(2, (0.07 + 0.08 * grown) * k * (1 - step / (WIND_STEPS + 1)))} colour={step === 0 ? colours.wind : colours.windSoft} opacity={fade * (0.35 + 0.65 * grown)} />;
         });
       })}
-      <Dot at={cam.project([at.x, 0.9, at.z])} size={(0.3 + 0.7 * grown) * k} colour={colours.windSoft} opacity={fade * grown} />
+      <Dot at={cam.project([at.x, 0.65, at.z])} size={(0.18 + 0.25 * grown) * k} colour={colours.windSoft} opacity={0.55 * fade * grown} />
     </View>
   );
 };
@@ -146,35 +158,47 @@ export const GaleArrowFx = ({ cam, from, heading, length, age }: { cam: PlainsCa
   };
   const tail = Math.max(0, flown - GALE_SHAFT);
   const head = point(flown);
+  const wakeFrom = Math.max(0, flown - GALE_WAKE);
   return (
     <View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: fade }]} testID="plains-gale-arrow">
-      {lane(cam, from, heading, flown, GALE.width / 2, colours.galeLane, "gale-wake")}
+      <View style={[StyleSheet.absoluteFill, { opacity: 0.45 }]}>{lane(cam, ahead(from, heading, wakeFrom), heading, flown - wakeFrom, GALE.width / 2, colours.galeLane, "gale-wake")}</View>
       {Array.from({ length: GALE_STREAKS }, (_, n) => {
         const side = (n / (GALE_STREAKS - 1) - 0.5) * GALE.width * 0.9;
-        const back = Math.max(0, flown - 3.5 - (n % 2) * 1.2);
-        return <Streak key={n} a={point(back, side, GALE_RISE * 0.7)} b={point(Math.max(back, flown - 0.6), side, GALE_RISE * 0.8)} thick={Math.max(2, 0.06 * k)} colour={colours.wind} opacity={0.65} />;
+        const front = Math.max(0, flown - 0.35 - Math.abs(side) * 0.75);
+        const back = Math.max(0, front - 3 - (n % 3) * 0.75);
+        return <Streak key={n} a={point(back, side, GALE_RISE * 0.7)} b={point(front, side, GALE_RISE * 0.85)} thick={Math.max(2, (Math.abs(side) < 0.5 ? 0.09 : 0.05) * k)} colour={colours.wind} opacity={0.65} />;
       })}
+      <Streak a={point(flown - 1.15, -1.05)} b={head} thick={0.16 * k} colour={colours.wind} opacity={0.65} />
+      <Streak a={point(flown - 1.15, 1.05)} b={head} thick={0.16 * k} colour={colours.wind} opacity={0.65} />
       <Streak a={point(tail)} b={head} thick={0.55 * k} colour={colours.galeTrail} opacity={0.8} />
-      <Streak a={point(tail)} b={head} thick={0.16 * k} colour={colours.galeShaft} opacity={1} />
-      <Streak a={point(flown - 0.55, -0.35)} b={head} thick={0.14 * k} colour={colours.galeHead} opacity={1} />
-      <Streak a={point(flown - 0.55, 0.35)} b={head} thick={0.14 * k} colour={colours.galeHead} opacity={1} />
-      <Streak a={point(tail, -0.25)} b={point(tail + 0.5)} thick={0.08 * k} colour={colours.galeHead} opacity={0.9} />
-      <Streak a={point(tail, 0.25)} b={point(tail + 0.5)} thick={0.08 * k} colour={colours.galeHead} opacity={0.9} />
-      <Dot at={head} size={0.5 * k} colour={colours.wind} opacity={0.7} />
+      <Streak a={point(tail)} b={head} thick={0.2 * k} colour={colours.galeShaft} opacity={1} />
+      <Streak a={point(flown - 0.7, -0.55)} b={head} thick={0.18 * k} colour={colours.galeHead} opacity={1} />
+      <Streak a={point(flown - 0.7, 0.55)} b={head} thick={0.18 * k} colour={colours.galeHead} opacity={1} />
+      <Streak a={point(tail, -0.3)} b={point(tail + 0.6)} thick={0.1 * k} colour={colours.galeHead} opacity={0.9} />
+      <Streak a={point(tail, 0.3)} b={point(tail + 0.6)} thick={0.1 * k} colour={colours.galeHead} opacity={0.9} />
     </View>
   );
 };
 
 export const RageAura = ({ cam, now, behind }: { cam: PlainsCamera; now: number; behind: boolean }) => {
   const k = cam.k;
-  const centre = cam.project([0, 0.85, 0]);
-  const pulse = 1 + 0.07 * Math.sin(now / 90);
-  const width = 1.45 * k * pulse;
-  const height = 2.05 * k * pulse;
+  const pulse = 1 + 0.1 * Math.sin(now / 85) + 0.04 * Math.sin(now / 41);
   if (behind) {
+    const foot = cam.project([0, 0.02, 0]);
+    const body = cam.project([0, 0.65, 0]);
+    const pool = { width: 1.65 * k * pulse, height: 0.65 * k * pulse };
+    const core = { width: 1.1 * k * pulse, height: 0.42 * k * pulse };
+    const glow = { width: 1.2 * k * pulse, height: 1.3 * k * pulse };
     return (
       <View pointerEvents="none" style={StyleSheet.absoluteFill} testID="plains-rage-aura">
-        <View style={[styles.aura, { left: centre.x - width / 2, top: centre.y - height / 2, width, height, borderRadius: width / 2 }]} />
+        <View style={[styles.aura, { left: foot.x - pool.width / 2, top: foot.y - pool.height / 2, ...pool, borderRadius: pool.width / 2, opacity: 0.75 }]} />
+        <View style={[styles.auraCore, { left: foot.x - core.width / 2, top: foot.y - core.height / 2, ...core, borderRadius: core.width / 2 }]} />
+        {Array.from({ length: FLAMES }, (_, n) => {
+          const x = -0.55 + (1.1 * n) / (FLAMES - 1);
+          const top = 1.05 + 0.55 * (0.5 + 0.5 * Math.sin(now / 110 + n * 1.4));
+          return <Streak key={n} a={cam.project([x, 0.15, 0])} b={cam.project([x * 0.8, top, 0])} thick={(0.22 + 0.1 * (n % 2)) * k} colour={n % 2 === 0 ? colours.rage : colours.rageEdge} opacity={0.65 + 0.2 * (n % 2)} />;
+        })}
+        <View style={[styles.aura, { left: body.x - glow.width / 2, top: body.y - glow.height / 2, ...glow, borderRadius: glow.width / 2, opacity: 0.45 }]} />
       </View>
     );
   }
@@ -183,33 +207,45 @@ export const RageAura = ({ cam, now, behind }: { cam: PlainsCamera; now: number;
       {Array.from({ length: EMBERS }, (_, n) => {
         const t = (now / 900 + n / EMBERS) % 1;
         const angle = n * 2.4 + now / 700;
-        const spot = cam.project([Math.sin(angle) * 0.45, 0.2 + t * 1.9, Math.cos(angle) * 0.2]);
-        return <Dot key={n} at={spot} size={Math.max(2, 0.1 * k * (1 - t))} colour={colours.ember} opacity={1 - t} />;
+        const spot = cam.project([Math.sin(angle) * 0.72, 0.2 + t * 1.9, Math.cos(angle) * 0.25]);
+        return <Dot key={n} at={spot} size={Math.max(2, 0.16 * k * (1 - 0.6 * t))} colour={colours.ember} opacity={Math.min(1, (1 - t) * 1.8)} />;
       })}
     </View>
   );
 };
 
-export const VEIL_FADE = 0.38;
+export const VEIL_FADE = 0.44;
 
-export const VeilSmoke = ({ cam, now }: { cam: PlainsCamera; now: number }) => {
+export const VeilSmoke = ({ cam, now, age }: { cam: PlainsCamera; now: number; age: number }) => {
   const k = cam.k;
-  const foot = cam.project([0, 0.02, 0]);
-  const width = 1.3 * k * (1 + 0.05 * Math.sin(now / 160));
+  const halo = cam.project([0, 0.7, 0]);
+  const burst = age >= 0 && age < VEIL_BURST_MS ? age / VEIL_BURST_MS : null;
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill} testID="plains-shadow-veil">
-      <View style={[styles.smoke, { left: foot.x - width / 2, top: foot.y - (width * 0.4) / 2, width, height: width * 0.4, borderRadius: width / 2 }]} />
-      {Array.from({ length: 4 }, (_, n) => {
-        const t = (now / 1400 + n / 4) % 1;
-        const angle = n * 1.6 + now / 1100;
-        const spot = cam.project([Math.sin(angle) * 0.5, 0.15 + t * 1.2, Math.cos(angle) * 0.25]);
-        return <Dot key={n} at={spot} size={(0.25 + 0.25 * t) * k} colour={colours.veilSmoke} opacity={0.8 * (1 - t)} />;
+      <Dot at={halo} size={1.05 * k} colour={colours.veilEdge} opacity={0.22} />
+      {Array.from({ length: SMOKE_PUFFS }, (_, n) => {
+        const angle = (n * Math.PI * 2) / SMOKE_PUFFS + now / 1300;
+        return <Dot key={`base-${n}`} at={cam.project([Math.sin(angle) * 0.35, 0.08, Math.cos(angle) * 0.18])} size={(0.42 + 0.1 * (n % 2)) * k} colour={colours.veilSmoke} opacity={0.55} />;
       })}
+      {Array.from({ length: SMOKE_RISING }, (_, n) => {
+        const t = (now / 1400 + n / SMOKE_RISING) % 1;
+        const angle = n * 1.6 + now / 1100;
+        const spot = cam.project([Math.sin(angle) * 0.6, 0.15 + t * 1.2, Math.cos(angle) * 0.25]);
+        const wisp = n % 2 === 1;
+        return <Dot key={n} at={spot} size={(wisp ? 0.12 + 0.1 * t : 0.25 + 0.25 * t) * k} colour={wisp ? colours.veilWisp : colours.veilSmoke} opacity={(wisp ? 0.55 : 0.85) * Math.min(t / 0.15, 1) * (1 - t)} />;
+      })}
+      {burst === null
+        ? null
+        : Array.from({ length: VEIL_BURST_DOTS }, (_, n) => {
+            const angle = (n * Math.PI * 2) / VEIL_BURST_DOTS;
+            const reach = 0.1 + 0.85 * burst;
+            return <Dot key={`burst-${n}`} at={cam.project([Math.sin(angle) * reach, 0.45, Math.cos(angle) * reach * 0.5])} size={(0.35 + 0.55 * burst) * k} colour={colours.veilSmoke} opacity={0.85 * (1 - burst)} />;
+          })}
     </View>
   );
 };
 
 const styles = StyleSheet.create({
-  aura: { position: "absolute", backgroundColor: colours.rage, borderWidth: 2, borderColor: colours.rageEdge },
-  smoke: { position: "absolute", backgroundColor: colours.veilSmoke, borderWidth: 1, borderColor: colours.veilEdge },
+  aura: { position: "absolute", backgroundColor: colours.rage },
+  auraCore: { position: "absolute", backgroundColor: colours.rageCore },
 });

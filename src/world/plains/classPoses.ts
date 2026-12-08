@@ -154,7 +154,7 @@ type Motion =
   | { kind: "bow"; bow: BowDraw; roll?: Roll }
   | null;
 
-type Moving = { job?: Job; swingAt: number | null; cast?: { skill: CastSkill; at: number; moveMs?: number } | null; charging?: number | null; charged?: CastSkill | null; ultimate?: { skill: UltimateId; until: number } | null };
+type Moving = { job?: Job; swingAt: number | null; cast?: { skill: CastSkill; at: number; moveMs?: number } | null; charging?: number | null; charged?: CastSkill | null; ultimate?: { skill: UltimateId; at: number; until: number } | null };
 
 const BEAM_STAFF_MS = 600;
 const BEAM_THRUST_MS = 250;
@@ -186,6 +186,10 @@ export const motionOf = (fighter: Moving, now: number): Motion => {
   if (fighter.cast) {
     const cast = castMotion(fighter.cast.skill, fighter.cast.at, now, fighter.cast.moveMs);
     if (cast) return cast;
+  }
+  if ((fighter.ultimate?.skill === "arcanebeam" || fighter.ultimate?.skill === "galearrow") && now < fighter.ultimate.until) {
+    const held = castMotion(fighter.ultimate.skill, fighter.ultimate.at, now, undefined);
+    if (held) return held;
   }
   if (fighter.charging !== null && fighter.charging !== undefined && fighter.charged === "galearrow") {
     const raised = ease(clamp01((now - fighter.charging) / BOW_RAISE_MS));

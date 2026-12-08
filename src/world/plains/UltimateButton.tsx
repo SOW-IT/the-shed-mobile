@@ -13,8 +13,8 @@ import { CooldownPie } from "./SkillFx";
 import type { FieldView } from "./usePlainsRoom";
 
 export const ULTIMATE_KEY = "t";
-const RING = 5;
-const GLOW = 9;
+const RING = 6;
+const GLOW = 6;
 const PULSE_MS = 900;
 
 type MeterState = "filling" | "full" | "on";
@@ -49,7 +49,7 @@ export const UltimateButton = ({ ultimate, frames, spot, gesture, hidden, held, 
   const percent = useFrame(frames, (view) => Math.floor(100 * Math.min(1, view?.me.ult ?? 0)));
   const share = useTicked(frames, ringShare);
   const pulse = useTicked(frames, (view) => (view && stateOf(view) === "full" ? (still ? 1 : 0.55 + 0.45 * Math.sin((2 * Math.PI * view.now) / PULSE_MS)) : 0));
-  const glow = useAnimatedStyle(() => ({ opacity: pulse.value, transform: [{ scale: 1 + 0.06 * pulse.value }] }));
+  const glow = useAnimatedStyle(() => ({ opacity: pulse.value, transform: [{ scale: 1 + 0.12 * pulse.value }] }));
   const name = ULTIMATES[ultimate].name;
   const label = state === "on" ? `${name}, active` : state === "full" ? `${name}, ready` : `${name}, ${percent}% charged`;
   return (
@@ -57,7 +57,7 @@ export const UltimateButton = ({ ultimate, frames, spot, gesture, hidden, held, 
       <View style={[styles.box, { right: spot.right, bottom: spot.bottom }, hidden ? styles.hidden : null]} testID="plains-ultimate">
         <Reanimated.View pointerEvents="none" style={[styles.glow, glow]} />
         <View
-          style={[styles.track, held ? styles.held : null, off ? styles.cancelling : null]}
+          style={[styles.track, off ? styles.cancelling : null]}
           accessible
           accessibilityRole="button"
           accessibilityLabel={label}
@@ -67,13 +67,14 @@ export const UltimateButton = ({ ultimate, frames, spot, gesture, hidden, held, 
           testID={`plains-ultimate-${state}`}
         >
           <CooldownPie size={ULTIMATE_SIZE} share={share} colour={state === "on" ? tint.meterOn : tint.meter} />
-          <View style={[styles.face, state === "full" ? styles.faceFull : null]}>
+          <View style={[styles.face, state === "full" ? styles.faceFull : state === "on" ? styles.faceOn : null]}>
             <View style={state === "filling" ? styles.resting : null}>
-              <Ionicons name={SKILL_ICONS[ultimate]} size={28} color={state === "filling" ? hud.card : tint.meter} />
+              <Ionicons name={SKILL_ICONS[ultimate]} size={28} color={state === "full" ? tint.meter : hud.card} />
             </View>
           </View>
-          {Platform.OS === "web" ? <Text style={styles.key}>{ULTIMATE_KEY.toUpperCase()}</Text> : null}
+          {held || off ? <View pointerEvents="none" style={[styles.rim, off ? styles.rimOff : null]} /> : null}
         </View>
+        {Platform.OS === "web" ? <Text style={styles.key}>{ULTIMATE_KEY.toUpperCase()}</Text> : null}
       </View>
     </GestureDetector>
   );
@@ -84,10 +85,12 @@ const styles = StyleSheet.create({
   hidden: { opacity: 0 },
   glow: { position: "absolute", left: -GLOW, top: -GLOW, width: ULTIMATE_SIZE + 2 * GLOW, height: ULTIMATE_SIZE + 2 * GLOW, borderRadius: ULTIMATE_SIZE / 2 + GLOW, backgroundColor: tint.meterGlow },
   track: { position: "absolute", left: 0, top: 0, width: ULTIMATE_SIZE, height: ULTIMATE_SIZE, borderRadius: ULTIMATE_SIZE / 2, backgroundColor: tint.meterTrack, alignItems: "center", justifyContent: "center", overflow: "hidden" },
-  held: { borderWidth: 2.5, borderColor: hud.accent },
-  cancelling: { backgroundColor: colours.cancelFill, borderColor: colours.cancelRim, borderWidth: 2.5 },
+  rim: { position: "absolute", left: 0, top: 0, width: ULTIMATE_SIZE, height: ULTIMATE_SIZE, borderRadius: ULTIMATE_SIZE / 2, borderWidth: 2.5, borderColor: hud.accent },
+  rimOff: { borderColor: colours.cancelRim },
+  cancelling: { backgroundColor: colours.cancelFill },
   face: { position: "absolute", left: RING, top: RING, width: ULTIMATE_SIZE - 2 * RING, height: ULTIMATE_SIZE - 2 * RING, borderRadius: ULTIMATE_SIZE / 2 - RING, backgroundColor: tint.face, borderWidth: 1.5, borderColor: colours.rim, alignItems: "center", justifyContent: "center" },
-  faceFull: { backgroundColor: tint.faceFull, borderColor: tint.meter },
+  faceFull: { backgroundColor: tint.faceFull, borderColor: tint.meter, borderWidth: 2 },
+  faceOn: { borderColor: tint.meterOn, borderWidth: 2 },
   resting: { opacity: COOLING_ICON_OPACITY },
-  key: { position: "absolute", left: 2, top: 2, minWidth: 18, paddingHorizontal: 3, borderRadius: 9, overflow: "hidden", backgroundColor: colours.pill, color: hud.card, fontSize: 11, fontWeight: "800", textAlign: "center" },
+  key: { position: "absolute", left: -4, top: -4, minWidth: 18, paddingHorizontal: 3, borderRadius: 9, overflow: "hidden", backgroundColor: colours.pill, color: hud.card, fontSize: 11, fontWeight: "800", textAlign: "center" },
 });
