@@ -29,9 +29,10 @@ message disagrees with this guide, the later message wins.
 
 | PR | What | State | What it means for you |
 |---|---|---|---|
-| #861 `balance/level-cap-50-gap` | `MAX_LEVEL` 30 to 50, level gap -5% dealt per level (floor 40%), +8% taken; monster HP retune (slime 220, monkey 370, bull 970); `PACED_UNTIL = 30` in `shared/plainsPace.test.ts` | Open, ready, CI green, head `61b2f80a` | **Items 2a, 2c and 3 build on it.** Wait for it to merge (or ask the orchestrator to merge it), then branch from `main`. Do not copy its changes into your branch. |
+| #861 `balance/level-cap-50-gap` | `MAX_LEVEL` 30 to 50, level gap -5% dealt per level (floor 40%), +8% taken; monster HP retune (slime 220, monkey 370, bull 970); `PACED_UNTIL = 30` in `shared/plainsPace.test.ts` | Merged 9 Dec (2.17.42) | **Items 2a, 2c and 3 build on it.** Wait for it to merge (or ask the orchestrator to merge it), then branch from `main`. Do not copy its changes into your branch. |
 | #857 `feat/plains-ultimates` | One Ultimate per class, meter, `UltimateButton.tsx` | Open, ready | Touches `shared/plains.ts`, `shared/plainsRoom.ts`, `PlainsView.tsx`. Independent of your work, but expect merge conflicts: when it lands, `git merge origin/main` (never rebase) and re-run the tests. Line numbers below move by a few hundred in `shared/plains.ts` once it lands: search by symbol. |
 | #853 `feat/web-keyboard-shortcuts` | Web keys (Enter, M, B, K, J, C, Esc, ?) | Open, ready | Touches `PlainsView.tsx` and `WorldScreen.tsx`. Same as above: merge `main` in when it lands. If you add a shop in a field, the Esc and "busy overlay" lists in `src/world/webKeys.ts` / `useWebShortcuts.ts` must count it. |
+| #863 `balance/faster-levelling` | Faster levelling (Daniel, 9 Dec): EXP bars to Lv. 30 are 20% smaller (`LEVEL_10_BAR` 2,130 to 1,700), and from Lv. 30 the bar grows 1.09 a level (`TOP_GROWTH`) instead of 1.12. Lv. 1 to 30 hunts about 20% faster, Lv. 30 to 50 about 15 hours on the plan below (was 25) | Open | **Every minute and hour in this guide is on its curve.** Branch from `main` after it merges. Monster EXP and HP are unchanged, so the monster tables below stand. |
 | #862 `docs/plains-next-work-guide` | This guide | Draft | Docs only. |
 
 ### Already shipped, do not redo
@@ -183,9 +184,10 @@ Other quotes that bind this work:
 - Armour, 8 Dec: "only add armour every 10 lvls from 30".
 - Level gap, 8 Dec (#861): "make the damage you do and take be less per level, currently it's 10% per level that is lower".
 - Levelling, 6 Dec (Q81, still in force): "every level is harder and longer than previous but not by a crazy amount".
+- Levelling pace, 9 Dec (#863): "make it a bit easier to lvl overall so that 30-50 isn't 25 hrs but around 15 hrs, so 1-30 becomes even easier", then Lv. 1 to 30 about 20% faster than before, Lv. 30 to 50 about 15 hours, the "no level quicker" rule kept. This replaces Q3's "extend the EXP curve in its current shape" from Lv. 30.
 - Skill points (Q12): "skill points are coming from a different pr anyway".
 
-Status: Q3 and Q4 are #861 (open). The weapon spread's Lv. 10 to 30 tiers are #855 (merged); the Lv. 40 and 50 tiers are item 2c. The spoil prices are #860 (merged).
+Status: Q3 and Q4 are #861 (merged); the EXP curve past Lv. 30 is #863. The weapon spread's Lv. 10 to 30 tiers are #855 (merged); the Lv. 40 and 50 tiers are item 2c. The spoil prices are #860 (merged).
 
 ## 6. Work item 2a: The Ruins 1 to 3 and the Golem King
 
@@ -211,7 +213,7 @@ Status: Q3 and Q4 are #861 (open). The weapon spread's Lv. 10 to 30 tiers are #8
 
 ### Numbers you tune, and the rule for each
 
-Starting values below come from a re-implementation of `plainsPace.test.ts`'s yardstick with #861's numbers (gap -5%/floor 40%, bull 970, a Warrior's best class weapon rolled once a second, 3 s walk a kill, `maxKillsPerMinute` 20). Re-run the real test; it decides.
+Starting values below come from a re-implementation of `plainsPace.test.ts`'s yardstick with #861's numbers and #863's EXP curve (gap -5%/floor 40%, bull 970, `LEVEL_10_BAR` 1,700, 1.09 a level from Lv. 30, a Warrior's best class weapon rolled once a second, 3 s walk a kill, `maxKillsPerMinute` 20). Re-run the real test; it decides.
 
 | Monster | Level | Spawn | Start HP | Start touch | Gait | Wander / chase (x `WALK_SPEED`) | Move | Spoil (2.5%) |
 |---|---|---|---|---|---|---|---|---|
@@ -224,7 +226,7 @@ Starting values below come from a re-implementation of `plainsPace.test.ts`'s ya
 Spoil names are suggestions; Daniel did not choose them.
 
 - **Monster EXP** is always `monsterExp(level)` (a test pins it). Do not set EXP by hand, except a boss: `GIANT_SNAIL_EXP` 150 is 6x `monsterExp(10)`, so the Golem King starts at 6x `monsterExp(36)` (about 1,790).
-- **Monster HP**: tune until `shared/plainsPace.test.ts` passes unchanged in its bounds: every level no quicker than the one before; at most 13% longer than the one before from Lv. 11; a weapon level is a clear jump. The model above gives these minutes a level: Lv. 22 23.7 (Highlands 2), Lv. 23 to 26 in Ruins 1 25.9, 27.3, 29.9, 32.8; Lv. 27 to 30 in Ruins 2 34.9, 37.7, 39.9, 37.9 (Lv. 30 is 5% quicker: the Lv. 30 weapon); Lv. 31 to 34 in Ruins 3 40.2, 43.5, 46.3, 50.9. Hits a kill with the yardstick: 12 to 16 in Ruins 1, 10 to 22 in Ruins 2, 14 to 22 in Ruins 3 (a bull at Lv. 24 is 19).
+- **Monster HP**: tune until `shared/plainsPace.test.ts` passes unchanged in its bounds: every level no quicker than the one before; at most 13% longer than the one before from Lv. 11; a weapon level is a clear jump. The model above gives these minutes a level: Lv. 22 18.9 (Highlands 2), Lv. 23 to 26 in Ruins 1 20.7, 21.8, 23.9, 26.2; Lv. 27 to 30 in Ruins 2 27.9, 30.1, 31.9, 30.2 (Lv. 30 is 5% quicker: the Lv. 30 weapon); Lv. 31 to 34 in Ruins 3 31.2, 32.9, 34.1, 36.5. From Lv. 31 the slower bar growth makes each Ruins 3 level 3.3% to 7.1% longer than the one before (it was 6% to 10%), so there is less room than before #863: a Ruins 3 HP below the start values can make a level quicker than the last. Hits a kill with the yardstick: 12 to 16 in Ruins 1, 10 to 22 in Ruins 2, 14 to 22 in Ruins 3 (a bull at Lv. 24 is 19).
 - **Touch**: extend the Highlands' climb (about +2 a level: deer 19 48-55 to bull 26 57-65). The 30% to 45% armour test reads these, so the Runed set (24 Defence) must still cut 30% to 45% of the Lv. 30 on-level touch (a mummy at 65-74 gives 34.5%).
 - **Bat dive**: start from the hawk's `MoveSpec` (`windupMs: MOVE_WINDUP_MS, flightMs: 350, gapMs: { min: 2900, max: 4300 }, triggerRange: 6, reach: 6, radius: 1.0, damage: { min: 60, max: 68 }, knockback: 0.9, lowMs: 2500`), damage about 15% over its touch as the hawk's is. "Dart in and out" suggests shorter gaps and a shorter `lowMs` than the hawk; tune by feel on web and say what you picked.
 - **Boss**: Giant Snail ratios as the rule. HP 840 is 7.6x a stump's; stomp `STOMP_DAMAGE` 34-42 is about 1.55x its touch 22-27; level one above the map's top. First spawn 1 to 2 minutes after the room opens, then 3 to 5 minutes after each kill (`BOSS_*_MS`, shared).
@@ -236,7 +238,7 @@ Spoil names are suggestions; Daniel did not choose them.
 
 `plainsPace.test.ts` hunts on the highest main-road map you may enter (`mapFor`, `MAIN_ROAD = PLAINS_MAPS minus BRANCH_MAPS`). With Ruins 1 entered at Lv. 23 and The Highlands 3 at Lv. 24, the model would hunt Ruins 1 at Lv. 23 and Highlands 3 at Lv. 24 to 26. The Mountains are "main-road chain" through the Ruins (Q2), and The Highlands 3 becomes a dead end. So:
 
-- Add `highlands3` to `BRANCH_MAPS` next to `beach1` and `beach2`, so the main road is Plains, Forest, Highlands 1 and 2, Ruins, Mountains. The branch test then holds The Highlands 3 within 15% of the main road at the same level (model: 26.6 / 28.4 / 29.6 against Ruins 1's 27.3 / 29.9 / 32.8 at Lv. 24 to 26: passes).
+- Add `highlands3` to `BRANCH_MAPS` next to `beach1` and `beach2`, so the main road is Plains, Forest, Highlands 1 and 2, Ruins, Mountains. The branch test then holds The Highlands 3 within 15% of the main road at the same level (model: 21.2 / 22.7 / 23.6 against Ruins 1's 21.8 / 23.9 / 26.2 at Lv. 24 to 26: passes).
 - Exclude the Outpost (no monsters) from both lists once it exists.
 - Move `PACED_UNTIL` to 35 in this PR (the top of the Ruins), and to 50 in the Mountains PR.
 - The weapon-level rule today exempts only `WEAPON_LEVEL = 20` ("5% to 15% less time than Lv. 19"). Extend it to every class weapon level the paced range reaches (30, and 40 in item 3). Lv. 30 comes out 5.2% quicker in the model.
@@ -416,7 +418,7 @@ The catalogue tests pass with five weapon tiers and nine armour tiers, the 30% t
 | Yeti | 46 | M3 (1 of 3) | 3,700 | 97-109 | trot | 0.25 / 0.45 | slam (below) |
 | Great Yeti (boss) | 48 | M3 | about 6x the yeti | about 1.5x the yeti's | trot | 0.25 / 0.42 | stomp |
 
-The model's minutes a level: Lv. 35 to 38 in M1 53.0 to 66.4; Lv. 39 to 42 in M2 70.7, 66.4 (Lv. 40 weapon, 6% quicker), 72.4, 79.0; Lv. 43 to 49 in M3 83.3 to 146.7. Lv. 30 to 50 hunting totals about 25 hours, and hits a kill climb to 24 to 43 in the Mountains with the yardstick. That climb is forced by the EXP curve's shape (Q3) plus the pace rule: see Open items before tuning.
+The model's minutes a level, on #863's curve: Lv. 35 to 38 in M1 36.9 to 42.7; Lv. 39 to 42 in M2 44.2, 40.4 (Lv. 40 weapon, 9% quicker), 42.9, 45.5; Lv. 43 to 49 in M3 46.7 to 69.9. Lv. 30 to 50 hunting totals about 15 hours (14.9; Lv. 30 to 40 6.1, Lv. 40 to 50 8.8), as Daniel asked on 9 Dec. Hits a kill still climb to 24 to 43 in the Mountains with the yardstick: the HP above is unchanged, and the pace rule now has less slack (the smallest step, Lv. 34 to 35, is 1.2%), so lower HP would make some levels quicker than the one before. See Open items.
 
 - **Goat butt**: `kind: "charge"` reuses `stepMove`'s `trample` (each step hits anyone within `radius` of the stretch covered, once; `m.trampled`), stops at trunks and `FIELD_TOP`, stands winded for `recoverMs`. Bull: `windupMs: MOVE_WINDUP_MS, flightMs: 450, gapMs: { min: 2000, max: 4800 }, triggerRange: 4.5, reach: 5, radius: 0.75, damage: { min: 75, max: 86 }, knockback: 1.8, recoverMs: 600` (damage about 1.3x touch).
 - **Wolf packs**: nothing exists for this. Suggested: when a wolf starts chasing someone (`target.chasing = f.id` in `strike`, around line 1790, and wherever a monster picks a target), every wolf within a pack radius (say 4) that isn't chasing joins the chase; optionally spawn wolves near each other. Keep it in `shared/plains.ts`, room-only, no wire change. Ask Daniel if "packs" meant something else (more wolves, a pack leader).
@@ -441,7 +443,7 @@ As 2a, for the Mountains: chain, teleports from 35, 39 and 43, the four behaviou
 
 - **Elixir pack size and price.** Every potion is 300 HP a coin today (one pack, 1 coin). Elixir 250 HP and Grand elixir 400 HP don't divide into that. Options: 1 a pack each at 1 coin (Elixir 250 a coin, Grand elixir 400 a coin, the best value); or a per-potion price (for example Elixir 6 for 5 coins, Grand elixir 3 for 4 coins, both 300 a coin). Ask Daniel before 2b's potion part.
 - **Daniel Kim's look** (hair, glasses, shirt colours, height) for his NPC, and whether the Outpost has anything else (a fountain that heals like the Garden's, benches). Ask Daniel.
-- **Lv. 30 to 50 pace.** Keeping the EXP curve's shape (Q3) and the pace rule ("no level quicker than the one before", Q81) makes Lv. 30 to 50 take about 25 hours of hunting on the yardstick, up to about 2.5 hours a level at Lv. 49, and on-level monsters need 24 to 43 hits each in the Mountains. If Daniel wants fewer hits, the levers are a faster monster EXP growth past Lv. 30 (`MONSTER_EXP_LATE_GROWTH` 1.1) or a slower bar growth past Lv. 30 (`LATE_GROWTH` 1.12); both are his call. Raise it with the numbers before item 3, or in the Ruins PR.
+- **Hits a kill in the Mountains.** #863 settled the Lv. 30 to 50 pace (Daniel, 9 Dec: about 15 hours, was about 25 on the old curve; Lv. 1 to 30 about 20% faster) by cutting the bar 20% to Lv. 30 and growing it 1.09 a level from there instead of 1.12. Monster HP is unchanged, so on-level monsters still need 24 to 43 hits each in the Mountains. If Daniel wants fewer hits, the lever left is a faster monster EXP growth past Lv. 30 (`MONSTER_EXP_LATE_GROWTH` 1.1) with HP lowered to match; ask him with the numbers before item 3.
 - **Second-class skills and class progression past Lv. 30** (Daniel: "skill points are coming from a different pr anyway").
 - **Whether high-level players should take no damage from monsters far below them.** Today every hit does at least 1 (`hitTaken` in `shared/plainsGear.ts`), so idle players are slowly worn down by Lv. 1 snails.
 - **On web, holding a skill with one finger while moving the stick with another loses the skill release** (found while verifying #851; older than that PR).
