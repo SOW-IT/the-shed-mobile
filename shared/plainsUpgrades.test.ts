@@ -18,6 +18,7 @@ import {
   jobRadius,
   jobSkillNumbers,
   jobSkillRow,
+  jobSkillsWaiting,
   jobSlotsOf,
   jobSplashShare,
   knownBefore,
@@ -99,6 +100,22 @@ describe("which skills are upgrades", () => {
     expect(jobPointsSpent(full)).toBe(20);
     expect(jobPoints(27)).toBe(20);
     expect(canRaiseJobSkill(30, "mage", full, "tripleclaw")).toBe(false);
+  });
+
+  test("the skills badge counts class points only while some class skill or upgrade can still take one (the cap at 50 leaves points over)", () => {
+    const archerMaxed: LearnedJobSkills = skillsOfJob("archer").map((id) => ({ id, level: JOB_SKILL_MAX }));
+    expect(jobPointsLeft(38, archerMaxed)).toBe(1);
+    expect(jobSkillsWaiting(38, "archer", archerMaxed)).toBe(0);
+    expect(jobSkillsWaiting(50, "archer", archerMaxed)).toBe(0);
+    expect(jobSkillsWaiting(38, "archer", archerMaxed.slice(0, 2))).toBe(11);
+    const mageSkills: LearnedJobSkills = skillsOfJob("mage").map((id) => ({ id, level: JOB_SKILL_MAX }));
+    expect(jobSkillsWaiting(41, "mage", mageSkills)).toBe(4);
+    const mageHalfway: LearnedJobSkills = [...mageSkills, { id: "tripleclaw", level: 5 }];
+    expect(jobSkillsWaiting(50, "mage", mageHalfway)).toBe(8);
+    const mageDone: LearnedJobSkills = [...mageSkills, { id: "tripleclaw", level: JOB_SKILL_MAX }];
+    expect(jobPointsLeft(50, mageDone)).toBe(3);
+    expect(jobSkillsWaiting(50, "mage", mageDone)).toBe(0);
+    expect(jobSkillsWaiting(39, "mage", mageDone)).toBe(0);
   });
 });
 

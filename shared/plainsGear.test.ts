@@ -3,10 +3,10 @@ import { BARE, canEquip, classLockOf, classOnlyLabel, compareToWorn, defenceOf, 
 import { GIANT_SNAIL_KIND, MAX_LEVEL, MONSTERS } from "./plains";
 
 describe("Wilfred's catalogue", () => {
-  test("armour above Steel carries on to the level cap: Mithril at Lv. 15, Gilded at 20, Runed at 30, each tier tougher (Daniel, 5 Dec)", () => {
+  test("armour above Steel goes on to Lv. 30: Mithril at Lv. 15, Gilded at 20, Runed at 30, each tier tougher (Daniel, 5 Dec)", () => {
     for (const slot of ["helmet", "body"] as const) {
       const line: GearSpec[] = gearOfSlot(slot).map((id) => GEAR[id]);
-      expect(line.at(-1)?.level).toBe(MAX_LEVEL);
+      expect(line.at(-1)?.level).toBe(30);
       for (let i = 1; i < line.length; i++) {
         expect(line[i].level).toBeGreaterThan(line[i - 1].level);
         expect(line[i].price).toBeGreaterThan(line[i - 1].price);

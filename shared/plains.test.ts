@@ -124,25 +124,29 @@ const run = (field: Field, ms: number) => advance(field, field.now + ms);
 const ofKind = <K extends FieldEvent["kind"]>(events: FieldEvent[], kind: K) => events.filter((e): e is Extract<FieldEvent, { kind: K }> => e.kind === kind);
 
 describe("levels and EXP", () => {
-  test("the EXP bar: 92 at Lv. 1, 1.29 times a level and 1.71 times into a new map to Lv. 10's 2,130, then 1.12 times a level to 30, where it stops (the levelling review, Daniel 6 Dec)", () => {
+  test("the EXP bar: 92 at Lv. 1, 1.29 times a level and 1.71 times into a new map to Lv. 10's 2,130, then 1.12 times a level to 50, where it stops (the levelling review, Daniel 6 Dec; cap 50 on 8 Dec)", () => {
     const bars = Array.from({ length: MAX_LEVEL - 1 }, (_, i) => expToNext(i + 1));
-    expect(MAX_LEVEL).toBe(30);
+    expect(MAX_LEVEL).toBe(50);
     expect(bars.slice(0, 10)).toEqual([92, 119, 204, 263, 339, 580, 749, 966, 1651, 2130]);
-    expect(bars.slice(10)).toEqual([2386, 2672, 2992, 3352, 3754, 4204, 4709, 5274, 5907, 6615, 7409, 8298, 9294, 10410, 11659, 13058, 14625, 16380, 18345]);
+    expect(bars.slice(10, 29)).toEqual([2386, 2672, 2992, 3352, 3754, 4204, 4709, 5274, 5907, 6615, 7409, 8298, 9294, 10410, 11659, 13058, 14625, 16380, 18345]);
+    expect(bars.slice(29)).toEqual([20547, 23012, 25774, 28866, 32330, 36210, 40555, 45422, 50873, 56977, 63815, 71472, 80049, 89655, 100414, 112463, 125959, 141074, 158003, 176963]);
     // The bigger step is the first level of each map below Lv. 10, where the monsters' EXP jumps.
     const newMap = new Set((["plains2", "plains3", "forest1"] as const).map(levelToEnter));
     expect([...newMap]).toEqual([3, 6, 9]);
     for (let i = 1; i < 10; i++) expect(bars[i] / bars[i - 1]).toBeCloseTo(newMap.has(i + 1) ? 1.71 : 1.29, 2);
     for (let i = 10; i < bars.length; i++) expect(bars[i] / bars[i - 1]).toBeCloseTo(1.12, 2);
     expect(bars.slice(0, 9).reduce((a, b) => a + b, 0)).toBe(4963);
-    expect(bars.slice(9).reduce((a, b) => a + b, 0)).toBe(153473);
-    expect(expToNext(30)).toBe(0);
+    expect(bars.slice(9, 29).reduce((a, b) => a + b, 0)).toBe(153473);
+    expect(bars.slice(29).reduce((a, b) => a + b, 0)).toBe(1480433);
+    expect(expToNext(50)).toBe(0);
     expect(expToNext(0)).toBe(92);
     expect(gainExp({ level: 1, exp: 0 }, 4963)).toEqual({ level: 10, exp: 0, levels: 9 });
     expect(gainExp({ level: 1, exp: 0 }, 18495)).toEqual({ level: 15, exp: 0, levels: 14 });
     expect(gainExp({ level: 15, exp: 0 }, 3754 + 500)).toEqual({ level: 16, exp: 500, levels: 1 });
-    expect(gainExp({ level: 29, exp: 0 }, 18345)).toEqual({ level: MAX_LEVEL, exp: 0, levels: 1 });
-    expect(gainExp({ level: 30, exp: 0 }, 500)).toEqual({ level: 30, exp: 0, levels: 0 });
+    expect(gainExp({ level: 29, exp: 0 }, 18345)).toEqual({ level: 30, exp: 0, levels: 1 });
+    expect(gainExp({ level: 30, exp: 0 }, 500)).toEqual({ level: 30, exp: 500, levels: 0 });
+    expect(gainExp({ level: 49, exp: 0 }, 176963)).toEqual({ level: MAX_LEVEL, exp: 0, levels: 1 });
+    expect(gainExp({ level: 50, exp: 0 }, 500)).toEqual({ level: 50, exp: 0, levels: 0 });
   });
 
   test("one batch can carry you over a level with the rest left over", () => {
@@ -161,7 +165,8 @@ describe("levels and EXP", () => {
     // Lv. 15 under the old cap saved no EXP, so the cap going up leaves them at 15 with an empty bar.
     expect(settledProgress({ level: 15, exp: 0 })).toEqual({ level: 15, exp: 0 });
     expect(settledProgress({ level: 20, exp: 5 })).toEqual({ level: 20, exp: 5 });
-    expect(settledProgress({ level: 31, exp: 5 })).toEqual({ level: 30, exp: 0 });
+    expect(settledProgress({ level: 31, exp: 5 })).toEqual({ level: 31, exp: 5 });
+    expect(settledProgress({ level: 51, exp: 5 })).toEqual({ level: 50, exp: 0 });
     expect(settledProgress({ level: 0, exp: 5 })).toEqual({ level: 1, exp: 5 });
   });
 
@@ -186,10 +191,11 @@ describe("levels and EXP", () => {
   });
 
   test("a monster's EXP comes from its level alone: 4 at Lv. 1, about 23% more a level to 25 at Lv. 10, then 10% more a level (Daniel, 6 Dec; 25% more on 7 Dec)", () => {
-    expect(Array.from({ length: 30 }, (_, i) => monsterExp(i + 1))).toEqual([
+    expect(Array.from({ length: 50 }, (_, i) => monsterExp(i + 1))).toEqual([
       4, 5, 6, 7, 9, 11, 13, 16, 20, 25, 28, 30, 33, 37, 40, 44, 49, 54, 59, 65, 71, 78, 86, 95, 104, 115, 126, 139, 153, 168,
+      185, 204, 224, 246, 271, 298, 328, 361, 397, 436, 480, 528, 581, 639, 703, 773, 850, 935, 1029, 1131,
     ]);
-    for (let level = 2; level <= 30; level++) expect(monsterExp(level)).toBeGreaterThan(monsterExp(level - 1));
+    for (let level = 2; level <= MAX_LEVEL; level++) expect(monsterExp(level)).toBeGreaterThan(monsterExp(level - 1));
     expect(monsterExp(0)).toBeGreaterThanOrEqual(1);
   });
 
@@ -229,11 +235,15 @@ describe("levels and EXP", () => {
     expect(deathPenalty({ level: 2, exp: 0 })).toEqual({ level: 2, exp: 0, lost: 0 });
   });
 
-  test("a monster above you takes 10% less from you a level, never under 20%, and hits 15% harder", () => {
+  test("a monster above you takes 5% less from you a level, never under 40%, and hits 8% harder; no bonus for outlevelling it (Daniel, 8 Dec)", () => {
     expect(dealtMultiplier(1, 1)).toBe(1);
-    expect(dealtMultiplier(1, 3)).toBeCloseTo(0.8);
-    expect(dealtMultiplier(1, 20)).toBe(0.2);
-    expect(takenMultiplier(1, 3)).toBeCloseTo(1.3);
+    expect([1, 2, 3, 4].map((gap) => Math.round(100 * dealtMultiplier(10, 10 + gap)))).toEqual([95, 90, 85, 80]);
+    expect([1, 2, 3, 4].map((gap) => Math.round(100 * takenMultiplier(10, 10 + gap)))).toEqual([108, 116, 124, 132]);
+    expect(dealtMultiplier(10, 21)).toBeCloseTo(0.45);
+    expect(dealtMultiplier(1, 13)).toBeCloseTo(0.4);
+    expect(dealtMultiplier(1, 20)).toBe(0.4);
+    expect(takenMultiplier(1, 20)).toBeCloseTo(2.52);
+    expect(dealtMultiplier(5, 3)).toBe(1);
     expect(takenMultiplier(5, 3)).toBe(1);
   });
 
@@ -1363,8 +1373,8 @@ describe("potions", () => {
 
 describe("The Forest 1", () => {
   test("the mushroom and the slime have the agreed numbers, and their spoils sell for 1 coin", () => {
-    expect(MONSTERS.mushroom).toMatchObject({ level: 9, hp: 160, touch: { min: 24, max: 28 }, exp: 20, gait: "hop" });
-    expect(MONSTERS.slime).toMatchObject({ level: 11, hp: 230, touch: { min: 29, max: 34 }, exp: 28, gait: "hop" });
+    expect(MONSTERS.mushroom).toMatchObject({ level: 9, hp: 180, touch: { min: 24, max: 28 }, exp: 20, gait: "hop" });
+    expect(MONSTERS.slime).toMatchObject({ level: 11, hp: 220, touch: { min: 29, max: 34 }, exp: 28, gait: "hop" });
     expect(spoilPrice("mushroom-cap")).toBe(1);
     expect(spoilPrice("slime-gel")).toBe(1);
     expect(SPOILS["mushroom-cap"].name).toBe("Mushroom cap");
@@ -1390,13 +1400,13 @@ describe("The Forest 1", () => {
     }
   });
 
-  test("a fair next step at Lv. 10: a mushroom takes full hits, a slime 90% and hits 15% harder", () => {
+  test("a fair next step at Lv. 10: a mushroom takes full hits, a slime 95% and hits 8% harder", () => {
     expect(dealtMultiplier(10, MONSTERS.mushroom.level)).toBeCloseTo(1);
     expect(takenMultiplier(10, MONSTERS.mushroom.level)).toBeCloseTo(1);
-    expect(dealtMultiplier(10, MONSTERS.slime.level)).toBeCloseTo(0.9);
-    expect(takenMultiplier(10, MONSTERS.slime.level)).toBeCloseTo(1.15);
+    expect(dealtMultiplier(10, MONSTERS.slime.level)).toBeCloseTo(0.95);
+    expect(takenMultiplier(10, MONSTERS.slime.level)).toBeCloseTo(1.08);
     const me = { id: "me", level: 10, hp: maxHp(10) };
-    expect(touchRoll(me, { id: 1, kind: "slime" })).toBeGreaterThanOrEqual(Math.round(29 * 1.15));
+    expect(touchRoll(me, { id: 1, kind: "slime" })).toBeGreaterThanOrEqual(Math.round(29 * 1.08));
   });
 
   test("a mushroom hops: it moves only in the air, as far on average as gliding, and lands", () => {
