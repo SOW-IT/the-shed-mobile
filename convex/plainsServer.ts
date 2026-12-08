@@ -1,6 +1,7 @@
 import { httpAction } from "./_generated/server";
 import { internal } from "./_generated/api";
 import { env } from "./environment";
+import { combatOf } from "../shared/plainsCombat";
 import { SIGNATURE_HEADER, SIGNED_AT_HEADER, verifyBody } from "../shared/plainsSignature";
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
@@ -62,6 +63,7 @@ export const milestone = httpAction(async (ctx, req) => {
   const body = await signedBody(req);
   if (!body) return json({ error: "unsigned" }, 401);
   const { userId, map, visit, batch, exp, kills, died, fled, hp, party } = body;
+  const combat = body.combat === undefined ? undefined : combatOf(body.combat, Date.now());
   const spoils = spoilsOf(body.spoils);
   const gear = body.gear === undefined ? {} : spoilsOf(body.gear);
   const potions = body.potions === undefined ? {} : spoilsOf(body.potions);
@@ -74,6 +76,7 @@ export const milestone = httpAction(async (ctx, req) => {
       ...(Object.keys(potions).length > 0 ? { potions } : {}),
       ...(hp === undefined ? {} : { hp }),
       ...(party === undefined ? {} : { party }),
+      ...(combat === undefined ? {} : { combat }),
       died, fled: fled === true }));
 });
 

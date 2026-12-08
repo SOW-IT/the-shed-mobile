@@ -152,3 +152,25 @@ export const compareToWorn = (id: GearId, worn: Equipped): "up" | "down" | "same
   const diff = strength(id) - strength(worn[GEAR[id].slot]);
   return diff > 0 ? "up" : diff < 0 ? "down" : "same";
 };
+
+export const GEAR_DROP_CHANCE = 1 / 200;
+const GEAR_DROP_WINDOW = 3;
+
+const droppable = (id: GearId, job: Job | undefined) => {
+  const spec: GearSpec = GEAR[id];
+  if (spec.price === 0) return false;
+  return spec.slot !== "sword" || spec.job === job;
+};
+
+export const gearDropsAt = (monsterLevel: number, job: Job | undefined): GearId[] => {
+  const pool = GEAR_IDS.filter((id) => droppable(id, job));
+  const gap = (id: GearId) => Math.abs(GEAR[id].level - monsterLevel);
+  const nearest = Math.min(...pool.map(gap));
+  const reach = Math.max(GEAR_DROP_WINDOW, nearest);
+  return pool.filter((id) => gap(id) <= reach);
+};
+
+export const gearDropAt = (monsterLevel: number, job: Job | undefined, roll: number): GearId => {
+  const drops = gearDropsAt(monsterLevel, job);
+  return drops[Math.min(drops.length - 1, Math.floor(roll * drops.length))];
+};

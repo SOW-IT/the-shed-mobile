@@ -221,9 +221,11 @@ Portals join neighbouring maps, and each portal shows its map's
 **recommended level**. A portal takes you at any level (since 6 Dec): below
 the map's lowest recommended level it warns "Your level is too low for this
 area" and still takes you. Only the World map's teleport is locked below that
-level. Each map has its own row of trees along its side edges, with
-trunks you walk round, and a wooden **fence** along its top (since 7 Dec)
-that nobody, monster or person, gets past into the sky.
+level. Each map has its own trees, with trunks you and the monsters walk
+round, scattered through the middle of the map and kept well clear of every
+edge (since 8 Dec; they used to line the side edges, where monsters got
+stuck), and a wooden **fence** along its top (since 7 Dec) that nobody,
+monster or person, gets past into the sky.
 _Avoid_: level, stage, zone
 
 **Portal**:
@@ -269,6 +271,7 @@ Each monster has its own small chance of leaving one. It goes into the Bag
 of whoever did the most damage, and of each of their party members on the
 same copy of the map. Wilfred buys each spoil for 2 SOW coins:
 the Green, Blue and Red snail shells and the stump's Tree branch.
+Rarer than a spoil, a kill can also drop a piece of **Gear** (see Gear).
 _Avoid_: loot, drop (in copy)
 
 **Party**:
@@ -283,7 +286,13 @@ _Avoid_: group, team (in copy)
 **Gear**:
 The weapons and armour someone owns for the fields: a sword, a helmet and
 body armour. Bought from Wilfred Teh for SOW coins, kept in the Bag, never
-lost.
+lost. A monster kill also drops a piece 1 time in 200 (the Giant Snail instead
+drops a Steel helmet or Steel plate 1 time in 10): one of Wilfred's pieces within 3 levels of the monster's
+level (the nearest level when none is that close), with weapons only for the
+killer's class (a beginner's are the Bronze, Iron and Steel swords). It goes
+to whoever landed the killing hit, and to each of their party members on the
+same copy of the map, each a piece for their own class. It flies to the Bag
+with "Dropped: Steel helmet" across the top.
 _Avoid_: equipment, items (in copy)
 
 **Equip** / **Equipped**:
@@ -381,7 +390,14 @@ order you learned them until you choose otherwise in the **HUD editor**; on
 the web they're Q, E, R and F, and the key follows the slot. With a job,
 your class skills take the slots instead, in the order learned. A slot
 fades while its skill cools down and lights up when it's ready again;
-there's no countdown number.
+there's no countdown number. On a phone a tap skill casts when your finger
+lifts on the slot, and a hold skill charges while it's down and casts when it
+lifts; drag off the slot and it turns red, and letting go there cancels with
+no cooldown spent (keys on the web are unaffected). Sliding off the sword
+button stops swinging the same way. A skill's cooldown is the same clock
+time wherever you go: it carries into the next map, the Garden and a restart
+of the app, saved once as you leave a map (`combat.readyAt` on
+`plainsProfiles`).
 
 **HUD editor**:
 Opened from Edit HUD in a map's Settings: move the skill slots and the
@@ -394,7 +410,10 @@ A path chosen from Lv. 10: Mage (Sijin Yang, staff), Archer (Josh Kim, bow),
 Rogue (Wilfred Teh, dagger) or Warrior (Josh Quek, greatsword). Stored on
 `plainsProfiles` as optional `job`, `jobSkills` and `jobSince`, and resettable
 at Wilfred Teh for 200 SOW coins. Shown as a colour-coded initial badge next to
-names in the World and in the fields.
+names in the World and in the fields. Every hit from a job (basic attacks
+and every damaging class skill, each hit of a two-hit skill on its own roll)
+can be a critical hit for 1.5x damage: Mage and Warrior 5%, Archer 7%, Rogue
+15%. Beginners never crit.
 _Avoid_: class (in backend identifiers; "Class" is used in player-facing copy)
 
 **Class quest**:
@@ -418,7 +437,11 @@ dashing out of it dodges it. A hawk whose target falls or leaves mid-dive
 comes down where it is instead, and its mark hurts nobody. A monster making one isn't
 stunned or knocked back, and its body doesn't hurt on touch. The Giant Snail's
 stomp came first and works much the same, but with a 1.2 s wind-up, and its
-body still hurts on touch while it stomps.
+body still hurts on touch while it stomps. The wait before the next move is
+random each time, within a range set per monster (since 8 Dec, Daniel: moves
+come more often and less predictably), so you can't count the beat. The monkey
+keeps walking at you while it throws and between throws; it no longer stands
+off a few steps away.
 _Avoid_: attack, skill (those are yours)
 
 **Out of reach**:

@@ -36,6 +36,7 @@ import { FighterArt, sameFighterArt, type FighterArtProps } from "./FighterArt";
 import { artClock } from "./artClock";
 import { FlyingArrow } from "./FlyingArrow";
 import { MonsterArt, MovingMonsterArt } from "./MonsterArt";
+import { THROW_FOLLOW_MS } from "./monsterPose";
 import { TapBox } from "./TapBox";
 import { ATTACK_EDGE, ATTACK_SIZE, BAG_BOTTOM, BAG_GAP, BARS_CLEAR, barsHalfWidth, fitSpots, LABEL_HEIGHT, LABEL_WIDTH, labelSpot, NOTICE_GAP, noticeSpot, portalInView, POTION_RING_SIZE, SKILL_BOX_SIZE, SKILL_ICON_SIZE, SKILL_RING_SIZE, SKILL_RINGS, type ButtonRow, type HudScreen } from "./hudLayout";
 import { HudEditor } from "./HudEditor";
@@ -66,6 +67,7 @@ import { SKILL_ICONS } from "./skillIcons";
 import { COOLING_ICON_OPACITY, cooldownLeft } from "./skillReady";
 import { ReadyBorder, ReadyHalo, ReadyIcon, useReadyFlash } from "./ReadyFlash";
 import { touchOf, unturnedTouches } from "./touches";
+import { offButton, touchAsk, withOff } from "./skillQueue";
 
 const PORTAL_ART = require("../../../assets/images/plains/portal.png") as ImageSourcePropType;
 
@@ -179,6 +181,8 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
   const [questsOpen, setQuestsOpen] = useState<PlainsMap | null>(null);
   const [fighterOpen, setFighterOpen] = useState<string | null>(null);
   const [skillHeld, setSkillHeld] = useState<string | null>(null);
+  const [offKeys, setOffKeys] = useState<ReadonlySet<string>>(() => new Set());
+  const markOff = useCallback((key: string, off: boolean) => setOffKeys((was) => withOff(was, key, off)), []);
   const progress = useQuery(api.plains.mine, {});
   const game = usePlainsRoom(map, through, autoLockSetting === "on", from, instance);
   const party: PartyShown | null | undefined = useQuery(api.plainsParty.mine, {});
@@ -519,18 +523,27 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
           manager.activate();
           setAttack(true);
         })
+        .onTouchesMove((event) => {
+          const finger = event.allTouches[0];
+          if (!finger) return;
+          const off = offButton(finger, ATTACK_SIZE);
+          markOff(ATTACK_KEY, off);
+          setAttack(!off);
+        })
         .onTouchesUp((event, manager) => {
           if (event.numberOfTouches === 0) {
             setAttack(false);
+            markOff(ATTACK_KEY, false);
             manager.end();
           }
         })
         .onTouchesCancelled((_event, manager) => {
           setAttack(false);
+          markOff(ATTACK_KEY, false);
           manager.fail();
         })
         .simultaneousWithExternalGesture(stage),
-    [stage, setAttack]
+    [stage, setAttack, markOff]
   );
 
   const potionTap = useMemo(
@@ -554,31 +567,44 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
     () =>
       SKILL_RINGS.map((spot, slot) => {
         const skillHere = () => slotsRef.current[slot];
-        const up = () => {
+        const ask = (skill: CastSkill, phase: ReturnType<typeof touchAsk>) => {
+          if (phase === "press") pressSkill(skill);
+          else if (phase !== null) releaseSkill(skill, phase === "drop");
+        };
+        const up = (off: boolean) => {
           setSkillHeld((was) => (was === spot.key ? null : was));
+          markOff(spot.key, false);
           const skill = skillHere();
-          if (skill) releaseSkill(skill);
+          if (skill) ask(skill, touchAsk(skill, "up", off));
         };
         return Gesture.Manual()
           .runOnJS(true)
           .onTouchesDown((_event, manager) => {
             manager.activate();
             setSkillHeld(spot.key);
+            markOff(spot.key, false);
             const skill = skillHere();
-            if (skill) pressSkill(skill);
+            if (skill) ask(skill, touchAsk(skill, "down", false));
+          })
+          .onTouchesMove((event) => {
+            const finger = event.allTouches[0];
+            if (!finger) return;
+            const off = offButton(finger, SKILL_BOX_SIZE);
+            markOff(spot.key, off);
           })
           .onTouchesUp((event, manager) => {
             if (event.numberOfTouches > 0) return;
-            up();
+            const finger = event.changedTouches[0] ?? event.allTouches[0];
+            up(finger ? offButton(finger, SKILL_BOX_SIZE) : false);
             manager.end();
           })
           .onTouchesCancelled((_event, manager) => {
-            up();
+            up(true);
             manager.fail();
           })
           .simultaneousWithExternalGesture(stage);
       }),
-    [stage, pressSkill, releaseSkill]
+    [stage, pressSkill, releaseSkill, markOff]
   );
   /* eslint-enable react-hooks/refs */
 
@@ -666,6 +692,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
             gesture={skillGestures[slot]}
             box={[styles.skillBox, { right: spots.skills[slot].right - 2, bottom: spots.skills[slot].bottom - 2 }, editingHud ? styles.hiddenWhileEditing : null]}
             held={skillHeld === spot.key}
+            off={offKeys.has(spot.key)}
             still={stillFlash}
             onAccessibilityTap={() => {
               if (!skill) return;
@@ -682,18 +709,20 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
         );
       })}
       <GestureDetector gesture={attack}>
-        <View
-          style={[styles.attack, { right: spots.attack.right, bottom: spots.attack.bottom }, editingHud ? styles.hiddenWhileEditing : null]}
-          accessible
-          accessibilityRole="button"
-          accessibilityLabel="Attack"
-          onAccessibilityTap={() => {
-            setAttack(true);
-            setTimeout(() => setAttack(false), swingMs(myJob));
-          }}
-          testID="plains-attack"
-        >
-          <Ionicons name="flash" size={34} color={hud.card} />
+        <View style={[styles.attack, { right: spots.attack.right, bottom: spots.attack.bottom }, editingHud ? styles.hiddenWhileEditing : null]}>
+          <View
+            style={[styles.buttonFace, styles.attackFace, offKeys.has(ATTACK_KEY) ? styles.cancelling : null]}
+            accessible
+            accessibilityRole="button"
+            accessibilityLabel="Attack"
+            onAccessibilityTap={() => {
+              setAttack(true);
+              setTimeout(() => setAttack(false), swingMs(myJob));
+            }}
+            testID="plains-attack"
+          >
+            <Ionicons name="flash" size={34} color={hud.card} />
+          </View>
         </View>
       </GestureDetector>
 
@@ -922,11 +951,12 @@ type SkillRingProps = {
   gesture: ReturnType<typeof Gesture.Manual>;
   box: StyleProp<ViewStyle>;
   held: boolean;
+  off: boolean;
   still: boolean;
   onAccessibilityTap: () => void;
 };
 
-const SkillRing = ({ spotKey, skill, frames, gesture, box, held, still, onAccessibilityTap }: SkillRingProps) => {
+const SkillRing = ({ spotKey, skill, frames, gesture, box, held, off, still, onAccessibilityTap }: SkillRingProps) => {
   const state = useFrame(
     frames,
     (view) => ({ cooling: skill !== null && view !== null && skillLevel(view, skill) >= 1 && cooldownLeft(view.skills.readyAt[skill], view.now) > 0, rejoins: view?.skills.rejoins ?? 0 }),
@@ -935,30 +965,33 @@ const SkillRing = ({ spotKey, skill, frames, gesture, box, held, still, onAccess
   const { flash, fade } = useReadyFlash(state.cooling, state.rejoins, still);
   return (
     <GestureDetector gesture={gesture}>
-      <View
-        style={box}
-        accessible
-        accessibilityRole="button"
-        accessibilityLabel={skill ? `${castName(skill)}, ${state.cooling ? "cooling down" : "ready"}` : "Empty skill slot"}
-        accessibilityHint={skill && isChargeSkill(skill) ? "Activate to start charging, and again to let go" : undefined}
-        onAccessibilityTap={onAccessibilityTap}
-        testID={`plains-skill-${spotKey}`}
-      >
-        {skill ? <ReadyHalo flash={flash} still={still} /> : null}
-        <View style={[styles.skillRing, state.cooling ? styles.skillRingCooling : null, held ? styles.skillRingHeld : null]}>
-          {skill ? <SkillCooldown skill={skill} frames={frames} /> : null}
-          {skill ? (
-            <ReadyIcon flash={flash} fade={fade} still={still}>
-              <Ionicons name={SKILL_ICONS[skill]} size={SKILL_ICON_SIZE} color={hud.card} />
-            </ReadyIcon>
-          ) : null}
-          {skill ? <ReadyBorder flash={flash} still={still} /> : null}
-          {Platform.OS === "web" ? <Text style={[styles.skillKey, skill ? styles.skillKeyCorner : null]}>{spotKey.toUpperCase()}</Text> : null}
+      <View style={box}>
+        <View
+          style={styles.buttonFace}
+          accessible
+          accessibilityRole="button"
+          accessibilityLabel={skill ? `${castName(skill)}, ${state.cooling ? "cooling down" : "ready"}` : "Empty skill slot"}
+          accessibilityHint={skill && isChargeSkill(skill) ? "Activate to start charging, and again to let go" : undefined}
+          onAccessibilityTap={onAccessibilityTap}
+          testID={`plains-skill-${spotKey}`}
+        >
+          {skill ? <ReadyHalo flash={flash} still={still} /> : null}
+          <View style={[styles.skillRing, state.cooling ? styles.skillRingCooling : null, held ? styles.skillRingHeld : null, off ? styles.cancelling : null]}>
+            {skill ? <SkillCooldown skill={skill} frames={frames} /> : null}
+            {skill ? (
+              <ReadyIcon flash={flash} fade={fade} still={still}>
+                <Ionicons name={SKILL_ICONS[skill]} size={SKILL_ICON_SIZE} color={hud.card} />
+              </ReadyIcon>
+            ) : null}
+            {skill ? <ReadyBorder flash={flash} still={still} /> : null}
+            {Platform.OS === "web" ? <Text style={[styles.skillKey, skill ? styles.skillKeyCorner : null]}>{spotKey.toUpperCase()}</Text> : null}
+          </View>
         </View>
       </View>
     </GestureDetector>
   );
 };
+const ATTACK_KEY = "attack";
 const TRACKER_MS = 6000;
 
 type Stage = { width: number; height: number };
@@ -968,7 +1001,7 @@ const camFor = (stage: Stage, view: FieldView | null, bottomClear: number): Plai
 const BossBanner = ({ frames, top }: { frames: Frames<FieldView>; top: number }) => {
   const banner = useFrame(frames, (view) => {
     if (!view) return null;
-    const found = view.effects.find((e): e is Extract<Effect, { kind: "banner" }> => e.kind === "banner" && view.now - e.at >= 0 && view.now - e.at < BANNER_MS);
+    const found = view.effects.filter((e): e is Extract<Effect, { kind: "banner" }> => e.kind === "banner" && view.now - e.at >= 0 && view.now - e.at < BANNER_MS).at(-1);
     return found ? found.text : null;
   });
   if (!banner) return null;
@@ -1640,7 +1673,7 @@ const othersById = perFrame((view: FieldView) => new Map(view.others.map((f) => 
 const monsterIn = (view: FieldView | null, id: number) => (view ? (monstersById(view).get(id) ?? null) : null);
 
 const HIDDEN_PLACE = { x: 0, y: 0, zIndex: 0, opacity: 0 };
-const HIDDEN_MONSTER = { ...HIDDEN_PLACE, lift: 0, glide: 0, tilt: 0, ring: 1, high: 0, flap: 0 };
+const HIDDEN_MONSTER = { ...HIDDEN_PLACE, lift: 0, glide: 0, tilt: 0, ring: 1, high: 0, flap: 0, stomp: null as number | null, windup: null as number | null, flown: null as number | null };
 
 const monsterPlace = (cam: PlainsCamera, view: FieldView | null, id: number) => {
   const monster = monsterIn(view, id);
@@ -1651,15 +1684,19 @@ const monsterPlace = (cam: PlainsCamera, view: FieldView | null, id: number) => 
   const born = Math.max(0, Math.min(1, (tick - monster.bornAt) / SPAWN_MS));
   const stillWhenIdle = spec.gait === "hop" || spec.gait === "leap" || spec.gait === "bound" || spec.gait === "trot" || spec.gait === "wiggle";
   const aloft = spec.move?.kind === "dive" && hawkHeight(monster, tick) > 0;
-  const lift = aloft || (stillWhenIdle && !monster.moving) ? 0 : gaitLift(monster.kind, monster.id, stepped(view.shownAt, ART_STEP_MS));
-  const tilt = monster.moving ? gaitTilt(monster.kind, monster.id, stepped(view.shownAt, ART_STEP_MS)) : 0;
-  const glide = (spec.gait === "glide" || spec.gait === "slither") && monster.moving ? Math.abs(Math.sin(tick / (spec.gait === "slither" ? 90 : 140) + monster.id)) * 0.04 : 0;
+  const stomp = monster.stompAt !== undefined && monster.stompAt !== null ? Math.max(0, Math.min(1, (view.now - monster.stompAt) / STOMP_WINDUP_MS)) : null;
+  const progress = monster.move && spec.move ? moveProgress(monster.move, spec.move.windupMs, spec.move.flightMs, view.now) : null;
+  const windup = progress ? progress.wound : null;
+  const flown = progress && spec.move ? (spec.move.kind === "throw" && progress.flown * spec.move.flightMs >= THROW_FOLLOW_MS ? 1 : progress.flown) : null;
+  const posing = stomp !== null || (windup !== null && (windup < 1 || (flown !== null && flown < 1)));
+  const lift = aloft || posing || (stillWhenIdle && !monster.moving) ? 0 : gaitLift(monster.kind, monster.id, stepped(view.shownAt, ART_STEP_MS));
+  const tilt = !posing && monster.moving ? gaitTilt(monster.kind, monster.id, stepped(view.shownAt, ART_STEP_MS)) : 0;
+  const glide = !posing && (spec.gait === "glide" || spec.gait === "slither") && monster.moving ? Math.abs(Math.sin(tick / (spec.gait === "slither" ? 90 : 140) + monster.id)) * 0.04 : 0;
   const ring = view.me.lockedOn === monster.id ? 1 + Math.sin(tick / 160) * 0.04 : 1;
-  const windup = monster.move && spec.move ? moveProgress(monster.move, spec.move.windupMs, spec.move.flightMs, tick).wound : null;
   const hover = aloft && monster.move && windup !== null && windup < 1 ? 0.12 * Math.sin(tick / 110) : 0;
   const high = hawkHeight(monster, tick) + hover;
   const flap = aloft ? tick / 45 : 0;
-  return { x: foot.x, y: foot.y, zIndex: depthOf(monster.z), opacity: born * (1 - STALLED_FADE * view.dim), lift, glide, tilt, ring, high, flap };
+  return { x: foot.x, y: foot.y, zIndex: depthOf(monster.z), opacity: born * (1 - STALLED_FADE * view.dim), lift, glide, tilt, ring, high, flap, stomp, windup, flown };
 };
 
 const monsterLook = (k: number, view: FieldView | null, id: number) => {
@@ -1668,11 +1705,13 @@ const monsterLook = (k: number, view: FieldView | null, id: number) => {
   const spec = MONSTERS[monster.kind];
   const tick = stepped(view.now, ART_STEP_MS);
   const stomp = monster.stompAt !== undefined && monster.stompAt !== null ? Math.max(0, Math.min(1, (tick - monster.stompAt) / STOMP_WINDUP_MS)) : null;
-  const windup = monster.move && spec.move ? moveProgress(monster.move, spec.move.windupMs, spec.move.flightMs, tick).wound : null;
+  const progress = monster.move && spec.move ? moveProgress(monster.move, spec.move.windupMs, spec.move.flightMs, tick) : null;
+  const throwing = monster.move?.kind === "throw" && spec.move !== undefined && progress !== null && (progress.wound < 1 || progress.flown * spec.move.flightMs < THROW_FOLLOW_MS);
+  const right = !facesCamera(monster.kind) && (throwing && monster.move ? monster.move.to.x > monster.move.from.x : Math.sin(monster.heading) > 0);
   const flying = spec.move?.kind === "dive" && hawkHeight(monster, tick) > 0;
   const charging = monster.move !== null && monster.move !== undefined && monster.move.kind === "charge" && spec.move !== undefined && tick < monster.move.at + spec.move.windupMs + spec.move.flightMs;
   const dust = charging && monster.move ? (tick - monster.move.at) % STOMP_DUST_MS : null;
-  return { k, kind: monster.kind, right: !facesCamera(monster.kind) && Math.sin(monster.heading) > 0, hit: view.now - monster.hitAt < 160, hp: monster.hp, stomp, windup, flying, dust, locked: view.me.lockedOn === monster.id };
+  return { k, kind: monster.kind, right, hit: view.now - monster.hitAt < 160, hp: monster.hp, stomp, flying, dust, locked: view.me.lockedOn === monster.id };
 };
 
 const sameLook = <T extends object>(a: T | null, b: T | null) => (a === null || b === null ? a === b : sameEntries(a, b));
@@ -2077,6 +2116,9 @@ const styles = StyleSheet.create({
   skillRing: { width: SKILL_RING_SIZE, height: SKILL_RING_SIZE, borderRadius: SKILL_RING_SIZE / 2, borderWidth: 1.5, borderColor: colours.ring, backgroundColor: colours.well, alignItems: "center", justifyContent: "center" },
   skillRingCooling: { borderColor: colours.well },
   skillRingHeld: { borderColor: hud.accent, borderWidth: 2.5 },
+  buttonFace: { position: "absolute", left: 0, right: 0, top: 0, bottom: 0, alignItems: "center", justifyContent: "center" },
+  attackFace: { borderRadius: ATTACK_SIZE / 2 },
+  cancelling: { backgroundColor: colours.cancelFill, borderColor: colours.cancelRim, borderWidth: 2.5 },
   skillKey: { color: hud.card, fontSize: 15, fontWeight: "800", opacity: 0.85 },
   tracker: { position: "absolute", gap: 6, padding: 10, borderRadius: 14, backgroundColor: colours.glass, borderWidth: 1.5, borderColor: colours.ring, minWidth: 160 },
   trackerRow: { gap: 2 },

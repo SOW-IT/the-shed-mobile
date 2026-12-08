@@ -12,6 +12,9 @@ import { FRAME_GAP_MS, FRAME_TRIES, frameJudge, seedInstant } from "./lib/stable
 import { clearTestAttachments } from "./lib/simAttachments.mjs";
 import { DRIVER_BUNDLE_ID, formatBytes, maestroOpts, maestroTestFlags } from "./lib/maestroDriver.mjs";
 import { maestroDrivers, strayMaestro } from "./lib/strayMaestro.mjs";
+import { collectShots, findShot, SHOTS_FOLDER } from "./lib/maestroShots.mjs";
+import { findJavaHome } from "./lib/javaHome.mjs";
+import { DEFAULT_DEVICE, pickSimulator } from "./lib/simulatorPick.mjs";
 import { relaunchFlow, relaunchTracker } from "./lib/iosRelaunch.mjs";
 import { acquire, currentHolder, ownRecord, release, tryAcquire } from "./lib/verifyLock.mjs";
 import { blocking, CHECK_LIMIT_SECONDS, describeChecks, parseQuarantine, runChecks, warmUpFor } from "./lib/verifyChecks.mjs";
@@ -73,7 +76,8 @@ any run on main.
                        Verify web uses it when its screens stand in for the sweep's on a PR
                        (scripts/lib/verifyCi.mjs)
   --web / --ios        run a platform the plan left out
-  --device <name>      simulator name (default "iPhone 17 Pro", or VERIFY_DEVICE)
+  --device <name>      simulator name (or VERIFY_DEVICE; default "${DEFAULT_DEVICE}" when booted,
+                       else an iPhone simulator already booted, else "${DEFAULT_DEVICE}")
   --app <path.app>     install this dev-client build first
   --publish            push the screenshots to the verification-artifacts branch and print PR markdown
   --publish-only       publish the last run's screenshots without running anything
@@ -132,7 +136,7 @@ const parseArgs = (argv) => {
     before: choice(flags, "before"),
     web: choice(flags, "web"),
     ios: choice(flags, "ios"),
-    device: values.device ?? process.env.VERIFY_DEVICE ?? "iPhone 17 Pro",
+    device: values.device ?? process.env.VERIFY_DEVICE ?? null,
     app: values.app ?? null,
     publish: flags.has("publish"),
     publishOnly: flags.has("publish-only"),
@@ -170,11 +174,9 @@ const PLAINS_SECRET = "verify-only-plains-secret";
 const SEED_NOW = seedInstant(Date.now());
 const INSTANCE = { name: "theshed-verify", secret: "0".repeat(64) };
 
-const JAVA_HOME = "/opt/homebrew/opt/openjdk";
 const ENV = {
   ...process.env,
-  JAVA_HOME,
-  PATH: `${JAVA_HOME}/bin:${homedir()}/.maestro/bin:${process.env.PATH}`,
+  PATH: `${homedir()}/.maestro/bin:${process.env.PATH}`,
   MAESTRO_CLI_NO_ANALYTICS: "1",
   MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED: "true",
   MAESTRO_DRIVER_STARTUP_TIMEOUT: "180000",
@@ -613,12 +615,20 @@ const runWeb = async (label, tree, work, routes, roles, out, checks = [], repeat
   }
 };
 
-const simulator = (name) => {
+const simulator = (requested) => {
   const { devices } = JSON.parse(sh("xcrun", ["simctl", "list", "devices", "available", "-j"]));
-  const all = Object.values(devices).flat();
-  const device = all.find((d) => d.name === name);
-  if (!device) throw new Error(`no simulator named "${name}"`);
+  const device = pickSimulator(Object.values(devices).flat(), requested);
+  log(`simulator: ${device.name} (${device.udid}), ${device.why}`);
   return device.udid;
+};
+
+let javaHome = null;
+const maestroJava = () => {
+  if (!javaHome) {
+    javaHome = findJavaHome();
+    log(`Java for Maestro: ${javaHome.home} (${javaHome.from})`);
+  }
+  return { JAVA_HOME: javaHome.home, PATH: `${javaHome.home}/bin:${ENV.PATH}` };
 };
 
 // Same state every run: the app's data container is emptied and the dev menu
@@ -680,7 +690,7 @@ const SETTLE_SCRIPT = `const answer = json(http.post(FRAMES_URL + "?name=" + enc
 output.settled = answer.settled;
 `;
 
-const iosFlow = (routes, smoke, out, adminEmail) => {
+const iosFlow = (routes, smoke, adminEmail) => {
   const link = (path) => `${APP_SCHEME}://${path.replace(/^\//, "")}`;
   const visit = (prefix, { template, route }, signedIn = false) => [
     `- openLink: "${link(route)}"`,
@@ -692,7 +702,7 @@ const iosFlow = (routes, smoke, out, adminEmail) => {
     "      true: ${!output.settled}",
     `    times: ${FRAME_TRIES}`,
     "    commands:",
-    `      - takeScreenshot: "${join(out, `${prefix}-${routeSlug(template)}.frame`)}"`,
+    `      - takeScreenshot: "${SHOTS_FOLDER}/${prefix}-${routeSlug(template)}.frame"`,
     "      - runScript:",
     "          file: settle.js",
     "          env:",
@@ -733,14 +743,14 @@ const iosFlow = (routes, smoke, out, adminEmail) => {
 
 // Answers the flow's "has it settled?" after each frame. The settled frame
 // becomes the screenshot.
-const startFrameServer = async (out) => {
+const startFrameServer = async (out, shotsRoot) => {
   const { judge, moving } = frameJudge();
   const server = createServer((req, res) => {
     const name = new URL(req.url, "http://localhost").searchParams.get("name") ?? "";
-    const frame = join(out, `${name}.frame.png`);
     let answer;
     try {
-      if (!/^[\w-]+$/.test(name) || !existsSync(frame)) throw new Error(`no frame named "${name}"`);
+      const frame = /^[\w-]+$/.test(name) ? findShot(shotsRoot, `${name}.frame.png`) : null;
+      if (!frame) throw new Error(`no frame named "${name}"`);
       answer = judge(name, readFileSync(frame));
       if (answer.settled) renameSync(frame, join(out, `${name}.png`));
     } catch (error) {
@@ -853,7 +863,7 @@ const runIos = async (label, tree, work, routes, smoke, out, udid, checks = [], 
   const maestroTmp = join(work, "maestro-tmp");
   mkdirSync(maestroTmp, { recursive: true });
   maestroTmps.add(maestroTmp);
-  const maestroEnv = { ...ENV, MAESTRO_OPTS: maestroOpts(ENV.MAESTRO_OPTS, maestroTmp) };
+  const maestroEnv = { ...ENV, ...maestroJava(), MAESTRO_OPTS: maestroOpts(ENV.MAESTRO_OPTS, maestroTmp) };
   const metroLog = join(work, "logs/metro.log");
   let frames;
   start("metro", "npx", ["expo", "start", "--dev-client", "--port", String(PORTS.metro), ...CLEAR_METRO], {
@@ -868,12 +878,13 @@ const runIos = async (label, tree, work, routes, smoke, out, udid, checks = [], 
     mkdirSync(out, { recursive: true });
     const seed = JSON.parse(readFileSync(join(work, "convex/sweep-seed.json"), "utf8"));
     const flowFile = join(work, "ios-flow.yaml");
-    writeFileSync(flowFile, iosFlow(routes, smoke, out, seed.people.admin));
+    writeFileSync(flowFile, iosFlow(routes, smoke, seed.people.admin));
     writeFileSync(join(work, "settle.js"), SETTLE_SCRIPT);
-    frames = await startFrameServer(out);
+    const routeOutput = join(work, "maestro", "routes");
+    frames = await startFrameServer(out, routeOutput);
     await stopStrayMaestro(udid);
     sh("xcrun", ["simctl", "status_bar", udid, "override", ...STATUS_BAR]);
-    const result = await runMaestro(["--device", udid, "test", ...maestroTestFlags(PORTS.maestroDriver), flowFile, "--test-output-dir", join(work, "maestro"), "-e", `FRAMES_URL=${frames.url}`], {
+    const result = await runMaestro(["--device", udid, "test", ...maestroTestFlags(PORTS.maestroDriver), flowFile, "--test-output-dir", routeOutput, "-e", `FRAMES_URL=${frames.url}`], {
       cwd: work, env: maestroEnv, timeout: routeFlowLimitMs(routes.length),
     });
     writeFileSync(join(work, "logs/maestro.log"), `${result.stdout}\n${result.stderr}`);
@@ -936,9 +947,12 @@ const runIos = async (label, tree, work, routes, smoke, out, udid, checks = [], 
           relaunch.failed(name);
           return `the upright reset before it failed${reset.timedOut ? " (timed out)" : ""}, so it didn't run; see ${relative(ROOT, resetLog)}`;
         }
-        const check = await runMaestro(["--device", udid, "test", ...maestroTestFlags(PORTS.maestroDriver), file, "--test-output-dir", join(work, "maestro"), ...seedVariables(seed), "-e", `OUT=${join(out, "checks")}`], {
+        const checkOutput = join(work, "maestro", `check-${name}${attempt > 1 ? `-${attempt}` : ""}`);
+        rmSync(checkOutput, { recursive: true, force: true });
+        const check = await runMaestro(["--device", udid, "test", ...maestroTestFlags(PORTS.maestroDriver), file, "--test-output-dir", checkOutput, ...seedVariables(seed), "-e", `OUT=${SHOTS_FOLDER}`], {
           cwd: work, env: maestroEnv, timeout: CHECK_LIMIT_SECONDS * 1000,
         });
+        collectShots(checkOutput, join(out, "checks"));
         const logFile = join(work, `logs/check-${name}-ios${attempt > 1 ? `-${attempt}` : ""}.log`);
         writeFileSync(logFile, `${check.stdout}\n${check.stderr}`);
         if (check.status === 0) return null;
@@ -1134,6 +1148,7 @@ const main = async () => {
       mkdirSync(EXPO_TMP, { recursive: true });
       if (args.web) await step("Playwright Chromium", () => void sh("npx", ["playwright", "install", "chromium"]));
       const udid = args.ios ? simulator(args.device) : null;
+      if (args.ios) maestroJava();
       const allRoles = ["out", "leader", "staff", "admin"];
       const roles = plan.tier === "full" ? allRoles : ["out", "admin"];
       // --all-roles: the after pass is also the PR's sweep, which opens every role.
