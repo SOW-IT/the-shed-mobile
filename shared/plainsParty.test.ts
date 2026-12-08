@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import { acceptClaim, addFighter, advance, expToNext, HIT_AT_MS, matesIn, MONSTERS, newField, newFighter, NOTHING_PENDING, pendingAfter, PLAINS, setParty, STEP_MS, type Claim, type Field, type FieldEvent, type Monster } from "./plains";
 import { PARTY_ASK_MS, PARTY_MIN_APP_VERSION, partyExp, rosterWith, rosterWithout, type PartyRoster, type PartyView } from "./plainsParty";
 import { CLASS_MIN_APP_VERSION } from "./plainsJobs";
+import { gearDropsAt, type GearId } from "./plainsGear";
 import { BROADCAST_EVERY, PlainsRoom, type Joined, type PartyAnswer, type PartyAsked, type ServerMessage } from "./plainsRoom";
 import { randomLook } from "./world";
 import { mergeDelta, PROFILE_KEYS, type KnownFields } from "./plainsDelta";
@@ -132,14 +133,22 @@ describe("kills in a party", () => {
     expect(ofKind(events, "level")).toEqual([{ kind: "level", fighter: "b", level: 2 }]);
   });
 
-  test("a gear drop goes to every member on the map too", () => {
+  test("a gear drop goes to every member on the map too, each a piece for their own class", () => {
     const field = fieldWith(["a", "b"]);
+    field.fighters.b.job = "archer";
     setParty(field, "a", party(["a", "b"]));
     setParty(field, "b", party(["a", "b"]));
     onlySnail(field);
-    let drops: Extract<FieldEvent, { kind: "gear" }>[] = [];
-    for (let seed = 1; seed < 40_000 && drops.length === 0; seed++) drops = ofKind(killBy(field, seed), "gear");
-    expect(drops.map((d) => [d.to, d.item])).toEqual([["a", "bronze-sword"], ["b", "bronze-sword"]]);
+    const seen: Record<string, Set<string>> = { a: new Set(), b: new Set() };
+    for (let seed = 1; seed < 40_000; seed++) {
+      const drops = ofKind(killBy(field, seed), "gear");
+      if (drops.length === 0) continue;
+      expect(drops.map((d) => d.to)).toEqual(["a", "b"]);
+      for (const drop of drops) seen[drop.to].add(drop.item);
+    }
+    expect([...seen.a].every((id) => gearDropsAt(MONSTERS["green-snail"].level, undefined).includes(id as GearId))).toBe(true);
+    expect([...seen.b].every((id) => gearDropsAt(MONSTERS["green-snail"].level, "archer").includes(id as GearId))).toBe(true);
+    expect(seen.a.size).toBeGreaterThan(1);
   });
 
   test("without a party nothing changes: the killer takes it all", () => {
