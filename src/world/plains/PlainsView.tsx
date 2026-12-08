@@ -1906,7 +1906,9 @@ const monsterLook = (k: number, view: FieldView | null, id: number) => {
   const pinnedFor = monster.pinnedUntil !== undefined && tick < monster.pinnedUntil ? { left: monster.pinnedUntil - tick, age: Math.max(0, tick - (monster.pinnedAt ?? monster.hitAt)) } : null;
   // A Stunning Charge's stun: how long it has left, stepped as the art is.
   const dazeLeft = monster.dazedUntil !== undefined && tick < monster.dazedUntil ? monster.dazedUntil - tick : null;
-  return { k, kind: monster.kind, right, hit: view.now - monster.hitAt < 160, hp: monster.hp, stomp, flying, dust, pinLeft: pinnedFor?.left ?? null, pinAge: pinnedFor?.age ?? null, dazeLeft, dazeAt: dazeLeft === null ? 0 : tick, locked: view.me.lockedOn === monster.id };
+  // Over its head: a hawk in the air is its flight's height up, and drawn wider (CodeRabbit on #867).
+  const dazeHigh = dazeLeft === null ? 0 : dazeHeight(monster.kind, flying) + (flying ? hawkHeight(monster, tick) : 0);
+  return { k, kind: monster.kind, right, hit: view.now - monster.hitAt < 160, hp: monster.hp, stomp, flying, dust, pinLeft: pinnedFor?.left ?? null, pinAge: pinnedFor?.age ?? null, dazeLeft, dazeAt: dazeLeft === null ? 0 : tick, dazeHigh, locked: view.me.lockedOn === monster.id };
 };
 
 const sameLook = <T extends object>(a: T | null, b: T | null) => (a === null || b === null ? a === b : sameEntries(a, b));
@@ -1924,13 +1926,13 @@ const FieldMonster = ({ frames, flat, id }: { frames: Frames<FieldView>; flat: P
   const art = useFrame(frames, (view) => monsterLook(flat.k, view, id), sameLook);
   const style = useAnimatedStyle(() => placed(place));
   if (!art) return null;
-  const { dust, pinLeft, pinAge, dazeLeft, dazeAt, ...still } = art;
+  const { dust, pinLeft, pinAge, dazeLeft, dazeAt, dazeHigh, ...still } = art;
   return (
     <Reanimated.View pointerEvents="none" style={[styles.origin, style]} testID={art.locked ? "plains-monster-locked" : "plains-monster"}>
       <MovingMonsterArt {...still} motion={place} />
       {dust !== null ? <StompDust cam={flat} at={FOOT} age={dust} front /> : null}
       {pinLeft !== null && pinAge !== null ? <PinMark cam={flat} at={FOOT} left={pinLeft} age={pinAge} /> : null}
-      {dazeLeft !== null ? <DazedStars cam={flat} at={FOOT} left={dazeLeft} now={dazeAt} height={dazeHeight(art.kind)} /> : null}
+      {dazeLeft !== null ? <DazedStars cam={flat} at={FOOT} left={dazeLeft} now={dazeAt} height={dazeHigh} /> : null}
     </Reanimated.View>
   );
 };
@@ -1984,7 +1986,7 @@ const FieldFighterArt = ({ frames, flat, id, look }: { frames: Frames<FieldView>
 const OPEN_SHOT_RISE = 0.76;
 
 /** Where a stunned monster's stars circle: just over its head. */
-const dazeHeight = (kind: keyof typeof ART) => ART[kind].width * ART[kind].aspect + 0.15;
+const dazeHeight = (kind: keyof typeof ART, flying: boolean) => (flying && ART[kind].flying !== undefined ? (ART[kind].flyingWidth ?? ART[kind].width) : ART[kind].width) * ART[kind].aspect + 0.15;
 
 const shotRise = (view: FieldView, monster: number | undefined, k: number) => {
   const kind = monster === undefined ? undefined : (view.monsters.find((m) => m.id === monster)?.kind ?? view.effects.find((e): e is Extract<Effect, { kind: "corpse" }> => e.kind === "corpse" && e.of === monster)?.monster);

@@ -360,6 +360,46 @@ describe("Trample in a map", () => {
   });
 });
 
+describe("Trample's run (CodeRabbit on #867)", () => {
+  test("each monster is hit as the Warrior reaches it, not when the run starts", () => {
+    const field = warrior(taking("trample"));
+    const [near, far] = monsters(field, [{ x: 0, z: 0.5 }, { x: 0, z: 3.5 }]);
+    press(field, "trample");
+    const start = run(field, STEP_MS);
+    expect(ofKind(start, "hit").map((hit) => hit.monster)).toEqual([near.id]);
+    expect(far.hp).toBe(5000);
+    const rest = run(field, 600);
+    expect(ofKind(rest, "hit").map((hit) => hit.monster)).toEqual([far.id]);
+  });
+
+  test("two reached in the same step are hit nearest first", () => {
+    const field = warrior(taking("trample"));
+    const [further, nearer] = monsters(field, [{ x: 0.3, z: 0.7 }, { x: -0.2, z: 0.2 }]);
+    press(field, "trample");
+    expect(ofKind(run(field, STEP_MS), "hit").map((hit) => hit.monster)).toEqual([nearer.id, further.id]);
+  });
+
+  test("one that steps into the way ahead during the run is hit too, once", () => {
+    const field = warrior(taking("trample"));
+    const [late] = monsters(field, [{ x: 3, z: 3 }]);
+    press(field, "trample");
+    run(field, STEP_MS);
+    Object.assign(late, { x: 0.2, z: 3 });
+    const hits = ofKind(run(field, 600), "hit");
+    expect(hits.map((hit) => hit.monster)).toEqual([late.id]);
+  });
+
+  test("the way is 1 unit wide all along, its end too: no more, measured to the way itself", () => {
+    const field = warrior(taking("trample"));
+    // The run is from (0, 0) to (0, 4).
+    const [wide, inside] = monsters(field, [{ x: 1, z: 4.8 }, { x: 0.6, z: 4.6 }]);
+    press(field, "trample");
+    const hits = ofKind([...run(field, STEP_MS), ...run(field, 600)], "hit");
+    expect(hits.map((hit) => hit.monster)).toEqual([inside.id]);
+    expect(wide.hp).toBe(5000);
+  });
+});
+
 describe("Fortress in a map", () => {
   test("the guard cuts every bump by 45%, and nothing knocks the Warrior back while it lasts", () => {
     const field = warrior(taking("fortress"));
@@ -437,5 +477,21 @@ describe("War Cry in a map", () => {
     expect(slime.chasing).toBe("me");
     run(field, 7200);
     expect(slime.taunt).toBeUndefined();
+  });
+
+  test("a monster held by the cry chases the Warrior however far they run, until the cry is over (CodeRabbit on #867)", () => {
+    const field = warrior(taking("warcry", 10));
+    const [slime] = monsters(field, [{ x: 1, z: 1 }], "slime", { chasing: null, restUntil: 0 });
+    press(field, "warcry");
+    run(field, STEP_MS);
+    expect(slime.chasing).toBe("me");
+    // Far past the chase's give-up distance, and longer than its give-up time.
+    const me = field.fighters.me;
+    for (let ms = 0; ms < 7000; ms += 500) {
+      Object.assign(me, { x: slime.x + 12, z: slime.z, push: null });
+      run(field, 500);
+    }
+    expect(slime.chasing).toBe("me");
+    expect(slime.farSince).toBeNull();
   });
 });

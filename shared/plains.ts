@@ -881,6 +881,11 @@ export type Fighter = {
   primed?: { until: number; bonus: number } | null;
   /** When the last Pierce lunge began, kept past the cast so a late touch report can tell the lunge was shielded. */
   lungedAt: number | null;
+  /**
+   * The last Trample: its way, and the monsters it has hit so far. Each is hit as the Warrior reaches it, and bumps
+   * reported for its run don't count, even after its cast is over (CodeRabbit on #867).
+   */
+  trample?: Trample | null;
   asks: CastAsk[];
   party?: PartyView | null;
   ult: number;
@@ -2250,7 +2255,8 @@ const beginJobCast = (field: Field, f: Fighter, ask: CastAsk, skill: JobSkillId,
   if (skill === "trample") {
     cast.moveMs = motion.moveMs;
     events.push(castEvent(f, cast, from, { ...to, target: null }));
-    trampleThrough(field, f, cast, from, pushEnd(from, motion.push, field.map), seen, events);
+    f.trample = { at, moveMs: motion.moveMs, from, to: pushEnd(from, motion.push, field.map), heading, level, hit: [], done: false };
+    trampleThrough(field, f, events);
     return true;
   }
   if (skill === "daggervolley") cast.spot = { ...from };
@@ -2392,30 +2398,43 @@ const daze = (field: Field, m: Monster, ms: number) => {
 /** How far either side of its way Trample hits a monster. */
 const TRAMPLE_WIDTH = 1;
 
+type Trample = { at: number; moveMs: number; from: Spot; to: Spot; heading: number; level: number; hit: number[]; done: boolean };
+
 /**
- * Trample: every monster within `TRAMPLE_WIDTH` of the way from `from` to `to` is hit once, as the Warrior reaches it,
- * and knocked aside off the way.
+ * Trample, each tick of its run: every monster within `TRAMPLE_WIDTH` of the way run so far (measured to the way
+ * itself, not past its ends) and not hit yet is hit once, as the Warrior reaches it, and knocked aside off the way.
+ * One that steps into the way behind the Warrior is passed by.
  */
-const trampleThrough = (field: Field, f: Fighter, cast: Cast, from: Spot, to: Spot, seen: ReturnType<typeof seenBy>, events: FieldEvent[]) => {
-  const length = Math.hypot(to.x - from.x, to.z - from.z);
+const trampleThrough = (field: Field, f: Fighter, events: FieldEvent[]) => {
+  const run = f.trample;
+  if (!run || run.done) return;
+  const share = run.moveMs > 0 ? Math.max(0, Math.min(1, (field.now - run.at + f.lead) / run.moveMs)) : 1;
+  const reached = { x: run.from.x + (run.to.x - run.from.x) * share, z: run.from.z + (run.to.z - run.from.z) * share };
   const knock = jobSkillRow("trample").knockback ?? HIT_KNOCKBACK;
-  const ahead = facing(cast.heading);
+  const ahead = facing(run.heading);
   const struck: Monster[] = [];
-  for (const hit of lineTargets(field.now, from, cast.heading, seen, length + TRAMPLE_WIDTH, TRAMPLE_WIDTH)) {
-    if (!field.monsters.includes(hit.real)) continue;
-    const along = nearestOn(hit, from, to, true);
-    const reached = length > 1e-6 ? (Math.hypot(along.x - from.x, along.z - from.z) / length) * (cast.moveMs ?? 0) : 0;
+  const due = seenBy(field, f)
+    .flatMap((hit) => {
+      if (spawning(field, hit) || run.hit.includes(hit.real.id) || !field.monsters.includes(hit.real)) return [];
+      const along = (hit.x - run.from.x) * ahead.x + (hit.z - run.from.z) * ahead.z;
+      const near = nearestOn(hit, run.from, reached, true);
+      return along >= 0 && Math.hypot(hit.x - near.x, hit.z - near.z) <= TRAMPLE_WIDTH ? [{ hit, along }] : [];
+    })
+    .sort((a, b) => a.along - b.along);
+  for (const { hit } of due) {
     // Thrown aside, off the way, never on ahead where the Warrior stops: one in the middle of it goes to a side by its id.
-    const side = (hit.x - from.x) * ahead.z - (hit.z - from.z) * ahead.x;
+    const side = (hit.x - run.from.x) * ahead.z - (hit.z - run.from.z) * ahead.x;
     const sign = Math.abs(side) > 0.05 ? Math.sign(side) : hit.real.id % 2 === 0 ? 1 : -1;
     const pushedFrom = { x: hit.x - ahead.z * sign, z: hit.z + ahead.x * sign };
-    const { damage, crit } = weaponHit(f, hit.real, "trample:0", jobDamageShare("trample", cast.level), field.now);
+    const { damage, crit } = weaponHit(f, hit.real, "trample:0", jobDamageShare("trample", run.level), field.now);
+    run.hit.push(hit.real.id);
     struck.push(hit.real);
-    strike(field, f, hit.real, damage, knockFor(pushedFrom, hit, cast.heading, knock, reached), events, "trample", crit);
+    strike(field, f, hit.real, damage, knockFor(pushedFrom, hit, run.heading, knock, 0), events, "trample", crit);
     const landed = events.findLast((event) => event.kind === "hit" && event.monster === hit.real.id);
     if (landed?.kind === "hit") landed.pushedFrom = pushedFrom;
   }
-  followHits(field, f, struck);
+  if (share >= 1) run.done = true;
+  if (struck.length > 0) followHits(field, f, struck);
 };
 
 /** Crushing Blow: one great blow on your locked monster if it's in front of you and in reach, else the closest that is. */
@@ -2623,6 +2642,7 @@ const casting = (field: Field, f: Fighter, events: FieldEvent[]) => {
       landJobHit(field, f, cast, isLungeStab(cast.skill) ? total - cast.hitsAt.length : total - cast.hitsAt.length - 1, events);
     }
   }
+  trampleThrough(field, f, events);
   rain(field, f, events);
   shelter(field, f, events);
   if (f.cast && field.now >= f.cast.at + castLasts(f.cast.skill)) {
@@ -2896,9 +2916,11 @@ const hurt = (field: Field, f: Fighter, m: Monster, events: FieldEvent[]) => {
  * take any damage if your player collides with a mob during that Pierce"). Only contact damage is skipped, and only
  * for the lunge: the charge can be held as long as you like, so it would make you untouchable.
  */
-const piercing = (field: Field, f: Fighter) => f.cast !== null && (((f.cast.skill === "pierce" || isLungeStab(f.cast.skill)) && field.now < f.cast.at + castLasts("pierce")) || trampling(f.cast, field.now));
+const piercing = (field: Field, f: Fighter) => f.cast !== null && (((f.cast.skill === "pierce" || isLungeStab(f.cast.skill)) && field.now < f.cast.at + castLasts("pierce")) || tramplingAt(f, field.now));
 /** Running through a pack with Trample, bumping the monsters it passes doesn't hurt you. */
 export const trampling = (cast: Pick<Cast, "skill" | "at" | "moveMs"> | null, now: number) => cast !== null && cast.skill === "trample" && now < cast.at + (cast.moveMs ?? 0);
+/** Whether `at` falls in the Warrior's last Trample run, kept on the fighter so a late report still finds it. */
+const tramplingAt = (f: Pick<Fighter, "trample">, at: number) => f.trample != null && at >= f.trample.at && at < f.trample.at + f.trample.moveMs;
 const lungingAt = (f: Fighter, at: number) => f.lungedAt !== null && at >= f.lungedAt && at < f.lungedAt + PIERCE_MS;
 
 const touchedLately = (field: Field, f: Fighter, m: Monster) => {
@@ -2909,7 +2931,7 @@ const touchedLately = (field: Field, f: Fighter, m: Monster) => {
     const seen = monsterAt(field, m, at);
     const when = Math.min(field.now, at + f.rewind);
     // A late report of a bump during Pierce's lunge, or Trample's run, doesn't count either (Greptile on #771).
-    if (lungingAt(f, when) || isSafe(f, when) || trampling(f.cast, when)) return false;
+    if (lungingAt(f, when) || isSafe(f, when) || tramplingAt(f, when)) return false;
     const me = fighterAt(field, f, when);
     return Math.hypot(me.x - seen.x, me.z - seen.z) < TOUCH_RANGE + TOUCH_SLACK;
   });
@@ -3051,6 +3073,9 @@ export const HAWK_HIGH = 2.2;
 export const ORBIT_RADIUS = 2.4;
 const ORBIT_LEAD = 0.8;
 
+/** A War Cry still holds this monster on its Warrior: it doesn't give up the chase however far they get. */
+const tauntHolds = (field: Field, m: Monster) => m.taunt !== undefined && field.now < m.taunt.until && field.fighters[m.taunt.fighter]?.dead === false && m.chasing === m.taunt.fighter;
+
 export const hawkHeight = (m: Pick<Monster, "kind" | "aloftSince" | "move">, now: number) => {
   const spec = MONSTERS[m.kind].move;
   if (spec?.kind !== "dive") return 0;
@@ -3092,7 +3117,7 @@ const flies = (field: Field, m: Monster, spec: MoveSpec, target: Fighter | undef
     return true;
   }
   const distance = Math.hypot(target.x - m.x, target.z - m.z);
-  if (distance > GIVE_UP_DISTANCE) {
+  if (distance > GIVE_UP_DISTANCE && !tauntHolds(field, m)) {
     m.farSince ??= now;
     if (now - m.farSince >= GIVE_UP_MS) {
       stopChasing(m);
@@ -3200,7 +3225,7 @@ const moveMonster = (field: Field, m: Monster, dt: number, events: FieldEvent[])
       startMove(field, m, spec.move, target);
       return;
     }
-    if (distance > GIVE_UP_DISTANCE) {
+    if (distance > GIVE_UP_DISTANCE && !tauntHolds(field, m)) {
       m.farSince ??= field.now;
       if (field.now - m.farSince >= GIVE_UP_MS) {
         stopChasing(m);
