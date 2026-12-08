@@ -246,6 +246,10 @@ export const SKILLS_MAXED = 75;
 export const UPGRADE_CHOOSERS = [80, 81, 82];
 export const UPGRADE_LOCKED = 83;
 export const UPGRADE_CASTER = 84;
+// The Mage's other two pairs: one who took Warp and Guardian Light, one who took Nova Step and Sanctuary, each
+// with a point left, so the check casts all four in The Plains 1. Their HP is low so the heals have HP to give.
+export const UPGRADE_WARPER = 85;
+export const UPGRADE_NOVA = 86;
 export const QUEST_KILLER = 76;
 export const QUEST_KILLER_QUESTS = { "snail-trouble": { kills: 3 }, "feeling-blue": { kills: 5 }, "into-the-woods": { kills: 4, killsBy: { mushroom: 3, slime: 1 } } };
 export const KIT_PERSON = 77;
@@ -273,6 +277,9 @@ const MAGE_KIT = { job: "mage", gear: { "apprentice-staff": 1 }, equipped: { swo
 const UPGRADE_CHOOSER_ROW = { level: 20, ...MAGE_KIT, jobSkills: [{ id: "twinclaw", level: 10 }] };
 const UPGRADE_LOCKED_ROW = { level: 14, ...MAGE_KIT, jobSkills: [{ id: "twinclaw", level: 4 }] };
 const UPGRADE_CASTER_ROW = { level: 20, ...MAGE_KIT, jobSkills: [{ id: "twinclaw", level: 10 }], jobUpgrades: [{ id: "fireball", level: 3 }] };
+const MAGE_MAXED = [{ id: "twinclaw", level: 10 }, { id: "blink", level: 10 }, { id: "groupheal", level: 10 }];
+const UPGRADE_WARPER_ROW = { level: 30, hp: 40, ...MAGE_KIT, jobSkills: MAGE_MAXED, jobUpgrades: [{ id: "tripleclaw", level: 3 }, { id: "warp", level: 3 }, { id: "guardianlight", level: 3 }] };
+const UPGRADE_NOVA_ROW = { level: 30, hp: 40, ...MAGE_KIT, jobSkills: MAGE_MAXED, jobUpgrades: [{ id: "fireball", level: 3 }, { id: "novastep", level: 3 }, { id: "sanctuary", level: 3 }] };
 const FIGHTER_GEAR = [
   { level: 2, gear: {}, equipped: { sword: "starter-sword" } },
   { level: 4, gear: { "bronze-sword": 1, "leather-cap": 1 }, equipped: { sword: "bronze-sword", helmet: "leather-cap" } },
@@ -306,6 +313,8 @@ const plainsRows = (now) => [
   plainsRow(SWEEP_PEOPLE.admin, now, { kills: 600, ...UPGRADE_CHOOSER_ROW, jobSince: now - DAY }),
   plainsRow(person(UPGRADE_LOCKED).email, now, { kills: 300, ...UPGRADE_LOCKED_ROW, jobSince: now - DAY }),
   plainsRow(person(UPGRADE_CASTER).email, now, { kills: 600, ...UPGRADE_CASTER_ROW, jobSince: now - DAY }),
+  plainsRow(person(UPGRADE_WARPER).email, now, { kills: 900, ...UPGRADE_WARPER_ROW, jobSince: now - DAY }),
+  plainsRow(person(UPGRADE_NOVA).email, now, { kills: 900, ...UPGRADE_NOVA_ROW, jobSince: now - DAY }),
   plainsRow(person(QUEST_KILLER).email, now, { kills: 70, ...FIGHTER_GEAR[2], quests: Object.fromEntries(Object.entries(QUEST_KILLER_QUESTS).map(([id, quest]) => [id, { ...quest, acceptedAt: now - DAY }])) }),
   plainsRow(person(KIT_PERSON).email, now, { ...KIT_ROW, jobSince: now - DAY, quests: { "snail-trouble": { kills: 12, acceptedAt: now - DAY, doneAt: now - DAY }, "more-snail-trouble": { kills: 24, acceptedAt: now - DAY }, "feeling-blue": { kills: 5, acceptedAt: now - DAY } } }),
   plainsRow(person(KIT_BEGINNER).email, now, { kills: 20, level: 3 }),

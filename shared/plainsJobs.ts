@@ -72,8 +72,20 @@ type JobSkillRow = {
   lastsMs: number;
   hitsAtMs?: readonly number[];
   damage?: Scale;
+  /**
+   * Which round of upgrades this one came in, when it isn't the first (Triple Claw and Fireball, 2.17.38). A phone
+   * says in its hello the latest round it can draw, and is told the skill a later upgrade comes from instead.
+   */
+  set?: number;
   /** What monsters around the target take (Fireball): less than the target, and it grows each rank. */
   splash?: Scale;
+  /** How many times it lands, for a skill that pulses: Warp's wormhole and Sanctuary's circle. */
+  pulses?: number;
+  /** How far a pulse drags a monster toward its middle (Warp), in units. */
+  pull?: number;
+  /** What it soaks up on each fighter it covers (Guardian Light), in HP, and for how long. */
+  shield?: Scale;
+  shieldMs?: number;
   heal?: Scale;
   radius?: Scale;
   reach?: Scale;
@@ -98,6 +110,11 @@ export const JOB_SKILL_TABLE = {
   // Cooldowns are stored before `longerCooldown`'s 1.3: 4615.4 falling 76.92 a rank shows 6 s at rank 1 and 0.1 s less each rank, 5.1 s at rank 10; 4200 shows 5.5 s.
   tripleclaw: { job: "mage", name: "Triple Claw", blurb: "Three quick claw swipes at your locked or closest monster in reach.", from: "twinclaw", charge: false, cooldownMs: [4615.4, -76.92], lastsMs: 800, hitsAtMs: [200, 420, 640], damage: [1.1, 0.05], reach: [JOB_BASICS.mage.reach, 0], knockback: 0.1, stunMs: RANGED_STUN_MS },
   fireball: { job: "mage", name: "Fireball", blurb: "A ball of fire at your locked or closest monster in reach. It bursts on the monster it hits, and the monsters around that one take a smaller hit.", from: "twinclaw", charge: false, cooldownMs: [4200, 0], lastsMs: 800, hitsAtMs: [550], damage: [3.1, 0.1111], splash: [1.2, 0.1556], radius: [1.5, 0.0556], reach: [JOB_BASICS.mage.reach, 0], knockback: 0.3, stunMs: RANGED_STUN_MS },
+  // Blink's and Group Heal's upgrades keep their skill's rank-10 cooldown: 5300 shows 6.89 s, 10500 shows 13.65 s.
+  warp: { job: "mage", name: "Warp", blurb: "Blink further and leave a wormhole where you stood. It drags the monsters on it toward its middle and hurts them a little each pulse.", from: "blink", set: 2, charge: false, cooldownMs: [5300, 0], lastsMs: 50, damage: [0.1, 0.01111], radius: [1.6, 0.0667], distance: [5, 0.0556], moveMs: 50, pulses: 6, pull: 0.6, stunMs: RANGED_STUN_MS },
+  novastep: { job: "mage", name: "Nova Step", blurb: "Blink further and burst where you land, hitting every monster around you. Nothing can touch you for a moment.", from: "blink", set: 2, charge: false, cooldownMs: [5300, 0], lastsMs: 250, hitsAtMs: [100], damage: [1.5, 0.1], radius: [1.5, 0.0556], distance: [5, 0.0556], safeMs: [400, 33.3333], moveMs: 50, knockback: 0.6 },
+  sanctuary: { job: "mage", name: "Sanctuary", blurb: "Hold and aim with the stick, let go to lay a healing circle there. It stays 6 seconds and heals you, and everyone else in it twice as much, each second.", from: "groupheal", set: 2, charge: true, cooldownMs: [10500, 0], lastsMs: 300, heal: [12, 1.3333], radius: [3.4, 0.0667], reach: [4.5, 0], fullMs: 300, minHoldMs: 300, pulses: 6 },
+  guardianlight: { job: "mage", name: "Guardian Light", blurb: "Heal you, and everyone else around you twice as much, at once, and put a shield on everyone it reaches.", from: "groupheal", set: 2, charge: false, cooldownMs: [10500, 0], lastsMs: 300, heal: [56, 4], radius: [3.4, 0], shield: [20, 3.3333], shieldMs: 5000 },
   blink: { job: "mage", name: "Blink", blurb: "Vanish and reappear a short way off, the way the stick points or you face.", charge: false, cooldownMs: [8000, -300], lastsMs: 50, distance: [3.5, 0.15], moveMs: 50 },
   groupheal: { job: "mage", name: "Group Heal", blurb: "Hold to grow a healing circle, let go to heal you, and everyone else inside it twice as much.", charge: true, cooldownMs: [15000, -500], lastsMs: 300, heal: [25, 3], radius: [2.5, 0.1], fullMs: 1500, minHoldMs: 300, smallest: 1.2, weakest: 0.4 },
   doubleshot: { job: "archer", name: "Double Shot", blurb: "Two arrows in quick succession at your locked or closest monster in reach, or straight ahead when none is.", charge: false, cooldownMs: [6000, -200], lastsMs: 650, hitsAtMs: [250, 450], damage: [1.3, 0.005], reach: [JOB_BASICS.archer.reach, 0], knockback: 0.1, stunMs: RANGED_STUN_MS },
@@ -122,6 +139,12 @@ export const upgradeFrom = (id: JobSkillId): JobSkillId | undefined => {
   return from !== undefined && isJobSkillId(from) ? from : undefined;
 };
 const isUpgrade = (id: JobSkillId) => upgradeFrom(id) !== undefined;
+/** The latest round of upgrades this build knows: what a phone says in its hello (`upgradeSet`). */
+export const UPGRADE_SET = 2;
+const upgradeSetOf = (id: JobSkillId) => jobSkillRow(id).set ?? 1;
+/** Blink and its upgrades: you vanish and are at once where it lands. */
+const BLINKS: readonly CastSkill[] = ["blink", "warp", "novastep"];
+export const isBlinkSkill = (skill: CastSkill) => BLINKS.includes(skill);
 /** A job's three class skills, without their upgrades. */
 export const skillsOfJob = (job: Job) => JOB_SKILL_IDS.filter((id) => JOB_SKILL_TABLE[id].job === job && !isUpgrade(id));
 /** The two upgrades a class skill opens at its top rank; none for a skill that has no pair yet. */
@@ -137,6 +160,10 @@ export const jobReach = (id: JobSkillId, rank: number) => atRank(jobSkillRow(id)
 export const jobRadius = (id: JobSkillId, rank: number) => atRank(jobSkillRow(id).radius, rank);
 export const jobSplashShare = (id: JobSkillId, rank: number) => atRank(jobSkillRow(id).splash, rank);
 export const dodgeSafeMs = (rank: number) => atRank(JOB_SKILL_TABLE.dodge.safeMs, rank);
+/** How long nothing can touch you after casting `id`: Dodge and Nova Step; 0 for the rest. */
+export const jobSafeMs = (id: JobSkillId, rank: number) => atRank(jobSkillRow(id).safeMs, rank);
+/** That time as the app shows it, in seconds to the hundredth: Nova Step's grows a third of a tenth a rank. */
+export const safeSeconds = (id: JobSkillId, rank: number) => Math.round(jobSafeMs(id, rank) / 10) / 100;
 export const ironWallOf = (rank: number) => ({ cut: atRank(JOB_SKILL_TABLE.ironwall.cut, rank), ms: atRank(JOB_SKILL_TABLE.ironwall.wallMs, rank) });
 
 export const chargeGrowth = (id: JobSkillId, heldMs: number) => {
@@ -175,6 +202,30 @@ export const rainVolley = (rank: number, heldMs: number) => {
   return { ticks, radius: jobRadius("arrowrain", rank), share: jobDamageShare("arrowrain", rank), firstMs: RAIN_FIRST_MS, everyMs: RAIN_EVERY_MS, lastsMs: RAIN_FIRST_MS + (ticks - 1) * RAIN_EVERY_MS };
 };
 
+/** Warp's wormhole: Arrow Rain's pulses on the spot you left, each one dragging what it hits toward the middle. */
+export const wormhole = (rank: number) => {
+  const row = JOB_SKILL_TABLE.warp;
+  return { ticks: row.pulses, radius: jobRadius("warp", rank), share: jobDamageShare("warp", rank), pull: row.pull, firstMs: RAIN_FIRST_MS, everyMs: RAIN_EVERY_MS, lastsMs: RAIN_FIRST_MS + (row.pulses - 1) * RAIN_EVERY_MS };
+};
+
+const SANCTUARY_FIRST_MS = 500;
+const SANCTUARY_EVERY_MS = 1000;
+export const SANCTUARY_MS = 6000;
+
+/** Sanctuary's circle: it stays 6 s and heals six times, a second apart, the first half a second after it is laid. */
+export const sanctuaryCircle = (rank: number) => {
+  const row = JOB_SKILL_TABLE.sanctuary;
+  const amount = Math.round(atRank(row.heal, rank));
+  return { radius: jobRadius("sanctuary", rank), amount, others: amount * HEAL_OTHERS_TIMES, ticks: row.pulses, firstMs: SANCTUARY_FIRST_MS, everyMs: SANCTUARY_EVERY_MS, lastsMs: SANCTUARY_MS };
+};
+
+/** Guardian Light: one heal around you, and a shield on everyone it reaches. */
+export const guardianLight = (rank: number) => {
+  const row = JOB_SKILL_TABLE.guardianlight;
+  const amount = Math.round(atRank(row.heal, rank));
+  return { radius: jobRadius("guardianlight", rank), amount, others: amount * HEAL_OTHERS_TIMES, shield: Math.round(atRank(row.shield, rank)), shieldMs: row.shieldMs };
+};
+
 export const cleaveArea = (rank: number, heldMs: number) => {
   const row = JOB_SKILL_TABLE.cleave;
   const grown = chargeGrowth("cleave", heldMs);
@@ -195,6 +246,8 @@ export const hitStunOf = (job: Job | undefined, skill: CastSkill | undefined) =>
 
 const hitsOnOne = (id: JobSkillId, rank: number) => {
   if (id === "arrowrain") return rainVolley(rank, Infinity).ticks;
+  const pulses = jobSkillRow(id).pulses;
+  if (pulses !== undefined) return pulses;
   const lunge = id === "twinstab" || id === "rush" ? 1 : 0;
   return (jobSkillRow(id).hitsAtMs?.length ?? 0) + lunge;
 };
@@ -240,8 +293,11 @@ export const castLevelOf = (f: { job?: Job; skills: Learned; jobSkills?: Learned
  * took one. An app from before upgrades still presses the skill it knows.
  */
 export const castAs = (f: { jobSkills?: LearnedJobSkills }, skill: CastSkill): CastSkill => (isJobSkillId(skill) ? (upgradeTaken(f.jobSkills ?? [], skill) ?? skill) : skill);
-/** The name an app from before upgrades knows a skill by: an upgrade goes by the skill it comes from. */
-export const knownBefore = (skill: CastSkill): CastSkill => (isJobSkillId(skill) ? (upgradeFrom(skill) ?? skill) : skill);
+/**
+ * The name a phone knows a skill by, when the latest round of upgrades it can draw is `set` (0: none, an app from
+ * before upgrades): an upgrade from a later round goes by the skill it comes from.
+ */
+export const knownBefore = (skill: CastSkill, set = 0): CastSkill => (isJobSkillId(skill) && upgradeSetOf(skill) > set ? (upgradeFrom(skill) ?? skill) : skill);
 
 export type JobSkillSpec = { job: Job; maxLevel: number };
 const catalogueOf = (ids: readonly JobSkillId[]): Readonly<Record<string, JobSkillSpec>> => Object.fromEntries(ids.map((id) => [id, { job: JOB_SKILL_TABLE[id].job, maxLevel: JOB_SKILL_MAX }]));
@@ -413,6 +469,19 @@ export const jobSkillNumbers = (id: JobSkillId, rank: number) => {
     return `Heals you ${full.amount} HP and others ${full.others} HP in ${full.radius.toFixed(1)} units, ${cooldown}`;
   }
   if (id === "blink") return `${jobDistance(id, rank).toFixed(1)} units, ${cooldown}`;
+  if (id === "warp") {
+    const hole = wormhole(rank);
+    return `${jobDistance(id, rank).toFixed(1)} units, a wormhole of ${hole.ticks} pulses of ${percent(hole.share)} damage in ${hole.radius.toFixed(1)} units, ${cooldown}`;
+  }
+  if (id === "novastep") return `${jobDistance(id, rank).toFixed(1)} units, ${percent(jobDamageShare(id, rank))} damage in ${jobRadius(id, rank).toFixed(1)} units where you land, ${safeSeconds(id, rank)} s untouchable, ${cooldown}`;
+  if (id === "sanctuary") {
+    const circle = sanctuaryCircle(rank);
+    return `Heals you ${circle.amount} HP and others ${circle.others} HP a second for ${circle.lastsMs / 1000} s in ${circle.radius.toFixed(1)} units, up to ${jobReach(id, rank)} units away, ${cooldown}`;
+  }
+  if (id === "guardianlight") {
+    const light = guardianLight(rank);
+    return `Heals you ${light.amount} HP and others ${light.others} HP in ${light.radius.toFixed(1)} units, with a ${light.shield} HP shield for ${light.shieldMs / 1000} s, ${cooldown}`;
+  }
   if (id === "dodge") return `${dodgeSafeMs(rank) / 1000} s untouchable, ${cooldown}`;
   if (id === "ironwall") return `${percent(ironWallOf(rank).cut)} less damage for ${ironWallOf(rank).ms / 1000} s, ${cooldown}`;
   const reach = id === "cleave" || !jobSkillRow(id).reach ? "" : `, ${jobReach(id, rank)} units away`;

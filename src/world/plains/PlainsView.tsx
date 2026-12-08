@@ -16,7 +16,7 @@ import type { EmoteId, Look } from "@shared/world";
 import { garden, gold, hud, plains as colours, tiles } from "../palette";
 import { depthOf, inView, originCamera, plainsCamera, sightAround, sightCell, TILT, type PlainsCamera } from "./plainsCamera";
 import { useBatterySaver, useWorldSetting } from "../settings";
-import { FIREBALL_BURST_MS, FIREBALL_FLIGHT_MS, zoneLasts } from "./fieldEffects";
+import { FIREBALL_BURST_MS, FIREBALL_FLIGHT_MS, isGroundZone, zoneLasts } from "./fieldEffects";
 import { BANNER_MS, usePlainsRoom, type Effect, type FieldView } from "./usePlainsRoom";
 import { Birds, birdsFlying, Butterflies, Ground, Plants } from "./Scenery";
 import { WorldMapCard, type Teleport } from "./WorldMapCard";
@@ -28,6 +28,8 @@ import { PARTY_PANEL_HEIGHT, PartyAskCard, PartyCard, PartyPanel, partyActionFor
 import { weaponLook } from "./gearLook";
 import { GEAR, gearSeen } from "@shared/plainsGear";
 import { ClawShot, CritSpark, FireballShot, RainCharge, SHOT_MS, StompDust, STOMP_DUST_MS, ZoneFx } from "./ClassFx";
+import { SanctuaryAim } from "./MageFx";
+import { aimsCircle } from "@shared/plainsGroundAim";
 import { ROLL_KNEEL } from "./classPoses";
 import { GearThumb } from "./GearThumb";
 import { PotionIcon } from "./PotionIcon";
@@ -1170,7 +1172,7 @@ const FieldShown = ({ frames, size, bottomClear, bagX, map, look, mark, buttons,
   );
 };
 
-const drawnUnder = (e: FieldView["effects"][number]) => (e.kind === "zone" && e.skill === "cleave") || (e.kind === "shot" && e.shot === "arrow");
+const drawnUnder = (e: FieldView["effects"][number]) => (e.kind === "zone" && isGroundZone(e.skill)) || (e.kind === "shot" && e.shot === "arrow");
 const beaming = (view: FieldView) => [view.me, ...view.others].some((f) => f.ultimate?.skill === "arcanebeam" && view.now < f.ultimate.until);
 const hasScreenEffects = (view: FieldView | null) => view !== null && (beaming(view) || view.effects.some((e) => e.kind !== "corpse" && e.kind !== "banner" && e.kind !== "trail" && !drawnUnder(e)));
 
@@ -1506,7 +1508,8 @@ const sameRoster = (a: Roster, b: Roster) => a.me === b.me && a.under === b.unde
 
 const monsterInView = (cam: PlainsCamera, m: SeenMonster) => inView(cam, m, isBossKind(m.kind) ? STOMP_RADIUS + 1 : MONSTER_REACH, isBossKind(m.kind) ? 3.4 : MONSTERS[m.kind].move?.kind === "dive" ? MONSTER_TALL + HAWK_HIGH : MONSTER_TALL);
 
-const rainAimOf = (view: FieldView) => (view.me.charged === "arrowrain" ? (view.skills.aim?.spot ?? null) : null);
+/** Where a held Arrow Rain or Sanctuary is aimed: the circle drawn on the ground while you hold it. Gale Arrow is ground-aimed too, but draws its own line (`LiveGaleAim`). */
+const rainAimOf = (view: FieldView) => (view.me.charged !== undefined && aimsCircle(view.me.charged) ? (view.skills.aim?.spot ?? null) : null);
 
 const rosterOf = (cam: PlainsCamera | null, view: FieldView | null, map: PlainsMap): Roster => {
   if (!cam || !view) return NO_ROSTER;
@@ -1515,7 +1518,7 @@ const rosterOf = (cam: PlainsCamera | null, view: FieldView | null, map: PlainsM
     monsters: view.monsters.filter((m) => monsterInView(cam, m)).map((m) => m.id),
     others: view.others.map((f) => f.id),
     me: view.me.id,
-    under: view.effects.some((e) => (e.kind === "corpse" && now - e.at <= corpseLasts(e)) || (e.kind === "trail" && now - e.at <= TRAIL_MS) || (e.kind === "zone" && e.skill === "cleave" && now - e.at <= zoneLasts(e.skill, e.lasts)) || (e.kind === "shot" && e.shot === "arrow" && now - e.at <= SHOT_MS)),
+    under: view.effects.some((e) => (e.kind === "corpse" && now - e.at <= corpseLasts(e)) || (e.kind === "trail" && now - e.at <= TRAIL_MS) || (e.kind === "zone" && isGroundZone(e.skill) && now - e.at <= zoneLasts(e.skill, e.lasts)) || (e.kind === "shot" && e.shot === "arrow" && now - e.at <= SHOT_MS)),
     rain: (rainAimOf(view) !== null || view.me.charged === "galearrow") && view.me.charging !== null && view.me.charging !== undefined,
     timer: view.me.portalSince !== null && portalAt(map, view.me) !== null,
   };
@@ -1582,7 +1585,7 @@ const LiveUnder = ({ frames, flat, look }: { frames: Frames<FieldView>; flat: Pl
         ) : null
       )}
       {view.effects.map((e) =>
-        e.kind === "zone" && e.skill === "cleave" && now >= e.at && now - e.at <= zoneLasts(e.skill, e.lasts) ? (
+        e.kind === "zone" && isGroundZone(e.skill) && now >= e.at && now - e.at <= zoneLasts(e.skill, e.lasts) ? (
           <View key={`z${e.id}`} pointerEvents="none" style={[styles.origin, { zIndex: GROUND_DEPTH + 2 }]}>
             <ZoneFx cam={flat} skill={e.skill} at={e} heading={e.heading} size={e.size} lasts={e.lasts} age={now - e.at} />
           </View>
@@ -1603,7 +1606,11 @@ const LiveRain = ({ frames, flat }: { frames: Frames<FieldView>; flat: PlainsCam
   if (!view || !rainAim || view.me.charging === null || view.me.charging === undefined) return null;
   return (
     <View pointerEvents="none" style={[styles.origin, { zIndex: GROUND_DEPTH + 2 }]}>
-      <RainCharge cam={flat} at={rainAim} radius={jobRadius("arrowrain", Math.max(1, jobSkillLevel(view.skills.jobLearned, "arrowrain")))} share={chargeGrowth("arrowrain", view.now - view.me.charging)} now={view.now} />
+      {view.me.charged === "sanctuary" ? (
+        <SanctuaryAim cam={flat} at={rainAim} radius={jobRadius("sanctuary", Math.max(1, jobSkillLevel(view.skills.jobLearned, "sanctuary")))} now={view.now} />
+      ) : (
+        <RainCharge cam={flat} at={rainAim} radius={jobRadius("arrowrain", Math.max(1, jobSkillLevel(view.skills.jobLearned, "arrowrain")))} share={chargeGrowth("arrowrain", view.now - view.me.charging)} now={view.now} />
+      )}
     </View>
   );
 };
@@ -1934,7 +1941,7 @@ const Effects = ({ cam, view, bagAt }: { cam: PlainsCamera; view: FieldView; bag
         }
         if (e.kind === "shot" && e.shot === "fireball") return age < 0 || age > FIREBALL_FLIGHT_MS + FIREBALL_BURST_MS ? null : <FireballShot key={e.id} cam={cam} from={e.from} to={e.to} rise={shotRise(view, e.monster, cam.k)} age={age} burst={e.burst ?? 0} />;
         if (e.kind === "shot") return e.shot === "arrow" || age < 0 || age > SHOT_MS ? null : <ClawShot key={e.id} cam={cam} to={e.to} rise={shotRise(view, e.monster, cam.k)} age={age} crossed={(e.nth ?? 0) % 2 === 1} third={(e.nth ?? 0) === 2} />;
-        if (e.kind === "zone") return age < 0 || age > zoneLasts(e.skill, e.lasts) || e.skill === "cleave" ? null : <ZoneFx key={e.id} cam={cam} skill={e.skill} at={e} heading={e.heading} size={e.size} lasts={e.lasts} age={age} />;
+        if (e.kind === "zone") return age < 0 || age > zoneLasts(e.skill, e.lasts) || isGroundZone(e.skill) ? null : <ZoneFx key={e.id} cam={cam} skill={e.skill} at={e} heading={e.heading} size={e.size} lasts={e.lasts} age={age} />;
         if (e.kind === "levelup") {
           const who = e.fighter === me.id ? me : view.others.find((f) => f.id === e.fighter);
           if (!who || age < 0 || age > LEVEL_UP_MS) return null;

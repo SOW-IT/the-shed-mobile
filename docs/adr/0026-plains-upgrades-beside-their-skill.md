@@ -20,6 +20,21 @@ The web build of 2.17.34 (the release before this change), pointed at this branc
 
 How the room knows: a phone that can draw upgrades says `upgrades: true` in its hello. The room can't compare versions here, as the version this ships in isn't known until the PR merges.
 
+## A second round of upgrades (8 Dec 2026, PR 2)
+
+`upgrades: true` says a phone can draw upgrades, not which ones. Warp, Nova Step, Sanctuary and Guardian Light came one release after Triple Claw and Fireball, so 2.17.38 says `upgrades: true` and has no drawing code for them. Each upgrade row now carries the round it came in (`set`: 1 for Twin Claw's pair, 2 for these four), and a phone says the latest round it can draw: `upgradeSet: 2` beside `upgrades: true`. A hello with `upgrades: true` and no round is round 1. To a phone on an earlier round the room names a later upgrade by the skill it comes from (`knownBefore(skill, set)`), exactly as it does for a phone from before upgrades, and leaves it out of the welcome's `jobUpgrades`. A later class's PR adds a round and raises `UPGRADE_SET`; nothing else in the room changes.
+
+Two things these four needed beyond a name:
+
+- **Held against pressed.** Group Heal is held and let go; Guardian Light is one press. An older phone sends `charge` then `release` for Group Heal: for a Mage who took Guardian Light the room drops the `charge` and treats the `release` as the press.
+- **The wormhole's drag.** The hit carries `pull` (the wormhole's middle). An older phone is sent `pushedFrom` instead, a point on the monster's far side, which 2.17.38 already plays as a push; a phone from before that sees the monster slide when its next position arrives.
+
+Tested as PR 1 was, against the web builds of 2.17.38 (round 1) and 2.17.37 (before upgrades), pointed at this branch's room and Convex functions on a local backend:
+
+- **Watching.** One Mage on each stood in The Plains 1 while branch-build Mages cast Warp, Guardian Light, Nova Step and Sanctuary. Each was sent 6 messages naming `blink` and 2 naming `groupheal`, 4 hits with `pushedFrom` from a wormhole that caught a snail, and none naming an upgrade or a `pull`. Both stayed in the map and logged no error. (`shieldUntil` on the fighter is sent to both; they don't read it.)
+- **Playing.** The Mage who took Warp and Guardian Light, then the one who took Nova Step and Sanctuary, signed in on each version. Pressing Blink sent `blink:cast` and moved them 5.1 units, the upgrade's distance at rank 3 (Blink at rank 10 is 4.85). Holding and letting go of Group Heal sent `groupheal:charge` and `groupheal:release`: Guardian Light healed 64 HP at once, and Sanctuary, laid where the Mage stood, 90 HP over its 6 s (52 for the last Mage, who was then full). Nothing sent to them named an upgrade of the second round, and nothing they sent did. No error on either version.
+- **Skills window.** 2.17.38 shows Twin Claw's pair as before and no row under Blink or Group Heal; 2.17.37 shows no second row. Both show 0 points for these Mages, who have none.
+
 ## Consequences
 
 - An older app's Skills window counts only `jobSkills`, so it shows the points spent on upgrades as free. Convex refuses the spend ("You have no class points left").

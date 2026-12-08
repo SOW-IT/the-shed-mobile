@@ -4,6 +4,8 @@ import { JOB_SKILL_TABLE, type WeaponKind } from "@shared/plainsJobs";
 import { flatQuad } from "../Shapes";
 import { garden, plains as colours } from "../palette";
 import { ARROW_FLIGHT_MS, FIREBALL_BURST_MS, FIREBALL_FLIGHT_MS, ZONE_FADE_MS, zoneLasts } from "./fieldEffects";
+import { GroundRing, Streak } from "./fxParts";
+import { GuardianLightFx, NovaBurstFx, SanctuaryFx, WormholeFx } from "./MageFx";
 import type { WeaponLook } from "./gearLook";
 import { TILT, type PlainsCamera } from "./plainsCamera";
 import type { ZoneSkill } from "./usePlainsRoom";
@@ -18,18 +20,6 @@ const KNIVES = 12;
 const RAIN_DROPS = 7;
 const RAIN_FALL_MS = 400;
 
-const GroundRing = ({ cam, at, radius, fill, edge, opacity, testID, width = 2 }: { cam: PlainsCamera; at: Spot; radius: number; fill: string; edge: string; opacity: number; testID?: string; width?: number }) => {
-  const centre = cam.project([at.x, 0.02, at.z]);
-  const across = 2 * radius * cam.k;
-  return (
-    <View
-      pointerEvents="none"
-      testID={testID}
-      style={[styles.ring, { left: centre.x - across / 2, top: centre.y - across / 2, width: across, height: across, borderRadius: across / 2, borderWidth: width / TILT, backgroundColor: fill, borderColor: edge, opacity, transform: [{ scaleY: TILT }] }]}
-    />
-  );
-};
-
 const Wedge = ({ cam, at, heading, reach, opacity, testID }: { cam: PlainsCamera; at: Spot; heading: number; reach: number; opacity: number; testID?: string }) => {
   const ground = (angle: number, length: number) => cam.project([at.x + Math.sin(angle) * length, 0.02, at.z + Math.cos(angle) * length]);
   const centre = ground(heading, 0);
@@ -41,26 +31,6 @@ const Wedge = ({ cam, at, heading, reach, opacity, testID }: { cam: PlainsCamera
         return flatQuad([centre, ground(a, reach), ground(b, reach), centre], colours.cleaveFill, `slice-${n}`);
       })}
     </View>
-  );
-};
-
-const Streak = ({ a, b, thick, colour, opacity }: { a: { x: number; y: number }; b: { x: number; y: number }; thick: number; colour: string; opacity: number }) => {
-  const length = Math.hypot(b.x - a.x, b.y - a.y);
-  if (length < 0.5) return null;
-  return (
-    <View
-      style={{
-        position: "absolute",
-        left: (a.x + b.x) / 2 - length / 2,
-        top: (a.y + b.y) / 2 - thick / 2,
-        width: length,
-        height: thick,
-        borderRadius: thick / 2,
-        backgroundColor: colour,
-        opacity,
-        transform: [{ rotate: `${Math.atan2(b.y - a.y, b.x - a.x)}rad` }],
-      }}
-    />
   );
 };
 
@@ -274,6 +244,10 @@ export const ZoneFx = ({ cam, skill, at, heading, size, lasts, age }: { cam: Pla
     const grow = 0.6 + 0.4 * Math.min(1, age / ZONE_FADE_MS);
     return <GroundRing cam={cam} at={at} radius={size * grow} fill={colours.healFill} edge={colours.healRing} opacity={fade} testID="plains-zone-groupheal" />;
   }
+  if (skill === "warp") return <WormholeFx cam={cam} at={at} size={size} lasts={lasts} age={age} />;
+  if (skill === "novastep") return <NovaBurstFx cam={cam} at={at} size={size} lasts={lasts} age={age} />;
+  if (skill === "sanctuary") return <SanctuaryFx cam={cam} at={at} size={size} lasts={lasts} age={age} />;
+  if (skill === "guardianlight") return <GuardianLightFx cam={cam} at={at} size={size} lasts={lasts} age={age} />;
   if (skill === "cleave")
     return (
       <>
@@ -540,7 +514,6 @@ const styles = StyleSheet.create({
   fireSmoke: { position: "absolute", backgroundColor: colours.fireSmoke },
   clawHalo: { position: "absolute", backgroundColor: colours.claw, opacity: 0.35 },
   clawFlash: { position: "absolute", backgroundColor: colours.clawCore },
-  ring: { position: "absolute" },
   cross: { position: "absolute", borderRadius: 1 },
   dust: { position: "absolute", backgroundColor: colours.dust },
   aura: { position: "absolute", borderWidth: 2 },

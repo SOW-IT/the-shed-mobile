@@ -2345,5 +2345,168 @@ describe("upgrades in the room (docs/adr/0026)", () => {
     // The state the room keeps isn't changed by what one phone is sent.
     expect(events[0]).toMatchObject({ skill: "fireball" });
   });
+
+  // The second round (Warp, Nova Step, Sanctuary, Guardian Light): a phone says which round it can draw, and the
+  // first build with upgrades (2.17.38), which says only `upgrades: true`, knows round 1.
+  describe("the second round of upgrades", () => {
+    const BLINKER: Joined = { ...MAGE, jobSkills: [{ id: "twinclaw", level: 10 }, { id: "blink", level: 10 }, { id: "groupheal", level: 10 }], jobUpgrades: [{ id: "tripleclaw", level: 2 }, { id: "warp", level: 3 }, { id: "guardianlight", level: 1 }] };
+    const says = async (room: PlainsRoom<Conn>, conn: Conn, extra: Record<string, unknown>) => {
+      room.open(conn);
+      await room.message(conn, JSON.stringify({ t: "hello", token: `ok:${conn}`, appVersion: CLASS_MIN_APP_VERSION, ...extra }));
+    };
+    const room3 = async () => {
+      const made = setup({ map: "forest1", joined: (id) => (id === "a" ? BLINKER : WATCHER) });
+      await says(made.room, "a", { upgrades: true, upgradeSet: 2 });
+      await says(made.room, "two", { upgrades: true, upgradeSet: 2 });
+      await says(made.room, "one", { upgrades: true });
+      await says(made.room, "none", {});
+      const field = made.field();
+      for (const id of ["a", "two", "one", "none"]) Object.assign(field.fighters[id], { x: 0, z: id === "a" ? 0 : -6, hp: 9999 });
+      field.fighters.a.heading = 0;
+      field.monsters = [slime(900, 1.2)];
+      field.respawns = Array.from({ length: 30 }, () => Infinity);
+      return made;
+    };
+    const skillsSeen = (messages: WholeServerMessage[]) => {
+      const events = statesOf(messages).flatMap((state) => state.events);
+      return { casts: events.filter((e) => e.kind === "cast").map((e) => e.skill), hits: [...new Set(events.filter((e) => e.kind === "hit").map((e) => e.skill))] };
+    };
+
+    test("the welcome lists only the upgrades that phone can draw", async () => {
+      for (const [extra, upgrades] of [
+        [{ upgrades: true, upgradeSet: 2 }, [{ id: "tripleclaw", level: 2 }, { id: "warp", level: 3 }, { id: "guardianlight", level: 1 }]],
+        // A later build that knows a third round is sent all of these.
+        [{ upgrades: true, upgradeSet: 3 }, [{ id: "tripleclaw", level: 2 }, { id: "warp", level: 3 }, { id: "guardianlight", level: 1 }]],
+        [{ upgrades: true }, [{ id: "tripleclaw", level: 2 }]],
+        // A round that isn't a number, or below the first, is the first.
+        [{ upgrades: true, upgradeSet: "2" }, [{ id: "tripleclaw", level: 2 }]],
+        [{ upgrades: true, upgradeSet: 0 }, [{ id: "tripleclaw", level: 2 }]],
+        [{ upgrades: true, upgradeSet: 2.9 }, [{ id: "tripleclaw", level: 2 }, { id: "warp", level: 3 }, { id: "guardianlight", level: 1 }]],
+      ] as const) {
+        const { room, to } = setup({ joined: () => BLINKER });
+        await says(room, "a", extra);
+        const welcome = to("a").find((m) => m.t === "welcome");
+        expect(welcome, JSON.stringify(extra)).toMatchObject({ jobSkills: BLINKER.jobSkills, jobUpgrades: upgrades });
+      }
+      // A round without `upgrades` is a phone from before them.
+      const { room, to } = setup({ joined: () => BLINKER });
+      await says(room, "a", { upgradeSet: 2 });
+      const welcome = to("a").find((m) => m.t === "welcome");
+      expect(welcome && "jobUpgrades" in welcome).toBe(false);
+    });
+
+    test("a phone on the first build with upgrades whose every upgrade is from the second round is sent no upgrades field", async () => {
+      const { room, to } = setup({ joined: () => ({ ...BLINKER, jobUpgrades: [{ id: "warp", level: 3 }] }) });
+      await says(room, "a", { upgrades: true });
+      const welcome = to("a").find((m) => m.t === "welcome");
+      expect(welcome).toMatchObject({ jobSkills: BLINKER.jobSkills });
+      expect(welcome && "jobUpgrades" in welcome).toBe(false);
+    });
+
+    test("a Warp reaches a phone on this build by its name, and older ones as Blink, its drag as a push the first build plays", async () => {
+      const { room, step, to } = await room3();
+      await room.message("a", JSON.stringify({ t: "skill", skill: "warp", phase: "cast" }));
+      step(20);
+      expect(skillsSeen(to("two"))).toEqual({ casts: ["warp"], hits: ["warp"] });
+      expect(skillsSeen(to("a"))).toEqual({ casts: ["warp"], hits: ["warp"] });
+      expect(skillsSeen(to("one"))).toEqual({ casts: ["blink"], hits: ["blink"] });
+      expect(skillsSeen(to("none"))).toEqual({ casts: ["blink"], hits: ["blink"] });
+      const firstHit = (conn: Conn) => statesOf(to(conn)).flatMap((state) => state.events).find((e) => e.kind === "hit");
+      expect(firstHit("two")).toMatchObject({ pull: { x: 0, z: 0 } });
+      expect(firstHit("two")).not.toHaveProperty("pushedFrom");
+      // The slime at (1.2, 0) is dragged toward (0, 0): to the older phone, pushed from its far side.
+      const told = firstHit("one");
+      expect(told).not.toHaveProperty("pull");
+      expect(told).toMatchObject({ kind: "hit", pushedFrom: { x: 2.4, z: 0 } });
+      // Nothing an older phone is sent names an upgrade it can't draw.
+      for (const conn of ["one", "none"]) expect(to(conn).some((m) => /warp|novastep|sanctuary|guardianlight|"pull"/.test(JSON.stringify(m)))).toBe(false);
+    });
+
+    test("a phone on the first build with upgrades presses Blink and Group Heal and casts the Warp and Guardian Light taken on another device", async () => {
+      const made = setup({ map: "forest1", joined: () => BLINKER });
+      await says(made.room, "old", { upgrades: true });
+      const field = made.field();
+      Object.assign(field.fighters.old, { x: 0, z: 0, hp: 50 });
+      field.monsters = [];
+      field.respawns = Array.from({ length: 30 }, () => Infinity);
+      await made.room.message("old", JSON.stringify({ t: "skill", skill: "blink", phase: "cast" }));
+      made.step(3);
+      // Group Heal is held and let go on that phone: the letting go is Guardian Light's press.
+      await made.room.message("old", JSON.stringify({ t: "skill", skill: "groupheal", phase: "charge" }));
+      made.step(8);
+      await made.room.message("old", JSON.stringify({ t: "skill", skill: "groupheal", phase: "release", held: 400 }));
+      made.step(3);
+      expect(skillsSeen(made.to("old")).casts).toEqual(["blink", "groupheal"]);
+      expect(field.fighters.old.readyAt.warp).toBeGreaterThan(0);
+      expect(field.fighters.old.readyAt.guardianlight).toBeGreaterThan(0);
+      expect(field.fighters.old.hp).toBe(50 + 56);
+      expect(made.sent.filter((s) => s.conn === "old").some((s) => /warp|guardianlight/.test(JSON.stringify(s.message)))).toBe(false);
+      // Its own Triple Claw, from the round it knows, it is still told by name.
+      expect(made.to("old").find((m) => m.t === "welcome")).toMatchObject({ jobUpgrades: [{ id: "tripleclaw", level: 2 }] });
+    });
+
+    test("a cooldown already running on an upgrade is told to an older phone on the skill it comes from", async () => {
+      const now = 1_000_000;
+      const combat = { readyAt: { warp: now + 4000, tripleclaw: now + 900, guardianlight: now + 8000 } };
+      for (const [extra, readyAt] of [
+        [{ upgrades: true, upgradeSet: 2 }, combat.readyAt],
+        [{ upgrades: true }, { blink: now + 4000, tripleclaw: now + 900, groupheal: now + 8000 }],
+        [{}, { blink: now + 4000, twinclaw: now + 900, groupheal: now + 8000 }],
+      ] as const) {
+        const { room, to } = setup({ map: "forest1", joined: () => ({ ...BLINKER, combat }) });
+        await says(room, "a", extra);
+        const welcome = to("a").find((m) => m.t === "welcome");
+        expect(welcome && "readyAt" in welcome ? welcome.readyAt : undefined, JSON.stringify(extra)).toEqual(readyAt);
+      }
+    });
+
+    test("a Guardian Light's shield is told on the fighter while it lasts, to phones that know classes", async () => {
+      const { room, step, to, field } = await room3();
+      field().monsters = [];
+      await room.message("a", JSON.stringify({ t: "skill", skill: "guardianlight", phase: "cast" }));
+      step(3);
+      const shielded = (conn: Conn) => statesOf(to(conn)).flatMap((state) => state.fighters).filter((f) => f.id === "a" && f.shieldUntil !== undefined);
+      expect(shielded("two").length).toBeGreaterThan(0);
+      expect(shielded("two")[0].shieldUntil).toBe(field().fighters.a.shield?.until);
+      // An older phone that knows classes is sent it too, and ignores a field it doesn't know.
+      expect(shielded("one").length).toBeGreaterThan(0);
+      step(Math.ceil(5000 / STEP_MS) + 2);
+      const last = statesOf(to("two")).at(-1)?.fighters.find((f) => f.id === "a");
+      expect(last && "shieldUntil" in last).toBe(false);
+    });
+
+    test("filterStateFor renames by the phone's round: a round-1 phone keeps Fireball and is told Blink and Group Heal", () => {
+      const fighter = { id: "a", x: 0, z: 0, heading: 0, walking: false, level: 20, exp: 0, hp: 100, swingAt: null, guardUntil: 0, lockedOn: null, portalSince: null, dead: false, cast: { skill: "sanctuary" as const, at: 1, heading: 0 }, charging: null, charged: "sanctuary" as const, shieldUntil: 9 };
+      const resting = { ...fighter, id: "b", cast: null, charged: undefined, shieldUntil: undefined };
+      const events: FieldEvent[] = [
+        { kind: "cast", fighter: "a", skill: "sanctuary", at: 1, x: 0, z: 0, heading: 0, spot: { x: 2, z: 0 }, size: 3.4, lasts: 6000 },
+        { kind: "cast", fighter: "a", skill: "novastep", at: 1, x: 0, z: 0, heading: 0, to: { x: 0, z: 5 }, size: 1.5 },
+        { kind: "hit", monster: 7, by: "a", damage: 30, x: 3, z: 4, at: 2, skill: "warp", pull: { x: 1, z: 1 } },
+        { kind: "hit", monster: 7, by: "a", damage: 30, x: 3, z: 4, at: 2, skill: "warp" },
+        { kind: "fizzle", fighter: "a", skill: "guardianlight" },
+        { kind: "hit", monster: 7, by: "a", damage: 30, x: 3, z: 0, at: 2, skill: "fireball", from: { x: 0, z: 0 }, burst: 1.5 },
+        { kind: "heal", fighter: "b", by: "a", healed: 24 },
+      ];
+      const state: State = { t: "state", now: 3, fighters: [fighter, resting], monsters: [], events };
+      const knowsUpgrades = (version: string | undefined, capability: Parameters<typeof supports>[1]) => capability === "upgrades" || supports(version, capability);
+      // This build's round, and the default: as it is.
+      expect(filterStateFor(CLASS_MIN_APP_VERSION, state, new Map(), knowsUpgrades)).toMatchObject({ events, fighters: [fighter, resting] });
+      expect(filterStateFor(CLASS_MIN_APP_VERSION, state, new Map(), knowsUpgrades, 2).events).toEqual(events);
+      const one = filterStateFor(CLASS_MIN_APP_VERSION, state, new Map(), knowsUpgrades, 1);
+      expect(one.events.map((e) => ("skill" in e ? e.skill : undefined))).toEqual(["groupheal", "blink", "blink", "blink", "groupheal", "fireball", undefined]);
+      expect(one.events[2]).toEqual({ kind: "hit", monster: 7, by: "a", damage: 30, x: 3, z: 4, at: 2, skill: "blink", pushedFrom: { x: 5, z: 7 } });
+      expect(one.events[3]).not.toHaveProperty("pushedFrom");
+      expect(one.fighters[0]).toMatchObject({ cast: { skill: "groupheal", at: 1, heading: 0 }, charged: "groupheal", shieldUntil: 9 });
+      // A fighter with nothing to rename is the same object.
+      expect(one.fighters[1]).toBe(resting);
+      // A phone from before upgrades is told the class skill for both rounds.
+      const none = filterStateFor(CLASS_MIN_APP_VERSION, state, new Map(), (version, capability) => capability !== "upgrades" && supports(version, capability), 2);
+      expect(none.events.map((e) => ("skill" in e ? e.skill : undefined))).toEqual(["groupheal", "blink", "blink", "blink", "groupheal", "twinclaw", undefined]);
+      // A phone from before classes is sent no shield.
+      const beginner = filterStateFor("2.15.0", state, new Map());
+      expect("shieldUntil" in beginner.fighters[0]).toBe(false);
+      expect(events[2]).toMatchObject({ skill: "warp", pull: { x: 1, z: 1 } });
+    });
+  });
 });
 

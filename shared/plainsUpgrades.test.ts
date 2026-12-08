@@ -56,12 +56,11 @@ const ofKind = <K extends FieldEvent["kind"]>(events: FieldEvent[], kind: K) => 
 const aCast = (id: JobSkillId, rank: number) => jobDamageShare(id, rank) * (jobSkillRow(id).hitsAtMs?.length ?? 0);
 
 describe("which skills are upgrades", () => {
-  test("Twin Claw opens Triple Claw and Fireball; no other skill has a pair yet", () => {
+  test("Twin Claw opens Triple Claw and Fireball (the other pairs: plainsMageUpgrades.test.ts)", () => {
     expect(upgradesOf("twinclaw")).toEqual(["tripleclaw", "fireball"]);
     expect(upgradeFrom("tripleclaw")).toBe("twinclaw");
     expect(upgradeFrom("fireball")).toBe("twinclaw");
     expect(upgradeFrom("twinclaw")).toBeUndefined();
-    for (const id of JOB_SKILL_IDS.filter((skill) => skill !== "twinclaw")) expect(upgradesOf(id)).toEqual([]);
     // A class still has three class skills: upgrades aren't among them.
     expect(skillsOfJob("mage")).toEqual(["twinclaw", "blink", "groupheal"]);
     // Every upgrade comes from a skill of its own class.
@@ -114,7 +113,9 @@ describe("which skills are upgrades", () => {
     expect(jobSkillsWaiting(50, "mage", mageHalfway)).toBe(8);
     const mageDone: LearnedJobSkills = [...mageSkills, { id: "tripleclaw", level: JOB_SKILL_MAX }];
     expect(jobPointsLeft(50, mageDone)).toBe(3);
-    expect(jobSkillsWaiting(50, "mage", mageDone)).toBe(0);
+    // Blink's and Group Heal's upgrades (the second round) can still take the Mage's last points.
+    expect(jobSkillsWaiting(50, "mage", mageDone)).toBe(3);
+    expect(jobSkillsWaiting(50, "mage", [...mageDone, { id: "warp", level: 3 }])).toBe(0);
     expect(jobSkillsWaiting(39, "mage", mageDone)).toBe(0);
   });
 });

@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { STOMP_WINDUP_MS, type FieldEvent } from "../../../shared/plains";
-import { ARROW_FLIGHT_MS, effectsOf, FIREBALL_FLIGHT_MS, flightMs, keptFor, zoneLasts } from "./fieldEffects";
+import { ARROW_FLIGHT_MS, effectsOf, FIREBALL_FLIGHT_MS, flightMs, isGroundZone, keptFor, NOVA_MS, zoneLasts } from "./fieldEffects";
 
 const shown = (events: FieldEvent[]) => {
   let next = 1;
@@ -210,4 +210,52 @@ test("gear that drops for you flies to you and shows a Dropped notice; someone e
     expect.objectContaining({ kind: "banner", text: "Dropped: Steel helmet" }),
   ]);
   expect(shown([{ kind: "gear", item: "steel-helmet", to: "other", x: 1, z: 2 }]).map((e) => e.kind)).toEqual(["drop"]);
+});
+
+// The Mage's second round of upgrades (shared/plainsMageUpgrades.test.ts).
+test("Warp leaves its wormhole where the Mage left, on the cast's own clock, with Blink's trail for others", () => {
+  const cast = (fighter: string): FieldEvent => ({ kind: "cast", fighter, skill: "warp", at: 900, x: 2, z: 3, heading: 0, to: { x: 2, z: 8 }, spot: { x: 2, z: 3 }, size: 1.6, lasts: 2300 });
+  expect(shown([cast("you")])).toEqual([
+    expect.objectContaining({ kind: "trail", skill: "blink", from: { x: 2, z: 3 }, to: { x: 2, z: 8 } }),
+    expect.objectContaining({ kind: "zone", skill: "warp", x: 2, z: 3, size: 1.6, lasts: 2300, at: 900 }),
+  ]);
+  // Your own trail was drawn when you pressed it.
+  expect(shown([cast("me")])).toEqual([expect.objectContaining({ kind: "zone", skill: "warp", x: 2, z: 3, at: 900 })]);
+  const hole = { id: 1, kind: "zone", skill: "warp", x: 0, z: 0, heading: 0, size: 1.6, lasts: 2300, at: 0 } as const;
+  expect(keptFor(hole, 1600)).toBe(zoneLasts("warp", 2300));
+  expect(zoneLasts("warp", 2300)).toBeGreaterThan(2300);
+});
+
+test("Nova Step bursts where the Mage lands, for 450 ms", () => {
+  const [trail, burst] = shown([{ kind: "cast", fighter: "you", skill: "novastep", at: 900, x: 0, z: 0, heading: 0, to: { x: 0, z: 5 }, size: 1.5 }]);
+  expect(trail).toMatchObject({ kind: "trail", skill: "blink", to: { x: 0, z: 5 } });
+  expect(burst).toMatchObject({ kind: "zone", skill: "novastep", x: 0, z: 5, size: 1.5, lasts: NOVA_MS });
+  expect(NOVA_MS).toBe(450);
+  // Mine plays from when my phone hears it; a cast with no landing spot bursts where it was cast.
+  expect(shown([{ kind: "cast", fighter: "me", skill: "novastep", at: 900, x: 1, z: 2, heading: 0, size: 1.5 }])).toEqual([expect.objectContaining({ kind: "zone", skill: "novastep", x: 1, z: 2, at: 1000 })]);
+  expect(zoneLasts("novastep", NOVA_MS)).toBe(NOVA_MS);
+});
+
+test("Sanctuary's circle is drawn on its spot for as long as the room says, and Guardian Light's flash around the Mage", () => {
+  const effects = shown([
+    { kind: "cast", fighter: "me", skill: "sanctuary", at: 900, x: 0, z: 0, heading: 0, spot: { x: 3, z: 1 }, size: 3.4, lasts: 6000 },
+    { kind: "cast", fighter: "you", skill: "guardianlight", at: 900, x: 4, z: 4, heading: 0, size: 3.4 },
+  ]);
+  expect(effects).toEqual([
+    expect.objectContaining({ kind: "zone", skill: "sanctuary", x: 3, z: 1, size: 3.4, lasts: 6000, at: 900 }),
+    expect.objectContaining({ kind: "zone", skill: "guardianlight", x: 4, z: 4, size: 3.4 }),
+  ]);
+  expect(zoneLasts("sanctuary", 6000)).toBeGreaterThan(6000);
+  expect(zoneLasts("guardianlight", 600)).toBe(600);
+});
+
+test("the new circles lie on the ground under the fighters; a rain and a heal's glow stay above", () => {
+  expect((["warp", "novastep", "sanctuary", "guardianlight", "cleave"] as const).map(isGroundZone)).toEqual([true, true, true, true, true]);
+  expect((["arrowrain", "groupheal", "fanofknives"] as const).map(isGroundZone)).toEqual([false, false, false]);
+});
+
+test("a hit a shield took whole reads Blocked; one it took part of shows what got through", () => {
+  expect(shown([{ kind: "hurt", fighter: "me", damage: 0, blocked: 12 }])).toEqual([expect.objectContaining({ kind: "damage", text: "Blocked", mine: true })]);
+  expect(shown([{ kind: "hurt", fighter: "me", damage: 7, blocked: 50 }])).toEqual([expect.objectContaining({ kind: "damage", text: "7" })]);
+  expect(shown([{ kind: "hurt", fighter: "me", damage: 0 }])).toEqual([expect.objectContaining({ kind: "damage", text: "0" })]);
 });

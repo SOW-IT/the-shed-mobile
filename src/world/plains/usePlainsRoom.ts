@@ -25,6 +25,7 @@ import {
   outOfReach,
   KNOCKBACK,
   knockFor,
+  dragFor,
   lungeMs,
   lungePush,
   maxHp,
@@ -60,7 +61,7 @@ import { cachedBehind, drawnBehind, drawnLater, glide, holdsGround, keepLate, ke
 import type { GearId } from "../../../shared/plainsGear";
 import { DRINK_GAP_MS, POTIONS, type PotionId, type Potions } from "../../../shared/plainsPotions";
 import type { Learned } from "../../../shared/plainsSkills";
-import { basicKnockbackOf, castCooldownOf, castLevelOf, isChargeSkill, isJobSkillId, jobSkillLevel, type CastSkill, type LearnedJobSkills } from "../../../shared/plainsJobs";
+import { basicKnockbackOf, castCooldownOf, castLevelOf, isBlinkSkill, isChargeSkill, isJobSkillId, JOB_SKILL_TABLE, jobSkillLevel, UPGRADE_SET, type CastSkill, type LearnedJobSkills } from "../../../shared/plainsJobs";
 import { killsAfterEvents, killsAfterSave, NO_KILLS, type KillCount } from "./killCount";
 import { bagShown, lootAfter, lootSaved, NO_LOOT, type Loot } from "./unsavedLoot";
 import { aimingStick, fineStick, groundAim, holdAim, nextAim, NO_AIM, type AimState } from "./groundAim";
@@ -109,7 +110,7 @@ export type Effect =
   | { id: number; kind: "gale"; from: { x: number; z: number }; to: { x: number; z: number }; heading: number; at: number };
 
 export type TrailSkill = "dash" | "pierce" | "blink" | "dodge" | "rollshot" | "twinstab" | "rush";
-export type ZoneSkill = "groupheal" | "arrowrain" | "fanofknives" | "cleave";
+export type ZoneSkill = "groupheal" | "arrowrain" | "fanofknives" | "cleave" | "warp" | "novastep" | "sanctuary" | "guardianlight";
 
 type ChargeAim = { heading: number; spot: { x: number; z: number } | null };
 
@@ -323,10 +324,11 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
        * lands your swing early by your lag (`lead`), so its word is normally here by the impact frame.
        */
       const myLevel = fighters.find((f) => f.id === me)?.level ?? 1;
-      const land = (monster: number, damage: number, aimed?: Push, skill?: CastSkill) => {
+      /** `dragged`: the push is a wormhole's drag, played as it is: a knockback grows with the damage, a drag doesn't. */
+      const land = (monster: number, damage: number, aimed?: Push, skill?: CastSkill, dragged = false) => {
         if (stale) return;
         const target = lastShown.get(monster);
-        const push = aimed && target ? hitPush(aimed, myLevel, target.kind, damage, skill) : aimed;
+        const push = aimed && target && !dragged ? hitPush(aimed, myLevel, target.kind, damage, skill) : aimed;
         if (target && aimFrom && !holdsGround(target)) strikes.set(monster, { ...startStrike(aimFrom, target, now, STRIKE_KEEP_MS + (push?.wait ?? 0), push), ackAt: stamp });
       };
       if (!stale) for (const monster of flashedBy(events, me, flown)) flashes.set(monster, { server: stamp, local: now, at: local });
@@ -341,11 +343,12 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
           const heading = localCast?.skill === event.skill ? localCast.heading : (aimFrom?.heading ?? 0);
           const lunged = event.skill === "pierce" || event.skill === "twinstab" || event.skill === "rush";
           if (!target || !aimFrom) land(event.monster, event.damage, undefined, event.skill);
+          else if (event.pull) land(event.monster, event.damage, dragFor(event.pull, target, JOB_SKILL_TABLE.warp.pull), event.skill, true);
           else land(event.monster, event.damage, knockFor(event.pushedFrom ?? aimFrom, target, heading, castKnockback(event.skill), lunged ? Math.max(0, lungeUntil - now) : HIT_STOP_MS), event.skill);
         } else if (event.kind === "fizzle" && event.fighter === me) {
           readyAt = { ...readyAt, [event.skill]: 0 };
           if (localCast?.skill === event.skill) localCast = null;
-          if (event.skill === "dodge" || event.skill === "pierce") safeUntil = 0;
+          if (event.skill === "dodge" || event.skill === "pierce" || event.skill === "novastep") safeUntil = 0;
           if (isUltimateId(event.skill)) localUlt = null;
           if (localCharged === event.skill || (localCharged === null && event.skill === "pierce")) charge(null, null);
         } else if ((event.kind === "hit" && event.by === me) || (event.kind === "miss" && event.fighter === me)) {
@@ -634,10 +637,10 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         safeUntil = safeAfterCast(skill, level, now, safeUntil);
         if (isUltimateId(skill)) localUlt = { skill, at: now, until: now + ultimateLastsMs(skill) };
         const push = skill === "dash" ? dashPush(heading) : (motion?.push ?? null);
-        if (push && skill === "blink") {
+        if (push && isBlinkSkill(skill)) {
           const landed = pushEnd(me, push, map);
           own = { ...own, x: landed.x, z: landed.z, push: null, walkTo: null };
-          effects = [...effects, { id: id(), kind: "trail", skill, from: { x: me.x, z: me.z }, to: landed, at: now }];
+          effects = [...effects, { id: id(), kind: "trail", skill: "blink", from: { x: me.x, z: me.z }, to: landed, at: now }];
         } else if (push) {
           own = pushOwn(own, push);
           if (skill === "rush") lungeUntil = now + (motion?.moveMs ?? 0);
@@ -702,7 +705,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         if (away) ws.close();
         else {
           const version = appVersion();
-          put(ws, { t: "hello", token: tokenRef.current ?? "", autoLock: autoLockRef.current, touch: true, ...(fromRef.current ? { from: fromRef.current } : {}), ...(wasIn ? { back: true } : {}), ...(version ? { appVersion: version } : {}), upgrades: true, delta: true, party: true, ultimates: true });
+          put(ws, { t: "hello", token: tokenRef.current ?? "", autoLock: autoLockRef.current, touch: true, ...(fromRef.current ? { from: fromRef.current } : {}), ...(wasIn ? { back: true } : {}), ...(version ? { appVersion: version } : {}), upgrades: true, upgradeSet: UPGRADE_SET, delta: true, party: true, ultimates: true });
         }
       };
       ws.onmessage = (event) => {

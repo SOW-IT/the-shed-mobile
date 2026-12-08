@@ -32,6 +32,31 @@ const castSpot = (field: Field, aim: { offset: { x: number; z: number } }) => {
 };
 
 describe("the phone's ground aim", () => {
+  test("Sanctuary's ring is where the room lays it: on the Mage with the stick at rest, pushed out by the stick, never onto the lock", () => {
+    for (const stick of [null, { x: 0.05, z: 0.02 }, { x: 0.6, z: 0.2 }, { x: 0, z: -1 }]) {
+      const field = newField("forest1", T0, 11);
+      addFighter(field, newFighter("me", { level: 20, exp: 0 }, { x: 3, z: -2 }, T0, undefined, {}, [], "mage", [{ id: "groupheal", level: 10 }, { id: "sanctuary", level: 1 }]));
+      field.fighters.me.heading = 0;
+      field.respawns = Array.from({ length: 30 }, () => Infinity);
+      const locked = slime(field, { x: 5, z: -2 });
+      const at = { x: 3, z: -2, heading: 0 };
+      const aim = groundAim("sanctuary", 1, fineStick(stick), at, locked, field.now);
+      expect(aim).not.toBeNull();
+      if (!aim) continue;
+      const atRest = stick === null || Math.hypot(stick.x, stick.z) < 0.1;
+      expect(aim.source).toBe(atRest ? "default" : "stick");
+      if (atRest) expect(aim.spot).toEqual({ x: 3, z: -2 });
+      else expect(Math.hypot(aim.spot.x - 3, aim.spot.z + 2)).toBeCloseTo(tiltDistance(Math.hypot(stick.x, stick.z), 4.5), 2);
+      askCast(field, "me", "sanctuary", "charge", null);
+      advance(field, field.now + 350);
+      askCast(field, "me", "sanctuary", "release", aim.offset, true, 350, aim.offset);
+      const laid = advance(field, field.now + 50).flatMap((e) => (e.kind === "cast" && e.skill === "sanctuary" ? [e.spot] : []))[0];
+      expect(laid?.x).toBeCloseTo(aim.spot.x, 2);
+      expect(laid?.z).toBeCloseTo(aim.spot.z, 2);
+    }
+    expect(groundAim("guardianlight", 1, null, me, undefined, T0)).toBeNull();
+  });
+
   test("the ring the phone draws is where the room lands the rain, for a pushed stick, a held stick in the dead zone and none", () => {
     for (const stick of [{ x: 0.6, z: 0.2 }, { x: -0.1, z: 0.05 }, { x: 0.3, z: -0.9 }, null]) {
       const field = archer();

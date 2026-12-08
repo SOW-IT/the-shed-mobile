@@ -203,17 +203,19 @@ describe("another player is drawn behind the room, their swing and casts include
   const archer: SeenFighter = { id: "you", x: 0, z: 0, heading: 0, walking: false, level: 12, exp: 0, hp: 50, swingAt: 1000, guardUntil: 900, lockedOn: null, portalSince: null, dead: false, name: "You", look: {} as SeenFighter["look"], job: "archer" };
 
   test("every moment they carry moves by the playout delay, so the bow draws from its start in step with where they stand", () => {
-    expect(drawnLater({ ...archer, cast: { skill: "doubleshot", at: 2000, heading: 1 }, charging: 3000, wallUntil: 4000, portalSince: 5000 }, 150)).toMatchObject({
+    expect(drawnLater({ ...archer, cast: { skill: "doubleshot", at: 2000, heading: 1 }, charging: 3000, wallUntil: 4000, shieldUntil: 4500, portalSince: 5000 }, 150)).toMatchObject({
       swingAt: 1150,
       guardUntil: 1050,
       cast: { skill: "doubleshot", at: 2150, heading: 1 },
       charging: 3150,
       wallUntil: 4150,
+      shieldUntil: 4650,
       portalSince: 5150,
     });
     const still = drawnLater({ ...archer, swingAt: null, cast: null, charging: null }, 150);
     expect(still).toMatchObject({ swingAt: null, cast: null, charging: null, portalSince: null });
     expect(still).not.toHaveProperty("wallUntil");
+    expect(still).not.toHaveProperty("shieldUntil");
     expect(still).not.toHaveProperty("ultimate");
     expect(drawnLater({ ...archer, ultimate: { skill: "shadowveil", at: 2000, until: 12000 } }, 150).ultimate).toEqual({ skill: "shadowveil", at: 2150, until: 12150 });
   });

@@ -34,6 +34,8 @@ import {
   UPGRADE_CASTER,
   UPGRADE_CHOOSERS,
   UPGRADE_LOCKED,
+  UPGRADE_NOVA,
+  UPGRADE_WARPER,
   monthsBefore,
   ONE_KILL_TO_LV2,
   person,
@@ -179,7 +181,7 @@ describe("the backyard", () => {
 
 describe("the Plains checks' fighters", () => {
   test("each check signs in as its own fighter, so checks sharing one backend never move each other's gear, HP or potions", () => {
-    const fighters = [BAG_EQUIP_PERSON, BEACH_PERSON, HIGHLANDS_PERSON, FENCE_PERSON, CLASSED_PERSON, CREEP_ARCHER, POTION_PERSON, HP_WATCHER, ...HURT_PEOPLE, ...FOUNTAIN_PEOPLE, LEVEL_UP_WATCHER, ...LEVEL_UP_PEOPLE, MAP_ZOOM_PERSON, HEAL_MAGE, HEAL_FRIEND, SKILLS_BEGINNER, SKILLS_CLASSED, SKILLS_SPENDER, SKILLS_MAXED, QUEST_KILLER, KIT_PERSON, KIT_BEGINNER, ...UPGRADE_CHOOSERS, UPGRADE_LOCKED, UPGRADE_CASTER];
+    const fighters = [BAG_EQUIP_PERSON, BEACH_PERSON, HIGHLANDS_PERSON, FENCE_PERSON, CLASSED_PERSON, CREEP_ARCHER, POTION_PERSON, HP_WATCHER, ...HURT_PEOPLE, ...FOUNTAIN_PEOPLE, LEVEL_UP_WATCHER, ...LEVEL_UP_PEOPLE, MAP_ZOOM_PERSON, HEAL_MAGE, HEAL_FRIEND, SKILLS_BEGINNER, SKILLS_CLASSED, SKILLS_SPENDER, SKILLS_MAXED, QUEST_KILLER, KIT_PERSON, KIT_BEGINNER, ...UPGRADE_CHOOSERS, UPGRADE_LOCKED, UPGRADE_CASTER, UPGRADE_WARPER, UPGRADE_NOVA];
     expect(new Set(fighters).size).toBe(fighters.length);
   });
 
@@ -257,6 +259,16 @@ describe("the Plains checks' fighters", () => {
     const caster = learned(UPGRADE_CASTER);
     expect([upgradeState(caster.learned, "tripleclaw"), upgradeState(caster.learned, "fireball")]).toEqual(["closed", "taken"]);
     expect(caster.learned).toContainEqual({ id: "fireball", level: 3 });
+  });
+
+  test("the Mage upgrades check's Mages hold all four of Blink's and Group Heal's upgrades between them, at rank 3, and start hurt", () => {
+    const states = (i) => {
+      const row = rows().plainsProfiles.find((profile) => profile.email === person(i).email);
+      const learned = classLearnedOf(row.jobSkills, row.jobUpgrades, row.job);
+      return { hp: row.hp, ...Object.fromEntries(["warp", "novastep", "sanctuary", "guardianlight"].map((id) => [id, upgradeState(learned, id)])), ranks: learned.filter((entry) => ["warp", "novastep", "sanctuary", "guardianlight"].includes(entry.id)).map((entry) => entry.level) };
+    };
+    expect(states(UPGRADE_WARPER)).toEqual({ hp: 40, warp: "taken", novastep: "closed", sanctuary: "closed", guardianlight: "taken", ranks: [3, 3] });
+    expect(states(UPGRADE_NOVA)).toEqual({ hp: 40, warp: "closed", novastep: "taken", sanctuary: "taken", guardianlight: "closed", ranks: [3, 3] });
   });
 
   test("the Bag equip check's fighter wears the Bronze sword and owns it, with the Starter sword to swap to", () => {
