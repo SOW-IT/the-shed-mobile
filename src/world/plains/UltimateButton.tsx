@@ -7,12 +7,13 @@ import { hud, plains as colours, ultimates as tint } from "../palette";
 import { useFrame, type Frames } from "./frames";
 import { useTicked } from "./drawn";
 import { ULTIMATE_SIZE } from "./hudLayout";
+import { keyLabel } from "../keyBindings";
+import { useKeyBindings } from "../useKeyBindings";
 import { SKILL_ICONS } from "./skillIcons";
 import { COOLING_ICON_OPACITY } from "./skillReady";
 import { CooldownPie } from "./SkillFx";
 import type { FieldView } from "./usePlainsRoom";
 
-export const ULTIMATE_KEY = "t";
 const RING = 6;
 const GLOW = 6;
 const PULSE_MS = 900;
@@ -46,6 +47,7 @@ type Props = {
 
 export const UltimateButton = ({ ultimate, frames, spot, gesture, hidden, held, off, still, onAccessibilityTap }: Props) => {
   const state = useFrame(frames, stateOf);
+  const bindings = useKeyBindings();
   const percent = useFrame(frames, (view) => Math.floor(100 * Math.min(1, view?.me.ult ?? 0)));
   const share = useTicked(frames, ringShare);
   const pulse = useTicked(frames, (view) => (view && stateOf(view) === "full" ? (still ? 1 : 0.55 + 0.45 * Math.sin((2 * Math.PI * view.now) / PULSE_MS)) : 0));
@@ -74,7 +76,7 @@ export const UltimateButton = ({ ultimate, frames, spot, gesture, hidden, held, 
           </View>
           {held || off ? <View pointerEvents="none" style={[styles.rim, off ? styles.rimOff : null]} /> : null}
         </View>
-        {Platform.OS === "web" ? <Text style={styles.key}>{ULTIMATE_KEY.toUpperCase()}</Text> : null}
+        {Platform.OS === "web" ? <Text style={styles.key}>{keyLabel(bindings.ultimate)}</Text> : null}
       </View>
     </GestureDetector>
   );

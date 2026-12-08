@@ -8,6 +8,17 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.48] - 2026-12-09
+
+### Added
+- On the web, keyboard shortcuts in the World and the Plains: Enter opens the chat (Enter again sends, Esc closes it), M the world map, B the bag, K Skills, J Quests, C (in the Plains) your fighter card, T your Ultimate, 1 drinks the potion in the potion slot, and Esc closes what's open or opens Settings. Press ? or H for a card listing every key.
+- Every key on that card except Esc and ? can be changed: click it and press the new key. A key another action already uses swaps the two, and Reset to defaults puts them all back. The keys are kept in this browser.
+
+## [2.17.47] - 2026-12-09
+
+### Changed
+- Plains: the Rogue's Shadow Step starts weaker. At rank 1 the next stab is a sure critical hit only within 1.2 seconds (up to 2 seconds at rank 10), and its cooldown starts at 2.6 seconds, longer than a maxed Dodge, falling to 2 seconds at rank 10.
+
 ## [2.17.46] - 2026-12-09
 
 ### Added

@@ -541,8 +541,9 @@ The golden mark an Archer's Falling Star puts on the ground where it will land,
 _Avoid_: target, reticle (the Archer's own aim ring while holding)
 
 **Primed stab**:
-A Rogue's next basic stab within 2 seconds of a Shadow Step: a sure critical
-hit with extra damage. The dagger glows while it lasts.
+A Rogue's next basic stab soon after a Shadow Step (within 1.2 seconds at
+rank 1, up to 2 at rank 10): a sure critical hit with extra damage. The
+dagger glows while it lasts.
 _Avoid_: charged stab (a charge is a held skill)
 
 **Lost** (a monster):

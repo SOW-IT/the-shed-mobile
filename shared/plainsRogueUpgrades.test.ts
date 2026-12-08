@@ -124,17 +124,23 @@ describe("the numbers Daniel decided (8 Dec; rank 1 are his)", () => {
     for (let rank = 1; rank <= 10; rank++) expect(jobCooldownOf("backstab", rank)).toBe(jobCooldownOf("twinstab", 10));
   });
 
-  test("Shadow Step: 0.55 s untouchable and a sure critical +50% within 2 s, to 0.7 s and +120%; Smoke Bomb: lost 1.5 s, to 3 s; both at Dodge's 2 s", () => {
+  test("Shadow Step: 0.55 s untouchable and a sure critical +50% within 1.2 s, to 0.7 s and +120% within 2 s; Smoke Bomb: lost 1.5 s, to 3 s", () => {
     for (const id of ["shadowstep", "smokebomb"] as const) {
       expect(jobSafeMs(id, 1)).toBe(550);
       expect(jobSafeMs(id, 10)).toBeCloseTo(700, 0);
-      for (let rank = 1; rank <= 10; rank++) expect(jobCooldownOf(id, rank)).toBe(jobCooldownOf("dodge", 10));
     }
-    expect(shadowStepOf(1)).toEqual({ ms: 2000, bonus: 0.5 });
+    for (let rank = 1; rank <= 10; rank++) expect(jobCooldownOf("smokebomb", rank)).toBe(jobCooldownOf("dodge", 10));
+    // Daniel, 9 Dec 2026: "start with only 1.2s of critical hit chance and cooldown should start longer than lvl 10 of dodge".
+    // The cooldown falls as Dodge's does, 2.6 s to 2 s, never under Dodge at rank 10; the window grows 1.2 s to 2 s.
+    expect(Array.from({ length: 10 }, (_, i) => jobCooldownOf("shadowstep", i + 1))).toEqual([2600, 2500, 2500, 2400, 2300, 2300, 2200, 2100, 2100, 2000]);
+    for (let rank = 1; rank <= 10; rank++) expect(jobCooldownOf("shadowstep", rank)).toBe(jobCooldownOf("dodge", rank));
+    expect(jobCooldownOf("shadowstep", 1)).toBeGreaterThan(jobCooldownOf("dodge", 10));
+    expect(Array.from({ length: 10 }, (_, i) => shadowStepOf(i + 1).ms)).toEqual([1200, 1300, 1400, 1500, 1600, 1600, 1700, 1800, 1900, 2000]);
+    expect(shadowStepOf(1)).toEqual({ ms: 1200, bonus: 0.5 });
     expect(shadowStepOf(10).bonus).toBeCloseTo(1.2, 3);
     expect(smokeMsOf(1)).toBe(1500);
     expect(smokeMsOf(10)).toBe(3000);
-    expect(jobSkillNumbers("shadowstep", 1)).toBe("0.55 s untouchable, your next stab within 2 s a sure critical hit for 200%, 2 s cooldown");
+    expect(jobSkillNumbers("shadowstep", 1)).toBe("0.55 s untouchable, your next stab within 1.2 s a sure critical hit for 200%, 2.6 s cooldown");
     expect(jobSkillNumbers("shadowstep", 10)).toBe("0.7 s untouchable, your next stab within 2 s a sure critical hit for 270%, 2 s cooldown");
     expect(jobSkillNumbers("smokebomb", 1)).toBe("0.55 s untouchable, monsters chasing you lose you for 1.5 s, 2 s cooldown");
     expect(jobSkillNumbers("smokebomb", 10)).toBe("0.7 s untouchable, monsters chasing you lose you for 3 s, 2 s cooldown");
@@ -294,7 +300,7 @@ describe("Shadow Step in a map", () => {
     const cast = ofKind(run(field, STEP_MS), "cast");
     expect(cast).toMatchObject([{ skill: "shadowstep" }]);
     expect(me.safe).toMatchObject({ until: cast[0].at + 550 });
-    expect(me.primed).toEqual({ until: cast[0].at + 2000, bonus: 0.5 });
+    expect(me.primed).toEqual({ until: cast[0].at + 1200, bonus: 0.5 });
     run(field, 300);
     // A slime right in front: the next stab lands on it.
     const [slime] = monsters(field, [{ x: me.x + Math.sin(me.heading), z: me.z + Math.cos(me.heading) }]);
@@ -308,11 +314,24 @@ describe("Shadow Step in a map", () => {
     expect(hits[1].damage).toBeLessThan(hits[0].damage);
   });
 
-  test("the priming runs out after 2 s", () => {
+  test("the priming runs out after 2 s at rank 10", () => {
     const field = rogue(taking("shadowstep", 10));
     const me = field.fighters.me;
     press(field, "shadowstep");
     run(field, 2100);
+    const [slime] = monsters(field, [{ x: me.x + Math.sin(me.heading), z: me.z + Math.cos(me.heading) }]);
+    const was = plainRollAt(slime, "sword");
+    me.input.attack = true;
+    const hits = hitsUntil(field, 1);
+    expect(hits[0]).toMatchObject({ damage: swordRoll(me, was) });
+    expect(hits[0].crit).toBeUndefined();
+  });
+
+  test("the priming runs out after 1.2 s at rank 1", () => {
+    const field = rogue(taking("shadowstep"));
+    const me = field.fighters.me;
+    press(field, "shadowstep");
+    run(field, 1300);
     const [slime] = monsters(field, [{ x: me.x + Math.sin(me.heading), z: me.z + Math.cos(me.heading) }]);
     const was = plainRollAt(slime, "sword");
     me.input.attack = true;

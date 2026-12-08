@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { Animated, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { api } from "../../../convex/_generated/api";
 import { USE_NATIVE_DRIVER } from "@/theme";
-import { canRaise, learnedOf, pointsLeft, SKILL_IDS, SKILL_MAX, skillLevel, SKILLS, SLOT_KEYS } from "@shared/plainsSkills";
+import { canRaise, learnedOf, pointsLeft, SKILL_IDS, SKILL_MAX, skillLevel, SKILLS } from "@shared/plainsSkills";
 import {
   canRaiseJobSkill,
   classLearnedOf,
@@ -37,6 +37,8 @@ import { BASIC_TAGLINES, SKILL_TAGLINES } from "./skillTaglines";
 import { SkillTile, tileState } from "./SkillTile";
 import { ChangeChips, StatChips } from "./StatChips";
 import { TapBox } from "./TapBox";
+import { keyLabel, SKILL_ACTIONS, type Bindings } from "../keyBindings";
+import { useKeyBindings } from "../useKeyBindings";
 
 type Props = { onClose: () => void; onLearned?: () => void };
 
@@ -45,7 +47,7 @@ type Row = { id: CastSkill; name: string; blurb: string; at: number; max: number
 
 type Pick = CastSkill | "basic";
 
-const slotKey = (slot: number) => (slot < 0 ? null : Platform.OS === "web" ? SLOT_KEYS[slot].toUpperCase() : `${slot + 1}`);
+const slotKey = (slot: number, bindings: Bindings) => (slot < 0 ? null : Platform.OS === "web" ? keyLabel(bindings[SKILL_ACTIONS[slot]]) : `${slot + 1}`);
 
 const PULSE_MS = 120;
 const SHORT_MAX = 400;
@@ -58,6 +60,7 @@ export const SkillsCard = ({ onClose, onLearned }: Props) => (
 
 export const SkillsBody = ({ onLearned }: { onLearned?: (() => void) | undefined }) => {
   const mine = useQuery(api.plains.mine, {});
+  const bindings = useKeyBindings();
   const learn = useMutation(api.plains.learnSkill);
   const learnJob = useMutation(api.plains.learnJobSkill);
   const panel = usePanelSize();
@@ -175,7 +178,7 @@ export const SkillsBody = ({ onLearned }: { onLearned?: (() => void) | undefined
       <View style={[styles.tiles, job ? null : styles.tilesAlone]}>
         {rows.map((row) => {
           const state = tileState(row.at, row.max, row.open);
-          const key = slotKey(slots.indexOf(row.id));
+          const key = slotKey(slots.indexOf(row.id), bindings);
           return (
             <View key={row.id} style={styles.column}>
               <SkillTile
@@ -230,7 +233,7 @@ export const SkillsBody = ({ onLearned }: { onLearned?: (() => void) | undefined
                     <View style={styles.pair}>
                       {pair.map((up) => {
                         const state = up.upgrade?.state ?? "locked";
-                        const key = slotKey(slots.indexOf(up.id));
+                        const key = slotKey(slots.indexOf(up.id), bindings);
                         const words = state === "locked" ? "locked" : state === "open" ? "ready to choose" : state === "closed" ? "not chosen" : `rank ${up.at} of ${up.max}`;
                         return (
                           <View key={up.id} style={styles.pairItem}>

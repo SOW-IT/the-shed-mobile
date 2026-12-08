@@ -366,7 +366,7 @@ export const DevotionalPromptDialog = ({
  * among its own controls, and when it closes hand focus back to whatever had it
  * before (the button that opened it), if that is still on the page.
  */
-const useWebFocusTrap = (open: boolean) => {
+export const useWebFocusTrap = (open: boolean) => {
   const box = useRef<ComponentRef<typeof View>>(null);
   useEffect(() => {
     if (Platform.OS !== "web" || !open || typeof document === "undefined") return;
