@@ -191,3 +191,11 @@ test("the room's level up bursts over whoever levelled, you or another fighter i
   expect(shown([{ kind: "level", fighter: "me", level: 3 }])).toEqual([expect.objectContaining({ kind: "levelup", fighter: "me", level: 3 })]);
   expect(shown([{ kind: "level", fighter: "mate", level: 7 }])).toEqual([expect.objectContaining({ kind: "levelup", fighter: "mate", level: 7 })]);
 });
+
+test("gear that drops for you flies to you and shows a Dropped notice; someone else's only flies", () => {
+  expect(shown([{ kind: "gear", item: "steel-helmet", to: "me", x: 1, z: 2 }])).toEqual([
+    expect.objectContaining({ kind: "drop", item: "steel-helmet", to: "me" }),
+    expect.objectContaining({ kind: "banner", text: "Dropped: Steel helmet" }),
+  ]);
+  expect(shown([{ kind: "gear", item: "steel-helmet", to: "other", x: 1, z: 2 }]).map((e) => e.kind)).toEqual(["drop"]);
+});

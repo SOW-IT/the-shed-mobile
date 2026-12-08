@@ -101,6 +101,7 @@ import {
   TOUCH_TRUST_MS,
   PIERCE_MS,
 } from "./plains";
+import { gearDropsAt } from "./plainsGear";
 import { DRINK_GAP_MS, type Potions } from "./plainsPotions";
 import { WALK_SPEED } from "./world";
 
@@ -609,23 +610,38 @@ describe("fighting", () => {
     expect(spoils).toMatchObject([{ item: "green-snail-shell", to: "a", ...killedAt }]);
   });
 
-  test("a green snail drops a Bronze sword about once in 3,000 kills, to whoever did the most damage", () => {
-    expect(PLAINS.plains1.gearDrop).toEqual({ id: "bronze-sword", chance: 1 / 3000 });
+  test("dropped gear comes from the monster's level window and flies from where it died", () => {
     const field = fieldWith(["a", "b"], 1);
     const snail = only(field, { x: 5, z: 5 }, { hp: 1, damage: { a: 15, b: 8 } });
     Object.assign(field.fighters.a, { x: 5, z: 4, heading: 0 });
     Object.assign(field.fighters.b, { x: -8, z: -8 });
     let drops: FieldEvent[] = [];
-    let tries = 0;
     for (let seed = 1; seed < 40_000 && drops.length === 0; seed++) {
-      tries = seed;
       field.seed = seed;
       const copy: Field = structuredClone(field);
       copy.fighters.a.input.attack = true;
       drops = ofKind(run(copy, HIT_AT_MS + STEP_MS), "gear");
     }
-    expect(drops).toMatchObject([{ kind: "gear", item: "bronze-sword", to: "a", x: snail.x, z: snail.z }]);
-    expect(tries).toBeGreaterThan(10);
+    expect(drops).toMatchObject([{ kind: "gear", to: "a", x: snail.x, z: snail.z }]);
+    expect(gearDropsAt(1, undefined)).toContain((drops[0] as Extract<FieldEvent, { kind: "gear" }>).item);
+  });
+
+  test("about 1 kill in 200 drops gear, and only to the killer", () => {
+    const field = fieldWith(["a", "b"], 1);
+    only(field, { x: 5, z: 5 }, { hp: 1, damage: { a: 0, b: 40 } });
+    Object.assign(field.fighters.a, { x: 5, z: 4, heading: 0 });
+    Object.assign(field.fighters.b, { x: -8, z: -8 });
+    const kills = 6000;
+    const drops: FieldEvent[] = [];
+    for (let seed = 1; seed <= kills; seed++) {
+      field.seed = seed;
+      const copy: Field = structuredClone(field);
+      copy.fighters.a.input.attack = true;
+      drops.push(...ofKind(run(copy, HIT_AT_MS + STEP_MS), "gear"));
+    }
+    expect(drops.length).toBeGreaterThan(kills / 200 / 2);
+    expect(drops.length).toBeLessThan((kills / 200) * 2);
+    for (const drop of drops) expect(drop).toMatchObject({ to: "a" });
   });
 
   test("a better sword hits harder and armour takes Defence off a snail's touch", () => {
@@ -645,8 +661,8 @@ describe("fighting", () => {
       touches.push(...ofKind(run(field, STEP_MS), "hurt").map((h) => h.damage));
     }
     expect(touches.length).toBeGreaterThan(0);
-    for (const d of touches) expect(d).toBeGreaterThanOrEqual(6);
-    for (const d of touches) expect(d).toBeLessThanOrEqual(8);
+    for (const d of touches) expect(d).toBeGreaterThanOrEqual(5);
+    for (const d of touches) expect(d).toBeLessThanOrEqual(7);
   });
 
   test("the phone predicts the same hits with gear as the room deals", () => {
@@ -655,7 +671,7 @@ describe("fighting", () => {
     const bare = { id: "me", level: 1, hp: 50 };
     expect(swordRoll(geared, snail)).toBeGreaterThanOrEqual(18);
     expect(swordRoll(bare, snail)).toBeLessThanOrEqual(9);
-    expect(touchRoll(geared, snail)).toBe(Math.max(1, touchRoll(bare, snail) - 2));
+    expect(touchRoll(geared, snail)).toBe(Math.max(1, touchRoll(bare, snail) - 3));
     expect(swordRoll({ ...bare, gear: { sword: "made-up" } }, snail)).toBe(swordRoll(bare, snail));
   });
 
@@ -974,9 +990,10 @@ describe("what Convex accepts", () => {
 describe("what Convex accepts for dropped gear", () => {
   const saved = { level: 1, exp: 0, credit: 60, creditAt: T0, batch: 0 };
 
-  test("no more swords than kills, and only gear a monster can drop", () => {
+  test("no more gear than kills, and only gear a monster can drop", () => {
     const after = acceptClaim("plains1", saved, { batch: 1, exp: 4, kills: 2, spoils: {}, gear: { "bronze-sword": 5, "steel-plate": 1 }, died: false }, T0 + 60_000);
     expect(after.gear).toEqual({ "bronze-sword": 2 });
+    expect(acceptClaim("plains1", saved, { batch: 1, exp: 4, kills: 3, spoils: {}, gear: { "leather-cap": 1, "bronze-mail": 1, "starter-sword": 1, "iron-helmet": 1 }, died: false }, T0 + 60_000).gear).toEqual({ "leather-cap": 1, "bronze-mail": 1 });
     expect(acceptClaim("plains1", saved, { batch: 1, exp: 4, kills: 2, spoils: {}, died: false }, T0 + 60_000).gear).toEqual({});
   });
 });
@@ -1154,10 +1171,10 @@ describe("The Plains 2 and 3", () => {
     for (const spec of Object.values(MONSTERS)) expect(Object.hasOwn(SPOILS, spec.spoil.id)).toBe(true);
   });
 
-  test("each map's monsters, recommended levels and sword drop", () => {
-    expect(PLAINS.plains2).toMatchObject({ recommended: [3, 6], gearDrop: { id: "iron-sword", chance: 1 / 3000 } });
+  test("each map's monsters and recommended levels", () => {
+    expect(PLAINS.plains2).toMatchObject({ recommended: [3, 6] });
     expect(new Set(PLAINS.plains2.monsters)).toEqual(new Set(["blue-snail", "red-snail"]));
-    expect(PLAINS.plains3).toMatchObject({ recommended: [6, 9], gearDrop: { id: "steel-sword", chance: 1 / 3000 } });
+    expect(PLAINS.plains3).toMatchObject({ recommended: [6, 9] });
     expect(new Set(PLAINS.plains3.monsters)).toEqual(new Set(["red-snail", "stump"]));
     expect(recommendedLabel("plains2")).toBe("Lv. 3-6");
     expect(isPlainsMap("plains3")).toBe(true);
@@ -1198,15 +1215,15 @@ describe("The Plains 2 and 3", () => {
     expect(acceptClaim("plains1", saved, { batch: 1, exp: 4, kills: 2, spoils: {}, died: false }, T0).killsBy).toEqual({ "green-snail": 2 });
   });
 
-  test("a map's EXP cap follows its own monsters, and only its own sword drops", () => {
+  test("a map's EXP cap follows its own monsters, and only gear near its monsters' levels drops", () => {
     const saved = { level: 1, exp: 0, credit: 60, creditAt: T0, batch: 0 };
     expect(acceptClaim("plains1", saved, { batch: 1, exp: 100, kills: 2, spoils: {}, died: false }, T0).gained).toBe(8);
     // The Plains 3's best kill is its Giant Snail (20).
     expect(acceptClaim("plains3", saved, { batch: 1, exp: 1000, kills: 2, spoils: {}, died: false }, T0).gained).toBe(2 * MONSTERS[GIANT_SNAIL_KIND].exp);
-    expect(acceptClaim("plains2", saved, { batch: 1, exp: 8, kills: 2, spoils: {}, gear: { "bronze-sword": 1, "iron-sword": 1 }, died: false }, T0).gear).toEqual({ "iron-sword": 1 });
+    expect(acceptClaim("plains2", saved, { batch: 1, exp: 8, kills: 2, spoils: {}, gear: { "steel-sword": 1, "iron-sword": 1 }, died: false }, T0).gear).toEqual({ "iron-sword": 1 });
   });
 
-  test("a stump hits harder and a Plains 3 kill can drop a Steel sword", () => {
+  test("a Plains 3 kill drops gear from the stump's level window", () => {
     const field = newField("plains3", T0, 3);
     addFighter(field, newFighter("me", { level: 7, exp: 0 }, { x: 0, z: 0 }, T0));
     only(field, { x: 0, z: 1 }, { kind: "stump", hp: 1 });
@@ -1218,7 +1235,8 @@ describe("The Plains 2 and 3", () => {
       copy.fighters.me.input.attack = true;
       drops = ofKind(run(copy, HIT_AT_MS + STEP_MS), "gear");
     }
-    expect(drops[0]).toMatchObject({ item: "steel-sword", to: "me" });
+    expect(drops[0]).toMatchObject({ kind: "gear", to: "me" });
+    expect(gearDropsAt(MONSTERS.stump.level, undefined)).toContain((drops[0] as Extract<FieldEvent, { kind: "gear" }>).item);
   });
 });
 
@@ -1350,10 +1368,10 @@ describe("The Forest 1", () => {
     expect(SPOILS["mushroom-cap"].name).toBe("Mushroom cap");
   });
 
-  test("it is reached from The Plains 3's far portal, leads on to The Forest 2 and The Beach 1, recommends Lv. 9-12 and drops no sword", () => {
+  test("it is reached from The Plains 3's far portal, leads on to The Forest 2 and The Beach 1, and recommends Lv. 9-12", () => {
     expect(PLAINS.plains3.portals.map((p) => p.to)).toEqual(["plains2", "forest1"]);
     expect(PLAINS.forest1.portals.map((p) => p.to)).toEqual(["plains3", "forest2", "beach1"]);
-    expect(PLAINS.forest1).toMatchObject({ title: "The Forest 1", recommended: [9, 12], gearDrop: null });
+    expect(PLAINS.forest1).toMatchObject({ title: "The Forest 1", recommended: [9, 12] });
     expect(new Set(PLAINS.forest1.monsters)).toEqual(new Set(["mushroom", "slime"]));
     expect(PLAINS.forest1.signpost?.quests).toBe("forest1");
     expect(isPlainsMap("forest1")).toBe(true);
@@ -1433,12 +1451,11 @@ describe("The Forest 1", () => {
     expect(shroom.z).toBeLessThan(5 - 1);
   });
 
-  test("a slime does not split when it dies, and nothing drops a sword in the forest", () => {
+  test("a slime does not split when it dies", () => {
     const field = newField("forest1", T0, 3);
     addFighter(field, newFighter("me", { level: 15, exp: 0 }, { x: 0, z: 0 }, T0));
     only(field, { x: 0, z: 1 }, { kind: "slime", hp: 1 });
     Object.assign(field.fighters.me, { heading: 0 });
-    let gear = 0;
     for (let i = 0; i < 400; i++) {
       const copy = structuredClone(field);
       copy.seed = i;
@@ -1446,14 +1463,12 @@ describe("The Forest 1", () => {
       const events = run(copy, HIT_AT_MS + STEP_MS);
       expect(ofKind(events, "kill")).toHaveLength(1);
       expect(copy.monsters.filter((m) => m.kind === "slime")).toHaveLength(0);
-      gear += ofKind(events, "gear").length;
     }
-    expect(gear).toBe(0);
   });
 
-  test("the forest's claim caps EXP at its best kill, a slime's 28, and refuses swords", () => {
+  test("the forest's claim caps EXP at its best kill, a slime's 28, and refuses gear far from its levels", () => {
     const saved = { level: 10, exp: 0, credit: 20, creditAt: T0, batch: 0 };
-    const after = acceptClaim("forest1", saved, { batch: 1, exp: 999, kills: 3, killsBy: { mushroom: 2, slime: 1 }, spoils: { "mushroom-cap": 1 }, gear: { "steel-sword": 1 }, died: false }, T0);
+    const after = acceptClaim("forest1", saved, { batch: 1, exp: 999, kills: 3, killsBy: { mushroom: 2, slime: 1 }, spoils: { "mushroom-cap": 1 }, gear: { "runed-plate": 1 }, died: false }, T0);
     // #785's old-room ceiling (slimes 30) is gone: rooms on main before the levelling review already gave 22.
     expect(after.gained).toBe(84);
     expect(acceptClaim("forest1", saved, { batch: 1, exp: 84, kills: 3, killsBy: { slime: 3 }, spoils: {}, died: false }, T0).gained).toBe(84);

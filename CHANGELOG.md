@@ -8,6 +8,24 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.34] - 2026-12-08
+
+### Changed
+- **The Plains: armour keeps up with monster damage.** Armour Defence now grows with the monsters, so a full set takes about 40% off an on-level monster's touch at every level: helmets 1, 2, 3, 5, 7, 9, 11 and body armour 2, 3, 5, 6, 9, 11, 13 (Lv. 1 to 30). A full Runed set takes 24 off each hit, up from 19. Prices stay the same.
+
+## [2.17.33] - 2026-12-08
+
+### Changed
+- The Plains: the Rogue's stab is a little slower, every 0.6 s (was 0.55 s), so its damage a second comes down about 7% (1.86 at rank 1, was 2.01). It still does the most damage of any class.
+
+## [2.17.32] - 2026-12-08
+
+### Added
+- **Monsters drop gear.** Any monster in the fields now drops a piece of gear 1 kill in 200, picked from Wilfred's gear within 3 levels of the monster's level. Weapons are only for your class (a beginner gets the Bronze, Iron or Steel sword). It goes to whoever landed the killing hit and to each party member on the map, each a piece for their own class, flies into the Bag, and "Dropped: Steel helmet" shows across the top. The Giant Snail now drops a Steel helmet or Steel plate 1 kill in 10 (was 1 in 50).
+
+### Removed
+- The Plains 1 to 3 no longer drop their own sword 1 kill in 3,000; those swords are part of the new drops.
+
 ## [2.17.31] - 2026-12-08
 
 ### Fixed

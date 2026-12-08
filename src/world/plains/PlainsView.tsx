@@ -1001,7 +1001,7 @@ const camFor = (stage: Stage, view: FieldView | null, bottomClear: number): Plai
 const BossBanner = ({ frames, top }: { frames: Frames<FieldView>; top: number }) => {
   const banner = useFrame(frames, (view) => {
     if (!view) return null;
-    const found = view.effects.find((e): e is Extract<Effect, { kind: "banner" }> => e.kind === "banner" && view.now - e.at >= 0 && view.now - e.at < BANNER_MS);
+    const found = view.effects.filter((e): e is Extract<Effect, { kind: "banner" }> => e.kind === "banner" && view.now - e.at >= 0 && view.now - e.at < BANNER_MS).at(-1);
     return found ? found.text : null;
   });
   if (!banner) return null;

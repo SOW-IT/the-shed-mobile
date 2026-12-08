@@ -1,5 +1,5 @@
 import { type FieldEvent, SPOIL_NAMES } from "../../../shared/plains";
-import { GEAR } from "../../../shared/plainsGear";
+import { GEAR, type GearId } from "../../../shared/plainsGear";
 import { isPotionId } from "../../../shared/plainsPotions";
 import type { CastSkill, Job } from "../../../shared/plainsJobs";
 import type { ShotTime } from "./shotTiming";
@@ -12,6 +12,8 @@ const isZone = (skill: CastSkill): skill is ZoneSkill => ZONES.includes(skill);
 export const ZONE_MS = 600;
 export const ZONE_FADE_MS = 300;
 export const ARROW_FLIGHT_MS = 160;
+
+const droppedNotice = (item: GearId) => `Dropped: ${GEAR[item].name}`;
 
 export const zoneLasts = (skill: ZoneSkill, lasts: number) => (skill === "arrowrain" ? lasts + ZONE_FADE_MS : lasts);
 
@@ -74,7 +76,10 @@ export const effectsOf = (
         { id: id(), kind: "label", text: `+1 ${SPOIL_NAMES[event.item]}`, at, tone: "plain" },
       ];
     }
-    if (event.kind === "gear" && Object.hasOwn(GEAR, event.item)) return [{ id: id(), kind: "drop", item: event.item, to: event.to, x: event.x, z: event.z, at }];
+    if (event.kind === "gear" && Object.hasOwn(GEAR, event.item)) {
+      const drop: Effect = { id: id(), kind: "drop", item: event.item, to: event.to, x: event.x, z: event.z, at };
+      return event.to === me ? [drop, { id: id(), kind: "banner", text: droppedNotice(event.item), at }] : [drop];
+    }
     if (event.kind === "drink" && event.healed > 0) return [{ id: id(), kind: "heal", fighter: event.fighter, amount: event.healed, at, ...(isPotionId(event.potion) ? { potion: event.potion } : {}) }];
     if (event.kind === "level") return [{ id: id(), kind: "levelup", fighter: event.fighter, level: event.level, at }];
     if (event.kind === "cast" && isZone(event.skill) && event.size !== undefined) {

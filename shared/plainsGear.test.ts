@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
-import { BARE, canEquip, classLockOf, classOnlyLabel, compareToWorn, defenceOf, equippedFor, GEAR, GEAR_IDS, gearOfSlot, gearSeen, hitTaken, isGearId, needsConfirm, ownedCount, sellPrice, statOf, swordDamage, weaponKindOf, type GearCatalogue, type GearSpec } from "./plainsGear";
-import { MAX_LEVEL } from "./plains";
+import { BARE, canEquip, classLockOf, classOnlyLabel, compareToWorn, defenceOf, equippedFor, GEAR, GEAR_DROP_CHANCE, GEAR_IDS, gearDropAt, gearDropsAt, gearOfSlot, gearSeen, hitTaken, isGearId, needsConfirm, ownedCount, sellPrice, statOf, swordDamage, weaponKindOf, type GearCatalogue, type GearSpec } from "./plainsGear";
+import { GIANT_SNAIL_KIND, MAX_LEVEL, MONSTERS } from "./plains";
 
 describe("Wilfred's catalogue", () => {
   test("armour above Steel carries on to the level cap: Mithril at Lv. 15, Gilded at 20, Runed at 30, each tier tougher (Daniel, 5 Dec)", () => {
@@ -14,7 +14,33 @@ describe("Wilfred's catalogue", () => {
         expect(line[i].tier).toBeGreaterThanOrEqual(line[i - 1].tier);
       }
     }
-    expect(defenceOf({ helmet: "runed-helmet", body: "runed-plate" })).toBe(19);
+    expect(defenceOf({ helmet: "runed-helmet", body: "runed-plate" })).toBe(24);
+  });
+
+  test("a full set cuts 30% to 45% off the touch of a monster at its level, at every tier (Daniel, 8 Dec)", () => {
+    const monsters = Object.entries(MONSTERS).filter(([kind]) => kind !== GIANT_SNAIL_KIND).map(([, spec]) => spec);
+    const levels = [...new Set(monsters.map((m) => m.level))].sort((a, b) => a - b);
+    const touchAt = (level: number) => {
+      const here = monsters.filter((m) => m.level === level);
+      return here.reduce((sum, m) => sum + (m.touch.min + m.touch.max) / 2, 0) / here.length;
+    };
+    const onLevelTouch = (level: number) => {
+      const below = levels.filter((l) => l <= level).at(-1) ?? levels[0];
+      const above = levels.find((l) => l >= level) ?? below;
+      return below === above ? touchAt(below) : touchAt(below) + ((level - below) / (above - below)) * (touchAt(above) - touchAt(below));
+    };
+    const helmets = gearOfSlot("helmet");
+    const bodies = gearOfSlot("body");
+    expect(helmets.length).toBe(bodies.length);
+    const cuts = helmets.map((helmet, i) => {
+      const body = bodies[i];
+      expect(GEAR[body].level).toBe(GEAR[helmet].level);
+      return defenceOf({ helmet, body }) / onLevelTouch(GEAR[helmet].level);
+    });
+    for (const cut of cuts) {
+      expect(cut).toBeGreaterThanOrEqual(0.3);
+      expect(cut).toBeLessThanOrEqual(0.45);
+    }
   });
 
   test("a sword, a helmet and body armour at Lv. 1, 3, 6 and 9, priced as settled", () => {
@@ -98,8 +124,8 @@ describe("damage and Defence", () => {
   });
 
   test("Defence comes off each hit taken, never below 1", () => {
-    expect(defenceOf({ helmet: "leather-cap", body: "padded-tunic" })).toBe(2);
-    expect(defenceOf({ helmet: "steel-helmet", body: "steel-plate" })).toBe(10);
+    expect(defenceOf({ helmet: "leather-cap", body: "padded-tunic" })).toBe(3);
+    expect(defenceOf({ helmet: "steel-helmet", body: "steel-plate" })).toBe(11);
     expect(defenceOf(BARE)).toBe(0);
     expect([8, 9, 10].map((roll) => hitTaken(roll, 1, 2))).toEqual([6, 7, 8]);
     expect(hitTaken(8, 1, 10)).toBe(1);
@@ -191,5 +217,36 @@ describe("class weapons are sold to their own class only (Daniel, 7 Dec)", () =>
     expect(classOnlyLabel("rogue")).toBe("Rogues only");
     expect(classOnlyLabel("warrior")).toBe("Warriors only");
     expect(GEAR_IDS.filter((id) => classLockOf(id, undefined) !== null)).toHaveLength(12);
+  });
+});
+
+describe("gear a monster drops", () => {
+  test("one kill in 200 drops a piece", () => {
+    expect(GEAR_DROP_CHANCE).toBe(1 / 200);
+  });
+
+  test("the piece's level is within 3 of the monster's", () => {
+    expect(gearDropsAt(1, undefined).sort()).toEqual(["bronze-helmet", "bronze-mail", "bronze-sword", "leather-cap", "padded-tunic"].sort());
+    expect(gearDropsAt(12, "warrior").sort()).toEqual(["apprentice-greatsword", "mithril-helmet", "mithril-plate", "steel-helmet", "steel-plate"].sort());
+    for (let level = 1; level <= 20; level++) for (const id of gearDropsAt(level, "mage")) expect(Math.abs(GEAR[id].level - level)).toBeLessThanOrEqual(3);
+  });
+
+  test("with nothing within 3 levels, the nearest level drops", () => {
+    expect(gearDropsAt(24, "archer").sort()).toEqual(["gilded-helmet", "gilded-plate", "hunter-bow"].sort());
+    expect(gearDropsAt(40, undefined).sort()).toEqual(["runed-helmet", "runed-plate"].sort());
+  });
+
+  test("weapons are only the killer's class, a beginner's only the beginner swords, and the Starter sword never drops", () => {
+    const weapons = (job: Parameters<typeof gearDropsAt>[1]) => [...new Set(Array.from({ length: MAX_LEVEL }, (_, i) => gearDropsAt(i + 1, job)).flat())].filter((id) => GEAR[id].slot === "sword").sort();
+    expect(weapons(undefined)).toEqual(["bronze-sword", "iron-sword", "steel-sword"]);
+    expect(weapons("rogue")).toEqual(["apprentice-dagger", "phantom-dagger", "shadow-dagger"]);
+    expect(weapons("archer")).toEqual(["apprentice-bow", "hunter-bow", "ranger-bow"]);
+  });
+
+  test("the roll picks evenly across the window", () => {
+    const drops = gearDropsAt(9, undefined);
+    expect(gearDropAt(9, undefined, 0)).toBe(drops[0]);
+    expect(gearDropAt(9, undefined, 0.999999)).toBe(drops.at(-1));
+    expect(new Set(Array.from({ length: drops.length }, (_, i) => gearDropAt(9, undefined, (i + 0.5) / drops.length)))).toEqual(new Set(drops));
   });
 });
