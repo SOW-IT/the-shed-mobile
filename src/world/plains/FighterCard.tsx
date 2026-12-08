@@ -3,7 +3,7 @@ import { useQuery } from "convex/react";
 import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { api } from "../../../convex/_generated/api";
 import type { Id } from "../../../convex/_generated/dataModel";
-import { maxHp } from "@shared/plains";
+import { expToNext, MAX_LEVEL, maxHp } from "@shared/plains";
 import { BARE, type Equipped } from "@shared/plainsGear";
 import { learnedOf, SKILLS } from "@shared/plainsSkills";
 import { classLearnedOf, jobOf, JOBS, jobSkillLevel, jobSkillRow, jobSlotsOf, type CastSkill } from "@shared/plainsJobs";
@@ -17,7 +17,8 @@ import type { PartyAction } from "./PartyPanel";
 
 type Props = {
   /** The tapped fighter as the room last showed them: name, level, HP and gear come from here at once. */
-  fighter: Pick<SeenFighter, "id" | "name" | "level" | "hp" | "gear" | "dead" | "job">;
+  fighter: Pick<SeenFighter, "id" | "name" | "level" | "exp" | "hp" | "gear" | "dead" | "job">;
+  mine?: boolean;
   party?: PartyAction | null;
   onProfile: (memberId: Id<"worldMembers">, name: string) => void;
   onClose: () => void;
@@ -28,11 +29,13 @@ type Props = {
  * level and their gear and things that are related"). Kills, quests and skills come from Convex; Profile opens
  * the World's own person card (wave, mute, report).
  */
-export const FighterCard = ({ fighter, party, onProfile, onClose }: Props) => {
+export const FighterCard = ({ fighter, mine = false, party, onProfile, onClose }: Props) => {
   const card = useQuery(api.plains.fighterCard, { fighter: fighter.id });
   const gear: Equipped = fighter.gear ?? BARE;
   const top = maxHp(fighter.level, fighter.job);
   const hp = fighter.dead ? 0 : Math.max(0, Math.min(top, fighter.hp));
+  const need = expToNext(fighter.level);
+  const topLevel = fighter.level >= MAX_LEVEL;
   // A classed fighter fights with class skills, so those are the ones listed (CodeRabbit on #776).
   const job = jobOf(card?.job);
   // An upgrade stands in for the skill it came from, as it does in the skill slots.
@@ -51,6 +54,15 @@ export const FighterCard = ({ fighter, party, onProfile, onClose }: Props) => {
         </View>
         <Text style={styles.count}>{`${hp} / ${top}`}</Text>
       </View>
+      {mine ? (
+        <View style={styles.hpRow} accessible accessibilityLabel={topLevel ? "Top level" : `${fighter.exp} of ${need} EXP`} testID="fighter-card-exp">
+          <Ionicons name="sparkles" size={14} color={plainsColours.exp} />
+          <View style={styles.track}>
+            <View style={[styles.expFill, { width: topLevel ? "100%" : `${Math.min(100, (100 * fighter.exp) / need)}%` }]} />
+          </View>
+          <Text style={styles.count}>{topLevel ? "Top" : `${fighter.exp} / ${need}`}</Text>
+        </View>
+      ) : null}
       <Text style={styles.heading}>Gear</Text>
       <FighterGearRows gear={gear} ink={garden.ink} well={hud.primarySoft} />
     </View>
@@ -79,7 +91,7 @@ export const FighterCard = ({ fighter, party, onProfile, onClose }: Props) => {
           {party.label}
         </Text>
       ) : null}
-      {card ? (
+      {card && !mine ? (
         <TapBox box={styles.profileBox} look={styles.profile} accessibilityRole="button" accessibilityLabel={`${fighter.name}'s profile`} onPress={() => onProfile(card.memberId, fighter.name)} testID="fighter-card-profile">
           <Text style={styles.profileText}>Profile</Text>
         </TapBox>
@@ -135,6 +147,7 @@ const styles = StyleSheet.create({
   hpRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   track: { flex: 1, height: 8, borderRadius: 4, backgroundColor: hud.primarySoft, overflow: "hidden" },
   fill: { height: 8, borderRadius: 4, backgroundColor: plainsColours.hp },
+  expFill: { height: 8, borderRadius: 4, backgroundColor: plainsColours.exp },
   count: { color: garden.ink, fontSize: 12, fontWeight: "800" },
   heading: { color: garden.ink, fontSize: 12, fontWeight: "800", opacity: 0.75, textTransform: "uppercase", marginTop: 4 },
   gearName: { color: garden.ink, fontSize: 14, fontWeight: "700" },

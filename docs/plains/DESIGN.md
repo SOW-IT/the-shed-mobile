@@ -1151,7 +1151,7 @@ Choices the brief didn't fix (5 Dec 2026):
 
 Old phones (rebased onto PR 3's `supports(version, capability)`): capability `"class-skills"` is known since 2.16.0 (`CLASS_MIN_APP_VERSION`). For an older or missing `appVersion` the per-connection filter (`filterStateFor` in `shared/plainsRoom.ts`) shows a classed fighter's basic attack as a plain swing and hit (no `from`), drops class casts and fizzles (so no Arrow Rain `spot`), drops `heal` events, strips class skill ids from hits, drops `charged` and `wallUntil` and clears `cast` and `charging` for class skills on fighters, and leaves `jobSkills` out of the welcome and skills messages.
 
-Class weapons (`shared/plainsGear.ts`, Wilfred's sword list sells them; rare drops later): Lv. 20 Hunter bow, Shadow dagger, Knight greatsword, Sage staff (damage 30-37, 120 coins); Lv. 30 Ranger bow, Phantom dagger, Champion greatsword, Archmage staff (38-46, 180 coins), after steel (18-23, 60) and PR 3's Lv. 10 apprentice weapons (24-30, 80), so the list reads apprentice, then Lv. 20, then Lv. 30. The avatar draws any equipped weapon by its kind (`weaponKindOf`: the gear's `job`, then `JOBS[job].weapon`), never by id, so the apprentice weapons draw as a bow, dagger, greatsword or staff too. **5 Dec 2026** (Daniel: "why do all the weapons look the same?"): every weapon now has a look of its own (`weaponLook` in `src/world/plains/gearLook.ts`), in hand and as its thumbnail in the shop, the Bag and the fighter card: its kind's shape (sword, dagger, greatsword, staff, bow), then colours, a gem on the guard (the staff's orb) and a size per tier. A class's Lv. 10 weapon is plain, its Lv. 20 one bigger with a gem and trim, and its Lv. 30 one bigger again with a glow. Swords grow a little by tier. Looks only: the room and Convex never read them. Every class weapon carries `job`, so PR 3's `"class-weapons"` filter shows the Lv. 20 and Lv. 30 ones to phones older than 2.16.0 as the starter sword too, and Arrow Rain, like every other attack, passes over a monster kind the archer's phone can't draw (`unseen`).
+Class weapons (`shared/plainsGear.ts`, Wilfred's sword list sells them; rare drops later): Lv. 20 Hunter bow, Shadow dagger, Knight greatsword, Sage staff (damage 33-40 since 8 Dec 2026, was 30-37; 120 coins); Lv. 30 Ranger bow, Phantom dagger, Champion greatsword, Archmage staff (44-52 since 8 Dec 2026, was 38-46; 180 coins), after steel (18-23, 60) and PR 3's Lv. 10 apprentice weapons (24-30, 80), so the list reads apprentice, then Lv. 20, then Lv. 30. The avatar draws any equipped weapon by its kind (`weaponKindOf`: the gear's `job`, then `JOBS[job].weapon`), never by id, so the apprentice weapons draw as a bow, dagger, greatsword or staff too. **5 Dec 2026** (Daniel: "why do all the weapons look the same?"): every weapon now has a look of its own (`weaponLook` in `src/world/plains/gearLook.ts`), in hand and as its thumbnail in the shop, the Bag and the fighter card: its kind's shape (sword, dagger, greatsword, staff, bow), then colours, a gem on the guard (the staff's orb) and a size per tier. A class's Lv. 10 weapon is plain, its Lv. 20 one bigger with a gem and trim, and its Lv. 30 one bigger again with a glow. Swords grow a little by tier. Looks only: the room and Convex never read them. Every class weapon carries `job`, so PR 3's `"class-weapons"` filter shows the Lv. 20 and Lv. 30 ones to phones older than 2.16.0 as the starter sword too, and Arrow Rain, like every other attack, passes over a monster kind the archer's phone can't draw (`unseen`).
 
 VFX (`ClassFx.tsx`, Views only): claw swipes and arrow streaks on ranged hits, the heal circle and the cleave wedge on the ground while holding, a heal ring, an arrow-rain zone with falling arrows, a fan of knives, the cleave arc, an Iron Wall glow, Blink, Dodge, Roll Shot, Twin Stab and Charge trails, and a crit drawn bigger and gold with a spark. Icons are Ionicons (`skillIcons.ts`).
 
@@ -1411,7 +1411,7 @@ Built from the plan in `docs/plains/plans/highlands.md` (draft #795) on top of t
 | Deer | Highlands 1 | 19 | 435 | 45-51 | 59 | 0.45 / 0.70 | bound | none | Antler, 2.5% |
 | Boar | Highlands 1 and 2 | 21 | 590 | 48-55 | 71 | 0.40 / 0.68 | trot | none | Boar tusk, 2.5% |
 | Hawk | Highlands 2 and 3 | 23 | 430 | 52-59 | 86 | 0.30 perched / 0.85 aloft | hop (perched) | dive | Hawk feather, 2.5% |
-| Bull | Highlands 3 | 26 | 820 | 57-65 | 115 | 0.30 / 0.52 | trot | charge | Bull horn, 2.5% |
+| Bull | Highlands 3 | 26 | 880 (820 until 8 Dec 2026) | 57-65 | 115 | 0.30 / 0.52 | trot | charge | Bull horn, 2.5% |
 
   The plan's HP (470, 550, 420, 740) and EXP (46, 53, 64, 88) were set before `monsterExp`; with its EXP the plan's HP made Lv. 20 7% quicker than Lv. 19 and Lv. 21 quicker than Lv. 20 on the yardstick. The HP above is the nearest set (searched in steps of 5 and 10) that keeps every level no quicker than the one before (Lv. 20 within 5%), at most 13% slower, deer < boar < bull and the hawk under the boar.
 - **Gaits**: the **deer bounds** (`bound`: 1000 ms hops, in the air 0.6 of each, moving only then and still when it stands, drawn at the hop's height scale with lift up to 1.0 against the monkey's leap of 1.4). The boar and the bull **trot** (the Beaches' gait); the bull's slow speed makes it a plod. A perched hawk **hops** as it wanders; in the low window after a dive it stands still (`flies` keeps `moving` false until `lowUntil`), so it doesn't hop.
@@ -1847,6 +1847,62 @@ What the plan above became in code. Where the two differ, this section is what s
 - **Older phones.** A phone says `upgrades: true` in its hello when it can draw them (there is no version to compare: the number isn't known until the PR merges). To any other phone the room sends an upgrade's cast, hits and fizzle, the caster's `cast`, and its own cooldowns under the parent's name (`knownBefore`, at the end of `filterStateFor`), and the welcome's `jobSkills` never holds an upgrade.
 - **The tree.** As planned, with two changes: the pair sits under its own skill's column (two tiles under Twin Claw, not six in a row, until the other skills have pairs), and a landscape phone under 400 points tall shows the pair's tiles without names or the Choose tag so the whole tree fits without scrolling; the detail beside it names them. The locked note reads "Unlocks when Twin Claw reaches rank 10 (you're at 4)."
 - **Check.** `plains-skill-tree` (web): locked, ready, the warning, Cancel, choosing, the path not chosen, a 667x375 phone, a Warrior with no second row, and a Fireball cast in The Plains 1. One seeded chooser a run, as choosing is for good.
+
+## Class weapon tier spread (8 Dec 2026, `balance/weapon-tier-spread`)
+
+Daniel, 8 Dec: "the scaling of attack doesn't match the level of the monsters, the weapons should be a bit more further apart in terms of damage range", then "increase dmg range between each jump, so 6 at lvl 10, 7 at lvl 20 and so on, and even the gap between each, so 3 between lvl 10 and 20, 4 between lvl 20 and 30, etc. don't take this as gospel, but do it according to the mob's health and levels and balancing with every other aspect".
+
+- **The ranges** (`GEAR` in `shared/plainsGear.ts`, all four classes alike): Lv. 10 24-30 (unchanged), Lv. 20 33-40 (was 30-37), Lv. 30 44-52 (was 38-46). Each tier is one wider than the last (6, 7, 8) and starts one further past the last one's top (3, then 4). Lv. 40 and 50 follow the same rule: 57-66 and 72-82. Beginner swords (Lv. 1, 3, 6, 9) are unchanged: the table shows each new sword cutting hits smoothly and no map below The Forest 1 asking more than 7 swings at its entry level.
+- **The bull** (Highlands 3, Lv. 26): 880 HP, was 820. With the stronger Lv. 20 weapon, Lv. 24 on The Highlands 3 came out 2% quicker than Lv. 23 on The Highlands 2, the one place the pace rule broke; 880 puts Lv. 24 back level with Lv. 23 (+0.4%, as before).
+- **What it does**: the Lv. 20 weapon is now 21% more damage a hit than the Lv. 19 apprentice one (was 14%), so Lv. 20 takes about 10% less time than Lv. 19 (was 3%). From Lv. 20 every hit is about 6% stronger than before: one hit fewer on most Highlands monsters. Below Lv. 20 nothing changes. Lv. 10 to 30 hunting takes 7.9 hours (was 8.0). The Lv. 30 weapon is held only at the level cap for now; it kills a bull in the same 12 hits that the old one did against 820 HP.
+- **Why not more**: the climb in hits on a monster your own level (about 4 at Lv. 10, 10 at Lv. 19, 11 at Lv. 21, 14 to 15 on a bull) comes from monster HP growing faster than `level - 1` a level. Weapons change in steps of ten levels, so they can't flatten that inside a field. A bigger Lv. 20 jump (35-42 tried) breaks the width and gap rule, and makes Lv. 24 quicker than Lv. 23 again, even with the 880 HP bull. If Highlands still feels slow, the lever is the Highlands monsters' HP.
+- **The model**: hits are rolls at 100% of the weapon (a Rogue's stab, no crit), the yardstick of `shared/plainsPace.test.ts`. Seconds to kill use `sustainedDps` (basic attacks between skills, every damaging skill on cooldown at full charge, crits) with skills at rank job points / 3 (1 at Lv. 10 to 14, 4 at Lv. 20, 6 at Lv. 27). Both use today's level gap (`dealtMultiplier`, -10% a level, floor 20%); the "-5% gap" column is the planned -5% a level, floor 40%. Under that gap, Lv. 24 on The Highlands 3 is 4% quicker than Lv. 23 with the old weapons and the new ones alike, so that PR has to answer the pace rule there.
+- **Tests**: `shared/plainsGear.test.ts` pins the widths and gaps; `shared/plainsPace.test.ts` keeps Lv. 20 between 5% and 15% quicker than Lv. 19.
+
+| Map | You | Weapon (avg hit now -> new) | Monster | Hits now | Hits new | Hits new, -5% gap | Seconds to kill, new: Rogue / Warrior / Archer / Mage |
+|---|---|---|---|---|---|---|---|
+| The Plains 1 | 1 | Starter (7.5 -> 7.5) | Green snail Lv. 1, 24 HP | 4 | 4 | 4 | sword, 0.8 s a swing |
+| The Plains 1 | 3 | Bronze (12.5 -> 12.5) | Green snail Lv. 1, 24 HP | 2 | 2 | 2 | sword, 0.8 s a swing |
+| The Plains 2 | 3 | Bronze (12.5 -> 12.5) | Blue snail Lv. 3, 45 HP | 4 | 4 | 4 | sword, 0.8 s a swing |
+| The Plains 2 | 3 | Bronze (12.5 -> 12.5) | Red snail Lv. 5, 70 HP | 7 | 7 | 7 | sword, 0.8 s a swing |
+| The Plains 2 | 6 | Iron (20 -> 20) | Blue snail Lv. 3, 45 HP | 3 | 3 | 3 | sword, 0.8 s a swing |
+| The Plains 2 | 6 | Iron (20 -> 20) | Red snail Lv. 5, 70 HP | 4 | 4 | 4 | sword, 0.8 s a swing |
+| The Plains 3 | 6 | Iron (20 -> 20) | Red snail Lv. 5, 70 HP | 4 | 4 | 4 | sword, 0.8 s a swing |
+| The Plains 3 | 6 | Iron (20 -> 20) | Stump Lv. 7, 110 HP | 7 | 7 | 6 | sword, 0.8 s a swing |
+| The Plains 3 | 9 | Steel (28.5 -> 28.5) | Red snail Lv. 5, 70 HP | 3 | 3 | 3 | sword, 0.8 s a swing |
+| The Plains 3 | 9 | Steel (28.5 -> 28.5) | Stump Lv. 7, 110 HP | 4 | 4 | 4 | sword, 0.8 s a swing |
+| The Forest 1 | 9 | Steel (28.5 -> 28.5) | Mushroom Lv. 9, 160 HP | 6 | 6 | 6 | sword, 0.8 s a swing |
+| The Forest 1 | 9 | Steel (28.5 -> 28.5) | Slime Lv. 11, 230 HP | 11 | 11 | 9 | sword, 0.8 s a swing |
+| The Forest 1 | 12 | Apprentice (38 -> 38) | Mushroom Lv. 9, 160 HP | 5 | 5 | 5 | 2.3 / 2.9 / 3.6 / 3.6 |
+| The Forest 1 | 12 | Apprentice (38 -> 38) | Slime Lv. 11, 230 HP | 7 | 7 | 7 | 3.3 / 4.1 / 5.1 / 5.1 |
+| The Forest 2 | 12 | Apprentice (38 -> 38) | Horned mushroom Lv. 12, 250 HP | 7 | 7 | 7 | 3.5 / 4.5 / 5.6 / 5.6 |
+| The Forest 2 | 12 | Apprentice (38 -> 38) | Blue slime Lv. 14, 310 HP | 11 | 11 | 10 | 5.5 / 6.9 / 8.7 / 8.7 |
+| The Forest 2 | 15 | Apprentice (41 -> 41) | Horned mushroom Lv. 12, 250 HP | 7 | 7 | 7 | 3.2 / 4.1 / 5.1 / 5.1 |
+| The Forest 2 | 15 | Apprentice (41 -> 41) | Blue slime Lv. 14, 310 HP | 8 | 8 | 8 | 4.0 / 5.1 / 6.3 / 6.3 |
+| The Forest 3 | 15 | Apprentice (41 -> 41) | Monkey Lv. 16, 350 HP | 10 | 10 | 9 | 5.1 / 6.4 / 7.9 / 7.9 |
+| The Forest 3 | 15 | Apprentice (41 -> 41) | Snake Lv. 18, 420 HP | 15 | 15 | 13 | 7.8 / 9.8 / 12.2 / 12.2 |
+| The Forest 3 | 18 | Apprentice (44 -> 44) | Monkey Lv. 16, 350 HP | 8 | 8 | 8 | 4.2 / 5.3 / 6.5 / 6.5 |
+| The Forest 3 | 18 | Apprentice (44 -> 44) | Snake Lv. 18, 420 HP | 10 | 10 | 10 | 5.0 / 6.3 / 7.8 / 7.8 |
+| The Beach 1 | 13 | Apprentice (39 -> 39) | Crab Lv. 13, 280 HP | 8 | 8 | 8 | 3.8 / 4.8 / 6.0 / 6.0 |
+| The Beach 1 | 13 | Apprentice (39 -> 39) | Pig Lv. 14, 325 HP | 10 | 10 | 9 | 4.9 / 6.2 / 7.7 / 7.7 |
+| The Beach 1 | 14 | Apprentice (40 -> 40) | Crab Lv. 13, 280 HP | 7 | 7 | 7 | 3.7 / 4.7 / 5.8 / 5.8 |
+| The Beach 1 | 14 | Apprentice (40 -> 40) | Pig Lv. 14, 325 HP | 9 | 9 | 9 | 4.3 / 5.4 / 6.8 / 6.8 |
+| The Beach 2 | 15 | Apprentice (41 -> 41) | Ribboned pig Lv. 15, 345 HP | 9 | 9 | 9 | 4.5 / 5.6 / 7.0 / 7.0 |
+| The Beach 2 | 15 | Apprentice (41 -> 41) | Lobster Lv. 16, 385 HP | 11 | 11 | 10 | 5.6 / 7.0 / 8.7 / 8.7 |
+| The Beach 2 | 16 | Apprentice (42 -> 42) | Ribboned pig Lv. 15, 345 HP | 9 | 9 | 9 | 4.3 / 5.4 / 6.7 / 6.7 |
+| The Beach 2 | 16 | Apprentice (42 -> 42) | Lobster Lv. 16, 385 HP | 10 | 10 | 10 | 4.8 / 6.1 / 7.5 / 7.5 |
+| The Highlands 1 | 18 | Apprentice (44 -> 44) | Deer Lv. 19, 435 HP | 11 | 11 | 11 | 5.8 / 7.3 / 9.0 / 9.0 |
+| The Highlands 1 | 18 | Apprentice (44 -> 44) | Boar Lv. 21, 590 HP | 20 | 20 | 16 | 10.1 / 12.7 / 15.7 / 15.7 |
+| The Highlands 1 | 21 | Lv. 20 (53.5 -> 56.5) | Deer Lv. 19, 435 HP | 9 | 8 | 8 | 4.0 / 5.0 / 6.1 / 6.2 |
+| The Highlands 1 | 21 | Lv. 20 (53.5 -> 56.5) | Boar Lv. 21, 590 HP | 12 | 11 | 11 | 5.4 / 6.8 / 8.3 / 8.4 |
+| The Highlands 2 | 21 | Lv. 20 (53.5 -> 56.5) | Boar Lv. 21, 590 HP | 12 | 11 | 11 | 5.4 / 6.8 / 8.3 / 8.4 |
+| The Highlands 2 | 21 | Lv. 20 (53.5 -> 56.5) | Hawk Lv. 23, 430 HP | 11 | 10 | 9 | 5.0 / 6.2 / 7.6 / 7.7 |
+| The Highlands 2 | 24 | Lv. 20 (56.5 -> 59.5) | Boar Lv. 21, 590 HP | 11 | 10 | 10 | 5.1 / 6.4 / 7.8 / 7.8 |
+| The Highlands 2 | 24 | Lv. 20 (56.5 -> 59.5) | Hawk Lv. 23, 430 HP | 8 | 8 | 8 | 3.7 / 4.6 / 5.7 / 5.7 |
+| The Highlands 3 | 24 | Lv. 20 (56.5 -> 59.5) | Hawk Lv. 23, 430 HP | 8 | 8 | 8 | 3.7 / 4.6 / 5.7 / 5.7 |
+| The Highlands 3 | 24 | Lv. 20 (56.5 -> 59.5) | Bull Lv. 26, 820 -> 880 HP | 19 | 19 | 17 | 9.5 / 11.9 / 14.5 / 14.6 |
+| The Highlands 3 | 27 | Lv. 20 (59.5 -> 62.5) | Hawk Lv. 23, 430 HP | 8 | 7 | 7 | 3.5 / 4.3 / 5.3 / 5.3 |
+| The Highlands 3 | 27 | Lv. 20 (59.5 -> 62.5) | Bull Lv. 26, 820 -> 880 HP | 14 | 15 | 15 | 7.2 / 8.9 / 10.8 / 10.9 |
 
 ## Next agent: start here
 

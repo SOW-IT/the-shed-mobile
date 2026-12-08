@@ -429,7 +429,7 @@ export const MONSTERS: Record<MonsterKind, MonsterSpec> = {
     name: "Bull",
     plural: "bulls",
     level: 26,
-    hp: 820,
+    hp: 880,
     touch: { min: 57, max: 65 },
     exp: monsterExp(26),
     wanderSpeed: WALK_SPEED * 0.3,

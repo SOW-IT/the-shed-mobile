@@ -248,8 +248,8 @@ How far a person has come in the fields, from 1 to 30. The EXP to the next
 level (the bar) is 92 at level 1 and grows 1.29 times a level, and 1.71 times
 on the first level of a new map (3, 6 and 9), to 2,130 at level 10; then 1.12
 times a level. Hunting on the right map, each level takes a bit longer than
-the last, except level 20, about 1% quicker than 19 because of its new class
-weapon (the levelling review, 6 Dec 2026).
+the last, except level 20, about 10% quicker than 19 because of its new class
+weapon (the levelling review, 6 Dec 2026; the weapon tier spread, 8 Dec 2026).
 Never an area.
 
 **Monster level**:
