@@ -51,7 +51,8 @@ export const timeShots = (events: readonly FieldEvent[], shooters: readonly Shoo
     // A Piercing Arrow's or a Scatter Shot's hits all left the bow at once: each is that cast's first loose.
     const nth = castAt === null || (skill !== undefined && loosesOnce(skill)) ? 0 : was && was.castAt === castAt ? was.n + 1 : 0;
     if (castAt !== null) volleys.set(by, { castAt, n: nth });
-    const happened = event.kind === "hit" ? event.at : stamp;
+    // A shot that says when it was loosed (Piercing Arrow, Scatter Shot's spare arrows) is timed from then, as its hits are (CodeRabbit on #864).
+    const happened = event.kind === "hit" ? event.at : event.kind === "shot" && event.at !== undefined ? event.at : stamp;
     const wait = by === me ? ownWait(skill, myCast, nth, arrived) : Math.max(0, Math.round(looseAt(plannedLoose(skill, shooter, nth), happened) + behind - arrived));
     timed.set(event, { wait, nth });
   }

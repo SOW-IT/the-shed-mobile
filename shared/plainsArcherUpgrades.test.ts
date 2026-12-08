@@ -271,6 +271,38 @@ describe("Pinning Shot in a map", () => {
     expect(slime).toMatchObject(at);
   });
 
+  test("a monkey pinned mid-throw stays put while its coconut flies on (CodeRabbit on #864)", () => {
+    const throwing = (pinnedUntil?: number) => {
+      const field = archer(taking("pinningshot"));
+      const [monkey] = monsters(field, [{ x: 0, z: 4 }], "monkey", { chasing: "me", ...(pinnedUntil === undefined ? {} : { pinnedUntil: T0 + pinnedUntil }) });
+      monkey.move = { kind: "throw", at: field.now, from: { x: 0, z: 4 }, to: { x: 0, z: 0 } };
+      run(field, 300);
+      return { monkey, thrown: monkey.move !== null };
+    };
+    expect(throwing().monkey.z).toBeLessThan(4);
+    const pinnedMonkey = throwing(5000);
+    expect(pinnedMonkey.monkey).toMatchObject({ x: 0, z: 4, moving: false });
+    expect(pinnedMonkey.thrown).toBe(true);
+  });
+
+  test("the pin keeps the time it began through later hits, and both go when it runs out", () => {
+    const field = archer(taking("pinningshot", 10));
+    const [slime] = monsters(field, [{ x: 0, z: 3 }]);
+    press(field, "pinningshot");
+    run(field, STEP_MS);
+    const [hit] = ofKind(run(field, 400), "hit");
+    expect(slime.pinnedAt).toBe(hit.at);
+    // The Archer's basic shots land on it while it is pinned: the pin began when it did.
+    field.fighters.me.input.attack = true;
+    run(field, 1500);
+    field.fighters.me.input.attack = false;
+    expect(slime.hitAt).toBeGreaterThan(hit.at);
+    expect(slime.pinnedAt).toBe(hit.at);
+    run(field, 2000);
+    expect(slime.pinnedUntil).toBeUndefined();
+    expect(slime.pinnedAt).toBeUndefined();
+  });
+
   test("a boss takes the hit and is never pinned", () => {
     const field = archer(taking("pinningshot", 10));
     const [boss] = monsters(field, [{ x: 0, z: 3 }], "giant-snail", { nextStompAt: Infinity });
@@ -349,6 +381,15 @@ describe("Falling Star in a map", () => {
     expect(out.hp).toBe(5000);
     expect(ofKind(run(field, 2000), "hit")).toHaveLength(0);
     expect(field.fighters.me.volley).toBeNull();
+  });
+
+  test("it lands 0.8 s after the release however far ahead the Archer's phone runs (CodeRabbit on #864)", () => {
+    const field = archer(taking("fallingstar"));
+    field.fighters.me.lead = 300;
+    monsters(field, [{ x: 0, z: 4 }]);
+    holdAndLetGo(field, "fallingstar", 350, { x: 0, z: 4 });
+    expect(ofKind(run(field, 700), "hit")).toHaveLength(0);
+    expect(ofKind(run(field, 200), "hit")).toHaveLength(1);
   });
 
   test("pressing Arrow Rain on a phone that knows only it casts the Falling Star taken", () => {

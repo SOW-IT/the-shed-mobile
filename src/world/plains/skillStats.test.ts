@@ -52,7 +52,8 @@ describe("the Skills card's stat chips", () => {
   test("the Archer's upgrades show what they add: a third arrow, the hit behind, the pin, the fan, a wider storm, the star", () => {
     expect(statsOf("tripleshot", 1)).toEqual([{ kind: "damage", value: "3×110%" }, { kind: "reach", value: "5.5" }, { kind: "cooldown", value: "6s" }]);
     expect(statsOf("tripleshot", 10)).toContainEqual({ kind: "cooldown", value: "5.1s" });
-    expect(statsOf("piercingarrow", 1).slice(0, 2)).toEqual([{ kind: "damage", value: "280%" }, { kind: "splash", value: "110%" }]);
+    expect(statsOf("piercingarrow", 1).slice(0, 2)).toEqual([{ kind: "damage", value: "280%" }, { kind: "behind", value: "110%" }]);
+    expect(statLabel({ kind: "behind", value: "110%" })).toBe("damage to monsters behind it 110%");
     expect(statsOf("pinningshot", 1).slice(0, 2)).toEqual([{ kind: "damage", value: "140%" }, { kind: "pin", value: "1.5s" }]);
     expect(statsOf("pinningshot", 10)).toContainEqual({ kind: "pin", value: "3s" });
     expect(statsOf("scattershot", 1)[0]).toEqual({ kind: "damage", value: "130% ×3" });

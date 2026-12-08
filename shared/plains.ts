@@ -934,6 +934,8 @@ export type Monster = {
   trampled?: string[];
   /** Until when a Pinning Shot holds it where it is: it can't walk, chase, be knocked back or start a move, but still hurts whoever touches it. */
   pinnedUntil?: number;
+  /** When the pin it is under began, so the phone draws it arriving once, not again with each later hit. */
+  pinnedAt?: number;
 };
 
 export const pinned = (m: Pick<Monster, "pinnedUntil">, now: number) => m.pinnedUntil !== undefined && now < m.pinnedUntil;
@@ -946,7 +948,7 @@ export type FieldEvent =
   | { kind: "fizzle"; fighter: string; skill: CastSkill }
   | { kind: "heal"; fighter: string; by: string; healed: number }
   | { kind: "miss"; fighter: string; from?: Spot; to?: Spot }
-  | { kind: "shot"; fighter: string; skill: CastSkill; from: Spot; to: Spot }
+  | { kind: "shot"; fighter: string; skill: CastSkill; from: Spot; to: Spot; /** When it was loosed on the room's clock, which a catch-up batch's stamp may be past: its hits carry the same. */ at?: number }
   /** `blocked`: how much of the hit a shield took (Guardian Light); `damage` is what got through, 0 when it took it all. */
   | { kind: "hurt"; fighter: string; damage: number; blocked?: number }
   /** `to` and `wait`: where the lethal hit's knockback ends and its hit-stop, so phones play it before the fade (added 5 Dec; older rooms leave them out). */
@@ -2220,6 +2222,7 @@ const landLineShot = (field: Field, f: Fighter, cast: Cast, skill: JobSkillId, p
  */
 const pin = (field: Field, cast: Cast, target: Monster) => {
   if (cast.skill !== "pinningshot" || isBossKind(target.kind)) return;
+  if (!pinned(target, field.now)) target.pinnedAt = field.now;
   target.pinnedUntil = Math.max(target.pinnedUntil ?? 0, field.now + pinMsOf(cast.level));
   target.push = null;
 };
@@ -2234,7 +2237,7 @@ const landPiercingArrow = (field: Field, f: Fighter, cast: Cast, skill: JobSkill
   const seen = seenBy(field, f, ledRewind(f));
   const aimedAt = seen.find((m) => m.id === cast.target && !spawning(field, m));
   const heading = aimedAt ? headingTo(f, aimedAt, cast.heading) : cast.heading;
-  events.push({ kind: "shot", fighter: f.id, skill, from: { x: f.x, z: f.z }, to: shotEnd(f, heading, reach) });
+  events.push({ kind: "shot", fighter: f.id, skill, from: { x: f.x, z: f.z }, to: shotEnd(f, heading, reach), at: field.now });
   const struck: Monster[] = [];
   for (const hit of lineTargets(field.now, f, heading, seen, reach, PIERCING_WIDTH)) {
     if (!field.monsters.includes(hit.real)) continue;
@@ -2268,7 +2271,7 @@ const landScatterShot = (field: Field, f: Fighter, cast: Cast, skill: JobSkillId
   for (let n = 0; n < spare; n++) {
     // The spare arrows fan out either side of the middle: one goes straight ahead only when all three are spare.
     const side = spare === arrows ? n - (arrows - 1) / 2 : n % 2 === 0 ? 1 + Math.floor(n / 2) : -1 - Math.floor(n / 2);
-    events.push({ kind: "shot", fighter: f.id, skill, from: { x: f.x, z: f.z }, to: shotEnd(f, heading + side * SCATTER_SPREAD, reach) });
+    events.push({ kind: "shot", fighter: f.id, skill, from: { x: f.x, z: f.z }, to: shotEnd(f, heading + side * SCATTER_SPREAD, reach), at: field.now });
   }
   followHits(field, f, struck);
 };
@@ -2378,7 +2381,10 @@ const rain = (field: Field, f: Fighter, events: FieldEvent[]) => {
   const volley = f.volley;
   if (!volley) return;
   const skill = volley.skill ?? "arrowrain";
-  while (volley.landed < volley.ticks && field.now >= volley.at + volley.landed * volley.every - f.lead) {
+  // A Falling Star lands when its mark says, 800 ms after the release, however far ahead the Archer's phone runs:
+  // a monster that walks onto the mark before then is still hit (CodeRabbit on #864).
+  const lead = skill === "fallingstar" ? 0 : f.lead;
+  while (volley.landed < volley.ticks && field.now >= volley.at + volley.landed * volley.every - lead) {
     const n = volley.landed;
     volley.landed += 1;
     const struck: Monster[] = [];
@@ -2910,7 +2916,8 @@ const flies = (field: Field, m: Monster, spec: MoveSpec, target: Fighter | undef
 };
 
 const closeIn = (field: Field, m: Monster, target: Fighter | undefined, dt: number) => {
-  if (!target || target.dead || field.now < m.stunUntil || m.push) {
+  // A pinned monkey mid-throw stays put too; its coconut flies on (CodeRabbit on #864).
+  if (!target || target.dead || field.now < m.stunUntil || m.push || pinned(m, field.now)) {
     m.moving = false;
     return;
   }
@@ -2921,7 +2928,10 @@ const closeIn = (field: Field, m: Monster, target: Fighter | undefined, dt: numb
 const moveMonster = (field: Field, m: Monster, dt: number, events: FieldEvent[]) => {
   const spec = MONSTERS[m.kind];
   // A pin that has run out is forgotten, so phones stop being sent it.
-  if (m.pinnedUntil !== undefined && field.now >= m.pinnedUntil) delete m.pinnedUntil;
+  if (m.pinnedUntil !== undefined && field.now >= m.pinnedUntil) {
+    delete m.pinnedUntil;
+    delete m.pinnedAt;
+  }
   const target = m.chasing ? field.fighters[m.chasing] : undefined;
   if (m.chasing && (!target || target.dead)) stopChasing(m);
   const diveTarget = m.move?.chases === undefined ? m.chasing : m.move.chases;

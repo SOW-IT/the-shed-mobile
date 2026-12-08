@@ -154,6 +154,20 @@ describe("hits shown before the room confirms them", () => {
     expect(struck(target, strike, 1400).z).toBeCloseTo(1 + HIT_KNOCKBACK, 5);
   });
 
+  test("a knockback already sliding stops when the monster is shown pinned, and blends back to where the room holds it (CodeRabbit on #864)", () => {
+    let strike = startStrike(me, target, 1000, 500);
+    for (let t = 1050; t <= 1150; t += 50) strike = live(stepStrike(strike, target, 600, t, 0.05, "plains1"));
+    const slid = struck(target, strike, 1150).z;
+    expect(slid).toBeGreaterThan(1);
+    const pinned = live(stepStrike(strike, { ...target, pinnedUntil: 2000 }, 700, 1200, 0.05, "plains1"));
+    expect(pinned.push).toBeNull();
+    expect(pinned.release).toMatchObject({ at: 1200 });
+    expect(struck(target, pinned, 1200).z).toBeCloseTo(slid, 5);
+    expect(stepStrike(pinned, { ...target, pinnedUntil: 2000 }, 700, 1200 + BLEND_MS, 0.05, "plains1")).toBeNull();
+    // A pin that has run out by the time shown leaves a knockback alone.
+    expect(live(stepStrike(strike, { ...target, pinnedUntil: 650 }, 700, 1200, 0.05, "plains1")).release).toBeNull();
+  });
+
   test("it ignores the room's position until the room's own knockback has been drawn, then blends the gap away", () => {
     let strike: Strike = { ...startStrike(me, target, 1000, 5000), ackAt: 1100 };
     for (let t = 1050; t <= 1400; t += 50) strike = live(stepStrike(strike, target, 1200, t, 0.05, "plains1"));

@@ -2582,6 +2582,8 @@ describe("upgrades in the room (docs/adr/0026)", () => {
       expect(pinnedUntil).toBeGreaterThan(0);
       const seen = statesOf(to("three")).flatMap((state) => state.monsters).filter((m) => m.id === 900 && m.pinnedUntil !== undefined);
       expect(seen.at(-1)?.pinnedUntil).toBe(pinnedUntil);
+      expect(seen.at(-1)?.pinnedAt).toBe(field().monsters.find((m) => m.id === 900)?.pinnedAt);
+      expect(seen.at(-1)?.pinnedAt).toBeGreaterThan(0);
     });
 
     test("a cooldown already running on an Archer's upgrade is told to an older phone on the skill it comes from", async () => {

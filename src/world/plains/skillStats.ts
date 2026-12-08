@@ -31,7 +31,7 @@ import {
 } from "../../../shared/plainsJobs";
 import { BEAM, BEAM_TICKS, beamShare, GALE, galeShare, isUltimateId, RAGE, VEIL, type UltimateId } from "../../../shared/plainsUltimates";
 
-export type StatKind = "hp" | "damage" | "splash" | "heal" | "healOthers" | "guard" | "shield" | "pin" | "lasts" | "safe" | "crit" | "reach" | "area" | "distance" | "speed" | "cooldown";
+export type StatKind = "hp" | "damage" | "splash" | "behind" | "heal" | "healOthers" | "guard" | "shield" | "pin" | "lasts" | "safe" | "crit" | "reach" | "area" | "distance" | "speed" | "cooldown";
 
 export type Stat = { kind: StatKind; value: string };
 
@@ -41,6 +41,7 @@ export const STAT_ICONS: Record<StatKind, keyof typeof Ionicons.glyphMap> = {
   hp: "heart",
   damage: "flash",
   splash: "flame",
+  behind: "arrow-forward",
   heal: "medkit",
   healOthers: "people",
   guard: "shield-half",
@@ -60,6 +61,7 @@ export const STAT_TAGS: Record<StatKind, string> = {
   hp: "HP",
   damage: "Dmg",
   splash: "Nearby",
+  behind: "Behind",
   heal: "Heal you",
   healOthers: "Others",
   guard: "Guard",
@@ -79,6 +81,7 @@ export const STAT_NAMES: Record<StatKind, string> = {
   hp: "max HP",
   damage: "damage",
   splash: "damage to monsters nearby",
+  behind: "damage to monsters behind it",
   heal: "heals you",
   healOthers: "heals others",
   guard: "less damage taken",
@@ -136,7 +139,8 @@ const jobSkillStats = (id: JobSkillId, rank: number): Stat[] => {
   }
   if (TWO_HITS.includes(id)) return [{ kind: "damage", value: `2×${percent(jobDamageShare(id, rank))}` }, ...reach, cooldown];
   if (id === "tripleclaw" || id === "tripleshot") return [{ kind: "damage", value: `3×${percent(jobDamageShare(id, rank))}` }, ...reach, cooldown];
-  if (id === "piercingarrow") return [{ kind: "damage", value: percent(jobDamageShare(id, rank)) }, { kind: "splash", value: percent(jobSplashShare(id, rank)) }, ...reach, cooldown];
+  // Those behind the first in its line, not around it (CodeRabbit on #864).
+  if (id === "piercingarrow") return [{ kind: "damage", value: percent(jobDamageShare(id, rank)) }, { kind: "behind", value: percent(jobSplashShare(id, rank)) }, ...reach, cooldown];
   if (id === "pinningshot") return [{ kind: "damage", value: percent(jobDamageShare(id, rank)) }, { kind: "pin", value: `${Math.round(pinMsOf(rank) / 10) / 100}s` }, ...reach, cooldown];
   if (id === "scattershot") return [{ kind: "damage", value: `${percent(jobDamageShare(id, rank))} ×${JOB_SKILL_TABLE.scattershot.fan}` }, ...reach, cooldown];
   if (id === "fallingstar") {

@@ -1833,8 +1833,8 @@ const monsterLook = (k: number, view: FieldView | null, id: number) => {
   const flying = spec.move?.kind === "dive" && hawkHeight(monster, tick) > 0;
   const charging = monster.move !== null && monster.move !== undefined && monster.move.kind === "charge" && spec.move !== undefined && tick < monster.move.at + spec.move.windupMs + spec.move.flightMs;
   const dust = charging && monster.move ? (tick - monster.move.at) % STOMP_DUST_MS : null;
-  // A Pinning Shot's pin: how long it has held, stepped as the art is, until it lets go.
-  const pinnedFor = monster.pinnedUntil !== undefined && tick < monster.pinnedUntil ? { left: monster.pinnedUntil - tick, age: Math.max(0, tick - monster.hitAt) } : null;
+  // A Pinning Shot's pin: how long it has held (from the pin itself, not the latest hit), stepped as the art is, until it lets go.
+  const pinnedFor = monster.pinnedUntil !== undefined && tick < monster.pinnedUntil ? { left: monster.pinnedUntil - tick, age: Math.max(0, tick - (monster.pinnedAt ?? monster.hitAt)) } : null;
   return { k, kind: monster.kind, right, hit: view.now - monster.hitAt < 160, hp: monster.hp, stomp, flying, dust, pinLeft: pinnedFor?.left ?? null, pinAge: pinnedFor?.age ?? null, locked: view.me.lockedOn === monster.id };
 };
 
