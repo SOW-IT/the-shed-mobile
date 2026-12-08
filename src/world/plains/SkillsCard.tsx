@@ -417,7 +417,7 @@ const styles = StyleSheet.create({
   forkDrop: { width: 2, height: 6, backgroundColor: colours.skillLine },
   pair: { flexDirection: "row", alignSelf: "stretch", justifyContent: "space-around", marginTop: -4 },
   pairItem: { alignItems: "center", flex: 1, minWidth: 0 },
-  pairName: { color: hud.cream, fontSize: 10, fontWeight: "800", textAlign: "center", maxWidth: "100%", marginTop: -2 },
+  pairName: { color: hud.cream, fontSize: 10, fontWeight: "800", textAlign: "center", maxWidth: "100%", marginTop: 4 },
   pairNameOff: { opacity: 0.55 },
   choose: { color: colours.skillBadge, fontSize: 9, fontWeight: "900", marginTop: 2, paddingHorizontal: 6, paddingVertical: 1, borderRadius: 6, overflow: "hidden", backgroundColor: gold.light },
   note: { color: garden.ink, fontSize: 12, fontWeight: "700" },
