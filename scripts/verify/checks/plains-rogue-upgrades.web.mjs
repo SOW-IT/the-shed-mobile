@@ -27,6 +27,7 @@ const WIDE = { width: 900, height: 430 };
 // Rank 3 (JOB_SKILL_TABLE in shared/plainsJobs.ts): Blade Storm's circle and Dagger Volley's reach.
 const STORM_UNITS = 3.21;
 const VOLLEY_UNITS = 4.72;
+// Smoke Bomb's cloud radius (SMOKE_RADIUS in shared/plains.ts).
 const SMOKE_UNITS = 1.6;
 
 mkdirSync(OUT, { recursive: true });
@@ -205,7 +206,7 @@ try {
   const smoke = await movesOn(backstabber, await ringKey(backstabber, "Smoke Bomb"), 1.2);
   await expect(backstabber, `Smoke Bomb sidesteps the Rogue (${smoke.to ? gap(smoke.to, smoke.from).toFixed(2) : "no"} units)`, smoke.to !== null);
   const cloud = await zoneOf(backstabber, "smokebomb");
-  await expect(backstabber, `the smoke is left where the Rogue stood, ${SMOKE_UNITS} units wide (got ${JSON.stringify(cloud)})`, cloud !== null && Math.abs(cloud.size - SMOKE_UNITS) < 0.05 && gap(cloud, smoke.from) < 0.5);
+  await expect(backstabber, `the smoke is left where the Rogue stood, ${SMOKE_UNITS} units in radius (got ${JSON.stringify(cloud)})`, cloud !== null && Math.abs(cloud.size - SMOKE_UNITS) < 0.05 && gap(cloud, smoke.from) < 0.5);
   await expect(backstabber, "the smoke is drawn", drew(backstabber, "plains-zone-smokebomb"));
   await backstabber.screenshot({ path: `${OUT}/plains-rogue-upgrades-8-smoke-bomb.png` });
 

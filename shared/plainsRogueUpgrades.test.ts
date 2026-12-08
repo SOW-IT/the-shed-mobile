@@ -247,6 +247,18 @@ describe("Backstab in a map", () => {
     expect(ofKind(run(field, 400), "hit")).toMatchObject([{ skill: "backstab", monster: slime.id }]);
   });
 
+  test("it still lands behind a monster this phone saw in reach that has since walked past the reach", () => {
+    const field = rogue(taking("backstab"));
+    const [slime] = monsters(field, [{ x: 0, z: 3.8 }]);
+    run(field, 700);
+    slime.z = 4.6;
+    setRewind(field, "me", 600);
+    press(field, "backstab");
+    expect(ofKind(run(field, STEP_MS), "cast")).toMatchObject([{ skill: "backstab", target: slime.id }]);
+    expect(field.fighters.me.z).toBeCloseTo(5.5, 5);
+    expect(ofKind(run(field, 400), "hit")).toMatchObject([{ skill: "backstab", monster: slime.id }]);
+  });
+
   test("its own critical chance: about 40% of stabs at rank 1 and 70% at rank 10, where the class's is 15%", () => {
     const me = { id: "me", job: "rogue" as const };
     const share = (chance?: number) => Array.from({ length: 2000 }, (_, hp) => isCrit(me, { id: 7, hp: hp + 1 }, "backstab:1", T0, chance)).filter(Boolean).length / 2000;
@@ -392,6 +404,18 @@ describe("Dagger Volley in a map", () => {
     expect(hits.map((hit) => hit.monster).sort()).toEqual([close.id, far.id, wide.id]);
     for (const untouched of [beside, past, behind]) expect(untouched.hp).toBe(5000);
     expect(jobReach("daggervolley", 10)).toBeCloseTo(5.5, 3);
+  });
+
+  test("the daggers fly from where they were thrown, even if a knock moves the Rogue mid-throw", () => {
+    const field = rogue(taking("daggervolley"));
+    const [ahead, aside] = monsters(field, [{ x: 0, z: 2 }, { x: 3, z: 2 }]);
+    press(field, "daggervolley");
+    run(field, STEP_MS);
+    // Knocked 3 units sideways before the daggers leave (200 ms in).
+    field.fighters.me.x = 3;
+    const hits = ofKind(run(field, 400), "hit");
+    expect(hits.map((hit) => hit.monster)).toEqual([ahead.id]);
+    expect(aside.hp).toBe(5000);
   });
 
   test("the Rogue stands still for the throw, so the fan drawn is the fan that hits", () => {
