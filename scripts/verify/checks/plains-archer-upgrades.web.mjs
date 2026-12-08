@@ -44,7 +44,7 @@ const expect = async (page, what, ok) => {
 // Keeps what each frame drew: where the Archer stands, every zone and every arrow of theirs by its id, and which
 // test ids were ever in the page (a strike is gone again in under half a second).
 const traceFrames = () => {
-  window.seen = { me: null, zones: [], shots: [], ids: {}, charging: null, now: 0 };
+  window.seen = { me: null, zones: [], shots: [], kills: [], ids: {}, charging: null, now: 0 };
   window.plainsTrace = (frame) => {
     const seen = window.seen;
     seen.me = { id: frame.me.id, x: frame.me.x, z: frame.me.z };
@@ -52,6 +52,7 @@ const traceFrames = () => {
     seen.charging = frame.skills.charging;
     for (const effect of frame.effects) {
       if (effect.kind === "zone" && !seen.zones.some((zone) => zone.id === effect.id)) seen.zones.push({ id: effect.id, skill: effect.skill, x: effect.x, z: effect.z, size: effect.size });
+      if (effect.kind === "corpse" && !seen.kills.some((kill) => kill.id === effect.id)) seen.kills.push({ id: effect.id, seenAt: Date.now() });
       if (effect.kind === "shot" && effect.by === frame.me.id && !seen.shots.some((shot) => shot.id === effect.id)) seen.shots.push({ id: effect.id, shot: effect.shot, heavy: effect.heavy === true, rolled: effect.rolled === true, seenAt: Date.now() });
     }
     for (const id of ["plains-zone-arrowstorm", "plains-zone-fallingstar", "plains-fallingstar-burst", "plains-star-aim", "plains-shot-piercing", "plains-pin"]) if (document.querySelector(`[data-testid="${id}"]`)) seen.ids[id] = true;
@@ -158,7 +159,10 @@ try {
   await triple.keyboard.press(tripleKey);
   const three = await arrows(triple, loosed, 3);
   await triple.screenshot({ path: `${OUT}/plains-archer-upgrades-2-triple-shot.png` });
-  await expect(triple, `Triple Shot looses three arrows (saw ${three.length})`, three.length >= 3 && three.every((shot) => shot.shot === "arrow"));
+  // A snail in reach can die to the first arrow: with nothing else in reach the rest have no one to go to, as with
+  // Double Shot. Fewer than three counts only when a kill was seen since the press.
+  const killed = await triple.evaluate((since) => window.seen.kills.some((kill) => kill.seenAt >= since), loosed);
+  await expect(triple, `Triple Shot looses three arrows (saw ${three.length}${killed ? ", after a kill" : ""})`, three.length > 0 && (three.length >= 3 || killed) && three.every((shot) => shot.shot === "arrow"));
 
   const pin = await rolls(triple, await ringKey(triple, "Pinning Shot"));
   await triple.screenshot({ path: `${OUT}/plains-archer-upgrades-3-pinning-shot.png` });
