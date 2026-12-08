@@ -207,7 +207,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
   const partyControls = usePartyControls(game);
   const { refreshParty } = game;
   const partyKey = party === undefined ? null : party === null ? "none" : `${party.id}:${party.leader}:${party.members.map((m) => m.userId).join(",")}`;
-  const { frames, setStick, setAttack, lockOnto, drink, flush, pressSkill, releaseSkill, relearn } = game;
+  const { frames, setStick, setAimKeys, setAttack, lockOnto, drink, flush, pressSkill, releaseSkill, relearn } = game;
   const joined = useFrame(frames, (view) => view !== null);
   const cantOpen = game.status === "denied" || game.status === "unavailable" || game.status === "replaced";
   useEffect(() => {
@@ -361,6 +361,11 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
       return SKILL_KEYS[skillSlotOf(key)] ?? null;
     };
     const skillIn = (slotId: string) => (slotId === ULTIMATE_KEY ? ultimateRef.current : slotsRef.current[SKILL_KEYS.indexOf(slotId)]);
+    const chargingCircle = () => {
+      const skills = frames.get()?.skills;
+      return !!skills && skills.charging !== null && skills.charged !== null && aimsCircle(skills.charged);
+    };
+    let wasAiming = false;
     const apply = () => {
       let x = 0;
       let z = 0;
@@ -372,7 +377,15 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
         }
       }
       const length = Math.hypot(x, z);
-      setStick(length > 0 ? { x: x / length, z: z / length } : null);
+      const dir = length > 0 ? { x: x / length, z: z / length } : null;
+      // Holding a skill that lays a circle (Arrow Rain, Sanctuary), by its key or its button, the movement keys walk its spot instead of you.
+      // A held key counts before its charge shows (so the spot doesn't jump to the keys first), but not while it cools down.
+      const aiming = chargingCircle() || [...heldSkills.values()].some((slotId) => {
+        const skill = skillIn(slotId);
+        return !!skill && aimsCircle(skill) && coolingLeft(frames.get(), skill) <= 0;
+      });
+      setAimKeys(aiming ? dir : null);
+      setStick(aiming ? null : dir);
       setAttack(held.has(currentBindings().attack));
     };
     const down = (event: KeyboardEvent) => {
@@ -414,6 +427,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
         setSkillHeld(slotId);
         const skill = skillIn(slotId);
         if (skill) pressSkill(skill);
+        apply();
         return;
       }
       if (!steersOrAttacks(event)) return;
@@ -448,15 +462,23 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
       heldSkills.clear();
       setSkillHeld(null);
     };
+    // A charge that starts or ends between key presses (a skill button, a dropped charge) moves the keys between you and the spot.
+    const unhear = frames.subscribe(() => {
+      const aiming = chargingCircle();
+      if (aiming === wasAiming) return;
+      wasAiming = aiming;
+      if (held.size > 0) apply();
+    });
     window.addEventListener("keydown", down, true);
     window.addEventListener("keyup", up);
     window.addEventListener("blur", clear);
     return () => {
+      unhear();
       window.removeEventListener("keydown", down, true);
       window.removeEventListener("keyup", up);
       window.removeEventListener("blur", clear);
     };
-  }, [setStick, setAttack, pressSkill, releaseSkill, frames]);
+  }, [setStick, setAimKeys, setAttack, pressSkill, releaseSkill, frames]);
 
   const showStick = useCallback((next: Joystick | null) => {
     joystick.current = next;

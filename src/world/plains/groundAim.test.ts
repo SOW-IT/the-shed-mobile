@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { addFighter, advance, askCast, lockOn, newField, newFighter, type Field, type FieldEvent } from "../../../shared/plains";
 import { GROUND_AIM_NEAR, tiltDistance } from "../../../shared/plainsGroundAim";
 import { JOB_BASICS } from "../../../shared/plainsJobs";
-import { AIM_LET_GO_MS, aimingStick, fineStick, groundAim, holdAim, nextAim, NO_AIM, type AimState } from "./groundAim";
+import { AIM_LET_GO_MS, aimingStick, fineStick, groundAim, holdAim, KEY_AIM_SPEED, nextAim, NO_AIM, NO_KEY_AIM, restartKeyAim, steerKeyAim, walkKeyAim, type AimState, type KeyAim } from "./groundAim";
 
 const T0 = 1_000_000;
 const REACH = JOB_BASICS.archer.reach;
@@ -219,5 +219,49 @@ describe("the phone's ground aim", () => {
       advance(field, field.now + 50);
       expect(field.fighters.me.heading).toBeCloseTo(aim?.heading ?? NaN, 3);
     }
+  });
+
+  test("held keys walk the spot from where the stick had it, at a steady speed, and stop at the reach", () => {
+    const start = { x: 0, z: REACH };
+    const walk = (was: KeyAim, ms: number) => walkKeyAim(was, "arrowrain", 1, start, T0 + ms);
+    let keys = walk(NO_KEY_AIM, 0);
+    expect(keys.offset).toBeNull();
+    keys = walk(steerKeyAim(keys, { x: 0, z: -1 }), 200);
+    expect(keys.offset?.x).toBeCloseTo(0, 6);
+    expect(keys.offset?.z).toBeCloseTo(REACH - KEY_AIM_SPEED * 0.2, 6);
+    keys = walk(steerKeyAim(keys, null), 1000);
+    expect(keys.offset?.z).toBeCloseTo(REACH - KEY_AIM_SPEED * 0.2, 6);
+    keys = walk(steerKeyAim(keys, { x: 1, z: 0 }), 5000);
+    expect(Math.hypot(keys.offset?.x ?? NaN, keys.offset?.z ?? NaN)).toBeCloseTo(REACH, 2);
+    expect(restartKeyAim(steerKeyAim(keys, { x: 1, z: 0 }))).toEqual({ ...NO_KEY_AIM, dir: { x: 1, z: 0 } });
+  });
+
+  test("a frame-by-frame walk ends where one long step does, so the spot's speed doesn't depend on the frame rate", () => {
+    const start = { x: 0, z: 0 };
+    let small = walkKeyAim(steerKeyAim(NO_KEY_AIM, { x: 0.6, z: 0.8 }), "sanctuary", 1, start, T0);
+    for (let ms = 16; ms <= 480; ms += 16) small = walkKeyAim(small, "sanctuary", 1, start, T0 + ms);
+    const big = walkKeyAim(walkKeyAim(steerKeyAim(NO_KEY_AIM, { x: 0.6, z: 0.8 }), "sanctuary", 1, start, T0), "sanctuary", 1, start, T0 + 480);
+    expect(small.offset?.x).toBeCloseTo(big.offset?.x ?? NaN, 2);
+    expect(small.offset?.z).toBeCloseTo(big.offset?.z ?? NaN, 2);
+  });
+
+  test("Gale Arrow aims a bearing, so the keys never walk a spot for it", () => {
+    const keys = walkKeyAim(walkKeyAim(steerKeyAim(NO_KEY_AIM, { x: 1, z: 0 }), "galearrow", 1, { x: 0, z: 3 }, T0), "galearrow", 1, { x: 0, z: 3 }, T0 + 500);
+    expect(keys.offset).toBeNull();
+    expect(groundAim("galearrow", 1, { x: 0, z: 1 }, me, undefined, T0, { x: 2, z: 0 })?.source).toBe("stick");
+  });
+
+  test("the ring the keys walk is where the room lands the rain, and a lock still wins over them", () => {
+    const field = archer();
+    const keyed = { x: -1.5, z: 2.5 };
+    const aim = groundAim("arrowrain", 1, { x: 0, z: 1 }, me, undefined, field.now, keyed);
+    expect(aim?.source).toBe("keys");
+    expect(aim?.spot).toEqual(keyed);
+    const landed = aim ? castSpot(field, aim) : undefined;
+    expect(landed?.x).toBeCloseTo(keyed.x, 6);
+    expect(landed?.z).toBeCloseTo(keyed.z, 6);
+    const locked = archer();
+    const target = slime(locked, { x: 2, z: 3 });
+    expect(groundAim("arrowrain", 1, null, me, target, locked.now, keyed)?.source).toBe("lock");
   });
 });
