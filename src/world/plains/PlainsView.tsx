@@ -67,6 +67,7 @@ import { SKILL_ICONS } from "./skillIcons";
 import { COOLING_ICON_OPACITY, cooldownLeft } from "./skillReady";
 import { ReadyBorder, ReadyHalo, ReadyIcon, useReadyFlash } from "./ReadyFlash";
 import { touchOf, unturnedTouches } from "./touches";
+import { BODY_REACH, bodyGap, fieldTap, onBody, OWN_CARD_KEY, toggledOwnCard } from "./fieldTap";
 import { offButton, touchAsk, withOff } from "./skillQueue";
 
 const PORTAL_ART = require("../../../assets/images/plains/portal.png") as ImageSourcePropType;
@@ -78,6 +79,7 @@ const SPOIL_FLY_MS = 650;
 const SPOIL_BAG_MS = 300;
 const BAG_CENTRE = 28;
 const LEVEL_CHIP_RISE = 8;
+const LEVEL_CHIP_PAD = 6;
 const LABEL_MS = 1500;
 const MINIMAP = 176;
 const MINIMAP_EDGE = 8;
@@ -318,6 +320,10 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
         }
         return;
       }
+      if (key === OWN_CARD_KEY) {
+        if (!event.repeat) setFighterOpen((open) => toggledOwnCard(open, frames.get()?.me.id ?? null));
+        return;
+      }
       if (SKILL_KEYS.includes(key)) {
         if (event.repeat) return;
         heldSkills.add(key);
@@ -363,7 +369,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
       window.removeEventListener("keyup", up);
       window.removeEventListener("blur", clear);
     };
-  }, [setStick, setAttack, pressSkill, releaseSkill]);
+  }, [setStick, setAttack, pressSkill, releaseSkill, frames]);
 
   const showStick = useCallback((next: Joystick | null) => {
     joystick.current = next;
@@ -389,12 +395,12 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
     const view = camNow();
     if (!view) return null;
     let best: SeenFighter | null = null;
-    let bestGap = 0.7 * view.k;
+    let bestGap = BODY_REACH * view.k;
     let tagged = false;
     for (const f of frames.get()?.others ?? []) {
       const foot = view.project([f.x, 0, f.z]);
       const onTag = Math.abs(foot.x - x) <= NAME_TAG_HALF_WIDTH && Math.abs(foot.y - 1.9 * view.k + NAME_TAG_HALF_HEIGHT - y) <= NAME_TAG_HALF_HEIGHT + 6;
-      const gap = onTag ? 0 : Math.hypot(foot.x - x, foot.y - 0.75 * view.k - y);
+      const gap = onTag ? 0 : bodyGap(view, f, x, y);
       if (gap < bestGap) {
         best = f;
         bestGap = gap;
@@ -407,28 +413,22 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
   // one tap, another player opens their card, and the ground only lets go of a lock.
   const tapAt = useCallback(
     (x: number, y: number) => {
-      const sign = signpostAt(camNow(), map, x, y);
-      if (sign) {
-        setQuestsOpen(sign.quests);
-        return;
-      }
+      const view = camNow();
+      const me = frames.get()?.me;
       const fighter = fighterAt(x, y);
-      if (fighter?.tagged) {
-        setFighterOpen(fighter.fighter.id);
-        return;
-      }
-      const target = monsterAt(x, y);
-      if (target) {
-        lockOnto(target.id);
-        return;
-      }
-      if (fighter) {
-        setFighterOpen(fighter.fighter.id);
-        return;
-      }
-      const onStickSide = x < stageRef.current.width / 2;
-      const locked = frames.get()?.me.lockedOn;
-      if (!onStickSide && locked !== null && locked !== undefined) lockOnto(null);
+      const tap = fieldTap({
+        sign: signpostAt(view, map, x, y),
+        fighter: fighter ? { id: fighter.fighter.id, tagged: fighter.tagged } : null,
+        monster: monsterAt(x, y)?.id ?? null,
+        me: view !== null && me !== undefined && onBody(view, me, x, y),
+        onStickSide: x < stageRef.current.width / 2,
+        locked: me?.lockedOn !== null && me?.lockedOn !== undefined,
+      });
+      if (!tap) return;
+      if ("quests" in tap) setQuestsOpen(tap.quests.quests);
+      else if ("fighter" in tap) setFighterOpen(tap.fighter);
+      else if ("mine" in tap) setFighterOpen(me?.id ?? null);
+      else lockOnto(tap.lock);
     },
     [lockOnto, map, monsterAt, fighterAt, camNow, setQuestsOpen, setFighterOpen, frames]
   );
@@ -677,7 +677,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
           <PartyPanel party={party} frames={frames} onOpen={() => setPartyOpen(true)} />
         </View>
       ) : null}
-      <Bars frames={frames} bottom={16 + insets.bottom + (party ? PARTY_PANEL_HEIGHT : 0)} left={size.width / 2 - barsHalf} width={2 * barsHalf} level={level} job={myJob} joined={joined} />
+      <Bars frames={frames} bottom={16 + insets.bottom + (party ? PARTY_PANEL_HEIGHT : 0)} left={size.width / 2 - barsHalf} width={2 * barsHalf} level={level} job={myJob} joined={joined} onLevel={() => setFighterOpen(frames.get()?.me.id ?? null)} />
       {noticeDue && !editingHud ? <ClassNotice where="plains" style={[styles.classNotice, { bottom: noticeBox.bottom, left: noticeBox.left, width: noticeBox.width }]} /> : null}
       <BagButton frames={frames} bottom={BAG_BOTTOM + insets.bottom + (party ? PARTY_PANEL_HEIGHT : 0)} right={bagRight} onPress={() => setBagOpen(true)} />
       <PotionButton frames={frames} spot={spots.potion} hidden={editingHud} gesture={potionTap} potion={slotPotion} onDrink={() => drink(slotPotion)} />
@@ -849,15 +849,17 @@ const StickView = ({ shown }: { shown: Frames<Joystick> }) => {
   ) : null;
 };
 
-const Bars = ({ frames, bottom, left, width, level, job, joined }: { frames: Frames<FieldView>; bottom: number; left: number; width: number; level: number; job: ReturnType<typeof jobOf>; joined: boolean }) => {
+const Bars = ({ frames, bottom, left, width, level, job, joined, onLevel }: { frames: Frames<FieldView>; bottom: number; left: number; width: number; level: number; job: ReturnType<typeof jobOf>; joined: boolean; onLevel: () => void }) => {
   const hp = useFrame(frames, (view) => view?.me.hp ?? 0);
   const exp = useFrame(frames, (view) => view?.me.exp ?? 0);
   const topHp = maxHp(level, job);
   const need = expToNext(level);
   return (
-    <View pointerEvents="none" style={[styles.bars, { bottom, left, width }]} testID="plains-bars">
-      <Text style={styles.levelChip} testID="plains-level">{`Lv. ${level}`}</Text>
-      <View style={styles.barStack}>
+    <View pointerEvents="box-none" style={[styles.bars, { bottom, left, width }]} testID="plains-bars">
+      <TapBox box={styles.levelChipBox} look={styles.levelChip} accessibilityRole="button" accessibilityLabel={`Your stats, level ${level}`} onPress={onLevel} testID="plains-level-open">
+        <Text style={styles.levelChipText} testID="plains-level">{`Lv. ${level}`}</Text>
+      </TapBox>
+      <View pointerEvents="none" style={styles.barStack}>
         <View style={styles.barLine}>
           <Ionicons name="heart" size={11} color={colours.hp} />
           <View style={styles.hpTrack}>
@@ -1605,7 +1607,7 @@ const NAME_TAG_HALF_HEIGHT = 8;
 const stepped = (now: number, ms: number) => Math.floor(now / ms) * ms;
 
 const sameCardFighter = (a: SeenFighter | null, b: SeenFighter | null) =>
-  a === b || (a !== null && b !== null && a.id === b.id && a.name === b.name && a.level === b.level && a.hp === b.hp && a.dead === b.dead && a.gear === b.gear && a.job === b.job && a.party === b.party && a.partyable === b.partyable);
+  a === b || (a !== null && b !== null && a.id === b.id && a.name === b.name && a.level === b.level && a.exp === b.exp && a.hp === b.hp && a.dead === b.dead && a.gear === b.gear && a.job === b.job && a.party === b.party && a.partyable === b.partyable);
 
 type TappedFighterProps = {
   frames: Frames<FieldView>;
@@ -1619,8 +1621,11 @@ type TappedFighterProps = {
 
 /** The tapped player's card, kept to what the room shows of them now; it closes when they leave the map. */
 const TappedFighter = ({ frames, id, party, asked, onAsk, onProfile, onClose }: TappedFighterProps) => {
-  const fighter = useFrame(frames, (view) => view?.others.find((f) => f.id === id) ?? null, sameCardFighter);
-  return fighter ? <FighterCard fighter={fighter} party={partyActionFor(fighter, party, asked, (kind) => onAsk(fighter.id, kind))} onProfile={onProfile} onClose={onClose} /> : null;
+  const fighter = useFrame(frames, (view) => fighterIn(view, id), sameCardFighter);
+  const mine = useFrame(frames, (view) => view?.me.id === id);
+  if (!fighter) return null;
+  if (mine) return <FighterCard fighter={fighter} mine onProfile={onProfile} onClose={onClose} />;
+  return <FighterCard fighter={fighter} party={partyActionFor(fighter, party, asked, (kind) => onAsk(fighter.id, kind))} onProfile={onProfile} onClose={onClose} />;
 };
 
 const TOAST_MS = 3500;
@@ -2084,7 +2089,9 @@ const styles = StyleSheet.create({
   partyRow: { position: "absolute", left: 0, right: 0, alignItems: "center" },
   partyToast: { position: "absolute", alignSelf: "center", top: 140, backgroundColor: colours.pill, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 6 },
   partyToastText: { color: hud.card, fontSize: 13, fontWeight: "800" },
-  levelChip: { position: "absolute", left: 10, top: -LEVEL_CHIP_RISE, height: 16, lineHeight: 16, paddingHorizontal: 7, borderRadius: 9, overflow: "hidden", backgroundColor: colours.pill, color: gold.light, fontSize: 11, fontWeight: "900", fontVariant: ["tabular-nums"] },
+  levelChipBox: { position: "absolute", left: 10 - LEVEL_CHIP_PAD, top: -LEVEL_CHIP_RISE - (44 - 16) / 2, paddingHorizontal: LEVEL_CHIP_PAD, alignItems: "flex-start" },
+  levelChip: { height: 16, paddingHorizontal: 7, borderRadius: 9, overflow: "hidden", backgroundColor: colours.pill, justifyContent: "center" },
+  levelChipText: { lineHeight: 16, color: gold.light, fontSize: 11, fontWeight: "900", fontVariant: ["tabular-nums"] },
   barStack: { flex: 1, gap: 4 },
   barLine: { flexDirection: "row", alignItems: "center", gap: 5 },
   barNumber: { color: hud.card, fontSize: 11, fontWeight: "800", fontVariant: ["tabular-nums"], minWidth: 50, textAlign: "right", ...textShadow },
