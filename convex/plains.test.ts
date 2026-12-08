@@ -275,14 +275,14 @@ describe("your progress", () => {
       if (row) await ctx.db.patch("plainsProfiles", row._id, { level: 8, exp: 1000, hp: 40, restSince: Date.now() });
     });
     const shownCarried = await anna.query(api.plains.mine, {});
-    expect(shownCarried).toMatchObject({ level: 9, exp: 229 });
+    expect(shownCarried).toMatchObject({ level: 9, exp: 228 });
     expect(shownCarried).not.toHaveProperty("hp");
     expect(shownCarried).not.toHaveProperty("restSince");
-    expect(await t.query(internal.plains.joinFor, { userId, map: "plains1" })).toMatchObject({ level: 9, exp: 229, hp: 130 });
-    expect(await save(claim(1, { exp: 2, kills: 1 }))).toMatchObject({ level: 9, exp: 229, batch: 1 });
+    expect(await t.query(internal.plains.joinFor, { userId, map: "plains1" })).toMatchObject({ level: 9, exp: 228, hp: 130 });
+    expect(await save(claim(1, { exp: 2, kills: 1 }))).toMatchObject({ level: 9, exp: 228, batch: 1 });
     later(60_000);
-    expect(await save(claim(2, { exp: 2, kills: 1 }))).toMatchObject({ level: 9, exp: 231 });
-    expect(await profileRow(t)).toMatchObject({ level: 9, exp: 231 });
+    expect(await save(claim(2, { exp: 2, kills: 1 }))).toMatchObject({ level: 9, exp: 230 });
+    expect(await profileRow(t)).toMatchObject({ level: 9, exp: 230 });
     await t.run(async (ctx) => {
       const row = await ctx.db.query("plainsProfiles").unique();
       if (row) await ctx.db.patch("plainsProfiles", row._id, { level: 10, exp: 0, hp: 40, restSince: undefined });
@@ -300,11 +300,11 @@ describe("your progress", () => {
         if (row) await ctx.db.patch("plainsProfiles", row._id, { level, exp, hp: 40, restSince: undefined });
       });
     await patch(30, 20546);
-    expect(await anna.query(api.plains.mine, {})).toMatchObject({ level: 31, exp: 4147 });
-    expect(await t.query(internal.plains.joinFor, { userId, map: "plains1" })).toMatchObject({ level: 31, exp: 4147, hp: 350 });
+    expect(await anna.query(api.plains.mine, {})).toMatchObject({ level: 31, exp: 4109 });
+    expect(await t.query(internal.plains.joinFor, { userId, map: "plains1" })).toMatchObject({ level: 31, exp: 4109, hp: 350 });
     later(60_000);
-    expect(await save(claim(2, { exp: 4, kills: 1 }))).toMatchObject({ level: 31, exp: 4151 });
-    expect(await profileRow(t)).toMatchObject({ level: 31, exp: 4151 });
+    expect(await save(claim(2, { exp: 4, kills: 1 }))).toMatchObject({ level: 31, exp: 4113 });
+    expect(await profileRow(t)).toMatchObject({ level: 31, exp: 4113 });
     await patch(30, 16398);
     expect(await anna.query(api.plains.mine, {})).toMatchObject({ level: 30, exp: 16398, hp: 40 });
     await patch(49, 176962);
@@ -1132,7 +1132,7 @@ describe("quests", () => {
     const balanceBefore = (await anna.query(api.coins.mine, {}))?.balance ?? 0;
     const claimed = await t.mutation(internal.plains.claimQuestFor, { userId, map: "highlands1", quest: "oh-deer" });
     expect(claimed).toMatchObject({ coins: 8, expGained: questExp("oh-deer") });
-    expect(questExp("oh-deer")).toBe(1695);
+    expect(questExp("oh-deer")).toBe(2125);
     expect((await anna.query(api.coins.mine, {}))?.balance).toBe(balanceBefore + 8);
   });
 
@@ -1147,7 +1147,7 @@ describe("quests", () => {
     const balanceBefore = (await anna.query(api.coins.mine, {}))?.balance ?? 0;
     const claimed = await t.mutation(internal.plains.claimQuestFor, { userId, map: "beach1", quest: "pinch-and-oink" });
     expect(claimed).toMatchObject({ coins: 6, expGained: questExp("pinch-and-oink") });
-    expect(questExp("pinch-and-oink")).toBe(955);
+    expect(questExp("pinch-and-oink")).toBe(1195);
     expect((await anna.query(api.coins.mine, {}))?.balance).toBe(balanceBefore + 6);
   });
 

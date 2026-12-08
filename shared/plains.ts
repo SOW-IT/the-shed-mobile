@@ -66,7 +66,8 @@ export const MAX_LEVEL = 50;
  * From Lv. 10 the bar grows 12% a level (#787, Q81: "every level is harder and longer than previous but not by a
  * crazy amount"), so a level takes about 6% longer than the last: an hour by Lv. 29.
  */
-const LEVEL_10_BAR = 1700;
+const BAR_CUT = 0.8;
+const LEVEL_10_BAR = 2130 * BAR_CUT;
 const EARLY_GROWTH = 1.29;
 const NEW_MAP_GROWTH = 1.71;
 const NEW_MAP_LEVELS: readonly number[] = [3, 6, 9];
@@ -78,13 +79,11 @@ const lateBar = (level: number) => LEVEL_10_BAR * LATE_GROWTH ** (Math.min(level
 const earlyBar = (level: number) => {
   let bar = LEVEL_10_BAR;
   for (let at = LATE_FROM - 1; at >= level; at--) bar /= NEW_MAP_LEVELS.includes(at + 1) ? NEW_MAP_GROWTH : EARLY_GROWTH;
-  return Math.round(bar);
+  return bar;
 };
-export const expToNext = (level: number) => {
-  if (level >= MAX_LEVEL) return 0;
-  const at = Math.max(1, level);
-  return at < LATE_FROM ? earlyBar(at) : Math.round(lateBar(at));
-};
+const barAt = (level: number) => (level < LATE_FROM ? earlyBar(level) : lateBar(level));
+export const expToNext = (level: number) => (level >= MAX_LEVEL ? 0 : Math.round(barAt(Math.max(1, level))));
+const questBar = (level: number) => Math.round(barAt(Math.max(1, level)) / BAR_CUT);
 export const maxHp = (level: number, job?: Job) => Math.round((50 + 10 * (level - 1)) * hpMultiplier(job));
 
 export const SWING_MS = 800;
@@ -172,7 +171,7 @@ export const STOMP_RADIUS = 2.4;
 const STOMP_TRIGGER_RANGE = 2.6;
 const STOMP_DAMAGE = { min: 34, max: 42 } as const;
 const STOMP_KNOCKBACK = 1.4;
-export const classQuestExp = () => Math.round(expToNext(10) / 2);
+export const classQuestExp = () => Math.round(questBar(10) / 2);
 export type SpoilId = "green-snail-shell" | "blue-snail-shell" | "red-snail-shell" | "tree-branch" | "mushroom-cap" | "slime-gel" | "mushroom-horn" | "blue-slime-gel" | "banana" | "snake-skin" | "crab-claw" | "truffle" | "pink-ribbon" | "lobster-tail" | "antler" | "boar-tusk" | "hawk-feather" | "bull-horn";
 type Gait = "glide" | "hop" | "bounce" | "leap" | "slither" | "scuttle" | "trot" | "wiggle" | "bound";
 
@@ -3027,7 +3026,7 @@ const QUEST_MOST_KILLS = 39;
 export const questKillExp = (map: PlainsMap) => PLAINS[map].monsters.reduce((sum, kind) => sum + MONSTERS[kind].exp, 0) / PLAINS[map].monsters.length;
 const firstQuestOf = (map: PlainsMap) => {
   const level = questLevel(map);
-  return PLAINS[map].firstQuestExp ?? Math.min(expToNext(level) * questBarShare(level), QUEST_MOST_KILLS * questKillExp(map));
+  return PLAINS[map].firstQuestExp ?? Math.min(questBar(level) * questBarShare(level), QUEST_MOST_KILLS * questKillExp(map));
 };
 const QUEST_EXP_STEP = 5;
 export const questExp = (id: QuestId) => Math.round((firstQuestOf(QUESTS[id].map) * NEXT_QUEST ** questStep(id)) / QUEST_EXP_STEP) * QUEST_EXP_STEP;

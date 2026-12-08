@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { api, internal } from "./_generated/api";
 import { asUser, newConvex, PINNED_NOW, type T } from "../test/convexFixture";
-import { classQuestExp, expToNext, GIANT_SNAIL_KIND } from "../shared/plains";
+import { classQuestExp, GIANT_SNAIL_KIND } from "../shared/plains";
 import { classWeaponOf, GEAR } from "../shared/plainsGear";
 import { CLASS_MIN_APP_VERSION, CLASS_QUEST_COINS, CLASS_QUEST_LEDGER_ITEM, JOB_RESET_COINS } from "../shared/plainsJobs";
 
@@ -194,7 +194,7 @@ describe("class quest mutations", () => {
     await recordGiantSnailKill(t, userId, 1, Date.now());
 
     const res = await anna.mutation(api.plains.chooseClass, { job: "warrior", appVersion: CLASS_MIN_APP_VERSION });
-    const expectedExp = Math.round(expToNext(10) / 2);
+    const expectedExp = 1065;
     expect(classQuestExp()).toBe(expectedExp);
     expect(res).toMatchObject({
       job: "warrior",

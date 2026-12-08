@@ -124,28 +124,28 @@ const run = (field: Field, ms: number) => advance(field, field.now + ms);
 const ofKind = <K extends FieldEvent["kind"]>(events: FieldEvent[], kind: K) => events.filter((e): e is Extract<FieldEvent, { kind: K }> => e.kind === kind);
 
 describe("levels and EXP", () => {
-  test("the EXP bar: 74 at Lv. 1, 1.29 times a level and 1.71 times into a new map to Lv. 10's 1,700, then 1.12 times a level to 30 and 1.09 times a level to 50, where it stops (the levelling review, Daniel 6 Dec; cap 50 on 8 Dec; 20% smaller to Lv. 30 and 15 hours from 30 to 50 on 9 Dec)", () => {
+  test("the EXP bar: 74 at Lv. 1, 1.29 times a level and 1.71 times into a new map to Lv. 10's 1,704, then 1.12 times a level to 30 and 1.09 times a level to 50, where it stops (the levelling review, Daniel 6 Dec; cap 50 on 8 Dec; 20% smaller to Lv. 30 and 15 hours from 30 to 50 on 9 Dec)", () => {
     const bars = Array.from({ length: MAX_LEVEL - 1 }, (_, i) => expToNext(i + 1));
     expect(MAX_LEVEL).toBe(50);
-    expect(bars.slice(0, 10)).toEqual([74, 95, 163, 210, 271, 463, 597, 771, 1318, 1700]);
-    expect(bars.slice(10, 29)).toEqual([1904, 2132, 2388, 2675, 2996, 3355, 3758, 4209, 4714, 5280, 5914, 6623, 7418, 8308, 9305, 10422, 11672, 13073, 14642]);
-    expect(bars.slice(29)).toEqual([16399, 17875, 19483, 21237, 23148, 25231, 27502, 29977, 32675, 35616, 38822, 42316, 46124, 50275, 54800, 59732, 65108, 70968, 77355, 84317]);
+    expect(bars.slice(0, 10)).toEqual([74, 95, 163, 210, 271, 464, 599, 772, 1321, 1704]);
+    expect(bars.slice(10, 29)).toEqual([1908, 2137, 2394, 2681, 3003, 3363, 3767, 4219, 4725, 5292, 5927, 6639, 7435, 8328, 9327, 10446, 11700, 13104, 14676]);
+    expect(bars.slice(29)).toEqual([16437, 17917, 19529, 21287, 23203, 25291, 27567, 30048, 32752, 35700, 38913, 42415, 46233, 50393, 54929, 59873, 65261, 71135, 77537, 84515]);
     // The bigger step is the first level of each map below Lv. 10, where the monsters' EXP jumps.
     const newMap = new Set((["plains2", "plains3", "forest1"] as const).map(levelToEnter));
     expect([...newMap]).toEqual([3, 6, 9]);
     for (let i = 1; i < 10; i++) expect(bars[i] / bars[i - 1]).toBeCloseTo(newMap.has(i + 1) ? 1.71 : 1.29, 1);
     for (let i = 10; i < bars.length; i++) expect(bars[i] / bars[i - 1]).toBeCloseTo(i < 30 ? 1.12 : 1.09, 2);
-    expect(bars.slice(0, 9).reduce((a, b) => a + b, 0)).toBe(3962);
-    expect(bars.slice(9, 29).reduce((a, b) => a + b, 0)).toBe(122488);
-    expect(bars.slice(29).reduce((a, b) => a + b, 0)).toBe(838960);
+    expect(bars.slice(0, 9).reduce((a, b) => a + b, 0)).toBe(3969);
+    expect(bars.slice(9, 29).reduce((a, b) => a + b, 0)).toBe(122775);
+    expect(bars.slice(29).reduce((a, b) => a + b, 0)).toBe(840935);
     expect(expToNext(50)).toBe(0);
     expect(expToNext(0)).toBe(74);
-    expect(gainExp({ level: 1, exp: 0 }, 3962)).toEqual({ level: 10, exp: 0, levels: 9 });
-    expect(gainExp({ level: 1, exp: 0 }, 14761)).toEqual({ level: 15, exp: 0, levels: 14 });
-    expect(gainExp({ level: 15, exp: 0 }, 2996 + 500)).toEqual({ level: 16, exp: 500, levels: 1 });
-    expect(gainExp({ level: 29, exp: 0 }, 14642)).toEqual({ level: 30, exp: 0, levels: 1 });
+    expect(gainExp({ level: 1, exp: 0 }, 3969)).toEqual({ level: 10, exp: 0, levels: 9 });
+    expect(gainExp({ level: 1, exp: 0 }, 14793)).toEqual({ level: 15, exp: 0, levels: 14 });
+    expect(gainExp({ level: 15, exp: 0 }, 3003 + 500)).toEqual({ level: 16, exp: 500, levels: 1 });
+    expect(gainExp({ level: 29, exp: 0 }, 14676)).toEqual({ level: 30, exp: 0, levels: 1 });
     expect(gainExp({ level: 30, exp: 0 }, 500)).toEqual({ level: 30, exp: 500, levels: 0 });
-    expect(gainExp({ level: 49, exp: 0 }, 84317)).toEqual({ level: MAX_LEVEL, exp: 0, levels: 1 });
+    expect(gainExp({ level: 49, exp: 0 }, 84515)).toEqual({ level: MAX_LEVEL, exp: 0, levels: 1 });
     expect(gainExp({ level: 50, exp: 0 }, 500)).toEqual({ level: 50, exp: 0, levels: 0 });
   });
 
@@ -155,13 +155,13 @@ describe("levels and EXP", () => {
 
   test("saved EXP past the new bar for your level carries over into the next levels", () => {
     expect(settledProgress({ level: 3, exp: 230 })).toEqual({ level: 4, exp: 67 });
-    expect(settledProgress({ level: 7, exp: 979 })).toEqual({ level: 8, exp: 382 });
+    expect(settledProgress({ level: 7, exp: 979 })).toEqual({ level: 8, exp: 380 });
     expect(settledProgress({ level: 9, exp: 900 })).toEqual({ level: 9, exp: 900 });
-    expect(settledProgress({ level: 9, exp: 1700 })).toEqual({ level: 10, exp: 382 });
+    expect(settledProgress({ level: 9, exp: 1700 })).toEqual({ level: 10, exp: 379 });
     expect(settledProgress({ level: 10, exp: 0 })).toEqual({ level: 10, exp: 0 });
-    expect(settledProgress({ level: 14, exp: 99999 })).toEqual({ level: 29, exp: 277 });
+    expect(settledProgress({ level: 14, exp: 99999 })).toEqual({ level: 29, exp: 43 });
     // The 6 Dec curve's smaller bars from Lv. 11 move someone at Lv. 13 with 5,000 EXP (of 6,360 then) up to 14.
-    expect(settledProgress({ level: 13, exp: 5000 })).toEqual({ level: 14, exp: 2612 });
+    expect(settledProgress({ level: 13, exp: 5000 })).toEqual({ level: 14, exp: 2606 });
     // Lv. 15 under the old cap saved no EXP, so the cap going up leaves them at 15 with an empty bar.
     expect(settledProgress({ level: 15, exp: 0 })).toEqual({ level: 15, exp: 0 });
     expect(settledProgress({ level: 20, exp: 5 })).toEqual({ level: 20, exp: 5 });
@@ -170,9 +170,10 @@ describe("levels and EXP", () => {
     expect(settledProgress({ level: 0, exp: 5 })).toEqual({ level: 1, exp: 5 });
   });
 
-  test("a smaller bar moves nobody down: EXP saved under an earlier curve past its new bar carries into the next level, all of it kept below Lv. 50 (the levelling review, 6 Dec; bars 20% smaller to Lv. 30 and more from 31, 9 Dec)", () => {
+  test("a smaller bar moves nobody down: EXP saved under an earlier curve past its new bar carries into the next levels, all of it kept below Lv. 50 (the levelling review, 6 Dec; bars 20% smaller to Lv. 30 and more from 31, 9 Dec)", () => {
     // The bars before the review (80 × 1.44^(L − 1)). A saved Lv. 1-9 profile holds less than its old bar.
-    const before = [80, 115, 166, 239, 344, 495, 713, 1027, 1479];
+    const before = Array.from({ length: 14 }, (_, i) => Math.round(80 * 1.44 ** i));
+    expect(before.slice(0, 9)).toEqual([80, 115, 166, 239, 344, 495, 713, 1027, 1479]);
     const cap50 = [
       92, 119, 204, 263, 339, 580, 749, 966, 1651, 2130, 2386, 2672, 2992, 3352, 3754, 4204, 4709, 5274, 5907, 6615, 7409, 8298, 9294, 10410, 11659, 13058, 14625, 16380, 18345,
       20547, 23012, 25774, 28866, 32330, 36210, 40555, 45422, 50873, 56977, 63815, 71472, 80049, 89655, 100414, 112463, 125959, 141074, 158003, 176963,
@@ -186,15 +187,21 @@ describe("levels and EXP", () => {
           expect(settled.level, `Lv. ${level} with ${exp}`).toBeGreaterThanOrEqual(level);
           if (exp < now) expect(settled).toEqual({ level, exp });
           // Past the new, smaller bar: it carries over, so they are a level up with the rest, as when a quest pays out.
-          else if (level + 1 < MAX_LEVEL) expect(settled, `Lv. ${level} with ${exp}`).toEqual({ level: level + 1, exp: exp - now });
-          else expect(settled).toEqual({ level: MAX_LEVEL, exp: 0 });
+          else if (settled.level < MAX_LEVEL) {
+            let crossed = 0;
+            for (let at = level; at < settled.level; at++) crossed += expToNext(at);
+            expect(crossed + settled.exp, `Lv. ${level} with ${exp}`).toBe(exp);
+            expect(settled.exp, `Lv. ${level} with ${exp}`).toBeLessThan(expToNext(settled.level));
+            if (bars === cap50) expect(settled.level, `Lv. ${level} with ${exp}`).toBe(level + 1);
+          } else expect(settled).toEqual({ level: MAX_LEVEL, exp: 0 });
         }
       }
     }
     for (let level = 1; level < MAX_LEVEL; level++) expect(expToNext(level), `Lv. ${level}`).toBeLessThan(cap50[level - 1]);
     expect(settledProgress({ level: 5, exp: 338 })).toEqual({ level: 6, exp: 67 });
-    expect(settledProgress({ level: 9, exp: 1650 })).toEqual({ level: 10, exp: 332 });
-    expect(settledProgress({ level: 30, exp: 20546 })).toEqual({ level: 31, exp: 4147 });
+    expect(settledProgress({ level: 9, exp: 1650 })).toEqual({ level: 10, exp: 329 });
+    expect(settledProgress({ level: 30, exp: 20546 })).toEqual({ level: 31, exp: 4109 });
+    expect(settledProgress({ level: 13, exp: 6359 })).toEqual({ level: 15, exp: 1284 });
     expect(settledProgress({ level: 30, exp: 16398 })).toEqual({ level: 30, exp: 16398 });
     expect(settledProgress({ level: 49, exp: 176962 })).toEqual({ level: MAX_LEVEL, exp: 0 });
   });
@@ -1107,17 +1114,17 @@ describe("quests", () => {
 
   test("quest EXP is a share of the bar at the map's middle level on every map: 72% at Lv. 1 tapering to 24%, 20% more for each follow-up, to the nearest 5, a bump on top of 8 to 40 kills' worth (at most 39) (Daniel, 6 Dec, Q92; 7 Dec: all maps by level, then 60% / 50% / 40% at Lv. 1 / 3 / 8 down toward 20%; 8 Dec: \"for exp, instead of 30% just do around 20% more than before\")", () => {
     const table: Record<PlainsMap, [number, number, number]> = {
-      plains1: [60, 75, 90],
-      plains2: [120, 140, 170],
-      plains3: [285, 345, 415],
-      forest1: [735, 880, 1060],
-      forest2: [955, 1145, 1375],
-      forest3: [1265, 1520, 1820],
-      beach1: [955, 1145, 1375],
-      beach2: [1150, 1380, 1655],
-      highlands1: [1695, 2035, 2445],
-      highlands2: [2295, 2755, 3305],
-      highlands3: [3125, 3750, 4500],
+      plains1: [80, 95, 110],
+      plains2: [145, 175, 210],
+      plains3: [360, 430, 520],
+      forest1: [885, 1060, 1275],
+      forest2: [1195, 1435, 1725],
+      forest3: [1585, 1905, 2285],
+      beach1: [1195, 1435, 1725],
+      beach2: [1440, 1730, 2075],
+      highlands1: [2125, 2550, 3060],
+      highlands2: [2875, 3450, 4140],
+      highlands3: [3730, 4475, 5375],
     };
     for (const map of PLAINS_MAPS) expect(questsOn(map).map(questExp), map).toEqual(table[map]);
     expect(questBarShare(1)).toBeCloseTo(0.72, 6);
@@ -1130,7 +1137,7 @@ describe("quests", () => {
       expect(questBarShare(level), `Lv. ${level}`).toBeGreaterThan(0.24);
     }
     for (let level = 2; level < 30; level++) expect(expToNext(level) * questBarShare(level), `Lv. ${level}`).toBeGreaterThan(expToNext(level - 1) * questBarShare(level - 1));
-    for (const map of PLAINS_MAPS) expect(Math.abs(questExp(questsOn(map)[0]) - Math.min(expToNext(questLevel(map)) * questBarShare(questLevel(map)), 39 * questKillExp(map))), map).toBeLessThanOrEqual(2.5);
+    for (const map of PLAINS_MAPS) expect(Math.abs(questExp(questsOn(map)[0]) - Math.min((expToNext(questLevel(map)) / 0.8) * questBarShare(questLevel(map)), 39 * questKillExp(map))), map).toBeLessThanOrEqual(3);
     for (const map of PLAINS_MAPS) {
       const kills = questExp(questsOn(map)[0]) / questKillExp(map);
       expect(kills, map).toBeGreaterThan(8);
