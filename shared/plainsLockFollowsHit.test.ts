@@ -1,0 +1,72 @@
+import { describe, expect, test } from "vitest";
+import { addFighter, advance, askCast, hitAtMs, lockOn, newField, newFighter, setAutoLock, type Field, type FieldEvent, type Monster } from "./plains";
+import type { Job, LearnedJobSkills } from "./plainsJobs";
+
+const T0 = 1_000_000;
+
+const classed = (job: Job, jobSkills: LearnedJobSkills = []) => {
+  const field = newField("forest1", T0, 11);
+  addFighter(field, newFighter("me", { level: 15, exp: 0 }, { x: 0, z: 0 }, T0, undefined, {}, [], job, jobSkills));
+  field.fighters.me.heading = 0;
+  return field;
+};
+
+const slimes = (field: Field, spots: { x: number; z: number }[]): Monster[] => {
+  field.monsters = spots.map((at, n) => ({ id: 100 + n, kind: "slime", x: at.x, z: at.z, heading: 0, moving: false, hp: 2000, chasing: null, farSince: null, wanderTo: null, restUntil: Infinity, damage: {}, hitAt: 0, stunUntil: 0, push: null, bornAt: -Infinity }));
+  field.respawns = Array.from({ length: 30 }, () => Infinity);
+  return field.monsters;
+};
+
+const run = (field: Field, ms: number) => advance(field, field.now + ms);
+const hitIds = (events: FieldEvent[]) => events.flatMap((e) => (e.kind === "hit" ? [e.monster] : []));
+
+const swingOnce = (field: Field, job: Job) => {
+  field.fighters.me.input.attack = true;
+  const events = run(field, hitAtMs(job) + 100);
+  field.fighters.me.input.attack = false;
+  return events;
+};
+
+describe("the lock follows your hits", () => {
+  test("a swing that hits a near monster moves the lock off a far one, unless auto-lock is off", () => {
+    const field = classed("rogue");
+    const [far, near] = slimes(field, [{ x: 0, z: 6 }, { x: 0, z: 1 }]);
+    lockOn(field, "me", far.id);
+    expect(hitIds(swingOnce(field, "rogue"))).toEqual([near.id]);
+    expect(field.fighters.me.lockedOn).toBe(near.id);
+
+    const off = classed("rogue");
+    const [offFar, offNear] = slimes(off, [{ x: 0, z: 6 }, { x: 0, z: 1 }]);
+    setAutoLock(off, "me", false);
+    lockOn(off, "me", offFar.id);
+    expect(hitIds(swingOnce(off, "rogue"))).toEqual([offNear.id]);
+    expect(off.fighters.me.lockedOn).toBe(offFar.id);
+  });
+
+  test("a swing that hits several keeps a lock among them, and otherwise locks the nearest one hit", () => {
+    const keeps = classed("warrior");
+    const [, locked] = slimes(keeps, [{ x: 0.3, z: 1 }, { x: -0.3, z: 1.8 }]);
+    lockOn(keeps, "me", locked.id);
+    expect(new Set(hitIds(swingOnce(keeps, "warrior")))).toEqual(new Set([100, 101]));
+    expect(keeps.fighters.me.lockedOn).toBe(locked.id);
+
+    const moves = classed("warrior");
+    const [far, further, nearest] = slimes(moves, [{ x: 0, z: 6 }, { x: -0.3, z: 1.8 }, { x: 0.3, z: 1 }]);
+    lockOn(moves, "me", far.id);
+    expect(new Set(hitIds(swingOnce(moves, "warrior")))).toEqual(new Set([further.id, nearest.id]));
+    expect(moves.fighters.me.lockedOn).toBe(nearest.id);
+  });
+
+  test("Arrow Rain ticks on another monster leave the lock where it is", () => {
+    const field = classed("archer", [{ id: "arrowrain", level: 1 }]);
+    const [locked, under] = slimes(field, [{ x: -4, z: 0 }, { x: 0, z: 5.5 }]);
+    lockOn(field, "me", locked.id);
+    askCast(field, "me", "arrowrain", "charge", null);
+    run(field, 400);
+    askCast(field, "me", "arrowrain", "release", { x: 0, z: 1 }, true);
+    const hits = hitIds(run(field, 4000));
+    expect(hits.length).toBeGreaterThan(1);
+    expect(new Set(hits)).toEqual(new Set([under.id]));
+    expect(field.fighters.me.lockedOn).toBe(locked.id);
+  });
+});
