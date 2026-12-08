@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
-import { GROUND_AIM_DEAD_ZONE, GROUND_AIM_NEAR, groundAimSpot, stickGroundOffset, tiltDistance, withinReach } from "./plainsGroundAim";
+import { JOB_BASICS } from "./plainsJobs";
+import { GROUND_AIM_DEAD_ZONE, GROUND_AIM_NEAR, groundAimOf, groundAimSpot, isGroundAimed, stickGroundAim, tiltDistance, withinReach } from "./plainsGroundAim";
 
 const REACH = 6.5;
 
@@ -15,19 +16,30 @@ describe("stick-aimed ground targets", () => {
     expect(tiltDistance(1, 0.5)).toBeCloseTo(0.5, 5);
   });
 
-  test("the stick sets the bearing and its tilt the distance; at rest the spot is straight ahead at full reach", () => {
-    const half = stickGroundOffset({ x: -0.5, z: 0 }, 0, REACH);
-    expect(half.x).toBeCloseTo(-tiltDistance(0.5, REACH), 5);
-    expect(half.z).toBeCloseTo(0, 5);
-    const diagonal = stickGroundOffset({ x: 1, z: 1 }, 0, REACH);
+  test("the stick sets the bearing and its tilt the distance; with no stick the spot is straight ahead at full reach", () => {
+    const half = stickGroundAim({ x: -0.5, z: 0 }, 0, REACH);
+    expect(half.source).toBe("stick");
+    expect(half.offset.x).toBeCloseTo(-tiltDistance(0.5, REACH), 5);
+    expect(half.offset.z).toBeCloseTo(0, 5);
+    const diagonal = stickGroundAim({ x: 1, z: 1 }, 0, REACH).offset;
     expect(Math.hypot(diagonal.x, diagonal.z)).toBeCloseTo(REACH, 5);
     expect(diagonal.x).toBeCloseTo(diagonal.z, 5);
-    const rest = stickGroundOffset(null, Math.PI / 2, REACH);
-    expect(rest.x).toBeCloseTo(REACH, 5);
-    expect(rest.z).toBeCloseTo(0, 5);
-    const twitch = stickGroundOffset({ x: 0.1, z: 0 }, Math.PI, REACH);
-    expect(twitch.x).toBeCloseTo(0, 5);
-    expect(twitch.z).toBeCloseTo(-REACH, 5);
+    const none = stickGroundAim(null, Math.PI / 2, REACH);
+    expect(none.source).toBe("default");
+    expect(none.offset.x).toBeCloseTo(REACH, 5);
+    expect(none.offset.z).toBeCloseTo(0, 5);
+  });
+
+  test("a held stick inside the dead zone stays near on its own bearing, never jumping to full reach", () => {
+    for (const tilt of [0.149, 0.151, 0.13, 0.05]) {
+      const aimed = stickGroundAim({ x: 0, z: -tilt }, Math.PI / 2, REACH);
+      expect(aimed.source).toBe("stick");
+      expect(aimed.offset.x).toBeCloseTo(0, 5);
+      expect(aimed.offset.z).toBeCloseTo(-GROUND_AIM_NEAR, 1);
+    }
+    const centred = stickGroundAim({ x: 0, z: 0 }, Math.PI / 2, REACH);
+    expect(centred.offset.x).toBeCloseTo(GROUND_AIM_NEAR, 5);
+    expect(centred.offset.z).toBeCloseTo(0, 5);
   });
 
   test("a lock wins over the stick, clamped to reach along the way to the monster", () => {
@@ -44,5 +56,14 @@ describe("stick-aimed ground targets", () => {
     expect(pulled.x / pulled.z).toBeCloseTo(0.75, 5);
     expect(withinReach({ x: 1, z: -2 }, REACH)).toEqual({ x: 1, z: -2 });
     expect(groundAimSpot({ x: 1, z: 1 }, { x: 0, z: -100 }, undefined, REACH)).toEqual({ x: 1, z: 1 - REACH });
+  });
+
+  test("Arrow Rain is the one ground-aimed skill: the Archer's reach, and the lock wins", () => {
+    expect(groundAimOf("arrowrain", 1)).toEqual({ reach: JOB_BASICS.archer.reach, lockWins: true });
+    expect(isGroundAimed("arrowrain")).toBe(true);
+    for (const skill of ["doubleshot", "rollshot", "cleave", "groupheal", "pierce", "dash"] as const) {
+      expect(isGroundAimed(skill)).toBe(false);
+      expect(groundAimOf(skill, 1)).toBeNull();
+    }
   });
 });

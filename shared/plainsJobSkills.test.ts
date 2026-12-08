@@ -20,7 +20,7 @@ import {
   newField,
   newFighter,
   pushEnd,
-  aimedRainSpot,
+  aimedGroundSpot,
   rainSpot,
   setAway,
   skillAim,
@@ -502,7 +502,7 @@ describe("Archer skills", () => {
     const farLock = cast({ x: 0, z: 2 }, { x: 7.5, z: 0 });
     expect(farLock?.x).toBeCloseTo(JOB_BASICS.archer.reach, 5);
     expect(farLock?.z).toBeCloseTo(0, 5);
-    expect(aimedRainSpot({ x: 0, z: 0 }, { x: 0, z: 2 }, undefined, 6.5)).toEqual({ x: 0, z: 2 });
+    expect(aimedGroundSpot({ x: 0, z: 0 }, { x: 0, z: 2 }, undefined, 6.5)).toEqual({ x: 0, z: 2 });
   });
 
   test("Arrow Rain's spot is kept inside the map but never pushed out of a tree trunk past its reach", () => {

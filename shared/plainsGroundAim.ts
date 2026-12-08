@@ -1,7 +1,21 @@
+import { isJobSkillId, jobReach, type CastSkill } from "./plainsJobs";
+
 type Spot = { x: number; z: number };
+
+type GroundAimSpec = { reach: number; lockWins: boolean };
+export type GroundAimSource = "stick" | "default";
+
+const GROUND_AIMED: Partial<Record<CastSkill, { lockWins: boolean }>> = { arrowrain: { lockWins: true } };
 
 export const GROUND_AIM_NEAR = 1;
 export const GROUND_AIM_DEAD_ZONE = 0.15;
+
+export const isGroundAimed = (skill: CastSkill) => GROUND_AIMED[skill] !== undefined;
+
+export const groundAimOf = (skill: CastSkill, level: number): GroundAimSpec | null => {
+  const aimed = GROUND_AIMED[skill];
+  return aimed && isJobSkillId(skill) ? { reach: jobReach(skill, level), lockWins: aimed.lockWins } : null;
+};
 
 export const tiltDistance = (tilt: number, reach: number) => {
   const near = Math.min(GROUND_AIM_NEAR, reach);
@@ -14,11 +28,12 @@ export const withinReach = (offset: Spot, reach: number): Spot => {
   return length > reach ? { x: (offset.x / length) * reach, z: (offset.z / length) * reach } : { x: offset.x, z: offset.z };
 };
 
-export const stickGroundOffset = (stick: Spot | null, heading: number, reach: number): Spot => {
-  const tilt = stick ? Math.hypot(stick.x, stick.z) : 0;
-  if (!stick || tilt <= GROUND_AIM_DEAD_ZONE) return { x: Math.sin(heading) * reach, z: Math.cos(heading) * reach };
+export const stickGroundAim = (stick: Spot | null, heading: number, reach: number): { offset: Spot; source: GroundAimSource } => {
+  if (!stick) return { offset: { x: Math.sin(heading) * reach, z: Math.cos(heading) * reach }, source: "default" };
+  const tilt = Math.hypot(stick.x, stick.z);
   const distance = tiltDistance(Math.min(1, tilt), reach);
-  return { x: (stick.x / tilt) * distance, z: (stick.z / tilt) * distance };
+  const bearing = tilt > 1e-6 ? { x: stick.x / tilt, z: stick.z / tilt } : { x: Math.sin(heading), z: Math.cos(heading) };
+  return { offset: { x: bearing.x * distance, z: bearing.z * distance }, source: "stick" };
 };
 
 export const groundAimSpot = (from: Spot, offset: Spot, locked: Spot | undefined, reach: number): Spot => {
