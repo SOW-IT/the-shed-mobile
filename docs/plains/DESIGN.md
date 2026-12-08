@@ -1847,7 +1847,7 @@ A plan, not built yet: it is built once Warrior upgrades (#867) merge. One round
 | --- | --- | --- | --- | --- |
 | Giant Snail (Lv. 10) | 840 → **1,050** | 150 → **190** | 22-27 → **27-32** | stomp 34-42 → **40-48** |
 | Giant Monkey (Lv. 19) | 3,600 → **4,500** | 460 → **580** | 46-53 | coconuts 32-38 each, charge 70-80 |
-| Giant Bull (Lv. 28) | 6,500 → **8,100** | 770 → **960** | 64-72 | stomp 95-110, charges 85-98 each |
+| Giant Bull (Lv. 28) | 6,500 → **8,100** | 770 → **960** | 64-72 | two stomps 95-110 each, charges 85-98 each |
 
 - **Q4, EXP**: ✅ each boss pays the same EXP per HP as its map's harder monster (the snake's rate for the Giant Monkey, the bull's for the Giant Bull), split by damage dealt as for the Giant Snail. The numbers grow with Q3's HP, as the table shows. The Giant Snail keeps its EXP per HP (150 / 840) at its new HP.
 - **Q5, touch**: ✅ the Giant Monkey's is 46-53 and the Giant Bull's 64-72.
@@ -1857,7 +1857,7 @@ A plan, not built yet: it is built once Warrior upgrades (#867) merge. One round
   - **Star**: a 0.9 s wind-up showing every ring at once, then **16 coconuts**: 8 rays every 45 degrees, a coconut at 2 and at 4 units along each. Each lands in a ring 0.85 wide for 32-38. Stand between two rays or step out past 4.5 units to dodge it.
 - **Q8, the Giant Monkey's charge**: ✅ 0.8 s pawing with a lane mark 6 units long and 1.6 wide, then a rush along it in 0.5 s. It hits whoever it runs over for 70-80, with knockback 1.8, then stands winded for 0.8 s.
 - **Q9, how often**: ✅ one move every 3 to 6 s while it chases (`gapAfter`), picked at random from the moves it can make from where it stands. The charge needs whoever it chases 2.5 to 6 units away. The barrage and the star work at any range up to 6.
-- **Q10, the Giant Bull's moves**: ✅ the **stomp** is a 1.2 s wind-up and a ring 3.0 wide for 95-110, used when the player is close. The **triple charge** is three 5-unit charges, re-aimed before each with a 0.4 s paw between them, at 85-98 each, then 1 s winded, used from 3 to 6 units. It makes one move every 3 to 6 s.
+- **Q10, the Giant Bull's moves**: ✅ the **stomp** is **two stomps back to back** (Daniel, 8:52am: "giant bull should stomp 2 in a row"), each with its own wind-up ring 3.0 wide for 95-110, used when the player is close. **Picked**: the first winds up for 1.2 s; the second starts its 0.9 s wind-up as soon as the first lands, where the bull still stands, so a player still in the ring after the first is hit by the second unless they move out. The **triple charge** is three 5-unit charges, re-aimed before each with a 0.4 s paw between them, at 85-98 each, then 1 s winded, used from 3 to 6 units. It makes one move every 3 to 6 s.
 - **Q11, where, when and credit**: ✅ "only alive, not dead, make it 1min to 1.5min for all 3". The Giant Monkey appears only in The Forest 3 and the Giant Bull only in The Highlands 3, one at a time, on top of the normal monsters. **For all three bosses** (the Giant Snail included):
   - The first spawn comes 1 to 1.5 minutes after the room opens, and each respawn 1 to 1.5 minutes after a kill. This is the orchestrator's reading of "1min to 1.5min": it replaces 1 to 2 and 3 to 5 minutes.
   - Credit goes only to players who hit it and are alive on the map when it dies. Players who are dead or have left get nothing; before, a dead player still got EXP.
