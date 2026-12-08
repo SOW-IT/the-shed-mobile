@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.31] - 2026-12-08
+
+### Fixed
+- **verify's iOS half runs again on this Mac.** It finds Java itself (JAVA_HOME, then `/usr/libexec/java_home`, sdkman, Homebrew) instead of a fixed Homebrew path that wasn't installed; its screenshots use relative paths, which Maestro 2.12 requires and 2.6.1 accepts; and it uses an iPhone simulator that is already booted when "iPhone 17 Pro" isn't, with `--device` or `VERIFY_DEVICE` to pick one.
+
 ## [2.17.30] - 2026-12-08
 
 ### Fixed
