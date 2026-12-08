@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { DEFAULT_BINDINGS, keyName, rebind } from "./keyBindings";
-import { closeTopmost, drinksPotion, swallowsHeldPress, fighterPanelOf, keyOutcome, keysFor, moveOf, playKeysFree, shortcutOf, skillSlotOf, typingIn } from "./webKeys";
+import { allKeys, closeTopmost, drinksPotion, swallowsHeldPress, fighterPanelOf, keyOutcome, keysFor, moveOf, playKeysFree, shortcutOf, skillSlotOf, typingIn } from "./webKeys";
 
 const press = (key: string, mods: Partial<{ ctrlKey: boolean; metaKey: boolean; altKey: boolean }> = {}) => ({ key, ctrlKey: false, metaKey: false, altKey: false, ...mods });
 
@@ -230,4 +230,13 @@ describe("swallowsHeldPress", () => {
     expect(swallowsHeldPress(" ", true, true)).toBe(false);
     expect(swallowsHeldPress("Tab", true, false)).toBe(false);
   });
+});
+
+test("the keys card lists every action in both places so a swap is never hidden", () => {
+  const swapped = rebind(DEFAULT_BINDINGS, "bag", "e");
+  const rows = allKeys(swapped);
+  expect(rows.map((row) => row.action)).toEqual(expect.arrayContaining(["skill2", "bag", "up", "attack", "card"]));
+  expect(rows.find((row) => row.action === "skill2")?.keys).toContain("b");
+  expect(rows.find((row) => row.action === "skill2")?.where).not.toContain("world");
+  expect(rows.find((row) => row.action === "bag")?.keys).toContain("e");
 });

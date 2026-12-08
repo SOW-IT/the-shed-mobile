@@ -7,7 +7,7 @@ import { capturedKey, currentBindings, DEFAULT_BINDINGS, keyLabel, rebind, setBi
 import { glass, hud } from "./palette";
 import { TapBox } from "./plains/TapBox";
 import { useKeyBindings } from "./useKeyBindings";
-import { keysFor, type KeysPlace } from "./webKeys";
+import { allKeys, type KeysPlace } from "./webKeys";
 
 const REFUSED_MS = 1500;
 
@@ -20,6 +20,7 @@ const useKeyCapture = (action: KeyAction | null, onDone: () => void, onRefused: 
       if (caught.kind === "ignore") return;
       event.preventDefault();
       event.stopImmediatePropagation();
+      if (event.repeat) return;
       if (caught.kind === "refuse") return onRefused();
       if (caught.kind === "key") setBindings(rebind(currentBindings(), action, caught.key));
       onDone();
@@ -62,7 +63,7 @@ export const KeysCard = ({ where, onClose }: { where: KeysPlace; onClose: () => 
         </View>
         <Text style={styles.hint}>{waiting ? (refused ? "That key can't be used. Press another, or Esc to cancel." : "Press a key, or Esc to cancel.") : "Click a key to change it."}</Text>
         <SharpScrollView style={styles.scroll}>
-          {keysFor(where, bindings).map((row) => (
+          {allKeys(bindings).map((row) => (
             <View key={row.does} style={styles.row} testID="world-keys-row">
               <View style={styles.keys}>
                 {row.action === null ? (
@@ -84,6 +85,7 @@ export const KeysCard = ({ where, onClose }: { where: KeysPlace; onClose: () => 
                 )}
               </View>
               <Text style={styles.does}>{row.does}</Text>
+              {row.where.includes(where) ? null : <Text style={styles.elsewhere}>In the Plains</Text>}
             </View>
           ))}
           <Pressable
@@ -120,6 +122,7 @@ const styles = StyleSheet.create({
   keyWaiting: { borderColor: hud.accent },
   keyText: { fontSize: 13.5, fontWeight: "800", color: glass.text },
   does: { flex: 1, fontSize: 13.5, color: glass.text },
+  elsewhere: { fontSize: 11, fontWeight: "700", color: glass.text, opacity: 0.7, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6, backgroundColor: glass.row },
   reset: { alignSelf: "flex-start", marginTop: 10, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 12, backgroundColor: glass.row },
   resetText: { fontSize: 13, fontWeight: "700", color: glass.text },
 });

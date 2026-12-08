@@ -43,6 +43,8 @@ const rowOf = (spec: RowSpec, bindings: Bindings): KeyRow => {
 
 export const keysFor = (where: KeysPlace, bindings: Bindings = currentBindings()) => ROWS.filter((spec) => spec.where.includes(where)).map((spec) => rowOf(spec, bindings));
 
+export const allKeys = (bindings: Bindings) => ROWS.map((spec) => rowOf(spec, bindings));
+
 export const moveOf = (key: string, bindings: Bindings = currentBindings()): readonly [number, number] | null =>
   WALKS.find(([action, arrow]) => key === arrow || key === bindings[action])?.[4] ?? null;
 
