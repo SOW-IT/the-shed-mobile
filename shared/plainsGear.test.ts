@@ -1,20 +1,46 @@
 import { describe, expect, test } from "vitest";
 import { BARE, canEquip, classLockOf, classOnlyLabel, compareToWorn, defenceOf, equippedFor, GEAR, GEAR_IDS, gearOfSlot, gearSeen, hitTaken, isGearId, needsConfirm, ownedCount, sellPrice, statOf, swordDamage, weaponKindOf, type GearCatalogue, type GearSpec } from "./plainsGear";
-import { MAX_LEVEL } from "./plains";
+import { GIANT_SNAIL_KIND, MAX_LEVEL, MONSTERS } from "./plains";
 
 describe("Wilfred's catalogue", () => {
-  test("armour above Steel carries on to the level cap: Mithril at Lv. 15, Gilded at 20, Runed at 30, each tier tougher (Daniel, 5 Dec) by at least 2 Defence a piece (Daniel, 8 Dec)", () => {
+  test("armour above Steel carries on to the level cap: Mithril at Lv. 15, Gilded at 20, Runed at 30, each tier tougher (Daniel, 5 Dec)", () => {
     for (const slot of ["helmet", "body"] as const) {
       const line: GearSpec[] = gearOfSlot(slot).map((id) => GEAR[id]);
       expect(line.at(-1)?.level).toBe(MAX_LEVEL);
       for (let i = 1; i < line.length; i++) {
         expect(line[i].level).toBeGreaterThan(line[i - 1].level);
         expect(line[i].price).toBeGreaterThan(line[i - 1].price);
-        expect(line[i].defence ?? 0).toBeGreaterThanOrEqual((line[i - 1].defence ?? 0) + 2);
+        expect(line[i].defence ?? 0).toBeGreaterThan(line[i - 1].defence ?? 0);
         expect(line[i].tier).toBeGreaterThanOrEqual(line[i - 1].tier);
       }
     }
-    expect(defenceOf({ helmet: "runed-helmet", body: "runed-plate" })).toBe(27);
+    expect(defenceOf({ helmet: "runed-helmet", body: "runed-plate" })).toBe(24);
+  });
+
+  test("a full set cuts 30% to 45% off the touch of a monster at its level, at every tier (Daniel, 8 Dec)", () => {
+    const monsters = Object.entries(MONSTERS).filter(([kind]) => kind !== GIANT_SNAIL_KIND).map(([, spec]) => spec);
+    const levels = [...new Set(monsters.map((m) => m.level))].sort((a, b) => a - b);
+    const touchAt = (level: number) => {
+      const here = monsters.filter((m) => m.level === level);
+      return here.reduce((sum, m) => sum + (m.touch.min + m.touch.max) / 2, 0) / here.length;
+    };
+    const onLevelTouch = (level: number) => {
+      const below = levels.filter((l) => l <= level).at(-1) ?? levels[0];
+      const above = levels.find((l) => l >= level) ?? below;
+      return below === above ? touchAt(below) : touchAt(below) + ((level - below) / (above - below)) * (touchAt(above) - touchAt(below));
+    };
+    const helmets = gearOfSlot("helmet");
+    const bodies = gearOfSlot("body");
+    expect(helmets.length).toBe(bodies.length);
+    const cuts = helmets.map((helmet, i) => {
+      const body = bodies[i];
+      expect(GEAR[body].level).toBe(GEAR[helmet].level);
+      return defenceOf({ helmet, body }) / onLevelTouch(GEAR[helmet].level);
+    });
+    for (const cut of cuts) {
+      expect(cut).toBeGreaterThanOrEqual(0.3);
+      expect(cut).toBeLessThanOrEqual(0.45);
+    }
   });
 
   test("a sword, a helmet and body armour at Lv. 1, 3, 6 and 9, priced as settled", () => {
@@ -86,7 +112,7 @@ describe("Wilfred's catalogue", () => {
 
   test("each card names its stat", () => {
     expect(statOf("iron-sword")).toBe("Damage 13-17");
-    expect(statOf("iron-helmet")).toBe("Defence 5");
+    expect(statOf("iron-helmet")).toBe("Defence 3");
   });
 });
 
@@ -99,7 +125,7 @@ describe("damage and Defence", () => {
 
   test("Defence comes off each hit taken, never below 1", () => {
     expect(defenceOf({ helmet: "leather-cap", body: "padded-tunic" })).toBe(3);
-    expect(defenceOf({ helmet: "steel-helmet", body: "steel-plate" })).toBe(15);
+    expect(defenceOf({ helmet: "steel-helmet", body: "steel-plate" })).toBe(11);
     expect(defenceOf(BARE)).toBe(0);
     expect([8, 9, 10].map((roll) => hitTaken(roll, 1, 2))).toEqual([6, 7, 8]);
     expect(hitTaken(8, 1, 10)).toBe(1);

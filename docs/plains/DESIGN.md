@@ -691,7 +691,7 @@ _Status:_ ✅ **Yes, plus** (round 6): "yes, snails can rarely drop a sword". Th
 
 ---
 
-❓ **Q47** - **Stats**: swords differ only in damage; swing speed (0.8 s) and reach (1.5) stay the same for every sword until classes (PR 6), so older apps' swing animation and predicted hits stay right. The +1 damage a level stays on top. Damage: Starter 6-9, Bronze 9-12, Iron 13-17, Steel 18-23. Armour gives **Defence**, taken off each hit you take, never below 1: helmet 1 / 3 / 5 / 7 and body armour 2 / 4 / 6 / 8 at Lv. 1 / 3 / 6 / 9. A full Lv. 1 set turns a green snail's 8-10 into 5-7. The Plains 2 and 3 monsters get their numbers in PR 5 with these in mind. **5 Dec 2026** (Daniel: "where's the armour for higher lvls?"): three more tiers carry the curve on to the level cap (30), spaced to match the class weapons, sold on Wilfred's Armour tab. Mithril (Lv. 15): helmet 9 defence for 50 coins, plate 10 for 65. Gilded (Lv. 20): helmet 11 for 70, plate 12 for 90. Runed (Lv. 30): helmet 13 for 100, plate 14 for 130. Each has its own tier colour on the fighter (pale blue mithril, gold gilded, violet runed). No class armour yet. Older apps don't know these ids, so they draw no armour for them (`gearSeen`), while the room still applies the defence. **8 Dec 2026** (Daniel: "update armour to not just increase 1 or 2, but a bit more as mobs deal more damage"): each tier now gives at least 2 more Defence per piece than the one before. The aim was a full set cutting an on-level monster's average touch by about 30% (40% helmet, 60% body), but the 2-a-piece step sets every tier above Lv. 1, so a full set cuts 33% at Lv. 1, about 57% at Lv. 3 to 9 and about 45% at Lv. 15 to 30 (the Lv. 30 set against the Lv. 26 bull). Was helmet 1 / 2 / 3 / 4 / 5 / 6 / 7 and body 1 / 2 / 4 / 6 / 8 / 10 / 12. No set brings a move (throw, lunge, dive, charge, stomp) down to 1 at its own level: the closest is the Runed set against the monkey's throw, 30 down to 3.
+❓ **Q47** - **Stats**: swords differ only in damage; swing speed (0.8 s) and reach (1.5) stay the same for every sword until classes (PR 6), so older apps' swing animation and predicted hits stay right. The +1 damage a level stays on top. Damage: Starter 6-9, Bronze 9-12, Iron 13-17, Steel 18-23. Armour gives **Defence**, taken off each hit you take, never below 1: helmet 1 / 2 / 3 / 5 and body armour 2 / 3 / 5 / 6 at Lv. 1 / 3 / 6 / 9. A full Lv. 1 set turns a green snail's 8-10 into 5-7. The Plains 2 and 3 monsters get their numbers in PR 5 with these in mind. **5 Dec 2026** (Daniel: "where's the armour for higher lvls?"): three more tiers carry the curve on to the level cap (30), spaced to match the class weapons, sold on Wilfred's Armour tab. Mithril (Lv. 15): helmet 7 defence for 50 coins, plate 9 for 65. Gilded (Lv. 20): helmet 9 for 70, plate 11 for 90. Runed (Lv. 30): helmet 11 for 100, plate 13 for 130. Each has its own tier colour on the fighter (pale blue mithril, gold gilded, violet runed). No class armour yet. Older apps don't know these ids, so they draw no armour for them (`gearSeen`), while the room still applies the defence. **8 Dec 2026** (Daniel: "update armour to not just increase 1 or 2, but a bit more as mobs deal more damage"): Defence follows the monsters' damage, so a full set cuts a steady share of an on-level monster's average touch: 33% at Lv. 1 and 39% to 42% from Lv. 3 to 30 (the Lv. 30 set against the Lv. 26 bull), where it was 31% to 38% and fell behind as monsters grew. Set totals 3 / 5 / 8 / 11 / 16 / 20 / 24 (was 2 / 4 / 7 / 10 / 13 / 16 / 19). Was helmet 1 / 2 / 3 / 4 / 5 / 6 / 7 and body 1 / 2 / 4 / 6 / 8 / 10 / 12. No set brings a move (throw, lunge, dive, charge, stomp) down to 1 at its own level: the closest is the Runed set against the monkey's throw, 30 down to 6.
 
 ➡️ Yes, tuned on staging.
 
@@ -723,7 +723,7 @@ _Status:_ ✅ **Yes** (round 6).
 
 ---
 
-❓ **Q51** - **Wilfred's shop**: tapping Wilfred opens the same shop panel as Josh's, with tabs **Swords**, **Armour** and **Sell**. An item card shows its picture, name, "Lv. 6", its stat ("Damage 13-17" or "Defence 5") with ▲ or ▼ against what you wear, its price and Buy. Once owned the button becomes **Equip**, or **Equipped**. Sell lists spoil stacks (one at a time, or Sell all) and then gear you own but don't wear, each "Sell for N". He trades only while you're in the Garden.
+❓ **Q51** - **Wilfred's shop**: tapping Wilfred opens the same shop panel as Josh's, with tabs **Swords**, **Armour** and **Sell**. An item card shows its picture, name, "Lv. 6", its stat ("Damage 13-17" or "Defence 3") with ▲ or ▼ against what you wear, its price and Buy. Once owned the button becomes **Equip**, or **Equipped**. Sell lists spoil stacks (one at a time, or Sell all) and then gear you own but don't wear, each "Sell for N". He trades only while you're in the Garden.
 
 ➡️ Yes.
 
@@ -787,9 +787,9 @@ Build from this; the statuses above say why.
 | Lv. | Sword (damage, price) | Helmet (Defence, price) | Body armour (Defence, price) |
 | --- | --- | --- | --- |
 | 1 | Starter sword, 6-9, free | Leather cap, 1, 10 | Padded tunic, 2, 15 |
-| 3 | Bronze sword, 9-12, 20 | Bronze helmet, 3, 15 | Bronze mail, 4, 20 |
-| 6 | Iron sword, 13-17, 40 | Iron helmet, 5, 25 | Iron mail, 6, 30 |
-| 9 | Steel sword, 18-23, 60 | Steel helmet, 7, 35 | Steel plate, 8, 45 |
+| 3 | Bronze sword, 9-12, 20 | Bronze helmet, 2, 15 | Bronze mail, 3, 20 |
+| 6 | Iron sword, 13-17, 40 | Iron helmet, 3, 25 | Iron mail, 5, 30 |
+| 9 | Steel sword, 18-23, 60 | Steel helmet, 5, 35 | Steel plate, 6, 45 |
 
 - **Stats**: sword damage plus 1 a level, as now. Every sword swings in 0.8 s with reach 1.5. Defence comes off each hit taken, never below 1.
 - **Buying and equipping**: buy anything any time; Equip only at the piece's level ("Lv. 6 to equip"). The Starter sword is always owned, can't be sold, and the sword slot is never empty; helmet and body armour may be empty. Gear is changed from the Bag anywhere except inside a map, and is never lost.
