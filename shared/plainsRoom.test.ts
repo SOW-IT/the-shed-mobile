@@ -1088,6 +1088,21 @@ describe("the map room", () => {
     expect(fighterIn("b")).not.toHaveProperty("ult");
   });
 
+  test("an Archer holding a Gale Arrow shows to an older phone as not charging", async () => {
+    const { room, join, step, field, to } = setup({ joined: (id) => ({ name: `Sweep ${id}`, look: LOOK, level: 12, exp: 0, batch: 0, spoils: {}, job: "archer" }) });
+    room.open("a");
+    await room.message("a", JSON.stringify({ t: "hello", token: "ok:a", appVersion: CLASS_MIN_APP_VERSION, ultimates: true }));
+    await join("b");
+    field().fighters.a.ult = 1;
+    await room.message("a", JSON.stringify({ t: "skill", skill: "galearrow", phase: "charge", aim: null }));
+    step(BROADCAST_EVERY);
+    const fighterIn = (conn: string) => to(conn).flatMap((m) => (m.t === "state" ? m.fighters.filter((f) => f.id === "a") : [])).at(-1);
+    expect(fighterIn("a")).toMatchObject({ charged: "galearrow" });
+    expect(fighterIn("a")?.charging).not.toBeNull();
+    expect(fighterIn("b")).not.toHaveProperty("charged");
+    expect(fighterIn("b")?.charging).toBeNull();
+  });
+
   test("Ultimate hits reach an older phone as plain hits", () => {
     const state = { t: "state" as const, now: 0, fighters: [], monsters: [], events: [{ kind: "hit" as const, monster: 1, by: "a", damage: 5, x: 0, z: 0, at: 0, skill: "galearrow" as const }, { kind: "fizzle" as const, fighter: "a", skill: "rage" as const }] };
     expect(withoutUltimates(state).events).toEqual([{ kind: "hit", monster: 1, by: "a", damage: 5, x: 0, z: 0, at: 0 }]);

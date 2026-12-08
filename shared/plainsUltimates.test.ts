@@ -1,8 +1,8 @@
 import { describe, expect, test } from "vitest";
-import { addFighter, advance, askCast, basicDps, isCrit, galeLength, lockOn, meterSize, newField, newFighter, setJob, steer, swingMs, ultimatePace, ultimateReady, walkStep, wallTaken, type Field, type FieldEvent, type Monster } from "./plains";
+import { addFighter, advance, askCast, basicDps, castKnockback, HIT_KNOCKBACK, isCrit, galeLength, lockOn, meterSize, newField, newFighter, setJob, steer, swingMs, ultimatePace, ultimateReady, walkStep, wallTaken, type Field, type FieldEvent, type Monster } from "./plains";
 import { castLevelOf, castName, isCastSkill, isChargeSkill, JOB_BASICS, type Job } from "./plainsJobs";
 import { combatOf, withoutMeter } from "./plainsCombat";
-import { BEAM, BEAM_TICKS, beamShare, DAMAGE_CUT_CAP, damageCut, GALE, galeShare, keptMeter, meterAfter, METER_FILL_SECONDS, RAGE, ULTIMATE_OF, ULTIMATES, VEIL } from "./plainsUltimates";
+import { BEAM, BEAM_TICKS, beamShare, DAMAGE_CUT_CAP, damageCut, GALE, galeShare, keptMeter, meterAfter, METER_FILL_SECONDS, RAGE, ULTIMATE_OF, ultimateOf, ULTIMATES, VEIL } from "./plainsUltimates";
 
 const T0 = 1_000_000;
 
@@ -265,4 +265,15 @@ describe("Shadow Veil", () => {
     expect(share).toBeLessThan(0.6);
     expect(VEIL.crit).toBe(0.5);
   });
+});
+
+test("each class's Ultimate, and the knockback each one's hits carry", () => {
+  expect(ultimateOf("mage")).toBe("arcanebeam");
+  expect(ultimateOf("archer")).toBe("galearrow");
+  expect(ultimateOf("warrior")).toBe("rage");
+  expect(ultimateOf("rogue")).toBe("shadowveil");
+  expect(ultimateOf(undefined)).toBeNull();
+  expect(castKnockback("galearrow")).toBe(GALE.knockback);
+  expect(castKnockback("arcanebeam")).toBe(BEAM.knockback);
+  expect(castKnockback("rage")).toBe(HIT_KNOCKBACK);
 });
