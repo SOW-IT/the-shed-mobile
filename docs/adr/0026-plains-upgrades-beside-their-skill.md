@@ -5,7 +5,7 @@ A class skill at rank 10 opens two upgrades, and the one you choose replaces it 
 ## Considered Options
 
 - **Add the upgrades to `jobSkills` and remove or keep the parent there.** One list, and the points sum stays simple. But an older app filters the unknown id out: with the parent removed its slot goes empty and the player loses the skill on that phone; with the parent kept, nothing in the row says which entry fills the slot without the newer code.
-- **Send every phone the real id and let older ones ignore it.** Older apps fall through to the beginner-skill branch for any id that isn't a class skill, which reads a table entry that isn't there.
+- **Send every phone the real id and let older ones ignore it.** Older apps treat any id that isn't a class skill as a beginner skill (`castName`, `castLasts`), and looking up its name reads a table entry that isn't there. PR 1 tests an upgrade cast against a released version rather than trusting this reading.
 - **Hold upgrades back until every phone has updated** (a minimum app version, as classes had at 2.16.0). It works, but a merged feature is meant to be available, and the room can already tell versions apart.
 
 ## Consequences
