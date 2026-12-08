@@ -41,6 +41,7 @@ import { blendIn, headFor, rebaseLocalWalk, type LocalWalk } from "./blend";
 import { nextClockOffset, type ClockOffset } from "./clockSync";
 import { restingGait, type Gait } from "./gait";
 import { canRecover, keepWalkOnRejoin, shouldAdoptServerWalk } from "./resumeRecovery";
+import { createTrips, retryTripIn, TRIP_CANCELLED, type TripResult, walkAfterTrip } from "./trip";
 import { isAppActive, subscribeForeground } from "./useForeground";
 import type { Id } from "../../convex/_generated/dataModel";
 
@@ -241,7 +242,8 @@ export const useWorld = (
   const [mySeat, setMySeat] = useState<string | null>(null);
   // Why the last sit was refused (a taken mahjong seat), for the World to say.
   const [sitRefused, setSitRefused] = useState<{ text: string; at: number } | null>(null);
-  const travelling = useRef(false);
+  const [trips] = useState(createTrips);
+  const arrivedWalkAt = useRef<number | null>(null);
   // Every action shows at once on this phone (optimistic updates, below),
   // before the server answers.
   const actM = useMutation(api.world.act).withOptimisticUpdate(showEmote);
@@ -375,12 +377,14 @@ export const useWorld = (
       // Nothing queued in this visit goes out in the next.
       // eslint-disable-next-line react-hooks/exhaustive-deps -- a counter of visits, not a rendered node; bumping it at cleanup is the point
       visit.current++;
+      trips.restart();
       pending.current = null;
       predicting.current = false;
       holding.current = false;
       if (holdFrame.current !== null) clearTimeout(holdFrame.current);
       holdFrame.current = null;
       // The next visit starts from its own spawn walk, not this one's.
+      arrivedWalkAt.current = null;
       setMyWalk(null);
       setTarget(null);
       setMySeat(null);
@@ -389,7 +393,7 @@ export const useWorld = (
       counts.leave++;
       leaveM({}).catch(() => undefined);
     };
-  }, [enabled, rejoin, joinM, leaveM, heard]);
+  }, [enabled, rejoin, joinM, leaveM, heard, trips]);
 
   const recover = useCallback(
     (forMemberId?: MemberId) => {
@@ -484,10 +488,10 @@ export const useWorld = (
   const roster = useHeldValue(rawRoster === null ? undefined : rawRoster, roomKey).value;
   // Swept while away (a long background, a lost signal): come back in.
   useEffect(() => {
-    if (session && rawRoster === null && !travelling.current) {
+    if (session && rawRoster === null && !trips.busy()) {
       recover(session.memberId);
     }
-  }, [session, rawRoster, recover]);
+  }, [session, rawRoster, recover, trips]);
 
   const members = roster?.members ?? NO_MEMBERS;
 
@@ -514,22 +518,23 @@ export const useWorld = (
     // Adopt the server's walk when it's newer than ours (another device, or the first load).
     // While a tap is unanswered or waiting on a rejoin, don't let the rejoin's spawn walk
     // overwrite the prediction.
+    const serverWalk = walkAfterTrip(myServerWalk, arrivedWalkAt.current);
     if (
-      myServerWalk &&
+      serverWalk &&
       shouldAdoptServerWalk({
-        serverWalk: myServerWalk,
+        serverWalk,
         localWalk: myWalk,
         predicting: predicting.current,
-        joining: joining.current,
+        joining: joining.current || trips.busy(),
         hasPending: pending.current !== null,
         inFlight: inFlight.current,
       })
     ) {
       const now = serverNow();
-      setMyWalk((walk) => blendIn(walk, myServerWalk, now));
-      setMySeat((myServerWalk as { seat?: string }).seat ?? null);
+      setMyWalk((walk) => blendIn(walk, serverWalk, now));
+      setMySeat((serverWalk as { seat?: string }).seat ?? null);
     }
-  }, [myServerWalk, myWalk, serverNow]);
+  }, [myServerWalk, myWalk, serverNow, trips]);
 
   const later = useCallback((ms: number) => {
     // Only the latest flush may run, so a newer tap can still cancel it.
@@ -539,7 +544,7 @@ export const useWorld = (
 
   const flush = useCallback(() => {
     timer.current = null;
-    if (travelling.current) {
+    if (trips.busy()) {
       pending.current = null;
       return;
     }
@@ -560,11 +565,12 @@ export const useWorld = (
     inFlight.current = true;
     const sentAt = Date.now();
     const sentIn = visit.current;
+    const sentTrip = trips.latest();
     stats.current.move++;
     const pathArg = path.length > 0 ? { path } : {};
     (to.seat ? sitM({ seat: to.seat, ...pathArg }) : moveM({ toX: to.x, toZ: to.z, ...pathArg, ...(to.stand ? { stand: to.stand } : {}) }))
       .then((reply) => {
-        if (sentIn !== visit.current) return;
+        if (sentIn !== visit.current || sentTrip !== trips.latest()) return;
         heard(reply.serverNow, sentAt);
         if (reply.ok) {
           stillReading();
@@ -584,7 +590,7 @@ export const useWorld = (
         }
       })
       .catch((e: unknown) => {
-        if (sentIn !== visit.current) return;
+        if (sentIn !== visit.current || sentTrip !== trips.latest()) return;
         if (leftGarden(e)) {
           pending.current ??= to;
           recover(sessionRef.current?.memberId);
@@ -603,7 +609,7 @@ export const useWorld = (
         inFlight.current = false;
         if (sentIn === visit.current && pending.current && !timer.current && !joining.current) later(COALESCE_MS);
       });
-  }, [moveM, sitM, heard, recover, later, serverNow, stillReading]);
+  }, [moveM, sitM, heard, recover, later, serverNow, stillReading, trips]);
   useEffect(() => {
     flushRef.current = flush;
   }, [flush]);
@@ -825,44 +831,67 @@ export const useWorld = (
   );
 
   const travel = useCallback(
-    async (to: Place, { invite, door, teleport }: { invite?: Id<"worldInvites">; door?: boolean; teleport?: boolean } = {}): Promise<string | null> => {
-      if (!session || travelling.current) return null;
-      travelling.current = true;
+    async (to: Place, { invite, door, teleport }: { invite?: Id<"worldInvites">; door?: boolean; teleport?: boolean } = {}): Promise<TripResult> => {
+      if (!session) return "The World is still opening.";
+      const thisTrip = trips.start();
+      if (thisTrip === null) return "You're already on your way.";
+      const standing = () => trips.standing(thisTrip);
       pending.current = null;
+      predicting.current = false;
+      holding.current = false;
+      if (holdFrame.current !== null) clearTimeout(holdFrame.current);
+      holdFrame.current = null;
       if (timer.current) clearTimeout(timer.current);
       timer.current = null;
-      const sentAt = Date.now();
       const sentIn = visit.current;
+      const firstAsked = Date.now();
       try {
-        const reply = await travelM({ to, ...(invite ? { invite } : {}), ...(door ? { door } : {}), ...(teleport ? { teleport: true } : {}) });
-        if (sentIn !== visit.current) return null;
-        heard(reply.serverNow, sentAt);
-        if (!reply.ok) return turnedAwayText(reply);
-        spendAct();
-        pending.current = null;
-        predicting.current = false;
-        holding.current = false;
-        if (timer.current) clearTimeout(timer.current);
-        timer.current = null;
-        const { fromX, fromZ, toX, toZ, startedAt, path, heading } = reply;
-        const arrived: Walk = { fromX, fromZ, toX, toZ, startedAt, ...(path ? { path } : {}), ...(heading === undefined ? {} : { heading }) };
-        setMyWalk({ ...arrived, gait: restingGait(arrived) });
-        setTarget(null);
-        setMySeat(null);
-        const nextSession: Session = { roomId: reply.roomId, memberId: session.memberId, instance: reply.instance, place: placeFrom(reply.place) };
-        sessionRef.current = nextSession;
-        setSession(nextSession);
-        return null;
+        for (;;) {
+          const sentAt = Date.now();
+          const reply = await trips.waitFor(travelM({ to, ...(invite ? { invite } : {}), ...(door ? { door } : {}), ...(teleport ? { teleport: true } : {}) }));
+          if (reply === TRIP_CANCELLED) return TRIP_CANCELLED;
+          if (sentIn !== visit.current || standing() === "superseded") return TRIP_CANCELLED;
+          heard(reply.serverNow, sentAt);
+          if (!reply.ok) {
+            if (standing() === "abandoned") return TRIP_CANCELLED;
+            const wait = retryTripIn(reply.retryInMs, Date.now() - firstAsked);
+            if (wait === null) return turnedAwayText(reply);
+            if ((await trips.sleep(wait)) === TRIP_CANCELLED) return TRIP_CANCELLED;
+            if (sentIn !== visit.current || standing() !== "current") return TRIP_CANCELLED;
+            continue;
+          }
+          spendAct();
+          pending.current = null;
+          predicting.current = false;
+          holding.current = false;
+          if (timer.current) clearTimeout(timer.current);
+          timer.current = null;
+          const { fromX, fromZ, toX, toZ, startedAt, path, heading } = reply;
+          const arrived: Walk = { fromX, fromZ, toX, toZ, startedAt, ...(path ? { path } : {}), ...(heading === undefined ? {} : { heading }) };
+          const arrivedWalk: LocalWalk = { ...arrived, gait: restingGait(arrived) };
+          arrivedWalkAt.current = startedAt;
+          myWalkRef.current = arrivedWalk;
+          myServerWalkRef.current = arrived;
+          setMyWalk(arrivedWalk);
+          setTarget(null);
+          setMySeat(null);
+          const nextSession: Session = { roomId: reply.roomId, memberId: session.memberId, instance: reply.instance, place: placeFrom(reply.place) };
+          sessionRef.current = nextSession;
+          setSession(nextSession);
+          return null;
+        }
       } catch (e) {
-        if (sentIn !== visit.current) return null;
+        if (sentIn !== visit.current || standing() !== "current") return TRIP_CANCELLED;
         if (leftGarden(e)) recover(session.memberId);
         return e instanceof ConvexError ? String(e.data) : "Couldn't get there.";
       } finally {
-        travelling.current = false;
+        trips.finish(thisTrip);
       }
     },
-    [session, travelM, heard, recover, spendAct]
+    [session, trips, travelM, heard, recover, spendAct]
   );
+
+  const abandonTrip = trips.abandon;
 
   const typing = useCallback(
     (on: boolean) => {
@@ -1139,6 +1168,7 @@ export const useWorld = (
     answerKnock,
     ping: pingMs,
     travel,
+    abandonTrip,
     roomId: session?.roomId ?? null,
     memberId: session?.memberId ?? null,
     sitRefused,

@@ -42,6 +42,17 @@ describe("the pretend bad network", () => {
     expect(waits).toEqual([450, 440, 430]);
     expect(ran).toEqual(["now", "first", "second", "after"]);
   });
+
+  test("runs in the order things came even when two timers due together fire the other way round, so a socket's close never overtakes its last message", () => {
+    flag.plainsLag = true;
+    const timers: (() => void)[] = [];
+    const ran: string[] = [];
+    const line = laggedLine((run) => timers.push(run), () => 0.5);
+    line(() => ran.push("teleport answer"), 1000);
+    line(() => ran.push("close"), 1000);
+    timers.reverse().forEach((fire) => fire());
+    expect(ran).toEqual(["teleport answer", "close"]);
+  });
 });
 
 test("a release build never lags, even when asked", () => {
