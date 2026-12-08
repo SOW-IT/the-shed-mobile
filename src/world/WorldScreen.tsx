@@ -98,6 +98,9 @@ import { PlainsView } from "./plains/PlainsView";
 import { WorldMapCard } from "./plains/WorldMapCard";
 import { QuestCard } from "./plains/QuestCard";
 import { SkillsCard } from "./plains/SkillsCard";
+import { KeysCard } from "./KeysCard";
+import { useWebShortcuts } from "./useWebShortcuts";
+import { closeTopmost, keyOutcome, type KeyPanel } from "./webKeys";
 import { TapBox } from "./plains/TapBox";
 import { allMaxed, learnedOf, pointsLeft } from "@shared/plainsSkills";
 import { isPlainsMap, maxHp, settledProgress } from "@shared/plains";
@@ -668,6 +671,51 @@ export const WorldScreen = ({
   useEffect(() => {
     if (typingAt !== null) wake();
   }, [typingAt, wake]);
+  const [keysOpen, setKeysOpen] = useState(false);
+  const [chatAsked, setChatAsked] = useState(0);
+  const worldPanel: KeyPanel | null = keysOpen ? "keys" : worldMapOpen ? "map" : bagOpen ? "bag" : skillsOpen ? "skills" : questsOpen ? "quests" : settingsOpen ? "settings" : null;
+  const worldBusy = Boolean(
+    watching || mahjongWatch || decorating || person || sheet || picking || peopleOpen || shopOpen || coinsOpen || boardOpen || arcadeOpen ||
+      penSheet || pickPlot !== null || buildingOffer || offerOpen || plotCard || yardCard || leaving || devotionalAsked
+  );
+  const closeWorldPanels = () => {
+    setKeysOpen(false);
+    setWorldMapOpen(false);
+    setBagOpen(false);
+    setSkillsOpen(false);
+    setQuestsOpen(false);
+    setSettingsOpen(false);
+  };
+  useWebShortcuts(active && awayKind === null && world.status === "in" && !inPlains && !mahjongCovers && !editing, "world", (shortcut) => {
+    if (shortcut === "close")
+      return (
+        !worldBusy &&
+        closeTopmost([
+          [worldPanel !== null, closeWorldPanels],
+          [placesOpen, () => setPlacesOpen(false)],
+          [tray, () => setTray(false)],
+          [guideOpen, () => setGuideOpen(false)],
+          [true, () => setSettingsOpen(true)],
+        ])
+      );
+    const outcome = keyOutcome(shortcut, worldPanel, worldBusy || placesOpen);
+    if (!outcome) return false;
+    if ("chat" in outcome) {
+      setChatAsked((n) => n + 1);
+      return true;
+    }
+    closeWorldPanels();
+    if (!("open" in outcome)) return true;
+    setTray(false);
+    setGuideOpen(false);
+    if (outcome.open === "map") setWorldMapOpen(true);
+    else if (outcome.open === "bag") setBagOpen(true);
+    else if (outcome.open === "skills") setSkillsOpen(true);
+    else if (outcome.open === "quests") setQuestsOpen(true);
+    else if (outcome.open === "settings") setSettingsOpen(true);
+    else setKeysOpen(true);
+    return true;
+  });
   const botStools = takeoverSeats(mahjong.tables);
   const challengeTo = (to: Id<"worldMembers">, kind: string) => {
     setPicking(null);
@@ -2036,6 +2084,7 @@ export const WorldScreen = ({
       />
       {questsOpen ? <QuestCard intro maps={[]} onClose={() => setQuestsOpen(false)} /> : null}
       {skillsOpen ? <SkillsCard onClose={() => setSkillsOpen(false)} /> : null}
+      {keysOpen ? <KeysCard where="world" onClose={() => setKeysOpen(false)} /> : null}
       {worldMapOpen ? (
         <WorldMapCard
           here={world.place === WORLD_PLACE ? WORLD_PLACE : null}
@@ -2239,6 +2288,7 @@ export const WorldScreen = ({
           onBackSeen={onStay}
           chatLog={<ChatLog roomId={world.roomId} onLine={openSpeaker} muted={muted} serverNow={world.serverNow} status={null} lines={PLAINS_CHAT_LINES} text={tableLog.text} fresh={chatFresh} />}
           onChat={() => setPlainsChat(true)}
+          covered={plainsChat || person !== null || sheet !== null}
           placeCounts={world.placeCounts}
           talkers={plainsTalkers}
           talkNow={world.serverNow}
@@ -2275,6 +2325,7 @@ export const WorldScreen = ({
                 savedDraft={savedDraft}
                 keepDraft={keepDraft}
                 autoFocus
+                onClose={() => setPlainsChat(false)}
               />
             </Reanimated.View>
           </>
@@ -2646,6 +2697,7 @@ export const WorldScreen = ({
             }}
             onBlurChat={() => setChatFocused(false)}
             autoFocus={tableSideways}
+            focusAsked={chatAsked}
           />
         ) : null}
       </Reanimated.View>

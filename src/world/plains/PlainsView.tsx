@@ -68,6 +68,8 @@ import { COOLING_ICON_OPACITY, cooldownLeft } from "./skillReady";
 import { ReadyBorder, ReadyHalo, ReadyIcon, useReadyFlash } from "./ReadyFlash";
 import { touchOf, unturnedTouches } from "./touches";
 import { offButton, touchAsk, withOff } from "./skillQueue";
+import { KeysCard } from "../KeysCard";
+import { closeTopmost, keyName, keyOutcome, MOVE_KEYS, shortcutOf, SWING_KEY, typingIn, type KeyPanel, type Shortcut } from "../webKeys";
 
 const PORTAL_ART = require("../../../assets/images/plains/portal.png") as ImageSourcePropType;
 
@@ -119,6 +121,7 @@ type Props = {
   talkers?: readonly Talker[];
   talkNow?: () => number;
   onReact?: (id: EmoteId) => void;
+  covered?: boolean;
 };
 
 type Joystick = { finger: number; x: number; y: number; dx: number; dy: number; moved: boolean };
@@ -140,7 +143,7 @@ export const PlainsView = (props: Props) => {
   );
 };
 
-const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onExit, onDepart, onDrawn, chatLog, onChat, backAsked = false, onBackSeen, onProfile, placeCounts, talkers = NO_TALKERS, talkNow = Date.now, onReact, sideways }: Props & { sideways: SidewaysView }) => {
+const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onExit, onDepart, onDrawn, chatLog, onChat, covered = false, backAsked = false, onBackSeen, onProfile, placeCounts, talkers = NO_TALKERS, talkNow = Date.now, onReact, sideways }: Props & { sideways: SidewaysView }) => {
   const safe = useSafeAreaInsets();
   const insets = sideways.insets ?? safe;
   const turnedRef = useRef(sideways.turned);
@@ -266,6 +269,42 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
   const [stickShown] = useState(() => newFrames<Joystick>());
   const [mapOpen, setMapOpen] = useState(false);
   const [bagOpen, setBagOpen] = useState(false);
+  const [keysOpen, setKeysOpen] = useState(false);
+  const keyPanel: KeyPanel | null = keysOpen ? "keys" : mapOpen ? "map" : bagOpen ? "bag" : menu;
+  const stuck = covered || game.defeated !== null || cantOpen || leaving;
+  const keyBusy = stuck || leaveOpen || questsOpen !== null || fighterOpen !== null || partyOpen || reactionsOpen;
+  const onShortcut = (shortcut: Shortcut) => {
+    if (shortcut === "close")
+      return (
+        !stuck &&
+        closeTopmost([
+          [leaveOpen, stay],
+          [mapOpen, () => setMapOpen(false)],
+          [bagOpen, () => setBagOpen(false)],
+          [menu !== null, () => setMenu(null)],
+          [keysOpen, () => setKeysOpen(false)],
+          [questsOpen !== null, () => setQuestsOpen(null)],
+          [fighterOpen !== null, () => setFighterOpen(null)],
+          [partyOpen, () => setPartyOpen(false)],
+          [reactionsOpen, () => setReactionsOpen(false)],
+          [true, () => setMenu("settings")],
+        ])
+      );
+    const outcome = keyOutcome(shortcut, keyPanel, keyBusy);
+    if (!outcome) return false;
+    if ("chat" in outcome) {
+      onChat?.();
+      return onChat !== undefined;
+    }
+    const opening = "open" in outcome;
+    const panel = opening ? outcome.open : outcome.close;
+    if (panel === "map") setMapOpen(opening);
+    else if (panel === "bag") setBagOpen(opening);
+    else if (panel === "keys") setKeysOpen(opening);
+    else setMenu(opening ? panel : null);
+    return true;
+  };
+  const shortcutRef = useRef(onShortcut);
   const joystick = useRef<Joystick | null>(null);
   const taps = useRef(new Map<number, { x: number; y: number }>());
   const bottomClear = BARS_CLEAR + insets.bottom;
@@ -275,6 +314,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
     turnedRef.current = sideways.turned;
     slotsRef.current = slots;
     editingRef.current = editingHud;
+    shortcutRef.current = onShortcut;
   });
   const camNow = useCallback(() => camFor(stageRef.current, frames.get(), stageRef.current.bottomClear), [frames]);
 
@@ -282,22 +322,12 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
     if (Platform.OS !== "web" || typeof window === "undefined") return;
     const held = new Set<string>();
     const heldSkills = new Set<string>();
-    const KEYS: Record<string, [number, number]> = {
-      ArrowLeft: [-1, 0],
-      ArrowRight: [1, 0],
-      ArrowUp: [0, -1],
-      ArrowDown: [0, 1],
-      a: [-1, 0],
-      d: [1, 0],
-      w: [0, -1],
-      s: [0, 1],
-    };
-    const keyOf = (event: KeyboardEvent) => (event.key.length === 1 ? event.key.toLowerCase() : event.key);
+    const keyOf = (event: KeyboardEvent) => keyName(event.key);
     const apply = () => {
       let x = 0;
       let z = 0;
       for (const key of held) {
-        const dir = KEYS[key];
+        const dir = MOVE_KEYS[key];
         if (dir) {
           x += dir[0];
           z += dir[1];
@@ -305,17 +335,21 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
       }
       const length = Math.hypot(x, z);
       setStick(length > 0 ? { x: x / length, z: z / length } : null);
-      setAttack(held.has(" "));
+      setAttack(held.has(SWING_KEY));
     };
-    const typing = (event: KeyboardEvent) => event.target instanceof HTMLElement && (event.target.isContentEditable || ["INPUT", "TEXTAREA"].includes(event.target.tagName));
     const down = (event: KeyboardEvent) => {
       const key = keyOf(event);
       // Typing in chat isn't playing: the letters and spaces go to the text box, and the fighter stops (Greptile on #764).
-      if (typing(event) || editingRef.current) {
+      if (typingIn(event.target) || editingRef.current) {
         if (held.size > 0) {
           held.clear();
           apply();
         }
+        return;
+      }
+      const shortcut = shortcutOf(event, "plains");
+      if (shortcut) {
+        if (!event.repeat && !event.defaultPrevented && shortcutRef.current(shortcut)) event.preventDefault();
         return;
       }
       if (SKILL_KEYS.includes(key)) {
@@ -326,7 +360,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
         if (skill) pressSkill(skill);
         return;
       }
-      if (!(key in KEYS) && key !== " ") return;
+      if (!(key in MOVE_KEYS) && key !== SWING_KEY) return;
       event.preventDefault();
       held.add(key);
       apply();
@@ -638,7 +672,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
       <PanelInsets value={insets}>
       <GestureDetector gesture={stage} touchAction="none">
         <View style={styles.fill} accessibilityLabel={`${PLAINS[map].title}. Drag in the bottom left to walk, tap to walk somewhere.`}>
-          <FieldStage frames={frames} size={size} bottomClear={bottomClear} bagX={size.width - bagRight - BAG_CENTRE} map={map} look={look} mark={signMark} buttons={buttonRow} covered={mapOpen || bagOpen || menu !== null || questsOpen !== null} calm={stillFlash} />
+          <FieldStage frames={frames} size={size} bottomClear={bottomClear} bagX={size.width - bagRight - BAG_CENTRE} map={map} look={look} mark={signMark} buttons={buttonRow} covered={mapOpen || bagOpen || keysOpen || menu !== null || questsOpen !== null} calm={stillFlash} />
           <FieldTalk frames={frames} size={size} bottomClear={bottomClear} talkers={talkers} talkNow={talkNow} calm={stillFlash} />
           <StickView shown={stickShown} />
         </View>
@@ -772,6 +806,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
           }}
         />
       ) : null}
+      {keysOpen ? <KeysCard where="plains" onClose={() => setKeysOpen(false)} /> : null}
       {mapOpen ? <WorldMapCard here={map} onClose={() => setMapOpen(false)} teleport={teleport} counts={placeCounts} /> : null}
       {bagOpen ? <FieldsCardNow frames={frames} unsaved={game.loot} onClose={() => setBagOpen(false)} joined={joined} onEquipped={game.regear} /> : null}
       {menu ? (

@@ -1,0 +1,118 @@
+import { describe, expect, test } from "vitest";
+import { closeTopmost, keyName, keyOutcome, keysFor, MOVE_KEYS, shortcutOf, SWING_KEY, typingIn, WEB_KEYS } from "./webKeys";
+
+const press = (key: string, mods: Partial<{ ctrlKey: boolean; metaKey: boolean; altKey: boolean }> = {}) => ({ key, ctrlKey: false, metaKey: false, altKey: false, ...mods });
+
+describe("shortcutOf", () => {
+  test("binds the decided keymap in both places", () => {
+    for (const where of ["plains", "world"] as const) {
+      expect(shortcutOf(press("Enter"), where)).toBe("chat");
+      expect(shortcutOf(press("m"), where)).toBe("map");
+      expect(shortcutOf(press("b"), where)).toBe("bag");
+      expect(shortcutOf(press("k"), where)).toBe("skills");
+      expect(shortcutOf(press("j"), where)).toBe("quests");
+      expect(shortcutOf(press("Escape"), where)).toBe("close");
+      expect(shortcutOf(press("?"), where)).toBe("keys");
+      expect(shortcutOf(press("h"), where)).toBe("keys");
+    }
+  });
+
+  test("reads letters the same with Shift or Caps Lock", () => {
+    expect(shortcutOf(press("M"), "plains")).toBe("map");
+    expect(shortcutOf(press("H"), "world")).toBe("keys");
+  });
+
+  test("leaves C unbound for the fighter card", () => {
+    expect(shortcutOf(press("c"), "plains")).toBeNull();
+    expect(shortcutOf(press("c"), "world")).toBeNull();
+    expect(WEB_KEYS.some((row) => row.keys.includes("c"))).toBe(false);
+  });
+
+  test("ignores keys held with Ctrl, Cmd or Alt", () => {
+    expect(shortcutOf(press("m", { metaKey: true }), "plains")).toBeNull();
+    expect(shortcutOf(press("b", { ctrlKey: true }), "world")).toBeNull();
+    expect(shortcutOf(press("Enter", { altKey: true }), "plains")).toBeNull();
+  });
+
+  test("movement, attack and skill keys are not shortcuts", () => {
+    for (const key of [...Object.keys(MOVE_KEYS), SWING_KEY, "1", "q"]) expect(shortcutOf(press(key), "plains")).toBeNull();
+  });
+});
+
+test("no key is bound twice", () => {
+  const keys = WEB_KEYS.flatMap((row) => row.keys);
+  expect(new Set(keys).size).toBe(keys.length);
+});
+
+test("the keys card lists walking and skills only in the Plains", () => {
+  expect(keysFor("plains").map((row) => row.does)).toContain("Walk");
+  expect(keysFor("world").map((row) => row.does)).not.toContain("Walk");
+  expect(keysFor("world").map((row) => row.shown)).toEqual(["Enter", "M", "B", "K", "J", "Esc", "? or H"]);
+});
+
+test("keyName lowercases single characters only", () => {
+  expect(keyName("M")).toBe("m");
+  expect(keyName("Escape")).toBe("Escape");
+});
+
+describe("typingIn", () => {
+  test("is true in text fields and editable content", () => {
+    expect(typingIn({ tagName: "INPUT" })).toBe(true);
+    expect(typingIn({ tagName: "TEXTAREA" })).toBe(true);
+    expect(typingIn({ tagName: "SELECT" })).toBe(true);
+    expect(typingIn({ tagName: "DIV", isContentEditable: true })).toBe(true);
+  });
+
+  test("is false elsewhere", () => {
+    expect(typingIn({ tagName: "DIV", isContentEditable: false })).toBe(false);
+    expect(typingIn({ tagName: "BODY" })).toBe(false);
+    expect(typingIn(null)).toBe(false);
+    expect(typingIn({})).toBe(false);
+  });
+});
+
+describe("keyOutcome", () => {
+  test("opens a panel when nothing is open", () => {
+    expect(keyOutcome("map", null, false)).toEqual({ open: "map" });
+    expect(keyOutcome("keys", null, false)).toEqual({ open: "keys" });
+  });
+
+  test("the same key closes its own panel, even when busy", () => {
+    expect(keyOutcome("bag", "bag", false)).toEqual({ close: "bag" });
+    expect(keyOutcome("map", "map", true)).toEqual({ close: "map" });
+  });
+
+  test("switches between menu tabs but not from the map or bag", () => {
+    expect(keyOutcome("quests", "skills", false)).toEqual({ open: "quests" });
+    expect(keyOutcome("skills", "settings", false)).toEqual({ open: "skills" });
+    expect(keyOutcome("skills", "map", false)).toBeNull();
+    expect(keyOutcome("map", "bag", false)).toBeNull();
+  });
+
+  test("chat opens only with nothing open", () => {
+    expect(keyOutcome("chat", null, false)).toEqual({ chat: true });
+    expect(keyOutcome("chat", "map", false)).toBeNull();
+    expect(keyOutcome("chat", null, true)).toBeNull();
+  });
+
+  test("does nothing new while something else covers the screen", () => {
+    expect(keyOutcome("map", null, true)).toBeNull();
+  });
+});
+
+describe("closeTopmost", () => {
+  test("runs only the first open layer", () => {
+    const ran: string[] = [];
+    const closed = closeTopmost([
+      [false, () => ran.push("a")],
+      [true, () => ran.push("b")],
+      [true, () => ran.push("c")],
+    ]);
+    expect(closed).toBe(true);
+    expect(ran).toEqual(["b"]);
+  });
+
+  test("reports when nothing was open", () => {
+    expect(closeTopmost([[false, () => undefined]])).toBe(false);
+  });
+});
