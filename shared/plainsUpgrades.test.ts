@@ -113,7 +113,9 @@ describe("which skills are upgrades", () => {
     expect(jobSkillsWaiting(50, "mage", mageHalfway)).toBe(8);
     const mageDone: LearnedJobSkills = [...mageSkills, { id: "tripleclaw", level: JOB_SKILL_MAX }];
     expect(jobPointsLeft(50, mageDone)).toBe(3);
-    expect(jobSkillsWaiting(50, "mage", mageDone)).toBe(0);
+    // Blink's and Group Heal's upgrades (the second round) can still take the Mage's last points.
+    expect(jobSkillsWaiting(50, "mage", mageDone)).toBe(3);
+    expect(jobSkillsWaiting(50, "mage", [...mageDone, { id: "warp", level: 3 }])).toBe(0);
     expect(jobSkillsWaiting(39, "mage", mageDone)).toBe(0);
   });
 });
