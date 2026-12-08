@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { closeTopmost, keyName, keyOutcome, keysFor, MOVE_KEYS, shortcutOf, SWING_KEY, typingIn, WEB_KEYS } from "./webKeys";
+import { closeTopmost, fighterPanelOf, keyName, keyOutcome, keysFor, MOVE_KEYS, playKeysFree, shortcutOf, SWING_KEY, typingIn, WEB_KEYS } from "./webKeys";
 
 const press = (key: string, mods: Partial<{ ctrlKey: boolean; metaKey: boolean; altKey: boolean }> = {}) => ({ key, ctrlKey: false, metaKey: false, altKey: false, ...mods });
 
@@ -133,5 +133,29 @@ describe("closeTopmost", () => {
 
   test("reports when nothing was open", () => {
     expect(closeTopmost([[false, () => undefined]])).toBe(false);
+  });
+});
+
+describe("fighterPanelOf", () => {
+  test("names your card and another player's card while they are in view", () => {
+    expect(fighterPanelOf("me", "me", true)).toBe("card");
+    expect(fighterPanelOf("them", "me", true)).toBe("fighter");
+  });
+
+  test("a card whose fighter left the map is not a panel, so keys and Esc work again", () => {
+    expect(fighterPanelOf("them", "me", false)).toBeNull();
+    expect(fighterPanelOf("them", "me", false) === null && keyOutcome("map", fighterPanelOf("them", "me", false), false)).toEqual({ open: "map" });
+    expect(fighterPanelOf(null, "me", true)).toBeNull();
+  });
+});
+
+describe("playKeysFree", () => {
+  test("walking, Space and skill keys play only with nothing open", () => {
+    expect(playKeysFree(false, null)).toBe(true);
+  });
+
+  test("with a panel or dialog open they are left to it", () => {
+    for (const panel of ["map", "bag", "skills", "quests", "settings", "keys", "card", "fighter"] as const) expect(playKeysFree(false, panel)).toBe(false);
+    expect(playKeysFree(true, null)).toBe(false);
   });
 });

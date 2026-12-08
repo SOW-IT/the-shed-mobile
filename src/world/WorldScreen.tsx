@@ -676,7 +676,7 @@ export const WorldScreen = ({
   const worldPanel: KeyPanel | null = keysOpen ? "keys" : worldMapOpen ? "map" : bagOpen ? "bag" : skillsOpen ? "skills" : questsOpen !== null ? "quests" : settingsOpen ? "settings" : null;
   const cardsOver = [person, tapped, awaySheet].some((card) => card !== null);
   const worldOverlays = [
-    cardsOver, cafe.game !== null, watching !== null, mahjongWatch !== null, picking !== null, penSheet !== null, pickPlot !== null, buildingOffer !== null, plotCard !== null, yardCard !== null,
+    cardsOver, cafe.game !== null, inMahjongLobby, watching !== null, mahjongWatch !== null, picking !== null, penSheet !== null, pickPlot !== null, buildingOffer !== null, plotCard !== null, yardCard !== null,
     decorating, peopleOpen, shopOpen, coinsOpen, boardOpen, arcadeOpen, offerOpen, leaving, leaveAsked && backFrom(world.place, world.home, world.homeLoading).kind === "leave", devotionalAsked,
   ];
   const worldBusy = worldOverlays.includes(true);

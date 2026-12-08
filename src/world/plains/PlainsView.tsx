@@ -64,6 +64,7 @@ import { SettingsTab } from "./SettingsTab";
 import { ReactionsCard } from "./ReactionsCard";
 import { overHeadOf, talkerOf, talkUntil, type Talker } from "./overHead";
 import { Tag } from "../Person";
+import { useWebFocusTrap } from "../Overlays";
 import { SKILL_ICONS } from "./skillIcons";
 import { COOLING_ICON_OPACITY, cooldownLeft } from "./skillReady";
 import { ReadyBorder, ReadyHalo, ReadyIcon, useReadyFlash } from "./ReadyFlash";
@@ -71,7 +72,7 @@ import { touchOf, unturnedTouches } from "./touches";
 import { BODY_REACH, bodyGap, fieldTap, onBody } from "./fieldTap";
 import { offButton, touchAsk, withOff } from "./skillQueue";
 import { KeysCard } from "../KeysCard";
-import { closeTopmost, keyName, keyOutcome, MOVE_KEYS, shortcutOf, SWING_KEY, typingIn, type KeyPanel, type Shortcut } from "../webKeys";
+import { closeTopmost, fighterPanelOf, keyName, keyOutcome, MOVE_KEYS, playKeysFree, shortcutOf, SWING_KEY, typingIn, type KeyPanel, type Shortcut } from "../webKeys";
 
 const PORTAL_ART = require("../../../assets/images/plains/portal.png") as ImageSourcePropType;
 
@@ -274,10 +275,14 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
   const [mapOpen, setMapOpen] = useState(false);
   const [bagOpen, setBagOpen] = useState(false);
   const [keysOpen, setKeysOpen] = useState(false);
-  const fighterPanel = (): KeyPanel | null => (fighterOpen === null ? null : fighterOpen === frames.get()?.me.id ? "card" : "fighter");
+  const fighterPanel = () => {
+    const view = frames.get();
+    return fighterPanelOf(fighterOpen, view?.me.id ?? null, fighterOpen !== null && fighterIn(view, fighterOpen) !== null);
+  };
   const stuck = covered || game.defeated !== null || cantOpen || leaving;
   const partyShown = Boolean(party && partyOpen);
   const keyBusy = stuck || leaveOpen || questsOpen !== null || partyShown || reactionsOpen;
+  const panelNow = (): KeyPanel | null => (keysOpen ? "keys" : mapOpen ? "map" : bagOpen ? "bag" : (menu ?? fighterPanel()));
   const onShortcut = (shortcut: Shortcut) => {
     if (shortcut === "close")
       return (
@@ -289,14 +294,13 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
           [menu !== null, () => setMenu(null)],
           [keysOpen, () => setKeysOpen(false)],
           [questsOpen !== null, () => setQuestsOpen(null)],
-          [fighterOpen !== null, () => setFighterOpen(null)],
+          [fighterPanel() !== null, () => setFighterOpen(null)],
           [partyShown, () => setPartyOpen(false)],
           [reactionsOpen, () => setReactionsOpen(false)],
           [true, () => setMenu("settings")],
         ])
       );
-    const keyPanel: KeyPanel | null = keysOpen ? "keys" : mapOpen ? "map" : bagOpen ? "bag" : (menu ?? fighterPanel());
-    const outcome = keyOutcome(shortcut, keyPanel, keyBusy);
+    const outcome = keyOutcome(shortcut, panelNow(), keyBusy);
     if (!outcome) return false;
     if ("chat" in outcome) {
       onChat?.();
@@ -312,6 +316,10 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
     return true;
   };
   const shortcutRef = useRef(onShortcut);
+  const playFree = () => playKeysFree(keyBusy, panelNow());
+  const playFreeRef = useRef(playFree);
+  const leaveBox = useWebFocusTrap(leaveOpen);
+  const defeatBox = useWebFocusTrap(game.defeated !== null);
   const joystick = useRef<Joystick | null>(null);
   const taps = useRef(new Map<number, { x: number; y: number }>());
   const bottomClear = BARS_CLEAR + insets.bottom;
@@ -322,6 +330,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
     slotsRef.current = slots;
     editingRef.current = editingHud;
     shortcutRef.current = onShortcut;
+    playFreeRef.current = playFree;
   });
   const camNow = useCallback(() => camFor(stageRef.current, frames.get(), stageRef.current.bottomClear), [frames]);
 
@@ -361,6 +370,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
         event.stopPropagation();
         return;
       }
+      if (!playFreeRef.current()) return;
       if (SKILL_KEYS.includes(key)) {
         event.stopPropagation();
         if (event.repeat) return;
@@ -767,7 +777,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
 
       {game.defeated ? (
         <View style={styles.scrim} testID="plains-defeated">
-          <View style={styles.card}>
+          <View ref={defeatBox} style={styles.card}>
             <Text style={styles.cardTitle}>You were defeated.</Text>
             <Text style={styles.cardBody}>{`You lost ${game.defeated.lost} EXP.`}</Text>
             <Pressable style={styles.cardButton} accessibilityRole="button" onPress={leave} disabled={leaving}>
@@ -860,7 +870,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
       {leaveOpen ? (
         <View style={styles.scrim} testID="plains-leave-dialog">
           <Pressable style={StyleSheet.absoluteFill} accessibilityRole="button" accessibilityLabel="Stay" onPress={stay} />
-          <View style={styles.card}>
+          <View ref={leaveBox} style={styles.card}>
             <Text style={styles.cardTitle}>{`Leave ${PLAINS[map].title}?`}</Text>
             <Text style={styles.cardBody}>Your EXP, kills and spoils are saved.</Text>
             <Pressable style={styles.cardButton} accessibilityRole="button" onPress={() => leaveBy(() => onLeave(stayed), true)} disabled={leaving} testID="plains-leave-garden">
