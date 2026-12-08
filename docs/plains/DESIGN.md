@@ -2003,6 +2003,31 @@ The first slice of the Ruins and Mountains plan (Q3 and Q4, Daniel, 8 Dec 2026).
 
   Minutes a level on the yardstick, main -> this PR (unchanged levels left out): Lv. 6 6.5 -> 6.0, Lv. 10 14.1 -> 13.6, Lv. 11 15.2 -> 14.6, Lv. 12 15.6 -> 15.2, Lv. 15 19.4 -> 18.5, Lv. 16 19.7 -> 19.2, Lv. 18 23.7 -> 21.9, Lv. 19 24.0 -> 22.9, Lv. 21 22.2 -> 21.7, Lv. 22 24.3 -> 23.7, Lv. 26 28.8 -> 29.6, Lv. 27 32.3 -> 33.1, Lv. 28 35.2 -> 37.1, Lv. 29 39.4 -> 41.6. Lv. 1 to 10 is 52.1 minutes (52.5), Lv. 10 to 30 7.85 hours (7.87), Lv. 20 6% quicker than Lv. 19 (10%).
 - **Tests**: the pace test still covers Lv. 1 to 29 (`PACED_UNTIL`, the levels today's maps are built for); levels past 30 have no map yet, so The Ruins PR moves it up with its maps. The armour test pins Runed at Lv. 30 instead of the cap. `shared/plains.test.ts` pins the Lv. 30 to 49 bars, monster EXP to Lv. 50 and the new gap rates.
+## Quest coins down, quest EXP +20%, spoils by region (8 Dec 2026, `balance/quest-coins-spoils`)
+
+Daniel, 8 Dec, after #858: "for quests paying more, make the coins stay the same or even give less than current, around 30%? For exp, instead of 30% just do around 20% more than before. Also spoils should give 1 coin for mobs in plains and forest, and 2 for highlands and ruins in the future".
+
+- **Quest coins**: about 30% less than before #858, rounded, at least 1. All 33 quests pay 233 coins (330 before #858, 433 with it). Each follow-up still pays more than the one before it.
+- **Quest EXP** (`questBarShare`): `24% + 48% / (1 + (L - 1) / 6)` (20% more than the 20% + 40% before #858): 72% at Lv. 1, 60% at Lv. 3, 46% at Lv. 8, 36% at Lv. 19, never under 24%. #858's 39 kills' worth cap (`QUEST_MOST_KILLS`) and the round to 5 stay. The cap holds The Forest 1 (885, +15%) and The Highlands 3 (3,730, +14%) where #858 had them; every other quest is +18% to +23% on before #858 (the round to 5 moves the small Plains 1 numbers most). All quests pay 56,855 EXP (48,068 before #858, 59,520 with it).
+- **Spoils** (`spoilPrice`): Wilfred pays by the region of the map the spoil's monster lives in (`SPOIL_PRICE`): 1 coin for The Plains, The Forest and The Beach (was 2), 2 for The Highlands (unchanged), and 2 for The Ruins and The Mountains when their maps come (a map id starting `ruins` or `mountains`). `SPOILS` no longer carries a price; Convex's `sellSpoils` and Wilfred's shop both read `spoilPrice`. Gear sells for half its price as before (`sellPrice`).
+- **Class quest**: 25 coins, unchanged. It is a one-off for beating the Giant Snail, and next to The Forest 1's three quests (18 coins now) and the 80-coin class weapon it isn't out of line.
+- **Older apps** show the old quest amounts and 2 coins a spoil in Wilfred's shop; Convex pays the new ones and the sale and claim show what was paid.
+
+| Map (middle level) | Coins before #858 | Coins with #858 | Coins now | EXP before #858 | EXP with #858 | EXP now | Share of the bar now | Kill coins now |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| The Plains 1 (2) | 1 / 3 / 6 | 2 / 4 / 8 | 1 / 2 / 4 | 65 / 78 / 93 | 85 / 100 / 120 | 80 / 95 / 110 | 67% / 80% / 92% | 1 / 1 / 2 |
+| The Plains 2 (4) | 1 / 4 / 8 | 2 / 5 / 10 | 1 / 3 / 6 | 123 / 147 / 177 | 160 / 190 / 230 | 145 / 175 / 210 | 55% / 67% / 80% | 1 / 2 / 4 |
+| The Plains 3 (7) | 2 / 5 / 10 | 3 / 7 / 13 | 1 / 4 / 7 | 300 / 360 / 431 | 390 / 465 / 560 | 360 / 430 / 520 | 48% / 57% / 69% | 1 / 3 / 5 |
+| The Forest 1 (10) | 7 / 8 / 10 | 9 / 10 / 13 | 5 / 6 / 7 | 767 / 920 / 1,104 | 885 / 1,060 / 1,275 | 885 / 1,060 / 1,275 | 42% / 50% / 60% | 2 / 4 / 6 |
+| The Forest 2 (13) | 8 / 10 / 12 | 10 / 13 / 16 | 6 / 7 / 8 | 997 / 1,197 / 1,436 | 1,260 / 1,515 / 1,815 | 1,195 / 1,435 / 1,725 | 40% / 48% / 58% | 2 / 5 / 8 |
+| The Forest 3 (16) | 10 / 12 / 13 | 13 / 16 / 17 | 7 / 8 / 9 | 1,321 / 1,586 / 1,903 | 1,720 / 2,060 / 2,475 | 1,585 / 1,905 / 2,285 | 38% / 45% / 54% | 3 / 6 / 9 |
+| The Beach 1 (13) | 8 / 10 / 12 | 10 / 13 / 16 | 6 / 7 / 8 | 997 / 1,197 / 1,436 | 1,295 / 1,555 / 1,865 | 1,195 / 1,435 / 1,725 | 40% / 48% / 58% | 3 / 5 / 9 |
+| The Beach 2 (15) | 10 / 12 / 13 | 13 / 16 / 17 | 7 / 8 / 9 | 1,201 / 1,442 / 1,730 | 1,560 / 1,875 / 2,250 | 1,440 / 1,730 / 2,075 | 38% / 46% / 55% | 3 / 5 / 8 |
+| The Highlands 1 (19) | 12 / 13 / 15 | 16 / 17 / 20 | 8 / 9 / 11 | 1,772 / 2,127 / 2,552 | 2,305 / 2,765 / 3,315 | 2,125 / 2,550 / 3,060 | 36% / 43% / 52% | 4 / 9 / 14 |
+| The Highlands 2 (22) | 13 / 15 / 17 | 17 / 20 / 22 | 9 / 11 / 12 | 2,397 / 2,877 / 3,452 | 2,965 / 3,555 / 4,270 | 2,875 / 3,450 / 4,140 | 35% / 42% / 50% | 4 / 9 / 14 |
+| The Highlands 3 (25) | 15 / 17 / 18 | 20 / 22 / 23 | 11 / 12 / 13 | 3,265 / 3,917 / 4,701 | 3,730 / 4,475 / 5,375 | 3,730 / 4,475 / 5,375 | 32% / 38% / 46% | 5 / 10 / 15 |
+
+"Kill coins now" is what the quest's own kills bring on average at the new spoil prices: spoils by their drop chance, plus `GEAR_DROP_CHANCE` of a gear drop near the monster's level sold at half price. A quest's coins are now 0.8 to 2.8 times what its own kills sell for: first quests the most, a third quest about level with its kills.
 
 ## Next agent: start here
 

@@ -272,8 +272,10 @@ _Avoid_: server, instance (in copy); **Room** is the World's copy of a place
 What a monster sometimes leaves when it dies, such as a Green snail shell.
 Each monster has its own small chance of leaving one. It goes into the Bag
 of whoever did the most damage, and of each of their party members on the
-same copy of the map. Wilfred buys each spoil for 2 SOW coins:
-the Green, Blue and Red snail shells and the stump's Tree branch.
+same copy of the map. Wilfred buys a spoil by where its monster lives: 1 SOW
+coin for The Plains, The Forest and The Beach (such as the Green, Blue and Red
+snail shells and the stump's Tree branch), 2 SOW coins for The Highlands, and 2
+for The Ruins and later regions.
 Rarer than a spoil, a kill can also drop a piece of **Gear** (see Gear).
 _Avoid_: loot, drop (in copy)
 
@@ -356,8 +358,8 @@ and portals.
 A task a map's signpost gives you, such as "Beat 12 green snails". Each map
 has a first quest and a **follow-up** that opens once the earlier one is
 claimed, asking for more kills for better coins and EXP. A first quest pays a
-share of the EXP bar at the map's middle level (78% at Lv. 1, 65% at Lv. 3,
-tapering toward 26%) but never more than 39 of that map's kills, the same rule on
+share of the EXP bar at the map's middle level (72% at Lv. 1, 60% at Lv. 3,
+tapering toward 24%) but never more than 39 of that map's kills, the same rule on
 every map unless a map sets its own, and each follow-up 20% more. Reaching the kill goal
 makes the quest ready; stand at that map's signpost and claim it to receive its
 SOW coins and EXP once.
