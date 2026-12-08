@@ -107,8 +107,9 @@ describe("the class skill table", () => {
     }
   });
 
-  test("escape skills keep their cooldowns: Dodge about 2.6 s, Blink and Roll Shot 10.4 s at rank 1", () => {
-    expect(jobCooldownOf("dodge", 1)).toBe(2600);
+  test("escape skills keep their cooldowns: Dodge 3 s, Blink and Roll Shot 10.4 s at rank 1", () => {
+    // Daniel, 9 Dec 2026: "dodge should start with more cooldown": 3 s at rank 1, falling evenly to 2 s at rank 10.
+    expect(Array.from({ length: 10 }, (_, i) => jobCooldownOf("dodge", i + 1))).toEqual([3000, 2900, 2800, 2700, 2600, 2400, 2300, 2200, 2100, 2000]);
     expect(jobCooldownOf("dodge", 10)).toBe(2000);
     expect(jobCooldownOf("blink", 1)).toBe(10400);
     expect(jobCooldownOf("rollshot", 1)).toBe(10400);
