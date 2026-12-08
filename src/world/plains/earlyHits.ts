@@ -107,3 +107,15 @@ export const keptAfterShown = (kept: readonly SeenMonster[], shown: readonly Fie
   });
 
 export const flashedBy = (events: readonly FieldEvent[], me: string, flown: boolean) => events.flatMap((event) => (event.kind === "hit" && (event.by === me || flown) ? [event.monster] : []));
+
+/**
+ * The monsters as drawn in a frame that let held hits go: their numbers show in this frame, so each monster they
+ * struck shows the HP the newest of them left it (`left`, never higher than drawn) and one they killed is gone,
+ * in this frame and not the next.
+ */
+export const afterRelease = <T extends { id: number; hp: number }>(monsters: readonly T[], left: ReadonlyMap<number, number>, gone: { has: (id: number) => boolean }): T[] =>
+  monsters.flatMap((m) => {
+    if (gone.has(m.id)) return [];
+    const hp = left.get(m.id);
+    return [hp === undefined || hp >= m.hp ? m : { ...m, hp }];
+  });
