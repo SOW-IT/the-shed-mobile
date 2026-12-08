@@ -42,7 +42,7 @@ import { FlyingArrow } from "./FlyingArrow";
 import { MonsterArt, MovingMonsterArt } from "./MonsterArt";
 import { THROW_FOLLOW_MS } from "./monsterPose";
 import { TapBox } from "./TapBox";
-import { ATTACK_EDGE, ATTACK_SIZE, BAG_BOTTOM, BAG_GAP, BARS_CLEAR, barsHalfWidth, fitSpots, LABEL_HEIGHT, LABEL_WIDTH, labelSpot, NOTICE_GAP, noticeSpot, portalInView, POTION_RING_SIZE, SKILL_BOX_SIZE, SKILL_ICON_SIZE, SKILL_RING_SIZE, SKILL_RINGS, ULTIMATE_KEY, ULTIMATE_SIZE, type ButtonRow, type HudScreen } from "./hudLayout";
+import { ATTACK_EDGE, ATTACK_SIZE, BAG_BOTTOM, BAG_BOX, BAG_HEIGHT, BARS_BOTTOM, BARS_CLEAR, barsHalfWidth, fitSpots, LABEL_HEIGHT, LABEL_WIDTH, labelSpot, NOTICE_GAP, noticeSpot, portalInView, POTION_RING_SIZE, SKILL_BOX_SIZE, SKILL_ICON_SIZE, SKILL_RING_SIZE, SKILL_RINGS, ULTIMATE_KEY, ULTIMATE_SIZE, type ButtonRow, type HudScreen } from "./hudLayout";
 import { HudEditor } from "./HudEditor";
 import { UltimateButton } from "./UltimateButton";
 import { ultimateOf } from "@shared/plainsUltimates";
@@ -277,7 +277,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
   const savedSpots = savedHud?.spots;
   const spots = useMemo(() => fitSpots(savedSpots, hudScreen), [savedSpots, hudScreen]);
   const barsHalf = barsHalfWidth(size.width, rightEdge);
-  const bagRight = size.width / 2 + barsHalf + BAG_GAP;
+  const bagRight = size.width / 2 - barsHalf;
   useEffect(() => {
     flushRef.current = flush;
     rejoinRef.current = game.rejoin;
@@ -806,7 +806,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
           <PartyPanel party={party} frames={frames} onOpen={() => setPartyOpen(true)} />
         </View>
       ) : null}
-      <Bars frames={frames} bottom={16 + insets.bottom + (party ? PARTY_PANEL_HEIGHT : 0)} left={size.width / 2 - barsHalf} width={2 * barsHalf} level={level} job={myJob} joined={joined} onLevel={() => setFighterOpen(frames.get()?.me.id ?? null)} />
+      <Bars frames={frames} bottom={BARS_BOTTOM + insets.bottom + (party ? PARTY_PANEL_HEIGHT : 0)} left={size.width / 2 - barsHalf} width={2 * barsHalf} level={level} job={myJob} joined={joined} onLevel={() => setFighterOpen(frames.get()?.me.id ?? null)} />
       {noticeDue && !editingHud ? <ClassNotice where="plains" style={[styles.classNotice, { bottom: noticeBox.bottom, left: noticeBox.left, width: noticeBox.width }]} /> : null}
       <BagButton frames={frames} bottom={BAG_BOTTOM + insets.bottom + (party ? PARTY_PANEL_HEIGHT : 0)} right={bagRight} onPress={() => setBagOpen(true)} />
       <PotionButton frames={frames} spot={spots.potion} hidden={editingHud} gesture={potionTap} potion={slotPotion} onDrink={() => drink(slotPotion)} />
@@ -1254,7 +1254,7 @@ const LiveEffects = ({ frames, size, bottomClear, bagX }: { frames: Frames<Field
   const view = useFrame(frames, (frame) => frame);
   const cam = camFor(size, view, bottomClear);
   if (!cam || !view) return null;
-  return <Effects cam={cam} view={view} bagAt={{ x: bagX, y: cam.height - bottomClear + BARS_CLEAR - 26 }} />;
+  return <Effects cam={cam} view={view} bagAt={{ x: bagX, y: cam.height - bottomClear + BARS_CLEAR - BAG_BOTTOM - BAG_BOX / 2 }} />;
 };
 
 const NO_TALKERS: readonly Talker[] = [];
@@ -2307,7 +2307,7 @@ const styles = StyleSheet.create({
   expTrack: { flex: 1, height: 6, borderRadius: 3, backgroundColor: colours.track, borderWidth: 1, borderColor: tiles.line, overflow: "hidden" },
   expFill: { height: "100%", backgroundColor: colours.exp },
   bagBox: { position: "absolute" },
-  bag: { height: 28, paddingHorizontal: 8, borderRadius: 14, backgroundColor: colours.glass, flexDirection: "row", alignItems: "center", gap: 4 },
+  bag: { height: BAG_HEIGHT, paddingHorizontal: 8, borderRadius: 14, backgroundColor: colours.glass, flexDirection: "row", alignItems: "center", gap: 4 },
   bagCount: { color: hud.card, fontSize: 11, fontWeight: "800" },
   potions: { position: "absolute", gap: 8 },
   potionRing: { width: POTION_RING_SIZE, height: POTION_RING_SIZE, borderRadius: POTION_RING_SIZE / 2, borderWidth: 1.5, borderColor: colours.ring, backgroundColor: colours.well, alignItems: "center", justifyContent: "center" },
