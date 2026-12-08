@@ -1,6 +1,6 @@
-import { describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import { BUCKETS } from "../../shared/world";
-import { arrivedAt, FADE_OUT_MS, retryTripIn, sceneFor, TRIP_GIVE_UP_MS, createTrips, TRIP_RETRY_WITHIN_MS, walkAfterTrip, type Here, type Trips } from "./trip";
+import { arrivedAt, FADE_OUT_MS, retryTripIn, sceneFor, TRIP_GIVE_UP_MS, createTrips, TRIP_CANCELLED, TRIP_RETRY_WITHIN_MS, walkAfterTrip, type Here, type Trips } from "./trip";
 
 const started = (trips: Trips): number => {
   const trip = trips.start();
@@ -79,4 +79,38 @@ describe("a trip between areas", () => {
     expect(trips.busy()).toBe(true);
     expect(trips.standing(after)).toBe("current");
   });
+
+  test("a restart settles a trip still waiting on the server right away", async () => {
+    const trips = createTrips();
+    started(trips);
+    const answer = trips.waitFor(new Promise<string>(() => undefined));
+    trips.restart();
+    await expect(answer).resolves.toBe(TRIP_CANCELLED);
+  });
+
+  test("a restart settles a trip sleeping before a retry and clears its timer", async () => {
+    vi.useFakeTimers();
+    const trips = createTrips();
+    started(trips);
+    const nap = trips.sleep(4000);
+    expect(vi.getTimerCount()).toBe(1);
+    trips.restart();
+    await expect(nap).resolves.toBe(TRIP_CANCELLED);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  test("a trip that isn't cut short gets its answer and wakes as usual", async () => {
+    vi.useFakeTimers();
+    const trips = createTrips();
+    started(trips);
+    await expect(trips.waitFor(Promise.resolve("there"))).resolves.toBe("there");
+    const nap = trips.sleep(4000);
+    await vi.advanceTimersByTimeAsync(4000);
+    await expect(nap).resolves.toBe("woke");
+    trips.restart();
+  });
+});
+
+afterEach(() => {
+  vi.useRealTimers();
 });

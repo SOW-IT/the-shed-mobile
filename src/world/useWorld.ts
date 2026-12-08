@@ -848,14 +848,15 @@ export const useWorld = (
       try {
         for (;;) {
           const sentAt = Date.now();
-          const reply = await travelM({ to, ...(invite ? { invite } : {}), ...(door ? { door } : {}), ...(teleport ? { teleport: true } : {}) });
+          const reply = await trips.waitFor(travelM({ to, ...(invite ? { invite } : {}), ...(door ? { door } : {}), ...(teleport ? { teleport: true } : {}) }));
+          if (reply === TRIP_CANCELLED) return TRIP_CANCELLED;
           if (sentIn !== visit.current || standing() === "superseded") return TRIP_CANCELLED;
           heard(reply.serverNow, sentAt);
           if (!reply.ok) {
             if (standing() === "abandoned") return TRIP_CANCELLED;
             const wait = retryTripIn(reply.retryInMs, Date.now() - firstAsked);
             if (wait === null) return turnedAwayText(reply);
-            await new Promise((resolve) => setTimeout(resolve, wait));
+            if ((await trips.sleep(wait)) === TRIP_CANCELLED) return TRIP_CANCELLED;
             if (sentIn !== visit.current || standing() !== "current") return TRIP_CANCELLED;
             continue;
           }
