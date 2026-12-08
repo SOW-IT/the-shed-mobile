@@ -6,6 +6,7 @@ import { Animated, Image, Pressable, StyleSheet, Text, View } from "react-native
 import { api } from "../../../convex/_generated/api";
 import { GoldCoin } from "@/components/games/GoldCoin";
 import { SharpScrollView } from "@/components/ui/SharpScrollView";
+import { coinCount } from "@shared/coins";
 import { SPOIL_NAMES, spoilPrice, type SpoilId } from "@shared/plains";
 import { SPOIL_ART } from "./plainsArt";
 import { canEquip, classLockOf, classOnlyLabel, compareToWorn, GEAR, GEAR_IDS, gearOfSlot, needsConfirm, ownedCount, sellPrice, STARTER_SWORD, type GearId, type GearSpec } from "@shared/plainsGear";
@@ -80,7 +81,7 @@ export const WilfredShop = ({ tab, balance, itemStyle, onDone }: { tab: WilfredT
           onPress={() => buy({ name: `${count} ${POTIONS[id].name.toLowerCase()}s`, price: cost, art: <PotionIcon potion={id} size={44} />, buy: async () => `${POTIONS[id].name} ×${(await buyPotions({ potion: id, packs })).held}.` })}
           disabled={blocked}
           accessibilityRole="button"
-          accessibilityLabel={`Buy ${count} ${POTIONS[id].name.toLowerCase()}s for ${cost} coin${cost === 1 ? "" : "s"}`}
+          accessibilityLabel={`Buy ${count} ${POTIONS[id].name.toLowerCase()}s for ${coinCount(cost)}`}
           testID={`wilfred-buy-${id}-${count}`}
           look={styles.buyPack}
           dim={blocked}
@@ -162,7 +163,7 @@ export const WilfredShop = ({ tab, balance, itemStyle, onDone }: { tab: WilfredT
                     onPress={() => setPicked(choice === id ? null : id)}
                     accessibilityRole="button"
                     accessibilityState={{ selected: choice === id }}
-                    accessibilityLabel={`${SPOIL_NAMES[id]}, ${count}, ${spoilPrice(id)} ${spoilPrice(id) === 1 ? "coin" : "coins"} each`}
+                    accessibilityLabel={`${SPOIL_NAMES[id]}, ${count}, ${coinCount(spoilPrice(id))} each`}
                     testID={`wilfred-spoil-${id}`}
                     style={({ pressed }) => [pressed && styles.pressed]}
                   >
@@ -216,7 +217,7 @@ export const WilfredShop = ({ tab, balance, itemStyle, onDone }: { tab: WilfredT
             ) : null}
             {choice ? (
               <TapBox
-                onPress={() => void run(async () => `Sold for ${(await sellSpoils({ stack: choice })).coins} coins.`)}
+                onPress={() => void run(async () => `Sold for ${coinCount((await sellSpoils({ stack: choice })).coins)}.`)}
                 disabled={working}
                 accessibilityRole="button"
                 accessibilityLabel="Sell this stack"
@@ -231,10 +232,10 @@ export const WilfredShop = ({ tab, balance, itemStyle, onDone }: { tab: WilfredT
             ) : null}
             {spoils.length > 0 ? (
               <TapBox
-                onPress={() => void run(async () => `Sold for ${(await sellSpoils({})).coins} coins.`)}
+                onPress={() => void run(async () => `Sold for ${coinCount((await sellSpoils({})).coins)}.`)}
                 disabled={working}
                 accessibilityRole="button"
-                accessibilityLabel={`Sell all spoils for ${allSpoils} coins`}
+                accessibilityLabel={`Sell all spoils for ${coinCount(allSpoils)}`}
                 testID="wilfred-sell-all"
                 look={styles.buy}
                 box={styles.push}

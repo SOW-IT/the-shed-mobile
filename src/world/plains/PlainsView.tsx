@@ -6,6 +6,7 @@ import Reanimated, { useAnimatedStyle, type AnimatedStyle, type SharedValue } fr
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Sideways, useSideways } from "@/components/games/Sideways";
 import { GoldCoin } from "@/components/games/GoldCoin";
+import { coinCount } from "@shared/coins";
 import { allMaxed, learnedOf, pointsLeft } from "@shared/plainsSkills";
 import { atSignpost, expToNext, facesCamera, gaitLift, gaitTilt, HAWK_HIGH, hawkHeight, isBossKind, isPlainsMap, KNOCK_MS, MAP_ART, MAX_LEVEL, maxHp, MONSTERS, PLAINS, PORTAL_STAND_MS, portalAt, questMark, questProgressText, QUESTS, recommendedLabel, RUINS, settledProgress, shutGateAt, SPAWN_MS, STOMP_RADIUS, STOMP_WINDUP_MS, swingMs, tooLowFor, treesOf, type PlainsMap, type QuestId, type QuestMark, type QuestState, type Signpost } from "@shared/plains";
 import { castCooldownOf, castLevelOf, castName, chargeGrowth, isChargeSkill, isJobSkillId, jobOf, jobRadius, jobPointsLeft, jobSkillLevel, jobSlotsOf, classLearnedOf, type CastSkill } from "@shared/plainsJobs";
@@ -1839,7 +1840,7 @@ const Effects = ({ cam, view, bagAt }: { cam: PlainsCamera; view: FieldView; bag
             <View key={e.id} pointerEvents="none" style={[styles.claimReward, { left: head.x - 100, top: head.y - 46 - rise, opacity: fade }]} testID="plains-claim-reward">
               <View style={styles.claimCoinsRow}>
                 <GoldCoin size={18} />
-                <Text style={styles.claimCoins}>{`+${e.coins} coins`}</Text>
+                <Text style={styles.claimCoins}>{`+${coinCount(e.coins)}`}</Text>
               </View>
               <Text style={styles.claimExp}>{`+${e.exp} EXP`}</Text>
             </View>
