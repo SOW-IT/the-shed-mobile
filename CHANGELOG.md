@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.28] - 2026-12-08
+
+### Fixed
+- The Plains: with auto-lock on, the lock moves to the monster your swing or skill hits. A hit that takes in your locked monster keeps the lock, and one that hits several others locks the nearest one still standing. A hit that kills everything it touched leaves the lock where it was. Arrow Rain landing on another monster leaves the lock where it is.
+
 ## [2.17.27] - 2026-12-08
 
 ### Changed
