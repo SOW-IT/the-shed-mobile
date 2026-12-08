@@ -1265,6 +1265,33 @@ describe("the map room", () => {
     expect(spotOf("old")).toEqual({ x: 3, z: 0 });
   });
 
+  test("an Arrow Rain release that sends its spot lands there, clamped to reach in the room; a lock still wins", async () => {
+    const { room, join, step, to, field } = setup({
+      joined: (id) => ({ name: `Aim ${id}`, look: LOOK, level: 12, exp: 0, batch: 0, spoils: {}, job: "archer", jobSkills: [{ id: "arrowrain", level: 1 }] }),
+    });
+    await join("near", "near", CLASS_MIN_APP_VERSION);
+    await join("far", "far", CLASS_MIN_APP_VERSION);
+    await join("locked", "locked", CLASS_MIN_APP_VERSION);
+    Object.assign(field().fighters.near, { x: 0, z: 0, heading: 0 });
+    Object.assign(field().fighters.far, { x: 0, z: -4, heading: 0 });
+    Object.assign(field().fighters.locked, { x: 0, z: 4, heading: 0 });
+    field().monsters = [{ id: 301, kind: "slime", x: 3, z: 4, heading: 0, moving: false, hp: 5000, chasing: null, farSince: null, wanderTo: null, restUntil: Infinity, damage: {}, hitAt: 0, stunUntil: 0, push: null, bornAt: -Infinity }];
+    field().respawns = Array.from({ length: 30 }, () => Infinity);
+    await room.message("locked", JSON.stringify({ t: "lock", monster: 301 }));
+    for (const id of ["near", "far", "locked"]) await room.message(id, JSON.stringify({ t: "skill", skill: "arrowrain", phase: "charge" }));
+    step(400 / STEP_MS);
+    await room.message("near", JSON.stringify({ t: "skill", skill: "arrowrain", phase: "release", aim: { x: 1.5, z: 0 }, steered: true, spot: { x: 1.5, z: 0 } }));
+    await room.message("far", JSON.stringify({ t: "skill", skill: "arrowrain", phase: "release", aim: { x: -30, z: 0 }, steered: true, spot: { x: -30, z: 0 } }));
+    await room.message("locked", JSON.stringify({ t: "skill", skill: "arrowrain", phase: "release", aim: { x: 0, z: 1 }, steered: true, spot: { x: 0, z: 1 } }));
+    step(1);
+    const casts = to("near").flatMap((m) => (m.t === "state" ? m.events : [])).flatMap((e) => (e.kind === "cast" && e.skill === "arrowrain" ? [e] : []));
+    const spotOf = (fighter: string) => casts.find((e) => e.fighter === fighter)?.spot;
+    expect(spotOf("near")).toEqual({ x: 1.5, z: 0 });
+    expect(spotOf("far")?.x).toBeCloseTo(-JOB_BASICS.archer.reach, 5);
+    expect(spotOf("far")?.z).toBeCloseTo(-4, 5);
+    expect(spotOf("locked")).toEqual({ x: 3, z: 4 });
+  });
+
   test("a Pierce release carries the phone's hold: a short one lunges less far; a phone that sends none still needs the full charge", async () => {
     const { room, join, step, to, field } = setup({
       joined: (id) => ({ name: `Pierce ${id}`, look: LOOK, level: 5, exp: 0, batch: 0, spoils: {}, skills: [{ id: "pierce", level: 1 }] }),

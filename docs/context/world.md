@@ -505,6 +505,15 @@ under it, and under each of those its two **Upgrades**, shown even while
 locked.
 _Avoid_: skill board, talent tree
 
+**Arrow Rain aim**:
+Where an Archer's Arrow Rain lands. While it's held the joystick aims the
+ring instead of walking: the stick's direction is the bearing and its tilt the
+distance, from about 1 unit ahead at a slight tilt to the skill's full reach at
+full tilt. With the stick at rest it lands straight ahead at full reach. A lock
+wins over the stick: the ring sits on the locked monster and follows it, never
+farther than the reach. The room checks the spot the phone sends against the
+same rule. On the web the keys aim at full reach.
+
 **Basic attack**:
 What the attack button does: the sword swing for beginners, or your job's own
 attack: Arcane Claw (Mage), an arrow (Archer), a quick forward stab (Rogue) or
