@@ -29,12 +29,6 @@ export const fieldTap = <Sign>({ sign, fighter, monster, me, onStickSide, locked
   return !onStickSide && locked ? { lock: null } : null;
 };
 
-const OWN_CARD_KEY = "c";
-
 type Modifiers = { metaKey: boolean; ctrlKey: boolean; altKey: boolean };
 
 export const unmodified = (held: Modifiers) => !held.metaKey && !held.ctrlKey && !held.altKey;
-
-export const opensOwnCard = (key: string, held: Modifiers) => key === OWN_CARD_KEY && unmodified(held);
-
-export const toggledOwnCard = (open: string | null, mine: string | null) => (open !== null && open === mine ? null : mine);

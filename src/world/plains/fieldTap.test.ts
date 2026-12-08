@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { fieldTap, onBody, opensOwnCard, toggledOwnCard, unmodified } from "./fieldTap";
+import { fieldTap, onBody, unmodified } from "./fieldTap";
 import { fixedCamera } from "./plainsCamera";
 
 const nothing = { sign: null, fighter: null, monster: null, me: false, onStickSide: false, locked: true };
@@ -34,22 +34,6 @@ test("your body is the area just above your feet, as wide as another player's", 
   expect(onBody(cam, { x: 5, z: 5 }, foot.x + 0.6 * cam.k, foot.y - 0.75 * cam.k)).toBe(true);
   expect(onBody(cam, { x: 5, z: 5 }, foot.x + 0.8 * cam.k, foot.y - 0.75 * cam.k)).toBe(false);
   expect(onBody(cam, { x: 5, z: 5 }, foot.x, foot.y - 2 * cam.k)).toBe(false);
-});
-
-test("C opens your own card, closes it when it is open, and swaps another player's card for yours", () => {
-  expect(toggledOwnCard(null, "me")).toBe("me");
-  expect(toggledOwnCard("me", "me")).toBeNull();
-  expect(toggledOwnCard("them", "me")).toBe("me");
-  expect(toggledOwnCard(null, null)).toBeNull();
-});
-
-test("C on its own opens your card, but Cmd, Ctrl or Alt with C is left to the browser", () => {
-  const bare = { metaKey: false, ctrlKey: false, altKey: false };
-  expect(opensOwnCard("c", bare)).toBe(true);
-  expect(opensOwnCard("x", bare)).toBe(false);
-  expect(opensOwnCard("c", { ...bare, metaKey: true })).toBe(false);
-  expect(opensOwnCard("c", { ...bare, ctrlKey: true })).toBe(false);
-  expect(opensOwnCard("c", { ...bare, altKey: true })).toBe(false);
 });
 
 test("a key pressed with Cmd, Ctrl or Alt is not a bare press", () => {

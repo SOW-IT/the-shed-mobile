@@ -42,9 +42,9 @@ import { FlyingArrow } from "./FlyingArrow";
 import { MonsterArt, MovingMonsterArt } from "./MonsterArt";
 import { THROW_FOLLOW_MS } from "./monsterPose";
 import { TapBox } from "./TapBox";
-import { ATTACK_EDGE, ATTACK_SIZE, BAG_BOTTOM, BAG_GAP, BARS_CLEAR, barsHalfWidth, fitSpots, LABEL_HEIGHT, LABEL_WIDTH, labelSpot, NOTICE_GAP, noticeSpot, portalInView, POTION_RING_SIZE, SKILL_BOX_SIZE, SKILL_ICON_SIZE, SKILL_RING_SIZE, SKILL_RINGS, ULTIMATE_SIZE, type ButtonRow, type HudScreen } from "./hudLayout";
+import { ATTACK_EDGE, ATTACK_SIZE, BAG_BOTTOM, BAG_GAP, BARS_CLEAR, barsHalfWidth, fitSpots, LABEL_HEIGHT, LABEL_WIDTH, labelSpot, NOTICE_GAP, noticeSpot, portalInView, POTION_RING_SIZE, SKILL_BOX_SIZE, SKILL_ICON_SIZE, SKILL_RING_SIZE, SKILL_RINGS, ULTIMATE_KEY, ULTIMATE_SIZE, type ButtonRow, type HudScreen } from "./hudLayout";
 import { HudEditor } from "./HudEditor";
-import { ULTIMATE_KEY, UltimateButton } from "./UltimateButton";
+import { UltimateButton } from "./UltimateButton";
 import { ultimateOf } from "@shared/plainsUltimates";
 import { ArcaneBeam, GaleAim, GaleArrowFx, GaleGather, galeLastsMs } from "./UltimateFx";
 import { CROWD_FADED, fadeFor, gapToBox } from "./fade";
@@ -70,12 +70,17 @@ import { SettingsTab } from "./SettingsTab";
 import { ReactionsCard } from "./ReactionsCard";
 import { overHeadOf, talkerOf, talkUntil, type Talker } from "./overHead";
 import { Tag } from "../Person";
+import { useWebFocusTrap } from "../Overlays";
 import { SKILL_ICONS } from "./skillIcons";
 import { COOLING_ICON_OPACITY, cooldownLeft } from "./skillReady";
 import { ReadyBorder, ReadyHalo, ReadyIcon, useReadyFlash } from "./ReadyFlash";
 import { touchOf, unturnedTouches } from "./touches";
-import { BODY_REACH, bodyGap, fieldTap, onBody, opensOwnCard, toggledOwnCard, unmodified } from "./fieldTap";
+import { BODY_REACH, bodyGap, fieldTap, onBody, unmodified } from "./fieldTap";
 import { offButton, touchAsk, withOff } from "./skillQueue";
+import { KeysCard } from "../KeysCard";
+import { closeTopmost, drinksPotion, swallowsHeldPress, fighterPanelOf, keyOutcome, moveOf, playKeysFree, shortcutOf, skillSlotOf, steersOrAttacks, typingIn, type KeyPanel, type Shortcut } from "../webKeys";
+import { currentBindings, keyCapturing, keyLabel, keyName, SKILL_ACTIONS } from "../keyBindings";
+import { useKeyBindings } from "../useKeyBindings";
 
 const PORTAL_ART = require("../../../assets/images/plains/portal.png") as ImageSourcePropType;
 
@@ -129,6 +134,8 @@ type Props = {
   talkers?: readonly Talker[];
   talkNow?: () => number;
   onReact?: (id: EmoteId) => void;
+  covered?: boolean;
+  chatOpen?: boolean;
 };
 
 type Joystick = { finger: number; x: number; y: number; dx: number; dy: number; moved: boolean };
@@ -150,7 +157,7 @@ export const PlainsView = (props: Props) => {
   );
 };
 
-const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onExit, onDepart, onDrawn, chatLog, onChat, backAsked = false, onBackSeen, onProfile, placeCounts, talkers = NO_TALKERS, talkNow = Date.now, onReact, sideways }: Props & { sideways: SidewaysView }) => {
+const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onExit, onDepart, onDrawn, chatLog, onChat, covered = false, chatOpen = false, backAsked = false, onBackSeen, onProfile, placeCounts, talkers = NO_TALKERS, talkNow = Date.now, onReact, sideways }: Props & { sideways: SidewaysView }) => {
   const safe = useSafeAreaInsets();
   const insets = sideways.insets ?? safe;
   const turnedRef = useRef(sideways.turned);
@@ -278,6 +285,56 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
   const [stickShown] = useState(() => newFrames<Joystick>());
   const [mapOpen, setMapOpen] = useState(false);
   const [bagOpen, setBagOpen] = useState(false);
+  const [keysOpen, setKeysOpen] = useState(false);
+  const fighterPanel = () => {
+    const view = frames.get();
+    return fighterPanelOf(fighterOpen, view?.me.id ?? null, fighterOpen !== null && fighterIn(view, fighterOpen) !== null);
+  };
+  const stuck = covered || game.defeated !== null || cantOpen || leaving;
+  const partyShown = Boolean(party && partyOpen);
+  const keyBusy = stuck || leaveOpen || questsOpen !== null || partyShown || reactionsOpen;
+  const panelNow = (): KeyPanel | null => (keysOpen ? "keys" : mapOpen ? "map" : bagOpen ? "bag" : (menu ?? fighterPanel()));
+  const onShortcut = (shortcut: Shortcut) => {
+    if (chatOpen) return false;
+    if (shortcut === "close")
+      return (
+        !covered &&
+        !leaving &&
+        closeTopmost([
+          [leaveOpen, stay],
+          [mapOpen, () => setMapOpen(false)],
+          [bagOpen, () => setBagOpen(false)],
+          [menu !== null, () => setMenu(null)],
+          [keysOpen, () => setKeysOpen(false)],
+          [questsOpen !== null, () => setQuestsOpen(null)],
+          [fighterPanel() !== null, () => setFighterOpen(null)],
+          [partyShown, () => setPartyOpen(false)],
+          [reactionsOpen, () => setReactionsOpen(false)],
+          [!stuck, () => setMenu("settings")],
+        ])
+      );
+    const outcome = keyOutcome(shortcut, panelNow(), keyBusy);
+    if (!outcome) return false;
+    if ("chat" in outcome) {
+      onChat?.();
+      return onChat !== undefined;
+    }
+    const opening = "open" in outcome;
+    const panel = opening ? outcome.open : outcome.close;
+    if (panel === "map") setMapOpen(opening);
+    else if (panel === "bag") setBagOpen(opening);
+    else if (panel === "keys") setKeysOpen(opening);
+    else if (panel === "card" || panel === "fighter") setFighterOpen(opening ? (frames.get()?.me.id ?? null) : null);
+    else setMenu(opening ? panel : null);
+    return true;
+  };
+  const shortcutRef = useRef(onShortcut);
+  const playFree = () => playKeysFree(keyBusy, panelNow());
+  const playFreeRef = useRef(playFree);
+  const drinkSlot = () => drink(slotPotion);
+  const drinkRef = useRef(drinkSlot);
+  const leaveBox = useWebFocusTrap(leaveOpen);
+  const defeatBox = useWebFocusTrap(game.defeated !== null);
   const joystick = useRef<Joystick | null>(null);
   const taps = useRef(new Map<number, { x: number; y: number }>());
   const bottomClear = BARS_CLEAR + insets.bottom;
@@ -288,29 +345,27 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
     slotsRef.current = slots;
     ultimateRef.current = myUltimate;
     editingRef.current = editingHud;
+    shortcutRef.current = onShortcut;
+    playFreeRef.current = playFree;
+    drinkRef.current = drinkSlot;
   });
   const camNow = useCallback(() => camFor(stageRef.current, frames.get(), stageRef.current.bottomClear), [frames]);
 
   useEffect(() => {
     if (Platform.OS !== "web" || typeof window === "undefined") return;
     const held = new Set<string>();
-    const heldSkills = new Set<string>();
-    const KEYS: Record<string, [number, number]> = {
-      ArrowLeft: [-1, 0],
-      ArrowRight: [1, 0],
-      ArrowUp: [0, -1],
-      ArrowDown: [0, 1],
-      a: [-1, 0],
-      d: [1, 0],
-      w: [0, -1],
-      s: [0, 1],
+    const heldSkills = new Map<string, string>();
+    const keyOf = (event: KeyboardEvent) => keyName(event.key);
+    const slotIdOf = (key: string) => {
+      if (key === currentBindings().ultimate) return ULTIMATE_KEY;
+      return SKILL_KEYS[skillSlotOf(key)] ?? null;
     };
-    const keyOf = (event: KeyboardEvent) => (event.key.length === 1 ? event.key.toLowerCase() : event.key);
+    const skillIn = (slotId: string) => (slotId === ULTIMATE_KEY ? ultimateRef.current : slotsRef.current[SKILL_KEYS.indexOf(slotId)]);
     const apply = () => {
       let x = 0;
       let z = 0;
       for (const key of held) {
-        const dir = KEYS[key];
+        const dir = moveOf(key);
         if (dir) {
           x += dir[0];
           z += dir[1];
@@ -318,54 +373,63 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
       }
       const length = Math.hypot(x, z);
       setStick(length > 0 ? { x: x / length, z: z / length } : null);
-      setAttack(held.has(" "));
+      setAttack(held.has(currentBindings().attack));
     };
-    const typing = (event: KeyboardEvent) => event.target instanceof HTMLElement && (event.target.isContentEditable || ["INPUT", "TEXTAREA"].includes(event.target.tagName));
     const down = (event: KeyboardEvent) => {
       const key = keyOf(event);
       // Typing in chat isn't playing: the letters and spaces go to the text box, and the fighter stops (Greptile on #764).
-      if (typing(event) || editingRef.current) {
+      if (typingIn(event.target) || editingRef.current || keyCapturing()) {
         if (held.size > 0) {
           held.clear();
           apply();
         }
         return;
       }
-      if (opensOwnCard(key, event)) {
-        if (!event.repeat) setFighterOpen((open) => toggledOwnCard(open, frames.get()?.me.id ?? null));
+      if (swallowsHeldPress(key, event.repeat, playFreeRef.current())) {
+        event.preventDefault();
+        event.stopPropagation();
         return;
       }
-      if (key === ULTIMATE_KEY && unmodified(event)) {
-        if (event.repeat) return;
-        heldSkills.add(key);
-        setSkillHeld(key);
-        if (ultimateRef.current) pressSkill(ultimateRef.current);
+      const shortcut = shortcutOf(event, "plains");
+      if (shortcut) {
+        if (event.repeat || event.defaultPrevented || !shortcutRef.current(shortcut)) return;
+        event.preventDefault();
+        event.stopPropagation();
+        clear();
         return;
       }
-      if (SKILL_KEYS.includes(key)) {
+      if (!playFreeRef.current()) return;
+      if (unmodified(event) && key === currentBindings().potion) {
+        event.preventDefault();
+        event.stopPropagation();
+        if (drinksPotion(event)) drinkRef.current();
+        return;
+      }
+      const slotId = unmodified(event) ? slotIdOf(key) : null;
+      if (slotId !== null) {
+        event.preventDefault();
+        event.stopPropagation();
         if (event.repeat) return;
-        heldSkills.add(key);
-        setSkillHeld(key);
-        const skill = slotsRef.current[SKILL_KEYS.indexOf(key)];
+        heldSkills.set(key, slotId);
+        setSkillHeld(slotId);
+        const skill = skillIn(slotId);
         if (skill) pressSkill(skill);
         return;
       }
-      if (!(key in KEYS) && key !== " ") return;
+      if (!steersOrAttacks(event)) return;
       event.preventDefault();
+      event.stopPropagation();
       held.add(key);
       apply();
     };
     const up = (event: KeyboardEvent) => {
       const key = keyOf(event);
-      if (key === ULTIMATE_KEY && heldSkills.has(key)) {
+      const slotId = heldSkills.get(key);
+      if (slotId !== undefined) {
+        event.preventDefault();
         heldSkills.delete(key);
-        setSkillHeld((was) => (was === key ? null : was));
-        if (ultimateRef.current) releaseSkill(ultimateRef.current, editingRef.current);
-      }
-      if (SKILL_KEYS.includes(key)) {
-        heldSkills.delete(key);
-        setSkillHeld((was) => (was === key ? null : was));
-        const skill = slotsRef.current[SKILL_KEYS.indexOf(key)];
+        setSkillHeld((was) => (was === slotId ? null : was));
+        const skill = skillIn(slotId);
         if (skill) releaseSkill(skill, editingRef.current);
       }
       if (held.has(key)) event.preventDefault();
@@ -377,18 +441,18 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
     const clear = () => {
       held.clear();
       apply();
-      for (const key of heldSkills) {
-        const skill = key === ULTIMATE_KEY ? ultimateRef.current : slotsRef.current[SKILL_KEYS.indexOf(key)];
+      for (const slotId of heldSkills.values()) {
+        const skill = skillIn(slotId);
         if (skill) releaseSkill(skill, true);
       }
       heldSkills.clear();
       setSkillHeld(null);
     };
-    window.addEventListener("keydown", down);
+    window.addEventListener("keydown", down, true);
     window.addEventListener("keyup", up);
     window.addEventListener("blur", clear);
     return () => {
-      window.removeEventListener("keydown", down);
+      window.removeEventListener("keydown", down, true);
       window.removeEventListener("keyup", up);
       window.removeEventListener("blur", clear);
     };
@@ -703,7 +767,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
       <PanelInsets value={insets}>
       <GestureDetector gesture={stage} touchAction="none">
         <View style={styles.fill} accessibilityLabel={`${PLAINS[map].title}. Drag in the bottom left to walk, tap to walk somewhere.`}>
-          <FieldStage frames={frames} size={size} bottomClear={bottomClear} bagX={size.width - bagRight - BAG_CENTRE} map={map} look={look} mark={signMark} buttons={buttonRow} covered={mapOpen || bagOpen || menu !== null || questsOpen !== null} calm={stillFlash} />
+          <FieldStage frames={frames} size={size} bottomClear={bottomClear} bagX={size.width - bagRight - BAG_CENTRE} map={map} look={look} mark={signMark} buttons={buttonRow} covered={mapOpen || bagOpen || keysOpen || menu !== null || questsOpen !== null} calm={stillFlash} />
           <FieldTalk frames={frames} size={size} bottomClear={bottomClear} talkers={talkers} talkNow={talkNow} calm={stillFlash} />
           <StickView shown={stickShown} />
         </View>
@@ -814,7 +878,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
       ) : null}
       {game.defeated ? (
         <View style={styles.scrim} testID="plains-defeated">
-          <View style={styles.card}>
+          <View ref={defeatBox} style={styles.card}>
             <Text style={styles.cardTitle}>You were defeated.</Text>
             <Text style={styles.cardBody}>{`You lost ${game.defeated.lost} EXP.`}</Text>
             <Pressable style={styles.cardButton} accessibilityRole="button" onPress={leave} disabled={leaving}>
@@ -859,6 +923,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
           }}
         />
       ) : null}
+      {keysOpen ? <KeysCard where="plains" onClose={() => setKeysOpen(false)} /> : null}
       {mapOpen ? <WorldMapCard here={map} onClose={() => setMapOpen(false)} teleport={teleport} counts={placeCounts} /> : null}
       {bagOpen ? <FieldsCardNow frames={frames} unsaved={game.loot} onClose={() => setBagOpen(false)} joined={joined} onEquipped={game.regear} /> : null}
       {menu ? (
@@ -907,7 +972,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
       {leaveOpen ? (
         <View style={styles.scrim} testID="plains-leave-dialog">
           <Pressable style={StyleSheet.absoluteFill} accessibilityRole="button" accessibilityLabel="Stay" onPress={stay} />
-          <View style={styles.card}>
+          <View ref={leaveBox} style={styles.card}>
             <Text style={styles.cardTitle}>{`Leave ${PLAINS[map].title}?`}</Text>
             <Text style={styles.cardBody}>Your EXP, kills and spoils are saved.</Text>
             <Pressable style={styles.cardButton} accessibilityRole="button" onPress={() => leaveBy(() => onLeave(stayed), true)} disabled={leaving} testID="plains-leave-garden">
@@ -1054,6 +1119,7 @@ type SkillRingProps = {
 };
 
 const SkillRing = ({ spotKey, skill, frames, gesture, box, held, off, still, onAccessibilityTap }: SkillRingProps) => {
+  const bindings = useKeyBindings();
   const state = useFrame(
     frames,
     (view) => ({ cooling: skill !== null && view !== null && skillLevel(view, skill) >= 1 && cooldownLeft(view.skills.readyAt[skill], view.now) > 0, rejoins: view?.skills.rejoins ?? 0 }),
@@ -1081,7 +1147,7 @@ const SkillRing = ({ spotKey, skill, frames, gesture, box, held, off, still, onA
               </ReadyIcon>
             ) : null}
             {skill ? <ReadyBorder flash={flash} still={still} /> : null}
-            {Platform.OS === "web" ? <Text style={[styles.skillKey, skill ? styles.skillKeyCorner : null]}>{spotKey.toUpperCase()}</Text> : null}
+            {Platform.OS === "web" ? <Text style={[styles.skillKey, skill ? styles.skillKeyCorner : null]}>{keyLabel(bindings[SKILL_ACTIONS[SKILL_KEYS.indexOf(spotKey)]])}</Text> : null}
           </View>
         </View>
       </View>

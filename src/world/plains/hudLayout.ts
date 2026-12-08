@@ -15,6 +15,8 @@ export const SKILL_RING_SIZE = 50;
 export const SKILL_BOX_SIZE = SKILL_RING_SIZE + 4;
 export const SKILL_ICON_SIZE = 22;
 export const SKILL_EDGE = 6;
+export const ULTIMATE_KEY = "t";
+
 export const SKILL_RINGS = [
   { key: "q", right: 100, bottom: 40 },
   { key: "e", right: 88, bottom: 94 },
