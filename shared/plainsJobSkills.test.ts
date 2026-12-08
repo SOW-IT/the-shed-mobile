@@ -190,8 +190,8 @@ describe("class basic attacks", () => {
     expect(swingMs("archer")).toBe(1500);
     expect(hitAtMs("archer")).toBe(650);
     expect(swingMs("warrior")).toBe(1100);
-    expect(swingMs("rogue")).toBe(550);
-    expect(hitAtMs("rogue")).toBe(241);
+    expect(swingMs("rogue")).toBe(596);
+    expect(hitAtMs("rogue")).toBe(261);
     expect(JOB_BASICS.mage.name).toBe("Arcane Claw");
   });
 
@@ -833,7 +833,7 @@ describe("class damage and reach", () => {
   test("damage a second counts basic swings left between skills, every hit of a skill, full charges and crits", () => {
     const warriorBasic = (1.5 * (1 - 1.7 / 14.2 - 0.4 / 11.7)) / 1.1;
     expect(sustainedDps("warrior", 1)).toBeCloseTo(warriorBasic + 2.2 / 14.2 + 1.5 / 11.7, 9);
-    const rogueBasic = (1 * (1 - 0.75 / 10.75 - 0.4 / 11.7) * 1.3) / 0.715;
+    const rogueBasic = (1 * (1 - 0.75 / 10.75 - 0.4 / 11.7) * 1.2) / 0.715;
     expect(sustainedDps("rogue", 1)).toBeCloseTo((rogueBasic + (2 * 0.9) / 10.75 + 0.8 / 11.7) * 1.075, 9);
     const archerBasic = (1.15 * (1 - 0.65 / 7.8 - 0.5 / 10.4 - 1.8 / 19.7)) / 1.5;
     expect(sustainedDps("archer", 1)).toBeCloseTo(archerBasic + (2 * 1.3) / 7.8 + 0.9 / 10.4 + (6 * 0.4) / 19.7, 9);

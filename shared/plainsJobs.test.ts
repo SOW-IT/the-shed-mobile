@@ -236,11 +236,11 @@ describe("rogue crits", () => {
 describe("rogue swing speed and walk speed", () => {
   test("scales swing duration, landing time and walk speed for rogue only", () => {
     expect(swingSpeedOf(undefined)).toBe(1);
-    expect(swingSpeedOf("rogue")).toBe(1.3);
+    expect(swingSpeedOf("rogue")).toBe(1.2);
     expect(swingMs(undefined)).toBe(SWING_MS);
     expect(hitAtMs(undefined)).toBe(HIT_AT_MS);
-    expect(swingMs("rogue")).toBe(550);
-    expect(hitAtMs("rogue")).toBe(241);
+    expect(swingMs("rogue")).toBe(596);
+    expect(hitAtMs("rogue")).toBe(261);
     expect(walkMultiplier(undefined)).toBe(1);
     expect(walkMultiplier("rogue")).toBe(1.15);
     expect(walkSpeed("rogue")).toBeCloseTo(WALK_SPEED * 1.15);
@@ -270,11 +270,17 @@ describe("rogue swing speed and walk speed", () => {
     swingField.respawns = [];
     steer(swingField, "p", { attack: true });
     steer(swingField, "r", { attack: true });
-    const hits = ofKind(advance(swingField, start + 4000), "hit");
+    const swingsStarted = { p: new Set<number>(), r: new Set<number>() };
+    const hits = [];
+    for (let at = start + 50; at <= start + 4000; at += 50) {
+      hits.push(...ofKind(advance(swingField, at), "hit"));
+      if (p2.swingAt !== null) swingsStarted.p.add(p2.swingAt);
+      if (r2.swingAt !== null) swingsStarted.r.add(r2.swingAt);
+    }
     const rogueTimes = hits.filter((h) => h.by === "r").map((h) => h.at - start);
     const plainTimes = hits.filter((h) => h.by === "p").map((h) => h.at - start);
     expect(rogueTimes[0]).toBeLessThan(plainTimes[0]);
-    expect(rogueTimes.length).toBeGreaterThan(plainTimes.length);
+    expect(swingsStarted.r.size).toBeGreaterThan(swingsStarted.p.size);
   });
 });
 
@@ -371,7 +377,7 @@ describe("the Class tab's Moves card copy", () => {
   test("each class's basic attack reads its rank-1 numbers from the tables", () => {
     expect(basicNumbers("mage")).toBe("116% damage, 4.5 units away, every 1.2 s");
     expect(basicNumbers("archer")).toBe("115% damage, 5.5 units away, every 1.5 s");
-    expect(basicNumbers("rogue")).toBe("100% damage, 15% critical hits for 150%, every 0.55 s");
+    expect(basicNumbers("rogue")).toBe("100% damage, 15% critical hits for 150%, every 0.596 s");
     expect(basicNumbers("warrior")).toBe("150% damage, 2 units, every 1.1 s");
   });
 

@@ -26,7 +26,7 @@ export const canChooseClassVersion = (version: string | undefined): boolean =>
 export const JOBS = {
   mage: { name: "Mage", npc: "npc:sijin", weapon: "staff", hpMultiplier: 0.8, critChance: 0, critMultiplier: 1, swingSpeed: 1, walkMultiplier: 1 },
   archer: { name: "Archer", npc: "npc:josh", weapon: "bow", hpMultiplier: 0.85, critChance: 0, critMultiplier: 1, swingSpeed: 1, walkMultiplier: 1 },
-  rogue: { name: "Rogue", npc: "npc:wilfred", weapon: "dagger", hpMultiplier: 0.85, critChance: 0.15, critMultiplier: 1.5, swingSpeed: 1.3, walkMultiplier: 1.15 },
+  rogue: { name: "Rogue", npc: "npc:wilfred", weapon: "dagger", hpMultiplier: 0.85, critChance: 0.15, critMultiplier: 1.5, swingSpeed: 1.2, walkMultiplier: 1.15 },
   warrior: { name: "Warrior", npc: "npc:joshq", weapon: "greatsword", hpMultiplier: 1.25, critChance: 0, critMultiplier: 1, swingSpeed: 1, walkMultiplier: 1 },
 } as const satisfies Record<string, JobSpec>;
 
