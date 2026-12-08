@@ -734,6 +734,7 @@ export const chooseClass = mutation({
         exp: after.exp,
         gear,
         classQuest,
+        ...(row.combat?.ult === undefined ? {} : { combat: withoutMeter(row.combat) }),
         ...hpPatch,
         savedAt: now,
       });
@@ -746,6 +747,7 @@ export const chooseClass = mutation({
       jobSkills: [],
       jobUpgrades: undefined,
       jobSince: now,
+      ...(row.combat?.ult === undefined ? {} : { combat: withoutMeter(row.combat) }),
       ...hpPatch,
       savedAt: now,
     });

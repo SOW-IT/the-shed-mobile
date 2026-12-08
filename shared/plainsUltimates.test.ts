@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { addFighter, advance, askCast, basicDps, castKnockback, knockFor, HIT_KNOCKBACK, isCrit, galeLength, lockOn, meterSize, newField, newFighter, setJob, steer, swingMs, ultimatePace, ultimateReady, walkStep, wallTaken, type Field, type FieldEvent, type Monster } from "./plains";
+import { addFighter, advance, matesIn, setParty, askCast, basicDps, castKnockback, knockFor, HIT_KNOCKBACK, isCrit, galeLength, lockOn, meterSize, newField, newFighter, setJob, steer, swingMs, ultimatePace, ultimateReady, walkStep, wallTaken, type Field, type FieldEvent, type Monster } from "./plains";
 import { castLevelOf, castName, isCastSkill, isChargeSkill, JOB_BASICS, type Job } from "./plainsJobs";
 import { combatOf, withoutMeter } from "./plainsCombat";
 import { BEAM, BEAM_TICKS, beamShare, DAMAGE_CUT_CAP, damageCut, GALE, galeShare, keptMeter, meterAfter, METER_FILL_SECONDS, RAGE, ULTIMATE_OF, ultimateOf, ULTIMATES, VEIL } from "./plainsUltimates";
@@ -72,6 +72,10 @@ describe("the Ultimate meter", () => {
   test("a party member's hits fill only their own meter", () => {
     const field = classed("warrior");
     addFighter(field, newFighter("mate", { level: 15, exp: 0 }, { x: 1, z: 0 }, T0, undefined, {}, [], "warrior", []));
+    const party = { id: "p1", leader: "me", members: ["me", "mate"] };
+    setParty(field, "me", party);
+    setParty(field, "mate", party);
+    expect(matesIn(field, "me")).toEqual(["mate"]);
     monsters(field, [{ x: 1, z: 1 }]);
     steer(field, "mate", { attack: true });
     run(field, 1200);
