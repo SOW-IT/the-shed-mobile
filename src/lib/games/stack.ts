@@ -85,7 +85,8 @@ export const drop = (state: StackState): StackState => {
   const y = level * STACK.baleHeight;
   const offset = moving.x - top.x;
 
-  if (Math.abs(offset) <= STACK.perfect) {
+  // A narrow stack's perfect window shrinks with it, so a bale wholly beside the top can't snap on.
+  if (Math.abs(offset) <= Math.min(STACK.perfect, top.w - STACK.narrowest)) {
     const streak = state.streak + 1;
     const grew = streak % STACK.regrow.every === 0 && top.w < STACK.startWidth;
     const w = grew ? Math.min(STACK.startWidth, top.w + STACK.regrow.by) : top.w;

@@ -38,8 +38,8 @@ const BaleView = ({ bale, top, testID }: { bale: Bale; top: number; testID?: str
 const Scene = ({ state }: { state: StackState }) => {
   const reach = useBoardReach();
   const ground = screenY(state, 0);
-  // Only the bales on the board are drawn: the stack can be hundreds high.
-  const lowest = Math.max(0, Math.floor((state.camera - STACK.ground) / H) - 1);
+  // Only the bales on the board, or under its bottom inset, are drawn: the stack can be hundreds high.
+  const lowest = Math.max(0, Math.floor((state.camera - STACK.ground - reach.bottom) / H) - 1);
   const highest = Math.min(state.bales.length - 1, Math.ceil((state.camera - STACK.ground + state.height) / H) + 1);
   const shown = state.bales.slice(lowest, highest + 1);
   const topIndex = state.bales.length - 1;
@@ -162,7 +162,7 @@ export const StackGame = ({
       statusBar="dark"
       session={session}
       score={run?.score ?? 0}
-      world={board}
+      world={run ? { width: run.width, height: run.height } : board}
       onBoard={setBoard}
       stageHandlers={responder.panHandlers}
       startHint={startHintFor("Tap", "press space")}

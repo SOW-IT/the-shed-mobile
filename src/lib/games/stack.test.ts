@@ -171,6 +171,16 @@ describe("dropping", () => {
     const s = { ...newStack(W, H), bales: [{ x: 100, w: 100 }] };
     expect(drop(at(s, 100 - STACK.startWidth + 1)).missedAt).toBe(0);
   });
+
+  test("on a stack narrower than the perfect window, a bale wholly beside it misses rather than snapping on", () => {
+    const s = { ...newStack(W, H), bales: [{ x: 100, w: 3 }] };
+    const beside = drop({ ...at(s, 104), moving: { x: 104, w: 3, dir: 1 } });
+    expect(beside.missedAt).toBe(0);
+    expect(beside.score).toBe(0);
+    const square = drop({ ...at(s, 101), moving: { x: 101, w: 3, dir: 1 } });
+    expect(square.missedAt).toBeNull();
+    expect(square.score).toBe(STACK.points.perfect);
+  });
 });
 
 describe("the view", () => {
