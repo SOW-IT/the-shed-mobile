@@ -1050,7 +1050,7 @@ Data layer only (shared rules, Convex and the map room); no NPC dialog, class qu
 - **Class stats in the shared sim (`shared/plains.ts`, `predict.ts`, `usePlainsRoom.ts`, `PlainsView.tsx`):**
   - `maxHp(level, job?)` multiplies the base HP by 1.25 (warrior), 0.8 (mage), 0.85 (archer and rogue) or 1 (beginner), rounded to a whole number, and is used everywhere HP is computed (sim, Convex joining, saves, `hpToKeep`, fountain `hpNow`/`restAt`, and client bars).
   - Rogue gets a 15% chance of a x1.5 critical hit on basic swings and skill hits, decided by a deterministic hash (`isCrit`, using `crit:<prefix>:<fighter>:<monster>:<hp>`) so phone and room agree, emitting an optional `crit: true` flag on the `hit` event.
-  - Rogue swings 30% faster (`swingMs` and `hitAtMs` scale `SWING_MS` and `HIT_AT_MS` by 1/1.3, rounded to ms) and walks 15% faster (`walkSpeed`, `walkStep`, `moveOwn`).
+  - Rogue swings 20% faster (`swingMs` and `hitAtMs` scale `JOB_BASICS.rogue` by 1/1.2, rounded to ms; 1/1.3 before 8 Dec 2026) and walks 15% faster (`walkSpeed`, `walkStep`, `moveOwn`).
 - **Skill points (`shared/plainsSkills.ts`, `shared/plainsJobs.ts`, `SkillsCard.tsx`):** beginner skill points come only from levels 1 to 10 (`beginnerPoints(level) = min(10, max(1, floor(level)))`, replacing `skillPoints`). Class skill points are separate (`jobPoints(level) = level >= 10 ? 3 + (level - 10) : 0`) and never spendable on beginner skills; staying a beginner banks them (taking a class at Lv. 18 gives 11 points at once). Class skill ranks are stored separately in `plainsProfiles.jobSkills`, validated by `learnedJobSkillsOf` so only skills belonging to the profile's class survive. `SkillsCard` reads "N points saved for jobs" from `jobPointsLeft`.
 - **Profile storage (additive schema):** `plainsProfiles` gains optional `job`, `jobSkills` and `jobSince`, returned by `plains.mine`, `plains.fighterCard`, `joinFor`/`admitFor` (`Joined`), stored on the room fighter and carried in `SentFighter` (via `Profile` and `withProfiles`) so other players see your class.
 - **Job assignment and reset (`convex/plains.ts`, `shared/plainsRoom.ts`):** internal mutation `plains.setJobFor({ email, job })` requires Lv. 10+ and no existing job, sets `job`, `jobSince` and empty `jobSkills`. Public mutation `plains.resetJob` requires standing at Wilfred (`atWilfred`), having a job and 200 SOW coins (`JOB_RESET_COINS`), keeps level and EXP, clears `job`, `jobSkills` and `jobSince`, unequips any class-restricted gear back to the Bag (falling back to the Starter sword / empty armour slots per `equippedFor`), clamps saved HP to the beginner cap and writes a `coinLedger` row with kind `"job-reset"`. A live map room picks up job changes on `{ t: "skills" }` (`relearn` -> `setJob`), updating stats and gear and clamping HP to the new cap.
@@ -1095,7 +1095,7 @@ Basic attacks (replace the sword swing; damage is the weapon roll, crit for Rogu
 | --- | --- | --- | --- | --- | --- | --- |
 | Mage | Arcane Claw | 1200 ms (800, then 1050, then 1400 in the second 7 Dec round) | 450 ms | 4.5 | 116% (85%, then 100%, then 135%) | locked monster if in reach, else the closest in reach, any direction |
 | Archer | Arrow | 1500 ms (1000, then 1300, then 1700 in the second 7 Dec round) | 650 ms | 5.5 | 115% (90%, then 100%, then 130%) | as Arcane Claw |
-| Rogue | Stab | 715 / 1.3 = 550 ms | 241 ms | 1.5 | 100%, 15% crits for 150% | as the sword swing |
+| Rogue | Stab | 720 / 1.2 = 600 ms (715 / 1.3 = 550 before 8 Dec 2026) | 261 ms (241) | 1.5 | 100%, 15% crits for 150% | as the sword swing |
 | Warrior | Greatsword arc | 1100 ms | 500 ms | 2 | 150% | every monster in a wide arc in front |
 
 Class skills (rank 1 to rank 10; "x2" is two hits; cooldowns are the table's times 1.3, rounded to 0.1 s, since 7 Dec 2026, with the old ones in brackets):
@@ -1714,6 +1714,24 @@ Daniel, 8 Dec 2026: monkeys "stop a few steps away" to throw and should keep wal
 - **Move animations** (`src/world/plains/monsterPose.ts`, designed by agy in two rounds against web clips). Every special move now has a pose that pivots at the feet and pauses the walking bob while it runs: the monkey leans back about 36 degrees and crouches through the wind-up, whips forward to about +34 degrees at the release, holds for 55 ms and eases back over the next 165 ms, and its coconut leaves from the raised hand at the held coconut's size (`COCONUT_SIZE` 0.38) with a short streak and a few specks; the snake coils back with a shiver and strikes low; the bull lowers its horns and paws twice, then rocks through the charge; the hawk pulls up, then tucks into the dive with its wings still; the Giant Snail crouches, heaves up and slams down. The pose values ride on the per-frame monster motion (`monsterPlace`), so a move animates without re-rendering the monster. A throwing monkey faces where it throws until the follow-through ends.
 - **Older apps** keep the old edge trees for their own walking prediction; the room's position wins through the usual correction near an old or new trunk, as when the trees first moved (Q91).
 - **Tests**: every map's trunks keep `TREE_EDGE_CLEAR` from every edge (`plainsFence.test.ts`); a monster chasing someone on the far side of every tree in every map, from eight directions, reaches them within 8 s (`plainsForest.test.ts`, which fails at the first tree without the steering); a monkey keeps walking through its throw and its coconut leaves from the release spot; each move's next start is `gapAfter` its landing.
+
+## Rogue swings slower: swing speed 1.3 to 1.2 (8 Dec 2026, `feat/plains-rogue-swing-speed`)
+
+Daniel chose this because the Rogue's damage a second (`sustainedDps`) sat far ahead of the Mage's and the Archer's (2.005 to about 1.18 at rank 1, with the crits above).
+
+- **Swing speed** (`JOBS.rogue.swingSpeed`, 1.2, was 1.3): the stab cycle is 720 / 1.2 = 600 ms, landing at 313 / 1.2 = 261 ms (was 550 and 241). `JOB_BASICS.rogue.ms` went from 715 to 720 so the cycle is a whole number of room steps (`STEP_MS`, 50): the room only starts a swing on a step, so 715 / 1.2 = 596 ms would have run every 600 ms in the room while the phone's prediction chained every 596, drifting 4 ms a held swing, and the cards would have said 0.596 s. Every class's swing is now a whole number of steps (a test holds it). Nothing else changed: crits, walk speed, skills and the other classes are as they were.
+- **Damage a second** (`sustainedDps`):
+
+| Rank | Rogue before | Rogue | Warrior | Archer | Mage |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 2.005 | 1.859 | 1.473 | 1.177 | 1.177 |
+| 5 | 2.082 | 1.939 | 1.558 | 1.278 | 1.265 |
+| 10 | 2.221 | 2.083 | 1.704 | 1.460 | 1.423 |
+
+  Rogue > Warrior > Archer and Mage by 15% still holds (the Rogue over the Warrior is closest at rank 1: 1.859 / 1.473 = 1.26). The Warrior, Archer and Mage columns are after every class's crits above; the Rogue's 15% crits are unchanged..
+- **Copy**: the Moves card reads "100% damage, 15% critical hits for 150%, every 0.6 s" (`basicNumbers`), and the Skills card's speed stat "0.6s" (was "0.55 s" and "0.55s"). The class description says the Rogue "Stabs 33% faster than a sword swings" (800 / 600; it said 45%, 800 / 550).
+- **Older apps**: the room decides when a swing lands and sends every hit, so older phones' Rogues deal damage at the new pace. Their own predicted swing and Moves card keep 550 ms until they update. No wire change.
+- **Tests**: `shared/plainsJobs.test.ts` and `shared/plainsJobSkills.test.ts` pin 1.2, 600 ms and 261 ms and the Moves card copy; `src/world/plains/skillStats.test.ts` the speed stat; `src/world/plains/classPoses.test.ts` keys the stab on the new timings. The sim test that a Rogue swings faster than a beginner now counts swings started over 4 s (7 to 5) instead of hits, since the shared slime's knockback left hits at 3 each. No verify check pins the Rogue's numbers.
 
 ## Next agent: start here
 
