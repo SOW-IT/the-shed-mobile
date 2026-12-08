@@ -38,7 +38,7 @@ import {
   removeFighter,
   RUINS,
   shutGateAt,
-  SPOILS,
+  spoilPrice,
   STEP_MS,
   TAKEOFF_MS,
   TREE_TRUNK,
@@ -747,9 +747,9 @@ describe("Highlands quests and spoils", () => {
       for (const id of ids) expect(new Set(questTargets(id).map(([kind]) => kind))).toEqual(new Set(PLAINS[map].monsters));
     }
     expect(HIGHLANDS.map((map) => questsOn(map).map((id) => QUESTS[id].coins))).toEqual([
-      [16, 17, 20],
-      [17, 20, 22],
-      [20, 22, 23],
+      [8, 9, 11],
+      [9, 11, 12],
+      [11, 12, 13],
     ]);
     expect(questExp("oh-deer")).toBeGreaterThan(questExp("monkey-business"));
     expect(questExp("boar-hunt")).toBeGreaterThan(questExp("oh-deer"));
@@ -769,7 +769,7 @@ describe("Highlands quests and spoils", () => {
     for (const kind of KINDS) {
       const id = MONSTERS[kind].spoil.id;
       expect(isSpoilId(id)).toBe(true);
-      expect(SPOILS[id].price).toBe(2);
+      expect(spoilPrice(id)).toBe(2);
       expect(MONSTERS[kind].spoil.chance).toBe(0.025);
     }
     const saved = { level: 24, exp: 0, credit: 30, creditAt: START, batch: 0 };
