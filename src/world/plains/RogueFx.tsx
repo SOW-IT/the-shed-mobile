@@ -54,7 +54,7 @@ export const BladeStormFx = ({ cam, at, size, lasts, age }: Zone) => {
   const spin = age * 0.024;
   return (
     <View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: fade }]} testID="plains-zone-bladestorm">
-      <GroundRing cam={cam} at={at} radius={Math.max(0.05, size * open)} fill={colours.bladeGlow} edge={colours.bladeArc} opacity={0.28 + 0.52 * pulse} width={1.6 + 1.8 * pulse} />
+      <GroundRing cam={cam} at={at} radius={Math.max(0.05, size * open)} fill={colours.bladeGlow} edge={colours.bladeShadow} opacity={0.5 + 0.4 * pulse} width={2.2 + 1.8 * pulse} />
       <GroundRing cam={cam} at={at} radius={Math.max(0.05, size * 0.56 * open)} fill="transparent" edge={colours.bladeGlow} opacity={0.3 + 0.4 * pulse} width={1.4} />
       {BLADE_HITS_MS.map((hitMs) => {
         if (age < hitMs || age - hitMs >= 180) return null;
@@ -89,6 +89,7 @@ export const BladeStormFx = ({ cam, at, size, lasts, age }: Zone) => {
           const trailFade = 0.2 + 0.8 * t1;
           return (
             <View key={`${arc.offset}-${step}`}>
+              <Streak a={p0} b={p1} thick={Math.max(4, (arc.outer ? 0.26 : 0.2) * cam.k * taper)} colour={colours.bladeShadow} opacity={0.7 * trailFade} />
               <Streak a={p0} b={p1} thick={Math.max(2.5, (arc.outer ? 0.2 : 0.15) * cam.k * taper)} colour={colours.bladeGlow} opacity={0.55 * trailFade * (0.72 + 0.28 * pulse)} />
               <Streak a={p0} b={p1} thick={Math.max(1.5, 0.08 * cam.k * taper)} colour={colours.bladeArc} opacity={0.88 * trailFade * (0.75 + 0.25 * pulse)} />
               {step >= ARC_SEGMENTS - 2 ? <Streak a={p0} b={p1} thick={Math.max(1.2, 0.038 * cam.k)} colour={colours.knife} opacity={0.95 * (0.75 + 0.25 * pulse)} /> : null}
@@ -106,6 +107,7 @@ export const BladeStormFx = ({ cam, at, size, lasts, age }: Zone) => {
         const shimmer = 0.55 + 0.45 * Math.sin(age / 32 + g.phase);
         return (
           <View key={g.angle}>
+            <Streak a={tail} b={tip} thick={Math.max(3.5, 0.14 * cam.k)} colour={colours.bladeShadow} opacity={0.6 * shimmer} />
             <Streak a={tail} b={tip} thick={Math.max(2.5, 0.11 * cam.k)} colour={colours.bladeGlow} opacity={0.5 * shimmer} />
             <Streak a={tail} b={tip} thick={Math.max(1.5, 0.045 * cam.k)} colour={colours.knife} opacity={(g.bright ? 0.92 : 0.75) * shimmer} />
             <Disc at={tip} size={0.13 * cam.k * (0.75 + 0.35 * pulse)} colour={colours.knife} opacity={(0.65 + 0.35 * pulse) * shimmer} />
@@ -217,8 +219,8 @@ export const SmokeBombFx = ({ cam, at, size, lasts, age }: Zone) => {
   const grow = 0.32 + 0.68 * burst + 0.16 * drift;
   return (
     <View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: fade }]} testID="plains-zone-smokebomb">
-      <Disc at={foot} size={2 * size * cam.k * (0.45 + 0.55 * burst + 0.08 * drift)} colour={colours.smokeShade} opacity={0.72} squash={TILT} />
-      <Disc at={foot} size={1.25 * size * cam.k * (0.45 + 0.55 * burst)} colour={colours.smokeShade} opacity={0.55} squash={TILT} />
+      <Disc at={foot} size={2 * size * cam.k * (0.45 + 0.55 * burst + 0.08 * drift)} colour={colours.smokeShade} opacity={0.4} squash={TILT} />
+      <Disc at={foot} size={1.25 * size * cam.k * (0.45 + 0.55 * burst)} colour={colours.smokeShade} opacity={0.35} squash={TILT} />
       <GroundRing cam={cam} at={at} radius={Math.max(0.05, size * (0.4 + 0.6 * burst))} fill={colours.smokeFill} edge={colours.smokeEdge} opacity={0.35} width={1.4} />
       {pop > 0 ? <GroundRing cam={cam} at={at} radius={Math.max(0.05, size * (0.3 + 0.78 * easeOut2(1 - pop)))} fill="transparent" edge={colours.smokeEdge} opacity={0.75 * pop} width={2.5 * pop} /> : null}
       {SMOKE_PUFFS.map((p) => {
@@ -227,7 +229,7 @@ export const SmokeBombFx = ({ cam, at, size, lasts, age }: Zone) => {
         const spot = cam.project([at.x + Math.sin(swirl) * reach, 0.3 + (p.height - 0.3) * burst + p.rise * drift, at.z + Math.cos(swirl) * reach]);
         const puffSize = p.size * size * cam.k * (0.42 + 0.58 * burst + 0.18 * drift) * (1 + 0.05 * Math.sin(age / p.period + p.phase));
         const colour = p.tone === "shade" ? colours.smokeShade : p.tone === "edge" ? colours.smokeEdge : colours.smokeFill;
-        const opacity = p.tone === "shade" ? 0.72 : p.tone === "edge" ? 0.55 : 0.78;
+        const opacity = p.tone === "shade" ? 0.55 : p.tone === "edge" ? 0.7 : 0.7;
         return <Disc key={`${p.tone}-${p.angle}`} at={spot} size={puffSize} colour={colour} opacity={opacity} />;
       })}
     </View>
