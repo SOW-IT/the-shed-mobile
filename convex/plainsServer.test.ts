@@ -67,6 +67,8 @@ describe("the room's way into Convex", () => {
     expect((await post(t, "/plains/milestone", { ...milestone, killedAt: { "green-snail": ["soon"] } })).status).toBe(400);
     expect((await post(t, "/plains/milestone", { ...milestone, killedAt: "soon" })).status).toBe(400);
     expect((await post(t, "/plains/milestone", { ...milestone, batch: 2, killsBy: { "green-snail": 1 }, killedAt: { "green-snail": [Date.now()] } })).body).toMatchObject({ batch: 2 });
+    expect((await post(t, "/plains/milestone", { ...milestone, batch: 3, combat: { readyAt: { dash: Date.now() + 3000, heavy: "soon" } } })).body).toMatchObject({ batch: 3 });
+    expect((await post(t, "/plains/admit", { userId, map: "plains1" })).body).toMatchObject({ combat: { readyAt: { dash: Date.now() + 3000 } } });
   });
 
   test("The Plains is open on production too: the room lets you in, its shop sells, and you can travel there", async () => {
