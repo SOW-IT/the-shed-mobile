@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { addFighter, advance, askCast, basicDps, castKnockback, HIT_KNOCKBACK, isCrit, galeLength, lockOn, meterSize, newField, newFighter, setJob, steer, swingMs, ultimatePace, ultimateReady, walkStep, wallTaken, type Field, type FieldEvent, type Monster } from "./plains";
+import { addFighter, advance, askCast, basicDps, castKnockback, knockFor, HIT_KNOCKBACK, isCrit, galeLength, lockOn, meterSize, newField, newFighter, setJob, steer, swingMs, ultimatePace, ultimateReady, walkStep, wallTaken, type Field, type FieldEvent, type Monster } from "./plains";
 import { castLevelOf, castName, isCastSkill, isChargeSkill, JOB_BASICS, type Job } from "./plainsJobs";
 import { combatOf, withoutMeter } from "./plainsCombat";
 import { BEAM, BEAM_TICKS, beamShare, DAMAGE_CUT_CAP, damageCut, GALE, galeShare, keptMeter, meterAfter, METER_FILL_SECONDS, RAGE, ULTIMATE_OF, ultimateOf, ULTIMATES, VEIL } from "./plainsUltimates";
@@ -189,8 +189,30 @@ describe("Gale Arrow", () => {
     expect(hits.map((hit) => hit.monster).sort()).toEqual([near.id, far.id, wide.id].sort());
     expect(hits.some((hit) => hit.monster === off.id)).toBe(false);
     expect(near.z).toBeGreaterThan(-2);
+    for (const hit of hits) {
+      const pushed = knockFor(hit.pushedFrom ?? { x: 0, z: -6 }, { x: hit.x, z: hit.z }, 0, 1);
+      expect(pushed.x).toBeCloseTo(0, 1);
+      expect(pushed.z).toBeCloseTo(1, 3);
+    }
     expect(galeLength({ x: 0, z: -6 }, 0)).toBeCloseTo(15.3, 6);
     expect(field.fighters.me.ult).toBe(0);
+  });
+
+  test("hits only what the arrow passes: nothing behind the archer, nothing that walks into its wake", () => {
+    const field = classed("archer", { x: 0, z: -6 });
+    const [behind, wake] = monsters(field, [{ x: 0, z: -6.8 }, { x: 5, z: -2 }]);
+    full(field);
+    askCast(field, "me", "galearrow", "charge", null);
+    run(field, 100);
+    askCast(field, "me", "galearrow", "release", { x: 0, z: 1 }, false, 200, { x: 0, z: 5 });
+    const hitIds: number[] = [];
+    const collect = (events: FieldEvent[]) => hitIds.push(...ofKind(events, "hit").filter((hit) => hit.skill === "galearrow").map((hit) => hit.monster));
+    collect(run(field, GALE.gatherMs + 300));
+    wake.x = 0;
+    wake.z = -2;
+    collect(run(field, 2000));
+    expect(hitIds).not.toContain(behind.id);
+    expect(hitIds).not.toContain(wake.id);
   });
 
   test("letting go off the button keeps the meter", () => {

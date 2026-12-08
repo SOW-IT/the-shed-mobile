@@ -452,7 +452,7 @@ export class PlainsRoom<Conn> {
     const readyAt = laterCooldowns(readySaved, ...queued.map((sent) => runningCooldowns(sent.combat?.readyAt, now)));
     fighter.readyAt = { ...readyAt };
     const ultSaved = combatOf(joined.combat, now).ult ?? 0;
-    const ultQueued = queued.map((sent) => sent.combat?.ult).filter((ult): ult is number => ult !== undefined).at(-1);
+    const ultQueued = queued.map((sent) => sent.combat?.ult ?? (sent.died ? 0 : undefined)).filter((ult): ult is number => ult !== undefined).at(-1);
     if (job) fighter.ult = ultQueued ?? ultSaved;
     fighter.unseen = unseenBy(appVersion);
     const partyable = saysParty || supports(appVersion, "party");

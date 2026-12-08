@@ -867,7 +867,7 @@ export type Fighter = {
   ultimate: UltimateOn | null;
 };
 
-type GaleFlight = Spot & { heading: number; launch: number; length: number; hit: number[] };
+type GaleFlight = Spot & { heading: number; launch: number; length: number; flown: number; hit: number[] };
 export type UltimateOn = { skill: UltimateId; at: number; until: number; next?: number; arrow?: GaleFlight };
 
 const ultimateNow = (f: { ultimate?: Pick<UltimateOn, "skill" | "until"> | null }, skill: UltimateId, now: number) => f.ultimate !== undefined && f.ultimate !== null && f.ultimate.skill === skill && now < f.ultimate.until;
@@ -2290,7 +2290,7 @@ const beginUltimate = (field: Field, f: Fighter, ask: CastAsk, skill: UltimateId
   if (skill === "galearrow") {
     const length = galeLength(from, heading);
     const launch = at + GALE.gatherMs;
-    f.ultimate = { skill, at, until: launch + (length / GALE.speed) * 1000, arrow: { ...from, heading, launch, length, hit: [] } };
+    f.ultimate = { skill, at, until: launch + (length / GALE.speed) * 1000, arrow: { ...from, heading, launch, length, flown: 0, hit: [] } };
     events.push(castEvent(f, cast, from, { to: shotEnd(from, heading, length), size: GALE.width, lasts: GALE.gatherMs }));
     return;
   }
@@ -2334,6 +2334,9 @@ const beamTick = (field: Field, f: Fighter, on: UltimateOn, events: FieldEvent[]
   }
 };
 
+const GALE_SLACK = 0.5;
+const GALE_PUSHED_BACK = 50;
+
 const galeHits = <M extends Targetable>(now: number, arrow: GaleFlight, monsters: readonly M[], from: number, to: number): M[] => {
   const dir = facing(arrow.heading);
   return monsters.filter((m) => {
@@ -2341,7 +2344,7 @@ const galeHits = <M extends Targetable>(now: number, arrow: GaleFlight, monsters
     const dx = m.x - arrow.x;
     const dz = m.z - arrow.z;
     const along = dx * dir.x + dz * dir.z;
-    return along >= from - GALE.width / 2 && along <= to && Math.abs(dx * dir.z - dz * dir.x) <= GALE.width / 2;
+    return along >= Math.max(0, from - GALE_SLACK) && along <= to && Math.abs(dx * dir.z - dz * dir.x) <= GALE.width / 2;
   });
 };
 
@@ -2350,11 +2353,15 @@ const galeTick = (field: Field, f: Fighter, arrow: GaleFlight, events: FieldEven
   const flown = Math.min(arrow.length, ((field.now - arrow.launch) / 1000) * GALE.speed);
   const share = galeShare(JOB_BASICS[f.job].share);
   const struck: Monster[] = [];
-  for (const m of galeHits(field.now, arrow, field.monsters.filter((target) => fightsWith(f, target)), 0, flown)) {
+  const swept = arrow.flown;
+  arrow.flown = flown;
+  for (const m of galeHits(field.now, arrow, field.monsters.filter((target) => fightsWith(f, target)), swept, flown)) {
     arrow.hit.push(m.id);
     const { damage, crit } = weaponHit(f, m, "galearrow", share);
     struck.push(m);
     strike(field, f, m, damage, { ...facing(arrow.heading), speed: GALE.knockback / (KNOCK_MS / 1000), left: GALE.knockback, wait: HIT_STOP_MS }, events, "galearrow", crit, undefined, field.now);
+    const landed = events.findLast((event) => event.kind === "hit" && event.monster === m.id);
+    if (landed?.kind === "hit") landed.pushedFrom = { x: m.x - facing(arrow.heading).x * GALE_PUSHED_BACK, z: m.z - facing(arrow.heading).z * GALE_PUSHED_BACK };
   }
   if (f.lockedOn === null) followHits(field, f, struck);
 };

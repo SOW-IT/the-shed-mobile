@@ -1071,6 +1071,24 @@ describe("the map room", () => {
     expect(saves.at(-1)?.claim.combat).toEqual({ ult: 0 });
   });
 
+  test("a death whose save failed empties the meter on a rejoin before the save lands", async () => {
+    const down = { now: true };
+    const { room, join, step, field } = setup({ down, joined: () => ({ name: "A", look: LOOK, level: 12, exp: 0, batch: 0, spoils: {}, job: "warrior", combat: { ult: 0.8 } }) });
+    await join("a");
+    const me = field().fighters.a;
+    expect(me.ult).toBe(0.8);
+    const snail = field().monsters[0];
+    me.hp = 1;
+    field().monsters = [{ ...snail, x: me.x, z: me.z, chasing: "a", restUntil: 0, bornAt: -Infinity }];
+    for (let i = 0; i < 400 && !me.dead; i++) step(1);
+    expect(me.dead).toBe(true);
+    room.closed("a");
+    await room.settled;
+    expect(room.waitingSaves).toBeGreaterThan(0);
+    await join("a2", "a");
+    expect(field().fighters.a.ult).toBe(0);
+  });
+
   test("a phone that says it knows Ultimates sees them; an older one sees plain hits and no meter", async () => {
     const { room, join, step, field, to } = setup({ joined: (id) => ({ name: `Sweep ${id}`, look: LOOK, level: 12, exp: 0, batch: 0, spoils: {}, job: "warrior" }) });
     room.open("a");

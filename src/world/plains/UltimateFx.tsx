@@ -92,20 +92,26 @@ export const ArcaneBeam = ({ cam, at, heading, age, left, now }: { cam: PlainsCa
   );
 };
 
+const RAIL_FROM = 0.3;
+const CHEVRON_FROM = 0.8;
+const CHEVRON_TIP = 0.55;
+
 export const GaleAim = ({ cam, at, heading, length, now }: { cam: PlainsCamera; at: Spot; heading: number; length: number; now: number }) => {
   const half = GALE.width / 2;
-  const edge = (side: number) => [cam.project([ahead(at, heading, 0.3, side).x, 0.02, ahead(at, heading, 0.3, side).z]), cam.project([ahead(at, heading, length, side).x, 0.02, ahead(at, heading, length, side).z])] as const;
+  const edge = (side: number) => [cam.project([ahead(at, heading, RAIL_FROM, side).x, 0.02, ahead(at, heading, RAIL_FROM, side).z]), cam.project([ahead(at, heading, length, side).x, 0.02, ahead(at, heading, length, side).z])] as const;
   const [la, lb] = edge(-half);
   const [ra, rb] = edge(half);
-  const chevrons = Math.max(1, Math.floor(length / 1.6));
+  const chevronRoom = length - CHEVRON_FROM - CHEVRON_TIP;
+  const chevrons = chevronRoom > 0 ? Math.max(1, Math.floor(length / 1.6)) : 0;
+  const railed = length > RAIL_FROM;
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill} testID="plains-gale-aim">
       {lane(cam, ahead(at, heading, 0.3), heading, Math.max(0, length - 0.3), half, colours.galeLane, "gale-lane")}
-      <Streak a={la} b={lb} thick={Math.max(1.5, 0.05 * cam.k)} colour={colours.galeEdge} opacity={0.8} />
-      <Streak a={ra} b={rb} thick={Math.max(1.5, 0.05 * cam.k)} colour={colours.galeEdge} opacity={0.8} />
+      {railed && <Streak a={la} b={lb} thick={Math.max(1.5, 0.05 * cam.k)} colour={colours.galeEdge} opacity={0.8} />}
+      {railed && <Streak a={ra} b={rb} thick={Math.max(1.5, 0.05 * cam.k)} colour={colours.galeEdge} opacity={0.8} />}
       {Array.from({ length: chevrons }, (_, n) => {
-        const along = 0.8 + (((now / 900) + n / chevrons) % 1) * (length - 1);
-        const tip = cam.project([ahead(at, heading, along + 0.55).x, 0.02, ahead(at, heading, along + 0.55).z]);
+        const along = CHEVRON_FROM + (((now / 900) + n / chevrons) % 1) * chevronRoom;
+        const tip = cam.project([ahead(at, heading, along + CHEVRON_TIP).x, 0.02, ahead(at, heading, along + CHEVRON_TIP).z]);
         const left = cam.project([ahead(at, heading, along, -0.78).x, 0.02, ahead(at, heading, along, -0.78).z]);
         const right = cam.project([ahead(at, heading, along, 0.78).x, 0.02, ahead(at, heading, along, 0.78).z]);
         return (
