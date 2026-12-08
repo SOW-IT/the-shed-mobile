@@ -457,6 +457,30 @@ Double Shot, Roll Shot, Arrow Rain. Rogue: Twin Stab, Dodge, Fan of Knives.
 Warrior: Cleave, Charge, Iron Wall. Once you have a job, Heavy attack, Dash and
 Pierce no longer work.
 
+**Rank**:
+One step of a **Class skill** or an **Upgrade**, from 1 to 10. Rank 10 is the
+top rank.
+_Avoid_: level, skill level (a level is yours or a monster's; beginner skills
+keep "skill level", 1 to 3)
+
+**Upgrade**:
+One of the two stronger skills a **Class skill** opens at **Rank** 10, such as
+Triple Claw or Fireball from Twin Claw. You choose one for good and the other
+stays locked; the one you choose takes the place of the skill it came from in
+its **Skill slot**. Rank 1 of an upgrade does more than rank 10 of the skill
+it came from, in one use and over a fight.
+_Avoid_: evolution, advanced skill, tier 2, second job
+
+**Path**:
+The **Upgrade** you chose from a pair. Only a class reset undoes it.
+_Avoid_: branch, build, spec
+
+**Skill tree**:
+The board in the Skills window: the basic attack on top, your class skills
+under it, and under each of those its two **Upgrades**, shown even while
+locked.
+_Avoid_: skill board, talent tree
+
 **Basic attack**:
 What the attack button does: the sword swing for beginners, or your job's own
 attack: Arcane Claw (Mage), an arrow (Archer), a quick forward stab (Rogue) or
