@@ -4,7 +4,7 @@ import { CLASS_MIN_APP_VERSION, JOB_BASICS } from "./plainsJobs";
 import { DRINK_GAP_MS } from "./plainsPotions";
 import { randomLook } from "./world";
 import { mergeDelta, NO_KEYS, PROFILE_KEYS, type KnownFields } from "./plainsDelta";
-import { BROADCAST_EVERY, filterStateFor, isWhole, type WholeServerMessage, KEEP_LOST_MS, STALE_PRESS_MS, MAX_COPY, parseRoomPath, PlainsRoom, ROOM_CAP, roomPath, SAVE_TRIES, SILENT_MS, SKILLS_GAP_MS, type Claimed, type Joined, type ServerMessage } from "./plainsRoom";
+import { BROADCAST_EVERY, filterStateFor, isWhole, type WholeServerMessage, KEEP_LOST_MS, STALE_PRESS_MS, MAX_COPY, parseRoomPath, PlainsRoom, ROOM_CAP, roomPath, SAVE_TRIES, SILENT_MS, SKILLS_GAP_MS, withoutUltimates, type Claimed, type Joined, type ServerMessage } from "./plainsRoom";
 
 type Conn = string;
 
@@ -1044,6 +1044,53 @@ describe("the map room", () => {
     await join("a2", "a");
     expect(to("a2")[0]).toMatchObject({ t: "welcome", readyAt: { dash: ready + 4000 } });
     expect(field().fighters.a.readyAt).toEqual({ dash: ready + 4000 });
+  });
+
+  test("the Ultimate meter is saved once on leaving, comes back with the next join, and a death saves it empty", async () => {
+    let stored: unknown;
+    const { room, join, step, field, saves } = setup({ joined: (id) => ({ name: `Sweep ${id}`, look: LOOK, level: 12, exp: 0, batch: 0, spoils: {}, job: "warrior", ...(stored === undefined ? {} : { combat: stored }) }) });
+    await join("a");
+    field().fighters.a.ult = 0.42;
+    step(1);
+    expect(saves).toEqual([]);
+    await room.message("a", JSON.stringify({ t: "leave", fled: false }));
+    await room.settled;
+    expect(saves).toHaveLength(1);
+    expect(saves[0].claim.combat).toEqual({ ult: 0.42 });
+    stored = saves[0].claim.combat;
+    await join("a2", "a");
+    expect(field().fighters.a.ult).toBe(0.42);
+    await room.message("a2", JSON.stringify({ t: "leave", fled: false }));
+    await room.settled;
+    expect(saves).toHaveLength(1);
+    await join("a3", "a");
+    field().fighters.a.hp = 0;
+    field().fighters.a.ult = 0;
+    await room.message("a3", JSON.stringify({ t: "leave", fled: false }));
+    await room.settled;
+    expect(saves.at(-1)?.claim.combat).toEqual({ ult: 0 });
+  });
+
+  test("a phone that says it knows Ultimates sees them; an older one sees plain hits and no meter", async () => {
+    const { room, join, step, field, to } = setup({ joined: (id) => ({ name: `Sweep ${id}`, look: LOOK, level: 12, exp: 0, batch: 0, spoils: {}, job: "warrior" }) });
+    room.open("a");
+    await room.message("a", JSON.stringify({ t: "hello", token: "ok:a", appVersion: CLASS_MIN_APP_VERSION, ultimates: true }));
+    await join("b");
+    field().fighters.a.ult = 1;
+    await room.message("a", JSON.stringify({ t: "skill", skill: "rage", phase: "cast", aim: null }));
+    step(BROADCAST_EVERY);
+    const seen = (conn: string) => to(conn).flatMap((m) => (m.t === "state" ? [m] : []));
+    const fighterIn = (conn: string) => seen(conn).flatMap((m) => m.fighters.filter((f) => f.id === "a")).at(-1);
+    expect(seen("a").some((m) => m.events.some((e) => e.kind === "cast" && e.skill === "rage"))).toBe(true);
+    expect(fighterIn("a")).toMatchObject({ ultimate: { skill: "rage" } });
+    expect(seen("b").some((m) => m.events.some((e) => e.kind === "cast"))).toBe(false);
+    expect(fighterIn("b")).not.toHaveProperty("ultimate");
+    expect(fighterIn("b")).not.toHaveProperty("ult");
+  });
+
+  test("Ultimate hits reach an older phone as plain hits", () => {
+    const state = { t: "state" as const, now: 0, fighters: [], monsters: [], events: [{ kind: "hit" as const, monster: 1, by: "a", damage: 5, x: 0, z: 0, at: 0, skill: "galearrow" as const }, { kind: "fizzle" as const, fighter: "a", skill: "rage" as const }] };
+    expect(withoutUltimates(state).events).toEqual([{ kind: "hit", monster: 1, by: "a", damage: 5, x: 0, z: 0, at: 0 }]);
   });
 
   test("a dropped socket saves the running cooldowns too", async () => {

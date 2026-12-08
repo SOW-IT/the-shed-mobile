@@ -1,11 +1,12 @@
 import { isJobSkillId, jobReach, type CastSkill } from "./plainsJobs";
+import { GALE } from "./plainsUltimates";
 
 type Spot = { x: number; z: number };
 
 type GroundAimSpec = { reach: number; lockWins: boolean };
 export type GroundAimSource = "stick" | "default";
 
-const GROUND_AIMED: Partial<Record<CastSkill, { lockWins: boolean }>> = { arrowrain: { lockWins: true } };
+const GROUND_AIMED: Partial<Record<CastSkill, { lockWins: boolean }>> = { arrowrain: { lockWins: true }, galearrow: { lockWins: false } };
 
 export const GROUND_AIM_NEAR = 1;
 export const GROUND_AIM_DEAD_ZONE = 0.15;
@@ -14,7 +15,9 @@ export const isGroundAimed = (skill: CastSkill) => GROUND_AIMED[skill] !== undef
 
 export const groundAimOf = (skill: CastSkill, level: number): GroundAimSpec | null => {
   const aimed = GROUND_AIMED[skill];
-  return aimed && isJobSkillId(skill) ? { reach: jobReach(skill, level), lockWins: aimed.lockWins } : null;
+  if (!aimed) return null;
+  if (skill === "galearrow") return { reach: GALE.aimReach, lockWins: aimed.lockWins };
+  return isJobSkillId(skill) ? { reach: jobReach(skill, level), lockWins: aimed.lockWins } : null;
 };
 
 export const tiltDistance = (tilt: number, reach: number) => {

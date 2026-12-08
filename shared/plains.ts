@@ -33,6 +33,7 @@ import {
   type LearnedJobSkills,
 } from "./plainsJobs";
 import { GROUND_AIM_DEAD_ZONE, groundAimOf, groundAimSpot } from "./plainsGroundAim";
+import { BEAM, beamShare, damageCut, GALE, galeShare, isUltimateId, METER_FILL_SECONDS, meterAfter, meterFull, RAGE, ULTIMATES, ultimateLastsMs, VEIL, type UltimateId } from "./plainsUltimates";
 import { afterDrinking, DRINK_GAP_MS, POTIONS, potionsOf, type PotionId, type Potions } from "./plainsPotions";
 import { cooldownOf, damageShare, type Learned, type SkillId } from "./plainsSkills";
 import type { Combat } from "./plainsCombat";
@@ -85,8 +86,8 @@ export const maxHp = (level: number, job?: Job) => Math.round((50 + 10 * (level 
 export const SWING_MS = 800;
 export const HIT_AT_MS = 350;
 export const SWORD_REACH = 1.5;
-export const swingMs = (job?: Job) => (job ? Math.round(JOB_BASICS[job].ms / swingSpeedOf(job)) : SWING_MS);
-export const hitAtMs = (job?: Job) => (job ? Math.round(JOB_BASICS[job].hitAtMs / swingSpeedOf(job)) : HIT_AT_MS);
+export const swingMs = (job?: Job, haste = 1) => (job ? Math.round(JOB_BASICS[job].ms / swingSpeedOf(job) / haste) : SWING_MS);
+export const hitAtMs = (job?: Job, haste = 1) => (job ? Math.round(JOB_BASICS[job].hitAtMs / swingSpeedOf(job) / haste) : HIT_AT_MS);
 export const walkSpeed = (job?: Job) => WALK_SPEED * walkMultiplier(job);
 
 export const BUMP_GUARD_MS = 1000;
@@ -860,7 +861,18 @@ export type Fighter = {
   lungedAt: number | null;
   asks: CastAsk[];
   party?: PartyView | null;
+  ult: number;
+  ultimate: UltimateOn | null;
 };
+
+type GaleFlight = Spot & { heading: number; launch: number; length: number; hit: number[] };
+export type UltimateOn = { skill: UltimateId; at: number; until: number; next?: number; arrow?: GaleFlight };
+
+const ultimateNow = (f: { ultimate?: Pick<UltimateOn, "skill" | "until"> | null }, skill: UltimateId, now: number) => f.ultimate !== undefined && f.ultimate !== null && f.ultimate.skill === skill && now < f.ultimate.until;
+export const ultimateHaste = (f: { ultimate?: Pick<UltimateOn, "skill" | "until"> | null }, now: number) => (ultimateNow(f, "rage", now) ? RAGE.swing : 1);
+export const ultimatePace = (f: { ultimate?: Pick<UltimateOn, "skill" | "until"> | null }, now: number) => (ultimateNow(f, "rage", now) ? RAGE.walk : ultimateNow(f, "arcanebeam", now) ? BEAM.walk : 1);
+export const veiled = (f: { ultimate?: Pick<UltimateOn, "skill" | "until"> | null }, now: number) => ultimateNow(f, "shadowveil", now);
+export const raging = (f: { ultimate?: Pick<UltimateOn, "skill" | "until"> | null }, now: number) => ultimateNow(f, "rage", now);
 
 export type CastPhase = "cast" | "charge" | "release" | "cancel";
 export const CAST_PHASES: readonly CastPhase[] = ["cast", "charge", "release", "cancel"];
@@ -1007,12 +1019,12 @@ const weaponRoll = (fighter: Pick<Fighter, "id" | "level"> & Armed, monster: Pic
   return Math.max(1, Math.round(roll * share * dealtMultiplier(fighter.level, MONSTERS[monster.kind].level)));
 };
 
-export const isCrit = (fighter: Pick<Fighter, "id"> & { job?: Job }, monster: Pick<Monster, "id" | "hp">, prefix: string) => {
-  const chance = critChanceOf(fighter.job);
+export const isCrit = (fighter: Pick<Fighter, "id"> & { job?: Job; ultimate?: UltimateOn | null }, monster: Pick<Monster, "id" | "hp">, prefix: string) => {
+  const chance = fighter.ultimate?.skill === "shadowveil" ? VEIL.crit : critChanceOf(fighter.job);
   return chance > 0 && hashShare(`crit:${prefix}:${fighter.id}:${monster.id}:${monster.hp}`) < chance;
 };
 
-const weaponHit = (fighter: Pick<Fighter, "id" | "level"> & Armed, monster: Pick<Monster, "id" | "kind" | "hp">, prefix: string, share: number) => {
+const weaponHit = (fighter: Pick<Fighter, "id" | "level"> & Armed & { ultimate?: UltimateOn | null }, monster: Pick<Monster, "id" | "kind" | "hp">, prefix: string, share: number) => {
   const base = weaponRoll(fighter, monster, prefix, share);
   const crit = isCrit(fighter, monster, prefix);
   return { damage: crit ? Math.max(1, Math.round(base * critMultiplierOf(fighter.job))) : base, crit };
@@ -1051,12 +1063,13 @@ export const skillRoll = (fighter: Pick<Fighter, "id" | "level"> & Armed, monste
 export const jobSkillRoll = (fighter: Pick<Fighter, "id" | "level"> & Armed, monster: Pick<Monster, "id" | "kind" | "hp">, skill: JobSkillId, level: number, hit: number) =>
   weaponHit(fighter, monster, `${skill}:${hit}`, skill === "arrowrain" ? rainVolley(level, 0).share : jobDamageShare(skill, level)).damage;
 
-export const castLasts = (skill: CastSkill) => (isJobSkillId(skill) ? jobSkillRow(skill).lastsMs : skill === "heavy" ? HEAVY_MS : skill === "dash" ? DASH_MS : PIERCE_MS);
-export const castRoots = (skill: CastSkill) => skill === "heavy" || skill === "twinclaw" || skill === "doubleshot" || skill === "cleave";
-const castHoldsFacing = (skill: CastSkill) => skill === "heavy" || skill === "pierce" || (isJobSkillId(skill) && skill !== "blink" && skill !== "dodge" && skill !== "ironwall");
-export const castKnockback = (skill: CastSkill) => (isJobSkillId(skill) ? (jobSkillRow(skill).knockback ?? HIT_KNOCKBACK) : skill === "pierce" ? PIERCE_KNOCKBACK : HEAVY_KNOCKBACK);
-export const chargeNeeds = (skill: CastSkill) => (isJobSkillId(skill) ? (jobSkillRow(skill).minHoldMs ?? 0) : PIERCE_MIN_HOLD_MS);
-const legacyChargeNeeds = (skill: CastSkill) => (isJobSkillId(skill) ? chargeNeeds(skill) : PIERCE_CHARGE_MS);
+export const castLasts = (skill: CastSkill) => (isUltimateId(skill) ? ULTIMATES[skill].castMs : isJobSkillId(skill) ? jobSkillRow(skill).lastsMs : skill === "heavy" ? HEAVY_MS : skill === "dash" ? DASH_MS : PIERCE_MS);
+export const castRoots = (skill: CastSkill) => skill === "heavy" || skill === "twinclaw" || skill === "doubleshot" || skill === "cleave" || skill === "galearrow";
+const castHoldsFacing = (skill: CastSkill) => skill === "heavy" || skill === "pierce" || skill === "galearrow" || (isJobSkillId(skill) && skill !== "blink" && skill !== "dodge" && skill !== "ironwall");
+const ultimateKnockback = (skill: UltimateId) => (skill === "galearrow" ? GALE.knockback : skill === "arcanebeam" ? BEAM.knockback : HIT_KNOCKBACK);
+export const castKnockback = (skill: CastSkill) => (isUltimateId(skill) ? ultimateKnockback(skill) : isJobSkillId(skill) ? (jobSkillRow(skill).knockback ?? HIT_KNOCKBACK) : skill === "pierce" ? PIERCE_KNOCKBACK : HEAVY_KNOCKBACK);
+export const chargeNeeds = (skill: CastSkill) => (isUltimateId(skill) ? 0 : isJobSkillId(skill) ? (jobSkillRow(skill).minHoldMs ?? 0) : PIERCE_MIN_HOLD_MS);
+const legacyChargeNeeds = (skill: CastSkill) => (isJobSkillId(skill) || isUltimateId(skill) ? chargeNeeds(skill) : PIERCE_CHARGE_MS);
 
 const fourPlaces = (n: number) => Math.round(n * 10000) / 10000;
 const pierceGrowth = (heldMs: number) => Math.min(1, Math.max(0, (heldMs - PIERCE_MIN_HOLD_MS) / (PIERCE_CHARGE_MS - PIERCE_MIN_HOLD_MS)));
@@ -1069,7 +1082,7 @@ export const pierceSafeMs = (heldMs: number) => (pierceCharge(1, heldMs).reach /
 
 export const chargeHeldMs = (skill: CastSkill, roomHeldMs: number, sentHeldMs: number | undefined) => {
   if (sentHeldMs !== undefined) return Math.max(0, Math.min(sentHeldMs, roomHeldMs + CHARGE_SLACK_MS));
-  return isJobSkillId(skill) ? legacyGrowthHold(skill, roomHeldMs) : PIERCE_CHARGE_MS;
+  return isJobSkillId(skill) ? legacyGrowthHold(skill, roomHeldMs) : isUltimateId(skill) ? roomHeldMs : PIERCE_CHARGE_MS;
 };
 
 export const aimHeading = (aim: Spot | null, heading: number) => (aim && Math.hypot(aim.x, aim.z) > 1e-6 ? Math.atan2(aim.x, aim.z) : heading);
@@ -1193,8 +1206,11 @@ export const jobMotion = <M extends Targetable>(skill: JobSkillId, level: number
   return { heading: aimed, push: null, target: null, moveMs: 0 };
 };
 
-const isSafe = (f: Pick<Fighter, "safe">, at: number) => f.safe !== null && at >= f.safe.from && at < f.safe.until;
-export const wallTaken = (damage: number, wall: Fighter["wall"], now: number) => (wall && now < wall.until ? Math.max(1, Math.round(damage * (1 - wall.cut))) : damage);
+const isSafe = (f: Pick<Fighter, "safe" | "ultimate">, at: number) => (f.safe !== null && at >= f.safe.from && at < f.safe.until) || (f.ultimate !== null && f.ultimate.skill === "shadowveil" && at >= f.ultimate.at && at < f.ultimate.until);
+export const wallTaken = (damage: number, wall: Fighter["wall"], now: number, rage = false) => {
+  const cut = damageCut(wall && now < wall.until ? wall.cut : 0, rage);
+  return cut > 0 ? Math.max(1, Math.round(damage * (1 - cut))) : damage;
+};
 
 export const skillBusy = (f: Pick<Fighter, "cast" | "charging" | "swingAt" | "swingLanded">, now: number) =>
   (f.cast !== null && now < f.cast.at + castLasts(f.cast.skill)) || f.charging !== null || (f.swingAt !== null && !f.swingLanded);
@@ -1244,6 +1260,8 @@ export const newFighter = (id: string, progress: Progress, at: Spot, now: number
   volley: null,
   lungedAt: null,
   asks: [],
+  ult: 0,
+  ultimate: null,
 });
 
 const spawnSpot = (field: Field): Spot => {
@@ -1451,6 +1469,7 @@ export const setSkills = (field: Field, id: string, skills: Learned) => {
 export const setJob = (field: Field, id: string, job: Job | undefined, jobSkills: LearnedJobSkills = [], gear?: Equipped) => {
   const f = field.fighters[id];
   if (!f) return;
+  const was = f.job;
   if (job) {
     f.job = job;
     f.jobSkills = jobSkills;
@@ -1459,6 +1478,10 @@ export const setJob = (field: Field, id: string, job: Job | undefined, jobSkills
     delete f.jobSkills;
   }
   if (gear) f.gear = { ...gear };
+  if (was !== job) {
+    f.ult = 0;
+    f.ultimate = null;
+  }
   // A charge the new class doesn't grant could never be released: drop it (the phone cancels its own, usePlainsRoom).
   const held = chargedSkill(f);
   if (held !== null && castLevelOf(f, held) < 1) {
@@ -1603,15 +1626,15 @@ const slide = (thing: { x: number; z: number; push: Push | null }, dt: number, m
   return true;
 };
 
-export const walkStep = (at: Spot, stick: Spot, dt: number, map: PlainsMap, job?: Job): Spot | null => {
+export const walkStep = (at: Spot, stick: Spot, dt: number, map: PlainsMap, job?: Job, pace = 1): Spot | null => {
   const tilt = Math.hypot(stick.x, stick.z);
   const push = Math.min(1, tilt);
   if (push <= STICK_DEAD_ZONE) return null;
-  const step = (push * walkSpeed(job) * dt) / tilt;
+  const step = (push * walkSpeed(job) * pace * dt) / tilt;
   return inBounds({ x: at.x + stick.x * step, z: at.z + stick.z * step }, map);
 };
 
-const moveFighter = (f: Fighter, dt: number, map: PlainsMap) => {
+const moveFighter = (f: Fighter, dt: number, map: PlainsMap, now: number) => {
   if (slide(f, dt, map)) {
     f.walking = false;
     return;
@@ -1625,7 +1648,8 @@ const moveFighter = (f: Fighter, dt: number, map: PlainsMap) => {
     if (held === null && stick && push > STICK_DEAD_ZONE) f.heading = Math.atan2(stick.x, stick.z);
     return;
   }
-  const walked = stick ? walkStep(f, stick, dt, map, f.job) : null;
+  const pace = ultimatePace(f, now);
+  const walked = stick ? walkStep(f, stick, dt, map, f.job, pace) : null;
   if (stick && walked) {
     f.input.walkTo = null;
     if (held === null) f.heading = Math.atan2(stick.x, stick.z);
@@ -1635,7 +1659,7 @@ const moveFighter = (f: Fighter, dt: number, map: PlainsMap) => {
     return;
   }
   if (walkTo) {
-    const arrived = moveToward(f, inBounds(walkTo, map), walkSpeed(f.job) * dt, map);
+    const arrived = moveToward(f, inBounds(walkTo, map), walkSpeed(f.job) * pace * dt, map);
     if (held !== null) f.heading = held;
     f.walking = !arrived;
     if (arrived) f.input.walkTo = null;
@@ -1768,6 +1792,7 @@ const strike = (field: Field, f: Fighter, target: Monster, damage: number, aimed
   const push = hitPush(aimed, f.level, target.kind, damage, skill);
   const boss = isBossKind(target.kind);
   const stomping = (boss && target.stompAt !== undefined && target.stompAt !== null) || moving(target);
+  fillMeter(field, f, Math.min(damage, Math.max(0, target.hp)));
   target.hp -= damage;
   target.hitAt = field.now;
   if (!stomping) {
@@ -1775,9 +1800,11 @@ const strike = (field: Field, f: Fighter, target: Monster, damage: number, aimed
     if (!aloftSinceThen(field, target, seenAt)) target.push = push;
   }
   target.damage[f.id] = (target.damage[f.id] ?? 0) + damage;
-  target.chasing = f.id;
-  target.farSince = null;
-  target.wanderTo = null;
+  if (!veiled(f, field.now)) {
+    target.chasing = f.id;
+    target.farSince = null;
+    target.wanderTo = null;
+  }
   events.push({ kind: "hit", monster: target.id, by: f.id, damage, x: target.x, z: target.z, at: field.now, ...(skill ? { skill } : {}), left: Math.max(0, target.hp), ...(crit ? { crit: true } : {}), ...(from ? { from: { x: from.x, z: from.z } } : {}) });
   if (target.hp > 0) return;
   const eligible = boss ? (id: string) => field.fighters[id] !== undefined : (id: string) => field.fighters[id]?.dead === false;
@@ -1943,6 +1970,7 @@ const castOk = (f: Fighter, ask: CastAsk, now: number) => {
     return now - f.charging >= needs - CHARGE_SLACK_MS && (sent === undefined || sent >= needs);
   }
   if (charge !== (ask.phase === "charge")) return false;
+  if (isUltimateId(ask.skill)) return ultimateReady(f, now);
   return now >= (f.readyAt[ask.skill] ?? 0) - CAST_SLACK_MS;
 };
 
@@ -2164,7 +2192,13 @@ const casting = (field: Field, f: Fighter, events: FieldEvent[]) => {
     }
     const skill = ask.skill;
     const held = ask.phase === "release" && f.charging !== null ? chargeHeldMs(skill, field.now - f.charging, ask.heldMs) : 0;
-    if (!isJobSkillId(skill)) beginCast(field, f, { ...ask, skill }, level, held, events);
+    if (isUltimateId(skill)) {
+      if (ask.phase === "charge") {
+        f.charging = field.now;
+        f.charged = skill;
+        f.input.walkTo = null;
+      } else beginUltimate(field, f, ask, skill, events);
+    } else if (!isJobSkillId(skill)) beginCast(field, f, { ...ask, skill }, level, held, events);
     else if (ask.phase !== "charge") {
       if (!beginJobCast(field, f, ask, skill, level, held, events)) events.push({ kind: "fizzle", fighter: f.id, skill });
     } else {
@@ -2176,9 +2210,126 @@ const casting = (field: Field, f: Fighter, events: FieldEvent[]) => {
   f.asks = waiting;
 };
 
+
+export const basicDps = (f: Pick<Fighter, "level" | "gear"> & { job?: Job }) => {
+  if (!f.job) return 0;
+  const basic = JOB_BASICS[f.job];
+  const { min, max } = swordDamage(f.level, gearSeen(f.gear).sword);
+  return (((min + max) / 2) * basic.share * 1000 * swingSpeedOf(f.job) * (1 + critChanceOf(f.job) * (critMultiplierOf(f.job) - 1))) / basic.ms;
+};
+
+export const meterSize = (f: Pick<Fighter, "level" | "gear"> & { job?: Job }) => basicDps(f) * METER_FILL_SECONDS;
+
+const ultimateBusy = (f: Pick<Fighter, "ultimate" | "cast">, now: number) => (f.ultimate !== null && now < f.ultimate.until) || (f.cast !== null && isUltimateId(f.cast.skill) && now < f.cast.at + castLasts(f.cast.skill));
+
+export const ultimateReady = (f: Pick<Fighter, "ult" | "ultimate" | "cast" | "dead"> & { job?: Job }, now: number) => f.job !== undefined && !f.dead && meterFull(f.ult) && !ultimateBusy(f, now);
+
+const fillMeter = (field: Field, f: Fighter, dealt: number) => {
+  if (!f.job || f.dead || ultimateBusy(f, field.now)) return;
+  f.ult = meterAfter(f.ult, dealt, meterSize(f));
+};
+
+export const galeLength = (from: Spot, heading: number) => reachInMap(from, Math.sin(heading), Math.cos(heading), 100);
+
+const beginUltimate = (field: Field, f: Fighter, ask: CastAsk, skill: UltimateId, events: FieldEvent[]) => {
+  const at = field.now;
+  const from = { x: f.x, z: f.z };
+  const steered = skill === "galearrow" ? aimHeading(ask.spot ?? ask.aim, f.heading) : f.heading;
+  const heading = skill === "arcanebeam" ? (headingToLock(lockedTarget(field, f), f) ?? aimHeading(ask.aim, f.heading)) : steered;
+  f.charging = null;
+  f.charged = null;
+  f.heading = heading;
+  f.facingHold = castHoldsFacing(skill) ? heading : null;
+  f.swingAt = null;
+  f.pressedAt = null;
+  f.input.walkTo = null;
+  f.ult = 0;
+  const cast: Cast = { skill, at, heading, level: 1, landed: true };
+  f.cast = cast;
+  if (skill === "galearrow") {
+    const length = galeLength(from, heading);
+    const launch = at + GALE.gatherMs;
+    f.ultimate = { skill, at, until: launch + (length / GALE.speed) * 1000, arrow: { ...from, heading, launch, length, hit: [] } };
+    events.push(castEvent(f, cast, from, { to: shotEnd(from, heading, length), size: GALE.width, lasts: GALE.gatherMs }));
+    return;
+  }
+  if (skill === "shadowveil") {
+    for (const m of field.monsters) {
+      if (m.chasing !== f.id) continue;
+      stopChasing(m);
+      m.restUntil = at + 500;
+    }
+  }
+  f.ultimate = { skill, at, until: at + ultimateLastsMs(skill), ...(skill === "arcanebeam" ? { next: at + BEAM.everyMs } : {}) };
+  events.push(castEvent(f, cast, from, { lasts: ultimateLastsMs(skill) }));
+};
+
+const beamTargets = <M extends Targetable>(now: number, from: Spot, heading: number, monsters: readonly M[]): M[] => {
+  const dir = facing(heading);
+  return monsters.filter((m) => {
+    if (spawning({ now }, m)) return false;
+    const dx = m.x - from.x;
+    const dz = m.z - from.z;
+    const along = dx * dir.x + dz * dir.z;
+    return along >= -0.2 && along <= BEAM.reach && Math.abs(dx * dir.z - dz * dir.x) <= BEAM.halfWidth;
+  });
+};
+
+const beamTick = (field: Field, f: Fighter, on: UltimateOn, events: FieldEvent[]) => {
+  if (!f.job) return;
+  const basic = JOB_BASICS[f.job];
+  const share = beamShare(basic.share, basic.ms);
+  while (on.next !== undefined && on.next <= on.until && field.now >= on.next - f.lead) {
+    const n = Math.round((on.next - on.at) / BEAM.everyMs);
+    on.next += BEAM.everyMs;
+    const struck: Monster[] = [];
+    for (const hit of beamTargets(field.now, f, f.heading, seenBy(field, f, ledRewind(f)))) {
+      if (!field.monsters.includes(hit.real)) continue;
+      const { damage, crit } = weaponHit(f, hit.real, `arcanebeam:${n}`, share);
+      struck.push(hit.real);
+      strike(field, f, hit.real, damage, knockFor(f, hit, f.heading, BEAM.knockback, HIT_STOP_MS), events, "arcanebeam", crit, undefined, field.now - ledRewind(f));
+    }
+    followHits(field, f, struck);
+  }
+};
+
+const galeHits = <M extends Targetable>(now: number, arrow: GaleFlight, monsters: readonly M[], from: number, to: number): M[] => {
+  const dir = facing(arrow.heading);
+  return monsters.filter((m) => {
+    if (spawning({ now }, m) || arrow.hit.includes(m.id)) return false;
+    const dx = m.x - arrow.x;
+    const dz = m.z - arrow.z;
+    const along = dx * dir.x + dz * dir.z;
+    return along >= from - GALE.width / 2 && along <= to && Math.abs(dx * dir.z - dz * dir.x) <= GALE.width / 2;
+  });
+};
+
+const galeTick = (field: Field, f: Fighter, arrow: GaleFlight, events: FieldEvent[]) => {
+  if (!f.job || field.now < arrow.launch) return;
+  const flown = Math.min(arrow.length, ((field.now - arrow.launch) / 1000) * GALE.speed);
+  const share = galeShare(JOB_BASICS[f.job].share);
+  const struck: Monster[] = [];
+  for (const m of galeHits(field.now, arrow, field.monsters.filter((target) => fightsWith(f, target)), 0, flown)) {
+    arrow.hit.push(m.id);
+    const { damage, crit } = weaponHit(f, m, "galearrow", share);
+    struck.push(m);
+    strike(field, f, m, damage, { ...facing(arrow.heading), speed: GALE.knockback / (KNOCK_MS / 1000), left: GALE.knockback, wait: HIT_STOP_MS }, events, "galearrow", crit, undefined, field.now);
+  }
+  if (f.lockedOn === null) followHits(field, f, struck);
+};
+
+const ultimateTick = (field: Field, f: Fighter, events: FieldEvent[]) => {
+  const on = f.ultimate;
+  if (!on) return;
+  if (on.skill === "arcanebeam") beamTick(field, f, on, events);
+  if (on.arrow) galeTick(field, f, on.arrow, events);
+  if (field.now >= on.until) f.ultimate = null;
+};
+
 const swing = (field: Field, f: Fighter, events: FieldEvent[]) => {
   if (f.dead) return;
-  const duration = swingMs(f.job);
+  const haste = ultimateHaste(f, field.now);
+  const duration = swingMs(f.job, haste);
   if (f.swingAt !== null && field.now - f.swingAt >= duration) {
     f.swingAt = null;
     if (f.cast === null) releaseFacingHold(f);
@@ -2194,7 +2345,7 @@ const swing = (field: Field, f: Fighter, events: FieldEvent[]) => {
     f.nextSwingAt = field.now + duration;
   }
   if (f.swingAt === null) return;
-  if (!f.swingLanded && field.now - f.swingAt >= hitAtMs(f.job) - f.lead) {
+  if (!f.swingLanded && field.now - f.swingAt >= hitAtMs(f.job, haste) - f.lead) {
     f.swingLanded = true;
     landSwing(field, f, events);
   }
@@ -2234,6 +2385,8 @@ const die = (field: Field, f: Fighter, events: FieldEvent[]) => {
   f.wall = null;
   f.volley = null;
   f.asks = [];
+  f.ult = 0;
+  f.ultimate = null;
   const after = deathPenalty(f);
   f.exp = after.exp;
   events.push({ kind: "died", fighter: f.id, lost: after.lost });
@@ -2241,13 +2394,16 @@ const die = (field: Field, f: Fighter, events: FieldEvent[]) => {
 };
 
 const hurtWith = (field: Field, f: Fighter, m: Monster, rolled: number, knockback: number, events: FieldEvent[], knockFrom: Spot = m, fallback = m.heading) => {
-  const damage = wallTaken(rolled, f.wall, field.now);
+  const steady = raging(f, field.now);
+  const damage = wallTaken(rolled, f.wall, field.now, steady);
   f.hp = Math.max(0, f.hp - damage);
   f.guardUntil = field.now + BUMP_GUARD_MS;
   f.hurtAt = field.now;
   f.contactSince = null;
-  f.input.walkTo = null;
-  f.push = knockFor(knockFrom, f, fallback, knockback);
+  if (!steady) {
+    f.input.walkTo = null;
+    f.push = knockFor(knockFrom, f, fallback, knockback);
+  }
   if (f.portalSince !== null) f.portalSince = field.now;
   events.push({ kind: "hurt", fighter: f.id, damage });
   if (f.hp <= 0) die(field, f, events);
@@ -2600,13 +2756,15 @@ const tick = (field: Field, dt: number, events: FieldEvent[]) => {
     if (f.dead) continue;
     if (f.away) {
       // A knockback already under way finishes; nothing new starts.
-      if (f.push) moveFighter(f, dt, field.map);
+      if (f.push) moveFighter(f, dt, field.map, field.now);
       rain(field, f, events);
+      ultimateTick(field, f, events);
       continue;
     }
-    moveFighter(f, dt, field.map);
+    moveFighter(f, dt, field.map, field.now);
     faceLock(field, f);
     casting(field, f, events);
+    ultimateTick(field, f, events);
     swing(field, f, events);
     drink(field, f, events);
   }

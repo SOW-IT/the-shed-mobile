@@ -46,7 +46,7 @@ const profileRow = (t: T) => t.run(async (ctx) => await ctx.db.query("plainsProf
 
 const userFor = (t: T, email: string) => t.run(async (ctx) => await ctx.db.insert("users", { email }));
 
-type Sent = { map: string; visit?: number; batch: number; exp: number; kills: number; killsBy?: Record<string, number>; killedAt?: Record<string, number[]>; spoils: Record<string, number>; gear?: Record<string, number>; potions?: Record<string, number>; hp?: number; died: boolean; fled?: boolean; combat?: { readyAt?: Record<string, number> } };
+type Sent = { map: string; visit?: number; batch: number; exp: number; kills: number; killsBy?: Record<string, number>; killedAt?: Record<string, number[]>; spoils: Record<string, number>; gear?: Record<string, number>; potions?: Record<string, number>; hp?: number; died: boolean; fled?: boolean; combat?: { readyAt?: Record<string, number>; ult?: number } };
 
 const saver = (t: T, userId: Id<"users">) => (sent: Sent) => t.mutation(internal.plains.saveFor, { userId, ...sent });
 
@@ -209,6 +209,16 @@ describe("your progress", () => {
     later(5000);
     expect(await t.query(internal.plains.joinFor, { userId, map: "plains1" })).not.toHaveProperty("combat");
     expect(await t.mutation(internal.plains.admitFor, { userId, map: "plains1" })).not.toHaveProperty("combat");
+  });
+
+  test("the Ultimate meter a leaving save carries is kept beside the cooldowns and comes back with the next join", async () => {
+    const { t, userId, save } = await inThePlains();
+    const now = Date.now();
+    await save({ ...claim(1, { exp: 0, kills: 0 }), combat: { readyAt: { dash: now + 4000 }, ult: 0.6 } });
+    await save({ ...claim(2, { exp: 0, kills: 0 }), combat: { ult: 0 } });
+    expect((await profileRow(t))?.combat).toEqual({ readyAt: { dash: now + 4000 }, ult: 0 });
+    await save({ ...claim(3, { exp: 0, kills: 0 }), combat: { ult: 0.25 } });
+    expect(await t.query(internal.plains.joinFor, { userId, map: "plains1" })).toMatchObject({ combat: { ult: 0.25 } });
   });
 
   test("a leaving save from another room copy keeps a later cooldown already saved for another skill or the same one", async () => {
@@ -1291,7 +1301,7 @@ describe("classes: setJobFor and resetJob", () => {
     await anna.mutation(api.plains.equip, { slot: "body", item: "steel-plate" });
     await t.run(async (ctx) => {
       const row = await ctx.db.query("plainsProfiles").unique();
-      if (row) await ctx.db.patch("plainsProfiles", row._id, { jobSkills: [{ id: "phantom-arrow", level: 3 }], hp: 100 });
+      if (row) await ctx.db.patch("plainsProfiles", row._id, { jobSkills: [{ id: "phantom-arrow", level: 3 }], hp: 100, combat: { readyAt: { doubleshot: Date.now() + 60_000 }, ult: 0.8 } });
       const wallet = await ctx.db.query("worldWallets").withIndex("by_email", (q) => q.eq("email", ANNA)).unique();
       if (wallet) await ctx.db.patch("worldWallets", wallet._id, { balance: 450 });
       else await ctx.db.insert("worldWallets", { email: ANNA, balance: 450, earnedDay: "2026-12-05", earnedToday: 0, items: {}, wallpapers: [] });
@@ -1310,6 +1320,8 @@ describe("classes: setJobFor and resetJob", () => {
     expect(afterRow?.job).toBeUndefined();
     expect(afterRow?.jobSkills).toBeUndefined();
     expect(afterRow?.jobSince).toBeUndefined();
+    expect(afterRow?.combat?.ult).toBeUndefined();
+    expect(afterRow?.combat?.readyAt).toHaveProperty("doubleshot");
     expect(jobPoints(afterRow?.level ?? 0)).toBe(5);
     const mine = await anna.query(api.plains.mine, {});
     expect(mine?.job).toBeUndefined();
