@@ -1,14 +1,15 @@
 import { describe, expect, test } from "vitest";
-import { findJavaHome } from "./javaHome.mjs";
+import { findJavaHome, majorFromVersion } from "./javaHome.mjs";
 
 const SDKMAN = "/Users/me/.sdkman/candidates/java";
 
-const finder = ({ env = {}, java = [], tool = {}, sdkman = [] } = {}) => findJavaHome({
+const finder = ({ env = {}, java = [], tool = {}, sdkman = [], majors = {} } = {}) => findJavaHome({
   env,
   home: "/Users/me",
   hasJava: (dir) => java.includes(dir),
   javaHomeTool: (version) => tool[version] ?? "",
   list: (dir) => (dir === SDKMAN ? sdkman : []),
+  javaMajor: (dir) => majors[dir] ?? 21,
 });
 
 describe("findJavaHome", () => {
@@ -42,6 +43,7 @@ describe("findJavaHome", () => {
       hasJava: (dir) => dir === "/sdk/candidates/java/21.0.4-tem",
       javaHomeTool: () => "",
       list: (dir) => (dir === "/sdk/candidates/java" ? ["21.0.4-tem"] : []),
+      javaMajor: () => 21,
     });
     expect(found).toEqual({ home: "/sdk/candidates/java/21.0.4-tem", from: "sdkman" });
   });
@@ -51,6 +53,28 @@ describe("findJavaHome", () => {
   });
 
   test("names what it tried when there is no Java", () => {
-    expect(() => finder({ env: { JAVA_HOME: "/gone" } })).toThrow(/Java 17 or later.*JAVA_HOME: \/gone.*sdk install java 21-tem/);
+    expect(() => finder({ env: { JAVA_HOME: "/gone" } })).toThrow(/Java 17 or later.*JAVA_HOME: \/gone \(no bin\/java\).*sdk install java 21-tem/);
+  });
+
+  test("skips a JAVA_HOME older than 17", () => {
+    expect(finder({ env: { JAVA_HOME: "/jdk11" }, java: ["/jdk11", "/mac21"], tool: { 21: "/mac21" }, majors: { "/jdk11": 11 } }))
+      .toEqual({ home: "/mac21", from: "/usr/libexec/java_home -v 21" });
+  });
+
+  test("skips what java_home returns when it is older than 17", () => {
+    expect(() => finder({ java: ["/jdk8"], tool: { 21: "/jdk8", "17+": "/jdk8" }, majors: { "/jdk8": 8 } }))
+      .toThrow(/\/usr\/libexec\/java_home -v 21: \/jdk8 \(Java 8\)/);
+  });
+
+  test("skips a Java whose version can't be read", () => {
+    expect(() => finder({ env: { JAVA_HOME: "/odd" }, java: ["/odd"], majors: { "/odd": 0 } })).toThrow(/JAVA_HOME: \/odd \(Java of unknown version\)/);
+  });
+});
+
+describe("majorFromVersion", () => {
+  test("reads the major version of old and new numbering", () => {
+    expect(majorFromVersion("1.8.0_412")).toBe(8);
+    expect(majorFromVersion("17.0.18")).toBe(17);
+    expect(majorFromVersion("21")).toBe(21);
   });
 });
