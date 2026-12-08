@@ -8,7 +8,7 @@ import { depthOf, type PlainsCamera } from "./plainsCamera";
 
 const LOOSED = bowPose({ raise: 1, draw: 1, nocked: true, sky: false });
 
-export const FlyingArrow = ({ cam, from, to, rise, age, look, size, kneel }: { cam: PlainsCamera; from: { x: number; z: number }; to: { x: number; z: number }; rise: number; age: number; look: Look | null; size: number; kneel: number }) => {
+export const FlyingArrow = ({ cam, from, to, rise, age, look, size, kneel, heavy = false }: { cam: PlainsCamera; from: { x: number; z: number }; to: { x: number; z: number }; rise: number; age: number; look: Look | null; size: number; kneel: number; heavy?: boolean }) => {
   const heading = Math.atan2(to.x - from.x, to.z - from.z);
   const side = Math.sin(heading) < -0.2 ? -1 : 1;
   const figure = figureFor(cam, { ...from, walking: false, heading, arrivesAt: 0, stridePhase: 0, strideAmp: 0 });
@@ -22,7 +22,7 @@ export const FlyingArrow = ({ cam, from, to, rise, age, look, size, kneel }: { c
   const away = Math.cos(heading) < 0;
   return (
     <View pointerEvents="none" style={[styles.origin, { zIndex: away ? depthOf(from.z) - 1 : depthOf(Math.max(from.z, to.z)) + 1 }]}>
-      <ArrowShot cam={cam} start={start} to={to} rise={rise} age={age} />
+      <ArrowShot cam={cam} start={start} to={to} rise={rise} age={age} heavy={heavy} />
     </View>
   );
 };

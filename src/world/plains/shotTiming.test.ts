@@ -16,6 +16,20 @@ describe("another player's arrow leaves with their bow's loose, as drawn behind 
     expect(plannedLoose("doubleshot", undefined, 0)).toBeNull();
   });
 
+  test("a Piercing Arrow's arrow and its hits wait the same, though a catch-up batch's stamp is past them (CodeRabbit on #864)", () => {
+    const castAt = 1000;
+    const loose = castAt + JOB_SKILL_TABLE.piercingarrow.hitsAtMs[0];
+    const shooters = [{ id: "you", job: "archer" as const, swingAt: null, cast: { skill: "piercingarrow" as const, at: castAt, heading: 0 } }];
+    const untimed: FieldEvent = { kind: "shot", fighter: "you", skill: "piercingarrow", from: { x: 0, z: 0 }, to: { x: 0, z: 5.5 } };
+    const shot: FieldEvent = { ...untimed, at: loose };
+    const hit: FieldEvent = { kind: "hit", monster: 1, by: "you", damage: 40, x: 0, z: 2, at: loose, from: { x: 0, z: 0 }, skill: "piercingarrow" };
+    const times = timeShots([shot, hit], shooters, "me", loose + 200, loose + 200, 400, new Map());
+    expect(times.get(shot)).toEqual(times.get(hit));
+    expect(times.get(shot)).toEqual({ wait: 200, nth: 0 });
+    // A shot from an older room, with no time of its own, is timed from the batch as before.
+    expect(timeShots([untimed], shooters, "me", loose + 200, loose + 200, 400, new Map()).get(untimed)).toEqual({ wait: 400, nth: 0 });
+  });
+
   test("the room lands a hit up to its lead before the drawn loose, never after it", () => {
     expect(looseAt(null, 4000)).toBe(4000);
     expect(looseAt(4200, 4000)).toBe(4200);

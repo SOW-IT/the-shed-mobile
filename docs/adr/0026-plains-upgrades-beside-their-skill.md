@@ -35,6 +35,10 @@ Tested as PR 1 was, against the web builds of 2.17.38 (round 1) and 2.17.37 (bef
 - **Playing.** The Mage who took Warp and Guardian Light, then the one who took Nova Step and Sanctuary, signed in on each version. Pressing Blink sent `blink:cast` and moved them 5.1 units, the upgrade's distance at rank 3 (Blink at rank 10 is 4.85). Holding and letting go of Group Heal sent `groupheal:charge` and `groupheal:release`: Guardian Light healed 64 HP at once, and Sanctuary, laid where the Mage stood, 90 HP over its 6 s (52 for the last Mage, who was then full). Nothing sent to them named an upgrade of the second round, and nothing they sent did. No error on either version.
 - **Skills window.** 2.17.38 shows Twin Claw's pair as before and no row under Blink or Group Heal; 2.17.37 shows no second row. Both show 0 points for these Mages, who have none.
 
+## A third round (9 Dec 2026, PR 3)
+
+The Archer's six (Triple Shot, Piercing Arrow, Pinning Shot, Scatter Shot, Arrow Storm, Falling Star) are round 3, and this build says `upgradeSet: 3`. As the second round said, nothing else in the room changed: a phone on round 2 (2.17.44) or earlier is told each by the skill it comes from. None of the six needs more than the name: each is pressed or held exactly as its parent is, so an older phone's press casts it. Falling Star's 0.3 s hold is Arrow Rain's shortest, so any hold an older phone sends for Arrow Rain lets it go. The pin travels on the monster (`pinnedUntil`), which an older phone ignores. Tested in `shared/plainsRoom.test.ts` ("the third round of upgrades"): what phones on rounds 3, 2, 1 and before upgrades are sent for a Piercing Arrow and a Falling Star, their welcomes and their running cooldowns.
+
 ## Consequences
 
 - An older app's Skills window counts only `jobSkills`, so it shows the points spent on upgrades as free. Convex refuses the spend ("You have no class points left").

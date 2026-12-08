@@ -139,8 +139,11 @@ export const startStrike = (
   settle: push.wait + KNOCK_MS + STEP_MS,
 });
 
-export const stepStrike = (strike: Strike, seen: { x: number; z: number } | undefined, shownAt: number, now: number, dt: number, map: PlainsMap): Strike | null => {
+export const stepStrike = (strike: Strike, seen: { x: number; z: number; pinnedUntil?: number } | undefined, shownAt: number, now: number, dt: number, map: PlainsMap): Strike | null => {
   if (!seen) return null;
+  // Pinned since this knockback began (anyone's Pinning Shot): it slides no further and blends back to where the
+  // room holds it (CodeRabbit on #864).
+  if (!strike.release && seen.pinnedUntil !== undefined && shownAt < seen.pinnedUntil) return { ...strike, push: null, release: { at: now, dx: strike.x - seen.x, dz: strike.z - seen.z } };
   let next = strike;
   if (next.push) {
     const slid = slideStep(next, next.push, dt, map);

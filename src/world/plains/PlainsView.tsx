@@ -29,6 +29,7 @@ import { weaponLook } from "./gearLook";
 import { GEAR, gearSeen } from "@shared/plainsGear";
 import { ClawShot, CritSpark, FireballShot, RainCharge, SHOT_MS, StompDust, STOMP_DUST_MS, ZoneFx } from "./ClassFx";
 import { SanctuaryAim } from "./MageFx";
+import { PinMark, StarAim } from "./ArcherFx";
 import { aimsCircle } from "@shared/plainsGroundAim";
 import { ROLL_KNEEL } from "./classPoses";
 import { GearThumb } from "./GearThumb";
@@ -1594,7 +1595,7 @@ const LiveUnder = ({ frames, flat, look }: { frames: Frames<FieldView>; flat: Pl
       {view.effects.map((e) => {
         if (e.kind !== "shot" || e.shot !== "arrow" || now < e.at || now - e.at > SHOT_MS) return null;
         const shooter = e.by === view.me.id ? { look, gear: view.me.gear } : view.others.find((f) => f.id === e.by);
-        return <FlyingArrow key={`a${e.id}`} cam={flat} from={e.from} to={e.to} rise={shotRise(view, e.monster, flat.k)} age={now - e.at} look={shooter?.look ?? null} size={weaponLook(gearSeen(shooter?.gear).sword).size} kneel={e.rolled ? ROLL_KNEEL : 0} />;
+        return <FlyingArrow key={`a${e.id}`} cam={flat} from={e.from} to={e.to} rise={shotRise(view, e.monster, flat.k)} age={now - e.at} look={shooter?.look ?? null} size={weaponLook(gearSeen(shooter?.gear).sword).size} kneel={e.rolled ? ROLL_KNEEL : 0} heavy={e.heavy === true} />;
       })}
     </>
   );
@@ -1604,12 +1605,16 @@ const LiveRain = ({ frames, flat }: { frames: Frames<FieldView>; flat: PlainsCam
   const view = useFrame(frames, (frame) => frame);
   const rainAim = view ? rainAimOf(view) : null;
   if (!view || !rainAim || view.me.charging === null || view.me.charging === undefined) return null;
+  // An Arrow Storm's circle is its own, wider one; anything else held here is an Arrow Rain.
+  const rained = view.me.charged === "arrowstorm" ? "arrowstorm" : "arrowrain";
   return (
     <View pointerEvents="none" style={[styles.origin, { zIndex: GROUND_DEPTH + 2 }]}>
       {view.me.charged === "sanctuary" ? (
         <SanctuaryAim cam={flat} at={rainAim} radius={jobRadius("sanctuary", Math.max(1, jobSkillLevel(view.skills.jobLearned, "sanctuary")))} now={view.now} />
+      ) : view.me.charged === "fallingstar" ? (
+        <StarAim cam={flat} at={rainAim} radius={jobRadius("fallingstar", Math.max(1, jobSkillLevel(view.skills.jobLearned, "fallingstar")))} now={view.now} />
       ) : (
-        <RainCharge cam={flat} at={rainAim} radius={jobRadius("arrowrain", Math.max(1, jobSkillLevel(view.skills.jobLearned, "arrowrain")))} share={chargeGrowth("arrowrain", view.now - view.me.charging)} now={view.now} />
+        <RainCharge cam={flat} at={rainAim} radius={jobRadius(rained, Math.max(1, jobSkillLevel(view.skills.jobLearned, rained)))} share={chargeGrowth(rained, view.now - view.me.charging)} now={view.now} />
       )}
     </View>
   );
@@ -1828,7 +1833,9 @@ const monsterLook = (k: number, view: FieldView | null, id: number) => {
   const flying = spec.move?.kind === "dive" && hawkHeight(monster, tick) > 0;
   const charging = monster.move !== null && monster.move !== undefined && monster.move.kind === "charge" && spec.move !== undefined && tick < monster.move.at + spec.move.windupMs + spec.move.flightMs;
   const dust = charging && monster.move ? (tick - monster.move.at) % STOMP_DUST_MS : null;
-  return { k, kind: monster.kind, right, hit: view.now - monster.hitAt < 160, hp: monster.hp, stomp, flying, dust, locked: view.me.lockedOn === monster.id };
+  // A Pinning Shot's pin: how long it has held (from the pin itself, not the latest hit), stepped as the art is, until it lets go.
+  const pinnedFor = monster.pinnedUntil !== undefined && tick < monster.pinnedUntil ? { left: monster.pinnedUntil - tick, age: Math.max(0, tick - (monster.pinnedAt ?? monster.hitAt)) } : null;
+  return { k, kind: monster.kind, right, hit: view.now - monster.hitAt < 160, hp: monster.hp, stomp, flying, dust, pinLeft: pinnedFor?.left ?? null, pinAge: pinnedFor?.age ?? null, locked: view.me.lockedOn === monster.id };
 };
 
 const sameLook = <T extends object>(a: T | null, b: T | null) => (a === null || b === null ? a === b : sameEntries(a, b));
@@ -1846,11 +1853,12 @@ const FieldMonster = ({ frames, flat, id }: { frames: Frames<FieldView>; flat: P
   const art = useFrame(frames, (view) => monsterLook(flat.k, view, id), sameLook);
   const style = useAnimatedStyle(() => placed(place));
   if (!art) return null;
-  const { dust, ...still } = art;
+  const { dust, pinLeft, pinAge, ...still } = art;
   return (
     <Reanimated.View pointerEvents="none" style={[styles.origin, style]} testID={art.locked ? "plains-monster-locked" : "plains-monster"}>
       <MovingMonsterArt {...still} motion={place} />
       {dust !== null ? <StompDust cam={flat} at={FOOT} age={dust} front /> : null}
+      {pinLeft !== null && pinAge !== null ? <PinMark cam={flat} at={FOOT} left={pinLeft} age={pinAge} /> : null}
     </Reanimated.View>
   );
 };

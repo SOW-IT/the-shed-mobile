@@ -2508,5 +2508,97 @@ describe("upgrades in the room (docs/adr/0026)", () => {
       expect(events[2]).toMatchObject({ skill: "warp", pull: { x: 1, z: 1 } });
     });
   });
-});
 
+  // The third round (the Archer's six): a phone on the build with the Mage's second round (upgradeSet: 2) knows them
+  // by the skill they come from, as do the first build with upgrades and every phone before them.
+  describe("the third round of upgrades", () => {
+    const ARCHER: Joined = { name: "Archer A", look: LOOK, level: 20, exp: 0, batch: 1, spoils: {}, job: "archer", jobSkills: [{ id: "doubleshot", level: 10 }, { id: "rollshot", level: 10 }, { id: "arrowrain", level: 10 }], jobUpgrades: [{ id: "piercingarrow", level: 2 }, { id: "pinningshot", level: 1 }, { id: "fallingstar", level: 4 }], jobSince: 900_000 };
+    const says = async (room: PlainsRoom<Conn>, conn: Conn, extra: Record<string, unknown>) => {
+      room.open(conn);
+      await room.message(conn, JSON.stringify({ t: "hello", token: `ok:${conn}`, appVersion: CLASS_MIN_APP_VERSION, ...extra }));
+    };
+    const room4 = async () => {
+      const made = setup({ map: "forest1", joined: (id) => (id === "a" ? ARCHER : WATCHER) });
+      await says(made.room, "a", { upgrades: true, upgradeSet: 3 });
+      await says(made.room, "three", { upgrades: true, upgradeSet: 3 });
+      await says(made.room, "two", { upgrades: true, upgradeSet: 2 });
+      await says(made.room, "one", { upgrades: true });
+      await says(made.room, "none", {});
+      const field = made.field();
+      for (const id of ["a", "three", "two", "one", "none"]) Object.assign(field.fighters[id], { x: id === "a" ? 0 : -6, z: 0, hp: 9999 });
+      field.fighters.a.heading = Math.PI / 2;
+      field.monsters = [slime(900, 2), slime(901, 3.5)];
+      field.respawns = Array.from({ length: 30 }, () => Infinity);
+      return made;
+    };
+    const eventsOf = (messages: WholeServerMessage[]) => statesOf(messages).flatMap((state) => state.events);
+    const named = (messages: WholeServerMessage[], kind: "cast" | "hit" | "shot") => [...new Set(eventsOf(messages).flatMap((e) => (e.kind === kind ? [e.skill] : [])))];
+
+    test("the welcome lists the Archer's upgrades only to a phone that knows the third round", async () => {
+      for (const [extra, upgrades] of [
+        [{ upgrades: true, upgradeSet: 3 }, ARCHER.jobUpgrades],
+        [{ upgrades: true, upgradeSet: 4 }, ARCHER.jobUpgrades],
+        [{ upgrades: true, upgradeSet: 2 }, undefined],
+        [{ upgrades: true }, undefined],
+        [{}, undefined],
+      ] as const) {
+        const { room, to } = setup({ joined: () => ARCHER });
+        await says(room, "a", extra);
+        const welcome = to("a").find((m) => m.t === "welcome");
+        expect(welcome, JSON.stringify(extra)).toMatchObject({ jobSkills: ARCHER.jobSkills });
+        expect(welcome && "jobUpgrades" in welcome ? welcome.jobUpgrades : undefined, JSON.stringify(extra)).toEqual(upgrades);
+      }
+    });
+
+    test("a Piercing Arrow reaches a phone on this build by its name, and older ones as Double Shot, its arrow and every hit", async () => {
+      const { room, step, to } = await room4();
+      await room.message("a", JSON.stringify({ t: "skill", skill: "doubleshot", phase: "cast" }));
+      step(20);
+      for (const conn of ["a", "three"]) expect([named(to(conn), "cast"), named(to(conn), "shot"), named(to(conn), "hit")], conn).toEqual([["piercingarrow"], ["piercingarrow"], ["piercingarrow"]]);
+      for (const conn of ["two", "one", "none"]) expect([named(to(conn), "cast"), named(to(conn), "shot"), named(to(conn), "hit")], conn).toEqual([["doubleshot"], ["doubleshot"], ["doubleshot"]]);
+      // Both slimes in the line are hit, and every phone is told both.
+      for (const conn of ["three", "two", "none"]) expect(eventsOf(to(conn)).flatMap((e) => (e.kind === "hit" ? [e.monster] : [])).sort()).toEqual([900, 901]);
+      for (const conn of ["two", "one", "none"]) expect(to(conn).some((m) => /tripleshot|piercingarrow|pinningshot|scattershot|arrowstorm|fallingstar/.test(JSON.stringify(m)))).toBe(false);
+    });
+
+    test("a Falling Star pressed as Arrow Rain on an older phone lands as one, and is told to it as Arrow Rain", async () => {
+      const { room, step, to, field } = await room4();
+      await room.message("a", JSON.stringify({ t: "skill", skill: "arrowrain", phase: "charge" }));
+      step(8);
+      await room.message("a", JSON.stringify({ t: "skill", skill: "arrowrain", phase: "release", held: 400, spot: { x: 2, z: 0 } }));
+      step(30);
+      expect(named(to("three"), "cast")).toEqual(["fallingstar"]);
+      expect(named(to("three"), "hit")).toEqual(["fallingstar"]);
+      expect(named(to("two"), "cast")).toEqual(["arrowrain"]);
+      expect(named(to("two"), "hit")).toEqual(["arrowrain"]);
+      expect(field().fighters.a.readyAt.fallingstar).toBeGreaterThan(0);
+    });
+
+    test("a Pinning Shot's pin is sent on the monster while it lasts", async () => {
+      const { room, step, to, field } = await room4();
+      await room.message("a", JSON.stringify({ t: "skill", skill: "rollshot", phase: "cast" }));
+      step(10);
+      const pinnedUntil = field().monsters.find((m) => m.id === 900)?.pinnedUntil;
+      expect(pinnedUntil).toBeGreaterThan(0);
+      const seen = statesOf(to("three")).flatMap((state) => state.monsters).filter((m) => m.id === 900 && m.pinnedUntil !== undefined);
+      expect(seen.at(-1)?.pinnedUntil).toBe(pinnedUntil);
+      expect(seen.at(-1)?.pinnedAt).toBe(field().monsters.find((m) => m.id === 900)?.pinnedAt);
+      expect(seen.at(-1)?.pinnedAt).toBeGreaterThan(0);
+    });
+
+    test("a cooldown already running on an Archer's upgrade is told to an older phone on the skill it comes from", async () => {
+      const now = 1_000_000;
+      const combat = { readyAt: { piercingarrow: now + 4000, pinningshot: now + 900, fallingstar: now + 8000 } };
+      for (const [extra, readyAt] of [
+        [{ upgrades: true, upgradeSet: 3 }, combat.readyAt],
+        [{ upgrades: true, upgradeSet: 2 }, { doubleshot: now + 4000, rollshot: now + 900, arrowrain: now + 8000 }],
+        [{}, { doubleshot: now + 4000, rollshot: now + 900, arrowrain: now + 8000 }],
+      ] as const) {
+        const { room, to } = setup({ map: "forest1", joined: () => ({ ...ARCHER, combat }) });
+        await says(room, "a", extra);
+        const welcome = to("a").find((m) => m.t === "welcome");
+        expect(welcome && "readyAt" in welcome ? welcome.readyAt : undefined, JSON.stringify(extra)).toEqual(readyAt);
+      }
+    });
+  });
+});

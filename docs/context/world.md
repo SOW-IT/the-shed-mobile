@@ -529,6 +529,17 @@ damage in their place, up to its HP, and is gone after 5 seconds. A new one
 replaces the old; they don't add up. A hit it takes whole shows "Blocked".
 _Avoid_: barrier, guard (a guard, as Iron Wall's, cuts every hit by a share)
 
+**Pinned**:
+What an Archer's Pinning Shot does to the monster it hits: for a second and a
+half to three seconds it can't move, chase or be knocked back, but still hurts
+whoever stands against it. A boss is never pinned.
+_Avoid_: rooted, frozen, stunned (a stun is the short pause after any hit)
+
+**Falling Star mark**:
+The golden mark an Archer's Falling Star puts on the ground where it will land,
+0.8 seconds before it does. Everyone in the map sees it.
+_Avoid_: target, reticle (the Archer's own aim ring while holding)
+
 **Arrow Rain aim**:
 Where an Archer's Arrow Rain lands. While it's held the joystick aims the
 ring instead of walking: the stick's direction is the bearing and its tilt the
