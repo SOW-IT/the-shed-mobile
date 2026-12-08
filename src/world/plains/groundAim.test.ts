@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { addFighter, advance, askCast, lockOn, newField, newFighter, type Field, type FieldEvent } from "../../../shared/plains";
 import { GROUND_AIM_NEAR, tiltDistance } from "../../../shared/plainsGroundAim";
 import { JOB_BASICS } from "../../../shared/plainsJobs";
-import { AIM_LET_GO_MS, aimingStick, fineStick, groundAim, nextAim, NO_AIM, type AimState } from "./groundAim";
+import { AIM_LET_GO_MS, aimingStick, fineStick, groundAim, holdAim, nextAim, NO_AIM, type AimState } from "./groundAim";
 
 const T0 = 1_000_000;
 const REACH = JOB_BASICS.archer.reach;
@@ -91,6 +91,36 @@ describe("the phone's ground aim", () => {
     const held = feed([[0, { x: 0, z: 0.6 }], [40, { x: 0, z: 0.14 }]]);
     expect(landsWhereShown(held, 50)).toBeCloseTo(tiltDistance(0.6, REACH), 2);
     expect(landsWhereShown(held, 40 + AIM_LET_GO_MS + 1)).toBeCloseTo(GROUND_AIM_NEAR, 2);
+  });
+
+  const feedHolding = (since: number, samples: [number, { x: number; z: number } | null][]) => samples.reduce<AimState>((aim, [at, stick]) => nextAim(aim, fineStick(stick), T0 + at), holdAim(NO_AIM, T0 + since));
+
+  test("while the skill is held, a stick resting in the dead zone keeps the last pushed aim past the let-go window", () => {
+    const full = feedHolding(0, [[10, { x: 0, z: 1 }], [100, { x: 0, z: 0.05 }]]);
+    expect(landsWhereShown(full, 100 + AIM_LET_GO_MS + 500)).toBeCloseTo(REACH, 2);
+    const half = feedHolding(0, [[10, { x: 0, z: 0.45 }], [100, { x: 0, z: 0.1 }], [400, { x: 0, z: 0.02 }]]);
+    expect(landsWhereShown(half, 100 + AIM_LET_GO_MS + 5000)).toBeCloseTo(tiltDistance(0.45, REACH), 2);
+  });
+
+  test("while the skill is held, lifting the stick thumb keeps the last pushed aim past the let-go window, never full reach ahead", () => {
+    const lifted = feedHolding(0, [[10, { x: 0, z: 0.45 }], [100, null]]);
+    expect(aimingStick(lifted, T0 + 100 + AIM_LET_GO_MS + 600)).toEqual({ x: 0, z: 0.45 });
+    expect(landsWhereShown(lifted, 100 + AIM_LET_GO_MS + 600)).toBeCloseTo(tiltDistance(0.45, REACH), 2);
+  });
+
+  test("a stick never pushed during the hold keeps the default, and an aim let go before the hold still expires", () => {
+    const never = feedHolding(0, [[10, { x: 0, z: 0.05 }], [50, null]]);
+    expect(landsWhereShown(never, 50 + AIM_LET_GO_MS + 600)).toBeCloseTo(REACH, 2);
+    expect(aimingStick(never, T0 + 50 + AIM_LET_GO_MS + 600)).toBeNull();
+    const before = [[0, { x: 0, z: 0.45 }], [50, null]] as [number, { x: number; z: number } | null][];
+    const heldAfter = holdAim(feed(before), T0 + 100);
+    expect(aimingStick(heldAfter, T0 + 50 + AIM_LET_GO_MS)).toEqual({ x: 0, z: 0.45 });
+    expect(aimingStick(heldAfter, T0 + 50 + AIM_LET_GO_MS + 1)).toBeNull();
+  });
+
+  test("letting go of the skill ends the hold, so the kept aim expires again", () => {
+    const released = holdAim(feedHolding(0, [[10, { x: 0, z: 0.45 }], [100, null]]), null);
+    expect(aimingStick(released, T0 + 100 + AIM_LET_GO_MS + 1)).toBeNull();
   });
 
   test("a deliberate aim inside the dead zone is kept through the lift, never full reach", () => {

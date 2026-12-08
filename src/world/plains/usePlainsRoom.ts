@@ -56,7 +56,7 @@ import type { Learned } from "../../../shared/plainsSkills";
 import { basicKnockbackOf, castCooldownOf, castLevelOf, isChargeSkill, isJobSkillId, jobSkillLevel, type CastSkill, type LearnedJobSkills } from "../../../shared/plainsJobs";
 import { killsAfterEvents, killsAfterSave, NO_KILLS, type KillCount } from "./killCount";
 import { bagShown, lootAfter, lootSaved, NO_LOOT, type Loot } from "./unsavedLoot";
-import { aimingStick, fineStick, groundAim, nextAim, NO_AIM, type AimState } from "./groundAim";
+import { aimingStick, fineStick, groundAim, holdAim, nextAim, NO_AIM, type AimState } from "./groundAim";
 import { MAX_COPY, roomPath, type ClientMessage, type Profile, type SeenFighter, type SeenMonster, type ServerMessage, type Stick } from "../../../shared/plainsRoom";
 import { PARTY_REFUSALS, type PartyAskKind } from "../../../shared/plainsParty";
 import { ARROW_FLIGHT_MS, effectsOf, fliesAsArrow, keptFor } from "./fieldEffects";
@@ -278,6 +278,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
       localCharge = at;
       localCharged = skill;
       if (skill) chargedRef.current = skill;
+      aimStick.current = holdAim(aimStick.current, at === null ? null : Date.now());
     };
     let attackFacing: AttackFacing = null;
     let claimLevelAfter = 0;

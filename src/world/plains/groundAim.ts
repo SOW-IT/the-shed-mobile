@@ -3,7 +3,7 @@ import { GROUND_AIM_DEAD_ZONE, groundAimOf, stickGroundAim, type GroundAimSource
 import type { CastSkill } from "../../../shared/plainsJobs";
 
 type Spot = { x: number; z: number };
-export type AimState = { held: Spot | null; kept: { stick: Spot; at: number } | null };
+export type AimState = { held: Spot | null; kept: { stick: Spot; at: number } | null; holdSince: number | null };
 type GroundAim = { spot: Spot; offset: Spot; heading: number; source: GroundAimSource | "lock" };
 
 export const AIM_LET_GO_MS = 200;
@@ -17,19 +17,23 @@ export const fineStick = (stick: Spot | null): Spot | null => {
   return { x: thousandths(stick.x * scale), z: thousandths(stick.z * scale) };
 };
 
-export const NO_AIM: AimState = { held: null, kept: null };
+export const NO_AIM: AimState = { held: null, kept: null, holdSince: null };
 
 const pushed = (stick: Spot | null): stick is Spot => stick !== null && Math.hypot(stick.x, stick.z) > GROUND_AIM_DEAD_ZONE;
 
-const fresh = (kept: AimState["kept"], at: number) => (kept && at - kept.at <= AIM_LET_GO_MS ? kept : null);
+const pushedThisHold = (aim: AimState) => (aim.kept && aim.holdSince !== null && aim.kept.at >= aim.holdSince && pushed(aim.kept.stick) ? aim.kept : null);
+
+const fresh = (aim: AimState, at: number) => pushedThisHold(aim) ?? (aim.kept && at - aim.kept.at <= AIM_LET_GO_MS ? aim.kept : null);
+
+export const holdAim = (aim: AimState, since: number | null): AimState => ({ ...aim, holdSince: since });
 
 export const nextAim = (was: AimState, stick: Spot | null, at: number): AimState => {
-  if (pushed(stick)) return { held: stick, kept: null };
+  if (pushed(stick)) return { ...was, held: stick, kept: null };
   const keep = was.held && (pushed(was.held) || stick === null) ? { stick: was.held, at } : null;
-  return { held: stick, kept: fresh(was.kept, at) ?? keep };
+  return { ...was, held: stick, kept: fresh(was, at) ?? keep };
 };
 
-export const aimingStick = (aim: AimState, at: number) => (pushed(aim.held) ? aim.held : (fresh(aim.kept, at)?.stick ?? aim.held));
+export const aimingStick = (aim: AimState, at: number) => (pushed(aim.held) ? aim.held : (fresh(aim, at)?.stick ?? aim.held));
 
 export const groundAim = (skill: CastSkill, level: number, stick: Spot | null, me: Spot & { heading: number }, locked: (Spot & { bornAt: number }) | undefined, now: number): GroundAim | null => {
   const aim = groundAimOf(skill, level);
