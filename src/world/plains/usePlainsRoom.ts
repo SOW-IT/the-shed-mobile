@@ -13,6 +13,7 @@ import {
   castWaitMs,
   chargeNeeds,
   dashPush,
+  galeLength,
   HEAVY_MS,
   hitAtMs,
   hitPush,
@@ -45,7 +46,12 @@ import {
   type QuestId,
   type SpoilId,
   TELEPORT_CALM_MS,
+  ultimateHaste,
+  ultimatePace,
+  veiled,
+  raging,
 } from "../../../shared/plains";
+import { isUltimateId, meterFull, ultimateLastsMs, GALE } from "../../../shared/plainsUltimates";
 import { firstHitMs, flashedBy, holdOver, keptAfterShown, keptWhileHeld, leadOf, splitEarly, splitLandings, type Unlanded } from "./earlyHits";
 import { laggedLine, traceFrame } from "./lagSim";
 import { freshAsks, pausedAsks, type SkillAsk } from "./skillQueue";
@@ -58,7 +64,7 @@ import { basicKnockbackOf, castCooldownOf, castLevelOf, isChargeSkill, isJobSkil
 import { killsAfterEvents, killsAfterSave, NO_KILLS, type KillCount } from "./killCount";
 import { bagShown, lootAfter, lootSaved, NO_LOOT, type Loot } from "./unsavedLoot";
 import { aimingStick, fineStick, groundAim, holdAim, nextAim, NO_AIM, type AimState } from "./groundAim";
-import { MAX_COPY, roomPath, type ClientMessage, type Profile, type SeenFighter, type SeenMonster, type ServerMessage, type Stick } from "../../../shared/plainsRoom";
+import { MAX_COPY, roomPath, type ClientMessage, type Profile, type SeenFighter, type SeenMonster, type ServerMessage, type Stick, type UltimateShown } from "../../../shared/plainsRoom";
 import { PARTY_REFUSALS, type PartyAskKind } from "../../../shared/plainsParty";
 import { effectsOf, flightMs, keptFor } from "./fieldEffects";
 import { timeShots, type ShotTime, type Volleys } from "./shotTiming";
@@ -99,7 +105,8 @@ export type Effect =
   | { id: number; kind: "shot"; shot: "claw" | "arrow" | "fireball"; from: { x: number; z: number }; to: { x: number; z: number }; at: number; by: string; nth?: number; monster?: number; rolled?: true; burst?: number }
   | { id: number; kind: "zone"; skill: ZoneSkill; x: number; z: number; heading: number; size: number; lasts: number; at: number }
   | { id: number; kind: "banner"; text: string; at: number }
-  | { id: number; kind: "stomp"; x: number; z: number; radius: number; at: number };
+  | { id: number; kind: "stomp"; x: number; z: number; radius: number; at: number }
+  | { id: number; kind: "gale"; from: { x: number; z: number }; to: { x: number; z: number }; heading: number; at: number };
 
 export type TrailSkill = "dash" | "pierce" | "blink" | "dodge" | "rollshot" | "twinstab" | "rush";
 export type ZoneSkill = "groupheal" | "arrowrain" | "fanofknives" | "cleave";
@@ -272,6 +279,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
     let readyAt: Partial<Record<CastSkill, number>> = {};
     let rejoins = 0;
     let localCast: Cast | null = null;
+    let localUlt: UltimateShown | null = null;
     let safeUntil = 0;
     let localCharge: number | null = null;
     let localCharged: CastSkill | null = null;
@@ -338,6 +346,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
           readyAt = { ...readyAt, [event.skill]: 0 };
           if (localCast?.skill === event.skill) localCast = null;
           if (event.skill === "dodge" || event.skill === "pierce") safeUntil = 0;
+          if (isUltimateId(event.skill)) localUlt = null;
           if (localCharged === event.skill || (localCharged === null && event.skill === "pierce")) charge(null, null);
         } else if ((event.kind === "hit" && event.by === me) || (event.kind === "miss" && event.fighter === me)) {
           if (!answered) awaiting.shift();
@@ -464,8 +473,12 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
       if (!seenMe || !newest) return;
       const now = serverNow;
       const myJob = seenMe.job;
-      const swingDuration = swingMs(myJob);
-      const hitAt = hitAtMs(myJob);
+      if (localUlt && (now >= localUlt.until || seenMe.dead || (seenMe.ultimate?.skill === localUlt.skill && seenMe.ultimate.at >= localUlt.at - 2000))) localUlt = null;
+      const ultShown = localUlt ?? seenMe.ultimate;
+      const ultNow = ultShown && now < ultShown.until ? { ultimate: ultShown } : {};
+      const haste = ultimateHaste(ultNow, now);
+      const swingDuration = swingMs(myJob, haste);
+      const hitAt = hitAtMs(myJob, haste);
       const castingNow = localCharge !== null || (localCast !== null && now < localCast.at + castLasts(localCast.skill));
       const heavyNow = localCast !== null && localCast.skill === "heavy" && now < localCast.at + HEAVY_MS ? localCast : null;
       const pressedAt = pressRef.current;
@@ -481,7 +494,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
       stopWalkRef.current = false;
       // The room stops your fighter once it hasn't heard from this phone for AWAY_MS, so the phone stops it then too.
       const rootedNow = localCast !== null && castRoots(localCast.skill) && now < localCast.at + castLasts(localCast.skill);
-      own = moveOwn(own, { map, stick: seenMe.dead || quietFor >= AWAY_MS ? null : sentStick.current, walkTo: null, swinging: (swingAt !== null && now < swingAt + swingDuration) || localCharge !== null || rootedNow, job: myJob }, local);
+      own = moveOwn(own, { map, stick: seenMe.dead || quietFor >= AWAY_MS ? null : sentStick.current, walkTo: null, swinging: (swingAt !== null && now < swingAt + swingDuration) || localCharge !== null || rootedNow, job: myJob, pace: ultimatePace(ultNow, now) }, local);
       const dt = Math.min(0.1, elapsed / 1000);
       for (const [monster, until] of gone) if (local > until) gone.delete(monster);
       for (const [monster, flash] of flashes) if (local - flash.at > FLASH_KEEP_MS) flashes.delete(monster);
@@ -518,7 +531,8 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
       if (lockHeading !== null && !sentStick.current && !seenMe.dead) own = { ...own, heading: lockHeading };
       // A class cast (Cleave and the rest) holds the heading it was released at, as the room does, until it ends.
       const classNow = localCast !== null && isJobSkillId(localCast.skill) && now < localCast.at + castLasts(localCast.skill) ? localCast : null;
-      const facingCast = castNow ?? classNow;
+      const galeNow = localCast !== null && localCast.skill === "galearrow" && now < localCast.at + castLasts(localCast.skill) ? localCast : null;
+      const facingCast = castNow ?? classNow ?? galeNow;
       const activeAttack = seenMe.dead
         ? null
         : facingCast
@@ -539,7 +553,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
       hpRef.current = { hp, top: maxHp(shown.level, shown.job), dead: shown.dead };
       const castShown = castNow ?? classNow;
       const shownCast = castShown ? { skill: castShown.skill, at: castShown.at, heading: castShown.heading, ...(castShown.moveMs === undefined ? {} : { moveMs: castShown.moveMs }) } : null;
-      const me = { ...shown, heading: facing, lockedOn, swingAt: swingAt === null ? null : swingAt + stopped, guardUntil, hp, cast: shownCast, charging: localCharge, ...(localCharge !== null && localCharged !== null && localCharged !== "pierce" ? { charged: localCharged } : { charged: undefined }) };
+      const me = { ...shown, heading: facing, lockedOn, swingAt: swingAt === null ? null : swingAt + stopped, guardUntil, hp, cast: shownCast, charging: localCharge, ...(localCharge !== null && localCharged !== null && localCharged !== "pierce" ? { charged: localCharged } : { charged: undefined }), ...(ultNow.ultimate ? { ultimate: ultNow.ultimate } : { ultimate: undefined }), ...(localUlt ? { ult: 0 } : {}) };
       const held = heldRef.current;
       const potions = sipping ? { ...held, [sipping.potion]: Math.max(0, (held[sipping.potion] ?? 0) - 1) } : held;
       const ws0 = socket.current;
@@ -584,6 +598,11 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
           const stab = skill === "twinstab" ? jobMotion(skill, level, { ...me, lockedOn }, heading, now, shownMonsters) : null;
           localCast = { skill, at: now, heading, level, landed: firstHitMs(skill) === null, ...(stab ? { moveMs: stab.moveMs } : {}) };
           safeUntil = safeAfterRelease(skill, held, now, safeUntil);
+          if (skill === "galearrow") {
+            const length = galeLength(me, heading);
+            localUlt = { skill, at: now, until: now + GALE.gatherMs + (length / GALE.speed) * 1000 };
+            effects = [...effects, { id: id(), kind: "gale", from: { x: me.x, z: me.z }, to: { x: me.x + Math.sin(heading) * length, z: me.z + Math.cos(heading) * length }, heading, at: now }];
+          }
           if (skill === "pierce" || skill === "twinstab") {
             const lunge = stab ? stab.push : lungePush(heading, pierceTarget(now, me, heading, shownMonsters, pierceCharge(level, held).reach).distance);
             if (lunge) own = pushOwn(own, lunge);
@@ -600,6 +619,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
           continue;
         }
         if (now < (readyAt[skill] ?? 0)) continue;
+        if (isUltimateId(skill) && (!meterFull(me.ult ?? 0) || me.ultimate !== undefined)) continue;
         if (isChargeSkill(skill)) {
           charge(skill, now, ask.at);
           put(ws0, { t: "skill", skill, phase: "charge", ...timing(), at: Date.now() });
@@ -612,6 +632,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         readyAt = { ...readyAt, [skill]: now + castCooldownOf(skill, level) };
         localCast = { skill, at: now, heading: castHeading, level, landed: firstHitMs(skill) === null, ...(motion && skill === "rush" ? { moveMs: motion.moveMs } : {}) };
         safeUntil = safeAfterCast(skill, level, now, safeUntil);
+        if (isUltimateId(skill)) localUlt = { skill, at: now, until: now + ultimateLastsMs(skill) };
         const push = skill === "dash" ? dashPush(heading) : (motion?.push ?? null);
         if (push && skill === "blink") {
           const landed = pushEnd(me, push, map);
@@ -638,13 +659,13 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
       }
       const ws = socket.current;
       // Pierce's lunge takes no bump in the room, so the phone neither bounces you back nor reports one (Greptile on #771).
-      const lunging = bumpProof(localCast, safeUntil, now);
+      const lunging = bumpProof(localCast, safeUntil, now) || veiled(ultNow, now);
       if (!stalled && !seenMe.dead && now >= guardUntil && ws && !lunging) {
         // A monster mid-move doesn't hurt on touch in the room, so it doesn't bump you here either.
         const touching = shownMonsters.find((m) => !outOfReach(m, now) && !gone.has(m.id) && !spawning({ now }, m) && !m.move && Math.hypot(m.x - me.x, m.z - me.z) < TOUCH_RANGE);
         if (touching) {
           localGuard = now + BUMP_GUARD_MS;
-          own = pushOwn(own, knockFor(touching, me, touching.heading, KNOCKBACK));
+          if (!raging(ultNow, now)) own = pushOwn(own, knockFor(touching, me, touching.heading, KNOCKBACK));
           put(ws, { t: "touch", monster: touching.id, rewind: rewind(), at: local });
         }
       }
@@ -681,7 +702,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         if (away) ws.close();
         else {
           const version = appVersion();
-          put(ws, { t: "hello", token: tokenRef.current ?? "", autoLock: autoLockRef.current, touch: true, ...(fromRef.current ? { from: fromRef.current } : {}), ...(wasIn ? { back: true } : {}), ...(version ? { appVersion: version } : {}), upgrades: true, delta: true, party: true });
+          put(ws, { t: "hello", token: tokenRef.current ?? "", autoLock: autoLockRef.current, touch: true, ...(fromRef.current ? { from: fromRef.current } : {}), ...(wasIn ? { back: true } : {}), ...(version ? { appVersion: version } : {}), upgrades: true, delta: true, party: true, ultimates: true });
         }
       };
       ws.onmessage = (event) => {
@@ -831,6 +852,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         readyAt = {};
         rejoins += 1;
         localCast = null;
+        localUlt = null;
         safeUntil = 0;
         charge(null, null);
         attackFacing = null;

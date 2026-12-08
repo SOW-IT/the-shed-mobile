@@ -9,8 +9,9 @@ import { SKILLS, SLOT_KEYS, type Learned, type SkillId } from "@shared/plainsSki
 import { castName, type CastSkill } from "@shared/plainsJobs";
 import { RED_POTION } from "@shared/plainsPotions";
 import { api } from "../../../convex/_generated/api";
-import { garden, hud, plains as colours } from "../palette";
-import { defaultSpots, fitSpots, HUD_PIECES, pieceSize, placeSpot, sameSpots, SKILL_ICON_SIZE, spotOf, type HudLayout, type HudPiece, type HudScreen } from "./hudLayout";
+import { garden, hud, plains as colours, ultimates as tint } from "../palette";
+import { ULTIMATES, type UltimateId } from "@shared/plainsUltimates";
+import { defaultSpots, fitSpots, HUD_PIECES, pieceSize, placeSpot, sameSpots, shownSpots, SKILL_ICON_SIZE, spotOf, type HudLayout, type HudPiece, type HudScreen } from "./hudLayout";
 import { PotionIcon } from "./PotionIcon";
 import { SKILL_ICONS } from "./skillIcons";
 import { touchOf, unturnedTouches, type Touch } from "./touches";
@@ -30,6 +31,7 @@ type Props = {
   /** A classed player's rings: their class skills in the order learned, shown as they are (only beginner skills are assigned here). */
   classSlots?: readonly (CastSkill | null)[];
   spots: HudLayout;
+  ultimate?: UltimateId | null;
   onCancel: () => void;
   onSaved: () => void;
 };
@@ -44,7 +46,8 @@ const PANEL_MAX = 320;
 
 const slotName = (slot: number) => (Platform.OS === "web" ? SLOT_KEYS[slot].toUpperCase() : `${slot + 1}`);
 
-export const HudEditor = ({ screen, left, turned, learned, slots, classSlots, spots, onCancel, onSaved }: Props) => {
+export const HudEditor = ({ screen, left, turned, learned, slots, classSlots, spots, ultimate = null, onCancel, onSaved }: Props) => {
+  const pieces = HUD_PIECES.filter((piece) => piece !== "ultimate" || ultimate !== null);
   const save = useMutation(api.plains.saveHud);
   const [draft, setDraft] = useState({ slots, spots });
   const [picked, setPicked] = useState<Chip | null>(null);
@@ -68,7 +71,7 @@ export const HudEditor = ({ screen, left, turned, learned, slots, classSlots, sp
   };
 
   const pieceUnder = (touch: Touch, only?: "skills") => {
-    for (const piece of HUD_PIECES) {
+    for (const piece of pieces) {
       if (only === "skills" && typeof piece !== "number") continue;
       const box = boxOf(piece, draft.spots);
       const r = box.size / 2;
@@ -143,7 +146,7 @@ export const HudEditor = ({ screen, left, turned, learned, slots, classSlots, sp
     }
     const size = pieceSize(held.piece);
     const want = { right: now.width - (touch.x - held.grabX) - size, bottom: now.height - (touch.y - held.grabY) - size };
-    setDraft((was) => ({ ...was, spots: placeSpot(was.spots, held.piece, want, now) }));
+    setDraft((was) => ({ ...was, spots: placeSpot(was.spots, held.piece, want, now, pieces) }));
   };
 
   const handlers = useRef({ down, move, up });
@@ -181,7 +184,7 @@ export const HudEditor = ({ screen, left, turned, learned, slots, classSlots, sp
     setBusy(true);
     setProblem(null);
     const moved = !sameSpots(draft.spots, defaultSpots(screen));
-    save({ slots: draft.slots, ...(moved ? { spots: fitSpots(draft.spots, screen) } : {}) })
+    save({ slots: draft.slots, ...(moved ? { spots: shownSpots(fitSpots(draft.spots, screen), ultimate !== null) } : {}) })
       .then(onSaved)
       .catch((error: unknown) => setProblem(error instanceof ConvexError && typeof error.data === "string" ? error.data : "Couldn't save your HUD. Try again."))
       .finally(() => setBusy(false));
@@ -195,7 +198,7 @@ export const HudEditor = ({ screen, left, turned, learned, slots, classSlots, sp
       <GestureDetector gesture={gesture} touchAction="none">
         <View style={styles.scrim} accessibilityLabel="Edit HUD. Drag the rings and the attack button to move them." />
       </GestureDetector>
-      {HUD_PIECES.map((piece) => {
+      {pieces.map((piece) => {
         const dragged = drag?.kind === "piece" && drag.piece === piece ? drag : null;
         const box = boxOf(piece, draft.spots);
         const skill: CastSkill | null = typeof piece === "number" ? ((classSlots ?? draft.slots)[piece] ?? null) : null;
@@ -203,11 +206,11 @@ export const HudEditor = ({ screen, left, turned, learned, slots, classSlots, sp
           <View
             key={String(piece)}
             pointerEvents="none"
-            style={[styles.ring, piece === "attack" ? styles.attack : null, { left: dragged ? dragged.x : box.x, top: dragged ? dragged.y : box.y, width: box.size, height: box.size, borderRadius: box.size / 2 }, dragged ? styles.ringHeld : null, picked && typeof piece === "number" ? styles.ringTarget : null]}
-            accessibilityLabel={typeof piece === "number" ? `Slot ${slotName(piece)}: ${skill ? castName(skill) : "empty"}` : piece === "attack" ? "Attack" : undefined}
+            style={[styles.ring, piece === "attack" ? styles.attack : piece === "ultimate" ? styles.ultimate : null, { left: dragged ? dragged.x : box.x, top: dragged ? dragged.y : box.y, width: box.size, height: box.size, borderRadius: box.size / 2 }, dragged ? styles.ringHeld : null, picked && typeof piece === "number" ? styles.ringTarget : null]}
+            accessibilityLabel={typeof piece === "number" ? `Slot ${slotName(piece)}: ${skill ? castName(skill) : "empty"}` : piece === "attack" ? "Attack" : piece === "ultimate" && ultimate ? ULTIMATES[ultimate].name : undefined}
             testID={typeof piece === "number" ? `plains-hud-slot-${piece}` : `plains-hud-${piece}`}
           >
-            {piece === "attack" ? <Ionicons name="flash" size={34} color={hud.card} /> : piece === "potion" ? <PotionIcon potion={RED_POTION} size={24} /> : skill ? <Ionicons name={SKILL_ICONS[skill]} size={SKILL_ICON_SIZE} color={hud.card} /> : null}
+            {piece === "attack" ? <Ionicons name="flash" size={34} color={hud.card} /> : piece === "ultimate" && ultimate ? <Ionicons name={SKILL_ICONS[ultimate]} size={28} color={tint.meter} /> : piece === "potion" ? <PotionIcon potion={RED_POTION} size={24} /> : skill ? <Ionicons name={SKILL_ICONS[skill]} size={SKILL_ICON_SIZE} color={hud.card} /> : null}
             {typeof piece === "number" ? <Text style={styles.slotName}>{slotName(piece)}</Text> : null}
           </View>
         );
@@ -220,7 +223,7 @@ export const HudEditor = ({ screen, left, turned, learned, slots, classSlots, sp
         {classSlots ? null : <View pointerEvents="none" style={styles.chipRow} testID="plains-hud-chip-row" />}
         <Text style={styles.hint}>
           {classSlots ? "Your class skills fill the rings in the order you learned them. " : learned.length === 0 ? "Learn skills in the Skills window to place them. " : "Drag a skill onto a ring, or tap a skill then a ring. "}
-          Drag the rings and the attack button to move them.
+          {ultimate ? "Drag the rings, the attack button and the Ultimate to move them." : "Drag the rings and the attack button to move them."}
         </Text>
         {problem ? <Text style={styles.problem}>{problem}</Text> : null}
         <View style={styles.buttons}>
@@ -264,6 +267,7 @@ export const HudEditor = ({ screen, left, turned, learned, slots, classSlots, sp
 const styles = StyleSheet.create({
   scrim: { position: "absolute", left: 0, right: 0, top: 0, bottom: 0, backgroundColor: hud.scrim },
   attack: { backgroundColor: colours.attack, borderWidth: 2 },
+  ultimate: { backgroundColor: tint.face, borderWidth: 5, borderColor: tint.meter },
   ring: { position: "absolute", borderWidth: 1.5, borderColor: colours.rim, backgroundColor: colours.glass, alignItems: "center", justifyContent: "center" },
   ringHeld: { borderColor: hud.accent, borderWidth: 2.5 },
   ringTarget: { borderColor: hud.accent },

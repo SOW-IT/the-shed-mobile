@@ -1,7 +1,8 @@
 import { isCastSkill, type CastSkill } from "./plainsJobs";
+import { keptMeter } from "./plainsUltimates";
 
 export type ReadyAt = Partial<Record<CastSkill, number>>;
-export type Combat = { readyAt?: ReadyAt };
+export type Combat = { readyAt?: ReadyAt; ult?: number };
 
 export const COOLDOWN_KEEP_MS = 10 * 60_000;
 
@@ -16,8 +17,17 @@ export const runningCooldowns = (readyAt: unknown, now: number): ReadyAt => {
 };
 
 export const combatOf = (raw: unknown, now: number): Combat => {
-  const readyAt = runningCooldowns(typeof raw === "object" && raw !== null ? (raw as { readyAt?: unknown }).readyAt : undefined, now);
-  return Object.keys(readyAt).length > 0 ? { readyAt } : {};
+  const sent = typeof raw === "object" && raw !== null ? (raw as { readyAt?: unknown; ult?: unknown }) : {};
+  const readyAt = runningCooldowns(sent.readyAt, now);
+  const ult = keptMeter(sent.ult);
+  return { ...(Object.keys(readyAt).length > 0 ? { readyAt } : {}), ...(ult === undefined ? {} : { ult }) };
+};
+
+export const withoutMeter = (combat: Combat | undefined): Combat | undefined => {
+  if (!combat || combat.ult === undefined) return combat;
+  const rest: Combat = { ...combat };
+  delete rest.ult;
+  return rest;
 };
 
 export const cooldownsMoved = (running: ReadyAt, saved: ReadyAt) => Object.entries(running).some(([skill, at]) => saved[skill as CastSkill] !== at);

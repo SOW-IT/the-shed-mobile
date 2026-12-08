@@ -534,6 +534,21 @@ dagger, greatsword or staff. A beginner can buy none. One already owned by
 someone of another job (bought before 7 Dec 2026, or kept after a class reset)
 stays in their Bag and can be sold, but not equipped.
 
+**Ultimate**:
+A class's one big move, there from the moment you have a class (no skill
+point): Arcane Beam (Mage), Gale Arrow (Archer), Rage (Warrior) and Shadow Veil
+(Rogue). It has its own round button just above the attack button (T on the
+web) and can be used only when the **Ultimate meter** is full, which it empties.
+_Avoid_: super, special (a **Special move** is a monster's), limit break
+
+**Ultimate meter**:
+The ring round the Ultimate button. It fills only from damage you deal to
+monsters yourself (not overkill, not a party member's), about 90 s of steady
+fighting with your basic attack to fill, and glows when full. It never drains,
+doesn't fill while an Ultimate runs, empties when you die or reset your class,
+and is kept between maps the same way skill cooldowns are.
+_Avoid_: rage bar, energy, charge (a **Class skill** charges)
+
 **Class advancement notice**:
 The card a beginner sees from Lv. 10 until they accept a Class quest: above
 the HP bar in the fields ("go back to the Garden"), and above the chat bar in
