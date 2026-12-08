@@ -2423,7 +2423,7 @@ const flies = (field: Field, m: Monster, spec: MoveSpec, target: Fighter | undef
   if (!aloft) {
     if (spawning(field, m)) return false;
     m.aloftSince = now;
-    m.nextMoveAt = Math.max(m.nextMoveAt ?? 0, now + gapAfter(spec.gapMs, m.id, now) - (spec.lowMs ?? 0));
+    if ((m.nextMoveAt ?? 0) <= now) m.nextMoveAt = now + gapAfter(spec.gapMs, m.id, now) - (spec.lowMs ?? 0);
     m.push = null;
     m.moving = false;
     return true;

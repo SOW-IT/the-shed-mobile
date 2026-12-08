@@ -379,6 +379,20 @@ describe("the hawk dives", () => {
     expect(m.z).toBeCloseTo(0);
   });
 
+  test("taking off after a dive keeps the gap picked when it landed", () => {
+    const m = monster("hawk", { x: ORBIT_RADIUS, z: 0 }, "target", { aloftSince: START - 1000, nextMoveAt: START + 500 });
+    const field = fieldWith("highlands2", [{ id: "target", at: { x: 0, z: 0 } }], m);
+    const spec = moveOf("hawk");
+    stepTo(field, START + 500 + spec.windupMs + spec.flightMs);
+    const landed = field.now;
+    const deadline = landed + gapAfter(spec.gapMs, 7, landed);
+    expect(m.nextMoveAt).toBe(deadline);
+    field.fighters.target.x = 3;
+    stepTo(field, landed + (spec.lowMs ?? 0) + STEP_MS);
+    expect(m.aloftSince).not.toBeNull();
+    expect(m.nextMoveAt).toBe(deadline);
+  });
+
   test("low after a dive, a swing lands, a hit doesn't keep it down past lowUntil, and then it takes off again", () => {
     const m = monster("hawk", { x: 0, z: 0 }, "hitter", { aloftSince: null, lowUntil: START + 500, nextMoveAt: START + 60_000 });
     const field = fieldWith("highlands2", [{ id: "hitter", at: { x: 0, z: 1 } }], m);
