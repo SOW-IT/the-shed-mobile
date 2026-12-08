@@ -18,6 +18,7 @@ import { depthOf, inView, originCamera, plainsCamera, sightAround, sightCell, TI
 import { useBatterySaver, useWorldSetting } from "../settings";
 import { FIREBALL_BURST_MS, FIREBALL_FLIGHT_MS, isGroundZone, zoneLasts } from "./fieldEffects";
 import { BANNER_MS, usePlainsRoom, type Effect, type FieldView } from "./usePlainsRoom";
+import { keysAimNow } from "./groundAim";
 import { Birds, birdsFlying, Butterflies, Ground, Plants } from "./Scenery";
 import { WorldMapCard, type Teleport } from "./WorldMapCard";
 import { QuestCard, QuestsTab } from "./QuestCard";
@@ -207,7 +208,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
   const partyControls = usePartyControls(game);
   const { refreshParty } = game;
   const partyKey = party === undefined ? null : party === null ? "none" : `${party.id}:${party.leader}:${party.members.map((m) => m.userId).join(",")}`;
-  const { frames, setStick, setAttack, lockOnto, drink, flush, pressSkill, releaseSkill, relearn } = game;
+  const { frames, setStick, setAimKeys, setAttack, lockOnto, drink, flush, pressSkill, releaseSkill, relearn } = game;
   const joined = useFrame(frames, (view) => view !== null);
   const cantOpen = game.status === "denied" || game.status === "unavailable" || game.status === "replaced";
   useEffect(() => {
@@ -355,12 +356,25 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
     if (Platform.OS !== "web" || typeof window === "undefined") return;
     const held = new Set<string>();
     const heldSkills = new Map<string, string>();
+    const pressedAt = new Map<string, number>();
     const keyOf = (event: KeyboardEvent) => keyName(event.key);
     const slotIdOf = (key: string) => {
       if (key === currentBindings().ultimate) return ULTIMATE_KEY;
       return SKILL_KEYS[skillSlotOf(key)] ?? null;
     };
     const skillIn = (slotId: string) => (slotId === ULTIMATE_KEY ? ultimateRef.current : slotsRef.current[SKILL_KEYS.indexOf(slotId)]);
+    // Whether the movement keys walk the held skill's ring instead of you (keysAimNow in groundAim.ts has the rules).
+    const keysAim = () => {
+      const view = frames.get();
+      if (!view) return false;
+      const charging = view.skills.charging === null ? null : (view.skills.charged ?? "pierce");
+      const presses = [...heldSkills.entries()].flatMap(([key, slotId]) => {
+        const skill = skillIn(slotId);
+        return skill ? [{ skill, at: pressedAt.get(key) ?? 0, cooling: coolingLeft(view, skill) > 0 }] : [];
+      });
+      return keysAimNow(charging, presses, view.skills.aimLocked, Date.now());
+    };
+    let wasAiming = false;
     const apply = () => {
       let x = 0;
       let z = 0;
@@ -372,7 +386,11 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
         }
       }
       const length = Math.hypot(x, z);
-      setStick(length > 0 ? { x: x / length, z: z / length } : null);
+      const dir = length > 0 ? { x: x / length, z: z / length } : null;
+      const aiming = keysAim();
+      wasAiming = aiming;
+      setAimKeys(aiming ? dir : null);
+      setStick(aiming ? null : dir);
       setAttack(held.has(currentBindings().attack));
     };
     const down = (event: KeyboardEvent) => {
@@ -411,9 +429,11 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
         event.stopPropagation();
         if (event.repeat) return;
         heldSkills.set(key, slotId);
+        pressedAt.set(key, Date.now());
         setSkillHeld(slotId);
         const skill = skillIn(slotId);
         if (skill) pressSkill(skill);
+        apply();
         return;
       }
       if (!steersOrAttacks(event)) return;
@@ -428,6 +448,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
       if (slotId !== undefined) {
         event.preventDefault();
         heldSkills.delete(key);
+        pressedAt.delete(key);
         setSkillHeld((was) => (was === slotId ? null : was));
         const skill = skillIn(slotId);
         if (skill) releaseSkill(skill, editingRef.current);
@@ -446,17 +467,28 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
         if (skill) releaseSkill(skill, true);
       }
       heldSkills.clear();
+      pressedAt.clear();
       setSkillHeld(null);
     };
+    // What happens between key presses moves the keys between you and the ring: a charge from a skill button, a charge
+    // the room ends while its key is still down, a lock gained or lost mid-hold, a pressed key whose charge never came.
+    const unhear = frames.subscribe(() => {
+      const aiming = keysAim();
+      if (aiming === wasAiming) return;
+      // With no key down there's nothing to move, and a touch stick on the web mustn't be let go of.
+      if (held.size > 0) apply();
+      else wasAiming = aiming;
+    });
     window.addEventListener("keydown", down, true);
     window.addEventListener("keyup", up);
     window.addEventListener("blur", clear);
     return () => {
+      unhear();
       window.removeEventListener("keydown", down, true);
       window.removeEventListener("keyup", up);
       window.removeEventListener("blur", clear);
     };
-  }, [setStick, setAttack, pressSkill, releaseSkill, frames]);
+  }, [setStick, setAimKeys, setAttack, pressSkill, releaseSkill, frames]);
 
   const showStick = useCallback((next: Joystick | null) => {
     joystick.current = next;
