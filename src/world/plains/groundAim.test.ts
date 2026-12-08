@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { addFighter, advance, askCast, lockOn, newField, newFighter, type Field, type FieldEvent } from "../../../shared/plains";
 import { GROUND_AIM_NEAR, tiltDistance } from "../../../shared/plainsGroundAim";
 import { JOB_BASICS } from "../../../shared/plainsJobs";
-import { AIM_LET_GO_MS, aimingStick, fineStick, groundAim, holdAim, nextAim, NO_AIM, type AimState } from "./groundAim";
+import { AIM_EASE_MS, AIM_LET_GO_MS, aimingStick, easeAim, fineStick, groundAim, holdAim, KEY_AIM_PRESS_MS, KEY_AIM_SPEED, keysAimNow, lockHolds, nextAim, NO_AIM, NO_EASED_AIM, NO_KEY_AIM, restartKeyAim, steerKeyAim, walkKeyAim, type AimState, type EasedAim, type KeyAim } from "./groundAim";
 
 const T0 = 1_000_000;
 const REACH = JOB_BASICS.archer.reach;
@@ -219,5 +219,115 @@ describe("the phone's ground aim", () => {
       advance(field, field.now + 50);
       expect(field.fighters.me.heading).toBeCloseTo(aim?.heading ?? NaN, 3);
     }
+  });
+
+  test("held keys walk the spot from where the stick had it, at a steady speed, and stop at the reach", () => {
+    const start = { x: 0, z: REACH };
+    const walk = (was: KeyAim, ms: number) => walkKeyAim(was, "arrowrain", 1, start, T0 + ms);
+    let keys = walk(NO_KEY_AIM, 0);
+    expect(keys.offset).toBeNull();
+    keys = walk(steerKeyAim(keys, { x: 0, z: -1 }), 200);
+    expect(keys.offset?.x).toBeCloseTo(0, 6);
+    expect(keys.offset?.z).toBeCloseTo(REACH - KEY_AIM_SPEED * 0.2, 6);
+    keys = walk(steerKeyAim(keys, null), 1000);
+    expect(keys.offset?.z).toBeCloseTo(REACH - KEY_AIM_SPEED * 0.2, 6);
+    keys = walk(steerKeyAim(keys, { x: 1, z: 0 }), 5000);
+    expect(Math.hypot(keys.offset?.x ?? NaN, keys.offset?.z ?? NaN)).toBeCloseTo(REACH, 2);
+    expect(restartKeyAim(steerKeyAim(keys, { x: 1, z: 0 }))).toEqual({ ...NO_KEY_AIM, dir: { x: 1, z: 0 } });
+  });
+
+  test("a frame-by-frame walk ends where one long step does, so the spot's speed doesn't depend on the frame rate", () => {
+    const start = { x: 0, z: 0 };
+    let small = walkKeyAim(steerKeyAim(NO_KEY_AIM, { x: 0.6, z: 0.8 }), "sanctuary", 1, start, T0);
+    for (let ms = 16; ms <= 480; ms += 16) small = walkKeyAim(small, "sanctuary", 1, start, T0 + ms);
+    const big = walkKeyAim(walkKeyAim(steerKeyAim(NO_KEY_AIM, { x: 0.6, z: 0.8 }), "sanctuary", 1, start, T0), "sanctuary", 1, start, T0 + 480);
+    expect(small.offset?.x).toBeCloseTo(big.offset?.x ?? NaN, 2);
+    expect(small.offset?.z).toBeCloseTo(big.offset?.z ?? NaN, 2);
+  });
+
+  test("Gale Arrow aims a bearing, so the keys never walk a spot for it", () => {
+    const keys = walkKeyAim(walkKeyAim(steerKeyAim(NO_KEY_AIM, { x: 1, z: 0 }), "galearrow", 1, { x: 0, z: 3 }, T0), "galearrow", 1, { x: 0, z: 3 }, T0 + 500);
+    expect(keys.offset).toBeNull();
+    expect(groundAim("galearrow", 1, { x: 0, z: 1 }, me, undefined, T0, { offset: { x: 2, z: 0 }, source: "keys" })?.source).toBe("stick");
+  });
+
+  test("the ring the keys walk is where the room lands the rain, and a lock still wins over them", () => {
+    const field = archer();
+    const keyed = { x: -1.5, z: 2.5 };
+    const aim = groundAim("arrowrain", 1, { x: 0, z: 1 }, me, undefined, field.now, { offset: keyed, source: "keys" });
+    expect(aim?.source).toBe("keys");
+    expect(aim?.spot).toEqual(keyed);
+    const landed = aim ? castSpot(field, aim) : undefined;
+    expect(landed?.x).toBeCloseTo(keyed.x, 6);
+    expect(landed?.z).toBeCloseTo(keyed.z, 6);
+    const locked = archer();
+    const target = slime(locked, { x: 2, z: 3 });
+    expect(groundAim("arrowrain", 1, null, me, target, locked.now, { offset: keyed, source: "keys" })?.source).toBe("lock");
+  });
+
+  test("the ring eases after the stick: never faster than the stick would move it, all the way to full reach when held", () => {
+    const stickSpot = (tilt: number) => groundAim("arrowrain", 1, { x: tilt, z: 0 }, me, undefined, T0)?.offset ?? { x: NaN, z: NaN };
+    // A sweep from the middle to full tilt in 300 ms, then held: frame by frame, the ring never outruns the stick's own spot.
+    let eased: EasedAim = easeAim(NO_EASED_AIM, stickSpot(0.2), T0);
+    let wasStick = stickSpot(0.2);
+    let fastestRing = 0;
+    let fastestStick = 0;
+    for (let ms = 16; ms <= 1200; ms += 16) {
+      const now = stickSpot(Math.min(1, 0.2 + (0.8 * ms) / 300));
+      const was = eased.offset ?? { x: NaN, z: NaN };
+      eased = easeAim(eased, now, T0 + ms);
+      fastestRing = Math.max(fastestRing, Math.hypot((eased.offset?.x ?? NaN) - was.x, (eased.offset?.z ?? NaN) - was.z));
+      fastestStick = Math.max(fastestStick, Math.hypot(now.x - wasStick.x, now.z - wasStick.z));
+      wasStick = now;
+    }
+    expect(fastestStick).toBeGreaterThan(0.1);
+    expect(fastestRing).toBeLessThan(fastestStick);
+    expect(eased.offset?.x).toBeCloseTo(REACH, 2);
+  });
+
+  test("a quick wobble of the thumb moves the ring a fraction of what it moved the stick's spot", () => {
+    const stickSpot = (tilt: number) => groundAim("arrowrain", 1, { x: tilt, z: 0 }, me, undefined, T0)?.offset ?? { x: NaN, z: NaN };
+    let eased: EasedAim = easeAim(NO_EASED_AIM, stickSpot(0.6), T0);
+    let low = Infinity;
+    let high = -Infinity;
+    // 5 wobbles a second between 0.5 and 0.7 tilt, for a second.
+    for (let ms = 16; ms <= 1000; ms += 16) {
+      eased = easeAim(eased, stickSpot(0.6 + 0.1 * Math.sin((2 * Math.PI * 5 * ms) / 1000)), T0 + ms);
+      if (ms > 400) {
+        low = Math.min(low, eased.offset?.x ?? NaN);
+        high = Math.max(high, eased.offset?.x ?? NaN);
+      }
+    }
+    expect(high - low).toBeLessThan((stickSpot(0.7).x - stickSpot(0.5).x) * 0.5);
+    expect(AIM_EASE_MS).toBeLessThanOrEqual(150);
+  });
+
+  test("the keys walk the ring only when its aim uses them: not under a live lock for the rain, and Sanctuary always", () => {
+    const pressed = (skill: "arrowrain" | "sanctuary" | "twinclaw", ago = 0, cooling = false) => [{ skill, at: T0 - ago, cooling }];
+    expect(keysAimNow("arrowrain", [], false, T0)).toBe(true);
+    expect(keysAimNow("arrowrain", [], true, T0)).toBe(false);
+    expect(keysAimNow("fallingstar", [], true, T0)).toBe(false);
+    expect(keysAimNow("sanctuary", [], true, T0)).toBe(true);
+    expect(keysAimNow("galearrow", [], false, T0)).toBe(false);
+    expect(keysAimNow(null, pressed("arrowrain"), true, T0)).toBe(false);
+    const field = archer();
+    const target = slime(field, { x: 2, z: 3 });
+    expect(lockHolds(target, field.now)).toBe(true);
+    expect(lockHolds({ ...target, bornAt: field.now }, field.now)).toBe(false);
+    expect(lockHolds(undefined, field.now)).toBe(false);
+  });
+
+  test("a charge from a skill button aims with the keys though no skill key is down", () => {
+    expect(keysAimNow("arrowstorm", [], false, T0)).toBe(true);
+    expect(keysAimNow("pierce", [], false, T0)).toBe(false);
+  });
+
+  test("a skill key counts just before its charge shows, never while cooling, and gives the keys back once its charge ends or never came", () => {
+    const press = (ago: number, cooling = false) => [{ skill: "sanctuary" as const, at: T0 - ago, cooling }];
+    expect(keysAimNow(null, press(0), false, T0)).toBe(true);
+    expect(keysAimNow(null, press(0, true), false, T0)).toBe(false);
+    // The room fizzled or cancelled the charge (or never began it) with the key still down: the keys walk the player again.
+    expect(keysAimNow(null, press(KEY_AIM_PRESS_MS + 1), false, T0)).toBe(false);
+    expect(keysAimNow("sanctuary", press(5000), false, T0)).toBe(true);
   });
 });

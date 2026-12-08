@@ -27,7 +27,6 @@ export const SKILL_RINGS = [
 const POTION_ROOM = 44;
 const BARS_MIN_HALF = 140;
 const BARS_MAX_HALF = 180;
-export const BAG_GAP = 8;
 /** How far the potion slot goes up, above the bars, where it doesn't fit beside the Bag. */
 export const POTIONS_LIFT = 64;
 
@@ -92,8 +91,16 @@ export const LABEL_HEIGHT = 44;
 export const HUD_GRID = 16;
 const HUD_GAP = 4;
 const HUD_TOP_CLEAR = 72;
-export const BARS_CLEAR = 60;
-export const BAG_BOTTOM = 4;
+export const BAG_BOTTOM = 0;
+export const BAG_HEIGHT = 28;
+/** The Bag's tap box: TapBox's 44-point minimum, with the pill centred in it. */
+export const BAG_BOX = 44;
+/**
+ * The Bag sits under the bars, at their right end, out of the joystick's corner (Daniel, 9 Dec 2026), so the bars
+ * sit 4 points above its pill. Only its tap box's padding reaches under them, and the bars take no touches.
+ */
+export const BARS_BOTTOM = BAG_BOTTOM + (BAG_BOX + BAG_HEIGHT) / 2 + 4;
+export const BARS_CLEAR = BARS_BOTTOM + 44;
 const NOTICE_HALF_WIDTH = 140;
 export const HUD_PIECES = ["attack", 0, 1, 2, 3, "potion", "ultimate"] as const;
 

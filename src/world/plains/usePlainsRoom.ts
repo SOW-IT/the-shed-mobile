@@ -64,7 +64,8 @@ import type { Learned } from "../../../shared/plainsSkills";
 import { basicKnockbackOf, castCooldownOf, castLevelOf, isChargeSkill, isDodgeSkill, isJobSkillId, isLungeStab, isRollSkill, isTeleportSkill, JOB_SKILL_TABLE, jobSkillLevel, UPGRADE_SET, type CastSkill, type LearnedJobSkills } from "../../../shared/plainsJobs";
 import { killsAfterEvents, killsAfterSave, NO_KILLS, type KillCount } from "./killCount";
 import { bagShown, lootAfter, lootSaved, NO_LOOT, type Loot } from "./unsavedLoot";
-import { aimingStick, fineStick, groundAim, holdAim, nextAim, NO_AIM, type AimState } from "./groundAim";
+import { aimsCircle } from "../../../shared/plainsGroundAim";
+import { aimingStick, easeAim, fineStick, groundAim, holdAim, lockHolds, nextAim, NO_AIM, NO_EASED_AIM, NO_KEY_AIM, restartKeyAim, steerKeyAim, walkKeyAim, type AimState, type EasedAim, type HeldAim, type KeyAim } from "./groundAim";
 import { MAX_COPY, roomPath, type ClientMessage, type Profile, type SeenFighter, type SeenMonster, type ServerMessage, type Stick, type UltimateShown } from "../../../shared/plainsRoom";
 import { PARTY_REFUSALS, type PartyAskKind } from "../../../shared/plainsParty";
 import { effectsOf, flightMs, keptFor, trailOf } from "./fieldEffects";
@@ -115,7 +116,7 @@ export type ZoneSkill = "groupheal" | "arrowrain" | "arrowstorm" | "fallingstar"
 
 type ChargeAim = { heading: number; spot: { x: number; z: number } | null };
 
-export type SkillsView = { learned: Learned; jobLearned: LearnedJobSkills; readyAt: Partial<Record<CastSkill, number>>; rejoins: number; charging: number | null; charged: CastSkill | null; aim: ChargeAim | null };
+export type SkillsView = { learned: Learned; jobLearned: LearnedJobSkills; readyAt: Partial<Record<CastSkill, number>>; rejoins: number; charging: number | null; charged: CastSkill | null; aim: ChargeAim | null; /** A live monster is locked, so a lock-winning ground skill lands on it and not where the keys aim. */ aimLocked: boolean };
 
 /**
  * `stalled`: the room has gone quiet (STALL_MS), so the snails are where they were last heard and nothing new is
@@ -134,6 +135,8 @@ type PlainsRoomState = {
   kills: KillCount;
   loot: Loot;
   setStick: (stick: Stick | null) => void;
+  /** The web's movement keys while a ground-aimed skill is held: they walk its spot instead of you. */
+  setAimKeys: (dir: Stick | null) => void;
   setAttack: (on: boolean) => void;
   lockOnto: (monster: number | null) => void;
   drink: (potion: PotionId) => void;
@@ -163,8 +166,8 @@ const quantizeStick = (stick: Stick | null): Stick | null => {
   return { x: Math.round(Math.cos(angle) * level * 1000) / 1000, z: Math.round(Math.sin(angle) * level * 1000) / 1000 };
 };
 
-const chargeAim = (skill: CastSkill, stick: Stick | null, aimed: Stick | null, me: { x: number; z: number; heading: number }, locked: { x: number; z: number; bornAt: number } | undefined, jobLearned: LearnedJobSkills, now: number): ChargeAim => {
-  const ground = groundAim(skill, isJobSkillId(skill) ? jobSkillLevel(jobLearned, skill) : 0, aimed, me, locked, now);
+const chargeAim = (skill: CastSkill, stick: Stick | null, aimed: Stick | null, keyed: HeldAim | null, me: { x: number; z: number; heading: number }, locked: { x: number; z: number; bornAt: number } | undefined, jobLearned: LearnedJobSkills, now: number): ChargeAim => {
+  const ground = groundAim(skill, isJobSkillId(skill) ? jobSkillLevel(jobLearned, skill) : 0, aimed, me, locked, now, keyed);
   if (ground) return { heading: ground.heading, spot: ground.spot };
   const aim = skillAim(skill, stick, me, locked);
   return { heading: Math.atan2(aim.x, aim.z), spot: null };
@@ -186,6 +189,8 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
   const socket = useRef<WebSocket | null>(null);
   const sentStick = useRef<Stick | null>(null);
   const aimStick = useRef<AimState>(NO_AIM);
+  const keyAim = useRef<KeyAim>(NO_KEY_AIM);
+  const easedAim = useRef<EasedAim>(NO_EASED_AIM);
   const sentAttack = useRef(false);
   /** What the attack button is doing; `sentAttack` is what the room was told, which is "not attacking" while the link is stalled. */
   const wantAttack = useRef(false);
@@ -290,6 +295,8 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
       localCharged = skill;
       if (skill) chargedRef.current = skill;
       aimStick.current = at === null ? holdAim(aimStick.current, null) : holdAim(aimStick.current, Date.now(), pressedAt);
+      keyAim.current = restartKeyAim(keyAim.current);
+      easedAim.current = NO_EASED_AIM;
     };
     let attackFacing: AttackFacing = null;
     let claimLevelAfter = 0;
@@ -560,6 +567,16 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
       const castShown = castNow ?? classNow;
       const shownCast = castShown ? { skill: castShown.skill, at: castShown.at, heading: castShown.heading, ...(castShown.moveMs === undefined ? {} : { moveMs: castShown.moveMs }) } : null;
       const me = { ...shown, heading: facing, lockedOn, swingAt: swingAt === null ? null : swingAt + stopped, guardUntil, hp, cast: shownCast, charging: localCharge, ...(localCharge !== null && localCharged !== null && localCharged !== "pierce" ? { charged: localCharged } : { charged: undefined }), ...(ultNow.ultimate ? { ultimate: ultNow.ultimate } : { ultimate: undefined }), ...(localUlt ? { ult: 0 } : {}) };
+      // While a circle skill is held, its ring eases after where the stick points, and the keys walk it on from there.
+      let heldAim: HeldAim | null = null;
+      if (localCharge !== null && localCharged !== null && aimsCircle(localCharged)) {
+        const level = isJobSkillId(localCharged) ? jobSkillLevel(jobLearned, localCharged) : 0;
+        const target = groundAim(localCharged, level, aimingStick(aimStick.current, local), me, undefined, now)?.offset ?? { x: 0, z: 0 };
+        easedAim.current = easeAim(easedAim.current, target, local);
+        const eased = easedAim.current.offset ?? target;
+        keyAim.current = walkKeyAim(keyAim.current, localCharged, level, eased, local);
+        heldAim = keyAim.current.offset ? { offset: keyAim.current.offset, source: "keys" } : { offset: eased, source: "stick" };
+      } else keyAim.current = { ...keyAim.current, at: local };
       const held = heldRef.current;
       const potions = sipping ? { ...held, [sipping.potion]: Math.max(0, (held[sipping.potion] ?? 0) - 1) } : held;
       const ws0 = socket.current;
@@ -584,7 +601,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         }
         if (level < 1 || seenMe.dead || !ws0) continue;
         const stick = sentStick.current;
-        const ground = groundAim(ask.skill, level, aimingStick(aimStick.current, local), me, lockTarget, now);
+        const ground = groundAim(ask.skill, level, aimingStick(aimStick.current, local), me, lockTarget, now, localCharged === ask.skill ? heldAim : null);
         const aim = ground ? ground.offset : skillAim(ask.skill, stick, me, lockTarget);
         const heading = ground ? ground.heading : Math.atan2(aim.x, aim.z);
         const skill = ask.skill;
@@ -690,7 +707,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         unsavedExp,
         potions,
         drinkReady: local >= readyRef.current && drinkRef.current === null,
-        skills: { learned, jobLearned, readyAt, rejoins, charging: localCharge, charged: localCharged, aim: localCharge === null || seenMe.dead ? null : chargeAim(localCharged ?? "pierce", sentStick.current, aimingStick(aimStick.current, local), me, lockTarget, jobLearned, now) },
+        skills: { learned, jobLearned, readyAt, rejoins, charging: localCharge, charged: localCharged, aim: localCharge === null || seenMe.dead ? null : chargeAim(localCharged ?? "pierce", sentStick.current, aimingStick(aimStick.current, local), heldAim, me, lockTarget, jobLearned, now), aimLocked: lockHolds(lockTarget, now) },
       };
       frames.set(frame);
       traceFrame(frame);
@@ -957,6 +974,9 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
     },
     [send],
   );
+  const setAimKeys = useCallback((dir: Stick | null) => {
+    keyAim.current = steerKeyAim(keyAim.current, dir);
+  }, []);
   const setAttack = useCallback(
     (held: boolean) => {
       wantAttack.current = held;
@@ -1093,5 +1113,5 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
   );
   const refreshParty = useCallback(() => send({ t: "party" }), [send]);
 
-  return { frames, status: PLAINS_ROOM_URL ? status : "unavailable", defeated, kills, loot, setStick, setAttack, lockOnto, drink, pressSkill, releaseSkill, relearn, regear, claimQuest, flush, attacked, teleport, rejoin, partyAsks, partyNote, askParty, answerParty, refreshParty };
+  return { frames, status: PLAINS_ROOM_URL ? status : "unavailable", defeated, kills, loot, setStick, setAimKeys, setAttack, lockOnto, drink, pressSkill, releaseSkill, relearn, regear, claimQuest, flush, attacked, teleport, rejoin, partyAsks, partyNote, askParty, answerParty, refreshParty };
 };
