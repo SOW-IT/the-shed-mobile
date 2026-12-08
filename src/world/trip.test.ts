@@ -1,6 +1,12 @@
 import { describe, expect, test } from "vitest";
 import { BUCKETS } from "../../shared/world";
-import { arrivedAt, FADE_OUT_MS, retryTripIn, sceneFor, TRIP_GIVE_UP_MS, TRIP_RETRY_WITHIN_MS, tripStanding, walkAfterTrip, type Here } from "./trip";
+import { arrivedAt, FADE_OUT_MS, retryTripIn, sceneFor, TRIP_GIVE_UP_MS, createTrips, TRIP_RETRY_WITHIN_MS, walkAfterTrip, type Here, type Trips } from "./trip";
+
+const started = (trips: Trips): number => {
+  const trip = trips.start();
+  if (trip === null) throw new Error("a trip was already on its way");
+  return trip;
+};
 
 const here = (over: Partial<Here> = {}): Here => ({ place: "garden", status: "in", hasMe: true, homeLoading: false, plainsReady: false, ...over });
 
@@ -47,10 +53,30 @@ describe("a trip between areas", () => {
   });
 
   test("a trip the screen gave up on can still land, but never over a newer trip", () => {
-    expect(tripStanding(3, 3, null)).toBe("current");
-    expect(tripStanding(3, 3, 2)).toBe("current");
-    expect(tripStanding(3, 3, 3)).toBe("abandoned");
-    expect(tripStanding(3, 4, 3)).toBe("superseded");
-    expect(tripStanding(3, 4, null)).toBe("superseded");
+    const trips = createTrips();
+    const first = started(trips);
+    expect(trips.start()).toBeNull();
+    expect(trips.standing(first)).toBe("current");
+    trips.abandon();
+    expect(trips.standing(first)).toBe("abandoned");
+    const second = started(trips);
+    expect(trips.standing(first)).toBe("superseded");
+    trips.finish(first);
+    expect(trips.busy()).toBe(true);
+    trips.finish(second);
+    expect(trips.busy()).toBe(false);
+  });
+
+  test("a trip still on its way when the visit restarts is cancelled and frees the next visit", () => {
+    const trips = createTrips();
+    const before = started(trips);
+    expect(trips.busy()).toBe(true);
+    trips.restart();
+    expect(trips.standing(before)).toBe("superseded");
+    expect(trips.busy()).toBe(false);
+    const after = started(trips);
+    trips.finish(before);
+    expect(trips.busy()).toBe(true);
+    expect(trips.standing(after)).toBe("current");
   });
 });
