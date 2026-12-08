@@ -8,7 +8,7 @@ const HOLD_MAX_MS = 150;
 
 export type Unlanded = { sword: boolean; cast: CastSkill | null };
 
-const LUNGES: readonly CastSkill[] = ["pierce", "twinstab", "triplestab", "rush"];
+const LUNGES: readonly CastSkill[] = ["pierce", "twinstab", "triplestab", "rush", "stunningcharge", "trample"];
 
 export const firstHitMs = (skill: CastSkill): number | null => {
   if (skill === "heavy") return HEAVY_HIT_MS;

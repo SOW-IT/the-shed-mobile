@@ -43,6 +43,10 @@ The Archer's six (Triple Shot, Piercing Arrow, Pinning Shot, Scatter Shot, Arrow
 
 The Rogue's six (Triple Stab, Backstab, Shadow Step, Smoke Bomb, Blade Storm, Dagger Volley) are round 4, and this build says `upgradeSet: 4`. A phone on round 3 (2.17.45) or earlier is told each by the skill it comes from. Five are pressed or held as their parent is. Backstab is pressed but comes from Twin Stab, which is held: the room takes Twin Stab's charge and release from any phone as a Backstab press (`pressOnly`), so an older phone's hold casts it on letting go. Shadow Step's primed stab travels on the fighter (`primedUntil`) and Smoke Bomb's lost chase on the monster, neither of which an older phone reads. Tested in `shared/plainsRoom.test.ts` ("the fourth round of upgrades"): welcomes on rounds 4, 3, 1 and before upgrades, a Backstab told to older phones as Twin Stab, and `primedUntil` kept from a phone from before classes.
 
+## A fifth round (9 Dec 2026, PR 5)
+
+The Warrior's six (Crushing Blow, Whirlwind, Stunning Charge, Trample, Fortress, War Cry) are round 5, and this build says `upgradeSet: 5`. A phone on round 4 (2.17.46) or earlier is told each by the skill it comes from. Each is pressed or held as its parent is: Cleave's two are held with the same shortest and longest hold, so an older phone's Cleave hold and release casts either. A stun travels on the monster (`dazedUntil`) and Fortress's no-knockback on the fighter (`steady`), which an older phone ignores; a War Cry's guard on other players is their `wallUntil`, which every phone with classes already draws. Tested in `shared/plainsRoom.test.ts` ("the fifth round of upgrades"): welcomes on rounds 5, 4, 1 and before upgrades, a Crushing Blow told to older phones as Cleave, a stun sent to every phone, and `steady` kept from a phone from before classes.
+
 ## Consequences
 
 - An older app's Skills window counts only `jobSkills`, so it shows the points spent on upgrades as free. Convex refuses the spend ("You have no class points left").

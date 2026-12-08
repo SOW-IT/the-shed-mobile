@@ -96,7 +96,7 @@ describe("the class skill table", () => {
     const classSkills = (["mage", "archer", "rogue", "warrior"] as const).flatMap(skillsOfJob);
     expect(classSkills).toHaveLength(12);
     // The rest are upgrades, which keep their own cooldown rules (shared/plainsUpgrades.test.ts).
-    expect(JOB_SKILL_IDS.filter((id) => !classSkills.includes(id)).sort()).toEqual(["arrowstorm", "backstab", "bladestorm", "daggervolley", "fallingstar", "fireball", "guardianlight", "novastep", "piercingarrow", "pinningshot", "sanctuary", "scattershot", "shadowstep", "smokebomb", "tripleclaw", "tripleshot", "triplestab", "warp"]);
+    expect(JOB_SKILL_IDS.filter((id) => !classSkills.includes(id)).sort()).toEqual(["arrowstorm", "backstab", "bladestorm", "crushingblow", "daggervolley", "fallingstar", "fireball", "fortress", "guardianlight", "novastep", "piercingarrow", "pinningshot", "sanctuary", "scattershot", "shadowstep", "smokebomb", "stunningcharge", "trample", "tripleclaw", "tripleshot", "triplestab", "warcry", "warp", "whirlwind"]);
     expect(JOB_SKILL_MAX).toBe(10);
     for (const id of classSkills) {
       for (let rank = 2; rank <= 10; rank++) expect(jobCooldownOf(id, rank)).toBeLessThanOrEqual(jobCooldownOf(id, rank - 1));

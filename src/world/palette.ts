@@ -1009,6 +1009,19 @@ export const plains = {
   shockEdge: "rgba(120, 54, 24, 0.85)",
   wallGlow: "rgba(170, 205, 240, 0.35)",
   wallEdge: "#BFD8F0",
+  /** Fortress: a heavier steel-and-gold shell, and the ring at the feet that says nothing moves them. */
+  fortressGlow: "rgba(150, 160, 178, 0.42)",
+  fortressEdge: "#E8C25A",
+  fortressRoot: "rgba(90, 96, 112, 0.55)",
+  /** Crushing Blow's crack in the ground and its flash. */
+  crushCrack: "rgba(64, 36, 18, 0.9)",
+  crushFlash: "#FFF1C4",
+  /** War Cry's shout. */
+  warCry: "#FF7A3D",
+  warCryShade: "rgba(120, 30, 10, 0.55)",
+  /** A stunned monster's stars. */
+  dazeStar: "#FFE066",
+  dazeCore: "#FFFBE6",
   crit: "#FFD43B",
   critCore: "#FFF8D6",
   blink: "#B57CFF",

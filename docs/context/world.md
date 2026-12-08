@@ -551,6 +551,17 @@ until the smoke clears or the Rogue hits them, then come back. A boss is never
 lost.
 _Avoid_: blinded, confused, stealth
 
+**Stunned** (a monster):
+What a Warrior's Stunning Charge does to the monster it hits: for a while it
+can't walk, chase, start a move or hurt anyone it touches. Stars circle its
+head. A boss is never stunned.
+_Avoid_: dazed (the code's word, `dazedUntil`), frozen
+
+**Taunt**:
+What a Warrior's War Cry does to the monsters near them, a boss too: they turn
+on the Warrior and stay on them until the cry is over, whoever else hits them.
+_Avoid_: aggro, provoke
+
 **Arrow Rain aim**:
 Where an Archer's Arrow Rain lands. While it's held the joystick aims the
 ring instead of walking: the stick's direction is the bearing and its tilt the

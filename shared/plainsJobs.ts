@@ -101,6 +101,12 @@ type JobSkillRow = {
   lostMs?: Scale;
   /** How far either side of straight ahead a forward fan reaches (Dagger Volley), in radians. */
   halfAngle?: number;
+  /** How long the monster it hits can't move or attack (Stunning Charge), in ms. A boss is never stunned. */
+  dazeMs?: Scale;
+  /** Nothing knocks you back while its guard lasts (Fortress). */
+  steady?: boolean;
+  /** The guard it gives every other player in its radius (War Cry). */
+  othersCut?: Scale;
   heal?: Scale;
   radius?: Scale;
   reach?: Scale;
@@ -152,6 +158,13 @@ export const JOB_SKILL_TABLE = {
   twinstab: { job: "rogue", name: "Twin Stab", blurb: "Hold briefly, let go to lunge into the first monster in your way and stab it twice.", charge: true, cooldownMs: [8000, -300], lastsMs: 400, hitsAtMs: [150], damage: [0.9, 0.05], distance: [3, 0], fullMs: 350, minHoldMs: 350, moveMs: 200, knockback: 0.6 },
   dodge: { job: "rogue", name: "Dodge", blurb: "A quick sidestep that nothing can touch for a moment.", charge: false, cooldownMs: [2000, -50], lastsMs: 150, distance: [1.8, 0], safeMs: [400, 10], moveMs: 150 },
   fanofknives: { job: "rogue", name: "Fan of Knives", blurb: "Throw knives all around you, hitting every monster close by.", charge: false, cooldownMs: [9000, -300], lastsMs: 400, hitsAtMs: [150], damage: [0.8, 0.05], radius: [2.2, 0.1], knockback: 0.6 },
+  // The Warrior's upgrades, the fifth round. Crushing Blow's and Whirlwind's cooldowns fall 0.1 s a rank from 10.4 s (8000 shows 10.4 s, 7307.7 9.5 s). The rest keep their skill's rank-10 cooldown: 6300 shows 8.19 s, 15500 20.15 s.
+  crushingblow: { job: "warrior", name: "Crushing Blow", blurb: "Hold to gather your strength, let go to bring your sword down on one monster in front of you: the longer the hold, the harder the blow.", from: "cleave", set: 5, charge: true, cooldownMs: [8000, -76.92], lastsMs: 550, hitsAtMs: [250], damage: [4.4, 0.211111], reach: [2.8, 0], fullMs: 1200, minHoldMs: 300, weakest: 0.6, knockback: 1 },
+  whirlwind: { job: "warrior", name: "Whirlwind", blurb: "Hold to wind up, let go to swing your sword all the way round you, hitting every monster in reach: the longer the hold, the wider and harder the swing.", from: "cleave", set: 5, charge: true, cooldownMs: [8000, -76.92], lastsMs: 550, hitsAtMs: [200], damage: [3.5, 0.144444], radius: [3, 0.066667], fullMs: 1200, minHoldMs: 300, smallest: 1.8, weakest: 0.6, knockback: 0.75 },
+  stunningcharge: { job: "warrior", name: "Stunning Charge", blurb: "Rush ahead into the first monster in your way and stun it: it can't move or attack for a while. A boss takes the hit and is never stunned.", from: "rush", set: 5, charge: false, cooldownMs: [6300, 0], lastsMs: 400, damage: [2.8, 0.133333], distance: [1.2, 0], moveMs: 400, dazeMs: [1500, 166.6667], knockback: 0.4 },
+  trample: { job: "warrior", name: "Trample", blurb: "Rush further ahead, right through every monster in your way, hitting each one you pass.", from: "rush", set: 5, charge: false, cooldownMs: [6300, 0], lastsMs: 500, damage: [2.6, 0.111111], distance: [4, 0.111111], radius: [1, 0], moveMs: 450, knockback: 1.2 },
+  fortress: { job: "warrior", name: "Fortress", blurb: "Brace yourself harder than ever: take far less damage for a while, and nothing knocks you back.", from: "ironwall", set: 5, charge: false, cooldownMs: [15500, 0], lastsMs: 300, cut: [0.45, 0.016667], wallMs: [9000, 555.5556], steady: true },
+  warcry: { job: "warrior", name: "War Cry", blurb: "A great shout: you, and every player near you, take less damage for a while, and the monsters near you, a boss too, turn on you.", from: "ironwall", set: 5, charge: false, cooldownMs: [15500, 0], lastsMs: 300, cut: [0.42, 0.014444], othersCut: [0.25, 0.016667], radius: [3, 0.111111], wallMs: [9000, 333.3333] },
   cleave: { job: "warrior", name: "Cleave", blurb: "Hold to widen a great swing in front of you, let go to hit everything in it.", charge: true, cooldownMs: [10000, -300], lastsMs: 500, hitsAtMs: [150], damage: [2.2, 0.1], reach: [2.8, 0.08], fullMs: 1200, minHoldMs: 300, smallest: 1.8, weakest: 0.6, knockback: 0.75 },
   rush: { job: "warrior", name: "Charge", blurb: "Rush ahead into the first monster in your way, knocking it and those beside it back.", charge: false, cooldownMs: [9000, -300], lastsMs: 400, damage: [1.5, 0.1], distance: [1.2, 0], radius: [1.2, 0], moveMs: 400, knockback: 1.6 },
   ironwall: { job: "warrior", name: "Iron Wall", blurb: "Brace yourself: take less damage for a while.", charge: false, cooldownMs: [20000, -500], lastsMs: 300, cut: [0.3, 0.01], wallMs: [6000, 300] },
@@ -169,7 +182,7 @@ export const upgradeFrom = (id: JobSkillId): JobSkillId | undefined => {
 };
 const isUpgrade = (id: JobSkillId) => upgradeFrom(id) !== undefined;
 /** The latest round of upgrades this build knows: what a phone says in its hello (`upgradeSet`). */
-export const UPGRADE_SET = 4;
+export const UPGRADE_SET = 5;
 const upgradeSetOf = (id: JobSkillId) => jobSkillRow(id).set ?? 1;
 /** Blink and its upgrades: you vanish and are at once where it lands. */
 const BLINKS: readonly CastSkill[] = ["blink", "warp", "novastep"];
@@ -190,6 +203,15 @@ const DODGES: readonly CastSkill[] = ["dodge", "shadowstep", "smokebomb"];
 export const isDodgeSkill = (skill: CastSkill) => DODGES.includes(skill);
 /** Skills that put you somewhere else at once: Blink and its upgrades, and Backstab. */
 export const isTeleportSkill = (skill: CastSkill) => isBlinkSkill(skill) || skill === "backstab";
+/** Charge and its upgrades: a rush ahead, hitting what it meets. */
+type RushSkill = "rush" | "stunningcharge" | "trample";
+export const isRushSkill = (skill: CastSkill | undefined): skill is RushSkill => skill === "rush" || skill === "stunningcharge" || skill === "trample";
+/** Cleave and its upgrades: hold to gather a great swing, let go to land it. */
+type HeldSwing = "cleave" | "crushingblow" | "whirlwind";
+export const isHeldSwing = (skill: CastSkill | undefined): skill is HeldSwing => skill === "cleave" || skill === "crushingblow" || skill === "whirlwind";
+/** Iron Wall and its upgrades: a guard that cuts the damage you take for a while. */
+type GuardSkill = "ironwall" | "fortress" | "warcry";
+export const isGuardSkill = (skill: CastSkill | undefined): skill is GuardSkill => skill === "ironwall" || skill === "fortress" || skill === "warcry";
 /** A job's three class skills, without their upgrades. */
 export const skillsOfJob = (job: Job) => JOB_SKILL_IDS.filter((id) => JOB_SKILL_TABLE[id].job === job && !isUpgrade(id));
 /** The two upgrades a class skill opens at its top rank; none for a skill that has no pair yet. */
@@ -209,7 +231,20 @@ export const dodgeSafeMs = (rank: number) => atRank(JOB_SKILL_TABLE.dodge.safeMs
 export const jobSafeMs = (id: JobSkillId, rank: number) => atRank(jobSkillRow(id).safeMs, rank);
 /** That time as the app shows it, in seconds to the hundredth: Nova Step's grows a third of a tenth a rank. */
 export const safeSeconds = (id: JobSkillId, rank: number) => Math.round(jobSafeMs(id, rank) / 10) / 100;
-export const ironWallOf = (rank: number) => ({ cut: atRank(JOB_SKILL_TABLE.ironwall.cut, rank), ms: atRank(JOB_SKILL_TABLE.ironwall.wallMs, rank) });
+export const ironWallOf = (rank: number) => {
+  const { cut, ms } = guardOf("ironwall", rank);
+  return { cut, ms };
+};
+/**
+ * The guard Iron Wall or an upgrade of it gives you: how much less damage you take and for how long, whether
+ * nothing knocks you back meanwhile (Fortress), and War Cry's guard on every other player within its radius.
+ */
+export const guardOf = (id: GuardSkill, rank: number) => {
+  const row = jobSkillRow(id);
+  return { cut: atRank(row.cut, rank), ms: Math.round(atRank(row.wallMs, rank)), steady: row.steady === true, others: atRank(row.othersCut, rank), radius: atRank(row.radius, rank) };
+};
+/** How long a Stunning Charge stuns the monster it hits, in ms. */
+export const dazeMsOf = (rank: number) => Math.round(atRank(JOB_SKILL_TABLE.stunningcharge.dazeMs, rank));
 
 export const chargeGrowth = (id: JobSkillId, heldMs: number) => {
   const row = jobSkillRow(id);
@@ -286,12 +321,19 @@ export const guardianLight = (rank: number) => {
   return { radius: jobRadius("guardianlight", rank), amount, others: amount * HEAL_OTHERS_TIMES, shield: Math.round(atRank(row.shield, rank)), shieldMs: row.shieldMs };
 };
 
-export const cleaveArea = (rank: number, heldMs: number) => {
-  const row = JOB_SKILL_TABLE.cleave;
-  const grown = chargeGrowth("cleave", heldMs);
+/**
+ * A held swing as it lands after `heldMs` of holding: how far it reaches and what it does. Cleave's arc and
+ * Whirlwind's circle grow from their smallest to their full reach; Crushing Blow's one blow reaches as far at any
+ * hold. All three hit harder the longer the hold.
+ */
+export const heldSwing = (id: HeldSwing, rank: number, heldMs: number) => {
+  const row = jobSkillRow(id);
+  const grown = chargeGrowth(id, heldMs);
   const most = atRank(row.damage, rank);
-  return { reach: between(row.smallest, atRank(row.reach, rank), grown), share: between(most * row.weakest, most, grown) };
+  const full = id === "whirlwind" ? atRank(row.radius, rank) : atRank(row.reach, rank);
+  return { reach: row.smallest === undefined ? full : between(row.smallest, full, grown), share: between(most * (row.weakest ?? 1), most, grown) };
 };
+export const cleaveArea = (rank: number, heldMs: number) => heldSwing("cleave", rank, heldMs);
 
 export type CastSkill = SkillId | JobSkillId | UltimateId;
 export const isCastSkill = (id: unknown): id is CastSkill => isSkillId(id) || isJobSkillId(id) || isUltimateId(id);
@@ -308,11 +350,11 @@ const hitsOnOne = (id: JobSkillId, rank: number) => {
   if (isRainSkill(id)) return rainVolley(rank, Infinity, id).ticks;
   const pulses = jobSkillRow(id).pulses;
   if (pulses !== undefined) return pulses;
-  const lunge = isLungeStab(id) || id === "rush" ? 1 : 0;
+  const lunge = isLungeStab(id) || isRushSkill(id) ? 1 : 0;
   return (jobSkillRow(id).hitsAtMs?.length ?? 0) + lunge;
 };
 
-const fullShare = (id: JobSkillId, rank: number) => (id === "cleave" ? cleaveArea(rank, Infinity).share : jobDamageShare(id, rank));
+const fullShare = (id: JobSkillId, rank: number) => (isHeldSwing(id) ? heldSwing(id, rank, Infinity).share : jobDamageShare(id, rank));
 
 /**
  * Damage a second on one monster, in weapon hits, with every class skill at
@@ -554,6 +596,15 @@ export const jobSkillNumbers = (id: JobSkillId, rank: number) => {
   if (id === "bladestorm") return `3 x ${percent(jobDamageShare(id, rank))} damage in ${jobRadius(id, rank).toFixed(1)} units, ${cooldown}`;
   if (id === "daggervolley") return `${percent(jobDamageShare(id, rank))} damage in a fan ${jobReach(id, rank).toFixed(1)} units long, ${cooldown}`;
   if (id === "ironwall") return `${percent(ironWallOf(rank).cut)} less damage for ${ironWallOf(rank).ms / 1000} s, ${cooldown}`;
+  if (id === "fortress") return `${percent(guardOf(id, rank).cut)} less damage for ${guardOf(id, rank).ms / 1000} s, nothing knocks you back, ${cooldown}`;
+  if (id === "warcry") {
+    const cry = guardOf(id, rank);
+    return `${percent(cry.cut)} less damage for you and ${percent(cry.others)} for every player within ${cry.radius.toFixed(1)} units for ${cry.ms / 1000} s, and the monsters there turn on you, ${cooldown}`;
+  }
+  if (id === "crushingblow") return `Up to ${percent(heldSwing(id, rank, Infinity).share)} damage on one monster, ${cooldown}`;
+  if (id === "whirlwind") return `Up to ${percent(heldSwing(id, rank, Infinity).share)} damage all round you in ${heldSwing(id, rank, Infinity).reach.toFixed(1)} units, ${cooldown}`;
+  if (id === "stunningcharge") return `${percent(jobDamageShare(id, rank))} damage, stunned ${Math.round(dazeMsOf(rank) / 10) / 100} s, ${cooldown}`;
+  if (id === "trample") return `${percent(jobDamageShare(id, rank))} damage to every monster along ${jobDistance(id, rank).toFixed(1)} units, ${cooldown}`;
   const reach = id === "cleave" || !jobSkillRow(id).reach ? "" : `, ${jobReach(id, rank)} units away`;
   if (id === "twinclaw" || id === "doubleshot" || id === "twinstab") return `2 x ${percent(jobDamageShare(id, rank))} damage${reach}, ${cooldown}`;
   if (id === "piercingarrow") return `${percent(jobDamageShare(id, rank))} damage, ${percent(jobSplashShare(id, rank))} to those behind it in a line ${jobReach(id, rank)} units long, ${cooldown}`;
