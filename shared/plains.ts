@@ -56,8 +56,8 @@ export const FIELD_TOP = -8;
 const MAP_BOUNDS = { minX: -11.4, maxX: 11.4, minZ: FIELD_TOP, maxZ: 9.3 } as const;
 export const MAP_ART = { minX: -12, maxX: 12, minZ: -12, maxZ: 9.6 } as const;
 
-/** Lv. 30 since Daniel, 5 Dec ("lvl cap is now 30"). */
-export const MAX_LEVEL = 30;
+/** Lv. 50 since Daniel, 8 Dec (Q3 of the Ruins and Mountains plan; Lv. 30 from 5 Dec). */
+export const MAX_LEVEL = 50;
 /**
  * The EXP bar, from the levelling review (Daniel, 6 Dec 2026: "levelling up should become harder per level … a bit
  * harder than previous level but not out of hand"; docs/plains/plans/levelling-review.md). Hunting on the right map,
@@ -275,7 +275,7 @@ export const MONSTERS: Record<MonsterKind, MonsterSpec> = {
     // Lv. 9 since Daniel, 5 Dec ("the gap between lv 7 stump and lv 11 mushroom is too much"): two levels a step, as
     // green 1, blue 3, red 5, stump 7 (was Lv. 13, 220 HP, touch 28-33).
     level: 9,
-    hp: 160,
+    hp: 180,
     touch: { min: 24, max: 28 },
     exp: monsterExp(9),
     wanderSpeed: WALK_SPEED * 0.3,
@@ -288,7 +288,7 @@ export const MONSTERS: Record<MonsterKind, MonsterSpec> = {
     plural: "slimes",
     // Lv. 11 with the mushroom's retune (was Lv. 15, 300 HP, touch 34-40).
     level: 11,
-    hp: 230,
+    hp: 220,
     touch: { min: 29, max: 34 },
     exp: monsterExp(11),
     wanderSpeed: WALK_SPEED * 0.3,
@@ -324,7 +324,7 @@ export const MONSTERS: Record<MonsterKind, MonsterSpec> = {
     name: "Monkey",
     plural: "monkeys",
     level: 16,
-    hp: 350,
+    hp: 370,
     touch: { min: 40, max: 46 },
     exp: monsterExp(16),
     wanderSpeed: WALK_SPEED * 0.42,
@@ -435,7 +435,7 @@ export const MONSTERS: Record<MonsterKind, MonsterSpec> = {
     name: "Bull",
     plural: "bulls",
     level: 26,
-    hp: 880,
+    hp: 970,
     touch: { min: 57, max: 65 },
     exp: monsterExp(26),
     wanderSpeed: WALK_SPEED * 0.3,
@@ -772,8 +772,9 @@ export const arrivalSpot = (map: PlainsMap, from: unknown): Spot => {
 const PORTAL_REACH = 0.8;
 export const SIGNPOST_REACH = 2;
 
-export const dealtMultiplier = (level: number, monsterLevel: number) => Math.max(0.2, 1 - 0.1 * Math.max(0, monsterLevel - level));
-export const takenMultiplier = (level: number, monsterLevel: number) => 1 + 0.15 * Math.max(0, monsterLevel - level);
+const levelsAbove = (level: number, monsterLevel: number) => Math.max(0, monsterLevel - level);
+export const dealtMultiplier = (level: number, monsterLevel: number) => Math.max(0.4, 1 - 0.05 * levelsAbove(level, monsterLevel));
+export const takenMultiplier = (level: number, monsterLevel: number) => 1 + 0.08 * levelsAbove(level, monsterLevel);
 
 /**
  * How long after a snail last hurt you a map teleport is refused (Daniel, 4 Dec: "can't click on a place to tp

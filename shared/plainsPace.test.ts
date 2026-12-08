@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { dealtMultiplier, expToNext, levelToEnter, MAX_LEVEL, MONSTERS, PLAINS, PLAINS_MAPS, SWING_MS, type MonsterKind, type PlainsMap } from "./plains";
+import { dealtMultiplier, expToNext, levelToEnter, MONSTERS, PLAINS, PLAINS_MAPS, SWING_MS, type MonsterKind, type PlainsMap } from "./plains";
 import { GEAR, isGearId, swordDamage, type GearId, type GearSpec } from "./plainsGear";
 
 /**
@@ -51,7 +51,8 @@ const minutesAt = (level: number, on: PlainsMap = mapFor(level)) => {
   return expToNext(level) / ((exp * 60_000) / ms);
 };
 
-const minutes = Array.from({ length: MAX_LEVEL - 1 }, (_, i) => minutesAt(i + 1));
+const PACED_UNTIL = 30;
+const minutes = Array.from({ length: PACED_UNTIL - 1 }, (_, i) => minutesAt(i + 1));
 const growth = (level: number) => minutes[level - 1] / minutes[level - 2];
 const total = (from: number, to: number) => minutes.slice(from - 1, to - 1).reduce((a, b) => a + b, 0);
 /** The Lv. 20 class weapons are 20% stronger, so Lv. 20 may be a little quicker than Lv. 19: the reward for buying one. */
@@ -75,7 +76,7 @@ describe("the levelling pace, hunting on the right map", () => {
   });
 
   test("no level is quicker than the one before, but Lv. 20 with its new weapon", () => {
-    for (let level = 2; level < MAX_LEVEL; level++) expect(growth(level)).toBeGreaterThanOrEqual(level === WEAPON_LEVEL ? 0.85 : 1);
+    for (let level = 2; level < PACED_UNTIL; level++) expect(growth(level)).toBeGreaterThanOrEqual(level === WEAPON_LEVEL ? 0.85 : 1);
   });
 
   test("the Lv. 20 weapon is a clear jump: Lv. 20 takes 5% to 15% less time than Lv. 19 (Daniel, 8 Dec: \"the weapons should be a bit more further apart\")", () => {
@@ -91,7 +92,7 @@ describe("the levelling pace, hunting on the right map", () => {
   });
 
   test("from Lv. 11 each level takes at most 13% longer than the last (about 6% while a map fits your level)", () => {
-    for (let level = 11; level < MAX_LEVEL; level++) expect(growth(level)).toBeLessThanOrEqual(1.13);
+    for (let level = 11; level < PACED_UNTIL; level++) expect(growth(level)).toBeLessThanOrEqual(1.13);
     const forest = Array.from({ length: 8 }, (_, i) => growth(11 + i));
     const perLevel = forest.reduce((a, b) => a * b, 1) ** (1 / forest.length);
     expect(perLevel).toBeGreaterThan(1.04);
