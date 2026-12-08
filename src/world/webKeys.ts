@@ -54,7 +54,7 @@ export const typingIn = (target: unknown) =>
 
 const MENU_TABS: readonly KeyPanel[] = ["skills", "quests", "settings"];
 
-export type KeyOutcome = { open: KeyPanel } | { close: KeyPanel } | { chat: true } | null;
+type KeyOutcome = { open: KeyPanel } | { close: KeyPanel } | { chat: true } | null;
 
 export const keyOutcome = (shortcut: Exclude<Shortcut, "close">, open: KeyPanel | null, busy: boolean): KeyOutcome => {
   if (shortcut === "chat") return open === null && !busy ? { chat: true } : null;

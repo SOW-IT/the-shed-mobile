@@ -686,6 +686,11 @@ export const WorldScreen = ({
     setQuestsOpen(false);
     setSettingsOpen(false);
   };
+  useWebShortcuts(inPlains && plainsChat, "plains", (shortcut) => {
+    if (shortcut === "close") setPlainsChat(false);
+    else if (shortcut === "chat") setChatAsked((n) => n + 1);
+    return shortcut === "close" || shortcut === "chat";
+  });
   useWebShortcuts(active && awayKind === null && world.status === "in" && !inPlains && !mahjongCovers && !editing, "world", (shortcut) => {
     if (shortcut === "close")
       return (
@@ -2326,6 +2331,7 @@ export const WorldScreen = ({
                 keepDraft={keepDraft}
                 autoFocus
                 onClose={() => setPlainsChat(false)}
+                focusAsked={chatAsked}
               />
             </Reanimated.View>
           </>
