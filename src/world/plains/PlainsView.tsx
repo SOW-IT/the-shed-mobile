@@ -42,7 +42,7 @@ import { FlyingArrow } from "./FlyingArrow";
 import { MonsterArt, MovingMonsterArt } from "./MonsterArt";
 import { THROW_FOLLOW_MS } from "./monsterPose";
 import { TapBox } from "./TapBox";
-import { ATTACK_EDGE, ATTACK_SIZE, BAG_BOTTOM, BAG_HEIGHT, BARS_BOTTOM, BARS_CLEAR, barsHalfWidth, fitSpots, LABEL_HEIGHT, LABEL_WIDTH, labelSpot, NOTICE_GAP, noticeSpot, portalInView, POTION_RING_SIZE, SKILL_BOX_SIZE, SKILL_ICON_SIZE, SKILL_RING_SIZE, SKILL_RINGS, ULTIMATE_KEY, ULTIMATE_SIZE, type ButtonRow, type HudScreen } from "./hudLayout";
+import { ATTACK_EDGE, ATTACK_SIZE, BAG_BOTTOM, BAG_BOX, BAG_HEIGHT, BARS_BOTTOM, BARS_CLEAR, barsHalfWidth, fitSpots, LABEL_HEIGHT, LABEL_WIDTH, labelSpot, NOTICE_GAP, noticeSpot, portalInView, POTION_RING_SIZE, SKILL_BOX_SIZE, SKILL_ICON_SIZE, SKILL_RING_SIZE, SKILL_RINGS, ULTIMATE_KEY, ULTIMATE_SIZE, type ButtonRow, type HudScreen } from "./hudLayout";
 import { HudEditor } from "./HudEditor";
 import { UltimateButton } from "./UltimateButton";
 import { ultimateOf } from "@shared/plainsUltimates";
@@ -1254,7 +1254,7 @@ const LiveEffects = ({ frames, size, bottomClear, bagX }: { frames: Frames<Field
   const view = useFrame(frames, (frame) => frame);
   const cam = camFor(size, view, bottomClear);
   if (!cam || !view) return null;
-  return <Effects cam={cam} view={view} bagAt={{ x: bagX, y: cam.height - bottomClear + BARS_CLEAR - 26 }} />;
+  return <Effects cam={cam} view={view} bagAt={{ x: bagX, y: cam.height - bottomClear + BARS_CLEAR - BAG_BOTTOM - BAG_BOX / 2 }} />;
 };
 
 const NO_TALKERS: readonly Talker[] = [];
