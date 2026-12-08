@@ -8,6 +8,12 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.30] - 2026-12-08
+
+### Fixed
+- **Trips cut short by a reconnect.** If the World reconnects while a trip is on its way, the trip is now dropped quietly. Before, it could count as an arrival, and the next trip was refused with "You're already on your way."
+- **Back to the Garden button is easier to tap on the web.** It's now at least 44 points tall.
+
 ## [2.17.29] - 2026-12-08
 
 ### Changed
