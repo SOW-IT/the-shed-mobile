@@ -89,8 +89,8 @@ const USUAL_SLIP_MS = 50;
 const PENDING_CAP = 2 * ROOM_CAP;
 export const BROADCAST_EVERY = 2;
 
-export type Joined = { name: string; look: Look; member?: string; level: number; exp: number; batch: number; spoils: Record<string, number>; equipped?: Equipped; potions?: Record<string, number>; hp?: number; skills?: unknown; job?: Job; jobSkills?: unknown; jobSince?: number; hud?: unknown; quests?: Record<string, QuestState>; visit?: number; visits?: VisitSaved[]; party?: PartyView | null };
-export type Saved = { level: number; exp: number; batch: number; lost: number; spoils: Record<string, number>; quests?: Record<string, QuestState>; replaced?: boolean };
+export type Joined = { name: string; look: Look; member?: string; level: number; exp: number; batch: number; spoils: Record<string, number>; gear?: Record<string, number>; equipped?: Equipped; potions?: Record<string, number>; hp?: number; skills?: unknown; job?: Job; jobSkills?: unknown; jobSince?: number; hud?: unknown; quests?: Record<string, QuestState>; visit?: number; visits?: VisitSaved[]; party?: PartyView | null };
+export type Saved = { level: number; exp: number; batch: number; lost: number; spoils: Record<string, number>; gear?: Record<string, number>; quests?: Record<string, QuestState>; replaced?: boolean };
 export type PartyAsked = { op: "of"; userId: string } | { op: "join"; host: string; guest: string };
 export type PartyAnswer = { party: PartyView | null } | { refused: PartyRefusal };
 export type Claimed = { level: number; exp: number; coins: number; expGained: number; levelled: boolean; quests?: Record<string, QuestState> };
@@ -235,7 +235,9 @@ const hpAfter = (saved: number | undefined, queued: Claim[]) => {
   return hp;
 };
 
-const bagOf = (spoils: Record<string, number>) => Object.values(spoils).reduce((sum, n) => sum + n, 0);
+const countOf = (counts: Readonly<Partial<Record<string, number>>>, skip?: string) => Object.entries(counts).reduce((sum, [id, n]) => (id === skip || !Number.isFinite(n) ? sum : sum + Math.max(0, n ?? 0)), 0);
+
+export const bagCount = (spoils: Readonly<Partial<Record<string, number>>>, gear: Readonly<Partial<Record<string, number>>> = {}) => countOf(spoils) + countOf(gear, STARTER_SWORD);
 
 const parse = (data: string): ClientMessage | null => {
   try {
@@ -441,7 +443,7 @@ export class PlainsRoom<Conn> {
     addFighter(this.field, fighter);
     setAutoLock(this.field, userId, autoLock);
     this.field.fighters[userId].reportsTouch = touch;
-    const bag = bagOf(joined.spoils);
+    const bag = bagCount(joined.spoils, joined.gear);
     const batch = joined.visit === undefined ? Math.max(joined.batch, left?.batch ?? 0) : 0;
     const fresh = { name: joined.name, look: joined.look, ...(joined.member === undefined ? {} : { member: joined.member }), batch, visitFrom: batch + 1, visit: joined.visit, pending: NOTHING_PENDING, lastSaveAt: now, bag, hpSaved: joined.visit !== undefined && queued.some((sent) => sent.hp !== undefined) ? null : fighter.hp, skillsAt: now, quests: joined.quests, killedAt: {}, heardAt: now, ack: null, known: new Map<string, string>(), usual: null, appVersion, delta: delta ? { fighters: new Map(), monsters: new Map() } : null, partyable, partyPeak: 1, partyAt: now, partyAsk: 0 };
     const player: Player = left ? Object.assign(left, fresh) : { id: userId, unsent: [], unsavedExp: 0, ...fresh };
@@ -899,7 +901,7 @@ export class PlainsRoom<Conn> {
           if (conn !== undefined && f) this.deps.send(conn, { t: "saved", level: f.level, exp: f.exp, bag: player.bag, ...batchOf(sent, thisVisit) });
           return;
         }
-        player.bag = bagOf(saved.spoils);
+        player.bag = bagCount(saved.spoils, saved.gear);
         if (saved.quests) player.quests = saved.quests;
         const f = this.field?.fighters[player.id];
         if (f && !f.dead) {

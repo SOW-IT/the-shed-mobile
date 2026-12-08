@@ -120,7 +120,8 @@ _Avoid_: garden (that's the shared place), farm (alone, in copy)
 
 **Bag**:
 Where someone's seeds, feed and harvest are kept, and, on its Fields tab,
-their spoils, potions and gear.
+their spoils, potions and gear. In a map, the Bag button's count is their
+spoils and gear (not the Starter sword), drops not saved yet included.
 _Avoid_: inventory
 
 **Shop**:

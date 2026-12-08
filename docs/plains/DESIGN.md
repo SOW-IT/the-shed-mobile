@@ -1639,6 +1639,15 @@ Daniel, 7 Dec: "make quests not give as much coins as it is now" (a third), and 
 - **Coins**: every quest in `QUESTS` pays a third of what it did, rounded, at least 1. The Plains 1: 1, 3, 6. The Forest 1: 7, 8, 10. The Beach 1: 8, 10, 12; The Beach 2: 10, 12, 13. The Highlands 1: 12, 13, 15; 2: 13, 15, 17; 3: 15, 17, 18. Each follow-up still pays more than the quest before it. The class quest (`CLASS_QUEST_COINS`, 25) is unchanged.
 - **EXP** (`questBarShare`): a first quest pays `20% + 40% / (1 + (L - 1) / 6)` of the bar at the map's middle level L: 60% at Lv. 1, 50% at Lv. 3, about 38% at Lv. 8, 30% at Lv. 19, 28% at Lv. 25 and 22% at Lv. 100, never under 20%. It replaces 30% to Lv. 10 easing to 20% at Lv. 25. Follow-ups still pay 20% more each. First quests: The Plains 1 65 (was 36), The Forest 1 767 (639), The Forest 2 997 (838), The Highlands 1 1,772 (1,418), 2 2,397 (1,826), 3 3,265 (2,332). Snail trouble now levels a Lv. 1 player on its own.
 
+## The Bag count moves on each pickup (8 Dec 2026, `fix/plains-bag-count-live`)
+
+Daniel, 8 Dec: "the bag number doesn't increase when the spoil/equipment is picked up straight away, but it takes a while or going out and in for it to increase on the bottom left, fix it".
+
+- **Why it lagged**: the HUD's Bag count was the room's `bag`, the spoils Convex had saved. A spoil waits for the next batched save (up to a minute), so the number moved then, or on the next welcome. Gear was never in it.
+- **The count is now spoils plus gear you own** (the Starter sword left out, so a new player shows 0). Convex returns the profile's `gear` from `joinFor`, `admitFor` and each milestone save beside `spoils` (no new reads or writes: it is the row those already read), and the room counts both (`bagCount` in `shared/plainsRoom.ts`) for the welcome and each `saved`.
+- **The phone adds what the room has given you but not saved yet**: the same unsaved tally the Bag card uses (`unsavedLoot.ts`), kept beside `bag` in the draw loop so both change in the same frame. A `saved` brings the new saved count and takes that batch's drops off the tally in one message, so a pickup counts once (`bagShown`). A refused save takes its drops back off. The tally clears on each welcome (a portal trip, a rejoin, an app restart), whose count already includes everything saved.
+- **Older apps** show the room's count, which now includes gear, with no live part. An older room (before this worker deploys) counts spoils only.
+
 ## Twin Claw hits harder, level with the Archer (8 Dec 2026, `feat/plains-twin-claw-damage`)
 
 Daniel, 8 Dec: "make twin claw do more dmg overall (maybe start at 100%x2 and go up?) balance it with archer dmg". Read as: each claw does 100% of a weapon roll at rank 1 and more with each rank, and the Mage's damage a second (`sustainedDps`) sits level with the Archer's at every rank, both still under the Warrior and the Rogue (the 6 Dec order).

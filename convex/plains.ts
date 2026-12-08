@@ -189,7 +189,7 @@ const saveMilestone = async (ctx: MutationCtx, email: string, map: string, claim
   const stale = visit !== undefined && overtaken(visits, visit.visit);
   const replaced = stale ? { replaced: true } : {};
   const done = visit ? visit.batch : saved.batch;
-  if (claim.batch <= done) return { ...settledProgress(saved), batch: done, lost: 0, spoils: saved.spoils, ...(Object.keys(saved.quests ?? {}).length > 0 ? { quests: saved.quests } : {}), ...replaced };
+  if (claim.batch <= done) return { ...settledProgress(saved), batch: done, lost: 0, spoils: saved.spoils, gear: saved.gear ?? {}, ...(Object.keys(saved.quests ?? {}).length > 0 ? { quests: saved.quests } : {}), ...replaced };
   const after = acceptClaim(map, saved, claim, now);
   const spoils = { ...saved.spoils };
   for (const [id, count] of Object.entries(after.spoils)) spoils[id] = (spoils[id] ?? 0) + (count ?? 0);
@@ -228,7 +228,7 @@ const saveMilestone = async (ctx: MutationCtx, email: string, map: string, claim
   };
   if (row) await ctx.db.patch("plainsProfiles", row._id, next);
   else await ctx.db.insert("plainsProfiles", { email, ...next });
-  return { level: next.level, exp: next.exp, batch: claim.batch, lost: after.lost, spoils, ...(Object.keys(progressed.quests).length > 0 ? { quests: progressed.quests } : {}), ...replaced };
+  return { level: next.level, exp: next.exp, batch: claim.batch, lost: after.lost, spoils, gear, ...(Object.keys(progressed.quests).length > 0 ? { quests: progressed.quests } : {}), ...replaced };
 };
 
 const claimArgs = {
@@ -247,7 +247,7 @@ const claimArgs = {
   party: v.optional(v.number()),
 };
 
-const savedResult = v.object({ level: v.number(), exp: v.number(), batch: v.number(), lost: v.number(), spoils: v.record(v.string(), v.number()), quests: v.optional(v.record(v.string(), questShown)), replaced: v.optional(v.boolean()) });
+const savedResult = v.object({ level: v.number(), exp: v.number(), batch: v.number(), lost: v.number(), spoils: v.record(v.string(), v.number()), gear: v.optional(v.record(v.string(), v.number())), quests: v.optional(v.record(v.string(), questShown)), replaced: v.optional(v.boolean()) });
 
 const claimedResult = v.object({
   level: v.number(),
@@ -313,6 +313,7 @@ const joinedFields = {
   exp: v.number(),
   batch: v.number(),
   spoils: v.record(v.string(), v.number()),
+  gear: v.optional(v.record(v.string(), v.number())),
   equipped: equippedShown,
   potions: v.record(v.string(), v.number()),
   hp: v.number(),
@@ -333,7 +334,7 @@ const joining = async (ctx: Ctx, userId: string, map: string, now: number) => {
   const member = await memberByEmail(ctx, email);
   if (!member || member.place !== map) return null;
   const row = await profileOf(ctx, email);
-  const progress = row ? { ...settledProgress(row), batch: row.batch, spoils: row.spoils } : FRESH;
+  const progress = row ? { ...settledProgress(row), batch: row.batch, spoils: row.spoils, gear: row.gear ?? {} } : FRESH;
   const job = jobOf(row?.job);
   const equipped = equippedFor(row?.equipped, progress.level, row?.gear ?? {}, job);
   const hp = row && progress.level === row.level ? hpNow(row, maxHp(row.level, job), now) : maxHp(progress.level, job);
