@@ -29,7 +29,7 @@ import { weaponLook } from "./gearLook";
 import { GEAR, gearSeen } from "@shared/plainsGear";
 import { ClawShot, CritSpark, FireballShot, RainCharge, SHOT_MS, StompDust, STOMP_DUST_MS, ZoneFx } from "./ClassFx";
 import { SanctuaryAim } from "./MageFx";
-import { isGroundAimed } from "@shared/plainsGroundAim";
+import { aimsCircle } from "@shared/plainsGroundAim";
 import { ROLL_KNEEL } from "./classPoses";
 import { GearThumb } from "./GearThumb";
 import { PotionIcon } from "./PotionIcon";
@@ -1508,8 +1508,8 @@ const sameRoster = (a: Roster, b: Roster) => a.me === b.me && a.under === b.unde
 
 const monsterInView = (cam: PlainsCamera, m: SeenMonster) => inView(cam, m, isBossKind(m.kind) ? STOMP_RADIUS + 1 : MONSTER_REACH, isBossKind(m.kind) ? 3.4 : MONSTERS[m.kind].move?.kind === "dive" ? MONSTER_TALL + HAWK_HIGH : MONSTER_TALL);
 
-/** Where a held Arrow Rain or Sanctuary is aimed: the circle drawn on the ground while you hold it. */
-const rainAimOf = (view: FieldView) => (view.me.charged !== undefined && isGroundAimed(view.me.charged) ? (view.skills.aim?.spot ?? null) : null);
+/** Where a held Arrow Rain or Sanctuary is aimed: the circle drawn on the ground while you hold it. Gale Arrow is ground-aimed too, but draws its own line (`LiveGaleAim`). */
+const rainAimOf = (view: FieldView) => (view.me.charged !== undefined && aimsCircle(view.me.charged) ? (view.skills.aim?.spot ?? null) : null);
 
 const rosterOf = (cam: PlainsCamera | null, view: FieldView | null, map: PlainsMap): Roster => {
   if (!cam || !view) return NO_ROSTER;

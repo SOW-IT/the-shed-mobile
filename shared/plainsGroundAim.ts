@@ -17,6 +17,8 @@ export const GROUND_AIM_NEAR = 1;
 export const GROUND_AIM_DEAD_ZONE = 0.15;
 
 export const isGroundAimed = (skill: CastSkill) => GROUND_AIMED[skill] !== undefined;
+/** Ground-aimed at a spot, so the hold draws a circle there: Arrow Rain and Sanctuary, not Gale Arrow, which aims a bearing. */
+export const aimsCircle = (skill: CastSkill) => GROUND_AIMED[skill]?.bearingOnly === false;
 
 export const groundAimOf = (skill: CastSkill, level: number): GroundAimSpec | null => {
   const aimed = GROUND_AIMED[skill];

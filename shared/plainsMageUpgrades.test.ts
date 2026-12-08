@@ -3,7 +3,7 @@
 // Light from Group Heal. The tree, choosing and saving are in
 // plainsUpgrades.test.ts, with Triple Claw and Fireball.
 import { describe, expect, test } from "vitest";
-import { addFighter, advance, askCast, BUMP_GUARD_MS, jobSkillRoll, maxHp, MONSTERS, needsTarget, newField, newFighter, pullFor, shieldLeft, STEP_MS, type Field, type FieldEvent, type Monster, type MonsterKind } from "./plains";
+import { addFighter, advance, askCast, BUMP_GUARD_MS, jobSkillRoll, maxHp, MONSTERS, dragFor, needsTarget, newField, newFighter, pullFor, slideStep, shieldLeft, STEP_MS, type Field, type FieldEvent, type Monster, type MonsterKind } from "./plains";
 import { defenceOf, hitTaken } from "./plainsGear";
 import { groundAimOf, isGroundAimed, stickGroundAim } from "./plainsGroundAim";
 import {
@@ -363,6 +363,11 @@ describe("Warp in a map", () => {
 
   test("a monster already at the middle stays there", () => {
     expect(pullFor({ x: 0, z: 0 }, { x: 0, z: 0 }, 0.6)).toBeNull();
+    // On the phone a monster already at the middle gets a push that goes nowhere, not a hit's usual knockback.
+    const still = dragFor({ x: 0, z: 0 }, { x: 0, z: 0 }, 0.6);
+    expect(still).toMatchObject({ left: 0, speed: 0 });
+    expect(slideStep({ x: 0, z: 0 }, still, 0.5, newField("forest1", T0, 11).map)).toEqual({ at: { x: 0, z: 0 }, push: null });
+    expect(dragFor({ x: 0, z: 0 }, { x: 0, z: 2 }, 0.6)).toEqual(pullFor({ x: 0, z: 0 }, { x: 0, z: 2 }, 0.6));
     expect(pullFor({ x: 0, z: 0 }, { x: 0, z: 2 }, 0.6)).toMatchObject({ x: 0, z: -1, left: 0.6 });
     const field = mage(taking("warp"));
     const [middle] = monsters(field, [{ x: 0, z: 0 }]);
@@ -434,6 +439,20 @@ describe("Nova Step in a map", () => {
     expect(out.hp).toBe(5000);
     expect(behind.hp).toBe(5000);
     expect(ofKind(run(field, 600), "hit")).toHaveLength(0);
+  });
+
+  test("the burst is where you landed, though you walk on before it lands (CodeRabbit on #859)", () => {
+    const field = mage(taking("novastep"));
+    // 1.45 units behind the landing point, 1.75 behind where the Mage has walked to by the burst.
+    const [behind, ahead] = monsters(field, [{ x: 0, z: 3.55 }, { x: 0, z: 6.9 }]);
+    press(field, "novastep");
+    run(field, STEP_MS);
+    field.fighters.me.z = 5.3;
+    const hits = ofKind(run(field, 100), "hit");
+    expect(hits.map((hit) => hit.monster)).toEqual([behind.id]);
+    // Pushed away from the landing point, not from the Mage.
+    expect(behind.push?.z).toBeLessThan(0);
+    expect(ahead.hp).toBe(5000);
   });
 
   test("nothing can touch you for 0.4 s after it, and then it can", () => {
@@ -645,6 +664,13 @@ describe("Guardian Light in a map", () => {
     run(field, STEP_MS);
     expect(shieldLeft(field.fighters.me, field.now)).toBe(20);
     expect(field.fighters.me.shield?.until).toBe(field.now + 5000);
+    // A rank-10 Mage's 50 HP shield is replaced by a rank-1 cast's 20, not kept (CodeRabbit on #859).
+    field.fighters.me.readyAt = {};
+    run(field, 1000);
+    field.fighters.me.shield = { until: field.now + 4000, left: 50 };
+    press(field, "guardianlight");
+    run(field, STEP_MS);
+    expect(field.fighters.me.shield).toEqual({ until: field.now + 5000, left: 20 });
     // A bump after its time is up finds no shield.
     run(field, 5000);
     monsters(field, [{ x: 0, z: 0.3 }]);

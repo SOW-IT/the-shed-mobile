@@ -892,7 +892,7 @@ export const raging = (f: { ultimate?: Pick<UltimateOn, "skill" | "until"> | nul
 
 export type CastPhase = "cast" | "charge" | "release" | "cancel";
 export const CAST_PHASES: readonly CastPhase[] = ["cast", "charge", "release", "cancel"];
-export type Cast = { skill: CastSkill; at: number; heading: number; level: number; landed: boolean; target?: number | null; hitsAt?: number[]; size?: number; share?: number; moveMs?: number };
+export type Cast = { skill: CastSkill; at: number; heading: number; level: number; landed: boolean; target?: number | null; hitsAt?: number[]; size?: number; share?: number; moveMs?: number; /** Where Nova Step landed: its burst is there, wherever the Mage has walked since. */ spot?: Spot };
 type CastAsk = { skill: CastSkill; phase: CastPhase; aim: Spot | null; steered?: boolean; heldMs?: number; spot?: Spot; at: number };
 /** Pulses on a spot: Arrow Rain's volleys, or (`skill: "warp"`) a wormhole, whose pulses drag `pull` units toward its middle. */
 export type Volley = Spot & { at: number; every: number; ticks: number; landed: number; radius: number; share: number; skill?: JobSkillId; pull?: number };
@@ -2037,8 +2037,8 @@ const healAround = (field: Field, f: Fighter, at: Spot, circle: { radius: number
 const shieldAround = (field: Field, at: Spot, light: { radius: number; shield: number; shieldMs: number }) => {
   for (const other of Object.values(field.fighters)) {
     if (other.dead || Math.hypot(other.x - at.x, other.z - at.z) > light.radius) continue;
-    // A new shield replaces what's left of the last one; two don't add up.
-    other.shield = { until: field.now + light.shieldMs, left: Math.max(light.shield, shieldLeft(other, field.now)) };
+    // A new shield replaces the last one, amount and time both; two don't add up.
+    other.shield = { until: field.now + light.shieldMs, left: light.shield };
   }
 };
 
@@ -2072,6 +2072,7 @@ const beginJobCast = (field: Field, f: Fighter, ask: CastAsk, skill: JobSkillId,
   if (skill === "dodge") f.safe = { from: at, until: at + dodgeSafeMs(level) };
   if (skill === "novastep") {
     f.safe = { from: at, until: at + jobSafeMs(skill, level) };
+    cast.spot = { x: f.x, z: f.z };
     events.push(castEvent(f, cast, from, { ...to, size: jobRadius(skill, level) }));
     return true;
   }
@@ -2228,17 +2229,21 @@ const landJobHit = (field: Field, f: Fighter, cast: Cast, n: number, events: Fie
     return;
   }
   const seen = seenBy(field, f, ledRewind(f));
-  const hits = skill === "fanofknives" || skill === "novastep" ? ringTargets(field.now, f, seen, jobRadius(skill, cast.level)) : skill === "cleave" ? arcTargets(field.now, { x: f.x, z: f.z, heading: cast.heading }, seen, cast.size ?? 0) : [];
+  const middle = { x: cast.spot?.x ?? f.x, z: cast.spot?.z ?? f.z };
+  const hits = skill === "fanofknives" || skill === "novastep" ? ringTargets(field.now, middle, seen, jobRadius(skill, cast.level)) : skill === "cleave" ? arcTargets(field.now, { x: f.x, z: f.z, heading: cast.heading }, seen, cast.size ?? 0) : [];
   const share = skill === "cleave" ? (cast.share ?? 0) : jobDamageShare(skill, cast.level);
   const struck: Monster[] = [];
   for (const hit of hits) {
     if (!field.monsters.includes(hit.real)) continue;
     const { damage, crit } = weaponHit(f, hit.real, prefix, share, field.now);
     struck.push(hit.real);
-    strike(field, f, hit.real, damage, knockFor(f, hit, cast.heading, knock, HIT_STOP_MS), events, skill, crit, undefined, field.now - ledRewind(f));
+    strike(field, f, hit.real, damage, knockFor(middle, hit, cast.heading, knock, HIT_STOP_MS), events, skill, crit, undefined, field.now - ledRewind(f));
   }
   followHits(field, f, struck);
 };
+
+/** The phone's drag for a wormhole's pulse: `pullFor`, and for a monster already at the middle a push that moves it nowhere, where no push at all would get a hit's usual knockback. */
+export const dragFor = (to: Spot, from: Spot, distance: number): Push => pullFor(to, from, distance) ?? { x: 0, z: 0, speed: 0, left: 0, wait: HIT_STOP_MS };
 
 /** A drag toward `to`, never past it: what a wormhole's pulse does in place of a knockback. */
 export const pullFor = (to: Spot, from: Spot, distance: number): Push | null => {

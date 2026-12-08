@@ -25,7 +25,7 @@ import {
   outOfReach,
   KNOCKBACK,
   knockFor,
-  pullFor,
+  dragFor,
   lungeMs,
   lungePush,
   maxHp,
@@ -343,7 +343,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
           const heading = localCast?.skill === event.skill ? localCast.heading : (aimFrom?.heading ?? 0);
           const lunged = event.skill === "pierce" || event.skill === "twinstab" || event.skill === "rush";
           if (!target || !aimFrom) land(event.monster, event.damage, undefined, event.skill);
-          else if (event.pull) land(event.monster, event.damage, pullFor(event.pull, target, JOB_SKILL_TABLE.warp.pull) ?? undefined, event.skill, true);
+          else if (event.pull) land(event.monster, event.damage, dragFor(event.pull, target, JOB_SKILL_TABLE.warp.pull), event.skill, true);
           else land(event.monster, event.damage, knockFor(event.pushedFrom ?? aimFrom, target, heading, castKnockback(event.skill), lunged ? Math.max(0, lungeUntil - now) : HIT_STOP_MS), event.skill);
         } else if (event.kind === "fizzle" && event.fighter === me) {
           readyAt = { ...readyAt, [event.skill]: 0 };
