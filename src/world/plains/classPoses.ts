@@ -165,7 +165,7 @@ const castMotion = (skill: CastSkill, at: number, now: number, lunged: number | 
   if (skill === "cleave") return { kind: "swing", at, ms: row.lastsMs, hitShare: hits[0] / row.lastsMs, big: true, stomp: true };
   if (skill === "doubleshot") return { kind: "bow", bow: bowDraw(age, row.lastsMs, hits) };
   if (skill === "rollshot") return { kind: "bow", bow: bowDraw(age, row.lastsMs, hits), roll: rollOf(age, row.lastsMs, hits[0]) };
-  if (skill === "twinclaw") return { kind: "pose", pose: keyed(age, keysOf("staff", row.lastsMs, hits, () => staffKeys(row.lastsMs, hits))) };
+  if (skill === "twinclaw" || skill === "tripleclaw" || skill === "fireball") return { kind: "pose", pose: keyed(age, keysOf("staff", row.lastsMs, hits, () => staffKeys(row.lastsMs, hits))) };
   const moveMs = lunged ?? row.moveMs ?? 0;
   if (skill === "twinstab") {
     const lunged = Math.round(moveMs);

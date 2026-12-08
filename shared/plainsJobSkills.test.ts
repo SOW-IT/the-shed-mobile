@@ -93,9 +93,12 @@ const ofKind = <K extends FieldEvent["kind"]>(events: FieldEvent[], kind: K) => 
 describe("the class skill table", () => {
   test("each class has three skills of ten ranks, and every rank shortens the cooldown", () => {
     for (const job of ["mage", "archer", "rogue", "warrior"] as const) expect(skillsOfJob(job)).toHaveLength(3);
-    expect(JOB_SKILL_IDS).toHaveLength(12);
+    const classSkills = (["mage", "archer", "rogue", "warrior"] as const).flatMap(skillsOfJob);
+    expect(classSkills).toHaveLength(12);
+    // The rest are upgrades, which keep their own cooldown rules (shared/plainsUpgrades.test.ts).
+    expect(JOB_SKILL_IDS.filter((id) => !classSkills.includes(id)).sort()).toEqual(["fireball", "tripleclaw"]);
     expect(JOB_SKILL_MAX).toBe(10);
-    for (const id of JOB_SKILL_IDS) {
+    for (const id of classSkills) {
       for (let rank = 2; rank <= 10; rank++) expect(jobCooldownOf(id, rank)).toBeLessThanOrEqual(jobCooldownOf(id, rank - 1));
       expect(jobCooldownOf(id, 10)).toBeLessThan(jobCooldownOf(id, 1));
       expect(jobCooldownOf(id, 11)).toBe(jobCooldownOf(id, 10));
@@ -121,7 +124,7 @@ describe("the class skill table", () => {
     expect(atRank(JOB_SKILL_TABLE.fanofknives.radius, 10)).toBe(3.1);
     expect(isCastSkill("cleave")).toBe(true);
     expect(isCastSkill("heavy")).toBe(true);
-    expect(isCastSkill("fireball")).toBe(false);
+    expect(isCastSkill("meteor")).toBe(false);
   });
 
   test("charges grow with the hold and stop at the cap", () => {
@@ -1030,7 +1033,7 @@ describe("a Mage or an Archer slows a monster but lets it get closer, only slowe
   });
 
   test("ranged hits knock back and stun for less; the Warrior's, the Rogue's and a beginner's are as they were", () => {
-    expect(JOB_SKILL_IDS.filter((id) => hitStunOf(JOB_SKILL_TABLE[id].job, id) !== undefined).sort()).toEqual(["arrowrain", "doubleshot", "rollshot", "twinclaw"]);
+    expect(JOB_SKILL_IDS.filter((id) => hitStunOf(JOB_SKILL_TABLE[id].job, id) !== undefined).sort()).toEqual(["arrowrain", "doubleshot", "fireball", "rollshot", "tripleclaw", "twinclaw"]);
     expect([hitStunOf("mage", undefined), hitStunOf("archer", undefined)]).toEqual([340, 400]);
     expect(hitStunOf("mage", "twinclaw")).toBe(300);
     expect(hitStunOf("archer", "arrowrain")).toBe(200);

@@ -4,7 +4,8 @@ import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
 import { USE_NATIVE_DRIVER } from "@/theme";
 import { gold, hud, plains as colours } from "../palette";
 
-type TileState = "locked" | "learnable" | "learned" | "maxed";
+/** `closed` is the upgrade of a pair that wasn't chosen: grey for good, with no lock to open. */
+type TileState = "locked" | "learnable" | "learned" | "maxed" | "closed";
 
 export const tileState = (at: number, max: number, open: boolean): TileState => (at >= max ? "maxed" : at > 0 ? "learned" : open ? "learnable" : "locked");
 
@@ -21,12 +22,14 @@ type Props = {
   onPress: () => void;
   testID: string;
   levelTestID: string;
+  /** An upgrade that isn't yours yet has no rank to show. */
+  ranked?: boolean;
 };
 
 const PUNCH_MS = 80;
 const BURST_MS = 750;
 
-export const SkillTile = ({ icon, at, max, state, size, selected, slotKey, pop, label, onPress, testID, levelTestID }: Props) => {
+export const SkillTile = ({ icon, at, max, state, size, selected, slotKey, pop, label, onPress, testID, levelTestID, ranked = true }: Props) => {
   const [punch] = useState(() => new Animated.Value(0));
   const [burst] = useState(() => new Animated.Value(0));
   useEffect(() => {
@@ -46,8 +49,8 @@ export const SkillTile = ({ icon, at, max, state, size, selected, slotKey, pop, 
   const scale = punch.interpolate({ inputRange: [0, 1], outputRange: [1, 1.14] });
   const ringScale = burst.interpolate({ inputRange: [0, 1], outputRange: [1.35, 1] });
   const rise = burst.interpolate({ inputRange: [0, 1], outputRange: [-26, 0] });
-  const tileLook = state === "maxed" ? styles.maxed : state === "learned" ? styles.learned : state === "learnable" ? styles.learnable : styles.locked;
-  const iconColour = state === "maxed" ? gold.light : state === "locked" ? colours.skillEdge : hud.cream;
+  const tileLook = state === "maxed" ? styles.maxed : state === "learned" ? styles.learned : state === "learnable" ? styles.learnable : state === "closed" ? styles.closed : styles.locked;
+  const iconColour = state === "maxed" ? gold.light : state === "locked" || state === "closed" ? colours.skillEdge : hud.cream;
   const radius = size * 0.24;
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected }} testID={testID} style={({ pressed }) => [styles.box, { width: size + 12, height: size + 12 }, pressed && styles.pressed]}>
@@ -61,13 +64,17 @@ export const SkillTile = ({ icon, at, max, state, size, selected, slotKey, pop, 
               <Ionicons name="lock-closed" size={10} color={hud.cream} />
             </View>
           ) : null}
-          <View style={[styles.meter, slotKey ? styles.meterAfterKey : null]} pointerEvents="none">
-            <View style={[styles.meterFill, state === "maxed" ? styles.meterMax : null, { width: `${(100 * at) / max}%` }]} />
+          {ranked ? (
+            <View style={[styles.meter, slotKey ? styles.meterAfterKey : null]} pointerEvents="none">
+              <View style={[styles.meterFill, state === "maxed" ? styles.meterMax : null, { width: `${(100 * at) / max}%` }]} />
+            </View>
+          ) : null}
+        </View>
+        {ranked ? (
+          <View style={[styles.rank, state === "maxed" ? styles.rankMax : state === "learnable" ? styles.rankOpen : null]} pointerEvents="none">
+            <Text style={[styles.rankText, state === "maxed" ? styles.rankTextMax : null]} testID={levelTestID}>{`${at}/${max}`}</Text>
           </View>
-        </View>
-        <View style={[styles.rank, state === "maxed" ? styles.rankMax : state === "learnable" ? styles.rankOpen : null]} pointerEvents="none">
-          <Text style={[styles.rankText, state === "maxed" ? styles.rankTextMax : null]} testID={levelTestID}>{`${at}/${max}`}</Text>
-        </View>
+        ) : null}
         {slotKey ? (
           <View style={styles.slot} pointerEvents="none">
             <Text style={styles.slotText}>{slotKey}</Text>
@@ -90,6 +97,7 @@ const styles = StyleSheet.create({
   tile: { alignItems: "center", justifyContent: "center", borderWidth: 2, overflow: "hidden" },
   locked: { backgroundColor: colours.skillTileLocked, borderColor: colours.skillLine, borderStyle: "dashed" },
   learnable: { backgroundColor: colours.skillTileLocked, borderColor: gold.light },
+  closed: { backgroundColor: colours.skillTileLocked, borderColor: colours.skillLine, opacity: 0.55 },
   learned: { backgroundColor: colours.skillTile, borderColor: colours.skillLineOn },
   maxed: { backgroundColor: colours.skillTileMax, borderColor: gold.light },
   selected: { borderColor: hud.cream, borderWidth: 3, borderStyle: "solid" },

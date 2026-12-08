@@ -3,7 +3,7 @@ import type { Doc } from "./_generated/dataModel";
 import { internalMutation, internalQuery, mutation, query, type MutationCtx } from "./_generated/server";
 import { acceptClaim, classQuestExp, gainExp, GIANT_SNAIL_KIND, isPlainsMap, isQuestId, isSpoilId, maxHp, PLAINS, questBefore, questExp, questOpen, questReady, QUESTS, questsAfterKills, settledProgress, spoilPrice, START_CREDIT_MINUTES, type Claim, type QuestState, type SpoilId } from "../shared/plains";
 import { canEquip, classLockOf, classWeaponOf, equippedFor, GEAR, isGearId, ownedCount, sellPrice, STARTER_SWORD, type Equipped, type GearCatalogue, type GearSlot, type GearSpec } from "../shared/plainsGear";
-import { canChooseClassVersion, canRaiseJobSkill, CLASS_QUEST_COINS, CLASS_QUEST_LEDGER_ITEM, isJobSkillId, JOB_MIN_LEVEL, JOB_RESET_COINS, JOB_SKILL_MAX, JOB_SKILL_TABLE, jobOf, jobPointsLeft, JOBS, jobSkillLevel, learnedJobSkillsOf, raisedJobSkill, type Job, type LearnedJobSkills } from "../shared/plainsJobs";
+import { canChooseClassVersion, canRaiseJobSkill, CLASS_QUEST_COINS, CLASS_QUEST_LEDGER_ITEM, classLearnedOf, isJobSkillId, JOB_MIN_LEVEL, JOB_RESET_COINS, JOB_SKILL_MAX, JOB_SKILL_TABLE, jobOf, jobPointsLeft, JOBS, jobSkillLevel, raisedJobSkill, savedLearned, upgradeFrom, upgradeState, type Job, type LearnedJobSkills } from "../shared/plainsJobs";
 import { afterDrinking, isPotionId, PACK_PRICE, packsThatFit, POTION_CARRY_MAX, POTIONS, potionsOf } from "../shared/plainsPotions";
 import { hpNow, hpToKeep, restForCap } from "../shared/plainsFountain";
 import { admitVisit, overtaken, visitSaved } from "../shared/plainsVisits";
@@ -47,12 +47,13 @@ const shown = v.object({
   skills: v.optional(skillsShown),
   job: v.optional(jobValidator),
   jobSkills: v.optional(skillsShown),
+  jobUpgrades: v.optional(skillsShown),
   jobSince: v.optional(v.number()),
   classQuest: v.optional(classQuestShown),
   hud: v.optional(plainsHudValidator),
 });
 
-type JobFields = { job?: Job; jobSkills?: LearnedJobSkills; jobSince?: number };
+type JobFields = { job?: Job; jobSkills?: LearnedJobSkills; jobUpgrades?: LearnedJobSkills; jobSince?: number };
 type ClassQuestField = { classQuest?: Doc<"plainsProfiles">["classQuest"] };
 
 const classQuestFieldOf = (row: Pick<Doc<"plainsProfiles">, "classQuest"> | null | undefined): ClassQuestField =>
@@ -61,12 +62,19 @@ const classQuestFieldOf = (row: Pick<Doc<"plainsProfiles">, "classQuest"> | null
 const potionSlotFieldOf = (row: Pick<Doc<"plainsProfiles">, "potionSlot"> | null): { potionSlot?: string } =>
   row?.potionSlot === undefined ? {} : { potionSlot: row.potionSlot };
 
-const jobFieldsOf = (row: Pick<Doc<"plainsProfiles">, "job" | "jobSkills" | "jobSince"> | null | undefined): JobFields => {
+/**
+ * A class and what it has learned. Upgrades are saved in `jobUpgrades`, beside
+ * the skills they come from (docs/adr/0026): `jobSkills` stays a list every
+ * released app can read. `jobUpgrades` is left out until one is taken.
+ */
+const jobFieldsOf = (row: Pick<Doc<"plainsProfiles">, "job" | "jobSkills" | "jobUpgrades" | "jobSince"> | null | undefined): JobFields => {
   const job = jobOf(row?.job);
   if (!job) return {};
+  const { jobSkills, jobUpgrades } = savedLearned(classLearnedOf(row?.jobSkills, row?.jobUpgrades, job));
   return {
     job,
-    jobSkills: learnedJobSkillsOf(row?.jobSkills, job),
+    jobSkills,
+    ...(jobUpgrades.length > 0 ? { jobUpgrades } : {}),
     ...(row?.jobSince === undefined ? {} : { jobSince: row.jobSince }),
   };
 };
@@ -89,6 +97,7 @@ export const fighterCard = query({
       skills: skillsShown,
       job: v.optional(jobValidator),
       jobSkills: v.optional(skillsShown),
+      jobUpgrades: v.optional(skillsShown),
       jobSince: v.optional(v.number()),
     }),
     v.null(),
@@ -325,6 +334,7 @@ const joinedFields = {
   skills: skillsShown,
   job: v.optional(jobValidator),
   jobSkills: v.optional(skillsShown),
+  jobUpgrades: v.optional(skillsShown),
   jobSince: v.optional(v.number()),
   hud: v.optional(plainsHudValidator),
   quests: v.optional(v.record(v.string(), questShown)),
@@ -411,12 +421,16 @@ export const learnJobSkill = mutation({
     if (!row || !job) throw new ConvexError("Choose a class first.");
     const spec = JOB_SKILL_TABLE[skill];
     if (spec.job !== job) throw new ConvexError(`${spec.name} is a ${JOBS[spec.job].name} skill.`);
-    const learned = learnedJobSkillsOf(row.jobSkills, job);
+    const learned = classLearnedOf(row.jobSkills, row.jobUpgrades, job);
     const { level } = settledProgress(row);
     if (jobSkillLevel(learned, skill) >= JOB_SKILL_MAX) throw new ConvexError(`${spec.name} is already at its top level.`);
+    const from = upgradeFrom(skill);
+    const state = upgradeState(learned, skill);
+    if (from !== undefined && state === "locked") throw new ConvexError(`${spec.name} unlocks when ${JOB_SKILL_TABLE[from].name} reaches rank ${JOB_SKILL_MAX}.`);
+    if (from !== undefined && state === "closed") throw new ConvexError(`You chose the other path from ${JOB_SKILL_TABLE[from].name}. ${spec.name} stays locked.`);
     if (jobPointsLeft(level, learned) < 1 || !canRaiseJobSkill(level, job, learned, skill)) throw new ConvexError("You have no class points left. You get one each level.");
-    const jobSkills = raisedJobSkill(learned, skill);
-    await ctx.db.patch("plainsProfiles", row._id, { jobSkills });
+    const { jobSkills, jobUpgrades } = savedLearned(raisedJobSkill(learned, skill));
+    await ctx.db.patch("plainsProfiles", row._id, from === undefined ? { jobSkills } : { jobUpgrades });
     return jobSkills;
   },
 });
@@ -647,6 +661,7 @@ export const setJobFor = internalMutation({
     await ctx.db.patch("plainsProfiles", row._id, {
       job,
       jobSkills: [],
+      jobUpgrades: undefined,
       jobSince: now,
       ...hpPatch,
     });
@@ -712,6 +727,7 @@ export const chooseClass = mutation({
       await ctx.db.patch("plainsProfiles", row._id, {
         job,
         jobSkills: [],
+        jobUpgrades: undefined,
         jobSince: now,
         level: after.level,
         exp: after.exp,
@@ -727,6 +743,7 @@ export const chooseClass = mutation({
     await ctx.db.patch("plainsProfiles", row._id, {
       job,
       jobSkills: [],
+      jobUpgrades: undefined,
       jobSince: now,
       ...hpPatch,
       savedAt: now,
@@ -755,6 +772,7 @@ export const resetJob = mutation({
     await ctx.db.patch("plainsProfiles", row._id, {
       job: undefined,
       jobSkills: undefined,
+      jobUpgrades: undefined,
       jobSince: undefined,
       ...(nextEquipped === undefined ? {} : { equipped: nextEquipped }),
       ...hpPatch,

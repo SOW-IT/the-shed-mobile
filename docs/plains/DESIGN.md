@@ -1752,6 +1752,101 @@ Daniel chose this because the Rogue's damage a second (`sustainedDps`) sat far a
 - **Copy**: the Moves card reads "100% damage, 15% critical hits for 150%, every 0.6 s" (`basicNumbers`), and the Skills card's speed stat "0.6s" (was "0.55 s" and "0.55s"). The class description says the Rogue "Stabs 33% faster than a sword swings" (800 / 600; it said 45%, 800 / 550).
 - **Older apps**: the room decides when a swing lands and sends every hit, so older phones' Rogues deal damage at the new pace. Their own predicted swing and Moves card keep 550 ms until they update. No wire change.
 - **Tests**: `shared/plainsJobs.test.ts` and `shared/plainsJobSkills.test.ts` pin 1.2, 600 ms and 261 ms and the Moves card copy; `src/world/plains/skillStats.test.ts` the speed stat; `src/world/plains/classPoses.test.ts` keys the stab on the new timings. The sim test that a Rogue swings faster than a beginner now counts swings started over 4 s (7 to 5) instead of hits, since the shared slime's knockback left hits at 3 each. No verify check pins the Rogue's numbers.
+## Plan: upgrades, the second layer of the skill tree (grilled 8 Dec 2026, `feat/plains-skill-tree`)
+
+A plan, not built yet. Daniel, 8 Dec: "show skill tree that the next part is unlocked but shown even when locked of skills you can unlock when you up one of the skills to lvl 10 (max). it upgrades the skill e.g. twin claw -> triple claw or fireball which both do more damage than twin claw's lvl10 (lvl1 of both is higher dmg than lvl10 of twin claw). same with other skills, help me think of the next layer of skill trees for all the classes, start from mage". Grilled over eight rounds the same day; this is what he decided. Words: `docs/context/world.md` (Rank, Upgrade, Path, Skill tree). How upgrades are saved and shown to older phones: [ADR 0026](../adr/0026-plains-upgrades-beside-their-skill.md).
+
+### Rules
+
+- **Each class skill opens two upgrades at rank 10.** You choose one; the other stays locked for good. Only a class reset (200 coins at Wilfred, which already wipes every rank) undoes it.
+- **The upgrade replaces its parent** in the skill slot. The parent stays on the tree as MAX.
+- **Cost:** 1 class point to take an upgrade (that is rank 1), then 1 point a rank, 10 ranks. No coins, level or quest. Rank 10 of a skill needs Lv. 17, so the first upgrade comes at Lv. 18 and is maxed at Lv. 27 (20 points). At today's Lv. 30 cap (23 points) nobody maxes two upgrades. This work leaves the cap and the points alone: another PR raises the cap (Daniel, 8 Dec: "don't worry about the level cap as that will be increased by another pr"), and nothing here depends on it staying at 30.
+- **Rank 1 of an upgrade beats rank 10 of its parent**, in one cast and over a fight (the class's damage a second with it, lost basic attacks counted). For a skill that does no damage it does more of what the skill is for, or adds something: Blink's upgrades go only a little further. Daniel accepted one tie: Triple Claw at rank 1 equals Twin Claw rank 10 over a fight.
+- **No MP.** Cooldown is the only price.
+- **Bosses** take the damage of any upgrade but are never pinned, stunned or dragged, and Smoke Bomb doesn't fool them. War Cry does turn a boss on the Warrior.
+- **No immunity window:** a monster can be pinned or stunned again straight away.
+- **A third layer** may come later: build so an upgrade can open two more; design and show none now.
+
+### The upgrades (rank 1 → rank 10; cooldowns as shown in the app)
+
+Parents at rank 10, from the code on 8 Dec (after #842): Twin Claw 2 x 145%, 5.5 s; Blink 4.85 units, 6.9 s; Group Heal 52 HP you and 104 others, 3.4 units, 13.7 s; Double Shot 2 x 134.5%, 5.5 s; Roll Shot 117%, 6.9 s; Arrow Rain 6 x 54%, 2.05 units, 12.4 s; Twin Stab 2 x 135%, 6.9 s; Dodge 0.49 s, 2 s; Fan of Knives 125% in 3.1 units, 8.2 s; Cleave up to 310%, 9.5 s; Charge 240%, 8.2 s; Iron Wall 39% for 8.7 s, 20.2 s. Take them from the code again when building.
+
+| Class | From | Upgrade | What it does | Rank 1 | Rank 10 |
+| --- | --- | --- | --- | --- | --- |
+| Mage | Twin Claw | Triple Claw | Three claws at one monster | 3 x 110%, 6 s | 3 x 155%, 5.1 s (0.1 s less a rank) |
+| Mage | Twin Claw | Fireball | Bursts on its target; monsters near it take a smaller hit that grows each rank | 310% target, 120% others within 1.5 units, 5.5 s | 410% target, 260% others within 2.0 units, 5.5 s |
+| Mage | Blink | Warp | Leaves a wormhole of arcane energy where you left: it drags monsters on it toward its middle and hurts them a little each pulse (Arrow Rain's pulses, the push turned inward) | 5.0 units; 6 pulses of 10%, 1.6 units wide, 6.9 s | 5.5 units; 6 pulses of 20%, 2.2 units wide, 6.9 s |
+| Mage | Blink | Nova Step | Bursts where you land; untouchable for a moment | 5.0 units; 150% within 1.5 units, 0.4 s, 6.9 s | 5.5 units; 240% within 2.0 units, 0.7 s, 6.9 s |
+| Mage | Group Heal | Sanctuary | Hold and aim with the joystick like Arrow Rain (the stick only, never a monster lock); the circle stays 6 s and heals each second | You 12 HP a second, others 24, 3.4 units wide, up to 4.5 away, 13.7 s | You 20, others 40, 4.0 units wide, 13.7 s |
+| Mage | Group Heal | Guardian Light | An instant heal around you plus a shield on everyone in it | You 56, others 112, shield 20 HP for 5 s, 13.7 s | You 92, others 184, shield 50 HP for 5 s, 13.7 s |
+| Archer | Double Shot | Triple Shot | Three arrows at one monster | 3 x 110%, 6 s | 3 x 148%, 5.1 s (0.1 s less a rank) |
+| Archer | Double Shot | Piercing Arrow | Flies through every monster in a line; those behind the first take less, growing each rank | 280% first, 110% behind, 5.5 units, 5.5 s | 380% first, 250% behind, 5.5 s |
+| Archer | Roll Shot | Pinning Shot | Roll back 2.5 units; the arrow pins its target to the spot (it can still attack what's beside it) | 140%, pinned 1.5 s, 6.9 s | 210%, pinned 3 s, 6.9 s |
+| Archer | Roll Shot | Scatter Shot | Roll back 2.5 units and loose a fan at up to three monsters in front | 130% each, 6.9 s | 190% each, 6.9 s |
+| Archer | Arrow Rain | Arrow Storm | A wider, longer rain | Up to 8 volleys of 45%, 2.4 units wide, 12.4 s | Up to 8 of 65%, 3.0 units wide, 12.4 s |
+| Archer | Arrow Rain | Falling Star | One great arrow lands 0.8 s after you let go, on a mark everyone sees | 400% within 1.6 units, 12.4 s | 600% within 2.0 units, 12.4 s |
+| Rogue | Twin Stab | Triple Stab | Lunge in and stab three times | 3 x 110%, 7.4 s | 3 x 168%, 6.5 s (0.1 s less a rank) |
+| Rogue | Twin Stab | Backstab | Teleport behind the monster for one giant stab with a high critical chance (the game has no misses, so "hit chance" was read as critical chance) | 280%, 40% critical chance, 6.9 s | 315%, 70% critical chance, 6.9 s |
+| Rogue | Dodge | Shadow Step | Your next stab within 2 s is a sure critical hit with extra; the blade glows or shows a charge for those 2 s | 0.55 s untouchable, +50%, 2 s | 0.7 s, +120%, 2 s |
+| Rogue | Dodge | Smoke Bomb | Monsters chasing you lose you until the time is up or you hit them | 0.55 s untouchable, lost 1.5 s, 2 s | 0.7 s, lost 3 s, 2 s |
+| Rogue | Fan of Knives | Blade Storm | A fast spin, three hits all around | 3 x 60% within 3.1 units, 8.2 s | 3 x 95% within 3.6 units, 8.2 s |
+| Rogue | Fan of Knives | Dagger Volley | A forward fan with long reach, the Rogue's only ranged hit | 140% in a fan 4.5 units long, 8.2 s | 220% in a fan 5.5 units long, 8.2 s |
+| Warrior | Cleave | Crushing Blow | Hold, then one great hit on one monster | Up to 440%, 10.4 s | Up to 630%, 9.5 s (0.1 s less a rank) |
+| Warrior | Cleave | Whirlwind | Hold, then a swing all the way round you | Up to 350% within 3.0 units, 10.4 s | Up to 480% within 3.6 units, 9.5 s |
+| Warrior | Charge | Stunning Charge | Rush into one monster and stun it | 280%, stunned 1.5 s, 8.2 s | 400%, stunned 3 s, 8.2 s |
+| Warrior | Charge | Trample | Rush further and through, hitting every monster on the way | 260% along 4 units, 8.2 s | 360% along 5 units, 8.2 s |
+| Warrior | Iron Wall | Fortress | The biggest guard, you alone; nothing knocks you back | 45% less for 9 s, 20.2 s | 60% less for 12 s, 20.2 s |
+| Warrior | Iron Wall | War Cry | A guard shared with every player near you (not only your party); monsters near you, bosses too, turn on you | You 42%, others within 3 units 25%, 9 s, 20.2 s | You 50%, others within 4 units 40%, 12 s, 20.2 s |
+
+Rank-1 numbers are Daniel's or accepted by him; don't change them without asking. Rank-10 numbers are tuned to the balance rule below and may move a few points when the tests are written.
+
+### Balance
+
+- **Gain at rank 10** of each class's main upgrade over the class today (damage a second on one monster, every skill at rank 10, `sustainedDps`): Mage and Archer about 25%, Warrior about 18%, Rogue about 15% (Daniel: "for warrior and rogue, don't need to increase as much as their attacks are already a lot stronger"). Estimates on 8 Dec: Mage 1.42 → 1.77, Archer 1.46 → 1.82, Warrior 1.70 → 2.01, Rogue 2.22 → 2.55 (Triple Stab and Backstab level on average).
+- The Rogue's figures here predate #845 (swing speed 1.3 to 1.2, merged later on 8 Dec: 2.08 today, not 2.22). Work its rank-10 numbers out again for the 15% target when building the Rogue's PR.
+- **Order** stays Rogue, Warrior, Archer, Mage. The Warrior's lead over the Archer narrows from 17% to 10% with upgrades maxed, which Daniel accepted; the 6 Dec rule of 15% holds only for today's skills.
+- **Area upgrades** (Fireball, Piercing Arrow, Whirlwind) gain less on one monster on purpose and far more on a pack. Fireball making the Mage quick on packs is intended.
+- **Heals and guards** (Sanctuary, Guardian Light, Fortress, War Cry): tune so that at rank 10 in The Highlands 3 a party of two stands in a pack about twice as long as with today's rank-10 Group Heal or Iron Wall; show the numbers in the PR.
+- **EXP** needed per level is unchanged; quicker kills are the reward.
+- **Tests** in each class's PR: rank 1 of each upgrade beats rank 10 of its parent in one cast and over a fight (Triple Claw's tie allowed); the main upgrade's gain at rank 10 within 3 points of its class's target; the order. The Mage and the Archer are out of step between PR 1 and PR 3, accepted.
+
+### The tree screen
+
+- Board, top to bottom: the basic attack, the three class skills, and under each skill its two upgrades as smaller tiles (six in a row), with a line from the parent to each. The tree shows a pair only under a skill that has one.
+- **Locked** (from the day you get your class): dimmed, a padlock, the name under it. Tapping it shows what it does, its rank-1 numbers beside its parent's rank-10 numbers, and "Unlocks when Twin Claw reaches rank 10 (you're at 4)".
+- **Parent at rank 10:** both upgrades light up gold with Choose. Choosing asks inside the Skills window, where today's confirm box is (a pop-up over an open window doesn't show on iPhone): "Take the Triple Claw path? Fireball will stay locked for good. You can only choose one." Cancel / Choose.
+- **After choosing:** the one taken shows its rank (1/10) and takes the parent's key or slot number; the parent stays gold with MAX. The one not taken is just grey; tapping it says you did not choose this path.
+- The detail panel's "Lv. 3 → 4" becomes "Rank 3 → 4".
+- Animated previews of upgrades (as on the Class tab's Moves card) come in a later PR; the first shows the line and numbers.
+
+### Older phones
+
+The room tells phones apart by what they say when they join: a phone that knows upgrades sends `upgrades: true` in its hello, and every other phone is treated as older. Don't use `supports(version, "upgrades")` for this: `upgrades` has no version entry, so it answers true for every version. Upgrades are saved in their own field and the parent stays learned at rank 10 (ADR 0026), so on an older phone: the slot still says Twin Claw and pressing it casts the upgrade you chose (the room decides every hit); anyone's upgrade cast is sent to it under the parent's name; its Skills window can't show or choose upgrades and shows the points spent on them as free, which Convex refuses. Test this against a released version in PR 1.
+
+### The split
+
+Every PR changes the map room, so each needs a review of its final head, and each waits for Daniel to try it on the staging app (STAGING READY, with what to try) before it merges. Each PR's skills are usable by everyone when it merges: no "coming soon" tiles.
+
+1. The tree (second row, locked upgrades, choosing, saving, older phones) plus **Triple Claw and Fireball**.
+2. The rest of the Mage: Warp, Nova Step, Sanctuary, Guardian Light. Sanctuary's aim uses `shared/plainsGroundAim.ts` from #851.
+3. The Archer. 4. The Rogue. 5. The Warrior.
+6. Two bosses. **The Highlands 3 boss** (around Lv. 27, in the Giant Snail's mould). **The Forest 3 boss** (Daniel: "a big monkey that throws many many coconuts and many directions and charges towards you as well"). Forest 3 today is Lv. 15 to 18 with monkeys (Lv. 16, 350 HP, one thrown coconut at 4.2 units) and snakes, and no boss. Both count as bosses for the rules above. Their level, HP, where they appear and their drops are not decided: ask a short round before building PR 6.
+7. Animated previews of upgrades.
+
+Art: Gemini (`agy-do.sh`) makes the new icons and effect animations to the quality of the existing ones (`skillIcons.ts`, `SkillFx.tsx`, `ClassFx.tsx`, `classPoses.ts`); look at each in screenshots and redo any that look bad or unrealistic; say in the PR which it made (Daniel, 8 Dec).
+
+## Upgrades, PR 1 as built: the tree's second row, Triple Claw and Fireball (8 Dec 2026, `feat/plains-skill-tree`)
+
+What the plan above became in code. Where the two differ, this section is what shipped.
+
+- **The table.** An upgrade is a row of `JOB_SKILL_TABLE` with `from` (the skill it comes from). `skillsOfJob` still returns a class's three skills; `upgradesOf(skill)` returns its pair. A later class's upgrades are rows, their branch in `landJobHit`, an icon, a tagline, stat chips and an effect: the tree, choosing, saving and older phones need no change.
+- **Saving (ADR 0026).** `plainsProfiles.jobUpgrades` beside `jobSkills`, optional. `classLearnedOf(jobSkills, jobUpgrades, job)` is the one reader and gives the merged list a fighter fights with; it keeps an upgrade only for its class, with its skill at rank 10, one for each skill. `savedLearned` splits the list back for the two fields. `learnJobSkill` takes an upgrade's id as well; `resetJob` and the class changes clear both fields.
+- **Casting.** The ring holds the upgrade (`jobSlotsOf`). The room casts the upgrade for either name (`castAs`), so a press of Twin Claw from a phone that doesn't know upgrades casts the one you took. Triple Claw and Fireball need a monster in reach, as Twin Claw does, and fizzle with no cooldown spent otherwise.
+- **Fireball** lands 550 ms after the press (a wind-up, then the ball's flight on the phone) and its cast lasts 800 ms, the same as Triple Claw's. With the 600 ms cast of the first draft it out-damaged Triple Claw on one monster at ranks 1 to 3; at 800 ms the two start level (within 0.2%) and Triple Claw is ahead on one monster from rank 2, Fireball on a pack of three at every rank. The burst is drawn as wide as the room says (`burst` on the hit), and the monsters around the target take `jobSplashShare` of a weapon hit, rolled as any hit is.
+- **Numbers pinned by `shared/plainsUpgrades.test.ts`:** rank 1 of each beats Twin Claw rank 10 in one cast (330% and 310% against 290%); over a fight Fireball rank 1 is ahead and Triple Claw level within 0.1% (the tie Daniel accepted); a maxed Triple Claw lifts the Mage 24%, inside 25% give or take 3 points. The class order test still compares today's skills only: with a maxed Triple Claw the Mage (1.77) passes today's Archer and Warrior until their PRs land, as the plan accepted.
+- **Older phones.** A phone says `upgrades: true` in its hello when it can draw them (there is no version to compare: the number isn't known until the PR merges). To any other phone the room sends an upgrade's cast, hits and fizzle, the caster's `cast`, and its own cooldowns under the parent's name (`knownBefore`, at the end of `filterStateFor`), and the welcome's `jobSkills` never holds an upgrade.
+- **The tree.** As planned, with two changes: the pair sits under its own skill's column (two tiles under Twin Claw, not six in a row, until the other skills have pairs), and a landscape phone under 400 points tall shows the pair's tiles without names or the Choose tag so the whole tree fits without scrolling; the detail beside it names them. The locked note reads "Unlocks when Twin Claw reaches rank 10 (you're at 4)."
+- **Check.** `plains-skill-tree` (web): locked, ready, the warning, Cancel, choosing, the path not chosen, a 667x375 phone, a Warrior with no second row, and a Fireball cast in The Plains 1. One seeded chooser a run, as choosing is for good.
 
 ## Class weapon tier spread (8 Dec 2026, `balance/weapon-tier-spread`)
 
