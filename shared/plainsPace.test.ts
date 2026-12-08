@@ -75,7 +75,12 @@ describe("the levelling pace, hunting on the right map", () => {
   });
 
   test("no level is quicker than the one before, but Lv. 20 with its new weapon", () => {
-    for (let level = 2; level < MAX_LEVEL; level++) expect(growth(level)).toBeGreaterThanOrEqual(level === WEAPON_LEVEL ? 0.95 : 1);
+    for (let level = 2; level < MAX_LEVEL; level++) expect(growth(level)).toBeGreaterThanOrEqual(level === WEAPON_LEVEL ? 0.85 : 1);
+  });
+
+  test("the Lv. 20 weapon is a clear jump: Lv. 20 takes 5% to 15% less time than Lv. 19 (Daniel, 8 Dec: \"the weapons should be a bit more further apart\")", () => {
+    expect(growth(WEAPON_LEVEL)).toBeGreaterThan(0.85);
+    expect(growth(WEAPON_LEVEL)).toBeLessThan(0.95);
   });
 
   test("below Lv. 11 each level takes 10% to 30% longer than the last, a new map included", () => {
