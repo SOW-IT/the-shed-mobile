@@ -250,7 +250,7 @@ export const SkillsBody = ({ onLearned }: { onLearned?: (() => void) | undefined
                               testID={`plains-skill-row-${up.id}`}
                               levelTestID={`plains-skill-level-${up.id}`}
                             />
-                            {short ? null : <Text style={[styles.pairName, state === "closed" ? styles.pairNameOff : null]} numberOfLines={up.name.includes(" ") ? 2 : 1} adjustsFontSizeToFit={!up.name.includes(" ")} minimumFontScale={0.75}>{up.name}</Text>}
+                            {short ? null : <PairName name={up.name} off={state === "closed"} />}
                             {state === "open" && !short ? <Text style={styles.choose} testID={`plains-skill-choose-tag-${up.id}`}>Choose</Text> : null}
                           </View>
                         );
@@ -376,6 +376,22 @@ const Detail = ({ row, job, wide, asking, busy, problem, onAsk, onCancel, onConf
   );
 };
 
+/**
+ * An upgrade's name under its small tile: the first word on one line and the rest on the next, each shrunk to fit.
+ * Left to wrap by itself an iPhone broke words in the middle ("Sanctuar / y", "Guardia / n Light").
+ */
+const PairName = ({ name, off }: { name: string; off: boolean }) => {
+  const [first, ...rest] = name.split(" ");
+  const lines = rest.length > 0 ? [first, rest.join(" ")] : [first];
+  return (
+    <View style={[styles.pairNameBox, off ? styles.pairNameOff : null]} accessible={false} importantForAccessibility="no-hide-descendants">
+      {lines.map((line) => (
+        <Text key={line} style={styles.pairName} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{line}</Text>
+      ))}
+    </View>
+  );
+};
+
 const styles = StyleSheet.create({
   points: { flexDirection: "row", alignItems: "center", gap: 3, height: 24, marginLeft: "auto", paddingHorizontal: 9, borderRadius: 12, backgroundColor: colours.skillLine },
   pointsOn: { backgroundColor: gold.light },
@@ -417,7 +433,8 @@ const styles = StyleSheet.create({
   forkDrop: { width: 2, height: 6, backgroundColor: colours.skillLine },
   pair: { flexDirection: "row", alignSelf: "stretch", justifyContent: "space-around", marginTop: -4 },
   pairItem: { alignItems: "center", flex: 1, minWidth: 0 },
-  pairName: { color: hud.cream, fontSize: 10, fontWeight: "800", textAlign: "center", maxWidth: "100%", marginTop: 4, paddingHorizontal: 3 },
+  pairName: { color: hud.cream, fontSize: 10, fontWeight: "800", textAlign: "center", alignSelf: "stretch" },
+  pairNameBox: { alignSelf: "stretch", marginTop: 4, paddingHorizontal: 3 },
   pairNameOff: { opacity: 0.55 },
   choose: { color: colours.skillBadge, fontSize: 9, fontWeight: "900", marginTop: 2, paddingHorizontal: 6, paddingVertical: 1, borderRadius: 6, overflow: "hidden", backgroundColor: gold.light },
   note: { color: garden.ink, fontSize: 12, fontWeight: "700" },
