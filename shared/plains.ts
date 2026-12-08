@@ -1800,9 +1800,11 @@ const strike = (field: Field, f: Fighter, target: Monster, damage: number, aimed
 };
 
 const followHits = (field: Field, f: Fighter, struck: readonly Monster[]) => {
-  if (!f.autoLock || struck.length === 0 || struck.some((m) => m.id === f.lockedOn)) return;
+  if (!f.autoLock || struck.length === 0) return;
+  const alive = struck.filter((m) => field.monsters.includes(m));
+  if (alive.some((m) => m.id === f.lockedOn)) return;
   let nearest: Monster | null = null;
-  for (const m of struck) if (field.monsters.includes(m) && (!nearest || Math.hypot(m.x - f.x, m.z - f.z) < Math.hypot(nearest.x - f.x, nearest.z - f.z))) nearest = m;
+  for (const m of alive) if (!nearest || Math.hypot(m.x - f.x, m.z - f.z) < Math.hypot(nearest.x - f.x, nearest.z - f.z)) nearest = m;
   f.lockedOn = nearest?.id ?? null;
 };
 

@@ -55,6 +55,15 @@ describe("the lock follows your hits", () => {
     lockOn(moves, "me", far.id);
     expect(new Set(hitIds(swingOnce(moves, "warrior")))).toEqual(new Set([further.id, nearest.id]));
     expect(moves.fighters.me.lockedOn).toBe(nearest.id);
+
+    const killed = classed("warrior");
+    const [dying, survivor] = slimes(killed, [{ x: 0.3, z: 1 }, { x: -0.3, z: 1.8 }]);
+    dying.hp = 1;
+    lockOn(killed, "me", dying.id);
+    const events = swingOnce(killed, "warrior");
+    expect(events.some((e) => e.kind === "kill" && e.monster === dying.id)).toBe(true);
+    expect(hitIds(events)).toContain(survivor.id);
+    expect(killed.fighters.me.lockedOn).toBe(survivor.id);
   });
 
   test("Arrow Rain ticks on another monster leave the lock where it is", () => {
