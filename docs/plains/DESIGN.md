@@ -1960,7 +1960,7 @@ The first slice of the Ruins and Mountains plan (Q3 and Q4, Daniel, 8 Dec 2026).
 | 49 | 176,963 | 1,029 |
 | 50 | top | 1,131 |
 
-  Lv. 30 to 50 is 1,480,433 EXP (Lv. 10 to 30 is 153,473). Class points keep growing one a level, so Lv. 50 has 43; what they buy past Lv. 30 is the class progression PR's question (Q12).
+  Lv. 30 to 50 is 1,480,433 EXP (Lv. 10 to 30 is 153,473). Class points keep growing one a level, so Lv. 50 has 43; what they buy past Lv. 30 is the class progression PR's question (Q12). Points past what a class can spend (from Lv. 38, three skills at rank 10 take 30) no longer keep the skills badge lit: `jobSkillsWaiting` counts class points only while some class skill or open upgrade can still be raised, as the beginner badge already stopped once `allMaxed`.
 - **Level gap** (Q4, Daniel: "make the damage you do and take be less per level, currently it's 10% per level that is lower"): for each level a monster is above you, you deal 5% less (`dealtMultiplier`, never under 40%) and it hits you 8% harder (`takenMultiplier`). It was 10% less (never under 20%) and 15% harder. Being above a monster still gives no bonus.
 
 | Levels above you | You deal (was) | It hits you (was) |

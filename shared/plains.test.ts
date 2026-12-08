@@ -239,6 +239,7 @@ describe("levels and EXP", () => {
     expect(dealtMultiplier(1, 1)).toBe(1);
     expect([1, 2, 3, 4].map((gap) => Math.round(100 * dealtMultiplier(10, 10 + gap)))).toEqual([95, 90, 85, 80]);
     expect([1, 2, 3, 4].map((gap) => Math.round(100 * takenMultiplier(10, 10 + gap)))).toEqual([108, 116, 124, 132]);
+    expect(dealtMultiplier(10, 21)).toBeCloseTo(0.45);
     expect(dealtMultiplier(1, 13)).toBeCloseTo(0.4);
     expect(dealtMultiplier(1, 20)).toBe(0.4);
     expect(takenMultiplier(1, 20)).toBeCloseTo(2.52);

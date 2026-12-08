@@ -739,7 +739,7 @@ describe("Wilfred Teh", () => {
     await expect(anna.mutation(api.plains.sellGear, { item: "leather-cap" })).rejects.toThrow(/Find Wilfred Teh/);
   });
 
-  test("with the cap at 30, a class equips its Lv. 20 and Lv. 30 weapons and armour at their levels (Daniel, 5 Dec)", async () => {
+  test("a class equips its Lv. 20 and Lv. 30 weapons and armour at their levels, not before (Daniel, 5 Dec)", async () => {
     const { t, anna, setLevel } = await inGarden();
     await reachLevel(t, ANNA, 19);
     await t.run(async (ctx) => {
