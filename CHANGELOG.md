@@ -8,6 +8,12 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.36] - 2026-12-08
+
+### Changed
+- **Higher class weapons hit harder.** In The Plains, the Lv. 20 Hunter bow, Shadow dagger, Knight greatsword and Sage staff now deal 33-40 (was 30-37), and the Lv. 30 Ranger bow, Phantom dagger, Champion greatsword and Archmage staff 44-52 (was 38-46), so each new class weapon is a clearer step up. The bull in The Highlands 3 has 880 HP (was 820) so the stronger weapon doesn't rush the last map.
+- Arrow Rain is aimed with the joystick while you hold it: the stick's direction sets where the rain falls and how far you tilt it sets the distance, from just in front of you to full reach. A locked monster still takes the rain, and the ring follows it.
+
 ## [2.17.35] - 2026-12-08
 
 ### Fixed
