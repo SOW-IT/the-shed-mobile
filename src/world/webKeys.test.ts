@@ -263,3 +263,19 @@ describe("steersOrAttacks", () => {
     expect(steersOrAttacks(press(" "), bindings)).toBe(false);
   });
 });
+
+test("on the defeat card Esc still closes a panel over it, but never falls back to Settings", () => {
+  let closed = "";
+  const layers = (mapOpen: boolean, stuck: boolean) =>
+    closeTopmost([
+      [mapOpen, () => (closed = "map")],
+      [!stuck, () => (closed = "settings")],
+    ]);
+  expect(layers(true, true)).toBe(true);
+  expect(closed).toBe("map");
+  closed = "";
+  expect(layers(false, true)).toBe(false);
+  expect(closed).toBe("");
+  expect(layers(false, false)).toBe(true);
+  expect(closed).toBe("settings");
+});

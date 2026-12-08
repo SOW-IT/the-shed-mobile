@@ -295,7 +295,8 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
     if (chatOpen) return false;
     if (shortcut === "close")
       return (
-        !stuck &&
+        !covered &&
+        !leaving &&
         closeTopmost([
           [leaveOpen, stay],
           [mapOpen, () => setMapOpen(false)],
@@ -306,7 +307,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
           [fighterPanel() !== null, () => setFighterOpen(null)],
           [partyShown, () => setPartyOpen(false)],
           [reactionsOpen, () => setReactionsOpen(false)],
-          [true, () => setMenu("settings")],
+          [!stuck, () => setMenu("settings")],
         ])
       );
     const outcome = keyOutcome(shortcut, panelNow(), keyBusy);
@@ -395,10 +396,10 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
         return;
       }
       if (!playFreeRef.current()) return;
-      if (drinksPotion(event)) {
+      if (unmodified(event) && key === currentBindings().potion) {
         event.preventDefault();
         event.stopPropagation();
-        drinkRef.current();
+        if (drinksPotion(event)) drinkRef.current();
         return;
       }
       const slotId = unmodified(event) ? slotIdOf(key) : null;
