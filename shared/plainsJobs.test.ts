@@ -297,7 +297,7 @@ describe("deploy safety: beginner fight replay matches the 7 Dec numbers (damage
     const start = 10_000;
     const field = newField("plains1", start, 42);
     // One green snail short of Lv. 2 (92 since the levelling review, a snail 3 EXP; was 80 and 2).
-    const me = newFighter("me", { level: 1, exp: 88 }, { x: 0, z: 0 }, start, BARE, { "red-potion": 2 }, [
+    const me = newFighter("me", { level: 1, exp: 70 }, { x: 0, z: 0 }, start, BARE, { "red-potion": 2 }, [
       { id: "heavy", level: 2 },
       { id: "dash", level: 1 },
       { id: "pierce", level: 1 },
@@ -346,7 +346,7 @@ describe("deploy safety: beginner fight replay matches the 7 Dec numbers (damage
     });
     const preChange = JSON.stringify({
       afterEast: { x: 0.88, z: 0, heading: 1.5707963267948966 },
-      me: { x: 2.284893709789312, z: 1.979563203196524, heading: 0, level: 1, exp: 88, hp: 42, dead: false, nextSwingAt: 14850, potions: { "red-potion": 1 } },
+      me: { x: 2.284893709789312, z: 1.979563203196524, heading: 0, level: 1, exp: 70, hp: 42, dead: false, nextSwingAt: 14850, potions: { "red-potion": 1 } },
       monsters: [
         { id: 1, kind: "green-snail", x: 0.858186107136081, z: -0.2109948823884547, hp: 2 },
         { id: 2, kind: "green-snail", x: 1.0889060570369906, z: -0.20651041406009293, hp: 7 },
