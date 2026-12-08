@@ -68,20 +68,55 @@ const closeCard = async (page) => {
   await page.getByTestId("fighter-card").waitFor({ state: "detached" });
 };
 
+const monsterInView = ({ width, height }) => {
+  const feet = [...document.querySelectorAll('[data-testid="plains-monster"]')].map((node) => node.getBoundingClientRect());
+  const me = document.querySelector('[data-testid="plains-me"]')?.getBoundingClientRect();
+  if (feet.length === 0 || !me) return null;
+  const inside = feet.filter((foot) => foot.left > 60 && foot.left < width - 60 && foot.top > 140 && foot.top < height - 180);
+  const byGap = (a, b) => Math.hypot(a.left - me.left, a.top - me.top) - Math.hypot(b.left - me.left, b.top - me.top);
+  if (inside.length > 0) {
+    const foot = inside.sort(byGap).at(-1);
+    return { tap: { x: foot.left, y: foot.top - 10 } };
+  }
+  const nearest = feet.sort(byGap)[0];
+  return { walk: { dx: nearest.left - me.left, dy: nearest.top - me.top } };
+};
+
 const lockAMonster = async (page) => {
-  for (let tries = 1; tries <= TRIES; tries += 1) {
-    await page.getByTestId("plains-monster").first().waitFor({ state: "attached" });
-    const feet = (await Promise.all((await page.getByTestId("plains-monster").all()).map((monster) => monster.boundingBox()))).filter((foot) => foot && foot.x > 40 && foot.x < VIEWPORT.width - 40 && foot.y > 120 && foot.y < VIEWPORT.height - 160);
-    const middle = { x: VIEWPORT.width / 2, y: VIEWPORT.height / 2 };
-    const foot = feet.sort((a, b) => Math.hypot(a.x - middle.x, a.y - middle.y) - Math.hypot(b.x - middle.x, b.y - middle.y))[0];
-    console.log(`tap ${tries}: ${feet.length} monster(s) well inside the screen`);
-    if (foot) await page.mouse.click(foot.x, foot.y - 10);
-    else await page.waitForTimeout(1000);
+  await page.getByTestId("plains-monster").first().waitFor({ state: "attached" });
+  for (let tries = 1; tries <= 2 * TRIES; tries += 1) {
+    const sight = await page.evaluate(monsterInView, VIEWPORT);
+    if (sight?.walk) {
+      const keys = [Math.abs(sight.walk.dx) > 20 ? (sight.walk.dx > 0 ? "ArrowRight" : "ArrowLeft") : null, Math.abs(sight.walk.dy) > 20 ? (sight.walk.dy > 0 ? "ArrowDown" : "ArrowUp") : null].filter(Boolean);
+      console.log(`try ${tries}: no monster well inside the screen, walking ${keys.join("+")}`);
+      for (const key of keys) await page.keyboard.down(key);
+      await page.waitForFunction((view) => document.querySelectorAll('[data-testid="plains-monster"]').length > 0 && [...document.querySelectorAll('[data-testid="plains-monster"]')].some((node) => { const foot = node.getBoundingClientRect(); return foot.left > 60 && foot.left < view.width - 60 && foot.top > 140 && foot.top < view.height - 180; }), VIEWPORT, { timeout: 2000 }).catch(() => {});
+      for (const key of keys) await page.keyboard.up(key);
+      continue;
+    }
+    if (!sight?.tap) continue;
+    await page.mouse.click(sight.tap.x, sight.tap.y);
     const locked = await page.waitForFunction(() => window.ownSeen?.lockedOn !== null && window.ownSeen?.lockedOn !== undefined, null, { timeout: 3000 }).then(() => true, () => false);
     if (locked) return (await seen(page)).lockedOn;
-    console.log(`tap ${tries} on a monster locked nothing`);
+    console.log(`try ${tries}: a tap on a monster locked nothing`);
   }
-  throw new Error(`${TRIES} taps on monsters locked none`);
+  throw new Error(`${2 * TRIES} tries locked no monster`);
+};
+
+const clearestBodySpot = ({ k }) => {
+  const me = document.querySelector('[data-testid="plains-me"]').getBoundingClientRect();
+  const monsters = [...document.querySelectorAll('[data-testid^="plains-monster"]')].map((node) => node.getBoundingClientRect()).map((foot) => ({ x: foot.left, y: foot.top - 0.4 * k }));
+  const centre = { x: me.left, y: me.top - 0.75 * k };
+  const spots = [centre, ...Array.from({ length: 8 }, (_, i) => ({ x: centre.x + 0.55 * k * Math.cos((i * Math.PI) / 4), y: centre.y + 0.55 * k * Math.sin((i * Math.PI) / 4) }))];
+  const room = (spot) => Math.min(Infinity, ...monsters.map((monster) => Math.hypot(monster.x - spot.x, monster.y - spot.y)));
+  return spots.sort((a, b) => room(b) - room(a))[0];
+};
+
+const nearestMonsterGap = ({ k }) => {
+  const me = document.querySelector('[data-testid="plains-me"]').getBoundingClientRect();
+  const centre = { x: me.left, y: me.top - 0.75 * k };
+  const gaps = [...document.querySelectorAll('[data-testid^="plains-monster"]')].map((node) => node.getBoundingClientRect()).map((foot) => ({ dx: foot.left - centre.x, dy: foot.top - 0.4 * k - centre.y })).map((at) => ({ ...at, gap: Math.hypot(at.dx, at.dy) / k }));
+  return gaps.sort((a, b) => a.gap - b.gap)[0] ?? { dx: 0, dy: 0, gap: Infinity };
 };
 
 const tapMe = async (page) => {
@@ -89,11 +124,16 @@ const tapMe = async (page) => {
   const k = plainsScale(stage.height);
   for (let tries = 1; tries <= TRIES; tries += 1) {
     const before = (await seen(page)).lockedOn;
-    const foot = await page.getByTestId("plains-me").boundingBox();
-    await page.mouse.click(foot.x, foot.y - 0.75 * k);
+    const spot = await page.evaluate(clearestBodySpot, { k });
+    await page.mouse.click(spot.x, spot.y);
     const opened = await page.getByTestId("fighter-card").waitFor({ timeout: 3000 }).then(() => true, () => false);
     if (opened) return before;
-    console.log(`tap ${tries} on yourself opened no card (lock ${before} to ${(await seen(page)).lockedOn}): a monster in front of you takes the tap`);
+    const away = await page.evaluate(nearestMonsterGap, { k });
+    const keys = [away.dx > 0 ? "ArrowLeft" : "ArrowRight", away.dy > 0 ? "ArrowUp" : "ArrowDown"];
+    console.log(`tap ${tries} on yourself opened no card (lock ${before} to ${(await seen(page)).lockedOn}): a monster ${away.gap.toFixed(1)} k away takes the tap, stepping ${keys.join("+")}`);
+    for (const key of keys) await page.keyboard.down(key);
+    await page.waitForFunction(`(${nearestMonsterGap})({ k: ${k} }).gap > 1.8`, null, { timeout: 1500 }).catch(() => {});
+    for (const key of keys) await page.keyboard.up(key);
   }
   throw new Error(`${TRIES} taps on yourself opened no card`);
 };
