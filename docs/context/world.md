@@ -284,8 +284,8 @@ _Avoid_: group, team (in copy)
 **Gear**:
 The weapons and armour someone owns for the fields: a sword, a helmet and
 body armour. Bought from Wilfred Teh for SOW coins, kept in the Bag, never
-lost. A monster kill also drops a piece 1 time in 200 (the Giant Snail keeps
-its own drops): one of Wilfred's pieces within 3 levels of the monster's
+lost. A monster kill also drops a piece 1 time in 200 (the Giant Snail instead
+drops a Steel helmet or Steel plate 1 time in 10): one of Wilfred's pieces within 3 levels of the monster's
 level (the nearest level when none is that close), with weapons only for the
 killer's class (a beginner's are the Bronze, Iron and Steel swords). It goes
 to whoever landed the killing hit, and to each of their party members on the

@@ -174,7 +174,7 @@ describe("Giant Snail in The Plains 3", () => {
     expect(ofKind(duringCooldown, "stomp")).toHaveLength(0);
   });
 
-  test("drop table is deterministic via hashShare at about 1 in 50 for steel-helmet or steel-plate", () => {
+  test("drop table is deterministic via hashShare at about 1 in 10 for steel-helmet or steel-plate, at even odds (Daniel, 8 Dec)", () => {
     expect(bossDropFor("red-snail", 1, "a", 1000)).toBeNull();
     let helmets = 0;
     let plates = 0;
@@ -190,10 +190,10 @@ describe("Giant Snail in The Plains 3", () => {
       }
     }
     const totalDrops = helmets + plates;
-    expect(totalDrops / samples).toBeGreaterThan(0.012);
-    expect(totalDrops / samples).toBeLessThan(0.028);
-    expect(helmets).toBeGreaterThan(0);
-    expect(plates).toBeGreaterThan(0);
+    expect(totalDrops / samples).toBeGreaterThan(0.085);
+    expect(totalDrops / samples).toBeLessThan(0.115);
+    expect(helmets / totalDrops).toBeGreaterThan(0.42);
+    expect(helmets / totalDrops).toBeLessThan(0.58);
 
     const saved = { level: 10, exp: 0, credit: 60, creditAt: 0, batch: 0 };
     expect(
@@ -205,6 +205,33 @@ describe("Giant Snail in The Plains 3", () => {
     expect(
       acceptClaim("plains1", saved, { batch: 1, exp: 2, kills: 1, spoils: {}, gear: { "steel-plate": 1 }, died: false }, 1000).gear,
     ).toEqual({});
+  });
+
+  test("a Giant Snail kill drops its steel or nothing: never a piece from the 1 in 200 roll too", () => {
+    const start = 10_000;
+    let kills = 0;
+    const drops: Extract<FieldEvent, { kind: "gear" }>[] = [];
+    for (let id = 1; id <= 400; id++) {
+      const field = newField("plains3", start, 13);
+      addFighter(field, newFighter("a", { level: 10, exp: 0 }, { x: 0, z: 0 }, start));
+      field.bossAt = null;
+      field.respawns = [];
+      field.monsters = [
+        { id, kind: GIANT_SNAIL_KIND, x: 0, z: 1, heading: 0, moving: false, hp: 1, chasing: null, farSince: null, wanderTo: null, restUntil: Infinity, damage: {}, hitAt: 0, stunUntil: 0, push: null, bornAt: start - SPAWN_MS - 1000 },
+      ];
+      steer(field, "a", { attack: true });
+      const events = advance(field, start + 1000);
+      kills += ofKind(events, "kill").length;
+      const gear = ofKind(events, "gear");
+      expect(gear.length).toBeLessThanOrEqual(1);
+      const killedAt = ofKind(events, "hit").find((hit) => hit.left === 0)?.at ?? NaN;
+      const steel = bossDropFor(GIANT_SNAIL_KIND, id, "a", killedAt);
+      expect(gear.map((g) => g.item)).toEqual(steel ? [steel] : []);
+      drops.push(...gear);
+    }
+    expect(kills).toBe(400);
+    expect(drops.length).toBeGreaterThan(20);
+    expect(drops.length).toBeLessThan(60);
   });
 
   test("all damagers receive Giant Snail credit and milestone saves flush immediately in PlainsRoom", async () => {
