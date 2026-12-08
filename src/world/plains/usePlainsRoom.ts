@@ -56,7 +56,7 @@ import { DRINK_GAP_MS, POTIONS, type PotionId, type Potions } from "../../../sha
 import type { Learned } from "../../../shared/plainsSkills";
 import { basicKnockbackOf, castCooldownOf, castLevelOf, isChargeSkill, isJobSkillId, jobReach, jobSkillLevel, type CastSkill, type LearnedJobSkills } from "../../../shared/plainsJobs";
 import { killsAfterEvents, killsAfterSave, NO_KILLS, type KillCount } from "./killCount";
-import { lootAfter, lootSaved, NO_LOOT, type Loot } from "./unsavedLoot";
+import { bagShown, lootAfter, lootSaved, NO_LOOT, type Loot } from "./unsavedLoot";
 import { MAX_COPY, roomPath, type ClientMessage, type Profile, type SeenFighter, type SeenMonster, type ServerMessage, type Stick } from "../../../shared/plainsRoom";
 import { PARTY_REFUSALS, type PartyAskKind } from "../../../shared/plainsParty";
 import { ARROW_FLIGHT_MS, effectsOf, fliesAsArrow, keptFor } from "./fieldEffects";
@@ -242,6 +242,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
     let localGuard = 0;
     let effects: Effect[] = [];
     let bag = 0;
+    let unsavedLoot: Loot = NO_LOOT;
     let unsavedExp = 0;
     let nextId = 1;
     let raf = 0;
@@ -411,7 +412,10 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
       const mine = events.some((event) => event.kind === "kill" && event.exp[me] !== undefined);
       for (const event of events) if (event.kind === "kill") unsavedExp += event.exp[me] ?? 0;
       if (mine) setKills((was) => killsAfterEvents(was, events, me, stamp));
-      if (events.some((event) => (event.kind === "spoil" || event.kind === "gear") && event.to === me)) setLoot((was) => lootAfter(was, events, me));
+      if (events.some((event) => (event.kind === "spoil" || event.kind === "gear") && event.to === me)) {
+        unsavedLoot = lootAfter(unsavedLoot, events, me);
+        setLoot(unsavedLoot);
+      }
     };
     const put = (ws: WebSocket, message: ClientMessage) => {
       const text = JSON.stringify(message);
@@ -650,7 +654,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         others: sampleAt(snapshots, (s) => s.fighters, shownAt).flatMap((f) => (f.id === you ? [] : [drawnLater(f, drawnBehind(behind))])),
         monsters: shownMonsters,
         effects,
-        bag,
+        bag: bagShown(bag, unsavedLoot),
         unsavedExp,
         potions,
         drinkReady: local >= readyRef.current && drinkRef.current === null,
@@ -698,6 +702,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
           drinkRef.current = null;
           unsavedExp = 0;
           setKills((was) => ({ ...was, unsaved: 0, unsavedBy: {} }));
+          unsavedLoot = NO_LOOT;
           setLoot(NO_LOOT);
           setDefeated(null);
           ahead = message.now - local;
@@ -733,7 +738,8 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
           bag = message.bag;
           unsavedExp = Math.max(0, unsavedExp - message.batchExp);
           setKills((was) => killsAfterSave(was, message.batchKills, message.batchKillsBy));
-          setLoot((was) => lootSaved(was, message));
+          unsavedLoot = lootSaved(unsavedLoot, message);
+          setLoot(unsavedLoot);
         } else if (message.t === "party-asked") {
           setPartyAsks((was) => [...was.filter((a) => a.from !== message.from), { from: message.from, name: message.name, kind: message.kind, until: local + message.ms }]);
         } else if (message.t === "party-ask-closed") {

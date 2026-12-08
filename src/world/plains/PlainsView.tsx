@@ -880,7 +880,7 @@ const Bars = ({ frames, bottom, left, width, level, job, joined }: { frames: Fra
 const BagButton = ({ frames, bottom, right, onPress }: { frames: Frames<FieldView>; bottom: number; right: number; onPress: () => void }) => {
   const bag = useFrame(frames, (view) => view?.bag ?? 0);
   return (
-    <TapBox box={[styles.bagBox, { bottom, right }]} look={styles.bag} accessibilityRole="button" accessibilityLabel={`Bag, ${bag} spoils`} onPress={onPress} testID="plains-bag">
+    <TapBox box={[styles.bagBox, { bottom, right }]} look={styles.bag} accessibilityRole="button" accessibilityLabel={`Bag, ${bag} ${bag === 1 ? "item" : "items"}`} onPress={onPress} testID="plains-bag">
       <Ionicons name="bag-handle-outline" size={16} color={hud.card} />
       <Text style={styles.bagCount}>{bag}</Text>
     </TapBox>
