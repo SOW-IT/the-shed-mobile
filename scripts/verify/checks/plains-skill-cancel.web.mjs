@@ -45,10 +45,12 @@ const cooling = (page, name) => page.evaluate((skill) => (window.cancelSeen.read
 const chargedFor = (page, ms) => page.waitForFunction((wait) => window.cancelSeen.charging !== null && window.cancelSeen.now - window.cancelSeen.charging >= wait, ms);
 
 const ringOf = (page, name) =>
-  page.evaluate((skill) => {
-    const box = [...document.querySelectorAll('[data-testid^="plains-skill-"]')].find((el) => (el.getAttribute("aria-label") ?? "").startsWith(`${skill},`));
-    return box ? box.getAttribute("data-testid") : null;
-  }, name);
+  page
+    .waitForFunction((skill) => {
+      const box = [...document.querySelectorAll('[data-testid^="plains-skill-"]')].find((el) => (el.getAttribute("aria-label") ?? "").startsWith(`${skill},`));
+      return box ? box.getAttribute("data-testid") : null;
+    }, name)
+    .then((handle) => handle.jsonValue(), () => null);
 
 const labelOf = (page, testId) => page.evaluate((id) => document.querySelector(`[data-testid="${id}"]`)?.getAttribute("aria-label") ?? null, testId);
 
@@ -149,7 +151,7 @@ try {
   await page.getByTestId("plains-leave-garden").click();
   await page.getByTestId("world-me").waitFor({ state: "attached" });
   await toThePlains(page);
-  await page.waitForFunction((id) => document.querySelector(`[data-testid="${id}"]`) !== null, heal);
+  await page.waitForFunction((id) => (document.querySelector(`[data-testid="${id}"]`)?.getAttribute("aria-label") ?? "").startsWith("Group Heal,"), heal);
   const back = await labelOf(page, heal);
   await page.screenshot({ path: `${OUT}/plains-skill-cancel-back.png` });
   await expect(page, `Group Heal is still cooling down after the Garden and back (${back})`, back === "Group Heal, cooling down");
