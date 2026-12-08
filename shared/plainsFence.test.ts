@@ -17,6 +17,8 @@ import {
   slideStep,
   steer,
   STEP_MS,
+  TREE_EDGE_CLEAR,
+  TREE_TRUNK,
   treesOf,
   walkStep,
   type Field,
@@ -29,6 +31,7 @@ const LOWEST_HORIZON_Z = -8.6;
 const OLD_TOP_Z = -9.2;
 const OLD_FAR_GATE = { x: 10.6, z: -8.0 };
 const UP = { x: 0, z: -1 };
+const EDGE = { minX: -11.4, maxX: 11.4, minZ: FIELD_TOP, maxZ: 9.3 };
 
 const quiet = (map: PlainsMap, at = { x: 0, z: 0 }) => {
   const field = newField(map, T0, 5);
@@ -47,10 +50,13 @@ describe("the fence along the top of every map (Daniel, 7 Dec: \"just a fence an
     expect(FIELD_TOP).toBeGreaterThan(OLD_TOP_Z);
   });
 
-  test.each(PLAINS_MAPS)("%s keeps no trees along its top edge, only its sides", (map) => {
+  test.each(PLAINS_MAPS)("%s keeps every trunk TREE_EDGE_CLEAR from every edge, so nothing gets wedged between a tree and the edge (Daniel, 8 Dec)", (map) => {
     const trees = treesOf(map);
     expect(trees.length).toBeGreaterThan(0);
-    for (const tree of trees) expect(Math.abs(tree.x) >= 9.6 && tree.z > -7.2, tree.id).toBe(true);
+    for (const tree of trees) {
+      const nearestEdge = Math.min(tree.x - EDGE.minX, EDGE.maxX - tree.x, tree.z - EDGE.minZ, EDGE.maxZ - tree.z);
+      expect(nearestEdge - TREE_TRUNK, tree.id).toBeGreaterThanOrEqual(TREE_EDGE_CLEAR);
+    }
   });
 
   test.each(PLAINS_MAPS)("%s: no spot inside the bound is above the fence, even one an older app sends", (map) => {

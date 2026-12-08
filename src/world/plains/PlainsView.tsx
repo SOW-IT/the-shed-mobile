@@ -36,6 +36,7 @@ import { FighterArt, sameFighterArt, type FighterArtProps } from "./FighterArt";
 import { artClock } from "./artClock";
 import { FlyingArrow } from "./FlyingArrow";
 import { MonsterArt, MovingMonsterArt } from "./MonsterArt";
+import { THROW_FOLLOW_MS } from "./monsterPose";
 import { TapBox } from "./TapBox";
 import { ATTACK_EDGE, ATTACK_SIZE, BAG_BOTTOM, BAG_GAP, BARS_CLEAR, barsHalfWidth, fitSpots, LABEL_HEIGHT, LABEL_WIDTH, labelSpot, NOTICE_GAP, noticeSpot, portalInView, POTION_RING_SIZE, SKILL_BOX_SIZE, SKILL_ICON_SIZE, SKILL_RING_SIZE, SKILL_RINGS, type ButtonRow, type HudScreen } from "./hudLayout";
 import { HudEditor } from "./HudEditor";
@@ -1672,7 +1673,7 @@ const othersById = perFrame((view: FieldView) => new Map(view.others.map((f) => 
 const monsterIn = (view: FieldView | null, id: number) => (view ? (monstersById(view).get(id) ?? null) : null);
 
 const HIDDEN_PLACE = { x: 0, y: 0, zIndex: 0, opacity: 0 };
-const HIDDEN_MONSTER = { ...HIDDEN_PLACE, lift: 0, glide: 0, tilt: 0, ring: 1, high: 0, flap: 0 };
+const HIDDEN_MONSTER = { ...HIDDEN_PLACE, lift: 0, glide: 0, tilt: 0, ring: 1, high: 0, flap: 0, stomp: null as number | null, windup: null as number | null, flown: null as number | null };
 
 const monsterPlace = (cam: PlainsCamera, view: FieldView | null, id: number) => {
   const monster = monsterIn(view, id);
@@ -1683,15 +1684,19 @@ const monsterPlace = (cam: PlainsCamera, view: FieldView | null, id: number) => 
   const born = Math.max(0, Math.min(1, (tick - monster.bornAt) / SPAWN_MS));
   const stillWhenIdle = spec.gait === "hop" || spec.gait === "leap" || spec.gait === "bound" || spec.gait === "trot" || spec.gait === "wiggle";
   const aloft = spec.move?.kind === "dive" && hawkHeight(monster, tick) > 0;
-  const lift = aloft || (stillWhenIdle && !monster.moving) ? 0 : gaitLift(monster.kind, monster.id, stepped(view.shownAt, ART_STEP_MS));
-  const tilt = monster.moving ? gaitTilt(monster.kind, monster.id, stepped(view.shownAt, ART_STEP_MS)) : 0;
-  const glide = (spec.gait === "glide" || spec.gait === "slither") && monster.moving ? Math.abs(Math.sin(tick / (spec.gait === "slither" ? 90 : 140) + monster.id)) * 0.04 : 0;
+  const stomp = monster.stompAt !== undefined && monster.stompAt !== null ? Math.max(0, Math.min(1, (view.now - monster.stompAt) / STOMP_WINDUP_MS)) : null;
+  const progress = monster.move && spec.move ? moveProgress(monster.move, spec.move.windupMs, spec.move.flightMs, view.now) : null;
+  const windup = progress ? progress.wound : null;
+  const flown = progress && spec.move ? (spec.move.kind === "throw" && progress.flown * spec.move.flightMs >= THROW_FOLLOW_MS ? 1 : progress.flown) : null;
+  const posing = stomp !== null || (windup !== null && (windup < 1 || (flown !== null && flown < 1)));
+  const lift = aloft || posing || (stillWhenIdle && !monster.moving) ? 0 : gaitLift(monster.kind, monster.id, stepped(view.shownAt, ART_STEP_MS));
+  const tilt = !posing && monster.moving ? gaitTilt(monster.kind, monster.id, stepped(view.shownAt, ART_STEP_MS)) : 0;
+  const glide = !posing && (spec.gait === "glide" || spec.gait === "slither") && monster.moving ? Math.abs(Math.sin(tick / (spec.gait === "slither" ? 90 : 140) + monster.id)) * 0.04 : 0;
   const ring = view.me.lockedOn === monster.id ? 1 + Math.sin(tick / 160) * 0.04 : 1;
-  const windup = monster.move && spec.move ? moveProgress(monster.move, spec.move.windupMs, spec.move.flightMs, tick).wound : null;
   const hover = aloft && monster.move && windup !== null && windup < 1 ? 0.12 * Math.sin(tick / 110) : 0;
   const high = hawkHeight(monster, tick) + hover;
   const flap = aloft ? tick / 45 : 0;
-  return { x: foot.x, y: foot.y, zIndex: depthOf(monster.z), opacity: born * (1 - STALLED_FADE * view.dim), lift, glide, tilt, ring, high, flap };
+  return { x: foot.x, y: foot.y, zIndex: depthOf(monster.z), opacity: born * (1 - STALLED_FADE * view.dim), lift, glide, tilt, ring, high, flap, stomp, windup, flown };
 };
 
 const monsterLook = (k: number, view: FieldView | null, id: number) => {
@@ -1700,11 +1705,13 @@ const monsterLook = (k: number, view: FieldView | null, id: number) => {
   const spec = MONSTERS[monster.kind];
   const tick = stepped(view.now, ART_STEP_MS);
   const stomp = monster.stompAt !== undefined && monster.stompAt !== null ? Math.max(0, Math.min(1, (tick - monster.stompAt) / STOMP_WINDUP_MS)) : null;
-  const windup = monster.move && spec.move ? moveProgress(monster.move, spec.move.windupMs, spec.move.flightMs, tick).wound : null;
+  const progress = monster.move && spec.move ? moveProgress(monster.move, spec.move.windupMs, spec.move.flightMs, tick) : null;
+  const throwing = monster.move?.kind === "throw" && spec.move !== undefined && progress !== null && (progress.wound < 1 || progress.flown * spec.move.flightMs < THROW_FOLLOW_MS);
+  const right = !facesCamera(monster.kind) && (throwing && monster.move ? monster.move.to.x > monster.move.from.x : Math.sin(monster.heading) > 0);
   const flying = spec.move?.kind === "dive" && hawkHeight(monster, tick) > 0;
   const charging = monster.move !== null && monster.move !== undefined && monster.move.kind === "charge" && spec.move !== undefined && tick < monster.move.at + spec.move.windupMs + spec.move.flightMs;
   const dust = charging && monster.move ? (tick - monster.move.at) % STOMP_DUST_MS : null;
-  return { k, kind: monster.kind, right: !facesCamera(monster.kind) && Math.sin(monster.heading) > 0, hit: view.now - monster.hitAt < 160, hp: monster.hp, stomp, windup, flying, dust, locked: view.me.lockedOn === monster.id };
+  return { k, kind: monster.kind, right, hit: view.now - monster.hitAt < 160, hp: monster.hp, stomp, flying, dust, locked: view.me.lockedOn === monster.id };
 };
 
 const sameLook = <T extends object>(a: T | null, b: T | null) => (a === null || b === null ? a === b : sameEntries(a, b));
