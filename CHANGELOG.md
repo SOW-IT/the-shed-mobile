@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.35] - 2026-12-08
+
+### Fixed
+- The Plains: the Bag button's count goes up the moment a spoil or a piece of gear drops to you, instead of after the next save or a trip out and back. It now counts the gear you own as well as your spoils.
+
 ## [2.17.34] - 2026-12-08
 
 ### Changed

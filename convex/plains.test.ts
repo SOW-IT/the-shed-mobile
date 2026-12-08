@@ -135,7 +135,7 @@ describe("your progress", () => {
   test("a batch is saved once, and a resent one changes nothing", async () => {
     const { t, anna, save } = await inThePlains();
     const saved = await save(claim(1, { exp: 102, kills: 55, spoils: { "green-snail-shell": 1 } }));
-    expect(saved).toEqual({ level: 2, exp: 10, batch: 1, lost: 0, spoils: { "green-snail-shell": 1 } });
+    expect(saved).toEqual({ level: 2, exp: 10, batch: 1, lost: 0, spoils: { "green-snail-shell": 1 }, gear: {} });
     const row = await profileRow(t);
     expect(row).toMatchObject({ level: 2, exp: 10, kills: 55, deaths: 0, batch: 1 });
     later(1000);
@@ -232,14 +232,14 @@ describe("your progress", () => {
     expect(await t.mutation(internal.plains.admitFor, { userId, map: "garden" })).toBeNull();
     const first = await t.mutation(internal.plains.admitFor, { userId, map: "plains1" });
     expect(first).toMatchObject({ level: 1, batch: 0, visit: 1, visits: [{ visit: 1, batch: 0 }] });
-    expect(await save({ ...claim(1, { exp: 2, kills: 1 }), visit: 1, hp: 17 })).toEqual({ level: 1, exp: 2, batch: 1, lost: 0, spoils: {} });
-    expect(await save({ ...claim(1, { exp: 2, kills: 1 }), visit: 1 })).toEqual({ level: 1, exp: 2, batch: 1, lost: 0, spoils: {} });
+    expect(await save({ ...claim(1, { exp: 2, kills: 1 }), visit: 1, hp: 17 })).toEqual({ level: 1, exp: 2, batch: 1, lost: 0, spoils: {}, gear: {} });
+    expect(await save({ ...claim(1, { exp: 2, kills: 1 }), visit: 1 })).toEqual({ level: 1, exp: 2, batch: 1, lost: 0, spoils: {}, gear: {} });
     expect(await save({ ...claim(1, { exp: 2, kills: 1 }), visit: 9 })).toBeNull();
     expect(await t.mutation(internal.plains.admitFor, { userId, map: "plains1" })).toMatchObject({ visit: 2, exp: 2, visits: [{ visit: 1, batch: 1 }, { visit: 2, batch: 0 }] });
-    expect(await save({ ...claim(2, { exp: 2, kills: 1 }), visit: 1, hp: 15 })).toEqual({ level: 1, exp: 4, batch: 2, lost: 0, spoils: {} });
+    expect(await save({ ...claim(2, { exp: 2, kills: 1 }), visit: 1, hp: 15 })).toEqual({ level: 1, exp: 4, batch: 2, lost: 0, spoils: {}, gear: {} });
     expect(await profileRow(t)).toMatchObject({ hp: 15 });
-    expect(await save({ ...claim(1, { exp: 2, kills: 1 }), visit: 2 })).toEqual({ level: 1, exp: 6, batch: 1, lost: 0, spoils: {} });
-    expect(await save({ ...claim(3, { exp: 2, kills: 1 }), visit: 1, hp: 5 })).toEqual({ level: 1, exp: 8, batch: 3, lost: 0, spoils: {}, replaced: true });
+    expect(await save({ ...claim(1, { exp: 2, kills: 1 }), visit: 2 })).toEqual({ level: 1, exp: 6, batch: 1, lost: 0, spoils: {}, gear: {} });
+    expect(await save({ ...claim(3, { exp: 2, kills: 1 }), visit: 1, hp: 5 })).toEqual({ level: 1, exp: 8, batch: 3, lost: 0, spoils: {}, gear: {}, replaced: true });
     expect(await save({ ...claim(3, { exp: 2, kills: 1 }), visit: 1 })).toMatchObject({ exp: 8, batch: 3, replaced: true });
     expect(await profileRow(t)).toMatchObject({ kills: 4, batch: 0, hp: 15 });
     expect(await save(claim(1, { exp: 2, kills: 1 }))).toMatchObject({ exp: 10, batch: 1 });
@@ -279,12 +279,12 @@ describe("your progress", () => {
       if (!row) throw new Error("no profile");
       await ctx.db.patch("plainsProfiles", row._id, { level: 3, gear: { "bronze-sword": 1, "iron-mail": 1 }, equipped: { sword: "bronze-sword", body: "iron-mail", helmet: "leather-cap" } });
     });
-    expect(await t.query(internal.plains.joinFor, { userId, map: "plains1" })).toMatchObject({ equipped: { sword: "bronze-sword", helmet: null, body: null } });
+    expect(await t.query(internal.plains.joinFor, { userId, map: "plains1" })).toMatchObject({ gear: { "bronze-sword": 1, "iron-mail": 1 }, equipped: { sword: "bronze-sword", helmet: null, body: null } });
   });
 
   test("a sword dropped in the field is kept, no more than the batch's kills", async () => {
     const { t, anna, save } = await inThePlains();
-    await save({ ...claim(1, { exp: 4, kills: 2 }), gear: { "bronze-sword": 5 } });
+    expect(await save({ ...claim(1, { exp: 4, kills: 2 }), gear: { "bronze-sword": 5 } })).toMatchObject({ gear: { "bronze-sword": 2 } });
     expect((await profileRow(t))?.gear).toEqual({ "bronze-sword": 2 });
     expect((await anna.query(api.plains.mine, {}))?.gear).toEqual({ "bronze-sword": 2 });
   });
