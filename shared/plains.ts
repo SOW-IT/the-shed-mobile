@@ -33,6 +33,7 @@ import {
 } from "./plainsJobs";
 import { afterDrinking, DRINK_GAP_MS, POTIONS, potionsOf, type PotionId, type Potions } from "./plainsPotions";
 import { cooldownOf, damageShare, type Learned, type SkillId } from "./plainsSkills";
+import type { Combat } from "./plainsCombat";
 import { PARTY_MAX, PARTY_MIN_APP_VERSION, partyExp, partyMates, type PartyView } from "./plainsParty";
 import { WALK_SPEED } from "./world";
 
@@ -2617,7 +2618,7 @@ export const atSignpost = (map: PlainsMap, at: Spot) => {
 
 export type Kills = Partial<Record<MonsterKind, number>>;
 export type KillTimes = Partial<Record<MonsterKind, number[]>>;
-export type Claim = { visit?: number; batch: number; exp: number; kills: number; killsBy?: Kills; killedAt?: KillTimes; spoils: Partial<Record<SpoilId, number>>; gear?: Partial<Record<GearId, number>>; potions?: Potions; hp?: number; died: boolean; fled?: boolean; party?: number };
+export type Claim = { visit?: number; batch: number; exp: number; kills: number; killsBy?: Kills; killedAt?: KillTimes; spoils: Partial<Record<SpoilId, number>>; gear?: Partial<Record<GearId, number>>; potions?: Potions; hp?: number; died: boolean; fled?: boolean; party?: number; combat?: Combat };
 type Saved = Progress & { credit: number; creditAt: number; batch: number };
 
 const CREDIT_MAX_MINUTES = 10;

@@ -48,6 +48,7 @@ import {
   weeklySettingsFields,
 } from "./weeklyInsightsData";
 import { plainsHudValidator } from "./plainsHudData";
+import { plainsCombatValidator } from "./plainsCombatData";
 
 export const approvalStatus = v.union(
   v.literal("PENDING"),
@@ -635,6 +636,7 @@ export default defineSchema({
       }),
     ),
     hud: v.optional(plainsHudValidator),
+    combat: v.optional(plainsCombatValidator),
   }).index("by_email", ["email"]),
 
   // A Plains party (shared/plainsParty.ts): its leader, by user id. Members

@@ -143,7 +143,6 @@ export const WorldMapCard = ({ here, onClose, teleport, counts }: { here: "garde
   const pick = (spot: Spot) => {
     if (justDragged.current) return;
     if (!teleport || spot.id === here || going) return;
-    if (spot.id !== "garden" && teleport.level === null) return;
     if (spot.id !== "garden" && locked(spot.id)) {
       setAsking(null);
       setNotice(tooLowNotice(spot.id));
