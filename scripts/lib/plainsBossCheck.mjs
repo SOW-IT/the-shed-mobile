@@ -24,6 +24,9 @@ const GATES = [{ x: -10.6, z: 7.6 }, { x: 10.6, z: -7.4 }];
 const GATE_CLEAR = 3.5;
 const WATCH_SLICE_MS = 1000;
 const STEP_MS = 150;
+// Less than this in a step is stuck on a tree (a step at walking speed covers about 0.3).
+const STUCK_MOVE = 0.03;
+const SIDESTEPS = 4;
 const MAX_TELEPORT_TRIES = 4;
 const MAX_PANS = 12;
 const PAN_STEP_PX = 200;
@@ -163,6 +166,7 @@ const clearGate = async (page, minusZ) => {
 /** Walks with the arrow keys, a short step at a time on the room's clock, until the Warrior stands within NEAR of the boss, never toward a gate. */
 const walkUpTo = async (page, minusZ) => {
   const until = Date.now() + APPROACH_MS;
+  let side = 1;
   while (Date.now() < until) {
     if (await clearGate(page, minusZ)) continue;
     const at = await page.evaluate(() => (window.seen.boss && window.seen.me ? { me: window.seen.me, boss: window.seen.boss } : null));
@@ -172,8 +176,18 @@ const walkUpTo = async (page, minusZ) => {
     if (Math.hypot(dx, dz) <= NEAR) return true;
     // A boss standing by a gate: wait for it to wander off rather than follow it there.
     const next = { x: at.me.x + Math.sign(dx) * 0.5, z: at.me.z + Math.sign(dz) * 0.5 };
-    if (gateNear(next)) await page.waitForFunction((at) => window.seen.now >= at, (await page.evaluate(() => window.seen.now)) + STEP_MS);
-    else await stepWith(page, keysFor(dx, dz, NEAR / 2, minusZ));
+    if (gateNear(next)) {
+      await page.waitForFunction((at) => window.seen.now >= at, (await page.evaluate(() => window.seen.now)) + STEP_MS);
+      continue;
+    }
+    await stepWith(page, keysFor(dx, dz, NEAR / 2, minusZ));
+    // Head-on into a tree (The Ruins 3 has seven) the Warrior doesn't move: go round it, a few steps across the way
+    // to the boss, the other side next time.
+    const after = await page.evaluate(() => window.seen.me);
+    if (after && Math.hypot(after.x - at.me.x, after.z - at.me.z) < STUCK_MOVE) {
+      for (let step = 0; step < SIDESTEPS; step++) await stepWith(page, keysFor(-dz * side, dx * side, 0, minusZ));
+      side = -side;
+    }
   }
   return false;
 };
