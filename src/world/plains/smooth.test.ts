@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { HIT_KNOCKBACK, HIT_STOP_MS, KNOCK_MS, STEP_MS } from "../../../shared/plains";
 import type { SeenFighter, SeenMonster } from "../../../shared/plainsRoom";
-import { AHEAD_MAX_MS, BEHIND_MS, behindFor, BLEND_MS, cachedBehind, drawnBehind, drawnLater, glide, holdsGround, keepLate, keepSnapshot, placedFor, playout, sampleAt, serverAhead, startStrike, stepStrike, struck, type Snapshot, type Strike } from "./smooth";
+import { AHEAD_MAX_MS, barHp, BEHIND_MS, behindFor, BLEND_MS, cachedBehind, drawnBehind, drawnLater, glide, holdsGround, keepLate, keepSnapshot, placedFor, playout, sampleAt, serverAhead, startStrike, stepStrike, struck, type Snapshot, type Strike } from "./smooth";
 
 const snail = (id: number, x: number, z = 0): SeenMonster => ({ id, kind: "green-snail", x, z, heading: 0, moving: true, hp: 30, hitAt: 0, bornAt: 0 });
 const snap = (at: number, monsters: SeenMonster[]): Snapshot => ({ at, fighters: [], monsters });
@@ -237,5 +237,39 @@ describe("another player is drawn behind the room, their swing and casts include
   test("the delay moves in steps, so a gliding playout doesn't redraw everyone each frame", () => {
     expect(drawnBehind(143)).toBe(140);
     expect(drawnBehind(146)).toBe(150);
+  });
+});
+
+describe("a monster's HP bar, from the newest hit", () => {
+  const hurt = (at: number, hp: number) => snap(at, [{ ...snail(1, 0), hp }]);
+  // The room hit the snail at 1200 (30 to 18) and again at 1300 (18 to 6); its states come every 100 ms.
+  const buffer = [hurt(1000, 30), hurt(1100, 30), hurt(1200, 18), hurt(1300, 6)];
+  const drawnAt = (at: number) => sampleAt(buffer, monsters, at)[0].hp;
+
+  test("drops to what the newest hit left while the field is still drawn from before it", () => {
+    expect(drawnAt(1050)).toBe(30);
+    expect(barHp(drawnAt(1050), { hp: 6, at: 1300 }, 1050)).toBe(6);
+  });
+
+  test("takes the snapshot's HP once the drawn time reaches the hit", () => {
+    expect(barHp(drawnAt(1300), { hp: 6, at: 1300 }, 1300)).toBe(6);
+    expect(barHp(4, { hp: 6, at: 1300 }, 1310)).toBe(4);
+  });
+
+  test("never steps back up as the delayed snapshots catch up", () => {
+    const known = { hp: 6, at: 1300 };
+    const shown = [1000, 1050, 1100, 1150, 1200, 1250, 1290, 1300, 1350].map((at) => barHp(drawnAt(at), known, at));
+    expect(shown).toEqual(shown.map(() => 6));
+  });
+
+  test("is never higher than the snapshot drawn", () => {
+    expect(barHp(5, { hp: 9, at: 1300 }, 1100)).toBe(5);
+  });
+
+  test("a heal or a fresh monster after the hit shows as the snapshot has it, not the old hit", () => {
+    // Healed back to 30 by 1400: once the drawn time is past the hit, the bar follows the snapshot up.
+    expect(barHp(30, { hp: 6, at: 1300 }, 1400)).toBe(30);
+    // A monster with no hit on record shows its own HP.
+    expect(barHp(30, undefined, 1100)).toBe(30);
   });
 });

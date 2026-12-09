@@ -53,11 +53,11 @@ import {
   raging,
 } from "../../../shared/plains";
 import { isUltimateId, meterFull, ultimateLastsMs, GALE } from "../../../shared/plainsUltimates";
-import { firstHitMs, flashedBy, holdOver, keptAfterShown, keptWhileHeld, landsAtLungeEnd, leadOf, splitEarly, splitLandings, type Unlanded } from "./earlyHits";
+import { afterRelease, firstHitMs, flashedBy, holdOver, keptAfterShown, keptWhileHeld, landsAtLungeEnd, leadOf, splitEarly, splitLandings, type Unlanded } from "./earlyHits";
 import { laggedLine, traceFrame } from "./lagSim";
 import { freshAsks, pausedAsks, type SkillAsk } from "./skillQueue";
 import { bumpProof, heardOwn, hpWhileDrinking, moveOwn, nextAttackFacing, nextLocalSwing, pushOwn, safeAfterCast, safeAfterRelease, shownOwn, shownSwingAt, startOwn, type AttackFacing, type LocalSwing, type Own, type Press } from "./predict";
-import { cachedBehind, drawnBehind, drawnLater, glide, holdsGround, keepLate, keepSnapshot, placedFor, playout, sampleAt, serverAhead, startStrike, stepStrike, type Snapshot, type Strike } from "./smooth";
+import { barHp, cachedBehind, drawnBehind, drawnLater, glide, holdsGround, keepLate, keepSnapshot, placedFor, playout, sampleAt, serverAhead, startStrike, stepStrike, type KnownHp, type Snapshot, type Strike } from "./smooth";
 import type { GearId } from "../../../shared/plainsGear";
 import { DRINK_GAP_MS, POTIONS, type PotionId, type Potions } from "../../../shared/plainsPotions";
 import type { Learned } from "../../../shared/plainsSkills";
@@ -311,7 +311,9 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
     /** `kept`: each struck snail as it was before the held hits, shown until they're released, so its bar doesn't drop and a killed one doesn't vanish before its number (Greptile and CodeRabbit on #765). */
     /** `stale`: from a state skipped after a stall (`afterStall`), so its hits play no knockback (Greptile on #774). */
     let heldBack: { events: FieldEvent[]; stamp: number; fighters: SeenFighter[]; waits: Unlanded; at: number; landsAt: number | null; kept: SeenMonster[]; stale: boolean }[] = [];
-    let hpKnown = new Map<number, { hp: number; at: number }>();
+    let hpKnown = new Map<number, KnownHp>();
+    /** The HP each hit applied since the frame let its held hits go left its monster, so those bars drop in that frame too (`afterRelease`). */
+    const leftNow = new Map<number, number>();
     let hitShown = new Map<number, number>();
     const volleys: Volleys = new Map();
     const shotTimes = new WeakMap<FieldEvent, ShotTime>();
@@ -347,6 +349,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         // A held hit released late is older than a hit already shown: keep the newer record (CodeRabbit on #765).
         const known = event.kind === "hit" ? hpKnown.get(event.monster) : undefined;
         if (event.kind === "hit" && event.left !== undefined && (!known || stamp >= known.at)) hpKnown.set(event.monster, { hp: event.left, at: stamp });
+        if (event.kind === "hit" && event.left !== undefined) leftNow.set(event.monster, Math.min(event.left, leftNow.get(event.monster) ?? event.left));
         if (event.kind === "hit") hitShown.set(event.monster, Math.max(stamp, hitShown.get(event.monster) ?? stamp));
         if (event.kind === "hit" && event.by === me && event.skill) {
           const target = lastShown.get(event.monster);
@@ -527,8 +530,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         const hitAt = flash && flash.server === m.hitAt ? flash.local : m.hitAt + behind;
         const strike = strikes.get(m.id);
         const placed = placedFor(m, strike, now);
-        const known = hpKnown.get(m.id);
-        const hp = known && shownAt < known.at ? Math.min(m.hp, known.hp) : m.hp;
+        const hp = barHp(m.hp, hpKnown.get(m.id), shownAt);
         return { ...placed, hp, hitAt: strike ? Math.max(hitAt, strike.at) : hitAt, bornAt: m.bornAt + behind, ...(m.stompAt !== undefined && m.stompAt !== null ? { stompAt: m.stompAt + behind } : {}), ...(m.move ? { move: { ...m.move, at: m.move.at + behind, ...(m.move.shots ? { shots: m.move.shots.map((shot) => ({ ...shot, at: shot.at + behind })) } : {}) } } : {}), ...(m.aloftSince !== undefined && m.aloftSince !== null ? { aloftSince: m.aloftSince + behind } : {}), ...(m.lowUntil !== undefined ? { lowUntil: m.lowUntil + behind } : {}), ...(m.pinnedUntil !== undefined ? { pinnedUntil: m.pinnedUntil + behind } : {}), ...(m.pinnedAt !== undefined ? { pinnedAt: m.pinnedAt + behind } : {}), ...(m.dazedUntil !== undefined ? { dazedUntil: m.dazedUntil + behind } : {}), moving: stalled ? false : placed.moving };
       });
       lastShown = new Map(shownMonsters.map((m) => [m.id, m]));
@@ -674,6 +676,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
       if (localCast && now >= localCast.at + castLasts(localCast.skill) + 50) localCast = null;
       const waiting = unlanded();
       const due = heldBack.filter((batch) => holdOver(batch.waits, waiting, local - batch.at) && local >= (batch.landsAt ?? local));
+      leftNow.clear();
       if (due.length > 0) {
         heldBack = heldBack.filter((batch) => !due.includes(batch));
         for (const batch of due) {
@@ -704,7 +707,8 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         dim,
         me,
         others: sampleAt(snapshots, (s) => s.fighters, shownAt).flatMap((f) => (f.id === you ? [] : [drawnLater(f, drawnBehind(behind))])),
-        monsters: shownMonsters,
+        // Hits let go this frame show their numbers in it, so their bars drop (and their kills go) in it too, not a frame later.
+        monsters: due.length > 0 ? afterRelease(shownMonsters, leftNow, gone) : shownMonsters,
         effects,
         bag: bagShown(bag, unsavedLoot),
         unsavedExp,
