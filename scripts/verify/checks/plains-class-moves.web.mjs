@@ -84,9 +84,13 @@ const closeShop = async (page) => {
   await page.getByTestId("world-shop").waitFor({ state: "detached" });
 };
 
+// The basic attack, the three skills and their six upgrades (docs/plains/DESIGN.md, "Plan: upgrades", item 7).
+const ROWS = 10;
+
 const rowsOf = async (page, job) => {
   const rows = await page.locator(`[data-testid="class-moves-${job}"] [data-testid^="class-move-preview-"]`).count();
-  expect(`the ${job} Moves card has ${rows} previews, not 4`, rows === 4);
+  expect(`the ${job} Moves card has ${rows} previews, not ${ROWS}`, rows === ROWS);
+  expect(`the ${job} Moves card has no Upgrades heading`, (await page.getByTestId(`class-moves-upgrades-${job}`).count()) === 1);
 };
 
 const playingRows = (page) =>
@@ -141,6 +145,17 @@ try {
   writeFileSync(`${OUT}/plains-class-moves-rollshot-2.png`, await scene(page, "rollshot"));
   await card.screenshot({ path: `${OUT}/plains-class-moves-rollshot-card.png` });
   await page.clock.resume();
+
+  // The upgrades are rows too, and play when tapped: Piercing Arrow's one heavy arrow through both snails.
+  await rowsOf(page, "archer");
+  await page.getByTestId("class-move-piercingarrow").scrollIntoViewIfNeeded();
+  await page.getByTestId("class-move-piercingarrow").click();
+  const heavy = await page
+    .waitForFunction(() => document.querySelector('[data-testid="class-move-preview-piercingarrow"] [data-testid="plains-shot-piercing"]') !== null, null, { timeout: 10_000 })
+    .then(() => true, () => false);
+  expect("tapping Piercing Arrow's row doesn't play its heavy arrow", heavy);
+  await page.getByTestId("class-move-piercingarrow").screenshot({ path: `${OUT}/plains-class-moves-piercingarrow.png` });
+  await card.screenshot({ path: `${OUT}/plains-class-moves-upgrades-card.png` });
   await closeShop(page);
 
   const rogue = await openClassTab(page, "Wilfred Teh, gear shop", "rogue");

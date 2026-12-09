@@ -1297,7 +1297,8 @@ skills and attacks." The plan is [`docs/plains/plans/class-previews.md`](plans/c
 - **Where**: `src/world/plains/MovesCard.tsx`, right under the class card on every trainer's Class tab, above the
   quest or status card, at every status and for every player (Q95). testIDs `class-moves-<job>`, `class-move-<id>`
   (the basic's id is `basic`) and `class-move-preview-<id>` for the box.
-- **Rows and copy**: the basic attack then the class's three skills in `skillsOfJob` order. Skills take their name
+- **Rows and copy**: the basic attack then the class's three skills in `skillsOfJob` order (and, since the upgrades'
+  PR 7, their six upgrades after them under an "Upgrades" heading: "Upgrades, PR 7 as built"). Skills take their name
   and `blurb` from `JOB_SKILL_TABLE` and their numbers from `jobSkillNumbers(id, 1)`, so they always match the Skills
   card; basics take `JOB_BASIC_BLURBS` and `basicNumbers(job)` (`shared/plainsJobs.ts`), worked out from `JOB_BASICS`
   and `JOBS`. Each row is one button whose label reads the name, the line and the numbers.
@@ -1817,7 +1818,7 @@ Rank-1 numbers are Daniel's or accepted by him; don't change them without asking
 - **Parent at rank 10:** both upgrades light up gold with Choose. Choosing asks inside the Skills window, where today's confirm box is (a pop-up over an open window doesn't show on iPhone): "Take the Triple Claw path? Fireball will stay locked for good. You can only choose one." Cancel / Choose.
 - **After choosing:** the one taken shows its rank (1/10) and takes the parent's key or slot number; the parent stays gold with MAX. The one not taken is just grey; tapping it says you did not choose this path.
 - The detail panel's "Lv. 3 → 4" becomes "Rank 3 → 4".
-- Animated previews of upgrades (as on the Class tab's Moves card) come in a later PR; the first shows the line and numbers.
+- Animated previews of upgrades (as on the Class tab's Moves card) come in a later PR; the first shows the line and numbers. (Built in PR 7, below.)
 
 ### Older phones
 
@@ -1907,6 +1908,15 @@ Cleave, Charge and Iron Wall each open a pair at rank 10, built as PR 4's were. 
 - **Older phones, a fifth round (ADR 0026).** `UPGRADE_SET` is 5. A phone from before this build (round 4 or earlier) is told these six by the skill they come from, and pressing Cleave (held), Charge or Iron Wall there casts the upgrade taken. `steady` is sent only to phones from classes on, as `wallUntil` is.
 - **On screen.** `WarriorFx.tsx`: Crushing Blow's sword path, crack and shockwave; Whirlwind's sweep and its hold circle; War Cry's shout; Fortress's shell; a stunned monster's stars. Stunning Charge and Trample draw as Charge does (its aura and trail). agy could not sign in for this PR, so these were drawn by hand to match `RogueFx.tsx`. Icons are Ionicons (`hammer-sharp`, `sync-circle`, `star-half`, `footsteps-sharp`, `shield-sharp`, `megaphone`).
 - **Check.** `plains-warrior-upgrades` (web): two seeded Warriors cast all six in The Plains 1.
+
+## Upgrades, PR 7 as built: animated previews of the upgrades (9 Dec 2026, `feat/plains-skill-tree-7`)
+
+Item 7 of the split. App only: no room, Convex or rule changes (`shared/plains.ts` only exports `SMOKE_RADIUS` for the preview).
+
+- **Timelines.** Each of the 24 upgrades has a `previewFrame` script in `moveTimeline.ts`, beside its parent's, built from the same table (`hitsAtMs`, `moveMs`, `fullMs`, radii, reaches) and the same helpers the room uses (`wormhole`, `sanctuaryCircle`, `guardianLight`, `rainVolley`, `fallingStar`, `heldSwing`, `guardOf`, `pinMsOf`, `dazeMsOf`, `smokeMsOf`, `shadowStepOf`). A script may now have more than one snail (`others`), a hit may push its snail any way (`dir`, so Warp drags one in and Trample throws two off its line), and a snail may be pinned, stunned or turned round for a while (`marks`: Pinning Shot, Stunning Charge, Smoke Bomb, War Cry). Guards, shields and a primed blade show for `SHOWN_MS` (1.5 s), as Iron Wall's always has; Sanctuary's circle stays its whole 6 s.
+- **Drawn with the field's renderers.** `MovePreview.tsx` draws ground zones under the snails as `isGroundZone` says (Warp, Nova Step, Sanctuary, Guardian Light, Cleave), the Fireball (`FireballShot`), Triple Claw's third claw, the heavy Piercing Arrow, the held aims (`SanctuaryAim`, `StarAim`, `RainCharge` for either rain), `PinMark` and `DazedStars`; the fighter's own glows (Fortress, the shield, Shadow Step) come from `FighterArt` as in the field.
+- **Where they show.** In the Skills window, an upgrade's detail (locked, ready to choose, taken or not chosen) has its preview on the left of its tagline, looping with the Moves card's rest between plays; a class skill or the basic attack has none there yet. On the Class tab, the Moves card lists the six upgrades under an "Upgrades" heading after the three skills (ten rows), each tagged with the skill it comes from, and plays all ten in turn. Battery saver and Reduce Motion show the still frame, as before.
+- **Tests.** `moveTimeline.test.ts`: every row of `JOB_SKILL_TABLE` is on its class's Moves card and has a timeline (a new upgrade row without one fails), every loop starts and ends at home and stays inside the box, and each upgrade's timing and size match the room's at rank 1. `plains-skill-tree` (web) waits for a Fireball to fly and burst in a locked Fireball's preview, Triple Claw's third claw in a ready one, Whirlwind's spin for a Warrior, and a taken Fireball's; the preview fits a 667x375 phone. `plains-class-moves` counts ten rows and plays Piercing Arrow's.
 
 ## Class weapon tier spread (8 Dec 2026, `balance/weapon-tier-spread`)
 

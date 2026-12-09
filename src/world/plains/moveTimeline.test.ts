@@ -1,7 +1,32 @@
 import { describe, expect, test } from "vitest";
-import { castKnockback, HIT_KNOCKBACK, hitAtMs, KNOCK_MS, swingMs } from "../../../shared/plains";
-import { basicKnockbackOf, cleaveArea, healCircle, JOB_IDS, jobSkillRow, rainVolley, skillsOfJob, type Job } from "../../../shared/plainsJobs";
-import { ARROW_FLIGHT_MS } from "./fieldEffects";
+import { castKnockback, HIT_KNOCKBACK, hitAtMs, KNOCK_MS, SMOKE_RADIUS, swingMs } from "../../../shared/plains";
+import {
+  basicKnockbackOf,
+  cleaveArea,
+  dazeMsOf,
+  fallingStar,
+  guardianLight,
+  guardOf,
+  healCircle,
+  heldSwing,
+  JOB_IDS,
+  JOB_SKILL_IDS,
+  JOB_SKILL_TABLE,
+  jobRadius,
+  jobReach,
+  jobSkillRow,
+  pinMsOf,
+  rainVolley,
+  sanctuaryCircle,
+  shadowStepOf,
+  skillsOfJob,
+  smokeMsOf,
+  upgradesOf,
+  wormhole,
+  type Job,
+  type JobSkillId,
+} from "../../../shared/plainsJobs";
+import { ARROW_FLIGHT_MS, FIREBALL_FLIGHT_MS, NOVA_MS, WAR_CRY_MS } from "./fieldEffects";
 import {
   LEAD_MS,
   movesOf,
@@ -14,18 +39,21 @@ import {
   previewFrame,
   previewLoopMs,
   RAIN_HOLD_MS,
+  SHOWN_MS,
   stillAt,
   type MoveId,
 } from "./moveTimeline";
 import { fixedCamera } from "./plainsCamera";
 
+const hitsOf = (id: JobSkillId) => jobSkillRow(id).hitsAtMs ?? [];
+
 const everyMove = JOB_IDS.flatMap((job) => movesOf(job).map((move) => [job, move] as [Job, MoveId]));
 
-const hitTimes = (job: Job, move: MoveId) => {
+const hitTimes = (job: Job, move: MoveId, on = 0) => {
   const times: number[] = [];
-  let last = previewFrame(job, move, 0).snail.hitAt;
+  let last = previewFrame(job, move, 0).snails[on].hitAt;
   for (let t = 0; t <= previewLoopMs(job, move); t += 1) {
-    const hitAt = previewFrame(job, move, t).snail.hitAt;
+    const hitAt = previewFrame(job, move, t).snails[on].hitAt;
     if (hitAt !== last) times.push(hitAt);
     last = hitAt;
   }
@@ -35,9 +63,18 @@ const hitTimes = (job: Job, move: MoveId) => {
 const effectTimes = (job: Job, move: MoveId, kind: string) => previewFrame(job, move, previewLoopMs(job, move)).effects.filter((e) => e.kind === kind).map((e) => e.at);
 
 describe("the Moves card's rows", () => {
-  test("each class shows its basic attack and then its three skills in the Skills card's order", () => {
-    for (const job of JOB_IDS) expect(movesOf(job)).toEqual(["basic", ...skillsOfJob(job)]);
-    expect(everyMove).toHaveLength(16);
+  test("each class shows its basic attack, its three skills, then each skill's two upgrades, in the Skills card's order", () => {
+    for (const job of JOB_IDS) expect(movesOf(job)).toEqual(["basic", ...skillsOfJob(job), ...skillsOfJob(job).flatMap((id) => upgradesOf(id))]);
+    expect(everyMove).toHaveLength(40);
+  });
+
+  test("every skill and upgrade in the table has a preview, so a new row can't be added without one", () => {
+    const shown = new Set(everyMove.map(([, move]) => move));
+    for (const id of JOB_SKILL_IDS) {
+      expect(shown.has(id), `${id} is on no class's Moves card`).toBe(true);
+      const job = jobSkillRow(id).job;
+      expect(() => previewLoopMs(job, id), `${id} has no preview timeline`).not.toThrow();
+    }
   });
 });
 
@@ -98,7 +135,7 @@ describe("the preview's timeline follows the room's tables", () => {
   test("a Mage's or an Archer's basic pushes the snail back less than a Warrior's, by the class's knockback", () => {
     const pushed = (job: Job, move: MoveId) => {
       const settled = hitTimes(job, move).reduce((most, at) => Math.max(most, at), 0) + KNOCK_MS;
-      return previewFrame(job, move, settled).snail.x - previewFrame(job, move, 0).snail.x;
+      return previewFrame(job, move, settled).snails[0].x - previewFrame(job, move, 0).snails[0].x;
     };
     const sword = pushed("warrior", "basic");
     expect(sword).toBeGreaterThan(0);
@@ -117,6 +154,162 @@ describe("the preview's timeline follows the room's tables", () => {
   });
 });
 
+describe("each upgrade's preview does what the room does at rank 1", () => {
+  const ended = (job: Job, move: MoveId) => previewFrame(job, move, previewLoopMs(job, move));
+  const zoneOf = (job: Job, move: MoveId) => {
+    const found = ended(job, move).effects.find((e) => e.kind === "zone");
+    return found?.kind === "zone" ? found : null;
+  };
+  const shots = (job: Job, move: MoveId) => ended(job, move).effects.flatMap((e) => (e.kind === "shot" ? [e] : []));
+  const lastHit = (job: Job, move: MoveId, on = 0) => hitTimes(job, move, on).reduce((most, at) => Math.max(most, at), 0);
+  const settled = (job: Job, move: MoveId) => previewFrame(job, move, Math.max(...ended(job, move).snails.map((_, on) => lastHit(job, move, on))) + KNOCK_MS);
+  const during = (job: Job, move: MoveId, test: (frame: ReturnType<typeof previewFrame>, t: number) => boolean) => {
+    for (let t = 0; t <= previewLoopMs(job, move); t += 5) if (test(previewFrame(job, move, t), t)) return t;
+    return null;
+  };
+
+  test("Triple Claw and Triple Shot strike three times at the table's hit times, the third claw drawn as the finisher", () => {
+    const claws = hitsOf("tripleclaw").map((ms) => LEAD_MS + ms);
+    expect(shots("mage", "tripleclaw").map((e) => [e.at, e.nth ?? 0])).toEqual(claws.map((at, n) => [at, n]));
+    expect(hitTimes("mage", "tripleclaw")).toEqual(claws);
+    const looses = hitsOf("tripleshot").map((ms) => LEAD_MS + ms);
+    expect(shots("archer", "tripleshot").map((e) => e.at)).toEqual(looses);
+    expect(hitTimes("archer", "tripleshot")).toEqual(looses.map((at) => at + ARROW_FLIGHT_MS));
+  });
+
+  test("a Fireball flies at its hit time and bursts on its target and the snail beside it, as wide as the room says", () => {
+    const [ball] = shots("mage", "fireball");
+    const release = LEAD_MS + hitsOf("fireball")[0];
+    expect(ball).toMatchObject({ shot: "fireball", at: release, burst: jobRadius("fireball", 1) });
+    expect(hitTimes("mage", "fireball", 0)).toEqual([release + FIREBALL_FLIGHT_MS]);
+    expect(hitTimes("mage", "fireball", 1)).toEqual([release + FIREBALL_FLIGHT_MS]);
+    const [target, near] = ended("mage", "fireball").snails;
+    expect(Math.hypot(near.x - target.x, near.z - target.z)).toBeLessThan(jobRadius("fireball", 1));
+  });
+
+  test("Warp leaves its wormhole where the Mage stood, and each pulse drags the snail in to its middle", () => {
+    const hole = wormhole(1);
+    expect(zoneOf("mage", "warp")).toMatchObject({ skill: "warp", size: hole.radius, lasts: hole.lastsMs, x: previewFrame("mage", "warp", 0).fighter.x });
+    expect(hitTimes("mage", "warp")).toHaveLength(hole.ticks);
+    const pulled = settled("mage", "warp").snails[0];
+    expect(pulled.x).toBeCloseTo(previewFrame("mage", "warp", 0).fighter.x, 5);
+  });
+
+  test("Nova Step bursts where the Mage lands and throws the snail there away from it", () => {
+    const landed = previewFrame("mage", "novastep", LEAD_MS + 10).fighter;
+    expect(zoneOf("mage", "novastep")).toMatchObject({ skill: "novastep", x: landed.x, z: landed.z, size: jobRadius("novastep", 1), lasts: NOVA_MS });
+    expect(hitTimes("mage", "novastep")).toEqual([LEAD_MS + hitsOf("novastep")[0]]);
+    const before = previewFrame("mage", "novastep", 0).snails[0];
+    expect(Math.abs(settled("mage", "novastep").snails[0].x - landed.x)).toBeGreaterThan(Math.abs(before.x - landed.x));
+  });
+
+  test("Sanctuary is aimed while held and laid there for its six seconds; Guardian Light heals round the Mage and shields them", () => {
+    const circle = sanctuaryCircle(1);
+    const laid = zoneOf("mage", "sanctuary");
+    expect(laid).toMatchObject({ skill: "sanctuary", size: circle.radius, lasts: circle.lastsMs });
+    const held = previewFrame("mage", "sanctuary", LEAD_MS + 10);
+    expect(held.fighter.charged).toBe("sanctuary");
+    expect(held.aim).toEqual({ x: laid?.x, z: laid?.z });
+    expect(zoneOf("mage", "guardianlight")).toMatchObject({ skill: "guardianlight", size: guardianLight(1).radius });
+    expect(previewFrame("mage", "guardianlight", stillAt("mage", "guardianlight")).fighter.shieldUntil).toBe(LEAD_MS + SHOWN_MS);
+  });
+
+  test("a Piercing Arrow is one heavy arrow that hits both snails in its line at once", () => {
+    const arrows = shots("archer", "piercingarrow");
+    expect(arrows).toHaveLength(1);
+    expect(arrows[0].heavy).toBe(true);
+    const lands = LEAD_MS + hitsOf("piercingarrow")[0] + ARROW_FLIGHT_MS;
+    expect(hitTimes("archer", "piercingarrow", 0)).toEqual([lands]);
+    expect(hitTimes("archer", "piercingarrow", 1)).toEqual([lands]);
+    const [first, second] = ended("archer", "piercingarrow").snails;
+    expect(arrows[0].to.x).toBeGreaterThan(Math.max(first.x, second.x));
+  });
+
+  test("Pinning Shot pins its snail for the room's time; Scatter Shot looses one arrow at each of three snails", () => {
+    const lands = LEAD_MS + hitsOf("pinningshot")[0] + ARROW_FLIGHT_MS;
+    expect(during("archer", "pinningshot", (frame) => frame.snails[0].pin !== null)).toBe(lands);
+    expect(previewFrame("archer", "pinningshot", lands + pinMsOf(1) - 5).snails[0].pin).not.toBeNull();
+    expect(previewFrame("archer", "pinningshot", lands + pinMsOf(1)).snails[0].pin).toBeNull();
+    expect(shots("archer", "scattershot").map((e) => e.rolled)).toEqual([true, true, true]);
+    expect(ended("archer", "scattershot").snails).toHaveLength(JOB_SKILL_TABLE.scattershot.fan);
+    for (const on of [0, 1, 2]) expect(hitTimes("archer", "scattershot", on)).toEqual([LEAD_MS + hitsOf("scattershot")[0] + ARROW_FLIGHT_MS]);
+  });
+
+  test("Arrow Storm rains its own wider volleys; Falling Star's one arrow lands on its mark when the room says", () => {
+    const storm = rainVolley(1, RAIN_HOLD_MS, "arrowstorm");
+    expect(zoneOf("archer", "arrowstorm")).toMatchObject({ skill: "arrowstorm", size: storm.radius, lasts: storm.lastsMs });
+    expect(hitTimes("archer", "arrowstorm")).toHaveLength(storm.ticks);
+    const release = LEAD_MS + (jobSkillRow("fallingstar").minHoldMs ?? 0);
+    expect(zoneOf("archer", "fallingstar")).toMatchObject({ skill: "fallingstar", size: fallingStar(1).radius, lasts: fallingStar(1).landsMs, at: release });
+    expect(hitTimes("archer", "fallingstar", 0)).toEqual([release + fallingStar(1).landsMs]);
+    expect(hitTimes("archer", "fallingstar", 1)).toEqual([release + fallingStar(1).landsMs]);
+  });
+
+  test("Triple Stab lunges and stabs three times; Backstab lands behind the snail for one critical stab", () => {
+    expect(hitTimes("rogue", "triplestab")).toHaveLength(3);
+    const hit = LEAD_MS + hitsOf("backstab")[0];
+    expect(ended("rogue", "backstab").crits.map((c) => c.at)).toEqual([hit]);
+    const stabbing = previewFrame("rogue", "backstab", hit);
+    expect(stabbing.fighter.x).toBeGreaterThan(stabbing.snails[0].x);
+    expect(stabbing.fighter.heading).toBeCloseTo(-Math.PI / 2, 5);
+  });
+
+  test("Shadow Step primes the next stab, which lands as a critical hit; Smoke Bomb's cloud turns the snail away for its time", () => {
+    const primed = previewFrame("rogue", "shadowstep", stillAt("rogue", "shadowstep")).fighter.primedUntil;
+    expect(primed).toBeGreaterThan(stillAt("rogue", "shadowstep"));
+    expect(primed).toBeLessThanOrEqual(LEAD_MS + shadowStepOf(1).ms);
+    expect(ended("rogue", "shadowstep").crits).toHaveLength(1);
+    expect(zoneOf("rogue", "smokebomb")).toMatchObject({ skill: "smokebomb", size: SMOKE_RADIUS, lasts: smokeMsOf(1) });
+    expect(previewFrame("rogue", "smokebomb", 0).snails[0].right).toBe(false);
+    expect(previewFrame("rogue", "smokebomb", LEAD_MS).snails[0].right).toBe(true);
+    expect(previewFrame("rogue", "smokebomb", LEAD_MS + smokeMsOf(1)).snails[0].right).toBe(false);
+  });
+
+  test("Blade Storm hits the snails on both sides three times; Dagger Volley's fan reaches as far as the room's", () => {
+    const spins = hitsOf("bladestorm").map((ms) => LEAD_MS + ms);
+    expect(hitTimes("rogue", "bladestorm", 0)).toEqual(spins);
+    expect(hitTimes("rogue", "bladestorm", 1)).toEqual(spins);
+    const [right, left] = settled("rogue", "bladestorm").snails;
+    const [rightBefore, leftBefore] = previewFrame("rogue", "bladestorm", 0).snails;
+    expect(right.x).toBeGreaterThan(rightBefore.x);
+    expect(left.x).toBeLessThan(leftBefore.x);
+    expect(zoneOf("rogue", "daggervolley")).toMatchObject({ skill: "daggervolley", size: jobReach("daggervolley", 1), lasts: jobSkillRow("daggervolley").lastsMs });
+  });
+
+  test("Crushing Blow and Whirlwind hold the whole charge and land as wide as the room's", () => {
+    for (const id of ["crushingblow", "whirlwind"] as const) {
+      expect(zoneOf("warrior", id)).toMatchObject({ skill: id, size: heldSwing(id, 1, jobSkillRow(id).fullMs ?? 0).reach });
+      expect(previewFrame("warrior", id, LEAD_MS + 10).fighter.charged).toBe(id);
+    }
+    expect(hitTimes("warrior", "whirlwind", 1)).toEqual(hitTimes("warrior", "whirlwind", 0));
+  });
+
+  test("Stunning Charge stuns its snail for the room's time; Trample hits each snail as it reaches it and throws it off its line", () => {
+    expect(during("warrior", "stunningcharge", (frame) => frame.snails[0].daze !== null)).toBe(LEAD_MS);
+    expect(previewFrame("warrior", "stunningcharge", LEAD_MS + dazeMsOf(1)).snails[0].daze).toBeNull();
+    const [first] = hitTimes("warrior", "trample", 0);
+    const [second] = hitTimes("warrior", "trample", 1);
+    expect(second).toBeGreaterThan(first);
+    for (const [on, at] of [[0, first], [1, second]] as const) {
+      const frame = previewFrame("warrior", "trample", at);
+      expect(frame.fighter.x).toBeGreaterThanOrEqual(previewFrame("warrior", "trample", 0).snails[on].x - 0.01);
+    }
+    const line = previewFrame("warrior", "trample", 0).fighter.z;
+    settled("warrior", "trample").snails.forEach((snail, on) => {
+      const before = previewFrame("warrior", "trample", 0).snails[on];
+      expect(Math.abs(snail.z - line)).toBeGreaterThan(Math.abs(before.z - line) + 0.5);
+    });
+  });
+
+  test("Fortress holds steady; War Cry shouts as wide as the room's and the snail turns to face the Warrior", () => {
+    expect(previewFrame("warrior", "fortress", stillAt("warrior", "fortress")).fighter).toMatchObject({ wallUntil: LEAD_MS + SHOWN_MS, steady: true });
+    expect(previewFrame("warrior", "warcry", stillAt("warrior", "warcry")).fighter.steady).toBeUndefined();
+    expect(zoneOf("warrior", "warcry")).toMatchObject({ skill: "warcry", size: guardOf("warcry", 1).radius, lasts: WAR_CRY_MS });
+    expect(previewFrame("warrior", "warcry", 0).snails[0].right).toBe(true);
+    expect(previewFrame("warrior", "warcry", LEAD_MS).snails[0].right).toBe(false);
+  });
+});
+
 describe("every loop joins up", () => {
   test.each(everyMove)("%s %s starts and ends with the fighter and the snail at home", (job, move) => {
     const first = previewFrame(job, move, 0);
@@ -125,15 +318,17 @@ describe("every loop joins up", () => {
     expect(last.fighter.z).toBeCloseTo(first.fighter.z, 2);
     expect(last.fighter.heading).toBeCloseTo(first.fighter.heading, 5);
     expect(last.fighter.walking).toBe(false);
-    expect(last.snail.x).toBeCloseTo(first.snail.x, 2);
-    expect(last.snail.z).toBeCloseTo(first.snail.z, 2);
+    last.snails.forEach((snail, n) => {
+      expect(snail.x).toBeCloseTo(first.snails[n].x, 2);
+      expect(snail.z).toBeCloseTo(first.snails[n].z, 2);
+    });
   });
 
   test.each(everyMove)("%s %s keeps the fighter and the snail inside the box", (job, move) => {
     const cam = fixedCamera(PREVIEW_WIDTH, PREVIEW_HEIGHT, PREVIEW_K, PREVIEW_FOCUS);
     for (let t = 0; t <= previewLoopMs(job, move); t += 25) {
       const frame = previewFrame(job, move, t);
-      for (const at of [frame.fighter, frame.snail]) {
+      for (const at of [frame.fighter, ...frame.snails]) {
         const foot = cam.project([at.x, 0, at.z]);
         expect(foot.x).toBeGreaterThan(4);
         expect(foot.x).toBeLessThan(PREVIEW_WIDTH - 4);
@@ -163,11 +358,11 @@ describe("one row plays at a time", () => {
   test("the rows cycle down the list and back to the top", () => {
     let shown = { playing: 0, startedAt: 0 };
     const seen = [shown.playing];
-    for (let n = 0; n < 4; n++) {
+    for (let n = 0; n < spans.length; n++) {
       shown = nextPlaying("mage", shown, shown.startedAt + spans[shown.playing]);
       seen.push(shown.playing);
     }
-    expect(seen).toEqual([0, 1, 2, 3, 0]);
+    expect(seen).toEqual([...spans.keys(), 0]);
     expect(shown.startedAt).toBe(spans.reduce((sum, span) => sum + span, 0));
   });
 

@@ -7,6 +7,8 @@
 //    rank and the Q key, Fireball is grey and says it wasn't chosen.
 //  - A Mage who took Fireball casts it from the Q ring in The Plains 1.
 //  - A Warrior with Cleave at rank 4 has a second row too (PR 5), Cleave's pair locked.
+//  - An upgrade's detail plays its preview (PR 7), locked, ready or taken: a
+//    Fireball flies and bursts, Triple Claw's third claw lands, Whirlwind spins.
 // Choosing is for good, so each run (verify --repeat, CI's x3) takes the next
 // seeded chooser, as fountain-aura does.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -80,6 +82,19 @@ const labelOf = (page, skill) => page.getByTestId(`plains-skill-row-${skill}`).g
 const detailOf = async (page) => (await page.getByTestId("plains-skill-detail").textContent()) ?? "";
 const tagOf = async (page) => (await page.getByTestId("plains-skill-detail-tag").textContent()) ?? "";
 const pointsOf = async (page) => Number(/\d+/.exec((await page.getByTestId("plains-skill-points").textContent()) ?? "")?.[0] ?? NaN);
+/** Waits for `part` (a renderer's testID) to be drawn inside the detail's preview of `skill`: the preview is playing. */
+const plays = (page, skill, part) =>
+  page
+    .waitForFunction(([skill, part]) => document.querySelector(`[data-testid="plains-skill-preview-${skill}"] [data-testid="${part}"]`) !== null, [skill, part], { timeout: 15_000 })
+    .then(() => true, () => false);
+/** For the PR: each upgrade's preview in the detail, once it draws its effect (`part`, the field renderer's testID). */
+const shootPreviews = async (page, parts) => {
+  for (const [skill, part] of Object.entries(parts)) {
+    await page.getByTestId(`plains-skill-row-${skill}`).click();
+    await expect(page, `${skill}'s preview draws ${part}`, plays(page, skill, part));
+    await page.getByTestId(`plains-skill-preview-${skill}`).screenshot({ path: `${OUT}/preview-${skill}.png` });
+  }
+};
 const inView = async (page, testId, viewport) => {
   const box = await page.getByTestId(testId).boundingBox();
   return box !== null && box.x >= 0 && box.y >= 0 && box.x + box.width <= viewport.width && box.y + box.height <= viewport.height;
@@ -122,7 +137,10 @@ try {
   await expect(locked, `a locked Fireball can be read: its name, why it's locked and its rank 1 damage (got "${lockedDetail}")`, /Fireball/.test(lockedDetail) && /Unlocks when Twin Claw reaches rank 10 \(you're at 4\)/.test(lockedDetail) && /310%/.test(lockedDetail));
   await expect(locked, `its tag says Locked (got "${await tagOf(locked)}")`, (await tagOf(locked)) === "Locked");
   await expect(locked, "a locked upgrade has nothing to spend a point on", (await locked.getByTestId("plains-skill-spend").count()) === 0);
+  await expect(locked, "a locked Fireball's preview throws its ball", plays(locked, "fireball", "plains-shot-fireball"));
+  await expect(locked, "and the ball bursts on the snail", plays(locked, "fireball", "plains-fireball-burst"));
   await locked.screenshot({ path: `${OUT}/plains-skill-tree-1-locked.png` });
+  await shootPreviews(locked, { tripleclaw: "plains-shot-claw-third", warp: "plains-zone-warp", novastep: "plains-zone-novastep", sanctuary: "plains-zone-sanctuary", guardianlight: "plains-shield" });
 
   // 2. Ready to choose: Twin Claw at rank 10, points to spend.
   const chooser = await openSkills(UPGRADE_CHOOSERS[run], PORTRAIT);
@@ -136,6 +154,7 @@ try {
   await chooser.screenshot({ path: `${OUT}/plains-skill-tree-2-ready.png` });
   await chooser.getByTestId("plains-skill-row-tripleclaw").click();
   await chooser.getByTestId("plains-skill-detail-tag").filter({ hasText: "Ready to choose" }).waitFor();
+  await expect(chooser, "Triple Claw's preview, ready to choose, lands its third claw", plays(chooser, "tripleclaw", "plains-shot-claw-third"));
   const offered = await detailOf(chooser);
   await expect(chooser, `Triple Claw's rank 1 is shown beside Twin Claw's rank 10 (got "${offered}")`, /2×145%/.test(offered) && /3×110%/.test(offered));
   await chooser.getByTestId("plains-skill-spend").click();
@@ -186,6 +205,7 @@ try {
   await small.getByTestId("plains-skill-row-tripleclaw").click();
   await small.getByTestId("plains-skill-locked-note").waitFor();
   await expect(small, "the locked note fits a 667x375 phone", inView(small, "plains-skill-locked-note", SMALL));
+  await expect(small, "the upgrade's preview fits a 667x375 phone", inView(small, "plains-skill-preview-tripleclaw", SMALL));
   await small.screenshot({ path: `${OUT}/plains-skill-tree-5-small.png` });
 
   // 4. Every class has upgrades since the Warrior's (PR 5): a Warrior with Cleave at rank 4 sees Cleave's pair locked.
@@ -195,10 +215,16 @@ try {
     const label = (await labelOf(warrior, skill)) ?? "";
     await expect(warrior, `the Warrior's ${skill} is shown locked while Cleave is at rank 4 (got "${label}")`, /, locked/.test(label));
   }
+  await warrior.getByTestId("plains-skill-row-whirlwind").click();
+  await expect(warrior, "the Warrior's Whirlwind preview winds up and spins", plays(warrior, "whirlwind", "plains-zone-whirlwind"));
+  await warrior.screenshot({ path: `${OUT}/plains-skill-tree-5-warrior-whirlwind.png` });
+  await shootPreviews(warrior, { crushingblow: "plains-zone-crushingblow", stunningcharge: "plains-dazed", trample: "plains-rush-aura", fortress: "plains-fortress", warcry: "plains-zone-warcry" });
 
   // 5. The Mage who took Fireball casts it from the Q ring.
   const caster = await openSkills(UPGRADE_CASTER, WIDE);
   await expect(caster, `the caster's Fireball is at rank 3 on Q (got "${await labelOf(caster, "fireball")}")`, /rank 3 of 10/.test((await labelOf(caster, "fireball")) ?? "") && /on Q/.test((await labelOf(caster, "fireball")) ?? ""));
+  await caster.getByTestId("plains-skill-row-fireball").click();
+  await expect(caster, "a taken Fireball's detail plays its preview too", plays(caster, "fireball", "plains-shot-fireball"));
   await caster.screenshot({ path: `${OUT}/plains-skill-tree-6-fireball-taken.png` });
   await caster.getByTestId("plains-skills-close").click();
   await caster.getByTestId("world-map-open").click();
@@ -259,5 +285,5 @@ try {
 }
 
 for (const failure of failures) console.log(`✘ ${failure}`);
-console.log(failures.length === 0 ? "Plains skill tree: locked upgrades that can be read, the one-path warning, Cancel, choosing Triple Claw, the path not chosen, a small phone, and a Fireball cast in The Plains 1." : `${failures.length} check(s) failed.`);
+console.log(failures.length === 0 ? "Plains skill tree: locked upgrades that can be read, the one-path warning, Cancel, choosing Triple Claw, the path not chosen, a small phone, upgrade previews playing, and a Fireball cast in The Plains 1." : `${failures.length} check(s) failed.`);
 process.exit(failures.length === 0 ? 0 : 1);
