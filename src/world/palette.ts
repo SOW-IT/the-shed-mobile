@@ -869,7 +869,7 @@ export const plains = {
   hurt: "#FFB4A8",
   grip: "#5E3A26",
   /** Leather, bronze, iron, steel, mithril (Lv. 15), gilded (Lv. 20), runed (Lv. 30). */
-  tierMetal: ["#8A5A3A", "#B87333", "#8C969E", "#D6DEE4", "#8FD3E8", "#E8B83A", "#8A5FD1", "#3E3A4C", "#C0453A"],
+  tierMetal: ["#8A5A3A", "#B87333", "#8C969E", "#D6DEE4", "#8FD3E8", "#E8B83A", "#8A5FD1", "#4A4360", "#C0453A"],
   tunic: "#B89B72",
   blades: [
     { blade: "#D9E6EE", guard: "#8A5A3A" },

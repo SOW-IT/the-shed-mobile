@@ -70,17 +70,18 @@ try {
   await fighterShot("fighter-dragonscale-dragonheart");
 
   await openBag();
-  for (const id of [TOP_STAFF, ...WORN]) await expect(page, `the Bag shows the ${id} as equipped`, await shown(page.getByTestId(`fields-equipped-${id}`)));
+  await expect(page, `the Bag shows the ${TOP_STAFF} as equipped`, await shown(page.getByTestId(`fields-equipped-${TOP_STAFF}`)));
+  for (const id of WORN) await expect(page, `the Bag shows the ${id} as worn`, await shown(page.getByTestId(`fields-unequip-${id}`)));
   for (const id of [LV40_STAFF, ...OWNED]) await expect(page, `the Bag lists the ${id} to equip`, await shown(page.getByTestId(`fields-equip-${id}`)));
   await page.getByTestId(`fields-gear-${LV40_STAFF}`).scrollIntoViewIfNeeded();
   await page.screenshot({ path: `${OUT}/bag-top-gear.png` });
   await page.getByTestId("plains-fields-close").click();
 
   await equipFromBag(LV40_STAFF);
-  await page.getByTestId(`fields-equip-${OWNED[0]}`).click();
-  await page.getByTestId(`fields-equipped-${OWNED[0]}`).waitFor();
-  await page.getByTestId(`fields-equip-${OWNED[1]}`).click();
-  await page.getByTestId(`fields-equipped-${OWNED[1]}`).waitFor();
+  for (const id of OWNED) {
+    await page.getByTestId(`fields-equip-${id}`).click();
+    await page.getByTestId(`fields-unequip-${id}`).waitFor();
+  }
   await page.getByTestId("plains-fields-close").click();
   await expect(page, "the room put the Elder staff in the Mage's hand", await shown(page.getByTestId(`plains-me-sword-${LV40_STAFF}`)));
   await fighterShot("fighter-obsidian-elder");
@@ -88,7 +89,7 @@ try {
   await equipFromBag(TOP_STAFF);
   for (const id of WORN) {
     await page.getByTestId(`fields-equip-${id}`).click();
-    await page.getByTestId(`fields-equipped-${id}`).waitFor();
+    await page.getByTestId(`fields-unequip-${id}`).waitFor();
   }
   await page.getByTestId("plains-fields-close").click();
   await expect(page, "the Dragonheart staff is back in the Mage's hand", await shown(page.getByTestId(`plains-me-sword-${TOP_STAFF}`)));
