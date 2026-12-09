@@ -62,10 +62,14 @@ try {
     await page.getByTestId(`fields-equipped-${item}`).waitFor();
   };
 
-  if ((await page.getByTestId(`plains-me-sword-${TOP_STAFF}`).count()) === 0) {
-    await equipFromBag(TOP_STAFF);
-    await page.getByTestId("plains-fields-close").click();
+  await openBag();
+  for (const [id, worn] of [[TOP_STAFF, `fields-equipped-${TOP_STAFF}`], ...WORN.map((piece) => [piece, `fields-unequip-${piece}`])]) {
+    await page.getByTestId(`fields-gear-${id}`).waitFor({ state: "attached" });
+    if ((await page.getByTestId(worn).count()) > 0) continue;
+    await page.getByTestId(`fields-equip-${id}`).click();
+    await page.getByTestId(worn).waitFor();
   }
+  await page.getByTestId("plains-fields-close").click();
   await expect(page, "the Lv. 50 Mage holds the Dragonheart staff in The Plains 1", await shown(page.getByTestId(`plains-me-sword-${TOP_STAFF}`)));
   await fighterShot("fighter-dragonscale-dragonheart");
 
