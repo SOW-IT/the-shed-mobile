@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { STOMP_WINDUP_MS, type FieldEvent } from "../../../shared/plains";
-import { ARROW_FLIGHT_MS, effectsOf, FIREBALL_FLIGHT_MS, flightMs, isGroundZone, keptFor, NOVA_MS, shotOf, STAR_BURST_MS, trailOf, zoneLasts } from "./fieldEffects";
+import { ARROW_FLIGHT_MS, effectsOf, FIREBALL_FLIGHT_MS, flightMs, isGroundZone, keptFor, NOVA_MS, shotOf, STAR_BURST_MS, trailOf, WAR_CRY_MS, zoneLasts } from "./fieldEffects";
 
 const shown = (events: FieldEvent[]) => {
   let next = 1;
@@ -307,4 +307,17 @@ test("Blade Storm's spin moves with the Rogue who cast it; Dagger Volley and Smo
   expect(volley).not.toHaveProperty("by");
   expect(smoke).toMatchObject({ kind: "zone", skill: "smokebomb", x: 1, z: 2 });
   expect(smoke).not.toHaveProperty("by");
+});
+
+test("the Warrior's upgrades: Charge's leave its trail, Cleave's are drawn as the room times them, and War Cry's shout is short though its guard is long", () => {
+  expect((["rush", "stunningcharge", "trample"] as const).map(trailOf)).toEqual(["rush", "rush", "rush"]);
+  const [blow, whirl, cry] = shown([
+    { kind: "cast", fighter: "me", skill: "crushingblow", at: 900, x: 1, z: 2, heading: 0, size: 2.8 },
+    { kind: "cast", fighter: "me", skill: "whirlwind", at: 900, x: 1, z: 2, heading: 0, size: 3 },
+    { kind: "cast", fighter: "me", skill: "warcry", at: 900, x: 1, z: 2, heading: 0, size: 3, lasts: 9000 },
+  ]).filter((effect) => effect.kind === "zone");
+  expect(blow).toMatchObject({ kind: "zone", skill: "crushingblow", at: 900, size: 2.8 });
+  expect(whirl).toMatchObject({ kind: "zone", skill: "whirlwind", at: 900, size: 3 });
+  expect(cry).toMatchObject({ kind: "zone", skill: "warcry", size: 3, lasts: WAR_CRY_MS });
+  expect((["crushingblow", "whirlwind", "warcry"] as const).map(isGroundZone)).toEqual([false, false, false]);
 });

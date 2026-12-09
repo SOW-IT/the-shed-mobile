@@ -258,6 +258,13 @@ export const UPGRADE_PIERCER = 88;
 // and Dagger Volley, each at rank 3, so the check casts all six in The Plains 1.
 export const UPGRADE_STABBER = 89;
 export const UPGRADE_BACKSTABBER = 90;
+// The Warrior's three pairs: one who took Crushing Blow, Stunning Charge and Fortress, one who took Whirlwind, Trample
+// and War Cry, each at rank 3, so the check casts all six in The Plains 1.
+export const UPGRADE_CRUSHER = 91;
+export const UPGRADE_WHIRLER = 92;
+// The HP bar check (plains-hpbar-now): a level-2 fighter, so a snail takes a few hits and its bar drops more than
+// once. They have a fields row from the list above and play no other part.
+export const HPBAR_PERSON = 21;
 export const QUEST_KILLER = 76;
 export const QUEST_KILLER_QUESTS = { "snail-trouble": { kills: 3 }, "feeling-blue": { kills: 5 }, "into-the-woods": { kills: 4, killsBy: { mushroom: 3, slime: 1 } } };
 export const KIT_PERSON = 77;
@@ -295,6 +302,10 @@ const ROGUE_KIT = { job: "rogue", gear: { "apprentice-dagger": 1 }, equipped: { 
 const ROGUE_MAXED = [{ id: "twinstab", level: 10 }, { id: "dodge", level: 10 }, { id: "fanofknives", level: 10 }];
 const UPGRADE_STABBER_ROW = { level: 30, ...ROGUE_KIT, jobSkills: ROGUE_MAXED, jobUpgrades: [{ id: "triplestab", level: 3 }, { id: "shadowstep", level: 3 }, { id: "bladestorm", level: 3 }] };
 const UPGRADE_BACKSTABBER_ROW = { level: 30, ...ROGUE_KIT, jobSkills: ROGUE_MAXED, jobUpgrades: [{ id: "backstab", level: 3 }, { id: "smokebomb", level: 3 }, { id: "daggervolley", level: 3 }] };
+const WARRIOR_KIT = { job: "warrior", gear: { "apprentice-greatsword": 1 }, equipped: { sword: "apprentice-greatsword" }, classQuest: { doneAt: 0 } };
+const WARRIOR_MAXED = [{ id: "cleave", level: 10 }, { id: "rush", level: 10 }, { id: "ironwall", level: 10 }];
+const UPGRADE_CRUSHER_ROW = { level: 30, ...WARRIOR_KIT, jobSkills: WARRIOR_MAXED, jobUpgrades: [{ id: "crushingblow", level: 3 }, { id: "stunningcharge", level: 3 }, { id: "fortress", level: 3 }] };
+const UPGRADE_WHIRLER_ROW = { level: 30, ...WARRIOR_KIT, jobSkills: WARRIOR_MAXED, jobUpgrades: [{ id: "whirlwind", level: 3 }, { id: "trample", level: 3 }, { id: "warcry", level: 3 }] };
 const UPGRADE_NOVA_ROW = { level: 30, hp: 40, ...MAGE_KIT, jobSkills: MAGE_MAXED, jobUpgrades: [{ id: "fireball", level: 3 }, { id: "novastep", level: 3 }, { id: "sanctuary", level: 3 }] };
 const FIGHTER_GEAR = [
   { level: 2, gear: {}, equipped: { sword: "starter-sword" } },
@@ -335,6 +346,8 @@ const plainsRows = (now) => [
   plainsRow(person(UPGRADE_PIERCER).email, now, { kills: 900, ...UPGRADE_PIERCER_ROW, jobSince: now - DAY }),
   plainsRow(person(UPGRADE_STABBER).email, now, { kills: 900, ...UPGRADE_STABBER_ROW, jobSince: now - DAY }),
   plainsRow(person(UPGRADE_BACKSTABBER).email, now, { kills: 900, ...UPGRADE_BACKSTABBER_ROW, jobSince: now - DAY }),
+  plainsRow(person(UPGRADE_CRUSHER).email, now, { kills: 900, ...UPGRADE_CRUSHER_ROW, jobSince: now - DAY }),
+  plainsRow(person(UPGRADE_WHIRLER).email, now, { kills: 900, ...UPGRADE_WHIRLER_ROW, jobSince: now - DAY }),
   plainsRow(person(QUEST_KILLER).email, now, { kills: 70, ...FIGHTER_GEAR[2], quests: Object.fromEntries(Object.entries(QUEST_KILLER_QUESTS).map(([id, quest]) => [id, { ...quest, acceptedAt: now - DAY }])) }),
   plainsRow(person(KIT_PERSON).email, now, { ...KIT_ROW, jobSince: now - DAY, quests: { "snail-trouble": { kills: 12, acceptedAt: now - DAY, doneAt: now - DAY }, "more-snail-trouble": { kills: 24, acceptedAt: now - DAY }, "feeling-blue": { kills: 5, acceptedAt: now - DAY } } }),
   plainsRow(person(KIT_BEGINNER).email, now, { kills: 20, level: 3 }),

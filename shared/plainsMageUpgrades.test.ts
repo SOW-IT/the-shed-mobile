@@ -69,11 +69,10 @@ const holdAndLetGo = (field: Field, skill: JobSkillId, spot?: { x: number; z: nu
 };
 
 describe("which skills are the Mage's upgrades", () => {
-  test("every Mage skill opens a pair (the Archer's and the Rogue's: their own tests); the Warrior's don't yet", () => {
+  test("every Mage skill opens a pair (the other classes': their own tests)", () => {
     expect(upgradesOf("twinclaw")).toEqual(["tripleclaw", "fireball"]);
     expect(upgradesOf("blink")).toEqual(["warp", "novastep"]);
     expect(upgradesOf("groupheal")).toEqual(["sanctuary", "guardianlight"]);
-    for (const id of skillsOfJob("warrior")) expect(upgradesOf(id)).toEqual([]);
     expect(skillsOfJob("mage")).toEqual(["twinclaw", "blink", "groupheal"]);
   });
 
