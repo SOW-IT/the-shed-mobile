@@ -19,6 +19,7 @@ const STEP_TIMEOUT_MS = 8_000;
 const MAX_STEPS = 400;
 const GATE_TRIES = 3;
 const NOTE_WAIT_MS = 3_000;
+const LABELS_WAIT_MS = 5_000;
 const MAX_TELEPORT_TRIES = 4;
 const MAX_WALK_TRIES = 3;
 const ARRIVE_MS = 12_000;
@@ -199,14 +200,22 @@ const insideWindow = (page) =>
     return !!box && box.top >= 0 && box.left >= 0 && box.bottom <= height && box.right <= width;
   }, SMALL_PHONE);
 
+/** Whether the shut gate's label and note come to sit wholly on a SMALL_PHONE screen within LABELS_WAIT_MS: the camera
+ * may still be catching the Warrior up when the note first shows. */
 const labelsOnScreen = (page) =>
-  page.evaluate(({ width, height }) => {
-    const inside = (id) => {
-      const box = document.querySelector(`[data-testid="${id}"]`)?.getBoundingClientRect();
-      return !!box && box.width > 0 && box.left >= 0 && box.top >= 0 && box.right <= width && box.bottom <= height;
-    };
-    return inside("plains-portal-shut") && inside("plains-shut-note");
-  }, SMALL_PHONE);
+  page
+    .waitForFunction(
+      ({ width, height }) => {
+        const inside = (id) => {
+          const box = document.querySelector(`[data-testid="${id}"]`)?.getBoundingClientRect();
+          return !!box && box.width > 0 && box.left >= 0 && box.top >= 0 && box.right <= width && box.bottom <= height;
+        };
+        return inside("plains-portal-shut") && inside("plains-shut-note");
+      },
+      SMALL_PHONE,
+      { timeout: LABELS_WAIT_MS },
+    )
+    .then(() => true, () => false);
 
 try {
   const page = await (await browser.newContext({ ...PINNED, viewport: SMALL_PHONE, deviceScaleFactor: 2 })).newPage();
@@ -265,7 +274,16 @@ try {
   await page.screenshot({ path: `${OUT}/plains-ruins-mountains-gate.png` });
   await page.setViewportSize(SMALL_PHONE);
   await quiet(page);
-  await expect(page, "on a 667x375 phone the Mountains gate's label and note stay on screen", labelsOnScreen(page));
+  // A hit can knock the Warrior off the gate after the note first held, and the note goes with it: back on, then
+  // wait again.
+  let labelsShown = false;
+  for (let attempt = 1; attempt <= GATE_TRIES && !labelsShown; attempt++) {
+    if ((await mountainsNote.count()) === 0) await walkOnto(page, "plains-minimap-shut", "plains-shut-note");
+    labelsShown = await labelsOnScreen(page);
+  }
+  // A later passing run overwrites this run's other screenshots: keep what this one saw under its own name.
+  if (!labelsShown) await page.screenshot({ path: `${OUT}/plains-ruins-labels-failed-${Date.now()}.png` });
+  await expect(page, "on a 667x375 phone the Mountains gate's label and note stay on screen", labelsShown);
   await page.screenshot({ path: `${OUT}/plains-ruins-mountains-gate-667.png` });
   await toGarden(page);
 } catch (error) {
