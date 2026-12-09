@@ -350,6 +350,9 @@ const webRun = async () => {
   const job = who in fighters && who !== "beginner" ? who : undefined;
   const components = flag("components");
   const cpuRate = Number(option("cpu", 1));
+  if (!Number.isFinite(cpuRate) || cpuRate < 1) throw new Error("--cpu takes a slowdown of 1 or more, e.g. --cpu 4");
+  const video = option("video", null);
+  if (flag("video") && (!video || video.startsWith("--"))) throw new Error("--video takes a folder, e.g. --video out/video");
   const profile = flag("profile");
   const styles = flag("styles");
   const hook = ({ tally, styled }) => {
@@ -416,7 +419,7 @@ const webRun = async () => {
     for (let run = 1; run <= runs; run++) {
       const thisRun = {};
       for (const motion of motions) {
-        const context = await browser.newContext({ ...PINNED, viewport: { width: 900, height: 430 }, deviceScaleFactor: 2, reducedMotion: motion, ...(option("video", "") ? { recordVideo: { dir: join(option("video", ""), `${run}-${motion}`), size: { width: 900, height: 430 } } } : {}) });
+        const context = await browser.newContext({ ...PINNED, viewport: { width: 900, height: 430 }, deviceScaleFactor: 2, reducedMotion: motion, ...(video ? { recordVideo: { dir: join(video, `${run}-${motion}`), size: { width: 900, height: 430 } } } : {}) });
         await context.addInitScript(hook, { tally: components, styled: styles });
         const page = await context.newPage();
         page.setDefaultTimeout(60_000);
