@@ -504,13 +504,13 @@ export const buyGear = mutation({
   handler: async (ctx, { item, keeper = "wilfred" }) => {
     const me = await atKeeper(ctx, keeper);
     if (!isGearId(item) || item === STARTER_SWORD) throw new ConvexError(`${keeperFirstName(keeper)} doesn't sell that.`);
-    if (!sellsGear(keeper, item)) throw new ConvexError(soldElsewhere(keeper));
     const now = Date.now();
     const row = await ensureProfile(ctx, me.email, now);
     const gear = row.gear ?? {};
     if ((gear[item] ?? 0) > 0) throw new ConvexError(`You already have a ${GEAR[item].name.toLowerCase()}.`);
     const lockedTo = classLockOf(item, jobOf(row.job));
     if (lockedTo) throw new ConvexError(`Only ${JOBS[lockedTo].name}s can buy the ${GEAR[item].name.toLowerCase()}.`);
+    if (!sellsGear(keeper, item)) throw new ConvexError(soldElsewhere(keeper));
     const price = GEAR[item].price;
     const wallet = await ensureWallet(ctx, me.email, now);
     if (wallet.balance < price) throw new ConvexError(`You need ${price - wallet.balance} more coins.`);
