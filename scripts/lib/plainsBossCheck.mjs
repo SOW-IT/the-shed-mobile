@@ -62,6 +62,10 @@ const traceFrames = ({ kind, starMarks }) => {
     // A star's rings, all at once (the Giant Monkey's 16, the Golem King's 12; fewer only where one would be off the map).
     star: () => making("star") && marks() >= starMarks,
     charge: () => making("charge") && marks() >= 1,
+    // The Great Yeti's ice breath: its cone on the ground.
+    breath: () => making("breath") && marks() >= 1,
+    // The Great Yeti's avalanche: a warning lane for each boulder (two or three, as many as fit on the map).
+    avalanche: () => making("avalanche") && marks() >= 2,
     // A chain's later charge: aimed again after the first.
     "second-charge": () => making("charge") && (window.seen.boss.move.step ?? 0) >= 1 && marks() >= 1,
     stomp: () => window.seen.boss?.stompAt !== null && window.seen.boss?.stompAt !== undefined && !window.seen.boss.stompAgain && telegraph(),
