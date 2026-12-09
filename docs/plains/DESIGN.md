@@ -1831,10 +1831,53 @@ Every PR changes the map room, so each needs a review of its final head, and eac
 1. The tree (second row, locked upgrades, choosing, saving, older phones) plus **Triple Claw and Fireball**.
 2. The rest of the Mage: Warp, Nova Step, Sanctuary, Guardian Light. Sanctuary's aim uses `shared/plainsGroundAim.ts` from #851.
 3. The Archer. 4. The Rogue. 5. The Warrior.
-6. Two bosses. **The Highlands 3 boss** (around Lv. 27, in the Giant Snail's mould). **The Forest 3 boss** (Daniel: "a big monkey that throws many many coconuts and many directions and charges towards you as well"). Forest 3 today is Lv. 15 to 18 with monkeys (Lv. 16, 350 HP, one thrown coconut at 4.2 units) and snakes, and no boss. Both count as bosses for the rules above. Their level, HP, where they appear and their drops are not decided: ask a short round before building PR 6.
+6. Two bosses. **The Highlands 3 boss** (around Lv. 27, in the Giant Snail's mould). **The Forest 3 boss** (Daniel: "a big monkey that throws many many coconuts and many directions and charges towards you as well"). Forest 3 today is Lv. 15 to 18 with monkeys (Lv. 16, 350 HP, one thrown coconut at 4.2 units) and snakes, and no boss. Both count as bosses for the rules above. Decided 9 Dec 2026: see "Plan: PR 6, the Giant Monkey and the Giant Bull" below.
 7. Animated previews of upgrades.
 
 Art: Gemini (`agy-do.sh`) makes the new icons and effect animations to the quality of the existing ones (`skillIcons.ts`, `SkillFx.tsx`, `ClassFx.tsx`, `classPoses.ts`); look at each in screenshots and redo any that look bad or unrealistic; say in the PR which it made (Daniel, 8 Dec).
+
+## PR 6 as built: the Giant Monkey and the Giant Bull (grilled and built 9 Dec 2026, `feat/plains-skill-tree-6`)
+
+Built after Warrior upgrades (#867) merged. One round, asked 9 Dec 2026. Daniel answered at 8:50am. His words are quoted, and the numbers he left to the agent ("you pick") are marked **picked**. The plan's boss rules above hold for both bosses.
+
+- **Q1, the Highlands 3 boss**: ✅ "giant bull". It is a bigger bull with the Giant Snail's stomp and a triple charge.
+- **Q2, names and levels**: ✅ the **Giant Monkey** (`giant-monkey`) is Lv. 19 in The Forest 3, and the **Giant Bull** (`giant-bull`) is Lv. 28 in The Highlands 3. Each is one level above its map's top level, as the Giant Snail is.
+- **Q3, fight length**: ✅ "a bit harder for all 3 bosses (giant snail was a bit too easy)". The round offered about a minute alone for a Mage at the map's top level. **Picked**: 25% more HP for all three, so a fight takes about 75 s alone. The Giant Snail's touch and stomp also go up, since its touch was below a Lv. 11 slime's (29-34).
+
+| Boss | HP (round's offer → built) | EXP | Touch | Big move damage |
+| --- | --- | --- | --- | --- |
+| Giant Snail (Lv. 10) | 840 → **1,050** | 150 → **190** | 22-27 → **27-32** | stomp 34-42 → **40-48** |
+| Giant Monkey (Lv. 19) | 3,600 → **4,500** | 460 → **580** | 46-53 | coconuts 32-38 each, charge 70-80 |
+| Giant Bull (Lv. 28) | 6,500 → **8,100** | 770 → **960** | 64-72 | two stomps 95-110 each, charges 85-98 each |
+
+- **Q4, EXP**: ✅ each boss pays the same EXP per HP as its map's harder monster (the snake's rate for the Giant Monkey, the bull's for the Giant Bull), split by damage dealt as for the Giant Snail. The numbers grow with Q3's HP, as the table shows. The Giant Snail keeps its EXP per HP (150 / 840) at its new HP.
+- **Q5, touch**: ✅ the Giant Monkey's is 46-53 and the Giant Bull's 64-72.
+- **Q6, hit stun**: ✅ "go with rec". No hit stuns or pushes the Giant Monkey or the Giant Bull, so they keep coming. The Giant Snail stays as it is: hits stun and push it except while it stomps.
+- **Q7, the Giant Monkey's coconuts**: ✅ "throw coconuts one after another to where the player is as one move, another move is to throw coconuts all around in a star". These are two moves, each with its own red rings. **Picked**:
+  - **Barrage**: a 0.6 s wind-up, then **5 coconuts 0.35 s apart**. Each is aimed at where whoever it chases stands at that throw and lands 0.55 s later in a ring 0.85 wide, so each ring shows for 0.55 s before it lands. Each coconut does 32-38 with a small knockback (0.6). Keep moving to dodge it.
+  - **Star**: a 0.9 s wind-up showing every ring at once, then **16 coconuts**: 8 rays every 45 degrees, the first toward whoever it chases, a coconut at 2 and at 4 units along each. Each lands in a ring 0.85 wide for 32-38, and you're hit once however many rings you stand in. Rings off the map are left out (`starMarks`). Built: at 2 units the rings of neighbouring rays touch, so the gaps are right beside it (within 1.15 units), between two rays out at 4 units, and past 4.85 units.
+- **Q8, the Giant Monkey's charge**: ✅ 0.8 s pawing with a lane mark 6 units long and 1.6 wide, then a rush along it in 0.5 s. It hits whoever it runs over for 70-80, with knockback 1.8, then stands winded for 0.8 s.
+- **Q9, how often**: ✅ one move every 3 to 6 s while it chases (`gapAfter`), picked at random from the moves it can make from where it stands. The charge needs whoever it chases 2.5 to 6 units away. The barrage and the star work at any range up to 6.
+- **Q10, the Giant Bull's moves**: ✅ the **stomp** is **two stomps back to back** (Daniel, 8:52am: "giant bull should stomp 2 in a row"), each with its own wind-up ring 3.0 wide for 95-110, used when the player is close. **Picked**: the first winds up for 1.2 s; the second starts its wind-up as soon as the first lands, where the bull still stands, so a player still in the ring after the first is hit by the second unless they move out. Built with a **1.0 s** second wind-up, not the 0.9 s first written here: a hit gives 1 s of bump guard (`BUMP_GUARD_MS`), so at 0.9 s the second stomp could never hurt anyone the first had hit. The **triple charge** is three 5-unit charges, re-aimed before each with a 0.4 s paw between them, at 85-98 each, then 1 s winded, used from 3 to 6 units. It makes one move every 3 to 6 s.
+- **Q11, where, when and credit**: ✅ "only alive, not dead, make it 1min to 1.5min for all 3". The Giant Monkey appears only in The Forest 3 and the Giant Bull only in The Highlands 3, one at a time, on top of the normal monsters. **For all three bosses** (the Giant Snail included):
+  - The first spawn comes 1 to 1.5 minutes after the room opens, and each respawn 1 to 1.5 minutes after a kill. This is the orchestrator's reading of "1min to 1.5min": it replaces 1 to 2 and 3 to 5 minutes.
+  - Credit goes only to players who hit it and are alive on the map when it dies. Players who are dead or have left get nothing; before, a dead player still got EXP.
+  - The banners are "Something big stirs in The Forest 3..." and "The ground shakes in The Highlands 3...".
+  - The new bosses don't count towards the class quest (still the Giant Snail's) or the maps' quests.
+- **Q12, drops**: ✅ "or the killer's weapon". Each kill has a 1 in 10 chance of one piece: the Giant Monkey drops a Gilded helmet, a Gilded plate or the killer's Lv. 20 class weapon, and the Giant Bull a Runed helmet, a Runed plate or the killer's Lv. 30 class weapon. **Picked**: a third each. A beginner killer takes an armour piece, as there are no beginner swords at those levels. Each also drops its map monster's spoil at 20% (a banana; a bull horn). The Giant Snail's drop is unchanged.
+- **Q13, art**: ✅ "do iterations on gemini art". Gemini (agy) draws both bosses in the Garden classic style, standing and defeated, 2.2 units wide, each with a gold-rimmed minimap dot. Redraw them until they look right in screenshots, and say in the PR how many rounds it took and what changed.
+- **Older phones**: the room hides both new kinds and their events from any phone that doesn't send `bosses: true` in its hello (`SAID_BOSSES`, `unseenBy`, the room's `canDraw`), and they never hurt it (`unseen`). This uses a hello flag rather than a version entry beside `MONSTERS` because this release's version number isn't known until it merges.
+
+### How it is built
+
+- **Moves** (`shared/plains.ts`): a monster can have several moves (`MonsterSpec.moves`), picked at random among those it can make from where it stands (`pickMove`: `minRange` to `triggerRange`, one draw of `hashShare` per pick). New move kinds `barrage` (`shots`: the coconuts thrown so far on the `Move`, each aimed as it is thrown) and `star` (`rays`; the rings come from `starMarks`, so only the move is sent). A charge can chain (`chain`: the Giant Bull's three, `Move.step` and `windupOf`). The Giant Snail's stomp became a `StompSpec` on its monster, with `again` for the Giant Bull's second stomp (`Monster.stompAgain`, sent as `stompAgain`). After a boss with both a stomp and moves makes either, it waits the same 3 to 6 s before the other.
+- **Steady** (`MonsterSpec.steady`): no hit stuns or pushes it, and the killing hit doesn't slide it; the phone doesn't predict a push on it either (`holdsGround`).
+- **Credit**: `strike` gives a boss's EXP and kill only to damagers alive on the map, like any monster's; the Giant Snail's old rule (the dead in the map too) is gone.
+- **Drops** (`bossDropFor`, `bossDrops`): one roll of the kill, from the top dealer; a weapon pick gives each sharer their own class's (`classWeaponAt`), and someone with no class one of the armour pieces. Convex accepts every class's weapon on those maps (`mapGearDrops`).
+- **The phone**: `MoveFx.tsx` draws every ring and coconut of a barrage or a star and scales the coconut's start to the Giant Monkey's hand (`handScale`); `poseClock` plays a barrage as one wind-up then a throw pose for each coconut, and a star as one big throw. The stomp ring and its fill read the boss's own radius and wind-up (`stompOf`, `stompWindupOf`).
+- **The claim ceiling**: a map's best EXP a kill (`maxExpPerKill`) is now its boss's, as The Plains 3's already was: 580 on The Forest 3 and 960 on The Highlands 3.
+- **Art**: Gemini (agy, Gemini 4 Hydrogen) drew `giant-monkey.png` and `giant-bull.png` (512x512) in one round each, both right first time. Before it could draw the defeated poses, agy signed out, so `giant-monkey-dying.png` and `giant-bull-dying.png` are stand-ins: the standing picture tipped over with three dizzy stars. Redraw them through agy once it is signed in again. Both bosses are drawn 2.2 units wide.
+- **Tests**: `shared/plainsBosses.test.ts` (stats, spawns and banners, steady, the barrage's aim and timing, the star's 16 rings and one hit, the move pick by range, the triple charge, the double stomp, drops, the hello flag); `shared/plainsGiantSnail.test.ts` (the new numbers and timers, credit only for the living).
 
 ## Upgrades, PR 1 as built: the tree's second row, Triple Claw and Fireball (8 Dec 2026, `feat/plains-skill-tree`)
 
