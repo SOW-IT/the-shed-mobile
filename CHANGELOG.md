@@ -8,6 +8,12 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.55] - 2026-12-09
+
+### Added
+- **The Plains: upgrades play what they do.** In the Skills window, tapping any upgrade, locked, ready to choose or taken, shows a small looping preview beside its words, the same kind as the Class tab's Moves card: a stand-in hitting practice snails, drawn with the field's own effects. A Fireball flies and bursts on two snails, a Warp's wormhole drags a snail in, a Pinning Shot pins one, a Stunning Charge stuns one, a Smoke Bomb turns one away, and so on for all 24.
+- **The Class tab shows each class's six upgrades.** Under the basic attack and the three skills, the Moves card lists the six upgrades they open at rank 10, each with its preview, tagline and rank-1 numbers, and plays them in turn with the rest.
+
 ## [2.17.54] - 2026-12-09
 
 ### Added
