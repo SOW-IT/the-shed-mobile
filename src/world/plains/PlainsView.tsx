@@ -8,7 +8,7 @@ import { Sideways, useSideways } from "@/components/games/Sideways";
 import { GoldCoin } from "@/components/games/GoldCoin";
 import { coinCount } from "@shared/coins";
 import { allMaxed, learnedOf, pointsLeft } from "@shared/plainsSkills";
-import { atSignpost, expToNext, facesCamera, galeLength, gaitLift, gaitTilt, HAWK_HIGH, hawkHeight, isBossKind, isPlainsMap, KNOCK_MS, MAP_ART, MAX_LEVEL, maxHp, MONSTERS, PLAINS, PORTAL_STAND_MS, portalAt, questMark, questProgressText, QUESTS, recommendedLabel, RUINS, settledProgress, shutGateAt, SPAWN_MS, STOMP_RADIUS, stompOf, stompWindupOf, moveLasts, moveSpecOf, swingMs, tooLowFor, treesOf, type PlainsMap, type QuestId, type QuestMark, type QuestState, type Signpost } from "@shared/plains";
+import { atSignpost, expToNext, facesCamera, galeLength, gaitLift, gaitTilt, HAWK_HIGH, hawkHeight, isBossKind, isPlainsMap, KNOCK_MS, MAP_ART, MAX_LEVEL, maxHp, MONSTERS, PLAINS, PORTAL_STAND_MS, portalAt, questMark, questProgressText, QUESTS, recommendedLabel, settledProgress, shutGateAt, SPAWN_MS, STOMP_RADIUS, stompOf, stompWindupOf, moveLasts, moveSpecOf, swingMs, tooLowFor, treesOf, type PlainsMap, type QuestId, type QuestMark, type QuestState, type Signpost } from "@shared/plains";
 import { castCooldownOf, castLevelOf, castName, chargeGrowth, isChargeSkill, isJobSkillId, jobOf, jobRadius, jobSkillsWaiting, jobSkillLevel, jobSlotsOf, classLearnedOf, type CastSkill } from "@shared/plainsJobs";
 import { slotsFor } from "@shared/plainsHud";
 import type { SeenFighter, SeenMonster } from "@shared/plainsRoom";
@@ -1437,7 +1437,7 @@ const ShutGateView = memo(function ShutGateView({ cam, gate, label }: { cam: Pla
         <Ionicons name="lock-closed" size={lock} color={garden.ink} />
       </View>
       {label ? (
-        <Reanimated.View style={[styles.portalLabel, styles.atOrigin, label]} testID="plains-portal-ruins">
+        <Reanimated.View style={[styles.portalLabel, styles.atOrigin, label]} testID="plains-portal-shut">
           <Text style={styles.portalText} numberOfLines={1}>
             {gate.title}
           </Text>
@@ -1553,7 +1553,8 @@ const FieldShutNote = ({ frames, size, bottomClear, map, buttons }: { frames: Fr
     },
     sameEntries
   );
-  return spot.left !== null && spot.top !== null ? <ShutNote left={spot.left} top={spot.top} /> : null;
+  const closed = PLAINS[map].shut?.closed;
+  return closed !== undefined && spot.left !== null && spot.top !== null ? <ShutNote left={spot.left} top={spot.top} text={closed} /> : null;
 };
 
 const NO_LABEL: { left: number | null; top: number | null } = { left: null, top: null };
@@ -1775,9 +1776,9 @@ const TooLow = ({ left, top }: { left: number; top: number }) => (
   </Text>
 );
 
-const ShutNote = ({ left, top }: { left: number; top: number }) => (
+const ShutNote = ({ left, top, text }: { left: number; top: number; text: string }) => (
   <Text style={[styles.tooLow, styles.shutNote, { left, top }]} testID="plains-shut-note">
-    {RUINS.closed}
+    {text}
   </Text>
 );
 
@@ -2402,7 +2403,7 @@ const styles = StyleSheet.create({
   portalLabel: { position: "absolute", width: LABEL_WIDTH, alignItems: "center" },
   atOrigin: { left: 0, top: 0 },
   portalLevel: { marginTop: 2, color: colours.exp },
-  shutNote: { backgroundColor: colours.ruinsSpot },
+  shutNote: { backgroundColor: colours.mountainsSpot },
   dotShut: { opacity: 0.45 },
   tooLow: { position: "absolute", width: TOO_LOW_WIDTH, paddingHorizontal: 10, paddingVertical: 3, borderRadius: 999, overflow: "hidden", backgroundColor: colours.tooLow, color: hud.card, fontSize: 11, fontWeight: "800", textAlign: "center" },
   signPost: { position: "absolute", backgroundColor: colours.signPost, borderWidth: 1.2, borderColor: garden.ink, borderRadius: 2 },

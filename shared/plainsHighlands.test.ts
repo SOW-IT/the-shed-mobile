@@ -36,7 +36,6 @@ import {
   reachPastTrees,
   recommendedLabel,
   removeFighter,
-  RUINS,
   shutGateAt,
   spoilPrice,
   STEP_MS,
@@ -105,7 +104,7 @@ describe("The Highlands 1 to 3 (round 11's PR 4)", () => {
   test("The Forest 3's far gate leads to The Highlands 1, then on to 2 and 3 and back, Lv. 18-21, 21-24 and 24-27", () => {
     expect(PLAINS.forest3.portals.map((p) => p.to)).toEqual(["forest2", "highlands1"]);
     expect(PLAINS.highlands1.portals.map((p) => p.to)).toEqual(["forest3", "highlands2"]);
-    expect(PLAINS.highlands2.portals.map((p) => p.to)).toEqual(["highlands1", "highlands3"]);
+    expect(PLAINS.highlands2.portals.map((p) => p.to)).toEqual(["highlands1", "highlands3", "ruins1"]);
     expect(PLAINS.highlands3.portals.map((p) => p.to)).toEqual(["highlands2"]);
     expect(HIGHLANDS.map(recommendedLabel)).toEqual(["Lv. 18-21", "Lv. 21-24", "Lv. 24-27"]);
     expect(HIGHLANDS.map(levelToEnter)).toEqual([18, 21, 24]);
@@ -700,7 +699,7 @@ describe("the Highlands and the fence along the top", () => {
     expect(m.z).toBeGreaterThanOrEqual(FIELD_TOP);
   });
 
-  test("every Highlands gate, the shut Ruins gate, the signpost and the start stand in front of the fence", () => {
+  test("every Highlands gate, the signpost and the start stand in front of the fence", () => {
     for (const map of HIGHLANDS) {
       const spec = PLAINS[map];
       for (const spot of [...spec.portals, spec.start, ...(spec.signpost ? [spec.signpost] : []), ...(spec.shut ? [spec.shut] : [])]) expect(spot.z, map).toBeGreaterThanOrEqual(-7.4);
@@ -708,27 +707,24 @@ describe("the Highlands and the fence along the top", () => {
   });
 });
 
-describe("the Ruins: a gate that takes no one", () => {
-  test("The Highlands 2's shut gate sits at the branch gate spot, and nothing counts down on it", () => {
-    expect(PLAINS.highlands2.shut).toMatchObject({ x: 3.0, z: 7.9, title: "The Ruins", note: "Coming soon" });
-    expect(RUINS.recommended).toEqual([23, 32]);
-    expect(portalAt("highlands2", { x: 3.0, z: 7.9 })).toBeNull();
-    expect(shutGateAt("highlands2", { x: 3.1, z: 7.8 })?.title).toBe("The Ruins");
-    expect(shutGateAt("highlands2", { x: 0, z: 0 })).toBeNull();
-    expect(shutGateAt("highlands1", { x: 3.0, z: 7.9 })).toBeNull();
+describe("The Highlands 2's branch gate", () => {
+  test("it leads to The Ruins 1 at any level, from where the shut Ruins gate stood, and nothing is shut there any more", () => {
+    expect(PLAINS.highlands2.shut).toBeUndefined();
+    expect(portalAt("highlands2", { x: 3.0, z: 7.9 })).toMatchObject({ to: "ruins1", title: "The Ruins 1" });
+    expect(shutGateAt("highlands2", { x: 3.0, z: 7.9 })).toBeNull();
     const field = fieldWith("highlands2", [{ id: "me", at: { x: 3.0, z: 7.9 } }], null);
+    field.fighters.me.level = 1;
     const events = stepTo(field, START + 5000);
-    expect(ofKind(events, "portal")).toHaveLength(0);
-    expect(field.fighters.me.portalSince).toBeNull();
+    expect(ofKind(events, "portal")[0]).toMatchObject({ fighter: "me", to: "ruins1" });
     expect(PORTAL_STAND_MS).toBeLessThan(5000);
     for (const tree of PLAINS.highlands2.trees) expect(distance(tree, { x: 3.0, z: 7.9 })).toBeGreaterThanOrEqual(2.2);
   });
 
-  test("it is not a map, a place or a room", () => {
+  test("\"ruins\" alone is still not a map, a place or a room", () => {
     expect(isPlainsMap("ruins")).toBe(false);
     expect(isPlace("ruins")).toBe(false);
     expect(parseRoomPath("/rooms/ruins/1")).toBeNull();
-    expect(parseRoomPath("/rooms/highlands2/1")).toEqual({ map: "highlands2", copy: 1 });
+    expect(parseRoomPath("/rooms/ruins1/1")).toEqual({ map: "ruins1", copy: 1 });
   });
 });
 

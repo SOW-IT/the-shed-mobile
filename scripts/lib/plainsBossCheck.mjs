@@ -1,4 +1,4 @@
-// Meets one of The Plains' bosses for a verify check (plains-giant-monkey, plains-giant-bull): a seeded Lv. 30
+// Meets one of The Plains' bosses for a verify check (plains-giant-monkey, plains-giant-bull, plains-golem-king): a seeded
 // Warrior teleports to the boss's map, waits for it to come with its banner (1 to 1.5 minutes after the room opens,
 // shared/plains.ts BOSS_FIRST_MAX_MS), walks up to it, holds the attack so it chases, and photographs each of its moves
 // the first time each is on screen. docs/plains/DESIGN.md, "PR 6 as built", has the rules; shared/plainsBosses.test.ts
@@ -35,7 +35,7 @@ const ROOMY = { width: 900, height: 700 };
  * banners; and `window.bossShows[move]()`, whether that move is on screen now: the room's move on the boss, and the
  * marks the phone drew for it.
  */
-const traceFrames = (kind) => {
+const traceFrames = ({ kind, starMarks }) => {
   window.seen = { me: null, boss: null, banners: [], now: 0 };
   const marks = () => document.querySelectorAll('[data-testid="plains-move-mark"]').length;
   const telegraph = () => document.querySelector('[data-testid="plains-stomp-telegraph"]') !== null;
@@ -43,8 +43,8 @@ const traceFrames = (kind) => {
   window.bossShows = {
     // Two or more coconuts of a barrage in the air at once, each with its ring.
     barrage: () => making("barrage") && (window.seen.boss.move.shots?.length ?? 0) >= 2 && marks() >= 2,
-    // A star's rings, all at once (16, fewer only where one would be off the map).
-    star: () => making("star") && marks() >= 12,
+    // A star's rings, all at once (the Giant Monkey's 16, the Golem King's 12; fewer only where one would be off the map).
+    star: () => making("star") && marks() >= starMarks,
     charge: () => making("charge") && marks() >= 1,
     // A chain's later charge: aimed again after the first.
     "second-charge": () => making("charge") && (window.seen.boss.move.step ?? 0) >= 1 && marks() >= 1,
@@ -173,7 +173,7 @@ const walkUpTo = async (page, minusZ) => {
 };
 
 /** Runs the check. `moves`: the names of the moves to photograph, from `window.bossShows`. */
-export const meetBoss = async ({ base, who, name, map, title, kind, label, banner, moves, out }) => {
+export const meetBoss = async ({ base, who, name, map, title, kind, label, banner, moves, out, starMarks = 12 }) => {
   mkdirSync(out, { recursive: true });
   const browser = await chromium.launch();
   const failures = [];
@@ -185,7 +185,7 @@ export const meetBoss = async ({ base, who, name, map, title, kind, label, banne
   };
   try {
     const context = await browser.newContext({ ...PINNED, viewport: ROOMY, deviceScaleFactor: 2 });
-    await context.addInitScript(traceFrames, kind);
+    await context.addInitScript(traceFrames, { kind, starMarks });
     const page = await context.newPage();
     page.setDefaultTimeout(TIMEOUT_MS);
     const email = person(who).email;
