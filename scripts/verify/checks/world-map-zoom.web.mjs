@@ -16,8 +16,8 @@ const TIMEOUT_MS = 60_000;
 const BOARD_HEIGHT = 278;
 const LEAST_LABEL_PX = 10;
 // Below this scale the map leaves out its region names (REGION_TITLES_FROM in src/world/plains/worldMapView.ts). The
-// whole map fits a 667x375 window below it since The Mountains made the map 1,110 wide (#877), so zoomed all the way
-// out only the places' names are left to measure.
+// whole map fits a 667x375 window below it since The Mountains and The Desert made the map 1,410 wide (#877, #878), so zoomed
+// all the way out only the places' names are left to measure.
 const REGION_TITLES_FROM = 0.6;
 const QUIET_FRAMES = 6;
 

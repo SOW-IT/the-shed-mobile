@@ -2,7 +2,7 @@ import type { PlainsMap } from "../../../shared/plains";
 
 export type MapPlace = "garden" | PlainsMap;
 type At = { x: number; y: number };
-type Region = { title: string; from: number; to: number; top?: number; titleX?: number; ground: "forest" | "beach" | "highlands" | "ruins" | "mountains" | null };
+type Region = { title: string; from: number; to: number; top?: number; titleX?: number; ground: "forest" | "beach" | "highlands" | "ruins" | "mountains" | "desert" | null };
 type LockedSpot = At & { id: string; title: string; note: string; closed: string; from: MapPlace };
 
 const TOP_ROW = 62;
@@ -26,9 +26,12 @@ export const SPOTS: Record<MapPlace, At> = {
   ruins1: { x: 602, y: BRANCH_ROW },
   ruins2: { x: 732, y: BRANCH_ROW },
   ruins3: { x: 862, y: BRANCH_ROW },
-  mountains1: { x: 902, y: MIDDLE_ROW },
-  mountains2: { x: 972, y: TOP_ROW },
-  mountains3: { x: 1042, y: MIDDLE_ROW },
+  mountains1: { x: 972, y: BRANCH_ROW },
+  mountains2: { x: 1042, y: MIDDLE_ROW },
+  mountains3: { x: 1112, y: BRANCH_ROW },
+  desert1: { x: 802, y: TOP_ROW },
+  desert2: { x: 872, y: MIDDLE_ROW },
+  desert3: { x: 942, y: TOP_ROW },
 };
 export const ROADS: readonly (readonly [MapPlace, MapPlace])[] = [
   ["garden", "plains1"],
@@ -48,6 +51,9 @@ export const ROADS: readonly (readonly [MapPlace, MapPlace])[] = [
   ["ruins3", "mountains1"],
   ["mountains1", "mountains2"],
   ["mountains2", "mountains3"],
+  ["highlands3", "desert1"],
+  ["desert1", "desert2"],
+  ["desert2", "desert3"],
 ];
 export const LOCKED_SPOTS: readonly LockedSpot[] = [];
 export const REGIONS: readonly Region[] = [
@@ -55,8 +61,9 @@ export const REGIONS: readonly Region[] = [
   { title: "The Forest", from: 287, to: 497, ground: "forest" },
   { title: "The Highlands", from: 497, to: 740, ground: "highlands" },
   { title: "The Beach", from: 200, to: 520, top: 188, titleX: 232, ground: "beach" },
-  { title: "The Mountains", from: 740, to: 1110, ground: "mountains" },
-  { title: "The Ruins", from: 540, to: 910, top: 160, titleX: 797, ground: "ruins" },
+  { title: "The Desert", from: 740, to: 1230, ground: "desert" },
+  { title: "The Ruins", from: 540, to: 910, top: 160, titleX: 740, ground: "ruins" },
+  { title: "The Mountains", from: 940, to: 1230, top: 120, titleX: 1160, ground: "mountains" },
 ];
 export const WIDTH = Math.max(...REGIONS.filter((region) => region.top === undefined).map((region) => region.to));
 export const REGION_TITLE_DROP = 8;

@@ -47,7 +47,7 @@ import type { Combat } from "./plainsCombat";
 import { PARTY_MAX, PARTY_MIN_APP_VERSION, partyExp, partyMates, type PartyView } from "./plainsParty";
 import { WALK_SPEED } from "./world";
 
-export const PLAINS_MAPS = ["plains1", "plains2", "plains3", "forest1", "forest2", "forest3", "beach1", "beach2", "highlands1", "highlands2", "highlands3", "ruins1", "ruins2", "ruins3", "mountains1", "mountains2", "mountains3"] as const;
+export const PLAINS_MAPS = ["plains1", "plains2", "plains3", "forest1", "forest2", "forest3", "beach1", "beach2", "highlands1", "highlands2", "highlands3", "ruins1", "ruins2", "ruins3", "mountains1", "mountains2", "mountains3", "desert1", "desert2", "desert3"] as const;
 export type PlainsMap = (typeof PLAINS_MAPS)[number];
 export const isPlainsMap = (place: unknown): place is PlainsMap => (PLAINS_MAPS as readonly unknown[]).includes(place);
 
@@ -159,13 +159,14 @@ const CAST_ASKS = 4;
 const MAX_MONSTERS = 20;
 export const monsterCount = (people: number) => Math.min(MAX_MONSTERS, 6 + 2 * Math.max(1, people));
 
-export type MonsterKind = "green-snail" | "blue-snail" | "red-snail" | "stump" | "mushroom" | "slime" | "giant-snail" | "horned-mushroom" | "blue-slime" | "monkey" | "snake" | "crab" | "pig" | "ribboned-pig" | "lobster" | "deer" | "boar" | "hawk" | "bull" | "giant-monkey" | "giant-bull" | "bat" | "skeleton" | "mummy" | "stone-golem" | "golem-king" | "mountain-goat" | "wolf" | "eagle" | "yeti" | "great-yeti";
+export type MonsterKind = "green-snail" | "blue-snail" | "red-snail" | "stump" | "mushroom" | "slime" | "giant-snail" | "horned-mushroom" | "blue-slime" | "monkey" | "snake" | "crab" | "pig" | "ribboned-pig" | "lobster" | "deer" | "boar" | "hawk" | "bull" | "giant-monkey" | "giant-bull" | "bat" | "skeleton" | "mummy" | "stone-golem" | "golem-king" | "mountain-goat" | "wolf" | "eagle" | "yeti" | "great-yeti" | "scorpion" | "sand-worm" | "vulture" | "sand-wyrm";
 export const GIANT_SNAIL_KIND: MonsterKind = "giant-snail";
 export const GIANT_MONKEY_KIND: MonsterKind = "giant-monkey";
 export const GIANT_BULL_KIND: MonsterKind = "giant-bull";
 export const GOLEM_KING_KIND: MonsterKind = "golem-king";
 export const GREAT_YETI_KIND: MonsterKind = "great-yeti";
-const BOSS_KINDS: ReadonlySet<MonsterKind> = new Set([GIANT_SNAIL_KIND, GIANT_MONKEY_KIND, GIANT_BULL_KIND, GOLEM_KING_KIND, GREAT_YETI_KIND]);
+export const SAND_WYRM_KIND: MonsterKind = "sand-wyrm";
+const BOSS_KINDS: ReadonlySet<MonsterKind> = new Set([GIANT_SNAIL_KIND, GIANT_MONKEY_KIND, GIANT_BULL_KIND, GOLEM_KING_KIND, GREAT_YETI_KIND, SAND_WYRM_KIND]);
 export const isBossKind = (kind: MonsterKind) => BOSS_KINDS.has(kind);
 /**
  * The bosses a phone knows only when it says so in its hello (`bosses`), not by its version: the number this release
@@ -185,12 +186,14 @@ export const GIANT_MONKEY_BANNER = "Something big stirs in The Forest 3...";
 export const GIANT_BULL_BANNER = "The ground shakes in The Highlands 3...";
 export const GOLEM_KING_BANNER = "Stone grinds on stone in The Ruins 3...";
 export const GREAT_YETI_BANNER = "A roar shakes the snow in The Mountains 3...";
+export const SAND_WYRM_BANNER = "The sand shifts in The Desert 3...";
 const BOSS_DROP_CHANCE = 1 / 10;
 export const GIANT_SNAIL_DROPS = ["steel-helmet", "steel-plate"] as const satisfies readonly GearId[];
 const GIANT_MONKEY_DROPS = ["gilded-helmet", "gilded-plate"] as const satisfies readonly GearId[];
 const GIANT_BULL_DROPS = ["runed-helmet", "runed-plate"] as const satisfies readonly GearId[];
 const GOLEM_KING_DROPS = ["runed-helmet", "runed-plate"] as const satisfies readonly GearId[];
 const GREAT_YETI_DROPS = ["obsidian-helmet", "obsidian-plate"] as const satisfies readonly GearId[];
+const SAND_WYRM_DROPS = ["sunforged-helmet", "sunforged-plate"] as const satisfies readonly GearId[];
 export const STOMP_GAP_MS = { min: 2000, max: 5000 } as const;
 export const STOMP_WINDUP_MS = 1200;
 export const STOMP_RADIUS = 2.4;
@@ -201,7 +204,7 @@ export const STOMP_RADIUS = 2.4;
  */
 type StompSpec = { windupMs: number; radius: number; triggerRange: number; damage: { min: number; max: number }; knockback: number; gapMs: { min: number; max: number }; again?: { windupMs: number } };
 export const classQuestExp = () => Math.round(questBar(10) / 2);
-export type SpoilId = "green-snail-shell" | "blue-snail-shell" | "red-snail-shell" | "tree-branch" | "mushroom-cap" | "slime-gel" | "mushroom-horn" | "blue-slime-gel" | "banana" | "snake-skin" | "crab-claw" | "truffle" | "pink-ribbon" | "lobster-tail" | "antler" | "boar-tusk" | "hawk-feather" | "bull-horn" | "bat-wing" | "old-bone" | "linen-wrap" | "golem-core" | "goat-horn" | "wolf-pelt" | "eagle-talon" | "yeti-fur";
+export type SpoilId = "green-snail-shell" | "blue-snail-shell" | "red-snail-shell" | "tree-branch" | "mushroom-cap" | "slime-gel" | "mushroom-horn" | "blue-slime-gel" | "banana" | "snake-skin" | "crab-claw" | "truffle" | "pink-ribbon" | "lobster-tail" | "antler" | "boar-tusk" | "hawk-feather" | "bull-horn" | "bat-wing" | "old-bone" | "linen-wrap" | "golem-core" | "goat-horn" | "wolf-pelt" | "eagle-talon" | "yeti-fur" | "scorpion-stinger" | "worm-tooth" | "vulture-talon";
 type Gait = "glide" | "hop" | "bounce" | "leap" | "slither" | "scuttle" | "trot" | "wiggle" | "bound";
 
 /**
@@ -210,7 +213,7 @@ type Gait = "glide" | "hop" | "bounce" | "leap" | "slither" | "scuttle" | "trot"
  * the monster `reach` units at you along a lane `radius` wide; a throw lands a projectile in a ring `radius` wide
  * where you stood. Walk or Dash out of the mark to dodge it.
  */
-export type MoveKind = "lunge" | "throw" | "charge" | "dive" | "barrage" | "star" | "avalanche" | "breath";
+export type MoveKind = "lunge" | "throw" | "charge" | "dive" | "barrage" | "star" | "avalanche" | "breath" | "burrow";
 type Gap = { readonly min: number; readonly max: number };
 /**
  * `minRange`: the move is only made on someone at least this far off (the Giant Monkey's charge). `shots`: a barrage,
@@ -243,7 +246,8 @@ export type MoveSpec = {
   chillMs?: number;
 };
 export const markShape = (kind: MoveKind) => (kind === "lunge" || kind === "charge" ? "lane" : kind === "breath" ? "cone" : kind === "avalanche" ? "lanes" : "ring");
-const runsAlong = (kind: MoveKind) => kind === "lunge" || kind === "charge" || kind === "dive";
+/** Moves that carry the monster from its spot to `to` in flight; the breath and the avalanche leave it standing. */
+const runsAlong = (kind: MoveKind) => kind === "lunge" || kind === "charge" || kind === "dive" || kind === "burrow";
 
 /**
  * An avalanche's lanes (the Great Yeti, Daniel 9 Dec: "boulders roll down the field in lanes you dodge, with a warning
@@ -301,7 +305,10 @@ type MonsterSpec = {
   /** No hit stuns or pushes it (the Giant Monkey and the Giant Bull, Daniel 9 Dec, Q6): it keeps coming. */
   steady?: boolean;
   pack?: number;
+  /** Its touch poisons (the scorpion): `ticks` more hits of `damage`, `everyMs` apart, which armour doesn't stop. */
+  poison?: PoisonSpec;
 };
+type PoisonSpec = { damage: { min: number; max: number }; ticks: number; everyMs: number };
 
 export const MOVE_WINDUP_MS = 600;
 
@@ -322,6 +329,8 @@ const GIANT_BULL_EXP = 960;
 /** The stone golem's EXP per HP, as the Giant Bull pays the bull's. */
 const GOLEM_KING_EXP = 2110;
 const GREAT_YETI_EXP = 4600;
+/** The vulture's EXP per HP. */
+const SAND_WYRM_EXP = 18900;
 const BOSS_MOVE_GAP_MS = { min: 3000, max: 6000 } as const;
 export const monsterExp = (level: number) =>
   Math.max(1, Math.round(level < 10 ? MONSTER_EXP_AT_1 * (MONSTER_EXP_AT_10 / MONSTER_EXP_AT_1) ** ((level - 1) / 9) : MONSTER_EXP_AT_10 * MONSTER_EXP_LATE_GROWTH ** (level - 10)));
@@ -745,6 +754,71 @@ export const MONSTERS: Record<MonsterKind, MonsterSpec> = {
       { kind: "avalanche", windupMs: 1500, flightMs: 1600, gapMs: BOSS_MOVE_GAP_MS, triggerRange: 9, minRange: 3.2, reach: 9, radius: 0.8, lanes: { count: 3, every: 3.4 }, damage: { min: 132, max: 150 }, knockback: 1.4 },
     ],
   },
+  // The Desert (Daniel, 9 Dec): "scorpions (poison sting: a hit leaves a short damage-over-time)". Its touch poisons:
+  // four more small hits a second apart, which armour doesn't stop; another sting starts the four again.
+  scorpion: {
+    name: "Scorpion",
+    plural: "scorpions",
+    level: 47,
+    hp: 4100,
+    touch: { min: 99, max: 112 },
+    exp: monsterExp(47),
+    wanderSpeed: WALK_SPEED * 0.4,
+    chaseSpeed: WALK_SPEED * 0.7,
+    spoil: { id: "scorpion-stinger", chance: 0.025 },
+    gait: "scuttle",
+    poison: { damage: { min: 14, max: 17 }, ticks: 4, everyMs: 1000 },
+  },
+  // "Sand worms (burrow and burst up under a player after a warning mark on the ground)": it sinks into the sand while
+  // a red ring shows where you stand, runs under the sand to it, and bursts up there. It can't burrow at someone
+  // already beside it.
+  "sand-worm": {
+    name: "Sand worm",
+    plural: "sand worms",
+    level: 52,
+    hp: 4800,
+    touch: { min: 109, max: 123 },
+    exp: monsterExp(52),
+    wanderSpeed: WALK_SPEED * 0.3,
+    chaseSpeed: WALK_SPEED * 0.5,
+    spoil: { id: "worm-tooth", chance: 0.025 },
+    gait: "wiggle",
+    move: { kind: "burrow", windupMs: 1000, flightMs: 500, gapMs: { min: 3500, max: 5500 }, triggerRange: 7, minRange: 2.5, reach: 7, radius: 1.3, damage: { min: 126, max: 142 }, knockback: 1.4 },
+  },
+  // "Vultures (circle overhead, then dive like the hawk/eagle)": the hawk's dive, hitting harder and from further off.
+  vulture: {
+    name: "Vulture",
+    plural: "vultures",
+    level: 57,
+    hp: 7600,
+    touch: { min: 119, max: 134 },
+    exp: monsterExp(57),
+    wanderSpeed: WALK_SPEED * 0.3,
+    chaseSpeed: WALK_SPEED * 0.9,
+    spoil: { id: "vulture-talon", chance: 0.025 },
+    gait: "hop",
+    move: { kind: "dive", windupMs: MOVE_WINDUP_MS, flightMs: 350, gapMs: { min: 2600, max: 4000 }, triggerRange: 6.5, reach: 6.5, radius: 1.1, damage: { min: 137, max: 154 }, knockback: 1.0, lowMs: 2200 },
+  },
+  // The Desert 3's boss: a thrash round itself up close, and from further off it burrows and bursts up under you, or
+  // sends sand spouting up all round it. No hit stuns or pushes it.
+  "sand-wyrm": {
+    name: "Sand Wyrm",
+    plural: "sand wyrms",
+    level: 63,
+    hp: 65000,
+    touch: { min: 137, max: 154 },
+    exp: SAND_WYRM_EXP,
+    wanderSpeed: WALK_SPEED * 0.3,
+    chaseSpeed: WALK_SPEED * 0.45,
+    spoil: { id: "worm-tooth", chance: 0.2 },
+    gait: "wiggle",
+    steady: true,
+    stomp: { windupMs: 1300, radius: 3.2, triggerRange: 3, damage: { min: 200, max: 225 }, knockback: 1.7, gapMs: BOSS_MOVE_GAP_MS },
+    moves: [
+      { kind: "burrow", windupMs: 1100, flightMs: 600, gapMs: BOSS_MOVE_GAP_MS, triggerRange: 9, minRange: 3, reach: 9, radius: 2.0, damage: { min: 175, max: 195 }, knockback: 1.8 },
+      { kind: "star", windupMs: 1000, flightMs: 500, gapMs: BOSS_MOVE_GAP_MS, triggerRange: 7, minRange: 3, reach: 5, radius: 1.0, damage: { min: 160, max: 180 }, knockback: 1.0, rays: { count: 8, at: [2.5, 5] } },
+    ],
+  },
 };
 
 /** Every special move a monster can make: a boss's list, or the one move of a monster that has one. */
@@ -893,13 +967,18 @@ export const SPOILS: Record<SpoilId, { name: string }> = {
   "wolf-pelt": { name: "Wolf pelt" },
   "eagle-talon": { name: "Eagle talon" },
   "yeti-fur": { name: "Yeti fur" },
+  "scorpion-stinger": { name: "Scorpion stinger" },
+  "worm-tooth": { name: "Worm tooth" },
+  "vulture-talon": { name: "Vulture talon" },
 };
 export const SPOIL_NAMES = Object.fromEntries(Object.entries(SPOILS).map(([id, spoil]) => [id, spoil.name])) as Record<SpoilId, string>;
 export const isSpoilId = (id: string): id is SpoilId => Object.hasOwn(SPOILS, id);
-const PLAINS_REGIONS = ["plains", "forest", "beach", "highlands", "ruins", "mountains"] as const;
+const PLAINS_REGIONS = ["plains", "forest", "beach", "highlands", "ruins", "mountains", "desert"] as const;
 type PlainsRegion = (typeof PLAINS_REGIONS)[number];
-const SPOIL_PRICE: Record<PlainsRegion, number> = { plains: 1, forest: 1, beach: 1, highlands: 2, ruins: 2, mountains: 2 };
+const SPOIL_PRICE: Record<PlainsRegion, number> = { plains: 1, forest: 1, beach: 1, highlands: 2, ruins: 2, mountains: 2, desert: 2 };
 const regionOf = (map: PlainsMap): PlainsRegion => PLAINS_REGIONS.find((region) => map.startsWith(region)) ?? "plains";
+/** Whether the phone draws grass tufts, flowers and butterflies on a map: not on The Desert's sand. */
+export const hasMeadow = (map: PlainsMap) => regionOf(map) !== "desert";
 export const spoilPrice = (id: SpoilId) => Math.max(1, ...PLAINS_MAPS.filter((map) => PLAINS[map].monsters.some((kind) => MONSTERS[kind].spoil.id === id)).map((map) => SPOIL_PRICE[regionOf(map)]));
 
 type Spot = { x: number; z: number };
@@ -945,7 +1024,7 @@ export const DEEP_SNOW_PACE = 0.7;
 export const snowPatchAt = (map: PlainsMap, p: Spot) => PLAINS[map].snow?.find((patch) => ((p.x - patch.x) / patch.rx) ** 2 + ((p.z - patch.z) / patch.rz) ** 2 <= 1) ?? null;
 export const snowPace = (map: PlainsMap, p: Spot) => (snowPatchAt(map, p) ? DEEP_SNOW_PACE : 1);
 
-export type TreeKind = "round" | "autumn" | "pine" | "palm";
+export type TreeKind = "round" | "autumn" | "pine" | "palm" | "cactus";
 type FieldTree = Spot & { id: string; kind: TreeKind };
 export const TREE_EDGE_CLEAR = 3;
 const fieldTrees = (map: PlainsMap, kinds: readonly TreeKind[], spots: readonly (readonly [number, number])[]): FieldTree[] => spots.map(([x, z], i) => ({ id: `${map}-${i}`, kind: kinds[i % kinds.length], x, z }));
@@ -1099,7 +1178,10 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     recommended: [24, 27],
     monsters: ["hawk", "hawk", "bull"],
     start: { x: -9.4, z: 6.4 },
-    portals: [{ to: "highlands2", ...NEAR_GATE, title: "The Highlands 2" }],
+    portals: [
+      { to: "highlands2", ...NEAR_GATE, title: "The Highlands 2" },
+      { to: "desert1", ...FAR_GATE, title: "The Desert 1" },
+    ],
     signpost: { ...SIGNPOST_SPOT, quests: "highlands3" },
     trees: fieldTrees("highlands3", ["pine", "round"], [[6.4, -4.4], [2.4, -2.2], [-3, -4], [-5.8, -1.4], [-2.2, 1.2], [-4.4, 5.2], [4.4, 2]]),
     maxKillsPerMinute: 20,
@@ -1187,6 +1269,43 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     snow: snowPatches([[-7.4, -5.0, 2.6, 1.6], [-0.8, -5.4, 2.4, 1.4], [4.6, 5.0, 2.8, 1.7], [9.0, 2.6, 1.6, 1.4]]),
     maxKillsPerMinute: 20,
     boss: { kind: GREAT_YETI_KIND, banner: GREAT_YETI_BANNER, drops: GREAT_YETI_DROPS, dropChance: BOSS_DROP_CHANCE, weaponLevel: 40 },
+  },
+  desert1: {
+    title: "The Desert 1",
+    recommended: [47, 52],
+    monsters: ["scorpion", "scorpion", "sand-worm"],
+    start: { x: -9.4, z: 6.4 },
+    portals: [
+      { to: "highlands3", ...NEAR_GATE, title: "The Highlands 3" },
+      { to: "desert2", ...FAR_GATE, title: "The Desert 2" },
+    ],
+    signpost: { ...SIGNPOST_SPOT, quests: "desert1" },
+    trees: fieldTrees("desert1", ["cactus", "palm", "cactus"], [[-5.6, -3.8], [0.2, -4.5], [6.2, -3], [-4.4, 1.4], [-1, 2.8], [4.6, 1.2], [6.6, 5]]),
+    maxKillsPerMinute: 20,
+  },
+  desert2: {
+    title: "The Desert 2",
+    recommended: [52, 57],
+    monsters: ["sand-worm", "sand-worm", "vulture"],
+    start: { x: -9.4, z: 6.4 },
+    portals: [
+      { to: "desert1", ...NEAR_GATE, title: "The Desert 1" },
+      { to: "desert3", ...FAR_GATE, title: "The Desert 3" },
+    ],
+    signpost: { ...SIGNPOST_SPOT, quests: "desert2" },
+    trees: fieldTrees("desert2", ["cactus"], [[-4, -4.4], [1.8, -3.6], [6.8, -4.5], [-5.8, -0.2], [-2.4, 2.6], [3.4, 1.8], [6, 4.4]]),
+    maxKillsPerMinute: 20,
+  },
+  desert3: {
+    title: "The Desert 3",
+    recommended: [57, 62],
+    monsters: ["vulture", "vulture", "sand-worm"],
+    start: { x: -9.4, z: 6.4 },
+    portals: [{ to: "desert2", ...NEAR_GATE, title: "The Desert 2" }],
+    signpost: { ...SIGNPOST_SPOT, quests: "desert3" },
+    trees: fieldTrees("desert3", ["cactus", "cactus", "palm"], [[-5.2, -4.4], [-0.8, -3.8], [5.4, -2.8], [-4.8, 1], [-2.6, -1], [3.8, 2.8], [-4.4, 5.6]]),
+    maxKillsPerMinute: 20,
+    boss: { kind: SAND_WYRM_KIND, banner: SAND_WYRM_BANNER, drops: SAND_WYRM_DROPS, dropChance: BOSS_DROP_CHANCE, weaponLevel: 50 },
   },
 };
 
@@ -1323,7 +1442,10 @@ export type Fighter = {
   party?: PartyView | null;
   ult: number;
   ultimate: UltimateOn | null;
+  /** A scorpion's poison: the monster that stung, how many hits of it are left and when the next lands. */
+  poison?: Poisoned | null;
 };
+type Poisoned = { monster: number; kind: MonsterKind; left: number; next: number };
 
 type GaleFlight = Spot & { heading: number; launch: number; length: number; flown: number; hit: number[] };
 export type UltimateOn = { skill: UltimateId; at: number; until: number; next?: number; arrow?: GaleFlight };
@@ -1400,7 +1522,7 @@ export type FieldEvent =
   | { kind: "miss"; fighter: string; from?: Spot; to?: Spot }
   | { kind: "shot"; fighter: string; skill: CastSkill; from: Spot; to: Spot; /** When it was loosed on the room's clock, which a catch-up batch's stamp may be past: its hits carry the same. */ at?: number }
   /** `blocked`: how much of the hit a shield took (Guardian Light); `damage` is what got through, 0 when it took it all. */
-  | { kind: "hurt"; fighter: string; damage: number; blocked?: number }
+  | { kind: "hurt"; fighter: string; damage: number; blocked?: number; /** A scorpion's poison, not a hit: phones show it green. */ poison?: true }
   /** `to` and `wait`: where the lethal hit's knockback ends and its hit-stop, so phones play it before the fade (added 5 Dec; older rooms leave them out). */
   | { kind: "kill"; monster: number; monsterKind: MonsterKind; x: number; z: number; exp: Record<string, number>; to?: Spot; wait?: number }
   | { kind: "spoil"; item: SpoilId; to: string; x: number; z: number }
@@ -2960,10 +3082,13 @@ const turnOnMe = (field: Field, f: Fighter, at: Spot, radius: number, until: num
   for (const m of field.monsters) {
     if (spawning(field, m) || Math.hypot(m.x - at.x, m.z - at.z) > radius) continue;
     delete m.lost;
+    const starts = m.chasing !== f.id;
     m.chasing = f.id;
     m.farSince = null;
     m.wanderTo = null;
     m.taunt = { fighter: f.id, until };
+    // A War Cry that turns a wolf calls its pack, as a hit does (CodeRabbit on #877).
+    if (starts) rallyPack(field, m, f.id);
   }
 };
 
@@ -3357,6 +3482,7 @@ const drink = (field: Field, f: Fighter, events: FieldEvent[]) => {
 const die = (field: Field, f: Fighter, events: FieldEvent[]) => {
   f.dead = true;
   f.hp = 0;
+  f.poison = null;
   f.walking = false;
   f.swingAt = null;
   f.lockedOn = null;
@@ -3405,6 +3531,41 @@ const hurtWith = (field: Field, f: Fighter, m: Monster, rolled: number, knockbac
 
 const hurt = (field: Field, f: Fighter, m: Monster, events: FieldEvent[]) => {
   hurtWith(field, f, m, touchRoll(f, m), KNOCKBACK, events);
+  const poison = MONSTERS[m.kind].poison;
+  if (poison && !f.dead) f.poison = { monster: m.id, kind: m.kind, left: poison.ticks, next: field.now + poison.everyMs };
+};
+
+const poisonRoll = (fighter: Pick<Fighter, "id" | "level">, poisoned: Poisoned) => {
+  const spec = MONSTERS[poisoned.kind];
+  const damage = spec.poison?.damage ?? { min: 0, max: 0 };
+  return Math.max(1, Math.round(rollBetween(hashShare(`poison:${fighter.id}:${poisoned.monster}:${poisoned.left}:${poisoned.next}`), damage.min, damage.max) * takenMultiplier(fighter.level, spec.level)));
+};
+
+/**
+ * Each of a poison's hits as it comes: armour doesn't stop it, Iron Wall and a shield do as for any hit, and it
+ * neither knocks you back nor guards you from the next bump. Nothing lands while you dodge, and it ends if you go away.
+ */
+const poisonTick = (field: Field, f: Fighter, events: FieldEvent[]) => {
+  const poisoned = f.poison;
+  if (!poisoned) return;
+  if (f.away) {
+    f.poison = null;
+    return;
+  }
+  if (field.now < poisoned.next) return;
+  const every = MONSTERS[poisoned.kind].poison?.everyMs ?? 1000;
+  if (!isSafe(f, field.now)) {
+    const walled = wallTaken(poisonRoll(f, poisoned), f.wall, field.now, raging(f, field.now));
+    const blocked = shieldTakes(f, walled, field.now);
+    const damage = walled - blocked;
+    f.hp = Math.max(0, f.hp - damage);
+    f.hurtAt = field.now;
+    events.push({ kind: "hurt", fighter: f.id, damage, poison: true, ...(blocked > 0 ? { blocked } : {}) });
+  }
+  poisoned.left -= 1;
+  poisoned.next += every;
+  if (poisoned.left <= 0) f.poison = null;
+  if (f.hp <= 0) die(field, f, events);
 };
 
 /**
@@ -3650,6 +3811,8 @@ const startMove = (field: Field, m: Monster, spec: MoveSpec, target: Spot & { id
 };
 
 export const TAKEOFF_MS = 400;
+/** How long a bird takes to get off the ground and fly out to `orbit` from whoever it circles. */
+export const climbMs = (kind: MonsterKind, orbit: number) => TAKEOFF_MS + (orbit / MONSTERS[kind].chaseSpeed) * 1000;
 export const HAWK_HIGH = 2.2;
 export const ORBIT_RADIUS = 2.4;
 const ORBIT_LEAD = 0.8;
@@ -3689,6 +3852,9 @@ const flies = (field: Field, m: Monster, spec: MoveSpec, target: Fighter | undef
     if (spawning(field, m) || pinned(m, now)) return false;
     m.aloftSince = now;
     if ((m.nextMoveAt ?? 0) <= now) m.nextMoveAt = now + gapAfter(spec.gapMs, m.id, now) - (spec.lowMs ?? 0);
+    // A bird with its own wide orbit (the eagle) climbs back out to it before it dives again, so its dive always
+    // comes from far off, not from where it landed (CodeRabbit on #877).
+    if (spec.orbit !== undefined) m.nextMoveAt = Math.max(m.nextMoveAt ?? 0, now + climbMs(m.kind, spec.orbit));
     m.push = null;
     m.moving = false;
     return true;
@@ -3758,6 +3924,8 @@ const moveMonster = (field: Field, m: Monster, dt: number, events: FieldEvent[])
       m.chasing = found.id;
       m.farSince = null;
       m.wanderTo = null;
+      // Back on the chase, a wolf calls its pack again (CodeRabbit on #877).
+      rallyPack(field, m, found.id);
     }
   }
   const target = m.chasing ? field.fighters[m.chasing] : undefined;
@@ -3886,6 +4054,8 @@ const tick = (field: Field, dt: number, events: FieldEvent[]) => {
     spawnBoss(field, events);
   }
   for (const f of Object.values(field.fighters)) {
+    if (f.dead) continue;
+    poisonTick(field, f, events);
     if (f.dead) continue;
     if (f.away) {
       // A knockback already under way finishes; nothing new starts.
@@ -4090,6 +4260,15 @@ export const QUESTS = {
   "snow-blind": { title: "Snow blind", map: "mountains3", goal: { eagle: 10, yeti: 5 }, coins: 19 },
   "big-foot": { title: "Big foot", map: "mountains3", goal: { eagle: 20, yeti: 10 }, coins: 21, after: "snow-blind" },
   "peak-season": { title: "Peak season", map: "mountains3", goal: { eagle: 32, yeti: 16 }, coins: 22, after: "big-foot" },
+  "sting-operation": { title: "Sting operation", map: "desert1", goal: { scorpion: 10, "sand-worm": 5 }, coins: 20 },
+  "shifting-sands": { title: "Shifting sands", map: "desert1", goal: { scorpion: 20, "sand-worm": 10 }, coins: 21, after: "sting-operation" },
+  "a-sting-in-the-tail": { title: "A sting in the tail", map: "desert1", goal: { scorpion: 32, "sand-worm": 16 }, coins: 23, after: "shifting-sands" },
+  "can-of-worms": { title: "Can of worms", map: "desert2", goal: { "sand-worm": 10, vulture: 5 }, coins: 21 },
+  "circling-overhead": { title: "Circling overhead", map: "desert2", goal: { "sand-worm": 20, vulture: 10 }, coins: 23, after: "can-of-worms" },
+  "dust-to-dust": { title: "Dust to dust", map: "desert2", goal: { "sand-worm": 32, vulture: 16 }, coins: 24, after: "circling-overhead" },
+  "picked-clean": { title: "Picked clean", map: "desert3", goal: { vulture: 10, "sand-worm": 5 }, coins: 23 },
+  "high-noon": { title: "High noon", map: "desert3", goal: { vulture: 20, "sand-worm": 10 }, coins: 24, after: "picked-clean" },
+  "lord-of-the-dunes": { title: "Lord of the dunes", map: "desert3", goal: { vulture: 32, "sand-worm": 16 }, coins: 26, after: "high-noon" },
 } as const satisfies Record<string, QuestSpec>;
 export type QuestId = keyof typeof QUESTS;
 export const QUEST_IDS = Object.keys(QUESTS) as QuestId[];

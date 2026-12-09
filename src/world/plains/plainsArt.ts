@@ -198,6 +198,32 @@ export const MONSTER_ART: Record<MonsterKind, MonsterArt> = {
     aspect: 1,
     width: 2.6,
   },
+  scorpion: {
+    source: require("../../../assets/images/plains/scorpion.png") as ImageSourcePropType,
+    dying: require("../../../assets/images/plains/scorpion-dying.png") as ImageSourcePropType,
+    aspect: 1,
+    width: 1.3,
+  },
+  "sand-worm": {
+    source: require("../../../assets/images/plains/sand-worm.png") as ImageSourcePropType,
+    dying: require("../../../assets/images/plains/sand-worm-dying.png") as ImageSourcePropType,
+    aspect: 1,
+    width: 1.35,
+  },
+  vulture: {
+    source: require("../../../assets/images/plains/vulture.png") as ImageSourcePropType,
+    dying: require("../../../assets/images/plains/vulture-dying.png") as ImageSourcePropType,
+    aspect: 1,
+    width: 1.15,
+    flying: require("../../../assets/images/plains/vulture-flying.png") as ImageSourcePropType,
+    flyingWidth: 1.7,
+  },
+  "sand-wyrm": {
+    source: require("../../../assets/images/plains/sand-wyrm.png") as ImageSourcePropType,
+    dying: require("../../../assets/images/plains/sand-wyrm-dying.png") as ImageSourcePropType,
+    aspect: 1,
+    width: 2.7,
+  },
 };
 
 export const SPOIL_ASPECT = 139 / 160;
@@ -229,6 +255,9 @@ export const SPOIL_ART: Record<SpoilId, ImageSourcePropType> = {
   "wolf-pelt": require("../../../assets/images/plains/wolf-pelt.png") as ImageSourcePropType,
   "eagle-talon": require("../../../assets/images/plains/eagle-talon.png") as ImageSourcePropType,
   "yeti-fur": require("../../../assets/images/plains/yeti-fur.png") as ImageSourcePropType,
+  "scorpion-stinger": require("../../../assets/images/plains/scorpion-stinger.png") as ImageSourcePropType,
+  "worm-tooth": require("../../../assets/images/plains/worm-tooth.png") as ImageSourcePropType,
+  "vulture-talon": require("../../../assets/images/plains/vulture-talon.png") as ImageSourcePropType,
 };
 
 export const FIELD_ART: Record<PlainsMap, ImageSourcePropType> = {
@@ -249,7 +278,12 @@ export const FIELD_ART: Record<PlainsMap, ImageSourcePropType> = {
   mountains1: require("../../../assets/images/plains/field-mountains-1.jpg") as ImageSourcePropType,
   mountains2: require("../../../assets/images/plains/field-mountains-2.jpg") as ImageSourcePropType,
   mountains3: require("../../../assets/images/plains/field-mountains-3.jpg") as ImageSourcePropType,
+  desert1: require("../../../assets/images/plains/field-desert-1.jpg") as ImageSourcePropType,
+  desert2: require("../../../assets/images/plains/field-desert-2.jpg") as ImageSourcePropType,
+  desert3: require("../../../assets/images/plains/field-desert-3.jpg") as ImageSourcePropType,
 };
+
+const CACTUS_ASPECT = 384 / 560;
 
 type TreeArt = { source: ImageSourcePropType; half: number; aspect: number };
 
@@ -258,4 +292,5 @@ export const TREE_ART: Record<TreeKind, TreeArt> = {
   autumn: { source: require("../../../assets/images/plains/tree-autumn.png") as ImageSourcePropType, half: 1.25, aspect: 384 / 537 },
   pine: { source: require("../../../assets/images/plains/tree-pine.png") as ImageSourcePropType, half: 1, aspect: 384 / 993 },
   palm: { source: require("../../../assets/images/plains/tree-palm.png") as ImageSourcePropType, half: 1.3, aspect: 384 / 680 },
+  cactus: { source: require("../../../assets/images/plains/tree-cactus.png") as ImageSourcePropType, half: 0.9, aspect: CACTUS_ASPECT },
 };

@@ -3,10 +3,10 @@ import { BARE, canEquip, classLockOf, classOnlyLabel, compareToWorn, defenceOf, 
 import { isBossKind, MAX_LEVEL, MONSTERS, type MonsterKind } from "./plains";
 
 describe("Wilfred's catalogue", () => {
-  test("armour above Steel goes on to Lv. 50: Mithril at Lv. 15, Gilded at 20, Runed at 30, Obsidian at 40, Dragonscale at 50, each tier tougher (Daniel, 5 Dec; 8 Dec, Q9)", () => {
+  test("armour above Steel goes on to Lv. 60: Mithril at Lv. 15, Gilded at 20, Runed at 30, Obsidian at 40, Dragonscale at 50, Sunforged at 60 (the Sand Wyrm's), each tier tougher (Daniel, 5 Dec; 8 Dec, Q9)", () => {
     for (const slot of ["helmet", "body"] as const) {
       const line: GearSpec[] = gearOfSlot(slot).map((id) => GEAR[id]);
-      expect(line.at(-1)?.level).toBe(50);
+      expect(line.at(-1)?.level).toBe(60);
       for (let i = 1; i < line.length; i++) {
         expect(line[i].level).toBeGreaterThan(line[i - 1].level);
         expect(line[i].price).toBeGreaterThan(line[i - 1].price);
@@ -17,6 +17,7 @@ describe("Wilfred's catalogue", () => {
     expect(defenceOf({ helmet: "runed-helmet", body: "runed-plate" })).toBe(24);
     expect(defenceOf({ helmet: "obsidian-helmet", body: "obsidian-plate" })).toBe(29);
     expect(defenceOf({ helmet: "dragonscale-helmet", body: "dragonscale-plate" })).toBe(34);
+    expect(defenceOf({ helmet: "sunforged-helmet", body: "sunforged-plate" })).toBe(41);
   });
 
   test("a full set cuts 30% to 45% off the touch of a monster at its level, at every tier, bosses aside (Daniel, 8 Dec)", () => {
@@ -72,9 +73,9 @@ describe("Wilfred's catalogue", () => {
       [50, 400],
       [50, 400],
     ]);
-    expect(gearOfSlot("helmet").map((id) => [GEAR[id].level, GEAR[id].price])).toEqual([[1, 10], [3, 15], [6, 25], [9, 35], [15, 50], [20, 70], [30, 100], [40, 140], [50, 200]]);
-    expect(gearOfSlot("body").map((id) => [GEAR[id].level, GEAR[id].price])).toEqual([[1, 15], [3, 20], [6, 30], [9, 45], [15, 65], [20, 90], [30, 130], [40, 180], [50, 260]]);
-    expect(GEAR_IDS).toHaveLength(42);
+    expect(gearOfSlot("helmet").map((id) => [GEAR[id].level, GEAR[id].price])).toEqual([[1, 10], [3, 15], [6, 25], [9, 35], [15, 50], [20, 70], [30, 100], [40, 140], [50, 200], [60, 280]]);
+    expect(gearOfSlot("body").map((id) => [GEAR[id].level, GEAR[id].price])).toEqual([[1, 15], [3, 20], [6, 30], [9, 45], [15, 65], [20, 90], [30, 130], [40, 180], [50, 260], [60, 370]]);
+    expect(GEAR_IDS).toHaveLength(44);
   });
 
   test("each class has a weapon at Lv. 10, 20, 30, 40 and 50, in that order", () => {
@@ -202,7 +203,7 @@ describe("what you can wear", () => {
       "oak-bow": { slot: "sword", name: "Oak bow", level: 10, price: 80, tier: 3, damage: { min: 22, max: 28 }, job: "archer" },
       "mage-hat": { slot: "helmet", name: "Mage hat", level: 10, price: 50, tier: 3, defence: 4, job: "mage" },
     };
-    expect(GEAR_IDS).toHaveLength(42);
+    expect(GEAR_IDS).toHaveLength(44);
     expect(isGearId("oak-bow")).toBe(false);
     expect(canEquip("oak-bow", 10, "archer")).toBe(false);
     expect(canEquip("oak-bow", 10, "archer", catalogue)).toBe(true);

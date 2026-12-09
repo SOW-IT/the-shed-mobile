@@ -4,7 +4,7 @@ export type GearSlot = "sword" | "helmet" | "body";
 export const GEAR_SLOTS: readonly GearSlot[] = ["sword", "helmet", "body"];
 
 type Range = { min: number; max: number };
-export type GearSpec = { slot: GearSlot; name: string; level: number; price: number; tier: 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8; damage?: Range; defence?: number; job?: Job };
+export type GearSpec = { slot: GearSlot; name: string; level: number; price: number; tier: 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9; damage?: Range; defence?: number; job?: Job };
 export type GearCatalogue = Readonly<Record<string, GearSpec>>;
 
 export const GEAR = {
@@ -41,6 +41,7 @@ export const GEAR = {
   "runed-helmet": { slot: "helmet", name: "Runed helmet", level: 30, price: 100, tier: 6, defence: 11 },
   "obsidian-helmet": { slot: "helmet", name: "Obsidian helmet", level: 40, price: 140, tier: 7, defence: 13 },
   "dragonscale-helmet": { slot: "helmet", name: "Dragonscale helmet", level: 50, price: 200, tier: 8, defence: 15 },
+  "sunforged-helmet": { slot: "helmet", name: "Sunforged helmet", level: 60, price: 280, tier: 9, defence: 18 },
   "padded-tunic": { slot: "body", name: "Padded tunic", level: 1, price: 15, tier: 0, defence: 2 },
   "bronze-mail": { slot: "body", name: "Bronze mail", level: 3, price: 20, tier: 1, defence: 3 },
   "iron-mail": { slot: "body", name: "Iron mail", level: 6, price: 30, tier: 2, defence: 5 },
@@ -50,6 +51,7 @@ export const GEAR = {
   "runed-plate": { slot: "body", name: "Runed plate", level: 30, price: 130, tier: 6, defence: 13 },
   "obsidian-plate": { slot: "body", name: "Obsidian plate", level: 40, price: 180, tier: 7, defence: 16 },
   "dragonscale-plate": { slot: "body", name: "Dragonscale plate", level: 50, price: 260, tier: 8, defence: 19 },
+  "sunforged-plate": { slot: "body", name: "Sunforged plate", level: 60, price: 370, tier: 9, defence: 23 },
 } as const satisfies Record<string, GearSpec>;
 
 export type GearId = keyof typeof GEAR;

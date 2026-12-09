@@ -2,7 +2,7 @@ appId: au.org.sow.theshed
 ---
 # The Mountains 3 on a phone (docs/plains/DESIGN.md, "The Great Yeti's avalanche and ice breath, deep snow and
 # snowfall as built"): its deep snow and its snowfall, the thickest of the three maps. The admin is too low to teleport
-# in (Lv. 20), so the check signs in as its own seeded Lv. 43 Warrior (person 103, MOUNTAINS_IOS_PERSON in
+# in (Lv. 20), so the check signs in as its own seeded Lv. 43 Warrior (person 104, MOUNTAINS_IOS_PERSON in
 # scripts/lib/sweepSeedData.mjs, apart from the web check's; the e2e secret is verify.mjs's own), teleports to The
 # Mountains 3, photographs it as it arrives and again after 30 s standing there (the span the snowfall's CPU was
 # measured over), leaves for the Garden, then signs the admin in again, as the next check expects. A fighter's place
@@ -14,7 +14,7 @@ appId: au.org.sow.theshed
 - openLink: "theshedmobile://e2e-auth?signout=1"
 - waitForAnimationToEnd:
     timeout: 8000
-- openLink: "theshedmobile://e2e-auth?email=sweep.person103%40sow.org.au&secret=verify-only-secret"
+- openLink: "theshedmobile://e2e-auth?email=sweep.person104%40sow.org.au&secret=verify-only-secret"
 - waitForAnimationToEnd:
     timeout: 8000
 # A sign-in link signs in in the background: wait as verify.mjs's route flow does, on a screen that asks for it.

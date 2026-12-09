@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { dealtMultiplier, expToNext, levelToEnter, MONSTERS, PLAINS, PLAINS_MAPS, SWING_MS, type MonsterKind, type PlainsMap } from "./plains";
+import { dealtMultiplier, expToNext, levelToEnter, MAX_LEVEL, MONSTERS, PLAINS, PLAINS_MAPS, SWING_MS, type MonsterKind, type PlainsMap } from "./plains";
 import { GEAR, isGearId, swordDamage, type GearId, type GearSpec } from "./plainsGear";
 
 /**
@@ -30,8 +30,8 @@ const bestSword = (level: number): Sword => {
 };
 
 /**
- * Off the main road: the Beach, and since the Ruins opened The Highlands 3, now a dead end beside The Ruins 1 (the
- * main road runs on through the Ruins to the Mountains, Q2).
+ * Off the main road: the Beach, and The Highlands 3 (the main road runs on through the Ruins to the Mountains, Q2, and
+ * from Lv. 47 the hunter goes on to The Desert 1, through The Highlands 3's far gate).
  */
 const BRANCH_MAPS: readonly PlainsMap[] = ["beach1", "beach2", "highlands3"];
 const MAIN_ROAD = PLAINS_MAPS.filter((map) => !BRANCH_MAPS.includes(map));
@@ -63,9 +63,9 @@ const total = (from: number, to: number) => minutes.slice(from - 1, to - 1).redu
 const WEAPON_LEVELS: readonly number[] = [20, 30, 40];
 
 describe("the levelling pace, hunting on the right map", () => {
-  test("the yardstick: a Steel sword at Lv. 9, the Lv. 10 class weapon, then the Lv. 20, 30 and 40 ones; and the right map for each level, the Ruins after The Highlands 2 and the Mountains after The Ruins 3", () => {
+  test("the yardstick: a Steel sword at Lv. 9, the Lv. 10 class weapon, then the Lv. 20, 30 and 40 ones; and the right map for each level, the Ruins after The Highlands 2, the Mountains after The Ruins 3 and the Desert from Lv. 47", () => {
     expect([1, 3, 6, 9, 10, 19, 20, 29, 30, 39, 40, 49].map((level) => bestSword(level).id)).toEqual(["starter-sword", "bronze-sword", "iron-sword", "steel-sword", "apprentice-greatsword", "apprentice-greatsword", "knight-greatsword", "knight-greatsword", "champion-greatsword", "champion-greatsword", "warlord-greatsword", "warlord-greatsword"]);
-    expect([1, 2, 3, 5, 6, 8, 9, 11, 12, 15, 17, 18, 21, 22, 23, 26, 27, 30, 31, 34, 35, 38, 39, 42, 43, 49].map(mapFor)).toEqual(["plains1", "plains1", "plains2", "plains2", "plains3", "plains3", "forest1", "forest1", "forest2", "forest3", "forest3", "highlands1", "highlands2", "highlands2", "ruins1", "ruins1", "ruins2", "ruins2", "ruins3", "ruins3", "mountains1", "mountains1", "mountains2", "mountains2", "mountains3", "mountains3"]);
+    expect([1, 2, 3, 5, 6, 8, 9, 11, 12, 15, 17, 18, 21, 22, 23, 26, 27, 30, 31, 34, 35, 38, 39, 42, 43, 46, 47, 49].map(mapFor)).toEqual(["plains1", "plains1", "plains2", "plains2", "plains3", "plains3", "forest1", "forest1", "forest2", "forest3", "forest3", "highlands1", "highlands2", "highlands2", "ruins1", "ruins1", "ruins2", "ruins2", "ruins3", "ruins3", "mountains1", "mountains1", "mountains2", "mountains2", "mountains3", "mountains3", "desert1", "desert1"]);
   });
 
   test("Lv. 1 takes about 2 minutes, Lv. 10 about 11, Lv. 1 to 10 about 40 minutes and Lv. 10 to 30 about 6 hours (Daniel, Q97: keep Lv. 1 quick; 7 Dec: monsters give 25% more; 9 Dec: Lv. 1 to 30 about 20% faster than before)", () => {
@@ -98,6 +98,14 @@ describe("the levelling pace, hunting on the right map", () => {
     }
     expect(total(30, 35) / 60).toBeGreaterThan(2);
     expect(total(30, 35) / 60).toBeLessThan(3.5);
+  });
+
+  test("The Desert 1, as far as the cap lets anyone hunt there: Lv. 47 to 49 each take 3% to 10% longer than the level before", () => {
+    for (let level = 48; level < MAX_LEVEL; level++) {
+      const step = minutesAt(level, "desert1") / minutesAt(level - 1, "desert1");
+      expect(step, `Lv. ${level}`).toBeGreaterThanOrEqual(1.03);
+      expect(step, `Lv. ${level}`).toBeLessThanOrEqual(1.1);
+    }
   });
 
   test("below Lv. 11 each level takes 10% to 30% longer than the last, a new map included", () => {

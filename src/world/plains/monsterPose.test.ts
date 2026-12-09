@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { MONSTERS } from "../../../shared/plains";
-import { chargePose, divePose, lungePose, movePoseOf, stompPose, THROW_FOLLOW_MS, THROW_SNAP_AT, throwPose } from "./monsterPose";
+import { burrowPose, chargePose, divePose, lungePose, movePoseOf, stompPose, THROW_FOLLOW_MS, THROW_SNAP_AT, throwPose } from "./monsterPose";
 
 const MONKEY_FLIGHT_MS = MONSTERS.monkey.move?.flightMs ?? 550;
 
@@ -94,5 +94,16 @@ describe("other monster move poses", () => {
     expect(movePoseOf(null, null, null, 0, null)).toEqual({ lean: 0, sx: 1, sy: 1, shiftX: 0, lift: 0 });
     expect(movePoseOf("throw", 1, 0, MONKEY_FLIGHT_MS, null)).toEqual(throwPose(1, 0, MONKEY_FLIGHT_MS));
     expect(movePoseOf(null, null, null, 0, 0.75)).toEqual(stompPose(0.75));
+  });
+});
+
+describe("burrowPose (the sand worm and the Sand Wyrm)", () => {
+  test("it sinks flat into the sand over its wind-up, stays a flat mound under the sand, and bursts up at the end", () => {
+    expect(burrowPose(0, 0)).toEqual({ lean: 0, sx: 1, sy: 1, shiftX: 0, lift: 0 });
+    expect(burrowPose(0.5, 0).sy).toBeLessThan(1);
+    expect(burrowPose(1, 0.3).sy).toBeLessThan(0.1);
+    expect(burrowPose(1, 0.9).sy).toBeGreaterThan(burrowPose(1, 0.5).sy);
+    expect(burrowPose(1, 1)).toEqual({ lean: 0, sx: 1, sy: 1, shiftX: 0, lift: 0 });
+    expect(movePoseOf("burrow", 1, 0.3, MONSTERS["sand-worm"].move?.flightMs ?? 0, null)).toEqual(burrowPose(1, 0.3));
   });
 });

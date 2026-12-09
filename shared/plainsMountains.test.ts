@@ -3,6 +3,8 @@ import {
   acceptClaim,
   addFighter,
   advance,
+  askCast,
+  climbMs,
   BOSS_FIRST_MAX_MS,
   BOSS_FIRST_MIN_MS,
   bossDropFor,
@@ -44,6 +46,7 @@ import {
   type MonsterKind,
   type PlainsMap,
 } from "./plains";
+import { upgradeFrom } from "./plainsJobs";
 import { isPlace } from "./world";
 
 const START = 50_000;
@@ -278,6 +281,27 @@ describe("the eagle dives from much further than the hawk (Daniel, 9 Dec, 5:31pm
     expect(distance(m, field.fighters.target)).toBeLessThan(6.8);
   });
 
+  test("after a dive it stays low, then climbs back out to its orbit before it dives again (CodeRabbit on #877)", () => {
+    if (!eagle) throw new Error("expected a dive");
+    const m = monster("eagle", { x: 0, z: 0.5 }, "target", { aloftSince: null, lowUntil: START + 100, nextMoveAt: START + 1000, restUntil: 0 });
+    const field = fieldWith("mountains2", [{ id: "target", at: { x: 0, z: 0 } }], [m]);
+    field.fighters.target.hp = 100_000;
+    const diving = (): Monster["move"] => m.move;
+    let from: { x: number; z: number } | null = null;
+    let at = 0;
+    while (from === null && field.now < START + 20_000) {
+      advance(field, field.now + STEP_MS);
+      const move = diving();
+      if (move) {
+        from = move.from;
+        at = field.now;
+      }
+    }
+    if (!from) throw new Error("no dive");
+    expect(at - (START + 100)).toBeGreaterThanOrEqual(climbMs("eagle", eagle.orbit ?? 0) - STEP_MS);
+    expect(distance(from, field.fighters.target)).toBeGreaterThan(4.5);
+  });
+
   test("from 6 units off it dives to where its target stands and hurts whoever is still in the ring, then stays low", () => {
     if (!eagle) throw new Error("expected a dive");
     const m = monster("eagle", { x: 6, z: 0 }, "target", { aloftSince: START - 1000, nextMoveAt: START + 100 });
@@ -290,6 +314,25 @@ describe("the eagle dives from much further than the hawk (Daniel, 9 Dec, 5:31pm
     expect(field.fighters.target.hp).toBeLessThan(maxHp(LEVEL));
     expect(field.fighters.far.hp).toBe(maxHp(LEVEL));
     expect(m.lowUntil).toBe(field.now + (eagle.lowMs ?? 0));
+  });
+});
+
+describe("the pack also answers a War Cry and the end of a Smoke Bomb (CodeRabbit on #877)", () => {
+  test("a War Cry that turns one wolf brings the wolf beside it, outside the cry's reach, too", () => {
+    const field = fieldWith("mountains1", [], [monster("wolf", { x: 0, z: 2 }, null), { ...monster("wolf", { x: 0, z: 5.5 }, null), id: 8 }]);
+    addFighter(field, newFighter("w", { level: LEVEL, exp: 0 }, { x: 0, z: 0 }, START, undefined, {}, [], "warrior", [{ id: upgradeFrom("warcry") ?? "warcry", level: 10 }, { id: "warcry", level: 1 }]));
+    askCast(field, "w", "warcry", "cast", null);
+    advance(field, field.now + STEP_MS);
+    expect(field.monsters.slice(0, 2).map((m) => m.chasing)).toEqual(["w", "w"]);
+    expect(field.monsters[1].taunt).toBeUndefined();
+  });
+
+  test("a wolf that finds the Rogue again as the smoke clears calls the wolf beside it", () => {
+    const lost = { fighter: "a", until: START + STEP_MS };
+    const field = fieldWith("mountains1", [{ id: "a", at: { x: 0, z: 0 } }], [monster("wolf", { x: 3, z: 0 }, null, { lost }), { ...monster("wolf", { x: 6, z: 0 }, null), id: 8 }]);
+    advance(field, field.now + STEP_MS);
+    advance(field, field.now + STEP_MS);
+    expect(field.monsters.slice(0, 2).map((m) => m.chasing)).toEqual(["a", "a"]);
   });
 });
 
