@@ -277,6 +277,9 @@ export const RUINS_IOS_PERSON = 97;
 // Ruins 2.
 export const OUTPOST_BUYER = 98;
 export const OUTPOST_WALKER = 99;
+// The iOS Outpost check's own Lv. 30 Warrior (plains-outpost.ios.yaml), apart from the web check's two: one backend
+// serves both.
+export const OUTPOST_IOS_PERSON = 100;
 // The HP bar check (plains-hpbar-now): a level-2 fighter, so a snail takes a few hits and its bar drops more than
 // once. They have a fields row from the list above and play no other part.
 export const HPBAR_PERSON = 21;
@@ -374,6 +377,7 @@ const plainsRows = (now) => [
   plainsRow(person(RUINS_IOS_PERSON).email, now, { kills: 900, ...RUINS_LEVEL, level: 35, jobSince: now - DAY }),
   plainsRow(person(OUTPOST_BUYER).email, now, { kills: 900, ...OUTPOST_LEVEL, jobSince: now - DAY }),
   plainsRow(person(OUTPOST_WALKER).email, now, { kills: 900, ...OUTPOST_LEVEL, level: 28, spoils: {}, jobSince: now - DAY }),
+  plainsRow(person(OUTPOST_IOS_PERSON).email, now, { kills: 900, ...OUTPOST_LEVEL, jobSince: now - DAY }),
   plainsRow(person(QUEST_KILLER).email, now, { kills: 70, ...FIGHTER_GEAR[2], quests: Object.fromEntries(Object.entries(QUEST_KILLER_QUESTS).map(([id, quest]) => [id, { ...quest, acceptedAt: now - DAY }])) }),
   plainsRow(person(KIT_PERSON).email, now, { ...KIT_ROW, jobSince: now - DAY, quests: { "snail-trouble": { kills: 12, acceptedAt: now - DAY, doneAt: now - DAY }, "more-snail-trouble": { kills: 24, acceptedAt: now - DAY }, "feeling-blue": { kills: 5, acceptedAt: now - DAY } } }),
   plainsRow(person(KIT_BEGINNER).email, now, { kills: 20, level: 3 }),

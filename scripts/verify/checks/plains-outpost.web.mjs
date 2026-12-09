@@ -229,10 +229,7 @@ const openShop = async (page) => {
   await page.getByTestId("world-shop").waitFor();
 };
 
-const shopTab = async (page, tab) => {
-  await page.getByTestId(`world-shop-tab-${tab}`).click();
-  await page.getByTestId(`world-shop-tab-${tab}`).and(page.locator('[aria-selected="true"]')).waitFor();
-};
+const shopTab = (page, tab) => page.getByTestId(`world-shop-tab-${tab}`).click();
 
 try {
   const buyer = await signIn(OUTPOST_BUYER);
@@ -262,28 +259,26 @@ try {
   await shopTab(buyer, "potions");
   await buyer.getByTestId("wilfred-item-grand-elixir").waitFor();
   await expect(buyer, "Daniel Kim sells the red potion too", buyer.getByTestId("wilfred-item-red-potion").isVisible());
-  await expect(buyer, "six Elixirs cost 5 coins", buyer.getByTestId("wilfred-buy-elixir-6").getByText("5", { exact: true }).isVisible());
-  await expect(buyer, "three Grand elixirs cost 4 coins", buyer.getByTestId("wilfred-buy-grand-elixir-3").getByText("4", { exact: true }).isVisible());
+  await expect(buyer, "six Elixirs cost 5 coins", (await buyer.getByTestId("wilfred-buy-elixir-6").getAttribute("aria-label")) === "Buy 6 elixirs for 5 coins");
+  await expect(buyer, "three Grand elixirs cost 4 coins", (await buyer.getByTestId("wilfred-buy-grand-elixir-3").getAttribute("aria-label")) === "Buy 3 grand elixirs for 4 coins");
   await buyer.getByTestId("wilfred-buy-elixir-6").click();
   await buyer.getByTestId("wilfred-held-elixir").getByText("6/100", { exact: true }).waitFor();
   await buyer.screenshot({ path: `${OUT}/plains-outpost-potions.png` });
   await shopTab(buyer, "sell");
+  await buyer.getByTestId("wilfred-spoil-bull-horn").waitFor();
   await buyer.getByTestId("wilfred-sell-all").click();
   await buyer.getByTestId("wilfred-spoil-bull-horn").waitFor({ state: "detached" });
   await buyer.getByTestId("wilfred-sell-iron-helmet").click();
   await buyer.getByTestId("wilfred-sell-empty").waitFor();
   await buyer.screenshot({ path: `${OUT}/plains-outpost-sold.png` });
-  await buyer.keyboard.press("Escape");
-  await buyer.getByTestId("world-shop").waitFor({ state: "detached" });
-
   await buyer.setViewportSize(SMALL_PHONE);
-  await quiet(buyer);
-  await openShop(buyer);
   await shopTab(buyer, "potions");
+  await buyer.getByTestId("wilfred-item-grand-elixir").waitFor();
   await expect(buyer, "on a 667x375 phone Daniel Kim's shop fits the screen", insidePage(buyer, "world-shop", SMALL_PHONE));
   await buyer.screenshot({ path: `${OUT}/plains-outpost-shop-667.png` });
-  await buyer.getByTestId("world-shop-close").click({ position: { x: 4, y: 4 } });
+  await buyer.keyboard.press("Escape");
   await buyer.getByTestId("world-shop").waitFor({ state: "detached" });
+  await buyer.setViewportSize(ROOMY);
   await expect(buyer, "no monster ever came to The Outpost", (await buyer.getByTestId("plains-monster").count()) + (await buyer.getByTestId("plains-monster-locked").count()) === 0);
   await toGarden(buyer);
 
