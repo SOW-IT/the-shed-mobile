@@ -182,8 +182,9 @@ Teh becomes a Shop that sells gear and buys spoils.
 A group of maps where people fight monsters together to earn EXP and level
 up: The Plains (reached through a portal from the Garden), The Forest
 (through the far portal of The Plains 3), The Beach (through The Forest 1's
-branch gate), The Highlands (through the far portal of The Forest 3) and The
-Ruins (through The Highlands 2's branch gate).
+branch gate), The Highlands (through the far portal of The Forest 3), The
+Ruins (through The Highlands 2's branch gate) and The Mountains (through the
+far portal of The Ruins 3).
 _Avoid_: dungeon, RPG (in copy), zone
 
 **The Plains**:
@@ -219,12 +220,23 @@ portal of the one before. The Golem King is The Ruins 3's boss.
 _Avoid_: dungeon, temple, tomb
 
 **The Mountains**:
-The next field, for levels 35 to 47, through The Ruins 3's far gate; not open
-yet. For now that gate is a **shut gate**: it looks like a greyed portal with
-a lock, says "The Mountains / Coming soon", and takes no one ("The Mountains
-aren't open yet"). The World map shows it as a locked spot that can't be
-teleported to. The Mountains are not a map or a place yet.
-_Avoid_: peaks, the mountain
+The fifth field on the main road, for levels 35 to 47, through The Ruins 3's
+far gate: The Mountains 1 (Lv. 35-39, mountain goats that butt and wolves),
+The Mountains 2 (Lv. 39-43, wolves and eagles that dive) and The Mountains 3
+(Lv. 43-47, eagles and yetis that slam), each reached through the far portal
+of the one before. The Great Yeti is The Mountains 3's boss. The Mountains 3
+is the end of the road for now.
+_Avoid_: peaks, the mountain, snowfield
+
+**Shut gate**:
+A gate that looks like a greyed portal with a lock and takes no one, for a
+region not open yet, with a locked spot on the World map. None is left since
+the Mountains opened.
+
+**Pack**:
+Wolves hunt in packs: when one wolf starts chasing someone, every wolf near it
+that is chasing no one joins the chase. Wolves spawn near each other.
+_Avoid_: group, party (a party is people)
 
 **Map**:
 One numbered part of a field, like The Plains 2 or Forest 1. Each map is a
@@ -496,7 +508,7 @@ again whenever it chases someone still standing, which can be at once.
 One big monster a map, at most one alive per room, coming 1 to 1.5 minutes
 after the room opens and again 1 to 1.5 minutes after each kill, with a room
 banner: the Giant Snail (The Plains 3), the Giant Monkey (The Forest 3), the
-Giant Bull (The Highlands 3) and the Golem King (The Ruins 3). Only fighters who damaged it and are alive on the
+Giant Bull (The Highlands 3), the Golem King (The Ruins 3) and the Great Yeti (The Mountains 3). Only fighters who damaged it and are alive on the
 map when it falls get its EXP and kill credit, split by damage. Each kill drops
 a piece 1 time in 10. Upgrades hurt a boss but never pin, stun or drag it, and
 Smoke Bomb doesn't fool it; War Cry turns it.
@@ -523,9 +535,15 @@ boulders from further off: four thrown one after another at where you stand,
 or twelve all round it at once. No hit stuns or pushes it. It drops a Runed
 helmet, a Runed plate or the killer's Lv. 30 class weapon.
 
+**Great Yeti**:
+The Lv. 48 boss of The Mountains 3 (22,000 HP). Two stomps in a row up close,
+as the Giant Bull's. No hit stuns or pushes it. It drops an Obsidian helmet, an
+Obsidian plate or the killer's Lv. 40 class weapon.
+
 **Slam**:
-A stone golem's move: it stands still for a second over a small red ring round
-itself, then hurts whoever is still in it. A hit doesn't stop it.
+A stone golem's or a yeti's move: it stands still over a red ring round
+itself (a second for a golem, 1.4 s and a wider ring for a yeti), then hurts
+whoever is still in it. A hit doesn't stop it.
 _Avoid_: stomp (for a golem; a boss stomps)
 
 **Class skill**:

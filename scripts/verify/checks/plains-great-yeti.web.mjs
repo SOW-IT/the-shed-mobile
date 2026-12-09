@@ -1,0 +1,26 @@
+#!/usr/bin/env node
+// The Great Yeti in The Mountains 3 (docs/plains/DESIGN.md, "The Mountains 1 to 3 and the Great Yeti as built"): it
+// comes with its banner, and once it chases a Lv. 50 Warrior its two stomps in a row each draw their red ring.
+import { meetBoss } from "../../lib/plainsBossCheck.mjs";
+import { BOSS_YETI_FIGHTER } from "../../lib/sweepSeedData.mjs";
+
+const arg = (name) => {
+  const index = process.argv.indexOf(`--${name}`);
+  return index === -1 ? undefined : process.argv[index + 1];
+};
+
+const failures = await meetBoss({
+  base: (arg("base") ?? "http://localhost:8082").replace(/\/+$/, ""),
+  out: arg("out") ?? "check-plains-great-yeti",
+  who: BOSS_YETI_FIGHTER,
+  name: "great-yeti",
+  map: "mountains3",
+  title: "The Mountains 3",
+  kind: "great-yeti",
+  label: "Great Yeti Lv. 48",
+  banner: "A roar shakes the snow in The Mountains 3...",
+  moves: ["stomp", "second-stomp"],
+});
+for (const failure of failures) console.log(`✘ ${failure}`);
+console.log(failures.length === 0 ? "Plains Great Yeti: it came to The Mountains 3 with its banner and stomped twice in a row." : `${failures.length} check(s) failed.`);
+process.exit(failures.length === 0 ? 0 : 1);

@@ -1,4 +1,4 @@
-// Meets one of The Plains' bosses for a verify check (plains-giant-monkey, plains-giant-bull, plains-golem-king): a seeded
+// Meets one of The Plains' bosses for a verify check (plains-giant-monkey, plains-giant-bull, plains-golem-king, plains-great-yeti): a seeded
 // Warrior teleports to the boss's map, waits for it to come with its banner (1 to 1.5 minutes after the room opens,
 // shared/plains.ts BOSS_FIRST_MAX_MS), walks up to it, holds the attack so it chases, and photographs each of its moves
 // the first time each is on screen. docs/plains/DESIGN.md, "PR 6 as built", has the rules; shared/plainsBosses.test.ts
