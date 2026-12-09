@@ -233,6 +233,16 @@ A gate that looks like a greyed portal with a lock and takes no one, for a
 region not open yet, with a locked spot on the World map. None is left since
 the Mountains opened.
 
+**Deep snow**:
+Pale patches in The Mountains, off the road between the gates, that you walk
+through more slowly. Monsters aren't slowed. The road (**packed snow**) is
+clear of it.
+_Avoid_: drift, snowbank
+
+**Snowfall**:
+Snow falling over the screen in The Mountains, light in The Mountains 1 and
+thicker in 3. Only drawn; it changes nothing.
+
 **Pack**:
 Wolves hunt in packs: when one wolf starts chasing someone, every wolf near it
 that is chasing no one joins the chase. Wolves spawn near each other.
@@ -545,8 +555,21 @@ helmet, a Runed plate or the killer's Lv. 30 class weapon.
 
 **Great Yeti**:
 The Lv. 48 boss of The Mountains 3 (22,000 HP). Two stomps in a row up close,
-as the Giant Bull's. No hit stuns or pushes it. It drops an Obsidian helmet, an
-Obsidian plate or the killer's Lv. 40 class weapon.
+as the Giant Bull's; further off, its ice breath or an avalanche. No hit
+stuns or pushes it. It drops an Obsidian helmet, an Obsidian plate or the
+killer's Lv. 40 class weapon.
+
+**Ice breath**:
+The Great Yeti's move from a few steps off: a cone on the ground from its feet
+toward whoever it chases, then everyone in it is hurt and walks slower for
+3 seconds (**chilled**).
+_Avoid_: frost, freeze (nothing stops you)
+
+**Avalanche**:
+The Great Yeti's move from further off: three lanes marked down the field,
+one on whoever it chases, then a boulder rolls down each and hits whoever is
+in its lane. Step out of the lane to dodge it.
+_Avoid_: rockfall, boulders (the Golem King throws boulders)
 
 **Slam**:
 A stone golem's or a yeti's move: it stands still over a red ring round
