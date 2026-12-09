@@ -86,6 +86,22 @@ export const divePose = (wound: number, flown: number): MovePose => {
   return { lean: 34 * tail, sx: 1 - 0.18 * tail, sy: 1 + 0.14 * tail, shiftX: 0.09 * tail, lift: 0 };
 };
 
+export const burrowPose = (wound: number, flown: number): MovePose => {
+  "worklet";
+  const w = clamp01(wound);
+  const f = clamp01(flown);
+  if (w === 0 && f === 0) return { lean: 0, sx: 1, sy: 1, shiftX: 0, lift: 0 };
+  if (w < 1) {
+    const sink = easeInOut(w);
+    const shiver = Math.sin(w * 48) * 0.05 * sink;
+    return { lean: 0, sx: 1 + 0.3 * sink, sy: 1 - 0.94 * sink, shiftX: shiver, lift: 0 };
+  }
+  if (f >= 1) return { lean: 0, sx: 1, sy: 1, shiftX: 0, lift: 0 };
+  if (f < 0.75) return { lean: 0, sx: 1.3, sy: 0.06, shiftX: Math.sin(f * 60) * 0.04, lift: 0 };
+  const burst = easeOut((f - 0.75) / 0.25);
+  return { lean: 0, sx: 1.3 - 0.4 * burst, sy: 0.06 + 1.14 * burst, shiftX: 0, lift: 0.3 * burst };
+};
+
 export const stompPose = (stomp: number): MovePose => {
   "worklet";
   const s = clamp01(stomp);
@@ -121,5 +137,7 @@ export const movePoseOf = (moveKind: MoveKind | null, windup: number | null, flo
       return chargePose(windup, f);
     case "dive":
       return divePose(windup, f);
+    case "burrow":
+      return burrowPose(windup, f);
   }
 };

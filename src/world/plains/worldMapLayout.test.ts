@@ -71,7 +71,7 @@ describe("the World map's layout", () => {
   });
 
   test("the board is as wide as the last full-height region", () => {
-    expect(WIDTH).toBe(960);
+    expect(WIDTH).toBe(1230);
     expect(REGIONS.filter((region) => region.top === undefined).at(-1)?.to).toBe(WIDTH);
   });
 

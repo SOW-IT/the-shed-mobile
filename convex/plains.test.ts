@@ -992,6 +992,34 @@ describe("The Plains 2 and 3", () => {
     await expect(anna.mutation(api.world.travel, { to: "mountains", teleport: true })).rejects.toThrow();
   });
 
+  test("The Highlands 3's far gate walks to The Desert 1 at any level, and on through 2 and 3; the World map takes you to The Desert 1 from Lv. 47 and to 2 and 3 not at the Lv. 50 cap", async () => {
+    const { t, anna } = await inThePlains();
+    await reachLevel(t, ANNA, 24);
+    expect(await anna.mutation(api.world.travel, { to: "highlands3", teleport: true })).toMatchObject({ ok: true, place: "highlands3" });
+    later(10_000);
+    expect(await anna.mutation(api.world.travel, { to: "desert1" })).toMatchObject({ ok: true, place: "desert1" });
+    later(10_000);
+    expect(await anna.mutation(api.world.travel, { to: "desert2" })).toMatchObject({ ok: true, place: "desert2" });
+    later(10_000);
+    expect(await anna.mutation(api.world.travel, { to: "desert3" })).toMatchObject({ ok: true, place: "desert3" });
+    later(10_000);
+    expect(await anna.mutation(api.world.travel, { to: "desert2" })).toMatchObject({ ok: true, place: "desert2" });
+    later(10_000);
+    expect(await anna.mutation(api.world.travel, { to: "desert1" })).toMatchObject({ ok: true, place: "desert1" });
+    later(10_000);
+    expect(await anna.mutation(api.world.travel, { to: "highlands3" })).toMatchObject({ ok: true, place: "highlands3" });
+    later(10_000);
+    expect(await anna.mutation(api.world.travel, { to: "garden" })).toMatchObject({ ok: true, place: "garden" });
+    later(10_000);
+    await expect(anna.mutation(api.world.travel, { to: "desert1", teleport: true })).rejects.toThrow("Reach Lv. 47 to go to The Desert 1.");
+    await reachLevel(t, ANNA, 47);
+    expect(await anna.mutation(api.world.travel, { to: "desert1", teleport: true })).toMatchObject({ ok: true, place: "desert1" });
+    later(10_000);
+    await reachLevel(t, ANNA, 50);
+    await expect(anna.mutation(api.world.travel, { to: "desert2", teleport: true })).rejects.toThrow("Reach Lv. 52 to go to The Desert 2.");
+    await expect(anna.mutation(api.world.travel, { to: "desert3", teleport: true })).rejects.toThrow("Reach Lv. 57 to go to The Desert 3.");
+  });
+
   test("The Forest 1's branch gate walks to The Beach 1 at any level, The Plains 3 has none; the World map takes you there from Lv. 13 and to The Beach 2 from Lv. 15", async () => {
     const { t, anna } = await inThePlains();
     await reachLevel(t, ANNA, 6);

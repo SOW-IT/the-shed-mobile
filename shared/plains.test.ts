@@ -246,6 +246,10 @@ describe("levels and EXP", () => {
       mummy: 168,
       "stone-golem": 246,
       "golem-king": 2110,
+      scorpion: 850,
+      "sand-worm": 1369,
+      vulture: 2205,
+      "sand-wyrm": 18900,
     });
     expect(MONSTERS[GIANT_SNAIL_KIND].exp).toBeGreaterThan(5 * monsterExp(MONSTERS[GIANT_SNAIL_KIND].level));
   });
@@ -1009,7 +1013,7 @@ describe("what Convex accepts", () => {
 
   test("a room still on the numbers before the levelling review has its claims taken whole on every map (Convex deploys first)", () => {
     // Each map's best EXP a kill before the review: no map's went down, so no old-room ceiling is needed.
-    const before: Record<PlainsMap, number> = { plains1: 2, plains2: 7, plains3: 15, forest1: 22, forest2: 28, forest3: 40, beach1: 29, beach2: 35, highlands1: 57, highlands2: 69, highlands3: 92, ruins1: 115, ruins2: 168, ruins3: 2110 };
+    const before: Record<PlainsMap, number> = { plains1: 2, plains2: 7, plains3: 15, forest1: 22, forest2: 28, forest3: 40, beach1: 29, beach2: 35, highlands1: 57, highlands2: 69, highlands3: 92, ruins1: 115, ruins2: 168, ruins3: 2110, desert1: 1369, desert2: 2205, desert3: 18900 };
     for (const map of PLAINS_MAPS) {
       const kills = 10;
       const after = acceptClaim(map, { level: 20, exp: 0, credit: kills, creditAt: T0, batch: 0 }, { batch: 1, exp: kills * before[map], kills, spoils: {}, died: false }, T0);
@@ -1137,6 +1141,9 @@ describe("quests", () => {
       ruins1: [3915, 4700, 5640],
       ruins2: [5175, 6210, 7450],
       ruins3: [7565, 9080, 10895],
+      desert1: [30990, 37185, 44625],
+      desert2: [46945, 56335, 67600],
+      desert3: [71280, 85535, 102640],
     };
     for (const map of PLAINS_MAPS) expect(questsOn(map).map(questExp), map).toEqual(table[map]);
     expect(questBarShare(1)).toBeCloseTo(0.72, 6);
@@ -1149,7 +1156,7 @@ describe("quests", () => {
       expect(questBarShare(level), `Lv. ${level}`).toBeGreaterThan(0.24);
     }
     for (let level = 2; level < 30; level++) expect(expToNext(level) * questBarShare(level), `Lv. ${level}`).toBeGreaterThan(expToNext(level - 1) * questBarShare(level - 1));
-    for (const map of PLAINS_MAPS) expect(Math.abs(questExp(questsOn(map)[0]) - Math.min((expToNext(questLevel(map)) / 0.8) * questBarShare(questLevel(map)), 39 * questKillExp(map))), map).toBeLessThanOrEqual(3);
+    for (const map of PLAINS_MAPS.filter((map) => questLevel(map) < MAX_LEVEL)) expect(Math.abs(questExp(questsOn(map)[0]) - Math.min((expToNext(questLevel(map)) / 0.8) * questBarShare(questLevel(map)), 39 * questKillExp(map))), map).toBeLessThanOrEqual(3);
     for (const map of PLAINS_MAPS) {
       const kills = questExp(questsOn(map)[0]) / questKillExp(map);
       expect(kills, map).toBeGreaterThan(8);
@@ -1208,7 +1215,7 @@ describe("The Plains 2 and 3", () => {
     expect(MONSTERS.stump.chaseSpeed).toBeLessThan(MONSTERS["green-snail"].chaseSpeed);
     for (const id of ["green-snail-shell", "blue-snail-shell", "red-snail-shell", "tree-branch"] as const) expect(spoilPrice(id)).toBe(1);
     for (const spec of Object.values(MONSTERS)) expect(Object.hasOwn(SPOILS, spec.spoil.id)).toBe(true);
-    for (const map of PLAINS_MAPS) for (const kind of PLAINS[map].monsters) expect(spoilPrice(MONSTERS[kind].spoil.id), `${map} ${kind}`).toBe(map.startsWith("highlands") || map.startsWith("ruins") ? 2 : 1);
+    for (const map of PLAINS_MAPS) for (const kind of PLAINS[map].monsters) expect(spoilPrice(MONSTERS[kind].spoil.id), `${map} ${kind}`).toBe(map.startsWith("highlands") || map.startsWith("ruins") || map.startsWith("desert") ? 2 : 1);
   });
 
   test("each map's monsters and recommended levels", () => {
