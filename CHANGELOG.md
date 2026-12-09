@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.53] - 2026-12-09
+
+### Fixed
+- The Plains: a monster's HP bar now drops in the same frame as its damage number when your own hit lands, not a frame after it, and a monster your hit kills goes in that frame too.
+
 ## [2.17.52] - 2026-12-09
 
 ### Added
