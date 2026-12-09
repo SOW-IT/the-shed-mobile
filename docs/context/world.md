@@ -240,6 +240,14 @@ stuck), and a wooden **fence** along its top (since 7 Dec) that nobody,
 monster or person, gets past into the sky.
 _Avoid_: level, stage, zone
 
+**In sight**:
+What is near enough the view to be drawn at all: the box round the camera,
+moved two tiles at a time. Plants (since 4 Dec 2026) and butterflies (since 9
+Dec 2026) out of sight are not drawn, so they cost nothing. Monsters out of
+view are left out by a check of their own; people are always drawn. Nothing in
+sight is ever left out.
+_Avoid_: culled, on screen (it is a little bigger than the screen)
+
 **Portal**:
 A gate at a map's edge to its neighbour; you walk onto it and stand for a
 moment; any level.

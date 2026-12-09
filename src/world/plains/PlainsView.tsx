@@ -1503,12 +1503,16 @@ const Scene = ({ frames, size, bottomClear, map, look, mark, buttons, calm }: Om
   );
 };
 
-const FieldPlants = ({ frames, size, bottomClear, flat, calm }: { frames: Frames<FieldView>; size: Stage; bottomClear: number; flat: PlainsCamera; calm: boolean }) => {
+const useSight = (frames: Frames<FieldView>, size: Stage, bottomClear: number) => {
   const cell = useFrame(frames, (view) => cellKey(camFor(size, view, bottomClear)));
-  const sight = useMemo(() => {
+  return useMemo(() => {
     const [x, z] = (cell ?? "0,0").split(",").map(Number);
     return sightAround(size.width, size.height, { x, z });
   }, [size.width, size.height, cell]);
+};
+
+const FieldPlants = ({ frames, size, bottomClear, flat, calm }: { frames: Frames<FieldView>; size: Stage; bottomClear: number; flat: PlainsCamera; calm: boolean }) => {
+  const sight = useSight(frames, size, bottomClear);
   return <Plants cam={flat} sight={sight} clock={calm ? STILL : frames} />;
 };
 
@@ -1642,16 +1646,17 @@ const Cast = ({ frames, size, bottomClear, flat, look, map, calm }: { frames: Fr
       {roster.rain ? <LiveGaleAim frames={frames} flat={flat} /> : null}
       {roster.me ? <FieldFighter key={roster.me} frames={frames} flat={flat} id={roster.me} look={look} /> : null}
       <View pointerEvents="none" style={[styles.origin, { zIndex: TOP_DEPTH }]}>
-        <FieldButterflies frames={frames} flat={flat} calm={calm} />
+        <FieldButterflies frames={frames} size={size} bottomClear={bottomClear} flat={flat} calm={calm} />
       </View>
       {roster.timer ? <LivePortalTimer frames={frames} flat={flat} map={map} /> : null}
     </>
   );
 };
 
-const FieldButterflies = ({ frames, flat, calm }: { frames: Frames<FieldView>; flat: PlainsCamera; calm: boolean }) => {
+const FieldButterflies = ({ frames, size, bottomClear, flat, calm }: { frames: Frames<FieldView>; size: Stage; bottomClear: number; flat: PlainsCamera; calm: boolean }) => {
+  const sight = useSight(frames, size, bottomClear);
   const now = useTicked(frames, (view) => (calm ? 0 : stepped(view?.now ?? 0, ART_STEP_MS)));
-  return <Butterflies cam={flat} now={now} />;
+  return <Butterflies cam={flat} sight={sight} now={now} />;
 };
 
 const LiveMoves = ({ frames, flat }: { frames: Frames<FieldView>; flat: PlainsCamera }) => {
