@@ -326,6 +326,14 @@ What armour gives: that many points come off each hit you take, never below
 1.
 _Avoid_: armour rating, DEF (in copy)
 
+**Armour tier**:
+The metal a helmet and body armour come in, one tier at each level a new set
+opens: Leather (Lv. 1), Bronze (3), Iron (6), Steel (9), Mithril (15), Gilded
+(20), Runed (30), Obsidian (40) and Dragonscale (50). Each tier has its own
+colour on the helmet, the top and the thumbnail. From Lv. 30 a new tier comes
+every 10 levels.
+_Avoid_: rarity, grade
+
 **Potion**:
 Something you drink in a map by tapping the potion slot. A red potion heals
 30 HP, a greater potion 75 and a mega potion 150; Wilfred Teh sells them 10, 4
@@ -612,7 +620,8 @@ shows still frames.
 
 **Class weapon**:
 A weapon only one job can buy and equip, drawn in the hand by its kind: bow,
-dagger, greatsword or staff. A beginner can buy none. One already owned by
+dagger, greatsword or staff. Each class has one at Lv. 10, 20, 30, 40 and 50,
+each tier hitting harder by a wider range than the last. A beginner can buy none. One already owned by
 someone of another job (bought before 7 Dec 2026, or kept after a class reset)
 stays in their Bag and can be sold, but not equipped.
 

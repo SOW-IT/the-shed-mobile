@@ -39,14 +39,21 @@ describe("gear as drawn in a map", () => {
     for (const id of weapons) expect(weaponLook(id).kind).toBe(weaponKindOf(id));
   });
 
-  test("a class's weapons grow and gain trim by level, and only its last one glows", () => {
+  test("a class's weapons grow and gain trim by level, and glow from Lv. 30", () => {
     for (const kind of ["apprentice-bow", "apprentice-dagger", "apprentice-greatsword", "apprentice-staff"] as const) {
       const job = weaponKindOf(kind);
       const line = GEAR_IDS.filter((id) => weaponKindOf(id) === job).map(weaponLook);
-      expect(line.map((l) => l.size)).toEqual([1, 1.1, 1.2]);
-      expect(line.map((l) => l.glow !== null)).toEqual([false, false, true]);
+      expect(line.map((l) => l.size)).toEqual([1, 1.1, 1.2, 1.25, 1.3]);
+      expect(line.map((l) => l.glow !== null)).toEqual([false, false, true, true, true]);
       expect(line[1].gem).not.toBeNull();
     }
-    expect(gearOfSlot("sword").filter((id) => weaponLook(id).glow !== null)).toHaveLength(4);
+    expect(gearOfSlot("sword").filter((id) => weaponLook(id).glow !== null)).toHaveLength(12);
+  });
+
+  test("Obsidian and Dragonscale each have a metal of their own (Daniel, 8 Dec, Q9)", () => {
+    const metals = gearOfSlot("helmet").map(gearColour);
+    expect(new Set(metals).size).toBe(metals.length);
+    expect(gearColour("obsidian-plate")).toBe(gearColour("obsidian-helmet"));
+    expect(gearColour("dragonscale-plate")).toBe(gearColour("dragonscale-helmet"));
   });
 });
