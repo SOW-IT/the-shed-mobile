@@ -28,6 +28,9 @@ const MAX_TELEPORT_TRIES = 4;
 const MAX_PANS = 12;
 const PAN_STEP_PX = 200;
 const SPOT_MARGIN_PX = 28;
+// Where the Warrior stands for moves made only from further off (the Golem King's boulders, 3 to 7 units): up close a
+// boss with a stomp always stomps once it can (shared/plains.ts, the stomp before pickMove), so those never come.
+const FAR_BAND = { min: 4, max: 6.5 };
 const QUIET_FRAMES = 6;
 const ROOMY = { width: 900, height: 700 };
 
@@ -175,8 +178,27 @@ const walkUpTo = async (page, minusZ) => {
   return false;
 };
 
-/** Runs the check. `moves`: the names of the moves to photograph, from `window.bossShows`. */
-export const meetBoss = async ({ base, who, name, map, title, kind, label, banner, moves, out, starMarks = 12 }) => {
+/** Keeps the Warrior FAR_BAND off the boss: a step away when closer, toward when further. Whether it stepped. */
+const holdOff = async (page, minusZ) => {
+  if (await clearGate(page, minusZ)) return true;
+  const at = await page.evaluate(() => (window.seen.boss && window.seen.me ? { me: window.seen.me, boss: window.seen.boss } : null));
+  if (!at) return false;
+  const dx = at.boss.x - at.me.x;
+  const dz = at.boss.z - at.me.z;
+  const distance = Math.hypot(dx, dz);
+  if (distance >= FAR_BAND.min && distance <= FAR_BAND.max) return false;
+  const sign = distance < FAR_BAND.min ? -1 : 1;
+  const next = { x: at.me.x + sign * Math.sign(dx) * 0.5, z: at.me.z + sign * Math.sign(dz) * 0.5 };
+  if (gateNear(next)) return false;
+  await stepWith(page, keysFor(sign * dx, sign * dz, 0.3, minusZ));
+  return true;
+};
+
+/**
+ * Runs the check. `moves`: the names of the moves to photograph, from `window.bossShows`. `farMoves`: those of them
+ * made only from further off; once only they are left, the Warrior lets go of the attack and keeps FAR_BAND off.
+ */
+export const meetBoss = async ({ base, who, name, map, title, kind, label, banner, moves, out, starMarks = 12, farMoves = [] }) => {
   mkdirSync(out, { recursive: true });
   const browser = await chromium.launch();
   const failures = [];
@@ -220,6 +242,10 @@ export const meetBoss = async ({ base, who, name, map, title, kind, label, banne
     const until = Date.now() + MOVES_MS;
     while (seen.size < moves.length && Date.now() < until && !(await page.evaluate(() => window.seen.me?.dead === true || window.seen.boss === null))) {
       const left = moves.filter((move) => !seen.has(move));
+      if (left.every((move) => farMoves.includes(move))) {
+        await page.keyboard.up("Space");
+        if (await holdOff(page, minusZ)) continue;
+      }
       const found = await page
         .waitForFunction((names) => names.find((move) => window.bossShows[move]()) ?? null, left, { timeout: WATCH_SLICE_MS, polling: 50 })
         .then((handle) => handle.jsonValue(), () => null);
@@ -231,6 +257,8 @@ export const meetBoss = async ({ base, who, name, map, title, kind, label, banne
     await page.keyboard.up("Space");
     // On a slow runner the Warrior can fall before every move has come round: one move on screen is the floor.
     await expect(page, `at least one of the ${name}'s moves drew its marks (saw: ${[...seen].join(", ") || "none"})`, seen.size > 0);
+    // A boss whose far moves never come with the Warrior up close: holding off has to bring one.
+    if (farMoves.length > 0) await expect(page, `the ${name} made one of its moves from further off (${farMoves.join(", ")}; saw: ${[...seen].join(", ") || "none"})`, farMoves.some((move) => seen.has(move)));
     console.log(`moves seen: ${[...seen].join(", ")} of ${moves.join(", ")}`);
     await toGarden(page);
   } catch (error) {
