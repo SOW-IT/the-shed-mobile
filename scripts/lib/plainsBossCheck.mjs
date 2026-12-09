@@ -1,0 +1,240 @@
+// Meets one of The Plains' bosses for a verify check (plains-giant-monkey, plains-giant-bull): a seeded Lv. 30
+// Warrior teleports to the boss's map, waits for it to come with its banner (1 to 1.5 minutes after the room opens,
+// shared/plains.ts BOSS_FIRST_MAX_MS), walks up to it, holds the attack so it chases, and photographs each of its moves
+// the first time each is on screen. docs/plains/DESIGN.md, "PR 6 as built", has the rules; shared/plainsBosses.test.ts
+// tests them in the room.
+import { mkdirSync } from "node:fs";
+import { chromium } from "playwright";
+import { failureLine } from "./checkError.mjs";
+import { PINNED } from "./pinnedBrowser.mjs";
+import { person } from "./sweepSeedData.mjs";
+
+const TIMEOUT_MS = 60_000;
+// The boss comes at most 90 s after the room opens, or after a kill (BOSS_FIRST_MAX_MS, BOSS_RESPAWN_MAX_MS): a run
+// after one whose Warrior killed it can wait that long again. A little more for the room to start.
+const BOSS_WAIT_MS = 120_000;
+const APPROACH_MS = 30_000;
+// Moves come 3 to 6 s apart once it chases; this sees each of its moves on most runs, and keeps a run of the check
+// inside verify's 300 s.
+const MOVES_MS = 45_000;
+const NEAR = 1.4;
+// Both boss maps' gates (NEAR_GATE and FAR_GATE in shared/plains.ts). The Warrior keeps GATE_CLEAR from them, so
+// neither its walk nor a charge's knock carries it onto a pad and off the map (CODING_STANDARDS.md).
+const GATES = [{ x: -10.6, z: 7.6 }, { x: 10.6, z: -7.4 }];
+const GATE_CLEAR = 3.5;
+const WATCH_SLICE_MS = 1000;
+const STEP_MS = 150;
+const MAX_TELEPORT_TRIES = 4;
+const MAX_PANS = 12;
+const PAN_STEP_PX = 200;
+const QUIET_FRAMES = 6;
+const ROOMY = { width: 900, height: 700 };
+
+/**
+ * Keeps, from each frame the field draws, where the Warrior and the boss stand, the boss's move and stomp, and the
+ * banners; and `window.bossShows[move]()`, whether that move is on screen now: the room's move on the boss, and the
+ * marks the phone drew for it.
+ */
+const traceFrames = (kind) => {
+  window.seen = { me: null, boss: null, banners: [], now: 0 };
+  const marks = () => document.querySelectorAll('[data-testid="plains-move-mark"]').length;
+  const telegraph = () => document.querySelector('[data-testid="plains-stomp-telegraph"]') !== null;
+  const making = (move) => window.seen.boss?.move?.kind === move;
+  window.bossShows = {
+    // Two or more coconuts of a barrage in the air at once, each with its ring.
+    barrage: () => making("barrage") && (window.seen.boss.move.shots?.length ?? 0) >= 2 && marks() >= 2,
+    // A star's rings, all at once (16, fewer only where one would be off the map).
+    star: () => making("star") && marks() >= 12,
+    charge: () => making("charge") && marks() >= 1,
+    // A chain's later charge: aimed again after the first.
+    "second-charge": () => making("charge") && (window.seen.boss.move.step ?? 0) >= 1 && marks() >= 1,
+    stomp: () => window.seen.boss?.stompAt !== null && window.seen.boss?.stompAt !== undefined && !window.seen.boss.stompAgain && telegraph(),
+    "second-stomp": () => window.seen.boss?.stompAgain === true && telegraph(),
+  };
+  window.plainsTrace = (frame) => {
+    const seen = window.seen;
+    seen.now = frame.now;
+    seen.me = { x: frame.me.x, z: frame.me.z, dead: frame.me.dead };
+    const boss = frame.monsters.find((m) => m.kind === kind);
+    seen.boss = boss ? { id: boss.id, x: boss.x, z: boss.z, move: boss.move ?? null, stompAt: boss.stompAt ?? null, stompAgain: boss.stompAgain === true } : null;
+    for (const effect of frame.effects) if (effect.kind === "banner" && !seen.banners.includes(effect.text)) seen.banners.push(effect.text);
+  };
+};
+
+const quiet = (page) =>
+  page.evaluate(
+    (frames) =>
+      new Promise((done) => {
+        let left = frames;
+        const tick = () => (--left <= 0 ? done() : requestAnimationFrame(tick));
+        requestAnimationFrame(tick);
+      }),
+    QUIET_FRAMES,
+  );
+
+const panInto = async (page, testId) => {
+  const window = await page.getByTestId("world-map-window").boundingBox();
+  const middle = { x: window.x + window.width / 2, y: window.y + window.height / 2 };
+  const nearMiddle = (at) => Math.abs(at.x - middle.x) <= window.width / 4 && Math.abs(at.y - middle.y) <= window.height / 4;
+  await page.mouse.move(middle.x, middle.y);
+  for (let pan = 0; pan < MAX_PANS; pan++) {
+    const box = await page.getByTestId(testId).boundingBox();
+    const at = { x: box.x + box.width / 2, y: box.y + Math.min(box.height, 28) / 2 };
+    if (nearMiddle(at)) return;
+    const board = await page.getByTestId("world-map-board").boundingBox();
+    const clampStep = (d) => Math.sign(d) * Math.min(Math.abs(d), PAN_STEP_PX);
+    await page.mouse.wheel(clampStep(at.x - middle.x), clampStep(at.y - middle.y));
+    await quiet(page);
+    const moved = await page.getByTestId("world-map-board").boundingBox();
+    if (moved.x === board.x && moved.y === board.y) return;
+  }
+};
+
+/** Back to the Garden: by the Leave menu, or by the defeated card's button when a boss has beaten the Warrior. */
+const toGarden = async (page) => {
+  await page.getByTestId("world-me").or(page.getByTestId("plains-me")).first().waitFor({ state: "attached" });
+  if ((await page.getByTestId("plains-me").count()) === 0) return;
+  const defeated = page.getByTestId("plains-defeated");
+  if ((await defeated.count()) > 0) await defeated.getByText("Back to the Garden", { exact: true }).click();
+  else {
+    if ((await page.getByTestId("plains-leave-garden").count()) === 0) await page.getByTestId("plains-leave").click();
+    await page.getByTestId("plains-leave-garden").click();
+  }
+  await page.getByTestId("world-me").waitFor({ state: "attached" });
+};
+
+const teleport = async (page, map, title) => {
+  const slowDown = page.getByText(/^Slow down a little\./).first();
+  for (let attempt = 1; ; attempt++) {
+    await page.getByTestId("world-map-open").click();
+    await page.getByTestId("world-map").waitFor();
+    await panInto(page, `world-map-spot-${map}`);
+    await page.getByTestId(`world-map-spot-${map}`).click();
+    await page.getByTestId("teleport-yes").click();
+    await page.getByTestId("plains-me").or(slowDown).first().waitFor({ state: "attached" });
+    if ((await page.getByTestId("plains-me").count()) > 0 || attempt === MAX_TELEPORT_TRIES) break;
+    await slowDown.waitFor({ state: "detached" });
+  }
+  await page.getByTestId("plains-minimap").getByText(title, { exact: true }).waitFor();
+  await page.getByTestId("plains-connecting").waitFor({ state: "detached" });
+};
+
+/** Which way ArrowUp walks on this camera: a short step tells. */
+const upIsMinusZ = async (page) => {
+  const before = await page.evaluate(() => window.seen.me.z);
+  await page.keyboard.down("ArrowUp");
+  await page.waitForFunction((z) => Math.abs(window.seen.me.z - z) > 0.2, before, { timeout: 5000 });
+  await page.keyboard.up("ArrowUp");
+  return (await page.evaluate(() => window.seen.me.z)) < before;
+};
+
+/** The keys that step the Warrior by (dx, dz), each axis only past `dead`. */
+const keysFor = (dx, dz, dead, minusZ) => {
+  const keys = [];
+  if (Math.abs(dx) > dead) keys.push(dx > 0 ? "ArrowRight" : "ArrowLeft");
+  if (Math.abs(dz) > dead) keys.push((dz < 0) === minusZ ? "ArrowUp" : "ArrowDown");
+  return keys;
+};
+
+const stepWith = async (page, keys) => {
+  for (const key of keys) await page.keyboard.down(key);
+  await page.waitForFunction((at) => window.seen.now >= at, (await page.evaluate(() => window.seen.now)) + STEP_MS);
+  for (const key of keys) await page.keyboard.up(key);
+};
+
+/** The gate the Warrior stands within GATE_CLEAR of, if any. */
+const gateNear = (me) => GATES.find((gate) => Math.hypot(me.x - gate.x, me.z - gate.z) < GATE_CLEAR);
+
+/** If the Warrior is near a gate, a step straight away from it. Whether it stepped. */
+const clearGate = async (page, minusZ) => {
+  const me = await page.evaluate(() => window.seen.me);
+  const gate = me && gateNear(me);
+  if (!gate) return false;
+  await stepWith(page, keysFor(me.x - gate.x, me.z - gate.z, 0, minusZ));
+  return true;
+};
+
+/** Walks with the arrow keys, a short step at a time on the room's clock, until the Warrior stands within NEAR of the boss, never toward a gate. */
+const walkUpTo = async (page, minusZ) => {
+  const until = Date.now() + APPROACH_MS;
+  while (Date.now() < until) {
+    if (await clearGate(page, minusZ)) continue;
+    const at = await page.evaluate(() => (window.seen.boss && window.seen.me ? { me: window.seen.me, boss: window.seen.boss } : null));
+    if (!at) return false;
+    const dx = at.boss.x - at.me.x;
+    const dz = at.boss.z - at.me.z;
+    if (Math.hypot(dx, dz) <= NEAR) return true;
+    // A boss standing by a gate: wait for it to wander off rather than follow it there.
+    const next = { x: at.me.x + Math.sign(dx) * 0.5, z: at.me.z + Math.sign(dz) * 0.5 };
+    if (gateNear(next)) await page.waitForFunction((at) => window.seen.now >= at, (await page.evaluate(() => window.seen.now)) + STEP_MS);
+    else await stepWith(page, keysFor(dx, dz, NEAR / 2, minusZ));
+  }
+  return false;
+};
+
+/** Runs the check. `moves`: the names of the moves to photograph, from `window.bossShows`. */
+export const meetBoss = async ({ base, who, name, map, title, kind, label, banner, moves, out }) => {
+  mkdirSync(out, { recursive: true });
+  const browser = await chromium.launch();
+  const failures = [];
+  const expect = async (page, what, ok) => {
+    if (!(await ok)) {
+      failures.push(what);
+      await page.screenshot({ path: `${out}/failed-${failures.length}.png` });
+    }
+  };
+  try {
+    const context = await browser.newContext({ ...PINNED, viewport: ROOMY, deviceScaleFactor: 2 });
+    await context.addInitScript(traceFrames, kind);
+    const page = await context.newPage();
+    page.setDefaultTimeout(TIMEOUT_MS);
+    const email = person(who).email;
+    console.log(`signed in as ${email}`);
+    await page.goto(`${base}/e2e-auth?email=${encodeURIComponent(email)}&secret=${encodeURIComponent(process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret")}`);
+    await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
+    await page.goto(`${base}/world`);
+    await toGarden(page);
+    await teleport(page, map, title);
+
+    // It comes with its banner, unless it was already here from an earlier run of the check. The first frame the
+    // field draws has the room's monsters, so a boss already here is in it.
+    await page.waitForFunction(() => window.seen.me !== null);
+    const wasHere = await page.evaluate(() => window.seen.boss !== null);
+    const minusZ = await upIsMinusZ(page);
+    const waitUntil = Date.now() + BOSS_WAIT_MS;
+    while (!(await page.evaluate(() => window.seen.boss !== null))) {
+      if (Date.now() > waitUntil) throw new Error(`no ${name} came within ${BOSS_WAIT_MS / 1000} s`);
+      if (!(await clearGate(page, minusZ))) await page.waitForFunction(() => window.seen.boss !== null, undefined, { timeout: WATCH_SLICE_MS }).catch(() => {});
+    }
+    if (!wasHere) await expect(page, `the banner reads "${banner}" as it comes`, page.waitForFunction((text) => window.seen.banners.includes(text), banner, { timeout: 5000 }).then(() => true, () => false));
+    await page.screenshot({ path: `${out}/${name}-arrives.png` });
+
+    // Close up, its name and level are over its head.
+    await expect(page, `walked up to the ${name}`, walkUpTo(page, minusZ));
+    await expect(page, `"${label}" shows over it`, page.getByText(label, { exact: true }).first().waitFor({ state: "attached", timeout: 5000 }).then(() => true, () => false));
+    await page.keyboard.down("Space");
+    const seen = new Set();
+    const until = Date.now() + MOVES_MS;
+    while (seen.size < moves.length && Date.now() < until && !(await page.evaluate(() => window.seen.me?.dead === true || window.seen.boss === null))) {
+      const left = moves.filter((move) => !seen.has(move));
+      const found = await page
+        .waitForFunction((names) => names.find((move) => window.bossShows[move]()) ?? null, left, { timeout: WATCH_SLICE_MS, polling: 50 })
+        .then((handle) => handle.jsonValue(), () => null);
+      if (found) {
+        seen.add(found);
+        await page.screenshot({ path: `${out}/${name}-${found}.png` });
+      } else await clearGate(page, minusZ);
+    }
+    await page.keyboard.up("Space");
+    // On a slow runner the Warrior can fall before every move has come round: one move on screen is the floor.
+    await expect(page, `at least one of the ${name}'s moves drew its marks (saw: ${[...seen].join(", ") || "none"})`, seen.size > 0);
+    console.log(`moves seen: ${[...seen].join(", ")} of ${moves.join(", ")}`);
+    await toGarden(page);
+  } catch (error) {
+    failures.push(failureLine(error));
+    for (const [i, context] of browser.contexts().entries()) for (const page of context.pages()) await page.screenshot({ path: `${out}/${name}-failed-${i + 1}.png` }).catch(() => {});
+  } finally {
+    await browser.close();
+  }
+  return failures;
+};

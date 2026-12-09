@@ -55,6 +55,8 @@ import {
   type PlainsMap,
   type QuestId,
   type QuestState,
+  isMonsterKind,
+  SAID_BOSSES,
 } from "./plains";
 import { GEAR, gearSeen, STARTER_SWORD, type Equipped, type GearSpec } from "./plainsGear";
 import { classLearnedOf, isCastSkill, isJobSkillId, jobOf, jobSkillLevel, knownBefore, savedLearned, UPGRADE_SET, type CastSkill, type Job, type LearnedJobSkills } from "./plainsJobs";
@@ -127,7 +129,7 @@ export type Stick = { x: number; z: number };
 
 export type ClientMessage =
   /** `back`: this phone was in this room a moment ago and lost its socket, so it asks for the place it stood. */
-  | { t: "hello"; token: string; autoLock?: boolean; touch?: boolean; from?: string; back?: boolean; appVersion?: string; delta?: boolean; party?: boolean; upgrades?: boolean; /** The latest round of upgrades this phone can draw (UPGRADE_SET); left out by the first build with upgrades, which knows round 1. */ upgradeSet?: number; ultimates?: boolean }
+  | { t: "hello"; token: string; autoLock?: boolean; touch?: boolean; from?: string; back?: boolean; appVersion?: string; delta?: boolean; party?: boolean; upgrades?: boolean; /** The latest round of upgrades this phone can draw (UPGRADE_SET); left out by the first build with upgrades, which knows round 1. */ upgradeSet?: number; ultimates?: boolean; /** It can draw the Giant Monkey and the Giant Bull (SAID_BOSSES). */ bosses?: boolean }
   | { t: "input"; stick: Stick | null; attack: boolean; rewind?: number; lead?: number; at?: number; from?: { x: number; z: number; heading: number } }
   | { t: "touch"; monster: number; rewind?: number; at?: number }
   | { t: "walk"; to: Stick; at?: number }
@@ -166,7 +168,7 @@ export type UltimateShown = { skill: UltimateId; at: number; until: number };
 export type Profile = { name: string; look: Look; gear?: Equipped; job?: Job; party?: string; partyable?: true; member?: string };
 /** A fighter as the state message carries it: the profile only the first time this phone sees them (or when it changes). */
 export type SentFighter = Omit<SeenFighter, keyof Profile> & Partial<Profile>;
-export type SeenMonster = Pick<Monster, "id" | "kind" | "x" | "z" | "heading" | "moving" | "hp" | "hitAt" | "bornAt"> & { stompAt?: number | null; move?: Move | null; aloftSince?: number | null; lowUntil?: number; /** Until when a Pinning Shot holds it where it is, and since when. */ pinnedUntil?: number; pinnedAt?: number; /** Until when a Stunning Charge stuns it. */ dazedUntil?: number };
+export type SeenMonster = Pick<Monster, "id" | "kind" | "x" | "z" | "heading" | "moving" | "hp" | "hitAt" | "bornAt"> & { stompAt?: number | null; /** The stomp it winds up is its second in a row (the Giant Bull). */ stompAgain?: boolean; move?: Move | null; aloftSince?: number | null; lowUntil?: number; /** Until when a Pinning Shot holds it where it is, and since when. */ pinnedUntil?: number; pinnedAt?: number; /** Until when a Stunning Charge stuns it. */ dazedUntil?: number };
 
 export type ServerMessage =
   | { t: "welcome"; you: string; now: number; bag: number; potions?: Potions; skills?: Learned; jobSkills?: LearnedJobSkills; jobUpgrades?: LearnedJobSkills; slots?: Slots; readyAt?: ReadyAt }
@@ -238,6 +240,8 @@ type Player = {
   readySaved: ReadyAt;
   ultSaved?: number;
   ultimates?: boolean;
+  /** It said in its hello it can draw the Giant Monkey and the Giant Bull: other phones are never sent them. */
+  bosses?: boolean;
 };
 
 type PartyAskOpen = { from: string; to: string; kind: PartyAskKind; at: number };
@@ -300,6 +304,7 @@ export class PlainsRoom<Conn> {
   private readonly waiting = new Set<Conn>();
   private readonly admitting = new Set<Conn>();
   private readonly saysUltimates = new Map<Conn, boolean>();
+  private readonly saysBosses = new Map<Conn, boolean>();
   private readonly departed = new Map<string, { player: Player; leftAt: number }>();
   /** Where each fighter whose socket dropped stood, for KEEP_LOST_MS. */
   private readonly lost = new Map<string, { x: number; z: number; heading: number; at: number }>();
@@ -351,7 +356,10 @@ export class PlainsRoom<Conn> {
   async message(conn: Conn, data: string) {
     const message = parse(data);
     if (!message) return;
-    if (message.t === "hello") this.saysUltimates.set(conn, message.ultimates === true);
+    if (message.t === "hello") {
+      this.saysUltimates.set(conn, message.ultimates === true);
+      this.saysBosses.set(conn, message.bosses === true);
+    }
     if (message.t === "hello") return this.hello(conn, message.token, message.autoLock !== false, message.touch === true, message.from, message.back === true, typeof message.appVersion === "string" ? message.appVersion : undefined, message.delta === true, message.party === true, message.upgrades === true ? upgradeSetOf(message.upgradeSet) : 0);
     const player = this.players.get(conn);
     const field = this.field;
@@ -414,6 +422,7 @@ export class PlainsRoom<Conn> {
 
   closed(conn: Conn) {
     this.saysUltimates.delete(conn);
+    this.saysBosses.delete(conn);
     this.waiting.delete(conn);
     this.admitting.delete(conn);
     const player = this.players.get(conn);
@@ -464,7 +473,8 @@ export class PlainsRoom<Conn> {
     const ultSaved = combatOf(joined.combat, now).ult ?? 0;
     const ultQueued = queued.map((sent) => sent.combat?.ult ?? (sent.died ? 0 : undefined)).filter((ult): ult is number => ult !== undefined).at(-1);
     if (job) fighter.ult = ultQueued ?? ultSaved;
-    fighter.unseen = unseenBy(appVersion);
+    const saysBosses = this.saysBosses.get(conn) === true;
+    fighter.unseen = unseenBy(appVersion, saysBosses);
     const partyable = saysParty || supports(appVersion, "party");
     fighter.party = partyable ? (joined.party ?? null) : null;
     const hp = hpAfter(joined.hp, queued.filter((sent) => this.hpAsOf.get(sent) === (left?.refills ?? 0)));
@@ -479,7 +489,9 @@ export class PlainsRoom<Conn> {
     this.players.set(conn, player);
     player.ultSaved = ultQueued ?? ultSaved;
     player.ultimates = this.saysUltimates.get(conn) === true;
+    player.bosses = saysBosses;
     this.saysUltimates.delete(conn);
+    this.saysBosses.delete(conn);
     this.deps.send(conn, { t: "welcome", you: userId, now, bag, potions, skills, slots: slotsFor(skills, joined.hud), ...(job ? learnedFields(jobSkills, upgradeSet) : {}), ...(Object.keys(readyAt).length > 0 ? { readyAt: readyKnownBefore(readyAt, upgradeSet) } : {}) });
     this.start();
     this.claimForOldApp(conn, player);
@@ -801,7 +813,7 @@ export class PlainsRoom<Conn> {
       // point is its clock on the last move plus the time since the room heard it.
       const ack = to.ack ? Math.round(to.ack.at + field.now - to.ack.heard) : undefined;
       const whole: StateMessage = { t: "state", now: field.now, fighters: sent, monsters, events: this.events, ...(ack === undefined ? {} : { ack }) };
-      const state = filterStateFor(to.appVersion, to.ultimates ? whole : withoutUltimates(whole), monsterKinds, (version, capability) => (capability === "upgrades" ? to.upgradeSet > 0 : supports(version, capability)), to.upgradeSet);
+      const state = filterStateFor(to.appVersion, to.ultimates ? whole : withoutUltimates(whole), monsterKinds, (version, capability) => canDraw(to, version, capability), to.upgradeSet);
       this.deps.send(conn, to.delta ? { ...state, d: 1, fighters: deltaOf(to.delta.fighters, state.fighters, PROFILE_KEYS, texts), monsters: deltaOf(to.delta.monsters, state.monsters, NO_KEYS, texts) } : state);
     }
     this.events = [];
@@ -981,7 +993,20 @@ export class PlainsRoom<Conn> {
   }
 }
 
-export const seenMonster = (m: Monster): SeenMonster => ({ id: m.id, kind: m.kind, x: round2(m.x), z: round2(m.z), heading: round2(m.heading), moving: m.moving, hp: m.hp, hitAt: m.hitAt, bornAt: m.bornAt, ...(m.stompAt !== undefined && m.stompAt !== null ? { stompAt: m.stompAt } : {}), ...(m.move ? { move: { kind: m.move.kind, at: m.move.at, from: spot2(m.move.from), to: spot2(m.move.to) } } : {}), ...(m.aloftSince !== undefined && m.aloftSince !== null ? { aloftSince: m.aloftSince } : {}), ...(m.lowUntil !== undefined ? { lowUntil: m.lowUntil } : {}), ...(m.pinnedUntil !== undefined ? { pinnedUntil: m.pinnedUntil, ...(m.pinnedAt !== undefined ? { pinnedAt: m.pinnedAt } : {}) } : {}), ...(m.dazedUntil !== undefined ? { dazedUntil: m.dazedUntil } : {}) });
+/** Whether a phone can draw something: upgrades and the newer bosses by what it said in its hello, the rest by its version. */
+const canDraw = (to: Pick<Player, "upgradeSet" | "bosses">, version: string | undefined, capability: PlainsCapability) =>
+  capability === "upgrades" ? to.upgradeSet > 0 : isMonsterKind(capability) && SAID_BOSSES.includes(capability) ? to.bosses === true : supports(version, capability);
+
+const moveSeen = (move: Move): Move => ({
+  kind: move.kind,
+  at: move.at,
+  from: spot2(move.from),
+  to: spot2(move.to),
+  ...(move.step === undefined ? {} : { step: move.step }),
+  ...(move.shots === undefined ? {} : { shots: move.shots.map((shot) => ({ at: shot.at, to: spot2(shot.to) })) }),
+});
+
+export const seenMonster = (m: Monster): SeenMonster => ({ id: m.id, kind: m.kind, x: round2(m.x), z: round2(m.z), heading: round2(m.heading), moving: m.moving, hp: m.hp, hitAt: m.hitAt, bornAt: m.bornAt, ...(m.stompAt !== undefined && m.stompAt !== null ? { stompAt: m.stompAt, ...(m.stompAgain ? { stompAgain: true } : {}) } : {}), ...(m.move ? { move: moveSeen(m.move) } : {}), ...(m.aloftSince !== undefined && m.aloftSince !== null ? { aloftSince: m.aloftSince } : {}), ...(m.lowUntil !== undefined ? { lowUntil: m.lowUntil } : {}), ...(m.pinnedUntil !== undefined ? { pinnedUntil: m.pinnedUntil, ...(m.pinnedAt !== undefined ? { pinnedAt: m.pinnedAt } : {}) } : {}), ...(m.dazedUntil !== undefined ? { dazedUntil: m.dazedUntil } : {}) });
 const spot2 = (at: { x: number; z: number }) => ({ x: round2(at.x), z: round2(at.z) });
 
 const splitAfterDeath = (events: readonly FieldEvent[], me: string): (readonly FieldEvent[])[] => {

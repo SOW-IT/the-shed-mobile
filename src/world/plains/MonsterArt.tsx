@@ -1,7 +1,7 @@
 import { memo } from "react";
 import { StyleSheet, Text, View, type ImageStyle, type ViewStyle } from "react-native";
 import Reanimated, { useAnimatedStyle, type AnimatedStyle } from "react-native-reanimated";
-import { HAWK_HIGH, isBossKind, MONSTERS, STOMP_RADIUS, type MoveKind } from "@shared/plains";
+import { HAWK_HIGH, isBossKind, MONSTERS, STOMP_RADIUS, stompOf, type MoveKind } from "@shared/plains";
 import type { SeenMonster } from "@shared/plainsRoom";
 import { garden, plains as colours } from "../palette";
 import { MONSTER_ART as ART } from "./plainsArt";
@@ -14,7 +14,8 @@ type Gait = (typeof MONSTERS)[keyof typeof MONSTERS]["gait"];
 
 type MonsterMotion = { lift: number; glide: number; tilt: number; ring: number; high: number; flap: number; stomp?: number | null; windup?: number | null; flown?: number | null };
 
-type MonsterStill = { k: number; kind: SeenMonster["kind"]; right: boolean; hit: boolean; hp: number; stomp: number | null; windup?: number | null; flown?: number | null; bare?: boolean; flying?: boolean };
+/** `moveKind` and `flightMs`: the pose of the move it is making, when that isn't its one move (a boss's, or a star's throw). */
+type MonsterStill = { k: number; kind: SeenMonster["kind"]; right: boolean; hit: boolean; hp: number; stomp: number | null; windup?: number | null; flown?: number | null; bare?: boolean; flying?: boolean; moveKind?: MoveKind; flightMs?: number };
 
 const flyingArt = (kind: SeenMonster["kind"], flying: boolean) => flying && ART[kind].flying !== undefined;
 
@@ -56,15 +57,15 @@ export const MonsterArt = memo(function MonsterArt({ lift, glide, tilt = 0, high
   const spec = MONSTERS[still.kind];
   const flying = flyingArt(still.kind, still.flying ?? false);
   const height = artWidth(still.kind, flying, still.k) * ART[still.kind].aspect;
-  const pose = poseOf(spec.gait, spec.move?.kind ?? null, spec.move?.flightMs ?? 0, still.k, height, still.right, still.stomp, still.windup ?? null, still.flown ?? null, flying, { lift, glide, tilt, ring: ring ?? 1, high, flap });
+  const pose = poseOf(spec.gait, still.moveKind ?? spec.move?.kind ?? null, still.flightMs ?? spec.move?.flightMs ?? 0, still.k, height, still.right, still.stomp, still.windup ?? null, still.flown ?? null, flying, { lift, glide, tilt, ring: ring ?? 1, high, flap });
   return <MonsterBody {...still} locked={ring !== null} pose={pose} />;
 });
 
 export const MovingMonsterArt = memo(function MovingMonsterArt({ motion, locked, ...still }: MonsterStill & { locked: boolean; motion: { readonly value: MonsterMotion } }) {
   const spec = MONSTERS[still.kind];
   const { gait } = spec;
-  const moveKind = spec.move?.kind ?? null;
-  const flightMs = spec.move?.flightMs ?? 0;
+  const moveKind = still.moveKind ?? spec.move?.kind ?? null;
+  const flightMs = still.flightMs ?? spec.move?.flightMs ?? 0;
   const { k, right, stomp } = still;
   const windup = still.windup ?? null;
   const flown = still.flown ?? null;
@@ -80,7 +81,7 @@ export const MovingMonsterArt = memo(function MovingMonsterArt({ motion, locked,
 
 type Moved = { body: AnimatedStyle<ImageStyle>; shadow: AnimatedStyle<ViewStyle>; ring: AnimatedStyle<ViewStyle>; arrow: AnimatedStyle<ViewStyle>; label: AnimatedStyle<ViewStyle> };
 
-const MonsterBody = ({ k, kind, hit, hp, stomp, bare = false, flying = false, locked, pose }: MonsterStill & { locked: boolean; pose: Moved }) => {
+const MonsterBody = ({ k, kind, hit, hp, stomp, bare = false, flying = false, locked, pose }: Omit<MonsterStill, "moveKind" | "flightMs"> & { locked: boolean; pose: Moved }) => {
   const spec = MONSTERS[kind];
   const art = ART[kind];
   const winged = flyingArt(kind, flying);
@@ -88,7 +89,7 @@ const MonsterBody = ({ k, kind, hit, hp, stomp, bare = false, flying = false, lo
   const boss = isBossKind(kind);
   const width = artWidth(kind, flying, k);
   const height = width * art.aspect;
-  const stompWidth = STOMP_RADIUS * 2 * k;
+  const stompWidth = (stompOf(kind)?.radius ?? STOMP_RADIUS) * 2 * k;
   const stompHeight = stompWidth * TILT;
   return (
     <>
