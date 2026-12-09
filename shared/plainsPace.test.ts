@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { dealtMultiplier, expToNext, HUNTING_MAPS, levelToEnter, MAX_LEVEL, MONSTERS, PLAINS, PLAINS_MAPS, SWING_MS, type MonsterKind, type PlainsMap } from "./plains";
+import { dealtMultiplier, expToNext, HUNTING_MAPS, levelToEnter, MAX_LEVEL, MONSTERS, PLAINS, SWING_MS, type MonsterKind, type PlainsMap } from "./plains";
 import { GEAR, isGearId, swordDamage, type GearId, type GearSpec } from "./plainsGear";
 
 /**

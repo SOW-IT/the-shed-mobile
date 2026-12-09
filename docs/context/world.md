@@ -259,7 +259,7 @@ _Avoid_: base, camp, town (as its name)
 
 **Daniel Kim**:
 The shopkeeper who stands in The Outpost: tap him to open his shop. He sells
-every piece of gear from Lv. 30 (Runed, Obsidian and Dragonscale armour and
+every piece of gear from Lv. 30 (Runed, Obsidian, Dragonscale and Sunforged armour and
 the Lv. 30, 40 and 50 class weapons), every potion including the Elixirs, and buys
 spoils and gear, like Wilfred Teh. He has no Class tab. He stands solid: you
 walk round him, as round a tree trunk.
