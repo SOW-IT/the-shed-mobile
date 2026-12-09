@@ -134,6 +134,38 @@ export const MONSTER_ART: Record<MonsterKind, MonsterArt> = {
     aspect: 1,
     width: 2.2,
   },
+  bat: {
+    source: require("../../../assets/images/plains/bat.png") as ImageSourcePropType,
+    dying: require("../../../assets/images/plains/bat-dying.png") as ImageSourcePropType,
+    aspect: 1,
+    width: 0.85,
+    flying: require("../../../assets/images/plains/bat-flying.png") as ImageSourcePropType,
+    flyingWidth: 1.3,
+  },
+  skeleton: {
+    source: require("../../../assets/images/plains/skeleton.png") as ImageSourcePropType,
+    dying: require("../../../assets/images/plains/skeleton-dying.png") as ImageSourcePropType,
+    aspect: 1,
+    width: 1.15,
+  },
+  mummy: {
+    source: require("../../../assets/images/plains/mummy.png") as ImageSourcePropType,
+    dying: require("../../../assets/images/plains/mummy-dying.png") as ImageSourcePropType,
+    aspect: 1,
+    width: 1.2,
+  },
+  "stone-golem": {
+    source: require("../../../assets/images/plains/stone-golem.png") as ImageSourcePropType,
+    dying: require("../../../assets/images/plains/stone-golem-dying.png") as ImageSourcePropType,
+    aspect: 1,
+    width: 1.55,
+  },
+  "golem-king": {
+    source: require("../../../assets/images/plains/golem-king.png") as ImageSourcePropType,
+    dying: require("../../../assets/images/plains/golem-king-dying.png") as ImageSourcePropType,
+    aspect: 1,
+    width: 2.4,
+  },
 };
 
 export const SPOIL_ASPECT = 139 / 160;
@@ -157,6 +189,10 @@ export const SPOIL_ART: Record<SpoilId, ImageSourcePropType> = {
   "boar-tusk": require("../../../assets/images/plains/boar-tusk.png") as ImageSourcePropType,
   "hawk-feather": require("../../../assets/images/plains/hawk-feather.png") as ImageSourcePropType,
   "bull-horn": require("../../../assets/images/plains/bull-horn.png") as ImageSourcePropType,
+  "bat-wing": require("../../../assets/images/plains/bat-wing.png") as ImageSourcePropType,
+  "old-bone": require("../../../assets/images/plains/old-bone.png") as ImageSourcePropType,
+  "linen-wrap": require("../../../assets/images/plains/linen-wrap.png") as ImageSourcePropType,
+  "golem-core": require("../../../assets/images/plains/golem-core.png") as ImageSourcePropType,
 };
 
 export const FIELD_ART: Record<PlainsMap, ImageSourcePropType> = {
@@ -171,6 +207,9 @@ export const FIELD_ART: Record<PlainsMap, ImageSourcePropType> = {
   highlands1: require("../../../assets/images/plains/field-highlands-1.jpg") as ImageSourcePropType,
   highlands2: require("../../../assets/images/plains/field-highlands-2.jpg") as ImageSourcePropType,
   highlands3: require("../../../assets/images/plains/field-highlands-3.jpg") as ImageSourcePropType,
+  ruins1: require("../../../assets/images/plains/field-ruins-1.jpg") as ImageSourcePropType,
+  ruins2: require("../../../assets/images/plains/field-ruins-2.jpg") as ImageSourcePropType,
+  ruins3: require("../../../assets/images/plains/field-ruins-3.jpg") as ImageSourcePropType,
   outpost: require("../../../assets/images/plains/field-outpost.jpg") as ImageSourcePropType,
 };
 

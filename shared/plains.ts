@@ -47,7 +47,7 @@ import type { Combat } from "./plainsCombat";
 import { PARTY_MAX, PARTY_MIN_APP_VERSION, partyExp, partyMates, type PartyView } from "./plainsParty";
 import { DANIEL_KIM, WALK_SPEED } from "./world";
 
-export const PLAINS_MAPS = ["plains1", "plains2", "plains3", "forest1", "forest2", "forest3", "beach1", "beach2", "highlands1", "highlands2", "highlands3", "outpost"] as const;
+export const PLAINS_MAPS = ["plains1", "plains2", "plains3", "forest1", "forest2", "forest3", "beach1", "beach2", "highlands1", "highlands2", "highlands3", "ruins1", "ruins2", "ruins3", "outpost"] as const;
 export type PlainsMap = (typeof PLAINS_MAPS)[number];
 export const isPlainsMap = (place: unknown): place is PlainsMap => (PLAINS_MAPS as readonly unknown[]).includes(place);
 
@@ -159,11 +159,12 @@ const CAST_ASKS = 4;
 const MAX_MONSTERS = 20;
 export const monsterCount = (people: number) => Math.min(MAX_MONSTERS, 6 + 2 * Math.max(1, people));
 
-export type MonsterKind = "green-snail" | "blue-snail" | "red-snail" | "stump" | "mushroom" | "slime" | "giant-snail" | "horned-mushroom" | "blue-slime" | "monkey" | "snake" | "crab" | "pig" | "ribboned-pig" | "lobster" | "deer" | "boar" | "hawk" | "bull" | "giant-monkey" | "giant-bull";
+export type MonsterKind = "green-snail" | "blue-snail" | "red-snail" | "stump" | "mushroom" | "slime" | "giant-snail" | "horned-mushroom" | "blue-slime" | "monkey" | "snake" | "crab" | "pig" | "ribboned-pig" | "lobster" | "deer" | "boar" | "hawk" | "bull" | "giant-monkey" | "giant-bull" | "bat" | "skeleton" | "mummy" | "stone-golem" | "golem-king";
 export const GIANT_SNAIL_KIND: MonsterKind = "giant-snail";
 export const GIANT_MONKEY_KIND: MonsterKind = "giant-monkey";
 export const GIANT_BULL_KIND: MonsterKind = "giant-bull";
-const BOSS_KINDS: ReadonlySet<MonsterKind> = new Set([GIANT_SNAIL_KIND, GIANT_MONKEY_KIND, GIANT_BULL_KIND]);
+export const GOLEM_KING_KIND: MonsterKind = "golem-king";
+const BOSS_KINDS: ReadonlySet<MonsterKind> = new Set([GIANT_SNAIL_KIND, GIANT_MONKEY_KIND, GIANT_BULL_KIND, GOLEM_KING_KIND]);
 export const isBossKind = (kind: MonsterKind) => BOSS_KINDS.has(kind);
 /**
  * The bosses a phone knows only when it says so in its hello (`bosses`), not by its version: the number this release
@@ -181,10 +182,12 @@ export const BOSS_RESPAWN_MAX_MS = 90_000;
 export const GIANT_SNAIL_BANNER = "Something big stirs in The Plains 3...";
 export const GIANT_MONKEY_BANNER = "Something big stirs in The Forest 3...";
 export const GIANT_BULL_BANNER = "The ground shakes in The Highlands 3...";
+export const GOLEM_KING_BANNER = "Stone grinds on stone in The Ruins 3...";
 const BOSS_DROP_CHANCE = 1 / 10;
 export const GIANT_SNAIL_DROPS = ["steel-helmet", "steel-plate"] as const satisfies readonly GearId[];
 const GIANT_MONKEY_DROPS = ["gilded-helmet", "gilded-plate"] as const satisfies readonly GearId[];
 const GIANT_BULL_DROPS = ["runed-helmet", "runed-plate"] as const satisfies readonly GearId[];
+const GOLEM_KING_DROPS = ["runed-helmet", "runed-plate"] as const satisfies readonly GearId[];
 export const STOMP_GAP_MS = { min: 2000, max: 5000 } as const;
 export const STOMP_WINDUP_MS = 1200;
 export const STOMP_RADIUS = 2.4;
@@ -195,7 +198,7 @@ export const STOMP_RADIUS = 2.4;
  */
 type StompSpec = { windupMs: number; radius: number; triggerRange: number; damage: { min: number; max: number }; knockback: number; gapMs: { min: number; max: number }; again?: { windupMs: number } };
 export const classQuestExp = () => Math.round(questBar(10) / 2);
-export type SpoilId = "green-snail-shell" | "blue-snail-shell" | "red-snail-shell" | "tree-branch" | "mushroom-cap" | "slime-gel" | "mushroom-horn" | "blue-slime-gel" | "banana" | "snake-skin" | "crab-claw" | "truffle" | "pink-ribbon" | "lobster-tail" | "antler" | "boar-tusk" | "hawk-feather" | "bull-horn";
+export type SpoilId = "green-snail-shell" | "blue-snail-shell" | "red-snail-shell" | "tree-branch" | "mushroom-cap" | "slime-gel" | "mushroom-horn" | "blue-slime-gel" | "banana" | "snake-skin" | "crab-claw" | "truffle" | "pink-ribbon" | "lobster-tail" | "antler" | "boar-tusk" | "hawk-feather" | "bull-horn" | "bat-wing" | "old-bone" | "linen-wrap" | "golem-core";
 type Gait = "glide" | "hop" | "bounce" | "leap" | "slither" | "scuttle" | "trot" | "wiggle" | "bound";
 
 /**
@@ -274,6 +277,8 @@ const GIANT_SNAIL_EXP = 190;
 /** The Giant Monkey and the Giant Bull pay the snake's and the bull's EXP per HP (Daniel, 9 Dec, Q4). */
 const GIANT_MONKEY_EXP = 580;
 const GIANT_BULL_EXP = 960;
+/** The stone golem's EXP per HP, as the Giant Bull pays the bull's. */
+const GOLEM_KING_EXP = 2110;
 const BOSS_MOVE_GAP_MS = { min: 3000, max: 6000 } as const;
 export const monsterExp = (level: number) =>
   Math.max(1, Math.round(level < 10 ? MONSTER_EXP_AT_1 * (MONSTER_EXP_AT_10 / MONSTER_EXP_AT_1) ** ((level - 1) / 9) : MONSTER_EXP_AT_10 * MONSTER_EXP_LATE_GROWTH ** (level - 10)));
@@ -553,6 +558,80 @@ export const MONSTERS: Record<MonsterKind, MonsterSpec> = {
     stomp: { windupMs: 1200, radius: 3, triggerRange: 3, damage: { min: 95, max: 110 }, knockback: 1.6, gapMs: BOSS_MOVE_GAP_MS, again: { windupMs: BUMP_GUARD_MS } },
     moves: [{ kind: "charge", windupMs: MOVE_WINDUP_MS, flightMs: 450, gapMs: BOSS_MOVE_GAP_MS, triggerRange: 6, minRange: 3, reach: 5, radius: 0.75, damage: { min: 85, max: 98 }, knockback: 1.8, recoverMs: 1000, chain: { count: 3, windupMs: 400 } }],
   },
+  // The Ruins (Daniel, 8 Dec, Q5): "bats dart in/out like the hawk dive". A bat dives sooner and more often than the
+  // hawk and is low for less time after, so it is in reach in short bursts.
+  bat: {
+    name: "Bat",
+    plural: "bats",
+    level: 24,
+    hp: 680,
+    touch: { min: 53, max: 60 },
+    exp: monsterExp(24),
+    wanderSpeed: WALK_SPEED * 0.3,
+    chaseSpeed: WALK_SPEED * 0.85,
+    spoil: { id: "bat-wing", chance: 0.025 },
+    gait: "hop",
+    move: { kind: "dive", windupMs: MOVE_WINDUP_MS, flightMs: 300, gapMs: { min: 2000, max: 3200 }, triggerRange: 6, reach: 6, radius: 1.0, damage: { min: 61, max: 69 }, knockback: 0.8, lowMs: 1600 },
+  },
+  skeleton: {
+    name: "Skeleton",
+    plural: "skeletons",
+    level: 26,
+    hp: 770,
+    touch: { min: 57, max: 65 },
+    exp: monsterExp(26),
+    wanderSpeed: WALK_SPEED * 0.4,
+    chaseSpeed: WALK_SPEED * 0.62,
+    spoil: { id: "old-bone", chance: 0.025 },
+    gait: "trot",
+  },
+  mummy: {
+    name: "Mummy",
+    plural: "mummies",
+    level: 30,
+    hp: 1120,
+    touch: { min: 65, max: 74 },
+    exp: monsterExp(30),
+    wanderSpeed: WALK_SPEED * 0.3,
+    chaseSpeed: WALK_SPEED * 0.46,
+    spoil: { id: "linen-wrap", chance: 0.025 },
+    gait: "glide",
+  },
+  // "Golems slow heavy hitters" (Q5): the slowest walker in the Ruins, with a slam that winds up a full second over a
+  // small ring round it, so it can be walked out of.
+  "stone-golem": {
+    name: "Stone golem",
+    plural: "stone golems",
+    level: 34,
+    hp: 1400,
+    touch: { min: 73, max: 83 },
+    exp: monsterExp(34),
+    wanderSpeed: WALK_SPEED * 0.25,
+    chaseSpeed: WALK_SPEED * 0.4,
+    spoil: { id: "golem-core", chance: 0.025 },
+    gait: "trot",
+    stomp: { windupMs: 1000, radius: 1.5, triggerRange: 1.3, damage: { min: 96, max: 108 }, knockback: 1.4, gapMs: { min: 3500, max: 6000 } },
+  },
+  // The Ruins 3's boss (Daniel, 8 Dec, Q7): a big slam round itself up close, and boulders thrown at you or all round
+  // it from further off. No hit stuns or pushes it.
+  "golem-king": {
+    name: "Golem King",
+    plural: "golem kings",
+    level: 36,
+    hp: 12000,
+    touch: { min: 84, max: 95 },
+    exp: GOLEM_KING_EXP,
+    wanderSpeed: WALK_SPEED * 0.25,
+    chaseSpeed: WALK_SPEED * 0.42,
+    spoil: { id: "golem-core", chance: 0.2 },
+    gait: "trot",
+    steady: true,
+    stomp: { windupMs: 1300, radius: 3.2, triggerRange: 3, damage: { min: 120, max: 138 }, knockback: 1.7, gapMs: BOSS_MOVE_GAP_MS },
+    moves: [
+      { kind: "barrage", windupMs: 800, flightMs: 650, gapMs: BOSS_MOVE_GAP_MS, triggerRange: 7, minRange: 3, reach: 7, radius: 1.0, damage: { min: 90, max: 104 }, knockback: 1.0, shots: { count: 4, everyMs: 450 } },
+      { kind: "star", windupMs: 1000, flightMs: 650, gapMs: BOSS_MOVE_GAP_MS, triggerRange: 7, minRange: 3, reach: 5, radius: 1.0, damage: { min: 90, max: 104 }, knockback: 1.0, rays: { count: 6, at: [2.5, 5] } },
+    ],
+  },
 };
 
 /** Every special move a monster can make: a boss's list, or the one move of a monster that has one. */
@@ -693,6 +772,10 @@ export const SPOILS: Record<SpoilId, { name: string }> = {
   "boar-tusk": { name: "Boar tusk" },
   "hawk-feather": { name: "Hawk feather" },
   "bull-horn": { name: "Bull horn" },
+  "bat-wing": { name: "Bat wing" },
+  "old-bone": { name: "Old bone" },
+  "linen-wrap": { name: "Linen wrap" },
+  "golem-core": { name: "Golem core" },
 };
 export const SPOIL_NAMES = Object.fromEntries(Object.entries(SPOILS).map(([id, spoil]) => [id, spoil.name])) as Record<SpoilId, string>;
 export const isSpoilId = (id: string): id is SpoilId => Object.hasOwn(SPOILS, id);
@@ -732,8 +815,8 @@ type MapSpec = {
   shut?: ShutGate;
   keeper?: Spot;
 };
-type ShutGate = Spot & { title: string; note: string };
-export const RUINS = { title: "The Ruins", recommended: [23, 32] as const, note: "Coming soon", closed: "The Ruins aren't open yet" };
+type ShutGate = Spot & { title: string; note: string; closed: string };
+export const MOUNTAINS = { title: "The Mountains", recommended: [35, 47] as const, note: "Coming soon", closed: "The Mountains aren't open yet" };
 
 export type TreeKind = "round" | "autumn" | "pine" | "palm";
 type FieldTree = Spot & { id: string; kind: TreeKind };
@@ -878,11 +961,11 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     portals: [
       { to: "highlands1", ...NEAR_GATE, title: "The Highlands 1" },
       { to: "highlands3", ...FAR_GATE, title: "The Highlands 3" },
+      { to: "ruins1", ...BRANCH_GATE, title: "The Ruins 1" },
     ],
     signpost: { ...SIGNPOST_SPOT, quests: "highlands2" },
     trees: fieldTrees("highlands2", ["pine", "round"], [[-4.2, -3], [1.6, -4.4], [5.8, -2.2], [-5, 0.8], [-2.4, 0.6], [3.4, 2.4]]),
     maxKillsPerMinute: 20,
-    shut: { ...BRANCH_GATE, title: RUINS.title, note: RUINS.note },
   },
   highlands3: {
     title: "The Highlands 3",
@@ -895,12 +978,51 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     maxKillsPerMinute: 20,
     boss: { kind: GIANT_BULL_KIND, banner: GIANT_BULL_BANNER, drops: GIANT_BULL_DROPS, dropChance: BOSS_DROP_CHANCE, weaponLevel: 30 },
   },
+  ruins1: {
+    title: "The Ruins 1",
+    recommended: [23, 27],
+    monsters: ["bat", "bat", "skeleton"],
+    start: { x: -9.4, z: 6.4 },
+    portals: [
+      { to: "highlands2", ...NEAR_GATE, title: "The Highlands 2" },
+      { to: "ruins2", ...FAR_GATE, title: "The Ruins 2" },
+    ],
+    signpost: { ...SIGNPOST_SPOT, quests: "ruins1" },
+    trees: fieldTrees("ruins1", ["pine", "round"], [[-5.2, -3.6], [0.4, -4.4], [6, -3.4], [-4.8, 0.6], [-1.8, 1.4], [4.4, 0.6], [6.4, 4.8]]),
+    maxKillsPerMinute: 20,
+  },
+  ruins2: {
+    title: "The Ruins 2",
+    recommended: [27, 31],
+    monsters: ["skeleton", "skeleton", "mummy"],
+    start: { x: -9.4, z: 6.4 },
+    portals: [
+      { to: "ruins1", ...NEAR_GATE, title: "The Ruins 1" },
+      { to: "ruins3", ...FAR_GATE, title: "The Ruins 3" },
+      { to: "outpost", ...BRANCH_GATE, title: "The Outpost" },
+    ],
+    signpost: { ...SIGNPOST_SPOT, quests: "ruins2" },
+    trees: fieldTrees("ruins2", ["pine", "round"], [[-3.6, -4.2], [2.2, -3.2], [6.4, -4.4], [-5.6, -0.4], [-2.8, 2.2], [3, 1.4], [6.2, 4.6]]),
+    maxKillsPerMinute: 20,
+  },
+  ruins3: {
+    title: "The Ruins 3",
+    recommended: [31, 35],
+    monsters: ["mummy", "mummy", "stone-golem"],
+    start: { x: -9.4, z: 6.4 },
+    portals: [{ to: "ruins2", ...NEAR_GATE, title: "The Ruins 2" }],
+    signpost: { ...SIGNPOST_SPOT, quests: "ruins3" },
+    trees: fieldTrees("ruins3", ["pine", "round"], [[-5.4, -4.2], [-0.6, -3.4], [5.2, -2.4], [-4.6, 1.2], [-2.4, -0.8], [3.6, 2.6], [-4.2, 5.4]]),
+    maxKillsPerMinute: 20,
+    boss: { kind: GOLEM_KING_KIND, banner: GOLEM_KING_BANNER, drops: GOLEM_KING_DROPS, dropChance: BOSS_DROP_CHANCE, weaponLevel: 30 },
+    shut: { ...FAR_GATE, title: MOUNTAINS.title, note: MOUNTAINS.note, closed: MOUNTAINS.closed },
+  },
   outpost: {
     title: "The Outpost",
     recommended: [30, null],
     monsters: [],
     start: { x: -9.4, z: 6.4 },
-    portals: [{ to: "highlands2", ...NEAR_GATE, title: "The Highlands 2" }],
+    portals: [{ to: "ruins2", ...NEAR_GATE, title: "The Ruins 2" }],
     trees: fieldTrees("outpost", ["pine", "round"], [[-5.6, -3.6], [-1.2, -4.4], [4.4, -4.2], [7.8, -0.8], [5.4, 3.6], [-1.6, 1.6]]),
     maxKillsPerMinute: 0,
     keeper: { x: DANIEL_KIM.x, z: DANIEL_KIM.z },
@@ -909,7 +1031,7 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
 
 const SOLIDS = new Map<PlainsMap, readonly Spot[]>(PLAINS_MAPS.map((map) => [map, [...PLAINS[map].trees, ...(PLAINS[map].keeper ? [PLAINS[map].keeper] : [])]]));
 const solidsOf = (map: PlainsMap) => SOLIDS.get(map) ?? PLAINS[map].trees;
-export const hasMonsters = (map: PlainsMap) => PLAINS[map].monsters.length > 0;
+const hasMonsters = (map: PlainsMap) => PLAINS[map].monsters.length > 0;
 /** Every map with monsters, quests and a signpost: all but The Outpost. */
 export const HUNTING_MAPS = PLAINS_MAPS.filter(hasMonsters);
 
@@ -2090,7 +2212,7 @@ const strike = (field: Field, f: Fighter, target: Monster, damage: number, aimed
   const push = hitPush(aimed, f.level, target.kind, damage, skill);
   const boss = isBossKind(target.kind);
   // A steady boss (the Giant Monkey, the Giant Bull) is never stunned or pushed by a hit, as a monster mid-move isn't.
-  const stomping = (boss && target.stompAt !== undefined && target.stompAt !== null) || moving(target) || spec.steady === true;
+  const stomping = (target.stompAt !== undefined && target.stompAt !== null) || moving(target) || spec.steady === true;
   if (skill === undefined || !isUltimateId(skill)) fillMeter(field, f, Math.min(damage, Math.max(0, target.hp)));
   target.hp -= damage;
   target.hitAt = field.now;
@@ -3733,6 +3855,15 @@ export const QUESTS = {
   "seeing-red": { title: "Seeing red", map: "highlands3", goal: { hawk: 10, bull: 5 }, coins: 11 },
   "by-the-horns": { title: "By the horns", map: "highlands3", goal: { hawk: 20, bull: 10 }, coins: 12, after: "seeing-red" },
   "top-of-the-world": { title: "Top of the world", map: "highlands3", goal: { hawk: 32, bull: 16 }, coins: 13, after: "by-the-horns" },
+  "bats-in-the-belfry": { title: "Bats in the belfry", map: "ruins1", goal: { bat: 10, skeleton: 5 }, coins: 12 },
+  "bone-dry": { title: "Bone dry", map: "ruins1", goal: { bat: 20, skeleton: 10 }, coins: 13, after: "bats-in-the-belfry" },
+  "skeleton-crew": { title: "Skeleton crew", map: "ruins1", goal: { bat: 32, skeleton: 16 }, coins: 15, after: "bone-dry" },
+  "under-wraps": { title: "Under wraps", map: "ruins2", goal: { skeleton: 10, mummy: 5 }, coins: 13 },
+  "bare-bones": { title: "Bare bones", map: "ruins2", goal: { skeleton: 20, mummy: 10 }, coins: 15, after: "under-wraps" },
+  "curse-of-the-tomb": { title: "Curse of the tomb", map: "ruins2", goal: { skeleton: 32, mummy: 16 }, coins: 16, after: "bare-bones" },
+  "set-in-stone": { title: "Set in stone", map: "ruins3", goal: { mummy: 10, "stone-golem": 5 }, coins: 15 },
+  "rock-bottom": { title: "Rock bottom", map: "ruins3", goal: { mummy: 20, "stone-golem": 10 }, coins: 16, after: "set-in-stone" },
+  "heart-of-stone": { title: "Heart of stone", map: "ruins3", goal: { mummy: 32, "stone-golem": 16 }, coins: 18, after: "rock-bottom" },
 } as const satisfies Record<string, QuestSpec>;
 export type QuestId = keyof typeof QUESTS;
 export const QUEST_IDS = Object.keys(QUESTS) as QuestId[];

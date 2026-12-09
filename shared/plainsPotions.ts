@@ -1,4 +1,4 @@
-export type PotionSeller = "everyone" | "danielkim" | "nobody";
+type PotionSeller = "everyone" | "danielkim" | "nobody";
 
 export const POTIONS = {
   "red-potion": { name: "Red potion", restores: "hp", amount: 30, pack: 10, price: 1, onSale: true, seller: "everyone" },

@@ -29,7 +29,11 @@ const bestSword = (level: number): Sword => {
   return fits.reduce((best, s) => (s.min + s.max > best.min + best.max ? s : best));
 };
 
-const BRANCH_MAPS: readonly PlainsMap[] = ["beach1", "beach2"];
+/**
+ * Off the main road: the Beach, and since the Ruins opened The Highlands 3, now a dead end beside The Ruins 1 (the
+ * main road runs on through the Ruins to the Mountains, Q2).
+ */
+const BRANCH_MAPS: readonly PlainsMap[] = ["beach1", "beach2", "highlands3"];
 const MAIN_ROAD = HUNTING_MAPS.filter((map) => !BRANCH_MAPS.includes(map));
 // You hunt on the highest map of the main road you may enter, its spawn list in order (two of the first kind for each of the second).
 const mapFor = (level: number): PlainsMap => MAIN_ROAD.filter((map) => levelToEnter(map) <= level).reduce((a, b) => (levelToEnter(b) >= levelToEnter(a) ? b : a));
@@ -51,17 +55,17 @@ const minutesAt = (level: number, on: PlainsMap = mapFor(level)) => {
   return expToNext(level) / ((exp * 60_000) / ms);
 };
 
-const PACED_UNTIL = 30;
+const PACED_UNTIL = 35;
 const minutes = Array.from({ length: PACED_UNTIL - 1 }, (_, i) => minutesAt(i + 1));
 const growth = (level: number) => minutes[level - 1] / minutes[level - 2];
 const total = (from: number, to: number) => minutes.slice(from - 1, to - 1).reduce((a, b) => a + b, 0);
-/** The Lv. 20 class weapons are 20% stronger, so Lv. 20 may be a little quicker than Lv. 19: the reward for buying one. */
-const WEAPON_LEVEL = 20;
+/** Each tier of class weapon is a clear jump, so its level may be a little quicker than the one before: the reward for buying one. */
+const WEAPON_LEVELS: readonly number[] = [20, 30];
 
 describe("the levelling pace, hunting on the right map", () => {
-  test("the yardstick: a Steel sword at Lv. 9, the Lv. 10 class weapon, then the Lv. 20 one; and the right map for each level", () => {
-    expect([1, 3, 6, 9, 10, 19, 20].map((level) => bestSword(level).id)).toEqual(["starter-sword", "bronze-sword", "iron-sword", "steel-sword", "apprentice-greatsword", "apprentice-greatsword", "knight-greatsword"]);
-    expect([1, 2, 3, 5, 6, 8, 9, 11, 12, 15, 17, 18, 21, 24, 29].map(mapFor)).toEqual(["plains1", "plains1", "plains2", "plains2", "plains3", "plains3", "forest1", "forest1", "forest2", "forest3", "forest3", "highlands1", "highlands2", "highlands3", "highlands3"]);
+  test("the yardstick: a Steel sword at Lv. 9, the Lv. 10 class weapon, then the Lv. 20 and Lv. 30 ones; and the right map for each level, the Ruins after The Highlands 2", () => {
+    expect([1, 3, 6, 9, 10, 19, 20, 29, 30].map((level) => bestSword(level).id)).toEqual(["starter-sword", "bronze-sword", "iron-sword", "steel-sword", "apprentice-greatsword", "apprentice-greatsword", "knight-greatsword", "knight-greatsword", "champion-greatsword"]);
+    expect([1, 2, 3, 5, 6, 8, 9, 11, 12, 15, 17, 18, 21, 22, 23, 26, 27, 30, 31, 34].map(mapFor)).toEqual(["plains1", "plains1", "plains2", "plains2", "plains3", "plains3", "forest1", "forest1", "forest2", "forest3", "forest3", "highlands1", "highlands2", "highlands2", "ruins1", "ruins1", "ruins2", "ruins2", "ruins3", "ruins3"]);
   });
 
   test("Lv. 1 takes about 2 minutes, Lv. 10 about 11, Lv. 1 to 10 about 40 minutes and Lv. 10 to 30 about 6 hours (Daniel, Q97: keep Lv. 1 quick; 7 Dec: monsters give 25% more; 9 Dec: Lv. 1 to 30 about 20% faster than before)", () => {
@@ -75,13 +79,25 @@ describe("the levelling pace, hunting on the right map", () => {
     expect(total(10, 30) / 60).toBeLessThan(7);
   });
 
-  test("no level is quicker than the one before, but Lv. 20 with its new weapon", () => {
-    for (let level = 2; level < PACED_UNTIL; level++) expect(growth(level)).toBeGreaterThanOrEqual(level === WEAPON_LEVEL ? 0.85 : 1);
+  test("no level is quicker than the one before, but Lv. 20 and Lv. 30 with their new weapons", () => {
+    for (let level = 2; level < PACED_UNTIL; level++) expect(growth(level), `Lv. ${level}`).toBeGreaterThanOrEqual(WEAPON_LEVELS.includes(level) ? 0.85 : 1);
   });
 
-  test("the Lv. 20 weapon is a clear jump: Lv. 20 takes 5% to 15% less time than Lv. 19 (Daniel, 8 Dec: \"the weapons should be a bit more further apart\")", () => {
-    expect(growth(WEAPON_LEVEL)).toBeGreaterThan(0.85);
-    expect(growth(WEAPON_LEVEL)).toBeLessThan(0.95);
+  test("each new weapon is a clear jump: Lv. 20 and Lv. 30 take 5% to 15% less time than the level before (Daniel, 8 Dec: \"the weapons should be a bit more further apart\")", () => {
+    for (const level of WEAPON_LEVELS) {
+      expect(growth(level), `Lv. ${level}`).toBeGreaterThan(0.85);
+      expect(growth(level), `Lv. ${level}`).toBeLessThan(0.95);
+    }
+  });
+
+  test("the Ruins: each level takes 3% to 10% longer than the last from Lv. 23 to 34, but Lv. 30's weapon; Lv. 30 to 35 about 2 to 3.5 hours", () => {
+    for (let level = 23; level < PACED_UNTIL; level++) {
+      if (WEAPON_LEVELS.includes(level)) continue;
+      expect(growth(level), `Lv. ${level}`).toBeGreaterThanOrEqual(1.03);
+      expect(growth(level), `Lv. ${level}`).toBeLessThanOrEqual(1.1);
+    }
+    expect(total(30, 35) / 60).toBeGreaterThan(2);
+    expect(total(30, 35) / 60).toBeLessThan(3.5);
   });
 
   test("below Lv. 11 each level takes 10% to 30% longer than the last, a new map included", () => {

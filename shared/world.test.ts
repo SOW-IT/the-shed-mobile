@@ -460,7 +460,7 @@ describe("takeToken", () => {
 describe("places and the pads between them", () => {
   test("every place has a title, and only the listed ones are places", () => {
     for (const place of PLACES) expect(PLACE_TITLES[place]).toMatch(/^The /);
-    expect(PLACES.map(placeName)).toEqual(["Garden", "Chapel", "Campfire", "Café", "Beach", "Library", "Plains 1", "Plains 2", "Plains 3", "Forest 1", "Forest 2", "Forest 3", "Beach 1", "Beach 2", "Highlands 1", "Highlands 2", "Highlands 3", "Outpost"]);
+    expect(PLACES.map(placeName)).toEqual(["Garden", "Chapel", "Campfire", "Café", "Beach", "Library", "Plains 1", "Plains 2", "Plains 3", "Forest 1", "Forest 2", "Forest 3", "Beach 1", "Beach 2", "Highlands 1", "Highlands 2", "Highlands 3", "Ruins 1", "Ruins 2", "Ruins 3", "Outpost"]);
     expect(placeName("home")).toBe("Home");
     expect(isPlace("chapel")).toBe(true);
     expect(isPlace("moon")).toBe(false);
@@ -504,8 +504,12 @@ describe("places and the pads between them", () => {
       beach1: ["beach2", "forest1"],
       beach2: ["beach1"],
       highlands1: ["forest3", "highlands2"],
-      highlands2: ["highlands1", "highlands3"],
+      highlands2: ["highlands1", "highlands3", "ruins1"],
       highlands3: ["highlands2"],
+      ruins1: ["highlands2", "ruins2"],
+      ruins2: ["outpost", "ruins1", "ruins3"],
+      ruins3: ["ruins2"],
+      outpost: ["ruins2"],
     });
     for (const place of PLACES.filter((p) => p !== "beach")) {
       for (const pad of PORTALS[place]) expect(PORTALS[pad.to].some((back) => back.to === place)).toBe(true);
@@ -605,7 +609,7 @@ describe("places and the pads between them", () => {
         pairs++;
       }
     }
-    expect(pairs).toBe(32);
+    expect(pairs).toBe(40);
   });
 
   test("from the Campfire you land on the Chapel's Campfire pad on its right, facing west", () => {

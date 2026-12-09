@@ -8,7 +8,7 @@ export type GearKeeper = (typeof GEAR_KEEPERS)[number];
 export const GEAR_KEEPER_NPCS = { wilfred: WILFRED, danielkim: DANIEL_KIM } as const;
 
 /** Daniel, 8 Dec (Q11): Daniel Kim sells every piece from Lv. 30, Wilfred Teh only the gear below it. */
-export const HIGH_GEAR_LEVEL = 30;
+const HIGH_GEAR_LEVEL = 30;
 
 export const gearSellerOf = (id: GearId): GearKeeper => (GEAR[id].level >= HIGH_GEAR_LEVEL ? "danielkim" : "wilfred");
 

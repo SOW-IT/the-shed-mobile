@@ -1,15 +1,16 @@
-import { RUINS, type PlainsMap } from "../../../shared/plains";
+import { MOUNTAINS, type PlainsMap } from "../../../shared/plains";
 
 export type MapPlace = "garden" | PlainsMap;
 type At = { x: number; y: number };
-type Region = { title: string; from: number; to: number; top?: number; titleX?: number; ground: "forest" | "beach" | "highlands" | "ruins" | null };
-type LockedSpot = At & { id: "ruins"; title: string; note: string; from: MapPlace };
+type Region = { title: string; from: number; to: number; top?: number; titleX?: number; ground: "forest" | "beach" | "highlands" | "ruins" | "mountains" | null };
+type LockedSpot = At & { id: "mountains"; title: string; note: string; closed: string; from: MapPlace };
 
 const TOP_ROW = 62;
 const MIDDLE_ROW = 140;
 const BRANCH_ROW = 228;
+const OUTPOST_ROW = 318;
 
-export const HEIGHT = 278;
+export const HEIGHT = 366;
 export const SPOTS: Record<MapPlace, At> = {
   garden: { x: 52, y: (TOP_ROW + MIDDLE_ROW) / 2 },
   plains1: { x: 112, y: TOP_ROW },
@@ -23,7 +24,10 @@ export const SPOTS: Record<MapPlace, At> = {
   highlands1: { x: 532, y: TOP_ROW },
   highlands2: { x: 602, y: MIDDLE_ROW },
   highlands3: { x: 672, y: TOP_ROW },
-  outpost: { x: 692, y: BRANCH_ROW },
+  ruins1: { x: 602, y: BRANCH_ROW },
+  ruins2: { x: 732, y: BRANCH_ROW },
+  ruins3: { x: 862, y: BRANCH_ROW },
+  outpost: { x: 797, y: OUTPOST_ROW },
 };
 export const ROADS: readonly (readonly [MapPlace, MapPlace])[] = [
   ["garden", "plains1"],
@@ -37,15 +41,19 @@ export const ROADS: readonly (readonly [MapPlace, MapPlace])[] = [
   ["forest3", "highlands1"],
   ["highlands1", "highlands2"],
   ["highlands2", "highlands3"],
-  ["highlands2", "outpost"],
+  ["highlands2", "ruins1"],
+  ["ruins1", "ruins2"],
+  ["ruins2", "ruins3"],
+  ["ruins2", "outpost"],
 ];
-export const LOCKED_SPOTS: readonly LockedSpot[] = [{ id: "ruins", title: RUINS.title, note: RUINS.note, x: 602, y: BRANCH_ROW, from: "highlands2" }];
+export const LOCKED_SPOTS: readonly LockedSpot[] = [{ id: "mountains", title: MOUNTAINS.title, note: MOUNTAINS.note, closed: MOUNTAINS.closed, x: 902, y: MIDDLE_ROW, from: "ruins3" }];
 export const REGIONS: readonly Region[] = [
   { title: "The Plains", from: 0, to: 287, ground: null },
   { title: "The Forest", from: 287, to: 497, ground: "forest" },
   { title: "The Highlands", from: 497, to: 740, ground: "highlands" },
   { title: "The Beach", from: 200, to: 520, top: 188, titleX: 232, ground: "beach" },
-  { title: "The Ruins", from: 540, to: 700, top: 196, titleX: 666, ground: "ruins" },
+  { title: "The Mountains", from: 740, to: 960, ground: "mountains" },
+  { title: "The Ruins", from: 540, to: 910, top: 160, titleX: 797, ground: "ruins" },
 ];
 export const WIDTH = Math.max(...REGIONS.filter((region) => region.top === undefined).map((region) => region.to));
 export const REGION_TITLE_DROP = 8;

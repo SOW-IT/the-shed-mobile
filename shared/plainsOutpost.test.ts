@@ -25,7 +25,7 @@ import {
 import { DANIEL_KIM, PORTALS } from "./world";
 
 const START = 50_000;
-const BACK = "highlands2" as const;
+const BACK = "ruins2" as const;
 
 const stepTo = (field: Field, until: number) => {
   const events: FieldEvent[] = [];

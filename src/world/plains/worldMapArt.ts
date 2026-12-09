@@ -5,7 +5,7 @@ import { type Box, regionTitleBox, spotBoxes } from "./worldMapView";
 
 type P = { x: number; y: number };
 type Region = (typeof REGIONS)[number];
-type Ground = "plains" | "forest" | "beach" | "highlands" | "ruins";
+type Ground = "plains" | "forest" | "beach" | "highlands" | "ruins" | "mountains";
 type Decor = { at: P; r: number; svg: string };
 
 const SEED = 20261207;
@@ -202,6 +202,12 @@ const column = ({ x, y }: P, s: number, tall: number) =>
 const block = ({ x, y }: P, s: number, turn: number) =>
   `<rect x="${n(x - 3 * s)}" y="${n(y - 2.4 * s)}" width="${n(6 * s)}" height="${n(2.4 * s)}" fill="${c.stone}" stroke="${c.ink}" stroke-width="0.7" transform="rotate(${n(turn)} ${n(x)} ${n(y)})"/>`;
 
+const peak = ({ x, y }: P, s: number) =>
+  shadow(x, y, 9 * s) +
+  `<path d="M${n(x - 11 * s)} ${n(y)}L${n(x - 1 * s)} ${n(y - 16 * s)}L${n(x + 11 * s)} ${n(y)}Z" fill="${c.peak}" stroke="${c.ink}" stroke-width="0.9" stroke-linejoin="round"/>` +
+  `<path d="M${n(x - 1 * s)} ${n(y - 16 * s)}L${n(x + 11 * s)} ${n(y)}L${n(x + 2 * s)} ${n(y)}Z" fill="${c.peakShade}"/>` +
+  `<path d="M${n(x - 4.4 * s)} ${n(y - 10.6 * s)}L${n(x - 1 * s)} ${n(y - 16 * s)}L${n(x + 2.6 * s)} ${n(y - 11 * s)}L${n(x + 0.6 * s)} ${n(y - 12.2 * s)}L${n(x - 1.4 * s)} ${n(y - 10.4 * s)}L${n(x - 2.8 * s)} ${n(y - 11.8 * s)}Z" fill="${c.snow}" stroke="${c.ink}" stroke-width="0.7" stroke-linejoin="round"/>`;
+
 const wave = ({ x, y }: P, s: number) => `<path d="M${n(x - 4 * s)} ${n(y)}q${n(2 * s)} ${n(-2.4 * s)} ${n(4 * s)} 0q${n(2 * s)} ${n(-2.4 * s)} ${n(4 * s)} 0" stroke="${c.wave}" stroke-width="1.1" fill="none" stroke-linecap="round" opacity="0.85"/>`;
 
 const cloud = ({ x, y }: P, s: number) => {
@@ -246,6 +252,11 @@ const DENSITY: Record<Ground, { kind: string; per10k: number; r: number }[]> = {
     { kind: "block", per10k: 3.2, r: 4 },
     { kind: "rock", per10k: 2, r: 5 },
   ],
+  mountains: [
+    { kind: "peak", per10k: 3.2, r: 12 },
+    { kind: "rock", per10k: 2.4, r: 5 },
+    { kind: "pine", per10k: 1.2, r: 6 },
+  ],
 };
 
 const draw = (kind: string, at: P, rand: () => number): string => {
@@ -273,6 +284,8 @@ const draw = (kind: string, at: P, rand: () => number): string => {
       return hill(at, s);
     case "rock":
       return rock(at, s, rand);
+    case "peak":
+      return peak(at, s);
     case "column":
       return column(at, s, 6 + rand() * 6);
     default:
@@ -352,12 +365,12 @@ export const worldMapSvg = (): string => {
   const grounds = REGIONS.filter((region) => region.ground).map((region) => ({ region, d: regionPath(region, rand) }));
   const roads = roadsOf(rand);
   const decor = placeDecor(rand, roads);
-  const shades: Record<Ground, string> = { plains: c.plainsShade, forest: c.forestShade, beach: c.beachShade, highlands: c.highlandsShade, ruins: c.ruinsShade };
+  const shades: Record<Ground, string> = { plains: c.plainsShade, forest: c.forestShade, beach: c.beachShade, highlands: c.highlandsShade, ruins: c.ruinsShade, mountains: c.mountainsShade };
   const meadows = Array.from({ length: Math.round(WIDTH / 40) }, () => ({ x: COAST + rand() * (WIDTH - 2 * COAST), y: COAST + rand() * (HEIGHT - 2 * COAST), w: 14 + rand() * 20 }))
     .filter((p) => onLand(p, 12) && edgeGap(p, regionAt(p)) > p.w + 4)
     .map((p) => ({ region: regionAt(p), svg: `<ellipse cx="${n(p.x)}" cy="${n(p.y)}" rx="${n(p.w)}" ry="${n(p.w * 0.45)}" fill="${shades[groundOf(regionAt(p))]}" opacity="0.7"/>` }));
   const meadowsIn = (region: Region) => meadows.filter((meadow) => meadow.region === region).map((meadow) => meadow.svg);
-  const fills: Record<Ground, string> = { plains: c.plains, forest: c.forest, beach: c.beach, highlands: c.highlands, ruins: c.ruins };
+  const fills: Record<Ground, string> = { plains: c.plains, forest: c.forest, beach: c.beach, highlands: c.highlands, ruins: c.ruins, mountains: c.mountains };
   return [
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${WIDTH} ${HEIGHT}" width="${WIDTH}" height="${HEIGHT}">`,
     `<defs><clipPath id="land"><path d="${coast}"/></clipPath></defs>`,
