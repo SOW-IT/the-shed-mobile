@@ -2125,7 +2125,7 @@ const Effects = ({ cam, view, bagAt }: { cam: PlainsCamera; view: FieldView; bag
             );
           }
           return (
-            <Text key={e.id} style={[styles.damage, e.mine ? styles.damageMine : null, { left: at.x - 40, top: rise, opacity: 1 - age / DAMAGE_MS }]}>
+            <Text key={e.id} style={[styles.damage, e.mine ? styles.damageMine : null, e.poison ? styles.damagePoison : null, { left: at.x - 40, top: rise, opacity: 1 - age / DAMAGE_MS }]}>
               {e.text}
             </Text>
           );
@@ -2421,6 +2421,7 @@ const styles = StyleSheet.create({
   bossBannerText: { color: colours.exp, fontSize: 14, fontWeight: "900", ...textShadow },
   damage: { position: "absolute", width: 80, textAlign: "center", color: hud.card, fontSize: 22, fontWeight: "900", textShadowColor: colours.damageShadow, textShadowOffset: { width: 0, height: 2 }, textShadowRadius: 0 },
   damageMine: { color: colours.hurt },
+  damagePoison: { color: colours.poison, fontSize: 17 },
   damageCrit: { width: 100, fontSize: 32, color: colours.crit },
   claimReward: { position: "absolute", width: 200, alignItems: "center", gap: 2 },
   claimCoinsRow: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 5 },

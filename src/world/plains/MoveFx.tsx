@@ -10,10 +10,11 @@ type Spot = { x: number; z: number };
 const COCONUT = require("../../../assets/images/plains/coconut.png") as ImageSourcePropType;
 const COCONUT_SIZE = 0.38;
 const BOULDER = require("../../../assets/images/plains/boulder.png") as ImageSourcePropType;
-/** What a monster throws: a coconut, or (the Golem King) a boulder, with dust off its hand instead of a leaf. */
+const SAND_CLUMP = require("../../../assets/images/plains/sand-clump.png") as ImageSourcePropType;
+/** What a monster throws: a coconut, or (the Golem King) a boulder, or (the Sand Wyrm) a clump of sand, with dust off its hand instead of a leaf. */
 type ShotArt = { source: ImageSourcePropType; size: number; leaf: boolean };
 const COCONUT_SHOT: ShotArt = { source: COCONUT, size: COCONUT_SIZE, leaf: true };
-const SHOT_ART: Partial<Record<MonsterKind, ShotArt>> = { "golem-king": { source: BOULDER, size: 0.62, leaf: false } };
+const SHOT_ART: Partial<Record<MonsterKind, ShotArt>> = { "golem-king": { source: BOULDER, size: 0.62, leaf: false }, "sand-wyrm": { source: SAND_CLUMP, size: 0.6, leaf: false } };
 const shotArtOf = (kind: MonsterKind) => SHOT_ART[kind] ?? COCONUT_SHOT;
 /** Leaves the monkey's hand this high and lands on the ground; the arc's peak grows with the throw, up to COCONUT_ARC. */
 const COCONUT_HAND = 0.97;

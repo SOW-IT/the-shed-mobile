@@ -1,0 +1,388 @@
+import { describe, expect, test } from "vitest";
+import {
+  acceptClaim,
+  addFighter,
+  advance,
+  BOSS_FIRST_MAX_MS,
+  BOSS_FIRST_MIN_MS,
+  gapAfter,
+  GATE_SPOTS,
+  isBossKind,
+  levelToEnter,
+  maxHp,
+  MONSTERS,
+  monsterExp,
+  moveSpecOf,
+  newField,
+  newFighter,
+  PLAINS,
+  PORTAL_STAND_MS,
+  questBefore,
+  questExp,
+  questGoal,
+  questsOn,
+  questTargets,
+  QUESTS,
+  recommendedLabel,
+  SAND_WYRM_BANNER,
+  SAND_WYRM_KIND,
+  saveDue,
+  SIGNPOST_REACH,
+  spoilPrice,
+  starMarks,
+  STEP_MS,
+  tooLowFor,
+  type Field,
+  type FieldEvent,
+  type Monster,
+  type MonsterKind,
+  type PlainsMap,
+} from "./plains";
+import { isPlace } from "./world";
+
+const START = 50_000;
+const LEVEL = 50;
+const DESERT = ["desert1", "desert2", "desert3"] as const satisfies readonly PlainsMap[];
+const KINDS: readonly MonsterKind[] = ["scorpion", "sand-worm", "vulture"];
+
+const ofKind = <K extends FieldEvent["kind"]>(events: readonly FieldEvent[], kind: K) => events.filter((e): e is Extract<FieldEvent, { kind: K }> => e.kind === kind);
+const distance = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
+
+const monster = (kind: MonsterKind, at: { x: number; z: number }, chasing: string | null, extra: Partial<Monster> = {}): Monster => ({
+  id: 7,
+  kind,
+  x: at.x,
+  z: at.z,
+  heading: 0,
+  moving: false,
+  hp: MONSTERS[kind].hp,
+  chasing,
+  farSince: null,
+  wanderTo: null,
+  restUntil: START + 60_000,
+  damage: {},
+  hitAt: 0,
+  stunUntil: 0,
+  push: null,
+  bornAt: START - 5000,
+  ...extra,
+});
+
+const fieldWith = (map: PlainsMap, fighters: { id: string; at: { x: number; z: number } }[], m: Monster | null) => {
+  const field = newField(map, START, 3);
+  for (const f of fighters) addFighter(field, newFighter(f.id, { level: LEVEL, exp: 0 }, f.at, START));
+  field.monsters = m ? [m] : [];
+  field.respawns = [];
+  field.bossAt = null;
+  return field;
+};
+
+const stepTo = (field: Field, until: number) => {
+  const events: FieldEvent[] = [];
+  while (field.now + STEP_MS <= until) events.push(...advance(field, field.now + STEP_MS));
+  return events;
+};
+
+describe("The Desert 1 to 3 (Daniel, 9 Dec: \"a new area to go from the highlands which is 5 levels per area and has 3 types of monsters\")", () => {
+  test("The Highlands 3's far gate leads to The Desert 1, then on to 2 and 3 and back, Lv. 47-52, 52-57 and 57-62", () => {
+    expect(PLAINS.highlands3.portals.find((p) => p.to === "desert1")).toMatchObject({ x: 10.6, z: -7.4, title: "The Desert 1" });
+    expect(PLAINS.desert1.portals.map((p) => p.to)).toEqual(["highlands3", "desert2"]);
+    expect(PLAINS.desert2.portals.map((p) => p.to)).toEqual(["desert1", "desert3"]);
+    expect(PLAINS.desert3.portals.map((p) => p.to)).toEqual(["desert2"]);
+    expect(DESERT.map(recommendedLabel)).toEqual(["Lv. 47-52", "Lv. 52-57", "Lv. 57-62"]);
+    expect(DESERT.map(levelToEnter)).toEqual([47, 52, 57]);
+    expect(tooLowFor(46, "desert1")).toBe(true);
+    expect(tooLowFor(47, "desert1")).toBe(false);
+    expect(tooLowFor(50, "desert2")).toBe(true);
+    expect(DESERT.map((map) => PLAINS[map].title)).toEqual(["The Desert 1", "The Desert 2", "The Desert 3"]);
+    for (const map of DESERT) expect(PLAINS[map]).toMatchObject({ maxKillsPerMinute: 20, signpost: { quests: map } });
+    for (const map of DESERT) expect(isPlace(map)).toBe(true);
+    expect(PLAINS.highlands3.shut).toBeUndefined();
+  });
+
+  test("a Lv. 1 fighter on The Highlands 3's far gate is taken to The Desert 1: portals take anyone", () => {
+    const field = fieldWith("highlands3", [{ id: "me", at: { x: 10.6, z: -7.4 } }], null);
+    field.fighters.me.level = 1;
+    expect(ofKind(stepTo(field, START + PORTAL_STAND_MS + 100), "portal")[0]).toMatchObject({ fighter: "me", to: "desert1" });
+  });
+
+  test("two of the easier monster for each harder one in The Desert 1 and 2; The Desert 3 is the vultures', with a sand worm for each two", () => {
+    expect(PLAINS.desert1.monsters).toEqual(["scorpion", "scorpion", "sand-worm"]);
+    expect(PLAINS.desert2.monsters).toEqual(["sand-worm", "sand-worm", "vulture"]);
+    expect(PLAINS.desert3.monsters).toEqual(["vulture", "vulture", "sand-worm"]);
+    for (const map of DESERT) {
+      for (const kind of PLAINS[map].monsters) expect(MONSTERS[kind].level, `${map} ${kind}`).toBeLessThanOrEqual(PLAINS[map].recommended[1] ?? 0);
+      expect(MONSTERS[PLAINS[map].monsters[0]].level, map).toBeGreaterThanOrEqual(PLAINS[map].recommended[0]);
+    }
+  });
+
+  test("cacti and palms along the edges, none near a gate, the signpost or the start", () => {
+    for (const map of DESERT) {
+      const spec = PLAINS[map];
+      expect(spec.trees.some((t) => t.kind === "cactus"), map).toBe(true);
+      for (const tree of spec.trees) {
+        expect(["cactus", "palm"]).toContain(tree.kind);
+        for (const gate of GATE_SPOTS) expect(distance(tree, gate), `${map} ${tree.id}`).toBeGreaterThanOrEqual(2.2);
+        expect(distance(tree, spec.start), `${map} ${tree.id}`).toBeGreaterThanOrEqual(2.2);
+        if (spec.signpost) expect(distance(tree, spec.signpost), `${map} ${tree.id}`).toBeGreaterThan(SIGNPOST_REACH);
+      }
+    }
+  });
+
+  test("the ladder: scorpion 48, sand worm 52, vulture 57, each with more HP, touching harder and paying monsterExp of its level", () => {
+    expect(KINDS.map((kind) => MONSTERS[kind].level)).toEqual([48, 52, 57]);
+    expect(KINDS.map((kind) => MONSTERS[kind].hp)).toEqual([4000, 4800, 7600]);
+    expect(KINDS.map((kind) => MONSTERS[kind].touch)).toEqual([
+      { min: 101, max: 114 },
+      { min: 109, max: 123 },
+      { min: 119, max: 134 },
+    ]);
+    for (let i = 0; i < KINDS.length; i++) {
+      expect(MONSTERS[KINDS[i]].exp).toBe(monsterExp(MONSTERS[KINDS[i]].level));
+      expect(isBossKind(KINDS[i])).toBe(false);
+      if (i === 0) continue;
+      expect(MONSTERS[KINDS[i]].hp).toBeGreaterThan(MONSTERS[KINDS[i - 1]].hp);
+      expect(MONSTERS[KINDS[i]].touch.min).toBeGreaterThan(MONSTERS[KINDS[i - 1]].touch.min);
+      expect(MONSTERS[KINDS[i]].exp).toBeGreaterThan(MONSTERS[KINDS[i - 1]].exp);
+    }
+    expect(MONSTERS.scorpion.hp).toBeGreaterThan(MONSTERS["stone-golem"].hp);
+    expect(MONSTERS.scorpion.touch.min).toBeGreaterThan(MONSTERS["golem-king"].touch.max);
+  });
+});
+
+describe("the scorpion's poison (\"a hit leaves a short damage-over-time\")", () => {
+  const poison = MONSTERS.scorpion.poison;
+
+  test("four more hits of 14 to 17, a second apart, about half a touch in all", () => {
+    expect(poison).toEqual({ damage: { min: 14, max: 17 }, ticks: 4, everyMs: 1000 });
+    for (const kind of ["sand-worm", "vulture", SAND_WYRM_KIND] as const) expect(MONSTERS[kind].poison).toBeUndefined();
+  });
+
+  test("a sting hurts at once, then four poison hits land a second apart, which armour doesn't stop and which don't knock you back", () => {
+    const m = monster("scorpion", { x: 0, z: 0.5 }, "me", { restUntil: START + 60_000 });
+    const field = fieldWith("desert1", [{ id: "me", at: { x: 0, z: 0 } }], m);
+    const me = field.fighters.me;
+    me.hp = 10_000;
+    me.gear = { sword: "champion-greatsword", helmet: "runed-helmet", body: "runed-plate" };
+    const sting = stepTo(field, START + STEP_MS);
+    expect(ofKind(sting, "hurt")).toHaveLength(1);
+    expect(me.poison).toMatchObject({ kind: "scorpion", left: 4, next: START + STEP_MS + 1000 });
+    field.monsters = [];
+    me.push = null;
+    const hp = me.hp;
+    const events = stepTo(field, START + STEP_MS + 4000);
+    const ticks = ofKind(events, "hurt");
+    expect(ticks).toHaveLength(4);
+    for (const tick of ticks) {
+      expect(tick.poison).toBe(true);
+      expect(tick.damage).toBeGreaterThanOrEqual(14);
+      expect(tick.damage).toBeLessThanOrEqual(17);
+    }
+    expect(me.hp).toBe(hp - ticks.reduce((sum, tick) => sum + tick.damage, 0));
+    expect(me.push).toBeNull();
+    expect(me.poison ?? null).toBeNull();
+    expect(ofKind(stepTo(field, START + 8000), "hurt")).toHaveLength(0);
+  });
+
+  test("poison can finish you, and a fallen fighter is poisoned no more", () => {
+    const m = monster("scorpion", { x: 0, z: 0.5 }, "me");
+    const field = fieldWith("desert1", [{ id: "me", at: { x: 0, z: 0 } }], m);
+    const me = field.fighters.me;
+    me.hp = 200;
+    stepTo(field, START + STEP_MS);
+    field.monsters = [];
+    me.hp = 5;
+    const events = stepTo(field, START + 1200);
+    expect(ofKind(events, "died")).toHaveLength(1);
+    expect(me.dead).toBe(true);
+    expect(me.poison ?? null).toBeNull();
+  });
+
+  test("a fighter whose phone has gone away is no longer poisoned", () => {
+    const m = monster("scorpion", { x: 0, z: 0.5 }, "me");
+    const field = fieldWith("desert1", [{ id: "me", at: { x: 0, z: 0 } }], m);
+    field.fighters.me.hp = 10_000;
+    stepTo(field, START + STEP_MS);
+    field.monsters = [];
+    field.fighters.me.away = true;
+    expect(ofKind(stepTo(field, START + 3000), "hurt")).toHaveLength(0);
+    expect(field.fighters.me.poison ?? null).toBeNull();
+  });
+});
+
+describe("the sand worm burrows (\"burrow and burst up under a player after a warning mark on the ground\")", () => {
+  const burrow = moveSpecOf("sand-worm", "burrow");
+
+  test("a 1 s wind-up over a 1.3 ring, half a second under the sand, harder than its touch, not at someone already beside it", () => {
+    expect(burrow).toMatchObject({ kind: "burrow", windupMs: 1000, flightMs: 500, radius: 1.3, minRange: 2.5, triggerRange: 7 });
+    if (!burrow) return;
+    expect(burrow.damage.min).toBeGreaterThan(MONSTERS["sand-worm"].touch.max);
+  });
+
+  test("it marks where its target stands, stays put while it sinks, runs under the sand and bursts up there, hurting whoever is in the ring and not someone just outside", () => {
+    if (!burrow) throw new Error("expected a burrow");
+    const m = monster("sand-worm", { x: 5, z: 0 }, "target", { restUntil: 0, nextMoveAt: START + 100 });
+    const field = fieldWith("desert1", [{ id: "target", at: { x: 0, z: 0 } }, { id: "near", at: { x: 0, z: 1 } }, { id: "far", at: { x: 0, z: -1.6 } }], m);
+    for (const f of Object.values(field.fighters)) f.hp = 10_000;
+    stepTo(field, START + 100);
+    expect(m.move).toMatchObject({ kind: "burrow", at: START + 100, to: { x: 0, z: 0 } });
+    const began = START + 100;
+    const sank = { x: m.x, z: m.z };
+    expect(sank.x).toBeGreaterThan(4);
+    field.fighters.target.x = 3;
+    stepTo(field, began + burrow.windupMs);
+    expect({ x: m.x, z: m.z }).toEqual(sank);
+    stepTo(field, began + burrow.windupMs + burrow.flightMs / 2);
+    expect(m.x).toBeGreaterThan(0);
+    expect(m.x).toBeLessThan(sank.x);
+    const events = stepTo(field, began + burrow.windupMs + burrow.flightMs);
+    expect(ofKind(events, "landed")).toEqual([{ kind: "landed", monster: 7, move: "burrow", x: 0, z: 0, radius: 1.3 }]);
+    expect({ x: m.x, z: m.z }).toEqual({ x: 0, z: 0 });
+    expect(field.fighters.near.hp).toBeLessThan(10_000);
+    expect(field.fighters.far.hp).toBe(10_000);
+    expect(field.fighters.target.hp).toBe(10_000);
+    expect(m.move ?? null).toBeNull();
+    expect(m.nextMoveAt).toBe(field.now + gapAfter(burrow.gapMs, 7, field.now));
+  });
+
+  test("up close it bites instead: no burrow at someone within 2.5", () => {
+    const m = monster("sand-worm", { x: 2, z: 0 }, "target", { restUntil: 0, nextMoveAt: 0 });
+    const field = fieldWith("desert1", [{ id: "target", at: { x: 0, z: 0 } }], m);
+    stepTo(field, START + 200);
+    expect(m.move ?? null).toBeNull();
+  });
+});
+
+describe("the vulture circles, then dives (\"circle overhead, then dive like the hawk/eagle\")", () => {
+  test("the hawk's dive, from further off, hitting harder than its touch", () => {
+    const vulture = moveSpecOf("vulture", "dive");
+    const hawk = moveSpecOf("hawk", "dive");
+    if (!vulture || !hawk) throw new Error("expected dives");
+    expect(vulture.triggerRange).toBeGreaterThan(hawk.triggerRange);
+    expect(vulture.reach).toBeGreaterThan(hawk.reach);
+    expect(vulture.damage.min).toBeGreaterThan(MONSTERS.vulture.touch.max);
+    expect(MONSTERS.vulture.gait).toBe("hop");
+  });
+
+  test("it takes off when it chases, circles, and dives on where you stand once its wait is over", () => {
+    const m = monster("vulture", { x: 2.4, z: 0 }, "target", { aloftSince: START - 1000, nextMoveAt: START + 500 });
+    const field = fieldWith("desert2", [{ id: "target", at: { x: 0, z: 0 } }], m);
+    field.fighters.target.hp = 10_000;
+    stepTo(field, START + 500);
+    expect(m.move).toMatchObject({ kind: "dive", to: { x: 0, z: 0 } });
+    const events = stepTo(field, START + 2000);
+    expect(ofKind(events, "landed")).toHaveLength(1);
+    expect(field.fighters.target.hp).toBeLessThan(10_000);
+    expect(m.lowUntil).toBeGreaterThan(START + 2000);
+  });
+});
+
+describe("the Sand Wyrm, The Desert 3's boss", () => {
+  const wyrm = MONSTERS[SAND_WYRM_KIND];
+
+  test("Lv. 63, one above The Desert 3, with the vulture's EXP per HP; it comes to The Desert 3 with its banner", () => {
+    expect([wyrm.level, wyrm.hp, wyrm.touch]).toEqual([63, 65000, { min: 137, max: 154 }]);
+    expect(wyrm.level).toBe((PLAINS.desert3.recommended[1] ?? 0) + 1);
+    expect(wyrm.exp).toBe(Math.round((wyrm.hp * MONSTERS.vulture.exp) / MONSTERS.vulture.hp / 100) * 100);
+    expect(wyrm.hp / MONSTERS.vulture.hp).toBeCloseTo(MONSTERS["golem-king"].hp / MONSTERS["stone-golem"].hp, 0);
+    expect(wyrm.steady).toBe(true);
+    expect(isBossKind(SAND_WYRM_KIND)).toBe(true);
+    expect(wyrm.spoil).toEqual({ id: "worm-tooth", chance: 0.2 });
+    expect(PLAINS.desert3.boss).toMatchObject({ kind: SAND_WYRM_KIND, banner: SAND_WYRM_BANNER, dropChance: 0.1, weaponLevel: 50 });
+    expect(SAND_WYRM_BANNER).toBe("The sand shifts in The Desert 3...");
+    for (const map of ["desert1", "desert2"] as const) expect(PLAINS[map].boss).toBeUndefined();
+  });
+
+  test("it first comes 1 to 1.5 minutes after the room opens, once", () => {
+    const waits = [1, 7, 42, 99, 2024].map((seed) => (newField("desert3", START, seed).bossAt ?? 0) - START);
+    for (const wait of waits) expect(wait).toBeGreaterThanOrEqual(BOSS_FIRST_MIN_MS);
+    for (const wait of waits) expect(wait).toBeLessThanOrEqual(BOSS_FIRST_MAX_MS);
+    const field = newField("desert3", START, 7);
+    addFighter(field, newFighter("a", { level: LEVEL, exp: 0 }, { x: -9.4, z: 6.4 }, START));
+    const events = advance(field, (field.bossAt ?? 0) + STEP_MS);
+    expect(ofKind(events, "boss")).toEqual([{ kind: "boss", monsterKind: SAND_WYRM_KIND, message: SAND_WYRM_BANNER }]);
+    expect(field.monsters.filter((m) => m.kind === SAND_WYRM_KIND)).toHaveLength(1);
+  });
+
+  test("up close it thrashes a 3.2 ring round itself; from 3 units off it burrows at you or sends sand up all round it, and from 7 to 9 it only burrows", () => {
+    expect(wyrm.stomp).toMatchObject({ windupMs: 1300, radius: 3.2, triggerRange: 3 });
+    const burrow = moveSpecOf(SAND_WYRM_KIND, "burrow");
+    const star = moveSpecOf(SAND_WYRM_KIND, "star");
+    expect(burrow).toMatchObject({ minRange: 3, triggerRange: 9, radius: 2 });
+    expect(star).toMatchObject({ minRange: 3, triggerRange: 7, rays: { count: 8 } });
+    if (!star) return;
+    expect(starMarks(star, { from: { x: 0, z: 0 }, to: { x: 0, z: 3 } })).toHaveLength(16);
+    const kindsAt = (gap: number) => {
+      const kinds = new Set<string>();
+      for (let id = 1; id <= 40; id++) {
+        const m = monster(SAND_WYRM_KIND, { x: 0, z: -4 }, "a", { id, restUntil: 0, nextMoveAt: 0, nextStompAt: 0, stompAt: null });
+        const field = fieldWith("desert3", [{ id: "a", at: { x: 0, z: -4 + gap } }], m);
+        advance(field, field.now + STEP_MS);
+        if (m.stompAt !== null && m.stompAt !== undefined) kinds.add("stomp");
+        if (m.move) kinds.add(m.move.kind);
+      }
+      return [...kinds].sort();
+    };
+    expect(kindsAt(2)).toEqual(["stomp"]);
+    expect(kindsAt(5)).toEqual(["burrow", "star"]);
+    expect(kindsAt(8)).toEqual(["burrow"]);
+    expect(kindsAt(9.5)).toEqual([]);
+  });
+
+  test("a kill is saved at once, and Convex takes its EXP as The Desert 3's best kill", () => {
+    const pending = { died: false, fled: false, levelled: false, kills: 1, killsBy: { [SAND_WYRM_KIND]: 1 }, spoils: {}, gear: {}, potions: {} };
+    expect(saveDue(pending as Parameters<typeof saveDue>[0], START, START)).toBe(true);
+    const saved = { level: LEVEL, exp: 0, credit: 30, creditAt: START, batch: 0 };
+    expect(acceptClaim("desert3", saved, { batch: 1, exp: 999_999, kills: 2, spoils: {}, died: false }, START).gained).toBe(2 * wyrm.exp);
+  });
+});
+
+describe("Desert quests and spoils", () => {
+  test("three quests on each signpost, each after the one before, more coins each step and each map", () => {
+    for (const map of DESERT) {
+      const ids = questsOn(map);
+      expect(ids).toHaveLength(3);
+      expect(questBefore(ids[0])).toBeNull();
+      for (let i = 1; i < ids.length; i++) {
+        expect(questBefore(ids[i])).toBe(ids[i - 1]);
+        expect(QUESTS[ids[i]].coins).toBeGreaterThan(QUESTS[ids[i - 1]].coins);
+        expect(questExp(ids[i])).toBeGreaterThan(questExp(ids[i - 1]));
+        for (const [kind, count] of questTargets(ids[i])) expect(count).toBeGreaterThan(questTargets(ids[i - 1]).find(([k]) => k === kind)?.[1] ?? Infinity);
+      }
+      for (const id of ids) expect(new Set(questTargets(id).map(([kind]) => kind))).toEqual(new Set(PLAINS[map].monsters));
+    }
+    expect(DESERT.map((map) => questsOn(map).map((id) => QUESTS[id].coins))).toEqual([
+      [20, 21, 23],
+      [21, 23, 24],
+      [23, 24, 26],
+    ]);
+    expect(DESERT.map((map) => questsOn(map).map(questExp))).toEqual([
+      [30990, 37185, 44625],
+      [46945, 56335, 67600],
+      [71280, 85535, 102640],
+    ]);
+    expect(QUESTS["sting-operation"].coins).toBeGreaterThan(QUESTS["heart-of-stone"].coins);
+    expect(questGoal("sting-operation")).toBe("Beat 10 scorpions and 5 sand worms in The Desert 1");
+    expect(questGoal("lord-of-the-dunes")).toBe("Beat 32 vultures and 16 sand worms in The Desert 3");
+  });
+
+  test("three new 2-coin spoils, and Convex keeps a map's own kills only", () => {
+    expect(KINDS.map((kind) => MONSTERS[kind].spoil.id)).toEqual(["scorpion-stinger", "worm-tooth", "vulture-talon"]);
+    for (const kind of KINDS) {
+      expect(spoilPrice(MONSTERS[kind].spoil.id)).toBe(2);
+      expect(MONSTERS[kind].spoil.chance).toBe(0.025);
+    }
+    const saved = { level: LEVEL, exp: 0, credit: 30, creditAt: START, batch: 0 };
+    const after = acceptClaim("desert1", saved, { batch: 1, exp: 4000, kills: 4, killsBy: { scorpion: 2, "sand-worm": 1, bat: 1 }, spoils: { "scorpion-stinger": 1 }, died: false }, START);
+    expect(after.killsBy).toEqual({ scorpion: 2, "sand-worm": 1 });
+  });
+});
+
+describe("the cap", () => {
+  test("a Lv. 50 fighter (the cap today) may enter The Desert 1 but not teleport on to 2 or 3", () => {
+    expect(tooLowFor(LEVEL, "desert1")).toBe(false);
+    expect(tooLowFor(LEVEL, "desert2")).toBe(true);
+    expect(tooLowFor(LEVEL, "desert3")).toBe(true);
+    expect(maxHp(LEVEL)).toBeGreaterThan(0);
+  });
+});
