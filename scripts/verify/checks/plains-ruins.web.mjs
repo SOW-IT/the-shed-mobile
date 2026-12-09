@@ -14,7 +14,9 @@ const OUT = arg("out") ?? "check-plains-ruins";
 const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
 const TIMEOUT_MS = 60_000;
 const STEP_TIMEOUT_MS = 8_000;
-const MAX_STEPS = 80;
+// The Ruins 3 walk runs from the start corner to the far gate across the map: about 24 units at about 0.13 a step (the
+// minimap dot moving DEAD_ZONE_PX / 2), some 180 steps before knockback; 80, enough for the Highlands walks, ran out.
+const MAX_STEPS = 400;
 const MAX_TELEPORT_TRIES = 4;
 const MAX_WALK_TRIES = 3;
 const ARRIVE_MS = 12_000;

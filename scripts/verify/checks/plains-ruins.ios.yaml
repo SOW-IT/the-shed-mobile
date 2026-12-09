@@ -5,6 +5,10 @@ appId: au.org.sow.theshed
 # scripts/lib/sweepSeedData.mjs; the e2e secret is verify.mjs's own), teleports to The Ruins 3, reads the shut
 # Mountains gate's label and waits for the Golem King's banner, then goes back to the Garden and signs the admin in
 # again, as the next check expects. The web check of the same name walks the gates.
+# Sign out first, as verify.mjs's route flow does: a sign-in link alone keeps whoever is signed in.
+- openLink: "theshedmobile://e2e-auth?signout=1"
+- waitForAnimationToEnd:
+    timeout: 8000
 - openLink: "theshedmobile://e2e-auth?email=sweep.person96%40sow.org.au&secret=verify-only-secret"
 - waitForAnimationToEnd:
     timeout: 8000
@@ -40,9 +44,12 @@ appId: au.org.sow.theshed
     waitToSettleTimeoutMs: 2000
 - extendedWaitUntil:
     visible:
-      id: world-map
+      id: world-map-window
     timeout: 15000
-# The Ruins sit at the right of the map: drag the board left until The Ruins 3 shows.
+# The whole map in the window, then drag the board left until The Ruins 3 shows (the fit is small on a phone held upright).
+- tapOn:
+    id: world-map-fit
+    waitToSettleTimeoutMs: 2000
 - repeat:
     times: 8
     while:
@@ -94,6 +101,9 @@ appId: au.org.sow.theshed
     visible:
       id: world-title
     timeout: 30000
+- openLink: "theshedmobile://e2e-auth?signout=1"
+- waitForAnimationToEnd:
+    timeout: 8000
 - openLink: "theshedmobile://e2e-auth?email=sweep.admin%40sow.org.au&secret=verify-only-secret"
 - waitForAnimationToEnd:
     timeout: 8000
