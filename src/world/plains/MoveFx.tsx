@@ -1,5 +1,5 @@
 import { Image, StyleSheet, View, type ImageSourcePropType } from "react-native";
-import { markShape, moveSpecOf, shotAt, starMarks, windupOf, type MonsterKind, type Move, type MoveKind, type MoveSpec } from "@shared/plains";
+import { avalancheLanes, BOULDER_RADIUS, boulderZ, FIELD_TOP, MAP_ART, markShape, moveSpecOf, shotAt, starMarks, windupOf, type MonsterKind, type Move, type MoveKind, type MoveSpec } from "@shared/plains";
 import { plains as colours } from "../palette";
 import { THROW_FOLLOW_MS } from "./monsterPose";
 import { MONSTER_ART } from "./plainsArt";
@@ -117,10 +117,25 @@ export const MoveMark = ({ cam, kind, move, now }: { cam: PlainsCamera; kind: Mo
       </>
     );
   }
-  if (markShape(move.kind) === "ring") return <Ring cam={cam} at={move.to} radius={spec.radius} fill={fill} />;
-  const a = cam.project([move.from.x, 0, move.from.z]);
-  const b = cam.project([move.to.x, 0, move.to.z]);
-  const { long, thick, angle } = laneOnScreen(a, b, spec.radius, cam.k);
+  const shape = markShape(move.kind);
+  if (shape === "ring") return <Ring cam={cam} at={move.to} radius={spec.radius} fill={fill} />;
+  if (shape === "cone") return <Cone cam={cam} move={move} spec={spec} fill={fill} />;
+  if (shape === "lanes") {
+    return (
+      <>
+        {avalancheLanes(spec, move).map((x) => (
+          <Lane key={x} cam={cam} from={{ x, z: FIELD_TOP }} to={{ x, z: MAP_ART.maxZ }} radius={spec.radius} fill={fill} />
+        ))}
+      </>
+    );
+  }
+  return <Lane cam={cam} from={move.from} to={move.to} radius={spec.radius} fill={fill} />;
+};
+
+const Lane = ({ cam, from, to, radius, fill }: { cam: PlainsCamera; from: Spot; to: Spot; radius: number; fill: number }) => {
+  const a = cam.project([from.x, 0, from.z]);
+  const b = cam.project([to.x, 0, to.z]);
+  const { long, thick, angle } = laneOnScreen(a, b, radius, cam.k);
   return (
     <View
       pointerEvents="none"
@@ -128,6 +143,47 @@ export const MoveMark = ({ cam, kind, move, now }: { cam: PlainsCamera; kind: Mo
       testID="plains-move-mark"
     >
       <View style={{ width: long * fill, height: thick, borderRadius: thick / 2, backgroundColor: colours.stompFill }} />
+    </View>
+  );
+};
+
+/**
+ * A breath's cone on the ground (the Great Yeti's ice breath): a wedge from the monster out to its reach, drawn as a
+ * triangle (a View's right border, its top and bottom borders clear), with a second one growing inside as it winds up.
+ */
+const Cone = ({ cam, move, spec, fill }: { cam: PlainsCamera; move: Move; spec: MoveSpec; fill: number }) => {
+  const a = cam.project([move.from.x, 0, move.from.z]);
+  const b = cam.project([move.to.x, 0, move.to.z]);
+  const { thick, angle } = laneOnScreen(a, b, spec.reach * Math.sin(spec.cone ?? 0), cam.k);
+  const long = Math.hypot(b.x - a.x, b.y - a.y);
+  const wedge = (share: number, colour: string) => {
+    const length = long * share;
+    const half = (thick / 2) * share;
+    const cx = a.x + Math.cos(angle) * (length / 2);
+    const cy = a.y + Math.sin(angle) * (length / 2);
+    return (
+      <View
+        style={{
+          position: "absolute",
+          left: cx - length / 2,
+          top: cy - half,
+          width: 0,
+          height: 0,
+          borderTopWidth: half,
+          borderBottomWidth: half,
+          borderRightWidth: length,
+          borderTopColor: "transparent",
+          borderBottomColor: "transparent",
+          borderRightColor: colour,
+          transform: [{ rotate: `${angle}rad` }],
+        }}
+      />
+    );
+  };
+  return (
+    <View pointerEvents="none" style={styles.shot} testID="plains-move-mark">
+      {wedge(1, colours.stompFill)}
+      {wedge(fill, colours.stompFill)}
     </View>
   );
 };
@@ -150,6 +206,7 @@ export const MoveShot = ({ cam, kind, move, now }: { cam: PlainsCamera; kind: Mo
       </>
     );
   }
+  if (spec.kind === "avalanche") return <Boulders cam={cam} move={move} spec={spec} now={now} />;
   if (spec.kind !== "throw" && spec.kind !== "star") return null;
   const { flown } = moveProgress(move, windupOf(spec, move), spec.flightMs, now);
   if (spec.kind === "star") {
@@ -162,6 +219,26 @@ export const MoveShot = ({ cam, kind, move, now }: { cam: PlainsCamera; kind: Mo
     );
   }
   return <Coconut cam={cam} from={move.from} to={move.to} flown={flown} scale={scale} art={art} />;
+};
+
+/** An avalanche's boulders, one a lane, rolling down the field from the fence once its wind-up is over. */
+const Boulders = ({ cam, move, spec, now }: { cam: PlainsCamera; move: Move; spec: MoveSpec; now: number }) => {
+  const { flown } = moveProgress(move, windupOf(spec, move), spec.flightMs, now);
+  if (flown <= 0 || flown >= 1) return null;
+  const z = boulderZ(flown);
+  const size = BOULDER_RADIUS * 2 * cam.k;
+  return (
+    <>
+      {avalancheLanes(spec, move).map((x) => {
+        const at = cam.project([x, BOULDER_RADIUS, z]);
+        return (
+          <View key={x} pointerEvents="none" style={[styles.shot, { zIndex: depthOf(z) + 1 }]} testID="plains-move-shot">
+            <Image source={BOULDER} style={{ position: "absolute", left: at.x - size / 2, top: at.y - size / 2, width: size, height: size, transform: [{ rotate: `${flown * 6 * Math.PI}rad` }] }} />
+          </View>
+        );
+      })}
+    </>
+  );
 };
 
 const Coconut = ({ cam, from, to, flown, scale, art }: { cam: PlainsCamera; from: Spot; to: Spot; flown: number; scale: number; art: ShotArt }) => {

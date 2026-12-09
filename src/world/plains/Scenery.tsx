@@ -189,6 +189,39 @@ export const Butterflies = memo(function Butterflies({ cam, sight, now }: { cam:
   );
 });
 
+/** A snowflake's home on a screen-sized tile: across and down as shares of the screen, its size and how much it sways. */
+type Flake = { id: number; x: number; y: number; size: number; sway: number };
+const FLAKE_FALL = 0.09;
+const flakesFor = (count: number): Flake[] => {
+  const random = seeded(7);
+  return Array.from({ length: count }, (_, id) => ({ id, x: random(), y: random(), size: 2 + random() * 3, sway: random() * Math.PI * 2 }));
+};
+
+/**
+ * Snow falling over the screen (The Mountains). Cheap on purpose: the flakes are plain Views laid out once on two
+ * screen-sized tiles, one above the other, and one animated style slides the pair down and sways it, so a frame costs
+ * one transform however many flakes fall. Still while the field is calm (`now` stays 0).
+ */
+export const Snowfall = memo(function Snowfall({ width, height, now, count }: { width: number; height: number; now: Clock; count: number }) {
+  const flakes = flakesFor(count);
+  const fall = useAnimatedStyle(() => {
+    const t = now.value / 1000;
+    return { transform: [{ translateX: Math.sin(t * 0.7) * 6 }, { translateY: ((t * FLAKE_FALL * height) % height) - height }] };
+  });
+  const tile = (top: number) =>
+    flakes.map((f) => (
+      <View key={`${top}-${f.id}`} style={[styles.abs, { left: f.x * width + Math.sin(f.sway) * 8, top: top + f.y * height, width: f.size, height: f.size, borderRadius: f.size / 2, backgroundColor: colours.flake }]} />
+    ));
+  return (
+    <View pointerEvents="none" style={[StyleSheet.absoluteFill, { overflow: "hidden" }]} testID="plains-snowfall">
+      <Reanimated.View style={[styles.abs, { left: 0, top: 0, width, height: height * 2 }, fall]}>
+        {tile(0)}
+        {tile(height)}
+      </Reanimated.View>
+    </View>
+  );
+});
+
 const BIRD_LAP = 26;
 const BIRD_CROSSING = 9;
 

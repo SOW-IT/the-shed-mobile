@@ -235,12 +235,13 @@ export type MoveSpec = {
   rays?: { count: number; at: readonly number[] };
   chain?: { count: number; windupMs: number };
   orbit?: number;
+  /** An avalanche: this many lanes of boulders, this far apart across the field. */
   lanes?: { count: number; every: number };
+  /** A breath: how far either side of its aim the cone reaches, in radians. */
   cone?: number;
-  chill?: Chill;
+  /** A breath: how long whoever it hits walks at CHILLED_PACE. */
+  chillMs?: number;
 };
-/** Slowed: walking at `pace` of your speed for `ms` (the Great Yeti's ice breath). */
-type Chill = { ms: number; pace: number };
 export const markShape = (kind: MoveKind) => (kind === "lunge" || kind === "charge" ? "lane" : kind === "breath" ? "cone" : kind === "avalanche" ? "lanes" : "ring");
 const runsAlong = (kind: MoveKind) => kind === "lunge" || kind === "charge" || kind === "dive";
 
@@ -739,6 +740,10 @@ export const MONSTERS: Record<MonsterKind, MonsterSpec> = {
     gait: "trot",
     steady: true,
     stomp: { windupMs: 1300, radius: 3.4, triggerRange: 3.2, damage: { min: 150, max: 172 }, knockback: 1.8, gapMs: BOSS_MOVE_GAP_MS, again: { windupMs: BUMP_GUARD_MS } },
+    moves: [
+      { kind: "breath", windupMs: 1000, flightMs: 250, gapMs: BOSS_MOVE_GAP_MS, triggerRange: 6, minRange: 3.2, reach: 6, radius: 6, cone: 0.5, damage: { min: 118, max: 134 }, knockback: 0.6, chillMs: 3000 },
+      { kind: "avalanche", windupMs: 1500, flightMs: 1600, gapMs: BOSS_MOVE_GAP_MS, triggerRange: 9, minRange: 3.2, reach: 9, radius: 0.8, lanes: { count: 3, every: 3.4 }, damage: { min: 132, max: 150 }, knockback: 1.4 },
+    ],
   },
 };
 
@@ -927,6 +932,8 @@ type MapSpec = {
   shut?: ShutGate;
   /** Deep snow (The Mountains): walking through it is slower; the packed road between the gates is clear of it. */
   snow?: readonly SnowPatch[];
+  /** How many snowflakes fall over the screen (drawn only; Daniel, 9 Dec 5:31pm: light in The Mountains 1, thicker in 3). */
+  snowfall?: number;
 };
 /** An oval of deep snow, `rx` across and `rz` up and down from its middle. */
 type SnowPatch = Spot & { rx: number; rz: number };
@@ -1149,6 +1156,7 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     ],
     signpost: { ...SIGNPOST_SPOT, quests: "mountains1" },
     trees: fieldTrees("mountains1", ["pine"], [[-5, -4], [1, -3.4], [6.2, -4.2], [-5.4, 1], [-2, 2.2], [4.2, 1.2], [6.4, 4.6]]),
+    snowfall: 10,
     snow: snowPatches([[-6.4, -4.6, 2.4, 1.5], [5.8, 5.0, 2.6, 1.6]]),
     maxKillsPerMinute: 20,
   },
@@ -1163,6 +1171,7 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     ],
     signpost: { ...SIGNPOST_SPOT, quests: "mountains2" },
     trees: fieldTrees("mountains2", ["pine"], [[-4, -4.4], [2, -3], [6.6, -4.4], [-5.8, -0.6], [-2.6, 1.8], [3.4, 1.6], [6, 4.8]]),
+    snowfall: 18,
     snow: snowPatches([[-7.2, -5.0, 2.4, 1.5], [-0.6, -5.6, 2.2, 1.3], [5.0, 5.2, 2.8, 1.6]]),
     maxKillsPerMinute: 20,
   },
@@ -1174,6 +1183,7 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     portals: [{ to: "mountains2", ...NEAR_GATE, title: "The Mountains 2" }],
     signpost: { ...SIGNPOST_SPOT, quests: "mountains3" },
     trees: fieldTrees("mountains3", ["pine"], [[-5.2, -4], [-0.4, -3.6], [5.4, -2.6], [-4.4, 1.4], [-2.2, -0.6], [3.8, 2.4], [-4.4, 5.4]]),
+    snowfall: 30,
     snow: snowPatches([[-7.4, -5.0, 2.6, 1.6], [-0.8, -5.4, 2.4, 1.4], [4.6, 5.0, 2.8, 1.7], [9.0, 2.6, 1.6, 1.4]]),
     maxKillsPerMinute: 20,
     boss: { kind: GREAT_YETI_KIND, banner: GREAT_YETI_BANNER, drops: GREAT_YETI_DROPS, dropChance: BOSS_DROP_CHANCE, weaponLevel: 40 },
@@ -3566,7 +3576,7 @@ const stepMove = (field: Field, m: Monster, move: Move, spec: MoveSpec, events: 
     for (const f of Object.values(field.fighters)) {
       if (!hurtByMove(field, f, m) || !inCone(move, spec, f)) continue;
       hurtWith(field, f, m, moveRoll(f, m, spec.damage), spec.knockback, events, move.from);
-      if (spec.chill && !f.dead) f.chilledUntil = field.now + spec.chill.ms;
+      if (spec.chillMs !== undefined && !f.dead) f.chilledUntil = field.now + spec.chillMs;
     }
     return;
   }
