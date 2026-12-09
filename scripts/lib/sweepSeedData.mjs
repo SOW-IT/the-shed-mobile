@@ -265,6 +265,9 @@ export const UPGRADE_WHIRLER = 92;
 // The boss checks' Lv. 30 Warriors, one a boss: each waits out its boss's first coming and draws its moves.
 export const BOSS_MONKEY_FIGHTER = 93;
 export const BOSS_BULL_FIGHTER = 94;
+// The top gear check's fighter (plains-top-gear): a Lv. 50 Mage in the Dragonscale set with the Lv. 50 staff, who
+// also owns the Obsidian set and the Lv. 40 staff.
+export const TOP_GEAR_PERSON = 99;
 // The HP bar check (plains-hpbar-now): a level-2 fighter, so a snail takes a few hits and its bar drops more than
 // once. They have a fields row from the list above and play no other part.
 export const HPBAR_PERSON = 21;
@@ -283,6 +286,13 @@ const KIT_ROW = {
   potions: { "red-potion": 12, "greater-potion": 3 },
 };
 const HIGHLANDS_LEVEL = { level: 24, job: "warrior", gear: { "knight-greatsword": 1 }, equipped: { sword: "knight-greatsword" }, classQuest: { doneAt: 0 } };
+const TOP_GEAR_ROW = {
+  level: 50,
+  job: "mage",
+  gear: { "elder-staff": 1, "dragonheart-staff": 1, "obsidian-helmet": 1, "obsidian-plate": 1, "dragonscale-helmet": 1, "dragonscale-plate": 1 },
+  equipped: { sword: "dragonheart-staff", helmet: "dragonscale-helmet", body: "dragonscale-plate" },
+  classQuest: { doneAt: 0 },
+};
 const BEACH_LEVEL = { level: 15, job: "warrior", gear: { "apprentice-greatsword": 1 }, equipped: { sword: "apprentice-greatsword" }, classQuest: { doneAt: 0 } };
 const HEAL_MAGE_ROW = { level: 12, hp: 5, job: "mage", jobSkills: [{ id: "groupheal", level: 1 }], gear: { "apprentice-staff": 1 }, equipped: { sword: "apprentice-staff" }, classQuest: { doneAt: 0 } };
 const CLASSED = { level: 12, job: "archer", jobSkills: [{ id: "doubleshot", level: 2 }, { id: "rollshot", level: 1 }], gear: { "apprentice-bow": 1 }, equipped: { sword: "apprentice-bow" }, classQuest: { doneAt: 0 } };
@@ -352,6 +362,7 @@ const plainsRows = (now) => [
   plainsRow(person(UPGRADE_CRUSHER).email, now, { kills: 900, ...UPGRADE_CRUSHER_ROW, jobSince: now - DAY }),
   plainsRow(person(UPGRADE_WHIRLER).email, now, { kills: 900, ...UPGRADE_WHIRLER_ROW, jobSince: now - DAY }),
   ...[BOSS_MONKEY_FIGHTER, BOSS_BULL_FIGHTER].map((i) => plainsRow(person(i).email, now, { kills: 900, level: 30, ...WARRIOR_KIT, jobSkills: WARRIOR_MAXED, jobSince: now - DAY })),
+  plainsRow(person(TOP_GEAR_PERSON).email, now, { kills: 900, ...TOP_GEAR_ROW, jobSince: now - DAY }),
   plainsRow(person(QUEST_KILLER).email, now, { kills: 70, ...FIGHTER_GEAR[2], quests: Object.fromEntries(Object.entries(QUEST_KILLER_QUESTS).map(([id, quest]) => [id, { ...quest, acceptedAt: now - DAY }])) }),
   plainsRow(person(KIT_PERSON).email, now, { ...KIT_ROW, jobSince: now - DAY, quests: { "snail-trouble": { kills: 12, acceptedAt: now - DAY, doneAt: now - DAY }, "more-snail-trouble": { kills: 24, acceptedAt: now - DAY }, "feeling-blue": { kills: 5, acceptedAt: now - DAY } } }),
   plainsRow(person(KIT_BEGINNER).email, now, { kills: 20, level: 3 }),
