@@ -871,7 +871,7 @@ export const plains = {
   poison: "#9BE36A",
   grip: "#5E3A26",
   /** Leather, bronze, iron, steel, mithril (Lv. 15), gilded (Lv. 20), runed (Lv. 30). */
-  tierMetal: ["#8A5A3A", "#B87333", "#8C969E", "#D6DEE4", "#8FD3E8", "#E8B83A", "#8A5FD1"],
+  tierMetal: ["#8A5A3A", "#B87333", "#8C969E", "#D6DEE4", "#8FD3E8", "#E8B83A", "#8A5FD1", "#4A4360", "#C0453A"],
   tunic: "#B89B72",
   blades: [
     { blade: "#D9E6EE", guard: "#8A5A3A" },
@@ -1046,21 +1046,29 @@ export const plains = {
       { main: "#B07A43", guard: "#6B4A2B", gem: null, glow: null },
       { main: "#55703A", guard: "#A3ADB5", gem: "#7DD87F", glow: null },
       { main: "#7A4A22", guard: "#E8B83A", gem: "#FFD36B", glow: "#FFE08A" },
+      { main: "#3E5C7A", guard: "#C9D6E2", gem: "#8EE0FF", glow: "#9FD8FF" },
+      { main: "#EDE3C8", guard: "#B83A3A", gem: "#FF7A4D", glow: "#FF9A6B" },
     ],
     dagger: [
       { main: "#A3ADB5", guard: "#6B4A2B", gem: null, glow: null },
       { main: "#7B69BD", guard: "#2E2A3E", gem: "#D3A8FF", glow: null },
       { main: "#DCD0FF", guard: "#F4F9FC", gem: "#8EF0FF", glow: "#C6A8FF" },
+      { main: "#4A4466", guard: "#A3ADB5", gem: "#7DF0C8", glow: "#7DF0C8" },
+      { main: "#F2E6C9", guard: "#B83A3A", gem: "#FFB14D", glow: "#FF8A5C" },
     ],
     greatsword: [
       { main: "#A3ADB5", guard: "#6B4A2B", gem: null, glow: null },
       { main: "#E4ECF2", guard: "#3F6FB5", gem: "#9FD3F2", glow: null },
       { main: "#FFF6D6", guard: "#E8B83A", gem: "#FF6B6B", glow: "#FFD36B" },
+      { main: "#B8C2CC", guard: "#5A2A2A", gem: "#E0514F", glow: "#FF8A8A" },
+      { main: "#FFE9C2", guard: "#8C1F1F", gem: "#FFB14D", glow: "#FF6B3D" },
     ],
     staff: [
       { main: "#8A5A3A", guard: "#6B4A2B", gem: "#9FD3F2", glow: null },
       { main: "#55703A", guard: "#D6DEE4", gem: "#7DD8C8", glow: null },
       { main: "#3B2A5C", guard: "#E8B83A", gem: "#FFD36B", glow: "#FFE08A" },
+      { main: "#4A3A2A", guard: "#8FD3E8", gem: "#B6F0FF", glow: "#B6F0FF" },
+      { main: "#5C1F2A", guard: "#E8B83A", gem: "#FF4D3D", glow: "#FF8A5C" },
     ],
   },
 } as const;

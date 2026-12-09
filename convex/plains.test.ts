@@ -799,6 +799,28 @@ describe("Wilfred Teh", () => {
     expect(await anna.query(api.plains.mine, {})).toMatchObject({ level: 30, equipped: { sword: "champion-greatsword", body: "runed-plate" } });
   });
 
+  test("Obsidian and the Lv. 40 weapons go on at Lv. 40, Dragonscale and the Lv. 50 weapons at Lv. 50, each class's weapon to that class only (Daniel, 8 Dec, Q9 and Q10)", async () => {
+    const { t, anna, setLevel } = await inGarden();
+    await reachLevel(t, ANNA, 39);
+    await t.run(async (ctx) => {
+      const row = await ctx.db.query("plainsProfiles").unique();
+      if (row) await ctx.db.patch("plainsProfiles", row._id, { job: "mage", gear: { "elder-staff": 1, "dragonheart-staff": 1, "warlord-greatsword": 1, "obsidian-helmet": 1, "obsidian-plate": 1, "dragonscale-helmet": 1, "dragonscale-plate": 1 } });
+    });
+    await expect(anna.mutation(api.plains.equip, { slot: "sword", item: "elder-staff" })).rejects.toThrow(/Lv. 40 to equip/);
+    await expect(anna.mutation(api.plains.equip, { slot: "helmet", item: "obsidian-helmet" })).rejects.toThrow(/Lv. 40 to equip/);
+    await setLevel(40);
+    expect(await anna.mutation(api.plains.equip, { slot: "sword", item: "elder-staff" })).toMatchObject({ sword: "elder-staff" });
+    await expect(anna.mutation(api.plains.equip, { slot: "sword", item: "warlord-greatsword" })).rejects.toThrow(/Only Warriors can equip that/);
+    expect(await anna.mutation(api.plains.equip, { slot: "helmet", item: "obsidian-helmet" })).toMatchObject({ helmet: "obsidian-helmet" });
+    expect(await anna.mutation(api.plains.equip, { slot: "body", item: "obsidian-plate" })).toMatchObject({ body: "obsidian-plate" });
+    await expect(anna.mutation(api.plains.equip, { slot: "sword", item: "dragonheart-staff" })).rejects.toThrow(/Lv. 50 to equip/);
+    await expect(anna.mutation(api.plains.equip, { slot: "body", item: "dragonscale-plate" })).rejects.toThrow(/Lv. 50 to equip/);
+    await setLevel(50);
+    expect(await anna.mutation(api.plains.equip, { slot: "sword", item: "dragonheart-staff" })).toMatchObject({ sword: "dragonheart-staff" });
+    expect(await anna.mutation(api.plains.equip, { slot: "helmet", item: "dragonscale-helmet" })).toMatchObject({ helmet: "dragonscale-helmet" });
+    expect(await anna.mutation(api.plains.equip, { slot: "body", item: "dragonscale-plate" })).toEqual({ sword: "dragonheart-staff", helmet: "dragonscale-helmet", body: "dragonscale-plate" });
+  });
+
   test("you equip a piece from the Bag at its level, anywhere but a map", async () => {
     const { anna, setLevel } = await inGarden();
     await anna.mutation(api.plains.buyGear, { item: "iron-helmet" });

@@ -1,0 +1,114 @@
+#!/usr/bin/env node
+import { mkdirSync } from "node:fs";
+import { chromium } from "playwright";
+import { PINNED } from "../../lib/pinnedBrowser.mjs";
+import { failureLine } from "../../lib/checkError.mjs";
+import { TOP_GEAR_PERSON, person } from "../../lib/sweepSeedData.mjs";
+
+const arg = (name) => {
+  const index = process.argv.indexOf(`--${name}`);
+  return index === -1 ? undefined : process.argv[index + 1];
+};
+const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
+const OUT = arg("out") ?? "check-plains-top-gear";
+const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
+const TIMEOUT_MS = 60_000;
+const TOP_STAFF = "dragonheart-staff";
+const LV40_STAFF = "elder-staff";
+const WORN = ["dragonscale-helmet", "dragonscale-plate"];
+const OWNED = ["obsidian-helmet", "obsidian-plate"];
+
+mkdirSync(OUT, { recursive: true });
+const email = person(TOP_GEAR_PERSON).email;
+console.log(`signed in as ${email}`);
+
+const browser = await chromium.launch();
+const failures = [];
+const expect = async (page, what, ok) => {
+  if (!(await ok)) {
+    failures.push(what);
+    await page.screenshot({ path: `${OUT}/failed-${failures.length}.png` });
+  }
+};
+const shown = (locator, timeout = 15_000) => locator.waitFor({ state: "attached", timeout }).then(() => true, () => false);
+
+try {
+  const page = await (await browser.newContext({ ...PINNED, viewport: { width: 430, height: 900 }, deviceScaleFactor: 2 })).newPage();
+  page.setDefaultTimeout(TIMEOUT_MS);
+  await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(email)}&secret=${encodeURIComponent(SECRET)}`);
+  await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
+
+  await page.goto(`${BASE}/world`);
+  await page.getByTestId("world-me").or(page.getByTestId("plains-me")).first().waitFor({ state: "attached" });
+  if ((await page.getByTestId("world-me").count()) > 0) {
+    await page.getByTestId("world-map-open").click();
+    await page.getByTestId("world-map-spot-plains1").click();
+    await page.getByTestId("teleport-yes").click();
+  }
+  await page.getByTestId("plains-me").waitFor({ state: "attached" });
+  await page.getByTestId("plains-connecting").waitFor({ state: "detached" });
+
+  const fighterShot = async (name) => {
+    const marker = await page.locator('[data-testid^="plains-me-sword-"]').first().boundingBox();
+    if (marker) await page.screenshot({ path: `${OUT}/${name}.png`, clip: { x: Math.max(0, marker.x - 110), y: Math.max(0, marker.y - 170), width: 220, height: 220 } });
+  };
+  const openBag = async () => {
+    await page.getByTestId("plains-bag").click();
+    await page.getByTestId("plains-fields-card").waitFor();
+  };
+  const equipFromBag = async (item) => {
+    await openBag();
+    await page.getByTestId(`fields-equip-${item}`).click();
+    await page.getByTestId(`fields-equipped-${item}`).waitFor();
+  };
+
+  await openBag();
+  for (const [id, worn] of [[TOP_STAFF, `fields-equipped-${TOP_STAFF}`], ...WORN.map((piece) => [piece, `fields-unequip-${piece}`])]) {
+    await page.getByTestId(`fields-gear-${id}`).waitFor({ state: "attached" });
+    if ((await page.getByTestId(worn).count()) > 0) continue;
+    await page.getByTestId(`fields-equip-${id}`).click();
+    await page.getByTestId(worn).waitFor();
+  }
+  await page.getByTestId("plains-fields-close").click();
+  await expect(page, "the Lv. 50 Mage holds the Dragonheart staff in The Plains 1", await shown(page.getByTestId(`plains-me-sword-${TOP_STAFF}`)));
+  await fighterShot("fighter-dragonscale-dragonheart");
+
+  await openBag();
+  await expect(page, `the Bag shows the ${TOP_STAFF} as equipped`, await shown(page.getByTestId(`fields-equipped-${TOP_STAFF}`)));
+  for (const id of WORN) await expect(page, `the Bag shows the ${id} as worn`, await shown(page.getByTestId(`fields-unequip-${id}`)));
+  for (const id of [LV40_STAFF, ...OWNED]) await expect(page, `the Bag lists the ${id} to equip`, await shown(page.getByTestId(`fields-equip-${id}`)));
+  await page.getByTestId(`fields-gear-${LV40_STAFF}`).scrollIntoViewIfNeeded();
+  await page.screenshot({ path: `${OUT}/bag-top-gear.png` });
+  await page.getByTestId("plains-fields-close").click();
+
+  await equipFromBag(LV40_STAFF);
+  for (const id of OWNED) {
+    await page.getByTestId(`fields-equip-${id}`).click();
+    await page.getByTestId(`fields-unequip-${id}`).waitFor();
+  }
+  await page.getByTestId("plains-fields-close").click();
+  await expect(page, "the room put the Elder staff in the Mage's hand", await shown(page.getByTestId(`plains-me-sword-${LV40_STAFF}`)));
+  await fighterShot("fighter-obsidian-elder");
+
+  await equipFromBag(TOP_STAFF);
+  for (const id of WORN) {
+    await page.getByTestId(`fields-equip-${id}`).click();
+    await page.getByTestId(`fields-unequip-${id}`).waitFor();
+  }
+  await page.getByTestId("plains-fields-close").click();
+  await expect(page, "the Dragonheart staff is back in the Mage's hand", await shown(page.getByTestId(`plains-me-sword-${TOP_STAFF}`)));
+
+  await page.getByTestId("plains-leave").click();
+  await page.getByTestId("plains-leave-garden").click();
+  await page.getByTestId("world-me").waitFor({ state: "attached" });
+} catch (error) {
+  failures.push(failureLine(error));
+  for (const [i, context] of browser.contexts().entries())
+    for (const page of context.pages()) await page.screenshot({ path: `${OUT}/plains-top-gear-failed-${i + 1}.png` }).catch(() => {});
+} finally {
+  await browser.close();
+}
+
+for (const failure of failures) console.log(`✘ ${failure}`);
+console.log(failures.length === 0 ? "Plains top gear: a Lv. 50 Mage wore Dragonscale and the Dragonheart staff, then Obsidian and the Elder staff, all from the Bag in The Plains 1." : `${failures.length} check(s) failed.`);
+process.exit(failures.length === 0 ? 0 : 1);
