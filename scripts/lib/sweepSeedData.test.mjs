@@ -213,11 +213,11 @@ describe("the Plains checks' fighters", () => {
     expect(person(HIGHLANDS_PERSON).name).toBe("Omar Sweep");
   });
 
-  test("the Ruins check's fighter is a Lv. 31 Warrior, high enough to teleport to The Ruins 3, and the Golem King's a Lv. 35 one in the Runed set", () => {
+  test("the Ruins check's fighter is a Lv. 31 Warrior, high enough to teleport to The Ruins 3, and the Golem King's a Lv. 50 one in the Runed set", () => {
     const ruins = rows().plainsProfiles.find((profile) => profile.email === person(RUINS_PERSON).email);
     expect(ruins).toMatchObject({ level: 31, job: "warrior", equipped: { sword: "champion-greatsword" } });
     const golem = rows().plainsProfiles.find((profile) => profile.email === person(BOSS_GOLEM_FIGHTER).email);
-    expect(golem).toMatchObject({ level: 35, job: "warrior", equipped: { sword: "champion-greatsword", helmet: "runed-helmet", body: "runed-plate" } });
+    expect(golem).toMatchObject({ level: 50, job: "warrior", equipped: { sword: "champion-greatsword", helmet: "runed-helmet", body: "runed-plate" } });
   });
 
   test("the top fence check's fighter is a Lv. 15 Warrior, high enough to teleport to The Forest 3 and The Beach 2", () => {

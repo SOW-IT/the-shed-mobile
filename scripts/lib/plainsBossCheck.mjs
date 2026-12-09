@@ -16,15 +16,18 @@ const BOSS_WAIT_MS = 120_000;
 // A walk across the map takes up to about 90 steps of STEP_MS plus a page read each, and a slower CI runner, a
 // boss that wanders off and a tree to go round take longer still: 30 s ran out (CI and here, 9 Dec).
 const APPROACH_MS = 45_000;
-// Moves come 3 to 6 s apart once it chases. Two rounds (the second after a defeat, walk included) within this see
-// each of its moves on most runs, and with BOSS_WAIT_MS and APPROACH_MS keep a run inside verify's 300 s (about 260).
-const MOVES_MS = 75_000;
-const ROUNDS = 2;
+// Moves come 3 to 6 s apart once it chases. The rounds (a later one after a defeat, walk included) run until this
+// long after the check began, and a new round starts only with ROUND_MIN_MS left: the run stays inside verify's 300 s.
+const RUN_MS = 210_000;
+const ROUND_MIN_MS = 30_000;
+const ROUNDS = 3;
 const NEAR = 1.4;
 // Both boss maps' gates (NEAR_GATE and FAR_GATE in shared/plains.ts). The Warrior keeps GATE_CLEAR from them, so
-// neither its walk nor a charge's knock carries it onto a pad and off the map (CODING_STANDARDS.md).
+// neither its walk nor a charge's knock carries it off the map (CODING_STANDARDS.md): a pad is 0.8 across and takes
+// you only after 1.5 s on it (PORTAL_REACH, PORTAL_STAND_MS), and a step away follows any knock. 3.5 kept the walk
+// from a boss that stood by a gate, until its time ran out (9 Dec).
 const GATES = [{ x: -10.6, z: 7.6 }, { x: 10.6, z: -7.4 }];
-const GATE_CLEAR = 3.5;
+const GATE_CLEAR = 2.2;
 const WATCH_SLICE_MS = 1000;
 const STEP_MS = 150;
 const LEAVE_TRIES = 6;
@@ -178,11 +181,18 @@ const clearGate = async (page, minusZ) => {
 const walkUpTo = async (page, minusZ) => {
   const until = Date.now() + APPROACH_MS;
   let side = 1;
+  let last = null;
   while (Date.now() < until) {
+    if (await clearGate(page, minusZ)) continue;
     const at = await page.evaluate(() => (window.seen.boss && window.seen.me ? { me: window.seen.me, boss: window.seen.boss } : null));
+    if (!at) {
+      console.log(`walk: stopped, no ${(await page.evaluate(() => window.seen.me)) ? "boss" : "Warrior"} on the field`);
+      return false;
+    }
     const dx = at.boss.x - at.me.x;
     const dz = at.boss.z - at.me.z;
-    if (Math.hypot(dx, dz) <= NEAR) return true;
+    last = { me: at.me, boss: at.boss, distance: Math.hypot(dx, dz) };
+    if (last.distance <= NEAR) return true;
     // A boss standing by a gate: wait for it to wander off rather than follow it there.
     const next = { x: at.me.x + Math.sign(dx) * 0.5, z: at.me.z + Math.sign(dz) * 0.5 };
     if (gateNear(next)) {
@@ -198,6 +208,8 @@ const walkUpTo = async (page, minusZ) => {
       side = -side;
     }
   }
+  const where = (spot) => `${spot.x.toFixed(1)}, ${spot.z.toFixed(1)}`;
+  console.log(last ? `walk: out of time ${last.distance.toFixed(1)} off, Warrior at ${where(last.me)}${last.me.dead ? " (fallen)" : ""}, boss at ${where(last.boss)}` : "walk: out of time");
   return false;
 };
 
@@ -222,6 +234,7 @@ const holdOff = async (page, minusZ) => {
  * made only from further off; while any is left, the Warrior keeps FAR_BAND off without attacking, then holds the attack.
  */
 export const meetBoss = async ({ base, who, name, map, title, kind, label, banner, moves, out, starMarks = 12, farMoves = [] }) => {
+  const until = Date.now() + RUN_MS;
   mkdirSync(out, { recursive: true });
   const browser = await chromium.launch();
   const failures = [];
@@ -258,12 +271,11 @@ export const meetBoss = async ({ base, who, name, map, title, kind, label, banne
     await page.screenshot({ path: `${out}/${name}-arrives.png` });
 
     const seen = new Set();
-    const until = Date.now() + MOVES_MS;
     // The Warrior falls to the boss and the monsters round it on most runs (9 Dec: every run here, Giant Bull and
     // Golem King alike), at times before a far move comes round. Then it comes back from the Garden for one more round,
     // only for what the check needs (a move, and a far move where it has them): a second round costs about 2 minutes.
     const needMore = () => seen.size === 0 || (farMoves.length > 0 && !farMoves.some((move) => seen.has(move)));
-    for (let round = 1; round <= ROUNDS && (round === 1 || needMore()) && Date.now() < until; round++) {
+    for (let round = 1; round <= ROUNDS && (round === 1 || needMore()) && (round === 1 || until - Date.now() >= ROUND_MIN_MS); round++) {
       if (round > 1) {
         await toGarden(page);
         await teleport(page, map, title);

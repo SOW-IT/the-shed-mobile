@@ -288,7 +288,9 @@ const KIT_ROW = {
 };
 const HIGHLANDS_LEVEL = { level: 24, job: "warrior", gear: { "knight-greatsword": 1 }, equipped: { sword: "knight-greatsword" }, classQuest: { doneAt: 0 } };
 const RUINS_LEVEL = { level: 31, job: "warrior", gear: { "champion-greatsword": 1, "runed-helmet": 1, "runed-plate": 1 }, equipped: { sword: "champion-greatsword", helmet: "runed-helmet", body: "runed-plate" }, classQuest: { doneAt: 0 } };
-const GOLEM_FIGHTER_ROW = { level: 35, job: "warrior", gear: { "champion-greatsword": 1, "runed-helmet": 1, "runed-plate": 1 }, equipped: { sword: "champion-greatsword", helmet: "runed-helmet", body: "runed-plate" }, classQuest: { doneAt: 0 } };
+// Lv. 50, the top: monsters hit as hard at any level, so only max HP grows with it (38% over Lv. 35). At Lv. 35 the
+// Warrior fell in every run of the boss check, at times before the Golem King's far moves came round (9 Dec).
+const GOLEM_FIGHTER_ROW = { level: 50, job: "warrior", gear: { "champion-greatsword": 1, "runed-helmet": 1, "runed-plate": 1 }, equipped: { sword: "champion-greatsword", helmet: "runed-helmet", body: "runed-plate" }, classQuest: { doneAt: 0 } };
 const BEACH_LEVEL = { level: 15, job: "warrior", gear: { "apprentice-greatsword": 1 }, equipped: { sword: "apprentice-greatsword" }, classQuest: { doneAt: 0 } };
 const HEAL_MAGE_ROW = { level: 12, hp: 5, job: "mage", jobSkills: [{ id: "groupheal", level: 1 }], gear: { "apprentice-staff": 1 }, equipped: { sword: "apprentice-staff" }, classQuest: { doneAt: 0 } };
 const CLASSED = { level: 12, job: "archer", jobSkills: [{ id: "doubleshot", level: 2 }, { id: "rollshot", level: 1 }], gear: { "apprentice-bow": 1 }, equipped: { sword: "apprentice-bow" }, classQuest: { doneAt: 0 } };

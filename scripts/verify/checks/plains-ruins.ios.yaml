@@ -1,7 +1,7 @@
 appId: au.org.sow.theshed
 ---
 # The Ruins on a phone (docs/plains/DESIGN.md, "The Ruins 1 to 3 and the Golem King as built"). The admin is too low to
-# teleport in (Lv. 20), so the check signs in as the seeded Lv. 35 Warrior (person 96, BOSS_GOLEM_FIGHTER in
+# teleport in (Lv. 20), so the check signs in as the seeded Lv. 50 Warrior (person 96, BOSS_GOLEM_FIGHTER in
 # scripts/lib/sweepSeedData.mjs; the e2e secret is verify.mjs's own), teleports to The Ruins 3 and waits for the Golem
 # King, then signs the admin in again, as the next check expects (the fighter stays saved in The Ruins 3). The shut
 # Mountains gate is across the map from where you arrive, off screen; the web check of the same name walks to it.

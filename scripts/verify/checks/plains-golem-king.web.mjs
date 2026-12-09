@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // The Golem King in The Ruins 3 (docs/plains/DESIGN.md, "The Ruins 1 to 3 as built"): it comes with its banner, and
-// once it chases a Lv. 35 Warrior its slam up close, then its boulders from 4 to 6.5 units off, each draw their red marks.
+// once it chases a Lv. 50 Warrior its slam up close, then its boulders from 4 to 6.5 units off, each draw their red marks.
 import { meetBoss } from "../../lib/plainsBossCheck.mjs";
 import { BOSS_GOLEM_FIGHTER } from "../../lib/sweepSeedData.mjs";
 
