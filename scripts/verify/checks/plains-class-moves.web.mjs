@@ -21,6 +21,9 @@ const STEP_MS = 300;
 const STILL_FOR_MS = 1500;
 const BOX_EDGE = 3;
 const FRAME_TRIES = 20;
+// Piercing Arrow's shot is drawn for 340 ms from 750 ms in: steps shorter than that can't jump over it.
+const SHOT_STEP_MS = 50;
+const SHOT_STEPS = 30;
 const CLEAR = "rgba(0, 0, 0, 0)";
 const RANK_ONE = {
   basic: /115% damage, 5\.5 units away, 7% critical hits for 150%, every 1\.5 s/,
@@ -146,16 +149,27 @@ try {
   await card.screenshot({ path: `${OUT}/plains-class-moves-rollshot-card.png` });
   await page.clock.resume();
 
-  // The upgrades are rows too, and play when tapped: Piercing Arrow's one heavy arrow through both snails.
+  // The upgrades are rows too, and play when tapped: Piercing Arrow's one heavy arrow through both snails. Its still
+  // frame already shows that arrow, so the check has to see it go and come back: tapped, the row becomes the one
+  // playing and starts from the top, before the shot (LEAD_MS + 450 ms); then the paused clock steps it to the shot.
   await rowsOf(page, "archer");
+  const pierce = '[data-testid="class-move-preview-piercingarrow"] [data-testid="plains-shot-piercing"]';
+  const shotShown = () => page.evaluate((selector) => document.querySelector(selector) !== null, pierce);
   await page.getByTestId("class-move-piercingarrow").scrollIntoViewIfNeeded();
   await page.getByTestId("class-move-piercingarrow").click();
-  const heavy = await page
-    .waitForFunction(() => document.querySelector('[data-testid="class-move-preview-piercingarrow"] [data-testid="plains-shot-piercing"]') !== null, null, { timeout: 10_000 })
-    .then(() => true, () => false);
-  expect("tapping Piercing Arrow's row doesn't play its heavy arrow", heavy);
+  await page.waitForFunction((clear) => getComputedStyle(document.querySelector('[data-testid="class-move-preview-piercingarrow"]')).borderTopColor !== clear, CLEAR);
+  await pauseClock(page, PAUSE_AHEAD_MS);
+  expect(`tapping Piercing Arrow's row left another row playing (${await playingRows(page)})`, (await playingRows(page)).length === 0);
+  expect("tapping Piercing Arrow's row didn't start it from the top: its heavy arrow was already out", !(await shotShown()));
+  let heavy = false;
+  for (let step = 0; step < SHOT_STEPS && !heavy; step++) {
+    await page.clock.runFor(SHOT_STEP_MS);
+    heavy = await shotShown();
+  }
+  expect(`tapping Piercing Arrow's row doesn't play its heavy arrow within ${SHOT_STEPS * SHOT_STEP_MS} ms`, heavy);
   await page.getByTestId("class-move-piercingarrow").screenshot({ path: `${OUT}/plains-class-moves-piercingarrow.png` });
   await card.screenshot({ path: `${OUT}/plains-class-moves-upgrades-card.png` });
+  await page.clock.resume();
   await closeShop(page);
 
   const rogue = await openClassTab(page, "Wilfred Teh, gear shop", "rogue");

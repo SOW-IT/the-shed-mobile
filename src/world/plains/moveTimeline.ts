@@ -75,10 +75,14 @@ export const SHOWN_MS = 1500;
 const SETTLE_MS = 300;
 const LEAST_RETURN_MS = 400;
 const SHOT_SHOWN_MS = 340;
+/** How long after a pin lands its still frame waits, past the pin's fade-in (`PinMark`, 140 ms). */
+const PIN_SHOWN_MS = 250;
 const FACING = Math.PI / 2;
 const GROUND_Z = 0.3;
 const HOME_X = -1.6;
 const RANGED_SNAIL_X = 2;
+/** War Cry's snail, this far from the Warrior: inside the rank-1 shout (3) as drawn, and as the room measures it (scaled). */
+const WAR_CRY_SNAIL_AWAY = 1.9;
 const LUNGE_GAP = 0.6;
 const BEHIND_GAP = 0.6;
 const DODGE_SIDE = -1;
@@ -190,14 +194,17 @@ const rollScript = (id: JobSkillId, snails: Spot[], marks: (hit: number) => Mark
   const release = LEAD_MS + hitsAt(id)[0];
   const hit = release + ARROW_FLIGHT_MS;
   const from = { x: start.x + moved(release).x, z: start.z };
+  // A pin goes on before the arrow strikes and holds the snail where it stands, so it takes no push, and the still
+  // frame waits for the pin to show: it's what tells Pinning Shot from Roll Shot.
+  const pins = id === "pinningshot";
   return {
     home: start,
     snail: snails[0],
     others: snails.slice(1),
     marks: marks(hit),
     endMs: Math.max(LEAD_MS + row.lastsMs, release + SHOT_SHOWN_MS, hit + lingers) + SETTLE_MS,
-    still: release + ARROW_FLIGHT_MS / 2,
-    hits: snails.map((at, on) => ({ at: hit, knock: knockOf(id), on, dir: away(from, at) })),
+    still: pins ? hit + PIN_SHOWN_MS : release + ARROW_FLIGHT_MS / 2,
+    hits: snails.map((at, on) => ({ at: hit, knock: pins ? 0 : knockOf(id), on, dir: away(from, at) })),
     effects: [trail(1, "rollshot", start, { x: start.x - back, z: start.z }, LEAD_MS), ...snails.map((at, n) => arrow(n + 2, from, at, release, { rolled: true }))],
     pose: castFrom(id, LEAD_MS, moveMs),
     moved,
@@ -299,7 +306,8 @@ const guardScript = (id: "ironwall" | "fortress" | "warcry"): Script => {
   if (id !== "warcry") return { home, snail: spot(RANGED_SNAIL_X), endMs: LEAD_MS + SHOWN_MS + SETTLE_MS, still: LEAD_MS + 400, hits: [], effects: [], pose: wall, moved: stays };
   return {
     home,
-    snail: spot(RANGED_SNAIL_X),
+    // Inside the shout: the room turns only the monsters within its rank-1 radius.
+    snail: spot(HOME_X + WAR_CRY_SNAIL_AWAY),
     marks: [{ on: 0, turned: { at: 0, until: LEAD_MS } }],
     endMs: LEAD_MS + Math.max(SHOWN_MS, WAR_CRY_MS) + SETTLE_MS,
     still: LEAD_MS + 300,

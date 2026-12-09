@@ -230,6 +230,11 @@ describe("each upgrade's preview does what the room does at rank 1", () => {
     expect(during("archer", "pinningshot", (frame) => frame.snails[0].pin !== null)).toBe(lands);
     expect(previewFrame("archer", "pinningshot", lands + pinMsOf(1) - 5).snails[0].pin).not.toBeNull();
     expect(previewFrame("archer", "pinningshot", lands + pinMsOf(1)).snails[0].pin).toBeNull();
+    // The room pins before the strike, so the snail takes no push; and the still frame shows the pin, faded in.
+    const pinnedAt = previewFrame("archer", "pinningshot", lands + 1).snails[0];
+    expect(ended("archer", "pinningshot").snails[0]).toMatchObject({ x: pinnedAt.x, z: pinnedAt.z });
+    expect(previewFrame("archer", "pinningshot", stillAt("archer", "pinningshot")).snails[0].pin?.age).toBeGreaterThanOrEqual(140);
+    expect(previewFrame("archer", "rollshot", stillAt("archer", "rollshot")).snails[0].hitAt).toBeLessThan(0);
     expect(shots("archer", "scattershot").map((e) => e.rolled)).toEqual([true, true, true]);
     expect(ended("archer", "scattershot").snails).toHaveLength(JOB_SKILL_TABLE.scattershot.fan);
     for (const on of [0, 1, 2]) expect(hitTimes("archer", "scattershot", on)).toEqual([LEAD_MS + hitsOf("scattershot")[0] + ARROW_FLIGHT_MS]);
@@ -307,6 +312,10 @@ describe("each upgrade's preview does what the room does at rank 1", () => {
     expect(zoneOf("warrior", "warcry")).toMatchObject({ skill: "warcry", size: guardOf("warcry", 1).radius, lasts: WAR_CRY_MS });
     expect(previewFrame("warrior", "warcry", 0).snails[0].right).toBe(true);
     expect(previewFrame("warrior", "warcry", LEAD_MS).snails[0].right).toBe(false);
+    // The room turns only monsters within the rank-1 radius: inside the ring as drawn, and in room units (the preview draws distances at 0.7).
+    const { fighter, snails } = previewFrame("warrior", "warcry", 0);
+    const apart = Math.hypot(snails[0].x - fighter.x, snails[0].z - fighter.z);
+    expect(apart / 0.7).toBeLessThan(guardOf("warcry", 1).radius);
   });
 });
 
