@@ -268,6 +268,13 @@ export const BOSS_BULL_FIGHTER = 94;
 // The top gear check's fighter (plains-top-gear): a Lv. 50 Mage in the Dragonscale set with the Lv. 50 staff, who
 // also owns the Obsidian set and the Lv. 40 staff.
 export const TOP_GEAR_PERSON = 99;
+// The Ruins check's fighter (plains-ruins): a Lv. 31 Warrior, high enough to teleport to The Ruins 3. The Golem King
+// check's (plains-golem-king): a Lv. 35 Warrior in the Runed set, so the boss's slam doesn't end the check at once.
+export const RUINS_PERSON = 95;
+export const BOSS_GOLEM_FIGHTER = 96;
+// The iOS Ruins check's own fighter (plains-ruins.ios.yaml), apart from the web Golem King check's: one backend serves
+// both (CodeRabbit on #874).
+export const RUINS_IOS_PERSON = 97;
 // The HP bar check (plains-hpbar-now): a level-2 fighter, so a snail takes a few hits and its bar drops more than
 // once. They have a fields row from the list above and play no other part.
 export const HPBAR_PERSON = 21;
@@ -293,6 +300,10 @@ const TOP_GEAR_ROW = {
   equipped: { sword: "dragonheart-staff", helmet: "dragonscale-helmet", body: "dragonscale-plate" },
   classQuest: { doneAt: 0 },
 };
+const RUINS_LEVEL = { level: 31, job: "warrior", gear: { "champion-greatsword": 1, "runed-helmet": 1, "runed-plate": 1 }, equipped: { sword: "champion-greatsword", helmet: "runed-helmet", body: "runed-plate" }, classQuest: { doneAt: 0 } };
+// Lv. 50, the top: monsters hit as hard at any level, so only max HP grows with it (38% over Lv. 35). At Lv. 35 the
+// Warrior fell in every run of the boss check, at times before the Golem King's far moves came round (9 Dec).
+const GOLEM_FIGHTER_ROW = { level: 50, job: "warrior", gear: { "champion-greatsword": 1, "runed-helmet": 1, "runed-plate": 1 }, equipped: { sword: "champion-greatsword", helmet: "runed-helmet", body: "runed-plate" }, classQuest: { doneAt: 0 } };
 const BEACH_LEVEL = { level: 15, job: "warrior", gear: { "apprentice-greatsword": 1 }, equipped: { sword: "apprentice-greatsword" }, classQuest: { doneAt: 0 } };
 const HEAL_MAGE_ROW = { level: 12, hp: 5, job: "mage", jobSkills: [{ id: "groupheal", level: 1 }], gear: { "apprentice-staff": 1 }, equipped: { sword: "apprentice-staff" }, classQuest: { doneAt: 0 } };
 const CLASSED = { level: 12, job: "archer", jobSkills: [{ id: "doubleshot", level: 2 }, { id: "rollshot", level: 1 }], gear: { "apprentice-bow": 1 }, equipped: { sword: "apprentice-bow" }, classQuest: { doneAt: 0 } };
@@ -363,6 +374,9 @@ const plainsRows = (now) => [
   plainsRow(person(UPGRADE_WHIRLER).email, now, { kills: 900, ...UPGRADE_WHIRLER_ROW, jobSince: now - DAY }),
   ...[BOSS_MONKEY_FIGHTER, BOSS_BULL_FIGHTER].map((i) => plainsRow(person(i).email, now, { kills: 900, level: 30, ...WARRIOR_KIT, jobSkills: WARRIOR_MAXED, jobSince: now - DAY })),
   plainsRow(person(TOP_GEAR_PERSON).email, now, { kills: 900, ...TOP_GEAR_ROW, jobSince: now - DAY }),
+  plainsRow(person(RUINS_PERSON).email, now, { kills: 900, ...RUINS_LEVEL, jobSince: now - DAY }),
+  plainsRow(person(BOSS_GOLEM_FIGHTER).email, now, { kills: 900, ...GOLEM_FIGHTER_ROW, jobSkills: WARRIOR_MAXED, jobSince: now - DAY }),
+  plainsRow(person(RUINS_IOS_PERSON).email, now, { kills: 900, ...RUINS_LEVEL, level: 35, jobSince: now - DAY }),
   plainsRow(person(QUEST_KILLER).email, now, { kills: 70, ...FIGHTER_GEAR[2], quests: Object.fromEntries(Object.entries(QUEST_KILLER_QUESTS).map(([id, quest]) => [id, { ...quest, acceptedAt: now - DAY }])) }),
   plainsRow(person(KIT_PERSON).email, now, { ...KIT_ROW, jobSince: now - DAY, quests: { "snail-trouble": { kills: 12, acceptedAt: now - DAY, doneAt: now - DAY }, "more-snail-trouble": { kills: 24, acceptedAt: now - DAY }, "feeling-blue": { kills: 5, acceptedAt: now - DAY } } }),
   plainsRow(person(KIT_BEGINNER).email, now, { kills: 20, level: 3 }),

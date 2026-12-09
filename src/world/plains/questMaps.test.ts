@@ -32,7 +32,7 @@ describe("the Quests tab's map groups", () => {
   test("opens the map you are on, or else the furthest one you can reach", () => {
     expect(openQuestMap(questMaps({}, 30, "forest1", {}), "forest1")).toBe("forest1");
     expect(openQuestMap(questMaps({}, 1, null, {}), null)).toBe("plains1");
-    expect(openQuestMap(questMaps({}, 30, null, {}), null)).toBe("highlands3");
+    expect(openQuestMap(questMaps({}, 30, null, {}), null)).toBe("ruins2");
   });
 
   test("adds up the quests ready to claim across every map for the Quests tab's badge", () => {

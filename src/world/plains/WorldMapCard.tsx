@@ -2,7 +2,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { type ComponentRef, useEffect, useMemo, useRef, useState } from "react";
 import { Image, type ImageSourcePropType, type LayoutChangeEvent, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
-import { levelToEnter, PLAINS, PLAINS_MAPS, recommendedLabel, RUINS, tooLowFor, tooLowNotice, type PlainsMap } from "@shared/plains";
+import { levelToEnter, PLAINS, PLAINS_MAPS, recommendedLabel, tooLowFor, tooLowNotice, type PlainsMap } from "@shared/plains";
 import { domNode } from "@/lib/webOnly";
 import { garden, hud, mapArt, plains as colours } from "../palette";
 import { TapBox } from "./TapBox";
@@ -248,11 +248,11 @@ export const WorldMapCard = ({ here, onClose, teleport, counts }: { here: "garde
                     onPress={() => {
                       if (justDragged.current) return;
                       setAsking(null);
-                      setNotice(`${RUINS.closed}.`);
+                      setNotice(`${spot.closed}.`);
                     }}
                     testID={`world-map-spot-${spot.id}`}
                   >
-                    <View style={[styles.dot, sized.dot, styles.ruinsDot]}>
+                    <View style={[styles.dot, sized.dot, styles.mountainsDot]}>
                       <Ionicons name="lock-closed" size={sized.shutIcon} color={garden.ink} />
                     </View>
                     <Text style={[styles.spotTitle, sized.spotTitle]} numberOfLines={1}>
@@ -341,6 +341,7 @@ const styles = StyleSheet.create({
   beachDot: { backgroundColor: colours.beachSpot },
   highlandsDot: { backgroundColor: colours.highlandsSpot },
   ruinsDot: { backgroundColor: colours.ruinsSpot },
+  mountainsDot: { backgroundColor: colours.mountainsSpot },
   fieldLabelWrap: { position: "absolute", alignItems: "center", justifyContent: "center", backgroundColor: mapArt.labelPaper, borderWidth: 1, borderColor: mapArt.border },
   fieldLabel: { textAlign: "center", color: garden.ink, fontWeight: "800", textTransform: "uppercase", flexShrink: 0 },
   mineDot: { borderColor: hud.accent, borderWidth: 3 },
@@ -366,4 +367,4 @@ const styles = StyleSheet.create({
   askNoText: { color: hud.primary, fontSize: 15, fontWeight: "700" },
 });
 
-const DOT_STYLES = { garden: styles.gardenDot, field: styles.fieldDot, forest: styles.forestDot, beach: styles.beachDot, highlands: styles.highlandsDot, ruins: styles.ruinsDot } as const;
+const DOT_STYLES = { garden: styles.gardenDot, field: styles.fieldDot, forest: styles.forestDot, beach: styles.beachDot, highlands: styles.highlandsDot, ruins: styles.ruinsDot, mountains: styles.mountainsDot } as const;
