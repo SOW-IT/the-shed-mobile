@@ -859,6 +859,8 @@ const PLAINS_REGIONS = ["plains", "forest", "beach", "highlands", "ruins", "moun
 type PlainsRegion = (typeof PLAINS_REGIONS)[number];
 const SPOIL_PRICE: Record<PlainsRegion, number> = { plains: 1, forest: 1, beach: 1, highlands: 2, ruins: 2, mountains: 2, desert: 2 };
 const regionOf = (map: PlainsMap): PlainsRegion => PLAINS_REGIONS.find((region) => map.startsWith(region)) ?? "plains";
+/** Whether the phone draws grass tufts, flowers and butterflies on a map: not on The Desert's sand. */
+export const hasMeadow = (map: PlainsMap) => regionOf(map) !== "desert";
 export const spoilPrice = (id: SpoilId) => Math.max(1, ...PLAINS_MAPS.filter((map) => PLAINS[map].monsters.some((kind) => MONSTERS[kind].spoil.id === id)).map((map) => SPOIL_PRICE[regionOf(map)]));
 
 type Spot = { x: number; z: number };

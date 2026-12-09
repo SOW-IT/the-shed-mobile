@@ -7,6 +7,7 @@ import {
   BOSS_FIRST_MAX_MS,
   BOSS_FIRST_MIN_MS,
   gapAfter,
+  hasMeadow,
   GATE_SPOTS,
   isBossKind,
   levelToEnter,
@@ -17,6 +18,7 @@ import {
   newField,
   newFighter,
   PLAINS,
+  PLAINS_MAPS,
   PORTAL_STAND_MS,
   questBefore,
   questExp,
@@ -360,6 +362,12 @@ describe("the Sand Wyrm, The Desert 3's boss", () => {
     expect(saveDue(pending as Parameters<typeof saveDue>[0], START, START)).toBe(true);
     const saved = { level: LEVEL, exp: 0, credit: 30, creditAt: START, batch: 0 };
     expect(acceptClaim("desert3", saved, { batch: 1, exp: 999_999, kills: 2, spoils: {}, died: false }, START).gained).toBe(2 * wyrm.exp);
+  });
+});
+
+describe("the Desert's ground", () => {
+  test("has no grass tufts, flowers or butterflies; every other map keeps them", () => {
+    for (const map of PLAINS_MAPS) expect(hasMeadow(map), map).toBe(!map.startsWith("desert"));
   });
 });
 
