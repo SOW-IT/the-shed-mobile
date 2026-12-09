@@ -269,6 +269,9 @@ export const BOSS_BULL_FIGHTER = 94;
 // check's (plains-golem-king): a Lv. 35 Warrior in the Runed set, so the boss's slam doesn't end the check at once.
 export const RUINS_PERSON = 95;
 export const BOSS_GOLEM_FIGHTER = 96;
+// The iOS Ruins check's own fighter (plains-ruins.ios.yaml), apart from the web Golem King check's: one backend serves
+// both (CodeRabbit on #874).
+export const RUINS_IOS_PERSON = 97;
 // The HP bar check (plains-hpbar-now): a level-2 fighter, so a snail takes a few hits and its bar drops more than
 // once. They have a fields row from the list above and play no other part.
 export const HPBAR_PERSON = 21;
@@ -362,6 +365,7 @@ const plainsRows = (now) => [
   ...[BOSS_MONKEY_FIGHTER, BOSS_BULL_FIGHTER].map((i) => plainsRow(person(i).email, now, { kills: 900, level: 30, ...WARRIOR_KIT, jobSkills: WARRIOR_MAXED, jobSince: now - DAY })),
   plainsRow(person(RUINS_PERSON).email, now, { kills: 900, ...RUINS_LEVEL, jobSince: now - DAY }),
   plainsRow(person(BOSS_GOLEM_FIGHTER).email, now, { kills: 900, ...GOLEM_FIGHTER_ROW, jobSkills: WARRIOR_MAXED, jobSince: now - DAY }),
+  plainsRow(person(RUINS_IOS_PERSON).email, now, { kills: 900, ...RUINS_LEVEL, level: 35, jobSince: now - DAY }),
   plainsRow(person(QUEST_KILLER).email, now, { kills: 70, ...FIGHTER_GEAR[2], quests: Object.fromEntries(Object.entries(QUEST_KILLER_QUESTS).map(([id, quest]) => [id, { ...quest, acceptedAt: now - DAY }])) }),
   plainsRow(person(KIT_PERSON).email, now, { ...KIT_ROW, jobSince: now - DAY, quests: { "snail-trouble": { kills: 12, acceptedAt: now - DAY, doneAt: now - DAY }, "more-snail-trouble": { kills: 24, acceptedAt: now - DAY }, "feeling-blue": { kills: 5, acceptedAt: now - DAY } } }),
   plainsRow(person(KIT_BEGINNER).email, now, { kills: 20, level: 3 }),

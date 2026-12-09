@@ -1,15 +1,19 @@
 appId: au.org.sow.theshed
 ---
 # The Ruins on a phone (docs/plains/DESIGN.md, "The Ruins 1 to 3 and the Golem King as built"). The admin is too low to
-# teleport in (Lv. 20), so the check signs in as the seeded Lv. 50 Warrior (person 96, BOSS_GOLEM_FIGHTER in
+# teleport in (Lv. 20), so the check signs in as its own seeded Lv. 35 Warrior (person 97, RUINS_IOS_PERSON in
 # scripts/lib/sweepSeedData.mjs; the e2e secret is verify.mjs's own), teleports to The Ruins 3 and waits for the Golem
-# King, then signs the admin in again, as the next check expects (the fighter stays saved in The Ruins 3). The shut
-# Mountains gate is across the map from where you arrive, off screen; the web check of the same name walks to it.
+# King, leaves for the Garden, then signs the admin in again, as the next check expects. A fighter's place is saved:
+# leaving keeps the next run from starting in The Ruins 3, and a start there anyway (a run cut short) leaves first. The
+# shut Mountains gate is across the map from where you arrive, off screen; the web check of the same name walks to it.
+# Inside a Plains map Maestro finds nothing on iOS (not even the Leave dialog's text), so Leave and the dialog's "Back
+# to the Garden" are tapped where they sit, and the Garden coming is what proves it worked. Points are in the phone's
+# upright frame while the game runs sideways: the sideways top right button (89%, 9%) is (91%, 89%) here.
 # Sign out first, as verify.mjs's route flow does: a sign-in link alone keeps whoever is signed in.
 - openLink: "theshedmobile://e2e-auth?signout=1"
 - waitForAnimationToEnd:
     timeout: 8000
-- openLink: "theshedmobile://e2e-auth?email=sweep.person96%40sow.org.au&secret=verify-only-secret"
+- openLink: "theshedmobile://e2e-auth?email=sweep.person97%40sow.org.au&secret=verify-only-secret"
 - waitForAnimationToEnd:
     timeout: 8000
 # A sign-in link signs in in the background: wait as verify.mjs's route flow does, on a screen that asks for it.
@@ -18,6 +22,24 @@ appId: au.org.sow.theshed
     notVisible: "Sign in"
     timeout: 15000
 - openLink: "theshedmobile://world"
+- extendedWaitUntil:
+    visible:
+      id: "world-title|world-editor-close"
+    timeout: 30000
+    optional: true
+# Neither showed: the fighter came back to where it was saved, The Ruins 3. Leave for the Garden.
+- runFlow:
+    when:
+      notVisible:
+        id: "world-title|world-editor-close"
+    commands:
+      - tapOn:
+          point: "91%, 89%"
+      - waitForAnimationToEnd:
+          timeout: 3000
+      - takeScreenshot: "${OUT}/check-plains-ruins-leave-at-start"
+      - tapOn:
+          point: "56%, 50%"
 - extendedWaitUntil:
     visible:
       id: "world-title|world-editor-close"
@@ -69,7 +91,8 @@ appId: au.org.sow.theshed
 # Inside a Plains map Maestro finds nothing on iOS (not the Leave button, not the fighter), so from here the check
 # takes screenshots to look at rather than asserting: The Ruins 3 once it has drawn, then after the 1 to 1.5 minutes
 # the Golem King takes to come. Its banner text is waited for, optionally, in case a later Maestro can read it; today
-# the wait runs its full 100 s (the check took 250 s of its 300 with a 20 s wait here as well).
+# the wait runs its full 45 s (the King comes 1 to 1.5 minutes after the room opens, so it may come after the
+# screenshot): leaving and the sign-ins took the check to 285 s of its 300 with 75 s here.
 - extendedWaitUntil:
     notVisible:
       id: teleport-yes
@@ -79,12 +102,30 @@ appId: au.org.sow.theshed
 - takeScreenshot: "${OUT}/check-plains-ruins-3"
 - extendedWaitUntil:
     visible: ".*Stone grinds on stone in The Ruins 3.*"
-    timeout: 100000
+    timeout: 45000
     optional: true
 - takeScreenshot: "${OUT}/check-plains-ruins-golem-king"
+# Back to the Garden, so the fighter is saved there.
+- tapOn:
+    point: "91%, 89%"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: "${OUT}/check-plains-ruins-leave"
+- tapOn:
+    point: "56%, 50%"
+- extendedWaitUntil:
+    visible:
+      id: world-title
+    timeout: 30000
 - openLink: "theshedmobile://e2e-auth?signout=1"
 - waitForAnimationToEnd:
     timeout: 8000
+# Signed out from the Garden, the World tidies up as it closes: wait for the sign-out to show before the admin's
+# sign-in link, which otherwise can land while it is still going (both runs here, 10 Dec).
+- openLink: "theshedmobile://org"
+- extendedWaitUntil:
+    visible: "Sign in"
+    timeout: 30000
 - openLink: "theshedmobile://e2e-auth?email=sweep.admin%40sow.org.au&secret=verify-only-secret"
 - waitForAnimationToEnd:
     timeout: 8000
@@ -92,7 +133,7 @@ appId: au.org.sow.theshed
 - openLink: "theshedmobile://org"
 - extendedWaitUntil:
     notVisible: "Sign in"
-    timeout: 15000
+    timeout: 30000
 - openLink: "theshedmobile://world"
 - extendedWaitUntil:
     visible:

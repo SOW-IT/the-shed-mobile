@@ -16,8 +16,9 @@ const BOSS_WAIT_MS = 120_000;
 // A walk across the map takes up to about 90 steps of STEP_MS plus a page read each, and a slower CI runner, a
 // boss that wanders off and a tree to go round take longer still: 30 s ran out (CI and here, 9 Dec).
 const APPROACH_MS = 45_000;
-// Moves come 3 to 6 s apart once it chases. The rounds (a later one after a defeat, walk included) run until this
-// long after the check began, and a new round starts only with ROUND_MIN_MS left: the run stays inside verify's 300 s.
+// Moves come 3 to 6 s apart once it chases. The rounds (a later one after a defeat) run until this long after the
+// check began: every wait in them (the boss's coming, the way back after a defeat, the walk) stops there, and a new
+// round starts only with ROUND_MIN_MS left. Leaving the map after (up to about a minute) still fits verify's 300 s.
 const RUN_MS = 210_000;
 const ROUND_MIN_MS = 30_000;
 const ROUNDS = 3;
@@ -117,8 +118,11 @@ const toGarden = async (page) => {
   // A monster can still beat the Warrior while it leaves (CI's slower runs spend longer by the boss). Its defeated
   // card then covers Leave, and a Leave dialog already open sits over the card. So each try clicks whichever shows,
   // the topmost first, with a short timeout so a covered button costs one try, then waits a moment for the Garden.
+  // The Garden can come between two looks (a leave already on its way), and every Plains control goes with it, so the
+  // wait takes the Garden too (CodeRabbit on #874).
   for (let attempt = 1; attempt <= LEAVE_TRIES && (await home.count()) === 0; attempt++) {
-    await back.or(leaveGarden).or(leave).first().waitFor();
+    await back.or(leaveGarden).or(leave).or(home).first().waitFor({ state: "attached" });
+    if ((await home.count()) > 0) break;
     const button = (await leaveGarden.isVisible()) ? leaveGarden : (await back.isVisible()) ? back : leave;
     await button.click({ timeout: LEAVE_TRY_MS }).catch(() => {});
     await home.waitFor({ state: "attached", timeout: LEAVE_TRY_MS }).catch(() => {});
@@ -178,8 +182,8 @@ const clearGate = async (page, minusZ) => {
 };
 
 /** Walks with the arrow keys, a short step at a time on the room's clock, until the Warrior stands within NEAR of the boss, never toward a gate. */
-const walkUpTo = async (page, minusZ) => {
-  const until = Date.now() + APPROACH_MS;
+const walkUpTo = async (page, minusZ, deadline) => {
+  const until = Math.min(Date.now() + APPROACH_MS, deadline);
   let side = 1;
   let last = null;
   while (Date.now() < until) {
@@ -187,6 +191,10 @@ const walkUpTo = async (page, minusZ) => {
     const at = await page.evaluate(() => (window.seen.boss && window.seen.me ? { me: window.seen.me, boss: window.seen.boss } : null));
     if (!at) {
       console.log(`walk: stopped, no ${(await page.evaluate(() => window.seen.me)) ? "boss" : "Warrior"} on the field`);
+      return false;
+    }
+    if (at.me.dead) {
+      console.log("walk: stopped, the Warrior fell on the way");
       return false;
     }
     const dx = at.boss.x - at.me.x;
@@ -262,7 +270,7 @@ export const meetBoss = async ({ base, who, name, map, title, kind, label, banne
     await page.waitForFunction(() => window.seen.me !== null);
     const wasHere = await page.evaluate(() => window.seen.boss !== null);
     const minusZ = await upIsMinusZ(page);
-    const waitUntil = Date.now() + BOSS_WAIT_MS;
+    const waitUntil = Math.min(Date.now() + BOSS_WAIT_MS, until);
     while (!(await page.evaluate(() => window.seen.boss !== null))) {
       if (Date.now() > waitUntil) throw new Error(`no ${name} came within ${BOSS_WAIT_MS / 1000} s`);
       if (!(await clearGate(page, minusZ))) await page.waitForFunction(() => window.seen.boss !== null, undefined, { timeout: WATCH_SLICE_MS }).catch(() => {});
@@ -274,20 +282,22 @@ export const meetBoss = async ({ base, who, name, map, title, kind, label, banne
     // The Warrior falls to the boss and the monsters round it on most runs (9 Dec: every run here, Giant Bull and
     // Golem King alike), at times before a far move comes round. Then it comes back from the Garden for one more round,
     // only for what the check needs (a move, and a far move where it has them): a second round costs about 2 minutes.
-    const needMore = () => seen.size === 0 || (farMoves.length > 0 && !farMoves.some((move) => seen.has(move)));
+    let walkedUp = false;
+    const needMore = () => !walkedUp || seen.size === 0 || (farMoves.length > 0 && !farMoves.some((move) => seen.has(move)));
     for (let round = 1; round <= ROUNDS && (round === 1 || needMore()) && (round === 1 || until - Date.now() >= ROUND_MIN_MS); round++) {
       if (round > 1) {
         await toGarden(page);
         await teleport(page, map, title);
-        await page.waitForFunction(() => window.seen.me !== null && window.seen.me.dead !== true && window.seen.boss !== null, undefined, { timeout: BOSS_WAIT_MS });
+        const back = await page
+          .waitForFunction(() => window.seen.me !== null && window.seen.me.dead !== true && window.seen.boss !== null, undefined, { timeout: Math.max(1, until - Date.now()) })
+          .then(() => true, () => false);
+        if (!back) break;
       }
-      // Close up, its name and level are over its head.
-      const walked = await walkUpTo(page, minusZ);
-      if (round === 1) {
-        await expect(page, `walked up to the ${name}`, walked);
-        await expect(page, `"${label}" shows over it`, page.getByText(label, { exact: true }).first().waitFor({ state: "attached", timeout: 5000 }).then(() => true, () => false));
-      }
-      if (!walked) break;
+      // Close up, its name and level are over its head. A walk that doesn't get there (the Warrior beaten on the way,
+      // 10 Dec) ends the round like a fall: the next comes back from the Garden.
+      if (!(await walkUpTo(page, minusZ, until))) continue;
+      if (!walkedUp) await expect(page, `"${label}" shows over it`, page.getByText(label, { exact: true }).first().waitFor({ state: "attached", timeout: 5000 }).then(() => true, () => false));
+      walkedUp = true;
       // A boss makes moves only at whoever it chases, and it chases whoever hit it (shared/plains.ts): so a hit first.
       const fullHp = await page.evaluate(() => window.seen.boss?.hp ?? null);
       let provoked = false;
@@ -300,7 +310,16 @@ export const meetBoss = async ({ base, who, name, map, title, kind, label, banne
         if (provoked && left.some((move) => farMoves.includes(move))) {
           if (attacking) await page.keyboard.up("Space");
           attacking = false;
-          if (await holdOff(page, minusZ)) continue;
+          if (await holdOff(page, minusZ)) {
+            // A step blocked by a tree still counts as steering, and a barrage can come and go over a few of them:
+            // look for a move after each (CodeRabbit on #874).
+            const during = await page.evaluate((names) => names.find((move) => window.bossShows[move]()) ?? null, left);
+            if (during) {
+              seen.add(during);
+              await page.screenshot({ path: `${out}/${name}-${during}.png` });
+            }
+            continue;
+          }
         } else if (!attacking) {
           await page.keyboard.down("Space");
           attacking = true;
@@ -317,6 +336,7 @@ export const meetBoss = async ({ base, who, name, map, title, kind, label, banne
       const ended = await page.evaluate(() => (window.seen.me?.dead === true ? "the Warrior fell" : window.seen.boss === null ? "the boss went" : "watched"));
       console.log(`round ${round}: ${ended}, ${Math.max(0, Math.round((until - Date.now()) / 1000))} s left, moves seen so far: ${[...seen].join(", ") || "none"}`);
     }
+    await expect(page, `walked up to the ${name}`, walkedUp);
     // On a slow runner the Warrior can fall before every move has come round: one move on screen is the floor.
     await expect(page, `at least one of the ${name}'s moves drew its marks (saw: ${[...seen].join(", ") || "none"})`, seen.size > 0);
     // A boss whose far moves never come with the Warrior up close: holding off has to bring one.

@@ -125,14 +125,25 @@ const toGarden = async (page) => {
   // A monster can still beat the Warrior while it leaves (CI's slower runs spend longer by the boss). Its defeated
   // card then covers Leave, and a Leave dialog already open sits over the card. So each try clicks whichever shows,
   // the topmost first, with a short timeout so a covered button costs one try, then waits a moment for the Garden.
+  // The Garden can come between two looks (a leave already on its way), and every Plains control goes with it, so the
+  // wait takes the Garden too (CodeRabbit on #874).
   for (let attempt = 1; attempt <= LEAVE_TRIES && (await home.count()) === 0; attempt++) {
-    await back.or(leaveGarden).or(leave).first().waitFor();
+    await back.or(leaveGarden).or(leave).or(home).first().waitFor({ state: "attached" });
+    if ((await home.count()) > 0) break;
     const button = (await leaveGarden.isVisible()) ? leaveGarden : (await back.isVisible()) ? back : leave;
     await button.click({ timeout: LEAVE_TRY_MS }).catch(() => {});
     await home.waitFor({ state: "attached", timeout: LEAVE_TRY_MS }).catch(() => {});
   }
   await home.waitFor({ state: "attached" });
 };
+
+/** One walk onto the shut Mountains gate. A step that times out (the Warrior stalled, by a hit or a mummy in the way)
+ * is one failed try, like a walk that never gets there; any other error still fails the check (CodeRabbit on #874). */
+const walkOntoGate = (page) =>
+  walkOnto(page, "plains-minimap-shut", "plains-shut-note").catch((error) => {
+    if (error?.name === "TimeoutError") return false;
+    throw error;
+  });
 
 const arriveIn = async (page, title) => {
   await page.getByTestId("plains-me").waitFor({ state: "attached" });
@@ -271,7 +282,7 @@ try {
   const mountainsNote = page.getByTestId("plains-shut-note").filter({ hasText: /^The Mountains aren't open yet$/ });
   let onGate = false;
   for (let attempt = 1; attempt <= GATE_TRIES && !onGate; attempt++)
-    onGate = (await walkOnto(page, "plains-minimap-shut", "plains-shut-note")) && (await mountainsNote.waitFor({ timeout: NOTE_WAIT_MS }).then(() => true, () => false));
+    onGate = (await walkOntoGate(page)) && (await mountainsNote.waitFor({ timeout: NOTE_WAIT_MS }).then(() => true, () => false));
   await expect(page, "walked onto the shut Mountains gate and its note showed", onGate);
   await mountainsNote.waitFor();
   await page.getByTestId("plains-portal-shut").filter({ hasText: "The Mountains" }).waitFor({ state: "attached" });
@@ -283,7 +294,7 @@ try {
   // wait again.
   let labelsShown = false;
   for (let attempt = 1; attempt <= GATE_TRIES && !labelsShown; attempt++) {
-    if ((await mountainsNote.count()) === 0) await walkOnto(page, "plains-minimap-shut", "plains-shut-note");
+    if ((await mountainsNote.count()) === 0) await walkOntoGate(page);
     labelsShown = await labelsOnScreen(page);
   }
   // A later passing run overwrites this run's other screenshots: keep what this one saw under its own name.
