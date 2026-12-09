@@ -53,9 +53,8 @@ appId: au.org.sow.theshed
       text: "Ready to choose"
     timeout: 10000
 - assertVisible: "Burns a monster and those near it."
-# Its preview plays beside the tagline (PR 7), and the spend button is still on screen under it.
-- assertVisible:
-    id: plains-skill-preview-fireball
+# Its preview plays beside the tagline (PR 7) and the spend button is still on screen under it. The preview is hidden
+# from accessibility (as on the Moves card), so Maestro can't see it: the screenshot shows it, the web check plays it.
 - assertVisible:
     id: plains-skill-spend
 - takeScreenshot: "${OUT}/check-plains-skill-tree-preview"
