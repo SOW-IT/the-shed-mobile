@@ -1968,6 +1968,11 @@ export const WorldScreen = ({
       onBlocked={() => setChatFresh((n) => n + 1)}
     />
   );
+  const openFieldShop = useCallback(() => {
+    setPerson(null);
+    setShopKeeper("danielkim");
+    setShopOpen(true);
+  }, []);
   const shopPanel = (
     <ShopPanel
       open={shopOpen}
@@ -2333,12 +2338,8 @@ export const WorldScreen = ({
           talkers={plainsTalkers}
           talkNow={world.serverNow}
           onReact={emote}
-          onShop={fieldKeeperIn(world.place) ? () => {
-            setPerson(null);
-            setShopKeeper("danielkim");
-            setShopOpen(true);
-          } : undefined}
-          shop={fieldKeeperIn(world.place) ? shopPanel : undefined}
+          onShop={fieldKeeperIn(world.place) ? openFieldShop : undefined}
+          shop={fieldKeeperIn(world.place) && shopOpen ? shopPanel : undefined}
           onProfile={(memberId, name) => {
             setPerson(null);
             // Only the card's safety actions: walking over, a high five or a duel move your World self, not your fighter (CodeRabbit on #771).

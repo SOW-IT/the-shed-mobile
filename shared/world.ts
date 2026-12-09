@@ -1464,8 +1464,8 @@ export const DANIEL_KIM = {
   id: "npc:danielkim",
   name: "Daniel Kim",
   place: "outpost",
-  x: -5.4,
-  z: 3.4,
+  x: -6.0,
+  z: 5.8,
   heading: -0.9,
   look: {
     v: LOOK_VERSION,
