@@ -50,6 +50,7 @@ import {
   TOP_GEAR_PERSON,
   MOUNTAINS_PERSON,
   BOSS_YETI_FIGHTER,
+  DESERT_PERSON,
   monthsBefore,
   ONE_KILL_TO_LV2,
   person,
@@ -195,7 +196,7 @@ describe("the backyard", () => {
 
 describe("the Plains checks' fighters", () => {
   test("each check signs in as its own fighter, so checks sharing one backend never move each other's gear, HP or potions", () => {
-    const fighters = [BAG_EQUIP_PERSON, BEACH_PERSON, HIGHLANDS_PERSON, FENCE_PERSON, CLASSED_PERSON, CREEP_ARCHER, POTION_PERSON, HP_WATCHER, ...HURT_PEOPLE, ...FOUNTAIN_PEOPLE, LEVEL_UP_WATCHER, ...LEVEL_UP_PEOPLE, MAP_ZOOM_PERSON, HEAL_MAGE, HEAL_FRIEND, SKILLS_BEGINNER, SKILLS_CLASSED, SKILLS_SPENDER, SKILLS_MAXED, QUEST_KILLER, KIT_PERSON, KIT_BEGINNER, ...UPGRADE_CHOOSERS, UPGRADE_LOCKED, UPGRADE_CASTER, UPGRADE_WARPER, UPGRADE_NOVA, UPGRADE_TRIPLE, UPGRADE_PIERCER, UPGRADE_STABBER, UPGRADE_BACKSTABBER, UPGRADE_CRUSHER, UPGRADE_WHIRLER, BOSS_MONKEY_FIGHTER, BOSS_BULL_FIGHTER, RUINS_PERSON, BOSS_GOLEM_FIGHTER, RUINS_IOS_PERSON, MOUNTAINS_PERSON, BOSS_YETI_FIGHTER, TOP_GEAR_PERSON];
+    const fighters = [BAG_EQUIP_PERSON, BEACH_PERSON, HIGHLANDS_PERSON, FENCE_PERSON, CLASSED_PERSON, CREEP_ARCHER, POTION_PERSON, HP_WATCHER, ...HURT_PEOPLE, ...FOUNTAIN_PEOPLE, LEVEL_UP_WATCHER, ...LEVEL_UP_PEOPLE, MAP_ZOOM_PERSON, HEAL_MAGE, HEAL_FRIEND, SKILLS_BEGINNER, SKILLS_CLASSED, SKILLS_SPENDER, SKILLS_MAXED, QUEST_KILLER, KIT_PERSON, KIT_BEGINNER, ...UPGRADE_CHOOSERS, UPGRADE_LOCKED, UPGRADE_CASTER, UPGRADE_WARPER, UPGRADE_NOVA, UPGRADE_TRIPLE, UPGRADE_PIERCER, UPGRADE_STABBER, UPGRADE_BACKSTABBER, UPGRADE_CRUSHER, UPGRADE_WHIRLER, BOSS_MONKEY_FIGHTER, BOSS_BULL_FIGHTER, RUINS_PERSON, BOSS_GOLEM_FIGHTER, RUINS_IOS_PERSON, MOUNTAINS_PERSON, BOSS_YETI_FIGHTER, TOP_GEAR_PERSON, DESERT_PERSON];
     expect(new Set(fighters).size).toBe(fighters.length);
   });
 
@@ -231,6 +232,11 @@ describe("the Plains checks' fighters", () => {
     expect(mountains).toMatchObject({ level: 43, job: "warrior", equipped: { sword: "champion-greatsword", helmet: "runed-helmet", body: "runed-plate" } });
     const yeti = rows().plainsProfiles.find((profile) => profile.email === person(BOSS_YETI_FIGHTER).email);
     expect(yeti).toMatchObject({ level: 50, job: "warrior", equipped: { helmet: "runed-helmet", body: "runed-plate" } });
+  });
+
+  test("the Desert check's fighter is a Lv. 50 Warrior in Dragonscale: the cap, which may teleport to The Desert 1 only", () => {
+    const desert = rows().plainsProfiles.find((profile) => profile.email === person(DESERT_PERSON).email);
+    expect(desert).toMatchObject({ level: 50, job: "warrior", equipped: { sword: "dragonslayer-greatsword", helmet: "dragonscale-helmet", body: "dragonscale-plate" } });
   });
 
   test("the top fence check's fighter is a Lv. 15 Warrior, high enough to teleport to The Forest 3 and The Beach 2", () => {

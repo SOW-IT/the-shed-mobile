@@ -5,7 +5,7 @@ import { type Box, regionTitleBox, spotBoxes } from "./worldMapView";
 
 type P = { x: number; y: number };
 type Region = (typeof REGIONS)[number];
-type Ground = "plains" | "forest" | "beach" | "highlands" | "ruins" | "mountains";
+type Ground = "plains" | "forest" | "beach" | "highlands" | "ruins" | "mountains" | "desert";
 type Decor = { at: P; r: number; svg: string };
 
 const SEED = 20261207;
@@ -208,6 +208,18 @@ const peak = ({ x, y }: P, s: number) =>
   `<path d="M${n(x - 1 * s)} ${n(y - 16 * s)}L${n(x + 11 * s)} ${n(y)}L${n(x + 2 * s)} ${n(y)}Z" fill="${c.peakShade}"/>` +
   `<path d="M${n(x - 4.4 * s)} ${n(y - 10.6 * s)}L${n(x - 1 * s)} ${n(y - 16 * s)}L${n(x + 2.6 * s)} ${n(y - 11 * s)}L${n(x + 0.6 * s)} ${n(y - 12.2 * s)}L${n(x - 1.4 * s)} ${n(y - 10.4 * s)}L${n(x - 2.8 * s)} ${n(y - 11.8 * s)}Z" fill="${c.snow}" stroke="${c.ink}" stroke-width="0.7" stroke-linejoin="round"/>`;
 
+const dune = ({ x, y }: P, s: number) =>
+  `<path d="M${n(x - 15 * s)} ${n(y)}Q${n(x - 4 * s)} ${n(y - 10 * s)} ${n(x + 2 * s)} ${n(y - 9 * s)}Q${n(x + 9 * s)} ${n(y - 7 * s)} ${n(x + 15 * s)} ${n(y)}Z" fill="${c.dune}" stroke="${c.ink}" stroke-width="0.9" stroke-linejoin="round"/>` +
+  `<path d="M${n(x + 2 * s)} ${n(y - 9 * s)}Q${n(x + 9 * s)} ${n(y - 7 * s)} ${n(x + 14.4 * s)} ${n(y - 0.5 * s)}L${n(x + 3 * s)} ${n(y - 0.5 * s)}Q${n(x + 5 * s)} ${n(y - 5 * s)} ${n(x + 2 * s)} ${n(y - 9 * s)}Z" fill="${c.duneShade}"/>`;
+
+const cactus = ({ x, y }: P, s: number, side: number) => {
+  const arm = `M${n(x)} ${n(y - 6 * s)}h${n(side * 3.4 * s)}v${n(-4 * s)}`;
+  const other = `M${n(x)} ${n(y - 8.5 * s)}h${n(-side * 2.8 * s)}v${n(-3 * s)}`;
+  const trunk = `M${n(x)} ${n(y)}V${n(y - 13 * s)}`;
+  const strokes = (w: number, colour: string) => `<path d="${trunk}${arm}${other}" stroke="${colour}" stroke-width="${n(w * s)}" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`;
+  return shadow(x, y, 4 * s) + strokes(4.6, c.ink) + strokes(3, c.cactus);
+};
+
 const wave = ({ x, y }: P, s: number) => `<path d="M${n(x - 4 * s)} ${n(y)}q${n(2 * s)} ${n(-2.4 * s)} ${n(4 * s)} 0q${n(2 * s)} ${n(-2.4 * s)} ${n(4 * s)} 0" stroke="${c.wave}" stroke-width="1.1" fill="none" stroke-linecap="round" opacity="0.85"/>`;
 
 const cloud = ({ x, y }: P, s: number) => {
@@ -252,6 +264,11 @@ const DENSITY: Record<Ground, { kind: string; per10k: number; r: number }[]> = {
     { kind: "block", per10k: 3.2, r: 4 },
     { kind: "rock", per10k: 2, r: 5 },
   ],
+  desert: [
+    { kind: "dune", per10k: 3, r: 12 },
+    { kind: "cactus", per10k: 2.6, r: 5 },
+    { kind: "sand", per10k: 6, r: 4 },
+  ],
   mountains: [
     { kind: "peak", per10k: 3.2, r: 12 },
     { kind: "rock", per10k: 2.4, r: 5 },
@@ -288,6 +305,10 @@ const draw = (kind: string, at: P, rand: () => number): string => {
       return peak(at, s);
     case "column":
       return column(at, s, 6 + rand() * 6);
+    case "dune":
+      return dune(at, s);
+    case "cactus":
+      return cactus(at, s, rand() < 0.5 ? -1 : 1);
     default:
       return block(at, s, (rand() - 0.5) * 50);
   }
@@ -365,12 +386,12 @@ export const worldMapSvg = (): string => {
   const grounds = REGIONS.filter((region) => region.ground).map((region) => ({ region, d: regionPath(region, rand) }));
   const roads = roadsOf(rand);
   const decor = placeDecor(rand, roads);
-  const shades: Record<Ground, string> = { plains: c.plainsShade, forest: c.forestShade, beach: c.beachShade, highlands: c.highlandsShade, ruins: c.ruinsShade, mountains: c.mountainsShade };
+  const shades: Record<Ground, string> = { plains: c.plainsShade, forest: c.forestShade, beach: c.beachShade, highlands: c.highlandsShade, ruins: c.ruinsShade, mountains: c.mountainsShade, desert: c.desertShade };
   const meadows = Array.from({ length: Math.round(WIDTH / 40) }, () => ({ x: COAST + rand() * (WIDTH - 2 * COAST), y: COAST + rand() * (HEIGHT - 2 * COAST), w: 14 + rand() * 20 }))
     .filter((p) => onLand(p, 12) && edgeGap(p, regionAt(p)) > p.w + 4)
     .map((p) => ({ region: regionAt(p), svg: `<ellipse cx="${n(p.x)}" cy="${n(p.y)}" rx="${n(p.w)}" ry="${n(p.w * 0.45)}" fill="${shades[groundOf(regionAt(p))]}" opacity="0.7"/>` }));
   const meadowsIn = (region: Region) => meadows.filter((meadow) => meadow.region === region).map((meadow) => meadow.svg);
-  const fills: Record<Ground, string> = { plains: c.plains, forest: c.forest, beach: c.beach, highlands: c.highlands, ruins: c.ruins, mountains: c.mountains };
+  const fills: Record<Ground, string> = { plains: c.plains, forest: c.forest, beach: c.beach, highlands: c.highlands, ruins: c.ruins, mountains: c.mountains, desert: c.desert };
   return [
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${WIDTH} ${HEIGHT}" width="${WIDTH}" height="${HEIGHT}">`,
     `<defs><clipPath id="land"><path d="${coast}"/></clipPath></defs>`,

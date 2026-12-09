@@ -183,8 +183,8 @@ A group of maps where people fight monsters together to earn EXP and level
 up: The Plains (reached through a portal from the Garden), The Forest
 (through the far portal of The Plains 3), The Beach (through The Forest 1's
 branch gate), The Highlands (through the far portal of The Forest 3), The
-Ruins (through The Highlands 2's branch gate) and The Mountains (through the
-far portal of The Ruins 3).
+Ruins (through The Highlands 2's branch gate), The Mountains (through the far
+portal of The Ruins 3) and The Desert (through The Highlands 3's far gate).
 _Avoid_: dungeon, RPG (in copy), zone
 
 **The Plains**:
@@ -208,7 +208,8 @@ The third field on the main road, for levels 18 to 27, after The Forest 3: The
 Highlands 1 (Lv. 18-21, deer that bound and boars), The Highlands 2 (Lv.
 21-24, boars and hawks that dive) and The Highlands 3 (Lv. 24-27, hawks and
 bulls that charge), each reached through the far portal of the one before.
-Since the Ruins opened, The Highlands 3 is a dead end beside the main road.
+Since the Ruins opened, The Highlands 3 is off the main road; its far gate
+leads on to The Desert.
 _Avoid_: hills
 
 **The Ruins**:
@@ -237,6 +238,28 @@ the Mountains opened.
 Wolves hunt in packs: when one wolf starts chasing someone, every wolf near it
 that is chasing no one joins the chase. Wolves spawn near each other.
 _Avoid_: group, party (a party is people)
+
+**The Desert**:
+The field for levels 47 to 62, through The Highlands 3's far gate: The Desert
+1 (Lv. 47-52, scorpions whose sting poisons and sand worms that burrow), The
+Desert 2 (Lv. 52-57, sand worms and vultures that circle and dive) and The
+Desert 3 (Lv. 57-62, vultures and sand worms), each reached through the far
+portal of the one before. The Sand Wyrm is The Desert 3's boss. Cacti stand
+where other fields have trees.
+_Avoid_: dunes, wasteland, sands
+
+**Poison**:
+What a scorpion's sting leaves: four more small hits, a second apart, shown as
+green numbers. Armour doesn't cut it; Iron Wall and a shield do. Another sting
+starts the four again; it never stacks.
+_Avoid_: bleed, damage over time (in copy)
+
+**Burrow**:
+A sand worm's move: it sinks into the sand while a red ring shows where you
+stand, runs under the sand and bursts up in the ring, hurting whoever is still
+in it. Walk out of the ring to dodge it. The Sand Wyrm burrows too, with a
+bigger ring.
+_Avoid_: dig, tunnel
 
 **Map**:
 One numbered part of a field, like The Plains 2 or Forest 1. Each map is a
@@ -352,9 +375,10 @@ _Avoid_: armour rating, DEF (in copy)
 **Armour tier**:
 The metal a helmet and body armour come in, one tier at each level a new set
 opens: Leather (Lv. 1), Bronze (3), Iron (6), Steel (9), Mithril (15), Gilded
-(20), Runed (30), Obsidian (40) and Dragonscale (50). Each tier has its own
-colour on the helmet, the top and the thumbnail. From Lv. 30 a new tier comes
-every 10 levels.
+(20), Runed (30), Obsidian (40), Dragonscale (50) and Sunforged (60, the Sand
+Wyrm's, past the level cap for now). Each tier has its own colour on the
+helmet, the top and the thumbnail. From Lv. 30 a new tier comes every 10
+levels.
 _Avoid_: rarity, grade
 
 **Potion**:
@@ -516,7 +540,7 @@ again whenever it chases someone still standing, which can be at once.
 One big monster a map, at most one alive per room, coming 1 to 1.5 minutes
 after the room opens and again 1 to 1.5 minutes after each kill, with a room
 banner: the Giant Snail (The Plains 3), the Giant Monkey (The Forest 3), the
-Giant Bull (The Highlands 3), the Golem King (The Ruins 3) and the Great Yeti (The Mountains 3). Only fighters who damaged it and are alive on the
+Giant Bull (The Highlands 3), the Golem King (The Ruins 3), the Great Yeti (The Mountains 3) and the Sand Wyrm (The Desert 3). Only fighters who damaged it and are alive on the
 map when it falls get its EXP and kill credit, split by damage. Each kill drops
 a piece 1 time in 10. Upgrades hurt a boss but never pin, stun or drag it, and
 Smoke Bomb doesn't fool it; War Cry turns it.
@@ -547,6 +571,11 @@ helmet, a Runed plate or the killer's Lv. 30 class weapon.
 The Lv. 48 boss of The Mountains 3 (22,000 HP). Two stomps in a row up close,
 as the Giant Bull's. No hit stuns or pushes it. It drops an Obsidian helmet, an
 Obsidian plate or the killer's Lv. 40 class weapon.
+**Sand Wyrm**:
+The Lv. 63 boss of The Desert 3 (65,000 HP). A thrash round itself up close,
+and from further off it burrows and bursts up under you, or sends sand
+spouting up all round it on eight rays. No hit stuns or pushes it. It drops a
+Sunforged helmet, a Sunforged plate or the killer's Lv. 50 class weapon.
 
 **Slam**:
 A stone golem's or a yeti's move: it stands still over a red ring round

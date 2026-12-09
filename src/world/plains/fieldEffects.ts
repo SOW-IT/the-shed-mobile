@@ -108,7 +108,7 @@ export const effectsOf = (
       const spot = where(event.fighter);
       // A shield that took the whole hit shows that, not a 0.
       const text = event.damage === 0 && (event.blocked ?? 0) > 0 ? "Blocked" : `${event.damage}`;
-      return spot ? [{ id: id(), kind: "damage", x: spot.x, z: spot.z, text, at: hurtAt, mine: event.fighter === me }] : [];
+      return spot ? [{ id: id(), kind: "damage", x: spot.x, z: spot.z, text, at: hurtAt, mine: event.fighter === me, ...(event.poison ? { poison: true as const } : {}) }] : [];
     }
     if (event.kind === "spoil" && event.to === me) {
       return [

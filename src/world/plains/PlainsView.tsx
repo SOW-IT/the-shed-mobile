@@ -8,7 +8,7 @@ import { Sideways, useSideways } from "@/components/games/Sideways";
 import { GoldCoin } from "@/components/games/GoldCoin";
 import { coinCount } from "@shared/coins";
 import { allMaxed, learnedOf, pointsLeft } from "@shared/plainsSkills";
-import { atSignpost, expToNext, facesCamera, galeLength, gaitLift, gaitTilt, HAWK_HIGH, hawkHeight, isBossKind, isPlainsMap, KNOCK_MS, MAP_ART, MAX_LEVEL, maxHp, MONSTERS, PLAINS, PORTAL_STAND_MS, portalAt, questMark, questProgressText, QUESTS, recommendedLabel, settledProgress, shutGateAt, SPAWN_MS, STOMP_RADIUS, stompOf, stompWindupOf, moveLasts, moveSpecOf, swingMs, tooLowFor, treesOf, type PlainsMap, type QuestId, type QuestMark, type QuestState, type Signpost } from "@shared/plains";
+import { atSignpost, expToNext, facesCamera, galeLength, gaitLift, gaitTilt, HAWK_HIGH, hasMeadow, hawkHeight, isBossKind, isPlainsMap, KNOCK_MS, MAP_ART, MAX_LEVEL, maxHp, MONSTERS, PLAINS, PORTAL_STAND_MS, portalAt, questMark, questProgressText, QUESTS, recommendedLabel, settledProgress, shutGateAt, SPAWN_MS, STOMP_RADIUS, stompOf, stompWindupOf, moveLasts, moveSpecOf, swingMs, tooLowFor, treesOf, type PlainsMap, type QuestId, type QuestMark, type QuestState, type Signpost } from "@shared/plains";
 import { castCooldownOf, castLevelOf, castName, chargeGrowth, isChargeSkill, isJobSkillId, jobOf, jobRadius, jobSkillsWaiting, jobSkillLevel, jobSlotsOf, classLearnedOf, type CastSkill } from "@shared/plainsJobs";
 import { slotsFor } from "@shared/plainsHud";
 import type { SeenFighter, SeenMonster } from "@shared/plainsRoom";
@@ -1493,7 +1493,7 @@ const Scene = ({ frames, size, bottomClear, map, look, mark, buttons, calm }: Om
         {PLAINS[map].shut ? <FieldShutGate frames={frames} size={size} bottomClear={bottomClear} flat={flat} map={map} buttons={buttons} /> : null}
         {sign ? <SignpostView cam={flat} sign={sign} mark={mark} now={artNow} /> : null}
         <FieldTrees frames={frames} size={size} bottomClear={bottomClear} flat={flat} map={map} nearOf={nearOf} />
-        <FieldPlants frames={frames} size={size} bottomClear={bottomClear} flat={flat} calm={calm} />
+        {hasMeadow(map) ? <FieldPlants frames={frames} size={size} bottomClear={bottomClear} flat={flat} calm={calm} /> : null}
         <Cast frames={frames} size={size} bottomClear={bottomClear} flat={flat} look={look} map={map} calm={calm} />
       </Reanimated.View>
       <FieldTooLow frames={frames} size={size} bottomClear={bottomClear} map={map} buttons={buttons} />
@@ -1646,7 +1646,7 @@ const Cast = ({ frames, size, bottomClear, flat, look, map, calm }: { frames: Fr
       {roster.rain ? <LiveGaleAim frames={frames} flat={flat} /> : null}
       {roster.me ? <FieldFighter key={roster.me} frames={frames} flat={flat} id={roster.me} look={look} /> : null}
       <View pointerEvents="none" style={[styles.origin, { zIndex: TOP_DEPTH }]}>
-        <FieldButterflies frames={frames} size={size} bottomClear={bottomClear} flat={flat} calm={calm} />
+        {hasMeadow(map) ? <FieldButterflies frames={frames} size={size} bottomClear={bottomClear} flat={flat} calm={calm} /> : null}
       </View>
       {roster.timer ? <LivePortalTimer frames={frames} flat={flat} map={map} /> : null}
     </>
@@ -2125,7 +2125,7 @@ const Effects = ({ cam, view, bagAt }: { cam: PlainsCamera; view: FieldView; bag
             );
           }
           return (
-            <Text key={e.id} style={[styles.damage, e.mine ? styles.damageMine : null, { left: at.x - 40, top: rise, opacity: 1 - age / DAMAGE_MS }]}>
+            <Text key={e.id} style={[styles.damage, e.mine ? styles.damageMine : null, e.poison ? styles.damagePoison : null, { left: at.x - 40, top: rise, opacity: 1 - age / DAMAGE_MS }]}>
               {e.text}
             </Text>
           );
@@ -2421,6 +2421,7 @@ const styles = StyleSheet.create({
   bossBannerText: { color: colours.exp, fontSize: 14, fontWeight: "900", ...textShadow },
   damage: { position: "absolute", width: 80, textAlign: "center", color: hud.card, fontSize: 22, fontWeight: "900", textShadowColor: colours.damageShadow, textShadowOffset: { width: 0, height: 2 }, textShadowRadius: 0 },
   damageMine: { color: colours.hurt },
+  damagePoison: { color: colours.poison, fontSize: 17 },
   damageCrit: { width: 100, fontSize: 32, color: colours.crit },
   claimReward: { position: "absolute", width: 200, alignItems: "center", gap: 2 },
   claimCoinsRow: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 5 },
