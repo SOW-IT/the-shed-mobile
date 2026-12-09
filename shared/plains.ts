@@ -190,7 +190,7 @@ export const GIANT_SNAIL_DROPS = ["steel-helmet", "steel-plate"] as const satisf
 const GIANT_MONKEY_DROPS = ["gilded-helmet", "gilded-plate"] as const satisfies readonly GearId[];
 const GIANT_BULL_DROPS = ["runed-helmet", "runed-plate"] as const satisfies readonly GearId[];
 const GOLEM_KING_DROPS = ["runed-helmet", "runed-plate"] as const satisfies readonly GearId[];
-const SAND_WYRM_DROPS = ["runed-helmet", "runed-plate"] as const satisfies readonly GearId[];
+const SAND_WYRM_DROPS = ["sunforged-helmet", "sunforged-plate"] as const satisfies readonly GearId[];
 export const STOMP_GAP_MS = { min: 2000, max: 5000 } as const;
 export const STOMP_WINDUP_MS = 1200;
 export const STOMP_RADIUS = 2.4;
@@ -645,10 +645,10 @@ export const MONSTERS: Record<MonsterKind, MonsterSpec> = {
   scorpion: {
     name: "Scorpion",
     plural: "scorpions",
-    level: 48,
-    hp: 4000,
-    touch: { min: 101, max: 114 },
-    exp: monsterExp(48),
+    level: 47,
+    hp: 3800,
+    touch: { min: 99, max: 112 },
+    exp: monsterExp(47),
     wanderSpeed: WALK_SPEED * 0.4,
     chaseSpeed: WALK_SPEED * 0.7,
     spoil: { id: "scorpion-stinger", chance: 0.025 },

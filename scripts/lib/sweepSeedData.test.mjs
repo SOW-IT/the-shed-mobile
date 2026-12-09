@@ -225,9 +225,9 @@ describe("the Plains checks' fighters", () => {
     expect(ios).toMatchObject({ level: 35, job: "warrior" });
   });
 
-  test("the Desert check's fighter is a Lv. 50 Warrior in the Runed set: the cap, which may teleport to The Desert 1 only", () => {
+  test("the Desert check's fighter is a Lv. 50 Warrior in Dragonscale: the cap, which may teleport to The Desert 1 only", () => {
     const desert = rows().plainsProfiles.find((profile) => profile.email === person(DESERT_PERSON).email);
-    expect(desert).toMatchObject({ level: 50, job: "warrior", equipped: { sword: "champion-greatsword", helmet: "runed-helmet", body: "runed-plate" } });
+    expect(desert).toMatchObject({ level: 50, job: "warrior", equipped: { sword: "dragonslayer-greatsword", helmet: "dragonscale-helmet", body: "dragonscale-plate" } });
   });
 
   test("the top fence check's fighter is a Lv. 15 Warrior, high enough to teleport to The Forest 3 and The Beach 2", () => {

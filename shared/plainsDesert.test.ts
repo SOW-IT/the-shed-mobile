@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import {
   acceptClaim,
+  bossDropFor,
   addFighter,
   advance,
   BOSS_FIRST_MAX_MS,
@@ -38,6 +39,7 @@ import {
   type MonsterKind,
   type PlainsMap,
 } from "./plains";
+import { canEquip, defenceOf, GEAR, gearDropsAt } from "./plainsGear";
 import { isPlace } from "./world";
 
 const START = 50_000;
@@ -129,11 +131,11 @@ describe("The Desert 1 to 3 (Daniel, 9 Dec: \"a new area to go from the highland
     }
   });
 
-  test("the ladder: scorpion 48, sand worm 52, vulture 57, each with more HP, touching harder and paying monsterExp of its level", () => {
-    expect(KINDS.map((kind) => MONSTERS[kind].level)).toEqual([48, 52, 57]);
-    expect(KINDS.map((kind) => MONSTERS[kind].hp)).toEqual([4000, 4800, 7600]);
+  test("the ladder: scorpion 47, sand worm 52, vulture 57, each with more HP, touching harder and paying monsterExp of its level", () => {
+    expect(KINDS.map((kind) => MONSTERS[kind].level)).toEqual([47, 52, 57]);
+    expect(KINDS.map((kind) => MONSTERS[kind].hp)).toEqual([3800, 4800, 7600]);
     expect(KINDS.map((kind) => MONSTERS[kind].touch)).toEqual([
-      { min: 101, max: 114 },
+      { min: 99, max: 112 },
       { min: 109, max: 123 },
       { min: 119, max: 134 },
     ]);
@@ -291,6 +293,30 @@ describe("the Sand Wyrm, The Desert 3's boss", () => {
     expect(PLAINS.desert3.boss).toMatchObject({ kind: SAND_WYRM_KIND, banner: SAND_WYRM_BANNER, dropChance: 0.1, weaponLevel: 50 });
     expect(SAND_WYRM_BANNER).toBe("The sand shifts in The Desert 3...");
     for (const map of ["desert1", "desert2"] as const) expect(PLAINS[map].boss).toBeUndefined();
+  });
+
+  test("it drops a Sunforged helmet, a Sunforged plate or the killer's Lv. 50 class weapon, a third each, 1 kill in 10", () => {
+    expect(PLAINS.desert3.boss?.drops).toEqual(["sunforged-helmet", "sunforged-plate"]);
+    const drops = Array.from({ length: 3000 }, (_, i) => bossDropFor(SAND_WYRM_KIND, i, "a@sow.org.au", START, "warrior"));
+    const got = drops.filter((drop) => drop !== null);
+    expect(got.length / drops.length).toBeGreaterThan(0.08);
+    expect(got.length / drops.length).toBeLessThan(0.12);
+    expect(new Set(got)).toEqual(new Set(["sunforged-helmet", "sunforged-plate", "dragonslayer-greatsword"]));
+  });
+
+  test("Sunforged is a Lv. 60 set above Dragonscale (41 Defence, 32% of a vulture's touch), worn from Lv. 60 only, so no one at the cap", () => {
+    expect([GEAR["sunforged-helmet"], GEAR["sunforged-plate"]].map(({ level, tier, defence }) => [level, tier, defence])).toEqual([[60, 9, 18], [60, 9, 23]]);
+    const set = defenceOf({ helmet: "sunforged-helmet", body: "sunforged-plate" });
+    expect(set).toBeGreaterThan(defenceOf({ helmet: "dragonscale-helmet", body: "dragonscale-plate" }));
+    expect(set / ((MONSTERS.vulture.touch.min + MONSTERS.vulture.touch.max) / 2)).toBeCloseTo(0.324, 2);
+    expect(canEquip("sunforged-plate", 50, "warrior")).toBe(false);
+    expect(canEquip("sunforged-plate", 60, "warrior")).toBe(true);
+  });
+
+  test("vultures drop Sunforged too, as any Lv. 57 monster would; scorpions and sand worms drop Dragonscale", () => {
+    expect(gearDropsAt(MONSTERS.vulture.level, undefined).sort()).toEqual(["sunforged-helmet", "sunforged-plate"]);
+    expect(gearDropsAt(MONSTERS["sand-worm"].level, undefined).sort()).toEqual(["dragonscale-helmet", "dragonscale-plate"]);
+    expect(gearDropsAt(MONSTERS.scorpion.level, undefined).sort()).toEqual(["dragonscale-helmet", "dragonscale-plate"]);
   });
 
   test("it first comes 1 to 1.5 minutes after the room opens, once", () => {

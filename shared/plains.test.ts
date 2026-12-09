@@ -246,7 +246,7 @@ describe("levels and EXP", () => {
       mummy: 168,
       "stone-golem": 246,
       "golem-king": 2110,
-      scorpion: 935,
+      scorpion: 850,
       "sand-worm": 1369,
       vulture: 2205,
       "sand-wyrm": 18900,

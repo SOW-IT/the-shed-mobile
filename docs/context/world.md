@@ -364,9 +364,10 @@ _Avoid_: armour rating, DEF (in copy)
 **Armour tier**:
 The metal a helmet and body armour come in, one tier at each level a new set
 opens: Leather (Lv. 1), Bronze (3), Iron (6), Steel (9), Mithril (15), Gilded
-(20), Runed (30), Obsidian (40) and Dragonscale (50). Each tier has its own
-colour on the helmet, the top and the thumbnail. From Lv. 30 a new tier comes
-every 10 levels.
+(20), Runed (30), Obsidian (40), Dragonscale (50) and Sunforged (60, the Sand
+Wyrm's, past the level cap for now). Each tier has its own colour on the
+helmet, the top and the thumbnail. From Lv. 30 a new tier comes every 10
+levels.
 _Avoid_: rarity, grade
 
 **Potion**:
