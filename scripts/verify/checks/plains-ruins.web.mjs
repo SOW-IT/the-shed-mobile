@@ -17,6 +17,8 @@ const STEP_TIMEOUT_MS = 8_000;
 // The Ruins 3 walk runs from the start corner to the far gate across the map: about 24 units at about 0.13 a step (the
 // minimap dot moving DEAD_ZONE_PX / 2), some 180 steps before knockback; 80, enough for the Highlands walks, ran out.
 const MAX_STEPS = 400;
+const GATE_TRIES = 3;
+const NOTE_WAIT_MS = 3_000;
 const MAX_TELEPORT_TRIES = 4;
 const MAX_WALK_TRIES = 3;
 const ARRIVE_MS = 12_000;
@@ -250,8 +252,14 @@ try {
   await page.getByTestId("plains-minimap-shut").waitFor({ state: "attached" });
   await page.getByTestId("plains-monster").or(page.getByTestId("plains-monster-locked")).first().waitFor({ state: "attached" });
   await page.screenshot({ path: `${OUT}/plains-ruins-3.png` });
-  await expect(page, "walked onto the shut Mountains gate", walkOnto(page, "plains-minimap-shut", "plains-shut-note"));
-  await page.getByTestId("plains-shut-note").filter({ hasText: /^The Mountains aren't open yet$/ }).waitFor();
+  // Mummies and golems crowd The Ruins 3's far corner: a hit can knock the Warrior off the gate once it has stood
+  // there, so it walks back on (up to GATE_TRIES times) until the note holds.
+  const mountainsNote = page.getByTestId("plains-shut-note").filter({ hasText: /^The Mountains aren't open yet$/ });
+  let onGate = false;
+  for (let attempt = 1; attempt <= GATE_TRIES && !onGate; attempt++)
+    onGate = (await walkOnto(page, "plains-minimap-shut", "plains-shut-note")) && (await mountainsNote.waitFor({ timeout: NOTE_WAIT_MS }).then(() => true, () => false));
+  await expect(page, "walked onto the shut Mountains gate and its note showed", onGate);
+  await mountainsNote.waitFor();
   await page.getByTestId("plains-portal-shut").filter({ hasText: "The Mountains" }).waitFor({ state: "attached" });
   await expect(page, "the Mountains gate counts nothing down", (await page.getByTestId("plains-portal-timer").count()) === 0);
   await page.screenshot({ path: `${OUT}/plains-ruins-mountains-gate.png` });
