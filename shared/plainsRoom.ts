@@ -158,6 +158,8 @@ export type SeenFighter = Pick<Fighter, "id" | "x" | "z" | "heading" | "walking"
     steady?: true;
     /** Until when Guardian Light's shield is on them, while it still has HP left to soak up. */
     shieldUntil?: number;
+    /** Until when the Great Yeti's ice breath slows them. */
+    chilledUntil?: number;
     /** Until when a Shadow Step primes their next stab, while it hasn't landed yet: the dagger glows. */
     primedUntil?: number;
     ult?: number;
@@ -845,6 +847,7 @@ export class PlainsRoom<Conn> {
         ...(f.wall && f.wall.until > field.now ? { wallUntil: f.wall.until, ...(f.wall.steady ? { steady: true as const } : {}) } : {}),
         ...(f.shield && shieldLeft(f, field.now) > 0 ? { shieldUntil: f.shield.until } : {}),
         ...(f.primed && field.now < f.primed.until ? { primedUntil: f.primed.until } : {}),
+        ...(f.chilledUntil !== undefined && field.now < f.chilledUntil ? { chilledUntil: f.chilledUntil } : {}),
         ...(f.job ? { ult: meterFull(f.ult) ? 1 : Math.floor(f.ult * 100) / 100 } : {}),
         ...(f.ultimate && f.ultimate.until > field.now ? { ultimate: { skill: f.ultimate.skill, at: f.ultimate.at, until: Math.round(f.ultimate.until) } } : {}),
       };

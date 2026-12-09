@@ -210,7 +210,7 @@ type Gait = "glide" | "hop" | "bounce" | "leap" | "slither" | "scuttle" | "trot"
  * the monster `reach` units at you along a lane `radius` wide; a throw lands a projectile in a ring `radius` wide
  * where you stood. Walk or Dash out of the mark to dodge it.
  */
-export type MoveKind = "lunge" | "throw" | "charge" | "dive" | "barrage" | "star";
+export type MoveKind = "lunge" | "throw" | "charge" | "dive" | "barrage" | "star" | "avalanche" | "breath";
 type Gap = { readonly min: number; readonly max: number };
 /**
  * `minRange`: the move is only made on someone at least this far off (the Giant Monkey's charge). `shots`: a barrage,
@@ -235,8 +235,44 @@ export type MoveSpec = {
   rays?: { count: number; at: readonly number[] };
   chain?: { count: number; windupMs: number };
   orbit?: number;
+  lanes?: { count: number; every: number };
+  cone?: number;
+  chill?: Chill;
 };
-export const markShape = (kind: MoveKind) => (kind === "lunge" || kind === "charge" ? "lane" : "ring");
+/** Slowed: walking at `pace` of your speed for `ms` (the Great Yeti's ice breath). */
+type Chill = { ms: number; pace: number };
+export const markShape = (kind: MoveKind) => (kind === "lunge" || kind === "charge" ? "lane" : kind === "breath" ? "cone" : kind === "avalanche" ? "lanes" : "ring");
+const runsAlong = (kind: MoveKind) => kind === "lunge" || kind === "charge" || kind === "dive";
+
+/**
+ * An avalanche's lanes (the Great Yeti, Daniel 9 Dec: "boulders roll down the field in lanes you dodge, with a warning
+ * mark first"): `lanes.count` lanes from the fence to the bottom of the map, `lanes.every` apart across it, one on
+ * whoever it chases (`move.to`). Lanes off the map are left out.
+ */
+export const avalancheLanes = (spec: Pick<MoveSpec, "lanes">, move: Pick<Move, "to">): number[] => {
+  if (!spec.lanes) return [];
+  const first = -Math.floor(spec.lanes.count / 2);
+  const lanes: number[] = [];
+  for (let i = 0; i < spec.lanes.count; i++) {
+    const x = move.to.x + (first + i) * spec.lanes.every;
+    if (x >= MAP_BOUNDS.minX && x <= MAP_BOUNDS.maxX) lanes.push(x);
+  }
+  return lanes;
+};
+/** How far down the field an avalanche's boulders have rolled, `share` (0 to 1) through its flight. */
+export const boulderZ = (share: number) => FIELD_TOP + (MAP_BOUNDS.maxZ - FIELD_TOP) * Math.max(0, Math.min(1, share));
+export const BOULDER_RADIUS = 0.6;
+/** Whether `p` is in a breath's cone: within `reach` of where the monster stood, and within `cone` of its aim. */
+export const inCone = (move: Pick<Move, "from" | "to">, spec: Pick<MoveSpec, "reach" | "cone">, p: Spot) => {
+  const dx = p.x - move.from.x;
+  const dz = p.z - move.from.z;
+  const far = Math.hypot(dx, dz);
+  if (far > spec.reach) return false;
+  if (far === 0) return true;
+  const aim = Math.atan2(move.to.x - move.from.x, move.to.z - move.from.z);
+  const off = Math.abs(((Math.atan2(dx, dz) - aim + 3 * Math.PI) % (2 * Math.PI)) - Math.PI);
+  return off <= (spec.cone ?? 0);
+};
 /** One coconut of a barrage: thrown at `at`, landing at `to`. */
 export type Shot = { at: number; to: Spot };
 /**
@@ -889,8 +925,18 @@ type MapSpec = {
   trees: readonly FieldTree[];
   firstQuestExp?: number;
   shut?: ShutGate;
+  /** Deep snow (The Mountains): walking through it is slower; the packed road between the gates is clear of it. */
+  snow?: readonly SnowPatch[];
 };
+/** An oval of deep snow, `rx` across and `rz` up and down from its middle. */
+type SnowPatch = Spot & { rx: number; rz: number };
 type ShutGate = Spot & { title: string; note: string; closed: string };
+
+const snowPatches = (patches: readonly (readonly [number, number, number, number])[]): SnowPatch[] => patches.map(([x, z, rx, rz]) => ({ x, z, rx, rz }));
+/** How fast you walk in deep snow (Daniel, 9 Dec 5:31pm, the orchestrator's "deep snow slows you, packed paths don't"). */
+export const DEEP_SNOW_PACE = 0.7;
+export const snowPatchAt = (map: PlainsMap, p: Spot) => PLAINS[map].snow?.find((patch) => ((p.x - patch.x) / patch.rx) ** 2 + ((p.z - patch.z) / patch.rz) ** 2 <= 1) ?? null;
+export const snowPace = (map: PlainsMap, p: Spot) => (snowPatchAt(map, p) ? DEEP_SNOW_PACE : 1);
 
 export type TreeKind = "round" | "autumn" | "pine" | "palm";
 type FieldTree = Spot & { id: string; kind: TreeKind };
@@ -1103,6 +1149,7 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     ],
     signpost: { ...SIGNPOST_SPOT, quests: "mountains1" },
     trees: fieldTrees("mountains1", ["pine"], [[-5, -4], [1, -3.4], [6.2, -4.2], [-5.4, 1], [-2, 2.2], [4.2, 1.2], [6.4, 4.6]]),
+    snow: snowPatches([[-6.4, -4.6, 2.4, 1.5], [5.8, 5.0, 2.6, 1.6]]),
     maxKillsPerMinute: 20,
   },
   mountains2: {
@@ -1116,6 +1163,7 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     ],
     signpost: { ...SIGNPOST_SPOT, quests: "mountains2" },
     trees: fieldTrees("mountains2", ["pine"], [[-4, -4.4], [2, -3], [6.6, -4.4], [-5.8, -0.6], [-2.6, 1.8], [3.4, 1.6], [6, 4.8]]),
+    snow: snowPatches([[-7.2, -5.0, 2.4, 1.5], [-0.6, -5.6, 2.2, 1.3], [5.0, 5.2, 2.8, 1.6]]),
     maxKillsPerMinute: 20,
   },
   mountains3: {
@@ -1126,6 +1174,7 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     portals: [{ to: "mountains2", ...NEAR_GATE, title: "The Mountains 2" }],
     signpost: { ...SIGNPOST_SPOT, quests: "mountains3" },
     trees: fieldTrees("mountains3", ["pine"], [[-5.2, -4], [-0.4, -3.6], [5.4, -2.6], [-4.4, 1.4], [-2.2, -0.6], [3.8, 2.4], [-4.4, 5.4]]),
+    snow: snowPatches([[-7.4, -5.0, 2.6, 1.6], [-0.8, -5.4, 2.4, 1.4], [4.6, 5.0, 2.8, 1.7], [9.0, 2.6, 1.6, 1.4]]),
     maxKillsPerMinute: 20,
     boss: { kind: GREAT_YETI_KIND, banner: GREAT_YETI_BANNER, drops: GREAT_YETI_DROPS, dropChance: BOSS_DROP_CHANCE, weaponLevel: 40 },
   },
@@ -1252,6 +1301,7 @@ export type Fighter = {
   haven?: Haven | null;
   /** Shadow Step: until when the Rogue's next stab is a sure critical hit, and what it adds to the critical multiplier. */
   primed?: { until: number; bonus: number } | null;
+  chilledUntil?: number;
   /** When the last Pierce lunge began, kept past the cast so a late touch report can tell the lunge was shielded. */
   lungedAt: number | null;
   /**
@@ -1271,6 +1321,9 @@ export type UltimateOn = { skill: UltimateId; at: number; until: number; next?: 
 const ultimateNow = (f: { ultimate?: Pick<UltimateOn, "skill" | "until"> | null }, skill: UltimateId, now: number) => f.ultimate !== undefined && f.ultimate !== null && f.ultimate.skill === skill && now < f.ultimate.until;
 export const ultimateHaste = (f: { ultimate?: Pick<UltimateOn, "skill" | "until"> | null }, now: number) => (ultimateNow(f, "rage", now) ? RAGE.swing : 1);
 export const ultimatePace = (f: { ultimate?: Pick<UltimateOn, "skill" | "until"> | null }, now: number) => (ultimateNow(f, "rage", now) ? RAGE.walk : ultimateNow(f, "arcanebeam", now) ? BEAM.walk : 1);
+export const CHILLED_PACE = 0.55;
+/** How fast someone walks for the moment: an Ultimate's pace, and the Great Yeti's ice breath on them. */
+export const walkPace = (f: { ultimate?: Pick<UltimateOn, "skill" | "until"> | null; chilledUntil?: number }, now: number) => ultimatePace(f, now) * (f.chilledUntil !== undefined && now < f.chilledUntil ? CHILLED_PACE : 1);
 export const veiled = (f: { ultimate?: Pick<UltimateOn, "skill" | "until"> | null }, now: number) => ultimateNow(f, "shadowveil", now);
 export const raging = (f: { ultimate?: Pick<UltimateOn, "skill" | "until"> | null }, now: number) => ultimateNow(f, "rage", now);
 
@@ -2156,7 +2209,7 @@ export const walkStep = (at: Spot, stick: Spot, dt: number, map: PlainsMap, job?
   const tilt = Math.hypot(stick.x, stick.z);
   const push = Math.min(1, tilt);
   if (push <= STICK_DEAD_ZONE) return null;
-  const step = (push * walkSpeed(job) * pace * dt) / tilt;
+  const step = (push * walkSpeed(job) * pace * snowPace(map, at) * dt) / tilt;
   return inBounds({ x: at.x + stick.x * step, z: at.z + stick.z * step }, map);
 };
 
@@ -2174,7 +2227,7 @@ const moveFighter = (f: Fighter, dt: number, map: PlainsMap, now: number) => {
     if (held === null && stick && push > STICK_DEAD_ZONE) f.heading = Math.atan2(stick.x, stick.z);
     return;
   }
-  const pace = ultimatePace(f, now);
+  const pace = walkPace(f, now);
   const walked = stick ? walkStep(f, stick, dt, map, f.job, pace) : null;
   if (stick && walked) {
     f.input.walkTo = null;
@@ -2185,7 +2238,7 @@ const moveFighter = (f: Fighter, dt: number, map: PlainsMap, now: number) => {
     return;
   }
   if (walkTo) {
-    const arrived = moveToward(f, inBounds(walkTo, map), walkSpeed(f.job) * pace * dt, map);
+    const arrived = moveToward(f, inBounds(walkTo, map), walkSpeed(f.job) * pace * snowPace(map, f) * dt, map);
     if (held !== null) f.heading = held;
     f.walking = !arrived;
     if (arrived) f.input.walkTo = null;
@@ -3470,6 +3523,19 @@ const stepBarrage = (field: Field, m: Monster, move: Move, spec: MoveSpec, event
   if (move.landed >= count) restAfterMove(field, m, spec.gapMs);
 };
 
+/** An avalanche's boulders, `share` of the way down the field: each hits whoever is in its lane where it rolls, once. */
+const rollBoulders = (field: Field, m: Monster, move: Move, spec: MoveSpec, share: number, events: FieldEvent[]) => {
+  const z = boulderZ(share);
+  const trampled = (m.trampled ??= []);
+  for (const lane of avalancheLanes(spec, move)) {
+    for (const f of Object.values(field.fighters)) {
+      if (trampled.includes(f.id) || !hurtByMove(field, f, m) || Math.abs(f.x - lane) > spec.radius || Math.abs(f.z - z) > BOULDER_RADIUS) continue;
+      trampled.push(f.id);
+      hurtWith(field, f, m, moveRoll(f, m, spec.damage), spec.knockback, events, { x: lane, z: z - 1 }, 0);
+    }
+  }
+};
+
 /** The move's wind-up and flight: a lunge carries the monster along its lane; whoever is in the mark when it lands is hit. */
 const stepMove = (field: Field, m: Monster, move: Move, spec: MoveSpec, events: FieldEvent[]) => {
   if (spec.kind === "barrage") {
@@ -3477,7 +3543,7 @@ const stepMove = (field: Field, m: Monster, move: Move, spec: MoveSpec, events: 
     return;
   }
   const flyFrom = move.at + windupOf(spec, move);
-  const runs = spec.kind !== "throw" && spec.kind !== "star";
+  const runs = runsAlong(spec.kind);
   if (spec.kind !== "throw") m.moving = false;
   else if (field.now <= flyFrom) move.from = { x: m.x, z: m.z };
   if (runs && field.now >= flyFrom) {
@@ -3487,7 +3553,23 @@ const stepMove = (field: Field, m: Monster, move: Move, spec: MoveSpec, events: 
     m.z = move.from.z + (move.to.z - move.from.z) * t;
     if (spec.kind === "charge") trample(field, m, was, move, spec, events);
   }
+  if (spec.kind === "avalanche" && field.now >= flyFrom) rollBoulders(field, m, move, spec, (field.now - flyFrom) / spec.flightMs, events);
   if (field.now < flyFrom + spec.flightMs) return;
+  if (spec.kind === "avalanche") {
+    m.trampled = [];
+    restAfterMove(field, m, spec.gapMs);
+    return;
+  }
+  if (spec.kind === "breath") {
+    restAfterMove(field, m, spec.gapMs);
+    events.push({ kind: "landed", monster: m.id, move: spec.kind, x: move.to.x, z: move.to.z, radius: spec.reach });
+    for (const f of Object.values(field.fighters)) {
+      if (!hurtByMove(field, f, m) || !inCone(move, spec, f)) continue;
+      hurtWith(field, f, m, moveRoll(f, m, spec.damage), spec.knockback, events, move.from);
+      if (spec.chill && !f.dead) f.chilledUntil = field.now + spec.chill.ms;
+    }
+    return;
+  }
   if (spec.kind === "star") {
     restAfterMove(field, m, spec.gapMs);
     const hit = new Set<string>();
@@ -3551,7 +3633,7 @@ const startMove = (field: Field, m: Monster, spec: MoveSpec, target: Spot & { id
   m.heading = Math.atan2(dx, dz);
   const runs = markShape(spec.kind) === "lane";
   const reach = runs ? Math.min(reachInMap(m, dx / distance, dz / distance, spec.reach), reachPastTrees(m, dx / distance, dz / distance, spec.reach, field.map)) : 0;
-  const to = runs ? inBounds({ x: m.x + (dx / distance) * reach, z: m.z + (dz / distance) * reach }, field.map) : inBounds({ x: target.x, z: target.z }, field.map);
+  const to = spec.kind === "breath" ? { x: m.x + (dx / distance) * spec.reach, z: m.z + (dz / distance) * spec.reach } : runs ? inBounds({ x: m.x + (dx / distance) * reach, z: m.z + (dz / distance) * reach }, field.map) : inBounds({ x: target.x, z: target.z }, field.map);
   m.move = { kind: spec.kind, at: field.now, from: { x: m.x, z: m.z }, to, ...(step > 0 ? { step } : {}), ...(spec.kind === "barrage" && target.id !== undefined ? { chases: target.id } : {}) };
   m.moving = false;
   if (spec.kind === "charge") m.trampled = [];
