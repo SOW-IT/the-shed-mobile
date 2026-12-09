@@ -79,4 +79,18 @@ export const worldColours = {
     beyond: { bg: "#0F2523", lip: "#06100F", text: "#F6D365" },
     shine: "rgba(255, 255, 255, 0.35)",
   },
+  /** Stack's hay bales, the pallet under them, and its Go back button (the twine's brown). */
+  stack: {
+    ink: "#1F3A33",
+    goBack: { bg: "#8A5A3A", text: "#FFFEF8", onDark: true },
+    hay: "#E9C46A",
+    hayLight: "#F4DC94",
+    hayDark: "#C99A3B",
+    twine: "#8A5A3A",
+    pallet: "#9A6B4A",
+    palletDark: "#6E462C",
+    cloud: "#FFFEF8",
+    perfect: "#FFFEF8",
+    perfectBg: "rgba(29, 74, 65, 0.88)",
+  },
 } as const;

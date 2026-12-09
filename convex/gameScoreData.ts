@@ -10,7 +10,8 @@ export const gameIdValidator = v.union(
   v.literal("crossing"),
   v.literal("slicer"),
   v.literal("snakes"),
-  v.literal("doubles")
+  v.literal("doubles"),
+  v.literal("stack")
 );
 
 /**

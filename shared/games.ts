@@ -1,7 +1,7 @@
 // The offline mini-games' ids, score limits and the queue of scores waiting
 // to go on the leaderboard. The app and the backend both read these, so a
 // score the app saves is one the server accepts.
-export const GAME_IDS = ["shooter", "runner", "flappy", "glider", "hop", "chase", "crossing", "slicer", "snakes", "doubles"] as const;
+export const GAME_IDS = ["shooter", "runner", "flappy", "glider", "hop", "chase", "crossing", "slicer", "snakes", "doubles", "stack"] as const;
 export type GameId = (typeof GAME_IDS)[number];
 
 export const isGameId = (value: string): value is GameId =>
@@ -61,6 +61,10 @@ export const GAME_INFO: Record<ScoreGameId, { title: string; blurb: string }> = 
     title: "Doubles",
     blurb: "Swipe to slide every tile that way. Two the same that meet become one, worth double. Make 2048, then keep going for more. The game ends when nothing can move.",
   },
+  stack: {
+    title: "Stack",
+    blurb: "Tap to drop the hay bale onto the stack. Whatever hangs over is cut off, so land it square: three perfect drops in a row make the bale wider. It slides a little faster with every bale. Miss the stack and the run ends.",
+  },
 };
 
 export const GAME_VERSIONS = [1, 2, 3] as const;
@@ -86,6 +90,8 @@ export const CURRENT_GAME_VERSION: Record<ScoreGameId, GameVersion> = {
   snakes: 2,
   // And Doubles.
   doubles: 2,
+  // And Stack.
+  stack: 2,
 };
 
 /** Leaderboard tabs shown for each game: current version first, previous legacy board second. */
@@ -100,6 +106,7 @@ export const BOARD_VERSIONS: Record<ScoreGameId, readonly GameVersion[]> = {
   slicer: [2],
   snakes: [2],
   doubles: [2],
+  stack: [2],
 };
 
 /**
@@ -156,6 +163,8 @@ export const SCORE_LIMITS: Record<GameVersion, Record<ScoreGameId, { perSecond: 
     snakes: { perSecond: 0, max: 0 },
     // And Doubles.
     doubles: { perSecond: 0, max: 0 },
+    // And Stack.
+    stack: { perSecond: 0, max: 0 },
   },
   2: {
     shooter: { perSecond: 1000, max: 5_000_000 },
@@ -188,6 +197,11 @@ export const SCORE_LIMITS: Record<GameVersion, Record<ScoreGameId, { perSecond: 
     // bounded by its sum; a move counts at least a sliver of a second
     // (src/lib/games/doublesTuning.ts, checked by its tests).
     doubles: { perSecond: 1400, max: 4_500_000 },
+    // Stack: a drop is worth at most a perfect drop's points, and a bale
+    // can't be dropped sooner than its settle after the last, so a run
+    // can't beat a perfect drop every settle; the cap is that pace for the
+    // longest run allowed (src/lib/games/stackTuning.ts, checked by its tests).
+    stack: { perSecond: 14, max: 300_000 },
   },
   3: {
     shooter: { perSecond: 1000, max: 5_000_000 },
@@ -208,6 +222,8 @@ export const SCORE_LIMITS: Record<GameVersion, Record<ScoreGameId, { perSecond: 
     snakes: { perSecond: 0, max: 0 },
     // Nor Doubles.
     doubles: { perSecond: 0, max: 0 },
+    // Nor Stack.
+    stack: { perSecond: 0, max: 0 },
   },
 };
 
@@ -329,7 +345,7 @@ export const parseQueue = (saved: string): QueuedScore[] => {
 
 export type LocalBests = Record<GameId, number>;
 
-export const NO_BESTS: LocalBests = { shooter: 0, runner: 0, flappy: 0, glider: 0, hop: 0, chase: 0, crossing: 0, slicer: 0, snakes: 0, doubles: 0 };
+export const NO_BESTS: LocalBests = { shooter: 0, runner: 0, flappy: 0, glider: 0, hop: 0, chase: 0, crossing: 0, slicer: 0, snakes: 0, doubles: 0, stack: 0 };
 
 /**
  * Saves bests with the reset and version each was made under, so a later reset
@@ -358,7 +374,7 @@ export const parseBests = (saved: string): LocalBests => {
       if (savedVersion !== CURRENT_GAME_VERSION[game]) return 0;
       return typeof value === "number" && Number.isFinite(value) && value > 0 ? Math.floor(value) : 0;
     };
-    return { shooter: best("shooter"), runner: best("runner"), flappy: best("flappy"), glider: best("glider"), hop: best("hop"), chase: best("chase"), crossing: best("crossing"), slicer: best("slicer"), snakes: best("snakes"), doubles: best("doubles") };
+    return { shooter: best("shooter"), runner: best("runner"), flappy: best("flappy"), glider: best("glider"), hop: best("hop"), chase: best("chase"), crossing: best("crossing"), slicer: best("slicer"), snakes: best("snakes"), doubles: best("doubles"), stack: best("stack") };
   } catch {
     return { ...NO_BESTS };
   }
