@@ -1,0 +1,209 @@
+import { hapticSelect } from "@/components/ui";
+import { advance, useGameLoop, useWebKeys } from "@/components/games/useGameLoop";
+import { autoStep, drop, newStack, perfectLine, stacked, stepStack, type Bale, type StackState } from "@/lib/games/stack";
+import { STACK } from "@/lib/games/stackTuning";
+import { GAME_VIEWS } from "@/lib/games/playArea";
+import type { Size } from "@/lib/games/fit";
+import { fonts } from "@/theme";
+import { worldColours } from "@/worldColours";
+import { useEffect, useMemo, useState } from "react";
+import { PanResponder, StyleSheet, Text, View } from "react-native";
+import { GameFrame, startHintFor, useGameSession, useLatest, type LeaveGuard } from "./GameFrame";
+import { useBoardReach } from "./boardReach";
+
+const c = worldColours.stack;
+const PHONE_BOARD = { width: GAME_VIEWS.stack.size, height: 700 };
+const DROP_KEYS = new Set([" ", "ArrowDown", "Enter", "s", "S"]);
+const H = STACK.baleHeight;
+const PALLET = 12;
+/** Clouds over the garden, as shares of the board; they drift down slower than the stack as it rises. */
+const CLOUDS = [
+  { id: "a", x: 0.08, y: 0.1, w: 96 },
+  { id: "b", x: 0.58, y: 0.3, w: 124 },
+  { id: "c", x: 0.3, y: 0.62, w: 76 },
+];
+const CLOUD_DRIFT = 0.3;
+
+/** Where a world height lands on the board, from its top. */
+const screenY = (state: StackState, y: number) => state.height - STACK.ground - y + state.camera;
+
+const BaleView = ({ bale, top, testID }: { bale: Bale; top: number; testID?: string }) => (
+  <View testID={testID} style={[styles.bale, { width: bale.w, transform: [{ translateX: bale.x }, { translateY: top }] }]}>
+    <View style={styles.straw} />
+    {bale.w >= 24 ? <View style={[styles.twine, { left: bale.w * 0.25 - 2 }]} /> : null}
+    {bale.w >= 24 ? <View style={[styles.twine, { left: bale.w * 0.75 - 2 }]} /> : null}
+  </View>
+);
+
+const Scene = ({ state }: { state: StackState }) => {
+  const reach = useBoardReach();
+  const ground = screenY(state, 0);
+  // Only the bales on the board, or under its bottom inset, are drawn: the stack can be hundreds high.
+  const lowest = Math.max(0, Math.floor((state.camera - STACK.ground - reach.bottom) / H) - 1);
+  const highest = Math.min(state.bales.length - 1, Math.ceil((state.camera - STACK.ground + state.height) / H) + 1);
+  const shown = state.bales.slice(lowest, highest + 1);
+  const topIndex = state.bales.length - 1;
+  const line = perfectLine(state);
+  const sliding = state.moving;
+  const cloudShift = state.camera * CLOUD_DRIFT;
+  return (
+    <View testID="stack-board" style={[styles.board, { width: state.width, height: state.height }]}>
+      {CLOUDS.map((cloud) => {
+        // Each cloud comes round again below once the view has risen past it.
+        const span = state.height + 60;
+        const y = ((((cloud.y * state.height + cloudShift) % span) + span) % span) - 40;
+        return <View key={cloud.id} style={[styles.cloud, { width: cloud.w, left: cloud.x * state.width, top: y }]} />;
+      })}
+      {ground < state.height + reach.bottom ? (
+        <View style={[styles.lawn, { top: ground + PALLET, left: -reach.left, right: -reach.right, height: STACK.ground - PALLET + reach.bottom }]}>
+          <View style={[styles.pallet, { left: reach.left + state.bales[0].x - 10, width: state.bales[0].w + 20 }]}>
+            <View style={styles.palletSlat} />
+          </View>
+        </View>
+      ) : null}
+      {shown.map((bale, i) => {
+        const index = lowest + i;
+        return <BaleView key={index} bale={bale} top={screenY(state, (index + 1) * H)} testID={index === topIndex ? "stack-top" : undefined} />;
+      })}
+      {sliding ? <BaleView bale={sliding} top={screenY(state, (topIndex + 2) * H)} testID="stack-moving" /> : null}
+      {state.falling.map((piece) => (
+        <View
+          key={piece.id}
+          style={[
+            styles.bale,
+            { width: piece.w, transform: [{ translateX: piece.x }, { translateY: screenY(state, piece.y + H) }, { rotate: `${piece.angle}deg` }] },
+          ]}
+        >
+          <View style={styles.straw} />
+        </View>
+      ))}
+      {line ? (
+        <View style={[styles.perfect, { top: Math.max(8, screenY(state, (topIndex + 2) * H) - 44) }]} pointerEvents="none">
+          <Text testID="stack-perfect" style={styles.perfectText}>
+            {line}
+          </Text>
+        </View>
+      ) : null}
+    </View>
+  );
+};
+
+const balesLine = (bales: number) => `${bales} ${bales === 1 ? "bale" : "bales"} high.`;
+
+/** Stack: tap to drop the hay bale square on the stack. */
+export const StackGame = ({
+  onExit,
+  onLeaderboard,
+  active = true,
+  guard,
+  autoplay,
+}: {
+  onExit: () => void;
+  onLeaderboard?: () => void;
+  active?: boolean;
+  guard?: LeaveGuard;
+  /** Test builds only: a practice run that stacks itself perfectly to this score, then misses. */
+  autoplay?: number;
+}) => {
+  const session = useGameSession<StackState>("stack");
+  const { run, setRun, phase } = session;
+  const [board, setBoard] = useState<Size | null>(null);
+  const { width, height } = board ?? PHONE_BOARD;
+  const preview = useMemo(() => newStack(width, height), [width, height]);
+  const scene = run ?? preview;
+  const step = useMemo(() => (autoplay ? autoStep(autoplay) : stepStack), [autoplay]);
+
+  useGameLoop(phase === "playing" && active && !session.paused, (dt) => setRun((state) => state && advance(state, dt, step)));
+
+  // Each bale that lands is felt as well as seen (the miss is the game-over card's).
+  const landed = run ? stacked(run) : 0;
+  useEffect(() => {
+    if (landed > 0) hapticSelect();
+  }, [landed]);
+
+  const latest = useLatest({ session, width, height, autoplay });
+
+  const tap = () => {
+    const { session: current, width: w, height: h, autoplay: auto } = latest.current;
+    if (current.phase === "over") return;
+    // The first tap starts the run; the bale is already sliding in.
+    if (current.phase === "ready") {
+      if (w > 0) current.begin(newStack(w, h), auto !== undefined);
+      return;
+    }
+    if (auto === undefined) current.setRun((state) => state && drop(state));
+  };
+
+  const [responder] = useState(() =>
+    PanResponder.create({
+      onStartShouldSetPanResponder: () => latest.current.session.phase !== "over",
+      onPanResponderGrant: () => tap(),
+    })
+  );
+
+  useWebKeys(
+    (key, down, event) => {
+      if (!DROP_KEYS.has(key)) return;
+      event.preventDefault();
+      if (!down || event.repeat) return;
+      const current = latest.current.session;
+      if (current.phase !== "over") tap();
+      else if (key === " " && current.canRestartByKey()) current.restart();
+    },
+    undefined,
+    active && !session.paused
+  );
+
+  return (
+    <GameFrame
+      game="stack"
+      background={worldColours.sky}
+      ink={c.ink}
+      statusBar="dark"
+      session={session}
+      score={run?.score ?? 0}
+      world={run ? { width: run.width, height: run.height } : board}
+      onBoard={setBoard}
+      stageHandlers={responder.panHandlers}
+      startHint={startHintFor("Tap", "press space")}
+      overDetail={run?.over ? `The bale missed the stack. ${balesLine(stacked(run))}` : null}
+      onExit={onExit}
+      guard={guard}
+      onLeaderboard={onLeaderboard}
+    >
+      <Scene state={scene} />
+    </GameFrame>
+  );
+};
+
+const styles = StyleSheet.create({
+  board: { overflow: "visible" },
+  cloud: { position: "absolute", height: 26, borderRadius: 13, backgroundColor: c.cloud, opacity: 0.85 },
+  lawn: { position: "absolute", backgroundColor: worldColours.lawn },
+  pallet: { position: "absolute", top: -PALLET, height: PALLET, borderRadius: 2, backgroundColor: c.pallet, borderBottomWidth: 3, borderColor: c.palletDark },
+  palletSlat: { position: "absolute", left: 6, right: 6, top: 3, height: 2, backgroundColor: c.palletDark, opacity: 0.5 },
+  bale: {
+    position: "absolute",
+    left: 0,
+    top: 0,
+    height: H,
+    borderRadius: 4,
+    backgroundColor: c.hay,
+    borderBottomWidth: 4,
+    borderColor: c.hayDark,
+    overflow: "hidden",
+  },
+  straw: { position: "absolute", left: 3, right: 3, top: 7, height: 3, borderRadius: 2, backgroundColor: c.hayLight },
+  twine: { position: "absolute", top: 0, bottom: 0, width: 4, backgroundColor: c.twine, opacity: 0.8 },
+  perfect: { position: "absolute", left: 0, right: 0, alignItems: "center" },
+  perfectText: {
+    fontFamily: fonts.display,
+    fontSize: 18,
+    color: c.perfect,
+    backgroundColor: c.perfectBg,
+    paddingHorizontal: 12,
+    paddingVertical: 4,
+    borderRadius: 14,
+    overflow: "hidden",
+  },
+});

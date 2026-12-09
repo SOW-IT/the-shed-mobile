@@ -53,7 +53,7 @@ export default function GameScreen() {
   const snakesScene = testBuild && game === "snakes" && preview && isSnakesPreview(preview) ? preview : undefined;
   const doublesDrill = testBuild && game === "doubles" && drill && isDoublesDrill(drill) ? drill : undefined;
   const startScore = testBuild ? practiceStart(start) : undefined;
-  // And Hop, Garden Dash, Crossing, Slicer or Snakes on a practice run that plays itself and ends (?autoplay=600), for checks.
+  // And Hop, Garden Dash, Crossing, Slicer, Snakes or Stack on a practice run that plays itself and ends (?autoplay=600), for checks.
   const autoplayTo = testBuild ? practiceStart(autoplay) : undefined;
   // And Garden Dash on a practice run for the checks: the corners left to the
   // driver (?drill=corners), a first stretch with nothing on it for the

@@ -42,9 +42,9 @@ const CARD_EDGE = 1;
 const WIDE_MIN_WIDTH =
   Math.max(PICKER_WIDTH, ACTIONS_WIDTH) + MIN_TEXT_COLUMN + spacing.xl * 3 + CARD_EDGE * 2 + spacing.md * 2;
 
-/** Each game's Go back button. Crossing's and Snakes' colours are the World's (src/worldColours.ts). */
+/** Each game's Go back button. Crossing's, Snakes', Doubles' and Stack's colours are the World's (src/worldColours.ts). */
 const goBackTint = (game: GameId) =>
-  game === "crossing" || game === "snakes" || game === "doubles" ? worldColours[game].goBack : g[game].goBack;
+  game === "crossing" || game === "snakes" || game === "doubles" || game === "stack" ? worldColours[game].goBack : g[game].goBack;
 
 type Phase = "ready" | "playing" | "over";
 
