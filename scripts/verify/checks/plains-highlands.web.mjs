@@ -23,6 +23,7 @@ const DEAD_ZONE_PX = 2;
 const SETTLE_FRAMES = 18;
 const MAX_PANS = 12;
 const PAN_STEP_PX = 200;
+const SPOT_MARGIN_PX = 28;
 const QUIET_FRAMES = 6;
 const SMALL_PHONE = { width: 667, height: 375 };
 const ROOMY = { width: 900, height: 700 };
@@ -170,7 +171,9 @@ const quiet = (page) =>
 const panInto = async (page, testId) => {
   const window = await page.getByTestId("world-map-window").boundingBox();
   const middle = { x: window.x + window.width / 2, y: window.y + window.height / 2 };
-  const nearMiddle = (at) => Math.abs(at.x - middle.x) <= window.width / 4 && Math.abs(at.y - middle.y) <= window.height / 4;
+  // Near the middle across, and inside the window up and down: the board can't pan up or down while the whole map fits
+  // the window's height, as it does since the map grew to 960 wide (#874).
+  const nearMiddle = (at) => Math.abs(at.x - middle.x) <= window.width / 4 && at.y >= window.y + SPOT_MARGIN_PX && at.y <= window.y + window.height - SPOT_MARGIN_PX;
   await page.mouse.move(middle.x, middle.y);
   for (let pan = 0; pan < MAX_PANS; pan++) {
     const box = await page.getByTestId(testId).boundingBox();

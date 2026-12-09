@@ -1010,7 +1010,7 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     start: { x: -9.4, z: 6.4 },
     portals: [{ to: "ruins2", ...NEAR_GATE, title: "The Ruins 2" }],
     signpost: { ...SIGNPOST_SPOT, quests: "ruins3" },
-    trees: fieldTrees("ruins3", ["pine", "round"], [[-5.4, -4.2], [-0.6, -3.4], [5.2, -2.4], [-4.6, 1.2], [-1.6, 0.4], [3.6, 2.6], [-4.2, 5.4]]),
+    trees: fieldTrees("ruins3", ["pine", "round"], [[-5.4, -4.2], [-0.6, -3.4], [5.2, -2.4], [-4.6, 1.2], [-2.4, -0.8], [3.6, 2.6], [-4.2, 5.4]]),
     maxKillsPerMinute: 20,
     boss: { kind: GOLEM_KING_KIND, banner: GOLEM_KING_BANNER, drops: GOLEM_KING_DROPS, dropChance: BOSS_DROP_CHANCE, weaponLevel: 30 },
     shut: { ...FAR_GATE, title: MOUNTAINS.title, note: MOUNTAINS.note, closed: MOUNTAINS.closed },

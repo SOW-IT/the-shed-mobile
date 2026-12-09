@@ -1,0 +1,104 @@
+appId: au.org.sow.theshed
+---
+# The Ruins on a phone (docs/plains/DESIGN.md, "The Ruins 1 to 3 and the Golem King as built"). The admin is too low to
+# teleport in (Lv. 20), so the check signs in as the seeded Lv. 35 Warrior (person 96, BOSS_GOLEM_FIGHTER in
+# scripts/lib/sweepSeedData.mjs; the e2e secret is verify.mjs's own), teleports to The Ruins 3, reads the shut
+# Mountains gate's label and waits for the Golem King's banner, then goes back to the Garden and signs the admin in
+# again, as the next check expects. The web check of the same name walks the gates.
+- openLink: "theshedmobile://e2e-auth?email=sweep.person96%40sow.org.au&secret=verify-only-secret"
+- waitForAnimationToEnd:
+    timeout: 8000
+- openLink: "theshedmobile://world"
+- extendedWaitUntil:
+    visible:
+      id: "world-title|world-editor-close|plains-me"
+    timeout: 60000
+- runFlow:
+    when:
+      visible:
+        id: world-editor-close
+    commands:
+      - tapOn:
+          id: world-editor-close
+          waitToSettleTimeoutMs: 2000
+# A saved Plains place opens its map: leave to the Garden first.
+- runFlow:
+    when:
+      visible:
+        id: plains-me
+    commands:
+      - tapOn:
+          id: plains-leave
+      - tapOn:
+          id: plains-leave-garden
+- extendedWaitUntil:
+    visible:
+      id: world-title
+    timeout: 30000
+- tapOn:
+    id: world-map-open
+    waitToSettleTimeoutMs: 2000
+- extendedWaitUntil:
+    visible:
+      id: world-map
+    timeout: 15000
+# The Ruins sit at the right of the map: drag the board left until The Ruins 3 shows.
+- repeat:
+    times: 8
+    while:
+      notVisible:
+        id: world-map-spot-ruins3
+    commands:
+      - swipe:
+          from:
+            id: world-map-window
+          direction: LEFT
+          duration: 600
+      - waitForAnimationToEnd:
+          timeout: 2000
+- assertVisible:
+    id: world-map-spot-ruins3
+- takeScreenshot: "${OUT}/check-plains-ruins-world-map"
+- tapOn:
+    id: world-map-spot-ruins3
+    waitToSettleTimeoutMs: 2000
+- tapOn:
+    id: teleport-yes
+- extendedWaitUntil:
+    visible:
+      id: plains-me
+    timeout: 30000
+- extendedWaitUntil:
+    notVisible:
+      id: plains-connecting
+    timeout: 30000
+# The shut gate's label: "The Mountains / Coming soon".
+- extendedWaitUntil:
+    visible:
+      id: plains-portal-shut
+    timeout: 15000
+- assertVisible: ".*The Mountains.*"
+- takeScreenshot: "${OUT}/check-plains-ruins-3"
+# The Golem King comes 1 to 1.5 minutes after the room opens, with its banner.
+- extendedWaitUntil:
+    visible:
+      id: plains-boss-banner
+    timeout: 120000
+- assertVisible: ".*Stone grinds on stone in The Ruins 3.*"
+- takeScreenshot: "${OUT}/check-plains-ruins-golem-king"
+- tapOn:
+    id: plains-leave
+- tapOn:
+    id: plains-leave-garden
+- extendedWaitUntil:
+    visible:
+      id: world-title
+    timeout: 30000
+- openLink: "theshedmobile://e2e-auth?email=sweep.admin%40sow.org.au&secret=verify-only-secret"
+- waitForAnimationToEnd:
+    timeout: 8000
+- openLink: "theshedmobile://world"
+- extendedWaitUntil:
+    visible:
+      id: world-title
+    timeout: 60000
