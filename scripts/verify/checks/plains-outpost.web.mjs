@@ -3,7 +3,7 @@ import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
-import { OUTPOST_BUYER, OUTPOST_WALKER, person } from "../../lib/sweepSeedData.mjs";
+import { OUTPOST_BUYER, OUTPOST_SPARES, OUTPOST_SPOILS, OUTPOST_WALKER, person } from "../../lib/sweepSeedData.mjs";
 
 const arg = (name) => {
   const index = process.argv.indexOf(`--${name}`);
@@ -229,6 +229,11 @@ const openShop = async (page) => {
   await page.getByTestId("world-shop").waitFor();
 };
 
+const firstShown = async (page, testIds) => {
+  for (const testId of testIds) if ((await page.getByTestId(testId).count()) > 0) return testId;
+  return null;
+};
+
 const shopTab = (page, tab) => page.getByTestId(`world-shop-tab-${tab}`).click();
 
 try {
@@ -263,15 +268,28 @@ try {
   await expect(buyer, "Daniel Kim sells the red potion too", buyer.getByTestId("wilfred-item-red-potion").isVisible());
   await expect(buyer, "six Elixirs cost 5 coins", (await buyer.getByTestId("wilfred-buy-elixir-6").getAttribute("aria-label")) === "Buy 6 elixirs for 5 coins");
   await expect(buyer, "three Grand elixirs cost 4 coins", (await buyer.getByTestId("wilfred-buy-grand-elixir-3").getAttribute("aria-label")) === "Buy 3 grand elixirs for 4 coins");
+  const heldBefore = Number.parseInt((await buyer.getByTestId("wilfred-held-elixir").textContent()) ?? "", 10);
+  await expect(buyer, "the Elixir row shows how many you hold", Number.isInteger(heldBefore) && heldBefore + 6 <= 100);
   await buyer.getByTestId("wilfred-buy-elixir-6").click();
-  await buyer.getByTestId("wilfred-held-elixir").getByText("6/100", { exact: true }).waitFor();
+  await buyer.getByTestId("wilfred-held-elixir").getByText(`${heldBefore + 6}/100`, { exact: true }).waitFor();
   await buyer.screenshot({ path: `${OUT}/plains-outpost-potions.png` });
   await shopTab(buyer, "sell");
-  await buyer.getByTestId("wilfred-spoil-bull-horn").waitFor();
-  await buyer.getByTestId("wilfred-sell-all").click();
-  await buyer.getByTestId("wilfred-spoil-bull-horn").waitFor({ state: "detached" });
-  await buyer.getByTestId("wilfred-sell-iron-helmet").click();
-  await buyer.getByTestId("wilfred-sell-empty").waitFor();
+  await buyer.getByTestId("wilfred-sell-all").waitFor();
+  await buyer.locator('[data-testid^="wilfred-spoil-"]').first().waitFor();
+  await buyer.locator('[data-testid^="wilfred-spare-"]').first().waitFor();
+  const spoil = await firstShown(buyer, OUTPOST_SPOILS.map((id) => `wilfred-spoil-${id}`));
+  await expect(buyer, `the buyer still holds one of the seeded spoils (${OUTPOST_SPOILS.length} stacks, one sold a run)`, spoil !== null);
+  if (spoil) {
+    await buyer.getByTestId(spoil).click();
+    await buyer.getByTestId("wilfred-sell-one").click();
+    await buyer.getByTestId(spoil).waitFor({ state: "detached" });
+  }
+  const spare = await firstShown(buyer, OUTPOST_SPARES.map((id) => `wilfred-spare-${id}`));
+  await expect(buyer, `the buyer still holds one of the seeded spare pieces (${OUTPOST_SPARES.length}, one sold a run)`, spare !== null);
+  if (spare) {
+    await buyer.getByTestId(spare.replace("wilfred-spare-", "wilfred-sell-")).click();
+    await buyer.getByTestId(spare).waitFor({ state: "detached" });
+  }
   await buyer.screenshot({ path: `${OUT}/plains-outpost-sold.png` });
   await buyer.setViewportSize(SMALL_PHONE);
   await shopTab(buyer, "potions");

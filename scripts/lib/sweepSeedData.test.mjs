@@ -51,6 +51,8 @@ import {
   OUTPOST_BUYER,
   OUTPOST_WALKER,
   OUTPOST_IOS_PERSON,
+  OUTPOST_SPARES,
+  OUTPOST_SPOILS,
   monthsBefore,
   ONE_KILL_TO_LV2,
   person,
@@ -338,7 +340,9 @@ describe("the Plains checks' fighters", () => {
 describe("the Outpost check's fighters", () => {
   test("the buyer is Lv. 30, enough to teleport in, with spoils and a spare helmet to sell; the walker is under Lv. 30", () => {
     const row = (i) => rows().plainsProfiles.find((profile) => profile.email === person(i).email);
-    expect(row(OUTPOST_BUYER)).toMatchObject({ level: 30, job: "warrior", spoils: { "bull-horn": 2 }, gear: { "iron-helmet": 1 } });
+    expect(row(OUTPOST_BUYER)).toMatchObject({ level: 30, job: "warrior", equipped: { sword: "knight-greatsword" } });
+    expect(Object.keys(row(OUTPOST_BUYER).spoils)).toEqual(OUTPOST_SPOILS);
+    for (const id of OUTPOST_SPARES) expect(row(OUTPOST_BUYER).gear[id], id).toBe(1);
     expect(row(OUTPOST_WALKER)).toMatchObject({ level: 28, job: "warrior", spoils: {} });
   });
 });

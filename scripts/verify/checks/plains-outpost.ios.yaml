@@ -3,7 +3,7 @@ appId: au.org.sow.theshed
 # The Outpost on a phone (docs/plains/DESIGN.md, "The Outpost, Daniel Kim's shop, the Lv. 30 gear move and Elixirs as
 # built"): its own seeded Lv. 30 Warrior (person 102, OUTPOST_IOS_PERSON in scripts/lib/sweepSeedData.mjs; the e2e
 # secret is verify.mjs's own) teleports to The Outpost, taps Daniel Kim, and his shop opens over the field held
-# sideways. Inside a Plains map Maestro finds nothing on iOS, so Daniel Kim, the scrim round the shop, Leave and the
+# sideways. Inside a Plains map Maestro finds nothing on iOS, so Daniel Kim, the shop's close button, Leave and the
 # dialog's "Back to the Garden" are tapped where they sit, and the screenshots are what show it worked. Points are in
 # the phone's upright frame while the game runs sideways: a sideways point (x, y) is (100 - y, x) here. Then back to
 # the Garden and the admin signed in again, as the next check expects.
@@ -98,7 +98,8 @@ appId: au.org.sow.theshed
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: "${OUT}/check-plains-outpost-shop"
-# The shop's close button, top right of the panel.
+# The shop's close button, top right of the panel. Not the scrim: its only open strips held sideways sit under
+# the status bar or the buttons on an upright phone, and a tap under the status bar left the Leave button dead.
 - tapOn:
     point: "76%, 72%"
 - waitForAnimationToEnd:
