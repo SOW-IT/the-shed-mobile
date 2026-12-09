@@ -26,6 +26,11 @@ const WIDE = { width: 900, height: 430 };
 const WALKED_UNITS = 2;
 // Walking for as long as that takes would carry the Mage well over a unit; a snail's bump is less.
 const STAYED_UNITS = 0.5;
+// A movement key let go of within AIM_LET_GO_MS (200, src/world/plains/groundAim.ts) of pressing a ground skill
+// carries its direction into the aim, so the ring would start at full reach that way: the check lets more than that
+// pass, on the game's clock, between the walk and the press. Pressing as soon as the Mage stood still put the ring
+// 4.5 units east on a slow runner (#877).
+const AIM_CARRY_CLEAR_MS = 400;
 
 mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
@@ -80,6 +85,11 @@ const standing = async (page) => {
   }, undefined, { polling: 100 });
   return page.evaluate(() => ({ ...window.seen.me }));
 };
+/** Waits until the game's clock has run `ms` on from now. */
+const clockPasses = async (page, ms) => {
+  const from = await page.evaluate(() => window.seen.now);
+  await page.waitForFunction(({ from, ms }) => window.seen.now - from >= ms, { from, ms }, { polling: 50 });
+};
 /** Walks east, away from the map's west edge where the Garden's portal lets you in, and stops. */
 const walkEast = async (page, far) => {
   const from = await page.evaluate(() => window.seen.me.x);
@@ -106,6 +116,10 @@ try {
   const mage = await signIn(UPGRADE_NOVA);
   await intoPlains(mage);
   await walkEast(mage, 2);
+  await standing(mage);
+  await clockPasses(mage, AIM_CARRY_CLEAR_MS);
+  // Where it stands once the room has caught up: on a slow runner the room's answer to the walk can still move your
+  // own fighter after it first looks still, which read as the Mage moving 0.71 units while the keys aimed (#877).
   const stood = await standing(mage);
 
   const key = await ringKey(mage, "Sanctuary");
