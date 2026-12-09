@@ -22,6 +22,8 @@ import {
   SPAWN_MS,
   starMarks,
   steer,
+  stompOf,
+  stompWindupOf,
   STEP_MS,
   unseenBy,
   type Field,
@@ -30,7 +32,7 @@ import {
   type MonsterKind,
 } from "./plains";
 import { BARE } from "./plainsGear";
-import { PlainsRoom, type ServerMessage } from "./plainsRoom";
+import { PlainsRoom, seenMonster, type ServerMessage } from "./plainsRoom";
 import { randomLook } from "./world";
 
 const ofKind = <K extends FieldEvent["kind"]>(events: readonly FieldEvent[], kind: K) => events.filter((e): e is Extract<FieldEvent, { kind: K }> => e.kind === kind);
@@ -304,5 +306,25 @@ describe("the Giant Monkey and the Giant Bull (Daniel, 9 Dec 2026)", () => {
     expect(states("quiet").some((s) => s.events.some((e) => e.kind === "boss"))).toBe(false);
     expect(saw("says")).toBe(true);
     expect(states("quiet").every((s) => s.monsters.every((m) => m.kind !== GIANT_MONKEY_KIND))).toBe(true);
+  });
+});
+
+describe("what the phone reads of a boss", () => {
+  test("each boss's stomp, and the bull's second's wind-up", () => {
+    expect(stompOf(GIANT_MONKEY_KIND)).toBeUndefined();
+    expect(stompOf(GIANT_BULL_KIND)?.windupMs).toBe(1200);
+    expect(stompWindupOf(GIANT_BULL_KIND, false)).toBe(1200);
+    expect(stompWindupOf(GIANT_BULL_KIND, true)).toBe(BUMP_GUARD_MS);
+  });
+
+  test("a move with no rays makes no star", () => {
+    expect(starMarks({}, { from: { x: 0, z: 0 }, to: { x: 1, z: 0 } })).toEqual([]);
+  });
+
+  test("the room sends a barrage's coconuts thrown so far, and a stomp's second", () => {
+    const monkey: Monster = { id: 1, kind: GIANT_MONKEY_KIND, x: 1.234, z: 0, heading: 0, moving: false, hp: 10, hitAt: 0, bornAt: 0, move: { kind: "barrage", at: 5, from: { x: 1.234, z: 0 }, to: { x: 3, z: 0 }, step: 1, shots: [{ at: 7, to: { x: 2.345, z: 1 } }] } } as Monster;
+    expect(seenMonster(monkey).move).toEqual({ kind: "barrage", at: 5, from: { x: 1.23, z: 0 }, to: { x: 3, z: 0 }, step: 1, shots: [{ at: 7, to: { x: 2.35, z: 1 } }] });
+    const bull: Monster = { id: 2, kind: GIANT_BULL_KIND, x: 0, z: 0, heading: 0, moving: false, hp: 10, hitAt: 0, bornAt: 0, stompAt: 9, stompAgain: true } as Monster;
+    expect(seenMonster(bull)).toMatchObject({ stompAt: 9, stompAgain: true });
   });
 });
