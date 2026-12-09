@@ -23,6 +23,7 @@ const DEAD_ZONE_PX = 2;
 const SETTLE_FRAMES = 18;
 const MAX_PANS = 12;
 const PAN_STEP_PX = 200;
+const SPOT_MARGIN_PX = 28;
 const QUIET_FRAMES = 6;
 const SMALL_PHONE = { width: 667, height: 375 };
 const ROOMY = { width: 900, height: 700 };
@@ -170,7 +171,9 @@ const quiet = (page) =>
 const panInto = async (page, testId) => {
   const window = await page.getByTestId("world-map-window").boundingBox();
   const middle = { x: window.x + window.width / 2, y: window.y + window.height / 2 };
-  const nearMiddle = (at) => Math.abs(at.x - middle.x) <= window.width / 4 && Math.abs(at.y - middle.y) <= window.height / 4;
+  // Near the middle across, and inside the window up and down: the board can't pan up or down while the whole map fits
+  // the window's height, as it does since the map grew to 960 wide (#874).
+  const nearMiddle = (at) => Math.abs(at.x - middle.x) <= window.width / 4 && at.y >= window.y + SPOT_MARGIN_PX && at.y <= window.y + window.height - SPOT_MARGIN_PX;
   await page.mouse.move(middle.x, middle.y);
   for (let pan = 0; pan < MAX_PANS; pan++) {
     const box = await page.getByTestId(testId).boundingBox();
@@ -203,29 +206,20 @@ try {
   await page.getByTestId("world-map-open").click();
   await page.getByTestId("world-map").waitFor();
   await expect(page, "the World map's window fits a 667x375 phone held sideways", insideWindow(page));
-  await panInto(page, "world-map-spot-ruins");
+  await panInto(page, "world-map-spot-highlands2");
   await expect(page, 'the World map shows "The Highlands" region', page.getByTestId("world-map-board").getByText("The Highlands", { exact: true }).isVisible());
   await expect(page, "The Highlands 1 to 3 are open to a Lv. 24 player", (await page.getByTestId("world-map-locked-highlands1").count()) + (await page.getByTestId("world-map-locked-highlands2").count()) + (await page.getByTestId("world-map-locked-highlands3").count()) === 0);
   await expect(page, "The Highlands 2 reads Lv. 21-24", page.getByTestId("world-map-spot-highlands2").getByText("Lv. 21-24", { exact: true }).isVisible());
-  await expect(page, 'The Ruins read "Coming soon"', page.getByTestId("world-map-spot-ruins").getByText("Coming soon", { exact: true }).isVisible());
   await page.screenshot({ path: `${OUT}/plains-highlands-world-map-667.png` });
-  await page.getByTestId("world-map-spot-ruins").click();
-  await page.getByTestId("world-map-notice").getByText("The Ruins aren't open yet.", { exact: true }).waitFor();
-  await expect(page, "tapping The Ruins never asks to teleport", (await page.getByTestId("teleport-dialog").count()) === 0);
-  await page.screenshot({ path: `${OUT}/plains-highlands-ruins-notice.png` });
   await page.getByTestId("world-map-close").click();
   await page.getByTestId("world-map").waitFor({ state: "detached" });
 
   await page.setViewportSize(ROOMY);
   await teleportFromGarden(page, "highlands2", "The Highlands 2");
-  await page.getByTestId("plains-minimap-shut").waitFor({ state: "attached" });
+  await page.getByTestId("plains-minimap-portal-ruins1").waitFor({ state: "attached" });
+  await expect(page, "The Highlands 2 has no shut gate any more", (await page.getByTestId("plains-minimap-shut").count()) === 0);
   await page.getByTestId("plains-monster").or(page.getByTestId("plains-monster-locked")).first().waitFor({ state: "attached" });
   await page.screenshot({ path: `${OUT}/plains-highlands-2.png` });
-  await expect(page, "walked onto the shut Ruins gate", walkOnto(page, "plains-minimap-shut", "plains-shut-note"));
-  await page.getByTestId("plains-shut-note").filter({ hasText: /^The Ruins aren't open yet$/ }).waitFor();
-  await page.getByTestId("plains-portal-ruins").waitFor({ state: "attached" });
-  await expect(page, "the Ruins gate counts nothing down", (await page.getByTestId("plains-portal-timer").count()) === 0);
-  await page.screenshot({ path: `${OUT}/plains-highlands-ruins-gate.png` });
 
   await toGarden(page);
   await teleportFromGarden(page, "highlands3", "The Highlands 3");
@@ -252,5 +246,5 @@ try {
 }
 
 for (const failure of failures) console.log(`✘ ${failure}`);
-console.log(failures.length === 0 ? "Plains highlands: the World map shows The Highlands and the shut Ruins, the Ruins gate in The Highlands 2 takes no one, and The Highlands 1's gate walks back to The Forest 3, beside its new far gate." : `${failures.length} check(s) failed.`);
+console.log(failures.length === 0 ? "Plains highlands: the World map shows The Highlands, The Highlands 2 has its gate to The Ruins 1 and no shut gate, and The Highlands 1's gate walks back to The Forest 3, beside its new far gate." : `${failures.length} check(s) failed.`);
 process.exit(failures.length === 0 ? 0 : 1);

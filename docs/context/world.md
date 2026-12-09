@@ -182,7 +182,8 @@ Teh becomes a Shop that sells gear and buys spoils.
 A group of maps where people fight monsters together to earn EXP and level
 up: The Plains (reached through a portal from the Garden), The Forest
 (through the far portal of The Plains 3), The Beach (through The Forest 1's
-branch gate) and The Highlands (through the far portal of The Forest 3).
+branch gate), The Highlands (through the far portal of The Forest 3) and The
+Ruins (through The Highlands 2's branch gate).
 _Avoid_: dungeon, RPG (in copy), zone
 
 **The Plains**:
@@ -206,14 +207,24 @@ The third field on the main road, for levels 18 to 27, after The Forest 3: The
 Highlands 1 (Lv. 18-21, deer that bound and boars), The Highlands 2 (Lv.
 21-24, boars and hawks that dive) and The Highlands 3 (Lv. 24-27, hawks and
 bulls that charge), each reached through the far portal of the one before.
-_Avoid_: hills, mountains
+Since the Ruins opened, The Highlands 3 is a dead end beside the main road.
+_Avoid_: hills
 
 **The Ruins**:
-Three maps for levels 23 to 32 that branch off The Highlands 2, not open yet.
-For now The Highlands 2 has a **shut gate** where its branch gate would be: it
-looks like a greyed portal with a lock, says "The Ruins / Coming soon", and
-takes no one ("The Ruins aren't open yet"). The World map shows it as a
-locked spot that can't be teleported to. The Ruins are not a map or a place.
+The fourth field on the main road, for levels 23 to 35, through The Highlands
+2's branch gate: The Ruins 1 (Lv. 23-27, bats that dart in and out and
+skeletons), The Ruins 2 (Lv. 27-31, skeletons and mummies) and The Ruins 3 (Lv.
+31-35, mummies and stone golems that slam), each reached through the far
+portal of the one before. The Golem King is The Ruins 3's boss.
+_Avoid_: dungeon, temple, tomb
+
+**The Mountains**:
+The next field, for levels 35 to 47, through The Ruins 3's far gate; not open
+yet. For now that gate is a **shut gate**: it looks like a greyed portal with
+a lock, says "The Mountains / Coming soon", and takes no one ("The Mountains
+aren't open yet"). The World map shows it as a locked spot that can't be
+teleported to. The Mountains are not a map or a place yet.
+_Avoid_: peaks, the mountain
 
 **Map**:
 One numbered part of a field, like The Plains 2 or Forest 1. Each map is a
@@ -484,8 +495,8 @@ again whenever it chases someone still standing, which can be at once.
 **Boss**:
 One big monster a map, at most one alive per room, coming 1 to 1.5 minutes
 after the room opens and again 1 to 1.5 minutes after each kill, with a room
-banner: the Giant Snail (The Plains 3), the Giant Monkey (The Forest 3) and the
-Giant Bull (The Highlands 3). Only fighters who damaged it and are alive on the
+banner: the Giant Snail (The Plains 3), the Giant Monkey (The Forest 3), the
+Giant Bull (The Highlands 3) and the Golem King (The Ruins 3). Only fighters who damaged it and are alive on the
 map when it falls get its EXP and kill credit, split by damage. Each kill drops
 a piece 1 time in 10. Upgrades hurt a boss but never pin, stun or drag it, and
 Smoke Bomb doesn't fool it; War Cry turns it.
@@ -505,6 +516,17 @@ The Lv. 28 boss of The Highlands 3 (8,100 HP). Two stomps in a row up close and
 three charges in a row from further off, each aimed again. No hit stuns or
 pushes it. It drops a Runed helmet, a Runed plate or the killer's Lv. 30 class
 weapon.
+
+**Golem King**:
+The Lv. 36 boss of The Ruins 3 (12,000 HP). A slam round itself up close, and
+boulders from further off: four thrown one after another at where you stand,
+or twelve all round it at once. No hit stuns or pushes it. It drops a Runed
+helmet, a Runed plate or the killer's Lv. 30 class weapon.
+
+**Slam**:
+A stone golem's move: it stands still for a second over a small red ring round
+itself, then hurts whoever is still in it. A hit doesn't stop it.
+_Avoid_: stomp (for a golem; a boss stomps)
 
 **Class skill**:
 One of a job's three skills, each with ranks 1 to 10 bought with class points

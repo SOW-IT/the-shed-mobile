@@ -1,0 +1,413 @@
+import { describe, expect, test } from "vitest";
+import {
+  acceptClaim,
+  addFighter,
+  advance,
+  BOSS_FIRST_MAX_MS,
+  BOSS_FIRST_MIN_MS,
+  bossDropFor,
+  bossDrops,
+  gapAfter,
+  GATE_SPOTS,
+  GOLEM_KING_BANNER,
+  GOLEM_KING_KIND,
+  isBossKind,
+  isPlainsMap,
+  levelToEnter,
+  maxHp,
+  MONSTERS,
+  monsterExp,
+  moveSpecOf,
+  MOUNTAINS,
+  newField,
+  newFighter,
+  outOfReach,
+  PLAINS,
+  PORTAL_STAND_MS,
+  portalAt,
+  questBefore,
+  questExp,
+  questGoal,
+  questsAfterKills,
+  questsOn,
+  questTargets,
+  QUESTS,
+  recommendedLabel,
+  saveDue,
+  shutGateAt,
+  SIGNPOST_REACH,
+  spoilPrice,
+  starMarks,
+  steer,
+  STEP_MS,
+  tooLowFor,
+  type Field,
+  type FieldEvent,
+  type Monster,
+  type MonsterKind,
+  type PlainsMap,
+} from "./plains";
+import { isPlace } from "./world";
+
+const START = 50_000;
+const LEVEL = 31;
+const RUINS = ["ruins1", "ruins2", "ruins3"] as const satisfies readonly PlainsMap[];
+const KINDS: readonly MonsterKind[] = ["bat", "skeleton", "mummy", "stone-golem"];
+
+const ofKind = <K extends FieldEvent["kind"]>(events: readonly FieldEvent[], kind: K) => events.filter((e): e is Extract<FieldEvent, { kind: K }> => e.kind === kind);
+const distance = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
+
+const monster = (kind: MonsterKind, at: { x: number; z: number }, chasing: string | null, extra: Partial<Monster> = {}): Monster => ({
+  id: 7,
+  kind,
+  x: at.x,
+  z: at.z,
+  heading: 0,
+  moving: false,
+  hp: MONSTERS[kind].hp,
+  chasing,
+  farSince: null,
+  wanderTo: null,
+  restUntil: START + 60_000,
+  damage: {},
+  hitAt: 0,
+  stunUntil: 0,
+  push: null,
+  bornAt: START - 5000,
+  ...extra,
+});
+
+const fieldWith = (map: PlainsMap, fighters: { id: string; at: { x: number; z: number } }[], m: Monster | null) => {
+  const field = newField(map, START, 3);
+  for (const f of fighters) addFighter(field, newFighter(f.id, { level: LEVEL, exp: 0 }, f.at, START));
+  field.monsters = m ? [m] : [];
+  field.respawns = [];
+  field.bossAt = null;
+  return field;
+};
+
+const stepTo = (field: Field, until: number) => {
+  const events: FieldEvent[] = [];
+  while (field.now + STEP_MS <= until) events.push(...advance(field, field.now + STEP_MS));
+  return events;
+};
+
+describe("The Ruins 1 to 3 (guide #862, work item 2a)", () => {
+  test("The Highlands 2's branch gate leads to The Ruins 1, then on to 2 and 3 and back, Lv. 23-27, 27-31 and 31-35 (Daniel, 8 Dec, Q1)", () => {
+    expect(PLAINS.highlands2.portals.find((p) => p.to === "ruins1")).toMatchObject({ x: 3.0, z: 7.9, title: "The Ruins 1" });
+    expect(PLAINS.ruins1.portals.map((p) => p.to)).toEqual(["highlands2", "ruins2"]);
+    expect(PLAINS.ruins2.portals.map((p) => p.to)).toEqual(["ruins1", "ruins3"]);
+    expect(PLAINS.ruins3.portals.map((p) => p.to)).toEqual(["ruins2"]);
+    expect(RUINS.map(recommendedLabel)).toEqual(["Lv. 23-27", "Lv. 27-31", "Lv. 31-35"]);
+    expect(RUINS.map(levelToEnter)).toEqual([23, 27, 31]);
+    expect(tooLowFor(22, "ruins1")).toBe(true);
+    expect(tooLowFor(23, "ruins1")).toBe(false);
+    expect(tooLowFor(30, "ruins3")).toBe(true);
+    expect(RUINS.map((map) => PLAINS[map].title)).toEqual(["The Ruins 1", "The Ruins 2", "The Ruins 3"]);
+    for (const map of RUINS) expect(PLAINS[map]).toMatchObject({ maxKillsPerMinute: 20, signpost: { quests: map } });
+    for (const map of RUINS) expect(isPlace(map)).toBe(true);
+  });
+
+  test("a Lv. 1 fighter on The Highlands 2's branch gate is taken to The Ruins 1: portals take anyone", () => {
+    const field = fieldWith("highlands2", [{ id: "me", at: { x: 3.0, z: 7.9 } }], null);
+    field.fighters.me.level = 1;
+    expect(ofKind(stepTo(field, START + PORTAL_STAND_MS + 100), "portal")[0]).toMatchObject({ fighter: "me", to: "ruins1" });
+  });
+
+  test("two of the easier monster spawn for each harder one: bats and skeletons, skeletons and mummies, mummies and stone golems (Q5)", () => {
+    expect(PLAINS.ruins1.monsters).toEqual(["bat", "bat", "skeleton"]);
+    expect(PLAINS.ruins2.monsters).toEqual(["skeleton", "skeleton", "mummy"]);
+    expect(PLAINS.ruins3.monsters).toEqual(["mummy", "mummy", "stone-golem"]);
+    for (const map of RUINS) {
+      const [easy, , hard] = PLAINS[map].monsters;
+      expect(MONSTERS[hard].level - MONSTERS[easy].level, map).toBeGreaterThanOrEqual(2);
+      expect(MONSTERS[hard].level, map).toBeLessThanOrEqual(PLAINS[map].recommended[1] ?? 0);
+    }
+  });
+
+  test("pines and round trees along the edges, none near a gate, the signpost or the start", () => {
+    for (const map of RUINS) {
+      const spec = PLAINS[map];
+      expect(new Set(spec.trees.map((t) => t.kind))).toEqual(new Set(["pine", "round"]));
+      for (const tree of spec.trees) {
+        for (const gate of GATE_SPOTS) expect(distance(tree, gate), `${map} ${tree.id}`).toBeGreaterThanOrEqual(2.2);
+        expect(distance(tree, spec.start), `${map} ${tree.id}`).toBeGreaterThanOrEqual(2.2);
+        if (spec.signpost) expect(distance(tree, spec.signpost), `${map} ${tree.id}`).toBeGreaterThan(SIGNPOST_REACH);
+      }
+    }
+  });
+
+  test("the ladder: bat 24, skeleton 26, mummy 30, stone golem 34, each with more HP, touching harder and paying monsterExp of its level", () => {
+    expect(KINDS.map((kind) => MONSTERS[kind].level)).toEqual([24, 26, 30, 34]);
+    expect(KINDS.map((kind) => MONSTERS[kind].hp)).toEqual([680, 770, 1120, 1400]);
+    for (let i = 0; i < KINDS.length; i++) {
+      expect(MONSTERS[KINDS[i]].exp).toBe(monsterExp(MONSTERS[KINDS[i]].level));
+      if (i === 0) continue;
+      expect(MONSTERS[KINDS[i]].hp).toBeGreaterThan(MONSTERS[KINDS[i - 1]].hp);
+      expect(MONSTERS[KINDS[i]].touch.min).toBeGreaterThan(MONSTERS[KINDS[i - 1]].touch.min);
+      expect(MONSTERS[KINDS[i]].exp).toBeGreaterThan(MONSTERS[KINDS[i - 1]].exp);
+    }
+    // The bat is in reach only part of the time, as the hawk is: less HP than the bull beside it in level.
+    expect(MONSTERS.bat.hp).toBeGreaterThan(MONSTERS.hawk.hp);
+    expect(MONSTERS.bat.hp).toBeLessThan(MONSTERS.bull.hp);
+    expect(MONSTERS.bat.touch.min).toBeGreaterThan(MONSTERS.hawk.touch.min);
+    expect(MONSTERS.mummy.touch).toEqual({ min: 65, max: 74 });
+  });
+
+  test("golems are the slowest walkers of the Ruins and hit hardest (Q5: \"slow heavy hitters\")", () => {
+    for (const kind of ["bat", "skeleton", "mummy"] as const) {
+      expect(MONSTERS["stone-golem"].chaseSpeed).toBeLessThan(MONSTERS[kind].chaseSpeed);
+      expect(MONSTERS["stone-golem"].wanderSpeed).toBeLessThanOrEqual(MONSTERS[kind].wanderSpeed);
+    }
+    expect(MONSTERS["stone-golem"].stomp?.damage.min).toBeGreaterThan(MONSTERS["stone-golem"].touch.max);
+    expect(isBossKind("stone-golem")).toBe(false);
+  });
+});
+
+describe("the bat darts in and out (Q5: \"bats dart in/out like the hawk dive\")", () => {
+  const bat = moveSpecOf("bat", "dive");
+
+  test("it dives as the hawk does, but sooner, more often and up again sooner", () => {
+    const hawk = moveSpecOf("hawk", "dive");
+    if (!bat || !hawk) throw new Error("expected dives");
+    expect(bat.flightMs).toBeLessThan(hawk.flightMs);
+    expect(bat.gapMs.min).toBeLessThan(hawk.gapMs.min);
+    expect(bat.gapMs.max).toBeLessThan(hawk.gapMs.max);
+    expect(bat.lowMs ?? 0).toBeLessThan(hawk.lowMs ?? 0);
+    expect(bat.damage.min).toBeGreaterThan(MONSTERS.bat.touch.max);
+  });
+
+  test("a perched bat is hit by a swing and takes off as it is struck", () => {
+    const m = monster("bat", { x: 0, z: 0 }, null);
+    const field = fieldWith("ruins1", [{ id: "hitter", at: { x: 0, z: 1 } }], m);
+    field.fighters.hitter.heading = Math.PI;
+    field.fighters.hitter.input.attack = true;
+    let hitAt: number | null = null;
+    while (hitAt === null && field.now < START + 1000) {
+      if (ofKind(advance(field, field.now + STEP_MS), "hit").length > 0) hitAt = field.now;
+    }
+    expect(hitAt).not.toBeNull();
+    expect(m.chasing).toBe("hitter");
+    expect(m.aloftSince).toBe(hitAt);
+    expect(m.push).toBeNull();
+  });
+
+  test("it dives once nextMoveAt passes: a ring where the target stands, landing 900 ms later, hurting a fighter beside it and not one further off, then low for 1.6 s", () => {
+    if (!bat) throw new Error("expected a dive");
+    const m = monster("bat", { x: 2.4, z: 0 }, "target", { aloftSince: START - 1000, nextMoveAt: START + 500 });
+    const field = fieldWith("ruins1", [{ id: "target", at: { x: 0, z: 0 } }, { id: "near", at: { x: 0, z: 0.8 } }, { id: "far", at: { x: 0, z: -1.3 } }], m);
+    stepTo(field, START + 500);
+    expect(m.move).toMatchObject({ kind: "dive", at: START + 500, to: { x: 0, z: 0 } });
+    const began = START + 500;
+    expect(ofKind(stepTo(field, began + bat.windupMs + bat.flightMs - STEP_MS), "landed")).toHaveLength(0);
+    expect(outOfReach(m, field.now)).toBe(true);
+    const events = stepTo(field, began + bat.windupMs + bat.flightMs);
+    expect(bat.windupMs + bat.flightMs).toBe(900);
+    expect(ofKind(events, "landed")).toEqual([{ kind: "landed", monster: 7, move: "dive", x: 0, z: 0, radius: 1 }]);
+    expect(field.fighters.near.hp).toBeLessThan(maxHp(LEVEL));
+    expect(field.fighters.far.hp).toBe(maxHp(LEVEL));
+    expect(m.aloftSince).toBeNull();
+    expect(m.lowUntil).toBe(field.now + 1600);
+    expect(m.nextMoveAt).toBe(field.now + gapAfter(bat.gapMs, 7, field.now));
+  });
+
+  test("a dive whose target falls mid-flight ends where the bat is: nobody standing at the old mark is hurt", () => {
+    const m = monster("bat", { x: 2.4, z: 0 }, "target", { aloftSince: START - 1000, nextMoveAt: START + 100 });
+    const field = fieldWith("ruins1", [{ id: "target", at: { x: 0, z: 0 } }, { id: "near", at: { x: 0, z: 0.5 } }], m);
+    stepTo(field, START + 200);
+    expect(m.move?.kind).toBe("dive");
+    field.fighters.target.dead = true;
+    const events = stepTo(field, START + 2000);
+    expect(ofKind(events, "landed")).toHaveLength(0);
+    expect(field.fighters.near.hp).toBe(maxHp(LEVEL));
+    expect(m.move ?? null).toBeNull();
+  });
+});
+
+describe("the stone golem's slam", () => {
+  test("up close it stands still for 1 s over a 1.5 ring, then hurts whoever is still in it and not someone just outside", () => {
+    const slam = MONSTERS["stone-golem"].stomp;
+    if (!slam) throw new Error("expected a slam");
+    const m = monster("stone-golem", { x: 0, z: 0 }, "target", { restUntil: 0, nextStompAt: 0 });
+    const field = fieldWith("ruins3", [{ id: "target", at: { x: 0, z: 1 } }, { id: "out", at: { x: 1.7, z: 0 } }], m);
+    for (const f of Object.values(field.fighters)) f.hp = 10_000;
+    advance(field, field.now + STEP_MS);
+    const began = m.stompAt;
+    expect(began).toBe(field.now);
+    const before = { x: m.x, z: m.z };
+    const early = stepTo(field, (began ?? 0) + slam.windupMs - STEP_MS);
+    expect(ofKind(early, "stomp")).toHaveLength(0);
+    expect({ x: m.x, z: m.z }).toEqual(before);
+    const events = stepTo(field, (began ?? 0) + slam.windupMs);
+    expect(ofKind(events, "stomp")).toEqual([{ kind: "stomp", monster: 7, x: 0, z: 0, radius: 1.5 }]);
+    expect(ofKind(events, "hurt").map((e) => e.fighter)).toEqual(["target"]);
+    expect(field.fighters.out.hp).toBe(10_000);
+    expect(m.nextStompAt).toBeGreaterThanOrEqual(field.now + 3500);
+    expect(m.nextStompAt).toBeLessThanOrEqual(field.now + 6000);
+  });
+
+  test("a hit during the wind-up hurts it but neither stuns nor pushes it out of the slam", () => {
+    const m = monster("stone-golem", { x: 0, z: 0 }, "hitter", { restUntil: 0, nextStompAt: 0 });
+    const field = fieldWith("ruins3", [{ id: "hitter", at: { x: 0, z: 1 } }], m);
+    field.fighters.hitter.hp = 10_000;
+    field.fighters.hitter.heading = Math.PI;
+    advance(field, field.now + STEP_MS);
+    expect(m.stompAt).not.toBeNull();
+    steer(field, "hitter", { attack: true });
+    let hit = false;
+    while (!hit && field.now < START + 900) hit = ofKind(advance(field, field.now + STEP_MS), "hit").length > 0;
+    expect(hit).toBe(true);
+    expect(m.hp).toBeLessThan(MONSTERS["stone-golem"].hp);
+    expect(m.stunUntil).toBe(0);
+    expect(m.push).toBeNull();
+    expect(ofKind(stepTo(field, START + 1500), "stomp")).toHaveLength(1);
+  });
+});
+
+describe("the Golem King (Q7, Q16)", () => {
+  const king = MONSTERS[GOLEM_KING_KIND];
+
+  test("Lv. 36, one above The Ruins 3, with the stone golem's EXP per HP; it comes to The Ruins 3 with its banner", () => {
+    expect([king.level, king.hp, king.touch]).toEqual([36, 12000, { min: 84, max: 95 }]);
+    expect(king.level).toBe((PLAINS.ruins3.recommended[1] ?? 0) + 1);
+    expect(king.exp).toBe(Math.round((king.hp * MONSTERS["stone-golem"].exp) / MONSTERS["stone-golem"].hp / 10) * 10);
+    expect(king.hp).toBeGreaterThan(MONSTERS["giant-bull"].hp);
+    expect(king.steady).toBe(true);
+    expect(isBossKind(GOLEM_KING_KIND)).toBe(true);
+    expect(king.spoil).toEqual({ id: "golem-core", chance: 0.2 });
+    expect(PLAINS.ruins3.boss).toMatchObject({ kind: GOLEM_KING_KIND, banner: GOLEM_KING_BANNER, dropChance: 0.1, weaponLevel: 30 });
+    expect(GOLEM_KING_BANNER).toBe("Stone grinds on stone in The Ruins 3...");
+    for (const map of ["ruins1", "ruins2"] as const) expect(PLAINS[map].boss).toBeUndefined();
+  });
+
+  test("it first comes 1 to 1.5 minutes after the room opens, once", () => {
+    const waits = [1, 7, 42, 99, 2024].map((seed) => (newField("ruins3", START, seed).bossAt ?? 0) - START);
+    for (const wait of waits) expect(wait).toBeGreaterThanOrEqual(BOSS_FIRST_MIN_MS);
+    for (const wait of waits) expect(wait).toBeLessThanOrEqual(BOSS_FIRST_MAX_MS);
+    const field = newField("ruins3", START, 7);
+    addFighter(field, newFighter("a", { level: LEVEL, exp: 0 }, { x: -9.4, z: 6.4 }, START));
+    const events = advance(field, (field.bossAt ?? 0) + STEP_MS);
+    expect(ofKind(events, "boss")).toEqual([{ kind: "boss", monsterKind: GOLEM_KING_KIND, message: GOLEM_KING_BANNER }]);
+    expect(field.monsters.filter((m) => m.kind === GOLEM_KING_KIND)).toHaveLength(1);
+  });
+
+  test("up close it slams a 3.2 ring round itself; from 3 to 7 units off it throws boulders, at you or all round it", () => {
+    expect(king.stomp).toMatchObject({ windupMs: 1300, radius: 3.2, triggerRange: 3 });
+    const barrage = moveSpecOf(GOLEM_KING_KIND, "barrage");
+    const star = moveSpecOf(GOLEM_KING_KIND, "star");
+    expect(barrage).toMatchObject({ minRange: 3, triggerRange: 7, shots: { count: 4 } });
+    expect(star).toMatchObject({ minRange: 3, triggerRange: 7, rays: { count: 6 } });
+    if (!star) return;
+    expect(starMarks(star, { from: { x: 0, z: 0 }, to: { x: 0, z: 3 } })).toHaveLength(12);
+    const kindsAt = (gap: number) => {
+      const kinds = new Set<string>();
+      for (let id = 1; id <= 40; id++) {
+        const m = monster(GOLEM_KING_KIND, { x: 0, z: 0 }, "a", { id, restUntil: 0, nextMoveAt: 0, nextStompAt: 0, stompAt: null });
+        const field = fieldWith("ruins3", [{ id: "a", at: { x: 0, z: gap } }], m);
+        advance(field, field.now + STEP_MS);
+        if (m.stompAt !== null && m.stompAt !== undefined) kinds.add("stomp");
+        if (m.move) kinds.add(m.move.kind);
+      }
+      return [...kinds].sort();
+    };
+    expect(kindsAt(2)).toEqual(["stomp"]);
+    expect(kindsAt(5)).toEqual(["barrage", "star"]);
+    expect(kindsAt(7.5)).toEqual([]);
+  });
+
+  test("a 1 in 10 drop of a Runed piece or the killer's Lv. 30 class weapon; someone with no class gets a Runed piece", () => {
+    const pieces = new Map<string, number>();
+    let drops = 0;
+    for (let id = 0; id < 6000; id++) {
+      const warrior = bossDropFor(GOLEM_KING_KIND, id, "top", 1000 + id, "warrior");
+      const beginner = bossDropFor(GOLEM_KING_KIND, id, "top", 1000 + id);
+      if (warrior === null) {
+        expect(beginner).toBeNull();
+        continue;
+      }
+      drops += 1;
+      pieces.set(warrior, (pieces.get(warrior) ?? 0) + 1);
+      expect(["runed-helmet", "runed-plate"]).toContain(beginner);
+    }
+    expect(drops / 6000).toBeGreaterThan(0.08);
+    expect(drops / 6000).toBeLessThan(0.12);
+    expect([...pieces.keys()].sort()).toEqual(["champion-greatsword", "runed-helmet", "runed-plate"]);
+    expect(bossDrops(GOLEM_KING_KIND).sort()).toEqual(["archmage-staff", "champion-greatsword", "phantom-dagger", "ranger-bow", "runed-helmet", "runed-plate"]);
+  });
+
+  test("a kill is saved at once, and Convex takes its EXP as The Ruins 3's best kill", () => {
+    const pending = { died: false, fled: false, levelled: false, kills: 1, killsBy: { [GOLEM_KING_KIND]: 1 }, spoils: {}, gear: {}, potions: {} };
+    expect(saveDue(pending as Parameters<typeof saveDue>[0], START, START)).toBe(true);
+    const saved = { level: LEVEL, exp: 0, credit: 30, creditAt: START, batch: 0 };
+    expect(acceptClaim("ruins3", saved, { batch: 1, exp: 99_999, kills: 2, spoils: {}, died: false }, START).gained).toBe(2 * king.exp);
+  });
+});
+
+describe("the shut Mountains gate in The Ruins 3", () => {
+  test("it sits at the far gate spot with \"The Mountains / Coming soon\", and nothing counts down on it", () => {
+    expect(PLAINS.ruins3.shut).toMatchObject({ x: 10.6, z: -7.4, title: "The Mountains", note: "Coming soon", closed: "The Mountains aren't open yet" });
+    expect(MOUNTAINS.recommended).toEqual([35, 47]);
+    expect(portalAt("ruins3", { x: 10.6, z: -7.4 })).toBeNull();
+    expect(shutGateAt("ruins3", { x: 10.5, z: -7.3 })?.title).toBe("The Mountains");
+    expect(shutGateAt("ruins2", { x: 10.6, z: -7.4 })).toBeNull();
+    for (const map of PLAINS_WITH_SHUT()) expect(map).toBe("ruins3");
+    const field = fieldWith("ruins3", [{ id: "me", at: { x: 10.6, z: -7.4 } }], null);
+    expect(ofKind(stepTo(field, START + 5000), "portal")).toHaveLength(0);
+    expect(field.fighters.me.portalSince).toBeNull();
+  });
+
+  test("\"mountains\" is not a map or a place yet", () => {
+    expect(isPlainsMap("mountains")).toBe(false);
+    expect(isPlace("mountains")).toBe(false);
+  });
+});
+
+const PLAINS_WITH_SHUT = () => (Object.keys(PLAINS) as PlainsMap[]).filter((map) => PLAINS[map].shut !== undefined);
+
+describe("Ruins quests and spoils", () => {
+  test("three quests on each signpost, each after the one before, more coins each step and each map, carrying on from The Highlands", () => {
+    for (const map of RUINS) {
+      const ids = questsOn(map);
+      expect(ids).toHaveLength(3);
+      expect(questBefore(ids[0])).toBeNull();
+      for (let i = 1; i < ids.length; i++) {
+        expect(questBefore(ids[i])).toBe(ids[i - 1]);
+        expect(QUESTS[ids[i]].coins).toBeGreaterThan(QUESTS[ids[i - 1]].coins);
+        expect(questExp(ids[i])).toBeGreaterThan(questExp(ids[i - 1]));
+        for (const [kind, count] of questTargets(ids[i])) expect(count).toBeGreaterThan(questTargets(ids[i - 1]).find(([k]) => k === kind)?.[1] ?? Infinity);
+      }
+      for (const id of ids) expect(new Set(questTargets(id).map(([kind]) => kind))).toEqual(new Set(PLAINS[map].monsters));
+    }
+    expect(RUINS.map((map) => questsOn(map).map((id) => QUESTS[id].coins))).toEqual([
+      [12, 13, 15],
+      [13, 15, 16],
+      [15, 16, 18],
+    ]);
+    expect(RUINS.map((map) => questsOn(map).map(questExp))).toEqual([
+      [3915, 4700, 5640],
+      [5175, 6210, 7450],
+      [7565, 9080, 10895],
+    ]);
+    expect(questExp("bats-in-the-belfry")).toBeGreaterThan(questExp("seeing-red"));
+    expect(QUESTS["bats-in-the-belfry"].coins).toBeGreaterThan(QUESTS["seeing-red"].coins);
+    expect(questGoal("bats-in-the-belfry")).toBe("Beat 10 bats and 5 skeletons in The Ruins 1");
+    expect(questGoal("heart-of-stone")).toBe("Beat 32 mummies and 16 stone golems in The Ruins 3");
+  });
+
+  test("a quest counts only kills saved in its own map", () => {
+    const started = { "under-wraps": { kills: 0, acceptedAt: 0 } };
+    expect(questsAfterKills(started, { skeleton: 3 }, undefined, "ruins1").quests).toEqual(started);
+    expect(questsAfterKills(started, { skeleton: 3 }, undefined, "ruins2").quests["under-wraps"]).toMatchObject({ kills: 3 });
+  });
+
+  test("four new 2-coin spoils, and Convex keeps a map's own kills only", () => {
+    expect(KINDS.map((kind) => MONSTERS[kind].spoil.id)).toEqual(["bat-wing", "old-bone", "linen-wrap", "golem-core"]);
+    for (const kind of KINDS) {
+      expect(spoilPrice(MONSTERS[kind].spoil.id)).toBe(2);
+      expect(MONSTERS[kind].spoil.chance).toBe(0.025);
+    }
+    const saved = { level: LEVEL, exp: 0, credit: 30, creditAt: START, batch: 0 };
+    const after = acceptClaim("ruins3", saved, { batch: 1, exp: 800, kills: 5, killsBy: { mummy: 3, "stone-golem": 1, bat: 1 }, spoils: { "golem-core": 1 }, died: false }, START);
+    expect(after.killsBy).toEqual({ mummy: 3, "stone-golem": 1 });
+  });
+});

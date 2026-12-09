@@ -937,6 +937,39 @@ describe("The Plains 2 and 3", () => {
     await expect(anna.mutation(api.world.travel, { to: "ruins", teleport: true })).rejects.toThrow();
   });
 
+  test("The Highlands 2's branch gate walks to The Ruins 1 at any level, and on through 2 and 3; the World map takes you to each from Lv. 23, 27 and 31, never to the shut Mountains", async () => {
+    const { t, anna } = await inThePlains();
+    await reachLevel(t, ANNA, 21);
+    expect(await anna.mutation(api.world.travel, { to: "highlands2", teleport: true })).toMatchObject({ ok: true, place: "highlands2" });
+    later(10_000);
+    expect(await anna.mutation(api.world.travel, { to: "ruins1" })).toMatchObject({ ok: true, place: "ruins1" });
+    later(10_000);
+    expect(await anna.mutation(api.world.travel, { to: "ruins2" })).toMatchObject({ ok: true, place: "ruins2" });
+    later(10_000);
+    expect(await anna.mutation(api.world.travel, { to: "ruins3" })).toMatchObject({ ok: true, place: "ruins3" });
+    later(10_000);
+    expect(await anna.mutation(api.world.travel, { to: "ruins2" })).toMatchObject({ ok: true, place: "ruins2" });
+    later(10_000);
+    expect(await anna.mutation(api.world.travel, { to: "ruins1" })).toMatchObject({ ok: true, place: "ruins1" });
+    later(10_000);
+    expect(await anna.mutation(api.world.travel, { to: "highlands2" })).toMatchObject({ ok: true, place: "highlands2" });
+    later(10_000);
+    expect(await anna.mutation(api.world.travel, { to: "garden" })).toMatchObject({ ok: true, place: "garden" });
+    later(10_000);
+    await expect(anna.mutation(api.world.travel, { to: "ruins1", teleport: true })).rejects.toThrow("Reach Lv. 23 to go to The Ruins 1.");
+    await reachLevel(t, ANNA, 23);
+    expect(await anna.mutation(api.world.travel, { to: "ruins1", teleport: true })).toMatchObject({ ok: true, place: "ruins1" });
+    later(10_000);
+    await expect(anna.mutation(api.world.travel, { to: "ruins2", teleport: true })).rejects.toThrow("Reach Lv. 27 to go to The Ruins 2.");
+    await reachLevel(t, ANNA, 27);
+    expect(await anna.mutation(api.world.travel, { to: "ruins2", teleport: true })).toMatchObject({ ok: true, place: "ruins2" });
+    later(10_000);
+    await expect(anna.mutation(api.world.travel, { to: "ruins3", teleport: true })).rejects.toThrow("Reach Lv. 31 to go to The Ruins 3.");
+    await reachLevel(t, ANNA, 31);
+    expect(await anna.mutation(api.world.travel, { to: "ruins3", teleport: true })).toMatchObject({ ok: true, place: "ruins3" });
+    await expect(anna.mutation(api.world.travel, { to: "mountains", teleport: true })).rejects.toThrow();
+  });
+
   test("The Forest 1's branch gate walks to The Beach 1 at any level, The Plains 3 has none; the World map takes you there from Lv. 13 and to The Beach 2 from Lv. 15", async () => {
     const { t, anna } = await inThePlains();
     await reachLevel(t, ANNA, 6);
@@ -1134,6 +1167,21 @@ describe("quests", () => {
     expect(claimed).toMatchObject({ coins: 8, expGained: questExp("oh-deer") });
     expect(questExp("oh-deer")).toBe(2125);
     expect((await anna.query(api.coins.mine, {}))?.balance).toBe(balanceBefore + 8);
+  });
+
+  test("Bats in the belfry in The Ruins 1 counts bats and skeletons, not mummies, and pays 12 coins and its quest EXP at the signpost", async () => {
+    const { t, anna, userId, save } = await inThePlains();
+    await reachLevel(t, ANNA, 23);
+    expect(await anna.mutation(api.world.travel, { to: "ruins1", teleport: true })).toMatchObject({ ok: true, place: "ruins1" });
+    await anna.mutation(api.plains.acceptQuest, { quest: "bats-in-the-belfry" });
+    later(60_000);
+    await save({ map: "ruins1", batch: 1, exp: 1500, kills: 16, killsBy: { bat: 10, skeleton: 5, mummy: 1 }, spoils: { "bat-wing": 1 }, died: false });
+    expect((await anna.query(api.plains.mine, {}))?.quests["bats-in-the-belfry"]).toMatchObject({ killsBy: { bat: 10, skeleton: 5 } });
+    const balanceBefore = (await anna.query(api.coins.mine, {}))?.balance ?? 0;
+    const claimed = await t.mutation(internal.plains.claimQuestFor, { userId, map: "ruins1", quest: "bats-in-the-belfry" });
+    expect(claimed).toMatchObject({ coins: 12, expGained: questExp("bats-in-the-belfry") });
+    expect(questExp("bats-in-the-belfry")).toBe(3915);
+    expect((await anna.query(api.coins.mine, {}))?.balance).toBe(balanceBefore + 12);
   });
 
   test("Pinch and oink in The Beach 1 counts crabs and pigs, not lobsters, and pays 6 coins and its quest EXP at the signpost", async () => {

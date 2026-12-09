@@ -9,6 +9,12 @@ type Spot = { x: number; z: number };
 
 const COCONUT = require("../../../assets/images/plains/coconut.png") as ImageSourcePropType;
 const COCONUT_SIZE = 0.38;
+const BOULDER = require("../../../assets/images/plains/boulder.png") as ImageSourcePropType;
+/** What a monster throws: a coconut, or (the Golem King) a boulder, with dust off its hand instead of a leaf. */
+type ShotArt = { source: ImageSourcePropType; size: number; leaf: boolean };
+const COCONUT_SHOT: ShotArt = { source: COCONUT, size: COCONUT_SIZE, leaf: true };
+const SHOT_ART: Partial<Record<MonsterKind, ShotArt>> = { "golem-king": { source: BOULDER, size: 0.62, leaf: false } };
+const shotArtOf = (kind: MonsterKind) => SHOT_ART[kind] ?? COCONUT_SHOT;
 /** Leaves the monkey's hand this high and lands on the ground; the arc's peak grows with the throw, up to COCONUT_ARC. */
 const COCONUT_HAND = 0.97;
 const COCONUT_SIDE = 0.54;
@@ -134,11 +140,12 @@ export const MoveShot = ({ cam, kind, move, now }: { cam: PlainsCamera; kind: Mo
   const spec = moveSpecOf(kind, move.kind);
   if (!spec) return null;
   const scale = handScale(kind);
+  const art = shotArtOf(kind);
   if (spec.kind === "barrage") {
     return (
       <>
         {shotsInFlight(spec, move, now).map((shot) => (
-          <Coconut key={shot.at} cam={cam} from={move.from} to={shot.to} flown={(now - shot.at) / spec.flightMs} scale={scale} />
+          <Coconut key={shot.at} cam={cam} from={move.from} to={shot.to} flown={(now - shot.at) / spec.flightMs} scale={scale} art={art} />
         ))}
       </>
     );
@@ -149,22 +156,22 @@ export const MoveShot = ({ cam, kind, move, now }: { cam: PlainsCamera; kind: Mo
     return (
       <>
         {starMarks(spec, move).map((mark) => (
-          <Coconut key={`${mark.x},${mark.z}`} cam={cam} from={move.from} to={mark} flown={flown} scale={scale} />
+          <Coconut key={`${mark.x},${mark.z}`} cam={cam} from={move.from} to={mark} flown={flown} scale={scale} art={art} />
         ))}
       </>
     );
   }
-  return <Coconut cam={cam} from={move.from} to={move.to} flown={flown} scale={scale} />;
+  return <Coconut cam={cam} from={move.from} to={move.to} flown={flown} scale={scale} art={art} />;
 };
 
-const Coconut = ({ cam, from, to, flown, scale }: { cam: PlainsCamera; from: Spot; to: Spot; flown: number; scale: number }) => {
+const Coconut = ({ cam, from, to, flown, scale, art }: { cam: PlainsCamera; from: Spot; to: Spot; flown: number; scale: number; art: ShotArt }) => {
   if (flown <= 0 || flown >= 1) return null;
   const move = { from, to };
   const spot = coconutSpot(move, flown, scale);
   const at = cam.project([spot.x, spot.y, spot.z]);
   const prev = coconutSpot(move, Math.max(0, flown - 0.09), scale);
   const tail = cam.project([prev.x, prev.y, prev.z]);
-  const size = COCONUT_SIZE * cam.k;
+  const size = art.size * cam.k;
   const dx = at.x - tail.x;
   const dy = at.y - tail.y;
   const streakLen = Math.hypot(dx, dy);
@@ -175,6 +182,7 @@ const Coconut = ({ cam, from, to, flown, scale }: { cam: PlainsCamera; from: Spo
     <View pointerEvents="none" style={[styles.shot, { zIndex: depthOf(spot.z) + 1 }]} testID="plains-move-shot">
       {origin !== null && burst !== null
         ? RELEASE_SPECKS.map((s) => {
+            const leaf = s.leaf && art.leaf;
             const r = s.size * cam.k * (1 - 0.35 * burst);
             const px = origin.x + spot.side * s.vx * cam.k * burst;
             const py = origin.y - s.vy * cam.k * burst + 0.08 * cam.k * burst * burst;
@@ -183,12 +191,12 @@ const Coconut = ({ cam, from, to, flown, scale }: { cam: PlainsCamera; from: Spo
                 key={s.id}
                 style={{
                   position: "absolute",
-                  left: px - (s.leaf ? r * 0.65 : r / 2),
-                  top: py - (s.leaf ? r * 0.4 : r / 2),
-                  width: s.leaf ? r * 1.3 : r,
-                  height: s.leaf ? r * 0.8 : r,
+                  left: px - (leaf ? r * 0.65 : r / 2),
+                  top: py - (leaf ? r * 0.4 : r / 2),
+                  width: leaf ? r * 1.3 : r,
+                  height: leaf ? r * 0.8 : r,
                   borderRadius: r / 2,
-                  backgroundColor: s.leaf ? colours.leafLight : colours.dust,
+                  backgroundColor: leaf ? colours.leafLight : colours.dust,
                   opacity: 0.85 * (1 - burst),
                 }}
               />
@@ -210,7 +218,7 @@ const Coconut = ({ cam, from, to, flown, scale }: { cam: PlainsCamera; from: Spo
           }}
         />
       ) : null}
-      <Image source={COCONUT} style={{ position: "absolute", left: at.x - size / 2, top: at.y - size / 2, width: size, height: size, transform: [{ rotate: `${spot.side * flown * 4 * Math.PI}rad` }] }} />
+      <Image source={art.source} style={{ position: "absolute", left: at.x - size / 2, top: at.y - size / 2, width: size, height: size, transform: [{ rotate: `${spot.side * flown * 4 * Math.PI}rad` }] }} />
     </View>
   );
 };
