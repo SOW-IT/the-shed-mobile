@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.57] - 2026-12-09
+
+### Changed
+- **The fields use less CPU.** Butterflies out of view are no longer drawn and animated, the way plants already weren't, so a phone standing in a field updates fewer views each frame. Nothing looks or plays any differently.
+
 ## [2.17.56] - 2026-12-09
 
 ### Added
