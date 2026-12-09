@@ -4,7 +4,7 @@ export type GearSlot = "sword" | "helmet" | "body";
 export const GEAR_SLOTS: readonly GearSlot[] = ["sword", "helmet", "body"];
 
 type Range = { min: number; max: number };
-export type GearSpec = { slot: GearSlot; name: string; level: number; price: number; tier: 0 | 1 | 2 | 3 | 4 | 5 | 6; damage?: Range; defence?: number; job?: Job };
+export type GearSpec = { slot: GearSlot; name: string; level: number; price: number; tier: 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8; damage?: Range; defence?: number; job?: Job };
 export type GearCatalogue = Readonly<Record<string, GearSpec>>;
 
 export const GEAR = {
@@ -24,6 +24,14 @@ export const GEAR = {
   "phantom-dagger": { slot: "sword", name: "Phantom dagger", level: 30, price: 180, tier: 3, damage: { min: 44, max: 52 }, job: "rogue" },
   "champion-greatsword": { slot: "sword", name: "Champion greatsword", level: 30, price: 180, tier: 3, damage: { min: 44, max: 52 }, job: "warrior" },
   "archmage-staff": { slot: "sword", name: "Archmage staff", level: 30, price: 180, tier: 3, damage: { min: 44, max: 52 }, job: "mage" },
+  "storm-bow": { slot: "sword", name: "Storm bow", level: 40, price: 270, tier: 3, damage: { min: 57, max: 66 }, job: "archer" },
+  "nightfang-dagger": { slot: "sword", name: "Nightfang dagger", level: 40, price: 270, tier: 3, damage: { min: 57, max: 66 }, job: "rogue" },
+  "warlord-greatsword": { slot: "sword", name: "Warlord greatsword", level: 40, price: 270, tier: 3, damage: { min: 57, max: 66 }, job: "warrior" },
+  "elder-staff": { slot: "sword", name: "Elder staff", level: 40, price: 270, tier: 3, damage: { min: 57, max: 66 }, job: "mage" },
+  "dragonbone-bow": { slot: "sword", name: "Dragonbone bow", level: 50, price: 400, tier: 3, damage: { min: 72, max: 82 }, job: "archer" },
+  "dragonfang-dagger": { slot: "sword", name: "Dragonfang dagger", level: 50, price: 400, tier: 3, damage: { min: 72, max: 82 }, job: "rogue" },
+  "dragonslayer-greatsword": { slot: "sword", name: "Dragonslayer greatsword", level: 50, price: 400, tier: 3, damage: { min: 72, max: 82 }, job: "warrior" },
+  "dragonheart-staff": { slot: "sword", name: "Dragonheart staff", level: 50, price: 400, tier: 3, damage: { min: 72, max: 82 }, job: "mage" },
   "leather-cap": { slot: "helmet", name: "Leather cap", level: 1, price: 10, tier: 0, defence: 1 },
   "bronze-helmet": { slot: "helmet", name: "Bronze helmet", level: 3, price: 15, tier: 1, defence: 2 },
   "iron-helmet": { slot: "helmet", name: "Iron helmet", level: 6, price: 25, tier: 2, defence: 3 },
@@ -31,6 +39,8 @@ export const GEAR = {
   "mithril-helmet": { slot: "helmet", name: "Mithril helmet", level: 15, price: 50, tier: 4, defence: 7 },
   "gilded-helmet": { slot: "helmet", name: "Gilded helmet", level: 20, price: 70, tier: 5, defence: 9 },
   "runed-helmet": { slot: "helmet", name: "Runed helmet", level: 30, price: 100, tier: 6, defence: 11 },
+  "obsidian-helmet": { slot: "helmet", name: "Obsidian helmet", level: 40, price: 140, tier: 7, defence: 13 },
+  "dragonscale-helmet": { slot: "helmet", name: "Dragonscale helmet", level: 50, price: 200, tier: 8, defence: 15 },
   "padded-tunic": { slot: "body", name: "Padded tunic", level: 1, price: 15, tier: 0, defence: 2 },
   "bronze-mail": { slot: "body", name: "Bronze mail", level: 3, price: 20, tier: 1, defence: 3 },
   "iron-mail": { slot: "body", name: "Iron mail", level: 6, price: 30, tier: 2, defence: 5 },
@@ -38,6 +48,8 @@ export const GEAR = {
   "mithril-plate": { slot: "body", name: "Mithril plate", level: 15, price: 65, tier: 4, defence: 9 },
   "gilded-plate": { slot: "body", name: "Gilded plate", level: 20, price: 90, tier: 5, defence: 11 },
   "runed-plate": { slot: "body", name: "Runed plate", level: 30, price: 130, tier: 6, defence: 13 },
+  "obsidian-plate": { slot: "body", name: "Obsidian plate", level: 40, price: 180, tier: 7, defence: 16 },
+  "dragonscale-plate": { slot: "body", name: "Dragonscale plate", level: 50, price: 260, tier: 8, defence: 19 },
 } as const satisfies Record<string, GearSpec>;
 
 export type GearId = keyof typeof GEAR;
