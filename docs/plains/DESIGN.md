@@ -2259,6 +2259,47 @@ iOS Simulator, standing in The Plains 1, app CPU: 39.1% before, 38.9% after (no 
 - Reanimated's `IOS_SYNCHRONOUSLY_UPDATE_UI_PROPS` (and `ANDROID_SYNCHRONOUSLY_UPDATE_UI_PROPS`) static flags apply transform and opacity straight to the native views without a shadow-tree commit. That is most of the UI thread's work standing in a field. They are native flags (`package.json` → `reanimated.staticFeatureFlags`), so they change the fingerprint and wait for a store build; try them on a staging build first.
 - The Simulator's numbers need a Release native build to be trusted; the dev client is a debug build.
 
+## Obsidian and Dragonscale armour, Lv. 40 and 50 weapons (10 Dec 2026, `feat/plains-gear-40-50`)
+
+Daniel, 8 Dec, Q9: "Armour every 10 levels from 30: Runed stays at 30, Obsidian helmet+plate at Lv. 40, Dragonscale helmet+plate at Lv. 50. Defence tuned to monster damage like #848." Q10: "Weapons: each class gets new weapons at Lv. 40 and 50." The weapon spread: "increase dmg range between each jump, so 6 at lvl 10, 7 at lvl 20 and so on, and even the gap between each, so 3 between lvl 10 and 20, 4 between lvl 20 and 30, etc. don't take this as gospel, but do it according to the mob's health and levels and balancing with every other aspect". Daniel, 10 Dec 5:13am, through the orchestrator: open questions (art) take the agent's recommendation; 5:24am he confirmed the weapon names.
+
+- **Weapons** (`GEAR` in `shared/plainsGear.ts`, all four classes alike): Lv. 40 57-66 for 270 coins, Lv. 50 72-82 for 400. The spread rule carries on: widths 6, 7, 8, 9, 10 and gaps 3, 4, 5, 6 (`shared/plainsGear.test.ts`). Names (suggested on 9 Dec, confirmed by Daniel on 10 Dec 5:24am): Lv. 40 Storm bow, Nightfang dagger, Warlord greatsword, Elder staff; Lv. 50 Dragonbone bow, Dragonfang dagger, Dragonslayer greatsword, Dragonheart staff.
+- **What a new weapon does**: a Lv. 40 hit averages 100.5 against the Lv. 30 weapon's 86 at Lv. 39 (+17%), a Lv. 50 hit 126 against 109.5 at Lv. 49 (+15%); the Lv. 30 jump was +19% and Lv. 20 +21%. A stone golem goes from 17 hits to 14 at Lv. 40, and from 13 to 12 at Lv. 50. The table below backs the sketch, so the decided numbers stand.
+- **Armour**: Obsidian helmet 13 and plate 16 (29 a set, 140 and 180 coins, tier 7), Dragonscale helmet 15 and plate 19 (34 a set, 200 and 260 coins, tier 8). Each piece beats the one before (Runed 11 and 13); a set gains 5 a tier, as Mithril, Gilded and Runed did (16, 20, 24).
+- **Defence tuned like #848**: "a full set cuts 30% to 45% off the touch of a monster at its level" now leaves bosses out (it already left out the Giant Snail; the Giant Monkey, Giant Bull and Golem King are bosses too). With the Ruins (#874) the top monster is the stone golem, Lv. 34, touch 73-83 (78 on average), so both new tiers are measured against it: Obsidian cuts 37% and Dragonscale 44%. Runed against the Lv. 30 mummy (69.5) cuts 35%. With the Mountains' start touches in the guide (Lv. 40 about 90, the Lv. 46 yeti 103) they would cut 32% and 33%: still inside the rule, so the Mountains PR re-checks them and may raise them.
+- **Drops**: nothing new. `gearDropsAt` takes a piece within 3 levels, or the nearest level: Lv. 30 gear drops up to Lv. 35, Lv. 40 gear from Lv. 35 to 45, Lv. 50 gear from Lv. 45. A stone golem (Lv. 34) still drops only Lv. 30 gear; the Golem King's drops are its own.
+- **Looks**: there are no picture icons for gear: the thumbnails in the Bag and the shop, the helmet, the top and the weapon in hand are drawn from colours (`GearThumb.tsx`, `palette.ts`). So the new pieces need colours, not Gemini art: Obsidian a dark violet-black (`#4A4360`), Dragonscale a dragon red (`#C0453A`). Each class weapon gets two new looks: Storm bow slate blue with an ice gem, Dragonbone bow bone with a red grip; Nightfang dagger a dark blade with a green gem, Dragonfang ivory with a red guard; Warlord greatsword dark steel with a red gem, Dragonslayer pale gold with a crimson guard; Elder staff dark wood with an ice orb, Dragonheart a wine-red staff with a red orb. Weapons glow from Lv. 30 (was only the Lv. 30 one) and grow in the hand: 1, 1.1, 1.2, 1.25, 1.3 (`CLASS_SIZES`).
+- **Who sells them**: for now Wilfred lists them like every piece in `GEAR`; once The Outpost is on `main`, its seller rule gives every Lv. 30+ piece to Daniel Kim (Q11). (Since `feat/plains-outpost` they are Daniel Kim's.)
+- **Older apps**: a released phone doesn't know the new ids. `gearSeen` draws an unknown sword as the Starter sword and unknown armour as none, so another player in Obsidian looks bare to it, and its Bag can't show the pieces. Nothing a released app calls changes.
+- **Tests**: `shared/plainsGear.test.ts` (catalogue, prices, five weapon tiers, nine armour tiers, the cut with bosses aside, drops at Lv. 34 to 50), `src/world/plains/gearLook.test.ts` (sizes, glow, a metal per tier), `convex/plains.test.ts` (equip at Lv. 40 and 50, not before, another class's weapon refused).
+
+The model is #855's: hits are rolls at 100% of the weapon (a Rogue's stab, no crit) under the level gap (`dealtMultiplier`, -5% a level, floor 40%), with the best Warrior weapon at that level; seconds use `sustainedDps` with skills at rank job points / 3. Monsters as on #874's branch.
+
+| Map | You | Weapon (average hit) | Monster | Hits | Seconds to kill: Rogue / Warrior / Archer / Mage |
+|---|---|---|---|---|---|
+| The Ruins 1 | 23 | Knight Lv. 20 (58.5) | Bat Lv. 24, 680 HP | 13 | 6.3 / 7.9 / 9.6 / 9.7 |
+| The Ruins 1 | 23 | Knight Lv. 20 (58.5) | Skeleton Lv. 26, 770 HP | 16 | 8.0 / 9.9 / 12.1 / 12.2 |
+| The Ruins 1 | 27 | Knight Lv. 20 (62.5) | Bat Lv. 24, 680 HP | 11 | 5.5 / 6.9 / 8.3 / 8.4 |
+| The Ruins 1 | 27 | Knight Lv. 20 (62.5) | Skeleton Lv. 26, 770 HP | 13 | 6.3 / 7.8 / 9.4 / 9.5 |
+| The Ruins 2 | 27 | Knight Lv. 20 (62.5) | Skeleton Lv. 26, 770 HP | 13 | 6.3 / 7.8 / 9.4 / 9.5 |
+| The Ruins 2 | 27 | Knight Lv. 20 (62.5) | Mummy Lv. 30, 1,120 HP | 22 | 10.7 / 13.3 / 16.1 / 16.3 |
+| The Ruins 2 | 31 | Champion Lv. 30 (78) | Skeleton Lv. 26, 770 HP | 10 | 4.9 / 6.0 / 7.2 / 7.3 |
+| The Ruins 2 | 31 | Champion Lv. 30 (78) | Mummy Lv. 30, 1,120 HP | 15 | 7.1 / 8.8 / 10.4 / 10.6 |
+| The Ruins 3 | 31 | Champion Lv. 30 (78) | Mummy Lv. 30, 1,120 HP | 15 | 7.1 / 8.8 / 10.4 / 10.6 |
+| The Ruins 3 | 31 | Champion Lv. 30 (78) | Stone golem Lv. 34, 1,400 HP | 22 | 10.5 / 12.9 / 15.3 / 15.6 |
+| The Ruins 3 | 35 | Champion Lv. 30 (82) | Mummy Lv. 30, 1,120 HP | 14 | 6.7 / 8.2 / 9.6 / 9.8 |
+| The Ruins 3 | 35 | Champion Lv. 30 (82) | Stone golem Lv. 34, 1,400 HP | 18 | 8.3 / 10.2 / 12.0 / 12.3 |
+| The Ruins 3 | 39 | Champion Lv. 30 (86) | Mummy Lv. 30, 1,120 HP | 14 | 6.3 / 7.6 / 8.9 / 9.2 |
+| The Ruins 3 | 39 | Champion Lv. 30 (86) | Stone golem Lv. 34, 1,400 HP | 17 | 7.8 / 9.6 / 11.1 / 11.4 |
+| The Ruins 3 | 40 | Warlord Lv. 40 (100.5) | Mummy Lv. 30, 1,120 HP | 12 | 5.3 / 6.5 / 7.6 / 7.8 |
+| The Ruins 3 | 40 | Warlord Lv. 40 (100.5) | Stone golem Lv. 34, 1,400 HP | 14 | 6.7 / 8.2 / 9.5 / 9.8 |
+| The Ruins 3 | 49 | Warlord Lv. 40 (109.5) | Mummy Lv. 30, 1,120 HP | 11 | 4.9 / 6.0 / 7.0 / 7.2 |
+| The Ruins 3 | 49 | Warlord Lv. 40 (109.5) | Stone golem Lv. 34, 1,400 HP | 13 | 6.1 / 7.5 / 8.8 / 9.0 |
+| The Ruins 3 | 50 | Dragonslayer Lv. 50 (126) | Mummy Lv. 30, 1,120 HP | 9 | 4.3 / 5.2 / 6.1 / 6.2 |
+| The Ruins 3 | 50 | Dragonslayer Lv. 50 (126) | Stone golem Lv. 34, 1,400 HP | 12 | 5.3 / 6.5 / 7.6 / 7.8 |
+
+The Mountains will ask a lot more: on the guide's start HP an on-level eagle at Lv. 40 is 28 hits and a yeti at Lv. 50 is 30 (open item "Hits a kill in the Mountains"). That's the Mountains PR's to tune through monster HP; the weapons follow the spread as decided.
+
 ## The Outpost, Daniel Kim's shop, the Lv. 30 gear move and Elixirs as built (10 Dec 2026, `feat/plains-outpost`)
 
 Work item 2b of the next-work guide (#862, section 7), from Daniel's answers of 8 Dec:
@@ -2274,7 +2315,7 @@ and of 9 Dec, 5:29pm: "the elixirs can be 300hp for 1 coin" and "daniel kim can 
 - **Getting in.** The Ruins 2's branch gate leads in and The Outpost's one portal leads back. A portal takes anyone; the World map's teleport needs Lv. 30 (`levelToEnter`, "Lv. 30+"), refused by Convex's travel and the room as for every map. Standing on The Ruins 2's gate below Lv. 30 doesn't say "Your level is too low for this area" (`walksInAtAnyLevel`): Q13 says you may walk in.
 - **Daniel Kim** (`DANIEL_KIM` in `shared/world.ts`) stands in The Outpost beside where you arrive, at (-6.0, 5.8), clear of the portal and where you arrive, and low enough on a phone held sideways that the chat lines never cover him (a first try at (-5.4, 3.4) stood under them). He is drawn in the field's world layer (`KeeperArt.tsx`) with a "🛒 Daniel Kim" tag, and a tap on him opens his shop, the way a tap on a signpost opens its quests (`fieldTap`'s `shop`). He is solid: his spot is a trunk in the field's collision (`solidsOf`), so fighters walk round him. **His look is our pick**: the app has no Daniel Kim character (only Sijin, Josh Kim, Wilfred and Josh Quek), and reading Daniel's own World look from production needs prod access an agent doesn't have. It is one `look` object to swap.
 - **The shop in a field.** `ShopPanel` is drawn inside `PlainsView` (its `shop` prop) while the field is covered, so it turns with the field on a phone held upright. Esc closes it on web. Daniel Kim's tabs are Weapons, Armour, Potions and Sell; the class reset stays with Wilfred. `WilfredShop.tsx` is now `GearShop.tsx`, serving either keeper; its test IDs keep their `wilfred-` names.
-- **The seller rule** (`shared/plainsShops.ts`), read by the shop and by Convex: `gearSellerOf` is Daniel Kim from Lv. 30 (`HIGH_GEAR_LEVEL`) and Wilfred below it; a potion's `seller` is `everyone`, `danielkim` or `nobody`. The Lv. 40 and 50 gear (item 2c) joins Daniel Kim's list by its level alone.
+- **The seller rule** (`shared/plainsShops.ts`), read by the shop and by Convex: `gearSellerOf` is Daniel Kim from Lv. 30 (`HIGH_GEAR_LEVEL`) and Wilfred below it; a potion's `seller` is `everyone`, `danielkim` or `nobody`. The Lv. 40 and 50 gear of #876 (Obsidian and Dragonscale armour, the Lv. 40 and 50 class weapons), merged into this branch, is on Daniel Kim's list by its level alone; `plainsShops.test.ts` pins the whole list.
 - **Convex.** `buyGear`, `sellGear`, `sellSpoils` and `buyPotions` take an optional `keeper` (`"wilfred"` when left out, as every released app calls them). Each checks you stand where that keeper is (`atKeeper`), and a piece the other keeper sells is refused with their name: "Daniel Kim sells that in The Outpost." / "Wilfred Teh sells that in The Garden." Either keeper buys any spoil or spare piece. `resetJob` is Wilfred's alone, as before. No schema change.
 - **Elixirs** (`shared/plainsPotions.ts`): the Elixir heals 250 HP, 6 for 5 coins; the Grand elixir heals 400 HP, 3 for 4 coins. Each potion now carries its own pack `price` (`packPrice`; `PACK_PRICE` is gone), so all six come to 300 HP a coin:
 

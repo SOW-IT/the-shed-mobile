@@ -251,10 +251,12 @@ try {
   await expect(buyer, "the shop is Daniel Kim's", buyer.getByTestId("world-shop").getByText("Daniel Kim", { exact: true }).isVisible());
   await expect(buyer, "Daniel Kim has no Class tab", (await buyer.getByTestId("world-shop-tab-class").count()) === 0);
   await buyer.getByTestId("wilfred-item-champion-greatsword").waitFor();
+  for (const id of ["warlord-greatsword", "dragonslayer-greatsword"]) await expect(buyer, `Daniel Kim sells the ${id}`, buyer.getByTestId(`wilfred-item-${id}`).count().then((n) => n === 1));
   await expect(buyer, "Daniel Kim sells no weapon under Lv. 30", (await buyer.getByTestId("wilfred-item-knight-greatsword").count()) + (await buyer.getByTestId("wilfred-item-steel-sword").count()) === 0);
   await buyer.screenshot({ path: `${OUT}/plains-outpost-weapons.png` });
   await shopTab(buyer, "armour");
   await buyer.getByTestId("wilfred-item-runed-plate").waitFor();
+  for (const id of ["obsidian-helmet", "obsidian-plate", "dragonscale-helmet", "dragonscale-plate"]) await expect(buyer, `Daniel Kim sells the ${id}`, buyer.getByTestId(`wilfred-item-${id}`).count().then((n) => n === 1));
   await expect(buyer, "Daniel Kim sells no armour under Lv. 30", (await buyer.getByTestId("wilfred-item-gilded-helmet").count()) === 0);
   await shopTab(buyer, "potions");
   await buyer.getByTestId("wilfred-item-grand-elixir").waitFor();

@@ -265,6 +265,9 @@ export const UPGRADE_WHIRLER = 92;
 // The boss checks' Lv. 30 Warriors, one a boss: each waits out its boss's first coming and draws its moves.
 export const BOSS_MONKEY_FIGHTER = 93;
 export const BOSS_BULL_FIGHTER = 94;
+// The top gear check's fighter (plains-top-gear): a Lv. 50 Mage in the Dragonscale set with the Lv. 50 staff, who
+// also owns the Obsidian set and the Lv. 40 staff.
+export const TOP_GEAR_PERSON = 99;
 // The Ruins check's fighter (plains-ruins): a Lv. 31 Warrior, high enough to teleport to The Ruins 3. The Golem King
 // check's (plains-golem-king): a Lv. 35 Warrior in the Runed set, so the boss's slam doesn't end the check at once.
 export const RUINS_PERSON = 95;
@@ -275,11 +278,11 @@ export const RUINS_IOS_PERSON = 97;
 // The Outpost check's two (plains-outpost): a Lv. 30 Warrior who teleports in and trades with Daniel Kim, holding two
 // Bull horns and a spare Iron helmet to sell, and a Lv. 28 one, under The Outpost's Lv. 30, who walks in from The
 // Ruins 2.
-export const OUTPOST_BUYER = 98;
-export const OUTPOST_WALKER = 99;
+export const OUTPOST_BUYER = 100;
+export const OUTPOST_WALKER = 101;
 // The iOS Outpost check's own Lv. 30 Warrior (plains-outpost.ios.yaml), apart from the web check's two: one backend
 // serves both.
-export const OUTPOST_IOS_PERSON = 100;
+export const OUTPOST_IOS_PERSON = 102;
 // The HP bar check (plains-hpbar-now): a level-2 fighter, so a snail takes a few hits and its bar drops more than
 // once. They have a fields row from the list above and play no other part.
 export const HPBAR_PERSON = 21;
@@ -298,6 +301,13 @@ const KIT_ROW = {
   potions: { "red-potion": 12, "greater-potion": 3 },
 };
 const HIGHLANDS_LEVEL = { level: 24, job: "warrior", gear: { "knight-greatsword": 1 }, equipped: { sword: "knight-greatsword" }, classQuest: { doneAt: 0 } };
+const TOP_GEAR_ROW = {
+  level: 50,
+  job: "mage",
+  gear: { "elder-staff": 1, "dragonheart-staff": 1, "obsidian-helmet": 1, "obsidian-plate": 1, "dragonscale-helmet": 1, "dragonscale-plate": 1 },
+  equipped: { sword: "dragonheart-staff", helmet: "dragonscale-helmet", body: "dragonscale-plate" },
+  classQuest: { doneAt: 0 },
+};
 const RUINS_LEVEL = { level: 31, job: "warrior", gear: { "champion-greatsword": 1, "runed-helmet": 1, "runed-plate": 1 }, equipped: { sword: "champion-greatsword", helmet: "runed-helmet", body: "runed-plate" }, classQuest: { doneAt: 0 } };
 // Lv. 50, the top: monsters hit as hard at any level, so only max HP grows with it (38% over Lv. 35). At Lv. 35 the
 // Warrior fell in every run of the boss check, at times before the Golem King's far moves came round (9 Dec).
@@ -372,6 +382,7 @@ const plainsRows = (now) => [
   plainsRow(person(UPGRADE_CRUSHER).email, now, { kills: 900, ...UPGRADE_CRUSHER_ROW, jobSince: now - DAY }),
   plainsRow(person(UPGRADE_WHIRLER).email, now, { kills: 900, ...UPGRADE_WHIRLER_ROW, jobSince: now - DAY }),
   ...[BOSS_MONKEY_FIGHTER, BOSS_BULL_FIGHTER].map((i) => plainsRow(person(i).email, now, { kills: 900, level: 30, ...WARRIOR_KIT, jobSkills: WARRIOR_MAXED, jobSince: now - DAY })),
+  plainsRow(person(TOP_GEAR_PERSON).email, now, { kills: 900, ...TOP_GEAR_ROW, jobSince: now - DAY }),
   plainsRow(person(RUINS_PERSON).email, now, { kills: 900, ...RUINS_LEVEL, jobSince: now - DAY }),
   plainsRow(person(BOSS_GOLEM_FIGHTER).email, now, { kills: 900, ...GOLEM_FIGHTER_ROW, jobSkills: WARRIOR_MAXED, jobSince: now - DAY }),
   plainsRow(person(RUINS_IOS_PERSON).email, now, { kills: 900, ...RUINS_LEVEL, level: 35, jobSince: now - DAY }),

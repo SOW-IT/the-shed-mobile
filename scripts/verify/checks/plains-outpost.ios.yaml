@@ -1,7 +1,7 @@
 appId: au.org.sow.theshed
 ---
 # The Outpost on a phone (docs/plains/DESIGN.md, "The Outpost, Daniel Kim's shop, the Lv. 30 gear move and Elixirs as
-# built"): its own seeded Lv. 30 Warrior (person 100, OUTPOST_IOS_PERSON in scripts/lib/sweepSeedData.mjs; the e2e
+# built"): its own seeded Lv. 30 Warrior (person 102, OUTPOST_IOS_PERSON in scripts/lib/sweepSeedData.mjs; the e2e
 # secret is verify.mjs's own) teleports to The Outpost, taps Daniel Kim, and his shop opens over the field held
 # sideways. Inside a Plains map Maestro finds nothing on iOS, so Daniel Kim, the scrim round the shop, Leave and the
 # dialog's "Back to the Garden" are tapped where they sit, and the screenshots are what show it worked. Points are in
@@ -10,7 +10,7 @@ appId: au.org.sow.theshed
 - openLink: "theshedmobile://e2e-auth?signout=1"
 - waitForAnimationToEnd:
     timeout: 8000
-- openLink: "theshedmobile://e2e-auth?email=sweep.person100%40sow.org.au&secret=verify-only-secret"
+- openLink: "theshedmobile://e2e-auth?email=sweep.person102%40sow.org.au&secret=verify-only-secret"
 - waitForAnimationToEnd:
     timeout: 8000
 # A sign-in link signs in in the background: wait as verify.mjs's route flow does, on a screen that asks for it.
