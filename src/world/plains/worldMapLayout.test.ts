@@ -65,7 +65,7 @@ describe("the World map's layout", () => {
     expect(SPOTS.beach2.y).toBe(SPOTS.beach1.y);
     const top = REGIONS.find((region) => region.title === "The Beach")?.top ?? -1;
     expect(top).toBeGreaterThan(0);
-    const mainRoadBottom = Math.max(...places.filter((place) => !place.startsWith("beach") && !place.startsWith("ruins") && place !== "outpost" && place !== "highlands2").map((place) => boxOf(place).bottom));
+    const mainRoadBottom = Math.max(...places.filter((place) => !place.startsWith("beach") && !place.startsWith("ruins") && place !== "highlands2").map((place) => boxOf(place).bottom));
     expect(top + REGION_TITLE_DROP).toBeGreaterThanOrEqual(mainRoadBottom);
     expect(top).toBeLessThan(boxOf("beach1").top + SPOT_ABOVE);
   });
