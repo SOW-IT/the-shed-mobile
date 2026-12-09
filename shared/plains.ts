@@ -2897,10 +2897,13 @@ const turnOnMe = (field: Field, f: Fighter, at: Spot, radius: number, until: num
   for (const m of field.monsters) {
     if (spawning(field, m) || Math.hypot(m.x - at.x, m.z - at.z) > radius) continue;
     delete m.lost;
+    const starts = m.chasing !== f.id;
     m.chasing = f.id;
     m.farSince = null;
     m.wanderTo = null;
     m.taunt = { fighter: f.id, until };
+    // A War Cry that turns a wolf calls its pack, as a hit does (CodeRabbit on #877).
+    if (starts) rallyPack(field, m, f.id);
   }
 };
 
@@ -3558,6 +3561,8 @@ const startMove = (field: Field, m: Monster, spec: MoveSpec, target: Spot & { id
 };
 
 export const TAKEOFF_MS = 400;
+/** How long a bird takes to get off the ground and fly out to `orbit` from whoever it circles. */
+export const climbMs = (kind: MonsterKind, orbit: number) => TAKEOFF_MS + (orbit / MONSTERS[kind].chaseSpeed) * 1000;
 export const HAWK_HIGH = 2.2;
 export const ORBIT_RADIUS = 2.4;
 const ORBIT_LEAD = 0.8;
@@ -3597,6 +3602,9 @@ const flies = (field: Field, m: Monster, spec: MoveSpec, target: Fighter | undef
     if (spawning(field, m) || pinned(m, now)) return false;
     m.aloftSince = now;
     if ((m.nextMoveAt ?? 0) <= now) m.nextMoveAt = now + gapAfter(spec.gapMs, m.id, now) - (spec.lowMs ?? 0);
+    // A bird with its own wide orbit (the eagle) climbs back out to it before it dives again, so its dive always
+    // comes from far off, not from where it landed (CodeRabbit on #877).
+    if (spec.orbit !== undefined) m.nextMoveAt = Math.max(m.nextMoveAt ?? 0, now + climbMs(m.kind, spec.orbit));
     m.push = null;
     m.moving = false;
     return true;
@@ -3666,6 +3674,8 @@ const moveMonster = (field: Field, m: Monster, dt: number, events: FieldEvent[])
       m.chasing = found.id;
       m.farSince = null;
       m.wanderTo = null;
+      // Back on the chase, a wolf calls its pack again (CodeRabbit on #877).
+      rallyPack(field, m, found.id);
     }
   }
   const target = m.chasing ? field.fighters[m.chasing] : undefined;
