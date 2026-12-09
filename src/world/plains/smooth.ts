@@ -17,6 +17,18 @@ const STARVE_SLEW = 0.5;
 
 export type Snapshot = { at: number; fighters: SeenFighter[]; monsters: SeenMonster[] };
 
+/** A monster's HP as the newest hit on it left it (the hit event's `left`), and the room time of that hit. */
+export type KnownHp = { hp: number; at: number };
+
+/**
+ * The HP a monster's bar shows. The field is drawn about 130 ms behind the room, but a hit's damage number shows the
+ * moment its event arrives, so until the drawn time reaches that hit the bar takes its HP from the hit (`known`), and
+ * drops with the number (plains-latency report, proposal A). Never above the snapshot drawn, and once the drawn
+ * time reaches the hit the snapshot (which has the hit in it) takes over, so the bar can't step back up to an older
+ * value.
+ */
+export const barHp = (drawn: number, known: KnownHp | undefined, shownAt: number) => (known && shownAt < known.at ? Math.min(drawn, known.hp) : drawn);
+
 type Placed = { id: string | number; x: number; z: number; kind?: string; move?: unknown; aloftSince?: number | null };
 
 const moveOverBy = (item: Placed, move: unknown, at: number) => {

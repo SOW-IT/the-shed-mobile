@@ -262,6 +262,9 @@ export const UPGRADE_BACKSTABBER = 90;
 // and War Cry, each at rank 3, so the check casts all six in The Plains 1.
 export const UPGRADE_CRUSHER = 91;
 export const UPGRADE_WHIRLER = 92;
+// The HP bar check (plains-hpbar-now): a level-2 fighter, so a snail takes a few hits and its bar drops more than
+// once. They have a fields row from the list above and play no other part.
+export const HPBAR_PERSON = 21;
 export const QUEST_KILLER = 76;
 export const QUEST_KILLER_QUESTS = { "snail-trouble": { kills: 3 }, "feeling-blue": { kills: 5 }, "into-the-woods": { kills: 4, killsBy: { mushroom: 3, slime: 1 } } };
 export const KIT_PERSON = 77;
