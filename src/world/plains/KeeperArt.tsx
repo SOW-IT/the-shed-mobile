@@ -19,6 +19,7 @@ export const KeeperArt = memo(function KeeperArt({ cam, keeper }: { cam: PlainsC
     <View pointerEvents="none" style={[styles.origin, { zIndex: depthOf(keeper.z) }]} testID={`plains-keeper-${keeper.id.replace("npc:", "")}`}>
       <View style={[styles.shadow, { left: figure.foot.x - 0.32 * k, top: figure.foot.y - 0.07 * k, width: 0.64 * k, height: 0.14 * k, borderRadius: k }]} />
       <Avatar figure={figure} pose={pose} look={keeper.look} t={0} seed={1} stride={STILL} doing={null} />
+      <View style={[styles.body, { left: figure.foot.x - 1, top: figure.foot.y - 0.75 * k - 1 }]} testID={`plains-keeper-body-${keeper.id.replace("npc:", "")}`} />
       <View style={[styles.tag, { left: figure.foot.x - 80, top: figure.foot.y - 2.05 * k }]}>
         <Text style={styles.tagText} numberOfLines={1}>
           {`🛒 ${keeper.name}`}
@@ -32,5 +33,6 @@ const styles = StyleSheet.create({
   origin: { position: "absolute", left: 0, top: 0 },
   shadow: { position: "absolute", backgroundColor: garden.shadow },
   tag: { position: "absolute", width: 160, alignItems: "center" },
+  body: { position: "absolute", width: 2, height: 2 },
   tagText: { color: garden.ink, fontSize: 12, fontWeight: "800", backgroundColor: colours.signBoard, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 10, overflow: "hidden" },
 });

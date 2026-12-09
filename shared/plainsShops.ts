@@ -1,10 +1,9 @@
 import { GEAR, GEAR_IDS, STARTER_SWORD, type GearId, type GearSlot } from "./plainsGear";
 import { POTION_IDS, POTIONS, type PotionId } from "./plainsPotions";
-import { DANIEL_KIM, PLACE_TITLES, WILFRED } from "./world";
+import { DANIEL_KIM, FIELD_PLACES, PLACE_TITLES, WILFRED } from "./world";
 
 export const GEAR_KEEPERS = ["wilfred", "danielkim"] as const;
 export type GearKeeper = (typeof GEAR_KEEPERS)[number];
-export const isGearKeeper = (keeper: unknown): keeper is GearKeeper => (GEAR_KEEPERS as readonly unknown[]).includes(keeper);
 
 export const GEAR_KEEPER_NPCS = { wilfred: WILFRED, danielkim: DANIEL_KIM } as const;
 
@@ -31,4 +30,4 @@ export const soldElsewhere = (keeper: GearKeeper) => {
   return `${GEAR_KEEPER_NPCS[other].name} sells that in ${PLACE_TITLES[GEAR_KEEPER_NPCS[other].place]}.`;
 };
 
-export const fieldKeeperIn = (map: string) => GEAR_KEEPERS.map((keeper) => GEAR_KEEPER_NPCS[keeper]).find((npc) => npc.place === map) ?? null;
+export const fieldKeeperIn = (map: string) => ((FIELD_PLACES as readonly string[]).includes(map) ? (GEAR_KEEPERS.map((keeper) => GEAR_KEEPER_NPCS[keeper]).find((npc) => npc.place === map) ?? null) : null);

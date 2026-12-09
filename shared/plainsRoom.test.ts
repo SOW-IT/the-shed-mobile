@@ -341,6 +341,19 @@ describe("the map room", () => {
     expect(closed).toEqual([{ conn: "a", reason: "left" }]);
   });
 
+  test("a teleport to The Outpost is refused below Lv. 30 and taken at 30 (Daniel, 8 Dec, Q13)", async () => {
+    const { room, join, field, to, closed } = setup();
+    await join("a");
+    field().fighters.a.level = 29;
+    await room.message("a", JSON.stringify({ t: "teleport", to: "outpost" }));
+    expect(to("a").filter((m) => m.t === "teleport")).toEqual([{ t: "teleport", to: "outpost", ok: false, why: "level" }]);
+    expect(closed).toEqual([]);
+    field().fighters.a.level = 30;
+    await room.message("a", JSON.stringify({ t: "teleport", to: "outpost" }));
+    await room.settled;
+    expect(to("a").filter((m) => m.t === "teleport").at(-1)).toEqual({ t: "teleport", to: "outpost", ok: true });
+  });
+
   test("a Lv. 1 player walks through the portal to a map above their level, though the World map won't teleport them there (Daniel, 6 Dec)", async () => {
     const { room, join, step, field, to, closed } = setup();
     await join("a");

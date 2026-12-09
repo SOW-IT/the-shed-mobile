@@ -44,6 +44,8 @@ import {
   UPGRADE_WHIRLER,
   BOSS_MONKEY_FIGHTER,
   BOSS_BULL_FIGHTER,
+  OUTPOST_BUYER,
+  OUTPOST_WALKER,
   monthsBefore,
   ONE_KILL_TO_LV2,
   person,
@@ -189,7 +191,7 @@ describe("the backyard", () => {
 
 describe("the Plains checks' fighters", () => {
   test("each check signs in as its own fighter, so checks sharing one backend never move each other's gear, HP or potions", () => {
-    const fighters = [BAG_EQUIP_PERSON, BEACH_PERSON, HIGHLANDS_PERSON, FENCE_PERSON, CLASSED_PERSON, CREEP_ARCHER, POTION_PERSON, HP_WATCHER, ...HURT_PEOPLE, ...FOUNTAIN_PEOPLE, LEVEL_UP_WATCHER, ...LEVEL_UP_PEOPLE, MAP_ZOOM_PERSON, HEAL_MAGE, HEAL_FRIEND, SKILLS_BEGINNER, SKILLS_CLASSED, SKILLS_SPENDER, SKILLS_MAXED, QUEST_KILLER, KIT_PERSON, KIT_BEGINNER, ...UPGRADE_CHOOSERS, UPGRADE_LOCKED, UPGRADE_CASTER, UPGRADE_WARPER, UPGRADE_NOVA, UPGRADE_TRIPLE, UPGRADE_PIERCER, UPGRADE_STABBER, UPGRADE_BACKSTABBER, UPGRADE_CRUSHER, UPGRADE_WHIRLER, BOSS_MONKEY_FIGHTER, BOSS_BULL_FIGHTER];
+    const fighters = [BAG_EQUIP_PERSON, BEACH_PERSON, HIGHLANDS_PERSON, FENCE_PERSON, CLASSED_PERSON, CREEP_ARCHER, POTION_PERSON, HP_WATCHER, ...HURT_PEOPLE, ...FOUNTAIN_PEOPLE, LEVEL_UP_WATCHER, ...LEVEL_UP_PEOPLE, MAP_ZOOM_PERSON, HEAL_MAGE, HEAL_FRIEND, SKILLS_BEGINNER, SKILLS_CLASSED, SKILLS_SPENDER, SKILLS_MAXED, QUEST_KILLER, KIT_PERSON, KIT_BEGINNER, ...UPGRADE_CHOOSERS, UPGRADE_LOCKED, UPGRADE_CASTER, UPGRADE_WARPER, UPGRADE_NOVA, UPGRADE_TRIPLE, UPGRADE_PIERCER, UPGRADE_STABBER, UPGRADE_BACKSTABBER, UPGRADE_CRUSHER, UPGRADE_WHIRLER, BOSS_MONKEY_FIGHTER, BOSS_BULL_FIGHTER, OUTPOST_BUYER, OUTPOST_WALKER];
     expect(new Set(fighters).size).toBe(fighters.length);
   });
 
@@ -316,5 +318,13 @@ describe("the Plains checks' fighters", () => {
     const row = rows().plainsProfiles.find((profile) => profile.email === person(BAG_EQUIP_PERSON).email);
     expect(row).toMatchObject({ level: 4, gear: { "bronze-sword": 1 }, equipped: { sword: "bronze-sword" } });
     expect(row.hp).toBeUndefined();
+  });
+});
+
+describe("the Outpost check's fighters", () => {
+  test("the buyer is Lv. 30, enough to teleport in, with spoils and a spare helmet to sell; the walker is under Lv. 30", () => {
+    const row = (i) => rows().plainsProfiles.find((profile) => profile.email === person(i).email);
+    expect(row(OUTPOST_BUYER)).toMatchObject({ level: 30, job: "warrior", spoils: { "bull-horn": 2 }, gear: { "iron-helmet": 1 } });
+    expect(row(OUTPOST_WALKER)).toMatchObject({ level: 28, job: "warrior", spoils: {} });
   });
 });
