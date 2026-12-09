@@ -13,10 +13,13 @@ const TIMEOUT_MS = 60_000;
 // The boss comes at most 90 s after the room opens, or after a kill (BOSS_FIRST_MAX_MS, BOSS_RESPAWN_MAX_MS): a run
 // after one whose Warrior killed it can wait that long again. A little more for the room to start.
 const BOSS_WAIT_MS = 120_000;
-const APPROACH_MS = 30_000;
-// Moves come 3 to 6 s apart once it chases; this sees each of its moves on most runs, and keeps a run of the check
-// inside verify's 300 s.
-const MOVES_MS = 45_000;
+// A walk across the map takes up to about 90 steps of STEP_MS plus a page read each, and a slower CI runner, a
+// boss that wanders off and a tree to go round take longer still: 30 s ran out (CI and here, 9 Dec).
+const APPROACH_MS = 45_000;
+// Moves come 3 to 6 s apart once it chases. Two rounds (the second after a defeat, walk included) within this see
+// each of its moves on most runs, and with BOSS_WAIT_MS and APPROACH_MS keep a run inside verify's 300 s (about 260).
+const MOVES_MS = 75_000;
+const ROUNDS = 2;
 const NEAR = 1.4;
 // Both boss maps' gates (NEAR_GATE and FAR_GATE in shared/plains.ts). The Warrior keeps GATE_CLEAR from them, so
 // neither its walk nor a charge's knock carries it onto a pad and off the map (CODING_STANDARDS.md).
@@ -24,6 +27,8 @@ const GATES = [{ x: -10.6, z: 7.6 }, { x: 10.6, z: -7.4 }];
 const GATE_CLEAR = 3.5;
 const WATCH_SLICE_MS = 1000;
 const STEP_MS = 150;
+const LEAVE_TRIES = 6;
+const LEAVE_TRY_MS = 5_000;
 // Less than this in a step is stuck on a tree (a step at walking speed covers about 0.3).
 const STUCK_MOVE = 0.03;
 const SIDESTEPS = 4;
@@ -63,7 +68,7 @@ const traceFrames = ({ kind, starMarks }) => {
     seen.now = frame.now;
     seen.me = { x: frame.me.x, z: frame.me.z, dead: frame.me.dead };
     const boss = frame.monsters.find((m) => m.kind === kind);
-    seen.boss = boss ? { id: boss.id, x: boss.x, z: boss.z, move: boss.move ?? null, stompAt: boss.stompAt ?? null, stompAgain: boss.stompAgain === true } : null;
+    seen.boss = boss ? { id: boss.id, x: boss.x, z: boss.z, hp: boss.hp, move: boss.move ?? null, stompAt: boss.stompAt ?? null, stompAgain: boss.stompAgain === true } : null;
     for (const effect of frame.effects) if (effect.kind === "banner" && !seen.banners.includes(effect.text)) seen.banners.push(effect.text);
   };
 };
@@ -101,15 +106,21 @@ const panInto = async (page, testId) => {
 
 /** Back to the Garden: by the Leave menu, or by the defeated card's button when a boss has beaten the Warrior. */
 const toGarden = async (page) => {
-  await page.getByTestId("world-me").or(page.getByTestId("plains-me")).first().waitFor({ state: "attached" });
-  if ((await page.getByTestId("plains-me").count()) === 0) return;
-  const defeated = page.getByTestId("plains-defeated");
-  if ((await defeated.count()) > 0) await defeated.getByText("Back to the Garden", { exact: true }).click();
-  else {
-    if ((await page.getByTestId("plains-leave-garden").count()) === 0) await page.getByTestId("plains-leave").click();
-    await page.getByTestId("plains-leave-garden").click();
+  const home = page.getByTestId("world-me");
+  const back = page.getByTestId("plains-defeated").getByText("Back to the Garden", { exact: true });
+  const leaveGarden = page.getByTestId("plains-leave-garden");
+  const leave = page.getByTestId("plains-leave");
+  await home.or(page.getByTestId("plains-me")).first().waitFor({ state: "attached" });
+  // A monster can still beat the Warrior while it leaves (CI's slower runs spend longer by the boss). Its defeated
+  // card then covers Leave, and a Leave dialog already open sits over the card. So each try clicks whichever shows,
+  // the topmost first, with a short timeout so a covered button costs one try, then waits a moment for the Garden.
+  for (let attempt = 1; attempt <= LEAVE_TRIES && (await home.count()) === 0; attempt++) {
+    await back.or(leaveGarden).or(leave).first().waitFor();
+    const button = (await leaveGarden.isVisible()) ? leaveGarden : (await back.isVisible()) ? back : leave;
+    await button.click({ timeout: LEAVE_TRY_MS }).catch(() => {});
+    await home.waitFor({ state: "attached", timeout: LEAVE_TRY_MS }).catch(() => {});
   }
-  await page.getByTestId("world-me").waitFor({ state: "attached" });
+  await home.waitFor({ state: "attached" });
 };
 
 const teleport = async (page, map, title) => {
@@ -168,9 +179,7 @@ const walkUpTo = async (page, minusZ) => {
   const until = Date.now() + APPROACH_MS;
   let side = 1;
   while (Date.now() < until) {
-    if (await clearGate(page, minusZ)) continue;
     const at = await page.evaluate(() => (window.seen.boss && window.seen.me ? { me: window.seen.me, boss: window.seen.boss } : null));
-    if (!at) return false;
     const dx = at.boss.x - at.me.x;
     const dz = at.boss.z - at.me.z;
     if (Math.hypot(dx, dz) <= NEAR) return true;
@@ -210,7 +219,7 @@ const holdOff = async (page, minusZ) => {
 
 /**
  * Runs the check. `moves`: the names of the moves to photograph, from `window.bossShows`. `farMoves`: those of them
- * made only from further off; once only they are left, the Warrior lets go of the attack and keeps FAR_BAND off.
+ * made only from further off; while any is left, the Warrior keeps FAR_BAND off without attacking, then holds the attack.
  */
 export const meetBoss = async ({ base, who, name, map, title, kind, label, banner, moves, out, starMarks = 12, farMoves = [] }) => {
   mkdirSync(out, { recursive: true });
@@ -248,27 +257,54 @@ export const meetBoss = async ({ base, who, name, map, title, kind, label, banne
     if (!wasHere) await expect(page, `the banner reads "${banner}" as it comes`, page.waitForFunction((text) => window.seen.banners.includes(text), banner, { timeout: 5000 }).then(() => true, () => false));
     await page.screenshot({ path: `${out}/${name}-arrives.png` });
 
-    // Close up, its name and level are over its head.
-    await expect(page, `walked up to the ${name}`, walkUpTo(page, minusZ));
-    await expect(page, `"${label}" shows over it`, page.getByText(label, { exact: true }).first().waitFor({ state: "attached", timeout: 5000 }).then(() => true, () => false));
-    await page.keyboard.down("Space");
     const seen = new Set();
     const until = Date.now() + MOVES_MS;
-    while (seen.size < moves.length && Date.now() < until && !(await page.evaluate(() => window.seen.me?.dead === true || window.seen.boss === null))) {
-      const left = moves.filter((move) => !seen.has(move));
-      if (left.every((move) => farMoves.includes(move))) {
-        await page.keyboard.up("Space");
-        if (await holdOff(page, minusZ)) continue;
+    // The Warrior falls to the boss and the monsters round it on most runs (9 Dec: every run here, Giant Bull and
+    // Golem King alike), at times before a far move comes round. Then it comes back from the Garden for one more round,
+    // only for what the check needs (a move, and a far move where it has them): a second round costs about 2 minutes.
+    const needMore = () => seen.size === 0 || (farMoves.length > 0 && !farMoves.some((move) => seen.has(move)));
+    for (let round = 1; round <= ROUNDS && (round === 1 || needMore()) && Date.now() < until; round++) {
+      if (round > 1) {
+        await toGarden(page);
+        await teleport(page, map, title);
+        await page.waitForFunction(() => window.seen.me !== null && window.seen.me.dead !== true && window.seen.boss !== null, undefined, { timeout: BOSS_WAIT_MS });
       }
-      const found = await page
-        .waitForFunction((names) => names.find((move) => window.bossShows[move]()) ?? null, left, { timeout: WATCH_SLICE_MS, polling: 50 })
-        .then((handle) => handle.jsonValue(), () => null);
-      if (found) {
-        seen.add(found);
-        await page.screenshot({ path: `${out}/${name}-${found}.png` });
-      } else await clearGate(page, minusZ);
+      // Close up, its name and level are over its head.
+      const walked = await walkUpTo(page, minusZ);
+      if (round === 1) {
+        await expect(page, `walked up to the ${name}`, walked);
+        await expect(page, `"${label}" shows over it`, page.getByText(label, { exact: true }).first().waitFor({ state: "attached", timeout: 5000 }).then(() => true, () => false));
+      }
+      if (!walked) break;
+      // A boss makes moves only at whoever it chases, and it chases whoever hit it (shared/plains.ts): so a hit first.
+      const fullHp = await page.evaluate(() => window.seen.boss?.hp ?? null);
+      let provoked = false;
+      let attacking = false;
+      while (seen.size < moves.length && Date.now() < until && !(await page.evaluate(() => window.seen.me?.dead === true || window.seen.boss === null))) {
+        const left = moves.filter((move) => !seen.has(move));
+        provoked ||= (await page.evaluate(() => window.seen.boss?.hp ?? null)) < fullHp;
+        // Once hit, far moves first, kept FAR_BAND off and not attacking, while the Warrior is still whole: up close
+        // the boss's touch and slam beat it sooner. Then the attack held, so it closes in.
+        if (provoked && left.some((move) => farMoves.includes(move))) {
+          if (attacking) await page.keyboard.up("Space");
+          attacking = false;
+          if (await holdOff(page, minusZ)) continue;
+        } else if (!attacking) {
+          await page.keyboard.down("Space");
+          attacking = true;
+        }
+        const found = await page
+          .waitForFunction((names) => names.find((move) => window.bossShows[move]()) ?? null, left, { timeout: WATCH_SLICE_MS, polling: 50 })
+          .then((handle) => handle.jsonValue(), () => null);
+        if (found) {
+          seen.add(found);
+          await page.screenshot({ path: `${out}/${name}-${found}.png` });
+        } else await clearGate(page, minusZ);
+      }
+      await page.keyboard.up("Space");
+      const ended = await page.evaluate(() => (window.seen.me?.dead === true ? "the Warrior fell" : window.seen.boss === null ? "the boss went" : "watched"));
+      console.log(`round ${round}: ${ended}, ${Math.max(0, Math.round((until - Date.now()) / 1000))} s left, moves seen so far: ${[...seen].join(", ") || "none"}`);
     }
-    await page.keyboard.up("Space");
     // On a slow runner the Warrior can fall before every move has come round: one move on screen is the floor.
     await expect(page, `at least one of the ${name}'s moves drew its marks (saw: ${[...seen].join(", ") || "none"})`, seen.size > 0);
     // A boss whose far moves never come with the Warrior up close: holding off has to bring one.

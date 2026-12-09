@@ -24,6 +24,7 @@ const MAX_TELEPORT_TRIES = 4;
 const MAX_WALK_TRIES = 3;
 const ARRIVE_MS = 12_000;
 const LEAVE_TRY_MS = 10_000;
+const LEAVE_TRIES = 4;
 const DEAD_ZONE_PX = 2;
 const SETTLE_FRAMES = 18;
 const MAX_PANS = 12;
@@ -116,17 +117,21 @@ const walkOnto = async (page, dotId, arrived) => {
 };
 
 const toGarden = async (page) => {
-  await page.getByTestId("world-me").or(page.getByTestId("plains-me")).first().waitFor({ state: "attached" });
-  for (let attempt = 1; (await page.getByTestId("plains-me").count()) > 0; attempt++) {
-    if ((await page.getByTestId("plains-leave-garden").count()) === 0) await page.getByTestId("plains-leave").click();
-    await page.getByTestId("plains-leave-garden").click();
-    const last = attempt === MAX_TELEPORT_TRIES;
-    try {
-      await page.getByTestId("world-me").waitFor({ state: "attached", timeout: last ? TIMEOUT_MS : LEAVE_TRY_MS });
-    } catch (error) {
-      if (last) throw error;
-    }
+  const home = page.getByTestId("world-me");
+  const back = page.getByTestId("plains-defeated").getByText("Back to the Garden", { exact: true });
+  const leaveGarden = page.getByTestId("plains-leave-garden");
+  const leave = page.getByTestId("plains-leave");
+  await home.or(page.getByTestId("plains-me")).first().waitFor({ state: "attached" });
+  // A monster can still beat the Warrior while it leaves (CI's slower runs spend longer by the boss). Its defeated
+  // card then covers Leave, and a Leave dialog already open sits over the card. So each try clicks whichever shows,
+  // the topmost first, with a short timeout so a covered button costs one try, then waits a moment for the Garden.
+  for (let attempt = 1; attempt <= LEAVE_TRIES && (await home.count()) === 0; attempt++) {
+    await back.or(leaveGarden).or(leave).first().waitFor();
+    const button = (await leaveGarden.isVisible()) ? leaveGarden : (await back.isVisible()) ? back : leave;
+    await button.click({ timeout: LEAVE_TRY_MS }).catch(() => {});
+    await home.waitFor({ state: "attached", timeout: LEAVE_TRY_MS }).catch(() => {});
   }
+  await home.waitFor({ state: "attached" });
 };
 
 const arriveIn = async (page, title) => {
