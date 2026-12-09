@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { dealtMultiplier, expToNext, HUNTING_MAPS, levelToEnter, MONSTERS, PLAINS, SWING_MS, type MonsterKind, type PlainsMap } from "./plains";
+import { dealtMultiplier, expToNext, HUNTING_MAPS, levelToEnter, MAX_LEVEL, MONSTERS, PLAINS, PLAINS_MAPS, SWING_MS, type MonsterKind, type PlainsMap } from "./plains";
 import { GEAR, isGearId, swordDamage, type GearId, type GearSpec } from "./plainsGear";
 
 /**
@@ -98,6 +98,14 @@ describe("the levelling pace, hunting on the right map", () => {
     }
     expect(total(30, 35) / 60).toBeGreaterThan(2);
     expect(total(30, 35) / 60).toBeLessThan(3.5);
+  });
+
+  test("The Desert 1, as far as the cap lets anyone hunt there: Lv. 47 to 49 each take 3% to 10% longer than the level before", () => {
+    for (let level = 48; level < MAX_LEVEL; level++) {
+      const step = minutesAt(level, "desert1") / minutesAt(level - 1, "desert1");
+      expect(step, `Lv. ${level}`).toBeGreaterThanOrEqual(1.03);
+      expect(step, `Lv. ${level}`).toBeLessThanOrEqual(1.1);
+    }
   });
 
   test("below Lv. 11 each level takes 10% to 30% longer than the last, a new map included", () => {

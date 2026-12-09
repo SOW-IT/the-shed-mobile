@@ -2,7 +2,7 @@ import { MOUNTAINS, type PlainsMap } from "../../../shared/plains";
 
 export type MapPlace = "garden" | PlainsMap;
 type At = { x: number; y: number };
-type Region = { title: string; from: number; to: number; top?: number; titleX?: number; ground: "forest" | "beach" | "highlands" | "ruins" | "mountains" | null };
+type Region = { title: string; from: number; to: number; top?: number; titleX?: number; ground: "forest" | "beach" | "highlands" | "ruins" | "mountains" | "desert" | null };
 type LockedSpot = At & { id: "mountains"; title: string; note: string; closed: string; from: MapPlace };
 
 const TOP_ROW = 62;
@@ -26,7 +26,10 @@ export const SPOTS: Record<MapPlace, At> = {
   ruins1: { x: 602, y: BRANCH_ROW },
   ruins2: { x: 732, y: BRANCH_ROW },
   ruins3: { x: 862, y: BRANCH_ROW },
-  outpost: { x: 787, y: TOP_ROW },
+  desert1: { x: 1012, y: TOP_ROW },
+  desert2: { x: 1092, y: MIDDLE_ROW },
+  desert3: { x: 1172, y: TOP_ROW },
+  outpost: { x: 800, y: 100 },
 };
 export const ROADS: readonly (readonly [MapPlace, MapPlace])[] = [
   ["garden", "plains1"],
@@ -43,6 +46,9 @@ export const ROADS: readonly (readonly [MapPlace, MapPlace])[] = [
   ["highlands2", "ruins1"],
   ["ruins1", "ruins2"],
   ["ruins2", "ruins3"],
+  ["highlands3", "desert1"],
+  ["desert1", "desert2"],
+  ["desert2", "desert3"],
   ["ruins2", "outpost"],
 ];
 export const LOCKED_SPOTS: readonly LockedSpot[] = [{ id: "mountains", title: MOUNTAINS.title, note: MOUNTAINS.note, closed: MOUNTAINS.closed, x: 902, y: MIDDLE_ROW, from: "ruins3" }];
@@ -52,6 +58,7 @@ export const REGIONS: readonly Region[] = [
   { title: "The Highlands", from: 497, to: 740, ground: "highlands" },
   { title: "The Beach", from: 200, to: 520, top: 188, titleX: 232, ground: "beach" },
   { title: "The Mountains", from: 740, to: 960, ground: "mountains" },
+  { title: "The Desert", from: 960, to: 1230, ground: "desert" },
   { title: "The Ruins", from: 540, to: 910, top: 160, titleX: 797, ground: "ruins" },
 ];
 export const WIDTH = Math.max(...REGIONS.filter((region) => region.top === undefined).map((region) => region.to));

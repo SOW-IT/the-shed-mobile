@@ -867,9 +867,11 @@ export const plains = {
   textShadow: "rgba(31, 58, 51, 0.8)",
   damageShadow: "rgba(31, 58, 51, 0.6)",
   hurt: "#FFB4A8",
+  /** A scorpion's poison ticking: smaller green numbers. */
+  poison: "#9BE36A",
   grip: "#5E3A26",
-  /** Leather, bronze, iron, steel, mithril (Lv. 15), gilded (Lv. 20), runed (Lv. 30). */
-  tierMetal: ["#8A5A3A", "#B87333", "#8C969E", "#D6DEE4", "#8FD3E8", "#E8B83A", "#8A5FD1", "#4A4360", "#C0453A"],
+  /** Leather, bronze, iron, steel, mithril (Lv. 15), gilded (Lv. 20), runed (Lv. 30), obsidian (Lv. 40), dragonscale (Lv. 50), sunforged (Lv. 60). */
+  tierMetal: ["#8A5A3A", "#B87333", "#8C969E", "#D6DEE4", "#8FD3E8", "#E8B83A", "#8A5FD1", "#4A4360", "#C0453A", "#F2B632"],
   tunic: "#B89B72",
   blades: [
     { blade: "#D9E6EE", guard: "#8A5A3A" },
@@ -925,6 +927,7 @@ export const plains = {
   ruinsGround: "#DDD8CE",
   ruinsSpot: "#9A9387",
   mountainsSpot: "#7E93A3",
+  desertSpot: "#D39A45",
   tooLow: "#E0514F",
   tuft: "#5E9E4E",
   tuftLight: "#7DBA62",
@@ -1091,6 +1094,11 @@ export const mapArt = {
   ruinsShade: "#CCC6B9",
   mountains: "#D3DDE0",
   mountainsShade: "#C2CED3",
+  desert: "#F0D59A",
+  desertShade: "#E5C27E",
+  dune: "#E8C47E",
+  duneShade: "#D6AB62",
+  cactus: "#6FA35A",
   peak: "#A9B7C0",
   peakShade: "#8E9DA8",
   snow: "#FAFCFD",
