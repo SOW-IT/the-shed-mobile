@@ -8,7 +8,7 @@ import { Sideways, useSideways } from "@/components/games/Sideways";
 import { GoldCoin } from "@/components/games/GoldCoin";
 import { coinCount } from "@shared/coins";
 import { allMaxed, learnedOf, pointsLeft } from "@shared/plainsSkills";
-import { atSignpost, expToNext, facesCamera, galeLength, gaitLift, gaitTilt, HAWK_HIGH, hawkHeight, isBossKind, isPlainsMap, KNOCK_MS, MAP_ART, MAX_LEVEL, maxHp, MONSTERS, PLAINS, PORTAL_STAND_MS, portalAt, questMark, questProgressText, QUESTS, recommendedLabel, RUINS, settledProgress, shutGateAt, SPAWN_MS, STOMP_RADIUS, STOMP_WINDUP_MS, swingMs, tooLowFor, treesOf, type PlainsMap, type QuestId, type QuestMark, type QuestState, type Signpost } from "@shared/plains";
+import { atSignpost, expToNext, facesCamera, galeLength, gaitLift, gaitTilt, HAWK_HIGH, hawkHeight, isBossKind, isPlainsMap, KNOCK_MS, MAP_ART, MAX_LEVEL, maxHp, MONSTERS, PLAINS, PORTAL_STAND_MS, portalAt, questMark, questProgressText, QUESTS, recommendedLabel, RUINS, settledProgress, shutGateAt, SPAWN_MS, STOMP_RADIUS, stompOf, stompWindupOf, moveLasts, moveSpecOf, swingMs, tooLowFor, treesOf, type PlainsMap, type QuestId, type QuestMark, type QuestState, type Signpost } from "@shared/plains";
 import { castCooldownOf, castLevelOf, castName, chargeGrowth, isChargeSkill, isJobSkillId, jobOf, jobRadius, jobSkillsWaiting, jobSkillLevel, jobSlotsOf, classLearnedOf, type CastSkill } from "@shared/plainsJobs";
 import { slotsFor } from "@shared/plainsHud";
 import type { SeenFighter, SeenMonster } from "@shared/plainsRoom";
@@ -60,7 +60,7 @@ import { useQuery } from "convex/react";
 import { api } from "../../../convex/_generated/api";
 
 import { FIELD_ART, MONSTER_ART as ART, SPOIL_ART, SPOIL_ASPECT } from "./plainsArt";
-import { MoveMark, MoveShot, moveProgress } from "./MoveFx";
+import { moveAim, MoveMark, MoveShot, poseClock } from "./MoveFx";
 import { BobbingSignpostMark } from "./SignpostMark";
 import { LEVEL_UP_MS, LevelUpBurst } from "./LevelUpBurst";
 import { CooldownPie, SkillTrail, TRAIL_MS } from "./SkillFx";
@@ -1608,7 +1608,7 @@ const NO_ROSTER: Roster = { monsters: [], others: [], me: "", under: false, rain
 
 const sameRoster = (a: Roster, b: Roster) => a.me === b.me && a.under === b.under && a.rain === b.rain && a.timer === b.timer && sameList(a.monsters, b.monsters) && sameList(a.others, b.others);
 
-const monsterInView = (cam: PlainsCamera, m: SeenMonster) => inView(cam, m, isBossKind(m.kind) ? STOMP_RADIUS + 1 : MONSTER_REACH, isBossKind(m.kind) ? 3.4 : MONSTERS[m.kind].move?.kind === "dive" ? MONSTER_TALL + HAWK_HIGH : MONSTER_TALL);
+const monsterInView = (cam: PlainsCamera, m: SeenMonster) => inView(cam, m, isBossKind(m.kind) ? (stompOf(m.kind)?.radius ?? STOMP_RADIUS) + 1 : MONSTER_REACH, isBossKind(m.kind) ? 3.4 : MONSTERS[m.kind].move?.kind === "dive" ? MONSTER_TALL + HAWK_HIGH : MONSTER_TALL);
 
 /** Where a held Arrow Rain or Sanctuary is aimed: the circle drawn on the ground while you hold it. Gale Arrow is ground-aimed too, but draws its own line (`LiveGaleAim`). */
 const rainAimOf = (view: FieldView) => (view.me.charged !== undefined && aimsCircle(view.me.charged) ? (view.skills.aim?.spot ?? null) : null);
@@ -1907,10 +1907,10 @@ const monsterPlace = (cam: PlainsCamera, view: FieldView | null, id: number) => 
   const born = Math.max(0, Math.min(1, (tick - monster.bornAt) / SPAWN_MS));
   const stillWhenIdle = spec.gait === "hop" || spec.gait === "leap" || spec.gait === "bound" || spec.gait === "trot" || spec.gait === "wiggle";
   const aloft = spec.move?.kind === "dive" && hawkHeight(monster, tick) > 0;
-  const stomp = monster.stompAt !== undefined && monster.stompAt !== null ? Math.max(0, Math.min(1, (view.now - monster.stompAt) / STOMP_WINDUP_MS)) : null;
-  const progress = monster.move && spec.move ? moveProgress(monster.move, spec.move.windupMs, spec.move.flightMs, view.now) : null;
-  const windup = progress ? progress.wound : null;
-  const flown = progress && spec.move ? (spec.move.kind === "throw" && progress.flown * spec.move.flightMs >= THROW_FOLLOW_MS ? 1 : progress.flown) : null;
+  const stomp = monster.stompAt !== undefined && monster.stompAt !== null ? Math.max(0, Math.min(1, (view.now - monster.stompAt) / stompWindupOf(monster.kind, monster.stompAgain))) : null;
+  const clock = monster.move ? poseClock(monster.kind, monster.move, view.now) : null;
+  const windup = clock ? clock.windup : null;
+  const flown = clock ? (clock.kind === "throw" && clock.flown * clock.flightMs >= THROW_FOLLOW_MS ? 1 : clock.flown) : null;
   const posing = stomp !== null || (windup !== null && (windup < 1 || (flown !== null && flown < 1)));
   const lift = aloft || posing || (stillWhenIdle && !monster.moving) ? 0 : gaitLift(monster.kind, monster.id, stepped(view.shownAt, ART_STEP_MS));
   const tilt = !posing && monster.moving ? gaitTilt(monster.kind, monster.id, stepped(view.shownAt, ART_STEP_MS)) : 0;
@@ -1927,12 +1927,13 @@ const monsterLook = (k: number, view: FieldView | null, id: number) => {
   if (!view || !monster) return null;
   const spec = MONSTERS[monster.kind];
   const tick = stepped(view.now, ART_STEP_MS);
-  const stomp = monster.stompAt !== undefined && monster.stompAt !== null ? Math.max(0, Math.min(1, (tick - monster.stompAt) / STOMP_WINDUP_MS)) : null;
-  const progress = monster.move && spec.move ? moveProgress(monster.move, spec.move.windupMs, spec.move.flightMs, tick) : null;
-  const throwing = monster.move?.kind === "throw" && spec.move !== undefined && progress !== null && (progress.wound < 1 || progress.flown * spec.move.flightMs < THROW_FOLLOW_MS);
-  const right = !facesCamera(monster.kind) && (throwing && monster.move ? monster.move.to.x > monster.move.from.x : Math.sin(monster.heading) > 0);
+  const stomp = monster.stompAt !== undefined && monster.stompAt !== null ? Math.max(0, Math.min(1, (tick - monster.stompAt) / stompWindupOf(monster.kind, monster.stompAgain))) : null;
+  const clock = monster.move ? poseClock(monster.kind, monster.move, tick) : null;
+  const throwing = clock !== null && clock.kind === "throw" && (clock.windup < 1 || clock.flown * clock.flightMs < THROW_FOLLOW_MS);
+  const right = !facesCamera(monster.kind) && (throwing && monster.move ? moveAim(monster.move).x > monster.move.from.x : Math.sin(monster.heading) > 0);
   const flying = spec.move?.kind === "dive" && hawkHeight(monster, tick) > 0;
-  const charging = monster.move !== null && monster.move !== undefined && monster.move.kind === "charge" && spec.move !== undefined && tick < monster.move.at + spec.move.windupMs + spec.move.flightMs;
+  const moveSpec = monster.move ? moveSpecOf(monster.kind, monster.move.kind) : undefined;
+  const charging = monster.move !== null && monster.move !== undefined && monster.move.kind === "charge" && moveSpec !== undefined && tick < monster.move.at + moveLasts(moveSpec, monster.move);
   const dust = charging && monster.move ? (tick - monster.move.at) % STOMP_DUST_MS : null;
   // A Pinning Shot's pin: how long it has held (from the pin itself, not the latest hit), stepped as the art is, until it lets go.
   const pinnedFor = monster.pinnedUntil !== undefined && tick < monster.pinnedUntil ? { left: monster.pinnedUntil - tick, age: Math.max(0, tick - (monster.pinnedAt ?? monster.hitAt)) } : null;
@@ -1940,7 +1941,7 @@ const monsterLook = (k: number, view: FieldView | null, id: number) => {
   const dazeLeft = monster.dazedUntil !== undefined && tick < monster.dazedUntil ? monster.dazedUntil - tick : null;
   // Over its head: a hawk in the air is its flight's height up, and drawn wider (CodeRabbit on #867).
   const dazeHigh = dazeLeft === null ? 0 : dazeHeight(monster.kind, flying) + (flying ? hawkHeight(monster, tick) : 0);
-  return { k, kind: monster.kind, right, hit: view.now - monster.hitAt < 160, hp: monster.hp, stomp, flying, dust, pinLeft: pinnedFor?.left ?? null, pinAge: pinnedFor?.age ?? null, dazeLeft, dazeAt: dazeLeft === null ? 0 : tick, dazeHigh, locked: view.me.lockedOn === monster.id };
+  return { k, kind: monster.kind, right, hit: view.now - monster.hitAt < 160, hp: monster.hp, stomp, ...(clock ? { moveKind: clock.kind, flightMs: clock.flightMs } : {}), flying, dust, pinLeft: pinnedFor?.left ?? null, pinAge: pinnedFor?.age ?? null, dazeLeft, dazeAt: dazeLeft === null ? 0 : tick, dazeHigh, locked: view.me.lockedOn === monster.id };
 };
 
 const sameLook = <T extends object>(a: T | null, b: T | null) => (a === null || b === null ? a === b : sameEntries(a, b));

@@ -122,6 +122,18 @@ export const MONSTER_ART: Record<MonsterKind, MonsterArt> = {
     aspect: 490 / 512,
     width: 1.9,
   },
+  "giant-monkey": {
+    source: require("../../../assets/images/plains/giant-monkey.png") as ImageSourcePropType,
+    dying: require("../../../assets/images/plains/giant-monkey-dying.png") as ImageSourcePropType,
+    aspect: 1,
+    width: 2.2,
+  },
+  "giant-bull": {
+    source: require("../../../assets/images/plains/giant-bull.png") as ImageSourcePropType,
+    dying: require("../../../assets/images/plains/giant-bull-dying.png") as ImageSourcePropType,
+    aspect: 1,
+    width: 2.2,
+  },
 };
 
 export const SPOIL_ASPECT = 139 / 160;

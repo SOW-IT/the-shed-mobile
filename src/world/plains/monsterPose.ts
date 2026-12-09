@@ -112,6 +112,8 @@ export const movePoseOf = (moveKind: MoveKind | null, windup: number | null, flo
   const f = flown ?? 0;
   switch (moveKind) {
     case "throw":
+    case "barrage":
+    case "star":
       return throwPose(windup, f, flightMs);
     case "lunge":
       return lungePose(windup, f);

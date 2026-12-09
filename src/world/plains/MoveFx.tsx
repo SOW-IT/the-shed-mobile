@@ -1,7 +1,11 @@
 import { Image, StyleSheet, View, type ImageSourcePropType } from "react-native";
-import { markShape, MONSTERS, type Move } from "@shared/plains";
+import { markShape, moveSpecOf, shotAt, starMarks, windupOf, type MonsterKind, type Move, type MoveKind, type MoveSpec } from "@shared/plains";
 import { plains as colours } from "../palette";
+import { THROW_FOLLOW_MS } from "./monsterPose";
+import { MONSTER_ART } from "./plainsArt";
 import { depthOf, laneOnScreen, TILT, type PlainsCamera } from "./plainsCamera";
+
+type Spot = { x: number; z: number };
 
 const COCONUT = require("../../../assets/images/plains/coconut.png") as ImageSourcePropType;
 const COCONUT_SIZE = 0.38;
@@ -16,45 +20,98 @@ const RELEASE_SPECKS = [
   { id: "c", vx: 0.46, vy: 0.08, size: 0.16, leaf: true },
 ] as const;
 
-const coconutSpot = (move: Pick<Move, "from" | "to">, flown: number) => {
+/** How much bigger than a monkey this monster is drawn: its hand, and so where a coconut leaves from, scales with it. */
+const handScale = (kind: MonsterKind) => MONSTER_ART[kind].width / MONSTER_ART.monkey.width;
+
+const coconutSpot = (move: Pick<Move, "from" | "to">, flown: number, scale = 1) => {
   const side = move.to.x > move.from.x ? 1 : -1;
-  const fromX = move.from.x + side * COCONUT_SIDE;
-  const arc = Math.min(COCONUT_ARC, 0.4 + 0.25 * Math.hypot(move.to.x - fromX, move.to.z - move.from.z));
+  const fromX = move.from.x + side * COCONUT_SIDE * scale;
+  const hand = COCONUT_HAND * scale;
+  const arc = Math.min(COCONUT_ARC * scale, 0.4 + 0.25 * Math.hypot(move.to.x - fromX, move.to.z - move.from.z));
   return {
     side,
     fromX,
+    hand,
     x: fromX + (move.to.x - fromX) * flown,
-    y: COCONUT_HAND * (1 - flown) + arc * Math.sin(Math.PI * flown),
+    y: hand * (1 - flown) + arc * Math.sin(Math.PI * flown),
     z: move.from.z + (move.to.z - move.from.z) * flown,
   };
 };
 
 /** How far through its wind-up (0 to 1) and its flight (0 to 1) a move is at `now`, on the phone's shown clock. */
-export const moveProgress = (move: Move, windupMs: number, flightMs: number, now: number) => ({
+const moveProgress = (move: Move, windupMs: number, flightMs: number, now: number) => ({
   wound: Math.max(0, Math.min(1, (now - move.at) / windupMs)),
   flown: Math.max(0, Math.min(1, (now - move.at - windupMs) / flightMs)),
 });
 
+/** One coconut of a barrage in the air or about to land: thrown at `shot.at`, landing `flightMs` later. */
+const shotsInFlight = (spec: MoveSpec, move: Move, now: number) => (move.shots ?? []).filter((shot) => now < shot.at + spec.flightMs);
+
+/**
+ * What a move's pose plays at `now`: the kind of pose (a star or a barrage throws), how far through its wind-up and its
+ * flight. A barrage winds up once, then throws each coconut in turn: a quick follow-through and a quick cock between.
+ */
+export const poseClock = (monsterKind: MonsterKind, move: Move, now: number): { kind: MoveKind; windup: number; flown: number; flightMs: number } | null => {
+  const spec = moveSpecOf(monsterKind, move.kind);
+  if (!spec) return null;
+  if (spec.kind === "barrage" && spec.shots) {
+    const since = now - move.at - spec.windupMs;
+    if (since < 0) return { kind: "throw", windup: Math.max(0, (now - move.at) / spec.windupMs), flown: 0, flightMs: spec.flightMs };
+    const n = Math.min(spec.shots.count - 1, Math.floor(since / spec.shots.everyMs));
+    const after = now - shotAt(spec, move, n);
+    const last = n === spec.shots.count - 1;
+    if (last || after < THROW_FOLLOW_MS) return { kind: "throw", windup: 1, flown: Math.min(1, after / spec.flightMs), flightMs: spec.flightMs };
+    return { kind: "throw", windup: Math.min(0.99, (after - THROW_FOLLOW_MS) / (spec.shots.everyMs - THROW_FOLLOW_MS)), flown: 0, flightMs: spec.flightMs };
+  }
+  const { wound, flown } = moveProgress(move, windupOf(spec, move), spec.flightMs, now);
+  return { kind: spec.kind === "star" ? "throw" : spec.kind, windup: wound, flown, flightMs: spec.flightMs };
+};
+
+/** Where a monster mid-move looks: where its latest coconut goes, or where the move lands. */
+export const moveAim = (move: Move): Spot => move.shots?.at(-1)?.to ?? move.to;
+
+const Ring = ({ cam, at: spot, radius, fill }: { cam: PlainsCamera; at: Spot; radius: number; fill: number }) => {
+  const at = cam.project([spot.x, 0, spot.z]);
+  const width = radius * 2 * cam.k;
+  const height = width * TILT;
+  return (
+    <View pointerEvents="none" style={[styles.ring, { left: at.x - width / 2, top: at.y - height / 2, width, height, borderRadius: width / 2 }]} testID="plains-move-mark">
+      <View style={{ width: width * fill, height: height * fill, borderRadius: width / 2, backgroundColor: colours.stompFill }} />
+    </View>
+  );
+};
+
 /**
  * The red mark a monster's special move puts on the ground from the start of its wind-up until it lands (Daniel,
- * 6 Dec, Q84: "wind-up + ground mark"): a lane for a lunge, a ring for a throw. It fills as the wind-up runs.
+ * 6 Dec, Q84: "wind-up + ground mark"): a lane for a lunge, a ring for a throw. It fills as the wind-up runs. A star
+ * has a ring for each of its coconuts, and a barrage one for each coconut from when it is thrown until it lands.
  */
-export const MoveMark = ({ cam, kind, move, now }: { cam: PlainsCamera; kind: keyof typeof MONSTERS; move: Move; now: number }) => {
-  const spec = MONSTERS[kind].move;
+export const MoveMark = ({ cam, kind, move, now }: { cam: PlainsCamera; kind: MonsterKind; move: Move; now: number }) => {
+  const spec = moveSpecOf(kind, move.kind);
   if (!spec) return null;
-  const { wound, flown } = moveProgress(move, spec.windupMs, spec.flightMs, now);
-  if (flown >= 1) return null;
-  const fill = Math.max(0.12, wound);
-  if (markShape(move.kind) === "ring") {
-    const at = cam.project([move.to.x, 0, move.to.z]);
-    const width = spec.radius * 2 * cam.k;
-    const height = width * TILT;
-    return (
-      <View pointerEvents="none" style={[styles.ring, { left: at.x - width / 2, top: at.y - height / 2, width, height, borderRadius: width / 2 }]} testID="plains-move-mark">
-        <View style={{ width: width * fill, height: height * fill, borderRadius: width / 2, backgroundColor: colours.stompFill }} />
-      </View>
+  if (spec.kind === "barrage") {
+    const flying = shotsInFlight(spec, move, now);
+    return flying.length === 0 ? null : (
+      <>
+        {flying.map((shot) => (
+          <Ring key={shot.at} cam={cam} at={shot.to} radius={spec.radius} fill={Math.max(0.12, Math.min(1, (now - shot.at) / spec.flightMs))} />
+        ))}
+      </>
     );
   }
+  const { wound, flown } = moveProgress(move, windupOf(spec, move), spec.flightMs, now);
+  if (flown >= 1) return null;
+  const fill = Math.max(0.12, wound);
+  if (spec.kind === "star") {
+    return (
+      <>
+        {starMarks(spec, move).map((mark) => (
+          <Ring key={`${mark.x},${mark.z}`} cam={cam} at={mark} radius={spec.radius} fill={fill} />
+        ))}
+      </>
+    );
+  }
+  if (markShape(move.kind) === "ring") return <Ring cam={cam} at={move.to} radius={spec.radius} fill={fill} />;
   const a = cam.project([move.from.x, 0, move.from.z]);
   const b = cam.project([move.to.x, 0, move.to.z]);
   const { long, thick, angle } = laneOnScreen(a, b, spec.radius, cam.k);
@@ -69,15 +126,43 @@ export const MoveMark = ({ cam, kind, move, now }: { cam: PlainsCamera; kind: ke
   );
 };
 
-/** A thrown coconut in the air, from the monkey's hand to the middle of its mark, in an arc. */
-export const MoveShot = ({ cam, kind, move, now }: { cam: PlainsCamera; kind: keyof typeof MONSTERS; move: Move; now: number }) => {
-  const spec = MONSTERS[kind].move;
-  if (!spec || move.kind !== "throw") return null;
-  const { flown } = moveProgress(move, spec.windupMs, spec.flightMs, now);
+/**
+ * Thrown coconuts in the air, from the monkey's hand to the middle of their marks, in an arc: one for a throw, one for
+ * each of a star's rings, and each of a barrage's that is in the air.
+ */
+export const MoveShot = ({ cam, kind, move, now }: { cam: PlainsCamera; kind: MonsterKind; move: Move; now: number }) => {
+  const spec = moveSpecOf(kind, move.kind);
+  if (!spec) return null;
+  const scale = handScale(kind);
+  if (spec.kind === "barrage") {
+    return (
+      <>
+        {shotsInFlight(spec, move, now).map((shot) => (
+          <Coconut key={shot.at} cam={cam} from={move.from} to={shot.to} flown={(now - shot.at) / spec.flightMs} scale={scale} />
+        ))}
+      </>
+    );
+  }
+  if (spec.kind !== "throw" && spec.kind !== "star") return null;
+  const { flown } = moveProgress(move, windupOf(spec, move), spec.flightMs, now);
+  if (spec.kind === "star") {
+    return (
+      <>
+        {starMarks(spec, move).map((mark) => (
+          <Coconut key={`${mark.x},${mark.z}`} cam={cam} from={move.from} to={mark} flown={flown} scale={scale} />
+        ))}
+      </>
+    );
+  }
+  return <Coconut cam={cam} from={move.from} to={move.to} flown={flown} scale={scale} />;
+};
+
+const Coconut = ({ cam, from, to, flown, scale }: { cam: PlainsCamera; from: Spot; to: Spot; flown: number; scale: number }) => {
   if (flown <= 0 || flown >= 1) return null;
-  const spot = coconutSpot(move, flown);
+  const move = { from, to };
+  const spot = coconutSpot(move, flown, scale);
   const at = cam.project([spot.x, spot.y, spot.z]);
-  const prev = coconutSpot(move, Math.max(0, flown - 0.09));
+  const prev = coconutSpot(move, Math.max(0, flown - 0.09), scale);
   const tail = cam.project([prev.x, prev.y, prev.z]);
   const size = COCONUT_SIZE * cam.k;
   const dx = at.x - tail.x;
@@ -85,7 +170,7 @@ export const MoveShot = ({ cam, kind, move, now }: { cam: PlainsCamera; kind: ke
   const streakLen = Math.hypot(dx, dy);
   const streakThick = size * 0.3;
   const burst = flown < RELEASE_SPECK_UNTIL ? flown / RELEASE_SPECK_UNTIL : null;
-  const origin = burst !== null ? cam.project([spot.fromX, COCONUT_HAND, move.from.z]) : null;
+  const origin = burst !== null ? cam.project([spot.fromX, spot.hand, move.from.z]) : null;
   return (
     <View pointerEvents="none" style={[styles.shot, { zIndex: depthOf(spot.z) + 1 }]} testID="plains-move-shot">
       {origin !== null && burst !== null

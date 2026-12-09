@@ -293,8 +293,8 @@ _Avoid_: group, team (in copy)
 **Gear**:
 The weapons and armour someone owns for the fields: a sword, a helmet and
 body armour. Bought from Wilfred Teh for SOW coins, kept in the Bag, never
-lost. A monster kill also drops a piece 1 time in 200 (the Giant Snail instead
-drops a Steel helmet or Steel plate 1 time in 10): one of Wilfred's pieces within 3 levels of the monster's
+lost. A monster kill also drops a piece 1 time in 200 (a boss instead drops
+its own pieces 1 time in 10: see Boss): one of Wilfred's pieces within 3 levels of the monster's
 level (the nearest level when none is that close), with weapons only for the
 killer's class (a beginner's are the Bronze, Iron and Steel swords). It goes
 to whoever landed the killing hit, and to each of their party members on the
@@ -473,12 +473,30 @@ again if whoever it chases is still standing. A dive cut short because its
 target fell has no such window: the hawk comes down where it is and takes off
 again whenever it chases someone still standing, which can be at once.
 
+**Boss**:
+One big monster a map, at most one alive per room, coming 1 to 1.5 minutes
+after the room opens and again 1 to 1.5 minutes after each kill, with a room
+banner: the Giant Snail (The Plains 3), the Giant Monkey (The Forest 3) and the
+Giant Bull (The Highlands 3). Only fighters who damaged it and are alive on the
+map when it falls get its EXP and kill credit, split by damage. Each kill drops
+a piece 1 time in 10. Upgrades hurt a boss but never pin, stun or drag it, and
+Smoke Bomb doesn't fool it; War Cry turns it.
+
 **Giant Snail**:
-A Lv. 10 mini boss exclusive to The Plains 3 (840 HP, slow telegraphed stomp,
-at most one alive per room, spawning 3 to 5 minutes after the room opens or
-after dying with a room banner). Every living fighter who damages it gets kill
-credit for the Class quest, and it has a 1 in 50 chance to drop a Steel helmet
-or Steel plate.
+The Lv. 10 boss of The Plains 3 (1,050 HP, slow telegraphed stomp), whose kill
+counts for the Class quest. It drops a Steel helmet or Steel plate.
+
+**Giant Monkey**:
+The Lv. 19 boss of The Forest 3 (4,500 HP). A barrage (five coconuts in a row,
+each at where you stand as it throws), a star (16 coconuts on 8 rays all round
+it at once) and a 6-unit charge. No hit stuns or pushes it. It drops a Gilded
+helmet, a Gilded plate or the killer's Lv. 20 class weapon.
+
+**Giant Bull**:
+The Lv. 28 boss of The Highlands 3 (8,100 HP). Two stomps in a row up close and
+three charges in a row from further off, each aimed again. No hit stuns or
+pushes it. It drops a Runed helmet, a Runed plate or the killer's Lv. 30 class
+weapon.
 
 **Class skill**:
 One of a job's three skills, each with ranks 1 to 10 bought with class points
