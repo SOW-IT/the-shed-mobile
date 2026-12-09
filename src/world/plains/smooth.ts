@@ -1,4 +1,4 @@
-import { HIT_KNOCKBACK, HIT_STOP_MS, KNOCK_MS, knockFor, MONSTERS, slideStep, STEP_MS, type MonsterKind, type PlainsMap, type Push } from "../../../shared/plains";
+import { HIT_KNOCKBACK, HIT_STOP_MS, KNOCK_MS, knockFor, MONSTERS, moveLasts, moveSpecOf, slideStep, STEP_MS, type MonsterKind, type Move, type PlainsMap, type Push } from "../../../shared/plains";
 import type { SeenFighter, SeenMonster } from "../../../shared/plainsRoom";
 
 export const BEHIND_MS = 100;
@@ -32,9 +32,9 @@ export const barHp = (drawn: number, known: KnownHp | undefined, shownAt: number
 type Placed = { id: string | number; x: number; z: number; kind?: string; move?: unknown; aloftSince?: number | null };
 
 const moveOverBy = (item: Placed, move: unknown, at: number) => {
-  const startedAt = (move as { at?: number } | undefined)?.at;
-  const spec = item.kind !== undefined && item.kind in MONSTERS ? MONSTERS[item.kind as MonsterKind].move : undefined;
-  return spec !== undefined && startedAt !== undefined && at >= startedAt + spec.windupMs + spec.flightMs;
+  const made = move as Partial<Move> | undefined;
+  const spec = item.kind !== undefined && item.kind in MONSTERS && made?.kind !== undefined ? moveSpecOf(item.kind as MonsterKind, made.kind) : undefined;
+  return spec !== undefined && made?.at !== undefined && at >= made.at + moveLasts(spec, made);
 };
 
 export const keepSnapshot = (buffer: readonly Snapshot[], snapshot: Snapshot): Snapshot[] =>
@@ -169,7 +169,8 @@ export const stepStrike = (strike: Strike, seen: { x: number; z: number; pinnedU
 };
 
 /** Where a struck monster shows: knocked back by your strike, except mid-move, when the room doesn't push it either (CodeRabbit on #787). */
-export const holdsGround = (monster: SeenMonster) => Boolean(monster.move) || (monster.stompAt ?? null) !== null || (monster.aloftSince ?? null) !== null;
+/** Whether a hit leaves it where it is: mid-move, stomping, in the air, or a steady boss that no hit pushes. */
+export const holdsGround = (monster: SeenMonster) => Boolean(monster.move) || (monster.stompAt ?? null) !== null || (monster.aloftSince ?? null) !== null || MONSTERS[monster.kind].steady === true;
 
 export const placedFor = (monster: SeenMonster, strike: Strike | undefined, now: number): SeenMonster => (strike && !holdsGround(monster) ? struck(monster, strike, now) : monster);
 

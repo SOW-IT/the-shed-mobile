@@ -51,6 +51,8 @@ const CLASS_WEAPONS: Record<Job, GearId> = {
   mage: "apprentice-staff",
 };
 export const classWeaponOf = (job: Job): GearId => CLASS_WEAPONS[job];
+/** A class's weapon of a level (the Lv. 20 and Lv. 30 ones a boss drops), if it has one. */
+export const classWeaponAt = (level: number, job: Job): GearId | undefined => GEAR_IDS.find((id) => (GEAR[id] as GearSpec).job === job && GEAR[id].level === level);
 
 export const gearOfSlot = (slot: GearSlot) => GEAR_IDS.filter((id) => GEAR[id].slot === slot);
 

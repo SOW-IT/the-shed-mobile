@@ -8,6 +8,22 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.55] - 2026-12-09
+
+### Added
+- **The Plains: upgrades play what they do.** In the Skills window, tapping any upgrade, locked, ready to choose or taken, shows a small looping preview beside its words, the same kind as the Class tab's Moves card: a stand-in hitting practice snails, drawn with the field's own effects. A Fireball flies and bursts on two snails, a Warp's wormhole drags a snail in, a Pinning Shot pins one, a Stunning Charge stuns one, a Smoke Bomb turns one away, and so on for all 24.
+- **The Class tab shows each class's six upgrades.** Under the basic attack and the three skills, the Moves card lists the six upgrades they open at rank 10, each with its preview, tagline and rank-1 numbers, and plays them in turn with the rest.
+
+## [2.17.54] - 2026-12-09
+
+### Added
+- The Plains: two new bosses. The Giant Monkey (Lv. 19) comes to The Forest 3: it throws five coconuts in a row at you, throws 16 at once in a star all round it, and charges. The Giant Bull (Lv. 28) comes to The Highlands 3: it stomps twice in a row and charges three times in a row. No hit stuns or pushes them. Each drops its map's top armour or your class's next weapon 1 time in 10.
+
+### Changed
+- The Plains: the Giant Snail is a bit harder (1,050 HP, was 840; it hits a little harder) and pays 190 EXP (was 150).
+- The Plains: every boss comes 1 to 1.5 minutes after a map opens and again 1 to 1.5 minutes after each kill (was 1 to 2 minutes, then 3 to 5).
+- The Plains: only players still alive when a boss falls get its EXP.
+
 ## [2.17.53] - 2026-12-09
 
 ### Fixed

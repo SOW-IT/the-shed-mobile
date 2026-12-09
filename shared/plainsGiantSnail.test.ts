@@ -27,6 +27,7 @@ import {
   type Claim,
   type FieldEvent,
   type MonsterKind,
+  SAID_BOSSES,
 } from "./plains";
 import { BARE } from "./plainsGear";
 import { filterStateFor, PlainsRoom, type ServerMessage } from "./plainsRoom";
@@ -36,18 +37,23 @@ const ofKind = <K extends FieldEvent["kind"]>(events: readonly FieldEvent[], kin
   events.filter((e): e is Extract<FieldEvent, { kind: K }> => e.kind === kind);
 
 describe("Giant Snail in The Plains 3", () => {
-  test("stats match Lv. 10 mini boss at 12x red snail HP and only plains3 has a boss", () => {
+  test("stats match a Lv. 10 mini boss, a bit harder since 9 Dec (Daniel: \"giant snail was a bit too easy\"), and The Plains 3's boss", () => {
     expect(MONSTERS[GIANT_SNAIL_KIND].level).toBe(10);
-    expect(MONSTERS[GIANT_SNAIL_KIND].hp).toBe(MONSTERS["red-snail"].hp * 12);
+    expect(MONSTERS[GIANT_SNAIL_KIND].hp).toBe(1050);
+    expect(MONSTERS[GIANT_SNAIL_KIND].touch).toEqual({ min: 27, max: 32 });
+    expect(MONSTERS[GIANT_SNAIL_KIND].stomp?.damage).toEqual({ min: 40, max: 48 });
+    // The same EXP per HP as before the raise (150 for 840).
+    expect(MONSTERS[GIANT_SNAIL_KIND].exp).toBe(Math.round((150 * 1050) / 840 / 10) * 10);
+    expect(MONSTERS[GIANT_SNAIL_KIND].steady).toBeUndefined();
     expect(PLAINS.plains3.boss?.kind).toBe(GIANT_SNAIL_KIND);
     expect(PLAINS.plains1.boss).toBeUndefined();
     expect(PLAINS.plains2.boss).toBeUndefined();
     expect(PLAINS.forest1.boss).toBeUndefined();
   });
 
-  test("first spawn happens between 1 and 2 minutes after room opens (Daniel, 5 Dec), away from portals, at most one alive, with banner", () => {
+  test("first spawn happens between 1 and 1.5 minutes after room opens (Daniel, 9 Dec), away from portals, at most one alive, with banner", () => {
     const start = 100_000;
-    expect([BOSS_FIRST_MIN_MS, BOSS_FIRST_MAX_MS]).toEqual([60_000, 120_000]);
+    expect([BOSS_FIRST_MIN_MS, BOSS_FIRST_MAX_MS]).toEqual([60_000, 90_000]);
     const waits = [1, 7, 42, 99, 123, 2024, 31337].map((seed) => (newField("plains3", start, seed).bossAt ?? 0) - start);
     for (const wait of waits) {
       expect(wait).toBeGreaterThanOrEqual(BOSS_FIRST_MIN_MS);
@@ -77,8 +83,8 @@ describe("Giant Snail in The Plains 3", () => {
     expect(field.monsters.filter((m) => m.kind === GIANT_SNAIL_KIND)).toHaveLength(1);
   });
 
-  test("respawns 3 to 5 minutes after dying, not the first spawn's 1 to 2", () => {
-    expect([BOSS_RESPAWN_MIN_MS, BOSS_RESPAWN_MAX_MS]).toEqual([180_000, 300_000]);
+  test("respawns 1 to 1.5 minutes after dying, as the first spawn does (Daniel, 9 Dec: \"make it 1min to 1.5min for all 3\")", () => {
+    expect([BOSS_RESPAWN_MIN_MS, BOSS_RESPAWN_MAX_MS]).toEqual([60_000, 90_000]);
     const start = 10_000;
     const field = newField("plains3", start, 13);
     const hero = newFighter("a", { level: 10, exp: 0 }, { x: 0, z: 0 }, start, { sword: "steel-sword", helmet: null, body: null });
@@ -512,8 +518,9 @@ describe("Giant Snail in The Plains 3", () => {
     const boss = field.monsters.find((m) => m.kind === GIANT_SNAIL_KIND);
     if (!boss) throw new Error("expected boss to spawn");
     field.monsters = [boss];
-    expect(field.fighters.old.unseen).toEqual([GIANT_SNAIL_KIND]);
-    expect(field.fighters.fresh.unseen).toEqual([]);
+    // Neither phone said it knows the newer bosses in its hello, so neither sees them; only the old one misses the snail.
+    expect(field.fighters.old.unseen).toEqual([GIANT_SNAIL_KIND, ...SAID_BOSSES]);
+    expect(field.fighters.fresh.unseen).toEqual([...SAID_BOSSES]);
     Object.assign(boss, { bornAt: clock - 5000, x: 0, z: 1, hp: 840, chasing: "fresh", nextStompAt: clock + STEP_MS, restUntil: Infinity });
     Object.assign(field.fighters.fresh, { x: 0, z: 0, heading: 0, hp: 140 });
     Object.assign(field.fighters.old, { x: 0, z: 1.3, heading: Math.PI, hp: 140 });
@@ -528,7 +535,7 @@ describe("Giant Snail in The Plains 3", () => {
     expect(boss.chasing).not.toBe("old");
   });
 
-  test("a death and a later boss award in one room tick save in the sim's order: the penalty first, then the award", async () => {
+  test("someone who dies in the tick the boss falls gets no boss credit, and their saves match the sim (Daniel, 9 Dec)", async () => {
     let clock = 1_000_000;
     const timers = new Map<number, () => void>();
     let nextTimer = 1;
@@ -575,7 +582,8 @@ describe("Giant Snail in The Plains 3", () => {
     const sim = field.fighters.a;
     expect(sim.dead).toBe(true);
     const claims = saves.filter((s) => s.userId === "a").map((s) => s.claim);
-    expect(claims.map((c) => [c.died, c.killsBy?.[GIANT_SNAIL_KIND] ?? 0])).toEqual([[true, 0], [false, 1]]);
+    // Dead when the boss fell, so no boss credit (Daniel, 9 Dec: "only alive, not dead"): only the death is saved.
+    expect(claims.map((c) => [c.died, c.killsBy?.[GIANT_SNAIL_KIND] ?? 0])).toEqual([[true, 0]]);
     let saved = { level: 10, exp: start, credit: 100, creditAt: 0, batch: 0 };
     for (const claim of claims) {
       const after = acceptClaim("plains3", saved, claim, clock);
@@ -594,7 +602,7 @@ describe("Giant Snail in The Plains 3", () => {
     expect(filterStateFor("2.16.0", state, kinds).events).toEqual(state.events);
   });
 
-  test("boss credits damagers still in the map dead or alive, but not players who already left", async () => {
+  test("boss credits only damagers alive in the map, not the dead or players who already left (Daniel, 9 Dec)", async () => {
     let clock = 1_000_000;
     const timers = new Map<number, () => void>();
     let nextTimer = 1;
@@ -672,9 +680,9 @@ describe("Giant Snail in The Plains 3", () => {
       .flatMap((s) => (s.message.t === "state" ? s.message.events : []))
       .filter((e): e is Extract<FieldEvent, { kind: "kill" }> => e.kind === "kill" && e.monsterKind === GIANT_SNAIL_KIND);
     expect(killEvents).toHaveLength(1);
-    expect(Object.keys(killEvents[0].exp).sort()).toEqual(["alive", "deadInMap"]);
-    expect(killEvents[0].exp.deadInMap).toBeGreaterThan(killEvents[0].exp.alive);
-    expect(killEvents[0].exp.deadInMap + killEvents[0].exp.alive).toBe(MONSTERS[GIANT_SNAIL_KIND].exp);
+    // Only whoever is alive in the map when it falls (Daniel, 9 Dec: "only alive, not dead"), however much the dead did.
+    expect(Object.keys(killEvents[0].exp)).toEqual(["alive"]);
+    expect(killEvents[0].exp.alive).toBe(MONSTERS[GIANT_SNAIL_KIND].exp);
     expect(killEvents[0].exp.leftMap).toBeUndefined();
 
     expect(field.fighters.deadInMap.dead).toBe(true);
@@ -686,9 +694,7 @@ describe("Giant Snail in The Plains 3", () => {
     expect(aliveSave?.claim.killsBy?.[GIANT_SNAIL_KIND]).toBe(1);
     expect(aliveSave?.claim.killedAt?.[GIANT_SNAIL_KIND]).toHaveLength(1);
     expect(aliveSave?.claim.exp).toBe(killEvents[0].exp.alive);
-    expect(deadSave?.claim.killsBy?.[GIANT_SNAIL_KIND]).toBe(1);
-    expect(deadSave?.claim.killedAt?.[GIANT_SNAIL_KIND]).toHaveLength(1);
-    expect(deadSave?.claim.exp).toBe(killEvents[0].exp.deadInMap);
+    expect(deadSave).toBeUndefined();
     expect(leftSave).toBeUndefined();
 
     const regularField = newField("plains3", 10_000, 3);

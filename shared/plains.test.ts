@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import {
   basicTargets,
   GIANT_SNAIL_KIND,
+  isBossKind,
   arrivalSpot,
   atSignpost,
   claimAim,
@@ -76,6 +77,7 @@ import {
   type Field,
   type FieldEvent,
   type Monster,
+  type MonsterKind,
   type SpoilId,
   type PlainsMap,
   LOCK_RANGE,
@@ -215,8 +217,8 @@ describe("levels and EXP", () => {
     expect(monsterExp(0)).toBeGreaterThanOrEqual(1);
   });
 
-  test("every monster's EXP is monsterExp of its level but the Giant Snail's, which pays 150 (Daniel, 6 Dec)", () => {
-    for (const [kind, spec] of Object.entries(MONSTERS)) if (kind !== GIANT_SNAIL_KIND) expect(spec.exp, kind).toBe(monsterExp(spec.level));
+  test("every monster's EXP is monsterExp of its level but the bosses', which pay by their HP (Daniel, 6 and 9 Dec)", () => {
+    for (const [kind, spec] of Object.entries(MONSTERS)) if (!isBossKind(kind as MonsterKind)) expect(spec.exp, kind).toBe(monsterExp(spec.level));
     expect(Object.fromEntries(Object.entries(MONSTERS).map(([kind, spec]) => [kind, spec.exp]))).toEqual({
       "green-snail": 4,
       "blue-snail": 6,
@@ -236,7 +238,9 @@ describe("levels and EXP", () => {
       boar: 71,
       hawk: 86,
       bull: 115,
-      "giant-snail": 150,
+      "giant-snail": 190,
+      "giant-monkey": 580,
+      "giant-bull": 960,
     });
     expect(MONSTERS[GIANT_SNAIL_KIND].exp).toBeGreaterThan(5 * monsterExp(MONSTERS[GIANT_SNAIL_KIND].level));
   });

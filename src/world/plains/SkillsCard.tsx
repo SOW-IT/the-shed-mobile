@@ -30,6 +30,7 @@ import { slotsFor } from "@shared/plainsHud";
 import { settledProgress } from "@shared/plains";
 import { garden, gold, hud, plains as colours } from "../palette";
 import { JobBadge } from "./JobBadge";
+import { LoopingPreview } from "./PreviewBox";
 import { PanelFrame, PanelTitle, usePanelSize } from "./MenuPanel";
 import { basicStats, statChanges, statsOf, upgradeChanges } from "./skillStats";
 import { SKILL_ICONS } from "./skillIcons";
@@ -341,9 +342,19 @@ const Detail = ({ row, job, wide, asking, busy, problem, onAsk, onCancel, onConf
         <Text style={styles.detailName}>{name}</Text>
         <Text style={styles.detailTag} testID="plains-skill-detail-tag">{tag}</Text>
       </View>
-      <Text style={styles.tagline} accessibilityHint={blurb}>
-        {SKILL_TAGLINES[id]}
-      </Text>
+      {upgrade && job && isJobSkillId(id) ? (
+        // An upgrade plays what it does, as the Class tab's Moves card does, whether locked, ready or taken.
+        <View style={styles.previewRow}>
+          <LoopingPreview job={job} move={id} testID={`plains-skill-preview-${id}`} />
+          <Text style={[styles.tagline, styles.previewWords]} accessibilityHint={blurb}>
+            {SKILL_TAGLINES[id]}
+          </Text>
+        </View>
+      ) : (
+        <Text style={styles.tagline} accessibilityHint={blurb}>
+          {SKILL_TAGLINES[id]}
+        </Text>
+      )}
       {upgrade && waiting && isJobSkillId(id) ? (
         upgrade.state === "closed" ? <StatChips stats={statsOf(id, 1)} testID={`plains-skill-next-${id}`} /> : <ChangeChips changes={upgradeChanges(upgrade.from, id, max)} testID={`plains-skill-next-${id}`} />
       ) : (
@@ -453,6 +464,8 @@ const styles = StyleSheet.create({
   detailName: { color: garden.ink, fontSize: 16, fontWeight: "900" },
   detailTag: { color: hud.primary, fontSize: 12, fontWeight: "800", opacity: 0.8 },
   tagline: { color: garden.ink, fontSize: 13 },
+  previewRow: { flexDirection: "row", alignItems: "flex-start", gap: 10 },
+  previewWords: { flex: 1 },
   spendBox: { alignSelf: "stretch" },
   spend: { alignSelf: "stretch", flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, minHeight: 44, paddingHorizontal: 16, borderRadius: 999, backgroundColor: hud.accent },
   spendOff: { alignSelf: "stretch", flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, minHeight: 44, paddingHorizontal: 16, borderRadius: 999, backgroundColor: hud.primarySoft },

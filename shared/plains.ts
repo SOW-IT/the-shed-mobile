@@ -1,5 +1,5 @@
 import { compareVersions, isAppVersion } from "./appLinks";
-import { BARE, defenceOf, GEAR_DROP_CHANCE, gearDropAt, gearDropsAt, gearSeen, hitTaken, isGearId, swordDamage, type Equipped, type GearId } from "./plainsGear";
+import { BARE, classWeaponAt, defenceOf, GEAR_DROP_CHANCE, gearDropAt, gearDropsAt, gearSeen, hitTaken, isGearId, swordDamage, type Equipped, type GearId } from "./plainsGear";
 import {
   basicKnockbackOf,
   basicShareOf,
@@ -159,24 +159,41 @@ const CAST_ASKS = 4;
 const MAX_MONSTERS = 20;
 export const monsterCount = (people: number) => Math.min(MAX_MONSTERS, 6 + 2 * Math.max(1, people));
 
-export type MonsterKind = "green-snail" | "blue-snail" | "red-snail" | "stump" | "mushroom" | "slime" | "giant-snail" | "horned-mushroom" | "blue-slime" | "monkey" | "snake" | "crab" | "pig" | "ribboned-pig" | "lobster" | "deer" | "boar" | "hawk" | "bull";
+export type MonsterKind = "green-snail" | "blue-snail" | "red-snail" | "stump" | "mushroom" | "slime" | "giant-snail" | "horned-mushroom" | "blue-slime" | "monkey" | "snake" | "crab" | "pig" | "ribboned-pig" | "lobster" | "deer" | "boar" | "hawk" | "bull" | "giant-monkey" | "giant-bull";
 export const GIANT_SNAIL_KIND: MonsterKind = "giant-snail";
-export const isBossKind = (kind: MonsterKind) => kind === GIANT_SNAIL_KIND;
-/** The first boss of a room comes 1 to 2 minutes after it opens (Daniel, 5 Dec: "make it spawn 1-2 minutes after instead after room opens"). */
+export const GIANT_MONKEY_KIND: MonsterKind = "giant-monkey";
+export const GIANT_BULL_KIND: MonsterKind = "giant-bull";
+const BOSS_KINDS: ReadonlySet<MonsterKind> = new Set([GIANT_SNAIL_KIND, GIANT_MONKEY_KIND, GIANT_BULL_KIND]);
+export const isBossKind = (kind: MonsterKind) => BOSS_KINDS.has(kind);
+/**
+ * The bosses a phone knows only when it says so in its hello (`bosses`), not by its version: the number this release
+ * gets isn't known until it merges. Every other phone never sees them, and they never hurt it (`unseen`).
+ */
+export const SAID_BOSSES: readonly MonsterKind[] = [GIANT_MONKEY_KIND, GIANT_BULL_KIND];
+/**
+ * Every boss comes 1 to 1.5 minutes after its room opens, and again 1 to 1.5 minutes after each kill (Daniel, 9 Dec:
+ * "make it 1min to 1.5min for all 3"; it was 1 to 2 minutes at first and 3 to 5 after a kill).
+ */
 export const BOSS_FIRST_MIN_MS = 60_000;
-export const BOSS_FIRST_MAX_MS = 2 * 60_000;
-/** After each kill, the next comes 3 to 5 minutes later. */
-export const BOSS_RESPAWN_MIN_MS = 3 * 60_000;
-export const BOSS_RESPAWN_MAX_MS = 5 * 60_000;
+export const BOSS_FIRST_MAX_MS = 90_000;
+export const BOSS_RESPAWN_MIN_MS = 60_000;
+export const BOSS_RESPAWN_MAX_MS = 90_000;
 export const GIANT_SNAIL_BANNER = "Something big stirs in The Plains 3...";
-const GIANT_SNAIL_DROP_CHANCE = 1 / 10;
+export const GIANT_MONKEY_BANNER = "Something big stirs in The Forest 3...";
+export const GIANT_BULL_BANNER = "The ground shakes in The Highlands 3...";
+const BOSS_DROP_CHANCE = 1 / 10;
 export const GIANT_SNAIL_DROPS = ["steel-helmet", "steel-plate"] as const satisfies readonly GearId[];
+const GIANT_MONKEY_DROPS = ["gilded-helmet", "gilded-plate"] as const satisfies readonly GearId[];
+const GIANT_BULL_DROPS = ["runed-helmet", "runed-plate"] as const satisfies readonly GearId[];
 export const STOMP_GAP_MS = { min: 2000, max: 5000 } as const;
 export const STOMP_WINDUP_MS = 1200;
 export const STOMP_RADIUS = 2.4;
-const STOMP_TRIGGER_RANGE = 2.6;
-const STOMP_DAMAGE = { min: 34, max: 42 } as const;
-const STOMP_KNOCKBACK = 1.4;
+/**
+ * A boss's stomp: it holds still for `windupMs` over a red ring of `radius` round itself, then lands on whoever is
+ * still in it. `again`: a second stomp straight after, with its own (shorter) wind-up (the Giant Bull, Daniel 9 Dec:
+ * "giant bull should stomp 2 in a row").
+ */
+type StompSpec = { windupMs: number; radius: number; triggerRange: number; damage: { min: number; max: number }; knockback: number; gapMs: { min: number; max: number }; again?: { windupMs: number } };
 export const classQuestExp = () => Math.round(questBar(10) / 2);
 export type SpoilId = "green-snail-shell" | "blue-snail-shell" | "red-snail-shell" | "tree-branch" | "mushroom-cap" | "slime-gel" | "mushroom-horn" | "blue-slime-gel" | "banana" | "snake-skin" | "crab-claw" | "truffle" | "pink-ribbon" | "lobster-tail" | "antler" | "boar-tusk" | "hawk-feather" | "bull-horn";
 type Gait = "glide" | "hop" | "bounce" | "leap" | "slither" | "scuttle" | "trot" | "wiggle" | "bound";
@@ -187,12 +204,40 @@ type Gait = "glide" | "hop" | "bounce" | "leap" | "slither" | "scuttle" | "trot"
  * the monster `reach` units at you along a lane `radius` wide; a throw lands a projectile in a ring `radius` wide
  * where you stood. Walk or Dash out of the mark to dodge it.
  */
-export type MoveKind = "lunge" | "throw" | "charge" | "dive";
+export type MoveKind = "lunge" | "throw" | "charge" | "dive" | "barrage" | "star";
 type Gap = { readonly min: number; readonly max: number };
-type MoveSpec = { kind: MoveKind; windupMs: number; flightMs: number; gapMs: Gap; triggerRange: number; reach: number; radius: number; damage: { min: number; max: number }; knockback: number; recoverMs?: number; lowMs?: number };
+/**
+ * `minRange`: the move is only made on someone at least this far off (the Giant Monkey's charge). `shots`: a barrage,
+ * that many throws `everyMs` apart after the wind-up, each at where its target stands then. `rays`: a star, a ring
+ * at each of `at` units along each of `count` rays. `chain`: that many in a row, each after the first with its own
+ * shorter wind-up (the Giant Bull's triple charge).
+ */
+export type MoveSpec = {
+  kind: MoveKind;
+  windupMs: number;
+  flightMs: number;
+  gapMs: Gap;
+  triggerRange: number;
+  reach: number;
+  radius: number;
+  damage: { min: number; max: number };
+  knockback: number;
+  recoverMs?: number;
+  lowMs?: number;
+  minRange?: number;
+  shots?: { count: number; everyMs: number };
+  rays?: { count: number; at: readonly number[] };
+  chain?: { count: number; windupMs: number };
+};
 export const markShape = (kind: MoveKind) => (kind === "lunge" || kind === "charge" ? "lane" : "ring");
-/** The move a monster is making: started at `at` (its wind-up), from where it stood to where it lands. */
-export type Move = { kind: MoveKind; at: number; from: Spot; to: Spot; chases?: string };
+/** One coconut of a barrage: thrown at `at`, landing at `to`. */
+export type Shot = { at: number; to: Spot };
+/**
+ * The move a monster is making: started at `at` (its wind-up), from where it stood to where it lands. `shots`: a
+ * barrage's coconuts thrown so far. `step`: which charge of a chain this is, from 0. `landed`: (room only) how many of
+ * a barrage's coconuts have landed.
+ */
+export type Move = { kind: MoveKind; at: number; from: Spot; to: Spot; chases?: string; shots?: Shot[]; step?: number; landed?: number };
 
 type MonsterSpec = {
   name: string;
@@ -206,6 +251,11 @@ type MonsterSpec = {
   spoil: { id: SpoilId; chance: number };
   gait: Gait;
   move?: MoveSpec;
+  /** A boss's moves, when it has more than one: it picks one at random from those it can make where it stands. */
+  moves?: readonly MoveSpec[];
+  stomp?: StompSpec;
+  /** No hit stuns or pushes it (the Giant Monkey and the Giant Bull, Daniel 9 Dec, Q6): it keeps coming. */
+  steady?: boolean;
 };
 
 export const MOVE_WINDUP_MS = 600;
@@ -219,7 +269,12 @@ export const MOVE_WINDUP_MS = 600;
 const MONSTER_EXP_AT_1 = 3.75;
 const MONSTER_EXP_AT_10 = 25;
 const MONSTER_EXP_LATE_GROWTH = 1.1;
-const GIANT_SNAIL_EXP = 150;
+/** 190 since 9 Dec (was 150): the same EXP per HP at its new 1,050 HP (Daniel: "a bit harder for all 3 bosses"). */
+const GIANT_SNAIL_EXP = 190;
+/** The Giant Monkey and the Giant Bull pay the snake's and the bull's EXP per HP (Daniel, 9 Dec, Q4). */
+const GIANT_MONKEY_EXP = 580;
+const GIANT_BULL_EXP = 960;
+const BOSS_MOVE_GAP_MS = { min: 3000, max: 6000 } as const;
 export const monsterExp = (level: number) =>
   Math.max(1, Math.round(level < 10 ? MONSTER_EXP_AT_1 * (MONSTER_EXP_AT_10 / MONSTER_EXP_AT_1) ** ((level - 1) / 9) : MONSTER_EXP_AT_10 * MONSTER_EXP_LATE_GROWTH ** (level - 10)));
 
@@ -447,18 +502,92 @@ export const MONSTERS: Record<MonsterKind, MonsterSpec> = {
     gait: "trot",
     move: { kind: "charge", windupMs: MOVE_WINDUP_MS, flightMs: 450, gapMs: { min: 2000, max: 4800 }, triggerRange: 4.5, reach: 5, radius: 0.75, damage: { min: 75, max: 86 }, knockback: 1.8, recoverMs: 600 },
   },
+  // A bit harder (Daniel, 9 Dec: "giant snail was a bit too easy"): 1,050 HP (was 840), touch 27-32 (22-27), stomp 40-48 (34-42).
   "giant-snail": {
     name: "Giant Snail",
     plural: "giant snails",
     level: 10,
-    hp: 840,
-    touch: { min: 22, max: 27 },
+    hp: 1050,
+    touch: { min: 27, max: 32 },
     exp: GIANT_SNAIL_EXP,
     wanderSpeed: WALK_SPEED * 0.25,
     chaseSpeed: WALK_SPEED * 0.42,
     spoil: { id: "red-snail-shell", chance: 0.2 },
     gait: "glide",
+    stomp: { windupMs: STOMP_WINDUP_MS, radius: STOMP_RADIUS, triggerRange: 2.6, damage: { min: 40, max: 48 }, knockback: 1.4, gapMs: STOMP_GAP_MS },
   },
+  // The Forest 3's boss (Daniel, 9 Dec: "a big monkey that throws many many coconuts and many directions and charges
+  // towards you as well"): a barrage of coconuts at you, a star of them all round it, and a charge.
+  "giant-monkey": {
+    name: "Giant Monkey",
+    plural: "giant monkeys",
+    level: 19,
+    hp: 4500,
+    touch: { min: 46, max: 53 },
+    exp: GIANT_MONKEY_EXP,
+    wanderSpeed: WALK_SPEED * 0.3,
+    chaseSpeed: WALK_SPEED * 0.5,
+    spoil: { id: "banana", chance: 0.2 },
+    gait: "leap",
+    steady: true,
+    moves: [
+      { kind: "barrage", windupMs: MOVE_WINDUP_MS, flightMs: 550, gapMs: BOSS_MOVE_GAP_MS, triggerRange: 6, reach: 6, radius: 0.85, damage: { min: 32, max: 38 }, knockback: 0.6, shots: { count: 5, everyMs: 350 } },
+      { kind: "star", windupMs: 900, flightMs: 550, gapMs: BOSS_MOVE_GAP_MS, triggerRange: 6, reach: 4, radius: 0.85, damage: { min: 32, max: 38 }, knockback: 0.6, rays: { count: 8, at: [2, 4] } },
+      { kind: "charge", windupMs: 800, flightMs: 500, gapMs: BOSS_MOVE_GAP_MS, triggerRange: 6, minRange: 2.5, reach: 6, radius: 0.8, damage: { min: 70, max: 80 }, knockback: 1.8, recoverMs: 800 },
+    ],
+  },
+  // The Highlands 3's boss (Daniel, 9 Dec, Q1: "giant bull"): two stomps in a row up close, three charges from further off.
+  // The second stomp winds up as long as the bump guard (BUMP_GUARD_MS) lasts, so it can land on whoever the first hit.
+  "giant-bull": {
+    name: "Giant Bull",
+    plural: "giant bulls",
+    level: 28,
+    hp: 8100,
+    touch: { min: 64, max: 72 },
+    exp: GIANT_BULL_EXP,
+    wanderSpeed: WALK_SPEED * 0.25,
+    chaseSpeed: WALK_SPEED * 0.45,
+    spoil: { id: "bull-horn", chance: 0.2 },
+    gait: "trot",
+    steady: true,
+    stomp: { windupMs: 1200, radius: 3, triggerRange: 3, damage: { min: 95, max: 110 }, knockback: 1.6, gapMs: BOSS_MOVE_GAP_MS, again: { windupMs: BUMP_GUARD_MS } },
+    moves: [{ kind: "charge", windupMs: MOVE_WINDUP_MS, flightMs: 450, gapMs: BOSS_MOVE_GAP_MS, triggerRange: 6, minRange: 3, reach: 5, radius: 0.75, damage: { min: 85, max: 98 }, knockback: 1.8, recoverMs: 1000, chain: { count: 3, windupMs: 400 } }],
+  },
+};
+
+/** Every special move a monster can make: a boss's list, or the one move of a monster that has one. */
+const movesOf = (kind: MonsterKind): readonly MoveSpec[] => MONSTERS[kind].moves ?? (MONSTERS[kind].move ? [MONSTERS[kind].move] : []);
+/** The spec of the move a monster is making, found by the move's kind. */
+export const moveSpecOf = (kind: MonsterKind, moveKind: MoveKind): MoveSpec | undefined => movesOf(kind).find((spec) => spec.kind === moveKind);
+/** A move's wind-up: a chain's later steps have their own, shorter one. */
+export const windupOf = (spec: Pick<MoveSpec, "windupMs" | "chain">, move: Pick<Move, "step">) => ((move.step ?? 0) > 0 && spec.chain ? spec.chain.windupMs : spec.windupMs);
+/** When a barrage's `n`th coconut (from 0) is thrown. */
+export const shotAt = (spec: Pick<MoveSpec, "windupMs" | "shots">, move: Pick<Move, "at">, n: number) => move.at + spec.windupMs + n * (spec.shots?.everyMs ?? 0);
+/** How long a move lasts from the start of its wind-up to its last landing. */
+export const moveLasts = (spec: Pick<MoveSpec, "windupMs" | "flightMs" | "chain" | "shots">, move: Pick<Move, "step">) =>
+  windupOf(spec, move) + (spec.shots ? (spec.shots.count - 1) * spec.shots.everyMs : 0) + spec.flightMs;
+/**
+ * A star's rings: `rays.count` rays from where the monster stands, the first toward whoever it threw at (`move.to`),
+ * a ring at each of `rays.at` units along each. Rings off the map are left out.
+ */
+export const starMarks = (spec: Pick<MoveSpec, "rays">, move: Pick<Move, "from" | "to">): Spot[] => {
+  if (!spec.rays) return [];
+  const first = Math.atan2(move.to.x - move.from.x, move.to.z - move.from.z);
+  const marks: Spot[] = [];
+  for (let ray = 0; ray < spec.rays.count; ray++) {
+    const angle = first + (ray * 2 * Math.PI) / spec.rays.count;
+    for (const at of spec.rays.at) {
+      const spot = { x: move.from.x + Math.sin(angle) * at, z: move.from.z + Math.cos(angle) * at };
+      if (spot.x >= MAP_BOUNDS.minX && spot.x <= MAP_BOUNDS.maxX && spot.z >= MAP_BOUNDS.minZ && spot.z <= MAP_BOUNDS.maxZ) marks.push(spot);
+    }
+  }
+  return marks;
+};
+/** A boss's stomp, and the wind-up of the one it is making (`again`: its second). */
+export const stompOf = (kind: MonsterKind) => MONSTERS[kind].stomp;
+export const stompWindupOf = (kind: MonsterKind, again: boolean | undefined) => {
+  const stomp = MONSTERS[kind].stomp;
+  return again && stomp?.again ? stomp.again.windupMs : (stomp?.windupMs ?? STOMP_WINDUP_MS);
 };
 
 /** `upgrades` has no version: a phone says so itself in its hello, and the room asks that (docs/adr/0026). */
@@ -482,7 +611,9 @@ export const supports = (version: string | undefined, capability: PlainsCapabili
   return typeof version === "string" && isAppVersion(version) && compareVersions(version, since) >= 0;
 };
 
-export const unseenBy = (version: string | undefined): MonsterKind[] => (Object.keys(MONSTERS) as MonsterKind[]).filter((kind) => !supports(version, kind));
+/** The monsters a phone can't draw: those newer than its version, and the bosses it didn't say it knows in its hello. */
+export const unseenBy = (version: string | undefined, saysBosses = false): MonsterKind[] =>
+  (Object.keys(MONSTERS) as MonsterKind[]).filter((kind) => !supports(version, kind) || (!saysBosses && SAID_BOSSES.includes(kind)));
 
 const fightsWith = (f: Pick<Fighter, "unseen">, m: Pick<Monster, "kind">) => !f.unseen?.includes(m.kind);
 
@@ -575,11 +706,16 @@ type Spot = { x: number; z: number };
 type Portal = Spot & { to: "garden" | PlainsMap; title: string };
 export type Signpost = Spot & { quests: PlainsMap };
 
+/**
+ * `drops`: the armour it can drop. `weaponLevel`: it can drop the killer's class weapon of that level as well, a
+ * third of the time (Daniel, 9 Dec, Q12: "or the killer's weapon").
+ */
 type BossSpec = {
   kind: MonsterKind;
   banner: string;
   drops: readonly GearId[];
   dropChance: number;
+  weaponLevel?: number;
 };
 
 type MapSpec = {
@@ -653,7 +789,7 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     signpost: { ...SIGNPOST_SPOT, quests: "plains3" },
     trees: fieldTrees("plains3", ["autumn"], [[-4.2, -3], [1.6, -4.4], [5.8, -2.2], [-5, 0.8], [-2.4, 0.6], [3.4, 2.4]]),
     maxKillsPerMinute: 30,
-    boss: { kind: GIANT_SNAIL_KIND, banner: GIANT_SNAIL_BANNER, drops: GIANT_SNAIL_DROPS, dropChance: GIANT_SNAIL_DROP_CHANCE },
+    boss: { kind: GIANT_SNAIL_KIND, banner: GIANT_SNAIL_BANNER, drops: GIANT_SNAIL_DROPS, dropChance: BOSS_DROP_CHANCE },
   },
   forest1: {
     title: "The Forest 1",
@@ -695,6 +831,7 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     signpost: { ...SIGNPOST_SPOT, quests: "forest3" },
     trees: fieldTrees("forest3", ["palm"], [[5.2, -4.2], [-0.6, -3], [-5.8, -4.4], [5, 0.4], [2.6, 1.6], [-4.2, 0.4], [-2.8, 3]]),
     maxKillsPerMinute: 20,
+    boss: { kind: GIANT_MONKEY_KIND, banner: GIANT_MONKEY_BANNER, drops: GIANT_MONKEY_DROPS, dropChance: BOSS_DROP_CHANCE, weaponLevel: 20 },
   },
   beach1: {
     title: "The Beach 1",
@@ -755,6 +892,7 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     signpost: { ...SIGNPOST_SPOT, quests: "highlands3" },
     trees: fieldTrees("highlands3", ["pine", "round"], [[6.4, -4.4], [2.4, -2.2], [-3, -4], [-5.8, -1.4], [-2.2, 1.2], [-4.4, 5.2], [4.4, 2]]),
     maxKillsPerMinute: 20,
+    boss: { kind: GIANT_BULL_KIND, banner: GIANT_BULL_BANNER, drops: GIANT_BULL_DROPS, dropChance: BOSS_DROP_CHANCE, weaponLevel: 30 },
   },
 };
 
@@ -930,6 +1068,8 @@ export type Monster = {
   push: Push | null;
   bornAt: number;
   stompAt?: number | null;
+  /** The stomp it is winding up is its second in a row (`StompSpec.again`). */
+  stompAgain?: boolean;
   nextStompAt?: number;
   /** The special move it's making (MoveSpec), and when it may start the next. */
   move?: Move | null;
@@ -1086,7 +1226,8 @@ export const touchRoll = (fighter: Pick<Fighter, "id" | "level" | "hp"> & Armed,
 
 const stompRoll = (fighter: Pick<Fighter, "id" | "level" | "hp"> & Armed, monster: Pick<Monster, "id" | "kind">) => {
   const spec = MONSTERS[monster.kind];
-  const roll = rollBetween(hashShare(`stomp:${fighter.id}:${monster.id}:${fighter.hp}`), STOMP_DAMAGE.min, STOMP_DAMAGE.max);
+  const damage = spec.stomp?.damage ?? { min: 0, max: 0 };
+  const roll = rollBetween(hashShare(`stomp:${fighter.id}:${monster.id}:${fighter.hp}`), damage.min, damage.max);
   return hitTaken(roll, takenMultiplier(fighter.level, spec.level), defenceOf(gearSeen(fighter.gear)));
 };
 
@@ -1096,11 +1237,29 @@ const moveRoll = (fighter: Pick<Fighter, "id" | "level" | "hp"> & Armed, monster
   return hitTaken(roll, takenMultiplier(fighter.level, spec.level), defenceOf(gearSeen(fighter.gear)));
 };
 
-export const bossDropFor = (kind: MonsterKind, monsterId: number, to: string, at: number): GearId | null => {
-  if (kind !== GIANT_SNAIL_KIND) return null;
-  if (hashShare(`boss-drop:${kind}:${monsterId}:${to}:${at}`) >= GIANT_SNAIL_DROP_CHANCE) return null;
-  const pick = Math.floor(hashShare(`boss-pick:${kind}:${monsterId}:${to}:${at}`) * GIANT_SNAIL_DROPS.length);
-  return GIANT_SNAIL_DROPS[pick] ?? GIANT_SNAIL_DROPS[0];
+const bossOf = (kind: MonsterKind): BossSpec | undefined => PLAINS_MAPS.map((map) => PLAINS[map].boss).find((boss) => boss?.kind === kind);
+/** The class weapons a boss can drop, one for each class. */
+const bossWeapons = (boss: BossSpec): GearId[] => (boss.weaponLevel === undefined ? [] : JOB_IDS.flatMap((job) => classWeaponAt(boss.weaponLevel ?? 0, job) ?? []));
+/** Every piece a boss of this kind can drop, for any class. */
+export const bossDrops = (kind: MonsterKind): GearId[] => {
+  const boss = bossOf(kind);
+  return boss ? [...boss.drops, ...bossWeapons(boss)] : [];
+};
+
+/**
+ * A boss kill's drop: a 1 in 10 roll of the kill, from `to` (the top damage dealer), so their mates get the same roll.
+ * It picks evenly among the boss's armour and, for a boss with `weaponLevel`, a class weapon: then each gets their own
+ * class's (`job`); someone with no class gets one of the armour pieces instead.
+ */
+export const bossDropFor = (kind: MonsterKind, monsterId: number, to: string, at: number, job?: Job): GearId | null => {
+  const boss = bossOf(kind);
+  if (!boss) return null;
+  if (hashShare(`boss-drop:${kind}:${monsterId}:${to}:${at}`) >= boss.dropChance) return null;
+  const pieces = boss.drops.length + (boss.weaponLevel === undefined ? 0 : 1);
+  const pick = Math.min(pieces - 1, Math.floor(hashShare(`boss-pick:${kind}:${monsterId}:${to}:${at}`) * pieces));
+  if (pick < boss.drops.length) return boss.drops[pick];
+  const weapon = job && boss.weaponLevel !== undefined ? classWeaponAt(boss.weaponLevel, job) : undefined;
+  return weapon ?? boss.drops[Math.min(boss.drops.length - 1, Math.floor(hashShare(`boss-armour:${kind}:${monsterId}:${to}:${at}`) * boss.drops.length))];
 };
 
 export const skillRoll = (fighter: Pick<Fighter, "id" | "level"> & Armed, monster: Pick<Monster, "id" | "kind" | "hp">, skill: SkillId, level: number) =>
@@ -1493,6 +1652,7 @@ const spawnBoss = (field: Field, events: FieldEvent[]) => {
     bornAt: field.now,
     stompAt: null,
     nextStompAt: field.now + SPAWN_MS,
+    nextMoveAt: field.now + SPAWN_MS,
   });
   field.bossAt = null;
   events.push({ kind: "boss", monsterKind: boss.kind, message: boss.banner });
@@ -1908,7 +2068,8 @@ const strike = (field: Field, f: Fighter, target: Monster, damage: number, aimed
   const spec = MONSTERS[target.kind];
   const push = hitPush(aimed, f.level, target.kind, damage, skill);
   const boss = isBossKind(target.kind);
-  const stomping = (boss && target.stompAt !== undefined && target.stompAt !== null) || moving(target);
+  // A steady boss (the Giant Monkey, the Giant Bull) is never stunned or pushed by a hit, as a monster mid-move isn't.
+  const stomping = (boss && target.stompAt !== undefined && target.stompAt !== null) || moving(target) || spec.steady === true;
   if (skill === undefined || !isUltimateId(skill)) fillMeter(field, f, Math.min(damage, Math.max(0, target.hp)));
   target.hp -= damage;
   target.hitAt = field.now;
@@ -1929,16 +2090,21 @@ const strike = (field: Field, f: Fighter, target: Monster, damage: number, aimed
   }
   events.push({ kind: "hit", monster: target.id, by: f.id, damage, x: target.x, z: target.z, at: field.now, ...(skill ? { skill } : {}), left: Math.max(0, target.hp), ...(crit ? { crit: true } : {}), ...(from ? { from: { x: from.x, z: from.z } } : {}) });
   if (target.hp > 0) return;
-  const eligible = boss ? (id: string) => field.fighters[id] !== undefined : (id: string) => field.fighters[id]?.dead === false;
+  // Credit goes to whoever hit it and is alive on the map when it dies, for a boss too (Daniel, 9 Dec: "only alive,
+  // not dead"; a boss used to credit the dead as well).
+  const eligible = (id: string) => field.fighters[id]?.dead === false;
   const mates = (id: string) => matesIn(field, id);
   const exp = partyExp(spec.exp, target.damage, eligible, mates);
-  events.push({ kind: "kill", monster: target.id, monsterKind: target.kind, x: target.x, z: target.z, exp, to: pushEnd(target, push, field.map), wait: push.wait });
+  // A steady boss falls where it stands: the killing hit doesn't push it either.
+  events.push({ kind: "kill", monster: target.id, monsterKind: target.kind, x: target.x, z: target.z, exp, to: pushEnd(target, spec.steady ? null : push, field.map), wait: spec.steady ? 0 : push.wait });
   const top = topDamage(target, eligible);
   const sharers = top ? [top, ...mates(top).filter(eligible)] : [];
   if (top && random(field) < spec.spoil.chance) for (const to of sharers) events.push({ kind: "spoil", item: spec.spoil.id, to, x: target.x, z: target.z });
   if (boss) {
-    const bossGear = top ? bossDropFor(target.kind, target.id, top, field.now) : null;
-    if (bossGear) for (const to of sharers) events.push({ kind: "gear", item: bossGear, to, x: target.x, z: target.z });
+    for (const to of sharers) {
+      const bossGear = top ? bossDropFor(target.kind, target.id, top, field.now, field.fighters[to].job) : null;
+      if (bossGear) events.push({ kind: "gear", item: bossGear, to, x: target.x, z: target.z });
+    }
   } else if (random(field) < GEAR_DROP_CHANCE) {
     for (const to of [f.id, ...mates(f.id).filter(eligible)]) events.push({ kind: "gear", item: gearDropAt(spec.level, field.fighters[to].job, random(field)), to, x: target.x, z: target.z });
   }
@@ -2112,7 +2278,7 @@ const TWIN_STAB_REACH = 1.5;
 /** How far behind its monster a Backstab puts the Rogue. */
 const BACKSTAB_BEHIND = 0.9;
 /** How wide Smoke Bomb's cloud is drawn, in units: it hides you from every monster chasing you, wherever they are. */
-const SMOKE_RADIUS = 1.6;
+export const SMOKE_RADIUS = 1.6;
 const RANGED_SLACK = 1.5;
 
 const castEvent = (f: Fighter, cast: Cast, from: Spot, extra: Partial<Extract<FieldEvent, { kind: "cast" }>> = {}): FieldEvent => ({ kind: "cast", fighter: f.id, skill: cast.skill, at: cast.at, x: from.x, z: from.z, heading: cast.heading, ...extra });
@@ -2998,12 +3164,56 @@ const trample = (field: Field, m: Monster, from: Spot, move: Move, spec: MoveSpe
   }
 };
 
+/** After a move: when the next may start. A boss with a stomp as well waits as long before its next stomp. */
+const restAfterMove = (field: Field, m: Monster, gap: Gap) => {
+  m.move = null;
+  m.nextMoveAt = field.now + gapAfter(gap, m.id, field.now);
+  if (MONSTERS[m.kind].stomp && MONSTERS[m.kind].moves) m.nextStompAt = Math.max(m.nextStompAt ?? 0, m.nextMoveAt);
+};
+
+/** Hits whoever is in a ring at `at` that a move landed in, knocking them out from its middle. */
+const ringLands = (field: Field, m: Monster, spec: MoveSpec, at: Spot, hit: Set<string>, events: FieldEvent[]) => {
+  events.push({ kind: "landed", monster: m.id, move: spec.kind, x: at.x, z: at.z, radius: spec.radius });
+  for (const f of Object.values(field.fighters)) {
+    if (hit.has(f.id) || !hurtByMove(field, f, m) || Math.hypot(f.x - at.x, f.z - at.z) > spec.radius) continue;
+    hit.add(f.id);
+    hurtWith(field, f, m, moveRoll(f, m, spec.damage), spec.knockback, events, at);
+  }
+};
+
+/**
+ * A barrage (the Giant Monkey): after the wind-up it throws `shots.count` coconuts `shots.everyMs` apart, each at
+ * where whoever it chases stands as it throws (where the last went, if they're gone), each landing `flightMs` later.
+ */
+const stepBarrage = (field: Field, m: Monster, move: Move, spec: MoveSpec, events: FieldEvent[]) => {
+  m.moving = false;
+  const count = spec.shots?.count ?? 1;
+  const shots = (move.shots ??= []);
+  const target = field.fighters[move.chases ?? ""];
+  while (shots.length < count && field.now >= shotAt(spec, move, shots.length)) {
+    const aim = target && !target.dead ? inBounds({ x: target.x, z: target.z }, field.map) : (shots.at(-1)?.to ?? move.to);
+    shots.push({ at: shotAt(spec, move, shots.length), to: aim });
+    m.heading = headingTo(m, aim, m.heading);
+  }
+  move.landed ??= 0;
+  while (move.landed < shots.length && field.now >= shots[move.landed].at + spec.flightMs) {
+    ringLands(field, m, spec, shots[move.landed].to, new Set(), events);
+    move.landed += 1;
+  }
+  if (move.landed >= count) restAfterMove(field, m, spec.gapMs);
+};
+
 /** The move's wind-up and flight: a lunge carries the monster along its lane; whoever is in the mark when it lands is hit. */
 const stepMove = (field: Field, m: Monster, move: Move, spec: MoveSpec, events: FieldEvent[]) => {
-  const flyFrom = move.at + spec.windupMs;
+  if (spec.kind === "barrage") {
+    stepBarrage(field, m, move, spec, events);
+    return;
+  }
+  const flyFrom = move.at + windupOf(spec, move);
+  const runs = spec.kind !== "throw" && spec.kind !== "star";
   if (spec.kind !== "throw") m.moving = false;
   else if (field.now <= flyFrom) move.from = { x: m.x, z: m.z };
-  if (spec.kind !== "throw" && field.now >= flyFrom) {
+  if (runs && field.now >= flyFrom) {
     const was = { x: m.x, z: m.z };
     const t = Math.min(1, (field.now - flyFrom) / spec.flightMs);
     m.x = move.from.x + (move.to.x - move.from.x) * t;
@@ -3011,11 +3221,23 @@ const stepMove = (field: Field, m: Monster, move: Move, spec: MoveSpec, events: 
     if (spec.kind === "charge") trample(field, m, was, move, spec, events);
   }
   if (field.now < flyFrom + spec.flightMs) return;
-  m.move = null;
-  m.nextMoveAt = field.now + gapAfter(spec.gapMs, m.id, field.now);
+  if (spec.kind === "star") {
+    restAfterMove(field, m, spec.gapMs);
+    const hit = new Set<string>();
+    for (const mark of starMarks(spec, move)) ringLands(field, m, spec, mark, hit, events);
+    return;
+  }
+  restAfterMove(field, m, spec.gapMs);
   events.push({ kind: "landed", monster: m.id, move: spec.kind, x: move.to.x, z: move.to.z, radius: spec.radius });
   if (spec.kind === "charge") {
     m.trampled = [];
+    // A chain's next charge, aimed again at whoever it chases, straight after with its own short wind-up.
+    const step = (move.step ?? 0) + 1;
+    const target = m.chasing ? field.fighters[m.chasing] : undefined;
+    if (spec.chain && step < spec.chain.count && target && !target.dead && fightsWith(target, m)) {
+      startMove(field, m, spec, target, step);
+      return;
+    }
     m.stunUntil = field.now + (spec.recoverMs ?? 0);
     return;
   }
@@ -3055,7 +3277,7 @@ const reachInMap = (from: Spot, dx: number, dz: number, reach: number) => {
 };
 
 /** Starts a move at whoever it chases: a lunge runs `reach` units their way (short of any trunk), a throw lands where they stand. */
-const startMove = (field: Field, m: Monster, spec: MoveSpec, target: Spot) => {
+const startMove = (field: Field, m: Monster, spec: MoveSpec, target: Spot & { id?: string }, step = 0) => {
   const dx = target.x - m.x;
   const dz = target.z - m.z;
   const distance = Math.hypot(dx, dz) || 1;
@@ -3063,7 +3285,7 @@ const startMove = (field: Field, m: Monster, spec: MoveSpec, target: Spot) => {
   const runs = markShape(spec.kind) === "lane";
   const reach = runs ? Math.min(reachInMap(m, dx / distance, dz / distance, spec.reach), reachPastTrees(m, dx / distance, dz / distance, spec.reach, field.map)) : 0;
   const to = runs ? inBounds({ x: m.x + (dx / distance) * reach, z: m.z + (dz / distance) * reach }, field.map) : inBounds({ x: target.x, z: target.z }, field.map);
-  m.move = { kind: spec.kind, at: field.now, from: { x: m.x, z: m.z }, to };
+  m.move = { kind: spec.kind, at: field.now, from: { x: m.x, z: m.z }, to, ...(step > 0 ? { step } : {}), ...(spec.kind === "barrage" && target.id !== undefined ? { chases: target.id } : {}) };
   m.moving = false;
   if (spec.kind === "charge") m.trampled = [];
 };
@@ -3138,6 +3360,16 @@ const flies = (field: Field, m: Monster, spec: MoveSpec, target: Fighter | undef
   return true;
 };
 
+/**
+ * The move it makes on someone `distance` off, if any: a monster's one move within its range, or, for a boss with
+ * several, one picked at random among those it can make from there (`minRange` to `triggerRange`).
+ */
+const pickMove = (m: Monster, distance: number, now: number): MoveSpec | undefined => {
+  const can = movesOf(m.kind).filter((spec) => distance <= spec.triggerRange && distance >= (spec.minRange ?? 0));
+  if (can.length < 2) return can[0];
+  return can[Math.min(can.length - 1, Math.floor(hashShare(`pick:${m.id}:${now}`) * can.length))];
+};
+
 const closeIn = (field: Field, m: Monster, target: Fighter | undefined, dt: number) => {
   // A pinned monkey mid-throw stays put too; its coconut flies on (CodeRabbit on #864).
   if (!target || target.dead || field.now < m.stunUntil || m.push || pinned(m, field.now)) {
@@ -3176,24 +3408,34 @@ const moveMonster = (field: Field, m: Monster, dt: number, events: FieldEvent[])
     endDive(field, m, spec.move.gapMs);
     return;
   }
-  if (spec.move && m.move) {
-    if (spec.move.kind === "throw") closeIn(field, m, target, dt);
-    stepMove(field, m, m.move, spec.move, events);
+  const current = m.move ? moveSpecOf(m.kind, m.move.kind) : undefined;
+  if (current && m.move) {
+    if (current.kind === "throw") closeIn(field, m, target, dt);
+    stepMove(field, m, m.move, current, events);
     return;
   }
   if (spec.move?.kind === "dive" && flies(field, m, spec.move, target, dt)) return;
-  if (isBossKind(m.kind) && m.stompAt !== undefined && m.stompAt !== null) {
+  const stomp = spec.stomp;
+  if (stomp && m.stompAt !== undefined && m.stompAt !== null) {
     m.moving = false;
-    if (field.now >= m.stompAt + STOMP_WINDUP_MS) {
-      m.stompAt = null;
-      m.nextStompAt = field.now + gapAfter(STOMP_GAP_MS, m.id, field.now);
-      events.push({ kind: "stomp", monster: m.id, x: m.x, z: m.z, radius: STOMP_RADIUS });
+    if (field.now >= m.stompAt + stompWindupOf(m.kind, m.stompAgain)) {
+      events.push({ kind: "stomp", monster: m.id, x: m.x, z: m.z, radius: stomp.radius });
       for (const f of Object.values(field.fighters)) {
         if (f.dead || f.away || field.now < f.guardUntil || piercing(field, f) || isSafe(f, field.now) || !fightsWith(f, m)) continue;
-        if (Math.hypot(f.x - m.x, f.z - m.z) <= STOMP_RADIUS) {
-          hurtWith(field, f, m, stompRoll(f, m), STOMP_KNOCKBACK, events);
+        if (Math.hypot(f.x - m.x, f.z - m.z) <= stomp.radius) {
+          hurtWith(field, f, m, stompRoll(f, m), stomp.knockback, events);
         }
       }
+      // The Giant Bull stomps twice in a row: the second winds up where it stands as soon as the first lands.
+      if (stomp.again && !m.stompAgain) {
+        m.stompAt = field.now;
+        m.stompAgain = true;
+        return;
+      }
+      m.stompAt = null;
+      delete m.stompAgain;
+      m.nextStompAt = field.now + gapAfter(stomp.gapMs, m.id, field.now);
+      if (spec.moves) m.nextMoveAt = Math.max(m.nextMoveAt ?? 0, m.nextStompAt);
     }
     return;
   }
@@ -3216,13 +3458,14 @@ const moveMonster = (field: Field, m: Monster, dt: number, events: FieldEvent[])
   }
   if (target && !target.dead && m.chasing) {
     const distance = Math.hypot(target.x - m.x, target.z - m.z);
-    if (isBossKind(m.kind) && distance <= STOMP_TRIGGER_RANGE && field.now >= (m.nextStompAt ?? 0)) {
+    if (stomp && distance <= stomp.triggerRange && field.now >= (m.nextStompAt ?? 0) && (!spec.moves || field.now >= (m.nextMoveAt ?? 0))) {
       m.stompAt = field.now;
       m.moving = false;
       return;
     }
-    if (spec.move && distance <= spec.move.triggerRange && field.now >= (m.nextMoveAt ?? 0)) {
-      startMove(field, m, spec.move, target);
+    const next = field.now >= (m.nextMoveAt ?? 0) ? pickMove(m, distance, field.now) : undefined;
+    if (next) {
+      startMove(field, m, next, target);
       return;
     }
     if (distance > GIVE_UP_DISTANCE && !tauntHolds(field, m)) {
@@ -3344,7 +3587,7 @@ const mapMonsterKinds = (map: PlainsMap) => {
  */
 const LEGACY_EXP_PER_KILL: Partial<Record<PlainsMap, number>> = {};
 const maxExpPerKill = (map: PlainsMap) => Math.max(LEGACY_EXP_PER_KILL[map] ?? 0, ...mapMonsterKinds(map).map((kind) => MONSTERS[kind].exp));
-const isMonsterKind = (kind: string): kind is MonsterKind => Object.hasOwn(MONSTERS, kind);
+export const isMonsterKind = (kind: string): kind is MonsterKind => Object.hasOwn(MONSTERS, kind);
 
 const killsByOf = (map: PlainsMap, claim: Pick<Claim, "kills" | "killsBy">, kills: number): Kills => {
   const lives = new Set<string>(mapMonsterKinds(map));
@@ -3371,7 +3614,7 @@ const creditNow = (map: PlainsMap, saved: Pick<Saved, "credit" | "creditAt">, no
 
 const DROP_JOBS: readonly (Job | undefined)[] = [undefined, ...JOB_IDS];
 const mapGearDrops = (map: PlainsMap): ReadonlySet<GearId> =>
-  new Set([...PLAINS[map].monsters.flatMap((kind) => DROP_JOBS.flatMap((job) => gearDropsAt(MONSTERS[kind].level, job))), ...(PLAINS[map].boss?.drops ?? [])]);
+  new Set([...PLAINS[map].monsters.flatMap((kind) => DROP_JOBS.flatMap((job) => gearDropsAt(MONSTERS[kind].level, job))), ...(PLAINS[map].boss ? bossDrops(PLAINS[map].boss.kind) : [])]);
 
 export const acceptClaim = (map: PlainsMap, saved: Saved, claim: Claim, now: number) => {
   const credit = creditNow(map, saved, now, partySizeOf(claim.party));
@@ -3430,7 +3673,7 @@ export const killTimesAfter = (times: KillTimes, events: readonly FieldEvent[], 
 };
 
 export const saveDue = (pending: Pending, lastSaveAt: number, now: number) =>
-  pending.died || pending.fled || pending.levelled || (pending.killsBy[GIANT_SNAIL_KIND] ?? 0) > 0 || Object.keys(pending.gear).length > 0 || ((pending.kills > 0 || potionsDrunk(pending) > 0) && now - lastSaveAt >= CHECKPOINT_MS);
+  pending.died || pending.fled || pending.levelled || Object.entries(pending.killsBy).some(([kind, n]) => isMonsterKind(kind) && isBossKind(kind) && (n ?? 0) > 0) || Object.keys(pending.gear).length > 0 || ((pending.kills > 0 || potionsDrunk(pending) > 0) && now - lastSaveAt >= CHECKPOINT_MS);
 
 type QuestSpec = { title: string; map: PlainsMap; goal: Kills; coins: number; after?: string };
 
