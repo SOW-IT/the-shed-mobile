@@ -98,9 +98,9 @@ appId: au.org.sow.theshed
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: "${OUT}/check-plains-outpost-shop"
-# The scrim at the sideways screen's left edge, clear of the panel and the buttons, closes the shop.
+# The shop's close button, top right of the panel.
 - tapOn:
-    point: "50%, 4%"
+    point: "76%, 72%"
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: "${OUT}/check-plains-outpost-shop-closed"
