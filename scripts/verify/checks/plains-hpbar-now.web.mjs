@@ -48,33 +48,41 @@ const traceFrames = () => {
     window.hpFrames.push({
       t: performance.now(),
       monsters: frame.monsters.map((m) => ({ id: m.id, hp: m.hp, x: m.x, z: m.z })),
-      numbers: frame.effects.filter((e) => e.kind === "damage" && !e.mine && /^\d+$/.test(e.text)).map((e) => ({ id: e.id, x: e.x, z: e.z })),
+      numbers: frame.effects.filter((e) => e.kind === "damage" && !e.mine && /^[1-9]\d*$/.test(e.text)).map((e) => ({ id: e.id, x: e.x, z: e.z })),
     });
     if (window.hpFrames.length > KEEP) window.hpFrames.splice(0, window.hpFrames.length - KEEP);
   };
   /**
-   * For each damage number, the frame it first shows, the one monster near its spot (a number with two near is
-   * left out, as it can't be told whose it is), and how many ms from the number to that monster's bar dropping (or
-   * the monster going, for a kill). Negative: the bar dropped first.
+   * For each damage number first shown since `since`, the frame it first shows, the one monster near its spot (a
+   * number with two near is left out, as it can't be told whose it is), and how many ms from the number to that
+   * monster's bar dropping (or the monster going, for a kill). Negative: the bar dropped first. `missed`: the bar
+   * didn't drop within DROP_WINDOW frames either side, a failure; a number still inside its window isn't counted
+   * yet. Numbers are told apart over the whole history, so one still on screen from before `since` isn't new
+   * (CodeRabbit on #871).
    */
   window.hpLags = (since = 0) => {
     const frames = window.hpFrames;
     const seenNumbers = new Set();
     const lags = [];
+    const DROP_WINDOW = 60;
     for (let i = 1; i < frames.length; i++) {
-      if (frames[i].t < since) continue;
       for (const number of frames[i].numbers) {
         if (seenNumbers.has(number.id)) continue;
         seenNumbers.add(number.id);
+        if (frames[i].t < since) continue;
         const near = frames[i - 1].monsters.filter((m) => Math.hypot(m.x - number.x, m.z - number.z) < 2);
         if (near.length !== 1) continue;
         const { id } = near[0];
         const hpAt = (k) => frames[k].monsters.find((m) => m.id === id)?.hp ?? null;
         const dropAt = (k) => k > 0 && hpAt(k - 1) !== null && (hpAt(k) === null || hpAt(k) < hpAt(k - 1));
         let drop = null;
-        for (let k = i; k < frames.length && k < i + 60 && drop === null; k++) if (dropAt(k)) drop = k;
+        for (let k = i; k < frames.length && k < i + DROP_WINDOW && drop === null; k++) if (dropAt(k)) drop = k;
         for (let k = i - 1; k > 0 && k >= i - 6 && drop === null; k--) if (dropAt(k)) drop = k;
-        if (drop === null) continue;
+        // Not dropped yet: pending while its window is still open, a miss once it has closed (CodeRabbit on #871).
+        if (drop === null) {
+          if (frames.length > i + DROP_WINDOW) lags.push({ monster: id, frames: null, ms: null, missed: true });
+          continue;
+        }
         lags.push({ monster: id, frames: drop - i, ms: Math.round(frames[drop].t - frames[i].t) });
       }
     }
@@ -168,7 +176,7 @@ try {
     await fightUntilTimed(page, since);
     const lags = await page.evaluate((since) => window.hpLags(since), since);
     await page.screenshot({ path: `${OUT}/plains-hpbar-now-${lagged ? "lagged" : "local"}.png` });
-    console.log(`${line}, number → bar, per hit: ${lags.map((lag) => `${lag.ms} ms (${lag.frames} frames)`).join(", ")}`);
+    console.log(`${line}, number → bar, per hit: ${lags.map((lag) => (lag.missed ? "missed" : `${lag.ms} ms (${lag.frames} frames)`)).join(", ")}`);
     const late = lags.filter((lag) => lag.frames !== 0);
     await expect(page, `${line}: every monster's bar drops in the frame its damage number shows (${late.length} of ${lags.length} didn't: ${JSON.stringify(late)})`, late.length === 0);
   }
