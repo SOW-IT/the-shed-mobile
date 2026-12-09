@@ -2278,7 +2278,7 @@ const TWIN_STAB_REACH = 1.5;
 /** How far behind its monster a Backstab puts the Rogue. */
 const BACKSTAB_BEHIND = 0.9;
 /** How wide Smoke Bomb's cloud is drawn, in units: it hides you from every monster chasing you, wherever they are. */
-const SMOKE_RADIUS = 1.6;
+export const SMOKE_RADIUS = 1.6;
 const RANGED_SLACK = 1.5;
 
 const castEvent = (f: Fighter, cast: Cast, from: Spot, extra: Partial<Extract<FieldEvent, { kind: "cast" }>> = {}): FieldEvent => ({ kind: "cast", fighter: f.id, skill: cast.skill, at: cast.at, x: from.x, z: from.z, heading: cast.heading, ...extra });
