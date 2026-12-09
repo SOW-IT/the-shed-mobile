@@ -2179,6 +2179,36 @@ Hunting hours on the pace test's yardstick (`shared/plainsPace.test.ts`), with T
 | 1 to 30 | 8.8 | 7.0 (-20%) |
 | 30 to 50 | 25.4 | 15.0 |
 
+## Mobile performance: where a frame goes, and butterflies out of sight (9 Dec 2026, `feat/plains-perf`)
+
+Daniel: "improve performance on mobile, it's laggy at the moment and uses a lot of cpu/gpu, is there a way to optimise?"
+
+**What the numbers say.** Measured first, on a production web export (headless Chrome slowed 4 times, roughly a mid-range phone) and on the iOS Simulator (a production JS bundle, `--no-dev --minify`, on the dev client), with macOS `sample` for where the app's threads spend their time.
+
+- **React is not the cost any more.** Standing in The Plains 1 the field commits about once a second; walking, it is one avatar a frame. The Garden standing commits under once a second.
+- **On iOS the cost is on the UI thread, in Reanimated's commits.** Each frame something animates (your avatar, a monster, the plant sway, a butterfly), Reanimated clones the shadow tree with the new styles, diffs it and mounts it, on the main thread: about 190 ms a second standing in The Plains (`ReanimatedModuleProxy::commitUpdates`), against 60 ms a second on the JS thread. The price is per commit, not per animated view: leaving three animated views out a frame did not move it.
+- **The Garden's 67% CPU on the Simulator is the debug build.** 80% of the Garden's main thread is `YogaLayoutableShadowNode::ensureYogaChildrenLookFine`, a check compiled only into debug native builds (`REACT_NATIVE_DEBUG`), run over a big tree on each of the 15 sway commits a second. A store build does not run it. Simulator CPU figures from the dev client overstate native work for the same reason.
+- **On web every animated style is a DOM write.** Standing in The Plains: about 1,200 style writes a second, 455 of them from five butterflies that were animated wherever they were, on screen or not.
+
+**As built.** Butterflies are now drawn only when they are **in sight**, the same two-tile `Sight` box plants already use (`butterfliesInSight`, `src/world/plains/butterflies.ts`). A butterfly's flight is a function of the time alone (`butterflyAt`), so one coming into sight is exactly where it would have been. `butterflies.test.ts` checks, for every camera spot on the map and over two minutes of flight, that a butterfly that could show on screen is always kept.
+
+`scripts/plains-perf.mjs` gains what the measuring needed: `web --cpu <rate>`, `--profile` (the hottest functions), `--garden`, `--components` (renders a second per component, with `stack --no-minify`), `--styles` (style writes a second by test ID) and `--video`.
+
+**Measured** (production web export, Chrome at 4x slowdown, standing in The Plains 1 as the archer, two runs each, ms of script and of main-thread tasks a second):
+
+| | Before | After |
+| --- | --- | --- |
+| Script | 144, 179 | 89, 103 |
+| Tasks | 415, 489 | 301, 321 |
+| Style writes | 1,183, 1,250 | 878, 813 |
+
+iOS Simulator, standing in The Plains 1, app CPU: 39.1% before, 38.9% after (no change, as above).
+
+**Left for later (needs a store build).**
+
+- Reanimated's `IOS_SYNCHRONOUSLY_UPDATE_UI_PROPS` (and `ANDROID_SYNCHRONOUSLY_UPDATE_UI_PROPS`) static flags apply transform and opacity straight to the native views without a shadow-tree commit. That is most of the UI thread's work standing in a field. They are native flags (`package.json` → `reanimated.staticFeatureFlags`), so they change the fingerprint and wait for a store build; try them on a staging build first.
+- The Simulator's numbers need a Release native build to be trusted; the dev client is a debug build.
+
 ## Next agent: start here
 
 1. **PR 1 and PR 2 are fully decided** (rounds 1 to 4, 3 Dec 2026). Build from the statuses above, not the recommendations: where they differ, the status wins.

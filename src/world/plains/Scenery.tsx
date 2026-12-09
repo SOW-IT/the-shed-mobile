@@ -4,13 +4,9 @@ import Reanimated, { useAnimatedStyle, type SharedValue } from "react-native-rea
 import { MAP_ART } from "@shared/plains";
 import { garden, plains as colours } from "../palette";
 import { depthOf, flatPoint, inSight, type PlainsCamera, type Sight } from "./plainsCamera";
+import { BUTTERFLY_WING, butterfliesInSight, butterflyAt, type Butterfly as ButterflyHome, toWorld } from "./butterflies";
 import { useTicked, type Ticking } from "./drawn";
 
-const ART = { width: 1376, height: 768 };
-const toWorld = (px: number, py: number) => ({
-  x: MAP_ART.minX + (px / ART.width) * (MAP_ART.maxX - MAP_ART.minX),
-  z: MAP_ART.minZ + (py / ART.height) * (MAP_ART.maxZ - MAP_ART.minZ),
-});
 
 const MEADOWS = [
   { left: 560, top: 150, width: 280, height: 190 },
@@ -45,13 +41,6 @@ const PLANTS: Plant[] = (() => {
   return plants;
 })();
 
-const BUTTERFLIES = [
-  { id: "upper", ...toWorld(700, 240), tint: 0 },
-  { id: "lower", ...toWorld(900, 600), tint: 1 },
-  { id: "right", ...toWorld(1180, 430), tint: 2 },
-  { id: "left", ...toWorld(220, 470), tint: 3 },
-  { id: "corner", ...toWorld(260, 260), tint: 0 },
-];
 
 const CLOUDS = [
   { id: "far", z: -6, width: 7, depth: 3.2, speed: 0.35, start: 0 },
@@ -166,17 +155,15 @@ export const Plants = memo(function Plants({ cam, sight, clock }: { cam: PlainsC
   );
 });
 
-const Butterfly = ({ cam, b, i, now }: { cam: PlainsCamera; b: (typeof BUTTERFLIES)[number]; i: number; now: Clock }) => {
+
+const Butterfly = ({ cam, b, i, now }: { cam: PlainsCamera; b: ButterflyHome; i: number; now: Clock }) => {
   const k = cam.k;
   const { x: originX, y: originY } = cam.project([0, 0, 0]);
   const homeX = b.x;
   const homeZ = b.z;
-  const wing = 0.13 * k;
+  const wing = BUTTERFLY_WING * k;
   const flight = useAnimatedStyle(() => {
-    const t = now.value / 1000;
-    const x = homeX + Math.sin(t * 0.5 + i * 1.7) * 1.4 + Math.sin(t * 1.3 + i) * 0.3;
-    const z = homeZ + Math.sin(t * 0.7 + i * 2.3) * 0.9;
-    const y = 0.7 + Math.sin(t * 2.1 + i) * 0.18;
+    const { x, y, z } = butterflyAt(homeX, homeZ, i, now.value / 1000);
     const at = flatPoint(k, x, y, z);
     return { transform: [{ translateX: originX + at.x }, { translateY: originY + at.y }] };
   });
@@ -191,10 +178,11 @@ const Butterfly = ({ cam, b, i, now }: { cam: PlainsCamera; b: (typeof BUTTERFLI
   );
 };
 
-export const Butterflies = memo(function Butterflies({ cam, now }: { cam: PlainsCamera; now: Clock }) {
+
+export const Butterflies = memo(function Butterflies({ cam, sight, now }: { cam: PlainsCamera; sight: Sight; now: Clock }) {
   return (
     <>
-      {BUTTERFLIES.map((b, i) => (
+      {butterfliesInSight(sight).map(({ b, i }) => (
         <Butterfly key={b.id} cam={cam} b={b} i={i} now={now} />
       ))}
     </>

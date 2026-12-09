@@ -18,12 +18,21 @@ const USAGE = `node scripts/plains-perf.mjs <command> [options]
   stack --port <first> [--web]  a throwaway local stack on <first> and the next four ports: Convex backend
                                 with the sweep seed, the Plains room, and with --web a production web export
                                 served statically. Prints the URLs, stops on Ctrl-C. --tree <dir> runs
-                                another checkout (main, for a before number)
+                                another checkout (main, for a before number); --no-minify keeps
+                                component names for web --components
   web --base <url> [--out dir]  Playwright against a stack's web export: frame rate, script time, React
                                 commits, socket traffic and own basic hits, standing and fighting (walking to
                                 the nearest monster), with Reduce Motion off and on
       [--person archer]         beginner (armoured), archer, warrior, mage, rogue, or an email
       [--runs 1] [--seconds 20] [--motion no-preference,reduce]
+      [--cpu 1]                 slow the page's CPU this many times (4 is roughly a mid-range phone)
+      [--profile]               a CPU profile of each span: the 30 functions with the most self time
+      [--garden]                measure standing in the Garden too, before going to the Plains
+      [--components]            count renders a second per component (slows the page; names need an
+                                unminified export: stack --no-minify)
+      [--video <dir>]           record each run's page to a video in this folder
+      [--styles]                count style writes a second (what the native side commits), by the
+                                nearest testID
       [--lag 0]                 add this many ms (give or take a third) to every room message, each way
       [--taps 0]                then tap attack this many times next to a monster and time each hit's
                                 answer against the swing's impact frame
@@ -302,12 +311,23 @@ const stack = async () => {
   writeFileSync(join(work, "app.env"), Object.entries(appEnv).map(([key, value]) => `${key}=${value}`).join("\n") + "\n");
   if (flag("web")) {
     mkdirSync(join(work, "tmp"), { recursive: true });
-    sh("npx", ["expo", "export", "--platform", "web", "--output-dir", join(work, "web"), "--clear"], { cwd: tree, env: { ...process.env, ...appEnv, CI: "1", TMPDIR: join(work, "tmp") } });
+    sh("npx", ["expo", "export", "--platform", "web", "--output-dir", join(work, "web"), "--clear", ...(flag("no-minify") ? ["--no-minify"] : [])], { cwd: tree, env: { ...process.env, ...appEnv, CI: "1", TMPDIR: join(work, "tmp") } });
     serveStatic(join(work, "web"), ports.web);
     console.log(`web export: http://127.0.0.1:${ports.web}`);
   }
   console.log(`Convex http://127.0.0.1:${ports.convex}, room ws://127.0.0.1:${ports.room}; the app's env is in ${join(work, "app.env")}. Ctrl-C stops.`);
   await new Promise(() => undefined);
+};
+
+const hottest = ({ nodes, samples, timeDeltas }, seconds) => {
+  const byId = new Map(nodes.map((node) => [node.id, node]));
+  const self = new Map();
+  samples.forEach((id, n) => {
+    const { callFrame } = byId.get(id);
+    const name = `${callFrame.functionName || "(anonymous)"} ${callFrame.url.split("/").at(-1)}:${callFrame.lineNumber + 1}`;
+    self.set(name, (self.get(name) ?? 0) + (timeDeltas[n] ?? 0) / 1000);
+  });
+  return Object.fromEntries([...self].sort((a, b) => b[1] - a[1]).slice(0, 30).map(([name, ms]) => [name, +(ms / seconds).toFixed(1)]));
 };
 
 const webRun = async () => {
@@ -328,8 +348,27 @@ const webRun = async () => {
   const who = option("person", "archer");
   const email = fighters[who] ?? who;
   const job = who in fighters && who !== "beginner" ? who : undefined;
-  const hook = () => {
+  const components = flag("components");
+  const cpuRate = Number(option("cpu", 1));
+  const profile = flag("profile");
+  const styles = flag("styles");
+  const hook = ({ tally, styled }) => {
     window.__commits = 0;
+    window.__renders = {};
+    window.__styled = {};
+    if (styled) {
+      const watch = () =>
+        new MutationObserver((changes) => {
+          for (const change of changes) {
+            const owner = change.target.closest?.("[data-testid]")?.getAttribute("data-testid") ?? "(none)";
+            const key = owner.replace(/[-_][0-9a-z]{12,}$/i, "-*").replace(/\d+/g, "#");
+            window.__styled[key] = (window.__styled[key] ?? 0) + 1;
+          }
+        }).observe(document, { attributes: true, attributeFilter: ["style"], subtree: true });
+      if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", watch);
+      else watch();
+    }
+    const seen = new WeakMap();
     window.__REACT_DEVTOOLS_GLOBAL_HOOK__ = {
       supportsFiber: true,
       renderers: new Map(),
@@ -337,8 +376,26 @@ const webRun = async () => {
         this.renderers.set(this.renderers.size + 1, renderer);
         return this.renderers.size;
       },
-      onCommitFiberRoot() {
+      onCommitFiberRoot(_id, root) {
         window.__commits += 1;
+        if (!tally) return;
+        const named = (type) => (type && (type.displayName || type.name)) || (type && type.type && (type.type.displayName || type.type.name)) || (type && type.render && (type.render.displayName || type.render.name)) || null;
+        const stack = [root.current];
+        while (stack.length > 0) {
+          const fiber = stack.pop();
+          if (fiber.tag === 0 || fiber.tag === 1 || fiber.tag === 11 || fiber.tag === 14 || fiber.tag === 15) {
+            const last = seen.get(fiber) ?? (fiber.alternate ? seen.get(fiber.alternate) : undefined);
+            if (!last || last.props !== fiber.memoizedProps || last.state !== fiber.memoizedState) {
+              const name = named(fiber.type) ?? named(fiber.elementType) ?? "?";
+              window.__renders[name] = (window.__renders[name] ?? 0) + 1;
+            }
+            const now = { props: fiber.memoizedProps, state: fiber.memoizedState };
+            seen.set(fiber, now);
+            if (fiber.alternate) seen.set(fiber.alternate, now);
+          }
+          if (fiber.sibling) stack.push(fiber.sibling);
+          if (fiber.child) stack.push(fiber.child);
+        }
       },
       onCommitFiberUnmount() {},
       onPostCommitFiberRoot() {},
@@ -359,8 +416,8 @@ const webRun = async () => {
     for (let run = 1; run <= runs; run++) {
       const thisRun = {};
       for (const motion of motions) {
-        const context = await browser.newContext({ ...PINNED, viewport: { width: 900, height: 430 }, deviceScaleFactor: 2, reducedMotion: motion });
-        await context.addInitScript(hook);
+        const context = await browser.newContext({ ...PINNED, viewport: { width: 900, height: 430 }, deviceScaleFactor: 2, reducedMotion: motion, ...(option("video", "") ? { recordVideo: { dir: join(option("video", ""), `${run}-${motion}`), size: { width: 900, height: 430 } } } : {}) });
+        await context.addInitScript(hook, { tally: components, styled: styles });
         const page = await context.newPage();
         page.setDefaultTimeout(60_000);
         const wire = { down: 0, downBytes: 0, up: 0, upBytes: 0, you: null, hits: 0, misses: 0, presses: [], landed: [], fighters: new Map(), monsters: new Map() };
@@ -423,6 +480,51 @@ const webRun = async () => {
           await page.getByTestId("plains-leave-garden").click();
           await page.getByTestId("world-me").waitFor({ state: "attached" });
         }
+        const cdp = await context.newCDPSession(page);
+        await cdp.send("Performance.enable");
+        if (cpuRate > 1) await cdp.send("Emulation.setCPUThrottlingRate", { rate: cpuRate });
+        const metrics = async () => Object.fromEntries((await cdp.send("Performance.getMetrics")).metrics.map((metric) => [metric.name, metric.value]));
+        const measure = async (name, act) => {
+          const before = await metrics();
+          await page.evaluate(() => {
+            window.__commits = 0;
+            window.__renders = {};
+            window.__styled = {};
+            window.__deltas = [];
+          });
+          const wireBefore = { ...wire };
+          if (profile) {
+            await cdp.send("Profiler.enable");
+            await cdp.send("Profiler.setSamplingInterval", { interval: 200 });
+            await cdp.send("Profiler.start");
+          }
+          await act();
+          const after = await metrics();
+          const hot = profile ? hottest((await cdp.send("Profiler.stop")).profile, seconds) : null;
+          const { commits, deltas, renders, styled } = await page.evaluate(() => ({ commits: window.__commits, deltas: window.__deltas, renders: window.__renders, styled: window.__styled }));
+          const frames = [...deltas].sort((a, b) => a - b);
+          const per = (key) => Math.round(((after[key] - before[key]) * 1000) / seconds);
+          thisRun[`${motion}/${name}`] = {
+            fps: +(deltas.length / seconds).toFixed(1),
+            frameP95Ms: frames.length === 0 ? null : +frames[Math.floor(frames.length * 0.95)].toFixed(1),
+            framesOver33Ms: deltas.filter((delta) => delta > 33.4).length,
+            commitsPerSec: +(commits / seconds).toFixed(1),
+            scriptMsPerSec: per("ScriptDuration"),
+            taskMsPerSec: per("TaskDuration"),
+            hitsPerSec: +((wire.hits - wireBefore.hits) / seconds).toFixed(2),
+            missesPerSec: +((wire.misses - wireBefore.misses) / seconds).toFixed(2),
+            downBytesPerSec: Math.round((wire.downBytes - wireBefore.downBytes) / seconds),
+            downMsgsPerSec: +((wire.down - wireBefore.down) / seconds).toFixed(1),
+            upBytesPerSec: Math.round((wire.upBytes - wireBefore.upBytes) / seconds),
+            upMsgsPerSec: +((wire.up - wireBefore.up) / seconds).toFixed(1),
+            macLoad: +loadavg()[0].toFixed(1),
+            ...(hot ? { selfMsPerSec: hot } : {}),
+            ...(components ? { rendersPerSec: Object.fromEntries(Object.entries(renders).sort((a, b) => b[1] - a[1]).slice(0, 25).map(([name, count]) => [name, +(count / seconds).toFixed(1)])) } : {}),
+            ...(styles ? { styleWritesPerSec: Object.fromEntries(Object.entries(styled).sort((a, b) => b[1] - a[1]).slice(0, 25).map(([key, count]) => [key, +(count / seconds).toFixed(1)])) } : {}),
+          };
+          console.log(run, motion, name, JSON.stringify(thisRun[`${motion}/${name}`]));
+        };
+        if (flag("garden")) await measure("garden", () => page.waitForTimeout(seconds * 1000));
         if ((await page.getByTestId("world-map-open").count()) > 0) await page.getByTestId("world-map-open").click();
         else {
           await page.getByTestId("world-title").click();
@@ -466,38 +568,6 @@ const webRun = async () => {
         const stopSteering = async () => {
           for (const key of [...held]) await page.keyboard.up(key);
           held.clear();
-        };
-        const cdp = await context.newCDPSession(page);
-        await cdp.send("Performance.enable");
-        const metrics = async () => Object.fromEntries((await cdp.send("Performance.getMetrics")).metrics.map((metric) => [metric.name, metric.value]));
-        const measure = async (name, act) => {
-          const before = await metrics();
-          await page.evaluate(() => {
-            window.__commits = 0;
-            window.__deltas = [];
-          });
-          const wireBefore = { ...wire };
-          await act();
-          const after = await metrics();
-          const { commits, deltas } = await page.evaluate(() => ({ commits: window.__commits, deltas: window.__deltas }));
-          const frames = [...deltas].sort((a, b) => a - b);
-          const per = (key) => Math.round(((after[key] - before[key]) * 1000) / seconds);
-          thisRun[`${motion}/${name}`] = {
-            fps: +(deltas.length / seconds).toFixed(1),
-            frameP95Ms: frames.length === 0 ? null : +frames[Math.floor(frames.length * 0.95)].toFixed(1),
-            framesOver33Ms: deltas.filter((delta) => delta > 33.4).length,
-            commitsPerSec: +(commits / seconds).toFixed(1),
-            scriptMsPerSec: per("ScriptDuration"),
-            taskMsPerSec: per("TaskDuration"),
-            hitsPerSec: +((wire.hits - wireBefore.hits) / seconds).toFixed(2),
-            missesPerSec: +((wire.misses - wireBefore.misses) / seconds).toFixed(2),
-            downBytesPerSec: Math.round((wire.downBytes - wireBefore.downBytes) / seconds),
-            downMsgsPerSec: +((wire.down - wireBefore.down) / seconds).toFixed(1),
-            upBytesPerSec: Math.round((wire.upBytes - wireBefore.upBytes) / seconds),
-            upMsgsPerSec: +((wire.up - wireBefore.up) / seconds).toFixed(1),
-            macLoad: +loadavg()[0].toFixed(1),
-          };
-          console.log(run, motion, name, JSON.stringify(thisRun[`${motion}/${name}`]));
         };
         await measure("standing", () => page.waitForTimeout(seconds * 1000));
         await measure("fighting", async () => {
