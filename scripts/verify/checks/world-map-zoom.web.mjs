@@ -15,6 +15,10 @@ const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
 const TIMEOUT_MS = 60_000;
 const BOARD_HEIGHT = 278;
 const LEAST_LABEL_PX = 10;
+// Below this scale the map leaves out its region names (REGION_TITLES_FROM in src/world/plains/worldMapView.ts). The
+// whole map fits a 667x375 window below it since The Mountains made the map 1,110 wide (#877), so zoomed all the way
+// out only the places' names are left to measure.
+const REGION_TITLES_FROM = 0.6;
 const QUIET_FRAMES = 6;
 
 mkdirSync(OUT, { recursive: true });
@@ -47,15 +51,15 @@ const scaleBecomes = (page, test) =>
   );
 const quiet = (page) => page.evaluate((frames) => new Promise((done) => { let left = frames; const tick = () => (--left <= 0 ? done() : requestAnimationFrame(tick)); requestAnimationFrame(tick); }), QUIET_FRAMES);
 const smallestLabel = async (page) => {
-  const regions = await page.locator('[data-testid^="world-map-region-"]').count();
-  if (regions === 0) return 0;
+  const spots = await page.locator('[data-testid^="world-map-spot-"]').count();
+  if (spots === 0) return 0;
   return labelSizes(page);
 };
 const labelSizes = (page) =>
   page.evaluate(() => {
     const spots = [...document.querySelectorAll('[data-testid^="world-map-spot-"], [data-testid^="world-map-region-"]')];
     const sizes = spots.flatMap((spot) => [...spot.querySelectorAll("div")].filter((node) => node.children.length === 0 && node.textContent.trim() && !/ionicons/i.test(getComputedStyle(node).fontFamily)).map((node) => parseFloat(getComputedStyle(node).fontSize)));
-    return Math.min(...sizes);
+    return sizes.length === 0 ? 0 : Math.min(...sizes);
   });
 const asks = async (page, spot, title) => {
   await page.getByTestId(`world-map-spot-${spot}`).click();
@@ -90,6 +94,8 @@ try {
   await expect(page, `Show the whole map zooms out (scale ${fit.toFixed(2)})`, fit < opening);
   await expect(page, "the whole board fits in the window", inside(await boxOf(page, "world-map-board"), await boxOf(page, "world-map-window")));
   await expect(page, "zoomed all the way out, Zoom out and Show the whole map are off", (await page.getByTestId("world-map-zoom-out").isDisabled()) && (await page.getByTestId("world-map-fit").isDisabled()));
+  const regions = await page.getByTestId(/^world-map-region-/).count();
+  await expect(page, `zoomed out, region names show unless the map is below the scale that leaves them out (scale ${fit.toFixed(2)}, ${regions} shown)`, regions > 0 || fit < REGION_TITLES_FROM);
   const least = await smallestLabel(page);
   await expect(page, `zoomed out, no place's or region's name is smaller than ${LEAST_LABEL_PX} px (smallest ${least})`, least >= LEAST_LABEL_PX);
   await expect(page, "zoomed out, the Garden's player count still shows", (await page.getByTestId("world-map-count-garden").count()) === 1);
