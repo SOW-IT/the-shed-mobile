@@ -196,17 +196,17 @@ export const meetBoss = async ({ base, who, name, map, title, kind, label, banne
     await toGarden(page);
     await teleport(page, map, title);
 
-    // It comes with its banner (unless it was already here, from an earlier run of the check).
+    // It comes with its banner, unless it was already here from an earlier run of the check. The first frame the
+    // field draws has the room's monsters, so a boss already here is in it.
     await page.waitForFunction(() => window.seen.me !== null);
+    const wasHere = await page.evaluate(() => window.seen.boss !== null);
     const minusZ = await upIsMinusZ(page);
-    const bannerFrom = await page.evaluate(() => window.seen.banners.length);
     const waitUntil = Date.now() + BOSS_WAIT_MS;
     while (!(await page.evaluate(() => window.seen.boss !== null))) {
       if (Date.now() > waitUntil) throw new Error(`no ${name} came within ${BOSS_WAIT_MS / 1000} s`);
       if (!(await clearGate(page, minusZ))) await page.waitForFunction(() => window.seen.boss !== null, undefined, { timeout: WATCH_SLICE_MS }).catch(() => {});
     }
-    const cameNow = await page.evaluate((from) => window.seen.banners.length > from, bannerFrom);
-    if (cameNow) await expect(page, `the banner reads "${banner}"`, page.evaluate((text) => window.seen.banners.includes(text), banner));
+    if (!wasHere) await expect(page, `the banner reads "${banner}" as it comes`, page.waitForFunction((text) => window.seen.banners.includes(text), banner, { timeout: 5000 }).then(() => true, () => false));
     await page.screenshot({ path: `${out}/${name}-arrives.png` });
 
     // Close up, its name and level are over its head.
