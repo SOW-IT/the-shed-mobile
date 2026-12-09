@@ -279,6 +279,8 @@ export const RUINS_IOS_PERSON = 97;
 // Mountains 3. The Great Yeti check's (plains-great-yeti): a Lv. 50 one, as the Golem King's.
 export const MOUNTAINS_PERSON = 101;
 export const BOSS_YETI_FIGHTER = 102;
+// The iOS Mountains check's own fighter (plains-mountains.ios.yaml), apart from the web check's, as for the Ruins.
+export const MOUNTAINS_IOS_PERSON = 103;
 // The HP bar check (plains-hpbar-now): a level-2 fighter, so a snail takes a few hits and its bar drops more than
 // once. They have a fields row from the list above and play no other part.
 export const HPBAR_PERSON = 21;
@@ -382,6 +384,7 @@ const plainsRows = (now) => [
   plainsRow(person(BOSS_GOLEM_FIGHTER).email, now, { kills: 900, ...GOLEM_FIGHTER_ROW, jobSkills: WARRIOR_MAXED, jobSince: now - DAY }),
   plainsRow(person(RUINS_IOS_PERSON).email, now, { kills: 900, ...RUINS_LEVEL, level: 35, jobSince: now - DAY }),
   plainsRow(person(MOUNTAINS_PERSON).email, now, { kills: 900, ...RUINS_LEVEL, level: 43, jobSince: now - DAY }),
+  plainsRow(person(MOUNTAINS_IOS_PERSON).email, now, { kills: 900, ...RUINS_LEVEL, level: 43, jobSince: now - DAY }),
   plainsRow(person(BOSS_YETI_FIGHTER).email, now, { kills: 900, ...GOLEM_FIGHTER_ROW, jobSkills: WARRIOR_MAXED, jobSince: now - DAY }),
   plainsRow(person(QUEST_KILLER).email, now, { kills: 70, ...FIGHTER_GEAR[2], quests: Object.fromEntries(Object.entries(QUEST_KILLER_QUESTS).map(([id, quest]) => [id, { ...quest, acceptedAt: now - DAY }])) }),
   plainsRow(person(KIT_PERSON).email, now, { ...KIT_ROW, jobSince: now - DAY, quests: { "snail-trouble": { kills: 12, acceptedAt: now - DAY, doneAt: now - DAY }, "more-snail-trouble": { kills: 24, acceptedAt: now - DAY }, "feeling-blue": { kills: 5, acceptedAt: now - DAY } } }),
