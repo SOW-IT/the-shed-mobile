@@ -45,9 +45,9 @@ import { afterDrinking, DRINK_GAP_MS, POTIONS, potionsOf, type PotionId, type Po
 import { cooldownOf, damageShare, type Learned, type SkillId } from "./plainsSkills";
 import type { Combat } from "./plainsCombat";
 import { PARTY_MAX, PARTY_MIN_APP_VERSION, partyExp, partyMates, type PartyView } from "./plainsParty";
-import { WALK_SPEED } from "./world";
+import { DANIEL_KIM, WALK_SPEED } from "./world";
 
-export const PLAINS_MAPS = ["plains1", "plains2", "plains3", "forest1", "forest2", "forest3", "beach1", "beach2", "highlands1", "highlands2", "highlands3"] as const;
+export const PLAINS_MAPS = ["plains1", "plains2", "plains3", "forest1", "forest2", "forest3", "beach1", "beach2", "highlands1", "highlands2", "highlands3", "outpost"] as const;
 export type PlainsMap = (typeof PLAINS_MAPS)[number];
 export const isPlainsMap = (place: unknown): place is PlainsMap => (PLAINS_MAPS as readonly unknown[]).includes(place);
 
@@ -730,6 +730,7 @@ type MapSpec = {
   trees: readonly FieldTree[];
   firstQuestExp?: number;
   shut?: ShutGate;
+  keeper?: Spot;
 };
 type ShutGate = Spot & { title: string; note: string };
 export const RUINS = { title: "The Ruins", recommended: [23, 32] as const, note: "Coming soon", closed: "The Ruins aren't open yet" };
@@ -894,7 +895,23 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     maxKillsPerMinute: 20,
     boss: { kind: GIANT_BULL_KIND, banner: GIANT_BULL_BANNER, drops: GIANT_BULL_DROPS, dropChance: BOSS_DROP_CHANCE, weaponLevel: 30 },
   },
+  outpost: {
+    title: "The Outpost",
+    recommended: [30, null],
+    monsters: [],
+    start: { x: -9.4, z: 6.4 },
+    portals: [{ to: "highlands2", ...NEAR_GATE, title: "The Highlands 2" }],
+    trees: fieldTrees("outpost", ["pine", "round"], [[-5.6, -3.6], [-1.2, -4.4], [4.4, -4.2], [7.8, -0.8], [5.4, 3.6], [-1.6, 1.6]]),
+    maxKillsPerMinute: 0,
+    keeper: { x: DANIEL_KIM.x, z: DANIEL_KIM.z },
+  },
 };
+
+const SOLIDS = new Map<PlainsMap, readonly Spot[]>(PLAINS_MAPS.map((map) => [map, [...PLAINS[map].trees, ...(PLAINS[map].keeper ? [PLAINS[map].keeper] : [])]]));
+const solidsOf = (map: PlainsMap) => SOLIDS.get(map) ?? PLAINS[map].trees;
+export const hasMonsters = (map: PlainsMap) => PLAINS[map].monsters.length > 0;
+/** Every map with monsters, quests and a signpost: all but The Outpost. */
+export const HUNTING_MAPS = PLAINS_MAPS.filter(hasMonsters);
 
 export const recommendedLabel = (map: PlainsMap) => {
   const [low, high] = PLAINS[map].recommended;
@@ -929,6 +946,8 @@ export const mayTeleport = (f: Pick<Fighter, "dead" | "hurtAt">, now: number) =>
 export const levelToEnter = (map: PlainsMap) => PLAINS[map].recommended[0];
 /** Whether `level` is below the map's entry level: Convex's travel, the room's portals and teleports all refuse it. */
 export const tooLowFor = (level: number, to: Portal["to"]) => isPlainsMap(to) && levelToEnter(to) > level;
+/** A map with no monsters (The Outpost) only shuts its teleport below its level: its portal takes anyone (Daniel, 8 Dec, Q13). */
+export const walksInAtAnyLevel = (to: Portal["to"]) => isPlainsMap(to) && !hasMonsters(to);
 export const tooLowNotice = (to: PlainsMap) => `Reach Lv. ${levelToEnter(to)} to go to ${PLAINS[to].title}.`;
 
 type Progress = { level: number; exp: number };
@@ -1152,7 +1171,7 @@ export const treesOf = (map: PlainsMap) => PLAINS[map].trees;
 
 /** Out of any trunk you'd be inside, to its edge: walking into a tree stops you, and walking past it slides you round. */
 const outOfTrees = (at: Spot, map: PlainsMap): Spot => {
-  for (const tree of PLAINS[map].trees) {
+  for (const tree of solidsOf(map)) {
     const dx = at.x - tree.x;
     const dz = at.z - tree.z;
     const gap = Math.hypot(dx, dz);
@@ -1585,8 +1604,10 @@ const kindsHeld = (field: Field) => {
  * share, else the kind furthest under its share. A field left lopsided (by
  * people leaving, or a room from before shares) evens out as kills happen.
  */
+const monstersWanted = (field: Field) => (hasMonsters(field.map) ? monsterCount(Object.keys(field.fighters).length) : 0);
+
 const kindToSpawn = (field: Field, owed: MonsterKind | undefined): MonsterKind => {
-  const shares = monsterShares(field.map, monsterCount(Object.keys(field.fighters).length));
+  const shares = monsterShares(field.map, monstersWanted(field));
   const held = kindsHeld(field);
   if (owed !== undefined && (held.get(owed) ?? 0) < (shares.get(owed) ?? 0)) return owed;
   let best = PLAINS[field.map].monsters[0];
@@ -1807,7 +1828,7 @@ export const removeFighter = (field: Field, id: string) => {
 const regularMonsterCount = (field: Field) => field.monsters.filter((m) => !isBossKind(m.kind)).length;
 
 const fillMonsters = (field: Field) => {
-  const want = monsterCount(Object.keys(field.fighters).length);
+  const want = monstersWanted(field);
   while (regularMonsterCount(field) + field.respawns.length < want) spawn(field);
 };
 
@@ -1842,7 +1863,7 @@ const aroundTrees = (from: Spot, to: Spot, map: PlainsMap): Spot => {
   const uz = dz / length;
   const wide = TREE_TRUNK + TREE_SKIRT;
   let blocker: { tree: Spot; side: number; along: number } | null = null;
-  for (const tree of PLAINS[map].trees) {
+  for (const tree of solidsOf(map)) {
     const cx = tree.x - from.x;
     const cz = tree.z - from.z;
     const along = cx * ux + cz * uz;
@@ -3258,7 +3279,7 @@ const TRUNK_EDGE = 1e-6;
 
 export const reachPastTrees = (from: Spot, dx: number, dz: number, reach: number, map: PlainsMap) => {
   let clear = reach;
-  for (const tree of PLAINS[map].trees) {
+  for (const tree of solidsOf(map)) {
     const cx = tree.x - from.x;
     const cz = tree.z - from.z;
     const along = cx * dx + cz * dz;
@@ -3514,7 +3535,7 @@ const tick = (field: Field, dt: number, events: FieldEvent[]) => {
   const due = field.respawns.filter((at) => at <= field.now);
   if (due.length > 0) {
     field.respawns = field.respawns.filter((at) => at > field.now);
-    const want = monsterCount(Object.keys(field.fighters).length);
+    const want = monstersWanted(field);
     for (let i = 0; i < due.length; i++) {
       const owed = field.owed.shift();
       if (regularMonsterCount(field) < want) spawn(field, owed);

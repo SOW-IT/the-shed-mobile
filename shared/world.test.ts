@@ -460,7 +460,7 @@ describe("takeToken", () => {
 describe("places and the pads between them", () => {
   test("every place has a title, and only the listed ones are places", () => {
     for (const place of PLACES) expect(PLACE_TITLES[place]).toMatch(/^The /);
-    expect(PLACES.map(placeName)).toEqual(["Garden", "Chapel", "Campfire", "Café", "Beach", "Library", "Plains 1", "Plains 2", "Plains 3", "Forest 1", "Forest 2", "Forest 3", "Beach 1", "Beach 2", "Highlands 1", "Highlands 2", "Highlands 3"]);
+    expect(PLACES.map(placeName)).toEqual(["Garden", "Chapel", "Campfire", "Café", "Beach", "Library", "Plains 1", "Plains 2", "Plains 3", "Forest 1", "Forest 2", "Forest 3", "Beach 1", "Beach 2", "Highlands 1", "Highlands 2", "Highlands 3", "Outpost"]);
     expect(placeName("home")).toBe("Home");
     expect(isPlace("chapel")).toBe(true);
     expect(isPlace("moon")).toBe(false);

@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import {
   basicTargets,
+  HUNTING_MAPS,
   GIANT_SNAIL_KIND,
   isBossKind,
   arrivalSpot,
@@ -1004,7 +1005,7 @@ describe("what Convex accepts", () => {
 
   test("a room still on the numbers before the levelling review has its claims taken whole on every map (Convex deploys first)", () => {
     // Each map's best EXP a kill before the review: no map's went down, so no old-room ceiling is needed.
-    const before: Record<PlainsMap, number> = { plains1: 2, plains2: 7, plains3: 15, forest1: 22, forest2: 28, forest3: 40, beach1: 29, beach2: 35, highlands1: 57, highlands2: 69, highlands3: 92 };
+    const before: Record<PlainsMap, number> = { plains1: 2, plains2: 7, plains3: 15, forest1: 22, forest2: 28, forest3: 40, beach1: 29, beach2: 35, highlands1: 57, highlands2: 69, highlands3: 92, outpost: 0 };
     for (const map of PLAINS_MAPS) {
       const kills = 10;
       const after = acceptClaim(map, { level: 20, exp: 0, credit: kills, creditAt: T0, batch: 0 }, { batch: 1, exp: kills * before[map], kills, spoils: {}, died: false }, T0);
@@ -1117,7 +1118,7 @@ describe("quests", () => {
   });
 
   test("quest EXP is a share of the bar at the map's middle level on every map: 72% at Lv. 1 tapering to 24%, 20% more for each follow-up, to the nearest 5, a bump on top of 8 to 40 kills' worth (at most 39) (Daniel, 6 Dec, Q92; 7 Dec: all maps by level, then 60% / 50% / 40% at Lv. 1 / 3 / 8 down toward 20%; 8 Dec: \"for exp, instead of 30% just do around 20% more than before\")", () => {
-    const table: Record<PlainsMap, [number, number, number]> = {
+    const table: Record<PlainsMap, number[]> = {
       plains1: [80, 95, 110],
       plains2: [145, 175, 210],
       plains3: [360, 430, 520],
@@ -1129,6 +1130,7 @@ describe("quests", () => {
       highlands1: [2125, 2550, 3060],
       highlands2: [2875, 3450, 4140],
       highlands3: [3730, 4475, 5375],
+      outpost: [],
     };
     for (const map of PLAINS_MAPS) expect(questsOn(map).map(questExp), map).toEqual(table[map]);
     expect(questBarShare(1)).toBeCloseTo(0.72, 6);
@@ -1141,8 +1143,8 @@ describe("quests", () => {
       expect(questBarShare(level), `Lv. ${level}`).toBeGreaterThan(0.24);
     }
     for (let level = 2; level < 30; level++) expect(expToNext(level) * questBarShare(level), `Lv. ${level}`).toBeGreaterThan(expToNext(level - 1) * questBarShare(level - 1));
-    for (const map of PLAINS_MAPS) expect(Math.abs(questExp(questsOn(map)[0]) - Math.min((expToNext(questLevel(map)) / 0.8) * questBarShare(questLevel(map)), 39 * questKillExp(map))), map).toBeLessThanOrEqual(3);
-    for (const map of PLAINS_MAPS) {
+    for (const map of HUNTING_MAPS) expect(Math.abs(questExp(questsOn(map)[0]) - Math.min((expToNext(questLevel(map)) / 0.8) * questBarShare(questLevel(map)), 39 * questKillExp(map))), map).toBeLessThanOrEqual(3);
+    for (const map of HUNTING_MAPS) {
       const kills = questExp(questsOn(map)[0]) / questKillExp(map);
       expect(kills, map).toBeGreaterThan(8);
       expect(kills, map).toBeLessThan(40);
@@ -1150,7 +1152,7 @@ describe("quests", () => {
     expect(questLevel("plains1")).toBe(2);
     expect(questLevel("forest1")).toBe(10);
     expect(questLevel("forest2")).toBe(13);
-    const mainRoad = PLAINS_MAPS.filter((map) => !map.startsWith("beach"));
+    const mainRoad = HUNTING_MAPS.filter((map) => !map.startsWith("beach"));
     const firsts = mainRoad.map((map) => questExp(questsOn(map)[0]));
     for (let i = 1; i < firsts.length; i++) expect(firsts[i], mainRoad[i]).toBeGreaterThan(firsts[i - 1]);
     expect(questExp("pinch-and-oink")).toBeGreaterThan(questExp("into-the-woods"));
@@ -1215,7 +1217,7 @@ describe("The Plains 2 and 3", () => {
   test("edge portals join the maps both ways, and each map's signpost, near where you arrive, has that map's own quests", () => {
     expect(PLAINS.plains1.portals.map((p) => p.to)).toEqual(["garden", "plains2"]);
     expect(PLAINS.plains2.portals.map((p) => p.to)).toEqual(["plains1", "plains3"]);
-    for (const map of PLAINS_MAPS) {
+    for (const map of HUNTING_MAPS) {
       const sign = PLAINS[map].signpost;
       expect(sign?.quests).toBe(map);
       expect(sign && Math.hypot(sign.x - PLAINS[map].start.x, sign.z - PLAINS[map].start.z)).toBeLessThan(3.5);
@@ -1576,7 +1578,7 @@ describe("Pierce shields you from bumps", () => {
 });
 
 test("every signpost offers three quests, each after the one before, bigger and better paid", () => {
-  for (const map of PLAINS_MAPS) {
+  for (const map of HUNTING_MAPS) {
     const here = QUEST_IDS.filter((id) => QUESTS[id].map === map);
     expect(here).toHaveLength(3);
     const [first, second, third] = here;

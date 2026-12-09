@@ -171,6 +171,7 @@ export const FIELD_ART: Record<PlainsMap, ImageSourcePropType> = {
   highlands1: require("../../../assets/images/plains/field-highlands-1.jpg") as ImageSourcePropType,
   highlands2: require("../../../assets/images/plains/field-highlands-2.jpg") as ImageSourcePropType,
   highlands3: require("../../../assets/images/plains/field-highlands-3.jpg") as ImageSourcePropType,
+  outpost: require("../../../assets/images/plains/field-outpost.jpg") as ImageSourcePropType,
 };
 
 type TreeArt = { source: ImageSourcePropType; half: number; aspect: number };

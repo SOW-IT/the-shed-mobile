@@ -8,7 +8,7 @@ import { Sideways, useSideways } from "@/components/games/Sideways";
 import { GoldCoin } from "@/components/games/GoldCoin";
 import { coinCount } from "@shared/coins";
 import { allMaxed, learnedOf, pointsLeft } from "@shared/plainsSkills";
-import { atSignpost, expToNext, facesCamera, galeLength, gaitLift, gaitTilt, HAWK_HIGH, hawkHeight, isBossKind, isPlainsMap, KNOCK_MS, MAP_ART, MAX_LEVEL, maxHp, MONSTERS, PLAINS, PORTAL_STAND_MS, portalAt, questMark, questProgressText, QUESTS, recommendedLabel, RUINS, settledProgress, shutGateAt, SPAWN_MS, STOMP_RADIUS, stompOf, stompWindupOf, moveLasts, moveSpecOf, swingMs, tooLowFor, treesOf, type PlainsMap, type QuestId, type QuestMark, type QuestState, type Signpost } from "@shared/plains";
+import { atSignpost, expToNext, facesCamera, galeLength, gaitLift, gaitTilt, HAWK_HIGH, hawkHeight, isBossKind, isPlainsMap, KNOCK_MS, MAP_ART, MAX_LEVEL, maxHp, MONSTERS, PLAINS, PORTAL_STAND_MS, portalAt, questMark, questProgressText, QUESTS, recommendedLabel, RUINS, settledProgress, shutGateAt, SPAWN_MS, STOMP_RADIUS, stompOf, stompWindupOf, moveLasts, moveSpecOf, swingMs, tooLowFor, treesOf, walksInAtAnyLevel, type PlainsMap, type QuestId, type QuestMark, type QuestState, type Signpost } from "@shared/plains";
 import { castCooldownOf, castLevelOf, castName, chargeGrowth, isChargeSkill, isJobSkillId, jobOf, jobRadius, jobSkillsWaiting, jobSkillLevel, jobSlotsOf, classLearnedOf, type CastSkill } from "@shared/plainsJobs";
 import { slotsFor } from "@shared/plainsHud";
 import type { SeenFighter, SeenMonster } from "@shared/plainsRoom";
@@ -78,6 +78,8 @@ import { COOLING_ICON_OPACITY, cooldownLeft } from "./skillReady";
 import { ReadyBorder, ReadyHalo, ReadyIcon, useReadyFlash } from "./ReadyFlash";
 import { touchOf, unturnedTouches } from "./touches";
 import { BODY_REACH, bodyGap, fieldTap, onBody, unmodified } from "./fieldTap";
+import { KEEPER_TAP, KeeperArt } from "./KeeperArt";
+import { fieldKeeperIn as keeperIn } from "@shared/plainsShops";
 import { offButton, touchAsk, withOff } from "./skillQueue";
 import { KeysCard } from "../KeysCard";
 import { closeTopmost, drinksPotion, swallowsHeldPress, fighterPanelOf, keyOutcome, moveOf, playKeysFree, shortcutOf, skillSlotOf, steersOrAttacks, typingIn, type KeyPanel, type Shortcut } from "../webKeys";
@@ -138,6 +140,10 @@ type Props = {
   onReact?: (id: EmoteId) => void;
   covered?: boolean;
   chatOpen?: boolean;
+  /** Opens the shop of the keeper standing in this map (Daniel Kim in The Outpost). */
+  onShop?: () => void;
+  /** The shop panel, drawn over the field while it is open. */
+  shop?: ReactNode;
 };
 
 type Joystick = { finger: number; x: number; y: number; dx: number; dy: number; moved: boolean };
@@ -159,7 +165,7 @@ export const PlainsView = (props: Props) => {
   );
 };
 
-const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onExit, onDepart, onDrawn, chatLog, onChat, covered = false, chatOpen = false, backAsked = false, onBackSeen, onProfile, placeCounts, talkers = NO_TALKERS, talkNow = Date.now, onReact, sideways }: Props & { sideways: SidewaysView }) => {
+const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onExit, onDepart, onDrawn, chatLog, onChat, covered = false, chatOpen = false, backAsked = false, onBackSeen, onProfile, placeCounts, talkers = NO_TALKERS, talkNow = Date.now, onReact, onShop, shop, sideways }: Props & { sideways: SidewaysView }) => {
   const safe = useSafeAreaInsets();
   const insets = sideways.insets ?? safe;
   const turnedRef = useRef(sideways.turned);
@@ -538,6 +544,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
       const fighter = fighterAt(x, y);
       const tap = fieldTap({
         sign: signpostAt(view, map, x, y),
+        keeper: onShop !== undefined && keeperAt(view, map, x, y),
         fighter: fighter ? { id: fighter.fighter.id, tagged: fighter.tagged } : null,
         monster: monsterAt(x, y)?.id ?? null,
         me: view !== null && me !== undefined && onBody(view, me, x, y),
@@ -546,11 +553,12 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
       });
       if (!tap) return;
       if ("quests" in tap) setQuestsOpen(tap.quests.quests);
+      else if ("shop" in tap) onShop?.();
       else if ("fighter" in tap) setFighterOpen(tap.fighter);
       else if ("mine" in tap) setFighterOpen(me?.id ?? null);
       else lockOnto(tap.lock);
     },
-    [lockOnto, map, monsterAt, fighterAt, camNow, setQuestsOpen, setFighterOpen, frames]
+    [lockOnto, map, monsterAt, fighterAt, camNow, setQuestsOpen, setFighterOpen, frames, onShop]
   );
   const touchesDown = useCallback(
     (event: GestureTouchEvent) => {
@@ -990,6 +998,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
       ) : null}
       {game.partyAsks[0] ? <PartyAskCard key={game.partyAsks[0].from} ask={game.partyAsks[0]} onAnswer={(accept) => game.answerParty(game.partyAsks[0].from, accept)} /> : null}
       <PartyToast note={partyControls.note} />
+      {shop}
       {questsOpen ? <PlainsQuestCard frames={frames} map={map} maps={[questsOpen]} unsavedKills={game.kills.unsavedBy} onClaim={game.claimQuest} onClose={() => setQuestsOpen(null)} /> : null}
       {reactionsOpen && onReact ? (
         <ReactionsCard
@@ -1345,6 +1354,11 @@ const signpostAt = (cam: PlainsCamera | null, map: PlainsMap, x: number, y: numb
   return Math.hypot(at.x - x, at.y - y) < Math.max(SIGN_TAP_MIN, SIGN_TAP * cam.k) ? sign : null;
 };
 
+const keeperAt = (cam: PlainsCamera | null, map: PlainsMap, x: number, y: number) => {
+  const keeper = keeperIn(map);
+  return cam !== null && keeper !== null && bodyGap(cam, keeper, x, y) < Math.max(SIGN_TAP_MIN, KEEPER_TAP * cam.k);
+};
+
 const DRINK_AURA_MS = 900;
 const DRINK_SPARKS = [-0.32, -0.12, 0.1, 0.3];
 
@@ -1478,6 +1492,7 @@ const Scene = ({ frames, size, bottomClear, map, look, mark, buttons, calm }: Om
   const cloudNow = useTicked(frames, (view) => (calm ? 0 : stepped(view?.now ?? 0, CLOUD_STEP_MS)));
   const nearOf = useMemo(() => nearPointsOn(flat), [flat]);
   const sign = PLAINS[map].signpost;
+  const keeper = keeperIn(map);
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
       <Reanimated.View style={[StyleSheet.absoluteFill, sliding]} testID="plains-world">
@@ -1492,6 +1507,7 @@ const Scene = ({ frames, size, bottomClear, map, look, mark, buttons, calm }: Om
         ))}
         {PLAINS[map].shut ? <FieldShutGate frames={frames} size={size} bottomClear={bottomClear} flat={flat} map={map} buttons={buttons} /> : null}
         {sign ? <SignpostView cam={flat} sign={sign} mark={mark} now={artNow} /> : null}
+        {keeper ? <KeeperArt cam={flat} keeper={keeper} /> : null}
         <FieldTrees frames={frames} size={size} bottomClear={bottomClear} flat={flat} map={map} nearOf={nearOf} />
         <FieldPlants frames={frames} size={size} bottomClear={bottomClear} flat={flat} calm={calm} />
         <Cast frames={frames} size={size} bottomClear={bottomClear} flat={flat} look={look} map={map} calm={calm} />
@@ -1594,7 +1610,7 @@ const FieldTooLow = ({ frames, size, bottomClear, map, buttons }: { frames: Fram
     (view) => {
       const cam = camFor(size, view, bottomClear);
       const onPortal = view ? portalAt(map, view.me) : null;
-      return cam && view && onPortal && tooLowFor(view.me.level, onPortal.to) ? tooLowSpot(cam, onPortal, buttons) : NO_LABEL;
+      return cam && view && onPortal && tooLowFor(view.me.level, onPortal.to) && !walksInAtAnyLevel(onPortal.to) ? tooLowSpot(cam, onPortal, buttons) : NO_LABEL;
     },
     sameEntries
   );

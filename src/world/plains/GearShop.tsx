@@ -9,19 +9,20 @@ import { SharpScrollView } from "@/components/ui/SharpScrollView";
 import { coinCount } from "@shared/coins";
 import { SPOIL_NAMES, spoilPrice, type SpoilId } from "@shared/plains";
 import { SPOIL_ART } from "./plainsArt";
-import { canEquip, classLockOf, classOnlyLabel, compareToWorn, GEAR, GEAR_IDS, gearOfSlot, needsConfirm, ownedCount, sellPrice, STARTER_SWORD, type GearId, type GearSpec } from "@shared/plainsGear";
+import { canEquip, classLockOf, classOnlyLabel, compareToWorn, GEAR, GEAR_IDS, needsConfirm, ownedCount, sellPrice, STARTER_SWORD, type GearId, type GearSpec } from "@shared/plainsGear";
 import { JOBS } from "@shared/plainsJobs";
 import { glass, gold, hud, plains as colours, tiles } from "../palette";
 import { CoinText, CountBadge, ItemTile, Pill, restoreIcon, StatChip, statIcon, TileGrid } from "./ItemTile";
 import { JobBadge } from "./JobBadge";
 import { fieldsOf, SLOT_NAMES, useEquip } from "./FieldsBag";
 import { GearThumb } from "./GearThumb";
-import { PACK_PRICE, packsThatFit, POTION_CARRY_MAX, POTION_IDS, POTIONS, potionsOf, type PotionId } from "@shared/plainsPotions";
+import { packPrice, packsThatFit, POTION_CARRY_MAX, POTIONS, potionsOf, type PotionId } from "@shared/plainsPotions";
+import { gearSoldBy, potionsSoldBy, type GearKeeper } from "@shared/plainsShops";
 import { PotionIcon } from "./PotionIcon";
 import { TapBox } from "./TapBox";
 
 
-type WilfredTab = "swords" | "armour" | "potions" | "sell";
+type GearShopTab = "swords" | "armour" | "potions" | "sell";
 
 const BUY_PACKS = [1, 5] as const;
 const EFFECT_TEXT = { hp: "HP", mp: "MP" } as const;
@@ -29,7 +30,7 @@ const EFFECT_TEXT = { hp: "HP", mp: "MP" } as const;
 
 const failure = (e: unknown) => (e instanceof ConvexError ? String(e.data) : "That didn't go through.");
 
-export const WilfredShop = ({ tab, balance, itemStyle, onDone }: { tab: WilfredTab; balance: number; itemStyle: (i: number) => object | null; onDone: (text: string) => void }) => {
+export const GearShop = ({ keeper, tab, balance, itemStyle, onDone }: { keeper: GearKeeper; tab: GearShopTab; balance: number; itemStyle: (i: number) => object | null; onDone: (text: string) => void }) => {
   const mine = useQuery(api.plains.mine);
   const { level, owned, worn, job } = fieldsOf(mine);
   const buyGear = useMutation(api.plains.buyGear);
@@ -73,12 +74,12 @@ export const WilfredShop = ({ tab, balance, itemStyle, onDone }: { tab: WilfredT
     const held = potionsOf(mine?.potions);
     const buyButton = (id: PotionId, packs: number) => {
       const count = packs * POTIONS[id].pack;
-      const cost = PACK_PRICE * packs;
+      const cost = packPrice(id, packs);
       const blocked = working || packs > packsThatFit(held, id) || balance < cost;
       return (
         <TapBox
           key={packs}
-          onPress={() => buy({ name: `${count} ${POTIONS[id].name.toLowerCase()}s`, price: cost, art: <PotionIcon potion={id} size={44} />, buy: async () => `${POTIONS[id].name} ×${(await buyPotions({ potion: id, packs })).held}.` })}
+          onPress={() => buy({ name: `${count} ${POTIONS[id].name.toLowerCase()}s`, price: cost, art: <PotionIcon potion={id} size={44} />, buy: async () => `${POTIONS[id].name} ×${(await buyPotions({ potion: id, packs, keeper })).held}.` })}
           disabled={blocked}
           accessibilityRole="button"
           accessibilityLabel={`Buy ${count} ${POTIONS[id].name.toLowerCase()}s for ${coinCount(cost)}`}
@@ -97,7 +98,7 @@ export const WilfredShop = ({ tab, balance, itemStyle, onDone }: { tab: WilfredT
     return (
       <>
         <SharpScrollView style={styles.scroll} contentContainerStyle={styles.list}>
-          {POTION_IDS.filter((id) => POTIONS[id].onSale).map((id, i) => {
+          {potionsSoldBy(keeper).map((id, i) => {
             const spec = POTIONS[id];
             return (
               <Animated.View key={id} style={itemStyle(2 + i)}>
@@ -189,7 +190,7 @@ export const WilfredShop = ({ tab, balance, itemStyle, onDone }: { tab: WilfredT
                     stat={<StatChip icon={statIcon(GEAR[id].slot === "sword")} value={statValue(id)} />}
                     footer={
                       <TapBox
-                        onPress={() => void run(async () => `Sold for ${(await sellGear({ item: id })).coins} coins.`)}
+                        onPress={() => void run(async () => `Sold for ${(await sellGear({ item: id, keeper })).coins} coins.`)}
                         disabled={working}
                         accessibilityRole="button"
                         accessibilityLabel={`Sell the ${GEAR[id].name} for ${sellPrice(id)} coins`}
@@ -217,7 +218,7 @@ export const WilfredShop = ({ tab, balance, itemStyle, onDone }: { tab: WilfredT
             ) : null}
             {choice ? (
               <TapBox
-                onPress={() => void run(async () => `Sold for ${coinCount((await sellSpoils({ stack: choice })).coins)}.`)}
+                onPress={() => void run(async () => `Sold for ${coinCount((await sellSpoils({ stack: choice, keeper })).coins)}.`)}
                 disabled={working}
                 accessibilityRole="button"
                 accessibilityLabel="Sell this stack"
@@ -232,7 +233,7 @@ export const WilfredShop = ({ tab, balance, itemStyle, onDone }: { tab: WilfredT
             ) : null}
             {spoils.length > 0 ? (
               <TapBox
-                onPress={() => void run(async () => `Sold for ${coinCount((await sellSpoils({})).coins)}.`)}
+                onPress={() => void run(async () => `Sold for ${coinCount((await sellSpoils({ keeper })).coins)}.`)}
                 disabled={working}
                 accessibilityRole="button"
                 accessibilityLabel={`Sell all spoils for ${coinCount(allSpoils)}`}
@@ -252,7 +253,7 @@ export const WilfredShop = ({ tab, balance, itemStyle, onDone }: { tab: WilfredT
     );
   }
 
-  const ids: GearId[] = tab === "swords" ? gearOfSlot("sword") : [...gearOfSlot("helmet"), ...gearOfSlot("body")];
+  const ids: GearId[] = tab === "swords" ? gearSoldBy(keeper, "sword") : [...gearSoldBy(keeper, "helmet"), ...gearSoldBy(keeper, "body")];
   const action = (id: GearId) => {
     const spec: GearSpec = GEAR[id];
     const slot = spec.slot;
@@ -300,7 +301,7 @@ export const WilfredShop = ({ tab, balance, itemStyle, onDone }: { tab: WilfredT
     const short = balance < GEAR[id].price;
     return (
       <TapBox
-        onPress={() => buy({ name: GEAR[id].name, price: GEAR[id].price, art: <GearThumb item={id} size={44} />, buy: async () => (await buyGear({ item: id }), `${GEAR[id].name} bought.`) })}
+        onPress={() => buy({ name: GEAR[id].name, price: GEAR[id].price, art: <GearThumb item={id} size={44} />, buy: async () => (await buyGear({ item: id, keeper }), `${GEAR[id].name} bought.`) })}
         disabled={working || short}
         accessibilityRole="button"
         accessibilityLabel={`Buy the ${GEAR[id].name} for ${GEAR[id].price} coins`}
@@ -313,7 +314,7 @@ export const WilfredShop = ({ tab, balance, itemStyle, onDone }: { tab: WilfredT
       </TapBox>
     );
   };
-  const groups = tab === "swords" ? [ids] : [ids.filter((id) => GEAR[id].slot === "helmet"), ids.filter((id) => GEAR[id].slot === "body")];
+  const groups = (tab === "swords" ? [ids] : [ids.filter((id) => GEAR[id].slot === "helmet"), ids.filter((id) => GEAR[id].slot === "body")]).filter((group) => group.length > 0);
   return (
     <>
       <SharpScrollView style={styles.scroll} contentContainerStyle={styles.list}>

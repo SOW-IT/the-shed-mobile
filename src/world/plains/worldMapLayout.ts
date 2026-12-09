@@ -23,6 +23,7 @@ export const SPOTS: Record<MapPlace, At> = {
   highlands1: { x: 532, y: TOP_ROW },
   highlands2: { x: 602, y: MIDDLE_ROW },
   highlands3: { x: 672, y: TOP_ROW },
+  outpost: { x: 692, y: BRANCH_ROW },
 };
 export const ROADS: readonly (readonly [MapPlace, MapPlace])[] = [
   ["garden", "plains1"],
@@ -36,6 +37,7 @@ export const ROADS: readonly (readonly [MapPlace, MapPlace])[] = [
   ["forest3", "highlands1"],
   ["highlands1", "highlands2"],
   ["highlands2", "highlands3"],
+  ["highlands2", "outpost"],
 ];
 export const LOCKED_SPOTS: readonly LockedSpot[] = [{ id: "ruins", title: RUINS.title, note: RUINS.note, x: 602, y: BRANCH_ROW, from: "highlands2" }];
 export const REGIONS: readonly Region[] = [

@@ -17,7 +17,7 @@ import { ANIMALS, BUILDINGS, buildingFor, cleanName, FEED_BUYS, FEED_IDS, FEEDS,
 import { AnimalThumb, FeedThumb, GoodThumb, TagThumb } from "./Animals";
 import { KEEPERS, SHOP_TABS, type Keeper, type Tab } from "./shopTabs";
 import { Days } from "./FarmPanels";
-import { WilfredShop } from "./plains/WilfredShop";
+import { GearShop } from "./plains/GearShop";
 import { ClassTab } from "./plains/ClassTab";
 
 type Wallet = { balance: number; items: Record<string, number>; wallpapers: string[] };
@@ -226,8 +226,8 @@ export const ShopPanel = ({
         </Animated.View>
         {tab === "class" ? (
           <ClassTab keeper={keeper} balance={balance} onDone={onBought} />
-        ) : keeper === "wilfred" ? (
-          <WilfredShop tab={tab === "armour" || tab === "sell" || tab === "potions" ? tab : "swords"} balance={balance} itemStyle={(n) => itemStyle(overlay, n)} onDone={onBought} />
+        ) : keeper === "wilfred" || keeper === "danielkim" ? (
+          <GearShop keeper={keeper} tab={tab === "armour" || tab === "sell" || tab === "potions" ? tab : "swords"} balance={balance} itemStyle={(n) => itemStyle(overlay, n)} onDone={onBought} />
         ) : (
           <>
         {tab === "seeds" ? (
