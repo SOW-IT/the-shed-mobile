@@ -2209,6 +2209,37 @@ iOS Simulator, standing in The Plains 1, app CPU: 39.1% before, 38.9% after (no 
 - Reanimated's `IOS_SYNCHRONOUSLY_UPDATE_UI_PROPS` (and `ANDROID_SYNCHRONOUSLY_UPDATE_UI_PROPS`) static flags apply transform and opacity straight to the native views without a shadow-tree commit. That is most of the UI thread's work standing in a field. They are native flags (`package.json` → `reanimated.staticFeatureFlags`), so they change the fingerprint and wait for a store build; try them on a staging build first.
 - The Simulator's numbers need a Release native build to be trusted; the dev client is a debug build.
 
+## The Outpost, Daniel Kim's shop, the Lv. 30 gear move and Elixirs as built (10 Dec 2026, `feat/plains-outpost`)
+
+Work item 2b of the next-work guide (#862, section 7), from Daniel's answers of 8 Dec:
+
+> Q11 New base area after The Ruins 2, only Lv. 30+ may enter. Daniel Kim's shop there sells all Lv. 30+ equipment (the existing Lv. 30 Runed armour and Lv. 30 class weapons move from Wilfred to Daniel Kim, plus the new 40/50 gear). Wilfred Teh sells only gear below Lv. 30.
+> Q13 settled (Daniel 2026-12-08): players under Lv. 30 CAN walk into The Outpost through The Ruins 2's portal; only teleporting there needs Lv. 30.
+> Q14 The Outpost is like the Garden but landscape, joystick walking like the Plains, no monsters. Daniel Kim's shop there. One portal back to The Ruins 2.
+> Q15 Daniel Kim sells Lv. 30+ gear, all potions plus higher potions healing 200-300+ (decided: Elixir 250 HP, Grand elixir 400 HP), buys spoils and gear.
+
+and of 9 Dec, 5:29pm: "the elixirs can be 300hp for 1 coin" and "daniel kim can be the same as one that exists in prod".
+
+- **The Outpost is a field map with no monsters** (`PLAINS.outpost` in `shared/plains.ts`: `recommended: [30, null]`, `monsters: []`, no signpost, no boss, `maxKillsPerMinute: 0`). Landscape, the joystick, the camera, the fence and the portals are the field's own. `monstersWanted` is 0 for a map with no monsters, so `kindToSpawn`, `fillMonsters` and the respawn tick spawn nothing however many people come; `HUNTING_MAPS` is every map but this one, for the tests and the pace model that walk every map with monsters. Its art (`field-outpost.jpg`) is The Highlands 1 repainted by Gemini (agy, one round) as a camp: tents, crates, barrels, a fire pit, lanterns and a rug, all on the edges, nothing solid where you walk.
+- **Getting in.** The Ruins 2's branch gate leads in and The Outpost's one portal leads back. A portal takes anyone; the World map's teleport needs Lv. 30 (`levelToEnter`, "Lv. 30+"), refused by Convex's travel and the room as for every map. Standing on The Ruins 2's gate below Lv. 30 doesn't say "Your level is too low for this area" (`walksInAtAnyLevel`): Q13 says you may walk in.
+- **Daniel Kim** (`DANIEL_KIM` in `shared/world.ts`) stands in The Outpost by the fire pit, at (-5.4, 3.4), clear of the portal and where you arrive. He is drawn in the field's world layer (`KeeperArt.tsx`) with a "🛒 Daniel Kim" tag, and a tap on him opens his shop, the way a tap on a signpost opens its quests (`fieldTap`'s `shop`). He is solid: his spot is a trunk in the field's collision (`solidsOf`), so fighters walk round him. **His look is our pick**: the app has no Daniel Kim character (only Sijin, Josh Kim, Wilfred and Josh Quek), and reading Daniel's own World look from production needs prod access an agent doesn't have. It is one `look` object to swap.
+- **The shop in a field.** `ShopPanel` is drawn inside `PlainsView` (its `shop` prop) while the field is covered, so it turns with the field on a phone held upright. Esc closes it on web. Daniel Kim's tabs are Weapons, Armour, Potions and Sell; the class reset stays with Wilfred. `WilfredShop.tsx` is now `GearShop.tsx`, serving either keeper; its test IDs keep their `wilfred-` names.
+- **The seller rule** (`shared/plainsShops.ts`), read by the shop and by Convex: `gearSellerOf` is Daniel Kim from Lv. 30 (`HIGH_GEAR_LEVEL`) and Wilfred below it; a potion's `seller` is `everyone`, `danielkim` or `nobody`. The Lv. 40 and 50 gear (item 2c) joins Daniel Kim's list by its level alone.
+- **Convex.** `buyGear`, `sellGear`, `sellSpoils` and `buyPotions` take an optional `keeper` (`"wilfred"` when left out, as every released app calls them). Each checks you stand where that keeper is (`atKeeper`), and a piece the other keeper sells is refused with their name: "Daniel Kim sells that in The Outpost." / "Wilfred Teh sells that in The Garden." Either keeper buys any spoil or spare piece. `resetJob` is Wilfred's alone, as before. No schema change.
+- **Elixirs** (`shared/plainsPotions.ts`): the Elixir heals 250 HP, 6 for 5 coins; the Grand elixir heals 400 HP, 3 for 4 coins. Each potion now carries its own pack `price` (`packPrice`; `PACK_PRICE` is gone), so all six come to 300 HP a coin:
+
+  | Potion | HP | Pack | Coins | HP a coin |
+  | --- | --- | --- | --- | --- |
+  | Red | 30 | 10 | 1 | 300 |
+  | Greater | 75 | 4 | 1 | 300 |
+  | Mega | 150 | 2 | 1 | 300 |
+  | Elixir | 250 | 6 | 5 | 1,500 / 5 = 300 |
+  | Grand elixir | 400 | 3 | 4 | 1,200 / 4 = 300 |
+
+  Six and three are the smallest packs that come to whole coins at 300 HP a coin. You still carry 100 of each (16 packs of Elixirs, 33 of Grand elixirs). Either can go in the potion slot.
+- **Older apps.** They don't know `outpost`: they see the Garden and never join it, and their World map has no spot for it, as for every new map. Their Wilfred still lists the Runed set and the Lv. 30 weapons; buying one is now refused with "Daniel Kim sells that in The Outpost." as a toast (an allowed change: the error path exists). Someone else's Elixir drink shows on an older phone as a heal number and a red aura (`fieldEffects` drops a potion id it doesn't know, and `DrinkAura` falls back to red), and their Bag drops the Elixirs it can't name (`potionsOf`); their potion slot falls back to the red potion.
+- **Tests.** `shared/plainsOutpost.test.ts` (no monsters with any number of people, the portal both ways, Lv. 30 to teleport, no too-low label, Daniel Kim's spot and his trunk), `shared/plainsShops.test.ts` (who sells each piece and potion; Wilfred nothing from Lv. 30), `shared/plainsPotions.test.ts` (prices, 300 HP a coin), `convex/plains.test.ts` ("Daniel Kim in The Outpost"), `shared/plainsRoom.test.ts` (the room's teleport at Lv. 29 and 30). Web: `plains-outpost` (a seeded Lv. 30 Warrior teleports in, taps Daniel Kim, sees the Lv. 30 gear and the Elixirs, buys six Elixirs, sells spoils and a helmet, closes the shop with Esc, and the shop fits a 667x375 screen; a seeded Lv. 28 walks in from The Ruins 2 and is never told the level is too low).
+
 ## Next agent: start here
 
 1. **PR 1 and PR 2 are fully decided** (rounds 1 to 4, 3 Dec 2026). Build from the statuses above, not the recommendations: where they differ, the status wins.
