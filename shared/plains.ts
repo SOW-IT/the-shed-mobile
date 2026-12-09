@@ -1104,7 +1104,7 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
       { to: "desert2", ...FAR_GATE, title: "The Desert 2" },
     ],
     signpost: { ...SIGNPOST_SPOT, quests: "desert1" },
-    trees: fieldTrees("desert1", ["cactus", "palm", "cactus"], [[-5.6, -3.8], [0.2, -4.6], [6.2, -3], [-4.4, 1.4], [-1, 2.8], [4.6, 1.2], [6.6, 5]]),
+    trees: fieldTrees("desert1", ["cactus", "palm", "cactus"], [[-5.6, -3.8], [0.2, -4.5], [6.2, -3], [-4.4, 1.4], [-1, 2.8], [4.6, 1.2], [6.6, 5]]),
     maxKillsPerMinute: 20,
   },
   desert2: {
@@ -1117,7 +1117,7 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
       { to: "desert3", ...FAR_GATE, title: "The Desert 3" },
     ],
     signpost: { ...SIGNPOST_SPOT, quests: "desert2" },
-    trees: fieldTrees("desert2", ["cactus"], [[-4, -4.4], [1.8, -3.6], [6.8, -4.6], [-5.8, -0.2], [-2.4, 2.6], [3.4, 1.8], [6, 4.4]]),
+    trees: fieldTrees("desert2", ["cactus"], [[-4, -4.4], [1.8, -3.6], [6.8, -4.5], [-5.8, -0.2], [-2.4, 2.6], [3.4, 1.8], [6, 4.4]]),
     maxKillsPerMinute: 20,
   },
   desert3: {

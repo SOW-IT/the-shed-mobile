@@ -239,7 +239,7 @@ try {
 
   await toGarden(page);
   await teleportFromGarden(page, "highlands3", "The Highlands 3");
-  await page.getByTestId("plains-portal-desert1").waitFor({ state: "attached" });
+  await page.getByTestId("plains-minimap-portal-desert1").waitFor({ state: "attached" });
   await expect(page, "walked through The Highlands 3's far gate into The Desert 1", walkThrough(page, "plains-minimap-portal-desert1", "The Desert 1"));
   await arriveIn(page, "The Desert 1");
   await page.getByTestId("plains-minimap-portal-highlands3").waitFor({ state: "attached" });
