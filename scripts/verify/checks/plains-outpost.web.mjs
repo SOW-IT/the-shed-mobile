@@ -208,6 +208,15 @@ const insidePage = (page, testId, { width, height }) =>
     [testId, width, height],
   );
 
+// Daniel, 10 Dec: the shop starts no lower than the chat log, so it covers it. Turned, the field's top is the screen's right.
+const coversChat = (page, turned = false) =>
+  page.evaluate((sideways) => {
+    const shop = document.querySelector('[data-testid="world-shop"]')?.getBoundingClientRect();
+    const chat = document.querySelector('[data-testid="plains-chat"]')?.getBoundingClientRect();
+    if (!shop || !chat || shop.width === 0 || chat.width === 0) return false;
+    return sideways ? shop.right >= chat.right : shop.top <= chat.top;
+  }, turned);
+
 const signIn = async (who, device = { viewport: ROOMY }) => {
   const email = person(who).email;
   console.log(`signed in as ${email}`);
@@ -280,6 +289,7 @@ try {
 
   await openShop(buyer);
   await expect(buyer, "the shop is Daniel Kim's", buyer.getByTestId("world-shop").getByText("Daniel Kim", { exact: true }).isVisible());
+  await expect(buyer, "Daniel Kim's shop covers the chat log", coversChat(buyer));
   await expect(buyer, "Daniel Kim has no Class tab", (await buyer.getByTestId("world-shop-tab-class").count()) === 0);
   await buyer.getByTestId("wilfred-item-champion-greatsword").waitFor();
   for (const id of ["warlord-greatsword", "dragonslayer-greatsword"]) await expect(buyer, `Daniel Kim sells the ${id}`, buyer.getByTestId(`wilfred-item-${id}`).count().then((n) => n === 1));
@@ -319,6 +329,7 @@ try {
   await shopTab(buyer, "potions");
   await buyer.getByTestId("wilfred-item-grand-elixir").waitFor();
   await expect(buyer, "on a 667x375 phone Daniel Kim's shop fits the screen", insidePage(buyer, "world-shop", SMALL_PHONE));
+  await expect(buyer, "on a 667x375 phone Daniel Kim's shop covers the chat log", coversChat(buyer));
   await buyer.screenshot({ path: `${OUT}/plains-outpost-shop-667.png` });
   await buyer.keyboard.press("Escape");
   await buyer.getByTestId("world-shop").waitFor({ state: "detached" });
@@ -335,6 +346,7 @@ try {
   await shopTab(upright, "potions");
   await upright.getByTestId("wilfred-item-grand-elixir").waitFor();
   await expect(upright, "on an upright touch phone, where the field is drawn turned, Daniel Kim's shop fits the screen", insidePage(upright, "world-shop", UPRIGHT_PHONE.viewport));
+  await expect(upright, "on an upright touch phone Daniel Kim's shop covers the chat log", coversChat(upright, true));
   await upright.screenshot({ path: `${OUT}/plains-outpost-shop-upright.png` });
   await upright.keyboard.press("Escape");
   await upright.getByTestId("world-shop").waitFor({ state: "detached" });

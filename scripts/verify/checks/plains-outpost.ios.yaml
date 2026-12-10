@@ -98,12 +98,20 @@ appId: au.org.sow.theshed
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: "${OUT}/check-plains-outpost-shop"
-# The shop's close button, top right of the panel. Not the scrim: its only open strips held sideways sit under
-# the status bar or the buttons on an upright phone, and a tap under the status bar left the Leave button dead.
+- extendedWaitUntil:
+    visible:
+      id: world-shop
+    timeout: 8000
+# The shop's close button, top right of the panel, which opens over the chat log (Daniel, 10 Dec). By point: iOS's
+# snapshot of the header stops after the keeper's bust, so the button has no id Maestro can see. Not the scrim: its
+# only open strips held sideways sit under the status bar or the buttons on an upright phone, and a tap under the
+# status bar left the Leave button dead. The wait below proves the tap closed it.
 - tapOn:
-    point: "76%, 72%"
-- waitForAnimationToEnd:
-    timeout: 3000
+    point: "72%, 11%"
+- extendedWaitUntil:
+    notVisible:
+      id: world-shop
+    timeout: 5000
 - takeScreenshot: "${OUT}/check-plains-outpost-shop-closed"
 # Back to the Garden, so the fighter is saved there.
 - tapOn:
