@@ -19,6 +19,9 @@ const LOOKS: Partial<Record<MonsterKind, FlyerLook>> = {
   bat: { beatMs: 16, depth: 0.15, glideShare: 0, flutter: 0.12, hover: 0.05 },
 };
 
+/** A flier drawn still (no beat): its wings part-way down, as the beat used to start. */
+export const RESTING_WINGS = 0.925;
+
 export const flyerLook = (kind: MonsterKind): FlyerLook => LOOKS[kind] ?? HAWK_LOOK;
 
 /** How tall its body is drawn this instant as its wings beat (1 is at rest): a glide holds the wings out, flat. */

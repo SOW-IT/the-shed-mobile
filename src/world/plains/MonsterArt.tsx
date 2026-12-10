@@ -7,6 +7,7 @@ import { garden, plains as colours } from "../palette";
 import { MONSTER_ART as ART } from "./plainsArt";
 import { TILT } from "./plainsCamera";
 import { HpBar, LABEL_TO_HP_BAR } from "./HpBar";
+import { RESTING_WINGS } from "./flyerLook";
 import { type DiveStyle, diveStyleOf, movePoseOf } from "./monsterPose";
 import { hpShare } from "./overheadHp";
 
@@ -16,9 +17,6 @@ type MonsterMotion = { lift: number; glide: number; tilt: number; ring: number; 
 
 /** `moveKind` and `flightMs`: the pose of the move it is making, when that isn't its one move (a boss's, or a star's throw). */
 type MonsterStill = { k: number; kind: SeenMonster["kind"]; right: boolean; hit: boolean; hp: number; stomp: number | null; windup?: number | null; flown?: number | null; bare?: boolean; flying?: boolean; moveKind?: MoveKind; flightMs?: number };
-
-/** A flier drawn still (no beat): its wings part-way down, as the beat used to start. */
-export const RESTING_WINGS = 0.925;
 
 const flyingArt = (kind: SeenMonster["kind"], flying: boolean) => flying && ART[kind].flying !== undefined;
 

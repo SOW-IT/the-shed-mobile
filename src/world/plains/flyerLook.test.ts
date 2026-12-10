@@ -1,6 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { flyerBob, wingScale } from "./flyerLook";
-import { RESTING_WINGS } from "./MonsterArt";
+import { flyerBob, RESTING_WINGS, wingScale } from "./flyerLook";
 
 const over = (ms: number, step: number) => Array.from({ length: Math.floor(ms / step) }, (_, i) => i * step);
 const beats = (values: readonly number[]) => values.slice(1).filter((v, i) => Math.sign(v - 1 + 0.075) !== Math.sign(values[i] - 1 + 0.075)).length;
