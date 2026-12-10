@@ -93,7 +93,8 @@ const quiet = (page) =>
     QUIET_FRAMES,
   );
 
-const panInto = async (page, testId) => {
+/** Pans the World map until the spot `testId` sits near the middle of its window, so a click lands on it (the Ruins and past sit off-screen). */
+export const panInto = async (page, testId) => {
   const window = await page.getByTestId("world-map-window").boundingBox();
   const middle = { x: window.x + window.width / 2, y: window.y + window.height / 2 };
   // Near the middle across, and inside the window up and down: the board can't pan up or down while the whole map fits
