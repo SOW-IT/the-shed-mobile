@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.73] - 2026-12-11
+
+### Fixed
+- **CI: Chromium installs on runners with no Ubuntu archive.** Some GitHub runners come with only Microsoft's package source, so every Verify shard on them failed before any check ran ("Unable to locate package fonts-…"). The install now adds the Ubuntu archive back when it's missing, or after a failed attempt.
+
 ## [2.17.72] - 2026-12-11
 
 ### Fixed
