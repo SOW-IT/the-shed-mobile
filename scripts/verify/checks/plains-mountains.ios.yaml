@@ -14,6 +14,12 @@ appId: au.org.sow.theshed
 - openLink: "theshedmobile://e2e-auth?signout=1"
 - waitForAnimationToEnd:
     timeout: 8000
+# The sign-out screen stays up until signOut() resolves, and a sign-in link that lands while it is still up only
+# updates its params, which it doesn't read again: wait until signed out shows (CodeRabbit on #880).
+- openLink: "theshedmobile://org"
+- extendedWaitUntil:
+    visible: "Sign in"
+    timeout: 30000
 - openLink: "theshedmobile://e2e-auth?email=sweep.person104%40sow.org.au&secret=verify-only-secret"
 - waitForAnimationToEnd:
     timeout: 8000

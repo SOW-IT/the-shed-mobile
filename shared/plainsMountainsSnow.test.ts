@@ -5,6 +5,7 @@ import {
   avalancheLanes,
   BOULDER_RADIUS,
   boulderZ,
+  breathMarkCorners,
   CHILLED_PACE,
   DEEP_SNOW_PACE,
   FIELD_TOP,
@@ -173,6 +174,38 @@ describe("the Great Yeti's ice breath: a cone that slows", () => {
     expect(field.fighters.b.chilledUntil).toBeUndefined();
     expect(walkPace(field.fighters.a, field.now)).toBe(CHILLED_PACE);
     expect(walkPace(field.fighters.a, field.now + (breath.chillMs ?? 0))).toBe(1);
+  });
+});
+
+describe("the ice breath's warning (CodeRabbit on #880)", () => {
+  const breath = specOf("breath");
+  const inside = (p: { x: number; z: number }, [a, b, c]: readonly { x: number; z: number }[]) => {
+    const cross = (o: { x: number; z: number }, q: { x: number; z: number }) => (q.x - o.x) * (p.z - o.z) - (q.z - o.z) * (p.x - o.x);
+    const sides = [cross(a, b), cross(b, c), cross(c, a)];
+    return sides.every((d) => d >= -1e-9) || sides.every((d) => d <= 1e-9);
+  };
+
+  test("its mark holds every spot the breath hits, whichever way it aims", () => {
+    for (const turn of [0, 0.3, Math.PI / 4, 1.2, Math.PI, 4]) {
+      const move = { from: { x: 1, z: -2 }, to: { x: 1 + Math.sin(turn) * breath.reach, z: -2 + Math.cos(turn) * breath.reach } };
+      const corners = breathMarkCorners(move, breath);
+      for (let x = -7; x <= 9; x += 0.25)
+        for (let z = -10; z <= 6; z += 0.25) if (inCone(move, breath, { x, z })) expect(inside({ x, z }, corners), `${turn} (${x}, ${z})`).toBe(true);
+    }
+    // CodeRabbit's spot: aimed along x from (0, 0), (5, 2.5) is hit, and inside the mark.
+    expect(inCone({ from: { x: 0, z: 0 }, to: { x: 6, z: 0 } }, breath, { x: 5, z: 2.5 })).toBe(true);
+    expect(inside({ x: 5, z: 2.5 }, breathMarkCorners({ from: { x: 0, z: 0 }, to: { x: 6, z: 0 } }, breath))).toBe(true);
+  });
+
+  test("the warning shows for one second and the breath lands as it ends", () => {
+    expect(breath.windupMs + breath.flightMs).toBe(1000);
+    const m = greatYeti({ x: 0, z: 0 });
+    const field = fieldWith([{ id: "a", at: { x: 0, z: 4 } }], [m]);
+    const at = field.now;
+    m.move = { kind: "breath", at, from: { x: 0, z: 0 }, to: { x: 0, z: breath.reach } };
+    let hitAt: number | null = null;
+    while (hitAt === null && field.now < at + 3000) if (ofKind(advance(field, field.now + STEP_MS), "hurt").length > 0) hitAt = field.now;
+    expect(hitAt).toBe(at + 1000);
   });
 });
 

@@ -267,6 +267,21 @@ export const avalancheLanes = (spec: Pick<MoveSpec, "lanes">, move: Pick<Move, "
 /** How far down the field an avalanche's boulders have rolled, `share` (0 to 1) through its flight. */
 export const boulderZ = (share: number) => FIELD_TOP + (MAP_BOUNDS.maxZ - FIELD_TOP) * Math.max(0, Math.min(1, share));
 export const BOULDER_RADIUS = 0.6;
+/**
+ * The corners on the ground of a breath's warning mark, `share` of its full size (0 to 1, as it winds up): from where
+ * the monster stood out to its reach, `cone` either side of its aim, the far side touching the end of the reach. That
+ * triangle holds the whole sector `inCone` hits, so nobody stands outside the mark and is hit (CodeRabbit on #880).
+ */
+export const breathMarkCorners = (move: Pick<Move, "from" | "to">, spec: Pick<MoveSpec, "reach" | "cone">, share = 1): readonly [Spot, Spot, Spot] => {
+  const aim = { x: move.to.x - move.from.x, z: move.to.z - move.from.z };
+  const length = Math.hypot(aim.x, aim.z);
+  const u = length > 1e-6 ? { x: aim.x / length, z: aim.z / length } : { x: 0, z: 1 };
+  const reach = spec.reach * share;
+  const half = reach * Math.tan(spec.cone ?? 0);
+  const end = { x: move.from.x + u.x * reach, z: move.from.z + u.z * reach };
+  return [{ x: move.from.x, z: move.from.z }, { x: end.x - u.z * half, z: end.z + u.x * half }, { x: end.x + u.z * half, z: end.z - u.x * half }];
+};
+
 /** Whether `p` is in a breath's cone: within `reach` of where the monster stood, and within `cone` of its aim. */
 export const inCone = (move: Pick<Move, "from" | "to">, spec: Pick<MoveSpec, "reach" | "cone">, p: Spot) => {
   const dx = p.x - move.from.x;
@@ -750,7 +765,7 @@ export const MONSTERS: Record<MonsterKind, MonsterSpec> = {
     steady: true,
     stomp: { windupMs: 1300, radius: 3.4, triggerRange: 3.2, damage: { min: 150, max: 172 }, knockback: 1.8, gapMs: BOSS_MOVE_GAP_MS, again: { windupMs: BUMP_GUARD_MS } },
     moves: [
-      { kind: "breath", windupMs: 1000, flightMs: 250, gapMs: BOSS_MOVE_GAP_MS, triggerRange: 6, minRange: 3.2, reach: 6, radius: 6, cone: 0.5, damage: { min: 118, max: 134 }, knockback: 0.6, chillMs: 3000 },
+      { kind: "breath", windupMs: 750, flightMs: 250, gapMs: BOSS_MOVE_GAP_MS, triggerRange: 6, minRange: 3.2, reach: 6, radius: 6, cone: 0.5, damage: { min: 118, max: 134 }, knockback: 0.6, chillMs: 3000 },
       { kind: "avalanche", windupMs: 1500, flightMs: 1600, gapMs: BOSS_MOVE_GAP_MS, triggerRange: 9, minRange: 3.2, reach: 9, radius: 0.8, lanes: { count: 3, every: 3.4 }, damage: { min: 132, max: 150 }, knockback: 1.4 },
     ],
   },

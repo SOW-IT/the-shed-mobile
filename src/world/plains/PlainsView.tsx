@@ -1434,15 +1434,19 @@ const FieldArt = memo(function FieldArt({ cam, map }: { cam: PlainsCamera; map: 
   return <Image source={FIELD_ART[map]} style={{ position: "absolute", zIndex: GROUND_DEPTH, left: topLeft.x, top: topLeft.y, width: bottomRight.x - topLeft.x, height: bottomRight.y - topLeft.y }} />;
 });
 
-/** The map's deep snow (The Mountains), on the ground under everything: ovals you walk through more slowly. */
+/**
+ * The map's deep snow (The Mountains), on the ground under everything: ovals you walk through more slowly. Each is a
+ * circle `rx` across squashed to `rz` (and the ground's tilt) up and down, so it is the same ellipse `snowPatchAt`
+ * slows you in: a box with rounded corners would be a capsule, wider at its ends than the snow (CodeRabbit on #880).
+ */
 const DeepSnow = memo(function DeepSnow({ cam, map }: { cam: PlainsCamera; map: PlainsMap }) {
   return (
     <View pointerEvents="none" style={[styles.origin, { zIndex: GROUND_DEPTH + 1 }]}>
       {(PLAINS[map].snow ?? []).map((patch) => {
         const at = cam.project([patch.x, 0, patch.z]);
         const width = patch.rx * 2 * cam.k;
-        const height = patch.rz * 2 * cam.k * TILT;
-        return <View key={`${patch.x},${patch.z}`} style={[styles.deepSnow, { left: at.x - width / 2, top: at.y - height / 2, width, height, borderRadius: width / 2 }]} testID="plains-deep-snow" />;
+        const squash = (patch.rz * TILT) / patch.rx;
+        return <View key={`${patch.x},${patch.z}`} style={[styles.deepSnow, { left: at.x - width / 2, top: at.y - width / 2, width, height: width, borderRadius: width / 2, transform: [{ scaleY: squash }] }]} testID="plains-deep-snow" />;
       })}
     </View>
   );
@@ -1720,7 +1724,7 @@ const LiveMovesNow = ({ frames, flat }: { frames: Frames<FieldView>; flat: Plain
   return (
     <>
       <View pointerEvents="none" style={[styles.origin, { zIndex: GROUND_DEPTH + 2 }]}>
-        {view.monsters.map((m) => (m.move ? <MoveMark key={`mark${m.id}`} cam={flat} kind={m.kind} move={m.move} now={now} /> : null))}
+        {view.monsters.map((m) => (m.move ? <MoveMark key={`mark${m.id}`} cam={flat} kind={m.kind} move={m.move} now={now} owner={m.id} /> : null))}
       </View>
       {view.monsters.map((m) => (m.move ? <MoveShot key={`shot${m.id}`} cam={flat} kind={m.kind} move={m.move} now={now} /> : null))}
     </>

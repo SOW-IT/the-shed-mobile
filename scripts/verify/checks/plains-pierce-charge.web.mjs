@@ -46,7 +46,8 @@ const traceFrames = () => {
     seen.monsters = frame.monsters.map((m) => ({ x: m.x, z: m.z }));
     for (const effect of frame.effects) {
       if (effect.kind !== "trail" || effect.skill !== "pierce" || seen.trails.some((t) => t.at === effect.at)) continue;
-      seen.trails.push({ at: effect.at, from: effect.from, to: effect.to, length: Math.hypot(effect.to.x - effect.from.x, effect.to.z - effect.from.z) });
+      // Your HP from the frame the trail first shows in, before any screenshot can let a later hit into it (CodeRabbit on #880).
+      seen.trails.push({ at: effect.at, from: effect.from, to: effect.to, length: Math.hypot(effect.to.x - effect.from.x, effect.to.z - effect.from.z), hp: frame.me.hp });
     }
   };
 };
@@ -93,7 +94,7 @@ const pierceFor = async (page, holdMs, label, keys) => {
   await page.keyboard.up("q");
   await page.waitForFunction((count) => window.pierceSeen.trails.length > count, before);
   await page.screenshot({ path: `${OUT}/plains-pierce-${label}-lunge.png` });
-  const trail = await page.evaluate(() => ({ ...window.pierceSeen.trails.at(-1), held: window.pierceSeen.trails.at(-1).at - window.pierceSeen.chargedAt, hp: window.pierceSeen.last.hp }));
+  const trail = await page.evaluate(() => ({ ...window.pierceSeen.trails.at(-1), held: window.pierceSeen.trails.at(-1).at - window.pierceSeen.chargedAt }));
   await page.waitForFunction(
     (lunge) => {
       const last = window.pierceSeen.last;

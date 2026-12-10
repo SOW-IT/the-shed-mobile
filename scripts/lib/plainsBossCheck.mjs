@@ -53,7 +53,8 @@ const ROOMY = { width: 900, height: 700 };
  */
 const traceFrames = ({ kind, starMarks }) => {
   window.seen = { me: null, boss: null, banners: [], now: 0 };
-  const marks = () => document.querySelectorAll('[data-testid="plains-move-mark"]').length;
+  // The boss's own marks only: an eagle's dive ring in The Mountains 3 is a mark too (CodeRabbit on #880).
+  const marks = () => (window.seen.boss ? document.querySelectorAll(`[data-testid="plains-move-mark-${window.seen.boss.id}"]`).length : 0);
   const telegraph = () => document.querySelector('[data-testid="plains-stomp-telegraph"]') !== null;
   const making = (move) => window.seen.boss?.move?.kind === move;
   window.bossShows = {

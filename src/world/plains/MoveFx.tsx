@@ -1,5 +1,5 @@
 import { Image, StyleSheet, View, type ImageSourcePropType } from "react-native";
-import { avalancheLanes, BOULDER_RADIUS, boulderZ, FIELD_TOP, MAP_ART, markShape, moveSpecOf, shotAt, starMarks, windupOf, type MonsterKind, type Move, type MoveKind, type MoveSpec } from "@shared/plains";
+import { avalancheLanes, BOULDER_RADIUS, breathMarkCorners, boulderZ, FIELD_TOP, MAP_ART, markShape, moveSpecOf, shotAt, starMarks, windupOf, type MonsterKind, type Move, type MoveKind, type MoveSpec } from "@shared/plains";
 import { plains as colours } from "../palette";
 import { THROW_FOLLOW_MS } from "./monsterPose";
 import { MONSTER_ART } from "./plainsArt";
@@ -77,23 +77,26 @@ export const poseClock = (monsterKind: MonsterKind, move: Move, now: number): { 
 /** Where a monster mid-move looks: where its latest coconut goes, or where the move lands. */
 export const moveAim = (move: Move): Spot => move.shots?.at(-1)?.to ?? move.to;
 
-const Ring = ({ cam, at: spot, radius, fill }: { cam: PlainsCamera; at: Spot; radius: number; fill: number }) => {
+const Ring = ({ cam, at: spot, radius, fill, owner }: { cam: PlainsCamera; at: Spot; radius: number; fill: number; owner: number }) => {
   const at = cam.project([spot.x, 0, spot.z]);
   const width = radius * 2 * cam.k;
   const height = width * TILT;
   return (
-    <View pointerEvents="none" style={[styles.ring, { left: at.x - width / 2, top: at.y - height / 2, width, height, borderRadius: width / 2 }]} testID="plains-move-mark">
+    <View pointerEvents="none" style={[styles.ring, { left: at.x - width / 2, top: at.y - height / 2, width, height, borderRadius: width / 2 }]} testID={markId(owner)}>
       <View style={{ width: width * fill, height: height * fill, borderRadius: width / 2, backgroundColor: colours.stompFill }} />
     </View>
   );
 };
+
+/** A move mark's test ID, with its monster's id: a check can tell one monster's marks from another's (CodeRabbit on #880). */
+const markId = (owner: number) => `plains-move-mark-${owner}`;
 
 /**
  * The red mark a monster's special move puts on the ground from the start of its wind-up until it lands (Daniel,
  * 6 Dec, Q84: "wind-up + ground mark"): a lane for a lunge, a ring for a throw. It fills as the wind-up runs. A star
  * has a ring for each of its coconuts, and a barrage one for each coconut from when it is thrown until it lands.
  */
-export const MoveMark = ({ cam, kind, move, now }: { cam: PlainsCamera; kind: MonsterKind; move: Move; now: number }) => {
+export const MoveMark = ({ cam, kind, move, now, owner }: { cam: PlainsCamera; kind: MonsterKind; move: Move; now: number; owner: number }) => {
   const spec = moveSpecOf(kind, move.kind);
   if (!spec) return null;
   if (spec.kind === "barrage") {
@@ -101,7 +104,7 @@ export const MoveMark = ({ cam, kind, move, now }: { cam: PlainsCamera; kind: Mo
     return flying.length === 0 ? null : (
       <>
         {flying.map((shot) => (
-          <Ring key={shot.at} cam={cam} at={shot.to} radius={spec.radius} fill={Math.max(0.12, Math.min(1, (now - shot.at) / spec.flightMs))} />
+          <Ring key={shot.at} cam={cam} at={shot.to} radius={spec.radius} fill={Math.max(0.12, Math.min(1, (now - shot.at) / spec.flightMs))} owner={owner} />
         ))}
       </>
     );
@@ -113,27 +116,27 @@ export const MoveMark = ({ cam, kind, move, now }: { cam: PlainsCamera; kind: Mo
     return (
       <>
         {starMarks(spec, move).map((mark) => (
-          <Ring key={`${mark.x},${mark.z}`} cam={cam} at={mark} radius={spec.radius} fill={fill} />
+          <Ring key={`${mark.x},${mark.z}`} cam={cam} at={mark} radius={spec.radius} fill={fill} owner={owner} />
         ))}
       </>
     );
   }
   const shape = markShape(move.kind);
-  if (shape === "ring") return <Ring cam={cam} at={move.to} radius={spec.radius} fill={fill} />;
-  if (shape === "cone") return <Cone cam={cam} move={move} spec={spec} fill={fill} />;
+  if (shape === "ring") return <Ring cam={cam} at={move.to} radius={spec.radius} fill={fill} owner={owner} />;
+  if (shape === "cone") return <Cone cam={cam} move={move} spec={spec} fill={fill} owner={owner} />;
   if (shape === "lanes") {
     return (
       <>
         {avalancheLanes(spec, move).map((x) => (
-          <Lane key={x} cam={cam} from={{ x, z: FIELD_TOP }} to={{ x, z: MAP_ART.maxZ }} radius={spec.radius} fill={fill} />
+          <Lane key={x} cam={cam} from={{ x, z: FIELD_TOP }} to={{ x, z: MAP_ART.maxZ }} radius={spec.radius} fill={fill} owner={owner} />
         ))}
       </>
     );
   }
-  return <Lane cam={cam} from={move.from} to={move.to} radius={spec.radius} fill={fill} />;
+  return <Lane cam={cam} from={move.from} to={move.to} radius={spec.radius} fill={fill} owner={owner} />;
 };
 
-const Lane = ({ cam, from, to, radius, fill }: { cam: PlainsCamera; from: Spot; to: Spot; radius: number; fill: number }) => {
+const Lane = ({ cam, from, to, radius, fill, owner }: { cam: PlainsCamera; from: Spot; to: Spot; radius: number; fill: number; owner: number }) => {
   const a = cam.project([from.x, 0, from.z]);
   const b = cam.project([to.x, 0, to.z]);
   const { long, thick, angle } = laneOnScreen(a, b, radius, cam.k);
@@ -141,7 +144,7 @@ const Lane = ({ cam, from, to, radius, fill }: { cam: PlainsCamera; from: Spot; 
     <View
       pointerEvents="none"
       style={[styles.lane, { left: (a.x + b.x) / 2 - long / 2, top: (a.y + b.y) / 2 - thick / 2, width: long, height: thick, borderRadius: thick / 2, transform: [{ rotate: `${angle}rad` }] }]}
-      testID="plains-move-mark"
+      testID={markId(owner)}
     >
       <View style={{ width: long * fill, height: thick, borderRadius: thick / 2, backgroundColor: colours.stompFill }} />
     </View>
@@ -149,43 +152,76 @@ const Lane = ({ cam, from, to, radius, fill }: { cam: PlainsCamera; from: Spot; 
 };
 
 /**
- * A breath's cone on the ground (the Great Yeti's ice breath): a wedge from the monster out to its reach, drawn as a
- * triangle (a View's right border, its top and bottom borders clear), with a second one growing inside as it winds up.
+ * A breath's cone on the ground (the Great Yeti's ice breath), with a second one growing inside it as it winds up:
+ * the triangle `breathMarkCorners` gives, projected corner by corner, so it stays true to the ground on a slant.
  */
-const Cone = ({ cam, move, spec, fill }: { cam: PlainsCamera; move: Move; spec: MoveSpec; fill: number }) => {
-  const a = cam.project([move.from.x, 0, move.from.z]);
-  const b = cam.project([move.to.x, 0, move.to.z]);
-  const { thick, angle } = laneOnScreen(a, b, spec.reach * Math.sin(spec.cone ?? 0), cam.k);
-  const long = Math.hypot(b.x - a.x, b.y - a.y);
-  const wedge = (share: number, colour: string) => {
-    const length = long * share;
-    const half = (thick / 2) * share;
-    const cx = a.x + Math.cos(angle) * (length / 2);
-    const cy = a.y + Math.sin(angle) * (length / 2);
-    return (
-      <View
-        style={{
-          position: "absolute",
-          left: cx - length / 2,
-          top: cy - half,
-          width: 0,
-          height: 0,
-          borderTopWidth: half,
-          borderBottomWidth: half,
-          borderRightWidth: length,
-          borderTopColor: "transparent",
-          borderBottomColor: "transparent",
-          borderRightColor: colour,
-          transform: [{ rotate: `${angle}rad` }],
-        }}
-      />
-    );
-  };
+const Cone = ({ cam, move, spec, fill, owner }: { cam: PlainsCamera; move: Move; spec: MoveSpec; fill: number; owner: number }) => {
+  const onScreen = (share: number) => breathMarkCorners(move, spec, share).map((p) => cam.project([p.x, 0, p.z]));
   return (
-    <View pointerEvents="none" style={styles.shot} testID="plains-move-mark">
-      {wedge(1, colours.stompFill)}
-      {wedge(fill, colours.stompFill)}
+    <View pointerEvents="none" style={styles.shot} testID={markId(owner)}>
+      <ScreenTriangle corners={onScreen(1)} colour={colours.stompFill} />
+      <ScreenTriangle corners={onScreen(Math.max(0.12, fill))} colour={colours.stompFill} />
     </View>
+  );
+};
+
+type ScreenSpot = { x: number; y: number };
+
+/**
+ * A triangle on screen through three points, as two right triangles: split by the height from the corner with the
+ * widest angle, whose foot always lies on the side across from it. Each half is a View's coloured bottom border with
+ * a clear side border, rotated into place round its right angle.
+ */
+const ScreenTriangle = ({ corners, colour }: { corners: readonly ScreenSpot[]; colour: string }) => {
+  const sides = [0, 1, 2].map((i) => {
+    const [a, b] = [corners[(i + 1) % 3], corners[(i + 2) % 3]];
+    return Math.hypot(b.x - a.x, b.y - a.y);
+  });
+  const top = sides.indexOf(Math.max(...sides));
+  const apex = corners[top];
+  const [b, c] = [corners[(top + 1) % 3], corners[(top + 2) % 3]];
+  const bc = { x: c.x - b.x, y: c.y - b.y };
+  const across = bc.x * bc.x + bc.y * bc.y;
+  if (across < 1e-6) return null;
+  const t = ((apex.x - b.x) * bc.x + (apex.y - b.y) * bc.y) / across;
+  const foot = { x: b.x + bc.x * t, y: b.y + bc.y * t };
+  return (
+    <>
+      <RightTriangle corner={foot} up={apex} along={b} colour={colour} />
+      <RightTriangle corner={foot} up={apex} along={c} colour={colour} />
+    </>
+  );
+};
+
+/** A right triangle on screen: its right angle at `corner`, one leg out to `up`, the other out to `along`. */
+const RightTriangle = ({ corner, up, along, colour }: { corner: ScreenSpot; up: ScreenSpot; along: ScreenSpot; colour: string }) => {
+  const toUp = { x: up.x - corner.x, y: up.y - corner.y };
+  const toAlong = { x: along.x - corner.x, y: along.y - corner.y };
+  const tall = Math.hypot(toUp.x, toUp.y);
+  const wide = Math.hypot(toAlong.x, toAlong.y);
+  if (tall < 0.5 || wide < 0.5) return null;
+  // Unrotated, the leg to `up` points up the screen; turned by `angle`, (0, -1) becomes the way to `up`.
+  const angle = Math.atan2(toUp.x, -toUp.y);
+  const cos = Math.cos(angle);
+  const sin = Math.sin(angle);
+  // Which way the other leg runs before turning: left (the right angle at the box's bottom right) or right.
+  const left = -cos * toAlong.x - sin * toAlong.y > 0;
+  const offset = { x: left ? wide / 2 : -wide / 2, y: tall / 2 };
+  const middle = { x: corner.x - (offset.x * cos - offset.y * sin), y: corner.y - (offset.x * sin + offset.y * cos) };
+  return (
+    <View
+      style={{
+        position: "absolute",
+        left: middle.x - wide / 2,
+        top: middle.y - tall / 2,
+        width: 0,
+        height: 0,
+        borderBottomWidth: tall,
+        borderBottomColor: colour,
+        ...(left ? { borderLeftWidth: wide, borderLeftColor: "transparent" } : { borderRightWidth: wide, borderRightColor: "transparent" }),
+        transform: [{ rotate: `${angle}rad` }],
+      }}
+    />
   );
 };
 
