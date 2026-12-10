@@ -264,7 +264,7 @@ describe("the Plains checks' fighters", () => {
   test("the Group Heal check's Mage knows Group Heal and both its fighters are hurt enough for three full heals", () => {
     const mage = rows().plainsProfiles.find((profile) => profile.email === person(HEAL_MAGE).email);
     const friend = rows().plainsProfiles.find((profile) => profile.email === person(HEAL_FRIEND).email);
-    expect(mage).toMatchObject({ level: 12, hp: 5, job: "mage", jobSkills: [{ id: "groupheal", level: 1 }] });
+    expect(mage).toMatchObject({ level: 12, hp: 40, job: "mage", jobSkills: [{ id: "groupheal", level: 1 }] });
     expect(friend).toMatchObject({ level: 12, hp: 5 });
     expect(friend.job).toBeUndefined();
     expect(maxHp(mage.level, "mage") - mage.hp).toBeGreaterThanOrEqual(3 * healCircle(1, Infinity).amount);

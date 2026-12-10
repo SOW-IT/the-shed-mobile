@@ -183,8 +183,9 @@ A group of maps where people fight monsters together to earn EXP and level
 up: The Plains (reached through a portal from the Garden), The Forest
 (through the far portal of The Plains 3), The Beach (through The Forest 1's
 branch gate), The Highlands (through the far portal of The Forest 3), The
-Ruins (through The Highlands 2's branch gate), The Mountains (through the far
-portal of The Ruins 3) and The Desert (through The Highlands 3's far gate).
+Ruins (through The Highlands 2's branch gate), The Mountains (through The
+Outpost's far gate) and The Desert (through The Highlands 3's far gate or
+The Mountains 3's far gate). The Ruins 3 is a dead end.
 _Avoid_: dungeon, RPG (in copy), zone
 
 **The Plains**:
@@ -221,12 +222,11 @@ portal of the one before. The Golem King is The Ruins 3's boss.
 _Avoid_: dungeon, temple, tomb
 
 **The Mountains**:
-The fifth field on the main road, for levels 35 to 47, through The Ruins 3's
-far gate: The Mountains 1 (Lv. 35-39, mountain goats that butt and wolves),
+The field for levels 35 to 47, through The Outpost's far gate: The Mountains 1 (Lv. 35-39, mountain goats that butt and wolves),
 The Mountains 2 (Lv. 39-43, wolves and eagles that dive) and The Mountains 3
 (Lv. 43-47, eagles and yetis that slam), each reached through the far portal
-of the one before. The Great Yeti is The Mountains 3's boss. The Mountains 3
-is the end of the road for now.
+of the one before. The Great Yeti is The Mountains 3's boss. The Mountains 3's
+far gate leads on to The Desert 1.
 _Avoid_: peaks, the mountain, snowfield
 
 **Shut gate**:
@@ -250,7 +250,8 @@ that is chasing no one joins the chase. Wolves spawn near each other.
 _Avoid_: group, party (a party is people)
 
 **The Desert**:
-The field for levels 47 to 62, through The Highlands 3's far gate: The Desert
+The field for levels 47 to 62, through The Highlands 3's far gate or The
+Mountains 3's far gate (into The Desert 1's branch gate): The Desert
 1 (Lv. 47-52, scorpions whose sting poisons and sand worms that burrow), The
 Desert 2 (Lv. 52-57, sand worms and vultures that circle and dive) and The
 Desert 3 (Lv. 57-62, vultures and sand worms), each reached through the far
@@ -271,11 +272,13 @@ in it. Walk out of the ring to dodge it. The Sand Wyrm burrows too, with a
 bigger ring.
 _Avoid_: dig, tunnel
 **The Outpost**:
-A traders' camp off The Ruins 2, through its branch gate: a map with no
-monsters, no signpost and no quests, where Daniel Kim keeps his shop. Its one
-portal leads back to The Ruins 2. Anyone may walk in through the portal, at
-any level, and that portal never says your level is too low; only the World
-map's teleport needs Lv. 30 ("Lv. 30+").
+A traders' camp in the middle of The Ruins 2, The Highlands 3 and The
+Mountains 1, joined to each: a map with no monsters, no signpost and no
+quests, where Daniel Kim keeps his shop. Its portals lead back to The Ruins 2
+(near), on to The Mountains 1 (far) and to The Highlands 3 (branch); The Ruins
+2's and The Highlands 3's branch gates lead in. Anyone may walk in through a
+portal, at any level, and those portals never say your level is too low; only
+the World map's teleport needs Lv. 30 ("Lv. 30+").
 _Avoid_: base, camp, town (as its name)
 
 **Daniel Kim**:

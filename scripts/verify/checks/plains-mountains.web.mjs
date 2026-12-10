@@ -234,7 +234,9 @@ try {
   await toGarden(page);
   await teleportFromGarden(page, "mountains3", "The Mountains 3");
   await page.getByTestId("plains-minimap-portal-mountains2").waitFor({ state: "attached" });
-  await expect(page, "The Mountains 3 has only the way back", (await page.getByTestId("plains-minimap-shut").count()) === 0);
+  // The Mountains lead on to The Desert (Daniel, 10 Dec).
+  await page.getByTestId("plains-minimap-portal-desert1").waitFor({ state: "attached" });
+  await expect(page, "The Mountains 3 has no shut gate", (await page.getByTestId("plains-minimap-shut").count()) === 0);
   // Deep snow is drawn on the ground whether or not it is in sight, so all four of The Mountains 3's patches are there.
   await expect(page, "The Mountains 3 draws its four patches of deep snow", (await page.getByTestId("plains-deep-snow").count()) === 4);
   await expect(page, "snow falls in The Mountains 3", (await page.getByTestId("plains-snowfall").count()) === 1);
@@ -242,10 +244,11 @@ try {
   await page.screenshot({ path: `${OUT}/plains-mountains-3.png` });
 
   await toGarden(page);
-  await teleportFromGarden(page, "ruins3", "The Ruins 3");
-  await expect(page, "walked through The Ruins 3's far gate into The Mountains 1", walkThrough(page, "plains-minimap-portal-mountains1", "The Mountains 1"));
+  await teleportFromGarden(page, "outpost", "The Outpost");
+  await expect(page, "walked through The Outpost's far gate into The Mountains 1", walkThrough(page, "plains-minimap-portal-mountains1", "The Mountains 1"));
   await arriveIn(page, "The Mountains 1");
-  await page.getByTestId("plains-minimap-portal-ruins3").waitFor({ state: "attached" });
+  await page.getByTestId("plains-minimap-portal-outpost").waitFor({ state: "attached" });
+  await expect(page, "The Mountains 1 has no gate back to The Ruins 3", (await page.getByTestId("plains-minimap-portal-ruins3").count()) === 0);
   await page.getByTestId("plains-monster").or(page.getByTestId("plains-monster-locked")).first().waitFor({ state: "attached" });
   await page.screenshot({ path: `${OUT}/plains-mountains-1.png` });
   await page.setViewportSize(SMALL_PHONE);
@@ -261,5 +264,5 @@ try {
 }
 
 for (const failure of failures) console.log(`✘ ${failure}`);
-console.log(failures.length === 0 ? "Plains mountains: the World map shows The Mountains with nothing shut, The Mountains 2 and 3 teleport in, and The Ruins 3's far gate walks into The Mountains 1." : `${failures.length} check(s) failed.`);
+console.log(failures.length === 0 ? "Plains mountains: the World map shows The Mountains with nothing shut, The Mountains 2 and 3 teleport in, The Outpost's far gate walks into The Mountains 1, and The Mountains 3 leads on to The Desert 1." : `${failures.length} check(s) failed.`);
 process.exit(failures.length === 0 ? 0 : 1);

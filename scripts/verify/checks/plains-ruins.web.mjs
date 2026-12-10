@@ -240,7 +240,9 @@ try {
 
   await toGarden(page);
   await teleportFromGarden(page, "ruins3", "The Ruins 3");
-  await page.getByTestId("plains-minimap-portal-mountains1").waitFor({ state: "attached" });
+  // A dead end (Daniel, 10 Dec): its only gate goes back to The Ruins 2.
+  await page.getByTestId("plains-minimap-portal-ruins2").waitFor({ state: "attached" });
+  await expect(page, "The Ruins 3's only gate goes back to The Ruins 2", (await page.locator('[data-testid^="plains-minimap-portal-"]').count()) === 1);
   await page.getByTestId("plains-monster").or(page.getByTestId("plains-monster-locked")).first().waitFor({ state: "attached" });
   await page.screenshot({ path: `${OUT}/plains-ruins-3.png` });
   await toGarden(page);

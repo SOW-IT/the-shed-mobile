@@ -285,6 +285,9 @@ try {
   await teleportFromGarden(buyer, "outpost", "The Outpost");
   await buyer.getByTestId("plains-keeper-danielkim").waitFor({ state: "attached" });
   await buyer.getByTestId("plains-minimap-portal-ruins2").waitFor({ state: "attached" });
+  // In the middle of the three maps round it (Daniel, 10 Dec).
+  await buyer.getByTestId("plains-minimap-portal-mountains1").waitFor({ state: "attached" });
+  await buyer.getByTestId("plains-minimap-portal-highlands3").waitFor({ state: "attached" });
   await buyer.screenshot({ path: `${OUT}/plains-outpost.png` });
 
   await openShop(buyer);
