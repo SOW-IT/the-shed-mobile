@@ -621,6 +621,7 @@ export const PORTALS: Record<Place, readonly Portal[]> = {
   highlands3: [
     { to: "highlands2", x: 0, z: 7 },
     { to: "desert1", x: 0, z: -10 },
+    { to: "outpost", x: 3.2, z: 3 },
   ],
   ruins1: [
     { to: "highlands2", x: 0, z: 7 },
@@ -631,29 +632,34 @@ export const PORTALS: Record<Place, readonly Portal[]> = {
     { to: "ruins3", x: 0, z: -10 },
     { to: "outpost", x: 3.2, z: 3 },
   ],
-  ruins3: [
-    { to: "ruins2", x: 0, z: 7 },
-    { to: "mountains1", x: 0, z: -10 },
-  ],
+  ruins3: [{ to: "ruins2", x: 0, z: 7 }],
   mountains1: [
-    { to: "ruins3", x: 0, z: 7 },
+    { to: "outpost", x: 0, z: 7 },
     { to: "mountains2", x: 0, z: -10 },
   ],
   mountains2: [
     { to: "mountains1", x: 0, z: 7 },
     { to: "mountains3", x: 0, z: -10 },
   ],
-  mountains3: [{ to: "mountains2", x: 0, z: 7 }],
+  mountains3: [
+    { to: "mountains2", x: 0, z: 7 },
+    { to: "desert1", x: 0, z: -10 },
+  ],
   desert1: [
     { to: "highlands3", x: 0, z: 7 },
     { to: "desert2", x: 0, z: -10 },
+    { to: "mountains3", x: 3.2, z: 3 },
   ],
   desert2: [
     { to: "desert1", x: 0, z: 7 },
     { to: "desert3", x: 0, z: -10 },
   ],
   desert3: [{ to: "desert2", x: 0, z: 7 }],
-  outpost: [{ to: "ruins2", x: 0, z: 7 }],
+  outpost: [
+    { to: "ruins2", x: 0, z: 7 },
+    { to: "mountains1", x: 0, z: -10 },
+    { to: "highlands3", x: 3.2, z: 3 },
+  ],
   home: [
     { to: "garden", x: 0, z: 7 },
     { to: "backyard", x: 0, z: -10 },
@@ -663,7 +669,15 @@ export const PORTALS: Record<Place, readonly Portal[]> = {
 
 const leadsTo = (from: Place, to: Place) => PORTALS[from].some((pad) => pad.to === to);
 
-const OLD_WAYS: readonly (readonly [Place, Place])[] = [["garden", "beach"]];
+// The Ruins 3 and The Mountains 1 were joined until Daniel's 10 Dec map. A room still on the old gates (its deploy can
+// lag Convex's) may still send someone through, so their travel is still accepted. It doesn't help released apps: the
+// room decides when you walk through a gate, so on one of those The Ruins 3's old far gate is only a drawing
+// (docs/plains/DESIGN.md, "The map's new links").
+const OLD_WAYS: readonly (readonly [Place, Place])[] = [
+  ["garden", "beach"],
+  ["ruins3", "mountains1"],
+  ["mountains1", "ruins3"],
+];
 const oldWay = (from: Place, to: Place) => OLD_WAYS.some(([a, b]) => a === from && b === to);
 
 export const FIELD_PLACES = ["plains1", "plains2", "plains3", "forest1", "forest2", "forest3", "beach1", "beach2", "highlands1", "highlands2", "highlands3", "ruins1", "ruins2", "ruins3", "mountains1", "mountains2", "mountains3", "desert1", "desert2", "desert3", "outpost"] as const satisfies readonly Place[];

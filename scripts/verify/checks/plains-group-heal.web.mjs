@@ -113,6 +113,8 @@ try {
 
   const [mageBefore, friendBefore] = await Promise.all([mage.evaluate(hpText), friend.evaluate(hpText)]);
   console.log(`before: Mage ${mageBefore.hp} / ${mageBefore.top}, friend ${friendBefore.hp} / ${friendBefore.top}`);
+  // A defeated fighter can't charge or be healed: say so, rather than time out waiting for the charge.
+  if (!(mageBefore.hp > 0 && friendBefore.hp > 0)) throw new Error(`a fighter was defeated before the heal (Mage ${mageBefore.hp}, friend ${friendBefore.hp})`);
   const key = await healRingKey(mage);
   await mage.bringToFront();
   await mage.keyboard.down(key);

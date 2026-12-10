@@ -7,9 +7,9 @@ type LockedSpot = At & { id: string; title: string; note: string; closed: string
 
 const TOP_ROW = 62;
 const MIDDLE_ROW = 140;
-const BRANCH_ROW = 238;
+const BRANCH_ROW = 258;
 
-export const HEIGHT = 288;
+export const HEIGHT = 308;
 export const SPOTS: Record<MapPlace, At> = {
   garden: { x: 52, y: (TOP_ROW + MIDDLE_ROW) / 2 },
   plains1: { x: 112, y: TOP_ROW },
@@ -25,14 +25,17 @@ export const SPOTS: Record<MapPlace, At> = {
   highlands3: { x: 672, y: TOP_ROW },
   ruins1: { x: 602, y: BRANCH_ROW },
   ruins2: { x: 732, y: BRANCH_ROW },
-  ruins3: { x: 862, y: BRANCH_ROW },
-  mountains1: { x: 972, y: BRANCH_ROW },
-  mountains2: { x: 1042, y: MIDDLE_ROW },
-  mountains3: { x: 1112, y: BRANCH_ROW },
-  desert1: { x: 802, y: TOP_ROW },
-  desert2: { x: 872, y: MIDDLE_ROW },
-  desert3: { x: 942, y: TOP_ROW },
-  outpost: { x: 695, y: 150 },
+  ruins3: { x: 822, y: BRANCH_ROW },
+  // The Outpost sits between the three maps it joins (Daniel, 10 Dec): The Ruins 2, The Highlands 3 and The Mountains 1.
+  outpost: { x: 762, y: 150 },
+  // The Mountains run on from The Outpost, low and to the right; The Desert curves round above them, from The Highlands 3
+  // and The Mountains 3 to its far end (Daniel, 10 Dec: "the desert should curve above the mountains in the map").
+  mountains1: { x: 872, y: 150 },
+  mountains2: { x: 982, y: BRANCH_ROW },
+  mountains3: { x: 1092, y: 150 },
+  desert1: { x: 942, y: TOP_ROW },
+  desert2: { x: 1052, y: 44 },
+  desert3: { x: 1162, y: TOP_ROW },
 };
 export const ROADS: readonly (readonly [MapPlace, MapPlace])[] = [
   ["garden", "plains1"],
@@ -49,23 +52,25 @@ export const ROADS: readonly (readonly [MapPlace, MapPlace])[] = [
   ["highlands2", "ruins1"],
   ["ruins1", "ruins2"],
   ["ruins2", "ruins3"],
-  ["ruins3", "mountains1"],
   ["mountains1", "mountains2"],
   ["mountains2", "mountains3"],
   ["highlands3", "desert1"],
   ["desert1", "desert2"],
   ["desert2", "desert3"],
   ["ruins2", "outpost"],
+  ["highlands3", "outpost"],
+  ["outpost", "mountains1"],
+  ["mountains3", "desert1"],
 ];
 export const LOCKED_SPOTS: readonly LockedSpot[] = [];
 export const REGIONS: readonly Region[] = [
   { title: "The Plains", from: 0, to: 287, ground: null },
   { title: "The Forest", from: 287, to: 497, ground: "forest" },
-  { title: "The Highlands", from: 497, to: 740, ground: "highlands" },
-  { title: "The Beach", from: 200, to: 520, top: 188, titleX: 232, ground: "beach" },
-  { title: "The Desert", from: 740, to: 1230, ground: "desert" },
-  { title: "The Ruins", from: 540, to: 910, top: 171, titleX: 795, ground: "ruins" },
-  { title: "The Mountains", from: 940, to: 1230, top: 120, titleX: 1160, ground: "mountains" },
+  { title: "The Highlands", from: 497, to: 810, ground: "highlands" },
+  { title: "The Beach", from: 200, to: 520, top: 190, titleX: 232, ground: "beach" },
+  { title: "The Desert", from: 810, to: 1230, titleX: 890, ground: "desert" },
+  { title: "The Ruins", from: 540, to: 850, top: 190, titleX: 777, ground: "ruins" },
+  { title: "The Mountains", from: 850, to: 1230, top: 120, titleX: 982, ground: "mountains" },
 ];
 export const WIDTH = Math.max(...REGIONS.filter((region) => region.top === undefined).map((region) => region.to));
 export const REGION_TITLE_DROP = 8;

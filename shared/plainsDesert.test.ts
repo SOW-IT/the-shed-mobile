@@ -90,7 +90,7 @@ const stepTo = (field: Field, until: number) => {
 describe("The Desert 1 to 3 (Daniel, 9 Dec: \"a new area to go from the highlands which is 5 levels per area and has 3 types of monsters\")", () => {
   test("The Highlands 3's far gate leads to The Desert 1, then on to 2 and 3 and back, Lv. 47-52, 52-57 and 57-62", () => {
     expect(PLAINS.highlands3.portals.find((p) => p.to === "desert1")).toMatchObject({ x: 10.6, z: -7.4, title: "The Desert 1" });
-    expect(PLAINS.desert1.portals.map((p) => p.to)).toEqual(["highlands3", "desert2"]);
+    expect(PLAINS.desert1.portals.map((p) => p.to)).toEqual(["highlands3", "desert2", "mountains3"]);
     expect(PLAINS.desert2.portals.map((p) => p.to)).toEqual(["desert1", "desert3"]);
     expect(PLAINS.desert3.portals.map((p) => p.to)).toEqual(["desert2"]);
     expect(DESERT.map(recommendedLabel)).toEqual(["Lv. 47-52", "Lv. 52-57", "Lv. 57-62"]);
@@ -380,16 +380,16 @@ describe("Desert quests and spoils", () => {
       expect(questBefore(ids[0])).toBeNull();
       for (let i = 1; i < ids.length; i++) {
         expect(questBefore(ids[i])).toBe(ids[i - 1]);
-        expect(QUESTS[ids[i]].coins).toBeGreaterThan(QUESTS[ids[i - 1]].coins);
+        expect(QUESTS[ids[i]].coins).toBeGreaterThanOrEqual(QUESTS[ids[i - 1]].coins);
         expect(questExp(ids[i])).toBeGreaterThan(questExp(ids[i - 1]));
         for (const [kind, count] of questTargets(ids[i])) expect(count).toBeGreaterThan(questTargets(ids[i - 1]).find(([k]) => k === kind)?.[1] ?? Infinity);
       }
       for (const id of ids) expect(new Set(questTargets(id).map(([kind]) => kind))).toEqual(new Set(PLAINS[map].monsters));
     }
     expect(DESERT.map((map) => questsOn(map).map((id) => QUESTS[id].coins))).toEqual([
-      [20, 21, 23],
-      [21, 23, 24],
-      [23, 24, 26],
+      [14, 14, 16],
+      [14, 16, 16],
+      [16, 16, 18],
     ]);
     expect(DESERT.map((map) => questsOn(map).map(questExp))).toEqual([
       [19410, 23290, 27950],

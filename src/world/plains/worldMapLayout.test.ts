@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
-import { PLAINS_MAPS } from "../../../shared/plains";
+import { PLAINS, PLAINS_MAPS } from "../../../shared/plains";
+import { PORTALS } from "../../../shared/world";
 import { HEIGHT, LOCKED_SPOTS, type MapPlace, peopleOn, REGION_TITLE_DROP, REGIONS, regionOf, regionTitleX, ROADS, SPOT_ABOVE, SPOT_BELOW, SPOT_HALF_WIDTH, SPOTS, WIDTH } from "./worldMapLayout";
 
 const places = Object.keys(SPOTS) as MapPlace[];
@@ -84,11 +85,10 @@ describe("the World map's layout", () => {
     expect(SPOTS.ruins2.x).toBeLessThan(SPOTS.ruins3.x);
   });
 
-  test("the Mountains carry on from The Ruins 3, up from the branch row and back, in their own region, and nothing is locked any more", () => {
-    expect(ROADS).toEqual(expect.arrayContaining([["ruins3", "mountains1"], ["mountains1", "mountains2"], ["mountains2", "mountains3"]]));
+  test("the Mountains carry on from The Outpost, low on the right, in their own region, and nothing is locked any more", () => {
+    expect(ROADS).toEqual(expect.arrayContaining([["outpost", "mountains1"], ["mountains1", "mountains2"], ["mountains2", "mountains3"]]));
     expect(LOCKED_SPOTS).toEqual([]);
-    expect([SPOTS.mountains1.y, SPOTS.mountains2.y, SPOTS.mountains3.y]).toEqual([SPOTS.ruins3.y, SPOTS.highlands2.y, SPOTS.ruins3.y]);
-    expect(SPOTS.mountains1.x).toBeGreaterThan(SPOTS.ruins3.x);
+    expect(SPOTS.mountains1.x).toBeGreaterThan(SPOTS.outpost.x);
     expect(SPOTS.mountains1.x).toBeLessThan(SPOTS.mountains2.x);
     expect(SPOTS.mountains2.x).toBeLessThan(SPOTS.mountains3.x);
     const region = REGIONS.find((r) => r.title === "The Mountains");
@@ -105,13 +105,51 @@ describe("the World map's layout", () => {
     const top = (region.top ?? 0) + REGION_TITLE_DROP;
     for (const place of places) expect(apart({ left: middle - 32, right: middle + 32, top, bottom: top + 12 }, boxOf(place)), place).toBe(true);
   });
+
+  test("The Ruins 3 is a dead end: its only road goes back to The Ruins 2 (Daniel, 10 Dec)", () => {
+    expect(ROADS.filter((road) => road.includes("ruins3"))).toEqual([["ruins2", "ruins3"]]);
+  });
+
+  test("The Outpost sits in the middle of the three maps it joins: The Ruins 2, The Highlands 3 and The Mountains 1 (Daniel, 10 Dec)", () => {
+    const joined = ["ruins2", "highlands3", "mountains1"] as const;
+    for (const place of joined) expect(ROADS.some((road) => road.includes("outpost") && road.includes(place)), place).toBe(true);
+    const xs = joined.map((place) => SPOTS[place].x);
+    const ys = joined.map((place) => SPOTS[place].y);
+    expect(SPOTS.outpost.x).toBeGreaterThan(Math.min(...xs));
+    expect(SPOTS.outpost.x).toBeLessThan(Math.max(...xs));
+    expect(SPOTS.outpost.y).toBeGreaterThan(Math.min(...ys));
+    expect(SPOTS.outpost.y).toBeLessThan(Math.max(...ys));
+    expect(regionOf("outpost")?.title).toBe("The Highlands");
+  });
 });
 
-test("the Desert carries on the main road's rows from The Highlands 3, in its own region before the Mountains", () => {
-  expect(ROADS).toEqual(expect.arrayContaining([["highlands3", "desert1"], ["desert1", "desert2"], ["desert2", "desert3"]]));
-  expect([SPOTS.desert1.y, SPOTS.desert2.y, SPOTS.desert3.y]).toEqual([SPOTS.highlands3.y, SPOTS.highlands2.y, SPOTS.highlands3.y]);
-  expect(SPOTS.desert3.x).toBeLessThan(SPOTS.mountains1.x);
-  for (const place of ["desert1", "desert2", "desert3"] as const) expect(regionOf(place)?.title, place).toBe("The Desert");
+test("the Desert curves round above the Mountains, from The Highlands 3 and The Mountains 3, in its own region (Daniel, 10 Dec)", () => {
+  expect(ROADS).toEqual(expect.arrayContaining([["highlands3", "desert1"], ["mountains3", "desert1"], ["desert1", "desert2"], ["desert2", "desert3"]]));
+  const deserts = ["desert1", "desert2", "desert3"] as const;
+  const mountains = ["mountains1", "mountains2", "mountains3"] as const;
+  for (const place of deserts) expect(regionOf(place)?.title, place).toBe("The Desert");
+  // Above: every Desert spot is higher on the board than every Mountains spot, and they span the Mountains' width.
+  expect(Math.max(...deserts.map((place) => SPOTS[place].y))).toBeLessThan(Math.min(...mountains.map((place) => SPOTS[place].y)));
+  expect(SPOTS.desert1.x).toBeGreaterThan(SPOTS.mountains1.x);
+  expect(SPOTS.desert3.x).toBeGreaterThan(SPOTS.mountains3.x);
+  // A curve: The Desert 2 rises above both its neighbours.
+  expect(SPOTS.desert2.y).toBeLessThan(Math.min(SPOTS.desert1.y, SPOTS.desert3.y));
+});
+
+test("the map's roads are the gates: a road for every gate, each gate both ways, and no road without one, the Garden's too", () => {
+  const key = (a: MapPlace, b: MapPlace) => [a, b].sort().join(" ");
+  const gates = new Set<string>();
+  for (const map of PLAINS_MAPS) {
+    for (const portal of PLAINS[map].portals) {
+      // The Garden isn't a field: its way back is its gate pad in the World (PORTALS in shared/world.ts).
+      const back = portal.to === "garden" ? PORTALS.garden.some((pad) => pad.to === map) : PLAINS[portal.to].portals.some((p) => p.to === map);
+      expect(back, `${portal.to} back to ${map}`).toBe(true);
+      gates.add(key(map, portal.to));
+    }
+  }
+  const roads = new Set(ROADS.map(([a, b]) => key(a, b)));
+  expect([...roads].sort()).toEqual([...gates].sort());
+  expect(roads).toContain(key("garden", "plains1"));
 });
 
 describe("how many people the World map shows on a place", () => {

@@ -93,7 +93,7 @@ describe("The Ruins 1 to 3 (guide #862, work item 2a)", () => {
     expect(PLAINS.highlands2.portals.find((p) => p.to === "ruins1")).toMatchObject({ x: 3.0, z: 7.9, title: "The Ruins 1" });
     expect(PLAINS.ruins1.portals.map((p) => p.to)).toEqual(["highlands2", "ruins2"]);
     expect(PLAINS.ruins2.portals.map((p) => p.to)).toEqual(["ruins1", "ruins3", "outpost"]);
-    expect(PLAINS.ruins3.portals.map((p) => p.to)).toEqual(["ruins2", "mountains1"]);
+    expect(PLAINS.ruins3.portals.map((p) => p.to)).toEqual(["ruins2"]);
     expect(RUINS.map(recommendedLabel)).toEqual(["Lv. 23-27", "Lv. 27-31", "Lv. 31-35"]);
     expect(RUINS.map(levelToEnter)).toEqual([23, 27, 31]);
     expect(tooLowFor(22, "ruins1")).toBe(true);
@@ -355,9 +355,9 @@ describe("Ruins quests and spoils", () => {
       for (const id of ids) expect(new Set(questTargets(id).map(([kind]) => kind))).toEqual(new Set(PLAINS[map].monsters));
     }
     expect(RUINS.map((map) => questsOn(map).map((id) => QUESTS[id].coins))).toEqual([
-      [12, 13, 15],
-      [13, 15, 16],
-      [15, 16, 18],
+      [8, 9, 10],
+      [9, 10, 11],
+      [10, 11, 12],
     ]);
     expect(RUINS.map((map) => questsOn(map).map(questExp))).toEqual([
       [3525, 4230, 5075],
@@ -376,10 +376,10 @@ describe("Ruins quests and spoils", () => {
     expect(questsAfterKills(started, { skeleton: 3 }, undefined, "ruins2").quests["under-wraps"]).toMatchObject({ kills: 3 });
   });
 
-  test("four new 2-coin spoils, and Convex keeps a map's own kills only", () => {
+  test("four new spoils, 1 coin from the maps under Lv. 30 and 2 from The Ruins 3, and Convex keeps a map's own kills only", () => {
     expect(KINDS.map((kind) => MONSTERS[kind].spoil.id)).toEqual(["bat-wing", "old-bone", "linen-wrap", "golem-core"]);
+    expect(KINDS.map((kind) => spoilPrice(MONSTERS[kind].spoil.id))).toEqual([1, 1, 2, 2]);
     for (const kind of KINDS) {
-      expect(spoilPrice(MONSTERS[kind].spoil.id)).toBe(2);
       expect(MONSTERS[kind].spoil.chance).toBe(0.025);
     }
     const saved = { level: LEVEL, exp: 0, credit: 30, creditAt: START, batch: 0 };

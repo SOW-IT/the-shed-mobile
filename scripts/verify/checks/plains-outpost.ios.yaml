@@ -64,6 +64,16 @@ appId: au.org.sow.theshed
 - tapOn:
     id: world-map-fit
     waitToSettleTimeoutMs: 2000
+# One drag first, whatever Maestro sees: since The Outpost moved to the middle of its three maps (Daniel, 10 Dec) its
+# spot sits half under the window's right edge after the fit, which Maestro counts as visible though a tap there misses.
+# A drag stops at the board's edge, and every drag position past the first shows The Outpost whole.
+- swipe:
+    from:
+      id: world-map-window
+    direction: LEFT
+    duration: 600
+- waitForAnimationToEnd:
+    timeout: 2000
 - repeat:
     times: 8
     while:

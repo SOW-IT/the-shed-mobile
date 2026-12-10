@@ -8,6 +8,17 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.69] - 2026-12-11
+
+### Changed
+- The Plains: spoils now sell for 1 coin on every map whose level band starts under Lv. 30 (The Plains, The Forest, The Beach, The Highlands, The Ruins 1 and 2) and 2 coins from Lv. 30 (The Ruins 3, The Mountains, The Desert). The Highlands and The Ruins 1 and 2 drop from 2 coins to 1. The mummy's linen wrap stays at 2 wherever it drops, as mummies also live in The Ruins 3.
+- The Plains: every quest pays 30% fewer coins, rounded down, the class quest too (25 to 17). The first quest on each Plains signpost (Snail trouble, Feeling blue, Stumped) now pays EXP only, and its card and claim no longer show a coin.
+
+## [2.17.68] - 2026-12-10
+
+### Changed
+- The Outpost now sits in the middle of The Ruins 2, The Highlands 3 and The Mountains 1, with a gate to each. The Mountains are reached through The Outpost, The Ruins 3 is a dead end, and The Mountains 3 leads on to The Desert 1, which curves round above the Mountains on the World map.
+
 ## [2.17.67] - 2026-12-10
 
 ### Changed

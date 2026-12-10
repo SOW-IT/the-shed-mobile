@@ -71,9 +71,9 @@ describe("The Outpost: a field with no monsters (Daniel, 8 Dec, Q14)", () => {
     expect(field.monsters).toEqual([]);
   });
 
-  test("its one portal goes back the way you came, and you arrive beside it", () => {
-    expect(PLAINS.outpost.portals.map((portal) => portal.to)).toEqual([BACK]);
-    expect(PORTALS.outpost.map((pad) => pad.to)).toEqual([BACK]);
+  test("its portals join the three maps round it (Daniel, 10 Dec), the first back the way you came, and you arrive beside it", () => {
+    expect(PLAINS.outpost.portals.map((portal) => portal.to)).toEqual([BACK, "mountains1", "highlands3"]);
+    expect(PORTALS.outpost.map((pad) => pad.to)).toEqual([BACK, "mountains1", "highlands3"]);
     const back = PLAINS.outpost.portals[0];
     const spot = arrivalSpot("outpost", BACK);
     expect(Math.hypot(spot.x - back.x, spot.z - back.z)).toBeGreaterThan(1);
