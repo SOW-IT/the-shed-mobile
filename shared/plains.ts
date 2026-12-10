@@ -990,11 +990,18 @@ export const SPOIL_NAMES = Object.fromEntries(Object.entries(SPOILS).map(([id, s
 export const isSpoilId = (id: string): id is SpoilId => Object.hasOwn(SPOILS, id);
 const PLAINS_REGIONS = ["plains", "forest", "beach", "highlands", "ruins", "mountains", "desert"] as const;
 type PlainsRegion = (typeof PLAINS_REGIONS)[number];
-const SPOIL_PRICE: Record<PlainsRegion, number> = { plains: 1, forest: 1, beach: 1, highlands: 2, ruins: 2, mountains: 2, desert: 2 };
 const regionOf = (map: PlainsMap): PlainsRegion => PLAINS_REGIONS.find((region) => map.startsWith(region)) ?? "plains";
 /** Whether the phone draws grass tufts, flowers and butterflies on a map: not on The Desert's sand. */
 export const hasMeadow = (map: PlainsMap) => regionOf(map) !== "desert";
-export const spoilPrice = (id: SpoilId) => Math.max(1, ...PLAINS_MAPS.filter((map) => PLAINS[map].monsters.some((kind) => MONSTERS[kind].spoil.id === id)).map((map) => SPOIL_PRICE[regionOf(map)]));
+/**
+ * What a spoil sells for, from the level band of the maps its monster lives on (Daniel, 10 Dec 2026: "everything up
+ * to lvl 30 area should be 1 coin drops and from lvl 30 to 60 it should be 2 coins"). A map counts by the first level
+ * of its band, as its label reads: The Ruins 2 (Lv. 27-31) pays 1, The Ruins 3 (Lv. 31-35) pays 2. A spoil whose
+ * monster lives on maps either side (the mummy's linen wrap) sells at the higher price.
+ */
+const SPOIL_PRICE_FROM_LEVEL = 30;
+const spoilPriceOn = (map: PlainsMap) => (PLAINS[map].recommended[0] < SPOIL_PRICE_FROM_LEVEL ? 1 : 2);
+export const spoilPrice = (id: SpoilId) => Math.max(1, ...PLAINS_MAPS.filter((map) => PLAINS[map].monsters.some((kind) => MONSTERS[kind].spoil.id === id)).map(spoilPriceOn));
 
 type Spot = { x: number; z: number };
 type Portal = Spot & { to: "garden" | PlainsMap; title: string };
@@ -4261,70 +4268,74 @@ export const killTimesAfter = (times: KillTimes, events: readonly FieldEvent[], 
 export const saveDue = (pending: Pending, lastSaveAt: number, now: number) =>
   pending.died || pending.fled || pending.levelled || Object.entries(pending.killsBy).some(([kind, n]) => isMonsterKind(kind) && isBossKind(kind) && (n ?? 0) > 0) || Object.keys(pending.gear).length > 0 || ((pending.kills > 0 || potionsDrunk(pending) > 0) && now - lastSaveAt >= CHECKPOINT_MS);
 
+/**
+ * `coins`: 70% of what each quest paid before 10 Dec 2026, rounded down (Daniel: "all the quests should have 30%
+ * less coins than current and round down"), so the first quest on each Plains signpost pays none.
+ */
 type QuestSpec = { title: string; map: PlainsMap; goal: Kills; coins: number; after?: string };
 
 export const QUESTS = {
-  "snail-trouble": { title: "Snail trouble", map: "plains1", goal: { "green-snail": 12 }, coins: 1 },
-  "more-snail-trouble": { title: "More snail trouble", map: "plains1", goal: { "green-snail": 24 }, coins: 2, after: "snail-trouble" },
-  "feeling-blue": { title: "Feeling blue", map: "plains2", goal: { "blue-snail": 12 }, coins: 1 },
-  "still-feeling-blue": { title: "Still feeling blue", map: "plains2", goal: { "blue-snail": 20, "red-snail": 10 }, coins: 3, after: "feeling-blue" },
-  stumped: { title: "Stumped", map: "plains3", goal: { stump: 10 }, coins: 1 },
-  "still-stumped": { title: "Still stumped", map: "plains3", goal: { stump: 20, "red-snail": 10 }, coins: 4, after: "stumped" },
-  "into-the-woods": { title: "Into the woods", map: "forest1", goal: { mushroom: 10, slime: 5 }, coins: 5 },
-  "deeper-into-the-woods": { title: "Deeper into the woods", map: "forest1", goal: { mushroom: 20, slime: 10 }, coins: 6, after: "into-the-woods" },
+  "snail-trouble": { title: "Snail trouble", map: "plains1", goal: { "green-snail": 12 }, coins: 0 },
+  "more-snail-trouble": { title: "More snail trouble", map: "plains1", goal: { "green-snail": 24 }, coins: 1, after: "snail-trouble" },
+  "feeling-blue": { title: "Feeling blue", map: "plains2", goal: { "blue-snail": 12 }, coins: 0 },
+  "still-feeling-blue": { title: "Still feeling blue", map: "plains2", goal: { "blue-snail": 20, "red-snail": 10 }, coins: 2, after: "feeling-blue" },
+  stumped: { title: "Stumped", map: "plains3", goal: { stump: 10 }, coins: 0 },
+  "still-stumped": { title: "Still stumped", map: "plains3", goal: { stump: 20, "red-snail": 10 }, coins: 2, after: "stumped" },
+  "into-the-woods": { title: "Into the woods", map: "forest1", goal: { mushroom: 10, slime: 5 }, coins: 3 },
+  "deeper-into-the-woods": { title: "Deeper into the woods", map: "forest1", goal: { mushroom: 20, slime: 10 }, coins: 4, after: "into-the-woods" },
   // A third on every signpost (Daniel, 5 Dec: "have 3 quests per sign post"), after the second, about twice its size.
-  "snail-season": { title: "Snail season", map: "plains1", goal: { "green-snail": 40 }, coins: 4, after: "more-snail-trouble" },
-  "deep-blue": { title: "Deep blue", map: "plains2", goal: { "blue-snail": 30, "red-snail": 20 }, coins: 6, after: "still-feeling-blue" },
-  "stumped-for-good": { title: "Stumped for good", map: "plains3", goal: { stump: 25, "red-snail": 20 }, coins: 7, after: "still-stumped" },
-  "lost-in-the-woods": { title: "Lost in the woods", map: "forest1", goal: { mushroom: 32, slime: 16 }, coins: 7, after: "deeper-into-the-woods" },
-  "horns-and-goo": { title: "Horns and goo", map: "forest2", goal: { "horned-mushroom": 10, "blue-slime": 5 }, coins: 6 },
-  "more-horns-and-goo": { title: "More horns and goo", map: "forest2", goal: { "horned-mushroom": 20, "blue-slime": 10 }, coins: 7, after: "horns-and-goo" },
-  "the-dark-woods": { title: "The dark woods", map: "forest2", goal: { "horned-mushroom": 32, "blue-slime": 16 }, coins: 8, after: "more-horns-and-goo" },
-  "monkey-business": { title: "Monkey business", map: "forest3", goal: { monkey: 10, snake: 5 }, coins: 7 },
-  "snakes-in-the-grass": { title: "Snakes in the grass", map: "forest3", goal: { monkey: 20, snake: 10 }, coins: 8, after: "monkey-business" },
-  "king-of-the-jungle": { title: "King of the jungle", map: "forest3", goal: { monkey: 32, snake: 16 }, coins: 9, after: "snakes-in-the-grass" },
-  "pinch-and-oink": { title: "Pinch and oink", map: "beach1", goal: { crab: 10, pig: 5 }, coins: 6 },
-  "snip-snap": { title: "Snip snap", map: "beach1", goal: { crab: 20, pig: 10 }, coins: 7, after: "pinch-and-oink" },
-  "hog-wash": { title: "Hog wash", map: "beach1", goal: { crab: 32, pig: 16 }, coins: 8, after: "snip-snap" },
-  "pretty-in-pink": { title: "Pretty in pink", map: "beach2", goal: { "ribboned-pig": 10, lobster: 5 }, coins: 7 },
-  "lobster-pot": { title: "Lobster pot", map: "beach2", goal: { "ribboned-pig": 20, lobster: 10 }, coins: 8, after: "pretty-in-pink" },
-  "shore-thing": { title: "Shore thing", map: "beach2", goal: { "ribboned-pig": 32, lobster: 16 }, coins: 9, after: "lobster-pot" },
-  "oh-deer": { title: "Oh deer", map: "highlands1", goal: { deer: 10, boar: 5 }, coins: 8 },
-  "tusks-and-antlers": { title: "Tusks and antlers", map: "highlands1", goal: { deer: 20, boar: 10 }, coins: 9, after: "oh-deer" },
-  "the-hills-are-alive": { title: "The hills are alive", map: "highlands1", goal: { deer: 32, boar: 16 }, coins: 11, after: "tusks-and-antlers" },
-  "boar-hunt": { title: "Boar hunt", map: "highlands2", goal: { boar: 10, hawk: 5 }, coins: 9 },
-  hawkeye: { title: "Hawkeye", map: "highlands2", goal: { boar: 20, hawk: 10 }, coins: 11, after: "boar-hunt" },
-  "eyes-on-the-skies": { title: "Eyes on the skies", map: "highlands2", goal: { boar: 32, hawk: 16 }, coins: 12, after: "hawkeye" },
-  "seeing-red": { title: "Seeing red", map: "highlands3", goal: { hawk: 10, bull: 5 }, coins: 11 },
-  "by-the-horns": { title: "By the horns", map: "highlands3", goal: { hawk: 20, bull: 10 }, coins: 12, after: "seeing-red" },
-  "top-of-the-world": { title: "Top of the world", map: "highlands3", goal: { hawk: 32, bull: 16 }, coins: 13, after: "by-the-horns" },
-  "bats-in-the-belfry": { title: "Bats in the belfry", map: "ruins1", goal: { bat: 10, skeleton: 5 }, coins: 12 },
-  "bone-dry": { title: "Bone dry", map: "ruins1", goal: { bat: 20, skeleton: 10 }, coins: 13, after: "bats-in-the-belfry" },
-  "skeleton-crew": { title: "Skeleton crew", map: "ruins1", goal: { bat: 32, skeleton: 16 }, coins: 15, after: "bone-dry" },
-  "under-wraps": { title: "Under wraps", map: "ruins2", goal: { skeleton: 10, mummy: 5 }, coins: 13 },
-  "bare-bones": { title: "Bare bones", map: "ruins2", goal: { skeleton: 20, mummy: 10 }, coins: 15, after: "under-wraps" },
-  "curse-of-the-tomb": { title: "Curse of the tomb", map: "ruins2", goal: { skeleton: 32, mummy: 16 }, coins: 16, after: "bare-bones" },
-  "set-in-stone": { title: "Set in stone", map: "ruins3", goal: { mummy: 10, "stone-golem": 5 }, coins: 15 },
-  "rock-bottom": { title: "Rock bottom", map: "ruins3", goal: { mummy: 20, "stone-golem": 10 }, coins: 16, after: "set-in-stone" },
-  "heart-of-stone": { title: "Heart of stone", map: "ruins3", goal: { mummy: 32, "stone-golem": 16 }, coins: 18, after: "rock-bottom" },
-  "old-goats": { title: "Old goats", map: "mountains1", goal: { "mountain-goat": 10, wolf: 5 }, coins: 16 },
-  "cry-wolf": { title: "Cry wolf", map: "mountains1", goal: { "mountain-goat": 20, wolf: 10 }, coins: 18, after: "old-goats" },
-  "leader-of-the-pack": { title: "Leader of the pack", map: "mountains1", goal: { "mountain-goat": 32, wolf: 16 }, coins: 19, after: "cry-wolf" },
-  "howl-at-the-moon": { title: "Howl at the moon", map: "mountains2", goal: { wolf: 10, eagle: 5 }, coins: 18 },
-  "eagle-eyed": { title: "Eagle eyed", map: "mountains2", goal: { wolf: 20, eagle: 10 }, coins: 19, after: "howl-at-the-moon" },
-  "birds-of-prey": { title: "Birds of prey", map: "mountains2", goal: { wolf: 32, eagle: 16 }, coins: 21, after: "eagle-eyed" },
-  "snow-blind": { title: "Snow blind", map: "mountains3", goal: { eagle: 10, yeti: 5 }, coins: 19 },
-  "big-foot": { title: "Big foot", map: "mountains3", goal: { eagle: 20, yeti: 10 }, coins: 21, after: "snow-blind" },
-  "peak-season": { title: "Peak season", map: "mountains3", goal: { eagle: 32, yeti: 16 }, coins: 22, after: "big-foot" },
-  "sting-operation": { title: "Sting operation", map: "desert1", goal: { scorpion: 10, "sand-worm": 5 }, coins: 20 },
-  "shifting-sands": { title: "Shifting sands", map: "desert1", goal: { scorpion: 20, "sand-worm": 10 }, coins: 21, after: "sting-operation" },
-  "a-sting-in-the-tail": { title: "A sting in the tail", map: "desert1", goal: { scorpion: 32, "sand-worm": 16 }, coins: 23, after: "shifting-sands" },
-  "can-of-worms": { title: "Can of worms", map: "desert2", goal: { "sand-worm": 10, vulture: 5 }, coins: 21 },
-  "circling-overhead": { title: "Circling overhead", map: "desert2", goal: { "sand-worm": 20, vulture: 10 }, coins: 23, after: "can-of-worms" },
-  "dust-to-dust": { title: "Dust to dust", map: "desert2", goal: { "sand-worm": 32, vulture: 16 }, coins: 24, after: "circling-overhead" },
-  "picked-clean": { title: "Picked clean", map: "desert3", goal: { vulture: 10, "sand-worm": 5 }, coins: 23 },
-  "high-noon": { title: "High noon", map: "desert3", goal: { vulture: 20, "sand-worm": 10 }, coins: 24, after: "picked-clean" },
-  "lord-of-the-dunes": { title: "Lord of the dunes", map: "desert3", goal: { vulture: 32, "sand-worm": 16 }, coins: 26, after: "high-noon" },
+  "snail-season": { title: "Snail season", map: "plains1", goal: { "green-snail": 40 }, coins: 2, after: "more-snail-trouble" },
+  "deep-blue": { title: "Deep blue", map: "plains2", goal: { "blue-snail": 30, "red-snail": 20 }, coins: 4, after: "still-feeling-blue" },
+  "stumped-for-good": { title: "Stumped for good", map: "plains3", goal: { stump: 25, "red-snail": 20 }, coins: 4, after: "still-stumped" },
+  "lost-in-the-woods": { title: "Lost in the woods", map: "forest1", goal: { mushroom: 32, slime: 16 }, coins: 4, after: "deeper-into-the-woods" },
+  "horns-and-goo": { title: "Horns and goo", map: "forest2", goal: { "horned-mushroom": 10, "blue-slime": 5 }, coins: 4 },
+  "more-horns-and-goo": { title: "More horns and goo", map: "forest2", goal: { "horned-mushroom": 20, "blue-slime": 10 }, coins: 4, after: "horns-and-goo" },
+  "the-dark-woods": { title: "The dark woods", map: "forest2", goal: { "horned-mushroom": 32, "blue-slime": 16 }, coins: 5, after: "more-horns-and-goo" },
+  "monkey-business": { title: "Monkey business", map: "forest3", goal: { monkey: 10, snake: 5 }, coins: 4 },
+  "snakes-in-the-grass": { title: "Snakes in the grass", map: "forest3", goal: { monkey: 20, snake: 10 }, coins: 5, after: "monkey-business" },
+  "king-of-the-jungle": { title: "King of the jungle", map: "forest3", goal: { monkey: 32, snake: 16 }, coins: 6, after: "snakes-in-the-grass" },
+  "pinch-and-oink": { title: "Pinch and oink", map: "beach1", goal: { crab: 10, pig: 5 }, coins: 4 },
+  "snip-snap": { title: "Snip snap", map: "beach1", goal: { crab: 20, pig: 10 }, coins: 4, after: "pinch-and-oink" },
+  "hog-wash": { title: "Hog wash", map: "beach1", goal: { crab: 32, pig: 16 }, coins: 5, after: "snip-snap" },
+  "pretty-in-pink": { title: "Pretty in pink", map: "beach2", goal: { "ribboned-pig": 10, lobster: 5 }, coins: 4 },
+  "lobster-pot": { title: "Lobster pot", map: "beach2", goal: { "ribboned-pig": 20, lobster: 10 }, coins: 5, after: "pretty-in-pink" },
+  "shore-thing": { title: "Shore thing", map: "beach2", goal: { "ribboned-pig": 32, lobster: 16 }, coins: 6, after: "lobster-pot" },
+  "oh-deer": { title: "Oh deer", map: "highlands1", goal: { deer: 10, boar: 5 }, coins: 5 },
+  "tusks-and-antlers": { title: "Tusks and antlers", map: "highlands1", goal: { deer: 20, boar: 10 }, coins: 6, after: "oh-deer" },
+  "the-hills-are-alive": { title: "The hills are alive", map: "highlands1", goal: { deer: 32, boar: 16 }, coins: 7, after: "tusks-and-antlers" },
+  "boar-hunt": { title: "Boar hunt", map: "highlands2", goal: { boar: 10, hawk: 5 }, coins: 6 },
+  hawkeye: { title: "Hawkeye", map: "highlands2", goal: { boar: 20, hawk: 10 }, coins: 7, after: "boar-hunt" },
+  "eyes-on-the-skies": { title: "Eyes on the skies", map: "highlands2", goal: { boar: 32, hawk: 16 }, coins: 8, after: "hawkeye" },
+  "seeing-red": { title: "Seeing red", map: "highlands3", goal: { hawk: 10, bull: 5 }, coins: 7 },
+  "by-the-horns": { title: "By the horns", map: "highlands3", goal: { hawk: 20, bull: 10 }, coins: 8, after: "seeing-red" },
+  "top-of-the-world": { title: "Top of the world", map: "highlands3", goal: { hawk: 32, bull: 16 }, coins: 9, after: "by-the-horns" },
+  "bats-in-the-belfry": { title: "Bats in the belfry", map: "ruins1", goal: { bat: 10, skeleton: 5 }, coins: 8 },
+  "bone-dry": { title: "Bone dry", map: "ruins1", goal: { bat: 20, skeleton: 10 }, coins: 9, after: "bats-in-the-belfry" },
+  "skeleton-crew": { title: "Skeleton crew", map: "ruins1", goal: { bat: 32, skeleton: 16 }, coins: 10, after: "bone-dry" },
+  "under-wraps": { title: "Under wraps", map: "ruins2", goal: { skeleton: 10, mummy: 5 }, coins: 9 },
+  "bare-bones": { title: "Bare bones", map: "ruins2", goal: { skeleton: 20, mummy: 10 }, coins: 10, after: "under-wraps" },
+  "curse-of-the-tomb": { title: "Curse of the tomb", map: "ruins2", goal: { skeleton: 32, mummy: 16 }, coins: 11, after: "bare-bones" },
+  "set-in-stone": { title: "Set in stone", map: "ruins3", goal: { mummy: 10, "stone-golem": 5 }, coins: 10 },
+  "rock-bottom": { title: "Rock bottom", map: "ruins3", goal: { mummy: 20, "stone-golem": 10 }, coins: 11, after: "set-in-stone" },
+  "heart-of-stone": { title: "Heart of stone", map: "ruins3", goal: { mummy: 32, "stone-golem": 16 }, coins: 12, after: "rock-bottom" },
+  "old-goats": { title: "Old goats", map: "mountains1", goal: { "mountain-goat": 10, wolf: 5 }, coins: 11 },
+  "cry-wolf": { title: "Cry wolf", map: "mountains1", goal: { "mountain-goat": 20, wolf: 10 }, coins: 12, after: "old-goats" },
+  "leader-of-the-pack": { title: "Leader of the pack", map: "mountains1", goal: { "mountain-goat": 32, wolf: 16 }, coins: 13, after: "cry-wolf" },
+  "howl-at-the-moon": { title: "Howl at the moon", map: "mountains2", goal: { wolf: 10, eagle: 5 }, coins: 12 },
+  "eagle-eyed": { title: "Eagle eyed", map: "mountains2", goal: { wolf: 20, eagle: 10 }, coins: 13, after: "howl-at-the-moon" },
+  "birds-of-prey": { title: "Birds of prey", map: "mountains2", goal: { wolf: 32, eagle: 16 }, coins: 14, after: "eagle-eyed" },
+  "snow-blind": { title: "Snow blind", map: "mountains3", goal: { eagle: 10, yeti: 5 }, coins: 13 },
+  "big-foot": { title: "Big foot", map: "mountains3", goal: { eagle: 20, yeti: 10 }, coins: 14, after: "snow-blind" },
+  "peak-season": { title: "Peak season", map: "mountains3", goal: { eagle: 32, yeti: 16 }, coins: 15, after: "big-foot" },
+  "sting-operation": { title: "Sting operation", map: "desert1", goal: { scorpion: 10, "sand-worm": 5 }, coins: 14 },
+  "shifting-sands": { title: "Shifting sands", map: "desert1", goal: { scorpion: 20, "sand-worm": 10 }, coins: 14, after: "sting-operation" },
+  "a-sting-in-the-tail": { title: "A sting in the tail", map: "desert1", goal: { scorpion: 32, "sand-worm": 16 }, coins: 16, after: "shifting-sands" },
+  "can-of-worms": { title: "Can of worms", map: "desert2", goal: { "sand-worm": 10, vulture: 5 }, coins: 14 },
+  "circling-overhead": { title: "Circling overhead", map: "desert2", goal: { "sand-worm": 20, vulture: 10 }, coins: 16, after: "can-of-worms" },
+  "dust-to-dust": { title: "Dust to dust", map: "desert2", goal: { "sand-worm": 32, vulture: 16 }, coins: 16, after: "circling-overhead" },
+  "picked-clean": { title: "Picked clean", map: "desert3", goal: { vulture: 10, "sand-worm": 5 }, coins: 16 },
+  "high-noon": { title: "High noon", map: "desert3", goal: { vulture: 20, "sand-worm": 10 }, coins: 16, after: "picked-clean" },
+  "lord-of-the-dunes": { title: "Lord of the dunes", map: "desert3", goal: { vulture: 32, "sand-worm": 16 }, coins: 18, after: "high-noon" },
 } as const satisfies Record<string, QuestSpec>;
 export type QuestId = keyof typeof QUESTS;
 export const QUEST_IDS = Object.keys(QUESTS) as QuestId[];
