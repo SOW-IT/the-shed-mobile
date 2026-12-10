@@ -31,6 +31,7 @@ import { settledProgress } from "@shared/plains";
 import { garden, gold, hud, plains as colours } from "../palette";
 import { JobBadge } from "./JobBadge";
 import { LoopingPreview } from "./PreviewBox";
+import { PopIn } from "./PopIn";
 import { PanelFrame, PanelTitle, usePanelSize } from "./MenuPanel";
 import { basicStats, statChanges, statsOf, upgradeChanges } from "./skillStats";
 import { SKILL_ICONS } from "./skillIcons";
@@ -365,7 +366,7 @@ const Detail = ({ row, job, wide, asking, busy, problem, onAsk, onCancel, onConf
       ) : upgrade?.state === "closed" && from ? (
         <Text style={styles.note} testID="plains-skill-closed-note">{`You did not choose this path${other ? `: you took ${other}` : ""}. Only one of the two can be learned.`}</Text>
       ) : at >= max ? null : asking ? (
-        <View style={[styles.confirm, wide ? styles.bottom : null]} testID="plains-skill-confirm">
+        <PopIn style={[styles.confirm, wide ? styles.bottom : null]} testID="plains-skill-confirm">
           <Text style={styles.confirmText}>
             {choosing && other ? `Take the ${name} path for 1 class point? ${other} will stay locked for good. You can only choose one.` : `${verb} ${name} for 1 ${job ? "class" : "skill"} point? You can't take it back.`}
           </Text>
@@ -379,7 +380,7 @@ const Detail = ({ row, job, wide, asking, busy, problem, onAsk, onCancel, onConf
               <Text style={styles.spendText}>{verb}</Text>
             </TapBox>
           </View>
-        </View>
+        </PopIn>
       ) : (
         <TapBox box={[styles.spendBox, wide ? styles.bottom : null]} look={open ? styles.spend : styles.spendOff} disabled={!open} accessibilityRole="button" accessibilityLabel={`${verb} ${name}`} onPress={onAsk} testID="plains-skill-spend">
           <Ionicons name={open ? (choosing ? "git-branch" : "add-circle") : "star-outline"} size={16} color={open ? hud.onAccent : garden.ink} />

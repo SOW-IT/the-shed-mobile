@@ -5,6 +5,8 @@ import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import { levelToEnter, PLAINS, PLAINS_MAPS, recommendedLabel, tooLowFor, tooLowNotice, type PlainsMap } from "@shared/plains";
 import { domNode } from "@/lib/webOnly";
 import { garden, hud, mapArt, plains as colours } from "../palette";
+import { FloatNote } from "./FloatNote";
+import { PopIn } from "./PopIn";
 import { TapBox } from "./TapBox";
 import { CARD_PADDING, mapWindowHeight, mapWindowWidth, worldBoardWidth, worldMapZoom } from "./hudLayout";
 import { HEIGHT, LOCKED_SPOTS, type MapPlace, peopleOn, REGION_TITLE_DROP, REGIONS, regionOf, regionTitleX, SPOTS, WIDTH } from "./worldMapLayout";
@@ -47,6 +49,8 @@ const spots = (): Spot[] => [
 ];
 
 const ATTACKED_NOTICE = "You're being attacked: you can't teleport right now";
+/** How long a "can't go there" note stays over the map before it fades. */
+export const MAP_NOTICE_MS = 4000;
 
 /** What the World map needs to teleport you: your level (for the "too low" line), and the trip itself. */
 export type Teleport = {
@@ -85,6 +89,11 @@ export const WorldMapCard = ({ here, onClose, teleport, counts }: { here: "garde
   const [asking, setAsking] = useState<Spot | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [going, setGoing] = useState(false);
+  useEffect(() => {
+    if (notice === null) return;
+    const timer = setTimeout(() => setNotice(null), MAP_NOTICE_MS);
+    return () => clearTimeout(timer);
+  }, [notice]);
   const justDragged = useRef(false);
   const gestureStart = useRef<{ camera: Camera; focal: { x: number; y: number } }>({ camera, focal: { x: 0, y: 0 } });
   const live = useRef({ camera, window, range, frame });
@@ -171,7 +180,7 @@ export const WorldMapCard = ({ here, onClose, teleport, counts }: { here: "garde
   return (
     <View style={styles.scrim} testID="world-map" onLayout={measure}>
       <Pressable style={StyleSheet.absoluteFill} accessibilityRole="button" accessibilityLabel="Close the World map" onPress={onClose} />
-      <View style={styles.card} accessibilityViewIsModal>
+      <PopIn style={styles.card} accessibilityViewIsModal>
         <View style={styles.header}>
           <Text style={styles.title} accessibilityRole="header">
             World map
@@ -274,27 +283,23 @@ export const WorldMapCard = ({ here, onClose, teleport, counts }: { here: "garde
                 <Ionicons name="scan-outline" size={18} color={garden.ink} />
               </TapBox>
             </View>
+            <FloatNote text={notice} testID="world-map-notice" />
           </View>
         </GestureDetector>
-        {notice ? (
-          <Text style={styles.notice} accessibilityRole="alert" testID="world-map-notice">
-            {notice}
-          </Text>
-        ) : null}
-      </View>
+      </PopIn>
       {asking ? (
         <View style={styles.askScrim} testID="teleport-dialog">
-          <View style={styles.ask} accessibilityViewIsModal>
+          <PopIn style={styles.ask} accessibilityViewIsModal>
             <Text style={styles.title} accessibilityRole="header">{`Teleport to ${asking.title}?`}</Text>
             <View style={styles.askRow}>
-              <Pressable style={[styles.askButton, styles.askNo]} accessibilityRole="button" onPress={() => setAsking(null)} disabled={going} testID="teleport-no">
+              <Pressable style={({ pressed }) => [styles.askButton, styles.askNo, pressed && styles.pressed]} accessibilityRole="button" onPress={() => setAsking(null)} disabled={going} testID="teleport-no">
                 <Text style={styles.askNoText}>No</Text>
               </Pressable>
-              <Pressable style={styles.askButton} accessibilityRole="button" onPress={yes} disabled={going} testID="teleport-yes">
+              <Pressable style={({ pressed }) => [styles.askButton, pressed && styles.pressed]} accessibilityRole="button" onPress={yes} disabled={going} testID="teleport-yes">
                 <Text style={styles.askYesText}>{going ? "Teleporting…" : "Yes"}</Text>
               </Pressable>
             </View>
-          </View>
+          </PopIn>
         </View>
       ) : null}
     </View>
@@ -353,7 +358,6 @@ const styles = StyleSheet.create({
   level: { color: garden.ink, fontWeight: "700", textShadowColor: mapArt.halo, textShadowRadius: 3, textShadowOffset: { width: 0, height: 0 } },
   here: { position: "absolute", flexDirection: "row", alignItems: "center", gap: 2, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, backgroundColor: hud.accent },
   hereText: { color: hud.onAccent, fontWeight: "800" },
-  notice: { color: colours.tooLow, fontSize: 13, fontWeight: "700", textAlign: "center" },
   askScrim: { position: "absolute", left: 0, right: 0, top: 0, bottom: 0, backgroundColor: hud.scrim, alignItems: "center", justifyContent: "center" },
   ask: { backgroundColor: hud.card, borderRadius: 20, padding: CARD_PADDING, gap: 8, minWidth: 260, alignItems: "center" },
   levelRow: { flexDirection: "row", alignItems: "center", gap: 3 },
@@ -365,6 +369,7 @@ const styles = StyleSheet.create({
   askButton: { minHeight: 44, minWidth: 100, paddingHorizontal: 20, borderRadius: 22, backgroundColor: hud.primary, alignItems: "center", justifyContent: "center" },
   askNo: { backgroundColor: hud.card, borderWidth: 1.5, borderColor: hud.primary },
   askYesText: { color: hud.card, fontSize: 15, fontWeight: "700" },
+  pressed: { opacity: 0.7 },
   askNoText: { color: hud.primary, fontSize: 15, fontWeight: "700" },
 });
 

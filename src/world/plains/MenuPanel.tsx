@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-na
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { glass, hud, plains as colours } from "../palette";
 import { MenuTabs, type MenuTab } from "./MenuTabs";
+import { PopIn } from "./PopIn";
 import { TapBox } from "./TapBox";
 
 const WIDE_MIN = 600;
@@ -31,12 +32,17 @@ type FrameProps = {
   closeLabel: string;
   testID: string;
   closeTestID: string;
-  fill?: boolean;
   wideMax?: number;
   children: ReactNode;
 };
 
-export const PanelFrame = ({ head, onClose, closeLabel, testID, closeTestID, fill = false, wideMax = 720, children }: FrameProps) => {
+/**
+ * A Plains card: its top stays where it opened and it grows and shrinks downward only, so a block
+ * that shows below (the Skills confirm, an upgrade's preview, a problem line) never moves what is above
+ * it. Until 10 Dec 2026 only the Plains menu (#839) was held at the top; every other card was centred, and
+ * pressing Learn in the Garden's Skills card pushed the whole window up (Daniel).
+ */
+export const PanelFrame = ({ head, onClose, closeLabel, testID, closeTestID, wideMax = 720, children }: FrameProps) => {
   const window = useWindowDimensions();
   const deviceSafe = useSafeAreaInsets();
   const safe = useContext(PanelInsetsContext) ?? deviceSafe;
@@ -45,11 +51,11 @@ export const PanelFrame = ({ head, onClose, closeLabel, testID, closeTestID, fil
   const wide = isWide(screen);
   const edge = { top: Math.max(12, safe.top + 8), bottom: Math.max(12, safe.bottom + 8) };
   const tallest = Math.min(TALL_MAX, screen.height - edge.top - edge.bottom);
-  const top = fill ? Math.max(edge.top, (screen.height - tallest) / 2) : null;
+  const top = Math.max(edge.top, (screen.height - tallest) / 2);
   return (
-    <View style={[styles.scrim, { paddingLeft: Math.max(12, safe.left), paddingRight: Math.max(12, safe.right), paddingBottom: edge.bottom }, top === null ? [styles.middle, { paddingTop: edge.top }] : { paddingTop: top }]} onLayout={(event) => setMeasured({ width: event.nativeEvent.layout.width, height: event.nativeEvent.layout.height })} testID={testID}>
+    <View style={[styles.scrim, { paddingLeft: Math.max(12, safe.left), paddingRight: Math.max(12, safe.right), paddingBottom: edge.bottom, paddingTop: top }]} onLayout={(event) => setMeasured({ width: event.nativeEvent.layout.width, height: event.nativeEvent.layout.height })} testID={testID}>
       <Pressable style={StyleSheet.absoluteFill} accessibilityRole="button" accessibilityLabel={closeLabel} onPress={onClose} />
-      <View style={[styles.card, { maxWidth: wide ? wideMax : 440 }, fill ? { maxHeight: tallest } : null]} accessibilityViewIsModal>
+      <PopIn style={[styles.card, { maxWidth: wide ? wideMax : 440, maxHeight: screen.height - top - edge.bottom }]} accessibilityViewIsModal>
         <View style={[styles.head, wide ? styles.headWide : null]}>
           {head}
           <TapBox look={styles.close} accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} testID={closeTestID}>
@@ -59,7 +65,7 @@ export const PanelFrame = ({ head, onClose, closeLabel, testID, closeTestID, fil
         <View style={styles.body}>
           <PanelSize.Provider value={screen}>{children}</PanelSize.Provider>
         </View>
-      </View>
+      </PopIn>
     </View>
   );
 };
@@ -88,7 +94,6 @@ export const MenuPanel = ({ tab, onTab, skillsWaiting, questsReady, onClose, chi
     closeLabel={CARD_TEST_IDS[tab].label}
     testID={CARD_TEST_IDS[tab].card}
     closeTestID={CARD_TEST_IDS[tab].close}
-    fill
   >
     {children}
   </PanelFrame>
@@ -96,8 +101,7 @@ export const MenuPanel = ({ tab, onTab, skillsWaiting, questsReady, onClose, chi
 
 const styles = StyleSheet.create({
   scrim: { position: "absolute", left: 0, right: 0, top: 0, bottom: 0, backgroundColor: glass.scrimDeep, alignItems: "center" },
-  middle: { justifyContent: "center" },
-  card: { width: "100%", maxHeight: "96%", borderRadius: 24, overflow: "hidden", backgroundColor: hud.cream, borderWidth: 4, borderColor: colours.skillBoard, shadowColor: colours.skillBadge, shadowOpacity: 0.38, shadowRadius: 28, shadowOffset: { width: 0, height: 12 }, elevation: 12 },
+  card: { width: "100%", borderRadius: 24, overflow: "hidden", backgroundColor: hud.cream, borderWidth: 4, borderColor: colours.skillBoard, shadowColor: colours.skillBadge, shadowOpacity: 0.38, shadowRadius: 28, shadowOffset: { width: 0, height: 12 }, elevation: 12 },
   head: { flexDirection: "row", alignItems: "center", gap: 8, paddingLeft: 8, paddingRight: 4, paddingTop: 6, paddingBottom: 10, backgroundColor: colours.skillBoard },
   headWide: { paddingTop: 4, paddingBottom: 6, justifyContent: "space-between" },
   close: { width: 38, height: 38, borderRadius: 19, alignItems: "center", justifyContent: "center", backgroundColor: colours.skillTile, borderWidth: 1, borderColor: colours.skillEdge },
