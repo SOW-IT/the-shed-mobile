@@ -102,11 +102,12 @@ appId: au.org.sow.theshed
     visible:
       id: world-shop
     timeout: 8000
-# The shop's close button, by id: the panel opens over the chat log (Daniel, 10 Dec), so a fixed point moves with
-# it. Not the scrim: its only open strips held sideways sit under the status bar or the buttons on an upright phone,
-# and a tap under the status bar left the Leave button dead.
+# The shop's close button, top right of the panel, which opens over the chat log (Daniel, 10 Dec). By point: iOS's
+# snapshot of the header stops after the keeper's bust, so the button has no id Maestro can see. Not the scrim: its
+# only open strips held sideways sit under the status bar or the buttons on an upright phone, and a tap under the
+# status bar left the Leave button dead. The wait below proves the tap closed it.
 - tapOn:
-    id: world-shop-x
+    point: "72%, 11%"
 - extendedWaitUntil:
     notVisible:
       id: world-shop

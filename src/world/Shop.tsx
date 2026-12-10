@@ -201,7 +201,7 @@ export const ShopPanel = ({
             <GoldCoin size={18} />
             <Text style={styles.balanceText}>{balance}</Text>
           </View>
-          <Pressable onPress={onClose} hitSlop={8} accessibilityRole="button" accessibilityLabel="Close" style={({ pressed }) => [styles.close, pressed && styles.pressed]} testID="world-shop-x">
+          <Pressable onPress={onClose} hitSlop={8} accessibilityRole="button" accessibilityLabel="Close" style={({ pressed }) => [styles.close, pressed && styles.pressed]}>
             <Ionicons name="close" size={18} color={glass.text} />
           </Pressable>
         </Animated.View>
