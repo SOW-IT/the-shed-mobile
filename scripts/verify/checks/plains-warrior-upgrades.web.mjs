@@ -4,7 +4,7 @@
 // seeded Warriors, each at rank 3 of what they took:
 //  - Fortress: the heavier guard is drawn on the Warrior.
 //  - Crushing Blow: holding shows the blow's reach, letting go brings it down.
-//  - Stunning Charge: in The Forest 1, whose mushrooms and slimes live through the charge, the Warrior lines up on one,
+//  - Stunning Charge: in The Ruins 2, whose skeletons and mummies live through the charge, the Warrior lines up on one,
 //    rushes into it, and stars circle its head.
 //  - War Cry: the shout rolls out as far as its reach, and the guard is drawn on the Warrior.
 //  - Whirlwind: holding shows the circle, letting go sweeps all the way round.
@@ -15,6 +15,7 @@ import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
 import { person, UPGRADE_CRUSHER, UPGRADE_WHIRLER } from "../../lib/sweepSeedData.mjs";
+import { panInto } from "../../lib/plainsBossCheck.mjs";
 
 const arg = (name) => {
   const index = process.argv.indexOf(`--${name}`);
@@ -97,6 +98,8 @@ const readTree = async (page, who, taken, closed) => {
 const intoPlains = async (page, map = "plains1") => {
   await page.getByTestId("plains-skills-close").click();
   await page.getByTestId("world-map-open").click();
+  await page.getByTestId("world-map").waitFor();
+  await panInto(page, `world-map-spot-${map}`);
   await page.getByTestId(`world-map-spot-${map}`).click();
   await page.getByTestId("teleport-yes").click();
   await page.getByTestId("plains-me").waitFor({ state: "attached" });
@@ -216,9 +219,11 @@ try {
   await expect(crusher, "the blow is drawn", drew(crusher, "plains-zone-crushingblow"));
 
   await backToGarden(crusher);
-  // The Plains 1's snails die of a Lv. 30 Warrior's charge before a stun could show: The Forest 1's mushrooms don't.
+  // A Lv. 30 Warrior's charge kills The Plains 1's snails, and since weapons grow 5% a level from Lv. 20 (#889) The
+  // Forest 1's mushrooms too (264 to 294, 441 on a critical hit), before a stun could show. The Ruins 2's skeletons
+  // (770 HP) and mummies (1,120) live through it, and none of them flies.
   await readTree(crusher, "the Crushing Blow Warrior", ["crushingblow"], []);
-  await intoPlains(crusher, "forest1");
+  await intoPlains(crusher, "ruins2");
   // The monster can step out of the way between lining up and the press reaching the room: up to three tries, each
   // from a ready ring.
   let stunned = false;

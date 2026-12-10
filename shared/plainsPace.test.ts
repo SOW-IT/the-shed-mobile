@@ -61,6 +61,10 @@ const growth = (level: number) => minutes[level - 1] / minutes[level - 2];
 const total = (from: number, to: number) => minutes.slice(from - 1, to - 1).reduce((a, b) => a + b, 0);
 /** Each tier of class weapon is a clear jump, so its level may be a little quicker than the one before: the reward for buying one. */
 const WEAPON_LEVELS: readonly number[] = [20, 30, 40];
+/** From Lv. 20 weapons hit 5% harder a level (`damageScale`): kills take few enough whole hits that a level can come out a little quicker. */
+const ROUNDED_FROM = 20;
+/** The geometric mean: the typical step from one level to the next. */
+const average = (steps: readonly number[]) => steps.reduce((a, b) => a * b, 1) ** (1 / steps.length);
 
 describe("the levelling pace, hunting on the right map", () => {
   test("the yardstick: a Steel sword at Lv. 9, the Lv. 10 class weapon, then the Lv. 20, 30 and 40 ones; and the right map for each level, the Ruins after The Highlands 2, the Mountains after The Ruins 3 and the Desert from Lv. 47", () => {
@@ -79,31 +83,35 @@ describe("the levelling pace, hunting on the right map", () => {
     expect(total(10, 30) / 60).toBeLessThan(7);
   });
 
-  test("no level is quicker than the one before, but Lv. 20, 30 and 40 with their new weapons", () => {
-    for (let level = 2; level < PACED_UNTIL; level++) expect(growth(level), `Lv. ${level}`).toBeGreaterThanOrEqual(WEAPON_LEVELS.includes(level) ? 0.85 : 1);
+  test("no level is quicker than the one before, but Lv. 20, 30 and 40 with their new weapons, and from Lv. 20 by at most 3% (a kill takes 6 to 14 whole hits since 10 Dec, so one hit fewer is a bigger step)", () => {
+    for (let level = 2; level < PACED_UNTIL; level++) expect(growth(level), `Lv. ${level}`).toBeGreaterThanOrEqual(WEAPON_LEVELS.includes(level) ? 0.85 : level >= ROUNDED_FROM ? 0.97 : 1);
   });
 
-  test("each new weapon is a clear jump: Lv. 20, 30 and 40 take 5% to 15% less time than the level before (Daniel, 8 Dec: \"the weapons should be a bit more further apart\")", () => {
+  test("each new weapon is a jump: Lv. 20, 30 and 40 take 2% to 15% less time than the level before (Daniel, 8 Dec: \"the weapons should be a bit more further apart\"; with fewer hits a kill since 10 Dec, the walk between kills is more of the time)", () => {
     for (const level of WEAPON_LEVELS) {
       expect(growth(level), `Lv. ${level}`).toBeGreaterThan(0.85);
-      expect(growth(level), `Lv. ${level}`).toBeLessThan(0.95);
+      expect(growth(level), `Lv. ${level}`).toBeLessThan(0.98);
     }
   });
 
-  test("the Ruins: each level takes 3% to 10% longer than the last from Lv. 23 to 34, but Lv. 30's weapon; Lv. 30 to 35 about 2 to 3.5 hours", () => {
+  test("the Ruins: from Lv. 23 to 34, but Lv. 30's weapon, a level takes 3% to 6% longer than the last on average, each within 3% quicker and 12% longer; Lv. 30 to 35 about 2 to 3.5 hours", () => {
+    const steps: number[] = [];
     for (let level = 23; level < 35; level++) {
       if (WEAPON_LEVELS.includes(level)) continue;
-      expect(growth(level), `Lv. ${level}`).toBeGreaterThanOrEqual(1.03);
-      expect(growth(level), `Lv. ${level}`).toBeLessThanOrEqual(1.1);
+      steps.push(growth(level));
+      expect(growth(level), `Lv. ${level}`).toBeGreaterThanOrEqual(0.97);
+      expect(growth(level), `Lv. ${level}`).toBeLessThanOrEqual(1.12);
     }
+    expect(average(steps)).toBeGreaterThan(1.03);
+    expect(average(steps)).toBeLessThan(1.06);
     expect(total(30, 35) / 60).toBeGreaterThan(2);
     expect(total(30, 35) / 60).toBeLessThan(3.5);
   });
 
-  test("The Desert 1, as far as the cap lets anyone hunt there: Lv. 47 to 49 each take 3% to 10% longer than the level before", () => {
+  test("The Desert 1, as far as the cap lets anyone hunt there: Lv. 47 to 49 each take 1% to 10% longer than the level before", () => {
     for (let level = 48; level < MAX_LEVEL; level++) {
       const step = minutesAt(level, "desert1") / minutesAt(level - 1, "desert1");
-      expect(step, `Lv. ${level}`).toBeGreaterThanOrEqual(1.03);
+      expect(step, `Lv. ${level}`).toBeGreaterThanOrEqual(1.01);
       expect(step, `Lv. ${level}`).toBeLessThanOrEqual(1.1);
     }
   });
@@ -135,13 +143,22 @@ describe("the levelling pace, hunting on the right map", () => {
     }
     expect(minutesAt(15, "beach2")).toBeGreaterThan(minutesAt(14, "beach1"));
   });
-  test("the Mountains: each level takes 1% to 10% longer than the last from Lv. 35 to 49, but Lv. 40's weapon; Lv. 30 to 50 about 15 hours (Daniel, 9 Dec: \"30-50 isn't 25 hrs but around 15 hrs\")", () => {
+  test("the Mountains: from Lv. 35 to 49, but Lv. 40's weapon, a level takes 1% to 6% longer than the last on average, each within 3% quicker and 10% longer; Lv. 30 to 50 about 10 to 11 hours (Daniel, 9 Dec: \"around 15 hrs\"; 11 Dec: halfway to what quicker kills alone make it, 6.7 hours, by giving less EXP a monster)", () => {
+    const steps: number[] = [];
     for (let level = 35; level < PACED_UNTIL; level++) {
       if (WEAPON_LEVELS.includes(level)) continue;
-      expect(growth(level), `Lv. ${level}`).toBeGreaterThanOrEqual(1.01);
+      steps.push(growth(level));
+      expect(growth(level), `Lv. ${level}`).toBeGreaterThanOrEqual(0.97);
       expect(growth(level), `Lv. ${level}`).toBeLessThanOrEqual(1.1);
     }
-    expect(total(30, 50) / 60).toBeGreaterThan(14);
-    expect(total(30, 50) / 60).toBeLessThan(16);
+    expect(average(steps)).toBeGreaterThan(1.01);
+    expect(average(steps)).toBeLessThan(1.06);
+    expect(total(30, 50) / 60).toBeGreaterThan(10);
+    expect(total(30, 50) / 60).toBeLessThan(11.5);
+  });
+
+  test("hours a band (11 Dec 2026; before quicker kills: 0.7, 2.4, 3.9, 6.1 and 8.6)", () => {
+    const hours = [1, 10, 20, 30, 40].map((from) => Math.round((total(from, Math.min(from === 1 ? 10 : from + 10, PACED_UNTIL)) / 60) * 10) / 10);
+    expect(hours).toEqual([0.7, 2.4, 3.7, 4.9, 5.8]);
   });
 });

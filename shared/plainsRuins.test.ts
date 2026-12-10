@@ -335,7 +335,8 @@ describe("the Golem King (Q7, Q16)", () => {
     const pending = { died: false, fled: false, levelled: false, kills: 1, killsBy: { [GOLEM_KING_KIND]: 1 }, spoils: {}, gear: {}, potions: {} };
     expect(saveDue(pending as Parameters<typeof saveDue>[0], START, START)).toBe(true);
     const saved = { level: LEVEL, exp: 0, credit: 30, creditAt: START, batch: 0 };
-    expect(acceptClaim("ruins3", saved, { batch: 1, exp: 99_999, kills: 2, spoils: {}, died: false }, START).gained).toBe(2 * king.exp);
+    // Its EXP before 10 Dec (2110), kept as the ceiling while rooms on the old numbers finish (LEGACY_EXP_PER_KILL).
+    expect(acceptClaim("ruins3", saved, { batch: 1, exp: 99_999, kills: 2, spoils: {}, died: false }, START).gained).toBe(2 * Math.max(king.exp, 2110));
   });
 });
 
@@ -359,9 +360,9 @@ describe("Ruins quests and spoils", () => {
       [10, 11, 12],
     ]);
     expect(RUINS.map((map) => questsOn(map).map(questExp))).toEqual([
-      [3915, 4700, 5640],
-      [5175, 6210, 7450],
-      [7565, 9080, 10895],
+      [3525, 4230, 5075],
+      [4275, 5130, 6160],
+      [5670, 6800, 8160],
     ]);
     expect(questExp("bats-in-the-belfry")).toBeGreaterThan(questExp("seeing-red"));
     expect(QUESTS["bats-in-the-belfry"].coins).toBeGreaterThan(QUESTS["seeing-red"].coins);
