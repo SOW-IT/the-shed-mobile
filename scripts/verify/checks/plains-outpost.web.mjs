@@ -3,7 +3,7 @@ import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
-import { OUTPOST_BUYER, OUTPOST_SPARES, OUTPOST_SPOILS, OUTPOST_WALKER, person } from "../../lib/sweepSeedData.mjs";
+import { OUTPOST_BUYER, OUTPOST_SOLD_SPARE, OUTPOST_SPOILS, OUTPOST_WALKER, person } from "../../lib/sweepSeedData.mjs";
 
 const arg = (name) => {
   const index = process.argv.indexOf(`--${name}`);
@@ -30,6 +30,8 @@ const QUIET_FRAMES = 6;
 const SHOP_TRIES = 3;
 const SMALL_PHONE = { width: 667, height: 375 };
 const ROOMY = { width: 900, height: 700 };
+const GOTO_TRIES = 3;
+const UPRIGHT_PHONE = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true };
 
 mkdirSync(OUT, { recursive: true });
 
@@ -206,14 +208,18 @@ const insidePage = (page, testId, { width, height }) =>
     [testId, width, height],
   );
 
-const signIn = async (who) => {
+const signIn = async (who, device = { viewport: ROOMY }) => {
   const email = person(who).email;
   console.log(`signed in as ${email}`);
-  const page = await (await browser.newContext({ ...PINNED, viewport: ROOMY, deviceScaleFactor: 2 })).newPage();
+  const page = await (await browser.newContext({ ...PINNED, deviceScaleFactor: 2, ...device })).newPage();
   page.setDefaultTimeout(TIMEOUT_MS);
   await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(email)}&secret=${encodeURIComponent(SECRET)}`);
   await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
-  await page.goto(`${BASE}/world`);
+  await page.waitForURL((url) => !url.pathname.startsWith("/e2e-auth"));
+  for (let attempt = 1; ; attempt++) {
+    const went = await page.goto(`${BASE}/world`).then(() => true, (error) => (attempt < GOTO_TRIES && /ERR_ABORTED/.test(String(error)) ? false : Promise.reject(error)));
+    if (went) break;
+  }
   await toGarden(page);
   return page;
 };
@@ -235,6 +241,26 @@ const firstShown = async (page, testIds) => {
 };
 
 const shopTab = (page, tab) => page.getByTestId(`world-shop-tab-${tab}`).click();
+
+// Puts the seeded spare back: Wilfred sells the Leather cap the buyer sold to Daniel Kim, so the next run starts from the seed.
+let soldSpare = false;
+const buyBackSpare = async (page) => {
+  const wilfred = page.getByLabel("Wilfred Teh, gear shop", { exact: true }).first();
+  await wilfred.waitFor({ state: "attached" });
+  const box = await wilfred.boundingBox();
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await page.getByTestId("world-shop").waitFor();
+  await shopTab(page, "armour");
+  const owned = page.getByTestId(`wilfred-equip-${OUTPOST_SOLD_SPARE}`);
+  await page.getByTestId(`wilfred-buy-${OUTPOST_SOLD_SPARE}`).or(owned).first().waitFor();
+  if ((await owned.count()) === 0) {
+    await page.getByTestId(`wilfred-buy-${OUTPOST_SOLD_SPARE}`).click();
+    if ((await page.getByTestId("wilfred-confirm").count()) > 0) await page.getByTestId("wilfred-confirm-buy").click();
+    await owned.waitFor();
+  }
+  await page.keyboard.press("Escape");
+  await page.getByTestId("world-shop").waitFor({ state: "detached" });
+};
 
 try {
   const buyer = await signIn(OUTPOST_BUYER);
@@ -284,12 +310,10 @@ try {
     await buyer.getByTestId("wilfred-sell-one").click();
     await buyer.getByTestId(spoil).waitFor({ state: "detached" });
   }
-  const spare = await firstShown(buyer, OUTPOST_SPARES.map((id) => `wilfred-spare-${id}`));
-  await expect(buyer, `the buyer still holds one of the seeded spare pieces (${OUTPOST_SPARES.length}, one sold a run)`, spare !== null);
-  if (spare) {
-    await buyer.getByTestId(spare.replace("wilfred-spare-", "wilfred-sell-")).click();
-    await buyer.getByTestId(spare).waitFor({ state: "detached" });
-  }
+  await buyer.getByTestId(`wilfred-spare-${OUTPOST_SOLD_SPARE}`).waitFor();
+  soldSpare = true;
+  await buyer.getByTestId(`wilfred-sell-${OUTPOST_SOLD_SPARE}`).click();
+  await buyer.getByTestId(`wilfred-spare-${OUTPOST_SOLD_SPARE}`).waitFor({ state: "detached" });
   await buyer.screenshot({ path: `${OUT}/plains-outpost-sold.png` });
   await buyer.setViewportSize(SMALL_PHONE);
   await shopTab(buyer, "potions");
@@ -301,6 +325,20 @@ try {
   await buyer.setViewportSize(ROOMY);
   await expect(buyer, "no monster ever came to The Outpost", (await buyer.getByTestId("plains-monster").count()) + (await buyer.getByTestId("plains-monster-locked").count()) === 0);
   await toGarden(buyer);
+  await buyBackSpare(buyer);
+  soldSpare = false;
+  await buyer.context().close();
+
+  const upright = await signIn(OUTPOST_BUYER, UPRIGHT_PHONE);
+  await teleportFromGarden(upright, "outpost", "The Outpost");
+  await openShop(upright);
+  await shopTab(upright, "potions");
+  await upright.getByTestId("wilfred-item-grand-elixir").waitFor();
+  await expect(upright, "on an upright touch phone, where the field is drawn turned, Daniel Kim's shop fits the screen", insidePage(upright, "world-shop", UPRIGHT_PHONE.viewport));
+  await upright.screenshot({ path: `${OUT}/plains-outpost-shop-upright.png` });
+  await upright.keyboard.press("Escape");
+  await upright.getByTestId("world-shop").waitFor({ state: "detached" });
+  await toGarden(upright);
 
   const walker = await signIn(OUTPOST_WALKER);
   await walker.getByTestId("world-map-open").click();
@@ -323,6 +361,7 @@ try {
   failures.push(failureLine(error));
   for (const [i, context] of browser.contexts().entries())
     for (const page of context.pages()) await page.screenshot({ path: `${OUT}/plains-outpost-failed-${i + 1}.png` }).catch(() => {});
+  if (soldSpare) await signIn(OUTPOST_BUYER).then(buyBackSpare).catch((cleanup) => failures.push(`the sold ${OUTPOST_SOLD_SPARE} wasn't bought back: ${failureLine(cleanup)}`));
 } finally {
   await browser.close();
 }

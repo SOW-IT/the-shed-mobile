@@ -315,10 +315,12 @@ const RUINS_LEVEL = { level: 31, job: "warrior", gear: { "champion-greatsword": 
 // Lv. 50, the top: monsters hit as hard at any level, so only max HP grows with it (38% over Lv. 35). At Lv. 35 the
 // Warrior fell in every run of the boss check, at times before the Golem King's far moves came round (9 Dec).
 const GOLEM_FIGHTER_ROW = { level: 50, job: "warrior", gear: { "champion-greatsword": 1, "runed-helmet": 1, "runed-plate": 1 }, equipped: { sword: "champion-greatsword", helmet: "runed-helmet", body: "runed-plate" }, classQuest: { doneAt: 0 } };
-// The Outpost buyer sells one spoil stack and one spare piece to Daniel Kim a run, and verify runs a check up to three
-// times on one backend: five of each keeps every run's sale real.
+// The Outpost buyer sells a spare Leather cap to Daniel Kim a run and buys it back from Wilfred before the check ends.
+// It also sells one spoil stack, which nothing in the app can buy back: verify runs a check up to three times on one
+// backend (--repeat asks for more), and five stacks keep five runs' sales real.
 export const OUTPOST_SPOILS = ["bull-horn", "hawk-feather", "boar-tusk", "antler", "bat-wing"];
 export const OUTPOST_SPARES = ["iron-helmet", "bronze-helmet", "leather-cap", "steel-helmet", "iron-mail"];
+export const OUTPOST_SOLD_SPARE = "leather-cap";
 const OUTPOST_LEVEL = { level: 30, job: "warrior", gear: { "knight-greatsword": 1, ...Object.fromEntries(OUTPOST_SPARES.map((id) => [id, 1])) }, equipped: { sword: "knight-greatsword" }, spoils: Object.fromEntries(OUTPOST_SPOILS.map((id) => [id, 2])), classQuest: { doneAt: 0 } };
 const BEACH_LEVEL = { level: 15, job: "warrior", gear: { "apprentice-greatsword": 1 }, equipped: { sword: "apprentice-greatsword" }, classQuest: { doneAt: 0 } };
 const HEAL_MAGE_ROW = { level: 12, hp: 5, job: "mage", jobSkills: [{ id: "groupheal", level: 1 }], gear: { "apprentice-staff": 1 }, equipped: { sword: "apprentice-staff" }, classQuest: { doneAt: 0 } };

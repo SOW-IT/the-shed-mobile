@@ -5,11 +5,12 @@ import { FURNITURE, FURNITURE_IDS, MAX_OWNED_EACH, WALLPAPER_IDS, WALLPAPERS, ty
 import { useMutation, useQuery } from "convex/react";
 import { ConvexError } from "convex/values";
 import { useState } from "react";
-import { Animated, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
 import { api } from "../../convex/_generated/api";
 import { GoldCoin } from "@/components/games/GoldCoin";
 import { blurBehind, Bust, itemStyle, NameAnimalDialog, popStyle, scrimStyle, useOverlayClock } from "./Overlays";
 import { glass, gold, hud } from "./palette";
+import { useShopArea } from "./shopArea";
 import { FurnitureThumb, WallpaperSwatch } from "./Thumb";
 import { bagStacks, CROP_IDS, CROPS, MAX_SEED_BUY, sellAllTotal, stackLabel, wiltLine, type CropId } from "@shared/farm";
 import { CropThumb, SeedCluster } from "./Farm";
@@ -65,7 +66,7 @@ export const ShopPanel = ({
   farm: FarmShop;
 }) => {
   const overlay = useOverlayClock(open);
-  const { width, height } = useWindowDimensions();
+  const { width, height } = useShopArea();
   const [tabs, setTabs] = useState<{ keeper: Keeper; tab: Tab }>({ keeper, tab: SHOP_TABS[keeper][0].id });
   if (tabs.keeper !== keeper) setTabs({ keeper, tab: SHOP_TABS[keeper][0].id });
   const tab = tabs.keeper === keeper ? tabs.tab : SHOP_TABS[keeper][0].id;
