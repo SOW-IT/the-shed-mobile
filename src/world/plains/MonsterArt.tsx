@@ -7,7 +7,8 @@ import { garden, plains as colours } from "../palette";
 import { MONSTER_ART as ART } from "./plainsArt";
 import { TILT } from "./plainsCamera";
 import { HpBar, LABEL_TO_HP_BAR } from "./HpBar";
-import { movePoseOf } from "./monsterPose";
+import { RESTING_WINGS } from "./flyerLook";
+import { type DiveStyle, diveStyleOf, movePoseOf } from "./monsterPose";
 import { hpShare } from "./overheadHp";
 
 type Gait = (typeof MONSTERS)[keyof typeof MONSTERS]["gait"];
@@ -21,12 +22,12 @@ const flyingArt = (kind: SeenMonster["kind"], flying: boolean) => flying && ART[
 
 const artWidth = (kind: SeenMonster["kind"], flying: boolean, k: number) => (flyingArt(kind, flying) ? (ART[kind].flyingWidth ?? ART[kind].width) : ART[kind].width) * k;
 
-const poseOf = (gait: Gait, moveKind: MoveKind | null, flightMs: number, k: number, height: number, right: boolean, stompProp: number | null, windupProp: number | null, flownProp: number | null, flying: boolean, motion: MonsterMotion) => {
+const poseOf = (gait: Gait, moveKind: MoveKind | null, flightMs: number, k: number, height: number, right: boolean, stompProp: number | null, windupProp: number | null, flownProp: number | null, flying: boolean, motion: MonsterMotion, dive: DiveStyle) => {
   "worklet";
   const stomp = motion.stomp !== undefined ? motion.stomp : stompProp;
   const windup = motion.windup !== undefined ? motion.windup : windupProp;
   const flown = motion.flown !== undefined ? motion.flown : flownProp;
-  const move = movePoseOf(moveKind, windup, flown, flightMs, stomp);
+  const move = movePoseOf(moveKind, windup, flown, flightMs, stomp, dive);
   const posing = stomp !== null || (windup !== null && (windup < 1 || (flown !== null && flown < 1)));
   const face = right ? 1 : -1;
   const raised = motion.high * k;
@@ -35,7 +36,8 @@ const poseOf = (gait: Gait, moveKind: MoveKind | null, flightMs: number, k: numb
   const bob = raised + gaitBob + move.lift * k;
   const bounce = gait === "bounce" && !posing ? 0.14 * (1 - gaitLiftNow) : 0;
   const diving = moveKind === "dive" && flown !== null && flown > 0 && flown < 1;
-  const flapScale = flying && !diving ? 0.925 + 0.075 * Math.sin(motion.flap) : 1;
+  // `flap`: how tall the body is drawn as the wings beat (its own rhythm for each flier, flyerLook.ts).
+  const flapScale = flying && !diving ? motion.flap : 1;
   const sx = (1 + bounce) * move.sx;
   const sy = (1 - bounce) * move.sy * flapScale;
   const angle = (posing ? 0 : motion.tilt) + face * move.lean;
@@ -53,11 +55,11 @@ const poseOf = (gait: Gait, moveKind: MoveKind | null, flightMs: number, k: numb
   };
 };
 
-export const MonsterArt = memo(function MonsterArt({ lift, glide, tilt = 0, high = 0, flap = 0, ring, ...still }: MonsterStill & { lift: number; glide: number; tilt?: number; high?: number; flap?: number; ring: number | null }) {
+export const MonsterArt = memo(function MonsterArt({ lift, glide, tilt = 0, high = 0, flap = RESTING_WINGS, ring, ...still }: MonsterStill & { lift: number; glide: number; tilt?: number; high?: number; flap?: number; ring: number | null }) {
   const spec = MONSTERS[still.kind];
   const flying = flyingArt(still.kind, still.flying ?? false);
   const height = artWidth(still.kind, flying, still.k) * ART[still.kind].aspect;
-  const pose = poseOf(spec.gait, still.moveKind ?? spec.move?.kind ?? null, still.flightMs ?? spec.move?.flightMs ?? 0, still.k, height, still.right, still.stomp, still.windup ?? null, still.flown ?? null, flying, { lift, glide, tilt, ring: ring ?? 1, high, flap });
+  const pose = poseOf(spec.gait, still.moveKind ?? spec.move?.kind ?? null, still.flightMs ?? spec.move?.flightMs ?? 0, still.k, height, still.right, still.stomp, still.windup ?? null, still.flown ?? null, flying, { lift, glide, tilt, ring: ring ?? 1, high, flap }, diveStyleOf(spec.move));
   return <MonsterBody {...still} locked={ring !== null} pose={pose} />;
 });
 
@@ -71,11 +73,12 @@ export const MovingMonsterArt = memo(function MovingMonsterArt({ motion, locked,
   const flown = still.flown ?? null;
   const flying = flyingArt(still.kind, still.flying ?? false);
   const height = artWidth(still.kind, flying, k) * ART[still.kind].aspect;
-  const body = useAnimatedStyle(() => poseOf(gait, moveKind, flightMs, k, height, right, stomp, windup, flown, flying, motion.value).body, [gait, moveKind, flightMs, k, height, right, stomp, windup, flown, flying, motion]);
-  const shadow = useAnimatedStyle(() => poseOf(gait, moveKind, flightMs, k, height, right, stomp, windup, flown, flying, motion.value).shadow, [gait, moveKind, flightMs, k, height, right, stomp, windup, flown, flying, motion]);
-  const ring = useAnimatedStyle(() => poseOf(gait, moveKind, flightMs, k, height, right, stomp, windup, flown, flying, motion.value).ring, [gait, moveKind, flightMs, k, height, right, stomp, windup, flown, flying, motion]);
-  const arrow = useAnimatedStyle(() => poseOf(gait, moveKind, flightMs, k, height, right, stomp, windup, flown, flying, motion.value).arrow, [gait, moveKind, flightMs, k, height, right, stomp, windup, flown, flying, motion]);
-  const label = useAnimatedStyle(() => poseOf(gait, moveKind, flightMs, k, height, right, stomp, windup, flown, flying, motion.value).label, [gait, moveKind, flightMs, k, height, right, stomp, windup, flown, flying, motion]);
+  const dive = diveStyleOf(spec.move);
+  const body = useAnimatedStyle(() => poseOf(gait, moveKind, flightMs, k, height, right, stomp, windup, flown, flying, motion.value, dive).body, [gait, moveKind, flightMs, k, height, right, stomp, windup, flown, flying, motion, dive]);
+  const shadow = useAnimatedStyle(() => poseOf(gait, moveKind, flightMs, k, height, right, stomp, windup, flown, flying, motion.value, dive).shadow, [gait, moveKind, flightMs, k, height, right, stomp, windup, flown, flying, motion, dive]);
+  const ring = useAnimatedStyle(() => poseOf(gait, moveKind, flightMs, k, height, right, stomp, windup, flown, flying, motion.value, dive).ring, [gait, moveKind, flightMs, k, height, right, stomp, windup, flown, flying, motion, dive]);
+  const arrow = useAnimatedStyle(() => poseOf(gait, moveKind, flightMs, k, height, right, stomp, windup, flown, flying, motion.value, dive).arrow, [gait, moveKind, flightMs, k, height, right, stomp, windup, flown, flying, motion, dive]);
+  const label = useAnimatedStyle(() => poseOf(gait, moveKind, flightMs, k, height, right, stomp, windup, flown, flying, motion.value, dive).label, [gait, moveKind, flightMs, k, height, right, stomp, windup, flown, flying, motion, dive]);
   return <MonsterBody {...still} locked={locked} pose={{ body, shadow, ring, arrow, label }} />;
 });
 

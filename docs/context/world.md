@@ -544,6 +544,19 @@ keeps walking at you while it throws and between throws; it no longer stands
 off a few steps away.
 _Avoid_: attack, skill (those are yours)
 
+**Flight** (of a flier):
+How a monster that dives flies between dives, dives, and moves its wings. The
+hawk (and the vulture) circles at a steady height, beats its wings steadily and
+glides straight down onto its mark. The eagle (since 10 Dec 2026, Daniel) soars
+higher on its wide circle, mostly gliding between slow beats, hangs still with
+its wings spread as it winds up, then stoops: it holds its height most of the
+way and drops steeply at the end. The bat flits low on a zig-zag circle,
+turning back every so often and swinging nearer and further, flutters fast,
+shivers as it winds up, swoops from closer in and quicker, and darts back out
+fast once it takes off again. Their damage, HP and how often they dive are the
+same as before.
+_Avoid_: AI, behaviour tree
+
 **Out of reach**:
 A hawk in the air, from the moment it takes off, through circling you and its
 dive, until it lands. Since 8 Dec 2026 (Daniel) this only means it can't hurt

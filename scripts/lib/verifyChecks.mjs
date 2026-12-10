@@ -11,6 +11,8 @@
 
 /** verify.mjs stops a check after this long. */
 export const CHECK_LIMIT_SECONDS = 300;
+/** The most times `--repeat` runs each check. A check whose runs leave state behind seeds enough for this many (plains-flyers). */
+export const MAX_REPEAT = 20;
 /** A pass slower than this share of the limit is named in the summary: the next slow run times out. */
 const NEAR_LIMIT_SHARE = 0.8;
 

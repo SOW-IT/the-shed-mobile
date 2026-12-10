@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { MONSTERS } from "../../../shared/plains";
-import { burrowPose, chargePose, divePose, lungePose, movePoseOf, stompPose, THROW_FOLLOW_MS, THROW_SNAP_AT, throwPose } from "./monsterPose";
+import { burrowPose, chargePose, divePose, diveStyleOf, flutterPose, lungePose, movePoseOf, stompPose, stoopPose, THROW_FOLLOW_MS, THROW_SNAP_AT, throwPose } from "./monsterPose";
 
 const MONKEY_FLIGHT_MS = MONSTERS.monkey.move?.flightMs ?? 550;
 
@@ -75,6 +75,35 @@ describe("other monster move poses", () => {
     expect(stoop.sx).toBeLessThan(0.85);
     expect(stoop.sy).toBeGreaterThan(1.1);
     expect(divePose(1, 1)).toEqual({ lean: 0, sx: 1, sy: 1, shiftX: 0, lift: 0 });
+  });
+
+  test("the eagle hangs still with its wings spread as it winds up, rising, then stoops steeper and tucked tighter than the hawk", () => {
+    const hang = stoopPose(0.8, 0);
+    const hawkPoise = divePose(0.8, 0);
+    expect(Math.abs(hang.lean)).toBeLessThan(Math.abs(hawkPoise.lean));
+    expect(hang.sx).toBeGreaterThan(hawkPoise.sx);
+    expect(hang.lift).toBeGreaterThan(hawkPoise.lift);
+    const stoop = stoopPose(1, 0.4);
+    expect(stoop.lean).toBeGreaterThan(divePose(1, 0.4).lean + 15);
+    expect(stoop.sx).toBeLessThan(divePose(1, 0.4).sx);
+    expect(stoopPose(1, 1)).toEqual({ lean: 0, sx: 1, sy: 1, shiftX: 0, lift: 0 });
+  });
+
+  test("the bat shivers from side to side as it winds up, dipping, then swoops and pulls out before it lands", () => {
+    const sides = [0.5, 0.55, 0.6, 0.65, 0.7, 0.75, 0.8].map((w) => Math.sign(flutterPose(w, 0).shiftX));
+    expect(new Set(sides)).toEqual(new Set([1, -1]));
+    expect(flutterPose(0.8, 0).lift).toBeLessThan(0);
+    expect(flutterPose(1, 0.3).lean).toBeGreaterThan(20);
+    // Pulled out by four fifths of the way, where the hawk is still pitched down.
+    expect(flutterPose(1, 0.8).lean).toBeLessThan(divePose(1, 0.8).lean / 2);
+    expect(flutterPose(1, 1)).toEqual({ lean: 0, sx: 1, sy: 1, shiftX: 0, lift: 0 });
+  });
+
+  test("each flier dives in its own style, and movePoseOf picks it", () => {
+    expect([diveStyleOf(MONSTERS.hawk.move), diveStyleOf(MONSTERS.vulture.move), diveStyleOf(MONSTERS.eagle.move), diveStyleOf(MONSTERS.bat.move)]).toEqual(["glide", "glide", "stoop", "flutter"]);
+    expect(movePoseOf("dive", 0.8, 0, 500, null, "stoop")).toEqual(stoopPose(0.8, 0));
+    expect(movePoseOf("dive", 0.8, 0, 250, null, "flutter")).toEqual(flutterPose(0.8, 0));
+    expect(movePoseOf("dive", 0.8, 0, 350, null)).toEqual(divePose(0.8, 0));
   });
 
   test("giant snail crouches, rises high before the stomp, and slams down squashed", () => {

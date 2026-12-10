@@ -244,6 +244,18 @@ export type MoveSpec = {
   cone?: number;
   /** A breath: how long whoever it hits walks at CHILLED_PACE. */
   chillMs?: number;
+  /** A dive: how high it flies while it circles (HAWK_HIGH unless set). */
+  high?: number;
+  /** A dive that stoops (the eagle): it holds its height most of the way, then drops steeply onto the mark. */
+  stoop?: boolean;
+  /**
+   * A dive's zig-zag circle (the bat): every `everyMs` it turns back the other way round whoever it circles, and its
+   * distance from them swings `depth` either side of its orbit. It heads for a spot `lead` radians along its circle, so
+   * each leg carries it well round (about 40 degrees for the bat) rather than only in and out.
+   */
+  weave?: { depth: number; everyMs: number; lead: number };
+  /** A dive's quick retreat (the bat): for `ms` after it takes off again it flies at `pace` times its chase speed. */
+  retreat?: { ms: number; pace: number };
 };
 export const markShape = (kind: MoveKind) => (kind === "lunge" || kind === "charge" ? "lane" : kind === "breath" ? "cone" : kind === "avalanche" ? "lanes" : "ring");
 /** Moves that carry the monster from its spot to `to` in flight; the breath and the avalanche leave it standing. */
@@ -641,7 +653,9 @@ export const MONSTERS: Record<MonsterKind, MonsterSpec> = {
     moves: [{ kind: "charge", windupMs: MOVE_WINDUP_MS, flightMs: 450, gapMs: BOSS_MOVE_GAP_MS, triggerRange: 6, minRange: 3, reach: 5, radius: 0.75, damage: { min: 85, max: 98 }, knockback: 1.8, recoverMs: 1000, chain: { count: 3, windupMs: 400 } }],
   },
   // The Ruins (Daniel, 8 Dec, Q5): "bats dart in/out like the hawk dive". A bat dives sooner and more often than the
-  // hawk and is low for less time after, so it is in reach in short bursts.
+  // hawk and is low for less time after, so it is in reach in short bursts. Its own flight (Daniel, 10 Dec: "the eagle
+  // and the bat should have slightly different moves and animations to the highlands hawk"): it flits low on a
+  // zig-zag circle, swoops from closer in and quicker, and darts back out fast once it takes off again.
   bat: {
     name: "Bat",
     plural: "bats",
@@ -653,7 +667,7 @@ export const MONSTERS: Record<MonsterKind, MonsterSpec> = {
     chaseSpeed: WALK_SPEED * 0.85,
     spoil: { id: "bat-wing", chance: 0.025 },
     gait: "hop",
-    move: { kind: "dive", windupMs: MOVE_WINDUP_MS, flightMs: 300, gapMs: { min: 2000, max: 3200 }, triggerRange: 6, reach: 6, radius: 1.0, damage: { min: 61, max: 69 }, knockback: 0.8, lowMs: 1600 },
+    move: { kind: "dive", windupMs: MOVE_WINDUP_MS, flightMs: 250, gapMs: { min: 2000, max: 3200 }, triggerRange: 4.5, reach: 4.5, radius: 1.0, damage: { min: 61, max: 69 }, knockback: 0.8, lowMs: 1300, high: 1.5, weave: { depth: 0.6, everyMs: 800, lead: 0.5 }, retreat: { ms: 700, pace: 1.8 } },
   },
   skeleton: {
     name: "Skeleton",
@@ -740,6 +754,8 @@ export const MONSTERS: Record<MonsterKind, MonsterSpec> = {
     gait: "trot",
     pack: 5,
   },
+  // Its own flight (Daniel, 10 Dec): it soars higher than the hawk on its wide circle, then stoops, holding its height
+  // most of the way and dropping steeply onto the mark.
   eagle: {
     name: "Eagle",
     plural: "eagles",
@@ -751,7 +767,7 @@ export const MONSTERS: Record<MonsterKind, MonsterSpec> = {
     chaseSpeed: WALK_SPEED * 0.85,
     spoil: { id: "eagle-talon", chance: 0.025 },
     gait: "hop",
-    move: { kind: "dive", windupMs: MOVE_WINDUP_MS, flightMs: 500, gapMs: { min: 3000, max: 4600 }, triggerRange: 7, reach: 7, radius: 1.1, damage: { min: 102, max: 115 }, knockback: 1.0, lowMs: 2500, orbit: 6 },
+    move: { kind: "dive", windupMs: MOVE_WINDUP_MS, flightMs: 500, gapMs: { min: 3000, max: 4600 }, triggerRange: 7, reach: 7, radius: 1.1, damage: { min: 102, max: 115 }, knockback: 1.0, lowMs: 2500, orbit: 6, high: 3.2, stoop: true },
   },
   yeti: {
     name: "Yeti",
@@ -3887,12 +3903,23 @@ const ORBIT_LEAD = 0.8;
 /** A War Cry still holds this monster on its Warrior: it doesn't give up the chase however far they get. */
 const tauntHolds = (field: Field, m: Monster) => m.taunt !== undefined && field.now < m.taunt.until && field.fighters[m.taunt.fighter]?.dead === false && m.chasing === m.taunt.fighter;
 
+/** How high a flier circles: its own `high`, else HAWK_HIGH; 0 for anything that doesn't fly. */
+export const flyHigh = (kind: MonsterKind) => {
+  const spec = MONSTERS[kind].move;
+  return spec?.kind === "dive" ? (spec.high ?? HAWK_HIGH) : 0;
+};
+
 export const hawkHeight = (m: Pick<Monster, "kind" | "aloftSince" | "move">, now: number) => {
   const spec = MONSTERS[m.kind].move;
   if (spec?.kind !== "dive") return 0;
-  if (m.move) return HAWK_HIGH * (1 - Math.max(0, Math.min(1, (now - m.move.at - spec.windupMs) / spec.flightMs)));
+  const high = spec.high ?? HAWK_HIGH;
+  if (m.move) {
+    const flown = Math.max(0, Math.min(1, (now - m.move.at - spec.windupMs) / spec.flightMs));
+    // A stoop holds its height, then drops: steep at the end rather than a straight glide down.
+    return high * (1 - (spec.stoop ? flown * flown * flown : flown));
+  }
   if (m.aloftSince === undefined || m.aloftSince === null) return 0;
-  return HAWK_HIGH * Math.max(0, Math.min(1, (now - m.aloftSince) / TAKEOFF_MS));
+  return high * Math.max(0, Math.min(1, (now - m.aloftSince) / TAKEOFF_MS));
 };
 
 const land = (m: Monster) => {
@@ -3949,12 +3976,30 @@ const flies = (field: Field, m: Monster, spec: MoveSpec, target: Fighter | undef
     if (m.move) m.move.chases = target.id;
     return true;
   }
-  const speed = MONSTERS[m.kind].chaseSpeed;
-  const orbit = spec.orbit ?? ORBIT_RADIUS;
-  const angle = Math.atan2(m.x - target.x, m.z - target.z) + (ORBIT_LEAD * speed * dt) / orbit;
+  const retreating = spec.retreat !== undefined && now - (m.aloftSince ?? now) < TAKEOFF_MS + spec.retreat.ms;
+  const speed = MONSTERS[m.kind].chaseSpeed * (retreating && spec.retreat ? spec.retreat.pace : 1);
+  const { orbit, turn } = orbitNow(spec, m.id, now);
+  // A weaving flier heads for a spot well along its circle (`lead`, in radians), so each leg carries it round whoever
+  // it circles rather than only in and out: with the lead a steady orbit uses, the in-and-out took most of each step
+  // and a bat's legs went 7 to 10 degrees round (the plains-flyers check on #886).
+  const lead = spec.weave ? spec.weave.lead : (ORBIT_LEAD * speed * dt) / orbit;
+  const angle = Math.atan2(m.x - target.x, m.z - target.z) + turn * lead;
   m.moving = true;
   walkRound(m, orbitSpot(m, target, angle, orbit), speed * dt, field.map);
   return true;
+};
+
+/**
+ * How far off a flier circles now, and which way round (1 or -1): a steady orbit for most, and for a weaving one (the
+ * bat) a zig-zag, turning back every `everyMs` while its distance swings `depth` either side of its orbit. From its id
+ * and the time, so it needs nothing stored and every flier weaves out of step with the others.
+ */
+export const orbitNow = (spec: MoveSpec, id: number, now: number) => {
+  const orbit = spec.orbit ?? ORBIT_RADIUS;
+  if (!spec.weave) return { orbit, turn: 1 };
+  const leg = Math.floor(now / spec.weave.everyMs + id * 0.37);
+  const phase = (now / spec.weave.everyMs + id * 0.37) * Math.PI;
+  return { orbit: orbit + spec.weave.depth * Math.sin(phase), turn: leg % 2 === 0 ? 1 : -1 };
 };
 
 /**
