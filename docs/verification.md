@@ -448,9 +448,13 @@ Everything a run starts lives under `.verify/`, which ignores itself
    (`scripts/lib/simulatorPick.mjs`). Boots it and waits until it can launch
    apps. Then it terminates the app, empties its data
    container, marks the dev menu as already seen, and opens the app in the
-   dev client against Metro. The flow signs out first, which clears the
-   session the app keeps in the keychain. The simulator keychain is not
-   reset: `simctl keychain reset` left the simulator unable to launch apps.
+   dev client against Metro. Before that it approves the app's two link
+   schemes, as tapping Open on iOS's "Open in “The SHED”?" alert would: a
+   new simulator asks it before its first link of each, and nothing opens
+   until someone answers (`scripts/lib/iosSchemeApproval.mjs`). The flow
+   signs out first, which clears the session the app keeps in the keychain.
+   The simulator keychain is not reset: `simctl keychain reset` left the
+   simulator unable to launch apps.
 6. Runs the routes: Playwright (`scripts/sweep.mjs --routes`) on web and, on
    iOS, a Maestro flow generated from the same routes
    (`.verify/run/<before|after>/ios-flow.yaml`). iOS signs in as the admin through
@@ -638,6 +642,12 @@ Maestro takes `index:` and Playwright `.nth()`.
   code is older than the branch, build one locally with
   `npx expo run:ios --no-bundler`. It goes to the gitignored `ios/`. Never use
   EAS for this.
+- Another screen size (`--device`, e.g. an iPhone SE or a Pro Max): make a
+  simulator of that type with `xcrun simctl create`, boot it once and shut it
+  down, outside a run but inside the simulator lock (its first boot launches
+  nothing for minutes, and #884's run gave up on it), and install the dev
+  client with `--app` or `xcrun simctl install`. Then pass `--device <its
+  name>`.
 - Playwright's Chromium (`npx playwright install chromium`).
 
 ## Expected runtime (estimates, to be measured)
