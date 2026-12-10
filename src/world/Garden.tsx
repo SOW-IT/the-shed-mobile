@@ -18,9 +18,14 @@ import {
   SEATS,
   PLACE_TITLES,
   PORTAL_RADIUS,
+  portalRadius,
   PORTALS,
+  SIGNPOST,
   NPC,
   FARMER,
+  WILFRED,
+  JOSH_QUEK,
+  WORLD_PLACE,
   DUEL_PICKS,
   type Place,
   type Look,
@@ -29,11 +34,14 @@ import {
 } from "@shared/world";
 import { Fragment, memo, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { Platform, Pressable, StyleSheet, Text, View, type GestureResponderEvent, type LayoutChangeEvent } from "react-native";
+import { Image, Platform, Pressable, StyleSheet, Text, View, type GestureResponderEvent, type ImageSourcePropType, type LayoutChangeEvent } from "react-native";
+import { isPlainsMap, type QuestMark } from "@shared/plains";
+import type { Keeper } from "./shopTabs";
+import { SignpostMark } from "./plains/SignpostMark";
 import { arcadeSpotAt, faceArcade } from "./arcadeSpots";
 import { makeCamera } from "./camera";
 import { Builder, itemAt, type Prim, type Prop } from "./gardenScene";
-import { farm as farmPalette, garden, hud, places } from "./palette";
+import { farm as farmPalette, garden, hud, places, plains as plainsColours } from "./palette";
 import { popShadow } from "./popShadow";
 import { buildScene, type HomeLook } from "./placeScenes";
 import { fitInRoom, footprint, FURNITURE, isFurniture, isTurn, seatsHere } from "@shared/home";
@@ -64,7 +72,9 @@ import { legsDepth, legsUnderTable, seatAt } from "./seats";
 import { isPending } from "./homeDecor";
 import { MAHJONG_TABLE_NAMES, mahjongSeatOf, seatPlace } from "@shared/mahjong/table";
 import { myPoseLabel } from "./myPose";
-import { bubbleAge, mouthAt, nextFlapAt, talkAge } from "./talk";
+import { FountainHeal, FountainHp, type FountainRest } from "./plains/FountainHp";
+import { FOUNTAIN, FOUNTAIN_REACH } from "@shared/plainsFountain";
+import { BUBBLE_IN_MS, BUBBLE_OUT_MS, bubbleAge, bubbleFade, mouthAt, nextFlapAt, talkAge } from "./talk";
 import { BALL_PLACE, BALL_RADIUS, ballAt, KICK_GAP_MS, KICK_TAP_REACH, KICK_TOUCH, kickDirection, restingBall, type Ball, type RollingBall } from "@shared/ball";
 import { webStyle } from "@/lib/webOnly";
 
@@ -136,7 +146,10 @@ const GARDEN_CHAIR_SIDES: Record<string, string> = {
   "garden-table-2": "left",
 };
 
-const INTERACTIVE_PROPS = new Set<string>(["arcade", "noticeboard", "notices", "piano", "lectern"]);
+const INTERACTIVE_PROPS = new Set<string>(["arcade", "noticeboard", "notices", "piano", "lectern", "signpost"]);
+const PORTAL_ART = require("../../assets/images/plains/portal.png") as ImageSourcePropType;
+const PORTAL_ART_ASPECT = 223 / 320;
+const PORTAL_ART_WIDTH = 2.2;
 const isInteractiveProp = (value: string | undefined): value is InteractivePropId =>
   value !== undefined && INTERACTIVE_PROPS.has(value);
 
@@ -190,6 +203,8 @@ export const Garden = ({
   onTapNotices,
   onTapPiano,
   onTapLectern,
+  onTapSignpost,
+  signpostMark = null,
   onTapSeat,
   highlighted = null,
   onAccept,
@@ -203,11 +218,15 @@ export const Garden = ({
   home = null,
   onTapNpc,
   onTapFarmer,
+  onTapWilfred,
+  onTapJoshq,
+  npcMarks,
   decor = null,
   ball = null,
   onKick,
   paused = false,
   farm = null,
+  fountain = null,
   yard = null,
   onYardCardAt,
   takeoverSeats,
@@ -227,6 +246,8 @@ export const Garden = ({
   onTapNotices?: () => void;
   onTapPiano?: () => void;
   onTapLectern?: () => void;
+  onTapSignpost?: () => void;
+  signpostMark?: QuestMark;
   onTapSeat: (seatId: string) => void;
   highlighted?: HighlightTarget | null;
   /** Accept the ask `from` made of you at `askAt`. */
@@ -246,6 +267,9 @@ export const Garden = ({
   cardTop?: number;
   onTapNpc?: () => void;
   onTapFarmer?: () => void;
+  onTapWilfred?: () => void;
+  onTapJoshq?: () => void;
+  npcMarks?: Partial<Record<Keeper, QuestMark>>;
   decor?: {
     selected: string | null;
     onItem: (key: string) => void;
@@ -259,6 +283,7 @@ export const Garden = ({
   onKick?: (dirX: number, dirZ: number) => void;
   paused?: boolean;
   farm?: GardenFarm | null;
+  fountain?: FountainRest | null;
   yard?: GardenYard | null;
   /** Where the backyard's animal card points, for the World to draw it in front of the chat log (null when there's none). */
   onYardCardAt?: (at: { x: number; y: number; stageWidth: number } | null) => void;
@@ -331,6 +356,7 @@ export const Garden = ({
               to: place === "home" && pad.to !== BACKYARD && homeExit ? homeExit : pad.to,
               x: pad.x,
               z: pad.z,
+              radius: pad.radius,
               up,
               left: Math.min(Math.max(4, at.x - PAD_LABEL_WIDTH / 2), cam.width - PAD_LABEL_WIDTH - 4),
               top: at.y - 10,
@@ -346,6 +372,9 @@ export const Garden = ({
   );
   const npcHere = place === NPC.place;
   const farmerHere = place === FARMER.place;
+  // Wilfred keeps The Plains' shop, so he is away while The Plains is closed (agy on #764).
+  const wilfredHere = place === WILFRED.place;
+  const joshqHere = place === JOSH_QUEK.place;
 
   const saver = useBatterySaver();
   const [tagMode] = useWorldSetting("nameTags");
@@ -576,6 +605,14 @@ export const Garden = ({
       const box = hitBox(figureFor(cam, FARMER_POSE), FARMER.look);
       if (x >= box.left && x <= box.right && y >= box.top && y <= box.bottom) return { kind: "farmer" };
     }
+    if (wilfredHere) {
+      const box = hitBox(figureFor(cam, WILFRED_POSE), WILFRED.look);
+      if (x >= box.left && x <= box.right && y >= box.top && y <= box.bottom) return { kind: "wilfred" };
+    }
+    if (joshqHere) {
+      const box = hitBox(figureFor(cam, JOSH_QUEK_POSE), JOSH_QUEK.look);
+      if (x >= box.left && x <= box.right && y >= box.top && y <= box.bottom) return { kind: "joshq" };
+    }
     if (yard && pens && place === BACKYARD) {
       const hit = yardAtScreen(cam, pens, yard, x, y, !paused && !saver);
       if (hit) return hit;
@@ -672,9 +709,12 @@ export const Garden = ({
     else if (p.hit.kind === "notices") onTapNotices?.();
     else if (p.hit.kind === "piano") onTapPiano?.();
     else if (p.hit.kind === "lectern") onTapLectern?.();
+    else if (p.hit.kind === "signpost") onTapSignpost?.();
     else if (p.hit.kind === "seat") onTapSeat(p.hit.id);
     else if (p.hit.kind === "npc") onTapNpc?.();
     else if (p.hit.kind === "farmer") onTapFarmer?.();
+    else if (p.hit.kind === "wilfred") onTapWilfred?.();
+    else if (p.hit.kind === "joshq") onTapJoshq?.();
     else if (p.hit.kind === "plot") farm?.onTapPlot(p.hit.index);
     else if (p.hit.kind === "animal") yard?.onTapAnimal(p.hit.id);
     else if (p.hit.kind === "egg") yard?.onTapEgg(p.hit.id);
@@ -722,6 +762,12 @@ export const Garden = ({
   if (!cam || !scene) return <View style={styles.fill} onLayout={onLayout} />;
 
   const actors: { depth: number; key: string; node: ReactNode; tag?: boolean }[] = [...propActors];
+  const markNow = saver ? 0 : t * 1000;
+  const npcMarkNode = (keeper: Keeper, head: { x: number; y: number }, scale: number) => {
+    const mark = npcMarks?.[keeper] ?? null;
+    if (!mark) return null;
+    return <SignpostMark mark={mark} now={markNow} left={head.x} bottom={head.y - 28} size={Math.max(18, Math.min(26, scale * 0.36))} />;
+  };
   if (npcHere) {
     const figure = figureFor(cam, NPC_POSE);
     actors.push({
@@ -735,12 +781,51 @@ export const Garden = ({
     });
     const head = cam.project([NPC.x, headTop(NPC.look), NPC.z]);
     actors.push({ depth: figure.foot.depth, key: `${NPC.id}:tag`, tag: true, node: <Tag x={head.x} y={head.y} name={NPC_TAG} me={false} npc emoteRise={0} /> });
+    const mark = npcMarkNode("sijin", head, figure.s);
+    if (mark) actors.push({ depth: figure.foot.depth, key: `${NPC.id}:mark`, tag: true, node: mark });
+  }
+  if (joshqHere) {
+    const figure = figureFor(cam, JOSH_QUEK_POSE);
+    actors.push({ depth: figure.foot.depth, key: JOSH_QUEK.id, node: <Avatar figure={figure} pose={JOSH_QUEK_POSE} look={JOSH_QUEK.look} t={0} seed={9} /> });
+    const head = cam.project([JOSH_QUEK.x, headTop(JOSH_QUEK.look), JOSH_QUEK.z]);
+    actors.push({ depth: figure.foot.depth, key: `${JOSH_QUEK.id}:tag`, tag: true, node: <Tag x={head.x} y={head.y} name={JOSH_QUEK_TAG} me={false} npc emoteRise={0} /> });
+    const mark = npcMarkNode("joshq", head, figure.s);
+    if (mark) actors.push({ depth: figure.foot.depth, key: `${JOSH_QUEK.id}:mark`, tag: true, node: mark });
   }
   if (farmerHere) {
     const figure = figureFor(cam, FARMER_POSE);
     actors.push({ depth: figure.foot.depth, key: FARMER.id, node: <Avatar figure={figure} pose={FARMER_POSE} look={FARMER.look} t={0} seed={5} doing={FARMER_CHEER} /> });
     const head = cam.project([FARMER.x, headTop(FARMER.look), FARMER.z]);
     actors.push({ depth: figure.foot.depth, key: `${FARMER.id}:tag`, tag: true, node: <Tag x={head.x} y={head.y} name={FARMER_TAG} me={false} npc emoteRise={0} /> });
+    const mark = npcMarkNode("josh", head, figure.s);
+    if (mark) actors.push({ depth: figure.foot.depth, key: `${FARMER.id}:mark`, tag: true, node: mark });
+  }
+  if (wilfredHere) {
+    const figure = figureFor(cam, WILFRED_POSE);
+    actors.push({ depth: figure.foot.depth, key: WILFRED.id, node: <Avatar figure={figure} pose={WILFRED_POSE} look={WILFRED.look} t={0} seed={7} /> });
+    const head = cam.project([WILFRED.x, headTop(WILFRED.look), WILFRED.z]);
+    actors.push({ depth: figure.foot.depth, key: `${WILFRED.id}:tag`, tag: true, node: <Tag x={head.x} y={head.y} name={WILFRED_TAG} me={false} npc emoteRise={0} /> });
+    const mark = npcMarkNode("wilfred", head, figure.s);
+    if (mark) actors.push({ depth: figure.foot.depth, key: `${WILFRED.id}:mark`, tag: true, node: mark });
+  }
+  if (place === WORLD_PLACE) {
+    // The fountain's healing area: a faint ring, brighter while you rest in it.
+    const at = cam.project([FOUNTAIN.x, 0.02, FOUNTAIN.z]);
+    const rx = FOUNTAIN_REACH * at.scale;
+    actors.push({
+      depth: at.depth + 0.5,
+      key: "fountain-ring",
+      node: (
+        <View style={StyleSheet.absoluteFill} pointerEvents="none" testID={fountain ? "fountain-ring-on" : "fountain-ring"}>
+          <Ellipse cx={at.x} cy={at.y} rx={rx} ry={rx * 0.58} fill="transparent" ink={fountain ? 3 : 2} inkColour={fountain ? plainsColours.fountainRingOn : plainsColours.fountainRing} opacity={1} />
+        </View>
+      ),
+    });
+  }
+  if (fountain && place === WORLD_PLACE) {
+    // Between the name tag of whoever rests beside the basin and the portal's label above it.
+    const top = cam.project([FOUNTAIN.x, 2.2, FOUNTAIN.z]);
+    actors.push({ depth: top.depth, key: "fountain-hp", tag: true, node: <FountainHp x={top.x} y={top.y} rest={fountain} /> });
   }
   if (place === "campfire") {
     const base = cam.project([FIRE.x, 0, FIRE.z]);
@@ -1017,6 +1102,7 @@ export const Garden = ({
     const typing = line || waiting ? undefined : typingSince[i];
     // Everyone at the arcade shows their name, so who's there can be told apart.
     const speaking = Boolean(line || waiting || emote || p.away || p.reading || p.playing || p.napping) || arcadeSpots[i] !== null || typing !== undefined;
+    if (p.me && fountain && place === WORLD_PLACE) actors.push({ depth: figure.foot.depth, key: "fountain-heal", tag: true, node: <FountainHeal foot={figure.foot} head={head} scale={figure.foot.scale} rest={fountain} /> });
     if (!tagShown({ mode: tagMode, me: p.me, distance: mine ? Math.hypot(pose.x - mine.x, pose.z - mine.z) : null, speaking })) return;
     actors.push({
       depth: figure.foot.depth,
@@ -1064,7 +1150,7 @@ export const Garden = ({
     });
   }
   const layered = layerOrder(actors);
-  const targets: { key: string; label: string; x: number; y: number; onActivate: () => void }[] = [];
+  const targets: { key: string; label: string; hint?: string; x: number; y: number; onActivate: () => void }[] = [];
   people.forEach((p, i) => {
     const pose = poses[i];
     if (!pose || p.me) return;
@@ -1073,7 +1159,9 @@ export const Garden = ({
   });
   for (const pad of padSpots) {
     const at = cam.project([pad.x, 0, pad.z]);
-    targets.push({ key: `a11y-pad-${pad.to}`, label: `Go to ${PLACE_TITLES[pad.to]}`, x: at.x, y: at.y, onActivate: () => {
+    const here = placeCounts?.[pad.to] ?? 0;
+    // The name stays "Go to …" (checks find the pad by it); who's there is the hint, read after it.
+    targets.push({ key: `a11y-pad-${pad.to}`, label: `Go to ${PLACE_TITLES[pad.to]}`, hint: here > 0 ? `${here} here` : undefined, x: at.x, y: at.y, onActivate: () => {
       onHoldStart(pad.x, pad.z);
       onHoldEnd(pad.x, pad.z);
     } });
@@ -1086,12 +1174,21 @@ export const Garden = ({
     const at = cam.project([FARMER.x, 0.8, FARMER.z]);
     targets.push({ key: "a11y-farmer", label: `${FARMER.name}, farm shop`, x: at.x, y: at.y, onActivate: onTapFarmer });
   }
+  if (wilfredHere && onTapWilfred) {
+    const at = cam.project([WILFRED.x, 0.8, WILFRED.z]);
+    targets.push({ key: "a11y-wilfred", label: `${WILFRED.name}, gear shop`, x: at.x, y: at.y, onActivate: onTapWilfred });
+  }
+  if (joshqHere && onTapJoshq) {
+    const at = cam.project([JOSH_QUEK.x, 0.8, JOSH_QUEK.z]);
+    targets.push({ key: "a11y-joshq", label: `${JOSH_QUEK.name}, warrior trainer`, x: at.x, y: at.y, onActivate: onTapJoshq });
+  }
   const propTaps: [string, string, (() => void) | undefined][] = [
     ["arcade", "Arcade", onTapArcade],
     ["noticeboard", "Calendar board", onTapNoticeBoard],
     ["notices", "Notice board", onTapNotices],
     ["piano", "Piano, Praise List", onTapPiano],
     ["lectern", "Lectern, stand behind it", onTapLectern],
+    ["signpost", "Signpost, how to play The Plains and quests", onTapSignpost],
   ];
   for (const [id, label, onActivate] of propTaps) {
     const obs = PLACE_OBSTACLES[place].find((o) => o.id === id);
@@ -1187,26 +1284,52 @@ export const Garden = ({
       <View style={StyleSheet.absoluteFill} pointerEvents="none">
         <Layer prims={scene.ground} />
         <Layer prims={scene.backdrop} />
+        {cam
+          ? PORTALS[place]
+              .filter((pad) => isPlainsMap(pad.to))
+              .map((pad) => {
+                const at = cam.project([pad.x, 0, pad.z]);
+                const width = PORTAL_ART_WIDTH * at.scale;
+                const height = width * PORTAL_ART_ASPECT;
+                return (
+                  <Image
+                    key={`portal-art-${pad.to}`}
+                    source={PORTAL_ART}
+                    style={{ position: "absolute", left: at.x - width / 2, top: at.y - height * 0.8, width, height }}
+                    testID={`world-portal-art-${pad.to}`}
+                  />
+                );
+              })
+          : null}
+        {cam && signpostMark && place === "garden"
+          ? (() => {
+              const at = cam.project([SIGNPOST.x, 1.42, SIGNPOST.z]);
+              return <SignpostMark mark={signpostMark} now={0} left={at.x} bottom={at.y} size={Math.max(18, 0.42 * at.scale)} />;
+            })()
+          : null}
         {padSpots.map((pad) => {
           const here = placeCounts?.[pad.to] ?? 0;
-          const stoodOn = pad.up && poses.some((pose) => pose && !pose.walking && Math.hypot(pose.x - pad.x, pose.z - pad.z) <= PORTAL_RADIUS);
+          const stoodOn = pad.up && poses.some((pose) => pose && !pose.walking && Math.hypot(pose.x - pad.x, pose.z - pad.z) <= portalRadius(pad));
           return (
             <View
               key={`pad-${pad.to}`}
               style={[styles.padLabel, stoodOn ? pad.beside : { left: pad.left, top: pad.top }]}
               testID={stoodOn ? `world-pad-label-beside-${pad.to}` : undefined}
             >
-              <Text style={styles.padLabelText} numberOfLines={1} accessibilityLabel={here > 0 ? `${PLACE_TITLES[pad.to]}, ${here} here` : undefined}>
-                {PLACE_TITLES[pad.to]}
-                {/* How many are there: a person, then the number, after the place's name. */}
+              {/* Seen, not read: the portal's screen-reader target above says its name and who's there (CodeRabbit on #771). */}
+              <View style={styles.padLabelRow} aria-hidden>
+                <Text style={styles.padLabelText} numberOfLines={1}>
+                  {PLACE_TITLES[pad.to]}
+                </Text>
+                {/* How many are there, in a badge on the corner: run into the name, "The Plains 1 👤2" read as
+                    The Plains 2 while you stepped through (Daniel, 5 Dec). */}
                 {here > 0 ? (
-                  <>
-                    {"  "}
-                    <Ionicons name="person" size={10} color={places.padLabelText} />
-                    {here}
-                  </>
+                  <View style={styles.padCount} testID={`world-pad-count-${pad.to}`}>
+                    <Ionicons name="person" size={10} color={places.padLabel} />
+                    <Text style={styles.padCountText}>{here}</Text>
+                  </View>
                 ) : null}
-              </Text>
+              </View>
             </View>
           );
         })}
@@ -1224,6 +1347,7 @@ export const Garden = ({
             accessible
             accessibilityRole="button"
             accessibilityLabel={target.label}
+            accessibilityHint={target.hint}
             accessibilityActions={ACTIVATE}
             onAccessibilityAction={target.onActivate}
             style={[styles.target, { left: target.x - TARGET / 2, top: target.y - TARGET / 2 }]}
@@ -1302,10 +1426,6 @@ export const Garden = ({
   );
 };
 
-const BUBBLE_IN_MS = 160;
-const BUBBLE_OUT_MS = 400;
-const bubbleFade = (age: number) =>
-  age < 0 || age >= BUBBLE_MS ? 0 : Math.min(1, (age + 16) / BUBBLE_IN_MS, (BUBBLE_MS - age) / BUBBLE_OUT_MS);
 const bubbleMoving = (age: number) => age < BUBBLE_IN_MS || (age > BUBBLE_MS - BUBBLE_OUT_MS - 1100 && age < BUBBLE_MS);
 
 type Hit =
@@ -1315,9 +1435,12 @@ type Hit =
   | { kind: "notices" }
   | { kind: "piano" }
   | { kind: "lectern" }
+  | { kind: "signpost" }
   | { kind: "seat"; id: string }
   | { kind: "npc" }
   | { kind: "farmer" }
+  | { kind: "wilfred" }
+  | { kind: "joshq" }
   | { kind: "ball" }
   | { kind: "item"; key: string }
   | { kind: "plot"; index: number }
@@ -1430,6 +1553,10 @@ const NPC_POSE = { x: NPC.x, z: NPC.z, heading: NPC.heading, walking: false, arr
 const NPC_TAG = "☕ Sijin Y.";
 const FARMER_POSE = { x: FARMER.x, z: FARMER.z, heading: FARMER.heading, walking: false, arrivesAt: 0, stridePhase: 0, strideAmp: 0 };
 const FARMER_TAG = "🌱 Josh K.";
+const WILFRED_POSE = { x: WILFRED.x, z: WILFRED.z, heading: WILFRED.heading, walking: false, arrivesAt: 0, stridePhase: 0, strideAmp: 0 };
+const WILFRED_TAG = `⚔️ ${WILFRED.name}`;
+const JOSH_QUEK_POSE = { x: JOSH_QUEK.x, z: JOSH_QUEK.z, heading: JOSH_QUEK.heading, walking: false, arrivesAt: 0, stridePhase: 0, strideAmp: 0 };
+const JOSH_QUEK_TAG = "🛡️ Josh Q.";
 const FARMER_CHEER: Doing = { kind: "emote", id: "cheer", p: 0.5 };
 const SEATED_WITHIN = 0.25;
 const SHOUTS = new Set<string>(Object.values(DUEL_PICKS).map((pick) => pick.icon));
@@ -1548,6 +1675,9 @@ const styles = StyleSheet.create({
   away: { opacity: 0.45 },
   padLabel: { position: "absolute", width: PAD_LABEL_WIDTH, alignItems: "center" },
   target: { position: "absolute", width: TARGET, height: TARGET },
+  padLabelRow: { alignItems: "center" },
+  padCount: { position: "absolute", right: -12, top: -11, flexDirection: "row", alignItems: "center", gap: 2, backgroundColor: places.padLabelText, borderColor: places.padLabel, borderWidth: 1.5, borderRadius: 999, paddingHorizontal: 5, paddingVertical: 1 },
+  padCountText: { fontSize: 11, fontWeight: "800", color: places.padLabel },
   padLabelText: {
     fontSize: 11.5,
     fontWeight: "700",

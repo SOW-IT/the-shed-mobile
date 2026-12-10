@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { asUser, newConvex, PINNED_NOW, type T } from "../test/convexFixture";
-import { coinDay } from "../shared/coins";
+import { coinDay, START_COINS } from "../shared/coins";
 import { actors, TURN_MS } from "../shared/mahjong/game";
 import { botControlled, DEFAULT_SETTINGS } from "../shared/mahjong/table";
 import { tilesOf } from "../shared/mahjong/testTiles";
@@ -222,7 +222,7 @@ const setWallet = (t: T, email: string, fields: { balance?: number; mahjongBankD
   t.run(async (ctx) => {
     const row = await ctx.db.query("worldWallets").withIndex("by_email", (q) => q.eq("email", email)).unique();
     if (row) await ctx.db.patch("worldWallets", row._id, fields);
-    else await ctx.db.insert("worldWallets", { email, balance: 100, earnedDay: coinDay(Date.now()), earnedToday: 0, items: {}, wallpapers: [], ...fields });
+    else await ctx.db.insert("worldWallets", { email, balance: START_COINS, earnedDay: coinDay(Date.now()), earnedToday: 0, items: {}, wallpapers: [], ...fields });
   });
 
 /** Runs the table's scheduled tick for the hand as it is now, once its time has come. */
@@ -342,7 +342,7 @@ describe("a hand", () => {
     // What each person was paid or paid is in their ledger and their score.
     const annaCoins = (await ledger(t, ANNA)).reduce((sum, r) => sum + r.delta, 0);
     expect(annaCoins).toBe(table.net[0]);
-    expect((await wallet(t, ANNA))!.balance).toBe(100 + annaCoins);
+    expect((await wallet(t, ANNA))!.balance).toBe(START_COINS + annaCoins);
   });
 
   test("a player moves only on their turn, and only with their tiles", async () => {
@@ -477,8 +477,8 @@ describe("coins", () => {
     const result = row.state.stage.kind === "over" ? row.state.stage.result : null;
     expect(result).toMatchObject({ kind: "win", winner: 0, from: null, faan: 6, points: 32 });
     expect(row.settled).toEqual({ deltas: [2, -2, 0, 0], fromBank: [0, 0, 0, 0] });
-    expect((await wallet(t, ANNA))!.balance).toBe(102);
-    expect((await wallet(t, BEN))!.balance).toBe(98);
+    expect((await wallet(t, ANNA))!.balance).toBe(START_COINS + 2);
+    expect((await wallet(t, BEN))!.balance).toBe(START_COINS - 2);
     expect((await ledger(t, BEN)).map((r) => [r.delta, r.runId])).toEqual([[-2, `mahjong:${row._id}`]]);
     expect(await allCoins(t)).toBe(before);
     const [table] = await tableRows(t);
@@ -516,7 +516,7 @@ describe("coins", () => {
     const after = await handRow(t);
     expect(after.state.stage.kind === "over" && after.state.stage.result).toMatchObject({ kind: "win", winner: 2, from: 0 });
     expect(after.settled?.deltas).toEqual([0, 0, 0, 0]);
-    expect((await wallet(t, ANNA))!.balance).toBe(100);
+    expect((await wallet(t, ANNA))!.balance).toBe(START_COINS);
     expect(await ledger(t, ANNA)).toEqual([]);
   });
 
@@ -529,8 +529,8 @@ describe("coins", () => {
     const [table] = await tableRows(t);
     expect(table.seats[0]).toMatchObject({ kind: "bot" });
     expect(table.net[1]).toBe(1);
-    expect((await wallet(t, ANNA))!.balance).toBe(99);
-    expect((await wallet(t, BEN))!.balance).toBe(101);
+    expect((await wallet(t, ANNA))!.balance).toBe(START_COINS - 1);
+    expect((await wallet(t, BEN))!.balance).toBe(START_COINS + 1);
     expect(await anna.who.query(api.mahjong.mine, {})).toBeNull();
     expect(await allCoins(t)).toBe(before);
     expect((await ben.who.query(api.mahjong.mine, {}))?.giveUpCost).toBe(0);
@@ -549,7 +549,7 @@ describe("coins", () => {
     const result = row.state.stage.kind === "over" ? row.state.stage.result : null;
     expect(result).toMatchObject({ kind: "win", winner: 2, from: null });
     expect(row.settled!.deltas).toEqual([1, -1, 0, 0]);
-    expect((await wallet(t, BEN))!.balance).toBe(99);
+    expect((await wallet(t, BEN))!.balance).toBe(START_COINS - 1);
     expect(await allCoins(t)).toBe(before);
   });
 
@@ -585,7 +585,7 @@ describe("coins", () => {
     const result = (await handRow(t)).state.stage;
     const points = result.kind === "over" && result.result.kind === "win" ? result.result.points : 0;
     expect((await handRow(t)).settled?.deltas.slice(0, 2)).toEqual([-coinsFor(points), coinsFor(points)]);
-    expect((await wallet(t, ANNA))!.balance).toBe(100 - coinsFor(points));
+    expect((await wallet(t, ANNA))!.balance).toBe(START_COINS - coinsFor(points));
   });
 
   test("giving up is refused, not overcharged, when it now costs more than the question said", async () => {
@@ -593,9 +593,9 @@ describe("coins", () => {
     later(REFILL);
     expect(await anna.who.mutation(api.mahjong.leave, { cost: 0 })).toEqual({ ok: false, reason: "Giving up now costs 1 SOW coin. Try again if you still want to." });
     expect((await tableRows(t))[0].seats[0]).toMatchObject({ kind: "human", email: ANNA });
-    expect((await wallet(t, ANNA))?.balance ?? 100).toBe(100);
+    expect((await wallet(t, ANNA))?.balance ?? START_COINS).toBe(START_COINS);
     expect(await anna.who.mutation(api.mahjong.leave, { cost: 1 })).toBeNull();
-    expect((await wallet(t, ANNA))!.balance).toBe(99);
+    expect((await wallet(t, ANNA))!.balance).toBe(START_COINS - 1);
   });
 
   test("giving up when it plays for points moves no coins", async () => {
@@ -628,7 +628,7 @@ describe("coins", () => {
     expect((await tableRows(t))[0].net).toEqual([48, -16, -16, -16]);
     expect(await ledger(t, ANNA)).toEqual([]);
     expect(await ledger(t, BEN)).toEqual([]);
-    expect((await wallet(t, BEN))?.balance ?? 100).toBe(100);
+    expect((await wallet(t, BEN))?.balance ?? START_COINS).toBe(START_COINS);
   });
 });
 
@@ -674,7 +674,7 @@ describe("playing for coins", () => {
     const { t, anna, ben } = await twoAndTwoBots(FOR_COINS);
     await rigTurn(t, 0, "123p 456p 789p RRR 55p");
     await anna.who.mutation(api.mahjong.play, { move: { kind: "win" } });
-    expect((await wallet(t, BEN))!.balance).toBe(98);
+    expect((await wallet(t, BEN))!.balance).toBe(START_COINS - 2);
     await setWallet(t, BEN, { balance: 5 });
     expect(await anna.who.mutation(api.mahjong.again, {})).toEqual({ ok: true });
     expect(await ben.who.mutation(api.mahjong.again, {})).toEqual({ ok: false, reason: expect.stringContaining("hasn't the 8 coins") });

@@ -23,6 +23,27 @@ const PLACE_ICONS: Record<Place, string> = {
   cafe: "☕",
   beach: "🏖️",
   library: "📚",
+  plains1: "⚔️",
+  plains2: "⚔️",
+  plains3: "⚔️",
+  forest1: "🌲",
+  forest2: "🌲",
+  forest3: "🌴",
+  beach1: "🦀",
+  beach2: "🦀",
+  highlands1: "⛰️",
+  highlands2: "⛰️",
+  highlands3: "⛰️",
+  ruins1: "🏛️",
+  ruins2: "🏛️",
+  ruins3: "🏛️",
+  mountains1: "🏔️",
+  mountains2: "🏔️",
+  mountains3: "🏔️",
+  desert1: "🌵",
+  desert2: "🌵",
+  desert3: "🌵",
+  outpost: "⛺",
   home: "🏠",
   backyard: "🌱",
 };
@@ -209,7 +230,10 @@ export const WorldMenu = ({
         <Animated.View style={[StyleSheet.absoluteFill, styles.scrim, scrimStyle(overlay)]} />
       </Pressable>
       <Animated.View style={[styles.menu, blurBehind, { top }, popStyle(overlay)]} testID="world-menu">
-        {rows.map((row, i) => (
+        {rows.map((row, i) => {
+          // Three buttons side by side leave a label about 27 points: stack each icon over its label instead.
+          const stacked = row.length > 2;
+          return (
           <Animated.View key={row[0].group} style={[styles.menuRow, itemStyle(overlay, i)]}>
             {row.map((entry) => (
               <Pressable
@@ -219,7 +243,7 @@ export const WorldMenu = ({
                 accessibilityLabel={entry.accessibilityLabel ?? entry.label}
                 testID={`world-menu-${entry.id}`}
                 style={({ pressed }) => [
-                  entry.group === "place" ? styles.placeTile : entry.group === "you" ? styles.youTile : styles.place,
+                  entry.group === "place" ? styles.placeTile : entry.group === "you" ? styles.youTile : stacked ? styles.placeStacked : styles.place,
                   entry.tone === "leave" && styles.leave,
                   pressed && styles.rowPressed,
                 ]}
@@ -240,7 +264,7 @@ export const WorldMenu = ({
                         <Ionicons name={entry.icon} size={19} color={glass.text} />
                       </View>
                     )}
-                    <Text style={styles.placeTitle} numberOfLines={1}>
+                    <Text style={stacked ? styles.placeTitleStacked : styles.placeTitle} numberOfLines={1}>
                       {entry.label}
                     </Text>
                   </>
@@ -248,7 +272,8 @@ export const WorldMenu = ({
               </Pressable>
             ))}
           </Animated.View>
-        ))}
+          );
+        })}
       </Animated.View>
     </View>
   );
@@ -351,7 +376,7 @@ export const DevotionalPromptDialog = ({
  * among its own controls, and when it closes hand focus back to whatever had it
  * before (the button that opened it), if that is still on the page.
  */
-const useWebFocusTrap = (open: boolean) => {
+export const useWebFocusTrap = (open: boolean) => {
   const box = useRef<ComponentRef<typeof View>>(null);
   useEffect(() => {
     if (Platform.OS !== "web" || !open || typeof document === "undefined") return;
@@ -558,6 +583,8 @@ const styles = StyleSheet.create({
   nameError: { color: glass.error, fontSize: 12.5, textAlign: "center" },
   placeIcon: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center", backgroundColor: glass.row },
   placeTitle: { flex: 1, fontFamily: fonts.display, fontSize: 16, color: glass.text },
+  placeStacked: { flex: 1, alignItems: "center", justifyContent: "center", gap: 3, height: 68, paddingHorizontal: 4, borderRadius: 16, backgroundColor: glass.row },
+  placeTitleStacked: { fontFamily: fonts.display, fontSize: 13, color: glass.text, textAlign: "center" },
   pill: { flexDirection: "row", alignItems: "center", gap: 4, height: 30, paddingHorizontal: 12, borderRadius: 15, backgroundColor: glass.row, borderWidth: 1, borderColor: glass.edge },
   pillAccent: { backgroundColor: hud.accent, borderColor: hud.accent },
   pillDisabled: { opacity: 0.45 },

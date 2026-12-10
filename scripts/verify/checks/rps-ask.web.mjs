@@ -12,6 +12,7 @@
 import { mkdirSync, readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
+import { failureLine } from "../../lib/checkError.mjs";
 
 const arg = (name) => {
   const index = process.argv.indexOf(`--${name}`);
@@ -113,7 +114,7 @@ try {
   await asked.screenshot({ path: `${OUT}/rps-picks.png` });
   await asker.screenshot({ path: `${OUT}/rps-picks-asker.png` });
 } catch (error) {
-  failures.push(String(error).split("\n")[0]);
+  failures.push(failureLine(error));
   // What each player saw when it stopped.
   for (const [i, context] of browser.contexts().entries())
     for (const page of context.pages()) await page.screenshot({ path: `${OUT}/rps-failed-player-${i + 1}.png` }).catch(() => {});

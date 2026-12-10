@@ -26,6 +26,10 @@ describe("leaving a home", () => {
     expect(backFrom("cafe", null, true)).toEqual({ kind: "leave" });
   });
 
+  test("Back in The Plains asks first, as its Leave button does, so the flee cost applies", () => {
+    expect(backFrom("plains1", null)).toEqual({ kind: "ask" });
+  });
+
   test("Back in a backyard goes in through the back door", () => {
     expect(backFrom("backyard", null, true)).toEqual({ kind: "travel", to: "home", door: true });
   });

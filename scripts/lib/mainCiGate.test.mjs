@@ -61,11 +61,19 @@ describe("ci.yml and the main gate", () => {
     for (const id of ["ci", "web-sweep"]) expect(jobs[id]).toContain(`if: \${{ always() && ${GATE} }}`);
   });
 
-  test("ci does every check itself, each step running after a failed one, so one run reports them all", () => {
+  test("ci does every check itself, each running after a failed one, so one run reports them all", () => {
     for (const command of ["npx eslint . --max-warnings 0", "npx expo install --check", "npx knip", "npx tsc --noEmit", "npx vitest run --coverage"]) {
       expect(jobs.ci).toContain(command);
     }
-    expect(jobs.ci.match(/if: \$\{\{ !cancelled\(\) && steps\.install\.outcome == 'success' \}\}/g)).toHaveLength(5);
+    // Lint, Expo versions, knip and typecheck start in the background, the
+    // unit tests run, then their output is collected (scripts/ci-alongside.mjs,
+    // which runs each command after a failed one).
+    expect(jobs.ci.match(/if: \$\{\{ !cancelled\(\) && steps\.install\.outcome == 'success' \}\}/g)).toHaveLength(3);
+    const start = jobs.ci.indexOf("node scripts/ci-alongside.mjs start");
+    const tests = jobs.ci.indexOf("npx vitest run --coverage");
+    const wait = jobs.ci.indexOf("node scripts/ci-alongside.mjs wait");
+    expect(start).toBeGreaterThan(-1);
+    expect(start < tests && tests < wait).toBe(true);
     // Coverage thresholds are checked here, on the whole suite.
     expect(jobs.ci).not.toContain("COVERAGE_THRESHOLDS");
   });

@@ -1,7 +1,7 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { EMOTE_TRAY, EMOTES, MAX_SAY_LENGTH, TYPING_REFRESH_MS } from "@shared/world";
-import { useRef, useState } from "react";
-import { Animated, Keyboard, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { useEffect, useRef, useState } from "react";
+import { Animated, Keyboard, Platform, Pressable, StyleSheet, Text, TextInput, type TextInputInstance, View } from "react-native";
 import { itemStyle, popStyle, useOverlayClock } from "./Overlays";
 import { hud } from "./palette";
 import { popShadow } from "./popShadow";
@@ -43,7 +43,10 @@ export const ChatBar = ({
   savedDraft,
   keepDraft,
   onFocusChat,
+  onBlurChat,
   autoFocus,
+  focusAsked = 0,
+  onClose,
 }: {
   keyboardOpen: boolean;
   tray: boolean;
@@ -58,8 +61,11 @@ export const ChatBar = ({
   keepDraft: (text: string, onlyIfEmpty?: boolean) => void;
   /** The chat box took focus, which on a phone brings up the keyboard (web doesn't report that keyboard). */
   onFocusChat?: () => void;
+  onBlurChat?: () => void;
   /** Focus the box as soon as the bar shows (the bar was hidden behind a button). */
   autoFocus?: boolean;
+  focusAsked?: number;
+  onClose?: () => void;
 }) => {
   const [draft, setDraftState] = useState(savedDraft);
   const setDraft = (text: string) => {
@@ -67,6 +73,17 @@ export const ChatBar = ({
     keepDraft(text);
   };
   const shownAt = useRef<number | null>(null);
+  const input = useRef<TextInputInstance>(null);
+  const focusSeen = useRef(focusAsked);
+  useEffect(() => {
+    if (focusAsked === focusSeen.current) return;
+    focusSeen.current = focusAsked;
+    input.current?.focus();
+  }, [focusAsked]);
+  const close = () => {
+    input.current?.blur();
+    onClose?.();
+  };
 
   const hideTyping = () => {
     if (shownAt.current !== null) onTypingAt(null);
@@ -138,6 +155,7 @@ export const ChatBar = ({
           </Pressable>
         )}
         <TextInput
+          ref={input}
           value={draft}
           onChangeText={editDraft}
           autoFocus={autoFocus}
@@ -146,12 +164,18 @@ export const ChatBar = ({
             onFocusChat?.();
             if (draft.trim()) markTyping(true);
           }}
-          onBlur={() => markTyping(false)}
+          onBlur={() => {
+            markTyping(false);
+            onBlurChat?.();
+          }}
           placeholder="Talk to everyone in the World…"
           placeholderTextColor={hud.placeholder}
           maxLength={MAX_SAY_LENGTH}
           returnKeyType="send"
-          onSubmitEditing={() => void send()}
+          onSubmitEditing={() => (draft.trim() || Platform.OS !== "web" ? void send() : close())}
+          onKeyPress={(e) => {
+            if (e.nativeEvent.key === "Escape") close();
+          }}
           submitBehavior="submit"
           style={styles.input}
           accessibilityLabel="Talk to everyone in the World"

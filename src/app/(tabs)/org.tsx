@@ -188,7 +188,9 @@ export default function OrgChartScreen() {
               </ReadableColumn>
             </FadeInView>
           ) : filtering || searching ? null : (
-            <Muted>No Director assigned for {chart.year} yet.</Muted>
+            <Text style={[typography.caption, styles.centerLabel, { color: t.muted }]}>
+              No Director assigned for {chart.year} yet.
+            </Text>
           )}
 
           {(filtering || searching) && people === 0 ? (
@@ -242,7 +244,11 @@ export default function OrgChartScreen() {
                 ) : null}
 
                 {division.departments.length === 0 ? (
-                  searching ? null : <Muted>No departments.</Muted>
+                  searching ? null : (
+                    <Text style={[typography.caption, styles.centerLabel, { color: t.muted }]}>
+                      No departments.
+                    </Text>
+                  )
                 ) : (
                   <Grid fixedWidth={ORG_CARD_WIDTH}>
                     {division.departments.map((dept) => (

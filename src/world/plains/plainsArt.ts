@@ -1,0 +1,297 @@
+import type { ImageSourcePropType } from "react-native";
+import type { MonsterKind, PlainsMap, SpoilId, TreeKind } from "@shared/plains";
+
+type MonsterArt = { source: ImageSourcePropType; dying: ImageSourcePropType; aspect: number; width: number; flying?: ImageSourcePropType; flyingWidth?: number };
+
+const SNAIL_ASPECT = 229 / 256;
+
+export const MONSTER_ART: Record<MonsterKind, MonsterArt> = {
+  "green-snail": {
+    source: require("../../../assets/images/plains/green-snail.png") as ImageSourcePropType,
+    dying: require("../../../assets/images/plains/green-snail-dying.png") as ImageSourcePropType,
+    aspect: SNAIL_ASPECT,
+    width: 0.8,
+  },
+  "blue-snail": {
+    source: require("../../../assets/images/plains/blue-snail.png") as ImageSourcePropType,
+    dying: require("../../../assets/images/plains/blue-snail-dying.png") as ImageSourcePropType,
+    aspect: SNAIL_ASPECT,
+    width: 0.85,
+  },
+  "red-snail": {
+    source: require("../../../assets/images/plains/red-snail.png") as ImageSourcePropType,
+    dying: require("../../../assets/images/plains/red-snail-dying.png") as ImageSourcePropType,
+    aspect: SNAIL_ASPECT,
+    width: 0.9,
+  },
+  stump: {
+    source: require("../../../assets/images/plains/stump.png") as ImageSourcePropType,
+    dying: require("../../../assets/images/plains/stump-dying.png") as ImageSourcePropType,
+    aspect: 1,
+    width: 1.05,
+  },
+  mushroom: {
+    source: require("../../../assets/images/plains/mushroom.png") as ImageSourcePropType,
+    dying: require("../../../assets/images/plains/mushroom-dying.png") as ImageSourcePropType,
+    aspect: 1,
+    width: 1.0,
+  },
+  slime: {
+    source: require("../../../assets/images/plains/slime.png") as ImageSourcePropType,
+    dying: require("../../../assets/images/plains/slime-dying.png") as ImageSourcePropType,
+    aspect: 1,
+    width: 1.05,
+  },
+  "horned-mushroom": {
+    source: require("../../../assets/images/plains/horned-mushroom.png") as ImageSourcePropType,
+    dying: require("../../../assets/images/plains/horned-mushroom-dying.png") as ImageSourcePropType,
+    aspect: 1,
+    width: 1.1,
+  },
+  "blue-slime": {
+    source: require("../../../assets/images/plains/blue-slime.png") as ImageSourcePropType,
+    dying: require("../../../assets/images/plains/blue-slime-dying.png") as ImageSourcePropType,
+    aspect: 1,
+    width: 1.12,
+  },
+  monkey: {
+    source: require("../../../assets/images/plains/monkey.png") as ImageSourcePropType,
+    dying: require("../../../assets/images/plains/monkey-dying.png") as ImageSourcePropType,
+    aspect: 1,
+    width: 1.1,
+  },
+  snake: {
+    source: require("../../../assets/images/plains/snake.png") as ImageSourcePropType,
+    dying: require("../../../assets/images/plains/snake-dying.png") as ImageSourcePropType,
+    aspect: 1,
+    width: 1.15,
+  },
+  crab: {
+    source: require("../../../assets/images/plains/crab.png") as ImageSourcePropType,
+    dying: require("../../../assets/images/plains/crab-dying.png") as ImageSourcePropType,
+    aspect: 1,
+    width: 1.0,
+  },
+  pig: {
+    source: require("../../../assets/images/plains/pig.png") as ImageSourcePropType,
+    dying: require("../../../assets/images/plains/pig-dying.png") as ImageSourcePropType,
+    aspect: 1,
+    width: 1.1,
+  },
+  "ribboned-pig": {
+    source: require("../../../assets/images/plains/ribboned-pig.png") as ImageSourcePropType,
+    dying: require("../../../assets/images/plains/ribboned-pig-dying.png") as ImageSourcePropType,
+    aspect: 1,
+    width: 1.12,
+  },
+  lobster: {
+    source: require("../../../assets/images/plains/lobster.png") as ImageSourcePropType,
+    dying: require("../../../assets/images/plains/lobster-dying.png") as ImageSourcePropType,
+    aspect: 1,
+    width: 1.2,
+  },
+  deer: {
+    source: require("../../../assets/images/plains/deer.png") as ImageSourcePropType,
+    dying: require("../../../assets/images/plains/deer-dying.png") as ImageSourcePropType,
+    aspect: 1,
+    width: 1.25,
+  },
+  boar: {
+    source: require("../../../assets/images/plains/boar.png") as ImageSourcePropType,
+    dying: require("../../../assets/images/plains/boar-dying.png") as ImageSourcePropType,
+    aspect: 1,
+    width: 1.15,
+  },
+  hawk: {
+    source: require("../../../assets/images/plains/hawk.png") as ImageSourcePropType,
+    dying: require("../../../assets/images/plains/hawk-dying.png") as ImageSourcePropType,
+    aspect: 1,
+    width: 0.9,
+    flying: require("../../../assets/images/plains/hawk-flying.png") as ImageSourcePropType,
+    flyingWidth: 1.3,
+  },
+  bull: {
+    source: require("../../../assets/images/plains/bull.png") as ImageSourcePropType,
+    dying: require("../../../assets/images/plains/bull-dying.png") as ImageSourcePropType,
+    aspect: 1,
+    width: 1.5,
+  },
+  "giant-snail": {
+    source: require("../../../assets/images/plains/giant-snail.png") as ImageSourcePropType,
+    dying: require("../../../assets/images/plains/giant-snail-dying.png") as ImageSourcePropType,
+    aspect: 490 / 512,
+    width: 1.9,
+  },
+  "giant-monkey": {
+    source: require("../../../assets/images/plains/giant-monkey.png") as ImageSourcePropType,
+    dying: require("../../../assets/images/plains/giant-monkey-dying.png") as ImageSourcePropType,
+    aspect: 1,
+    width: 2.2,
+  },
+  "giant-bull": {
+    source: require("../../../assets/images/plains/giant-bull.png") as ImageSourcePropType,
+    dying: require("../../../assets/images/plains/giant-bull-dying.png") as ImageSourcePropType,
+    aspect: 1,
+    width: 2.2,
+  },
+  bat: {
+    source: require("../../../assets/images/plains/bat.png") as ImageSourcePropType,
+    dying: require("../../../assets/images/plains/bat-dying.png") as ImageSourcePropType,
+    aspect: 1,
+    width: 0.85,
+    flying: require("../../../assets/images/plains/bat-flying.png") as ImageSourcePropType,
+    flyingWidth: 1.3,
+  },
+  skeleton: {
+    source: require("../../../assets/images/plains/skeleton.png") as ImageSourcePropType,
+    dying: require("../../../assets/images/plains/skeleton-dying.png") as ImageSourcePropType,
+    aspect: 1,
+    width: 1.15,
+  },
+  mummy: {
+    source: require("../../../assets/images/plains/mummy.png") as ImageSourcePropType,
+    dying: require("../../../assets/images/plains/mummy-dying.png") as ImageSourcePropType,
+    aspect: 1,
+    width: 1.2,
+  },
+  "stone-golem": {
+    source: require("../../../assets/images/plains/stone-golem.png") as ImageSourcePropType,
+    dying: require("../../../assets/images/plains/stone-golem-dying.png") as ImageSourcePropType,
+    aspect: 1,
+    width: 1.55,
+  },
+  "golem-king": {
+    source: require("../../../assets/images/plains/golem-king.png") as ImageSourcePropType,
+    dying: require("../../../assets/images/plains/golem-king-dying.png") as ImageSourcePropType,
+    aspect: 1,
+    width: 2.4,
+  },
+  "mountain-goat": {
+    source: require("../../../assets/images/plains/mountain-goat.png") as ImageSourcePropType,
+    dying: require("../../../assets/images/plains/mountain-goat-dying.png") as ImageSourcePropType,
+    aspect: 1,
+    width: 1.35,
+  },
+  wolf: {
+    source: require("../../../assets/images/plains/wolf.png") as ImageSourcePropType,
+    dying: require("../../../assets/images/plains/wolf-dying.png") as ImageSourcePropType,
+    aspect: 1,
+    width: 1.3,
+  },
+  eagle: {
+    source: require("../../../assets/images/plains/eagle.png") as ImageSourcePropType,
+    dying: require("../../../assets/images/plains/eagle-dying.png") as ImageSourcePropType,
+    aspect: 1,
+    width: 1.1,
+    flying: require("../../../assets/images/plains/eagle-flying.png") as ImageSourcePropType,
+    flyingWidth: 1.7,
+  },
+  yeti: {
+    source: require("../../../assets/images/plains/yeti.png") as ImageSourcePropType,
+    dying: require("../../../assets/images/plains/yeti-dying.png") as ImageSourcePropType,
+    aspect: 1,
+    width: 1.6,
+  },
+  "great-yeti": {
+    source: require("../../../assets/images/plains/great-yeti.png") as ImageSourcePropType,
+    dying: require("../../../assets/images/plains/great-yeti-dying.png") as ImageSourcePropType,
+    aspect: 1,
+    width: 2.6,
+  },
+  scorpion: {
+    source: require("../../../assets/images/plains/scorpion.png") as ImageSourcePropType,
+    dying: require("../../../assets/images/plains/scorpion-dying.png") as ImageSourcePropType,
+    aspect: 1,
+    width: 1.3,
+  },
+  "sand-worm": {
+    source: require("../../../assets/images/plains/sand-worm.png") as ImageSourcePropType,
+    dying: require("../../../assets/images/plains/sand-worm-dying.png") as ImageSourcePropType,
+    aspect: 1,
+    width: 1.35,
+  },
+  vulture: {
+    source: require("../../../assets/images/plains/vulture.png") as ImageSourcePropType,
+    dying: require("../../../assets/images/plains/vulture-dying.png") as ImageSourcePropType,
+    aspect: 1,
+    width: 1.15,
+    flying: require("../../../assets/images/plains/vulture-flying.png") as ImageSourcePropType,
+    flyingWidth: 1.7,
+  },
+  "sand-wyrm": {
+    source: require("../../../assets/images/plains/sand-wyrm.png") as ImageSourcePropType,
+    dying: require("../../../assets/images/plains/sand-wyrm-dying.png") as ImageSourcePropType,
+    aspect: 1,
+    width: 2.7,
+  },
+};
+
+export const SPOIL_ASPECT = 139 / 160;
+
+export const SPOIL_ART: Record<SpoilId, ImageSourcePropType> = {
+  "green-snail-shell": require("../../../assets/images/plains/green-snail-shell.png") as ImageSourcePropType,
+  "blue-snail-shell": require("../../../assets/images/plains/blue-snail-shell.png") as ImageSourcePropType,
+  "red-snail-shell": require("../../../assets/images/plains/red-snail-shell.png") as ImageSourcePropType,
+  "tree-branch": require("../../../assets/images/plains/tree-branch.png") as ImageSourcePropType,
+  "mushroom-cap": require("../../../assets/images/plains/mushroom-cap.png") as ImageSourcePropType,
+  "slime-gel": require("../../../assets/images/plains/slime-gel.png") as ImageSourcePropType,
+  "mushroom-horn": require("../../../assets/images/plains/mushroom-horn.png") as ImageSourcePropType,
+  "blue-slime-gel": require("../../../assets/images/plains/blue-slime-gel.png") as ImageSourcePropType,
+  banana: require("../../../assets/images/plains/banana.png") as ImageSourcePropType,
+  "snake-skin": require("../../../assets/images/plains/snake-skin.png") as ImageSourcePropType,
+  "crab-claw": require("../../../assets/images/plains/crab-claw.png") as ImageSourcePropType,
+  truffle: require("../../../assets/images/plains/truffle.png") as ImageSourcePropType,
+  "pink-ribbon": require("../../../assets/images/plains/pink-ribbon.png") as ImageSourcePropType,
+  "lobster-tail": require("../../../assets/images/plains/lobster-tail.png") as ImageSourcePropType,
+  antler: require("../../../assets/images/plains/antler.png") as ImageSourcePropType,
+  "boar-tusk": require("../../../assets/images/plains/boar-tusk.png") as ImageSourcePropType,
+  "hawk-feather": require("../../../assets/images/plains/hawk-feather.png") as ImageSourcePropType,
+  "bull-horn": require("../../../assets/images/plains/bull-horn.png") as ImageSourcePropType,
+  "bat-wing": require("../../../assets/images/plains/bat-wing.png") as ImageSourcePropType,
+  "old-bone": require("../../../assets/images/plains/old-bone.png") as ImageSourcePropType,
+  "linen-wrap": require("../../../assets/images/plains/linen-wrap.png") as ImageSourcePropType,
+  "golem-core": require("../../../assets/images/plains/golem-core.png") as ImageSourcePropType,
+  "goat-horn": require("../../../assets/images/plains/goat-horn.png") as ImageSourcePropType,
+  "wolf-pelt": require("../../../assets/images/plains/wolf-pelt.png") as ImageSourcePropType,
+  "eagle-talon": require("../../../assets/images/plains/eagle-talon.png") as ImageSourcePropType,
+  "yeti-fur": require("../../../assets/images/plains/yeti-fur.png") as ImageSourcePropType,
+  "scorpion-stinger": require("../../../assets/images/plains/scorpion-stinger.png") as ImageSourcePropType,
+  "worm-tooth": require("../../../assets/images/plains/worm-tooth.png") as ImageSourcePropType,
+  "vulture-talon": require("../../../assets/images/plains/vulture-talon.png") as ImageSourcePropType,
+};
+
+export const FIELD_ART: Record<PlainsMap, ImageSourcePropType> = {
+  plains1: require("../../../assets/images/plains/field-plains-1.jpg") as ImageSourcePropType,
+  plains2: require("../../../assets/images/plains/field-plains-2.jpg") as ImageSourcePropType,
+  plains3: require("../../../assets/images/plains/field-plains-3.jpg") as ImageSourcePropType,
+  forest1: require("../../../assets/images/plains/field-forest-1.jpg") as ImageSourcePropType,
+  forest2: require("../../../assets/images/plains/field-forest-2.jpg") as ImageSourcePropType,
+  forest3: require("../../../assets/images/plains/field-forest-3.jpg") as ImageSourcePropType,
+  beach1: require("../../../assets/images/plains/field-beach-1.jpg") as ImageSourcePropType,
+  beach2: require("../../../assets/images/plains/field-beach-2.jpg") as ImageSourcePropType,
+  highlands1: require("../../../assets/images/plains/field-highlands-1.jpg") as ImageSourcePropType,
+  highlands2: require("../../../assets/images/plains/field-highlands-2.jpg") as ImageSourcePropType,
+  highlands3: require("../../../assets/images/plains/field-highlands-3.jpg") as ImageSourcePropType,
+  ruins1: require("../../../assets/images/plains/field-ruins-1.jpg") as ImageSourcePropType,
+  ruins2: require("../../../assets/images/plains/field-ruins-2.jpg") as ImageSourcePropType,
+  ruins3: require("../../../assets/images/plains/field-ruins-3.jpg") as ImageSourcePropType,
+  mountains1: require("../../../assets/images/plains/field-mountains-1.jpg") as ImageSourcePropType,
+  mountains2: require("../../../assets/images/plains/field-mountains-2.jpg") as ImageSourcePropType,
+  mountains3: require("../../../assets/images/plains/field-mountains-3.jpg") as ImageSourcePropType,
+  desert1: require("../../../assets/images/plains/field-desert-1.jpg") as ImageSourcePropType,
+  desert2: require("../../../assets/images/plains/field-desert-2.jpg") as ImageSourcePropType,
+  desert3: require("../../../assets/images/plains/field-desert-3.jpg") as ImageSourcePropType,
+  outpost: require("../../../assets/images/plains/field-outpost.jpg") as ImageSourcePropType,
+};
+
+const CACTUS_ASPECT = 384 / 560;
+
+type TreeArt = { source: ImageSourcePropType; half: number; aspect: number };
+
+export const TREE_ART: Record<TreeKind, TreeArt> = {
+  round: { source: require("../../../assets/images/plains/tree-round.png") as ImageSourcePropType, half: 1.25, aspect: 384 / 507 },
+  autumn: { source: require("../../../assets/images/plains/tree-autumn.png") as ImageSourcePropType, half: 1.25, aspect: 384 / 537 },
+  pine: { source: require("../../../assets/images/plains/tree-pine.png") as ImageSourcePropType, half: 1, aspect: 384 / 993 },
+  palm: { source: require("../../../assets/images/plains/tree-palm.png") as ImageSourcePropType, half: 1.3, aspect: 384 / 680 },
+  cactus: { source: require("../../../assets/images/plains/tree-cactus.png") as ImageSourcePropType, half: 0.9, aspect: CACTUS_ASPECT },
+};

@@ -70,6 +70,59 @@ counted; people with no staff profile are listed and flagged.
 - A year with no TWIG (or PPN) roll yet shows an empty state with a button to
   the latest earlier staff year.
 
+## Absences (TWIG absence requests)
+
+From the release after 2.15.0, a campus leader can ask to miss a TWIG, and
+the **Human Resources** division approves or declines it. Code:
+`convex/twigAbsences.ts`, rules in `shared/twigAbsence.ts`.
+
+- **Asking** (the round button at the bottom left of Attendance opens a
+  pop-up of your requests, with **Request absence** and an info icon that
+  explains the process; `/attendance?absences=mine|review|new` opens it, and
+  the old `/attendance/twig-absence` links redirect there): campus leaders only (a university role on their staff profile for the TWIG's staff
+  year). They pick a TWIG event from the last 60 days or the next year, one of
+  the next six Mondays that has no TWIG event yet, or another day, and give a
+  reason. One request per day, unless HR declined the last one. A pending
+  request can be withdrawn. A leader whose staff profile isn't linked to an
+  attendance member can't ask (Insights couldn't show it). HR's list holds
+  every request still to decide from last, this and next staff year, and the
+  decided ones of the staff year picked, in the same pop-up (its button shows
+  how many are waiting).
+- **A day without an event**: the request keeps the Sydney day. Any TWIG
+  event later created on that day picks it up (matched on read, so nothing
+  needs to run when the event is made).
+- **Deciding**: every member of the HR division: an assignment in it (its
+  Head of Division), in one of its departments (People and Culture, Training
+  and Development), or its named head. A decision can be changed later,
+  except on a request the leader has since replaced with a newer one for the
+  same day: Insights goes by the newest, so only that one can be decided. Only
+  HR and the requester see the reason. The division's name is locked against
+  renaming in Admin, as Chaplaincy is.
+- **Notifications**: each HR member gets an in-app and push notification for
+  a new request (no email); the leader gets one, and an email, when HR
+  decides.
+
+In **Insights → TWIG**, an **Absences** section takes every campus leader of
+the staff year at each TWIG with a roll and sorts them:
+
+| Kind | Meaning |
+| --- | --- |
+| Came | Signed in. |
+| Approved leave | Didn't sign in; HR approved a request. Not counted as attended: the numbers above stay as they were. |
+| Leave pending | Asked, HR hasn't decided, and the TWIG hasn't ended yet. |
+| Absent without leave | **Flagged.** A TWIG on or after 1 Jan 2027 (Sydney), with no request, a declined one, or one still undecided when the TWIG ended. |
+| Absent (before 2027) | A TWIG before 2027: the absence is only noted, never flagged, as there was no form then. |
+
+It shows cards, a stacked bar per TWIG, **Absences at each TWIG**, and in
+**Everyone** a warning and an "Absent without leave" filter on flagged
+leaders. **Absences at each TWIG** has a row per held TWIG, newest first (the
+newest open), with its counts; it opens to the names of the campus leaders
+who were away, in three groups: **Approved absence**, **Not approved** (each
+marked Declined, Waiting for HR, or Not decided before the TWIG) and **No
+request**. Whoever sees the TWIG tab sees the names; the reason a leader
+wrote stays with them and HR. (It replaced two lists, Absent without leave
+and Other absences, in the release after 2.15.5.)
+
 ## PPN
 
 Everyone counts; people with no staff profile are noted, never flagged.

@@ -1,9 +1,8 @@
 #!/usr/bin/env node
 import { execFileSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
-import { greptileCommits, isRabbit, plain } from "./lib/coderabbitCoverage.mjs";
-import { assessSize, reviewedCommits } from "./lib/coderabbitGate.mjs";
-import { NOT_CODE, prNumberOf, removedRanges, renderReport, reviewSummary } from "./lib/reviewRetro.mjs";
+import { GATE_CONTEXT, isRabbit, loadCoverage, overrideFromLabels, plain } from "./lib/coderabbitCoverage.mjs";
+import { checksAtMerge, NOT_CODE, prNumberOf, removedRanges, renderReport, retrying, reviewSummary } from "./lib/reviewRetro.mjs";
 
 const usage = "usage: node scripts/review-retro.mjs [--since YYYY-MM-DD | --days N] [--out report.md] [--json data.json]";
 const arg = (name) => {
@@ -18,7 +17,7 @@ if (!/^\d{4}-\d{2}-\d{2}$/.test(since) || Number.isNaN(days)) {
 }
 
 const run = (command, args) => execFileSync(command, args, { encoding: "utf8", maxBuffer: 1 << 28 });
-const gh = (args) => run("gh", args);
+const gh = (args) => retrying(() => run("gh", args));
 const git = (...args) => run("git", ["-c", "core.quotepath=false", ...args]);
 const paged = (path, jq) => JSON.parse(gh(["api", "--paginate", path, "--jq", jq]).replace(/\]\s*\[/g, ","));
 const isReviewer = (login) => isRabbit(login) || /greptile/i.test(login ?? "");
@@ -27,7 +26,7 @@ const [owner, repo] = gh(["repo", "view", "--json", "nameWithOwner", "-q", ".nam
 git("fetch", "-q", "origin", "main");
 const LIMIT = 1000;
 const listed = JSON.parse(
-  gh(["pr", "list", "--state", "merged", "--base", "main", "--limit", String(LIMIT), "--search", `merged:>=${since}`, "--json", "number,title,mergeCommit"]),
+  gh(["pr", "list", "--state", "merged", "--base", "main", "--limit", String(LIMIT), "--search", `merged:>=${since}`, "--json", "number,title,mergeCommit,mergedAt,headRefOid,labels"]),
 ).sort((a, b) => a.number - b.number);
 if (listed.length >= LIMIT) {
   console.error(`${LIMIT} or more PRs merged since ${since}; the report would leave some out. Use a later --since.`);
@@ -62,27 +61,28 @@ const originsOf = (number, merge) => {
 };
 
 const prs = [];
-for (const { number, title, mergeCommit } of listed) {
+for (const { number, title, mergeCommit, mergedAt, headRefOid: head, labels } of listed) {
   process.stderr.write(`#${number} `);
   const merge = mergeCommit.oid;
-  const comments = paged(`repos/${owner}/${repo}/issues/${number}/comments?per_page=100`, "[.[] | {login: .user.login, body}]");
-  const reviews = paged(`repos/${owner}/${repo}/pulls/${number}/reviews?per_page=100`, "[.[] | {login: .user.login, commit: .commit_id, at: .submitted_at}]");
+  // The gate's own reading of the head as it merged: its size, and whether a review made by then covered it.
+  const { comments, reviews, reviewedShas, greptileShas, size, covered, nearest } = loadCoverage({ gh, owner, repo, number: String(number), head, base: "main", override: overrideFromLabels(labels), until: mergedAt });
   const inline = paged(
     `repos/${owner}/${repo}/pulls/${number}/comments?per_page=100`,
     "[.[] | {id, replyTo: .in_reply_to_id, login: .user.login, path, url: .html_url, body}]",
   );
-  const files = paged(`repos/${owner}/${repo}/pulls/${number}/files?per_page=100`, "[.[] | {filename, status, changes, patch}]");
-  const rabbitComments = comments.filter((c) => isRabbit(c.login)).map((c) => ({ text: plain(c.body), body: c.body }));
-  // A big PR's review is CodeRabbit's or, when its slot was taken, Greptile's (AGENTS.md).
-  const reviewedShas = [...reviewedCommits({ reviews: reviews.filter((r) => isRabbit(r.login)), comments: rabbitComments }), ...greptileCommits({ reviews, comments })];
-  const review = reviewSummary({ comments, reviews, inline, isReviewer, isRabbit, reviewedShas });
+  const review = reviewSummary({ comments, reviews, inline, isReviewer, isRabbit, reviewedShas: [...reviewedShas, ...greptileShas] });
   review.unanswered = review.unanswered.map((t) => ({
     path: t.path,
     url: t.url,
     summary: plain(t.body).split(/(?<=[.!?])\s/).find((s) => s.trim().length > 20)?.trim() ?? "",
   }));
-  const size = assessSize(files);
-  prs.push({ number, title, merge, review, size: { big: size.big, lines: size.lines, reasons: size.reasons }, origins: originsOf(number, merge) });
+  // The status the Review gate had left on the head when it merged (newest first; none before #668).
+  const atMerge = size.big
+    ? gh(["api", "--paginate", `repos/${owner}/${repo}/commits/${head}/statuses?per_page=100`, "--jq", `.[] | select(.context == "${GATE_CONTEXT}" and .created_at <= "${mergedAt}") | .state`]).split("\n")[0].trim() || null
+    : null;
+  const gate = { atMerge, covered: covered && { commit: covered.commit, how: covered.how, by: covered.by }, nearest, reviewedCommits: reviewedShas.length + greptileShas.length };
+  const checks = checksAtMerge(paged(`repos/${owner}/${repo}/commits/${head}/check-runs?per_page=100&filter=all`, "[.check_runs[] | {name, conclusion, started: .started_at, completed: .completed_at}]"), mergedAt);
+  prs.push({ number, title, merge, head, review, size: { big: size.big, lines: size.lines, reasons: size.reasons, headOnly: size.headOnly }, gate, checks, origins: originsOf(number, merge) });
 }
 process.stderr.write("\n");
 

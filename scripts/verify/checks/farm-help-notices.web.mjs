@@ -15,6 +15,7 @@
 import { mkdirSync, readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
+import { failureLine } from "../../lib/checkError.mjs";
 
 const arg = (name) => {
   const index = process.argv.indexOf(`--${name}`);
@@ -256,7 +257,7 @@ try {
   await page.mouse.click(300, 650);
   expect("tapping the backyard didn't close How to farm", await gone(guide));
 } catch (error) {
-  failures.push(String(error).split("\n")[0]);
+  failures.push(failureLine(error));
   await shot("failed").catch(() => {});
 } finally {
   // Back to the Garden: the checks after this one start from wherever you were left.

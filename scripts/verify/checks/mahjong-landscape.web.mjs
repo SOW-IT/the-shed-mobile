@@ -32,6 +32,7 @@
 import { mkdirSync, readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
+import { failureLine } from "../../lib/checkError.mjs";
 
 const arg = (name) => {
   const index = process.argv.indexOf(`--${name}`);
@@ -156,7 +157,7 @@ const sideways = async (device, preview) => {
       await page.getByTestId("mahjong-zoom").waitFor({ state: "detached", timeout: 5_000 });
     }
   } catch (error) {
-    failures.push(`${label}: ${String(error).split("\n")[0]}`);
+    failures.push(`${label}: ${failureLine(error)}`);
     await page.screenshot({ path: `${OUT}/failed-mahjong-landscape-${preview}-${device.name}.png` }).catch(() => {});
   } finally {
     await context.close();
@@ -221,7 +222,7 @@ const byDefault = async () => {
     await popup(page, name, "mahjong-plate-2", viewport);
     await popup(page, name, "mahjong-river-1", viewport);
   } catch (error) {
-    failures.push(`${name}: ${String(error).split("\n")[0]}`);
+    failures.push(`${name}: ${failureLine(error)}`);
     await page.screenshot({ path: `${OUT}/failed-mahjong-landscape-default.png` }).catch(() => {});
   } finally {
     await context.close();
@@ -380,7 +381,7 @@ const asBefore = async (name, viewport) => {
       if (!(await page.getByTestId("mahjong-chat").isVisible())) failures.push(`${name}: turned sideways, no chat button`);
     }
   } catch (error) {
-    failures.push(`${name}: ${String(error).split("\n")[0]}`);
+    failures.push(`${name}: ${failureLine(error)}`);
     await page.screenshot({ path: `${OUT}/failed-mahjong-landscape-${name}.png` }).catch(() => {});
   } finally {
     await context.close();
@@ -460,7 +461,7 @@ const settingTurned = async () => {
     if (await page.getByTestId("mahjong-turned").count()) failures.push(`${name}: still turned with the option off`);
     await page.screenshot({ path: `${OUT}/mahjong-landscape-setting-off.png` });
   } catch (error) {
-    failures.push(`${name}: ${String(error).split("\n")[0]}`);
+    failures.push(`${name}: ${failureLine(error)}`);
     await page.screenshot({ path: `${OUT}/failed-mahjong-landscape-setting-turned.png` }).catch(() => {});
   } finally {
     await context.close();
@@ -486,7 +487,7 @@ const settingDesktop = async () => {
     if (!(await page.getByPlaceholder(CHAT_BOX).isVisible())) failures.push(`${name}: no chat bar in a tall desktop window`);
     await page.screenshot({ path: `${OUT}/mahjong-landscape-setting-desktop-tall.png` });
   } catch (error) {
-    failures.push(`${name}: ${String(error).split("\n")[0]}`);
+    failures.push(`${name}: ${failureLine(error)}`);
     await page.screenshot({ path: `${OUT}/failed-mahjong-landscape-setting-desktop.png` }).catch(() => {});
   } finally {
     await context.close();
@@ -501,7 +502,7 @@ try {
   await asBefore("upright", { width: 390, height: 844 });
   await asBefore("desktop", { width: 1280, height: 800 });
 } catch (error) {
-  failures.push(String(error).split("\n")[0]);
+  failures.push(failureLine(error));
 } finally {
   await browser.close();
 }

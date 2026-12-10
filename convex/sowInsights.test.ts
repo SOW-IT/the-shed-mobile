@@ -168,6 +168,7 @@ describe("SOW TWIG and PPN Insights", () => {
       "Staff year 2026: 3 TWIGs. There's no earlier staff year to compare with. Only campus leaders are counted."
     );
     expect(pick(view.blocks, "followUpGroups")).toEqual([]);
+    expect(pick(view.blocks, "twigAbsences").map((b) => b.title)).toEqual(["Absences at each TWIG"]);
     expect(pick(view.blocks, "breakdown")[0].rows).toEqual([
       { label: "UNSW", value: 3, colour: expect.any(String) },
       { label: "MACQ", value: 1, colour: expect.any(String) },

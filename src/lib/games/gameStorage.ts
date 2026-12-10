@@ -34,6 +34,8 @@ import {
   type CharacterGame,
 } from "../../../shared/gameCharacters";
 import { persisted } from "./persisted";
+import { readStored, removeStored, tryWriteStored } from "../deviceStorage";
+import { parseSavedDoubles, saveDoubles, type DoublesState } from "./doubles";
 
 const bests = persisted<LocalBests>("games.bests.v2", parseBests, NO_BESTS, stringifyBests);
 const queue = persisted<QueuedScore[]>("games.scoreQueue", parseQueue, []);
@@ -140,3 +142,27 @@ export const settleRuns = (runIds: readonly string[]): Promise<void> =>
     const next = removeSettled(current, runIds);
     return next.length === current.length ? current : next;
   });
+
+const DOUBLES_RUN_KEY = "games.doubles.run";
+let doublesWrites: Promise<unknown> = Promise.resolve();
+
+export const loadDoublesRun = async (): Promise<DoublesState | null> => {
+  await doublesWrites;
+  const saved = await readStored(DOUBLES_RUN_KEY);
+  return saved === null ? null : parseSavedDoubles(saved);
+};
+
+let doublesNext: { state: DoublesState | null } | null = null;
+
+export const saveDoublesRun = (state: DoublesState | null): Promise<unknown> => {
+  const waiting = doublesNext !== null;
+  doublesNext = { state };
+  if (waiting) return doublesWrites;
+  doublesWrites = doublesWrites.then(async () => {
+    const latest = doublesNext?.state ?? null;
+    doublesNext = null;
+    if (latest) await tryWriteStored(DOUBLES_RUN_KEY, saveDoubles(latest));
+    else await removeStored(DOUBLES_RUN_KEY);
+  });
+  return doublesWrites;
+};

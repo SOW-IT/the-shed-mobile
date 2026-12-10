@@ -10,6 +10,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
+import { failureLine } from "../../lib/checkError.mjs";
 
 const arg = (name) => {
   const index = process.argv.indexOf(`--${name}`);
@@ -89,7 +90,7 @@ try {
     await chip.screenshot({ path: `${OUT}/swoop-rewin-chip.png` });
   }
 } catch (error) {
-  failures.push(String(error).split("\n")[0]);
+  failures.push(failureLine(error));
   await page.screenshot({ path: `${OUT}/failed-coins-rewin.png` }).catch(() => {});
 } finally {
   await browser.close();

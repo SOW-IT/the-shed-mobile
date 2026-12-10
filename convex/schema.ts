@@ -47,6 +47,8 @@ import {
   weeklyMarkValidator,
   weeklySettingsFields,
 } from "./weeklyInsightsData";
+import { plainsHudValidator } from "./plainsHudData";
+import { plainsCombatValidator } from "./plainsCombatData";
 
 export const approvalStatus = v.union(
   v.literal("PENDING"),
@@ -187,6 +189,7 @@ export default defineSchema({
     visits: v.optional(v.number()),
     ping: v.optional(v.number()),
     pingAt: v.optional(v.number()),
+    job: v.optional(v.union(v.literal("mage"), v.literal("archer"), v.literal("rogue"), v.literal("warrior"))),
   })
     .index("by_roomId", ["roomId"])
     .index("by_email", ["email"])
@@ -503,7 +506,7 @@ export default defineSchema({
   coinLedger: defineTable({
     email: v.string(),
     delta: v.number(),
-    kind: v.union(v.literal("start"), v.literal("game"), v.literal("buy"), v.literal("seed-buy"), v.literal("crop-sell"), v.literal("plot-buy"), v.literal("building-buy"), v.literal("animal-buy"), v.literal("feed-buy"), v.literal("nametag-buy"), v.literal("product-sell"), v.literal("mahjong"), v.literal("rewin")),
+    kind: v.union(v.literal("start"), v.literal("game"), v.literal("buy"), v.literal("seed-buy"), v.literal("crop-sell"), v.literal("plot-buy"), v.literal("building-buy"), v.literal("animal-buy"), v.literal("feed-buy"), v.literal("nametag-buy"), v.literal("product-sell"), v.literal("mahjong"), v.literal("rewin"), v.literal("quest"), v.literal("gear-buy"), v.literal("gear-sell"), v.literal("spoil-sell"), v.literal("potion-buy"), v.literal("job-reset"), v.literal("gift")),
     runId: v.optional(v.string()),
     game: v.optional(v.string()),
     item: v.optional(v.string()),
@@ -601,6 +604,62 @@ export default defineSchema({
     losses: v.number(),
     draws: v.number(),
   }).index("by_email_and_kind", ["email", "kind"]),
+
+  plainsProfiles: defineTable({
+    email: v.string(),
+    level: v.number(),
+    exp: v.number(),
+    kills: v.number(),
+    deaths: v.number(),
+    spoils: v.record(v.string(), v.number()),
+    batch: v.number(),
+    credit: v.number(),
+    creditAt: v.number(),
+    savedAt: v.number(),
+    quests: v.optional(v.record(v.string(), v.object({ kills: v.number(), killsBy: v.optional(v.record(v.string(), v.number())), acceptedAt: v.number(), doneAt: v.optional(v.number()) }))),
+    gear: v.optional(v.record(v.string(), v.number())),
+    equipped: v.optional(v.object({ sword: v.optional(v.string()), helmet: v.optional(v.string()), body: v.optional(v.string()) })),
+    potions: v.optional(v.record(v.string(), v.number())),
+    potionSlot: v.optional(v.string()),
+    hp: v.optional(v.number()),
+    restSince: v.optional(v.number()),
+    visits: v.optional(v.array(v.object({ visit: v.number(), batch: v.number(), map: v.string(), at: v.number() }))),
+    skills: v.optional(v.array(v.object({ id: v.string(), level: v.number() }))),
+    job: v.optional(v.union(v.literal("mage"), v.literal("archer"), v.literal("rogue"), v.literal("warrior"))),
+    jobSkills: v.optional(v.array(v.object({ id: v.string(), level: v.number() }))),
+    /** The upgrades taken from class skills at their top rank, saved beside `jobSkills` so older apps still read that list (docs/adr/0026). */
+    jobUpgrades: v.optional(v.array(v.object({ id: v.string(), level: v.number() }))),
+    jobSince: v.optional(v.number()),
+    classQuest: v.optional(
+      v.object({
+        accepted: v.optional(v.record(v.string(), v.number())),
+        killedAt: v.optional(v.number()),
+        doneAt: v.optional(v.number()),
+      }),
+    ),
+    hud: v.optional(plainsHudValidator),
+    combat: v.optional(plainsCombatValidator),
+  }).index("by_email", ["email"]),
+
+  // A Plains party (shared/plainsParty.ts): its leader, by user id. Members
+  // are rows of plainsPartyMembers; the party goes when one member is left.
+  plainsParties: defineTable({
+    leader: v.string(),
+    createdAt: v.number(),
+  }),
+
+  // One row per person in a party. `goneAt`: when they left the World; they
+  // drop out PARTY_RECONNECT_MS later unless they came back.
+  plainsPartyMembers: defineTable({
+    partyId: v.id("plainsParties"),
+    userId: v.string(),
+    email: v.string(),
+    since: v.number(),
+    goneAt: v.optional(v.number()),
+  })
+    .index("by_partyId", ["partyId"])
+    .index("by_userId", ["userId"])
+    .index("by_email", ["email"]),
 
   // Head to head per pair and game, from 2 Dec 2026 on: each Café game kind
   // and "mahjong" (hands both sat at the same table). `a` sorts before `b`.
@@ -1394,6 +1453,27 @@ export default defineSchema({
     actorEmail: v.string(),
     detail: v.optional(v.string()),
   }).index("by_grievance", ["grievanceId"]),
+
+  // A campus leader asking to miss a TWIG; the HR division decides.
+  // docs/sow-insights.md, "Absences".
+  twigAbsences: defineTable({
+    requesterEmail: v.string(),
+    // The staff year of `day`, for HR's list.
+    staffYear: v.number(),
+    // The Sydney day of the TWIG, "2027-02-01". A request made before the
+    // TWIG event exists attaches to any TWIG on that day.
+    day: v.string(),
+    eventId: v.optional(v.id("events")),
+    reason: v.string(),
+    status: v.union(v.literal("PENDING"), v.literal("APPROVED"), v.literal("DECLINED")),
+    decidedBy: v.optional(v.string()),
+    decidedAt: v.optional(v.number()),
+    note: v.optional(v.string()),
+  })
+    .index("by_requesterEmail_and_day", ["requesterEmail", "day"])
+    .index("by_day", ["day"])
+    .index("by_eventId", ["eventId"])
+    .index("by_staffYear_and_status", ["staffYear", "status"]),
 
   grievanceRateLimit: defineTable({
     fromEmail: v.string(),

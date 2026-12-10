@@ -13,6 +13,7 @@
 import { mkdirSync, readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
+import { failureLine } from "../../lib/checkError.mjs";
 
 const arg = (name) => {
   const index = process.argv.indexOf(`--${name}`);
@@ -140,7 +141,7 @@ try {
   await expect("offline: and the leaderboard has gone", id("leaderboard-screen").isHidden());
   await page.context().setOffline(false);
 } catch (error) {
-  failures.push(String(error).split("\n")[0]);
+  failures.push(failureLine(error));
   await page.screenshot({ path: `${OUT}/failed-error.png` }).catch(() => {});
 } finally {
   await browser.close();

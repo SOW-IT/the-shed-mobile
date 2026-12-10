@@ -1,0 +1,2508 @@
+# The Plains: design (grilled, PR 1 ready to build)
+
+A MapleStory-style part of the World: a portal from the Garden leads to The Plains, where you walk with a joystick, fight snails, earn EXP and level up. This file holds everything worked out so far, so another agent can pick it up. No app code has been written.
+
+Decisions with lasting weight: [ADR 0024](../adr/0024-plains-live-map-on-durable-objects.md), [ADR 0025](../adr/0025-plains-newest-visit-wins.md). Terms: [World glossary](../context/world.md), "The Plains" section.
+
+## Daniel's words
+
+When Daniel reverses a rule, write the current rule first, in the present
+tense, and move the old quote to a dated history line under it, so an agent
+skimming the file doesn't take a superseded quote as the rule. A revert keeps
+the measurements behind the decision it undoes, so the next call is cheap. A
+PR that changes a choice he has already reversed (knockback timing went
+room first, phone first in #788, room first again in #805) says so in its
+body.
+
+**3 Dec 2026, 4:20pm** (the ask):
+
+> i want a new subagent to work on a new feature in the app where if i go through a portal (replace The Beach) with The Plains
+> and from then it will be like a Maplestory (experience to level up and get skills), default sword max level 10 for now
+> Wilfred Teh above the notice board in the garden sells armour/weapons (some weapons only allowed to be equipped by certain classes that are chosen at level 5)
+> He also buys spoils from monsters
+> The Plains have green snails and The Plains 2 have red snails + blue etc. similar to maplestory
+> and after the plains 3 it will be the forest 1 where you will see mushrooms and slimes more that are harder
+>
+> From the plains make the device landscape and show a joystick on the bottom left where the user can walk around (they can also tap like currently) and on the bottom right a basic attack button (skills will be later that can be equipped in the slots around the basic attack
+>
+> the map for the plains and forest are bigger so the player will be mostly centered as they walk around and move the camera around as they go to different parts of the map
+> new enemies spawn and run towards the player, and when they are killed new ones spawn
+> show a health bar at the bottom middle and experience as well
+> and place to drink potions (red and blue)
+>
+> when a player dies they respawn in the garden with half their exp of the current level
+
+He asked for it to be grilled first with Matt Pocock's `/grill-with-docs`.
+
+**4:25pm:** "try not to overload convex with this"
+
+**4:32pm:** "is there another game-focused db/multiplayer be store we can use? and store only the milestones/etc on convex?"
+
+**4:34pm:** "use cloudflare durable objects"
+
+**4:37pm:** "actually can you create a draft pr with all the context so another agent can work on it?" (this PR)
+
+## Facts looked up in the code (3 Dec 2026, at 2.14.123)
+
+- **The portal.** Places and pads are `PLACES` and `PORTALS` in `shared/world.ts`. The Garden's gate pad (`{ to: "beach", x: 0, z: -10 }`) goes to The Beach, and the Beach's pad leads back. The Beach has towels (`SEATS`), a sea (`inWater`) and a kickable ball (`shared/ball.ts`, a `beach` table in `convex/schema.ts`). Older apps travel there through `world.travel` / `canTravel`, so the server has to keep accepting it.
+- **Every place shares the Garden's floor and fixed camera** (`WALK_BOUNDS`, `src/world/camera.ts`; ADR 0021). The scenes are plain React Native views with no GL. A bigger map with a following camera is new work.
+- **Wilfred Teh already has a look**: `WILFRED` in `shared/world.ts` (id `npc:wilfred`: side-swept black hair, square glasses, royal blue flannel, khaki trousers, orange shoes). Garden Dash draws him as a chaser (`src/world/chaseFigurePose.ts`). He isn't in the World yet.
+- **The boards.** `OBSTACLES` in `shared/world.ts` has two boards at the back of the Garden. On the left, `notices` (-3.0, -6.0) is the **Notice board**: admins' notices and your notifications. On the right, `noticeboard` (3.0, -6.0) is the **Calendar board** (`src/world/Garden.tsx` labels it that). "Above the notice board" most likely means behind the left one.
+- **Landscape already works over the air**: `useLandscape(on)` in `src/components/games/landscape.ts` (iOS). It asks for the native module through `requireOptionalNativeModule`, so a build without `expo-screen-orientation` draws the game turned instead. Android stays portrait, and a browser tab can't be turned.
+- **Installed and usable**: `react-native-gesture-handler` ~3.3 (Pan/Tap gestures used in `src/components/AttendanceRow.tsx`) and `react-native-reanimated` 4.7.1, enough for a joystick and attack button. `@shopify/react-native-skia` is installed, but only newer builds have its native module (`hasSkia()` in `src/lib/skia.ts`), so anything drawn with Skia needs a views fallback (as `ChaseSkiaStage` / `ChaseStage` do).
+- **Coins and the Bag exist**: SOW coins live on `worldWallets`, with every change in `coinLedger`. They're earned from top-3 game leaderboard places (at most 30 a person per board) and spent at Sijin's furniture shop and the farm shop. The **Bag** holds seeds, feed and harvest. Nothing RPG-like exists: no levels, EXP, HP, monsters, weapons or armour.
+- **Convex Auth issues one-hour RS256 tokens** and serves the public keys at `<CONVEX_SITE_URL>/.well-known/jwks.json`, so a Cloudflare worker can check a player's existing sign-in token with no new login.
+- **The Garden's write budget** is about 15 document writes a minute for a typical player (`docs/context/world.md`, "Write budget"). Database bandwidth is the Convex limit this app reaches first (AGENTS.md).
+
+## Decided so far
+
+- **The live map runs on Cloudflare Durable Objects** (4:34pm). One room per map copy: monsters, hits, everyone's positions and other players. Phones talk to it over a plain WebSocket, so no native module is needed. **Convex keeps only milestones**: EXP, level, items, spoils, coins, deaths. ADR 0024.
+- **Round 2 (3 Dec, evening)**: every round 1 question is answered (statuses below), plus Q15 to Q18. The money is **SOW coins**, not gold (Q8). There's **no minimum level** for a map (Q18).
+- **Keep Convex light** (4:25pm). Combat, spawning, monster movement, HP and the camera never cost a Convex call per hit, step or tick (Q10 and Q14 hold the budget).
+
+## Round 1: questions and recommendations
+
+"Yes" to a question accepts its ➡️ recommendation.
+
+❓ **Q1** - **First PR's size**: The whole ask is too big for one PR you can test. Shall the first (staging) PR be:
+the gate pad goes to **The Plains** (one map) · landscape with a **joystick** bottom-left (tap-to-walk still works) and an **attack button** bottom-right (empty skill slots drawn around it) · a bigger map with the **camera following you** · **green snails** spawning, walking at you, dying, and new ones spawning · **HP and EXP bars** bottom-middle · **levelling up** (to 10) · **dying → back in the Garden** with the EXP penalty · everyone uses the **starter sword**.
+And later PRs, in this order: (2) Wilfred Teh by the notice board, coins/spoils, buying weapons and armour, selling spoils · (3) red and blue potions and the potion slots · (4) The Plains 2 and 3 (red and blue snails…) · (5) classes at level 5 and class-only weapons · (6) Forest 1 (mushrooms, slimes) · (7) skills in the slots.
+
+➡️ Yes, that split. (Potion slots drawn empty in PR 1 so the layout is set.)
+
+_Status:_ ✅ **Yes** (Daniel, 3 Dec, round 2): that split.
+
+---
+
+❓ **Q2** - **Alone or together in the Plains?**
+(a) **Alone**: the Plains are yours only, your snails are your own; in the World's people list you show as "In The Plains". About **2 to 3 Convex calls a minute** per player (see Q10).
+(b) **See other people** walking in the same Plains, each phone with its own snails. Joystick walking has to be sent about twice a second: about **120 writes a minute per player**, and each one is pushed to everyone else in the room (10 players ≈ 1,200 writes and ~11,000 row pushes a minute). That is 40 to 50 times the Garden's typical player (about 15 writes a minute).
+(c) **Shared snails**: everyone fights the same monsters, like real MapleStory. The server has to move the monsters several times a second and record every hit: roughly **300+ writes a minute per room just for monsters, plus about 60 a minute per player for hits**, all pushed to everyone. By far the most Convex use and work.
+
+_Status: decided 4:34pm._ ✅ **Decided 4:34pm**: shared maps on Cloudflare Durable Objects ("use cloudflare durable objects"), so (c): everyone in a map sees each other and fights the same snails, and none of that touches Convex. Recorded in `docs/adr/0024-plains-live-map-on-durable-objects.md`. Whether the *first* PR is already shared is Q12.
+
+---
+
+❓ **Q3** - **What happens to The Beach?** "Replace The Beach" — shall the gate pad go to The Plains and The Beach (with its ball) be gone from the app, while the server still lets older apps that haven't updated go to the Beach until they do?
+
+➡️ Yes: the Beach is gone for updated apps; old apps keep working.
+
+_Status:_ ✅ **Yes** (round 2).
+
+---
+
+❓ **Q4** - **The look of the Plains**: MapleStory is side-on with jumping and platforms. Shall the Plains instead be drawn like the Garden (looking down at an angle, same characters, walk in any direction, tap to walk), just bigger with the camera following you?
+
+➡️ Yes, Garden-style from above, no jumping. (Side-on would mean a new kind of drawing and new characters.)
+
+_Status:_ ✅ **Garden-style** (round 2): "existing garden-style".
+
+---
+
+❓ **Q5** - **Where your level is kept**: Shall level, EXP (and later items) be saved on the server against your account, so it follows you to another phone or the web, saved at moments (level up, dying, leaving the map, and at most once a minute while playing) rather than every hit or kill?
+
+➡️ Yes, saved in Convex at those moments, batched (one write carries all the kills and EXP since the last one). With Durable Objects the **map room** writes them, not the phone (Q14); Convex still refuses impossible jumps.
+
+_Status:_ ✅ **Yes** (round 2).
+
+---
+
+❓ **Q6** - **"Default sword max level 10"**: Does this mean everyone starts with the same basic sword, and **you** can level up to **level 10** for now (classes come at 5)? Not a sword that itself has levels.
+
+➡️ Yes: one starter sword for everyone, player level capped at 10 for now.
+
+_Status:_ ✅ **Yes** (round 2).
+
+---
+
+❓ **Q7** - **Dying**: "half their exp of the current level" — shall dying take away half the EXP you've built up **towards the next level** (you never drop a level; at 0 EXP you lose nothing), and you come back in the Garden with full HP?
+
+➡️ Yes.
+
+_Status:_ ✅ **Yes** (round 2).
+
+---
+
+❓ **Q8** - **Money for Wilfred** (decided now because it shapes what's saved; built in PR 2): Shall the Plains use **SOW coins** (the same ones as the farm, furniture and games), or its own money only for weapons, armour and potions?
+(a) SOW coins: one wallet, spoils can pay for furniture too. Grinding snails would then out-earn the games (top-3 leaderboard pays at most 30 coins a game).
+(b) Its own money (e.g. "gold"), separate from coins.
+
+➡️ (b) Its own money, so the furniture and farm economy doesn't change.
+
+_Status:_ ✅ **SOW coins, not gold** (round 2), against the recommendation: "sow coins, but spoils are 1 shell for 1 coin and snails don't drop it that much (make it rare so farming doesn't seem as bad)". Each spoil sells to Wilfred for 1 coin, and drops are rare. The drop rate is Q20.
+
+---
+
+❓ **Q9** - **On the web** (a browser can't turn sideways): shall the web show the same landscape layout in the window, with the on-screen joystick and attack button for touch, and on a keyboard arrow keys/WASD to walk and space to attack?
+
+➡️ Yes. And iPad the same as iPhone, sideways.
+
+_Status:_ ✅ **Yes** (round 2).
+
+---
+
+❓ **Q10** - **Keeping Convex light** (your 4:25pm "try not to overload convex with this"): Shall this be the rule for the Plains, now and in the later PRs?
+- **On the phone only, never a Convex call:** walking, the joystick, the camera, snails spawning, moving and chasing, every hit, HP, kills.
+- **Written to Convex only at milestones:** entering and leaving the Plains, a level up, dying, an EXP checkpoint (at most once a minute, carrying everything since the last), and later each shop buy or sell and each equip.
+- **Read:** one small query for your own Plains profile (level, EXP, later gear and gold), one row, which only changes when you save. No live data per monster or per person.
+
+Rough cost for one player in the Plains, if the first PR is solo on the phone (Q12 a); with the room, Q14 has it lower:
+| | Calls a minute |
+| --- | ---: |
+| EXP checkpoint | at most 1 |
+| Level up (early levels, a few minutes apart) | under 1 on average |
+| The World's existing idle heartbeat while you're away in the Plains | about 1.3 (already there today) |
+| Entering / leaving, dying | a single write each, once per trip |
+| **Total** | **about 2 to 3**, against about 11 for a typical Garden player |
+
+The server also refuses a checkpoint that claims more EXP than the map could give in the time since the last one, so a cheat can't skip levels, without the server watching each fight.
+
+➡️ Yes, that rule and that budget. A test pins it like the Garden's write budget test does.
+
+_Status:_ ✅ **Yes** (round 2).
+
+---
+
+❓ **Q11** - **A separate game server for shared maps?** (your 4:32pm question). This only matters if you want shared Plains (Q2 b or c); with Q2 (a) nothing new is needed. The split would be: the **game server** runs the live map (walking, snails, hits) for everyone in it, and **Convex keeps only the milestones** (EXP, level, items, gold, deaths), written by the game server, not the phone, so a phone can't fake them.
+
+Compared at our size (tens of people at once at most). Every one of them has a plain JavaScript/WebSocket client, so none needs a native module or a store build:
+
+| | Cost at our size | Running it | Server can check fights (anti-cheat) | Status |
+| --- | --- | --- | --- | --- |
+| **Cloudflare Durable Objects + PartyServer** | Probably **$0** on the free plan; **$5/month** Workers Paid covers it with lots to spare (1M requests + 400k GB-s a month). An empty map sleeps and costs nothing | Nothing to run or patch; deploys like a website | Yes: the map's code is TypeScript, and can share `shared/` code with the app | Cloudflare-owned since 2024, actively developed |
+| **Colyseus** (self-host on Fly.io, or Colyseus Cloud) | Cloud **$15/month** per location (no free tier); a small Fly.io machine is a few $/month | A server that's always on, to update and watch | Yes: built for authoritative rooms, TypeScript | Open source (MIT), active |
+| **Nakama** (Heroic Labs) | Self-host free but needs its own database too; Heroic Cloud is priced per CPU (about **$6.67/CPU/day**, i.e. ~$200+/month), with support plans from $2,000/month | The most to run: server + database | Yes (TypeScript runtime) | Active, aimed at studios |
+| **Photon Realtime** | Free 20 at once is **development / non-commercial only**; 500 at once is **$95/month** | Nothing to run | **No**: it only relays messages between phones, so each phone decides its own fights | Active, aimed at Unity |
+
+What you'd set up for the recommended one (I won't create any account): a Cloudflare account, a Cloudflare API token saved as a GitHub secret for deploys, and one shared secret set in both Cloudflare and Convex so only the game server can write milestones. It also adds a second backend to the release chain (a deploy step after Convex's).
+
+_Status: decided 4:34pm._ ✅ **Decided 4:34pm: Cloudflare Durable Objects.** The questions that follow from it are Q12 to Q14.
+
+Prices looked up 3 Dec 2026 from the vendors' pricing pages and recent write-ups (Cloudflare's own pricing page wasn't fetched; some third-party figures disagree); check them again before signing up.
+
+---
+
+❓ **Q12** - **Does the first staging PR already use Durable Objects?**
+(a) **Solo first, then the room.** PR 1 is everything in Q1, with the snails and fights running on the phone. The game rules (snail moves, hits, EXP, spawning) are written once as plain TypeScript in `shared/`, so PR 2 moves that same code into the Durable Object room and adds other players. PR 1 saves EXP straight to Convex, capped per minute. You can test how it feels on staging today, without waiting on a Cloudflare account.
+(b) **Room from day one.** PR 1 waits until you've set up Cloudflare (Q13). It's bigger, and it changes the deploy chain, so it needs a CodeRabbit/Greptile review. You test on staging only once the dev worker is deployed.
+
+➡️ (a). It isn't blocked on you, and it gets you testing the joystick, the camera and the snails soonest. Nothing is thrown away, because the room runs the same `shared/` code. One catch: PR 1 would merge to main, so phones would briefly write their own EXP until PR 2 (capped, and the Plains are new, so little is at stake). If you'd rather never have that, keep PR 1 as a draft on staging until PR 2 is ready and merge them together.
+
+_Status:_ ✅ **(a)** (round 2): PR 1 runs the fights on the phone with the rules in `shared/`, stays a staging draft, and merges together with PR 2 (the room), so phones never write their own EXP on main.
+
+---
+
+❓ **Q13** - **What you'd set up for Cloudflare** (I create nothing). Shall it be:
+1. A **Cloudflare account** on **Workers Paid ($5/month)**. The free plan's 100,000 requests a day could run out on a busy evening, and Paid includes 1M requests and 400,000 GB-s a month.
+2. An **API token** with permission "Edit Cloudflare Workers", saved as the GitHub secret **`CLOUDFLARE_API_TOKEN`**, and your account id as the GitHub variable **`CLOUDFLARE_ACCOUNT_ID`**.
+3. One random secret, which you make and paste in three places: the GitHub secret **`PLAINS_SERVER_SECRET`**, and the Convex env var **`PLAINS_SERVER_SECRET`** on both dev and prod (`npx convex env set`, or the dashboard). It's how Convex knows a milestone came from the room.
+4. **Two workers, deployed only by CI**, never from this Mac: `the-shed-plains-dev` (talks to dev Convex, used by staging) and `the-shed-plains` (prod Convex). A new workflow, `plains-deploy.yml`, runs `wrangler deploy` with those secrets: dev after the dev Convex deploy, prod inside the release chain before the over-the-air update is published, so phones never get an app that needs a room that isn't there. The worker lives in its own folder (`plains-server/`). As built it has no `package.json`: CI and local runs fetch a pinned wrangler with `npx wrangler@4.164.0`, and the room's code is plain TypeScript from `shared/`, so the app's `package.json` and its native fingerprint don't change. Running it locally: README, "Tests".
+
+➡️ Yes, that setup. Needed only for PR 2 if Q12 is (a).
+
+_Status:_ ✅ **Yes** (round 2), with a question: is the free tier generous? Answered in round 3, Q19.
+
+---
+
+❓ **Q14** - **How the room trusts players, and how kills become EXP.** Shall it work like this:
+- **Joining:** the phone opens the room's WebSocket with the Convex sign-in token it already has. The room checks it against Convex's public keys (`<convex site>/.well-known/jwks.json`, which Convex Auth already serves) once, on connect. There's no extra Convex call and no new login. Tokens last an hour, so the phone reconnects with a fresh one when it's refreshed.
+- **Playing:** the phone sends only inputs (joystick direction, "attack"). The room moves everyone and the snails, decides hits from where it says people are, and enforces attack speed and reach. A phone can't claim a kill.
+- **EXP:** the room adds up each player's kills and sends Convex one signed batch: on level up, on death, on leaving, and at most once a minute. It goes to a Convex HTTP endpoint checked with `PLAINS_SERVER_SECRET`, with a batch number so a resend is counted once. Convex also refuses more EXP than the map could give in that time, in case the secret ever leaks.
+- **Cost:** for Convex, about 1 to 2 writes a minute per player plus the one profile query. That's less than Q10, because the phone writes nothing. For Cloudflare, a busy evening (10 people, 6 hours) is about 3M requests and 80,000 GB-s a month: inside Workers Paid's included amounts, so **about $5/month in total**.
+
+➡️ Yes.
+
+_Status:_ ✅ **Yes** (round 2).
+
+## Round 2: new questions and answers
+
+Round 2 (3 Dec 2026, evening) asked round 1's open questions again, plus these four. Daniel's answers are quoted.
+
+❓ **Q15** - **What's a "map"?** The World glossary defines a Place and says not to call it a map or a level, but the brief says "The Plains 2" and "Forest 1". Proposed: a **Field** is The Plains or The Forest; a **Map** is one numbered part of a Field, and each Map is its own Place; **Level** is only a person's level.
+
+✅ **Yes**, and: "user should be able to view a maplestory style map for plaints and forest and show where the player is on (garden should just be one spot in the map)". That map is Q23.
+
+---
+
+❓ **Q16** - **People per map room**: 20, like the World's Room (`ROOM_CAP`), then a new copy. People you poke or follow join your copy if there's space.
+
+✅ **Yes**.
+
+---
+
+❓ **Q17** - **Chat and presence in the Plains**: (a) each map room also has a matching Convex Room for chat lines and Here now, or (b) no chat in the Plains.
+
+✅ **(a)**.
+
+---
+
+❓ **Q18** - **Moving between maps**: a portal at the far edge of each map to the next, a portal back at the entrance, and a minimum level per map.
+
+✅ Portals yes, **no minimum level**: "just make it hard for lower levels to kill harder mobs and let them do a lot more damange (show the recommended level on the portal)". The numbers are Q22.
+
+## Round 3: questions and answers
+
+❓ **Q19** - **Cloudflare: Free or Paid?** (Daniel asked if the free tier is generous.) From Cloudflare's Durable Objects pricing page (fetched 3 Dec 2026):
+
+| | Workers Free | Workers Paid ($5/month) |
+| --- | --- | --- |
+| Requests | 100,000 a day | 1M a month, then $0.15 per million |
+| Time a room is awake | 13,000 GB-s a day | 400,000 GB-s a month, then $12.50 per million |
+| SQLite rows written | 100,000 a day | 50M a month |
+| When you go over | that kind of call fails with an error until 00:00 UTC (11am Sydney) | billed |
+
+Incoming WebSocket messages count 20 to a request, so 100,000 requests is 2M messages a day. A room is billed at 128 MB, so 13,000 GB-s is about 28 hours of rooms awake a day. A busy evening (10 people, 6 hours, about two rooms awake, the phone sending input only when the stick or attack changes, about 2 a second) is about 430,000 messages, or 22,000 requests, and about 2,700 GB-s. That's about a fifth of the free day. The risk is that going over doesn't bill you, it breaks the Plains until 11am the next day.
+
+➡️ Start on **Free**, with an alert at 50% of the daily requests, and move to Paid if an evening gets close. Nothing in the setup changes between them.
+
+_Status:_ ✅ **Yes** (round 3): Free, with an alert at 50% of the daily requests.
+
+---
+
+❓ **Q20** - **Spoils**: Every monster has one spoil (green snail: Green snail shell; red snail: Red snail shell; and so on). Each sells to Wilfred for 1 coin. Spoils go straight into your **Bag** when the monster dies (nothing to pick up off the ground), and you sell them in the Garden. Drop rate: **1 kill in 25**. A green snail takes about 5 seconds to kill, so that's about 30 coins an hour of fighting. A chicken coop is 50 coins and an egg sells for 7.
+
+➡️ Yes: 1 in 25 for every monster, 1 coin each, straight into the Bag, no daily cap.
+
+_Status:_ ✅ **Changed** (round 3): "the drop should be percentage-based, with around 10 coins for an hour of fighting". Each monster has its own drop chance, set so an hour of fighting at that map's recommended level gives about 10 coins. Straight into the Bag, 1 coin each, no daily cap. Numbers in Q32.
+
+---
+
+❓ **Q21** - **Who gets the kill** when several people hit the same snail? EXP is shared by how much damage each did. The spoil, if one drops, goes to whoever did the most damage.
+
+➡️ Yes.
+
+_Status:_ ✅ **Yes** (round 3), and: "show the spoil going to that person animated". Q34 has the animation.
+
+---
+
+❓ **Q22** - **Harder monsters for lower levels** (Q18): every monster has a level, shown over it. For each level a monster is above you, you deal 10% less damage (never below 20%) and it hits you 15% harder. Each portal shows its map's recommended levels: **The Plains 1: Lv. 1-3 · The Plains 2: Lv. 3-6 · The Plains 3: Lv. 6-9 · Forest 1: Lv. 9+**.
+
+➡️ Yes, those numbers.
+
+_Status:_ ✅ **Yes** (round 3).
+
+---
+
+❓ **Q23** - **The World map** (Q15): a MapleStory-style overview showing the Garden as one spot, the Plains maps and the Forest maps, joined by their portals, each with its recommended levels and a "you are here" marker. It opens from a map button on the Plains HUD and from the Garden. In PR 1 it shows the Garden and The Plains 1; later maps appear as they ship. A **minimap** in the top-left corner of each map shows you, other people, monsters as dots and the portals.
+
+➡️ Yes: World map in PR 1, minimap in PR 1. Name: **World map** (the overview) and **Minimap** (the corner one).
+
+_Status:_ ✅ **Yes** (round 3).
+
+---
+
+❓ **Q24** - **How long to level 10**: this sets the EXP curve and the EXP per snail.
+
+➡️ About **3 hours of fighting** in total, roughly an hour per Plains map. In PR 1, with only green snails, it takes longer (about 5 hours), which is fine until The Plains 2 ships.
+
+_Status:_ ✅ **Yes** (round 3).
+
+---
+
+❓ **Q25** - **Healing before potions** (potions come in PR 4): HP comes back slowly when you haven't been hit for 5 seconds (about 1 HP every 2 seconds), and fully on a level up.
+
+➡️ Yes. Removed in PR 4 (Q58).
+
+_Status:_ ✅ **Yes** (round 3), and: "make sure to remove the auto-healing when potions are implemented". The potions PR removes it.
+
+---
+
+❓ **Q26** - **Snails**: "new enemies spawn and run towards the player". Shall every snail chase whoever is nearest from the moment it spawns, or wander and chase once you come within about 4 steps or hit it? How many: 6 per map plus 2 per person in it, at most 20, each replaced 4 seconds after it dies, at a spot away from everyone.
+
+➡️ Wander, then chase when you're close or hit it, so you aren't buried in snails on entering. 6 + 2 per person, at most 20, 4-second respawn.
+
+_Status:_ ✅ **Changed** (round 3): "they wander and only chase when you hit them". Getting close isn't enough. Count and respawn as recommended. What happens when you walk into one is Q30.
+
+---
+
+❓ **Q27** - **Map size**: The Plains 1 is about 3 Garden-widths across and 2 deep, with the camera following you and stopping at the edges.
+
+➡️ Yes.
+
+_Status:_ ✅ **Yes** (round 3).
+
+---
+
+❓ **Q28** - **The sword in the Garden**: is the starter sword drawn on your character only in the Plains and Forest, or everywhere in the World?
+
+➡️ Only in the Plains and Forest. The Garden stays as it is.
+
+_Status:_ ✅ **Yes** (round 3).
+
+---
+
+❓ **Q29** - **Where you show to others**: the People list and profile say which map you're in ("In The Plains 2"), and you can be poked there. A poke takes the other person to your map room, if it has space.
+
+➡️ Yes.
+
+_Status:_ ✅ **Yes** (round 3).
+
+## Round 4: questions and answers
+
+❓ **Q30** - **Walking into a snail**: snails only chase once hit (Q26). Does bumping into a wandering one hurt you, and does that make it chase?
+
+➡️ Bumping costs you its touch damage and pushes you back a step, but it doesn't make the snail chase. Only your hits do.
+
+_Status:_ ✅ **Changed** (round 4): "bumping into a snail does damage and pushes you back and your attack cancels". Touch damage, a step of knockback, and the swing in progress is cancelled. Bumping still doesn't make the snail chase.
+
+_Status:_ ✅ **Changed again** (Daniel, 3 Dec, trying PR 1 on web): "your attack still finishes even if you get hit but because it pushes you back, your attack might not land by the time it finishes swinging." The swing is no longer cancelled; the knockback can carry you out of reach. Stunned snails still bump. Also from that session:
+- While swinging you can't move, but the joystick still turns you.
+- Double-tapping a snail locks on: you face it whichever way you walk, until it dies or is more than 8 steps away.
+- Auto-lock (a switch in the field's settings, on by default) locks on to the snail you hit. A locked snail has a pulsing yellow ring.
+- The default sword is a bit slower: 800 ms a swing, landing at 350 ms. Your arm raises it beside your head and chops, and a white arc traces the blade's tip where the swing started, out to its real reach.
+- Snails chase at 0.65 of your walking speed, so you can get away.
+- A snail's touch does 8 to 10 damage. Knockback slides you back over 200 ms instead of jumping.
+- The portal home needs you to stand on it for 1.5 s, with a bar under it; a hit resets the timer.
+- Leaving any other way (the top-right button: back to the Garden or out of the World) asks first and costs 10% of the EXP gained since the last save. Walk through the portal to keep it all.
+- New snails fade in over a second and can't be hit or touch you until they have. A beaten snail stays where it fell with a sad face and fades out, with "+N EXP" above it and in a feed on the right.
+- The minimap shows the whole field (a smaller one is a setting); pressing it opens the World map. The chat log sits at the top middle.
+- Clients draw positions between the 50 ms steps, so movement looks smooth whatever the step rate.
+- The field has life: swaying grass and flowers, butterflies, cloud shadows and a passing flock of birds.
+
+---
+
+❓ **Q31** - **When a snail stops chasing**: it chases whoever hit it last. If that person is more than 8 steps away for 5 seconds, leaves the map or dies, it goes back to wandering with its HP as it was.
+
+➡️ Yes.
+
+_Status:_ ✅ **Yes** (round 4).
+
+---
+
+❓ **Q32** - **The numbers for PR 1**, worked from Q20, Q22 and Q24:
+
+| | |
+| --- | --- |
+| Your HP | 50 at level 1, +10 a level |
+| Starter sword | 6-9 damage (+1 a level), one swing every 0.8 s while attack is held, hits the nearest monster in front within 1.5 steps, one monster per swing |
+| Green snail | level 1, 24 HP, touch damage 8-10, 2 EXP, wanders at half your walking speed, chases at 0.65 of your walking speed |
+| Spoil drop | Green snail shell, **1.5%** a kill. About 600 kills an hour, so about 9 coins an hour |
+| EXP to the next level | 50, 130, 240, 380, 550, 750, 980, 1,240, 1,530 (5,850 to reach 10). About 5 hours on green snails alone; later maps' monsters give more |
+
+➡️ Yes. Tuned on staging after you've played it.
+
+_Status:_ ✅ **Yes** (round 4), tuned on staging.
+
+---
+
+❓ **Q33** - **The HUD**:
+- **Bottom left:** the joystick.
+- **Bottom right:** the attack button, with 4 empty skill slots in an arc around it and 2 empty potion slots beside it.
+- **Bottom middle:** "Lv. 3" with the HP bar (red) over the EXP bar (yellow), each with its numbers.
+- **Top left:** the Minimap.
+- **Top right:** the World map button and a Leave button.
+
+Leave asks first (it cost EXP until 4 Dec, when Daniel asked that leaving lose nothing), while the portal needs you to stand on it; Q30's second change has both.
+
+➡️ Yes.
+
+_Status:_ ✅ **Yes** (round 4).
+
+---
+
+❓ **Q34** - **The spoil animation** (Q21): the shell pops out of the snail, arcs over to the person who gets it, then shrinks into a small Bag icon by their HP bar, with "+1 Green snail shell" over their head. Everyone in the map room sees it fly to that person.
+
+➡️ Yes.
+
+_Status:_ ✅ **Yes** (round 4).
+
+---
+
+❓ **Q35** - **Dying**: you fall over, and a card says "You were defeated. You lost 65 EXP." with one button, Back to the Garden. Others see you fall and fade away. Snails chasing you go back to wandering.
+
+➡️ Yes.
+
+_Status:_ ✅ **Yes** (round 4).
+
+---
+
+❓ **Q36** - **MP and blue potions**: blue potions restore MP, but nothing uses MP until skills (PR 8). Should PR 1 already show an MP bar?
+
+➡️ No. The MP bar arrives with skills. PR 4 adds both potion slots, but the blue potion is only sold once skills exist, so nobody buys something useless.
+
+_Status:_ ✅ **Yes** (round 4).
+
+---
+
+❓ **Q37** - **Where Wilfred stands** (PR 3): "above the notice board" most likely means just behind the left board, the Notice board (-3.0, -6.0). The Calendar board on the right is the other option.
+
+➡️ Behind the Notice board, facing the Garden, with "Wilfred Teh · Weapons & armour" over him.
+
+_Status:_ ✅ **Yes, simpler** (round 4): "just \"Wilfred Teh\" with a sword icon or something is fine". The label is his name with a sword icon.
+
+## Look and feel (3 Dec 2026)
+
+Gemini 4 Neon (through agy) generated art in three directions: Garden classic (flat shapes, dark teal outlines, the Garden's palette), Storybook (gouache) and Bright arcade (cel-shaded). Daniel picked **Garden classic for the field and the green snail**: "it closely aligns with current assets". Three HUD drafts on that art (Garden cards, Signposts, Clear view) are on the design canvas: https://claude.ai/code/artifact/8e2f7092-3744-4e87-bb20-69ef2bab3975. Daniel picked **HUD draft 3, Clear view**. The art Gemini made is in [`art/`](./art/): `field-plains-1.jpg`, `green-snail.png`, `green-snail-dying.png`, `green-snail-shell.png` and `portal.png` (transparent PNGs). Use them as reference, or ship them if a picture field fits the World's views-only drawing (ADR 0021).
+
+Clear view, as drawn:
+- **Top left:** a round Minimap, 84 pt, with a light rim. It shows you (yellow), others (white), monsters (red) and portals (blue), with the map's name beside it.
+- **Top right:** two 44 pt round buttons, World map and Leave, on see-through dark teal.
+- **The joystick floats** (Daniel, 3 Dec): it isn't drawn until you touch the bottom-left quarter of the screen (left half, lower half, outside the HUD buttons). Where your finger lands becomes the centre of a see-through ring with a light knob. It follows your drag, and it disappears when you lift your finger. A quick tap there with no drag still walks you to that spot (tap to walk, Q1).
+- **Bottom middle:** "Lv. 3" and "55 / 70" over a thin HP bar (red), with a thinner EXP bar (yellow) under it. No panel behind them.
+- **Bottom right:** an 82 pt terracotta attack button. 4 skill rings arc above and left of it, and 2 potion rings stand to its left, all empty in PR 1.
+- **Over monsters:** "Lv. 1" and a 4 pt HP bar. Damage numbers are white with a soft shadow. Labels like "+1 Green snail shell" and names float as shadowed text, with no pill.
+
+## Quests and the signpost (3 Dec 2026, PR 2)
+
+Daniel asked for these while PR 2 was being built: "Show a sign post next to the portal which shows a pop up of instructions on how to play and the first quest which you can accept, killing 12 snails to get 3 gold", and "show the quests as a button on the top right next to the exit button and also show progress on the right side when you kill a mob".
+
+- **The signpost** stands right of The Plains 1's portal in the Garden. Tapping it walks you there and opens a card: how to play (move, swing, lock on, portal versus other exits, skills on Q, E, R and F coming) and the quests.
+- **The Garden's portal to The Plains** is now the same portal art as the one inside The Plains, instead of a Garden pad.
+- **First quest, Snail trouble:** beat 12 green snails, paid **3 SOW coins** once (gold is SOW coins, Q8). Accepting it is a tap on the card (`plains.acceptQuest`). Kills count from the room's saved milestones, so progress moves when a batch saves; the phone adds the kills not saved yet so the count moves on each kill.
+- **In The Plains:** a Quests button sits left of Leave and opens the same quest list. For 6 seconds after each of your kills, a panel on the right shows each accepted quest's count ("7 / 12 snails", then "Done! +3 coins").
+- **Schema (additive):** `plainsProfiles.quests` (optional record of `{ kills, acceptedAt, doneAt? }`) and the `coinLedger` kind `"quest"`.
+- **HUD:** the minimap sits 8 pt from the left edge, and the chat log shows 5 lines, up to 520 pt wide (Daniel: "map can go to the very left (small padding) and make the chat log bigger"). On iOS the attack button keeps half its old gap from the right edge (Daniel: "not the very edge, slight padding (half of what it used to be)"); on web the four skill rings show their keys, Q, E, R and F, and light up when pressed. The keys do nothing else until skills arrive (PR 8).
+
+## Swing direction and prediction (3 Dec 2026, PR 2)
+
+- **The sword swings where you face** (Daniel: "if I am facing north, I want the sword to swing in the north direction"). Facing roughly east or west keeps the side-on chop. Facing north, south or a diagonal, the sword winds back and sweeps a 150 degree arc centred on your facing on screen, and the trail follows it. The aim is fixed when the swing starts, like the trail's anchor.
+- **Your own fighter is predicted on the phone** (Daniel: "optimistically render on the client so it's not janky when the server takes a little longer to respond"). The stick moves and turns you at once with the same `walkStep` the room runs, and the drawn position eases toward where the room has you plus about 150 ms of walking, snapping back only when it is more than 1.5 units off. A swing starts when you press, repeats while you hold, and the room's copy of the same swing isn't played again. Monsters, others, damage and EXP still come only from the room.
+- **The Plains stay landscape on iOS** through reconnects. The lock used to drop whenever the World connection blinked.
+
+## Staging feedback round 1 (3 Dec 2026, PR 2)
+
+- **Sideways like Swoop and Mystic Man** (Daniel: "like swoop/mystic man, force landscape on phone"). Daniel's staging iPhone stayed portrait. The staging build (2.14.90, from the #696 branch) does allow landscape, so this is JS: `PlainsView` now uses `useSideways` and `<Sideways>`, the arcade's own pair. iOS is asked for landscape, and whenever the window is still upright (the phone hasn't turned, iOS refused, or a phone browser) The Plains are drawn a quarter turn round. Gesture Handler on web measures touches against the turned box's on-screen rectangle, so `PlainsView` turns them back (`x = touch.y`, `y = height - touch.x`); on iOS UIKit already gives them in the turned view's own frame.
+- **Smooth snails and players** (Daniel: "the snails are moving jarringly", "smooth the players movement on client as well"). The room broadcasts every 100 ms. The client keeps a second of snapshots stamped with the room's time and draws snails and other players `BEHIND_MS` (100 ms, one broadcast) in the past, blending the two snapshots around that moment; past the newest it carries on along the last movement for at most 100 ms, then holds. The old code blended from the previous snapshot to the latest starting when each arrived, so every early or late packet jumped. The room's clock is the quickest update seen (`serverAhead`), slipping 1 ms per update so it follows drift. Your own fighter isn't delayed: it follows the newest position plus the stick prediction above.
+- **Hits register on the client first** (Daniel: "health can go down based on the server, but the hits should register from the client first then go to the server"). When your local swing reaches `HIT_AT_MS`, the client picks the target with the room's own rule (`pickSwingTarget`, now shared) among the snails it draws, and that snail flashes and is knocked back at once. The room's `hit` event confirms it and its push takes over; HP, the damage number, kills and EXP still come only from the room. A hit with no confirmation within 700 ms fades back over 150 ms.
+- **Portal to The Plains: smaller to look at, bigger to step on** (Daniel: "currently i have to directly stand in the middle of the portal"). The art is 2.2 units wide (was 3) and the pad's own `radius` is 1.4 (pads default to `PORTAL_RADIUS`, 0.75), used by `portalAt` on the server and the Garden.
+
+## Staging feedback round 2 (4 Dec 2026, PR 2)
+
+- **Still laggy and janky** (Daniel: "the sync between client server is still really laggy and janky"). Measured on web with a Playwright probe that walks for 4 s and records each frame's drawn positions, with and without 80 ms latency plus up to 120 ms random jitter on the room's socket. Before: your walking speed swung between 1.3 and 7.1 units/s (it should be 2.2) in a 100 ms sawtooth, you drifted while standing still, and snails hit 7.9 units/s (p99 2.5) when an update was late. Causes: your fighter was pulled toward the newest room position plus a fixed 150 ms lead, which jumps with every update; the room's clock estimate jumped when a quicker update arrived; and 100 ms of delay was less than the jitter. Now: your fighter moves only from your own input (`moveOwn`), and each room update is compared with where you were one measured round trip earlier (`ping`/`pong`, median of the last 5); the difference is worked off at 5/s, and over 1.5 units snaps. The clock and the delay glide at most 8% of elapsed time toward their estimates (`glide`), and the delay is one broadcast plus the 95th percentile of the last 50 updates' lateness plus 20 ms, capped at 400 (`behindFor`). After, with the same jitter: walking 2.06 to 2.66, standing still 0, snails p99 1.22.
+- **Open everywhere** (Daniel, 4 Dec 6:46pm: "open on 2.15.0", "when it merges everything should be available, no need to build extra logic to close it and hide it"). Until 2.15.0 The Plains merged closed in production behind `plainsOpenOn`; that gate and everything it hid are gone, so The Plains is there on every deployment.
+
+## Staging feedback round 3 (4 Dec 2026, PR 2)
+
+- **Corpse over the player** (Daniel: "when the snail fades after dying it show over the player even if the player is in front"). The fading corpse was drawn in the effects layer over the whole scene; it is now a `CorpseView` in the scene's depth-sorted list, by its z.
+- **Lock-on faces the snail, on the client** (Daniel: "lock in should be client-side always facing the mob"). A double tap's lock shows at once (`lockRef`, until the room agrees or 1 s passes), and while locked your drawn heading points at the snail as drawn, whatever the stick says.
+- **Minimap fades over you or a snail** (Daniel: "the map should fade and show the mob behind it"). When your feet, middle or head, or any snail's, project inside the minimap's box (plus 6 px, and its title), it drops to 30% opacity.
+- **Smaller, slower snails** (Daniel: "a little bit smaller and a tiny bit slower"). Art 0.8 units wide (was 0.95); wander 0.42 and chase 0.58 of walking speed (were 0.5 and 0.65).
+
+## Netcode round 4 (4 Dec 2026, PR 2)
+
+Daniel on update fa086477: snails hit him on the room before they reached him on screen, and his hits' knockback was late, short and janky. The fix follows the usual toolkit (Valve's lag compensation; Gambetta's prediction, reconciliation and interpolation).
+
+- **Touches the phone saw.** A client that says `touch: true` in its hello reports bumps itself (`{t:"touch", monster}`) the frame its drawn snail reaches its drawn self, and predicts the push and the damage number. The room accepts a report when that snail came within `TOUCH_RANGE + 0.35` of you anywhere in the last `rewind + 300` ms of its trail, and never hurts such a fighter on its own unless a snail has stayed on them for `TOUCH_TRUST_MS` (1 s), so a client that never reports still gets hurt. Older apps don't send the flag and keep the room's own bumps.
+- **Predicted hits.** At the swing frame the phone picks its target from what it draws, starts the room's own push (`knockFor` with a 70 ms `HIT_STOP_MS`, `slideStep`), flashes it and shows the damage, which is now a hash of fighter, snail and HP (`swordRoll`, `touchRoll`) so both sides work out the same number. The snail ignores the room's position until the room's acknowledging hit has been drawn through interpolation, then blends any gap over 150 ms. A `miss` event, a hit on another snail, or no answer within a round trip plus 300 ms takes the guess back the same way. A predicted killing blow hides the snail and drops its corpse at once.
+- **Lag compensation.** Each fighter sends `rewind` (its round trip plus how far behind it draws, capped at 600 ms) with inputs, pings and touches. The room keeps a 1 s trail of every position and picks swing targets from where that fighter saw the snails.
+- **Snails near you** keep the ordinary interpolation delay: with touches judged on the phone and swings rewound, the delay no longer costs a hit or a bump, and extrapolating a chasing snail overshoots.
+- **Bad network on purpose.** In a dev build `globalThis.plainsLag = true` delays every room message both ways by 150 ms give or take 50, with a 300 ms spike 4% of the time, keeping order. Measured that way on web: every bump was reported at a drawn distance of 0.7 or less, no hurt came from the room alone, and a struck snail held for the hit-stop and slid the full 0.5 by about 300 ms, before the room's answer arrived (320 to 700 ms).
+
+## Netcode round 5 (4 Dec 2026, stacked on #764)
+
+Daniel: "analyse why there may be lag and latency that makes the combat feel janky". Measured first, then fixed in four rounds. The tools: a bot that speaks the room's protocol with added lag, and a headless browser that plays the web build and times what is drawn.
+
+**What was measured, before.** The dev room answers from Cloudflare's Sydney edge in about 25 ms from Sydney, so the wire is not the problem. The delays were built in:
+
+- **The room started a swing when the press arrived and landed it 350 ms after that.** The phone plays the knockback at its own hit frame, but the damage number, the HP drop and a death wait for the room (Daniel, 4 Dec), so they trailed the knockback by a whole round trip plus up to a tick: 50 ms with no lag, about 125 ms at a 100 ms round trip, about 240 ms at 235 ms.
+- **Held swings drifted.** The room swings every 800 ms exactly. The phone started each next swing on the first frame after the last one ended, so it slipped up to a frame per swing and the predicted hit walked away from the room's.
+- **A snail's HP bar dropped after its number.** The number shows when the event arrives; the bar came from the interpolated snapshots, 100 ms or more behind.
+- **Every frame rebuilt the whole field.** About 590 elements, 300 of them grass, flowers and trees, went through React 60 times a second, on screen or not: 3.6 ms of script a frame in a production web build on an M-series Mac, which is most of a phone's 16.7 ms.
+
+**What server-run action games do about it**, and what fits here:
+
+- *Client prediction and reconciliation* (your own movement) and *entity interpolation* (everyone else): already in rounds 2 to 4.
+- *Lag compensation* (rewinding targets to what the attacker saw): already in round 4 (`rewind`).
+- *Hiding the round trip inside the windup*: the animation starts at once on the client, and the server resolves the hit early by the measured latency, so the authoritative result is back by the frame the animation lands. This is how games keep damage server-only without the "hit, beat, number" gap. New in this round.
+- *Presenting results on the animation's frame*: a result that comes back early is held until the hit frame. New in this round.
+- *Delta snapshots and a higher send rate*: not done. See "Left for later".
+
+**As built.**
+
+- **Swing lead.** The phone sends `lead` (its median round trip plus 60 ms, `leadFor`) with attack, skill and ping messages. The room keeps it per fighter, capped at `MAX_LEAD_MS` (300), and lands a swing at `HIT_AT_MS - lead` and a Heavy attack at `HEAVY_HIT_MS - lead`. Nothing else moves: `swingAt`, the 800 ms beat, the movement lock and cooldowns are unchanged, so attack speed is the same and a phone that lies about its lead only gets its numbers sooner. Targets are picked from where the phone drew them at its hit frame, which is `rewind - lead` back (`ledRewind`). Other players see your hit land up to `lead` before your sword reaches, the usual cost of favouring the attacker. Old apps send no lead and old rooms ignore it.
+- **Early answers wait for the hit frame.** `splitEarly` takes your own sword or Heavy hit (or miss), the kill it caused and what the kill gave you out of a message when that swing has not landed on the phone yet; the draw loop shows them on the frame it lands (`holdOver`), or after 150 ms whatever happens. Nothing is held when an older swing is still waiting for its answer.
+- **The beat.** `nextLocalSwing` starts a held swing where the last one ended (within 100 ms), not on the frame that noticed.
+- **HP with the number.** A `hit` event carries `left`, the snail's HP after it; the phone shows that until the snapshots catch up.
+- **Cheaper frames.** The camera object is kept while you stand still. Plants sway 10 times a second, staggered so about ten update each frame, and their art is memoised apart from their position. A tree's art is memoised apart from its fade. Plants, trees and monsters off screen are not rendered (`inView`).
+
+**After.**
+
+| Result against the phone's hit frame | Before | After |
+| --- | --- | --- |
+| Bot, no added lag | +50 ms (13 to 83) | +20 ms (-6 to 45) |
+| Bot, 100 ms round trip | +125 ms | 77 ms early, held to the frame |
+| Bot, 250 to 290 ms round trip | +238 ms | 30 ms early, held to the frame |
+| Web, number on screen, no lag | +46 ms (p95 84) | +28 ms (p95 33), about two frames |
+| Web, number on screen, `plainsLag` (about 300 ms round trip, over the cap) | +377 ms | +127 ms |
+
+Script per frame, dev web build: 7.6 ms to 5.5 ms standing and swinging, 8.0 to 5.5 walking.
+
+**Left for later.**
+
+- The lead lands on the room's 50 ms grid, so within one hold the answer sits at a fixed offset anywhere from 100 ms early to 45 ms late. Starting the swing at the press's arrival time, not the next tick, would remove it.
+- A bump still shows its number a round trip after the push: the phone reports the touch, so there is no windup to hide it in.
+- The field still re-rendered through React every frame. Done next, in "The field out of the per-frame render" below.
+- State is sent whole 10 times a second (about 12 KB/s alone, more with people). A WebSocket is ordered, so sending only what changed is safe and would pay for 20 a second, halving how far behind snails are drawn.
+
+## The field out of the per-frame render (4 Dec 2026, stacked on #765)
+
+After round 5 the draw loop still called `setView` 60 times a second on the hook `PlainsField` used, so every frame React re-rendered the whole screen: the HUD, every button's gesture, the minimap, and about 320 elements of field. What a frame costs is close to how many elements it rebuilds, so the fix is to rebuild fewer.
+
+**As built.**
+
+- **Frames are a store, not state.** `usePlainsRoom` returns `frames` (`frames.ts`): the draw loop sets the latest `FieldView`, and each part of the screen takes what it needs with `useFrame(frames, pick, same)`, re-rendering only when its pick changes. The HP and EXP bars, the bag, the potion slot and the level re-render when their number changes; a skill's cooldown pie 20 times a second while it runs; the minimap and its dots 10 times a second; the quest tracker 4 times a second while it shows. `PlainsField` itself no longer renders per frame, and touches read the camera from the latest frame when they arrive (`camNow`).
+- **One world layer that slides.** Everything standing on the field is drawn inside one `View` (`plains-world`) with a camera that never moves (`originCamera`: the world's origin at the layer's corner), and the layer is translated by where the real camera puts the origin. Walking changes one transform. The field art, portals, the signpost, trees and plants keep the same props frame after frame, so their `memo` holds and they are not rebuilt.
+- **Depth by `zIndex`.** Things used to be sorted by `z` into one list every frame. Each now carries `zIndex: depthOf(z)` (hundredths of a tile), so plants can live in six memoised groups and still be drawn between the snails and people they stand among. Ties keep the old order: portals, signpost, trees, plants, corpses, snails, others, you.
+- **Plants in six groups.** Each group sways 10 times a second, a sixth of a step apart, so a frame rebuilds one group. Which plants exist is decided by a `Sight` box that only changes when the camera crosses a two-tile cell (`sightCell`, `sightAround`, `inSight`), not by a per-frame cull.
+- **Moving things are a wrapper and its art.** A snail or a person is a wrapper translated to their feet each frame, around art drawn at the origin (`MonsterArt`, `FighterArt`). A snail's art re-renders at most 30 times a second, and not at all standing still. A person's art runs on `artClock`: the real time while they walk, swing, cast, charge, flash or fall, and one fixed "settled" time otherwise, so someone standing still is not rebuilt at all. Swings and walking still animate on every frame.
+- **Slower ambient art.** Cloud shadows update 20 times a second, butterflies (now in the world layer), birds, the signpost's bobbing mark and the lock ring 30 times.
+- A tree's fade is worked out in the scene and handed to the tree as a number, so a tree re-renders only when its fade changes.
+- The swoosh follows the swinger instead of staying where the swing began. Swinging locks movement, so it only differs when a push lands mid-swing.
+
+**Measured** on a production web export, headless Chrome on this Mac, script time per frame, mean of three runs each (dev builds are no guide here: React's development build captures a stack for every element, which hid most of the gain). `node scripts/plains-perf.mjs stack --port <first> --web` starts a throwaway local backend, room and production export, and `node scripts/plains-perf.mjs web --base <url>` measures it (the retro of 7 Dec 2026 first measured the dev build and read no gain where there was one).
+
+| | Before (#765) | After |
+| --- | --- | --- |
+| Standing still | 3.04 ms | 1.58 ms |
+| Standing and swinging | 3.00 ms | 2.13 ms |
+| Walking | 2.98 ms | 1.86 ms |
+
+On the iOS Simulator (iPhone 17, dev client) the field draws the same: walking, attacking, depth order, tree fade and the minimap were checked by eye. Frame times were not measured there.
+
+**Left for later.**
+
+- A swing still rebuilds the whole avatar on every frame, because the arm follows the sword hand through `Avatar`'s `doing`, and the swoosh is 32 views. That is what keeps "swinging" above the other two rows. Making it cheaper means changing `Person.tsx`, which the Garden shares.
+- `FieldStage` still renders once a frame to move the wrappers. Driving those transforms from the draw loop through Reanimated shared values would take React out of a quiet frame altogether.
+
+## A cheaper swing: the body stays put, the arm moves
+
+After #766 the swing was the one thing that still rebuilt a whole person on every frame. This section is what was built for it, and what was measured.
+
+**Why a swing rebuilt everything.** `FighterArt` hands the avatar (`src/world/Person.tsx`) a `doing` of kind `hold` with the sword hand's place and a `lean`, and both change on every frame of a swing. The avatar is one function that pushes about 126 parts into a list, and `at(x, y)` adds `lean * min(1, y)` to every point, so a lean moved every part above the feet. The lunge was added to `figure.foot.x`, which moved the rest. The swoosh was 32 views with new positions each frame.
+
+**What changed.**
+
+- **The avatar comes in layers.** `drawAvatar` in `Person.tsx` is the old `AvatarView` body, returning its parts and where the arm slots fall (`cuts`). `avatarLayers(props)` slices them into `behind`, `backArm`, `torso`, `frontArm`, `head` and `overArm`, in draw order. `Avatar` still renders every part in one go, so the Garden and every other room get the same elements as before. `AvatarLayer` is a memoised view of one layer.
+- **A hold draws the body once.** `HoldAvatar` in `PlainsView.tsx` renders `behind`, `torso` and `head` through `AvatarLayer` with a constant upright `doing` (`STILL_HOLD`, lean 0), so their props do not change during a swing and React skips them. Only the three arm layers are worked out each frame with the real `doing`.
+- **The lean is a transform.** `lean.ts` turns a lean into a shear pivoted at the feet for the body (`bodyLean`, a `matrix` transform: `x' = x + slope * (pivot - y)`) and a `translateX` for the head (`headLean`). That is the same picture as `lean * min(1, y)`: `lean.test.ts` checks the shear against the avatar's own point formula. The arms are drawn at their real leant points, outside the wrappers, so they meet the shoulder.
+- **The lunge is a transform.** `FighterArt` moves the avatar, sword and name with one `translateX` instead of shifting `figure.foot`.
+- **The swoosh only fades.** Its 32 segments are memoised (`SwooshSegment`) with fixed places for the swing; the fade is one opacity on their parent. The sword's art is memoised too (`SwordArt`), under a wrapper that carries its turn.
+- **Android keeps the old path** (`SPLIT_HOLD`). Its quads are drawn through `flatQuad` and a shear there is unchecked, so a swing on Android still rebuilds the avatar as before.
+
+**What is slightly different.** A shear is exact for points, but a round part under it (a shoulder ellipse, a capsule end) is skewed a little rather than slid. It is small enough that the before and after frames match by eye. Hair that hangs below the neck moves with the head rather than tapering with the body.
+
+**Measured** (production web export, script time per frame from Chrome's `Performance.getMetrics`, desktop Chrome, runs alternating between the two builds). The plan hoped for 1.7 ms while swinging. It got part of the way, and the gain is smaller than the probe's run to run spread of about 0.3 ms, so read these as "a little cheaper", not as a precise figure.
+
+| | #766 | this change |
+| --- | --- | --- |
+| swinging, 6 runs | 1.92 ms (1.34 to 2.14) | 1.78 ms (1.56 to 1.97) |
+| standing still, 6 runs | 1.38 ms (1.09 to 1.67) | 1.58 ms (1.33 to 1.70) |
+| swinging, CPU slowed 4x, 3 runs | 4.28 ms (4.00 to 4.63) | 3.81 ms (2.89 to 4.38) |
+| standing still, CPU slowed 4x, 3 runs | 2.60 ms | 2.75 ms |
+
+Standing still runs the same code in both builds, so its 0.2 ms gap is the noise floor. A swing still costs more than standing still after this change. A CPU profile by component shows no avatar work near the top in either build, so what is left of a swing's cost is somewhere else (the snail's reaction, the hit effects, the HUD) and has not been tracked down.
+
+**Checked.** Contact sheets of a swing at ten moments, facing each of the four ways, before and after: lean, arm, sword and swoosh match and the arm stays on the shoulder. Not checked on an Android device, which is why Android keeps the old path.
+
+## PR 3: Wilfred
+
+Grilled 3 Dec 2026, from rounds 5 on, against the code on `feat/plains-pr2` (PR 2, #750). Already settled before this: Wilfred stands behind the Notice board labelled "Wilfred Teh" with a sword icon (Q37), spoils sell for 1 SOW coin each from the same wallet as the farm, furniture and games (Q8), drops pay about 10 coins an hour of fighting (Q20), class-only weapons wait for PR 6 and potions for PR 4 (Q25).
+
+### Facts looked up in the code (3 Dec 2026, `feat/plains-pr2`)
+
+- **No gear exists.** `swordDamage(level)` in `shared/plains.ts` is 6-9 (+1 a level), with `SWING_MS` 800, `HIT_AT_MS` 350 and `SWORD_REACH` 1.5 as constants. There's no defence: a snail's touch is 8-10 against 50 HP (+10 a level).
+- **Spoils aren't in the Bag.** They're `plainsProfiles.spoils` (a record of counts). The Garden's Bag is `worldFarms` (seeds, crops, feed, goods, name tags) and never shows them; the Plains HUD shows only a count.
+- **The room reads progress once, when you join a map**: `/plains/join` (`convex/plainsServer.ts`) runs `plains.joinFor`, which returns name, look, level, EXP, batch and spoils. The client never sends stats.
+- **Coins**: everyone started with 100 (`START_COINS`); since Dec 2026 a new wallet starts with 150, and every older wallet was given 50 more. Furniture costs 10 to 150, a coop 50, a barn 80. The fields pay about 10 an hour, so about 50 coins by level 10, plus 3 for Snail trouble. Game podiums pay up to 30 a board.
+- **Josh's farm shop** (`convex/farm.ts` `sell`, `src/world/Shop.tsx`) sells one stack or Sell all, has no buyback, and refuses anyone not in the Garden (`atFarmShop`). Shop tabs per keeper are in `src/world/shopTabs.ts`.
+
+### Round 5
+
+"Yes" to a question accepts its ➡️ recommendation.
+
+❓ **Q38** - **The catalogue's shape**: (a) swords only, (b) swords plus two armour pieces, a **Helmet** and **Body armour**, (c) the full MapleStory set (hat, top, bottom, shoes, gloves, shield). Tiers follow the maps' recommended levels (Lv. 1-3, 3-6, 6-9, 9+). Other weapon types wait for classes (PR 6).
+
+➡️ (b): a sword at Lv. 3, 6 and 9 on top of the free Starter sword, and a helmet and body armour at Lv. 1, 3, 6 and 9. 3 swords and 8 armour pieces.
+
+_Status:_ ✅ **(b)** (round 5).
+
+---
+
+❓ **Q39** - **What prices are anchored to**: priced to what fighting at that level earns (about 10 to 40 coins), or like furniture (50 to 150), so game coins matter in the Plains too?
+
+➡️ Like furniture: field coins alone (about 50 by level 10) buy the first tier or two, and the top tier is a goal that game coins help reach. Numbers in round 6.
+
+_Status:_ ✅ **Yes** (round 5), then **changed by Q48** (round 6): swords cost 20 / 40 / 60, so prices sit at the fields' scale.
+
+---
+
+❓ **Q40** - **Where spoils and gear are kept**: the Bag gets a **Fields** tab listing your spoils and the gear you own, with what you wear marked Equipped. Owned gear is kept on the Plains profile beside the spoils, not in the farm's row.
+
+➡️ Yes, and the glossary's Bag covers spoils and gear.
+
+_Status:_ ✅ **Yes** (round 5).
+
+---
+
+❓ **Q41** - **Where you can change gear**: (a) only at Wilfred's, (b) from the Bag anywhere except inside a map, (c) anywhere, mid-fight included.
+
+➡️ (b). The room reads your gear when you join a map, so it stays fixed for that visit. In the Plains the HUD shows what you wear, read-only.
+
+_Status:_ ✅ **(b)** (round 5).
+
+---
+
+❓ **Q42** - **What the room trusts**: gear stats live in one table in `shared/`, keyed by item id. When you join, the room gets your equipped item ids from Convex in the `joinFor` call it already makes and works the stats out itself. The phone never sends stats or item ids to the room.
+
+➡️ Yes.
+
+_Status:_ ✅ **Yes** (round 5).
+
+---
+
+❓ **Q43** - **Selling to Wilfred**: spoils one stack at a time or Sell all, 1 coin each. Gear sells back for half its price; what you wear can't be sold. No buyback list.
+
+➡️ Yes.
+
+_Status:_ ✅ **Yes** (round 5).
+
+---
+
+❓ **Q44** - **Losing gear**: can gear be lost or wear out, for example when you die?
+
+➡️ No. Dying only costs EXP (Q7).
+
+_Status:_ ✅ **No** (round 5): "no". Read as gear is never lost; confirmed in round 6 (Q53).
+
+---
+
+❓ **Q45** - **Quests and the signpost**: (a) leave them, (b) a new quest that sends you to Wilfred, (c) a line in the signpost's How to play about Wilfred.
+
+➡️ (c) only: "Sell spoils and buy gear from Wilfred Teh, behind the Notice board." No new quest in PR 3.
+
+_Status:_ ✅ **(c)** (round 5).
+
+### Round 6
+
+❓ **Q46** - **Names and slots**:
+
+| Lv. | Sword | Helmet | Body armour |
+| --- | --- | --- | --- |
+| 1 | Starter sword (free) | Leather cap | Padded tunic |
+| 3 | Bronze sword | Bronze helmet | Bronze mail |
+| 6 | Iron sword | Iron helmet | Iron mail |
+| 9 | Steel sword | Steel helmet | Steel plate |
+
+The Starter sword is always yours, can't be sold, and the sword slot is never empty. Helmet and body armour can be left empty.
+
+➡️ Yes.
+
+_Status:_ ✅ **Yes, plus** (round 6): "yes, snails can rarely drop a sword". The drop's details are Q55.
+
+---
+
+❓ **Q47** - **Stats**: swords differ only in damage; swing speed (0.8 s) and reach (1.5) stay the same for every sword until classes (PR 6), so older apps' swing animation and predicted hits stay right. The +1 damage a level stays on top. Damage: Starter 6-9, Bronze 9-12, Iron 13-17, Steel 18-23. Armour gives **Defence**, taken off each hit you take, never below 1: helmet 1 / 2 / 3 / 5 and body armour 2 / 3 / 5 / 6 at Lv. 1 / 3 / 6 / 9. A full Lv. 1 set turns a green snail's 8-10 into 5-7. The Plains 2 and 3 monsters get their numbers in PR 5 with these in mind. **5 Dec 2026** (Daniel: "where's the armour for higher lvls?"): three more tiers carry the curve on to the level cap (30), spaced to match the class weapons, sold on Wilfred's Armour tab. Mithril (Lv. 15): helmet 7 defence for 50 coins, plate 9 for 65. Gilded (Lv. 20): helmet 9 for 70, plate 11 for 90. Runed (Lv. 30): helmet 11 for 100, plate 13 for 130. Each has its own tier colour on the fighter (pale blue mithril, gold gilded, violet runed). No class armour yet. Older apps don't know these ids, so they draw no armour for them (`gearSeen`), while the room still applies the defence. **8 Dec 2026** (Daniel: "update armour to not just increase 1 or 2, but a bit more as mobs deal more damage"): Defence follows the monsters' damage, so a full set cuts a steady share of an on-level monster's average touch: 33% at Lv. 1 and 39% to 42% from Lv. 3 to 30 (the Lv. 30 set against the Lv. 26 bull), where it was 31% to 38% and fell behind as monsters grew. Set totals 3 / 5 / 8 / 11 / 16 / 20 / 24 (was 2 / 4 / 7 / 10 / 13 / 16 / 19). Was helmet 1 / 2 / 3 / 4 / 5 / 6 / 7 and body 1 / 2 / 4 / 6 / 8 / 10 / 12. No set brings a move (throw, lunge, dive, charge, stomp) down to 1 at its own level: the closest is the Runed set against the monkey's throw, 30 down to 6.
+
+➡️ Yes, tuned on staging.
+
+_Status:_ ✅ **Yes** (round 6).
+
+---
+
+❓ **Q48** - **Prices** (furniture scale, Q39): sword free / 50 / 90 / 150, helmet 15 / 30 / 55 / 90, body armour 25 / 45 / 80 / 130 at Lv. 1 / 3 / 6 / 9.
+
+➡️ Yes.
+
+_Status:_ ✅ **Changed** (round 6): "lvl 3 sword is 20, and lvl 6 is 40, lvl 9 is 60, lvl 3 helmet and body armour can be cheaper as well". Swords are 20 / 40 / 60, so prices sit at the fields' scale rather than furniture's (Q39 moves with it). The armour table is redone in Q56.
+
+---
+
+❓ **Q49** - **Level requirements**: buy any piece any time, equip only at its level ("Lv. 6 to equip", Equip greyed out until then).
+
+➡️ Yes.
+
+_Status:_ ✅ **Yes** (round 6).
+
+---
+
+❓ **Q50** - **How gear looks**: drawn only in the Plains and Forest (Q28). The blade's colour shows the tier (bronze, grey iron, bright steel with a gold guard). The helmet replaces your hat in a map. Body armour is a tinted vest over your shirt. Everyone in the map room sees your gear: the room sends each fighter's item ids when they join, not every tick.
+
+➡️ Yes.
+
+_Status:_ ✅ **Yes** (round 6).
+
+---
+
+❓ **Q51** - **Wilfred's shop**: tapping Wilfred opens the same shop panel as Josh's, with tabs **Swords**, **Armour** and **Sell**. An item card shows its picture, name, "Lv. 6", its stat ("Damage 13-17" or "Defence 3") with ▲ or ▼ against what you wear, its price and Buy. Once owned the button becomes **Equip**, or **Equipped**. Sell lists spoil stacks (one at a time, or Sell all) and then gear you own but don't wear, each "Sell for N". He trades only while you're in the Garden.
+
+➡️ Yes.
+
+_Status:_ ✅ **Yes** (round 6).
+
+---
+
+❓ **Q52** - **Your gear inside the Plains**: the HUD's bag counter opens a read-only card of the Fields tab: spoils, what you wear and your stats.
+
+➡️ Yes.
+
+_Status:_ ✅ **Yes** (round 6).
+
+---
+
+❓ **Q53** - **Older apps**: apps from before PR 3 show no Wilfred, no Fields tab and no gear. The room still applies your equipped gear's stats (it reads them from Convex), while an old app draws everyone with the Starter sword and no armour.
+
+➡️ Yes, acceptable.
+
+_Status:_ ✅ **Yes** (round 6).
+
+---
+
+❓ **Q54** - **Confirming Q44**: gear is never lost or worn out; dying costs only EXP.
+
+➡️ Yes.
+
+_Status:_ ✅ **Confirmed** (round 6): "gear is never lost, dying only costs exp".
+
+### Round 7
+
+❓ **Q55** - **Sword drops** (Q46: "snails can rarely drop a sword"): a green snail drops a **Bronze sword** (the tier above its map; PR 5 sets drops for The Plains 2 and 3) on 1 kill in 3,000, about once every 5 hours of fighting. Resold for 10, that adds about 2 coins an hour to Q20's 10. It goes to whoever did the most damage, flies to them like a spoil with a gold "+1 Bronze sword", and everyone in the map room sees it. A second one is just a spare that sells for 10. Convex refuses a save claiming more swords than its kills could give, as it caps spoils.
+
+➡️ Yes.
+
+_Status:_ ✅ **Yes** (round 7).
+
+---
+
+❓ **Q56** - **Armour prices** (after Q48):
+
+| | Lv. 1 | Lv. 3 | Lv. 6 | Lv. 9 |
+| --- | --- | --- | --- | --- |
+| Sword | free | 20 | 40 | 60 |
+| Helmet | 10 | 15 | 25 | 35 |
+| Body armour | 15 | 20 | 30 | 45 |
+
+A Lv. 1 set is 25 (about 2.5 hours of snails), Lv. 3 is 55, the full Lv. 9 set 140. Everyone's starting 150 coins buys Lv. 3 gear on day one; it equips at level 3 (Q49).
+
+➡️ Yes.
+
+_Status:_ ✅ **Yes** (round 7).
+
+### PR 3 in one place (settled 3 Dec 2026)
+
+Build from this; the statuses above say why.
+
+- **Wilfred Teh** stands behind the Notice board (-3.0, -6.0), facing the Garden, labelled "Wilfred Teh" with a sword icon. Tapping him opens the shop panel Josh uses, with tabs **Swords**, **Armour** and **Sell**. He trades only while you're in the Garden.
+- **Catalogue** (stats tuned on staging):
+
+| Lv. | Sword (damage, price) | Helmet (Defence, price) | Body armour (Defence, price) |
+| --- | --- | --- | --- |
+| 1 | Starter sword, 6-9, free | Leather cap, 1, 10 | Padded tunic, 2, 15 |
+| 3 | Bronze sword, 9-12, 20 | Bronze helmet, 2, 15 | Bronze mail, 3, 20 |
+| 6 | Iron sword, 13-17, 40 | Iron helmet, 3, 25 | Iron mail, 5, 30 |
+| 9 | Steel sword, 18-23, 60 | Steel helmet, 5, 35 | Steel plate, 6, 45 |
+
+- **Stats**: sword damage plus 1 a level, as now. Every sword swings in 0.8 s with reach 1.5. Defence comes off each hit taken, never below 1.
+- **Buying and equipping**: buy anything any time; Equip only at the piece's level ("Lv. 6 to equip"). The Starter sword is always owned, can't be sold, and the sword slot is never empty; helmet and body armour may be empty. Gear is changed from the Bag anywhere except inside a map, and is never lost.
+- **Selling**: spoils at 1 coin each, one stack or Sell all. Gear you don't wear sells for half its price. No buyback.
+- **Sword drops**: a green snail drops a Bronze sword on 1 kill in 3,000, to the top damage dealer, with the spoil's flight and a gold "+1 Bronze sword".
+- **The Bag** gets a **Fields** tab: spoils, owned gear, what's Equipped. Owned gear is stored on the Plains profile beside spoils.
+- **In the Plains**: the HUD's bag counter opens the Fields tab read-only, with your stats. Gear is drawn only in maps: the blade's colour shows its tier, the helmet replaces your hat, body armour is a tinted vest. Everyone in the room sees your gear.
+- **The room** gets your equipped item ids from Convex at admission (`joinFor`) and works out the stats from a table in `shared/`. The phone never sends stats or items.
+- **Older apps** show no Wilfred, Fields tab or gear and draw everyone with the Starter sword; the room still applies their real gear.
+- **Signpost**: How to play gains "Sell spoils and buy gear from Wilfred Teh, behind the Notice board." No new quest.
+
+## PR 4: Potions and the fountain
+
+### Round 8 (asked 4 Dec 2026)
+
+❓ **Q57** - **Red potion**: Wilfred gets a 4th tab, Potions. Drink by tapping the red slot, 0.5 s between drinks, and you keep walking. The room reads your potion count at `joinFor` and reports potions drunk inside the normal batched milestone saves; drinking never calls Convex.
+
+_Status:_ ✅ **Daniel's answer (4 Dec 2026)**: a red potion heals 30 HP. Wilfred sells them only in packs of 5, 1 SOW coin a pack, and you carry at most 100. Pack size and the limit are constants (`POTION_PACK`, `POTION_CARRY_MAX`).
+
+---
+
+❓ **Q58** - **No more slow healing**: remove Q25's auto-regen.
+
+_Status:_ ✅ **Daniel's answer (4 Dec 2026)**: no healing in a map except potions, and none for leaving or entering a map either. The HP you leave a map with is saved on your Plains profile and you come back into the next map with it. Still full HP on a level up and on respawning after death. The HP goes in the normal batched milestone save, never per hit. Replaces Q25.
+
+---
+
+❓ **Q59** - **Blue potion**.
+
+_Status:_ ✅ **Daniel's answer (4 Dec 2026)**: MP is postponed indefinitely. Wilfred doesn't sell blue potions. Q72 below replaces "draw it locked".
+
+---
+
+❓ **Q67** - **Healing outside a map**.
+
+_Status:_ ✅ **Daniel's answer (4 Dec 2026)**: the Garden's centre table becomes a fountain. Standing within about 2.5 units of it heals your Plains HP by 4 every 10 s, up to your most. It is the only healing outside a map. Older apps still see the old prop, so the change is additive. The heal is credited without a Convex write every 10 s: Convex stores when you started resting and settles the HP when you walk off, leave the world or go into a map.
+
+_Built as:_ the birdbath at (0, -2.4), the centre of the courtyard, is drawn as a fountain on updated apps. Its obstacle and id are unchanged, so older apps keep the birdbath and the chair table at (2.4, 4.85) keeps its seats. Building on the birdbath is the orchestrator's reading of "the Garden's centre table"; the picnic table stays a seat. Daniel to confirm on staging.
+
+---
+
+❓ **Q72** - **The blue slot**.
+
+_Status:_ ✅ **Daniel's answer (4 Dec 2026)**: hide it completely. Only the red slot shows until MP exists.
+
+---
+
+❓ **Spoil prices**.
+
+_Status:_ ✅ **Daniel's answer (4 Dec 2026)**: every shell spoil sells for 2 coins, the green snail shell included, from one shared table (`SPOILS` in `shared/plains.ts`, which also names each spoil). Gear still sells back at half its price.
+
+### PR 4 as built
+
+- **Rules** live in `shared/plainsPotions.ts` (catalogue, pack size, carry limit, drink gap) and `shared/plains.ts` (`askDrink`, the `drink` step in each tick, the `drink` field event). A drink at full HP, while dead, with none left, or inside the gap does nothing, so no potion is wasted. Only HP potions can be drunk until MP exists.
+- **The room** takes `{ t: "drink", potion }`, starts each fighter with the potions and HP `joinFor` gives, tells the phone the potions in `welcome`, and adds potions drunk to `Pending.potions`. Potions alone make a batch worth saving, but only at the minute checkpoint or on leaving; they never force an early save. Every claim carries the fighter's HP while alive (`Claim.hp`), and leaving sends one more claim only when the HP moved since the last one.
+- **Convex** (all additive): `plainsProfiles.potions`, `plainsProfiles.hp` (missing means full) and `plainsProfiles.restSince`, plus the `coinLedger` kind `potion-buy`. `buyPotions(potion, packs)` needs you in the Garden like Wilfred's other trades. A milestone's `potions` are taken off what you hold, never below none; its `hp` is kept (whole, at least 1, forgotten when full), and a death forgets it so you respawn full.
+- **The fountain** (`shared/plainsFountain.ts`, `convex/plainsRest.ts`): `world.move` and `world.sit` start a rest when the walk ends within 2.5 of the fountain (1.6 since 4 Dec) and your HP is below your most (`restSince` is when you arrive). Walking off, `travel` out of the Garden and leaving the world settle the HP and clear `restSince`. Walking about inside the circle writes nothing. `joinFor` settles lazily too. Updated apps draw the HP over the fountain while you rest, and the Bag shows `HP 28 / 50` when you aren't full.
+- **The phone** shows the count left on the red slot, takes a potion off it and fills the HP bar as soon as you tap, and lets the room's `drink` event settle both (or puts them back after 1 s with no answer). Everyone in the map sees a green heal number over the drinker. Older apps ignore the new event kind, the `welcome` field and the new profile fields.
+
+## Daniel's answers, rounds 8 to 10 (4 Dec 2026)
+
+Rounds 8 to 10 were asked on 4 Dec 2026. Round 8 was first built on its recommendations while Daniel slept (Q57 to Q66 above and in the brief); his answers below replace those recommendations, and a later round wins over an earlier one.
+
+### Round 8 (Q57 to Q66)
+
+- **Q57 Red potion:** ✅ **Changed**: heals **30 HP**, and **1 coin buys 5**. Changed again on 6 Dec 2026: 1 coin buys 10 ("Potions: cheaper reds, greater and mega as built").
+- **Q58 No slow healing:** ✅ **Yes, but** no healing on leaving or entering a map. Your HP is saved as you leave. HP is still full on a level up and on respawning in the Garden.
+- **Q59 Blue potion:** ✅ **Yes**, then **hidden** (Q72).
+- **Q60 The Plains 2 and 3:** ✅ **Yes**, and **shell spoils sell for 2 coins**. Plains 2: Blue snail Lv. 3, 45 HP, touch 11-13, 4 EXP; Red snail Lv. 5, 70 HP, touch 15-18, 7 EXP. Plains 3: Red snail and Stump Lv. 7, 110 HP, touch 20-24, 12 EXP, slow. Sword drops 1 in 3,000: Iron from Plains 2, Steel from Plains 3. Edge portals show recommended levels; no minimum level (Q18). The World map gains the new maps.
+- **Q61 Art:** ✅ **Yes**: Garden classic through agy, recolours as the fallback.
+- **Q62 and Q63 Classes:** ⏸ **Postponed**, with MP. Swords only. When classes come, the choice is permanent and at Lv. 10 (Q74).
+- **Q64 Level cap:** first "don't raise it, make Forest 1 really hard", then **raised to Lv. 15** (Q74).
+- **Q65 Forest monsters:** ✅ **Yes**, but slimes **don't split**, they just bounce.
+- **Q66 Skills:** ✅ **Changed**: Beginners get two skills, a Heavy attack (a bigger, slower swing for about 150% damage) and a Dash. Pierce joined them in round 9 (Q70).
+- **PR order:** 4 Potions, 5 The Plains 2 and 3, 6 Forest 1, 7 Skills, 8 Convex batch allocator.
+
+### Round 9
+
+- **Quests:** every map gets a one-time quest, like Snail trouble, with a **signpost near the portal into that map** and a **"!" above it until you accept**. The Garden signpost gets the "!" too. Quests replace the Forest rewards idea.
+- **Q67:** the Garden's centre table becomes a **fountain**; standing near it heals 4 HP per 10 s (PR 4).
+- **Q68:** potions in **packs of 5 only**, carry up to 100. Changed on 6 Dec 2026: each potion has its own pack, 10 red, 4 greater or 2 mega, always 1 coin ("Potions: cheaper reds, greater and mega as built").
+- **Q69:** gear still sells back at half.
+- **Q70 Heavy attack:** 3 skill levels, 120/130/140% damage, cooldown 8/7/6 s, knockback 150% of a swing, a bigger slower swing that hits several monsters. **Dash:** 3 units with a fading cool-blue trail, cooldown 10/8/6 s. **Pierce:** a charged single-target lunge with knockback, 140/160/180% damage, cooldown 12/11/10 s.
+- **Q71 Skill points:** 1 a level (a Lv. 1 player has 1). Spent in a Skills screen with a confirmation each time. Every beginner skill is maxed at Lv. 9; Lv. 10 to 15's 6 points wait for jobs.
+- **Q72:** hide the blue potion slot.
+- **Q73:** standing on a portal to a map above your level shows a red line: "Your level is too low for this area".
+- **Q74:** level cap **Lv. 15**; jobs from Lv. 10 later, using the unassigned points. **Raised to Lv. 30 on 5 Dec 2026** (Daniel: "lvl cap is now 30"): `MAX_LEVEL` is 30 and the EXP curve carries on unchanged (80 × 1.44^(level − 1)): Lv. 15 to 16 takes 13,188 EXP, 19 to 20 takes 56,704, and 29 to 30 takes 2,173,901, about 7.08 million from 15 to 30. Class points keep growing one a level (23 at Lv. 30), so rank 10 skills come into reach. The Lv. 20 and 30 class weapons equip at their level. Older apps clamp a level above 15 to 15 in their own Bag and show a full EXP bar; the room and Convex use the real level. **The curve was replaced** from Lv. 10 by #787 and below Lv. 10 by the levelling review: see "The levelling review as built".
+- **PR order:** 4 Potions and the fountain; 5 The Plains 2 and 3, their quests and the "!" signposts; 6 Forest 1, the Lv. 15 cap, the low-level warning and its quest; 7 Skills and skill points; 8 Convex batch allocator.
+
+### Round 10 (final)
+
+- **Q75 Follow-up quests:** ✅ every map, The Plains 1 included, gets a follow-up that opens once you finish its first quest: **twice the kills for 3x the coins**. Snail trouble's follow-up is 24 green snails for 9 coins.
+- **Quest EXP:** **10%** of the EXP bar at the map's lowest recommended level for the first quest, **20%** for the follow-up.
+- **Q76:** once you accept, the "!" turns **grey** until the quest is done; the next quest's "!" is then **gold** again.
+- **Q77 Pierce:** hold 0.6 s, release to lunge 4 units the way the stick points (or you face), stopping at the first snail hit. Releasing early cancels with no cooldown. You can be hit during it.
+- **Q78:** the Skills screen is its own window, opened from a Skills button on the HUD, in maps and the Garden. Learned skills fill the slots in the order learned.
+- **Q79 EXP curve:** a smooth exponential from Lv. 1, about `round(100 * 1.44^(L-1))`, keeping the total to Lv. 10 near today's 5,850. HP +10 a level. Forest 1's portal shows "Lv. 10-15". PR 6, with the cap raise.
+- **Level ups:** a **burst of light around the player** and **"Level up!" with the new level**, which **everyone in the room sees**. PR 5.
+- **PR split:** 4 Potions and the fountain; 5 The Plains 2 and 3, quests and follow-ups for every map so far, "!" signposts, quest EXP and the level-up animation; 6 Forest 1, the Lv. 15 cap, the new EXP curve, the low-level warning and Forest quests; 7 the Skills window, skill points, Heavy attack, Dash and Pierce; 8 the Convex batch allocator.
+
+## PR 5: The Plains 2 and 3 as built
+
+- **Maps** (`PLAINS` in `shared/plains.ts`): every map is the same size, with its own field art. The Plains 1's far corner (top right) has a portal to The Plains 2, whose near corner leads back and whose far corner leads to The Plains 3. Map portals show the map's name and recommended level ("Lv. 3-6"). You come out beside the portal you came through (`arrivalSpot`; the phone says where it came from in `hello`, and an old room ignores it and uses the map's start).
+- **Monsters** (Q60): The Plains 2 spawns two blue snails for each red one; The Plains 3 two stumps for each red snail. Stumps wander at 0.3 and chase at 0.42 of walking speed (snails 0.42 and 0.58).
+- **Spoils**: Blue snail shell, Red snail shell and Tree branch (the stump's) sell for **2 coins**, like the Green snail shell (PR 4's answer). Drop chances aim at about 10 coins an hour at each map's level: blue 1.25%, red 1.6%, stump 2%.
+- **Sword drops** belong to the map, not the monster: 1 in 3,000 kills gives a Bronze sword in The Plains 1, Iron in 2 and Steel in 3, so a red snail drops Iron in The Plains 2 and Steel in 3. Convex keeps only the map's own sword.
+- **Quests**: one first quest and one follow-up per map (`QUESTS`):
+
+| Map | First quest | Follow-up |
+| --- | --- | --- |
+| The Plains 1 | Snail trouble: 12 green snails, 3 coins, 8 EXP | More snail trouble: 24 green snails, 9 coins, 16 EXP |
+| The Plains 2 | Feeling blue: 12 blue snails, 4 coins, 17 EXP | Still feeling blue: 24 blue snails, 12 coins, 33 EXP |
+| The Plains 3 | Stumped: 10 stumps, 5 coins, 50 EXP | Still stumped: 20 stumps, 15 coins, 99 EXP |
+
+  EXP is worked out from `expToNext`; the numbers above are with the 4 Dec curve below (`questExp`; with PR 6's they were 10/20, 21/41 and 62/124, and with PR 5's 5/10, 24/48 and 75/150). Quests count kills of their own monster only, saved in the quest's own map (`questsAfterKills` skips other maps' quests, and the phone adds unsaved kills only to this map's quests): the room sends `killsBy` (kills by monster) in each milestone, Convex caps it at the kills it accepted and at monsters that live in that map, and a claim without it (an older room) counts only in a map with one kind of monster. A follow-up can only be accepted once its first quest is done (`acceptQuest` refuses with "Finish Snail trouble first.").
+- **Quest EXP** is added in Convex when the batch that finishes the quest is saved. The room already sets your level and EXP from each save; when that save raises your level, the room fills your HP and sends a `level` event, so a quest's level up bursts like any other.
+- **Signposts** (replaced on 4 Dec, below): The Garden's signpost holds The Plains 1's quests. Inside a map, a signpost stands left of the portal into the next map, for that map's quests: in The Plains 1 for The Plains 2, in The Plains 2 for The Plains 3. Tapping one opens the quest card for its map. Over each: a **gold "!"** while a quest there can be accepted, **grey** while one is accepted and not done, and nothing once both are done (`questMark`). The HUD's Quests button lists every map's open quests by map; a follow-up appears once it opens.
+- **Level up**: a burst of light (a glow, a ring and rays, with a beam up through the player) and "Level up! Lv. N" over the player who levelled, drawn for everyone in the map room from the room's `level` event.
+- **World map**: the Garden, then The Plains 1, 2 and 3 in a zigzag with their recommended levels. **Minimap**: each map's own art and portals.
+- **Schema** (additive): none. `plainsProfiles.quests` is a record, so new quest ids need no change. The milestone gains an optional `killsBy` (validator and HTTP body).
+- **Art**: Gemini 4 Neon through agy made the blue and red snails, the stump, their dying poses and spoils, and the two fields, in Garden classic (`art/`, copied to `assets/images/plains/`).
+
+## PR 6: The Forest 1 and the Lv. 15 cap as built
+
+Built from Daniel's answers, rounds 8 to 10 (4 Dec 2026, above), which replace the round 8 recommendations for this PR:
+
+- **Q64 and Q74, level cap:** ✅ **Daniel's answer (4 Dec 2026)**: first "don't raise the cap, make Forest 1 really hard", then **raise it to Lv. 15** (round 9). Jobs come later, from Lv. 10. `MAX_LEVEL` is 15.
+- **Q79, EXP curve:** ✅ **Daniel's answer (4 Dec 2026)**: a smooth exponential from Lv. 1, `expToNext(L) = round(100 * 1.44^(L-1))`, kept as given: 100, 144, 207, 299, 430, 619, 892, 1,284, 1,849 (5,824 to reach Lv. 10, against the old curve's 5,850), then 2,662, 3,834, 5,521, 7,950 and 11,448 to Lv. 15 (37,239 in all). Pinned in `shared/plains.test.ts`. HP is still 50 plus 10 a level. **Lowered by 20% the same day**: see "Daniel's feedback after PR 8". **Superseded below Lv. 10 by the levelling review (6 Dec 2026)**: see "The levelling review as built".
+- **Q65, Forest monsters:** ✅ **Daniel's answer (4 Dec 2026)**: slimes **don't split**, they just bounce. Mushroom Lv. 13, 220 HP, touch 28-33, hops at you. Slime Lv. 15, 300 HP, touch 34-40, bounces.
+- **Q73, low-level warning:** ✅ **Daniel's answer (4 Dec 2026)**: standing on a portal to a map whose lowest recommended level is above yours shows a red line above it: "Your level is too low for this area" (`tooLowFor`). Nothing is locked (Q18). **Replaced on 5 Dec 2026** (Daniel: "only being able to tp to places your level or under"): a map is now shut to anyone below its lowest recommended level (`levelToEnter`). Convex's `world.travel` refuses the trip ("Reach Lv. 10 to go to The Forest 1."), the room never counts down on that map's portal and refuses a World map teleport to it (`why: "level"`), and the World map marks it with a lock and its level. Someone already in such a map stays in it. The line on the portal reads "Reach Lv. 3 to go through"; older apps keep their old line, and the room and Convex refuse them the same way.
+- **Forest 1's portal** shows "Lv. 10-15" (Q79). No new sword drop: postponed.
+- **Quests** (round 9 and Q75): Into the woods, 10 mushrooms and 5 slimes for 20 coins; Deeper into the woods, 20 and 10 for 60. Quest EXP is 10% and 20% of the Lv. 10 bar: 213 and 426 (266 and 532 before the 4 Dec curve).
+
+What was built:
+
+- **The map** (`forest1`, "The Forest 1", the first map of The Forest): reached through The Plains 3's far corner portal, which shows "Lv. 10-15"; its near corner leads back. Two mushrooms spawn for each slime. On the World map, The Forest is its own field (a darker spot on its own ground) after The Plains 3. `PLAINS_MAPS` and the World's `PLACES` gain `forest1`, so `parseRoomPath` (and so the worker, which checks every room path with it) accepts `/rooms/forest1/<copy>` with no change to `plains-server`. Older apps see it as the Garden, as they do the other maps.
+- **Retuned on 5 Dec 2026** (Daniel: "the gap between lv 7 stump and lv 11 mushroom is too much"): each monster is now two levels above the last, as the snails and the stump were. Mushroom Lv. 13 → **9**, 220 → **160** HP, touch 28-33 → **24-28**, 18 → **15** EXP. Slime Lv. 15 → **11**, 300 → **230** HP, touch 34-40 → **29-34**, 30 → **22** EXP. The Forest 1 still opens at Lv. 10 and its quests are unchanged. At Lv. 10 a mushroom takes full hits and a slime 90%, hitting 15% harder; at the damage an hour assumed below, a level from 10 to 15 takes 20 minutes to an hour. Older apps draw the old level and full HP over the room's real numbers until they update. The two lines below are the 4 Dec numbers.
+- **How hard it is:** the level rules do most of it. A Lv. 10 player deals 70% to a mushroom and 50% to a slime, and takes 45% and 75% more: a slime's touch is 60 to 70 before armour, against 140 HP.
+- **EXP per kill**, tuned for about an hour a level from 10 to 15: mushroom **18**, slime **30** (22 a kill on average). The estimate assumes about 200 kills an hour at Lv. 10 with a Steel sword, rising by about 40 an hour a level as the level penalty falls and the sword's damage grows: about 35 minutes for Lv. 10, an hour for Lv. 12, 1.5 hours for Lv. 14, about 5 hours from 10 to 15. Tune on staging. Convex caps a forest claim at 30 EXP a kill and 20 kills a minute.
+- **Spoils**: Mushroom cap (2% a kill) and Slime gel (2.5%), 2 coins each, about 10 coins an hour as on the other maps.
+- **Gaits** (`gaitPace`, `gaitLift`): a mushroom moves only while in the air, in 0.9 s hops (0.55 of each in the air at 1/0.55 of its speed, so it covers the same ground on average); a slime glides and bounces in place with a squash. The room runs the hop, so everyone sees the same; the bounce is drawn on each phone from the same clock.
+- **Quests with two kinds of monster**: a quest's goal is now kills by kind (`goal`), and `plainsProfiles.quests[id]` keeps an optional `killsBy` for a two-kind quest (additive schema). A one-kind quest's saved state is unchanged. The quest card and the HUD tracker show "7 / 10 mushrooms, 2 / 5 slimes".
+- **Signpost**: The Plains 3 gets one beside its far portal, for the forest quests, with the gold or grey "!".
+- **Saved EXP past the new bar** (players who levelled on the old curve: Lv. 3 to 7 can hold more than the new bar): it **carries over**. `settledProgress` levels them up on read (`mine`, `joinFor`, the Bag, equipping) and the next save writes it; a carried-over level joins with full HP, like any level up. Lv. 10 players, who sat at 0 EXP, now carry on to Lv. 15.
+- **Art**: Gemini 4 Neon through agy made the forest field, the mushroom, the slime, their dying poses and the two spoils, in Garden classic (`art/`, copied to `assets/images/plains/`).
+
+## PR 7: Skills as built
+
+Built from Daniel's answers in rounds 9 and 10 (4 Dec 2026, above), which replace round 8's Q66 recommendation:
+
+- **Q66, Beginner skills:** ✅ **Daniel's answer (4 Dec 2026)**: Beginners get skills of their own: a Heavy attack and a Dash, then Pierce (round 9). MP is postponed with classes, so skills cost nothing but their cooldown.
+- **Q70, the three skills:** ✅ **Daniel's answer (4 Dec 2026, round 9)**: three skill levels each. Heavy attack: 120/130/140% damage, cooldown 8/7/6 s, knockback 150% of a swing, a bigger, slower swing that hits several monsters. Dash: 3 units with a fading cool-blue trail, cooldown 10/8/6 s. Pierce: a charged single-target lunge with knockback, 140/160/180% damage, cooldown 12/11/10 s.
+- **Q71, skill points:** ✅ **Daniel's answer (4 Dec 2026, round 9)**: 1 a level, so a Lv. 1 player has 1. Learning a skill makes it skill Lv. 1; raising it adds one. A confirmation dialog each time. Every beginner skill is maxed at Lv. 9 (3 skills x 3); the 6 points from Lv. 10 to 15 stay unassigned for jobs.
+- **Q77, Pierce:** ✅ **Daniel's answer (4 Dec 2026, round 10)**: hold 0.6 s, release to lunge 4 units the way the stick points (or you face), stopping at the first snail hit. Releasing early cancels with no cooldown spent. You can be hit during it.
+- **Q78, the Skills window:** ✅ **Daniel's answer (4 Dec 2026, round 10)**: its own window, not a Bag tab, opened from a Skills button on the HUD, in maps and in the Garden. Learned skills fill the slots in the order learned.
+- **Dash and safety:** a dash doesn't make you invulnerable (asked with PR 7's brief, 4 Dec 2026).
+
+What was built:
+
+- **Skill points** (`shared/plainsSkills.ts`): `skillPoints(level) = level`, spent as a list of `{ id, level }` in the order learned (`plainsProfiles.skills`, additive and optional). `plains.learnSkill` checks a point is free and the skill is below Lv. 3, then writes the list once: a milestone, never per hit. `plains.mine` and `joinFor` return it.
+- **The Skills window** (`SkillsCard.tsx`): the unassigned count (and "N points saved for jobs" once all three are maxed), each skill's level, what it does, its numbers now and at the next level, and Learn or Raise. Every spend opens a confirmation dialog first. A Skills button sits on the Plains HUD (with Settings, Quests and Leave) and on the Garden's top bar while the fields are open, with a badge counting points to spend.
+- **Slots**: the first four skills learned fill the rings by the sword button in that order (`slotsOf`); on the web the rings are Q, E, R and F. Each ring shows its skill and a cooldown sweep; since 6 Dec 2026 it fades while cooling and lights up when ready, with no seconds left ("Skill rings fade and light up as built").
+- **Heavy attack**: a 1.2 s swing that lands at 0.525 s (the same share of the swing as a basic one), reaching 2.3 units in a wide arc (anything not more than about 105 degrees off where you face), hitting every monster in it. Knockback 0.75, 150% of a swing's 0.5. You stand still while it swings. The swoosh is longer, thicker and amber.
+- **Dash**: 3 units in 0.2 s, as a push, the way the stick points or you face, with a cool-blue trail of fading afterimages.
+- **Pierce**: hold the ring (or key); a ring at your feet fills over 0.6 s and pulses when charged, and you stand still meanwhile. Let go to lunge up to 4 units in 0.26 s, stopping 0.55 short of the first monster within 0.6 of the line, which is hit and knocked back 1.2 when you arrive. Let go early and nothing is spent.
+- **Netcode**: the phone sends `{ t: "skill", skill, phase, aim, rewind }` (`cast` for Heavy attack and Dash, `charge`, `release` and `cancel` for Pierce). The room is authoritative: it reads your skills at join (and again on `{ t: "skills" }` after you learn one in a map, at most every 2 s), and refuses a skill you haven't learned, one still cooling down (with 250 ms of slack for clocks), a release before 0.45 s of charge, or a phase that doesn't fit, with a `fizzle` event. A cast asked while a swing hasn't landed, or another skill is still going, waits up to 0.4 s, then fizzles. Targets are picked from where that phone saw the monsters (`rewind`, as for swings), and damage is the shared hash roll (`skillRoll`), so the phone's guess matches. The phone predicts the whole cast: the motion (as a push on its own fighter), the trail, the hits, the damage numbers, the knockback and a killing blow, and takes them back on a `fizzle` or when no confirmation comes. Others see your cast from the room's `cast` event and your fighter's `cast` and `charging` fields. Old rooms and apps ignore all of it.
+- **Aiming**: a held stick or arrow keys aim every skill. With nothing held, Heavy attack and Pierce aim at your locked monster if it's within lock range (`skillAim`), and Dash goes the way you face.
+- **Combat still never calls Convex**: casting, cooldowns and hits live in the room. Only learning a skill writes to Convex.
+
+## PR 8: the Convex batch allocator as built
+
+The problem, raised by Greptile and CodeRabbit on #750 ("Different rooms lose saved progress"): each room numbered its milestone batches from the `batch` it read at `joinFor`, and Convex kept one high-water `batch` per profile. One account in two rooms at once (two copies of a map, two maps, two devices, a reconnect racing a stale room) made both rooms send batch N+1, and Convex counted the second as a resend: its EXP, kills, spoils and quest progress were dropped while the room reported it saved.
+
+What was built (decision and trade-offs in [ADR 0025](../adr/0025-plains-newest-visit-wins.md)):
+
+- **Convex numbers each admission.** The room's join now calls `/plains/admit` (`plains.admitFor`, a mutation), which runs the same checks as `joinFor` and adds a **visit** to the profile: `plainsProfiles.visits`, the newest 8 as `{ visit, batch, map, at }` (additive schema). One write per admission, none in combat.
+- **Saves are keyed by visit.** A room counts batches from 1 within its visit and sends `visit` with each milestone. Convex keeps a high-water batch per visit, so a resend still counts once and two rooms can never collide. A visit Convex no longer keeps (8 newer admissions) is refused, which the room reads as rejected; nothing else changes.
+- **The newest admission wins, once it has saved.** A visit is overtaken when a newer visit has saved at least one batch, so an admission that never plays (a phone that hung up mid-join, a room that turned out full) can't push anyone out. A save from an overtaken visit is still applied, once, so the kills it carries aren't lost, but its HP isn't kept (the newer room owns your HP), and the reply says `replaced`. The older room then saves anything pending and closes the phone's socket with `replaced`, which every released app already shows as "You're in The Plains 1 on another device or tab." An older room that never saves again keeps the person standing there until they leave; that costs nothing, because its saves can't collide.
+- **Rejoin in the same room**: a parked claim from the last visit is resent under its own visit, before anything from the new one; the HP and potions it carries are applied on rejoin only if Convex hasn't saved it yet (`savedUpTo`, from the `visits` that `admitFor` returns), and HP restored that way is saved again under the new visit when you leave.
+- **Inside one room**: a full room turns you away before asking Convex to admit you, and when two admissions of one person land out of order, the older visit is the one turned away (`replaced`).
+- **Rollout**: `/plains/join` and `joinFor` are unchanged, and a milestone without `visit` is still checked against the profile's `batch`, so a room deployed before this keeps working (with the old collision) until the worker is redeployed, which restarts every room. A new worker on an older Convex gets 404 from `/plains/admit`, falls back to `/plains/join`, and sends no visit. Phones need nothing new.
+- **Tests**: `convex/plainsCopies.test.ts` runs two real `PlainsRoom`s against `convex-test` as one account: both copies' first batch counts (the same rooms on `joinFor` lose one kill), and the older copy is told it was replaced after its save lands.
+
+## Daniel's feedback after PR 8 (4 Dec 2026, on #764)
+
+From playing the staging build, as built in #764:
+
+- **EXP curve, 20% easier**: "a bit easier (maybe overall 20% easier) to level up but still exponential". `expToNext(L) = round(80 * 1.44^(L-1))` (**superseded** below Lv. 10 by the levelling review, 6 Dec 2026: see "The levelling review as built"):
+
+  | Level | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 |
+  | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+  | EXP to the next | 80 | 115 | 166 | 239 | 344 | 495 | 713 | 1,027 | 1,479 | 2,130 | 3,067 | 4,416 | 6,360 | 9,158 |
+
+  4,658 EXP to reach Lv. 10 (was 5,824) and 29,789 to Lv. 15 (was 37,239). Everyone keeps the EXP they have: `settledProgress` carries saved EXP past the new, lower bar into the next levels, so nobody's level goes down. Forest 1 levels take about three quarters of an hour each at the design's kill rate.
+- **No damage guesses on the phone**: "only show the number and health reduction when the server calculates the dmg, but show the knockback on the client first". A hit's knockback and flash play at once; its number, the HP bar's drop and a death show only when the room's event for it arrives. The phone never shows a snail dead that the room didn't kill. *Changed 5 Dec ("The phone and the room in step", below): the knockback and flash now wait for the room's word too, which normally comes by the impact frame. Put back to the phone first on 6 Dec (#788), then **back to the room's word on 7 Dec** (Daniel: "revert 2.16.5 again, show on server first").*
+- **Swings aim from where the phone showed you**: the room rewound the snails by your lag but aimed from its own copy of you, which trails the phone under lag, so it missed snails the phone saw in reach. An attack now carries the phone's place and heading; the room aims from there when it is within `AIM_SLACK` (1.5) of its own copy, and from its copy otherwise. The dev room logs every swing it doesn't land, and why (`LOG_REFUSED_HITS`, `npx wrangler tail`).
+- **Quests**: each map's signpost stands near where you arrive and holds that map's own quests (not the next map's). The Garden's signpost is How to play only, and `acceptQuest` refuses a quest unless you are in its map.
+- **The Garden**: Wilfred stands higher, top-left (-3.0, -8.6), and the notices board sits below the fountain's paving in the middle (0, 1.3), clear of the portal labels and name tags.
+- **Fountain**: resting heals with a green aura round your feet (no screen flash) and a rising "+N" over you, only inside the basin's area (`FOUNTAIN_REACH` 1.6, the room decides). A faint ring on the ground marks it and brightens while you rest. The heal per 10 s is 12% of your most HP, at least 8 (`healPerTick`): Lv. 1 8 (was a flat 4), Lv. 5 11, Lv. 10 17, Lv. 15 23.
+- **Potions and skills while walking**: the potion slot, like the attack button and skill rings, works while a finger is on the joystick.
+
+Second round (4 Dec, items 9 to 20):
+
+- **Pierce aim**: while you charge Pierce, a flat, see-through arrow on the ground (under you, only on your screen) points where you aim. It grows with the charge to the dash's full 4 tiles, then stops and brightens.
+- **Potions**: drinking shows a red ring and rising sparks on whoever drank, seen by everyone in the map.
+- **Wilfred asks first** for anything from 10 coins (`CONFIRM_FROM_COINS`): all the gear and 50 potions for 10 coins, not a 1-coin 5-pack. The dialog shows the item, its price and your coins after, with Buy and Cancel.
+- **Portal labels** show only while their portal is on screen; nothing is pinned to the edges.
+- **Fading**: the minimap, the chat log and the trees fade gradually as you (or a snail) come near, to 25% right under (trees 35%), from 1.5 tiles away, eased over a quarter of a second.
+- **Trees**: seven trees stand in every field map (`TREES`). Only the trunk is solid (`TREE_TRUNK` 0.45): `inBounds` pushes anything inside a trunk to its edge, for players, knockback, wandering snails and spawns alike, so the room and the phone's prediction agree. A walk into a trunk stops at its edge, and a walk past slides round it (tested at 150 ms of lag). They stand clear of portals, arrivals and signposts.
+- **Landscape**: the field keeps the landscape lock while you're in it. The lock never changes while the app is in the background (the field can unmount there and would turn it upright), and it is applied again on return, then once more 600 ms later, since iOS can ignore a turn asked for as the app comes back. So the keyboard and chat open landscape after a trip to the home screen (tested twice on the Simulator).
+- **Teleport from the World map**: tapping a place (the Garden or a map) asks "Teleport to …?", with the recommended level when you're below it. Yes saves you and goes. Within 6 s of a snail hurting you (`TELEPORT_CALM_MS`), the map says "You're being attacked: you can't teleport right now" instead; the room refuses too, whatever the phone asks. The minimap opens the map rather than teleporting, and a place means a whole map, not a spot within one.
+- **Leaving costs no EXP**: by the portal, the map, the menu or the app going to the background, you keep every EXP, kill and spoil since the last save. (Leaving by the menu used to cost a tenth of the unsaved EXP.) A death still costs its share.
+
+## The phone and the room in step (5 Dec 2026)
+
+Daniel, 5 Dec: "There is still sometimes a part where the hits don't register, and then after a while the snail just runs to you really fast and hits you and regains some health back. How do we combat that difference in the client and server?"
+
+Reproduced against the dev room (`plains1`) with a script on the app's own protocol and with the web app behind a socket that can be held or dropped, then fixed. Three causes, each with a room test that fails before and passes after (`shared/plainsRoom.test.ts`, "the phone and the room stay in step"):
+
+- **Quick taps the room never saw.** The room swung only if `attack` was down at one of its 50 ms steps. A tap whose press and release arrived inside one step did nothing in the room, while the phone played the swing, the knockback and the flash. On the dev room, 20 of 30 taps held 10 ms were lost, 5 of 30 at 40 ms, none from 60 ms. Now a press is kept (`PRESS_KEEP_MS` 250, and 150 ms more in the room) until a swing starts for it, in the room (`steer`, `pressedAt`) and on the phone (`nextLocalSwing`'s `press`) alike. A press that sat in a stalled link (more than `STALE_PRESS_MS` 800 later than usual) isn't kept.
+- **A stalled link the phone didn't notice.** When messages stopped, the phone kept drawing the last state and kept "hitting" (knockback and flash with no number), the room went on (a snail chasing and hurting you), and when the backlog came the phone ran every snail through the missed seconds: snails drawn at over 8 units a second (their top speed is 1.3). Now:
+  - after 600 ms without a state (`STALL_MS`, six missed) the field says "Reconnecting…", dims the snails, stops them, sends no swing, starts no skill and reports no bump;
+  - when the room is heard again the backlog isn't drawn: the field waits for a state in step and starts again from it (`afterStall`), so snails reappear where they are instead of racing there;
+  - the room stops a fighter it hasn't heard from for 2 s (`AWAY_MS`, phones ping every second), and bumps don't hurt it until it is heard again, so a dead spot doesn't walk you on or get you killed blind;
+  - after 5 s with nothing (`LINK_QUIET_MS`, was 8 s) the phone drops the socket at once and rejoins.
+- **A rejoin got a new field.** When the last phone's socket dropped, the room threw its field away; the rejoin made new snails on full HP under the same ids 1 to 8, and put you back at the gate. That was the snail that "regains some health back": no snail heals in the room (no rule heals one; a snail that gives up the chase keeps its HP). Now a socket that drops without a leave keeps the field going and your place for 30 s (`KEEP_LOST_MS`); a phone that reconnects says `back: true` and stands where it stood, among the same snails with the same HP. Leaving on purpose (portal, menu, background) still forgets you at once, and an empty room still sleeps after those 30 s.
+- **Hits are shown on the room's word.** A swing's knockback and flash used to play at the phone's own impact frame, and were taken back if the room disagreed, so a swing the room never made looked like a hit. Now they play when the room's hit arrives. The room lands a swing early by your lag (`lead`), so the word is normally here by the impact frame: on the dev room, 9 of 9 swings reacted on the impact frame itself. Over 300 ms of round trip (`MAX_LEAD_MS`) the hit shows that much later. Heavy attack and Pierce are the same. #788 (2.16.5) made the phone knock back first again on 6 Dec; that was reverted on 7 Dec 2026 (Daniel: "revert 2.16.5 again, show on server first"), so every class's swing, Heavy attack, arrow and Pierce wait for the room's hit again. The room keeps `basicTargets` for picking a basic attack's targets.
+  - *History, 6 Dec 2026 (#788, since reverted):* phone-first knockback was measured with `plainsLag` (150 ms ±50 of lag each way, 4% of messages 300 ms later still) on the web app against a local room, 2 minutes per class. With #786's arrow and Pierce timing, 1 guess in 272 was taken back with lag and 0 in 363 without. Wrong guesses weren't clustered at the edge of reach. Rerun that harness before flipping this choice again.
+- **Ruled out**: the room's tick falling behind (3,800 states over about 6 minutes on the dev room, never more than 100 ms apart), and lost taps being refused (a refused swing still sends a `miss`; a lost tap sent nothing at all: the room never started it).
+
+Measured with the web app, before (main's code) and after (this branch), each against the same room code run locally (the dev room only takes `main`), with a 3 s stall in both directions:
+
+| | Before | After |
+| --- | --- | --- |
+| Quick taps (25 and 45 ms) that became swings in the room | 4 of 7 | 10 of 10 |
+| Swings drawn as hits during the stall (the room counted none) | 3 | 0 |
+| Frames with a snail drawn moving over 8 units a second | 12 | 1 |
+| A hurt snail's HP across a dropped socket and rejoin | 18, then 24 | 16, then 16 |
+| Where you stand after that rejoin | moved 5.9 (the gate) | moved 0.01 |
+
+The old room on the dev deployment, with the app's own protocol: 10 ms taps 10 of 30 swung, 40 ms taps 25 of 30; after a 3 s stall the snail had moved 3.6 units on the phone and hurt the player once; a rejoin brought all 8 snails back on 24 HP.
+
+## Signpost quest claims, locked-kill facing and bigger skill rings (5 Dec 2026)
+
+Decisions settled with Daniel on 5 Dec 2026, as built:
+
+- **Quests are claimed at the quest's own signpost.** Reaching a quest's kill goal no longer pays out inside `saveMilestone`. Kills cap at the goal and the quest stays ready (no `doneAt`, waiting across leaving the map and logging out) until you stand within `SIGNPOST_REACH` (2 tiles) of that map's signpost and claim it. The client sends `{ t: "claim", quest }` to the map room; the room checks signpost reach, map ownership and readiness (flushing pending kills first so a freshly finished quest claims at once), then calls Convex's signed `/plains/claim` (`plains.claimQuestFor`), which re-checks readiness and `doneAt === undefined` idempotently, pays `awardQuest` coins and `gainExp` EXP, sets `doneAt` and refills saved HP on a level up. The room updates the live fighter's level, EXP and HP and broadcasts any level-up event. Follow-up quests (`after`) unlock only once the earlier quest is claimed (`doneAt`). On claim, gold "+N coins" (with `GoldCoin`) and "+N EXP" rise over your fighter, with any level-up burst playing after. `QuestCard` shows "Ready, return to the signpost" away from the signpost, a "Claim" button at it, and "Claimed" once paid; the signpost shows a bouncing "?" (`questMark` `"ready"`) while any quest on that map is ready, and the gold "!" again once the next quest opens (Daniel, 5 Dec).
+- **Forest quest coins (Daniel, 5 Dec):** "Into the woods", "Deeper into the woods" and "Lost in the woods" pay 20, 25 and 30 SOW coins (were 20, 60 and 120), so no quest pays more than 30.
+- **Mixed quests (Daniel, 5 Dec: "not just one mob, but 20 of this and 20 of another"):** in The Plains 2 and 3 each map's first quest stays one monster and the two follow-ups ask for both of the map's monsters: Still feeling blue 20 blue + 10 red snails, Deep blue 30 + 20, Still stumped 20 stumps + 10 red snails, Stumped for good 25 + 20. The Plains 1 stays green snails only (its one monster). A quest saved before it mixed keeps its count for its first monster, capped at that goal. New maps follow the same shape: about 15 of one, then about 20 + 20, then 30 + 30.
+- **Auto-lock facing holds through the swing after a kill.** When a locked monster dies mid-swing (basic sword swing, Heavy attack or Pierce), the fighter keeps facing where that target was until the animation ends, even if the stick is held another way, and turns to the movement or stick heading once the animation finishes. Movement itself is never delayed. Both the phone (`nextAttackFacing` in `predict.ts` and `usePlainsRoom.ts`) and the room (`facingHold` in `shared/plains.ts`) apply the same rule so other players see the same swing.
+- **Skill circles 25% bigger.** The four HUD skill rings grow from 40 pt to 50 pt (`SKILL_RING_SIZE`, 54 pt touch box, 22 pt icons, 50 pt cooldown pie) and `SKILL_RINGS` is re-spaced in `hudLayout.ts` so the rings stay clear of each other, the attack button, the potion slot and the Bag on both narrow (667x375) and wide (932x430) landscape phones.
+
+## Class system PR 2: class data as built (5 Dec 2026)
+
+Data layer only (shared rules, Convex and the map room); no NPC dialog, class quests, class skills, new art or HUD changes yet, so players see no change until later PRs open job quests. Decisions settled with Daniel on 5 Dec 2026:
+
+- **Classes (`shared/plainsJobs.ts`):** `Job` is `"mage" | "archer" | "rogue" | "warrior"`, with `JOBS` holding each job's name, granting NPC (Archer: Josh Kim `npc:josh`, Rogue: Wilfred Teh `npc:wilfred`, Warrior: Josh Quek `npc:joshq`, Mage: Sijin Yang `npc:sijin`), weapon kind (bow, dagger, greatsword, staff) and stat multipliers. Choosing a job requires Lv. 10 (`JOB_MIN_LEVEL`).
+- **Class stats in the shared sim (`shared/plains.ts`, `predict.ts`, `usePlainsRoom.ts`, `PlainsView.tsx`):**
+  - `maxHp(level, job?)` multiplies the base HP by 1.25 (warrior), 0.8 (mage), 0.85 (archer and rogue) or 1 (beginner), rounded to a whole number, and is used everywhere HP is computed (sim, Convex joining, saves, `hpToKeep`, fountain `hpNow`/`restAt`, and client bars).
+  - Rogue gets a 15% chance of a x1.5 critical hit on basic swings and skill hits, decided by a deterministic hash (`isCrit`, using `crit:<prefix>:<fighter>:<monster>:<hp>`) so phone and room agree, emitting an optional `crit: true` flag on the `hit` event.
+  - Rogue swings 20% faster (`swingMs` and `hitAtMs` scale `JOB_BASICS.rogue` by 1/1.2, rounded to ms; 1/1.3 before 8 Dec 2026) and walks 15% faster (`walkSpeed`, `walkStep`, `moveOwn`).
+- **Skill points (`shared/plainsSkills.ts`, `shared/plainsJobs.ts`, `SkillsCard.tsx`):** beginner skill points come only from levels 1 to 10 (`beginnerPoints(level) = min(10, max(1, floor(level)))`, replacing `skillPoints`). Class skill points are separate (`jobPoints(level) = level >= 10 ? 3 + (level - 10) : 0`) and never spendable on beginner skills; staying a beginner banks them (taking a class at Lv. 18 gives 11 points at once). Class skill ranks are stored separately in `plainsProfiles.jobSkills`, validated by `learnedJobSkillsOf` so only skills belonging to the profile's class survive. `SkillsCard` reads "N points saved for jobs" from `jobPointsLeft`.
+- **Profile storage (additive schema):** `plainsProfiles` gains optional `job`, `jobSkills` and `jobSince`, returned by `plains.mine`, `plains.fighterCard`, `joinFor`/`admitFor` (`Joined`), stored on the room fighter and carried in `SentFighter` (via `Profile` and `withProfiles`) so other players see your class.
+- **Job assignment and reset (`convex/plains.ts`, `shared/plainsRoom.ts`):** internal mutation `plains.setJobFor({ email, job })` requires Lv. 10+ and no existing job, sets `job`, `jobSince` and empty `jobSkills`. Public mutation `plains.resetJob` requires standing at Wilfred (`atWilfred`), having a job and 200 SOW coins (`JOB_RESET_COINS`), keeps level and EXP, clears `job`, `jobSkills` and `jobSince`, unequips any class-restricted gear back to the Bag (falling back to the Starter sword / empty armour slots per `equippedFor`), clamps saved HP to the beginner cap and writes a `coinLedger` row with kind `"job-reset"`. A live map room picks up job changes on `{ t: "skills" }` (`relearn` -> `setJob`), updating stats and gear and clamping HP to the new cap.
+- **Class-restricted gear (`shared/plainsGear.ts`):** `GearSpec` gains an optional `job` field and `canEquip(id, level, job?)` refuses items for another class; `gearSeen` still keeps known slot items regardless of job so the room and other clients draw them. No class weapons are in `GEAR` yet (tests use `setTestGear`).
+- **Deploy safety:** all new fields are optional, rooms accept `Joined` without `job`, and a fixed beginner fight replay verifies byte-identical positions, stats and events against the pre-change sim.
+
+## Class system PR 3: class NPCs, class quest and the Giant Snail as built (5 Dec 2026)
+
+Builds on PR 2's data layer so players at Lv. 10+ can take the class quest, fight the Giant Snail in The Plains 3, choose a class, equip Lv. 10 class weapons and show class badges in the World and The Plains. Settled decisions (Daniel, 5 Dec 2026):
+
+- **Josh Quek in the Café (`shared/world.ts`, `src/world/Garden.tsx`, `src/world/WorldScreen.tsx`):** `JOSH_QUEK` (`npc:joshq`) stands in `"cafe"` at `(3.5, -9.7)` (heading `-0.35`), at the right end of the counter across from Sijin Yang, clear of the counter, tables and pathing grid, with a matching `"joshq"` obstacle in `PLACE_OBSTACLES.cafe`. Tappable like Sijin; opens a shop panel containing only the Class tab (`SHOP_TABS.joshq`, `KEEPERS.joshq`).
+- **Class quest and NPC marks (`shared/plainsJobs.ts`, `convex/plains.ts`, `src/world/plains/ClassTab.tsx`, `src/world/Shop.tsx`):**
+  - All four class NPCs (Josh Kim / Archer and Wilfred Teh / Rogue in the Garden; Josh Quek / Warrior and Sijin Yang / Mage in the Café) gain a "Class" tab in `SHOP_TABS`.
+  - Below Lv. 10, the Class tab describes the class and says "Come back at Lv. 10", with no mark over the NPC.
+  - At Lv. 10+ with no class, `classNpcMark` shows a gold `"!"` over unaccepted NPCs, grey `"!"` over accepted NPCs awaiting a kill, and bouncing gold `"?"` over every NPC whose copy was accepted before a Giant Snail kill (or over all four NPCs after a class reset).
+  - `plains.acceptClassQuest({ job })` checks server-side location (`atJobNpc`, covering both Garden and Café), Lv. 10+ and no existing class, and records `accepted[job]` on `plainsProfiles.classQuest`. Players may accept copies from any or all four NPCs.
+  - `plains.chooseClass({ job, appVersion })` enforces the app version gate (`CLASS_MIN_APP_VERSION = "2.16.0"`, refusing older or missing versions with `"Update the app to choose a class"`), location (`atJobNpc`), Lv. 10+, no existing class, and either a completed quest (`doneAt`) or a Giant Snail kill at or after `accepted[job]`. First-time completion applies `setJobFor` logic, pays `round(expToNext(10) / 2)` (1,065) EXP and 25 SOW coins (`coinLedger` kind `"quest"`, item `"class-quest"`), grants that class's Lv. 10 weapon, clears all other NPCs' copies and sets `doneAt`.
+  - With a class, the Class tab shows the player's current class; at Wilfred, it also offers "Reset class (200 coins)" with confirmation calling `plains.resetJob`. Reset keeps `classQuest.doneAt`, so any trainer's Class tab offers "Become a <Class>" straight away without paying the first-time quest rewards again.
+- **Giant Snail (`shared/plains.ts`, `shared/plainsRoom.ts`, `src/world/plains/plainsArt.ts`, `PlainsView.tsx`, `usePlainsRoom.ts`, `fieldEffects.ts`):**
+  - Monster kind `"giant-snail"`, exclusive to `plains3` (`PLAINS.plains3.boss`), Lv. 10, 840 HP (12x red snail), touch 22-27, 15 EXP, slow wander/chase, red snail shell spoil (20% chance).
+  - At most one alive per `plains3` room; the first spawn comes 1 to 2 minutes after the room opens (`BOSS_FIRST_MIN_MS` to `BOSS_FIRST_MAX_MS`; Daniel, 5 Dec: "make it spawn 1-2 minutes after instead after room opens"), and each respawn 3 to 5 minutes after a death (`BOSS_RESPAWN_MIN_MS` to `BOSS_RESPAWN_MAX_MS`). An emptied room forgets its timer (`halt`), so the next arrival waits 1 to 2 minutes again. It spawns at a random spot clear of portals (`spawnSpot`), emitting a `boss` event with banner `"Something big stirs in The Plains 3..."` drawn for 5 s (`BANNER_MS`).
+  - Slow telegraphed stomp: when chasing within `STOMP_TRIGGER_RANGE` (2.6) off cooldown (`STOMP_COOLDOWN_MS` 5.5 s), sets `stompAt`, holds position for `STOMP_WINDUP_MS` (1.2 s) while clients render an expanding red telegraph ellipse of `STOMP_RADIUS` (2.4), then lands for 34-42 base damage and 1.4 knockback against any living fighter still inside.
+  - Credit: everyone who damaged it and is still in the map, alive or dead, receives EXP share and a `kill` entry (`killsBy["giant-snail"]`, `killedAt["giant-snail"]`), flushed immediately by `saveDue` and recorded on `plainsProfiles.classQuest.killedAt` in `saveMilestone` (boss kills are counted first in `killsByOf` so the per-minute cap cannot drop them). Players who already left the map get no credit.
+  - Drops: deterministic 1 in 50 roll via `hashShare` (`bossDropFor`) for either `steel-helmet` or `steel-plate`, accepted by `acceptClaim` on `plains3`. *Changed 8 Dec: 1 in 10 ("Monsters drop gear around their level", below).*
+  - Art copied to `docs/plains/art/` and `assets/images/plains/` (`giant-snail.png`, `giant-snail-dying.png`, 512x490) and drawn at width 1.9 units with a gold-rimmed minimap dot.
+- **Lv. 10 class weapons (`shared/plainsGear.ts`, `WilfredShop.tsx`, `FieldsBag.tsx`):** `apprentice-bow` (archer), `apprentice-dagger` (rogue), `apprentice-greatsword` (warrior) and `apprentice-staff` (mage) in slot `"sword"`, damage 24-30, Lv. 10, price 80, tier 3 (drawn with existing sword art until the weapon-art branch ships). Sold by Wilfred and equippable only by matching class.
+- **Class badges (`src/world/plains/JobBadge.tsx`, `Person.tsx`, `Garden.tsx`, `PlainsView.tsx`, `FighterCard.tsx`, `convex/world.ts`):** colour-coded initial badge (`M`, `A`, `R`, `W`) shown beside names in The Plains (others, yourself when classed, HUD bar and FighterCard) and in the World (via optional `worldMembers.job` populated on join and synced on class pick/reset, returned on `world.roster` with zero extra reads).
+- **Schema and old-phone safety:** additive optional fields only (`plainsProfiles.classQuest`, `worldMembers.job`, `SeenMonster.stompAt`, new `FieldEvent` variants); phones send `appVersion` in the room `hello` handshake (a missing version counts as old), and a per-connection filter in `shared/plainsRoom.ts` checks `supports(version, capability)` against the version table next to `MONSTERS` in `shared/plains.ts` to drop unsupported monsters (`"giant-snail"`) and events referencing them (`hit`, `kill`, `boss`, `stomp`, plus `lockedOn` and `cast.target` references) from state sent to older phones. Older apps are also blocked from choosing a class by `CLASS_MIN_APP_VERSION`.
+
+## Class system PR 4: class skills, basic attacks and class weapons as built (5 Dec 2026)
+
+Decisions settled with Daniel on 5 Dec 2026, as built:
+
+- **Beginner skills stop once classed.** With a job, Heavy attack, Dash and Pierce fizzle in the room (`castLevelOf` gives them level 0) and the slots hold class skills in the order learned (`jobSlotsOf`, up to the 4 rings). With no job nothing changes; the beginner replay test is byte-identical.
+- **One table** (`shared/plainsJobs.ts`, `JOB_SKILL_TABLE` and `JOB_BASICS`) holds every number. A rank-scaled value is `[rank 1, change a rank]`, so rank r is `rank1 + step * (r - 1)`. No MP: cooldowns only.
+- **Class points** buy ranks: `plains.learnJobSkill({ skill })` refuses an unknown skill, no class, another class's skill, rank 10, or no points left, and writes `plainsProfiles.jobSkills` once. Lv. 15 gives 8 points and Lv. 30 gives 23 (cap 30 since 5 Dec), so rank 10 comes into reach. The room hears it on `{ t: "skills" }` like beginner skills; `welcome` and `skills` carry `jobSkills` for a classed player.
+- **The Skills card** shows the class's three skills, ranks out of 10, class points unassigned and the basic attack's name when classed; the HUD and Garden badges count class points.
+
+Basic attacks (replace the sword swing; damage is the weapon roll, crit for Rogue as in PR 2):
+
+| Class | Basic attack | Swing | Lands at | Reach | Damage | Targets |
+| --- | --- | --- | --- | --- | --- | --- |
+| Mage | Arcane Claw | 1200 ms (800, then 1050, then 1400 in the second 7 Dec round) | 450 ms | 4.5 | 116% (85%, then 100%, then 135%) | locked monster if in reach, else the closest in reach, any direction |
+| Archer | Arrow | 1500 ms (1000, then 1300, then 1700 in the second 7 Dec round) | 650 ms | 5.5 | 115% (90%, then 100%, then 130%) | as Arcane Claw |
+| Rogue | Stab | 720 / 1.2 = 600 ms (715 / 1.3 = 550 before 8 Dec 2026) | 261 ms (241) | 1.5 | 100%, 15% crits for 150% | as the sword swing |
+| Warrior | Greatsword arc | 1100 ms | 500 ms | 2 | 150% | every monster in a wide arc in front |
+
+Class skills (rank 1 to rank 10; "x2" is two hits; cooldowns are the table's times 1.3, rounded to 0.1 s, since 7 Dec 2026, with the old ones in brackets):
+
+| Skill | Class | Kind | Cooldown | Numbers |
+| --- | --- | --- | --- | --- |
+| Twin Claw | Mage | cast | 7.8 s to 5.5 s (6 to 4.2) | x2 at 200 and 420 ms, 100% to 145% each (75% to 102% before 8 Dec 2026), reach 4.5 (the Mage's basic reach); fizzles with no target; the second claw goes to another monster in reach if the first killed its target |
+| Blink | Mage | cast (escape) | 10.4 s to 6.9 s (8 to 5.3) | 3.5 to 4.85 units the way the stick points or you face, in 50 ms |
+| Group Heal | Mage | charge | 19.5 s to 13.7 s (15 to 10.5) | full at 1.5 s, least hold 0.3 s; radius 1.2 growing to 2.5..3.4, heal 40% growing to 25..52 HP for you and twice that, 50..104 HP, for every other living player inside (since 7 Dec 2026, was 20..47 for everyone); never monsters |
+| Double Shot | Archer | cast | 7.8 s to 5.5 s (6 to 4.2) | x2 at 250 and 450 ms, 130% to 134.5% each (70% to 88% before 8 Dec 2026), reach 5.5 (the Archer's basic reach); fizzles with no target; the second arrow goes to another monster in reach if the first killed its target |
+| Roll Shot | Archer | cast (escape) | 10.4 s to 6.9 s (8 to 5.3) | rolls 2.5 units away from the target (or from where you aim) in 500 ms, arrow at 200 ms for 90% to 117%, reach 5.5 |
+| Arrow Rain | Archer | charge | 18.2 s to 12.4 s (14 to 9.5) | full at 1.5 s, least 0.3 s; 2 volleys growing to 6, every 400 ms from 300 ms, radius 1.6 to 2.05, 40% to 54% a volley, at reach 5.5: the lock (clamped to reach), else the stick (its tilt sets the distance, 1 to 5.5), else facing at full reach (`aimedGroundSpot`, `rainSpot` for older phones) |
+| Twin Stab | Rogue | charge | 10.4 s to 6.9 s (8 to 5.3) | charge 0.35 s (full needed), lunge up to 3 units in 200 ms to the first monster, x2 (on arrival and 150 ms later), 90% to 135% each, bumps don't hurt during the lunge; the second stab goes to another monster on the blade's arc if the first killed its target |
+| Dodge | Rogue | cast (escape) | 3 s to 2 s (2.31 to 1.54) | 1.8 units sideways (left of facing, or the stick) in 150 ms, untouchable 400 to 490 ms |
+| Fan of Knives | Rogue | cast | 11.7 s to 8.2 s (9 to 6.3) | every monster within 2.2 to 3.1 units at 150 ms, 80% to 125% |
+| Cleave | Warrior | charge | 13 s to 9.5 s (10 to 7.3) | full at 1.2 s, least 0.3 s; reach 1.8 growing to 2.8..3.52 in the Heavy attack's arc, damage 60% growing to 220%..310%, lands 150 ms after release |
+| Charge | Warrior | cast | 11.7 s to 8.2 s (9 to 6.3) | rush up to 1.2 units in 400 ms, stopping at the first monster; it and others within 1.2 of the stop take 150% to 240%, knocked back 1.6; not an escape (no shield) |
+| Iron Wall | Warrior | cast | 26 s to 20.2 s (20 to 15.5) | 30% to 39% less damage taken (never below 1) for 6 s to 8.7 s |
+
+**Damage and reach balance (6 Dec 2026).** Daniel: "for archer and mage, they should do less dmg per second than warrior (since they are ranged), and their range shouldn't be as big as it is (maybe a bit lower than current) and rogue should do the most dmg per second, after considering all the skills as well (and critical hits)". Each basic attack now has a damage share (`JOB_BASICS[job].share`, the weapon roll times it), and the Mage's and Archer's reaches came down (Mage 5 to 4.5, Archer 6.5 to 5.5). Twin Claw, Double Shot, Roll Shot and Arrow Rain take their reach from their class's basic (`reach: [JOB_BASICS.<job>.reach, 0]`), so no ranged skill outreaches its basic, and Arrow Rain's spot (`rainSpot`) and the line shots use the same number. Swing, cast and cooldown timings are unchanged.
+
+**Ranged pacing (7 Dec 2026).** Daniel: "for mage and archer, attack slower and make the knockback and stun less so the mobs can still slowly move forward dispite being attacked", and on damage, "still keep similar overall damage from before (maybe a bit weaker". Before this, every hit stunned a monster for 800 ms (`HIT_STUN_MS`) and a Mage swung every 800 ms, so one Mage held a monster in place forever and pushed it back 0.3 a hit; an Archer did nearly the same. A second round the same day slowed them again, scaled every push by damage and level, and lengthened cooldowns: see "Slower ranged basics, damage-scaled knockback, longer cooldowns" below. The first round:
+
+- **Slower basics, harder hits.** Arcane Claw every 1050 ms (31% slower, lands at 450 ms), Arrow every 1300 ms (30% slower, looses at 650 ms), each for 100% of the weapon roll instead of 85% and 90%. The client's swing, its animations (`classPoses`, the bow draw), its arrow timing and the other players' swings all read `swingMs`/`hitAtMs`, so they follow.
+- **Lighter hits.** A ranged basic knocks back 0.15 (was 0.3) and stuns for 600 ms (Mage) or 750 ms (Archer) instead of 800. Twin Claw and Double Shot knock back 0.1 a hit (0.3) and Roll Shot 0.15 (0.3), and stun 300 ms; an Arrow Rain volley knocks back 0.1 (0.15) and stuns 200 ms, since one lands every 400 ms. The numbers sit in `JOB_BASICS` (`knockback`, `stunMs`) and the skill rows (`knockback`, `stunMs`); a hit with none stuns for `HIT_STUN_MS`, so the Warrior, the Rogue and a beginner are unchanged. A hit never shortens a longer stun already running (`stunUntil` keeps the later end), so a Mage's light claw can't cut short a Warrior's stun.
+- **The rule, tested** (`plainsJobSkills.test.ts`): one Mage or Archer attacking a green snail, a stump or a horned mushroom from just inside reach for 6 s lets it close at 25% to 40% of its chase speed with the basic alone, and at 15% to 60% with every damaging skill at rank 1 or rank 10 (Arrow Rain's 1.5 s charge is time without arrows). A Warrior or Rogue still holds it where it is.
+- **Damage a second** comes out 5% to 10% under what it was (`sustainedDps`): Mage 1.206 to 1.107 at rank 1, 1.275 to 1.177 at rank 5, 1.396 to 1.302 at rank 10; Archer 1.142 to 1.049, 1.256 to 1.168, 1.460 to 1.383. Rogue > Warrior > Archer and Mage by 15% still holds.
+- **Skill presses wait out the longer wind-up.** A skill asked while a swing hasn't landed waits (`castWaitMs`): 0.4 s as before, but a Mage's or Archer's wait is its wind-up plus 0.1 s (550 ms, 750 ms), on the phone (`freshAsks`) and in the room, so a press at the start of a slower swing still casts when the swing lands instead of fizzling.
+- **Older apps (2.16.x)** keep their old numbers: they start a local swing every 800 or 1000 ms and guess a 0.3 knockback, while the room swings every 1050 or 1300 ms and knocks back 0.15. A local swing the room didn't make shows a swing and a short shove that slides back to where the room has the monster when no answer comes; every number, HP drop and kill still comes from the room, and the room waits the longer time for their skill presses. Nothing is refused or dropped.
+
+`sustainedDps(job, rank)` in `shared/plainsJobs.ts` is the yardstick, in average weapon rolls a second against one monster: every damaging skill used as soon as it's ready, charge skills held to full (the hold counts toward the cycle), every hit of a skill counted (Twin Stab's two stabs, Twin Claw's and Double Shot's two, Arrow Rain's 6 volleys on one spot), basic swings filling the time no skill is held or cast, and the Rogue's crits (15% for 150%) on everything. `shared/plainsJobSkills.test.ts` holds the order at ranks 1, 5 and 10 with a 15% margin:
+
+| Class | Rank 1 before | Rank 1 | Rank 5 before | Rank 5 | Rank 10 before | Rank 10 |
+| --- | --- | --- | --- | --- | --- | --- |
+| Rogue | 2.02 | 2.02 | 2.12 | 2.12 | 2.30 | 2.30 |
+| Warrior | 0.99 | 1.46 | 1.05 | 1.57 | 1.15 | 1.75 |
+| Archer | 1.28 | 1.14 | 1.48 | 1.26 | 1.85 | 1.46 |
+| Mage | 1.43 | 1.21 | 1.53 | 1.28 | 1.71 | 1.40 |
+
+Old phones (2.16) keep their own copy of the tables. The room decides every hit and sends every damage number, so those are right; the Skills card shows the old percentages, and a Twin Claw or Double Shot at a monster between the new and old reach starts on the phone and then fizzles (Twin Claw, which resets its cooldown on the phone) or flies along the heading (Double Shot), and a basic attack there shows as a miss.
+
+Choices the brief didn't fix (5 Dec 2026):
+
+- Twin Claw and Double Shot with nothing in reach fizzle without spending the cooldown; Roll Shot still rolls.
+- Charge skills root you while held (as Pierce). Twin Claw, Double Shot and Cleave root you for their short cast; the others don't.
+- Hits from ranged attacks carry `from` (the shooter's spot) so phones draw the claw or arrow; Arrow Rain's spot is `spot` on the cast event, not `to`, so older phones don't draw it as a dash trail.
+- Iron Wall and Dodge state are on the room fighter (`wall`, `safe`); others see the wall from `wallUntil` and a charge's skill from `charged` on the state message (both optional, left out for beginners).
+- Ranks scale damage, heal, area, Dodge's window and Iron Wall's cut and time; distances (Roll Shot, Twin Stab, Charge, Dodge) don't, except Blink.
+- The phone predicts a class skill's cooldown, charge and movement (Blink, Dodge, Roll Shot, Twin Stab, Charge) with the same shared `jobMotion`; damage, heals and areas show on the room's word.
+- Twin Stab's second stab checks its 1.5 reach from where the lunge ends (`pushEnd(f, f.push)`), so a phone leading by 250 to 300 ms, whose follow-up the room lands mid-lunge, still gets both stabs.
+- The phone keeps Dodge's bump-proof window in its own `safeUntil` (from `dodgeSafeMs`, cleared on a Dodge fizzle and on disconnect), not on the local cast, which is cleared after 200 ms or replaced by the next cast.
+- Area effects stay on screen for `zoneLasts` (an Arrow Rain's volley plus its fade), not the 1.6 s other effects get.
+
+Old phones (rebased onto PR 3's `supports(version, capability)`): capability `"class-skills"` is known since 2.16.0 (`CLASS_MIN_APP_VERSION`). For an older or missing `appVersion` the per-connection filter (`filterStateFor` in `shared/plainsRoom.ts`) shows a classed fighter's basic attack as a plain swing and hit (no `from`), drops class casts and fizzles (so no Arrow Rain `spot`), drops `heal` events, strips class skill ids from hits, drops `charged` and `wallUntil` and clears `cast` and `charging` for class skills on fighters, and leaves `jobSkills` out of the welcome and skills messages.
+
+Class weapons (`shared/plainsGear.ts`, Wilfred's sword list sells them; rare drops later): Lv. 20 Hunter bow, Shadow dagger, Knight greatsword, Sage staff (damage 33-40 since 8 Dec 2026, was 30-37; 120 coins); Lv. 30 Ranger bow, Phantom dagger, Champion greatsword, Archmage staff (44-52 since 8 Dec 2026, was 38-46; 180 coins), after steel (18-23, 60) and PR 3's Lv. 10 apprentice weapons (24-30, 80), so the list reads apprentice, then Lv. 20, then Lv. 30. The avatar draws any equipped weapon by its kind (`weaponKindOf`: the gear's `job`, then `JOBS[job].weapon`), never by id, so the apprentice weapons draw as a bow, dagger, greatsword or staff too. **5 Dec 2026** (Daniel: "why do all the weapons look the same?"): every weapon now has a look of its own (`weaponLook` in `src/world/plains/gearLook.ts`), in hand and as its thumbnail in the shop, the Bag and the fighter card: its kind's shape (sword, dagger, greatsword, staff, bow), then colours, a gem on the guard (the staff's orb) and a size per tier. A class's Lv. 10 weapon is plain, its Lv. 20 one bigger with a gem and trim, and its Lv. 30 one bigger again with a glow. Swords grow a little by tier. Looks only: the room and Convex never read them. Every class weapon carries `job`, so PR 3's `"class-weapons"` filter shows the Lv. 20 and Lv. 30 ones to phones older than 2.16.0 as the starter sword too, and Arrow Rain, like every other attack, passes over a monster kind the archer's phone can't draw (`unseen`).
+
+VFX (`ClassFx.tsx`, Views only): claw swipes and arrow streaks on ranged hits, the heal circle and the cleave wedge on the ground while holding, a heal ring, an arrow-rain zone with falling arrows, a fan of knives, the cleave arc, an Iron Wall glow, Blink, Dodge, Roll Shot, Twin Stab and Charge trails, and a crit drawn bigger and gold with a spark. Icons are Ionicons (`skillIcons.ts`).
+
+## The HUD editor as built (5 Dec 2026)
+
+Decisions settled with Daniel on 5 Dec 2026, stacked on #776:
+
+- **Where**: an Edit HUD button in a map's Settings card opens the editor over the live HUD (`HudEditor.tsx`). The field keeps running behind a dim scrim that takes every touch, the web keys do nothing while it's open, and the stick and attack are let go as it opens, so you can't attack or walk while editing.
+- **What moves**: the four skill slots and the potion slot. The attack button (drawn dashed in the editor) and the joystick stay where they are.
+- **Limits** (`hudLayout.ts`): a slot stays in the right half of the screen, below the top-right buttons (`HUD_TOP_CLEAR` 72 pt) and inside the safe area (the same right edge the attack button uses, `rightEdge - ATTACK_EDGE`, and the bottom inset), snapped to a 16 pt grid (`HUD_GRID`). It never overlaps another slot or the attack button (4 pt apart, `HUD_GAP`, the gap the default layout keeps); a drop that would is moved to the nearest free grid cell (`placeSpot`), and with no free cell left the slot stays where it was. Reset to default brings back today's layout (`defaultSpots`, the `SKILL_RINGS` and potion spots of #776, including the potion lifting on narrow phones) and the learn order.
+- **Choosing skills**: the editor's tray shows your learned skills and an empty chip. Drag one onto a slot, or tap it then tap a slot. Dropping a skill already in another slot swaps the two (`assignSlot`); the empty chip clears a slot. Unlearned skills aren't in the tray, and the server drops them too.
+- **Saved per account**, once, on Done (`plains.saveHud`); Cancel discards. `plainsProfiles.hud` (additive, optional): `{ slots: (SkillId | null)[], spots?: { skills: { right, bottom }[4], potion: { right, bottom } } }`. A spot is the ring's distance in points from the screen's right and bottom edges. `saveHud` refuses more than four slots and positions that aren't finite (or not four skill spots), drops unlearned and repeated skills, and clamps each position to 0 to 4096. On load, `fitSpots` snaps and clamps the saved spots to this screen and nudges any that now overlap, so a layout saved on a tablet is valid on a phone; if a slot can't fit at all the whole layout falls back to the default. A layout left at the default saves no `spots`, so each device keeps its own default.
+- **Which skill each slot fires** (`slotsFor` in `shared/plainsHud.ts`): the saved `slots` when there are any, else today's learn order (`slotsOf`), so nothing changes for players who never open the editor. The battle HUD, the web keys (Q, E, R, F follow the slot) and the Skills window's slot labels all use it. A skill learned after a layout was saved goes into the first empty slot (`slotsAfterLearning`, in `learnSkill`), so a new skill doesn't disappear.
+- **The room**: casts are sent by skill id, not slot, and the room only checks the skill is learned, so the phone and the room can't disagree about what a slot fires. The room still learns the assignment the way skill changes reach it: `joinFor` returns `hud`, and Done sends `{ t: "skills" }` (relearn), after which the room replies with `skills` and the `slots` it worked out; `welcome` carries `slots` too. Old apps ignore `slots`; old rooms ignore `hud`.
+- **Old apps** keep working: the field is optional, `mine` adds `hud` only when saved, and an app without the editor goes on using the learn order.
+- **Tests**: `hudLayout.test.ts` (the default equals today's at 667x375 and 932x430, snapping, the right half and safe area, nudging off another slot and the attack button, refusing with no free cell, re-fitting a wide layout on a narrow phone), `shared/plainsHud.test.ts`, `convex/plains.test.ts` ("the HUD editor's saveHud") and a room test that a saved assignment changes which skill slot 1 fires.
+
+## Skill feel as built (6 Dec 2026, `feat/plains-skill-feel`)
+
+Daniel's notes on 6 Dec 2026, as built. A patch: no version gate, and 2.16 phones keep working.
+
+- **Aiming while you charge**: a charge's preview (the Cleave wedge, the Twin Stab and Pierce lines, the Arrow Rain spot) follows the stick while it's pushed past 0.15, as `skillAim` does, else your lock, else your facing (`chargeAim` in `usePlainsRoom.ts`, on `skills.aim`). Arrow Rain's spot follows the same order (below). Before, the preview always pointed the way you faced.
+- **Arrow Rain's spot**: `rainSpot` in `shared/plains.ts`, the same in the room and on the phone, for the preview and the volley alike: while the stick is pushed past 0.15 (`stickPushed`), the stick's direction at full reach (the Archer's basic reach, 5.5); else your locked monster if it's in reach; else your facing at full reach. The spot is clamped to the map's edge only, never pushed out of a tree trunk. The phone says the stick was pushed with an optional `steered: true` on the release; a phone that doesn't send it (2.16) gets the lock first, as before. The closest-monster fallback and the 4-units-ahead spot (`RAIN_AHEAD`) are gone. Only the caster sees a ground circle while holding (`RainCharge` in `ClassFx.tsx`), growing with the hold to the volley's radius.
+- **Arrows with no target**: the Archer's basic attack, Double Shot and Roll Shot no longer fizzle or vanish with nothing in reach. They fly along your facing (or the cast's heading) to full reach. Double Shot's and Roll Shot's arrows hit the first monster on a narrow line (0.45 units either side, `lineTarget`) no farther than their reach; a basic attack already finds anything in reach in any direction, so with no target there's nothing on its line. The room sends a missed basic as `miss` with optional `from` and `to`, and a class shot that hits nothing as a new event `{ kind: "shot", fighter, skill, from, to }`. `filterStateFor` drops `shot` and strips `from`/`to` from `miss` for phones older than 2.16.0; 2.16 phones ignore the unknown `shot` kind and the extra fields on `miss`, so they see a plain miss. Twin Claw still fizzles with no target.
+- **Blink is instant**: it sets your spot at once (`pushEnd`, no push), through trees and rocks but never past the map's edge. A ring where you were and a ring where you land (`BlinkRings`), no trail.
+- **New movement numbers**: Dash 2.5 units in 300 ms (was 3 in 200 ms); Roll Shot 2.5 units in 500 ms with its arrow at 200 ms (was 300 ms, arrow at 120 ms); Charge 1.2 units in 400 ms (was up to 3.5 in 250 ms), with a red-orange aura and a slipstream trail. The Rogue's stab cycle is 550 ms, landing at 241 ms (was 615 and 269), from `JOB_BASICS.rogue` at 715/313 over the 1.3 Rogue speed.
+- **Trails at your back**: Dash, Pierce, Roll Shot, Twin Stab and Charge trails follow behind the body as it moves (`wakeOf` in `trailWake.ts`) rather than being laid down along the whole path at once. Pierce's trail is at most 1.4 units long.
+- **One beat per class** (`classPoses.ts`, `motionOf`): the bow is held by its middle grip and only the string draws, over about the first 60% of a shot, looses at the hit and recovers with a small kick (`bowDraw`); Double Shot draws twice, Roll Shot once mid-roll, Arrow Rain raises the bow to the sky and draws with the hold. The staff dips down and back, then rises forward and up, with the claw at the peak (Arcane Claw and Twin Claw share it). The Rogue's stab coils and drives straight out, twice for Twin Stab. Cleave's release is a foot stomp: the body drops and squashes for a moment at the hit (`stompDrop`, `stompSquash`), dust puffs out around the feet (`StompDust`), and a ground shockwave ring with a dark outer edge spreads under the greatsword arc, so it reads over the pale road. Only the sword and the greatsword swing; there's no sword arc for a bow, staff or dagger.
+- **Arrows land when they arrive**: the room still decides the hit when the arrow leaves the bow, but the phone holds an arrow's hit, its kill and what the kill gave you for the arrow's flight (`ARROW_FLIGHT_MS`, 160 ms, `splitFlights` in `earlyHits.ts`), so the number, the knockback and the death fade play as it lands. Basic arrows, Double Shot and Roll Shot; a Mage's claw doesn't travel, so it lands at once. The bow doesn't hit-stop when its arrow lands. Your own Pierce, Twin Stab and Charge hits wait the same way for your lunge to arrive (`lungeUntil`), so the first stab's number doesn't show while you're still mid-lunge.
+- **Where an arrow starts**: at the bow's tip as drawn at the loose (`bowTipReach` in `ClassFx.tsx`, from the shooter's hand in the loosed bow pose, their body size and their bow's size; lowered into the kneel for Roll Shot), not the middle of the body. Arrows are drawn in the world layer at a depth: shot away from the camera, just behind the shooter, so the arrow passes behind their head; shot toward it, in front of everything it passes.
+- **Other players on the playout clock**: other fighters were placed where the room was `shownBehind` ago but animated on the room's clock, so their bow loosed before their fighter caught up and their arrow (sent when the room lands it, up to the shooter's lead early) left before the string. Now their swing, cast, charge, guard, wall and portal moments are moved by the same playout delay (`drawnLater` in `smooth.ts`, in 10 ms steps so a gliding delay doesn't redraw everyone each frame), their trails and zones start on it too, and each of their arrows and claws waits for that fighter's drawn loose (`timeShots` in `shotTiming.ts`: the swing or cast plus its hit time, never before the room's hit nor more than `MAX_LEAD_MS` after it), with its damage number, kill and spoils held until it lands. Your own shots are unchanged.
+- **Twin Claw crosses**: a claw is three curved slashes drawn in across the target's centre (`ClawShot`); Twin Claw's second claw is mirrored, so it crosses the first. Which claw of a cast a hit is comes from `timeShots`' count per caster and cast.
+- **Arrow Rain's circle reads on the road**: its growing ring and the faint full-size ring have a dark outer edge (`rainShade`), as Cleave's shockwave does (`shockEdge`). Every ground ring is a circle squashed by the camera's tilt, so it reads as an ellipse on the ground rather than a flat-sided pill.
+- **Roll Shot rolls**: the body tucks and turns one backward somersault over the first 190 ms, comes up on a knee for the arrow at 200 ms, stays down a beat (120 ms) and stands by the end (`rollOf`), with a dust puff where the roll starts and where it ends.
+- **Twin Stab follows its real lunge**: the room sends a lunge's own time with the cast (`cast.moveMs`, Twin Stab and Charge; older rooms leave it out and the phone uses the full time), so a short lunge stabs when it arrives, not as if it had gone the whole 3 units.
+- **Animation drafts**: keyframes were drafted with agy (Gemini) and kept outside the repo; the shockwave, the Charge aura, the Blink rings, the Arrow Rain circle and the bow string came from it.
+- **Web check**: `plains-class-hud` seeds a classed Archer (`CLASSED_PERSON` in `sweepSeedData.mjs`), checks the Skills card lists Double Shot, Roll Shot and Arrow Rain and no Heavy attack, then opens the HUD editor from the Plains settings card (Settings, Edit HUD) and checks there's no chip band or chips and the first two rings hold Double Shot and Roll Shot (each ring's label names its skill).
+
+## Round 11: the world past The Forest 1 (6 Dec 2026)
+
+Daniel's brief (6 Dec 2026): "finish forest 2 and 3 on the same trajectory of levels, with horned mushrooms and blue slime that are harder, and monkeys and snakes for harder areas … forest should be 9-12, 12-15 and 15-18. beach branches off plains 3 and there are 2 beaches, just lv 13-14 and lvl 15-16 and there are crabs, pigs, pigs with ribbons, and lobsters. highlands 1-3 is next … bulls, hawks, boars and deer … 18-21, 21-24 and 24-27. ruins 1-3 … branches off highlands but it is locked for now and don't implement any monsters or assets, just a portal that isn't able to go through. it starts from lvl 23-26 for 1, then 26-29 and 29-32. implement these by pr (beaches would be 1 pr) highlands would be another. make it feel more like the levelling system of maplestory, every level is harder and longer than previous but not by a crazy amount." Then, asked in two rounds the same day:
+
+- **Q80, map levels:** ✅ The Plains 1 to 3 stay 1-3, 3-6, 6-9. **The Forest 1 becomes 9-12** (was 10-15), The Forest 2 12-15, The Forest 3 15-18. The Beach 1 is 13-14 and The Beach 2 15-16, reached from The Plains 3. The Highlands 1 to 3 are 18-21, 21-24 and 24-27, after The Forest 3. The Ruins 1 to 3 (23-26, 26-29, 29-32) are locked for now: a portal that doesn't take you, no monsters or art.
+- **Q81, the pace:** ✅ **Daniel's answer: +6% a level.** Lv. 1 to 10 stay as they are (`80 * 1.44^(L-1)`, about 20 minutes for Lv. 10 to 11 on the right map). From Lv. 10 each level takes about 6% longer than the one before: about 27 minutes at Lv. 15, 36 at Lv. 20, 48 at Lv. 25 and an hour at Lv. 29, about 12 hours from Lv. 10 to 30. The bar grows faster than that and each map's monsters give more EXP, as MapleStory's do. Options offered: +6%, +10% (recommended, about 19 hours) and +14% (about 30 hours). Lv. 1 to 10 changed after all in the levelling review (same day): see "The levelling review as built".
+- **Q82, which monsters where:** ✅ **Two kinds a map**, the harder one two levels above the easier, both inside the map's range: The Forest 2, horned mushroom 12 and blue slime 14; The Forest 3, monkey 16 and snake 18; The Beach 1, crab 13 and pig 14; The Beach 2, ribboned pig 15 and lobster 16; The Highlands 1, deer 19 and boar 21; The Highlands 2, boar 21 and hawk 23; The Highlands 3, hawk 23 and bull 26.
+- **Q83, special moves:** ✅ **Daniel's answer: a few special moves**, and all four offered: the **bull charges** (stops, paws the ground, rushes about 5 units in a straight line, a big hit and knockback), the **hawk dives** (circles out of reach, dives at you, and can only be hit while low just after a dive), the **monkey throws** (keeps a few steps away and throws a coconut you can walk out of the way of, for less than its touch) and the **snake lunges** (coils, then strikes 2 units forward fast, short range and high damage). Everything else walks at you with its own gait.
+- **Q84, the warning:** ✅ **A 0.6 s wind-up and a red mark on the ground** where the move will land or run. Walk or Dash out of it to dodge.
+- **Q85, the Ruins' portal:** ✅ **In The Highlands 2** (21-24), so the Ruins at 23-26 pick up at its top end.
+- **Q86, merging:** ✅ The agent merges each map PR itself once CI is green, CodeRabbit has nothing open and verify passes, then tells Daniel.
+- **Q87, #774's knockback:** ✅ Daniel: "it now waits for the room, which goes against your 4 Dec rule to show it on the client first. revert". Put back in its own PR first.
+- **Taken without asking** (say if not): ids `forest2`, `forest3`, `beach1`, `beach2`, `highlands1` to `highlands3` ("The Beach 1" is a field map, separate from the old Garden-side Beach older apps still reach); The Plains 3 gets a third portal for The Beach 1; every new map gets a first quest, a follow-up and a signpost as the others did, and each monster a 2-coin spoil; art is Garden classic through agy; schema changes are additive only.
+- **The PR split:** (1) the #774 revert; (2) The Forest 2 and 3, the +6% curve, the move system with the monkey and the snake; (3) the two Beaches; (4) The Highlands with the bull and the hawk, and the Ruins' shut portal.
+
+## The Forest 2 and 3 as built (6 Dec 2026, round 11's PR 2)
+
+- **Maps** (`PLAINS`): The Forest 1 is now **Lv. 9-12** (was 10-15) and gains a far portal to The Forest 2 (Lv. 12-15), whose far portal leads to The Forest 3 (Lv. 15-18). Each opens at its lowest level (`levelToEnter`), as since #785. Two of the easier monster spawn for each harder one, 20 kills a minute at most, no sword drop. Older apps see both as the Garden (`OLD_APPS_SEE`), so they never meet the new monsters.
+- **The EXP curve** (Q81, `expToNext`): Lv. 1 to 10 unchanged (`80 * 1.44^(L-1)`); from Lv. 10 the bar is `2,130 * 1.12^(L-10)`: 2,130, 2,386, 2,672, 2,992, 3,352, 3,754 at Lv. 15, 6,615 at Lv. 20, 11,659 at Lv. 25, 18,345 at Lv. 29 (153,473 from Lv. 10 to 30; it was 7.08 million on the 1.44 curve). Saved EXP past the new, smaller bars from Lv. 11 carries over on read (`settledProgress`), so a few players go up a level or more; nobody goes down. Quest EXP follows the bar at the map's lowest level, so The Forest 1's quests now give a share of the Lv. 9 bar (148 and 296, were 213 and 426). The Lv. 10 to 30 bars are still these; Lv. 1 to 9 and every monster's EXP (the table below included) changed in the levelling review: see "The levelling review as built".
+- **Monsters** (Q82), two levels apart as before, tuned with a model of a classed player's basic attacks (1 s a swing, 3 s walking a kill) so each level from 10 takes a little longer than the last, about 18 minutes at Lv. 10 to 28 at Lv. 18:
+
+| Monster | Map | Level | HP | Touch | EXP | Gait | Move | Spoil (2 coins) |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Horned mushroom | Forest 2 | 12 | 250 | 33-38 | 23 | hop | none | Mushroom horn, 2% |
+| Blue slime | Forest 2 | 14 | 310 | 37-43 | 28 | bounce | none | Blue slime gel, 2.5% |
+| Monkey | Forest 3 | 16 | 370 (350 until 8 Dec 2026) | 40-46 | 34 | leap | throws a coconut | Banana, 2.5% |
+| Snake | Forest 3 | 18 | 420 | 43-49 | 40 | slither | lunges | Snake skin, 2.5% |
+
+- **Special moves** (Q83, Q84; `MoveSpec` on a monster, `Move` on it while it makes one): in chase and in range (`triggerRange`) with its cooldown done, a monster stops and winds up for 0.6 s (`MOVE_WINDUP_MS`), then the move flies for `flightMs`; whoever is in the mark when it lands is hit (`inMoveMark`), through the same guards as the stomp (bump guard, Pierce, a safe window). The **monkey** throws at where you stood (4.2 units, a ring 0.85 wide, 550 ms flight, 30-35 before armour, every 3.8 s) and keeps 2.6 units away while it cools down (`keepAway`). The **snake** lunges 2 units at you along a lane 0.55 wide in 220 ms (52-60, every 4.5 s, a bigger knockback), and ends where the lunge does. Mid-move a monster takes hits but isn't stunned or knocked back (as the Giant Snail while it stomps) and its body doesn't hurt on touch. The room sends the move with the monster (`SeenMonster.move`) and a `landed` event; the phone draws the mark (`MoveMark`: it fills as the wind-up runs), the coconut in an arc (`MoveShot`), a crouch-and-shake wind-up on the monster, and the stomp's wave where it lands. An older app's room filter drops `landed` with the monster, like `stomp`.
+- **Quests** (three a signpost): The Forest 2: Horns and goo (10 horned mushrooms, 5 blue slimes, 25 coins), More horns and goo (20 and 10, 30), The dark woods (32 and 16, 35). The Forest 3: Monkey business (10 monkeys, 5 snakes, 30), Snakes in the grass (20 and 10, 35), King of the jungle (32 and 16, 40).
+- **The World map**: the board is now as wide as the world (520 at this PR) and scrolls sideways in a window as wide as the screen allows (`mapWindowWidth`), opening on where you are; it's no longer shrunk to fit. Roads are listed (`ROADS`) rather than drawn between neighbours in order, so a branch can hang off the main road (the Beach, next PR).
+- **Art**: Garden classic through agy: the four monsters and their defeated poses, the coconut, the four spoils and the two fields (`docs/plains/art/`, copied to `assets/images/plains/`).
+- **Hand-tested on web** (6 Dec 2026, a private local Convex and room, a Lv. 17 warrior in Mithril): standing in the mark, a coconut took 17 to 20 HP and a lunge 47 to 56; walking sideways for about half a second once the mark showed dodged both, every time. The ring showed for about 0.9 to 1.15 s before the coconut landed and the lane for about 0.8 s, against 0.25 to 0.4 s to walk out of either, so the moves stay as specified. Tuned from what the screenshots showed: the coconut is drawn 0.5 units wide (was 0.38, smaller than the coconuts painted in the field), and its arc now grows with the throw (0.4 + 0.25 a unit, at most 1.3) and comes down to the ground at the mark (it used to climb 2.2 units on a short throw and end 0.9 units above the ring). On the World map the spots sit further apart (the board is 208 high, was 190), so "You are here" no longer covers The Forest 2's level line or the region's name. The board, 520 wide, fits on every landscape phone, so it scrolls only once later maps widen it.
+- **Art, finished the same day**: Gemini's quota ran out before the defeated monkey, the defeated snake and the snake skin; they shipped in the first push as stand-ins and were redrawn through agy once it reset, in the same style. The Blue slime gel is the Slime gel recoloured to the blue slime's colours, and stays.
+- **After CodeRabbit's review**: a snake's lunge stops at the first tree trunk in its way (`reachPastTrees`) instead of running through it, and the mark ends there too; the phone keeps a move from the earlier of two room updates when the later one no longer has it, so the mark and the coconut last until the shown landing; your strike doesn't knock a monster back on the phone while it makes a move, since the room doesn't; and a lunge's lane is drawn as wide as the ground it hits whichever way it runs (`laneOnScreen`; a lane running down the screen was drawn 38% too thin).
+- **Schema**: none. Map ids are strings in the schema already; `killsBy` and `quests` are records.
+
+## Potions: cheaper reds, greater and mega as built (6 Dec 2026, `feat/plains-potions`)
+
+Daniel, 6 Dec 2026: "change the price of potion to 10 for 1 coin ... also add a greater potion which heals 75 which is 4 for 1 coin, and mega potion which heals for 150 is 2 for 1 coin". Grill round 2 (Q99): "you can choose which one from the bag, it looks different". The plan was `docs/plains/plans/potions.md` on #790.
+
+| Potion | Heals | Pack (1 coin) | HP a coin | Bottle |
+| --- | --- | --- | --- | --- |
+| Red | 30 HP | 10 (was 5) | 300 | red `#E0514F`, round bulb |
+| Greater | 75 HP | 4 | 300 | orange `#F08A2C`, taller bulb |
+| Mega | 150 HP | 2 | 300 | cream white `#F6F1E4`, bigger bulb, gold cork and a gold band round the neck |
+
+- **Packs** (`POTIONS[id].pack`, `PACK_PRICE`): a pack always costs 1 coin, so coins stay whole everywhere. Wilfred's Potions tab has a row per potion with "Buy one pack" and "Buy 5 packs" (red 10 and 50, greater 4 and 20, mega 2 and 10); 5 coins is under the 10-coin confirm, so neither asks first. No level requirement, still 100 of each kind at most, and one 0.5 s gap between drinks whatever the kind.
+- **The potion slot drinks the potion you chose**: tap a potion in the Bag to put it in the slot ("In slot" on its chip). The choice is saved per account (`plainsProfiles.potionSlot`, `plains.choosePotion`) and is red until you choose. The slot shows that potion's bottle and count; when it runs out the slot shows it empty, dimmed at 0, and never switches by itself. The room is only ever told the id drunk, as before.
+- **The drink aura** takes the colour of what was drunk: red, orange, or white with a gold ring.
+- **Older apps**: their slot drinks red, their Bag and shop list only red, and Convex now gives them 10 a pack, so their "Buy 5" brings 10 and "Buy 50" brings 100 for 10 coins (refused unless they hold none). Their toast reads the real count from the reply. Someone else's greater or mega drink shows as a heal number and a red aura on an older phone.
+- **Web check**: `wilfred-potions` signs in as a seeded player holding all three (`POTION_PERSON` in `sweepSeedData.mjs`), checks the three shop rows and their buttons, then in The Plains 1 puts mega, greater and red in the slot from the Bag and reads the slot each time.
+- **Schema**: one optional string, `plainsProfiles.potionSlot`. `buyPotions` keeps its arguments and reply.
+
+## Skill rings fade and light up as built (6 Dec 2026, `feat/plains-skill-ready`)
+
+Daniel, 6 Dec 2026: "for the skills, don't add numbers in the middle that show the cooldown but just make an animation when it becomes ready, it lights up and becomes faded when on cooldown". Plan in #791; Q100 took every recommendation. App only: no room, Convex or schema change.
+
+- **While cooling**: no number. The icon fades to 35% (`COOLING_ICON_OPACITY` in `skillReady.ts`) over 120 ms and the ring's border dulls to `colours.well`, as the potion slot's does. The dark sweep stays (`CooldownPie`, now without `seconds`), drawn under the faded icon, so you can still see how long is left. The web key pill stays at full strength.
+- **When ready**: a 450 ms flash (`flashAt`, `ReadyFlash.tsx`), on the UI thread:
+
+| Time | Icon | Ring border | Halo |
+| --- | --- | --- | --- |
+| 0 ms | opacity 0.35 to 1, scale 1.18 | a 2.5 pt light gold border (`skillReady`, `#FFE08A`) laid over the ring | a ring the size of the skill ring, light gold, opacity 0.9 |
+| 0 to 150 ms | holds at 1.18 | gold | grows to 1.15x |
+| 150 to 450 ms | eases back to 1 | the gold fades out, leaving the ring's own 1.5 pt `colours.ring` border | grows to 1.45x and fades out |
+
+- **When it flashes**: only when a slot goes from cooling to ready (`flashes`). Not on joining, not when the HUD editor changes the slot's skill, not for an empty slot. A fizzle refund flashes (the skill really is ready again); a reconnect doesn't (`skills.rejoins` in `usePlainsRoom.ts` goes up where the cooldowns are cleared). Every slot and every skill, Beginner or class.
+- **Quieter motion**: the World's Motion setting (`useBatterySaver`: "saver", or "auto" with the system's Reduce Motion) drops the pop and the halo. The fade happens at once, and the border turns gold for 300 ms (`STILL_FLASH_MS`) and back.
+- **Screen readers**: the ring reads "Dash, ready" or "Dash, cooling down"; an empty slot is still "Empty skill slot". No announcement when a skill comes back, and the ring isn't marked disabled while cooling.
+- **The potion slot**: its icon fades to 35% during the 0.5 s drink gap as well as its border dulling. No flash.
+- **No haptic** (Q100).
+- **Web check**: `plains-skill-ready` takes the classed Archer into The Plains 1, presses Q (Double Shot) and checks the ring reads "Double Shot, cooling down" with its icon at 35%, the sweep and no digits, then waits for "Double Shot, ready" with the halo showing and the icon back at full strength, and for the halo and gold border to settle. A second page with Reduce Motion checks the icon fades at once, then that the ring turns gold with no halo when ready. The flash's and the fade's timers pass `ReduceMotion.Never`, or Reanimated would skip them under the system setting: the still flash would never light up, and a player who chose full motion would see the fade jump. Casting again during a flash cuts it short, so the new cooldown shows only the fade.
+
+## The levelling review as built (6 Dec 2026)
+
+Daniel's brief (6 Dec 2026): "review the levelling system. levelling up should become harder per level (assuming
+they are hunting mobs around their level), a bit harder than previous level but not out of hand. increase exp
+received by mobs that are higher level according to this increase as well". The plan, the model, every table and the
+alternatives are in `docs/plains/plans/levelling-review.md`; built in #789.
+
+- **The bar** (`expToNext`): below Lv. 10 it counts down from 2,130, 1.29 times a level and 1.71 times on the first
+  level of a new map (Lv. 3, 6, 9): 92, 119, 204, 263, 339, 580, 749, 966, 1,651, then 2,130. From Lv. 10 #787's
+  `2,130 × 1.12^(L − 10)`, unchanged. 4,963 EXP to Lv. 10 (was 4,658).
+- **Monster EXP** (`monsterExp`, Q98): by the monster's level only, never the player's: 3 at Lv. 1, about 23% more
+  a level up to 20 at Lv. 10, then 10% more a level. Green snail 3, blue snail 5, red snail 7, stump 11, mushroom 16, Giant Snail 20,
+  slime 22, horned mushroom 24, blue slime 29, monkey 35, snake 43. Every monster takes its EXP from it.
+- **Pace**, hunting on the right map: Lv. 1 about 3 minutes, then each level 13% to 27% longer than the last to
+  about 18 minutes at Lv. 10 (no more drop on reaching a new map); from Lv. 11 +2% to +9% a level in the forest.
+  Exceptions: Lv. 20 −1% (the class weapon), +5% to +12% a level once you out-level The Forest 3 (from Lv. 19, until
+  The Highlands), Lv. 9 and 10 +25% and +27%. About an hour to Lv. 10 and 12.3 hours from 10 to 30.
+- **Existing players**: Lv. 1 to 9 keep their level and EXP. Lv. 5 (344 to 339) and Lv. 8 (1,027 to 966) got smaller
+  bars, and EXP past them carries over (`settledProgress`): a level up for anyone within 2% or 6% of it. Elsewhere at
+  most about 1.5 minutes more play. Quest EXP follows the bar; `LEGACY_EXP_PER_KILL` is empty (no map's best kill
+  went down).
+- **Tests**: `shared/plainsPace.test.ts` runs the model on the real monsters, maps and swords and fails if any level
+  is quicker than the one before (Lv. 20 excepted); `shared/plains.test.ts` pins the bars and checks every monster is
+  on `monsterExp`.
+
+## The Class tab's Moves card as built (round 12, 6 Dec 2026)
+
+Daniel's brief (6 Dec 2026): "for the classes tab for the 4 classes, show animations or previews in the tab of the
+skills and attacks." The plan is [`docs/plains/plans/class-previews.md`](plans/class-previews.md) (from draft #793); Q93 to Q95 and Q102 decided it.
+
+- **Where**: `src/world/plains/MovesCard.tsx`, right under the class card on every trainer's Class tab, above the
+  quest or status card, at every status and for every player (Q95). testIDs `class-moves-<job>`, `class-move-<id>`
+  (the basic's id is `basic`) and `class-move-preview-<id>` for the box.
+- **Rows and copy**: the basic attack then the class's three skills in `skillsOfJob` order (and, since the upgrades'
+  PR 7, their six upgrades after them under an "Upgrades" heading: "Upgrades, PR 7 as built"). Skills take their name
+  and `blurb` from `JOB_SKILL_TABLE` and their numbers from `jobSkillNumbers(id, 1)`, so they always match the Skills
+  card; basics take `JOB_BASIC_BLURBS` and `basicNumbers(job)` (`shared/plainsJobs.ts`), worked out from `JOB_BASICS`
+  and `JOBS`. Each row is one button whose label reads the name, the line and the numbers.
+- **The preview** (`MovePreview.tsx`): a 112 x 72 pt box at 22 px a unit through `fixedCamera` (`plainsCamera.ts`).
+  The stand-in fighter wears a plain look (`STAND_IN_LOOK`) and the class's Lv. 10 weapon and is drawn by the field's
+  own `FighterArt` with `bare` (no name tag or class badge); the practice snail is the green snail drawn by
+  `MonsterArt` with `bare` (no level or HP bar). Claws, arrows, zones, trails, charges, auras and the crit spark come
+  from the field's own renderers, so the preview always matches the field. Distances inside the box are scaled by
+  0.7 and the snail stands closer than the real reach; the numbers line gives the real ones.
+- **The timeline** (`moveTimeline.ts`, pure and unit-tested): `previewFrame(job, move, t)` gives the fighter, the
+  snail and the effects at `t`, with every time taken from the room's tables (`swingMs`, `hitAtMs`, `hitsAtMs`,
+  `minHoldMs`, `fullMs`, `moveMs`, `rainVolley`, `cleaveArea`, `healCircle`). Moves start 300 ms in; a fighter who
+  moved walks home at their class's walking speed before the loop ends, so loops join without a jump. Arrow Rain
+  holds for half the full charge, which is four volleys (Q102). Iron Wall's glow shows for 1.5 s of its 6.
+- **One clock**: one `requestAnimationFrame` loop stepped to 50 ms (20 frames a second) drives the playing row only;
+  the others show their still frame (`stillAt`) and are memoised. `nextPlaying` cycles down the four rows after each
+  loop and a 500 ms rest; a tap restarts that row and the cycle carries on from it. The clock stops with Reduce
+  Motion or the saver setting (`useBatterySaver`), in the background (`useForeground`) and when the tab closes. It
+  doesn't pause when scrolled out of view (Q102).
+- **Moved out of `PlainsView.tsx`** without changing them: `FighterArt.tsx` (`FighterView`, `FighterArt`, `artClock`
+  and the pose, swoosh and sword helpers), `MonsterArt.tsx` and `FlyingArrow.tsx`. The only additions are the `bare`
+  props, which the field never passes.
+- **Tests**: `moveTimeline.test.ts` (rows, hit times against the tables, charge lengths, loops that join, everything
+  inside the box, still frames, the cycle), `shared/plainsJobs.test.ts` (`basicNumbers`), `plainsCamera.test.ts`
+  (`fixedCamera`), `src/world/reduceMotion.test.ts`. Web check `plains-class-moves` runs on Playwright's page clock:
+  it opens Josh's Class tab and checks the four Archer rows' rank-1 numbers, taps Roll Shot, stops the clock and checks
+  that 300 ms later Roll Shot is still the row playing and its scene (inside the border) has changed while Basic's
+  hasn't, checks the four Rogue rows at Wilfred, then checks Reduce Motion keeps Arrow Rain still over 1.5 s.
+- **Reduce Motion while the app runs**: reanimated's `useReducedMotion()` keeps the value it read at start, so
+  `useBatterySaver` (`src/world/settings.ts`) now follows the system setting through `src/world/reduceMotion.ts`
+  (read again on change and on coming back to the foreground). Every World surface on the battery saver gets this.
+
+## Equipping from the Bag in a map as built (7 Dec 2026, `feat/plains-bag-equip`)
+
+Daniel, 7 Dec 2026: "allow equipping equipment from the bag inside the plains/fighting area". This replaces Q52's read-only in-map Bag for gear (the potion choice was already writable since #796).
+
+- **The Bag in a map** equips, swaps and takes off gear like the Garden's Bag: the same rows, buttons and `plains.equip` mutation, which no longer refuses a player whose place is a map. Ownership, level and class checks are unchanged and stay in Convex.
+- **The room picks it up from Convex, not the phone**: once `plains.equip` succeeds the phone sends `{ t: "gear" }`. The room treats it like `skills`: it reads the profile again (`joinFor`) and sets the fighter's gear from `equipped` (`gearSeen`), so damage (`swordDamage`), defence and the look all change, and the profile key sends the new look to everyone in the map. The message carries nothing the room trusts. Refreshes share `relearn`'s 2 s gap (`SKILLS_GAP_MS`): a second one inside it waits for the tick, so a burst of taps is one read. A read that fails (network or Convex error) is tried again after the same gap; a profile Convex refuses isn't asked for again. Max HP doesn't depend on gear, so HP is untouched.
+- **Any time, mid-fight too**: you can equip while fighting or while down. Opening the Bag doesn't pause the fight. A change made while down is saved and the room has applied it by the time you get up.
+- **Gear that just dropped**: its row shows "Saving" (disabled) until the room has saved it to Convex. A gear drop now makes the next tick save at once (`saveDue`), so that is about a second, not the usual batch wait.
+- **Level for the check** is the saved level. A level up saves at once, so a sword that needs the new level is equippable a moment after the level up lands.
+- **Older apps** keep their read-only in-map Bag with its "Change your gear back in the Garden." note. An older room (before this worker deploys) ignores `gear`, so the new look waits for the next map; the mutation still saves it.
+- **Web check**: `plains-bag-equip` takes a seeded Lv. 4 fighter (`BAG_EQUIP_PERSON`, wearing the Bronze sword) into The Plains 1, equips the Starter sword from the Bag, waits for the fighter's sword marker (`plains-me-sword-<id>`, drawn from the room's state) to change, then puts the Bronze sword back.
+
+## The QoL fixup as built (round 12, 6 Dec 2026)
+
+Built from the plan in `docs/plains/plans/qol-fixup.md` (draft #792), with every open question taken as recommended (Q101).
+
+- **Teleport vs walk in Convex** (Q88): `world.travel` takes an optional `teleport` flag. A trip is a teleport when the phone says so, or when it can only be one: no pad joins the two places and `canTeleport(from, to)` allows it (the Garden or any field map, from anywhere in the World: `shared/world.ts`, next to `canTravel`; `FIELD_PLACES` is pinned to `PLAINS_MAPS` by a test, and `OLD_APPS_SEE` is built from it). Only a teleport checks your level (`tooLowFor`, "Reach Lv. N to go to …"). A walk through a portal never does. A cheat could skip the room's 6 s calm by calling `travel({ teleport: true })` from inside a map; Convex can't see the calm, so the room stays the gate for honest phones, as it is for portal walks. Accepted, as the plan says.
+- **Portals at any level** (Q89): `standOnPortal` counts down on every portal. Standing on a portal to a map above your level shows "Your level is too low for this area" (`plains-too-low`) over the portal timer, and the portal still takes you. The World map keeps its lock and red level for teleports. This replaces Q73's 5 Dec rule ("a map is now shut to anyone below …") for portals. Daniel, 6 Dec: "make it so you don't need to reach that lvl to go through the portal (you just cannot tp there)". Tested on each side: the sim (`a portal counts down at any level`), the room (a Lv. 1 player gets the portal event to The Plains 2 while a World map teleport there is refused with `why: "level"`), Convex (`a walk through a portal goes at any level`) and the app (web check `plains-portal-level`: a Lv. 2 player sees The Plains 2 locked on the World map, walks onto The Plains 1's portal by the minimap's dots, sees the warning and arrives).
+- **The phone asks, and never strands itself**: the World map in the Garden (and every other World place) and in a map sends `teleport: true`; a portal walk sends nothing. `usePlainsRoom` returns `rejoin()`, and `PlainsField`'s `stayed` (the `failed` callback of every portal, teleport and leave trip) calls it: when a trip is refused after the room has closed, the phone says a fresh `hello` (not `back`) and comes out at the portal from where it first came, or the map's start. Before, the socket was closed and nothing reconnected: the field froze with no room.
+- **Per-map edge trees** (Q91): `PLAINS[map].trees` (`treesOf(map)`), ids `<map>-<index>`, replace the seven shared `TREES`. Collision is per map, so `inBounds`, `moveToward`, `slideStep`, `walkStep`, `pushEnd` and `reachPastTrees` take the map (the room passes `field.map`, the phone the map it's in; no module-level map, since one isolate can hold several rooms). `inMap` stays map-free. The rule each list keeps (tested for every map): trunks in the top band (`z <= -7.2`) or the side bands (`|x| >= 9.6`), none along the bottom; 2.2 from both gates, the branch gate the Beach and the Ruins will use (`GATE_SPOTS`), the three arrival spots beside them, the start and the signpost; 1.5 apart; inside the map. Lists are the plan's appendix generator, unchanged: 16 round in The Plains 1 and 2, 16 autumn in The Plains 3, 26 and 27 pine and round in The Forest 1 and 2, 23 palms in The Forest 3. Later maps use the same rule and generator with their own seeds.
+- **Tree sprites** (`Tree.tsx`, `TREE_ART` in `plainsArt.ts`): one image per kind, foot on the trunk, over the same ground shadow, fading to 35% near you as before. Each kind has a half-width in units and its picture's aspect; `treeReach`/`treeTall` feed `inView`. The minimap has no tree dots (open question 4).
+- **Quest EXP** (Q92): `questExp` pays `expToNext(questLevel) * questBarShare(questLevel) * 1.2^step`, where `questLevel` is the lower whole level of the middle of the map's range, `questBarShare` is 0.5 to Lv. 10 easing in a straight line to 0.25 at Lv. 25 (a third at Lv. 20), and `step` is 0, 1, 2 for a first quest, its follow-up and the third. On the levelling review's bar (#789, merged first; the plan allowed for it, Q97/Q98) The Plains 1 and 2 pay a little more than the plan's table: The Plains 1 60 / 71 / 86 (bar 119 at Lv. 2), The Plains 2 132 / 158 / 189 (263 at Lv. 4). The Plains 3 is set by hand (`firstQuestExp: 200` in its `MapSpec`, the follow-ups still 20% more each): 200 / 240 / 288 (the formula gave 375 / 449 / 539). Daniel, 6 Dec: "quests should give around 200-300exp for the 3rd the plains 3 signpost", read as all three of the third signpost's quests (The Plains 3) inside 200 to 300, so the 20% steps stay and its first quest still pays more than The Plains 2's last (189). A later map can set `firstQuestExp` the same way. The forests are as in the plan: The Forest 1 1,065 / 1,278 / 1,534, The Forest 2 1,346 / 1,616 / 1,939, The Forest 3 1,682 / 2,018 / 2,422. With the 36 EXP its 12 snails give, claiming Snail trouble at Lv. 1 levels you up. `classQuestExp()` is unchanged.
+- **Giant Snail EXP**: 150 a kill (`GIANT_SNAIL_EXP`), was `monsterExp(10)` = 20; every other monster stays on `monsterExp`. Daniel, 6 Dec: "giant snail should give a lot more exp, around 180exp?", then "giant snail should be around 150 actually". The Plains 3's claim ceiling (`maxExpPerKill`) follows its best kill, so it is 150 a kill now; Convex deploys before the room, and raising a ceiling needs no `LEGACY_EXP_PER_KILL` entry.
+- **Older apps**: a portal to a map above an older phone's level now counts down in the new room and its `travel` (no flag) is a walk, so it works; the older phone shows its old "Reach Lv. N to go through" line while it counts down. An older World map's jump between maps no pad joins is inferred as a teleport and now works instead of stranding the phone, and the Garden's older World map reaches every map at or under your level. An older phone predicts against the seven old trees while the room uses the edge rows; the room's position wins through the usual correction near an old tree spot. Its Quest card shows the old EXP; Convex pays the new. No schema change; `travel`'s new arg is optional.
+- **The World map, bigger and wider** (Daniel, 7 Dec: "make the world map bigger and wider when viewing, and put it on the top instead of skills for when you are in the garden (replace it)"): `worldMapZoom` grows the whole board (spots, dots, names, roads, height) up to 1.4 times when the screen is tall enough (its height less 180 for the card's header and margins), and `worldBoardWidth` spreads the spots sideways to fill the screen up to 900 wide, never below the board's own size, so it still scrolls on a phone held upright. The screen margin beside the card is 8 (was 12). The Garden spot sits at 52 (was 44) so "You are here" clears the board's left edge when zoomed.
+- **The Garden's top bar**: the World map button (`world-map-open`, a map icon) takes the Skills button's place. Skills moves into the World menu in the Garden, in the World map's old place on the bottom row (`world-menu-skills`, "Skills (N)" while N points wait); everywhere else the menu keeps the World map. The Plains HUD's Skills button is unchanged. Verify checks that opened the map from the menu (`plains-teleport`, `plains-portal-level`, `plains-class-hud`, `plains-skill-ready`, `wilfred-potions`) tap `world-map-open`, and `plains-class-hud` opens Skills from the menu.
+- **Comments left as they were**: the no-comments rule keeps existing comments untouched, so two older comments still describe the 5 Dec lock (above `tooLowFor` in `shared/plains.ts`, and above the level check in `convex/world.ts` `travel`), and one in `standOnPortal`. Three still give the Giant Snail 20 EXP from `monsterExp`: above `monsterExp` and above `LEGACY_EXP_PER_KILL` in `shared/plains.ts`, and in the EXP cap test in `shared/plains.test.ts`. The code under them is as above.
+- **After Greptile's and CodeRabbit's reviews**: `inBounds` resolves a trunk and the map's edge together. A spot pushed out of a trunk that stands over the edge used to land outside the map (The Plains 1's tree at x 11.1 pushed to x 11.43); now it goes to the nearest spot on the trunk's rim inside the map, the rim's crossing with the edge when the straight push leaves it (tested for every trunk of every map). A snake's lunge stops where its line meets the edge (`reachInMap`) as well as short of a trunk, so it no longer turns along the wall. The World map sizes itself from its own layout, not the window, so it fits inside the turned field in the Plains. Away from the Garden and the Café the World map now loads your level while it's open, so its locks show in the chapel, home and backyard too, and a tap on a map waits until the level has loaded. The `plains-teleport` check confirms it arrived in The Plains 3 by the minimap's name and its portal to The Forest 1.
+- **The `plains-player-hp` flake** (CI on cba6d80, third of three runs): the watching player stays in The Plains 1 between runs, idle by the Garden portal, and snails knock it about until a push leaves it on the portal for 1.5 s and it walks back to the Garden. The hurt player then has no one to walk away from. Nothing from this PR sends a player to the Garden: a World map teleport and a portal walk go only where the phone asks, a refused trip only rejoins the same map, and the Garden's World map button isn't shown in a map. In the shared sim, a Lv. 4 player left at The Plains 1's arrival from the Garden goes through the Garden portal within 4 minutes in 4 of 40 seeds on this branch and 10 of 40 on main before it. The check now walks the watcher at least 4 units right of the Garden portal (by the minimap's dots) before it starts.
+- **Art** (Q90, Garden classic through agy, Gemini 4 Neon; `docs/plains/art/`, copied to `assets/images/plains/`): the four tree sprites (`tree-round`, `tree-autumn`, `tree-pine`, `tree-palm`, 384 px wide, trunk foot centred on the bottom edge) and the six fields repainted from the old pictures, same size and composition, with the fences, trees, bushes, logs, hay bales, big rocks, the Plains 2 pond and the Forest 3 palms and coconut piles taken out; the forests keep a faded treeline above the horizon only (open question 2). Each repaint was checked against the old picture: the sandy path is where it was.
+
+## The Beach 1 and 2 as built (round 11's PR 3, 7 Dec 2026, `feat/plains-beaches`)
+
+Built from the plan in `docs/plains/plans/beaches.md` (draft #794) on top of the QoL fixup (#798), the levelling review (#789) and the ranged pacing (#802), with every open question taken as recommended (Q104).
+
+- **Maps** (`PLAINS`, ids `beach1` and `beach2`, after `forest3` in `PLAINS_MAPS`): The Beach 1 (Lv. 13-14) and The Beach 2 (Lv. 15-16), a side road off The Plains 3. The Plains 3 gets a third portal, the **branch gate** (`BRANCH_GATE`, (3.0, 7.9), the middle of the bottom edge, which the QoL fixup's tree rule already kept clear): 13.6 from the near gate, 17.4 from the far gate, 11 from the signpost; on screen it sits between the joystick and the attack button. The Beach 1's near gate leads back (you come out beside the branch gate) and its far gate on to The Beach 2. Two of the easier monster spawn for each harder one, 20 kills a minute at most, no sword drop, palms along the edges from the QoL fixup's generator (seeds 31 and 32, step 2.6, one row: 18 a map). The old Garden-side `beach` place is untouched: older apps still walk there from the Garden, it is not on the World map, and nothing joins it to the new maps (`placeName("beach1")` is "Beach 1"). The gate moved to The Forest 1 on 7 Dec: see "The Beach branches off The Forest 1" below.
+- **Monsters** (Q82, Q98: EXP from `monsterExp` of the level; no special moves, Q83):
+
+| Monster | Map | Level | HP | Touch | EXP | Wander / chase (x walk) | Gait | Spoil (2 coins) |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Crab | Beach 1 | 13 | 280 | 35-40 | 27 | 0.40 / 0.62 | scuttle | Crab claw, 2% |
+| Pig | Beach 1 | 14 | 325 | 37-43 | 29 | 0.42 / 0.66 | trot | Truffle, 2.5% |
+| Ribboned pig | Beach 2 | 15 | 345 | 39-44 | 32 | 0.42 / 0.66 | wiggle | Pink ribbon, 2.5% |
+| Lobster | Beach 2 | 16 | 385 | 40-46 | 35 | 0.32 / 0.50 | glide | Lobster tail, 2.5% |
+
+  The pig has 325 HP, not the plan's 320, so a Lv. 14 level in The Beach 1 isn't quicker than a Lv. 13 one on `plainsPace.test.ts`'s yardstick (20.9 against 21.0 minutes at 320; 21.5 at 325).
+- **Pace** (`shared/plainsPace.test.ts`): the main road's pace is measured on the main road only (a branch map at the same entry level no longer counts as "the right map"), and a new test holds each Beach level within 15% of the main road's and no quicker than the one before. On the yardstick (a Lv. 10 class weapon swung once a second): The Beach 1 21.0 and 21.5 minutes at Lv. 13 and 14 (The Forest 2 20.7 and 22.5), The Beach 2 24.0 and 26.2 at Lv. 15 and 16 (The Forest 3 24.4 and 24.8). With each class's `sustainedDps` at rank 1 (Warrior 1.46, Rogue 2.02, Archer 1.05, Mage 1.11 rolls a second, after #802): Warrior 15.6 / 16.8 / 18.3 / 19.8 minutes for Lv. 13 to 16 on the Beach, Rogue 13.2 / 14.8 / 15.8 / 17.0, Archer 19.2 / 20.9 / 23.4 / 24.1, Mage 19.2 / 20.9 / 22.1 / 24.1; every class keeps the forest's order and stays within a minute or two of the forest at the same level.
+- **Gaits** (`gaitPace`, `gaitLift`, `gaitTilt`, `facesCamera` in `shared/plains.ts`): the **crab scuttles**, moving 0.6 of every 700 ms at 1/0.6 of its speed (so it covers the same ground as a steady walker, tested to 15% over 5 s in the room) and standing still between, drawn facing the camera whatever its heading (no left-right flip, also for its corpse) and rocking up to 4 degrees each burst. The **pig trots**: steady pace with a quick small bounce (`|sin|` over 380 ms, drawn at the 0.16 bounce scale). The **ribboned pig wiggles**: the trot plus a sway of up to 7 degrees every 300 ms. The **lobster glides** like the snails. Lift and tilt show only while the monster moves. The room needs nothing new: `moveMonster` already scales by `gaitPace`.
+- **Quests** (three a signpost, Q103/Q104: coins as the forests at the same levels, no 30 cap): The Beach 1: Pinch and oink (10 crabs, 5 pigs, 25 coins), Snip snap (20 and 10, 30), Hog wash (32 and 16, 35). The Beach 2: Pretty in pink (10 ribboned pigs, 5 lobsters, 30), Lobster pot (20 and 10, 35), Shore thing (32 and 16, 40). EXP from the QoL fixup's formula with no `firstQuestExp`: The Beach 1 (middle level 13) 1,346 / 1,616 / 1,939, the same as The Forest 2; The Beach 2 (middle 15) 1,564 / 1,877 / 2,252, between The Forest 2 and 3.
+- **The World** (`shared/world.ts`): `beach1` and `beach2` in `PLACES`, `PLACE_TITLES`, every per-place record and `FIELD_PLACES` (so `OLD_APPS_SEE`, `canTeleport` and the Garden fallback for older apps cover them). World pads: The Plains 3's `beach1` pad at (3.2, 3), the Beach maps' pads at the usual near and far spots. App records: `PLACE_ICONS` (crab), `PLACE_MARKS` ("map"), `BUILDERS` (`buildGarden`).
+- **The World map** (`src/world/plains/worldMapLayout.ts`, pure, tested in `worldMapLayout.test.ts`): a third row for branches under the main road. The board is 278 high (was 208); the main road's rows moved up to 62 and 140 (the Garden between, at 101), the branch row is at 228: The Beach 1 straight below The Plains 3, The Beach 2 to its right. Regions take an optional `top` and `titleX`: The Beach is a sandy box (`beachGround`, `beachSpot` in the palette) from x 200 to 480 and y 188 down, drawn over the Plains and Forest grounds, its name 8 below its top at x 442, to the right of both spots: centred, it sat under the "You are here" tag of whichever Beach you were in (seen in the first verify screenshots). A test holds every region's name clear of every spot's dot, name, level and tag. Dots take their colour from their region (`regionOf`). The board scrolls up and down too (`mapWindowHeight`, a vertical `ScrollView` round the horizontal one, `world-map-window`) when the window is shorter than the board, and opens on your row as it already opened on your column. With the taller board, `worldMapZoom` zooms less on a mid-height screen (1 at 430 high, was 1.2).
+- **Art** (Garden classic through agy, Gemini 4 Neon, one picture a call; `docs/plains/art/`, copied to `assets/images/plains/`): the four monsters and their defeated poses, the four spoils and the two fields, painted with nothing that looks solid (Q90).
+- **Older apps** (2.16.x and before): they don't know the ids, so a player whose saved place is a Beach sees the Garden (`placeFrom`) and never opens a Beach room; their World map has no Beach. In The Plains 3 an older phone draws no branch gate and its prediction doesn't know it. The room does: standing on that spot for 1.5 s, the older phone's fighter shows the rising portal aura and the room sends `portal` to `beach1`, which the older phone ignores because its own `portalAt` finds no portal there (since #750's stale-event guard). So it stays in The Plains 3, and the aura repeats every 1.5 s while it stands on the invisible spot. Open question 4's tighter answer (skipping the countdown for phones that don't know the map) was not taken, as recommended. Convex: `travel` and `acceptClaim` read the maps from `PLAINS`, so nothing new; no schema change, no new function.
+- **Tests**: `shared/plainsBeach.test.ts` (maps, gate, trees, levels, monsters, spawns, gaits, quests, spoils, claims, room paths); updated `shared/plains.test.ts`, `shared/world.test.ts`, `shared/plainsPace.test.ts`, `convex/plains.test.ts` (branch gate walk at Lv. 6, teleports from Lv. 13 and 15, Pinch and oink pays 25 coins and 1,346 EXP), `convex/world.test.ts`, `src/world/plains/hudLayout.test.ts`. Web check `plains-beach` (seeded Lv. 15 Warrior, person 29): the World map on a 667x375 window, The Plains 3's branch gate walked by the minimap's dots into The Beach 1, "You are here" on The Beach 1, and a teleport from the Garden to The Beach 2.
+- **Schema**: none.
+
+## Monster and quest EXP rebalance (7 Dec 2026, `feat/plains-exp-rebalance`)
+
+Daniel, 7 Dec: "make mobs give more exp and quests give less, currently quests give like most of a lvl and around 50x what a mob gives, maybe reduce it to around 30x a mob, but make each mob give a bit more exp overall so it becomes around 40x overall (125%)". Then: "I don't want this just to be from level 10 maps, but overall all maps according to each level ... I want the mobs killing to also be satisfying. And the quest to be a nice bump to that."
+
+- **Monsters give 25% more** (`monsterExp`): 4 at Lv. 1 (was 3) and 25 at Lv. 10 (was 20), the same curve. Green snail 4, blue snail 6, red snail 9, stump 13, mushroom 20, slime 28, horned mushroom 30, crab 33, blue slime 37, pig 37, ribboned pig 40, monkey 44, lobster 44, snake 54. The Giant Snail stays at Daniel's 150 (6 Dec).
+- **One quest rule on every map, by level** (`questBarShare`): a first quest pays 30% of the bar at the map's middle level up to Lv. 10, easing to 20% at Lv. 25; follow-ups 20% more each (so a third quest is about 43% of a bar). It was a half to Lv. 10 and a quarter at Lv. 25, about 50% to 74% of a bar per quest. The Plains 3's own `firstQuestExp: 200` is gone: the rule gives it 225 / 270 / 324, inside Daniel's 200 to 300 for its first two.
+- **Numbers**: The Plains 1 36 / 43 / 51, The Plains 2 79 / 95 / 114, The Plains 3 225 / 270 / 324, The Forest 1 639 / 767 / 920, The Forest 2 and The Beach 1 838 / 1,005 / 1,206, The Forest 3 1,093 / 1,312 / 1,574, The Beach 2 1,001 / 1,201 / 1,442. A first quest is 9 to 28 kills of its map's average monster (was 20 to 59). Snail trouble no longer levels you up at Lv. 1 on its own.
+- **No step at Lv. 10**: the first draft cut only Lv. 10 maps, which made a Lv. 9 map pay more than The Forest 1 (Gemini's review). A test now checks `expToNext(L) * questBarShare(L)` rises every level, and that every map's first quest sits between 8 and 30 kills.
+- **Pace**, hunting only: Lv. 1 2.4 minutes (was 3.2), Lv. 10 14 (was 18), Lv. 1 to 10 53 minutes (was 65), Lv. 10 to 30 9.8 hours (was 12.3), now pinned between 9 and 11 hours.
+- **Older apps (2.16.x before this update)**: their quest card shows the old EXP, and Convex pays the new amount (lower everywhere but The Plains 3, which pays a little more); the claim's "+EXP" shows what was paid. `classQuestExp()` is unchanged.
+- **Claim ceilings** follow each map's best kill, so they rose with it; Convex deploys before the room and a higher ceiling needs no `LEGACY_EXP_PER_KILL` entry.
+- **Tests**: the Convex budget test's bot got stuck against an edge tree (bot and snail pinned at the top edge). It now steps 2.5 units sideways, alternating sides, when it hasn't closed in for 4 s, and must reach Lv. 6 with at least 48 saves (was Lv. 3 and 20). Checked on seeds 1, 5, 11, 20 and 38 (Gemini had 1, 20 and 38 stuck with a walk to the middle). The beginner replay starts at 88 EXP so it still levels to exactly 0, with the kill now worth 4.
+
+## The Highlands 1 to 3 as built (round 11's PR 4, 7 Dec 2026, `feat/plains-highlands`)
+
+Built from the plan in `docs/plains/plans/highlands.md` (draft #795) on top of the Beaches (#803), with Daniel's round 2 answers (Q97 to Q106): every open question taken as recommended (Q105), quest coins +5 a map past the Beaches (Q103), monster EXP from `monsterExp` of the level (Q98).
+
+- **Maps** (`PLAINS`, ids `highlands1` to `highlands3`, after the beaches in `PLAINS_MAPS`): The Highlands 1 (Lv. 18-21, deer and boars), 2 (Lv. 21-24, boars and hawks) and 3 (Lv. 24-27, hawks and bulls), on the main road after The Forest 3, whose far corner (`FAR_GATE`) now has a portal to The Highlands 1. Each leads on through its far gate and back through its near gate; The Highlands 3 has only the way back while the Ruins are shut. Two of the easier monster spawn for each harder one, kill credit builds at 20 a minute (banked credit can cover a short burst above that, as `acceptClaim` allows), no sword drop. Trees from the QoL fixup's generator (seeds 41, 42 and 43, step 2.4, one row), pines and round trees alternating along each side edge. With the fence (#821) the top row is gone: 11 trees a map, sides only; the far gate is `FAR_GATE` (z -7.4), the Ruins gate and the signpost already stood in front of the fence, and the bull's charge and the hawk's dive stop or land at `FIELD_TOP` (tested in `shared/plainsHighlands.test.ts`). Levels to teleport in: 18, 21 and 24; portals take you at any level.
+- **Monsters** (EXP from `monsterExp`, Q98; HP tuned so `plainsPace.test.ts` holds, see Pace):
+
+| Monster | Map | Level | HP | Touch | EXP | Wander / chase (x walk) | Gait | Move | Spoil (2 coins) |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Deer | Highlands 1 | 19 | 435 | 45-51 | 59 | 0.45 / 0.70 | bound | none | Antler, 2.5% |
+| Boar | Highlands 1 and 2 | 21 | 590 | 48-55 | 71 | 0.40 / 0.68 | trot | none | Boar tusk, 2.5% |
+| Hawk | Highlands 2 and 3 | 23 | 430 | 52-59 | 86 | 0.30 perched / 0.85 aloft | hop (perched) | dive | Hawk feather, 2.5% |
+| Bull | Highlands 3 | 26 | 970 (880 from the weapon spread, 820 before; 970 with the level cap 50, 8 Dec 2026) | 57-65 | 115 | 0.30 / 0.52 | trot | charge | Bull horn, 2.5% |
+
+  The plan's HP (470, 550, 420, 740) and EXP (46, 53, 64, 88) were set before `monsterExp`; with its EXP the plan's HP made Lv. 20 7% quicker than Lv. 19 and Lv. 21 quicker than Lv. 20 on the yardstick. The HP above is the nearest set (searched in steps of 5 and 10) that keeps every level no quicker than the one before (Lv. 20 within 5%), at most 13% slower, deer < boar < bull and the hawk under the boar.
+- **Gaits**: the **deer bounds** (`bound`: 1000 ms hops, in the air 0.6 of each, moving only then and still when it stands, drawn at the hop's height scale with lift up to 1.0 against the monkey's leap of 1.4). The boar and the bull **trot** (the Beaches' gait); the bull's slow speed makes it a plod. A perched hawk **hops** as it wanders; in the low window after a dive it stands still (`flies` keeps `moving` false until `lowUntil`), so it doesn't hop.
+- **The bull charges** (`MoveSpec` gains `recoverMs`): in chase within 4.5 it stops and paws for 0.6 s (the crouch-and-shake wind-up and dust puffs at its feet until the rush ends), a lane mark 5 units long and 1.5 wide (radius 0.75), then rushes along it in 450 ms. Unlike the snake's lunge it hurts whoever it runs over: each step, any fighter within 0.75 of the stretch it just covered is hit once (75-86 before armour, knockback 1.8; `m.trampled`, room only), thrown sideways off the lane's line rather than on ahead of it. It stops short of a trunk or the edge, stands winded for 600 ms after (`stunUntil`, a free hit window), and charges again after 5.2 s.
+- **The hawk dives** (`MoveSpec` gains `lowMs`; `Monster` gains `aloftSince` and `lowUntil`, sent to phones): it perches and hops about until hit, then takes off (`TAKEOFF_MS` 400, drawn rising to `HAWK_HIGH` 2.2), circles whoever it chases at `ORBIT_RADIUS` 2.4 (from takeoff it waits as long before its first dive as it does between dives, `cooldownMs - lowMs`), and when its cooldown is done and they are within 6 it holds still where it is, up to 6 units from them, for 0.6 s (a ring of radius 1.0 where they stand) and then dives down to the ring in 350 ms: whoever is in the ring is hit (60-68, knockback 0.9). If they fall before it lands, it comes down where it is instead and the ring hurts nobody (CodeRabbit on #804); the dive keeps whom it was aimed at (`Move.chases`, room only), so this holds even when a hit has turned the hawk on someone else by then, and that someone falling doesn't end the dive; the target leaving the room ends it at once (`removeFighter`), so the same person joining again can't keep it going. After a dive that lands it sits on the ground for 3 s (`lowUntil`), where hits stun and push it and its body hurts on touch, and takes off again if whoever it chases is still standing (`lowUntil` is dropped once it has passed); a hit in the low window never keeps it down longer (the takeoff is checked before the stun). A dive cut short sets no `lowUntil`: the hawk takes off again whenever it chases someone still standing, which can be at once. Giving up (8 units off for 5 s) it lands and perches. A cycle is 4.2 s + 0.95 s, 3 s of it in reach (58%).
+- **Out of reach** (`outOfReach(m, at)`): from takeoff to landing. Since 8 Dec 2026 (Daniel: a hawk in the air is no longer out of reach; anything whose hitbox overlaps it hits it, with normal damage and stun, and it isn't knocked down; it still doesn't hurt by touch) this only keeps it from hurting by touch: `touches` ignores it, and a late touch report counts only trail samples from while it was on the ground (`Trail.aloft`, `outOfReachThen`). Every attack and skill picks it like any monster at its ground spot: `seenBy` no longer leaves it out (basic attacks, Pierce, Heavy attack, Charge, Fan of Knives, Cleave, Twin Stab, the line shots), Arrow Rain's volleys hit it, and a Twin Claw, Twin Stab, Double Shot or Roll Shot hit on a target that has taken off since the cast lands on it. A hit stuns it as usual, except during the dive itself (a monster mid-move isn't stunned, as before), but never pushes it while it is in the air, or when it was in the air at any point between the hit's rewound time and now (`aloftSinceThen`, CodeRabbit on #804), so nothing slides it when it lands. A hawk stunned in the air holds still where it is (`flies` checks `stunUntil` after the takeoff, so it neither circles nor starts a dive until the stun ends) and stays up; it comes down only from its own dive or giving up. Before 8 Dec, `seenBy` left it out at the hit's rewound time, Arrow Rain skipped it, a targeted class hit on it landed nothing and a shot flew on along its line, and a rewound hit across takeoff hurt without stunning. You can lock it and tap it where it is drawn in the air; a lock on it turns you toward it on both the phone and the room (`headingToLock` in `shared/plains.ts`, used by the room's `faceLock` and the phone alike), and the phone's aims and predicted lunges use every monster, a hawk in the air included (`usePlainsRoom`; only the phone's touch check still leaves it out). A dive the phone keeps past the room's landing update keeps it drawn up until the dive ends, but never past the update that clears it (`smooth.ts`, `blend`), so a cancelled dive comes down there; the phone never knocks back a hawk in the air (`placedFor`). The phone draws it at `hawkHeight` (rising, aloft, hovering and shaking over its ring through the wind-up, coming down through the dive), `hawk-flying.png` (1.3 wide against the perched 0.9) with a quick wing flap and no hop while above the ground, its shadow shrinking with height, its level, HP bar and lock ring going up with it, kept on screen and fading the overlays it flies behind at its drawn height. Not built: the 300 ms ease down when a hawk gives up (it drops at once).
+- **The Ruins** (`RUINS`, `MapSpec.shut`, `shutGateAt`): not a map. The Highlands 2 has a shut gate at `BRANCH_GATE` drawn as the portal at 45% with a lock, labelled "The Ruins / Coming soon" (`plains-portal-ruins`), a faded dot on the minimap (`plains-minimap-shut`), and standing on it shows "The Ruins aren't open yet" under the label (`plains-shut-note`). It isn't in `portals`, so nothing counts down; it isn't in `PLAINS_MAPS` or `PLACES`, so no room path, Convex trip, teleport or older-app fallback can reach it. Opening the Ruins later is adding three maps and turning this gate into a portal. The World map shows it as a locked spot (`LOCKED_SPOTS` in `worldMapLayout.ts`): a grey dot with a lock, "Coming soon", a dashed road from The Highlands 2 and its own grey ground, both painted into the island picture since #823 (`worldMapArt.ts` draws the Highlands' hills and rocks and the Ruins' columns and blocks, keeps decor off the Ruins' marks, and `node scripts/world-map-art.mjs` redraws the SVG and PNG); tapping it says "The Ruins aren't open yet." and never asks to teleport (`world-map-spot-ruins`).
+- **Pace** (`plainsPace.test.ts` yardstick, minutes a level): Lv. 18 to 20 in The Highlands 1: 23.7, 24.0, 23.3; Lv. 21 to 23 in The Highlands 2: 23.8, 24.3, 26.5; Lv. 24 to 29 in The Highlands 3: 26.6, 27.8, 30.3, 33.1, 37.1, 39.4 (after #806's 25% more monster EXP; before it, 29.7 at Lv. 18 to 49.2 at Lv. 29). Lv. 10 to 30 now takes 8.0 hours (9.8 on main, where Lv. 18 and up hunt in The Forest 3), pinned between 7 and 9. Counting the hawk's reach (its kill takes its swings / 0.583) and 1.5 s a bull kill for stepping out of charges: The Highlands 2 28.1 to 30.4, The Highlands 3 34.4 to 51.7 (49.4 and 51.7 at Lv. 28 and 29, under the hour Q81 allowed). Tune on staging: if hawks feel like a chore, shorten `cooldownMs` or lengthen `lowMs` before touching HP.
+- **Quests** (three a signpost, coins +5 a step and a map, Q103): The Highlands 1: Oh deer (10 deer, 5 boars, 35 coins), Tusks and antlers (20 and 10, 40), The hills are alive (32 and 16, 45). The Highlands 2: Boar hunt (10 boars, 5 hawks, 40), Hawkeye (20 and 10, 45), Eyes on the skies (32 and 16, 50). The Highlands 3: Seeing red (10 hawks, 5 bulls, 45), By the horns (20 and 10, 50), Top of the world (32 and 16, 55). EXP from the rebalance's `questBarShare` (#806), no `firstQuestExp`: 1,418 / 1,701 / 2,041 (middle level 19), 1,826 / 2,191 / 2,629 (22), 2,332 / 2,798 / 3,358 (25), each above The Forest 3's 1,093 / 1,312 / 1,574.
+- **The World**: the three maps in `PLACES`, `PLACE_TITLES`, every per-place record and `FIELD_PLACES`; World pads (`PORTALS`) The Forest 3 to The Highlands 1 and on. App records: `PLACE_ICONS` (mountain), `PLACE_MARKS` ("map"), `BUILDERS` (`buildGarden`). The World map is 740 wide (The Forest ends at 497; The Highlands from 497 to 740 on its own ground colour): The Highlands 1 and 3 on the top row, 2 on the middle row, the Ruins under 2 on the branch row.
+- **Art** (Garden classic through agy, Gemini 4 Neon, one picture a call; `docs/plains/art/`, copied to `assets/images/plains/`): deer, boar, hawk (perched and flying), bull and their defeated poses, the four spoils and the three fields, with nothing that looks solid on the grass (Q90).
+- **Older apps** (2.16.x and before): they don't know the ids, so a player saved in the Highlands sees the Garden (`placeFrom`) and never opens a Highlands room; their World map has no Highlands or Ruins. In The Forest 3 an older phone draws no far gate; standing on that spot for 1.5 s, its fighter shows the portal aura and the room sends `portal` to `highlands1`, which the older phone ignores because its own `portalAt` finds no portal there (#750's guard), as with the Beaches' branch gate. The new monster fields and moves are only in Highlands rooms, which older phones never join. Convex: `travel` and `acceptClaim` read the maps from `PLAINS`; no schema change, no new function.
+- **Tests**: `shared/plainsHighlands.test.ts` (maps, trees, ladder, gaits, the charge, the dive, out of reach, the wire, the Ruins, quests, spoils); updated `shared/plains.test.ts`, `shared/plainsForest.test.ts`, `shared/plainsPace.test.ts`, `shared/world.test.ts`, `convex/plains.test.ts` (Forest 3 to Highlands walk, teleports from Lv. 18/21/24, Oh deer pays 35 coins and 1,418 EXP), `convex/world.test.ts`, `src/world/plains/worldMapLayout.test.ts`. Web check `plains-highlands` (seeded Lv. 24 Warrior, person 40): the World map with The Highlands and the Ruins, the Ruins notice, a teleport to The Highlands 2 and a walk onto its shut gate, The Highlands 3, and The Highlands 1's near gate walked back into The Forest 3, beside its new far gate. Each trip and leave retries when the room says to slow down (the act bucket holds 3 trips).
+- **Schema**: none.
+
+## Mushroom and slime pace (7 Dec 2026, `fix/plains-mushroom-slime-speed`)
+
+Daniel, 7 Dec: "mushrooms shouldn't be as fast, and slime should be same speed and bounce as mushrooms".
+
+- **Mushroom** wanders at `WALK_SPEED * 0.3` and chases at `0.46` (was 0.4 and 0.62, the fastest chaser below the monkey), a little slower than a red snail's chase (0.58) and quicker than a stump's (0.42).
+- **Slime** takes the same 0.3 / 0.46 (was 0.36 / 0.55) and the mushroom's `hop` gait (was `bounce`): it moves only in the air and rests on the ground between hops, like the mushroom. The blue slime keeps `bounce` and the horned mushroom keeps its speed.
+- Tests: the slime's pace and lift equal the mushroom's frame for frame, the two share speeds, and the mushroom chases slower than a red snail.
+
+## The Beach branches off The Forest 1 (7 Dec 2026, `feat/plains-beach-from-forest`)
+
+Daniel, 7 Dec: "the beach should come out of forest 1, not plains 3". The Beach 1 (Lv. 13-14) and The Beach 2 (Lv. 15-16) are unchanged; only where you reach them moves.
+
+- **The gate** (`BRANCH_GATE`, (3.0, 7.9), the middle of the bottom edge): now the third portal of `forest1` (`PLAINS.forest1.portals` is The Plains 3, The Forest 2, The Beach 1) and gone from `plains3`, which has its two gates again. The Beach 1's near gate leads back to The Forest 1 (you come out 1.7 in from the branch gate, at (2.4, 6.3), clear of it); its far gate still goes on to The Beach 2. Walking from The Plains 3 to The Beach 1 is no longer a walk: Convex's `travel` treats it as a teleport, so it needs Lv. 13 like any jump from the World map.
+- **Collisions**: the spot is 13.6 from the near gate, 17.6 from the far gate, 11.0 from the signpost (-7.6, 5.0) and 12.5 from the start, and the nearest Forest 1 tree is 8.1 away ((11.1, 7.3), then (10.9, 5.4) at 8.3), so nothing in `forest1`'s trees, spawns (`spawnSpot` keeps clear of every portal) or signpost covers it. `plainsBeach.test.ts` keeps every tree of The Forest 1, The Plains 3 and both Beaches 2.2 clear of every `GATE_SPOTS` entry and The Forest 1's gate clear of its other gates, signpost and start. On screen it sits where it sat in The Plains 3, as every map shares the bounds and the camera: checked on web as sweep person 43 at 900x700 and 667x375, standing on the gate and just after coming back out beside it, its label clear of the joystick's corner, the attack button, the skill slots and the potion.
+- **The World** (`shared/world.ts`, `PORTALS`): The Forest 1 gets the `beach1` pad at (3.2, 3) that The Plains 3 had, and loses nothing; The Beach 1's back pad leads to `forest1`. Every pad still has a pad back. `canTravel` allows The Forest 1 and The Beach 1 both ways and no longer The Plains 3 and The Beach 1.
+- **The World map** (`src/world/plains/worldMapLayout.ts`): The Beach 1 sits straight below The Forest 1 (x 322, the branch row), The Beach 2 110 to its right (x 432), and the road to The Beach 1 starts at The Forest 1. The sandy box now runs from x 200 to the board's right edge (520), so The Beach 2's labels stay inside it, and its name moved to the left of both spots (x 238), the one stretch of the row with nothing in it. The layout test still holds every region name, dot, level and "You are here" tag clear of each other, and now also that no road joins The Plains 3 and The Beach 1.
+- **Older apps**: two kinds of phone are out there.
+  - **2.16.13 and before** do not know the Beach ids. As before, a saved Beach place shows the Garden, their World map has no Beach, and they never open a Beach room. In The Forest 1 they draw no branch gate and their prediction does not know it. Standing on that spot for 1.5 s still shows the rising aura and the room sends `portal` to `beach1`, which they ignore (`usePlainsRoom` acts on a portal event only where its own `portalAt` finds a portal), so they stay in The Forest 1 and the aura repeats while they stand there. They are never sent anywhere they cannot show.
+  - **2.16.14 to 2.16.21** (every release since the Beach, up to this one) know the Beach and draw the old gate in The Plains 3. The room no longer has a portal there, so that gate is only a drawing: they can stand on it and nothing happens. In The Forest 1 they draw no gate, so the room's portal event is ignored as above; they reach the Beach from the World map teleport (Lv. 13). From The Beach 1 their near gate is still labelled The Plains 3 on their screen, but the room's event carries `forest1`, their own `portalAt` finds a portal under them, and `travel` accepts `beach1` to `forest1`, so they arrive in The Forest 1 (not stuck, only a wrong label until they update). Nobody is ever left in a map with no way out: The Beach 1's gates both lead somewhere in every version.
+  - Convex: no schema change and no new function. A phone's `travel` to `beach1` from The Plains 3 (the old walk) is now refused below Lv. 13 with "Reach Lv. 13 to go to The Beach 1." and the phone stays where it is.
+- **Tests**: `shared/plainsBeach.test.ts` (The Forest 1 has the gate and The Plains 3 has none, back path, spot clearances, trees, and the room's portal event on the gate in The Forest 1 and none at the same spot in The Plains 3), `shared/plains.test.ts`, `shared/plainsForest.test.ts` (The Forest 1 has three gates), `shared/world.test.ts` (pads both ways, `canTravel`), `convex/plains.test.ts` (walk The Forest 1 to The Beach 1 and back, The Plains 3 to The Beach 1 refused at Lv. 6), `src/world/plains/worldMapLayout.test.ts`. Web check `plains-beach` now finds no gate in The Plains 3, walks into the gate from The Forest 1, and walks back from The Beach 1, checking you come out nearer the branch gate than the near gate. Its trip to the Garden now reloads `/world` before Leave and again after it: in one page, Leave then Back to the Garden after two portal walks sometimes never left, and the Garden's World map teleport right after leaving a field sometimes never went (locally, and on CI's second of three runs, which starts in The Beach 2). A fresh page does both every time. Not fixed here; it looks like an app bug worth its own look.
+- **Schema**: none.
+
+## Partial charges and Pierce safety (7 Dec 2026, `feat/plains-partial-charge`)
+
+Daniel, 7 Dec: "for halfcomplete charges of skills, just do the skills but it does less damage and does less distance (wherever you charged up until), but there is still a minimum threshold. also for pierce, it seems to still hurt you if the mob is at the edge of the pierce, I want throughout the duration of the pierce to make you invincible for that time being with a little leeway after as well".
+
+What letting go early did before: Pierce cancelled below 0.6 s (its full charge) and fired at full strength after it; Twin Stab cancelled below 0.35 s (its full charge too); Cleave, Group Heal and Arrow Rain already fired from 0.3 s, sized from zero hold rather than from the minimum. Heavy attack doesn't charge.
+
+- **One rule for every hold-to-charge skill**: below the minimum hold nothing fires and no cooldown is spent. From the minimum to the full charge the skill's size and damage grow in a straight line from its floor (at the minimum) to full (at `fullMs`). `chargeGrowth` now counts from `minHoldMs`.
+- **Pierce**: minimum hold 0.3 s (`PIERCE_MIN_HOLD_MS`), full at 0.6 s (`PIERCE_CHARGE_MS`, unchanged). Floors 40% of the distance (`PIERCE_SMALLEST`: 1.6 of 4 units) and 40% of the damage (`PIERCE_WEAKEST`: 72% at skill Lv. 3, against 180% full). Half a charge (0.45 s) lunges 2.8 units for 126%. The lunge keeps its speed, so a shorter one is over sooner, and a snail past the shorter reach isn't hit.
+- **Cleave**: 0.3 s to 1.2 s, reach 1.8 to 2.8 (rank 1), damage 60% to 100% (its `smallest` and `weakest`). **Group Heal**: 0.3 s to 1.5 s, radius 1.2 to 2.5, healing 40% to 100%. **Arrow Rain**: 0.3 s to 1.5 s, 2 to 6 volleys; the circle and each volley's damage don't change. **Twin Stab**: its minimum hold equals its full charge (0.35 s), so it has no partial range and is unchanged.
+- **The hold reaches the room**: a release now carries `heldMs`, the phone's own hold, rounded. The room uses it, but no more than its own measure from charge to release plus 150 ms (`CHARGE_SLACK_MS`), so a phone can't claim a full charge it didn't hold. The phone works out the lunge, the target and the safe window from the same number, so both agree.
+- **Older phones (2.16.x before this update)** send no `heldMs`. The room then does what it did: Pierce needs 0.6 s and fires full; Cleave, Group Heal and Arrow Rain are sized by the old curve from the room's own measure (`legacyGrowthHold`).
+- **The charge indicator** shows what you'd get on release: Pierce's aim arrow grows to the 1.6-unit floor by 0.3 s, then to 4 units at 0.6 s. Cleave's arc and Group Heal's circle follow the new curve. Arrow Rain's ring stays small until 0.3 s.
+- **Pierce safety**: nothing hurts you from the moment Pierce is released until its lunge would end, plus 250 ms (`PIERCE_SAFE_LEEWAY_MS`): touch, a late touch report, a coconut, a snake's lunge, a boss's stomp. The lunge time is the charge's reach at the lunge's speed (260 ms full, 104 ms at the floor), even when a snail stops it short, so the room and the phone agree without needing the same target. The room stores it as the fighter's `safe` window, the one Dodge uses, which every damage path already checks.
+- **Why the edge still hurt**: Pierce stops 0.55 units short of its target, inside touch range (0.7), and the target's knockback waits until the lunge ends. The shield ended at the same moment, so the next room step (or the phone's touch report) counted the bump. A snail just past the lunge's reach, never targeted, did the same. The leeway lets the target slide away, and gives you a moment to step off one you weren't aimed at.
+- **Twin Stab and Dodge** are unchanged: Twin Stab keeps its own 260 ms lunge shield (`piercing`, `lungingAt`), and Dodge its `safe` window by rank. A classed fighter can't cast beginner skills (`castLevelOf`), so the shared `safe` window never holds both.
+- Tests: `shared/plainsPartialCharge.test.ts` (scaling and thresholds per skill, the sent and capped hold, old phones, damage-free lunge and leeway against an edge snail, a late report and a coconut, damage after the leeway, Twin Stab untouched); `predict.test.ts` and `thrust.test.ts` for the phone's window and aim. The web check `plains-pierce-charge` signs in as sweep person 42 (a fresh beginner), learns Pierce if needed, turns to a way no snail blocks, holds Q for 0.7 s (a full 4-unit lunge) and then about 0.36 s the other way back, and checks the brief lunge is as long as its hold gives (about 2.2 units) and that the room leaves you where the phone's lunge ended both times.
+
+## Room deltas, the lead and the battery saver's field (7 Dec 2026, `perf/plains-room-deltas`)
+
+From the retro on #796 to #805 (`docs/retros/2026-12-07-plains-prs-796-805.md`).
+
+- **Changes only on the wire.** A phone that says `delta: true` in its hello gets each state's fighters and monsters as the fields that changed since the last state it was sent, with `-` naming fields an entity lost (`shared/plainsDelta.ts`); profile fields (`name`, `look`, `gear`, `job`) pass through as before. States like that carry `d: 1`; the phone rebuilds them (`roomWire.ts`). A new socket starts whole. Older apps never ask and keep getting whole states. A send that throws closes that socket with 1011 and drops the player once the step is done (`sendOrDrop`), so the phone reconnects whole rather than running a state behind.
+- **The lead.** The phone asks the room to land a swing `lead` early: the 4th fastest of its last five round trips plus two steps (`leadOf`, `earlyHits.ts`), never more than its rewind and never more than `MAX_LEAD_MS`. Its own Fan of Knives and Cleave hits wait for the skill's first hit frame (`firstHitMs`), as the Heavy attack's do; lunges keep their own hold.
+- **The field under the battery saver.** With the World's Motion setting on "saver", or on "auto" with the system's Reduce Motion on, the field is drawn at most 30 times a second (`SAVER_FRAMES`), and the clouds, plant sway, butterflies and the signpost's mark hold still; the birds aren't drawn. Monsters, players and hits still animate. Daniel, 7 Dec 2026, asked whether players who only turned on Reduce Motion should get this: "keep it".
+- **Cheaper fighters.** A fighter's worn and weapon looks are the same objects frame to frame (`gearedLook` memoised, `weaponLook` cached), and a fighter only blinking after a hit redraws once a blink, 10 times a second (`artClock.ts`).
+
+## Chat bubbles, reactions and the Settings tabs as built (7 Dec 2026, `feat/plains-chat-reactions-tabs`)
+
+Daniel, 7 Dec 2026: "show messages on top of people even in the plains and allow reactions with a button at the top as well by having a reactions dialog that pops up, and putting skills, quests and settings inside the settings button in tabs".
+
+- **Chat over fighters**: a line said in a map shows over the speaker's fighter in the World's own speech bubble (`Tag` from `Person.tsx`, drawn without its name pill since the fighter has one), for `BUBBLE_MS` with the World's fade in and out (`bubbleFade`, moved to `talk.ts` so both share it). It sits just above the fighter's name and HP bar, over the scenery, and is kept on screen sideways like the World's; a fighter off screen shows none, so no bubble floats at the edge (Greptile on #817). Under the battery saver it holds still. Muted people's lines don't show, as in the Garden. No typing dots in a map.
+- **Where the line comes from**: Convex, not the room. Chat in a map already went through `world.say` and every phone in the map already reads the World roster for that room, so the bubble needs only to know which fighter is which World member. `joinFor` and `admitFor` now return the member (`member`), the room keeps it on the player and sends it with the profile (`Profile.member`, a `PROFILE_KEYS` field, so a changes-only phone gets it once like the name). The phone matches a fighter to a roster row by it (`talkerOf`); your own fighter is matched by `isMe`. Nothing new is said per message or per frame, and combat still never calls Convex.
+- **Reactions**: a Reactions button (a smiley) in the top row opens a small dialog under it with all 12 World emotes in a 4 by 3 grid. Picking one closes it and calls the same `world.act` the World's emote tray uses (its rate limit and refusals are unchanged), so everyone in the map sees the icon rise over your fighter for `EMOTE_MS`, as over a person in the Garden. Only the icon plays: a fighter's face and arms stay as they are while holding a weapon. An emote sent from the chat bar's tray in a map shows the same way.
+- **One Settings button**: the separate Skills and Quests buttons are gone. Settings opens one card with a Skills, Quests, Settings tab row (`MenuTabs`); it opens on Settings. The Skills and Quests tabs are the Skills card and the Quest card with the tab row in place of their title, so their buttons, confirm dialog, claim rules and test ids (`plains-skills-card`, `plains-skills-close`, `quest-card`, `quest-card-close`) are unchanged; the Settings tab keeps `plains-settings-card` and `plains-settings-done` and gains a close button. Unspent skill points badge the Settings button (`plains-skills-badge`) and the Skills tab. Tapping a signpost still opens that map's quests on their own, without tabs. The top row is four buttons (Chat, Reactions, Settings, Leave), so `TOP_BUTTONS` is 4.
+- **Older apps**: `member` is a new profile field, so the room sends it only to phones that support `chat` (`PlainsCapability`, `CHAT_MIN_APP_VERSION`, 2.16.20); older phones and phones that send no version get profiles without it, as before. The gate is the version this branch ran as, so a 2.16.20 phone from before this change may get the field; its `withProfiles` drops fields it doesn't know. A room whose Convex hasn't deployed this sends no member, and the fighter simply shows no bubble.
+- **Web check**: `plains-chat-reactions` takes two seeded players (`CHAT_PEOPLE`, persons 46 and 47) into The Plains 1. One says a line and picks Cheer from the dialog; the other sees both over that fighter (`plains-talk-other`), and the speaker sees them over their own (`plains-talk-me`). Then it opens Settings and walks the three tabs. `plains-pierce-charge` now reaches the Skills card through Settings and its Skills tab.
+
+## The Settings panel redesign (8 Dec 2026, `feat/plains-menu-tabs`)
+
+Daniel, 8 Dec: the panel the Settings button opens "looks bad"; make the tab bar, frame, Skills, Quests and Settings tabs polished, consistent and less text-heavy, and group quests by map with the latest map at the top.
+
+- **One frame**: `MenuPanel` (in `MenuPanel.tsx`) draws the scrim, the card and a dark header with the tab bar and a close button, for all three tabs. The card keeps one top edge and width on every tab, so switching tabs doesn't move the tab bar; its height follows the tab, up to 640. The standalone Skills card (the Garden's World menu) and the signpost's Quest card use the same `PanelFrame` with a title in place of the tabs. The frame sizes itself from its own layout, and inside the Plains it keeps clear of the safe area as the field turns it (`PanelInsets`, the turned insets from `useSideways`): on a phone drawn turned, the notch and home bar are taken from the card's width, not its short height. The skill board scrolls when it is taller than the card. Test ids are unchanged except `plains-settings-done`, which is gone: the close button is the way out.
+- **Tab bar** (`MenuTabs`): icon and label segments on the skill board's dark green. Skill points to spend and quests ready to claim show as terracotta counts on the tab icons (`plains-tab-skills-badge`, `plains-tab-quests-badge`).
+- **Quests tab** (`QuestsTab`, `questMaps.ts`): one group per map that has quests, from The Highlands 3 down to The Plains 1. Each header shows the map's number on its field's colour (a lock above your level), its title and recommended levels, a count of quests ready to claim, and done/total. The map you're on starts open, scrolled into view and marked Here (if you're on none, the furthest map at or under your level); the rest start closed and open on a tap. Quests you haven't taken show their monsters as chips with Accept beside them.
+- **Settings tab** (`SettingsTab`): Small minimap and Auto-lock on hit as icon rows with switches drawn for the cream card, and Edit HUD as its own row. In landscape the two cards stay in one centred column.
+- **Web check**: `plains-quest-maps` takes `KIT_PERSON` (person 77) to The Forest 1 and checks the map order, which maps start open, the scroll, the Here mark, the ready badge, and opening and closing a map, in portrait and landscape.
+
+## Parties as built (7 Dec 2026, `feat/plains-party`)
+
+Daniel's decisions, 7 Dec: parties of up to 4; EXP and drops shared only with members on the same map at the kill, no proximity or activity rule; damage dealers split 85% of the monster's EXP by damage and every other member on the map gets 35%; every member on the map gets each spoil; invite and ask to join by tapping a player, with an Accept / Decline prompt that times out after 30 s; a party lasts across maps and survives a reconnect for 5 minutes; the longest-standing member leads when the leader goes; the leader kicks, anyone leaves, a party of one disbands; party kills count toward every member's quest; a party panel under the HP bar and coloured name tags; 2.16.x apps can't be invited, see no party controls and get solo EXP.
+
+- **Where a party lives**: Convex, in `plainsParties` (the leader) and `plainsPartyMembers` (one row per member: user id, email, `since`, `goneAt`). The rules are pure functions in `shared/plainsParty.ts` (`rosterWith`, `rosterWithout`, `partyExp`, `partyMates`), so the room, Convex and the tests share them.
+- **Asking goes through the room**, since both players are on the same map and the room knows each phone's app version. `party-ask` (kind `invite` or `join`) reaches the tapped player as `party-asked`; `party-answer` accepts or declines. The room refuses at once, as `party-answered` with a reason, when the other side is gone, on an older app, already asked, already in a party, or the party is full. An ask closes after `PARTY_ASK_MS` (30 s) on both phones, or when either player leaves the room. On accept the room asks Convex (`/plains/party`, op `join`, host and guest): an invite's host is the asker, an ask to join's host is the tapped player.
+- **Kick and leave** are plain mutations (`plainsParty.kick`, leader only; `plainsParty.leave`). The panel reads `plainsParty.mine`. When that query changes, the phone sends `party` and the room reads the member's party again (`/plains/party`, op `of`), at most once a second. The room also gets each player's party with the profile at admission.
+- **Mates** are players in the same room whose party views name the same party and list each other (`matesIn`), so a kicked phone that never refreshes can't keep sharing. "The same map" means the same room copy: travelling to a Plains map puts you in a party member's World room for it when it has space (`partyRoomOn`), so you land in their copy.
+- **EXP** (`partyExp`): a dealer with a mate on the map gets 85% of the monster's EXP times their share of the damage; a dealer with none keeps the whole share, as before. Each mate who dealt nothing gets 35% (rounded, at least 1). Damage from someone who can't be paid still goes to the top dealer. A green snail (4 EXP) in a party of two gives its killer 3 and the mate 1. Shares go on the kill event, so `pendingAfter` counts the kill for the mate's save, and Convex moves the mate's quests on with it (`questsAfterKills`).
+- **Drops**: when a spoil drops, the top dealer and each of their mates on the map get one. Gear drops (the map's gear drop and the Giant Snail's) are shared the same way: one roll, and everyone gets the same item. Daniel's rule named spoils; gear was the one call made here. *Changed 8 Dec ("Monsters drop gear around their level", below): a normal kill's gear goes to the killer, not the top dealer, and each mate gets a piece picked for their own class.*
+- **Claim ceilings**: a save carries `party`, the largest party (mates on the map plus you) since the last save. Convex lets kill credit build that many times faster (at most 4), so a mate's shared kills aren't cut. The EXP per kill ceiling is unchanged: no share is more than a whole kill.
+- **Reconnects**: leaving the World (`removeMember`: leave, sweep, rejoin) stamps `goneAt` and schedules `dropGone` 5 minutes on (`PARTY_RECONNECT_MS`); joining the World again clears it. Dropping out hands the lead on like leaving.
+- **On the wire**: a fighter's `party` (the party id) and `partyable` ride with its profile, so they are in `PROFILE_KEYS` (`shared/plainsDelta.ts`): a phone on deltas takes them only with a profile, and a profile without them clears them.
+- **Older apps**: the capability `party` starts at 2.17.0 (`PARTY_MIN_APP_VERSION`), so this ships as a minor release. A phone with this update also sends `party: true` in its hello, since a build from the branch still reports 2.16.18 until the release numbers it; released 2.16 apps never send it. A 2.16 phone's fighter has no party in the room (solo EXP even with a party saved), is never sent a party message, and shows no `partyable` flag, so newer phones say its app needs an update.
+- **The phone**: the fighter card gets Invite to party, Ask to join, or a note (in your party, in another party, full, needs an update). The ask shows as a card with Accept, Decline and the seconds left. The panel sits under the HP and EXP bars, which move up by its height; same-room members show live HP and level, others what Convex last saved, dimmed. Tapping it opens the party card: where each member is, Kick for the leader, Leave. Mates' name tags are blue on a light pill. Tapping a name tag now opens the player too.
+- Tests: `shared/plainsParty.test.ts` (roster, EXP split, mates, kill events, drops, claim ceilings, room asks, timeouts, refusals, refresh, old apps) and `convex/plainsParty.test.ts` (invite through a room into Convex, 4-member cap, leader handoff, disband, kick, the 5-minute window both ways, a party kill's saves and quest progress, a 2.16 phone playing solo, landing in a mate's copy). The web check `plains-party` signs in sweep persons 48, 49 and 50 (`PARTY_PEOPLE`, seeded at Lv. 7 so the snails don't beat them mid-check): 48 invites 49 by tapping their name tag, 50 asks to join, 48 kicks 50 (49 sees no Kick), and 49 leaves, disbanding the party.
+
+## Slower ranged basics, damage-scaled knockback, longer cooldowns (7 Dec 2026, `fix/plains-ranged-basics-slower`)
+
+Daniel, 7 Dec: "mage/archer still allows too much knockback and attacks still too fast, make them attack slower so mobs can actually get closer (albeit slower than usual) even if the mage/archer is holding the attack constantly". Then: "actually, the current knockback isn't too bad, the knockback should increase depending on how higher of a level/damage you are doing to the mob (each mob has a damage spectrum of what % of its health is actually counted as should be more of a knockback) than the mob and be lower for mobs that are higher lvl than you". And: "all skills should have higher cooldown in general".
+
+- **Basics** (`JOB_BASICS`): the Mage swings every 1.4 s (was 1.05 s) at 135% damage (was 100%) with a 0.4 s stun (was 0.6 s); the Archer every 1.7 s (was 1.3 s) at 130% (was 100%) with a 0.45 s stun (was 0.75 s). Their base knockback stays 0.15 and the wind-up (`hitAtMs`) is unchanged. The higher share keeps damage a second near where it was.
+- **Cooldowns**: `COOLDOWN_SCALE = 1.3` in `plainsSkills.ts`. `cooldownOf` (beginner skills) and `jobCooldownOf` (class skills) both go through `longerCooldown`, which multiplies by it and rounds to 100 ms. Heavy 8 / 7 / 6 s is now 10.4 / 9.1 / 7.8 s, Dash 10 / 8 / 6 s is 13 / 10.4 / 7.8 s, Pierce 12 / 11 / 10 s is 15.6 / 14.3 / 13 s; the class skill table above lists the new class cooldowns. Escapes too: Dodge 2.6 s to 2 s (3 s to 2 s since Daniel's 9 Dec ask), Blink and Roll Shot 10.4 s to 6.9 s. After rounding, some adjacent class ranks near rank 10 share a cooldown, so the test asks for "never longer" a rank and "shorter" from rank 1 to 10.
+- **Closing pace**, the share of its chase speed a monster still gains on a Lv. 15 Mage or Archer holding attack on it from just inside reach (4 s, green snail, stump and horned mushroom, locked on):
+
+  | | Before | After | Pinned |
+  | --- | --- | --- | --- |
+  | Basic only | 0.23 to 0.35 | 0.48 to 0.65 | 0.45 to 0.85 |
+  | Every damaging skill, rank 1 or 10 | 0.24 to 0.57 | 0.37 to 0.62 | 0.3 to 0.8 |
+
+  A chasing slime starting just inside reach closes to 1.2 units in 2.85 s when nobody attacks it from the Mage's reach; with a Mage holding attack it took 10.7 s before and 5.2 s now (1.82x). From the Archer's reach: 4.2 s free, 10.95 s before and 7.2 s now (1.71x). The test "a Mage or an Archer holding attack" pins 1.3x to 2.2x. A Warrior or Rogue still holds a monster where it is.
+- **Damage a second** (`sustainedDps`, ranks 1 / 5 / 10): Mage 1.107 / 1.177 / 1.302 to 1.082 / 1.135 / 1.230, Archer 1.049 / 1.168 / 1.383 to 0.982 / 1.074 / 1.240, Rogue 2.019 / 2.118 / 2.298 to 2.005 / 2.082 / 2.221, Warrior 1.459 / 1.565 / 1.750 to 1.437 / 1.520 / 1.663. Rogue > Warrior > Archer and Mage by 15% still holds.
+- **Levelling pace**: the model in `plainsPace.test.ts` lands one roll a second from Lv. 10 with no skills, so neither the slower basics nor the cooldowns move it (Lv. 1 to 10 about 53 minutes, Lv. 10 to 30 about 9.8 hours). Real play from Lv. 10 is a little slower for ranged classes: they kill 2% to 10% slower by `sustainedDps` (the Archer at rank 10 most), less once walking between monsters is counted.
+- **Older apps (2.16.19 and before)** keep their own copy of the numbers; the room is authoritative for all of them. Cooldowns are worked out on the phone (`castCooldownOf` in `usePlainsRoom`), not sent: an old phone lights a ring up to 30% early, and a press in that gap gets a `fizzle` (a local Dash, Blink or roll snaps back to where the room has you), after which the ring shows ready again. Its basic swings start every 1.05 or 1.3 s while the room swings every 1.2 or 1.5 s, and only the room's hits show damage, a flash and a push, so some local swings show nothing. Its push guess is unscaled, so a hit's slide on screen can be off by the factor below until the monster's next state places it.
+
+### Ranged basics a little faster (7 Dec 2026, `feat/ranged-basic-speed`)
+
+Daniel, 7 Dec: "mage and archer should attack a little faster with basic attack, but not as fast as previous". The Mage now swings every 1.2 s (was 1.4 s, 1.05 s before that) and the Archer every 1.5 s (was 1.7 s, 1.3 s before that), halfway back. Damage per hit drops in step (Mage 135% to 116%, Archer 130% to 115%), so damage a second stays where the slower round put it (Daniel's earlier "maybe a bit weaker"). The stun drops in step too (Mage 0.4 s to 0.34 s, Archer 0.45 s to 0.4 s), so a monster spends the same share of time stunned and still closes in at the pace `plainsJobSkills.test.ts` pins. The wind-up and the base knockback are unchanged.
+
+### Knockback scale (`knockScale`)
+
+Every push a player's hit gives a monster, basic or skill, beginner or classed, is the hit's base push times `knockScale(fighterLevel, kind, damage)` in `shared/plains.ts`:
+
+- `byDamage = clamp(0.5 + 3 * damage / MONSTERS[kind].hp, 0.5, 1.5)`. It reads the monster's full HP from its spec, not what's left. A hit worth a sixth of the monster's HP is neutral (1x), a third or more pushes 1.5x, a tiny hit half.
+- `byLevel = clamp(1 + 0.06 * (fighterLevel - MONSTERS[kind].level), 0.4, 1.4)`. Each level you're above the monster adds 6%, each level below takes 6% off, down to 0.4x at 10 levels under.
+- The factor is `byDamage * byLevel`, so 0.2x to 2.1x. `scaledPush` multiplies distance and speed together, so a slide still lasts `KNOCK_MS` and the hit-stop wait is unchanged. A stomping boss or a monster mid-move still takes no push, as before.
+- **Twin Stab** caps the factor at 1x: its second stab checks a fixed 1.5-unit reach 150 ms after the first, and a bigger first push slid a surviving monster out of it (Greptile on #815: a Lv. 20 Rogue's dagger on a Stump 2.5 ahead and 0.6 aside). A weak stab still pushes less.
+- Examples: a Lv. 1 beginner's 6 on a green snail (24 HP, Lv. 1) is 1.25x; a Lv. 15 Mage's 25 on a horned mushroom (250 HP, Lv. 12) is 0.8 * 1.18 = 0.94x; a Lv. 10 player's hit on a Lv. 16 lobster is at most 1.5 * 0.64 = 0.96x.
+- **Phone and room agree**: the room's `strike` and the phone's `land` in `usePlainsRoom` both call `hitPush(aimed, level, kind, damage)`, the phone with the damage on the room's `hit` event and its own level from the same state. `plains.test.ts` checks the room's push equals `hitPush` of the same hit.
+
+## Class weapon lock and the class advancement notice as built (7 Dec 2026, `feat/plains-class-lock-notice`)
+
+Daniel, 7 Dec 2026: "don't allow buying class weapons that you are not of", "show a notice to go back to the garden for class advancement when you hit lvl 10 that is up until you accept a quest for class advancement" and "in the class advancement say to talk to different people based on which class you wanna be".
+
+- **Buying.** `plains.buyGear` refuses a class weapon whose `job` isn't the buyer's (`classLockOf` in `shared/plainsGear.ts`), with "Only Archers can buy the apprentice bow." and no coins taken. A beginner (no job) can buy no class weapon. Gear with no `job` is unchanged. The rule is Convex's, so every app, old ones included, gets it; older apps still show a Buy button and get the error in the shop's error bar.
+- **Wilfred's Swords tab.** A class weapon for another class shows "Archers only" (`classOnlyLabel`, `wilfred-locked-<id>`) in place of Buy. The price stays. The Equip button's refusal on owned off-class weapons, in the shop and the Bag, now reads the same ("Mages only", was "Mage only").
+- **Equipping** already refused another class's weapon (`canEquip`, "Only Mages can equip that.") and still does.
+- **Off-class weapons already owned stay.** Nothing is deleted or refunded: someone who bought one before this (any beginner could) or who kept their old class's weapon after a class reset still has it in the Bag, can't equip it (a worn one already falls back to the Starter sword in `equippedFor`), and can sell it to Wilfred for half its price as before.
+- **The notice** (`shared/plainsClassNotice.ts`, `src/world/plains/ClassNotice.tsx`) shows while `classNoticeDue`: Lv. 10 or more, no job, no `classQuest.accepted` copy and no `classQuest.doneAt`. It goes the moment any trainer's copy is accepted or a class is chosen. A player who reset their class (`doneAt` kept) doesn't get it: every trainer already shows them the "?" mark and they can choose straight away.
+  - In the fields: "Lv. 10: go back to the Garden for class advancement", centred over the HP bar's width, `NOTICE_GAP` above the bars (and above the party panel when in a party). `noticeSpan` in `hudLayout.ts` narrows it away from any skill ring, the potion slot or the attack button in its band, wherever the HUD editor put them; at 667x375 the lifted potion slot trims its right edge. Hidden while editing the HUD. The level is the room's, so it appears the moment you reach Lv. 10.
+  - In the Garden and the Café: "Lv. 10: class advancement", above the chat bar, hidden while typing, decorating or at a table.
+  - Both list the trainers in two columns by place: Garden (Archer: Josh Kim, Rogue: Wilfred Teh) and Café (Warrior: Josh Quek, Mage: Sijin Yang), from `CLASS_TRAINERS`, which `convex/plains.ts` now uses for `atJobNpc` too. Screen readers get one sentence naming who to talk to for each class.
+- **Nothing on the wire changes**: the room protocol, schema and old-app capability gates are untouched.
+- Tests: `shared/plainsGear.test.ts`, `shared/plainsClassNotice.test.ts`, `src/world/plains/hudLayout.test.ts`, `convex/plainsClassQuest.test.ts` (a beginner and a Rogue are refused with no charge, an owned off-class weapon stays, won't equip and sells). Web check `plains-class-notice` signs in sweep person 56 (Lv. 10 beginner): the Garden's notice, Wilfred's four locked apprentice weapons, then The Plains 1's notice at 900x700 and 667x375 clear of the HUD's buttons, bars, minimap and rings; then person 57 (Lv. 10, Archer quest accepted) sees no notice.
+## Other players' level ups and the World map's counts (7 Dec 2026, `feat/plains-others-levelups`)
+
+Daniel, 7 Dec: "show other players' level-ups" in the Plains, and "a player count on each map in the World map".
+
+- **Other players' level ups were already drawn.** The room has sent its `level` event to everyone in the map room since the level-up burst went in (PR 5, "Level up" above), and `effectsOf` turns it into the same `levelup` effect, drawn by `LevelUpBurst` over whichever fighter levelled: you or anyone in `view.others`. The web check `plains-others-level-up` passed against `main` before any app change here: a Lv. 1 fighter one kill short of Lv. 2 (`LEVEL_UP_PEOPLE`, seeded at `ONE_KILL_TO_LV2` EXP) beats a snail, and the watcher (`LEVEL_UP_WATCHER`) sees "Level up!" and "Lv. 2" over them, once. So this PR changes nothing in the room or the phone for it; it adds the check, so a change that loses other players' bursts fails, and a unit test that a `level` event for another fighter makes a burst.
+- **Only a real level change bursts.** The event comes from the room when it raises a fighter's level (`award` on a kill, a save that raises it, a quest claim), never from a join: someone who arrives at a higher level is sent with their level and no event. The check waits 90 frames after the leveller appears and fails on any burst for them.
+- **Party mates** (#814) get theirs the same way: a kill's EXP shares go through the same `exp` record and `award`, so a mate who levels from a share bursts for everyone in the room (`plainsParty.test.ts`, "a mate who levels from their share").
+- **World map counts.** Each spot on the World map (the Garden and every map) has a small badge on its dot, a person and a number, when anyone is there; nothing at zero. The number is `world.places`, the per-place sum of the World rooms' `memberCount` that the Garden's portal badges already read: one subscription the World holds open anyway (in the Garden and in a map), rerun by Convex only when someone joins, leaves or travels. No new query, no polling and no read per frame. The count is everyone on the map, you included (your own map shows at least 1). Someone who closes the app without leaving is counted until the presence sweep takes them out (`PRESENCE_TTL_MS`, 90 s). The spot's screen-reader label says "N here". The web check `world-map-counts` follows a player into The Plains 2 and out again from another player's map, and opens the map from The Plains 2's minimap.
+
+## The World map drawn as a world, and zoom (7 Dec 2026, `feat/world-map-redesign`)
+
+Daniel, 7 Dec: "update the world map so that I can zoom out, and also add little elements to make the UI of the world map look a lot nicer than just a blank color sheet with circles. Make the borders of each area not just straight edges, to make it seem more like an actual world."
+
+- **One picture, drawn once.** The board is a single PNG (`assets/images/plains/world-map.png`, 3x the board) under the same Views as before: the spots, their names, levels, counts, locks and "You are here". The PNG is rasterised from an SVG that `worldMapArt.ts` builds from `worldMapLayout.ts` (`node scripts/world-map-art.mjs` writes both; the SVG is kept at `docs/plains/art/world-map.svg`). No react-native-svg and no Skia (Skia is native only), no new native code, and nothing animates: the map costs one image draw however long it stays open, battery saver or not. A unit test fails when the layout changes without the art being redrawn.
+- **The art.** A wobbly coast round the whole board with a sea, foam and waves; a bay cut out by the Beach. Region borders are smoothed, noisy curves (seeded, so the same every run) with a dashed edge instead of straight lines. Each region gets its own decor in the app's flat style: bushes, tufts and flowers on the Plains, round trees, pines and mushrooms in the Forest, palms, shells and sand flecks on the Beach, hills and rocks for the Highlands and columns and blocks for the Ruins, ready for when those regions are in the layout. The roads are curved, the Garden sits in a hedge ring, and the sea has a compass and a few clouds. Decor is placed by rejection sampling, kept on land, in its own region and clear of every spot's marks and region title (`keepOut`), and that is unit tested.
+- **The camera.** `worldMapView.ts` holds the pure camera: `{ scale, x, y }`, one scale for both axes (the old stretch to fill the window is gone). The window keeps the size it had. The map opens at the old framing (scale from `worldMapZoom`) centred on where you are. It zooms out to the whole map (`fitScale`, never below 0.5, enough for a window about 310 pt wide; below 0.6 the region names hide, as there is no room for them at 10 px) and in to 2x (or twice the opening scale on a large screen). A board smaller than the window is centred with sea round it.
+- **Controls.** Pinch (gesture handler `Gesture.Pinch` with `Gesture.Pan`, simultaneous) zooms round the fingers and a one-finger drag pans. Zoom in, Zoom out and "Show the whole map" buttons sit bottom right on every platform, off at their limits. The buttons zoom round "You are here" when it is in view and nudge the camera so the tag stays in the window. On web a trackpad pinch (ctrl + wheel) zooms round the pointer and a plain wheel pans. A tap that ends a drag within 250 ms is ignored, so a pan that starts on a spot doesn't teleport.
+- **Detail tiers.** At scale 0.9 and up the marks grow with the board. Below it the map is "compact": marks at 0.75, names shortened ("1", "Garden"), no level line, "You are here" becomes an accent ring on the dot, and a locked map shows a red lock in its dot. Text never drops under 10 px, region names included (compact region names drop their letter spacing to stay narrow, and the Beach's name sits at x 232). A unit test sweeps 40 scales and checks no spot's dot, badge, labels or tag overlaps another's, or a region title. Each spot's `Pressable` is only as big as its dot and names (inside a `box-none` wrapper that centres it), and a test checks no spot's touch area lies over the dot or names of a spot drawn under it, so a tap always picks the spot it lands on. The Garden's count badge moved to the left of its dot, where it no longer touched The Plains 1's name.
+- **Checks.** Web check `world-map-zoom` (person 64, `MAP_ZOOM_PERSON`, Lv. 7) opens at today's framing, zooms to the whole map, checks text sizes, the Garden's count and The Forest 1's lock, taps a map to teleport and a locked one for its notice, zooms back in round you, pans by dragging without teleporting, and zooms with ctrl + wheel. `world-map-counts` also checks the counts survive a zoom. Pinch was driven by hand on the iOS Simulator, in the Garden and from The Plains 1's minimap with the field turned.
+
+## A fence along the top of every map (7 Dec 2026, `feat/plains-top-fence`)
+
+Daniel, 7 Dec: "make the top of the area maps not full of trees, but just a fence and don't allow mobs and players to go to the blue sky area (it currently does)".
+
+- **Where the sky starts.** Each field picture (1376 by 768, stretched over `MAP_ART`) has a horizon: row 90 in The Plains 1 and 2 (z -9.47), row 121 in The Plains 3, the forests and the beaches (z -8.6). The old top bound was z -9.2, so in all but two maps your feet could stand 0.6 units into the sky, and your body was drawn over it on every map.
+- **The bound** (`shared/plains.ts`): `FIELD_TOP = -8` is the map's top (`MAP_BOUNDS.minZ`, was -9.2), and the fence stands at `FENCE_Z = -8.5`, half a unit behind it and in front of every horizon. Everything that moves goes through `inMap`/`inBounds`, so one number covers the room and the phone alike: walking and tap-to-walk (`walkStep`, `moveToward`), knockback and every skill push (`slideStep`, `pushEnd`: Dash, Pierce, Blink, Charge, Dodge, Roll Shot), the phone's prediction and corrections (`predict.ts`), monster wander targets, chases, a lunge's lane (`reachInMap`) and a throw's landing, and spawns (`spawnSpot` picks from `minZ + 1` down). One shared constant rather than a line per map: The Plains 1 and 2 keep a strip of grass behind the fence.
+- **Trees.** Every top-band trunk (`z <= -7.2`) is gone, including the forests' second row; the side rows stay as they were. `edgeOf` only knows left and right now, so each side keeps its kinds in the same order. Tree ids are renumbered (`<map>-<index>` of what's left); nothing stores them.
+- **Moved out of the band.** The far gate (`FAR_GATE`) goes from z -8.0 to -7.4, so its portal stands in front of the fence and its arrival spot is still 2.2 from The Forest 1's nearest right-side trunk. Starts, signposts, the near and branch gates and every arrival were already below it.
+- **The fence art** (`Fence.tsx`, `fenceLayout.ts`): a post and rail fence in the fields' flat style, wood with the ink outline, 21 posts 1.2 apart across the whole picture, two rails, a soft shadow along its foot. Plain views, about 25, drawn once in the world layer at `depthOf(FENCE_Z)` with the constant `originCamera`, so like the field picture it is never rebuilt while you walk (the #766 world layer slides it with everything else). Everyone standing at the top is drawn in front of it.
+- **Older apps** (2.16.x and 2.17.x before this): they keep their own map, with the trees along the top and the bound at -9.2, and draw no fence. The room is authoritative, so walking up stops them at -8 and their prediction is pulled back by the usual correction. Their far portal is drawn at z -8.0: standing on it they are 0.6 from the new gate, inside `PORTAL_REACH`, so it still takes them (tested). In the forests an older phone still predicts against its second-row trunks (z about -7.5), which the room no longer has, so near one it can be shown a little short of where the room has it until it walks away. No wire change, no capability gate, no Convex change; `OLD_APPS_SEE` is untouched (fields still show as the Garden to apps from before the Plains).
+- **Tests**: `shared/plainsFence.test.ts` (no spot above the fence in any map; walking, tapping the sky, knockback, Blink, Charge, Dodge and Dash all stop at `FIELD_TOP`; two minutes of monsters on every map never cross it; every portal, signpost, start and arrival reachable; an older app's far portal spot still takes you), `fenceLayout.test.ts` (posts across the picture, rails between foot and top, someone at the top drawn in front). The beginner replay in `plainsJobs.test.ts` pins its spawned snails at their new spots (spawns read the bound); the fighter's numbers are unchanged. Verify: `plains-top-fence` walks a Lv. 15 fighter (`FENCE_PERSON`) straight up in The Plains 1, The Forest 3 and The Beach 2 and checks they stop just in front of the fence, with no tree or monster above it, at 900x700 and 667x375.
+
+## Group Heal heals others double (7 Dec 2026, `feat/plains-heal-double`)
+
+Daniel, 7 Dec: "make heal by mage more for those around you, double for others and start at 25hp for lvl1". Read as: the Mage's own heal starts at 25 HP at rank 1 (was 20), and every other player inside the circle gets twice the Mage's amount.
+
+- **The table** (`JOB_SKILL_TABLE.groupheal.heal`, `[25, 3]`, was `[20, 3]`): `healCircle(rank, heldMs)` returns `amount` (the Mage) and `others` (`amount` times 2, `HEAL_OTHERS_TIMES`). The charge scaling is as it was: the shortest hold (0.3 s) heals 40%, rounded, before doubling.
+
+| Rank | Mage, short hold | Others, short hold | Mage, full hold | Others, full hold |
+| --- | --- | --- | --- | --- |
+| 1 | 10 | 20 | 25 | 50 |
+| 2 | 11 | 22 | 28 | 56 |
+| 5 | 15 | 30 | 37 | 74 |
+| 10 | 21 | 42 | 52 | 104 |
+
+- **The room** (`healAround` in `shared/plains.ts`) gives the caster `amount` and everyone else `others`, each still capped at their max HP; each gets its own `heal` event with what it really healed, so the floating numbers need no change.
+- **Copy**: the blurb says others get twice as much; the Skills and Moves cards read "Heals you 25 HP and others 50 HP in 2.5 units, 19.5 s cooldown" (`jobSkillNumbers`).
+- **Older apps** (2.16.x and 2.17.x before this): the room is authoritative, so their players are healed the new amounts and see the right floating numbers and HP bars. Their Skills and Moves cards still show their own table ("Heals up to 20 HP") until they update.
+- **Tests**: `shared/plainsJobSkills.test.ts` (self and others at rank 1 and 10, short and full hold, the cap), `shared/plainsPartialCharge.test.ts`, `shared/plainsRoom.test.ts` (a rank 2 heal of a second player over the wire: 28 and 56).
+
+## The Skills window as a skill tree (8 Dec 2026, `feat/skills-hud`)
+
+Daniel, 8 Dec: "improve the skills UI so it looks more appealing instead of too much text, and you can see the level clearly on a top right of the icon, etc." UI only: learning, ranks, points, locks and the Convex calls are unchanged. Designed over three rounds with agy (gemini-4-neon-high) as a second pair of eyes; the PR lists what was taken and what wasn't.
+
+- **The tree** (`SkillsCard.tsx`, `SkillTile.tsx`): a dark board inside the cream card (the card stays cream because it shares the Plains menu's tab strip with Quests and Settings). A class's basic attack sits on top with lines down to its three skills; a beginner's three skills sit in a row. Each tile shows the skill's icon, its rank at the top right (`2/3`, `4/10`, `plains-skill-level-<id>`), its key (Q, E, R, F on the web) or slot number at the bottom left, and a rank bar. States: locked (dashed, with a lock: no rank and no points), learnable (gold edge), learned (green edge), maxed (gold tile, gold badge, MAX under it).
+- **Spending**: "+" under a tile (`plains-skill-learn-<id>`, only while a point is free) or the panel's Raise button asks once more inside the panel (`plains-skill-confirm`), then spends. The tile punches up with a gold ring and a rising +1, and the points counter pulses.
+- **Numbers**: tapping a tile (or the basic attack) fills the detail panel with a one-line summary (`skillTaglines.ts`) and labelled stat chips (`skillStats.ts`: Dmg, Range, Area, Move, Safe, Guard, Heal, CD), each showing now and the next rank. The full blurb is the accessibility hint. `skillStats.test.ts` holds the chips to the shared `skillNumbers`/`jobSkillNumbers` lines. Dash's chip uses `DASH_DISTANCE` (2.5); the shared line still says 3.
+- **Landscape** (wider than tall and at least 600 pt): the tree and the panel sit side by side and fit a 667x375 phone without scrolling. Portrait stacks them.
+- **Class tab**: the class card shows Ranged or Melee and its HP share instead of the paragraph (the paragraph is its accessibility label); each Moves row has a one-line summary and chips instead of the blurb and the numbers line (the full line stays in its accessibility label).
+- **Check**: `plains-skills-hud` (persons 72 to 75: a beginner with 3 points, a Warrior with 3, a Rogue who spends one each run, a Mage at 0 with two maxed skills) checks the badges sit at the top right, the panel, a confirmed spend, maxed and locked tiles, and the 667x375 fit.
+
+## Each monster kind keeps its share (8 Dec 2026, `fix/plains-spawn-per-kind`)
+
+Daniel, 7 Dec: "for an area control the different lvld mobs separately instead of it choosing randomly after killing a mob, because sometimes there's just one type of mob".
+
+- **Before**: every spawn rolled its kind from the map's list, so a few kills could leave a map all one kind.
+- **Shares** (`monsterShares`): a map's `monsterCount` split by how often its `monsters` list names each kind, by largest remainder, ties to the kind listed first. The Plains 1 is all green snails; every other map lists one kind twice (2 to 1), so one person gets 5 and 3, two get 7 and 3, three 8 and 4, and the 20 cap 13 and 7. The total, `RESPAWN_MS`, `spawnSpot` and bosses are unchanged.
+- **Respawns**: a kill pushes its kind onto `Field.owed` beside its `respawns` time; every respawn waits the same 4 s, so they come due in kill order and each brings back the kind that died. The first fill, and places that open when someone joins, go to the kind furthest under its share. A due respawn whose kind is already at its share (someone left, or a field from before shares) goes to the kind furthest under instead, so a lopsided field evens out as kills happen.
+- **Older apps**: nothing they read changes: the same monsters, kinds and messages, only fewer runs of one kind.
+- **Tests**: `shared/plainsSpawnKinds.test.ts` (shares on every map and people count; the first fill at shares on every map; 300 kills, faster than respawns, on two-kind maps and a three-kind list keep alive plus owed at the shares, with respawns in kill order and of the killed kind; killing only red snails 100 times; a field of all one kind evens out; a join and a leave). A spawn still draws the random number that used to pick the kind, so spots, headings and the pinned replays are unchanged.
+
+## Quest rewards (7 Dec 2026, `feat/plains-quest-rewards`)
+
+Daniel, 7 Dec: "make quests not give as much coins as it is now" (a third), and "the exp should be more for the higher levels", then "start at 60% in lvl 1 ish, then around 50% in lvl 3, around 40% in lvl 8 ... slowly taper off to around 20% as the minimum".
+
+- **Coins**: every quest in `QUESTS` pays a third of what it did, rounded, at least 1. The Plains 1: 1, 3, 6. The Forest 1: 7, 8, 10. The Beach 1: 8, 10, 12; The Beach 2: 10, 12, 13. The Highlands 1: 12, 13, 15; 2: 13, 15, 17; 3: 15, 17, 18. Each follow-up still pays more than the quest before it. The class quest (`CLASS_QUEST_COINS`, 25) is unchanged.
+- **EXP** (`questBarShare`): a first quest pays `20% + 40% / (1 + (L - 1) / 6)` of the bar at the map's middle level L: 60% at Lv. 1, 50% at Lv. 3, about 38% at Lv. 8, 30% at Lv. 19, 28% at Lv. 25 and 22% at Lv. 100, never under 20%. It replaces 30% to Lv. 10 easing to 20% at Lv. 25. Follow-ups still pay 20% more each. First quests: The Plains 1 65 (was 36), The Forest 1 767 (639), The Forest 2 997 (838), The Highlands 1 1,772 (1,418), 2 2,397 (1,826), 3 3,265 (2,332). Snail trouble now levels a Lv. 1 player on its own.
+
+## The Bag count moves on each pickup (8 Dec 2026, `fix/plains-bag-count-live`)
+
+Daniel, 8 Dec: "the bag number doesn't increase when the spoil/equipment is picked up straight away, but it takes a while or going out and in for it to increase on the bottom left, fix it".
+
+- **Why it lagged**: the HUD's Bag count was the room's `bag`, the spoils Convex had saved. A spoil waits for the next batched save (up to a minute), so the number moved then, or on the next welcome. Gear was never in it.
+- **The count is now spoils plus gear you own** (the Starter sword left out, so a new player shows 0). Convex returns the profile's `gear` from `joinFor`, `admitFor` and each milestone save beside `spoils` (no new reads or writes: it is the row those already read), and the room counts both (`bagCount` in `shared/plainsRoom.ts`) for the welcome and each `saved`.
+- **The phone adds what the room has given you but not saved yet**: the same unsaved tally the Bag card uses (`unsavedLoot.ts`), kept beside `bag` in the draw loop so both change in the same frame. A `saved` brings the new saved count and takes that batch's drops off the tally in one message, so a pickup counts once (`bagShown`). A refused save takes its drops back off. The tally clears on each welcome (a portal trip, a rejoin, an app restart), whose count already includes everything saved.
+- **Older apps** show the room's count, which now includes gear, with no live part. An older room (before this worker deploys) counts spoils only.
+
+## Twin Claw hits harder, level with the Archer (8 Dec 2026, `feat/plains-twin-claw-damage`)
+
+Daniel, 8 Dec: "make twin claw do more dmg overall (maybe start at 100%x2 and go up?) balance it with archer dmg". Read as: each claw does 100% of a weapon roll at rank 1 and more with each rank, and the Mage's damage a second (`sustainedDps`) sits level with the Archer's at every rank, both still under the Warrior and the Rogue (the 6 Dec order).
+
+- **Twin Claw** (`JOB_SKILL_TABLE.twinclaw.damage`, `[1, 0.05]`, was `[0.75, 0.03]`): 100% a claw at rank 1, 5 points more a rank, 145% at rank 10.
+- **Why the Archer moved too.** Twin Claw is the Mage's only damaging skill, and 100% x2 alone put the Mage 17% above the Archer at rank 1 (1.149 to 0.984); the Archer, with three damaging skills, grows faster with rank, and the two met near rank 10. Raising the Archer is what keeps both wishes, so **Double Shot** (`[1.3, 0.005]`, was `[0.7, 0.02]`) does 130% an arrow at rank 1, rising to 134.5% at rank 10. It hits harder a hit than a claw because the Archer's basic is slower (1.5 s to the Mage's 1.2 s); over a fight the two classes do the same. Twin Claw's per-rank growth was then chosen to keep the two within 2% at every rank (worst 1.6%, at rank 10). Nothing else changed: basics, cooldowns, reach, Roll Shot and Arrow Rain are as they were.
+- **Damage a second** (`sustainedDps`):
+
+| Rank | Mage before | Mage | Archer before | Archer | Warrior | Rogue |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | 1.085 | 1.149 | 0.984 | 1.138 | 1.437 | 2.005 |
+| 5 | 1.137 | 1.234 | 1.076 | 1.235 | 1.520 | 2.082 |
+| 10 | 1.232 | 1.388 | 1.242 | 1.411 | 1.663 | 2.221 |
+
+  Rogue > Warrior > Archer and Mage by 15% still holds (the Archer at rank 10 is closest: 1.663 / 1.411 = 1.18). Rank 10 is the top rank (`JOB_SKILL_MAX`).
+- **Closing pace**: the tests that let a monster still creep up on a Mage or Archer holding attack with every damaging skill pass unchanged.
+- **Copy**: the blurbs give no percentage. The Skills and Moves cards read "2 x 100% damage, 4.5 units away, 7.8 s cooldown" for Twin Claw and "2 x 130% damage, 5.5 units away, 7.8 s cooldown" for Double Shot at rank 1 (`jobSkillNumbers`).
+- **Older apps** (2.16.x and 2.17.x before this): the room decides every hit and sends every damage number, so their players deal and see the new damage. Their Skills and Moves cards show their own table (Twin Claw "2 x 75%", Double Shot "2 x 70%") until they update. No wire change.
+- **Tests**: `shared/plainsJobSkills.test.ts` pins the shares at rank 1 and 10, the Mage and the Archer within 2% at every rank, both at least 5% above their old damage a second at ranks 1, 5 and 10, and the order. Verify: `plains-class-moves` expects Double Shot's "2 x 130%".
+
+## A twin skill's second hit finds a new target; a hawk in the air can be hit and locked onto (8 Dec 2026, `fix/plains-hawk-lock-twin-retarget`)
+
+Daniel, 8 Dec: if the first hit of Twin Claw, Twin Stab or Double Shot kills its target, the second should go to a different monster nearby instead of hitting nothing; and the room and the phone disagreed about a lock on a hawk in the air. Later the same day Daniel changed the hawk rule: a hawk in the air is no longer out of reach, so anything whose hitbox overlaps it hits it with normal damage and stun, it isn't knocked down, and it still doesn't hurt by touch.
+
+- **The second hit retargets** (`followUpTarget` in `shared/plains.ts`, in the room's `landJobHit`). When a Twin Claw claw, a Double Shot arrow or Twin Stab's second stab comes due and the cast's target is gone (killed by the first hit, or by anyone else in between), it picks a new one the way the cast picked its first: your lock if it's in reach, else the closest. Twin Claw and Double Shot look within their reach (4.5 and 5.5 at every rank) of where you stand; Twin Stab within its 1.5 stab reach of where the lunge ends, and only on the blade's side (`arcTargets`, the Heavy attack's arc), so a monster behind you isn't stabbed. The candidates are what you could hit at the hit's rewound time (`seenBy`), so a monster still spawning is passed over (a hawk in the air is a candidate like any other), and only those the hit can still land on where they are now (the same reach check the hit makes, so a neighbour that has walked or been pushed out of reach since doesn't take the hit from one still in reach; Greptile on #838). The cast's `target` moves to the new monster. With none nearby nothing changes: the claw and the stab land nothing, and the Double Shot arrow isn't loosed, as before. Roll Shot has one arrow and is unchanged.
+- **What you see**: the room sends the hit on the new monster like any other, with `from` set for a claw or arrow, so every phone (older ones too) draws the second arrow flying from the bow to the new monster and the second, mirrored claw on it (`timeShots` counts it as the cast's second shot). The fighter keeps facing the way it cast, as the cast holds its heading.
+- **A hawk in the air** (Daniel's new rule; the "Out of reach" entry above has the details): `headingToLock` moved from `predict.ts` to `shared/plains.ts` and no longer skips a monster in the air, and the room's `faceLock` uses it too, so a lock on a hawk in the air turns you toward it on both (before, the phone ignored such a lock while the room still turned you; the two also differed on how close counts as "on top of", the room 1e-6 and the phone 1e-3, and both now use 1e-3). The room's `seenBy` and Arrow Rain stop leaving it out, a class hit on a target that has taken off lands, a hit stuns it but doesn't push it, and a stunned hawk hovers in place until the stun ends. The phone's aims use every monster; only touch still leaves a hawk in the air out.
+- **Tests**: `shared/plainsJobSkills.test.ts` (each of the three skills: a kill on the first hit with a neighbour in reach, with one out of reach, Twin Stab with one behind the blade, and with none; a neighbour that left reach since the rewound time; both Double Shot arrows hitting a hawk that took off); `shared/plainsHighlands.test.ts` (a swing hits and stuns a hawk in the air without pushing it or bringing it down, and it hovers while stunned; Fan of Knives and Arrow Rain hit it in the air; rewound swings across a landing or a hop now hit and stun); `src/world/plains/predict.test.ts` (a lock on a hawk in the air turns you, in the room as on the phone).
+- **Older apps**: no wire change. The room decides the hits, so older phones see the retargeted hits and the hits on a hawk in the air too. An older phone still doesn't turn you toward a locked hawk in the air on its own screen and still aims its predicted lunges past one, until it updates; the room turns you and lands the hits either way.
+
+## Monsters drop gear around their level (8 Dec 2026, `feat/plains-gear-drops`)
+
+Daniel, 8 Dec: monsters have a low chance to drop equipment around the monster's level. This replaces each map's own sword drop (Q55: 1 in 3,000 for a Bronze, Iron or Steel sword in The Plains 1 to 3, and none from The Forest on).
+
+- **The roll** (`GEAR_DROP_CHANCE`, `gearDropsAt` and `gearDropAt` in `shared/plainsGear.ts`, in the room's `strike`): every kill of a normal monster drops one piece 1 time in 200, from the room's seeded `random`. The Giant Snail doesn't take this roll: it has its own.
+- **The Giant Snail's steel, now 1 in 10** (Daniel, 8 Dec: "make steel helmet or plate drop 1/10", for the Giant Snail only): each Giant Snail kill rolls 1 in 10 (`GIANT_SNAIL_DROP_CHANCE`, was 1 in 50) for the Steel helmet or Steel plate at even odds, in `bossDropFor` (`shared/plains.ts`), unchanged otherwise: a `hashShare` of the snail's id, the top damage dealer and the time, called from the boss branch of `strike`, going to the top dealer and their mates on the map. A boss kill never takes the 1 in 200 roll, so it drops at most one piece. That is a steel piece every 10 Giant Snails, one every 30 to 50 minutes of a room's boss timer (3 to 5 minutes between spawns). No other monster gets this roll; the Steel pieces stay in the 1 in 200 windows of the Lv. 6 to 12 monsters, as above.
+- **Which piece**: one of Wilfred's (not the Starter sword) whose level is within 3 of the monster's (`MONSTERS[kind].level`), picked evenly. When nothing is that close, the pieces at the nearest level. Armour can be any; weapons only the killer's class: a beginner's are the Bronze, Iron and Steel swords, a Warrior's the greatswords, and so on. A green snail (Lv. 1) drops a Leather cap, Padded tunic, Bronze sword, helmet or mail; a stump (Lv. 7) drops Lv. 6 or 9 gear.
+- **Who gets it**: whoever landed the killing hit, and each of their party members on the map (alive), each with a piece picked for their own class. Before, the map's sword went to the top dealer and the same item to each mate.
+- **Saving** is the path a spoil takes: the room adds it to the claim (`pendingAfter`), and Convex's `acceptClaim` takes no more pieces than kills, and only pieces some monster of that map can drop for some class (`mapGearDrops`) plus the boss's. A drop still makes that tick's save go at once (`saveDue`, 7 Dec "Gear that just dropped"), so the Bag's "Saving" row lasts about a second: at 1 kill in 200 that is one save per 200 kills, and nothing per kill.
+- **What you see**: the piece flies from the monster to you and into the Bag with a gold "+1 Steel helmet" (unchanged), and now "Dropped: Steel helmet" across the top for 5 seconds (the boss banner's spot, `fieldEffects.ts`). The Bag has no limit, as for spoils.
+- **Older apps**: no wire change. An older room (before the worker deploys) still rolls the old map sword, which is inside the new windows, so Convex keeps accepting it. An older phone draws the flight and "+1" label but no Dropped notice.
+- **Tests**: `shared/plainsGiantSnail.test.ts` (the boss's 1 in 10 at even odds; a boss kill drops its steel or nothing, never a 1 in 200 piece as well); `shared/plainsGear.test.ts` (the rate, the level window, the nearest-level fallback, the class filter, the pick); `shared/plains.test.ts` (about 30 drops in 6,000 kills, all to the killer, from the window; what Convex accepts on The Plains 1, 2 and The Forest 1); `shared/plainsParty.test.ts` (each mate's piece fits their class); `shared/plainsRoom.test.ts` (the drop is saved and the phone hears it); `src/world/plains/fieldEffects.test.ts` (the Dropped notice is yours only).
+
+## Letting go off a slot cancels; cooldowns carry across maps; every class crits (8 Dec 2026, `feat/plains-skill-release-and-save`)
+
+Daniel, 8 Dec (grilled): letting go of a skill slot, or the attack button, anywhere off it cancels: nothing fires and no cooldown is used, and the slot turns red while the finger is held off it. Skill cooldowns carry across maps, the Garden and app restarts, without Convex usage growing during play. Every class crits at 1.5x: Mage 5%, Warrior 5%, Archer 7%, Rogue unchanged at 15%. Then: Twin Claw, Double Shot and Cleave crit like their class's basic attack, each hit of a two-hit skill on its own roll.
+
+- **Letting go** (`touchAsk` and `offButton` in `src/world/plains/skillQueue.ts`, used by the skill rings' gestures in `PlainsView.tsx`). On touch, a tap skill now casts when the finger lifts on its slot instead of when it lands; a hold skill (Arrow Rain, Group Heal, Cleave, Twin Stab, Pierce) starts charging when it lands as before and casts when it lifts on the slot. A finger outside the slot's 54 pt box turns the ring red (`styles.cancelling`, `cancelFill` and `cancelRim` in the palette); lifting it there sends nothing for a tap skill and drops a held charge (the room's existing `cancel` phase), so no cooldown starts. Sliding back on clears the red. Each control keeps its own red (`withOff`), so a finger on the attack button can't clear a skill slot's red, or the other way round. A touch the system cancels counts as off. Keys on the web (Q, E, R, F) are unchanged, and so are screen readers' activate.
+- **The attack button** keeps swinging while held on it. Sliding off stops the swings (`attack: false`) and turns it red; sliding back on swings again, and letting go off it sends nothing more. A swing that had already started from the press still lands: the basic attack has no cooldown, and the press is the swing.
+- **Cooldowns carry** (`shared/plainsCombat.ts`). The room's `Fighter.readyAt` was already on the real clock (the Durable Object's `Date.now()`). When a player leaves a map's room for any reason it sees (Leave, a portal or teleport, a dropped socket, going silent, a newer socket), the leaving save (`flush(player, true)`) carries `combat: { readyAt }`, the cooldowns still running, if any of them differ from what the profile already held at the join; otherwise no field is added and, when nothing else changed, no save is made. Convex keeps it on `plainsProfiles.combat` (additive, optional) and hands it back with the profile on `/plains/join` and `/plains/admit` while any of it is still running; the room puts it on the new fighter and in the `welcome` message (`readyAt`), so the phone's rings show the remaining cooldown at once. No write during play; a room crash loses only what was never saved. `combat` is an object so a later PR can add an ultimate meter beside `readyAt`. Values are capped 10 minutes ahead (`COOLDOWN_KEEP_MS`) and unknown skills are dropped. Merges keep each skill's later time (`laterCooldowns`): Convex merges a leaving save with what the profile holds, so two copies of a room admitting the same account can't wipe each other's cooldowns, and a rejoin merges the profile's with any unsent leaving save of the old visit, so neither can shorten the other.
+- **Crits** (`JOBS` in `shared/plainsJobs.ts`). Every hit from a job goes through `weaponHit`, so with the new chances the basic attack and every damaging skill crit: Heavy attack and Pierce are beginner skills and beginners never crit; Arcane Claw, Twin Claw (each claw), the arrow, Double Shot (each arrow), Roll Shot, Arrow Rain (each volley), the stab, Fan of Knives, Twin Stab (each stab), the greatsword swing, Cleave and Charge all can. Group Heal, Blink, Dodge and Iron Wall do no damage. Each hit rolls on its own (`crit:<skill>:<n>:...`), and a crit's number is drawn bigger and gold with the spark, as the Rogue's are. The Moves card's line and the stat chips show the crit for every class (`basicNumbers`, `basicStats`). `sustainedDps` counts crits, so the Mage and the Archer, level within 2% before, are now within 2% before crits; the Archer's 7% against the Mage's 5% puts it 1% ahead with them.
+- **Tests**: `skillQueue.test.ts` (lift on and off the slot, tap and hold skills, the box edge), `shared/plainsRoom.test.ts` (a cooldown saved on leave comes back with the next join at the same clock time and blocks a cast; nothing written when no cooldown moved and an expired one dropped; a dropped socket saves them), `shared/plainsCombat.test.ts`, `convex/plains.test.ts` and `convex/plainsServer.test.ts` (stored, joined until it runs out, kept by a later save), `shared/plainsJobs.test.ts` and `shared/plainsJobSkills.test.ts` (each class's crit rate, Twin Claw, Double Shot and Cleave crits per hit).
+- **Older apps**: no wire change they read. An older phone ignores `readyAt` in `welcome`, still casts tap skills on press, and still sees every crit the room sends. An older room ignores `combat` from Convex.
+
+## Aiming Arrow Rain with the stick (8 Dec 2026, `feat/plains-rain-aim`)
+
+Daniel, 8 Dec: while Arrow Rain is held, the joystick aims the rain ring. Its direction sets the bearing and its tilt the distance; with a lock the ring sits on the locked monster and follows it, whatever the stick says.
+
+- **The aim, for any ground-aimed skill** (`shared/plainsGroundAim.ts`, so a later Gale Arrow is one table entry). `GROUND_AIMED` lists the skills aimed this way and whether a lock wins (Arrow Rain: yes); `groundAimOf(skill, level)` gives the reach (the skill's own) and that flag, or null for any other skill. `stickGroundAim(stick, heading, reach)` turns the stick into an offset and says where it came from (`source`: `"stick"` or `"default"`). The distance grows in a straight line with the tilt past the 0.15 dead zone (`tiltDistance`, `GROUND_AIM_DEAD_ZONE`, the same number as the room's `STICK_DEAD_ZONE`): about 1 unit (`GROUND_AIM_NEAR`) at a slight tilt, the full reach at full tilt. While a skill that aims a circle is held, the app's ring eases after that spot (`easeAim`, `AIM_EASE_MS` = 100 ms, in `src/world/plains/groundAim.ts`; Daniel, 9 Dec 2026: "less sensitive"): an average of where the stick has been, so it never moves faster than the straight line would and a held stick still reaches full reach. On the web, the movement keys walk that ring at `KEY_AIM_SPEED` (5 units a second) within reach, instead of walking you, while its aim uses them (`keysAimNow`: not under a live lock for a skill the lock wins, and only while the charge is on screen); the release sends the ring's spot, as drawn. A held stick inside the dead zone gives that near distance on its own bearing (on your facing if it's centred), never full reach, so a thumb drifting a pixel can't throw the rain 4.5 units. Only no stick at all gives the default, your facing at full reach, where the ring sat before. `groundAimSpot` puts it on the locked monster when the lock wins, and clamps either to the reach (`withinReach`): a lock past reach puts the ring at full reach on the way to it.
+- **Phone and room agree** (`aimedGroundSpot` in `shared/plains.ts`, the same function in both, kept inside the map). The phone's half is `groundAim` in `src/world/plains/groundAim.ts`, used for the ring while you hold and for the release alike: it sends the offset as an optional `spot` on the release (and as `aim`, so you face where it lands), rounded to a thousandth, and draws the ring from that same rounded offset. The room, in `beginJobCast`, takes `spot` for any skill `groundAimOf` knows, applies its own lock first when the lock wins, then clamps to the reach, so a phone can't place it farther than the skill reaches. A release without `spot` (a phone older than this) gets `rainSpot` as before: the stick's direction at full reach when `steered`, else the lock in reach, else facing.
+- **The stick aims, it doesn't walk**: a fighter already stood still while charging (the room's `moveFighter` and the phone's `moveOwn` both stop walking while a charge is held, and the stick only turns you), so nothing changed there. The phone sends the stick to the room in 4 tilt steps and 32 directions (`quantizeStick`); the aim reads the unrounded stick (`fineStick`), so the ring moves smoothly rather than in 4 jumps.
+- **Letting go** (`nextAim`, `aimingStick` and `holdAim` in `groundAim.ts`): once the stick has been pushed outside the dead zone during a hold, that last pushed aim is kept for the rest of the hold, whether the stick then rests in the dead zone or the thumb lifts off it; only a new push replaces it. The phone ring and the spot sent with the release both read it, so the rain lands where the ring was. If the stick was never pushed during the hold, the aim is the default: the lock, else full reach along facing (a stick held in the dead zone aims near). Outside a hold, an aim let go of is kept for 200 ms (`AIM_LET_GO_MS`). A stick lifted (or relaxed into the dead zone) at most 200 ms before the skill is pressed still counts: at hold start it is carried into the hold as that hold's pushed aim and kept to the release, measured from the press, so a press that waits behind a swing or cast carries it too. Anything else kept from before the press (a dead-zone stick lifted just before it) is dropped at hold start, and the hold's end clears the kept aim, so a quick re-press never carries an old one.
+- **Web**: there is no mouse aim. The keys are a stick at full tilt, so on the web the ring sits at full reach in the keys' direction (or on the lock), as before.
+- **Tests**: `shared/plainsGroundAim.test.ts` (tilt to distance, bearing, no stick, the dead zone, lock override, clamp, the aimed-skill table), `src/world/plains/groundAim.test.ts` (the ring the phone draws is the spot the room's cast lands on, for a pushed stick, one in the dead zone, none, a lock, the let-go window and a thumb relaxing through the dead zone), `shared/plainsJobSkills.test.ts` (a sent spot lands where sent, clamped to reach, and a lock in or out of reach wins), `shared/plainsRoom.test.ts` (the same through the room's message).
+
+## Monster moves on an uneven beat, monkeys that keep coming, trees in the middle (8 Dec 2026, `feat/plains-mob-move-rhythm`)
+
+Daniel, 8 Dec 2026: monkeys "stop a few steps away" to throw and should keep walking at you; special moves should come more often with a random gap; and monsters get stuck on the trees near the right side of the map, so the trees should go into the middle with a clear margin along every edge.
+
+- **Special move (supersedes the fixed cooldowns above).** A move's `cooldownMs` is now `gapMs: { min, max }`, and the Giant Snail's `STOMP_COOLDOWN_MS` is `STOMP_GAP_MS`. When a move lands (or a dive is called off, or a hawk takes off), the next one may start after `gapAfter(gap, monsterId, now)`: a whole number of ms in the range, from `hashShare` of the monster and the room's clock, the same helper the damage rolls use, so it is deterministic and a test can name it. The phone never works it out (the room sends the move when it starts), so nothing on the wire changes. The 0.6 s wind-up (`MOVE_WINDUP_MS`), the Giant Snail's 1.2 s, the marks, ranges and damage are unchanged.
+
+  | Move | Was | Gap now | Mean cycle (wind-up + flight + gap) | Moves a minute in range | Damage a minute if never dodged (before armour) |
+  | --- | --- | --- | --- | --- | --- |
+  | Monkey throw | 3.8 s | 1.4 to 3.6 s | 4.95 s to 3.65 s | 12.1 to 16.4 | 394 to 534 (+36%) |
+  | Snake lunge | 4.5 s | 1.6 to 4.0 s | 5.32 s to 3.62 s | 11.3 to 16.6 | 632 to 928 (+47%) |
+  | Hawk dive | 4.2 s, low 3 s | 2.9 to 4.3 s, low 2.5 s | 5.15 s to 4.55 s | 11.7 to 13.2 | 746 to 844 (+13%) |
+  | Bull charge | 5.2 s | 2.0 to 4.8 s | 6.25 s to 4.45 s | 9.6 to 13.5 | 773 to 1,085 (+40%) |
+  | Giant Snail stomp | 5.5 s | 2.0 to 5.0 s | 6.70 s to 4.70 s | 9.0 to 12.8 | 340 to 485 (+43%) |
+
+  Each range is 0.5 to about 1.25 times a base about a quarter to a third shorter than the old cooldown (monkey 2.8 s, snake 3.2 s, bull and Giant Snail 4 s). The hawk is the exception: its gap includes the time it stays low after a dive (`lowMs`, when melee can reach it), so the shortest gap is `lowMs` plus the 400 ms take-off and the low time came down from 3 s to 2.5 s to let it dive more often at all. The damage column is the ceiling for someone standing in every mark; walking or dashing out still dodges every move, and the levelling pace model (`plainsPace.test.ts`) counts no damage taken, so it is unchanged.
+- **The monkey keeps coming.** `keepAway` is gone. A monkey chases like any monster, to within touch range, and keeps walking at its chase pace through the throw's wind-up and flight (`closeIn`); the ring stays where you stood when it started. The move's `from` follows the monkey until the release, so the coconut leaves from where it threw. Like any monster mid-move, a throwing monkey isn't knocked back or stunned and its body doesn't hurt on touch; between throws it now reaches you and its touch (40 to 46) hurts like the others'.
+- **Trees in the middle.** Every map's trunks moved from the side edges into the middle (`fieldTrees`, six or seven a map, each nudged off the sandy path, the stone road and the ponds painted in its field), each with at least `TREE_EDGE_CLEAR` (3 units) of open ground between its trunk and every edge of the walkable map, none in the middle column where most fights start, and still 2.2 from every gate, arrival, start and signpost. A monster pressed between a trunk and the edge had nowhere to go; now there is no such gap. The art reads the same list (`treesOf`), so drawing and collision stay in step.
+- **Walking round a trunk.** A chasing, wandering or circling monster now aims for a spot just beside the first trunk between it and where it is going (`aroundTrees`, `walkRound`), on the side the line already passes, and heads straight on once past. Before, a monster with you directly behind a tree pushed into the trunk and `inBounds` put it back where it was, every step.
+- **Move animations** (`src/world/plains/monsterPose.ts`, designed by agy in two rounds against web clips). Every special move now has a pose that pivots at the feet and pauses the walking bob while it runs: the monkey leans back about 36 degrees and crouches through the wind-up, whips forward to about +34 degrees at the release, holds for 55 ms and eases back over the next 165 ms, and its coconut leaves from the raised hand at the held coconut's size (`COCONUT_SIZE` 0.38) with a short streak and a few specks; the snake coils back with a shiver and strikes low; the bull lowers its horns and paws twice, then rocks through the charge; the hawk pulls up, then tucks into the dive with its wings still; the Giant Snail crouches, heaves up and slams down. The pose values ride on the per-frame monster motion (`monsterPlace`), so a move animates without re-rendering the monster. A throwing monkey faces where it throws until the follow-through ends.
+- **Older apps** keep the old edge trees for their own walking prediction; the room's position wins through the usual correction near an old or new trunk, as when the trees first moved (Q91).
+- **Tests**: every map's trunks keep `TREE_EDGE_CLEAR` from every edge (`plainsFence.test.ts`); a monster chasing someone on the far side of every tree in every map, from eight directions, reaches them within 8 s (`plainsForest.test.ts`, which fails at the first tree without the steering); a monkey keeps walking through its throw and its coconut leaves from the release spot; each move's next start is `gapAfter` its landing.
+
+## Rogue swings slower: swing speed 1.3 to 1.2 (8 Dec 2026, `feat/plains-rogue-swing-speed`)
+
+Daniel chose this because the Rogue's damage a second (`sustainedDps`) sat far ahead of the Mage's and the Archer's (2.005 to about 1.18 at rank 1, with the crits above).
+
+- **Swing speed** (`JOBS.rogue.swingSpeed`, 1.2, was 1.3): the stab cycle is 720 / 1.2 = 600 ms, landing at 313 / 1.2 = 261 ms (was 550 and 241). `JOB_BASICS.rogue.ms` went from 715 to 720 so the cycle is a whole number of room steps (`STEP_MS`, 50): the room only starts a swing on a step, so 715 / 1.2 = 596 ms would have run every 600 ms in the room while the phone's prediction chained every 596, drifting 4 ms a held swing, and the cards would have said 0.596 s. Every class's swing is now a whole number of steps (a test holds it). Nothing else changed: crits, walk speed, skills and the other classes are as they were.
+- **Damage a second** (`sustainedDps`):
+
+| Rank | Rogue before | Rogue | Warrior | Archer | Mage |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 2.005 | 1.859 | 1.473 | 1.177 | 1.177 |
+| 5 | 2.082 | 1.939 | 1.558 | 1.278 | 1.265 |
+| 10 | 2.221 | 2.083 | 1.704 | 1.460 | 1.423 |
+
+  Rogue > Warrior > Archer and Mage by 15% still holds (the Rogue over the Warrior is closest at rank 1: 1.859 / 1.473 = 1.26). The Warrior, Archer and Mage columns are after every class's crits above; the Rogue's 15% crits are unchanged..
+- **Copy**: the Moves card reads "100% damage, 15% critical hits for 150%, every 0.6 s" (`basicNumbers`), and the Skills card's speed stat "0.6s" (was "0.55 s" and "0.55s"). The class description says the Rogue "Stabs 33% faster than a sword swings" (800 / 600; it said 45%, 800 / 550).
+- **Older apps**: the room decides when a swing lands and sends every hit, so older phones' Rogues deal damage at the new pace. Their own predicted swing and Moves card keep 550 ms until they update. No wire change.
+- **Tests**: `shared/plainsJobs.test.ts` and `shared/plainsJobSkills.test.ts` pin 1.2, 600 ms and 261 ms and the Moves card copy; `src/world/plains/skillStats.test.ts` the speed stat; `src/world/plains/classPoses.test.ts` keys the stab on the new timings. The sim test that a Rogue swings faster than a beginner now counts swings started over 4 s (7 to 5) instead of hits, since the shared slime's knockback left hits at 3 each. No verify check pins the Rogue's numbers.
+## Plan: upgrades, the second layer of the skill tree (grilled 8 Dec 2026, `feat/plains-skill-tree`)
+
+A plan, not built yet. Daniel, 8 Dec: "show skill tree that the next part is unlocked but shown even when locked of skills you can unlock when you up one of the skills to lvl 10 (max). it upgrades the skill e.g. twin claw -> triple claw or fireball which both do more damage than twin claw's lvl10 (lvl1 of both is higher dmg than lvl10 of twin claw). same with other skills, help me think of the next layer of skill trees for all the classes, start from mage". Grilled over eight rounds the same day; this is what he decided. Words: `docs/context/world.md` (Rank, Upgrade, Path, Skill tree). How upgrades are saved and shown to older phones: [ADR 0026](../adr/0026-plains-upgrades-beside-their-skill.md).
+
+### Rules
+
+- **Each class skill opens two upgrades at rank 10.** You choose one; the other stays locked for good. Only a class reset (200 coins at Wilfred, which already wipes every rank) undoes it.
+- **The upgrade replaces its parent** in the skill slot. The parent stays on the tree as MAX.
+- **Cost:** 1 class point to take an upgrade (that is rank 1), then 1 point a rank, 10 ranks. No coins, level or quest. Rank 10 of a skill needs Lv. 17, so the first upgrade comes at Lv. 18 and is maxed at Lv. 27 (20 points). At today's Lv. 30 cap (23 points) nobody maxes two upgrades. This work leaves the cap and the points alone: another PR raises the cap (Daniel, 8 Dec: "don't worry about the level cap as that will be increased by another pr"), and nothing here depends on it staying at 30.
+- **Rank 1 of an upgrade beats rank 10 of its parent**, in one cast and over a fight (the class's damage a second with it, lost basic attacks counted). For a skill that does no damage it does more of what the skill is for, or adds something: Blink's upgrades go only a little further. Daniel accepted one tie: Triple Claw at rank 1 equals Twin Claw rank 10 over a fight.
+- **No MP.** Cooldown is the only price.
+- **Bosses** take the damage of any upgrade but are never pinned, stunned or dragged, and Smoke Bomb doesn't fool them. War Cry does turn a boss on the Warrior.
+- **No immunity window:** a monster can be pinned or stunned again straight away.
+- **A third layer** may come later: build so an upgrade can open two more; design and show none now.
+
+### The upgrades (rank 1 → rank 10; cooldowns as shown in the app)
+
+Parents at rank 10, from the code on 8 Dec (after #842): Twin Claw 2 x 145%, 5.5 s; Blink 4.85 units, 6.9 s; Group Heal 52 HP you and 104 others, 3.4 units, 13.7 s; Double Shot 2 x 134.5%, 5.5 s; Roll Shot 117%, 6.9 s; Arrow Rain 6 x 54%, 2.05 units, 12.4 s; Twin Stab 2 x 135%, 6.9 s; Dodge 0.49 s, 2 s; Fan of Knives 125% in 3.1 units, 8.2 s; Cleave up to 310%, 9.5 s; Charge 240%, 8.2 s; Iron Wall 39% for 8.7 s, 20.2 s. Take them from the code again when building.
+
+| Class | From | Upgrade | What it does | Rank 1 | Rank 10 |
+| --- | --- | --- | --- | --- | --- |
+| Mage | Twin Claw | Triple Claw | Three claws at one monster | 3 x 110%, 6 s | 3 x 155%, 5.1 s (0.1 s less a rank) |
+| Mage | Twin Claw | Fireball | Bursts on its target; monsters near it take a smaller hit that grows each rank | 310% target, 120% others within 1.5 units, 5.5 s | 410% target, 260% others within 2.0 units, 5.5 s |
+| Mage | Blink | Warp | Leaves a wormhole of arcane energy where you left: it drags monsters on it toward its middle and hurts them a little each pulse (Arrow Rain's pulses, the push turned inward) | 5.0 units; 6 pulses of 10%, 1.6 units wide, 6.9 s | 5.5 units; 6 pulses of 20%, 2.2 units wide, 6.9 s |
+| Mage | Blink | Nova Step | Bursts where you land; untouchable for a moment | 5.0 units; 150% within 1.5 units, 0.4 s, 6.9 s | 5.5 units; 240% within 2.0 units, 0.7 s, 6.9 s |
+| Mage | Group Heal | Sanctuary | Hold and aim with the joystick like Arrow Rain (the stick only, never a monster lock); the circle stays 6 s and heals each second | You 12 HP a second, others 24, 3.4 units wide, up to 4.5 away, 13.7 s | You 20, others 40, 4.0 units wide, 13.7 s |
+| Mage | Group Heal | Guardian Light | An instant heal around you plus a shield on everyone in it | You 56, others 112, shield 20 HP for 5 s, 13.7 s | You 92, others 184, shield 50 HP for 5 s, 13.7 s |
+| Archer | Double Shot | Triple Shot | Three arrows at one monster | 3 x 110%, 6 s | 3 x 148%, 5.1 s (0.1 s less a rank) |
+| Archer | Double Shot | Piercing Arrow | Flies through every monster in a line; those behind the first take less, growing each rank | 280% first, 110% behind, 5.5 units, 5.5 s | 380% first, 250% behind, 5.5 s |
+| Archer | Roll Shot | Pinning Shot | Roll back 2.5 units; the arrow pins its target to the spot (it can still attack what's beside it) | 140%, pinned 1.5 s, 6.9 s | 210%, pinned 3 s, 6.9 s |
+| Archer | Roll Shot | Scatter Shot | Roll back 2.5 units and loose a fan at up to three monsters in front | 130% each, 6.9 s | 190% each, 6.9 s |
+| Archer | Arrow Rain | Arrow Storm | A wider, longer rain | Up to 8 volleys of 45%, 2.4 units wide, 12.4 s | Up to 8 of 65%, 3.0 units wide, 12.4 s |
+| Archer | Arrow Rain | Falling Star | One great arrow lands 0.8 s after you let go, on a mark everyone sees | 400% within 1.6 units, 12.4 s | 600% within 2.0 units, 12.4 s |
+| Rogue | Twin Stab | Triple Stab | Lunge in and stab three times | 3 x 110%, 7.4 s | 3 x 168%, 6.5 s (0.1 s less a rank) |
+| Rogue | Twin Stab | Backstab | Teleport behind the monster for one giant stab with a high critical chance (the game has no misses, so "hit chance" was read as critical chance) | 280%, 40% critical chance, 6.9 s | 315%, 70% critical chance, 6.9 s |
+| Rogue | Dodge | Shadow Step | Your next stab within 1.2 s to 2 s is a sure critical hit with extra; the blade glows or shows a charge while it lasts | 0.55 s untouchable, +50% within 1.2 s, 2.6 s (Dodge's rank 5) | 0.7 s, +120% within 2 s, 2 s (Dodge's rank 10; Daniel 9 Dec) |
+| Rogue | Dodge | Smoke Bomb | Monsters chasing you lose you until the time is up or you hit them | 0.55 s untouchable, lost 1.5 s, 2 s | 0.7 s, lost 3 s, 2 s |
+| Rogue | Fan of Knives | Blade Storm | A fast spin, three hits all around | 3 x 60% within 3.1 units, 8.2 s | 3 x 95% within 3.6 units, 8.2 s |
+| Rogue | Fan of Knives | Dagger Volley | A forward fan with long reach, the Rogue's only ranged hit | 140% in a fan 4.5 units long, 8.2 s | 220% in a fan 5.5 units long, 8.2 s |
+| Warrior | Cleave | Crushing Blow | Hold, then one great hit on one monster | Up to 440%, 10.4 s | Up to 630%, 9.5 s (0.1 s less a rank) |
+| Warrior | Cleave | Whirlwind | Hold, then a swing all the way round you | Up to 350% within 3.0 units, 10.4 s | Up to 480% within 3.6 units, 9.5 s |
+| Warrior | Charge | Stunning Charge | Rush into one monster and stun it | 280%, stunned 1.5 s, 8.2 s | 400%, stunned 3 s, 8.2 s |
+| Warrior | Charge | Trample | Rush further and through, hitting every monster on the way | 260% along 4 units, 8.2 s | 360% along 5 units, 8.2 s |
+| Warrior | Iron Wall | Fortress | The biggest guard, you alone; nothing knocks you back | 45% less for 9 s, 20.2 s | 60% less for 12 s, 20.2 s |
+| Warrior | Iron Wall | War Cry | A guard shared with every player near you (not only your party); monsters near you, bosses too, turn on you | You 42%, others within 3 units 25%, 9 s, 20.2 s | You 50%, others within 4 units 40%, 12 s, 20.2 s |
+
+Rank-1 numbers are Daniel's or accepted by him; don't change them without asking. Rank-10 numbers are tuned to the balance rule below and may move a few points when the tests are written.
+
+### Balance
+
+- **Gain at rank 10** of each class's main upgrade over the class today (damage a second on one monster, every skill at rank 10, `sustainedDps`): Mage and Archer about 25%, Warrior about 18%, Rogue about 15% (Daniel: "for warrior and rogue, don't need to increase as much as their attacks are already a lot stronger"). Estimates on 8 Dec: Mage 1.42 → 1.77, Archer 1.46 → 1.82, Warrior 1.70 → 2.01, Rogue 2.22 → 2.55 (Triple Stab and Backstab level on average).
+- The Rogue's figures here predate #845 (swing speed 1.3 to 1.2, merged later on 8 Dec: 2.08 today, not 2.22). Work its rank-10 numbers out again for the 15% target when building the Rogue's PR.
+- **Order** stays Rogue, Warrior, Archer, Mage. The Warrior's lead over the Archer narrows from 17% to 10% with upgrades maxed, which Daniel accepted; the 6 Dec rule of 15% holds only for today's skills.
+- **Area upgrades** (Fireball, Piercing Arrow, Whirlwind) gain less on one monster on purpose and far more on a pack. Fireball making the Mage quick on packs is intended.
+- **Heals and guards** (Sanctuary, Guardian Light, Fortress, War Cry): tune so that at rank 10 in The Highlands 3 a party of two stands in a pack about twice as long as with today's rank-10 Group Heal or Iron Wall; show the numbers in the PR.
+- **EXP** needed per level is unchanged; quicker kills are the reward.
+- **Tests** in each class's PR: rank 1 of each upgrade beats rank 10 of its parent in one cast and over a fight (Triple Claw's tie allowed); the main upgrade's gain at rank 10 within 3 points of its class's target; the order. The Mage and the Archer are out of step between PR 1 and PR 3, accepted.
+
+### The tree screen
+
+- Board, top to bottom: the basic attack, the three class skills, and under each skill its two upgrades as smaller tiles (six in a row), with a line from the parent to each. The tree shows a pair only under a skill that has one.
+- **Locked** (from the day you get your class): dimmed, a padlock, the name under it. Tapping it shows what it does, its rank-1 numbers beside its parent's rank-10 numbers, and "Unlocks when Twin Claw reaches rank 10 (you're at 4)".
+- **Parent at rank 10:** both upgrades light up gold with Choose. Choosing asks inside the Skills window, where today's confirm box is (a pop-up over an open window doesn't show on iPhone): "Take the Triple Claw path? Fireball will stay locked for good. You can only choose one." Cancel / Choose.
+- **After choosing:** the one taken shows its rank (1/10) and takes the parent's key or slot number; the parent stays gold with MAX. The one not taken is just grey; tapping it says you did not choose this path.
+- The detail panel's "Lv. 3 → 4" becomes "Rank 3 → 4".
+- Animated previews of upgrades (as on the Class tab's Moves card) come in a later PR; the first shows the line and numbers. (Built in PR 7, below.)
+
+### Older phones
+
+The room tells phones apart by what they say when they join: a phone that knows upgrades sends `upgrades: true` in its hello, and every other phone is treated as older. Don't use `supports(version, "upgrades")` for this: `upgrades` has no version entry, so it answers true for every version. Upgrades are saved in their own field and the parent stays learned at rank 10 (ADR 0026), so on an older phone: the slot still says Twin Claw and pressing it casts the upgrade you chose (the room decides every hit); anyone's upgrade cast is sent to it under the parent's name; its Skills window can't show or choose upgrades and shows the points spent on them as free, which Convex refuses. Test this against a released version in PR 1.
+
+### The split
+
+Every PR changes the map room, so each needs a review of its final head, and each waits for Daniel to try it on the staging app (STAGING READY, with what to try) before it merges. Each PR's skills are usable by everyone when it merges: no "coming soon" tiles.
+
+1. The tree (second row, locked upgrades, choosing, saving, older phones) plus **Triple Claw and Fireball**.
+2. The rest of the Mage: Warp, Nova Step, Sanctuary, Guardian Light. Sanctuary's aim uses `shared/plainsGroundAim.ts` from #851.
+3. The Archer. 4. The Rogue. 5. The Warrior.
+6. Two bosses. **The Highlands 3 boss** (around Lv. 27, in the Giant Snail's mould). **The Forest 3 boss** (Daniel: "a big monkey that throws many many coconuts and many directions and charges towards you as well"). Forest 3 today is Lv. 15 to 18 with monkeys (Lv. 16, 350 HP, one thrown coconut at 4.2 units) and snakes, and no boss. Both count as bosses for the rules above. Decided 9 Dec 2026: see "Plan: PR 6, the Giant Monkey and the Giant Bull" below.
+7. Animated previews of upgrades.
+
+Art: Gemini (`agy-do.sh`) makes the new icons and effect animations to the quality of the existing ones (`skillIcons.ts`, `SkillFx.tsx`, `ClassFx.tsx`, `classPoses.ts`); look at each in screenshots and redo any that look bad or unrealistic; say in the PR which it made (Daniel, 8 Dec).
+
+## PR 6 as built: the Giant Monkey and the Giant Bull (grilled and built 9 Dec 2026, `feat/plains-skill-tree-6`)
+
+Built after Warrior upgrades (#867) merged. One round, asked 9 Dec 2026. Daniel answered at 8:50am. His words are quoted, and the numbers he left to the agent ("you pick") are marked **picked**. The plan's boss rules above hold for both bosses.
+
+- **Q1, the Highlands 3 boss**: ✅ "giant bull". It is a bigger bull with the Giant Snail's stomp and a triple charge.
+- **Q2, names and levels**: ✅ the **Giant Monkey** (`giant-monkey`) is Lv. 19 in The Forest 3, and the **Giant Bull** (`giant-bull`) is Lv. 28 in The Highlands 3. Each is one level above its map's top level, as the Giant Snail is.
+- **Q3, fight length**: ✅ "a bit harder for all 3 bosses (giant snail was a bit too easy)". The round offered about a minute alone for a Mage at the map's top level. **Picked**: 25% more HP for all three, so a fight takes about 75 s alone. The Giant Snail's touch and stomp also go up, since its touch was below a Lv. 11 slime's (29-34).
+
+| Boss | HP (round's offer → built) | EXP | Touch | Big move damage |
+| --- | --- | --- | --- | --- |
+| Giant Snail (Lv. 10) | 840 → **1,050** | 150 → **190** | 22-27 → **27-32** | stomp 34-42 → **40-48** |
+| Giant Monkey (Lv. 19) | 3,600 → **4,500** | 460 → **580** | 46-53 | coconuts 32-38 each, charge 70-80 |
+| Giant Bull (Lv. 28) | 6,500 → **8,100** | 770 → **960** | 64-72 | two stomps 95-110 each, charges 85-98 each |
+
+- **Q4, EXP**: ✅ each boss pays the same EXP per HP as its map's harder monster (the snake's rate for the Giant Monkey, the bull's for the Giant Bull), split by damage dealt as for the Giant Snail. The numbers grow with Q3's HP, as the table shows. The Giant Snail keeps its EXP per HP (150 / 840) at its new HP.
+- **Q5, touch**: ✅ the Giant Monkey's is 46-53 and the Giant Bull's 64-72.
+- **Q6, hit stun**: ✅ "go with rec". No hit stuns or pushes the Giant Monkey or the Giant Bull, so they keep coming. The Giant Snail stays as it is: hits stun and push it except while it stomps.
+- **Q7, the Giant Monkey's coconuts**: ✅ "throw coconuts one after another to where the player is as one move, another move is to throw coconuts all around in a star". These are two moves, each with its own red rings. **Picked**:
+  - **Barrage**: a 0.6 s wind-up, then **5 coconuts 0.35 s apart**. Each is aimed at where whoever it chases stands at that throw and lands 0.55 s later in a ring 0.85 wide, so each ring shows for 0.55 s before it lands. Each coconut does 32-38 with a small knockback (0.6). Keep moving to dodge it.
+  - **Star**: a 0.9 s wind-up showing every ring at once, then **16 coconuts**: 8 rays every 45 degrees, the first toward whoever it chases, a coconut at 2 and at 4 units along each. Each lands in a ring 0.85 wide for 32-38, and you're hit once however many rings you stand in. Rings off the map are left out (`starMarks`). Built: at 2 units the rings of neighbouring rays touch, so the gaps are right beside it (within 1.15 units), between two rays out at 4 units, and past 4.85 units.
+- **Q8, the Giant Monkey's charge**: ✅ 0.8 s pawing with a lane mark 6 units long and 1.6 wide, then a rush along it in 0.5 s. It hits whoever it runs over for 70-80, with knockback 1.8, then stands winded for 0.8 s.
+- **Q9, how often**: ✅ one move every 3 to 6 s while it chases (`gapAfter`), picked at random from the moves it can make from where it stands. The charge needs whoever it chases 2.5 to 6 units away. The barrage and the star work at any range up to 6.
+- **Q10, the Giant Bull's moves**: ✅ the **stomp** is **two stomps back to back** (Daniel, 8:52am: "giant bull should stomp 2 in a row"), each with its own wind-up ring 3.0 wide for 95-110, used when the player is close. **Picked**: the first winds up for 1.2 s; the second starts its wind-up as soon as the first lands, where the bull still stands, so a player still in the ring after the first is hit by the second unless they move out. Built with a **1.0 s** second wind-up, not the 0.9 s first written here: a hit gives 1 s of bump guard (`BUMP_GUARD_MS`), so at 0.9 s the second stomp could never hurt anyone the first had hit. The **triple charge** is three 5-unit charges, re-aimed before each with a 0.4 s paw between them, at 85-98 each, then 1 s winded, used from 3 to 6 units. It makes one move every 3 to 6 s.
+- **Q11, where, when and credit**: ✅ "only alive, not dead, make it 1min to 1.5min for all 3". The Giant Monkey appears only in The Forest 3 and the Giant Bull only in The Highlands 3, one at a time, on top of the normal monsters. **For all three bosses** (the Giant Snail included):
+  - The first spawn comes 1 to 1.5 minutes after the room opens, and each respawn 1 to 1.5 minutes after a kill. This is the orchestrator's reading of "1min to 1.5min": it replaces 1 to 2 and 3 to 5 minutes.
+  - Credit goes only to players who hit it and are alive on the map when it dies. Players who are dead or have left get nothing; before, a dead player still got EXP.
+  - The banners are "Something big stirs in The Forest 3..." and "The ground shakes in The Highlands 3...".
+  - The new bosses don't count towards the class quest (still the Giant Snail's) or the maps' quests.
+- **Q12, drops**: ✅ "or the killer's weapon". Each kill has a 1 in 10 chance of one piece: the Giant Monkey drops a Gilded helmet, a Gilded plate or the killer's Lv. 20 class weapon, and the Giant Bull a Runed helmet, a Runed plate or the killer's Lv. 30 class weapon. **Picked**: a third each. A beginner killer takes an armour piece, as there are no beginner swords at those levels. Each also drops its map monster's spoil at 20% (a banana; a bull horn). The Giant Snail's drop is unchanged.
+- **Q13, art**: ✅ "do iterations on gemini art". Gemini (agy) draws both bosses in the Garden classic style, standing and defeated, 2.2 units wide, each with a gold-rimmed minimap dot. Redraw them until they look right in screenshots, and say in the PR how many rounds it took and what changed.
+- **Older phones**: the room hides both new kinds and their events from any phone that doesn't send `bosses: true` in its hello (`SAID_BOSSES`, `unseenBy`, the room's `canDraw`), and they never hurt it (`unseen`). This uses a hello flag rather than a version entry beside `MONSTERS` because this release's version number isn't known until it merges.
+
+### How it is built
+
+- **Moves** (`shared/plains.ts`): a monster can have several moves (`MonsterSpec.moves`), picked at random among those it can make from where it stands (`pickMove`: `minRange` to `triggerRange`, one draw of `hashShare` per pick). New move kinds `barrage` (`shots`: the coconuts thrown so far on the `Move`, each aimed as it is thrown) and `star` (`rays`; the rings come from `starMarks`, so only the move is sent). A charge can chain (`chain`: the Giant Bull's three, `Move.step` and `windupOf`). The Giant Snail's stomp became a `StompSpec` on its monster, with `again` for the Giant Bull's second stomp (`Monster.stompAgain`, sent as `stompAgain`). After a boss with both a stomp and moves makes either, it waits the same 3 to 6 s before the other.
+- **Steady** (`MonsterSpec.steady`): no hit stuns or pushes it, and the killing hit doesn't slide it; the phone doesn't predict a push on it either (`holdsGround`).
+- **Credit**: `strike` gives a boss's EXP and kill only to damagers alive on the map, like any monster's; the Giant Snail's old rule (the dead in the map too) is gone.
+- **Drops** (`bossDropFor`, `bossDrops`): one roll of the kill, from the top dealer; a weapon pick gives each sharer their own class's (`classWeaponAt`), and someone with no class one of the armour pieces. Convex accepts every class's weapon on those maps (`mapGearDrops`).
+- **The phone**: `MoveFx.tsx` draws every ring and coconut of a barrage or a star and scales the coconut's start to the Giant Monkey's hand (`handScale`); `poseClock` plays a barrage as one wind-up then a throw pose for each coconut, and a star as one big throw. The stomp ring and its fill read the boss's own radius and wind-up (`stompOf`, `stompWindupOf`).
+- **The claim ceiling**: a map's best EXP a kill (`maxExpPerKill`) is now its boss's, as The Plains 3's already was: 580 on The Forest 3 and 960 on The Highlands 3.
+- **Art**: Gemini (agy, Gemini 4 Hydrogen) drew `giant-monkey.png` and `giant-bull.png` (512x512) in one round each, both right first time. Before it could draw the defeated poses, agy signed out, so `giant-monkey-dying.png` and `giant-bull-dying.png` are stand-ins: the standing picture tipped over with three dizzy stars. Redraw them through agy once it is signed in again. Both bosses are drawn 2.2 units wide.
+- **Tests**: `shared/plainsBosses.test.ts` (stats, spawns and banners, steady, the barrage's aim and timing, the star's 16 rings and one hit, the move pick by range, the triple charge, the double stomp, drops, the hello flag); `shared/plainsGiantSnail.test.ts` (the new numbers and timers, credit only for the living).
+
+## Upgrades, PR 1 as built: the tree's second row, Triple Claw and Fireball (8 Dec 2026, `feat/plains-skill-tree`)
+
+What the plan above became in code. Where the two differ, this section is what shipped.
+
+- **The table.** An upgrade is a row of `JOB_SKILL_TABLE` with `from` (the skill it comes from). `skillsOfJob` still returns a class's three skills; `upgradesOf(skill)` returns its pair. A later class's upgrades are rows, their branch in `landJobHit`, an icon, a tagline, stat chips and an effect: the tree, choosing, saving and older phones need no change.
+- **Saving (ADR 0026).** `plainsProfiles.jobUpgrades` beside `jobSkills`, optional. `classLearnedOf(jobSkills, jobUpgrades, job)` is the one reader and gives the merged list a fighter fights with; it keeps an upgrade only for its class, with its skill at rank 10, one for each skill. `savedLearned` splits the list back for the two fields. `learnJobSkill` takes an upgrade's id as well; `resetJob` and the class changes clear both fields.
+- **Casting.** The ring holds the upgrade (`jobSlotsOf`). The room casts the upgrade for either name (`castAs`), so a press of Twin Claw from a phone that doesn't know upgrades casts the one you took. Triple Claw and Fireball need a monster in reach, as Twin Claw does, and fizzle with no cooldown spent otherwise.
+- **Fireball** lands 550 ms after the press (a wind-up, then the ball's flight on the phone) and its cast lasts 800 ms, the same as Triple Claw's. With the 600 ms cast of the first draft it out-damaged Triple Claw on one monster at ranks 1 to 3; at 800 ms the two start level (within 0.2%) and Triple Claw is ahead on one monster from rank 2, Fireball on a pack of three at every rank. The burst is drawn as wide as the room says (`burst` on the hit), and the monsters around the target take `jobSplashShare` of a weapon hit, rolled as any hit is.
+- **Numbers pinned by `shared/plainsUpgrades.test.ts`:** rank 1 of each beats Twin Claw rank 10 in one cast (330% and 310% against 290%); over a fight Fireball rank 1 is ahead and Triple Claw level within 0.1% (the tie Daniel accepted); a maxed Triple Claw lifts the Mage 24%, inside 25% give or take 3 points. The class order test still compares today's skills only: with a maxed Triple Claw the Mage (1.77) passes today's Archer and Warrior until their PRs land, as the plan accepted.
+- **Older phones.** A phone says `upgrades: true` in its hello when it can draw them (there is no version to compare: the number isn't known until the PR merges). To any other phone the room sends an upgrade's cast, hits and fizzle, the caster's `cast`, and its own cooldowns under the parent's name (`knownBefore`, at the end of `filterStateFor`), and the welcome's `jobSkills` never holds an upgrade.
+- **The tree.** As planned, with two changes: the pair sits under its own skill's column (two tiles under Twin Claw, not six in a row, until the other skills have pairs), and a landscape phone under 400 points tall shows the pair's tiles without names or the Choose tag so the whole tree fits without scrolling; the detail beside it names them. The locked note reads "Unlocks when Twin Claw reaches rank 10 (you're at 4)."
+- **Check.** `plains-skill-tree` (web): locked, ready, the warning, Cancel, choosing, the path not chosen, a 667x375 phone, a Warrior with no second row, and a Fireball cast in The Plains 1. One seeded chooser a run, as choosing is for good.
+
+## Upgrades, PR 2 as built: Warp, Nova Step, Sanctuary and Guardian Light (8 Dec 2026, `feat/plains-skill-tree-2`)
+
+The rest of the Mage. The tree, choosing and saving needed no change: each of these is a row with `from`, a branch in the room, an icon, a tagline, stat chips and an effect, as PR 1 said. Where this differs from the plan's table, this is what shipped.
+
+- **Warp.** A Blink (`isBlinkSkill`) that also leaves a wormhole where the Mage left. The wormhole is Arrow Rain's volley on the caster (`Volley` with `skill` and `pull`): six pulses, the first 300 ms after the cast and one every 400 ms, 10% of a weapon hit each at rank 1 to 20% at rank 10, in 1.6 to 2.2 units. Each pulse drags a monster on it 0.6 units toward its middle and never past it (`pullFor`), where a rain pushes it away. A boss takes the damage and is not moved at all. The hit carries `pull`, the middle, so the phone plays the same drag.
+- **Nova Step.** A Blink whose cast lasts 250 ms: the burst lands 100 ms after the Mage does, on every monster within 1.5 to 2.0 units of where they landed, for 150% to 240%, with a small knockback away from that spot (`Cast.spot`, saved at the press: the Mage can walk on before the burst lands). Nothing touches the Mage for 0.4 s to 0.7 s from the press (`jobSafeMs`, the same window Dodge uses, and the phone predicts it the same way).
+- **Sanctuary.** Held like Arrow Rain, but the hold only aims: 0.3 s is enough, and there is no charge to fill. Ground-aimed by the stick alone (`GROUND_AIMED.sanctuary`, `lockWins: false`); with the stick at rest it lands on the Mage (`rest: "here"`), where Arrow Rain's lands a full reach ahead. The circle (`Fighter.haven`) stays where it was laid for 6 s and heals six times, the first 0.5 s after it is laid and then each second: whoever stands in it at that moment, so walking in or out counts. It ends early only if the Mage falls. **Rank 10 is 24 HP a second for the Mage and 48 for others, not the plan's 20 and 40**: at 20 and 40 the party of two below stood 1.6 times as long, short of "about twice".
+- **Guardian Light.** One press, no hold: heals as the plan says in 3.4 units (Group Heal's full circle), and gives everyone it reaches a shield (`Fighter.shield`) of 20 to 50 HP for 5 s. The shield takes damage before HP does, after armour and Iron Wall have cut the hit; a second shield replaces the first, its amount and its time both, and never adds to it (a rank-1 cast over a rank-10 shield leaves 20 HP). The `hurt` event says how much the shield took (`blocked`), and a hit it took whole shows "Blocked". The fighter is sent with `shieldUntil` while it lasts, which draws the bubble.
+- **Cooldowns** are the parents' rank-10 cooldowns at every rank (6.9 s and 13.7 s), as the plan's table has them.
+- **Balance, pinned by `shared/plainsMageUpgrades.test.ts`.** Blink's upgrades go 5.0 units at rank 1 against Blink's 4.85 at rank 10, and add damage Blink never had; a whole wormhole at rank 10 (120%) is less than one Twin Claw, and neither lifts the Mage as much as a maxed Triple Claw. Group Heal's upgrades heal more in one cast at rank 1 (72 and 144 over 6 s, or 56 and 112 at once) than Group Heal at rank 10 (52 and 104), with no 1.5 s hold. **Standing in a pack:** a Lv. 27 Mage (248 HP) and a Lv. 27 Warrior (388 HP) in gilded armour in The Highlands 3, each bumped for 37 HP (the map's two hawks to a bull, less 20 defence) every 2.5 s, half a beat apart, the Mage healing whenever it is ready and someone is down a third. They stand 17.5 s with no heal, 22.5 s with Group Heal at rank 10, 47.5 s with Sanctuary at rank 10 (2.1 times) and 45 s with Guardian Light at rank 10 (2.0 times); at rank 1 22.5 s and 27.5 s. It is a model, as `sustainedDps` is: a room run of the same fight swung too much on where the monsters happened to walk to tune against.
+- **Older phones, a second round (ADR 0026).** A phone now says which round of upgrades it can draw: `upgradeSet: 2` beside `upgrades: true`. The first build with upgrades (2.17.38) says only `upgrades: true` and is round 1: it is told Triple Claw and Fireball by name and these four as Blink and Group Heal (`knownBefore(skill, set)`), in events, on the fighter, in its welcome's `jobUpgrades` and in running cooldowns. A wormhole's drag is told to it as a push from the monster's far side, which it already plays. Pressing Group Heal there is a hold and a release: with Guardian Light taken the release is the press, and the hold is dropped. With Sanctuary taken the release sends no spot, so it is laid on the Mage.
+- **On screen.** `MageFx.tsx`: the wormhole, the burst, the Sanctuary, Guardian Light's flash, the shield bubble on a fighter, and Sanctuary's aim ring. Zones that lie on the ground are drawn under the fighters (`isGroundZone`). Gemini drew these; the icons are Ionicons (`aperture`, `sparkles`, `flower`, `shield-checkmark`).
+- **Check.** `plains-mage-upgrades` (web): two seeded Mages cast all four in The Plains 1.
+
+## Upgrades, PR 3 as built: the Archer's six (9 Dec 2026, `feat/plains-skill-tree-3`)
+
+Double Shot, Roll Shot and Arrow Rain each open a pair at rank 10. As PR 2 said, each is a row with `from` (round 3), a branch in the room, an icon, a tagline, stat chips and an effect; the tree, choosing and saving needed no change. The numbers are the plan's table, rank 1 and rank 10 alike.
+
+- **Triple Shot.** Double Shot with a third arrow: hits 250, 450 and 650 ms into an 850 ms cast, 110% to 148% each, 6 s down to 5.1 s.
+- **Piercing Arrow.** One arrow 450 ms into the cast along the line to the monster it was cast at (or straight ahead): every monster within 0.6 units of that line, up to 5.5 units out, is hit, the first for 280% to 380% and each behind it for 110% to 250% (`splash`). The phone draws one heavy arrow the whole length of the line (the `shot` event, which carries the time it was loosed so it waits as its hits do), however many it hits. Its stat chip says "Behind", not Fireball's "Nearby". Double Shot's rank-10 cooldown, 5.5 s.
+- **Pinning Shot.** Roll Shot's roll (2.5 units back) and one arrow, 140% to 210%. The monster it hits is pinned (`Monster.pinnedUntil`) for 1.5 to 3 s: it can't walk, chase, take off, start a move or be knocked back, but still hurts whoever stands against it. Another pin keeps the longer time; there's no immunity, so it can be pinned again at once. A boss takes the hit and is never pinned. A monkey pinned mid-throw stays put while its coconut flies on. A knockback your phone was already playing stops when the pin shows and blends back to where the room holds it. The pin is sent on the monster with when it began (`pinnedAt`, so later hits don't restart its mark), and the phone draws an arrow in the ground at its feet inside a tight ring, fading as the pin runs out.
+- **Scatter Shot.** Roll Shot's roll and three arrows: one at the monster it was cast at, the others at the closest in a 90° fan in front, each 130% to 190%. Arrows with nothing to go to fly on as `shot`s, so three always leave the bow.
+- **Arrow Storm.** Arrow Rain held and aimed the same way (the lock wins, the stick steers): two volleys at the shortest hold and up to eight at the longest, 45% to 65% each, in 2.4 to 3.0 units. Arrow Rain's rank-10 cooldown, 12.4 s.
+- **Falling Star.** Held and aimed as Arrow Rain is, but a 0.3 s hold is the whole charge. One arrow lands 800 ms after the release on every monster within 1.6 to 2.0 units of the mark, for 400% to 600%, with a 0.6 knockback. It lands at 800 ms on the room's clock even for an Archer whose phone runs ahead (the room lands a rain's volleys early by the caster's `lead`; a Falling Star's mark promises the time). The mark is the cast's `spot`, so everyone sees it; the strike shows 450 ms after it lands.
+- **Balance, pinned by `shared/plainsArcherUpgrades.test.ts`.** Rank 1 of each beats its parent at rank 10 in one cast (Triple Shot 330% to Double Shot's 269%, Piercing Arrow 280%, Pinning Shot 140% and Scatter Shot 130% to Roll Shot's 117%, Arrow Storm 8 x 45% = 360% and Falling Star 400% to Arrow Rain's 6 x 54% = 324%) and over a fight. A maxed Triple Shot lifts the Archer 24.4% (1.460 to 1.817), inside 25% give or take 3 points; maxed, the Archer is 2.6% ahead of the maxed Mage (1.770). Falling Star gains 21.6% and Piercing Arrow 13.8% on one monster; Piercing Arrow outdoes Triple Shot on a line of three. Until the Warrior's PR, a maxed Archer passes today's Warrior (1.704), as the plan accepted for the Mage.
+- **Older phones, a third round (ADR 0026).** `UPGRADE_SET` is 3. A phone on 2.17.44 (round 2) or earlier is told these six by the skill they come from, in events, on the fighter, in its welcome and in running cooldowns, and pressing Double Shot, Roll Shot or Arrow Rain there casts the upgrade taken. A pinned monster is sent with `pinnedUntil`, which older phones don't read: they predict a knockback that the next position puts right.
+- **On screen.** `ArcherFx.tsx`: the storm (a wider, darker circle under slanting arrows), the Falling Star's mark, its fall and its strike, its aim ring, and the pin. Piercing Arrow is `ArrowShot` drawn heavy. Icons are Ionicons (`play-skip-forward-sharp`, `git-commit`, `pin`, `share-social`, `rainy-sharp`, `star`).
+- **Check.** `plains-archer-upgrades` (web): two seeded Archers cast all six in The Plains 1.
+
+## Upgrades, PR 4 as built: the Rogue's six (9 Dec 2026, `feat/plains-skill-tree-4`)
+
+Twin Stab, Dodge and Fan of Knives each open a pair at rank 10, built as PR 3's were. The numbers are the plan's table, rank 1 and rank 10 alike: after #845 the Rogue's main upgrade lands at the 15% target without a retune. The brief for this PR said "Backstab and Chain Stab"; the plan says Triple Stab, which this PR builds.
+
+- **Triple Stab.** Twin Stab's held lunge (3 units, the same 0.35 s full hold) with a third stab: hits 150 and 300 ms after the lunge's, 110% to 168% each, 7.4 s down to 6.5 s.
+- **Backstab.** Pressed, at your locked monster within 4 units, or else the closest (`NEEDS_TARGET`; no facing check). The Rogue vanishes and appears 0.9 units past where it is now (a phone that sees it late picks it where it saw it, but lands behind it where the stab will look, even if it has since walked out of the 4 units), facing its back, and stabs 200 ms into the cast for 280% to 315%, with its own critical chance of 40% to 70% (a skill row's `critChance` overrides the class's 15%; Shadow Veil's critical chance still wins if higher). It lands touching the monster, so it is untouchable for the stab's 0.45 s. Twin Stab is held and let go; Backstab is pressed, so letting go of a Twin Stab hold on any phone casts it (`pressOnly`). 6.9 s.
+- **Shadow Step.** Dodge's sidestep with a longer untouchable time (0.55 s to 0.7 s, where Dodge's is 0.4 s to 0.49 s), and the next basic stab within 1.2 s (rank 1) to 2 s (rank 10), 0.1 s more a rank, is a sure critical hit for 150% plus 50% to 120% (`Fighter.primed`, cleared by the first stab that lands). The room sends `primedUntil` on the fighter, and the phone draws the dagger glowing until then. Skills don't use it. Its cooldown starts at Dodge's rank-5 cooldown, 2.6 s, and falls evenly to Dodge's rank 10, 2 s, so rank 1 waits longer than a maxed Dodge (Daniel, 9 Dec 2026: "start with only 1.2s of critical hit chance and cooldown should start longer than lvl 10 of dodge", then "dodge should start with more cooldown, and shadow step should start at around rank 5 of dodge's cooldown").
+- **Smoke Bomb.** Dodge's sidestep, and every monster chasing the Rogue loses them for 1.5 s to 3 s (`Monster.lost`): it stops chasing, and when the time is up it comes back for the Rogue if it is chasing no one else and the Rogue is alive, in the map and not under Shadow Veil. Hitting a monster that lost you ends it at once. A boss is never fooled. A cloud of 1.6 units' radius (`SMOKE_RADIUS`; 3.2 units across) is left where the Rogue stood, for as long as the smoke lasts. 2 s.
+- **Blade Storm.** A spin, three hits 150, 330 and 510 ms in, on every monster within 3.1 to 3.6 units of the Rogue at each hit, 60% to 95% each. The Rogue can walk while spinning, and the spin is drawn round them where they are. Fan of Knives' rank-10 cooldown, 8.2 s.
+- **Dagger Volley.** Daggers in a fan ahead (0.6 rad either side), 4.5 to 5.5 units long, 140% to 220% on each monster in it, 200 ms in. The Rogue stands still for the 0.45 s throw (`castRoots`, as Triple Shot), and the daggers fly from where it began (`Cast.spot`) even if a knock moves the Rogue, so the fan drawn is the fan that hits. 8.2 s.
+- **Balance, pinned by `shared/plainsRogueUpgrades.test.ts`.** `sustainedDps` now counts each skill's own critical chance. Rank 1 of each beats its parent at rank 10 in one cast and over a fight. Maxed, Triple Stab lifts the Rogue 16.3% (2.083 to 2.424) and Backstab 13.7% (2.368), both within 3 points of 15%; Blade Storm gains 6.9% and Dagger Volley 5.5% on one monster and more on a pack. The order holds: the Rogue stays first, and until the Warrior's PR a maxed Archer (1.817) passes today's Warrior (1.704), as PR 3 accepted. Shadow Step isn't counted (it has no damage of its own): a Rogue who casts it every 2 s and stabs inside the window would gain about 39% at rank 10, more than Triple Stab. Daniel's answer (9 Dec): start it weaker, with a 1.2 s window and a 2.6 s cooldown at rank 1; rank 10 is unchanged.
+- **Older phones, a fourth round (ADR 0026).** `UPGRADE_SET` is 4. A phone on 2.17.45 (round 3) or earlier is told these six by the skill they come from, and pressing Twin Stab, Dodge or Fan of Knives there casts the upgrade taken. `primedUntil` and the smoke's `lost` aren't read by older phones; `primedUntil` isn't sent to a phone from before classes.
+- **On screen.** `RogueFx.tsx`: Blade Storm's spinning blades, Dagger Volley's fan of daggers, Smoke Bomb's cloud and the primed dagger's glow. Triple Stab draws as Twin Stab with a third stab, Backstab with Blink's vanishing trail. Icons are Ionicons (`cut-sharp`, `skull`, `contrast`, `cloud`, `sunny-sharp`, `funnel`).
+- **Check.** `plains-rogue-upgrades` (web): two seeded Rogues cast all six in The Plains 1.
+
+## Upgrades, PR 5 as built: the Warrior's six (9 Dec 2026, `feat/plains-skill-tree-5`)
+
+Cleave, Charge and Iron Wall each open a pair at rank 10, built as PR 4's were. The numbers are the plan's table, but for two rank-10 numbers moved to reach the "about twice as long" rule (below).
+
+- **Crushing Blow.** Held as Cleave is (0.3 s to 1.2 s), and one blow 250 ms after the release on the locked monster if it is in the arc in front within 2.8 units, else the closest there. 60% of the blow at the shortest hold, the whole of it at 1.2 s: up to 440% at rank 1, 630% at rank 10. 10.4 s down to 9.5 s, 0.1 s a rank.
+- **Whirlwind.** Held the same way: one swing 200 ms after the release on every monster within the circle, which grows with the hold from 1.8 units to 3.0 (rank 1) or 3.6 (rank 10), up to 350% to 480%. The same cooldowns as Crushing Blow. While held, the circle shows round the Warrior, as Cleave's wedge does.
+- **Stunning Charge.** Charge's rush (1.2 units into the first monster in the way), hitting that one alone for 280% to 400%, and stunning it 1.5 s to 3 s (`Monster.dazedUntil`): it can't walk, chase or start a move, and doesn't hurt anyone it touches. A later stun keeps the longer time; there's no immunity. A boss takes the hit and is never stunned. Stars circle a stunned monster's head on every phone from this build on (`dazedUntil` on the monster); an older phone ignores `dazedUntil` and draws none, though the monster stands still there too. Charge's rank-10 cooldown, 8.2 s.
+- **Trample.** A rush of 4 to 5 units in 0.45 s, through the monsters, never stopping at the first: every one within 1 unit of the way is hit once as the Warrior reaches it, 260% to 360%, and thrown aside off the way (one right in the middle goes to a side), never on ahead where the Warrior stops. No bump hurts during the run (`trampling`, as Pierce's lunge). 8.2 s.
+- **Fortress.** Iron Wall's guard, bigger and longer, the Warrior's alone: 45% less damage for 9 s at rank 1, **60% for 14 s at rank 10, not the plan's 12 s** (below), and nothing knocks the Warrior back meanwhile (`wall.steady`, as Rage does). With Rage the cuts still add to the 70% cap. The fighter is sent with `steady` beside `wallUntil`, which draws a heavier gold-edged shell and a ring at the feet. Iron Wall's rank-10 cooldown, 20.2 s.
+- **War Cry.** One shout: the Warrior's own guard (42% at rank 1, **55% at rank 10, not the plan's 50%**), and a guard of 25% to 40% on every other player within 3 to 4 units, party or not, for 9 s to 12 s. A guard already on a player that cuts more and is still on stays. Every monster within the same circle, a boss too, turns on the Warrior and stays on them until the cry is over, whoever else hits it (`Monster.taunt`), unless the Warrior falls. The shout's rings roll out as far as it reaches; the guard shows on each player as Iron Wall's does. 20.2 s.
+- **Balance, pinned by `shared/plainsWarriorUpgrades.test.ts`.** Rank 1 of each damaging upgrade beats its parent at rank 10 in one cast and over a fight. A maxed Crushing Blow lifts the Warrior 17.6% (1.704 to 2.004), inside 18% give or take 3 points; Stunning Charge gains 11.7%, Whirlwind 9.2% and Trample 7.8% on one monster, the area ones more on a pack. With every class's main upgrade maxed the order is Rogue 2.424, Warrior 2.004, Archer 1.817, Mage 1.770: the Warrior 10.3% ahead of the Archer, as the plan said.
+- **Standing in a pack.** The Mage's model (PR 2): a Lv. 27 Warrior (388 HP) and a Lv. 27 Mage in gilded armour in The Highlands 3, 37 HP a bump, one each every 2.5 s, the Mage casting today's Group Heal at rank 10 whenever it is ready and someone is down a third. Fortress is the Warrior's alone, so it is measured with the Warrior holding the pack (both bumps on them): 20 s with Iron Wall at rank 10, 37.5 s with Fortress at rank 10 (1.9 times), 21.25 s at rank 1. War Cry is measured with the pack split until the cry turns it on the Warrior: 21.25 s with Iron Wall, 40 s with War Cry at rank 10 (1.9 times), 37.5 s at rank 1. With the plan's 12 s Fortress and 50% War Cry these were 1.7 and 1.8 times, short of "about twice".
+- **Older phones, a fifth round (ADR 0026).** `UPGRADE_SET` is 5. A phone from before this build (round 4 or earlier) is told these six by the skill they come from, and pressing Cleave (held), Charge or Iron Wall there casts the upgrade taken. `steady` is sent only to phones from classes on, as `wallUntil` is.
+- **On screen.** `WarriorFx.tsx`: Crushing Blow's sword path, crack and shockwave; Whirlwind's sweep and its hold circle; War Cry's shout; Fortress's shell; a stunned monster's stars. Stunning Charge and Trample draw as Charge does (its aura and trail). agy could not sign in for this PR, so these were drawn by hand to match `RogueFx.tsx`. Icons are Ionicons (`hammer-sharp`, `sync-circle`, `star-half`, `footsteps-sharp`, `shield-sharp`, `megaphone`).
+- **Check.** `plains-warrior-upgrades` (web): two seeded Warriors cast all six in The Plains 1.
+
+## Upgrades, PR 7 as built: animated previews of the upgrades (9 Dec 2026, `feat/plains-skill-tree-7`)
+
+Item 7 of the split. App only: no room, Convex or rule changes (`shared/plains.ts` only exports `SMOKE_RADIUS` for the preview).
+
+- **Timelines.** Each of the 24 upgrades has a `previewFrame` script in `moveTimeline.ts`, beside its parent's, built from the same table (`hitsAtMs`, `moveMs`, `fullMs`, radii, reaches) and the same helpers the room uses (`wormhole`, `sanctuaryCircle`, `guardianLight`, `rainVolley`, `fallingStar`, `heldSwing`, `guardOf`, `pinMsOf`, `dazeMsOf`, `smokeMsOf`, `shadowStepOf`). A script may now have more than one snail (`others`), a hit may push its snail any way (`dir`, so Warp drags one in and Trample throws two off its line), and a snail may be pinned, stunned or turned round for a while (`marks`: Pinning Shot, Stunning Charge, Smoke Bomb, War Cry). Guards, shields and a primed blade show for `SHOWN_MS` (1.5 s), as Iron Wall's always has; Sanctuary's circle stays its whole 6 s.
+- **Drawn with the field's renderers.** `MovePreview.tsx` draws ground zones under the snails as `isGroundZone` says (Warp, Nova Step, Sanctuary, Guardian Light, Cleave), the Fireball (`FireballShot`), Triple Claw's third claw, the heavy Piercing Arrow, the held aims (`SanctuaryAim`, `StarAim`, `RainCharge` for either rain), `PinMark` and `DazedStars`; the fighter's own glows (Fortress, the shield, Shadow Step) come from `FighterArt` as in the field.
+- **Where they show.** In the Skills window, an upgrade's detail (locked, ready to choose, taken or not chosen) has its preview on the left of its tagline, looping with the Moves card's rest between plays; a class skill or the basic attack has none there yet. On the Class tab, the Moves card lists the six upgrades under an "Upgrades" heading after the three skills (ten rows), each tagged with the skill it comes from, and plays all ten in turn. Battery saver and Reduce Motion show the still frame, as before.
+- **Tests.** `moveTimeline.test.ts`: every row of `JOB_SKILL_TABLE` is on its class's Moves card and has a timeline (a new upgrade row without one fails), every loop starts and ends at home and stays inside the box, and each upgrade's timing and size match the room's at rank 1. `plains-skill-tree` (web) waits for a Fireball to fly and burst in a locked Fireball's preview, Triple Claw's third claw in a ready one, Whirlwind's spin for a Warrior, and a taken Fireball's; the preview fits a 667x375 phone. `plains-class-moves` counts ten rows and plays Piercing Arrow's.
+
+## Class weapon tier spread (8 Dec 2026, `balance/weapon-tier-spread`)
+
+Daniel, 8 Dec: "the scaling of attack doesn't match the level of the monsters, the weapons should be a bit more further apart in terms of damage range", then "increase dmg range between each jump, so 6 at lvl 10, 7 at lvl 20 and so on, and even the gap between each, so 3 between lvl 10 and 20, 4 between lvl 20 and 30, etc. don't take this as gospel, but do it according to the mob's health and levels and balancing with every other aspect".
+
+- **The ranges** (`GEAR` in `shared/plainsGear.ts`, all four classes alike): Lv. 10 24-30 (unchanged), Lv. 20 33-40 (was 30-37), Lv. 30 44-52 (was 38-46). Each tier is one wider than the last (6, 7, 8) and starts one further past the last one's top (3, then 4). Lv. 40 and 50 follow the same rule: 57-66 and 72-82. Beginner swords (Lv. 1, 3, 6, 9) are unchanged: the table shows each new sword cutting hits smoothly and no map below The Forest 1 asking more than 7 swings at its entry level.
+- **The bull** (Highlands 3, Lv. 26): 880 HP, was 820. With the stronger Lv. 20 weapon, Lv. 24 on The Highlands 3 came out 2% quicker than Lv. 23 on The Highlands 2, the one place the pace rule broke; 880 puts Lv. 24 back level with Lv. 23 (+0.4%, as before).
+- **What it does**: the Lv. 20 weapon is now 21% more damage a hit than the Lv. 19 apprentice one (was 14%), so Lv. 20 takes about 10% less time than Lv. 19 (was 3%). From Lv. 20 every hit is about 6% stronger than before: one hit fewer on most Highlands monsters. Below Lv. 20 nothing changes. Lv. 10 to 30 hunting takes 7.9 hours (was 8.0). The Lv. 30 weapon is held only at the level cap for now; it kills a bull in the same 12 hits that the old one did against 820 HP.
+- **Why not more**: the climb in hits on a monster your own level (about 4 at Lv. 10, 10 at Lv. 19, 11 at Lv. 21, 14 to 15 on a bull) comes from monster HP growing faster than `level - 1` a level. Weapons change in steps of ten levels, so they can't flatten that inside a field. A bigger Lv. 20 jump (35-42 tried) breaks the width and gap rule, and makes Lv. 24 quicker than Lv. 23 again, even with the 880 HP bull. If Highlands still feels slow, the lever is the Highlands monsters' HP.
+- **The model**: hits are rolls at 100% of the weapon (a Rogue's stab, no crit), the yardstick of `shared/plainsPace.test.ts`. Seconds to kill use `sustainedDps` (basic attacks between skills, every damaging skill on cooldown at full charge, crits) with skills at rank job points / 3 (1 at Lv. 10 to 14, 4 at Lv. 20, 6 at Lv. 27). Both use today's level gap (`dealtMultiplier`, -10% a level, floor 20%); the "-5% gap" column is the planned -5% a level, floor 40%. Under that gap, Lv. 24 on The Highlands 3 is 4% quicker than Lv. 23 with the old weapons and the new ones alike, so that PR has to answer the pace rule there.
+- **Tests**: `shared/plainsGear.test.ts` pins the widths and gaps; `shared/plainsPace.test.ts` keeps Lv. 20 between 5% and 15% quicker than Lv. 19.
+
+| Map | You | Weapon (avg hit now -> new) | Monster | Hits now | Hits new | Hits new, -5% gap | Seconds to kill, new: Rogue / Warrior / Archer / Mage |
+|---|---|---|---|---|---|---|---|
+| The Plains 1 | 1 | Starter (7.5 -> 7.5) | Green snail Lv. 1, 24 HP | 4 | 4 | 4 | sword, 0.8 s a swing |
+| The Plains 1 | 3 | Bronze (12.5 -> 12.5) | Green snail Lv. 1, 24 HP | 2 | 2 | 2 | sword, 0.8 s a swing |
+| The Plains 2 | 3 | Bronze (12.5 -> 12.5) | Blue snail Lv. 3, 45 HP | 4 | 4 | 4 | sword, 0.8 s a swing |
+| The Plains 2 | 3 | Bronze (12.5 -> 12.5) | Red snail Lv. 5, 70 HP | 7 | 7 | 7 | sword, 0.8 s a swing |
+| The Plains 2 | 6 | Iron (20 -> 20) | Blue snail Lv. 3, 45 HP | 3 | 3 | 3 | sword, 0.8 s a swing |
+| The Plains 2 | 6 | Iron (20 -> 20) | Red snail Lv. 5, 70 HP | 4 | 4 | 4 | sword, 0.8 s a swing |
+| The Plains 3 | 6 | Iron (20 -> 20) | Red snail Lv. 5, 70 HP | 4 | 4 | 4 | sword, 0.8 s a swing |
+| The Plains 3 | 6 | Iron (20 -> 20) | Stump Lv. 7, 110 HP | 7 | 7 | 6 | sword, 0.8 s a swing |
+| The Plains 3 | 9 | Steel (28.5 -> 28.5) | Red snail Lv. 5, 70 HP | 3 | 3 | 3 | sword, 0.8 s a swing |
+| The Plains 3 | 9 | Steel (28.5 -> 28.5) | Stump Lv. 7, 110 HP | 4 | 4 | 4 | sword, 0.8 s a swing |
+| The Forest 1 | 9 | Steel (28.5 -> 28.5) | Mushroom Lv. 9, 160 HP | 6 | 6 | 6 | sword, 0.8 s a swing |
+| The Forest 1 | 9 | Steel (28.5 -> 28.5) | Slime Lv. 11, 230 HP | 11 | 11 | 9 | sword, 0.8 s a swing |
+| The Forest 1 | 12 | Apprentice (38 -> 38) | Mushroom Lv. 9, 160 HP | 5 | 5 | 5 | 2.3 / 2.9 / 3.6 / 3.6 |
+| The Forest 1 | 12 | Apprentice (38 -> 38) | Slime Lv. 11, 230 HP | 7 | 7 | 7 | 3.3 / 4.1 / 5.1 / 5.1 |
+| The Forest 2 | 12 | Apprentice (38 -> 38) | Horned mushroom Lv. 12, 250 HP | 7 | 7 | 7 | 3.5 / 4.5 / 5.6 / 5.6 |
+| The Forest 2 | 12 | Apprentice (38 -> 38) | Blue slime Lv. 14, 310 HP | 11 | 11 | 10 | 5.5 / 6.9 / 8.7 / 8.7 |
+| The Forest 2 | 15 | Apprentice (41 -> 41) | Horned mushroom Lv. 12, 250 HP | 7 | 7 | 7 | 3.2 / 4.1 / 5.1 / 5.1 |
+| The Forest 2 | 15 | Apprentice (41 -> 41) | Blue slime Lv. 14, 310 HP | 8 | 8 | 8 | 4.0 / 5.1 / 6.3 / 6.3 |
+| The Forest 3 | 15 | Apprentice (41 -> 41) | Monkey Lv. 16, 350 HP | 10 | 10 | 9 | 5.1 / 6.4 / 7.9 / 7.9 |
+| The Forest 3 | 15 | Apprentice (41 -> 41) | Snake Lv. 18, 420 HP | 15 | 15 | 13 | 7.8 / 9.8 / 12.2 / 12.2 |
+| The Forest 3 | 18 | Apprentice (44 -> 44) | Monkey Lv. 16, 350 HP | 8 | 8 | 8 | 4.2 / 5.3 / 6.5 / 6.5 |
+| The Forest 3 | 18 | Apprentice (44 -> 44) | Snake Lv. 18, 420 HP | 10 | 10 | 10 | 5.0 / 6.3 / 7.8 / 7.8 |
+| The Beach 1 | 13 | Apprentice (39 -> 39) | Crab Lv. 13, 280 HP | 8 | 8 | 8 | 3.8 / 4.8 / 6.0 / 6.0 |
+| The Beach 1 | 13 | Apprentice (39 -> 39) | Pig Lv. 14, 325 HP | 10 | 10 | 9 | 4.9 / 6.2 / 7.7 / 7.7 |
+| The Beach 1 | 14 | Apprentice (40 -> 40) | Crab Lv. 13, 280 HP | 7 | 7 | 7 | 3.7 / 4.7 / 5.8 / 5.8 |
+| The Beach 1 | 14 | Apprentice (40 -> 40) | Pig Lv. 14, 325 HP | 9 | 9 | 9 | 4.3 / 5.4 / 6.8 / 6.8 |
+| The Beach 2 | 15 | Apprentice (41 -> 41) | Ribboned pig Lv. 15, 345 HP | 9 | 9 | 9 | 4.5 / 5.6 / 7.0 / 7.0 |
+| The Beach 2 | 15 | Apprentice (41 -> 41) | Lobster Lv. 16, 385 HP | 11 | 11 | 10 | 5.6 / 7.0 / 8.7 / 8.7 |
+| The Beach 2 | 16 | Apprentice (42 -> 42) | Ribboned pig Lv. 15, 345 HP | 9 | 9 | 9 | 4.3 / 5.4 / 6.7 / 6.7 |
+| The Beach 2 | 16 | Apprentice (42 -> 42) | Lobster Lv. 16, 385 HP | 10 | 10 | 10 | 4.8 / 6.1 / 7.5 / 7.5 |
+| The Highlands 1 | 18 | Apprentice (44 -> 44) | Deer Lv. 19, 435 HP | 11 | 11 | 11 | 5.8 / 7.3 / 9.0 / 9.0 |
+| The Highlands 1 | 18 | Apprentice (44 -> 44) | Boar Lv. 21, 590 HP | 20 | 20 | 16 | 10.1 / 12.7 / 15.7 / 15.7 |
+| The Highlands 1 | 21 | Lv. 20 (53.5 -> 56.5) | Deer Lv. 19, 435 HP | 9 | 8 | 8 | 4.0 / 5.0 / 6.1 / 6.2 |
+| The Highlands 1 | 21 | Lv. 20 (53.5 -> 56.5) | Boar Lv. 21, 590 HP | 12 | 11 | 11 | 5.4 / 6.8 / 8.3 / 8.4 |
+| The Highlands 2 | 21 | Lv. 20 (53.5 -> 56.5) | Boar Lv. 21, 590 HP | 12 | 11 | 11 | 5.4 / 6.8 / 8.3 / 8.4 |
+| The Highlands 2 | 21 | Lv. 20 (53.5 -> 56.5) | Hawk Lv. 23, 430 HP | 11 | 10 | 9 | 5.0 / 6.2 / 7.6 / 7.7 |
+| The Highlands 2 | 24 | Lv. 20 (56.5 -> 59.5) | Boar Lv. 21, 590 HP | 11 | 10 | 10 | 5.1 / 6.4 / 7.8 / 7.8 |
+| The Highlands 2 | 24 | Lv. 20 (56.5 -> 59.5) | Hawk Lv. 23, 430 HP | 8 | 8 | 8 | 3.7 / 4.6 / 5.7 / 5.7 |
+| The Highlands 3 | 24 | Lv. 20 (56.5 -> 59.5) | Hawk Lv. 23, 430 HP | 8 | 8 | 8 | 3.7 / 4.6 / 5.7 / 5.7 |
+| The Highlands 3 | 24 | Lv. 20 (56.5 -> 59.5) | Bull Lv. 26, 820 -> 880 HP | 19 | 19 | 17 | 9.5 / 11.9 / 14.5 / 14.6 |
+| The Highlands 3 | 27 | Lv. 20 (59.5 -> 62.5) | Hawk Lv. 23, 430 HP | 8 | 7 | 7 | 3.5 / 4.3 / 5.3 / 5.3 |
+| The Highlands 3 | 27 | Lv. 20 (59.5 -> 62.5) | Bull Lv. 26, 820 -> 880 HP | 14 | 15 | 15 | 7.2 / 8.9 / 10.8 / 10.9 |
+
+## Ultimates (8 Dec 2026, `feat/plains-ultimates`)
+
+Daniel, 8 Dec: every class gets one Ultimate as soon as it has a class, on a meter filled by fighting. Words: `docs/context/world.md` (Ultimate, Ultimate meter).
+
+- **The meter** (`Fighter.ult`, a share from 0 to 1, `shared/plainsUltimates.ts`). Each hit you land adds its damage up to the monster's remaining HP (overkill doesn't count) divided by `meterSize`: 90 s (`METER_FILL_SECONDS`) of your basic attack's damage a second, from your sword's average damage, the class's basic share, its swing time and its crits (`basicDps`). A better sword fills the same 90 s, so the meter is about time spent fighting, not gear. A party member's hits fill only their own meter. It never drains and doesn't fill while an Ultimate runs. Death ends an active Ultimate and empties it; changing class empties it (`setJob`, and Convex's `resetJob` drops `combat.ult`).
+- **Saved like cooldowns**: the leaving save carries `combat.ult` (rounded to a thousandth, `keptMeter`) only when it differs from what the join had, in the same single write as `combat.readyAt`. Convex merges it into `plainsProfiles.combat` (additive, optional) and hands it back on join; no write during play.
+- **The button** (`UltimateButton.tsx`): a 60 pt round button 6 pt above the attack button, centred on it. The meter is a ring round its face (a gold wedge growing clockwise); full, the face turns gold and a halo pulses (steady with the battery saver). While an Ultimate runs, the ring shows the time left in cyan (`meterOn`) and the icon turns white. It moves in the HUD editor like the attack button (`ultimate` in `HudSpots`, optional; a layout saved before it existed puts it above the attack button, or the nearest free cell). The default skill rings R and F moved out (R 52/142 to 80/160, F -6/152 to 20/182) to make room. Web key T. Letting go off it cancels, as on a skill slot; Gale Arrow, a hold skill, drops its aim and keeps the meter.
+- **Arcane Beam** (Mage): an 8 s beam 4.5 long and 1.2 wide straight ahead, hitting every monster along it every 250 ms (32 ticks) for 3x the Mage's basic damage a second in all (`beamShare`, 0.725 of a weapon hit a tick at rank 1 numbers), with a 150 ms stun and no knockback, so what it holds stays in it. You walk at 70% and can't attack or cast meanwhile. It turns with you: toward the locked monster, else the stick, else your facing.
+- **Gale Arrow** (Archer): hold to aim (a 2.4 wide lane over the whole flight, steered by the stick, `groundAimOf` with no lock override). Letting go on the button roots you for 0.8 s while wind gathers, then a huge arrow flies at 28 a second to the map's edge, hitting each monster in its 2.4 wide path once for 8x a basic arrow (`galeShare`), knockback 3 and a 900 ms stun.
+- **Rage** (Warrior): 12 s, a red aura. Swings 1.5x faster (`ultimateHaste`), walks 1.3x faster (`ultimatePace`), isn't stunned or knocked back, and takes 35% less damage. With Iron Wall the cuts add, capped at 70% (`damageCut`, `DAMAGE_CUT_CAP`).
+- **Shadow Veil** (Rogue): 10 s. Every monster chasing you stops and can't pick you again, even when you hit it. You're invincible (`isSafe`), walk through monsters, crit 50% of the time, and are drawn faded, to yourself and others. Moves already aimed at you do nothing.
+- **Older apps**: the hello now says `ultimates: true`; the room sends Ultimate fields, events and casts only to phones that said so (`withoutUltimates`), so an older phone sees the hits (without a skill name) and never an unknown skill. An older phone can't cast one.
+- **Tests**: `shared/plainsUltimates.test.ts` (meter fill, overkill, party, no fill during an Ultimate, death and class reset, each Ultimate's numbers, the Rage cap), `shared/plainsRoom.test.ts` (saved on leave once, back on join, filtered for older phones), `convex/plains.test.ts` (stored beside cooldowns, dropped by a class reset), `src/world/plains/hudLayout.test.ts` (the button's default spot and older layouts).
+
+## Quests pay about 30% more (8 Dec 2026, `balance/quest-rewards`)
+
+Daniel, 8 Dec: "quests should give a bit more than current overall".
+
+- **Coins**: every quest in `QUESTS` pays about 30% more, rounded, at least 1 more. All 33 together pay 433 coins (was 330, +31%). Each follow-up still pays more than the one before it. The Plains 1's three are 14 coins, under the Lv. 3 Bronze sword (20); a whole map's quests still buy about one piece of its gear, so hunting and selling spoils stays the main income for gear. Over the same kills, spoils and the odd gear drop sold to Wilfred bring 1 to 15 coins, so a quest pays 1.5 to 5 times what its kills sell for (first quests the most).
+- **EXP** (`questBarShare`): `26% + 52% / (1 + (L - 1) / 6)` of the bar at the map's middle level L (was 20% + 40%): 78% at Lv. 1, 65% at Lv. 3, 50% at Lv. 8, 39% at Lv. 19, never under 26%. Follow-ups still pay 20% more each, and every quest's EXP is now rounded to the nearest 5.
+- **At most 39 kills' worth** (`QUEST_MOST_KILLS`): a first quest pays no more than 39 of its map's average kill (`questKillExp`), so it stays under the 40 kills' worth from Daniel's 7 Dec "around 40x overall". The flat 30% took four maps past 40 (The Forest 1 44, The Forest 2 40, The Highlands 2 41, The Highlands 3 44), so these four get less than 30% more: The Forest 1 +15%, The Forest 2 +26%, The Highlands 2 +24%, The Highlands 3 +14%. All quests together pay 59,520 EXP (was 48,068, +24%).
+- **Not changed**: the class quest (`CLASS_QUEST_COINS` 25 and `classQuestExp`, half a Lv. 10 bar), and the levelling pace in `shared/plainsPace.test.ts`, which models hunting only.
+- **Older apps** show the old amounts on the Quest card; Convex pays the new ones and the claim's "+EXP" and "+coins" show what was paid.
+
+| Map (middle level) | Coins before | Coins after | EXP before | EXP after | Share of the bar after | Kills | Kill coins |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| The Plains 1 (2) | 1 / 3 / 6 | 2 / 4 / 8 | 65 / 78 / 93 | 85 / 100 / 120 | 71% / 84% / 101% | 12 / 24 / 40 | 1 / 2 / 3 |
+| The Plains 2 (4) | 1 / 4 / 8 | 2 / 5 / 10 | 123 / 147 / 177 | 160 / 190 / 230 | 61% / 72% / 87% | 12 / 30 / 50 | 1 / 2 / 4 |
+| The Plains 3 (7) | 2 / 5 / 10 | 3 / 7 / 13 | 300 / 360 / 431 | 390 / 465 / 560 | 52% / 62% / 75% | 10 / 30 / 45 | 1 / 4 / 5 |
+| The Forest 1 (10) | 7 / 8 / 10 | 9 / 10 / 13 | 767 / 920 / 1,104 | 885 / 1,060 / 1,275 | 42% / 50% / 60% | 15 / 30 / 48 | 2 / 5 / 7 |
+| The Forest 2 (13) | 8 / 10 / 12 | 10 / 13 / 16 | 997 / 1,197 / 1,436 | 1,260 / 1,515 / 1,815 | 42% / 51% / 61% | 15 / 30 / 48 | 3 / 5 / 9 |
+| The Forest 3 (16) | 10 / 12 / 13 | 13 / 16 / 17 | 1,321 / 1,586 / 1,903 | 1,720 / 2,060 / 2,475 | 41% / 49% / 59% | 15 / 30 / 48 | 3 / 6 / 10 |
+| The Beach 1 (13) | 8 / 10 / 12 | 10 / 13 / 16 | 997 / 1,197 / 1,436 | 1,295 / 1,555 / 1,865 | 43% / 52% / 62% | 15 / 30 / 48 | 3 / 6 / 10 |
+| The Beach 2 (15) | 10 / 12 / 13 | 13 / 16 / 17 | 1,201 / 1,442 / 1,730 | 1,560 / 1,875 / 2,250 | 42% / 50% / 60% | 15 / 30 / 48 | 3 / 6 / 9 |
+| The Highlands 1 (19) | 12 / 13 / 15 | 16 / 17 / 20 | 1,772 / 2,127 / 2,552 | 2,305 / 2,765 / 3,315 | 39% / 47% / 56% | 15 / 30 / 48 | 4 / 8 / 14 |
+| The Highlands 2 (22) | 13 / 15 / 17 | 17 / 20 / 22 | 2,397 / 2,877 / 3,452 | 2,965 / 3,555 / 4,270 | 36% / 43% / 51% | 15 / 30 / 48 | 4 / 8 / 14 |
+| The Highlands 3 (25) | 15 / 17 / 18 | 20 / 22 / 23 | 3,265 / 3,917 / 4,701 | 3,730 / 4,475 / 5,375 | 32% / 38% / 46% | 15 / 30 / 48 | 5 / 10 / 15 |
+
+"Kill coins" is what the quest's own kills bring on average: spoils at 2 coins each by their drop chance, plus `GEAR_DROP_CHANCE` of a gear drop near the monster's level sold at half price.
+
+## Level cap 50 and a softer level gap (8 Dec 2026, `balance/level-cap-50-gap`)
+
+The first slice of the Ruins and Mountains plan (Q3 and Q4, Daniel, 8 Dec 2026). No new maps, monsters or gear: those come with The Ruins.
+
+- **Level cap** (Q3): `MAX_LEVEL` is 50 (was 30). The EXP curve keeps its shape, "every level is harder and longer than previous but not by a crazy amount": the bar still grows 1.12 times a level from Lv. 10's 2,130 and a monster's EXP 10% a level from Lv. 10's 25. Nothing else in the code assumed 30 as the top: the EXP bar and the fighter card show "Top" at `MAX_LEVEL`, `gainExp` and `settledProgress` stop there, and quests, the death penalty and points read the level as it is. A saved Lv. 30 profile keeps its level with an empty bar and starts filling it. Phones older than this release clamp anyone above 30 to Lv. 30 with a full bar in their own HUD; the room and Convex use the real level.
+
+| Level | EXP to the next | Monster EXP at that level |
+| --- | --- | --- |
+| 30 | 20,547 | 168 |
+| 31 | 23,012 | 185 |
+| 32 | 25,774 | 204 |
+| 33 | 28,866 | 224 |
+| 34 | 32,330 | 246 |
+| 35 | 36,210 | 271 |
+| 36 | 40,555 | 298 |
+| 37 | 45,422 | 328 |
+| 38 | 50,873 | 361 |
+| 39 | 56,977 | 397 |
+| 40 | 63,815 | 436 |
+| 41 | 71,472 | 480 |
+| 42 | 80,049 | 528 |
+| 43 | 89,655 | 581 |
+| 44 | 100,414 | 639 |
+| 45 | 112,463 | 703 |
+| 46 | 125,959 | 773 |
+| 47 | 141,074 | 850 |
+| 48 | 158,003 | 935 |
+| 49 | 176,963 | 1,029 |
+| 50 | top | 1,131 |
+
+  Lv. 30 to 50 is 1,480,433 EXP (Lv. 10 to 30 is 153,473). Class points keep growing one a level, so Lv. 50 has 43; what they buy past Lv. 30 is the class progression PR's question (Q12). Points past what a class can spend (from Lv. 38, three skills at rank 10 take 30) no longer keep the skills badge lit: `jobSkillsWaiting` counts class points only while some class skill or open upgrade can still be raised, as the beginner badge already stopped once `allMaxed`.
+- **Level gap** (Q4, Daniel: "make the damage you do and take be less per level, currently it's 10% per level that is lower"): for each level a monster is above you, you deal 5% less (`dealtMultiplier`, never under 40%) and it hits you 8% harder (`takenMultiplier`). It was 10% less (never under 20%) and 15% harder. Being above a monster still gives no bonus.
+
+| Levels above you | You deal (was) | It hits you (was) |
+| --- | --- | --- |
+| 1 | 95% (90%) | 108% (115%) |
+| 2 | 90% (80%) | 116% (130%) |
+| 3 | 85% (70%) | 124% (145%) |
+| 4 | 80% (60%) | 132% (160%) |
+| 12 and more | 40% (20% from 8) | +8% a level, no cap (+15%) |
+
+  Hits to kill and damage taken a touch, before -> after, for a Warrior (a beginner below Lv. 10) with the best weapon and full armour Wilfred sells for their level, an average roll (the yardstick of `shared/plainsPace.test.ts`), after defence:
+
+| Monster | Your level | Gap | Weapon, average hit | HP | Hits to kill | Defence | Damage a touch |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Slime (Lv. 11) | 11 | 0 | Apprentice greatsword 37 | 230 -> 220 | 7 -> 6 | 11 | 21 -> 21 |
+| Slime (Lv. 11) | 10 | 1 | Apprentice greatsword 36 | 230 -> 220 | 8 -> 7 | 11 | 25 -> 23 |
+| Slime (Lv. 11) | 9 | 2 | Steel sword 28.5 | 230 -> 220 | 11 -> 9 | 11 | 30 -> 26 |
+| Slime (Lv. 11) | 8 | 3 | Iron sword 22 | 230 -> 220 | 15 -> 12 | 8 | 38 -> 31 |
+| Slime (Lv. 11) | 7 | 4 | Iron sword 21 | 230 -> 220 | 19 -> 14 | 8 | 42 -> 34 |
+| Blue slime (Lv. 14) | 13 | 1 | Apprentice greatsword 39 | 310 | 9 -> 9 | 11 | 35 -> 32 |
+| Blue slime (Lv. 14) | 12 | 2 | Apprentice greatsword 38 | 310 | 11 -> 10 | 11 | 41 -> 35 |
+| Blue slime (Lv. 14) | 11 | 3 | Apprentice greatsword 37 | 310 | 12 -> 10 | 11 | 47 -> 39 |
+| Blue slime (Lv. 14) | 10 | 4 | Apprentice greatsword 36 | 310 | 15 -> 11 | 11 | 53 -> 42 |
+| Snake (Lv. 18) | 17 | 1 | Apprentice greatsword 43 | 420 | 11 -> 11 | 16 | 37 -> 34 |
+| Snake (Lv. 18) | 16 | 2 | Apprentice greatsword 42 | 420 | 13 -> 12 | 16 | 44 -> 37 |
+| Snake (Lv. 18) | 15 | 3 | Apprentice greatsword 41 | 420 | 15 -> 13 | 16 | 51 -> 41 |
+| Snake (Lv. 18) | 14 | 4 | Apprentice greatsword 40 | 420 | 18 -> 14 | 11 | 63 -> 50 |
+| Bull (Lv. 26) | 26 | 0 | Knight greatsword 61.5 | 880 -> 970 | 15 -> 16 | 20 | 41 -> 41 |
+| Bull (Lv. 26) | 25 | 1 | Knight greatsword 60.5 | 880 -> 970 | 17 -> 17 | 20 | 50 -> 46 |
+| Bull (Lv. 26) | 24 | 2 | Knight greatsword 59.5 | 880 -> 970 | 19 -> 19 | 20 | 59 -> 51 |
+| Bull (Lv. 26) | 23 | 3 | Knight greatsword 58.5 | 880 -> 970 | 22 -> 20 | 20 | 68 -> 56 |
+| Bull (Lv. 26) | 22 | 4 | Knight greatsword 57.5 | 880 -> 970 | 26 -> 22 | 20 | 78 -> 61 |
+
+- **Keeping the pace rule** (`shared/plainsPace.test.ts`, unchanged: no level quicker than the one before but Lv. 20, Lv. 20 5% to 15% quicker than Lv. 19, Lv. 2 to 10 each 10% to 30% longer, from Lv. 11 at most 13% longer). The softer gap makes the first level on each new map cheaper, because the harder monster there is above you. With today's monsters it broke the rule four times: Lv. 10 took 30.01% longer than Lv. 9 (Lv. 9 got quicker on The Forest 1's slime), Lv. 12 was 0.4% quicker than Lv. 11, Lv. 15 1.3% quicker than Lv. 14, and Lv. 24 4.2% quicker than Lv. 23 (#855's measurement). Monster HP, searched in steps of 5 to 10 against the same model, fixes all four; EXP is untouched, so every monster still pays `monsterExp` of its level:
+  - **Mushroom** (The Forest 1, Lv. 9): 160 -> **180** HP. Lv. 10 is now 22% longer than Lv. 9.
+  - **Slime** (The Forest 1, Lv. 11): 230 -> **220** HP. With the mushroom, Lv. 12 is 3.6% longer than Lv. 11.
+  - **Monkey** (The Forest 3, Lv. 16): 350 -> **370** HP. Lv. 15 is 3.6% longer than Lv. 14 (still under the lobster's 385, as the Beach test wants).
+  - **Bull** (The Highlands 3, Lv. 26): 880 -> **970** HP. Lv. 24 is 0.4% longer than Lv. 23, as #855 left it.
+  - Tried first: the horned mushroom (The Forest 2) at 275 to 280 fixes Lv. 12 too, but it is in the knockback test's three kinds, and a Warrior's hits stop holding it still (your knockback scales with the share of its HP a hit takes), so the fix sits on The Forest 1 instead. The blue slime at 350 fixes it as well but breaks the order the Beach test pins (it must stay under the pig's 325).
+
+  Minutes a level on the yardstick, main -> this PR (unchanged levels left out): Lv. 6 6.5 -> 6.0, Lv. 10 14.1 -> 13.6, Lv. 11 15.2 -> 14.6, Lv. 12 15.6 -> 15.2, Lv. 15 19.4 -> 18.5, Lv. 16 19.7 -> 19.2, Lv. 18 23.7 -> 21.9, Lv. 19 24.0 -> 22.9, Lv. 21 22.2 -> 21.7, Lv. 22 24.3 -> 23.7, Lv. 26 28.8 -> 29.6, Lv. 27 32.3 -> 33.1, Lv. 28 35.2 -> 37.1, Lv. 29 39.4 -> 41.6. Lv. 1 to 10 is 52.1 minutes (52.5), Lv. 10 to 30 7.85 hours (7.87), Lv. 20 6% quicker than Lv. 19 (10%).
+- **Tests**: the pace test still covers Lv. 1 to 29 (`PACED_UNTIL`, the levels today's maps are built for); levels past 30 have no map yet, so The Ruins PR moves it up with its maps. The armour test pins Runed at Lv. 30 instead of the cap. `shared/plains.test.ts` pins the Lv. 30 to 49 bars, monster EXP to Lv. 50 and the new gap rates.
+## Quest coins down, quest EXP +20%, spoils by region (8 Dec 2026, `balance/quest-coins-spoils`)
+
+Daniel, 8 Dec, after #858: "for quests paying more, make the coins stay the same or even give less than current, around 30%? For exp, instead of 30% just do around 20% more than before. Also spoils should give 1 coin for mobs in plains and forest, and 2 for highlands and ruins in the future".
+
+- **Quest coins**: about 30% less than before #858, rounded, at least 1. All 33 quests pay 233 coins (330 before #858, 433 with it). Each follow-up still pays more than the one before it.
+- **Quest EXP** (`questBarShare`): `24% + 48% / (1 + (L - 1) / 6)` (20% more than the 20% + 40% before #858): 72% at Lv. 1, 60% at Lv. 3, 46% at Lv. 8, 36% at Lv. 19, never under 24%. #858's 39 kills' worth cap (`QUEST_MOST_KILLS`) and the round to 5 stay. The cap holds The Forest 1 (885, +15%) and The Highlands 3 (3,730, +14%) where #858 had them; every other quest is +18% to +23% on before #858 (the round to 5 moves the small Plains 1 numbers most). All quests pay 56,855 EXP (48,068 before #858, 59,520 with it).
+- **Spoils** (`spoilPrice`): Wilfred pays by the region of the map the spoil's monster lives in (`SPOIL_PRICE`): 1 coin for The Plains, The Forest and The Beach (was 2), 2 for The Highlands (unchanged), and 2 for The Ruins and The Mountains when their maps come (a map id starting `ruins` or `mountains`). `SPOILS` no longer carries a price; Convex's `sellSpoils` and Wilfred's shop both read `spoilPrice`. Gear sells for half its price as before (`sellPrice`).
+- **Class quest**: 25 coins, unchanged. It is a one-off for beating the Giant Snail, and next to The Forest 1's three quests (18 coins now) and the 80-coin class weapon it isn't out of line.
+- **Older apps** show the old quest amounts and 2 coins a spoil in Wilfred's shop; Convex pays the new ones and the sale and claim show what was paid.
+
+| Map (middle level) | Coins before #858 | Coins with #858 | Coins now | EXP before #858 | EXP with #858 | EXP now | Share of the bar now | Kill coins now |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| The Plains 1 (2) | 1 / 3 / 6 | 2 / 4 / 8 | 1 / 2 / 4 | 65 / 78 / 93 | 85 / 100 / 120 | 80 / 95 / 110 | 67% / 80% / 92% | 1 / 1 / 2 |
+| The Plains 2 (4) | 1 / 4 / 8 | 2 / 5 / 10 | 1 / 3 / 6 | 123 / 147 / 177 | 160 / 190 / 230 | 145 / 175 / 210 | 55% / 67% / 80% | 1 / 2 / 4 |
+| The Plains 3 (7) | 2 / 5 / 10 | 3 / 7 / 13 | 1 / 4 / 7 | 300 / 360 / 431 | 390 / 465 / 560 | 360 / 430 / 520 | 48% / 57% / 69% | 1 / 3 / 5 |
+| The Forest 1 (10) | 7 / 8 / 10 | 9 / 10 / 13 | 5 / 6 / 7 | 767 / 920 / 1,104 | 885 / 1,060 / 1,275 | 885 / 1,060 / 1,275 | 42% / 50% / 60% | 2 / 4 / 6 |
+| The Forest 2 (13) | 8 / 10 / 12 | 10 / 13 / 16 | 6 / 7 / 8 | 997 / 1,197 / 1,436 | 1,260 / 1,515 / 1,815 | 1,195 / 1,435 / 1,725 | 40% / 48% / 58% | 2 / 5 / 8 |
+| The Forest 3 (16) | 10 / 12 / 13 | 13 / 16 / 17 | 7 / 8 / 9 | 1,321 / 1,586 / 1,903 | 1,720 / 2,060 / 2,475 | 1,585 / 1,905 / 2,285 | 38% / 45% / 54% | 3 / 6 / 9 |
+| The Beach 1 (13) | 8 / 10 / 12 | 10 / 13 / 16 | 6 / 7 / 8 | 997 / 1,197 / 1,436 | 1,295 / 1,555 / 1,865 | 1,195 / 1,435 / 1,725 | 40% / 48% / 58% | 3 / 5 / 9 |
+| The Beach 2 (15) | 10 / 12 / 13 | 13 / 16 / 17 | 7 / 8 / 9 | 1,201 / 1,442 / 1,730 | 1,560 / 1,875 / 2,250 | 1,440 / 1,730 / 2,075 | 38% / 46% / 55% | 3 / 5 / 8 |
+| The Highlands 1 (19) | 12 / 13 / 15 | 16 / 17 / 20 | 8 / 9 / 11 | 1,772 / 2,127 / 2,552 | 2,305 / 2,765 / 3,315 | 2,125 / 2,550 / 3,060 | 36% / 43% / 52% | 4 / 9 / 14 |
+| The Highlands 2 (22) | 13 / 15 / 17 | 17 / 20 / 22 | 9 / 11 / 12 | 2,397 / 2,877 / 3,452 | 2,965 / 3,555 / 4,270 | 2,875 / 3,450 / 4,140 | 35% / 42% / 50% | 4 / 9 / 14 |
+| The Highlands 3 (25) | 15 / 17 / 18 | 20 / 22 / 23 | 11 / 12 / 13 | 3,265 / 3,917 / 4,701 | 3,730 / 4,475 / 5,375 | 3,730 / 4,475 / 5,375 | 32% / 38% / 46% | 5 / 10 / 15 |
+
+"Kill coins now" is what the quest's own kills bring on average at the new spoil prices: spoils by their drop chance, plus `GEAR_DROP_CHANCE` of a gear drop near the monster's level sold at half price. A quest's coins are now 0.8 to 2.8 times what its own kills sell for: first quests the most, a third quest about level with its kills.
+
+## Faster levelling: smaller EXP bars (9 Dec 2026, `balance/faster-levelling`)
+
+Daniel, 9 Dec: "make it a bit easier to lvl overall so that 30-50 isn't 25 hrs but around 15 hrs, so 1-30 becomes even easier", then: Lv. 1 to 30 about 20% faster than before, Lv. 30 to 50 about 15 hours, keeping "no level quicker than the one before"; and "keep today's quest exp numbers".
+
+- **The bar** (`expToNext`): `LEVEL_10_BAR` 2,130 to 2,130 x `BAR_CUT` (0.8) = 1,704, so every bar up to Lv. 30 is 0.8 of what it was, in the same shape (1.29 a level and 1.71 into a new map below Lv. 10, 1.12 a level from Lv. 10). From Lv. 30 the bar grows 1.09 a level (`TOP_GROWTH`) instead of 1.12, so Lv. 30 to 50 takes 15 hours. Bars: 74 at Lv. 1, 1,704 at Lv. 10, 5,292 at Lv. 20, 16,437 at Lv. 30, 38,913 at Lv. 40, 84,515 at Lv. 49. Lv. 1 to 10 totals 3,969 (was 4,963), Lv. 10 to 30 122,775 (was 153,473), Lv. 30 to 50 840,935 (was 1,480,433).
+- **The pace rule holds**: up to Lv. 30 every level's time is 0.8 of before, so the pace test's growth bounds pass unchanged; only its time targets moved. From Lv. 31 each level's time grows 1.09 / 1.12 (0.973) times what it did. On the planned Ruins and Mountains numbers each level there took at least 4.1% longer than the one before, so it still takes at least 1.3% longer (the Lv. 30 and 40 weapon levels aside, 5% and 9% quicker than the level before).
+- **Monster EXP and HP** unchanged, so the Ruins and Mountains plan's monster numbers stay as they are.
+- **Quest EXP unchanged** (Daniel, 9 Dec: "keep today's quest exp numbers"): `questExp` and `classQuestExp` read `questBar`, the bar before the cut (the unrounded bar / `BAR_CUT`, rounded), so every quest pays exactly what it did: The Plains 1 80 / 95 / 110, The Forest 1 885 / 1,060 / 1,275, The Highlands 3 3,730 / 4,475 / 5,375, the class quest 1,065. A quest is now 1.25 times the share of a level it was. No quest sits at Lv. 30 or above yet; a Ruins 3 or Mountains quest will get the tapered bar / 0.8, not the old 1.12 curve.
+- **Saved progress**: Convex reads every profile through `settledProgress`, so EXP saved under the old bars past the new one carries into the next level with the rest, on the next read, join and save; nobody goes down. A row last saved under the 8 Dec bars goes up one level at most (its EXP is below the old bar, which is under the new bar plus the next). A row last saved before the 4 Dec curve (80 x 1.44^(L - 1)) at Lv. 13 or 14 can go up two or three (6,359 at Lv. 13 is Lv. 15 with 1,284); the test walks every level to 14 and checks every point of EXP is kept. At Lv. 49, EXP past the new bar takes you to Lv. 50, where EXP is 0 as always.
+- **Older apps** draw the EXP bar against the old, bigger bar until they update (the bar looks less full); levels and EXP come from Convex and the room.
+
+Hunting hours on the pace test's yardstick (`shared/plainsPace.test.ts`), with The Ruins and The Mountains as planned in `docs/plains/plans/next-work-guide.md` from Lv. 23:
+
+| Levels | Before | Now |
+| --- | --- | --- |
+| 1 to 10 | 0.87 (52 min) | 0.69 (42 min) |
+| 10 to 20 | 3.0 | 2.4 |
+| 20 to 30 | 4.9 | 3.9 |
+| 30 to 40 | 8.8 | 6.1 |
+| 40 to 50 | 16.6 | 8.8 |
+| 1 to 30 | 8.8 | 7.0 (-20%) |
+| 30 to 50 | 25.4 | 15.0 |
+
+## The Ruins 1 to 3 and the Golem King as built (9 Dec 2026, `feat/plains-ruins`)
+
+Work item 2a of the next-work guide (#862). Daniel, 8 Dec: "The Ruins 1-3: Lv. 23-27, 27-31, 31-35 (contiguous, 4 levels per map), branch off The Highlands 2 (existing shut gate becomes the portal)" (Q1); "Ruins 1 bats+skeletons, Ruins 2 skeletons+mummies, Ruins 3 mummies+stone golems. Golems slow heavy hitters; bats dart in/out like the hawk dive" (Q5); "Golem King in The Ruins 3, Great Yeti in The Mountains 3, 1/10 gear drop like the Giant Snail" (Q7); "Golem King drops a Runed piece" (Q16); and Q8, "drop \"mountains\" from The Highlands' Avoid list". Built on main after the level cap 50 (#861), faster levelling (#863) and the Giant Monkey and Giant Bull (#872), whose boss rules it follows.
+
+- **Maps** (`PLAINS`, ids `ruins1` to `ruins3`, after the Highlands in `PLAINS_MAPS`): The Ruins 1 (Lv. 23-27, bats and skeletons), 2 (Lv. 27-31, skeletons and mummies) and 3 (Lv. 31-35, mummies and stone golems). The Highlands 2's branch gate (`BRANCH_GATE`, where the shut Ruins gate stood) is now a portal to The Ruins 1; each Ruins map leads on through its far gate and back through its near gate. Two of the easier monster spawn for each harder one; kill credit 20 a minute; pines and round trees along the sides, clear of every gate spot, the signpost and the start. Teleport needs Lv. 23, 27 and 31; portals take anyone. World pads (`PORTALS`): The Highlands 2 gains a pad to The Ruins 1 at the branch spot, and each Ruins map has its near and far pads.
+- **Monsters** (EXP from `monsterExp`; HP and touch are the guide's starting values, which pass the pace test unchanged):
+
+| Monster | Map | Level | HP | Touch | EXP | Wander / chase (x walk) | Gait | Move | Spoil (2 coins) |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Bat | Ruins 1 | 24 | 680 | 53-60 | 95 | 0.30 perched / 0.85 aloft | hop (perched) | dive | Bat wing, 2.5% |
+| Skeleton | Ruins 1 and 2 | 26 | 770 | 57-65 | 115 | 0.40 / 0.62 | trot | none | Old bone, 2.5% |
+| Mummy | Ruins 2 and 3 | 30 | 1,120 | 65-74 | 168 | 0.30 / 0.46 | glide | none | Linen wrap, 2.5% |
+| Stone golem | Ruins 3 | 34 | 1,400 | 73-83 | 246 | 0.25 / 0.40 | trot | slam | Golem core, 2.5% |
+| Golem King (boss) | Ruins 3 | 36 | 12,000 | 84-95 | 2,110 | 0.25 / 0.42 | trot | slam, boulders | Golem core, 20% |
+
+- **The bat darts in and out** (Q5): the hawk's dive (`MoveSpec` kind `dive`, the same `flies`, `TAKEOFF_MS`, `HAWK_HIGH` and `ORBIT_RADIUS`), with a quicker dive (300 ms, the hawk's 350), shorter gaps (2.0 to 3.2 s, the hawk's 2.9 to 4.3) and a shorter stay on the ground after (`lowMs` 1.6 s, the hawk's 2.5), so it is in reach in short bursts. Its dive does 61-69 (about 15% over its touch, as the hawk's), knockback 0.8. **Picked**: these numbers; tune them on staging if bats feel like a chore.
+- **Skeletons and mummies**: nothing decided (the guide), so plain chasers with no move.
+- **The stone golem slams** (Q5, "slow heavy hitters"): the slowest walker of the Ruins (chase 0.40), with the hardest touch, and a slam: within 1.3 units it stands still for 1 s over a red ring of 1.5 round itself, then hurts whoever is still in it for 96-108 (knockback 1.4); then 3.5 to 6 s before the next. It is the boss `StompSpec` on a regular monster: the room's stomp code ran for any monster with one already, and a hit no longer stuns or pushes any monster winding up a stomp (it was bosses only, the one kind that had one). **Picked**: the slam, over the guide's "none".
+- **The Golem King** (Q7, Q16; #872's rules for every boss): Lv. 36, one above The Ruins 3's top; 12,000 HP (about 8.6 golems, the Giant Bull is 8.4 bulls), so a fight is a little longer than the Giant Bull's; the stone golem's EXP per HP (2,110), split by damage among those alive on the map at the kill; steady (no hit stuns or pushes it). It comes 1 to 1.5 minutes after the room opens and after each kill, with the banner "Stone grinds on stone in The Ruins 3...". Up close (3 units) it slams a 3.2 ring round itself (1.3 s wind-up, 120-138, knockback 1.7); from 3 to 7 units it throws boulders, either four at where you stand, 0.45 s apart (90-104 each, ring 1.0), or twelve all round it at once on six rays at 2.5 and 5 units (90-104, you're hit once). One move every 3 to 6 s. Drops 1 in 10: a Runed helmet, a Runed plate or the killer's Lv. 30 class weapon, a third each (the Giant Bull's drop list: there is no Lv. 40 gear until work item 2c), and its spoil, a Golem core, at 20%. The phone draws its boulders where the Giant Monkey's coconuts go (`MoveFx.tsx`, `SHOT_ART`). **Picked**: its moves, HP, damage and banner.
+- **The shut Mountains gate**: the shut-gate code moved, not removed. `RUINS` became `MOUNTAINS` (`{ title: "The Mountains", recommended: [35, 47], note: "Coming soon", closed: "The Mountains aren't open yet" }`), and The Ruins 3's far gate (`FAR_GATE`) is shut with it until work item 3. A shut gate now carries its own `closed` text, which the note under it reads (`plains-shut-note`), and its label is `plains-portal-shut`. The World map's locked spot is now The Mountains (`LOCKED_SPOTS`, `world-map-spot-mountains`), past The Ruins 3 on a dashed road, in a region of its own with snowy peaks (`worldMapArt.ts`, ground `mountains`); tapping it says "The Mountains aren't open yet." The Highlands' _Avoid_ list drops "mountains" (Q8).
+- **The World map** is 960 wide (was 740): The Ruins 1 to 3 on the branch row from straight under The Highlands 2 (x 602, 732, 862), The Ruins region from 540 to 910 with its title above the row, and The Mountains region from 740 to 960 with the locked spot at (902, middle row). Redrawn with `node scripts/world-map-art.mjs`.
+- **Quests** (three a signpost; coins carry on from The Highlands, each follow-up and each map's first more than the one before; EXP from `questExp`, no `firstQuestExp`):
+
+| Map | Quests (goal) | Coins | EXP |
+| --- | --- | --- | --- |
+| The Ruins 1 | Bats in the belfry (10 bats, 5 skeletons), Bone dry (20, 10), Skeleton crew (32, 16) | 12 / 13 / 15 | 3,915 / 4,700 / 5,640 |
+| The Ruins 2 | Under wraps (10 skeletons, 5 mummies), Bare bones (20, 10), Curse of the tomb (32, 16) | 13 / 15 / 16 | 5,175 / 6,210 / 7,450 |
+| The Ruins 3 | Set in stone (10 mummies, 5 stone golems), Rock bottom (20, 10), Heart of stone (32, 16) | 15 / 16 / 18 | 7,565 / 9,080 / 10,895 |
+
+  Each first quest is 39 kills' worth (`QUEST_MOST_KILLS`). The Ruins 3 (middle level 33) reads #863's slower-growing bar / 0.8, so it pays less than the old 1.12 curve would have. **Picked**: the quest titles and the spoil names.
+- **The main road and the pace test** (decided here, as the guide asked). `plainsPace.test.ts` hunts on the highest main-road map you may enter. The Mountains will come through The Ruins 3 (Q2), so the main road is now The Plains, The Forest, The Highlands 1 and 2, The Ruins (and later The Mountains): **The Highlands 3 joins the Beach in `BRANCH_MAPS`**, a dead end beside The Ruins 1. Without that, the model would hunt The Ruins 1 at Lv. 23 and The Highlands 3 at Lv. 24 to 26, which is not the road anyone walks on to the Ruins. The branch test holds it: The Highlands 3 at Lv. 24 to 27 takes 0.97, 0.95, 0.90 and 0.95 of the main road's time at the same level (inside 15%), none quicker than its level before. **`PACED_UNTIL` is 35** (the top of the Ruins; 50 with the Mountains). **The weapon-level rule covers Lv. 30 as well as 20** (`WEAPON_LEVELS`): each may be 5% to 15% quicker than the level before; Lv. 30 is 5.2% quicker. A new test pins the Ruins: each level from 23 to 34 takes 3% to 10% longer than the last (Lv. 30 aside) and Lv. 30 to 35 takes 2 to 3.5 hours (2.75). Every other bound passes unchanged; Lv. 10 to 30 is now 6.35 hours (pinned 5.6 to 7).
+
+  Minutes a level on the yardstick: Lv. 22 18.9 (The Highlands 2); The Ruins 1 Lv. 23 to 26: 20.7, 21.8, 24.0, 26.3; The Ruins 2 Lv. 27 to 30: 27.9, 30.2, 32.0, 30.3; The Ruins 3 Lv. 31 to 34: 31.3, 33.0, 34.1, 36.5.
+
+  Hits a kill on the yardstick (a Warrior's best class weapon rolled once a second, the level gap applied):
+
+| Monster | Lv. 23 | 24 | 25 | 26 | 27 | 28 | 29 | 30 | 31 | 32 | 33 | 34 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Bat | 13 | 12 | 12 | 12 | 11 | 11 | 11 | 9 | 9 | 9 | 9 | 9 |
+| Skeleton | 16 | 15 | 14 | 13 | 13 | 13 | 12 | 10 | 10 | 10 | 10 | 10 |
+| Mummy | 30 | 27 | 25 | 23 | 22 | 20 | 19 | 15 | 15 | 15 | 14 | 14 |
+| Stone golem | 54 | 48 | 43 | 38 | 35 | 32 | 29 | 23 | 22 | 20 | 19 | 18 |
+
+  On each map's own levels: The Ruins 1 12 to 16, The Ruins 2 10 to 22, The Ruins 3 14 to 22. The Golem King takes about 165 rolls at Lv. 34 and 155 at Lv. 35.
+- **Armour**: the Runed set (24 Defence) still cuts 30% to 45% of an on-level touch at Lv. 30 (the mummy's 65-74: 34.5%), as `plainsGear.test.ts` checks.
+- **Older apps** (2.17.x and before): they don't know the Ruins ids, so a player saved in the Ruins sees the Garden (`placeFrom`) and never opens a Ruins room; their World map has the old shut Ruins spot. In The Highlands 2 an older phone still draws the shut Ruins gate where the portal now is: standing on it for 1.5 s, the room sends `portal` to `ruins1`, which the older phone ignores because its own `portalAt` finds no portal there (#750's guard), and the portal aura repeats while it stands there, as with the Beaches' and the Highlands' gates. Its note still reads "The Ruins aren't open yet". It is only a drawing: The Highlands 2's other two gates work as before, so nobody is left without a way out. The new monsters, the slam on a regular monster and the Golem King are only in Ruins rooms, which older phones never join, so the Golem King needs no `SAID_BOSSES` entry. Convex: `travel` and `acceptClaim` read the maps from `PLAINS`; no schema change, no new function; `world.places` returns three more counts.
+- **Art** (Garden classic through agy, Gemini 4 Hydrogen, one picture a call; `docs/plains/art/`, copied to `assets/images/plains/`): Gemini drew the bat (perched, flying, defeated), the skeleton, the mummy and the stone golem, each standing and defeated; white backgrounds made transparent. Its image quota ran out partway, so the Golem King (the stone golem darkened, with a gold crown), the four spoils, the boulder and the three fields (The Highlands' re-tinted) are stand-ins drawn here, to be redrawn by Gemini.
+- **Tests**: `shared/plainsRuins.test.ts` (maps, chain and levels, any level through the branch gate, spawn shares, trees, the ladder, golems slow and heavy, the bat's dive and its early end, the golem's slam and that a hit doesn't stop it, the Golem King's numbers, timer, moves by range, drops and save, the shut Mountains gate, quests and spoils); updated `shared/plainsHighlands.test.ts` (the branch gate leads to The Ruins 1), `shared/plainsPace.test.ts`, `shared/plains.test.ts`, `shared/world.test.ts`, `convex/plains.test.ts` (The Highlands 2 to The Ruins 3 and back on foot at Lv. 21, teleports from Lv. 23, 27 and 31, Bats in the belfry pays 12 coins and 3,915 EXP), `convex/world.test.ts`, `src/world/plains/worldMapLayout.test.ts`, `questMaps.test.ts`. Web checks: new `plains-ruins` (seeded Lv. 31 Warrior, person 95: the World map with The Ruins and the shut Mountains and its notice, a teleport to The Ruins 2, The Highlands 2's branch gate walked into The Ruins 1, The Ruins 3's shut Mountains gate) and `plains-golem-king` (seeded Lv. 35 Warrior in the Runed set, person 96: its banner, slam and boulders, through `plainsBossCheck.mjs`, which now takes how many star rings to wait for, and `farMoves`: up close a boss with a stomp always stomps, so for its boulders the Warrior lets go of the attack and keeps 4 to 6.5 units off, and the check fails unless one comes); iOS `plains-ruins.ios.yaml` (the same Lv. 35 Warrior teleports to The Ruins 3 and photographs the Golem King's banner: inside a Plains map Maestro finds nothing on iOS to assert on). The Ruins check's Lv. 31 Warrior wears the Runed set, and its walk to the far gate takes up to 400 steps; `plains-highlands` no longer walks onto a shut gate; `plains-quest-maps` lists the Ruins.
+- **Schema**: none.
+
+## The Desert 1 to 3 and the Sand Wyrm as built (10 Dec 2026, `feat/plains-desert`)
+
+Daniel, 9 Dec: "after the mountains change, think of a new area to go from the highlands which is 5 levels per area and has 3 types of monsters and implement it". The orchestrator's brief picked the rest, and the open questions took its recommendations (it merges without Daniel's answer): The Desert, Lv. 47 to 62 in three maps of 5 levels, through a new far gate in The Highlands 3; scorpions that poison, sand worms that burrow, vultures that circle and dive; a boss in The Desert 3 that drops a new armour tier above Dragonscale. Built in parallel with The Mountains (Lv. 35 to 47) and The Outpost, on main after #876 (Obsidian, Dragonscale, Lv. 40 and 50 weapons).
+
+- **Maps** (`PLAINS`, ids `desert1` to `desert3`, after the Ruins in `PLAINS_MAPS`): The Desert 1 (Lv. 47-52, scorpion, scorpion, sand worm), 2 (Lv. 52-57, sand worm, sand worm, vulture) and 3 (Lv. 57-62, vulture, vulture, sand worm). The Highlands 3's far gate (`FAR_GATE`, an empty spot until now) is a portal to The Desert 1; each Desert map leads on through its far gate and back through its near gate. Teleport needs Lv. 47, 52 and 57; portals take anyone. Kill credit 20 a minute; cacti (new `TreeKind` `cactus`) and a palm or two, clear of every gate, the signpost and the start. The phone draws no grass tufts, flowers or butterflies on its sand (`hasMeadow`), which is also less to draw. World pads (`PORTALS`): The Highlands 3 gains a pad to The Desert 1, and each Desert map has its near and far pads. The Highlands 3 keeps its trees, so an older phone's collision matches the room's.
+- **Three kinds, not two a map.** The Desert 3 has no fourth monster to pair with the vulture, so it reuses the sand worm (Lv. 52) as its easier kind, not the scorpion (Lv. 48, nine levels under the map). **Picked**: sand worms in The Desert 3.
+- **Monsters** (EXP from `monsterExp`; HP set so each level from 47 takes 3% to 10% longer than the last on the pace yardstick, with the Lv. 50 weapons' step down):
+
+| Monster | Map | Level | HP | Touch | EXP | Wander / chase (x walk) | Gait | Move | Spoil (2 coins) |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Scorpion | Desert 1 | 47 | 4,100 (3,800 until #877) | 99-112 | 850 | 0.40 / 0.70 | scuttle | poison sting | Scorpion stinger, 2.5% |
+| Sand worm | Desert 1, 2, 3 | 52 | 4,800 | 109-123 | 1,369 | 0.30 / 0.50 | wiggle | burrow | Worm tooth, 2.5% |
+| Vulture | Desert 2 and 3 | 57 | 7,600 | 119-134 | 2,205 | 0.30 / 0.90 | hop (perched) | dive | Vulture talon, 2.5% |
+| Sand Wyrm (boss) | Desert 3 | 63 | 65,000 | 137-154 | 18,900 | 0.30 / 0.45 | wiggle | thrash, burrow, sand spouts | Worm tooth, 20% |
+
+- **Poison** (new `MonsterSpec.poison`, the scorpion's): a touch that lands starts four more ticks, one a second, of 14 to 17 each (about 13% of the touch each, 55% in all). A second sting starts the four again; it never stacks. A tick goes through armour (it is not a touch) but Iron Wall and a shield cut it as they cut a touch; it doesn't push, counts as a hurt for the teleport's calm, and skips while you're safe (respawn shield, standing at the start). It ends on death, on leaving the map and after the fourth. The room sends each tick as a `hurt` with `poison: true`; the phone shows it as a smaller green number (`colours.poison`). Combat stays in the room: no Convex call a tick. **Picked**: these numbers.
+- **The burrow** (new `MoveKind` `burrow`, the sand worm's and the Sand Wyrm's): from 2.5 to 7 units it sinks for 1 s while a red ring (radius 1.3) marks where you stand, runs under the sand for 0.5 s to it and bursts up, hurting whoever is still in the ring for 126 to 142 (about 15% over its touch, as the hawk's dive), knockback 1.4; then 3.5 to 5.5 s before the next. Under 2.5 it just bites. It reuses the charge's flight between two spots (`stepMove`), the ring the room already sends for a throw (`markShape`), and a pose on the phone (`burrowPose`): flattening into the sand in the wind-up, a low mound in flight, up at the end. **Picked**: these numbers.
+- **The vulture** is the hawk's dive (`MoveSpec` kind `dive`, with `flies`, the hawk's take-off, height and circling), slower to start again (gaps 2.6 to 4 s) and longer on the ground after (`lowMs` 2.2 s); 137 to 154, knockback 1.0. Gemini's art isn't in yet (see Art).
+- **The Sand Wyrm** (#872's rules for every boss): Lv. 63, one above The Desert 3's top; 65,000 HP (about 8.6 vultures, the Golem King is 8.6 golems); the vulture's EXP per HP rounded (18,900), split by damage among those alive on the map at the kill; steady. It comes 1 to 1.5 minutes after the room opens and after each kill, with the banner "The sand shifts in The Desert 3...". Up close (3 units) it thrashes a 3.2 ring round itself (1.3 s wind-up, 200 to 225, knockback 1.7); from 3 to 9 units it burrows at you (ring 2.0, 175 to 195, knockback 1.8), and from 3 to 7 it may send sand up all round it on eight rays at 2.5 and 5 units (160 to 180, you're hit once), drawn as sand clumps where the Giant Monkey's coconuts go. One move every 3 to 6 s. Drops 1 in 10: a Sunforged helmet, a Sunforged plate or the killer's Lv. 50 class weapon, a third each, and its spoil, a Worm tooth, at 20%. **Picked**: its name, moves, HP, damage and banner.
+- **Sunforged armour** (tier 9, its own gold metal, `tierMetal`): a Lv. 60 helmet (18 Defence, 280 coins) and plate (23, 370), the next step on #876's line (Defence +2 and +3 a tier would be 17 and 22; one more each keeps the set at 32% of the Lv. 60 on-level touch, the vulture's 119-134, inside the 30% to 45% band, where 39 would sit at 30.8%; prices keep #876's widening gaps). The Sand Wyrm drops it, and so does any Lv. 57 monster (`gearDropsAt`: the vulture); scorpions and sand worms drop Dragonscale. It is sold with the other Lv. 30 and up gear: Wilfred's today, Daniel Kim's once The Outpost lands (its seller rule is by level, so Sunforged needs nothing more there). (Since `feat/plains-outpost` it is Daniel Kim's.) **Nobody can wear it yet**: it needs Lv. 60 and the cap is 50, so until the cap rises it is a trophy and a sell. **Picked**: the name, numbers and colour.
+- **The World map** is 1,230 wide (was 960): The Desert 1 to 3 at x 1,012, 1,092 and 1,172 (top, middle, top rows), on a road on from The Highlands 3, in The Desert region (960 to 1,230, ground `desert`: dunes and little cacti). Redrawn with `node scripts/world-map-art.mjs`.
+- **Quests** (three a signpost; coins carry on from The Ruins; EXP from `questExp`):
+
+| Map | Quests (goal) | Coins | EXP |
+| --- | --- | --- | --- |
+| The Desert 1 | Sting operation (10 scorpions, 5 sand worms), Shifting sands (20, 10), A sting in the tail (32, 16) | 20 / 21 / 23 | 30,990 / 37,185 / 44,625 |
+| The Desert 2 | Can of worms (10 sand worms, 5 vultures), Circling overhead (20, 10), Dust to dust (32, 16) | 21 / 23 / 24 | 46,945 / 56,335 / 67,600 |
+| The Desert 3 | Picked clean (10 vultures, 5 sand worms), High noon (20, 10), Lord of the dunes (32, 16) | 23 / 24 / 26 | 71,280 / 85,535 / 102,640 |
+
+  The Desert 3's middle level (59) is over the cap, so the quest test that checks `questExp` against the bar skips maps whose quest level is at the cap or over.
+- **The pace test and the cap.** `MAX_LEVEL` stays 50. The Desert is on the main road (not a branch), so `plainsPace.test.ts` hunts The Desert 1 from Lv. 47; a new test pins Lv. 48 and 49 each 3% to 10% longer than the level before (the test's model: 51.6, 54.6 and 56.9 minutes at Lv. 47 to 49, steps of 5.9% and 4.2%). Lv. 47 to 49 gain only about 1.09 x (the level gap closing on the sand worm) a level, so with the scorpion at Lv. 48 the step to 48 was 1.7%; at Lv. 47, with 3,800 HP, it clears the 3% floor. The Desert 1 at Lv. 47 is about 0.6 of Lv. 46's time in The Ruins 3, which is the main road's top until The Mountains land. **Untested above the cap**: every level from 50 on. On the pace test's yardstick (`killMs`: the weapon's roll plus `level - 1` from `swordDamage`, times `dealtMultiplier`), with no weapon past Lv. 50 and the EXP bar assumed to grow 9% a level past Lv. 49, a Lv. 52 to 56 player takes 61 to 75 minutes a level in The Desert 2 and Lv. 57 to 62 79 to 117 in The Desert 3 (Lv. 50 in The Desert 1: 57). Hits a kill with the Lv. 50 class weapon (121 to 131 a roll at Lv. 50, 131 to 141 at Lv. 60, the level gap applied): at Lv. 50, scorpion 31, sand worm 43, vulture 93, the Sand Wyrm about 1,290; at Lv. 60 (above the cap, same weapon), scorpion 28, sand worm 36, vulture 56, the Sand Wyrm about 563, a fight for a party. A Lv. 60 weapon would bring those down when the cap rises.
+- **Older apps** (2.17.x and before): they don't know the Desert ids, so a player saved in the Desert sees the Garden (`placeFrom`) and never opens a Desert room; their World map ends at The Mountains. In The Highlands 3 an older phone draws no far gate: standing on its spot for 1.5 s, the room sends `portal` to `desert1`, which the older phone ignores because its own `portalAt` finds no portal there (#750's guard), and the portal aura repeats while it stands there, as with the Ruins gate. The Highlands 3's near gate works as before. Scorpions, poison ticks, the burrow and the Sand Wyrm are only in Desert rooms, which older phones never join, so the `hurt` event's new `poison` field and the boss need no `SAID_BOSSES` entry. Convex: `travel` and `acceptClaim` read the maps from `PLAINS`; no schema change, no new function; `world.places` returns three more counts.
+- **Art** (`docs/plains/art/`, copied to `assets/images/plains/`): Gemini (Garden classic through agy) drew the scorpion, the sand worm and The Desert 1's field; its image quota ran out after them (10 Dec, about 4 hours to reset). Stand-ins drawn here until it is back: the scorpion and sand worm defeated (turned and greyed), the Sand Wyrm (the sand worm gilded), the vulture (the hawk's three, darkened and browned), The Desert 2 and 3's fields (The Desert 1's, warmer), the three spoils, the cactus and the sand clump (flat SVG in the same outline).
+- **Tests**: `shared/plainsDesert.test.ts` (maps, chain and levels, any level through The Highlands 3's far gate, spawn lists, cacti, the ladder, poison, the burrow and its dodge, the vulture's dive, the Sand Wyrm's numbers, timer, moves by range, drops and save, Sunforged and who drops it, quests and spoils); `shared/plainsGear.test.ts` (Sunforged on the armour line, priced, inside the 30% to 45% band); updated `shared/plainsHighlands.test.ts`, `shared/plainsPace.test.ts`, `shared/plains.test.ts`, `shared/world.test.ts`, `convex/plains.test.ts` (The Highlands 3 to The Desert 3 and back on foot at Lv. 24, teleport from Lv. 47, The Desert 2 and 3 shut at Lv. 50), `convex/world.test.ts`, `src/world/plains/worldMapLayout.test.ts`, `fieldEffects.test.ts` (a poison tick's number), `monsterPose.test.ts` (the burrow pose). Web check: new `plains-desert` (seeded Lv. 50 Warrior in Dragonscale with the Lv. 50 greatsword, person 103: the World map with The Desert, The Desert 1 open and 2 and 3 locked, a teleport to The Desert 1, its far gate walked into The Desert 2, The Highlands 3's far gate walked into The Desert 1); `plains-quest-maps` lists the Desert.
+- **Schema**: none.
+## The Mountains 1 to 3 and the Great Yeti as built (10 Dec 2026, `feat/plains-mountains`)
+
+Work item 3 of the next-work guide (#862). Daniel, 8 Dec: "The Mountains 1-3: Lv. 35-39, 39-43, 43-47, through The Ruins 3 far portal, main-road chain" (Q2); "Mountains 1 goats+wolves, 2 wolves+eagles, 3 eagles+yetis. Goats butt (bull charge), wolves packs, eagles dive, yeti big slow area slam" (Q6); "Great Yeti in The Mountains 3, 1/10 gear drop like the Giant Snail" (Q7); "Great Yeti an Obsidian piece" (Q16). Daniel, 9 Dec 5:31pm, on the orchestrator's Mountains ideas: "wolf packs, etc.", read as all of them: wolf packs, deep snow, the Great Yeti's avalanche, ice breath and double stomp, eagles diving from much further, and snowfall. Built on main after the Ruins (#874), with the Lv. 40 and 50 gear (#876).
+
+- **Maps** (`PLAINS`, ids `mountains1` to `mountains3`, after the Ruins in `PLAINS_MAPS`): The Mountains 1 (Lv. 35-39, mountain goats and wolves), 2 (Lv. 39-43, wolves and eagles) and 3 (Lv. 43-47, eagles and yetis). The Ruins 3's far gate (`FAR_GATE`, the shut Mountains gate until now) is a portal to The Mountains 1; each Mountains map leads on through its far gate and back through its near gate, and The Mountains 3 has only the way back. Two of the easier monster spawn for each harder one; kill credit 20 a minute; pines along the sides, clear of every gate spot, the signpost and the start. Teleport needs Lv. 35, 39 and 43; portals take anyone. World pads (`PORTALS`): The Ruins 3 gains a far pad to The Mountains 1, and each Mountains map has its near and far pads.
+- **No shut gate is left.** The `MOUNTAINS` constant and The Ruins 3's `shut` are gone, and `LOCKED_SPOTS` is empty. The shut-gate code (`MapSpec.shut`, `shutGateAt`, `ShutNote`, the World map's locked spot) stays, typed and tested, for the next region that is announced before it opens.
+- **Monsters** (EXP from `monsterExp`; HP and touch are the guide's starting values, which pass the pace test unchanged):
+
+| Monster | Map | Level | HP | Touch | EXP | Wander / chase (x walk) | Gait | Move | Spoil (2 coins) |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Mountain goat | Mountains 1 | 36 | 1,770 | 77-87 | 298 | 0.45 / 0.70 | bound | butt | Goat horn, 2.5% |
+| Wolf | Mountains 1 and 2 | 38 | 1,980 | 81-91 | 361 | 0.45 / 0.80 | trot | pack | Wolf pelt, 2.5% |
+| Eagle | Mountains 2 and 3 | 42 | 2,560 | 89-100 | 528 | 0.30 perched / 0.85 aloft | hop (perched) | dive | Eagle talon, 2.5% |
+| Yeti | Mountains 3 | 46 | 3,700 | 97-109 | 773 | 0.25 / 0.45 | trot | slam | Yeti fur, 2.5% |
+| Great Yeti (boss) | Mountains 3 | 48 | 22,000 | 112-125 | 4,600 | 0.25 / 0.42 | trot | two stomps | Yeti fur, 20% |
+
+- **The goat butts** (Q6, "Goats butt (bull charge)"): the bull's `charge`, short and quick: within 3.5 units it lowers its head for 0.6 s over a lane, then runs 3.5 units in 0.3 s (the bull runs 5 in 0.45), hitting whoever is in the lane once for 100-113 (about 1.3x its touch, as the bull's), knockback 1.6, then stands winded for 0.5 s. **Picked**: these numbers.
+- **Wolves hunt in packs** (Daniel, 9 Dec, 5:31pm: "when one wolf starts chasing someone, every wolf near it joins the chase; wolves spawn near each other"). `MonsterSpec.pack` is the pack's reach, 5 units. When a hit makes a wolf start chasing someone (`strike`), every other wolf within 5 units of it that is chasing no one, isn't lost in smoke and has finished appearing turns on the same fighter (`rallyPack`). A War Cry that turns a wolf, and a wolf that finds its Rogue again as a Smoke Bomb clears, call the pack the same way (CodeRabbit on #877). A wolf already chasing that fighter doesn't call the pack again, and a wolf chasing someone else keeps to them. A new wolf spawns 1.2 to 2.4 units from a wolf already on the field (`packSpot`), unless that spot is within 5 units of someone or a gate, when it spawns as any monster does. Room-only: nothing new goes to phones. **Picked**: the reach and the spread.
+- **The eagle dives from much further than the hawk** (Daniel, 9 Dec, 5:31pm). The hawk's `dive`, with a new optional `MoveSpec.orbit`: aloft, an eagle circles 6 units out (the hawk `ORBIT_RADIUS`, 2.4, unchanged) and dives from up to 7 (the hawk 6), a 0.5 s flight (the hawk 0.35), for 102-115 (about 15% over its touch, as the hawk's) in a ring 1.1 wide, then stays low for 2.5 s. Gaps 3 to 4.6 s, and never before it has had time to climb back out to its orbit after taking off (`climbMs`: 0.4 s to take off and 6 units at its chase speed, about 3.6 s), so every dive comes from far off, not from where it last landed (CodeRabbit on #877). Time it spends stunned or pinned once off the ground doesn't count towards that, so a Pinning Shot just after take-off can't bring its dive in close (CodeRabbit again). Landed on someone in a corner of the field, where its orbit spot lies outside the field and the edge would hold it in place, it climbs toward the middle of the field instead (`orbitSpot`; CodeRabbit a third time). **Picked**: these numbers.
+- **The yeti slams** (Q6, "yeti big slow area slam"): the stone golem's slam (`StompSpec` on a regular monster), slower and wider: within 1.8 units it stands still for 1.4 s over a ring of 2.4 round itself (the golem 1 s and 1.5), then hurts whoever is still in it for 126-142 (knockback 1.7), then 4 to 6.5 s before the next. The slowest walker of the Mountains (chase 0.45). **Picked**: these numbers.
+- **The Great Yeti** (Q7, Q16; #872's rules for every boss): Lv. 48, one above The Mountains 3's top; 22,000 HP (about 5.9 yetis, the guide's "about 6x"), so a fight is a little longer than the Golem King's: about 216 hits of the yardstick at Lv. 47 (the Golem King 165 at Lv. 34); touch 112-125 (about 1.15x the yeti's, as the Golem King is the golem's); the yeti's EXP per HP (4,600), split by damage among those alive on the map at the kill; steady. It comes 1 to 1.5 minutes after the room opens and after each kill, with the banner "A roar shakes the snow in The Mountains 3...". Up close (3.2 units) it **stomps twice in a row** like the Giant Bull (Daniel, 5:31pm): a 3.4 ring round itself, 1.3 s wind-up, then the second winds up for `BUMP_GUARD_MS` where it stands, 150-172 each, knockback 1.8. Drops 1 in 10: an Obsidian helmet, an Obsidian plate or the killer's Lv. 40 class weapon, a third each (the Golem King's rule with the next tier), and its spoil, Yeti fur, at 20%. **Picked**: its HP, damage and banner.
+- **Quests** (three a signpost; coins carry on from the Ruins as the guide suggested; EXP from `questExp`, no `firstQuestExp`):
+
+| Map | Quests (goal) | Coins | EXP |
+| --- | --- | --- | --- |
+| The Mountains 1 | Old goats (10 goats, 5 wolves), Cry wolf (20, 10), Leader of the pack (32, 16) | 16 / 18 / 19 | 11,590 / 13,910 / 16,690 |
+| The Mountains 2 | Howl at the moon (10 wolves, 5 eagles), Eagle eyed (20, 10), Birds of prey (32, 16) | 18 / 19 / 21 | 16,045 / 19,255 / 23,105 |
+| The Mountains 3 | Snow blind (10 eagles, 5 yetis), Big foot (20, 10), Peak season (32, 16) | 19 / 21 / 22 | 22,275 / 26,725 / 32,075 |
+
+  **Picked**: the quest titles and the spoil names.
+- **The pace test** runs to Lv. 49 (`PACED_UNTIL` 50, `MAX_LEVEL`), with the main road on through The Ruins 3 to the Mountains (`mapFor`: The Mountains 1 from Lv. 35, 2 from 39, 3 from 43). **The weapon-level rule covers Lv. 40** (`WEAPON_LEVELS` 20, 30, 40): Lv. 40 is 8.6% quicker than Lv. 39 with the Warlord greatsword. The Ruins test now stops at Lv. 34, its own top (it ran to `PACED_UNTIL`). A new test pins the Mountains: each level from 35 to 49 takes 1% to 10% longer than the last (Lv. 40 aside), and Lv. 30 to 50 takes 14 to 16 hours (14.95, Daniel 9 Dec: "around 15 hrs"). Every other bound passes unchanged.
+
+  Minutes a level on the yardstick: The Mountains 1 Lv. 35 to 38: 37.0, 38.4, 40.8, 42.8; The Mountains 2 Lv. 39 to 42: 44.3, 40.5, 43.0, 45.6; The Mountains 3 Lv. 43 to 49: 46.8, 49.6, 52.4, 55.9, 59.6, 65.0, 70.1. Lv. 30 to 40 6.1 hours, Lv. 40 to 50 8.8.
+
+  Hits a kill on the yardstick (a Warrior's best class weapon rolled once a second, the level gap applied; the Champion greatsword to Lv. 39, the Warlord greatsword from 40, the Dragonslayer greatsword at 50):
+
+| Monster | Lv. 35 | 36 | 37 | 38 | 39 | 40 | 41 | 42 | 43 | 44 | 45 | 46 | 47 | 48 | 49 | 50 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Mountain goat | 23 | 22 | 22 | 21 | 21 | 18 | 18 | 18 | 18 | 17 | 17 | 17 | 17 | 17 | 17 | 15 |
+| Wolf | 29 | 27 | 25 | 24 | 24 | 20 | 20 | 20 | 20 | 19 | 19 | 19 | 19 | 19 | 19 | 16 |
+| Eagle | 49 | 45 | 41 | 38 | 36 | 29 | 27 | 25 | 25 | 25 | 25 | 25 | 24 | 24 | 24 | 21 |
+| Yeti | 101 | 90 | 81 | 73 | 67 | 53 | 49 | 46 | 43 | 40 | 37 | 35 | 35 | 35 | 34 | 30 |
+| Great Yeti | 671 | 663 | 583 | 518 | 466 | 365 | 334 | 307 | 284 | 264 | 246 | 230 | 216 | 203 | 201 | 175 |
+
+  On each map's own levels: The Mountains 1 21 to 29, The Mountains 2 20 to 36, The Mountains 3 24 to 43, as the guide's model said (its open item: fewer hits would need a faster monster EXP growth past Lv. 30 with lower HP; Daniel kept the numbers as they are, 10 Dec 5:24am "yes to all recommender").
+- **The Lv. 40 and 50 gear against the Mountains** (#876, the guide's "re-check in item 3"): with these monsters in, a full Obsidian set (29 Defence) cuts 32% of the Lv. 40 on-level touch (90, between the wolf and the eagle) and a full Dragonscale set (34) 33% of the Lv. 50 one (the yeti's 103), inside `plainsGear.test.ts`'s 30% to 45%, so no change here. Both sit below the 40% #848 aimed at; raising them is #876's to decide. The Lv. 40 weapon is the clear jump the pace test asks for (Lv. 40 8.6% quicker than Lv. 39).
+- **Older apps** (2.17.x and before): they don't know the Mountains ids, so a player saved in the Mountains sees the Garden (`placeFrom`) and never opens a Mountains room; their World map has the old shut Mountains spot. In The Ruins 3 an older phone that knows the Ruins (2.17.58 on) still draws the shut Mountains gate where the portal now is: standing on it for 1.5 s, the room sends `portal` to `mountains1`, which the older phone ignores because its own `portalAt` finds no portal there (#750's guard), and the portal aura repeats while it stands there, as with every gate before. Its note still reads "The Mountains aren't open yet". It is only a drawing: The Ruins 3's near gate works as before, so nobody is left without a way out. The new monsters, the eagle's orbit, wolf packs and the Great Yeti are only in Mountains rooms, which older phones never join, so the Great Yeti needs no `SAID_BOSSES` entry. Convex: `travel` and `acceptClaim` read the maps from `PLAINS`; no schema change, no new function; `world.places` returns three more counts.
+- **Art** (Garden classic through agy, Gemini 4 Hydrogen, one picture a call; `docs/plains/art/`, copied to `assets/images/plains/`): Gemini drew the mountain goat, the wolf and the eagle, right first time. Its image quota ran out at the fourth picture (it resets about four hours later), so the rest are stand-ins drawn here, to be redrawn by Gemini: the defeated goat, wolf and eagle (the standing picture tipped over), the flying eagle (its standing picture), the yeti and the Great Yeti (the stone golem and the Golem King, whitened), the four spoils (recoloured older spoils) and the three fields (The Highlands' fields under snow).
+- **Art, the first redraws** (10 Dec, `feat/plains-mountains-art`, after #877 merged): Gemini (Garden classic through agy, one picture a call) drew the flying eagle (wings spread, diving left, matched to `eagle.png`) and the yeti (fists raised for its slam), replacing their stand-ins; the flying eagle came back on white and was cut out by flood-filling the white from its edges. Its image quota then ran out for about 64 hours, so the Great Yeti, the defeated goat, wolf, eagle, yeti and Great Yeti, the four spoils and the three fields are still the stand-ins, to be redrawn when it resets.
+- **Tests**: `shared/plainsMountains.test.ts` (maps, chain and levels, no gate shut anywhere, any level through The Ruins 3's far gate, spawn shares, trees, the ladder, the goat's butt and its reach, the wolf pack and who it pulls in, wolves spawning near each other, the eagle's orbit and long dive, the yeti's slam, the Great Yeti's numbers, timer, double stomp, drops and save, quests and spoils); updated `shared/plainsRuins.test.ts` (the far gate leads to The Mountains 1), `shared/plainsPace.test.ts`, `shared/plains.test.ts`, `shared/world.test.ts`, `convex/plains.test.ts` (The Ruins 3 to The Mountains 3 and back on foot at Lv. 31, teleports from Lv. 35, 39 and 43, Old goats pays 16 coins and 11,590 EXP), `convex/world.test.ts`, `src/world/plains/worldMapLayout.test.ts`. Web checks: new `plains-mountains` (seeded Lv. 43 Warrior in the Runed set, person 105: the World map with The Mountains open and nothing shut, teleports to The Mountains 2 and 3, The Ruins 3's far gate walked into The Mountains 1) and `plains-great-yeti` (seeded Lv. 50 Warrior, person 106: its banner and both stomps, through `plainsBossCheck.mjs`); `plains-ruins` no longer walks onto a shut gate; `plains-quest-maps` lists the Mountains.
+- **The World map**: The Mountains first went up on the main road's rows right of The Ruins 3 (x 902 middle, 972 top, 1042 middle, 1,200 wide). An early CI screenshot showed The Mountains 3's name under the zoom buttons when the map was 1,110 wide, so the map now keeps room right of it. Where The Mountains sit now, beside The Desert: "Merged with The Desert" below. Redrawn with `node scripts/world-map-art.mjs`.
+- **Merged with The Desert** (#878 merged first, 10 Dec 9:57am):
+  - **One road for the pace test.** The yardstick hunts The Mountains 3 to Lv. 46 and The Desert 1 from 47. With the scorpion at 3,800 HP, Lv. 47 came out 2.6% quicker than Lv. 46, against "no level quicker than the one before". The scorpion now has 4,100 HP (8% more, `plainsDesert.test.ts` pins it): Lv. 47 takes 1.6% longer than 46, and The Desert's own steps to Lv. 48 and 49 are 4.6% and 5.9%, inside its 3% to 10%. Minutes at Lv. 47 to 49 on The Desert 1: 56.8, 59.4, 62.9 (51.6, 54.6, 56.9 in #878's model, before the Mountains were on the road). Lv. 30 to 50 stays inside 14 to 16 hours.
+  - **The World map** stays 1,230 wide, as #878 left it: at 1,410 the whole map no longer fits a 667-wide phone at the smallest zoom (0.5). The Desert 1 to 3 move left to x 802 (top row), 872 (middle) and 942 (top), on from The Highlands 3. The Mountains 1 to 3 go on from The Ruins 3 at 972 (bottom row), 1,042 (middle) and 1,112 (bottom), in a band of their own (940 to 1,230, `top` 120, name at x 1,160) under The Desert's (740 to 1,230). The Ruins' name moves from x 797 to 740, clear of The Desert 2. The Mountains 3 has 118 to its right for its name (about 100 wide) and the 44-wide zoom buttons. The world pads add up to 50 (44 each before).
+- **Merged with The Outpost** (#879 merged 10 Dec 1:37pm): #879 put The Outpost at x 800, y 100, where The Desert 1 now stands. It sits at x 695, y 150 instead, between The Highlands 3 and The Ruins 2, on its road from The Ruins 2. The branch row moved down 10 (y 238, the board 288 high) to leave room above it, and The Ruins' name moved to x 795 (top 171), clear of both at every zoom where region names show. The Mountains' checks moved to persons 105 and 106, as The Outpost's took 101 and 102. The Ruins 2 lists The Outpost among its gates; the map pair count is 52.
+- **Schema**: none.
+- **Where the guide (#862) is out of date**: section 1's open PRs have all merged (#857 Ultimates, #861, #863, the skill tree series to #873); the Ruins (#874) built the shut gate the guide's 2a describes and a slam the guide left as "none, or a slow heavy swing"; bosses since #872 drop the killer's class weapon too (Q12), which this PR follows for the Great Yeti; the guide's line numbers in `shared/plains.ts` moved by about 1,000.
+
+## The Great Yeti's avalanche and ice breath, deep snow and snowfall as built (10 Dec 2026, `feat/plains-mountains-snow`)
+
+The second half of work item 3 (#862), split from The Mountains 1 to 3 (#877) as the brief allowed. Daniel, 9 Dec 5:31pm, on the orchestrator's Mountains ideas, read as all of them: the Great Yeti's "avalanche: boulders roll down the field in lanes you dodge, with a warning mark first" and "ice breath: a cone that slows you", "deep snow slows you, packed paths don't", and "snowfall: light in The Mountains 1, thicker in 3", kept cheap and measured on the iOS Simulator.
+
+- **Ice breath** (`kind: "breath"`, a new `MoveKind`): from 3.2 to 6 units off (past its stomp's reach, so it never breathes up close), the Great Yeti faces whoever it chases for 1 s (0.75 s winding up, 0.25 s breathing) while a cone shows on the ground from its feet out to 6 units, 0.5 radians either side of its aim (`MoveSpec.cone`, `inCone`). The mark is the triangle whose far side touches the end of the reach (`breathMarkCorners`), so it holds the whole sector the breath hits, projected corner by corner so it stays true on a slant. As the second ends, everyone in the cone takes 118-134 (a little under its touch), knockback 0.6, and walks at `CHILLED_PACE` (0.55) for 3 s (`MoveSpec.chillMs`, `Fighter.chilledUntil`). The room sends `chilledUntil` on the fighter while it lasts, so your own phone predicts your walk at the same pace (`walkPace`, which multiplies the Ultimates' pace by the chill).
+- **Avalanche** (`kind: "avalanche"`): from 3.2 to 9 units off, it slams the ground (the stomp's pose) for 1.5 s while three lanes, 3.4 apart, one on whoever it chases, show from the fence to the bottom of the field (`avalancheLanes`; a lane off the map is left out). Then a boulder rolls down each lane in 1.6 s (`boulderZ`), hitting whoever it reaches in its lane (0.8 either side of the lane, `BOULDER_RADIUS` 0.6 up and down) once each for 132-150, knockback 1.4 down the field. The longest warning of any move: the way out is to step sideways out of the lane.
+- **Its moves together**: up close, the double stomp (#877); further off, the breath or the avalanche, chosen as the Golem King chooses (`pickMove`), each with the bosses' 3 to 6 s gap.
+- **Deep snow** (`MapSpec.snow`, ovals): The Mountains 1 has two patches, 2 three and 3 four, off the packed road between the gates (each oval's edge at least 2 units from the line gate to gate) and away from the start, the signpost and every gate. Walking in it goes at `DEEP_SNOW_PACE` (0.7); `walkStep` reads it, so the room and your phone's prediction agree. Monsters aren't slowed (they would only be easier to outrun on the way to a patch). Drawn under everything as pale ovals with a grey edge (`DeepSnow` in `PlainsView.tsx`), all of a map's patches at once: they never change. Each is a circle squashed up and down (`scaleY`) to the same ellipse `snowPatchAt` slows you in; a box with rounded corners was a capsule, wider at its ends than the snow (CodeRabbit on #880).
+- **Snowfall** (`MapSpec.snowfall`, drawn only): 10 flakes in The Mountains 1, 18 in 2 and 30 in 3, over the screen (not the field), `Snowfall` in `Scenery.tsx`. Cheap on purpose: the flakes are plain Views laid out once on two screen-sized tiles, one above the other, and one animated style slides the pair down and sways it, so a frame costs one transform whatever the count. It ticks on the art clock the birds use (`ART_STEP_MS`), and stands still with the field calm (battery saver, Reduce Motion).
+- **Measured** on the iOS Simulator (iPhone 17 Pro, the dev client, so a debug native build that overstates native work; #875): the new iOS check run twice, once as built and once with every map's `snowfall` set to 0, the app's CPU sampled each second over the 30 s it stands in The Mountains 3. With snow: mean 109%, median 106% (24 samples, 89 to 144). Without: mean 100%, median 100% (26 samples, 91 to 107). So 30 flakes cost about 5% (median) to 9% (mean) of one core on the Simulator, about what one more animated view costs. The Mountains 1's 10 flakes cost the same per frame (one transform for the lot); fewer only means less to draw.
+- **Older apps**: they never open a Mountains room (#877), so nothing here reaches them. A phone with #877 but not this PR, in The Mountains 3: the room sends the Great Yeti's `move` with a kind that phone has no spec for; `moveSpecOf` finds none, so it draws no mark and no pose for it (the monster stands while it winds up), and the hit comes as any hit does. Its walk prediction ignores `chilledUntil` and deep snow, and the room's position corrects it, as after a knockback. No schema change, no new Convex function.
+- **Tests**: `shared/plainsMountainsSnow.test.ts` (where the snow lies, its pace in the room and in `walkStep`, more snowfall the higher the map, the breath's cone, its hit and its chill, the avalanche's lanes, that each boulder hits once and only in its lane, and that nothing rolls during the warning). Web: `plains-great-yeti` now waits for a far move (the breath's cone or the avalanche's lanes), and `plains-mountains` sees The Mountains 3's four snow patches and its snowfall. iOS: new `plains-mountains.ios.yaml` (its own Lv. 43 Warrior, person 104; #878 took 103) photographs The Mountains 3 as it arrives and 30 s later.
+
+## Mobile performance: where a frame goes, and butterflies out of sight (9 Dec 2026, `feat/plains-perf`)
+
+Daniel: "improve performance on mobile, it's laggy at the moment and uses a lot of cpu/gpu, is there a way to optimise?"
+
+**What the numbers say.** Measured first, on a production web export (headless Chrome slowed 4 times, roughly a mid-range phone) and on the iOS Simulator (a production JS bundle, `--no-dev --minify`, on the dev client), with macOS `sample` for where the app's threads spend their time.
+
+- **React is not the cost any more.** Standing in The Plains 1 the field commits about once a second; walking, it is one avatar a frame. The Garden standing commits under once a second.
+- **On iOS the cost is on the UI thread, in Reanimated's commits.** Each frame something animates (your avatar, a monster, the plant sway, a butterfly), Reanimated clones the shadow tree with the new styles, diffs it and mounts it, on the main thread: about 190 ms a second standing in The Plains (`ReanimatedModuleProxy::commitUpdates`), against 60 ms a second on the JS thread. The price is per commit, not per animated view: leaving three animated views out a frame did not move it.
+- **The Garden's 67% CPU on the Simulator is the debug build.** 80% of the Garden's main thread is `YogaLayoutableShadowNode::ensureYogaChildrenLookFine`, a check compiled only into debug native builds (`REACT_NATIVE_DEBUG`), run over a big tree on each of the 15 sway commits a second. A store build does not run it. Simulator CPU figures from the dev client overstate native work for the same reason.
+- **On web every animated style is a DOM write.** Standing in The Plains: about 1,200 style writes a second, 455 of them from five butterflies that were animated wherever they were, on screen or not.
+
+**As built.** Butterflies are now drawn only when they are **in sight**, the same two-tile `Sight` box plants already use (`butterfliesInSight`, `src/world/plains/butterflies.ts`). A butterfly's flight is a function of the time alone (`butterflyAt`), so one coming into sight is exactly where it would have been. `butterflies.test.ts` checks, for every camera spot on the map and over two minutes of flight, that a butterfly that could show on screen is always kept.
+
+`scripts/plains-perf.mjs` gains what the measuring needed: `web --cpu <rate>`, `--profile` (the hottest functions), `--garden`, `--components` (renders a second per component, with `stack --no-minify`), `--styles` (style writes a second by test ID) and `--video`.
+
+**Measured** (production web export, Chrome at 4x slowdown, standing in The Plains 1 as the archer, two runs each, ms of script and of main-thread tasks a second):
+
+| | Before | After |
+| --- | --- | --- |
+| Script | 144, 179 | 89, 103 |
+| Tasks | 415, 489 | 301, 321 |
+| Style writes | 1,183, 1,250 | 878, 813 |
+
+iOS Simulator, standing in The Plains 1, app CPU: 39.1% before, 38.9% after (no change, as above).
+
+**Left for later (needs a store build).**
+
+- Reanimated's `IOS_SYNCHRONOUSLY_UPDATE_UI_PROPS` (and `ANDROID_SYNCHRONOUSLY_UPDATE_UI_PROPS`) static flags apply transform and opacity straight to the native views without a shadow-tree commit. That is most of the UI thread's work standing in a field. They are native flags (`package.json` → `reanimated.staticFeatureFlags`), so they change the fingerprint and wait for a store build; try them on a staging build first.
+- The Simulator's numbers need a Release native build to be trusted; the dev client is a debug build.
+
+## Obsidian and Dragonscale armour, Lv. 40 and 50 weapons (10 Dec 2026, `feat/plains-gear-40-50`)
+
+Daniel, 8 Dec, Q9: "Armour every 10 levels from 30: Runed stays at 30, Obsidian helmet+plate at Lv. 40, Dragonscale helmet+plate at Lv. 50. Defence tuned to monster damage like #848." Q10: "Weapons: each class gets new weapons at Lv. 40 and 50." The weapon spread: "increase dmg range between each jump, so 6 at lvl 10, 7 at lvl 20 and so on, and even the gap between each, so 3 between lvl 10 and 20, 4 between lvl 20 and 30, etc. don't take this as gospel, but do it according to the mob's health and levels and balancing with every other aspect". Daniel, 10 Dec 5:13am, through the orchestrator: open questions (art) take the agent's recommendation; 5:24am he confirmed the weapon names.
+
+- **Weapons** (`GEAR` in `shared/plainsGear.ts`, all four classes alike): Lv. 40 57-66 for 270 coins, Lv. 50 72-82 for 400. The spread rule carries on: widths 6, 7, 8, 9, 10 and gaps 3, 4, 5, 6 (`shared/plainsGear.test.ts`). Names (suggested on 9 Dec, confirmed by Daniel on 10 Dec 5:24am): Lv. 40 Storm bow, Nightfang dagger, Warlord greatsword, Elder staff; Lv. 50 Dragonbone bow, Dragonfang dagger, Dragonslayer greatsword, Dragonheart staff.
+- **What a new weapon does**: a Lv. 40 hit averages 100.5 against the Lv. 30 weapon's 86 at Lv. 39 (+17%), a Lv. 50 hit 126 against 109.5 at Lv. 49 (+15%); the Lv. 30 jump was +19% and Lv. 20 +21%. A stone golem goes from 17 hits to 14 at Lv. 40, and from 13 to 12 at Lv. 50. The table below backs the sketch, so the decided numbers stand.
+- **Armour**: Obsidian helmet 13 and plate 16 (29 a set, 140 and 180 coins, tier 7), Dragonscale helmet 15 and plate 19 (34 a set, 200 and 260 coins, tier 8). Each piece beats the one before (Runed 11 and 13); a set gains 5 a tier, as Mithril, Gilded and Runed did (16, 20, 24).
+- **Defence tuned like #848**: "a full set cuts 30% to 45% off the touch of a monster at its level" now leaves bosses out (it already left out the Giant Snail; the Giant Monkey, Giant Bull and Golem King are bosses too). With the Ruins (#874) the top monster is the stone golem, Lv. 34, touch 73-83 (78 on average), so both new tiers are measured against it: Obsidian cuts 37% and Dragonscale 44%. Runed against the Lv. 30 mummy (69.5) cuts 35%. With the Mountains' start touches in the guide (Lv. 40 about 90, the Lv. 46 yeti 103) they would cut 32% and 33%: still inside the rule, so the Mountains PR re-checks them and may raise them.
+- **Drops**: nothing new. `gearDropsAt` takes a piece within 3 levels, or the nearest level: Lv. 30 gear drops up to Lv. 35, Lv. 40 gear from Lv. 35 to 45, Lv. 50 gear from Lv. 45. A stone golem (Lv. 34) still drops only Lv. 30 gear; the Golem King's drops are its own.
+- **Looks**: there are no picture icons for gear: the thumbnails in the Bag and the shop, the helmet, the top and the weapon in hand are drawn from colours (`GearThumb.tsx`, `palette.ts`). So the new pieces need colours, not Gemini art: Obsidian a dark violet-black (`#4A4360`), Dragonscale a dragon red (`#C0453A`). Each class weapon gets two new looks: Storm bow slate blue with an ice gem, Dragonbone bow bone with a red grip; Nightfang dagger a dark blade with a green gem, Dragonfang ivory with a red guard; Warlord greatsword dark steel with a red gem, Dragonslayer pale gold with a crimson guard; Elder staff dark wood with an ice orb, Dragonheart a wine-red staff with a red orb. Weapons glow from Lv. 30 (was only the Lv. 30 one) and grow in the hand: 1, 1.1, 1.2, 1.25, 1.3 (`CLASS_SIZES`).
+- **Who sells them**: for now Wilfred lists them like every piece in `GEAR`; once The Outpost is on `main`, its seller rule gives every Lv. 30+ piece to Daniel Kim (Q11). (Since `feat/plains-outpost` they are Daniel Kim's.)
+- **Older apps**: a released phone doesn't know the new ids. `gearSeen` draws an unknown sword as the Starter sword and unknown armour as none, so another player in Obsidian looks bare to it, and its Bag can't show the pieces. Nothing a released app calls changes.
+- **Tests**: `shared/plainsGear.test.ts` (catalogue, prices, five weapon tiers, nine armour tiers, the cut with bosses aside, drops at Lv. 34 to 50), `src/world/plains/gearLook.test.ts` (sizes, glow, a metal per tier), `convex/plains.test.ts` (equip at Lv. 40 and 50, not before, another class's weapon refused).
+
+The model is #855's: hits are rolls at 100% of the weapon (a Rogue's stab, no crit) under the level gap (`dealtMultiplier`, -5% a level, floor 40%), with the best Warrior weapon at that level; seconds use `sustainedDps` with skills at rank job points / 3. Monsters as on #874's branch.
+
+| Map | You | Weapon (average hit) | Monster | Hits | Seconds to kill: Rogue / Warrior / Archer / Mage |
+|---|---|---|---|---|---|
+| The Ruins 1 | 23 | Knight Lv. 20 (58.5) | Bat Lv. 24, 680 HP | 13 | 6.3 / 7.9 / 9.6 / 9.7 |
+| The Ruins 1 | 23 | Knight Lv. 20 (58.5) | Skeleton Lv. 26, 770 HP | 16 | 8.0 / 9.9 / 12.1 / 12.2 |
+| The Ruins 1 | 27 | Knight Lv. 20 (62.5) | Bat Lv. 24, 680 HP | 11 | 5.5 / 6.9 / 8.3 / 8.4 |
+| The Ruins 1 | 27 | Knight Lv. 20 (62.5) | Skeleton Lv. 26, 770 HP | 13 | 6.3 / 7.8 / 9.4 / 9.5 |
+| The Ruins 2 | 27 | Knight Lv. 20 (62.5) | Skeleton Lv. 26, 770 HP | 13 | 6.3 / 7.8 / 9.4 / 9.5 |
+| The Ruins 2 | 27 | Knight Lv. 20 (62.5) | Mummy Lv. 30, 1,120 HP | 22 | 10.7 / 13.3 / 16.1 / 16.3 |
+| The Ruins 2 | 31 | Champion Lv. 30 (78) | Skeleton Lv. 26, 770 HP | 10 | 4.9 / 6.0 / 7.2 / 7.3 |
+| The Ruins 2 | 31 | Champion Lv. 30 (78) | Mummy Lv. 30, 1,120 HP | 15 | 7.1 / 8.8 / 10.4 / 10.6 |
+| The Ruins 3 | 31 | Champion Lv. 30 (78) | Mummy Lv. 30, 1,120 HP | 15 | 7.1 / 8.8 / 10.4 / 10.6 |
+| The Ruins 3 | 31 | Champion Lv. 30 (78) | Stone golem Lv. 34, 1,400 HP | 22 | 10.5 / 12.9 / 15.3 / 15.6 |
+| The Ruins 3 | 35 | Champion Lv. 30 (82) | Mummy Lv. 30, 1,120 HP | 14 | 6.7 / 8.2 / 9.6 / 9.8 |
+| The Ruins 3 | 35 | Champion Lv. 30 (82) | Stone golem Lv. 34, 1,400 HP | 18 | 8.3 / 10.2 / 12.0 / 12.3 |
+| The Ruins 3 | 39 | Champion Lv. 30 (86) | Mummy Lv. 30, 1,120 HP | 14 | 6.3 / 7.6 / 8.9 / 9.2 |
+| The Ruins 3 | 39 | Champion Lv. 30 (86) | Stone golem Lv. 34, 1,400 HP | 17 | 7.8 / 9.6 / 11.1 / 11.4 |
+| The Ruins 3 | 40 | Warlord Lv. 40 (100.5) | Mummy Lv. 30, 1,120 HP | 12 | 5.3 / 6.5 / 7.6 / 7.8 |
+| The Ruins 3 | 40 | Warlord Lv. 40 (100.5) | Stone golem Lv. 34, 1,400 HP | 14 | 6.7 / 8.2 / 9.5 / 9.8 |
+| The Ruins 3 | 49 | Warlord Lv. 40 (109.5) | Mummy Lv. 30, 1,120 HP | 11 | 4.9 / 6.0 / 7.0 / 7.2 |
+| The Ruins 3 | 49 | Warlord Lv. 40 (109.5) | Stone golem Lv. 34, 1,400 HP | 13 | 6.1 / 7.5 / 8.8 / 9.0 |
+| The Ruins 3 | 50 | Dragonslayer Lv. 50 (126) | Mummy Lv. 30, 1,120 HP | 9 | 4.3 / 5.2 / 6.1 / 6.2 |
+| The Ruins 3 | 50 | Dragonslayer Lv. 50 (126) | Stone golem Lv. 34, 1,400 HP | 12 | 5.3 / 6.5 / 7.6 / 7.8 |
+
+The Mountains will ask a lot more: on the guide's start HP an on-level eagle at Lv. 40 is 28 hits and a yeti at Lv. 50 is 30 (open item "Hits a kill in the Mountains"). That's the Mountains PR's to tune through monster HP; the weapons follow the spread as decided.
+
+## The Outpost, Daniel Kim's shop, the Lv. 30 gear move and Elixirs as built (10 Dec 2026, `feat/plains-outpost`)
+
+Work item 2b of the next-work guide (#862, section 7), from Daniel's answers of 8 Dec:
+
+> Q11 New base area after The Ruins 2, only Lv. 30+ may enter. Daniel Kim's shop there sells all Lv. 30+ equipment (the existing Lv. 30 Runed armour and Lv. 30 class weapons move from Wilfred to Daniel Kim, plus the new 40/50 gear). Wilfred Teh sells only gear below Lv. 30.
+> Q13 settled (Daniel 2026-12-08): players under Lv. 30 CAN walk into The Outpost through The Ruins 2's portal; only teleporting there needs Lv. 30.
+> Q14 The Outpost is like the Garden but landscape, joystick walking like the Plains, no monsters. Daniel Kim's shop there. One portal back to The Ruins 2.
+> Q15 Daniel Kim sells Lv. 30+ gear, all potions plus higher potions healing 200-300+ (decided: Elixir 250 HP, Grand elixir 400 HP), buys spoils and gear.
+
+and of 9 Dec, 5:29pm: "the elixirs can be 300hp for 1 coin" and "daniel kim can be the same as one that exists in prod".
+
+- **The Outpost is a field map with no monsters** (`PLAINS.outpost` in `shared/plains.ts`: `recommended: [30, null]`, `monsters: []`, no signpost, no boss, `maxKillsPerMinute: 0`). Landscape, the joystick, the camera, the fence and the portals are the field's own. `monstersWanted` is 0 for a map with no monsters, so `kindToSpawn`, `fillMonsters` and the respawn tick spawn nothing however many people come; `HUNTING_MAPS` is every map but this one, for the tests and the pace model that walk every map with monsters. Its art (`field-outpost.jpg`) is The Highlands 1 repainted by Gemini (agy, one round) as a camp: tents, crates, barrels, a fire pit, lanterns and a rug, all on the edges, nothing solid where you walk.
+- **Getting in.** The Ruins 2's branch gate leads in and The Outpost's one portal leads back. A portal takes anyone; the World map's teleport needs Lv. 30 (`levelToEnter`, "Lv. 30+"), refused by Convex's travel and the room as for every map. Standing on The Ruins 2's gate below Lv. 30 doesn't say "Your level is too low for this area" (`walksInAtAnyLevel`): Q13 says you may walk in.
+- **Daniel Kim** (`DANIEL_KIM` in `shared/world.ts`) stands in The Outpost beside where you arrive, at (-6.0, 5.8), clear of the portal and where you arrive, and low enough on a phone held sideways that the chat lines never cover him (a first try at (-5.4, 3.4) stood under them). He is drawn in the field's world layer (`KeeperArt.tsx`) with a "🛒 Daniel Kim" tag, and a tap on him opens his shop, the way a tap on a signpost opens its quests (`fieldTap`'s `shop`). He is solid: his spot is a trunk in the field's collision (`solidsOf`), so fighters walk round him. **His look is our pick**: the app has no Daniel Kim character (only Sijin, Josh Kim, Wilfred and Josh Quek), and reading Daniel's own World look from production needs prod access an agent doesn't have. It is one `look` object to swap.
+- **The shop in a field.** `ShopPanel` is drawn inside `PlainsView` (its `shop` prop) while the field is covered, so it turns with the field on a phone held upright. Esc closes it on web. Daniel Kim's tabs are Weapons, Armour, Potions and Sell; the class reset stays with Wilfred. `WilfredShop.tsx` is now `GearShop.tsx`, serving either keeper; its test IDs keep their `wilfred-` names.
+- **The seller rule** (`shared/plainsShops.ts`), read by the shop and by Convex: `gearSellerOf` is Daniel Kim from Lv. 30 (`HIGH_GEAR_LEVEL`) and Wilfred below it; a potion's `seller` is `everyone`, `danielkim` or `nobody`. The Lv. 40 and 50 gear of #876 (Obsidian and Dragonscale armour, the Lv. 40 and 50 class weapons), merged into this branch, is on Daniel Kim's list by its level alone; `plainsShops.test.ts` pins the whole list.
+- **Convex.** `buyGear`, `sellGear`, `sellSpoils` and `buyPotions` take an optional `keeper` (`"wilfred"` when left out, as every released app calls them). Each checks you stand where that keeper is (`atKeeper`), and a piece the other keeper sells is refused with their name: "Daniel Kim sells that in The Outpost." / "Wilfred Teh sells that in The Garden." Either keeper buys any spoil or spare piece. `resetJob` is Wilfred's alone, as before. No schema change.
+- **Elixirs** (`shared/plainsPotions.ts`): the Elixir heals 250 HP, 6 for 5 coins; the Grand elixir heals 400 HP, 3 for 4 coins. Each potion now carries its own pack `price` (`packPrice`; `PACK_PRICE` is gone), so all six come to 300 HP a coin:
+
+  | Potion | HP | Pack | Coins | HP a coin |
+  | --- | --- | --- | --- | --- |
+  | Red | 30 | 10 | 1 | 300 |
+  | Greater | 75 | 4 | 1 | 300 |
+  | Mega | 150 | 2 | 1 | 300 |
+  | Elixir | 250 | 6 | 5 | 1,500 / 5 = 300 |
+  | Grand elixir | 400 | 3 | 4 | 1,200 / 4 = 300 |
+
+  Six and three are the smallest packs that come to whole coins at 300 HP a coin. You still carry 100 of each (16 packs of Elixirs, 33 of Grand elixirs). Either can go in the potion slot.
+- **Older apps.** They don't know `outpost`: they see the Garden and never join it, and their World map has no spot for it, as for every new map. Their Wilfred still lists the Runed set and the Lv. 30 weapons; buying one is now refused with "Daniel Kim sells that in The Outpost." as a toast (an allowed change: the error path exists). Someone else's Elixir drink shows on an older phone as a heal number and a red aura (`fieldEffects` drops a potion id it doesn't know, and `DrinkAura` falls back to red), and their Bag drops the Elixirs it can't name (`potionsOf`); their potion slot falls back to the red potion.
+- **Tests.** `shared/plainsOutpost.test.ts` (no monsters with any number of people, the portal both ways, Lv. 30 to teleport, no too-low label, Daniel Kim's spot and his trunk), `shared/plainsShops.test.ts` (who sells each piece and potion; Wilfred nothing from Lv. 30), `shared/plainsPotions.test.ts` (prices, 300 HP a coin), `convex/plains.test.ts` ("Daniel Kim in The Outpost"), `shared/plainsRoom.test.ts` (the room's teleport at Lv. 29 and 30). Web: `plains-outpost` (a seeded Lv. 30 Warrior teleports in, taps Daniel Kim, sees the Lv. 30 gear and the Elixirs, buys six Elixirs, sells spoils and a helmet, closes the shop with Esc, and the shop fits a 667x375 screen; a seeded Lv. 28 walks in from The Ruins 2 and is never told the level is too low).
+
+## The map's new links: The Outpost in the middle, the Mountains on to the Desert (10 Dec 2026, `feat/plains-map-links`)
+
+Daniel, 10 Dec 7:10pm: "the highlands 3 should also connect to the outpost / the mountain should lead to the desert and the desert should curve above the mountains in the map / the outpost should be in the middle between the ruins 2, highlands 3 and the mountains 1 and the ruins 3 should lead to nothing else".
+
+- **Gates** (`PLAINS` in `shared/plains.ts`, the matching pads in `PORTALS` in `shared/world.ts`), every one both ways:
+  - The Outpost: near gate back to The Ruins 2 (as before), far gate to The Mountains 1, branch gate to The Highlands 3.
+  - The Highlands 3: a new branch gate to The Outpost; its near gate (The Highlands 2) and far gate (The Desert 1) stay.
+  - The Mountains 1: its near gate now leads to The Outpost, not The Ruins 3.
+  - The Mountains 3: a new far gate to The Desert 1, which gets a branch gate back.
+  - The Ruins 3: a dead end, its far gate gone; only the near gate back to The Ruins 2.
+- **The reading of "the mountain should lead to the desert"**: The Highlands 3 keeps its gate to The Desert 1 ("also" in the first line), so The Desert 1 has three gates. The Mountains 3, the last Mountains map, is the one that leads on.
+- **Older apps** (released before this): the room decides when you walk through a gate, and it runs the new gates, so:
+  - **The Ruins 3:** an older phone still draws the far gate to The Mountains 1, but it is only a drawing (CodeRabbit on #885). The room sends no `portal` there, so standing on it does nothing. Its near gate back to The Ruins 2 works, so nobody is stuck. An older phone can still reach The Mountains 1 by the World map's teleport (Lv. 35+) or through The Outpost.
+  - **The Outpost:** the room's new far gate (The Mountains 1) and branch gate (The Highlands 3) take an older phone's fighter even though the phone doesn't draw them. Its own `portalAt` finds no portal there, so it ignores the event (#750's guard), as with every new gate before.
+  - **The Mountains 1:** its near gate, which an older phone labels "The Ruins 3", now takes it to The Outpost. Every phone that knows The Mountains knows The Outpost (#879 came first).
+  - **Why it stays this way:** there's no app-version signal for gates to keep the old far gate for older phones alone. They lose the walk from The Ruins 3 until the update, which comes over the air on their next launch. This is the accepted gap, as with the Ruins', the Desert's and the Mountains' gates (above).
+  - **Travel:** the server still accepts travel between The Ruins 3 and The Mountains 1 (`OLD_WAYS` in `shared/world.ts`), for a room whose deploy lags Convex's and still runs the old gates.
+  - **Saved places:** a fighter's saved place is a map, and no map went away, so nothing saved needs moving.
+- **World map** (`src/world/plains/worldMapLayout.ts`): The Outpost sits between The Ruins 2, The Highlands 3 and The Mountains 1. The Mountains run low on the right from it (1 and 3 on a raised row, 2 on the branch row), and The Desert curves over them along the top, The Desert 2 highest. The board grows from 288 to 308 high to fit The Ruins' name under The Outpost; at 1,230 wide the width still decides the zoomed-out fit, so a 667-wide phone sees the same. A new test checks that every road is a gate both ways and every gate has a road, the Garden's to The Plains 1 included.
+- **Checks**: `plains-mountains` walks in through The Outpost's far gate and sees The Mountains 3's gate to The Desert 1; `plains-ruins` sees The Ruins 3's one gate; `plains-outpost` sees The Outpost's three; `world-map-zoom` measures the 308-high board.
+
+## The eagle and the bat fly their own way (10 Dec 2026, `feat/plains-flyers`)
+
+Daniel, 10 Dec 5:59pm: "also the eagle and the bat should have slightly different moves and animations to the highlands hawk".
+
+- **The hawk** (and the vulture) is unchanged.
+- **The eagle** (`MONSTERS.eagle.move`): `high: 3.2`, against the hawk's `HAWK_HIGH` of 2.2, on its 6-unit circle as before. `stoop: true` makes its height through the dive fall as `1 - flown³` rather than in a straight line (`hawkHeight`), so it holds its height and drops steeply at the end.
+  - On the phone (`flyerLook.ts`): slow beats (120 ms per radian) between glides with its wings held out, about 60% of its time. It doesn't bob as it winds up.
+  - Its pose (`stoopPose`): it hangs with its wings spread and rises 0.4 as it winds up, then dives pitched 58 degrees with its wings tucked.
+- **The bat** (`MONSTERS.bat.move`): `high: 1.5`.
+  - `weave: { depth: 0.6, everyMs: 800, lead: 0.5 }` (`orbitNow`): it turns back round you every 800 ms, heading for a spot 0.5 radians along its circle, so each leg carries it about 40 degrees round you. Its distance swings a little either side of its 2.4 orbit (1.9 to 2.3 off in the room's tests). Both come from its id and the time, so nothing is stored.
+  - **Why `lead`:** the first cut (0.7 either side, every 650 ms) swung in and out faster than the bat flies, so almost every step went on that, and each leg went only 7 to 10 degrees round you: a bob in place, not a zig-zag. The `plains-flyers` check caught it (0 turns back seen in 3 s), and the room's test now needs every leg past 30 degrees.
+  - Its swoop: `triggerRange` and `reach` 4.5 instead of 6, and `flightMs` 250 instead of 300.
+  - `retreat: { ms: 700, pace: 1.8 }`: once it takes off after a dive, it flies at 1.8 times its chase speed for 700 ms.
+  - `lowMs` 1300 instead of 1600, so it darts away sooner.
+  - On the phone: a fast flutter (16 ms per radian, the wings squashing the body 15%) and a constant 0.12 bob.
+  - Its pose (`flutterPose`): it shivers side to side and dips as it winds up, then swoops and pulls out by 60% of the swoop.
+- **Unchanged:** damage, HP, EXP, how often each dives (`gapMs`), the wind-up, and the ring's size. The bat's shorter low time is the one difficulty change; it still dives as often.
+- **Tests:** `shared/plainsFlyers.test.ts` (heights, the stoop's curve, how far round each zig-zag leg goes and its swing, the retreat's pace, the hawk unchanged), `src/world/plains/flyerLook.test.ts` and `monsterPose.test.ts` (wing beats, bobs and both poses). The web check `plains-flyers` (seeded persons 107 to 146, Lv. 50 Warriors with no kills, a fresh pair for each of verify's up to 20 runs of a check (`MAX_REPEAT`), so the HP lost to dives in one run can't fell the next) hits a bat in The Ruins 1 and an eagle in The Mountains 2 and checks from the room's frames that the bat zig-zags close, the eagle circles out wide one way round, and both dive. It goes only for a bird with no other monster within 4 and clear of the gates, and swings once, so the fight stays one bird's, with pictures of each circling, winding up and diving.
+
+## Next agent: start here
+
+1. **PR 1 and PR 2 are fully decided** (rounds 1 to 4, 3 Dec 2026). Build from the statuses above, not the recommendations: where they differ, the status wins.
+2. **PRs 1 to 8 are built** (4 Dec 2026), each from its "as built" section; rounds 8 to 10 ("Daniel's answers, rounds 8 to 10") replaced round 1's split and prices, and a later round wins over an earlier one. Still open: classes and MP (Q62, Q63: postponed, a permanent choice at Lv. 10 when they come, with jobs using the points saved from Lv. 10 to 15, Q74). Ask them as a round before starting that PR. Keep `docs/context/world.md` ("The Plains") and `docs/adr/` up to date as terms and decisions settle (Matt Pocock's grilling and domain-modeling skills).
+3. **The PR split as built** (round 10's, replacing Q1's):
+   1. Portal to The Plains 1 (replacing the Beach for updated apps) · landscape · joystick + tap to walk · attack button with empty skill and potion slots · bigger map, camera follows · green snails spawn, chase you, die, respawn · HP and EXP bars · levelling to 10 · death → Garden, losing half the EXP towards the next level · starter sword. Plus the World map and Minimap (Q23). The game rules live in `shared/` as plain TypeScript so the Durable Object room can run the same code.
+   2. The Durable Object room: shared maps, the room writes milestones to Convex, the `plains-deploy.yml` workflow. PR 1 stays a staging draft and merges together with this one (Q12).
+   3. Wilfred Teh by the notice board, buying weapons and armour for SOW coins and buying spoils (2 coins each since PR 4's answer; round 6 said 1).
+   4. Red potions in their slot (the blue slot stays hidden until MP exists), HP kept between maps, and the Garden fountain. This PR removes the slow auto-healing from Q25.
+   5. The Plains 2 and 3 (blue and red snails, stumps), edge portals showing recommended levels with no minimum level (Q18), quests and follow-ups for every map so far, "!" signposts, quest EXP and the level-up burst.
+   6. The Forest 1 (mushrooms, slimes that bounce), the Lv. 15 cap, the new EXP curve, the low-level warning and the Forest quests.
+   7. The Skills window, skill points, Heavy attack, Dash and Pierce.
+   8. The Convex batch allocator (ADR 0025).
+4. **Hard rules, whatever is decided:**
+   - Schema changes are additive only (list them in the PR). Nothing an older app calls is removed or renamed; older apps can still reach the Beach.
+   - iOS and web only, no Android work.
+   - No new native dependency, and no `runtimeVersion` change: it must ship over the air. Use `useLandscape`, gesture-handler and reanimated; if something truly needs a native module, stop and say so.
+   - Combat never calls Convex: no call per hit, step, tick or kill. Convex gets milestones only, batched.
+   - Every Plains PR is staging-first: open it as a draft, say `STAGING READY: <what to try>`, and it's reviewed only after Daniel has tested it on staging.
+   - No agent creates a Cloudflare account, API token, secret or worker. Daniel does (Q13). The worker deploys only from CI (`plains-deploy.yml`), never from a Mac.
+   - Seeded test names only in screenshots. `changelog.d/` note per PR, never a version bump.
+   - Read `AGENTS.md`, `CONTEXT-MAP.md`, `docs/context/world.md` and the world ADRs (0021, 0024) before starting.
+
+## Sources (prices looked up 3 Dec 2026)
+
+- Cloudflare Durable Objects: [flarecalc.com](https://flarecalc.com/calculators/durable-objects/), [agentdeals.dev](https://agentdeals.dev/vendor/cloudflare-durable-objects); PartyKit: [blog.cloudflare.com](https://blog.cloudflare.com/cloudflare-acquires-partykit), [PartyServer](https://github.com/threepointone/partyserver)
+- Colyseus: [colyseus.io/pricing](https://colyseus.io/pricing/)
+- Nakama: [crux.supercraft.host](https://crux.supercraft.host/blog/nakama-open-source-vs-managed-backend/)
+- Photon: [photonengine.com/realtime/pricing](https://www.photonengine.com/realtime/pricing), [doc.photonengine.com](https://doc.photonengine.com/photon/current/pricing)

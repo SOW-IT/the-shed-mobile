@@ -1,0 +1,361 @@
+// Meets one of The Plains' bosses for a verify check (plains-giant-monkey, plains-giant-bull, plains-golem-king, plains-great-yeti): a seeded
+// Warrior teleports to the boss's map, waits for it to come with its banner (1 to 1.5 minutes after the room opens,
+// shared/plains.ts BOSS_FIRST_MAX_MS), walks up to it, holds the attack so it chases, and photographs each of its moves
+// the first time each is on screen. docs/plains/DESIGN.md, "PR 6 as built", has the rules; shared/plainsBosses.test.ts
+// tests them in the room.
+import { mkdirSync } from "node:fs";
+import { chromium } from "playwright";
+import { failureLine } from "./checkError.mjs";
+import { PINNED } from "./pinnedBrowser.mjs";
+import { person } from "./sweepSeedData.mjs";
+
+const TIMEOUT_MS = 60_000;
+// The boss comes at most 90 s after the room opens, or after a kill (BOSS_FIRST_MAX_MS, BOSS_RESPAWN_MAX_MS): a run
+// after one whose Warrior killed it can wait that long again. A little more for the room to start.
+const BOSS_WAIT_MS = 120_000;
+// A walk across the map takes up to about 90 steps of STEP_MS plus a page read each, and a slower CI runner, a
+// boss that wanders off and a tree to go round take longer still: 30 s ran out (CI and here, 9 Dec).
+const APPROACH_MS = 45_000;
+// Moves come 3 to 6 s apart once it chases. The rounds (a later one after a defeat) run until this long after the
+// check began: every wait in them (the boss's coming, the way back after a defeat, the walk) stops there, and a new
+// round starts only with ROUND_MIN_MS left. Leaving the map after (up to about a minute) still fits verify's 300 s.
+const RUN_MS = 210_000;
+const ROUND_MIN_MS = 30_000;
+const ROUNDS = 3;
+const NEAR = 1.4;
+// Both boss maps' gates (NEAR_GATE and FAR_GATE in shared/plains.ts). The Warrior keeps GATE_CLEAR from them, so
+// neither its walk nor a charge's knock carries it off the map (CODING_STANDARDS.md): a pad is 0.8 across and takes
+// you only after 1.5 s on it (PORTAL_REACH, PORTAL_STAND_MS), and a step away follows any knock. 3.5 kept the walk
+// from a boss that stood by a gate, until its time ran out (9 Dec).
+const GATES = [{ x: -10.6, z: 7.6 }, { x: 10.6, z: -7.4 }];
+const GATE_CLEAR = 2.2;
+const WATCH_SLICE_MS = 1000;
+const STEP_MS = 150;
+const LEAVE_TRIES = 6;
+const LEAVE_TRY_MS = 5_000;
+// Less than this in a step is stuck on a tree (a step at walking speed covers about 0.3).
+const STUCK_MOVE = 0.03;
+const SIDESTEPS = 4;
+const MAX_TELEPORT_TRIES = 4;
+const MAX_PANS = 12;
+const PAN_STEP_PX = 200;
+const SPOT_MARGIN_PX = 28;
+// Where the Warrior stands for moves made only from further off (the Golem King's boulders, 3 to 7 units): up close a
+// boss with a stomp always stomps once it can (shared/plains.ts, the stomp before pickMove), so those never come.
+const FAR_BAND = { min: 4, max: 6.5 };
+const QUIET_FRAMES = 6;
+const ROOMY = { width: 900, height: 700 };
+
+/**
+ * Keeps, from each frame the field draws, where the Warrior and the boss stand, the boss's move and stomp, and the
+ * banners; and `window.bossShows[move]()`, whether that move is on screen now: the room's move on the boss, and the
+ * marks the phone drew for it.
+ */
+const traceFrames = ({ kind, starMarks }) => {
+  window.seen = { me: null, boss: null, banners: [], now: 0 };
+  // The boss's own marks only: an eagle's dive ring in The Mountains 3 is a mark too (CodeRabbit on #880).
+  const marks = () => (window.seen.boss ? document.querySelectorAll(`[data-testid="plains-move-mark-${window.seen.boss.id}"]`).length : 0);
+  const telegraph = () => document.querySelector('[data-testid="plains-stomp-telegraph"]') !== null;
+  const making = (move) => window.seen.boss?.move?.kind === move;
+  window.bossShows = {
+    // Two or more coconuts of a barrage in the air at once, each with its ring.
+    barrage: () => making("barrage") && (window.seen.boss.move.shots?.length ?? 0) >= 2 && marks() >= 2,
+    // A star's rings, all at once (the Giant Monkey's 16, the Golem King's 12; fewer only where one would be off the map).
+    star: () => making("star") && marks() >= starMarks,
+    charge: () => making("charge") && marks() >= 1,
+    // The Great Yeti's ice breath: its cone on the ground.
+    breath: () => making("breath") && marks() >= 1,
+    // The Great Yeti's avalanche: a warning lane for each boulder (two or three, as many as fit on the map).
+    avalanche: () => making("avalanche") && marks() >= 2,
+    // A chain's later charge: aimed again after the first.
+    "second-charge": () => making("charge") && (window.seen.boss.move.step ?? 0) >= 1 && marks() >= 1,
+    stomp: () => window.seen.boss?.stompAt !== null && window.seen.boss?.stompAt !== undefined && !window.seen.boss.stompAgain && telegraph(),
+    "second-stomp": () => window.seen.boss?.stompAgain === true && telegraph(),
+  };
+  window.plainsTrace = (frame) => {
+    const seen = window.seen;
+    seen.now = frame.now;
+    seen.me = { x: frame.me.x, z: frame.me.z, dead: frame.me.dead };
+    const boss = frame.monsters.find((m) => m.kind === kind);
+    seen.boss = boss ? { id: boss.id, x: boss.x, z: boss.z, hp: boss.hp, move: boss.move ?? null, stompAt: boss.stompAt ?? null, stompAgain: boss.stompAgain === true } : null;
+    for (const effect of frame.effects) if (effect.kind === "banner" && !seen.banners.includes(effect.text)) seen.banners.push(effect.text);
+  };
+};
+
+const quiet = (page) =>
+  page.evaluate(
+    (frames) =>
+      new Promise((done) => {
+        let left = frames;
+        const tick = () => (--left <= 0 ? done() : requestAnimationFrame(tick));
+        requestAnimationFrame(tick);
+      }),
+    QUIET_FRAMES,
+  );
+
+/** Pans the World map until the spot `testId` sits near the middle of its window, so a click lands on it (the Ruins and past sit off-screen). */
+export const panInto = async (page, testId) => {
+  const window = await page.getByTestId("world-map-window").boundingBox();
+  const middle = { x: window.x + window.width / 2, y: window.y + window.height / 2 };
+  // Near the middle across, and inside the window up and down: the board can't pan up or down while the whole map fits
+  // the window's height, as it does since the map grew to 960 wide (#874).
+  const nearMiddle = (at) => Math.abs(at.x - middle.x) <= window.width / 4 && at.y >= window.y + SPOT_MARGIN_PX && at.y <= window.y + window.height - SPOT_MARGIN_PX;
+  await page.mouse.move(middle.x, middle.y);
+  for (let pan = 0; pan < MAX_PANS; pan++) {
+    const box = await page.getByTestId(testId).boundingBox();
+    const at = { x: box.x + box.width / 2, y: box.y + Math.min(box.height, 28) / 2 };
+    if (nearMiddle(at)) return;
+    const board = await page.getByTestId("world-map-board").boundingBox();
+    const clampStep = (d) => Math.sign(d) * Math.min(Math.abs(d), PAN_STEP_PX);
+    await page.mouse.wheel(clampStep(at.x - middle.x), clampStep(at.y - middle.y));
+    await quiet(page);
+    const moved = await page.getByTestId("world-map-board").boundingBox();
+    // The board is at its edge: the spot is as near the middle as it gets, and inside the window.
+    if (moved.x === board.x && moved.y === board.y) return;
+  }
+  throw new Error(`${testId} never came into the middle of the World map's window`);
+};
+
+/** Back to the Garden: by the Leave menu, or by the defeated card's button when a boss has beaten the Warrior. */
+const toGarden = async (page) => {
+  const home = page.getByTestId("world-me");
+  const back = page.getByTestId("plains-defeated").getByText("Back to the Garden", { exact: true });
+  const leaveGarden = page.getByTestId("plains-leave-garden");
+  const leave = page.getByTestId("plains-leave");
+  await home.or(page.getByTestId("plains-me")).first().waitFor({ state: "attached" });
+  // A monster can still beat the Warrior while it leaves (CI's slower runs spend longer by the boss). Its defeated
+  // card then covers Leave, and a Leave dialog already open sits over the card. So each try clicks whichever shows,
+  // the topmost first, with a short timeout so a covered button costs one try, then waits a moment for the Garden.
+  // The Garden can come between two looks (a leave already on its way), and every Plains control goes with it, so the
+  // wait takes the Garden too (CodeRabbit on #874).
+  for (let attempt = 1; attempt <= LEAVE_TRIES && (await home.count()) === 0; attempt++) {
+    await back.or(leaveGarden).or(leave).or(home).first().waitFor({ state: "attached" });
+    if ((await home.count()) > 0) break;
+    const button = (await leaveGarden.isVisible()) ? leaveGarden : (await back.isVisible()) ? back : leave;
+    await button.click({ timeout: LEAVE_TRY_MS }).catch(() => {});
+    await home.waitFor({ state: "attached", timeout: LEAVE_TRY_MS }).catch(() => {});
+  }
+  await home.waitFor({ state: "attached" });
+};
+
+const teleport = async (page, map, title) => {
+  const slowDown = page.getByText(/^Slow down a little\./).first();
+  for (let attempt = 1; ; attempt++) {
+    await page.getByTestId("world-map-open").click();
+    await page.getByTestId("world-map").waitFor();
+    await panInto(page, `world-map-spot-${map}`);
+    await page.getByTestId(`world-map-spot-${map}`).click();
+    await page.getByTestId("teleport-yes").click();
+    await page.getByTestId("plains-me").or(slowDown).first().waitFor({ state: "attached" });
+    if ((await page.getByTestId("plains-me").count()) > 0 || attempt === MAX_TELEPORT_TRIES) break;
+    await slowDown.waitFor({ state: "detached" });
+  }
+  await page.getByTestId("plains-minimap").getByText(title, { exact: true }).waitFor();
+  await page.getByTestId("plains-connecting").waitFor({ state: "detached" });
+};
+
+/** Which way ArrowUp walks on this camera: a short step tells. */
+const upIsMinusZ = async (page) => {
+  const before = await page.evaluate(() => window.seen.me.z);
+  await page.keyboard.down("ArrowUp");
+  await page.waitForFunction((z) => Math.abs(window.seen.me.z - z) > 0.2, before, { timeout: 5000 });
+  await page.keyboard.up("ArrowUp");
+  return (await page.evaluate(() => window.seen.me.z)) < before;
+};
+
+/** The keys that step the Warrior by (dx, dz), each axis only past `dead`. */
+const keysFor = (dx, dz, dead, minusZ) => {
+  const keys = [];
+  if (Math.abs(dx) > dead) keys.push(dx > 0 ? "ArrowRight" : "ArrowLeft");
+  if (Math.abs(dz) > dead) keys.push((dz < 0) === minusZ ? "ArrowUp" : "ArrowDown");
+  return keys;
+};
+
+const stepWith = async (page, keys) => {
+  for (const key of keys) await page.keyboard.down(key);
+  await page.waitForFunction((at) => window.seen.now >= at, (await page.evaluate(() => window.seen.now)) + STEP_MS);
+  for (const key of keys) await page.keyboard.up(key);
+};
+
+/** The gate the Warrior stands within GATE_CLEAR of, if any. */
+const gateNear = (me) => GATES.find((gate) => Math.hypot(me.x - gate.x, me.z - gate.z) < GATE_CLEAR);
+
+/** If the Warrior is near a gate, a step straight away from it. Whether it stepped. */
+const clearGate = async (page, minusZ) => {
+  const me = await page.evaluate(() => window.seen.me);
+  const gate = me && gateNear(me);
+  if (!gate) return false;
+  await stepWith(page, keysFor(me.x - gate.x, me.z - gate.z, 0, minusZ));
+  return true;
+};
+
+/** Walks with the arrow keys, a short step at a time on the room's clock, until the Warrior stands within NEAR of the boss, never toward a gate. */
+const walkUpTo = async (page, minusZ, deadline) => {
+  const until = Math.min(Date.now() + APPROACH_MS, deadline);
+  let side = 1;
+  let last = null;
+  while (Date.now() < until) {
+    if (await clearGate(page, minusZ)) continue;
+    const at = await page.evaluate(() => (window.seen.boss && window.seen.me ? { me: window.seen.me, boss: window.seen.boss } : null));
+    if (!at) {
+      console.log(`walk: stopped, no ${(await page.evaluate(() => window.seen.me)) ? "boss" : "Warrior"} on the field`);
+      return false;
+    }
+    if (at.me.dead) {
+      console.log("walk: stopped, the Warrior fell on the way");
+      return false;
+    }
+    const dx = at.boss.x - at.me.x;
+    const dz = at.boss.z - at.me.z;
+    last = { me: at.me, boss: at.boss, distance: Math.hypot(dx, dz) };
+    if (last.distance <= NEAR) return true;
+    // A boss standing by a gate: wait for it to wander off rather than follow it there.
+    const next = { x: at.me.x + Math.sign(dx) * 0.5, z: at.me.z + Math.sign(dz) * 0.5 };
+    if (gateNear(next)) {
+      await page.waitForFunction((at) => window.seen.now >= at, (await page.evaluate(() => window.seen.now)) + STEP_MS);
+      continue;
+    }
+    await stepWith(page, keysFor(dx, dz, NEAR / 2, minusZ));
+    // Head-on into a tree (The Ruins 3 has seven) the Warrior doesn't move: go round it, a few steps across the way
+    // to the boss, the other side next time.
+    const after = await page.evaluate(() => window.seen.me);
+    if (after && Math.hypot(after.x - at.me.x, after.z - at.me.z) < STUCK_MOVE) {
+      for (let step = 0; step < SIDESTEPS; step++) await stepWith(page, keysFor(-dz * side, dx * side, 0, minusZ));
+      side = -side;
+    }
+  }
+  const where = (spot) => `${spot.x.toFixed(1)}, ${spot.z.toFixed(1)}`;
+  console.log(last ? `walk: out of time ${last.distance.toFixed(1)} off, Warrior at ${where(last.me)}${last.me.dead ? " (fallen)" : ""}, boss at ${where(last.boss)}` : "walk: out of time");
+  return false;
+};
+
+/** Keeps the Warrior FAR_BAND off the boss: a step away when closer, toward when further. Whether it stepped. */
+const holdOff = async (page, minusZ) => {
+  if (await clearGate(page, minusZ)) return true;
+  const at = await page.evaluate(() => (window.seen.boss && window.seen.me ? { me: window.seen.me, boss: window.seen.boss } : null));
+  if (!at) return false;
+  const dx = at.boss.x - at.me.x;
+  const dz = at.boss.z - at.me.z;
+  const distance = Math.hypot(dx, dz);
+  if (distance >= FAR_BAND.min && distance <= FAR_BAND.max) return false;
+  const sign = distance < FAR_BAND.min ? -1 : 1;
+  const next = { x: at.me.x + sign * Math.sign(dx) * 0.5, z: at.me.z + sign * Math.sign(dz) * 0.5 };
+  if (gateNear(next)) return false;
+  await stepWith(page, keysFor(sign * dx, sign * dz, 0.3, minusZ));
+  return true;
+};
+
+/**
+ * Runs the check. `moves`: the names of the moves to photograph, from `window.bossShows`. `farMoves`: those of them
+ * made only from further off; while any is left, the Warrior keeps FAR_BAND off without attacking, then holds the attack.
+ */
+export const meetBoss = async ({ base, who, name, map, title, kind, label, banner, moves, out, starMarks = 12, farMoves = [] }) => {
+  const until = Date.now() + RUN_MS;
+  mkdirSync(out, { recursive: true });
+  const browser = await chromium.launch();
+  const failures = [];
+  const expect = async (page, what, ok) => {
+    if (!(await ok)) {
+      failures.push(what);
+      await page.screenshot({ path: `${out}/failed-${failures.length}.png` });
+    }
+  };
+  try {
+    const context = await browser.newContext({ ...PINNED, viewport: ROOMY, deviceScaleFactor: 2 });
+    await context.addInitScript(traceFrames, { kind, starMarks });
+    const page = await context.newPage();
+    page.setDefaultTimeout(TIMEOUT_MS);
+    const email = person(who).email;
+    console.log(`signed in as ${email}`);
+    await page.goto(`${base}/e2e-auth?email=${encodeURIComponent(email)}&secret=${encodeURIComponent(process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret")}`);
+    await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
+    await page.goto(`${base}/world`);
+    await toGarden(page);
+    await teleport(page, map, title);
+
+    // It comes with its banner, unless it was already here from an earlier run of the check. The first frame the
+    // field draws has the room's monsters, so a boss already here is in it.
+    await page.waitForFunction(() => window.seen.me !== null);
+    const wasHere = await page.evaluate(() => window.seen.boss !== null);
+    const minusZ = await upIsMinusZ(page);
+    const waitUntil = Math.min(Date.now() + BOSS_WAIT_MS, until);
+    while (!(await page.evaluate(() => window.seen.boss !== null))) {
+      if (Date.now() > waitUntil) throw new Error(`no ${name} came within ${BOSS_WAIT_MS / 1000} s`);
+      if (!(await clearGate(page, minusZ))) await page.waitForFunction(() => window.seen.boss !== null, undefined, { timeout: WATCH_SLICE_MS }).catch(() => {});
+    }
+    if (!wasHere) await expect(page, `the banner reads "${banner}" as it comes`, page.waitForFunction((text) => window.seen.banners.includes(text), banner, { timeout: 5000 }).then(() => true, () => false));
+    await page.screenshot({ path: `${out}/${name}-arrives.png` });
+
+    const seen = new Set();
+    // The Warrior falls to the boss and the monsters round it on most runs (9 Dec: every run here, Giant Bull and
+    // Golem King alike), at times before a far move comes round. Then it comes back from the Garden for one more round,
+    // only for what the check needs (a move, and a far move where it has them): a second round costs about 2 minutes.
+    let walkedUp = false;
+    const needMore = () => !walkedUp || seen.size === 0 || (farMoves.length > 0 && !farMoves.some((move) => seen.has(move)));
+    for (let round = 1; round <= ROUNDS && (round === 1 || needMore()) && (round === 1 || until - Date.now() >= ROUND_MIN_MS); round++) {
+      if (round > 1) {
+        await toGarden(page);
+        await teleport(page, map, title);
+        const back = await page
+          .waitForFunction(() => window.seen.me !== null && window.seen.me.dead !== true && window.seen.boss !== null, undefined, { timeout: Math.max(1, until - Date.now()) })
+          .then(() => true, () => false);
+        if (!back) break;
+      }
+      // Close up, its name and level are over its head. A walk that doesn't get there (the Warrior beaten on the way,
+      // 10 Dec) ends the round like a fall: the next comes back from the Garden.
+      if (!(await walkUpTo(page, minusZ, until))) continue;
+      if (!walkedUp) await expect(page, `"${label}" shows over it`, page.getByText(label, { exact: true }).first().waitFor({ state: "attached", timeout: 5000 }).then(() => true, () => false));
+      walkedUp = true;
+      // A boss makes moves only at whoever it chases, and it chases whoever hit it (shared/plains.ts): so a hit first.
+      const fullHp = await page.evaluate(() => window.seen.boss?.hp ?? null);
+      let provoked = false;
+      let attacking = false;
+      while (seen.size < moves.length && Date.now() < until && !(await page.evaluate(() => window.seen.me?.dead === true || window.seen.boss === null))) {
+        const left = moves.filter((move) => !seen.has(move));
+        provoked ||= (await page.evaluate(() => window.seen.boss?.hp ?? null)) < fullHp;
+        // Once hit, far moves first, kept FAR_BAND off and not attacking, while the Warrior is still whole: up close
+        // the boss's touch and slam beat it sooner. Then the attack held, so it closes in.
+        if (provoked && left.some((move) => farMoves.includes(move))) {
+          if (attacking) await page.keyboard.up("Space");
+          attacking = false;
+          if (await holdOff(page, minusZ)) {
+            // A step blocked by a tree still counts as steering, and a barrage can come and go over a few of them:
+            // look for a move after each (CodeRabbit on #874).
+            const during = await page.evaluate((names) => names.find((move) => window.bossShows[move]()) ?? null, left);
+            if (during) {
+              seen.add(during);
+              await page.screenshot({ path: `${out}/${name}-${during}.png` });
+            }
+            continue;
+          }
+        } else if (!attacking) {
+          await page.keyboard.down("Space");
+          attacking = true;
+        }
+        const found = await page
+          .waitForFunction((names) => names.find((move) => window.bossShows[move]()) ?? null, left, { timeout: WATCH_SLICE_MS, polling: 50 })
+          .then((handle) => handle.jsonValue(), () => null);
+        if (found) {
+          seen.add(found);
+          await page.screenshot({ path: `${out}/${name}-${found}.png` });
+        } else await clearGate(page, minusZ);
+      }
+      await page.keyboard.up("Space");
+      const ended = await page.evaluate(() => (window.seen.me?.dead === true ? "the Warrior fell" : window.seen.boss === null ? "the boss went" : "watched"));
+      console.log(`round ${round}: ${ended}, ${Math.max(0, Math.round((until - Date.now()) / 1000))} s left, moves seen so far: ${[...seen].join(", ") || "none"}`);
+    }
+    await expect(page, `walked up to the ${name}`, walkedUp);
+    // On a slow runner the Warrior can fall before every move has come round: one move on screen is the floor.
+    await expect(page, `at least one of the ${name}'s moves drew its marks (saw: ${[...seen].join(", ") || "none"})`, seen.size > 0);
+    // A boss whose far moves never come with the Warrior up close: holding off has to bring one.
+    if (farMoves.length > 0) await expect(page, `the ${name} made one of its moves from further off (${farMoves.join(", ")}; saw: ${[...seen].join(", ") || "none"})`, farMoves.some((move) => seen.has(move)));
+    console.log(`moves seen: ${[...seen].join(", ")} of ${moves.join(", ")}`);
+    await toGarden(page);
+  } catch (error) {
+    failures.push(failureLine(error));
+    for (const [i, context] of browser.contexts().entries()) for (const page of context.pages()) await page.screenshot({ path: `${out}/${name}-failed-${i + 1}.png` }).catch(() => {});
+  } finally {
+    await browser.close();
+  }
+  return failures;
+};

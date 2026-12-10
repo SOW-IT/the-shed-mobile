@@ -1,6 +1,7 @@
 import { useCallback, useSyncExternalStore } from "react";
 import { useReducedMotion } from "react-native-reanimated";
 import { readStored, removeStored, storedValue, tryWriteStored } from "../lib/deviceStorage";
+import { reduceMotionNow, subscribeReduceMotion } from "./reduceMotion";
 import { NAME_STYLES, NAMES_SETTING_KEY, styledName, type NameStyle } from "../../shared/names";
 
 const choice = <T extends string>(key: string, values: readonly T[], initial: T, save?: (key: string, value: string) => Promise<unknown>) => {
@@ -66,6 +67,8 @@ export const WORLD_SETTINGS = {
   mahjongLandscape: choice("worldMahjongLandscape", ["off", "on"] as const, "on"),
   // Which way A's and C's discards face: "me" (the default since 3 Dec 2026), upright for you to read, or "owner", turned to their seats.
   mahjongSideTiles: choice("worldMahjongSideTiles", ["me", "owner"] as const, "me"),
+  plainsMinimap: choice("worldPlainsMinimap", ["big", "small"] as const, "big"),
+  plainsAutoLock: choice("worldPlainsAutoLock", ["on", "off"] as const, "on"),
 };
 
 /** Screens shorter than this get the one-row hand unless the player picks two. */
@@ -87,7 +90,9 @@ export const saverOn = (motion: WorldSettingValue<"motion">, systemReduce: boole
 
 export const useBatterySaver = () => {
   const [motion] = useWorldSetting("motion");
-  return saverOn(motion, useReducedMotion());
+  const atStart = useReducedMotion();
+  const live = useSyncExternalStore(subscribeReduceMotion, reduceMotionNow, reduceMotionNow);
+  return saverOn(motion, live ?? atStart);
 };
 
 export const useWorldName = () => {

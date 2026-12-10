@@ -1,4 +1,4 @@
-export type InteractivePropId = "arcade" | "noticeboard" | "notices" | "piano" | "lectern";
+export type InteractivePropId = "arcade" | "noticeboard" | "notices" | "piano" | "lectern" | "signpost";
 export type HighlightTarget = { kind: "prop"; id: InteractivePropId } | { kind: "seat"; id: string } | { kind: "plot"; plot: number } | { kind: "animal"; id: string };
 
 type Trips = {

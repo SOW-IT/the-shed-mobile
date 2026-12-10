@@ -89,6 +89,9 @@ node scripts/verify.mjs --publish
   verified: `node scripts/verify.mjs --only <area> --check <name> --repeat 3`.
   A check that passes some runs and fails others is flaky, and fails the run.
   A rerun that happens to pass proves nothing; don't rerun to get green.
+- A check that fails on your PR may not be yours: run it with its neighbours
+  on `main` as well before blaming your diff (`docs/verification.md`, "Same
+  commit, same verdict").
 - A check that fails for a reason outside your PR goes in
   `scripts/verify/quarantine.json` (check, platform, owner, reason, since)
   in a PR of its own, with the owner told. It still runs and is reported,
@@ -129,7 +132,9 @@ The PR description needs:
   Maestro. `--clean` stops what an earlier run of this script left behind.
 - Ports belong to this repo: Convex 3270/3271, Metro 8092, web 8192, or the
   next free ones when another run has those (the `ports` step says which).
-  Daniel's Metro on 8081 is not ours. The simulator is `iPhone 17 Pro`.
+  Daniel's Metro on 8081 is not ours. The simulator is `iPhone 17 Pro`
+  when it is booted, else an iPhone simulator already booted; `--device <name>`
+  or `VERIFY_DEVICE=<name>` picks one (docs/verification.md, step 5).
 - Only the iOS steps go one at a time on this Mac. When another worktree's run
   has the simulator, verify says whose it is and waits its turn by itself.
   Web steps and `--no-ios` runs don't wait. Just start it. Don't wait with

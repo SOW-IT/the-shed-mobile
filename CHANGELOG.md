@@ -8,6 +8,882 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.71] - 2026-12-11
+
+### Changed
+- Plains weapons hit 5% harder for each level from Lv. 20, on top of the 1 a level they always gained, so a monster of your level dies in about 5 to 10 basic hits at every level instead of up to 30 or more by Lv. 47. At Lv. 50 a basic hit is now about 500 to 850 (was 100 to 200). Nothing changes below Lv. 20.
+- To keep levelling from racing ahead, monsters from Lv. 21 give 2.5% less EXP for each level above 20 (the Lv. 47 scorpion gives 436, was 850), and the bosses after the Giant Monkey give less to match. Lv. 30 to 50 now takes about 11 hours of hunting, was 15. Quest EXP from The Highlands 2 on is a little lower with it.
+
+## [2.17.70] - 2026-12-11
+
+### Changed
+- Eagles and bats no longer fly like hawks. An eagle soars higher, glides between slow wingbeats, hangs still as it winds up, then stoops steeply onto its mark. A bat flits low on a zig-zag, flutters fast, shivers before a short, quick swoop and darts back out straight after.
+
+## [2.17.69] - 2026-12-11
+
+### Changed
+- The Plains: spoils now sell for 1 coin on every map whose level band starts under Lv. 30 (The Plains, The Forest, The Beach, The Highlands, The Ruins 1 and 2) and 2 coins from Lv. 30 (The Ruins 3, The Mountains, The Desert). The Highlands and The Ruins 1 and 2 drop from 2 coins to 1. The mummy's linen wrap stays at 2 wherever it drops, as mummies also live in The Ruins 3.
+- The Plains: every quest pays 30% fewer coins, rounded down, the class quest too (25 to 17). The first quest on each Plains signpost (Snail trouble, Feeling blue, Stumped) now pays EXP only, and its card and claim no longer show a coin.
+
+## [2.17.68] - 2026-12-10
+
+### Changed
+- The Outpost now sits in the middle of The Ruins 2, The Highlands 3 and The Mountains 1, with a gate to each. The Mountains are reached through The Outpost, The Ruins 3 is a dead end, and The Mountains 3 leads on to The Desert 1, which curves round above the Mountains on the World map.
+
+## [2.17.67] - 2026-12-10
+
+### Changed
+- Plains windows and dialogs (Skills, Quests, Settings, the World map, teleport, Bag, fighter and party cards, shop and class confirms, reactions, the defeat card) fade in on the same timing as the Garden's panels, and only fade, faster, with the battery saver or Reduce Motion on.
+- The Edit HUD buttons and the teleport Yes and No buttons dim when pressed, like the rest of the Plains buttons.
+
+### Fixed
+- The World map's "Reach Lv. 9 to go to …" and "You're being attacked" notes float over the top of the map and fade after 4 seconds, instead of pushing the whole map up a line.
+- On the web, the World map no longer slides sideways when you click a place near its edge, which had also pushed the zoom buttons out of their corner.
+- Pressing Learn, Raise or Choose in the Skills window, or tapping an upgrade with a preview, no longer pushes the whole window up: Plains windows keep their top where they opened and grow downward.
+- A problem claiming or taking a quest shows over the Quests list instead of pushing every quest down.
+
+## [2.17.66] - 2026-12-10
+
+### Added
+- **The Great Yeti's avalanche and ice breath.** From further off it rolls boulders down three lanes it marks first, or breathes ice in a cone that slows whoever it catches for 3 s.
+- **Snow in The Mountains.** Patches of deep snow off the road slow you down, and snow falls over each map: light in The Mountains 1, thicker in 3.
+- **The Mountains 1 to 3.** Three new maps for Lv. 35 to 47, through The Ruins 3's far gate: mountain goats that butt, wolves that hunt in packs, eagles that dive from far off and yetis that slam, each with a 2-coin spoil and three quests a signpost.
+- **The Great Yeti.** The Mountains 3's boss (Lv. 48) stomps twice in a row, and drops an Obsidian piece or your Lv. 40 class weapon 1 time in 10.
+
+### Changed
+- The Ruins 3's far gate is open: no gate is shut any more, on the map or the World map.
+
+## [2.17.65] - 2026-12-10
+
+### Changed
+- The Plains: the eagle in flight and the yeti in The Mountains have their own pictures now, in place of stand-ins.
+
+## [2.17.64] - 2026-12-10
+
+### Changed
+- Daniel Kim, the keeper in The Outpost, now looks like Daniel's own avatar.
+
+## [2.17.63] - 2026-12-10
+
+### Added
+- **The Mountains 1 to 3.** Three new maps for Lv. 35 to 47, through The Ruins 3's far gate: mountain goats that butt, wolves that hunt in packs, eagles that dive from far off and yetis that slam, each with a 2-coin spoil and three quests a signpost.
+- **The Great Yeti.** The Mountains 3's boss (Lv. 48) stomps twice in a row, and drops an Obsidian piece or your Lv. 40 class weapon 1 time in 10.
+
+### Changed
+- The Ruins 3's far gate is open: no gate is shut any more, on the map or the World map.
+
+## [2.17.62] - 2026-12-10
+
+### Fixed
+- Shops opened in the Plains (Daniel Kim's in The Outpost) now open at the top of the field and cover the chat log, which hides while the shop is open. Before, they started lower down, under where the World's top bar would be. More of the shop now fits on a phone held either way.
+
+## [2.17.61] - 2026-12-10
+
+### Added
+- **The Outpost.** A traders' camp with no monsters, through The Ruins 2's branch gate. Walk in at any level; teleport there from Lv. 30.
+- **Daniel Kim's shop.** Tap Daniel Kim in The Outpost to buy the gear from Lv. 30 (Runed, Obsidian, Dragonscale and Sunforged armour and every class's weapons) and any potion, and to sell spoils and gear.
+- **Elixirs.** The Elixir heals 250 HP (6 for 5 coins) and the Grand elixir 400 HP (3 for 4 coins). Only Daniel Kim sells them.
+
+### Changed
+- Wilfred Teh now sells only the gear below Lv. 30. The Runed, Obsidian, Dragonscale and Sunforged armour and the Lv. 30, 40 and 50 class weapons are Daniel Kim's. An older app that asks Wilfred for one is told "Daniel Kim sells that in The Outpost."
+
+## [2.17.60] - 2026-12-10
+
+### Added
+- **The Desert 1 to 3.** Three new maps for Lv. 47 to 62, through a new far gate in The Highlands 3: scorpions whose sting poisons, sand worms that burrow and burst up under a red ring, and vultures that circle and dive, each with a 2-coin spoil and three quests a signpost. Cacti instead of trees.
+- **The Sand Wyrm.** The Desert 3's boss (Lv. 63) thrashes round itself, burrows at you and sends sand up all round it, and drops a Sunforged piece or your Lv. 50 class weapon 1 time in 10.
+- **Sunforged armour.** A Lv. 60 helmet and plate above Dragonscale, dropped by the Sand Wyrm and vultures and sold with the other top gear. It can't be worn until the level cap passes 50.
+- **The Desert on the World map**, past The Mountains.
+
+## [2.17.59] - 2026-12-10
+
+### Added
+- The Plains: Obsidian armour at Lv. 40 and Dragonscale armour at Lv. 50, a helmet and a plate each, in colours of their own.
+- The Plains: each class gets a weapon at Lv. 40 (Storm bow, Nightfang dagger, Warlord greatsword, Elder staff, Damage 57-66) and at Lv. 50 (Dragonbone bow, Dragonfang dagger, Dragonslayer greatsword, Dragonheart staff, Damage 72-82).
+
+## [2.17.58] - 2026-12-10
+
+### Added
+- **The Ruins 1 to 3.** Three new maps for Lv. 23 to 35, through The Highlands 2's old shut gate: bats that dart in and out, skeletons, mummies and stone golems that slam, each with a 2-coin spoil and three quests a signpost.
+- **The Golem King.** The Ruins 3's boss (Lv. 36) slams round itself and throws boulders, and drops a Runed piece or your Lv. 30 class weapon 1 time in 10.
+
+### Changed
+- The Ruins 3's far gate is shut for now: "The Mountains / Coming soon", on the World map too.
+
+## [2.17.57] - 2026-12-09
+
+### Changed
+- **The fields use less CPU.** Butterflies out of view are no longer drawn and animated, the way plants already weren't, so a phone standing in a field updates fewer views each frame. Nothing looks or plays any differently.
+
+## [2.17.56] - 2026-12-09
+
+### Added
+- **Stack, a new arcade game.** Tap (or press space on the web) to drop a hay bale onto the stack as it slides back and forth. Whatever hangs over the bale below is cut off and falls, so the bales get narrower, unless you land it square: a perfect drop is worth 2 points instead of 1, and every third perfect drop in a row makes the bale wider again. The bale slides a little faster with every bale you stack, up to a top speed that's meant to be very hard. Miss the stack and the run ends. It has its own leaderboard, and coins for the top 3 once 10 people have a score.
+
+## [2.17.55] - 2026-12-09
+
+### Added
+- **The Plains: upgrades play what they do.** In the Skills window, tapping any upgrade, locked, ready to choose or taken, shows a small looping preview beside its words, the same kind as the Class tab's Moves card: a stand-in hitting practice snails, drawn with the field's own effects. A Fireball flies and bursts on two snails, a Warp's wormhole drags a snail in, a Pinning Shot pins one, a Stunning Charge stuns one, a Smoke Bomb turns one away, and so on for all 24.
+- **The Class tab shows each class's six upgrades.** Under the basic attack and the three skills, the Moves card lists the six upgrades they open at rank 10, each with its preview, tagline and rank-1 numbers, and plays them in turn with the rest.
+
+## [2.17.54] - 2026-12-09
+
+### Added
+- The Plains: two new bosses. The Giant Monkey (Lv. 19) comes to The Forest 3: it throws five coconuts in a row at you, throws 16 at once in a star all round it, and charges. The Giant Bull (Lv. 28) comes to The Highlands 3: it stomps twice in a row and charges three times in a row. No hit stuns or pushes them. Each drops its map's top armour or your class's next weapon 1 time in 10.
+
+### Changed
+- The Plains: the Giant Snail is a bit harder (1,050 HP, was 840; it hits a little harder) and pays 190 EXP (was 150).
+- The Plains: every boss comes 1 to 1.5 minutes after a map opens and again 1 to 1.5 minutes after each kill (was 1 to 2 minutes, then 3 to 5).
+- The Plains: only players still alive when a boss falls get its EXP.
+
+## [2.17.53] - 2026-12-09
+
+### Fixed
+- The Plains: a monster's HP bar now drops in the same frame as its damage number when your own hit lands, not a frame after it, and a monster your hit kills goes in that frame too.
+
+## [2.17.52] - 2026-12-09
+
+### Added
+- **The Plains: the Warrior's upgrades.** Cleave, Charge and Iron Wall at rank 10 each open a pair in the Skills window, chosen the same way as the other classes'.
+- **From Cleave.** **Crushing Blow**: hold and let go to bring one great blow down on the monster in front of you, up to 440% at a 10.4 s cooldown (630% at 9.5 s at rank 10). **Whirlwind**: hold and let go to swing all the way round you, up to 350% on everything within 3 units (480% within 3.6 units at rank 10), at the same cooldown.
+- **From Charge.** **Stunning Charge**: rush into the first monster in your way for 280% and stun it for 1.5 s (400% and 3 s at rank 10): it can't move or hurt you, and stars circle its head. A boss is never stunned. **Trample**: rush 4 units on, right through the pack, hitting every monster on the way for 260% and throwing it aside (360% along 5 units at rank 10). Both at Charge's 8.2 s cooldown.
+- **From Iron Wall.** **Fortress**: take 45% less damage for 9 s, and nothing knocks you back (60% for 14 s at rank 10). **War Cry**: you take 42% less and every player within 3 units 25% less for 9 s, and the monsters there, a boss too, turn on you (55%, 40%, 4 units and 12 s at rank 10). Both at Iron Wall's 20.2 s cooldown.
+
+### Changed
+- A phone on an earlier version sees these six under the name of the skill they come from (a Crushing Blow looks like a Cleave), and pressing Cleave, Charge or Iron Wall there casts the upgrade you took.
+
+## [2.17.51] - 2026-12-09
+
+### Added
+- **On the web, the movement keys aim Arrow Rain, Arrow Storm, Falling Star and Sanctuary.** While one of them is held and its aim isn't taken by a locked monster, WASD or the arrows walk its ring at a steady speed instead of moving you, up to the skill's reach, and letting go casts there as before. Once the charge ends, the keys move you again.
+
+### Changed
+- **Aiming those skills with the stick is less touchy.** The ring now glides after the stick instead of jumping with it, so a wobble of the thumb barely moves it and it never moves faster than before; held still, it settles exactly where the stick points, full reach included.
+
+## [2.17.50] - 2026-12-09
+
+### Changed
+- The Plains: the Bag button now sits under the HP and EXP bars, at their right end, so the joystick's corner is clear. The bars move up a little to make room.
+
+## [2.17.49] - 2026-12-09
+
+### Changed
+- The Plains: the Rogue's Dodge starts with a longer cooldown, 3 s at rank 1 (was 2.6 s), falling evenly to 2 s at rank 10 as before. Shadow Step now starts at Dodge's rank-5 cooldown (2.6 s) and falls to Dodge's rank 10 (2 s), so its numbers stay the same.
+
+## [2.17.48] - 2026-12-09
+
+### Added
+- On the web, keyboard shortcuts in the World and the Plains: Enter opens the chat (Enter again sends, Esc closes it), M the world map, B the bag, K Skills, J Quests, C (in the Plains) your fighter card, T your Ultimate, 1 drinks the potion in the potion slot, and Esc closes what's open or opens Settings. Press ? or H for a card listing every key.
+- Every key on that card except Esc and ? can be changed: click it and press the new key. A key another action already uses swaps the two, and Reset to defaults puts them all back. The keys are kept in this browser.
+
+## [2.17.47] - 2026-12-09
+
+### Changed
+- Plains: the Rogue's Shadow Step starts weaker. At rank 1 the next stab is a sure critical hit only within 1.2 seconds (up to 2 seconds at rank 10), and its cooldown starts at 2.6 seconds, longer than a maxed Dodge, falling to 2 seconds at rank 10.
+
+## [2.17.46] - 2026-12-09
+
+### Added
+- **The Plains: the Rogue's upgrades.** Twin Stab, Dodge and Fan of Knives at rank 10 each open a pair in the Skills window, chosen the same way as the Mage's and the Archer's.
+- **From Twin Stab.** **Triple Stab**: hold and let go to lunge and stab three times, 110% each at a 7.4 s cooldown (168% at 6.5 s at rank 10). **Backstab**: vanish and appear behind your locked monster, or the closest one, within 4 units for one stab of 280% with a 40% critical chance (315% and 70% at rank 10), at a 6.9 s cooldown.
+- **From Dodge.** **Shadow Step**: sidestep, and your next stab within 2 s is a sure critical hit with 50% extra (120% at rank 10); your dagger glows until then. **Smoke Bomb**: sidestep out of a cloud of smoke, and monsters chasing you lose you for 1.5 s (3 s at rank 10) or until you hit them. A boss is never fooled. Both make you untouchable a little longer than Dodge, 0.55 s (0.7 s at rank 10), at Dodge's 2 s cooldown.
+- **From Fan of Knives.** **Blade Storm**: a spin of three hits on everything within 3.1 units, 60% each (95% in 3.6 units at rank 10). **Dagger Volley**: stand and throw a fan of daggers 4.5 units long ahead of you, 140% on each monster in it (220% and 5.5 units at rank 10). Both at Fan of Knives' 8.2 s cooldown.
+
+### Changed
+- A phone on an earlier version sees these six under the name of the skill they come from (a Backstab looks like a Twin Stab), and pressing Twin Stab, Dodge or Fan of Knives there casts the upgrade you took.
+
+## [2.17.45] - 2026-12-09
+
+### Added
+- **The Plains: the Archer's upgrades.** Double Shot, Roll Shot and Arrow Rain at rank 10 each open a pair in the Skills window, chosen the same way as the Mage's.
+- **From Double Shot.** **Triple Shot**: three arrows at your target, 110% each at a 6 s cooldown (148% at 5.1 s at rank 10). **Piercing Arrow**: one heavy arrow that flies through every monster in its line, 280% to the first and 110% to each behind it (380% and 250% at rank 10), at Double Shot's 5.5 s cooldown.
+- **From Roll Shot.** **Pinning Shot**: roll back and pin your target to the spot for 1.5 s with a 140% arrow (3 s and 210% at rank 10); a pinned monster can't move or be knocked back, but still hurts whoever stands beside it. **Scatter Shot**: roll back and loose a fan of three arrows, one each at up to three monsters in front, 130% each (190% at rank 10). Both keep Roll Shot's 6.9 s cooldown. A boss takes the hit but is never pinned.
+- **From Arrow Rain.** **Arrow Storm**: a wider, longer rain, up to eight volleys of 45% in 2.4 units (65% in 3 units at rank 10). **Falling Star**: hold and aim, and one great arrow lands 0.8 s after you let go on a mark everyone can see, 400% within 1.6 units (600% within 2 units at rank 10). Both are aimed with the joystick like Arrow Rain, at its 12.4 s cooldown.
+
+### Changed
+- A phone on an earlier version sees these six under the name of the skill they come from (a Triple Shot looks like a Double Shot), and pressing Double Shot, Roll Shot or Arrow Rain there casts the upgrade you took.
+
+## [2.17.44] - 2026-12-09
+
+### Added
+- **The Plains: the rest of the Mage's upgrades.** Blink and Group Heal at rank 10 each open a pair in the Skills window, chosen the same way as Twin Claw's.
+- **From Blink.** **Warp**: blink 5 units and leave a wormhole where you left, which drags monsters on it toward its middle and hits them six times for 10% (5.5 units and 20% in a wider wormhole at rank 10). **Nova Step**: blink 5 units and burst where you land for 150% within 1.5 units, and nothing can touch you for 0.4 s (5.5 units, 240% within 2 units and 0.7 s at rank 10). Both keep Blink's 6.9 s cooldown. A boss takes the damage but is never dragged.
+- **From Group Heal.** **Sanctuary**: hold and aim with the joystick, and let go to lay a circle that stays 6 s and heals you 12 HP and others 24 each second (24 and 48 in a wider circle at rank 10); with the stick at rest it lands on you. **Guardian Light**: one press heals you 56 HP and others 112, and gives everyone it reaches a shield that takes the next 20 HP of damage within 5 s (92, 184 and a 50 HP shield at rank 10). Both keep Group Heal's 13.7 s cooldown, with no 1.5 s hold.
+- A hit a shield takes whole shows "Blocked" instead of a number.
+
+### Changed
+- A phone on an earlier version sees these four under the name of the skill they come from: a Warp looks like a Blink and a Guardian Light like a Group Heal, and pressing Blink or Group Heal there casts the upgrade you took.
+
+## [2.17.43] - 2026-12-09
+
+### Changed
+- **Levelling in The Plains is faster.** EXP bars up to Lv. 30 are 20% smaller (74 EXP from Lv. 1 to 2, was 92; 1,704 from Lv. 10 to 11, was 2,130), and from Lv. 30 they grow 9% a level instead of 12% (84,515 from Lv. 49 to 50, was 176,963). Each level still takes a little longer than the one before. Hunting from Lv. 1 to 30 takes about 7 hours (was about 9), and Lv. 30 to 50 is planned at about 15 hours (was 25). Quests and the class quest pay the same EXP as before, so each is now a bigger share of a level. Anyone whose saved EXP is now past their bar goes up a level and keeps the rest.
+
+## [2.17.42] - 2026-12-09
+
+### Changed
+- **The Plains level cap is 50.** The EXP bar keeps growing as it did up to Lv. 30 (20,547 EXP from Lv. 30 to 31, 176,963 from 49 to 50), ready for The Ruins and The Mountains.
+- **Monsters above your level are less punishing.** Each level a monster is above you now takes 5% off your damage (never below 40%) and adds 8% to its hits, instead of 10% (never below 20%) and 15%. To keep every level a little slower than the last, the mushroom has 180 HP (was 160), the slime 220 (was 230), the monkey 370 (was 350) and the bull 970 (was 880).
+
+### Fixed
+- **The skills badge no longer sticks on for a class with every skill maxed.** Past Lv. 38 a class has more points than its skills can take; the badge now counts them only while a class skill or upgrade can still be raised.
+
+## [2.17.41] - 2026-12-08
+
+### Added
+- Every class has an Ultimate, ready as soon as you have a class: Arcane Beam (Mage), Gale Arrow (Archer), Rage (Warrior) and Shadow Veil (Rogue). A round button above the attack button (T on the web) fills its ring as you deal damage, about a minute and a half of steady fighting, and glows when it's ready. The meter is kept between maps, and empties when you die or reset your class. Move the button in Edit HUD; the default R and F rings moved out a little to make room.
+
+## [2.17.40] - 2026-12-08
+
+### Changed
+- **Quests pay fewer coins and a little more EXP.** Every Plains quest now pays about 30% fewer SOW coins than before the last quest change, and about 20% more EXP than before it (instead of 30%). Follow-ups still pay more than the quest before them.
+- **Spoils sell by region.** Wilfred pays 1 coin for a spoil from The Plains, The Forest or The Beach, and 2 for one from The Highlands.
+
+### Fixed
+- **"1 coin", not "1 coins".** Wilfred's sale messages and the quest reward pop-up say "1 coin" for a single coin.
+
+## [2.17.39] - 2026-12-08
+
+### Changed
+- **Quests pay about 30% more.** Every Plains quest gives more SOW coins and more EXP than before, and follow-ups still pay more than the quest before them. The Forest 1, The Forest 2, The Highlands 2 and The Highlands 3 get a little less extra EXP, so a first quest stays under 40 kills' worth.
+
+## [2.17.38] - 2026-12-08
+
+### Added
+- **The Plains: upgrades, a second row in the skill tree.** A class skill at rank 10 opens two stronger skills, and you choose one for good; the other stays locked. The Skills window shows both under the skill from the day you get your class, locked, and tapping one shows what it does and its numbers beside the skill it comes from. Choosing costs 1 class point and warns you first; each rank after is 1 point, up to rank 10. The upgrade takes its skill's place on your ring. Wilfred's class reset (200 coins) is the one way back.
+- **The Mage's first pair, from Twin Claw.** **Triple Claw**: three claws of 110% at one monster every 6 s, up to 155% every 5.1 s at rank 10. **Fireball**: 310% on its target and 120% to monsters within 1.5 units every 5.5 s, up to 410% and 260% within 2 units. A maxed Triple Claw lifts a Mage's damage a second on one monster by about 24%. The other classes' upgrades, and the Mage's other two pairs, follow.
+
+### Changed
+- The Skills window says "Rank 3 → 4" for a class skill, where it said "Lv. 3 → 4".
+
+## [2.17.37] - 2026-12-08
+
+### Added
+- The Plains: see your own fighter card, the same one other players' show, by tapping the level chip on your HP bar, tapping your own fighter, or pressing C on the web. Your own card also shows your EXP to the next level, and has no Profile button. A tap on yourself leaves your monster lock alone.
+
+## [2.17.36] - 2026-12-08
+
+### Changed
+- **Higher class weapons hit harder.** In The Plains, the Lv. 20 Hunter bow, Shadow dagger, Knight greatsword and Sage staff now deal 33-40 (was 30-37), and the Lv. 30 Ranger bow, Phantom dagger, Champion greatsword and Archmage staff 44-52 (was 38-46), so each new class weapon is a clearer step up. The bull in The Highlands 3 has 880 HP (was 820) so the stronger weapon doesn't rush the last map.
+- Arrow Rain is aimed with the joystick while you hold it: the stick's direction sets where the rain falls and how far you tilt it sets the distance, from just in front of you to full reach. A locked monster still takes the rain, and the ring follows it.
+
+## [2.17.35] - 2026-12-08
+
+### Fixed
+- The Plains: the Bag button's count goes up the moment a spoil or a piece of gear drops to you, instead of after the next save or a trip out and back. It now counts the gear you own as well as your spoils.
+
+## [2.17.34] - 2026-12-08
+
+### Changed
+- **The Plains: armour keeps up with monster damage.** Armour Defence now grows with the monsters, so a full set takes about 40% off an on-level monster's touch at every level: helmets 1, 2, 3, 5, 7, 9, 11 and body armour 2, 3, 5, 6, 9, 11, 13 (Lv. 1 to 30). A full Runed set takes 24 off each hit, up from 19. Prices stay the same.
+
+## [2.17.33] - 2026-12-08
+
+### Changed
+- The Plains: the Rogue's stab is a little slower, every 0.6 s (was 0.55 s), so its damage a second comes down about 7% (1.86 at rank 1, was 2.01). It still does the most damage of any class.
+
+## [2.17.32] - 2026-12-08
+
+### Added
+- **Monsters drop gear.** Any monster in the fields now drops a piece of gear 1 kill in 200, picked from Wilfred's gear within 3 levels of the monster's level. Weapons are only for your class (a beginner gets the Bronze, Iron or Steel sword). It goes to whoever landed the killing hit and to each party member on the map, each a piece for their own class, flies into the Bag, and "Dropped: Steel helmet" shows across the top. The Giant Snail now drops a Steel helmet or Steel plate 1 kill in 10 (was 1 in 50).
+
+### Removed
+- The Plains 1 to 3 no longer drop their own sword 1 kill in 3,000; those swords are part of the new drops.
+
+## [2.17.31] - 2026-12-08
+
+### Fixed
+- **verify's iOS half runs again on this Mac.** It finds Java itself (JAVA_HOME, then `/usr/libexec/java_home`, sdkman, Homebrew) instead of a fixed Homebrew path that wasn't installed; its screenshots use relative paths, which Maestro 2.12 requires and 2.6.1 accepts; and it uses an iPhone simulator that is already booted when "iPhone 17 Pro" isn't, with `--device` or `VERIFY_DEVICE` to pick one.
+
+## [2.17.30] - 2026-12-08
+
+### Fixed
+- **Trips cut short by a reconnect.** If the World reconnects while a trip is on its way, the trip is now dropped quietly. Before, it could count as an arrival, and the next trip was refused with "You're already on your way."
+- **Back to the Garden button is easier to tap on the web.** It's now at least 44 points tall.
+
+## [2.17.29] - 2026-12-08
+
+### Changed
+- **Monster special moves come more often, on an uneven beat.** The snake's lunge, the monkey's coconut, the hawk's dive, the bull's charge and the Giant Snail's stomp each wait a random time before the next one, from about half to one and a third of a shorter base wait, so they come roughly 13 to 47% more often and you can't count the rhythm. The 0.6 s wind-up and the red mark are unchanged, so every move can still be dodged. The hawk stays low for 2.5 s after a dive (was 3 s).
+- **Monkeys keep coming.** A monkey no longer stops a few steps away to throw: it keeps walking at you and throws its coconut on the move, and it leans back, swings and follows through as it throws.
+- **Every special move has its own animation.** The snake coils and strikes, the bull lowers its horns and paws the ground before it charges, the hawk pulls up and tucks into its dive, and the Giant Snail crouches, heaves up and slams down.
+- **Trees stand in the middle of each map.** Every map's trees moved off the side edges into the middle, with at least 3 units of open ground between any trunk and the edge, so monsters no longer get stuck against trees by the right-hand edge.
+
+### Fixed
+- **Monsters walk round trees.** A monster chasing you round a tree steps round its trunk instead of pressing into it and stalling.
+
+## [2.17.28] - 2026-12-08
+
+### Fixed
+- The Plains: with auto-lock on, the lock moves to the monster your swing or skill hits. A hit that takes in your locked monster keeps the lock, and one that hits several others locks the nearest one still standing. A hit that kills everything it touched leaves the lock where it was. Arrow Rain landing on another monster leaves the lock where it is.
+
+## [2.17.27] - 2026-12-08
+
+### Changed
+- The Plains: on a phone, letting go of a skill slot off it cancels the skill, with no cooldown spent, and tap skills now cast when you lift your finger on the slot. Sliding off the attack button stops further swings, though a swing already started still lands. A slot or the attack button turns red while your finger is off it.
+- The Plains: skill cooldowns carry over into the next map, the Garden and an app restart.
+- The Plains: every class can land critical hits for 1.5x damage, on basic attacks and damaging skills alike: Mage and Warrior 5%, Archer 7%, Rogue 15% as before.
+
+## [2.17.26] - 2026-12-08
+
+### Fixed
+- **Trips between areas fade.** Going through a portal, leaving The Plains or teleporting from the World map now fades the area you're in out and the next one in once it has drawn, or after six seconds if it's slow to draw. The Garden no longer shows for a moment on the way, and the Garden's portal no longer flashes The Plains 2 before The Plains 1.
+- **Leave and teleport try again.** A trip turned away because you'd made a few in a row now waits and tries again for up to nine seconds, instead of looking like the button did nothing. If it still can't go, you're told why. If The Plains is slow to open after a trip, a Back to the Garden button shows.
+- **No pull back after a trip.** A walk sent from where you were before a trip can no longer move you back there afterwards, and a teleport into The Plains starts you at the map's start, not beside the portal to where you came from.
+
+## [2.17.25] - 2026-12-08
+
+### Changed
+- **The Plains menu is one panel.** The Settings button opens Skills, Quests and Settings in one card that keeps its size and place on every tab, with icon tabs on a dark bar and badges for skill points to spend and quests ready to claim.
+- **Quests are grouped by map.** The Quests tab lists each map from The Highlands 3 down to The Plains 1. The map you're on starts open and in view, marked Here; the rest stay closed, each showing how many of its quests you've done and how many are ready to claim. Quests you haven't taken show their monsters as chips beside Accept.
+- **Settings are icon rows.** Small minimap and Auto-lock on hit are switches that read on the cream card, and Edit HUD is a row of its own.
+
+## [2.17.24] - 2026-12-08
+
+### Changed
+- **The Plains HUD.** The HP and EXP bars are longer (up to 360 wide where the screen has room), the class letter beside the level is gone, and the level is a small chip on the bars' top-left corner instead of its own box. The Bag moves to the left end of the bars to make room.
+- Edit HUD moves the attack button too, saved with the other rings. By default it sits 12 pt further in from the right edge, and the Q ring moves up a little to stay clear of it.
+- The chat log in The Plains shows 3 lines instead of 5.
+- The minimap and the chat log still fade strongly when your own fighter walks behind them, but only slightly for monsters, so they stay readable.
+
+### Fixed
+- Tapping a monster behind the chat log locks onto it instead of being caught by the chat.
+- Tapping empty ground on the left half of the screen (where the joystick is) no longer drops your lock.
+
+## [2.17.23] - 2026-12-08
+
+### Changed
+- **A hawk in the air can be hit.** Any attack or skill that reaches it hits it for the usual damage and stuns it, and a stunned hawk hovers until the stun ends; it isn't knocked down and still doesn't hurt by touch. Locking onto a hawk in the air now turns you toward it, on the phone and in the room alike.
+
+### Fixed
+- **Twin Claw, Double Shot and Twin Stab no longer waste their second hit.** If the first hit kills its target, the second claw, arrow or stab goes to another monster in the skill's reach (for Twin Stab, on the blade's side of where the lunge ends). With none nearby it lands nothing, as before.
+
+## [2.17.22] - 2026-12-08
+
+### Fixed
+- **Verify: five checks that failed for reasons outside the app.** The Plains portal check walks back onto the portal when a monster's hit knocks the fighter off; the iOS Arcade and sideways-game checks tap once more when a tap mid-turn opened nothing; the Chapel check goes back to the Garden when an earlier check left the admin in the backyard; and the person card check brings someone into the app itself rather than relying on the seed's two-and-a-half-minute window.
+
+## [2.17.21] - 2026-12-08
+
+### Fixed
+- People: on a wide screen, "No Director assigned" and "No departments" sit centred with the chart instead of at the page's left edge.
+- Praise List: on a wide screen the Approved tab's search and songs line up with the title in the same column, and an empty playlist shows a proper empty state instead of a bare line of text.
+- Signed out, Possible duplicates, a member's attendance, Calendar history, Edit Home and Finance settings show the sign-in button instead of a lock with no way in.
+
+## [2.17.20] - 2026-12-08
+
+### Changed
+- A PR that changes a number the Archer's Moves card shows now fails `ci` until it updates the Moves card check too. Before, only Verify web noticed, a PR could merge with it red, and the check then failed on every later PR.
+- `node scripts/review-retro.mjs` lists the PRs that merged with a check failed or still running, and tries a GitHub call again when GitHub answers with a passing error instead of losing the run.
+
+## [2.17.19] - 2026-12-08
+
+### Changed
+- Verify web: a Plains change runs the Plains checks (and the World checks that go through the Plains) instead of all of the World's, and Plains art no longer counts as a change to the whole app. Plains PRs take 3 or 4 check jobs a push instead of 8 or 9 (16 to 18 with new art).
+
+### Fixed
+- A change to the Archer's numbers that leaves the Moves card check behind now fails `ci` on that PR, instead of turning Verify web red on every PR after it.
+- The verify plan's check that every file is mapped no longer times out in `ci`: each glob in the feature map is expanded once instead of on every file (14.8 s to 2.5 s).
+
+## [2.17.18] - 2026-12-08
+
+### Changed
+- **Wilfred's shop is a grid of item tiles.** Each tile shows the item's art, its level, its damage or defence with an arrow against what you wear, and one clear action: the price to buy, Equip, Equipped, or a lock with the reason ("Archers only", "Lv. 20"). Potions show what they heal and how many you carry, and the Sell tab splits spoils from spare gear.
+- **The Bag, quests and HUD match.** The Bag shows spoils, potions and gear as tiles, quests show each monster with its own bar and the rewards as coin and EXP chips, the level, HP and EXP sit on one plate, and the map name under the minimap carries its level range.
+
+## [2.17.17] - 2026-12-08
+
+### Fixed
+- **A kill in the Plains shows progress only for the quest it counts toward.** The quest tracker that pops up after a kill used to list every quest you had taken, on any map and for any monster, and quests already claimed. It now lists only the quests on this map that the kill moved on.
+
+## [2.17.16] - 2026-12-08
+
+### Changed
+- **The Plains: the Skills window is a skill tree.** Each skill is an icon tile with its rank at the top right (2/3, 4/10), its key or slot, and a rank bar; a class's basic attack sits at the top of its tree. Tap a tile for its numbers as chips (damage, range, cooldown, now and at the next rank), and tap "+" to spend a point: the spend asks once more in the panel, then the tile pops with a +1. Points to spend show as a gold counter, maxed skills read MAX, and the long explanations are gone.
+- **The Plains: the Class tab says less.** The class card shows Ranged or Melee with its HP, and each move on the Moves card has a one-line summary and stat chips instead of a paragraph.
+
+### Fixed
+- **The Plains: Dash's distance reads 2.5.** The Skills window gave it as 3 units after the skill-feel changes shortened it.
+
+## [2.17.15] - 2026-12-08
+
+### Fixed
+- The Plains: each map keeps every one of its monster kinds at its own share, and a kill brings back the same kind, so a map no longer drifts to only one kind of monster.
+
+## [2.17.14] - 2026-12-08
+
+### Changed
+- The Plains: the Mage's Twin Claw hits harder. Each claw now does 100% damage at rank 1 (was 75%), rising to 145% at rank 10 (was 102%). The Archer's Double Shot rises to match: 130% an arrow at rank 1 (was 70%), up to 134.5% at rank 10, so a Mage and an Archer do about the same damage over a fight at every rank, still less than a Warrior or a Rogue.
+
+## [2.17.13] - 2026-12-08
+
+### Changed
+- feat(plains): quest coins cut to a third, quest EXP tapers from 60% of a bar at Lv. 1 toward 20% (#831)
+
+## [2.17.12] - 2026-12-08
+
+### Added
+- The Plains: The Highlands 1 (Lv. 18-21), 2 (Lv. 21-24) and 3 (Lv. 24-27), on from The Forest 3's far gate. Deer bound and boars trot; hawks perch until hit, then circle out of reach and dive at you, open to hits for 3 s after each dive; bulls paw the ground and charge, running over anyone in their lane.
+- The Plains: three quests on each Highlands signpost (Oh deer, Tusks and antlers, The hills are alive; Boar hunt, Hawkeye, Eyes on the skies; Seeing red, By the horns, Top of the world) and four new spoils for Wilfred: Antler, Boar tusk, Hawk feather and Bull horn.
+- The Plains: The Ruins, coming soon: a locked gate in The Highlands 2 and a locked spot on the World map.
+
+## [2.17.11] - 2026-12-08
+
+### Changed
+- fix(verify): plains-beach goes back to the Garden before it ends (#829)
+
+## [2.17.10] - 2026-12-08
+
+### Changed
+- The Plains: the Mage's Group Heal heals more. It now heals you 25 HP at rank 1 (was 20), and everyone else in the circle twice that: 50 HP at rank 1, up to 104 at rank 10.
+
+## [2.17.9] - 2026-12-07
+
+### Fixed
+- **In Doubles, two blocks that combine no longer vanish before the new number shows.** The moving block slides all the way onto the block it meets, and that block turns straight into the new number and pops. Before, the moving block disappeared as soon as you swiped, the cell went empty for a moment, and the new number grew out of nothing. With Reduce Motion on, the block still changes to the new number in one step.
+
+## [2.17.8] - 2026-12-07
+
+### Added
+- Zoom the World map out to see all of it and back in, by pinching or with the zoom buttons, and drag to move round it.
+
+### Changed
+- The World map looks like a world: an island with a coast and sea, wavy borders between the areas, and trees, palms, rocks, roads, a compass and clouds drawn in.
+
+## [2.17.7] - 2026-12-07
+
+### Changed
+- feat(plains): Mage and Archer basic attacks a little faster (#824)
+
+## [2.17.6] - 2026-12-07
+
+### Fixed
+- **The iPhone app no longer closes when you attach a receipt.** Since the 2 December app release, picking a receipt photo or file to attach to a reimbursement closed the app on iPhone, so no receipt could be sent. Changing your profile photo did the same. Both upload again.
+
+## [2.17.5] - 2026-12-07
+
+### Added
+- **Doubles, a new arcade game.** Swipe (or press the arrow keys or WASD on the web) to slide every tile on a 4 by 4 board one way; two tiles the same that meet become one worth double. A new 2, or now and then a 4, comes after every move that changes the board. Make 2048, then keep going for more; the game ends when nothing can move, or when you end it with the flag by the title. Your board is kept on your phone after every move, so leaving and coming back carries on where you were. It has its own leaderboard, and coins for the top 3 once 10 people have a score.
+
+## [2.17.4] - 2026-12-07
+
+### Added
+- **The class advancement notice.** From Lv. 10, until you accept a class quest, a card over the HP bar in the fields says to go back to the Garden for class advancement, and one in the Garden and the Café names who to talk to for each class: Josh Kim (Archer) and Wilfred Teh (Rogue) in the Garden, Josh Quek (Warrior) and Sijin Yang (Mage) in the Café.
+
+### Changed
+- **Class weapons are for their own class.** Wilfred sells a class weapon only to that class, and a beginner can buy none; its row says "Archers only" (or Mages, Rogues, Warriors) instead of Buy. A class weapon you already own stays in your Bag and can still be sold.
+
+## [2.17.3] - 2026-12-07
+
+### Changed
+- **The Plains: a fence along the top of every map, and no more walking in the sky.** Every map's top row of trees is now a wooden fence, and nobody, player or monster, can walk, be knocked, dash or charge past it into the sky or the sea. The far portal sits a little lower to stay in front of it. The trees along the sides stay.
+
+## [2.17.2] - 2026-12-07
+
+### Added
+- The World map shows how many people are on each map, and in the Garden, with a small badge on its spot. An empty map shows none.
+- A check that other players' level ups show their burst and "Level up!" over them in the Plains, including party mates, and that nobody bursts for joining a map.
+
+## [2.17.1] - 2026-12-07
+
+### Added
+- The Plains: what someone says in chat shows in a speech bubble over their fighter for a few seconds, as it does over people in the World.
+- The Plains: a Reactions button at the top opens a grid of reactions. Pick one and it shows over your fighter for everyone in the map.
+
+### Changed
+- The Plains: Skills, Quests and Settings are now tabs of one card under the Settings button, which replaces the separate Skills and Quests buttons. The Settings button shows your unspent skill points.
+
+## [2.17.0] - 2026-12-07
+
+### Added
+- **Parties in The Plains.** Tap a player's character or name tag to invite them to your party, or to ask to join theirs; they get an Accept or Decline prompt that closes after 30 s. A party holds up to 4 and lasts across maps. Someone who leaves the World keeps their place for 5 minutes.
+- **Shared EXP, drops and quests.** When a party member on the same map kills a monster, whoever dealt damage splits 85% of its EXP by damage, and every other member on that map gets 35%. Every member on the map gets a copy of each spoil or gear drop, and the kill counts toward their quest for that monster.
+- **Party panel.** Under the HP bar: each member's name, level and HP, with a star on the leader. Tap it to see where everyone is, kick (leader only) or leave. Teammates' name tags show in blue.
+- If the leader leaves, the longest-standing member leads. A party of one disbands.
+
+### Changed
+- Tapping a player's name tag opens their card even when a monster stands behind it.
+- Travelling to a map puts you in the same copy of it as a party member already there, when it has room.
+- Apps on 2.16 can't be invited and play solo; they see no party controls.
+
+## [2.16.24] - 2026-12-07
+
+### Changed
+- The Plains: The Beach 1 and 2 now branch off The Forest 1 instead of The Plains 3. The gate sits in the middle of The Forest 1's bottom edge and The Beach 1's near gate leads back there; The Plains 3 has its two gates again. On the World map The Beach sits under The Forest 1.
+
+## [2.16.23] - 2026-12-07
+
+### Changed
+- The Plains: Mages and Archers attack slower (a Mage every 1.4 s, was 1.05; an Archer every 1.7 s, was 1.3) and hit harder per swing, so a monster still closes in while you hold attack, only slower than usual. Damage a second is 2% to 10% lower than before.
+- The Plains: how far a hit knocks a monster back now grows with how much of its health the hit takes and with how far your level is above it, and shrinks against monsters above your level.
+- The Plains: every skill's cooldown is 30% longer, beginner and class skills alike (Heavy attack 10.4 s at Lv. 1, was 8; Twin Claw and Double Shot 7.8 s at rank 1, was 6).
+
+## [2.16.22] - 2026-12-07
+
+### Changed
+- The Review gate asks for a review of the PR's own head, whatever its size, when the PR is a revert or touches the Plains netcode (`usePlainsRoom.ts`, `shared/plains*.ts`, `plains-server/`). A review of an earlier commit no longer covers it. No app or Convex code changed.
+- Agent docs carry the retro on the Plains PRs #796 to #805 (`docs/retros/2026-12-07-plains-prs-796-805.md`), and `scripts/plains-perf.mjs` measures the Plains room, hit timing, web and simulator CPU.
+
+## [2.16.21] - 2026-12-07
+
+### Changed
+- The Plains draws a moving field without React: walking, monsters wandering and the camera following you slide the field on the UI thread, so standing still the field no longer redraws 60 times a second and walking or fighting redraws only your own fighter. Grass, clouds, butterflies, birds, the quest mark, the minimap and the skill cooldown sweeps animate the same way. While the world map, the bag, skills, quests or settings cover the field, the field behind them moves 30 times a second instead of every frame, as with Reduce Motion. Your own fighter's prediction and the network smoothing do less work each frame. Nothing plays differently; it should use less battery.
+
+## [2.16.20] - 2026-12-07
+
+### Removed
+- The Walk over button on a player's profile. Tap High five or Scissors paper rock and you still walk over to them first.
+
+### Changed
+- The Plains: the class letter (M, W, R or A) no longer shows over a player's character, yours or anyone else's. Their class is on their profile card instead, next to The Plains and their level.
+
+## [2.16.19] - 2026-12-07
+
+### Changed
+- The Plains: on a link of 50 to 100 ms each way, more of your hits now land on screen on the frame the swing connects: the phone asks the room to land a swing early by a slow recent round trip plus two room steps, rather than a typical round trip plus 60 ms, and never by more than how far behind it draws the monsters.
+
+- The Plains: the map room sends your phone about 80% less data while you play (about 2.7 KB a second alone in The Plains 1, down from 13.4, and 4.9 with four players, down from 28): after the first state it sends only what changed. Older apps keep getting the full states.
+
+- The Plains: with the World's battery saver on (or Reduce Motion on the phone), the clouds, swaying plants, butterflies and the signpost's mark hold still, the birds stay away, and the field is drawn at most 30 times a second, for about half the script time on web. Monsters, players and every hit still animate.
+
+- The Plains: fighters swinging or blinking after a hit cost less to draw.
+
+### Fixed
+- The Plains: your own Fan of Knives and Cleave damage shows on the frame the blow lands, like the Heavy attack's, rather than before it on a good connection.
+
+## [2.16.18] - 2026-12-07
+
+### Changed
+- **Partly charged skills fire, smaller.** Letting go of Pierce, Cleave, Group Heal or Arrow Rain after its minimum hold (0.3 s) now uses the skill, scaled from its floor at the minimum to full at the full charge. Pierce lunges 1.6 to 4 units for 40% to 100% of its damage. Letting go before the minimum still does nothing and spends no cooldown. Older apps keep today's behaviour.
+
+### Fixed
+- **Pierce no longer hurts you at its far edge.** Nothing can hurt you from the start of a Pierce until 250 ms after its lunge ends, enforced by the room: touch, coconuts, snake lunges and stomps.
+
+## [2.16.17] - 2026-12-07
+
+### Changed
+- **The Plains: mushrooms are slower, and slimes hop like them.** Mushrooms wander and chase about a quarter slower. Slimes in The Forest 1 now move at the same speed as mushrooms and hop the same way, instead of bouncing.
+
+## [2.16.16] - 2026-12-07
+
+### Changed
+- **The Plains: monsters give 25% more EXP, and quests follow the same rule on every map.** A green snail gives 4 EXP and a slime 28; the Giant Snail still gives 150. A map's first quest pays 30% of a level's EXP bar (easing to 20% at higher levels) and each follow-up 20% more, so hunting is worth it and a quest is a bump on top. Most quests pay less (The Forest 1's first pays 639 EXP, was 1,065); The Plains 3's go up a little, to 225 / 270 / 324 (were 200 / 240 / 288).
+
+### Fixed
+- **The Plains: a Mage's or Archer's hit knocks a monster back as far as the server does again.** Since 2.16.15 the phone pushed it more than three times too far, then snapped it back. A skill pressed during a swing no longer skips that swing's hit, a Warrior's sweep that hits several monsters no longer rushes the next swing's hit, and a stomping Giant Snail no longer looks knocked back.
+
+## [2.16.15] - 2026-12-07
+
+### Changed
+- **The Plains: your hits' knockback waits for the game server again.** A monster is pushed back only when the server says your swing, Heavy attack, arrow or Pierce hit it, so a hit that didn't land never pushes a monster that then slides back. This undoes 2.16.5.
+
+## [2.16.14] - 2026-12-07
+
+### Added
+- The Plains: The Beach 1 (Lv. 13-14) and The Beach 2 (Lv. 15-16), a side road through a new gate in the middle of The Plains 3's bottom edge. Crabs scuttle sideways in bursts and pigs trot in The Beach 1; pigs with pink ribbons wiggle and lobsters glide in The Beach 2.
+- The Plains: three quests on each Beach signpost (Pinch and oink, Snip snap, Hog wash; Pretty in pink, Lobster pot, Shore thing) and four new spoils for Wilfred: Crab claw, Truffle, Pink ribbon and Lobster tail.
+
+### Changed
+- The Plains: the World map has a row for side roads under the main road, with The Beach in its own sandy box, and scrolls up and down as well when the screen is too short for it.
+
+## [2.16.13] - 2026-12-07
+
+### Added
+- The Plains: the World map teleports you to any field map at or under your level, neighbour or not, from the fields, the Garden or anywhere else in the World.
+- The Plains: each map has its own row of trees along its top and side edges (round, autumn, pine or palm, to match the map), with trunks you walk round.
+
+### Changed
+- The Plains: a portal takes you at any level. Below the map's level it warns "Your level is too low for this area" and still takes you; only the World map's teleport is locked.
+- The Plains: all six fields are repainted without fences, trees, logs, hay bales, big rocks or ponds that look solid but aren't.
+- The Plains: quests pay much more EXP: a half of the EXP bar at the map's middle level up to Lv. 10, easing to a quarter by Lv. 25, and each follow-up 20% more than the quest before. The Plains 3's three quests pay 200, 240 and 288 EXP.
+- The Plains: the Giant Snail gives 150 EXP (was 20).
+- The Plains: the World map is bigger, and spreads out to fill a wide screen.
+- The Garden: the World map button takes the Skills button's place at the top; Skills is in the Garden's menu.
+
+### Fixed
+- The Plains: a trip the World refused (too quick, or no way there) no longer leaves the field frozen; you rejoin the map you were in.
+
+## [2.16.12] - 2026-12-07
+
+### Changed
+- The Plains: the Mage and the Archer attack more slowly (Arcane Claw every 1.05 s, arrows every 1.3 s) but each hit lands harder, for slightly less damage a second than before. Their hits knock monsters back and stun them for less, so a monster you keep hitting still creeps toward you.
+- The Plains: a Mage's or Archer's skill pressed at the start of a swing now casts when the swing lands instead of being dropped.
+
+## [2.16.11] - 2026-12-07
+
+### Added
+- **Equip gear from the Bag inside a map.** In The Plains and The Forest the Bag now equips, swaps and takes off swords, helmets and body armour, even mid-fight. Your fighter's look, damage and defence change within about 2 seconds, and everyone in the map sees it. Gear that just dropped can be equipped a moment later, once it has saved.
+
+## [2.16.10] - 2026-12-07
+
+### Added
+- **The Plains: a Moves card on every trainer's Class tab.** Sijin, Josh, Wilfred and Josh Quek now show their class's basic attack and its three skills, each with a small looping preview of a fighter using it on a practice snail, a line on what it does and its rank-1 numbers (damage, reach, cooldown). One preview plays at a time, working down the list; tap a move to watch it again. Everyone sees the card, at any level and in any class, so you can compare the classes before you choose. With Reduce Motion on (or the World's motion setting on saver) each preview shows a still frame instead.
+
+## [2.16.9] - 2026-12-07
+
+### Added
+- The Plains: other players in your map have an HP bar over their head, drawn like a monster's. It drops when they're hit and fills when they drink a potion, are healed or come back to life, and someone back from resting at the fountain shows what it healed. Your own HP stays in the bar at the bottom of the screen.
+
+## [2.16.8] - 2026-12-06
+
+### Added
+- The Plains: greater potions (heal 75 HP, 4 for 1 coin) and mega potions (heal 150 HP, 2 for 1 coin) from Wilfred, each with its own bottle and aura colour. Tap a potion in your Bag to choose which one the potion slot drinks.
+- Wilfred's Potions tab: a "Buy 5 packs" button beside each potion's single pack.
+
+### Changed
+- The Plains: red potions are cheaper, 10 for 1 coin (were 5).
+
+## [2.16.7] - 2026-12-06
+
+### Changed
+- The Plains: skill slots no longer count down the seconds. A slot fades while its skill cools down (the dark sweep stays) and lights up with a short gold flash when it's ready; with the World's Motion setting on saver, or on auto while the system's Reduce Motion is on, the border just turns gold for a moment. Screen readers hear "ready" or "cooling down". The potion slot's icon fades during the gap between drinks.
+
+## [2.16.6] - 2026-12-06
+
+### Changed
+- **The Plains: every level a bit longer than the last.** Below Lv. 10, hunting on the map for your level, each level now takes a little longer than the one before (about a fifth more), from about 3 minutes at Lv. 1. Reaching a new map no longer makes the next level quicker. The EXP to the next level is 92, 119, 204, 263, 339, 580, 749, 966 and 1,651 for Lv. 1 to 9 (was 80 to 1,479); Lv. 10 and up are unchanged. You keep your level and EXP; at Lv. 5 and 8, where the bar got smaller, EXP past it carries you up a level.
+- **The Plains: monster EXP by monster level.** Every monster's EXP now comes from its level: 3 at Lv. 1, up to 20 at Lv. 10, then 10% more a level. A green snail gives 3 (was 2), a blue snail 5, a stump 11, a mushroom 16, the Giant Snail 20, a horned mushroom 24, a blue slime 29, a monkey 35 and a snake 43. Your own level doesn't change it. Quest EXP on The Plains and The Forest 1 grows with the bar.
+
+## [2.16.5] - 2026-12-06
+
+### Changed
+- **The Plains: your hits knock back straight away again.** Your swing, Heavy attack and Pierce push the monster back at the moment they land on your phone, instead of waiting for the game server. This works for every class's basic attack: the warrior's arc pushes every monster in it, and the mage's and archer's shots push the one they fly at. The damage number, the HP bar and a kill still wait for the server. If the server says you missed, or hit a different monster, the monster slides back to where it really is as soon as the server's answer arrives, rather than a second later.
+
+## [2.16.4] - 2026-12-06
+
+### Added
+- **The Plains: The Forest 2 and 3.** Two new maps past The Forest 1: The Forest 2 (Lv. 12-15) with horned mushrooms and blue slimes, and The Forest 3 (Lv. 15-18) with monkeys and snakes. Each has three quests on its signpost and new spoils to sell to Wilfred.
+- **The Plains: monsters with special moves.** Monkeys throw coconuts and snakes lunge at you. Each stops for a moment first and puts a red mark on the ground where the move will land: step or dash out of it.
+
+### Changed
+- **The Plains: The Forest 1 is now Lv. 9-12** (was 10-15), so you can go in at Lv. 9.
+- **The Plains: levelling past Lv. 10 is smoother.** Each level now takes a little longer than the one before, about 20 minutes at Lv. 10 and about an hour by Lv. 29, instead of growing by almost half each level. If you already have more EXP than the new bar for your level, you go up straight away.
+- **The Plains: a bigger World map.** It shows the world at a readable size instead of shrinking it to fit, and scrolls sideways, opening on where you are, once the world is wider than your screen.
+
+## [2.16.3] - 2026-12-06
+
+### Changed
+- **The Plains: aiming a held skill.** While you hold Cleave, Twin Stab, Pierce or Arrow Rain, its preview follows the joystick when you push it, else your locked monster, else the way you face.
+- **The Plains: Arrow Rain shows where it will fall.** While you hold it you see a dark-edged circle on the ground that grows with the hold. It falls on your locked monster if it's in reach, else where you aim at full reach.
+- **The Plains: arrows fly with no target.** An Archer's basic attack, Double Shot and Roll Shot now loose an arrow the way you face when nothing is in reach, and Double Shot and Roll Shot hit the first monster in its path.
+- **The Plains: Blink is instant.** You vanish and appear at once, with a ring where you were and where you land. It passes trees and rocks but stops at the map's edge.
+- **The Plains: new skill timings.** Dash goes 2.5 units over 0.3 s, Roll Shot a backward roll of 2.5 units over 0.5 s with its arrow mid-roll, and Charge 1.2 units over 0.4 s with a red-orange aura. The Rogue's stab is faster.
+- **The Plains: every class moves its own way.** The bow draws its string and looses at the hit (twice for Double Shot, and up to the sky for Arrow Rain), the staff dips and rises with Arcane Claw and Twin Claw, the dagger stabs straight out, and Cleave ends in a stomp that squashes the Warrior, kicks up dust and sends a dark-edged shockwave along the ground. Twin Claw's two claws are curved slashes that cross. Dash and Pierce trails start at your back.
+- **The Plains: class damage rebalanced.** The Rogue still deals the most damage over a fight, then the Warrior, then the Archer and the Mage, counting every skill and the Rogue's critical hits. A Warrior's swing hits for 150%, Cleave for up to 220% and Charge for 150%. An Archer's arrow hits for 90% and a Mage's Arcane Claw for 85%, Double Shot for 2 x 70%, Roll Shot for 90%, Arrow Rain for 40% a volley and Twin Claw for 2 x 75%.
+- **The Plains: ranged classes reach less far.** A Mage reaches 4.5 units (was 5) and an Archer 5.5 (was 6.5). Their skills reach no farther than their basic attack, and the Skills card now says how far each one reaches.
+- **The Plains: arrows land when they arrive.** An arrow's damage number, knockback and the monster's death now show as the arrow reaches it, not as it leaves the bow.
+- **The Plains: arrows leave the bow.** An arrow starts at the tip of the bow, and passes behind the Archer's head when shot away from you. Other players' arrows and claws now leave with their bow's loose or their staff's swing, and their damage numbers wait for them.
+
+## [2.16.2] - 2026-12-06
+
+### Added
+- **The Plains: armour above Lv. 9.** Wilfred sells Mithril helmets and plates at Lv. 15, Gilded ones at Lv. 20 and Runed ones at Lv. 30, each in its own colour.
+- **The Plains: level cap 30.** You can now level up to Lv. 30, and wear the Lv. 20 and Lv. 30 class weapons once you get there.
+
+### Changed
+- **The Plains: travel by level.** You can only go to a map at or under your level: by portal, by the World map or any other way. The World map shows a lock and the level a map needs, and says why it won't take you. Anyone already in a higher map stays there.
+- **The Plains: an easier step into The Forest 1.** Mushrooms are now Lv. 9 and slimes Lv. 11 (were 13 and 15), with HP, damage and EXP to match, so each monster is two levels above the last.
+- **The Plains: the Giant Snail comes sooner.** The first one in The Plains 3 now appears 1 to 2 minutes after the map opens (was 3 to 5); after a kill the next still takes 3 to 5 minutes.
+- **The Plains: every weapon looks different.** Each weapon has its kind's shape (sword, dagger, greatsword, staff or bow) and its own colours, size and trim, in your hand and in the shop and Bag. A class's Lv. 30 weapon glows.
+
+## [2.16.1] - 2026-12-05
+
+### Fixed
+- **The Plains: Edit HUD for a class.** With a class, the editor no longer leaves an empty band above its text where the skill chips would be.
+
+## [2.16.0] - 2026-12-05
+
+### Added
+- **The Plains: classes.** From Lv. 10 a fighter can take a class (Mage, Archer, Rogue or Warrior), which changes their max HP and, for Rogues, swing and walk speed, earns class points for class skills, and lets them equip their class's weapons. A class can be reset for SOW coins.
+- **The Plains: classes, class quests and the Giant Snail.** Players at Lv. 10+ can now choose a class (Mage, Archer, Rogue or Warrior) by visiting Sijin Yang or Josh Quek in the Café, or Josh Kim or Wilfred Teh in the Garden, accepting the "Beat the Giant Snail" quest on their Class tab, defeating the Giant Snail in The Plains 3, then returning to the trainer of the class they want.
+- **The Plains 3: Giant Snail mini boss.** Spawns in The Plains 3 every 3 to 5 minutes with a room banner, a slow telegraphed stomp, shared kill credit for everyone who damages it, and a 1 in 50 chance to drop a Steel helmet or Steel plate.
+- **Lv. 10 class weapons.** Wilfred Teh now sells the Apprentice bow, Apprentice dagger, Apprentice greatsword and Apprentice staff (Lv. 10, 80 coins, equippable only by their class), and completing the class quest grants your chosen class's weapon along with 25 SOW coins and half of Lv. 10's EXP bar.
+- **Class badges.** Players with a class show a colour-coded initial badge next to their name in the World and in The Plains.
+- **Josh Quek in the Café.** Josh Quek now stands at the right end of the Café counter, across from Sijin Yang, as the Warrior trainer.
+- The Plains: each class has its own basic attack (Arcane Claw, arrows, a quick stab, a wide greatsword arc) and three class skills of ten ranks, bought with class points: Twin Claw, Blink and Group Heal for Mages, Double Shot, Roll Shot and Arrow Rain for Archers, Twin Stab, Dodge and Fan of Knives for Rogues, and Cleave, Charge and Iron Wall for Warriors.
+- The Skills window shows your class skills and class points once you have a class, and class skills fill the skill rings in the order learned.
+- Wilfred sells Lv. 20 and Lv. 30 class weapons (bows, daggers, greatswords and staffs), drawn in your hand by their kind.
+- Critical hits show as a bigger gold number with a spark.
+- **The Plains: edit your HUD.** Settings in a map has an Edit HUD button that opens an editor over the field (the fight keeps going behind it, and you can't attack while it's open). Drag the four skill slots and the potion slot anywhere in the right half of the screen: they snap to a grid, stay inside the safe area, and never cover each other or the attack button. Before you have a class, drag a learned skill onto a slot, or tap the skill then the slot, to choose what each slot holds; dropping on a filled slot swaps them, and a slot can be left empty. With a class, your class skills fill the slots in the order you learned them. Done saves the layout to your account, Cancel leaves it as it was, and Reset to default brings back the usual layout. On the web, Q, E, R and F follow the slots. Without a saved layout nothing changes: skills fill the slots in the order you learned them.
+
+### Changed
+- **The Plains: Skills card job points notice.** The "points saved for jobs" count in the Skills window now reflects banked job skill points from Lv. 10 onward separately from beginner skill points.
+- Once you have a class, Heavy attack, Dash and Pierce no longer work: your class skills take their place.
+- **The Plains: quest rewards are claimed at the signpost.** Reaching a quest's kill goal makes it ready (with a bouncing "?" over that map's signpost) instead of paying out on the spot. Stand at the quest's own signpost and tap Claim to collect its SOW coins and EXP (shown rising over your fighter, followed by the level-up burst if it levels you up) and unlock the next quest in the chain.
+- **The Plains: older apps still get paid.** On a version of the app from before signpost claims, a finished quest pays out as soon as it is saved, as before, and an account with a class plays as a beginner there until the app is updated.
+- **The Plains: larger skill circles.** The four skill rings around the attack button are 25% bigger (50 pt) and re-spaced to stay clear of each other, the attack button and the potion slot on narrow and wide landscape phones.
+
+- **The Plains: forest quest coins.** Deeper into the woods pays 25 SOW coins (was 60) and Lost in the woods 30 (was 120).
+- **The Plains: mixed quests.** The follow-up quests in The Plains 2 and 3 ask for both of the map's monsters (for example 20 blue and 10 red snails). Kills already counted toward one of them carry over.
+
+### Fixed
+- **The Plains: facing holds through a swing after an auto-locked kill.** Killing a locked monster mid-swing, Heavy attack or Pierce no longer snaps your fighter to another heading before the animation finishes, for you or for others in the map room.
+
+## [2.15.9] - 2026-12-05
+
+### Changed
+- **Everyone gets 50 more coins.** New wallets start with 150 coins, up
+  from 100, and every wallet made before this release is given 50 coins
+  once, within an hour of the release. The gift doesn't count towards the
+  day's earning limit.
+
+## [2.15.8] - 2026-12-05
+
+### Added
+- Someone's World profile shows their Plains fighter: level, sword, helmet and armour, from what is saved, so it works for people who are offline too. Someone who has never been to the Plains gets one line saying so. The Plains fighter card shows gear in the same way.
+- Standing on a portal in the Plains, a blue aura rises around the player as the bar fills, on every phone that can see them. It goes as soon as they step off.
+
+### Changed
+- Healing at the fountain now shows a pulsing green halo around you with motes of light rising through it, so the healing reads as steady rather than only a "+8" every 10 seconds. At full HP there's a calm ring at your feet instead. With Reduce Motion the glow holds still.
+
+### Fixed
+- The fountain's HP could stop counting up on your screen while you rested, and stay at the same number until you moved. It now keeps healing every 10 seconds until you're full.
+
+## [2.15.7] - 2026-12-05
+
+### Added
+- Insights → TWIG lists **Absences at each TWIG**, newest first: each TWIG opens to the names of the campus leaders who were away, grouped as approved absence, not approved (declined, or waiting for HR) and no request. It replaces the "Absent without leave" and "Other absences" lists.
+
+### Changed
+- TWIG absences moved off their own tab on Attendance: a round button at the bottom left opens a pop-up with your requests ("No requests yet" when there are none), a **Request absence** button that opens the form in a second pop-up, and an info icon that explains the steps. HR members decide requests in the same pop-up, and the button shows how many are waiting.
+- "Ask to miss a TWIG" is now "Request absence", and the form no longer has the "The Human Resources division decides" card.
+
+### Fixed
+- On iOS, withdrawing a TWIG absence request did nothing: its confirmation couldn't open over the request.
+
+## [2.15.6] - 2026-12-05
+
+### Changed
+- **The Plains: a hit's knockback and flash wait for the room.** They no longer play for a swing the room didn't make. On a normal connection they still show on the swing's impact frame.
+
+### Fixed
+- **The Plains: quick taps of attack always swing.** A tap shorter than the room's 50 ms step used to do nothing in the room while the phone showed a hit. Now every tap is one swing, on the phone and in the room alike.
+- **The Plains: a dropped connection comes back to the same fight.** Reconnecting used to bring every snail back on full HP and put you at the gate. Now, for 30 seconds after a lost connection, the snails stay as hurt as you left them and you stand where you were.
+- **The Plains: a stalled connection says so.** After 0.6 s without word from the room, the field shows "Reconnecting…", dims and stops the snails, and swings nothing. When the room is heard again the snails reappear where they are, instead of racing there. Your fighter stops and can't be hurt while the room can't hear you.
+
+## [2.15.5] - 2026-12-05
+
+### Changed
+- CI's `ci` check runs lint, the Expo version check, knip and the typecheck while the unit tests run, on the same runner, instead of one after another. It was the last check to finish on a third of green PR runs (8.6 minutes, median).
+- A web verify check that times out now says what it was waiting for and on which line of the check, instead of only "Timeout 30000ms exceeded".
+
+## [2.15.4] - 2026-12-05
+
+### Added
+- A third quest on every signpost in The Plains: Snail season, Deep blue, Stumped for good and Lost in the woods, each after the second, about twice its size and better paid.
+- Pierce's sword thrusts forward through the lunge, and everyone in the field sees it.
+
+### Changed
+- In The Plains a tap never walks you: one tap on a monster locks on to it (a target arrow over it as well as the ring), a tap on another player opens their card with level, HP, the sword, helmet and armour they have on, monsters beaten, quests done and skills, a tap on the signpost opens its quests, and a tap on the grass lets go of a lock. Move with the stick or the keys. The Garden keeps tap-to-walk.
+- A killed monster is knocked back with its HP bar at 0, and only then fades.
+- A snail bumping you during Pierce's lunge does no damage.
+
+### Fixed
+- The Plains moves smoothly on a laggy connection: when snapshots run late, snails slow down for a moment instead of freezing and jumping, and the room's corrections to your own player melt away under your feet instead of dragging you back.
+- The Garden portal's count of who's there is a badge on the label's corner, so stepping through no longer makes "The Plains 1" read as "The Plains 2" for a moment.
+
+## [2.15.3] - 2026-12-05
+
+### Fixed
+- The Plains: if the room has welcomed you but no field shows for 8 seconds, the phone rejoins by itself instead of staying on "Joining the field…".
+
+## [2.15.2] - 2026-12-05
+
+### Changed
+- The `CodeRabbit review (big PRs)` status stays green after a small push of review fixes: up to 100 changed lines since the reviewed commit, none in the schema, a deploy workflow or another sensitive file. Anything more stays pending and says what changed since which review (15 of 34 big PRs merged on a pending status between 30 Nov and 4 Dec; 6 were fixes this small).
+- `node scripts/review-retro.mjs` lists big PRs that merged with changes no review covers, and the PRs that merged while the status was pending.
+
+## [2.15.1] - 2026-12-05
+
+### Added
+- TWIG absence requests: a campus leader can ask to miss a TWIG (Attendance → Absences), picking a TWIG event or, if it isn't on the calendar yet, a day (the next Mondays are offered), with a reason. The Human Resources division approves or declines it, and the leader is told. A request for a day attaches to the TWIG created on it later.
+- Insights → TWIG has an Absences section: every campus leader at each TWIG, as came, approved leave, pending, or absent. From 2027, missing a TWIG without approved leave is flagged; 2026 TWIGs only note the absence.
+
+### Changed
+- The Human Resources division can't be renamed in Admin, since TWIG absence requests go to it.
+
+## [2.15.0] - 2026-12-04
+
+### Added
+- The Plains 1: the Garden's gate pad now leads to a field of green snails. Fight them with the sword for EXP and levels up to 10, collect green snail shells, and lose half your EXP towards the next level if they beat you. Phones turn sideways there, with a floating joystick, an attack button and a minimap that opens the World map. Double-tap a snail to lock on, or leave auto-lock on to lock on to whatever you hit. Stand on the portal for a moment to go home with all your EXP; leaving any other way costs a little. Older apps can still reach the Beach from the Garden.
+- **The Plains are shared.** Everyone in The Plains 1 now sees each other and fights the same snails, in rooms of up to 20 that run on a Cloudflare Durable Object. Your phone only sends its joystick and attack; the room decides every hit and saves your EXP, levels and shells to the app in batches, so nobody can claim a kill they didn't make.
+- **Quests and a signpost.** A signpost by The Plains portal in the Garden explains how to play and offers the first quest, Snail trouble: beat 12 green snails for 3 SOW coins. In The Plains, a Quests button by Leave lists your quests, and your count shows on the right each time you beat a snail.
+- **Wilfred Teh's gear shop.** Wilfred stands behind the Notice board in the Garden. He sells a sword, a helmet and body armour at Lv. 1, 3, 6 and 9 for SOW coins (swords 20, 40 and 60 on top of your free Starter sword; helmets 10 to 35; body armour 15 to 45), buys spoils for 1 coin each, one stack or all at once, and buys gear back for half its price.
+- **Gear.** A better sword does more damage (Bronze 9-12, Iron 13-17, Steel 18-23, plus 1 a level), and armour gives Defence, taken off every hit you take, never below 1. Buy anything any time, but equip it only at its level. Gear is never lost.
+- **The Bag's Fields tab.** Your spoils, the gear you own and what you have equipped, with your damage, Defence and HP. Change gear here anywhere but inside a map. In The Plains, tap the bag counter to see it.
+- **Sword drops.** A green snail very rarely drops a Bronze sword (about 1 kill in 3,000) for whoever did the most damage, and everyone in the map sees it fly to them.
+- In The Plains everyone's gear shows: the blade's colour is its tier, a helmet replaces your hat, and body armour colours your top.
+- The signpost's How to play says where to find Wilfred.
+- **Red potions.** Wilfred Teh's shop has a Potions tab: a red potion heals 30 HP, and he sells them in packs of 5 for 1 SOW coin a pack. You can carry 100. In The Plains, tap the red potion slot left of the attack button to drink one; you keep walking, and there's half a second between drinks. The slot shows how many you have left, and your Bag lists them.
+- **The Garden fountain.** The birdbath in the middle of the Garden is now a fountain. Stand by it and your Plains HP comes back, 4 HP every 10 seconds, with your HP shown over the fountain while you rest.
+- The Plains 2 (blue and red snails, recommended Lv. 3-6) and The Plains 3 (red snails and stumps, Lv. 6-9), reached through portals at the far edge of each map that show the next map's recommended levels. They are on the World map, and each map's minimap shows its own field. The Plains 2 can drop an Iron sword and The Plains 3 a Steel sword, each about once in 3,000 kills; the new shells and the stump's Tree branch sell to Wilfred for 2 coins.
+- A first quest and a follow-up for every map, The Plains 1 included (More snail trouble: 24 green snails for 9 coins). Quests now pay a little EXP too. A signpost by the portal into each map holds its quests, with a gold "!" while one is waiting and a grey one while you have it going.
+- Levelling up bursts with light around you and shows "Level up!" with your new level, and everyone in the map sees it.
+- The Forest 1, the first map of a new field, The Forest, through the far portal of The Plains 3 (recommended Lv. 10-15). Mushrooms (Lv. 13) hop at you and slimes (Lv. 15) bounce, and both hit hard. Their Mushroom cap and Slime gel sell to Wilfred for 2 coins. It is on the World map as its own field.
+- Two Forest quests from a signpost by The Plains 3's far portal: Into the woods (10 mushrooms and 5 slimes, 20 coins) and Deeper into the woods (20 and 10, 60 coins).
+- Standing on a portal to a map above your level shows "Your level is too low for this area".
+- Skills in the fields. You get a skill point each level (1 at Lv. 1), and spend them in a new Skills window, opened from the Skills button in a map or in the Garden. Every spend asks first. Three skills, each up to Lv. 3: Heavy attack (a bigger, slower swing that hits every monster in its arc for 120 to 140% and knocks them back further), Dash (a 3-unit burst with a blue trail) and Pierce (hold to charge, let go to lunge 4 units into the first monster in your way for 140 to 180%). All three are maxed at Lv. 9; points from Lv. 10 are saved for jobs.
+- Learned skills fill the rings by the sword button in the order you learned them, with a cooldown sweep on each. On the web they're on Q, E, R and F. Everyone in the map sees your skills.
+- Tap a place on the World map to teleport there, after a "Teleport to …?" check. You can't teleport for 6 seconds after a snail hurts you.
+- Trees stand in every Plains and Forest map. You walk round their trunks, and they fade when you're behind them.
+- Charging Pierce shows an arrow on the ground for where you'll dash, growing with the charge.
+- Drinking a potion shows a red glow that everyone in the map can see.
+- Wilfred asks you to confirm any purchase of 10 coins or more, showing your coins after.
+
+### Changed
+- **Swinging a sword in the Plains costs the phone less.** Only the sword arm is redrawn while you swing; the rest of your character leans and steps forward as one piece instead of being rebuilt 60 times a second, and the white arc behind the blade only fades. A swing looks the same as before.
+- **Walking in the Plains costs the phone less too.** A walking fighter's body is built once a frame for all its layers, not once per layer: half the drawing work on web (3.8 builds a frame to 2.0).
+- **The Plains is open in the production app.** The Garden's portal, Wilfred, the signpost and the World map are there for everyone.
+- The Garden's portal to The Plains now looks like the portal inside The Plains, a little smaller, and stepping anywhere on it takes you through, not only its middle.
+- In The Plains the minimap sits closer to the left edge and the chat log is bigger: five lines, and wider.
+- Your sword swings the way you face: north, south and diagonals sweep an arc that way instead of the side-on chop.
+- Your own walking and swings start the moment you press, without waiting for the room, so a slow connection no longer makes you stutter.
+- The Plains are always played sideways on a phone, like Swoop and Mystic Man: an iPhone turns to landscape, and where it can't (or in a phone browser held upright) The Plains are drawn turned for you to hold the phone sideways. They stay that way while the connection drops and comes back.
+- Snails and other players glide between the room's updates instead of jumping every tenth of a second. On a jittery connection they're drawn a little further behind, just enough that a late update no longer makes them jump.
+- Your own fighter walks at an even speed from your joystick or tap alone; where the room disagrees, the difference is worked off over a few frames instead of tugging you back with every update.
+- Your hits land on screen the moment your swing connects: a short hit-stop, the flash, the damage number and the full knockback, all at once, with no waiting for the room. The room checks the hit against where you saw the snail, so a hit you saw land counts. One the room didn't count blends back instead of snapping.
+- A snail only hurts you when you see it reach you: your phone tells the room about the bump, and you're pushed back and see the damage straight away. The room checks the snail really was near you, and a snail that stays on you for a second hurts anyway.
+- On iOS the attack button sits closer to the right edge, with half the gap it had. On web the skill rings show their keys: Q, E, R and F.
+- While you're locked onto a snail you always face it, from the moment you lock on, even while walking another way.
+- The minimap and the chat log fade when you or a snail are under it, so you can see what's behind it.
+- You can chat in The Plains: a Chat button by Settings opens the chat box over the field.
+- At the bottom edge of a map the view moves on a little, so you're never drawn under the HP and EXP bars.
+- Stopping no longer slides you back on a slow connection, and the room sends far less each second: names and looks once, positions rounded.
+- Putting the app in the background (or hiding the tab) takes you out of the room, so snails stop hitting you and nobody sees you standing there; coming back rejoins. A phone the room stops hearing from is dropped after 8 seconds.
+- "Joining the field…" shows until the field is drawn, instead of a blank field with 0 HP.
+- Green snails are a little smaller and a little slower: they wander at 0.42 of your walking speed (was 0.5) and chase at 0.58 (was 0.65).
+- **Your HP carries over.** HP no longer comes back by itself in The Plains, and going into or out of a map doesn't heal you: you come back with the HP you left with. It fills when you level up and when you respawn after dying; otherwise drink a red potion or rest at the fountain.
+- **Shells sell for 2 coins** each at Wilfred Teh's, the green snail shell included.
+- The level cap is now 15, and the EXP to the next level grows smoothly, by 1.44 times a level from 100. Reaching Lv. 10 takes about the same EXP as before. Anyone holding more EXP than their level's new bar moves up a level, keeping the rest, and quests pay EXP from the new bars.
+- Levelling up in The Plains is about 20% easier at every level, and still gets steeper as you go. You keep all the EXP you have, so some players go up a level straight away; nobody goes down.
+- Each map's quests are now on a signpost in that map, near where you arrive. You can only accept a quest from its own map's signpost. The Garden's signpost now only explains how to play.
+- The Garden's notice board now sits below the fountain in the middle, and Wilfred stands higher up in the top-left corner.
+- Resting by the Garden fountain now shows a green glow and a green "+" number above you as you heal. It heals more as you level (8 HP every 10 seconds at level 1, up to 23 at level 15, instead of 4), but only right by the fountain, inside a faint ring that lights up while you rest.
+- The minimap, the chat log and the trees fade gradually as you walk near or behind them, instead of all at once.
+- Portal names in The Plains only show while the portal is on screen.
+- **The Plains draws less on every frame, so it runs smoother on phones.** Grass, flowers, trees, portals and anyone standing still are no longer redrawn 60 times a second, and neither are the buttons and bars around the field. Walking now slides the whole field as one piece. Nothing looks different, except that butterflies, birds and cloud shadows update a little less often.
+
+### Fixed
+- **The World menu's last row reads in full.** With World map beside Settings and Leave, each button showed only its first letter; a row of three now puts each label under its icon.
+- **Hits in The Plains land with their numbers.** The damage number, the snail's health bar and a kill used to show a beat after your sword visibly hit, by however long your connection took. The server still works out every hit, but it now answers in time for the moment your swing lands, on connections up to about a quarter of a second.
+- **Holding attack stays in step.** Over a long hold, your swings on screen drifted away from the server's, so numbers came at the wrong point of the swing. Each swing now starts exactly where the last one ended.
+- **A snail's health bar drops with its damage number**, not a moment after.
+- **The Plains runs smoother on phones.** Grass, flowers, trees and snails that are off screen are no longer drawn, and plants no longer redraw on every frame.
+- A snail fading away after it's beaten is drawn behind anyone standing in front of it, instead of over them.
+- Playing The Plains on two devices or tabs at once, or reconnecting while an old map room was still open, could drop the kills, EXP and spoils one of the rooms saved. Convex now numbers each time a room lets you in, so both rooms' saves count once each. The newest one wins: the older room saves what it has and then says you're playing on another device or tab.
+- A poke or invite to someone in The Plains 2 or later room of a map now brings you into their field, not the first one.
+- A snail you hit in The Plains no longer looks dead and then gets up again. The damage number, the snail's health bar and its death now wait for the server; the knockback still plays as soon as you swing.
+- Under lag, swings landed on your phone but missed on the server, because the server aimed from where it thought you were. It now aims from where your phone showed you, within a small margin.
+- The red potion now works while your other thumb is on the joystick, like attack and the skills.
+- Leaving The Plains by the menu cost a tenth of the EXP you hadn't saved yet. Leaving by any way (the portal, the map, the menu, or closing the app) now keeps all your EXP, kills and spoils.
+- Resting by the fountain flashed the whole screen green. The glow is now only round your feet.
+- Charging a skill or chatting in The Plains after the app came back from the background could open in portrait. The field now stays in landscape.
+
+## [2.14.127] - 2026-12-04
+
+### Changed
+- fix(verify): devotional invite check steps back to the multi day's own month (#758)
+
 ## [2.14.126] - 2026-12-03
 
 ### Fixed

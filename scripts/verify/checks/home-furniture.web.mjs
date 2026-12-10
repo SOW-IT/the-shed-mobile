@@ -18,6 +18,7 @@ import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { restoreHome } from "../../lib/sweepHome.mjs";
+import { failureLine } from "../../lib/checkError.mjs";
 
 const arg = (name) => {
   const index = process.argv.indexOf(`--${name}`);
@@ -165,7 +166,7 @@ try {
   if (sentOf("placeItem") - places !== 1) failures.push("new chair: saved again when decorating closed");
   await shot("done");
 } catch (error) {
-  failures.push(String(error).split("\n")[0]);
+  failures.push(failureLine(error));
   await shot("failed").catch(() => {});
 } finally {
   await browser.close();
