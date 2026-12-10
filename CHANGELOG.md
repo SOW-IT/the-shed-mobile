@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.64] - 2026-12-10
+
+### Changed
+- Daniel Kim, the keeper in The Outpost, now looks like Daniel's own avatar.
+
 ## [2.17.63] - 2026-12-10
 
 ### Added
