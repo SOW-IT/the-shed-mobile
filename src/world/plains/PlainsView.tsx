@@ -103,6 +103,8 @@ const MINIMAP = 176;
 const MINIMAP_EDGE = 8;
 const CHAT_MAX_WIDTH = 520;
 const CHAT_GAP = 12;
+/** The chat log's top beside the minimap: a shop opened over the field starts there and covers it. */
+const SHOP_EDGE = 10;
 const CHAT_MIN_WIDTH = 200;
 const TOP_BUTTONS = 4;
 const MINIMAP_SMALL = 120;
@@ -171,7 +173,11 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
   const insets = sideways.insets ?? safe;
   const turnedRef = useRef(sideways.turned);
   const { width: screenWidth, height: screenHeight } = sideways.screen;
-  const shopArea = useMemo(() => (sideways.turned ? { width: screenHeight, height: screenWidth } : null), [sideways.turned, screenWidth, screenHeight]);
+  // Daniel, 10 Dec: the shop opens at the top of the field, over the chat log, not below the World's top bar.
+  const shopArea = useMemo(
+    () => ({ width: sideways.turned ? screenHeight : screenWidth, height: sideways.turned ? screenWidth : screenHeight, top: SHOP_EDGE + insets.top, bottom: Math.max(insets.bottom, 12) }),
+    [sideways.turned, screenWidth, screenHeight, insets.top, insets.bottom],
+  );
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [leaving, setLeaving] = useState(false);
   const leavingRef = useRef(false);
@@ -788,7 +794,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
   const besideMinimap = chatTo - chatFrom >= CHAT_MIN_WIDTH;
   const chatWidth = besideMinimap ? Math.min(CHAT_MAX_WIDTH, chatTo - chatFrom) : Math.min(CHAT_MAX_WIDTH, Math.max(0, chatTo - minimapLeft));
   const chatLeft = besideMinimap ? chatFrom + (chatTo - chatFrom - chatWidth) / 2 : minimapLeft;
-  const chatTop = besideMinimap ? 10 + insets.top : 14 + insets.top + minimap + CHAT_GAP;
+  const chatTop = besideMinimap ? SHOP_EDGE + insets.top : 14 + insets.top + minimap + CHAT_GAP;
   const level = myLevel ?? 1;
   const noticeDue = progress ? classNoticeDue({ level: myLevel ?? settledProgress(progress).level, job: myJob, classQuest: progress.classQuest }) : false;
   const noticeBottom = BARS_CLEAR + LEVEL_CHIP_RISE + insets.bottom + (party ? PARTY_PANEL_HEIGHT : 0) + NOTICE_GAP;
@@ -819,9 +825,12 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
       </GestureDetector>
 
       <Minimap frames={frames} stage={size} bottomClear={bottomClear} map={map} size={minimap} top={14 + insets.top} left={minimapLeft} onPress={() => setMapOpen(true)} />
-      <FadingChat frames={frames} stage={size} bottomClear={bottomClear} top={chatTop} left={chatLeft} width={chatWidth}>
-        {chatLog}
-      </FadingChat>
+      {/* Hidden, not unmounted, under an open shop: its glass would show the lines through the header (Daniel, 10 Dec). */}
+      <View style={[StyleSheet.absoluteFill, shop ? styles.hidden : null]} pointerEvents={shop ? "none" : "box-none"}>
+        <FadingChat frames={frames} stage={size} bottomClear={bottomClear} top={chatTop} left={chatLeft} width={chatWidth}>
+          {chatLog}
+        </FadingChat>
+      </View>
 
       <View style={[styles.topRight, { top: 14 + insets.top, right: 14 + insets.right }]}>
         <Pressable style={styles.roundButton} accessibilityRole="button" accessibilityLabel="Chat" onPress={onChat} disabled={!onChat} testID="plains-chat-open">
@@ -2351,6 +2360,7 @@ const textShadow = { textShadowColor: colours.textShadow, textShadowOffset: { wi
 
 const styles = StyleSheet.create({
   fill: { flex: 1, overflow: "hidden", backgroundColor: garden.lawn },
+  hidden: { opacity: 0 },
   stickRing: { position: "absolute", width: STICK_RADIUS * 2, height: STICK_RADIUS * 2, borderRadius: STICK_RADIUS, backgroundColor: colours.well, borderWidth: 1.5, borderColor: colours.ring },
   stickKnob: { position: "absolute", width: 40, height: 40, borderRadius: 20, backgroundColor: colours.knob },
   topRight: { position: "absolute", flexDirection: "row", gap: 8 },
