@@ -144,10 +144,14 @@ const nearestMonsterGap = ({ k }) => {
   return gaps.sort((a, b) => a.gap - b.gap)[0] ?? { dx: 0, dy: 0, gap: Infinity };
 };
 
-const tapMe = async (page) => {
+// A missed tap's way out (closing the signpost's quests, stepping clear) can drop the lock, so with `relock` a retry
+// locks on again first, or it would compare no lock with no lock (#892's CI run: lock 4, the signpost took tap 1, then
+// "was null, now null").
+const tapMe = async (page, relock) => {
   const stage = await page.getByTestId("plains").boundingBox();
   const k = plainsScale(stage.height);
   for (let tries = 1; tries <= TRIES; tries += 1) {
+    if (relock && tries > 1 && ((await seen(page)).lockedOn ?? null) === null) console.log(`tap ${tries}: the lock was dropped, locked on again to monster ${await relock(page)}`);
     const before = (await seen(page)).lockedOn;
     const spot = await page.evaluate(clearestBodySpot, { k });
     await page.mouse.click(spot.x, spot.y);
@@ -207,7 +211,7 @@ try {
 
   const locked = await lockAMonster(page);
   console.log(`locked on to monster ${locked}`);
-  const lockBefore = await tapMe(page);
+  const lockBefore = await tapMe(page, lockAMonster);
   await cardSays(page, "from tapping yourself");
   const lockAfter = (await seen(page)).lockedOn;
   await expect(page, `tapping yourself keeps the lock (was ${lockBefore}, now ${lockAfter})`, lockBefore !== null && lockAfter === lockBefore);

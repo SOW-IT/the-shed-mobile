@@ -16,6 +16,7 @@ import { collectShots, findShot, SHOTS_FOLDER } from "./lib/maestroShots.mjs";
 import { findJavaHome } from "./lib/javaHome.mjs";
 import { DEFAULT_DEVICE, pickSimulator } from "./lib/simulatorPick.mjs";
 import { relaunchFlow, relaunchTracker } from "./lib/iosRelaunch.mjs";
+import { schemeApprovals } from "./lib/iosSchemeApproval.mjs";
 import { acquire, currentHolder, ownRecord, release, tryAcquire } from "./lib/verifyLock.mjs";
 import { blocking, CHECK_LIMIT_SECONDS, describeChecks, MAX_REPEAT, parseQuarantine, runChecks, warmUpFor } from "./lib/verifyChecks.mjs";
 import { compareImages } from "./lib/imageDiff.mjs";
@@ -663,6 +664,8 @@ const boot = async (udid) => {
 
 const resetApp = async (udid, appPath) => {
   await boot(udid);
+  // A new simulator asks "Open in “The SHED”?" before its first link of each scheme (iosSchemeApproval.mjs).
+  for (const args of schemeApprovals({ udid, bundleId: BUNDLE_ID, schemes: [DEV_CLIENT_SCHEME, APP_SCHEME] })) sh("xcrun", args, { timeout: 20_000 });
   if (appPath) sh("xcrun", ["simctl", "install", udid, appPath]);
   const installed = spawnSync("xcrun", ["simctl", "get_app_container", udid, BUNDLE_ID, "data"], { encoding: "utf8" });
   if (installed.status !== 0) throw new Error(`${BUNDLE_ID} isn't on the simulator; build a dev client with \`npx expo run:ios --no-bundler\` and pass --app`);
