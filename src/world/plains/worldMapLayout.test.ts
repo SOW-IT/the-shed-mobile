@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { PLAINS, PLAINS_MAPS } from "../../../shared/plains";
+import { PORTALS } from "../../../shared/world";
 import { HEIGHT, LOCKED_SPOTS, type MapPlace, peopleOn, REGION_TITLE_DROP, REGIONS, regionOf, regionTitleX, ROADS, SPOT_ABOVE, SPOT_BELOW, SPOT_HALF_WIDTH, SPOTS, WIDTH } from "./worldMapLayout";
 
 const places = Object.keys(SPOTS) as MapPlace[];
@@ -135,20 +136,20 @@ test("the Desert curves round above the Mountains, from The Highlands 3 and The 
   expect(SPOTS.desert2.y).toBeLessThan(Math.min(SPOTS.desert1.y, SPOTS.desert3.y));
 });
 
-test("the map's roads are the field's gates: a road for every gate, each gate both ways, and no road without one", () => {
+test("the map's roads are the gates: a road for every gate, each gate both ways, and no road without one, the Garden's too", () => {
   const key = (a: MapPlace, b: MapPlace) => [a, b].sort().join(" ");
   const gates = new Set<string>();
   for (const map of PLAINS_MAPS) {
     for (const portal of PLAINS[map].portals) {
-      if (portal.to === "garden") continue;
-      expect(PLAINS_MAPS as readonly string[], `${map} to ${portal.to}`).toContain(portal.to);
-      const back = PLAINS[portal.to].portals.some((p) => p.to === map);
+      // The Garden isn't a field: its way back is its gate pad in the World (PORTALS in shared/world.ts).
+      const back = portal.to === "garden" ? PORTALS.garden.some((pad) => pad.to === map) : PLAINS[portal.to].portals.some((p) => p.to === map);
       expect(back, `${portal.to} back to ${map}`).toBe(true);
       gates.add(key(map, portal.to));
     }
   }
-  const roads = new Set(ROADS.filter((road) => !road.includes("garden")).map(([a, b]) => key(a, b)));
+  const roads = new Set(ROADS.map(([a, b]) => key(a, b)));
   expect([...roads].sort()).toEqual([...gates].sort());
+  expect(roads).toContain(key("garden", "plains1"));
 });
 
 describe("how many people the World map shows on a place", () => {

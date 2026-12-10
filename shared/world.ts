@@ -669,7 +669,10 @@ export const PORTALS: Record<Place, readonly Portal[]> = {
 
 const leadsTo = (from: Place, to: Place) => PORTALS[from].some((pad) => pad.to === to);
 
-// Released apps still draw The Ruins 3's old gate to The Mountains 1 (gone since Daniel's 10 Dec map): they may still walk it.
+// The Ruins 3 and The Mountains 1 were joined until Daniel's 10 Dec map. A room still on the old gates (its deploy can
+// lag Convex's) may still send someone through, so their travel is still accepted. It doesn't help released apps: the
+// room decides when you walk through a gate, so on one of those The Ruins 3's old far gate is only a drawing
+// (docs/plains/DESIGN.md, "The map's new links").
 const OLD_WAYS: readonly (readonly [Place, Place])[] = [
   ["garden", "beach"],
   ["ruins3", "mountains1"],
