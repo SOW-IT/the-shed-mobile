@@ -49,8 +49,8 @@ const Price = ({ amount }: { amount: number }) => (
 export const ShopPanel = ({
   open,
   keeper,
-  top,
-  bottom,
+  top: worldTop,
+  bottom: worldBottom,
   wallet,
   onClose,
   onBought,
@@ -66,7 +66,10 @@ export const ShopPanel = ({
   farm: FarmShop;
 }) => {
   const overlay = useOverlayClock(open);
-  const { width, height } = useShopArea();
+  const area = useShopArea();
+  const { width, height } = area;
+  const top = area.top ?? worldTop;
+  const bottom = area.bottom ?? worldBottom;
   const [tabs, setTabs] = useState<{ keeper: Keeper; tab: Tab }>({ keeper, tab: SHOP_TABS[keeper][0].id });
   if (tabs.keeper !== keeper) setTabs({ keeper, tab: SHOP_TABS[keeper][0].id });
   const tab = tabs.keeper === keeper ? tabs.tab : SHOP_TABS[keeper][0].id;
