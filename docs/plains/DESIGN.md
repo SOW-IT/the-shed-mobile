@@ -2437,6 +2437,21 @@ and of 9 Dec, 5:29pm: "the elixirs can be 300hp for 1 coin" and "daniel kim can 
 - **Older apps.** They don't know `outpost`: they see the Garden and never join it, and their World map has no spot for it, as for every new map. Their Wilfred still lists the Runed set and the Lv. 30 weapons; buying one is now refused with "Daniel Kim sells that in The Outpost." as a toast (an allowed change: the error path exists). Someone else's Elixir drink shows on an older phone as a heal number and a red aura (`fieldEffects` drops a potion id it doesn't know, and `DrinkAura` falls back to red), and their Bag drops the Elixirs it can't name (`potionsOf`); their potion slot falls back to the red potion.
 - **Tests.** `shared/plainsOutpost.test.ts` (no monsters with any number of people, the portal both ways, Lv. 30 to teleport, no too-low label, Daniel Kim's spot and his trunk), `shared/plainsShops.test.ts` (who sells each piece and potion; Wilfred nothing from Lv. 30), `shared/plainsPotions.test.ts` (prices, 300 HP a coin), `convex/plains.test.ts` ("Daniel Kim in The Outpost"), `shared/plainsRoom.test.ts` (the room's teleport at Lv. 29 and 30). Web: `plains-outpost` (a seeded Lv. 30 Warrior teleports in, taps Daniel Kim, sees the Lv. 30 gear and the Elixirs, buys six Elixirs, sells spoils and a helmet, closes the shop with Esc, and the shop fits a 667x375 screen; a seeded Lv. 28 walks in from The Ruins 2 and is never told the level is too low).
 
+## The map's new links: The Outpost in the middle, the Mountains on to the Desert (10 Dec 2026, `feat/plains-map-links`)
+
+Daniel, 10 Dec 7:10pm: "the highlands 3 should also connect to the outpost / the mountain should lead to the desert and the desert should curve above the mountains in the map / the outpost should be in the middle between the ruins 2, highlands 3 and the mountains 1 and the ruins 3 should lead to nothing else".
+
+- **Gates** (`PLAINS` in `shared/plains.ts`, the matching pads in `PORTALS` in `shared/world.ts`), every one both ways:
+  - The Outpost: near gate back to The Ruins 2 (as before), far gate to The Mountains 1, branch gate to The Highlands 3.
+  - The Highlands 3: a new branch gate to The Outpost; its near gate (The Highlands 2) and far gate (The Desert 1) stay.
+  - The Mountains 1: its near gate now leads to The Outpost, not The Ruins 3.
+  - The Mountains 3: a new far gate to The Desert 1, which gets a branch gate back.
+  - The Ruins 3: a dead end, its far gate gone; only the near gate back to The Ruins 2.
+- **The reading of "the mountain should lead to the desert"**: The Highlands 3 keeps its gate to The Desert 1 ("also" in the first line), so The Desert 1 has three gates. The Mountains 3, the last Mountains map, is the one that leads on.
+- **Older apps**: the server still lets The Ruins 3 and The Mountains 1 travel to each other (`OLD_WAYS` in `shared/world.ts`), so a released app or a room still on the old gates never strands anyone. A fighter's saved place is a map, and no map went away, so nothing saved needs moving.
+- **World map** (`src/world/plains/worldMapLayout.ts`): The Outpost sits between The Ruins 2, The Highlands 3 and The Mountains 1. The Mountains run low on the right from it (1 and 3 on a raised row, 2 on the branch row), and The Desert curves over them along the top, The Desert 2 highest. The board grows from 288 to 308 high to fit The Ruins' name under The Outpost; at 1,230 wide the width still decides the zoomed-out fit, so a 667-wide phone sees the same. A new test checks that every road is a gate both ways and every gate has a road.
+- **Checks**: `plains-mountains` walks in through The Outpost's far gate and sees The Mountains 3's gate to The Desert 1; `plains-ruins` sees The Ruins 3's one gate; `plains-outpost` sees The Outpost's three; `world-map-zoom` measures the 308-high board.
+
 ## Next agent: start here
 
 1. **PR 1 and PR 2 are fully decided** (rounds 1 to 4, 3 Dec 2026). Build from the statuses above, not the recommendations: where they differ, the status wins.

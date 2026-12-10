@@ -93,7 +93,7 @@ describe("The Ruins 1 to 3 (guide #862, work item 2a)", () => {
     expect(PLAINS.highlands2.portals.find((p) => p.to === "ruins1")).toMatchObject({ x: 3.0, z: 7.9, title: "The Ruins 1" });
     expect(PLAINS.ruins1.portals.map((p) => p.to)).toEqual(["highlands2", "ruins2"]);
     expect(PLAINS.ruins2.portals.map((p) => p.to)).toEqual(["ruins1", "ruins3", "outpost"]);
-    expect(PLAINS.ruins3.portals.map((p) => p.to)).toEqual(["ruins2", "mountains1"]);
+    expect(PLAINS.ruins3.portals.map((p) => p.to)).toEqual(["ruins2"]);
     expect(RUINS.map(recommendedLabel)).toEqual(["Lv. 23-27", "Lv. 27-31", "Lv. 31-35"]);
     expect(RUINS.map(levelToEnter)).toEqual([23, 27, 31]);
     expect(tooLowFor(22, "ruins1")).toBe(true);
