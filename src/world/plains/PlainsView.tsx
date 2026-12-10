@@ -1979,9 +1979,10 @@ const monsterPlace = (cam: PlainsCamera, view: FieldView | null, id: number) => 
   const tilt = !posing && monster.moving ? gaitTilt(monster.kind, monster.id, stepped(view.shownAt, ART_STEP_MS)) : 0;
   const glide = !posing && (spec.gait === "glide" || spec.gait === "slither") && monster.moving ? Math.abs(Math.sin(tick / (spec.gait === "slither" ? 90 : 140) + monster.id)) * 0.04 : 0;
   const ring = view.me.lockedOn === monster.id ? 1 + Math.sin(tick / 160) * 0.04 : 1;
-  const bob = aloft ? flyerBob(monster.kind, tick, monster.id, monster.move !== undefined && monster.move !== null && windup !== null && windup < 1) : 0;
+  const windingUp = monster.move !== undefined && monster.move !== null && windup !== null && windup < 1;
+  const bob = aloft ? flyerBob(monster.kind, tick, monster.id, windingUp) : 0;
   const high = Math.max(0, hawkHeight(monster, tick) + bob);
-  const flap = aloft ? wingScale(monster.kind, tick, monster.id) : RESTING_WINGS;
+  const flap = aloft ? wingScale(monster.kind, tick, monster.id, windingUp) : RESTING_WINGS;
   return { x: foot.x, y: foot.y, zIndex: depthOf(monster.z), opacity: born * (1 - STALLED_FADE * view.dim), lift, glide, tilt, ring, high, flap, stomp, windup, flown };
 };
 

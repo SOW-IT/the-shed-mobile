@@ -7,6 +7,7 @@ import { memberNameMatch, nameMatch, nameWords } from "../../shared/mergeSuggest
 import { gainExp, maxHp, MONSTERS, settledProgress } from "../../shared/plains";
 import { classLearnedOf, healCircle, jobPoints, jobPointsLeft, upgradeState } from "../../shared/plainsJobs";
 import { pointsLeft } from "../../shared/plainsSkills";
+import { MAX_REPEAT } from "./verifyChecks.mjs";
 import {
   BAG_EQUIP_PERSON,
   BEACH_PERSON,
@@ -205,6 +206,13 @@ describe("the Plains checks' fighters", () => {
   test("each check signs in as its own fighter, so checks sharing one backend never move each other's gear, HP or potions", () => {
     const fighters = [BAG_EQUIP_PERSON, BEACH_PERSON, HIGHLANDS_PERSON, FENCE_PERSON, CLASSED_PERSON, CREEP_ARCHER, POTION_PERSON, HP_WATCHER, ...HURT_PEOPLE, ...FOUNTAIN_PEOPLE, LEVEL_UP_WATCHER, ...LEVEL_UP_PEOPLE, MAP_ZOOM_PERSON, HEAL_MAGE, HEAL_FRIEND, SKILLS_BEGINNER, SKILLS_CLASSED, SKILLS_SPENDER, SKILLS_MAXED, QUEST_KILLER, KIT_PERSON, KIT_BEGINNER, ...UPGRADE_CHOOSERS, UPGRADE_LOCKED, UPGRADE_CASTER, UPGRADE_WARPER, UPGRADE_NOVA, UPGRADE_TRIPLE, UPGRADE_PIERCER, UPGRADE_STABBER, UPGRADE_BACKSTABBER, UPGRADE_CRUSHER, UPGRADE_WHIRLER, BOSS_MONKEY_FIGHTER, BOSS_BULL_FIGHTER, RUINS_PERSON, BOSS_GOLEM_FIGHTER, RUINS_IOS_PERSON, MOUNTAINS_PERSON, BOSS_YETI_FIGHTER, MOUNTAINS_IOS_PERSON, TOP_GEAR_PERSON, DESERT_PERSON, OUTPOST_BUYER, OUTPOST_WALKER, OUTPOST_IOS_PERSON, ...FLYERS_PEOPLE];
     expect(new Set(fighters).size).toBe(fighters.length);
+  });
+
+  test("the flyers check has a fresh pair of fighters for every run verify can make of it, none on a leaderboard", () => {
+    expect(FLYERS_PEOPLE.length).toBe(2 * MAX_REPEAT);
+    const flyers = rows().plainsProfiles.filter((profile) => FLYERS_PEOPLE.some((i) => person(i).email === profile.email));
+    expect(flyers).toHaveLength(FLYERS_PEOPLE.length);
+    for (const row of flyers) expect(row).toMatchObject({ level: 50, job: "warrior", kills: 0, deaths: 0 });
   });
 
   test("the ranged creep check's Archer is Lv. 1 with the Starter sword, so a green snail lives through a few arrows", () => {

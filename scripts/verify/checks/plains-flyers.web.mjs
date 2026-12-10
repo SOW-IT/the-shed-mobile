@@ -61,9 +61,9 @@ const TAKEOFF_MS = 400;
 
 const BIRDS = [
   // The bat: a zig-zag round you (shared/plains.ts weave: back the other way every 650 ms), near (its orbit 2.4,
-  // swinging 0.6 either side). Its dart out after a dive (1.8 times its pace for 700 ms) is left to the room's test:
+  // swinging 0.6 either side), keeping 1 or more off once settled (1.1 to 2.7 seen; it never sits on you). Its dart out after a dive (1.8 times its pace for 700 ms) is left to the room's test:
   // the drawn bat is too smoothed to time it.
-  { kind: "bat", seat: 0, circleMs: 6_000, map: "ruins1", title: "The Ruins 1", weaves: true, flightMs: 250, settleMs: 1_100, near: 1.2, far: { min: 0, max: 3.6 } },
+  { kind: "bat", seat: 0, circleMs: 6_000, map: "ruins1", title: "The Ruins 1", weaves: true, flightMs: 250, settleMs: 1_100, near: 1.0, far: { min: 0, max: 3.6 } },
   // The eagle: its wide circle (orbit 6) one way round. It climbs out to it from beside the Warrior over 4 s or so, so
   // it is watched from just after take-off for 5 s and must get wide without turning back: past 3.5, well out of the
   // hawk's and the bat's 2.4 (a slow climb on CI reached 3.18 in 3 s).

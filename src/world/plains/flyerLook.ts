@@ -5,18 +5,18 @@ import type { MonsterKind } from "@shared/plains";
  * different moves and animations to the highlands hawk"). `beatMs`: how long one beat takes, over 2π; `depth`: how far
  * the wings squash the body each beat; `glideShare`: the share of a soaring flier's time spent gliding with its wings
  * held out between bursts of beats; `flutter`: how far a fluttering flier bobs up and down; `hover`: how far it bobs
- * while it winds up a dive.
+ * while it winds up a dive; `holdWings`: it holds its wings spread, still, while it winds up a dive.
  */
-type FlyerLook = { beatMs: number; depth: number; glideShare: number; flutter: number; hover: number };
+type FlyerLook = { beatMs: number; depth: number; glideShare: number; flutter: number; hover: number; holdWings: boolean };
 
 /** The hawk's (and the vulture's): a steady beat, a gentle bob as it winds up. */
-const HAWK_LOOK: FlyerLook = { beatMs: 45, depth: 0.075, glideShare: 0, flutter: 0, hover: 0.12 };
+const HAWK_LOOK: FlyerLook = { beatMs: 45, depth: 0.075, glideShare: 0, flutter: 0, hover: 0.12, holdWings: false };
 
 const LOOKS: Partial<Record<MonsterKind, FlyerLook>> = {
   // Slow, deep beats between long glides; it hangs dead still as it winds up its stoop.
-  eagle: { beatMs: 120, depth: 0.06, glideShare: 0.6, flutter: 0, hover: 0 },
+  eagle: { beatMs: 120, depth: 0.06, glideShare: 0.6, flutter: 0, hover: 0, holdWings: true },
   // A fast, ragged flutter, bobbing all the time.
-  bat: { beatMs: 16, depth: 0.15, glideShare: 0, flutter: 0.12, hover: 0.05 },
+  bat: { beatMs: 16, depth: 0.15, glideShare: 0, flutter: 0.12, hover: 0.05, holdWings: false },
 };
 
 /** A flier drawn still (no beat): its wings part-way down, as the beat used to start. */
@@ -24,9 +24,13 @@ export const RESTING_WINGS = 0.925;
 
 const flyerLook = (kind: MonsterKind): FlyerLook => LOOKS[kind] ?? HAWK_LOOK;
 
-/** How tall its body is drawn this instant as its wings beat (1 is at rest): a glide holds the wings out, flat. */
-export const wingScale = (kind: MonsterKind, now: number, id: number) => {
+/**
+ * How tall its body is drawn this instant as its wings beat (1 is at rest): a glide holds the wings out, flat, and so
+ * does a flier that holds its wings as it winds up a dive (the eagle; CodeRabbit on #886: its beat ran on through it).
+ */
+export const wingScale = (kind: MonsterKind, now: number, id: number, windingUp = false) => {
   const look = flyerLook(kind);
+  if (windingUp && look.holdWings) return 1 - look.depth;
   if (look.glideShare > 0) {
     const cycle = (now / (look.beatMs * 2 * Math.PI * 4) + id * 0.13) % 1;
     if (cycle < look.glideShare) return 1 - look.depth;

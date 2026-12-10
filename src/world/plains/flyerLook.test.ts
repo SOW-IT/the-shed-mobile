@@ -26,4 +26,14 @@ describe("each flier's wings (Daniel, 10 Dec: the eagle and the bat move differe
     expect(flyerBob("eagle", 1234, 2, true)).toBe(0);
     expect(flyerBob("hawk", 1234, 2, true)).not.toBe(0);
   });
+
+  test("the eagle holds its wings spread and still through a wind-up, whenever in its beat it starts; the hawk and bat beat on", () => {
+    // Every 10 ms of a 600 ms wind-up, from starts all through the eagle's beat cycle (CodeRabbit on #886).
+    for (const start of over(3000, 37)) {
+      const windup = Array.from({ length: 61 }, (_, i) => wingScale("eagle", start + i * 10, 2, true));
+      expect(new Set(windup)).toEqual(new Set([1 - 0.06]));
+    }
+    expect(new Set(over(600, 10).map((t) => wingScale("hawk", 1000 + t, 2, true))).size).toBeGreaterThan(1);
+    expect(new Set(over(600, 10).map((t) => wingScale("bat", 1000 + t, 2, true))).size).toBeGreaterThan(1);
+  });
 });

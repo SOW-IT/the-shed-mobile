@@ -4,6 +4,8 @@
 // needs the app's own rules (an event, a request, a group's id) is made by
 // the seed script through the app's mutations.
 
+import { MAX_REPEAT } from "./verifyChecks.mjs";
+
 export const SWEEP_PEOPLE = {
   admin: "sweep.admin@sow.org.au",
   staff: "sweep.staff@sow.org.au",
@@ -279,11 +281,12 @@ export const RUINS_IOS_PERSON = 97;
 // Mountains 3. The Great Yeti check's (plains-great-yeti): a Lv. 50 one, as the Golem King's.
 export const MOUNTAINS_PERSON = 105;
 export const BOSS_YETI_FIGHTER = 106;
-// The flyers check's fighters (plains-flyers): Lv. 50 Warriors, as the Golem King's, a pair a run (verify runs a check
-// up to 3 times on one backend), one to watch a bat in The Ruins 1 and one an eagle in The Mountains 2. Each starts
-// from full HP, since each takes a dive every few seconds while it watches (about 300 HP a bat run), and the HP stays
-// down for the next run: a third run on the same pair fell before the bat dived (#886's CI).
-export const FLYERS_PEOPLE = [107, 108, 109, 110, 111, 112];
+// The flyers check's fighters (plains-flyers): Lv. 50 Warriors, as the Golem King's, a pair a run, one to watch a bat
+// in The Ruins 1 and one an eagle in The Mountains 2. Each starts from full HP, since each takes a dive every few
+// seconds while it watches (about 300 HP a bat run), and the HP stays down for the next run on the same backend: a
+// third run on the same pair fell before the bat dived (#886's CI). Enough pairs for verify's most runs of a check
+// (MAX_REPEAT; CodeRabbit on #886). No kills, so they never reach a leaderboard.
+export const FLYERS_PEOPLE = Array.from({ length: 2 * MAX_REPEAT }, (_, i) => 107 + i);
 // The iOS Mountains check's own fighter (plains-mountains.ios.yaml), apart from the web check's, as for the Ruins.
 export const MOUNTAINS_IOS_PERSON = 104;
 // The Desert check's fighter (plains-desert): a Lv. 50 Warrior (the cap), high enough to teleport to The Desert 1 and
@@ -411,7 +414,7 @@ const plainsRows = (now) => [
   plainsRow(person(MOUNTAINS_PERSON).email, now, { kills: 900, ...RUINS_LEVEL, level: 43, jobSince: now - DAY }),
   plainsRow(person(MOUNTAINS_IOS_PERSON).email, now, { kills: 900, ...RUINS_LEVEL, level: 43, jobSince: now - DAY }),
   plainsRow(person(BOSS_YETI_FIGHTER).email, now, { kills: 900, ...GOLEM_FIGHTER_ROW, jobSkills: WARRIOR_MAXED, jobSince: now - DAY }),
-  ...FLYERS_PEOPLE.map((i) => plainsRow(person(i).email, now, { kills: 900, ...GOLEM_FIGHTER_ROW, jobSince: now - DAY })),
+  ...FLYERS_PEOPLE.map((i) => plainsRow(person(i).email, now, { ...GOLEM_FIGHTER_ROW, jobSince: now - DAY })),
   plainsRow(person(DESERT_PERSON).email, now, { kills: 900, level: 50, job: "warrior", gear: { "dragonslayer-greatsword": 1, "dragonscale-helmet": 1, "dragonscale-plate": 1 }, equipped: { sword: "dragonslayer-greatsword", helmet: "dragonscale-helmet", body: "dragonscale-plate" }, classQuest: { doneAt: 0 }, jobSince: now - DAY }),
   plainsRow(person(OUTPOST_BUYER).email, now, { kills: 900, ...OUTPOST_LEVEL, jobSince: now - DAY }),
   plainsRow(person(OUTPOST_WALKER).email, now, { kills: 900, ...OUTPOST_LEVEL, level: 28, spoils: {}, jobSince: now - DAY }),
