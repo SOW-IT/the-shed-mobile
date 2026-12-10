@@ -13,7 +13,8 @@ const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
 const OUT = arg("out") ?? "check-world-map-zoom";
 const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
 const TIMEOUT_MS = 60_000;
-const BOARD_HEIGHT = 278;
+// HEIGHT in src/world/plains/worldMapLayout.ts: the branch row moved down 10 for The Outpost (#877).
+const BOARD_HEIGHT = 288;
 const LEAST_LABEL_PX = 10;
 // Below this scale the map leaves out its region names (REGION_TITLES_FROM in src/world/plains/worldMapView.ts). The
 // whole map fits a 667x375 window below it since The Mountains and The Desert made the map 1,410 wide (#877, #878), so zoomed

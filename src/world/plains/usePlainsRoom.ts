@@ -775,6 +775,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         } else if (message.t === "skills") {
           learned = message.skills;
           jobLearned = [...(message.jobSkills ?? []), ...(message.jobUpgrades ?? [])];
+          if (message.potions) heldRef.current = message.potions;
         } else if (message.t === "claimed") {
           const answer = claimAnswers.current.get(message.quest);
           claimAnswers.current.delete(message.quest);

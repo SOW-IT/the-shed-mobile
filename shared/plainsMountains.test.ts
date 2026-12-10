@@ -5,6 +5,7 @@ import {
   advance,
   askCast,
   climbMs,
+  TAKEOFF_MS,
   BOSS_FIRST_MAX_MS,
   BOSS_FIRST_MIN_MS,
   bossDropFor,
@@ -299,6 +300,25 @@ describe("the eagle dives from much further than the hawk (Daniel, 9 Dec, 5:31pm
     }
     if (!from) throw new Error("no dive");
     expect(at - (START + 100)).toBeGreaterThanOrEqual(climbMs("eagle", eagle.orbit ?? 0) - STEP_MS);
+    expect(distance(from, field.fighters.target)).toBeGreaterThan(4.5);
+  });
+
+  test("pinned just after it takes off, it still climbs out to its orbit before it dives again (CodeRabbit on #877)", () => {
+    if (!eagle) throw new Error("expected a dive");
+    const m = monster("eagle", { x: 0, z: 0.5 }, "target", { aloftSince: null, lowUntil: START + 100, nextMoveAt: START + 1000, restUntil: 0 });
+    const field = fieldWith("mountains2", [{ id: "target", at: { x: 0, z: 0 } }], [m]);
+    field.fighters.target.hp = 100_000;
+    const diving = (): Monster["move"] => m.move;
+    while (m.aloftSince === null || m.aloftSince === undefined) advance(field, field.now + STEP_MS);
+    // Pinned for 3 s (Pinning Shot at rank 10) once it is off the ground.
+    advance(field, (m.aloftSince ?? 0) + TAKEOFF_MS + STEP_MS);
+    m.pinnedUntil = field.now + 3000;
+    let from: { x: number; z: number } | null = null;
+    while (from === null && field.now < START + 20_000) {
+      advance(field, field.now + STEP_MS);
+      from = diving()?.from ?? null;
+    }
+    if (!from) throw new Error("no dive");
     expect(distance(from, field.fighters.target)).toBeGreaterThan(4.5);
   });
 

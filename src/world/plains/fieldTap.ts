@@ -11,6 +11,7 @@ export const onBody = (cam: Pick<PlainsCamera, "project" | "k">, at: { x: number
 
 type Hits<Sign> = {
   sign: Sign | null;
+  keeper?: boolean;
   fighter: { id: string; tagged: boolean } | null;
   monster: number | null;
   me: boolean;
@@ -18,10 +19,11 @@ type Hits<Sign> = {
   locked: boolean;
 };
 
-type FieldTap<Sign> = { quests: Sign } | { fighter: string } | { lock: number | null } | { mine: true } | null;
+type FieldTap<Sign> = { quests: Sign } | { shop: true } | { fighter: string } | { lock: number | null } | { mine: true } | null;
 
-export const fieldTap = <Sign>({ sign, fighter, monster, me, onStickSide, locked }: Hits<Sign>): FieldTap<Sign> => {
+export const fieldTap = <Sign>({ sign, keeper = false, fighter, monster, me, onStickSide, locked }: Hits<Sign>): FieldTap<Sign> => {
   if (sign !== null) return { quests: sign };
+  if (keeper) return { shop: true };
   if (fighter?.tagged) return { fighter: fighter.id };
   if (monster !== null) return { lock: monster };
   if (fighter) return { fighter: fighter.id };

@@ -7,9 +7,9 @@ type LockedSpot = At & { id: string; title: string; note: string; closed: string
 
 const TOP_ROW = 62;
 const MIDDLE_ROW = 140;
-const BRANCH_ROW = 228;
+const BRANCH_ROW = 238;
 
-export const HEIGHT = 278;
+export const HEIGHT = 288;
 export const SPOTS: Record<MapPlace, At> = {
   garden: { x: 52, y: (TOP_ROW + MIDDLE_ROW) / 2 },
   plains1: { x: 112, y: TOP_ROW },
@@ -32,6 +32,7 @@ export const SPOTS: Record<MapPlace, At> = {
   desert1: { x: 802, y: TOP_ROW },
   desert2: { x: 872, y: MIDDLE_ROW },
   desert3: { x: 942, y: TOP_ROW },
+  outpost: { x: 695, y: 150 },
 };
 export const ROADS: readonly (readonly [MapPlace, MapPlace])[] = [
   ["garden", "plains1"],
@@ -54,6 +55,7 @@ export const ROADS: readonly (readonly [MapPlace, MapPlace])[] = [
   ["highlands3", "desert1"],
   ["desert1", "desert2"],
   ["desert2", "desert3"],
+  ["ruins2", "outpost"],
 ];
 export const LOCKED_SPOTS: readonly LockedSpot[] = [];
 export const REGIONS: readonly Region[] = [
@@ -62,7 +64,7 @@ export const REGIONS: readonly Region[] = [
   { title: "The Highlands", from: 497, to: 740, ground: "highlands" },
   { title: "The Beach", from: 200, to: 520, top: 188, titleX: 232, ground: "beach" },
   { title: "The Desert", from: 740, to: 1230, ground: "desert" },
-  { title: "The Ruins", from: 540, to: 910, top: 160, titleX: 740, ground: "ruins" },
+  { title: "The Ruins", from: 540, to: 910, top: 171, titleX: 795, ground: "ruins" },
   { title: "The Mountains", from: 940, to: 1230, top: 120, titleX: 1160, ground: "mountains" },
 ];
 export const WIDTH = Math.max(...REGIONS.filter((region) => region.top === undefined).map((region) => region.to));

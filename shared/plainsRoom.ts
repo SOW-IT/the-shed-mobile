@@ -180,7 +180,7 @@ export type ServerMessage =
   | { t: "state"; d: 1; now: number; fighters: Delta[]; monsters: Delta[]; events: FieldEvent[]; ack?: number }
   | { t: "saved"; level: number; exp: number; bag: number; batchExp: number; batchKills: number; batchKillsBy?: Kills; batchSpoils?: Claim["spoils"]; batchGear?: Claim["gear"] }
   | { t: "pong"; at: number }
-  | { t: "skills"; skills: Learned; jobSkills?: LearnedJobSkills; jobUpgrades?: LearnedJobSkills; slots?: Slots }
+  | { t: "skills"; skills: Learned; jobSkills?: LearnedJobSkills; jobUpgrades?: LearnedJobSkills; slots?: Slots; potions?: Potions }
   | { t: "claimed"; quest: string; ok: boolean; coins?: number; exp?: number; level?: number }
   /** `why: "level"`: the map is above your level (tooLowFor); older apps read it as any refusal. */
   | { t: "teleport"; to: string; ok: boolean; why?: "level" }
@@ -637,7 +637,11 @@ export class PlainsRoom<Conn> {
     }
     player.skillsDue = false;
     player.skillsAt = now;
+    const before = { ...this.saveCount(player.id) };
     const joined = await this.deps.join(player.id).catch(() => undefined);
+    const after = this.saveCount(player.id);
+    // A save in flight has left `pending` but isn't in `unsent`: its drinks may or may not be in this read.
+    const settled = before.flying === 0 && after.flying === 0 && after.landed === before.landed;
     if (this.players.get(conn) !== player || player.skillsAt !== now || !this.field) return;
     if (joined === undefined) player.skillsDue = true;
     if (!joined) return;
@@ -646,7 +650,17 @@ export class PlainsRoom<Conn> {
     const jobSkills = classLearnedOf(joined.jobSkills, joined.jobUpgrades, job);
     setSkills(this.field, player.id, skills);
     setJob(this.field, player.id, job, jobSkills, joined.equipped === undefined ? undefined : gearSeen(joined.equipped));
-    this.deps.send(conn, { t: "skills", skills, slots: slotsFor(skills, joined.hud), ...(job ? learnedFields(jobSkills, player.upgradeSet) : {}) });
+    const potions = settled ? this.heldPotions(player, joined) : undefined;
+    const fighter = this.field.fighters[player.id];
+    if (fighter && potions) fighter.potions = potions;
+    if (!settled) player.skillsDue = true;
+    this.deps.send(conn, { t: "skills", skills, slots: slotsFor(skills, joined.hud), ...(potions ? { potions } : {}), ...(job ? learnedFields(jobSkills, player.upgradeSet) : {}) });
+  }
+
+  /** The saved potions less what this player drank that isn't saved yet: drinks sent in a claim, and the batch being built. */
+  private heldPotions(player: Player, joined: Joined): Potions {
+    const unsaved = [...player.unsent.filter((sent) => sent.batch > savedUpTo(sent, joined)).map((sent) => sent.potions ?? {}), player.pending.potions];
+    return unsaved.reduce((held, drunk) => afterDrinking(held, drunk), potionsOf(joined.potions));
   }
 
   /** `forOldApp`: the room claims for an app that can't (claimForOldApp), wherever the fighter stands. */
