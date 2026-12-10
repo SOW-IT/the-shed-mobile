@@ -329,7 +329,9 @@ export const OUTPOST_SPARES = ["iron-helmet", "bronze-helmet", "leather-cap", "s
 export const OUTPOST_SOLD_SPARE = "leather-cap";
 const OUTPOST_LEVEL = { level: 30, job: "warrior", gear: { "knight-greatsword": 1, ...Object.fromEntries(OUTPOST_SPARES.map((id) => [id, 1])) }, equipped: { sword: "knight-greatsword" }, spoils: Object.fromEntries(OUTPOST_SPOILS.map((id) => [id, 2])), classQuest: { doneAt: 0 } };
 const BEACH_LEVEL = { level: 15, job: "warrior", gear: { "apprentice-greatsword": 1 }, equipped: { sword: "apprentice-greatsword" }, classQuest: { doneAt: 0 } };
-const HEAL_MAGE_ROW = { level: 12, hp: 5, job: "mage", jobSkills: [{ id: "groupheal", level: 1 }], gear: { "apprentice-staff": 1 }, equipped: { sword: "apprentice-staff" }, classQuest: { doneAt: 0 } };
+// The Mage starts at 40 HP, not 5: at 5 a snail by the gate killed it before it could heal (#885's CI shard).
+// 40 still leaves room for three full self-heals (128 - 40 = 88, three heals are 75).
+const HEAL_MAGE_ROW = { level: 12, hp: 40, job: "mage", jobSkills: [{ id: "groupheal", level: 1 }], gear: { "apprentice-staff": 1 }, equipped: { sword: "apprentice-staff" }, classQuest: { doneAt: 0 } };
 const CLASSED = { level: 12, job: "archer", jobSkills: [{ id: "doubleshot", level: 2 }, { id: "rollshot", level: 1 }], gear: { "apprentice-bow": 1 }, equipped: { sword: "apprentice-bow" }, classQuest: { doneAt: 0 } };
 const SKILLS_BEGINNER_ROW = { level: 6, skills: [{ id: "heavy", level: 2 }, { id: "dash", level: 1 }], gear: { "bronze-sword": 1 }, equipped: { sword: "bronze-sword" } };
 const SKILLS_CLASSED_ROW = { level: 16, job: "warrior", jobSkills: [{ id: "cleave", level: 4 }, { id: "rush", level: 2 }], gear: { "apprentice-greatsword": 1 }, equipped: { sword: "apprentice-greatsword" }, classQuest: { doneAt: 0 } };

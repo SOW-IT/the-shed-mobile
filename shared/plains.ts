@@ -1204,6 +1204,7 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     portals: [
       { to: "highlands2", ...NEAR_GATE, title: "The Highlands 2" },
       { to: "desert1", ...FAR_GATE, title: "The Desert 1" },
+      { to: "outpost", ...BRANCH_GATE, title: "The Outpost" },
     ],
     signpost: { ...SIGNPOST_SPOT, quests: "highlands3" },
     trees: fieldTrees("highlands3", ["pine", "round"], [[6.4, -4.4], [2.4, -2.2], [-3, -4], [-5.8, -1.4], [-2.2, 1.2], [-4.4, 5.2], [4.4, 2]]),
@@ -1242,10 +1243,8 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     recommended: [31, 35],
     monsters: ["mummy", "mummy", "stone-golem"],
     start: { x: -9.4, z: 6.4 },
-    portals: [
-      { to: "ruins2", ...NEAR_GATE, title: "The Ruins 2" },
-      { to: "mountains1", ...FAR_GATE, title: "The Mountains 1" },
-    ],
+    // A dead end (Daniel, 10 Dec: "the ruins 3 should lead to nothing else"): The Mountains are reached through The Outpost.
+    portals: [{ to: "ruins2", ...NEAR_GATE, title: "The Ruins 2" }],
     signpost: { ...SIGNPOST_SPOT, quests: "ruins3" },
     trees: fieldTrees("ruins3", ["pine", "round"], [[-5.4, -4.2], [-0.6, -3.4], [5.2, -2.4], [-4.6, 1.2], [-2.4, -0.8], [3.6, 2.6], [-4.2, 5.4]]),
     maxKillsPerMinute: 20,
@@ -1257,7 +1256,7 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     monsters: ["mountain-goat", "mountain-goat", "wolf"],
     start: { x: -9.4, z: 6.4 },
     portals: [
-      { to: "ruins3", ...NEAR_GATE, title: "The Ruins 3" },
+      { to: "outpost", ...NEAR_GATE, title: "The Outpost" },
       { to: "mountains2", ...FAR_GATE, title: "The Mountains 2" },
     ],
     signpost: { ...SIGNPOST_SPOT, quests: "mountains1" },
@@ -1286,7 +1285,10 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     recommended: [43, 47],
     monsters: ["eagle", "eagle", "yeti"],
     start: { x: -9.4, z: 6.4 },
-    portals: [{ to: "mountains2", ...NEAR_GATE, title: "The Mountains 2" }],
+    portals: [
+      { to: "mountains2", ...NEAR_GATE, title: "The Mountains 2" },
+      { to: "desert1", ...FAR_GATE, title: "The Desert 1" },
+    ],
     signpost: { ...SIGNPOST_SPOT, quests: "mountains3" },
     trees: fieldTrees("mountains3", ["pine"], [[-5.2, -4], [-0.4, -3.6], [5.4, -2.6], [-4.4, 1.4], [-2.2, -0.6], [3.8, 2.4], [-4.4, 5.4]]),
     snowfall: 30,
@@ -1302,6 +1304,7 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     portals: [
       { to: "highlands3", ...NEAR_GATE, title: "The Highlands 3" },
       { to: "desert2", ...FAR_GATE, title: "The Desert 2" },
+      { to: "mountains3", ...BRANCH_GATE, title: "The Mountains 3" },
     ],
     signpost: { ...SIGNPOST_SPOT, quests: "desert1" },
     trees: fieldTrees("desert1", ["cactus", "palm", "cactus"], [[-5.6, -3.8], [0.2, -4.5], [6.2, -3], [-4.4, 1.4], [-1, 2.8], [4.6, 1.2], [6.6, 5]]),
@@ -1336,7 +1339,12 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     recommended: [30, null],
     monsters: [],
     start: { x: -9.4, z: 6.4 },
-    portals: [{ to: "ruins2", ...NEAR_GATE, title: "The Ruins 2" }],
+    // In the middle of the three maps it joins (Daniel, 10 Dec).
+    portals: [
+      { to: "ruins2", ...NEAR_GATE, title: "The Ruins 2" },
+      { to: "mountains1", ...FAR_GATE, title: "The Mountains 1" },
+      { to: "highlands3", ...BRANCH_GATE, title: "The Highlands 3" },
+    ],
     trees: fieldTrees("outpost", ["pine", "round"], [[-5.6, -3.6], [-1.2, -4.4], [4.4, -4.2], [7.8, -0.8], [5.4, 3.6], [-1.6, 1.6]]),
     maxKillsPerMinute: 0,
     keeper: { x: DANIEL_KIM.x, z: DANIEL_KIM.z },

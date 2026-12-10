@@ -102,11 +102,13 @@ const swingUntilHit = (field: Field, who: string, until: number) => {
 };
 
 describe("The Mountains 1 to 3 (guide #862, work item 3)", () => {
-  test("The Ruins 3's far gate leads to The Mountains 1, then on to 2 and 3 and back, Lv. 35-39, 39-43 and 43-47 (Daniel, 8 Dec, Q2)", () => {
-    expect(PLAINS.ruins3.portals.find((p) => p.to === "mountains1")).toMatchObject({ x: 10.6, z: -7.4, title: "The Mountains 1" });
-    expect(PLAINS.mountains1.portals.map((p) => p.to)).toEqual(["ruins3", "mountains2"]);
+  test("The Outpost's far gate leads to The Mountains 1, then on to 2 and 3 and back, and The Mountains 3 on to The Desert 1, Lv. 35-39, 39-43 and 43-47 (Daniel, 10 Dec)", () => {
+    expect(PLAINS.outpost.portals.find((p) => p.to === "mountains1")).toMatchObject({ x: 10.6, z: -7.4, title: "The Mountains 1" });
+    expect(PLAINS.ruins3.portals.some((p) => p.to === "mountains1")).toBe(false);
+    expect(PLAINS.mountains1.portals.map((p) => p.to)).toEqual(["outpost", "mountains2"]);
     expect(PLAINS.mountains2.portals.map((p) => p.to)).toEqual(["mountains1", "mountains3"]);
-    expect(PLAINS.mountains3.portals.map((p) => p.to)).toEqual(["mountains2"]);
+    expect(PLAINS.mountains3.portals.map((p) => p.to)).toEqual(["mountains2", "desert1"]);
+    expect(PLAINS.mountains3.portals.find((p) => p.to === "desert1")).toMatchObject({ x: 10.6, z: -7.4, title: "The Desert 1" });
     expect(MOUNTAINS.map(recommendedLabel)).toEqual(["Lv. 35-39", "Lv. 39-43", "Lv. 43-47"]);
     expect(MOUNTAINS.map(levelToEnter)).toEqual([35, 39, 43]);
     expect(tooLowFor(34, "mountains1")).toBe(true);
@@ -118,16 +120,16 @@ describe("The Mountains 1 to 3 (guide #862, work item 3)", () => {
     expect(isPlainsMap("mountains")).toBe(false);
   });
 
-  test("no gate is shut any more: The Ruins 3's far gate is a portal, and no map has a shut gate", () => {
-    expect(portalAt("ruins3", { x: 10.6, z: -7.4 })?.to).toBe("mountains1");
+  test("no gate is shut any more: The Outpost's far gate is a portal, and no map has a shut gate", () => {
+    expect(portalAt("outpost", { x: 10.6, z: -7.4 })?.to).toBe("mountains1");
     for (const map of Object.keys(PLAINS) as PlainsMap[]) {
       expect(PLAINS[map].shut, map).toBeUndefined();
       for (const gate of GATE_SPOTS) expect(shutGateAt(map, gate), map).toBeNull();
     }
   });
 
-  test("a Lv. 1 fighter on The Ruins 3's far gate is taken to The Mountains 1: portals take anyone", () => {
-    const field = fieldWith("ruins3", [{ id: "me", at: { x: 10.6, z: -7.4 } }], []);
+  test("a Lv. 1 fighter on The Outpost's far gate is taken to The Mountains 1: portals take anyone", () => {
+    const field = fieldWith("outpost", [{ id: "me", at: { x: 10.6, z: -7.4 } }], []);
     field.fighters.me.level = 1;
     expect(ofKind(stepTo(field, START + PORTAL_STAND_MS + 100), "portal")[0]).toMatchObject({ fighter: "me", to: "mountains1" });
   });
