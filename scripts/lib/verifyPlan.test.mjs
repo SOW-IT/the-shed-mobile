@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { matchesGlob } from "node:path";
 import { describe, expect, test } from "vitest";
 import {
   allRoutes,
@@ -11,6 +12,7 @@ import {
   planVerification,
   resolveRoutes,
   routeSlug,
+  splitGlob,
   SWEEP_TOOLING,
   touchesNativeCode,
 } from "./verifyPlan.mjs";
@@ -129,6 +131,37 @@ describe("helpers", () => {
   });
 });
 
+describe("splitGlob", () => {
+  test("a brace list of plain names becomes exact paths", () => {
+    expect(splitGlob("shared/{world,plains}.ts")).toEqual({ exact: new Set(["shared/world.ts", "shared/plains.ts"]), patterns: [] });
+  });
+
+  test("wildcards stay patterns, item by item", () => {
+    expect(splitGlob("convex/{attendance*,events}.ts")).toEqual({ exact: new Set(["convex/events.ts"]), patterns: ["convex/attendance*.ts"] });
+    expect(splitGlob("src/world/**")).toEqual({ exact: new Set(), patterns: ["src/world/**"] });
+  });
+
+  test("anything it doesn't expand is passed on as written", () => {
+    for (const glob of ["a/{b}.ts", "a/{b,{c,d}}.ts", "a/{b,c}/{d,e}.ts", "a/!(b).ts"]) expect(splitGlob(glob)).toEqual({ exact: new Set(), patterns: [glob] });
+    expect(splitGlob("LICENSE")).toEqual({ exact: new Set(["LICENSE"]), patterns: [] });
+  });
+
+  test("gives matchesGlob's answer for every glob in the map, on every tracked file it could name", () => {
+    const tracked = execFileSync("git", ["ls-files"], { encoding: "utf8" }).split("\n").filter(Boolean);
+    const globs = [...realMap.static, ...realMap.core, ...Object.values(realMap.areas).flatMap((area) => area.files)];
+    const differ = globs.flatMap((glob) => {
+      const { exact, patterns } = splitGlob(glob);
+      // A file outside the folder before the glob's first special character can't match it either way.
+      const folder = glob.slice(0, glob.search(/[*?[{]|$/)).replace(/[^/]*$/, "");
+      const named = tracked.filter((file) => file.startsWith(folder));
+      const wanted = named.filter((file) => matchesGlob(file, glob));
+      const got = named.filter((file) => exact.has(file) || patterns.some((pattern) => matchesGlob(file, pattern)));
+      return wanted.length === got.length && wanted.every((file, i) => file === got[i]) ? [] : [glob];
+    });
+    expect(differ).toEqual([]);
+  });
+});
+
 describe("the checked-in feature map", () => {
   test("an area narrows only areas that exist, and every game's check stays in some area", () => {
     for (const [name, area] of Object.entries(realMap.areas)) {
@@ -136,6 +169,18 @@ describe("the checked-in feature map", () => {
     }
     const listed = new Set(Object.values(realMap.areas).flatMap((area) => area.checks ?? []));
     for (const name of ["hop", "chase", "crossing", "slicer", "snakes", "swoop-letterbox", "cafe-memory", "arcade-podium"]) expect(listed.has(name), name).toBe(true);
+  });
+
+  test("a Plains file or Plains art opens the Plains, not every World check or the whole app", () => {
+    for (const file of ["shared/plainsJobs.ts", "src/world/plains/PlainsView.tsx", "convex/plainsParty.ts", "plains-server/src/index.ts", "assets/images/plains/boar.png"]) {
+      expect(classify(file, realMap), file).toEqual({ kind: "area", areas: ["plains"] });
+    }
+    // The World still runs the Plains checks: a World change can break the way in.
+    const plains = realMap.areas.plains.checks;
+    expect(plains.filter((name) => !realMap.areas.world.checks.includes(name))).toEqual([]);
+    expect(planVerification({ changed: ["src/world/Garden.tsx"], map: realMap }).areas).toEqual(["world"]);
+    // The app's own images, fonts and sounds are still core.
+    for (const file of ["assets/images/icon.png", "assets/fonts/Inter.ttf", "assets/sounds/coin.mp3"]) expect(classify(file, realMap).kind, file).toBe("core");
   });
 
   test("covers every tracked file", () => {

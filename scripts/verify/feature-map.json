@@ -15,6 +15,7 @@
     ".coderabbit.yaml",
     ".greptile/**",
     "knip.jsonc",
+    "plains-server/.gitignore",
     "eslint-suppressions.json",
     "skills-lock.json",
     "vitest.config.ts",
@@ -42,7 +43,9 @@
     "store.config.json",
     "tsconfig.json",
     "vercel.json",
-    "assets/**",
+    "assets/fonts/**",
+    "assets/sounds/**",
+    "assets/images/*",
     "web/**",
     "web/.vercelignore",
     "web/.well-known/**",
@@ -157,17 +160,19 @@
         "src/components/AttendanceRow.tsx",
         "src/lib/{attendanceCsv,checkInDevice,rollCallColumns}.ts",
         "src/hooks/useAttendanceSubgroup.ts",
-        "convex/{attendance*,events,eventGuests,checkIn,memberCount,memberPairSuggestions,memberRoles,mergeSuggestions,rollCallOrder,rosterHistory,staffMembers}.ts",
-        "shared/{rollcall*,attendanceMemberMeta,attendanceTags,checkIn*,eventGuests,memberMerge,memberRole,mergeSuggestions,rollCallLikelihood}.ts"
+        "convex/{attendance*,events,eventGuests,checkIn,memberCount,memberPairSuggestions,memberRoles,mergeSuggestions,rollCallOrder,rosterHistory,staffMembers,twigAbsences}.ts",
+        "shared/{rollcall*,attendanceMemberMeta,attendanceTags,checkIn*,eventGuests,memberMerge,memberRole,mergeSuggestions,rollCallLikelihood,twigAbsence}.ts"
       ],
       "routes": [
         "/attendance",
         "/attendance/event/{eventId}",
         "/attendance/member/member%3A{memberId}",
         "/attendance/merges",
+        "/attendance?absences=mine",
+        "/attendance?absences=new",
         "/checkin/{checkInToken}"
       ],
-      "checks": ["small-targets", "merge-suggestions"]
+      "checks": ["small-targets", "merge-suggestions", "twig-absence"]
     },
     "insights": {
       "files": [
@@ -268,7 +273,7 @@
         "convex/{gameScores,gameScoreData,gameCharacters,gamePlayers}.ts",
         "shared/{games,gameCharacters,names,leaderboard,cafeGames,cafeReversi,cafeMancala,cafeMemory}.ts"
       ],
-      "routes": ["/games", "/games/cafe", "/games/shooter", "/games/runner", "/games/flappy", "/games/glider", "/games/hop", "/games/chase", "/games/crossing", "/games/snakes", "/games/slicer", "/games/leaderboard", "/games/leaderboard?game=runner", "/games/leaderboard?game=glider", "/games/leaderboard?game=hop", "/games/leaderboard?game=chase", "/games/leaderboard?game=crossing", "/games/leaderboard?game=snakes", "/games/leaderboard?game=slicer"],
+      "routes": ["/games", "/games/cafe", "/games/shooter", "/games/runner", "/games/flappy", "/games/glider", "/games/hop", "/games/chase", "/games/crossing", "/games/snakes", "/games/doubles", "/games/stack", "/games/slicer", "/games/leaderboard", "/games/leaderboard?game=runner", "/games/leaderboard?game=glider", "/games/leaderboard?game=hop", "/games/leaderboard?game=chase", "/games/leaderboard?game=crossing", "/games/leaderboard?game=snakes", "/games/leaderboard?game=slicer"],
       "checks": ["arcade-podium", "arcade-cards", "game-over-back", "leaderboard-link-tab", "leaderboard-hub", "leaderboard-in-game", "status-bar-after-game", "coins-rewin", "games-landscape"]
     },
     "games-cafe": {
@@ -340,6 +345,24 @@
       "routes": ["/games/snakes", "/games/snakes?preview=long"],
       "checks": ["snakes"]
     },
+    "games-doubles": {
+      "narrows": ["games"],
+      "files": [
+        "src/components/games/{DoublesGame,DoublesBoard}.tsx",
+        "src/lib/games/{doubles,doublesTuning}.ts"
+      ],
+      "routes": ["/games/doubles", "/games/leaderboard?game=doubles", "/games/doubles?drill=tiles"],
+      "checks": ["doubles"]
+    },
+    "games-stack": {
+      "narrows": ["games"],
+      "files": [
+        "src/components/games/StackGame.tsx",
+        "src/lib/games/{stack,stackTuning}.ts"
+      ],
+      "routes": ["/games/stack", "/games/leaderboard?game=stack", "/games/stack?autoplay=40"],
+      "checks": ["stack"]
+    },
     "games-slicer": {
       "narrows": ["games"],
       "files": [
@@ -361,11 +384,24 @@
         "src/components/games/{GamesMenu,CoinCounter}.tsx",
         "src/world/**",
         "src/hooks/useWorldOnline.ts",
-        "convex/{world,worldData,worldHome,worldNotices,coins,coinsBackfill,cafeGames,cafeGamesData,farm,farmData,animals,versus}.ts",
-        "shared/{world,worldPath,worldNotices,home,coins,ball,names,cafeGames,cafeReversi,cafeMancala,farm,animals,nap}.ts"
+        "convex/{world,worldData,worldHome,worldNotices,coins,coinsBackfill,coinsGift,cafeGames,cafeGamesData,farm,farmData,animals,versus,plains,plainsCombatData,plainsHudData,plainsParty,plainsRest,plainsServer}.ts",
+        "plains-server/**",
+        "shared/{world,worldPath,worldNotices,home,coins,ball,names,cafeGames,cafeReversi,cafeMancala,farm,animals,nap,plains,plainsCombat,plainsDelta,plainsClassNotice,plainsFountain,plainsGear,plainsHud,plainsJobs,plainsParty,plainsPotions,plainsRoom,plainsSkills,plainsSignature,plainsToken,plainsVisits}.ts"
       ],
-      "routes": ["/world", "/world?sheet=character", "/world?sheet=poke", "/world?sheet=arcade", "/world?preview=chat-older", "/world?preview=chat-start", "/world?preview=arcade-crowd", "/world?preview=garden-table", "/games", "/games/runner", "/games/flappy", "/games/glider", "/games/hop", "/games/chase", "/games/crossing", "/games/slicer", "/games/snakes", "/world-calendar", "/world-praise", "/world-devotionals"],
-      "checks": ["farm-help-notices", "farm-animals", "farm-chat-over-prices", "chapel-pews", "arcade-podium", "arcade-cards", "coins-podium", "rps-ask", "person-card", "backyard-chat", "world-chat-scroll", "world-chat-paging", "outfits", "eye-shapes", "character-camera", "steps-drag", "mahjong", "mahjong-landscape", "mahjong-landscape-option", "mahjong-landscape-popup", "mahjong-landscape-look", "world-fullscreen", "home-furniture", "world-idle-commits", "arcade-crowd", "garden-chairs", "world-nap"]
+      "routes": ["/world", "/world?sheet=character", "/world?sheet=poke", "/world?sheet=arcade", "/world?preview=chat-older", "/world?preview=chat-start", "/world?preview=arcade-crowd", "/world?preview=garden-table", "/games", "/games/runner", "/games/flappy", "/games/glider", "/games/hop", "/games/chase", "/games/crossing", "/games/slicer", "/games/snakes", "/games/doubles", "/games/stack", "/world-calendar", "/world-praise", "/world-devotionals"],
+      "checks": ["farm-help-notices", "farm-animals", "farm-chat-over-prices", "chapel-pews", "arcade-podium", "arcade-cards", "coins-podium", "rps-ask", "person-card", "backyard-chat", "world-chat-scroll", "world-chat-paging", "outfits", "eye-shapes", "character-camera", "steps-drag", "mahjong", "mahjong-landscape", "mahjong-landscape-option", "mahjong-landscape-popup", "mahjong-landscape-look", "world-fullscreen", "home-furniture", "world-idle-commits", "arcade-crowd", "garden-chairs", "world-nap", "fountain-aura", "plains-class-hud", "plains-skill-ready", "plains-ranged-creep", "wilfred-potions", "plains-player-hp", "plains-class-moves", "plains-bag-equip", "plains-teleport", "plains-portal-level", "plains-beach", "plains-highlands", "plains-pierce-charge", "plains-party", "plains-chat-reactions", "plains-others-level-up", "world-map-counts", "plains-top-fence", "plains-class-notice", "world-map-zoom", "plains-group-heal", "plains-skills-hud", "plains-kill-quest", "plains-quest-maps", "plains-skill-cancel", "plains-own-stats", "plains-skill-tree", "plains-mage-upgrades", "plains-archer-upgrades", "plains-rogue-upgrades", "plains-key-aim", "plains-warrior-upgrades", "plains-hpbar-now", "plains-giant-monkey", "plains-giant-bull", "plains-ruins", "plains-golem-king", "plains-top-gear", "plains-mountains", "plains-great-yeti", "plains-desert", "plains-outpost", "plains-flyers"]
+    },
+    "plains": {
+      "narrows": ["world"],
+      "files": [
+        "src/world/plains/**",
+        "assets/images/plains/**",
+        "convex/plains*.ts",
+        "plains-server/**",
+        "shared/plains*.ts"
+      ],
+      "routes": ["/world", "/world?sheet=character"],
+      "checks": ["person-card", "fountain-aura", "plains-class-hud", "plains-skill-ready", "plains-ranged-creep", "wilfred-potions", "plains-player-hp", "plains-class-moves", "plains-bag-equip", "plains-teleport", "plains-portal-level", "plains-beach", "plains-highlands", "plains-pierce-charge", "plains-party", "plains-chat-reactions", "plains-others-level-up", "world-map-counts", "plains-top-fence", "plains-class-notice", "world-map-zoom", "plains-group-heal", "plains-quest-maps", "plains-skill-cancel", "plains-own-stats", "plains-skill-tree", "plains-mage-upgrades", "plains-archer-upgrades", "plains-rogue-upgrades", "plains-key-aim", "plains-warrior-upgrades", "plains-hpbar-now", "plains-giant-monkey", "plains-giant-bull", "plains-ruins", "plains-golem-king", "plains-top-gear", "plains-mountains", "plains-great-yeti", "plains-desert", "plains-outpost", "plains-flyers"]
     },
     "mahjong": {
       "files": [

@@ -16,8 +16,8 @@ _Avoid_: game, metaverse, Shed World (in copy, it's "the World")
 
 **Place**:
 One area of the World you can walk to: the Garden, the Chapel, the Campfire,
-the Café, the Beach or the Library, plus each person's home.
-_Avoid_: level, map, scene
+the Café, the Beach or the Library, plus each person's home and each map.
+_Avoid_: level, scene, map (that's one part of a field)
 
 **Garden**:
 The place everyone arrives in, with the paths to every other place.
@@ -119,13 +119,15 @@ day.
 _Avoid_: garden (that's the shared place), farm (alone, in copy)
 
 **Bag**:
-Where someone's seeds, feed and harvest are kept.
+Where someone's seeds, feed and harvest are kept, and, on its Fields tab,
+their spoils, potions and gear. In a map, the Bag button's count is their
+spoils and gear (not the Starter sword), drops not saved yet included.
 _Avoid_: inventory
 
 **Shop**:
 A character who trades in SOW coins: the Café's shop sells furniture, and the
 farm shop by the Garden's flower bed sells seeds, animals and feed and buys
-crops and eggs.
+crops and eggs, and Wilfred Teh sells gear and potions and buys spoils.
 _Avoid_: store
 
 **Notice board**:
@@ -167,3 +169,619 @@ _Avoid_: round, game
 **Faan**:
 Mahjong's scoring unit. A hand needs at least the table's minimum to win, and
 counts no higher than its cap.
+
+## The Plains
+
+Being designed: [docs/plains/DESIGN.md](../plains/DESIGN.md),
+[ADR 0024](../adr/0024-plains-live-map-on-durable-objects.md); visits: [ADR 0025](../adr/0025-plains-newest-visit-wins.md).
+
+Planned for PR 3: the Bag gets a Fields tab for spoils and gear, and Wilfred
+Teh becomes a Shop that sells gear and buys spoils.
+
+**Field**:
+A group of maps where people fight monsters together to earn EXP and level
+up: The Plains (reached through a portal from the Garden), The Forest
+(through the far portal of The Plains 3), The Beach (through The Forest 1's
+branch gate), The Highlands (through the far portal of The Forest 3), The
+Ruins (through The Highlands 2's branch gate), The Mountains (through The
+Outpost's far gate) and The Desert (through The Highlands 3's far gate or
+The Mountains 3's far gate). The Ruins 3 is a dead end.
+_Avoid_: dungeon, RPG (in copy), zone
+
+**The Plains**:
+The first field, made of The Plains 1, 2 and 3.
+
+**The Forest**:
+The second field, for levels 9 to 18: The Forest 1 (Lv. 9-12, mushrooms that
+hop at you and slimes that bounce), The Forest 2 (Lv. 12-15, horned mushrooms
+and blue slimes) and The Forest 3 (Lv. 15-18, monkeys that throw coconuts and
+snakes that lunge), each reached through the far portal of the one before.
+
+**The Beach**:
+A side road off The Forest 1, for levels 13 to 16: The Beach 1 (Lv. 13-14,
+crabs that scuttle sideways and trotting pigs) and The Beach 2 (Lv. 15-16,
+pigs with ribbons and lobsters). Not the Garden-side Beach older apps reach,
+which is a place of its own and keeps its name.
+_Avoid_: Beach (alone, for these maps), coast
+
+**The Highlands**:
+The third field on the main road, for levels 18 to 27, after The Forest 3: The
+Highlands 1 (Lv. 18-21, deer that bound and boars), The Highlands 2 (Lv.
+21-24, boars and hawks that dive) and The Highlands 3 (Lv. 24-27, hawks and
+bulls that charge), each reached through the far portal of the one before.
+Since the Ruins opened, The Highlands 3 is off the main road; its far gate
+leads on to The Desert.
+_Avoid_: hills
+
+**The Ruins**:
+The fourth field on the main road, for levels 23 to 35, through The Highlands
+2's branch gate: The Ruins 1 (Lv. 23-27, bats that dart in and out and
+skeletons), The Ruins 2 (Lv. 27-31, skeletons and mummies) and The Ruins 3 (Lv.
+31-35, mummies and stone golems that slam), each reached through the far
+portal of the one before. The Golem King is The Ruins 3's boss.
+_Avoid_: dungeon, temple, tomb
+
+**The Mountains**:
+The field for levels 35 to 47, through The Outpost's far gate: The Mountains 1 (Lv. 35-39, mountain goats that butt and wolves),
+The Mountains 2 (Lv. 39-43, wolves and eagles that dive) and The Mountains 3
+(Lv. 43-47, eagles and yetis that slam), each reached through the far portal
+of the one before. The Great Yeti is The Mountains 3's boss. The Mountains 3's
+far gate leads on to The Desert 1.
+_Avoid_: peaks, the mountain, snowfield
+
+**Shut gate**:
+A gate that looks like a greyed portal with a lock and takes no one, for a
+region not open yet, with a locked spot on the World map. None is left since
+the Mountains opened.
+
+**Deep snow**:
+Pale patches in The Mountains, off the road between the gates, that you walk
+through more slowly. Monsters aren't slowed. The road (**packed snow**) is
+clear of it.
+_Avoid_: drift, snowbank
+
+**Snowfall**:
+Snow falling over the screen in The Mountains, light in The Mountains 1 and
+thicker in 3. Only drawn; it changes nothing.
+
+**Pack**:
+Wolves hunt in packs: when one wolf starts chasing someone, every wolf near it
+that is chasing no one joins the chase. Wolves spawn near each other.
+_Avoid_: group, party (a party is people)
+
+**The Desert**:
+The field for levels 47 to 62, through The Highlands 3's far gate or The
+Mountains 3's far gate (into The Desert 1's branch gate): The Desert
+1 (Lv. 47-52, scorpions whose sting poisons and sand worms that burrow), The
+Desert 2 (Lv. 52-57, sand worms and vultures that circle and dive) and The
+Desert 3 (Lv. 57-62, vultures and sand worms), each reached through the far
+portal of the one before. The Sand Wyrm is The Desert 3's boss. Cacti stand
+where other fields have trees.
+_Avoid_: dunes, wasteland, sands
+
+**Poison**:
+What a scorpion's sting leaves: four more small hits, a second apart, shown as
+green numbers. Armour doesn't cut it; Iron Wall and a shield do. Another sting
+starts the four again; it never stacks.
+_Avoid_: bleed, damage over time (in copy)
+
+**Burrow**:
+A sand worm's move: it sinks into the sand while a red ring shows where you
+stand, runs under the sand and bursts up in the ring, hurting whoever is still
+in it. Walk out of the ring to dodge it. The Sand Wyrm burrows too, with a
+bigger ring.
+_Avoid_: dig, tunnel
+**The Outpost**:
+A traders' camp in the middle of The Ruins 2, The Highlands 3 and The
+Mountains 1, joined to each: a map with no monsters, no signpost and no
+quests, where Daniel Kim keeps his shop. Its portals lead back to The Ruins 2
+(near), on to The Mountains 1 (far) and to The Highlands 3 (branch); The Ruins
+2's and The Highlands 3's branch gates lead in. Anyone may walk in through a
+portal, at any level, and those portals never say your level is too low; only
+the World map's teleport needs Lv. 30 ("Lv. 30+").
+_Avoid_: base, camp, town (as its name)
+
+**Daniel Kim**:
+The shopkeeper who stands in The Outpost: tap him to open his shop. He sells
+every piece of gear from Lv. 30 (Runed, Obsidian, Dragonscale and Sunforged armour and
+the Lv. 30, 40 and 50 class weapons), every potion including the Elixirs, and buys
+spoils and gear, like Wilfred Teh. He has no Class tab. He stands solid: you
+walk round him, as round a tree trunk.
+
+**Map**:
+One numbered part of a field, like The Plains 2 or Forest 1. Each map is a
+place of its own, bigger than other places, with the view following you.
+Portals join neighbouring maps, and each portal shows its map's
+**recommended level**. A portal takes you at any level (since 6 Dec): below
+the map's lowest recommended level it warns "Your level is too low for this
+area" and still takes you (The Outpost's portal never warns). Only the World
+map's teleport is locked below that level. Each map has its own trees, with trunks you and the monsters walk
+round, scattered through the middle of the map and kept well clear of every
+edge (since 8 Dec; they used to line the side edges, where monsters got
+stuck), and a wooden **fence** along its top (since 7 Dec) that nobody,
+monster or person, gets past into the sky.
+_Avoid_: level, stage, zone
+
+**In sight**:
+What is near enough the view to be drawn at all: the box round the camera,
+moved two tiles at a time. Plants (since 4 Dec 2026) and butterflies (since 9
+Dec 2026) out of sight are not drawn, so they cost nothing. Monsters out of
+view are left out by a check of their own; people are always drawn. Nothing in
+sight is ever left out.
+_Avoid_: culled, on screen (it is a little bigger than the screen)
+
+**Portal**:
+A gate at a map's edge to its neighbour; you walk onto it and stand for a
+moment; any level.
+_Avoid_: travel (in copy)
+
+**Branch gate**:
+A third portal, in the middle of a map's bottom edge, leading off the main
+road: The Forest 1's to The Beach 1. The Plains 3 has none.
+
+**Teleport**:
+The World map's jump to any map at or under your level, from anywhere in the
+fields or the Garden.
+_Avoid_: travel (in copy)
+
+**Level**:
+How far a person has come in the fields, from 1 to 50 (30 until 8 Dec 2026). The EXP to the next
+level (the bar) is 74 at level 1 and grows 1.29 times a level, and 1.71 times
+on the first level of a new map (3, 6 and 9), to 1,704 at level 10; then 1.12
+times a level to 16,437 at level 30, and 1.09 times a level to 84,515 at level 49
+(20% smaller to level 30 and slower growing from there since 9 Dec 2026; quests
+still pay what they did on the old bar). Hunting on the right map, each level takes a bit longer than
+the last, except level 20, about 6% quicker than 19 because of its new class
+weapon (the levelling review, 6 Dec 2026; the weapon tier spread, 8 Dec 2026).
+Never an area.
+
+**Monster level**:
+The level shown over a monster. Monsters above your level take 5% less damage
+from you for each level they are above you (never under 40%) and hit you 8%
+harder a level (`dealtMultiplier`, `takenMultiplier`; 10% and 15%, floor 20%,
+until 8 Dec 2026). Being above a monster gives no bonus. A monster's EXP comes from its level alone
+(`monsterExp`): 4 at level 1, about 23% more for each level up to 25 at level
+10 (rounded: 4, 6, 9, 13, 20 at levels 1, 3, 5, 7, 9), then 10% more for each
+level above. Your own level never changes it. Your hits knock a monster
+back further the more of its health they take and the higher your level is
+above it, and less when it is above you (`knockScale`).
+
+**Map room**:
+One live copy of a map, holding the monsters and up to 20 people at that
+moment. When it's full, the next person gets a new copy.
+_Avoid_: server, instance (in copy); **Room** is the World's copy of a place
+
+**Spoil**:
+What a monster sometimes leaves when it dies, such as a Green snail shell.
+Each monster has its own small chance of leaving one. It goes into the Bag
+of whoever did the most damage, and of each of their party members on the
+same copy of the map. Wilfred buys a spoil by where its monster lives: 1 SOW
+coin for The Plains, The Forest and The Beach (such as the Green, Blue and Red
+snail shells and the stump's Tree branch), 2 SOW coins for The Highlands, and 2
+for The Ruins and later regions.
+Rarer than a spoil, a kill can also drop a piece of **Gear** (see Gear).
+_Avoid_: loot, drop (in copy)
+
+**Party**:
+Up to 4 people in the fields who share EXP, spoils, gear drops and quest
+kills from monsters killed on the copy of a map they're all on. Made by
+inviting someone, or asking to join their party, by tapping them; they
+accept or decline within 30 s. It lasts across maps, keeps someone who left
+the World for 5 minutes, and ends when one person is left. Its **leader**
+can kick; when the leader goes, whoever has been in it longest leads.
+_Avoid_: group, team (in copy)
+
+**Gear**:
+The weapons and armour someone owns for the fields: a sword, a helmet and
+body armour. Bought for SOW coins, kept in the Bag, never lost: Wilfred Teh
+sells the gear below Lv. 30 and Daniel Kim every piece from Lv. 30. A monster kill also drops a piece 1 time in 200 (a boss instead drops
+its own pieces 1 time in 10: see Boss): one of Wilfred's pieces within 3 levels of the monster's
+level (the nearest level when none is that close), with weapons only for the
+killer's class (a beginner's are the Bronze, Iron and Steel swords). It goes
+to whoever landed the killing hit, and to each of their party members on the
+same copy of the map, each a piece for their own class. It flies to the Bag
+with "Dropped: Steel helmet" across the top.
+_Avoid_: equipment, items (in copy)
+
+**Equip** / **Equipped**:
+Choosing which owned sword, helmet and body armour you wear. You change it
+from the Bag anywhere, inside a map too; there the room reads your new gear
+from your profile within about 2 seconds, and everyone sees it. Gear dropped
+in a map can be equipped once it has saved (a moment after it drops).
+_Avoid_: wield, wear (in copy)
+
+**Starter sword**:
+The sword everyone has from the start. It can't be sold, and you always
+have a sword equipped.
+
+**Defence**:
+What armour gives: that many points come off each hit you take, never below
+1.
+_Avoid_: armour rating, DEF (in copy)
+
+**Armour tier**:
+The metal a helmet and body armour come in, one tier at each level a new set
+opens: Leather (Lv. 1), Bronze (3), Iron (6), Steel (9), Mithril (15), Gilded
+(20), Runed (30), Obsidian (40), Dragonscale (50) and Sunforged (60, the Sand
+Wyrm's, past the level cap for now). Each tier has its own colour on the
+helmet, the top and the thumbnail. From Lv. 30 a new tier comes every 10
+levels.
+_Avoid_: rarity, grade
+
+**Potion**:
+Something you drink in a map by tapping the potion slot. A red potion heals
+30 HP, a greater potion 75 and a mega potion 150; Wilfred Teh and Daniel Kim
+sell them 10, 4 and 2 for 1 SOW coin. An **Elixir** heals 250 and a **Grand
+elixir** 400; only Daniel Kim sells them, 6 for 5 SOW coins and 3 for 4. Every
+potion comes to 300 HP a coin. You carry up to 100 of each. The potion slot drinks
+the one you chose in your Bag (red until you choose). Inside a map, potions
+are the only heal you choose; a level up also fills your HP. Blue potions (MP)
+wait until MP exists and their slot is hidden.
+_Avoid_: consumable (in copy)
+
+**Pack**:
+What potions are sold in: 10 red, 4 greater or 2 mega for 1 SOW coin, 6
+Elixirs for 5, or 3 Grand elixirs for 4.
+_Avoid_: bundle, stack (in copy)
+
+**Fountain**:
+The Garden's centre piece (the birdbath on older apps). Standing within
+about 2.5 units of it heals your Plains HP by 4 every 10 seconds, up to your
+most: the only healing outside a map. Your HP otherwise carries over between
+maps, and fills only on a level up and when you respawn after dying.
+_Avoid_: well, healing spot (in copy)
+
+**Wilfred Teh**:
+The Garden's shop behind the Notice board: he sells the gear below Lv. 30
+and the red, greater and mega potions, buys spoils and gear, and resets a
+class. The Lv. 30 gear and the Elixirs are Daniel Kim's.
+
+**World map**:
+The overview of every field, with the Garden as one spot, the maps joined
+by their portals, each map's recommended level, where you are, and how
+many people are on each map now. It is drawn as an island (coast, sea,
+trees, sand, a compass) and opens at the same framing as before; pinch,
+the +/- buttons or "Show the whole map" zoom it out and in, and a drag
+pans it.
+_Avoid_: atlas, overview (in copy)
+
+**Minimap**:
+The small map in the corner of a map, showing you, other people, monsters
+and portals.
+
+**Quest**:
+A task a map's signpost gives you, such as "Beat 12 green snails". Each map
+has a first quest and a **follow-up** that opens once the earlier one is
+claimed, asking for more kills for better coins and EXP. A first quest pays a
+share of the EXP bar at the map's middle level (72% at Lv. 1, 60% at Lv. 3,
+tapering toward 24%) but never more than 39 of that map's kills, the same rule on
+every map unless a map sets its own, and each follow-up 20% more. Reaching the kill goal
+makes the quest ready; stand at that map's signpost and claim it to receive its
+SOW coins and EXP once.
+_Avoid_: mission, task (in copy)
+
+**Signpost**:
+The post near where you arrive in a map that holds that map's quests. A gold
+"!" over it means a quest there can be accepted; a grey one, that you have one
+going; a bouncing gold "?", that a quest there is ready to claim.
+_Avoid_: notice, quest board
+
+**Level up**:
+Reaching the next level, from a fight or a quest. Everyone in the map room
+sees a burst of light around you and "Level up!" with your new level.
+
+**Skill**:
+Something you use from a skill slot in a map, beside the basic attack:
+Heavy attack, Dash and Pierce for beginners, each with a skill level from 1
+to 3, or your job's three class skills once you have one. Each has a cooldown
+before it can be used again.
+_Avoid_: ability, spell, move (in copy)
+
+**Skill point**:
+What you spend in the Skills window to learn a skill or raise its level. Beginner
+points come one a level from Lv. 1 to Lv. 10 (capped at 10). Separate job skill
+points start at 3 at Lv. 10 plus 1 each level after, and bank while you stay a
+beginner.
+_Avoid_: SP (in copy)
+
+**Skill slot**:
+One of the four rings by the sword button. Learned skills fill them in the
+order you learned them until you choose otherwise in the **HUD editor**; on
+the web they're Q, E, R and F, and the key follows the slot. With a job,
+your class skills take the slots instead, in the order learned. A slot
+fades while its skill cools down and lights up when it's ready again;
+there's no countdown number. On a phone a tap skill casts when your finger
+lifts on the slot, and a hold skill charges while it's down and casts when it
+lifts; drag off the slot and it turns red, and letting go there cancels with
+no cooldown spent (keys on the web are unaffected). Sliding off the sword
+button stops swinging the same way. A skill's cooldown is the same clock
+time wherever you go: it carries into the next map, the Garden and a restart
+of the app, saved once as you leave a map (`combat.readyAt` on
+`plainsProfiles`).
+
+**HUD editor**:
+Opened from Edit HUD in a map's Settings: move the skill slots and the
+potion slot, and choose which skill each slot holds. Saved to your account
+when you tap Done.
+_Avoid_: layout editor, customise (in copy)
+
+**Job**:
+A path chosen from Lv. 10: Mage (Sijin Yang, staff), Archer (Josh Kim, bow),
+Rogue (Wilfred Teh, dagger) or Warrior (Josh Quek, greatsword). Stored on
+`plainsProfiles` as optional `job`, `jobSkills` and `jobSince`, and resettable
+at Wilfred Teh for 200 SOW coins. Shown as a colour-coded initial badge next to
+names in the World and in the fields. Every hit from a job (basic attacks
+and every damaging class skill, each hit of a two-hit skill on its own roll)
+can be a critical hit for 1.5x damage: Mage and Warrior 5%, Archer 7%, Rogue
+15%. Beginners never crit.
+_Avoid_: class (in backend identifiers; "Class" is used in player-facing copy)
+
+**Class quest**:
+The Lv. 10 quest "Beat the Giant Snail", offered on the Class tab of any of the
+four trainers (Josh Kim and Wilfred Teh in the Garden; Sijin Yang and Josh Quek
+in the Café). A player may accept copies from any or all four trainers, then
+turn in at one accepted trainer after defeating the Giant Snail in The Plains 3
+to choose that class and receive 1,065 EXP, 25 SOW coins and its Lv. 10
+apprentice weapon. Resetting a class at Wilfred keeps the quest done so a new
+class can be chosen straight away.
+
+**Special move**:
+Something a monster does besides walking at you, with a 0.6 s wind-up and a red
+**mark** on the ground where it will land: a lane for a lunge (the snake), a
+ring for a throw (the monkey's coconut) or a dive (the hawk), a longer, wider
+lane for a charge (the bull). A charge hurts everyone it runs over on the
+way, once each, and leaves the bull winded for 0.6 s; it hurts only where the
+bull is as it passes, so stepping into the lane behind it is safe. For the
+other moves, whoever is still in the mark when it lands is hit; walking or
+dashing out of it dodges it. A hawk whose target falls or leaves mid-dive
+comes down where it is instead, and its mark hurts nobody. A monster making one isn't
+stunned or knocked back, and its body doesn't hurt on touch. The Giant Snail's
+stomp came first and works much the same, but with a 1.2 s wind-up, and its
+body still hurts on touch while it stomps. The wait before the next move is
+random each time, within a range set per monster (since 8 Dec, Daniel: moves
+come more often and less predictably), so you can't count the beat. The monkey
+keeps walking at you while it throws and between throws; it no longer stands
+off a few steps away.
+_Avoid_: attack, skill (those are yours)
+
+**Flight** (of a flier):
+How a monster that dives flies between dives, dives, and moves its wings. The
+hawk (and the vulture) circles at a steady height, beats its wings steadily and
+glides straight down onto its mark. The eagle (since 10 Dec 2026, Daniel) soars
+higher on its wide circle, mostly gliding between slow beats, hangs still with
+its wings spread as it winds up, then stoops: it holds its height most of the
+way and drops steeply at the end. The bat flits low on a zig-zag circle,
+turning back every so often and swinging nearer and further, flutters fast,
+shivers as it winds up, swoops from closer in and quicker, and darts back out
+fast once it takes off again. Their damage, HP and how often they dive are the
+same as before.
+_Avoid_: AI, behaviour tree
+
+**Out of reach**:
+A hawk in the air, from the moment it takes off, through circling you and its
+dive, until it lands. Since 8 Dec 2026 (Daniel) this only means it can't hurt
+you by touch: attacks reach it. Any basic attack or skill whose hitbox overlaps
+where the hawk is (its spot on the ground, under where it is drawn) hits it for
+the usual damage and stuns it, and a hawk stunned in the air hovers where it is
+until the stun ends. A hit never pushes a hawk in the air or brings it down; it
+lands only from its own dive or when it gives up. As with any monster mid-move,
+a hit during the dive itself doesn't stun it. A lock on a hawk in the air turns
+you toward it, on the phone and in the room alike (both use `headingToLock`),
+and aims and lunges pick it like any other monster.
+A skill that hits more than once (Twin Claw, Double Shot, Twin Stab) keeps the
+target it picked when cast. If the target has died by a later hit, that hit
+goes to another monster in the skill's reach (Twin Stab: on the blade's side of
+where the lunge ends), or lands nothing if there's none. A Double Shot or Roll
+Shot cast with no target flies along its line and hits the first monster in
+reach on it.
+After a dive that lands it sits on the ground for 3 s, then takes off
+again if whoever it chases is still standing. A dive cut short because its
+target fell has no such window: the hawk comes down where it is and takes off
+again whenever it chases someone still standing, which can be at once.
+
+**Boss**:
+One big monster a map, at most one alive per room, coming 1 to 1.5 minutes
+after the room opens and again 1 to 1.5 minutes after each kill, with a room
+banner: the Giant Snail (The Plains 3), the Giant Monkey (The Forest 3), the
+Giant Bull (The Highlands 3), the Golem King (The Ruins 3), the Great Yeti (The Mountains 3) and the Sand Wyrm (The Desert 3). Only fighters who damaged it and are alive on the
+map when it falls get its EXP and kill credit, split by damage. Each kill drops
+a piece 1 time in 10. Upgrades hurt a boss but never pin, stun or drag it, and
+Smoke Bomb doesn't fool it; War Cry turns it.
+
+**Giant Snail**:
+The Lv. 10 boss of The Plains 3 (1,050 HP, slow telegraphed stomp), whose kill
+counts for the Class quest. It drops a Steel helmet or Steel plate.
+
+**Giant Monkey**:
+The Lv. 19 boss of The Forest 3 (4,500 HP). A barrage (five coconuts in a row,
+each at where you stand as it throws), a star (16 coconuts on 8 rays all round
+it at once) and a 6-unit charge. No hit stuns or pushes it. It drops a Gilded
+helmet, a Gilded plate or the killer's Lv. 20 class weapon.
+
+**Giant Bull**:
+The Lv. 28 boss of The Highlands 3 (8,100 HP). Two stomps in a row up close and
+three charges in a row from further off, each aimed again. No hit stuns or
+pushes it. It drops a Runed helmet, a Runed plate or the killer's Lv. 30 class
+weapon.
+
+**Golem King**:
+The Lv. 36 boss of The Ruins 3 (12,000 HP). A slam round itself up close, and
+boulders from further off: four thrown one after another at where you stand,
+or twelve all round it at once. No hit stuns or pushes it. It drops a Runed
+helmet, a Runed plate or the killer's Lv. 30 class weapon.
+
+**Great Yeti**:
+The Lv. 48 boss of The Mountains 3 (22,000 HP). Two stomps in a row up close,
+as the Giant Bull's; further off, its ice breath or an avalanche. No hit
+stuns or pushes it. It drops an Obsidian helmet, an Obsidian plate or the
+killer's Lv. 40 class weapon.
+
+**Ice breath**:
+The Great Yeti's move from a few steps off: a cone on the ground from its feet
+toward whoever it chases, then everyone in it is hurt and walks slower for
+3 seconds (**chilled**).
+_Avoid_: frost, freeze (nothing stops you)
+
+**Avalanche**:
+The Great Yeti's move from further off: three lanes marked down the field,
+one on whoever it chases, then a boulder rolls down each and hits whoever is
+in its lane. Step out of the lane to dodge it.
+_Avoid_: rockfall, boulders (the Golem King throws boulders)
+
+**Sand Wyrm**:
+The Lv. 63 boss of The Desert 3 (65,000 HP). A thrash round itself up close,
+and from further off it burrows and bursts up under you, or sends sand
+spouting up all round it on eight rays. No hit stuns or pushes it. It drops a
+Sunforged helmet, a Sunforged plate or the killer's Lv. 50 class weapon.
+
+**Slam**:
+A stone golem's or a yeti's move: it stands still over a red ring round
+itself (a second for a golem, 1.4 s and a wider ring for a yeti), then hurts
+whoever is still in it. A hit doesn't stop it.
+_Avoid_: stomp (for a golem; a boss stomps)
+
+**Class skill**:
+One of a job's three skills, each with ranks 1 to 10 bought with class points
+(3 at Lv. 10, one a level after). Mage: Twin Claw, Blink, Group Heal. Archer:
+Double Shot, Roll Shot, Arrow Rain. Rogue: Twin Stab, Dodge, Fan of Knives.
+Warrior: Cleave, Charge, Iron Wall. Once you have a job, Heavy attack, Dash and
+Pierce no longer work.
+
+**Rank**:
+One step of a **Class skill** or an **Upgrade**, from 1 to 10. Rank 10 is the
+top rank.
+_Avoid_: level, skill level (a level is yours or a monster's; beginner skills
+keep "skill level", 1 to 3)
+
+**Upgrade**:
+One of the two stronger skills a **Class skill** opens at **Rank** 10, such as
+Triple Claw or Fireball from Twin Claw. You choose one for good and the other
+stays locked; the one you choose takes the place of the skill it came from in
+its **Skill slot**. Rank 1 of an upgrade does more than rank 10 of the skill
+it came from, in one use and over a fight.
+_Avoid_: evolution, advanced skill, tier 2, second job
+
+**Path**:
+The **Upgrade** you chose from a pair. Only a class reset undoes it.
+_Avoid_: branch, build, spec
+
+**Skill tree**:
+The board in the Skills window: the basic attack on top, your class skills
+under it, and under each of those its two **Upgrades**, shown even while
+locked.
+_Avoid_: skill board, talent tree
+
+**Wormhole**:
+What a Mage's Warp leaves where they blinked from: for about two seconds it
+drags the monsters on it toward its middle and hurts them a little each
+pulse. A boss is hurt but never dragged.
+_Avoid_: black hole, vortex, portal (a portal joins two maps)
+
+**Sanctuary**:
+A healing circle a Mage lays on the ground. It stays where it was laid for
+6 seconds and heals whoever stands in it each second. Aimed by the joystick
+alone, never the lock; with the stick at rest it lands on the Mage.
+_Avoid_: heal zone, healing field
+
+**Shield**:
+What a Mage's Guardian Light puts on everyone it reaches: it takes the next
+damage in their place, up to its HP, and is gone after 5 seconds. A new one
+replaces the old; they don't add up. A hit it takes whole shows "Blocked".
+_Avoid_: barrier, guard (a guard, as Iron Wall's, cuts every hit by a share)
+
+**Pinned**:
+What an Archer's Pinning Shot does to the monster it hits: for a second and a
+half to three seconds it can't move, chase or be knocked back, but still hurts
+whoever stands against it. A boss is never pinned.
+_Avoid_: rooted, frozen, stunned (a stun is the short pause after any hit)
+
+**Falling Star mark**:
+The golden mark an Archer's Falling Star puts on the ground where it will land,
+0.8 seconds before it does. Everyone in the map sees it.
+_Avoid_: target, reticle (the Archer's own aim ring while holding)
+
+**Primed stab**:
+A Rogue's next basic stab soon after a Shadow Step (within 1.2 seconds at
+rank 1, up to 2 at rank 10): a sure critical hit with extra damage. The
+dagger glows while it lasts.
+_Avoid_: charged stab (a charge is a held skill)
+
+**Lost** (a monster):
+What a Rogue's Smoke Bomb does to the monsters chasing them: they stop chasing
+until the smoke clears or the Rogue hits them, then come back. A boss is never
+lost.
+_Avoid_: blinded, confused, stealth
+
+**Stunned** (a monster):
+What a Warrior's Stunning Charge does to the monster it hits: for a while it
+can't walk, chase, start a move or hurt anyone it touches. Stars circle its
+head. A boss is never stunned.
+_Avoid_: dazed (the code's word, `dazedUntil`), frozen
+
+**Taunt**:
+What a Warrior's War Cry does to the monsters near them, a boss too: they turn
+on the Warrior and stay on them until the cry is over, whoever else hits them.
+_Avoid_: aggro, provoke
+
+**Arrow Rain aim**:
+Where an Archer's Arrow Rain lands. While it's held the joystick aims the
+ring instead of walking: the stick's direction is the bearing and its tilt the
+distance, from about 1 unit ahead at a slight tilt to the skill's full reach at
+full tilt. With the stick at rest it lands straight ahead at full reach. A lock
+wins over the stick: the ring sits on the locked monster and follows it, never
+farther than the reach. The room checks the spot the phone sends against the
+same rule. On the web the keys aim at full reach.
+
+**Basic attack**:
+What the attack button does: the sword swing for beginners, or your job's own
+attack: Arcane Claw (Mage), an arrow (Archer), a quick forward stab (Rogue) or
+a wide greatsword arc (Warrior). With nothing in reach an Archer's arrow still
+flies the way they face, to full reach.
+
+**Moves card**:
+The Class tab's list of a class's basic attack and three skills, each with a
+looping preview of a stand-in fighter using it on a practice snail, a line on
+what it does and its rank-1 numbers. One preview plays at a time; Reduce Motion
+shows still frames.
+
+**Class weapon**:
+A weapon only one job can buy and equip, drawn in the hand by its kind: bow,
+dagger, greatsword or staff. Each class has one at Lv. 10, 20, 30, 40 and 50,
+each tier hitting harder by a wider range than the last. A beginner can buy none. One already owned by
+someone of another job (bought before 7 Dec 2026, or kept after a class reset)
+stays in their Bag and can be sold, but not equipped.
+
+**Ultimate**:
+A class's one big move, there from the moment you have a class (no skill
+point): Arcane Beam (Mage), Gale Arrow (Archer), Rage (Warrior) and Shadow Veil
+(Rogue). It has its own round button just above the attack button (T on the
+web) and can be used only when the **Ultimate meter** is full, which it empties.
+_Avoid_: super, special (a **Special move** is a monster's), limit break
+
+**Ultimate meter**:
+The ring round the Ultimate button. It fills only from damage you deal to
+monsters yourself (not overkill, not a party member's), about 90 s of steady
+fighting with your basic attack to fill, and glows when full. It never drains,
+doesn't fill while an Ultimate runs, empties when you die or reset your class,
+and is kept between maps the same way skill cooldowns are.
+_Avoid_: rage bar, energy, charge (a **Class skill** charges)
+
+**Class advancement notice**:
+The card a beginner sees from Lv. 10 until they accept a Class quest: above
+the HP bar in the fields ("go back to the Garden"), and above the chat bar in
+the Garden and the Café. It names each class's trainer, by place.
+_Avoid_: job notice, banner (that's the Giant Snail's)
+
+**Milestone**:
+A lasting change to someone's progress in the fields: EXP gained, a level, a
+death, an item or a spoil. Only milestones are kept; a fight's moment-to-moment
+isn't.
+_Avoid_: save, checkpoint (in copy)
+
+**Plains visit**:
+One admission of one person to one map room, numbered by Convex when the
+room lets them in. The room's milestone batches are counted within a visit,
+so two rooms holding the same person never share batch numbers. The newest
+visit wins once it has saved: an older room's next save still counts, and then
+that room tells the phone it was replaced.
+_Avoid_: session, lease (in copy)

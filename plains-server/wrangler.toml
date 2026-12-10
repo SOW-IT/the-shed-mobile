@@ -1,0 +1,27 @@
+name = "the-shed-plains-dev"
+main = "src/index.ts"
+compatibility_date = "2026-11-01"
+workers_dev = true
+
+[vars]
+CONVEX_SITE_URL = "https://successful-lynx-56.ap-southeast-2.convex.site"
+# The dev room logs every swing it doesn't land, and why (`npx wrangler tail`). Production doesn't.
+LOG_REFUSED_HITS = "1"
+
+[[durable_objects.bindings]]
+name = "MAP_ROOM"
+class_name = "MapRoom"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["MapRoom"]
+
+[env.production]
+name = "the-shed-plains"
+
+[env.production.vars]
+CONVEX_SITE_URL = "https://giant-bloodhound-191.ap-southeast-2.convex.site"
+
+[[env.production.durable_objects.bindings]]
+name = "MAP_ROOM"
+class_name = "MapRoom"

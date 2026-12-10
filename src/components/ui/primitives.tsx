@@ -99,10 +99,14 @@ const ANY_ORIENTATION = ["portrait", "landscape-left", "landscape-right"] as con
 export const FastModal = ({
   visible,
   onRequestClose,
+  onShow,
   children,
 }: {
   visible: boolean;
   onRequestClose?: () => void;
+  // Once the modal is presented: the earliest a modal inside it can open on
+  // iOS, which drops one asked for while this one is still presenting.
+  onShow?: () => void;
   children: ReactNode;
 }) => {
   const [mounted, setMounted] = useState(visible);
@@ -130,7 +134,14 @@ export const FastModal = ({
   }, [visible, opacity]);
   if (!mounted) return null;
   return (
-    <Modal visible transparent animationType="none" onRequestClose={onRequestClose} supportedOrientations={ANY_ORIENTATION}>
+    <Modal
+      visible
+      transparent
+      animationType="none"
+      onRequestClose={onRequestClose}
+      onShow={onShow}
+      supportedOrientations={ANY_ORIENTATION}
+    >
       <Animated.View style={{ flex: 1, opacity }} {...modalTouches}>
         {children}
       </Animated.View>

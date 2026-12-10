@@ -4,15 +4,18 @@ import {
   computePpn,
   computeTwig,
   isSowMode,
+  roleIn,
   SOW_TABS,
   sowModeOf,
   staffYearLabel,
   type SowEvent,
 } from "../shared/sowInsights";
 import { buildPpnBlocks, buildTwigBlocks } from "../shared/sowInsightsView";
-import { Doc } from "./_generated/dataModel";
+import { twigAttendance, type LeaderOnRoster } from "../shared/twigAbsence";
+import { Doc, Id } from "./_generated/dataModel";
 import { query, QueryCtx } from "./_generated/server";
 import { currentStaffYear, optionalProfile } from "./model";
+import { absenceRequestsFor } from "./twigAbsences";
 import { readSettings, resolvePeople } from "./weeklyInsights";
 import { weeklyBlockValidator } from "./weeklyInsightsData";
 
@@ -21,13 +24,15 @@ const MAX_TAGS = 500;
 const MAX_SIGN_INS_PER_EVENT = 2000;
 const MAX_PROFILES = 3000;
 
-async function leaderKeys(ctx: QueryCtx, year: number): Promise<string[]> {
+async function leaderRoster(ctx: QueryCtx, year: number): Promise<LeaderOnRoster[]> {
   const profiles = await ctx.db
     .query("staffProfiles")
     .withIndex("by_year", (q) => q.eq("year", year))
     .take(MAX_PROFILES);
   return profiles.flatMap((p) =>
-    p.memberId && assignmentsOf(p).some((a) => roleNeedsUniversity(a.role)) ? [`member:${p.memberId}`] : []
+    p.memberId && assignmentsOf(p).some((a) => roleNeedsUniversity(a.role))
+      ? [{ key: `member:${p.memberId}`, email: p.email }]
+      : []
   );
 }
 
@@ -106,7 +111,8 @@ export const view = query({
     const load = (list: Doc<"events">[]) => Promise.all(list.map((e) => toSowEvent(ctx, e)));
 
     const [thisYear, lastYear] = await Promise.all([load(inYear(year)), load(inYear(year - 1))]);
-    const roster = mode === "twig" ? await leaderKeys(ctx, year) : [];
+    const leaders = mode === "twig" ? await leaderRoster(ctx, year) : [];
+    const roster = [...new Set(leaders.map((l) => l.key))];
     const keys = [...new Set([...[...thisYear, ...lastYear].flatMap((e) => e.people), ...roster])];
     const people = new Map(
       (await resolvePeople(ctx, keys, [year - 1, year])).map((person) => [person.key, person])
@@ -117,10 +123,31 @@ export const view = query({
       const { settings } = await readSettings(ctx);
       const rules = { regularShare: settings.regularShare, followUpMisses: settings.followUpMisses };
       const result = computeTwig({ year, events: thisYear, lastEvents: lastYear, people, now, rules, roster });
+      const docs = new Map(inYear(year).map((e) => [e._id as string, e]));
+      const held = thisYear.filter((e) => e.people.length > 0).sort((a, b) => a.at - b.at);
+      const requests = await absenceRequestsFor(
+        ctx,
+        held.map((e) => ({ id: e.id as Id<"events">, at: e.at }))
+      );
+      const onRoster = leaders.filter((l) => roleIn(people.get(l.key), year) === "leader");
+      const absences = held.map((e) =>
+        twigAttendance({
+          event: { ...e, end: docs.get(e.id)?.dateEnd ?? e.at },
+          roster: onRoster,
+          requests: requests.get(e.id) ?? [],
+          now,
+        })
+      );
       return {
         years: yearOptions,
         year,
-        blocks: buildTwigBlocks({ result, people, missesForFollowUp: rules.followUpMisses, earlierYear }),
+        blocks: buildTwigBlocks({
+          result,
+          people,
+          missesForFollowUp: rules.followUpMisses,
+          earlierYear,
+          absences,
+        }),
       };
     }
     const earlier = await load(events.filter((e) => e.dateStart < staffYearStartMs(year - 1)));

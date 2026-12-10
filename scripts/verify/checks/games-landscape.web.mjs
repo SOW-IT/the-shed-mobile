@@ -7,6 +7,7 @@
 import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
+import { failureLine } from "../../lib/checkError.mjs";
 
 const arg = (name) => {
   const index = process.argv.indexOf(`--${name}`);
@@ -56,14 +57,14 @@ try {
         if (device.turned && !(top && right)) failures.push(`${label}: expected drawn turned (Back at the top right), Back is at ${Math.round(x)},${Math.round(y)}`);
         if (!device.turned && !(top && !right)) failures.push(`${label}: expected drawn as it is (Back at the top left), Back is at ${Math.round(x)},${Math.round(y)}`);
       } catch (error) {
-        failures.push(`${label}: ${String(error).split("\n")[0]}`);
+        failures.push(`${label}: ${failureLine(error)}`);
         await page.screenshot({ path: `${OUT}/failed-${game}-${device.name}.png` }).catch(() => {});
       }
     }
     await context.close();
   }
 } catch (error) {
-  failures.push(String(error).split("\n")[0]);
+  failures.push(failureLine(error));
 } finally {
   await browser.close();
 }

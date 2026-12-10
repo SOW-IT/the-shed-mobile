@@ -1,16 +1,72 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
 import { life } from "../../shared/animals";
+import { monthGrid } from "../../shared/calendar";
 import { growth } from "../../shared/farm";
 import { memberNameMatch, nameMatch, nameWords } from "../../shared/mergeSuggestions";
+import { gainExp, maxHp, MONSTERS, settledProgress } from "../../shared/plains";
+import { classLearnedOf, healCircle, jobPoints, jobPointsLeft, upgradeState } from "../../shared/plainsJobs";
+import { pointsLeft } from "../../shared/plainsSkills";
+import { MAX_REPEAT } from "./verifyChecks.mjs";
 import {
+  BAG_EQUIP_PERSON,
+  BEACH_PERSON,
+  FENCE_PERSON,
+  HEAL_FRIEND,
+  HEAL_MAGE,
+  HIGHLANDS_PERSON,
   bulkRows,
+  CLASSED_PERSON,
+  CREEP_ARCHER,
   DEVOTIONAL_DAYS,
   DEVOTIONAL_GROUP,
   devotionalGroupRows,
   DUPLICATE_MEMBERS,
   DUPLICATE_STAFF,
+  FOUNTAIN_PEOPLE,
+  HP_WATCHER,
+  HURT_PEOPLE,
+  LEVEL_UP_PEOPLE,
+  LEVEL_UP_WATCHER,
+  MAP_ZOOM_PERSON,
+  QUEST_KILLER,
+  KIT_PERSON,
+  KIT_BEGINNER,
+  UPGRADE_CASTER,
+  UPGRADE_CHOOSERS,
+  UPGRADE_LOCKED,
+  UPGRADE_NOVA,
+  UPGRADE_BACKSTABBER,
+  UPGRADE_CRUSHER,
+  UPGRADE_PIERCER,
+  UPGRADE_STABBER,
+  UPGRADE_TRIPLE,
+  UPGRADE_WARPER,
+  UPGRADE_WHIRLER,
+  BOSS_MONKEY_FIGHTER,
+  BOSS_BULL_FIGHTER,
+  RUINS_PERSON,
+  BOSS_GOLEM_FIGHTER,
+  RUINS_IOS_PERSON,
+  TOP_GEAR_PERSON,
+  MOUNTAINS_PERSON,
+  BOSS_YETI_FIGHTER,
+  FLYERS_PEOPLE,
+  MOUNTAINS_IOS_PERSON,
+  DESERT_PERSON,
+  OUTPOST_BUYER,
+  OUTPOST_WALKER,
+  OUTPOST_IOS_PERSON,
+  OUTPOST_SPARES,
+  OUTPOST_SPOILS,
+  monthsBefore,
+  ONE_KILL_TO_LV2,
   person,
+  POTION_PERSON,
+  SKILLS_BEGINNER,
+  SKILLS_CLASSED,
+  SKILLS_MAXED,
+  SKILLS_SPENDER,
   staffYearAt,
   SWEEP_PEOPLE,
   sydneyDay,
@@ -71,6 +127,20 @@ describe("the devotional group", () => {
     expect(members.map((member) => member.email).filter((email) => did.includes(email))).toHaveLength(3);
   });
 
+  test("the invite check steps back to the multi day's own month, even when the month shown also draws that day", () => {
+    const beforeSydneyMidnight = Date.UTC(2026, 11, 3, 12);
+    const afterSydneyMidnight = Date.UTC(2026, 11, 3, 14);
+    expect(days(beforeSydneyMidnight).multi).toBe("2026-11-29");
+    expect(days(afterSydneyMidnight).multi).toBe("2026-11-30");
+    const december = monthGrid(2026, 12).flat();
+    expect(december.find((cell) => cell.key === "2026-11-30")).toMatchObject({ inMonth: false });
+    for (const now of [beforeSydneyMidnight, afterSydneyMidnight]) {
+      expect(monthsBefore(days(now).multi, sydneyDay(now))).toBe(1);
+    }
+    expect(monthsBefore(days(NOW).multi, sydneyDay(NOW))).toBe(0);
+    expect(monthsBefore("2026-12-29", "2027-01-02")).toBe(1);
+  });
+
   test("members joined on the first day, the count matches, and everyone the group names has an account to invite", () => {
     const { devotionalGroups: [group], devotionalGroupMembers: members } = devotionalGroupRows(NOW, "g1");
     expect(group._id).toBe("g1");
@@ -129,5 +199,177 @@ describe("the backyard", () => {
       expect(buildings.map((building) => building.kind).sort()).toEqual(["barn", "coop"]);
       expect(rows(now).worldPlants.every((plant) => plant.plot < farm.plots)).toBe(true);
     }
+  });
+});
+
+describe("the Plains checks' fighters", () => {
+  test("each check signs in as its own fighter, so checks sharing one backend never move each other's gear, HP or potions", () => {
+    const fighters = [BAG_EQUIP_PERSON, BEACH_PERSON, HIGHLANDS_PERSON, FENCE_PERSON, CLASSED_PERSON, CREEP_ARCHER, POTION_PERSON, HP_WATCHER, ...HURT_PEOPLE, ...FOUNTAIN_PEOPLE, LEVEL_UP_WATCHER, ...LEVEL_UP_PEOPLE, MAP_ZOOM_PERSON, HEAL_MAGE, HEAL_FRIEND, SKILLS_BEGINNER, SKILLS_CLASSED, SKILLS_SPENDER, SKILLS_MAXED, QUEST_KILLER, KIT_PERSON, KIT_BEGINNER, ...UPGRADE_CHOOSERS, UPGRADE_LOCKED, UPGRADE_CASTER, UPGRADE_WARPER, UPGRADE_NOVA, UPGRADE_TRIPLE, UPGRADE_PIERCER, UPGRADE_STABBER, UPGRADE_BACKSTABBER, UPGRADE_CRUSHER, UPGRADE_WHIRLER, BOSS_MONKEY_FIGHTER, BOSS_BULL_FIGHTER, RUINS_PERSON, BOSS_GOLEM_FIGHTER, RUINS_IOS_PERSON, MOUNTAINS_PERSON, BOSS_YETI_FIGHTER, MOUNTAINS_IOS_PERSON, TOP_GEAR_PERSON, DESERT_PERSON, OUTPOST_BUYER, OUTPOST_WALKER, OUTPOST_IOS_PERSON, ...FLYERS_PEOPLE];
+    expect(new Set(fighters).size).toBe(fighters.length);
+  });
+
+  test("the flyers check has a fresh pair of fighters for every run verify can make of it, none on a leaderboard", () => {
+    expect(FLYERS_PEOPLE.length).toBe(2 * MAX_REPEAT);
+    const flyers = rows().plainsProfiles.filter((profile) => FLYERS_PEOPLE.some((i) => person(i).email === profile.email));
+    expect(flyers).toHaveLength(FLYERS_PEOPLE.length);
+    for (const row of flyers) expect(row).toMatchObject({ level: 50, job: "warrior", kills: 0, deaths: 0 });
+  });
+
+  test("the ranged creep check's Archer is Lv. 1 with the Starter sword, so a green snail lives through a few arrows", () => {
+    const row = rows().plainsProfiles.find((profile) => profile.email === person(CREEP_ARCHER).email);
+    expect(row).toMatchObject({ level: 1, job: "archer" });
+    expect(row.gear).toBeUndefined();
+    expect(row.equipped).toBeUndefined();
+  });
+
+  test("the Beach check's fighter is a Lv. 15 Warrior, high enough to teleport to The Beach 2", () => {
+    const row = rows().plainsProfiles.find((profile) => profile.email === person(BEACH_PERSON).email);
+    expect(row).toMatchObject({ level: 15, job: "warrior", equipped: { sword: "apprentice-greatsword" } });
+  });
+
+  test("the Highlands check's fighter is a Lv. 24 Warrior, high enough to teleport to The Highlands 3", () => {
+    const row = rows().plainsProfiles.find((profile) => profile.email === person(HIGHLANDS_PERSON).email);
+    expect(row).toMatchObject({ level: 24, job: "warrior", equipped: { sword: "knight-greatsword" } });
+    expect(person(HIGHLANDS_PERSON).name).toBe("Omar Sweep");
+  });
+
+  test("the Ruins check's fighter is a Lv. 31 Warrior, high enough to teleport to The Ruins 3, the Golem King's a Lv. 50 one in the Runed set, and the iOS check's a Lv. 35 one", () => {
+    const ruins = rows().plainsProfiles.find((profile) => profile.email === person(RUINS_PERSON).email);
+    expect(ruins).toMatchObject({ level: 31, job: "warrior", equipped: { sword: "champion-greatsword" } });
+    const golem = rows().plainsProfiles.find((profile) => profile.email === person(BOSS_GOLEM_FIGHTER).email);
+    expect(golem).toMatchObject({ level: 50, job: "warrior", equipped: { sword: "champion-greatsword", helmet: "runed-helmet", body: "runed-plate" } });
+    const ios = rows().plainsProfiles.find((profile) => profile.email === person(RUINS_IOS_PERSON).email);
+    expect(ios).toMatchObject({ level: 35, job: "warrior" });
+  });
+
+  test("the Mountains check's fighter is a Lv. 43 Warrior in the Runed set, high enough to teleport to The Mountains 3, and the Great Yeti's a Lv. 50 one", () => {
+    const mountains = rows().plainsProfiles.find((profile) => profile.email === person(MOUNTAINS_PERSON).email);
+    expect(mountains).toMatchObject({ level: 43, job: "warrior", equipped: { sword: "champion-greatsword", helmet: "runed-helmet", body: "runed-plate" } });
+    const ios = rows().plainsProfiles.find((profile) => profile.email === person(MOUNTAINS_IOS_PERSON).email);
+    expect(ios).toMatchObject({ level: 43, job: "warrior" });
+    const yeti = rows().plainsProfiles.find((profile) => profile.email === person(BOSS_YETI_FIGHTER).email);
+    expect(yeti).toMatchObject({ level: 50, job: "warrior", equipped: { helmet: "runed-helmet", body: "runed-plate" } });
+  });
+
+  test("the Desert check's fighter is a Lv. 50 Warrior in Dragonscale: the cap, which may teleport to The Desert 1 only", () => {
+    const desert = rows().plainsProfiles.find((profile) => profile.email === person(DESERT_PERSON).email);
+    expect(desert).toMatchObject({ level: 50, job: "warrior", equipped: { sword: "dragonslayer-greatsword", helmet: "dragonscale-helmet", body: "dragonscale-plate" } });
+  });
+
+  test("the top fence check's fighter is a Lv. 15 Warrior, high enough to teleport to The Forest 3 and The Beach 2", () => {
+    const row = rows().plainsProfiles.find((profile) => profile.email === person(FENCE_PERSON).email);
+    expect(row).toMatchObject({ level: 15, job: "warrior", equipped: { sword: "apprentice-greatsword" } });
+  });
+
+  test("the level up check's fighters are Lv. 1, one green snail short of Lv. 2, and stay Lv. 1 when the profile is read", () => {
+    for (const i of LEVEL_UP_PEOPLE) {
+      const row = rows().plainsProfiles.find((profile) => profile.email === person(i).email);
+      expect(row).toMatchObject({ level: 1, exp: ONE_KILL_TO_LV2 });
+      expect(settledProgress(row)).toEqual({ level: 1, exp: ONE_KILL_TO_LV2 });
+      expect(gainExp(row, MONSTERS["green-snail"].exp).level).toBe(2);
+    }
+  });
+
+  test("the Group Heal check's Mage knows Group Heal and both its fighters are hurt enough for three full heals", () => {
+    const mage = rows().plainsProfiles.find((profile) => profile.email === person(HEAL_MAGE).email);
+    const friend = rows().plainsProfiles.find((profile) => profile.email === person(HEAL_FRIEND).email);
+    expect(mage).toMatchObject({ level: 12, hp: 40, job: "mage", jobSkills: [{ id: "groupheal", level: 1 }] });
+    expect(friend).toMatchObject({ level: 12, hp: 5 });
+    expect(friend.job).toBeUndefined();
+    expect(maxHp(mage.level, "mage") - mage.hp).toBeGreaterThanOrEqual(3 * healCircle(1, Infinity).amount);
+    expect(maxHp(friend.level) - friend.hp).toBeGreaterThanOrEqual(3 * healCircle(1, Infinity).others);
+  });
+
+  test("the skills HUD check's fighters: a beginner with 3 points, a Warrior with 3, a Rogue with room to spend on every run, and a Mage with none", () => {
+    const row = (i) => rows().plainsProfiles.find((profile) => profile.email === person(i).email);
+    expect(pointsLeft(row(SKILLS_BEGINNER).level, row(SKILLS_BEGINNER).skills)).toBe(3);
+    expect(jobPointsLeft(row(SKILLS_CLASSED).level, row(SKILLS_CLASSED).jobSkills)).toBe(3);
+    expect(jobPointsLeft(row(SKILLS_SPENDER).level, row(SKILLS_SPENDER).jobSkills)).toBeGreaterThanOrEqual(10);
+    expect(jobPoints(row(SKILLS_MAXED).level)).toBe(23);
+    expect(jobPointsLeft(row(SKILLS_MAXED).level, row(SKILLS_MAXED).jobSkills)).toBe(0);
+  });
+
+  test("the skill tree check's Mages: a chooser a run with both upgrades open and points to take one, one locked, and one who took Fireball", () => {
+    const learned = (i) => {
+      const row = rows().plainsProfiles.find((profile) => profile.email === person(i).email);
+      return { level: row.level, learned: classLearnedOf(row.jobSkills, row.jobUpgrades, row.job) };
+    };
+    expect(UPGRADE_CHOOSERS).toHaveLength(3);
+    for (const i of UPGRADE_CHOOSERS) {
+      const chooser = learned(i);
+      expect([upgradeState(chooser.learned, "tripleclaw"), upgradeState(chooser.learned, "fireball")]).toEqual(["open", "open"]);
+      // One point to choose, and one more so the check can raise it a rank.
+      expect(jobPointsLeft(chooser.level, chooser.learned)).toBeGreaterThanOrEqual(2);
+    }
+    // The iOS check's admin has both open too; it only reads the warning and cancels.
+    const adminRow = rows().plainsProfiles.filter((profile) => profile.email === SWEEP_PEOPLE.admin);
+    expect(adminRow).toHaveLength(1);
+    const admin = classLearnedOf(adminRow[0].jobSkills, adminRow[0].jobUpgrades, adminRow[0].job);
+    expect([upgradeState(admin, "tripleclaw"), upgradeState(admin, "fireball")]).toEqual(["open", "open"]);
+    expect(jobPointsLeft(adminRow[0].level, admin)).toBeGreaterThanOrEqual(1);
+    const locked = learned(UPGRADE_LOCKED);
+    expect([upgradeState(locked.learned, "tripleclaw"), upgradeState(locked.learned, "fireball")]).toEqual(["locked", "locked"]);
+    const caster = learned(UPGRADE_CASTER);
+    expect([upgradeState(caster.learned, "tripleclaw"), upgradeState(caster.learned, "fireball")]).toEqual(["closed", "taken"]);
+    expect(caster.learned).toContainEqual({ id: "fireball", level: 3 });
+  });
+
+  test("the Mage upgrades check's Mages hold all four of Blink's and Group Heal's upgrades between them, at rank 3, and start hurt", () => {
+    const states = (i) => {
+      const row = rows().plainsProfiles.find((profile) => profile.email === person(i).email);
+      const learned = classLearnedOf(row.jobSkills, row.jobUpgrades, row.job);
+      return { hp: row.hp, ...Object.fromEntries(["warp", "novastep", "sanctuary", "guardianlight"].map((id) => [id, upgradeState(learned, id)])), ranks: learned.filter((entry) => ["warp", "novastep", "sanctuary", "guardianlight"].includes(entry.id)).map((entry) => entry.level) };
+    };
+    expect(states(UPGRADE_WARPER)).toEqual({ hp: 40, warp: "taken", novastep: "closed", sanctuary: "closed", guardianlight: "taken", ranks: [3, 3] });
+    expect(states(UPGRADE_NOVA)).toEqual({ hp: 40, warp: "closed", novastep: "taken", sanctuary: "taken", guardianlight: "closed", ranks: [3, 3] });
+  });
+
+  test("the Archer upgrades check's Archers hold all six of the Archer's upgrades between them, at rank 3", () => {
+    const six = ["tripleshot", "piercingarrow", "pinningshot", "scattershot", "arrowstorm", "fallingstar"];
+    const states = (i) => {
+      const row = rows().plainsProfiles.find((profile) => profile.email === person(i).email);
+      const learned = classLearnedOf(row.jobSkills, row.jobUpgrades, row.job);
+      return { job: row.job, ...Object.fromEntries(six.map((id) => [id, upgradeState(learned, id)])), ranks: learned.filter((entry) => six.includes(entry.id)).map((entry) => entry.level) };
+    };
+    expect(states(UPGRADE_TRIPLE)).toEqual({ job: "archer", tripleshot: "taken", piercingarrow: "closed", pinningshot: "taken", scattershot: "closed", arrowstorm: "closed", fallingstar: "taken", ranks: [3, 3, 3] });
+    expect(states(UPGRADE_PIERCER)).toEqual({ job: "archer", tripleshot: "closed", piercingarrow: "taken", pinningshot: "closed", scattershot: "taken", arrowstorm: "taken", fallingstar: "closed", ranks: [3, 3, 3] });
+  });
+
+  test("the Rogue upgrades check's Rogues hold all six of the Rogue's upgrades between them, at rank 3", () => {
+    const six = ["triplestab", "backstab", "shadowstep", "smokebomb", "bladestorm", "daggervolley"];
+    const states = (i) => {
+      const row = rows().plainsProfiles.find((profile) => profile.email === person(i).email);
+      const learned = classLearnedOf(row.jobSkills, row.jobUpgrades, row.job);
+      return { job: row.job, ...Object.fromEntries(six.map((id) => [id, upgradeState(learned, id)])), ranks: learned.filter((entry) => six.includes(entry.id)).map((entry) => entry.level) };
+    };
+    expect(states(UPGRADE_STABBER)).toEqual({ job: "rogue", triplestab: "taken", backstab: "closed", shadowstep: "taken", smokebomb: "closed", bladestorm: "taken", daggervolley: "closed", ranks: [3, 3, 3] });
+    expect(states(UPGRADE_BACKSTABBER)).toEqual({ job: "rogue", triplestab: "closed", backstab: "taken", shadowstep: "closed", smokebomb: "taken", bladestorm: "closed", daggervolley: "taken", ranks: [3, 3, 3] });
+  });
+
+  test("the Warrior upgrades check's Warriors hold all six of the Warrior's upgrades between them, at rank 3", () => {
+    const six = ["crushingblow", "whirlwind", "stunningcharge", "trample", "fortress", "warcry"];
+    const states = (i) => {
+      const row = rows().plainsProfiles.find((profile) => profile.email === person(i).email);
+      const learned = classLearnedOf(row.jobSkills, row.jobUpgrades, row.job);
+      return { job: row.job, ...Object.fromEntries(six.map((id) => [id, upgradeState(learned, id)])), ranks: learned.filter((entry) => six.includes(entry.id)).map((entry) => entry.level) };
+    };
+    expect(states(UPGRADE_CRUSHER)).toEqual({ job: "warrior", crushingblow: "taken", whirlwind: "closed", stunningcharge: "taken", trample: "closed", fortress: "taken", warcry: "closed", ranks: [3, 3, 3] });
+    expect(states(UPGRADE_WHIRLER)).toEqual({ job: "warrior", crushingblow: "closed", whirlwind: "taken", stunningcharge: "closed", trample: "taken", fortress: "closed", warcry: "taken", ranks: [3, 3, 3] });
+  });
+
+  test("the Bag equip check's fighter wears the Bronze sword and owns it, with the Starter sword to swap to", () => {
+    const row = rows().plainsProfiles.find((profile) => profile.email === person(BAG_EQUIP_PERSON).email);
+    expect(row).toMatchObject({ level: 4, gear: { "bronze-sword": 1 }, equipped: { sword: "bronze-sword" } });
+    expect(row.hp).toBeUndefined();
+  });
+});
+
+describe("the Outpost check's fighters", () => {
+  test("the buyer is Lv. 30, enough to teleport in, with spoils and a spare helmet to sell; the walker is under Lv. 30", () => {
+    const row = (i) => rows().plainsProfiles.find((profile) => profile.email === person(i).email);
+    expect(row(OUTPOST_BUYER)).toMatchObject({ level: 30, job: "warrior", equipped: { sword: "knight-greatsword" } });
+    expect(Object.keys(row(OUTPOST_BUYER).spoils)).toEqual(OUTPOST_SPOILS);
+    for (const id of OUTPOST_SPARES) expect(row(OUTPOST_BUYER).gear[id], id).toBe(1);
+    expect(row(OUTPOST_WALKER)).toMatchObject({ level: 28, job: "warrior", spoils: {} });
   });
 });

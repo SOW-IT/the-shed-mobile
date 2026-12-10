@@ -286,6 +286,7 @@ export const OptionRow = ({
   badge,
   icon,
   detail,
+  detailBelow = false,
 }: {
   label: string;
   selected: boolean;
@@ -294,8 +295,22 @@ export const OptionRow = ({
   badge?: string;
   icon?: keyof typeof Ionicons.glyphMap;
   detail?: string;
+  // The detail on a line of its own under the label, for a narrow pop-up.
+  detailBelow?: boolean;
 }) => {
   const t = useAppTheme();
+  const labelText = (
+    <Text
+      numberOfLines={1}
+      style={[
+        typography.body,
+        { color: t.text, flexShrink: 1 },
+        selected && { fontWeight: "700" },
+      ]}
+    >
+      {label}
+    </Text>
+  );
   return (
     <Pressable
       style={({ pressed }) => [
@@ -310,21 +325,23 @@ export const OptionRow = ({
     >
       <View style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: spacing.sm }}>
         {icon ? <Ionicons name={icon} size={18} color={t.text} /> : null}
-        <Text
-          numberOfLines={1}
-          style={[
-            typography.body,
-            { color: t.text, flexShrink: 1 },
-            selected && { fontWeight: "700" },
-          ]}
-        >
-          {label}
-        </Text>
-        {detail ? (
-          <Text numberOfLines={1} style={[typography.body, { color: t.muted, flexShrink: 1 }]}>
-            {detail}
-          </Text>
-        ) : null}
+        {detailBelow && detail ? (
+          <View style={{ flex: 1 }}>
+            {labelText}
+            <Text numberOfLines={1} style={[typography.caption, { color: t.muted }]}>
+              {detail}
+            </Text>
+          </View>
+        ) : (
+          <>
+            {labelText}
+            {detail ? (
+              <Text numberOfLines={1} style={[typography.body, { color: t.muted, flexShrink: 1 }]}>
+                {detail}
+              </Text>
+            ) : null}
+          </>
+        )}
         {badge ? (
           <View
             style={{

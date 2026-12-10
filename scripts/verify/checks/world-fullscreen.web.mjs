@@ -9,6 +9,7 @@
 import { mkdirSync, readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
+import { failureLine } from "../../lib/checkError.mjs";
 
 const arg = (name) => {
   const index = process.argv.indexOf(`--${name}`);
@@ -107,7 +108,7 @@ try {
   if (!(await intoBackyard())) failures.push("didn't get into the backyard");
   else for (const window of WINDOWS) await fills("backyard", window);
 } catch (error) {
-  failures.push(String(error).split("\n")[0]);
+  failures.push(failureLine(error));
   await page.screenshot({ path: `${OUT}/failed.png` }).catch(() => {});
 } finally {
   // Back to the Garden: the checks after this one (and the iOS ones, on the

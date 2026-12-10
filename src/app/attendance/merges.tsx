@@ -2,7 +2,8 @@ import { useQuery } from "convex/react";
 import { useRouter } from "expo-router";
 import { api } from "@convex/_generated/api";
 import { MergesTab } from "@/components/attendance/MergesTab";
-import { LoadingState, Muted, Screen } from "@/components/ui";
+import { SignInPrompt } from "@/components/SignInPrompt";
+import { EmptyState, LoadingState, Screen } from "@/components/ui";
 import { backOr } from "@/lib/goBack";
 
 export default function MergesScreen() {
@@ -15,8 +16,14 @@ export default function MergesScreen() {
         <LoadingState />
       ) : me?.profile ? (
         <MergesTab staffYear={me.year} />
+      ) : me === null ? (
+        <SignInPrompt what="page" />
       ) : (
-        <Muted>Only staff and campus leaders can merge members.</Muted>
+        <EmptyState
+          icon="lock-closed-outline"
+          title="Staff and campus leaders only"
+          message="Only they can merge members who may be the same person."
+        />
       )}
     </Screen>
   );

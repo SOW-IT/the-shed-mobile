@@ -7,6 +7,7 @@ import {
   EMOTES,
   MUTUALS,
   OBSTACLES,
+  SIGNPOST,
   PLACE_OBSTACLES,
   PLACE_TITLES,
   placeName,
@@ -22,7 +23,6 @@ import {
   type Walk,
   INVITE_CARD_MS,
   KNOCK_AGAIN_MS,
-  NPC,
   FARMER,
   WORLD_PLACE,
   asksDevotional,
@@ -39,6 +39,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { keyboardLift } from "@/hooks/keyboardOverlap";
 import { useKeyboardHeight } from "@/hooks/useKeyboardInset";
 import { announce } from "./announce";
+import { ARRIVE_WAIT_MS, arrivedAt, FADE_IN_MS, FADE_OUT_MS, sceneFor, TRIP_CANCELLED, TRIP_GIVE_UP_MS } from "./trip";
 import { APPROACH_MS, approachStep } from "./approach";
 import { CharacterEditor } from "./CharacterEditor";
 import { Garden, type GardenFarm, type GardenYard } from "./Garden";
@@ -49,7 +50,7 @@ import { CropThumb, GainChip, PlotCard, type FarmCardData } from "./Farm";
 import { AnimalThumb, type Milking } from "./Animals";
 import { milkU, zoneOf } from "./animalMotion";
 import { useAnimals, useFarm, useMinuteClock } from "./useFarm";
-import { hud } from "./palette";
+import { garden, hud } from "./palette";
 import { popShadow } from "./popShadow";
 import type { HudAction } from "./PersonHud";
 import { AwayProfileSheet, PersonSheet, type AwayPerson } from "./Sheets";
@@ -83,7 +84,8 @@ import { sameFurniture, seatsTaken } from "./seats";
 import { InviteCard, KnockCard } from "./InviteCard";
 import { nextExpiry, settleWatched, visitButton, visitStateOf, type Watched } from "./visitAsk";
 import { ShopPanel } from "./Shop";
-import type { Keeper } from "./shopTabs";
+import { KEEPER_JOB, KEEPERS, type Keeper } from "./shopTabs";
+import { fieldKeeperIn } from "@shared/plainsShops";
 import { api } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
 import { gameLabel, gameToWatch, playingByPerson } from "./cafe";
@@ -93,9 +95,24 @@ import { MahjongLayer } from "./mahjong/MahjongLayer";
 import { mahjongPreviewOf, type MahjongPreview } from "./mahjong/preview";
 import { isSideways } from "./mahjong/layout";
 import { drawnTurned } from "./mahjong/turned";
+import { PlainsView } from "./plains/PlainsView";
+import { WorldMapCard } from "./plains/WorldMapCard";
+import { QuestCard } from "./plains/QuestCard";
+import { SkillsCard } from "./plains/SkillsCard";
+import { KeysCard } from "./KeysCard";
+import { useWebShortcuts } from "./useWebShortcuts";
+import { closeTopmost, keyOutcome, type KeyPanel } from "./webKeys";
+import { TapBox } from "./plains/TapBox";
+import { allMaxed, learnedOf, pointsLeft } from "@shared/plainsSkills";
+import { isPlainsMap, maxHp, settledProgress } from "@shared/plains";
+import { ClassNotice } from "./plains/ClassNotice";
+import { classNoticeDue } from "@shared/plainsClassNotice";
+import { classNpcMark, jobOf, jobSkillsWaiting, classLearnedOf } from "@shared/plainsJobs";
 import { inLobbyAt, playingAtTable, useSatIn } from "./mahjong/sat";
 import { mahjongTags, mahjongTap, tableToWatch, takeoverSeats } from "./mahjong/tap";
 import { useMahjong } from "./mahjong/useMahjong";
+
+const PLAINS_CHAT_LINES = 3;
 
 const KEYBOARD_GAP = 8;
 
@@ -129,11 +146,11 @@ const OBJECT_SPOTS: Record<InteractivePropId, { x: number; z: number }> = {
   piano: clampTarget(PIANO.x + 0.2, PIANO.z + 1.1, "chapel"),
   // Behind the lectern, facing the pews (see STANDS).
   lectern: standIn("chapel", "lectern")!,
+  signpost: clampTarget(SIGNPOST.x - 0.3, SIGNPOST.z + 0.9, "garden"),
 };
 
 const AT_OBJECT = 0.35;
 const CARD_GAP = 8;
-const BESIDE = 1.2;
 const OBJECT_TRIP_MS = 20_000;
 
 type AwayKind = "arcade" | "devotional" | "browse";
@@ -185,6 +202,27 @@ const PLACE_MARKS: Record<Place, keyof typeof Ionicons.glyphMap> = {
   cafe: "cafe",
   beach: "umbrella",
   library: "library",
+  plains1: "map",
+  plains2: "map",
+  plains3: "map",
+  forest1: "map",
+  forest2: "map",
+  forest3: "map",
+  beach1: "map",
+  beach2: "map",
+  highlands1: "map",
+  highlands2: "map",
+  highlands3: "map",
+  ruins1: "map",
+  ruins2: "map",
+  ruins3: "map",
+  mountains1: "map",
+  mountains2: "map",
+  mountains3: "map",
+  desert1: "map",
+  desert2: "map",
+  desert3: "map",
+  outpost: "storefront",
   home: "home",
   backyard: "flower",
 };
@@ -339,6 +377,7 @@ export const WorldScreen = ({
   const [leftIds, setLeftIds] = useState<ReadonlySet<string>>(new Set());
   const [bagOpen, setBagOpen] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
+  const [chatFocused, setChatFocused] = useState(false);
   const [pickPlot, setPickPlot] = useState<number | null>(null);
   const [offerOpen, setOfferOpen] = useState(false);
   const [offer, setOffer] = useState<{ plot: number; price: number | null }>({ plot: 0, price: null });
@@ -356,6 +395,33 @@ export const WorldScreen = ({
   const [knockTries, setKnockTries] = useState(0);
   // The caller's invites and requests to visit, for the door buttons, and the requests this phone is waiting on.
   const visits = useQuery(api.world.visits, world.status === "in" ? {} : "skip");
+  const [worldMapOpen, setWorldMapOpen] = useState(false);
+  const fieldsProgress = useQuery(api.plains.mine, world.status === "in" && (world.place === WORLD_PLACE || world.place === "cafe" || worldMapOpen) ? {} : "skip");
+  const npcMarks = useMemo(
+    () => ({
+      sijin: classNpcMark(fieldsProgress, KEEPER_JOB.sijin),
+      josh: classNpcMark(fieldsProgress, KEEPER_JOB.josh),
+      wilfred: classNpcMark(fieldsProgress, KEEPER_JOB.wilfred),
+      joshq: classNpcMark(fieldsProgress, KEEPER_JOB.joshq),
+    }),
+    [fieldsProgress]
+  );
+  const fountainRest = useMemo(
+    () => (fieldsProgress && "restSince" in fieldsProgress && fieldsProgress.restSince !== undefined ? { hp: fieldsProgress.hp, restSince: fieldsProgress.restSince, most: maxHp(fieldsProgress.level, jobOf(fieldsProgress.job)), clock: world.serverNow } : null),
+    [fieldsProgress, world.serverNow]
+  );
+  const fieldsLearned = learnedOf(fieldsProgress?.skills);
+  const classNoticeShown = (world.place === WORLD_PLACE || world.place === "cafe") && !!fieldsProgress && classNoticeDue({ level: settledProgress(fieldsProgress).level, job: fieldsProgress.job, classQuest: fieldsProgress.classQuest });
+  const fieldsJob = jobOf(fieldsProgress?.job);
+  const skillsWaiting = !fieldsProgress
+    ? 0
+    : fieldsJob
+      ? jobSkillsWaiting(settledProgress(fieldsProgress).level, fieldsJob, classLearnedOf(fieldsProgress.jobSkills, fieldsProgress.jobUpgrades, fieldsJob))
+      : allMaxed(fieldsLearned)
+        ? 0
+        : pointsLeft(settledProgress(fieldsProgress).level, fieldsLearned);
+  const [placeTrail, setPlaceTrail] = useState<{ now: string; before: string | null }>({ now: world.place, before: null });
+  if (placeTrail.now !== world.place) setPlaceTrail({ now: world.place, before: placeTrail.now });
   const [watchedAsks, setWatchedAsks] = useState<readonly Watched[]>([]);
   const [, setAskExpired] = useState(0);
   const [shopOpen, setShopOpen] = useState(false);
@@ -371,7 +437,7 @@ export const WorldScreen = ({
   const removeItemM = useMutation(api.worldHome.removeItem);
   const wallpaperM = useMutation(api.worldHome.setWallpaper);
   const myHome = world.home?.mine === true;
-  if (shopOpen && world.status === "in" && world.place !== (shopKeeper === "josh" ? FARMER.place : NPC.place)) setShopOpen(false);
+  if (shopOpen && world.status === "in" && world.place !== KEEPERS[shopKeeper].place) setShopOpen(false);
   if (decorating && !myHome && world.status === "in") setDecorating(false);
   // Where the walk to a prop ends: its spot, or at the arcade, the spot picked for you there.
   const [propTrip, setPropTrip] = useState<{ kind: InteractivePropId; since: number; spot: { x: number; z: number } } | null>(null);
@@ -546,6 +612,10 @@ export const WorldScreen = ({
   useAnyWayUp(inFront && tableLandscape === "off");
   // A sideways preview forces landscape too, but only while it's the screen in front (like the hold above).
   useLandscape(inFront && (tableLandscape === "on" || asked?.sideways === true));
+  const inPlains = isPlainsMap(world.place) && active && awayKind === null;
+  useLandscape(inPlains);
+  const [questsOpen, setQuestsOpen] = useState<"intro" | "quests" | null>(null);
+  const [skillsOpen, setSkillsOpen] = useState(false);
   // The table's own layout decides (MahjongTable): drawn turned, it has no chat at all, so the bar is hidden and chat closes;
   // sideways (the app landscape), chat waits behind its button; upright (a tall desktop window with the option on), the bar stays.
   const tableTurned = mahjongCovers && tableLandscape === "on" && drawnTurned(screen);
@@ -554,6 +624,8 @@ export const WorldScreen = ({
     !tableTurned &&
     (isSideways(screen.width, screen.height) || (tableLandscape === "on" && screen.width > screen.height));
   const [tableChat, setTableChat] = useState(false);
+  const [plainsChat, setPlainsChat] = useState(false);
+  if (!inPlains && plainsChat) setPlainsChat(false);
   if (!tableSideways && tableChat) setTableChat(false);
   if (editorAsked && me && opening !== "poke") {
     setEditorAsked(false);
@@ -610,6 +682,81 @@ export const WorldScreen = ({
   useEffect(() => {
     if (typingAt !== null) wake();
   }, [typingAt, wake]);
+  const [keysOpen, setKeysOpen] = useState(false);
+  const [chatAsked, setChatAsked] = useState(0);
+  const worldPanel: KeyPanel | null = keysOpen ? "keys" : worldMapOpen ? "map" : bagOpen ? "bag" : skillsOpen ? "skills" : questsOpen !== null ? "quests" : settingsOpen ? "settings" : null;
+  const cardsOver = [person, tapped, awaySheet].some((card) => card !== null);
+  const leaveDialogAsked = leaveAsked && backFrom(world.place, world.home, world.homeLoading).kind === "leave";
+  const worldOverlays = [
+    cardsOver, cafe.game !== null, inMahjongLobby, watching !== null, mahjongWatch !== null, picking !== null, penSheet !== null, pickPlot !== null, buildingOffer !== null, plotCard !== null, yardCard !== null,
+    decorating, peopleOpen, shopOpen, coinsOpen, boardOpen, arcadeOpen, offerOpen, leaving, leaveDialogAsked, devotionalAsked,
+  ];
+  const worldBusy = worldOverlays.includes(true);
+  const closeWorldPanels = () => {
+    setKeysOpen(false);
+    setWorldMapOpen(false);
+    setBagOpen(false);
+    setSkillsOpen(false);
+    setQuestsOpen(null);
+    setSettingsOpen(false);
+  };
+  useWebShortcuts(inPlains && (plainsChat || shopOpen), "plains", (shortcut) => {
+    if (shortcut === "close") {
+      if (plainsChat) setPlainsChat(false);
+      else setShopOpen(false);
+    }
+    else if (shortcut === "chat") setChatAsked((n) => n + 1);
+    return shortcut === "close" || shortcut === "chat";
+  });
+  useWebShortcuts(active && awayKind === null && world.status === "in" && !inPlains && !mahjongCovers && !editing, "world", (shortcut) => {
+    if (shortcut === "close")
+      return closeTopmost([
+        [leaving || leaveDialogAsked, () => {
+          setLeaving(false);
+          onStay();
+        }],
+        [worldPanel !== null, closeWorldPanels],
+        [devotionalAsked, () => setDevotionalAsked(false)],
+        [picking !== null, () => setPicking(null)],
+        [arcadeOpen, () => setArcadeOpen(false)],
+        [peopleOpen, () => setPeopleOpen(false)],
+        [awaySheet !== null, () => setAwaySheet(null)],
+        [tapped !== null || person !== null, () => {
+          setSheet(null);
+          setPerson(null);
+        }],
+        [coinsOpen, () => setCoinsOpen(false)],
+        [plotCard !== null, () => setPlotCard(null)],
+        [yardCard !== null, () => setYardCard(null)],
+        [pickPlot !== null, () => setPickPlot(null)],
+        [penSheet !== null, () => setPenSheet(null)],
+        [buildingOffer !== null, () => setBuildingOffer(null)],
+        [offerOpen, () => setOfferOpen(false)],
+        [shopOpen, () => setShopOpen(false)],
+        [boardOpen, () => setBoardOpen(false)],
+        [placesOpen, () => setPlacesOpen(false)],
+        [tray, () => setTray(false)],
+        [guideOpen, () => setGuideOpen(false)],
+        [!worldBusy, () => setSettingsOpen(true)],
+      ]);
+    const outcome = keyOutcome(shortcut, worldPanel, worldBusy || placesOpen);
+    if (!outcome) return false;
+    if ("chat" in outcome) {
+      setChatAsked((n) => n + 1);
+      return true;
+    }
+    closeWorldPanels();
+    if (!("open" in outcome)) return true;
+    setTray(false);
+    setGuideOpen(false);
+    if (outcome.open === "map") setWorldMapOpen(true);
+    else if (outcome.open === "bag") setBagOpen(true);
+    else if (outcome.open === "skills") setSkillsOpen(true);
+    else if (outcome.open === "quests") setQuestsOpen("quests");
+    else if (outcome.open === "settings") setSettingsOpen(true);
+    else setKeysOpen(true);
+    return true;
+  });
   const botStools = takeoverSeats(mahjong.tables);
   const challengeTo = (to: Id<"worldMembers">, kind: string) => {
     setPicking(null);
@@ -718,6 +865,7 @@ export const WorldScreen = ({
       else if (kind === "noticeboard") onCalendar();
       else if (kind === "notices") openBoard();
       else if (kind === "piano") onPraise();
+      else if (kind === "signpost") setQuestsOpen("intro");
     }, 120);
     return () => clearInterval(id);
   }, [propTrip, openArcade, openBoard, onCalendar, onPraise]);
@@ -814,6 +962,24 @@ export const WorldScreen = ({
   const highlighted = tripTarget({ prop: propTrip, seat: seatTrip, plot: plotTrip, animal: animalTrip?.egg === undefined ? animalTrip : null });
 
   const [fade] = useState(() => new Animated.Value(0));
+  const [veiled, setVeiled] = useState(false);
+  const darkening = useRef<Promise<void> | null>(null);
+  const tripping = useRef(false);
+  const [arriving, setArriving] = useState<{ to: Place; at: number } | null>(null);
+  const [plainsDrawn, setPlainsDrawn] = useState<string | null>(null);
+  const [cameByTeleport, setCameByTeleport] = useState(false);
+  const darken = useCallback(() => {
+    setVeiled(true);
+    darkening.current ??= new Promise<void>((resolve) => {
+      Animated.timing(fade, { toValue: 1, duration: FADE_OUT_MS, easing: Easing.inOut(Easing.quad), useNativeDriver: Platform.OS !== "web" }).start(() => resolve());
+    });
+    return darkening.current;
+  }, [fade]);
+  const lighten = useCallback(() => {
+    darkening.current = null;
+    setVeiled(false);
+    Animated.timing(fade, { toValue: 0, duration: FADE_IN_MS, easing: Easing.inOut(Easing.quad), useNativeDriver: Platform.OS !== "web" }).start();
+  }, [fade]);
   // A can done pouring goes, and the plant's card, kept off it while it poured, shows again, updated, for its full time.
   const wateringNow = useRef(watering);
   useEffect(() => {
@@ -838,7 +1004,15 @@ export const WorldScreen = ({
   const clearPlanting = useCallback(() => setPlanting(null), []);
   const clearGain = useCallback(() => setGain(null), []);
   const triedFromWalk = useRef<number | null>(null);
-  const go = (to: Place, invite?: Id<"worldInvites">, onArrived?: () => void, door = false) => {
+  const go = (to: Place, invite?: Id<"worldInvites">, onArrived?: () => void, door = false, onFailed?: () => void, teleport = false) => {
+    if (tripping.current) {
+      onFailed?.();
+      return;
+    }
+    tripping.current = true;
+    setArriving(null);
+    setPlainsDrawn(null);
+    setCameByTeleport(teleport);
     setPerson(null);
     setPlotTrip(null);
     setAnimalTrip(null);
@@ -865,18 +1039,53 @@ export const WorldScreen = ({
     setChosenItem(null);
     setDraft(null);
     setWatching(null);
-    const veil = (toValue: number) =>
-      Animated.timing(fade, { toValue, duration: 180, useNativeDriver: Platform.OS !== "web" }).start();
-    veil(1);
-    void live.current.world.travel(to, { invite, door }).then((problem) => {
-      veil(0);
-      if (problem) setNote(problem);
-      else {
+    let settled = false;
+    const giveUp = setTimeout(() => {
+      settled = true;
+      tripping.current = false;
+      live.current.world.abandonTrip();
+      lighten();
+      setNote("Couldn't get there. Check your connection and try again.");
+      onFailed?.();
+    }, TRIP_GIVE_UP_MS);
+    void darken()
+      .then(() => live.current.world.travel(to, { invite, door, teleport }))
+      .then((problem) => {
+        clearTimeout(giveUp);
+        if (settled) return;
+        settled = true;
+        tripping.current = false;
+        if (problem === TRIP_CANCELLED) {
+          lighten();
+          onFailed?.();
+          return;
+        }
+        if (problem) {
+          lighten();
+          setNote(problem);
+          onFailed?.();
+          return;
+        }
+        setArriving({ to, at: Date.now() });
         announce(to === "home" ? (invite ? "You're at their home." : "You're home.") : to === "backyard" ? "You're in the backyard." : `You're in ${PLACE_TITLES[to]}.`);
         onArrived?.();
-      }
-    });
+      });
   };
+  const arrivedNow =
+    arriving !== null &&
+    arrivedAt(arriving.to, { place: world.place, status: world.status, hasMe: me !== undefined, homeLoading: world.homeLoading, plainsReady: plainsDrawn !== null && plainsDrawn === world.roomId });
+  useEffect(() => {
+    if (!arriving) return;
+    const id = setTimeout(
+      () => {
+        if (tripping.current) return;
+        setArriving(null);
+        lighten();
+      },
+      arrivedNow ? 0 : Math.max(0, arriving.at + ARRIVE_WAIT_MS - Date.now())
+    );
+    return () => clearTimeout(id);
+  }, [arriving, arrivedNow, lighten]);
   const goHome = () => go("home");
   // The backyard's only door is in the home, so from anywhere else go home and straight on through.
   const goBackyard = () => (world.place === "home" || world.place === "backyard" ? go("backyard") : go("home", undefined, () => go("backyard")));
@@ -1049,6 +1258,13 @@ export const WorldScreen = ({
     onStay();
     goRef.current(backTarget, undefined, undefined, backDoor);
   }, [backTarget, backDoor, onStay]);
+  const stuckBetween = sceneFor(world.place, inPlains && me !== undefined) === "between";
+  const backFromBetween = stuckBetween && backToPlace?.kind === "ask";
+  useEffect(() => {
+    if (!backFromBetween) return;
+    onStay();
+    goRef.current(WORLD_PLACE);
+  }, [backFromBetween, onStay]);
   const myWalkStart = me?.walk?.startedAt ?? null;
   const myArrival = me?.walk ? posAt(me.walk, me.walk.startedAt).arrivesAt : null;
   useEffect(() => {
@@ -1141,6 +1357,7 @@ export const WorldScreen = ({
   const goToNoticeBoard = () => goToObject("noticeboard", onCalendar);
   const goToNotices = () => goToObject("notices", openBoard);
   const goToPiano = () => goToObject("piano", onPraise);
+  const goToSignpost = () => goToObject("signpost", () => setQuestsOpen("intro"));
   // The first tap takes you behind the lectern to face the room; a tap while
   // you stand there offers Devotionals.
   const goToLectern = () => goToObject("lectern", () => setDevotionalAsked(true));
@@ -1622,27 +1839,6 @@ export const WorldScreen = ({
   };
   const highFive = (to: string) => walkOverAndAsk(to, "highFive");
 
-  const walkOver = (to: string) => {
-    setPeopleOpen(false);
-    setPerson(null);
-    setApproach(null);
-    setPropTrip(null);
-    setPlotTrip(null);
-    setAnimalTrip(null);
-    setSeatTrip(null);
-    const { world: latest } = live.current;
-    const at = latest.serverNow();
-    const mine = latest.people.find((p) => p.isMe);
-    const theirs = latest.people.find((p) => p.memberId === to);
-    if (!mine?.walk || !theirs?.walk) return;
-    const from = posAt(mine.walk, at);
-    const there = posAt(theirs.walk, at);
-    const gap = Math.hypot(there.x - from.x, there.z - from.z);
-    if (gap <= BESIDE) return;
-    const k = (gap - BESIDE) / gap;
-    latest.walkTo(from.x + (there.x - from.x) * k, from.z + (there.z - from.z) * k);
-    setNote(`Walking over to ${worldName(theirs.name)}…`);
-  };
   const gameAction: HudAction[] = !selected
     ? []
     : selectedGame
@@ -1749,6 +1945,65 @@ export const WorldScreen = ({
       onSheetTop={setSheetTop}
     />
   );
+  const personSheet = (
+    <PersonSheet
+      // A report started for one person never carries over to another.
+      key={sheet?.memberId ?? "nobody"}
+      person={tapped}
+      where={tappedWhere}
+      visit={tapped && !isPlainsMap(world.place) ? visitFor(tapped.memberId, tapped.name) : null}
+      onVisit={(to, name) => {
+        setSheet(null);
+        visitPress(to, name);
+      }}
+      onInvite={(to, name) => {
+        setSheet(null);
+        invitePerson(to, name);
+      }}
+      safetyOnly={sheet?.safetyOnly ?? false}
+      muted={sheet !== null && muted.has(sheet.memberId)}
+      onToggleMute={toggleMute}
+      onWave={() => emote("wave")}
+      onHighFive={highFive}
+      onDuel={(to) => walkOverAndAsk(to, "rps")}
+      // A Café game needs both at the same table room: not someone opened from Elsewhere.
+      onPlay={world.place === "cafe" && tapped && tappedHere && !tappedGame ? (to) => openPicker(to, tapped.name) : undefined}
+      onSpectate={tappedGame ? () => spectate(tappedGame) : undefined}
+      onClose={() => setSheet(null)}
+      onDone={setNote}
+      onBlocked={() => setChatFresh((n) => n + 1)}
+    />
+  );
+  const openFieldShop = useCallback(() => {
+    setPerson(null);
+    setShopKeeper("danielkim");
+    setShopOpen(true);
+  }, []);
+  const shopPanel = (
+    <ShopPanel
+      open={shopOpen}
+      keeper={shopKeeper}
+      top={insets.top + TOP_BAR_GAP}
+      bottom={Math.max(insets.bottom, 12) + CHAT_BAR_HEIGHT + SHOP_CHAT_GAP}
+      wallet={wallet}
+      onClose={() => setShopOpen(false)}
+      onBought={setNote}
+      farm={{
+        crops: farm.bag?.crops ?? {},
+        seeds: farm.bag?.seeds ?? {},
+        goods: farm.bag?.goods ?? {},
+        feed: farm.bag?.feed ?? {},
+        nameTags: farm.bag?.nameTags ?? 0,
+        buySeeds: farm.buySeeds,
+        buyFeed: animals.buyFeed,
+        buyNameTag: animals.buyNameTag,
+        buyAnimal: animals.buyAnimal,
+        suggestName,
+        serverNow: world.serverNow,
+        sell: farm.sell,
+      }}
+    />
+  );
   const sheets = (
     <>
       <NoticeBoardPanel
@@ -1761,30 +2016,8 @@ export const WorldScreen = ({
         }}
         onNote={setNote}
       />
-      <ShopPanel
-        open={shopOpen}
-        keeper={shopKeeper}
-        top={insets.top + TOP_BAR_GAP}
-        bottom={Math.max(insets.bottom, 12) + CHAT_BAR_HEIGHT + SHOP_CHAT_GAP}
-        wallet={wallet}
-        onClose={() => setShopOpen(false)}
-        onBought={setNote}
-        farm={{
-          crops: farm.bag?.crops ?? {},
-          seeds: farm.bag?.seeds ?? {},
-          goods: farm.bag?.goods ?? {},
-          feed: farm.bag?.feed ?? {},
-          nameTags: farm.bag?.nameTags ?? 0,
-          buySeeds: farm.buySeeds,
-          buyFeed: animals.buyFeed,
-          buyNameTag: animals.buyNameTag,
-          buyAnimal: animals.buyAnimal,
-          suggestName,
-          serverNow: world.serverNow,
-          sell: farm.sell,
-        }}
-      />
-      <BagPanel open={bagOpen} top={insets.top + TOP_BAR_GAP} bag={farm.bag} onClose={() => setBagOpen(false)} />
+      {shopPanel}
+      <BagPanel open={bagOpen} top={insets.top + TOP_BAR_GAP} bag={farm.bag} clock={world.serverNow} onClose={() => setBagOpen(false)} />
       <BuildingOffer
         kind={buildingOffer}
         top={insets.top + TOP_BAR_GAP}
@@ -1829,41 +2062,7 @@ export const WorldScreen = ({
         balance={wallet?.balance}
         onClose={() => setCoinsOpen(false)}
       />
-      <PersonSheet
-        // A report started for one person never carries over to another.
-        key={sheet?.memberId ?? "nobody"}
-        person={tapped}
-        where={tappedWhere}
-        visit={tapped ? visitFor(tapped.memberId, tapped.name) : null}
-        onVisit={(to, name) => {
-          setSheet(null);
-          visitPress(to, name);
-        }}
-        onInvite={(to, name) => {
-          setSheet(null);
-          invitePerson(to, name);
-        }}
-        onWalkOver={
-          tappedHere
-            ? (to) => {
-                setSheet(null);
-                walkOver(to);
-              }
-            : undefined
-        }
-        safetyOnly={sheet?.safetyOnly ?? false}
-        muted={sheet !== null && muted.has(sheet.memberId)}
-        onToggleMute={toggleMute}
-        onWave={() => emote("wave")}
-        onHighFive={highFive}
-        onDuel={(to) => walkOverAndAsk(to, "rps")}
-        // A Café game needs both at the same table room: not someone opened from Elsewhere.
-        onPlay={world.place === "cafe" && tapped && tappedHere && !tappedGame ? (to) => openPicker(to, tapped.name) : undefined}
-        onSpectate={tappedGame ? () => spectate(tappedGame) : undefined}
-        onClose={() => setSheet(null)}
-        onDone={setNote}
-        onBlocked={() => setChatFresh((n) => n + 1)}
-      />
+      {personSheet}
       <AwayProfileSheet person={awaySheet} onClose={() => setAwaySheet(null)} />
       {/* Only once your look has loaded, so a draft never starts from a placeholder. */}
       {me ? <CharacterEditor
@@ -1932,6 +2131,19 @@ export const WorldScreen = ({
           onDevotional();
         }}
       />
+      {questsOpen === "intro" ? <QuestCard intro maps={[]} onClose={() => setQuestsOpen(null)} /> : null}
+      {questsOpen === "quests" ? <QuestCard intro={false} onClose={() => setQuestsOpen(null)} /> : null}
+      {skillsOpen ? <SkillsCard onClose={() => setSkillsOpen(false)} /> : null}
+      {keysOpen ? <KeysCard where="world" onClose={() => setKeysOpen(false)} /> : null}
+      {worldMapOpen ? (
+        <WorldMapCard
+          here={world.place === WORLD_PLACE ? WORLD_PLACE : null}
+          onClose={() => setWorldMapOpen(false)}
+          counts={world.placeCounts}
+          // Nothing hurts you outside the Plains, so from here the map only asks (Daniel, 4 Dec).
+          teleport={{ level: fieldsProgress ? settledProgress(fieldsProgress).level : null, attacked: () => false, go: async (to) => (to === world.place ? "failed" : (go(to, undefined, undefined, false, undefined, true), "ok")) }}
+        />
+      ) : null}
       <LeaveDialog
         open={leaving || (leaveAsked && backFrom(world.place, world.home, world.homeLoading).kind === "leave")}
         onStay={() => {
@@ -1983,6 +2195,29 @@ export const WorldScreen = ({
     ...(world.place === WORLD_PLACE
       ? []
       : [{ id: "garden", label: "Garden", icon: "leaf" as const, group: "place" as const, place: WORLD_PLACE as Place, accessibilityLabel: "Go to the Garden", onPress: () => go(WORLD_PLACE) }]),
+    world.place === WORLD_PLACE
+      ? {
+          id: "skills",
+          label: skillsWaiting > 0 ? `Skills (${skillsWaiting})` : "Skills",
+          icon: "sparkles-outline" as const,
+          group: "action" as const,
+          accessibilityLabel: skillsWaiting > 0 ? `Skills, ${skillsWaiting} points to spend` : "Skills",
+          onPress: () => {
+            setPlacesOpen(false);
+            setSkillsOpen(true);
+          },
+        }
+      : {
+          id: "world-map",
+          label: "World map",
+          icon: "map-outline" as const,
+          group: "action" as const,
+          accessibilityLabel: "World map",
+          onPress: () => {
+            setPlacesOpen(false);
+            setWorldMapOpen(true);
+          },
+        },
     {
       id: "settings",
       label: "Settings",
@@ -2056,6 +2291,111 @@ export const WorldScreen = ({
     ) : null;
 
   if (away) return <View style={styles.fill} />;
+
+  const plainsTalkers = inPlains ? world.people.flatMap((p) => (muted.has(p.memberId) ? [] : [{ member: p.memberId, me: p.isMe, ...(p.say ? { say: p.say } : {}), ...(p.act ? { act: p.act } : {}) }])) : [];
+
+  const veil = <Animated.View style={[StyleSheet.absoluteFill, styles.veil, { opacity: fade }]} pointerEvents={veiled ? "auto" : "none"} testID="world-veil" />;
+  const scene = sceneFor(world.place, inPlains && me !== undefined);
+
+  if (scene === "between") return (
+      <View style={[styles.fill, styles.between]} testID="world-between">
+        <Text style={styles.betweenText}>Joining the field…</Text>
+        <Pressable
+          onPress={() => go(WORLD_PLACE)}
+          accessibilityRole="button"
+          testID="world-between-leave"
+          hitSlop={6}
+          style={({ pressed }) => [styles.betweenLeave, pressed && styles.pressed]}
+        >
+          <Text style={styles.betweenLeaveText}>Back to the Garden</Text>
+        </Pressable>
+        {note ? (
+          <View style={[styles.noteOver, { top: insets.top + 8 }]} pointerEvents="none">
+            <Text style={styles.note} accessibilityLiveRegion={NOTE_LIVE_REGION}>
+              {note}
+            </Text>
+          </View>
+        ) : null}
+        {liveNote}
+        {veil}
+      </View>
+    );
+
+  if (scene === "plains" && isPlainsMap(world.place) && me) return (
+      <View style={styles.fill}>
+        <PlainsView
+          key={world.roomId ?? world.place}
+          map={world.place}
+          look={me.look}
+          onLeave={(failed) => go(WORLD_PLACE, undefined, undefined, false, failed)}
+          onTravel={(to, failed, how) => go(to, undefined, undefined, false, failed, how === "teleport")}
+          from={cameByTeleport ? null : placeTrail.before}
+          instance={world.instance}
+          onExit={onLeave}
+          onDepart={() => void darken()}
+          onDrawn={() => setPlainsDrawn(world.roomId)}
+          backAsked={backToPlace?.kind === "ask"}
+          onBackSeen={onStay}
+          chatLog={<ChatLog roomId={world.roomId} onLine={openSpeaker} muted={muted} serverNow={world.serverNow} status={null} lines={PLAINS_CHAT_LINES} text={tableLog.text} fresh={chatFresh} />}
+          onChat={() => setPlainsChat(true)}
+          covered={cardsOver || shopOpen}
+          chatOpen={plainsChat}
+          placeCounts={world.placeCounts}
+          talkers={plainsTalkers}
+          talkNow={world.serverNow}
+          onReact={emote}
+          onShop={fieldKeeperIn(world.place) ? openFieldShop : undefined}
+          shop={fieldKeeperIn(world.place) && shopOpen ? shopPanel : undefined}
+          onProfile={(memberId, name) => {
+            setPerson(null);
+            // Only the card's safety actions: walking over, a high five or a duel move your World self, not your fighter (CodeRabbit on #771).
+            setSheet({ memberId, safetyOnly: true, name });
+          }}
+        />
+        {plainsChat ? (
+          <>
+            <Pressable
+              style={StyleSheet.absoluteFill}
+              onPress={() => {
+                Keyboard.dismiss();
+                setPlainsChat(false);
+              }}
+              accessibilityRole="button"
+              accessibilityLabel="Close the chat"
+              testID="plains-chat-close"
+            />
+            <Reanimated.View style={[styles.bottom, { paddingBottom: Math.max(insets.bottom, 12) }, chatLift]} pointerEvents="box-none">
+              <ChatBar
+                keyboardOpen={keyboard.open}
+                tray={tray}
+                onTray={setTray}
+                onEmote={emote}
+                say={world.say}
+                typing={world.typing}
+                onTypingAt={setTypingAt}
+                serverNow={world.serverNow}
+                onNote={setNote}
+                savedDraft={savedDraft}
+                keepDraft={keepDraft}
+                autoFocus
+                onClose={() => setPlainsChat(false)}
+                focusAsked={chatAsked}
+              />
+            </Reanimated.View>
+          </>
+        ) : null}
+        {note ? (
+          <View style={[styles.noteOver, { top: insets.top + 8 }]} pointerEvents="none">
+            <Text style={styles.note} accessibilityLiveRegion={NOTE_LIVE_REGION}>
+              {note}
+            </Text>
+          </View>
+        ) : null}
+        {liveNote}
+        {personSheet}
+        {veil}
+      </View>
+    );
 
   return (
     <View
@@ -2137,6 +2477,7 @@ export const WorldScreen = ({
         hudActions={hudActions}
         place={world.place}
         placeCounts={world.placeCounts}
+        fountain={fountainRest}
         duels={world.duels}
         ball={world.ball}
         onKick={world.kick}
@@ -2145,6 +2486,7 @@ export const WorldScreen = ({
         onTapNotices={goToNotices}
         onTapPiano={goToPiano}
         onTapLectern={goToLectern}
+        onTapSignpost={goToSignpost}
         onTapSeat={sitNear}
         highlighted={highlighted}
         onAccept={accept}
@@ -2165,6 +2507,19 @@ export const WorldScreen = ({
           setShopKeeper("josh");
           setShopOpen(true);
         }}
+        onTapWilfred={() => {
+          setPerson(null);
+          setTray(false);
+          setShopKeeper("wilfred");
+          setShopOpen(true);
+        }}
+        onTapJoshq={() => {
+          setPerson(null);
+          setTray(false);
+          setShopKeeper("joshq");
+          setShopOpen(true);
+        }}
+        npcMarks={npcMarks}
         decor={
           decorating
             ? { selected: chosenItem, onItem: chooseItem, onFloor: moveChosen, onDrop: dropItem, actions: itemActions, hudTop: insets.top + (coinsBeside ? 66 : 104) + 8 }
@@ -2195,6 +2550,22 @@ export const WorldScreen = ({
         </View>
         {gain ? <GainChip key={gain.key} text={gain.text} x={20} y={52} live={!calm} onDone={clearGain} /> : null}
         <View style={styles.right}>
+          {world.place === WORLD_PLACE ? (
+            <TapBox
+              look={styles.round}
+              accessibilityRole="button"
+              accessibilityLabel="World map"
+              onPress={() => {
+                setPlacesOpen(false);
+                setPeopleOpen(false);
+                setSettingsOpen(false);
+                setWorldMapOpen(true);
+              }}
+              testID="world-map-open"
+            >
+              <Ionicons name="map-outline" size={20} color={hud.forest} />
+            </TapBox>
+          ) : null}
           <PingBars
             ms={world.ping}
             onPress={() => {
@@ -2356,6 +2727,7 @@ export const WorldScreen = ({
             </View>
           </>
         ) : null}
+        {classNoticeShown && !keyboard.open && !chatFocused && !decorating && !(tableSideways || tableTurned) ? <ClassNotice where="world" style={styles.classNotice} /> : null}
         {!(tableSideways || tableTurned) || tableChat ? (
           <ChatBar
             keyboardOpen={keyboard.open}
@@ -2373,16 +2745,21 @@ export const WorldScreen = ({
             savedDraft={savedDraft}
             keepDraft={keepDraft}
             // Typing puts How to farm away, on web too, where the keyboard isn't reported.
-            onFocusChat={() => setGuideOpen(false)}
+            onFocusChat={() => {
+              setGuideOpen(false);
+              setChatFocused(true);
+            }}
+            onBlurChat={() => setChatFocused(false)}
             autoFocus={tableSideways}
+            focusAsked={chatAsked}
           />
         ) : null}
       </Reanimated.View>
-      <Animated.View style={[StyleSheet.absoluteFill, styles.veil, { opacity: fade }]} pointerEvents="none" />
       <WorldMenu open={placesOpen} top={insets.top + TOP_BAR_GAP} entries={menuEntries} onClose={() => setPlacesOpen(false)} />
 
       {sheets}
       {noteOver}
+      {veil}
     </View>
   );
 };
@@ -2407,7 +2784,11 @@ const pop = popShadow();
 
 const styles = StyleSheet.create({
   fill: { flex: 1, backgroundColor: hud.cream },
-  veil: { backgroundColor: hud.cream },
+  veil: { backgroundColor: garden.ink },
+  between: { backgroundColor: garden.ink, alignItems: "center", justifyContent: "center" },
+  betweenText: { color: hud.cream, fontFamily: fonts.displaySemi, fontSize: 15 },
+  betweenLeave: { marginTop: 18, minHeight: 44, justifyContent: "center", paddingHorizontal: 18, paddingVertical: 10, borderRadius: 999, backgroundColor: hud.cream },
+  betweenLeaveText: { color: hud.forest, fontFamily: fonts.displaySemi, fontSize: 14 },
   pressed: { opacity: 0.75 },
   badge: {
     position: "absolute",
@@ -2483,5 +2864,6 @@ const styles = StyleSheet.create({
     ...ink,
   },
   bottom: { position: "absolute", left: 14, right: 14, bottom: 0, gap: 10 },
+  classNotice: { alignSelf: "center", maxWidth: 360 },
   underChat: { position: "absolute", left: 0, right: 0, bottom: 0 },
 });

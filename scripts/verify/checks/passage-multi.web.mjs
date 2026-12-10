@@ -8,6 +8,7 @@
 import { mkdirSync, readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
+import { failureLine } from "../../lib/checkError.mjs";
 
 const arg = (name) => {
   const index = process.argv.indexOf(`--${name}`);
@@ -181,7 +182,7 @@ try {
   if (verse !== "To verse, 17") failures.push(`the single-passage day: To reads ${JSON.stringify(verse)}`);
   await page.screenshot({ path: `${OUT}/single-passage-day.png`, fullPage: true });
 } catch (error) {
-  failures.push(String(error).split("\n")[0]);
+  failures.push(failureLine(error));
   await page.screenshot({ path: `${OUT}/multi-failed.png`, fullPage: true }).catch(() => {});
 } finally {
   await browser.close();

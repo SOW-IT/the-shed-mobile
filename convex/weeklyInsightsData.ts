@@ -59,6 +59,22 @@ export const weeklyBlockValidator = v.union(
     preview: v.number(),
     emptyText: v.string(),
   }),
+  // Insights → TWIG → Absences: each TWIG, newest first, opening to its
+  // campus leaders who were away, in groups (approved, not approved, no request).
+  v.object({
+    type: v.literal("twigAbsences"),
+    title: v.string(),
+    icon: v.string(),
+    twigs: v.array(
+      v.object({
+        key: v.string(),
+        title: v.string(),
+        subtitle: v.string(),
+        groups: v.array(v.object({ key: v.string(), title: v.string(), people: v.array(followRow) })),
+      })
+    ),
+    emptyText: v.string(),
+  }),
   v.object({
     type: v.literal("memberHeader"),
     name: v.string(),

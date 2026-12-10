@@ -69,6 +69,8 @@ jobs:
       github.event.workflow_run.conclusion == 'success' &&
       github.event.workflow_run.head_sha == github.sha) }}
     runs-on: ubuntu-latest
+    outputs:
+      deployed: ${{ steps.push.outcome == 'success' }}
     steps:
       # main can still move between this run being created and starting.
       - name: Skip a commit main has moved past
@@ -133,6 +135,7 @@ jobs:
       - if: steps.key.outputs.configured == 'true'
         run: npm ci
       - name: Deploy to dev Convex
+        id: push
         if: steps.key.outputs.configured == 'true'
         run: |
           if [ "$GITHUB_REF" != "refs/heads/main" ]; then
@@ -141,3 +144,12 @@ jobs:
           npx convex deploy
         env:
           CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY_DEV }}
+
+  plains:
+    needs: deploy
+    if: needs.deploy.outputs.deployed == 'true'
+    uses: ./.github/workflows/plains-deploy.yml
+    with:
+      sha: ${{ github.event.workflow_run.head_sha || github.sha }}
+      environment: dev
+    secrets: inherit

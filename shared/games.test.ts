@@ -105,7 +105,7 @@ describe("versions", () => {
   });
 
   test("Swoop uses v3 and v2 (legacy), while the other games stay on v2 and v1 (legacy)", () => {
-    expect(CURRENT_GAME_VERSION).toEqual({ shooter: 2, runner: 2, flappy: 2, glider: 3, hop: 3, chase: 2, crossing: 2, slicer: 2, snakes: 2 });
+    expect(CURRENT_GAME_VERSION).toEqual({ shooter: 2, runner: 2, flappy: 2, glider: 3, hop: 3, chase: 2, crossing: 2, slicer: 2, snakes: 2, doubles: 2, stack: 2 });
     // Garden Dash starts on v2 with no legacy board.
     expect(BOARD_VERSIONS.chase).toEqual([2]);
     expect(BOARD_VERSIONS.slicer).toEqual([2]);
@@ -254,6 +254,8 @@ describe("local bests", () => {
       crossing: 0,
       slicer: 0,
       snakes: 0,
+      doubles: 0,
+      stack: 0,
     });
     // A saved v2 record without per-game versions keeps v2 games and clears Swoop for v3.
     expect(parseBests(JSON.stringify({ shooter: 12, flappy: 7, glider: 4321 }))).toEqual({
@@ -266,6 +268,8 @@ describe("local bests", () => {
       crossing: 0,
       slicer: 0,
       snakes: 0,
+      doubles: 0,
+      stack: 0,
     });
     expect(parseBests("null")).toEqual(NO_BESTS);
     expect(parseBests("{")).toEqual(NO_BESTS);
@@ -273,8 +277,8 @@ describe("local bests", () => {
 
   test("a best saved before its game was reset no longer counts; others carry over", () => {
     const old = JSON.stringify({ shooter: 50, runner: 900, flappy: 30 });
-    expect(parseBests(old)).toEqual({ shooter: 50, runner: 0, flappy: 30, glider: 0, hop: 0, chase: 0, crossing: 0, slicer: 0, snakes: 0 });
-    const saved = { shooter: 50, runner: 40, flappy: 30, glider: 20, hop: 10, chase: 5, crossing: 3, slicer: 3, snakes: 2 };
+    expect(parseBests(old)).toEqual({ shooter: 50, runner: 0, flappy: 30, glider: 0, hop: 0, chase: 0, crossing: 0, slicer: 0, snakes: 0, doubles: 0, stack: 0 });
+    const saved = { shooter: 50, runner: 40, flappy: 30, glider: 20, hop: 10, chase: 5, crossing: 3, slicer: 3, snakes: 2, doubles: 64, stack: 31 };
     expect(parseBests(stringifyBests(saved))).toEqual(saved);
     const beforeLastReset = JSON.stringify({ ...saved, resets: { runner: SCORES_RESET_AT.runner! - 1 }, versions: CURRENT_GAME_VERSION });
     expect(parseBests(beforeLastReset)).toEqual({ ...saved, runner: 0 });
@@ -283,7 +287,7 @@ describe("local bests", () => {
   test("moving to Hop v2: a launch Hop best stays on its legacy board, and Hop v2 starts from nothing", () => {
     // Saved by the app before Hop v2: Hop at stored version 2.
     const beforeV2 = JSON.stringify({ shooter: 50, runner: 40, flappy: 30, glider: 20, hop: 7_500, resets: SCORES_RESET_AT, versions: { ...CURRENT_GAME_VERSION, hop: 2 } });
-    expect(parseBests(beforeV2)).toEqual({ shooter: 50, runner: 40, flappy: 30, glider: 20, hop: 0, chase: 0, crossing: 0, slicer: 0, snakes: 0 });
+    expect(parseBests(beforeV2)).toEqual({ shooter: 50, runner: 40, flappy: 30, glider: 20, hop: 0, chase: 0, crossing: 0, slicer: 0, snakes: 0, doubles: 0, stack: 0 });
     // Saved before per-game versions were kept, too.
     expect(parseBests(JSON.stringify({ shooter: 50, hop: 7_500 })).hop).toBe(0);
     // A best made on Hop v2 is kept.
@@ -456,5 +460,35 @@ describe("Snakes' scores", () => {
     expect(scoreProblem(snakes({ version: 3 }), NOW)).toMatch(/isn't a version/);
     expect(scoreProblem(snakes({ version: 2, score: 100 + 200 * 60 + 1, durationMs: 60_000 }), NOW)).toMatch(/too high for how long/);
     expect(scoreProblem(snakes({ version: 2, score: 15_001, durationMs: 3_600_000 }), NOW)).toMatch(/over the game.s limit/);
+  });
+});
+
+describe("Doubles' scores", () => {
+  test("the server takes Doubles' scores on its v2 board only", () => {
+    expect(isScoreGameId("doubles")).toBe(true);
+    expect(isGameId("doubles")).toBe(true);
+    expect(BOARD_VERSIONS.doubles).toEqual([2]);
+    expect(NEWEST_SCORED_VERSION.doubles).toBe(2);
+    const doubles = (overrides: Partial<Omit<QueuedScore, "game">>) => ({ ...entry(overrides), game: "doubles" as const });
+    expect(scoreProblem(doubles({ version: 2, score: 20_000, durationMs: 600_000 }), NOW)).toBeNull();
+    expect(scoreProblem(doubles({ version: 1 }), NOW)).toMatch(/over the game.s limit/);
+    expect(scoreProblem(doubles({ version: 3 }), NOW)).toMatch(/isn't a version/);
+    expect(scoreProblem(doubles({ version: 2, score: 100 + 1400 * 60 + 1, durationMs: 60_000 }), NOW)).toMatch(/too high for how long/);
+    expect(scoreProblem(doubles({ version: 2, score: 4_500_001, durationMs: 5 * 3_600_000 }), NOW)).toMatch(/over the game.s limit/);
+  });
+});
+
+describe("Stack's scores", () => {
+  test("the server takes Stack's scores on its v2 board only", () => {
+    expect(isScoreGameId("stack")).toBe(true);
+    expect(isGameId("stack")).toBe(true);
+    expect(BOARD_VERSIONS.stack).toEqual([2]);
+    expect(NEWEST_SCORED_VERSION.stack).toBe(2);
+    const stack = (overrides: Partial<Omit<QueuedScore, "game">>) => ({ ...entry(overrides), game: "stack" as const });
+    expect(scoreProblem(stack({ version: 2, score: 400, durationMs: 300_000 }), NOW)).toBeNull();
+    expect(scoreProblem(stack({ version: 1 }), NOW)).toMatch(/over the game.s limit/);
+    expect(scoreProblem(stack({ version: 3 }), NOW)).toMatch(/isn't a version/);
+    expect(scoreProblem(stack({ version: 2, score: 100 + 14 * 60 + 1, durationMs: 60_000 }), NOW)).toMatch(/too high for how long/);
+    expect(scoreProblem(stack({ version: 2, score: 300_001, durationMs: 6 * 3_600_000 }), NOW)).toMatch(/over the game.s limit/);
   });
 });

@@ -8,10 +8,12 @@
     "scripts/*.{mjs,sh}",
     "scripts/verify/checks/*.mjs",
     "babel.config.js",
-    "fingerprint.config.js"
+    "fingerprint.config.js",
+    "plains-server/src/index.ts"
   ],
-  // verify writes its run files (settle.js and others) under .verify, which git ignores.
-  "ignore": [".verify/**"],
+  // verify writes its run files (settle.js and others) under .verify, which git ignores;
+  // wrangler dev builds the Plains room under plains-server/.wrangler.
+  "ignore": [".verify/**", "plains-server/.wrangler/**"],
   // vite comes with vitest; the tests only import its types.
   "ignoreDependencies": ["vite"]
 }

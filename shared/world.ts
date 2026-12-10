@@ -243,6 +243,27 @@ const WATER: Record<Place, readonly Water[]> = {
   cafe: [],
   beach: [{ kind: "sea", beyondZ: -7.4 }],
   library: [],
+  plains1: [],
+  plains2: [],
+  plains3: [],
+  forest1: [],
+  forest2: [],
+  forest3: [],
+  beach1: [],
+  beach2: [],
+  highlands1: [],
+  highlands2: [],
+  highlands3: [],
+  ruins1: [],
+  ruins2: [],
+  ruins3: [],
+  mountains1: [],
+  mountains2: [],
+  mountains3: [],
+  desert1: [],
+  desert2: [],
+  desert3: [],
+  outpost: [],
   home: [],
   backyard: [],
 };
@@ -273,7 +294,7 @@ export interface Pose {
   arrivesAt: number;
 }
 
-const walkPoints = (walk: Walk): Waypoint[] => [
+export const walkPoints = (walk: Walk): Waypoint[] => [
   { x: walk.fromX, z: walk.fromZ },
   ...(walk.path ?? []),
   { x: walk.toX, z: walk.toZ },
@@ -376,14 +397,19 @@ const NARROW_PER_Z = 0.25;
 /** How far either side of the middle someone can stand at depth z. */
 export const halfWidthAt = (z: number) => WALK_BOUNDS.maxX - Math.max(0, z - NARROW_FROM_Z) * NARROW_PER_Z;
 
+export const SIGNPOST = { id: "signpost", x: 1.6, z: -10.2, rx: 0.3, rz: 0.2 } as const;
+
 /** Things in the courtyard nobody stands inside, as ellipses on the ground. */
 export const OBSTACLES = [
   { id: "birdbath", x: 0, z: -2.4, rx: 0.8, rz: 0.8 },
   { id: "arcade", x: -3.1, z: 5.7, rx: 0.6, rz: 0.5 },
   { id: "noticeboard", x: 3.0, z: -6.0, rx: 0.65, rz: 0.4 },
-  // The notice board on the left: your notifications and the admins' notices.
-  { id: "notices", x: -3.0, z: -6.0, rx: 0.65, rz: 0.4 },
+  // The notice board below the fountain's paving, in the middle, clear of the pond: your notifications and the admins' notices.
+  { id: "notices", x: 0, z: 1.3, rx: 0.65, rz: 0.4 },
   { id: "josh", x: 2.75, z: -2.75, rx: 0.4, rz: 0.3 },
+  // Wilfred's spot (WILFRED below): in front of the portal's label, not on it.
+  { id: "wilfred", x: -3.0, z: -8.6, rx: 0.4, rz: 0.3 },
+  SIGNPOST,
   // The garden table, on the lawn in front of the picnic blanket, and its
   // three chairs: behind it, on its right and on its left (see SEATS).
   { id: "garden-table", x: 2.4, z: 4.85, rx: 0.45, rz: 0.4 },
@@ -393,7 +419,7 @@ export const OBSTACLES = [
 ] as const;
 export type Obstacle = { id: string; x: number; z: number; rx: number; rz: number };
 
-export const PLACES = ["garden", "chapel", "campfire", "cafe", "beach", "library"] as const;
+export const PLACES = ["garden", "chapel", "campfire", "cafe", "beach", "library", "plains1", "plains2", "plains3", "forest1", "forest2", "forest3", "beach1", "beach2", "highlands1", "highlands2", "highlands3", "ruins1", "ruins2", "ruins3", "mountains1", "mountains2", "mountains3", "desert1", "desert2", "desert3", "outpost"] as const;
 export type PublicPlace = (typeof PLACES)[number];
 export const HOME = "home";
 export const BACKYARD = "backyard";
@@ -409,6 +435,27 @@ export const PLACE_TITLES: Record<Place, string> = {
   cafe: "The Café",
   beach: "The Beach",
   library: "The Library",
+  plains1: "The Plains 1",
+  plains2: "The Plains 2",
+  plains3: "The Plains 3",
+  forest1: "The Forest 1",
+  forest2: "The Forest 2",
+  forest3: "The Forest 3",
+  beach1: "The Beach 1",
+  beach2: "The Beach 2",
+  highlands1: "The Highlands 1",
+  highlands2: "The Highlands 2",
+  highlands3: "The Highlands 3",
+  ruins1: "The Ruins 1",
+  ruins2: "The Ruins 2",
+  ruins3: "The Ruins 3",
+  mountains1: "The Mountains 1",
+  mountains2: "The Mountains 2",
+  mountains3: "The Mountains 3",
+  desert1: "The Desert 1",
+  desert2: "The Desert 2",
+  desert3: "The Desert 3",
+  outpost: "The Outpost",
   home: "Home",
   backyard: "Backyard",
 };
@@ -448,6 +495,7 @@ export const PLACE_OBSTACLES: Record<Place, readonly Obstacle[]> = {
     { id: "couch", x: -2.4, z: 4.6, rx: 1.2, rz: 0.6 },
     { id: "plant", x: 3.3, z: -7.4, rx: 0.4, rz: 0.4 },
     { id: "sijin", x: -3.35, z: -9.7, rx: 0.4, rz: 0.3 },
+    { id: "joshq", x: 3.5, z: -9.7, rx: 0.4, rz: 0.3 },
     { id: "mahjong-a", x: 2.5, z: 0.6, rx: 0.95, rz: 0.95 },
     { id: "mahjong-b", x: 2.5, z: 4.1, rx: 0.95, rz: 0.95 },
   ],
@@ -474,13 +522,35 @@ export const PLACE_OBSTACLES: Record<Place, readonly Obstacle[]> = {
     { id: "lamp-left", x: -3.4, z: -0.3, rx: 0.25, rz: 0.25 },
     { id: "lamp-right", x: 3.4, z: -0.3, rx: 0.25, rz: 0.25 },
   ],
+  plains1: [],
+  plains2: [],
+  plains3: [],
+  forest1: [],
+  forest2: [],
+  forest3: [],
+  beach1: [],
+  beach2: [],
+  highlands1: [],
+  highlands2: [],
+  highlands3: [],
+  ruins1: [],
+  ruins2: [],
+  ruins3: [],
+  mountains1: [],
+  mountains2: [],
+  mountains3: [],
+  desert1: [],
+  desert2: [],
+  desert3: [],
+  outpost: [],
   home: [],
   backyard: [...PLOT_OBSTACLES, ...PEN_OBSTACLES],
 };
 
-type Portal = { to: Place; x: number; z: number };
+type Portal = { to: Place; x: number; z: number; radius?: number };
 
 export const PORTAL_RADIUS = 0.75;
+export const portalRadius = (pad: Portal) => pad.radius ?? PORTAL_RADIUS;
 export const ELSEWHERE_NAMES = 12;
 
 const FACING_CAMERA = 0;
@@ -490,7 +560,7 @@ const FACING_LEFT = -Math.PI / 2;
 
 export const PORTALS: Record<Place, readonly Portal[]> = {
   garden: [
-    { to: "beach", x: 0, z: -10 },
+    { to: "plains1", x: 0, z: -10, radius: 1.4 },
     { to: "cafe", x: 3.2, z: -0.4 },
     { to: "chapel", x: 2, z: 7 },
     { to: "library", x: -3.2, z: -0.4 },
@@ -509,6 +579,87 @@ export const PORTALS: Record<Place, readonly Portal[]> = {
     { to: "campfire", x: 3.2, z: -2 },
   ],
   library: [{ to: "garden", x: 0, z: 7 }],
+  plains1: [
+    { to: "garden", x: 0, z: 7 },
+    { to: "plains2", x: 0, z: -10 },
+  ],
+  plains2: [
+    { to: "plains1", x: 0, z: 7 },
+    { to: "plains3", x: 0, z: -10 },
+  ],
+  plains3: [
+    { to: "plains2", x: 0, z: 7 },
+    { to: "forest1", x: 0, z: -10 },
+  ],
+  forest1: [
+    { to: "plains3", x: 0, z: 7 },
+    { to: "forest2", x: 0, z: -10 },
+    { to: "beach1", x: 3.2, z: 3 },
+  ],
+  forest2: [
+    { to: "forest1", x: 0, z: 7 },
+    { to: "forest3", x: 0, z: -10 },
+  ],
+  forest3: [
+    { to: "forest2", x: 0, z: 7 },
+    { to: "highlands1", x: 0, z: -10 },
+  ],
+  beach1: [
+    { to: "forest1", x: 0, z: 7 },
+    { to: "beach2", x: 0, z: -10 },
+  ],
+  beach2: [{ to: "beach1", x: 0, z: 7 }],
+  highlands1: [
+    { to: "forest3", x: 0, z: 7 },
+    { to: "highlands2", x: 0, z: -10 },
+  ],
+  highlands2: [
+    { to: "highlands1", x: 0, z: 7 },
+    { to: "highlands3", x: 0, z: -10 },
+    { to: "ruins1", x: 3.2, z: 3 },
+  ],
+  highlands3: [
+    { to: "highlands2", x: 0, z: 7 },
+    { to: "desert1", x: 0, z: -10 },
+    { to: "outpost", x: 3.2, z: 3 },
+  ],
+  ruins1: [
+    { to: "highlands2", x: 0, z: 7 },
+    { to: "ruins2", x: 0, z: -10 },
+  ],
+  ruins2: [
+    { to: "ruins1", x: 0, z: 7 },
+    { to: "ruins3", x: 0, z: -10 },
+    { to: "outpost", x: 3.2, z: 3 },
+  ],
+  ruins3: [{ to: "ruins2", x: 0, z: 7 }],
+  mountains1: [
+    { to: "outpost", x: 0, z: 7 },
+    { to: "mountains2", x: 0, z: -10 },
+  ],
+  mountains2: [
+    { to: "mountains1", x: 0, z: 7 },
+    { to: "mountains3", x: 0, z: -10 },
+  ],
+  mountains3: [
+    { to: "mountains2", x: 0, z: 7 },
+    { to: "desert1", x: 0, z: -10 },
+  ],
+  desert1: [
+    { to: "highlands3", x: 0, z: 7 },
+    { to: "desert2", x: 0, z: -10 },
+    { to: "mountains3", x: 3.2, z: 3 },
+  ],
+  desert2: [
+    { to: "desert1", x: 0, z: 7 },
+    { to: "desert3", x: 0, z: -10 },
+  ],
+  desert3: [{ to: "desert2", x: 0, z: 7 }],
+  outpost: [
+    { to: "ruins2", x: 0, z: 7 },
+    { to: "mountains1", x: 0, z: -10 },
+    { to: "highlands3", x: 3.2, z: 3 },
+  ],
   home: [
     { to: "garden", x: 0, z: 7 },
     { to: "backyard", x: 0, z: -10 },
@@ -518,8 +669,36 @@ export const PORTALS: Record<Place, readonly Portal[]> = {
 
 const leadsTo = (from: Place, to: Place) => PORTALS[from].some((pad) => pad.to === to);
 
-export const canTravel = (from: Place, to: Place, homeExit: Place): boolean =>
-  from === to || to === WORLD_PLACE || to === HOME || leadsTo(from, to) || (from === HOME && to === homeExit);
+// The Ruins 3 and The Mountains 1 were joined until Daniel's 10 Dec map. A room still on the old gates (its deploy can
+// lag Convex's) may still send someone through, so their travel is still accepted. It doesn't help released apps: the
+// room decides when you walk through a gate, so on one of those The Ruins 3's old far gate is only a drawing
+// (docs/plains/DESIGN.md, "The map's new links").
+const OLD_WAYS: readonly (readonly [Place, Place])[] = [
+  ["garden", "beach"],
+  ["ruins3", "mountains1"],
+  ["mountains1", "ruins3"],
+];
+const oldWay = (from: Place, to: Place) => OLD_WAYS.some(([a, b]) => a === from && b === to);
+
+export const FIELD_PLACES = ["plains1", "plains2", "plains3", "forest1", "forest2", "forest3", "beach1", "beach2", "highlands1", "highlands2", "highlands3", "ruins1", "ruins2", "ruins3", "mountains1", "mountains2", "mountains3", "desert1", "desert2", "desert3", "outpost"] as const satisfies readonly Place[];
+const isField = (place: Place) => (FIELD_PLACES as readonly Place[]).includes(place);
+
+const OLD_APPS_SEE: Partial<Record<Place, Place>> = Object.fromEntries(FIELD_PLACES.map((field) => [field, WORLD_PLACE]));
+
+export const canTravel = (from: Place, to: Place, homeExit: Place): boolean => {
+  const seenAs = OLD_APPS_SEE[from];
+  return (
+    from === to ||
+    to === WORLD_PLACE ||
+    to === HOME ||
+    leadsTo(from, to) ||
+    oldWay(from, to) ||
+    (from === HOME && to === homeExit) ||
+    (seenAs !== undefined && canTravel(seenAs, to, homeExit))
+  );
+};
+
+export const canTeleport = (from: Place, to: Place) => from !== to && (to === WORLD_PLACE || isField(to));
 
 export type Seat = { id: string; x: number; z: number; heading: number; height: number };
 
@@ -621,6 +800,27 @@ export const SEATS: Record<Place, readonly Seat[]> = {
     ...["armchair-a", "armchair-b"].map((id) => armchair(id, FACING_RIGHT)),
     ...["armchair-c", "armchair-d"].map((id) => armchair(id, FACING_LEFT)),
   ]),
+  plains1: [],
+  plains2: [],
+  plains3: [],
+  forest1: [],
+  forest2: [],
+  forest3: [],
+  beach1: [],
+  beach2: [],
+  highlands1: [],
+  highlands2: [],
+  highlands3: [],
+  ruins1: [],
+  ruins2: [],
+  ruins3: [],
+  mountains1: [],
+  mountains2: [],
+  mountains3: [],
+  desert1: [],
+  desert2: [],
+  desert3: [],
+  outpost: [],
   home: [],
   backyard: [],
 };
@@ -645,6 +845,27 @@ export const STANDS: Record<Place, readonly Stand[]> = {
   cafe: [],
   beach: [],
   library: [],
+  plains1: [],
+  plains2: [],
+  plains3: [],
+  forest1: [],
+  forest2: [],
+  forest3: [],
+  beach1: [],
+  beach2: [],
+  highlands1: [],
+  highlands2: [],
+  highlands3: [],
+  ruins1: [],
+  ruins2: [],
+  ruins3: [],
+  mountains1: [],
+  mountains2: [],
+  mountains3: [],
+  desert1: [],
+  desert2: [],
+  desert3: [],
+  outpost: [],
   home: [],
   backyard: [],
 };
@@ -653,7 +874,7 @@ export const standIn = (place: Place, id: string | undefined): Stand | null =>
   STANDS[place].find((stand) => stand.id === id) ?? null;
 
 export const portalAt = (place: Place, at: { x: number; z: number }): Portal | null =>
-  PORTALS[place].find((portal) => Math.hypot(portal.x - at.x, portal.z - at.z) <= PORTAL_RADIUS) ?? null;
+  PORTALS[place].find((portal) => Math.hypot(portal.x - at.x, portal.z - at.z) <= portalRadius(portal)) ?? null;
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 
@@ -1244,6 +1465,14 @@ export const FARMER = {
 export const WILFRED = {
   id: "npc:wilfred",
   name: "Wilfred Teh",
+  place: "garden",
+  // High in the top-left corner (Daniel, 4 Dec: "put wilfred teh higher and
+  // the notice board lower below the fountain in the middle"), left of the
+  // Plains portal and clear of its "The Plains 1" label (Plains QA on #751).
+  // Keep the "wilfred" obstacle above on the same spot.
+  x: -3.0,
+  z: -8.6,
+  heading: 0.2,
   // Side-swept black hair, square glasses and a royal blue flannel shirt,
   // khaki trousers and orange shoes.
   look: {
@@ -1271,6 +1500,10 @@ export const WILFRED = {
 export const JOSH_QUEK = {
   id: "npc:joshq",
   name: "Josh Quek",
+  place: "cafe",
+  x: 3.5,
+  z: -9.7,
+  heading: -0.35,
   // Spiky black hair, headphones and a teal hoodie, navy shorts and white
   // shoes.
   look: {
@@ -1292,5 +1525,45 @@ export const JOSH_QUEK = {
     pants: 2,
     pantsColour: 3,
     favourite: 11,
+  } satisfies Look,
+} as const;
+
+export const DANIEL_KIM = {
+  id: "npc:danielkim",
+  name: "Daniel Kim",
+  place: "outpost",
+  x: -6.0,
+  z: 5.8,
+  heading: -0.9,
+  // Daniel's own saved look in production (read once, read-only, Daniel 10 Dec 3:57pm).
+  look: {
+    v: LOOK_VERSION,
+    accessory: 6,
+    backdrop: 6,
+    beard: 0,
+    blush: 1,
+    browColour: 0,
+    brows: 0,
+    build: 0,
+    eyeColour: 0,
+    eyeY: 3,
+    eyes: 3,
+    face: 1,
+    favourite: 7,
+    hair: 0,
+    hairColour: 5,
+    hat: 0,
+    height: 4,
+    lipstick: 0,
+    mole: 0,
+    mouth: 1,
+    mouthY: 3,
+    nose: 0,
+    outfit: 5,
+    pants: 1,
+    pantsColour: 6,
+    shirt: 15,
+    skin: 5,
+    sleeves: 1,
   } satisfies Look,
 } as const;

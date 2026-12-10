@@ -13,6 +13,7 @@
 import { mkdirSync, readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
+import { failureLine } from "../../lib/checkError.mjs";
 
 const arg = (name) => {
   const index = process.argv.indexOf(`--${name}`);
@@ -78,7 +79,8 @@ const toGarden = async (page) => {
 // On the paved circle, clear of the table: stands you up from a chair.
 const lawn = async (page, step) => {
   const stage = await page.getByTestId("world-stage").boundingBox();
-  await page.mouse.click(stage.x + stage.width * (0.35 + 0.1 * step), stage.y + stage.height * 0.5);
+  // Left of the fountain, as the iOS flow taps (30%, 45%): the notices board stands below the fountain.
+  await page.mouse.click(stage.x + stage.width * (0.3 + 0.04 * step), stage.y + stage.height * 0.47);
 };
 // The watcher's screen is drawn at 3x, so its close-ups of each chair are sharp.
 const signedIn = async (email, step, scale = 1) => {
@@ -196,7 +198,7 @@ try {
   // so its check never saw a lap go missing.
   await tableShot(watcher, "preview");
 } catch (error) {
-  failures.push(String(error).split("\n")[0]);
+  failures.push(failureLine(error));
 } finally {
   await browser.close();
 }

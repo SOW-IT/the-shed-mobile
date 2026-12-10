@@ -13,7 +13,30 @@ import { matchesGlob } from "node:path";
  * }} Plan
  */
 
-const matchesAny = (file, globs) => globs.some((glob) => matchesGlob(file, glob));
+/**
+ * A glob split once into the exact paths it names and the patterns left to
+ * match. matchesGlob parses its glob on every call, and the map's brace
+ * lists name dozens of files each: classifying every tracked file took 14 s
+ * in the test that does it (over its 20 s limit on CI, #834). A brace list
+ * of plain names becomes a set lookup; anything with a wildcard, nested
+ * braces or other glob syntax still goes to matchesGlob as written.
+ * @param {string} glob
+ */
+export const splitGlob = (glob) => {
+  const group = /^([^{}]*)\{([^{}]*,[^{}]*)\}([^{}]*)$/.exec(glob);
+  const expanded = group ? group[2].split(",").map((item) => `${group[1]}${item}${group[3]}`) : [glob];
+  const plain = (path) => !/[*?[\]{}()!+@\\]/.test(path);
+  return { exact: new Set(expanded.filter(plain)), patterns: expanded.filter((path) => !plain(path)) };
+};
+
+const split = new Map();
+const matches = (file, glob) => {
+  if (!split.has(glob)) split.set(glob, splitGlob(glob));
+  const { exact, patterns } = split.get(glob);
+  return exact.has(file) || patterns.some((pattern) => matchesGlob(file, pattern));
+};
+
+const matchesAny = (file, globs) => globs.some((glob) => matches(file, glob));
 
 const unique = (items) => [...new Set(items)];
 

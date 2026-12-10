@@ -5,11 +5,12 @@ import { FURNITURE, FURNITURE_IDS, MAX_OWNED_EACH, WALLPAPER_IDS, WALLPAPERS, ty
 import { useMutation, useQuery } from "convex/react";
 import { ConvexError } from "convex/values";
 import { useState } from "react";
-import { Animated, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
 import { api } from "../../convex/_generated/api";
 import { GoldCoin } from "@/components/games/GoldCoin";
 import { blurBehind, Bust, itemStyle, NameAnimalDialog, popStyle, scrimStyle, useOverlayClock } from "./Overlays";
 import { glass, gold, hud } from "./palette";
+import { useShopArea } from "./shopArea";
 import { FurnitureThumb, WallpaperSwatch } from "./Thumb";
 import { bagStacks, CROP_IDS, CROPS, MAX_SEED_BUY, sellAllTotal, stackLabel, wiltLine, type CropId } from "@shared/farm";
 import { CropThumb, SeedCluster } from "./Farm";
@@ -17,6 +18,8 @@ import { ANIMALS, BUILDINGS, buildingFor, cleanName, FEED_BUYS, FEED_IDS, FEEDS,
 import { AnimalThumb, FeedThumb, GoodThumb, TagThumb } from "./Animals";
 import { KEEPERS, SHOP_TABS, type Keeper, type Tab } from "./shopTabs";
 import { Days } from "./FarmPanels";
+import { GearShop } from "./plains/GearShop";
+import { ClassTab } from "./plains/ClassTab";
 
 type Wallet = { balance: number; items: Record<string, number>; wallpapers: string[] };
 type FarmShop = {
@@ -46,8 +49,8 @@ const Price = ({ amount }: { amount: number }) => (
 export const ShopPanel = ({
   open,
   keeper,
-  top,
-  bottom,
+  top: worldTop,
+  bottom: worldBottom,
   wallet,
   onClose,
   onBought,
@@ -63,7 +66,10 @@ export const ShopPanel = ({
   farm: FarmShop;
 }) => {
   const overlay = useOverlayClock(open);
-  const { width, height } = useWindowDimensions();
+  const area = useShopArea();
+  const { width, height } = area;
+  const top = area.top ?? worldTop;
+  const bottom = area.bottom ?? worldBottom;
   const [tabs, setTabs] = useState<{ keeper: Keeper; tab: Tab }>({ keeper, tab: SHOP_TABS[keeper][0].id });
   if (tabs.keeper !== keeper) setTabs({ keeper, tab: SHOP_TABS[keeper][0].id });
   const tab = tabs.keeper === keeper ? tabs.tab : SHOP_TABS[keeper][0].id;
@@ -222,6 +228,12 @@ export const ShopPanel = ({
             </Pressable>
           ))}
         </Animated.View>
+        {tab === "class" ? (
+          <ClassTab keeper={keeper} balance={balance} onDone={onBought} />
+        ) : keeper === "wilfred" || keeper === "danielkim" ? (
+          <GearShop keeper={keeper} tab={tab === "armour" || tab === "sell" || tab === "potions" ? tab : "swords"} balance={balance} itemStyle={(n) => itemStyle(overlay, n)} onDone={onBought} />
+        ) : (
+          <>
         {tab === "seeds" ? (
           <SharpScrollView style={styles.scroll} contentContainerStyle={styles.grid}>
             {CROP_IDS.map((id, i) => (
@@ -530,6 +542,8 @@ export const ShopPanel = ({
             </Pressable>
           </View>
         ) : null}
+          </>
+        )}
       </Animated.View>
       <NameAnimalDialog
         open={open && naming.open}

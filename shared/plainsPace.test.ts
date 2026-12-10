@@ -1,0 +1,164 @@
+import { describe, expect, test } from "vitest";
+import { dealtMultiplier, expToNext, HUNTING_MAPS, levelToEnter, MAX_LEVEL, MONSTERS, PLAINS, SWING_MS, type MonsterKind, type PlainsMap } from "./plains";
+import { GEAR, isGearId, swordDamage, type GearId, type GearSpec } from "./plainsGear";
+
+/**
+ * The levelling pace (the levelling review, Daniel 6 Dec 2026: "levelling up should become harder per level (assuming
+ * they are hunting mobs around their level), a bit harder than previous level but not out of hand"). This is the
+ * model in docs/plains/plans/levelling-review.md, reading the real monsters, maps and swords, so a new map or monster
+ * that breaks the pace fails here. Its yardstick, the one #787's forest was tuned with:
+ */
+// Below Lv. 10 a Beginner swings every SWING_MS with the best sword Wilfred sells for their level.
+const CLASS_FROM = 10;
+// From Lv. 10 a classed player lands one roll of the best class weapon for their level a second (the classes differ in
+// `sustainedDps`, but not in the shape of the curve). No skills, crits, deaths or potions.
+const CLASSED_SWING_MS = 1000;
+const CLASS = "warrior";
+// Walking to the next monster and waiting for it to spawn, a kill.
+const WALK_MS = 3000;
+
+type Sword = { id: GearId; min: number; max: number; level: number };
+const swords = Object.keys(GEAR)
+  .filter(isGearId)
+  .flatMap((id) => {
+    const spec: GearSpec = GEAR[id];
+    return spec.slot === "sword" && spec.damage ? [{ id, ...spec.damage, level: spec.level, job: spec.job }] : [];
+  });
+const bestSword = (level: number): Sword => {
+  const fits = swords.filter((s) => s.level <= level && (level < CLASS_FROM ? s.job === undefined : s.job === CLASS));
+  return fits.reduce((best, s) => (s.min + s.max > best.min + best.max ? s : best));
+};
+
+/**
+ * Off the main road: the Beach, and The Highlands 3 (the main road runs on through the Ruins to the Mountains, Q2, and
+ * from Lv. 47 the hunter goes on to The Desert 1, through The Highlands 3's far gate).
+ */
+const BRANCH_MAPS: readonly PlainsMap[] = ["beach1", "beach2", "highlands3"];
+const MAIN_ROAD = HUNTING_MAPS.filter((map) => !BRANCH_MAPS.includes(map));
+// You hunt on the highest map of the main road you may enter, its spawn list in order (two of the first kind for each of the second).
+const mapFor = (level: number): PlainsMap => MAIN_ROAD.filter((map) => levelToEnter(map) <= level).reduce((a, b) => (levelToEnter(b) >= levelToEnter(a) ? b : a));
+
+const killMs = (level: number, kind: MonsterKind) => {
+  const { min, max } = swordDamage(level, bestSword(level).id);
+  const perSwing = ((min + max) / 2) * dealtMultiplier(level, MONSTERS[kind].level);
+  return Math.ceil(MONSTERS[kind].hp / perSwing) * (level < CLASS_FROM ? SWING_MS : CLASSED_SWING_MS) + WALK_MS;
+};
+
+/** Minutes to go from `level` to the next, hunting only, never faster than the map's kill cap. */
+const minutesAt = (level: number, on: PlainsMap = mapFor(level)) => {
+  const map = PLAINS[on];
+  const ms = Math.max(
+    map.monsters.reduce((sum, kind) => sum + killMs(level, kind), 0),
+    (map.monsters.length * 60_000) / map.maxKillsPerMinute,
+  );
+  const exp = map.monsters.reduce((sum, kind) => sum + MONSTERS[kind].exp, 0);
+  return expToNext(level) / ((exp * 60_000) / ms);
+};
+
+const PACED_UNTIL = 50;
+const minutes = Array.from({ length: PACED_UNTIL - 1 }, (_, i) => minutesAt(i + 1));
+const growth = (level: number) => minutes[level - 1] / minutes[level - 2];
+const total = (from: number, to: number) => minutes.slice(from - 1, to - 1).reduce((a, b) => a + b, 0);
+/** Each tier of class weapon is a clear jump, so its level may be a little quicker than the one before: the reward for buying one. */
+const WEAPON_LEVELS: readonly number[] = [20, 30, 40];
+/** From Lv. 20 weapons hit 5% harder a level (`damageScale`): kills take few enough whole hits that a level can come out a little quicker. */
+const ROUNDED_FROM = 20;
+/** The geometric mean: the typical step from one level to the next. */
+const average = (steps: readonly number[]) => steps.reduce((a, b) => a * b, 1) ** (1 / steps.length);
+
+describe("the levelling pace, hunting on the right map", () => {
+  test("the yardstick: a Steel sword at Lv. 9, the Lv. 10 class weapon, then the Lv. 20, 30 and 40 ones; and the right map for each level, the Ruins after The Highlands 2, the Mountains after The Ruins 3 and the Desert from Lv. 47", () => {
+    expect([1, 3, 6, 9, 10, 19, 20, 29, 30, 39, 40, 49].map((level) => bestSword(level).id)).toEqual(["starter-sword", "bronze-sword", "iron-sword", "steel-sword", "apprentice-greatsword", "apprentice-greatsword", "knight-greatsword", "knight-greatsword", "champion-greatsword", "champion-greatsword", "warlord-greatsword", "warlord-greatsword"]);
+    expect([1, 2, 3, 5, 6, 8, 9, 11, 12, 15, 17, 18, 21, 22, 23, 26, 27, 30, 31, 34, 35, 38, 39, 42, 43, 46, 47, 49].map(mapFor)).toEqual(["plains1", "plains1", "plains2", "plains2", "plains3", "plains3", "forest1", "forest1", "forest2", "forest3", "forest3", "highlands1", "highlands2", "highlands2", "ruins1", "ruins1", "ruins2", "ruins2", "ruins3", "ruins3", "mountains1", "mountains1", "mountains2", "mountains2", "mountains3", "mountains3", "desert1", "desert1"]);
+  });
+
+  test("Lv. 1 takes about 2 minutes, Lv. 10 about 11, Lv. 1 to 10 about 40 minutes and Lv. 10 to 30 about 6 hours (Daniel, Q97: keep Lv. 1 quick; 7 Dec: monsters give 25% more; 9 Dec: Lv. 1 to 30 about 20% faster than before)", () => {
+    expect(minutes[0]).toBeGreaterThan(1.6);
+    expect(minutes[0]).toBeLessThan(2.2);
+    expect(minutes[9]).toBeGreaterThan(9.5);
+    expect(minutes[9]).toBeLessThan(12);
+    expect(total(1, 10)).toBeGreaterThan(36);
+    expect(total(1, 10)).toBeLessThan(48);
+    expect(total(10, 30) / 60).toBeGreaterThan(5.6);
+    expect(total(10, 30) / 60).toBeLessThan(7);
+  });
+
+  test("no level is quicker than the one before, but Lv. 20, 30 and 40 with their new weapons, and from Lv. 20 by at most 3% (a kill takes 6 to 14 whole hits since 10 Dec, so one hit fewer is a bigger step)", () => {
+    for (let level = 2; level < PACED_UNTIL; level++) expect(growth(level), `Lv. ${level}`).toBeGreaterThanOrEqual(WEAPON_LEVELS.includes(level) ? 0.85 : level >= ROUNDED_FROM ? 0.97 : 1);
+  });
+
+  test("each new weapon is a jump: Lv. 20, 30 and 40 take 2% to 15% less time than the level before (Daniel, 8 Dec: \"the weapons should be a bit more further apart\"; with fewer hits a kill since 10 Dec, the walk between kills is more of the time)", () => {
+    for (const level of WEAPON_LEVELS) {
+      expect(growth(level), `Lv. ${level}`).toBeGreaterThan(0.85);
+      expect(growth(level), `Lv. ${level}`).toBeLessThan(0.98);
+    }
+  });
+
+  test("the Ruins: from Lv. 23 to 34, but Lv. 30's weapon, a level takes 3% to 6% longer than the last on average, each within 3% quicker and 12% longer; Lv. 30 to 35 about 2 to 3.5 hours", () => {
+    const steps: number[] = [];
+    for (let level = 23; level < 35; level++) {
+      if (WEAPON_LEVELS.includes(level)) continue;
+      steps.push(growth(level));
+      expect(growth(level), `Lv. ${level}`).toBeGreaterThanOrEqual(0.97);
+      expect(growth(level), `Lv. ${level}`).toBeLessThanOrEqual(1.12);
+    }
+    expect(average(steps)).toBeGreaterThan(1.03);
+    expect(average(steps)).toBeLessThan(1.06);
+    expect(total(30, 35) / 60).toBeGreaterThan(2);
+    expect(total(30, 35) / 60).toBeLessThan(3.5);
+  });
+
+  test("The Desert 1, as far as the cap lets anyone hunt there: Lv. 47 to 49 each take 1% to 10% longer than the level before", () => {
+    for (let level = 48; level < MAX_LEVEL; level++) {
+      const step = minutesAt(level, "desert1") / minutesAt(level - 1, "desert1");
+      expect(step, `Lv. ${level}`).toBeGreaterThanOrEqual(1.01);
+      expect(step, `Lv. ${level}`).toBeLessThanOrEqual(1.1);
+    }
+  });
+
+  test("below Lv. 11 each level takes 10% to 30% longer than the last, a new map included", () => {
+    for (let level = 2; level <= 10; level++) {
+      expect(growth(level)).toBeGreaterThanOrEqual(1.1);
+      expect(growth(level)).toBeLessThanOrEqual(1.3);
+    }
+  });
+
+  test("from Lv. 11 each level takes at most 13% longer than the last (about 6% while a map fits your level)", () => {
+    for (let level = 11; level < PACED_UNTIL; level++) expect(growth(level)).toBeLessThanOrEqual(1.13);
+    const forest = Array.from({ length: 8 }, (_, i) => growth(11 + i));
+    const perLevel = forest.reduce((a, b) => a * b, 1) ** (1 / forest.length);
+    expect(perLevel).toBeGreaterThan(1.04);
+    expect(perLevel).toBeLessThan(1.08);
+  });
+
+  test("a branch map keeps the main road's pace: each of its levels within 15% of the main road's, none quicker than the one before (the Beach, Q81)", () => {
+    for (const map of BRANCH_MAPS) {
+      const [low, high] = PLAINS[map].recommended;
+      for (let level = low; level <= (high ?? low); level++) {
+        const branch = minutesAt(level, map);
+        expect(branch / minutes[level - 1], `${map} Lv. ${level}`).toBeGreaterThan(0.85);
+        expect(branch / minutes[level - 1], `${map} Lv. ${level}`).toBeLessThan(1.15);
+        if (level > low) expect(branch, `${map} Lv. ${level}`).toBeGreaterThanOrEqual(minutesAt(level - 1, map));
+      }
+    }
+    expect(minutesAt(15, "beach2")).toBeGreaterThan(minutesAt(14, "beach1"));
+  });
+  test("the Mountains: from Lv. 35 to 49, but Lv. 40's weapon, a level takes 1% to 6% longer than the last on average, each within 3% quicker and 10% longer; Lv. 30 to 50 about 10 to 11 hours (Daniel, 9 Dec: \"around 15 hrs\"; 11 Dec: halfway to what quicker kills alone make it, 6.7 hours, by giving less EXP a monster)", () => {
+    const steps: number[] = [];
+    for (let level = 35; level < PACED_UNTIL; level++) {
+      if (WEAPON_LEVELS.includes(level)) continue;
+      steps.push(growth(level));
+      expect(growth(level), `Lv. ${level}`).toBeGreaterThanOrEqual(0.97);
+      expect(growth(level), `Lv. ${level}`).toBeLessThanOrEqual(1.1);
+    }
+    expect(average(steps)).toBeGreaterThan(1.01);
+    expect(average(steps)).toBeLessThan(1.06);
+    expect(total(30, 50) / 60).toBeGreaterThan(10);
+    expect(total(30, 50) / 60).toBeLessThan(11.5);
+  });
+
+  test("hours a band (11 Dec 2026; before quicker kills: 0.7, 2.4, 3.9, 6.1 and 8.6)", () => {
+    const hours = [1, 10, 20, 30, 40].map((from) => Math.round((total(from, Math.min(from === 1 ? 10 : from + 10, PACED_UNTIL)) / 60) * 10) / 10);
+    expect(hours).toEqual([0.7, 2.4, 3.7, 4.9, 5.8]);
+  });
+});

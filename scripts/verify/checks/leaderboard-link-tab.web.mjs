@@ -8,6 +8,7 @@
 import { mkdirSync, readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
+import { failureLine } from "../../lib/checkError.mjs";
 
 const arg = (name) => {
   const index = process.argv.indexOf(`--${name}`);
@@ -71,7 +72,7 @@ try {
   if ((await page.getByTestId("leaderboard-hub").count()) > 0) failures.push("a link to ?game=hop showed the hub, not the board");
   await page.screenshot({ path: `${OUT}/leaderboard-direct-hop.png` });
 } catch (error) {
-  failures.push(String(error).split("\n")[0]);
+  failures.push(failureLine(error));
   await page.screenshot({ path: `${OUT}/failed.png` }).catch(() => {});
 } finally {
   await browser.close();

@@ -70,6 +70,18 @@ onFlowComplete:
 - setOrientation: PORTRAIT
 - waitForAnimationToEnd:
     timeout: 5000
+# Now and then the tap lands mid-turn and nothing happens: the game over card
+# is still there, upright (8 Dec 2026 nightly). Only then, tap it again.
+- runFlow:
+    when:
+      visible:
+        id: game-over-back
+    commands:
+      - tapOn:
+          id: game-over-back
+          retryTapIfNoChange: false
+      - waitForAnimationToEnd:
+          timeout: 5000
 - extendedWaitUntil:
     visible:
       id: games-open-runner
@@ -117,6 +129,18 @@ onFlowComplete:
 - setOrientation: PORTRAIT
 - waitForAnimationToEnd:
     timeout: 5000
+# Now and then the tap lands mid-turn and nothing happens: the game over card
+# is still there, upright (8 Dec 2026 nightly). Only then, tap it again.
+- runFlow:
+    when:
+      visible:
+        id: game-over-back
+    commands:
+      - tapOn:
+          id: game-over-back
+          retryTapIfNoChange: false
+      - waitForAnimationToEnd:
+          timeout: 5000
 - extendedWaitUntil:
     visible:
       id: games-open-glider

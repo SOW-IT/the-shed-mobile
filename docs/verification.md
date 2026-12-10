@@ -81,6 +81,19 @@ screens in 6 shards plus 4 or 5 check jobs, against GitHub's 20 jobs at once.
 A new game adds its own area the same way. `main`'s sweep and the nightly run
 still open every screen.
 
+**The Plains, not the whole World.** The `plains` area narrows `world` the
+same way: a change to `src/world/plains/**`, `shared/plains*.ts`,
+`convex/plains*.ts`, `plains-server/**` or the Plains art in
+`assets/images/plains/**` runs the Plains checks and the World checks that
+go through the Plains (the map, the person card, the fountain, Wilfred's
+potions), not all of the World's. The art was core with the rest of
+`assets/**` until 8 Dec 2026, so a PR adding a monster's sprites ran every
+check in the app; the app's icons, splash, fonts and sounds still are. On
+7 Dec, 16 Plains PRs ran 8 or 9 jobs a push for 44 checks (16 to 18 when
+they added art), and about half the checks had nothing to do with the
+Plains. Run through the new map, the same pushes need a third fewer jobs.
+A World change still runs every World check, the Plains ones included.
+
 **Billing and plans** (RevenueCat, subscriptions): unit tests only. The plan
 output says so whenever a billing file is in the diff. The app has no billing
 code today. A future billing area goes in the map with `"unitOnly": true`.
@@ -269,6 +282,15 @@ is a broken check. Verify treats it as one:
   game) fails its own second run. `--check <a,b>` narrows a run to some of
   the planned areas' checks, so measuring one check stays short. A new or
   changed check passes `--repeat 3` before it counts as verified.
+- When a check fails on a PR, find out whose it is before fixing anything.
+  Run it together with the checks that share its backend
+  (`--check a,b,c --repeat n`) on the branch and on `main`, and compare the
+  failure rates: #798's red Verify web came from #800's `plains-player-hp`,
+  which failed 10 of 40 runs on `main`. Open the screenshot of the run
+  before the failing one, since a check can fail on what the previous run
+  left behind. Three passes say little about a check in a live room with
+  random monsters: one that fails 1 run in 4 passes three in a row about
+  four times in ten, so measure such a check over many runs.
 - A pass that takes 80% or more of the 300 s limit is named in the summary
   as near the limit: the next slow run times it out (backyard-chat on iOS
   ran 287 to 294 s on 28 Nov). A check that hits the limit says it timed out.
@@ -345,6 +367,14 @@ A check that changes seeded data puts it back before it ends (the invite
 check cancels the invitation it sends, the home check restores the room), so
 `--repeat` and the checks after it start from the seed.
 
+Each Plains check signs in as its own seeded fighter (a `*_PERSON` constant in
+`scripts/lib/sweepSeedData.mjs`), and `sweepSeedData.test.mjs` fails when two
+checks share one. That test only sees one branch: two PRs open at once can
+each pick the same free person and both pass until the second merges (#800
+and #801 both took person 34). Before picking, look at what open PRs add to
+`sweepSeedData.mjs` (the `sweepSeedData.mjs` hunk of `gh pr diff <n>`), and
+when briefing agents in parallel, give each one its person.
+
 The seed refuses any backend that isn't on this machine
 (`scripts/lib/seedTarget.mjs`): it reads the same settings the Convex CLI
 would, and stops unless they name a local backend. It can't empty the shared
@@ -403,13 +433,20 @@ Everything a run starts lives under `.verify/`, which ignores itself
    data (`scripts/sweep-seed.mjs`, "What the seed loads" above). Everything
    is seeded around the top of the next hour, the same instant for both
    phases, so times read the same in before and after and in a rerun within
-   the hour.
+   the hour. It also sets `PLAINS_SERVER_SECRET` and starts the Plains map
+   room (`plains-server/`, `npx wrangler@4.164.0 dev`, so the first run
+   fetches wrangler) on 8794 or the next free port, pointed at the local
+   backend's site, with its state in the same work folder.
 4. Serves the web app on 8192 and Metro for iOS on 8092 (or the next free
-   ports), both pointed at the local backend. Both Expo servers get a
+   ports), both pointed at the local backend and the local Plains room. Both Expo servers get a
    `$TMPDIR` of their own for the checkout (`theshed-verify-tmp-<hash>`), because
    Metro caches there and `--clear` empties the whole folder.
-5. Boots the simulator `iPhone 17 Pro` (`--device` to change it) and waits
-   until it can launch apps. Then it terminates the app, empties its data
+5. Picks the simulator: the one `--device <name>` or `VERIFY_DEVICE` names;
+   else `iPhone 17 Pro` when it is booted; else an iPhone simulator that is
+   already booted (so a run doesn't boot a second one on this Mac); else
+   `iPhone 17 Pro`. It logs which and why
+   (`scripts/lib/simulatorPick.mjs`). Boots it and waits until it can launch
+   apps. Then it terminates the app, empties its data
    container, marks the dev menu as already seen, and opens the app in the
    dev client against Metro. The flow signs out first, which clears the
    session the app keeps in the keychain. The simulator keychain is not
@@ -460,6 +497,16 @@ simulator lock at that point, so such a process is always stale
 (`scripts/lib/strayMaestro.mjs`). One was found on 24 Nov 2026, attached for
 about five hours.
 
+Flows give `takeScreenshot` a relative path under `verify-shots/` (a check
+writes `"${OUT}/check-<name>-<step>"`; verify sets `OUT=verify-shots`), and
+each run of a flow gets its own `--test-output-dir` under
+`.verify/run/<phase>/maestro/`. Maestro 2.12 refuses an absolute path, or
+any path outside its run's folder, and writes the file to
+`<dir>/<timestamp>/<flow>/takeScreenshot/`; 2.6.1 (CI's, in
+`eas-update-legacy.yml`) writes it to `<dir>/screenshots/`. verify finds
+the `verify-shots/` folder either way and moves the screenshots into the
+phase's artifacts (`scripts/lib/maestroShots.mjs`).
+
 Every `maestro test` runs with `--no-reinstall-driver` and the run's own
 `--driver-host-port` (`VERIFY_MAESTRO_DRIVER_PORT`, from 22187 up), so the
 phase's flow, its checks and their repeats share one Maestro driver, and the
@@ -505,14 +552,16 @@ another run's iOS steps may go in between; each phase resets the app first.
   lock.
 
 **Ports** are picked per run (`scripts/lib/verifyPorts.mjs`). For each of
-Convex (3270), the Convex site (3271), web (8192) and, with iOS, Metro (8092),
+Convex (3270), the Convex site (3271), the Plains room (8794) and its
+inspector (9329), web (8192) and, with iOS, Metro (8092),
 the run takes the first port from the default up that nothing listens on and
 no live run has reserved. A reservation is a lock file per port in
 `~/.cache/theshed-verify/ports/`, taken like the simulator lock and given back
 the same way, so a port stays this run's between its before and after
 phases. 8081 and ports Node's `fetch` refuses are never picked. The `ports`
 step lists what it got. To fix a port, set `VERIFY_CONVEX_PORT`,
-`VERIFY_CONVEX_SITE_PORT`, `VERIFY_METRO_PORT` or `VERIFY_WEB_PORT`; the run
+`VERIFY_CONVEX_SITE_PORT`, `VERIFY_PLAINS_ROOM_PORT`,
+`VERIFY_PLAINS_INSPECTOR_PORT`, `VERIFY_METRO_PORT` or `VERIFY_WEB_PORT`; the run
 fails if another run has reserved it.
 
 Everything else a run writes is per worktree: `.verify/` (pids, work folders,
@@ -574,8 +623,17 @@ Maestro takes `index:` and Playwright `.nth()`.
 
 ## Requirements on this Mac
 
-- Maestro at `~/.maestro/bin` and Homebrew OpenJDK. The script sets
-  `JAVA_HOME` and `PATH` itself.
+- Maestro at `~/.maestro/bin` and a Java 17 or later. The script finds Java
+  itself (`scripts/lib/javaHome.mjs`): `JAVA_HOME` when it has a `bin/java`,
+  then `/usr/libexec/java_home -v 21` and `-v 17+`, then sdkman
+  (`~/.sdkman/candidates/java`, 21 first), then Homebrew's `openjdk@21`,
+  `openjdk` and `openjdk@17`, and fails naming what it tried. It logs the
+  one it uses. If Maestro or Java is missing, the iOS half can't
+  run: say so to the user and in the PR as a blocker, and drive the
+  simulator by hand (baguette) for what the iOS half would have shown. Web
+  checks don't stand in for it: on 6 and 7 Dec 2026 Java was missing all
+  day, "the web checks cover them" was the answer, and nine Plains PRs with
+  touch HUD and netcode changes shipped with no iOS run.
 - A dev-client build of `au.org.sow.theshed` on the simulator. If its native
   code is older than the branch, build one locally with
   `npx expo run:ios --no-bundler`. It goes to the gitignored `ios/`. Never use

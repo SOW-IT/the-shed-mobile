@@ -1,9 +1,10 @@
 import { MusicActionsMenu } from "@/components/music/MusicActionMenu";
 import {
+  PAGER_PAGE_CONTENT,
   usePagerFooterClearance,
   usePagerTopBarInset,
 } from "@/components/PagerScreen";
-import { LoadingState } from "@/components/ui";
+import { EmptyState, LoadingState } from "@/components/ui";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { usePagedQuery } from "@/hooks/usePagedQuery";
 import { radius, spacing, useAppTheme } from "@/theme";
@@ -87,12 +88,15 @@ export const ApprovedPlaylistTab = ({
     <View style={{ flex: 1, backgroundColor: t.background }}>
       {/* FIXED SEARCH AND SORT */}
       <View
-        style={{
-          paddingTop: topInset + spacing.md,
-          paddingHorizontal: spacing.lg,
-          paddingBottom: spacing.sm,
-          gap: spacing.sm,
-        }}
+        style={[
+          styles.column,
+          {
+            paddingTop: topInset + spacing.md,
+            paddingHorizontal: spacing.lg,
+            paddingBottom: spacing.sm,
+            gap: spacing.sm,
+          },
+        ]}
       >
         <View style={styles.musicSearchRow}>
           <View
@@ -168,11 +172,14 @@ export const ApprovedPlaylistTab = ({
       {/* SCROLLABLE SONG LIST */}
       <ScrollView
         style={styles.fill}
-        contentContainerStyle={{
-          paddingHorizontal: spacing.lg,
-          paddingBottom: footerClearance,
-          gap: spacing.md,
-        }}
+        contentContainerStyle={[
+          styles.column,
+          {
+            paddingHorizontal: spacing.lg,
+            paddingBottom: footerClearance,
+            gap: spacing.md,
+          },
+        ]}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         scrollEventThrottle={100}
@@ -186,6 +193,12 @@ export const ApprovedPlaylistTab = ({
       >
         {songs.loadingFirstPage ? (
           <LoadingState />
+        ) : songs.rows.length === 0 && !searching ? (
+          <EmptyState
+            icon="musical-notes-outline"
+            title="No songs approved yet"
+            message="Songs show here once a Praise Manager approves them."
+          />
         ) : (
           <>
             <View style={styles.musicMetaRow}>
@@ -197,11 +210,7 @@ export const ApprovedPlaylistTab = ({
             </View>
 
             {songs.rows.length === 0 ? (
-              <Text style={{ color: t.faint }}>
-                {searching
-                  ? "No matching songs."
-                  : "No songs approved yet."}
-              </Text>
+              <Text style={{ color: t.faint }}>No matching songs.</Text>
             ) : (
               <FlatList
                 data={songs.rows}
@@ -333,4 +342,11 @@ const styles = StyleSheet.create({
   },
   searchInput: { flex: 1, fontSize: 15 },
   fill: { flex: 1 },
+  // The pager's other tabs sit in its readable column; this one scrolls
+  // itself, so it takes the same width (PagerScreen, styles.page).
+  column: {
+    width: "100%",
+    maxWidth: PAGER_PAGE_CONTENT.maxWidth,
+    alignSelf: "center",
+  },
 });

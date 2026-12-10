@@ -8,6 +8,8 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
+import { monthsBefore, sydneyDay } from "../../lib/sweepSeedData.mjs";
+import { failureLine } from "../../lib/checkError.mjs";
 
 const arg = (name) => {
   const index = process.argv.indexOf(`--${name}`);
@@ -69,6 +71,7 @@ const cancelInvite = async (name) => {
 try {
   await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(seed.people.admin)}&secret=${encodeURIComponent(SECRET)}`);
   await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
+  const today = sydneyDay(Date.now());
   await page.goto(`${BASE}/devotionals/groups/${seed.devotionalGroupId}`);
   await id("group-calendar-grid").waitFor();
   await id("group-today-progress").waitFor();
@@ -76,10 +79,15 @@ try {
   // The day of two passages, which three of the four did. Early in a month
   // it's in the month before.
   const day = id(`group-day-${seed.devotionalMultiDate}`);
-  if ((await day.count()) === 0) await page.getByRole("button", { name: "Previous month" }).click();
+  for (let back = monthsBefore(seed.devotionalMultiDate, today); back > 0; back--) {
+    await page.getByRole("button", { name: "Previous month" }).click();
+  }
   expect("the seeded day isn't on the group's calendar", await shown(day));
-  const dayLabel = (await day.getAttribute("aria-label")) ?? "";
-  expect(`the seeded day reads "${dayLabel}", not 3 of 4 done`, dayLabel.endsWith("3 of 4 done"));
+  const counted = page.locator(`[data-testid="group-day-${seed.devotionalMultiDate}"][aria-label$=", 3 of 4 done"]`);
+  if (!(await shown(counted))) {
+    const dayLabel = (await day.getAttribute("aria-label")) ?? "";
+    expect(`the seeded day reads "${dayLabel}", not 3 of 4 done`, false);
+  }
   await day.click();
   expect("the day doesn't list Abel", await shown(id(`day-member-${ABEL}`)));
   expect("the day doesn't show Abel's passage", await shown(id(`day-member-${ABEL}`).getByText("Philippians 2:1-11")));
@@ -131,7 +139,7 @@ try {
   expect("cancelling Dara's invite didn't take her off the list", await cancelInvite("Dara Sweep"));
   expect("the group isn't back to the seed's invites", await shown(page.getByText(`${WAITING} waiting to join`)));
 } catch (error) {
-  failures.push(String(error).split("\n")[0]);
+  failures.push(failureLine(error));
   await shot("failed").catch(() => {});
 } finally {
   await browser.close();
