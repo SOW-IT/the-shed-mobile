@@ -54,7 +54,7 @@ try {
   const mapTopAfter = await settledTop(page, "world-map-window");
   await expect(page, `the notice moves nothing: the map stays put (its top was at ${mapTop} px, now ${mapTopAfter})`, mapTopAfter === mapTop);
   const [noticeBox, mapBox] = [await notice.boundingBox(), await page.getByTestId("world-map-window").boundingBox()];
-  await expect(page, "the notice is drawn over the top of the map, not under it", noticeBox !== null && mapBox !== null && noticeBox.y >= mapBox.y && noticeBox.y + noticeBox.height <= mapBox.y + mapBox.height / 2);
+  await expect(page, "the notice is drawn whole over the top of the map, not under it or off its side", noticeBox !== null && mapBox !== null && noticeBox.y >= mapBox.y && noticeBox.y + noticeBox.height <= mapBox.y + mapBox.height / 2 && noticeBox.x >= mapBox.x && noticeBox.x + noticeBox.width <= mapBox.x + mapBox.width);
   const said = (await notice.textContent()) ?? "";
   await expect(page, `tapping The Forest 1 says "Reach Lv. 9 to go to The Forest 1." (got "${said}")`, said.includes("Reach Lv. 9 to go to The Forest 1."));
   await page.screenshot({ path: `${OUT}/plains-teleport-locked.png` });

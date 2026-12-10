@@ -5,7 +5,7 @@ import { presenceTiming } from "../overlayTiming";
 import { useBatterySaver } from "../settings";
 
 /** How far a card drops in from: a nudge, not a slide, so nothing a check or a thumb aims at is far off. */
-export const POP_DROP = 8;
+const POP_DROP = 8;
 
 type Props = Omit<ViewProps, "style"> & { style?: StyleProp<ViewStyle>; children: ReactNode };
 

@@ -50,7 +50,7 @@ const spots = (): Spot[] => [
 
 const ATTACKED_NOTICE = "You're being attacked: you can't teleport right now";
 /** How long a "can't go there" note stays over the map before it fades. */
-export const MAP_NOTICE_MS = 4000;
+const MAP_NOTICE_MS = 4000;
 
 /** What the World map needs to teleport you: your level (for the "too low" line), and the trip itself. */
 export type Teleport = {
@@ -110,8 +110,18 @@ export const WorldMapCard = ({ here, onClose, teleport, counts }: { here: "garde
       const now = live.current;
       setView({ frame: now.frame, camera: wheelCamera(now.camera, { deltaX: event.deltaX, deltaY: event.deltaY, zoom: event.ctrlKey, at: { x: event.clientX - box.left, y: event.clientY - box.top } }, now.window, now.range) });
     };
+    // The window clips the board but a browser still scrolls it to show a focused or clicked spot, and then
+    // everything pinned in it (the notice, the zoom buttons) slid off to the side: the camera does the moving.
+    const unscroll = () => {
+      if (node.scrollLeft !== 0) node.scrollLeft = 0;
+      if (node.scrollTop !== 0) node.scrollTop = 0;
+    };
     node.addEventListener("wheel", onWheel, { passive: false });
-    return () => node.removeEventListener("wheel", onWheel);
+    node.addEventListener("scroll", unscroll);
+    return () => {
+      node.removeEventListener("wheel", onWheel);
+      node.removeEventListener("scroll", unscroll);
+    };
   }, []);
   /* eslint-disable react-hooks/refs -- the gestures read the refs only when a touch arrives, never while rendering */
   const gestures = useMemo(() => {

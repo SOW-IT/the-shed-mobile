@@ -26,6 +26,6 @@ export const FloatNote = ({ text, testID, style }: Props) => {
 };
 
 const styles = StyleSheet.create({
-  over: { position: "absolute", left: 8, right: 8, top: 8, alignItems: "center" },
+  over: { position: "absolute", left: 0, top: 8, width: "100%", paddingHorizontal: 8, alignItems: "center" },
   note: { overflow: "hidden", paddingHorizontal: 12, paddingVertical: 6, borderRadius: 12, backgroundColor: hud.card, borderWidth: 1.5, borderColor: colours.tooLow, color: colours.tooLow, fontSize: 13, fontWeight: "700", textAlign: "center" },
 });
