@@ -65,7 +65,7 @@ describe("the World map's layout", () => {
     expect(SPOTS.beach2.y).toBe(SPOTS.beach1.y);
     const top = REGIONS.find((region) => region.title === "The Beach")?.top ?? -1;
     expect(top).toBeGreaterThan(0);
-    const mainRoadBottom = Math.max(...places.filter((place) => !place.startsWith("beach") && !place.startsWith("ruins") && place !== "highlands2").map((place) => boxOf(place).bottom));
+    const mainRoadBottom = Math.max(...places.filter((place) => !place.startsWith("beach") && !place.startsWith("ruins") && !place.startsWith("mountains") && place !== "highlands2" && place !== "outpost").map((place) => boxOf(place).bottom));
     expect(top + REGION_TITLE_DROP).toBeGreaterThanOrEqual(mainRoadBottom);
     expect(top).toBeLessThan(boxOf("beach1").top + SPOT_ABOVE);
   });
@@ -84,25 +84,34 @@ describe("the World map's layout", () => {
     expect(SPOTS.ruins2.x).toBeLessThan(SPOTS.ruins3.x);
   });
 
-  test("the shut Mountains sit past The Ruins 3 on a road of their own, in their own region, clear of every spot", () => {
-    const [mountains] = LOCKED_SPOTS;
-    expect(LOCKED_SPOTS).toHaveLength(1);
-    expect(mountains).toMatchObject({ id: "mountains", title: "The Mountains", note: "Coming soon", closed: "The Mountains aren't open yet", from: "ruins3" });
-    expect(mountains.x).toBeGreaterThan(SPOTS.ruins3.x);
-    expect(mountains.y).toBeLessThan(SPOTS.ruins3.y);
-    const mountainsBox: Box = { left: mountains.x - SPOT_HALF_WIDTH, right: mountains.x + SPOT_HALF_WIDTH, top: mountains.y - 14, bottom: mountains.y + SPOT_BELOW };
-    expect(mountainsBox.right).toBeLessThanOrEqual(WIDTH);
-    expect(mountainsBox.bottom).toBeLessThanOrEqual(HEIGHT);
-    for (const place of places) for (const theirs of [hereTag(place), ...labels(place)]) expect(apart(mountainsBox, theirs), place).toBe(true);
+  test("the Mountains carry on from The Ruins 3, up from the branch row and back, in their own region, and nothing is locked any more", () => {
+    expect(ROADS).toEqual(expect.arrayContaining([["ruins3", "mountains1"], ["mountains1", "mountains2"], ["mountains2", "mountains3"]]));
+    expect(LOCKED_SPOTS).toEqual([]);
+    expect([SPOTS.mountains1.y, SPOTS.mountains2.y, SPOTS.mountains3.y]).toEqual([SPOTS.ruins3.y, SPOTS.highlands2.y, SPOTS.ruins3.y]);
+    expect(SPOTS.mountains1.x).toBeGreaterThan(SPOTS.ruins3.x);
+    expect(SPOTS.mountains1.x).toBeLessThan(SPOTS.mountains2.x);
+    expect(SPOTS.mountains2.x).toBeLessThan(SPOTS.mountains3.x);
     const region = REGIONS.find((r) => r.title === "The Mountains");
     expect(region).toMatchObject({ ground: "mountains" });
     if (!region) return;
-    expect(mountains.x).toBeGreaterThanOrEqual(region.from);
-    expect(mountains.x).toBeLessThanOrEqual(region.to);
+    for (const place of ["mountains1", "mountains2", "mountains3"] as const) {
+      expect(regionOf(place)?.title, place).toBe("The Mountains");
+      expect(boxOf(place).right, place).toBeLessThanOrEqual(WIDTH);
+    }
+    // Room right of The Mountains 3 for its name (about 100 wide) clear of the 44-wide zoom buttons in the corner: at 68
+    // it ran under them (#877's first CI screenshot).
+    expect(WIDTH - SPOTS.mountains3.x).toBeGreaterThanOrEqual(110);
     const middle = regionTitleX(region);
     const top = (region.top ?? 0) + REGION_TITLE_DROP;
-    expect(apart({ left: middle - 32, right: middle + 32, top, bottom: top + 12 }, mountainsBox)).toBe(true);
+    for (const place of places) expect(apart({ left: middle - 32, right: middle + 32, top, bottom: top + 12 }, boxOf(place)), place).toBe(true);
   });
+});
+
+test("the Desert carries on the main road's rows from The Highlands 3, in its own region before the Mountains", () => {
+  expect(ROADS).toEqual(expect.arrayContaining([["highlands3", "desert1"], ["desert1", "desert2"], ["desert2", "desert3"]]));
+  expect([SPOTS.desert1.y, SPOTS.desert2.y, SPOTS.desert3.y]).toEqual([SPOTS.highlands3.y, SPOTS.highlands2.y, SPOTS.highlands3.y]);
+  expect(SPOTS.desert3.x).toBeLessThan(SPOTS.mountains1.x);
+  for (const place of ["desert1", "desert2", "desert3"] as const) expect(regionOf(place)?.title, place).toBe("The Desert");
 });
 
 describe("how many people the World map shows on a place", () => {

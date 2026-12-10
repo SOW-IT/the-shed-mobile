@@ -48,6 +48,8 @@ import {
   BOSS_GOLEM_FIGHTER,
   RUINS_IOS_PERSON,
   TOP_GEAR_PERSON,
+  MOUNTAINS_PERSON,
+  BOSS_YETI_FIGHTER,
   DESERT_PERSON,
   OUTPOST_BUYER,
   OUTPOST_WALKER,
@@ -199,7 +201,7 @@ describe("the backyard", () => {
 
 describe("the Plains checks' fighters", () => {
   test("each check signs in as its own fighter, so checks sharing one backend never move each other's gear, HP or potions", () => {
-    const fighters = [BAG_EQUIP_PERSON, BEACH_PERSON, HIGHLANDS_PERSON, FENCE_PERSON, CLASSED_PERSON, CREEP_ARCHER, POTION_PERSON, HP_WATCHER, ...HURT_PEOPLE, ...FOUNTAIN_PEOPLE, LEVEL_UP_WATCHER, ...LEVEL_UP_PEOPLE, MAP_ZOOM_PERSON, HEAL_MAGE, HEAL_FRIEND, SKILLS_BEGINNER, SKILLS_CLASSED, SKILLS_SPENDER, SKILLS_MAXED, QUEST_KILLER, KIT_PERSON, KIT_BEGINNER, ...UPGRADE_CHOOSERS, UPGRADE_LOCKED, UPGRADE_CASTER, UPGRADE_WARPER, UPGRADE_NOVA, UPGRADE_TRIPLE, UPGRADE_PIERCER, UPGRADE_STABBER, UPGRADE_BACKSTABBER, UPGRADE_CRUSHER, UPGRADE_WHIRLER, BOSS_MONKEY_FIGHTER, BOSS_BULL_FIGHTER, RUINS_PERSON, BOSS_GOLEM_FIGHTER, RUINS_IOS_PERSON, TOP_GEAR_PERSON, DESERT_PERSON, OUTPOST_BUYER, OUTPOST_WALKER, OUTPOST_IOS_PERSON];
+    const fighters = [BAG_EQUIP_PERSON, BEACH_PERSON, HIGHLANDS_PERSON, FENCE_PERSON, CLASSED_PERSON, CREEP_ARCHER, POTION_PERSON, HP_WATCHER, ...HURT_PEOPLE, ...FOUNTAIN_PEOPLE, LEVEL_UP_WATCHER, ...LEVEL_UP_PEOPLE, MAP_ZOOM_PERSON, HEAL_MAGE, HEAL_FRIEND, SKILLS_BEGINNER, SKILLS_CLASSED, SKILLS_SPENDER, SKILLS_MAXED, QUEST_KILLER, KIT_PERSON, KIT_BEGINNER, ...UPGRADE_CHOOSERS, UPGRADE_LOCKED, UPGRADE_CASTER, UPGRADE_WARPER, UPGRADE_NOVA, UPGRADE_TRIPLE, UPGRADE_PIERCER, UPGRADE_STABBER, UPGRADE_BACKSTABBER, UPGRADE_CRUSHER, UPGRADE_WHIRLER, BOSS_MONKEY_FIGHTER, BOSS_BULL_FIGHTER, RUINS_PERSON, BOSS_GOLEM_FIGHTER, RUINS_IOS_PERSON, MOUNTAINS_PERSON, BOSS_YETI_FIGHTER, TOP_GEAR_PERSON, DESERT_PERSON, OUTPOST_BUYER, OUTPOST_WALKER, OUTPOST_IOS_PERSON];
     expect(new Set(fighters).size).toBe(fighters.length);
   });
 
@@ -228,6 +230,13 @@ describe("the Plains checks' fighters", () => {
     expect(golem).toMatchObject({ level: 50, job: "warrior", equipped: { sword: "champion-greatsword", helmet: "runed-helmet", body: "runed-plate" } });
     const ios = rows().plainsProfiles.find((profile) => profile.email === person(RUINS_IOS_PERSON).email);
     expect(ios).toMatchObject({ level: 35, job: "warrior" });
+  });
+
+  test("the Mountains check's fighter is a Lv. 43 Warrior in the Runed set, high enough to teleport to The Mountains 3, and the Great Yeti's a Lv. 50 one", () => {
+    const mountains = rows().plainsProfiles.find((profile) => profile.email === person(MOUNTAINS_PERSON).email);
+    expect(mountains).toMatchObject({ level: 43, job: "warrior", equipped: { sword: "champion-greatsword", helmet: "runed-helmet", body: "runed-plate" } });
+    const yeti = rows().plainsProfiles.find((profile) => profile.email === person(BOSS_YETI_FIGHTER).email);
+    expect(yeti).toMatchObject({ level: 50, job: "warrior", equipped: { helmet: "runed-helmet", body: "runed-plate" } });
   });
 
   test("the Desert check's fighter is a Lv. 50 Warrior in Dragonscale: the cap, which may teleport to The Desert 1 only", () => {

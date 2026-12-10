@@ -275,6 +275,10 @@ export const BOSS_GOLEM_FIGHTER = 96;
 // The iOS Ruins check's own fighter (plains-ruins.ios.yaml), apart from the web Golem King check's: one backend serves
 // both (CodeRabbit on #874).
 export const RUINS_IOS_PERSON = 97;
+// The Mountains check's fighter (plains-mountains): a Lv. 43 Warrior in the Runed set, high enough to teleport to The
+// Mountains 3. The Great Yeti check's (plains-great-yeti): a Lv. 50 one, as the Golem King's.
+export const MOUNTAINS_PERSON = 105;
+export const BOSS_YETI_FIGHTER = 106;
 // The Desert check's fighter (plains-desert): a Lv. 50 Warrior (the cap), high enough to teleport to The Desert 1 and
 // no further, in Dragonscale with the Lv. 50 greatsword so the walk on to The Desert 2 doesn't end in a fall.
 export const DESERT_PERSON = 103;
@@ -395,6 +399,8 @@ const plainsRows = (now) => [
   plainsRow(person(RUINS_PERSON).email, now, { kills: 900, ...RUINS_LEVEL, jobSince: now - DAY }),
   plainsRow(person(BOSS_GOLEM_FIGHTER).email, now, { kills: 900, ...GOLEM_FIGHTER_ROW, jobSkills: WARRIOR_MAXED, jobSince: now - DAY }),
   plainsRow(person(RUINS_IOS_PERSON).email, now, { kills: 900, ...RUINS_LEVEL, level: 35, jobSince: now - DAY }),
+  plainsRow(person(MOUNTAINS_PERSON).email, now, { kills: 900, ...RUINS_LEVEL, level: 43, jobSince: now - DAY }),
+  plainsRow(person(BOSS_YETI_FIGHTER).email, now, { kills: 900, ...GOLEM_FIGHTER_ROW, jobSkills: WARRIOR_MAXED, jobSince: now - DAY }),
   plainsRow(person(DESERT_PERSON).email, now, { kills: 900, level: 50, job: "warrior", gear: { "dragonslayer-greatsword": 1, "dragonscale-helmet": 1, "dragonscale-plate": 1 }, equipped: { sword: "dragonslayer-greatsword", helmet: "dragonscale-helmet", body: "dragonscale-plate" }, classQuest: { doneAt: 0 }, jobSince: now - DAY }),
   plainsRow(person(OUTPOST_BUYER).email, now, { kills: 900, ...OUTPOST_LEVEL, jobSince: now - DAY }),
   plainsRow(person(OUTPOST_WALKER).email, now, { kills: 900, ...OUTPOST_LEVEL, level: 28, spoils: {}, jobSince: now - DAY }),

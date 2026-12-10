@@ -17,9 +17,6 @@ const STEP_TIMEOUT_MS = 8_000;
 // The Ruins 3 walk runs from the start corner to the far gate across the map: about 24 units at about 0.13 a step (the
 // minimap dot moving DEAD_ZONE_PX / 2), some 180 steps before knockback; 80, enough for the Highlands walks, ran out.
 const MAX_STEPS = 400;
-const GATE_TRIES = 3;
-const NOTE_WAIT_MS = 3_000;
-const LABELS_WAIT_MS = 5_000;
 const MAX_TELEPORT_TRIES = 4;
 const MAX_WALK_TRIES = 3;
 const ARRIVE_MS = 12_000;
@@ -137,14 +134,6 @@ const toGarden = async (page) => {
   await home.waitFor({ state: "attached" });
 };
 
-/** One walk onto the shut Mountains gate. A step that times out (the Warrior stalled, by a hit or a mummy in the way)
- * is one failed try, like a walk that never gets there; any other error still fails the check (CodeRabbit on #874). */
-const walkOntoGate = (page) =>
-  walkOnto(page, "plains-minimap-shut", "plains-shut-note").catch((error) => {
-    if (error?.name === "TimeoutError") return false;
-    throw error;
-  });
-
 const arriveIn = async (page, title) => {
   await page.getByTestId("plains-me").waitFor({ state: "attached" });
   await page.getByTestId("plains-minimap").getByText(title, { exact: true }).waitFor();
@@ -216,23 +205,6 @@ const insideWindow = (page) =>
     return !!box && box.top >= 0 && box.left >= 0 && box.bottom <= height && box.right <= width;
   }, SMALL_PHONE);
 
-/** Whether the shut gate's label and note come to sit wholly on a SMALL_PHONE screen within LABELS_WAIT_MS: the camera
- * may still be catching the Warrior up when the note first shows. */
-const labelsOnScreen = (page) =>
-  page
-    .waitForFunction(
-      ({ width, height }) => {
-        const inside = (id) => {
-          const box = document.querySelector(`[data-testid="${id}"]`)?.getBoundingClientRect();
-          return !!box && box.width > 0 && box.left >= 0 && box.top >= 0 && box.right <= width && box.bottom <= height;
-        };
-        return inside("plains-portal-shut") && inside("plains-shut-note");
-      },
-      SMALL_PHONE,
-      { timeout: LABELS_WAIT_MS },
-    )
-    .then(() => true, () => false);
-
 try {
   const page = await (await browser.newContext({ ...PINNED, viewport: SMALL_PHONE, deviceScaleFactor: 2 })).newPage();
   page.setDefaultTimeout(TIMEOUT_MS);
@@ -249,12 +221,6 @@ try {
   await expect(page, "The Ruins 1 to 3 are open to a Lv. 31 player", (await page.getByTestId("world-map-locked-ruins1").count()) + (await page.getByTestId("world-map-locked-ruins2").count()) + (await page.getByTestId("world-map-locked-ruins3").count()) === 0);
   await expect(page, "The Ruins 2 reads Lv. 27-31", page.getByTestId("world-map-spot-ruins2").getByText("Lv. 27-31", { exact: true }).isVisible());
   await page.screenshot({ path: `${OUT}/plains-ruins-world-map-667.png` });
-  await panInto(page, "world-map-spot-mountains");
-  await expect(page, 'The Mountains read "Coming soon"', page.getByTestId("world-map-spot-mountains").getByText("Coming soon", { exact: true }).isVisible());
-  await page.getByTestId("world-map-spot-mountains").click();
-  await page.getByTestId("world-map-notice").getByText("The Mountains aren't open yet.", { exact: true }).waitFor();
-  await expect(page, "tapping The Mountains never asks to teleport", (await page.getByTestId("teleport-dialog").count()) === 0);
-  await page.screenshot({ path: `${OUT}/plains-ruins-mountains-notice.png` });
   await page.getByTestId("world-map-close").click();
   await page.getByTestId("world-map").waitFor({ state: "detached" });
 
@@ -274,33 +240,9 @@ try {
 
   await toGarden(page);
   await teleportFromGarden(page, "ruins3", "The Ruins 3");
-  await page.getByTestId("plains-minimap-shut").waitFor({ state: "attached" });
+  await page.getByTestId("plains-minimap-portal-mountains1").waitFor({ state: "attached" });
   await page.getByTestId("plains-monster").or(page.getByTestId("plains-monster-locked")).first().waitFor({ state: "attached" });
   await page.screenshot({ path: `${OUT}/plains-ruins-3.png` });
-  // Mummies and golems crowd The Ruins 3's far corner: a hit can knock the Warrior off the gate once it has stood
-  // there, so it walks back on (up to GATE_TRIES times) until the note holds.
-  const mountainsNote = page.getByTestId("plains-shut-note").filter({ hasText: /^The Mountains aren't open yet$/ });
-  let onGate = false;
-  for (let attempt = 1; attempt <= GATE_TRIES && !onGate; attempt++)
-    onGate = (await walkOntoGate(page)) && (await mountainsNote.waitFor({ timeout: NOTE_WAIT_MS }).then(() => true, () => false));
-  await expect(page, "walked onto the shut Mountains gate and its note showed", onGate);
-  await mountainsNote.waitFor();
-  await page.getByTestId("plains-portal-shut").filter({ hasText: "The Mountains" }).waitFor({ state: "attached" });
-  await expect(page, "the Mountains gate counts nothing down", (await page.getByTestId("plains-portal-timer").count()) === 0);
-  await page.screenshot({ path: `${OUT}/plains-ruins-mountains-gate.png` });
-  await page.setViewportSize(SMALL_PHONE);
-  await quiet(page);
-  // A hit can knock the Warrior off the gate after the note first held, and the note goes with it: back on, then
-  // wait again.
-  let labelsShown = false;
-  for (let attempt = 1; attempt <= GATE_TRIES && !labelsShown; attempt++) {
-    if ((await mountainsNote.count()) === 0) await walkOntoGate(page);
-    labelsShown = await labelsOnScreen(page);
-  }
-  // A later passing run overwrites this run's other screenshots: keep what this one saw under its own name.
-  if (!labelsShown) await page.screenshot({ path: `${OUT}/plains-ruins-labels-failed-${Date.now()}.png` });
-  await expect(page, "on a 667x375 phone the Mountains gate's label and note stay on screen", labelsShown);
-  await page.screenshot({ path: `${OUT}/plains-ruins-mountains-gate-667.png` });
   await toGarden(page);
 } catch (error) {
   failures.push(failureLine(error));
@@ -311,5 +253,5 @@ try {
 }
 
 for (const failure of failures) console.log(`✘ ${failure}`);
-console.log(failures.length === 0 ? "Plains ruins: the World map shows The Ruins and the shut Mountains, The Ruins 2 teleports in, The Highlands 2's branch gate walks into The Ruins 1, and The Ruins 3's Mountains gate takes no one." : `${failures.length} check(s) failed.`);
+console.log(failures.length === 0 ? "Plains ruins: the World map shows The Ruins, The Ruins 2 teleports in, The Highlands 2's branch gate walks into The Ruins 1, and The Ruins 3's far gate leads to The Mountains 1." : `${failures.length} check(s) failed.`);
 process.exit(failures.length === 0 ? 0 : 1);

@@ -135,7 +135,7 @@ describe("The Desert 1 to 3 (Daniel, 9 Dec: \"a new area to go from the highland
 
   test("the ladder: scorpion 47, sand worm 52, vulture 57, each with more HP, touching harder and paying monsterExp of its level", () => {
     expect(KINDS.map((kind) => MONSTERS[kind].level)).toEqual([47, 52, 57]);
-    expect(KINDS.map((kind) => MONSTERS[kind].hp)).toEqual([3800, 4800, 7600]);
+    expect(KINDS.map((kind) => MONSTERS[kind].hp)).toEqual([4100, 4800, 7600]);
     expect(KINDS.map((kind) => MONSTERS[kind].touch)).toEqual([
       { min: 99, max: 112 },
       { min: 109, max: 123 },

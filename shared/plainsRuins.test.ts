@@ -12,19 +12,16 @@ import {
   GOLEM_KING_BANNER,
   GOLEM_KING_KIND,
   isBossKind,
-  isPlainsMap,
   levelToEnter,
   maxHp,
   MONSTERS,
   monsterExp,
   moveSpecOf,
-  MOUNTAINS,
   newField,
   newFighter,
   outOfReach,
   PLAINS,
   PORTAL_STAND_MS,
-  portalAt,
   questBefore,
   questExp,
   questGoal,
@@ -34,7 +31,6 @@ import {
   QUESTS,
   recommendedLabel,
   saveDue,
-  shutGateAt,
   SIGNPOST_REACH,
   spoilPrice,
   starMarks,
@@ -97,7 +93,7 @@ describe("The Ruins 1 to 3 (guide #862, work item 2a)", () => {
     expect(PLAINS.highlands2.portals.find((p) => p.to === "ruins1")).toMatchObject({ x: 3.0, z: 7.9, title: "The Ruins 1" });
     expect(PLAINS.ruins1.portals.map((p) => p.to)).toEqual(["highlands2", "ruins2"]);
     expect(PLAINS.ruins2.portals.map((p) => p.to)).toEqual(["ruins1", "ruins3", "outpost"]);
-    expect(PLAINS.ruins3.portals.map((p) => p.to)).toEqual(["ruins2"]);
+    expect(PLAINS.ruins3.portals.map((p) => p.to)).toEqual(["ruins2", "mountains1"]);
     expect(RUINS.map(recommendedLabel)).toEqual(["Lv. 23-27", "Lv. 27-31", "Lv. 31-35"]);
     expect(RUINS.map(levelToEnter)).toEqual([23, 27, 31]);
     expect(tooLowFor(22, "ruins1")).toBe(true);
@@ -342,27 +338,6 @@ describe("the Golem King (Q7, Q16)", () => {
     expect(acceptClaim("ruins3", saved, { batch: 1, exp: 99_999, kills: 2, spoils: {}, died: false }, START).gained).toBe(2 * king.exp);
   });
 });
-
-describe("the shut Mountains gate in The Ruins 3", () => {
-  test("it sits at the far gate spot with \"The Mountains / Coming soon\", and nothing counts down on it", () => {
-    expect(PLAINS.ruins3.shut).toMatchObject({ x: 10.6, z: -7.4, title: "The Mountains", note: "Coming soon", closed: "The Mountains aren't open yet" });
-    expect(MOUNTAINS.recommended).toEqual([35, 47]);
-    expect(portalAt("ruins3", { x: 10.6, z: -7.4 })).toBeNull();
-    expect(shutGateAt("ruins3", { x: 10.5, z: -7.3 })?.title).toBe("The Mountains");
-    expect(shutGateAt("ruins2", { x: 10.6, z: -7.4 })).toBeNull();
-    for (const map of PLAINS_WITH_SHUT()) expect(map).toBe("ruins3");
-    const field = fieldWith("ruins3", [{ id: "me", at: { x: 10.6, z: -7.4 } }], null);
-    expect(ofKind(stepTo(field, START + 5000), "portal")).toHaveLength(0);
-    expect(field.fighters.me.portalSince).toBeNull();
-  });
-
-  test("\"mountains\" is not a map or a place yet", () => {
-    expect(isPlainsMap("mountains")).toBe(false);
-    expect(isPlace("mountains")).toBe(false);
-  });
-});
-
-const PLAINS_WITH_SHUT = () => (Object.keys(PLAINS) as PlainsMap[]).filter((map) => PLAINS[map].shut !== undefined);
 
 describe("Ruins quests and spoils", () => {
   test("three quests on each signpost, each after the one before, more coins each step and each map, carrying on from The Highlands", () => {

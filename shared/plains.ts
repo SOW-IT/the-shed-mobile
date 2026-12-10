@@ -47,7 +47,7 @@ import type { Combat } from "./plainsCombat";
 import { PARTY_MAX, PARTY_MIN_APP_VERSION, partyExp, partyMates, type PartyView } from "./plainsParty";
 import { DANIEL_KIM, WALK_SPEED } from "./world";
 
-export const PLAINS_MAPS = ["plains1", "plains2", "plains3", "forest1", "forest2", "forest3", "beach1", "beach2", "highlands1", "highlands2", "highlands3", "ruins1", "ruins2", "ruins3", "desert1", "desert2", "desert3", "outpost"] as const;
+export const PLAINS_MAPS = ["plains1", "plains2", "plains3", "forest1", "forest2", "forest3", "beach1", "beach2", "highlands1", "highlands2", "highlands3", "ruins1", "ruins2", "ruins3", "mountains1", "mountains2", "mountains3", "desert1", "desert2", "desert3", "outpost"] as const;
 export type PlainsMap = (typeof PLAINS_MAPS)[number];
 export const isPlainsMap = (place: unknown): place is PlainsMap => (PLAINS_MAPS as readonly unknown[]).includes(place);
 
@@ -159,13 +159,14 @@ const CAST_ASKS = 4;
 const MAX_MONSTERS = 20;
 export const monsterCount = (people: number) => Math.min(MAX_MONSTERS, 6 + 2 * Math.max(1, people));
 
-export type MonsterKind = "green-snail" | "blue-snail" | "red-snail" | "stump" | "mushroom" | "slime" | "giant-snail" | "horned-mushroom" | "blue-slime" | "monkey" | "snake" | "crab" | "pig" | "ribboned-pig" | "lobster" | "deer" | "boar" | "hawk" | "bull" | "giant-monkey" | "giant-bull" | "bat" | "skeleton" | "mummy" | "stone-golem" | "golem-king" | "scorpion" | "sand-worm" | "vulture" | "sand-wyrm";
+export type MonsterKind = "green-snail" | "blue-snail" | "red-snail" | "stump" | "mushroom" | "slime" | "giant-snail" | "horned-mushroom" | "blue-slime" | "monkey" | "snake" | "crab" | "pig" | "ribboned-pig" | "lobster" | "deer" | "boar" | "hawk" | "bull" | "giant-monkey" | "giant-bull" | "bat" | "skeleton" | "mummy" | "stone-golem" | "golem-king" | "mountain-goat" | "wolf" | "eagle" | "yeti" | "great-yeti" | "scorpion" | "sand-worm" | "vulture" | "sand-wyrm";
 export const GIANT_SNAIL_KIND: MonsterKind = "giant-snail";
 export const GIANT_MONKEY_KIND: MonsterKind = "giant-monkey";
 export const GIANT_BULL_KIND: MonsterKind = "giant-bull";
 export const GOLEM_KING_KIND: MonsterKind = "golem-king";
+export const GREAT_YETI_KIND: MonsterKind = "great-yeti";
 export const SAND_WYRM_KIND: MonsterKind = "sand-wyrm";
-const BOSS_KINDS: ReadonlySet<MonsterKind> = new Set([GIANT_SNAIL_KIND, GIANT_MONKEY_KIND, GIANT_BULL_KIND, GOLEM_KING_KIND, SAND_WYRM_KIND]);
+const BOSS_KINDS: ReadonlySet<MonsterKind> = new Set([GIANT_SNAIL_KIND, GIANT_MONKEY_KIND, GIANT_BULL_KIND, GOLEM_KING_KIND, GREAT_YETI_KIND, SAND_WYRM_KIND]);
 export const isBossKind = (kind: MonsterKind) => BOSS_KINDS.has(kind);
 /**
  * The bosses a phone knows only when it says so in its hello (`bosses`), not by its version: the number this release
@@ -184,12 +185,14 @@ export const GIANT_SNAIL_BANNER = "Something big stirs in The Plains 3...";
 export const GIANT_MONKEY_BANNER = "Something big stirs in The Forest 3...";
 export const GIANT_BULL_BANNER = "The ground shakes in The Highlands 3...";
 export const GOLEM_KING_BANNER = "Stone grinds on stone in The Ruins 3...";
+export const GREAT_YETI_BANNER = "A roar shakes the snow in The Mountains 3...";
 export const SAND_WYRM_BANNER = "The sand shifts in The Desert 3...";
 const BOSS_DROP_CHANCE = 1 / 10;
 export const GIANT_SNAIL_DROPS = ["steel-helmet", "steel-plate"] as const satisfies readonly GearId[];
 const GIANT_MONKEY_DROPS = ["gilded-helmet", "gilded-plate"] as const satisfies readonly GearId[];
 const GIANT_BULL_DROPS = ["runed-helmet", "runed-plate"] as const satisfies readonly GearId[];
 const GOLEM_KING_DROPS = ["runed-helmet", "runed-plate"] as const satisfies readonly GearId[];
+const GREAT_YETI_DROPS = ["obsidian-helmet", "obsidian-plate"] as const satisfies readonly GearId[];
 const SAND_WYRM_DROPS = ["sunforged-helmet", "sunforged-plate"] as const satisfies readonly GearId[];
 export const STOMP_GAP_MS = { min: 2000, max: 5000 } as const;
 export const STOMP_WINDUP_MS = 1200;
@@ -201,7 +204,7 @@ export const STOMP_RADIUS = 2.4;
  */
 type StompSpec = { windupMs: number; radius: number; triggerRange: number; damage: { min: number; max: number }; knockback: number; gapMs: { min: number; max: number }; again?: { windupMs: number } };
 export const classQuestExp = () => Math.round(questBar(10) / 2);
-export type SpoilId = "green-snail-shell" | "blue-snail-shell" | "red-snail-shell" | "tree-branch" | "mushroom-cap" | "slime-gel" | "mushroom-horn" | "blue-slime-gel" | "banana" | "snake-skin" | "crab-claw" | "truffle" | "pink-ribbon" | "lobster-tail" | "antler" | "boar-tusk" | "hawk-feather" | "bull-horn" | "bat-wing" | "old-bone" | "linen-wrap" | "golem-core" | "scorpion-stinger" | "worm-tooth" | "vulture-talon";
+export type SpoilId = "green-snail-shell" | "blue-snail-shell" | "red-snail-shell" | "tree-branch" | "mushroom-cap" | "slime-gel" | "mushroom-horn" | "blue-slime-gel" | "banana" | "snake-skin" | "crab-claw" | "truffle" | "pink-ribbon" | "lobster-tail" | "antler" | "boar-tusk" | "hawk-feather" | "bull-horn" | "bat-wing" | "old-bone" | "linen-wrap" | "golem-core" | "goat-horn" | "wolf-pelt" | "eagle-talon" | "yeti-fur" | "scorpion-stinger" | "worm-tooth" | "vulture-talon";
 type Gait = "glide" | "hop" | "bounce" | "leap" | "slither" | "scuttle" | "trot" | "wiggle" | "bound";
 
 /**
@@ -234,6 +237,7 @@ export type MoveSpec = {
   shots?: { count: number; everyMs: number };
   rays?: { count: number; at: readonly number[] };
   chain?: { count: number; windupMs: number };
+  orbit?: number;
 };
 export const markShape = (kind: MoveKind) => (kind === "lunge" || kind === "charge" ? "lane" : "ring");
 /** One coconut of a barrage: thrown at `at`, landing at `to`. */
@@ -262,6 +266,7 @@ type MonsterSpec = {
   stomp?: StompSpec;
   /** No hit stuns or pushes it (the Giant Monkey and the Giant Bull, Daniel 9 Dec, Q6): it keeps coming. */
   steady?: boolean;
+  pack?: number;
   /** Its touch poisons (the scorpion): `ticks` more hits of `damage`, `everyMs` apart, which armour doesn't stop. */
   poison?: PoisonSpec;
 };
@@ -285,6 +290,7 @@ const GIANT_MONKEY_EXP = 580;
 const GIANT_BULL_EXP = 960;
 /** The stone golem's EXP per HP, as the Giant Bull pays the bull's. */
 const GOLEM_KING_EXP = 2110;
+const GREAT_YETI_EXP = 4600;
 /** The vulture's EXP per HP. */
 const SAND_WYRM_EXP = 18900;
 const BOSS_MOVE_GAP_MS = { min: 3000, max: 6000 } as const;
@@ -640,13 +646,79 @@ export const MONSTERS: Record<MonsterKind, MonsterSpec> = {
       { kind: "star", windupMs: 1000, flightMs: 650, gapMs: BOSS_MOVE_GAP_MS, triggerRange: 7, minRange: 3, reach: 5, radius: 1.0, damage: { min: 90, max: 104 }, knockback: 1.0, rays: { count: 6, at: [2.5, 5] } },
     ],
   },
+  "mountain-goat": {
+    name: "Mountain goat",
+    plural: "mountain goats",
+    level: 36,
+    hp: 1770,
+    touch: { min: 77, max: 87 },
+    exp: monsterExp(36),
+    wanderSpeed: WALK_SPEED * 0.45,
+    chaseSpeed: WALK_SPEED * 0.7,
+    spoil: { id: "goat-horn", chance: 0.025 },
+    gait: "bound",
+    move: { kind: "charge", windupMs: MOVE_WINDUP_MS, flightMs: 300, gapMs: { min: 2000, max: 4000 }, triggerRange: 3.5, reach: 3.5, radius: 0.7, damage: { min: 100, max: 113 }, knockback: 1.6, recoverMs: 500 },
+  },
+  wolf: {
+    name: "Wolf",
+    plural: "wolves",
+    level: 38,
+    hp: 1980,
+    touch: { min: 81, max: 91 },
+    exp: monsterExp(38),
+    wanderSpeed: WALK_SPEED * 0.45,
+    chaseSpeed: WALK_SPEED * 0.8,
+    spoil: { id: "wolf-pelt", chance: 0.025 },
+    gait: "trot",
+    pack: 5,
+  },
+  eagle: {
+    name: "Eagle",
+    plural: "eagles",
+    level: 42,
+    hp: 2560,
+    touch: { min: 89, max: 100 },
+    exp: monsterExp(42),
+    wanderSpeed: WALK_SPEED * 0.3,
+    chaseSpeed: WALK_SPEED * 0.85,
+    spoil: { id: "eagle-talon", chance: 0.025 },
+    gait: "hop",
+    move: { kind: "dive", windupMs: MOVE_WINDUP_MS, flightMs: 500, gapMs: { min: 3000, max: 4600 }, triggerRange: 7, reach: 7, radius: 1.1, damage: { min: 102, max: 115 }, knockback: 1.0, lowMs: 2500, orbit: 6 },
+  },
+  yeti: {
+    name: "Yeti",
+    plural: "yetis",
+    level: 46,
+    hp: 3700,
+    touch: { min: 97, max: 109 },
+    exp: monsterExp(46),
+    wanderSpeed: WALK_SPEED * 0.25,
+    chaseSpeed: WALK_SPEED * 0.45,
+    spoil: { id: "yeti-fur", chance: 0.025 },
+    gait: "trot",
+    stomp: { windupMs: 1400, radius: 2.4, triggerRange: 1.8, damage: { min: 126, max: 142 }, knockback: 1.7, gapMs: { min: 4000, max: 6500 } },
+  },
+  "great-yeti": {
+    name: "Great Yeti",
+    plural: "great yetis",
+    level: 48,
+    hp: 22000,
+    touch: { min: 112, max: 125 },
+    exp: GREAT_YETI_EXP,
+    wanderSpeed: WALK_SPEED * 0.25,
+    chaseSpeed: WALK_SPEED * 0.42,
+    spoil: { id: "yeti-fur", chance: 0.2 },
+    gait: "trot",
+    steady: true,
+    stomp: { windupMs: 1300, radius: 3.4, triggerRange: 3.2, damage: { min: 150, max: 172 }, knockback: 1.8, gapMs: BOSS_MOVE_GAP_MS, again: { windupMs: BUMP_GUARD_MS } },
+  },
   // The Desert (Daniel, 9 Dec): "scorpions (poison sting: a hit leaves a short damage-over-time)". Its touch poisons:
   // four more small hits a second apart, which armour doesn't stop; another sting starts the four again.
   scorpion: {
     name: "Scorpion",
     plural: "scorpions",
     level: 47,
-    hp: 3800,
+    hp: 4100,
     touch: { min: 99, max: 112 },
     exp: monsterExp(47),
     wanderSpeed: WALK_SPEED * 0.4,
@@ -849,6 +921,10 @@ export const SPOILS: Record<SpoilId, { name: string }> = {
   "old-bone": { name: "Old bone" },
   "linen-wrap": { name: "Linen wrap" },
   "golem-core": { name: "Golem core" },
+  "goat-horn": { name: "Goat horn" },
+  "wolf-pelt": { name: "Wolf pelt" },
+  "eagle-talon": { name: "Eagle talon" },
+  "yeti-fur": { name: "Yeti fur" },
   "scorpion-stinger": { name: "Scorpion stinger" },
   "worm-tooth": { name: "Worm tooth" },
   "vulture-talon": { name: "Vulture talon" },
@@ -894,7 +970,6 @@ type MapSpec = {
   keeper?: Spot;
 };
 type ShutGate = Spot & { title: string; note: string; closed: string };
-export const MOUNTAINS = { title: "The Mountains", recommended: [35, 47] as const, note: "Coming soon", closed: "The Mountains aren't open yet" };
 
 export type TreeKind = "round" | "autumn" | "pine" | "palm" | "cactus";
 type FieldTree = Spot & { id: string; kind: TreeKind };
@@ -1091,12 +1166,51 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     recommended: [31, 35],
     monsters: ["mummy", "mummy", "stone-golem"],
     start: { x: -9.4, z: 6.4 },
-    portals: [{ to: "ruins2", ...NEAR_GATE, title: "The Ruins 2" }],
+    portals: [
+      { to: "ruins2", ...NEAR_GATE, title: "The Ruins 2" },
+      { to: "mountains1", ...FAR_GATE, title: "The Mountains 1" },
+    ],
     signpost: { ...SIGNPOST_SPOT, quests: "ruins3" },
     trees: fieldTrees("ruins3", ["pine", "round"], [[-5.4, -4.2], [-0.6, -3.4], [5.2, -2.4], [-4.6, 1.2], [-2.4, -0.8], [3.6, 2.6], [-4.2, 5.4]]),
     maxKillsPerMinute: 20,
     boss: { kind: GOLEM_KING_KIND, banner: GOLEM_KING_BANNER, drops: GOLEM_KING_DROPS, dropChance: BOSS_DROP_CHANCE, weaponLevel: 30 },
-    shut: { ...FAR_GATE, title: MOUNTAINS.title, note: MOUNTAINS.note, closed: MOUNTAINS.closed },
+  },
+  mountains1: {
+    title: "The Mountains 1",
+    recommended: [35, 39],
+    monsters: ["mountain-goat", "mountain-goat", "wolf"],
+    start: { x: -9.4, z: 6.4 },
+    portals: [
+      { to: "ruins3", ...NEAR_GATE, title: "The Ruins 3" },
+      { to: "mountains2", ...FAR_GATE, title: "The Mountains 2" },
+    ],
+    signpost: { ...SIGNPOST_SPOT, quests: "mountains1" },
+    trees: fieldTrees("mountains1", ["pine"], [[-5, -4], [1, -3.4], [6.2, -4.2], [-5.4, 1], [-2, 2.2], [4.2, 1.2], [6.4, 4.6]]),
+    maxKillsPerMinute: 20,
+  },
+  mountains2: {
+    title: "The Mountains 2",
+    recommended: [39, 43],
+    monsters: ["wolf", "wolf", "eagle"],
+    start: { x: -9.4, z: 6.4 },
+    portals: [
+      { to: "mountains1", ...NEAR_GATE, title: "The Mountains 1" },
+      { to: "mountains3", ...FAR_GATE, title: "The Mountains 3" },
+    ],
+    signpost: { ...SIGNPOST_SPOT, quests: "mountains2" },
+    trees: fieldTrees("mountains2", ["pine"], [[-4, -4.4], [2, -3], [6.6, -4.4], [-5.8, -0.6], [-2.6, 1.8], [3.4, 1.6], [6, 4.8]]),
+    maxKillsPerMinute: 20,
+  },
+  mountains3: {
+    title: "The Mountains 3",
+    recommended: [43, 47],
+    monsters: ["eagle", "eagle", "yeti"],
+    start: { x: -9.4, z: 6.4 },
+    portals: [{ to: "mountains2", ...NEAR_GATE, title: "The Mountains 2" }],
+    signpost: { ...SIGNPOST_SPOT, quests: "mountains3" },
+    trees: fieldTrees("mountains3", ["pine"], [[-5.2, -4], [-0.4, -3.6], [5.4, -2.6], [-4.4, 1.4], [-2.2, -0.6], [3.8, 2.4], [-4.4, 5.4]]),
+    maxKillsPerMinute: 20,
+    boss: { kind: GREAT_YETI_KIND, banner: GREAT_YETI_BANNER, drops: GREAT_YETI_DROPS, dropChance: BOSS_DROP_CHANCE, weaponLevel: 40 },
   },
   desert1: {
     title: "The Desert 1",
@@ -1813,6 +1927,20 @@ const spawnSpot = (field: Field): Spot => {
   return best;
 };
 
+const PACK_SPREAD = { min: 1.2, max: 2.4 } as const;
+
+/** Wolves spawn near each other: beside a wolf already on the field, unless that is too close to someone or a gate. */
+const packSpot = (field: Field, kind: MonsterKind): Spot | null => {
+  if (MONSTERS[kind].pack === undefined) return null;
+  const mate = field.monsters.find((m) => m.kind === kind && m.hp > 0);
+  if (!mate) return null;
+  const angle = between(field, -Math.PI, Math.PI);
+  const reach = between(field, PACK_SPREAD.min, PACK_SPREAD.max);
+  const spot = inBounds({ x: mate.x + Math.sin(angle) * reach, z: mate.z + Math.cos(angle) * reach }, field.map);
+  const near = [...Object.values(field.fighters).filter((f) => !f.dead), ...PLAINS[field.map].portals];
+  return near.every((p) => Math.hypot(p.x - spot.x, p.z - spot.z) >= SPAWN_CLEAR) ? spot : null;
+};
+
 /**
  * How many of a map's `want` monsters are each kind: split by how often the
  * map lists the kind (["blue-snail", "blue-snail", "red-snail"] is 2 to 1),
@@ -1869,7 +1997,7 @@ const spawn = (field: Field, owed?: MonsterKind) => {
   const kind = kindToSpawn(field, owed);
   // The draw that used to pick the kind, kept so spots, headings and every pinned replay stay as they were.
   random(field);
-  const at = spawnSpot(field);
+  const at = packSpot(field, kind) ?? spawnSpot(field);
   field.monsters.push({
     id: field.nextId++,
     kind,
@@ -2328,6 +2456,22 @@ const award = (f: Fighter, amount: number, events: FieldEvent[]) => {
   }
 };
 
+/**
+ * Wolves hunt in packs (Daniel, 9 Dec: "when one wolf starts chasing someone, every wolf near it joins the chase"):
+ * every wolf within `pack` of it that is chasing no one turns on the same fighter.
+ */
+const rallyPack = (field: Field, leader: Monster, fighter: string) => {
+  const radius = MONSTERS[leader.kind].pack;
+  if (radius === undefined) return;
+  for (const m of field.monsters) {
+    if (m === leader || m.kind !== leader.kind || m.hp <= 0 || m.chasing !== null || m.lost !== undefined || spawning(field, m)) continue;
+    if (Math.hypot(m.x - leader.x, m.z - leader.z) > radius) continue;
+    m.chasing = fighter;
+    m.farSince = null;
+    m.wanderTo = null;
+  }
+};
+
 const strike = (field: Field, f: Fighter, target: Monster, damage: number, aimed: Push, events: FieldEvent[], skill?: CastSkill, crit = false, from?: Spot, seenAt = field.now - f.rewind) => {
   const spec = MONSTERS[target.kind];
   const push = hitPush(aimed, f.level, target.kind, damage, skill);
@@ -2348,9 +2492,11 @@ const strike = (field: Field, f: Fighter, target: Monster, damage: number, aimed
   // A monster a War Cry turned on its Warrior stays on them until the cry is over, whoever else hits it.
   const taunted = target.taunt !== undefined && target.taunt.fighter !== f.id && field.now < target.taunt.until && field.fighters[target.taunt.fighter]?.dead === false;
   if (!veiled(f, field.now) && !taunted) {
+    const starts = target.chasing !== f.id;
     target.chasing = f.id;
     target.farSince = null;
     target.wanderTo = null;
+    if (starts) rallyPack(field, target, f.id);
   }
   events.push({ kind: "hit", monster: target.id, by: f.id, damage, x: target.x, z: target.z, at: field.now, ...(skill ? { skill } : {}), left: Math.max(0, target.hp), ...(crit ? { crit: true } : {}), ...(from ? { from: { x: from.x, z: from.z } } : {}) });
   if (target.hp > 0) return;
@@ -2894,10 +3040,13 @@ const turnOnMe = (field: Field, f: Fighter, at: Spot, radius: number, until: num
   for (const m of field.monsters) {
     if (spawning(field, m) || Math.hypot(m.x - at.x, m.z - at.z) > radius) continue;
     delete m.lost;
+    const starts = m.chasing !== f.id;
     m.chasing = f.id;
     m.farSince = null;
     m.wanderTo = null;
     m.taunt = { fighter: f.id, until };
+    // A War Cry that turns a wolf calls its pack, as a hit does (CodeRabbit on #877).
+    if (starts) rallyPack(field, m, f.id);
   }
 };
 
@@ -3591,6 +3740,8 @@ const startMove = (field: Field, m: Monster, spec: MoveSpec, target: Spot & { id
 };
 
 export const TAKEOFF_MS = 400;
+/** How long a bird takes to get off the ground and fly out to `orbit` from whoever it circles. */
+export const climbMs = (kind: MonsterKind, orbit: number) => TAKEOFF_MS + (orbit / MONSTERS[kind].chaseSpeed) * 1000;
 export const HAWK_HIGH = 2.2;
 export const ORBIT_RADIUS = 2.4;
 const ORBIT_LEAD = 0.8;
@@ -3630,11 +3781,18 @@ const flies = (field: Field, m: Monster, spec: MoveSpec, target: Fighter | undef
     if (spawning(field, m) || pinned(m, now)) return false;
     m.aloftSince = now;
     if ((m.nextMoveAt ?? 0) <= now) m.nextMoveAt = now + gapAfter(spec.gapMs, m.id, now) - (spec.lowMs ?? 0);
+    // A bird with its own wide orbit (the eagle) climbs back out to it before it dives again, so its dive always
+    // comes from far off, not from where it landed (CodeRabbit on #877).
+    if (spec.orbit !== undefined) m.nextMoveAt = Math.max(m.nextMoveAt ?? 0, now + climbMs(m.kind, spec.orbit));
     m.push = null;
     m.moving = false;
     return true;
   }
   if (now - (m.aloftSince ?? now) < TAKEOFF_MS || now < m.stunUntil || pinned(m, now)) {
+    // Held by a stun or a pin, a bird with its own orbit can't climb out to it, so that time doesn't count towards its
+    // next dive: pinned just after take-off, it would otherwise dive from near where it landed (CodeRabbit on #877).
+    const held = now - (m.aloftSince ?? now) >= TAKEOFF_MS;
+    if (held && spec.orbit !== undefined && (m.nextMoveAt ?? 0) > now) m.nextMoveAt = (m.nextMoveAt ?? 0) + dt * 1000;
     m.moving = false;
     return true;
   }
@@ -3654,10 +3812,26 @@ const flies = (field: Field, m: Monster, spec: MoveSpec, target: Fighter | undef
     return true;
   }
   const speed = MONSTERS[m.kind].chaseSpeed;
-  const angle = Math.atan2(m.x - target.x, m.z - target.z) + (ORBIT_LEAD * speed * dt) / ORBIT_RADIUS;
+  const orbit = spec.orbit ?? ORBIT_RADIUS;
+  const angle = Math.atan2(m.x - target.x, m.z - target.z) + (ORBIT_LEAD * speed * dt) / orbit;
   m.moving = true;
-  walkRound(m, { x: target.x + Math.sin(angle) * ORBIT_RADIUS, z: target.z + Math.cos(angle) * ORBIT_RADIUS }, speed * dt, field.map);
+  walkRound(m, orbitSpot(m, target, angle, orbit), speed * dt, field.map);
   return true;
+};
+
+/**
+ * Where a flier heads on its orbit round `target`: `orbit` off at `angle`, or, when the field's edge clamps that spot
+ * back onto the flier (landed on someone in a corner), `orbit` off toward the middle of the field, so it still climbs
+ * away before it dives again (CodeRabbit on #877).
+ */
+const orbitSpot = (m: Monster, target: Spot, angle: number, orbit: number): Spot => {
+  const out = { x: target.x + Math.sin(angle) * orbit, z: target.z + Math.cos(angle) * orbit };
+  const inside = inMap(out);
+  if (Math.hypot(inside.x - m.x, inside.z - m.z) > 1e-3) return out;
+  const middle = { x: (MAP_BOUNDS.minX + MAP_BOUNDS.maxX) / 2, z: (MAP_BOUNDS.minZ + MAP_BOUNDS.maxZ) / 2 };
+  const toMiddle = Math.hypot(middle.x - target.x, middle.z - target.z);
+  if (toMiddle < 1e-6) return out;
+  return { x: target.x + ((middle.x - target.x) / toMiddle) * orbit, z: target.z + ((middle.z - target.z) / toMiddle) * orbit };
 };
 
 /**
@@ -3698,6 +3872,8 @@ const moveMonster = (field: Field, m: Monster, dt: number, events: FieldEvent[])
       m.chasing = found.id;
       m.farSince = null;
       m.wanderTo = null;
+      // Back on the chase, a wolf calls its pack again (CodeRabbit on #877).
+      rallyPack(field, m, found.id);
     }
   }
   const target = m.chasing ? field.fighters[m.chasing] : undefined;
@@ -4023,6 +4199,15 @@ export const QUESTS = {
   "set-in-stone": { title: "Set in stone", map: "ruins3", goal: { mummy: 10, "stone-golem": 5 }, coins: 15 },
   "rock-bottom": { title: "Rock bottom", map: "ruins3", goal: { mummy: 20, "stone-golem": 10 }, coins: 16, after: "set-in-stone" },
   "heart-of-stone": { title: "Heart of stone", map: "ruins3", goal: { mummy: 32, "stone-golem": 16 }, coins: 18, after: "rock-bottom" },
+  "old-goats": { title: "Old goats", map: "mountains1", goal: { "mountain-goat": 10, wolf: 5 }, coins: 16 },
+  "cry-wolf": { title: "Cry wolf", map: "mountains1", goal: { "mountain-goat": 20, wolf: 10 }, coins: 18, after: "old-goats" },
+  "leader-of-the-pack": { title: "Leader of the pack", map: "mountains1", goal: { "mountain-goat": 32, wolf: 16 }, coins: 19, after: "cry-wolf" },
+  "howl-at-the-moon": { title: "Howl at the moon", map: "mountains2", goal: { wolf: 10, eagle: 5 }, coins: 18 },
+  "eagle-eyed": { title: "Eagle eyed", map: "mountains2", goal: { wolf: 20, eagle: 10 }, coins: 19, after: "howl-at-the-moon" },
+  "birds-of-prey": { title: "Birds of prey", map: "mountains2", goal: { wolf: 32, eagle: 16 }, coins: 21, after: "eagle-eyed" },
+  "snow-blind": { title: "Snow blind", map: "mountains3", goal: { eagle: 10, yeti: 5 }, coins: 19 },
+  "big-foot": { title: "Big foot", map: "mountains3", goal: { eagle: 20, yeti: 10 }, coins: 21, after: "snow-blind" },
+  "peak-season": { title: "Peak season", map: "mountains3", goal: { eagle: 32, yeti: 16 }, coins: 22, after: "big-foot" },
   "sting-operation": { title: "Sting operation", map: "desert1", goal: { scorpion: 10, "sand-worm": 5 }, coins: 20 },
   "shifting-sands": { title: "Shifting sands", map: "desert1", goal: { scorpion: 20, "sand-worm": 10 }, coins: 21, after: "sting-operation" },
   "a-sting-in-the-tail": { title: "A sting in the tail", map: "desert1", goal: { scorpion: 32, "sand-worm": 16 }, coins: 23, after: "shifting-sands" },

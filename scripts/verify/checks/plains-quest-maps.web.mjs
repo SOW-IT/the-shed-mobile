@@ -14,7 +14,7 @@ const OUT = arg("out") ?? "check-plains-quest-maps";
 const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
 const TIMEOUT_MS = 60_000;
 const HERE = "forest1";
-const TOP_DOWN = ["desert3", "desert2", "desert1", "ruins3", "ruins2", "ruins1", "highlands3", "highlands2", "highlands1", "beach2", "beach1", "forest3", "forest2", "forest1", "plains3", "plains2", "plains1"];
+const TOP_DOWN = ["desert3", "desert2", "desert1", "mountains3", "mountains2", "mountains1", "ruins3", "ruins2", "ruins1", "highlands3", "highlands2", "highlands1", "beach2", "beach1", "forest3", "forest2", "forest1", "plains3", "plains2", "plains1"];
 const PORTRAIT = { width: 390, height: 844 };
 const LANDSCAPE = { width: 844, height: 390 };
 
