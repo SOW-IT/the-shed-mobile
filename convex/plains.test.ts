@@ -701,6 +701,63 @@ describe("HP between maps and the fountain", () => {
   });
 });
 
+describe("Daniel Kim in The Outpost (Daniel, 8 Dec, Q11, Q13 and Q15)", () => {
+  const inGarden = async () => {
+    const t = newConvex();
+    const anna = asUser(t, ANNA);
+    await anna.mutation(api.world.join, {});
+    const patchProfile = (patch: Partial<Doc<"plainsProfiles">>) =>
+      t.run(async (ctx) => {
+        const row = await ctx.db.query("plainsProfiles").unique();
+        if (row) await ctx.db.patch("plainsProfiles", row._id, patch);
+      });
+    return { t, anna, patchProfile };
+  };
+
+  test("Wilfred no longer sells Lv. 30 gear or Elixirs, and says who does; a call without a keeper still means Wilfred", async () => {
+    const { t, anna, patchProfile } = await inGarden();
+    await reachLevel(t, ANNA, 30);
+    await patchProfile({ job: "warrior" });
+    await expect(anna.mutation(api.plains.buyGear, { item: "runed-helmet" })).rejects.toThrow("Daniel Kim sells that in The Outpost.");
+    await expect(anna.mutation(api.plains.buyGear, { item: "champion-greatsword" })).rejects.toThrow("Daniel Kim sells that in The Outpost.");
+    await expect(anna.mutation(api.plains.buyPotions, { potion: "elixir", packs: 1 })).rejects.toThrow("Daniel Kim sells that in The Outpost.");
+    await expect(anna.mutation(api.plains.buyPotions, { potion: "grand-elixir", packs: 1, keeper: "wilfred" })).rejects.toThrow("Daniel Kim sells that in The Outpost.");
+    expect(await anna.mutation(api.plains.buyGear, { item: "gilded-helmet" })).toEqual({ balance: START_COINS - 70, coins: -70 });
+    expect(await anna.mutation(api.plains.buyPotions, { potion: "mega-potion", packs: 1 })).toMatchObject({ coins: -1, held: 2 });
+    await expect(anna.mutation(api.plains.buyGear, { item: "runed-helmet", keeper: "danielkim" })).rejects.toThrow("Find Daniel Kim in The Outpost to trade.");
+    await expect(anna.mutation(api.plains.sellSpoils, { keeper: "danielkim" })).rejects.toThrow("Find Daniel Kim in The Outpost to trade.");
+  });
+
+  test("a teleport to The Outpost needs Lv. 30", async () => {
+    const { t, anna } = await inGarden();
+    await reachLevel(t, ANNA, 29);
+    await expect(anna.mutation(api.world.travel, { to: "outpost", teleport: true })).rejects.toThrow("Reach Lv. 30 to go to The Outpost.");
+    await reachLevel(t, ANNA, 30);
+    expect(await anna.mutation(api.world.travel, { to: "outpost", teleport: true })).toMatchObject({ ok: true, place: "outpost" });
+  });
+
+  test("in The Outpost he sells the Lv. 30 gear and the Elixirs at 300 HP a coin, buys spoils and gear, and sends you to Wilfred for the rest", async () => {
+    const { t, anna, patchProfile } = await inGarden();
+    await reachLevel(t, ANNA, 30);
+    await patchProfile({ job: "warrior", spoils: { "bull-horn": 3, "green-snail-shell": 2 }, gear: { "iron-helmet": 1 } });
+    expect(await anna.mutation(api.world.travel, { to: "outpost", teleport: true })).toMatchObject({ ok: true, place: "outpost" });
+    expect(await anna.mutation(api.plains.buyGear, { item: "runed-helmet", keeper: "danielkim" })).toEqual({ balance: START_COINS - 100, coins: -100 });
+    expect(await anna.mutation(api.plains.buyPotions, { potion: "elixir", packs: 1, keeper: "danielkim" })).toEqual({ balance: START_COINS - 105, coins: -5, held: 6 });
+    expect(await anna.mutation(api.plains.buyPotions, { potion: "grand-elixir", packs: 2, keeper: "danielkim" })).toEqual({ balance: START_COINS - 113, coins: -8, held: 6 });
+    expect(await anna.mutation(api.plains.buyPotions, { potion: "red-potion", packs: 1, keeper: "danielkim" })).toMatchObject({ coins: -1, held: 10 });
+    await expect(anna.mutation(api.plains.buyGear, { item: "steel-helmet", keeper: "danielkim" })).rejects.toThrow("Wilfred Teh sells that in The Garden.");
+    await expect(anna.mutation(api.plains.buyGear, { item: "phantom-dagger", keeper: "danielkim" })).rejects.toThrow(/Only Rogues/);
+    expect(await anna.mutation(api.plains.sellSpoils, { stack: "bull-horn", keeper: "danielkim" })).toMatchObject({ coins: 6 });
+    expect(await anna.mutation(api.plains.sellSpoils, { keeper: "danielkim" })).toMatchObject({ coins: 2 });
+    expect(await anna.mutation(api.plains.sellGear, { item: "iron-helmet", keeper: "danielkim" })).toMatchObject({ coins: 12 });
+    await expect(anna.mutation(api.plains.buyGear, { item: "steel-helmet" })).rejects.toThrow("Find Wilfred Teh in the Garden to trade.");
+    await expect(anna.mutation(api.plains.sellSpoils, {})).rejects.toThrow("Find Wilfred Teh in the Garden to trade.");
+    const mine = await anna.query(api.plains.mine, {});
+    expect(mine?.potions).toEqual({ elixir: 6, "grand-elixir": 6, "red-potion": 10 });
+    expect(mine?.gear).toEqual({ "runed-helmet": 1 });
+  });
+});
+
 describe("Wilfred Teh", () => {
   const inGarden = async () => {
     const t = newConvex();

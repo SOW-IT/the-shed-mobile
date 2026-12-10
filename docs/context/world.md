@@ -249,6 +249,20 @@ stand, runs under the sand and bursts up in the ring, hurting whoever is still
 in it. Walk out of the ring to dodge it. The Sand Wyrm burrows too, with a
 bigger ring.
 _Avoid_: dig, tunnel
+**The Outpost**:
+A traders' camp off The Ruins 2, through its branch gate: a map with no
+monsters, no signpost and no quests, where Daniel Kim keeps his shop. Its one
+portal leads back to The Ruins 2. Anyone may walk in through the portal, at
+any level, and that portal never says your level is too low; only the World
+map's teleport needs Lv. 30 ("Lv. 30+").
+_Avoid_: base, camp, town (as its name)
+
+**Daniel Kim**:
+The shopkeeper who stands in The Outpost: tap him to open his shop. He sells
+every piece of gear from Lv. 30 (Runed, Obsidian, Dragonscale and Sunforged armour and
+the Lv. 30, 40 and 50 class weapons), every potion including the Elixirs, and buys
+spoils and gear, like Wilfred Teh. He has no Class tab. He stands solid: you
+walk round him, as round a tree trunk.
 
 **Map**:
 One numbered part of a field, like The Plains 2 or Forest 1. Each map is a
@@ -256,8 +270,8 @@ place of its own, bigger than other places, with the view following you.
 Portals join neighbouring maps, and each portal shows its map's
 **recommended level**. A portal takes you at any level (since 6 Dec): below
 the map's lowest recommended level it warns "Your level is too low for this
-area" and still takes you. Only the World map's teleport is locked below that
-level. Each map has its own trees, with trunks you and the monsters walk
+area" and still takes you (The Outpost's portal never warns). Only the World
+map's teleport is locked below that level. Each map has its own trees, with trunks you and the monsters walk
 round, scattered through the middle of the map and kept well clear of every
 edge (since 8 Dec; they used to line the side edges, where monsters got
 stuck), and a wooden **fence** along its top (since 7 Dec) that nobody,
@@ -335,8 +349,8 @@ _Avoid_: group, team (in copy)
 
 **Gear**:
 The weapons and armour someone owns for the fields: a sword, a helmet and
-body armour. Bought from Wilfred Teh for SOW coins, kept in the Bag, never
-lost. A monster kill also drops a piece 1 time in 200 (a boss instead drops
+body armour. Bought for SOW coins, kept in the Bag, never lost: Wilfred Teh
+sells the gear below Lv. 30 and Daniel Kim every piece from Lv. 30. A monster kill also drops a piece 1 time in 200 (a boss instead drops
 its own pieces 1 time in 10: see Boss): one of Wilfred's pieces within 3 levels of the monster's
 level (the nearest level when none is that close), with weapons only for the
 killer's class (a beginner's are the Bronze, Iron and Steel swords). It goes
@@ -372,16 +386,18 @@ _Avoid_: rarity, grade
 
 **Potion**:
 Something you drink in a map by tapping the potion slot. A red potion heals
-30 HP, a greater potion 75 and a mega potion 150; Wilfred Teh sells them 10, 4
-and 2 for 1 SOW coin, and you carry up to 100 of each. The potion slot drinks
+30 HP, a greater potion 75 and a mega potion 150; Wilfred Teh and Daniel Kim
+sell them 10, 4 and 2 for 1 SOW coin. An **Elixir** heals 250 and a **Grand
+elixir** 400; only Daniel Kim sells them, 6 for 5 SOW coins and 3 for 4. Every
+potion comes to 300 HP a coin. You carry up to 100 of each. The potion slot drinks
 the one you chose in your Bag (red until you choose). Inside a map, potions
 are the only heal you choose; a level up also fills your HP. Blue potions (MP)
 wait until MP exists and their slot is hidden.
-_Avoid_: elixir, consumable (in copy)
+_Avoid_: consumable (in copy)
 
 **Pack**:
-What Wilfred Teh sells potions in: always 1 SOW coin, 10 red, 4 greater or 2
-mega.
+What potions are sold in: 10 red, 4 greater or 2 mega for 1 SOW coin, 6
+Elixirs for 5, or 3 Grand elixirs for 4.
 _Avoid_: bundle, stack (in copy)
 
 **Fountain**:
@@ -392,8 +408,9 @@ maps, and fills only on a level up and when you respawn after dying.
 _Avoid_: well, healing spot (in copy)
 
 **Wilfred Teh**:
-The Garden's shop behind the Notice board: he sells gear and potions and
-buys spoils and gear.
+The Garden's shop behind the Notice board: he sells the gear below Lv. 30
+and the red, greater and mega potions, buys spoils and gear, and resets a
+class. The Lv. 30 gear and the Elixirs are Daniel Kim's.
 
 **World map**:
 The overview of every field, with the Garden as one spot, the maps joined

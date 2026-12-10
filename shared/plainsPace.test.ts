@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { dealtMultiplier, expToNext, levelToEnter, MAX_LEVEL, MONSTERS, PLAINS, PLAINS_MAPS, SWING_MS, type MonsterKind, type PlainsMap } from "./plains";
+import { dealtMultiplier, expToNext, HUNTING_MAPS, levelToEnter, MAX_LEVEL, MONSTERS, PLAINS, SWING_MS, type MonsterKind, type PlainsMap } from "./plains";
 import { GEAR, isGearId, swordDamage, type GearId, type GearSpec } from "./plainsGear";
 
 /**
@@ -34,7 +34,7 @@ const bestSword = (level: number): Sword => {
  * main road runs on through the Ruins to the Mountains, Q2).
  */
 const BRANCH_MAPS: readonly PlainsMap[] = ["beach1", "beach2", "highlands3"];
-const MAIN_ROAD = PLAINS_MAPS.filter((map) => !BRANCH_MAPS.includes(map));
+const MAIN_ROAD = HUNTING_MAPS.filter((map) => !BRANCH_MAPS.includes(map));
 // You hunt on the highest map of the main road you may enter, its spawn list in order (two of the first kind for each of the second).
 const mapFor = (level: number): PlainsMap => MAIN_ROAD.filter((map) => levelToEnter(map) <= level).reduce((a, b) => (levelToEnter(b) >= levelToEnter(a) ? b : a));
 

@@ -383,7 +383,7 @@ describe("places", () => {
     const { anna, a } = await two();
     expect(a.place).toBe("garden");
     expect(await anna.query(api.world.roster, { roomId: a.roomId })).toMatchObject({ place: "garden" });
-    expect(await anna.query(api.world.places, {})).toEqual({ garden: 2, chapel: 0, campfire: 0, cafe: 0, beach: 0, library: 0, plains1: 0, plains2: 0, plains3: 0, forest1: 0, forest2: 0, forest3: 0, beach1: 0, beach2: 0, highlands1: 0, highlands2: 0, highlands3: 0, ruins1: 0, ruins2: 0, ruins3: 0, desert1: 0, desert2: 0, desert3: 0 });
+    expect(await anna.query(api.world.places, {})).toEqual({ garden: 2, chapel: 0, campfire: 0, cafe: 0, beach: 0, library: 0, plains1: 0, plains2: 0, plains3: 0, forest1: 0, forest2: 0, forest3: 0, beach1: 0, beach2: 0, highlands1: 0, highlands2: 0, highlands3: 0, ruins1: 0, ruins2: 0, ruins3: 0, desert1: 0, desert2: 0, desert3: 0, outpost: 0 });
   });
 
   test("the World map's counts: someone in a Plains map counts there, and leaving the map takes them off", async () => {

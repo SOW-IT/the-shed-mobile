@@ -12,6 +12,8 @@ const POTION_LOOK: Record<PotionId, PotionLook> = {
   "greater-potion": { bulbWidth: 0.56, bulbHeight: 0.66, band: false, cork: colours.cork },
   "mega-potion": { bulbWidth: 0.7, bulbHeight: 0.7, band: true, cork: colours.goldCork },
   "blue-potion": ROUND,
+  elixir: { bulbWidth: 0.5, bulbHeight: 0.72, band: true, cork: colours.cork },
+  "grand-elixir": { bulbWidth: 0.74, bulbHeight: 0.74, band: true, cork: colours.goldCork },
 };
 
 export const PotionIcon = memo(function PotionIcon({ potion, size, testID }: { potion: PotionId; size: number; testID?: string }) {

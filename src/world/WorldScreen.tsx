@@ -85,6 +85,7 @@ import { InviteCard, KnockCard } from "./InviteCard";
 import { nextExpiry, settleWatched, visitButton, visitStateOf, type Watched } from "./visitAsk";
 import { ShopPanel } from "./Shop";
 import { KEEPER_JOB, KEEPERS, type Keeper } from "./shopTabs";
+import { fieldKeeperIn } from "@shared/plainsShops";
 import { api } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
 import { gameLabel, gameToWatch, playingByPerson } from "./cafe";
@@ -218,6 +219,7 @@ const PLACE_MARKS: Record<Place, keyof typeof Ionicons.glyphMap> = {
   desert1: "map",
   desert2: "map",
   desert3: "map",
+  outpost: "storefront",
   home: "home",
   backyard: "flower",
 };
@@ -695,8 +697,11 @@ export const WorldScreen = ({
     setQuestsOpen(null);
     setSettingsOpen(false);
   };
-  useWebShortcuts(inPlains && plainsChat, "plains", (shortcut) => {
-    if (shortcut === "close") setPlainsChat(false);
+  useWebShortcuts(inPlains && (plainsChat || shopOpen), "plains", (shortcut) => {
+    if (shortcut === "close") {
+      if (plainsChat) setPlainsChat(false);
+      else setShopOpen(false);
+    }
     else if (shortcut === "chat") setChatAsked((n) => n + 1);
     return shortcut === "close" || shortcut === "chat";
   });
@@ -1966,6 +1971,36 @@ export const WorldScreen = ({
       onBlocked={() => setChatFresh((n) => n + 1)}
     />
   );
+  const openFieldShop = useCallback(() => {
+    setPerson(null);
+    setShopKeeper("danielkim");
+    setShopOpen(true);
+  }, []);
+  const shopPanel = (
+    <ShopPanel
+      open={shopOpen}
+      keeper={shopKeeper}
+      top={insets.top + TOP_BAR_GAP}
+      bottom={Math.max(insets.bottom, 12) + CHAT_BAR_HEIGHT + SHOP_CHAT_GAP}
+      wallet={wallet}
+      onClose={() => setShopOpen(false)}
+      onBought={setNote}
+      farm={{
+        crops: farm.bag?.crops ?? {},
+        seeds: farm.bag?.seeds ?? {},
+        goods: farm.bag?.goods ?? {},
+        feed: farm.bag?.feed ?? {},
+        nameTags: farm.bag?.nameTags ?? 0,
+        buySeeds: farm.buySeeds,
+        buyFeed: animals.buyFeed,
+        buyNameTag: animals.buyNameTag,
+        buyAnimal: animals.buyAnimal,
+        suggestName,
+        serverNow: world.serverNow,
+        sell: farm.sell,
+      }}
+    />
+  );
   const sheets = (
     <>
       <NoticeBoardPanel
@@ -1978,29 +2013,7 @@ export const WorldScreen = ({
         }}
         onNote={setNote}
       />
-      <ShopPanel
-        open={shopOpen}
-        keeper={shopKeeper}
-        top={insets.top + TOP_BAR_GAP}
-        bottom={Math.max(insets.bottom, 12) + CHAT_BAR_HEIGHT + SHOP_CHAT_GAP}
-        wallet={wallet}
-        onClose={() => setShopOpen(false)}
-        onBought={setNote}
-        farm={{
-          crops: farm.bag?.crops ?? {},
-          seeds: farm.bag?.seeds ?? {},
-          goods: farm.bag?.goods ?? {},
-          feed: farm.bag?.feed ?? {},
-          nameTags: farm.bag?.nameTags ?? 0,
-          buySeeds: farm.buySeeds,
-          buyFeed: animals.buyFeed,
-          buyNameTag: animals.buyNameTag,
-          buyAnimal: animals.buyAnimal,
-          suggestName,
-          serverNow: world.serverNow,
-          sell: farm.sell,
-        }}
-      />
+      {shopPanel}
       <BagPanel open={bagOpen} top={insets.top + TOP_BAR_GAP} bag={farm.bag} clock={world.serverNow} onClose={() => setBagOpen(false)} />
       <BuildingOffer
         kind={buildingOffer}
@@ -2322,12 +2335,14 @@ export const WorldScreen = ({
           onBackSeen={onStay}
           chatLog={<ChatLog roomId={world.roomId} onLine={openSpeaker} muted={muted} serverNow={world.serverNow} status={null} lines={PLAINS_CHAT_LINES} text={tableLog.text} fresh={chatFresh} />}
           onChat={() => setPlainsChat(true)}
-          covered={cardsOver}
+          covered={cardsOver || shopOpen}
           chatOpen={plainsChat}
           placeCounts={world.placeCounts}
           talkers={plainsTalkers}
           talkNow={world.serverNow}
           onReact={emote}
+          onShop={fieldKeeperIn(world.place) ? openFieldShop : undefined}
+          shop={fieldKeeperIn(world.place) && shopOpen ? shopPanel : undefined}
           onProfile={(memberId, name) => {
             setPerson(null);
             // Only the card's safety actions: walking over, a high five or a duel move your World self, not your fighter (CodeRabbit on #771).

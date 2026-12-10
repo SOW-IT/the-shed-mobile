@@ -260,6 +260,7 @@ const WATER: Record<Place, readonly Water[]> = {
   desert1: [],
   desert2: [],
   desert3: [],
+  outpost: [],
   home: [],
   backyard: [],
 };
@@ -415,7 +416,7 @@ export const OBSTACLES = [
 ] as const;
 export type Obstacle = { id: string; x: number; z: number; rx: number; rz: number };
 
-export const PLACES = ["garden", "chapel", "campfire", "cafe", "beach", "library", "plains1", "plains2", "plains3", "forest1", "forest2", "forest3", "beach1", "beach2", "highlands1", "highlands2", "highlands3", "ruins1", "ruins2", "ruins3", "desert1", "desert2", "desert3"] as const;
+export const PLACES = ["garden", "chapel", "campfire", "cafe", "beach", "library", "plains1", "plains2", "plains3", "forest1", "forest2", "forest3", "beach1", "beach2", "highlands1", "highlands2", "highlands3", "ruins1", "ruins2", "ruins3", "desert1", "desert2", "desert3", "outpost"] as const;
 export type PublicPlace = (typeof PLACES)[number];
 export const HOME = "home";
 export const BACKYARD = "backyard";
@@ -448,6 +449,7 @@ export const PLACE_TITLES: Record<Place, string> = {
   desert1: "The Desert 1",
   desert2: "The Desert 2",
   desert3: "The Desert 3",
+  outpost: "The Outpost",
   home: "Home",
   backyard: "Backyard",
 };
@@ -531,6 +533,7 @@ export const PLACE_OBSTACLES: Record<Place, readonly Obstacle[]> = {
   desert1: [],
   desert2: [],
   desert3: [],
+  outpost: [],
   home: [],
   backyard: [...PLOT_OBSTACLES, ...PEN_OBSTACLES],
 };
@@ -617,6 +620,7 @@ export const PORTALS: Record<Place, readonly Portal[]> = {
   ruins2: [
     { to: "ruins1", x: 0, z: 7 },
     { to: "ruins3", x: 0, z: -10 },
+    { to: "outpost", x: 3.2, z: 3 },
   ],
   ruins3: [{ to: "ruins2", x: 0, z: 7 }],
   desert1: [
@@ -628,6 +632,7 @@ export const PORTALS: Record<Place, readonly Portal[]> = {
     { to: "desert3", x: 0, z: -10 },
   ],
   desert3: [{ to: "desert2", x: 0, z: 7 }],
+  outpost: [{ to: "ruins2", x: 0, z: 7 }],
   home: [
     { to: "garden", x: 0, z: 7 },
     { to: "backyard", x: 0, z: -10 },
@@ -640,7 +645,7 @@ const leadsTo = (from: Place, to: Place) => PORTALS[from].some((pad) => pad.to =
 const OLD_WAYS: readonly (readonly [Place, Place])[] = [["garden", "beach"]];
 const oldWay = (from: Place, to: Place) => OLD_WAYS.some(([a, b]) => a === from && b === to);
 
-export const FIELD_PLACES = ["plains1", "plains2", "plains3", "forest1", "forest2", "forest3", "beach1", "beach2", "highlands1", "highlands2", "highlands3", "ruins1", "ruins2", "ruins3", "desert1", "desert2", "desert3"] as const satisfies readonly Place[];
+export const FIELD_PLACES = ["plains1", "plains2", "plains3", "forest1", "forest2", "forest3", "beach1", "beach2", "highlands1", "highlands2", "highlands3", "ruins1", "ruins2", "ruins3", "desert1", "desert2", "desert3", "outpost"] as const satisfies readonly Place[];
 const isField = (place: Place) => (FIELD_PLACES as readonly Place[]).includes(place);
 
 const OLD_APPS_SEE: Partial<Record<Place, Place>> = Object.fromEntries(FIELD_PLACES.map((field) => [field, WORLD_PLACE]));
@@ -777,6 +782,7 @@ export const SEATS: Record<Place, readonly Seat[]> = {
   desert1: [],
   desert2: [],
   desert3: [],
+  outpost: [],
   home: [],
   backyard: [],
 };
@@ -818,6 +824,7 @@ export const STANDS: Record<Place, readonly Stand[]> = {
   desert1: [],
   desert2: [],
   desert3: [],
+  outpost: [],
   home: [],
   backyard: [],
 };
@@ -1477,5 +1484,34 @@ export const JOSH_QUEK = {
     pants: 2,
     pantsColour: 3,
     favourite: 11,
+  } satisfies Look,
+} as const;
+
+export const DANIEL_KIM = {
+  id: "npc:danielkim",
+  name: "Daniel Kim",
+  place: "outpost",
+  x: -6.0,
+  z: 5.8,
+  heading: -0.9,
+  look: {
+    v: LOOK_VERSION,
+    skin: 4,
+    hair: 2,
+    hairColour: 5,
+    shirt: 4,
+    face: 1,
+    eyes: 3,
+    eyeColour: 0,
+    brows: 1,
+    nose: 1,
+    mouth: 1,
+    height: 3,
+    build: 2,
+    outfit: 4,
+    glasses: 1,
+    pants: 1,
+    pantsColour: 1,
+    favourite: 3,
   } satisfies Look,
 } as const;
