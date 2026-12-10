@@ -209,10 +209,10 @@ describe("levels and EXP", () => {
     expect(settledProgress({ level: 49, exp: 176962 })).toEqual({ level: MAX_LEVEL, exp: 0 });
   });
 
-  test("a monster's EXP comes from its level alone: 4 at Lv. 1, about 23% more a level to 25 at Lv. 10, then 10% more a level (Daniel, 6 Dec; 25% more on 7 Dec)", () => {
+  test("a monster's EXP comes from its level alone: 4 at Lv. 1, about 23% more a level to 25 at Lv. 10, then 10% more a level, 2.5% less of it each level from Lv. 21 (Daniel, 6 Dec; 25% more on 7 Dec; 10 Dec: kills got quicker, \"letting them give less exp\")", () => {
     expect(Array.from({ length: 50 }, (_, i) => monsterExp(i + 1))).toEqual([
-      4, 5, 6, 7, 9, 11, 13, 16, 20, 25, 28, 30, 33, 37, 40, 44, 49, 54, 59, 65, 71, 78, 86, 95, 104, 115, 126, 139, 153, 168,
-      185, 204, 224, 246, 271, 298, 328, 361, 397, 436, 480, 528, 581, 639, 703, 773, 850, 935, 1029, 1131,
+      4, 5, 6, 7, 9, 11, 13, 16, 20, 25, 28, 30, 33, 37, 40, 44, 49, 54, 59, 65, 70, 75, 80, 86, 92, 99, 106, 114, 122, 131,
+      141, 151, 162, 174, 187, 201, 215, 231, 248, 266, 286, 307, 329, 353, 379, 407, 436, 468, 503, 539,
     ]);
     for (let level = 2; level <= MAX_LEVEL; level++) expect(monsterExp(level)).toBeGreaterThan(monsterExp(level - 1));
     expect(monsterExp(0)).toBeGreaterThanOrEqual(1);
@@ -236,26 +236,26 @@ describe("levels and EXP", () => {
       "ribboned-pig": 40,
       lobster: 44,
       deer: 59,
-      boar: 71,
-      hawk: 86,
-      bull: 115,
+      boar: 70,
+      hawk: 80,
+      bull: 99,
       "giant-snail": 190,
       "giant-monkey": 580,
-      "giant-bull": 960,
-      bat: 95,
-      skeleton: 115,
-      mummy: 168,
-      "stone-golem": 246,
-      "golem-king": 2110,
-      "mountain-goat": 298,
-      wolf: 361,
-      eagle: 528,
-      yeti: 773,
-      "great-yeti": 4600,
-      scorpion: 850,
-      "sand-worm": 1369,
-      vulture: 2205,
-      "sand-wyrm": 18900,
+      "giant-bull": 830,
+      bat: 86,
+      skeleton: 99,
+      mummy: 131,
+      "stone-golem": 174,
+      "golem-king": 1490,
+      "mountain-goat": 201,
+      wolf: 231,
+      eagle: 307,
+      yeti: 407,
+      "great-yeti": 2420,
+      scorpion: 436,
+      "sand-worm": 621,
+      vulture: 884,
+      "sand-wyrm": 7600,
     });
     expect(MONSTERS[GIANT_SNAIL_KIND].exp).toBeGreaterThan(5 * monsterExp(MONSTERS[GIANT_SNAIL_KIND].level));
   });
@@ -1142,17 +1142,17 @@ describe("quests", () => {
       beach1: [1195, 1435, 1725],
       beach2: [1440, 1730, 2075],
       highlands1: [2125, 2550, 3060],
-      highlands2: [2875, 3450, 4140],
-      highlands3: [3730, 4475, 5375],
-      ruins1: [3915, 4700, 5640],
-      ruins2: [5175, 6210, 7450],
-      ruins3: [7565, 9080, 10895],
-      mountains1: [11590, 13910, 16690],
-      mountains2: [16045, 19255, 23105],
-      mountains3: [22275, 26725, 32075],
-      desert1: [30990, 37185, 44625],
-      desert2: [46945, 56335, 67600],
-      desert3: [71280, 85535, 102640],
+      highlands2: [2860, 3430, 4120],
+      highlands3: [3365, 4040, 4850],
+      ruins1: [3525, 4230, 5075],
+      ruins2: [4275, 5130, 6160],
+      ruins3: [5670, 6800, 8160],
+      mountains1: [8230, 9875, 11850],
+      mountains2: [9995, 11995, 14395],
+      mountains3: [13275, 15930, 19115],
+      desert1: [19410, 23290, 27950],
+      desert2: [27640, 33165, 39800],
+      desert3: [31055, 37270, 44720],
       outpost: [],
     };
     for (const map of PLAINS_MAPS) expect(questsOn(map).map(questExp), map).toEqual(table[map]);

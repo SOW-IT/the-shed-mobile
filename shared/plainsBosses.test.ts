@@ -83,7 +83,7 @@ describe("the Giant Monkey and the Giant Bull (Daniel, 9 Dec 2026)", () => {
     const monkey = MONSTERS[GIANT_MONKEY_KIND];
     const bull = MONSTERS[GIANT_BULL_KIND];
     expect([monkey.level, monkey.hp, monkey.exp, monkey.touch]).toEqual([19, 4500, 580, { min: 46, max: 53 }]);
-    expect([bull.level, bull.hp, bull.exp, bull.touch]).toEqual([28, 8100, 960, { min: 64, max: 72 }]);
+    expect([bull.level, bull.hp, bull.exp, bull.touch]).toEqual([28, 8100, 830, { min: 64, max: 72 }]);
     // Q4: the EXP per HP of each map's harder monster, to the nearest 10.
     expect(monkey.exp).toBe(Math.round((monkey.hp * MONSTERS.snake.exp) / MONSTERS.snake.hp / 10) * 10);
     expect(bull.exp).toBe(Math.round((bull.hp * MONSTERS.bull.exp) / MONSTERS.bull.hp / 10) * 10);

@@ -361,7 +361,8 @@ describe("the Sand Wyrm, The Desert 3's boss", () => {
     const pending = { died: false, fled: false, levelled: false, kills: 1, killsBy: { [SAND_WYRM_KIND]: 1 }, spoils: {}, gear: {}, potions: {} };
     expect(saveDue(pending as Parameters<typeof saveDue>[0], START, START)).toBe(true);
     const saved = { level: LEVEL, exp: 0, credit: 30, creditAt: START, batch: 0 };
-    expect(acceptClaim("desert3", saved, { batch: 1, exp: 999_999, kills: 2, spoils: {}, died: false }, START).gained).toBe(2 * wyrm.exp);
+    // Its EXP before 10 Dec (18900), kept as the ceiling while rooms on the old numbers finish (LEGACY_EXP_PER_KILL).
+    expect(acceptClaim("desert3", saved, { batch: 1, exp: 999_999, kills: 2, spoils: {}, died: false }, START).gained).toBe(2 * Math.max(wyrm.exp, 18900));
   });
 });
 
@@ -391,9 +392,9 @@ describe("Desert quests and spoils", () => {
       [16, 16, 18],
     ]);
     expect(DESERT.map((map) => questsOn(map).map(questExp))).toEqual([
-      [30990, 37185, 44625],
-      [46945, 56335, 67600],
-      [71280, 85535, 102640],
+      [19410, 23290, 27950],
+      [27640, 33165, 39800],
+      [31055, 37270, 44720],
     ]);
     expect(QUESTS["sting-operation"].coins).toBeGreaterThan(QUESTS["heart-of-stone"].coins);
     expect(questGoal("sting-operation")).toBe("Beat 10 scorpions and 5 sand worms in The Desert 1");

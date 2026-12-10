@@ -143,9 +143,20 @@ export const gearSeen = (raw: unknown, catalogue: GearCatalogue = GEAR): Equippe
   };
 };
 
+/**
+ * From Lv. 20 a weapon hits 5% harder each level, on top of the 1 a level it always gained (Daniel, 10 Dec 2026: "the
+ * attacks for when I'm higher level doesn't scale with the monster's health ... it should be around 5-10 hits instead
+ * of 20"). Monster HP grows about 6.6% a level from Lv. 20 and the +1 alone fell behind: a Lv. 47 scorpion took 21 to
+ * 36 basic hits. `shared/plainsDamageCurve.test.ts` holds a same-level kill to 5-10 basic hits.
+ */
+const DAMAGE_GROWTH = 1.05;
+const DAMAGE_GROWS_FROM = 20;
+export const damageScale = (level: number) => DAMAGE_GROWTH ** Math.max(0, Math.floor(level) - DAMAGE_GROWS_FROM);
+
 export const swordDamage = (level: number, sword: GearId = STARTER_SWORD) => {
   const { min, max } = specOf(sword).damage ?? GEAR[STARTER_SWORD].damage;
-  return { min: min + (level - 1), max: max + (level - 1) };
+  const scale = damageScale(level);
+  return { min: Math.round((min + (level - 1)) * scale), max: Math.round((max + (level - 1)) * scale) };
 };
 
 const defenceOfPiece = (id: GearId | null) => (id === null ? 0 : (specOf(id).defence ?? 0));

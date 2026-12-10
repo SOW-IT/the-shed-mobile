@@ -93,7 +93,8 @@ const quiet = (page) =>
     QUIET_FRAMES,
   );
 
-const panInto = async (page, testId) => {
+/** Pans the World map until the spot `testId` sits near the middle of its window, so a click lands on it (the Ruins and past sit off-screen). */
+export const panInto = async (page, testId) => {
   const window = await page.getByTestId("world-map-window").boundingBox();
   const middle = { x: window.x + window.width / 2, y: window.y + window.height / 2 };
   // Near the middle across, and inside the window up and down: the board can't pan up or down while the whole map fits
@@ -109,8 +110,10 @@ const panInto = async (page, testId) => {
     await page.mouse.wheel(clampStep(at.x - middle.x), clampStep(at.y - middle.y));
     await quiet(page);
     const moved = await page.getByTestId("world-map-board").boundingBox();
+    // The board is at its edge: the spot is as near the middle as it gets, and inside the window.
     if (moved.x === board.x && moved.y === board.y) return;
   }
+  throw new Error(`${testId} never came into the middle of the World map's window`);
 };
 
 /** Back to the Garden: by the Leave menu, or by the defeated card's button when a boss has beaten the Warrior. */

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { BARE, canEquip, classLockOf, classOnlyLabel, compareToWorn, defenceOf, equippedFor, GEAR, GEAR_DROP_CHANCE, GEAR_IDS, gearDropAt, gearDropsAt, gearOfSlot, gearSeen, hitTaken, isGearId, needsConfirm, ownedCount, sellPrice, statOf, swordDamage, weaponKindOf, type GearCatalogue, type GearSpec } from "./plainsGear";
+import { BARE, canEquip, classLockOf, classOnlyLabel, compareToWorn, defenceOf, equippedFor, GEAR, GEAR_DROP_CHANCE, GEAR_IDS, gearDropAt, gearDropsAt, gearOfSlot, gearSeen, hitTaken, isGearId, needsConfirm, ownedCount, sellPrice, statOf, swordDamage, damageScale, weaponKindOf, type GearCatalogue, type GearSpec } from "./plainsGear";
 import { isBossKind, MAX_LEVEL, MONSTERS, type MonsterKind } from "./plains";
 
 describe("Wilfred's catalogue", () => {
@@ -150,10 +150,18 @@ describe("Wilfred's catalogue", () => {
 });
 
 describe("damage and Defence", () => {
-  test("a sword's damage gains 1 a level, as before", () => {
+  test("a sword's damage gains 1 a level, as before, and from Lv. 20 5% more a level on top (Daniel, 10 Dec 2026)", () => {
     expect(swordDamage(1)).toEqual({ min: 6, max: 9 });
     expect(swordDamage(3, "bronze-sword")).toEqual({ min: 11, max: 14 });
     expect(swordDamage(9, "steel-sword")).toEqual({ min: 26, max: 31 });
+    expect(swordDamage(20, "knight-greatsword")).toEqual({ min: 52, max: 59 });
+    expect(damageScale(19)).toBe(1);
+    expect(damageScale(20)).toBe(1);
+    expect(damageScale(21)).toBeCloseTo(1.05, 10);
+    expect(damageScale(50)).toBeCloseTo(1.05 ** 30, 10);
+    expect(swordDamage(21, "knight-greatsword")).toEqual({ min: 56, max: 63 });
+    expect(swordDamage(47, "warlord-greatsword")).toEqual({ min: 385, max: 418 });
+    expect(swordDamage(50, "dragonslayer-greatsword")).toEqual({ min: 523, max: 566 });
   });
 
   test("Defence comes off each hit taken, never below 1", () => {
