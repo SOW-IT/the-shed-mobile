@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { acceptClaim, advance, arrivalSpot, AWAY_MS, CHAT_MIN_APP_VERSION, supports, BOSS_FIRST_MAX_MS, BOSS_FIRST_MIN_MS, HIT_AT_MS, maxHp, TELEPORT_CALM_MS, MONSTERS, PLAINS, PORTAL_STAND_MS, PRESS_KEEP_MS, SIGNPOST_REACH, STEP_MS, SWING_MS, TOUCH_TRUST_MS, type Claim, type FieldEvent, type Monster, type PlainsMap, type QuestId } from "./plains";
+import { acceptClaim, advance, arrivalSpot, AWAY_MS, CHECKPOINT_MS, CHAT_MIN_APP_VERSION, supports, BOSS_FIRST_MAX_MS, BOSS_FIRST_MIN_MS, HIT_AT_MS, maxHp, TELEPORT_CALM_MS, MONSTERS, PLAINS, PORTAL_STAND_MS, PRESS_KEEP_MS, SIGNPOST_REACH, STEP_MS, SWING_MS, TOUCH_TRUST_MS, type Claim, type FieldEvent, type Monster, type PlainsMap, type QuestId } from "./plains";
 import { CLASS_MIN_APP_VERSION, JOB_BASICS } from "./plainsJobs";
 import { DRINK_GAP_MS } from "./plainsPotions";
 import { randomLook } from "./world";
@@ -318,6 +318,21 @@ describe("the map room", () => {
     await room.message("a", JSON.stringify({ t: "gear" }));
     expect(me.potions).toEqual({ "red-potion": 1, elixir: 6 });
     expect(to("a").filter((m) => m.t === "skills")).toMatchObject([{ t: "skills", potions: { "red-potion": 1, elixir: 6 } }]);
+  });
+
+  test("a gear refresh while Convex is down counts a drink sent in a claim that hasn't saved, not only the batch being built", async () => {
+    const { room, join, step, field } = setup({ saved: "throw", joined: () => ({ name: "A", look: LOOK, level: 30, exp: 0, batch: 0, spoils: {}, potions: { "red-potion": 2, elixir: 6 } }) });
+    await join("a");
+    const me = field().fighters.a;
+    field().monsters = [];
+    field().respawns = Array.from({ length: 30 }, () => Infinity);
+    me.hp = 1;
+    await room.message("a", JSON.stringify({ t: "drink", potion: "red-potion" }));
+    step(CHECKPOINT_MS / STEP_MS + 1);
+    await room.settled;
+    me.potions = { "red-potion": 5 };
+    await room.message("a", JSON.stringify({ t: "gear" }));
+    expect(me.potions).toEqual({ "red-potion": 1, elixir: 6 });
   });
 
   test("a map teleport is refused for 6 s after a snail hurts you, then saves you and closes (Daniel, 4 Dec)", async () => {
