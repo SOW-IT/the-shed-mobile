@@ -635,7 +635,11 @@ export class PlainsRoom<Conn> {
     }
     player.skillsDue = false;
     player.skillsAt = now;
+    const before = { ...this.saveCount(player.id) };
     const joined = await this.deps.join(player.id).catch(() => undefined);
+    const after = this.saveCount(player.id);
+    // A save in flight has left `pending` but isn't in `unsent`: its drinks may or may not be in this read.
+    const settled = before.flying === 0 && after.flying === 0 && after.landed === before.landed;
     if (this.players.get(conn) !== player || player.skillsAt !== now || !this.field) return;
     if (joined === undefined) player.skillsDue = true;
     if (!joined) return;
@@ -644,10 +648,11 @@ export class PlainsRoom<Conn> {
     const jobSkills = classLearnedOf(joined.jobSkills, joined.jobUpgrades, job);
     setSkills(this.field, player.id, skills);
     setJob(this.field, player.id, job, jobSkills, joined.equipped === undefined ? undefined : gearSeen(joined.equipped));
-    const potions = this.heldPotions(player, joined);
+    const potions = settled ? this.heldPotions(player, joined) : undefined;
     const fighter = this.field.fighters[player.id];
-    if (fighter) fighter.potions = potions;
-    this.deps.send(conn, { t: "skills", skills, slots: slotsFor(skills, joined.hud), potions, ...(job ? learnedFields(jobSkills, player.upgradeSet) : {}) });
+    if (fighter && potions) fighter.potions = potions;
+    if (!settled) player.skillsDue = true;
+    this.deps.send(conn, { t: "skills", skills, slots: slotsFor(skills, joined.hud), ...(potions ? { potions } : {}), ...(job ? learnedFields(jobSkills, player.upgradeSet) : {}) });
   }
 
   /** The saved potions less what this player drank that isn't saved yet: drinks sent in a claim, and the batch being built. */

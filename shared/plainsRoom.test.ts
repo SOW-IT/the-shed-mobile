@@ -335,6 +335,23 @@ describe("the map room", () => {
     expect(me.potions).toEqual({ "red-potion": 1, elixir: 6 });
   });
 
+  test("a gear refresh while a save is in flight leaves potions alone, so a drink that save carries isn't handed back", async () => {
+    const { room, join, step, field, to } = setup({ stuckFor: "a", joined: () => ({ name: "A", look: LOOK, level: 30, exp: 0, batch: 0, spoils: {}, potions: { "red-potion": 2 } }) });
+    await join("a");
+    const me = field().fighters.a;
+    field().monsters = [];
+    field().respawns = Array.from({ length: 30 }, () => Infinity);
+    me.hp = 1;
+    await room.message("a", JSON.stringify({ t: "drink", potion: "red-potion" }));
+    step(CHECKPOINT_MS / STEP_MS + 1);
+    expect(me.potions).toEqual({ "red-potion": 1 });
+    await room.message("a", JSON.stringify({ t: "gear" }));
+    expect(me.potions).toEqual({ "red-potion": 1 });
+    const told = to("a").filter((m) => m.t === "skills");
+    expect(told).toHaveLength(1);
+    expect(told[0]).not.toHaveProperty("potions");
+  });
+
   test("a map teleport is refused for 6 s after a snail hurts you, then saves you and closes (Daniel, 4 Dec)", async () => {
     const { room, join, step, field, saves, closed, to } = setup();
     await join("a");

@@ -11,3 +11,8 @@ export const useShopArea = (): Area => {
   const area = useContext(ShopArea);
   return area ?? { width: window.width, height: window.height };
 };
+
+/** Called once a trade or an equip in a shop over the field has gone through, so the field's room reads the profile again. */
+export const ShopTraded = createContext<(() => void) | null>(null);
+
+export const useShopTraded = () => useContext(ShopTraded);

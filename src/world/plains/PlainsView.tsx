@@ -85,7 +85,7 @@ import { KeysCard } from "../KeysCard";
 import { closeTopmost, drinksPotion, swallowsHeldPress, fighterPanelOf, keyOutcome, moveOf, playKeysFree, shortcutOf, skillSlotOf, steersOrAttacks, typingIn, type KeyPanel, type Shortcut } from "../webKeys";
 import { currentBindings, keyCapturing, keyLabel, keyName, SKILL_ACTIONS } from "../keyBindings";
 import { useKeyBindings } from "../useKeyBindings";
-import { ShopArea } from "../shopArea";
+import { ShopArea, ShopTraded } from "../shopArea";
 
 const PORTAL_ART = require("../../../assets/images/plains/portal.png") as ImageSourcePropType;
 
@@ -228,12 +228,6 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
     if (joined && partyKey !== null) refreshParty();
   }, [joined, partyKey, refreshParty]);
   const { regear } = game;
-  const shopShown = shop !== undefined;
-  const hadShop = useRef(false);
-  useEffect(() => {
-    if (hadShop.current && !shopShown) regear();
-    hadShop.current = shopShown;
-  }, [shopShown, regear]);
 
   const myLevel = useFrame(frames, (view) => view?.me.level ?? null);
   const myJob = useFrame(frames, (view) => view?.me.job) ?? jobOf(progress?.job);
@@ -1008,7 +1002,11 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
       ) : null}
       {game.partyAsks[0] ? <PartyAskCard key={game.partyAsks[0].from} ask={game.partyAsks[0]} onAnswer={(accept) => game.answerParty(game.partyAsks[0].from, accept)} /> : null}
       <PartyToast note={partyControls.note} />
-      {shop ? <ShopArea.Provider value={shopArea}>{shop}</ShopArea.Provider> : null}
+      {shop ? (
+        <ShopArea.Provider value={shopArea}>
+          <ShopTraded.Provider value={regear}>{shop}</ShopTraded.Provider>
+        </ShopArea.Provider>
+      ) : null}
       {questsOpen ? <PlainsQuestCard frames={frames} map={map} maps={[questsOpen]} unsavedKills={game.kills.unsavedBy} onClaim={game.claimQuest} onClose={() => setQuestsOpen(null)} /> : null}
       {reactionsOpen && onReact ? (
         <ReactionsCard

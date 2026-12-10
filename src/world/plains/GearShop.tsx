@@ -20,6 +20,7 @@ import { packPrice, packsThatFit, POTION_CARRY_MAX, POTIONS, potionsOf, type Pot
 import { gearSoldBy, potionsSoldBy, type GearKeeper } from "@shared/plainsShops";
 import { PotionIcon } from "./PotionIcon";
 import { TapBox } from "./TapBox";
+import { useShopTraded } from "../shopArea";
 
 
 type GearShopTab = "swords" | "armour" | "potions" | "sell";
@@ -37,7 +38,8 @@ export const GearShop = ({ keeper, tab, balance, itemStyle, onDone }: { keeper: 
   const sellGear = useMutation(api.plains.sellGear);
   const sellSpoils = useMutation(api.plains.sellSpoils);
   const buyPotions = useMutation(api.plains.buyPotions);
-  const equip = useEquip();
+  const traded = useShopTraded();
+  const equip = useEquip(traded ?? undefined);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [picked, setPicked] = useState<SpoilId | null>(null);
@@ -47,6 +49,7 @@ export const GearShop = ({ keeper, tab, balance, itemStyle, onDone }: { keeper: 
     equip.clear();
     try {
       onDone(await work());
+      traded?.();
     } catch (e) {
       setError(failure(e));
     } finally {
