@@ -1,0 +1,38 @@
+import type { MonsterKind } from "@shared/plains";
+
+/**
+ * How a flier's wings and body move in the air on a phone (Daniel, 10 Dec: "the eagle and the bat should have slightly
+ * different moves and animations to the highlands hawk"). `beatMs`: how long one beat takes, over 2π; `depth`: how far
+ * the wings squash the body each beat; `glideShare`: the share of a soaring flier's time spent gliding with its wings
+ * held out between bursts of beats; `flutter`: how far a fluttering flier bobs up and down; `hover`: how far it bobs
+ * while it winds up a dive.
+ */
+type FlyerLook = { beatMs: number; depth: number; glideShare: number; flutter: number; hover: number };
+
+/** The hawk's (and the vulture's): a steady beat, a gentle bob as it winds up. */
+const HAWK_LOOK: FlyerLook = { beatMs: 45, depth: 0.075, glideShare: 0, flutter: 0, hover: 0.12 };
+
+const LOOKS: Partial<Record<MonsterKind, FlyerLook>> = {
+  // Slow, deep beats between long glides; it hangs dead still as it winds up its stoop.
+  eagle: { beatMs: 120, depth: 0.06, glideShare: 0.6, flutter: 0, hover: 0 },
+  // A fast, ragged flutter, bobbing all the time.
+  bat: { beatMs: 16, depth: 0.15, glideShare: 0, flutter: 0.12, hover: 0.05 },
+};
+
+export const flyerLook = (kind: MonsterKind): FlyerLook => LOOKS[kind] ?? HAWK_LOOK;
+
+/** How tall its body is drawn this instant as its wings beat (1 is at rest): a glide holds the wings out, flat. */
+export const wingScale = (kind: MonsterKind, now: number, id: number) => {
+  const look = flyerLook(kind);
+  if (look.glideShare > 0) {
+    const cycle = (now / (look.beatMs * 2 * Math.PI * 4) + id * 0.13) % 1;
+    if (cycle < look.glideShare) return 1 - look.depth;
+  }
+  return 1 - look.depth + look.depth * Math.sin(now / look.beatMs + id);
+};
+
+/** How far above its flying height it is drawn: a flutter's constant bob, and a bob as it winds up. */
+export const flyerBob = (kind: MonsterKind, now: number, id: number, windingUp: boolean) => {
+  const look = flyerLook(kind);
+  return look.flutter * Math.sin(now / 70 + id * 1.7) + (windingUp ? look.hover * Math.sin(now / 110) : 0);
+};

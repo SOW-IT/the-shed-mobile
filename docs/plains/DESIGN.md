@@ -2437,6 +2437,24 @@ and of 9 Dec, 5:29pm: "the elixirs can be 300hp for 1 coin" and "daniel kim can 
 - **Older apps.** They don't know `outpost`: they see the Garden and never join it, and their World map has no spot for it, as for every new map. Their Wilfred still lists the Runed set and the Lv. 30 weapons; buying one is now refused with "Daniel Kim sells that in The Outpost." as a toast (an allowed change: the error path exists). Someone else's Elixir drink shows on an older phone as a heal number and a red aura (`fieldEffects` drops a potion id it doesn't know, and `DrinkAura` falls back to red), and their Bag drops the Elixirs it can't name (`potionsOf`); their potion slot falls back to the red potion.
 - **Tests.** `shared/plainsOutpost.test.ts` (no monsters with any number of people, the portal both ways, Lv. 30 to teleport, no too-low label, Daniel Kim's spot and his trunk), `shared/plainsShops.test.ts` (who sells each piece and potion; Wilfred nothing from Lv. 30), `shared/plainsPotions.test.ts` (prices, 300 HP a coin), `convex/plains.test.ts` ("Daniel Kim in The Outpost"), `shared/plainsRoom.test.ts` (the room's teleport at Lv. 29 and 30). Web: `plains-outpost` (a seeded Lv. 30 Warrior teleports in, taps Daniel Kim, sees the Lv. 30 gear and the Elixirs, buys six Elixirs, sells spoils and a helmet, closes the shop with Esc, and the shop fits a 667x375 screen; a seeded Lv. 28 walks in from The Ruins 2 and is never told the level is too low).
 
+## The eagle and the bat fly their own way (10 Dec 2026, `feat/plains-flyers`)
+
+Daniel, 10 Dec 5:59pm: "also the eagle and the bat should have slightly different moves and animations to the highlands hawk".
+
+- **The hawk** (and the vulture) is unchanged.
+- **The eagle** (`MONSTERS.eagle.move`): `high: 3.2`, against the hawk's `HAWK_HIGH` of 2.2, on its 6-unit circle as before. `stoop: true` makes its height through the dive fall as `1 - flown³` rather than in a straight line (`hawkHeight`), so it holds its height and drops steeply at the end.
+  - On the phone (`flyerLook.ts`): slow beats (120 ms per radian) between glides with its wings held out, about 60% of its time. It doesn't bob as it winds up.
+  - Its pose (`stoopPose`): it hangs with its wings spread and rises 0.4 as it winds up, then dives pitched 58 degrees with its wings tucked.
+- **The bat** (`MONSTERS.bat.move`): `high: 1.5`.
+  - `weave: { depth: 0.7, everyMs: 650 }` (`orbitNow`): it turns back round you every 650 ms, and its distance swings 0.7 either side of its 2.4 orbit. Both come from its id and the time, so nothing is stored.
+  - Its swoop: `triggerRange` and `reach` 4.5 instead of 6, and `flightMs` 250 instead of 300.
+  - `retreat: { ms: 700, pace: 1.8 }`: once it takes off after a dive, it flies at 1.8 times its chase speed for 700 ms.
+  - `lowMs` 1300 instead of 1600, so it darts away sooner.
+  - On the phone: a fast flutter (16 ms per radian, the wings squashing the body 15%) and a constant 0.12 bob.
+  - Its pose (`flutterPose`): it shivers side to side and dips as it winds up, then swoops and pulls out by 60% of the swoop.
+- **Unchanged:** damage, HP, EXP, how often each dives (`gapMs`), the wind-up, and the ring's size. The bat's shorter low time is the one difficulty change; it still dives as often.
+- **Tests:** `shared/plainsFlyers.test.ts` (heights, the stoop's curve, the zig-zag's turns and swing, the retreat's pace, the hawk unchanged), `src/world/plains/flyerLook.test.ts` and `monsterPose.test.ts` (wing beats, bobs and both poses).
+
 ## Next agent: start here
 
 1. **PR 1 and PR 2 are fully decided** (rounds 1 to 4, 3 Dec 2026). Build from the statuses above, not the recommendations: where they differ, the status wins.

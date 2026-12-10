@@ -41,7 +41,8 @@ import { FieldsCard } from "./FieldsCard";
 import { FighterArt, sameFighterArt, type FighterArtProps } from "./FighterArt";
 import { artClock } from "./artClock";
 import { FlyingArrow } from "./FlyingArrow";
-import { MonsterArt, MovingMonsterArt } from "./MonsterArt";
+import { flyerBob, wingScale } from "./flyerLook";
+import { MonsterArt, MovingMonsterArt, RESTING_WINGS } from "./MonsterArt";
 import { THROW_FOLLOW_MS } from "./monsterPose";
 import { TapBox } from "./TapBox";
 import { PopIn } from "./PopIn";
@@ -1958,7 +1959,7 @@ const othersById = perFrame((view: FieldView) => new Map(view.others.map((f) => 
 const monsterIn = (view: FieldView | null, id: number) => (view ? (monstersById(view).get(id) ?? null) : null);
 
 const HIDDEN_PLACE = { x: 0, y: 0, zIndex: 0, opacity: 0 };
-const HIDDEN_MONSTER = { ...HIDDEN_PLACE, lift: 0, glide: 0, tilt: 0, ring: 1, high: 0, flap: 0, stomp: null as number | null, windup: null as number | null, flown: null as number | null };
+const HIDDEN_MONSTER = { ...HIDDEN_PLACE, lift: 0, glide: 0, tilt: 0, ring: 1, high: 0, flap: RESTING_WINGS, stomp: null as number | null, windup: null as number | null, flown: null as number | null };
 
 const monsterPlace = (cam: PlainsCamera, view: FieldView | null, id: number) => {
   const monster = monsterIn(view, id);
@@ -1978,9 +1979,9 @@ const monsterPlace = (cam: PlainsCamera, view: FieldView | null, id: number) => 
   const tilt = !posing && monster.moving ? gaitTilt(monster.kind, monster.id, stepped(view.shownAt, ART_STEP_MS)) : 0;
   const glide = !posing && (spec.gait === "glide" || spec.gait === "slither") && monster.moving ? Math.abs(Math.sin(tick / (spec.gait === "slither" ? 90 : 140) + monster.id)) * 0.04 : 0;
   const ring = view.me.lockedOn === monster.id ? 1 + Math.sin(tick / 160) * 0.04 : 1;
-  const hover = aloft && monster.move && windup !== null && windup < 1 ? 0.12 * Math.sin(tick / 110) : 0;
-  const high = hawkHeight(monster, tick) + hover;
-  const flap = aloft ? tick / 45 : 0;
+  const bob = aloft ? flyerBob(monster.kind, tick, monster.id, monster.move !== undefined && monster.move !== null && windup !== null && windup < 1) : 0;
+  const high = Math.max(0, hawkHeight(monster, tick) + bob);
+  const flap = aloft ? wingScale(monster.kind, tick, monster.id) : RESTING_WINGS;
   return { x: foot.x, y: foot.y, zIndex: depthOf(monster.z), opacity: born * (1 - STALLED_FADE * view.dim), lift, glide, tilt, ring, high, flap, stomp, windup, flown };
 };
 
