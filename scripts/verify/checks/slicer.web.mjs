@@ -20,6 +20,7 @@ import { chromium } from "playwright";
 import { PNG } from "pngjs";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { pauseClock } from "../../lib/pageClock.mjs";
+import { failureLine } from "../../lib/checkError.mjs";
 
 const arg = (name) => {
   const index = process.argv.indexOf(`--${name}`);
@@ -52,11 +53,11 @@ const run = async (label, steps, device = LANDSCAPE) => {
   // see the check on a busy runner.
   const throttle = Number(process.env.VERIFY_CPU_THROTTLE ?? 1);
   if (throttle > 1) await (await context.newCDPSession(page)).send("Emulation.setCPUThrottlingRate", { rate: throttle });
-  page.on("pageerror", (error) => consoleErrors.push(`${label}: ${String(error).split("\n")[0]}`));
+  page.on("pageerror", (error) => consoleErrors.push(`${label}: ${failureLine(error)}`));
   try {
     await steps(page);
   } catch (error) {
-    failures.push(`${label}: ${String(error).split("\n")[0]}`);
+    failures.push(`${label}: ${failureLine(error)}`);
     await page.screenshot({ path: `${OUT}/failed-${label}.png` }).catch(() => {});
   } finally {
     await context.close();

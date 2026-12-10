@@ -1,0 +1,146 @@
+import { HEIGHT, WIDTH } from "./worldMapLayout";
+
+type Size = { width: number; height: number };
+type Point = { x: number; y: number };
+export type Camera = { scale: number; x: number; y: number };
+type ZoomRange = { least: number; most: number };
+type Detail = "full" | "compact";
+export type Box = { left: number; right: number; top: number; bottom: number };
+
+export const MIN_SCALE = 0.5;
+const REGION_TITLES_FROM = 0.6;
+export const MAX_SCALE = 2;
+export const ZOOM_STEP = 1.5;
+export const COMPACT_BELOW = 0.9;
+export const COMPACT_MARK = 0.75;
+export const COMPACT_LABEL_SIZE = 10;
+export const DRAG_TAP_GRACE_MS = 250;
+const WHEEL_ZOOM_RATE = 0.01;
+const STEP_EPSILON = 0.001;
+
+const clamp = (value: number, least: number, most: number) => Math.min(most, Math.max(least, value));
+
+export const fitScale = (window: Size) => Math.max(MIN_SCALE, Math.min(window.width / WIDTH, window.height / HEIGHT));
+
+export const zoomRange = (window: Size, start: number): ZoomRange => ({ least: Math.min(start, fitScale(window)), most: Math.max(start * 2, MAX_SCALE) });
+
+const settle = (offset: number, content: number, room: number) => (content <= room ? (room - content) / 2 : clamp(offset, room - content, 0));
+
+export const clampCamera = (camera: Camera, window: Size): Camera => ({
+  scale: camera.scale,
+  x: settle(camera.x, WIDTH * camera.scale, window.width),
+  y: settle(camera.y, HEIGHT * camera.scale, window.height),
+});
+
+export const openingCamera = (scale: number, at: Point | null, window: Size): Camera =>
+  clampCamera({ scale, x: at ? window.width / 2 - at.x * scale : 0, y: at ? window.height / 2 - at.y * scale : 0 }, window);
+
+export const fitCamera = (window: Size, range: ZoomRange): Camera => clampCamera({ scale: clamp(fitScale(window), range.least, range.most), x: 0, y: 0 }, window);
+
+export const zoomAt = (camera: Camera, scale: number, focal: Point, window: Size, range: ZoomRange): Camera => {
+  const next = clamp(scale, range.least, range.most);
+  const grow = next / camera.scale;
+  return clampCamera({ scale: next, x: focal.x - (focal.x - camera.x) * grow, y: focal.y - (focal.y - camera.y) * grow }, window);
+};
+
+export const pinchCamera = (start: Camera, factor: number, startFocal: Point, focal: Point, window: Size, range: ZoomRange): Camera => {
+  const next = clamp(start.scale * factor, range.least, range.most);
+  const grow = next / start.scale;
+  return clampCamera({ scale: next, x: focal.x - (startFocal.x - start.x) * grow, y: focal.y - (startFocal.y - start.y) * grow }, window);
+};
+
+export const panCamera = (start: Camera, dx: number, dy: number, window: Size): Camera => clampCamera({ ...start, x: start.x + dx, y: start.y + dy }, window);
+
+export const onScreen = (camera: Camera, at: Point): Point => ({ x: camera.x + at.x * camera.scale, y: camera.y + at.y * camera.scale });
+
+const inWindow = (point: Point, window: Size) => point.x >= 0 && point.x <= window.width && point.y >= 0 && point.y <= window.height;
+
+const stepFocal = (camera: Camera, here: Point | null, window: Size): Point => {
+  const mine = here ? onScreen(camera, here) : null;
+  return mine && inWindow(mine, window) ? mine : { x: window.width / 2, y: window.height / 2 };
+};
+
+const nudge = (offset: number, low: number, high: number, room: number) => (high - low > room ? offset : low < 0 ? offset - low : high > room ? offset - (high - room) : offset);
+
+export const revealHere = (camera: Camera, here: Point, window: Size): Camera => {
+  const at = onScreen(camera, here);
+  const { dot, here: tag } = spotBoxes(camera.scale, "");
+  return clampCamera(
+    {
+      scale: camera.scale,
+      x: nudge(camera.x, at.x + Math.min(dot.left, tag.left), at.x + Math.max(dot.right, tag.right), window.width),
+      y: nudge(camera.y, at.y + Math.min(dot.top, tag.top), at.y + Math.max(dot.bottom, tag.bottom), window.height),
+    },
+    window,
+  );
+};
+
+/**
+ * Pans just enough to show a place's dot and names: a place reached with Tab on the web comes into view
+ * (CodeRabbit on #884). A browser can only scroll the window right or down, so it can't do this itself.
+ */
+export const revealSpot = (camera: Camera, spot: Point, title: string, window: Size): Camera => {
+  const at = onScreen(camera, spot);
+  const box = touchBox(camera.scale, title);
+  return clampCamera({ scale: camera.scale, x: nudge(camera.x, at.x + box.left, at.x + box.right, window.width), y: nudge(camera.y, at.y + box.top, at.y + box.bottom, window.height) }, window);
+};
+
+export const stepCamera = (camera: Camera, direction: 1 | -1, here: Point | null, window: Size, range: ZoomRange): Camera => {
+  const zoomed = zoomAt(camera, camera.scale * ZOOM_STEP ** direction, stepFocal(camera, here, window), window, range);
+  const mine = here ? onScreen(camera, here) : null;
+  return here && mine && inWindow(mine, window) ? revealHere(zoomed, here, window) : zoomed;
+};
+
+export const canZoom = (camera: Camera, direction: 1 | -1, range: ZoomRange) => (direction === 1 ? camera.scale < range.most - STEP_EPSILON : camera.scale > range.least + STEP_EPSILON);
+
+export const isFit = (camera: Camera, window: Size, range: ZoomRange) => Math.abs(camera.scale - fitCamera(window, range).scale) < STEP_EPSILON;
+
+type Wheel = { deltaX: number; deltaY: number; zoom: boolean; at: Point };
+
+export const wheelCamera = (camera: Camera, wheel: Wheel, window: Size, range: ZoomRange): Camera =>
+  wheel.zoom ? zoomAt(camera, camera.scale * Math.exp(-wheel.deltaY * WHEEL_ZOOM_RATE), wheel.at, window, range) : panCamera(camera, -wheel.deltaX, -wheel.deltaY, window);
+
+export const detailAt = (scale: number): Detail => (scale < COMPACT_BELOW ? "compact" : "full");
+
+export const markScale = (scale: number) => (detailAt(scale) === "compact" ? COMPACT_MARK : scale);
+
+export const shortName = (title: string) => title.match(/\d+$/)?.[0] ?? title.replace(/^The /, "");
+
+const box = (half: number, top: number, bottom: number, shift = 0): Box => ({ left: shift - half, right: shift + half, top, bottom });
+
+export const DOT = 28;
+export const HERE_RING = 4;
+
+type SpotBoxes = { dot: Box; badge: Box; here: Box; labels: Box[] };
+
+export const spotBoxes = (scale: number, title: string): SpotBoxes => {
+  const m = markScale(scale);
+  const r = (DOT / 2) * m;
+  const dot = box(r, -r, r);
+  if (detailAt(scale) === "compact") {
+    const half = Math.max(7, shortName(title).length * 3.3);
+    return { dot, badge: { left: -16, right: -3, top: -r - 4, bottom: -r + 8 }, here: box(r + HERE_RING, -r - HERE_RING, r + HERE_RING), labels: [box(half, r + 2, r + 2 + COMPACT_LABEL_SIZE + 2)] };
+  }
+  return { dot, badge: { left: -30 * m, right: -4 * m, top: -18 * m, bottom: -2 * m }, here: box(45 * m, -40 * m, -23 * m), labels: [box(37 * m, 18 * m, 34 * m), box(25 * m, 34 * m, 48 * m)] };
+};
+
+export const touchBox = (scale: number, title: string): Box => {
+  const { dot, labels } = spotBoxes(scale, title);
+  return [dot, ...labels].reduce((all, one) => ({ left: Math.min(all.left, one.left), right: Math.max(all.right, one.right), top: Math.min(all.top, one.top), bottom: Math.max(all.bottom, one.bottom) }));
+};
+
+export const REGION_TITLE_TALL = 12;
+export const REGION_TITLE_FONT = 9;
+
+export const regionTitlesShown = (scale: number) => scale >= REGION_TITLES_FROM;
+
+export const regionTitleSpacing = (scale: number) => (detailAt(scale) === "compact" ? 0 : 0.6);
+
+export const regionTitleHalf = (scale: number, title: string) => title.length * (2.8 + regionTitleSpacing(scale)) + 6;
+
+export const regionTitleScale = (scale: number) => Math.max(detailAt(scale) === "compact" ? 0 : scale, COMPACT_LABEL_SIZE / REGION_TITLE_FONT);
+
+export const regionTitleBox = (scale: number, title: string): Box => {
+  const m = regionTitleScale(scale);
+  return box(regionTitleHalf(scale, title) * m, 0, REGION_TITLE_TALL * m);
+};

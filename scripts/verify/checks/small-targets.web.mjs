@@ -17,6 +17,7 @@
 import { mkdirSync, readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
+import { failureLine } from "../../lib/checkError.mjs";
 
 const arg = (name) => {
   const index = process.argv.indexOf(`--${name}`);
@@ -41,7 +42,7 @@ const step = async (name, run) => {
     await run();
     passed.push(name);
   } catch (error) {
-    failures.push(`${name}: ${String(error).split("\n")[0]}`);
+    failures.push(`${name}: ${failureLine(error)}`);
     await page.screenshot({ path: `${OUT}/failed-${name.replace(/\W+/g, "-")}.png` }).catch(() => {});
   }
 };
@@ -182,7 +183,7 @@ try {
     }
   });
 } catch (error) {
-  failures.push(String(error).split("\n")[0]);
+  failures.push(failureLine(error));
   await page.screenshot({ path: `${OUT}/failed.png` }).catch(() => {});
 } finally {
   await browser.close();

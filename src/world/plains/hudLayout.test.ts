@@ -1,0 +1,327 @@
+import { describe, expect, test } from "vitest";
+import { ULTIMATE_SIZE, ATTACK_BOTTOM, ATTACK_NUDGE, ATTACK_SIZE, barsHalfWidth, clashes, NOTICE_HEIGHT, NOTICE_MIN_WIDTH, noticeSpan, noticeSpot, defaultSpots, fitSpots, HUD_GRID, HUD_PIECES, LABEL_WIDTH, labelSpot, mapWindowHeight, mapWindowWidth, POTION_BOTTOM, POTION_RING_SIZE, POTIONS_LIFT, placeSpot, POTIONS_RIGHT, shownSpots, potionsLifted, portalInView, SKILL_BOX_SIZE, snapSpot, spotBounds, spotOf, type HudLayout, type HudScreen, SKILL_EDGE, SKILL_RING_SIZE, SKILL_RINGS, worldBoardWidth, worldMapZoom } from "./hudLayout";
+
+test("the potion slot goes up above the bars only where it would cover them and the Bag", () => {
+  expect(potionsLifted(667, 24)).toBe(true);
+  expect(potionsLifted(667, 12)).toBe(true);
+  expect(potionsLifted(852, 24)).toBe(false);
+  expect(potionsLifted(1280, 24)).toBe(false);
+  expect(potionsLifted(1180, 24)).toBe(false);
+});
+
+test("the HP and EXP bars grow with the screen, from 280 to 360 wide, and stop short of the potion slot", () => {
+  expect(barsHalfWidth(667, 24)).toBe(140);
+  expect(barsHalfWidth(760, 24)).toBe(164);
+  expect(barsHalfWidth(852, 24)).toBe(180);
+  expect(barsHalfWidth(1280, 24)).toBe(180);
+  for (const width of [760, 852, 932]) {
+    const potionLeft = width - (POTIONS_RIGHT + 24) - POTION_RING_SIZE;
+    expect(width / 2 + barsHalfWidth(width, 24)).toBeLessThanOrEqual(potionLeft - 8);
+  }
+});
+
+test("a portal label stays on screen and below the top-right buttons", () => {
+  const screen = { width: 1280, height: 800 };
+  const buttons = { left: 1280 - 210, bottom: 58 };
+  expect(labelSpot({ left: 400, top: 300 }, screen, buttons)).toEqual({ left: 400, top: 300 });
+  const corner = labelSpot({ left: 1220, top: 20 }, screen, buttons);
+  expect(corner.left).toBe(1280 - LABEL_WIDTH - 8);
+  expect(corner.top).toBe(66);
+  expect(labelSpot({ left: 900, top: 20 }, screen, buttons)).toEqual({ left: 900, top: 20 });
+  expect(labelSpot({ left: -50, top: -30 }, screen, buttons)).toEqual({ left: 8, top: 8 });
+});
+
+test("the World map's window shows the whole board when it fits, else as much as the screen allows, to scroll", () => {
+  expect(mapWindowWidth(1280, 520)).toBe(520);
+  expect(mapWindowWidth(576, 520)).toBe(520);
+  expect(mapWindowWidth(400, 520)).toBe(352);
+  expect(mapWindowWidth(400, 520) + 2 * 24).toBe(400);
+  expect(mapWindowWidth(20, 520)).toBe(0);
+});
+
+test("the World map grows on a tall screen, up to 1.4 times, and spreads out to fill a wide one, up to 900, never below its own size (Daniel, 7 Dec)", () => {
+  expect(worldMapZoom(812, 208)).toBe(1.4);
+  expect(worldMapZoom(430, 208)).toBeCloseTo(250 / 208, 5);
+  expect(worldMapZoom(375, 208)).toBe(1);
+  expect(worldBoardWidth(375, 520 * 1.4)).toBe(728);
+  expect(mapWindowWidth(375, worldBoardWidth(375, 728))).toBe(327);
+  expect(mapWindowWidth(430, worldBoardWidth(430, 728))).toBe(382);
+  expect(worldBoardWidth(667, 520)).toBe(619);
+  expect(mapWindowWidth(667, worldBoardWidth(667, 520))).toBe(619);
+  expect(worldBoardWidth(932, 700)).toBe(884);
+  expect(worldBoardWidth(1280, 728)).toBe(900);
+  expect(worldBoardWidth(1280, 1000)).toBe(1000);
+  expect(mapWindowHeight(375, 278)).toBe(267);
+  expect(mapWindowHeight(430, 278)).toBe(278);
+  expect(mapWindowHeight(812, 278 * 1.4)).toBeCloseTo(278 * 1.4, 5);
+  expect(mapWindowHeight(50, 278)).toBe(0);
+});
+
+test("a portal's label shows only while some of the portal is on screen", () => {
+  const screen = { width: 800, height: 400 };
+  expect(portalInView({ x: 400, y: 200 }, 100, screen)).toBe(true);
+  expect(portalInView({ x: -40, y: 200 }, 100, screen)).toBe(true);
+  expect(portalInView({ x: -60, y: 200 }, 100, screen)).toBe(false);
+  expect(portalInView({ x: 860, y: 200 }, 100, screen)).toBe(false);
+  expect(portalInView({ x: 400, y: -20 }, 100, screen)).toBe(false);
+  expect(portalInView({ x: 400, y: 450 }, 100, screen)).toBe(true);
+  expect(portalInView({ x: 400, y: 460 }, 100, screen)).toBe(false);
+});
+
+test("the four 50 pt skill rings clear each other, the attack button, the potion slot and the screen edges on narrow and wide landscape phones", () => {
+  expect(SKILL_RING_SIZE).toBe(50);
+  expect(SKILL_BOX_SIZE).toBe(54);
+  const phones = [
+    { width: 667, height: 375, rightEdge: 12, bottomInset: 0 },
+    { width: 667, height: 375, rightEdge: 24, bottomInset: 0 },
+    { width: 932, height: 430, rightEdge: 41.5, bottomInset: 21 },
+    { width: 932, height: 430, rightEdge: 24, bottomInset: 0 },
+  ];
+  const rRing = SKILL_RING_SIZE / 2;
+  const rAtk = ATTACK_SIZE / 2;
+  const rPot = POTION_RING_SIZE / 2;
+  for (const phone of phones) {
+    const lifted = potionsLifted(phone.width, phone.rightEdge);
+    const atk = { x: phone.width - (phone.rightEdge + ATTACK_NUDGE + rAtk), y: phone.bottomInset + ATTACK_BOTTOM + rAtk };
+    const pot = {
+      x: phone.width - (POTIONS_RIGHT + phone.rightEdge + rPot),
+      y: phone.bottomInset + (lifted ? POTIONS_LIFT : 0) + POTION_BOTTOM + rPot,
+    };
+    const placed = SKILL_RINGS.map((spot) => {
+      const right = Math.max(SKILL_EDGE, spot.right + phone.rightEdge);
+      const bottom = spot.bottom + phone.bottomInset;
+      return { key: spot.key, x: phone.width - (right + rRing), y: bottom + rRing, right, top: bottom + SKILL_RING_SIZE };
+    });
+    for (let i = 0; i < placed.length; i++) {
+      const a = placed[i];
+      expect(a.right).toBeGreaterThanOrEqual(SKILL_EDGE);
+      expect(a.top).toBeLessThan(phone.height - 58);
+      expect(Math.hypot(a.x - atk.x, a.y - atk.y)).toBeGreaterThan(rRing + rAtk + 4);
+      expect(Math.hypot(a.x - pot.x, a.y - pot.y)).toBeGreaterThan(rRing + rPot + 4);
+      for (let j = i + 1; j < placed.length; j++) {
+        const b = placed[j];
+        expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThan(SKILL_BOX_SIZE);
+      }
+    }
+  }
+});
+
+describe("the HUD editor's layout", () => {
+  const narrow: HudScreen = { width: 667, height: 375, rightEdge: 24, insets: { top: 0, bottom: 0 } };
+  const wide: HudScreen = { width: 932, height: 430, rightEdge: 41.5, insets: { top: 0, bottom: 21 } };
+  const placedOf = (spots: HudLayout) => HUD_PIECES.map((piece) => ({ piece, spot: spotOf(spots, piece) }));
+  const valid = (spots: HudLayout, screen: HudScreen) => {
+    for (const piece of HUD_PIECES) {
+      const spot = spotOf(spots, piece);
+      const bounds = spotBounds(piece, screen);
+      expect(spot.right).toBeGreaterThanOrEqual(bounds.right.from);
+      expect(spot.right).toBeLessThanOrEqual(bounds.right.to);
+      expect(spot.bottom).toBeGreaterThanOrEqual(bounds.bottom.from);
+      expect(spot.bottom).toBeLessThanOrEqual(bounds.bottom.to);
+      expect(clashes(piece, spot, placedOf(spots), screen)).toBe(false);
+    }
+  };
+
+  test("the default layout has the attack button 12 pt in from the edge (Daniel, 8 Dec), on narrow and wide phones, and nothing in it overlaps", () => {
+    expect(defaultSpots(narrow)).toEqual({
+      skills: [{ right: 124, bottom: 40 }, { right: 112, bottom: 94 }, { right: 104, bottom: 160 }, { right: 44, bottom: 182 }],
+      potion: { right: 172, bottom: 86 },
+      attack: { right: 36, bottom: 26 },
+      ultimate: { right: 47, bottom: 114 },
+    });
+    expect(defaultSpots(wide)).toEqual({
+      skills: [{ right: 141.5, bottom: 61 }, { right: 129.5, bottom: 115 }, { right: 121.5, bottom: 181 }, { right: 61.5, bottom: 203 }],
+      potion: { right: 189.5, bottom: 43 },
+      attack: { right: 53.5, bottom: 47 },
+      ultimate: { right: 64.5, bottom: 135 },
+    });
+    for (const screen of [narrow, wide]) {
+      const spots = defaultSpots(screen);
+      for (const piece of HUD_PIECES) expect(clashes(piece, spotOf(spots, piece), placedOf(spots), screen)).toBe(false);
+      expect(fitSpots(undefined, screen)).toEqual(spots);
+    }
+  });
+
+  test("the Ultimate button sits just above the attack button, centred on it, and a layout saved before it existed keeps every other piece where it was saved and puts the button above the attack button", () => {
+    for (const screen of [narrow, wide]) {
+      const spots = defaultSpots(screen);
+      expect(spots.ultimate.right + ULTIMATE_SIZE / 2).toBe(spots.attack.right + ATTACK_SIZE / 2);
+      const gap = spots.ultimate.bottom - (spots.attack.bottom + ATTACK_SIZE);
+      expect(gap).toBeGreaterThan(0);
+      expect(gap).toBeLessThan(12);
+      const { ultimate, ...older } = spots;
+      const fitted = fitSpots(older, screen);
+      expect(fitted.skills).toEqual(fitSpots({ ...older, ultimate: { right: 400, bottom: 240 } }, screen).skills);
+      expect(fitted.attack).toEqual(snapSpot("attack", older.attack, screen));
+      expect(fitted.ultimate.bottom).toBeGreaterThanOrEqual(fitted.attack.bottom + ATTACK_SIZE);
+      valid(fitted, screen);
+      const crowded = { ...older, skills: [older.skills[0], older.skills[1], ultimate, older.skills[3]] };
+      const pushed = fitSpots(crowded, screen);
+      expect(clashes("ultimate", pushed.ultimate, [{ piece: 2, spot: pushed.skills[2] }], screen)).toBe(false);
+      valid(pushed, screen);
+      const kept = fitSpots({ ...older, ultimate: { right: 200, bottom: 200 } }, screen);
+      expect(kept.ultimate).toEqual(snapSpot("ultimate", { right: 200, bottom: 200 }, screen));
+    }
+  });
+
+  test("a dropped slot snaps to the 16 pt grid", () => {
+    expect(snapSpot("potion", { right: 203, bottom: 150 }, wide)).toEqual({ right: 208, bottom: 144 });
+    const moved = placeSpot(defaultSpots(wide), "potion", { right: 203, bottom: 150 }, wide);
+    expect(moved.potion).toEqual({ right: 208, bottom: 144 });
+    expect(moved.skills).toEqual(defaultSpots(wide).skills);
+  });
+
+  test("a hidden Ultimate button takes no room in the editor and isn't saved", () => {
+    const shown = HUD_PIECES.filter((piece) => piece !== "ultimate");
+    for (const screen of [narrow, wide]) {
+      const at = defaultSpots(screen).skills[0];
+      const landed = placeSpot(defaultSpots(screen), 0, at, screen, shown).skills[0];
+      const hiddenThere = { ...defaultSpots(screen), ultimate: landed };
+      expect(placeSpot(hiddenThere, 0, at, screen, shown).skills[0]).toEqual(landed);
+      expect(placeSpot(hiddenThere, 0, at, screen).skills[0]).not.toEqual(landed);
+    }
+    expect(shownSpots(defaultSpots(wide), false)).not.toHaveProperty("ultimate");
+    expect(shownSpots(defaultSpots(wide), true).ultimate).toEqual(defaultSpots(wide).ultimate);
+  });
+
+  test("slots stay in the right half, below the top buttons and inside the safe area", () => {
+    expect(snapSpot("potion", { right: 600, bottom: 1000 }, narrow)).toEqual({ right: 288, bottom: 256 });
+    expect(snapSpot(0, { right: 600, bottom: 1000 }, narrow)).toEqual({ right: 272, bottom: 240 });
+    expect(snapSpot(0, { right: -50, bottom: -50 }, wide)).toEqual({ right: 32, bottom: 32 });
+    expect(snapSpot(0, { right: -50, bottom: -50 }, narrow)).toEqual({ right: 16, bottom: 16 });
+    for (const screen of [narrow, wide]) {
+      const far = placeSpot(defaultSpots(screen), 2, { right: screen.width, bottom: screen.height }, screen);
+      expect(far.skills[2].right + 50).toBeLessThanOrEqual(screen.width / 2);
+      valid(far, screen);
+    }
+  });
+
+  test("a slot dropped on another slot or the attack button moves to the nearest free grid cell", () => {
+    for (const screen of [narrow, wide]) {
+      const spots = defaultSpots(screen);
+      const onSlot = placeSpot(spots, 3, spots.skills[0], screen);
+      valid(onSlot, screen);
+      expect(onSlot.skills[3]).not.toEqual(spots.skills[3]);
+      expect(Math.abs(onSlot.skills[3].right - spots.skills[0].right) + Math.abs(onSlot.skills[3].bottom - spots.skills[0].bottom)).toBeLessThanOrEqual(10 * HUD_GRID);
+      const onAttack = placeSpot(spots, "potion", { right: spots.attack.right + 20, bottom: spots.attack.bottom + 20 }, screen);
+      valid(onAttack, screen);
+      expect(onAttack.potion).not.toEqual({ right: spots.attack.right + 20, bottom: spots.attack.bottom + 20 });
+    }
+  });
+
+  test("the attack button moves like a ring: it snaps to the grid, stays in the right half and off the other rings", () => {
+    for (const screen of [narrow, wide]) {
+      const spots = defaultSpots(screen);
+      const up = placeSpot(spots, "attack", { right: 200, bottom: 180 }, screen);
+      valid(up, screen);
+      expect(up.attack).toEqual(snapSpot("attack", { right: 200, bottom: 180 }, screen));
+      expect(up.skills).toEqual(spots.skills);
+      const far = placeSpot(spots, "attack", { right: screen.width, bottom: 0 }, screen);
+      expect(far.attack.right + ATTACK_SIZE).toBeLessThanOrEqual(screen.width / 2);
+      valid(far, screen);
+      const onRing = placeSpot(spots, "attack", spots.skills[1], screen);
+      valid(onRing, screen);
+    }
+  });
+
+  test("a layout saved before the attack button moved keeps the button at its default, on the grid, and rings saved where it now sits step aside", () => {
+    for (const screen of [narrow, wide]) {
+      const { attack, ...older } = defaultSpots(screen);
+      const oldQ = { right: 92 + screen.rightEdge, bottom: 34 + screen.insets.bottom };
+      const fitted = fitSpots({ ...older, skills: [oldQ, ...older.skills.slice(1)] }, screen);
+      expect(fitted.attack).toEqual(snapSpot("attack", attack, screen));
+      valid(fitted, screen);
+      const moved = { ...defaultSpots(screen), attack: { right: 160, bottom: 160 } };
+      expect(fitSpots(moved, screen).attack).toEqual(snapSpot("attack", moved.attack, screen));
+    }
+  });
+
+  test("slots stay off the HP bars", () => {
+    const moved = placeSpot(defaultSpots(wide), 0, { right: 256, bottom: 32 }, wide);
+    expect(moved.skills[0]).not.toEqual({ right: 256, bottom: 32 });
+    valid(moved, wide);
+    expect(clashes(0, { right: 256, bottom: 32 }, [], wide)).toBe(true);
+    expect(clashes(0, { right: 400, bottom: 32 }, [], wide)).toBe(true);
+    expect(clashes(0, { right: 256, bottom: 112 }, [], wide)).toBe(false);
+  });
+
+  test("with no free cell left, the drop is refused and the slot stays put", () => {
+    const tiny: HudScreen = { width: 240, height: 200, rightEdge: 24, insets: { top: 0, bottom: 0 } };
+    const spots = defaultSpots(tiny);
+    expect(placeSpot(spots, 1, { right: 30, bottom: 30 }, tiny)).toBe(spots);
+    expect(fitSpots(spots, tiny)).toEqual(defaultSpots(tiny));
+  });
+
+  test("a layout saved on a big screen comes back valid on a smaller one, and unchanged on the same one", () => {
+    let spots = defaultSpots(wide);
+    spots = placeSpot(spots, "potion", { right: 400, bottom: 240 }, wide);
+    spots = placeSpot(spots, 0, { right: 368, bottom: 32 }, wide);
+    spots = placeSpot(spots, 1, { right: 400, bottom: 160 }, wide);
+    spots = placeSpot(spots, 2, { right: 240, bottom: 96 }, wide);
+    spots = placeSpot(spots, 3, { right: 160, bottom: 192 }, wide);
+    spots = placeSpot(spots, "attack", { right: 64, bottom: 48 }, wide);
+    spots = placeSpot(spots, "ultimate", { right: 64, bottom: 144 }, wide);
+    valid(spots, wide);
+    expect(fitSpots(spots, wide)).toEqual(spots);
+    const onNarrow = fitSpots(spots, narrow);
+    valid(onNarrow, narrow);
+    expect(onNarrow.potion.right).toBeLessThan(spots.potion.right);
+  });
+});
+
+describe("the class advancement notice's span above the bars", () => {
+  const screens = [
+    { width: 900, height: 700 },
+    { width: 667, height: 375 },
+  ];
+  const rightEdge = 24;
+  const boxesOf = (screen: { width: number; height: number }) => {
+    const spots = defaultSpots({ ...screen, rightEdge, insets: { top: 0, bottom: 0 } });
+    return [
+      ...spots.skills.map((spot) => ({ right: spot.right - 2, bottom: spot.bottom - 2, size: SKILL_BOX_SIZE })),
+      { right: spots.potion.right, bottom: spots.potion.bottom, size: POTION_RING_SIZE },
+      { right: spots.attack.right, bottom: spots.attack.bottom, size: ATTACK_SIZE },
+    ];
+  };
+
+  test("sits over the bars' width when nothing is beside it", () => {
+    expect(noticeSpan(900, 64, [])).toEqual({ left: 310, width: 280 });
+  });
+
+  test("keeps clear of every default ring at 900x700 and 667x375, with or without a party", () => {
+    for (const screen of screens) {
+      for (const bottom of [64, 64 + 34]) {
+        const span = noticeSpan(screen.width, bottom, boxesOf(screen));
+        expect(span.width).toBeGreaterThan(240);
+        for (const box of boxesOf(screen)) {
+          const boxLeft = screen.width - box.right - box.size;
+          const overlapsAcross = boxLeft < span.left + span.width && screen.width - box.right > span.left;
+          const overlapsUp = box.bottom < bottom + NOTICE_HEIGHT && box.bottom + box.size > bottom;
+          expect(overlapsAcross && overlapsUp).toBe(false);
+        }
+      }
+    }
+  });
+
+  test("a ring moved into the band on the left pushes the notice's left edge past it", () => {
+    expect(noticeSpan(900, 64, [{ right: 560, bottom: 70, size: 50 }])).toEqual({ left: 346, width: 244 });
+  });
+
+  test("a ring near the middle that would leave it narrower than it reads moves the notice up above the ring, at full width", () => {
+    const ring = { right: 400, bottom: 96, size: 54 };
+    expect(noticeSpan(900, 64, [ring]).width).toBeLessThan(NOTICE_MIN_WIDTH);
+    expect(noticeSpot({ width: 900, height: 700, top: 0 }, 64, [ring])).toEqual({ left: 310, width: 280, bottom: 156 });
+  });
+
+  test("with room beside the rings it stays just above the bars", () => {
+    const screen = { width: 667, height: 375 };
+    expect(noticeSpot({ ...screen, top: 0 }, 64, boxesOf(screen))).toEqual({ ...noticeSpan(667, 64, boxesOf(screen)), bottom: 64 });
+  });
+
+  test("never lifts it past the top of the screen's HUD room; it keeps the widest spot it found", () => {
+    const ring = { right: 400, bottom: 220, size: 54 };
+    const low = { right: 400, bottom: 70, size: 54 };
+    const spot = noticeSpot({ width: 900, height: 375, top: 0 }, 64, [low, ring]);
+    expect(spot.bottom + NOTICE_HEIGHT).toBeLessThanOrEqual(375);
+  });
+});

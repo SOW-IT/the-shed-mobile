@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { asUser, newConvex, PINNED_NOW, type T } from "../test/convexFixture";
+import { reachLevel } from "../test/plainsLevel";
+import { MAX_LEVEL } from "../shared/plains";
 import { currentStaffYear } from "./model";
 import { removeFromWorld } from "./world";
 import { BALL_HOME, KICK_GAP_MS, KICK_SPEED } from "../shared/ball";
@@ -19,6 +21,8 @@ import {
   DUEL_REVEAL_MS,
   LEAVE_GRACE_MS,
   arrivalSpot,
+  canTravel,
+  WORLD_PLACE,
   ARRIVE_APART,
   fullBucket,
   PLACES,
@@ -341,12 +345,13 @@ const route = (from: Place, to: Place): Place[] => {
   const queue: Place[] = [from];
   while (queue.length > 0) {
     const at = queue.shift()!;
-    for (const pad of PORTALS[at]) {
-      if (cameFrom.has(pad.to)) continue;
-      cameFrom.set(pad.to, at);
-      queue.push(pad.to);
+    for (const next of PLACES) {
+      if (cameFrom.has(next) || !canTravel(at, next, WORLD_PLACE)) continue;
+      cameFrom.set(next, at);
+      queue.push(next);
     }
   }
+  if (!cameFrom.has(to)) throw new Error(`no way from ${from} to ${to}`);
   const hops: Place[] = [];
   for (let at = to; at !== from; at = cameFrom.get(at)!) hops.unshift(at);
   return hops;
@@ -378,7 +383,18 @@ describe("places", () => {
     const { anna, a } = await two();
     expect(a.place).toBe("garden");
     expect(await anna.query(api.world.roster, { roomId: a.roomId })).toMatchObject({ place: "garden" });
-    expect(await anna.query(api.world.places, {})).toEqual({ garden: 2, chapel: 0, campfire: 0, cafe: 0, beach: 0, library: 0 });
+    expect(await anna.query(api.world.places, {})).toEqual({ garden: 2, chapel: 0, campfire: 0, cafe: 0, beach: 0, library: 0, plains1: 0, plains2: 0, plains3: 0, forest1: 0, forest2: 0, forest3: 0, beach1: 0, beach2: 0, highlands1: 0, highlands2: 0, highlands3: 0, ruins1: 0, ruins2: 0, ruins3: 0, mountains1: 0, mountains2: 0, mountains3: 0, desert1: 0, desert2: 0, desert3: 0, outpost: 0 });
+  });
+
+  test("the World map's counts: someone in a Plains map counts there, and leaving the map takes them off", async () => {
+    const { anna, ben } = await two();
+    const moved = await ben.mutation(api.world.travel, { to: "plains1" });
+    expect(moved).toMatchObject({ ok: true, place: "plains1" });
+    expect(await anna.query(api.world.places, {})).toMatchObject({ garden: 1, plains1: 1, plains2: 0 });
+    await ben.mutation(api.world.travel, { to: "plains2" });
+    expect(await anna.query(api.world.places, {})).toMatchObject({ garden: 1, plains1: 0, plains2: 1 });
+    await ben.mutation(api.world.leave, {});
+    expect(await anna.query(api.world.places, {})).toMatchObject({ garden: 1, plains1: 0, plains2: 0 });
   });
 
   test("travelling moves you to a room of that place, on the way back", async () => {
@@ -411,16 +427,18 @@ describe("places", () => {
         const row = (await ctx.db.query("worldState").withIndex("by_memberId", (q) => q.eq("memberId", memberId)).unique())!;
         await ctx.db.patch("worldState", row._id, { actBucket: fullBucket("act", Date.now()) });
       });
+    await reachLevel(t, ANNA, MAX_LEVEL);
     for (const from of PLACES) {
       for (const pad of PORTALS[from]) {
         await walkTo(t, anna, a.memberId, from);
         await fresh(a.memberId);
         const moved = await anna.mutation(api.world.travel, { to: pad.to });
         if (!moved.ok) throw new Error("travel refused");
-        const back = PORTALS[pad.to].find((p) => p.to === from)!;
-        const { heading } = arrivalSpot(from, pad.to);
-        expect(heading, `${from} to ${pad.to}`).toBeDefined();
-        const landed = { fromX: back.x, fromZ: back.z, toX: back.x, toZ: back.z, heading };
+        const spot = arrivalSpot(from, pad.to);
+        const back = PORTALS[pad.to].find((p) => p.to === from);
+        if (back) expect(spot.heading, `${from} to ${pad.to}`).toBeDefined();
+        const landed = { fromX: spot.x, fromZ: spot.z, toX: spot.x, toZ: spot.z, ...(spot.heading === undefined ? {} : { heading: spot.heading }) };
+        if (back) expect(spot, `${from} to ${pad.to}`).toMatchObject({ x: back.x, z: back.z });
         expect(moved, `${from} to ${pad.to}`).toMatchObject(landed);
         expect(await stateRow(t, a.memberId), `${from} to ${pad.to}`).toMatchObject(landed);
       }

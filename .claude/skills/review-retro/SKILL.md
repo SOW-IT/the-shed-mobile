@@ -15,8 +15,14 @@ description: >-
 The first one (30 Nov 2026, #582 to #666) produced #668: the Backend first
 check (retired on 1 Dec 2026, when the release started publishing the update
 only after prod Convex deployed), the `CodeRabbit review (big PRs)` status,
-and deploy-chain PRs counting as big. Each later run checks whether those gates held and looks for
-the next gap.
+and deploy-chain PRs counting as big. The second (5 Dec 2026, #667 to #767)
+found 15 of 34 big PRs merged on a pending status, 11 of them on an
+unreviewed push of review fixes, so the gate now passes a small one and the
+script lists the rest. The third (8 Dec 2026, #768 to #831) found three PRs
+merged on a red Verify web, one of them (#824) red on its own stale check,
+which then failed three later runs; a `ci` test now ties that check's numbers
+to `shared/`, and the script lists merges over a failed check. Each later run
+checks whether those gates held and looks for the next gap.
 
 ## 1. Gather the data
 
@@ -35,6 +41,22 @@ minutes). It needs `gh` signed in as an account that can read the repo, and
 - **Big PRs with no CodeRabbit or Greptile review**: big by AGENTS.md's rule
   (`scripts/lib/coderabbitGate.mjs`), with no review, no "Review finished",
   and no "No actionable comments".
+- **Big PRs merged with changes no review covers**: the gate's own rule
+  (`scripts/lib/coderabbitCoverage.mjs`) run on each merged head, with the
+  `CodeRabbit review (big PRs)` status that head had when it merged. Only
+  reviews made by the merge count, so one that came later doesn't hide a
+  row. A row
+  is a PR that changed more than a small push of review fixes after its
+  last review, or changed a sensitive file, or was never reviewed. PRs that
+  merged on a pending status but pass today's rule are listed under the
+  table. Reviews of a stacked PR that was merged into the branch (#704 into
+  #696, the Plains stack into #767) sit on that other PR and aren't seen:
+  check those by hand.
+- **Merged with a check failed or still running**: each check's latest run
+  on the merged head that had started by the merge. `ci` and the web sweep
+  are required, so a row is usually Verify web. Open the failing shard's log
+  and say whose the failure was: the PR's own check (#817, #824), or one red
+  on `main` for everyone (#823 on #824's leftover).
 - **Escape candidates**: for each fix or follow-up PR, the lines its merge
   removed or changed, `git blame`d back to the merged PR that wrote them, kept
   when that PR is in the window. Each row says whether the origin was

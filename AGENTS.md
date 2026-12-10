@@ -36,7 +36,10 @@ rule on that line with a reason after `--`. Hits older than a rule sit in
 `scripts/lib/eslintSuppressions.test.mjs`.
 
 Review (CodeRabbit, Greptile, you on someone else's diff) applies
-`CODING_STANDARDS.md`: the judgement calls no check can make.
+`CODING_STANDARDS.md`: the judgement calls no check can make. Apply its
+"Checks that can't pass by accident" to your own new or changed verify
+checks before you open the PR: in the Plains PRs #796 to #805, a third of
+the review threads were on new checks, each breaking a rule already there.
 
 No formatter runs on this code, and `.prettierignore` turns Prettier off so an
 editor's format-on-save can't rewrite a whole file (the music-form merge
@@ -52,8 +55,14 @@ Head, and a Budget Manager (Admin → "Other"; picker lists Finance members only
 ## Feature workflow
 
 1. **Clarify first** — ask the user about anything unclear (scope, UX, edge
-   cases, permissions, data) before implementing. Then follow
-   `.claude/skills/create-feature/SKILL.md`.
+   cases, permissions, data) before implementing. A line that reads two ways
+   is unclear: "around 200-300 exp for the 3rd the plains 3 signpost" was
+   briefed as one quest when it meant all three, and cost a rework (#798).
+   When the user trims one number a formula they approved produced, ask
+   whether they mean the formula: #798's 200 to 300 for The Plains 3 cut its
+   quest formula's output by 45% and was pinned on that map alone, the
+   formula went on to the Beaches, and #806 cut it everywhere the same night.
+   Then follow `.claude/skills/create-feature/SKILL.md`.
 2. **Verify** — `node scripts/verify.mjs` (the `verify` skill,
    `docs/verification.md`): lint, typecheck and unit tests, then the screens
    of the areas the diff touches, on web, and on the iOS Simulator when an
@@ -114,6 +123,13 @@ when the PR is **big**:
   deploys, the EAS workflows, `deploy-web-dev.yml`, or the scripts they run.
   Two unreviewed deploy PRs needed follow-ups (#616's key check refused the
   real key, fixed in #622; #624 tested every merge twice, fixed in #653).
+- it is a revert, or it touches the Plains netcode
+  (`src/world/plains/usePlainsRoom.ts`, `shared/plains*.ts`,
+  `plains-server/`), whatever its size. These need a review of the head
+  itself: a review of an earlier commit doesn't cover them. #805 reverted
+  #788 (20 lines in, 232 out), merged 11 minutes after opening with no
+  review, and shipped a Mage and Archer push bug that was live from 2.16.15
+  (21:46Z) to 2.16.16 (00:10Z), fixed in #807.
 
 Do not request a review on any other PR. A commit that only merges `main`
 in cleanly, without conflicts and without `main` changing the same files or
@@ -122,9 +138,18 @@ CI and `verify` are green and no CodeRabbit threads are left open.
 
 The **Review gate** workflow posts the status `CodeRabbit review (big PRs)`
 on every head: `pending` while a big PR has no CodeRabbit or Greptile review
-covering it, `success` otherwise. When CodeRabbit's slot is taken, a Greptile
+covering it, `success` otherwise. A review covers a later head when the PR
+has changed at most 100 diff lines of app, Convex or deploy-chain code since,
+none of them in a file of the sensitive areas above: the usual push of review
+fixes. More than that, or any change to a sensitive file, needs a new review,
+and the status says what changed (#696 took on 628 lines after its last
+review and #721 had to turn its Dash renderer off; #716 pushed 67 lines of
+`eas-update-legacy.yml` after its review and #742 went back over them). When CodeRabbit's slot is taken, a Greptile
 review alone covers a big PR (Daniel, 30 Nov 2026: "if coderabbit is too busy,
-just use greptile"); before the gate counted it, #679 was reported BLOCKED
+just use greptile"). Once Greptile has reviewed the head with its threads
+answered, don't wait for CodeRabbit too: the PR merges when CI is green
+(Daniel, 7 Dec 2026: "if greptile reviewed, skip coderrabbit and just merge
+once ci is green"). Before the gate counted Greptile, #679 was reported BLOCKED
 with a clean Greptile review on its head. Don't merge past a pending one:
 #590 (608 app lines) and #594 (383) merged with no review while
 `pr-status.mjs` said NOT DONE. When
@@ -166,9 +191,12 @@ renewing on the 30th), and a comment that names a higher tier (`plus` is 3,
 `apex` is 10) costs more.
 
 - Greptile is asked only for PRs with more than 400 changed app or Convex
-  lines (counted as in CodeRabbit reviews above). Those PRs get CodeRabbit
-  as well, unless its slot is taken (the Review gate, above). The CodeRabbit
-  rules above still decide CodeRabbit on every PR.
+  lines (counted as in CodeRabbit reviews above), and for any PR the Review
+  gate holds for a review of its head (a revert, the Plains netcode). Once
+  Greptile has reviewed the head and its threads are answered, the PR doesn't
+  wait for CodeRabbit (Daniel, 7 Dec 2026), unless Daniel names the PR. Ask
+  CodeRabbit as well on the largest PRs only when its slot is free: where
+  both read a PR (#798, #799), it found five issues Greptile missed.
 - When the orchestrator runs the agents, only it asks either reviewer. An
   agent never comments `@greptileai` or `@coderabbitai`: it says it is ready
   for review and waits.
@@ -199,7 +227,9 @@ is the Convex usage this app goes over first (3.25 GB on production from 4 to
   (`successful-lynx-56`). Don't use `CONVEX_AGENT_MODE=anonymous` unless the
   user wants an isolated empty backend — it replaces `.env.local`.
 - Metro on `http://localhost:8081` — confirm it serves the **current
-  worktree**. Worktrees live under `~/GitHub/worktrees/`.
+  worktree**. Never check anything out in the main clone
+  (`~/GitHub/the-shed-mobile`): read `main` with `git show origin/main:<path>`
+  or from your own worktree. Worktrees live under `~/GitHub/worktrees/`.
 - iOS Simulator app `au.org.sow.theshed`: drive with **baguette** (not `idb`).
 - `NETLIFY_AUTH_TOKEN` is in `~/.hermes/.env`.
 - Sign-in: Google OAuth, or the dev-only `e2e-auth` bypass when

@@ -1,0 +1,99 @@
+name: Plains Deploy
+
+on:
+  workflow_call:
+    inputs:
+      sha:
+        type: string
+        required: true
+      environment:
+        type: string
+        required: true
+    outputs:
+      outcome:
+        description: deployed when the room has this commit
+        value: ${{ jobs.deploy.outputs.outcome }}
+  push:
+    branches: ["feat/plains-**"]
+    paths:
+      - "plains-server/**"
+      - "shared/plains*.ts"
+      - ".github/workflows/plains-deploy.yml"
+  workflow_dispatch:
+    inputs:
+      environment:
+        type: choice
+        options: [dev, production]
+        default: dev
+
+permissions:
+  contents: read
+
+concurrency:
+  group: plains-deploy-${{ inputs.environment || 'dev' }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    # Eight stacked feat/plains-* branches share one dev room, so a push
+    # deploys it only from the stack's top branch (the one staging builds
+    # come from): the variable PLAINS_DEV_BRANCH, else feat/plains-pr8.
+    # A push to any other branch would put that branch's older room under a
+    # staging build of the top. Calls from the deploy chain (main) and runs
+    # by hand always deploy.
+    if: github.event_name != 'push' || !startsWith(github.ref_name, 'feat/plains-') || github.ref_name == (vars.PLAINS_DEV_BRANCH || 'feat/plains-pr8')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      outcome: ${{ steps.current.outputs.deploy == 'false' && 'superseded' || (steps.deploy.outcome == 'success' && 'deployed' || 'failed') }}
+    env:
+      TARGET: ${{ inputs.environment || 'dev' }}
+      DEPLOYED_SHA: ${{ inputs.sha || github.sha }}
+    steps:
+      - name: Skip a commit main has moved past
+        id: current
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$TARGET" != production ]; then
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          main_sha="$(gh api "repos/${GITHUB_REPOSITORY}/commits/main" --jq .sha)"
+          if [ "$main_sha" = "$DEPLOYED_SHA" ]; then
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "deploy=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::main is now ${main_sha}; ${DEPLOYED_SHA} is superseded, so the production room keeps the newer code. The release of main's tip deploys it."
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.current.outputs.deploy == 'true'
+        with:
+          persist-credentials: false
+          ref: ${{ env.DEPLOYED_SHA }}
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        if: steps.current.outputs.deploy == 'true'
+        with:
+          node-version: 22
+      - name: Deploy the ${{ env.TARGET }} room
+        id: deploy
+        if: steps.current.outputs.deploy == 'true'
+        working-directory: plains-server
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          PLAINS_SERVER_SECRET: ${{ secrets.PLAINS_SERVER_SECRET }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [ "$TARGET" = production ] && [ "$EVENT" = workflow_dispatch ] && [ "$GITHUB_REF" != refs/heads/main ]; then
+            echo "::error::A production room is deployed by hand only from main, so it never runs older code than the app EAS Update publishes."
+            exit 1
+          fi
+          case "$TARGET" in
+            dev) ENV_ARGS=(--env=) ;;
+            production) ENV_ARGS=(--env production) ;;
+            *) echo "::error::Unknown environment $TARGET"; exit 1 ;;
+          esac
+          test -n "$CLOUDFLARE_API_TOKEN" && test -n "$CLOUDFLARE_ACCOUNT_ID" && test -n "$PLAINS_SERVER_SECRET"
+          npx --yes wrangler@4.164.0 deploy "${ENV_ARGS[@]}"
+          printf '%s' "$PLAINS_SERVER_SECRET" | npx --yes wrangler@4.164.0 secret put PLAINS_SERVER_SECRET "${ENV_ARGS[@]}"

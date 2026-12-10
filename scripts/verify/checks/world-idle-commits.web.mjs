@@ -22,6 +22,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
+import { failureLine } from "../../lib/checkError.mjs";
 
 const arg = (name) => {
   const index = process.argv.indexOf(`--${name}`);
@@ -96,7 +97,7 @@ const person = async (email, name) => {
     return who;
   } catch (error) {
     await page.screenshot({ path: `${OUT}/world-idle-signin-${name}.png` }).catch(() => {});
-    throw new Error(`${name} didn't get into the World (${String(error).split("\n")[0]}, at ${page.url()})`);
+    throw new Error(`${name} didn't get into the World (${failureLine(error)}, at ${page.url()})`);
   }
 };
 const signIn = async (page, context, email, name) => {
@@ -357,7 +358,7 @@ try {
   // Back to the Garden: the checks after this one start from wherever you were left.
   await toGarden(admin).catch(() => {});
 } catch (error) {
-  failures.push(String(error).split("\n")[0]);
+  failures.push(failureLine(error));
   await admin?.page.screenshot({ path: `${OUT}/world-idle-failed.png` }).catch(() => {});
 } finally {
   for (const who of others) await who.context.close().catch(() => {});

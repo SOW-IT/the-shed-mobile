@@ -9,6 +9,7 @@
 import { mkdirSync, readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
+import { failureLine } from "../../lib/checkError.mjs";
 
 const arg = (name) => {
   const index = process.argv.indexOf(`--${name}`);
@@ -43,6 +44,9 @@ const GAMES = [
   // Left alone, the snake runs into the hedge. Its garden loads on first
   // use too, and the tap goes below the character picker.
   { game: "snakes", start: "", ready: /to start/, tapAt: 0.97 },
+  // Left alone, Stack's bale slides for ever: this run stacks itself to 10
+  // and then misses.
+  { game: "stack", start: "?autoplay=10" },
 ];
 
 mkdirSync(OUT, { recursive: true });
@@ -94,13 +98,13 @@ try {
         id(`games-open-${game}`).waitFor({ timeout: 20_000 }).then(() => true, () => false)
       );
     } catch (error) {
-      failures.push(`${game}: ${String(error).split("\n")[0]}`);
+      failures.push(`${game}: ${failureLine(error)}`);
       await page.screenshot({ path: `${OUT}/failed-${game}.png` }).catch(() => {});
     }
   }
   await page.screenshot({ path: `${OUT}/games-list-after.png` });
 } catch (error) {
-  failures.push(String(error).split("\n")[0]);
+  failures.push(failureLine(error));
 } finally {
   await browser.close();
 }
@@ -108,7 +112,7 @@ try {
 for (const failure of failures) console.log(`✘ ${failure}`);
 console.log(
   failures.length === 0
-    ? "Game over, Go back: Flap, Mystic Man, Sky Shooter, Swoop, Hop, Garden Dash, Crossing and Slicer each end, show a Go back button on the card, and come back to the Games list."
+    ? "Game over, Go back: Flap, Mystic Man, Sky Shooter, Swoop, Hop, Garden Dash, Crossing, Slicer, Snakes and Stack each end, show a Go back button on the card, and come back to the Games list."
     : `${failures.length} check(s) failed.`
 );
 process.exit(failures.length === 0 ? 0 : 1);

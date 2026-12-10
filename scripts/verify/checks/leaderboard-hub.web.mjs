@@ -12,6 +12,7 @@
 import { mkdirSync, readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
+import { failureLine } from "../../lib/checkError.mjs";
 
 const arg = (name) => {
   const index = process.argv.indexOf(`--${name}`);
@@ -231,7 +232,7 @@ for (const size of SIZES) {
     await expect("the hub's link has no game", (async () => !/game=/.test(page.url()))());
     await expect("the hub's title is Leaderboard", text("leaderboard-title").then((t) => t === "Leaderboard"));
   } catch (error) {
-    failures.push(`${size.name}: ${String(error).split("\n")[0]}`);
+    failures.push(`${size.name}: ${failureLine(error)}`);
     await shot("failed-error").catch(() => {});
   } finally {
     await context.close();
@@ -254,7 +255,7 @@ for (const size of SIZES) {
     note("the hub says scores need an account", await page2.getByText("Sign in and your scores go on the leaderboard.").first().isVisible());
     note("no row gives a place", (await page2.locator('[data-testid^="leaderboard-hub-place-"]').count()) === 0);
   } catch (error) {
-    failures.push(`${size.name}, signed out: ${String(error).split("\n")[0]}`);
+    failures.push(`${size.name}, signed out: ${failureLine(error)}`);
   } finally {
     await guest.close();
   }

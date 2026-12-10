@@ -8,6 +8,7 @@ import { staffYearForDate, sydneyCalendarYear } from "@shared/flow";
 import { isOrgWideSubgroup, subgroupLabel } from "@shared/rollcall";
 import { EditMemberSheet } from "@/components/attendance/EditMemberSheet";
 import { InsightsBlocks } from "@/components/attendance/InsightsBlocks";
+import { SignInPrompt } from "@/components/SignInPrompt";
 import { EmptyState, LoadingState, Screen } from "@/components/ui";
 import { backOr } from "@/lib/goBack";
 
@@ -25,11 +26,15 @@ export default function MemberInsightsScreen() {
   const [width, setWidth] = useState(0);
   const back = () => backOr(router, "/insights");
 
-  if (page === undefined || metadata === undefined) return <LoadingState />;
+  if (page === undefined || metadata === undefined || me === undefined) return <LoadingState />;
   if (page === null) {
     return (
       <Screen title="Attendance" onBack={back}>
-        <EmptyState icon="lock-closed-outline" title="Staff only" message="Sign in with your SOW account to see this." />
+        {me === null ? (
+          <SignInPrompt what="page" />
+        ) : (
+          <EmptyState icon="lock-closed-outline" title="Staff only" message="Only staff can see a member's attendance." />
+        )}
       </Screen>
     );
   }

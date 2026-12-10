@@ -2,7 +2,10 @@ import { ConvexError, v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, mutation, query, type MutationCtx } from "./_generated/server";
+import { partyBack, partyGone, partyRoomOn } from "./plainsParty";
 import { paginationOptsValidator, paginationResultValidator } from "convex/server";
+import { isPlainsMap, settledProgress, tooLowFor, tooLowNotice } from "../shared/plains";
+import { jobOf } from "../shared/plainsJobs";
 import {
   ASK_MS,
   CHAT_LOG_SIZE,
@@ -23,6 +26,7 @@ import {
   POKED_GAP_MS,
   arrivalSpot,
   canTravel,
+  canTeleport,
   listedPlace,
   clearSpot,
   coversPadLabel,
@@ -96,6 +100,8 @@ import { handOnIn, heldRoomOf, mahjongMoved, mahjongSit, mahjongStood } from "./
 import { IN_APP_MS, IN_APP_SCAN } from "../shared/appPresence";
 import { appPresenceOf } from "./presence";
 import { giveStarterSeeds } from "./farmData";
+import { byFountain, walkStaysByFountain } from "../shared/plainsFountain";
+import { restAt, profileOf } from "./plainsRest";
 
 // Shed World, the Garden. See docs/adr/0021-shed-world-garden-without-gl.md for the write budget.
 // Every mutation writes at most the caller's own state row, plus their
@@ -150,6 +156,13 @@ const stateOf = (ctx: Ctx, memberId: Id<"worldMembers">) =>
     .query("worldState")
     .withIndex("by_memberId", (q) => q.eq("memberId", memberId))
     .unique();
+
+export const fountainArrival = async (ctx: Ctx, email: string, now: number) => {
+  const member = await memberByEmail(ctx, email);
+  if (!member || placeOf(member) !== WORLD_PLACE) return null;
+  const state = await stateOf(ctx, member._id);
+  return state && byFountain(WORLD_PLACE, { x: state.toX, z: state.toZ }) ? Math.max(now, posAt(state, now).arrivesAt) : null;
+};
 
 const pingOf = (ctx: Ctx, memberId: Id<"worldMembers">) =>
   ctx.db
@@ -315,10 +328,10 @@ const addChatLine = async (ctx: MutationCtx, speaker: Speaker, line: ChatLine, n
   for (const row of lines.slice(CHAT_ROOM_CAP)) await ctx.db.delete("worldChat", row._id);
 };
 
-const joinedLine = (member: Doc<"worldMembers">): ChatLine => ({
-  text: isPrivatePlace(placeOf(member)) ? "came in" : JOINED_WORLD,
-  kind: "join",
-});
+const joinedLine = (member: Doc<"worldMembers">): ChatLine => {
+  const place = placeOf(member);
+  return { text: isPrivatePlace(place) ? "came in" : isPlainsMap(place) ? `came to ${PLACE_TITLES[place]}` : JOINED_WORLD, kind: "join" };
+};
 
 const ballOf = (ctx: Ctx, roomId: Id<"worldRooms">) =>
   ctx.db
@@ -369,6 +382,7 @@ export const sayLeft = internalMutation({
 });
 
 const leaveWorld = async (ctx: MutationCtx, member: Doc<"worldMembers">) => {
+  if (placeOf(member) === WORLD_PLACE) await restAt(ctx, member.email, false, Date.now());
   await removeMember(ctx, member);
   const leftAt = (await visitorOf(ctx, member.email))?.lastSeenAt ?? Date.now();
   await ctx.scheduler.runAfter(LEAVE_GRACE_MS, internal.world.sayLeft, { ...speakerOf(member), leftAt });
@@ -409,6 +423,7 @@ const removeMember = async (ctx: MutationCtx, member: Doc<"worldMembers">, { kee
   await cafeMoved(ctx, member.email, null, Date.now());
   await mahjongMoved(ctx, member.email, null, Date.now());
   await dropWatchesOf(ctx, member.email);
+  await partyGone(ctx, member.email, Date.now());
   const presence = await presenceOf(ctx, member._id);
   if (presence) await ctx.db.delete("worldPresence", presence._id);
   const ping = await pingOf(ctx, member._id);
@@ -658,6 +673,8 @@ export const join = mutation({
       const back = wantedRoom ? wanted : null;
       room = wantedRoom ?? (await roomWithSpace(ctx));
       const spawn = await landIn(ctx, room, back?.spot ?? spawnFor(email), now);
+      const plains = await profileOf(ctx, email);
+      const job = jobOf(plains?.job);
       const memberId = await ctx.db.insert("worldMembers", {
         roomId: room._id,
         email,
@@ -665,6 +682,7 @@ export const join = mutation({
         look: withHeight((await savedLook(ctx, email))?.look ?? lookFor(email), email),
         joinedAt: arrivedAt,
         ...(back && back.place !== WORLD_PLACE ? { place: back.place } : {}),
+        ...(job ? { job } : {}),
       });
       await ctx.db.insert("worldState", {
         memberId,
@@ -677,6 +695,7 @@ export const join = mutation({
       });
       await ctx.db.patch("worldRooms", room._id, { memberCount: room.memberCount + 1 });
       member = (await ctx.db.get("worldMembers", memberId))!;
+      if (placeOf(member) === WORLD_PLACE) await restAt(ctx, email, byFountain(WORLD_PLACE, spawn), now);
       await cafeMoved(ctx, email, room._id, now);
       await mahjongMoved(ctx, email, room._id, now);
       await markSeen(ctx, email, member.name, now, { arrivedAt });
@@ -690,15 +709,18 @@ export const join = mutation({
       const asked = await askedFor();
       const there = asked && (await arrivalRoom(ctx, asked, room));
       if (asked && there) {
+        const fromGarden = placeOf(member) === WORLD_PLACE;
         if (there._id !== room._id) await switchRoom(ctx, member, room, there, asked.place);
         const state = (await stateOf(ctx, member._id))!;
         const { x, z } = await landIn(ctx, there, asked.spot, now, member._id);
         await ctx.db.patch("worldState", state._id, { fromX: x, fromZ: z, toX: x, toZ: z, startedAt: now, ...FRESH_IN_ROOM });
+        if (fromGarden || asked.place === WORLD_PLACE) await restAt(ctx, member.email, byFountain(asked.place, { x, z }), now);
         room = (await ctx.db.get("worldRooms", there._id))!;
         member = (await ctx.db.get("worldMembers", member._id))!;
       }
     }
     await touchPresence(ctx, member._id, now);
+    await partyBack(ctx, email);
     await ensureSweeper(ctx, now);
     if (placeOf(member) === BACKYARD && room.owner === email) await giveStarterSeeds(ctx, email, now);
     return { roomId: room._id, memberId: member._id, instance: room.instance, place: placeOf(member), serverNow: now };
@@ -776,6 +798,7 @@ export const move = mutation({
       seat: undefined,
       moveBucket: token.bucket,
     });
+    if (place === WORLD_PLACE) await restAt(ctx, member.email, byFountain(place, to), now, posAt(walk, now).arrivesAt, walkStaysByFountain(walk));
     await touchPresence(ctx, member._id, now);
     return { ok: true as const, ...walk, serverNow: now };
   },
@@ -813,6 +836,7 @@ export const sit = mutation({
       moveBucket: token.bucket,
     });
     await cafeSat(ctx, member, seat.id, now);
+    if (place === WORLD_PLACE) await restAt(ctx, member.email, byFountain(place, seat), now, posAt(walk, now).arrivesAt, walkStaysByFountain(walk));
     await touchPresence(ctx, member._id, now);
     return { ok: true as const, ...walk, serverNow: now };
   },
@@ -821,7 +845,7 @@ export const sit = mutation({
 const done = v.union(v.object({ ok: v.literal(true), serverNow: v.number() }), turnedAway);
 
 export const travel = mutation({
-  args: { to: v.string(), invite: v.optional(v.string()), door: v.optional(v.boolean()) },
+  args: { to: v.string(), invite: v.optional(v.string()), door: v.optional(v.boolean()), teleport: v.optional(v.boolean()) },
   returns: v.union(
     v.object({
       ok: v.literal(true),
@@ -840,7 +864,9 @@ export const travel = mutation({
     const now = Date.now();
     const from = placeOf(member);
     const homeExit = from === HOME ? await homeBackTo(ctx, email) : WORLD_PLACE;
-    if (!canTravel(from, to, homeExit)) throw new ConvexError(`There's no way to ${PLACE_TITLES[to]} from here.`);
+    const byPad = canTravel(from, to, homeExit);
+    const teleport = from !== to && (args.teleport === true || (!byPad && canTeleport(from, to)));
+    if (teleport ? !canTeleport(from, to) : !byPad) throw new ConvexError(`There's no way to ${PLACE_TITLES[to]} from here.`);
     const here = (await ctx.db.get("worldRooms", member.roomId))!;
     let owner: string | undefined;
     if (isPrivatePlace(to)) {
@@ -870,11 +896,17 @@ export const travel = mutation({
         serverNow: now,
       };
     }
+    // A map above your level is shut to you, from anywhere (world map, portal, any trip); being in one already is fine.
+    if (teleport && isPlainsMap(to)) {
+      const profile = await profileOf(ctx, email);
+      if (tooLowFor(profile ? settledProgress(profile).level : 1, to)) throw new ConvexError(tooLowNotice(to));
+    }
     const token = spend("act", state, now);
     if (!token.ok) return { ok: false as const, retryInMs: token.retryInMs, serverNow: now };
-    const room = (to === CAFE_PLACE ? await tableRoomFor(ctx, email) : null) ?? (await roomFor(ctx, to, owner));
+    const room = (to === CAFE_PLACE ? await tableRoomFor(ctx, email) : null) ?? (await partyRoomOn(ctx, email, to)) ?? (await roomFor(ctx, to, owner));
     if (!room) throw new ConvexError(`Their ${to === BACKYARD ? "backyard" : "home"} is full. Try again in a bit.`);
     await switchRoom(ctx, member, here, room, to);
+    if (from === WORLD_PLACE) await restAt(ctx, email, false, now);
     if (isPrivatePlace(to) && !isPrivatePlace(from)) await rememberHomeFrom(ctx, email, member.name, from, now);
     if (to === BACKYARD && owner === email) await giveStarterSeeds(ctx, email, now);
     // Through a pad: on the pad back to where you came from, facing into the
@@ -1456,6 +1488,7 @@ export const roster = query({
           name: v.string(),
           look: worldLookValidator,
           isMe: v.boolean(),
+          job: v.optional(v.union(v.literal("mage"), v.literal("archer"), v.literal("rogue"), v.literal("warrior"))),
         })
       ),
     })
@@ -1472,7 +1505,7 @@ export const roster = query({
     const members = [];
     for (const row of rows) {
       if (await isBlocked(row.email)) continue;
-      members.push({ memberId: row._id, name: row.name, look: withHeight(row.look, row.email), isMe: row._id === me._id });
+      members.push({ memberId: row._id, name: row.name, look: withHeight(row.look, row.email), isMe: row._id === me._id, ...(row.job ? { job: row.job } : {}) });
     }
     return { instance: room.instance, place: room.place, members };
   },

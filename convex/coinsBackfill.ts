@@ -10,7 +10,7 @@ export const TOP3_BACKFILL = "coins-top3-backfill";
 
 const PRODUCTION_DEPLOYMENT = "https://giant-bloodhound-191.";
 
-const onProduction = (): boolean => env("CONVEX_CLOUD_URL")?.startsWith(PRODUCTION_DEPLOYMENT) ?? false;
+export const onProduction = (): boolean => env("CONVEX_CLOUD_URL")?.startsWith(PRODUCTION_DEPLOYMENT) ?? false;
 
 /**
  * Pays the people already in a game's top 3 when 2.12.49 made places pay,

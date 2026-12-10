@@ -1,0 +1,17 @@
+import { castLasts, HEAVY_MS, swingMs } from "../../../shared/plains";
+import type { SeenFighter } from "../../../shared/plainsRoom";
+
+export const BLINK_MS = 100;
+const SETTLED = Number.MAX_SAFE_INTEGER;
+
+export const artClock = (fighter: SeenFighter, now: number) => {
+  const swinging = fighter.swingAt !== null && now < fighter.swingAt + swingMs(fighter.job);
+  const casting = fighter.cast !== null && fighter.cast !== undefined && now < fighter.cast.at + Math.max(HEAVY_MS, castLasts(fighter.cast.skill));
+  const charging = fighter.charging !== null && fighter.charging !== undefined;
+  const walled = fighter.wallUntil !== undefined && now < fighter.wallUntil;
+  const shielded = (fighter.shieldUntil !== undefined && now < fighter.shieldUntil) || (fighter.primedUntil !== undefined && now < fighter.primedUntil);
+  const travelling = fighter.portalSince !== null;
+  const empowered = fighter.ultimate !== undefined && now < fighter.ultimate.until;
+  if (fighter.dead || fighter.walking || swinging || casting || charging || walled || shielded || travelling || empowered) return now;
+  return now < fighter.guardUntil ? Math.floor(now / BLINK_MS) * BLINK_MS : SETTLED;
+};

@@ -8,6 +8,7 @@ import { mkdirSync, readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { PNG } from "pngjs";
+import { failureLine } from "../../lib/checkError.mjs";
 
 const arg = (name) => {
   const index = process.argv.indexOf(`--${name}`);
@@ -76,14 +77,14 @@ try {
         if (black > 0) failures.push(`${name}: ${black} rows are black, the scene should fill the window`);
       }
     } catch (error) {
-      failures.push(`${name}: ${String(error).split("\n")[0]}`);
+      failures.push(`${name}: ${failureLine(error)}`);
       await page.screenshot({ path: `${OUT}/failed-${name}.png` }).catch(() => {});
     } finally {
       await page.close();
     }
   }
 } catch (error) {
-  failures.push(String(error).split("\n")[0]);
+  failures.push(failureLine(error));
 } finally {
   await browser.close();
 }

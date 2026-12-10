@@ -1,0 +1,2 @@
+# wrangler dev keeps its local state and build here.
+.wrangler/

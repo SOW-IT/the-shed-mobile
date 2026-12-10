@@ -8,6 +8,7 @@
 import { mkdirSync, readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
+import { failureLine } from "../../lib/checkError.mjs";
 
 const arg = (name) => {
   const index = process.argv.indexOf(`--${name}`);
@@ -53,6 +54,16 @@ try {
   // this backend and account) left you in the Chapel already.
   await page.waitForTimeout(1500);
   const pad = page.getByLabel("Go to The Chapel");
+  // An earlier check can leave the admin napping in their backyard, which has
+  // no Chapel pad (the 8 Dec nightly run): back to the Garden by the World
+  // menu's Garden row first, as garden-chairs does.
+  if ((await pad.count()) === 0 && (await page.getByLabel(/^Lectern/).count()) === 0) {
+    await page.getByTestId("world-title").click();
+    await page.getByTestId("world-menu").waitFor();
+    await page.getByTestId("world-menu-garden").click();
+    await page.waitForFunction(() => document.querySelector('[data-testid="world-title"]')?.getAttribute("aria-label")?.startsWith("Garden"));
+    await pad.waitFor({ state: "attached" });
+  }
   if ((await pad.count()) > 0) await clickMiddle(pad);
   await page.getByLabel(/^Lectern/).waitFor({ state: "attached" });
   await page.waitForTimeout(1500);
@@ -86,7 +97,7 @@ try {
   if (!asked) failures.push("lectern again: Devotionals didn't ask");
   else await page.getByTestId("world-devotional-cancel").click();
 } catch (error) {
-  failures.push(String(error).split("\n")[0]);
+  failures.push(failureLine(error));
   await shot("failed").catch(() => {});
 } finally {
   await browser.close();

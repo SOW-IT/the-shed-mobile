@@ -21,6 +21,7 @@ import { loadavg } from "node:os";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { pauseClock } from "../../lib/pageClock.mjs";
+import { failureLine } from "../../lib/checkError.mjs";
 
 const arg = (name) => {
   const index = process.argv.indexOf(`--${name}`);
@@ -224,7 +225,7 @@ const take = (page) => page.evaluate(() => {
       );
     if (ready.commits.length > 2) failures.push(`the ready card commits ${ready.commits.length} times in a second with nothing moving`);
   } catch (error) {
-    failures.push(`early: ${String(error).split("\n")[0]}`);
+    failures.push(`early: ${failureLine(error)}`);
     await page.screenshot({ path: `${OUT}/hop-scroll-failed.png` }).catch(() => {});
   } finally {
     await context.close();
@@ -272,7 +273,7 @@ const timed = async (scene, path) => {
     results.push(result);
     console.log(`${scene}: ${JSON.stringify(result)}`);
   } catch (error) {
-    failures.push(`${scene}: ${String(error).split("\n")[0]}`);
+    failures.push(`${scene}: ${failureLine(error)}`);
     await page.screenshot({ path: `${OUT}/hop-scroll-${scene}-failed.png` }).catch(() => {});
   } finally {
     await context.close();

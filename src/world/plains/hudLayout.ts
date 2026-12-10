@@ -1,0 +1,248 @@
+import type { HudSpot, HudSpots } from "@shared/plainsHud";
+
+export type HudLayout = Required<HudSpots>;
+
+export const POTIONS_RIGHT = 148;
+export const POTION_RING_SIZE = 36;
+export const POTION_BOTTOM = 22;
+export const ATTACK_SIZE = 82;
+export const ATTACK_EDGE = 24;
+export const ATTACK_NUDGE = 12;
+export const ATTACK_BOTTOM = 26;
+export const ULTIMATE_SIZE = 60;
+const ULTIMATE_BOTTOM = 114;
+export const SKILL_RING_SIZE = 50;
+export const SKILL_BOX_SIZE = SKILL_RING_SIZE + 4;
+export const SKILL_ICON_SIZE = 22;
+export const SKILL_EDGE = 6;
+export const ULTIMATE_KEY = "t";
+
+export const SKILL_RINGS = [
+  { key: "q", right: 100, bottom: 40 },
+  { key: "e", right: 88, bottom: 94 },
+  { key: "r", right: 80, bottom: 160 },
+  { key: "f", right: 20, bottom: 182 },
+] as const;
+/** The potion slot's box and the gap it keeps from the bars. */
+const POTION_ROOM = 44;
+const BARS_MIN_HALF = 140;
+const BARS_MAX_HALF = 180;
+/** How far the potion slot goes up, above the bars, where it doesn't fit beside the Bag. */
+export const POTIONS_LIFT = 64;
+
+export const barsHalfWidth = (width: number, rightEdge: number) => Math.max(BARS_MIN_HALF, Math.min(BARS_MAX_HALF, width / 2 - rightEdge - POTIONS_RIGHT - POTION_ROOM));
+
+/** Whether the potion slot sits above the bars instead of beside them: on narrow screens (iPhone SE turned, Plains QA on #759) it would cover the HP numbers. */
+export const potionsLifted = (width: number, rightEdge: number) => width - (POTIONS_RIGHT + rightEdge) - POTION_ROOM < width / 2 + barsHalfWidth(width, rightEdge);
+
+export const LABEL_WIDTH = 140;
+const LABEL_EDGE = 8;
+
+/** The HUD's top-right button row: where it starts across, and where it ends down. */
+export type ButtonRow = { left: number; bottom: number };
+
+/**
+ * Where a portal's label goes: over the portal, but kept inside the screen and
+ * clear of the top-right buttons, which sit over the far portal's corner of
+ * each map (Plains QA on #760).
+ */
+export const labelSpot = (want: { left: number; top: number }, screen: { width: number; height: number }, buttons: ButtonRow, width = LABEL_WIDTH) => {
+  const left = Math.max(LABEL_EDGE, Math.min(screen.width - width - LABEL_EDGE, want.left));
+  const underButtons = left + width > buttons.left && want.top < buttons.bottom + LABEL_EDGE;
+  return { left, top: Math.max(LABEL_EDGE, underButtons ? buttons.bottom + LABEL_EDGE : want.top) };
+};
+
+export const CARD_PADDING = 16;
+const SCREEN_MARGIN = 8;
+const WORLD_MAP_MAX_WIDTH = 900;
+const WORLD_MAP_MAX_ZOOM = 1.4;
+const WORLD_MAP_CHROME = 180;
+
+/**
+ * How wide the World map's window is: the whole board when the screen has room (with the card's padding and a
+ * margin each side), else as wide as it can be, and the board scrolls sideways in it. The board grows with the
+ * world (Daniel, 6 Dec), so it's never shrunk to fit: its names would be too small to read.
+ */
+export const mapWindowWidth = (screenWidth: number, boardWidth: number) => Math.min(boardWidth, Math.max(0, screenWidth - 2 * (CARD_PADDING + SCREEN_MARGIN)));
+
+const MAP_CARD_CHROME = 60;
+
+export const mapWindowHeight = (screenHeight: number, boardHeight: number) => Math.min(boardHeight, Math.max(0, screenHeight - 2 * (CARD_PADDING + SCREEN_MARGIN) - MAP_CARD_CHROME));
+
+export const worldMapZoom = (screenHeight: number, boardHeight: number) => Math.max(1, Math.min(WORLD_MAP_MAX_ZOOM, (screenHeight - WORLD_MAP_CHROME) / boardHeight));
+
+export const worldBoardWidth = (screenWidth: number, leastWidth: number) => Math.max(leastWidth, Math.min(WORLD_MAP_MAX_WIDTH, screenWidth - 2 * (CARD_PADDING + SCREEN_MARGIN)));
+
+/**
+ * Whether any of a portal's art is on screen: its label shows only then, not
+ * pinned to the edge while the portal is off screen (Daniel, 4 Dec: "only show
+ * the different portals and the recommended levels when they appear on the
+ * screen not all the time"). `at` is the portal's foot; the art is `width`
+ * wide and stands 80% above it.
+ */
+export const portalInView = (at: { x: number; y: number }, width: number, screen: { width: number; height: number }) => {
+  const height = width * (223 / 320);
+  return at.x + width / 2 > 0 && at.x - width / 2 < screen.width && at.y + height * 0.2 > 0 && at.y - height * 0.8 < screen.height;
+};
+
+/** A portal label's two lines (name, level) and the gap below them. */
+export const LABEL_HEIGHT = 44;
+
+export const HUD_GRID = 16;
+const HUD_GAP = 4;
+const HUD_TOP_CLEAR = 72;
+export const BAG_BOTTOM = 0;
+export const BAG_HEIGHT = 28;
+/** The Bag's tap box: TapBox's 44-point minimum, with the pill centred in it. */
+export const BAG_BOX = 44;
+/**
+ * The Bag sits under the bars, at their right end, out of the joystick's corner (Daniel, 9 Dec 2026), so the bars
+ * sit 4 points above its pill. Only its tap box's padding reaches under them, and the bars take no touches.
+ */
+export const BARS_BOTTOM = BAG_BOTTOM + (BAG_BOX + BAG_HEIGHT) / 2 + 4;
+export const BARS_CLEAR = BARS_BOTTOM + 44;
+const NOTICE_HALF_WIDTH = 140;
+export const HUD_PIECES = ["attack", 0, 1, 2, 3, "potion", "ultimate"] as const;
+
+export type HudPiece = (typeof HUD_PIECES)[number];
+export type HudScreen = { width: number; height: number; rightEdge: number; insets: { top: number; bottom: number } };
+
+const sizes: Record<HudPiece, number> = { attack: ATTACK_SIZE, potion: POTION_RING_SIZE, ultimate: ULTIMATE_SIZE, 0: SKILL_RING_SIZE, 1: SKILL_RING_SIZE, 2: SKILL_RING_SIZE, 3: SKILL_RING_SIZE };
+export const pieceSize = (piece: HudPiece) => sizes[piece];
+export const spotOf = (spots: HudLayout, piece: HudPiece) => (typeof piece === "number" ? spots.skills[piece] : spots[piece]);
+const withSpot = (spots: HudLayout, piece: HudPiece, spot: HudSpot): HudLayout =>
+  typeof piece === "number" ? { ...spots, skills: spots.skills.map((was, i) => (i === piece ? spot : was)) } : { ...spots, [piece]: spot };
+
+const ULTIMATE_GAP = ULTIMATE_BOTTOM - ATTACK_BOTTOM - ATTACK_SIZE;
+const aboveAttack = (attack: HudSpot): HudSpot => ({ right: attack.right + (ATTACK_SIZE - ULTIMATE_SIZE) / 2, bottom: attack.bottom + ATTACK_SIZE + ULTIMATE_GAP });
+
+export const defaultSpots = (screen: HudScreen): HudLayout => ({
+  skills: SKILL_RINGS.map((ring) => ({ right: Math.max(SKILL_EDGE, ring.right + screen.rightEdge), bottom: ring.bottom + screen.insets.bottom })),
+  potion: { right: POTIONS_RIGHT + screen.rightEdge, bottom: (potionsLifted(screen.width, screen.rightEdge) ? POTIONS_LIFT : 0) + POTION_BOTTOM + screen.insets.bottom },
+  attack: { right: ATTACK_NUDGE + screen.rightEdge, bottom: ATTACK_BOTTOM + screen.insets.bottom },
+  ultimate: aboveAttack({ right: ATTACK_NUDGE + screen.rightEdge, bottom: ATTACK_BOTTOM + screen.insets.bottom }),
+});
+
+export const sameSpots = (a: HudLayout, b: HudLayout) => HUD_PIECES.every((piece) => spotOf(a, piece).right === spotOf(b, piece).right && spotOf(a, piece).bottom === spotOf(b, piece).bottom);
+
+const onGrid = (low: number, high: number) => {
+  const from = Math.ceil(low / HUD_GRID) * HUD_GRID;
+  const to = Math.floor(high / HUD_GRID) * HUD_GRID;
+  return from <= to ? { from, to } : { from: low, to: Math.max(low, high) };
+};
+
+export const spotBounds = (piece: HudPiece, screen: HudScreen) => {
+  const size = pieceSize(piece);
+  return {
+    right: onGrid(Math.max(SKILL_EDGE, screen.rightEdge - ATTACK_EDGE), screen.width / 2 - size),
+    bottom: onGrid(screen.insets.bottom + SKILL_EDGE, screen.height - screen.insets.top - HUD_TOP_CLEAR - size),
+  };
+};
+
+const within = (n: number, range: { from: number; to: number }) => Math.min(range.to, Math.max(range.from, n));
+
+export const snapSpot = (piece: HudPiece, want: HudSpot, screen: HudScreen): HudSpot => {
+  const bounds = spotBounds(piece, screen);
+  return { right: within(Math.round(want.right / HUD_GRID) * HUD_GRID, bounds.right), bottom: within(Math.round(want.bottom / HUD_GRID) * HUD_GRID, bounds.bottom) };
+};
+
+type Ring = { x: number; y: number; r: number };
+const ringAt = (piece: HudPiece, spot: HudSpot): Ring => {
+  const r = pieceSize(piece) / 2;
+  return { x: spot.right + r, y: spot.bottom + r, r };
+};
+const touching = (a: Ring, b: Ring) => Math.hypot(a.x - b.x, a.y - b.y) < a.r + b.r + HUD_GAP;
+type Box = { right: { from: number; to: number }; bottom: { from: number; to: number } };
+const barsBox = (screen: HudScreen): Box => {
+  const half = barsHalfWidth(screen.width, screen.rightEdge);
+  return { right: { from: screen.width / 2 - half, to: screen.width / 2 + half }, bottom: { from: 0, to: screen.insets.bottom + BARS_CLEAR } };
+};
+const overBox = (ring: Ring, box: Box) => {
+  const dx = Math.max(box.right.from - ring.x, 0, ring.x - box.right.to);
+  const dy = Math.max(box.bottom.from - ring.y, 0, ring.y - box.bottom.to);
+  return Math.hypot(dx, dy) < ring.r;
+};
+
+type Placed = { piece: HudPiece; spot: HudSpot }[];
+
+export const clashes = (piece: HudPiece, spot: HudSpot, others: Placed, screen: HudScreen) => {
+  const ring = ringAt(piece, spot);
+  return overBox(ring, barsBox(screen)) || others.some((other) => other.piece !== piece && touching(ring, ringAt(other.piece, other.spot)));
+};
+
+const nearestFree = (piece: HudPiece, want: HudSpot, others: Placed, screen: HudScreen): HudSpot | null => {
+  const target = snapSpot(piece, want, screen);
+  if (!clashes(piece, target, others, screen)) return target;
+  const bounds = spotBounds(piece, screen);
+  let best: HudSpot | null = null;
+  let bestAway = Infinity;
+  for (let right = bounds.right.from; right <= bounds.right.to; right += HUD_GRID) {
+    for (let bottom = bounds.bottom.from; bottom <= bounds.bottom.to; bottom += HUD_GRID) {
+      const away = Math.hypot(right - target.right, bottom - target.bottom);
+      if (away >= bestAway || clashes(piece, { right, bottom }, others, screen)) continue;
+      best = { right, bottom };
+      bestAway = away;
+    }
+  }
+  return best;
+};
+
+const placedOf = (spots: HudLayout, shown: readonly HudPiece[]): Placed => shown.map((piece) => ({ piece, spot: spotOf(spots, piece) }));
+
+export const placeSpot = (spots: HudLayout, piece: HudPiece, want: HudSpot, screen: HudScreen, shown: readonly HudPiece[] = HUD_PIECES): HudLayout => {
+  const spot = nearestFree(piece, want, placedOf(spots, shown), screen);
+  return spot ? withSpot(spots, piece, spot) : spots;
+};
+
+export const shownSpots = (spots: HudLayout, withUltimate: boolean): HudSpots => (withUltimate ? spots : { skills: spots.skills, potion: spots.potion, attack: spots.attack });
+
+export const fitSpots = (saved: HudSpots | undefined, screen: HudScreen): HudLayout => {
+  const fallback = defaultSpots(screen);
+  if (!saved) return fallback;
+  const wanted: HudLayout = { ...saved, attack: saved.attack ?? fallback.attack, ultimate: saved.ultimate ?? fallback.ultimate };
+  let fitted = fallback;
+  const placed: Placed = [];
+  for (const piece of HUD_PIECES) {
+    const want = piece === "ultimate" && !saved.ultimate ? aboveAttack(fitted.attack) : spotOf(wanted, piece);
+    const spot = nearestFree(piece, want, placed, screen);
+    if (!spot) return fallback;
+    placed.push({ piece, spot });
+    fitted = withSpot(fitted, piece, spot);
+  }
+  return fitted;
+};
+
+export const NOTICE_GAP = 6;
+export const NOTICE_HEIGHT = 80;
+type HudBox = { right: number; bottom: number; size: number };
+
+const inBand = (box: HudBox, bottom: number, height: number) => box.bottom < bottom + height && box.bottom + box.size > bottom;
+
+export const noticeSpan = (width: number, bottom: number, boxes: readonly HudBox[], height = NOTICE_HEIGHT) => {
+  let left = width / 2 - NOTICE_HALF_WIDTH;
+  let right = width / 2 + NOTICE_HALF_WIDTH;
+  for (const box of boxes) {
+    const boxLeft = width - box.right - box.size;
+    const boxRight = width - box.right;
+    if (!inBand(box, bottom, height) || boxRight <= left || boxLeft >= right) continue;
+    if (boxLeft + box.size / 2 >= width / 2) right = Math.min(right, boxLeft - NOTICE_GAP);
+    else left = Math.max(left, boxRight + NOTICE_GAP);
+  }
+  return { left, width: Math.max(0, right - left) };
+};
+
+export const NOTICE_MIN_WIDTH = 240;
+
+export const noticeSpot = (screen: { width: number; height: number; top: number }, bottom: number, boxes: readonly HudBox[], height = NOTICE_HEIGHT) => {
+  let at = bottom;
+  let widest = { ...noticeSpan(screen.width, at, boxes, height), bottom: at };
+  for (let tries = 0; tries < boxes.length && widest.width < NOTICE_MIN_WIDTH; tries++) {
+    const blocking = boxes.filter((box) => inBand(box, at, height));
+    if (blocking.length === 0) break;
+    at = Math.max(...blocking.map((box) => box.bottom + box.size)) + NOTICE_GAP;
+    if (at + height > screen.height - screen.top - HUD_TOP_CLEAR) break;
+    const span = { ...noticeSpan(screen.width, at, boxes, height), bottom: at };
+    if (span.width > widest.width) widest = span;
+  }
+  return widest;
+};

@@ -30,6 +30,7 @@ export const FooterAction = ({
   bottomOffset: extraOffset = 0,
   avoidKeyboard = true,
   hidden = false,
+  leading,
 }: {
   title: string;
   onPress: () => void;
@@ -49,6 +50,8 @@ export const FooterAction = ({
   avoidKeyboard?: boolean;
   // Faded out and untappable, e.g. Save and Cancel while nothing has changed.
   hidden?: boolean;
+  // A round icon button at the far left. It stays shown while the rest is hidden.
+  leading?: FooterIconAction;
 }) => {
   const t = useAppTheme();
   const bottomOffset = extraOffset + useBottomLift();
@@ -144,119 +147,132 @@ export const FooterAction = ({
       ]}
     >
       <Animated.View
-        pointerEvents={hidden ? "none" : "box-none"}
-        accessibilityElementsHidden={hidden}
-        importantForAccessibility={hidden ? "no-hide-descendants" : "auto"}
-        style={{ opacity: fade, transform: [{ translateY: Animated.multiply(lift, -1) }] }}
+        pointerEvents="box-none"
+        style={{ transform: [{ translateY: Animated.multiply(lift, -1) }] }}
       >
-        {note ? (
-          <View
-            style={[
-              styles.footerNote,
-              { backgroundColor: t.card, borderColor: t.warning },
-              t.shadowFloat,
-            ]}
-          >
-            <Ionicons name="warning-outline" size={16} color={t.warning} />
-            <Text
-              style={[
-                typography.caption,
-                styles.footerNoteText,
-                { color: t.warning },
-              ]}
-            >
-              {note}
-            </Text>
-          </View>
-        ) : null}
-        <View style={styles.inlineRow}>
-          {onInfo && (
-            <Pressable
-              onPress={onInfo}
-              accessibilityRole="button"
-              accessibilityLabel="How it works"
-              style={[styles.footerInfoBtn, { backgroundColor: t.card }, t.shadowFloat]}
-            >
-              <Ionicons name="information-circle-outline" size={22} color={t.primary} />
-            </Pressable>
-          )}
-          {secondary ? (
-            <View style={[{ borderRadius: radius.lg - 2 }, t.shadowFloat]}>
-              <Pressable
-                onPress={secondary.onPress}
-                disabled={secondary.disabled}
-                accessibilityRole="button"
-                accessibilityLabel={secondary.accessibilityLabel ?? secondary.title}
-                accessibilityState={{ disabled: Boolean(secondary.disabled) }}
-                style={({ pressed }) => [
-                  styles.footerAction,
-                  styles.footerSecondary,
-                  { backgroundColor: t.card, borderColor: t.border },
-                  secondary.disabled && { opacity: 0.5 },
-                  pressed && !secondary.disabled && { opacity: 0.7 },
-                ]}
-              >
-                {secondary.icon ? (
-                  <Ionicons name={secondary.icon} size={16} color={t.dark ? t.text : t.primary} />
-                ) : null}
-                <Text style={[styles.footerSecondaryText, { color: t.dark ? t.text : t.primary }]}>
-                  {secondary.title}
-                </Text>
-              </Pressable>
-            </View>
-          ) : null}
-          {cancel ? (
+        <Animated.View
+          pointerEvents={hidden ? "none" : "box-none"}
+          accessibilityElementsHidden={hidden}
+          importantForAccessibility={hidden ? "no-hide-descendants" : "auto"}
+          style={{ opacity: fade }}
+        >
+          {note ? (
             <View
               style={[
-                { flex: 1, borderRadius: radius.lg - 2 },
+                styles.footerNote,
+                { backgroundColor: t.card, borderColor: t.warning },
+                t.shadowFloat,
+              ]}
+            >
+              <Ionicons name="warning-outline" size={16} color={t.warning} />
+              <Text
+                style={[
+                  typography.caption,
+                  styles.footerNoteText,
+                  { color: t.warning },
+                ]}
+              >
+                {note}
+              </Text>
+            </View>
+          ) : null}
+        </Animated.View>
+        <View pointerEvents="box-none" style={styles.inlineRow}>
+          {leading ? <FooterIconButton {...leading} size={FOOTER_ACTION_HEIGHT} /> : null}
+          <Animated.View
+            pointerEvents={hidden ? "none" : "box-none"}
+            accessibilityElementsHidden={hidden}
+            importantForAccessibility={hidden ? "no-hide-descendants" : "auto"}
+            style={[styles.inlineRow, { flex: 1, opacity: fade }]}
+          >
+            {onInfo && (
+              <Pressable
+                onPress={onInfo}
+                accessibilityRole="button"
+                accessibilityLabel="How it works"
+                style={[styles.footerInfoBtn, { backgroundColor: t.card }, t.shadowFloat]}
+              >
+                <Ionicons name="information-circle-outline" size={22} color={t.primary} />
+              </Pressable>
+            )}
+            {secondary ? (
+              <View style={[{ borderRadius: radius.lg - 2 }, t.shadowFloat]}>
+                <Pressable
+                  onPress={secondary.onPress}
+                  disabled={secondary.disabled}
+                  accessibilityRole="button"
+                  accessibilityLabel={secondary.accessibilityLabel ?? secondary.title}
+                  accessibilityState={{ disabled: Boolean(secondary.disabled) }}
+                  style={({ pressed }) => [
+                    styles.footerAction,
+                    styles.footerSecondary,
+                    { backgroundColor: t.card, borderColor: t.border },
+                    secondary.disabled && { opacity: 0.5 },
+                    pressed && !secondary.disabled && { opacity: 0.7 },
+                  ]}
+                >
+                  {secondary.icon ? (
+                    <Ionicons name={secondary.icon} size={16} color={t.dark ? t.text : t.primary} />
+                  ) : null}
+                  <Text style={[styles.footerSecondaryText, { color: t.dark ? t.text : t.primary }]}>
+                    {secondary.title}
+                  </Text>
+                </Pressable>
+              </View>
+            ) : null}
+            {cancel ? (
+              <View
+                style={[
+                  { flex: 1, borderRadius: radius.lg - 2 },
+                  t.shadowFloat,
+                ]}
+              >
+                <Pressable
+                  onPress={cancel.onPress}
+                  disabled={cancel.disabled}
+                  accessibilityRole="button"
+                  accessibilityState={{ disabled: Boolean(cancel.disabled) }}
+                  style={({ pressed }) => [
+                    styles.footerAction,
+                    {
+                      backgroundColor: t.card,
+                      borderWidth: 1.5,
+                      borderColor: cancel.disabled ? t.separator : t.border,
+                    },
+                    pressed && !cancel.disabled && { opacity: 0.7 },
+                  ]}
+                >
+                  <Text style={[styles.footerActionText, { color: cancel.disabled ? t.faint : t.text }]}>
+                    {cancel.title ?? "Cancel"}
+                  </Text>
+                </Pressable>
+              </View>
+            ) : null}
+            <Animated.View
+              style={[
+                { flex: 1, borderRadius: radius.lg - 2, transform: [{ scale }] },
                 t.shadowFloat,
               ]}
             >
               <Pressable
-                onPress={cancel.onPress}
-                disabled={cancel.disabled}
+                onPress={onPress}
+                onPressIn={() =>
+                  Animated.spring(scale, { toValue: 0.97, useNativeDriver: USE_NATIVE_DRIVER, speed: 50, bounciness: 0 }).start()
+                }
+                onPressOut={() =>
+                  Animated.spring(scale, { toValue: 1, useNativeDriver: USE_NATIVE_DRIVER, speed: 20, bounciness: 6 }).start()
+                }
+                disabled={disabled}
                 accessibilityRole="button"
-                accessibilityState={{ disabled: Boolean(cancel.disabled) }}
-                style={({ pressed }) => [
+                accessibilityState={{ disabled: Boolean(disabled) }}
+                style={[
                   styles.footerAction,
-                  {
-                    backgroundColor: t.card,
-                    borderWidth: 1.5,
-                    borderColor: cancel.disabled ? t.separator : t.border,
-                  },
-                  pressed && !cancel.disabled && { opacity: 0.7 },
+                  { backgroundColor: disabled ? t.ghost : t.primary },
                 ]}
               >
-                <Text style={[styles.footerActionText, { color: cancel.disabled ? t.faint : t.text }]}>
-                  {cancel.title ?? "Cancel"}
-                </Text>
+                <Text style={[styles.footerActionText, { color: disabled ? t.faint : t.onPrimary }]}>{title}</Text>
               </Pressable>
-            </View>
-          ) : null}
-          <Animated.View
-            style={[
-              { flex: 1, borderRadius: radius.lg - 2, transform: [{ scale }] },
-              t.shadowFloat,
-            ]}
-          >
-            <Pressable
-              onPress={onPress}
-              onPressIn={() =>
-                Animated.spring(scale, { toValue: 0.97, useNativeDriver: USE_NATIVE_DRIVER, speed: 50, bounciness: 0 }).start()
-              }
-              onPressOut={() =>
-                Animated.spring(scale, { toValue: 1, useNativeDriver: USE_NATIVE_DRIVER, speed: 20, bounciness: 6 }).start()
-              }
-              disabled={disabled}
-              accessibilityRole="button"
-              accessibilityState={{ disabled: Boolean(disabled) }}
-              style={[
-                styles.footerAction,
-                { backgroundColor: disabled ? t.ghost : t.primary },
-              ]}
-            >
-              <Text style={[styles.footerActionText, { color: disabled ? t.faint : t.onPrimary }]}>{title}</Text>
-            </Pressable>
+            </Animated.View>
           </Animated.View>
         </View>
       </Animated.View>
@@ -264,7 +280,7 @@ export const FooterAction = ({
   );
 };
 
-type FooterIconAction = {
+export type FooterIconAction = {
   icon: keyof typeof Ionicons.glyphMap;
   accessibilityLabel: string;
   onPress: () => void;
@@ -273,8 +289,17 @@ type FooterIconAction = {
 };
 
 const FOOTER_ICON_SIZE = 52;
+// styles.footerAction's height, so a leading icon lines up with the button.
+const FOOTER_ACTION_HEIGHT = 50;
 
-const FooterIconButton = ({ icon, accessibilityLabel, onPress, badge, primary }: FooterIconAction) => {
+const FooterIconButton = ({
+  icon,
+  accessibilityLabel,
+  onPress,
+  badge,
+  primary,
+  size = FOOTER_ICON_SIZE,
+}: FooterIconAction & { size?: number }) => {
   const t = useAppTheme();
   const { scale, onPressIn, onPressOut } = usePressScale(0.94);
   const iconColour = primary ? t.onPrimary : t.dark ? t.text : t.primary;
@@ -289,8 +314,8 @@ const FooterIconButton = ({ icon, accessibilityLabel, onPress, badge, primary }:
         style={[
           styles.iconButton,
           {
-            width: FOOTER_ICON_SIZE,
-            height: FOOTER_ICON_SIZE,
+            width: size,
+            height: size,
             backgroundColor: primary ? t.primary : t.card,
           },
           !primary && { borderWidth: 1.5, borderColor: t.border },
@@ -307,7 +332,14 @@ const FooterIconButton = ({ icon, accessibilityLabel, onPress, badge, primary }:
   );
 };
 
-export const FooterIconActions = ({ actions }: { actions: FooterIconAction[] }) => {
+// Round icon buttons on the right; `leading`, when given, sits alone on the left.
+export const FooterIconActions = ({
+  actions,
+  leading,
+}: {
+  actions: FooterIconAction[];
+  leading?: FooterIconAction;
+}) => {
   const reportFooterHeight = useContext(FooterHeightContext);
   const lift = useBottomLift();
   useEffect(() => () => reportFooterHeight(0), [reportFooterHeight]);
@@ -318,6 +350,12 @@ export const FooterIconActions = ({ actions }: { actions: FooterIconAction[] }) 
       style={[styles.footerWrap, lift ? { bottom: FOOTER_GAP + lift } : null]}
     >
       <View pointerEvents="box-none" style={[styles.inlineRow, { justifyContent: "flex-end" }]}>
+        {leading ? (
+          <>
+            <FooterIconButton {...leading} />
+            <View pointerEvents="none" style={{ flex: 1 }} />
+          </>
+        ) : null}
         {actions.map((action) => (
           <FooterIconButton key={action.icon} {...action} />
         ))}

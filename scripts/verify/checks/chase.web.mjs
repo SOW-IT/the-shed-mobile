@@ -17,6 +17,7 @@ import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { pauseClock } from "../../lib/pageClock.mjs";
+import { failureLine } from "../../lib/checkError.mjs";
 
 const arg = (name) => {
   const index = process.argv.indexOf(`--${name}`);
@@ -40,11 +41,11 @@ const consoleErrors = [];
 const run = async (label, steps) => {
   const page = await browser.newPage({ ...PINNED, viewport: { width: 430, height: 900 } });
   page.setDefaultTimeout(TIMEOUT_MS);
-  page.on("pageerror", (error) => consoleErrors.push(`${label}: ${String(error).split("\n")[0]}`));
+  page.on("pageerror", (error) => consoleErrors.push(`${label}: ${failureLine(error)}`));
   try {
     await steps(page);
   } catch (error) {
-    failures.push(`${label}: ${String(error).split("\n")[0]}`);
+    failures.push(`${label}: ${failureLine(error)}`);
     await page.screenshot({ path: `${OUT}/failed-${label}.png` }).catch(() => {});
   } finally {
     await page.close();
