@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.65] - 2026-12-10
+
+### Changed
+- The Plains: the eagle in flight and the yeti in The Mountains have their own pictures now, in place of stand-ins.
+
 ## [2.17.64] - 2026-12-10
 
 ### Changed
