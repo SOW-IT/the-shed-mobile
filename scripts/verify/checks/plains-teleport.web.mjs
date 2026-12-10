@@ -4,6 +4,7 @@ import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
 import { person } from "../../lib/sweepSeedData.mjs";
+import { settledTop } from "../../lib/settledTop.mjs";
 
 const arg = (name) => {
   const index = process.argv.indexOf(`--${name}`);
@@ -46,12 +47,43 @@ try {
   await page.getByTestId("world-map").waitFor();
   await expect(page, "The Forest 1 (Lv. 9) is locked for a Lv. 7 player", (await page.getByTestId("world-map-locked-forest1").count()) === 1);
   await expect(page, "The Plains 3 (Lv. 6) is open to a Lv. 7 player", (await page.getByTestId("world-map-locked-plains3").count()) === 0);
+  const mapTop = await settledTop(page, "world-map-window");
   await page.getByTestId("world-map-spot-forest1").click();
   const notice = page.getByTestId("world-map-notice");
   await notice.waitFor();
+  const mapTopAfter = await settledTop(page, "world-map-window");
+  await expect(page, `the notice moves nothing: the map stays put (its top was at ${mapTop} px, now ${mapTopAfter})`, mapTopAfter === mapTop);
+  const [noticeBox, mapBox] = [await notice.boundingBox(), await page.getByTestId("world-map-window").boundingBox()];
+  await expect(page, "the notice is drawn whole over the top of the map, not under it or off its side", noticeBox !== null && mapBox !== null && noticeBox.y >= mapBox.y && noticeBox.y + noticeBox.height <= mapBox.y + mapBox.height / 2 && noticeBox.x >= mapBox.x && noticeBox.x + noticeBox.width <= mapBox.x + mapBox.width);
   const said = (await notice.textContent()) ?? "";
   await expect(page, `tapping The Forest 1 says "Reach Lv. 9 to go to The Forest 1." (got "${said}")`, said.includes("Reach Lv. 9 to go to The Forest 1."));
   await page.screenshot({ path: `${OUT}/plains-teleport-locked.png` });
+
+  // A place reached with Tab comes into view by moving the map, and the zoom buttons stay in their corner.
+  const outside = await page.evaluate(() => {
+    const window = document.querySelector('[data-testid="world-map-window"]').getBoundingClientRect();
+    // Only a place that can take focus: the one you're on is disabled.
+    const out = [...document.querySelectorAll('[data-testid^="world-map-spot-"]')].filter((spot) => spot.getAttribute("aria-disabled") !== "true" && spot.tabIndex >= 0).find((spot) => {
+      const box = spot.getBoundingClientRect();
+      return box.left < window.left || box.right > window.right || box.top < window.top || box.bottom > window.bottom;
+    });
+    return out?.dataset.testid ?? null;
+  });
+  await expect(page, "some place starts outside the map window, so focusing it tests something", outside !== null);
+  if (outside) {
+    await page.getByTestId(outside).focus();
+    const shown = await page
+      .waitForFunction((id) => {
+        const window = document.querySelector('[data-testid="world-map-window"]').getBoundingClientRect();
+        const box = document.querySelector(`[data-testid="${id}"]`).getBoundingClientRect();
+        return box.left >= window.left - 1 && box.right <= window.right + 1 && box.top >= window.top - 1 && box.bottom <= window.bottom + 1;
+      }, outside, { timeout: 5_000 })
+      .then(() => true, () => false);
+    await expect(page, `focusing ${outside} brings it into the map window`, shown);
+    const [zoomBox, windowBox] = [await page.getByTestId("world-map-zoom-in").boundingBox(), await page.getByTestId("world-map-window").boundingBox()];
+    await expect(page, "after the focus the zoom buttons are still in the window's right half", zoomBox !== null && windowBox !== null && zoomBox.x >= windowBox.x + windowBox.width / 2 && zoomBox.x + zoomBox.width <= windowBox.x + windowBox.width);
+    await page.screenshot({ path: `${OUT}/plains-teleport-focused.png` });
+  }
 
   await page.getByTestId("world-map-spot-plains3").click();
   await page.getByTestId("teleport-yes").click();

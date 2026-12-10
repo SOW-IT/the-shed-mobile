@@ -44,6 +44,7 @@ import { FlyingArrow } from "./FlyingArrow";
 import { MonsterArt, MovingMonsterArt } from "./MonsterArt";
 import { THROW_FOLLOW_MS } from "./monsterPose";
 import { TapBox } from "./TapBox";
+import { PopIn } from "./PopIn";
 import { ATTACK_EDGE, ATTACK_SIZE, BAG_BOTTOM, BAG_BOX, BAG_HEIGHT, BARS_BOTTOM, BARS_CLEAR, barsHalfWidth, fitSpots, LABEL_HEIGHT, LABEL_WIDTH, labelSpot, NOTICE_GAP, noticeSpot, portalInView, POTION_RING_SIZE, SKILL_BOX_SIZE, SKILL_ICON_SIZE, SKILL_RING_SIZE, SKILL_RINGS, ULTIMATE_KEY, ULTIMATE_SIZE, type ButtonRow, type HudScreen } from "./hudLayout";
 import { HudEditor } from "./HudEditor";
 import { UltimateButton } from "./UltimateButton";
@@ -932,13 +933,15 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
       ) : null}
       {game.defeated ? (
         <View style={styles.scrim} testID="plains-defeated">
-          <View ref={defeatBox} style={styles.card}>
-            <Text style={styles.cardTitle}>You were defeated.</Text>
-            <Text style={styles.cardBody}>{`You lost ${game.defeated.lost} EXP.`}</Text>
-            <Pressable style={styles.cardButton} accessibilityRole="button" onPress={leave} disabled={leaving}>
-              <Text style={styles.cardButtonText}>Back to the Garden</Text>
-            </Pressable>
-          </View>
+          <PopIn>
+            <View ref={defeatBox} style={styles.card}>
+              <Text style={styles.cardTitle}>You were defeated.</Text>
+              <Text style={styles.cardBody}>{`You lost ${game.defeated.lost} EXP.`}</Text>
+              <Pressable style={styles.cardButton} accessibilityRole="button" onPress={leave} disabled={leaving}>
+                <Text style={styles.cardButtonText}>Back to the Garden</Text>
+              </Pressable>
+            </View>
+          </PopIn>
         </View>
       ) : null}
       {game.status === "denied" || game.status === "unavailable" || game.status === "replaced" ? (

@@ -8,6 +8,7 @@ import { PARTY_ASK_MS, PARTY_MAX, type PartyAskKind } from "@shared/plainsParty"
 import type { SeenFighter } from "@shared/plainsRoom";
 import { garden, hud, plains as colours } from "../palette";
 import { sameEntries, useFrame, type Frames } from "./frames";
+import { PopIn } from "./PopIn";
 import { TapBox } from "./TapBox";
 import type { FieldView, PartyAskShown, PartyNote } from "./usePlainsRoom";
 
@@ -67,7 +68,7 @@ export const PartyCard = ({ party, onKick, onLeave, onClose }: { party: PartySho
   return (
     <View style={styles.scrim} testID="plains-party-card">
       <Pressable style={StyleSheet.absoluteFill} accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} />
-      <View style={styles.card}>
+      <PopIn style={styles.card}>
         <View style={styles.header}>
           <Text style={styles.title} accessibilityRole="header">{`Party (${party.members.length} of ${PARTY_MAX})`}</Text>
           <TapBox box={styles.close} look={styles.closeIcon} accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} testID="plains-party-close">
@@ -96,7 +97,7 @@ export const PartyCard = ({ party, onKick, onLeave, onClose }: { party: PartySho
         <TapBox box={styles.leaveBox} look={styles.leave} accessibilityRole="button" disabled={busy} dim={busy} onPress={() => act(onLeave)} testID="plains-party-leave">
           <Text style={styles.leaveText}>Leave party</Text>
         </TapBox>
-      </View>
+      </PopIn>
     </View>
   );
 };

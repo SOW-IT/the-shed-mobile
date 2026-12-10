@@ -20,6 +20,7 @@ import {
   panCamera,
   pinchCamera,
   revealHere,
+  revealSpot,
   REGION_TITLE_FONT,
   regionTitleBox,
   regionTitleScale,
@@ -140,6 +141,24 @@ describe("the World map's camera", () => {
     expect(onScreen(tucked, SPOTS.garden).x + spotBoxes(2, "The Garden").here.left).toBeGreaterThanOrEqual(0);
     const wide = { width: 40, height: 40 };
     expect(revealHere({ scale: 2, x: -60, y: -20 }, SPOTS.garden, wide)).toEqual(clampCamera({ scale: 2, x: -60, y: -20 }, wide));
+  });
+
+  test("focusing a place off the window pans just enough to show it, and leaves a shown one alone", () => {
+    const camera = openingCamera(2, SPOTS.garden, PHONE);
+    let moved = 0;
+    for (const place of ["plains1", "forest1", "beach1"] as const) {
+      const title = PLAINS[place].title;
+      const shown = revealSpot(camera, SPOTS[place], title, PHONE);
+      const at = onScreen(shown, SPOTS[place]);
+      const box = touchBox(2, title);
+      expect(at.x + box.left, place).toBeGreaterThanOrEqual(-0.5);
+      expect(at.x + box.right, place).toBeLessThanOrEqual(PHONE.width + 0.5);
+      expect(at.y + box.top, place).toBeGreaterThanOrEqual(-0.5);
+      expect(at.y + box.bottom, place).toBeLessThanOrEqual(PHONE.height + 0.5);
+      expect(revealSpot(shown, SPOTS[place], title, PHONE), `${place} again`).toEqual(shown);
+      if (shown.x !== camera.x || shown.y !== camera.y) moved++;
+    }
+    expect(moved, "at least one of them started off the window").toBeGreaterThan(0);
   });
 
   test("dragging pans, and stops at the board's edges", () => {

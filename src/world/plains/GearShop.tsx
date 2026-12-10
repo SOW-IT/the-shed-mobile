@@ -19,6 +19,7 @@ import { GearThumb } from "./GearThumb";
 import { packPrice, packsThatFit, POTION_CARRY_MAX, POTIONS, potionsOf, type PotionId } from "@shared/plainsPotions";
 import { gearSoldBy, potionsSoldBy, type GearKeeper } from "@shared/plainsShops";
 import { PotionIcon } from "./PotionIcon";
+import { PopIn } from "./PopIn";
 import { TapBox } from "./TapBox";
 import { useShopTraded } from "../shopArea";
 
@@ -378,7 +379,7 @@ type Asking = { name: string; price: number; art: ReactNode; buy: () => Promise<
 
 const BuyConfirm = ({ asking, balance, onBuy, onCancel }: { asking: Asking; balance: number; onBuy: () => void; onCancel: () => void }) => (
   <View style={styles.confirmScrim} testID="wilfred-confirm">
-    <View style={styles.confirmCard} accessibilityViewIsModal>
+    <PopIn style={styles.confirmCard} accessibilityViewIsModal>
       {asking.art}
       <Text style={styles.confirmTitle} accessibilityRole="header">{`Buy the ${asking.name}?`}</Text>
       <View style={styles.confirmLine} accessible accessibilityLabel={`${asking.price} coins, leaving ${balance - asking.price}`}>
@@ -401,7 +402,7 @@ const BuyConfirm = ({ asking, balance, onBuy, onCancel }: { asking: Asking; bala
           <Text style={styles.buyText}>Buy</Text>
         </TapBox>
       </View>
-    </View>
+    </PopIn>
   </View>
 );
 

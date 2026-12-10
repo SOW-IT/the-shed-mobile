@@ -11,6 +11,7 @@ import type { SeenFighter } from "@shared/plainsRoom";
 import { garden, hud, plains as plainsColours } from "../palette";
 import { FighterGearRows } from "./FighterGear";
 import { JobBadge } from "./JobBadge";
+import { PopIn } from "./PopIn";
 import { SKILL_ICONS } from "./skillIcons";
 import { TapBox } from "./TapBox";
 import type { PartyAction } from "./PartyPanel";
@@ -101,7 +102,7 @@ export const FighterCard = ({ fighter, mine = false, party, onProfile, onClose }
   return (
     <View style={styles.scrim} testID="fighter-card">
       <Pressable style={StyleSheet.absoluteFill} accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} />
-      <View style={styles.card}>
+      <PopIn style={styles.card}>
         <View style={styles.header}>
           {fighter.job ? <JobBadge job={fighter.job} size={20} /> : null}
           <Text style={styles.title} accessibilityRole="header" numberOfLines={1} testID="fighter-card-name">
@@ -117,7 +118,7 @@ export const FighterCard = ({ fighter, mine = false, party, onProfile, onClose }
           {gearPart}
           {restPart}
         </ScrollView>
-      </View>
+      </PopIn>
     </View>
   );
 };

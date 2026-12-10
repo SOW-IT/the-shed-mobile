@@ -6,6 +6,7 @@ import { api } from "../../../convex/_generated/api";
 import { GoldCoin } from "@/components/games/GoldCoin";
 import { MONSTERS, PLAINS, PLAINS_MAPS, progressTotal, questCount, questExp, questGoal, questOpen, questProgress, questProgressText, questReady, QUESTS, questsOn, questTargets, recommendedLabel, settledProgress, type Kills, type PlainsMap, type QuestId, type QuestState } from "@shared/plains";
 import { garden, hud, plains as colours } from "../palette";
+import { FloatNote } from "./FloatNote";
 import { PanelFrame, PanelTitle } from "./MenuPanel";
 import { MONSTER_ART } from "./plainsArt";
 import { openQuestMap, questMaps, type QuestMapGroup } from "./questMaps";
@@ -136,31 +137,34 @@ export const QuestsTab = ({ unsavedKills, acceptIn, atSignpost, onClaim, onClose
     if (!open) requestAnimationFrame(() => scrollTo(map));
   };
   return (
-    <ScrollView ref={scroller} contentContainerStyle={styles.tabBody} onScrollBeginDrag={() => (settled.current = true)} onContentSizeChange={() => (settled.current ? undefined : scrollTo(first))} testID="quest-maps">
-      {problem ? <Text style={styles.problem}>{problem}</Text> : null}
-      {groups.map((group) => {
-        const open = toggled[group.map] ?? group.map === first;
-        return (
-          <MapGroup key={group.map} group={group} here={group.map === acceptIn} open={open} onToggle={() => toggle(group.map, open)} onPlaced={(y) => place(group.map, y)}>
-            {group.shown.map((id) => (
-              <QuestRow
-                key={id}
-                id={id}
-                saved={mine?.quests?.[id]}
-                unsaved={group.map === acceptIn ? unsavedKills : {}}
-                ready={mine !== undefined}
-                here={group.map === acceptIn}
-                grouped
-                canClaim={group.map === acceptIn && atSignpost}
-                claiming={claiming === id}
-                onAccept={take}
-                onClaim={claim}
-              />
-            ))}
-          </MapGroup>
-        );
-      })}
-    </ScrollView>
+    <View style={styles.tabWrap}>
+      <ScrollView ref={scroller} contentContainerStyle={styles.tabBody} onScrollBeginDrag={() => (settled.current = true)} onContentSizeChange={() => (settled.current ? undefined : scrollTo(first))} testID="quest-maps">
+        {groups.map((group) => {
+          const open = toggled[group.map] ?? group.map === first;
+          return (
+            <MapGroup key={group.map} group={group} here={group.map === acceptIn} open={open} onToggle={() => toggle(group.map, open)} onPlaced={(y) => place(group.map, y)}>
+              {group.shown.map((id) => (
+                <QuestRow
+                  key={id}
+                  id={id}
+                  saved={mine?.quests?.[id]}
+                  unsaved={group.map === acceptIn ? unsavedKills : {}}
+                  ready={mine !== undefined}
+                  here={group.map === acceptIn}
+                  grouped
+                  canClaim={group.map === acceptIn && atSignpost}
+                  claiming={claiming === id}
+                  onAccept={take}
+                  onClaim={claim}
+                />
+              ))}
+            </MapGroup>
+          );
+        })}
+      </ScrollView>
+      {/* Over the list, not its first row: a problem line there pushed every quest down a line. */}
+      <FloatNote text={problem} testID="quest-problem" />
+    </View>
   );
 };
 
@@ -342,6 +346,7 @@ const QuestRow = ({ id, saved, unsaved, ready, here, grouped, canClaim, claiming
 
 const styles = StyleSheet.create({
   body: { gap: 14, padding: 14 },
+  tabWrap: { flexShrink: 1 },
   tabBody: { gap: 8, padding: 10 },
   group: { borderRadius: 16, borderWidth: 1.5, borderBottomWidth: 3, borderColor: hud.chipRing, backgroundColor: hud.card, overflow: "hidden" },
   groupOpen: { borderColor: colours.skillLineOn },

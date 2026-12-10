@@ -24,6 +24,7 @@ import { KEEPER_JOB, type Keeper } from "../shopTabs";
 import { GearThumb } from "./GearThumb";
 import { JobBadge } from "./JobBadge";
 import { MovesCard } from "./MovesCard";
+import { PopIn } from "./PopIn";
 import { classStats, isRanged } from "./skillStats";
 import { StatChips } from "./StatChips";
 import { TapBox } from "./TapBox";
@@ -194,7 +195,7 @@ export const ClassTab = ({
 
       {confirm === "choose" ? (
         <View style={styles.confirmScrim} testID="class-choose-confirm">
-          <View style={styles.confirmCard} accessibilityViewIsModal>
+          <PopIn style={styles.confirmCard} accessibilityViewIsModal>
             <JobBadge job={npcJob} size={36} />
             <Text style={styles.confirmTitle} accessibilityRole="header">{`Become ${jobArticle(npcJob)}?`}</Text>
             <Text style={styles.confirmBody}>
@@ -220,11 +221,11 @@ export const ClassTab = ({
                 <Text style={styles.primaryText}>Confirm</Text>
               </TapBox>
             </View>
-          </View>
+          </PopIn>
         </View>
       ) : confirm === "reset" ? (
         <View style={styles.confirmScrim} testID="class-reset-confirm">
-          <View style={styles.confirmCard} accessibilityViewIsModal>
+          <PopIn style={styles.confirmCard} accessibilityViewIsModal>
             <Text style={styles.confirmTitle} accessibilityRole="header">Reset your class?</Text>
             <Text style={styles.confirmBody}>
               Your level, EXP and completed class quest stay. Any class gear is unequipped to your Bag.
@@ -260,7 +261,7 @@ export const ClassTab = ({
                 <Text style={styles.primaryText}>Reset</Text>
               </TapBox>
             </View>
-          </View>
+          </PopIn>
         </View>
       ) : null}
     </>

@@ -5,6 +5,7 @@ import { fonts } from "@/theme";
 import { glass, hud } from "../palette";
 import type { Potions } from "@shared/plainsPotions";
 import { FieldsBag } from "./FieldsBag";
+import { PopIn } from "./PopIn";
 import { TapBox } from "./TapBox";
 import type { Loot } from "./unsavedLoot";
 
@@ -12,7 +13,7 @@ export const FieldsCard = ({ unsaved, onClose, potionsNow, hpNow, onEquipped }: 
   return (
     <View style={styles.scrim} testID="plains-fields-card">
       <Pressable style={StyleSheet.absoluteFill} accessibilityRole="button" accessibilityLabel="Close the bag" onPress={onClose} />
-      <View style={styles.card} accessibilityViewIsModal>
+      <PopIn style={styles.card} accessibilityViewIsModal>
         <View style={styles.header}>
           <View style={styles.icon}>
             <Ionicons name="bag-handle" size={18} color={hud.onAccent} />
@@ -28,7 +29,7 @@ export const FieldsCard = ({ unsaved, onClose, potionsNow, hpNow, onEquipped }: 
         <SharpScrollView style={styles.scroll}>
           <FieldsBag unsaved={unsaved} potionsNow={potionsNow} hpNow={hpNow} onEquipped={onEquipped} />
         </SharpScrollView>
-      </View>
+      </PopIn>
     </View>
   );
 };

@@ -1,8 +1,8 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useMutation, useQuery } from "convex/react";
 import { ConvexError } from "convex/values";
-import { useEffect, useState } from "react";
-import { Animated, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useEffect, useRef, useState } from "react";
+import { Animated, Platform, Pressable, ScrollView, StyleSheet, Text, View, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance } from "react-native";
 import { api } from "../../../convex/_generated/api";
 import { USE_NATIVE_DRIVER } from "@/theme";
 import { canRaise, learnedOf, pointsLeft, SKILL_IDS, SKILL_MAX, skillLevel, SKILLS } from "@shared/plainsSkills";
@@ -31,6 +31,7 @@ import { settledProgress } from "@shared/plains";
 import { garden, gold, hud, plains as colours } from "../palette";
 import { JobBadge } from "./JobBadge";
 import { LoopingPreview } from "./PreviewBox";
+import { PopIn } from "./PopIn";
 import { PanelFrame, PanelTitle, usePanelSize } from "./MenuPanel";
 import { basicStats, statChanges, statsOf, upgradeChanges } from "./skillStats";
 import { SKILL_ICONS } from "./skillIcons";
@@ -74,6 +75,24 @@ export const SkillsBody = ({ onLearned }: { onLearned?: (() => void) | undefined
   const [problem, setProblem] = useState<string | null>(null);
   const [pop, setPop] = useState<{ id: CastSkill | null; n: number }>({ id: null, n: 0 });
   const [pillPulse] = useState(() => new Animated.Value(0));
+  // The scroll the detail is in. The window keeps its top, so a confirm that opens below the fold is scrolled
+  // into view (smoothly, inside the window), and Cancel or a learned point scrolls back to where you were.
+  const scroller = useRef<ScrollViewInstance>(null);
+  const scrolled = useRef(0);
+  const before = useRef(0);
+  const reveal = useRef<"confirm" | "back" | null>(null);
+  const track = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+    scrolled.current = event.nativeEvent.contentOffset.y;
+  };
+  const settle = () => {
+    if (reveal.current === "confirm") scroller.current?.scrollToEnd({ animated: true });
+    else if (reveal.current === "back") scroller.current?.scrollTo({ y: before.current, animated: true });
+    reveal.current = null;
+  };
+  const close = () => {
+    reveal.current = "back";
+    setAsking(null);
+  };
   useEffect(() => {
     if (pop.n === 0) return;
     const run = Animated.sequence([
@@ -118,6 +137,8 @@ export const SkillsBody = ({ onLearned }: { onLearned?: (() => void) | undefined
   const ask = (id: CastSkill) => {
     setProblem(null);
     setPicked(id);
+    before.current = scrolled.current;
+    reveal.current = "confirm";
     setAsking(id);
   };
   const pick = (id: Pick) => {
@@ -132,7 +153,7 @@ export const SkillsBody = ({ onLearned }: { onLearned?: (() => void) | undefined
     setProblem(null);
     (isJobSkillId(id) ? learnJob({ skill: id }) : learn({ skill: id }))
       .then(() => {
-        setAsking(null);
+        close();
         setPop((was) => ({ id, n: was.n + 1 }));
         onLearned?.();
       })
@@ -290,7 +311,7 @@ export const SkillsBody = ({ onLearned }: { onLearned?: (() => void) | undefined
           busy={busy}
           problem={problem}
           onAsk={() => ask(shownRow.id)}
-          onCancel={() => setAsking(null)}
+          onCancel={close}
           onConfirm={confirm}
         />
       ) : null}
@@ -299,12 +320,12 @@ export const SkillsBody = ({ onLearned }: { onLearned?: (() => void) | undefined
   return wide ? (
     <View style={styles.wideBody}>
       <ScrollView style={styles.wideBoard}>{board}</ScrollView>
-      <ScrollView style={styles.wideDetail} contentContainerStyle={styles.detailScroll}>
+      <ScrollView ref={scroller} style={styles.wideDetail} contentContainerStyle={styles.detailScroll} onScroll={track} scrollEventThrottle={32} onContentSizeChange={settle}>
         {inspector}
       </ScrollView>
     </View>
   ) : (
-    <ScrollView contentContainerStyle={styles.body}>
+    <ScrollView ref={scroller} contentContainerStyle={styles.body} onScroll={track} scrollEventThrottle={32} onContentSizeChange={settle}>
       {board}
       {inspector}
     </ScrollView>
@@ -365,7 +386,7 @@ const Detail = ({ row, job, wide, asking, busy, problem, onAsk, onCancel, onConf
       ) : upgrade?.state === "closed" && from ? (
         <Text style={styles.note} testID="plains-skill-closed-note">{`You did not choose this path${other ? `: you took ${other}` : ""}. Only one of the two can be learned.`}</Text>
       ) : at >= max ? null : asking ? (
-        <View style={[styles.confirm, wide ? styles.bottom : null]} testID="plains-skill-confirm">
+        <PopIn style={[styles.confirm, wide ? styles.bottom : null]} testID="plains-skill-confirm">
           <Text style={styles.confirmText}>
             {choosing && other ? `Take the ${name} path for 1 class point? ${other} will stay locked for good. You can only choose one.` : `${verb} ${name} for 1 ${job ? "class" : "skill"} point? You can't take it back.`}
           </Text>
@@ -379,7 +400,7 @@ const Detail = ({ row, job, wide, asking, busy, problem, onAsk, onCancel, onConf
               <Text style={styles.spendText}>{verb}</Text>
             </TapBox>
           </View>
-        </View>
+        </PopIn>
       ) : (
         <TapBox box={[styles.spendBox, wide ? styles.bottom : null]} look={open ? styles.spend : styles.spendOff} disabled={!open} accessibilityRole="button" accessibilityLabel={`${verb} ${name}`} onPress={onAsk} testID="plains-skill-spend">
           <Ionicons name={open ? (choosing ? "git-branch" : "add-circle") : "star-outline"} size={16} color={open ? hud.onAccent : garden.ink} />
