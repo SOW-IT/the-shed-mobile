@@ -37,6 +37,11 @@ const SIDESTEPS = 4;
 // Warrior off the map (a pad takes you after 1.5 s on it).
 const GATES = [{ x: -10.6, z: 7.6 }, { x: 10.6, z: -7.4 }, { x: 3.0, z: 7.9 }];
 const GATE_CLEAR = 2.2;
+// The bird the Warrior goes for has no other monster this near it, and the Warrior swings only with none this near
+// itself: a swing that also caught a skeleton or the other bat (The Ruins 1 has two and a skeleton) brought them down
+// on the Warrior and felled it from full HP on #886's CI.
+const ALONE = 4;
+const CLEAR_TO_SWING = 3;
 const TAKE_OFF_WAIT_MS = 15_000;
 // Circling watched for each bird's `circleMs` of the room's time, aloft and not diving, to count its turns, from TAKEOFF_MS after
 // each take-off; its distance only from each bird's `settleMs` (its climb or dart out from beside the Warrior isn't
@@ -60,8 +65,9 @@ const BIRDS = [
   // the drawn bat is too smoothed to time it.
   { kind: "bat", seat: 0, circleMs: 6_000, map: "ruins1", title: "The Ruins 1", weaves: true, flightMs: 250, settleMs: 1_100, near: 1.2, far: { min: 0, max: 3.6 } },
   // The eagle: its wide circle (orbit 6) one way round. It climbs out to it from beside the Warrior over 4 s or so, so
-  // it is watched from just after take-off and must get wide (past 4.5) without turning back.
-  { kind: "eagle", seat: 1, circleMs: 3_000, map: "mountains2", title: "The Mountains 2", weaves: false, flightMs: 500, settleMs: 0, near: 0, far: { min: 4.5, max: 7.5 } },
+  // it is watched from just after take-off for 5 s and must get wide without turning back: past 3.5, well out of the
+  // hawk's and the bat's 2.4 (a slow climb on CI reached 3.18 in 3 s).
+  { kind: "eagle", seat: 1, circleMs: 5_000, map: "mountains2", title: "The Mountains 2", weaves: false, flightMs: 500, settleMs: 0, near: 0, far: { min: 3.5, max: 7.5 } },
 ];
 
 mkdirSync(OUT, { recursive: true });
@@ -86,12 +92,13 @@ const expect = async (page, what, ok) => {
 
 /** Keeps, from each frame, where the Warrior stands and every monster of `window.birdKind`: where, its move, whether it is up. */
 const traceFrames = () => {
-  window.seen = { me: null, birds: [], now: 0 };
+  window.seen = { me: null, birds: [], others: [], now: 0 };
   window.birdKind = null;
   window.plainsTrace = (frame) => {
     const seen = window.seen;
     seen.now = frame.now;
     seen.me = { x: frame.me.x, z: frame.me.z, dead: frame.me.dead };
+    seen.others = frame.monsters.filter((m) => m.hp > 0).map((m) => ({ id: m.id, x: m.x, z: m.z }));
     seen.birds = frame.monsters.filter((m) => m.kind === window.birdKind).map((m) => ({ id: m.id, x: m.x, z: m.z, hp: m.hp, move: m.move ?? null, aloft: m.aloftSince !== undefined && m.aloftSince !== null, aloftSince: m.aloftSince ?? null }));
   };
 };
@@ -197,21 +204,30 @@ const walkUpToBird = async (page, minusZ) => {
   let last = "nothing seen";
   const where = (spot) => `${spot.x.toFixed(1)}, ${spot.z.toFixed(1)}`;
   while (Date.now() < until) {
-    const at = await page.evaluate(() => {
+    const at = await page.evaluate(({ alone, gates, clear }) => {
       const me = window.seen.me;
-      const perched = window.seen.birds.filter((b) => !b.aloft && !b.move && b.hp > 0);
+      const lonely = (b) => window.seen.others.every((o) => o.id === b.id || Math.hypot(o.x - b.x, o.z - b.z) >= alone);
+      // A bird perched by a gate can't be reached without stepping near the gate: wait for one away from them.
+      const reachable = (b) => gates.every((g) => Math.hypot(b.x - g.x, b.z - g.z) >= clear);
+      const perched = window.seen.birds.filter((b) => !b.aloft && !b.move && b.hp > 0 && lonely(b) && reachable(b));
       if (!me || perched.length === 0) return { me, none: window.seen.birds.map((b) => ({ id: b.id, aloft: b.aloft, hp: b.hp })) };
       const bird = perched.reduce((a, b) => (Math.hypot(a.x - me.x, a.z - me.z) <= Math.hypot(b.x - me.x, b.z - me.z) ? a : b));
       return { me, bird };
-    });
+    }, { alone: ALONE, gates: GATES, clear: GATE_CLEAR + NEAR });
     if (!at.me || at.me.dead || at.none) {
-      last = !at.me ? "no Warrior in the frame" : at.me.dead ? "the Warrior fell" : `no perched bird (birds: ${JSON.stringify(at.none)})`;
+      last = !at.me ? "no Warrior in the frame" : at.me.dead ? "the Warrior fell" : `no perched bird with nothing else within ${ALONE} and clear of the gates (birds: ${JSON.stringify(at.none)})`;
       await roomTime(page, (await now(page)) + STEP_MS);
       continue;
     }
     const dx = at.bird.x - at.me.x;
     const dz = at.bird.z - at.me.z;
-    if (Math.hypot(dx, dz) <= NEAR) return at.bird.id;
+    if (Math.hypot(dx, dz) <= NEAR) {
+      const crowded = await page.evaluate(({ id, clear }) => window.seen.others.some((o) => o.id !== id && Math.hypot(o.x - window.seen.me.x, o.z - window.seen.me.z) < clear), { id: at.bird.id, clear: CLEAR_TO_SWING });
+      if (!crowded) return at.bird.id;
+      last = `up to bird ${at.bird.id}, but another monster is within ${CLEAR_TO_SWING} of the Warrior`;
+      await roomTime(page, (await now(page)) + STEP_MS);
+      continue;
+    }
     last = `Warrior at ${where(at.me)}, bird ${at.bird.id} at ${where(at.bird)}, ${Math.hypot(dx, dz).toFixed(1)} off`;
     if (gateNear({ x: at.me.x + Math.sign(dx) * 0.5, z: at.me.z + Math.sign(dz) * 0.5 })) {
       last += " (waiting: the step would go near a gate)";
@@ -334,7 +350,8 @@ try {
 
     // Its dive: photographed as it winds up, then in the air.
     const dive = await page.waitForFunction((id) => window.seen.birds.find((b) => b.id === id)?.move?.kind === "dive" ? window.seen.birds.find((b) => b.id === id).move.at : null, id, { timeout: DIVE_WAIT_MS }).then((h) => h.jsonValue(), () => null);
-    await expect(page, `the ${bird.kind} dived at the Warrior`, dive !== null);
+    const after = dive === null ? await page.evaluate((id) => ({ me: window.seen.me, bird: window.seen.birds.find((b) => b.id === id) ?? null }), id) : null;
+    await expect(page, `the ${bird.kind} dived at the Warrior${after ? ` (none in ${DIVE_WAIT_MS / 1000} s; then ${JSON.stringify(after)})` : ""}`, dive !== null);
     if (dive !== null) {
       await page.screenshot({ path: `${OUT}/plains-flyers-${bird.kind}-winding-up.png` });
       await roomTime(page, dive + WINDUP_MS + bird.flightMs * DIVE_SHOT_SHARE).catch(() => {});
