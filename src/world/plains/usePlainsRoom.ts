@@ -48,7 +48,7 @@ import {
   type SpoilId,
   TELEPORT_CALM_MS,
   ultimateHaste,
-  ultimatePace,
+  walkPace,
   veiled,
   raging,
 } from "../../../shared/plains";
@@ -510,7 +510,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
       stopWalkRef.current = false;
       // The room stops your fighter once it hasn't heard from this phone for AWAY_MS, so the phone stops it then too.
       const rootedNow = localCast !== null && castRoots(localCast.skill) && now < localCast.at + castLasts(localCast.skill);
-      own = moveOwn(own, { map, stick: seenMe.dead || quietFor >= AWAY_MS ? null : sentStick.current, walkTo: null, swinging: (swingAt !== null && now < swingAt + swingDuration) || localCharge !== null || rootedNow, job: myJob, pace: ultimatePace(ultNow, now) }, local);
+      own = moveOwn(own, { map, stick: seenMe.dead || quietFor >= AWAY_MS ? null : sentStick.current, walkTo: null, swinging: (swingAt !== null && now < swingAt + swingDuration) || localCharge !== null || rootedNow, job: myJob, pace: walkPace({ ...ultNow, chilledUntil: newest.chilledUntil }, now) }, local);
       const dt = Math.min(0.1, elapsed / 1000);
       for (const [monster, until] of gone) if (local > until) gone.delete(monster);
       for (const [monster, flash] of flashes) if (local - flash.at > FLASH_KEEP_MS) flashes.delete(monster);

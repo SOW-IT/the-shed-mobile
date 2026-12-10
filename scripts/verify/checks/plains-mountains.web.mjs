@@ -235,6 +235,9 @@ try {
   await teleportFromGarden(page, "mountains3", "The Mountains 3");
   await page.getByTestId("plains-minimap-portal-mountains2").waitFor({ state: "attached" });
   await expect(page, "The Mountains 3 has only the way back", (await page.getByTestId("plains-minimap-shut").count()) === 0);
+  // Deep snow is drawn on the ground whether or not it is in sight, so all four of The Mountains 3's patches are there.
+  await expect(page, "The Mountains 3 draws its four patches of deep snow", (await page.getByTestId("plains-deep-snow").count()) === 4);
+  await expect(page, "snow falls in The Mountains 3", (await page.getByTestId("plains-snowfall").count()) === 1);
   await page.getByTestId("plains-monster").or(page.getByTestId("plains-monster-locked")).first().waitFor({ state: "attached" });
   await page.screenshot({ path: `${OUT}/plains-mountains-3.png` });
 

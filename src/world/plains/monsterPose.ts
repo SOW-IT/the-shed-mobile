@@ -137,6 +137,10 @@ export const movePoseOf = (moveKind: MoveKind | null, windup: number | null, flo
       return chargePose(windup, f);
     case "dive":
       return divePose(windup, f);
+    case "breath":
+      return lungePose(windup, 0);
+    case "avalanche":
+      return f > 0 ? { lean: 0, sx: 1, sy: 1, shiftX: 0, lift: 0 } : stompPose(windup);
     case "burrow":
       return burrowPose(windup, f);
   }
