@@ -158,11 +158,14 @@ try {
   await expect(chooser, "Triple Claw's preview, ready to choose, lands its third claw", plays(chooser, "tripleclaw", "plains-shot-claw-third"));
   const offered = await detailOf(chooser);
   await expect(chooser, `Triple Claw's rank 1 is shown beside Twin Claw's rank 10 (got "${offered}")`, /2×145%/.test(offered) && /3×110%/.test(offered));
-  const boardTop = await settledTop(chooser, "plains-skill-board");
+  const windowTop = await settledTop(chooser, "plains-skills-close");
   await chooser.getByTestId("plains-skill-spend").click();
   await chooser.getByTestId("plains-skill-confirm").waitFor();
-  const boardTopAfter = await settledTop(chooser, "plains-skill-board");
-  await expect(chooser, `the confirm opens below without moving the Skills window (the tree's top was at ${boardTop} px, now ${boardTopAfter})`, boardTopAfter === boardTop);
+  const windowTopAfter = await settledTop(chooser, "plains-skills-close");
+  await expect(chooser, `the confirm opens without moving the Skills window (its Close button's top was at ${windowTop} px, now ${windowTopAfter})`, windowTopAfter === windowTop);
+  await settledTop(chooser, "plains-skill-confirm-yes");
+  const yes = await chooser.getByTestId("plains-skill-confirm-yes").boundingBox();
+  await expect(chooser, `the confirm's Choose button is on screen without scrolling by hand (bottom at ${yes ? Math.round(yes.y + yes.height) : "none"} of ${PORTRAIT.height})`, yes !== null && yes.y >= 0 && yes.y + yes.height <= PORTRAIT.height);
   const warning = (await chooser.getByTestId("plains-skill-confirm").textContent()) ?? "";
   await expect(chooser, `the warning says Fireball closes for good and only one can be chosen (got "${warning}")`, /Take the Triple Claw path/.test(warning) && /Fireball will stay locked for good/.test(warning) && /You can only choose one/.test(warning));
   await chooser.screenshot({ path: `${OUT}/plains-skill-tree-3-warning.png` });
