@@ -322,6 +322,23 @@ describe("the eagle dives from much further than the hawk (Daniel, 9 Dec, 5:31pm
     expect(distance(from, field.fighters.target)).toBeGreaterThan(4.5);
   });
 
+  test("landed on someone in a corner of the field, it still climbs away before it dives again (CodeRabbit on #877)", () => {
+    if (!eagle) throw new Error("expected a dive");
+    const corner = { x: 11.4, z: 9.3 };
+    const m = monster("eagle", corner, "target", { aloftSince: null, lowUntil: START + 100, nextMoveAt: START + 1000, restUntil: 0 });
+    const field = fieldWith("mountains2", [{ id: "target", at: corner }], [m]);
+    field.fighters.target.hp = 100_000;
+    const diving = (): Monster["move"] => m.move;
+    while (m.aloftSince === null || m.aloftSince === undefined) advance(field, field.now + STEP_MS);
+    let from: { x: number; z: number } | null = null;
+    while (from === null && field.now < START + 20_000) {
+      advance(field, field.now + STEP_MS);
+      from = diving()?.from ?? null;
+    }
+    if (!from) throw new Error("no dive");
+    expect(distance(from, field.fighters.target)).toBeGreaterThan(4.5);
+  });
+
   test("from 6 units off it dives to where its target stands and hurts whoever is still in the ring, then stays low", () => {
     if (!eagle) throw new Error("expected a dive");
     const m = monster("eagle", { x: 6, z: 0 }, "target", { aloftSince: START - 1000, nextMoveAt: START + 100 });

@@ -3815,8 +3815,23 @@ const flies = (field: Field, m: Monster, spec: MoveSpec, target: Fighter | undef
   const orbit = spec.orbit ?? ORBIT_RADIUS;
   const angle = Math.atan2(m.x - target.x, m.z - target.z) + (ORBIT_LEAD * speed * dt) / orbit;
   m.moving = true;
-  walkRound(m, { x: target.x + Math.sin(angle) * orbit, z: target.z + Math.cos(angle) * orbit }, speed * dt, field.map);
+  walkRound(m, orbitSpot(m, target, angle, orbit), speed * dt, field.map);
   return true;
+};
+
+/**
+ * Where a flier heads on its orbit round `target`: `orbit` off at `angle`, or, when the field's edge clamps that spot
+ * back onto the flier (landed on someone in a corner), `orbit` off toward the middle of the field, so it still climbs
+ * away before it dives again (CodeRabbit on #877).
+ */
+const orbitSpot = (m: Monster, target: Spot, angle: number, orbit: number): Spot => {
+  const out = { x: target.x + Math.sin(angle) * orbit, z: target.z + Math.cos(angle) * orbit };
+  const inside = inMap(out);
+  if (Math.hypot(inside.x - m.x, inside.z - m.z) > 1e-3) return out;
+  const middle = { x: (MAP_BOUNDS.minX + MAP_BOUNDS.maxX) / 2, z: (MAP_BOUNDS.minZ + MAP_BOUNDS.maxZ) / 2 };
+  const toMiddle = Math.hypot(middle.x - target.x, middle.z - target.z);
+  if (toMiddle < 1e-6) return out;
+  return { x: target.x + ((middle.x - target.x) / toMiddle) * orbit, z: target.z + ((middle.z - target.z) / toMiddle) * orbit };
 };
 
 /**
