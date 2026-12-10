@@ -100,7 +100,7 @@ jobs:
             echo "::notice::main moved to ${main_sha} while ${DEPLOYED_SHA} waited in the prod deploy queue, so this deploys nothing. The release of main's tip deploys it."
           fi
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         if: steps.current.outputs.deploy == 'true'
         with:
           node-version: 22

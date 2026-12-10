@@ -115,7 +115,7 @@ jobs:
             echo "publish=true" >> "$GITHUB_OUTPUT"
           fi
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         if: steps.current.outputs.publish == 'true'
         with:
           node-version: 22
@@ -156,7 +156,7 @@ jobs:
           persist-credentials: false
           ref: ${{ matrix.old.commit }}
           path: .legacy-old
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm
@@ -226,7 +226,7 @@ jobs:
           persist-credentials: false
           ref: ${{ matrix.old.commit }}
           path: .legacy-old
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm
@@ -490,7 +490,7 @@ jobs:
             echo "::notice::main is now ${main_sha}; the run for main's tip publishes for the older builds."
           fi
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         if: steps.current.outputs.publish == 'true'
         with:
           node-version: 22
