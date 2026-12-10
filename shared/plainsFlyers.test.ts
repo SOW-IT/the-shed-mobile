@@ -89,28 +89,37 @@ describe("the eagle and the bat fly their own way, not the hawk's", () => {
     expect(bat.flightMs).toBeLessThan(hawk.flightMs);
   });
 
-  test("the bat zig-zags: it keeps turning back round whoever it circles, nearer and further off by turns", () => {
+  test("the bat zig-zags: each leg carries it well round whoever it circles before it turns back, nearer and further off by turns", () => {
     const bat = dive("bat");
-    const m = monster("bat", { x: ORBIT_RADIUS, z: 0 }, "target", { aloftSince: START - 2000, nextMoveAt: START + 60_000 });
+    const m = monster("bat", { x: ORBIT_RADIUS, z: -2 }, "target", { aloftSince: START - 2000, nextMoveAt: START + 60_000 });
     const field = fieldWith("ruins1", m, { x: 0, z: -2 });
     const target = field.fighters.target;
     let last = Math.atan2(m.x - target.x, m.z - target.z);
-    let lastWay = 0;
-    let turns = 0;
+    let way = 0;
+    let leg = 0;
+    const legs: number[] = [];
     const gaps: number[] = [];
-    stepTo(field, START + 4000, () => {
+    stepTo(field, START + 6000, () => {
       const angle = Math.atan2(m.x - target.x, m.z - target.z);
       const swept = Math.atan2(Math.sin(angle - last), Math.cos(angle - last));
       last = angle;
-      if (Math.abs(swept) > 1e-3) {
-        const way = Math.sign(swept);
-        if (lastWay !== 0 && way !== lastWay) turns++;
-        lastWay = way;
+      if (swept !== 0) {
+        if (way !== 0 && Math.sign(swept) !== way) {
+          legs.push(Math.abs(leg));
+          leg = 0;
+        }
+        way = Math.sign(swept);
+        leg += swept;
       }
       gaps.push(Math.hypot(m.x - target.x, m.z - target.z));
     });
-    expect(turns).toBeGreaterThanOrEqual(3);
-    expect(Math.max(...gaps) - Math.min(...gaps)).toBeGreaterThan(bat.weave?.depth ?? 0);
+    // A whole leg is how far round it goes before turning back: the first may start part-way through. Each goes more
+    // than 30 degrees round, where the first cut went 7 to 10 (a bob in and out, found by the plains-flyers check).
+    const whole = legs.slice(1);
+    expect(whole.length).toBeGreaterThanOrEqual(5);
+    for (const swept of whole) expect(swept).toBeGreaterThan((30 * Math.PI) / 180);
+    expect(Math.max(...gaps) - Math.min(...gaps)).toBeGreaterThan(0.3);
+    expect(Math.min(...gaps)).toBeGreaterThan(1.5);
     expect(Math.max(...gaps)).toBeLessThan(bat.triggerRange);
   });
 

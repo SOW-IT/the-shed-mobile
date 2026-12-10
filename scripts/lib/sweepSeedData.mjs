@@ -279,6 +279,9 @@ export const RUINS_IOS_PERSON = 97;
 // Mountains 3. The Great Yeti check's (plains-great-yeti): a Lv. 50 one, as the Golem King's.
 export const MOUNTAINS_PERSON = 105;
 export const BOSS_YETI_FIGHTER = 106;
+// The flyers check's fighters (plains-flyers): Lv. 50 Warriors, as the Golem King's, one to watch a bat in The Ruins 1
+// and one an eagle in The Mountains 2, each from full HP, since each takes a dive every few seconds while it watches.
+export const FLYERS_PEOPLE = [107, 108];
 // The iOS Mountains check's own fighter (plains-mountains.ios.yaml), apart from the web check's, as for the Ruins.
 export const MOUNTAINS_IOS_PERSON = 104;
 // The Desert check's fighter (plains-desert): a Lv. 50 Warrior (the cap), high enough to teleport to The Desert 1 and
@@ -404,6 +407,7 @@ const plainsRows = (now) => [
   plainsRow(person(MOUNTAINS_PERSON).email, now, { kills: 900, ...RUINS_LEVEL, level: 43, jobSince: now - DAY }),
   plainsRow(person(MOUNTAINS_IOS_PERSON).email, now, { kills: 900, ...RUINS_LEVEL, level: 43, jobSince: now - DAY }),
   plainsRow(person(BOSS_YETI_FIGHTER).email, now, { kills: 900, ...GOLEM_FIGHTER_ROW, jobSkills: WARRIOR_MAXED, jobSince: now - DAY }),
+  ...FLYERS_PEOPLE.map((i) => plainsRow(person(i).email, now, { kills: 900, ...GOLEM_FIGHTER_ROW, jobSince: now - DAY })),
   plainsRow(person(DESERT_PERSON).email, now, { kills: 900, level: 50, job: "warrior", gear: { "dragonslayer-greatsword": 1, "dragonscale-helmet": 1, "dragonscale-plate": 1 }, equipped: { sword: "dragonslayer-greatsword", helmet: "dragonscale-helmet", body: "dragonscale-plate" }, classQuest: { doneAt: 0 }, jobSince: now - DAY }),
   plainsRow(person(OUTPOST_BUYER).email, now, { kills: 900, ...OUTPOST_LEVEL, jobSince: now - DAY }),
   plainsRow(person(OUTPOST_WALKER).email, now, { kills: 900, ...OUTPOST_LEVEL, level: 28, spoils: {}, jobSince: now - DAY }),

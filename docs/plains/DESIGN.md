@@ -2446,14 +2446,15 @@ Daniel, 10 Dec 5:59pm: "also the eagle and the bat should have slightly differen
   - On the phone (`flyerLook.ts`): slow beats (120 ms per radian) between glides with its wings held out, about 60% of its time. It doesn't bob as it winds up.
   - Its pose (`stoopPose`): it hangs with its wings spread and rises 0.4 as it winds up, then dives pitched 58 degrees with its wings tucked.
 - **The bat** (`MONSTERS.bat.move`): `high: 1.5`.
-  - `weave: { depth: 0.7, everyMs: 650 }` (`orbitNow`): it turns back round you every 650 ms, and its distance swings 0.7 either side of its 2.4 orbit. Both come from its id and the time, so nothing is stored.
+  - `weave: { depth: 0.6, everyMs: 800, lead: 0.5 }` (`orbitNow`): it turns back round you every 800 ms, heading for a spot 0.5 radians along its circle, so each leg carries it about 40 degrees round you. Its distance swings a little either side of its 2.4 orbit (1.9 to 2.3 off in the room's tests). Both come from its id and the time, so nothing is stored.
+  - **Why `lead`:** the first cut (0.7 either side, every 650 ms) swung in and out faster than the bat flies, so almost every step went on that, and each leg went only 7 to 10 degrees round you: a bob in place, not a zig-zag. The `plains-flyers` check caught it (0 turns back seen in 3 s), and the room's test now needs every leg past 30 degrees.
   - Its swoop: `triggerRange` and `reach` 4.5 instead of 6, and `flightMs` 250 instead of 300.
   - `retreat: { ms: 700, pace: 1.8 }`: once it takes off after a dive, it flies at 1.8 times its chase speed for 700 ms.
   - `lowMs` 1300 instead of 1600, so it darts away sooner.
   - On the phone: a fast flutter (16 ms per radian, the wings squashing the body 15%) and a constant 0.12 bob.
   - Its pose (`flutterPose`): it shivers side to side and dips as it winds up, then swoops and pulls out by 60% of the swoop.
 - **Unchanged:** damage, HP, EXP, how often each dives (`gapMs`), the wind-up, and the ring's size. The bat's shorter low time is the one difficulty change; it still dives as often.
-- **Tests:** `shared/plainsFlyers.test.ts` (heights, the stoop's curve, the zig-zag's turns and swing, the retreat's pace, the hawk unchanged), `src/world/plains/flyerLook.test.ts` and `monsterPose.test.ts` (wing beats, bobs and both poses).
+- **Tests:** `shared/plainsFlyers.test.ts` (heights, the stoop's curve, how far round each zig-zag leg goes and its swing, the retreat's pace, the hawk unchanged), `src/world/plains/flyerLook.test.ts` and `monsterPose.test.ts` (wing beats, bobs and both poses). The web check `plains-flyers` (seeded persons 107 and 108, Lv. 50 Warriors) hits a bat in The Ruins 1 and an eagle in The Mountains 2 and checks from the room's frames that the bat zig-zags close and darts off after a dive, the eagle circles out wide one way round, and both dive, with pictures of each circling, winding up and diving.
 
 ## Next agent: start here
 

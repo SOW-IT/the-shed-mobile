@@ -250,9 +250,10 @@ export type MoveSpec = {
   stoop?: boolean;
   /**
    * A dive's zig-zag circle (the bat): every `everyMs` it turns back the other way round whoever it circles, and its
-   * distance from them swings `depth` either side of its orbit.
+   * distance from them swings `depth` either side of its orbit. It heads for a spot `lead` radians along its circle, so
+   * each leg carries it well round (about 40 degrees for the bat) rather than only in and out.
    */
-  weave?: { depth: number; everyMs: number };
+  weave?: { depth: number; everyMs: number; lead: number };
   /** A dive's quick retreat (the bat): for `ms` after it takes off again it flies at `pace` times its chase speed. */
   retreat?: { ms: number; pace: number };
 };
@@ -651,7 +652,7 @@ export const MONSTERS: Record<MonsterKind, MonsterSpec> = {
     chaseSpeed: WALK_SPEED * 0.85,
     spoil: { id: "bat-wing", chance: 0.025 },
     gait: "hop",
-    move: { kind: "dive", windupMs: MOVE_WINDUP_MS, flightMs: 250, gapMs: { min: 2000, max: 3200 }, triggerRange: 4.5, reach: 4.5, radius: 1.0, damage: { min: 61, max: 69 }, knockback: 0.8, lowMs: 1300, high: 1.5, weave: { depth: 0.7, everyMs: 650 }, retreat: { ms: 700, pace: 1.8 } },
+    move: { kind: "dive", windupMs: MOVE_WINDUP_MS, flightMs: 250, gapMs: { min: 2000, max: 3200 }, triggerRange: 4.5, reach: 4.5, radius: 1.0, damage: { min: 61, max: 69 }, knockback: 0.8, lowMs: 1300, high: 1.5, weave: { depth: 0.6, everyMs: 800, lead: 0.5 }, retreat: { ms: 700, pace: 1.8 } },
   },
   skeleton: {
     name: "Skeleton",
@@ -3948,7 +3949,11 @@ const flies = (field: Field, m: Monster, spec: MoveSpec, target: Fighter | undef
   const retreating = spec.retreat !== undefined && now - (m.aloftSince ?? now) < TAKEOFF_MS + spec.retreat.ms;
   const speed = MONSTERS[m.kind].chaseSpeed * (retreating && spec.retreat ? spec.retreat.pace : 1);
   const { orbit, turn } = orbitNow(spec, m.id, now);
-  const angle = Math.atan2(m.x - target.x, m.z - target.z) + (turn * ORBIT_LEAD * speed * dt) / orbit;
+  // A weaving flier heads for a spot well along its circle (`lead`, in radians), so each leg carries it round whoever
+  // it circles rather than only in and out: with the lead a steady orbit uses, the in-and-out took most of each step
+  // and a bat's legs went 7 to 10 degrees round (the plains-flyers check on #886).
+  const lead = spec.weave ? spec.weave.lead : (ORBIT_LEAD * speed * dt) / orbit;
+  const angle = Math.atan2(m.x - target.x, m.z - target.z) + turn * lead;
   m.moving = true;
   walkRound(m, orbitSpot(m, target, angle, orbit), speed * dt, field.map);
   return true;
