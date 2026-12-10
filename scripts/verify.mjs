@@ -17,7 +17,7 @@ import { findJavaHome } from "./lib/javaHome.mjs";
 import { DEFAULT_DEVICE, pickSimulator } from "./lib/simulatorPick.mjs";
 import { relaunchFlow, relaunchTracker } from "./lib/iosRelaunch.mjs";
 import { acquire, currentHolder, ownRecord, release, tryAcquire } from "./lib/verifyLock.mjs";
-import { blocking, CHECK_LIMIT_SECONDS, describeChecks, parseQuarantine, runChecks, warmUpFor } from "./lib/verifyChecks.mjs";
+import { blocking, CHECK_LIMIT_SECONDS, describeChecks, MAX_REPEAT, parseQuarantine, runChecks, warmUpFor } from "./lib/verifyChecks.mjs";
 import { compareImages } from "./lib/imageDiff.mjs";
 import { describeScreens, judgeScreens, parseNoise } from "./lib/visualVerdict.mjs";
 import { formatHistory, historyEntry, REPORT_SCHEMA, runVerdict, summarizeHistory, summaryMarkdown } from "./lib/verifyReport.mjs";
@@ -98,7 +98,7 @@ const choice = (flags, name) => {
 const repeatCount = (value) => {
   if (value === undefined) return 1;
   const count = Number(value);
-  if (!Number.isInteger(count) || count < 1 || count > 20) throw new Error("--repeat takes a whole number from 1 to 20");
+  if (!Number.isInteger(count) || count < 1 || count > MAX_REPEAT) throw new Error(`--repeat takes a whole number from 1 to ${MAX_REPEAT}`);
   return count;
 };
 

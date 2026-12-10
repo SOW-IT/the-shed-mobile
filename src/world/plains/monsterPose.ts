@@ -86,6 +86,47 @@ export const divePose = (wound: number, flown: number): MovePose => {
   return { lean: 34 * tail, sx: 1 - 0.18 * tail, sy: 1 + 0.14 * tail, shiftX: 0.09 * tail, lift: 0 };
 };
 
+/**
+ * The eagle's dive: winding up it hangs still with its wings spread wide and rises a little; then it stoops, wings
+ * tucked tight and pitched steeply down, until it strikes.
+ */
+export const stoopPose = (wound: number, flown: number): MovePose => {
+  "worklet";
+  const w = clamp01(wound);
+  const f = clamp01(flown);
+  if (w === 0 && f === 0) return { lean: 0, sx: 1, sy: 1, shiftX: 0, lift: 0 };
+  if (w < 1) {
+    const spread = easeOut(w);
+    return { lean: -6 * spread, sx: 1 + 0.22 * spread, sy: 1 - 0.12 * spread, shiftX: 0, lift: 0.4 * spread };
+  }
+  if (f >= 1) return { lean: 0, sx: 1, sy: 1, shiftX: 0, lift: 0 };
+  const tail = f < 0.85 ? 1 : 1 - easeInOut((f - 0.85) / 0.15);
+  return { lean: 58 * tail, sx: 1 - 0.3 * tail, sy: 1 + 0.2 * tail, shiftX: 0.05 * tail, lift: 0 };
+};
+
+/**
+ * The bat's dive: winding up it shivers on the spot, wings flared, dipping a little; then a short sideways swoop that
+ * it pulls out of early, ready to dart away.
+ */
+export const flutterPose = (wound: number, flown: number): MovePose => {
+  "worklet";
+  const w = clamp01(wound);
+  const f = clamp01(flown);
+  if (w === 0 && f === 0) return { lean: 0, sx: 1, sy: 1, shiftX: 0, lift: 0 };
+  if (w < 1) {
+    const flare = easeOut(w);
+    const shiver = Math.sin(w * Math.PI * 14) * (0.4 + 0.6 * w);
+    return { lean: 10 * shiver, sx: 1 + 0.14 * flare, sy: 1 - 0.1 * flare, shiftX: 0.07 * shiver, lift: -0.1 * flare };
+  }
+  if (f >= 1) return { lean: 0, sx: 1, sy: 1, shiftX: 0, lift: 0 };
+  const tail = f < 0.6 ? 1 : 1 - easeInOut((f - 0.6) / 0.4);
+  return { lean: 26 * tail, sx: 1 - 0.12 * tail, sy: 1 + 0.1 * tail, shiftX: 0.12 * tail, lift: 0 };
+};
+
+/** How a flier dives: the hawk's glide down, the eagle's stoop, or the bat's flutter and swoop. */
+export type DiveStyle = "glide" | "stoop" | "flutter";
+export const diveStyleOf = (spec: { stoop?: boolean; weave?: unknown } | undefined): DiveStyle => (spec?.stoop ? "stoop" : spec?.weave ? "flutter" : "glide");
+
 export const burrowPose = (wound: number, flown: number): MovePose => {
   "worklet";
   const w = clamp01(wound);
@@ -121,7 +162,7 @@ export const stompPose = (stomp: number): MovePose => {
   return { lean: -14 + 22 * drop, sx: 0.92 + 0.3 * drop, sy: 1.1 - 0.32 * drop, shiftX: 0, lift: 0.7 * (1 - drop) };
 };
 
-export const movePoseOf = (moveKind: MoveKind | null, windup: number | null, flown: number | null, flightMs: number, stomp: number | null): MovePose => {
+export const movePoseOf = (moveKind: MoveKind | null, windup: number | null, flown: number | null, flightMs: number, stomp: number | null, dive: DiveStyle = "glide"): MovePose => {
   "worklet";
   if (stomp !== null) return stompPose(stomp);
   if (moveKind === null || windup === null) return { lean: 0, sx: 1, sy: 1, shiftX: 0, lift: 0 };
@@ -136,7 +177,7 @@ export const movePoseOf = (moveKind: MoveKind | null, windup: number | null, flo
     case "charge":
       return chargePose(windup, f);
     case "dive":
-      return divePose(windup, f);
+      return dive === "stoop" ? stoopPose(windup, f) : dive === "flutter" ? flutterPose(windup, f) : divePose(windup, f);
     case "breath":
       return lungePose(windup, 0);
     case "avalanche":
