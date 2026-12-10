@@ -279,9 +279,11 @@ export const RUINS_IOS_PERSON = 97;
 // Mountains 3. The Great Yeti check's (plains-great-yeti): a Lv. 50 one, as the Golem King's.
 export const MOUNTAINS_PERSON = 105;
 export const BOSS_YETI_FIGHTER = 106;
-// The flyers check's fighters (plains-flyers): Lv. 50 Warriors, as the Golem King's, one to watch a bat in The Ruins 1
-// and one an eagle in The Mountains 2, each from full HP, since each takes a dive every few seconds while it watches.
-export const FLYERS_PEOPLE = [107, 108];
+// The flyers check's fighters (plains-flyers): Lv. 50 Warriors, as the Golem King's, a pair a run (verify runs a check
+// up to 3 times on one backend), one to watch a bat in The Ruins 1 and one an eagle in The Mountains 2. Each starts
+// from full HP, since each takes a dive every few seconds while it watches (about 300 HP a bat run), and the HP stays
+// down for the next run: a third run on the same pair fell before the bat dived (#886's CI).
+export const FLYERS_PEOPLE = [107, 108, 109, 110, 111, 112];
 // The iOS Mountains check's own fighter (plains-mountains.ios.yaml), apart from the web check's, as for the Ruins.
 export const MOUNTAINS_IOS_PERSON = 104;
 // The Desert check's fighter (plains-desert): a Lv. 50 Warrior (the cap), high enough to teleport to The Desert 1 and

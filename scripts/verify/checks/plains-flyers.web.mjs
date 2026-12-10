@@ -4,7 +4,7 @@
 // or an eagle, hits it so it takes off after them, and stands still while it circles and dives. From the room's frames it
 // checks how each circles (the bat's zig-zag and the eagle's wide steady circle) and that each dives, and photographs
 // each circling, winding up and diving. shared/plainsFlyers.test.ts tests the same in the room.
-import { mkdirSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
@@ -58,13 +58,22 @@ const BIRDS = [
   // The bat: a zig-zag round you (shared/plains.ts weave: back the other way every 650 ms), near (its orbit 2.4,
   // swinging 0.6 either side). Its dart out after a dive (1.8 times its pace for 700 ms) is left to the room's test:
   // the drawn bat is too smoothed to time it.
-  { kind: "bat", person: FLYERS_PEOPLE[0], circleMs: 6_000, map: "ruins1", title: "The Ruins 1", weaves: true, flightMs: 250, settleMs: 1_100, near: 1.2, far: { min: 0, max: 3.6 } },
+  { kind: "bat", seat: 0, circleMs: 6_000, map: "ruins1", title: "The Ruins 1", weaves: true, flightMs: 250, settleMs: 1_100, near: 1.2, far: { min: 0, max: 3.6 } },
   // The eagle: its wide circle (orbit 6) one way round. It climbs out to it from beside the Warrior over 4 s or so, so
   // it is watched from just after take-off and must get wide (past 4.5) without turning back.
-  { kind: "eagle", person: FLYERS_PEOPLE[1], circleMs: 3_000, map: "mountains2", title: "The Mountains 2", weaves: false, flightMs: 500, settleMs: 0, near: 0, far: { min: 4.5, max: 7.5 } },
+  { kind: "eagle", seat: 1, circleMs: 3_000, map: "mountains2", title: "The Mountains 2", weaves: false, flightMs: 500, settleMs: 0, near: 0, far: { min: 4.5, max: 7.5 } },
 ];
 
 mkdirSync(OUT, { recursive: true });
+// A fresh pair of fighters each run, at full HP (as plains-player-hp does): the HP a run loses stays lost.
+const RUNS = `${OUT}/.plains-flyers-runs`;
+const run = existsSync(RUNS) ? Number(readFileSync(RUNS, "utf8")) || 0 : 0;
+writeFileSync(RUNS, String(run + 1));
+const PAIR = BIRDS.length;
+if ((run + 1) * PAIR > FLYERS_PEOPLE.length) {
+  console.log(`✘ run ${run + 1}: the seed has ${FLYERS_PEOPLE.length / PAIR} pairs of flyers fighters, one a run, and each has taken its dives now. Seed again for more runs.`);
+  process.exit(1);
+}
 
 const browser = await chromium.launch();
 const failures = [];
@@ -185,22 +194,27 @@ const birdOf = (page, id) => page.evaluate((id) => window.seen.birds.find((b) =>
 const walkUpToBird = async (page, minusZ) => {
   const until = Date.now() + APPROACH_MS;
   let side = 1;
+  let last = "nothing seen";
+  const where = (spot) => `${spot.x.toFixed(1)}, ${spot.z.toFixed(1)}`;
   while (Date.now() < until) {
     const at = await page.evaluate(() => {
       const me = window.seen.me;
       const perched = window.seen.birds.filter((b) => !b.aloft && !b.move && b.hp > 0);
-      if (!me || perched.length === 0) return null;
+      if (!me || perched.length === 0) return { me, none: window.seen.birds.map((b) => ({ id: b.id, aloft: b.aloft, hp: b.hp })) };
       const bird = perched.reduce((a, b) => (Math.hypot(a.x - me.x, a.z - me.z) <= Math.hypot(b.x - me.x, b.z - me.z) ? a : b));
       return { me, bird };
     });
-    if (!at || at.me.dead) {
+    if (!at.me || at.me.dead || at.none) {
+      last = !at.me ? "no Warrior in the frame" : at.me.dead ? "the Warrior fell" : `no perched bird (birds: ${JSON.stringify(at.none)})`;
       await roomTime(page, (await now(page)) + STEP_MS);
       continue;
     }
     const dx = at.bird.x - at.me.x;
     const dz = at.bird.z - at.me.z;
     if (Math.hypot(dx, dz) <= NEAR) return at.bird.id;
+    last = `Warrior at ${where(at.me)}, bird ${at.bird.id} at ${where(at.bird)}, ${Math.hypot(dx, dz).toFixed(1)} off`;
     if (gateNear({ x: at.me.x + Math.sign(dx) * 0.5, z: at.me.z + Math.sign(dz) * 0.5 })) {
+      last += " (waiting: the step would go near a gate)";
       await roomTime(page, (await now(page)) + STEP_MS);
       continue;
     }
@@ -211,6 +225,7 @@ const walkUpToBird = async (page, minusZ) => {
       side = -side;
     }
   }
+  console.log(`walk: out of time, ${last}`);
   return null;
 };
 
@@ -236,7 +251,10 @@ const watchCircling = async (page, id, settleMs, circleMs) =>
           const me = window.seen.me;
           const bird = window.seen.birds.find((b) => b.id === id);
           const at = window.seen.now;
-          if (!bird || !me || me.dead) return done({ gone: true, turns, gaps, watched, settled, path });
+          if (!bird || !me || me.dead) {
+            const why = !me ? "no Warrior in the frame" : me.dead ? "the Warrior fell" : `bird ${id} left the frame (birds now: ${JSON.stringify(window.seen.birds.map((b) => ({ id: b.id, hp: b.hp, aloft: b.aloft })))})`;
+            return done({ gone: why, turns, gaps, watched, settled, path });
+          }
           if (bird.aloft && !bird.move && at - bird.aloftSince >= takeoffMs) {
             const angle = Math.atan2(bird.x - me.x, bird.z - me.z);
             if (last && at > last.at) {
@@ -273,7 +291,7 @@ const watchCircling = async (page, id, settleMs, circleMs) =>
 
 try {
   for (const bird of BIRDS) {
-    const email = person(bird.person).email;
+    const email = person(FLYERS_PEOPLE[run * PAIR + bird.seat]).email;
     console.log(`signed in as ${email} for the ${bird.kind}`);
     const context = await browser.newContext({ ...PINNED, viewport: ROOMY, deviceScaleFactor: 2 });
     await context.addInitScript(traceFrames);
@@ -305,6 +323,7 @@ try {
     await expect(page, `the ${bird.kind}'s distance was seen once it had climbed out`, circling.gaps.length > 0);
     const near = Math.min(...circling.gaps);
     const far = Math.max(...circling.gaps);
+    if (circling.gone) console.log(`${bird.kind}: stopped watching: ${circling.gone}`);
     console.log(`${bird.kind}: watched ${circling.watched} ms circling, ${circling.turns} turns back, ${near.toFixed(2)} to ${far.toFixed(2)} off, ${(circling.path / Math.max(circling.settled / 1000, 0.001)).toFixed(2)} a second once settled`);
     await page.screenshot({ path: `${OUT}/plains-flyers-${bird.kind}-circling.png` });
     await expect(page, `the ${bird.kind} circled long enough to judge (${Math.round(circling.watched)} of ${bird.circleMs} ms)`, !circling.gone && circling.watched >= bird.circleMs);
