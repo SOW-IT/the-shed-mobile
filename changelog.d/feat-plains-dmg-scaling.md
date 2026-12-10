@@ -1,3 +1,0 @@
-### Changed
-- Plains weapons hit 5% harder for each level from Lv. 20, on top of the 1 a level they always gained, so a monster of your level dies in about 5 to 10 basic hits at every level instead of up to 30 or more by Lv. 47. At Lv. 50 a basic hit is now about 500 to 850 (was 100 to 200). Nothing changes below Lv. 20.
-- To keep levelling from racing ahead, monsters from Lv. 21 give 2.5% less EXP for each level above 20 (the Lv. 47 scorpion gives 436, was 850), and the bosses after the Giant Monkey give less to match. Lv. 30 to 50 now takes about 11 hours of hunting, was 15. Quest EXP from The Highlands 2 on is a little lower with it.
