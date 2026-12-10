@@ -110,8 +110,10 @@ export const panInto = async (page, testId) => {
     await page.mouse.wheel(clampStep(at.x - middle.x), clampStep(at.y - middle.y));
     await quiet(page);
     const moved = await page.getByTestId("world-map-board").boundingBox();
+    // The board is at its edge: the spot is as near the middle as it gets, and inside the window.
     if (moved.x === board.x && moved.y === board.y) return;
   }
+  throw new Error(`${testId} never came into the middle of the World map's window`);
 };
 
 /** Back to the Garden: by the Leave menu, or by the defeated card's button when a boss has beaten the Warrior. */
