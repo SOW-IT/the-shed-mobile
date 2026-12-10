@@ -3767,6 +3767,10 @@ const flies = (field: Field, m: Monster, spec: MoveSpec, target: Fighter | undef
     return true;
   }
   if (now - (m.aloftSince ?? now) < TAKEOFF_MS || now < m.stunUntil || pinned(m, now)) {
+    // Held by a stun or a pin, a bird with its own orbit can't climb out to it, so that time doesn't count towards its
+    // next dive: pinned just after take-off, it would otherwise dive from near where it landed (CodeRabbit on #877).
+    const held = now - (m.aloftSince ?? now) >= TAKEOFF_MS;
+    if (held && spec.orbit !== undefined && (m.nextMoveAt ?? 0) > now) m.nextMoveAt = (m.nextMoveAt ?? 0) + dt * 1000;
     m.moving = false;
     return true;
   }
