@@ -98,6 +98,7 @@ export const awardRewin = async (
 };
 
 export const awardQuest = async (ctx: MutationCtx, email: string, quest: string, coins: number, now: number) => {
+  if (coins === 0) return;
   await credit(ctx, email, coins, now);
   await ctx.db.insert("coinLedger", { email, delta: coins, kind: "quest", item: quest, at: now });
 };

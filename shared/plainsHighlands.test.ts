@@ -743,9 +743,9 @@ describe("Highlands quests and spoils", () => {
       for (const id of ids) expect(new Set(questTargets(id).map(([kind]) => kind))).toEqual(new Set(PLAINS[map].monsters));
     }
     expect(HIGHLANDS.map((map) => questsOn(map).map((id) => QUESTS[id].coins))).toEqual([
-      [8, 9, 11],
-      [9, 11, 12],
-      [11, 12, 13],
+      [5, 6, 7],
+      [6, 7, 8],
+      [7, 8, 9],
     ]);
     expect(questExp("oh-deer")).toBeGreaterThan(questExp("monkey-business"));
     expect(questExp("boar-hunt")).toBeGreaterThan(questExp("oh-deer"));
@@ -760,12 +760,12 @@ describe("Highlands quests and spoils", () => {
     expect(questsAfterKills(started, { boar: 3 }, undefined, "highlands2").quests["boar-hunt"]).toMatchObject({ kills: 3 });
   });
 
-  test("four new 2-coin spoils, and Convex keeps a map's own kills only", () => {
+  test("four new 1-coin spoils (Lv. 18-27, under 30), and Convex keeps a map's own kills only", () => {
     expect(KINDS.map((kind) => MONSTERS[kind].spoil.id)).toEqual(["antler", "boar-tusk", "hawk-feather", "bull-horn"]);
     for (const kind of KINDS) {
       const id = MONSTERS[kind].spoil.id;
       expect(isSpoilId(id)).toBe(true);
-      expect(spoilPrice(id)).toBe(2);
+      expect(spoilPrice(id)).toBe(1);
       expect(MONSTERS[kind].spoil.chance).toBe(0.025);
     }
     const saved = { level: 24, exp: 0, credit: 30, creditAt: START, batch: 0 };

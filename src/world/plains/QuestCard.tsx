@@ -257,11 +257,13 @@ const QuestRow = ({ id, saved, unsaved, ready, here, grouped, canClaim, claiming
         <Text style={styles.questTitle} numberOfLines={1}>
           {quest.title}
         </Text>
-        <View style={styles.rewards} accessible accessibilityLabel={`${quest.coins} SOW coins and ${questExp(id)} EXP`}>
-          <View style={[styles.reward, styles.rewardCoins]}>
-            <GoldCoin size={14} />
-            <Text style={[styles.rewardText, styles.rewardCoinsText]}>{quest.coins}</Text>
-          </View>
+        <View style={styles.rewards} accessible accessibilityLabel={quest.coins > 0 ? `${quest.coins} SOW coins and ${questExp(id)} EXP` : `${questExp(id)} EXP`}>
+          {quest.coins > 0 ? (
+            <View style={[styles.reward, styles.rewardCoins]}>
+              <GoldCoin size={14} />
+              <Text style={[styles.rewardText, styles.rewardCoinsText]}>{quest.coins}</Text>
+            </View>
+          ) : null}
           <View style={[styles.reward, styles.rewardExp]}>
             <Ionicons name="sparkles" size={11} color={hud.primary} />
             <Text style={[styles.rewardText, styles.rewardExpText]}>{`${questExp(id)} EXP`}</Text>

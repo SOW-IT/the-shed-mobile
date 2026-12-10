@@ -2134,10 +2134,12 @@ const Effects = ({ cam, view, bagAt }: { cam: PlainsCamera; view: FieldView; bag
           const fade = Math.min(1, 2.5 * (1 - age / CLAIM_REWARD_MS));
           return (
             <View key={e.id} pointerEvents="none" style={[styles.claimReward, { left: head.x - 100, top: head.y - 46 - rise, opacity: fade }]} testID="plains-claim-reward">
-              <View style={styles.claimCoinsRow}>
-                <GoldCoin size={18} />
-                <Text style={styles.claimCoins}>{`+${coinCount(e.coins)}`}</Text>
-              </View>
+              {e.coins > 0 ? (
+                <View style={styles.claimCoinsRow}>
+                  <GoldCoin size={18} />
+                  <Text style={styles.claimCoins}>{`+${coinCount(e.coins)}`}</Text>
+                </View>
+              ) : null}
               <Text style={styles.claimExp}>{`+${e.exp} EXP`}</Text>
             </View>
           );
