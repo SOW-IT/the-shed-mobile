@@ -24,6 +24,7 @@ import {
   openingCamera,
   panCamera,
   pinchCamera,
+  revealSpot,
   REGION_TITLE_FONT,
   REGION_TITLE_TALL,
   regionTitleHalf,
@@ -87,11 +88,13 @@ export const WorldMapCard = ({ here, onClose, teleport, counts }: { here: "garde
   const sized = sizesFor(markScale(scale), regionTitleScale(scale), regionTitleSpacing(scale));
   const all = spots();
   const [asking, setAsking] = useState<Spot | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  // Each notice is a new one, even with the same words, so tapping a locked place again restarts its time.
+  const [notice, setShown] = useState<{ text: string; n: number } | null>(null);
+  const setNotice = (text: string | null) => setShown((was) => (text === null ? null : { text, n: (was?.n ?? 0) + 1 }));
   const [going, setGoing] = useState(false);
   useEffect(() => {
     if (notice === null) return;
-    const timer = setTimeout(() => setNotice(null), MAP_NOTICE_MS);
+    const timer = setTimeout(() => setShown(null), MAP_NOTICE_MS);
     return () => clearTimeout(timer);
   }, [notice]);
   const justDragged = useRef(false);
@@ -111,7 +114,8 @@ export const WorldMapCard = ({ here, onClose, teleport, counts }: { here: "garde
       setView({ frame: now.frame, camera: wheelCamera(now.camera, { deltaX: event.deltaX, deltaY: event.deltaY, zoom: event.ctrlKey, at: { x: event.clientX - box.left, y: event.clientY - box.top } }, now.window, now.range) });
     };
     // The window clips the board but a browser still scrolls it to show a focused or clicked spot, and then
-    // everything pinned in it (the notice, the zoom buttons) slid off to the side: the camera does the moving.
+    // everything pinned in it (the notice, the zoom buttons) slid off to the side. The camera does the moving
+    // instead: a place that takes focus pans into view (`reveal`).
     const unscroll = () => {
       if (node.scrollLeft !== 0) node.scrollLeft = 0;
       if (node.scrollTop !== 0) node.scrollTop = 0;
@@ -157,6 +161,7 @@ export const WorldMapCard = ({ here, onClose, teleport, counts }: { here: "garde
     return Gesture.Simultaneous(pinch, pan);
   }, []);
   /* eslint-enable react-hooks/refs */
+  const reveal = (at: { x: number; y: number }, title: string) => move(revealSpot(camera, at, title, window));
   const zoom = (direction: 1 | -1) => move(stepCamera(camera, direction, hereAt, window, range));
   const locked = (id: Spot["id"]) => teleport?.level != null && id !== "garden" && tooLowFor(teleport.level, id);
   const pick = (spot: Spot) => {
@@ -224,6 +229,7 @@ export const WorldMapCard = ({ here, onClose, teleport, counts }: { here: "garde
                       accessibilityHint={teleport && !mine ? "Teleport here" : undefined}
                       disabled={!teleport || mine}
                       onPress={() => pick(spot)}
+                      onFocus={() => reveal(spot, spot.title)}
                       testID={`world-map-spot-${spot.id}`}
                     >
                       {mine && detail === "full" ? (
@@ -264,6 +270,7 @@ export const WorldMapCard = ({ here, onClose, teleport, counts }: { here: "garde
                     accessibilityRole={teleport ? "button" : undefined}
                     accessibilityLabel={`${spot.title}, ${spot.note.toLowerCase()}, locked`}
                     disabled={!teleport}
+                    onFocus={() => reveal(spot, spot.title)}
                     onPress={() => {
                       if (justDragged.current) return;
                       setAsking(null);
@@ -293,7 +300,7 @@ export const WorldMapCard = ({ here, onClose, teleport, counts }: { here: "garde
                 <Ionicons name="scan-outline" size={18} color={garden.ink} />
               </TapBox>
             </View>
-            <FloatNote text={notice} testID="world-map-notice" />
+            <FloatNote text={notice?.text ?? null} testID="world-map-notice" />
           </View>
         </GestureDetector>
       </PopIn>

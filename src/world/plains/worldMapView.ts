@@ -75,6 +75,16 @@ export const revealHere = (camera: Camera, here: Point, window: Size): Camera =>
   );
 };
 
+/**
+ * Pans just enough to show a place's dot and names: a place reached with Tab on the web comes into view
+ * (CodeRabbit on #884). A browser can only scroll the window right or down, so it can't do this itself.
+ */
+export const revealSpot = (camera: Camera, spot: Point, title: string, window: Size): Camera => {
+  const at = onScreen(camera, spot);
+  const box = touchBox(camera.scale, title);
+  return clampCamera({ scale: camera.scale, x: nudge(camera.x, at.x + box.left, at.x + box.right, window.width), y: nudge(camera.y, at.y + box.top, at.y + box.bottom, window.height) }, window);
+};
+
 export const stepCamera = (camera: Camera, direction: 1 | -1, here: Point | null, window: Size, range: ZoomRange): Camera => {
   const zoomed = zoomAt(camera, camera.scale * ZOOM_STEP ** direction, stepFocal(camera, here, window), window, range);
   const mine = here ? onScreen(camera, here) : null;

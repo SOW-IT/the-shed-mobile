@@ -59,6 +59,32 @@ try {
   await expect(page, `tapping The Forest 1 says "Reach Lv. 9 to go to The Forest 1." (got "${said}")`, said.includes("Reach Lv. 9 to go to The Forest 1."));
   await page.screenshot({ path: `${OUT}/plains-teleport-locked.png` });
 
+  // A place reached with Tab comes into view by moving the map, and the zoom buttons stay in their corner.
+  const outside = await page.evaluate(() => {
+    const window = document.querySelector('[data-testid="world-map-window"]').getBoundingClientRect();
+    // Only a place that can take focus: the one you're on is disabled.
+    const out = [...document.querySelectorAll('[data-testid^="world-map-spot-"]')].filter((spot) => spot.getAttribute("aria-disabled") !== "true" && spot.tabIndex >= 0).find((spot) => {
+      const box = spot.getBoundingClientRect();
+      return box.left < window.left || box.right > window.right || box.top < window.top || box.bottom > window.bottom;
+    });
+    return out?.dataset.testid ?? null;
+  });
+  await expect(page, "some place starts outside the map window, so focusing it tests something", outside !== null);
+  if (outside) {
+    await page.getByTestId(outside).focus();
+    const shown = await page
+      .waitForFunction((id) => {
+        const window = document.querySelector('[data-testid="world-map-window"]').getBoundingClientRect();
+        const box = document.querySelector(`[data-testid="${id}"]`).getBoundingClientRect();
+        return box.left >= window.left - 1 && box.right <= window.right + 1 && box.top >= window.top - 1 && box.bottom <= window.bottom + 1;
+      }, outside, { timeout: 5_000 })
+      .then(() => true, () => false);
+    await expect(page, `focusing ${outside} brings it into the map window`, shown);
+    const [zoomBox, windowBox] = [await page.getByTestId("world-map-zoom-in").boundingBox(), await page.getByTestId("world-map-window").boundingBox()];
+    await expect(page, "after the focus the zoom buttons are still in the window's right half", zoomBox !== null && windowBox !== null && zoomBox.x >= windowBox.x + windowBox.width / 2 && zoomBox.x + zoomBox.width <= windowBox.x + windowBox.width);
+    await page.screenshot({ path: `${OUT}/plains-teleport-focused.png` });
+  }
+
   await page.getByTestId("world-map-spot-plains3").click();
   await page.getByTestId("teleport-yes").click();
   await page.getByTestId("plains-me").waitFor({ state: "attached" });
