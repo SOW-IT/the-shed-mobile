@@ -8,7 +8,8 @@ import { basicShareOf, critChanceOf, critMultiplierOf, JOB_IDS, JOB_MIN_LEVEL, t
  * lvl50 to monsters that are lvl47 and it takes around 20 hits to kill them ... it should be around 5-10 hits instead
  * of 20"). Monster HP grows about 6.6% a level from Lv. 20; a weapon's +1 a level fell behind, so a Lv. 47 scorpion
  * took 21 to 36 basic hits. This reads the real weapons, classes and monsters, so a new monster, weapon or HP change
- * that lets the curve drift again fails here.
+ * that lets the curve drift again fails here. 5 to 10 is the aim, not a hard limit (Daniel, 11 Dec: "exact numbers dont
+ * have to be between 5-10"): the average class is held to it, each class and a monster 3 below to 4 to 12.
  *
  * The average build: the best sword a shop sells for your level (from Lv. 10, your class's), the class's basic attack
  * with its expected critical hits; before Lv. 10 a Beginner's swing. A monster "of your level" is the toughest
@@ -51,18 +52,20 @@ describe("basic hits to kill a monster around your level", () => {
     expect([5, 15, 35, 47, 50].map((level) => bestWeapon(level, level < JOB_MIN_LEVEL ? "beginner" : "warrior"))).toEqual(["bronze-sword", "apprentice-greatsword", "champion-greatsword", "warlord-greatsword", "dragonslayer-greatsword"]);
   });
 
-  test.each([5, 15, 25, 35, 47, 50])("Lv. %i: every class kills a monster of its level in 5 to 10 basic hits", (level) => {
+  test.each([5, 15, 25, 35, 47, 50])("Lv. %i: every class kills a monster of its level in 4 to 12 basic hits", (level) => {
     for (const build of buildsAt(level)) {
       const hits = hitsToKill(level, build, foeOf(level));
-      expect(hits, `${build} on a ${foeOf(level)}`).toBeGreaterThanOrEqual(5);
-      expect(hits, `${build} on a ${foeOf(level)}`).toBeLessThanOrEqual(10);
+      expect(hits, `${build} on a ${foeOf(level)}`).toBeGreaterThanOrEqual(4);
+      expect(hits, `${build} on a ${foeOf(level)}`).toBeLessThanOrEqual(12);
     }
   });
 
-  test.each([15, 25, 35, 47, 50])("Lv. %i: a monster 3 levels below takes 5 to 10 basic hits for the average class", (level) => {
-    const hits = averageHits(level, foeOf(level - 3));
-    expect(hits).toBeGreaterThanOrEqual(5);
-    expect(hits).toBeLessThanOrEqual(10);
+  test.each([15, 25, 35, 47, 50])("Lv. %i: a monster 3 levels below takes 4 to 12 basic hits for every class", (level) => {
+    for (const build of buildsAt(level)) {
+      const hits = hitsToKill(level, build, foeOf(level - 3));
+      expect(hits, build).toBeGreaterThanOrEqual(4);
+      expect(hits, build).toBeLessThanOrEqual(12);
+    }
   });
 
   // Lv. 10 is the one level below: the class weapon you just got makes a mushroom 4 or 5 hits (4.75 on average), as before.
