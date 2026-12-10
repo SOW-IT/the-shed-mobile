@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.74] - 2026-12-11
+
+### Changed
+- On iPhone, animations (positions, sway, fades) are drawn straight onto the screen instead of rebuilding the layout every frame, so the Plains and the Garden use less of the phone's main thread. Arrives with the next App Store build.
+
 ## [2.17.73] - 2026-12-11
 
 ### Fixed
