@@ -17,7 +17,8 @@ type JobSpec = {
 
 export const JOB_MIN_LEVEL = 10;
 export const JOB_RESET_COINS = 200;
-export const CLASS_QUEST_COINS = 25;
+/** 70% of 25, rounded down, with every quest's coins (Daniel, 10 Dec 2026). */
+export const CLASS_QUEST_COINS = 17;
 export const CLASS_QUEST_LEDGER_ITEM = "class-quest";
 export const CLASS_MIN_APP_VERSION = "2.16.0";
 

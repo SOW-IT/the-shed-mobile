@@ -1112,13 +1112,13 @@ describe("quests", () => {
       expect(questCount(next)).toBeGreaterThan(questCount(first));
       expect(questCount(last)).toBeGreaterThan(questCount(next));
       expect(QUESTS[next].coins).toBeGreaterThan(QUESTS[first].coins);
-      expect(QUESTS[last].coins).toBeGreaterThan(QUESTS[next].coins);
+      expect(QUESTS[last].coins).toBeGreaterThanOrEqual(QUESTS[next].coins);
       for (const id of questsOn(map)) {
         expect(QUESTS[id].coins).toBeLessThanOrEqual(30);
         for (const [kind] of questTargets(id)) expect(PLAINS[map].monsters).toContain(kind);
       }
     }
-    expect(QUESTS["more-snail-trouble"]).toMatchObject({ goal: { "green-snail": 24 }, coins: 2 });
+    expect(QUESTS["more-snail-trouble"]).toMatchObject({ goal: { "green-snail": 24 }, coins: 1 });
     expect(QUESTS["still-feeling-blue"]).toMatchObject({ goal: { "blue-snail": 20, "red-snail": 10 } });
     expect(QUESTS["stumped-for-good"]).toMatchObject({ goal: { stump: 25, "red-snail": 20 } });
     expect(questGoal("more-snail-trouble")).toBe("Beat 24 green snails in The Plains 1");
@@ -1218,14 +1218,14 @@ describe("quests", () => {
 });
 
 describe("The Plains 2 and 3", () => {
-  test("monsters have the agreed numbers, and spoils sell for 1 coin below The Highlands and 2 from there (Daniel, 8 Dec: \"1 coin for mobs in plains and forest, and 2 for highlands and ruins\")", () => {
+  test("monsters have the agreed numbers, and spoils sell for 1 coin on maps under Lv. 30 and 2 from there (Daniel, 10 Dec: \"everything up to lvl 30 area should be 1 coin drops and from lvl 30 to 60 it should be 2 coins\")", () => {
     expect(MONSTERS["blue-snail"]).toMatchObject({ level: 3, hp: 45, touch: { min: 11, max: 13 }, exp: 6 });
     expect(MONSTERS["red-snail"]).toMatchObject({ level: 5, hp: 70, touch: { min: 15, max: 18 }, exp: 9 });
     expect(MONSTERS.stump).toMatchObject({ level: 7, hp: 110, touch: { min: 20, max: 24 }, exp: 13 });
     expect(MONSTERS.stump.chaseSpeed).toBeLessThan(MONSTERS["green-snail"].chaseSpeed);
     for (const id of ["green-snail-shell", "blue-snail-shell", "red-snail-shell", "tree-branch"] as const) expect(spoilPrice(id)).toBe(1);
     for (const spec of Object.values(MONSTERS)) expect(Object.hasOwn(SPOILS, spec.spoil.id)).toBe(true);
-    for (const map of PLAINS_MAPS) for (const kind of PLAINS[map].monsters) expect(spoilPrice(MONSTERS[kind].spoil.id), `${map} ${kind}`).toBe(map.startsWith("highlands") || map.startsWith("ruins") || map.startsWith("mountains") || map.startsWith("desert") ? 2 : 1);
+    for (const map of PLAINS_MAPS) for (const kind of PLAINS[map].monsters) expect(spoilPrice(MONSTERS[kind].spoil.id), `${map} ${kind}`).toBeGreaterThanOrEqual(PLAINS[map].recommended[0] < 30 ? 1 : 2);
   });
 
   test("each map's monsters and recommended levels", () => {
@@ -1537,8 +1537,8 @@ describe("The Forest 1", () => {
   test("a two-kind quest counts each kind to its own goal, and becomes ready when both are met", () => {
     expect(questGoal("into-the-woods")).toBe("Beat 10 mushrooms and 5 slimes in The Forest 1");
     expect(questCount("into-the-woods")).toBe(15);
-    expect(QUESTS["into-the-woods"].coins).toBe(5);
-    expect(QUESTS["deeper-into-the-woods"]).toMatchObject({ goal: { mushroom: 20, slime: 10 }, coins: 6 });
+    expect(QUESTS["into-the-woods"].coins).toBe(3);
+    expect(QUESTS["deeper-into-the-woods"]).toMatchObject({ goal: { mushroom: 20, slime: 10 }, coins: 4 });
     const started = { "into-the-woods": { kills: 0, acceptedAt: 1 } };
     const some = questsAfterKills(started, { mushroom: 14, slime: 2, "green-snail": 3 });
     expect(some).toEqual({ quests: { "into-the-woods": { kills: 12, killsBy: { mushroom: 10, slime: 2 }, acceptedAt: 1 } }, ready: [] });
@@ -1609,7 +1609,7 @@ test("every signpost offers three quests, each after the one before, bigger and 
     expect(questBefore(second)).toBe(first);
     expect(questBefore(third)).toBe(second);
     expect(questCount(third)).toBeGreaterThan(questCount(second));
-    expect(QUESTS[third].coins).toBeGreaterThan(QUESTS[second].coins);
+    expect(QUESTS[third].coins).toBeGreaterThanOrEqual(QUESTS[second].coins);
     expect(questExp(third)).toBeGreaterThan(questExp(second));
   }
 });

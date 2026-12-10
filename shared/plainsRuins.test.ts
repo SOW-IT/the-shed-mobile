@@ -354,9 +354,9 @@ describe("Ruins quests and spoils", () => {
       for (const id of ids) expect(new Set(questTargets(id).map(([kind]) => kind))).toEqual(new Set(PLAINS[map].monsters));
     }
     expect(RUINS.map((map) => questsOn(map).map((id) => QUESTS[id].coins))).toEqual([
-      [12, 13, 15],
-      [13, 15, 16],
-      [15, 16, 18],
+      [8, 9, 10],
+      [9, 10, 11],
+      [10, 11, 12],
     ]);
     expect(RUINS.map((map) => questsOn(map).map(questExp))).toEqual([
       [3915, 4700, 5640],
@@ -375,10 +375,10 @@ describe("Ruins quests and spoils", () => {
     expect(questsAfterKills(started, { skeleton: 3 }, undefined, "ruins2").quests["under-wraps"]).toMatchObject({ kills: 3 });
   });
 
-  test("four new 2-coin spoils, and Convex keeps a map's own kills only", () => {
+  test("four new spoils, 1 coin from the maps under Lv. 30 and 2 from The Ruins 3, and Convex keeps a map's own kills only", () => {
     expect(KINDS.map((kind) => MONSTERS[kind].spoil.id)).toEqual(["bat-wing", "old-bone", "linen-wrap", "golem-core"]);
+    expect(KINDS.map((kind) => spoilPrice(MONSTERS[kind].spoil.id))).toEqual([1, 1, 2, 2]);
     for (const kind of KINDS) {
-      expect(spoilPrice(MONSTERS[kind].spoil.id)).toBe(2);
       expect(MONSTERS[kind].spoil.chance).toBe(0.025);
     }
     const saved = { level: LEVEL, exp: 0, credit: 30, creditAt: START, batch: 0 };
