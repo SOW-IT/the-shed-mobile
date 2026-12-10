@@ -825,9 +825,12 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
       </GestureDetector>
 
       <Minimap frames={frames} stage={size} bottomClear={bottomClear} map={map} size={minimap} top={14 + insets.top} left={minimapLeft} onPress={() => setMapOpen(true)} />
-      <FadingChat frames={frames} stage={size} bottomClear={bottomClear} top={chatTop} left={chatLeft} width={chatWidth}>
-        {chatLog}
-      </FadingChat>
+      {/* Hidden, not unmounted, under an open shop: its glass would show the lines through the header (Daniel, 10 Dec). */}
+      <View style={[StyleSheet.absoluteFill, shop ? styles.hidden : null]} pointerEvents={shop ? "none" : "box-none"}>
+        <FadingChat frames={frames} stage={size} bottomClear={bottomClear} top={chatTop} left={chatLeft} width={chatWidth}>
+          {chatLog}
+        </FadingChat>
+      </View>
 
       <View style={[styles.topRight, { top: 14 + insets.top, right: 14 + insets.right }]}>
         <Pressable style={styles.roundButton} accessibilityRole="button" accessibilityLabel="Chat" onPress={onChat} disabled={!onChat} testID="plains-chat-open">
@@ -2357,6 +2360,7 @@ const textShadow = { textShadowColor: colours.textShadow, textShadowOffset: { wi
 
 const styles = StyleSheet.create({
   fill: { flex: 1, overflow: "hidden", backgroundColor: garden.lawn },
+  hidden: { opacity: 0 },
   stickRing: { position: "absolute", width: STICK_RADIUS * 2, height: STICK_RADIUS * 2, borderRadius: STICK_RADIUS, backgroundColor: colours.well, borderWidth: 1.5, borderColor: colours.ring },
   stickKnob: { position: "absolute", width: 40, height: 40, borderRadius: 20, backgroundColor: colours.knob },
   topRight: { position: "absolute", flexDirection: "row", gap: 8 },

@@ -98,12 +98,19 @@ appId: au.org.sow.theshed
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: "${OUT}/check-plains-outpost-shop"
-# The shop's close button, top right of the panel. Not the scrim: its only open strips held sideways sit under
-# the status bar or the buttons on an upright phone, and a tap under the status bar left the Leave button dead.
+- extendedWaitUntil:
+    visible:
+      id: world-shop
+    timeout: 8000
+# The shop's close button, by id: the panel opens over the chat log (Daniel, 10 Dec), so a fixed point moves with
+# it. Not the scrim: its only open strips held sideways sit under the status bar or the buttons on an upright phone,
+# and a tap under the status bar left the Leave button dead.
 - tapOn:
-    point: "76%, 72%"
-- waitForAnimationToEnd:
-    timeout: 3000
+    id: world-shop-x
+- extendedWaitUntil:
+    notVisible:
+      id: world-shop
+    timeout: 5000
 - takeScreenshot: "${OUT}/check-plains-outpost-shop-closed"
 # Back to the Garden, so the fighter is saved there.
 - tapOn:
