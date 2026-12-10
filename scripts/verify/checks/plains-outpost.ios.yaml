@@ -1,0 +1,141 @@
+appId: au.org.sow.theshed
+---
+# The Outpost on a phone (docs/plains/DESIGN.md, "The Outpost, Daniel Kim's shop, the Lv. 30 gear move and Elixirs as
+# built"): its own seeded Lv. 30 Warrior (person 102, OUTPOST_IOS_PERSON in scripts/lib/sweepSeedData.mjs; the e2e
+# secret is verify.mjs's own) teleports to The Outpost, taps Daniel Kim, and his shop opens over the field held
+# sideways. Inside a Plains map Maestro finds nothing on iOS, so Daniel Kim, the shop's close button, Leave and the
+# dialog's "Back to the Garden" are tapped where they sit, and the screenshots are what show it worked. Points are in
+# the phone's upright frame while the game runs sideways: a sideways point (x, y) is (100 - y, x) here. Then back to
+# the Garden and the admin signed in again, as the next check expects.
+- openLink: "theshedmobile://e2e-auth?signout=1"
+- waitForAnimationToEnd:
+    timeout: 8000
+- openLink: "theshedmobile://e2e-auth?email=sweep.person102%40sow.org.au&secret=verify-only-secret"
+- waitForAnimationToEnd:
+    timeout: 8000
+# A sign-in link signs in in the background: wait as verify.mjs's route flow does, on a screen that asks for it.
+- openLink: "theshedmobile://org"
+- extendedWaitUntil:
+    notVisible: "Sign in"
+    timeout: 15000
+- openLink: "theshedmobile://world"
+- extendedWaitUntil:
+    visible:
+      id: "world-title|world-editor-close"
+    timeout: 30000
+    optional: true
+# Neither showed: the fighter came back to where it was saved, The Outpost. Leave for the Garden.
+- runFlow:
+    when:
+      notVisible:
+        id: "world-title|world-editor-close"
+    commands:
+      - tapOn:
+          point: "91%, 89%"
+      - waitForAnimationToEnd:
+          timeout: 3000
+      - takeScreenshot: "${OUT}/check-plains-outpost-leave-at-start"
+      - tapOn:
+          point: "56%, 50%"
+- extendedWaitUntil:
+    visible:
+      id: "world-title|world-editor-close"
+    timeout: 60000
+- runFlow:
+    when:
+      visible:
+        id: world-editor-close
+    commands:
+      - tapOn:
+          id: world-editor-close
+          waitToSettleTimeoutMs: 2000
+- extendedWaitUntil:
+    visible:
+      id: world-title
+    timeout: 30000
+- tapOn:
+    id: world-map-open
+    waitToSettleTimeoutMs: 2000
+- extendedWaitUntil:
+    visible:
+      id: world-map-window
+    timeout: 15000
+# The whole map in the window, then drag the board left until The Outpost shows (the fit is small on a phone held upright).
+- tapOn:
+    id: world-map-fit
+    waitToSettleTimeoutMs: 2000
+- repeat:
+    times: 8
+    while:
+      notVisible:
+        id: world-map-spot-outpost
+    commands:
+      - swipe:
+          from:
+            id: world-map-window
+          direction: LEFT
+          duration: 600
+      - waitForAnimationToEnd:
+          timeout: 2000
+- assertVisible:
+    id: world-map-spot-outpost
+- takeScreenshot: "${OUT}/check-plains-outpost-world-map"
+- tapOn:
+    id: world-map-spot-outpost
+    waitToSettleTimeoutMs: 2000
+- tapOn:
+    id: teleport-yes
+- extendedWaitUntil:
+    notVisible:
+      id: teleport-yes
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: "${OUT}/check-plains-outpost"
+# Daniel Kim stands just to the right of where you arrive.
+- tapOn:
+    point: "64%, 42%"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: "${OUT}/check-plains-outpost-shop"
+# The shop's close button, top right of the panel. Not the scrim: its only open strips held sideways sit under
+# the status bar or the buttons on an upright phone, and a tap under the status bar left the Leave button dead.
+- tapOn:
+    point: "76%, 72%"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: "${OUT}/check-plains-outpost-shop-closed"
+# Back to the Garden, so the fighter is saved there.
+- tapOn:
+    point: "91%, 89%"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: "${OUT}/check-plains-outpost-leave"
+- tapOn:
+    point: "56%, 50%"
+- extendedWaitUntil:
+    visible:
+      id: world-title
+    timeout: 30000
+- openLink: "theshedmobile://e2e-auth?signout=1"
+- waitForAnimationToEnd:
+    timeout: 8000
+# Signed out from the Garden, the World tidies up as it closes: wait for the sign-out to show before the admin's
+# sign-in link, which otherwise can land while it is still going (both runs here, 10 Dec).
+- openLink: "theshedmobile://org"
+- extendedWaitUntil:
+    visible: "Sign in"
+    timeout: 30000
+- openLink: "theshedmobile://e2e-auth?email=sweep.admin%40sow.org.au&secret=verify-only-secret"
+- waitForAnimationToEnd:
+    timeout: 8000
+# A sign-in link signs in in the background: wait as verify.mjs's route flow does, on a screen that asks for it.
+- openLink: "theshedmobile://org"
+- extendedWaitUntil:
+    notVisible: "Sign in"
+    timeout: 30000
+- openLink: "theshedmobile://world"
+- extendedWaitUntil:
+    visible:
+      id: world-title
+    timeout: 60000

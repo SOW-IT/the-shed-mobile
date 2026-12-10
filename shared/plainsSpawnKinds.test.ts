@@ -3,7 +3,7 @@ import {
   HIT_AT_MS,
   MONSTERS,
   PLAINS,
-  PLAINS_MAPS,
+  HUNTING_MAPS, PLAINS_MAPS,
   RESPAWN_MS,
   STEP_MS,
   addFighter,
@@ -80,7 +80,7 @@ afterEach(() => {
 
 describe("monster shares", () => {
   test("each map's kinds split its monsters by how often the map lists them, and always add up to the total", () => {
-    for (const map of PLAINS_MAPS) {
+    for (const map of HUNTING_MAPS) {
       for (let people = 1; people <= 8; people++) {
         const want = monsterCount(people);
         const shares = monsterShares(map, want);

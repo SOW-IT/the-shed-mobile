@@ -1,16 +1,20 @@
+type PotionSeller = "everyone" | "danielkim" | "nobody";
+
 export const POTIONS = {
-  "red-potion": { name: "Red potion", restores: "hp", amount: 30, pack: 10, onSale: true },
-  "greater-potion": { name: "Greater potion", restores: "hp", amount: 75, pack: 4, onSale: true },
-  "mega-potion": { name: "Mega potion", restores: "hp", amount: 150, pack: 2, onSale: true },
-  "blue-potion": { name: "Blue potion", restores: "mp", amount: 30, pack: 5, onSale: false },
-} as const satisfies Record<string, { name: string; restores: "hp" | "mp"; amount: number; pack: number; onSale: boolean }>;
+  "red-potion": { name: "Red potion", restores: "hp", amount: 30, pack: 10, price: 1, onSale: true, seller: "everyone" },
+  "greater-potion": { name: "Greater potion", restores: "hp", amount: 75, pack: 4, price: 1, onSale: true, seller: "everyone" },
+  "mega-potion": { name: "Mega potion", restores: "hp", amount: 150, pack: 2, price: 1, onSale: true, seller: "everyone" },
+  "blue-potion": { name: "Blue potion", restores: "mp", amount: 30, pack: 5, price: 1, onSale: false, seller: "nobody" },
+  elixir: { name: "Elixir", restores: "hp", amount: 250, pack: 6, price: 5, onSale: true, seller: "danielkim" },
+  "grand-elixir": { name: "Grand elixir", restores: "hp", amount: 400, pack: 3, price: 4, onSale: true, seller: "danielkim" },
+} as const satisfies Record<string, { name: string; restores: "hp" | "mp"; amount: number; pack: number; price: number; onSale: boolean; seller: PotionSeller }>;
 
 export type PotionId = keyof typeof POTIONS;
 export const POTION_IDS = Object.keys(POTIONS) as PotionId[];
 export const isPotionId = (id: unknown): id is PotionId => typeof id === "string" && Object.hasOwn(POTIONS, id);
 export const RED_POTION = "red-potion" satisfies PotionId;
 
-export const PACK_PRICE = 1;
+export const packPrice = (id: PotionId, packs = 1) => POTIONS[id].price * packs;
 export const POTION_CARRY_MAX = 100;
 export const DRINK_GAP_MS = 500;
 

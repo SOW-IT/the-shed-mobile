@@ -4,7 +4,8 @@ import { internalMutation, internalQuery, mutation, query, type MutationCtx } fr
 import { acceptClaim, classQuestExp, gainExp, GIANT_SNAIL_KIND, isPlainsMap, isQuestId, isSpoilId, maxHp, PLAINS, questBefore, questExp, questOpen, questReady, QUESTS, questsAfterKills, settledProgress, spoilPrice, START_CREDIT_MINUTES, type Claim, type QuestState, type SpoilId } from "../shared/plains";
 import { canEquip, classLockOf, classWeaponOf, equippedFor, GEAR, isGearId, ownedCount, sellPrice, STARTER_SWORD, type Equipped, type GearCatalogue, type GearSlot, type GearSpec } from "../shared/plainsGear";
 import { canChooseClassVersion, canRaiseJobSkill, CLASS_QUEST_COINS, CLASS_QUEST_LEDGER_ITEM, classLearnedOf, isJobSkillId, JOB_MIN_LEVEL, JOB_RESET_COINS, JOB_SKILL_MAX, JOB_SKILL_TABLE, jobOf, jobPointsLeft, JOBS, jobSkillLevel, raisedJobSkill, savedLearned, upgradeFrom, upgradeState, type Job, type LearnedJobSkills } from "../shared/plainsJobs";
-import { afterDrinking, isPotionId, PACK_PRICE, packsThatFit, POTION_CARRY_MAX, POTIONS, potionsOf } from "../shared/plainsPotions";
+import { afterDrinking, isPotionId, packPrice, packsThatFit, POTION_CARRY_MAX, POTIONS, potionsOf } from "../shared/plainsPotions";
+import { GEAR_KEEPER_NPCS, keeperFirstName, sellsGear, sellsPotion, soldElsewhere, type GearKeeper } from "../shared/plainsShops";
 import { hpNow, hpToKeep, restForCap } from "../shared/plainsFountain";
 import { admitVisit, overtaken, visitSaved } from "../shared/plainsVisits";
 import { canRaise, isSkillId, learnedOf, raised, SKILL_MAX, SKILLS, skillLevel } from "../shared/plainsSkills";
@@ -450,11 +451,12 @@ export const saveHud = mutation({
   },
 });
 
-const WILFRED_NAME = WILFRED.name.split(" ")[0];
+const keeperArg = v.optional(v.union(v.literal("wilfred"), v.literal("danielkim")));
 
-const atWilfred = async (ctx: MutationCtx) => {
+const atKeeper = async (ctx: MutationCtx, keeper: GearKeeper = "wilfred") => {
   const me = await requireMe(ctx);
-  if (placeOf(me.member) !== WILFRED.place) throw new ConvexError(`Find ${WILFRED.name} in the Garden to trade.`);
+  const npc = GEAR_KEEPER_NPCS[keeper];
+  if (placeOf(me.member) !== npc.place) throw new ConvexError(keeper === "wilfred" ? `Find ${WILFRED.name} in the Garden to trade.` : `Find ${npc.name} in ${PLACE_TITLES[npc.place]} to trade.`);
   return me;
 };
 
@@ -497,17 +499,18 @@ const traded = v.object({ balance: v.number(), coins: v.number() });
 const wornIn = (row: Doc<"plainsProfiles">): Equipped => equippedFor(row.equipped, settledProgress(row).level, row.gear ?? {}, jobOf(row.job));
 
 export const buyGear = mutation({
-  args: { item: v.string() },
+  args: { item: v.string(), keeper: keeperArg },
   returns: traded,
-  handler: async (ctx, { item }) => {
-    const me = await atWilfred(ctx);
-    if (!isGearId(item) || item === STARTER_SWORD) throw new ConvexError(`${WILFRED_NAME} doesn't sell that.`);
+  handler: async (ctx, { item, keeper = "wilfred" }) => {
+    const me = await atKeeper(ctx, keeper);
+    if (!isGearId(item) || item === STARTER_SWORD) throw new ConvexError(`${keeperFirstName(keeper)} doesn't sell that.`);
     const now = Date.now();
     const row = await ensureProfile(ctx, me.email, now);
     const gear = row.gear ?? {};
     if ((gear[item] ?? 0) > 0) throw new ConvexError(`You already have a ${GEAR[item].name.toLowerCase()}.`);
     const lockedTo = classLockOf(item, jobOf(row.job));
     if (lockedTo) throw new ConvexError(`Only ${JOBS[lockedTo].name}s can buy the ${GEAR[item].name.toLowerCase()}.`);
+    if (!sellsGear(keeper, item)) throw new ConvexError(soldElsewhere(keeper));
     const price = GEAR[item].price;
     const wallet = await ensureWallet(ctx, me.email, now);
     if (wallet.balance < price) throw new ConvexError(`You need ${price - wallet.balance} more coins.`);
@@ -520,11 +523,11 @@ export const buyGear = mutation({
 });
 
 export const sellGear = mutation({
-  args: { item: v.string() },
+  args: { item: v.string(), keeper: keeperArg },
   returns: traded,
-  handler: async (ctx, { item }) => {
-    const me = await atWilfred(ctx);
-    if (!isGearId(item)) throw new ConvexError(`${WILFRED_NAME} doesn't buy that.`);
+  handler: async (ctx, { item, keeper }) => {
+    const me = await atKeeper(ctx, keeper);
+    if (!isGearId(item)) throw new ConvexError(`${keeperFirstName(keeper ?? "wilfred")} doesn't buy that.`);
     if (item === STARTER_SWORD) throw new ConvexError("Your Starter sword stays with you.");
     const now = Date.now();
     const row = await profileOf(ctx, me.email);
@@ -547,10 +550,10 @@ export const sellGear = mutation({
 });
 
 export const sellSpoils = mutation({
-  args: { stack: v.optional(v.string()) },
+  args: { stack: v.optional(v.string()), keeper: keeperArg },
   returns: traded,
-  handler: async (ctx, { stack }) => {
-    const me = await atWilfred(ctx);
+  handler: async (ctx, { stack, keeper }) => {
+    const me = await atKeeper(ctx, keeper);
     const now = Date.now();
     const row = await profileOf(ctx, me.email);
     const selling = Object.entries(row?.spoils ?? {}).filter((entry): entry is [SpoilId, number] => isSpoilId(entry[0]) && entry[1] > 0 && (stack === undefined || entry[0] === stack));
@@ -597,18 +600,19 @@ export const equip = mutation({
 });
 
 export const buyPotions = mutation({
-  args: { potion: v.string(), packs: v.number() },
+  args: { potion: v.string(), packs: v.number(), keeper: keeperArg },
   returns: v.object({ balance: v.number(), coins: v.number(), held: v.number() }),
-  handler: async (ctx, { potion, packs }) => {
-    const me = await atWilfred(ctx);
-    if (!isPotionId(potion) || !POTIONS[potion].onSale) throw new ConvexError(`${WILFRED_NAME} doesn't sell that.`);
+  handler: async (ctx, { potion, packs, keeper = "wilfred" }) => {
+    const me = await atKeeper(ctx, keeper);
+    if (!isPotionId(potion) || !POTIONS[potion].onSale) throw new ConvexError(`${keeperFirstName(keeper)} doesn't sell that.`);
+    if (!sellsPotion(keeper, potion)) throw new ConvexError(soldElsewhere(keeper));
     if (!Number.isSafeInteger(packs) || packs < 1) throw new ConvexError("Pick how many packs to buy.");
     const now = Date.now();
     const row = await ensureProfile(ctx, me.email, now);
     const held = potionsOf(row.potions);
     if (packs > packsThatFit(held, potion)) throw new ConvexError(`You can carry ${POTION_CARRY_MAX} at most.`);
     const count = packs * POTIONS[potion].pack;
-    const price = PACK_PRICE * packs;
+    const price = packPrice(potion, packs);
     const wallet = await ensureWallet(ctx, me.email, now);
     if (wallet.balance < price) throw new ConvexError(`You need ${price - wallet.balance} more coins.`);
     const balance = wallet.balance - price;
@@ -760,7 +764,7 @@ export const resetJob = mutation({
   args: {},
   returns: traded,
   handler: async (ctx) => {
-    const me = await atWilfred(ctx);
+    const me = await atKeeper(ctx);
     const row = await profileOf(ctx, me.email);
     const currentJob = jobOf(row?.job);
     if (!row || !currentJob) throw new ConvexError("You don't have a job to reset.");

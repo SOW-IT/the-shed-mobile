@@ -31,6 +31,8 @@ const STAYED_UNITS = 0.5;
 // pass, on the game's clock, between the walk and the press. Pressing as soon as the Mage stood still put the ring
 // 4.5 units east on a slow runner (#877).
 const AIM_CARRY_CLEAR_MS = 400;
+// Longer than AIM_LET_GO_MS (200), so the walk's last stick has let go before Sanctuary is held.
+const STILL_MS = 400;
 
 mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
@@ -77,13 +79,21 @@ const intoPlains = async (page) => {
   await page.getByTestId("plains-connecting").waitFor({ state: "detached" });
   await page.waitForFunction(() => window.seen.me !== null);
 };
-/** Waits until the Mage has stood still for two frames, and gives where. */
+/**
+ * Waits until the Mage has stood still for STILL_MS, and gives where. A skill pressed within AIM_LET_GO_MS (200, in
+ * src/world/plains/groundAim.ts) of the last step carries that step's stick into its aim, so the ring would start a whole
+ * reach east of the Mage: two still frames, 100 ms apart, sometimes fell inside it.
+ */
 const standing = async (page) => {
-  await page.waitForFunction(() => {
+  await page.waitForFunction((still) => {
+    const me = window.seen.me;
     const was = window.stoodAt;
-    window.stoodAt = { ...window.seen.me };
-    return was !== undefined && was.x === window.seen.me.x && was.z === window.seen.me.z;
-  }, undefined, { polling: 100 });
+    if (was === undefined || was.x !== me.x || was.z !== me.z) {
+      window.stoodAt = { x: me.x, z: me.z, since: performance.now() };
+      return false;
+    }
+    return performance.now() - was.since >= still;
+  }, STILL_MS, { polling: 50 });
   return page.evaluate(() => ({ ...window.seen.me }));
 };
 /**

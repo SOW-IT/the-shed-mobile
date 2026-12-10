@@ -281,6 +281,7 @@ export const FIELD_ART: Record<PlainsMap, ImageSourcePropType> = {
   desert1: require("../../../assets/images/plains/field-desert-1.jpg") as ImageSourcePropType,
   desert2: require("../../../assets/images/plains/field-desert-2.jpg") as ImageSourcePropType,
   desert3: require("../../../assets/images/plains/field-desert-3.jpg") as ImageSourcePropType,
+  outpost: require("../../../assets/images/plains/field-outpost.jpg") as ImageSourcePropType,
 };
 
 const CACTUS_ASPECT = 384 / 560;

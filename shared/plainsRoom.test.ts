@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { acceptClaim, advance, arrivalSpot, AWAY_MS, CHAT_MIN_APP_VERSION, supports, BOSS_FIRST_MAX_MS, BOSS_FIRST_MIN_MS, HIT_AT_MS, maxHp, TELEPORT_CALM_MS, MONSTERS, PLAINS, PORTAL_STAND_MS, PRESS_KEEP_MS, SIGNPOST_REACH, STEP_MS, SWING_MS, TOUCH_TRUST_MS, type Claim, type FieldEvent, type Monster, type PlainsMap, type QuestId } from "./plains";
+import { acceptClaim, advance, arrivalSpot, AWAY_MS, CHECKPOINT_MS, CHAT_MIN_APP_VERSION, supports, BOSS_FIRST_MAX_MS, BOSS_FIRST_MIN_MS, HIT_AT_MS, maxHp, TELEPORT_CALM_MS, MONSTERS, PLAINS, PORTAL_STAND_MS, PRESS_KEEP_MS, SIGNPOST_REACH, STEP_MS, SWING_MS, TOUCH_TRUST_MS, type Claim, type FieldEvent, type Monster, type PlainsMap, type QuestId } from "./plains";
 import { CLASS_MIN_APP_VERSION, JOB_BASICS } from "./plainsJobs";
 import { DRINK_GAP_MS } from "./plainsPotions";
 import { randomLook } from "./world";
@@ -302,6 +302,56 @@ describe("the map room", () => {
     expect(saves.map((s) => s.claim.potions)).toEqual([{ "red-potion": 1 }]);
   });
 
+  test("potions bought while in the field (Daniel Kim's shop) reach the room on a gear refresh, less any drink not saved yet", async () => {
+    let held: Record<string, number> = { "red-potion": 2 };
+    const { room, join, step, field, to } = setup({ joined: () => ({ name: "A", look: LOOK, level: 30, exp: 0, batch: 0, spoils: {}, potions: held }) });
+    await join("a");
+    const me = field().fighters.a;
+    field().monsters = [];
+    field().respawns = Array.from({ length: 30 }, () => Infinity);
+    me.hp = 1;
+    await room.message("a", JSON.stringify({ t: "drink", potion: "red-potion" }));
+    step(1);
+    expect(me.potions).toEqual({ "red-potion": 1 });
+    held = { "red-potion": 2, elixir: 6 };
+    step(SKILLS_GAP_MS / STEP_MS);
+    await room.message("a", JSON.stringify({ t: "gear" }));
+    expect(me.potions).toEqual({ "red-potion": 1, elixir: 6 });
+    expect(to("a").filter((m) => m.t === "skills")).toMatchObject([{ t: "skills", potions: { "red-potion": 1, elixir: 6 } }]);
+  });
+
+  test("a gear refresh while Convex is down counts a drink sent in a claim that hasn't saved, not only the batch being built", async () => {
+    const { room, join, step, field } = setup({ saved: "throw", joined: () => ({ name: "A", look: LOOK, level: 30, exp: 0, batch: 0, spoils: {}, potions: { "red-potion": 2, elixir: 6 } }) });
+    await join("a");
+    const me = field().fighters.a;
+    field().monsters = [];
+    field().respawns = Array.from({ length: 30 }, () => Infinity);
+    me.hp = 1;
+    await room.message("a", JSON.stringify({ t: "drink", potion: "red-potion" }));
+    step(CHECKPOINT_MS / STEP_MS + 1);
+    await room.settled;
+    me.potions = { "red-potion": 5 };
+    await room.message("a", JSON.stringify({ t: "gear" }));
+    expect(me.potions).toEqual({ "red-potion": 1, elixir: 6 });
+  });
+
+  test("a gear refresh while a save is in flight leaves potions alone, so a drink that save carries isn't handed back", async () => {
+    const { room, join, step, field, to } = setup({ stuckFor: "a", joined: () => ({ name: "A", look: LOOK, level: 30, exp: 0, batch: 0, spoils: {}, potions: { "red-potion": 2 } }) });
+    await join("a");
+    const me = field().fighters.a;
+    field().monsters = [];
+    field().respawns = Array.from({ length: 30 }, () => Infinity);
+    me.hp = 1;
+    await room.message("a", JSON.stringify({ t: "drink", potion: "red-potion" }));
+    step(CHECKPOINT_MS / STEP_MS + 1);
+    expect(me.potions).toEqual({ "red-potion": 1 });
+    await room.message("a", JSON.stringify({ t: "gear" }));
+    expect(me.potions).toEqual({ "red-potion": 1 });
+    const told = to("a").filter((m) => m.t === "skills");
+    expect(told).toHaveLength(1);
+    expect(told[0]).not.toHaveProperty("potions");
+  });
+
   test("a map teleport is refused for 6 s after a snail hurts you, then saves you and closes (Daniel, 4 Dec)", async () => {
     const { room, join, step, field, saves, closed, to } = setup();
     await join("a");
@@ -339,6 +389,19 @@ describe("the map room", () => {
     await room.settled;
     expect(to("a").filter((m) => m.t === "teleport").at(-1)).toEqual({ t: "teleport", to: "plains3", ok: true });
     expect(closed).toEqual([{ conn: "a", reason: "left" }]);
+  });
+
+  test("a teleport to The Outpost is refused below Lv. 30 and taken at 30 (Daniel, 8 Dec, Q13)", async () => {
+    const { room, join, field, to, closed } = setup();
+    await join("a");
+    field().fighters.a.level = 29;
+    await room.message("a", JSON.stringify({ t: "teleport", to: "outpost" }));
+    expect(to("a").filter((m) => m.t === "teleport")).toEqual([{ t: "teleport", to: "outpost", ok: false, why: "level" }]);
+    expect(closed).toEqual([]);
+    field().fighters.a.level = 30;
+    await room.message("a", JSON.stringify({ t: "teleport", to: "outpost" }));
+    await room.settled;
+    expect(to("a").filter((m) => m.t === "teleport").at(-1)).toEqual({ t: "teleport", to: "outpost", ok: true });
   });
 
   test("a Lv. 1 player walks through the portal to a map above their level, though the World map won't teleport them there (Daniel, 6 Dec)", async () => {
@@ -1211,7 +1274,7 @@ describe("the map room", () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
     step(SKILLS_GAP_MS / STEP_MS);
     await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(to("a").filter((m) => m.t === "skills")).toEqual([{ t: "skills", skills: [{ id: "dash", level: 1 }, { id: "heavy", level: 1 }], slots: ["dash", "heavy", null, null] }]);
+    expect(to("a").filter((m) => m.t === "skills")).toEqual([{ t: "skills", skills: [{ id: "dash", level: 1 }, { id: "heavy", level: 1 }], slots: ["dash", "heavy", null, null], potions: {} }]);
     expect(field().fighters.a.skills).toEqual([{ id: "dash", level: 1 }, { id: "heavy", level: 1 }]);
   });
 
@@ -1227,7 +1290,7 @@ describe("the map room", () => {
     step(SKILLS_GAP_MS / STEP_MS);
     await room.message("a", JSON.stringify({ t: "skills" }));
     const told = to("a").filter((m) => m.t === "skills");
-    expect(told).toEqual([{ t: "skills", skills, slots: ["heavy", null, "dash", null] }]);
+    expect(told).toEqual([{ t: "skills", skills, slots: ["heavy", null, "dash", null], potions: {} }]);
     const firstSlot = told[0]?.t === "skills" ? told[0].slots?.[0] : undefined;
     await room.message("a", JSON.stringify({ t: "skill", skill: firstSlot, phase: "cast", aim: { x: 1, z: 0 } }));
     step(BROADCAST_EVERY);
