@@ -42,7 +42,7 @@ const traceFrames = () => {
     const seen = window.pierceSeen;
     seen.learned = frame.skills.learned;
     if (frame.skills.charging !== null) seen.chargedAt = frame.skills.charging;
-    seen.last = { now: frame.now, x: frame.me.x, z: frame.me.z, heading: frame.me.heading, charging: frame.skills.charging };
+    seen.last = { now: frame.now, x: frame.me.x, z: frame.me.z, heading: frame.me.heading, charging: frame.skills.charging, hp: frame.me.hp };
     seen.monsters = frame.monsters.map((m) => ({ x: m.x, z: m.z }));
     for (const effect of frame.effects) {
       if (effect.kind !== "trail" || effect.skill !== "pierce" || seen.trails.some((t) => t.at === effect.at)) continue;
@@ -93,7 +93,7 @@ const pierceFor = async (page, holdMs, label, keys) => {
   await page.keyboard.up("q");
   await page.waitForFunction((count) => window.pierceSeen.trails.length > count, before);
   await page.screenshot({ path: `${OUT}/plains-pierce-${label}-lunge.png` });
-  const trail = await page.evaluate(() => ({ ...window.pierceSeen.trails.at(-1), held: window.pierceSeen.trails.at(-1).at - window.pierceSeen.chargedAt }));
+  const trail = await page.evaluate(() => ({ ...window.pierceSeen.trails.at(-1), held: window.pierceSeen.trails.at(-1).at - window.pierceSeen.chargedAt, hp: window.pierceSeen.last.hp }));
   await page.waitForFunction(
     (lunge) => {
       const last = window.pierceSeen.last;
@@ -104,8 +104,19 @@ const pierceFor = async (page, holdMs, label, keys) => {
   await page.screenshot({ path: `${OUT}/plains-pierce-${label}-after.png` });
   const settled = await page.evaluate(() => window.pierceSeen.last);
   const drift = Math.hypot(settled.x - trail.to.x, settled.z - trail.to.z);
-  console.log(`${label}: held ${Math.round(trail.held)} ms toward ${key}, lunged ${trail.length.toFixed(2)} units, ${drift.toFixed(2)} from the lunge's end once the room had answered`);
-  return { ...trail, drift, key };
+  // A snail that walks up in the wait and touches you knocks you back, which moves you off the lunge's end in the room
+  // and on the phone alike: #880's CI run saw 0.99 units, HP 50 to 42. That lunge says nothing about the two agreeing.
+  const bumped = settled.hp < trail.hp;
+  console.log(`${label}: held ${Math.round(trail.held)} ms toward ${key}, lunged ${trail.length.toFixed(2)} units, ${drift.toFixed(2)} from the lunge's end once the room had answered${bumped ? `, but a monster hit you in the wait (HP ${trail.hp} to ${settled.hp})` : ""}`);
+  return { ...trail, drift, key, bumped };
+};
+
+/** A lunge nothing hit you after, tried up to three times. */
+const cleanPierce = async (page, holdMs, label, keys) => {
+  for (let tries = 1; ; tries++) {
+    const lunge = await pierceFor(page, holdMs, label, keys);
+    if (!lunge.bumped || tries === 3) return lunge;
+  }
 };
 
 try {
@@ -139,8 +150,10 @@ try {
   }
   await page.waitForFunction(knowsPierce);
 
-  const full = await pierceFor(page, FULL_MS, "full", ["ArrowRight", "ArrowUp", "ArrowDown", "ArrowLeft"]);
-  const brief = await pierceFor(page, BRIEF_MS, "brief", [OPPOSITE[full.key]]);
+  const full = await cleanPierce(page, FULL_MS, "full", ["ArrowRight", "ArrowUp", "ArrowDown", "ArrowLeft"]);
+  const brief = await cleanPierce(page, BRIEF_MS, "brief", [OPPOSITE[full.key]]);
+  await expect(page, "a lunge with no monster hitting you in the wait, in three tries each", !full.bumped && !brief.bumped);
+  await expect(page, `the phone's frame carries your HP, which tells a hit in the wait (${full.hp})`, Number.isFinite(full.hp) && full.hp > 0);
   await expect(page, `a brief hold is a partial charge (${Math.round(brief.held)} ms)`, brief.held >= PIERCE_MIN_MS && brief.held < PIERCE_FULL_MS - 50);
   await expect(page, `a brief hold lunges as far as its charge (${brief.length.toFixed(2)} units, ${reachFor(brief.held).toFixed(2)} for ${Math.round(brief.held)} ms)`, Math.abs(brief.length - reachFor(brief.held)) < 0.1);
   await expect(page, `a full hold lunges the whole 4 units, further than a brief one (${full.length.toFixed(2)} against ${brief.length.toFixed(2)})`, full.length > FULL_REACH - 0.05 && full.length <= FULL_REACH + 0.01 && full.length > brief.length + 0.5);
