@@ -340,15 +340,30 @@ const MONSTER_EXP_LATE_GROWTH = 1.1;
 const GIANT_SNAIL_EXP = 190;
 /** The Giant Monkey and the Giant Bull pay the snake's and the bull's EXP per HP (Daniel, 9 Dec, Q4). */
 const GIANT_MONKEY_EXP = 580;
-const GIANT_BULL_EXP = 960;
+const GIANT_BULL_EXP = 830;
 /** The stone golem's EXP per HP, as the Giant Bull pays the bull's. */
-const GOLEM_KING_EXP = 2110;
-const GREAT_YETI_EXP = 4600;
+const GOLEM_KING_EXP = 1490;
+const GREAT_YETI_EXP = 2420;
 /** The vulture's EXP per HP. */
-const SAND_WYRM_EXP = 18900;
+const SAND_WYRM_EXP = 7600;
 const BOSS_MOVE_GAP_MS = { min: 3000, max: 6000 } as const;
+/**
+ * From Lv. 20 each level's monsters give 2.5% less than the 10% more a level would (10 Dec 2026). Weapons hit 5% harder
+ * a level from Lv. 20 (`damageScale`), so kills got up to 3.7 times quicker; Daniel kept half the time that saved
+ * ("the hardship should come from the amount of mobs to kill, not how hard it is to kill them, so just letting them
+ * give less exp is one way"): Lv. 30 to 50 takes about 11 hours, was 15.
+ */
+const MONSTER_EXP_CUT = 1.025;
+const MONSTER_EXP_CUT_FROM = 20;
 export const monsterExp = (level: number) =>
-  Math.max(1, Math.round(level < 10 ? MONSTER_EXP_AT_1 * (MONSTER_EXP_AT_10 / MONSTER_EXP_AT_1) ** ((level - 1) / 9) : MONSTER_EXP_AT_10 * MONSTER_EXP_LATE_GROWTH ** (level - 10)));
+  Math.max(
+    1,
+    Math.round(
+      level < 10
+        ? MONSTER_EXP_AT_1 * (MONSTER_EXP_AT_10 / MONSTER_EXP_AT_1) ** ((level - 1) / 9)
+        : (MONSTER_EXP_AT_10 * MONSTER_EXP_LATE_GROWTH ** (level - 10)) / MONSTER_EXP_CUT ** Math.max(0, level - MONSTER_EXP_CUT_FROM),
+    ),
+  );
 
 export const MONSTERS: Record<MonsterKind, MonsterSpec> = {
   "green-snail": {
@@ -4168,10 +4183,23 @@ const mapMonsterKinds = (map: PlainsMap) => {
 };
 /**
  * A map's old best EXP a kill, kept as its claim ceiling while rooms on the old numbers finish (Convex deploys before
- * the room). Needed only when a change lowers a map's best: the levelling review lowered none (Forest 1 stays at 22,
- * The Plains 3's rises to the Giant Snail's 20), so #785's `forest1: 30` is gone and this is empty until the next one.
+ * the room). Needed only when a change lowers a map's best: the levelling review lowered none, so #785's `forest1: 30`
+ * went. Monsters from Lv. 21 give less EXP since 10 Dec 2026 (`MONSTER_EXP_CUT`), so these are the maps' bests before it.
  */
-const LEGACY_EXP_PER_KILL: Partial<Record<PlainsMap, number>> = {};
+const LEGACY_EXP_PER_KILL: Partial<Record<PlainsMap, number>> = {
+  highlands1: 71,
+  highlands2: 86,
+  highlands3: 960,
+  ruins1: 115,
+  ruins2: 168,
+  ruins3: 2110,
+  mountains1: 361,
+  mountains2: 528,
+  mountains3: 4600,
+  desert1: 1369,
+  desert2: 2205,
+  desert3: 18900,
+};
 const maxExpPerKill = (map: PlainsMap) => Math.max(LEGACY_EXP_PER_KILL[map] ?? 0, ...mapMonsterKinds(map).map((kind) => MONSTERS[kind].exp));
 export const isMonsterKind = (kind: string): kind is MonsterKind => Object.hasOwn(MONSTERS, kind);
 

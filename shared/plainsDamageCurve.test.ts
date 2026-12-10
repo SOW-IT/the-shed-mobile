@@ -1,0 +1,83 @@
+import { describe, expect, test } from "vitest";
+import { isBossKind, MONSTERS, type MonsterKind } from "./plains";
+import { GEAR, GEAR_IDS, swordDamage, type GearId, type GearSpec } from "./plainsGear";
+import { basicShareOf, critChanceOf, critMultiplierOf, JOB_IDS, JOB_MIN_LEVEL, type Job } from "./plainsJobs";
+
+/**
+ * Basic hits to kill a monster of your level (Daniel, 10 Dec 2026: "I'm still doing around 100-200 per basic attack at
+ * lvl50 to monsters that are lvl47 and it takes around 20 hits to kill them ... it should be around 5-10 hits instead
+ * of 20"). Monster HP grows about 6.6% a level from Lv. 20; a weapon's +1 a level fell behind, so a Lv. 47 scorpion
+ * took 21 to 36 basic hits. This reads the real weapons, classes and monsters, so a new monster, weapon or HP change
+ * that lets the curve drift again fails here.
+ *
+ * The average build: the best sword a shop sells for your level (from Lv. 10, your class's), the class's basic attack
+ * with its expected critical hits; before Lv. 10 a Beginner's swing. A monster "of your level" is the toughest
+ * regular one (no bosses) of the highest level at or below yours.
+ */
+type Build = Job | "beginner";
+
+const bestWeapon = (level: number, build: Build): GearId => {
+  const fits = GEAR_IDS.filter((id) => {
+    const spec: GearSpec = GEAR[id];
+    if (spec.slot !== "sword" || spec.level > level) return false;
+    return build === "beginner" ? spec.job === undefined : spec.job === build;
+  });
+  return fits.reduce((best, id) => (GEAR[id].level > GEAR[best].level ? id : best));
+};
+
+const basicHit = (level: number, build: Build) => {
+  const { min, max } = swordDamage(level, bestWeapon(level, build));
+  const job = build === "beginner" ? undefined : build;
+  return ((min + max) / 2) * basicShareOf(job) * (1 + critChanceOf(job) * (critMultiplierOf(job) - 1));
+};
+
+const REGULAR = (Object.keys(MONSTERS) as MonsterKind[]).filter((kind) => !isBossKind(kind));
+const foeOf = (level: number): MonsterKind =>
+  REGULAR.filter((kind) => MONSTERS[kind].level <= level).reduce((a, b) => {
+    const [x, y] = [MONSTERS[a], MONSTERS[b]];
+    return y.level > x.level || (y.level === x.level && y.hp > x.hp) ? b : a;
+  });
+
+const buildsAt = (level: number): Build[] => (level < JOB_MIN_LEVEL ? ["beginner"] : [...JOB_IDS]);
+const hitsToKill = (level: number, build: Build, foe: MonsterKind) => Math.ceil(MONSTERS[foe].hp / basicHit(level, build));
+const averageHits = (level: number, foe: MonsterKind) => {
+  const builds = buildsAt(level);
+  return builds.reduce((sum, build) => sum + hitsToKill(level, build, foe), 0) / builds.length;
+};
+
+describe("basic hits to kill a monster around your level", () => {
+  test("the yardstick: a Lv. 47 player fights the scorpion, a Lv. 50 one the scorpion too, a Lv. 35 one the stone golem, with the Lv. 40, 50 and 30 weapons", () => {
+    expect([5, 15, 25, 35, 47, 50].map(foeOf)).toEqual(["red-snail", "ribboned-pig", "bat", "stone-golem", "scorpion", "scorpion"]);
+    expect([5, 15, 35, 47, 50].map((level) => bestWeapon(level, level < JOB_MIN_LEVEL ? "beginner" : "warrior"))).toEqual(["bronze-sword", "apprentice-greatsword", "champion-greatsword", "warlord-greatsword", "dragonslayer-greatsword"]);
+  });
+
+  test.each([5, 15, 25, 35, 47, 50])("Lv. %i: every class kills a monster of its level in 5 to 10 basic hits", (level) => {
+    for (const build of buildsAt(level)) {
+      const hits = hitsToKill(level, build, foeOf(level));
+      expect(hits, `${build} on a ${foeOf(level)}`).toBeGreaterThanOrEqual(5);
+      expect(hits, `${build} on a ${foeOf(level)}`).toBeLessThanOrEqual(10);
+    }
+  });
+
+  test.each([15, 25, 35, 47, 50])("Lv. %i: a monster 3 levels below takes 5 to 10 basic hits for the average class", (level) => {
+    const hits = averageHits(level, foeOf(level - 3));
+    expect(hits).toBeGreaterThanOrEqual(5);
+    expect(hits).toBeLessThanOrEqual(10);
+  });
+
+  // Lv. 10 is the one level below: the class weapon you just got makes a mushroom 4 or 5 hits (4.75 on average), as before.
+  test("at every level from 11 to 50 the average class kills a monster of its level in 5 to 10 basic hits", () => {
+    for (let level = JOB_MIN_LEVEL + 1; level <= 50; level++) {
+      const hits = averageHits(level, foeOf(level));
+      expect(hits, `Lv. ${level}`).toBeGreaterThanOrEqual(5);
+      expect(hits, `Lv. ${level}`).toBeLessThanOrEqual(10);
+    }
+  });
+
+  test("Daniel's own case: at Lv. 50 a basic hit on a Lv. 47 scorpion is about 500 to 850, not 100 to 200", () => {
+    for (const job of JOB_IDS) {
+      expect(basicHit(50, job), job).toBeGreaterThan(500);
+      expect(basicHit(50, job), job).toBeLessThan(850);
+    }
+  });
+});

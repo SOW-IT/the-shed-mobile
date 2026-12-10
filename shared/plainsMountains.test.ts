@@ -470,7 +470,8 @@ describe("the Great Yeti (Q7, Q16)", () => {
     const pending = { died: false, fled: false, levelled: false, kills: 1, killsBy: { [GREAT_YETI_KIND]: 1 }, spoils: {}, gear: {}, potions: {} };
     expect(saveDue(pending as Parameters<typeof saveDue>[0], START, START)).toBe(true);
     const saved = { level: LEVEL, exp: 0, credit: 30, creditAt: START, batch: 0 };
-    expect(acceptClaim("mountains3", saved, { batch: 1, exp: 99_999, kills: 2, spoils: {}, died: false }, START).gained).toBe(2 * yeti.exp);
+    // Its EXP before 10 Dec (4600), kept as the ceiling while rooms on the old numbers finish (LEGACY_EXP_PER_KILL).
+    expect(acceptClaim("mountains3", saved, { batch: 1, exp: 99_999, kills: 2, spoils: {}, died: false }, START).gained).toBe(2 * Math.max(yeti.exp, 4600));
   });
 });
 

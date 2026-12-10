@@ -1317,7 +1317,7 @@ describe("quests", () => {
     const balanceBefore = (await anna.query(api.coins.mine, {}))?.balance ?? 0;
     const claimed = await t.mutation(internal.plains.claimQuestFor, { userId, map: "ruins1", quest: "bats-in-the-belfry" });
     expect(claimed).toMatchObject({ coins: 12, expGained: questExp("bats-in-the-belfry") });
-    expect(questExp("bats-in-the-belfry")).toBe(3915);
+    expect(questExp("bats-in-the-belfry")).toBe(3525);
     expect((await anna.query(api.coins.mine, {}))?.balance).toBe(balanceBefore + 12);
   });
 
@@ -1332,7 +1332,7 @@ describe("quests", () => {
     const balanceBefore = (await anna.query(api.coins.mine, {}))?.balance ?? 0;
     const claimed = await t.mutation(internal.plains.claimQuestFor, { userId, map: "mountains1", quest: "old-goats" });
     expect(claimed).toMatchObject({ coins: 16, expGained: questExp("old-goats") });
-    expect(questExp("old-goats")).toBe(11590);
+    expect(questExp("old-goats")).toBe(8230);
     expect((await anna.query(api.coins.mine, {}))?.balance).toBe(balanceBefore + 16);
   });
 
