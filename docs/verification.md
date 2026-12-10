@@ -643,11 +643,13 @@ Maestro takes `index:` and Playwright `.nth()`.
   `npx expo run:ios --no-bundler`. It goes to the gitignored `ios/`. Never use
   EAS for this.
 - Another screen size (`--device`, e.g. an iPhone SE or a Pro Max): make a
-  simulator of that type with `xcrun simctl create`, boot it once and shut it
-  down, outside a run but inside the simulator lock (its first boot launches
-  nothing for minutes, and #884's run gave up on it), and install the dev
-  client with `--app` or `xcrun simctl install`. Then pass `--device <its
-  name>`.
+  simulator of that type with `xcrun simctl create` and boot it once, outside
+  a run but inside the simulator lock (its first boot launches nothing for
+  minutes, and #884's run gave up on it). To install the dev client yourself,
+  run `xcrun simctl install` while it is still booted, once `xcrun simctl
+  bootstatus <udid> -b` has returned (a shut-down simulator refuses it), then
+  shut it down. Or leave the install to `--app`, which boots the simulator
+  first. Then pass `--device <its name>`.
 - Playwright's Chromium (`npx playwright install chromium`).
 
 ## Expected runtime (estimates, to be measured)
