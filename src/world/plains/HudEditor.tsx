@@ -230,15 +230,15 @@ export const HudEditor = ({ screen, left, turned, learned, slots, classSlots, sp
         </Text>
         {problem ? <Text style={styles.problem}>{problem}</Text> : null}
         <View style={styles.buttons}>
-          <Pressable style={styles.quiet} accessibilityRole="button" onPress={reset} disabled={busy} testID="plains-hud-reset">
+          <Pressable style={({ pressed }) => [styles.quiet, pressed && styles.pressed]} accessibilityRole="button" onPress={reset} disabled={busy} testID="plains-hud-reset">
             <Text style={styles.quietText}>Reset to default</Text>
           </Pressable>
         </View>
         <View style={styles.buttons}>
-          <Pressable style={styles.quiet} accessibilityRole="button" onPress={onCancel} disabled={busy} testID="plains-hud-cancel">
+          <Pressable style={({ pressed }) => [styles.quiet, pressed && styles.pressed]} accessibilityRole="button" onPress={onCancel} disabled={busy} testID="plains-hud-cancel">
             <Text style={styles.quietText}>Cancel</Text>
           </Pressable>
-          <Pressable style={[styles.primary, busy ? styles.dim : null]} accessibilityRole="button" onPress={done} disabled={busy} testID="plains-hud-done">
+          <Pressable style={({ pressed }) => [styles.primary, busy ? styles.dim : null, pressed && styles.pressed]} accessibilityRole="button" onPress={done} disabled={busy} testID="plains-hud-done">
             <Text style={styles.primaryText}>Done</Text>
           </Pressable>
         </View>
@@ -285,6 +285,7 @@ const styles = StyleSheet.create({
   quietText: { color: hud.primary, fontSize: 14, fontWeight: "700" },
   primary: { flex: 1, minHeight: 44, borderRadius: 22, backgroundColor: hud.primary, alignItems: "center", justifyContent: "center", paddingHorizontal: 10 },
   primaryText: { color: hud.card, fontSize: 14, fontWeight: "700" },
+  pressed: { opacity: 0.7 },
   dim: { opacity: 0.45 },
   chip: { position: "absolute", width: CHIP, height: CHIP, borderRadius: CHIP / 2, backgroundColor: hud.accent, alignItems: "center", justifyContent: "center" },
   chipPicked: { borderWidth: 3, borderColor: garden.ink },

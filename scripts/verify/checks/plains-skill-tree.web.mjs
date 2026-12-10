@@ -16,6 +16,7 @@ import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
 import { person, SKILLS_CLASSED, UPGRADE_CASTER, UPGRADE_CHOOSERS, UPGRADE_LOCKED } from "../../lib/sweepSeedData.mjs";
+import { settledTop } from "../../lib/settledTop.mjs";
 
 const arg = (name) => {
   const index = process.argv.indexOf(`--${name}`);
@@ -157,8 +158,11 @@ try {
   await expect(chooser, "Triple Claw's preview, ready to choose, lands its third claw", plays(chooser, "tripleclaw", "plains-shot-claw-third"));
   const offered = await detailOf(chooser);
   await expect(chooser, `Triple Claw's rank 1 is shown beside Twin Claw's rank 10 (got "${offered}")`, /2×145%/.test(offered) && /3×110%/.test(offered));
+  const boardTop = await settledTop(chooser, "plains-skill-board");
   await chooser.getByTestId("plains-skill-spend").click();
   await chooser.getByTestId("plains-skill-confirm").waitFor();
+  const boardTopAfter = await settledTop(chooser, "plains-skill-board");
+  await expect(chooser, `the confirm opens below without moving the Skills window (the tree's top was at ${boardTop} px, now ${boardTopAfter})`, boardTopAfter === boardTop);
   const warning = (await chooser.getByTestId("plains-skill-confirm").textContent()) ?? "";
   await expect(chooser, `the warning says Fireball closes for good and only one can be chosen (got "${warning}")`, /Take the Triple Claw path/.test(warning) && /Fireball will stay locked for good/.test(warning) && /You can only choose one/.test(warning));
   await chooser.screenshot({ path: `${OUT}/plains-skill-tree-3-warning.png` });

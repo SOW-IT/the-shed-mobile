@@ -4,6 +4,7 @@ import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
 import { person } from "../../lib/sweepSeedData.mjs";
+import { settledTop } from "../../lib/settledTop.mjs";
 
 const arg = (name) => {
   const index = process.argv.indexOf(`--${name}`);
@@ -46,9 +47,14 @@ try {
   await page.getByTestId("world-map").waitFor();
   await expect(page, "The Forest 1 (Lv. 9) is locked for a Lv. 7 player", (await page.getByTestId("world-map-locked-forest1").count()) === 1);
   await expect(page, "The Plains 3 (Lv. 6) is open to a Lv. 7 player", (await page.getByTestId("world-map-locked-plains3").count()) === 0);
+  const mapTop = await settledTop(page, "world-map-window");
   await page.getByTestId("world-map-spot-forest1").click();
   const notice = page.getByTestId("world-map-notice");
   await notice.waitFor();
+  const mapTopAfter = await settledTop(page, "world-map-window");
+  await expect(page, `the notice moves nothing: the map stays put (its top was at ${mapTop} px, now ${mapTopAfter})`, mapTopAfter === mapTop);
+  const [noticeBox, mapBox] = [await notice.boundingBox(), await page.getByTestId("world-map-window").boundingBox()];
+  await expect(page, "the notice is drawn over the top of the map, not under it", noticeBox !== null && mapBox !== null && noticeBox.y >= mapBox.y && noticeBox.y + noticeBox.height <= mapBox.y + mapBox.height / 2);
   const said = (await notice.textContent()) ?? "";
   await expect(page, `tapping The Forest 1 says "Reach Lv. 9 to go to The Forest 1." (got "${said}")`, said.includes("Reach Lv. 9 to go to The Forest 1."));
   await page.screenshot({ path: `${OUT}/plains-teleport-locked.png` });
