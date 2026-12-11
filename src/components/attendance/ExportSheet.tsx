@@ -87,6 +87,8 @@ const ToggleRow = ({
     <Pressable
       disabled={inactive}
       onPress={onPress}
+      accessibilityRole={radio ? "radio" : "checkbox"}
+      accessibilityState={{ checked, disabled: inactive }}
       style={({ pressed }) => [
         {
           flexDirection: "row",

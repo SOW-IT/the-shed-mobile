@@ -2,6 +2,10 @@ import { Platform, StyleSheet } from "react-native";
 import { FOOTER_GAP } from "@/lib/footerClearance";
 import { radius, spacing, fixedColours } from "@/theme";
 
+// A count in a fixed-size badge grows with Dynamic Type only this far; past
+// it the number spilled out of its circle at the largest text sizes.
+export const BADGE_MAX_FONT_SCALE = 1.4;
+
 export const styles = StyleSheet.create({
   screen: { flex: 1 },
   tabBar: {
@@ -82,7 +86,7 @@ export const styles = StyleSheet.create({
     flexShrink: 0,
     paddingHorizontal: spacing.sm,
     minWidth: 24,
-    height: 22,
+    minHeight: 22,
     borderRadius: radius.full,
     alignItems: "center",
     justifyContent: "center",
@@ -99,6 +103,14 @@ export const styles = StyleSheet.create({
   rowLoading: { minHeight: 42, alignItems: "center", justifyContent: "center" },
   answer: { gap: 4 },
   loadMore: { alignItems: "center", paddingVertical: spacing.md },
+  // 44pt to tap around the 26pt row; the margins keep the layout where it was.
+  checkboxRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.md,
+    paddingVertical: 9,
+    marginVertical: -9,
+  },
   yearPill: {
     flexDirection: "row",
     alignItems: "center",
@@ -106,6 +118,7 @@ export const styles = StyleSheet.create({
     borderRadius: radius.full,
     paddingHorizontal: 14,
     paddingVertical: 9,
+    minHeight: 44,
   },
   yearPillText: { fontWeight: "700", fontSize: 15 },
   btn: {
@@ -170,9 +183,11 @@ export const styles = StyleSheet.create({
     borderRadius: radius.md,
     borderWidth: 1,
     paddingHorizontal: 12,
-    height: 46,
+    minHeight: 46,
   },
-  searchInput: { flex: 1, fontSize: 15 },
+  // The bar's full height inside its border, 44pt, so the whole bar takes the
+  // tap (the text alone was 18pt).
+  searchInput: { flex: 1, alignSelf: "stretch", fontSize: 15 },
   searchClear: {
     width: 26,
     height: 26,
@@ -355,7 +370,9 @@ export const styles = StyleSheet.create({
     flexShrink: 0,
   },
   footerAction: {
-    height: 50,
+    // At least 50, and taller rather than clipped at large text sizes.
+    minHeight: 50,
+    paddingVertical: spacing.sm,
     borderRadius: radius.lg - 2,
     alignItems: "center",
     justifyContent: "center",

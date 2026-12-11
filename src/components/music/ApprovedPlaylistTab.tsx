@@ -336,11 +336,12 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     borderRadius: radius.md,
     paddingHorizontal: 12,
-    height: 44,
+    minHeight: 44,
     marginTop: spacing.xs,
     marginBottom: spacing.sm,
   },
-  searchInput: { flex: 1, fontSize: 15 },
+  // The bar's full height, so the whole bar takes the tap (the text alone was 18pt).
+  searchInput: { flex: 1, alignSelf: "stretch", fontSize: 15 },
   fill: { flex: 1 },
   // The pager's other tabs sit in its readable column; this one scrolls
   // itself, so it takes the same width (PagerScreen, styles.page).

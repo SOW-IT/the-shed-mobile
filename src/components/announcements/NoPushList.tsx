@@ -65,8 +65,7 @@ export const NoPushList = ({
         <Pressable
           onPress={() => setShowAll((v) => !v)}
           accessibilityRole="button"
-          hitSlop={6}
-          style={({ pressed }) => pressed && { opacity: 0.6 }}
+          style={({ pressed }) => [styles.showAll, pressed && { opacity: 0.6 }]}
         >
           <Text style={[typography.label, { color: t.primary }]}>
             {showAll ? "Show fewer" : `Show all ${withoutApp.length}`}
@@ -110,4 +109,6 @@ const styles = StyleSheet.create({
   },
   heading: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
   person: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
+  // 44pt to tap around the 16pt line; the margins keep the layout where it was.
+  showAll: { alignSelf: "flex-start", paddingVertical: 14, marginVertical: -14 },
 });
