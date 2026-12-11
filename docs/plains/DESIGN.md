@@ -2477,6 +2477,23 @@ Daniel, 10 Dec 5:59pm: "also the eagle and the bat should have slightly differen
 - **Unchanged:** damage, HP, EXP, how often each dives (`gapMs`), the wind-up, and the ring's size. The bat's shorter low time is the one difficulty change; it still dives as often.
 - **Tests:** `shared/plainsFlyers.test.ts` (heights, the stoop's curve, how far round each zig-zag leg goes and its swing, the retreat's pace, the hawk unchanged), `src/world/plains/flyerLook.test.ts` and `monsterPose.test.ts` (wing beats, bobs and both poses). The web check `plains-flyers` (seeded persons 107 to 146, Lv. 50 Warriors with no kills, a fresh pair for each of verify's up to 20 runs of a check (`MAX_REPEAT`), so the HP lost to dives in one run can't fell the next) hits a bat in The Ruins 1 and an eagle in The Mountains 2 and checks from the room's frames that the bat zig-zags close, the eagle circles out wide one way round, and both dive. It goes only for a bird with no other monster within 4 and clear of the gates, and swings once, so the fight stays one bird's, with pictures of each circling, winding up and diving.
 
+## Fewer animated views: tufts, butterflies and a monster's pose (11 Dec 2026, `perf/plains-js`)
+
+Daniel, 11 Dec 2026: "what happened to the performance/ui improvements?" #875 measured; #890 turned on Reanimated's native `IOS_SYNCHRONOUSLY_UPDATE_UI_PROPS` flag and #894 took it out again, since it changed the native fingerprint and stopped the over-the-air update. This is the JavaScript side, which ships over the air.
+
+**What the numbers said** (production web export, Chrome 4x slowdown, The Plains 1 as the archer). Standing still, the frame's JavaScript is mostly Reanimated's style updates, and the screen wrote about 1,240 styles a second: 650 of them grass and flowers swaying (a tuft animated each of its three blades), 182 butterflies (three animated views each), monsters 140 to 390 (how many are on screen). Every frame writes something while a monster walks in view, so lining up the slower clocks (clouds, sway) would not cut Reanimated's commits on iOS. React is quiet standing (1 to 7 commits a second); walking, your avatar re-renders every frame for its stride, on purpose (above). Convex sends about 37 bytes a second standing.
+
+**As built.**
+
+- A tuft is one animated view that sways; its blades sit inside it at their fixed lean (`Blade` in `Scenery.tsx`). Before, each blade turned by sway plus lean about its own root; now the side blades' roots ride the tuft's sway, under a pixel at its widest.
+- A butterfly's two wings are in one animated view, scaled across the body's centre line. Each wing already scaled about that line by the same amount, so the picture is the same.
+- A moving monster's pose (`poseOf`) is worked out once a frame in a `useDerivedValue`, and its five styles read it, instead of each running `poseOf` itself.
+- `scripts/plains-perf.mjs web --styles` also counts frames a second that write any style (about Reanimated's commits a second on iOS) and the frames one test ID wrote alone; every run counts Convex socket bytes; `--shots` saves a screenshot of each span. Plants and clouds have test IDs (`plains-plant`, `plains-cloud`).
+
+**Measured** (same scenario, three before and after pairs run alternately): standing, style writes 1,212, 1,326, 1,183 a second before and 966, 786, 904 after; grass and flowers 650 to 270; butterflies 182 to 121. Walking and fighting, 2,457, 2,399, 2,485 before and 1,661, 1,916, 1,801 after. On the iOS Simulator (the dev client, a dev JS bundle since it can't load a production bundle's World chunk from Metro, macOS `sample` over 10 s, two runs each), standing in The Plains 1: main thread 277 and 251 ms a second before, 230 and 212 after; Reanimated's `commitUpdates` 190 and 168 before, 163 and 156 after; the JS thread 103 and 135 before, 76 and 70 after. Walking, no change: the JS thread is about 510 to 600 ms a second either way, nearly all of it the avatar's per-frame render.
+
+**Left for later.** The avatar's stride re-renders it every frame while walking; drawing the stride on Reanimated means rewriting how `Person.tsx` draws the avatar. The native flag waits for the store build.
+
 ## Next agent: start here
 
 1. **PR 1 and PR 2 are fully decided** (rounds 1 to 4, 3 Dec 2026). Build from the statuses above, not the recommendations: where they differ, the status wins.
