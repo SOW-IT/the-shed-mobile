@@ -2,9 +2,9 @@ import { useRestartHold } from "@/hooks/useRestartHold";
 import { offlineStatus } from "@/lib/games/offlineStatus";
 import { useState } from "react";
 import type { GameId } from "../../../shared/games";
-import { CafeTableGames } from "./CafeTableGames";
 import type { LeaderboardView } from "@/lib/games/leaderboardMenu";
-import { GAME_SCREENS } from "./gameScreens";
+import { LoadingState } from "@/components/ui";
+import { useCafeTableGames, useGameScreens } from "./gameLoads";
 import { GamesMenu, GamesNotice } from "./GamesMenu";
 import { GuessGame } from "./GuessGame";
 import { OnlineBanner } from "./OnlineBanner";
@@ -43,10 +43,14 @@ export const OfflineGames = ({
   // Back online in a game, you show on the Games list as playing it.
   useMarkPlaying(game, true);
   const leaderboard = useInGameLeaderboard(game, { onLeave: toMenu, onPlayOther: setView });
+  // Loaded with the offline games (LazyOfflineGames), so they're here by now.
+  const screens = useGameScreens();
+  const cafe = useCafeTableGames();
   if (view === "cafe") {
+    if (!cafe) return <LoadingState />;
     return (
       <>
-        <CafeTableGames onExit={toMenu} />
+        <cafe.CafeTableGames onExit={toMenu} />
         <OnlineBanner />
       </>
     );
@@ -60,7 +64,8 @@ export const OfflineGames = ({
     );
   }
   if (game) {
-    const Game = GAME_SCREENS[game];
+    if (!screens) return <LoadingState />;
+    const Game = screens[game];
     return (
       <>
         {/* Keyed on the game too, so Play on another game's board starts that one fresh. */}

@@ -1,7 +1,8 @@
-import { GAME_SCREENS } from "@/components/games/gameScreens";
+import { useGameScreens } from "@/components/games/gameLoads";
 import { useInGameLeaderboard } from "@/components/games/useInGameLeaderboard";
 import { useMarkPlaying } from "@/components/games/usePlayingNow";
 import { backOr } from "@/lib/goBack";
+import { LoadingState } from "@/components/ui";
 import { E2E_BUILD } from "@/env";
 import { isPatternKind, practiceStart } from "@/lib/games/runner";
 import { isGliderPreview } from "@/lib/games/glider";
@@ -109,8 +110,10 @@ export default function GameScreen() {
     onLeave: exit,
     onPlayOther: (next) => router.replace({ pathname: "/games/[game]", params: { game: next } }),
   });
+  const screens = useGameScreens();
   if (!isGameId(game)) return <Redirect href="/games" />;
-  const Game = GAME_SCREENS[game];
+  if (!screens) return <LoadingState />;
+  const Game = screens[game];
   return (
     <>
     <Game

@@ -8,6 +8,25 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.84] - 2026-12-11
+
+### Changed
+- The web app loads about 640 KB less JavaScript before its first screen, on every page: the arcade games, the café's table games, Skia and the Plains' rules no longer come with the start of the app. They load when a game or the World opens, and the offline games still fetch them while you're online. Nothing looks different, and the phone apps are unchanged.
+
+## [2.17.83] - 2026-12-11
+
+### Fixed
+- The Plains' How to play card matches the game again: leaving a map costs no EXP, skills go on Q, E, R and F by default, you drag in the bottom left to move, and Wilfred Teh stands by the portal to The Plains.
+- Dash says 2.5 units (as it moves), and Shadow Veil says at least half your hits are critical hits.
+- Plainer shop and class messages: "You need 1 more SOW coin.", "You already have the iron sword.", "Fireball is a Mage skill.", "class" instead of "job", and empty shop and Bag screens that say where spoils come from.
+- Class skills show their rank, not a level, on a fighter's card and in the Skills window; the class reset box says your class skills, upgrades and Ultimate meter start again.
+
+## [2.17.82] - 2026-12-11
+
+### Changed
+- The Plains: the Warrior's Charge runs about twice as far (2.5 units, was 1.2), and faster, and nothing can hurt or knock the Warrior back from the moment it starts until a moment after it stops, so charging into a pack no longer bounces you off it. Every monster it hits is stunned for 1.5 s (2 s at rank 10), a boss for half as long. Stunning Charge and Trample also keep the Warrior safe while they run.
+- The Plains: the Warrior's Ultimate is now Awakening (it was Rage). On top of everything Rage gave, while it lasts every swing also cleaves into the monsters around those it hits for 55% of the damage, each swing heals 18% of the damage dealt (at most 6% of max HP a swing), and critical hits come 30% of the time instead of 5%. The Warrior is drawn bigger while it's on.
+
 ## [2.17.81] - 2026-12-11
 
 ### Fixed

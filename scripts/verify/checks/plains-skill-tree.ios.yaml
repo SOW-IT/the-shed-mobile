@@ -66,7 +66,7 @@ appId: au.org.sow.theshed
     visible:
       id: plains-skill-confirm
     timeout: 10000
-- assertVisible: ".*Take the Fireball path.*Triple Claw will stay locked for good.*You can only choose one.*"
+- assertVisible: ".*Take the Fireball path.*Triple Claw stays locked for good.*"
 - takeScreenshot: "${OUT}/check-plains-skill-tree-warning"
 # Cancel: the warning goes and both are still there to choose.
 - tapOn:

@@ -53,7 +53,7 @@ export const UltimateButton = ({ ultimate, frames, spot, gesture, hidden, held, 
   const pulse = useTicked(frames, (view) => (view && stateOf(view) === "full" ? (still ? 1 : 0.55 + 0.45 * Math.sin((2 * Math.PI * view.now) / PULSE_MS)) : 0));
   const glow = useAnimatedStyle(() => ({ opacity: pulse.value, transform: [{ scale: 1 + 0.12 * pulse.value }] }));
   const name = ULTIMATES[ultimate].name;
-  const label = state === "on" ? `${name}, active` : state === "full" ? `${name}, ready` : `${name}, ${percent}% charged`;
+  const label = state === "on" ? `${name}, active` : state === "full" ? `${name}, ready` : `${name}, ${percent}% full`;
   return (
     <GestureDetector gesture={gesture}>
       <View style={[styles.box, { right: spot.right, bottom: spot.bottom }, hidden ? styles.hidden : null]} testID="plains-ultimate">

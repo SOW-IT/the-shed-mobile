@@ -849,7 +849,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
             </Text>
           ) : null}
         </TapBox>
-        <Pressable style={styles.roundButton} accessibilityRole="button" accessibilityLabel="Leave The Plains" onPress={() => (game.defeated ? leave() : setAskLeave(true))} testID="plains-leave">
+        <Pressable style={styles.roundButton} accessibilityRole="button" accessibilityLabel={`Leave ${PLAINS[map].title}`} onPress={() => (game.defeated ? leave() : setAskLeave(true))} testID="plains-leave">
           <Ionicons name="exit-outline" size={20} color={hud.card} />
         </Pressable>
       </View>
@@ -1254,7 +1254,7 @@ const QuestTracker = ({ frames, map, kills, quests, top, right }: { frames: Fram
             {QUESTS[quest.id].title}
           </Text>
           <Text style={styles.trackerCount} testID={`plains-quest-tracker-${quest.id}`}>
-            {quest.ready ? "Ready, return to the signpost" : questProgressText(quest.id, quest.kills)}
+            {quest.ready ? "Ready: claim at the signpost" : questProgressText(quest.id, quest.kills)}
           </Text>
         </View>
       ))}
