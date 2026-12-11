@@ -43,8 +43,9 @@ describe("Awakening's name and words", () => {
   test("it is called Awakening and says all it does in one sentence", () => {
     expect(ULTIMATES.rage.name).toBe("Awakening");
     expect(ULTIMATES.rage.blurb).toMatch(/critical hits/);
-    expect(ULTIMATES.rage.blurb).toMatch(/cleaves/);
-    expect(ULTIMATES.rage.blurb).toMatch(/heals you/);
+    // Only basic swings cleave and heal: a skill's hit doesn't (CodeRabbit on #895).
+    expect(ULTIMATES.rage.blurb).toMatch(/basic swings cleave/);
+    expect(ULTIMATES.rage.blurb).toMatch(/and heal you\./);
     expect(RAGE).toMatchObject({ cleave: 0.55, cleaveRadius: 1.2, lifesteal: 0.18, stealCap: 0.06, crit: 0.25 });
   });
 });
@@ -69,6 +70,9 @@ describe("cleave on every basic swing", () => {
     const cleaved = hits.find((h) => h.monster === behind.id);
     // 55% of the swing's share; a critical hit could lift one, so compare the plain rolls' range.
     expect(cleaved && main && !cleaved.crit && !main.crit ? cleaved.damage < main.damage : true).toBe(true);
+    // The phone pushes the cleaved one away from the one beside it, as the room does, not away from the Warrior.
+    expect(main?.pushedFrom).toBeUndefined();
+    expect(cleaved?.pushedFrom).toEqual({ x: PACK[0].x, z: PACK[0].z });
   });
 
   test("once it ends, the swing hits only its arc again", () => {

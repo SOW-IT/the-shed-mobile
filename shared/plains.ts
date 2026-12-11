@@ -2743,6 +2743,9 @@ const awakeCleave = (field: Field, f: Fighter, struck: readonly Monster[], share
       const { damage, crit } = weaponHit(f, m, "cleave", share * RAGE.cleave, field.now);
       dealt += Math.min(damage, Math.max(0, m.hp));
       strike(field, f, m, damage, knockFor(from, m, f.heading, knock, HIT_STOP_MS), events, undefined, crit);
+      // Pushed away from the monster beside it, not from the Warrior: the phone knocks it back the same way.
+      const landed = events.findLast((event) => event.kind === "hit" && event.monster === m.id);
+      if (landed?.kind === "hit") landed.pushedFrom = { x: from.x, z: from.z };
     }
   }
   return dealt;
@@ -3895,7 +3898,8 @@ const stepMove = (field: Field, m: Monster, move: Move, spec: MoveSpec, events: 
       startMove(field, m, spec, target, step);
       return;
     }
-    m.stunUntil = field.now + (spec.recoverMs ?? 0);
+    // A Charge's daze landed during the move outlasts the recovery (CodeRabbit on #895).
+    m.stunUntil = Math.max(m.stunUntil, field.now + (spec.recoverMs ?? 0));
     return;
   }
   if (spec.kind === "dive") {

@@ -187,6 +187,20 @@ describe("the bull charges", () => {
     expect(m.nextMoveAt).toBe(field.now + gapAfter(spec.gapMs, 7, field.now));
   });
 
+  test("a Warrior's Charge stun that outlasts the bull's recovery isn't cut short when its charge lands (CodeRabbit on #895)", () => {
+    const m = monster("bull", { x: 0, z: 0 }, "target");
+    const field = fieldWith("highlands3", [{ id: "target", at: { x: 3, z: 3 } }], m);
+    const spec = moveOf("bull");
+    stepTo(field, START + STEP_MS);
+    const began = START + STEP_MS;
+    expect(m.move).toMatchObject({ kind: "charge" });
+    // Stunned for 2 s as it runs: longer than the 600 ms it rests after landing.
+    m.dazedUntil = began + 2000;
+    m.stunUntil = m.dazedUntil;
+    stepTo(field, began + MOVE_WINDUP_MS + spec.flightMs);
+    expect(m.stunUntil).toBe(began + 2000);
+  });
+
   test("it throws whoever it runs over aside, off its lane, not on ahead of it", () => {
     const m = monster("bull", { x: 0, z: 0 }, "target");
     const field = fieldWith("highlands3", [{ id: "target", at: { x: 0, z: 2 } }, { id: "beside", at: { x: 0.4, z: 3 } }], m);

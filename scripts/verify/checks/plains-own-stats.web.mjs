@@ -115,7 +115,8 @@ const lockAMonster = async (page) => {
       const keys = [Math.abs(sight.walk.dx) > 20 ? (sight.walk.dx > 0 ? "ArrowRight" : "ArrowLeft") : null, Math.abs(sight.walk.dy) > 20 ? (sight.walk.dy > 0 ? "ArrowDown" : "ArrowUp") : null].filter(Boolean);
       console.log(`try ${tries}: no monster well inside the screen, walking ${keys.join("+")}`);
       for (const key of keys) await page.keyboard.down(key);
-      await page.waitForFunction((view) => document.querySelectorAll('[data-testid="plains-monster"]').length > 0 && [...document.querySelectorAll('[data-testid="plains-monster"]')].some((node) => { const foot = node.getBoundingClientRect(); return foot.left > 60 && foot.left < view.width - 60 && foot.top > 140 && foot.top < view.height - 180; }), VIEWPORT, { timeout: 2000 }).catch(() => {});
+      // Walk until a monster the tap would take shows: the same test as monsterInView's, leaving out those by the sign.
+      await page.waitForFunction(`(${monsterInView})(${JSON.stringify(VIEWPORT)})?.tap !== undefined`, null, { timeout: 2000 }).catch(() => {});
       for (const key of keys) await page.keyboard.up(key);
       continue;
     }

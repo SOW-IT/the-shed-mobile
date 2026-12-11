@@ -29,7 +29,7 @@ type UltimateSpec = { job: Job; name: string; blurb: string; charge: boolean; ca
 export const ULTIMATES: Record<UltimateId, UltimateSpec> = {
   arcanebeam: { job: "mage", name: "Arcane Beam", blurb: "A beam of arcane light straight ahead, burning every monster along it. You can walk slowly while it lasts, but nothing else.", charge: false, castMs: BEAM.lastsMs },
   galearrow: { job: "archer", name: "Gale Arrow", blurb: "Hold to aim, let go to gather the wind and loose a huge arrow that flies to the edge of the map, hurling back every monster in its path.", charge: true, castMs: GALE.gatherMs + GALE.followMs },
-  rage: { job: "warrior", name: "Awakening", blurb: "Unleash your true strength for a while: you swing and walk faster, shrug off hits, can't be stunned or knocked back, land critical hits far more often, every swing cleaves into the monsters around those it hits, and each hit heals you.", charge: false, castMs: RAGE.castMs },
+  rage: { job: "warrior", name: "Awakening", blurb: "Unleash your true strength for a while: you swing and walk faster, shrug off hits, can't be stunned or knocked back, land critical hits far more often, and your basic swings cleave into the monsters around those they hit and heal you.", charge: false, castMs: RAGE.castMs },
   shadowveil: { job: "rogue", name: "Shadow Veil", blurb: "Melt into the shadows: monsters lose you, nothing can hurt you, and your stabs find their mark half the time.", charge: false, castMs: VEIL.castMs },
 };
 
