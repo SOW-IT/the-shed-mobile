@@ -84,7 +84,7 @@ export const STAT_TAGS: Record<StatKind, string> = {
   lasts: "Lasts",
   safe: "Safe",
   crit: "Crit",
-  reach: "Range",
+  reach: "Reach",
   area: "Area",
   distance: "Move",
   speed: "Every",

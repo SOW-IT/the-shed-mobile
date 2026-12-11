@@ -218,11 +218,7 @@ The jobs leave out lint, knip, typecheck and the unit tests (`--skip
 static`): the `ci` check runs all of them. The Web sweep still opens the same
 routes as all four roles and audits their tap targets.
 
-**Artifacts** (kept 7 days): `verify-web-<job>-attempt-<n>` (`n` is the
-run attempt, so a rerun job leaves its own and the summary reads the newest:
-under one name, a rerun's passing report and the failed one it replaced
-were both in the run, and Verify web read the failed one on 6 of 34 reruns,
-8 to 11 Dec 2026) has what a local run leaves
+**Artifacts** (kept 7 days): `verify-web-<job>` has what a local run leaves
 in `.verify/artifacts/<branch>/` (`report.json`, `summary.md`, `plan.json`,
 `before/web`, `after/web`, `diff/web`, the checks' screenshots under
 `after/web/checks`, and `logs/`), and `verify-web-report` has the merged

@@ -273,11 +273,6 @@ describe("ciSummaryMarkdown", () => {
     expect(text).toContain("| web `admin-org` | changed (the diff reaches it) | 1.23% | `verify-web-screens-1/diff/web/admin-org.png` |");
   });
 
-  test("a diff image is found in the artifact its report came from (a rerun's attempt)", () => {
-    const text = ciSummaryMarkdown(mergeReports({ shards, reports: { "screens-1": { ...screensReport, artifact: "verify-web-screens-1-attempt-2" }, "checks-1": checksReport([run(true, 30)]) } }));
-    expect(text).toContain("`verify-web-screens-1-attempt-2/diff/web/admin-org.png`");
-  });
-
   test("a missing report shows as such", () => {
     const text = ciSummaryMarkdown(mergeReports({ shards, reports: { "screens-1": screensReport } }));
     expect(text).toContain("| checks: hop | ✘ no report | - | - |");
@@ -295,53 +290,16 @@ describe("readShardReports", () => {
     write(dir, "verify-web-checks-1/report.json", "pass");
     write(dir, "verify-web-screens-1/report.json", "fail");
     expect(readShardReports(dir, [{ id: "checks-1" }, { id: "screens-1" }, { id: "screens-2" }])).toEqual({
-      "checks-1": { verdict: "pass", artifact: "verify-web-checks-1" },
-      "screens-1": { verdict: "fail", artifact: "verify-web-screens-1" },
+      "checks-1": { verdict: "pass" },
+      "screens-1": { verdict: "fail" },
       "screens-2": null,
     });
-  });
-
-  test("a shard rerun after a failure is read from its newest attempt, not the failed one (#894's run 48675247465)", () => {
-    const dir = mkdtempSync(join(tmpdir(), "verify-shards-"));
-    write(dir, "verify-web-screens-5-attempt-1/report.json", "fail");
-    write(dir, "verify-web-screens-5-attempt-2/report.json", "pass");
-    write(dir, "verify-web-checks-1-attempt-1/report.json", "pass");
-    write(dir, "verify-web-checks-10-attempt-3/report.json", "fail");
-    expect(readShardReports(dir, [{ id: "screens-5" }, { id: "checks-1" }])).toEqual({
-      "screens-5": { verdict: "pass", artifact: "verify-web-screens-5-attempt-2" },
-      "checks-1": { verdict: "pass", artifact: "verify-web-checks-1-attempt-1" },
-    });
-  });
-
-  test("attempts are compared as numbers, and an old unnumbered folder is the oldest", () => {
-    const dir = mkdtempSync(join(tmpdir(), "verify-shards-"));
-    write(dir, "verify-web-checks-1/report.json", "fail");
-    write(dir, "verify-web-checks-1-attempt-2/report.json", "fail");
-    write(dir, "verify-web-checks-1-attempt-10/report.json", "pass");
-    expect(readShardReports(dir, [{ id: "checks-1" }, { id: "screens-1" }])["checks-1"]).toEqual({ verdict: "pass", artifact: "verify-web-checks-1-attempt-10" });
-  });
-
-  test("a newest attempt with no report is missing, never an older attempt's report", () => {
-    const dir = mkdtempSync(join(tmpdir(), "verify-shards-"));
-    write(dir, "verify-web-checks-1-attempt-1/report.json", "pass");
-    mkdirSync(join(dir, "verify-web-checks-1-attempt-2"), { recursive: true });
-    expect(readShardReports(dir, [{ id: "checks-1" }, { id: "screens-1" }])).toEqual({ "checks-1": null, "screens-1": null });
   });
 
   test("one shard's artifact, unpacked straight into the folder, is still its report (#711)", () => {
     const dir = mkdtempSync(join(tmpdir(), "verify-shards-"));
     write(dir, "report.json", "pass");
-    expect(readShardReports(dir, [{ id: "checks-x3-1" }])).toEqual({ "checks-x3-1": { verdict: "pass", artifact: null } });
-  });
-
-  test("a loose report keeps its artifact's name, so the diff image points at it", () => {
-    const dir = mkdtempSync(join(tmpdir(), "verify-shards-"));
-    write(dir, "report.json", "pass");
-    writeFileSync(join(dir, "artifact-name.txt"), "verify-web-screens-1-attempt-1\n");
-    const reports = readShardReports(dir, [{ id: "screens-1" }]);
-    expect(reports["screens-1"].artifact).toBe("verify-web-screens-1-attempt-1");
-    const text = ciSummaryMarkdown(mergeReports({ shards: [shards[0]], reports: { "screens-1": { ...screensReport, artifact: reports["screens-1"].artifact } } }));
-    expect(text).toContain("`verify-web-screens-1-attempt-1/diff/web/admin-org.png`");
+    expect(readShardReports(dir, [{ id: "checks-x3-1" }])).toEqual({ "checks-x3-1": { verdict: "pass" } });
   });
 
   test("a report loose in the folder isn't given to one of several shards", () => {

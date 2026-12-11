@@ -356,9 +356,9 @@ What a monster sometimes leaves when it dies, such as a Green snail shell.
 Each monster has its own small chance of leaving one. It goes into the Bag
 of whoever did the most damage, and of each of their party members on the
 same copy of the map. Wilfred buys a spoil by where its monster lives: 1 SOW
-coin for The Plains, The Forest and The Beach (such as the Green, Blue and Red
-snail shells and the stump's Tree branch), 2 SOW coins for The Highlands, and 2
-for The Ruins and later regions.
+coin for a map whose band starts below Lv. 30 (The Plains to The Ruins 2), 2
+SOW coins from Lv. 30 (The Ruins 3 and later). A spoil from maps either side
+sells at the higher price.
 Rarer than a spoil, a kill can also drop a piece of **Gear** (see Gear).
 _Avoid_: loot, drop (in copy)
 
@@ -426,13 +426,13 @@ _Avoid_: bundle, stack (in copy)
 
 **Fountain**:
 The Garden's centre piece (the birdbath on older apps). Standing within
-about 2.5 units of it heals your Plains HP by 4 every 10 seconds, up to your
-most: the only healing outside a map. Your HP otherwise carries over between
+1.6 units of its middle heals your Plains HP by 12% of your most (at least 8)
+every 10 seconds, up to your most: the only healing outside a map. Your HP otherwise carries over between
 maps, and fills only on a level up and when you respawn after dying.
 _Avoid_: well, healing spot (in copy)
 
 **Wilfred Teh**:
-The Garden's shop behind the Notice board: he sells the gear below Lv. 30
+The Garden's shop, by the portal to The Plains: he sells the gear below Lv. 30
 and the red, greater and mega potions, buys spoils and gear, and resets a
 class. The Lv. 30 gear and the Elixirs are Daniel Kim's.
 

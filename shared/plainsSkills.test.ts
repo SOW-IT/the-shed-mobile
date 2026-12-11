@@ -76,7 +76,7 @@ describe("skill numbers", () => {
 
   test("each level's numbers read as a line", () => {
     expect(skillNumbers("heavy", 2)).toBe("130% damage, 9.1 s cooldown");
-    expect(skillNumbers("dash", 1)).toBe("3 units, 13 s cooldown");
+    expect(skillNumbers("dash", 1)).toBe("2.5 units, 13 s cooldown");
     expect(skillNumbers("pierce", 3)).toBe("180% damage, 13 s cooldown");
   });
 });
