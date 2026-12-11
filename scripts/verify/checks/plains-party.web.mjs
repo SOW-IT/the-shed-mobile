@@ -33,6 +33,12 @@ const traceFrames = () => {
   };
 };
 
+const backToGarden = async (page) => {
+  await page.getByTestId("plains-leave").click();
+  await page.getByTestId("plains-leave-garden").click();
+  await page.getByTestId("world-me").waitFor({ state: "attached" });
+};
+
 const intoPlains = async (email) => {
   const context = await browser.newContext({ ...PINNED, viewport: { width: 900, height: 430 }, deviceScaleFactor: 2 });
   await context.addInitScript(traceFrames);
@@ -42,12 +48,14 @@ const intoPlains = async (email) => {
   await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
   await page.goto(`${BASE}/world`);
   await page.getByTestId("world-me").or(page.getByTestId("plains-me")).first().waitFor({ state: "attached" });
-  if ((await page.getByTestId("plains-me").count()) === 0) {
-    await page.getByTestId("world-map-open").click();
-    await page.getByTestId("world-map-spot-plains1").click();
-    await page.getByTestId("teleport-yes").click();
-    await page.getByTestId("plains-me").waitFor({ state: "attached" });
-  }
+  // Always from the Garden: CI runs this check three times on one backend, and a fighter picked up where the run
+  // before left it (in The Plains 1, or sent home and napping) didn't move, and its teammates never saw it (run
+  // 48706099350, 11 Dec 2026).
+  if ((await page.getByTestId("plains-me").count()) > 0) await backToGarden(page);
+  await page.getByTestId("world-map-open").click();
+  await page.getByTestId("world-map-spot-plains1").click();
+  await page.getByTestId("teleport-yes").click();
+  await page.getByTestId("plains-me").waitFor({ state: "attached" });
   await page.getByTestId("plains-connecting").waitFor({ state: "detached" });
   await page.waitForFunction(() => window.partySeen.me !== null);
   return page;
@@ -187,6 +195,10 @@ try {
   for (const [i, context] of browser.contexts().entries())
     for (const page of context.pages()) await page.screenshot({ path: `${OUT}/plains-party-failed-${i + 1}.png` }).catch(() => {});
 } finally {
+  // End back in the Garden, so the next check on this backend (or this one's next run) starts from there.
+  for (const context of browser.contexts())
+    for (const page of context.pages())
+      if ((await page.getByTestId("plains-me").count().catch(() => 0)) > 0) await backToGarden(page).catch(() => {});
   await browser.close();
 }
 
