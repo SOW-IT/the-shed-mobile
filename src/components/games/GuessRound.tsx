@@ -14,7 +14,8 @@ import {
   wordLayout,
 } from "@/lib/games/guess";
 import { playSound } from "@/lib/sound";
-import { fonts } from "@/theme";
+import { Btn, Muted, Row } from "@/components/ui";
+import { fonts, typography, useAppTheme } from "@/theme";
 import { requireOptionalNativeModule } from "expo";
 import * as Haptics from "expo-haptics";
 import { useEffect, useEffectEvent, useState } from "react";
@@ -94,6 +95,9 @@ export const RoundScreen = ({
   onStage,
   onEnd,
   onClose,
+  asking,
+  onStay,
+  onLeave,
 }: {
   stage: RoundStage;
   seconds: number;
@@ -103,6 +107,10 @@ export const RoundScreen = ({
   onStage: (stage: RoundStage) => void;
   onEnd: (round: GuessRound) => void;
   onClose: () => void;
+  /** The leave question, drawn over the turn while it's asked. */
+  asking: boolean;
+  onStay: () => void;
+  onLeave: () => void;
 }) => {
   const { turned, insets, screen } = useSideways(true);
   useKeepAwake(true);
@@ -228,11 +236,36 @@ export const RoundScreen = ({
         {/* The hints' line, kept clear under the word. */}
         <View style={styles.hintSpace} />
       </View>
+      {asking ? <LeaveQuestion onStay={onStay} onLeave={onLeave} /> : null}
     </Sideways>
   );
 };
 
+/**
+ * "Are you sure you want to leave?" over the turn, drawn in place as the
+ * sideways arcade games' is (LeaveGameDialog): a modal is a window of its
+ * own, upright, and on an iPhone it didn't show over the turn at all.
+ */
+const LeaveQuestion = ({ onStay, onLeave }: { onStay: () => void; onLeave: () => void }) => {
+  const t = useAppTheme();
+  return (
+    <View style={[StyleSheet.absoluteFill, styles.askScreen]} accessibilityViewIsModal>
+      <Pressable style={[StyleSheet.absoluteFill, { backgroundColor: t.overlay }]} onPress={onStay} accessibilityLabel="Stay" />
+      <View style={[styles.askCard, { backgroundColor: t.card }]} accessibilityRole="alert" testID="guess-leave-question">
+        <Text style={[typography.headline, { color: t.text }]}>Are you sure you want to leave?</Text>
+        <Muted>This round ends, and its words won&apos;t count.</Muted>
+        <Row spread>
+          <Btn title="Stay" variant="ghost" onPress={onStay} />
+          <Btn title="Leave" variant="danger" onPress={onLeave} />
+        </Row>
+      </View>
+    </View>
+  );
+};
+
 const styles = StyleSheet.create({
+  askScreen: { alignItems: "center", justifyContent: "center", padding: 20, zIndex: 20 },
+  askCard: { width: "100%", maxWidth: 420, borderRadius: 24, padding: 20, gap: 12 },
   pressed: { opacity: 0.75 },
   round: { flex: 1 },
   halves: { flex: 1, flexDirection: "row" },

@@ -148,6 +148,13 @@ export const GuessGame = ({
           onStage={setStage}
           onEnd={finish}
           onClose={leaveAsk.ask}
+          asking={leaveAsk.asking}
+          onStay={leaveAsk.stay}
+          onLeave={() => {
+            // Answers the question, as the dialog's Leave does, then goes back to the setup.
+            leaveAsk.stay();
+            leave();
+          }}
         />
       ) : stage.kind === "summary" ? (
         <Summary
@@ -178,16 +185,11 @@ export const GuessGame = ({
         />
       )}
       {/* After the screens, so it draws over the round on the web. */}
+      {/* The turn asks in place (GuessRound): a modal is an upright window of its own, and doesn't show over it on an iPhone. */}
       <ConfirmDialog
-        visible={leaveAsk.asking}
+        visible={leaveAsk.asking && stage.kind !== "round"}
         title="Are you sure you want to leave?"
-        message={
-          stage.kind === "round"
-            ? "This round ends, and its words won't count."
-            : stage.kind === "setup" && scored
-              ? "The scores start again when you come back."
-              : undefined
-        }
+        message={stage.kind === "setup" && scored ? "The scores start again when you come back." : undefined}
         confirmLabel="Leave"
         cancelLabel="Stay"
         onConfirm={leave}
