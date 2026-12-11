@@ -8,6 +8,22 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.79] - 2026-12-11
+
+### Fixed
+- An offline game keeps going when the phone comes back online: the app no longer restarts into a new release under you, and the games say "You're back online." at the top (with the "Online" note in a game, the Café tables too). Leave the games when you like to land in The SHED.
+
+## [2.17.78] - 2026-12-11
+
+### Changed
+- The Plains does less work a frame, with nothing looking or playing differently: a grass tuft sways as one piece instead of three blades, a butterfly's two wings beat as one, and a monster's pose is worked out once a frame instead of five times. Standing in a field, the screen's style updates drop by about a quarter. Arrives over the air.
+
+## [2.17.77] - 2026-12-11
+
+### Fixed
+- CI: a Verify shard that is rerun after a failure keeps its own artifact for each attempt, and Verify web and the Web sweep read the newest. They had read the failed attempt's report on 6 of 34 reruns (8 to 11 Dec), staying red with every shard green.
+- CI: the Plains party check taps a part of a fighter's name tag that nothing covers, and moves that fighter aside when The Plains 1's signpost covers all of it. The signpost had failed it on 5 branches in 4 days.
+
 ## [2.17.76] - 2026-12-11
 
 ### Fixed
