@@ -31,8 +31,10 @@ const USAGE = `node scripts/plains-perf.mjs <command> [options]
       [--components]            count renders a second per component (slows the page; names need an
                                 unminified export: stack --no-minify)
       [--video <dir>]           record each run's page to a video in this folder
+      [--shots]                 a screenshot at the end of each span, in --out
       [--styles]                count style writes a second (what the native side commits), by the
-                                nearest testID
+                                nearest testID, and the frames a second that write any (on iOS,
+                                about Reanimated's commits a second)
       [--lag 0]                 add this many ms (give or take a third) to every room message, each way
       [--taps 0]                then tap attack this many times next to a monster and time each hit's
                                 answer against the swing's impact frame
@@ -359,13 +361,31 @@ const webRun = async () => {
     window.__commits = 0;
     window.__renders = {};
     window.__styled = {};
+    window.__frame = 0;
+    window.__writeFrames = 0;
+    window.__alone = {};
+    let wroteIn = -1;
+    let writers = new Set();
+    const settle = () => {
+      if (writers.size === 1) {
+        const [only] = writers;
+        window.__alone[only] = (window.__alone[only] ?? 0) + 1;
+      }
+      writers = new Set();
+    };
     if (styled) {
       const watch = () =>
         new MutationObserver((changes) => {
+          if (changes.length > 0 && wroteIn !== window.__frame) {
+            settle();
+            wroteIn = window.__frame;
+            window.__writeFrames += 1;
+          }
           for (const change of changes) {
             const owner = change.target.closest?.("[data-testid]")?.getAttribute("data-testid") ?? "(none)";
             const key = owner.replace(/[-_][0-9a-z]{12,}$/i, "-*").replace(/\d+/g, "#");
             window.__styled[key] = (window.__styled[key] ?? 0) + 1;
+            writers.add(key);
           }
         }).observe(document, { attributes: true, attributeFilter: ["style"], subtree: true });
       if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", watch);
@@ -409,6 +429,7 @@ const webRun = async () => {
     const tick = (t) => {
       if (last !== null) window.__deltas.push(t - last);
       last = t;
+      window.__frame += 1;
       requestAnimationFrame(tick);
     };
     requestAnimationFrame(tick);
@@ -423,7 +444,7 @@ const webRun = async () => {
         await context.addInitScript(hook, { tally: components, styled: styles });
         const page = await context.newPage();
         page.setDefaultTimeout(60_000);
-        const wire = { down: 0, downBytes: 0, up: 0, upBytes: 0, you: null, hits: 0, misses: 0, presses: [], landed: [], fighters: new Map(), monsters: new Map() };
+        const wire = { down: 0, downBytes: 0, convexDown: 0, convexDownBytes: 0, up: 0, upBytes: 0, you: null, hits: 0, misses: 0, presses: [], landed: [], fighters: new Map(), monsters: new Map() };
         const keep = (known, entries) => {
           const present = new Set();
           for (const entry of entries) {
@@ -443,6 +464,14 @@ const webRun = async () => {
             setTimeout(() => send(message), due - Date.now());
           };
         };
+        // Convex's own socket: what its query results cost a second, next to the room's.
+        page.on("websocket", (socket) => {
+          if (!/\/api\/[^/]+\/sync/.test(socket.url())) return;
+          socket.on("framereceived", ({ payload }) => {
+            wire.convexDown += 1;
+            wire.convexDownBytes += size(payload);
+          });
+        });
         await page.routeWebSocket(/\/rooms\//, (socket) => {
           const server = socket.connectToServer();
           const toServer = later((message) => server.send(message));
@@ -493,6 +522,8 @@ const webRun = async () => {
             window.__commits = 0;
             window.__renders = {};
             window.__styled = {};
+            window.__writeFrames = 0;
+            window.__alone = {};
             window.__deltas = [];
           });
           const wireBefore = { ...wire };
@@ -504,7 +535,7 @@ const webRun = async () => {
           await act();
           const after = await metrics();
           const hot = profile ? hottest((await cdp.send("Profiler.stop")).profile, seconds) : null;
-          const { commits, deltas, renders, styled } = await page.evaluate(() => ({ commits: window.__commits, deltas: window.__deltas, renders: window.__renders, styled: window.__styled }));
+          const { commits, deltas, renders, styled, writeFrames, alone } = await page.evaluate(() => ({ commits: window.__commits, deltas: window.__deltas, renders: window.__renders, styled: window.__styled, writeFrames: window.__writeFrames, alone: window.__alone }));
           const frames = [...deltas].sort((a, b) => a - b);
           const per = (key) => Math.round(((after[key] - before[key]) * 1000) / seconds);
           thisRun[`${motion}/${name}`] = {
@@ -520,11 +551,15 @@ const webRun = async () => {
             downMsgsPerSec: +((wire.down - wireBefore.down) / seconds).toFixed(1),
             upBytesPerSec: Math.round((wire.upBytes - wireBefore.upBytes) / seconds),
             upMsgsPerSec: +((wire.up - wireBefore.up) / seconds).toFixed(1),
+            convexDownBytesPerSec: Math.round((wire.convexDownBytes - wireBefore.convexDownBytes) / seconds),
+            convexDownMsgsPerSec: +((wire.convexDown - wireBefore.convexDown) / seconds).toFixed(1),
             macLoad: +loadavg()[0].toFixed(1),
             ...(hot ? { selfMsPerSec: hot } : {}),
             ...(components ? { rendersPerSec: Object.fromEntries(Object.entries(renders).sort((a, b) => b[1] - a[1]).slice(0, 25).map(([name, count]) => [name, +(count / seconds).toFixed(1)])) } : {}),
+            ...(styles ? { framesWithWritesPerSec: +(writeFrames / seconds).toFixed(1), framesWrittenByOneAlonePerSec: Object.fromEntries(Object.entries(alone).sort((a, b) => b[1] - a[1]).slice(0, 10).map(([key, count]) => [key, +(count / seconds).toFixed(1)])) } : {}),
             ...(styles ? { styleWritesPerSec: Object.fromEntries(Object.entries(styled).sort((a, b) => b[1] - a[1]).slice(0, 25).map(([key, count]) => [key, +(count / seconds).toFixed(1)])) } : {}),
           };
+          if (flag("shots")) await page.screenshot({ path: join(out, `${run}-${motion}-${name}.png`) });
           console.log(run, motion, name, JSON.stringify(thisRun[`${motion}/${name}`]));
         };
         if (flag("garden")) await measure("garden", () => page.waitForTimeout(seconds * 1000));

@@ -4,7 +4,7 @@
 // the work into shards that run side by side, and a last job merges their
 // report.json files into one report (docs/verification.md, "Verify web in
 // CI"). Node built-ins only: the plan job runs before `npm ci`.
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, matchesGlob } from "node:path";
 import { blocking, describeChecks } from "./verifyChecks.mjs";
 import { planVerification } from "./verifyPlan.mjs";
@@ -247,22 +247,51 @@ export const formatCiPlan = (plan, { bumped = [], base = null } = {}) => {
 
 /**
  * Each shard's report.json, by shard id, from the downloaded artifacts in
- * `dir` (null for a shard with none). Each artifact is unpacked into its own
- * folder, verify-web-<id>, except when the download matches one artifact:
- * actions/download-artifact then unpacks it straight into `dir`, so a plan
- * with one shard (a PR changing only Slicer's check, #711) read as "no report".
+ * `dir` (null for a shard with none), with `artifact`, the name of the
+ * artifact it came from. Each artifact is unpacked into its own folder,
+ * except when the download matches one artifact: actions/download-artifact
+ * then unpacks it straight into `dir`, so a plan with one shard (a PR
+ * changing only Slicer's check, #711) read as "no report". Unpacked there,
+ * the artifact's name comes from the artifact-name.txt the shard job wrote.
+ *
+ * A shard's artifact is named for its run attempt, verify-web-<id>-attempt-<n>
+ * (.github/workflows/ci.yml), and the newest attempt's is the one read. With
+ * one name for every attempt, a shard rerun after a failure left two
+ * artifacts of the same name in the run, unpacked into the same folder, and
+ * the summary could read the failed attempt's report: Verify web stayed red
+ * on 6 of 34 reruns whose shards all passed (8 to 11 Dec 2026, e.g. #894's
+ * run 48675247465). A folder named verify-web-<id>, from before, counts as
+ * attempt 0.
  * @param {string} dir
  * @param {{ id: string }[]} shards
  */
-export const readShardReports = (dir, shards) =>
-  Object.fromEntries(
+export const readShardReports = (dir, shards) => {
+  const folders = existsSync(dir) ? readdirSync(dir, { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => entry.name) : [];
+  return Object.fromEntries(
     shards.map(({ id }) => {
-      const own = join(dir, `verify-web-${id}`, "report.json");
+      const named = new RegExp(`^verify-web-${id.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?:-attempt-(\\d+))?$`);
+      // The newest attempt's folder, even with no report in it: an older
+      // attempt's report is never read in its place.
+      const newest = folders
+        .map((name) => ({ name, match: named.exec(name) }))
+        .filter(({ match }) => match)
+        .map(({ name, match }) => ({ name, attempt: Number(match[1] ?? 0) }))
+        .sort((a, b) => b.attempt - a.attempt)[0];
       const alone = join(dir, "report.json");
-      const file = existsSync(own) ? own : shards.length === 1 && existsSync(alone) ? alone : null;
-      return [id, file ? JSON.parse(readFileSync(file, "utf8")) : null];
+      // A loose report's artifact names itself (artifact-name.txt, written by the shard job before its upload).
+      const nameIn = (folder) => {
+        const file = join(folder, "artifact-name.txt");
+        return existsSync(file) ? readFileSync(file, "utf8").trim() || null : null;
+      };
+      const found = newest
+        ? { file: join(dir, newest.name, "report.json"), artifact: newest.name }
+        : shards.length === 1
+          ? { file: alone, artifact: nameIn(dir) }
+          : null;
+      return [id, found && existsSync(found.file) ? { ...JSON.parse(readFileSync(found.file, "utf8")), artifact: found.artifact } : null];
     }),
   );
+};
 
 /**
  * One report for the whole check, from each shard's report.json. A shard
@@ -283,7 +312,7 @@ export const mergeReports = ({ shards, reports, jobs = "success", head = null, r
       commit: report?.commit ?? null,
       steps: report?.steps ?? [],
       checks: (report?.checks ?? []).map((check) => ({ ...check, shard: shard.id })),
-      screens: (report?.screens ?? []).map((screen) => ({ ...screen, shard: shard.id })),
+      screens: (report?.screens ?? []).map((screen) => ({ ...screen, shard: shard.id, artifact: report?.artifact ?? `verify-web-${shard.id}` })),
     };
   });
   return {
@@ -338,7 +367,7 @@ export const ciSummaryMarkdown = (report) => {
         "",
         "| Screen | Verdict | Pixels changed | Diff image (in the job's artifact) |",
         "| --- | --- | --- | --- |",
-        ...notSame.map((screen) => `| ${screen.platform} \`${screen.name}\` | ${VISUAL[screen.verdict] ?? screen.verdict}${screen.reason ? ` (${cell(screen.reason)})` : ""} | ${screen.ratio === null ? "-" : `${(screen.ratio * 100).toFixed(2)}%`} | ${screen.diff ? `\`verify-web-${screen.shard}/${screen.diff}\`` : "-"} |`),
+        ...notSame.map((screen) => `| ${screen.platform} \`${screen.name}\` | ${VISUAL[screen.verdict] ?? screen.verdict}${screen.reason ? ` (${cell(screen.reason)})` : ""} | ${screen.ratio === null ? "-" : `${(screen.ratio * 100).toFixed(2)}%`} | ${screen.diff ? `\`${screen.artifact ?? `verify-web-${screen.shard}`}/${screen.diff}\`` : "-"} |`),
       );
     }
   }
