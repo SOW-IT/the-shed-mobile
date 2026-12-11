@@ -70,25 +70,46 @@ const walkBy = async (page, key, axis, distance) => {
   if (!walked) console.log(`walking ${key} stopped short: ${axis} went from ${from} to ${await page.evaluate((axis) => window.partySeen.me[axis], axis)}`);
 };
 
-const tapTagOf = async (page, id) => {
+// A spot on the fighter's own name tag that a tap reaches, or null when something drawn over the field covers
+// all of it. The Plains 1's signpost quest card sits over a fighter standing behind it: a tap on the tag's middle
+// hit the card five times out of five (run 48394256767, 9 Dec 2026), and the check failed on 5 branches in 4 days.
+const openSpotOn = (page, at, box) =>
+  page.evaluate(({ at, box }) => {
+    const fighter = document.querySelectorAll('[data-testid="plains-other"]')[at];
+    for (const along of [0.5, 0.3, 0.7, 0.15, 0.85]) {
+      const spot = { x: box.x + box.width * along, y: box.y + box.height / 2 };
+      const hit = document.elementFromPoint(spot.x, spot.y);
+      if (hit && fighter?.contains(hit) && hit.closest('[data-testid="plains-fighter-tag"], [data-testid="plains-mate-tag"]')) return spot;
+    }
+    return null;
+  }, { at, box });
+
+/** Taps `id`'s name tag on `page` until their card opens. When the tag is covered, `target` (their own page) steps aside. */
+const tapTagOf = async (page, id, target) => {
   for (let tries = 1; ; tries += 1) {
     const index = await page.waitForFunction((id) => {
       const at = window.partySeen.others.findIndex((f) => f.id === id);
       return at >= 0 && document.querySelectorAll('[data-testid="plains-other"]').length > at ? { at } : null;
     }, id);
-    const tag = page.getByTestId("plains-other").nth((await index.jsonValue()).at).getByTestId(/plains-(fighter|mate)-tag/);
+    const { at } = await index.jsonValue();
+    const tag = page.getByTestId("plains-other").nth(at).getByTestId(/plains-(fighter|mate)-tag/);
     const box = await tag.boundingBox();
     if (!box) throw new Error(`no name tag drawn for ${id}`);
-    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
-    const opened = await page.getByTestId("fighter-card").waitFor({ timeout: 3000 }).then(() => true, () => false);
-    if (opened) return;
+    const spot = await openSpotOn(page, at, box);
+    const tap = spot ?? { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    if (spot) {
+      await page.mouse.click(tap.x, tap.y);
+      if (await page.getByTestId("fighter-card").waitFor({ timeout: 3000 }).then(() => true, () => false)) return;
+    }
     const under = await page.evaluate(({ x, y }) => {
       const ids = [];
       for (let el = document.elementFromPoint(x, y); el; el = el.parentElement) if (el.dataset?.testid) ids.push(el.dataset.testid);
       return ids.join(" < ");
-    }, { x: box.x + box.width / 2, y: box.y + box.height / 2 });
-    console.log(`tap ${tries} on ${id}'s tag at ${Math.round(box.x)},${Math.round(box.y)} opened no card; under it: ${under || "nothing with a test id"}`);
+    }, tap);
+    console.log(`tap ${tries} on ${id}'s tag at ${Math.round(tap.x)},${Math.round(tap.y)} ${spot ? "opened no card" : "is covered, so not tapped"}; under it: ${under || "nothing with a test id"}`);
     if (tries === 5) throw new Error(`tapping ${id}'s name tag five times opened no card`);
+    // Out from under whatever covers the tag: a step along the path, then one across it.
+    if (!spot) await (tries % 2 === 1 ? walkBy(target, "d", "x", 2) : walkBy(target, "s", "z", 1.5));
   }
 };
 
@@ -113,7 +134,7 @@ try {
   await walkBy(asker, "d", "x", 1.2);
   await walkBy(asker, "s", "z", 1);
 
-  await tapTagOf(leader, invitedId);
+  await tapTagOf(leader, invitedId, invited);
   await leader.getByTestId("fighter-card-party-invite").click();
   await leader.getByTestId("fighter-card-party-asked").waitFor();
   await leader.getByTestId("fighter-card-close").click();
@@ -126,7 +147,7 @@ try {
   await expect(leader, "the leader sees the teammate's name tag in party colours", leader.getByTestId("plains-mate-tag").first().waitFor().then(() => true, () => false));
   await leader.screenshot({ path: `${OUT}/plains-party-two.png` });
 
-  await tapTagOf(asker, leaderId);
+  await tapTagOf(asker, leaderId, leader);
   await asker.getByTestId("fighter-card-party-join").click();
   await asker.getByTestId("fighter-card-close").click();
   await leader.getByTestId("plains-party-ask").waitFor();

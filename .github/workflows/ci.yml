@@ -414,11 +414,15 @@ jobs:
           set -f
           # shellcheck disable=SC2086
           node scripts/verify.mjs --base HEAD^1 $SHARD_ARGS
+      # Named for the attempt: a rerun's upload under the old name left two
+      # artifacts of one name in the run, and Verify web could read the
+      # failed one (scripts/lib/verifyCi.mjs, readShardReports, which reads
+      # each shard's newest attempt).
       - name: Keep the report, screenshots and logs
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: verify-web-${{ matrix.shard.id }}
+          name: verify-web-${{ matrix.shard.id }}-attempt-${{ github.run_attempt }}
           path: .verify/artifacts/HEAD/
           include-hidden-files: true
           retention-days: 7
