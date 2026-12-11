@@ -1,7 +1,7 @@
 appId: au.org.sow.theshed
 ---
 # Guess! on the iPhone: the card in the Games list opens the setup, Start
-# turns the phone to landscape for the 3-2-1 count and the word, a tap on
+# turns the phone to landscape for the word, a tap on
 # the right half is got it (the green flash and a point), and the round's
 # close button and the setup's back button ask before leaving. The simulator has no accelerometer, so tilt is the
 # phone's to try; the unit tests cover its reading.
@@ -22,15 +22,12 @@ appId: au.org.sow.theshed
 - takeScreenshot: "${OUT}/check-guess-setup"
 - tapOn:
     id: guess-start
-- extendedWaitUntil:
-    visible:
-      id: guess-countdown
-    timeout: 5000
-- takeScreenshot: "${OUT}/check-guess-countdown"
+# The 3-2-1 count lasts 3 s, about as long as the phone takes to turn, so
+# this waits for the word that follows it (the web check sees the count).
 - extendedWaitUntil:
     visible:
       id: guess-word
-    timeout: 8000
+    timeout: 15000
 - takeScreenshot: "${OUT}/check-guess-word"
 - tapOn:
     id: guess-got

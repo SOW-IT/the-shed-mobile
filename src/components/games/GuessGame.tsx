@@ -39,7 +39,7 @@ import { fonts, typography, useAppTheme } from "@/theme";
 import { requireOptionalNativeModule } from "expo";
 import * as Haptics from "expo-haptics";
 import { useEffect, useEffectEvent, useState, useSyncExternalStore } from "react";
-import { AppState, Platform, Pressable, StyleSheet, Switch, Text, TextInput, View } from "react-native";
+import { AppState, Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { FocusedStatusBar } from "./FocusedStatusBar";
 import { guessColours as c } from "./guessColours";
@@ -390,11 +390,21 @@ const Setup = ({
           })}
         </View>
 
-        <View style={[styles.soundRow, { backgroundColor: t.card, borderColor: t.border }]}>
+        {/* The whole row is the switch: a big target, and the knob is drawn. */}
+        <Pressable
+          onPress={() => onSound(!sound)}
+          accessibilityRole="switch"
+          aria-checked={sound}
+          accessibilityLabel="Sounds"
+          testID="guess-sounds"
+          style={({ pressed }) => [styles.soundRow, { backgroundColor: t.card, borderColor: t.border }, pressed && styles.pressed]}
+        >
           <Ionicons name={sound ? "volume-high-outline" : "volume-mute-outline"} size={20} color={t.text} />
           <Text style={[typography.body, styles.howText, { color: t.text }]}>Sounds</Text>
-          <Switch value={sound} onValueChange={onSound} accessibilityLabel="Sounds" testID="guess-sounds" />
-        </View>
+          <View style={[styles.track, { backgroundColor: sound ? c.pick : t.border }]}>
+            <View style={[styles.knob, { backgroundColor: c.onPick }, sound && styles.knobOn]} />
+          </View>
+        </Pressable>
 
       </View>
     </Screen>
@@ -432,10 +442,11 @@ const PlayerRow = ({
         aria-checked={up}
         accessibilityLabel={`${player.name} goes next`}
         testID={`guess-up-${index}`}
-        hitSlop={6}
-        style={[styles.upDot, { borderColor: up ? c.pick : t.faint, backgroundColor: up ? c.pick : "transparent" }]}
+        style={styles.upTarget}
       >
-        {up ? <Ionicons name="play" size={12} color={c.onPick} /> : null}
+        <View style={[styles.upDot, { borderColor: up ? c.pick : t.faint, backgroundColor: up ? c.pick : "transparent" }]}>
+          {up ? <Ionicons name="play" size={12} color={c.onPick} /> : null}
+        </View>
       </Pressable>
       <TextInput
         value={draft ?? player.name}
@@ -454,7 +465,7 @@ const PlayerRow = ({
         {player.score}
       </Text>
       {canRemove ? (
-        <Pressable onPress={onRemove} accessibilityRole="button" accessibilityLabel={`Remove ${player.name}`} testID={`guess-remove-${index}`} hitSlop={8} style={styles.remove}>
+        <Pressable onPress={onRemove} accessibilityRole="button" accessibilityLabel={`Remove ${player.name}`} testID={`guess-remove-${index}`} style={styles.remove}>
           <Ionicons name="close" size={18} color={t.muted} />
         </Pressable>
       ) : null}
@@ -682,11 +693,12 @@ const styles = StyleSheet.create({
   howRow: { flexDirection: "row", alignItems: "center", gap: 10 },
   howText: { flex: 1 },
   list: { gap: 8 },
-  player: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 52, paddingHorizontal: 12, borderRadius: 16, borderWidth: 1.5 },
+  player: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: 56, paddingLeft: 4, paddingRight: 4, borderRadius: 16, borderWidth: 1.5 },
+  upTarget: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
   upDot: { width: 26, height: 26, borderRadius: 13, borderWidth: 2, alignItems: "center", justifyContent: "center" },
-  nameInput: { flex: 1, fontFamily: fonts.display, fontSize: 16, paddingVertical: 10 },
+  nameInput: { flex: 1, minHeight: 44, fontFamily: fonts.display, fontSize: 16, paddingVertical: 10 },
   points: { minWidth: 24, textAlign: "right", fontFamily: fonts.display, fontSize: 17, fontVariant: ["tabular-nums"] },
-  remove: { width: 32, height: 32, alignItems: "center", justifyContent: "center" },
+  remove: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
   addRow: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, minHeight: 48, borderRadius: 16, borderWidth: 1.5, borderStyle: "dashed" },
   addText: { fontFamily: fonts.display, fontSize: 15 },
   decks: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
@@ -694,6 +706,9 @@ const styles = StyleSheet.create({
   deckTitle: { fontFamily: fonts.display, fontSize: 16 },
   deckBlurb: { fontSize: 12.5, fontWeight: "600" },
   soundRow: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 52, paddingHorizontal: 14, borderRadius: 16, borderWidth: 1 },
+  track: { width: 46, height: 28, borderRadius: 14, padding: 3, justifyContent: "center" },
+  knob: { width: 22, height: 22, borderRadius: 11 },
+  knobOn: { alignSelf: "flex-end" },
   footer: { width: "100%", maxWidth: 560, alignSelf: "center", paddingTop: 10, paddingHorizontal: 16, borderTopWidth: StyleSheet.hairlineWidth },
   start: { minHeight: 56, borderRadius: 28, alignItems: "center", justifyContent: "center", paddingHorizontal: 20 },
   startText: { fontFamily: fonts.display, fontSize: 18 },
