@@ -399,7 +399,7 @@ export const RiskFormEditor = ({
             />
           ))}
           <Btn
-            title="+ Add Another Risk"
+            title="+ Add another risk"
             variant="tonal"
             onPress={() => onChange({ ...draft, risks: [...draft.risks, blankRisk()] })}
           />

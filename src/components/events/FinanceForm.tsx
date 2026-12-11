@@ -127,7 +127,7 @@ export const FinanceFormEditor = ({
         title="Income"
         hint="Registrations, sponsorships, sales."
         rows={draft.income}
-        addLabel="+ Add Income"
+        addLabel="+ Add income"
         placeholder="e.g. Registrations (100 × $30)"
         onChange={(income) => onChange({ ...draft, income })}
       />
@@ -135,7 +135,7 @@ export const FinanceFormEditor = ({
         title="Expenses"
         hint="Venue, food, printing, transport, anything going out."
         rows={draft.expenses}
-        addLabel="+ Add Expense"
+        addLabel="+ Add expense"
         placeholder="e.g. Venue hire"
         onChange={(expenses) => onChange({ ...draft, expenses })}
       />

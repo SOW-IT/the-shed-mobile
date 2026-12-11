@@ -294,7 +294,7 @@ export default function EventRequestScreen() {
       <Sheet
         visible={cancelling}
         onClose={() => setCancelling(false)}
-        title="Cancel This Event?"
+        title="Cancel this event?"
         footer={
           <View style={{ gap: spacing.sm }}>
             <Btn

@@ -352,7 +352,7 @@ export default function RequestsScreen() {
         footer={
           showMakeRequest ? (
             <FooterAction
-              title="+ Make Request"
+              title="+ Make request"
               onPress={openNewRequest}
               onInfo={() => setGuideOpen(true)}
             />
