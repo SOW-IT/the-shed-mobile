@@ -915,37 +915,43 @@ export default function AdminScreen() {
                 <Muted>—</Muted>
               )}
             </View>
-            {me?.isAdmin ? (
-              <IconButton
-                name="git-merge-outline"
-                size={40}
-                accessibilityLabel={`Connect an attendance record to ${profile.name ?? profile.email}`}
-                onPress={() =>
-                  setConnecting({
-                    email: profile.email,
-                    name: profile.name ?? profile.email,
-                    year: selectedYear,
-                  })
-                }
-              />
+            {/* One group, so the buttons wrap below the name together:
+                one at a time left the delete button alone on a row. */}
+            {me?.isAdmin || editable ? (
+              <View style={styles.userActions}>
+                {me?.isAdmin ? (
+                  <IconButton
+                    name="git-merge-outline"
+                    size={40}
+                    accessibilityLabel={`Connect an attendance record to ${profile.name ?? profile.email}`}
+                    onPress={() =>
+                      setConnecting({
+                        email: profile.email,
+                        name: profile.name ?? profile.email,
+                        year: selectedYear,
+                      })
+                    }
+                  />
+                ) : null}
+                {editable && (
+                  <>
+                    <IconButton
+                      name="create-outline"
+                      size={40}
+                      accessibilityLabel={`Edit ${profile.name ?? profile.email}`}
+                      onPress={() => startEditUser(profile.email)}
+                    />
+                    <IconButton
+                      name="trash-outline"
+                      size={40}
+                      color={t.danger}
+                      accessibilityLabel={`Delete ${profile.name ?? profile.email}`}
+                      onPress={() => setRemoveProfileTarget(profile)}
+                    />
+                  </>
+                )}
+              </View>
             ) : null}
-            {editable && (
-              <>
-                <IconButton
-                  name="create-outline"
-                  size={40}
-                  accessibilityLabel={`Edit ${profile.name ?? profile.email}`}
-                  onPress={() => startEditUser(profile.email)}
-                />
-                <IconButton
-                  name="trash-outline"
-                  size={40}
-                  color={t.danger}
-                  accessibilityLabel={`Delete ${profile.name ?? profile.email}`}
-                  onPress={() => setRemoveProfileTarget(profile)}
-                />
-              </>
-            )}
           </Row>
         )}
       </Card>
@@ -1438,6 +1444,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   filterChipText: { fontSize: 13.5, fontWeight: "600" },
+  userActions: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
   nameRow: {
     flexDirection: "row",
     alignItems: "center",

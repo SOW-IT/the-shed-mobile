@@ -52,7 +52,7 @@ import { useBatterySaver, useWorldName } from "./settings";
 import { useWatch, type Cafe } from "./useCafe";
 import { useForeground } from "./useForeground";
 import { useSwipeToClose } from "@/components/ui/swipeToClose";
-import { gradientStyle } from "@/components/ui/Grid";
+import { gradientStyle } from "@/components/ui/gradient";
 
 const TICK_MS = 1000;
 const TURN_SECONDS = CAFE_TURN_MS / 1000;

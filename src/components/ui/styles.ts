@@ -326,6 +326,15 @@ export const styles = StyleSheet.create({
     width: "100%",
     alignSelf: "center",
   },
+  // Reaches past the row's side padding (spacing.lg in the footer and the
+  // Calendar's bar) and starts a fade's height above it.
+  floatingBacking: {
+    position: "absolute",
+    top: -spacing.xl,
+    left: -spacing.lg,
+    right: -spacing.lg,
+  },
+  floatingBackingFade: { height: spacing.xl },
   footerNote: {
     flexDirection: "row",
     alignItems: "flex-start",

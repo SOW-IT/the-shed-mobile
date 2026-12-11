@@ -7,7 +7,7 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState, type R
 import { AccessibilityInfo, Animated, PanResponder, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View, type ViewInstance } from "react-native";
 import type { Move } from "@shared/mahjong/play";
 import type { HandView, MeldView, SeatView as HandSeat } from "@shared/mahjong/view";
-import { gradientStyle } from "@/components/ui/Grid";
+import { gradientStyle } from "@/components/ui/gradient";
 import { FocusedStatusBar } from "@/components/games/FocusedStatusBar";
 import { useHideAppChrome } from "@/components/nav/useHideAppChrome";
 import { useEscape } from "../useEscape";
