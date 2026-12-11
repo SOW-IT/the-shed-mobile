@@ -342,7 +342,7 @@ try {
       // bird: a bat worn down to 45 of its 680 HP fell to the first hit instead of taking off (run 48717202843, 11 Dec
       // 2026, and verify --repeat 6). A fresh one takes its place 4 s later: go for that one.
       if ((!upNow || upNow.hp <= 0) && attempt < BIRD_TRIES) {
-        console.log(`the ${bird.kind} ${id} fell to the hit (it had ${hpBefore} HP left from earlier fights); going for another`);
+        console.log(`the ${bird.kind} ${id} fell or left the frame at the hit instead of taking off (it had ${hpBefore} HP); going for another`);
         continue;
       }
       if (!upNow?.aloft) throw new Error(`the ${bird.kind} never took off after the Warrior's hits (it had ${hpBefore} HP)`);
