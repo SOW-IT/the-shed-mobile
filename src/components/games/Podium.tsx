@@ -14,6 +14,12 @@ const p = fixedColours.games.podium;
 // Small, so the board's list starts high on the screen: the list is what people come for.
 const FIGURE = { width: 40, height: 50 };
 const STEP_MAX = 22;
+/**
+ * Every step's height on top of its share of STEP_MAX: room for its number
+ * (2pt border, 3pt padding and a 21pt headline line). At 12 the 3rd's step
+ * was 23pt and cut its 3 off at the bottom.
+ */
+const STEP_BASE = 16;
 const BOUNCE_MS = 520;
 /** Each place starts its bounce a little after the last, so they don't move as one. */
 const STAGGER_MS = 170;
@@ -112,7 +118,7 @@ const Step = ({
         </>
       ) : null}
       <View
-        style={[styles.step, { height: Math.round(STEP_MAX * step.height) + 12, backgroundColor: p.steps[shade], borderColor: p.edges[shade] }]}
+        style={[styles.step, { height: Math.round(STEP_MAX * step.height) + STEP_BASE, backgroundColor: p.steps[shade], borderColor: p.edges[shade] }]}
         accessible={entry !== null}
         accessibilityLabel={entry ? `${ordinal(entry.rank)}: ${name}, ${entry.score.toLocaleString()}` : undefined}
       >

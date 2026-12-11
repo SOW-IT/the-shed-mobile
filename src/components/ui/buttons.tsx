@@ -8,6 +8,7 @@ import { FOOTER_GAP, footerReach } from "@/lib/footerClearance";
 import { useBottomLift } from "@/components/nav/tabBarShown";
 import { AppIcon, type AppIconName } from "./icon";
 import { SowSpinner } from "./primitives";
+import { gradientStyle } from "./gradient";
 import { styles } from "./styles";
 
 export const FooterHeightContext = createContext<(height: number) => void>(() => {});
@@ -150,6 +151,7 @@ export const FooterAction = ({
         pointerEvents="box-none"
         style={{ transform: [{ translateY: Animated.multiply(lift, -1) }] }}
       >
+        <FloatingBacking below={FOOTER_GAP + bottomOffset} opacity={leading ? 1 : fade} />
         <Animated.View
           pointerEvents={hidden ? "none" : "box-none"}
           accessibilityElementsHidden={hidden}
@@ -277,6 +279,37 @@ export const FooterAction = ({
         </View>
       </Animated.View>
     </View>
+  );
+};
+
+/**
+ * The screen's colour behind a floating row of buttons, from just above it
+ * down to the screen's bottom edge, fading in at the top. Without it, what
+ * scrolls under the row showed through the gaps between its buttons.
+ * `below` is how far the row sits above the bottom edge.
+ */
+export const FloatingBacking = ({
+  below,
+  opacity = 1,
+}: {
+  below: number;
+  opacity?: number | Animated.Value;
+}) => {
+  const t = useAppTheme();
+  return (
+    <Animated.View
+      pointerEvents="none"
+      testID="floating-backing"
+      style={[styles.floatingBacking, { bottom: -below, opacity }]}
+    >
+      <View
+        style={[
+          styles.floatingBackingFade,
+          gradientStyle(`linear-gradient(to bottom, ${t.background}00, ${t.background})`),
+        ]}
+      />
+      <View style={{ flex: 1, backgroundColor: t.background }} />
+    </Animated.View>
   );
 };
 
