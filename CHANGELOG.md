@@ -8,6 +8,21 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.81] - 2026-12-11
+
+### Fixed
+- On an iPhone, Go back from Mystic Man, Swoop or Slicer goes back to the Games list every time. Now and then the game's last frame stayed on the screen, squashed, and nothing could be tapped, because the screen slid away while the phone turned upright. These three games now open and close as the phone turns, without the slide.
+
+## [2.17.80] - 2026-12-11
+
+### Fixed
+- Floating Cancel and Save buttons (and the other floating buttons at the bottom of a screen) have the screen's colour behind them, fading in just above, so the form scrolling underneath no longer shows through the gap between them. The Calendar's Today, Month and Week bar on a wide screen does the same.
+- Mystic Man on the web no longer makes the page three screens wide: its background hills are kept inside the board.
+- The Praise List's Mine tab shows a proper empty state, with an icon, when you haven't requested any songs, or none match the filter.
+- Game leaderboards: the 3 on the 3rd-place step is no longer cut off at the bottom.
+- Admin → Users: a person's merge, edit and delete buttons move below their name together, instead of leaving the delete button on a line of its own.
+- Admin and Insights: the last item on a page scrolls clear of the floating year and range buttons.
+
 ## [2.17.79] - 2026-12-11
 
 ### Fixed

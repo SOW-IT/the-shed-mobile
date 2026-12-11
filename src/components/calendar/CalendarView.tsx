@@ -39,7 +39,7 @@ import { useAttendanceSubgroup } from "@/hooks/useAttendanceSubgroup";
 import { useCalendarView } from "@/hooks/useCalendarView";
 import { sydneyTime } from "@/lib/sydneyTime";
 import { visibleColour } from "@/lib/visibleColour";
-import { Card, IconButton, LoadingState, Muted, ReadableColumn, Screen, Segmented, Facts, Txt } from "@/components/ui";
+import { Card, FloatingBacking, IconButton, LoadingState, Muted, ReadableColumn, Screen, Segmented, Facts, Txt } from "@/components/ui";
 import { durations, radius, spacing, typography, useAppTheme } from "@/theme";
 import { HOME_LINKS } from "@shared/homeContent";
 
@@ -414,6 +414,7 @@ export function CalendarView({ onBack }: { onBack?: () => void } = {}) {
       }
       pointerEvents="box-none"
     >
+      {wide ? <FloatingBacking below={spacing.md + bottomLift} /> : null}
       <View style={styles.bottomBar} pointerEvents="box-none">
         <View style={[styles.side, sideBasis]} pointerEvents="box-none">
           <Pressable

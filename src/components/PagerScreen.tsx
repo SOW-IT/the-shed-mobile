@@ -356,9 +356,13 @@ export const PagerScreen = ({
           { paddingTop: spacing.md + topBarInset },
           fullWidth && wide && { maxWidth: "100%" as const },
           {
+            // A floating control (the Admin year pill, Insights' range) sits
+            // about 56pt up: past 48 the page's last row ended under it.
             paddingBottom: footerTabKeys.has(tab.key)
               ? footerClearance(footerHeightForPage(tab.key))
-              : 48,
+              : floating
+                ? FOOTER_MIN_CLEARANCE
+                : 48,
           },
         ]}
         {...tabScrollProps}
