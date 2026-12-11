@@ -3,6 +3,7 @@ import { spacing, typography, useAppTheme } from "@/theme";
 import { type ComponentProps, useEffect, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { preloadGames } from "./gameLoads";
 
 type OfflineGamesComponent = typeof import("./OfflineGames").OfflineGames;
 type Props = ComponentProps<OfflineGamesComponent>;
@@ -18,8 +19,8 @@ let loadedGames: OfflineGamesComponent | null = null;
  * page can't fetch code it hasn't loaded. A failed load can be tried again.
  */
 const preloadOfflineGames = () =>
-  (gamesLoad ??= import("./OfflineGames").then(
-    ({ OfflineGames }) => (loadedGames = OfflineGames),
+  (gamesLoad ??= Promise.all([import("./OfflineGames"), preloadGames()]).then(
+    ([{ OfflineGames }]) => (loadedGames = OfflineGames),
     (error: unknown) => {
       gamesLoad = null;
       throw error;
