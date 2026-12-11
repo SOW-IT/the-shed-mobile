@@ -34,13 +34,17 @@ appId: au.org.sow.theshed
 # half is tapped where it is, and the flash shows the tap scored.
 - tapOn:
     point: "75%,50%"
+    waitToSettleTimeoutMs: 300
 - extendedWaitUntil:
     visible:
       id: guess-flash-got
     timeout: 3000
 - takeScreenshot: "${OUT}/check-guess-got"
+# The turn's close button asks first. (It used to count as a pass on an
+# iPhone: the left half lay under the bar and took its taps.)
 - tapOn:
     id: guess-close
+    waitToSettleTimeoutMs: 300
 - extendedWaitUntil:
     visible: "Are you sure you want to leave?"
     timeout: 5000

@@ -168,7 +168,8 @@ export const RoundScreen = ({
       <FocusedStatusBar hidden />
       <View style={[styles.round, { backgroundColor: background, paddingTop: pad.top, paddingRight: pad.right, paddingBottom: pad.bottom, paddingLeft: pad.left }]} testID="guess-round">
         {playing ? (
-          <View style={StyleSheet.absoluteFill}>
+          // The halves start under the bar: over it, on an iPhone, the left half took the close button's taps as passes.
+          <View style={[StyleSheet.absoluteFill, { top: pad.top + BAR_HEIGHT }]}>
             <View style={styles.halves}>
               {/* Each half holds its own hint, along the bottom. */}
               <Pressable
@@ -192,7 +193,7 @@ export const RoundScreen = ({
             </View>
           </View>
         ) : null}
-        <View style={styles.roundBar} pointerEvents="box-none">
+        <View style={styles.roundBar}>
           <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Go back" testID="guess-close" hitSlop={10} style={({ pressed }) => [styles.chip, pressed && styles.pressed]}>
             <Ionicons name="close" size={22} color={c.word} />
           </Pressable>
@@ -263,6 +264,9 @@ const LeaveQuestion = ({ onStay, onLeave }: { onStay: () => void; onLeave: () =>
   );
 };
 
+/** The bar along the top: the close button, the seconds left and the score. */
+const BAR_HEIGHT = 44;
+
 const styles = StyleSheet.create({
   askScreen: { alignItems: "center", justifyContent: "center", padding: 20, zIndex: 20 },
   askCard: { width: "100%", maxWidth: 420, borderRadius: 24, padding: 20, gap: 12 },
@@ -272,7 +276,7 @@ const styles = StyleSheet.create({
   half: { flex: 1, justifyContent: "flex-end", alignItems: "flex-start" },
   halfRight: { alignItems: "flex-end" },
   hintSpace: { height: 20 },
-  roundBar: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", minHeight: 44 },
+  roundBar: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", minHeight: BAR_HEIGHT },
   chip: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 4, minWidth: 44, height: 44, paddingHorizontal: 10, borderRadius: 22, backgroundColor: c.chip },
   scoreChip: { paddingHorizontal: 14 },
   scoreText: { fontFamily: fonts.display, fontSize: 20, color: c.word, fontVariant: ["tabular-nums"] },
