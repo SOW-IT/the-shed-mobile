@@ -40,6 +40,7 @@ import { requireOptionalNativeModule } from "expo";
 import * as Haptics from "expo-haptics";
 import { useEffect, useEffectEvent, useState, useSyncExternalStore } from "react";
 import { AppState, Platform, Pressable, StyleSheet, Switch, Text, TextInput, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { FocusedStatusBar } from "./FocusedStatusBar";
 import { guessColours as c } from "./guessColours";
 import { Sideways, useSideways } from "./Sideways";
@@ -289,8 +290,28 @@ const Setup = ({
 }) => {
   const t = useAppTheme();
   const up = players[turn]?.name ?? players[0]?.name ?? "";
+  const insets = useSafeAreaInsets();
   return (
-    <Screen title="Guess!" onBack={onBack} maxWidth={560}>
+    <Screen
+      title="Guess!"
+      onBack={onBack}
+      maxWidth={560}
+      // Start stays at the foot of the screen, so a host never scrolls past the decks to find it.
+      footer={
+        <View style={[styles.footer, { paddingBottom: insets.bottom + 10, backgroundColor: t.background, borderTopColor: t.separator }]}>
+          <Pressable
+            onPress={onStart}
+            accessibilityRole="button"
+            testID="guess-start"
+            style={({ pressed }) => [styles.start, { backgroundColor: t.primary }, pressed && styles.pressed]}
+          >
+            <Text style={[styles.startText, { color: t.onPrimary }]} numberOfLines={1}>
+              Start: {up}&apos;s turn
+            </Text>
+          </Pressable>
+        </View>
+      }
+    >
       <View style={styles.page} testID="guess-setup">
         <View style={[styles.card, { backgroundColor: t.card, borderColor: t.border }]}>
           <Text style={[typography.section, { color: t.text }]}>How to play</Text>
@@ -375,16 +396,6 @@ const Setup = ({
           <Switch value={sound} onValueChange={onSound} accessibilityLabel="Sounds" testID="guess-sounds" />
         </View>
 
-        <Pressable
-          onPress={onStart}
-          accessibilityRole="button"
-          testID="guess-start"
-          style={({ pressed }) => [styles.start, { backgroundColor: t.primary }, pressed && styles.pressed]}
-        >
-          <Text style={[styles.startText, { color: t.onPrimary }]} numberOfLines={1}>
-            Start: {up}&apos;s turn
-          </Text>
-        </Pressable>
       </View>
     </Screen>
   );
@@ -683,6 +694,7 @@ const styles = StyleSheet.create({
   deckTitle: { fontFamily: fonts.display, fontSize: 16 },
   deckBlurb: { fontSize: 12.5, fontWeight: "600" },
   soundRow: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 52, paddingHorizontal: 14, borderRadius: 16, borderWidth: 1 },
+  footer: { width: "100%", maxWidth: 560, alignSelf: "center", paddingTop: 10, paddingHorizontal: 16, borderTopWidth: StyleSheet.hairlineWidth },
   start: { minHeight: 56, borderRadius: 28, alignItems: "center", justifyContent: "center", paddingHorizontal: 20 },
   startText: { fontFamily: fonts.display, fontSize: 18 },
   secondary: { minHeight: 48, borderRadius: 24, alignItems: "center", justifyContent: "center", paddingHorizontal: 20 },
