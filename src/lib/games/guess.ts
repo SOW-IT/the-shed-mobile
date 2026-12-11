@@ -187,6 +187,14 @@ export const addScore = (players: readonly GuessPlayer[], index: number, points:
 
 export const nextTurn = (turn: number, count: number): number => (count <= 0 ? 0 : (turn + 1) % count);
 
+/**
+ * Who's up next once the player at `removed` is taken off, of `count` left:
+ * the same person, whose place moves up if the removed player sat before
+ * them; the first player if it was them at the end of the list.
+ */
+export const turnAfterRemoving = (turn: number, removed: number, count: number): number =>
+  removed < turn ? turn - 1 : turn >= count ? 0 : turn;
+
 /** The players by score, highest first; a tie keeps the order they sit in. */
 export const standings = (players: readonly GuessPlayer[]): GuessPlayer[] =>
   players.map((player, i) => ({ player, i })).sort((a, b) => b.player.score - a.player.score || a.i - b.i).map(({ player }) => player);

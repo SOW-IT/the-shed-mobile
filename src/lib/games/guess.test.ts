@@ -25,6 +25,7 @@ import {
   startClock,
   startRound,
   TILT_ANSWER,
+  turnAfterRemoving,
   TILT_REARM,
   wordCount,
   wordLayout,
@@ -196,6 +197,15 @@ describe("the players", () => {
     expect(nextTurn(0, 3)).toBe(1);
     expect(nextTurn(2, 3)).toBe(0);
     expect(nextTurn(0, 0)).toBe(0);
+  });
+
+  it("keeps the same person up next when a player is taken off", () => {
+    // Up next is the third of four (index 2).
+    expect(turnAfterRemoving(2, 0, 3)).toBe(1);
+    expect(turnAfterRemoving(2, 3, 3)).toBe(2);
+    // The one up next taken off: the one after them is up, or the first if they were last.
+    expect(turnAfterRemoving(2, 2, 3)).toBe(2);
+    expect(turnAfterRemoving(3, 3, 3)).toBe(0);
   });
 
   it("ranks by score, a tie keeping the seating order", () => {

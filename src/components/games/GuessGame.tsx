@@ -27,6 +27,7 @@ import {
   standings,
   startClock,
   startRound,
+  turnAfterRemoving,
   wordCount,
   wordLayout,
   wordsUp,
@@ -38,7 +39,7 @@ import { fonts, typography, useAppTheme } from "@/theme";
 import { requireOptionalNativeModule } from "expo";
 import * as Haptics from "expo-haptics";
 import { useEffect, useEffectEvent, useState, useSyncExternalStore } from "react";
-import { Platform, Pressable, StyleSheet, Switch, Text, TextInput, View } from "react-native";
+import { AppState, Platform, Pressable, StyleSheet, Switch, Text, TextInput, View } from "react-native";
 import { FocusedStatusBar } from "./FocusedStatusBar";
 import { guessColours as c } from "./guessColours";
 import { Sideways, useSideways } from "./Sideways";
@@ -119,7 +120,7 @@ const previewStage = (preview: GuessPreview | undefined): Stage => {
   return { kind: "round", round, clock, flash: preview === "got" ? { tilt: "got", until: Number.POSITIVE_INFINITY } : null };
 };
 
-/** A tick while `on`, for the round's clock and the flash. */
+/** A tick while `on`, for the round's clock and the flash, and a way to bring it up to date at once. */
 const useNow = (on: boolean) => {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -127,7 +128,17 @@ const useNow = (on: boolean) => {
     const id = setInterval(() => setNow(Date.now()), 100);
     return () => clearInterval(id);
   }, [on]);
-  return now;
+  return [now, setNow] as const;
+};
+
+/** Whether the app is in front: a call or a trip to the home screen stops the turn's clock. */
+const useInFront = () => {
+  const [inFront, setInFront] = useState(AppState.currentState === "active");
+  useEffect(() => {
+    const subscription = AppState.addEventListener("change", (state) => setInFront(state === "active"));
+    return () => subscription.remove();
+  }, []);
+  return inFront;
 };
 
 /**
@@ -140,14 +151,11 @@ const useNow = (on: boolean) => {
 export const GuessGame = ({
   onExit,
   guard,
-  active = true,
   preview,
   seconds = ROUND_SECONDS,
 }: {
   onExit: () => void;
   guard?: BackGuard;
-  /** False while another screen is in front: the round's clock stops. */
-  active?: boolean;
   preview?: GuessPreview;
   /** Test builds only: a shorter round, for the checks. */
   seconds?: number;
@@ -166,7 +174,13 @@ export const GuessGame = ({
   const changePlayers = (next: GuessPlayer[]) => {
     setPlayers(next);
     setNames(next.map((p) => p.name));
-    if (turn >= next.length) setTurn(0);
+  };
+  // Taking off a player above the one up next keeps the same person up next.
+  const removeAt = (index: number) => {
+    const next = removePlayer(players, index);
+    if (next.length === players.length) return;
+    changePlayers(next);
+    setTurn((current) => turnAfterRemoving(current, index, next.length));
   };
 
   const begin = (player: number) => {
@@ -194,7 +208,7 @@ export const GuessGame = ({
           stage={stage}
           seconds={seconds}
           player={players[turn]?.name ?? ""}
-          running={active && !leaveAsk.asking && !frozen}
+          running={!leaveAsk.asking && !frozen}
           sound={sound}
           onStage={setStage}
           onEnd={finish}
@@ -220,6 +234,7 @@ export const GuessGame = ({
           deckId={deckId}
           sound={sound}
           onPlayers={changePlayers}
+          onRemove={removeAt}
           onTurn={setTurn}
           onDeck={setDeckId}
           onSound={setSound}
@@ -253,6 +268,7 @@ const Setup = ({
   deckId,
   sound,
   onPlayers,
+  onRemove,
   onTurn,
   onDeck,
   onSound,
@@ -264,6 +280,7 @@ const Setup = ({
   deckId: GuessDeckId;
   sound: boolean;
   onPlayers: (players: GuessPlayer[]) => void;
+  onRemove: (index: number) => void;
   onTurn: (turn: number) => void;
   onDeck: (id: GuessDeckId) => void;
   onSound: (on: boolean) => void;
@@ -304,7 +321,7 @@ const Setup = ({
               up={i === turn}
               canRemove={players.length > 1}
               onRename={(name) => onPlayers(renamePlayer(players, i, name))}
-              onRemove={() => onPlayers(removePlayer(players, i))}
+              onRemove={() => onRemove(i)}
               onUp={() => onTurn(i)}
             />
           ))}
@@ -456,7 +473,9 @@ const RoundScreen = ({
 }) => {
   const { turned, insets, screen } = useSideways(true);
   useKeepAwake(true);
-  const now = useNow(running);
+  const inFront = useInFront();
+  const live = running && inFront;
+  const [now, setNow] = useNow(live);
   const { round, clock, flash } = stage;
   const phase = phaseAt(elapsedMs(clock, now), seconds);
   const playing = phase.kind === "playing";
@@ -464,21 +483,24 @@ const RoundScreen = ({
   // The clock stops while the leave question is up, and goes on after.
   const paused = clock.pausedAt !== null;
   useEffect(() => {
-    if (running === !paused) return;
-    onStage({ ...stage, clock: running ? resumeClock(clock, Date.now()) : pauseClock(clock, Date.now()) });
-  }, [running, paused, stage, clock, onStage]);
-  const ended = phase.kind === "over" && running;
+    if (live === !paused) return;
+    const at = Date.now();
+    onStage({ ...stage, clock: live ? resumeClock(clock, at) : pauseClock(clock, at) });
+    // The tick catches up in the same render, so the clock never reads the time from before the pause.
+    setNow(at);
+  }, [live, paused, stage, clock, onStage, setNow]);
+  const ended = phase.kind === "over" && live;
   const end = useEffectEvent(() => onEnd(round));
   useEffect(() => {
     if (ended) end();
   }, [ended]);
 
   const respond = (tilt: GuessTilt) => {
-    if (!playing || flashing || !running) return;
+    if (!playing || flashing || !live) return;
     feel(tilt, sound);
     onStage({ kind: "round", round: answer(round, tilt === "got"), clock, flash: { tilt, until: Date.now() + FLASH_MS } });
   };
-  useGuessTilt(playing && running, respond);
+  useGuessTilt(playing && live, respond);
   const keyed = useEffectEvent(respond);
   // On the web, the arrow keys: left or up to pass, right or down for got it.
   useEffect(() => {
