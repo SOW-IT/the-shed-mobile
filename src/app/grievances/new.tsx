@@ -104,7 +104,7 @@ export default function NewGrievanceScreen() {
 
   return (
     <Screen
-      title="Raise a Grievance"
+      title="Raise a grievance"
       onBack={goBack}
     >
       <ReadableColumn>
@@ -178,7 +178,7 @@ export default function NewGrievanceScreen() {
           {/* At the end of the form, not pinned to the screen. */}
           <ErrorBanner message={error} />
           <Btn
-            title={saving ? "Sending…" : "Send Grievance"}
+            title={saving ? "Sending…" : "Send grievance"}
             icon="send-outline"
             loading={saving}
             disabled={saving}

@@ -79,12 +79,12 @@ type CardFor = (email: string) => ReturnType<typeof personCard>;
 
 const menteeWarning = (profile: Doc<"staffProfiles"> | null): string | null => {
   if (!profile) return "No longer a leader";
-  return isCampusLeaderProfile(profile) ? null : "No longer a Campus leader";
+  return isCampusLeaderProfile(profile) ? null : "No longer a campus leader";
 };
 
 const leaderMentorWarning = (profile: Doc<"staffProfiles"> | null): string | null => {
   if (!profile) return "Mentor is no longer a leader";
-  return isCampusLeaderProfile(profile) ? "Mentor is now a Campus leader" : null;
+  return isCampusLeaderProfile(profile) ? "Mentor is now a campus leader" : null;
 };
 
 async function mentorOf(
@@ -277,7 +277,7 @@ async function savePairing(
 ): Promise<Id<"mentorships">> {
   const mentee = await findProfileForYear(ctx, menteeEmail.trim().toLowerCase(), year);
   if (!mentee || !isCampusLeaderProfile(mentee)) {
-    throw new ConvexError(`${menteeEmail} isn't a Campus leader in ${year}.`);
+    throw new ConvexError(`${menteeEmail} isn't a campus leader in ${year}.`);
   }
   let mentorEmail: string | undefined;
   let externalMentorId: Id<"externalMentors"> | undefined;
@@ -289,7 +289,7 @@ async function savePairing(
       );
     }
     if (isCampusLeaderProfile(mentor)) {
-      throw new ConvexError("Campus leaders can't mentor other Campus leaders.");
+      throw new ConvexError("Campus leaders can't mentor other campus leaders.");
     }
     mentorEmail = mentor.email;
   } else {

@@ -86,7 +86,7 @@ const DeclineSheet = ({
     <Sheet
       visible={target !== null}
       onClose={onClose}
-      title="Decline Request"
+      title="Decline request"
       footer={
         <View style={{ gap: spacing.sm }}>
           <Btn
@@ -153,11 +153,11 @@ const PaySheet = ({
     <Sheet
       visible={request !== null}
       onClose={onClose}
-      title="Pay Reimbursement"
+      title="Pay reimbursement"
       footer={
         <View style={{ gap: spacing.sm }}>
           <Btn
-            title="Mark as Paid"
+            title="Mark as paid"
             variant="success"
             loading={paying}
             disabled={!(Number(paidAmount) > 0)}

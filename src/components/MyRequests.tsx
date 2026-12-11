@@ -176,11 +176,11 @@ const NewRequestSheet = ({
     <Sheet
       visible={visible}
       onClose={onClose}
-      title="New Request"
+      title="New request"
       footer={
         <Row spread>
           <Btn title="Cancel" variant="ghost" onPress={onClose} />
-          <Btn title="Submit Request" onPress={() => void handleSubmit()} loading={submitting} disabled={!complete} />
+          <Btn title="Submit request" onPress={() => void handleSubmit()} loading={submitting} disabled={!complete} />
         </Row>
       }
     >
@@ -620,11 +620,11 @@ const ReceiptSheet = ({
     <Sheet
       visible={request !== null}
       onClose={onClose}
-      title="Submit Receipt"
+      title="Submit receipt"
       footer={
         <View style={{ gap: spacing.sm }}>
           <Btn
-            title="Submit Receipt"
+            title="Submit receipt"
             onPress={handleSubmit}
             disabled={uploading || !complete}
             loading={sending}

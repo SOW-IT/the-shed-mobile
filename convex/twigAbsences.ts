@@ -358,7 +358,7 @@ export const submit = mutation({
         actor: caller.email,
         subject: `TWIG absence request from ${name}`,
         pushTitle: "TWIG absence request",
-        body: `${name} can't come to the TWIG on ${absenceDayLabel(day)}. Approve or decline it in THE SHED.`,
+        body: `${name} can't come to the TWIG on ${absenceDayLabel(day)}. Approve or decline it in The SHED.`,
         url: `${ABSENCES_URL}?tab=review`,
         email: false,
       });

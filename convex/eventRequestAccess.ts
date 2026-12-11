@@ -336,7 +336,7 @@ export async function emailInbox(
   await ctx.scheduler.runAfter(0, internal.emails.send, {
     to: SUB_FORM_INBOXES[kind],
     subject: message.subject,
-    body: `${message.body}\n\nOpen in THE SHED: ${appUrl(message.url)}`,
+    body: `${message.body}\n\nOpen in The SHED: ${appUrl(message.url)}`,
   });
 }
 

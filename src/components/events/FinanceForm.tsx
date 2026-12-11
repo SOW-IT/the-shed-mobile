@@ -215,7 +215,7 @@ export const FinanceView = ({ data }: { data: FinanceData }) => {
       </Card>
       {data.spreadsheetUrl ? (
         <Btn
-          title="Open the Spreadsheet"
+          title="Open the spreadsheet"
           variant="tonal"
           icon="open-outline"
           onPress={() => void openExternalLink(data.spreadsheetUrl!)}

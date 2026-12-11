@@ -93,4 +93,4 @@ export const summarizeWaiting = (counts: Partial<Record<ReminderKind, number>>):
 };
 
 export const reminderSubject = (total: number): string =>
-  `Reminder: ${total === 1 ? "1 thing is" : `${total} things are`} waiting on you in THE SHED`;
+  `Reminder: ${total === 1 ? "1 thing is" : `${total} things are`} waiting on you in The SHED`;

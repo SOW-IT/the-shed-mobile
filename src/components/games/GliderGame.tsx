@@ -44,7 +44,7 @@ const BOARD_WIDTH = GAME_VIEWS.glider.size;
 const PHONE_BOARD = { width: BOARD_WIDTH, height: 334 };
 const HOLD_KEYS = new Set([" ", "ArrowDown", "s", "S"]);
 const START_HINT =
-  Platform.OS === "web" ? "Hold the screen, or space, to start. Hold to dive, let go to fly." : "Hold to start.";
+  Platform.OS === "web" ? "Hold the screen, or space, to start. Hold to dive, let go to fly." : "Hold to start";
 
 /** How far below the bottom of the world the ground is filled. */
 const GRASS = 6;

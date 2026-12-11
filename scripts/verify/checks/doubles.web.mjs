@@ -270,7 +270,7 @@ await run("resume", { width: 390, height: 844 }, async (page) => {
   await pause(300);
   await expect(page, "swipes behind the question don't move the board", (await cells(page)) === asked);
   await page.screenshot({ path: `${OUT}/doubles-end-ask.png` });
-  await id(page, "doubles-end-ask-yes").getByRole("button", { name: "End game" }).click();
+  await id(page, "doubles-end-ask-yes").getByRole("button", { name: "End run" }).click();
   await id(page, "game-over").waitFor({ timeout: 10_000 });
   const detail = await id(page, "game-over-detail").textContent();
   await expect(page, `the card says the game was ended (${detail})`, /ended this game/.test(detail ?? ""));

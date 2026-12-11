@@ -72,7 +72,7 @@ describe("PdfWriter", () => {
     vi.spyOn(w.pages[0], "drawText").mockImplementation((text) => {
       drawn.push(text);
     });
-    w.footer("THE SHED - Zoë's poster — downloaded 16 Oct 🙏", font);
-    expect(drawn).toEqual(["THE SHED - Zoë's poster - downloaded 16 Oct ? - page 1 of 1"]);
+    w.footer("The SHED - Zoë's poster — downloaded 16 Oct 🙏", font);
+    expect(drawn).toEqual(["The SHED - Zoë's poster - downloaded 16 Oct ? - page 1 of 1"]);
   });
 });

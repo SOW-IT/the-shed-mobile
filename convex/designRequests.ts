@@ -178,7 +178,7 @@ export async function tellTeam(
   await ctx.scheduler.runAfter(0, internal.emails.send, {
     to: MARKETING_TEAM_EMAIL,
     subject: opts.subject,
-    body: `${opts.body}\n\nOpen in THE SHED: ${appUrl(url)}`,
+    body: `${opts.body}\n\nOpen in The SHED: ${appUrl(url)}`,
   });
 }
 
@@ -559,7 +559,7 @@ export const submit = mutation({
           actor: email,
           subject: `${name} needs your approval`,
           pushTitle: "Approval needed",
-          body: `A new design request is waiting on your approval in THE SHED.\n\n${summary}`,
+          body: `A new design request is waiting on your approval in The SHED.\n\n${summary}`,
         });
     await tellTeam(ctx, request, {
       actor: email,

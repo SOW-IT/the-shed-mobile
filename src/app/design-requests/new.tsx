@@ -63,7 +63,7 @@ export default function DesignRequestFormScreen() {
   const goBack = () => backOr(router, "/design-requests");
   const title = existing
     ? `Edit ${designRequestName(existing.request).replace(/^Design/, "design")}`
-    : "New Design Request";
+    : "New design request";
 
   if (!authLoading && !isAuthenticated) {
     return (
@@ -132,7 +132,7 @@ export default function DesignRequestFormScreen() {
       onBack={goBack}
       footer={
         <FooterAction
-          title={saving ? "Saving…" : existing ? "Save Changes" : "Submit Request"}
+          title={saving ? "Saving…" : existing ? "Save changes" : "Submit request"}
           disabled={saving}
           note={error}
           onPress={() => void save()}
