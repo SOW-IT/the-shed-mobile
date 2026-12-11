@@ -414,6 +414,14 @@ jobs:
           set -f
           # shellcheck disable=SC2086
           node scripts/verify.mjs --base HEAD^1 $SHARD_ARGS
+      # The artifact's name, in the artifact: a download that matches one
+      # artifact unpacks it with no folder of its own, and the summary still
+      # needs the name for its diff-image paths (readShardReports).
+      - name: Write the artifact's name into it
+        if: always()
+        env:
+          ARTIFACT: verify-web-${{ matrix.shard.id }}-attempt-${{ github.run_attempt }}
+        run: mkdir -p .verify/artifacts/HEAD && printf '%s\n' "$ARTIFACT" > .verify/artifacts/HEAD/artifact-name.txt
       # Named for the attempt: a rerun's upload under the old name left two
       # artifacts of one name in the run, and Verify web could read the
       # failed one (scripts/lib/verifyCi.mjs, readShardReports, which reads

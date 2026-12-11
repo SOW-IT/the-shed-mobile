@@ -334,6 +334,16 @@ describe("readShardReports", () => {
     expect(readShardReports(dir, [{ id: "checks-x3-1" }])).toEqual({ "checks-x3-1": { verdict: "pass", artifact: null } });
   });
 
+  test("a loose report keeps its artifact's name, so the diff image points at it", () => {
+    const dir = mkdtempSync(join(tmpdir(), "verify-shards-"));
+    write(dir, "report.json", "pass");
+    writeFileSync(join(dir, "artifact-name.txt"), "verify-web-screens-1-attempt-1\n");
+    const reports = readShardReports(dir, [{ id: "screens-1" }]);
+    expect(reports["screens-1"].artifact).toBe("verify-web-screens-1-attempt-1");
+    const text = ciSummaryMarkdown(mergeReports({ shards: [shards[0]], reports: { "screens-1": { ...screensReport, artifact: reports["screens-1"].artifact } } }));
+    expect(text).toContain("`verify-web-screens-1-attempt-1/diff/web/admin-org.png`");
+  });
+
   test("a report loose in the folder isn't given to one of several shards", () => {
     const dir = mkdtempSync(join(tmpdir(), "verify-shards-"));
     write(dir, "report.json", "pass");

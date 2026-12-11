@@ -251,7 +251,8 @@ export const formatCiPlan = (plan, { bumped = [], base = null } = {}) => {
  * artifact it came from. Each artifact is unpacked into its own folder,
  * except when the download matches one artifact: actions/download-artifact
  * then unpacks it straight into `dir`, so a plan with one shard (a PR
- * changing only Slicer's check, #711) read as "no report".
+ * changing only Slicer's check, #711) read as "no report". Unpacked there,
+ * the artifact's name comes from the artifact-name.txt the shard job wrote.
  *
  * A shard's artifact is named for its run attempt, verify-web-<id>-attempt-<n>
  * (.github/workflows/ci.yml), and the newest attempt's is the one read. With
@@ -277,10 +278,15 @@ export const readShardReports = (dir, shards) => {
         .map(({ name, match }) => ({ name, attempt: Number(match[1] ?? 0) }))
         .sort((a, b) => b.attempt - a.attempt)[0];
       const alone = join(dir, "report.json");
+      // A loose report's artifact names itself (artifact-name.txt, written by the shard job before its upload).
+      const nameIn = (folder) => {
+        const file = join(folder, "artifact-name.txt");
+        return existsSync(file) ? readFileSync(file, "utf8").trim() || null : null;
+      };
       const found = newest
         ? { file: join(dir, newest.name, "report.json"), artifact: newest.name }
         : shards.length === 1
-          ? { file: alone, artifact: null }
+          ? { file: alone, artifact: nameIn(dir) }
           : null;
       return [id, found && existsSync(found.file) ? { ...JSON.parse(readFileSync(found.file, "utf8")), artifact: found.artifact } : null];
     }),
