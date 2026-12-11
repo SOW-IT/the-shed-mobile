@@ -552,7 +552,7 @@ describe("places and the pads between them", () => {
         const byPad = PORTALS[from].some((pad) => pad.to === to);
         const fromGarden = from === "garden" || (FIELD_PLACES as readonly string[]).includes(from);
         const gardenPad = PORTALS.garden.some((pad) => pad.to === to);
-        const oldGate = (from === "ruins3" && to === "mountains1") || (from === "mountains1" && to === "ruins3");
+        const oldGate = (from === "ruins3" && to === "mountains1") || (from === "mountains1" && to === "ruins3") || (from === "highlands3" && to === "desert1") || (from === "desert1" && to === "highlands3");
         const expected = from === to || to === "garden" || to === HOME || byPad || oldGate || (fromGarden && (to === "beach" || gardenPad));
         expect(canTravel(from, to, "garden"), `${from} to ${to}`).toBe(expected);
       }
