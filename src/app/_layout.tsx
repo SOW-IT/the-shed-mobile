@@ -5,6 +5,7 @@ import { OtaAutoUpdate } from "@/components/OtaAutoUpdate";
 import { DevotionalSync } from "@/components/devotionals/DevotionalSync";
 import { GameScoreSync } from "@/components/games/GameScoreSync";
 import { useHomeOrientation } from "@/components/games/landscape";
+import { isSidewaysGame } from "@/components/games/sidewaysGames";
 import { AppPresence } from "@/hooks/useAppPresence";
 import { LazyOfflineGames, usePreloadOfflineGames } from "@/components/games/LazyOfflineGames";
 import { OfflineScreen } from "@/components/games/OfflineScreen";
@@ -172,8 +173,17 @@ const RootStack = () => {
             <Stack.Screen name="games/index" />
             {/* No swipe back from a game: a sideways swipe is a move in the game
                 (Sky Shooter steers that way). The back button at the top left is
-                the way out, and it asks first during a run. */}
-            <Stack.Screen name="games/[game]" options={{ gestureEnabled: false }} />
+                the way out, and it asks first during a run. A sideways game
+                opens and closes without the slide on an iPhone: the phone
+                turning is the transition, and a slide at the same time could
+                stick halfway (sidewaysGames.ts). */}
+            <Stack.Screen
+              name="games/[game]"
+              options={({ route }) => ({
+                gestureEnabled: false,
+                ...(Platform.OS === "ios" && isSidewaysGame((route.params as { game?: string } | undefined)?.game) ? { animation: "none" as const } : {}),
+              })}
+            />
             <Stack.Screen name="games/leaderboard" />
             <Stack.Screen
               name="spotify-callback"
