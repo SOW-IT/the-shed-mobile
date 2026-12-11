@@ -1,5 +1,5 @@
 import { MusicActionsMenu } from "@/components/music/MusicActionMenu";
-import { Btn, LoadingState } from "@/components/ui";
+import { Btn, EmptyState, LoadingState } from "@/components/ui";
 import { usePagedQuery } from "@/hooks/usePagedQuery";
 import { radius, spacing, useAppTheme } from "@/theme";
 import Ionicons from "@expo/vector-icons/Ionicons";
@@ -52,7 +52,6 @@ export const MyRequestsTab = ({
   onRequestAgain?: (request: Doc<"musicRequests">) => void;
   loadMoreRef?: MutableRefObject<(() => void) | null>;
 } = {}) => {
-  const t = useAppTheme();
   const { isAuthenticated, isLoading } = useConvexAuth();
   const ready = !isLoading && isAuthenticated;
   const [filter, setFilter] = useState<RequestFilter>("ALL");
@@ -83,11 +82,19 @@ export const MyRequestsTab = ({
       {mine.loadingFirstPage ? (
         <LoadingState />
       ) : mine.rows.length === 0 ? (
-        <Text style={{ color: t.faint, paddingVertical: spacing.md }}>
-          {filter === "ALL"
-            ? "You haven't requested any songs yet."
-            : `No ${filter.toLowerCase()} requests.`}
-        </Text>
+        filter === "ALL" ? (
+          <EmptyState
+            icon="musical-notes-outline"
+            title="No requests yet"
+            message="Songs you request show here, and whether each one is approved."
+          />
+        ) : (
+          <EmptyState
+            icon="filter-outline"
+            title={`No ${filter.toLowerCase()} requests`}
+            message="Pick All to see every song you've asked for."
+          />
+        )
       ) : (
         <FlatList
           data={mine.rows}

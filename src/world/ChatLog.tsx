@@ -2,7 +2,7 @@ import { CHAT_KEEP_MS } from "@shared/world";
 import { SharpScrollView } from "@/components/ui/SharpScrollView";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Platform, Pressable, StyleSheet, Text, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance } from "react-native";
-import { gradientStyle } from "@/components/ui/Grid";
+import { gradientStyle } from "@/components/ui/gradient";
 import type { Id } from "../../convex/_generated/dataModel";
 import { chatLineParts } from "./chatFormat";
 import { logBoxHeight } from "./chatLogSize";
