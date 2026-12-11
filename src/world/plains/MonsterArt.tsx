@@ -1,6 +1,6 @@
 import { memo } from "react";
 import { StyleSheet, Text, View, type ImageStyle, type ViewStyle } from "react-native";
-import Reanimated, { useAnimatedStyle, type AnimatedStyle } from "react-native-reanimated";
+import Reanimated, { useAnimatedStyle, useDerivedValue, type AnimatedStyle } from "react-native-reanimated";
 import { HAWK_HIGH, isBossKind, MONSTERS, STOMP_RADIUS, stompOf, type MoveKind } from "@shared/plains";
 import type { SeenMonster } from "@shared/plainsRoom";
 import { garden, plains as colours } from "../palette";
@@ -74,11 +74,13 @@ export const MovingMonsterArt = memo(function MovingMonsterArt({ motion, locked,
   const flying = flyingArt(still.kind, still.flying ?? false);
   const height = artWidth(still.kind, flying, k) * ART[still.kind].aspect;
   const dive = diveStyleOf(spec.move);
-  const body = useAnimatedStyle(() => poseOf(gait, moveKind, flightMs, k, height, right, stomp, windup, flown, flying, motion.value, dive).body, [gait, moveKind, flightMs, k, height, right, stomp, windup, flown, flying, motion, dive]);
-  const shadow = useAnimatedStyle(() => poseOf(gait, moveKind, flightMs, k, height, right, stomp, windup, flown, flying, motion.value, dive).shadow, [gait, moveKind, flightMs, k, height, right, stomp, windup, flown, flying, motion, dive]);
-  const ring = useAnimatedStyle(() => poseOf(gait, moveKind, flightMs, k, height, right, stomp, windup, flown, flying, motion.value, dive).ring, [gait, moveKind, flightMs, k, height, right, stomp, windup, flown, flying, motion, dive]);
-  const arrow = useAnimatedStyle(() => poseOf(gait, moveKind, flightMs, k, height, right, stomp, windup, flown, flying, motion.value, dive).arrow, [gait, moveKind, flightMs, k, height, right, stomp, windup, flown, flying, motion, dive]);
-  const label = useAnimatedStyle(() => poseOf(gait, moveKind, flightMs, k, height, right, stomp, windup, flown, flying, motion.value, dive).label, [gait, moveKind, flightMs, k, height, right, stomp, windup, flown, flying, motion, dive]);
+  // One pose a tick, read by the five styles (each worked out the whole pose before).
+  const posed = useDerivedValue(() => poseOf(gait, moveKind, flightMs, k, height, right, stomp, windup, flown, flying, motion.value, dive), [gait, moveKind, flightMs, k, height, right, stomp, windup, flown, flying, motion, dive]);
+  const body = useAnimatedStyle(() => posed.value.body);
+  const shadow = useAnimatedStyle(() => posed.value.shadow);
+  const ring = useAnimatedStyle(() => posed.value.ring);
+  const arrow = useAnimatedStyle(() => posed.value.arrow);
+  const label = useAnimatedStyle(() => posed.value.label);
   return <MonsterBody {...still} locked={locked} pose={{ body, shadow, ring, arrow, label }} />;
 });
 
