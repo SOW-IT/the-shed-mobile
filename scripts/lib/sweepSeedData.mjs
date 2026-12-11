@@ -225,11 +225,6 @@ export const HURT_HP = 24;
 export const PARTY_PEOPLE = [48, 49, 50];
 export const CLASS_NOTICE_PERSON = 56;
 export const CLASS_QUESTED_PERSON = 57;
-// The Group Heal check: a Lv. 12 Mage with Group Heal and a Lv. 12 friend,
-// both at 5 HP, so each of CI's three runs on one backend still heals them in
-// full (the Mage 25 of 128, the friend 50 of 160).
-export const HEAL_MAGE = 70;
-export const HEAL_FRIEND = 71;
 export const LEVEL_UP_WATCHER = 52;
 export const LEVEL_UP_PEOPLE = [53, 54, 55];
 export const ONE_KILL_TO_LV2 = 73;
@@ -297,6 +292,11 @@ export const AWAKENING_PEOPLE = Array.from({ length: MAX_REPEAT }, (_, i) => 148
 // The bonfire check's fighters (plains-bonfire): Lv. 30 Warriors with 250 of their 425 HP, who walk to The Outpost's
 // bonfire and heal there. They leave full, so one a run, enough for verify's most runs (MAX_REPEAT). No kills.
 export const BONFIRE_PEOPLE = Array.from({ length: MAX_REPEAT }, (_, i) => 168 + i);
+// The Group Heal check's pairs (plains-group-heal): a Lv. 12 Mage with Group Heal at 40 of 128 HP and a Lv. 12 friend
+// at 5 of 160, a pair a run. One pair for every run used to be healed a little nearer full each time: the fourth run
+// on one backend had 5 HP to give the friend, and the fifth none (verify --repeat 6, 12 Dec 2026). Enough pairs for
+// verify's most runs of a check (MAX_REPEAT).
+export const HEAL_PAIRS = Array.from({ length: MAX_REPEAT }, (_, i) => ({ mage: 188 + 2 * i, friend: 189 + 2 * i }));
 // The iOS Mountains check's own fighter (plains-mountains.ios.yaml), apart from the web check's, as for the Ruins.
 export const MOUNTAINS_IOS_PERSON = 104;
 // The Desert check's fighter (plains-desert): a Lv. 50 Warrior (the cap), high enough to teleport to The Desert 1 and
@@ -398,8 +398,10 @@ const plainsRows = (now) => [
   plainsRow(person(LEVEL_UP_WATCHER).email, now, { kills: 70, ...FIGHTER_GEAR[2] }),
   ...LEVEL_UP_PEOPLE.map((i) => plainsRow(person(i).email, now, { exp: ONE_KILL_TO_LV2 })),
   plainsRow(person(MAP_ZOOM_PERSON).email, now, { kills: 70, ...FIGHTER_GEAR[2] }),
-  plainsRow(person(HEAL_MAGE).email, now, { kills: 120, ...HEAL_MAGE_ROW, jobSince: now - DAY }),
-  plainsRow(person(HEAL_FRIEND).email, now, { kills: 120, ...FIGHTER_GEAR[2], level: 12, hp: 5 }),
+  ...HEAL_PAIRS.flatMap(({ mage, friend }) => [
+    plainsRow(person(mage).email, now, { kills: 120, ...HEAL_MAGE_ROW, jobSince: now - DAY }),
+    plainsRow(person(friend).email, now, { kills: 120, ...FIGHTER_GEAR[2], level: 12, hp: 5 }),
+  ]),
   plainsRow(person(SKILLS_BEGINNER).email, now, { kills: 60, ...SKILLS_BEGINNER_ROW }),
   plainsRow(person(SKILLS_CLASSED).email, now, { kills: 400, ...SKILLS_CLASSED_ROW, jobSince: now - DAY }),
   plainsRow(person(SKILLS_SPENDER).email, now, { kills: 500, ...SKILLS_SPENDER_ROW, jobSince: now - DAY }),

@@ -288,6 +288,8 @@ jobs:
             metro.log
             convex-dev.log
           retention-days: 7
+          # A rerun's screenshots replace the failed attempt's, not sit beside them under the same name.
+          overwrite: true
 
   web-sweep:
     name: Web sweep (affected screens on PRs, every screen on main)
@@ -469,3 +471,6 @@ jobs:
           name: verify-web-report
           path: verify-report/
           retention-days: 7
+          # Rerunning a failed shard reruns this job too: without overwrite each attempt added another
+          # verify-web-report (run 48749878866 has three), and a download could pick up the failed one.
+          overwrite: true

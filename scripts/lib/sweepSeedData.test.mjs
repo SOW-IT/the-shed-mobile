@@ -12,8 +12,7 @@ import {
   BAG_EQUIP_PERSON,
   BEACH_PERSON,
   FENCE_PERSON,
-  HEAL_FRIEND,
-  HEAL_MAGE,
+  HEAL_PAIRS,
   HIGHLANDS_PERSON,
   bulkRows,
   CLASSED_PERSON,
@@ -205,7 +204,7 @@ describe("the backyard", () => {
 
 describe("the Plains checks' fighters", () => {
   test("each check signs in as its own fighter, so checks sharing one backend never move each other's gear, HP or potions", () => {
-    const fighters = [BAG_EQUIP_PERSON, BEACH_PERSON, HIGHLANDS_PERSON, FENCE_PERSON, CLASSED_PERSON, CREEP_ARCHER, POTION_PERSON, HP_WATCHER, ...HURT_PEOPLE, ...FOUNTAIN_PEOPLE, LEVEL_UP_WATCHER, ...LEVEL_UP_PEOPLE, MAP_ZOOM_PERSON, HEAL_MAGE, HEAL_FRIEND, SKILLS_BEGINNER, SKILLS_CLASSED, SKILLS_SPENDER, SKILLS_MAXED, QUEST_KILLER, KIT_PERSON, KIT_BEGINNER, ...UPGRADE_CHOOSERS, UPGRADE_LOCKED, UPGRADE_CASTER, UPGRADE_WARPER, UPGRADE_NOVA, UPGRADE_TRIPLE, UPGRADE_PIERCER, UPGRADE_STABBER, UPGRADE_BACKSTABBER, UPGRADE_CRUSHER, UPGRADE_WHIRLER, BOSS_MONKEY_FIGHTER, BOSS_BULL_FIGHTER, RUINS_PERSON, BOSS_GOLEM_FIGHTER, RUINS_IOS_PERSON, MOUNTAINS_PERSON, BOSS_YETI_FIGHTER, MOUNTAINS_IOS_PERSON, TOP_GEAR_PERSON, DESERT_PERSON, OUTPOST_BUYER, OUTPOST_WALKER, OUTPOST_IOS_PERSON, ...FLYERS_PEOPLE, ...BONFIRE_PEOPLE];
+    const fighters = [BAG_EQUIP_PERSON, BEACH_PERSON, HIGHLANDS_PERSON, FENCE_PERSON, CLASSED_PERSON, CREEP_ARCHER, POTION_PERSON, HP_WATCHER, ...HURT_PEOPLE, ...FOUNTAIN_PEOPLE, LEVEL_UP_WATCHER, ...LEVEL_UP_PEOPLE, MAP_ZOOM_PERSON, ...HEAL_PAIRS.flatMap(({ mage, friend }) => [mage, friend]), SKILLS_BEGINNER, SKILLS_CLASSED, SKILLS_SPENDER, SKILLS_MAXED, QUEST_KILLER, KIT_PERSON, KIT_BEGINNER, ...UPGRADE_CHOOSERS, UPGRADE_LOCKED, UPGRADE_CASTER, UPGRADE_WARPER, UPGRADE_NOVA, UPGRADE_TRIPLE, UPGRADE_PIERCER, UPGRADE_STABBER, UPGRADE_BACKSTABBER, UPGRADE_CRUSHER, UPGRADE_WHIRLER, BOSS_MONKEY_FIGHTER, BOSS_BULL_FIGHTER, RUINS_PERSON, BOSS_GOLEM_FIGHTER, RUINS_IOS_PERSON, MOUNTAINS_PERSON, BOSS_YETI_FIGHTER, MOUNTAINS_IOS_PERSON, TOP_GEAR_PERSON, DESERT_PERSON, OUTPOST_BUYER, OUTPOST_WALKER, OUTPOST_IOS_PERSON, ...FLYERS_PEOPLE, ...BONFIRE_PEOPLE];
     expect(new Set(fighters).size).toBe(fighters.length);
   });
 
@@ -271,14 +270,17 @@ describe("the Plains checks' fighters", () => {
     }
   });
 
-  test("the Group Heal check's Mage knows Group Heal and both its fighters are hurt enough for three full heals", () => {
-    const mage = rows().plainsProfiles.find((profile) => profile.email === person(HEAL_MAGE).email);
-    const friend = rows().plainsProfiles.find((profile) => profile.email === person(HEAL_FRIEND).email);
-    expect(mage).toMatchObject({ level: 12, hp: 40, job: "mage", jobSkills: [{ id: "groupheal", level: 1 }] });
-    expect(friend).toMatchObject({ level: 12, hp: 5 });
-    expect(friend.job).toBeUndefined();
-    expect(maxHp(mage.level, "mage") - mage.hp).toBeGreaterThanOrEqual(3 * healCircle(1, Infinity).amount);
-    expect(maxHp(friend.level) - friend.hp).toBeGreaterThanOrEqual(3 * healCircle(1, Infinity).others);
+  test("each Group Heal pair (one a run, MAX_REPEAT of them): the Mage knows Group Heal and both are hurt enough for a full heal", () => {
+    expect(HEAL_PAIRS).toHaveLength(MAX_REPEAT);
+    for (const pair of HEAL_PAIRS) {
+      const mage = rows().plainsProfiles.find((profile) => profile.email === person(pair.mage).email);
+      const friend = rows().plainsProfiles.find((profile) => profile.email === person(pair.friend).email);
+      expect(mage).toMatchObject({ level: 12, hp: 40, job: "mage", jobSkills: [{ id: "groupheal", level: 1 }] });
+      expect(friend).toMatchObject({ level: 12, hp: 5 });
+      expect(friend.job).toBeUndefined();
+      expect(maxHp(mage.level, "mage") - mage.hp).toBeGreaterThanOrEqual(healCircle(1, Infinity).amount);
+      expect(maxHp(friend.level) - friend.hp).toBeGreaterThanOrEqual(healCircle(1, Infinity).others);
+    }
   });
 
   test("the skills HUD check's fighters: a beginner with 3 points, a Warrior with 3, a Rogue with room to spend on every run, and a Mage with none", () => {

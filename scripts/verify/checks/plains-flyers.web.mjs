@@ -43,6 +43,8 @@ const GATE_CLEAR = 2.2;
 const ALONE = 4;
 const CLEAR_TO_SWING = 3;
 const TAKE_OFF_WAIT_MS = 15_000;
+// Birds the Warrior goes for before giving up, when the one it hit falls instead of taking off.
+const BIRD_TRIES = 3;
 // Circling watched for each bird's `circleMs` of the room's time, aloft and not diving, to count its turns, from TAKEOFF_MS after
 // each take-off; its distance only from each bird's `settleMs` (its climb or dart out from beside the Warrior isn't
 // circling yet). A bat dives again 0.7 to 1.9 s after it takes off (its gap less its time on the ground), so its
@@ -63,11 +65,11 @@ const BIRDS = [
   // The bat: a zig-zag round you (shared/plains.ts weave: back the other way every 650 ms), near (its orbit 2.4,
   // swinging 0.6 either side), keeping 1 or more off once settled (1.1 to 2.7 seen; it never sits on you). Its dart out after a dive (1.8 times its pace for 700 ms) is left to the room's test:
   // the drawn bat is too smoothed to time it.
-  { kind: "bat", seat: 0, circleMs: 6_000, map: "ruins1", title: "The Ruins 1", weaves: true, flightMs: 250, settleMs: 1_100, near: 1.0, far: { min: 0, max: 3.6 } },
+  { kind: "bat", plural: "bats", seat: 0, circleMs: 6_000, map: "ruins1", title: "The Ruins 1", weaves: true, flightMs: 250, settleMs: 1_100, near: 1.0, far: { min: 0, max: 3.6 } },
   // The eagle: its wide circle (orbit 6) one way round. It climbs out to it from beside the Warrior over 4 s or so, so
   // it is watched from just after take-off for 5 s and must get wide without turning back: past 3.5, well out of the
   // hawk's and the bat's 2.4 (a slow climb on CI reached 3.18 in 3 s).
-  { kind: "eagle", seat: 1, circleMs: 5_000, map: "mountains2", title: "The Mountains 2", weaves: false, flightMs: 500, settleMs: 0, near: 0, far: { min: 3.5, max: 7.5 } },
+  { kind: "eagle", plural: "eagles", seat: 1, circleMs: 5_000, map: "mountains2", title: "The Mountains 2", weaves: false, flightMs: 500, settleMs: 0, near: 0, far: { min: 3.5, max: 7.5 } },
 ];
 
 mkdirSync(OUT, { recursive: true });
@@ -323,19 +325,35 @@ try {
     }, bird.kind);
     await page.waitForFunction(() => window.seen.me !== null && window.seen.birds.length > 0);
     const minusZ = await upIsMinusZ(page);
-    const id = await walkUpToBird(page, minusZ);
-    if (id === null) throw new Error(`never got up to a ${bird.kind} in ${bird.title}`);
-    // Hit it once, so it takes off after the Warrior, and no more: a Lv. 50 Warrior's few swings nearly kill a 680-HP
-    // bat. Then stand still and let it circle.
-    const fullHp = (await birdOf(page, id))?.hp;
-    await page.keyboard.down("Space");
-    await page.waitForFunction(({ id, fullHp }) => { const b = window.seen.birds.find((b) => b.id === id); return !b || b.aloft || b.hp < fullHp; }, { id, fullHp }, { timeout: TAKE_OFF_WAIT_MS }).catch(() => {});
-    await page.keyboard.up("Space");
-    await page.waitForFunction((id) => window.seen.birds.find((b) => b.id === id)?.aloft === true, id, { timeout: TAKE_OFF_WAIT_MS }).catch(() => {});
-    const upNow = await birdOf(page, id);
-    if (!upNow?.aloft) throw new Error(`the ${bird.kind} never took off after the Warrior's hits`);
-
-    const circling = await watchCircling(page, id, bird.settleMs, bird.circleMs);
+    let id = null;
+    let circling = null;
+    for (let attempt = 1; attempt <= BIRD_TRIES && circling === null; attempt++) {
+      id = await walkUpToBird(page, minusZ);
+      if (id === null) throw new Error(`never got up to a ${bird.kind} in ${bird.title}`);
+      // Hit it once, so it takes off after the Warrior, and no more: a Lv. 50 Warrior's few swings nearly kill a 680-HP
+      // bat. Then stand still and let it circle.
+      const hpBefore = (await birdOf(page, id))?.hp;
+      await page.keyboard.down("Space");
+      await page.waitForFunction(({ id, hpBefore }) => { const b = window.seen.birds.find((b) => b.id === id); return !b || b.aloft || b.hp < hpBefore; }, { id, hpBefore }, { timeout: TAKE_OFF_WAIT_MS }).catch(() => {});
+      await page.keyboard.up("Space");
+      await page.waitForFunction((id) => { const b = window.seen.birds.find((b) => b.id === id); return !b || b.hp <= 0 || b.aloft; }, id, { timeout: TAKE_OFF_WAIT_MS }).catch(() => {});
+      const upNow = await birdOf(page, id);
+      // The room keeps its monsters from run to run and check to check, and every Warrior before this one hit its
+      // bird: a bat worn down to 45 of its 680 HP fell to the first hit instead of taking off (run 48717202843, 11 Dec
+      // 2026, and verify --repeat 6). A fresh one takes its place 4 s later: go for that one.
+      if ((!upNow || upNow.hp <= 0) && attempt < BIRD_TRIES) {
+        console.log(`the ${bird.kind} ${id} fell to the hit (it had ${hpBefore} HP left from earlier fights); going for another`);
+        continue;
+      }
+      if (!upNow?.aloft) throw new Error(`the ${bird.kind} never took off after the Warrior's hits (it had ${hpBefore} HP)`);
+      const watched = await watchCircling(page, id, bird.settleMs, bird.circleMs);
+      if (typeof watched.gone === "string" && watched.gone.startsWith("bird") && attempt < BIRD_TRIES) {
+        console.log(`${bird.kind}: ${watched.gone} after ${Math.round(watched.watched)} ms circling; going for another`);
+        continue;
+      }
+      circling = watched;
+    }
+    if (circling === null) throw new Error(`each of ${BIRD_TRIES} ${bird.plural} the Warrior hit fell or left before it had circled`);
     await expect(page, `the ${bird.kind}'s distance was seen once it had climbed out`, circling.gaps.length > 0);
     const near = Math.min(...circling.gaps);
     const far = Math.max(...circling.gaps);
