@@ -1,4 +1,5 @@
-import { GuessGame, isGuessPreview } from "@/components/games/GuessGame";
+import { useGuessGame } from "@/components/games/gameLoads";
+import { LoadingState } from "@/components/ui";
 import { E2E_BUILD } from "@/env";
 import { backOr } from "@/lib/goBack";
 import { useLocalSearchParams, useNavigation, usePreventRemove, useRouter } from "expo-router";
@@ -12,7 +13,6 @@ export default function GuessScreen() {
   // summary) for screenshots, or with short rounds (?seconds=5) for the
   // checks. Never in a store build.
   const testBuild = __DEV__ || E2E_BUILD;
-  const still = testBuild && preview && isGuessPreview(preview) ? preview : undefined;
   const short = Number(seconds);
   const roundSeconds = testBuild && Number.isInteger(short) && short > 0 && short <= 60 ? short : undefined;
   // The browser's back and the iOS swipe back are held, always, and asked
@@ -33,5 +33,9 @@ export default function GuessScreen() {
   const onStay = useCallback(() => {
     held.current = null;
   }, []);
-  return <GuessGame key={preview ?? ""} onExit={exit} guard={{ asks, onStay }} preview={still} seconds={roundSeconds} />;
+  // Loaded on its own on the web (gameLoads), like the other games.
+  const guess = useGuessGame();
+  if (!guess) return <LoadingState />;
+  const still = testBuild && preview && guess.isGuessPreview(preview) ? preview : undefined;
+  return <guess.GuessGame key={preview ?? ""} onExit={exit} guard={{ asks, onStay }} preview={still} seconds={roundSeconds} />;
 }

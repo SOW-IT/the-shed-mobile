@@ -4,9 +4,8 @@ import { useState } from "react";
 import type { GameId } from "../../../shared/games";
 import type { LeaderboardView } from "@/lib/games/leaderboardMenu";
 import { LoadingState } from "@/components/ui";
-import { useCafeTableGames, useGameScreens } from "./gameLoads";
+import { useCafeTableGames, useGameScreens, useGuessGame } from "./gameLoads";
 import { GamesMenu, GamesNotice } from "./GamesMenu";
-import { GuessGame } from "./GuessGame";
 import { OnlineBanner } from "./OnlineBanner";
 import { useInGameLeaderboard } from "./useInGameLeaderboard";
 import { useMarkPlaying } from "./usePlayingNow";
@@ -46,6 +45,7 @@ export const OfflineGames = ({
   // Loaded with the offline games (LazyOfflineGames), so they're here by now.
   const screens = useGameScreens();
   const cafe = useCafeTableGames();
+  const guess = useGuessGame();
   if (view === "cafe") {
     if (!cafe) return <LoadingState />;
     return (
@@ -56,9 +56,10 @@ export const OfflineGames = ({
     );
   }
   if (view === "guess") {
+    if (!guess) return <LoadingState />;
     return (
       <>
-        <GuessGame onExit={toMenu} />
+        <guess.GuessGame onExit={toMenu} />
         <OnlineBanner />
       </>
     );
