@@ -500,5 +500,8 @@ const styles = StyleSheet.create({
     right: spacing.lg - EDIT_REACH,
     bottom: spacing.md - EDIT_REACH,
     padding: EDIT_REACH,
+    // The pill's height follows its font, 31-32pt, so the box sets the 44.
+    minHeight: 44,
+    justifyContent: "center",
   },
 });
