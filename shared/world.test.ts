@@ -505,14 +505,14 @@ describe("places and the pads between them", () => {
       beach2: ["beach1"],
       highlands1: ["forest3", "highlands2"],
       highlands2: ["highlands1", "highlands3", "ruins1"],
-      highlands3: ["desert1", "highlands2", "outpost"],
+      highlands3: ["highlands2", "outpost"],
       ruins1: ["highlands2", "ruins2"],
       ruins2: ["outpost", "ruins1", "ruins3"],
       ruins3: ["ruins2"],
       mountains1: ["mountains2", "outpost"],
       mountains2: ["mountains1", "mountains3"],
       mountains3: ["desert1", "mountains2"],
-      desert1: ["desert2", "highlands3", "mountains3"],
+      desert1: ["desert2", "mountains3"],
       desert2: ["desert1", "desert3"],
       desert3: ["desert2"],
       outpost: ["highlands3", "mountains1", "ruins2"],
@@ -552,7 +552,7 @@ describe("places and the pads between them", () => {
         const byPad = PORTALS[from].some((pad) => pad.to === to);
         const fromGarden = from === "garden" || (FIELD_PLACES as readonly string[]).includes(from);
         const gardenPad = PORTALS.garden.some((pad) => pad.to === to);
-        const oldGate = (from === "ruins3" && to === "mountains1") || (from === "mountains1" && to === "ruins3");
+        const oldGate = (from === "ruins3" && to === "mountains1") || (from === "mountains1" && to === "ruins3") || (from === "highlands3" && to === "desert1") || (from === "desert1" && to === "highlands3");
         const expected = from === to || to === "garden" || to === HOME || byPad || oldGate || (fromGarden && (to === "beach" || gardenPad));
         expect(canTravel(from, to, "garden"), `${from} to ${to}`).toBe(expected);
       }
@@ -616,7 +616,7 @@ describe("places and the pads between them", () => {
         pairs++;
       }
     }
-    expect(pairs).toBe(56);
+    expect(pairs).toBe(54);
   });
 
   test("from the Campfire you land on the Chapel's Campfire pad on its right, facing west", () => {

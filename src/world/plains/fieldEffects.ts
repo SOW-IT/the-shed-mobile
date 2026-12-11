@@ -103,7 +103,7 @@ export const effectsOf = (
     }
     if (event.kind === "miss" && event.from && event.to) return [{ id: id(), kind: "shot", shot: "arrow", from: event.from, to: event.to, ...shotAt(event, event.fighter) }];
     if (event.kind === "shot") return [{ id: id(), kind: "shot", shot: "arrow", from: event.from, to: event.to, ...shotAt(event, event.fighter) }];
-    if (event.kind === "heal" && event.healed > 0) return [{ id: id(), kind: "heal", fighter: event.fighter, amount: event.healed, at }];
+    if (event.kind === "heal" && event.healed > 0) return [{ id: id(), kind: "heal", fighter: event.fighter, amount: event.healed, at, ...(event.rest ? { rest: true as const } : {}) }];
     if (event.kind === "hurt") {
       const spot = where(event.fighter);
       // A shield that took the whole hit shows that, not a 0.

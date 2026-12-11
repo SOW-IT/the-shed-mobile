@@ -7,10 +7,10 @@ import { useHealingHp } from "./useHealingHp";
 
 export type FountainRest = Rest & { most: number; clock: () => number };
 
-export const FountainHp = ({ x, y, rest }: { x: number; y: number; rest: FountainRest }) => {
+export const FountainHp = ({ x, y, rest, spot = "fountain" }: { x: number; y: number; rest: FountainRest; /** What you rest at, for the screen reader: the Garden's fountain or The Outpost's bonfire. */ spot?: "fountain" | "bonfire" }) => {
   const hp = useHealingHp(rest, rest.most, rest.clock);
   return (
-    <View pointerEvents="none" style={[styles.pill, { left: x - 60, top: y - 34 }]} accessible accessibilityLabel={`Resting at the fountain, ${hp} of ${rest.most} HP`} testID="fountain-hp">
+    <View pointerEvents="none" style={[styles.pill, { left: x - 60, top: y - 34 }]} accessible accessibilityLabel={`Resting at the ${spot}, ${hp} of ${rest.most} HP`} testID="fountain-hp">
       <Text style={styles.heart}>♥</Text>
       <Text style={styles.text}>
         {hp} / {rest.most}
@@ -42,7 +42,7 @@ const styles = StyleSheet.create({
  * each tick's "+N" rising from your head. At full HP: one calm ring at your feet,
  * no pulse. With Reduce Motion the healing glow holds still and the motes stop.
  */
-export const FountainHeal = ({ foot, head, scale, rest }: { foot: { x: number; y: number }; head: { x: number; y: number }; scale: number; rest: FountainRest }) => {
+export const FountainHeal = ({ foot, head, scale, rest, floats: floating = true }: { foot: { x: number; y: number }; head: { x: number; y: number }; scale: number; rest: FountainRest; /** Off where the room's heal events already float the "+N" (The Outpost's bonfire). */ floats?: boolean }) => {
   const hp = useHealingHp(rest, rest.most, rest.clock);
   // Resting starts once you get there: no aura on the walk over.
   const since = rest.restSince ?? 0;
@@ -60,12 +60,12 @@ export const FountainHeal = ({ foot, head, scale, rest }: { foot: { x: number; y
   useEffect(() => {
     const gained = hp - last.current;
     last.current = hp;
-    if (gained <= 0) return;
+    if (gained <= 0 || !floating) return;
     const id = Date.now();
     setFloats((was) => [...was.slice(-2), { id, amount: gained }]);
     const timer = setTimeout(() => setFloats((was) => was.filter((f) => f.id !== id)), HEAL_FLOAT_MS);
     return () => clearTimeout(timer);
-  }, [hp]);
+  }, [hp, floating]);
   const [glow] = useState(() => new Animated.Value(0.5));
   const [rise] = useState(() => new Animated.Value(0));
   useEffect(() => {

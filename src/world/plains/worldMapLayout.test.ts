@@ -123,8 +123,9 @@ describe("the World map's layout", () => {
   });
 });
 
-test("the Desert curves round above the Mountains, from The Highlands 3 and The Mountains 3, in its own region (Daniel, 10 Dec)", () => {
-  expect(ROADS).toEqual(expect.arrayContaining([["highlands3", "desert1"], ["mountains3", "desert1"], ["desert1", "desert2"], ["desert2", "desert3"]]));
+test("the Desert curves round above the Mountains, from The Mountains 3 alone, in its own region (Daniel, 10 and 11 Dec)", () => {
+  expect(ROADS).toEqual(expect.arrayContaining([["mountains3", "desert1"], ["desert1", "desert2"], ["desert2", "desert3"]]));
+  expect(ROADS.filter((road) => road.includes("desert1") && road.includes("highlands3"))).toEqual([]);
   const deserts = ["desert1", "desert2", "desert3"] as const;
   const mountains = ["mountains1", "mountains2", "mountains3"] as const;
   for (const place of deserts) expect(regionOf(place)?.title, place).toBe("The Desert");

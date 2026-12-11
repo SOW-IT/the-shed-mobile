@@ -28,8 +28,9 @@ export const SPOTS: Record<MapPlace, At> = {
   ruins3: { x: 822, y: BRANCH_ROW },
   // The Outpost sits between the three maps it joins (Daniel, 10 Dec): The Ruins 2, The Highlands 3 and The Mountains 1.
   outpost: { x: 762, y: 150 },
-  // The Mountains run on from The Outpost, low and to the right; The Desert curves round above them, from The Highlands 3
-  // and The Mountains 3 to its far end (Daniel, 10 Dec: "the desert should curve above the mountains in the map").
+  // The Mountains run on from The Outpost, low and to the right; The Desert curves round above them, from The Mountains 3
+  // to its far end (Daniel, 10 Dec: "the desert should curve above the mountains in the map"). No road from The Highlands 3
+  // to The Desert 1 (Daniel, 11 Dec).
   mountains1: { x: 872, y: 150 },
   mountains2: { x: 982, y: BRANCH_ROW },
   mountains3: { x: 1092, y: 150 },
@@ -54,7 +55,6 @@ export const ROADS: readonly (readonly [MapPlace, MapPlace])[] = [
   ["ruins2", "ruins3"],
   ["mountains1", "mountains2"],
   ["mountains2", "mountains3"],
-  ["highlands3", "desert1"],
   ["desert1", "desert2"],
   ["desert2", "desert3"],
   ["ruins2", "outpost"],

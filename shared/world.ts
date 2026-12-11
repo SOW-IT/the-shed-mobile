@@ -620,8 +620,7 @@ export const PORTALS: Record<Place, readonly Portal[]> = {
   ],
   highlands3: [
     { to: "highlands2", x: 0, z: 7 },
-    { to: "desert1", x: 0, z: -10 },
-    { to: "outpost", x: 3.2, z: 3 },
+    { to: "outpost", x: 0, z: -10 },
   ],
   ruins1: [
     { to: "highlands2", x: 0, z: 7 },
@@ -646,9 +645,8 @@ export const PORTALS: Record<Place, readonly Portal[]> = {
     { to: "desert1", x: 0, z: -10 },
   ],
   desert1: [
-    { to: "highlands3", x: 0, z: 7 },
+    { to: "mountains3", x: 0, z: 7 },
     { to: "desert2", x: 0, z: -10 },
-    { to: "mountains3", x: 3.2, z: 3 },
   ],
   desert2: [
     { to: "desert1", x: 0, z: 7 },
@@ -672,11 +670,14 @@ const leadsTo = (from: Place, to: Place) => PORTALS[from].some((pad) => pad.to =
 // The Ruins 3 and The Mountains 1 were joined until Daniel's 10 Dec map. A room still on the old gates (its deploy can
 // lag Convex's) may still send someone through, so their travel is still accepted. It doesn't help released apps: the
 // room decides when you walk through a gate, so on one of those The Ruins 3's old far gate is only a drawing
-// (docs/plains/DESIGN.md, "The map's new links").
+// (docs/plains/DESIGN.md, "The map's new links"). The same for The Highlands 3 and The Desert 1, joined until Daniel's
+// 11 Dec ask (CodeRabbit on #904).
 const OLD_WAYS: readonly (readonly [Place, Place])[] = [
   ["garden", "beach"],
   ["ruins3", "mountains1"],
   ["mountains1", "ruins3"],
+  ["highlands3", "desert1"],
+  ["desert1", "highlands3"],
 ];
 const oldWay = (from: Place, to: Place) => OLD_WAYS.some(([a, b]) => a === from && b === to);
 
