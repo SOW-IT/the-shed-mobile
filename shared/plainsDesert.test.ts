@@ -88,9 +88,9 @@ const stepTo = (field: Field, until: number) => {
 };
 
 describe("The Desert 1 to 3 (Daniel, 9 Dec: \"a new area to go from the highlands which is 5 levels per area and has 3 types of monsters\")", () => {
-  test("The Highlands 3's far gate leads to The Desert 1, then on to 2 and 3 and back, Lv. 47-52, 52-57 and 57-62", () => {
-    expect(PLAINS.highlands3.portals.find((p) => p.to === "desert1")).toMatchObject({ x: 10.6, z: -7.4, title: "The Desert 1" });
-    expect(PLAINS.desert1.portals.map((p) => p.to)).toEqual(["highlands3", "desert2", "mountains3"]);
+  test("The Mountains 3's far gate leads to The Desert 1, then on to 2 and 3 and back, Lv. 47-52, 52-57 and 57-62", () => {
+    expect(PLAINS.highlands3.portals.some((p) => p.to === "desert1")).toBe(false);
+    expect(PLAINS.desert1.portals.map((p) => p.to)).toEqual(["mountains3", "desert2"]);
     expect(PLAINS.desert2.portals.map((p) => p.to)).toEqual(["desert1", "desert3"]);
     expect(PLAINS.desert3.portals.map((p) => p.to)).toEqual(["desert2"]);
     expect(DESERT.map(recommendedLabel)).toEqual(["Lv. 47-52", "Lv. 52-57", "Lv. 57-62"]);
@@ -104,8 +104,8 @@ describe("The Desert 1 to 3 (Daniel, 9 Dec: \"a new area to go from the highland
     expect(PLAINS.highlands3.shut).toBeUndefined();
   });
 
-  test("a Lv. 1 fighter on The Highlands 3's far gate is taken to The Desert 1: portals take anyone", () => {
-    const field = fieldWith("highlands3", [{ id: "me", at: { x: 10.6, z: -7.4 } }], null);
+  test("a Lv. 1 fighter on The Mountains 3's far gate is taken to The Desert 1: portals take anyone", () => {
+    const field = fieldWith("mountains3", [{ id: "me", at: { x: 10.6, z: -7.4 } }], null);
     field.fighters.me.level = 1;
     expect(ofKind(stepTo(field, START + PORTAL_STAND_MS + 100), "portal")[0]).toMatchObject({ fighter: "me", to: "desert1" });
   });

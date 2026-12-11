@@ -8,6 +8,40 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.87] - 2026-12-12
+
+### Added
+- **The Outpost's bonfire heals you, like the Garden's fountain.** Stand by it and you get back 12% of your most HP
+  (at least 8) every 10 seconds until you're full. Its ring brightens while you're in reach, your HP shows over the
+  fire, and the fountain's green aura and "+N" show on you.
+
+### Changed
+- **The Highlands 3 no longer leads straight to The Desert 1.** The Desert is reached through The Outpost and The
+  Mountains. The Outpost's gate in The Highlands 3 moves to the far corner where the Desert's was, and The Mountains 3's
+  gate in The Desert 1 moves to the near corner. The road between them is gone from the World map.
+
+## [2.17.86] - 2026-12-11
+
+### Changed
+- Buttons and sheet titles across Reimbursements, Design Requests, Event Requests, Grievances, the Praise List and Devotionals are in sentence case ("Submit request", "Mark complete", "+ Make request").
+- The Praise List calls them song requests everywhere, including its notifications ("New song request", "Song request approved").
+- Mentoring writes "campus leader" in lower case mid-sentence, like the rest of the app.
+- Emails, push notifications and PDF footers call the app "The SHED", as the app does.
+- Doubles calls a play a run: "End this run?", "You ended this run.", "The run ends when nothing can move."
+
+### Fixed
+- Spotify and YouTube errors no longer show an HTTP status code ("Couldn't connect to Spotify (error 400)" now reads "Couldn't connect to Spotify. Try again in a moment.").
+- Music link errors on the Praise List read the same for Spotify and YouTube ("That doesn't look like a YouTube playlist link.").
+
+## [2.17.85] - 2026-12-11
+
+### Fixed
+- The Plains on a phone held upright: the HP and EXP bars end before the skill buttons, so the Q ring and the attack button no longer cover your HP numbers and EXP; the Bag button moves with them.
+- The Plains' minimap narrows on an upright phone instead of running under the Chat button.
+- The Bag's stats keep the damage range on one line ("523-566", not "523-" over "566"), and go to a second row on the smallest screens.
+- The skill tree's upgrade names shrink to fit on the web, as they do on an iPhone, instead of being cut to "Whirlwi…" and "Sanctu…".
+- The party chips keep "Lv. 7" on one line.
+
 ## [2.17.84] - 2026-12-11
 
 ### Changed

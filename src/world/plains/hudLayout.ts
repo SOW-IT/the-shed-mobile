@@ -32,8 +32,29 @@ export const POTIONS_LIFT = 64;
 
 export const barsHalfWidth = (width: number, rightEdge: number) => Math.max(BARS_MIN_HALF, Math.min(BARS_MAX_HALF, width / 2 - rightEdge - POTIONS_RIGHT - POTION_ROOM));
 
+/** The bars' least gap from the screen's left edge and from the Q ring. */
+const BARS_EDGE = 8;
+
+/**
+ * Where the HP and EXP bars go across: centred, unless that runs them under the Q ring and the attack button, as on
+ * a phone held upright, where those covered the HP numbers and "Top". Then the bars end short of the Q ring, and
+ * reach left towards the screen's edge for the length they lose.
+ */
+export const barsSpan = (width: number, rightEdge: number) => {
+  const half = barsHalfWidth(width, rightEdge);
+  const ringLeft = width - Math.max(SKILL_EDGE, SKILL_RINGS[0].right + rightEdge) - SKILL_RING_SIZE - BARS_EDGE;
+  const right = Math.min(width / 2 + half, ringLeft);
+  const left = Math.max(BARS_EDGE, Math.min(width / 2 - half, right - 2 * BARS_MIN_HALF));
+  return { left, width: right - left };
+};
+
+const barsRight = (width: number, rightEdge: number) => {
+  const span = barsSpan(width, rightEdge);
+  return span.left + span.width;
+};
+
 /** Whether the potion slot sits above the bars instead of beside them: on narrow screens (iPhone SE turned, Plains QA on #759) it would cover the HP numbers. */
-export const potionsLifted = (width: number, rightEdge: number) => width - (POTIONS_RIGHT + rightEdge) - POTION_ROOM < width / 2 + barsHalfWidth(width, rightEdge);
+export const potionsLifted = (width: number, rightEdge: number) => width - (POTIONS_RIGHT + rightEdge) - POTION_ROOM < barsRight(width, rightEdge);
 
 export const LABEL_WIDTH = 140;
 const LABEL_EDGE = 8;
@@ -51,6 +72,15 @@ export const labelSpot = (want: { left: number; top: number }, screen: { width: 
   const underButtons = left + width > buttons.left && want.top < buttons.bottom + LABEL_EDGE;
   return { left, top: Math.max(LABEL_EDGE, underButtons ? buttons.bottom + LABEL_EDGE : want.top) };
 };
+
+/** The minimap's least gap from the top-right buttons. */
+const MINIMAP_GAP = 8;
+
+/**
+ * How wide the minimap is: as the player set it, but narrower where it would reach under the top-right buttons, as
+ * on a phone held upright (the large one ran 8 points under the Chat button on an iPhone 15 and 23 on an SE).
+ */
+export const minimapFit = (want: number, left: number, buttons: ButtonRow) => Math.max(0, Math.min(want, buttons.left - MINIMAP_GAP - left));
 
 export const CARD_PADDING = 16;
 const SCREEN_MARGIN = 8;
@@ -154,8 +184,8 @@ const ringAt = (piece: HudPiece, spot: HudSpot): Ring => {
 const touching = (a: Ring, b: Ring) => Math.hypot(a.x - b.x, a.y - b.y) < a.r + b.r + HUD_GAP;
 type Box = { right: { from: number; to: number }; bottom: { from: number; to: number } };
 const barsBox = (screen: HudScreen): Box => {
-  const half = barsHalfWidth(screen.width, screen.rightEdge);
-  return { right: { from: screen.width / 2 - half, to: screen.width / 2 + half }, bottom: { from: 0, to: screen.insets.bottom + BARS_CLEAR } };
+  const span = barsSpan(screen.width, screen.rightEdge);
+  return { right: { from: screen.width - span.left - span.width, to: screen.width - span.left }, bottom: { from: 0, to: screen.insets.bottom + BARS_CLEAR } };
 };
 const overBox = (ring: Ring, box: Box) => {
   const dx = Math.max(box.right.from - ring.x, 0, ring.x - box.right.to);

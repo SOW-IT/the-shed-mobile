@@ -115,7 +115,7 @@ describe("wording", () => {
   });
 
   it("writes the email subject", () => {
-    expect(reminderSubject(1)).toBe("Reminder: 1 thing is waiting on you in THE SHED");
-    expect(reminderSubject(4)).toBe("Reminder: 4 things are waiting on you in THE SHED");
+    expect(reminderSubject(1)).toBe("Reminder: 1 thing is waiting on you in The SHED");
+    expect(reminderSubject(4)).toBe("Reminder: 4 things are waiting on you in The SHED");
   });
 });

@@ -271,7 +271,7 @@ export default function DesignRequestScreen() {
                   ) : null}
                   {can.complete ? (
                     <Btn
-                      title="Mark Complete"
+                      title="Mark complete"
                       icon="checkmark-done"
                       onPress={() => {
                         setNote("");
@@ -297,7 +297,7 @@ export default function DesignRequestScreen() {
                   />
                   {can.cancel ? (
                     <Btn
-                      title="Cancel Request"
+                      title="Cancel request"
                       variant="ghost"
                       onPress={() => setConfirmCancel(true)}
                     />
@@ -322,7 +322,7 @@ export default function DesignRequestScreen() {
       <Sheet
         visible={declining}
         onClose={() => setDeclining(false)}
-        title="Decline Design Request"
+        title="Decline design request"
         footer={
           <View style={{ gap: spacing.sm }}>
             <Btn
@@ -349,11 +349,11 @@ export default function DesignRequestScreen() {
       <Sheet
         visible={completing}
         onClose={() => setCompleting(false)}
-        title="Mark Complete"
+        title="Mark complete"
         footer={
           <View style={{ gap: spacing.sm }}>
             <Btn
-              title="Mark Complete"
+              title="Mark complete"
               loading={busy}
               onPress={() =>
                 void run(

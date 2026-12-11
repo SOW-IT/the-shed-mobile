@@ -484,7 +484,7 @@ describe("sending now", () => {
     expect(batch.map((m) => m.to[0])).toEqual([ADMIN, FIN, IT_HEAD]);
     expect(batch[0]).toMatchObject({ subject: "Staff meeting moved", reply_to: ADMIN });
     expect(batch[0].text).toContain("This week's staff meeting is on Thursday at 7pm.");
-    expect(batch[0].text).toContain("— Ada Admin, via THE SHED");
+    expect(batch[0].text).toContain("— Ada Admin, via The SHED");
     for (const to of [FIN, IT_HEAD]) {
       expect(batch.find((m) => m.to[0] === to)?.text).toMatch(new RegExp(`/announcements/${id}$`));
     }

@@ -179,21 +179,21 @@ describe("setMentor", () => {
         menteeEmail: SAM,
         mentor: { kind: "leader", email: SID },
       })
-    ).rejects.toThrow(`${SAM} isn't a Campus leader in ${YEAR}.`);
+    ).rejects.toThrow(`${SAM} isn't a campus leader in ${YEAR}.`);
     await expect(
       admin.mutation(api.mentoring.setMentor, {
         year: YEAR,
         menteeEmail: "nobody@sow.org.au",
         mentor: { kind: "leader", email: SID },
       })
-    ).rejects.toThrow("isn't a Campus leader");
+    ).rejects.toThrow("isn't a campus leader");
     await expect(
       admin.mutation(api.mentoring.setMentor, {
         year: YEAR,
         menteeEmail: CARA,
         mentor: { kind: "leader", email: COLIN },
       })
-    ).rejects.toThrow("Campus leaders can't mentor other Campus leaders.");
+    ).rejects.toThrow("Campus leaders can't mentor other campus leaders.");
     await expect(
       admin.mutation(api.mentoring.setMentor, {
         year: YEAR,
@@ -313,7 +313,7 @@ describe("setPairings", () => {
     ).rejects.toThrow("More than one external mentor is called Twin.");
     await expect(
       run(ADMIN, [...toSam, { menteeEmail: SAM, mentor: { kind: "leader", email: SAM } }])
-    ).rejects.toThrow(`${SAM} isn't a Campus leader in ${PAST}.`);
+    ).rejects.toThrow(`${SAM} isn't a campus leader in ${PAST}.`);
     expect(await t.run((ctx) => ctx.db.query("mentorships").collect())).toEqual([]);
   });
 });
@@ -348,8 +348,8 @@ describe("warnings", () => {
       warning: "Mentor is no longer a leader",
       line: null,
     });
-    expect(byMentee.get(COLIN)?.mentee.warning).toBe("No longer a Campus leader");
-    expect(byMentee.get(COLIN)?.mentor.warning).toBe("Mentor is now a Campus leader");
+    expect(byMentee.get(COLIN)?.mentee.warning).toBe("No longer a campus leader");
+    expect(byMentee.get(COLIN)?.mentor.warning).toBe("Mentor is now a campus leader");
   });
 
   test("past years are read-only and never warn", async () => {

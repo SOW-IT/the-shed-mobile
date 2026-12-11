@@ -34,7 +34,7 @@ describe("app versions", () => {
         .map((a) => a.body)
     );
     expect(bodies[0]).toMatch(/event-requests\/abc\/risk$/);
-    expect(bodies[1]).toMatch(/Open in THE SHED: \S+$/);
+    expect(bodies[1]).toMatch(/Open in The SHED: \S+$/);
     const feed = await asUser(t, ADMIN).query(api.notifications.feed, {
       paginationOpts: { numItems: 10, cursor: null },
       appVersion: "2.9.25",

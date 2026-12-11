@@ -69,7 +69,7 @@ export async function buildDesignRequestPdf(input: DesignRequestPdfInput): Promi
   const doc = await PDFDocument.create();
   const name = designRequestName(input.request);
   doc.setTitle(name);
-  doc.setCreator("THE SHED");
+  doc.setCreator("The SHED");
   const regular = await doc.embedFont(StandardFonts.Helvetica);
   const bold = await doc.embedFont(StandardFonts.HelveticaBold);
   const w = new PdfWriter(doc);
@@ -125,6 +125,6 @@ export async function buildDesignRequestPdf(input: DesignRequestPdfInput): Promi
     }
   }
 
-  w.footer(`THE SHED - ${name} - downloaded ${pdfTime(input.generatedAt)}`, regular);
+  w.footer(`The SHED - ${name} - downloaded ${pdfTime(input.generatedAt)}`, regular);
   return await doc.save();
 }

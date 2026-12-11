@@ -294,6 +294,9 @@ export const CHARGE_PERSON = 147;
 // HP, so the lifesteal shows. Casting it empties the meter, so one a run, enough for verify's most runs (MAX_REPEAT).
 // No kills, so they never reach a leaderboard.
 export const AWAKENING_PEOPLE = Array.from({ length: MAX_REPEAT }, (_, i) => 148 + i);
+// The bonfire check's fighters (plains-bonfire): Lv. 30 Warriors with 250 of their 425 HP, who walk to The Outpost's
+// bonfire and heal there. They leave full, so one a run, enough for verify's most runs (MAX_REPEAT). No kills.
+export const BONFIRE_PEOPLE = Array.from({ length: MAX_REPEAT }, (_, i) => 168 + i);
 // The iOS Mountains check's own fighter (plains-mountains.ios.yaml), apart from the web check's, as for the Ruins.
 export const MOUNTAINS_IOS_PERSON = 104;
 // The Desert check's fighter (plains-desert): a Lv. 50 Warrior (the cap), high enough to teleport to The Desert 1 and
@@ -422,6 +425,7 @@ const plainsRows = (now) => [
   plainsRow(person(MOUNTAINS_IOS_PERSON).email, now, { kills: 900, ...RUINS_LEVEL, level: 43, jobSince: now - DAY }),
   plainsRow(person(BOSS_YETI_FIGHTER).email, now, { kills: 900, ...GOLEM_FIGHTER_ROW, jobSkills: WARRIOR_MAXED, jobSince: now - DAY }),
   ...AWAKENING_PEOPLE.map((i) => plainsRow(person(i).email, now, { level: 30, hp: 250, ...WARRIOR_KIT, jobSkills: WARRIOR_MAXED, jobSince: now - DAY, combat: { ult: 1 } })),
+  ...BONFIRE_PEOPLE.map((i) => plainsRow(person(i).email, now, { level: 30, hp: 250, ...WARRIOR_KIT, jobSince: now - DAY })),
   ...FLYERS_PEOPLE.map((i) => plainsRow(person(i).email, now, { ...GOLEM_FIGHTER_ROW, jobSince: now - DAY })),
   plainsRow(person(DESERT_PERSON).email, now, { kills: 900, level: 50, job: "warrior", gear: { "dragonslayer-greatsword": 1, "dragonscale-helmet": 1, "dragonscale-plate": 1 }, equipped: { sword: "dragonslayer-greatsword", helmet: "dragonscale-helmet", body: "dragonscale-plate" }, classQuest: { doneAt: 0 }, jobSince: now - DAY }),
   plainsRow(person(OUTPOST_BUYER).email, now, { kills: 900, ...OUTPOST_LEVEL, jobSince: now - DAY }),

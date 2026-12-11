@@ -235,7 +235,7 @@ export default function MusicScreen({ onBack }: { onBack?: () => void } = {}) {
         header={{ title: "Praise List", icon: "musical-notes-outline" }}
         footer={
           <FooterAction
-            title={addsDirectly ? "+ Add to Playlist" : "+ Make Request"}
+            title={addsDirectly ? "+ Add to playlist" : "+ Make request"}
             onPress={openNewRequest}
             onInfo={() => setGuideOpen(true)}
           />
