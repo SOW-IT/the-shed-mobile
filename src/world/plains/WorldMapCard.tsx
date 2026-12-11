@@ -6,6 +6,7 @@ import { levelToEnter, PLAINS, PLAINS_MAPS, recommendedLabel, tooLowFor, tooLowN
 import { domNode } from "@/lib/webOnly";
 import { garden, hud, mapArt, plains as colours } from "../palette";
 import { FloatNote } from "./FloatNote";
+import { usePanelInsets } from "./MenuPanel";
 import { PopIn } from "./PopIn";
 import { TapBox } from "./TapBox";
 import { CARD_PADDING, mapWindowHeight, mapWindowWidth, worldBoardWidth, worldMapZoom } from "./hudLayout";
@@ -69,8 +70,12 @@ export type Teleport = {
  */
 export const WorldMapCard = ({ here, onClose, teleport, counts }: { here: "garden" | PlainsMap | null; onClose: () => void; teleport?: Teleport; counts?: Readonly<Record<string, number>> }) => {
   const screen = useWindowDimensions();
+  // Held sideways on a Pro Max the field's left edge is the Dynamic Island's side (62 points), and the card
+  // reached 8 points from it, the board's edge under the island; the other Plains cards already kept clear.
+  const safe = usePanelInsets();
   const [laidOut, setLaidOut] = useState<{ width: number; height: number } | null>(null);
-  const room = laidOut ?? screen;
+  const whole = laidOut ?? screen;
+  const room = { width: Math.max(0, whole.width - safe.left - safe.right), height: whole.height };
   const startScale = worldMapZoom(room.height, HEIGHT);
   const window = { width: mapWindowWidth(room.width, worldBoardWidth(room.width, WIDTH * startScale)), height: mapWindowHeight(room.height, HEIGHT * startScale) };
   const range = zoomRange(window, startScale);
@@ -193,7 +198,7 @@ export const WorldMapCard = ({ here, onClose, teleport, counts }: { here: "garde
   const fit = fitCamera(window, range);
   const fitted = isFit(camera, window, range);
   return (
-    <View style={styles.scrim} testID="world-map" onLayout={measure}>
+    <View style={[styles.scrim, { paddingLeft: safe.left, paddingRight: safe.right }]} testID="world-map" onLayout={measure}>
       <Pressable style={StyleSheet.absoluteFill} accessibilityRole="button" accessibilityLabel="Close the World map" onPress={onClose} />
       <PopIn style={styles.card} accessibilityViewIsModal>
         <View style={styles.header}>
