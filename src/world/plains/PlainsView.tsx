@@ -46,7 +46,7 @@ import { MonsterArt, MovingMonsterArt } from "./MonsterArt";
 import { THROW_FOLLOW_MS } from "./monsterPose";
 import { TapBox } from "./TapBox";
 import { PopIn } from "./PopIn";
-import { ATTACK_EDGE, ATTACK_SIZE, BAG_BOTTOM, BAG_BOX, BAG_HEIGHT, BARS_BOTTOM, BARS_CLEAR, barsHalfWidth, fitSpots, LABEL_HEIGHT, LABEL_WIDTH, labelSpot, NOTICE_GAP, noticeSpot, portalInView, POTION_RING_SIZE, SKILL_BOX_SIZE, SKILL_ICON_SIZE, SKILL_RING_SIZE, SKILL_RINGS, ULTIMATE_KEY, ULTIMATE_SIZE, type ButtonRow, type HudScreen } from "./hudLayout";
+import { ATTACK_EDGE, ATTACK_SIZE, BAG_BOTTOM, BAG_BOX, BAG_HEIGHT, BARS_BOTTOM, BARS_CLEAR, barsSpan, fitSpots, LABEL_HEIGHT, LABEL_WIDTH, labelSpot, minimapFit, NOTICE_GAP, noticeSpot, portalInView, POTION_RING_SIZE, SKILL_BOX_SIZE, SKILL_ICON_SIZE, SKILL_RING_SIZE, SKILL_RINGS, ULTIMATE_KEY, ULTIMATE_SIZE, type ButtonRow, type HudScreen } from "./hudLayout";
 import { HudEditor } from "./HudEditor";
 import { UltimateButton } from "./UltimateButton";
 import { ultimateOf } from "@shared/plainsUltimates";
@@ -289,15 +289,15 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
       return "ok";
     },
   };
-  const minimap = minimapSize === "small" ? MINIMAP_SMALL : MINIMAP;
+  const minimapWant = minimapSize === "small" ? MINIMAP_SMALL : MINIMAP;
   const sign = PLAINS[map].signpost;
   const signMark: QuestMark = sign && progress ? questMark(progress.quests ?? {}, sign.quests, game.kills.unsavedBy) : null;
   const rightEdge = Platform.OS === "ios" ? (insets.right + ATTACK_EDGE) / 2 : insets.right + ATTACK_EDGE;
   const hudScreen: HudScreen = useMemo(() => ({ width: size.width, height: size.height, rightEdge, insets: { top: insets.top, bottom: insets.bottom } }), [size.width, size.height, rightEdge, insets.top, insets.bottom]);
   const savedSpots = savedHud?.spots;
   const spots = useMemo(() => fitSpots(savedSpots, hudScreen), [savedSpots, hudScreen]);
-  const barsHalf = barsHalfWidth(size.width, rightEdge);
-  const bagRight = size.width / 2 - barsHalf;
+  const bars = barsSpan(size.width, rightEdge);
+  const bagRight = size.width - bars.left - bars.width;
   useEffect(() => {
     flushRef.current = flush;
     rejoinRef.current = game.rejoin;
@@ -790,8 +790,9 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
   /* eslint-enable react-hooks/refs */
 
   const minimapLeft = Platform.OS === "ios" ? MINIMAP_EDGE : MINIMAP_EDGE + insets.left;
-  const chatFrom = minimapLeft + minimap + CHAT_GAP;
   const buttonRow: ButtonRow = useMemo(() => ({ left: size.width - (14 + insets.right + TOP_BUTTONS * 44 + (TOP_BUTTONS - 1) * 8), bottom: 14 + insets.top + 44 }), [size.width, insets.right, insets.top]);
+  const minimap = minimapFit(minimapWant, minimapLeft, buttonRow);
+  const chatFrom = minimapLeft + minimap + CHAT_GAP;
   const chatTo = buttonRow.left - CHAT_GAP;
   const besideMinimap = chatTo - chatFrom >= CHAT_MIN_WIDTH;
   const chatWidth = besideMinimap ? Math.min(CHAT_MAX_WIDTH, chatTo - chatFrom) : Math.min(CHAT_MAX_WIDTH, Math.max(0, chatTo - minimapLeft));
@@ -862,7 +863,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
           <PartyPanel party={party} frames={frames} onOpen={() => setPartyOpen(true)} />
         </View>
       ) : null}
-      <Bars frames={frames} bottom={BARS_BOTTOM + insets.bottom + (party ? PARTY_PANEL_HEIGHT : 0)} left={size.width / 2 - barsHalf} width={2 * barsHalf} level={level} job={myJob} joined={joined} onLevel={() => setFighterOpen(frames.get()?.me.id ?? null)} />
+      <Bars frames={frames} bottom={BARS_BOTTOM + insets.bottom + (party ? PARTY_PANEL_HEIGHT : 0)} left={bars.left} width={bars.width} level={level} job={myJob} joined={joined} onLevel={() => setFighterOpen(frames.get()?.me.id ?? null)} />
       {noticeDue && !editingHud ? <ClassNotice where="plains" style={[styles.classNotice, { bottom: noticeBox.bottom, left: noticeBox.left, width: noticeBox.width }]} /> : null}
       <BagButton frames={frames} bottom={BAG_BOTTOM + insets.bottom + (party ? PARTY_PANEL_HEIGHT : 0)} right={bagRight} onPress={() => setBagOpen(true)} />
       <PotionButton frames={frames} spot={spots.potion} hidden={editingHud} gesture={potionTap} potion={slotPotion} onDrink={() => drink(slotPotion)} />

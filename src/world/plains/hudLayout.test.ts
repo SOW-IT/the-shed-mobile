@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { ULTIMATE_SIZE, ATTACK_BOTTOM, ATTACK_NUDGE, ATTACK_SIZE, barsHalfWidth, clashes, NOTICE_HEIGHT, NOTICE_MIN_WIDTH, noticeSpan, noticeSpot, defaultSpots, fitSpots, HUD_GRID, HUD_PIECES, LABEL_WIDTH, labelSpot, mapWindowHeight, mapWindowWidth, POTION_BOTTOM, POTION_RING_SIZE, POTIONS_LIFT, placeSpot, POTIONS_RIGHT, shownSpots, potionsLifted, portalInView, SKILL_BOX_SIZE, snapSpot, spotBounds, spotOf, type HudLayout, type HudScreen, SKILL_EDGE, SKILL_RING_SIZE, SKILL_RINGS, worldBoardWidth, worldMapZoom } from "./hudLayout";
+import { ULTIMATE_SIZE, ATTACK_BOTTOM, ATTACK_NUDGE, ATTACK_SIZE, barsHalfWidth, barsSpan, clashes, minimapFit, NOTICE_HEIGHT, NOTICE_MIN_WIDTH, noticeSpan, noticeSpot, defaultSpots, fitSpots, HUD_GRID, HUD_PIECES, LABEL_WIDTH, labelSpot, mapWindowHeight, mapWindowWidth, POTION_BOTTOM, POTION_RING_SIZE, POTIONS_LIFT, placeSpot, POTIONS_RIGHT, shownSpots, potionsLifted, portalInView, SKILL_BOX_SIZE, snapSpot, spotBounds, spotOf, type HudLayout, type HudScreen, SKILL_EDGE, SKILL_RING_SIZE, SKILL_RINGS, worldBoardWidth, worldMapZoom } from "./hudLayout";
 
 test("the potion slot goes up above the bars only where it would cover them and the Bag", () => {
   expect(potionsLifted(667, 24)).toBe(true);
@@ -18,6 +18,41 @@ test("the HP and EXP bars grow with the screen, from 280 to 360 wide, and stop s
     const potionLeft = width - (POTIONS_RIGHT + 24) - POTION_RING_SIZE;
     expect(width / 2 + barsHalfWidth(width, 24)).toBeLessThanOrEqual(potionLeft - 8);
   }
+});
+
+test("on a phone held upright the bars end short of the Q ring, so it no longer covers the HP numbers", () => {
+  for (const [width, rightEdge] of [[320, 24], [375, 12], [390, 24], [393, 12], [430, 12]]) {
+    const bars = barsSpan(width, rightEdge);
+    const ringLeft = width - (SKILL_RINGS[0].right + rightEdge) - SKILL_RING_SIZE;
+    expect(bars.left + bars.width).toBeLessThanOrEqual(ringLeft - 8);
+    expect(bars.left).toBeGreaterThanOrEqual(8);
+  }
+  expect(barsSpan(390, 24)).toEqual({ left: 8, width: 200 });
+});
+
+test("turned sideways or on a desktop the bars stay centred, as before", () => {
+  for (const width of [667, 760, 852, 932, 1280]) {
+    const bars = barsSpan(width, 24);
+    expect(bars.left).toBe(width / 2 - barsHalfWidth(width, 24));
+    expect(bars.width).toBe(2 * barsHalfWidth(width, 24));
+  }
+});
+
+test("the default HUD keeps clear of the bars wherever they sit", () => {
+  for (const [width, height] of [[320, 568], [375, 667], [390, 844], [430, 932]]) {
+    const screen: HudScreen = { width, height, rightEdge: 12, insets: { top: 0, bottom: 0 } };
+    const spots = defaultSpots(screen);
+    for (const piece of HUD_PIECES) expect(clashes(piece, spotOf(spots, piece), [], screen)).toBe(false);
+  }
+});
+
+test("the minimap narrows where it would reach under the top-right buttons", () => {
+  const buttons = (width: number) => ({ left: width - (14 + 4 * 44 + 3 * 8), bottom: 58 });
+  expect(minimapFit(176, 8, buttons(1280))).toBe(176);
+  expect(minimapFit(176, 8, buttons(667))).toBe(176);
+  expect(minimapFit(176, 8, buttons(390))).toBe(160);
+  expect(minimapFit(176, 8, buttons(375))).toBe(145);
+  expect(minimapFit(120, 8, buttons(375))).toBe(120);
 });
 
 test("a portal label stays on screen and below the top-right buttons", () => {

@@ -411,6 +411,19 @@ const Detail = ({ row, job, wide, asking, busy, problem, onAsk, onCancel, onConf
   );
 };
 
+const PAIR_FONT = 10;
+const PAIR_FONT_LEAST = 0.7;
+const PAIR_NAME_PAD = 3;
+/** About how wide a letter of the bold pair name is, as a share of its font size. */
+const PAIR_LETTER = 0.62;
+
+/**
+ * The pair name's font size on the web, which has no adjustsFontSizeToFit: shrunk, as an iPhone shrinks it, until
+ * the line fits its box, or the web cut "Whirlwind" and "Sanctuary" to "Whirlwi…" and "Sanctu…".
+ */
+const webPairFont = (line: string, room: number) =>
+  room > 0 ? Math.max(PAIR_FONT * PAIR_FONT_LEAST, Math.min(PAIR_FONT, room / (line.length * PAIR_LETTER))) : PAIR_FONT;
+
 /**
  * An upgrade's name under its small tile: the first word on one line and the rest on the next, each shrunk to fit.
  * Left to wrap by itself an iPhone broke words in the middle ("Sanctuar / y", "Guardia / n Light").
@@ -418,10 +431,16 @@ const Detail = ({ row, job, wide, asking, busy, problem, onAsk, onCancel, onConf
 const PairName = ({ name, off }: { name: string; off: boolean }) => {
   const [first, ...rest] = name.split(" ");
   const lines = rest.length > 0 ? [first, rest.join(" ")] : [first];
+  const [room, setRoom] = useState(0);
   return (
-    <View style={[styles.pairNameBox, off ? styles.pairNameOff : null]} accessible={false} importantForAccessibility="no-hide-descendants">
+    <View
+      style={[styles.pairNameBox, off ? styles.pairNameOff : null]}
+      accessible={false}
+      importantForAccessibility="no-hide-descendants"
+      onLayout={Platform.OS === "web" ? (event) => setRoom(event.nativeEvent.layout.width - 2 * PAIR_NAME_PAD) : undefined}
+    >
       {lines.map((line) => (
-        <Text key={line} style={styles.pairName} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{line}</Text>
+        <Text key={line} style={[styles.pairName, { fontSize: webPairFont(line, room) }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={PAIR_FONT_LEAST}>{line}</Text>
       ))}
     </View>
   );
@@ -468,8 +487,8 @@ const styles = StyleSheet.create({
   forkDrop: { width: 2, height: 6, backgroundColor: colours.skillLine },
   pair: { flexDirection: "row", alignSelf: "stretch", justifyContent: "space-around", marginTop: -4 },
   pairItem: { alignItems: "center", flex: 1, minWidth: 0 },
-  pairName: { color: hud.cream, fontSize: 10, fontWeight: "800", textAlign: "center", alignSelf: "stretch" },
-  pairNameBox: { alignSelf: "stretch", marginTop: 4, paddingHorizontal: 3 },
+  pairName: { color: hud.cream, fontSize: PAIR_FONT, fontWeight: "800", textAlign: "center", alignSelf: "stretch" },
+  pairNameBox: { alignSelf: "stretch", marginTop: 4, paddingHorizontal: PAIR_NAME_PAD },
   pairNameOff: { opacity: 0.55 },
   choose: { color: colours.skillBadge, fontSize: 9, fontWeight: "900", marginTop: 2, paddingHorizontal: 6, paddingVertical: 1, borderRadius: 6, overflow: "hidden", backgroundColor: gold.light },
   note: { color: garden.ink, fontSize: 12, fontWeight: "700" },
