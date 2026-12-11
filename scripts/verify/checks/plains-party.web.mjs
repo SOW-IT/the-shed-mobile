@@ -33,6 +33,12 @@ const traceFrames = () => {
   };
 };
 
+const backToGarden = async (page) => {
+  await page.getByTestId("plains-leave").click();
+  await page.getByTestId("plains-leave-garden").click();
+  await page.getByTestId("world-me").waitFor({ state: "attached" });
+};
+
 const intoPlains = async (email) => {
   const context = await browser.newContext({ ...PINNED, viewport: { width: 900, height: 430 }, deviceScaleFactor: 2 });
   await context.addInitScript(traceFrames);
@@ -42,12 +48,14 @@ const intoPlains = async (email) => {
   await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
   await page.goto(`${BASE}/world`);
   await page.getByTestId("world-me").or(page.getByTestId("plains-me")).first().waitFor({ state: "attached" });
-  if ((await page.getByTestId("plains-me").count()) === 0) {
-    await page.getByTestId("world-map-open").click();
-    await page.getByTestId("world-map-spot-plains1").click();
-    await page.getByTestId("teleport-yes").click();
-    await page.getByTestId("plains-me").waitFor({ state: "attached" });
-  }
+  // Always from the Garden: CI runs this check three times on one backend, and a fighter picked up where the run
+  // before left it (in The Plains 1, or sent home and napping) didn't move, and its teammates never saw it (run
+  // 48706099350, 11 Dec 2026).
+  if ((await page.getByTestId("plains-me").count()) > 0) await backToGarden(page);
+  await page.getByTestId("world-map-open").click();
+  await page.getByTestId("world-map-spot-plains1").click();
+  await page.getByTestId("teleport-yes").click();
+  await page.getByTestId("plains-me").waitFor({ state: "attached" });
   await page.getByTestId("plains-connecting").waitFor({ state: "detached" });
   await page.waitForFunction(() => window.partySeen.me !== null);
   return page;
@@ -70,33 +78,46 @@ const walkBy = async (page, key, axis, distance) => {
   if (!walked) console.log(`walking ${key} stopped short: ${axis} went from ${from} to ${await page.evaluate((axis) => window.partySeen.me[axis], axis)}`);
 };
 
-/** The signpost's quests, opened by a tap or a walk past its board, cover the name tags (#895's CI run): close them. */
-const closeQuests = async (page) => {
-  if (!(await page.getByTestId("quest-card").isVisible())) return;
-  await page.getByTestId("quest-card-close").click();
-  await page.getByTestId("quest-card").waitFor({ state: "detached" });
-};
+// A spot on the fighter's name tag where a tap reaches the field, or null when something drawn over the field
+// covers all of it. The tag itself takes no touches (pointerEvents "none" in FighterArt.tsx): the field
+// (testID "plains") finds the fighter under the tap. The Plains 1's signpost quest card sits over a fighter standing
+// behind it, and took every tap on the tag's middle (run 48394256767, 9 Dec 2026; 5 branches in 4 days).
+const openSpotOn = (page, box) =>
+  page.evaluate((box) => {
+    for (const along of [0.5, 0.3, 0.7, 0.15, 0.85]) {
+      const spot = { x: box.x + box.width * along, y: box.y + box.height / 2 };
+      const owner = document.elementFromPoint(spot.x, spot.y)?.closest("[data-testid]");
+      if (owner?.getAttribute("data-testid") === "plains") return spot;
+    }
+    return null;
+  }, box);
 
-const tapTagOf = async (page, id) => {
+/** Taps `id`'s name tag on `page` until their card opens. When the tag is covered, `target` (their own page) steps aside. */
+const tapTagOf = async (page, id, target) => {
   for (let tries = 1; ; tries += 1) {
-    await closeQuests(page);
     const index = await page.waitForFunction((id) => {
       const at = window.partySeen.others.findIndex((f) => f.id === id);
       return at >= 0 && document.querySelectorAll('[data-testid="plains-other"]').length > at ? { at } : null;
     }, id);
-    const tag = page.getByTestId("plains-other").nth((await index.jsonValue()).at).getByTestId(/plains-(fighter|mate)-tag/);
+    const { at } = await index.jsonValue();
+    const tag = page.getByTestId("plains-other").nth(at).getByTestId(/plains-(fighter|mate)-tag/);
     const box = await tag.boundingBox();
     if (!box) throw new Error(`no name tag drawn for ${id}`);
-    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
-    const opened = await page.getByTestId("fighter-card").waitFor({ timeout: 3000 }).then(() => true, () => false);
-    if (opened) return;
+    const spot = await openSpotOn(page, box);
+    const tap = spot ?? { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    if (spot) {
+      await page.mouse.click(tap.x, tap.y);
+      if (await page.getByTestId("fighter-card").waitFor({ timeout: 3000 }).then(() => true, () => false)) return;
+    }
     const under = await page.evaluate(({ x, y }) => {
       const ids = [];
       for (let el = document.elementFromPoint(x, y); el; el = el.parentElement) if (el.dataset?.testid) ids.push(el.dataset.testid);
       return ids.join(" < ");
-    }, { x: box.x + box.width / 2, y: box.y + box.height / 2 });
-    console.log(`tap ${tries} on ${id}'s tag at ${Math.round(box.x)},${Math.round(box.y)} opened no card; under it: ${under || "nothing with a test id"}`);
+    }, tap);
+    console.log(`tap ${tries} on ${id}'s tag at ${Math.round(tap.x)},${Math.round(tap.y)} ${spot ? "opened no card" : "is covered, so not tapped"}; under it: ${under || "nothing with a test id"}`);
     if (tries === 5) throw new Error(`tapping ${id}'s name tag five times opened no card`);
+    // Out from under whatever covers the tag: a step along the path, then one across it.
+    if (!spot) await (tries % 2 === 1 ? walkBy(target, "d", "x", 2) : walkBy(target, "s", "z", 1.5));
   }
 };
 
@@ -121,7 +142,7 @@ try {
   await walkBy(asker, "d", "x", 1.2);
   await walkBy(asker, "s", "z", 1);
 
-  await tapTagOf(leader, invitedId);
+  await tapTagOf(leader, invitedId, invited);
   await leader.getByTestId("fighter-card-party-invite").click();
   await leader.getByTestId("fighter-card-party-asked").waitFor();
   await leader.getByTestId("fighter-card-close").click();
@@ -134,7 +155,7 @@ try {
   await expect(leader, "the leader sees the teammate's name tag in party colours", leader.getByTestId("plains-mate-tag").first().waitFor().then(() => true, () => false));
   await leader.screenshot({ path: `${OUT}/plains-party-two.png` });
 
-  await tapTagOf(asker, leaderId);
+  await tapTagOf(asker, leaderId, leader);
   await asker.getByTestId("fighter-card-party-join").click();
   await asker.getByTestId("fighter-card-close").click();
   await leader.getByTestId("plains-party-ask").waitFor();
@@ -174,6 +195,10 @@ try {
   for (const [i, context] of browser.contexts().entries())
     for (const page of context.pages()) await page.screenshot({ path: `${OUT}/plains-party-failed-${i + 1}.png` }).catch(() => {});
 } finally {
+  // End back in the Garden, so the next check on this backend (or this one's next run) starts from there.
+  for (const context of browser.contexts())
+    for (const page of context.pages())
+      if ((await page.getByTestId("plains-me").count().catch(() => 0)) > 0) await backToGarden(page).catch(() => {});
   await browser.close();
 }
 
