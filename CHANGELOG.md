@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.84] - 2026-12-11
+
+### Changed
+- The web app loads about 640 KB less JavaScript before its first screen, on every page: the arcade games, the café's table games, Skia and the Plains' rules no longer come with the start of the app. They load when a game or the World opens, and the offline games still fetch them while you're online. Nothing looks different, and the phone apps are unchanged.
+
 ## [2.17.83] - 2026-12-11
 
 ### Fixed
