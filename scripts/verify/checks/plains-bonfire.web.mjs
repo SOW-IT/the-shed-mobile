@@ -115,6 +115,8 @@ try {
   await page.getByTestId("plains-rest-ring-on").waitFor({ state: "attached" });
   await page.getByTestId("plains-rest").waitFor({ state: "attached" });
   await expect(page, "the fountain's HP pill shows over the bonfire", page.getByTestId("fountain-hp").count().then((n) => n === 1));
+  const pill = await page.getByTestId("fountain-hp").getAttribute("aria-label");
+  await expect(page, `the pill says they rest at the bonfire (got "${pill}")`, /^Resting at the bonfire, \d+ of 425 HP$/.test(pill ?? ""));
   await expect(page, "the fountain's healing aura is on the Warrior", page.getByTestId("fountain-heal-aura").or(page.getByTestId("fountain-heal-aura-still")).count().then((n) => n === 1));
   const arrivedHp = await page.evaluate(() => window.seen.me.hp);
   await page.screenshot({ path: `${OUT}/plains-bonfire-2-resting.png` });
