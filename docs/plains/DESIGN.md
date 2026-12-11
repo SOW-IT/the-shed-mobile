@@ -1959,7 +1959,7 @@ Cleave, Charge and Iron Wall each open a pair at rank 10, built as PR 4's were. 
 - **Unhurt** (`keepSafe` in `shared/plains.ts`): Charge, Stunning Charge and Trample set the Warrior's `safe` window from the press to 250 ms (`RUSH_GRACE_MS`) after the rush stops, so no bump, move or poison tick hurts or knocks them back meanwhile; a longer window already running is kept. The phone's `bumpProof` (`predict.ts`) covers the same window from the cast's own `moveMs`, so it neither bounces you nor reports a touch.
 - **Stun**: each monster Charge hits is stunned (`daze`) for `chargeDazeMsOf` (1.5 s at rank 1 to 2 s at rank 10), a boss for half (`CHARGE_BOSS_DAZE`). Stunning Charge still never stuns a boss.
 - **Longer**: 2.5 units in 500 ms (was 1.2 in 400). 750 ms, at the old speed, kept the Warrior busy long enough to drop them under 15% ahead of the Archer at rank 10.
-- **Tests**: `shared/plainsCharge.test.ts`; `predict.test.ts` for the phone's window. **Check**: `plains-charge` (web) lines a seeded Lv. 30 Warrior (`CHARGE_PERSON`) up 1.9 to 2.4 units from a monster in The Ruins 2, charges, and checks the rush runs past 1.2 units, stars circle the monster, and no number comes up over the Warrior during the rush.
+- **Tests**: `shared/plainsCharge.test.ts`; `predict.test.ts` for the phone's window. **Check**: `plains-charge` (web) lines a seeded Lv. 30 Warrior (`CHARGE_PERSON`) up 2.1 to 2.45 units from a monster in The Ruins 2, charges, and checks the rush runs past 1.2 units, stars circle the monster, and no number comes up over the Warrior during the rush.
 
 ## Upgrades, PR 7 as built: animated previews of the upgrades (9 Dec 2026, `feat/plains-skill-tree-7`)
 
