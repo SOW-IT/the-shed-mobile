@@ -28,11 +28,11 @@ export const TestEnvironmentChip = () => {
       <Sheet
         visible={info}
         onClose={() => setInfo(false)}
-        title="Development Environment"
+        title="Development environment"
       >
         <View style={{ gap: spacing.sm }}>
           <Txt>
-            You&apos;re using the development (test) version of THE SHED, kept
+            You&apos;re using the development (test) version of The SHED, kept
             separate from the live app for trying things out.
           </Txt>
           <Txt style={{ color: t.muted }}>

@@ -103,7 +103,7 @@ export async function spotifyToken(ctx: ActionCtx, fresh = false): Promise<strin
   const response = await requestToken("grant_type=client_credentials");
   if (!response.ok)
     throw new ConvexError(
-      `Couldn't connect to Spotify (error ${response.status}). Try again in a moment.`,
+      "Couldn't connect to Spotify. Try again in a moment.",
     );
   const data = (await response.json()) as { access_token: string; expires_in?: number };
   if (canCacheToken()) {
@@ -126,7 +126,7 @@ async function spotifyGet(ctx: ActionCtx, url: string): Promise<Response> {
 export async function spotifyTrack(ctx: ActionCtx, id: string): Promise<SpotifyTrack> {
   const response = await spotifyGet(ctx, `https://api.spotify.com/v1/tracks/${id}`);
   if (!response.ok)
-    throw new ConvexError(`Couldn't look up that song on Spotify (error ${response.status}). Try again in a moment.`);
+    throw new ConvexError("Couldn't look up that song on Spotify. Try again in a moment.");
   return (await response.json()) as SpotifyTrack;
 }
 
@@ -154,7 +154,7 @@ export const searchTracks = action({
     });
     const response = await spotifyGet(ctx, `https://api.spotify.com/v1/search?${params}`);
     if (!response.ok)
-      throw new ConvexError(`Spotify search isn't working right now (error ${response.status}). Try again in a moment.`);
+      throw new ConvexError("Spotify search isn't working right now. Try again in a moment.");
     const data = (await response.json()) as { tracks?: { items?: (SpotifyTrack | null)[] } };
     return (data.tracks?.items ?? []).flatMap((track) =>
       track?.id && !track.is_local

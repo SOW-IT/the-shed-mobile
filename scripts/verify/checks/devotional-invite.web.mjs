@@ -105,7 +105,7 @@ try {
   await gone(page.getByText(`${MEMBERS} members`));
 
   // Invite Members: who can be invited, and who's already there.
-  await page.getByRole("button", { name: "Invite Members" }).first().click();
+  await page.getByRole("button", { name: "Invite members" }).first().click();
   expect("the invite sheet didn't open", await shown(page.getByPlaceholder("Search people")));
   expect("Dara can't be picked", await shown(invitee(DARA)));
   expect("Eli can't be picked", await shown(invitee(ELI)));

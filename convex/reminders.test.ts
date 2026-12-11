@@ -247,7 +247,7 @@ describe("design request reminders", () => {
       url: `/design-requests/${id}`,
     });
     const [email] = await emailsTo(t, HENRY);
-    expect(email.subject).toBe("Reminder: 1 thing is waiting on you in THE SHED");
+    expect(email.subject).toBe("Reminder: 1 thing is waiting on you in The SHED");
     expect(email.body).toContain("waiting on your approval for 1 day, needed by");
     expect(email.body).toContain("in 13 days");
     expect(email.body).toContain("turn these reminder emails off");
@@ -722,7 +722,7 @@ describe("the daily digest", () => {
     });
     const mail = await emailsTo(t, HENRY);
     expect(mail).toHaveLength(1);
-    expect(mail[0].subject).toBe("Reminder: 2 things are waiting on you in THE SHED");
+    expect(mail[0].subject).toBe("Reminder: 2 things are waiting on you in The SHED");
     expect(mail[0].body).toContain("$40 from mary@sow.org.au (Marketing), Paint: waiting on your HOD approval for 1 day");
     expect(mail[0].body).toContain("Design request: Poster for Events");
   });

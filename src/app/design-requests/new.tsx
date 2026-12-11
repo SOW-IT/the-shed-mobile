@@ -63,7 +63,7 @@ export default function DesignRequestFormScreen() {
   const goBack = () => backOr(router, "/design-requests");
   const title = existing
     ? `Edit ${designRequestName(existing.request).replace(/^Design/, "design")}`
-    : "New Design Request";
+    : "New design request";
 
   if (!authLoading && !isAuthenticated) {
     return (
@@ -132,7 +132,7 @@ export default function DesignRequestFormScreen() {
       onBack={goBack}
       footer={
         <FooterAction
-          title={saving ? "Saving…" : existing ? "Save Changes" : "Submit Request"}
+          title={saving ? "Saving…" : existing ? "Save changes" : "Submit request"}
           disabled={saving}
           note={error}
           onPress={() => void save()}
@@ -145,12 +145,12 @@ export default function DesignRequestFormScreen() {
           <Card>
             <Text style={[typography.headline, { color: t.text }]}>Is this for an event?</Text>
             <Muted>
-              Design requests aren&apos;t for events. For an event, make an Event Request instead:
+              Design requests aren&apos;t for events. For an event, make an event request instead:
               its Marketing form covers the event&apos;s design and promotion.
             </Muted>
             <Row>
               <Btn
-                title="Make an Event Request"
+                title="Make an event request"
                 variant="tonal"
                 icon={EVENT_REQUEST_ICON.outline}
                 onPress={() => router.replace("/event-requests/new")}

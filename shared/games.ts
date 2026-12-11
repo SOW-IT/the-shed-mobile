@@ -59,7 +59,7 @@ export const GAME_INFO: Record<ScoreGameId, { title: string; blurb: string }> = 
   },
   doubles: {
     title: "Doubles",
-    blurb: "Swipe to slide every tile that way. Two the same that meet become one, worth double. Make 2048, then keep going for more. The game ends when nothing can move.",
+    blurb: "Swipe to slide every tile that way. Two the same that meet become one, worth double. Make 2048, then keep going for more. The run ends when nothing can move.",
   },
   stack: {
     title: "Stack",

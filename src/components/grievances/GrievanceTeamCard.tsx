@@ -36,7 +36,7 @@ export const GrievanceTeamCard = ({ year }: { year: number }) => {
         />
         <ErrorBanner message={error} />
         <Btn
-          title="Save Grievance Team"
+          title="Save grievance team"
           loading={busy}
           disabled={unchanged || value.length === 0}
           onPress={() =>

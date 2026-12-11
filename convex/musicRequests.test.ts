@@ -292,24 +292,24 @@ describe("music request indexed duplicates", () => {
     [
       "see the review queue",
       (staff: Caller) => staff.query(api.musicRequests.toReview, {}),
-      "Only Praise Managers can review music requests.",
+      "Only Praise Managers can review song requests.",
     ],
     [
       "see declined requests",
       (staff: Caller) => staff.query(api.musicRequests.declined, {}),
-      "Only Praise Managers can view declined music requests.",
+      "Only Praise Managers can view declined song requests.",
     ],
     [
       "approve a request",
       (staff: Caller, requestId: Id<"musicRequests">) =>
         staff.mutation(api.musicRequests.approve, { requestId }),
-      "Only Praise Managers can approve music requests.",
+      "Only Praise Managers can approve song requests.",
     ],
     [
       "decline a request",
       (staff: Caller, requestId: Id<"musicRequests">) =>
         staff.mutation(api.musicRequests.decline, { requestId, reason: "No" }),
-      "Only Praise Managers can decline music requests.",
+      "Only Praise Managers can decline song requests.",
     ],
   ])("ordinary staff can't %s", async (_, act, error) => {
     const t = await setup();
@@ -1201,10 +1201,10 @@ describe("Praise List while acting as a role", () => {
       songsSkipReview: true,
     });
     await expect(admin.query(api.musicRequests.toReview, {})).rejects.toThrow(
-      "Only Praise Managers can review music requests.",
+      "Only Praise Managers can review song requests.",
     );
     await expect(admin.query(api.musicRequests.declined, {})).rejects.toThrow(
-      "Only Praise Managers can view declined music requests.",
+      "Only Praise Managers can view declined song requests.",
     );
   });
 
@@ -1225,7 +1225,7 @@ describe("Praise List while acting as a role", () => {
     expect(queue.map((row) => row._id)).toEqual([requestId]);
     await expect(
       admin.mutation(api.musicRequests.approve, { requestId }),
-    ).rejects.toThrow("Only Praise Managers can approve music requests.");
+    ).rejects.toThrow("Only Praise Managers can approve song requests.");
   });
 });
 
@@ -1461,10 +1461,10 @@ describe("Praise List review follow-up", () => {
     });
 
     expect(await scheduledPushes(t)).toEqual([
-      expect.objectContaining({ to: ADMIN, title: "New music request" }),
-      expect.objectContaining({ to: ADMIN, title: "New music request" }),
-      expect.objectContaining({ to: STAFF, title: "Music request approved" }),
-      expect.objectContaining({ to: STAFF, title: "Music request declined" }),
+      expect.objectContaining({ to: ADMIN, title: "New song request" }),
+      expect.objectContaining({ to: ADMIN, title: "New song request" }),
+      expect.objectContaining({ to: STAFF, title: "Song request approved" }),
+      expect.objectContaining({ to: STAFF, title: "Song request declined" }),
     ]);
   });
 
@@ -1496,25 +1496,25 @@ describe("Praise List review follow-up", () => {
       `Requested by: Hana Doe (${STAFF})`,
       "Note: For the Easter weekly",
       "",
-      "Open in THE SHED: https://theshed.sow.org.au/music?tab=review",
+      "Open in The SHED: https://theshed.sow.org.au/music?tab=review",
     ].join("\n");
     expect(await scheduledEmails(t)).toEqual([
-      { to: ADMIN, subject: "New music request: Way Maker", body },
+      { to: ADMIN, subject: "New song request: Way Maker", body },
       {
         to: "second.manager@sow.org.au",
-        subject: "New music request: Way Maker",
+        subject: "New song request: Way Maker",
         body,
       },
     ]);
     expect(await scheduledPushes(t)).toEqual([
       expect.objectContaining({
         to: ADMIN,
-        title: "New music request",
+        title: "New song request",
         body: 'Hana Doe requested "Way Maker"',
       }),
       expect.objectContaining({
         to: "second.manager@sow.org.au",
-        title: "New music request",
+        title: "New song request",
       }),
     ]);
   });
@@ -1532,7 +1532,7 @@ describe("Praise List review follow-up", () => {
     expect(await scheduledEmails(t)).toEqual([
       {
         to: ADMIN,
-        subject: "2 new music requests",
+        subject: "2 new song requests",
         body: [
           `${STAFF} requested 2 songs.`,
           "",
@@ -1543,7 +1543,7 @@ describe("Praise List review follow-up", () => {
           "",
           `Requested by: ${STAFF}`,
           "",
-          "Open in THE SHED: https://theshed.sow.org.au/music?tab=review",
+          "Open in The SHED: https://theshed.sow.org.au/music?tab=review",
         ].join("\n"),
       },
     ]);
@@ -1690,7 +1690,7 @@ describe("Praise List review follow-up", () => {
     });
     await expect(
       staff.mutation(api.musicRequests.approve, { requestId }),
-    ).rejects.toThrow("Only Praise Managers can approve music requests.");
+    ).rejects.toThrow("Only Praise Managers can approve song requests.");
 
     await t.run(async (ctx) => {
       const current = await ctx.db

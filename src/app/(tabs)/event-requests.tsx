@@ -212,7 +212,7 @@ export default function EventRequestsScreen() {
       footer={
         me.canRequestEvents ? (
           <FooterAction
-            title="+ New Event Request"
+            title="+ New event request"
             onPress={() => router.push("/event-requests/new")}
           />
         ) : undefined

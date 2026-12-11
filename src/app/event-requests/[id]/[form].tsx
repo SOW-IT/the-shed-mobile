@@ -89,7 +89,7 @@ const RemindButton = ({
   const recent = remindedToday(nudgedAt);
   return (
     <Btn
-      title={recent ? `Reminded ${timeAgo(nudgedAt!)}${nudgedByName ? ` by ${nudgedByName}` : ""}` : "Send Reminder"}
+      title={recent ? `Reminded ${timeAgo(nudgedAt!)}${nudgedByName ? ` by ${nudgedByName}` : ""}` : "Send reminder"}
       variant="tonal"
       icon="notifications-outline"
       disabled={recent}
@@ -313,7 +313,7 @@ export default function EventSubFormScreen() {
               disabled={busy}
               note={error}
               onPress={() => save(true)}
-              cancel={{ title: "Save Draft", onPress: () => save(false), disabled: busy }}
+              cancel={{ title: "Save draft", onPress: () => save(false), disabled: busy }}
               avoidKeyboard={false}
             />
           ) : undefined
@@ -343,7 +343,7 @@ export default function EventSubFormScreen() {
                         onPress={() => void run(() => approve({ id: event._id, form: kind }))}
                       />
                       <Btn
-                        title="Request Changes"
+                        title="Request changes"
                         variant="danger"
                         onPress={() => {
                           setReason("");
@@ -354,7 +354,7 @@ export default function EventSubFormScreen() {
                   ) : null}
                   <CommentsButton unread={unreadCount} onPress={() => setCommentsOpen(true)} />
                   {current.can.reopen ? (
-                    <Btn title="Reopen to Change" variant="ghost" onPress={() => setConfirmReopen(true)} />
+                    <Btn title="Reopen to change" variant="ghost" onPress={() => setConfirmReopen(true)} />
                   ) : null}
                   {current.can.remind ? (
                     <RemindButton
@@ -382,11 +382,11 @@ export default function EventSubFormScreen() {
       <Sheet
         visible={askingChanges}
         onClose={() => setAskingChanges(false)}
-        title="Request Changes"
+        title="Request changes"
         footer={
           <View style={{ gap: spacing.sm }}>
             <Btn
-              title="Request Changes"
+              title="Request changes"
               variant="danger"
               loading={busy}
               disabled={reason.trim() === ""}

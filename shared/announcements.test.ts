@@ -128,7 +128,7 @@ test("the email carries the message, who sent it and the link", () => {
     announcementEmail({ title: "T", message: "M", senderName: "Ada", link: "https://x/announcements/abc" })
   ).toEqual({
     subject: "T",
-    body: "M\n\n— Ada, via THE SHED\n\nOpen in THE SHED: https://x/announcements/abc",
+    body: "M\n\n— Ada, via The SHED\n\nOpen in The SHED: https://x/announcements/abc",
   });
 });
 
