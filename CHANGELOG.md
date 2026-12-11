@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.78] - 2026-12-11
+
+### Changed
+- The Plains does less work a frame, with nothing looking or playing differently: a grass tuft sways as one piece instead of three blades, a butterfly's two wings beat as one, and a monster's pose is worked out once a frame instead of five times. Standing in a field, the screen's style updates drop by about a quarter. Arrives over the air.
+
 ## [2.17.77] - 2026-12-11
 
 ### Fixed
