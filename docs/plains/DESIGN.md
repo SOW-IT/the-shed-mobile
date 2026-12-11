@@ -2362,7 +2362,7 @@ iOS Simulator, standing in The Plains 1, app CPU: 39.1% before, 38.9% after (no 
 
 **Left for later (needs a store build).**
 
-- Reanimated's `IOS_SYNCHRONOUSLY_UPDATE_UI_PROPS` (and `ANDROID_SYNCHRONOUSLY_UPDATE_UI_PROPS`) static flags apply transform and opacity straight to the native views without a shadow-tree commit. That is most of the UI thread's work standing in a field. They are native flags (`package.json` → `reanimated.staticFeatureFlags`), so they change the fingerprint and wait for a store build; try them on a staging build first.
+- Reanimated's `IOS_SYNCHRONOUSLY_UPDATE_UI_PROPS` (and `ANDROID_SYNCHRONOUSLY_UPDATE_UI_PROPS`) static flags apply transform and opacity straight to the native views without a shadow-tree commit. That is most of the UI thread's work standing in a field. They are native flags (`package.json` → `reanimated.staticFeatureFlags`). `@expo/fingerprint` hashes only `package.json`'s scripts, so `fingerprint.config.js` hashes the flags as an extra source: turning one on changes the fingerprint, and over-the-air updates stop until a store build has it. #890 turned the iOS flag on and merged ahead of a store build, which stopped 2.17.74's update; #894 took it back out. Turn it on in the PR that goes with the next store build, after trying it on a staging build.
 - The Simulator's numbers need a Release native build to be trusted; the dev client is a debug build.
 
 ## Obsidian and Dragonscale armour, Lv. 40 and 50 weapons (10 Dec 2026, `feat/plains-gear-40-50`)
