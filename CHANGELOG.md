@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.76] - 2026-12-11
+
+### Fixed
+- Phones get over-the-air updates again. The iPhone animation change from the last release needed a new App Store build, so the update couldn't reach phones; it's taken back out here and comes back with the next store build.
+
 ## [2.17.75] - 2026-12-11
 
 ### Fixed
