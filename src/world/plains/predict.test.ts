@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { addFighter, advance, FIELD_TOP, headingToLock, lockOn, GATE_SPOTS, PIERCE_MS, PIERCE_SAFE_LEEWAY_MS, pierceSafeMs, inBounds, KNOCK_MS, KNOCKBACK, knockFor, newFighter, newField, PLAINS, PLAINS_MAPS, PRESS_KEEP_MS, steer, SWING_MS, swingMs, TREE_TRUNK, treesOf, type PlainsMap } from "../../../shared/plains";
-import { dodgeSafeMs } from "../../../shared/plainsJobs";
+import { dodgeSafeMs, RUSH_GRACE_MS } from "../../../shared/plainsJobs";
 import type { SeenFighter } from "../../../shared/plainsRoom";
 import { randomLook, WALK_SPEED } from "../../../shared/world";
 import { bumpProof, heardOwn, hpWhileDrinking, LEAD_MS, moveOwn, nextAttackFacing, nextLocalSwing, pushOwn, safeAfterCast, safeAfterRelease, shownOwn, shownSwingAt, startOwn, type AttackFacing, type Own } from "./predict";
@@ -429,10 +429,14 @@ describe("Dodge's bump-proof window on the phone", () => {
     expect(bumpProof(null, 0, 100)).toBe(false);
   });
 
-  test("Trample's run is bump-proof for as long as it runs, as in the room, and no longer", () => {
-    expect(bumpProof({ skill: "trample", at: 0, moveMs: 450 }, 0, 449)).toBe(true);
-    expect(bumpProof({ skill: "trample", at: 0, moveMs: 450 }, 0, 450)).toBe(false);
-    expect(bumpProof({ skill: "stunningcharge", at: 0, moveMs: 400 }, 0, 100)).toBe(false);
+  test("Charge, Stunning Charge and Trample are bump-proof from the press until the grace after the run, as in the room, and no longer", () => {
+    for (const skill of ["rush", "stunningcharge", "trample"] as const) {
+      expect(bumpProof({ skill, at: 0, moveMs: 450 }, 0, 0), skill).toBe(true);
+      expect(bumpProof({ skill, at: 0, moveMs: 450 }, 0, 450 + RUSH_GRACE_MS - 1), skill).toBe(true);
+      expect(bumpProof({ skill, at: 0, moveMs: 450 }, 0, 450 + RUSH_GRACE_MS), skill).toBe(false);
+    }
+    // A Charge that stopped early, at the first monster, is safe only until the grace after that.
+    expect(bumpProof({ skill: "rush", at: 0, moveMs: 200 }, 0, 200 + RUSH_GRACE_MS)).toBe(false);
   });
 });
 

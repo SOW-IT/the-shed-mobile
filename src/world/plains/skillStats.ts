@@ -4,6 +4,7 @@ import { cooldownOf, damageShare, type SkillId } from "../../../shared/plainsSki
 import {
   backstabCritOf,
   cleaveArea,
+  chargeDazeMsOf,
   dazeMsOf,
   dodgeSafeMs,
   fallingStar,
@@ -188,7 +189,7 @@ const jobSkillStats = (id: JobSkillId, rank: number): Stat[] => {
   }
   if (id === "cleave") return [{ kind: "damage", value: percent(cleaveArea(rank, Infinity).share) }, { kind: "reach", value: units(jobReach(id, rank)) }, cooldown];
   if (id === "fanofknives") return [{ kind: "damage", value: percent(jobDamageShare(id, rank)) }, { kind: "area", value: units(jobRadius(id, rank)) }, cooldown];
-  if (id === "rush") return [{ kind: "damage", value: percent(jobDamageShare(id, rank)) }, { kind: "distance", value: units(jobDistance(id, rank)) }, cooldown];
+  if (id === "rush") return [{ kind: "damage", value: percent(jobDamageShare(id, rank)) }, { kind: "stun", value: `${Math.round(chargeDazeMsOf(rank) / 10) / 100}s` }, { kind: "distance", value: units(jobDistance(id, rank)) }, cooldown];
   return [{ kind: "damage", value: percent(jobDamageShare(id, rank)) }, ...reach, cooldown];
 };
 

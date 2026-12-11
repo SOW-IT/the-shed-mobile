@@ -1112,7 +1112,7 @@ Class skills (rank 1 to rank 10; "x2" is two hits; cooldowns are the table's tim
 | Dodge | Rogue | cast (escape) | 3 s to 2 s (2.31 to 1.54) | 1.8 units sideways (left of facing, or the stick) in 150 ms, untouchable 400 to 490 ms |
 | Fan of Knives | Rogue | cast | 11.7 s to 8.2 s (9 to 6.3) | every monster within 2.2 to 3.1 units at 150 ms, 80% to 125% |
 | Cleave | Warrior | charge | 13 s to 9.5 s (10 to 7.3) | full at 1.2 s, least 0.3 s; reach 1.8 growing to 2.8..3.52 in the Heavy attack's arc, damage 60% growing to 220%..310%, lands 150 ms after release |
-| Charge | Warrior | cast | 11.7 s to 8.2 s (9 to 6.3) | rush up to 1.2 units in 400 ms, stopping at the first monster; it and others within 1.2 of the stop take 150% to 240%, knocked back 1.6; not an escape (no shield) |
+| Charge | Warrior | cast | 11.7 s to 8.2 s (9 to 6.3) | rush up to 2.5 units in 500 ms (was 1.2 in 400 ms until 11 Dec 2026), stopping at the first monster; it and others within 1.2 of the stop take 150% to 240%, knocked back 1.6, and are stunned 1.5 s to 2 s (a boss half that); nothing hurts or knocks the Warrior back from the press until 250 ms after the rush stops |
 | Iron Wall | Warrior | cast | 26 s to 20.2 s (20 to 15.5) | 30% to 39% less damage taken (never below 1) for 6 s to 8.7 s |
 
 **Damage and reach balance (6 Dec 2026).** Daniel: "for archer and mage, they should do less dmg per second than warrior (since they are ranged), and their range shouldn't be as big as it is (maybe a bit lower than current) and rogue should do the most dmg per second, after considering all the skills as well (and critical hits)". Each basic attack now has a damage share (`JOB_BASICS[job].share`, the weapon roll times it), and the Mage's and Archer's reaches came down (Mage 5 to 4.5, Archer 6.5 to 5.5). Twin Claw, Double Shot, Roll Shot and Arrow Rain take their reach from their class's basic (`reach: [JOB_BASICS.<job>.reach, 0]`), so no ranged skill outreaches its basic, and Arrow Rain's spot (`rainSpot`) and the line shots use the same number. Swing, cast and cooldown timings are unchanged.
@@ -1794,7 +1794,7 @@ Parents at rank 10, from the code on 8 Dec (after #842): Twin Claw 2 x 145%, 5.5
 | Rogue | Fan of Knives | Dagger Volley | A forward fan with long reach, the Rogue's only ranged hit | 140% in a fan 4.5 units long, 8.2 s | 220% in a fan 5.5 units long, 8.2 s |
 | Warrior | Cleave | Crushing Blow | Hold, then one great hit on one monster | Up to 440%, 10.4 s | Up to 630%, 9.5 s (0.1 s less a rank) |
 | Warrior | Cleave | Whirlwind | Hold, then a swing all the way round you | Up to 350% within 3.0 units, 10.4 s | Up to 480% within 3.6 units, 9.5 s |
-| Warrior | Charge | Stunning Charge | Rush into one monster and stun it | 280%, stunned 1.5 s, 8.2 s | 400%, stunned 3 s, 8.2 s |
+| Warrior | Charge | Stunning Charge | Rush into one monster and stun it (Charge stuns too since 11 Dec 2026) | 280%, stunned 1.5 s, 8.2 s | 400%, stunned 3 s, 8.2 s |
 | Warrior | Charge | Trample | Rush further and through, hitting every monster on the way | 260% along 4 units, 8.2 s | 360% along 5 units, 8.2 s |
 | Warrior | Iron Wall | Fortress | The biggest guard, you alone; nothing knocks you back | 45% less for 9 s, 20.2 s | 60% less for 12 s, 20.2 s |
 | Warrior | Iron Wall | War Cry | A guard shared with every player near you (not only your party); monsters near you, bosses too, turn on you | You 42%, others within 3 units 25%, 9 s, 20.2 s | You 50%, others within 4 units 40%, 12 s, 20.2 s |
@@ -1951,6 +1951,15 @@ Cleave, Charge and Iron Wall each open a pair at rank 10, built as PR 4's were. 
 - **Older phones, a fifth round (ADR 0026).** `UPGRADE_SET` is 5. A phone from before this build (round 4 or earlier) is told these six by the skill they come from, and pressing Cleave (held), Charge or Iron Wall there casts the upgrade taken. `steady` is sent only to phones from classes on, as `wallUntil` is.
 - **On screen.** `WarriorFx.tsx`: Crushing Blow's sword path, crack and shockwave; Whirlwind's sweep and its hold circle; War Cry's shout; Fortress's shell; a stunned monster's stars. Stunning Charge and Trample draw as Charge does (its aura and trail). agy could not sign in for this PR, so these were drawn by hand to match `RogueFx.tsx`. Icons are Ionicons (`hammer-sharp`, `sync-circle`, `star-half`, `footsteps-sharp`, `shield-sharp`, `megaphone`).
 - **Check.** `plains-warrior-upgrades` (web): two seeded Warriors cast all six in The Plains 1.
+
+### Charge, unhurt and stunning (Daniel, 11 Dec 2026)
+
+"pls change the charge move on warrior, make it so the warrior becomes invincible and the enemies are stunned and the charge itself is longer, so bad i always get recoil." The recoil was a touch: Pierce's lunge and Trample's run already took no bump, Charge's didn't, so running into a pack hurt and knocked the Warrior back.
+
+- **Unhurt** (`keepSafe` in `shared/plains.ts`): Charge, Stunning Charge and Trample set the Warrior's `safe` window from the press to 250 ms (`RUSH_GRACE_MS`) after the rush stops, so no bump, move or poison tick hurts or knocks them back meanwhile; a longer window already running is kept. The phone's `bumpProof` (`predict.ts`) covers the same window from the cast's own `moveMs`, so it neither bounces you nor reports a touch.
+- **Stun**: each monster Charge hits is stunned (`daze`) for `chargeDazeMsOf` (1.5 s at rank 1 to 2 s at rank 10), a boss for half (`CHARGE_BOSS_DAZE`). Stunning Charge still never stuns a boss.
+- **Longer**: 2.5 units in 500 ms (was 1.2 in 400). 750 ms, at the old speed, kept the Warrior busy long enough to drop them under 15% ahead of the Archer at rank 10.
+- **Tests**: `shared/plainsCharge.test.ts`; `predict.test.ts` for the phone's window. **Check**: `plains-charge` (web) lines a seeded Lv. 30 Warrior (`CHARGE_PERSON`) up 1.9 to 2.4 units from a monster in The Ruins 2, charges, and checks the rush runs past 1.2 units, stars circle the monster, and no number comes up over the Warrior during the rush.
 
 ## Upgrades, PR 7 as built: animated previews of the upgrades (9 Dec 2026, `feat/plains-skill-tree-7`)
 

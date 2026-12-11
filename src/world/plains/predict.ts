@@ -1,5 +1,5 @@
 import { inBounds, maxHp, moveToward, PIERCE_MS, pierceSafeMs, PRESS_KEEP_MS, slideStep, SWING_MS, trampling, walkSpeed, walkStep, type Cast, type PlainsMap, type Push } from "../../../shared/plains";
-import { isJobSkillId, isLungeStab, jobSafeMs, type CastSkill, type Job } from "../../../shared/plainsJobs";
+import { isJobSkillId, isLungeStab, isRushSkill, jobSafeMs, RUSH_GRACE_MS, type CastSkill, type Job } from "../../../shared/plainsJobs";
 import { POTIONS, type PotionId } from "../../../shared/plainsPotions";
 import type { SeenFighter, Stick } from "../../../shared/plainsRoom";
 
@@ -149,5 +149,8 @@ export const safeAfterCast = (skill: CastSkill, level: number, now: number, safe
 
 export const safeAfterRelease = (skill: CastSkill, heldMs: number, now: number, safeUntil: number) => (skill === "pierce" ? Math.max(safeUntil, now + pierceSafeMs(heldMs)) : safeUntil);
 
+/** Charge and its upgrades: nothing touches you from the press until a moment after the rush stops, as on the room. */
+const rushSafe = (cast: Pick<Cast, "skill" | "at" | "moveMs"> | null, now: number) => cast !== null && isRushSkill(cast.skill) && now >= cast.at && now < cast.at + (cast.moveMs ?? 0) + RUSH_GRACE_MS;
+
 export const bumpProof = (cast: Pick<Cast, "skill" | "at" | "moveMs"> | null, safeUntil: number, now: number) =>
-  now < safeUntil || (cast !== null && (cast.skill === "pierce" || isLungeStab(cast.skill)) && now < cast.at + PIERCE_MS) || trampling(cast, now);
+  now < safeUntil || (cast !== null && (cast.skill === "pierce" || isLungeStab(cast.skill)) && now < cast.at + PIERCE_MS) || trampling(cast, now) || rushSafe(cast, now);
