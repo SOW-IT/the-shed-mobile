@@ -6,6 +6,11 @@ import { radius, spacing, fixedColours } from "@/theme";
 // it the number spilled out of its circle at the largest text sizes.
 export const BADGE_MAX_FONT_SCALE = 1.4;
 
+// Text in a bar of fixed height (the top bar's title, the tabs under it, an
+// avatar's initials) grows this far and no further, as iOS caps its own
+// navigation bars. At the largest sizes the title was cut in half.
+export const CHROME_MAX_FONT_SCALE = 1.3;
+
 export const styles = StyleSheet.create({
   screen: { flex: 1 },
   tabBar: {
@@ -373,11 +378,13 @@ export const styles = StyleSheet.create({
     // At least 50, and taller rather than clipped at large text sizes.
     minHeight: 50,
     paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.md,
     borderRadius: radius.lg - 2,
     alignItems: "center",
     justifyContent: "center",
   },
-  footerActionText: { fontSize: 16, fontWeight: "700", letterSpacing: -0.2 },
+  // Centred, so a label that wraps at large text sizes stays in the middle.
+  footerActionText: { fontSize: 16, fontWeight: "700", letterSpacing: -0.2, textAlign: "center" },
   footerSecondary: {
     flexDirection: "row",
     gap: 6,

@@ -9,7 +9,7 @@ import { FooterHeightContext } from "./buttons";
 import { Toast, ToastState } from "./feedback";
 import { Segment } from "./forms";
 import { FadeInView } from "./primitives";
-import { BADGE_MAX_FONT_SCALE, styles } from "./styles";
+import { BADGE_MAX_FONT_SCALE, CHROME_MAX_FONT_SCALE, styles } from "./styles";
 
 const NEAR_BOTTOM = 600;
 
@@ -191,6 +191,7 @@ export const TabBar = ({
             <View style={styles.tabLabelRow}>
               <Text
                 numberOfLines={1}
+                maxFontSizeMultiplier={CHROME_MAX_FONT_SCALE}
                 style={[
                   styles.tabText,
                   { color: selected ? t.text : t.muted },
