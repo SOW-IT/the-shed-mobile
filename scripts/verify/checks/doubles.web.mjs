@@ -273,7 +273,7 @@ await run("resume", { width: 390, height: 844 }, async (page) => {
   await id(page, "doubles-end-ask-yes").getByRole("button", { name: "End run" }).click();
   await id(page, "game-over").waitFor({ timeout: 10_000 });
   const detail = await id(page, "game-over-detail").textContent();
-  await expect(page, `the card says the game was ended (${detail})`, /ended this game/.test(detail ?? ""));
+  await expect(page, `the card says the run was ended (${detail})`, /ended this run/.test(detail ?? ""));
   await expect(page, "an ended run is no longer saved", until(async () => (await savedMoves(page)) === null));
   await id(page, "game-over-back").getByRole("button", { name: "Go back" }).click();
   await id(page, "games-open-doubles").click();
