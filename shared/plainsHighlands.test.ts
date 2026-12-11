@@ -105,7 +105,7 @@ describe("The Highlands 1 to 3 (round 11's PR 4)", () => {
     expect(PLAINS.forest3.portals.map((p) => p.to)).toEqual(["forest2", "highlands1"]);
     expect(PLAINS.highlands1.portals.map((p) => p.to)).toEqual(["forest3", "highlands2"]);
     expect(PLAINS.highlands2.portals.map((p) => p.to)).toEqual(["highlands1", "highlands3", "ruins1"]);
-    expect(PLAINS.highlands3.portals.map((p) => p.to)).toEqual(["highlands2", "desert1", "outpost"]);
+    expect(PLAINS.highlands3.portals.map((p) => p.to)).toEqual(["highlands2", "outpost"]);
     expect(HIGHLANDS.map(recommendedLabel)).toEqual(["Lv. 18-21", "Lv. 21-24", "Lv. 24-27"]);
     expect(HIGHLANDS.map(levelToEnter)).toEqual([18, 21, 24]);
     expect(tooLowFor(17, "highlands1")).toBe(true);

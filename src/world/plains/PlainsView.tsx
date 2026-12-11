@@ -81,6 +81,8 @@ import { ReadyBorder, ReadyHalo, ReadyIcon, useReadyFlash } from "./ReadyFlash";
 import { touchOf, unturnedTouches } from "./touches";
 import { BODY_REACH, bodyGap, fieldTap, onBody, unmodified } from "./fieldTap";
 import { KEEPER_TAP, KeeperArt } from "./KeeperArt";
+import { FountainHeal, FountainHp } from "./FountainHp";
+import { HEALING_SPOTS, healingSpotAt } from "@shared/plainsFountain";
 import { fieldKeeperIn as keeperIn } from "@shared/plainsShops";
 import { offButton, touchAsk, withOff } from "./skillQueue";
 import { KeysCard } from "../KeysCard";
@@ -1298,8 +1300,52 @@ const FieldShown = ({ frames, size, bottomClear, bagX, map, look, mark, buttons,
   return (
     <>
       <Scene frames={frames} size={size} bottomClear={bottomClear} map={map} look={look} mark={mark} buttons={buttons} calm={calm} />
+      {restSpotIn(map) ? <FieldRest frames={frames} size={size} bottomClear={bottomClear} map={map} /> : null}
       <FieldEffects frames={frames} size={size} bottomClear={bottomClear} bagX={bagX} />
     </>
+  );
+};
+
+type RestSpot = (typeof HEALING_SPOTS)[number];
+const restSpotIn = (map: PlainsMap): RestSpot | null => HEALING_SPOTS.find((spot) => spot.place === map) ?? null;
+const restingIn = (map: PlainsMap, view: FieldView | null) => view !== null && !view.me.dead && healingSpotAt(map, view.me) !== null;
+
+/** The bonfire's healing area, as the Garden draws the fountain's: a faint ring, brighter while you stand in it (Daniel, 11 Dec). */
+const RestRing = ({ frames, flat, map, spot }: { frames: Frames<FieldView>; flat: PlainsCamera; map: PlainsMap; spot: RestSpot }) => {
+  const on = useFrame(frames, (view) => restingIn(map, view));
+  const at = flat.project([spot.x, 0, spot.z]);
+  const width = 2 * spot.reach * flat.k;
+  const height = width * TILT;
+  return (
+    <View
+      pointerEvents="none"
+      style={[styles.restRing, { zIndex: GROUND_DEPTH + 1, left: at.x - width / 2, top: at.y - height / 2, width, height, borderRadius: width / 2, borderWidth: on ? 3 : 2, borderColor: on ? colours.fountainRingOn : colours.fountainRing }]}
+      testID={on ? "plains-rest-ring-on" : "plains-rest-ring"}
+    />
+  );
+};
+
+/** While you stand at the bonfire: the fountain's HP pill over it, and its healing aura on you. The room heals you. */
+const FieldRest = ({ frames, size, bottomClear, map }: { frames: Frames<FieldView>; size: Stage; bottomClear: number; map: PlainsMap }) => {
+  const here = useFrame(frames, (view) => restingIn(map, view));
+  return here ? <LiveRest frames={frames} size={size} bottomClear={bottomClear} map={map} /> : null;
+};
+
+const LiveRest = ({ frames, size, bottomClear, map }: { frames: Frames<FieldView>; size: Stage; bottomClear: number; map: PlainsMap }) => {
+  const view = useFrame(frames, (frame) => frame);
+  const now = view?.now ?? 0;
+  const clock = useCallback(() => now, [now]);
+  const cam = camFor(size, view, bottomClear);
+  const spot = restSpotIn(map);
+  if (!cam || !view || !spot) return null;
+  const { me } = view;
+  const rest = { hp: me.hp, most: maxHp(me.level, me.job), clock };
+  const top = cam.project([spot.x, 1.6, spot.z]);
+  return (
+    <View pointerEvents="none" style={StyleSheet.absoluteFill} testID="plains-rest">
+      <FountainHeal foot={cam.project([me.x, 0, me.z])} head={cam.project([me.x, 1.55, me.z])} scale={cam.k} rest={rest} floats={false} />
+      <FountainHp x={top.x} y={top.y} rest={rest} spot="bonfire" />
+    </View>
   );
 };
 
@@ -1533,6 +1579,7 @@ const Scene = ({ frames, size, bottomClear, map, look, mark, buttons, calm }: Om
   const nearOf = useMemo(() => nearPointsOn(flat), [flat]);
   const sign = PLAINS[map].signpost;
   const keeper = keeperIn(map);
+  const restSpot = restSpotIn(map);
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
       <Reanimated.View style={[StyleSheet.absoluteFill, sliding]} testID="plains-world">
@@ -1549,6 +1596,7 @@ const Scene = ({ frames, size, bottomClear, map, look, mark, buttons, calm }: Om
         {PLAINS[map].shut ? <FieldShutGate frames={frames} size={size} bottomClear={bottomClear} flat={flat} map={map} buttons={buttons} /> : null}
         {sign ? <SignpostView cam={flat} sign={sign} mark={mark} now={artNow} /> : null}
         {keeper ? <KeeperArt cam={flat} keeper={keeper} /> : null}
+        {restSpot ? <RestRing frames={frames} flat={flat} map={map} spot={restSpot} /> : null}
         <FieldTrees frames={frames} size={size} bottomClear={bottomClear} flat={flat} map={map} nearOf={nearOf} />
         {hasMeadow(map) ? <FieldPlants frames={frames} size={size} bottomClear={bottomClear} flat={flat} calm={calm} /> : null}
         <Cast frames={frames} size={size} bottomClear={bottomClear} flat={flat} look={look} map={map} calm={calm} />
@@ -2166,7 +2214,7 @@ const Effects = ({ cam, view, bagAt }: { cam: PlainsCamera; view: FieldView; bag
           const at = cam.project([who.x, 1.7, who.z]);
           return (
             <View key={e.id} pointerEvents="none" style={StyleSheet.absoluteFill}>
-              <DrinkAura cam={cam} at={who} age={age} potion={e.potion} />
+              {e.rest ? null : <DrinkAura cam={cam} at={who} age={age} potion={e.potion} />}
               <Text style={[styles.heal, { left: at.x - 40, top: at.y - 30 - (age / DAMAGE_MS) * 30, opacity: 1 - age / DAMAGE_MS }]} testID="plains-heal">
                 {`+${e.amount}`}
               </Text>
@@ -2480,6 +2528,7 @@ const styles = StyleSheet.create({
   portalText: { paddingHorizontal: 10, paddingVertical: 3, borderRadius: 999, overflow: "hidden", backgroundColor: colours.pill, color: hud.card, fontSize: 11, fontWeight: "700" },
   shadow: { position: "absolute", backgroundColor: garden.shadow },
   stompWave: { position: "absolute", borderWidth: 4, borderColor: colours.stompRing },
+  restRing: { position: "absolute", backgroundColor: "transparent" },
   bossBanner: { position: "absolute", alignSelf: "center", backgroundColor: colours.bossBannerBg, borderWidth: 1.5, borderColor: colours.bossBannerRim, borderRadius: 16, paddingHorizontal: 18, paddingVertical: 8 },
   bossBannerText: { color: colours.exp, fontSize: 14, fontWeight: "900", ...textShadow },
   damage: { position: "absolute", width: 80, textAlign: "center", color: hud.card, fontSize: 22, fontWeight: "900", textShadowColor: colours.damageShadow, textShadowOffset: { width: 0, height: 2 }, textShadowRadius: 0 },
