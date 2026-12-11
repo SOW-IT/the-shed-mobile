@@ -43,7 +43,9 @@ describe("the Skills card's stat chips", () => {
     expect(statsOf("ironwall", 1)[0]).toEqual({ kind: "guard", value: "-30% 6s" });
     expect(statsOf("dodge", 1)[0]).toEqual({ kind: "safe", value: "0.4s" });
     expect(statsOf("cleave", 1).map((stat) => stat.kind)).toEqual(["damage", "reach", "cooldown"]);
-    expect(statsOf("rush", 1).map((stat) => stat.kind)).toEqual(["damage", "distance", "cooldown"]);
+    expect(statsOf("rush", 1).map((stat) => stat.kind)).toEqual(["damage", "stun", "distance", "cooldown"]);
+    expect(statsOf("rush", 1)[1]).toEqual({ kind: "stun", value: "1.5s" });
+    expect(statsOf("rush", 10)[1]).toEqual({ kind: "stun", value: "2s" });
     expect(statsOf("blink", 1).map((stat) => stat.kind)).toEqual(["distance", "cooldown"]);
     expect(statsOf("fanofknives", 1).map((stat) => stat.kind)).toEqual(["damage", "area", "cooldown"]);
     expect(statsOf("rollshot", 1).map((stat) => stat.kind)).toEqual(["damage", "reach", "cooldown"]);
