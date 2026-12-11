@@ -18,6 +18,7 @@ const SELF_HEAL = 25;
 const OTHERS_HEAL = 50;
 const FULL_HOLD_MS = 1700;
 const CLOSE_ENOUGH = 1.2;
+const OFF_THE_GATE = 3;
 
 mkdirSync(OUT, { recursive: true });
 // A fresh pair each run: a heal stays healed, and the same pair's fifth run had no HP left to heal.
@@ -89,6 +90,12 @@ const intoPlains = async (email) => {
   await page.getByTestId("plains-connecting").waitFor({ state: "detached" });
   await page.waitForFunction(() => window.healSeen.me !== null);
   await page.waitForFunction(hpText);
+  // Off the arrival spot, away from the gate back to the Garden (as plains-party does): that spot is 1.7 from the
+  // gate, whose pad reaches 0.8, and a snail's bump knocks a fighter 1 back onto it, home 1.5 s later.
+  const fromX = await page.evaluate(() => window.healSeen.me.x);
+  await page.keyboard.down("ArrowRight");
+  await page.waitForFunction(({ fromX, off }) => window.healSeen.me.x - fromX >= off, { fromX, off: OFF_THE_GATE }, { timeout: 8000 }).catch(() => console.log("stepping off the arrival spot stopped short"));
+  await page.keyboard.up("ArrowRight");
   return page;
 };
 
