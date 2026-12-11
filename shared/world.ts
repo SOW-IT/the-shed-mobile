@@ -620,8 +620,7 @@ export const PORTALS: Record<Place, readonly Portal[]> = {
   ],
   highlands3: [
     { to: "highlands2", x: 0, z: 7 },
-    { to: "desert1", x: 0, z: -10 },
-    { to: "outpost", x: 3.2, z: 3 },
+    { to: "outpost", x: 0, z: -10 },
   ],
   ruins1: [
     { to: "highlands2", x: 0, z: 7 },
@@ -646,9 +645,8 @@ export const PORTALS: Record<Place, readonly Portal[]> = {
     { to: "desert1", x: 0, z: -10 },
   ],
   desert1: [
-    { to: "highlands3", x: 0, z: 7 },
+    { to: "mountains3", x: 0, z: 7 },
     { to: "desert2", x: 0, z: -10 },
-    { to: "mountains3", x: 3.2, z: 3 },
   ],
   desert2: [
     { to: "desert1", x: 0, z: 7 },

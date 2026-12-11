@@ -46,6 +46,7 @@ import { cooldownOf, damageShare, type Learned, type SkillId } from "./plainsSki
 import type { Combat } from "./plainsCombat";
 import { PARTY_MAX, PARTY_MIN_APP_VERSION, partyExp, partyMates, type PartyView } from "./plainsParty";
 import { DANIEL_KIM, WALK_SPEED } from "./world";
+import { FOUNTAIN_EVERY_MS, healingSpotAt, healPerTick } from "./plainsFountain";
 
 export const PLAINS_MAPS = ["plains1", "plains2", "plains3", "forest1", "forest2", "forest3", "beach1", "beach2", "highlands1", "highlands2", "highlands3", "ruins1", "ruins2", "ruins3", "mountains1", "mountains2", "mountains3", "desert1", "desert2", "desert3", "outpost"] as const;
 export type PlainsMap = (typeof PLAINS_MAPS)[number];
@@ -1234,8 +1235,9 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     start: { x: -9.4, z: 6.4 },
     portals: [
       { to: "highlands2", ...NEAR_GATE, title: "The Highlands 2" },
-      { to: "desert1", ...FAR_GATE, title: "The Desert 1" },
-      { to: "outpost", ...BRANCH_GATE, title: "The Outpost" },
+      // No gate to The Desert 1 (Daniel, 11 Dec: "for highlands 3, it shouldn't connect directly to desert 1"): the way on
+      // is The Outpost, so it takes the far gate the Desert's had.
+      { to: "outpost", ...FAR_GATE, title: "The Outpost" },
     ],
     signpost: { ...SIGNPOST_SPOT, quests: "highlands3" },
     trees: fieldTrees("highlands3", ["pine", "round"], [[6.4, -4.4], [2.4, -2.2], [-3, -4], [-5.8, -1.4], [-2.2, 1.2], [-4.4, 5.2], [4.4, 2]]),
@@ -1333,9 +1335,9 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     monsters: ["scorpion", "scorpion", "sand-worm"],
     start: { x: -9.4, z: 6.4 },
     portals: [
-      { to: "highlands3", ...NEAR_GATE, title: "The Highlands 3" },
+      // The way back is The Mountains 3 alone since The Highlands 3's gate went (Daniel, 11 Dec), so it takes the near gate.
+      { to: "mountains3", ...NEAR_GATE, title: "The Mountains 3" },
       { to: "desert2", ...FAR_GATE, title: "The Desert 2" },
-      { to: "mountains3", ...BRANCH_GATE, title: "The Mountains 3" },
     ],
     signpost: { ...SIGNPOST_SPOT, quests: "desert1" },
     trees: fieldTrees("desert1", ["cactus", "palm", "cactus"], [[-5.6, -3.8], [0.2, -4.5], [6.2, -3], [-4.4, 1.4], [-1, 2.8], [4.6, 1.2], [6.6, 5]]),
@@ -1525,6 +1527,8 @@ export type Fighter = {
   ultimate: UltimateOn | null;
   /** A scorpion's poison: the monster that stung, how many hits of it are left and when the next lands. */
   poison?: Poisoned | null;
+  /** Since when they've stood at the map's healing spot (The Outpost's bonfire), counted on by one tick per heal. */
+  restSince?: number | null;
 };
 type Poisoned = { monster: number; kind: MonsterKind; left: number; next: number };
 
@@ -1599,7 +1603,7 @@ export type FieldEvent =
   | { kind: "hit"; monster: number; by: string; damage: number; x: number; z: number; at: number; skill?: CastSkill; left?: number; crit?: boolean; from?: Spot; /** How wide the burst around this hit is drawn (Fireball). */ burst?: number; /** Where this hit pushes its monster from, when that isn't the fighter: the middle of a burst. */ pushedFrom?: Spot; /** The spot this hit drags its monster toward, instead of knocking it back: the middle of a wormhole (Warp). */ pull?: Spot }
   | { kind: "cast"; fighter: string; skill: CastSkill; at: number; x: number; z: number; heading: number; to?: Spot; target?: number | null; size?: number; lasts?: number; spot?: Spot }
   | { kind: "fizzle"; fighter: string; skill: CastSkill }
-  | { kind: "heal"; fighter: string; by: string; healed: number }
+  | { kind: "heal"; fighter: string; by: string; healed: number; /** A healing spot's tick (The Outpost's bonfire), not a skill's. */ rest?: true }
   | { kind: "miss"; fighter: string; from?: Spot; to?: Spot }
   | { kind: "shot"; fighter: string; skill: CastSkill; from: Spot; to: Spot; /** When it was loosed on the room's clock, which a catch-up batch's stamp may be past: its hits carry the same. */ at?: number }
   /** `blocked`: how much of the hit a shield took (Guardian Light); `damage` is what got through, 0 when it took it all. */
@@ -4227,6 +4231,28 @@ const standOnPortal = (field: Field, f: Fighter, events: FieldEvent[]) => {
   events.push({ kind: "portal", fighter: f.id, to: portal.to });
 };
 
+/**
+ * The Outpost's bonfire heals as the Garden's fountain does (Daniel, 11 Dec): standing in its reach, every
+ * FOUNTAIN_EVERY_MS from arriving, healPerTick of your most HP. The room decides, as it holds HP and where you stand
+ * in a map; leaving saves the HP to Convex as ever. Stepping out stops it; at full HP the count waits from now.
+ */
+const rest = (field: Field, f: Fighter, events: FieldEvent[]) => {
+  if (!healingSpotAt(field.map, f)) {
+    f.restSince = null;
+    return;
+  }
+  const most = maxHp(f.level, f.job);
+  if (f.restSince === undefined || f.restSince === null || f.hp >= most) {
+    f.restSince = field.now;
+    return;
+  }
+  if (field.now - f.restSince < FOUNTAIN_EVERY_MS) return;
+  f.restSince += FOUNTAIN_EVERY_MS;
+  const healed = Math.min(healPerTick(most), most - f.hp);
+  f.hp += healed;
+  events.push({ kind: "heal", fighter: f.id, by: f.id, healed, rest: true });
+};
+
 const tick = (field: Field, dt: number, events: FieldEvent[]) => {
   const due = field.respawns.filter((at) => at <= field.now);
   if (due.length > 0) {
@@ -4246,6 +4272,7 @@ const tick = (field: Field, dt: number, events: FieldEvent[]) => {
     if (f.dead) continue;
     poisonTick(field, f, events);
     if (f.dead) continue;
+    rest(field, f, events);
     if (f.away) {
       // A knockback already under way finishes; nothing new starts.
       if (f.push) moveFighter(f, dt, field.map, field.now);
