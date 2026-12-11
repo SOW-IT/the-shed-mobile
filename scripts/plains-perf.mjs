@@ -31,6 +31,7 @@ const USAGE = `node scripts/plains-perf.mjs <command> [options]
       [--components]            count renders a second per component (slows the page; names need an
                                 unminified export: stack --no-minify)
       [--video <dir>]           record each run's page to a video in this folder
+      [--shots]                 a screenshot at the end of each span, in --out
       [--styles]                count style writes a second (what the native side commits), by the
                                 nearest testID, and the frames a second that write any (on iOS,
                                 about Reanimated's commits a second)
@@ -558,6 +559,7 @@ const webRun = async () => {
             ...(styles ? { framesWithWritesPerSec: +(writeFrames / seconds).toFixed(1), framesWrittenByOneAlonePerSec: Object.fromEntries(Object.entries(alone).sort((a, b) => b[1] - a[1]).slice(0, 10).map(([key, count]) => [key, +(count / seconds).toFixed(1)])) } : {}),
             ...(styles ? { styleWritesPerSec: Object.fromEntries(Object.entries(styled).sort((a, b) => b[1] - a[1]).slice(0, 25).map(([key, count]) => [key, +(count / seconds).toFixed(1)])) } : {}),
           };
+          if (flag("shots")) await page.screenshot({ path: join(out, `${run}-${motion}-${name}.png`) });
           console.log(run, motion, name, JSON.stringify(thisRun[`${motion}/${name}`]));
         };
         if (flag("garden")) await measure("garden", () => page.waitForTimeout(seconds * 1000));
