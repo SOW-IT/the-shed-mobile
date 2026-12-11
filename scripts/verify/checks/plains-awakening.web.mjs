@@ -27,8 +27,11 @@ const AHEAD = { min: 0.8, max: 1.6 };
 const SIDE = 0.35;
 // A monster in its first second (SPAWN_MS in shared/plains.ts) can't be hit.
 const SPAWN_MS = 1000;
-// Swinging for this long on the room's clock (about eight swings awake) lands hits enough for a heal to show.
-const SWING_FOR_MS = 6000;
+// Awake, the Warrior swings in bursts this long on the room's clock (about two swings), lining up on a monster again
+// before each: a hit knocks its monster back out of the sword's reach (#895's CI swung at the air for 6 s). Up to
+// SWING_BURSTS bursts, inside Awakening's 12 s.
+const SWING_BURST_MS = 1500;
+const SWING_BURSTS = 6;
 
 mkdirSync(OUT, { recursive: true });
 const RUNS = `${OUT}/.plains-awakening-runs`;
@@ -145,13 +148,19 @@ try {
   await expect(page, "the Warrior is drawn in the stronger form", page.waitForFunction(() => window.seen.ids["plains-awakened"] === true, undefined, { timeout: 5000 }).then(() => true, () => false));
   await expect(page, "the form's aura is drawn", page.evaluate(() => window.seen.ids["plains-rage-aura"] === true));
   await page.screenshot({ path: `${OUT}/plains-awakening-1-form.png` });
-  // Swing into the pack, facing it, until a heal shows or the time is up.
+  // Swing into the pack in bursts, lining up again before each, until a heal shows.
   const healsBefore = await page.evaluate(() => window.seen.heals.length);
-  const swingFrom = await page.evaluate(() => window.seen.now);
-  await page.keyboard.down(" ");
-  const healed = await page.waitForFunction(({ before, until }) => window.seen.heals.length > before || window.seen.now >= until, { before: healsBefore, until: swingFrom + SWING_FOR_MS }, { timeout: SWING_FOR_MS + 10_000 }).then(() => page.evaluate((before) => window.seen.heals.slice(before), healsBefore));
-  await page.screenshot({ path: `${OUT}/plains-awakening-2-fight.png` });
-  await page.keyboard.up(" ");
+  let healed = [];
+  for (let burst = 0; burst < SWING_BURSTS && healed.length === 0; burst++) {
+    if (burst > 0 && (await lineUp(page)) === null) continue;
+    const from = await page.evaluate(() => window.seen.now);
+    await page.keyboard.down(" ");
+    await page.waitForFunction(({ before, until }) => window.seen.heals.length > before || window.seen.now >= until, { before: healsBefore, until: from + SWING_BURST_MS }, { timeout: SWING_BURST_MS + 10_000 });
+    if (await page.evaluate((before) => window.seen.heals.length > before, healsBefore)) await page.screenshot({ path: `${OUT}/plains-awakening-2-fight.png` });
+    await page.keyboard.up(" ");
+    healed = await page.evaluate((before) => window.seen.heals.slice(before), healsBefore);
+  }
+  if (healed.length === 0) await page.screenshot({ path: `${OUT}/plains-awakening-2-fight.png` });
   await expect(page, `swinging awake heals the Warrior (heals shown: ${healed.map((heal) => `+${heal.amount}`).join(", ") || "none"})`, healed.length > 0);
   // The heal is at most 6% of the Lv. 30 Warrior's 425 HP a swing: 26.
   await expect(page, `each heal is at most 26 HP (${healed.map((heal) => heal.amount).join(", ")})`, healed.every((heal) => heal.amount > 0 && heal.amount <= 26));
