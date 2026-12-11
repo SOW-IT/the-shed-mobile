@@ -1707,7 +1707,9 @@ const weaponRoll = (fighter: Pick<Fighter, "id" | "level"> & Armed, monster: Pic
 /** `own`: a skill's own chance (Backstab), in place of the class's; Shadow Veil's is higher still. */
 export const isCrit = (fighter: Pick<Fighter, "id"> & { job?: Job; ultimate?: UltimateOn | null }, monster: Pick<Monster, "id" | "hp">, prefix: string, now = -Infinity, own?: number) => {
   const veil = fighter.ultimate?.skill === "shadowveil" && now < fighter.ultimate.until;
-  const chance = veil ? Math.max(VEIL.crit, own ?? 0) : (own ?? critChanceOf(fighter.job));
+  // Awakening: 25 points more, on whatever the hit's chance is.
+  const awake = fighter.ultimate?.skill === "rage" && now < fighter.ultimate.until ? RAGE.crit : 0;
+  const chance = (veil ? Math.max(VEIL.crit, own ?? 0) : (own ?? critChanceOf(fighter.job))) + awake;
   return chance > 0 && hashShare(`crit:${prefix}:${fighter.id}:${monster.id}:${monster.hp}`) < chance;
 };
 
@@ -2708,15 +2710,52 @@ const landBasic = (field: Field, f: Fighter, job: Job, aimer: Spot & { heading: 
     return;
   }
   const struck: Monster[] = [];
+  let dealt = 0;
   for (const hit of targets) {
     if (!field.monsters.includes(hit.real)) continue;
     const { damage, crit } = primedStab(f, hit.real, basic.share, field.now) ?? weaponHit(f, hit.real, "sword", basic.share, field.now);
     // The stab that lands spends the priming, primed or not by now.
     if (f.primed) f.primed = null;
     struck.push(hit.real);
+    dealt += Math.min(damage, Math.max(0, hit.real.hp));
     strike(field, f, hit.real, damage, knockFor(aimer, hit, aimer.heading, knock, HIT_STOP_MS), events, undefined, crit, ranged ? aimer : undefined, field.now - rewind);
   }
+  if (raging(f, field.now)) {
+    dealt += awakeCleave(field, f, struck, basic.share, knock, events);
+    lifesteal(f, dealt, events);
+  }
   followHits(field, f, struck);
+};
+
+/**
+ * Awakening's cleave: every monster within `RAGE.cleaveRadius` of one the swing struck, and not struck itself, takes
+ * `RAGE.cleave` of the swing's share, knocked away from the monster beside it. Each is hit once a swing. Returns the
+ * damage dealt.
+ */
+const awakeCleave = (field: Field, f: Fighter, struck: readonly Monster[], share: number, knock: number, events: FieldEvent[]) => {
+  let dealt = 0;
+  const hit = new Set<Monster>(struck);
+  for (const from of struck) {
+    // A kill takes the monster out of `field.monsters`: walk a copy, and skip any already gone.
+    for (const m of [...field.monsters]) {
+      if (hit.has(m) || !field.monsters.includes(m) || spawning(field, m) || !fightsWith(f, m) || Math.hypot(m.x - from.x, m.z - from.z) > RAGE.cleaveRadius) continue;
+      hit.add(m);
+      const { damage, crit } = weaponHit(f, m, "cleave", share * RAGE.cleave, field.now);
+      dealt += Math.min(damage, Math.max(0, m.hp));
+      strike(field, f, m, damage, knockFor(from, m, f.heading, knock, HIT_STOP_MS), events, undefined, crit);
+    }
+  }
+  return dealt;
+};
+
+/** Awakening's lifesteal: `RAGE.lifesteal` of what a swing dealt heals the Warrior, at most `RAGE.stealCap` of their max HP. */
+const lifesteal = (f: Fighter, dealt: number, events: FieldEvent[]) => {
+  if (f.dead) return;
+  const top = maxHp(f.level, f.job);
+  const healed = Math.min(Math.round(dealt * RAGE.lifesteal), Math.round(top * RAGE.stealCap), top - f.hp);
+  if (healed <= 0) return;
+  f.hp += healed;
+  events.push({ kind: "heal", fighter: f.id, by: f.id, healed });
 };
 
 /**

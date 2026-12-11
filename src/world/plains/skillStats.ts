@@ -196,7 +196,7 @@ const jobSkillStats = (id: JobSkillId, rank: number): Stat[] => {
 const ultimateStats = (id: UltimateId): Stat[] => {
   if (id === "arcanebeam") return [{ kind: "damage", value: `${BEAM_TICKS}×${percent(beamShare(JOB_BASICS.mage.share, JOB_BASICS.mage.ms))}` }, { kind: "reach", value: units(BEAM.reach) }, { kind: "lasts", value: seconds(BEAM.lastsMs) }];
   if (id === "galearrow") return [{ kind: "damage", value: percent(galeShare(JOB_BASICS.archer.share)) }, { kind: "area", value: units(GALE.width) }];
-  if (id === "rage") return [{ kind: "guard", value: `-${percent(RAGE.cut)}` }, { kind: "speed", value: `×${RAGE.swing}` }, { kind: "lasts", value: seconds(RAGE.lastsMs) }];
+  if (id === "rage") return [{ kind: "splash", value: percent(RAGE.cleave) }, { kind: "heal", value: percent(RAGE.lifesteal) }, { kind: "crit", value: `+${percent(RAGE.crit)}` }, { kind: "guard", value: `-${percent(RAGE.cut)}` }, { kind: "speed", value: `×${RAGE.swing}` }, { kind: "lasts", value: seconds(RAGE.lastsMs) }];
   return [{ kind: "safe", value: seconds(VEIL.lastsMs) }, { kind: "crit", value: percent(VEIL.crit) }, { kind: "lasts", value: seconds(VEIL.lastsMs) }];
 };
 
