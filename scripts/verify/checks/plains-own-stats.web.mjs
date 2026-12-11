@@ -84,8 +84,10 @@ const monsterInView = ({ width, height }) => {
     const foot = inside.sort(byGap).at(-1);
     return { tap: { x: foot.left, y: foot.top - 10 } };
   }
-  const nearest = feet.sort(byGap)[0];
-  return { walk: { dx: nearest.left - me.left, dy: nearest.top - me.top } };
+  // Walk toward the nearest one away from the sign; with only the sign's left, step east to find others (#895's CI
+  // run walked up toward a snail by the sign ten times).
+  const nearest = feet.filter((foot) => !bySign(foot)).sort(byGap)[0];
+  return { walk: nearest ? { dx: nearest.left - me.left, dy: nearest.top - me.top } : { dx: 200, dy: 0 } };
 };
 
 const gateCleared = ({ span, clear }) => {
