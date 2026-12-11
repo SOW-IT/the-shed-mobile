@@ -358,7 +358,7 @@
       "narrows": ["games"],
       "files": [
         "src/app/games/guess.tsx",
-        "src/components/games/{GuessGame.tsx,useGuessTilt.ts,guessColours.ts}",
+        "src/components/games/{GuessGame.tsx,GuessRound.tsx,useGuessTilt.ts,guessColours.ts}",
         "src/lib/games/{guess,guessDecks}.ts",
         "assets/games/guess/**"
       ],
