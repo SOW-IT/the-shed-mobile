@@ -7,10 +7,10 @@ import { useHealingHp } from "./useHealingHp";
 
 export type FountainRest = Rest & { most: number; clock: () => number };
 
-export const FountainHp = ({ x, y, rest }: { x: number; y: number; rest: FountainRest }) => {
+export const FountainHp = ({ x, y, rest, spot = "fountain" }: { x: number; y: number; rest: FountainRest; /** What you rest at, for the screen reader: the Garden's fountain or The Outpost's bonfire. */ spot?: "fountain" | "bonfire" }) => {
   const hp = useHealingHp(rest, rest.most, rest.clock);
   return (
-    <View pointerEvents="none" style={[styles.pill, { left: x - 60, top: y - 34 }]} accessible accessibilityLabel={`Resting at the fountain, ${hp} of ${rest.most} HP`} testID="fountain-hp">
+    <View pointerEvents="none" style={[styles.pill, { left: x - 60, top: y - 34 }]} accessible accessibilityLabel={`Resting at the ${spot}, ${hp} of ${rest.most} HP`} testID="fountain-hp">
       <Text style={styles.heart}>♥</Text>
       <Text style={styles.text}>
         {hp} / {rest.most}

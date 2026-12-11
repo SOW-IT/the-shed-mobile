@@ -1343,7 +1343,7 @@ const LiveRest = ({ frames, size, bottomClear, map }: { frames: Frames<FieldView
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill} testID="plains-rest">
       <FountainHeal foot={cam.project([me.x, 0, me.z])} head={cam.project([me.x, 1.55, me.z])} scale={cam.k} rest={rest} floats={false} />
-      <FountainHp x={top.x} y={top.y} rest={rest} />
+      <FountainHp x={top.x} y={top.y} rest={rest} spot="bonfire" />
     </View>
   );
 };
