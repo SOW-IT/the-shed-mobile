@@ -38,7 +38,7 @@ import {
   type JobSkillId,
   type LearnedJobSkills,
 } from "./plainsJobs";
-import { backstabCritOf, castAs, dazeMsOf, guardOf, heldSwing, isDodgeSkill, isGuardSkill, isHeldSwing, isLungeStab, isRushSkill, isTeleportSkill, jobSplashShare, shadowStepOf, smokeMsOf } from "./plainsJobs";
+import { backstabCritOf, castAs, CHARGE_BOSS_DAZE, chargeDazeMsOf, dazeMsOf, guardOf, heldSwing, isDodgeSkill, isGuardSkill, isHeldSwing, isLungeStab, isRushSkill, isTeleportSkill, jobSplashShare, RUSH_GRACE_MS, shadowStepOf, smokeMsOf } from "./plainsJobs";
 import { GROUND_AIM_DEAD_ZONE, groundAimOf, groundAimSpot } from "./plainsGroundAim";
 import { BEAM, beamShare, damageCut, GALE, galeShare, isUltimateId, METER_FILL_SECONDS, meterAfter, meterFull, RAGE, ULTIMATES, ultimateLastsMs, VEIL, type UltimateId } from "./plainsUltimates";
 import { afterDrinking, DRINK_GAP_MS, POTIONS, potionsOf, type PotionId, type Potions } from "./plainsPotions";
@@ -1707,7 +1707,9 @@ const weaponRoll = (fighter: Pick<Fighter, "id" | "level"> & Armed, monster: Pic
 /** `own`: a skill's own chance (Backstab), in place of the class's; Shadow Veil's is higher still. */
 export const isCrit = (fighter: Pick<Fighter, "id"> & { job?: Job; ultimate?: UltimateOn | null }, monster: Pick<Monster, "id" | "hp">, prefix: string, now = -Infinity, own?: number) => {
   const veil = fighter.ultimate?.skill === "shadowveil" && now < fighter.ultimate.until;
-  const chance = veil ? Math.max(VEIL.crit, own ?? 0) : (own ?? critChanceOf(fighter.job));
+  // Awakening: 25 points more, on whatever the hit's chance is.
+  const awake = fighter.ultimate?.skill === "rage" && now < fighter.ultimate.until ? RAGE.crit : 0;
+  const chance = (veil ? Math.max(VEIL.crit, own ?? 0) : (own ?? critChanceOf(fighter.job))) + awake;
   return chance > 0 && hashShare(`crit:${prefix}:${fighter.id}:${monster.id}:${monster.hp}`) < chance;
 };
 
@@ -1963,6 +1965,14 @@ export const jobMotion = <M extends Targetable>(skill: JobSkillId, level: number
   return { heading: aimed, push: null, target: null, moveMs: 0 };
 };
 
+/**
+ * Charge and its upgrades: nothing hurts or knocks the Warrior back from the press until a moment after the rush
+ * stops (Daniel, 11 Dec 2026: "make it so the warrior becomes invincible ... so bad i always get recoil"). A longer
+ * safe time already running (a Pierce's) is kept.
+ */
+const keepSafe = (f: Pick<Fighter, "safe">, from: number, until: number) => {
+  if (f.safe === null || f.safe.until < until) f.safe = { from: f.safe !== null && f.safe.until >= from ? Math.min(f.safe.from, from) : from, until };
+};
 const isSafe = (f: Pick<Fighter, "safe" | "ultimate">, at: number) => (f.safe !== null && at >= f.safe.from && at < f.safe.until) || (f.ultimate !== null && f.ultimate.skill === "shadowveil" && at >= f.ultimate.at && at < f.ultimate.until);
 export const wallTaken = (damage: number, wall: Fighter["wall"], now: number, rage = false) => {
   const cut = damageCut(wall && now < wall.until ? wall.cut : 0, rage);
@@ -2700,15 +2710,55 @@ const landBasic = (field: Field, f: Fighter, job: Job, aimer: Spot & { heading: 
     return;
   }
   const struck: Monster[] = [];
+  let dealt = 0;
   for (const hit of targets) {
     if (!field.monsters.includes(hit.real)) continue;
     const { damage, crit } = primedStab(f, hit.real, basic.share, field.now) ?? weaponHit(f, hit.real, "sword", basic.share, field.now);
     // The stab that lands spends the priming, primed or not by now.
     if (f.primed) f.primed = null;
     struck.push(hit.real);
+    dealt += Math.min(damage, Math.max(0, hit.real.hp));
     strike(field, f, hit.real, damage, knockFor(aimer, hit, aimer.heading, knock, HIT_STOP_MS), events, undefined, crit, ranged ? aimer : undefined, field.now - rewind);
   }
+  if (raging(f, field.now)) {
+    dealt += awakeCleave(field, f, struck, basic.share, knock, events);
+    lifesteal(f, dealt, events);
+  }
   followHits(field, f, struck);
+};
+
+/**
+ * Awakening's cleave: every monster within `RAGE.cleaveRadius` of one the swing struck, and not struck itself, takes
+ * `RAGE.cleave` of the swing's share, knocked away from the monster beside it. Each is hit once a swing. Returns the
+ * damage dealt.
+ */
+const awakeCleave = (field: Field, f: Fighter, struck: readonly Monster[], share: number, knock: number, events: FieldEvent[]) => {
+  let dealt = 0;
+  const hit = new Set<Monster>(struck);
+  for (const from of struck) {
+    // A kill takes the monster out of `field.monsters`: walk a copy, and skip any already gone.
+    for (const m of [...field.monsters]) {
+      if (hit.has(m) || !field.monsters.includes(m) || spawning(field, m) || !fightsWith(f, m) || Math.hypot(m.x - from.x, m.z - from.z) > RAGE.cleaveRadius) continue;
+      hit.add(m);
+      const { damage, crit } = weaponHit(f, m, "cleave", share * RAGE.cleave, field.now);
+      dealt += Math.min(damage, Math.max(0, m.hp));
+      strike(field, f, m, damage, knockFor(from, m, f.heading, knock, HIT_STOP_MS), events, undefined, crit);
+      // Pushed away from the monster beside it, not from the Warrior: the phone knocks it back the same way.
+      const landed = events.findLast((event) => event.kind === "hit" && event.monster === m.id);
+      if (landed?.kind === "hit") landed.pushedFrom = { x: from.x, z: from.z };
+    }
+  }
+  return dealt;
+};
+
+/** Awakening's lifesteal: `RAGE.lifesteal` of what a swing dealt heals the Warrior, at most `RAGE.stealCap` of their max HP. */
+const lifesteal = (f: Fighter, dealt: number, events: FieldEvent[]) => {
+  if (f.dead) return;
+  const top = maxHp(f.level, f.job);
+  const healed = Math.min(Math.round(dealt * RAGE.lifesteal), Math.round(top * RAGE.stealCap), top - f.hp);
+  if (healed <= 0) return;
+  f.hp += healed;
+  events.push({ kind: "heal", fighter: f.id, by: f.id, healed });
 };
 
 /**
@@ -2955,6 +3005,7 @@ const beginJobCast = (field: Field, f: Fighter, ask: CastAsk, skill: JobSkillId,
   }
   if (skill === "trample") {
     cast.moveMs = motion.moveMs;
+    keepSafe(f, at, at + motion.moveMs + RUSH_GRACE_MS);
     events.push(castEvent(f, cast, from, { ...to, target: null }));
     f.trample = { at, moveMs: motion.moveMs, from, to: pushEnd(from, motion.push, field.map), heading, level, hit: [], done: false };
     trampleThrough(field, f, events);
@@ -2966,6 +3017,7 @@ const beginJobCast = (field: Field, f: Fighter, ask: CastAsk, skill: JobSkillId,
   events.push(castEvent(f, cast, from, { ...to, ...size, ...(motion.target || isLungeStab(skill) || isRushSkill(skill) || isRollSkill(skill) ? { target: motion.target?.id ?? null } : {}) }));
   if (isLungeStab(skill) || isRushSkill(skill)) {
     cast.moveMs = motion.moveMs;
+    if (isRushSkill(skill)) keepSafe(f, at, at + motion.moveMs + RUSH_GRACE_MS);
     f.lungedAt = isLungeStab(skill) ? at : f.lungedAt;
     if (isLungeStab(skill)) cast.hitsAt = (row.hitsAtMs ?? []).map((ms) => at + motion.moveMs + ms);
     const target = motion.target;
@@ -2983,6 +3035,7 @@ const beginJobCast = (field: Field, f: Fighter, ask: CastAsk, skill: JobSkillId,
       landed.push(hit.real);
       strike(field, f, hit.real, damage, knockFor(hit === target ? from : stopAt, hit, heading, row.knockback ?? HIT_KNOCKBACK, motion.moveMs), events, skill, crit);
       if (skill === "stunningcharge") daze(field, hit.real, dazeMsOf(level));
+      if (skill === "rush") daze(field, hit.real, chargeDazeMsOf(level), CHARGE_BOSS_DAZE);
     }
     followHits(field, f, landed);
   }
@@ -3089,10 +3142,14 @@ const loseChasers = (field: Field, f: Fighter, until: number) => {
   }
 };
 
-/** Stunning Charge: the monster it hits can't walk, chase, start a move or hurt by touch for `ms`. A boss is never stunned. */
-const daze = (field: Field, m: Monster, ms: number) => {
-  if (isBossKind(m.kind) || !field.monsters.includes(m)) return;
-  m.dazedUntil = Math.max(m.dazedUntil ?? 0, field.now + ms);
+/**
+ * Charge and Stunning Charge: the monster it hits can't walk, chase, start a move or hurt by touch for `ms`. A boss
+ * is stunned for `boss` of that: Stunning Charge never stuns one, Charge for half as long.
+ */
+const daze = (field: Field, m: Monster, ms: number, boss = 0) => {
+  const lasts = isBossKind(m.kind) ? Math.round(ms * boss) : ms;
+  if (lasts <= 0 || !field.monsters.includes(m)) return;
+  m.dazedUntil = Math.max(m.dazedUntil ?? 0, field.now + lasts);
   m.stunUntil = Math.max(m.stunUntil, m.dazedUntil);
 };
 
@@ -3841,7 +3898,8 @@ const stepMove = (field: Field, m: Monster, move: Move, spec: MoveSpec, events: 
       startMove(field, m, spec, target, step);
       return;
     }
-    m.stunUntil = field.now + (spec.recoverMs ?? 0);
+    // A Charge's daze landed during the move outlasts the recovery (CodeRabbit on #895).
+    m.stunUntil = Math.max(m.stunUntil, field.now + (spec.recoverMs ?? 0));
     return;
   }
   if (spec.kind === "dive") {
