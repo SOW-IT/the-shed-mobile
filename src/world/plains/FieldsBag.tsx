@@ -73,7 +73,7 @@ const Stats = ({ level, worn, hp, job }: { level: number; worn: Equipped; hp: nu
     [STAT_ICONS.hp, "HP", hpText],
   ] as const;
   return (
-    <View style={styles.stats} accessible accessibilityLabel={`Level ${level}, damage ${damage.min} to ${damage.max}, Defence ${defenceOf(worn)}, ${hp < most ? `${hp} of ${most}` : most} HP`} testID="fields-stats">
+    <View style={styles.stats} accessible accessibilityLabel={`Level ${level}, damage ${damage.min} to ${damage.max}, defence ${defenceOf(worn)}, ${hp < most ? `${hp} of ${most}` : most} HP`} testID="fields-stats">
       {items.map(([icon, label, value]) => (
         <View key={label} style={styles.stat}>
           {icon === null ? <Text style={styles.statLevel}>Lv.</Text> : <Ionicons name={icon} size={14} color={icon === STAT_ICONS.hp ? tiles.hp : glass.muted} />}
@@ -108,7 +108,7 @@ export const FieldsBag = ({ unsaved = NO_LOOT, potionsNow, hpNow: hpInMap, clock
         Spoils
       </Text>
       {spoils.length === 0 ? (
-        <Text style={styles.empty}>No spoils yet. Beat monsters in The Plains.</Text>
+        <Text style={styles.empty}>No spoils yet. Beat monsters in the fields.</Text>
       ) : (
         <TileGrid min={78}>
           {(width) =>

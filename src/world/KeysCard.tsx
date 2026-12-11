@@ -85,7 +85,7 @@ export const KeysCard = ({ where, onClose }: { where: KeysPlace; onClose: () => 
                 )}
               </View>
               <Text style={styles.does}>{row.does}</Text>
-              {row.where.includes(where) ? null : <Text style={styles.elsewhere}>In the Plains</Text>}
+              {row.where.includes(where) ? null : <Text style={styles.elsewhere}>In the fields</Text>}
             </View>
           ))}
           <Pressable

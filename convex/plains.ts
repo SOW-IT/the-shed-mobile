@@ -3,14 +3,14 @@ import type { Doc } from "./_generated/dataModel";
 import { internalMutation, internalQuery, mutation, query, type MutationCtx } from "./_generated/server";
 import { acceptClaim, classQuestExp, gainExp, GIANT_SNAIL_KIND, isPlainsMap, isQuestId, isSpoilId, maxHp, PLAINS, questBefore, questExp, questOpen, questReady, QUESTS, questsAfterKills, settledProgress, spoilPrice, START_CREDIT_MINUTES, type Claim, type QuestState, type SpoilId } from "../shared/plains";
 import { canEquip, classLockOf, classWeaponOf, equippedFor, GEAR, isGearId, ownedCount, sellPrice, STARTER_SWORD, type Equipped, type GearCatalogue, type GearSlot, type GearSpec } from "../shared/plainsGear";
-import { canChooseClassVersion, canRaiseJobSkill, CLASS_QUEST_COINS, CLASS_QUEST_LEDGER_ITEM, classLearnedOf, isJobSkillId, JOB_MIN_LEVEL, JOB_RESET_COINS, JOB_SKILL_MAX, JOB_SKILL_TABLE, jobOf, jobPointsLeft, JOBS, jobSkillLevel, raisedJobSkill, savedLearned, upgradeFrom, upgradeState, type Job, type LearnedJobSkills } from "../shared/plainsJobs";
+import { canChooseClassVersion, canRaiseJobSkill, CLASS_QUEST_COINS, CLASS_QUEST_LEDGER_ITEM, classLearnedOf, isJobSkillId, JOB_MIN_LEVEL, JOB_RESET_COINS, JOB_SKILL_MAX, JOB_SKILL_TABLE, jobArticle, jobOf, jobPointsLeft, JOBS, jobSkillLevel, raisedJobSkill, savedLearned, upgradeFrom, upgradeState, type Job, type LearnedJobSkills } from "../shared/plainsJobs";
 import { afterDrinking, isPotionId, packPrice, packsThatFit, POTION_CARRY_MAX, POTIONS, potionsOf } from "../shared/plainsPotions";
 import { GEAR_KEEPER_NPCS, keeperFirstName, sellsGear, sellsPotion, soldElsewhere, type GearKeeper } from "../shared/plainsShops";
 import { hpNow, hpToKeep, restForCap } from "../shared/plainsFountain";
 import { admitVisit, overtaken, visitSaved } from "../shared/plainsVisits";
 import { canRaise, isSkillId, learnedOf, raised, SKILL_MAX, SKILLS, skillLevel } from "../shared/plainsSkills";
 import { cleanHud, slotsAfterLearning } from "../shared/plainsHud";
-import { PLACE_TITLES, WILFRED } from "../shared/world";
+import { PLACE_TITLES } from "../shared/world";
 import { CLASS_TRAINERS } from "../shared/plainsClassNotice";
 import { shortName } from "../shared/names";
 import { awardQuest, ensureWallet } from "./coins";
@@ -382,7 +382,7 @@ export const acceptQuest = mutation({
     const had = quests[quest];
     if (had) return had;
     const before = questBefore(quest);
-    if (!questOpen(quest, quests) && before) throw new ConvexError(`Finish ${QUESTS[before].title} first.`);
+    if (!questOpen(quest, quests) && before) throw new ConvexError(`Finish "${QUESTS[before].title}" first.`);
     // Quests are taken from their own map's signpost (Daniel, 4 Dec), so only while you're in that map.
     if ((await memberByEmail(ctx, email))?.place !== QUESTS[quest].map) throw new ConvexError(`Take this quest from the signpost in ${PLAINS[QUESTS[quest].map].title}.`);
     quests[quest] = { kills: 0, acceptedAt: now };
@@ -403,7 +403,7 @@ export const learnSkill = mutation({
     const learned = learnedOf(row?.skills);
     const { level } = row ? settledProgress(row) : FRESH;
     if (skillLevel(learned, skill) >= SKILL_MAX) throw new ConvexError(`${SKILLS[skill].name} is already at its top level.`);
-    if (!canRaise(level, learned, skill)) throw new ConvexError("You have no skill points left. You get one each level.");
+    if (!canRaise(level, learned, skill)) throw new ConvexError("You have no skill points left. You get one each level up to Lv. 10.");
     const skills = raised(learned, skill);
     const slots = row?.hud && skillLevel(learned, skill) === 0 ? slotsAfterLearning(row.hud, skill) : null;
     if (row) await ctx.db.patch("plainsProfiles", row._id, { skills, ...(slots && row.hud ? { hud: { ...row.hud, slots } } : {}) });
@@ -422,10 +422,10 @@ export const learnJobSkill = mutation({
     const job = jobOf(row?.job);
     if (!row || !job) throw new ConvexError("Choose a class first.");
     const spec = JOB_SKILL_TABLE[skill];
-    if (spec.job !== job) throw new ConvexError(`${spec.name} is a ${JOBS[spec.job].name} skill.`);
+    if (spec.job !== job) throw new ConvexError(`${spec.name} is ${jobArticle(spec.job)} skill.`);
     const learned = classLearnedOf(row.jobSkills, row.jobUpgrades, job);
     const { level } = settledProgress(row);
-    if (jobSkillLevel(learned, skill) >= JOB_SKILL_MAX) throw new ConvexError(`${spec.name} is already at its top level.`);
+    if (jobSkillLevel(learned, skill) >= JOB_SKILL_MAX) throw new ConvexError(`${spec.name} is already at its top rank.`);
     const from = upgradeFrom(skill);
     const state = upgradeState(learned, skill);
     if (from !== undefined && state === "locked") throw new ConvexError(`${spec.name} unlocks when ${JOB_SKILL_TABLE[from].name} reaches rank ${JOB_SKILL_MAX}.`);
@@ -453,10 +453,13 @@ export const saveHud = mutation({
 
 const keeperArg = v.optional(v.union(v.literal("wilfred"), v.literal("danielkim")));
 
+/** What a shop says when you're short: "You need 1 more SOW coin." */
+const moreCoins = (short: number) => `You need ${short} more SOW coin${short === 1 ? "" : "s"}.`;
+
 const atKeeper = async (ctx: MutationCtx, keeper: GearKeeper = "wilfred") => {
   const me = await requireMe(ctx);
   const npc = GEAR_KEEPER_NPCS[keeper];
-  if (placeOf(me.member) !== npc.place) throw new ConvexError(keeper === "wilfred" ? `Find ${WILFRED.name} in the Garden to trade.` : `Find ${npc.name} in ${PLACE_TITLES[npc.place]} to trade.`);
+  if (placeOf(me.member) !== npc.place) throw new ConvexError(`Find ${npc.name} in ${PLACE_TITLES[npc.place]} to trade.`);
   return me;
 };
 
@@ -507,13 +510,13 @@ export const buyGear = mutation({
     const now = Date.now();
     const row = await ensureProfile(ctx, me.email, now);
     const gear = row.gear ?? {};
-    if ((gear[item] ?? 0) > 0) throw new ConvexError(`You already have a ${GEAR[item].name.toLowerCase()}.`);
+    if ((gear[item] ?? 0) > 0) throw new ConvexError(`You already have the ${GEAR[item].name.toLowerCase()}.`);
     const lockedTo = classLockOf(item, jobOf(row.job));
     if (lockedTo) throw new ConvexError(`Only ${JOBS[lockedTo].name}s can buy the ${GEAR[item].name.toLowerCase()}.`);
     if (!sellsGear(keeper, item)) throw new ConvexError(soldElsewhere(keeper));
     const price = GEAR[item].price;
     const wallet = await ensureWallet(ctx, me.email, now);
-    if (wallet.balance < price) throw new ConvexError(`You need ${price - wallet.balance} more coins.`);
+    if (wallet.balance < price) throw new ConvexError(moreCoins(price - wallet.balance));
     const balance = wallet.balance - price;
     await ctx.db.patch("worldWallets", wallet._id, { balance });
     await ctx.db.patch("plainsProfiles", row._id, { gear: { ...gear, [item]: 1 } });
@@ -528,7 +531,7 @@ export const sellGear = mutation({
   handler: async (ctx, { item, keeper }) => {
     const me = await atKeeper(ctx, keeper);
     if (!isGearId(item)) throw new ConvexError(`${keeperFirstName(keeper ?? "wilfred")} doesn't buy that.`);
-    if (item === STARTER_SWORD) throw new ConvexError("Your Starter sword stays with you.");
+    if (item === STARTER_SWORD) throw new ConvexError("Your starter sword stays with you.");
     const now = Date.now();
     const row = await profileOf(ctx, me.email);
     const gear = row?.gear ?? {};
@@ -588,7 +591,7 @@ export const equip = mutation({
       const spec: GearSpec = GEAR[wanted];
       if (ownedCount(gear, wanted) < 1) throw new ConvexError("You don't have that.");
       const level = settledProgress(row).level;
-      if (level < spec.level) throw new ConvexError(`Lv. ${spec.level} to equip.`);
+      if (level < spec.level) throw new ConvexError(`Reach Lv. ${spec.level} to equip that.`);
       if (!canEquip(wanted, level, jobOf(row.job))) throw new ConvexError(spec.job ? `Only ${JOBS[spec.job].name}s can equip that.` : "You can't equip that.");
     }
     const next: Record<GearSlot, string | null> = { ...worn, [slot]: wanted };
@@ -610,11 +613,11 @@ export const buyPotions = mutation({
     const now = Date.now();
     const row = await ensureProfile(ctx, me.email, now);
     const held = potionsOf(row.potions);
-    if (packs > packsThatFit(held, potion)) throw new ConvexError(`You can carry ${POTION_CARRY_MAX} at most.`);
+    if (packs > packsThatFit(held, potion)) throw new ConvexError(`You can carry ${POTION_CARRY_MAX} of each potion at most.`);
     const count = packs * POTIONS[potion].pack;
     const price = packPrice(potion, packs);
     const wallet = await ensureWallet(ctx, me.email, now);
-    if (wallet.balance < price) throw new ConvexError(`You need ${price - wallet.balance} more coins.`);
+    if (wallet.balance < price) throw new ConvexError(moreCoins(price - wallet.balance));
     const balance = wallet.balance - price;
     const total = (held[potion] ?? 0) + count;
     await ctx.db.patch("worldWallets", wallet._id, { balance });
@@ -659,8 +662,8 @@ export const setJobFor = internalMutation({
     const normalized = email.toLowerCase();
     const row = await profileOf(ctx, normalized);
     const level = row ? settledProgress(row).level : FRESH.level;
-    if (!row || level < JOB_MIN_LEVEL) throw new ConvexError(`Reach Lv. ${JOB_MIN_LEVEL} to choose a job.`);
-    if (jobOf(row.job) !== undefined) throw new ConvexError("You already have a job.");
+    if (!row || level < JOB_MIN_LEVEL) throw new ConvexError(`Reach Lv. ${JOB_MIN_LEVEL} to choose a class.`);
+    if (jobOf(row.job) !== undefined) throw new ConvexError("You already have a class.");
     const now = Date.now();
     const hpPatch = level === row.level ? restForCap(row, maxHp(row.level), maxHp(level, job), now) : { hp: undefined, restSince: undefined };
     await ctx.db.patch("plainsProfiles", row._id, {
@@ -708,7 +711,7 @@ export const chooseClass = mutation({
     firstTime: v.boolean(),
   }),
   handler: async (ctx, { job, appVersion }) => {
-    if (!canChooseClassVersion(appVersion)) throw new ConvexError("Update the app to choose a class");
+    if (!canChooseClassVersion(appVersion)) throw new ConvexError("Update the app to choose a class.");
     const me = await atJobNpc(ctx, job);
     const now = Date.now();
     const row = await profileOf(ctx, me.email);
@@ -767,10 +770,10 @@ export const resetJob = mutation({
     const me = await atKeeper(ctx);
     const row = await profileOf(ctx, me.email);
     const currentJob = jobOf(row?.job);
-    if (!row || !currentJob) throw new ConvexError("You don't have a job to reset.");
+    if (!row || !currentJob) throw new ConvexError("You don't have a class to reset.");
     const now = Date.now();
     const wallet = await ensureWallet(ctx, me.email, now);
-    if (wallet.balance < JOB_RESET_COINS) throw new ConvexError(`You need ${JOB_RESET_COINS - wallet.balance} more coins.`);
+    if (wallet.balance < JOB_RESET_COINS) throw new ConvexError(moreCoins(JOB_RESET_COINS - wallet.balance));
     const balance = wallet.balance - JOB_RESET_COINS;
     const level = settledProgress(row).level;
     const nextEquipped = equippedAfterJobReset(row.equipped, row.gear, level);

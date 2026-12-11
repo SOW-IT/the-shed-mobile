@@ -4461,7 +4461,7 @@ export const QUESTS = {
   "cry-wolf": { title: "Cry wolf", map: "mountains1", goal: { "mountain-goat": 20, wolf: 10 }, coins: 12, after: "old-goats" },
   "leader-of-the-pack": { title: "Leader of the pack", map: "mountains1", goal: { "mountain-goat": 32, wolf: 16 }, coins: 13, after: "cry-wolf" },
   "howl-at-the-moon": { title: "Howl at the moon", map: "mountains2", goal: { wolf: 10, eagle: 5 }, coins: 12 },
-  "eagle-eyed": { title: "Eagle eyed", map: "mountains2", goal: { wolf: 20, eagle: 10 }, coins: 13, after: "howl-at-the-moon" },
+  "eagle-eyed": { title: "Eagle-eyed", map: "mountains2", goal: { wolf: 20, eagle: 10 }, coins: 13, after: "howl-at-the-moon" },
   "birds-of-prey": { title: "Birds of prey", map: "mountains2", goal: { wolf: 32, eagle: 16 }, coins: 14, after: "eagle-eyed" },
   "snow-blind": { title: "Snow blind", map: "mountains3", goal: { eagle: 10, yeti: 5 }, coins: 13 },
   "big-foot": { title: "Big foot", map: "mountains3", goal: { eagle: 20, yeti: 10 }, coins: 14, after: "snow-blind" },

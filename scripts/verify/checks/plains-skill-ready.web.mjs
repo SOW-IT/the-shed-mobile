@@ -115,12 +115,30 @@ try {
   await still.getByTestId("plains-me").waitFor({ state: "attached" });
   await still.getByTestId("plains-connecting").waitFor({ state: "detached" });
   await still.waitForFunction((ring) => document.querySelector(`[data-testid="${ring}"]`)?.getAttribute("aria-label") === "Double Shot, ready", RING);
+  // Reanimated sets the icon's opacity on its next UI frame, after React has already flipped the label, so one read
+  // at the flip can land a frame early on a busy runner (#898 saw 1 three times). Watch every frame from the key
+  // press until the icon settles instead: "at once" means no frame shows an opacity between ready and cooling, where
+  // the 120 ms fade without Reduce Motion would show several.
+  await still.evaluate((ring) => {
+    const seen = { between: [], settled: false };
+    window.stillFade = seen;
+    const look = () => {
+      const icon = document.querySelector(`[data-testid="${ring}"]`)?.querySelector('[data-testid="plains-skill-icon"]');
+      const opacity = icon ? Number(getComputedStyle(icon).opacity) : null;
+      if (opacity !== null && opacity > 0.37 && opacity < 0.98) seen.between.push(opacity);
+      if (opacity !== null && opacity < 0.36) seen.settled = true;
+      else requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+  }, RING);
   await still.keyboard.down("q");
   await still.keyboard.up("q");
   await still.waitForFunction((ring) => document.querySelector(`[data-testid="${ring}"]`)?.getAttribute("aria-label") === "Double Shot, cooling down", RING);
+  await still.waitForFunction(() => window.stillFade.settled);
+  const stillFade = await still.evaluate(() => window.stillFade);
   const stillCooling = await still.evaluate(ringState, RING);
-  console.log(`reduce motion, cooling: ${JSON.stringify(stillCooling)}`);
-  await expect(still, `with Reduce Motion the icon fades at once (got ${stillCooling.icon})`, stillCooling.icon !== null && Math.abs(stillCooling.icon - 0.35) < 0.02);
+  console.log(`reduce motion, cooling: ${JSON.stringify(stillCooling)}, in-between opacities: ${JSON.stringify(stillFade.between)}`);
+  await expect(still, `with Reduce Motion the icon fades at once (got ${stillCooling.icon}, in between ${JSON.stringify(stillFade.between)})`, stillCooling.icon !== null && Math.abs(stillCooling.icon - 0.35) < 0.02 && stillFade.between.length === 0);
   await still.waitForFunction(
     (ring) => {
       const box = document.querySelector(`[data-testid="${ring}"]`);
