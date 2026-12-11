@@ -40,6 +40,12 @@ its exclamation mark; `guess` in ids and file names. Not an arcade game: no
 scores leave the phone.
 _Avoid_: Heads Up (another app's name), charades
 
+**Signed out** (Guess!):
+Guess! is the one game offered without an account: a Guess! button in a
+phone's top bar, and an item in a wide screen's sidebar. It reads and writes
+nothing on the server, so it works the same signed out, online or offline.
+_Avoid_: guest (in the code that means signed in with no SOW profile)
+
 **Party game**:
 A game for a room around one phone, played offline with no leaderboard. Its
 own section of the Games list, below the arcade games. Guess! is the first.

@@ -144,12 +144,15 @@ await run("play", { viewport: { width: 430, height: 900 } }, async (page) => {
   await expect(page, "Leave goes back to the setup", shows(id(page, "guess-setup")));
   await expect(page, "Sam keeps the point", Promise.resolve((await text(page, "guess-score-0")) === "1"));
 
-  // From the setup, the back button asks, mentions the scores, and Leave goes to the Games list.
+  // From the setup, the back button asks, mentions the scores, and Leave
+  // goes back. Opened by its link (the reload above), there's nothing behind
+  // it: signed out (as this check is), that's home, where the top bar offers
+  // Guess!; signed in, it's the Games list.
   await page.getByRole("button", { name: "Go back", exact: true }).first().click();
   await expect(page, "the setup's back asks", shows(page.getByText(QUESTION)));
   await expect(page, "it says the scores start again", shows(page.getByText("The scores start again when you come back.")));
   await button(page, "Leave").click();
-  await expect(page, "Leave from the setup goes to the Games list", shows(id(page, "games-open-guess"), 20_000));
+  await expect(page, "Leave from the setup goes home, signed out", shows(id(page, "top-bar-guess"), 20_000));
 });
 
 await run("sideways", { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }, async (page) => {
@@ -191,13 +194,47 @@ await run("offline", { viewport: { width: 430, height: 900 } }, async (page) => 
   await page.context().setOffline(false);
 });
 
+// Signed out (no account), Guess! is offered on its own: a button in a
+// phone's top bar, and an item in a wide screen's sidebar. Back goes home.
+await run("signed-out-phone", { viewport: { width: 390, height: 844 } }, async (page) => {
+  await page.goto(`${BASE}/`);
+  await expect(page, "signed out, the top bar offers Guess!", shows(id(page, "top-bar-guess"), 30_000));
+  await expect(page, "signed out, the top bar still offers Sign in", shows(button(page, "Sign in")));
+  await page.screenshot({ path: `${OUT}/guess-signed-out-phone.png` });
+  await id(page, "top-bar-guess").click();
+  await expect(page, "signed out, the top bar's Guess! opens it", shows(id(page, "guess-setup")));
+  await id(page, "guess-start").click();
+  await expect(page, "signed out, a turn plays", shows(id(page, "guess-word"), 10_000));
+  await id(page, "guess-got").click();
+  await expect(page, "signed out, a tap scores", shows(id(page, "guess-flash-got")));
+  await page.keyboard.press("Escape");
+  await expect(page, "signed out, leaving the turn asks", shows(page.getByText(QUESTION)));
+  await button(page, "Leave").click();
+  await expect(page, "signed out, leaving goes back to the setup", shows(id(page, "guess-setup")));
+  await button(page, "Go back").click();
+  await expect(page, "signed out, leaving the setup asks", shows(page.getByText(QUESTION)));
+  await button(page, "Leave").click();
+  await expect(page, "signed out, Guess!'s back goes home, where it came from", shows(id(page, "top-bar-guess")));
+  await expect(page, "signed out, back has left the games", Promise.resolve(!new URL(page.url()).pathname.startsWith("/games")));
+});
+
+await run("signed-out-wide", { viewport: { width: 1280, height: 800 } }, async (page) => {
+  await page.goto(`${BASE}/`);
+  const item = page.getByRole("button", { name: "Guess!", exact: true }).first();
+  await expect(page, "signed out, the sidebar offers Guess!", shows(item, 30_000));
+  await page.getByPlaceholder(/Search people/).first().waitFor();
+  await page.screenshot({ path: `${OUT}/guess-signed-out-wide.png` });
+  await item.click();
+  await expect(page, "signed out, the sidebar's Guess! opens it", shows(id(page, "guess-setup")));
+});
+
 await browser.close();
 
 for (const error of pageErrors) failures.push(`page error: ${error}`);
 for (const failure of failures) console.log(`✘ ${failure}`);
 console.log(
   failures.length === 0
-    ? "Guess!: the card opens it; players are renamed, added and taken off; a deck is picked; a round counts 3-2-1, a tap scores, an arrow passes, the summary lists both and the scores; the next player plays; leaving asks; it's drawn sideways on an upright phone and plays offline."
+    ? "Guess!: the card opens it; players are renamed, added and taken off; a deck is picked; a round counts 3-2-1, a tap scores, an arrow passes, the summary lists both and the scores; the next player plays; leaving asks; it's drawn sideways on an upright phone and plays offline; signed out, the top bar and the sidebar offer it."
     : `${failures.length} check(s) failed.`
 );
 process.exit(failures.length === 0 ? 0 : 1);

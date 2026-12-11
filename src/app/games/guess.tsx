@@ -1,6 +1,7 @@
 import { useGuessGame } from "@/components/games/gameLoads";
 import { LoadingState } from "@/components/ui";
 import { E2E_BUILD } from "@/env";
+import { useConvexAuth } from "convex/react";
 import { backOr } from "@/lib/goBack";
 import { useLocalSearchParams, useNavigation, usePreventRemove, useRouter } from "expo-router";
 import { useCallback, useRef, useState } from "react";
@@ -9,6 +10,7 @@ export default function GuessScreen() {
   const router = useRouter();
   const { preview, seconds } = useLocalSearchParams<{ preview?: string; seconds?: string }>();
   const navigation = useNavigation();
+  const { isAuthenticated } = useConvexAuth();
   // Test builds can open Guess! on a still moment (?preview=play, got or
   // summary) for screenshots, or with short rounds (?seconds=5) for the
   // checks. Never in a store build.
@@ -28,7 +30,8 @@ export default function GuessScreen() {
     held.current = null;
     letGo();
     if (action) navigation.dispatch(action);
-    else backOr(router, "/games");
+    // Signed out there's no Games list to go back to: Guess! is offered from the menu.
+    else backOr(router, isAuthenticated ? "/games" : "/");
   };
   const onStay = useCallback(() => {
     held.current = null;
