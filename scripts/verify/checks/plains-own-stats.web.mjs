@@ -74,7 +74,11 @@ const monsterInView = ({ width, height }) => {
   const feet = [...document.querySelectorAll('[data-testid="plains-monster"]')].map((node) => node.getBoundingClientRect());
   const me = document.querySelector('[data-testid="plains-me"]')?.getBoundingClientRect();
   if (feet.length === 0 || !me) return null;
-  const inside = feet.filter((foot) => foot.left > 60 && foot.left < width - 60 && foot.top > 140 && foot.top < height - 180);
+  // A tap near the signpost's board opens its quests instead of locking (#895's CI run: a snail by the sign took all ten
+  // tries): leave out a monster whose tap lands within a board's width of the board.
+  const board = document.querySelector('[data-testid^="plains-signpost-"]')?.children[2]?.getBoundingClientRect();
+  const bySign = (foot) => board !== undefined && Math.hypot(foot.left - (board.left + board.width / 2), foot.top - 10 - (board.top + board.height / 2)) < Math.max(board.width, board.height);
+  const inside = feet.filter((foot) => foot.left > 60 && foot.left < width - 60 && foot.top > 140 && foot.top < height - 180 && !bySign(foot));
   const byGap = (a, b) => Math.hypot(a.left - me.left, a.top - me.top) - Math.hypot(b.left - me.left, b.top - me.top);
   if (inside.length > 0) {
     const foot = inside.sort(byGap).at(-1);
@@ -117,7 +121,12 @@ const lockAMonster = async (page) => {
     await page.mouse.click(sight.tap.x, sight.tap.y);
     const locked = await page.waitForFunction(() => window.ownSeen?.lockedOn !== null && window.ownSeen?.lockedOn !== undefined, null, { timeout: 3000 }).then(() => true, () => false);
     if (locked) return (await seen(page)).lockedOn;
-    console.log(`try ${tries}: a tap on a monster locked nothing`);
+    const quests = await page.getByTestId("quest-card").isVisible();
+    console.log(`try ${tries}: a tap on a monster locked nothing${quests ? ", the signpost's quests opened" : ""}`);
+    if (quests) {
+      await page.getByTestId("quest-card-close").click();
+      await page.getByTestId("quest-card").waitFor({ state: "detached" });
+    }
   }
   throw new Error(`${2 * TRIES} tries locked no monster`);
 };

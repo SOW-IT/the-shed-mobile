@@ -70,8 +70,16 @@ const walkBy = async (page, key, axis, distance) => {
   if (!walked) console.log(`walking ${key} stopped short: ${axis} went from ${from} to ${await page.evaluate((axis) => window.partySeen.me[axis], axis)}`);
 };
 
+/** The signpost's quests, opened by a tap or a walk past its board, cover the name tags (#895's CI run): close them. */
+const closeQuests = async (page) => {
+  if (!(await page.getByTestId("quest-card").isVisible())) return;
+  await page.getByTestId("quest-card-close").click();
+  await page.getByTestId("quest-card").waitFor({ state: "detached" });
+};
+
 const tapTagOf = async (page, id) => {
   for (let tries = 1; ; tries += 1) {
+    await closeQuests(page);
     const index = await page.waitForFunction((id) => {
       const at = window.partySeen.others.findIndex((f) => f.id === id);
       return at >= 0 && document.querySelectorAll('[data-testid="plains-other"]').length > at ? { at } : null;
