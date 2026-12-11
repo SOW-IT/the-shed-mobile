@@ -208,6 +208,7 @@ export const HudEditor = ({ screen, left, turned, learned, slots, classSlots, sp
         return (
           <View
             key={String(piece)}
+            accessible
             pointerEvents="none"
             style={[styles.ring, piece === "attack" ? styles.attack : piece === "ultimate" ? styles.ultimate : null, { left: dragged ? dragged.x : box.x, top: dragged ? dragged.y : box.y, width: box.size, height: box.size, borderRadius: box.size / 2 }, dragged ? styles.ringHeld : null, picked && typeof piece === "number" ? styles.ringTarget : null]}
             accessibilityLabel={typeof piece === "number" ? `Slot ${slotName(piece, bindings)}: ${skill ? castName(skill) : "empty"}` : piece === "attack" ? "Attack" : piece === "ultimate" && ultimate ? ULTIMATES[ultimate].name : piece === "potion" ? "Potion slot" : undefined}

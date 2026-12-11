@@ -24,7 +24,7 @@ const HOW_TO_PLAY: { icon: keyof typeof Ionicons.glyphMap; text: string }[] = [
   { icon: "flask", text: "HP doesn't come back by itself, even between maps. Tap the potion slot to drink, or rest by the Garden fountain. Choose which potion it drinks in your Bag. Wilfred sells red potions 10 for 1 coin, greater 4 and mega 2." },
   { icon: "exit", text: "Stand on a portal to go to the next map. Your EXP is saved however you leave." },
   { icon: "alert-circle", text: "Each map has a signpost near where you arrive, with that map's quests. A gold ! means a quest to accept, a grey ! one in progress, and a bouncing ? one ready to claim there." },
-  { icon: "sparkles", text: Platform.OS === "web" ? "You get a skill point each level. Learn skills on the Skills tab of the Settings button, then use them with Q, E, R and F." : "You get a skill point each level. Learn skills on the Skills tab of the Settings button, then use them from the rings by the sword button." },
+  { icon: "sparkles", text: Platform.OS === "web" ? "You get a skill point each level. Learn skills on the Skills tab of the Settings button, then use them with Q, E, R and F, or the keys you set in Keys." : "You get a skill point each level. Learn skills on the Skills tab of the Settings button, then use them from the rings by the sword button." },
 ];
 
 type Claim = ((quest: QuestId) => Promise<boolean>) | undefined;

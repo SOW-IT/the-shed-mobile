@@ -22,7 +22,7 @@ export const ULTIMATES: Record<UltimateId, UltimateSpec> = {
   arcanebeam: { job: "mage", name: "Arcane Beam", blurb: "A beam of arcane light at your locked monster, or straight ahead, burning every monster along it. You can walk slowly while it lasts, but nothing else.", charge: false, castMs: BEAM.lastsMs },
   galearrow: { job: "archer", name: "Gale Arrow", blurb: "Hold to aim, let go to gather the wind and loose a huge arrow that flies to the edge of the map, hurling back every monster in its path.", charge: true, castMs: GALE.gatherMs + GALE.followMs },
   rage: { job: "warrior", name: "Rage", blurb: "Swing faster, walk faster and take less damage for a while, and nothing knocks you back.", charge: false, castMs: RAGE.castMs },
-  shadowveil: { job: "rogue", name: "Shadow Veil", blurb: "Melt into the shadows: monsters lose you, nothing can hurt you, and half your hits are critical hits.", charge: false, castMs: VEIL.castMs },
+  shadowveil: { job: "rogue", name: "Shadow Veil", blurb: "Melt into the shadows: monsters lose you, nothing can hurt you, and at least half your hits are critical hits.", charge: false, castMs: VEIL.castMs },
 };
 
 export const meterAfter = (meter: number, dealt: number, full: number) => (full > 0 && dealt > 0 ? Math.min(METER_FULL, meter + dealt / full) : meter);
