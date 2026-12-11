@@ -70,19 +70,19 @@ const walkBy = async (page, key, axis, distance) => {
   if (!walked) console.log(`walking ${key} stopped short: ${axis} went from ${from} to ${await page.evaluate((axis) => window.partySeen.me[axis], axis)}`);
 };
 
-// A spot on the fighter's own name tag that a tap reaches, or null when something drawn over the field covers
-// all of it. The Plains 1's signpost quest card sits over a fighter standing behind it: a tap on the tag's middle
-// hit the card five times out of five (run 48394256767, 9 Dec 2026), and the check failed on 5 branches in 4 days.
-const openSpotOn = (page, at, box) =>
-  page.evaluate(({ at, box }) => {
-    const fighter = document.querySelectorAll('[data-testid="plains-other"]')[at];
+// A spot on the fighter's name tag where a tap reaches the field, or null when something drawn over the field
+// covers all of it. The tag itself takes no touches (pointerEvents "none" in FighterArt.tsx): the field
+// (testID "plains") finds the fighter under the tap. The Plains 1's signpost quest card sits over a fighter standing
+// behind it, and took every tap on the tag's middle (run 48394256767, 9 Dec 2026; 5 branches in 4 days).
+const openSpotOn = (page, box) =>
+  page.evaluate((box) => {
     for (const along of [0.5, 0.3, 0.7, 0.15, 0.85]) {
       const spot = { x: box.x + box.width * along, y: box.y + box.height / 2 };
-      const hit = document.elementFromPoint(spot.x, spot.y);
-      if (hit && fighter?.contains(hit) && hit.closest('[data-testid="plains-fighter-tag"], [data-testid="plains-mate-tag"]')) return spot;
+      const owner = document.elementFromPoint(spot.x, spot.y)?.closest("[data-testid]");
+      if (owner?.getAttribute("data-testid") === "plains") return spot;
     }
     return null;
-  }, { at, box });
+  }, box);
 
 /** Taps `id`'s name tag on `page` until their card opens. When the tag is covered, `target` (their own page) steps aside. */
 const tapTagOf = async (page, id, target) => {
@@ -95,7 +95,7 @@ const tapTagOf = async (page, id, target) => {
     const tag = page.getByTestId("plains-other").nth(at).getByTestId(/plains-(fighter|mate)-tag/);
     const box = await tag.boundingBox();
     if (!box) throw new Error(`no name tag drawn for ${id}`);
-    const spot = await openSpotOn(page, at, box);
+    const spot = await openSpotOn(page, box);
     const tap = spot ?? { x: box.x + box.width / 2, y: box.y + box.height / 2 };
     if (spot) {
       await page.mouse.click(tap.x, tap.y);
