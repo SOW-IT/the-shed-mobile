@@ -2,7 +2,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { type ComponentRef, useEffect, useMemo, useRef, useState } from "react";
 import { Image, type ImageSourcePropType, type LayoutChangeEvent, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
-import { levelToEnter, PLAINS, PLAINS_MAPS, recommendedLabel, tooLowFor, tooLowNotice, type PlainsMap } from "@shared/plains";
+import { levelToEnter, PLAINS, PLAINS_MAPS, recommendedLabel, TELEPORT_CALM_MS, tooLowFor, tooLowNotice, type PlainsMap } from "@shared/plains";
 import { domNode } from "@/lib/webOnly";
 import { garden, hud, mapArt, plains as colours } from "../palette";
 import { FloatNote } from "./FloatNote";
@@ -50,7 +50,7 @@ const spots = (): Spot[] => [
   ...PLAINS_MAPS.map((map) => ({ id: map, title: PLAINS[map].title, level: recommendedLabel(map), ...SPOTS[map] })),
 ];
 
-const ATTACKED_NOTICE = "You're being attacked: you can't teleport right now";
+const ATTACKED_NOTICE = `You were hit just now. Teleport once nothing has hit you for ${TELEPORT_CALM_MS / 1000} seconds.`;
 /** How long a "can't go there" note stays over the map before it fades. */
 const MAP_NOTICE_MS = 4000;
 

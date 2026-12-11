@@ -46,7 +46,7 @@ export const PlainsFighter = ({ who, name }: { who: { memberId: Id<"worldMembers
     <View style={[styles.box, { borderColor: t.border, backgroundColor: t.card }]} testID="world-profile-fighter">
       <View style={styles.header}>
         <Text style={[styles.title, { color: t.text }]} accessibilityRole="header">
-          The Plains
+          Fields
         </Text>
         {fighter.entered && fighter.job ? (
           <Text style={[styles.job, { color: t.text }]} testID="world-profile-fighter-class">
@@ -62,7 +62,7 @@ export const PlainsFighter = ({ who, name }: { who: { memberId: Id<"worldMembers
       {fighter.entered ? (
         <FighterGearRows gear={gearSeen(fighter.equipped)} ink={t.text} well={t.primarySoft} />
       ) : (
-        <Text style={[styles.small, { color: t.muted, opacity: 1 }]} testID="world-profile-fighter-none">{`${first} hasn't been to the Plains yet.`}</Text>
+        <Text style={[styles.small, { color: t.muted, opacity: 1 }]} testID="world-profile-fighter-none">{`${first} hasn't been to the fields yet.`}</Text>
       )}
     </View>
   );

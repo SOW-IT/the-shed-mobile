@@ -212,7 +212,7 @@ export const SkillsBody = ({ onLearned }: { onLearned?: (() => void) | undefined
                 selected={shown === row.id}
                 slotKey={key}
                 pop={pop.id === row.id ? pop.n : 0}
-                label={`${row.name}, rank ${row.at} of ${row.max}${key ? `, on ${key}` : ""}`}
+                label={`${row.name}, ${job ? "rank" : "skill level"} ${row.at} of ${row.max}${key ? `, on ${key}` : ""}`}
                 onPress={() => pick(row.id)}
                 testID={`plains-skill-row-${row.id}`}
                 levelTestID={`plains-skill-level-${row.id}`}
@@ -355,7 +355,7 @@ const Detail = ({ row, job, wide, asking, busy, problem, onAsk, onCancel, onConf
   const verb = choosing ? "Choose" : at === 0 ? "Learn" : "Raise";
   const from = upgrade ? JOB_SKILL_TABLE[upgrade.from] : null;
   const other = upgrade?.other ? JOB_SKILL_TABLE[upgrade.other].name : null;
-  const tag = upgrade?.state === "locked" ? "Locked" : upgrade?.state === "closed" ? "Not chosen" : choosing ? "Ready to choose" : at >= max ? "Max rank" : job ? `Rank ${at} → ${at + 1}` : `Lv. ${at} → ${at + 1}`;
+  const tag = upgrade?.state === "locked" ? "Locked" : upgrade?.state === "closed" ? "Not chosen" : choosing ? "Ready to choose" : at >= max ? "Max rank" : job ? `Rank ${at} → ${at + 1}` : `Skill level ${at} → ${at + 1}`;
   const waiting = upgrade !== undefined && upgrade.state !== "taken";
   return (
     <>
@@ -384,11 +384,11 @@ const Detail = ({ row, job, wide, asking, busy, problem, onAsk, onCancel, onConf
       {upgrade?.state === "locked" && from ? (
         <Text style={styles.note} testID="plains-skill-locked-note">{`Unlocks when ${from.name} reaches rank ${max} (you're at ${upgrade.fromAt}). The numbers show its rank 1 beside ${from.name} at rank ${max}.`}</Text>
       ) : upgrade?.state === "closed" && from ? (
-        <Text style={styles.note} testID="plains-skill-closed-note">{`You did not choose this path${other ? `: you took ${other}` : ""}. Only one of the two can be learned.`}</Text>
+        <Text style={styles.note} testID="plains-skill-closed-note">{`You didn't choose this path${other ? `: you took ${other}` : ""}. Only one of the two can be learned.`}</Text>
       ) : at >= max ? null : asking ? (
         <PopIn style={[styles.confirm, wide ? styles.bottom : null]} testID="plains-skill-confirm">
           <Text style={styles.confirmText}>
-            {choosing && other ? `Take the ${name} path for 1 class point? ${other} will stay locked for good. You can only choose one.` : `${verb} ${name} for 1 ${job ? "class" : "skill"} point? You can't take it back.`}
+            {choosing && other ? `Take the ${name} path for 1 class point? ${other} stays locked for good.` : `${verb} ${name} for 1 ${job ? "class" : "skill"} point? You can't take it back.`}
           </Text>
           {problem ? <Text style={styles.problem}>{problem}</Text> : null}
           <View style={styles.confirmButtons}>

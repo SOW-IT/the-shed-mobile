@@ -8,6 +8,19 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.84] - 2026-12-11
+
+### Changed
+- The web app loads about 640 KB less JavaScript before its first screen, on every page: the arcade games, the café's table games, Skia and the Plains' rules no longer come with the start of the app. They load when a game or the World opens, and the offline games still fetch them while you're online. Nothing looks different, and the phone apps are unchanged.
+
+## [2.17.83] - 2026-12-11
+
+### Fixed
+- The Plains' How to play card matches the game again: leaving a map costs no EXP, skills go on Q, E, R and F by default, you drag in the bottom left to move, and Wilfred Teh stands by the portal to The Plains.
+- Dash says 2.5 units (as it moves), and Shadow Veil says at least half your hits are critical hits.
+- Plainer shop and class messages: "You need 1 more SOW coin.", "You already have the iron sword.", "Fireball is a Mage skill.", "class" instead of "job", and empty shop and Bag screens that say where spoils come from.
+- Class skills show their rank, not a level, on a fighter's card and in the Skills window; the class reset box says your class skills, upgrades and Ultimate meter start again.
+
 ## [2.17.82] - 2026-12-11
 
 ### Changed

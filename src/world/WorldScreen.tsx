@@ -2179,7 +2179,7 @@ export const WorldScreen = ({
       label: "Bag",
       icon: "bag-handle-outline",
       group: "you",
-      accessibilityLabel: "Bag. Your seeds and crops",
+      accessibilityLabel: "Bag. Your seeds, crops, spoils and gear",
       onPress: () => {
         setPlacesOpen(false);
         setPerson(null);

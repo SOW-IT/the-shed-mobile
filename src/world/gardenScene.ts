@@ -4,8 +4,10 @@
 // ground) or a line (ink edges, the arch). Toon shading is a three-step ramp
 // per shape; ink outlines are drawn as lines.
 
-import { OBSTACLES, PORTAL_RADIUS, PORTALS, SEATS, SIGNPOST, type Place } from "../../shared/world";
-import { isPlainsMap } from "../../shared/plains";
+// FIELD_PLACES rather than shared/plains' isPlainsMap (the same list, world.test.ts): the
+// Garden's scene is drawn by the arcade games too, and shared/plains would bring
+// the whole of the Plains' rules into the file every web page loads first.
+import { FIELD_PLACES, OBSTACLES, PORTAL_RADIUS, PORTALS, SEATS, SIGNPOST, type Place } from "../../shared/world";
 import { FOUNTAIN } from "../../shared/plainsFountain";
 import type { Camera, Vec3 } from "./camera";
 import { garden, places, shade } from "./palette";
@@ -221,7 +223,7 @@ export const depthOf = (cam: Camera, x: number, z: number) => cam.project([x, 0,
 
 export const drawPads = (g: Builder, place: Place) => {
   for (const pad of PORTALS[place]) {
-    if (isPlainsMap(pad.to)) continue;
+    if ((FIELD_PLACES as readonly Place[]).includes(pad.to)) continue;
     g.groundDisc(pad.x, pad.z, PORTAL_RADIUS + 0.07, PORTAL_RADIUS + 0.07, places.padRim, { y: 0.012 });
     g.groundDisc(pad.x, pad.z, PORTAL_RADIUS, PORTAL_RADIUS, places.padFill, { y: 0.014 });
     g.groundDisc(pad.x, pad.z, PORTAL_RADIUS * 0.62, PORTAL_RADIUS * 0.62, "transparent", { y: 0.016, ink: true, dashed: true });

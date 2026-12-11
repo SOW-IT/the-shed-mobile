@@ -418,7 +418,7 @@ describe("class skills", () => {
       const row = await ctx.db.query("plainsProfiles").unique();
       if (row) await ctx.db.patch("plainsProfiles", row._id, { jobUpgrades: [{ id: "fireball", level: 10 }] });
     });
-    await expect(anna.mutation(api.plains.learnJobSkill, { skill: "fireball" })).rejects.toThrow("Fireball is already at its top level.");
+    await expect(anna.mutation(api.plains.learnJobSkill, { skill: "fireball" })).rejects.toThrow("Fireball is already at its top rank.");
     expect((await profileRow(t))?.jobUpgrades).toEqual([{ id: "fireball", level: 10 }]);
   });
 
@@ -446,7 +446,7 @@ describe("class skills", () => {
       const row = await ctx.db.query("plainsProfiles").unique();
       if (row) await ctx.db.patch("plainsProfiles", row._id, { jobSkills: [{ id: "dodge", level: 10 }] });
     });
-    await expect(anna.mutation(api.plains.learnJobSkill, { skill: "dodge" })).rejects.toThrow("Dodge is already at its top level.");
+    await expect(anna.mutation(api.plains.learnJobSkill, { skill: "dodge" })).rejects.toThrow("Dodge is already at its top rank.");
     expect((await profileRow(t))?.jobSkills).toEqual([{ id: "dodge", level: 10 }]);
   });
 });
@@ -461,8 +461,8 @@ describe("the HUD editor's saveHud", () => {
     expect(await anna.mutation(api.plains.saveHud, { slots: ["dash"] })).toEqual({ slots: [null, null, null, null] });
     await anna.mutation(api.plains.learnSkill, { skill: "dash" });
     await expect(anna.mutation(api.plains.saveHud, { slots: [null, null, null, null, "dash"] })).rejects.toThrow("A HUD has at most 4 skill slots.");
-    await expect(anna.mutation(api.plains.saveHud, { slots: [], spots: { ...spots, potion: { right: Number.NaN, bottom: 0 } } })).rejects.toThrow("That HUD layout doesn't add up.");
-    await expect(anna.mutation(api.plains.saveHud, { slots: [], spots: { skills: [spot], potion: spot } })).rejects.toThrow("That HUD layout doesn't add up.");
+    await expect(anna.mutation(api.plains.saveHud, { slots: [], spots: { ...spots, potion: { right: Number.NaN, bottom: 0 } } })).rejects.toThrow("That HUD couldn't be saved. Open Edit HUD and try again.");
+    await expect(anna.mutation(api.plains.saveHud, { slots: [], spots: { skills: [spot], potion: spot } })).rejects.toThrow("That HUD couldn't be saved. Open Edit HUD and try again.");
     const saved = await anna.mutation(api.plains.saveHud, { slots: ["heavy", null, "dash", "fly"], spots: { ...spots, potion: { right: -40, bottom: 1e9 } } });
     expect(saved).toEqual({ slots: [null, null, "dash", null], spots: { ...spots, potion: { right: 0, bottom: 4096 } } });
     expect((await profileRow(t))?.hud).toEqual(saved);
@@ -750,8 +750,8 @@ describe("Daniel Kim in The Outpost (Daniel, 8 Dec, Q11, Q13 and Q15)", () => {
     expect(await anna.mutation(api.plains.sellSpoils, { stack: "bull-horn", keeper: "danielkim" })).toMatchObject({ coins: 3 });
     expect(await anna.mutation(api.plains.sellSpoils, { keeper: "danielkim" })).toMatchObject({ coins: 2 });
     expect(await anna.mutation(api.plains.sellGear, { item: "iron-helmet", keeper: "danielkim" })).toMatchObject({ coins: 12 });
-    await expect(anna.mutation(api.plains.buyGear, { item: "steel-helmet" })).rejects.toThrow("Find Wilfred Teh in the Garden to trade.");
-    await expect(anna.mutation(api.plains.sellSpoils, {})).rejects.toThrow("Find Wilfred Teh in the Garden to trade.");
+    await expect(anna.mutation(api.plains.buyGear, { item: "steel-helmet" })).rejects.toThrow("Find Wilfred Teh in The Garden to trade.");
+    await expect(anna.mutation(api.plains.sellSpoils, {})).rejects.toThrow("Find Wilfred Teh in The Garden to trade.");
     const mine = await anna.query(api.plains.mine, {});
     expect(mine?.potions).toEqual({ elixir: 6, "grand-elixir": 6, "red-potion": 10 });
     expect(mine?.gear).toEqual({ "runed-helmet": 1 });
@@ -823,7 +823,7 @@ describe("Wilfred Teh", () => {
     await expect(anna.mutation(api.plains.buyGear, { item: "laser" })).rejects.toThrow(/doesn't sell/);
     await anna.mutation(api.plains.buyGear, { item: "iron-mail" });
     await anna.mutation(api.plains.buyGear, { item: "steel-plate" });
-    await expect(anna.mutation(api.plains.buyGear, { item: "steel-helmet" })).rejects.toThrow(/need 20 more coins/);
+    await expect(anna.mutation(api.plains.buyGear, { item: "steel-helmet" })).rejects.toThrow(/need 20 more SOW coins/);
     expect((await anna.query(api.plains.mine, {}))?.gear).toEqual({ "steel-sword": 1, "iron-mail": 1, "steel-plate": 1 });
     expect(await ledger()).toEqual([["gear-buy", "steel-sword", -60], ["gear-buy", "iron-mail", -30], ["gear-buy", "steel-plate", -45]]);
   });
@@ -1252,11 +1252,11 @@ describe("quests", () => {
 
   test("a claimed quest pays its EXP, and its follow-up opens only after claiming and pays a coin", async () => {
     const { t, anna, userId, save } = await inThePlains();
-    await expect(anna.mutation(api.plains.acceptQuest, { quest: "more-snail-trouble" })).rejects.toThrow(/Finish Snail trouble first/);
+    await expect(anna.mutation(api.plains.acceptQuest, { quest: "more-snail-trouble" })).rejects.toThrow(/Finish "Snail trouble" first/);
     await anna.mutation(api.plains.acceptQuest, { quest: "snail-trouble" });
     await save(claim(1, { exp: 24, kills: 12 }));
     expect(await anna.query(api.plains.mine, {})).toMatchObject({ level: 1, exp: 24 });
-    await expect(anna.mutation(api.plains.acceptQuest, { quest: "more-snail-trouble" })).rejects.toThrow(/Finish Snail trouble first/);
+    await expect(anna.mutation(api.plains.acceptQuest, { quest: "more-snail-trouble" })).rejects.toThrow(/Finish "Snail trouble" first/);
     await t.mutation(internal.plains.claimQuestFor, { userId, map: "plains1", quest: "snail-trouble" });
     expect(await anna.query(api.plains.mine, {})).toMatchObject(settledProgress({ level: 1, exp: 24 + questExp("snail-trouble") }));
     await anna.mutation(api.plains.acceptQuest, { quest: "more-snail-trouble" });
@@ -1517,7 +1517,7 @@ describe("classes: setJobFor and resetJob", () => {
     const set = await t.mutation(internal.plains.setJobFor, { email: ANNA, job: "warrior" });
     expect(set.job).toBe("warrior");
     expect(set.jobSince).toBeGreaterThanOrEqual(beforeSet);
-    await expect(t.mutation(internal.plains.setJobFor, { email: ANNA, job: "mage" })).rejects.toThrow(/already have a job/);
+    await expect(t.mutation(internal.plains.setJobFor, { email: ANNA, job: "mage" })).rejects.toThrow(/already have a class/);
     expect(await anna.query(api.plains.mine, {})).toMatchObject({ level: 10, exp: 50, job: "warrior", jobSkills: [], jobSince: set.jobSince });
     expect(await t.query(internal.plains.joinFor, { userId: annaId, map: "plains1" })).toMatchObject({
       level: 10,
@@ -1553,9 +1553,9 @@ describe("classes: setJobFor and resetJob", () => {
     });
     await expect(anna.mutation(api.plains.resetJob, {})).rejects.toThrow(/Wilfred/);
     await anna.mutation(api.world.travel, { to: "garden" });
-    await expect(anna.mutation(api.plains.resetJob, {})).rejects.toThrow(/don't have a job/);
+    await expect(anna.mutation(api.plains.resetJob, {})).rejects.toThrow(/don't have a class/);
     await t.mutation(internal.plains.setJobFor, { email: ANNA, job: "rogue" });
-    await expect(anna.mutation(api.plains.resetJob, {})).rejects.toThrow(`You need ${JOB_RESET_COINS - START_COINS} more coins.`);
+    await expect(anna.mutation(api.plains.resetJob, {})).rejects.toThrow(`You need ${JOB_RESET_COINS - START_COINS} more SOW coins.`);
   });
 
   test("equippedAfterJobReset strips class-only gear back to starter sword / empty slots and keeps shared gear", () => {
