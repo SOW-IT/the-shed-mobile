@@ -199,7 +199,7 @@ export const HudEditor = ({ screen, left, turned, learned, slots, classSlots, sp
   return (
     <View style={StyleSheet.absoluteFill} testID="plains-hud-editor">
       <GestureDetector gesture={gesture} touchAction="none">
-        <View style={styles.scrim} accessibilityLabel="Edit HUD. Drag the rings, the attack button, the potion slot and the Ultimate button to move them." />
+        <View style={styles.scrim} accessibilityLabel={ultimate ? "Edit HUD. Drag the rings, the attack button, the potion slot and the Ultimate button to move them." : "Edit HUD. Drag the rings, the attack button and the potion slot to move them."} />
       </GestureDetector>
       {pieces.map((piece) => {
         const dragged = drag?.kind === "piece" && drag.piece === piece ? drag : null;
