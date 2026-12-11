@@ -324,6 +324,7 @@ export const GameRows = ({
   onOpen,
   onGarden,
   onCafe,
+  onGuess,
   online,
   nameOf = shortName,
   rowStyle,
@@ -332,6 +333,8 @@ export const GameRows = ({
   onGarden?: () => void;
   /** Opens Café Games (two players on one phone); left out over the World, whose Café has its own tables. */
   onCafe?: () => void;
+  /** Opens Guess!, the forehead word game for a room; left out over the World, like Café Games. */
+  onGuess?: () => void;
   online?: number;
   /** How players' names show: the World's Names setting. */
   nameOf?: (name: string) => string;
@@ -360,6 +363,7 @@ export const GameRows = ({
     };
   });
   if (onCafe) cards.push({ key: "cafe", icon: "grid", title: "Café Games", onPress: onCafe, testID: "games-open-cafe" });
+  if (onGuess) cards.push({ key: "guess", icon: "chatbubbles", title: "Guess!", onPress: onGuess, testID: "games-open-guess" });
   const grid = pairs(cards);
   return (
     <View style={styles.rows}>
@@ -416,7 +420,7 @@ export const GamesMenu = ({
   board: heldBoard,
   onBoard,
 }: {
-  onOpen: (target: GameId | "cafe") => void;
+  onOpen: (target: GameId | "cafe" | "guess") => void;
   onBack?: () => void;
   intro?: ReactNode;
   /** Opens the World; left out where it can't open (offline). */
@@ -481,7 +485,7 @@ export const GamesMenu = ({
         {intro}
         <View style={[styles.panel, blurBehind]}>
           <GamesPanelHeader title="Games" />
-          <GameRows onOpen={onOpen} onGarden={garden} onCafe={() => onOpen("cafe")} online={online} nameOf={nameOf} />
+          <GameRows onOpen={onOpen} onGarden={garden} onCafe={() => onOpen("cafe")} onGuess={() => onOpen("guess")} online={online} nameOf={nameOf} />
         </View>
       </ScrollView>
       <OnlineBanner />

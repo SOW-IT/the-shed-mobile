@@ -6,6 +6,7 @@ import { CafeTableGames } from "./CafeTableGames";
 import type { LeaderboardView } from "@/lib/games/leaderboardMenu";
 import { GAME_SCREENS } from "./gameScreens";
 import { GamesMenu, GamesNotice } from "./GamesMenu";
+import { GuessGame } from "./GuessGame";
 import { OnlineBanner } from "./OnlineBanner";
 import { useInGameLeaderboard } from "./useInGameLeaderboard";
 import { useMarkPlaying } from "./usePlayingNow";
@@ -26,12 +27,12 @@ export const OfflineGames = ({
   /** Whether the menu always has a back button to the app behind it. */
   canClose?: boolean;
 }) => {
-  const [view, setView] = useState<GameId | "cafe" | "menu">("menu");
+  const [view, setView] = useState<GameId | "cafe" | "guess" | "menu">("menu");
   const toMenu = () => setView("menu");
   // The menu's leaderboard page, kept here: the menu unmounts under a game,
   // and back from a game played from a board lands on that board.
   const [board, setBoard] = useState<LeaderboardView | null>(null);
-  const game = view === "menu" || view === "cafe" ? null : view;
+  const game = view === "menu" || view === "cafe" || view === "guess" ? null : view;
   // Back online, a release may download and restart the app the moment it's
   // free (OtaAutoUpdate), which took players out of their game: it waits
   // until they leave the games.
@@ -46,6 +47,14 @@ export const OfflineGames = ({
     return (
       <>
         <CafeTableGames onExit={toMenu} />
+        <OnlineBanner />
+      </>
+    );
+  }
+  if (view === "guess") {
+    return (
+      <>
+        <GuessGame onExit={toMenu} />
         <OnlineBanner />
       </>
     );

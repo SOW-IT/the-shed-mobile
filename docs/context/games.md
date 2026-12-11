@@ -4,6 +4,8 @@ Short single-player games you can play anywhere, even offline, each with a
 leaderboard for everyone at SOW. This context owns the games, each person's
 best and the leaderboards. Games are opened from the offline screen, Games and
 the [World](./world.md)'s arcade; the Café's table games belong to the World.
+Guess!, a party game for a room, sits in the Games list beside them, with no
+leaderboard.
 
 ## Language
 
@@ -30,6 +32,24 @@ _Avoid_: save slot, paused game
 A Stack bale dropped square on the one below, so nothing is cut off. It's
 worth twice a plain drop, and every third in a row makes the bale wider again.
 _Avoid_: bullseye, exact drop
+
+**Guess!**:
+The party game where one player holds the phone sideways on their forehead,
+screen out, and the room gives clues for the word on it. Always written with
+its exclamation mark; `guess` in ids and file names. Not an arcade game: no
+scores leave the phone.
+_Avoid_: Heads Up (another app's name), charades
+
+**Turn** (Guess!):
+One player's minute with the phone on their forehead, after a 3, 2, 1 count.
+Tipping it down (or tapping the right half) is got it, a point; tipping it up
+(or the left half) is a pass.
+_Avoid_: run (that's an arcade game's), round (in copy)
+
+**Deck** (Guess!):
+A list of words a turn draws from, written for SOW and bundled with the app.
+A word doesn't come up twice in one sitting until the whole deck has.
+_Avoid_: category, pack
 
 **Best**:
 A person's highest score in one game, the only score the leaderboard keeps for

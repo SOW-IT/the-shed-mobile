@@ -1,0 +1,65 @@
+appId: au.org.sow.theshed
+---
+# Guess! on the iPhone: the card in the Games list opens the setup, Start
+# turns the phone to landscape for the 3-2-1 count and the word, a tap on
+# the right half is got it (the green flash and a point), and the round's
+# close button and the setup's back button ask before leaving. The simulator has no accelerometer, so tilt is the
+# phone's to try; the unit tests cover its reading.
+- openLink: "theshedmobile://games"
+- extendedWaitUntil:
+    visible:
+      id: games-open-guess
+    timeout: 30000
+# Let the list settle first: a tap straight after it appears was lost (as in hop).
+- waitForAnimationToEnd:
+    timeout: 5000
+- tapOn:
+    id: games-open-guess
+- extendedWaitUntil:
+    visible:
+      id: guess-setup
+    timeout: 20000
+- takeScreenshot: "${OUT}/check-guess-setup"
+- tapOn:
+    id: guess-start
+- extendedWaitUntil:
+    visible:
+      id: guess-countdown
+    timeout: 5000
+- takeScreenshot: "${OUT}/check-guess-countdown"
+- extendedWaitUntil:
+    visible:
+      id: guess-word
+    timeout: 8000
+- takeScreenshot: "${OUT}/check-guess-word"
+- tapOn:
+    id: guess-got
+- extendedWaitUntil:
+    visible:
+      id: guess-flash-got
+    timeout: 3000
+- assertVisible:
+    id: guess-round-score
+    text: "1"
+- takeScreenshot: "${OUT}/check-guess-got"
+- tapOn:
+    id: guess-close
+- extendedWaitUntil:
+    visible: "Are you sure you want to leave?"
+    timeout: 5000
+- tapOn: "Leave"
+- extendedWaitUntil:
+    visible:
+      id: guess-setup
+    timeout: 10000
+# Out of the setup the way a player leaves: its back button asks, and Leave
+# goes back to the Games list, upright again for the next check.
+- tapOn: "Go back"
+- extendedWaitUntil:
+    visible: "Are you sure you want to leave?"
+    timeout: 5000
+- tapOn: "Leave"
+- extendedWaitUntil:
+    visible:
+      id: games-open-guess
+    timeout: 30000
