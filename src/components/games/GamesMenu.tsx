@@ -363,7 +363,6 @@ export const GameRows = ({
     };
   });
   if (onCafe) cards.push({ key: "cafe", icon: "grid", title: "Café Games", onPress: onCafe, testID: "games-open-cafe" });
-  if (onGuess) cards.push({ key: "guess", icon: "chatbubbles", title: "Guess!", onPress: onGuess, testID: "games-open-guess" });
   const grid = pairs(cards);
   return (
     <View style={styles.rows}>
@@ -387,8 +386,23 @@ export const GameRows = ({
           {row.length === 1 ? <View style={styles.cardSlot} /> : null}
         </View>
       ))}
+      {onGuess ? (
+        // Party games get their own section: played by a room around one phone, offline, with no leaderboard.
+        <Animated.View style={[styles.section, rowStyle?.(lead + cards.length)]}>
+          <Text style={styles.sectionTitle} accessibilityRole="header" testID="games-party-header">
+            Party games
+          </Text>
+          <MenuRow
+            icon="chatbubbles"
+            title="Guess!"
+            detail="Hold the phone to your forehead while everyone gives clues. For a room, offline."
+            onPress={onGuess}
+            testID="games-open-guess"
+          />
+        </Animated.View>
+      ) : null}
       {waiting > 0 ? (
-        <Animated.View style={rowStyle?.(lead + cards.length)}>
+        <Animated.View style={rowStyle?.(lead + cards.length + (onGuess ? 1 : 0))}>
           <Text style={styles.waiting}>
             {waiting === 1 ? "A score is" : `${waiting} scores are`} saved on this device, waiting to go on the leaderboard
             when you&apos;re online and signed in.
@@ -521,6 +535,8 @@ const styles = StyleSheet.create({
   badge: { width: 34, height: 34, borderRadius: 17, alignItems: "center", justifyContent: "center", backgroundColor: hud.accent },
   title: { flexShrink: 1, fontFamily: fonts.display, fontSize: 19, color: glass.text },
   rows: { gap: 6, paddingHorizontal: 8 },
+  section: { gap: 6, paddingTop: 10 },
+  sectionTitle: { fontFamily: fonts.display, fontSize: 15, color: glass.muted, paddingHorizontal: 6 },
   row: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 60, paddingHorizontal: 10, paddingVertical: 8, borderRadius: 16, backgroundColor: glass.row },
   rowPressed: { backgroundColor: glass.rowPressed },
   icon: { width: 38, height: 38, borderRadius: 19, alignItems: "center", justifyContent: "center", backgroundColor: glass.row },

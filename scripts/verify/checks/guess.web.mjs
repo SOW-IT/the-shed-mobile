@@ -66,6 +66,12 @@ const settled = (page) =>
 
 await run("play", { viewport: { width: 430, height: 900 } }, async (page) => {
   await page.goto(`${BASE}/games`);
+  // Guess! is in its own Party games section, below the arcade games.
+  await expect(page, "the Games list has a Party games section", shows(id(page, "games-party-header")));
+  const party = await id(page, "games-party-header").boundingBox();
+  const guess = await id(page, "games-open-guess").boundingBox();
+  const stack = await id(page, "games-open-stack").boundingBox();
+  await expect(page, "Guess! is under the Party games heading, below the arcade games", Promise.resolve(party && guess && stack && stack.y < party.y && party.y < guess.y));
   await id(page, "games-open-guess").click();
   await page.waitForURL(/\/games\/guess/);
   await id(page, "guess-setup").waitFor();

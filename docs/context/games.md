@@ -4,8 +4,8 @@ Short single-player games you can play anywhere, even offline, each with a
 leaderboard for everyone at SOW. This context owns the games, each person's
 best and the leaderboards. Games are opened from the offline screen, Games and
 the [World](./world.md)'s arcade; the Café's table games belong to the World.
-Guess!, a party game for a room, sits in the Games list beside them, with no
-leaderboard.
+Guess!, a party game for a room, has its own Party games section under them
+in the Games list, with no leaderboard.
 
 ## Language
 
@@ -39,6 +39,11 @@ screen out, and the room gives clues for the word on it. Always written with
 its exclamation mark; `guess` in ids and file names. Not an arcade game: no
 scores leave the phone.
 _Avoid_: Heads Up (another app's name), charades
+
+**Party game**:
+A game for a room around one phone, played offline with no leaderboard. Its
+own section of the Games list, below the arcade games. Guess! is the first.
+_Avoid_: arcade game (that's the single-player ones), group game
 
 **Turn** (Guess!):
 One player's minute with the phone on their forehead, after a 3, 2, 1 count.
