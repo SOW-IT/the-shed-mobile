@@ -26,9 +26,9 @@ export default function CafeGamesScreen() {
   const onStay = useCallback(() => {
     held.current = null;
   }, []);
-  const CafeTableGames = useCafeTableGames();
-  if (!CafeTableGames) return <LoadingState />;
+  const cafe = useCafeTableGames();
+  if (!cafe) return <LoadingState />;
   // Keyed on the preview: a link to another preview while this screen is open
   // (the iOS checks open one after another) starts that game afresh.
-  return <CafeTableGames key={preview ?? ""} onExit={exit} guard={{ asks, onStay }} preview={preview} />;
+  return <cafe.CafeTableGames key={preview ?? ""} onExit={exit} guard={{ asks, onStay }} preview={preview} />;
 }

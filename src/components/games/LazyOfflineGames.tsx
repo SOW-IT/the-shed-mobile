@@ -16,11 +16,12 @@ let loadedGames: OfflineGamesComponent | null = null;
  * web app, so the root layout no longer imports them: every page would load
  * them before its first screen. The app starts this once it's up instead
  * (`usePreloadOfflineGames`), while it's still online, since offline a web
- * page can't fetch code it hasn't loaded. A failed load can be tried again.
+ * page can't fetch code it hasn't loaded. The games themselves come with it
+ * (`preloadGames`). A failed load can be tried again.
  */
 const preloadOfflineGames = () =>
-  (gamesLoad ??= Promise.all([import("./OfflineGames"), preloadGames()]).then(
-    ([{ OfflineGames }]) => (loadedGames = OfflineGames),
+  (gamesLoad ??= Promise.all([import("./OfflineGames").then(({ OfflineGames }) => OfflineGames), preloadGames()]).then(
+    ([games]) => (loadedGames = games),
     (error: unknown) => {
       gamesLoad = null;
       throw error;

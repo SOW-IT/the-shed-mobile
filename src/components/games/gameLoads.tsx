@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
-import type { CafeTableGames as CafeTableGamesScreen } from "./CafeTableGames";
 import type { GAME_SCREENS as GameScreens } from "./gameScreens";
+
+type CafeModule = typeof import("./CafeTableGames");
 
 /**
  * The arcade's games and the café's table games, loaded on their own on the
@@ -11,42 +12,45 @@ import type { GAME_SCREENS as GameScreens } from "./gameScreens";
  * when a game opens or the offline games preload. On iOS and Android
  * (gameLoads.native.tsx) they're in the app and there from the first frame.
  */
-const lazy = <T,>(load: () => Promise<T>) => {
-  let value: T | undefined;
-  let pending: Promise<T> | null = null;
-  const preload = () =>
-    (pending ??= load().then(
-      (loaded) => (value = loaded),
-      (error: unknown) => {
-        pending = null;
-        throw error;
-      }
-    ));
-  /** The module once it's loaded, undefined until then. A failed load goes to the error boundary. */
-  const useLoaded = () => {
-    const [loaded, setLoaded] = useState(() => value);
-    const [failed, setFailed] = useState<{ error: unknown } | null>(null);
-    useEffect(() => {
-      if (loaded !== undefined) return;
-      let live = true;
-      preload().then(
-        (next) => live && setLoaded(() => next),
-        (error: unknown) => live && setFailed({ error })
-      );
-      return () => {
-        live = false;
-      };
-    }, [loaded]);
-    if (failed) throw failed.error;
-    return loaded;
-  };
-  return { preload, useLoaded };
+type Loader<T> = { load: () => Promise<T>; value?: T; pending?: Promise<T> };
+
+const preload = <T,>(loader: Loader<T>) =>
+  (loader.pending ??= loader.load().then(
+    (loaded) => (loader.value = loaded),
+    (error: unknown) => {
+      loader.pending = undefined;
+      throw error;
+    }
+  ));
+
+/**
+ * The module once it's loaded, undefined until then. A failed load goes to
+ * the error boundary. (A plain hook over a loader object: the React Compiler
+ * lost a closure's variable when this was a hook made inside a function.)
+ */
+const useLoaded = <T,>(loader: Loader<T>) => {
+  const [loaded, setLoaded] = useState(() => loader.value);
+  const [failed, setFailed] = useState<{ error: unknown } | null>(null);
+  useEffect(() => {
+    if (loaded !== undefined) return;
+    let live = true;
+    preload(loader).then(
+      (next) => live && setLoaded(() => next),
+      (error: unknown) => live && setFailed({ error })
+    );
+    return () => {
+      live = false;
+    };
+  }, [loaded, loader]);
+  if (failed) throw failed.error;
+  return loaded;
 };
 
-const gameScreens = lazy<typeof GameScreens>(() => import("./gameScreens").then((m) => m.GAME_SCREENS));
-const cafeTableGames = lazy<typeof CafeTableGamesScreen>(() => import("./CafeTableGames").then((m) => m.CafeTableGames));
+const gameScreens: Loader<typeof GameScreens> = { load: () => import("./gameScreens").then((m) => m.GAME_SCREENS) };
+const cafeTableGames: Loader<CafeModule> = { load: () => import("./CafeTableGames") };
 
-export const useGameScreens = gameScreens.useLoaded;
-export const useCafeTableGames = cafeTableGames.useLoaded;
+export const useGameScreens = () => useLoaded(gameScreens);
+/** The café module (render `cafe.CafeTableGames`), undefined until it has loaded. */
+export const useCafeTableGames = () => useLoaded(cafeTableGames);
 /** Both, for playing offline: a web page can't fetch them once the connection has gone. */
-export const preloadGames = () => Promise.all([gameScreens.preload(), cafeTableGames.preload()]);
+export const preloadGames = () => Promise.all([preload(gameScreens), preload(cafeTableGames)]);

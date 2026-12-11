@@ -44,12 +44,12 @@ export const OfflineGames = ({
   const leaderboard = useInGameLeaderboard(game, { onLeave: toMenu, onPlayOther: setView });
   // Loaded with the offline games (LazyOfflineGames), so they're here by now.
   const screens = useGameScreens();
-  const CafeTableGames = useCafeTableGames();
+  const cafe = useCafeTableGames();
   if (view === "cafe") {
-    if (!CafeTableGames) return <LoadingState />;
+    if (!cafe) return <LoadingState />;
     return (
       <>
-        <CafeTableGames onExit={toMenu} />
+        <cafe.CafeTableGames onExit={toMenu} />
         <OnlineBanner />
       </>
     );
