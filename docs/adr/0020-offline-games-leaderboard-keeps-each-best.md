@@ -26,7 +26,13 @@ What we weighed:
   asked (2026-11-22) for the games and the board to work without signing
   in, so the leaderboard query is a public read: it shows display names and
   scores, never emails, and a signed-out caller simply has no best of their
-  own on it.
+  own on it. Daniel changed this (2026-12-12): the games still need no
+  account, but a leaderboard does. Every board query now answers someone
+  signed out with nothing (an empty board, not an error, since released apps
+  still ask), and the app shows one line and a Sign in button in its place.
+- **Whose a signed-out run is.** Nobody's until someone signs in. Then the
+  phone puts their email on every unowned run before it sends any, so a run
+  goes to the first person to sign in and can't be sent again for the next.
 - **Detecting offline.** The app has no network library, and adding one is a
   native change that waits for a store build. The connection that matters is
   the one to Convex, so `useOffline` watches the Convex client's connection

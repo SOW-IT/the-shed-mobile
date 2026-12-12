@@ -1,4 +1,5 @@
 import { useOffline } from "@/hooks/useOffline";
+import { useSignedOut } from "@/hooks/useSignedOut";
 import { onlineNow, useWorldOnline } from "@/hooks/useWorldOnline";
 import { useBests, useScoreQueue } from "@/lib/games/gameStorage";
 import { bestFigures } from "@/lib/games/leaderboardHub";
@@ -21,6 +22,7 @@ import { useAvatarArt, usePreloadAvatarArt } from "./GameCharacter";
 import { FocusedStatusBar } from "./FocusedStatusBar";
 import { LeaderboardScreen } from "./LeaderboardMenu";
 import { OnlineBanner } from "./OnlineBanner";
+import { GuestSignIn } from "./GuestSignIn";
 import { GAME_ICONS } from "./gameIcons";
 import { useNowPlaying, type NowPlaying } from "./usePlayingNow";
 import { webStyle } from "@/lib/webOnly";
@@ -344,6 +346,7 @@ export const GameRows = ({
   usePreloadAvatarArt();
   const bests = useBests();
   const { isAuthenticated } = useConvexAuth();
+  const signedOut = useSignedOut();
   // Your place on each board, under your best. One query for every game.
   const places = useQuery(api.gameScores.myPlaces, isAuthenticated ? {} : "skip");
   const waiting = useScoreQueue().length;
@@ -401,7 +404,7 @@ export const GameRows = ({
           />
         </Animated.View>
       ) : null}
-      {waiting > 0 ? (
+      {waiting > 0 && !signedOut ? (
         <Animated.View style={rowStyle?.(lead + cards.length + (onGuess ? 1 : 0))}>
           <Text style={styles.waiting}>
             {waiting === 1 ? "A score is" : `${waiting} scores are`} saved on this device, waiting to go on the leaderboard
@@ -448,7 +451,8 @@ export const GamesMenu = ({
 }) => {
   const insets = useSafeAreaInsets();
   const offline = useOffline();
-  const garden = onGarden && !offline ? onGarden : undefined;
+  const signedOut = useSignedOut();
+  const garden = onGarden && !offline && !signedOut ? onGarden : undefined;
   const online = useWorldOnline(!!garden);
   const nameOf = useSavedNames();
   const [ownBoard, setOwnBoard] = useState<LeaderboardView | null>(null);
@@ -494,9 +498,10 @@ export const GamesMenu = ({
             </Pressable>
           ) : null}
           <View style={styles.grow} />
-          <GamesActions onLeaderboard={() => setBoard("hub")} />
+          {signedOut ? null : <GamesActions onLeaderboard={() => setBoard("hub")} />}
         </View>
         {intro}
+        {signedOut ? <GuestSignIn /> : null}
         <View style={[styles.panel, blurBehind]}>
           <GamesPanelHeader title="Games" />
           <GameRows onOpen={onOpen} onGarden={garden} onCafe={() => onOpen("cafe")} onGuess={() => onOpen("guess")} online={online} nameOf={nameOf} />

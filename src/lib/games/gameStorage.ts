@@ -8,6 +8,7 @@ import { useOffline } from "@/hooks/useOffline";
 import { api } from "../../../convex/_generated/api";
 import {
   bestsFromRuns,
+  claimRuns,
   CURRENT_GAME_VERSION,
   enqueueScore,
   NO_BESTS,
@@ -34,8 +35,9 @@ import {
   type CharacterGame,
 } from "../../../shared/gameCharacters";
 import { persisted } from "./persisted";
-import { readStored, removeStored, tryWriteStored } from "../deviceStorage";
-import { parseSavedDoubles, saveDoubles, type DoublesState } from "./doubles";
+import type { GamePlayer } from "./doublesRun";
+
+export { loadDoublesRun, saveDoublesRun } from "./doublesRun";
 
 const bests = persisted<LocalBests>("games.bests.v2", parseBests, NO_BESTS, stringifyBests);
 const queue = persisted<QueuedScore[]>("games.scoreQueue", parseQueue, []);
@@ -61,6 +63,16 @@ const useAccount = () => {
 
 export const useAccountEmail = (): string | null => useAccount()?.email ?? null;
 
+/** Who's playing on this phone, for what it keeps for one person (the saved Doubles board). */
+export const useGamePlayer = (): GamePlayer => {
+  const { isLoading, isAuthenticated } = useConvexAuth();
+  const account = useAccount();
+  const offline = useOffline();
+  if (!isLoading && !isAuthenticated) return null;
+  if (account !== undefined) return account?.email ?? null;
+  return offline ? "unknown" : "waiting";
+};
+
 export const useServerBests = () => {
   const account = useAccount();
   const offline = useOffline();
@@ -82,6 +94,9 @@ export const useBests = (): LocalBests => {
 
 export const queueRuns = (runs: readonly QueuedScore[]): Promise<void> =>
   queue.update((current) => runs.reduce((next, run) => enqueueScore(next, run, Date.now()), current));
+
+/** Makes the runs played signed out `account`'s: see claimRuns. */
+export const claimQueuedRuns = (account: string): Promise<void> => queue.update((current) => [...claimRuns(current, account, Date.now())]);
 
 const runId = () =>
   typeof crypto !== "undefined" && typeof crypto.randomUUID === "function" ? crypto.randomUUID() : Crypto.randomUUID();
@@ -142,27 +157,3 @@ export const settleRuns = (runIds: readonly string[]): Promise<void> =>
     const next = removeSettled(current, runIds);
     return next.length === current.length ? current : next;
   });
-
-const DOUBLES_RUN_KEY = "games.doubles.run";
-let doublesWrites: Promise<unknown> = Promise.resolve();
-
-export const loadDoublesRun = async (): Promise<DoublesState | null> => {
-  await doublesWrites;
-  const saved = await readStored(DOUBLES_RUN_KEY);
-  return saved === null ? null : parseSavedDoubles(saved);
-};
-
-let doublesNext: { state: DoublesState | null } | null = null;
-
-export const saveDoublesRun = (state: DoublesState | null): Promise<unknown> => {
-  const waiting = doublesNext !== null;
-  doublesNext = { state };
-  if (waiting) return doublesWrites;
-  doublesWrites = doublesWrites.then(async () => {
-    const latest = doublesNext?.state ?? null;
-    doublesNext = null;
-    if (latest) await tryWriteStored(DOUBLES_RUN_KEY, saveDoubles(latest));
-    else await removeStored(DOUBLES_RUN_KEY);
-  });
-  return doublesWrites;
-};

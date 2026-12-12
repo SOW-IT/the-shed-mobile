@@ -1,5 +1,6 @@
 import { useOffline } from "@/hooks/useOffline";
-import { notePaid, queueRuns, settleRuns, useBestRuns, useScoreQueue, useServerBests } from "@/lib/games/gameStorage";
+import { setDoublesPlayer } from "@/lib/games/doublesRun";
+import { claimQueuedRuns, notePaid, queueRuns, settleRuns, useBestRuns, useGamePlayer, useScoreQueue, useServerBests } from "@/lib/games/gameStorage";
 import { useConvexAuth, useMutation } from "convex/react";
 import { useEffect, useRef, useState } from "react";
 import { bestsToSync, MAX_SCORES_PER_SUBMIT, runsOf, submittableFor } from "../../../shared/games";
@@ -10,7 +11,8 @@ const RETRY_MS = 60_000;
 /**
  * Publishes game scores saved on this phone once it's online and someone is
  * signed in. Each run keeps its id across retries and the server keeps only
- * a person's best, so a resend after a dropped reply adds nothing.
+ * a person's best, so a resend after a dropped reply adds nothing. Runs
+ * played signed out become the first person's to sign in, before they go.
  */
 export const GameScoreSync = () => {
   const { isAuthenticated } = useConvexAuth();
@@ -24,6 +26,9 @@ export const GameScoreSync = () => {
   const account = useServerBests();
   const tried = useRef(new Set<string>());
 
+  const player = useGamePlayer();
+  useEffect(() => setDoublesPlayer(player), [player]);
+
   useEffect(() => {
     if (!account) return;
     const missing = bestsToSync(runsOf(runs, account.email), account.bests, queue, Date.now(), tried.current);
@@ -35,6 +40,11 @@ export const GameScoreSync = () => {
   const email = account?.email ?? null;
   useEffect(() => {
     if (!isAuthenticated || offline || email === null || sending.current) return;
+    if (queue.some((run) => run.account === undefined)) {
+      // The queue changes when they're claimed, and this runs again to send them.
+      void claimQueuedRuns(email);
+      return;
+    }
     const scores = submittableFor(queue, email).slice(0, MAX_SCORES_PER_SUBMIT);
     if (scores.length === 0) return;
     sending.current = true;
