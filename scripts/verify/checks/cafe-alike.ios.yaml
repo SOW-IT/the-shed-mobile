@@ -1,6 +1,6 @@
 appId: au.org.sow.theshed
 ---
-# Alike's 3D board by touch. A finger slides across the board to the winning
+# Quarti's 3D board by touch. A finger slides across the board to the winning
 # square and lets go: the piece lands there, not where the finger started.
 # Then a piece is picked from the tray, and the board is turned and played
 # from its new side.

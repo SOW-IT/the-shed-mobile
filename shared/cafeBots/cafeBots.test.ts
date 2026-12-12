@@ -19,7 +19,7 @@ type Player = "bot" | "random";
 
 /** Any move the rules take, picked at random. */
 const randomMove = (kind: CafeGameKind, board: CafeBoard, random: () => number) => {
-  // Alike numbers its pieces to pick after its squares.
+  // Quarti numbers its pieces to pick after its squares.
   const tries = [...board.cells, ...board.cells].map((_, i) => i).sort(() => random() - 0.5);
   return tries.find((move) => applyMove(kind, board, board.turn, move).ok) ?? null;
 };

@@ -1000,7 +1000,7 @@ describe("Memory Match", () => {
   });
 });
 
-describe("Alike", () => {
+describe("Quarti", () => {
   const pick = (piece: number) => 15 + piece;
   const play = async (who: { who: ReturnType<typeof asUser> }, gameId: Id<"cafeGames">, move: number) => await who.who.mutation(api.cafeGames.move, { gameId, move });
 
@@ -1090,7 +1090,7 @@ describe("Tac", () => {
   const play = async (who: { who: ReturnType<typeof asUser> }, gameId: Id<"cafeGames">, move: number) => await who.who.mutation(api.cafeGames.move, { gameId, move });
   const refused = (reason: string) => ({ ok: false, reason });
 
-  test("an older app can't accept or watch it, even one that has Alike; a new one can", async () => {
+  test("an older app can't accept or watch it, even one that has Quarti; a new one can", async () => {
     const { t, anna, ben, cara } = await trio();
     const older = CAFE_GAME_ORDER.filter((kind) => kind !== "stones");
     await anna.who.mutation(api.cafeGames.challenge, { to: ben.memberId, kind: "stones" });

@@ -1,4 +1,4 @@
-// Alike on the café tables: a four by four board and sixteen pieces, one for
+// Quarti (its id in code and data is `alike`) on the café tables: a four by four board and sixteen pieces, one for
 // each mix of four two-way traits. The other player picks the piece you must
 // place; you place it on any empty square, then pick the one they place
 // next. Whoever completes a row, column or diagonal of four that share a

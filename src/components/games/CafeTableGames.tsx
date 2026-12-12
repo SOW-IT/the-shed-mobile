@@ -175,7 +175,9 @@ const EndCard = ({ title, win, onRematch, onPicker, calm, score }: { title: stri
 };
 
 /** On a screen shorter than this, the 3D games leave out their name: the
- * board and the pieces to choose from take the room. Tac leaves out the turn bar too: the lit plate and its own words say whose go it is. */
+ * board and the pieces to choose from take the room. Tac leaves out the turn
+ * bar too: the lit plate and the words under the board say whose go it is.
+ */
 const SHORT_SCREEN = 620;
 
 const LocalGame = ({ game, names, onMove, onRename, onRematch, onPicker }: { game: LocalCafeGame; names: LocalNames; onMove: (move: number) => void; onRename: (side: Side, name: string) => void; onRematch: () => void; onPicker: () => void }) => {
