@@ -309,7 +309,7 @@ export class PlainsRoom<Conn> {
   private readonly saysBosses = new Map<Conn, boolean>();
   private readonly departed = new Map<string, { player: Player; leftAt: number }>();
   /** Where each fighter whose socket dropped stood, for KEEP_LOST_MS. */
-  private readonly lost = new Map<string, { x: number; z: number; heading: number; at: number }>();
+  private readonly lost = new Map<string, Pick<Fighter, "x" | "z" | "heading" | "shoved"> & { at: number }>();
   // Each player's saves, in order. One chain each, so a slow save (retries and all) holds up only its own
   // player's join and leave, not everyone else's (agy on #764).
   private readonly saving = new Map<string, Promise<unknown>>();
@@ -468,7 +468,7 @@ export class PlainsRoom<Conn> {
     this.lost.delete(userId);
     const again = back && stood && now - stood.at < KEEP_LOST_MS ? stood : null;
     const fighter = newFighter(userId, joined, again ?? arrivalSpot(this.map, from), now, gearSeen(joined.equipped), potions, skills, job, jobSkills);
-    if (again) fighter.heading = again.heading;
+    if (again) Object.assign(fighter, { heading: again.heading, shoved: again.shoved });
     const readySaved = combatOf(joined.combat, now).readyAt ?? {};
     const readyAt = laterCooldowns(readySaved, ...queued.map((sent) => runningCooldowns(sent.combat?.readyAt, now)));
     fighter.readyAt = { ...readyAt };
@@ -743,7 +743,7 @@ export class PlainsRoom<Conn> {
     const player = this.players.get(conn);
     this.players.delete(conn);
     const fighter = player ? this.field?.fighters[player.id] : undefined;
-    if (player && lost && fighter && !fighter.dead) this.lost.set(player.id, { x: fighter.x, z: fighter.z, heading: fighter.heading, at: this.deps.now() });
+    if (player && lost && fighter && !fighter.dead) this.lost.set(player.id, { x: fighter.x, z: fighter.z, heading: fighter.heading, shoved: fighter.shoved, at: this.deps.now() });
     else if (player) this.lost.delete(player.id);
     if (player && this.field) removeFighter(this.field, player.id);
     if (player) this.closeAsksOf(player.id);
