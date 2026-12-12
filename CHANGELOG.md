@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.90] - 2026-12-12
+
+### Changed
+- **The Shed downloads less in the background.** The "Not here right now" list in the World reads under half of what it did each time someone's app checks in, and the unread comments badge on All, in Finance's Requests tab, no longer fetches every request to count them. Both show what they did before.
+
 ## [2.17.89] - 2026-12-12
 
 ### Fixed
