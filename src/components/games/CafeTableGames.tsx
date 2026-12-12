@@ -1,5 +1,5 @@
 import { CAFE_BOT_NAME, hasCafeBot } from "@shared/cafeBots";
-import { CAFE_GAMES, cafeScore, isCafeGameKind, type Side } from "@shared/cafeGames";
+import { CAFE_GAMES, cafeScore, isCafeGameKind, otherSide, type CafeGameKind, type Side } from "@shared/cafeGames";
 import { ConfirmDialog, Screen } from "@/components/ui";
 import { fonts } from "@/theme";
 import { storedValue } from "@/lib/deviceStorage";
@@ -27,8 +27,8 @@ import {
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { AccessibilityInfo, Platform, Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } from "react-native";
 import Reanimated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withTiming } from "react-native-reanimated";
-import { CafeBoardView, CafePiece } from "./cafe/CafeBoards";
-import { GameGlyph, GameTiles } from "./cafe/CafeParts";
+import { CafeBoardView } from "./cafe/CafeBoards";
+import { GameGlyph, GameTiles, SideToken } from "./cafe/CafeParts";
 import { useCafeTheme } from "./cafe/cafeTheme";
 import { type BackGuard, useLeaveAsk } from "./useLeaveAsk";
 
@@ -86,6 +86,7 @@ const Name = ({ side, names, onRename, align, fixed }: { side: Side; names: Loca
 };
 
 const Plate = ({
+  kind,
   side,
   names,
   active,
@@ -96,6 +97,7 @@ const Plate = ({
   idle = false,
   bot = false,
 }: {
+  kind?: CafeGameKind;
   side: Side;
   names: LocalNames;
   active: boolean;
@@ -122,7 +124,7 @@ const Plate = ({
     <Reanimated.View style={[styles.plate, end && styles.plateEnd, fade]} testID={`cafe-local-plate-${side}`} accessibilityState={{ selected: active }}>
       <Reanimated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.plateTint, { backgroundColor: c.activeBg, borderColor: winner ? c.win : c.activeEdge }, tint]} />
       <View style={[styles.token, { borderColor: winner ? c.win : c.avatarEdge }]}>
-        <CafePiece side={side} size={26} />
+        <SideToken kind={kind} side={side} size={26} />
       </View>
       <View style={[styles.plateText, end && styles.plateTextEnd]}>
         <Name side={side} names={names} onRename={onRename} align={end ? "end" : "start"} fixed={bot} />
@@ -175,6 +177,12 @@ const EndCard = ({ title, win, onRematch, onPicker, calm, score }: { title: stri
   );
 };
 
+/** On a screen shorter than this, Quarti leaves out its name and the turn
+ * bar: its board and both players' pieces take the room, and the lit plate
+ * and the words under the board say whose go it is.
+ */
+const SHORT_SCREEN = 700;
+
 const LocalGame = ({ game, names, onMove, onRename, onRematch, onPicker }: { game: LocalCafeGame; names: LocalNames; onMove: (move: number) => void; onRename: (side: Side, name: string) => void; onRematch: () => void; onPicker: () => void }) => {
   const c = useCafeTheme();
   const calm = useReducedMotion();
@@ -182,8 +190,8 @@ const LocalGame = ({ game, names, onMove, onRename, onRematch, onPicker }: { gam
   const live = game.winner === null;
   const turn = game.board.turn;
   // Mancala stands on end, as tall as it needs, so it takes the width; so do
-  // Memory Match's cards, which shorten to the room left.
-  const boardSize = game.kind === "mancala" || game.kind === "memoryMatch" ? Math.min(440, width - 28) - 32 : Math.max(240, Math.min(Math.min(440, width - 28) - 32, height - 330));
+  // Memory Match's cards and Quarti's board, which shorten to the room left.
+  const boardSize = game.kind === "mancala" || game.kind === "memoryMatch" || game.kind === "alike" ? Math.min(440, width - 28) - 32 : Math.max(240, Math.min(Math.min(440, width - 28) - 32, height - 330));
   const winner = game.winner !== null && game.winner !== "draw" ? game.winner : null;
   const boxes = (side: Side) => cafeScore(game.kind, game.board, side);
   const scored = boxes("a") !== null;
@@ -194,20 +202,22 @@ const LocalGame = ({ game, names, onMove, onRename, onRematch, onPicker }: { gam
   }, [passNote]);
   return (
     <View style={[styles.sheet, { backgroundColor: c.sheet, borderColor: c.sheetEdge }]} testID="cafe-local-game">
-      <View style={styles.head}>
-        <GameGlyph kind={game.kind} />
-        <Text style={[styles.title, { color: c.text }]} accessibilityRole="header">
-          {CAFE_GAMES[game.kind].label}
-        </Text>
-      </View>
+      {game.kind === "alike" && height < SHORT_SCREEN ? null : (
+        <View style={styles.head}>
+          <GameGlyph kind={game.kind} />
+          <Text style={[styles.title, { color: c.text }]} accessibilityRole="header">
+            {CAFE_GAMES[game.kind].label}
+          </Text>
+        </View>
+      )}
       <View style={styles.versus}>
-        <Plate side="a" names={names} active={live && turn === "a"} winner={winner === "a"} boxes={boxes("a")} onRename={onRename} calm={calm} bot={game.bot === "a"} />
+        <Plate kind={game.kind} side="a" names={names} active={live && turn === "a"} winner={winner === "a"} boxes={boxes("a")} onRename={onRename} calm={calm} bot={game.bot === "a"} />
         <Text style={[styles.vs, { color: c.faint }]}>vs</Text>
-        <Plate side="b" names={names} active={live && turn === "b"} winner={winner === "b"} boxes={boxes("b")} onRename={onRename} calm={calm} bot={game.bot === "b"} />
+        <Plate kind={game.kind} side="b" names={names} active={live && turn === "b"} winner={winner === "b"} boxes={boxes("b")} onRename={onRename} calm={calm} bot={game.bot === "b"} />
       </View>
-      {live ? (
+      {live && !(game.kind === "alike" && height < SHORT_SCREEN) ? (
         <View style={[styles.passBar, { backgroundColor: c.activeBg, borderColor: c.activeEdge }]}>
-          <CafePiece side={turn} size={16} />
+          <SideToken kind={game.kind} side={turn} size={16} />
           <Text style={[styles.passText, { color: c[turn].turn }]} numberOfLines={1} testID="cafe-local-turn">
             {localTurnWords(game, names)}
           </Text>
@@ -227,7 +237,7 @@ const LocalGame = ({ game, names, onMove, onRename, onRematch, onPicker }: { gam
           {passNote}
         </Text>
       ) : null}
-      <CafeBoardView kind={game.kind} board={game.board} side={turn} canMove={live && !botsTurn(game)} onMove={onMove} size={boardSize} room={height - 330} calm={calm} winner={winner} />
+      <CafeBoardView kind={game.kind} board={game.board} side={game.kind === "alike" && game.bot ? otherSide(game.bot) : turn} canMove={live && !botsTurn(game)} onMove={onMove} size={boardSize} room={height - 330} calm={calm} winner={winner} />
       {game.winner !== null ? (
         <EndCard
           title={localResultWords(game.winner, names)}

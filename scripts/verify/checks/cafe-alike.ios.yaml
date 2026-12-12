@@ -1,0 +1,91 @@
+appId: au.org.sow.theshed
+---
+# Quarti's 3D board by touch. A piece is chosen from your tray, and can be
+# changed. A first tap shows the piece on a square and a
+# second places it. A drag turns the board and places nothing, taps find the
+# right square afterwards, and the board goes back to normal. An arrow turns
+# it too.
+- openLink: "theshedmobile://games/cafe?preview=alike-last"
+- extendedWaitUntil:
+    visible:
+      id: cafe-board-alike
+    timeout: 60000
+- waitForAnimationToEnd:
+    timeout: 5000
+- assertVisible: "Row 2, column 2, empty"
+- assertVisible: "Choose one of your light pieces"
+- tapOn:
+    id: cafe-alike-piece-11
+- extendedWaitUntil:
+    visible: "Tap a square to place it"
+    timeout: 5000
+- tapOn:
+    id: cafe-alike-table-square-5
+- extendedWaitUntil:
+    visible: "Tap again to place it"
+    timeout: 5000
+- assertVisible: "Row 2, column 2, empty"
+- takeScreenshot: "${OUT}/check-cafe-alike-aimed"
+# Across the near half of the board: it turns, and the piece isn't placed.
+- swipe:
+    start: "35%, 58%"
+    end: "65%, 60%"
+    duration: 700
+- extendedWaitUntil:
+    visible:
+      id: cafe-alike-table-reset
+    timeout: 5000
+- assertVisible: "Row 2, column 2, empty"
+- assertVisible: "Tap again to place it"
+- takeScreenshot: "${OUT}/check-cafe-alike-dragged"
+- tapOn:
+    id: cafe-alike-table-square-5
+- extendedWaitUntil:
+    visible: "All four are tall and hollow."
+    timeout: 5000
+- assertVisible:
+    id: cafe-local-result
+- tapOn:
+    id: cafe-alike-table-reset
+- extendedWaitUntil:
+    notVisible:
+      id: cafe-alike-table-reset
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: "${OUT}/check-cafe-alike-won"
+- openLink: "theshedmobile://games/cafe?preview=alike"
+- extendedWaitUntil:
+    visible: "Choose one of your light pieces"
+    timeout: 10000
+- waitForAnimationToEnd:
+    timeout: 5000
+- tapOn:
+    id: cafe-alike-piece-11
+- extendedWaitUntil:
+    visible: "Tall light round piece, hollow, chosen"
+    timeout: 5000
+- tapOn:
+    id: cafe-alike-piece-13
+- extendedWaitUntil:
+    visible: "Short light square piece, hollow, chosen"
+    timeout: 5000
+- assertNotVisible: "Tall light round piece, hollow, chosen"
+- tapOn:
+    id: cafe-alike-turn-left
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: "${OUT}/check-cafe-alike-turned"
+- assertVisible: "Row 1, column 1, empty"
+- tapOn:
+    id: cafe-alike-table-square-0
+- extendedWaitUntil:
+    visible: "Tap again to place it"
+    timeout: 5000
+- tapOn:
+    id: cafe-alike-table-square-0
+# Bot's reply wins through this square, which adds to its label.
+- extendedWaitUntil:
+    visible: "Row 1, column 1, Short light square piece, hollow.*"
+    timeout: 5000
+- takeScreenshot: "${OUT}/check-cafe-alike-placed"

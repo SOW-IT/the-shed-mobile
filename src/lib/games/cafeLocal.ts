@@ -127,6 +127,11 @@ const BOT_GAMES = {
 const MEMORY_DEAL = [3, 7, 1, 12, 5, 9, 2, 11, 4, 8, 6, 10, 9, 1, 12, 3, 7, 5, 11, 2, 10, 4, 8, 6];
 const MEMORY_GAME = [2, 13, 0, 15, 1, 4, 4, 17, 5, 6, 6, 19, 3, 7, 7, 18, 8, 21, 9, 10, 9, 22, 10, 23, 3, 5, 3, 14, 5, 12, 11, 20, 1, 16];
 
+// Quarti: won by the first player on the diagonal with a tall hollow piece,
+// and one that fills the board.
+const ALIKE_GAME = [46, 83, 234, 20, 76, 151, 107, 176, 13, 255, 165];
+const ALIKE_DRAW = [73, 53, 135, 223, 12, 88, 98, 186, 160, 123, 228, 145, 45, 30, 195, 246];
+
 const replay = (game: LocalCafeGame, moves: readonly number[]) => moves.reduce(playLocal, game);
 
 const PREVIEWS: Record<string, () => LocalCafeGame> = {
@@ -146,6 +151,10 @@ const PREVIEWS: Record<string, () => LocalCafeGame> = {
   "memory-pair": () => replay(startLocal("memoryMatch", "a", "b", MEMORY_DEAL), MEMORY_GAME.slice(0, 4)),
   "memory-miss": () => replay(startLocal("memoryMatch", "a", undefined, MEMORY_DEAL), MEMORY_GAME.slice(0, 6)),
   "memory-end": () => replay(startLocal("memoryMatch", "a", "b", MEMORY_DEAL), MEMORY_GAME),
+  alike: () => replay(startLocal("alike", "a", "b"), ALIKE_GAME.slice(0, 6)),
+  "alike-last": () => replay(startLocal("alike", "a", "b"), ALIKE_GAME.slice(0, 10)),
+  "alike-end": () => replay(startLocal("alike", "a", "b"), ALIKE_GAME),
+  "alike-draw": () => replay(startLocal("alike"), ALIKE_DRAW),
 };
 
 export const CAFE_PREVIEWS = Object.keys(PREVIEWS);

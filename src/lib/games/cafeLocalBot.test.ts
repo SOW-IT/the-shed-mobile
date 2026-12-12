@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { alikeOwner, alikePlace } from "../../../shared/cafeAlike";
 import { CAFE_BOT_NAME } from "../../../shared/cafeBots";
 import { lastSowing } from "../../../shared/cafeMancala";
 import { BOT_THINK_MS, botsTurn, botWaitMs, CAFE_PREVIEWS, DEFAULT_NAMES, localPassWords, localSowWords, localTurnWords, playBot, playLocal, previewGame, rematchLocal, shownNames, startLocal } from "./cafeLocal";
@@ -82,6 +83,10 @@ describe("previews", () => {
       "memory-pair",
       "memory-miss",
       "memory-end",
+      "alike",
+      "alike-last",
+      "alike-end",
+      "alike-draw",
     ]);
     expect(previewGame("reversi")).toMatchObject({ kind: "reversi", winner: null });
     expect(previewGame("reversi")?.board.flipped?.length).toBeGreaterThan(0);
@@ -95,6 +100,29 @@ describe("previews", () => {
     expect(previewGame("chess")).toBeNull();
     expect(previewGame(undefined)).toBeNull();
     expect(previewGame("toString")).toBeNull();
+  });
+});
+
+describe("Quarti offline", () => {
+  test("each preview opens on a reachable board, on your go", () => {
+    expect(previewGame("alike")).toMatchObject({ kind: "alike", bot: "b", winner: null, board: { turn: "a" } });
+    const last = previewGame("alike-last");
+    expect(last).toMatchObject({ winner: null, board: { turn: "a" } });
+    if (last) expect(playLocal(last, alikePlace(11, 5)).winner).toBe("a");
+    expect(previewGame("alike-end")).toMatchObject({ winner: "a", board: { line: [0, 5, 10, 15] } });
+    expect(previewGame("alike-draw")).toMatchObject({ winner: "draw" });
+  });
+
+  test("you and Bot place one each, each of your own colour, whoever starts", () => {
+    const placed = playLocal(startLocal("alike", "a", "b"), alikePlace(1, 0));
+    expect(botsTurn(placed)).toBe(true);
+    const replied = playBot(placed, () => 0.5);
+    expect(botsTurn(replied)).toBe(false);
+    const down = replied.board.cells.filter((piece) => piece !== 0);
+    expect(down.map(alikeOwner).sort()).toEqual(["a", "b"]);
+    const first = playBot(startLocal("alike", "b", "b"), () => 0.5);
+    expect(first.board.cells.filter((piece) => piece !== 0).map(alikeOwner)).toEqual(["b"]);
+    expect(botsTurn(first)).toBe(false);
   });
 });
 

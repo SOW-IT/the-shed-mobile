@@ -1,9 +1,12 @@
-import { applyMove, CAFE_PLACE, CAFE_WATCH_TOUCH_MS, isCafeGameKind } from "@shared/cafeGames";
+import { applyMove, CAFE_GAME_ORDER, CAFE_PLACE, CAFE_WATCH_TOUCH_MS, isCafeGameKind } from "@shared/cafeGames";
 import { useMutation, useQuery } from "convex/react";
 import { ConvexError } from "convex/values";
 import { useCallback, useEffect, useRef } from "react";
 import { api } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
+
+/** The games this app has, so the server can turn away an older app that lacks one. */
+const PLAYS = [...CAFE_GAME_ORDER];
 
 type Reply = { ok: true } | { ok: false; reason: string } | { ok: false; retryInMs: number };
 
@@ -46,7 +49,7 @@ export const useCafe = ({ status, place, roomId }: { status: string; place: stri
     playing: playing ?? [],
     challenge: useCallback((to: Id<"worldMembers">, kind: string) => attempt(() => challengeM({ to, kind })), [challengeM]),
     pick: useCallback((challengeId: Id<"cafeChallenges">, kind: string) => attempt(() => pickM({ challengeId, kind })), [pickM]),
-    respond: useCallback((challengeId: Id<"cafeChallenges">, accept: boolean) => attempt(() => respondM({ challengeId, accept })), [respondM]),
+    respond: useCallback((challengeId: Id<"cafeChallenges">, accept: boolean) => attempt(() => respondM({ challengeId, accept, plays: PLAYS })), [respondM]),
     move: useCallback((gameId: Id<"cafeGames">, move: number) => attempt(() => moveM({ gameId, move })), [moveM]),
     giveUp: useCallback((gameId: Id<"cafeGames">) => attempt(() => giveUpM({ gameId })), [giveUpM]),
     rematch: useCallback((gameId: Id<"cafeGames">) => attempt(() => rematchM({ gameId })), [rematchM]),
@@ -69,7 +72,7 @@ export const useWatch = (gameId: Id<"cafeGames"> | null, onGone: (note: string) 
     let stopped = false;
     const visit = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
     const touch = () =>
-      void attempt(() => watchM({ gameId, visit })).then((problem) => {
+      void attempt(() => watchM({ gameId, visit, plays: PLAYS })).then((problem) => {
         if (problem && !stopped) gone.current(problem);
       });
     touch();

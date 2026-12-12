@@ -1,3 +1,4 @@
+import { alikeMoves, ALIKE_SQUARES, playAlike } from "./cafeAlike";
 import { faceDown, flipMemory, MEMORY_CARDS, memoryStart, openCard, pairsOf } from "./cafeMemory";
 import { legalPits, mancalaStart, ownsPit, playMancala, storeCount } from "./cafeMancala";
 import { discCount, legalMoves, playReversi, REVERSI_SIZE, reversiStart } from "./cafeReversi";
@@ -11,10 +12,15 @@ export const CAFE_GAMES = {
   reversi: { label: "Reversi", icon: "⚪" },
   mancala: { label: "Mancala", icon: "🪨" },
   memoryMatch: { label: "Memory Match", icon: "🃏" },
+  alike: { label: "Quarti", icon: "🟤" },
 } as const;
 export type CafeGameKind = keyof typeof CAFE_GAMES;
-export const CAFE_GAME_ORDER: readonly CafeGameKind[] = ["fourInARow", "ticTacToe", "dotsAndBoxes", "fiveInARow", "reversi", "mancala", "memoryMatch"];
+export const CAFE_GAME_ORDER: readonly CafeGameKind[] = ["fourInARow", "ticTacToe", "dotsAndBoxes", "fiveInARow", "reversi", "mancala", "memoryMatch", "alike"];
 export const isCafeGameKind = (value: unknown): value is CafeGameKind => typeof value === "string" && Object.hasOwn(CAFE_GAMES, value);
+/** The games every released app can draw. A later one is only started with someone whose app says it can play it. */
+const CAFE_FIRST_GAMES: readonly string[] = ["fourInARow", "ticTacToe", "dotsAndBoxes", "fiveInARow", "reversi", "mancala", "memoryMatch"];
+/** Whether an app can play `kind`: `plays` is the games it says it has (an older app says nothing). */
+export const appPlays = (kind: string, plays: readonly string[] | undefined) => CAFE_FIRST_GAMES.includes(kind) || (plays?.includes(kind) ?? false);
 export const CAFE_PLACE = "cafe";
 
 export const CAFE_TURN_MS = 60_000;
@@ -86,7 +92,7 @@ const boxesBeside = (line: number) => {
 };
 
 const cellsOf = (kind: CafeGameKind) =>
-  kind === "reversi" ? reversiStart() : kind === "mancala" ? mancalaStart() : kind === "memoryMatch" ? memoryStart() : Array.from({ length: kind === "dotsAndBoxes" ? DOTS_LINES : GRIDS[kind].width * GRIDS[kind].height }, () => 0);
+  kind === "alike" ? Array.from({ length: ALIKE_SQUARES }, () => 0) : kind === "reversi" ? reversiStart() : kind === "mancala" ? mancalaStart() : kind === "memoryMatch" ? memoryStart() : Array.from({ length: kind === "dotsAndBoxes" ? DOTS_LINES : GRIDS[kind].width * GRIDS[kind].height }, () => 0);
 
 export const newBoard = (kind: CafeGameKind): CafeBoard => ({
   cells: cellsOf(kind),
@@ -221,14 +227,24 @@ const flipCard = (board: CafeBoard, side: Side, card: number, layout: readonly n
   return { ok: true, board: next, winner: flipped.winner === 0 ? "draw" : sideOfMark(flipped.winner) };
 };
 
+// Quarti: `cells` holds the pieces, by number.
+const alikeMove = (board: CafeBoard, side: Side, move: number): MoveResult => {
+  const played = playAlike(board.cells, side, move);
+  if (!played) return refuse("That piece can't go there.");
+  const { missed } = fresh(board, side);
+  const next: CafeBoard = { cells: played.cells, boxes: board.boxes, turn: otherSide(side), missed, last: played.square, ...(played.line ? { line: played.line } : {}) };
+  if (played.line) return { ok: true, board: next, winner: side };
+  return played.draw ? { ok: true, board: next, winner: "draw" } : { ok: true, board: next };
+};
+
 /** Memory Match: the first card of a turn is up and waiting for the second, so the turn's clock keeps running. */
 export const halfTurn = (kind: string, board: Pick<CafeBoard, "cells" | "boxes">) => kind === "memoryMatch" && openCard(board.cells, board.boxes) !== null;
 
-/** `layout` is Memory Match's deal, which only the server (or the offline game) holds. */
 export const applyMove = (kind: CafeGameKind, board: CafeBoard, side: Side, move: number, layout?: readonly number[]): MoveResult => {
   if (board.turn !== side) return refuse("It's not your turn.");
   if (!Number.isInteger(move) || move < 0) return refuse("You can't go there.");
   if (kind === "memoryMatch") return flipCard(board, side, move, layout);
+  if (kind === "alike") return alikeMove(board, side, move);
   if (kind === "mancala") return sow(board, side, move);
   if (kind === "reversi") return move < REVERSI_SIZE * REVERSI_SIZE ? playDisc(board, side, move) : refuse("You can't go there.");
   if (kind === "fourInARow") {
@@ -293,6 +309,16 @@ const timeOutMemory = (board: CafeBoard, random: () => number, layout: readonly 
   return { board: { ...current, missed: { ...board.missed, [side]: board.missed[side] + 1 } }, winner, why: "played" };
 };
 
+// Quarti's clock places a random piece of that player's on a random square.
+// They always have one: the board is full once both have run out.
+const timeOutAlike = (board: CafeBoard, random: () => number): TimedOut => {
+  const side = board.turn;
+  const open = alikeMoves(board.cells, side);
+  const played = open.length > 0 ? alikeMove(board, side, pickOf(open, random)) : null;
+  if (!played?.ok) return { board, winner: "draw", why: "played" };
+  return { board: { ...played.board, missed: { ...board.missed, [side]: board.missed[side] + 1 } }, winner: played.winner, why: "played" };
+};
+
 const pairWinner = (owners: readonly number[]): Winner => {
   const a = pairsOf(owners, 1);
   const b = pairsOf(owners, 2);
@@ -313,10 +339,11 @@ const discWinner = (cells: readonly number[]): Winner => {
 
 // When the clock runs out, Dots and Boxes draws a random free line for that
 // player, and scores it like any other line, Reversi plays a random legal
-// square, Mancala sows a random pit, and Memory Match turns over random cards;
-// the other games pass the turn.
+// square, Mancala sows a random pit, Memory Match turns over random cards, and
+// Quarti places a random piece; the other games pass the turn.
 export const timeOut = (kind: CafeGameKind, board: CafeBoard, random: () => number = Math.random, layout?: readonly number[]): TimedOut => {
   if (kind === "memoryMatch") return timeOutMemory(board, random, layout);
+  if (kind === "alike") return timeOutAlike(board, random);
   if (kind === "reversi") return timeOutReversi(board, random);
   if (kind === "mancala") return timeOutMancala(board, random);
   if (kind !== "dotsAndBoxes") {

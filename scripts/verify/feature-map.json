@@ -273,7 +273,7 @@
         "src/lib/games/**",
         "src/hooks/{useOffline,useNoSwipeBack,useSignedOut}.ts",
         "convex/{gameScores,gameScoreData,gameCharacters,gamePlayers}.ts",
-        "shared/{games,gameCharacters,names,leaderboard,cafeGames,cafeReversi,cafeMancala,cafeMemory}.ts"
+        "shared/{games,gameCharacters,names,leaderboard,cafeGames,cafeReversi,cafeMancala,cafeMemory,cafeAlike}.ts"
       ],
       "routes": ["/games", "/games/cafe", "/games/guess", "/games/shooter", "/games/runner", "/games/flappy", "/games/glider", "/games/hop", "/games/chase", "/games/crossing", "/games/snakes", "/games/doubles", "/games/stack", "/games/slicer", "/games/leaderboard", "/games/leaderboard?game=runner", "/games/leaderboard?game=glider", "/games/leaderboard?game=hop", "/games/leaderboard?game=chase", "/games/leaderboard?game=crossing", "/games/leaderboard?game=snakes", "/games/leaderboard?game=slicer"],
       "checks": ["arcade-podium", "arcade-cards", "game-over-back", "leaderboard-link-tab", "leaderboard-hub", "leaderboard-in-game", "status-bar-after-game", "coins-rewin", "games-landscape", "offline-back-online", "dropped-connection", "game-interrupts", "guest-games"]
@@ -284,12 +284,12 @@
         "src/app/games/cafe.tsx",
         "src/components/games/CafeTableGames.tsx",
         "src/components/games/cafe/**",
-        "src/lib/games/cafe*.ts",
-        "shared/{cafeGames,cafeReversi,cafeMancala,cafeMemory}.ts",
+        "src/lib/games/{cafe*,table3d}.ts",
+        "shared/{cafeGames,cafeReversi,cafeMancala,cafeMemory,cafeAlike}.ts",
         "shared/cafeBots/**"
       ],
-      "routes": ["/games/cafe", "/games/cafe?preview=reversi", "/games/cafe?preview=reversi-pass", "/games/cafe?preview=reversi-end", "/games/cafe?preview=mancala", "/games/cafe?preview=mancala-again", "/games/cafe?preview=mancala-capture", "/games/cafe?preview=mancala-end", "/games/cafe?preview=memory", "/games/cafe?preview=memory-pair", "/games/cafe?preview=memory-miss", "/games/cafe?preview=memory-end", "/games/cafe?preview=fourInARow-bot", "/games/cafe?preview=ticTacToe-bot", "/games/cafe?preview=dotsAndBoxes-bot", "/games/cafe?preview=fiveInARow-bot"],
-      "checks": ["cafe-back-confirm", "cafe-reversi", "cafe-mancala", "cafe-memory", "cafe-bot"]
+      "routes": ["/games/cafe", "/games/cafe?preview=reversi", "/games/cafe?preview=reversi-pass", "/games/cafe?preview=reversi-end", "/games/cafe?preview=mancala", "/games/cafe?preview=mancala-again", "/games/cafe?preview=mancala-capture", "/games/cafe?preview=mancala-end", "/games/cafe?preview=memory", "/games/cafe?preview=memory-pair", "/games/cafe?preview=memory-miss", "/games/cafe?preview=memory-end", "/games/cafe?preview=alike", "/games/cafe?preview=alike-end", "/games/cafe?preview=alike-draw", "/games/cafe?preview=fourInARow-bot", "/games/cafe?preview=ticTacToe-bot", "/games/cafe?preview=dotsAndBoxes-bot", "/games/cafe?preview=fiveInARow-bot"],
+      "checks": ["cafe-back-confirm", "cafe-reversi", "cafe-mancala", "cafe-memory", "cafe-alike", "cafe-bot"]
     },
     "games-runner": {
       "narrows": ["games"],

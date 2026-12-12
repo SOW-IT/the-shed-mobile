@@ -14,6 +14,8 @@ export const cafeBoardValidator = v.object({
   passed: v.optional(cafeSideValidator),
   before: v.optional(v.array(v.number())),
   faces: v.optional(v.array(v.number())),
+  // Nothing reads or writes this: Quarti's first build, only ever on dev, left it on boards there, and a deploy checks every row.
+  hand: v.optional(v.number()),
 });
 
 export const cafeResultValidator = v.object({

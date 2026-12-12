@@ -1,7 +1,10 @@
+import { alikeColour } from "@shared/cafeAlike";
 import { CAFE_GAME_ORDER, CAFE_GAMES, type CafeGameKind, type Side } from "@shared/cafeGames";
 import { fonts } from "@/theme";
 import { Pressable, StyleSheet, Text, View } from "react-native";
+import { CafePiece } from "./CafeBoards";
 import { useCafeTheme } from "./cafeTheme";
+import { Solid3D } from "./Solid3D";
 
 const Dot = ({ colour, size }: { colour: string; size: number }) => <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: colour }} />;
 
@@ -20,6 +23,18 @@ const GLYPH_PITS: readonly { id: string; stone: Side | null }[] = [
   { id: "5", stone: "a" },
   { id: "6", stone: null },
 ];
+
+/** Whose side is whose, beside a name: the game's own piece in that player's colour. Quarti's are wood; the others play a disc. */
+export const SideToken = ({ kind, side, size }: { kind?: CafeGameKind; side: Side; size: number }) => {
+  if (kind !== "alike") return <CafePiece side={side} size={size} />;
+  return (
+    <View style={{ width: size, height: size }} testID={`cafe-token-${alikeColour(side)}`}>
+      <View style={[styles.glyphSolid, { left: size * 0.5, top: size * 0.66 }]}>
+        <Solid3D solid={{ shape: "round", w: 0.84, h: 0.3, wood: alikeColour(side) }} cell={size} yaw={0} />
+      </View>
+    </View>
+  );
+};
 
 export const GameGlyph = ({ kind, size = 22 }: { kind: CafeGameKind; size?: number }) => {
   const c = useCafeTheme();
@@ -72,6 +87,19 @@ export const GameGlyph = ({ kind, size = 22 }: { kind: CafeGameKind; size?: numb
         <View style={[styles.glyphCard, { width: w, height: h, backgroundColor: c.rim, borderColor: c.peg, transform: [{ rotate: "-10deg" }] }]} />
         <View style={[styles.glyphCard, styles.centre, { width: w, height: h, marginLeft: -w * 0.22, backgroundColor: c.tttTile, borderColor: c.tttTileEdge, transform: [{ rotate: "8deg" }] }]}>
           <Text style={{ fontSize: w * 0.62 }}>🌻</Text>
+        </View>
+      </View>
+    );
+  }
+  if (kind === "alike") {
+    // A tall dark round piece behind a short light square one with a hollow top.
+    return (
+      <View style={{ width: size, height: size }}>
+        <View style={[styles.glyphSolid, { left: size * 0.34, top: size * 0.68 }]}>
+          <Solid3D solid={{ shape: "round", w: 0.52, h: 0.82, wood: "dark" }} cell={size} yaw={0} />
+        </View>
+        <View style={[styles.glyphSolid, { left: size * 0.67, top: size * 0.76 }]}>
+          <Solid3D solid={{ shape: "square", w: 0.5, h: 0.3, hollow: true, wood: "light" }} cell={size} yaw={-0.25} />
         </View>
       </View>
     );
@@ -135,5 +163,6 @@ const styles = StyleSheet.create({
   glyphX: { fontSize: 10, fontWeight: "900", lineHeight: 11 },
   glyphBox: { borderWidth: 2, borderRadius: 3 },
   glyphFill: { flex: 1, margin: 2, borderRadius: 2 },
+  glyphSolid: { position: "absolute", width: 0, height: 0 },
   glyphPeg: { position: "absolute", width: 6, height: 6, borderRadius: 3 },
 });
