@@ -59,7 +59,8 @@ _Avoid_: run (that's an arcade game's), round (in copy)
 
 **Deck** (Guess!):
 A list of words a turn draws from, written for SOW and bundled with the app.
-A word doesn't come up twice in one sitting until the whole deck has.
+A word that has shown, answered or not, doesn't come up twice in one sitting
+until the whole deck has.
 _Avoid_: category, pack
 
 **Best**:

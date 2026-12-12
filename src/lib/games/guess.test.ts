@@ -82,7 +82,23 @@ describe("a round's words", () => {
       { word: round.words[2], got: true },
     ]);
     expect(roundScore(round)).toBe(2);
-    expect(wordsUp(round)).toEqual([first, second, round.words[2]]);
+  });
+
+  it("counts the word left on screen as up, but not one the count or a flash still hides", () => {
+    const fresh = startRound(["a", "b", "c"], [], 1);
+    const [first, second] = fresh.words;
+    const clock = startClock(0);
+    expect(wordsUp({ round: fresh, clock, flash: null }, 2_999, 10)).toEqual([]);
+    expect(wordsUp({ round: fresh, clock, flash: null }, 3_000, 10)).toEqual([first]);
+    const round = answer(fresh, true);
+    const flash = { until: 5_000 };
+    expect(wordsUp({ round, clock, flash }, 4_900, 10)).toEqual([first]);
+    expect(wordsUp({ round, clock, flash }, 5_100, 10)).toEqual([first, second]);
+    // Stopped by the leave question mid-flash: the next word never showed, however long the question is up.
+    expect(wordsUp({ round, clock: pauseClock(clock, 4_900), flash }, 60_000, 10)).toEqual([first]);
+    // Time ran out (at 13 s) mid-flash: the same.
+    expect(wordsUp({ round, clock, flash: { until: 13_200 } }, 13_300, 10)).toEqual([first]);
+    expect(roundScore(round)).toBe(1);
   });
 
   it("starts the deck again after its last word", () => {

@@ -156,14 +156,17 @@ await run("play", { viewport: { width: 430, height: 900 } }, async (page) => {
 });
 
 await run("sideways", { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }, async (page) => {
-  // A phone browser held upright: the round is drawn turned, wider than it is tall.
+  // A phone browser held upright: the round is drawn turned: laid out wider than
+  // it is tall, and taller than wide on screen. Either alone holds for a round that isn't turned.
   await page.goto(`${BASE}/games/guess?preview=play`);
   await id(page, "guess-word").waitFor();
   const box = await page.evaluate(() => {
-    const rect = document.querySelector('[data-testid="guess-round"]')?.getBoundingClientRect();
-    return rect ? { width: rect.width, height: rect.height } : null;
+    const round = document.querySelector('[data-testid="guess-round"]');
+    if (!round) return null;
+    const rect = round.getBoundingClientRect();
+    return { laidOutWide: round.offsetWidth > round.offsetHeight, shownTall: rect.height > rect.width };
   });
-  await expect(page, "the round is drawn turned on an upright phone", Promise.resolve(box !== null && box.height > box.width));
+  await expect(page, "the round is drawn turned on an upright phone", Promise.resolve(box !== null && box.laidOutWide && box.shownTall));
   await page.screenshot({ path: `${OUT}/guess-phone-sideways.png` });
 });
 
@@ -181,7 +184,12 @@ await run("landscape", { viewport: { width: 844, height: 390 }, isMobile: true, 
 await run("offline", { viewport: { width: 430, height: 900 } }, async (page) => {
   // Offline, Guess! is in the offline games, preloaded with them.
   // The app loads the offline games a moment after it starts; going offline before they're in would leave none.
-  const gamesLoaded = page.waitForEvent("requestfinished", { predicate: (request) => request.url().includes("OfflineGames"), timeout: 120_000 });
+  // Each of its files (LazyOfflineGames, preloadGames) is a request of its own, and any can be the last.
+  const gamesLoaded = Promise.all(
+    ["OfflineGames", "gameScreens", "CafeTableGames", "GuessGame"].map((file) =>
+      page.waitForEvent("requestfinished", { predicate: (request) => new URL(request.url()).pathname.includes(`/${file}`), timeout: 120_000 })
+    )
+  );
   await page.goto(`${BASE}/`);
   await gamesLoaded;
   await page.context().setOffline(true);
@@ -216,6 +224,26 @@ await run("signed-out-phone", { viewport: { width: 390, height: 844 } }, async (
   await button(page, "Leave").click();
   await expect(page, "signed out, Guess!'s back goes home, where it came from", shows(id(page, "top-bar-guess")));
   await expect(page, "signed out, back has left the games", Promise.resolve(!new URL(page.url()).pathname.startsWith("/games")));
+});
+
+// Back while Guess! is still loading leaves: there's no question to ask yet.
+await run("back-while-loading", { viewport: { width: 390, height: 844 } }, async (page) => {
+  let release = () => {};
+  const held = new Promise((resolve) => (release = resolve));
+  await page.route((url) => url.pathname.includes("/GuessGame"), async (route) => {
+    await held;
+    await route.continue();
+  });
+  const asked = page.waitForRequest((request) => new URL(request.url()).pathname.includes("/GuessGame"));
+  await page.goto(`${BASE}/`);
+  await id(page, "top-bar-guess").click();
+  await page.waitForURL(/\/games\/guess/);
+  await asked;
+  await expect(page, "Guess! is still loading", Promise.resolve((await id(page, "guess-setup").count()) === 0));
+  await page.goBack();
+  await expect(page, "back while Guess! loads goes home", shows(id(page, "top-bar-guess")));
+  await expect(page, "back while Guess! loads has left the games", Promise.resolve(!new URL(page.url()).pathname.startsWith("/games")));
+  release();
 });
 
 await run("signed-out-wide", { viewport: { width: 1280, height: 800 } }, async (page) => {

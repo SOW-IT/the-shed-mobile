@@ -105,7 +105,7 @@ export const RoundScreen = ({
   running: boolean;
   sound: boolean;
   onStage: (stage: RoundStage) => void;
-  onEnd: (round: GuessRound) => void;
+  onEnd: () => void;
   onClose: () => void;
   /** The leave question, drawn over the turn while it's asked. */
   asking: boolean;
@@ -131,15 +131,17 @@ export const RoundScreen = ({
     setNow(at);
   }, [live, paused, stage, clock, onStage, setNow]);
   const ended = phase.kind === "over" && live;
-  const end = useEffectEvent(() => onEnd(round));
+  const end = useEffectEvent(onEnd);
   useEffect(() => {
     if (ended) end();
   }, [ended]);
 
   const respond = (tilt: GuessTilt) => {
-    if (!playing || flashing || !live) return;
+    // The clock as it is now, not at the last tick: an answer just after time's up doesn't count.
+    const at = Date.now();
+    if (phaseAt(elapsedMs(clock, at), seconds).kind !== "playing" || flashing || !live) return;
     feel(tilt, sound);
-    onStage({ kind: "round", round: answer(round, tilt === "got"), clock, flash: { tilt, until: Date.now() + FLASH_MS } });
+    onStage({ kind: "round", round: answer(round, tilt === "got"), clock, flash: { tilt, until: at + FLASH_MS } });
   };
   useGuessTilt(playing && live, respond);
   const keyed = useEffectEvent(respond);

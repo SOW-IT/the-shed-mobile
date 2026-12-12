@@ -17,11 +17,14 @@ export default function GuessScreen() {
   const testBuild = __DEV__ || E2E_BUILD;
   const short = Number(seconds);
   const roundSeconds = testBuild && Number.isInteger(short) && short > 0 && short <= 60 ? short : undefined;
-  // The browser's back and the iOS swipe back are held, always, and asked
-  // about in the screen's own dialog, the same as its back button.
+  // Loaded on its own on the web (gameLoads), like the other games.
+  const guess = useGuessGame();
+  // The browser's back and the iOS swipe back are held, and asked about in
+  // the screen's own dialog, the same as its back button. Not while it's
+  // still loading: there's nothing to lose, and no dialog yet to ask in.
   const [asks, setAsks] = useState(0);
   const held = useRef<Parameters<typeof navigation.dispatch>[0] | null>(null);
-  const letGo = usePreventRemove(true, ({ data }) => {
+  const letGo = usePreventRemove(guess !== undefined, ({ data }) => {
     held.current = data.action;
     setAsks((n) => n + 1);
   });
@@ -36,8 +39,6 @@ export default function GuessScreen() {
   const onStay = useCallback(() => {
     held.current = null;
   }, []);
-  // Loaded on its own on the web (gameLoads), like the other games.
-  const guess = useGuessGame();
   if (!guess) return <LoadingState />;
   const still = testBuild && preview && guess.isGuessPreview(preview) ? preview : undefined;
   return <guess.GuessGame key={preview ?? ""} onExit={exit} guard={{ asks, onStay }} preview={still} seconds={roundSeconds} />;

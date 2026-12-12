@@ -32,7 +32,7 @@ import {
 } from "expo-router";
 import * as SecureStore from "expo-secure-store";
 import { StatusBar } from "expo-status-bar";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Modal, Platform, StyleSheet, Text, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
@@ -129,6 +129,7 @@ const RootStack = () => {
   const { isAuthenticated } = useConvexAuth();
   const offline = useOffline();
   const [playingOffline, setPlayingOffline] = useState(false);
+  const offlineBack = useRef<() => boolean>(null);
   return (
     <NavDrawerProvider>
       <View style={rootStackStyles.row}>
@@ -205,11 +206,14 @@ const RootStack = () => {
         animationType="fade"
         // The sideways games turn the phone to landscape inside it.
         supportedOrientations={ANY_ORIENTATION}
-        onRequestClose={() => setPlayingOffline(false)}
+        // Android's back button. A game that asks before leaving takes it first.
+        onRequestClose={() => {
+          if (!offlineBack.current?.()) setPlayingOffline(false);
+        }}
       >
         {/* A modal is its own window on iOS: measure its safe area again. */}
         <SafeAreaProvider>
-          <LazyOfflineGames online={!offline} onLeave={() => setPlayingOffline(false)} canClose />
+          <LazyOfflineGames online={!offline} onLeave={() => setPlayingOffline(false)} canClose backRef={offlineBack} />
         </SafeAreaProvider>
       </Modal>
     </NavDrawerProvider>

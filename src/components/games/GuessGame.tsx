@@ -98,7 +98,10 @@ export const GuessGame = ({
   const [names, setNames] = useStored(namesStore);
   const [deckId, setDeckId] = useStored(deckStore);
   const [sound, setSound] = useStored(soundStore);
-  const [players, setPlayers] = useState<GuessPlayer[]>(() => names.map((name) => ({ name, score: 0 })));
+  // The saved names until this sitting changes them or plays a turn: on a cold
+  // launch they arrive a moment after the first render.
+  const [sitting, setPlayers] = useState<GuessPlayer[] | null>(null);
+  const players = sitting ?? names.map((name) => ({ name, score: 0 }));
   const [turn, setTurn] = useState(0);
   const [used, setUsed] = useState<Record<string, readonly string[]>>({});
   const [stage, setStage] = useState<Stage>(() => previewStage(preview));
@@ -119,21 +122,29 @@ export const GuessGame = ({
   };
 
   const begin = (player: number) => {
+    setPlayers(players);
     setTurn(player);
     setStage({ kind: "round", round: startRound(guessDeck(deckId).words, used[deckId] ?? [], newSeed()), clock: startClock(Date.now()), flash: null });
   };
 
-  const finish = (round: GuessRound) => {
+  // Words people have seen don't come up again this sitting, even when the turn is left.
+  const retire = (round: RoundStage) => {
+    const up = wordsUp(round, Date.now(), seconds);
+    setUsed((current) => ({ ...current, [deckId]: [...(current[deckId] ?? []), ...up] }));
+  };
+
+  const finish = (ended: RoundStage) => {
     feel("end", sound);
-    setPlayers((current) => addScore(current, turn, roundScore(round)));
-    setUsed((current) => ({ ...current, [deckId]: [...(current[deckId] ?? []), ...wordsUp(round)] }));
-    setStage({ kind: "summary", round, player: turn });
+    setPlayers(addScore(players, turn, roundScore(ended.round)));
+    retire(ended);
+    setStage({ kind: "summary", round: ended.round, player: turn });
   };
 
   const scored = players.some((p) => p.score > 0);
   const leave = () => {
-    if (stage.kind === "setup") onExit();
-    else setStage({ kind: "setup" });
+    if (stage.kind === "setup") return onExit();
+    if (stage.kind === "round") retire(stage);
+    setStage({ kind: "setup" });
   };
 
   return (
@@ -146,7 +157,7 @@ export const GuessGame = ({
           running={!leaveAsk.asking && !frozen}
           sound={sound}
           onStage={setStage}
-          onEnd={finish}
+          onEnd={() => finish(stage)}
           onClose={leaveAsk.ask}
           asking={leaveAsk.asking}
           onStay={leaveAsk.stay}

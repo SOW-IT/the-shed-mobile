@@ -1,6 +1,6 @@
 import { useRestartHold } from "@/hooks/useRestartHold";
 import { offlineStatus } from "@/lib/games/offlineStatus";
-import { useState } from "react";
+import { type Ref, useImperativeHandle, useState } from "react";
 import type { GameId } from "../../../shared/games";
 import type { LeaderboardView } from "@/lib/games/leaderboardMenu";
 import { LoadingState } from "@/components/ui";
@@ -9,6 +9,9 @@ import { GamesMenu, GamesNotice } from "./GamesMenu";
 import { OnlineBanner } from "./OnlineBanner";
 import { useInGameLeaderboard } from "./useInGameLeaderboard";
 import { useMarkPlaying } from "./usePlayingNow";
+
+/** Offline there's no navigation held back for Guess! to let go of. */
+const nothingHeld = () => undefined;
 
 /**
  * The games without the app around them, for when the app can't load. When
@@ -20,11 +23,17 @@ export const OfflineGames = ({
   online,
   onLeave,
   canClose = false,
+  backRef,
 }: {
   online: boolean;
   onLeave: () => void;
   /** Whether the menu always has a back button to the app behind it. */
   canClose?: boolean;
+  /**
+   * Android's back button, which goes to the modal around the games and not
+   * to them. Returns whether the games took it (Guess! asks before leaving).
+   */
+  backRef?: Ref<() => boolean>;
 }) => {
   const [view, setView] = useState<GameId | "cafe" | "guess" | "menu">("menu");
   const toMenu = () => setView("menu");
@@ -46,6 +55,12 @@ export const OfflineGames = ({
   const screens = useGameScreens();
   const cafe = useCafeTableGames();
   const guess = useGuessGame();
+  const [guessAsks, setGuessAsks] = useState(0);
+  useImperativeHandle(backRef, () => () => {
+    if (view !== "guess" || !guess) return false;
+    setGuessAsks((n) => n + 1);
+    return true;
+  }, [view, guess]);
   if (view === "cafe") {
     if (!cafe) return <LoadingState />;
     return (
@@ -59,7 +74,7 @@ export const OfflineGames = ({
     if (!guess) return <LoadingState />;
     return (
       <>
-        <guess.GuessGame onExit={toMenu} />
+        <guess.GuessGame onExit={toMenu} guard={{ asks: guessAsks, onStay: nothingHeld }} />
         <OnlineBanner />
       </>
     );

@@ -58,9 +58,6 @@ export const answer = (round: GuessRound, got: boolean): GuessRound => ({
 
 export const roundScore = (round: Pick<GuessRound, "answers">): number => round.answers.filter((a) => a.got).length;
 
-/** Every word that came up this round, for the session's `used` list. */
-export const wordsUp = (round: GuessRound): string[] => round.answers.map((a) => a.word);
-
 /**
  * The round's clock, in ms of play. It stops while the round is paused (the
  * leave question is up), so that time isn't lost.
@@ -93,6 +90,24 @@ export const phaseAt = (elapsed: number, seconds = ROUND_SECONDS): GuessPhase =>
   const left = seconds * 1000 - (elapsed - countdownMs);
   if (left > 0) return { kind: "playing", secondsLeft: Math.ceil(left / 1000) };
   return { kind: "over" };
+};
+
+/**
+ * Every word that has shown by `now`, for the sitting's `used` list: the
+ * answered ones, and the one left on screen unanswered. Not the next word
+ * while the last answer's flash still covers it, nor any during the count.
+ */
+export const wordsUp = (
+  { round, clock, flash }: { round: GuessRound; clock: GuessClock; flash: { until: number } | null },
+  now: number,
+  seconds = ROUND_SECONDS
+): string[] => {
+  const answered = round.answers.map((a) => a.word);
+  const overAt = clock.startedAt + clock.pausedMs + (COUNTDOWN_SECONDS + seconds) * 1000;
+  // Nothing new shows once the clock is stopped or time is up.
+  const until = Math.min(clock.pausedAt ?? now, overAt);
+  const counting = phaseAt(elapsedMs(clock, now), seconds).kind === "countdown";
+  return counting || (flash !== null && until <= flash.until) ? answered : [...answered, currentWord(round)];
 };
 
 // The tilt. Held to the forehead, the screen faces the group and stands
