@@ -1,4 +1,4 @@
-import { Card, IconButton, Muted, Segmented } from "@/components/ui";
+import { Card, IconButton, Segmented } from "@/components/ui";
 import { useLocalDevotionals } from "@/lib/devotionalStorage";
 import { radius, spacing, typography, useAppTheme } from "@/theme";
 import Ionicons from "@expo/vector-icons/Ionicons";
@@ -113,6 +113,7 @@ export const DevotionalYoursTab = () => {
   const todayContent = pickDisplayDevotional(drafts[today], todayRemote);
   const todayEntry = hasDevotionalContent(todayContent) ? todayContent : undefined;
   const todayDone = isDevotionalDone(todayEntry);
+  const loadingToday = !todayEntry && todayRemote === undefined;
 
   const visibleDays =
     view === "month"
@@ -121,8 +122,11 @@ export const DevotionalYoursTab = () => {
   const doneInPeriod = visibleDays.filter(
     (key) => !isFutureDevotionalDate(key, today) && isDevotionalDone(byDate.get(key))
   ).length;
+  const loadingPeriod = monthRows === undefined || (spansTwoMonths && secondMonthRows === undefined);
   const periodSummary =
-    doneInPeriod === 0
+    doneInPeriod === 0 && loadingPeriod
+      ? "Loading…"
+      : doneInPeriod === 0
       ? view === "month"
         ? "No days logged this month yet"
         : "No days logged this week yet"
@@ -155,13 +159,13 @@ export const DevotionalYoursTab = () => {
               Today, {dayLabel(today)}
             </Text>
             <Text style={[typography.headline, { color: t.text }]} numberOfLines={1}>
-              {todayEntry?.passage || (todayEntry ? "Saved devotional" : "Start today's devotional")}
+              {todayEntry?.passage || (todayEntry ? "Saved devotional" : loadingToday ? "Today's devotional" : "Start today's devotional")}
             </Text>
             <Text
               style={[typography.caption, { color: todayDone ? t.success : t.muted }]}
               numberOfLines={1}
             >
-              {todayDone ? "Done for today" : todayEntry ? "Add a passage to mark it done" : "Pick a passage to begin"}
+              {todayDone ? "Done for today" : todayEntry ? "Add a passage to mark it done" : loadingToday ? "Loading…" : "Pick a passage to begin"}
             </Text>
           </View>
           <Ionicons name="chevron-forward" size={20} color={t.faint} />
@@ -347,7 +351,6 @@ export const DevotionalYoursTab = () => {
         </View>
       )}
 
-      {monthRows === undefined ? <Muted>Loading…</Muted> : null}
     </View>
   );
 };
