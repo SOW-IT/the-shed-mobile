@@ -188,12 +188,14 @@
         "src/app/(tabs)/calendar.tsx",
         "src/app/calendar-history.tsx",
         "src/components/calendar/**",
+        "src/components/SavingOffline.tsx",
+        "src/hooks/useWhileOpen.ts",
         "src/hooks/useCalendarView.ts",
         "convex/{calendar,calendarAudit,calendarData,googleCalendar}.ts",
         "shared/{calendar,calendarAudit}.ts"
       ],
       "routes": ["/calendar", "/calendar?view=week", "/calendar-history"],
-      "checks": ["small-targets"]
+      "checks": ["small-targets", "dropped-connection"]
     },
     "announcements": {
       "files": [
@@ -274,7 +276,7 @@
         "shared/{games,gameCharacters,names,leaderboard,cafeGames,cafeReversi,cafeMancala,cafeMemory}.ts"
       ],
       "routes": ["/games", "/games/cafe", "/games/guess", "/games/shooter", "/games/runner", "/games/flappy", "/games/glider", "/games/hop", "/games/chase", "/games/crossing", "/games/snakes", "/games/doubles", "/games/stack", "/games/slicer", "/games/leaderboard", "/games/leaderboard?game=runner", "/games/leaderboard?game=glider", "/games/leaderboard?game=hop", "/games/leaderboard?game=chase", "/games/leaderboard?game=crossing", "/games/leaderboard?game=snakes", "/games/leaderboard?game=slicer"],
-      "checks": ["arcade-podium", "arcade-cards", "game-over-back", "leaderboard-link-tab", "leaderboard-hub", "leaderboard-in-game", "status-bar-after-game", "coins-rewin", "games-landscape", "offline-back-online"]
+      "checks": ["arcade-podium", "arcade-cards", "game-over-back", "leaderboard-link-tab", "leaderboard-hub", "leaderboard-in-game", "status-bar-after-game", "coins-rewin", "games-landscape", "offline-back-online", "dropped-connection"]
     },
     "games-cafe": {
       "narrows": ["games"],

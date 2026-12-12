@@ -23,6 +23,8 @@ import {
   youtubeVideoUrl,
 } from "../../../convex/shared/musicLinks";
 import { parseYouTubeSong } from "../../../convex/shared/youtube";
+import { SavingOffline } from "@/components/SavingOffline";
+import { useWhileOpen } from "@/hooks/useWhileOpen";
 import { useSpotifyPlaylist } from "./useSpotifyPlaylist";
 import { type SpotifySearchResult, useSpotifySearch } from "./useSpotifySearch";
 import { GuideSheet } from "@/components/ui/GuideSheet";
@@ -182,6 +184,7 @@ const MusicRequestSheetContent = ({
   const submit = useMutation(api.musicRequests.submit);
   const update = useMutation(api.musicRequests.update);
   const [submitting, setSubmitting] = useState(false);
+  const whileOpen = useWhileOpen(visible);
   const submitMany = useMutation(api.musicRequests.submitMany);
   const previewBatch = useMutation(api.musicRequests.previewBatch);
   const [songs, setSongs] = useState<SpotifySong[]>([]);
@@ -500,6 +503,7 @@ const MusicRequestSheetContent = ({
   ) => {
     setSubmitting(true);
     setError(null);
+    const ifOpen = whileOpen();
     try {
       const result = await submitMany({
         songs: all,
@@ -508,7 +512,7 @@ const MusicRequestSheetContent = ({
       setSongs([]);
       clearSong();
       setRequestComment("");
-      onClose();
+      ifOpen(onClose)();
       const done = addsDirectly
         ? `${songCount(result.added)} added to the playlist`
         : `${songCount(result.added)} sent for review`;
@@ -610,6 +614,7 @@ const MusicRequestSheetContent = ({
   const saveSingle = async (allowPossibleDuplicate: boolean) => {
     setSubmitting(true);
     setError(null);
+    const ifOpen = whileOpen();
     try {
       const values = {
         title: title.trim(),
@@ -633,7 +638,7 @@ const MusicRequestSheetContent = ({
       setAlbumArtUrl(null);
       setIsrc(undefined);
       setSpotifyError(null);
-      onClose();
+      ifOpen(onClose)();
       onSaved(
         prefill
           ? "Song updated"
@@ -662,6 +667,7 @@ const MusicRequestSheetContent = ({
       footer={
         <View style={{ gap: spacing.sm }}>
           <ErrorBanner message={error} />
+          <SavingOffline saving={submitting} />
           <Row spread>
             <Btn title="Cancel" variant="ghost" onPress={onClose} />
             <Btn
