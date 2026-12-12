@@ -8,6 +8,14 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.102] - 2026-12-12
+
+### Fixed
+- **Verify's Pierce check no longer fails beside The Plains' gates.** Its
+  fighter could turn and charge while standing on the gate to the Garden, and
+  be taken home mid-check. It now steps clear of the gates first, and lunges
+  only where the whole lunge fits on the map.
+
 ## [2.17.101] - 2026-12-12
 
 ### Fixed
