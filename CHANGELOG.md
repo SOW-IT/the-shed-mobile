@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.93] - 2026-12-12
+
+### Changed
+- **Convex 1.51.0** (from 1.48.0) for the app and the backend. Nothing changes for anyone using the app.
+
 ## [2.17.92] - 2026-12-12
 
 ### Fixed
