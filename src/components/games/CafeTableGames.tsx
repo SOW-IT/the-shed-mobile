@@ -24,12 +24,13 @@ import {
   type LocalCafeGame,
   type LocalNames,
 } from "@/lib/games/cafeLocal";
-import { useEffect, useEffectEvent, useState, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { AccessibilityInfo, Platform, Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } from "react-native";
 import Reanimated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withTiming } from "react-native-reanimated";
 import { CafeBoardView, CafePiece } from "./cafe/CafeBoards";
 import { GameGlyph, GameTiles } from "./cafe/CafeParts";
 import { useCafeTheme } from "./cafe/cafeTheme";
+import { type BackGuard, useLeaveAsk } from "./useLeaveAsk";
 
 const namesStore = storedValue<LocalNames>({
   key: "cafeTableNames",
@@ -246,46 +247,6 @@ const LocalGame = ({ game, names, onMove, onRename, onRematch, onPicker }: { gam
   );
 };
 
-/**
- * A back from outside the screen (the browser's back, the iOS swipe) that
- * the route held. Each one bumps `asks`; `onStay` lets it go unanswered.
- */
-export type CafeBackGuard = { asks: number; onStay: () => void };
-
-/**
- * Every way back out of Café Games asks first, in the picker, mid-game and
- * after a game alike: the back button, Escape on web, and whatever back the
- * route holds (`guard`). Leave then does what that back would have: out of a
- * game to the picker, out of the picker to wherever it was opened from.
- */
-const useLeaveAsk = (guard: CafeBackGuard | undefined) => {
-  const asks = guard?.asks ?? 0;
-  const [askedHere, setAskedHere] = useState(false);
-  const [answered, setAnswered] = useState(asks);
-  const asking = askedHere || asks !== answered;
-  const ask = () => setAskedHere(true);
-  const stay = () => {
-    setAskedHere(false);
-    setAnswered(asks);
-    guard?.onStay();
-  };
-  // On web, Escape is a back too: it asks, and while the question is up it
-  // answers Stay. It's taken before any modal sees it, both the dialog's and
-  // the one around the screen offline, which would otherwise close too.
-  const onEscape = useEffectEvent(() => (asking ? stay() : ask()));
-  useEffect(() => {
-    if (Platform.OS !== "web" || typeof window === "undefined") return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
-      event.stopPropagation();
-      onEscape();
-    };
-    window.addEventListener("keyup", onKey, true);
-    return () => window.removeEventListener("keyup", onKey, true);
-  }, []);
-  return { asking, ask, stay };
-};
-
 /** Plays the bot's go, after a moment, whenever it comes round. */
 const useBot = (game: LocalCafeGame | null, setGame: (update: (current: LocalCafeGame | null) => LocalCafeGame | null) => void, calm: boolean) => {
   const due = game !== null && botsTurn(game);
@@ -328,7 +289,7 @@ const Opponent = ({ vsBot, onChange }: { vsBot: boolean; onChange: (vsBot: boole
   );
 };
 
-export const CafeTableGames = ({ onExit, guard, preview }: { onExit: () => void; guard?: CafeBackGuard; preview?: string }) => {
+export const CafeTableGames = ({ onExit, guard, preview }: { onExit: () => void; guard?: BackGuard; preview?: string }) => {
   const c = useCafeTheme();
   const [saved, setNames] = useNames();
   const [game, setGame] = useState<LocalCafeGame | null>(() => previewGame(preview));

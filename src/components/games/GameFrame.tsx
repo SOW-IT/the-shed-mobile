@@ -4,11 +4,13 @@ import { useOffline } from "@/hooks/useOffline";
 import { useRestartHold } from "@/hooks/useRestartHold";
 import { useAccountEmail, useBests, recordRun } from "@/lib/games/gameStorage";
 import { OnlineBanner } from "./OnlineBanner";
-import { FocusedStatusBar } from "./FocusedStatusBar";
+import { FocusedStatusBar, useScreenInFront } from "./FocusedStatusBar";
 import { CoinGain } from "./CoinGain";
 import { LeaveGameDialog } from "./LeaveGameDialog";
 import { PICKER_WIDTH } from "./GameCharacter";
+import { useForeground } from "./usePlayingNow";
 import { needsLeaveConfirm } from "@/lib/games/leave";
+import { NOT_PAUSED, pauseWhenAway } from "@/lib/games/pause";
 import { useNoSwipeBack } from "@/hooks/useNoSwipeBack";
 import { cardFitScale, type Size } from "@/lib/games/fit";
 import { decoration, fitPlayArea, GAME_VIEWS, idealBoard } from "@/lib/games/playArea";
@@ -59,14 +61,18 @@ type Run = { over: boolean; score: number; time: number };
 
 /**
  * One game's run: null before the first touch, then the game's state until
- * it's over. Saves the score on the device when a run ends.
+ * it's over. Saves the score on the device when a run ends. The run pauses
+ * when the app stops being in front, unless `waits`: a game where nothing
+ * moves until the player does has nothing to pause.
  */
-export const useGameSession = <S extends Run>(game: GameId) => {
+export const useGameSession = <S extends Run>(game: GameId, { waits = false }: { waits?: boolean } = {}) => {
   const [run, setRun] = useState<S | null>(null);
   const [bestAtStart, setBestAtStart] = useState(0);
   const best = useBests()[game];
   const account = useAccountEmail();
-  const recorded = useRef<S | null>(null);
+  // The run last saved, by its generation: a frame still on its way when a run
+  // ends can hand over another copy of the finished state.
+  const recorded = useRef(0);
   const [runId, setRunId] = useState<string | null>(null);
   const generation = useRef(0);
   const overAt = useRef(0);
@@ -79,8 +85,8 @@ export const useGameSession = <S extends Run>(game: GameId) => {
   useRestartHold(phase === "playing");
 
   useEffect(() => {
-    if (!run?.over || recorded.current === run) return;
-    recorded.current = run;
+    if (!run?.over || recorded.current === generation.current) return;
+    recorded.current = generation.current;
     overAt.current = Date.now();
     hapticSelect();
     if (practice.current) return;
@@ -90,6 +96,13 @@ export const useGameSession = <S extends Run>(game: GameId) => {
     });
   }, [run, game, account]);
 
+  // The game is paused while its dialog is up: the player asked to leave, or
+  // the app stopped being in front.
+  const [pause, setPause] = useState(NOT_PAUSED);
+  const inFront = useForeground();
+  const nextPause = pauseWhenAway(pause, { inFront, playing: phase === "playing" && !waits });
+  if (nextPause !== pause) setPause(nextPause);
+
   const begin = useCallback(
     (state: S, practiceRun = false) => {
       generation.current++;
@@ -97,24 +110,23 @@ export const useGameSession = <S extends Run>(game: GameId) => {
       setPractising(practiceRun);
       setBestAtStart(best);
       setRunId(null);
+      setPause(NOT_PAUSED);
       setRun(state);
     },
     [best]
   );
   const restart = useCallback(() => setRun(null), []);
   const canRestartByKey = useCallback(() => Date.now() - overAt.current > RESTART_LOCK_MS, []);
-  // Asking whether to leave a run in progress. The game is paused meanwhile.
-  const [askingToLeave, setAskingToLeave] = useState(false);
-  const askToLeave = useCallback(() => setAskingToLeave(true), []);
-  const keepPlaying = useCallback(() => setAskingToLeave(false), []);
-  const paused = askingToLeave && phase === "playing";
+  const askToLeave = useCallback(() => setPause({ on: true, away: false }), []);
+  const keepPlaying = useCallback(() => setPause((current) => ({ ...current, on: false })), []);
+  const paused = pause.on && phase === "playing";
   const result = run?.over ? { score: run.score, previousBest: bestAtStart, runId, practice: practising } : null;
-  return { run, setRun, phase, paused, result, best, begin, restart, canRestartByKey, askToLeave, keepPlaying };
+  return { run, setRun, phase, paused, pausedAway: pause.away, result, best, begin, restart, canRestartByKey, askToLeave, keepPlaying };
 };
 
 type GameSession = Pick<
   ReturnType<typeof useGameSession>,
-  "phase" | "paused" | "result" | "best" | "restart" | "askToLeave" | "keepPlaying"
+  "phase" | "paused" | "pausedAway" | "result" | "best" | "restart" | "askToLeave" | "keepPlaying"
 >;
 
 /**
@@ -225,6 +237,7 @@ export const GameFrame = ({
   const { isAuthenticated } = useConvexAuth();
   const offline = useOffline();
   useNoSwipeBack();
+  const screenInFront = useScreenInFront();
   const { phase, result, best, askToLeave, keepPlaying } = session;
   const playing = phase === "playing" && !savesRun;
   const onPlayingChange = guard?.onPlayingChange;
@@ -415,7 +428,8 @@ export const GameFrame = ({
       </View>
       </View>
       <OnlineBanner />
-      <LeaveGameDialog visible={session.paused} onLeave={onExit} onContinue={stay} inline={!!insets} />
+      {/* A sheet is drawn over every screen, so not while a link has opened one on top of the game. */}
+      <LeaveGameDialog visible={session.paused && screenInFront} away={session.pausedAway} onLeave={onExit} onContinue={stay} inline={!!insets} />
     </Frame>
   );
 };

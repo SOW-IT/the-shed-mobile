@@ -1,0 +1,99 @@
+appId: au.org.sow.theshed
+# A turn of Guess! is in landscape: Maestro is told the device is sideways
+# while it's on, and upright at the start and end, even when a step fails,
+# so the next flow reads an upright app. (Without it, Maestro tapped in
+# upright coordinates: a tap on the close button landed on the left half,
+# and the right half, the timer and the score were missing from its view.)
+onFlowStart:
+  - setOrientation: PORTRAIT
+onFlowComplete:
+  - setOrientation: PORTRAIT
+---
+# Guess! on the iPhone: the row in the Games list's Party games opens the
+# setup, Start turns the phone to landscape for the word, a tap on the right
+# half is got it (the green flash), and the turn's close button and the
+# setup's back button ask before leaving. The simulator has no
+# accelerometer, so tilt is the phone's to try; the unit tests cover its
+# reading.
+- openLink: "theshedmobile://games"
+- extendedWaitUntil:
+    visible:
+      id: games-open-guess
+    timeout: 30000
+# Let the list settle first: a tap straight after it appears was lost (as in hop).
+- waitForAnimationToEnd:
+    timeout: 5000
+# Party games sit under the arcade grid, at the bottom edge of an iPhone's
+# screen: a tap at the row's middle, below the edge, did nothing.
+- scrollUntilVisible:
+    element:
+      id: games-open-guess
+    direction: DOWN
+    visibilityPercentage: 100
+    centerElement: true
+- extendedWaitUntil:
+    visible:
+      id: games-party-header
+    timeout: 5000
+- takeScreenshot: "${OUT}/check-guess-games-list"
+- tapOn:
+    id: games-open-guess
+- extendedWaitUntil:
+    visible:
+      id: guess-setup
+    timeout: 20000
+- takeScreenshot: "${OUT}/check-guess-setup"
+- tapOn:
+    id: guess-start
+- setOrientation: LANDSCAPE_LEFT
+# The 3-2-1 count lasts 3 s, about as long as the phone takes to turn, so
+# this waits for the word that follows it (the web check sees the count).
+- extendedWaitUntil:
+    visible:
+      id: guess-word
+    timeout: 15000
+- takeScreenshot: "${OUT}/check-guess-word"
+# The clock ticks all the time, so taps don't wait for the screen to settle.
+- tapOn:
+    id: guess-got
+    waitToSettleTimeoutMs: 300
+    retryTapIfNoChange: false
+- extendedWaitUntil:
+    visible:
+      id: guess-flash-got
+    timeout: 3000
+- assertVisible:
+    id: guess-round-score
+    text: "1"
+- takeScreenshot: "${OUT}/check-guess-got"
+- tapOn:
+    id: guess-close
+    waitToSettleTimeoutMs: 300
+    retryTapIfNoChange: false
+- extendedWaitUntil:
+    visible: "Are you sure you want to leave?"
+    timeout: 5000
+- takeScreenshot: "${OUT}/check-guess-leave"
+# Leaving the turn turns the screen upright: a retry, seeing it still
+# turning, would tap whatever is behind.
+- tapOn:
+    text: "Leave"
+    retryTapIfNoChange: false
+- setOrientation: PORTRAIT
+- waitForAnimationToEnd:
+    timeout: 5000
+- extendedWaitUntil:
+    visible:
+      id: guess-setup
+    timeout: 10000
+# Out of the setup the way a player leaves: its back button asks, and Leave
+# goes back to the Games list.
+- tapOn: "Go back"
+- extendedWaitUntil:
+    visible: "Are you sure you want to leave?"
+    timeout: 5000
+- tapOn: "Leave"
+- extendedWaitUntil:
+    visible:
+      id: games-open-guess
+    timeout: 30000

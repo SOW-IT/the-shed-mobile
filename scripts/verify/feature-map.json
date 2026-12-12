@@ -188,12 +188,14 @@
         "src/app/(tabs)/calendar.tsx",
         "src/app/calendar-history.tsx",
         "src/components/calendar/**",
+        "src/components/SavingOffline.tsx",
+        "src/hooks/useWhileOpen.ts",
         "src/hooks/useCalendarView.ts",
         "convex/{calendar,calendarAudit,calendarData,googleCalendar}.ts",
         "shared/{calendar,calendarAudit}.ts"
       ],
       "routes": ["/calendar", "/calendar?view=week", "/calendar-history"],
-      "checks": ["small-targets"]
+      "checks": ["small-targets", "dropped-connection"]
     },
     "announcements": {
       "files": [
@@ -273,8 +275,8 @@
         "convex/{gameScores,gameScoreData,gameCharacters,gamePlayers}.ts",
         "shared/{games,gameCharacters,names,leaderboard,cafeGames,cafeReversi,cafeMancala,cafeMemory,cafeAlike}.ts"
       ],
-      "routes": ["/games", "/games/cafe", "/games/shooter", "/games/runner", "/games/flappy", "/games/glider", "/games/hop", "/games/chase", "/games/crossing", "/games/snakes", "/games/doubles", "/games/stack", "/games/slicer", "/games/leaderboard", "/games/leaderboard?game=runner", "/games/leaderboard?game=glider", "/games/leaderboard?game=hop", "/games/leaderboard?game=chase", "/games/leaderboard?game=crossing", "/games/leaderboard?game=snakes", "/games/leaderboard?game=slicer"],
-      "checks": ["arcade-podium", "arcade-cards", "game-over-back", "leaderboard-link-tab", "leaderboard-hub", "leaderboard-in-game", "status-bar-after-game", "coins-rewin", "games-landscape", "offline-back-online"]
+      "routes": ["/games", "/games/cafe", "/games/guess", "/games/shooter", "/games/runner", "/games/flappy", "/games/glider", "/games/hop", "/games/chase", "/games/crossing", "/games/snakes", "/games/doubles", "/games/stack", "/games/slicer", "/games/leaderboard", "/games/leaderboard?game=runner", "/games/leaderboard?game=glider", "/games/leaderboard?game=hop", "/games/leaderboard?game=chase", "/games/leaderboard?game=crossing", "/games/leaderboard?game=snakes", "/games/leaderboard?game=slicer"],
+      "checks": ["arcade-podium", "arcade-cards", "game-over-back", "leaderboard-link-tab", "leaderboard-hub", "leaderboard-in-game", "status-bar-after-game", "coins-rewin", "games-landscape", "offline-back-online", "dropped-connection", "game-interrupts"]
     },
     "games-cafe": {
       "narrows": ["games"],
@@ -353,6 +355,17 @@
       ],
       "routes": ["/games/doubles", "/games/leaderboard?game=doubles", "/games/doubles?drill=tiles"],
       "checks": ["doubles"]
+    },
+    "games-guess": {
+      "narrows": ["games"],
+      "files": [
+        "src/app/games/guess.tsx",
+        "src/components/games/{GuessGame.tsx,GuessRound.tsx,useGuessTilt.ts,guessColours.ts}",
+        "src/lib/games/{guess,guessDecks}.ts",
+        "assets/games/guess/**"
+      ],
+      "routes": ["/games/guess", "/games/guess?preview=play", "/games/guess?preview=got", "/games/guess?preview=summary"],
+      "checks": ["guess"]
     },
     "games-stack": {
       "narrows": ["games"],

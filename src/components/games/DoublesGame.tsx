@@ -88,7 +88,7 @@ export const DoublesGame = ({
   guard?: LeaveGuard;
   doublesDrill?: DoublesDrill;
 }) => {
-  const session = useGameSession<DoublesState>("doubles");
+  const session = useGameSession<DoublesState>("doubles", { waits: true });
   const { run, setRun, phase } = session;
   const practice = doublesDrill !== undefined;
   const still = doublesDrill === "tiles";

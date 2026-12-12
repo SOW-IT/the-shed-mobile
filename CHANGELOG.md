@@ -8,6 +8,35 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.98] - 2026-12-12
+
+### Fixed
+- **Arcade runs wait for you.** Leaving the app in the middle of a run, or
+  covering it with Control Center, Notification Center or the app switcher,
+  pauses the game. It stays paused when you come back until you press
+  Continue. Before, the run kept going and often ended before you could
+  touch it. Doubles has nothing to pause: it only moves when you do.
+- **Sky Shooter on a keyboard.** Letting go of an arrow key while the leave
+  dialog is up no longer leaves the plane flying that way after Continue.
+- **Slicer saves a finished run once.** On a slower phone the run could be
+  saved a second time as it ended, which could hide the coins it earned on
+  the game-over card.
+
+## [2.17.97] - 2026-12-12
+
+### Fixed
+- **What you're typing stays when an earlier save goes through late.** On a bad connection you could save, close the form and start another, and the first save then closed the new form and lost what you'd typed. Fixed for reimbursement requests and receipts, declining and paying them, calendar entries, song requests and church details.
+- **A save made offline says why it's still going.** Those forms now say you're offline and that it will save once you're back, instead of only showing a spinner.
+- A game's leaderboard keeps its scores on screen when the connection drops, and its podium arrives with the scores instead of pushing them down.
+- The Garden says "Offline" when the connection drops. Its signal bars used to stay green.
+- Your local church no longer shows as "Pick a church" while the list loads, the list shows it's loading, and a church you pick shows straight away.
+- Devotionals says "Loading…" until your days arrive, not "No days logged this month yet".
+
+## [2.17.96] - 2026-12-12
+
+### Added
+- **Guess!, a word-guessing party game for a room.** One player holds the phone sideways on their forehead, screen out, and everyone else gives clues for the word on it without saying it. Tip the phone down when you get it, or up to pass (or tap the right or left half), with a tick and a sound for each. A turn is a minute after a 3, 2, 1 count; then a summary of the words got and passed and everyone's score, and the phone goes to the next player. Type in the players' names (kept on the phone) or play as Player 1, 2, 3. Eight decks written for SOW: Bible people, Bible places, Church life, Animals, Food, Act it out, Famous places and Everyday things. It has its own Party games section in the Games list, under the arcade games, and works offline. No account needed: signed out, it's in the top bar on a phone and in the sidebar on a wider screen. Arrives over the air.
+
 ## [2.17.95] - 2026-12-12
 
 ### Changed
