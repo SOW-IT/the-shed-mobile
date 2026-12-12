@@ -259,8 +259,8 @@ const useStonesTable = (board: BoardProps["board"], calm: boolean) => {
 const WHY = {
   path: "The path reaches the other side.",
   full: "The board is full.",
-  placed: "One player has no pieces left.",
-  quiet: `${STONES_QUIET_LIMIT} moves with nothing placed.`,
+  placed: "Someone ran out of pieces.",
+  quiet: `${STONES_QUIET_LIMIT} moves, nothing placed.`,
 } as const;
 
 export const Tac = ({ board, side, canMove, onMove, size, calm, winner, names, near = "a", room = Infinity }: BoardProps) => {
@@ -341,7 +341,7 @@ export const Tac = ({ board, side, canMove, onMove, size, calm, winner, names, n
       ? "The game has ended."
       : why === "path"
         ? WHY.path
-        : `${WHY[why]} Flat stones on top: ${flats.near} to ${flats.far}.`
+        : `${WHY[why]} Flats on top: ${flats.near} to ${flats.far}.`
     : replay
       ? "Moving a stack"
       : steps && carry

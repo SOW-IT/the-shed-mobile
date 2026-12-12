@@ -29,7 +29,7 @@ const PREVIEWS = [
   ["stones", "Place a piece, or tap your stack to move it", 7],
   ["stones-stacks", "Place a piece, or tap your stack to move it", 23],
   ["stones-end", "The path reaches the other side.", 24],
-  ["stones-count", "One player has no pieces left. Flat stones on top: 7 to 6.", 37],
+  ["stones-count", "Someone ran out of pieces. Flats on top: 7 to 6.", 37],
 ];
 
 mkdirSync(OUT, { recursive: true });
@@ -47,6 +47,14 @@ const helpers = (page) => {
     }
   };
   const says = (words, timeout = 10_000) => shows(page.getByTestId("cafe-stones-words").getByText(words, { exact: true }), timeout);
+  // A line cut off with "…" still has its whole text in the page, so measure it.
+  const whole = () =>
+    page
+      .waitForFunction(() => {
+        const words = document.querySelector('[data-testid="cafe-stones-words"]');
+        return words !== null && words.clientHeight > 0 && words.scrollHeight <= words.clientHeight + 1;
+      }, undefined, { timeout: 10_000 })
+      .then(() => true, () => false);
   const label = async (testId) => (await id(testId).getAttribute("aria-label")) ?? "";
   const labelled = (testId, words, timeout = 10_000) =>
     page.waitForFunction(([name, part]) => document.querySelector(`[data-testid="${name}"]`)?.getAttribute("aria-label")?.includes(part), [testId, words], { timeout }).then(() => true, () => false);
@@ -69,7 +77,7 @@ const helpers = (page) => {
     await id("cafe-board-stones").waitFor({ timeout: 30_000 });
   };
   const down = () => page.locator('[data-testid^="table3d-piece-"]').count();
-  return { id, shows, expect, says, label, labelled, centre, tap, marks, open, down };
+  return { id, shows, expect, says, whole, label, labelled, centre, tap, marks, open, down };
 };
 
 const signIn = async (page) => {
@@ -83,7 +91,7 @@ try {
     const page = await browser.newPage({ ...PINNED, viewport, reducedMotion: "reduce" });
     page.setDefaultTimeout(TIMEOUT_MS);
     await signIn(page);
-    const { id, shows, expect, says, tap, open, down } = helpers(page);
+    const { id, shows, expect, says, whole, tap, open, down } = helpers(page);
     const big = async (what, testId) => {
       const size = await id(testId).boundingBox();
       await expect(`${name} ${what}: ${testId} is at least 44pt each way`, Promise.resolve(size !== null && size.width >= 44 && size.height >= 44));
@@ -91,6 +99,7 @@ try {
     for (const [preview, words, standing] of PREVIEWS) {
       await open(preview);
       await expect(`${name} ${preview}: it says "${words}"`, says(words));
+      await expect(`${name} ${preview}: none of those words are cut off`, whole());
       const pieces = await down();
       await expect(`${name} ${preview}: ${standing} pieces stand on the board, not ${pieces}`, Promise.resolve(pieces === standing));
       const board = await id("cafe-stones-table").boundingBox();
