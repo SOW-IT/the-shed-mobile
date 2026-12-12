@@ -6,7 +6,8 @@ import { AppState } from "react-native";
 import { api } from "../../../convex/_generated/api";
 import { PLAYING_BEAT_MS, type GameId } from "../../../shared/games";
 
-const useForeground = () => {
+/** Whether the app is in front: on web, whether its tab is showing. */
+export const useForeground = () => {
   // "inactive" on iOS is the app switcher or Notification Center: not in front.
   const [active, setActive] = useState(AppState.currentState === "active");
   useEffect(() => {

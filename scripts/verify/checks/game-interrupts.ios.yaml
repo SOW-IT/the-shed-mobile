@@ -1,0 +1,102 @@
+appId: au.org.sow.theshed
+# Swoop turns the app to landscape: Maestro is told the device is sideways
+# while it's open, and upright again at the start and end, even when a step
+# fails, so the next flow reads an upright app.
+onFlowStart:
+  - setOrientation: PORTRAIT
+onFlowComplete:
+  - setOrientation: PORTRAIT
+---
+# A run that's interrupted on a phone: Sky Shooter under Notification Center
+# (the app is covered, not in the background, and its frames keep coming) and
+# then the Home Screen, and Swoop, sideways, with the Home Screen. Each is
+# paused on coming back and goes on with Continue. Read the screenshots: the
+# card is upright in Sky Shooter and sideways, like the game, in Swoop.
+- openLink: "theshedmobile://games"
+- extendedWaitUntil:
+    visible:
+      id: games-open-shooter
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 5000
+- tapOn:
+    id: games-open-shooter
+- extendedWaitUntil:
+    visible: "Touch and drag to start"
+    timeout: 30000
+- tapOn:
+    id: game-play-area
+    retryTapIfNoChange: false
+- swipe:
+    start: 50%,0%
+    end: 50%,85%
+    duration: 300
+# Nothing to wait for: longer than a run left alone lasts.
+- extendedWaitUntil:
+    visible: "nothing says this"
+    timeout: 9000
+    optional: true
+- takeScreenshot: "${OUT}/check-shooter-covered"
+- swipe:
+    start: 50%,99%
+    end: 50%,15%
+    duration: 300
+- extendedWaitUntil:
+    visible: "Game paused"
+    timeout: 10000
+- assertNotVisible:
+    id: game-over
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: "${OUT}/check-shooter-paused"
+- tapOn: "Continue"
+- extendedWaitUntil:
+    notVisible: "Game paused"
+    timeout: 5000
+- pressKey: Home
+- extendedWaitUntil:
+    visible: "nothing says this"
+    timeout: 5000
+    optional: true
+- launchApp:
+    stopApp: false
+- extendedWaitUntil:
+    visible: "Game paused"
+    timeout: 10000
+- takeScreenshot: "${OUT}/check-shooter-paused-home"
+- tapOn: "Leave game"
+- extendedWaitUntil:
+    visible:
+      id: games-open-shooter
+    timeout: 20000
+- openLink: "theshedmobile://games/glider"
+- waitForAnimationToEnd:
+    timeout: 5000
+- setOrientation: LANDSCAPE_LEFT
+- extendedWaitUntil:
+    visible: "Hold to start"
+    timeout: 30000
+- tapOn:
+    id: game-play-area
+    retryTapIfNoChange: false
+- extendedWaitUntil:
+    notVisible: "Hold to start"
+    timeout: 5000
+- pressKey: Home
+- extendedWaitUntil:
+    visible: "nothing says this"
+    timeout: 5000
+    optional: true
+- launchApp:
+    stopApp: false
+- extendedWaitUntil:
+    visible: "Game paused"
+    timeout: 10000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: "${OUT}/check-swoop-paused"
+- tapOn: "Continue"
+- extendedWaitUntil:
+    notVisible: "Game paused"
+    timeout: 5000
+- takeScreenshot: "${OUT}/check-swoop-continued"
