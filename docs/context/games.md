@@ -18,6 +18,8 @@ The cabinet in the World, and the list in Games, that opens the arcade games.
 
 **Run**:
 One play of an arcade game, from start to game over, ending with a score.
+It pauses when the app stops being in front, and stays paused until the player
+presses Continue; a Doubles run has nothing to pause.
 _Avoid_: game, round, attempt
 
 **Saved board**:
