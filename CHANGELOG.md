@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.96] - 2026-12-12
+
+### Added
+- **Guess!, a word-guessing party game for a room.** One player holds the phone sideways on their forehead, screen out, and everyone else gives clues for the word on it without saying it. Tip the phone down when you get it, or up to pass (or tap the right or left half), with a tick and a sound for each. A turn is a minute after a 3, 2, 1 count; then a summary of the words got and passed and everyone's score, and the phone goes to the next player. Type in the players' names (kept on the phone) or play as Player 1, 2, 3. Eight decks written for SOW: Bible people, Bible places, Church life, Animals, Food, Act it out, Famous places and Everyday things. It has its own Party games section in the Games list, under the arcade games, and works offline. No account needed: signed out, it's in the top bar on a phone and in the sidebar on a wider screen. Arrives over the air.
+
 ## [2.17.95] - 2026-12-12
 
 ### Changed
