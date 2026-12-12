@@ -1,6 +1,7 @@
 import { bodyScale, FULL_OUTFITS, lookPart, nudge, OUTFIT, sleevesOf, type EmoteId, type Look, type MutualKind, type Pose } from "@shared/world";
-import { memo, useMemo, useState, type ReactNode } from "react";
+import { memo, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Platform, StyleSheet, Text, View } from "react-native";
+import Animated, { type SharedValue, useAnimatedStyle, useFrameCallback, useSharedValue } from "react-native-reanimated";
 import { QUAD_SIZE, type Camera, type ScreenPoint } from "./camera";
 import { favouriteColour, garden, hud, isLight, pantsColour, people, shade, shirtColour } from "./palette";
 import { popShadow } from "./popShadow";
@@ -2080,7 +2081,7 @@ const drawAvatar = ({
   return { parts, cuts, ink };
 };
 
-type AvatarProps = Parameters<typeof drawAvatar>[0];
+export type AvatarProps = Parameters<typeof drawAvatar>[0];
 
 const AvatarView = (props: AvatarProps) => {
   const { parts, ink } = drawAvatar(props);
@@ -2141,7 +2142,7 @@ const sameDoing = (a: Doing, b: Doing) =>
  * still gets the same numbers every frame (the garden passes them t = 0), so
  * they're skipped while someone else walks.
  */
-const sameAvatar = (a: AvatarProps, b: AvatarProps) =>
+export const sameAvatar = (a: AvatarProps, b: AvatarProps) =>
   a.figure.foot.x === b.figure.foot.x &&
   a.figure.foot.y === b.figure.foot.y &&
   a.figure.s === b.figure.s &&
@@ -2187,6 +2188,28 @@ const BUBBLE_MAX_WIDTH = 172;
 const TAIL_INSET = 22;
 const WEB_WRAP = Platform.OS === "web" ? ({ overflowWrap: "anywhere", wordBreak: "break-word" } as object) : null;
 
+const TypingDot = ({ clock, i, calm }: { clock: SharedValue<number>; i: number; calm: boolean }) => {
+  const style = useAnimatedStyle(() => ({ transform: [{ translateY: calm ? 0 : -3 * Math.max(0, Math.sin(clock.value * 7 - i * 0.9)) }] }), [i, calm]);
+  return <Animated.View style={[styles.typingDot, style]} />;
+};
+
+/**
+ * The bouncing dots of someone typing, on a clock of their own on the UI
+ * thread: on the stage's, the whole place drew again every frame while
+ * anyone typed. `calm` (battery saver) holds them level.
+ */
+const TypingDots = ({ live, calm }: { live: boolean; calm: boolean }) => {
+  const clock = useSharedValue(0);
+  const frames = useFrameCallback(({ timestamp }) => {
+    clock.value = timestamp / 1000;
+  }, false);
+  useEffect(() => {
+    frames.setActive(live && !calm);
+    return () => frames.setActive(false);
+  }, [frames, live, calm]);
+  return TYPING_DOTS.map((i) => <TypingDot key={i} clock={clock} i={i} calm={calm} />);
+};
+
 /** The name, line and emote over someone's head, above all the scenery. */
 const TagView = ({
   x,
@@ -2214,7 +2237,8 @@ const TagView = ({
   npc?: boolean;
   stageWidth?: number;
   line?: string;
-  typing?: number;
+  /** Typing: three dots bounce, or hold where they are while the World is paused. */
+  typing?: "live" | "paused";
   emote?: string;
   /** 0 when the emote starts, 1 when it's gone. */
   emoteRise: number;
@@ -2261,9 +2285,7 @@ const TagView = ({
         </View>
       ) : typing !== undefined ? (
         <View style={[styles.bubble, styles.typingBubble]} accessibilityLabel={`${name} is typing`} testID="world-typing">
-          {TYPING_DOTS.map((i) => (
-            <View key={i} style={[styles.typingDot, { transform: [{ translateY: -3 * Math.max(0, Math.sin(typing * 7 - i * 0.9)) }] }]} />
-          ))}
+          <TypingDots live={typing === "live"} calm={calm} />
           <View style={styles.tailRow}>
             <View style={styles.tailInk} />
             <View style={styles.tail} />

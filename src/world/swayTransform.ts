@@ -49,3 +49,7 @@ export const swayTransform = (t: number, seed: number, weight: number, frame: Sw
     { translateY: -dy },
   ];
 };
+
+/** Whether two frames lean an avatar the same way, so one that hasn't moved isn't drawn again. */
+export const sameSwayFrame = (a: SwayFrame, b: SwayFrame) =>
+  a.width === b.width && a.height === b.height && a.footX === b.footX && a.footY === b.footY && a.s === b.s && a.up === b.up && a.bodyHeight === b.bodyHeight;

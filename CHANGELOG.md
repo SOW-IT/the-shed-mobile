@@ -8,6 +8,15 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.95] - 2026-12-12
+
+### Changed
+- **jose 6.2.18** (from 6.2.13), the library that checks sign-in tokens. Nothing changes for anyone using the app.
+
+### Fixed
+- **The Garden, homes and the rest of the World do less work while people walk.** People standing still, portal names and the chat log are no longer redrawn every frame, so your phone has more time for whoever is moving. Nothing looks different.
+- **Typing in the World's chat no longer redraws the whole place.** The three bouncing dots over someone typing now move by themselves.
+
 ## [2.17.94] - 2026-12-12
 
 ### Changed
