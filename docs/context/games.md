@@ -30,7 +30,7 @@ game doesn't end the run: opening Doubles again carries on from the same
 board, and only game over, or ending it by hand, publishes its score. It
 belongs to the account that played it, so nobody else on the phone finishes
 it; one played signed out goes to the first person who signs in and opens
-Doubles.
+Doubles, after any board of their own.
 _Avoid_: save slot, paused game
 
 **Perfect drop**:

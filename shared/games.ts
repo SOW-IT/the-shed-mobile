@@ -265,8 +265,9 @@ type ScoreEntry = Omit<QueuedScore, "game"> & { game: ScoreGameId };
 
 const sameOwner = (a: QueuedScore, b: QueuedScore) => (a.account ?? null) === (b.account ?? null);
 
+/** The runs to send as `account`: their own. One nobody owns is claimed first (claimRuns). */
 export const submittableFor = (queue: readonly QueuedScore[], account: string): Submitted[] =>
-  queue.filter((queued) => queued.account === undefined || queued.account === account).map(({ account: _owner, ...run }) => run);
+  queue.filter((queued) => queued.account === account).map(({ account: _owner, ...run }) => run);
 
 /**
  * Puts `account`'s name on the runs nobody owns (played signed out), keeping

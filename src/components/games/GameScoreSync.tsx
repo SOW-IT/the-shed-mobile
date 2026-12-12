@@ -21,6 +21,7 @@ export const GameScoreSync = () => {
   const submit = useMutation(api.gameScores.submitScores);
   const sending = useRef(false);
   const retryTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const claimWait = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const [retry, setRetry] = useState(0);
   const runs = useBestRuns();
   const account = useServerBests();
@@ -40,9 +41,19 @@ export const GameScoreSync = () => {
   const email = account?.email ?? null;
   useEffect(() => {
     if (!isAuthenticated || offline || email === null || sending.current) return;
-    if (queue.some((run) => run.account === undefined)) {
-      // The queue changes when they're claimed, and this runs again to send them.
-      void claimQueuedRuns(email);
+    if (!claimWait.current && queue.some((run) => run.account === undefined)) {
+      sending.current = true;
+      void claimQueuedRuns(email).then((saved) => {
+        sending.current = false;
+        // Not saved: send only what's already theirs, and try the claim again later.
+        if (!saved) {
+          claimWait.current = setTimeout(() => {
+            claimWait.current = undefined;
+            setRetry((n) => n + 1);
+          }, RETRY_MS);
+        }
+        setRetry((n) => n + 1);
+      });
       return;
     }
     const scores = submittableFor(queue, email).slice(0, MAX_SCORES_PER_SUBMIT);
@@ -69,6 +80,7 @@ export const GameScoreSync = () => {
   useEffect(
     () => () => {
       if (retryTimer.current !== undefined) clearTimeout(retryTimer.current);
+      if (claimWait.current !== undefined) clearTimeout(claimWait.current);
     },
     []
   );

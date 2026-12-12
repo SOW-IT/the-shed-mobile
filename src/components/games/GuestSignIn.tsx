@@ -17,9 +17,9 @@ const { hud } = worldColours;
 const SignInButton = ({ tint }: { tint?: { bg: string; text: string; onDark: boolean } }) => {
   const button = useRef<ViewInstance>(null);
   const screen = useWindowDimensions();
-  const [anchor, setAnchor] = useState({ top: 0, left: 0 });
+  const [at, setAt] = useState({ x: 0, y: 0, width: 0, height: 0 });
   return (
-    <SignInMenu anchor={anchor}>
+    <SignInMenu anchor={(menuHeight) => menuPlace(at, screen, menuHeight)}>
       {(open) => (
         <View ref={button} collapsable={false} testID="guest-sign-in">
           <Btn
@@ -28,7 +28,7 @@ const SignInButton = ({ tint }: { tint?: { bg: string; text: string; onDark: boo
             tint={tint}
             onPress={() =>
               button.current?.measureInWindow((x, y, width, height) => {
-                setAnchor(menuPlace({ x, y, width, height }, screen));
+                setAt({ x, y, width, height });
                 open();
               })
             }

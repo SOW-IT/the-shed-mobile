@@ -6,14 +6,14 @@ export const guestLine = (where: "list" | "board", offline: boolean): string => 
   return offline ? `Sign in when you're back online ${then}` : `Sign in ${then}`;
 };
 
-/** The sign-in menu's widest, and its height with both ways to sign in. */
-const MENU = { width: 300, height: 112 };
+/** The sign-in menu's widest. Its height depends on the phone's text size, so it's measured. */
+const MENU_WIDTH = 300;
 const GAP = 8;
 
 type Box = { x: number; y: number; width: number; height: number };
 
 /** The sign-in menu's top left: under the button, moved in to stay on the screen. */
-export const menuPlace = (button: Box, screen: { width: number; height: number }): { top: number; left: number } => ({
-  top: Math.max(GAP, Math.min(button.y + button.height + GAP, screen.height - MENU.height - GAP)),
-  left: Math.max(GAP, Math.min(button.x, screen.width - MENU.width - GAP)),
+export const menuPlace = (button: Box, screen: { width: number; height: number }, menuHeight: number): { top: number; left: number } => ({
+  top: Math.max(GAP, Math.min(button.y + button.height + GAP, screen.height - menuHeight - GAP)),
+  left: Math.max(GAP, Math.min(button.x, screen.width - MENU_WIDTH - GAP)),
 });

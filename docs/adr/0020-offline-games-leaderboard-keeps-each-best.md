@@ -31,7 +31,8 @@ What we weighed:
   signed out with nothing (an empty board, not an error, since released apps
   still ask), and the app shows one line and a Sign in button in its place.
 - **Whose a signed-out run is.** Nobody's until someone signs in. Then the
-  phone puts their email on every unowned run before it sends any, so a run
+  phone puts their email on every unowned run, and saves that, before it
+  sends any, so a run
   goes to the first person to sign in and can't be sent again for the next.
 - **Detecting offline.** The app has no network library, and adding one is a
   native change that waits for a store build. The connection that matters is

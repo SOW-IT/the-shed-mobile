@@ -40,7 +40,7 @@ import type { GamePlayer } from "./doublesRun";
 export { loadDoublesRun, saveDoublesRun } from "./doublesRun";
 
 const bests = persisted<LocalBests>("games.bests.v2", parseBests, NO_BESTS, stringifyBests);
-const queue = persisted<QueuedScore[]>("games.scoreQueue", parseQueue, []);
+const queue = persisted<readonly QueuedScore[]>("games.scoreQueue", parseQueue, []);
 const bestRuns = persisted<BestRunsByAccount>("games.bestRuns.v2", (saved) => parseBestRuns(saved, Date.now()), {});
 
 const characters = persisted<CharacterChoices>("games.characters", parseCharacters, DEFAULT_CHARACTERS);
@@ -95,8 +95,12 @@ export const useBests = (): LocalBests => {
 export const queueRuns = (runs: readonly QueuedScore[]): Promise<void> =>
   queue.update((current) => runs.reduce((next, run) => enqueueScore(next, run, Date.now()), current));
 
-/** Makes the runs played signed out `account`'s: see claimRuns. */
-export const claimQueuedRuns = (account: string): Promise<void> => queue.update((current) => [...claimRuns(current, account, Date.now())]);
+/**
+ * Makes the runs played signed out `account`'s (see claimRuns), and says
+ * whether the phone has saved that. Until it has, they stay nobody's and
+ * aren't sent: after a restart the next person to sign in could send them too.
+ */
+export const claimQueuedRuns = (account: string): Promise<boolean> => queue.commit((current) => claimRuns(current, account, Date.now()));
 
 const runId = () =>
   typeof crypto !== "undefined" && typeof crypto.randomUUID === "function" ? crypto.randomUUID() : Crypto.randomUUID();

@@ -420,9 +420,9 @@ describe("queued runs on a shared phone", () => {
     expect(queue).toEqual([annas, bens, nobodys]);
     const { account: _anna, ...annaSent } = annas;
     const { account: _ben, ...benSent } = bens;
-    expect(submittableFor(queue, ANNA)).toEqual([annaSent, nobodys]);
-    expect(submittableFor(queue, BEN)).toEqual([benSent, nobodys]);
-    expect(submittableFor(queue, "cara@sow.org.au")).toEqual([nobodys]);
+    expect(submittableFor(queue, ANNA)).toEqual([annaSent]);
+    expect(submittableFor(queue, BEN)).toEqual([benSent]);
+    expect(submittableFor(queue, "cara@sow.org.au")).toEqual([]);
     expect(submittableFor(queue, ANNA).every((run) => !("account" in run))).toBe(true);
   });
 
