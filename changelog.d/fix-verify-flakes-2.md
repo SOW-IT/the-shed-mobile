@@ -13,3 +13,5 @@
     after the first one looked like the preview moving.
 - **CI: a rerun's Verify web report and sweep screenshots replace the failed attempt's.** Before, each rerun added
   another artifact of the same name, and a download could pick up the failed one.
+- **Tests: the contact form's tests no longer call the real email service.** They left their emails sending after the
+  test file had closed, which could fail the whole `ci` job with every test passing.
