@@ -42,6 +42,13 @@ const ALL = ARCADE_SPOT_COUNT;
 /** Standing this close to a spot is standing on it. */
 const ON_SPOT = 0.12;
 
+/**
+ * Someone who walked to a spot is exactly on it. The Garden's arrival spots
+ * are among the overflow spots, some within ON_SPOT of one, so being near a
+ * spot doesn't mean you've been to the arcade.
+ */
+const WALKED_TO = 0.01;
+
 /** The nth spot, going round again from the first after the last, each lap a little behind. */
 export const arcadeSpot = (n: number): Spot => {
   const base = ARCADE_SPOTS[n % ARCADE_SPOTS.length];
@@ -50,10 +57,10 @@ export const arcadeSpot = (n: number): Spot => {
 };
 
 /** Which spot someone is on (or headed to), or null when it's none of them. */
-export const arcadeSpotAt = (at: Spot): number | null => {
+export const arcadeSpotAt = (at: Spot, within = ON_SPOT): number | null => {
   for (let n = 0; n < ALL; n++) {
     const spot = arcadeSpot(n);
-    if (Math.hypot(spot.x - at.x, spot.z - at.z) <= ON_SPOT) return n;
+    if (Math.hypot(spot.x - at.x, spot.z - at.z) <= within) return n;
   }
   return null;
 };
@@ -64,17 +71,17 @@ export const arcadeSpotAt = (at: Spot): number | null => {
  * picked once, on the way there. With every spot taken it goes round again.
  */
 export const freeArcadeSpot = (others: readonly Spot[]): number => {
-  const taken = new Set(others.map(arcadeSpotAt).filter((n): n is number => n !== null));
+  const taken = new Set(others.map((o) => arcadeSpotAt(o)).filter((n): n is number => n !== null));
   for (let n = 0; n < ALL; n++) if (!taken.has(n)) return n;
   return others.length % ALL;
 };
 
 /**
  * Your spot at the arcade, from where you're headed and where everyone else
- * is: the one you're on or headed to, else the first free one.
+ * is: the one you walked to or are headed to, else the first free one.
  */
 export const arcadeSpotFor = (headed: Spot | null, others: readonly Spot[]): Spot => {
-  const mine = headed ? arcadeSpotAt(headed) : null;
+  const mine = headed ? arcadeSpotAt(headed, WALKED_TO) : null;
   return arcadeSpot(mine ?? freeArcadeSpot(others));
 };
 
