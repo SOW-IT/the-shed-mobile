@@ -1,4 +1,5 @@
 import { hapticSelect } from "@/components/ui";
+import { useSignedOut } from "@/hooks/useSignedOut";
 import { chooseCharacter, useCharacterChoice } from "@/lib/games/gameStorage";
 import { fixedColours, radius, spacing, typography } from "@/theme";
 import Ionicons from "@expo/vector-icons/Ionicons";
@@ -11,7 +12,12 @@ import { api } from "../../../convex/_generated/api";
 
 const g = fixedColours.games;
 
-const useMyLook = (): Look | null | undefined => useQuery(api.gameCharacters.myLook);
+/** Your World look: undefined while it loads, null without one (signed out, nobody has one). */
+const useMyLook = (): Look | null | undefined => {
+  const signedOut = useSignedOut();
+  const look = useQuery(api.gameCharacters.myLook, signedOut ? "skip" : {});
+  return signedOut ? null : look;
+};
 
 type AvatarModule = typeof import("@/world/GameAvatars");
 export type AvatarArt = Pick<AvatarModule, "RunnerCharacter" | "CharacterHead" | "CheeringCharacter" | "HopperCharacter">;
@@ -87,7 +93,11 @@ export const CharacterPicker = ({
   picture: (look: Look, art: AvatarArt) => ReactNode;
   original: ReactNode;
 }) => {
-  const choice = useCharacterChoice(game);
+  // Signed out there's no World character to offer. Anyone who hasn't picked plays the original, as they would without one.
+  const signedOut = useSignedOut();
+  const characters: readonly Character[] = signedOut ? CHARACTERS.filter((character) => character !== "mine") : CHARACTERS;
+  const saved = useCharacterChoice(game);
+  const choice = signedOut && saved === "mine" ? "original" : saved;
   const mine = useMyLook();
   const art = useAvatarArt(true);
   const looks: Record<Character, Look | null> = { mine: characterLook("mine", mine), sij: NPC.look, original: null };
@@ -106,11 +116,11 @@ export const CharacterPicker = ({
             event.stopPropagation();
             if (step === undefined) {
               const focused = options.current.findIndex((option) => option === event.target);
-              if (focused >= 0) pick(CHARACTERS[focused]);
+              if (focused >= 0) pick(characters[focused]);
               return;
             }
-            const next = (CHARACTERS.indexOf(choice) + step + CHARACTERS.length) % CHARACTERS.length;
-            pick(CHARACTERS[next]);
+            const next = (characters.indexOf(choice) + step + characters.length) % characters.length;
+            pick(characters[next]);
             options.current[next]?.focus();
           },
           onKeyUp: (event: KeyEvent) => {
@@ -120,7 +130,7 @@ export const CharacterPicker = ({
       : {};
   return (
     <View style={styles.picker} role="radiogroup" testID={`character-picker-${game}`} {...keys}>
-      {CHARACTERS.map((character, index) => {
+      {characters.map((character, index) => {
         const look = looks[character];
         const selected = choice === character;
         return (

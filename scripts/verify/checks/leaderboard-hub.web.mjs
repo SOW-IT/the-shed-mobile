@@ -4,7 +4,7 @@
 // coins are paying yet), a row opens that game's board, a swipe or a tap on a
 // game's logo moves between games, and back is the hub. The same hub and boards
 // open inside the World's arcade panel from its trophy, with the World still
-// behind. Signed out, the hub says scores need an account and gives no place.
+// behind. Signed out there is no hub: one line and Sign in (guest-games has the rest).
 //
 // It takes its screenshots of the Leaderboard and the arcade before it checks
 // anything, so a run against the base (verify --before) leaves the same
@@ -238,22 +238,21 @@ for (const size of SIZES) {
     await context.close();
   }
 
-  // Signed out: the hub still lists the games and their leaders, with no place of yours.
+  // Signed out: no game, leader or place, only the line that says to sign in.
   const guest = await browser.newContext({ ...PINNED, viewport: size.viewport });
   const page2 = await guest.newPage();
   page2.setDefaultTimeout(TIMEOUT_MS);
   try {
     await page2.goto(`${BASE}/games/leaderboard`);
-    await page2.getByText("5,000").first().waitFor({ timeout: 30_000 }).catch(() => {});
+    await page2.getByTestId("leaderboard-guest").first().waitFor({ timeout: 30_000 }).catch(() => {});
     await painted(page2);
     await page2.screenshot({ path: `${OUT}/leaderboard-hub-${size.name}-7-signed-out.png` });
     const note = (what, ok) => {
       if (!ok) failures.push(`${size.name}, signed out: ${what}`);
     };
-    note("the hub lists the games", await page2.getByTestId("leaderboard-hub-runner").first().isVisible());
-    note("the hub names Mystic Man's leader", /5,000/.test((await page2.getByTestId("leaderboard-hub-leader-score-runner").first().textContent()) ?? ""));
-    note("the hub says scores need an account", await page2.getByText("Sign in and your scores go on the leaderboard.").first().isVisible());
-    note("no row gives a place", (await page2.locator('[data-testid^="leaderboard-hub-place-"]').count()) === 0);
+    note("it says to sign in", await page2.getByTestId("leaderboard-guest").first().isVisible());
+    note("there's no hub", (await page2.getByTestId("leaderboard-hub").count()) === 0);
+    note("nobody's score shows", (await page2.getByText("5,000").count()) === 0);
   } catch (error) {
     failures.push(`${size.name}, signed out: ${failureLine(error)}`);
   } finally {

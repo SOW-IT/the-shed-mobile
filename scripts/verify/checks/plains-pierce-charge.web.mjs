@@ -23,6 +23,15 @@ const PIERCE_MIN_MS = 300;
 const PIERCE_FULL_MS = 600;
 const reachFor = (held) => FLOOR_REACH + (FULL_REACH - FLOOR_REACH) * Math.min(1, Math.max(0, (held - PIERCE_MIN_MS) / (PIERCE_FULL_MS - PIERCE_MIN_MS)));
 
+// The Plains 1's gates and edges (NEAR_GATE, FAR_GATE and MAP_BOUNDS in shared/plains.ts; plainsPierceNumbers.test.mjs
+// keeps them the same). You arrive 1.7 from the near gate, whose pad reaches 0.8, and a snail's bump is 1. A fighter
+// who turned and charged on the pad was taken home to the Garden as it lunged, and the check waited a minute for The
+// Plains (run 48947582552, 12 Dec 2026). From there the map's edge also cut the lunge to 2.32 of its 4 units.
+const GATES = [{ x: -10.6, z: 7.6 }, { x: 10.6, z: -7.4 }];
+const BOUNDS = { minX: -11.4, maxX: 11.4, minZ: -8, maxZ: 9.3 };
+// The pad and a bump, with a little to spare.
+const GATE_CLEAR = 2.2;
+
 mkdirSync(OUT, { recursive: true });
 const email = person(PIERCE_PERSON).email;
 console.log(`signed in as ${email}`);
@@ -55,9 +64,18 @@ const traceFrames = () => {
 const WAYS = { ArrowRight: { x: 1, z: 0 }, ArrowUp: { x: 0, z: -1 }, ArrowDown: { x: 0, z: 1 }, ArrowLeft: { x: -1, z: 0 } };
 const OPPOSITE = { ArrowRight: "ArrowLeft", ArrowLeft: "ArrowRight", ArrowUp: "ArrowDown", ArrowDown: "ArrowUp" };
 
-const clearWay = ({ keys, ways, reach }) => {
+const clearWay = ({ keys, ways, reach, gates, bounds, clear }) => {
   const seen = window.pierceSeen;
   if (seen.last === null) return null;
+  // The whole lunge fits in the map, and neither it nor a bump at its end reaches a gate.
+  const fits = (way) => {
+    const end = { x: seen.last.x + way.x * reach, z: seen.last.z + way.z * reach };
+    if (end.x < bounds.minX || end.x > bounds.maxX || end.z < bounds.minZ || end.z > bounds.maxZ) return false;
+    return gates.every((gate) => {
+      const along = Math.min(reach, Math.max(0, (gate.x - seen.last.x) * way.x + (gate.z - seen.last.z) * way.z));
+      return Math.hypot(seen.last.x + way.x * along - gate.x, seen.last.z + way.z * along - gate.z) >= clear;
+    });
+  };
   const open = (way) =>
     !seen.monsters.some((m) => {
       const dx = m.x - seen.last.x;
@@ -65,11 +83,27 @@ const clearWay = ({ keys, ways, reach }) => {
       const along = dx * way.x + dz * way.z;
       return along > -0.5 && along < reach + 1.5 && Math.abs(dx * way.z - dz * way.x) < 1.4;
     });
-  return keys.find((key) => open(ways[key])) ?? null;
+  return keys.find((key) => fits(ways[key]) && open(ways[key])) ?? null;
+};
+
+/** Walks off sideways, into the map, while a gate is near enough for a bump to land you on its pad. */
+const stepOffGates = async (page) => {
+  const near = ({ gates, clear }) => {
+    const { last } = window.pierceSeen;
+    return gates.find((gate) => Math.hypot(gate.x - last.x, gate.z - last.z) < clear) ?? null;
+  };
+  const gate = await page.evaluate(near, { gates: GATES, clear: GATE_CLEAR });
+  if (gate === null) return;
+  const key = gate.x < 0 ? "ArrowRight" : "ArrowLeft";
+  await page.keyboard.down(key);
+  // A little past the line, so standing still isn't standing on it.
+  await page.waitForFunction(({ gate, clear }) => Math.hypot(gate.x - window.pierceSeen.last.x, gate.z - window.pierceSeen.last.z) >= clear + 0.3, { gate, clear: GATE_CLEAR });
+  await page.keyboard.up(key);
 };
 
 const faceThen = async (page, keys) => {
-  const key = await (await page.waitForFunction(clearWay, { keys, ways: WAYS, reach: FULL_REACH })).jsonValue();
+  await stepOffGates(page);
+  const key = await (await page.waitForFunction(clearWay, { keys, ways: WAYS, reach: FULL_REACH, gates: GATES, bounds: BOUNDS, clear: GATE_CLEAR })).jsonValue();
   const way = WAYS[key];
   await page.keyboard.down(key);
   await page.waitForFunction((target) => {
@@ -82,6 +116,8 @@ const faceThen = async (page, keys) => {
 };
 
 const pierceFor = async (page, holdMs, label, keys) => {
+  // Before the wait for Pierce as well as after it (faceThen): the wait is long enough for a gate to take you.
+  await stepOffGates(page);
   await page.waitForFunction((ring) => document.querySelector(`[data-testid="${ring}"]`)?.getAttribute("aria-label") === "Pierce, ready", RING, { timeout: 30_000 });
   const key = await faceThen(page, keys);
   const before = await page.evaluate(() => window.pierceSeen.trails.length);
@@ -152,7 +188,7 @@ try {
   await page.waitForFunction(knowsPierce);
 
   const full = await cleanPierce(page, FULL_MS, "full", ["ArrowRight", "ArrowUp", "ArrowDown", "ArrowLeft"]);
-  const brief = await cleanPierce(page, BRIEF_MS, "brief", [OPPOSITE[full.key]]);
+  const brief = await cleanPierce(page, BRIEF_MS, "brief", [OPPOSITE[full.key], ...Object.keys(WAYS).filter((key) => key !== OPPOSITE[full.key])]);
   await expect(page, "a lunge with no monster hitting you in the wait, in three tries each", !full.bumped && !brief.bumped);
   await expect(page, `the phone's frame carries your HP, which tells a hit in the wait (${full.hp})`, Number.isFinite(full.hp) && full.hp > 0);
   await expect(page, `a brief hold is a partial charge (${Math.round(brief.held)} ms)`, brief.held >= PIERCE_MIN_MS && brief.held < PIERCE_FULL_MS - 50);

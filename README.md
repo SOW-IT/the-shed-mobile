@@ -47,10 +47,11 @@ Each area's rules and vocabulary are in [CONTEXT-MAP.md](CONTEXT-MAP.md) and
 - **Accounts**: Google and Apple sign-in through Convex Auth, delete account
   from Profile, push notifications and the in-app bell.
 - **Games** (`src/components/games/`, `convex/gameScores.ts`, rules in
-  `shared/games.ts`): eleven arcade games that work offline (`GAME_IDS`),
-  opened from the offline screen, Games, the World's arcade or three taps on
-  the version at the foot of Profile, each with a leaderboard whose top three
-  are paid in SOW coins (`shared/coins.ts`,
+  `shared/games.ts`): eleven arcade games that work offline and signed out
+  (`GAME_IDS`), opened from the offline screen, Games (in the top bar or the
+  sidebar signed out), the World's arcade or three taps on the version at the
+  foot of Profile, each with a leaderboard, for people signed in, whose top
+  three are paid in SOW coins (`shared/coins.ts`,
   [ADR 0020](docs/adr/0020-offline-games-leaderboard-keeps-each-best.md)), plus
   Café Games offline: the Café's table games on one phone, or against the bot,
   and Guess!, a forehead word-guessing party game for a room

@@ -80,7 +80,7 @@ describe("paying the standing top 3", () => {
     await standing(t, DAN, "glider", 700);
     await standing(t, EVE, "glider", 700);
     await standing(t, ANNA, "glider", 600);
-    const board = await t.query(api.gameScores.leaderboard, { game: "flappy" });
+    const board = await asUser(t, "reader@sow.org.au").query(api.gameScores.leaderboard, { game: "flappy" });
     expect(board.top.map((row) => row.rank)).toEqual([1, 1, 3, 4, 4]);
     await backfill(t);
     expect(await balances(t, [BEN, CARA, DAN, ANNA, EVE])).toEqual([

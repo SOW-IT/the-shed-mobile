@@ -12,7 +12,7 @@ in the Games list, with no leaderboard.
 **Arcade game**:
 One of the single-player games: Sky Shooter, Mystic Man, Flap, Swoop, Hop,
 Garden Dash, Crossing, Slicer, Snakes, Doubles and Stack. Each plays without
-a connection.
+a connection or an account.
 _Avoid_: mini-game (in copy), level
 
 **Arcade**:
@@ -27,7 +27,10 @@ _Avoid_: game, round, attempt
 **Saved board**:
 A Doubles run in progress, kept on the phone after every move. Leaving the
 game doesn't end the run: opening Doubles again carries on from the same
-board, and only game over, or ending it by hand, publishes its score.
+board, and only game over, or ending it by hand, publishes its score. It
+belongs to the account that played it, so nobody else on the phone finishes
+it; one played signed out goes to the first person who signs in and opens
+Doubles, after any board of their own.
 _Avoid_: save slot, paused game
 
 **Perfect drop**:
@@ -42,11 +45,14 @@ its exclamation mark; `guess` in ids and file names. Not an arcade game: no
 scores leave the phone.
 _Avoid_: Heads Up (another app's name), charades
 
-**Signed out** (Guess!):
-Guess! is the one game offered without an account: a Guess! button in a
-phone's top bar, and an item in a wide screen's sidebar. It reads and writes
-nothing on the server, so it works the same signed out, online or offline.
-_Avoid_: guest (in the code that means signed in with no SOW profile)
+**Signed out**:
+Every arcade game, Café Games (against Bot or passing the phone) and Guess!
+play without an account, online or offline. Signed out, a phone's top bar and
+a wide screen's sidebar have Games, which opens the Games list. The list
+leaves out coins, the World and who's playing, and there are no leaderboards:
+one line says to sign in, with the Sign in button. The server gives no board
+to anyone signed out either.
+_Avoid_: guest (in the code that can also mean signed in with no SOW profile)
 
 **Party game**:
 A game for a room around one phone, played offline with no leaderboard. Its
@@ -68,13 +74,14 @@ _Avoid_: category, pack
 **Best**:
 A person's highest score in one game, the only score the leaderboard keeps for
 them. A run played offline or signed out is queued on the phone and published
-once they're online and signed in. See
+once they're online and signed in. Runs played signed out go to the first
+person to sign in on that phone, and nobody after them. See
 [ADR 0020](../adr/0020-offline-games-leaderboard-keeps-each-best.md).
 _Avoid_: high score (in code), record
 
 **Leaderboard**:
-One game's list of bests, one per person, by place. Anyone can see it, signed
-in or not.
+One game's list of bests, one per person, by place. Anyone signed in can see
+it.
 _Avoid_: scoreboard, ranking
 
 **Podium**:

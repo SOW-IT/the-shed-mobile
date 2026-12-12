@@ -186,7 +186,7 @@ describe("Devotionals and People", () => {
   });
 
   test("signed out, People stays where it was, since there's no drawer and no Devotionals", () => {
-    expect(sidebarItems(signedOut, true)).toEqual(["home", "org", "churches", "grievances", "guess"]);
+    expect(sidebarItems(signedOut, true)).toEqual(["home", "org", "churches", "grievances", "games"]);
   });
 
   test("the org chart is called People", () => {
@@ -356,17 +356,24 @@ describe("badgeText", () => {
   });
 });
 
-describe("Guess!", () => {
-  test("signed out, the sidebar offers Guess!, the game that needs no account", () => {
-    expect(sidebarItems(signedOut)).toContain("guess");
-    expect(NAV_HREFS.guess).toBe("/games/guess");
-    expect(NAV_LABELS.guess).toBe("Guess!");
+describe("Games", () => {
+  test("signed out, the sidebar offers the Games list, which needs no account, and no game of its own", () => {
+    expect(sidebarItems(signedOut).filter((key) => NAV_HREFS[key].startsWith("/games"))).toEqual(["games"]);
+    expect(NAV_HREFS.games).toBe("/games");
+    expect(NAV_LABELS.games).toBe("Games");
   });
 
-  test("signed in, it's in the Games list instead, not the menus", () => {
+  test("signed in, it's in neither menu, as before", () => {
     for (const viewer of [guest, staff, admin, campusLeader]) {
-      expect(sidebarItems(viewer)).not.toContain("guess");
-      expect(drawerItems(viewer)).not.toContain("guess");
+      expect(sidebarItems(viewer)).not.toContain("games");
+      expect(drawerItems(viewer)).not.toContain("games");
     }
+  });
+
+  test("the list and every game under it are Games", () => {
+    for (const path of ["/games", "/games/guess", "/games/cafe", "/games/hop", "/games/leaderboard"]) {
+      expect(activeNavKey(path)).toBe("games");
+    }
+    expect(activeNavKey("/gamesx")).toBeNull();
   });
 });

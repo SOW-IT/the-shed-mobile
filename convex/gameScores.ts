@@ -46,6 +46,13 @@ const storedVersion = (version: GameVersion) => (version === 1 ? undefined : ver
 
 const boardVersion = (version: number | undefined): GameVersion => (isGameVersion(version) ? version : 1);
 
+/**
+ * Whether anyone is signed in. The boards are names, scores and World looks,
+ * so someone signed out gets an empty answer rather than an error: apps
+ * released before the games hid the boards from them still ask.
+ */
+const signedIn = async (ctx: Ctx): Promise<boolean> => (await ctx.auth.getUserIdentity()) !== null;
+
 const bestOf = (ctx: Ctx, email: string, game: ScoreGameId, version: GameVersion) =>
   ctx.db
     .query("gameScores")
@@ -195,8 +202,7 @@ const entryValidator = v.object({
 
 /**
  * The top scores of a game, one per person, and the caller's own best and
- * place. Anyone can read it, so the games' leaderboard works signed out;
- * a signed-out caller has no best of their own here.
+ * place. Empty signed out.
  */
 export const leaderboard = query({
   args: { game: gameIdValidator, version: versionArg },
@@ -205,6 +211,7 @@ export const leaderboard = query({
     me: meValidator,
   }),
   handler: async (ctx, args) => {
+    if (!(await signedIn(ctx))) return { top: [], me: null };
     const { game } = args;
     const version = boardVersion(args.version);
     const email = await optionalEmail(ctx);
@@ -239,7 +246,7 @@ const placeOf = async (ctx: Ctx, email: string, game: ScoreGameId, version: Game
 /**
  * One page of a game's whole leaderboard, best first, one row per person.
  * The app numbers the rows from the pages it has, so equal scores share a
- * place across pages too. Anyone can read it, as with `leaderboard`.
+ * place across pages too. Signed out it's one empty, finished page.
  */
 export const leaderboardPage = query({
   args: { game: gameIdValidator, version: versionArg, paginationOpts: paginationOptsValidator },
@@ -247,6 +254,7 @@ export const leaderboardPage = query({
     if (paginationOpts.numItems > MAX_PAGE_SIZE) {
       throw new ConvexError(`Ask for at most ${MAX_PAGE_SIZE} scores at a time.`);
     }
+    if (!(await signedIn(ctx))) return { page: [], isDone: true, continueCursor: "" };
     const email = await optionalEmail(ctx);
     const result = await board(ctx, game, boardVersion(version)).order("desc").paginate(paginationOpts);
     const page = [];
@@ -265,7 +273,8 @@ export const leaderboardPage = query({
 
 /**
  * A game's top scores for the podium over its leaderboard: names, scores
- * and World looks (their saved look, or their default Garden look).
+ * and World looks (their saved look, or their default Garden look). Empty
+ * signed out.
  */
 export const podium = query({
   args: { game: gameIdValidator, version: versionArg },
@@ -273,6 +282,7 @@ export const podium = query({
     v.object({ id: v.id("gameScores"), name: v.string(), score: v.number(), isMe: v.boolean(), look: v.union(v.null(), worldLookValidator) })
   ),
   handler: async (ctx, { game, version }) => {
+    if (!(await signedIn(ctx))) return [];
     const email = await optionalEmail(ctx);
     const rows = await board(ctx, game, boardVersion(version)).order("desc").take(PODIUM_PLACES);
     const top = [];
@@ -302,9 +312,11 @@ export const myLeaderboardPlace = query({
 
 /**
  * The hub's list: for every game's current board, who leads it and how many
- * people are on it, counted up to the number its coins wait for. It reads
- * nothing about the caller, so everyone shares one cached answer, and at most
- * the leader and that many rows per game.
+ * people are on it, counted up to the number its coins wait for: at most the
+ * leader and that many rows per game. It's the same answer for everyone
+ * signed in. Signed out every row is empty, with nothing to wait for: a
+ * released app's hub then says "No scores yet", where a missing row would
+ * leave it on "…".
  */
 export const hub = query({
   args: {},
@@ -319,6 +331,7 @@ export const hub = query({
     })
   ),
   handler: async (ctx) => {
+    if (!(await signedIn(ctx))) return GAME_IDS.map((game) => ({ game, leader: null, entries: 0, needed: 0 }));
     const rows = [];
     for (const game of GAME_IDS) {
       const version = CURRENT_GAME_VERSION[game];

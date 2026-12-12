@@ -8,6 +8,31 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.104] - 2026-12-13
+
+### Added
+- **Quarti, a new Café table game.** Play it at a table in the Café, or offline against Bot or passing the phone. Sixteen wooden pieces, each light or dark, tall or short, round or square, hollow or filled. One player has the light pieces and the other the dark. On your turn, place any one of yours. Finish a row, column or diagonal of four that have something in common, whoever placed the others, and you win.
+- **Quarti's board is in 3D, and you can move it.** Drag it to turn and tilt it, pinch to zoom in, and slide it with two fingers. A button puts it back, and two arrows turn it a quarter at a time.
+- **Two taps place a piece in Quarti.** The first shows it on the square and the second puts it down, so moving the board never plays a move.
+
+## [2.17.103] - 2026-12-12
+
+### Changed
+- **Anyone can play the games without signing in.** Signed out, Games is in the top bar on a phone and in the sidebar on a wider screen, in place of Guess! on its own. It opens the Games list with every arcade game, Café Games (against Bot or passing the phone) and Guess!, online or offline. Your own bests show on the device.
+- **Leaderboards need an account.** Signed out there are no boards, podiums or places, and nobody's name or score: one line says to sign in, with a Sign in button. The server gives them to nobody signed out either, so a phone on an older version shows empty boards until you sign in.
+
+### Fixed
+- **Two people sharing a phone can't end up with each other's Doubles score.** A board you left part way through belongs to your account, so someone else opening Doubles starts their own. One played signed out carries on for the first person to sign in, after any board of their own.
+- **A score played signed out goes to the first person to sign in on that phone, and only to them**, even if the connection drops while it's being sent.
+
+## [2.17.102] - 2026-12-12
+
+### Fixed
+- **Verify's Pierce check no longer fails beside The Plains' gates.** Its
+  fighter could turn and charge while standing on the gate to the Garden, and
+  be taken home mid-check. It now steps clear of the gates first, and lunges
+  only where the whole lunge fits on the map.
+
 ## [2.17.101] - 2026-12-12
 
 ### Fixed
