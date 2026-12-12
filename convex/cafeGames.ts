@@ -360,9 +360,9 @@ export const move = mutation({
     if (!game || !side) return refuse("That isn't your game.");
     const row = await boardOf(ctx, gameId);
     if (game.endedAt !== undefined || !row || !isCafeGameKind(game.kind)) return refuse("That game's over.");
-    // Memory Match's one clock covers both cards: once it has run out, the
-    // scheduled timeout plays the turn, so a late card mustn't beat it there.
-    if (game.kind === "memoryMatch" && now > row.turnEndsAt) return refuse("Time's up.");
+    // Once the clock has run out, the scheduled timeout plays the turn, so a
+    // late card in Memory Match or a late piece in Quarti mustn't beat it there.
+    if ((game.kind === "memoryMatch" || game.kind === "alike") && now > row.turnEndsAt) return refuse("Time's up.");
     const result = applyMove(game.kind, row.board, side, move, row.layout);
     if (!result.ok) return refuse(result.reason);
     const moves = row.moves + 1;
