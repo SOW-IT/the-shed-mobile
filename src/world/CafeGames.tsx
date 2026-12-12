@@ -6,7 +6,7 @@ import { fonts } from "@/theme";
 import { useQuery } from "convex/react";
 import * as Haptics from "expo-haptics";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { Animated, Keyboard, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { Animated, Keyboard, Platform, Pressable, type ScrollViewInstance, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import Reanimated, {
   cancelAnimation,
   Easing,
@@ -717,6 +717,9 @@ const CafeSheet = ({
     return true;
   });
   const lifted = useAnimatedStyle(() => ({ transform: [{ translateY: lift ? -lift.get() : 0 }] }));
+  // On a short phone Tac is taller than the sheet: it opens at its end, with
+  // the clock, the board and the buttons on show, and its names a scroll up.
+  const body = useRef<ScrollViewInstance>(null);
   const onSeenRef = useRef(onSeen);
   const onTopRef = useRef(onTop);
   useEffect(() => {
@@ -778,7 +781,7 @@ const CafeSheet = ({
           accessibilityViewIsModal
         >
           {watching ? null : <TurnTint side={mine} on={tinted} calm={calm} />}
-          <SharpScrollView contentContainerStyle={styles.sheetBody} bounces={false} keyboardShouldPersistTaps="handled">
+          <SharpScrollView ref={body} onContentSizeChange={kind === "stones" ? () => body.current?.scrollToEnd({ animated: false }) : undefined} contentContainerStyle={styles.sheetBody} bounces={false} keyboardShouldPersistTaps="handled">
             <View testID="cafe-sheet-header" style={closable ? null : styles.headNoHandle} {...(closable ? swipe.headerHandlers : null)}>
               {closable ? <View style={[styles.handle, { backgroundColor: c.handle }]} testID="cafe-handle" /> : null}
               <View style={styles.sheetHead}>
