@@ -17,7 +17,7 @@
 // the wait, wait still prints the finished ones' output and the stalled one's
 // output so far, and names it.
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, openSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, openSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { STEP, summary } from "./lib/ciAlongside.mjs";
@@ -25,6 +25,11 @@ import { STEP, summary } from "./lib/ciAlongside.mjs";
 const DIR = process.env.CI_ALONGSIDE_DIR ?? "node_modules/.cache/ci-alongside";
 const RESULTS = join(DIR, "results.json");
 const PROGRESS = join(DIR, "progress.json");
+// Moved into place whole: `wait` reads results.json the moment it exists, and a file still being written parses as nothing.
+const writeWhole = (file, value) => {
+  writeFileSync(`${file}.part`, JSON.stringify(value, null, 2));
+  renameSync(`${file}.part`, file);
+};
 const [mode, ...commands] = process.argv.slice(2);
 
 if (mode === "start") {
@@ -39,12 +44,12 @@ if (mode === "start") {
     const log = join(DIR, `${index}.log`);
     const out = openSync(log, "w");
     const started = Date.now();
-    writeFileSync(PROGRESS, JSON.stringify({ results, running: { command, log, started } }));
+    writeWhole(PROGRESS, { results, running: { command, log, started } });
     const { status } = spawnSync(command, { shell: true, stdio: ["ignore", out, out] });
     results.push({ command, log, status: status ?? 1, seconds: Math.round((Date.now() - started) / 1000) });
   }
-  writeFileSync(PROGRESS, JSON.stringify({ results }));
-  writeFileSync(RESULTS, JSON.stringify(results, null, 2));
+  writeWhole(PROGRESS, { results });
+  writeWhole(RESULTS, results);
 } else if (mode === "wait") {
   const minutes = Number(process.env.CI_ALONGSIDE_WAIT_MINUTES ?? 15);
   const deadline = Date.now() + minutes * 60_000;
