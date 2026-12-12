@@ -989,38 +989,44 @@ export default function AdminScreen() {
                 accessibilityState={{ checked: showingNotSignedIn }}
                 accessibilityLabel={`Only staff who haven't signed in: ${notSignedInCount} of ${(profiles ?? []).length}`}
                 onPress={() => setOnlyNotSignedIn((on) => !on)}
-                style={({ pressed }) => [
-                  styles.filterChip,
-                  {
-                    borderColor: showingNotSignedIn ? t.primary : t.border,
-                    backgroundColor: showingNotSignedIn
-                      ? t.primary
-                      : "transparent",
-                  },
-                  pressed && { opacity: 0.7 },
-                ]}
+                style={styles.filterChipTarget}
               >
-                <Ionicons
-                  name={showingNotSignedIn ? "checkmark" : "log-in-outline"}
-                  size={15}
-                  color={showingNotSignedIn ? t.onPrimary : t.muted}
-                />
-                <Txt
-                  style={[
-                    styles.filterChipText,
-                    { color: showingNotSignedIn ? t.onPrimary : t.text },
-                  ]}
-                >
-                  Not signed in
-                </Txt>
-                <Txt
-                  style={[
-                    styles.filterChipText,
-                    { color: showingNotSignedIn ? t.onPrimary : t.muted },
-                  ]}
-                >
-                  {notSignedInCount}
-                </Txt>
+                {({ pressed }) => (
+                  <View
+                    style={[
+                      styles.filterChip,
+                      {
+                        borderColor: showingNotSignedIn ? t.primary : t.border,
+                        backgroundColor: showingNotSignedIn
+                          ? t.primary
+                          : "transparent",
+                      },
+                      pressed && { opacity: 0.7 },
+                    ]}
+                  >
+                    <Ionicons
+                      name={showingNotSignedIn ? "checkmark" : "log-in-outline"}
+                      size={15}
+                      color={showingNotSignedIn ? t.onPrimary : t.muted}
+                    />
+                    <Txt
+                      style={[
+                        styles.filterChipText,
+                        { color: showingNotSignedIn ? t.onPrimary : t.text },
+                      ]}
+                    >
+                      Not signed in
+                    </Txt>
+                    <Txt
+                      style={[
+                        styles.filterChipText,
+                        { color: showingNotSignedIn ? t.onPrimary : t.muted },
+                      ]}
+                    >
+                      {notSignedInCount}
+                    </Txt>
+                  </View>
+                )}
               </Pressable>
             </View>
           )}
@@ -1433,11 +1439,12 @@ export default function AdminScreen() {
 
 const styles = StyleSheet.create({
   cardRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
+  // 44pt to tap around the 36pt chip; the margins keep the layout where it was.
+  filterChipTarget: { alignSelf: "flex-start", paddingVertical: 4, marginVertical: -4 },
   filterChip: {
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
-    alignSelf: "flex-start",
     minHeight: 36,
     paddingHorizontal: 14,
     borderRadius: radius.full,

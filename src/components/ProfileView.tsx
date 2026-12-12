@@ -157,6 +157,7 @@ function SpotifyConnectionCard() {
         {spotify.ready && (
           <Pressable
             disabled={spotify.connecting}
+            accessibilityRole="button"
             onPress={
               spotify.connected
                 ? () => setConfirmingDisconnect(true)

@@ -315,6 +315,7 @@ const SavedAccountPicker = ({
             <Pressable
               style={({ pressed }) => [styles.savedChipMain, pressed && { opacity: 0.6 }]}
               onPress={() => onPick(account)}
+              accessibilityRole="button"
             >
               <Ionicons name="card-outline" size={14} color={t.primary} />
               <Text style={[typography.caption, { color: t.text, fontWeight: "600" }]}>
@@ -791,21 +792,28 @@ const NudgeButton = ({
       accessibilityState={{ disabled: !enabled }}
       disabled={!enabled}
       onPress={() => onNudge(request)}
-      style={({ pressed }) => [
-        nudgeButtonStyle,
-        wait ? [styles.nudgeCooldown, { backgroundColor: t.ghost }] : undefined,
-        enabled ? { backgroundColor: t.primarySoft } : undefined,
-        pressed && enabled ? { opacity: 0.7 } : undefined,
-      ]}
+      // 44pt to tap around the 40pt pill, which matches the receipt button beside it.
+      style={styles.nudgeTarget}
     >
-      <Ionicons
-        name="hand-right-outline"
-        size={22}
-        color={enabled ? t.primary : t.faint}
-      />
-      {wait ? (
-        <Text style={[typography.caption, { color: t.faint, fontWeight: "600" }]}>{wait}</Text>
-      ) : null}
+      {({ pressed }) => (
+        <View
+          style={[
+            nudgeButtonStyle,
+            wait ? [styles.nudgeCooldown, { backgroundColor: t.ghost }] : undefined,
+            enabled ? { backgroundColor: t.primarySoft } : undefined,
+            pressed && enabled ? { opacity: 0.7 } : undefined,
+          ]}
+        >
+          <Ionicons
+            name="hand-right-outline"
+            size={22}
+            color={enabled ? t.primary : t.faint}
+          />
+          {wait ? (
+            <Text style={[typography.caption, { color: t.faint, fontWeight: "600" }]}>{wait}</Text>
+          ) : null}
+        </View>
+      )}
     </Pressable>
   );
 };
@@ -1037,6 +1045,7 @@ const styles = StyleSheet.create({
   savedChipForget: {
     paddingLeft: 2,
   },
+  nudgeTarget: { padding: 2, margin: -2 },
   nudgeCooldown: {
     width: "auto",
     minWidth: 40,

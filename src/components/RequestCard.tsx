@@ -231,6 +231,14 @@ const StepLine = ({ request, listActors }: { request: Doc<"requests">; listActor
               <Pressable
                 onPress={() => setSelectedStep(step)}
                 hitSlop={8}
+                accessibilityRole="button"
+                accessibilityLabel={[
+                  STEP_LABELS[step],
+                  isApproved ? "approved" : isDeclined ? "declined" : isActive ? "waiting" : "to come",
+                  displayName,
+                ]
+                  .filter(Boolean)
+                  .join(", ")}
                 style={styles.stepItem}
               >
                 {isActive && isPending ? (
