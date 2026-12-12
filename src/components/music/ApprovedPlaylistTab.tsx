@@ -10,11 +10,10 @@ import { usePagedQuery } from "@/hooks/usePagedQuery";
 import { radius, spacing, useAppTheme } from "@/theme";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useConvexAuth } from "convex/react";
-import { useState } from "react";
+import { memo, useState } from "react";
 import {
   FlatList,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -47,7 +46,70 @@ const SORT_OPTIONS: { key: SortOption; label: string }[] = [
   { key: "release-desc", label: "Release date (newest)" },
 ];
 
-const LOAD_AHEAD = 600;
+// The next page loads when the end of the list is this many screens away.
+const LOAD_AHEAD_SCREENS = 1;
+
+const EMPTY_SONGS: MusicRequest[] = [];
+const songKey = (song: MusicRequest) => song._id;
+
+// Memoised with no props, so a row's divider isn't redrawn each time the list
+// moves its window.
+const SongDivider = memo(function SongDivider() {
+  const t = useAppTheme();
+  return <View style={[styles.musicDivider, { backgroundColor: t.inputBackground }]} />;
+});
+
+// One approved song. Memoised: the list redraws a row only when its song or
+// what it can do changes, not on every keystroke in the search box or every
+// page that loads below it.
+const SongRow = memo(function SongRow({
+  song,
+  onOpen,
+  onEdit,
+  onDelete,
+  actions,
+}: {
+  song: MusicRequest;
+  onOpen: (song: MusicRequest) => void;
+  onEdit?: (song: MusicRequest) => void;
+  onDelete?: (song: MusicRequest) => void;
+  actions: boolean;
+}) {
+  const t = useAppTheme();
+  return (
+    <View style={styles.songLine}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${song.title} by ${song.artist}, details`}
+        onPress={() => onOpen(song)}
+        onLongPress={() => song.link && shareLink(song.link)}
+        style={({ pressed }) => [
+          styles.musicSongRow,
+          { flex: 1 },
+          pressed && { opacity: 0.65 },
+        ]}
+      >
+        <SongArtwork key={song.albumArtUrl ?? "no-artwork"} url={song.albumArtUrl} />
+
+        <View style={styles.musicSongDetails}>
+          <Text numberOfLines={2} style={[styles.musicSongTitle, { color: t.text }]}>
+            {song.title}
+          </Text>
+
+          <Text numberOfLines={1} style={{ color: t.faint, fontSize: 13 }}>
+            {song.artist}
+          </Text>
+        </View>
+
+        <Ionicons name="chevron-forward" size={18} color={t.faint} />
+      </Pressable>
+
+      {actions && (
+        <MusicActionsMenu onEdit={() => onEdit?.(song)} onDelete={() => onDelete?.(song)} />
+      )}
+    </View>
+  );
+});
 
 export const ApprovedPlaylistTab = ({
   onEditRequest,
@@ -79,10 +141,16 @@ export const ApprovedPlaylistTab = ({
     keyOf: (row) => row._id,
     keepRowsWhileLoading: true,
   });
-  const [viewportHeight, setViewportHeight] = useState(0);
-  const loadAheadOf = (contentHeight: number, scrolled: number) => {
-    if (contentHeight - (scrolled + viewportHeight) < LOAD_AHEAD) songs.loadMore();
-  };
+  const hasActions = Boolean(onEditRequest || onDeleteRequest);
+  const renderSong = ({ item }: { item: MusicRequest }) => (
+    <SongRow
+      song={item}
+      onOpen={setDetails}
+      onEdit={hasActions ? onEditRequest : undefined}
+      onDelete={hasActions ? onDeleteRequest : undefined}
+      actions={hasActions}
+    />
+  );
 
   return (
     <View style={{ flex: 1, backgroundColor: t.background }}>
@@ -169,38 +237,19 @@ export const ApprovedPlaylistTab = ({
         )}
       </View>
 
-      {/* SCROLLABLE SONG LIST */}
-      <ScrollView
+      {/* THE SONG LIST: it scrolls itself, so only the rows near the screen are drawn */}
+      <FlatList
         style={styles.fill}
         contentContainerStyle={[
           styles.column,
-          {
-            paddingHorizontal: spacing.lg,
-            paddingBottom: footerClearance,
-            gap: spacing.md,
-          },
+          { paddingHorizontal: spacing.lg, paddingBottom: footerClearance },
         ]}
-        showsVerticalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
-        scrollEventThrottle={100}
-        onLayout={(e) => setViewportHeight(e.nativeEvent.layout.height)}
-        onScroll={(e) =>
-          loadAheadOf(e.nativeEvent.contentSize.height, e.nativeEvent.contentOffset.y)
-        }
-        onContentSizeChange={(_width, height) => {
-          if (viewportHeight > 0 && height <= viewportHeight) songs.loadMore();
-        }}
-      >
-        {songs.loadingFirstPage ? (
-          <LoadingState />
-        ) : songs.rows.length === 0 && !searching ? (
-          <EmptyState
-            icon="musical-notes-outline"
-            title="No songs approved yet"
-            message="Songs show here once a Praise Manager approves them."
-          />
-        ) : (
-          <>
+        data={songs.loadingFirstPage ? EMPTY_SONGS : songs.rows}
+        keyExtractor={songKey}
+        renderItem={renderSong}
+        ItemSeparatorComponent={SongDivider}
+        ListHeaderComponent={
+          songs.loadingFirstPage || (songs.rows.length === 0 && !searching) ? undefined : (
             <View style={styles.musicMetaRow}>
               <Text style={{ color: t.faint, fontSize: 12 }}>
                 {searching
@@ -208,85 +257,31 @@ export const ApprovedPlaylistTab = ({
                   : SORT_OPTIONS.find((option) => option.key === sortBy)?.label.toUpperCase()}
               </Text>
             </View>
-
-            {songs.rows.length === 0 ? (
-              <Text style={{ color: t.faint }}>No matching songs.</Text>
-            ) : (
-              <FlatList
-                data={songs.rows}
-                scrollEnabled={false}
-                keyExtractor={(song) => song._id}
-                ItemSeparatorComponent={() => (
-                  <View
-                    style={[
-                      styles.musicDivider,
-                      { backgroundColor: t.inputBackground },
-                    ]}
-                  />
-                )}
-                renderItem={({ item }) => (
-                  <View
-                    style={{
-                      flexDirection: "row",
-                      alignItems: "center",
-                    }}
-                  >
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel={`${item.title} by ${item.artist}, details`}
-                      onPress={() => setDetails(item)}
-                      onLongPress={() => item.link && shareLink(item.link)}
-                      style={({ pressed }) => [
-                        styles.musicSongRow,
-                        { flex: 1 },
-                        pressed && { opacity: 0.65 },
-                      ]}
-                    >
-                      <SongArtwork
-                        key={item.albumArtUrl ?? "no-artwork"}
-                        url={item.albumArtUrl}
-                      />
-
-                      <View style={styles.musicSongDetails}>
-                        <Text
-                          numberOfLines={2}
-                          style={[styles.musicSongTitle, { color: t.text }]}
-                        >
-                          {item.title}
-                        </Text>
-
-                        <Text
-                          numberOfLines={1}
-                          style={{
-                            color: t.faint,
-                            fontSize: 13,
-                          }}
-                        >
-                          {item.artist}
-                        </Text>
-                      </View>
-
-                      <Ionicons
-                        name="chevron-forward"
-                        size={18}
-                        color={t.faint}
-                      />
-                    </Pressable>
-
-                    {(onEditRequest || onDeleteRequest) && (
-                      <MusicActionsMenu
-                        onEdit={() => onEditRequest?.(item)}
-                        onDelete={() => onDeleteRequest?.(item)}
-                      />
-                    )}
-                  </View>
-                )}
-              />
-            )}
-            {songs.loadingMore ? <LoadingState /> : null}
-          </>
-        )}
-      </ScrollView>
+          )
+        }
+        ListEmptyComponent={
+          songs.loadingFirstPage ? (
+            <LoadingState />
+          ) : searching ? (
+            <Text style={{ color: t.faint }}>No matching songs.</Text>
+          ) : (
+            <EmptyState
+              icon="musical-notes-outline"
+              title="No songs approved yet"
+              message="Songs show here once a Praise Manager approves them."
+            />
+          )
+        }
+        ListFooterComponent={songs.loadingMore ? <LoadingState /> : undefined}
+        onEndReached={songs.loadMore}
+        onEndReachedThreshold={LOAD_AHEAD_SCREENS}
+        initialNumToRender={12}
+        // Rows a few screens either side, not the default ten: fewer cells for
+        // the list to update as it scrolls.
+        windowSize={9}
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+      />
       <SongDetailsSheet request={details} onClose={() => setDetails(null)} />
     </View>
   );
@@ -316,11 +311,13 @@ const styles = StyleSheet.create({
     minHeight: 42,
   },
   musicMetaRow: {
+    marginBottom: spacing.md,
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
     gap: spacing.sm,
   },
+  songLine: { flexDirection: "row", alignItems: "center" },
   musicSongRow: {
     flexDirection: "row",
     alignItems: "center",
