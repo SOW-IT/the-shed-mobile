@@ -9,7 +9,7 @@ import { FooterHeightContext } from "./buttons";
 import { Toast, ToastState } from "./feedback";
 import { Segment } from "./forms";
 import { FadeInView } from "./primitives";
-import { styles } from "./styles";
+import { BADGE_MAX_FONT_SCALE, CHROME_MAX_FONT_SCALE, styles } from "./styles";
 
 const NEAR_BOTTOM = 600;
 
@@ -191,6 +191,7 @@ export const TabBar = ({
             <View style={styles.tabLabelRow}>
               <Text
                 numberOfLines={1}
+                maxFontSizeMultiplier={CHROME_MAX_FONT_SCALE}
                 style={[
                   styles.tabText,
                   { color: selected ? t.text : t.muted },
@@ -201,7 +202,7 @@ export const TabBar = ({
               </Text>
               {segment.badge ? (
                 <View style={[styles.segmentBadge, { backgroundColor: t.warning }]}>
-                  <Text style={styles.segmentBadgeText}>{segment.badge}</Text>
+                  <Text maxFontSizeMultiplier={BADGE_MAX_FONT_SCALE} style={styles.segmentBadgeText}>{segment.badge}</Text>
                 </View>
               ) : null}
               {segment.messageBadge ? (
@@ -211,7 +212,7 @@ export const TabBar = ({
                     { backgroundColor: fixedColours.messageBadge.bg, borderWidth: 1, borderColor: fixedColours.messageBadge.border },
                   ]}
                 >
-                  <Text style={[styles.segmentBadgeText, { color: fixedColours.messageBadge.text }]}>
+                  <Text maxFontSizeMultiplier={BADGE_MAX_FONT_SCALE} style={[styles.segmentBadgeText, { color: fixedColours.messageBadge.text }]}>
                     {segment.messageBadge}
                   </Text>
                 </View>

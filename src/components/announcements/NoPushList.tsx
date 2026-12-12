@@ -65,8 +65,7 @@ export const NoPushList = ({
         <Pressable
           onPress={() => setShowAll((v) => !v)}
           accessibilityRole="button"
-          hitSlop={6}
-          style={({ pressed }) => pressed && { opacity: 0.6 }}
+          style={({ pressed }) => [styles.showAll, pressed && { opacity: 0.6 }]}
         >
           <Text style={[typography.label, { color: t.primary }]}>
             {showAll ? "Show fewer" : `Show all ${withoutApp.length}`}
@@ -110,4 +109,7 @@ const styles = StyleSheet.create({
   },
   heading: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
   person: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
+  // 44pt+ to tap around a 15pt line. The padding and margins cancel out, so the
+  // layout keeps the label's own height, however large the text.
+  showAll: { alignSelf: "flex-start", paddingVertical: 15, marginVertical: -15 },
 });

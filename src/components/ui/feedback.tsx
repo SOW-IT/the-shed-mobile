@@ -6,7 +6,7 @@ import { USE_NATIVE_DRIVER, typography, useAppTheme } from "@/theme";
 import { Btn } from "./buttons";
 import { AppIcon, type AppIconName } from "./icon";
 import { FadeInView, SowSpinner } from "./primitives";
-import { styles } from "./styles";
+import { CHROME_MAX_FONT_SCALE, styles } from "./styles";
 
 export type ToastState = { text: string } | null;
 
@@ -197,6 +197,7 @@ export const Avatar = ({
   return (
     <View style={[round, styles.avatarFallback, { backgroundColor: t.primarySoft }]}>
       <Text
+        maxFontSizeMultiplier={CHROME_MAX_FONT_SCALE}
         style={{
           color: t.dark ? t.text : t.primary,
           fontWeight: "800",

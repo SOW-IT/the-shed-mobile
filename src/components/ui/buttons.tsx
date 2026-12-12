@@ -9,7 +9,7 @@ import { useBottomLift } from "@/components/nav/tabBarShown";
 import { AppIcon, type AppIconName } from "./icon";
 import { SowSpinner } from "./primitives";
 import { gradientStyle } from "./gradient";
-import { styles } from "./styles";
+import { BADGE_MAX_FONT_SCALE, styles } from "./styles";
 
 export const FooterHeightContext = createContext<(height: number) => void>(() => {});
 
@@ -357,7 +357,7 @@ const FooterIconButton = ({
         <Ionicons name={icon} size={primary ? 28 : 23} color={iconColour} />
         {badge != null && badge > 0 ? (
           <View style={[styles.footerIconBadge, { backgroundColor: t.primary, borderColor: t.card }]}>
-            <Text style={[styles.iconBadgeText, { color: t.onPrimary }]}>{badge > 99 ? "99+" : badge}</Text>
+            <Text maxFontSizeMultiplier={BADGE_MAX_FONT_SCALE} style={[styles.iconBadgeText, { color: t.onPrimary }]}>{badge > 99 ? "99+" : badge}</Text>
           </View>
         ) : null}
       </Pressable>
@@ -539,7 +539,7 @@ export const IconButton = ({
           ) : null}
           {badge != null && badge > 0 ? (
             <View style={[styles.iconBadge, { backgroundColor: badgeColor ?? t.accent }]}>
-              <Text style={[styles.iconBadgeText, badgeTextColor ? { color: badgeTextColor } : null]}>
+              <Text maxFontSizeMultiplier={BADGE_MAX_FONT_SCALE} style={[styles.iconBadgeText, badgeTextColor ? { color: badgeTextColor } : null]}>
                 {badge > 99 ? "99+" : badge}
               </Text>
             </View>
