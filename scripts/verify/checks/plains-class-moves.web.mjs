@@ -71,6 +71,14 @@ const signIn = async (page) => {
   await toGarden(page);
 };
 
+// The previews' snails are pictures, which can arrive after the card: a "before" shot taken without them then differs
+// from every later one, as if the preview had moved (12 Dec 2026). Each has an <img> beside what it draws.
+const picturesIn = (page, testId) =>
+  page.waitForFunction((testId) => {
+    const pictures = [...document.querySelectorAll(`[data-testid="${testId}"] img`)];
+    return pictures.length > 0 && pictures.every((picture) => picture.complete && picture.naturalWidth > 0);
+  }, testId);
+
 const openClassTab = async (page, trainer, job) => {
   const id = (testId) => page.getByTestId(testId);
   await tapMiddle(page, trainer);
@@ -79,6 +87,7 @@ const openClassTab = async (page, trainer, job) => {
   const card = id(`class-moves-${job}`);
   const shown = await card.waitFor({ timeout: 20_000 }).then(() => true, () => false);
   expect(`${trainer}: the Class tab has no ${job} Moves card`, shown);
+  if (shown) await picturesIn(page, `class-moves-${job}`);
   return card;
 };
 
@@ -185,7 +194,9 @@ try {
   expect(`with Reduce Motion a row still plays (${await playingRows(still)})`, (await playingRows(still)).length === 0);
   const rainBefore = await scene(still, "arrowrain");
   await still.clock.runFor(STILL_FOR_MS);
-  expect(`with Reduce Motion the Arrow Rain preview moved in ${STILL_FOR_MS} ms`, !(await drawnUnlike(still, "arrowrain", rainBefore)));
+  const rainMoved = await drawnUnlike(still, "arrowrain", rainBefore);
+  expect(`with Reduce Motion the Arrow Rain preview moved in ${STILL_FOR_MS} ms`, !rainMoved);
+  if (rainMoved) for (const [name, shot] of Object.entries({ before: rainBefore, after: await scene(still, "arrowrain") })) writeFileSync(`${OUT}/plains-class-moves-arrowrain-${name}.png`, shot);
   await stillCard.screenshot({ path: `${OUT}/plains-class-moves-reduce-motion.png` });
   await still.clock.resume();
 } catch (error) {
