@@ -6,7 +6,8 @@
   - **plains-group-heal** gets a fresh seeded Mage and friend for each run, so a fourth or fifth run on one backend
     still has HP to heal. It also steps off the arrival spot, and allows for a snail's hit on the friend while the heal
     lands.
-  - **plains-flyers** goes for another bird, up to three tries, when the one it hits vanishes instead of taking off or
-    circling. Its other chance failures (too few turns seen, no eagle about, the Warrior felled) are still open.
+  - **plains-flyers** no longer stands still beside a gate, where a bump could leave it stuck or take it off the map. It
+    watches the bat longer when it has seen too few turns. It tries again, up to three times, when the Warrior is felled
+    or carried off, or when the bird it hits vanishes (why a bird vanishes at the hit still isn't known).
 - **CI: a rerun's Verify web report and sweep screenshots replace the failed attempt's.** Before, each rerun added
   another artifact of the same name, and a download could pick up the failed one.
