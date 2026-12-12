@@ -50,7 +50,7 @@ const traceFrames = () => {
   window.plainsTrace = (frame) => {
     const seen = window.healSeen;
     seen.now = frame.now;
-    seen.me = { id: frame.me.id, x: frame.me.x, z: frame.me.z };
+    seen.me = { id: frame.me.id, x: frame.me.x, z: frame.me.z, hp: frame.me.hp };
     seen.others = frame.others.map((f) => ({ id: f.id, x: f.x, z: f.z }));
     seen.charging = frame.skills.charging;
     for (const effect of frame.effects) {
@@ -72,9 +72,18 @@ const hpText = () => {
   return match ? { hp: Number(match[1]), top: Number(match[2]) } : null;
 };
 
+// The bar and the hits counted so far, read together once the bar shows the traced frame's HP: read apart, a hit
+// between the two is in the bar and is then allowed for again.
+const barAndHurts = () => {
+  const bar = window.healBar();
+  const { me, hurts } = window.healSeen;
+  return bar !== null && bar.hp === me?.hp ? { ...bar, hurts: hurts.length } : null;
+};
+
 const intoPlains = async (email) => {
   const context = await browser.newContext({ ...PINNED, viewport: { width: 900, height: 430 }, deviceScaleFactor: 2 });
   await context.addInitScript(traceFrames);
+  await context.addInitScript(`window.healBar = ${hpText}`);
   const page = await context.newPage();
   page.setDefaultTimeout(TIMEOUT_MS);
   await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(email)}&secret=${encodeURIComponent(SECRET)}`);
@@ -132,8 +141,7 @@ try {
   const apart = await walkTo(friend, mageId);
   console.log(`the friend stands ${apart.toFixed(2)} units from the Mage`);
 
-  const friendHurtsBefore = await friend.evaluate(() => window.healSeen.hurts.length);
-  const [mageBefore, friendBefore] = await Promise.all([mage.evaluate(hpText), friend.evaluate(hpText)]);
+  const [mageBefore, friendBefore] = await Promise.all([mage, friend].map((page) => page.waitForFunction(barAndHurts).then((h) => h.jsonValue())));
   console.log(`before: Mage ${mageBefore.hp} / ${mageBefore.top}, friend ${friendBefore.hp} / ${friendBefore.top}`);
   // A defeated fighter can't charge or be healed: say so, rather than time out waiting for the charge.
   if (!(mageBefore.hp > 0 && friendBefore.hp > 0)) throw new Error(`a fighter was defeated before the heal (Mage ${mageBefore.hp}, friend ${friendBefore.hp})`);
@@ -159,12 +167,11 @@ try {
   // 54 of the 55 wanted (run 48712334833, 11 Dec 2026), with the heal itself right.
   const barRose = await friend
     .waitForFunction(({ was, heal, hurtsBefore }) => {
-      const bars = document.querySelector('[data-testid="plains-bars"]');
-      const label = [...(bars?.querySelectorAll("*") ?? [])].find((el) => /^\d+ \/ \d+$/.test(el.textContent ?? ""));
+      const shown = window.healBar()?.hp;
+      if (shown === undefined || shown !== window.healSeen.me.hp) return null;
       const hurt = window.healSeen.hurts.slice(hurtsBefore).reduce((sum, h) => sum + h.damage, 0);
-      const shown = Number(/^(\d+)/.exec(label?.textContent ?? "")?.[1]);
       return shown >= was + heal - hurt ? { shown, hurt } : null;
-    }, { was: friendBefore.hp, heal: othersWants, hurtsBefore: friendHurtsBefore }, { timeout: 5000 })
+    }, { was: friendBefore.hp, heal: othersWants, hurtsBefore: friendBefore.hurts }, { timeout: 5000 })
     .then((h) => h.jsonValue(), () => null);
   if (barRose?.hurt) console.log(`the friend took ${barRose.hurt} HP of hits as the heal landed; its bar shows ${barRose.shown}`);
   await expect(friend, "the friend's own HP bar rises by the heal", barRose !== null);
