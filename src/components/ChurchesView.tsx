@@ -306,7 +306,6 @@ export function ChurchesView() {
         visible={form !== null}
         church={form?.church ?? null}
         onClose={() => setForm(null)}
-        onSaved={() => setForm(null)}
       />
     </ChromeScreen>
   );

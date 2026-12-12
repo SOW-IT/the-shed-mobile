@@ -39,8 +39,8 @@ export const useGameLoop = (running: boolean, onFrame: (dt: number) => void) => 
 };
 
 /**
- * Key presses on web. onBlur runs when the window loses focus, when a held
- * key's release would go unseen.
+ * Key presses on web. onBlur runs when the window loses focus or the keys are
+ * switched off (a pause), when a held key's release would go unseen.
  */
 export const useWebKeys = (
   onKey: (key: string, down: boolean, event: KeyboardEvent) => void,
@@ -64,6 +64,7 @@ export const useWebKeys = (
       window.removeEventListener("keydown", down);
       window.removeEventListener("keyup", up);
       window.removeEventListener("blur", blur);
+      blur();
     };
   }, [enabled]);
 };
