@@ -269,7 +269,7 @@
         "src/app/games/**",
         "src/components/games/**",
         "src/lib/games/**",
-        "src/hooks/{useOffline,useNoSwipeBack}.ts",
+        "src/hooks/{useOffline,useNoSwipeBack,useSignedOut}.ts",
         "convex/{gameScores,gameScoreData,gameCharacters,gamePlayers}.ts",
         "shared/{games,gameCharacters,names,leaderboard,cafeGames,cafeReversi,cafeMancala,cafeMemory}.ts"
       ],
