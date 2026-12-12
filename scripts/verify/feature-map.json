@@ -276,7 +276,7 @@
         "shared/{games,gameCharacters,names,leaderboard,cafeGames,cafeReversi,cafeMancala,cafeMemory}.ts"
       ],
       "routes": ["/games", "/games/cafe", "/games/guess", "/games/shooter", "/games/runner", "/games/flappy", "/games/glider", "/games/hop", "/games/chase", "/games/crossing", "/games/snakes", "/games/doubles", "/games/stack", "/games/slicer", "/games/leaderboard", "/games/leaderboard?game=runner", "/games/leaderboard?game=glider", "/games/leaderboard?game=hop", "/games/leaderboard?game=chase", "/games/leaderboard?game=crossing", "/games/leaderboard?game=snakes", "/games/leaderboard?game=slicer"],
-      "checks": ["arcade-podium", "arcade-cards", "game-over-back", "leaderboard-link-tab", "leaderboard-hub", "leaderboard-in-game", "status-bar-after-game", "coins-rewin", "games-landscape", "offline-back-online", "dropped-connection"]
+      "checks": ["arcade-podium", "arcade-cards", "game-over-back", "leaderboard-link-tab", "leaderboard-hub", "leaderboard-in-game", "status-bar-after-game", "coins-rewin", "games-landscape", "offline-back-online", "dropped-connection", "game-interrupts"]
     },
     "games-cafe": {
       "narrows": ["games"],

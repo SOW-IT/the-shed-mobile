@@ -3,7 +3,8 @@ import { radius, spacing, typography, useAppTheme } from "@/theme";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 /**
- * Asked when you go back in the middle of a run. Continue is the default:
+ * Asked when you go back in the middle of a run, and shown when you come back
+ * to one after leaving the app (`away`). Continue is the default:
  * it's the main button, and closing the dialog any other way (the backdrop,
  * Escape on web) carries on too.
  */
@@ -11,9 +12,12 @@ export const LeaveGameDialog = ({
   visible,
   onLeave,
   onContinue,
+  away = false,
   inline = false,
 }: {
   visible: boolean;
+  /** Paused because the app stopped being in front, not because the player asked to leave. */
+  away?: boolean;
   onLeave: () => void;
   onContinue: () => void;
   /**
@@ -23,11 +27,11 @@ export const LeaveGameDialog = ({
   inline?: boolean;
 }) =>
   inline ? (
-    visible ? <InlineDialog onLeave={onLeave} onContinue={onContinue} /> : null
+    visible ? <InlineDialog words={wordsFor(away)} onLeave={onLeave} onContinue={onContinue} /> : null
   ) : (
   <OptionSheet
     visible={visible}
-    title="Leave this game?"
+    title={wordsFor(away).title}
     onClose={onContinue}
     footer={
       <Row spread>
@@ -36,13 +40,16 @@ export const LeaveGameDialog = ({
       </Row>
     }
   >
-    <Muted>{MESSAGE}</Muted>
+    <Muted>{wordsFor(away).message}</Muted>
   </OptionSheet>
   );
 
-const MESSAGE = "The game is paused. If you leave, this run ends and its score isn't saved.";
+const wordsFor = (away: boolean) =>
+  away
+    ? { title: "Game paused", message: "Continue when you're ready. If you leave, this run ends and its score isn't saved." }
+    : { title: "Leave this game?", message: "The game is paused. If you leave, this run ends and its score isn't saved." };
 
-const InlineDialog = ({ onLeave, onContinue }: { onLeave: () => void; onContinue: () => void }) => {
+const InlineDialog = ({ words, onLeave, onContinue }: { words: ReturnType<typeof wordsFor>; onLeave: () => void; onContinue: () => void }) => {
   const t = useAppTheme();
   return (
     <View style={[StyleSheet.absoluteFill, styles.center]} accessibilityViewIsModal>
@@ -52,8 +59,8 @@ const InlineDialog = ({ onLeave, onContinue }: { onLeave: () => void; onContinue
         accessibilityLabel="Continue"
       />
       <View style={[styles.card, { backgroundColor: t.card }]} accessibilityRole="alert">
-        <Text style={[typography.headline, { color: t.text }]}>Leave this game?</Text>
-        <Muted>{MESSAGE}</Muted>
+        <Text style={[typography.headline, { color: t.text }]}>{words.title}</Text>
+        <Muted>{words.message}</Muted>
         <Row spread>
           <Btn title="Leave game" variant="danger" onPress={onLeave} />
           <Btn title="Continue" onPress={onContinue} />
