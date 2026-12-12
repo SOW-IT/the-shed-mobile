@@ -6,6 +6,7 @@ import { growth } from "../../shared/farm";
 import { memberNameMatch, nameMatch, nameWords } from "../../shared/mergeSuggestions";
 import { gainExp, maxHp, MONSTERS, settledProgress } from "../../shared/plains";
 import { classLearnedOf, healCircle, jobPoints, jobPointsLeft, upgradeState } from "../../shared/plainsJobs";
+import { POTION_CARRY_MAX, POTIONS } from "../../shared/plainsPotions";
 import { pointsLeft } from "../../shared/plainsSkills";
 import { MAX_REPEAT } from "./verifyChecks.mjs";
 import {
@@ -51,6 +52,7 @@ import {
   TOP_GEAR_PERSON,
   MOUNTAINS_PERSON,
   BOSS_YETI_FIGHTER,
+  BOSS_FIGHTER_POTIONS,
   FLYERS_PEOPLE,
   MOUNTAINS_IOS_PERSON,
   DESERT_PERSON,
@@ -249,6 +251,12 @@ describe("the Plains checks' fighters", () => {
     expect(ios).toMatchObject({ level: 43, job: "warrior" });
     const yeti = rows().plainsProfiles.find((profile) => profile.email === person(BOSS_YETI_FIGHTER).email);
     expect(yeti).toMatchObject({ level: 50, job: "warrior", equipped: { helmet: "runed-helmet", body: "runed-plate" } });
+  });
+
+  test("the Golem King's and the Great Yeti's fighters hold a full stack of HP potions, set in their potion slot", () => {
+    expect(POTIONS["grand-elixir"].restores).toBe("hp");
+    expect(BOSS_FIGHTER_POTIONS.potions["grand-elixir"]).toBe(POTION_CARRY_MAX);
+    for (const who of [BOSS_GOLEM_FIGHTER, BOSS_YETI_FIGHTER]) expect(rows().plainsProfiles.find((profile) => profile.email === person(who).email)).toMatchObject(BOSS_FIGHTER_POTIONS);
   });
 
   test("the Desert check's fighter is a Lv. 50 Warrior in Dragonscale: the cap, which may teleport to The Desert 1 only", () => {
