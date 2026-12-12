@@ -123,7 +123,6 @@ await run("phone", { viewport: SE, colorScheme: "light" }, async (on) => {
   await expect("with a Sign in button", shows(id("leaderboard-screen").getByTestId("guest-sign-in")));
   await expect("and your own best", id("leaderboard-guest-best").textContent().then((t) => t === `Your best on this device: ${score.toLocaleString("en-AU")}`));
   await nothingOfAnAccount("in place of the board");
-  await fits("in place of the board");
   await shot("6-no-board");
   await id("leaderboard-back").click();
   await page.waitForURL(/\/games\/?$/);
@@ -168,10 +167,21 @@ await run("phone", { viewport: SE, colorScheme: "light" }, async (on) => {
   await id("games-back").click();
   await expect("back from the list is home", shows(id("top-bar-games")));
 
+  // On a screen of its own, without a game's full-screen dim behind it to measure.
+  await page.goto(`${BASE}/games/leaderboard`);
+  await id("leaderboard-guest").waitFor();
+  await fits("in place of the board");
+
   // Two people sign in on this phone, one after the other. Both are new, so each run of this check finds them without a score.
+  const token = () => page.evaluate(() => Object.entries(localStorage).find(([key]) => key.startsWith("__convexAuthJWT_"))?.[1] ?? null);
   const as = async (email) => {
+    const before = await token();
     await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(email)}&secret=${encodeURIComponent(SECRET)}`);
-    await id("e2e-auth-busy").waitFor({ state: "hidden" });
+    // Signed in as them, not still as the last one.
+    await page.waitForFunction((last) => {
+      const now = Object.entries(localStorage).find(([key]) => key.startsWith("__convexAuthJWT_"))?.[1];
+      return now !== undefined && now !== last;
+    }, before);
     await page.goto(`${BASE}/games/leaderboard`);
     await id("leaderboard-hub").waitFor();
   };
