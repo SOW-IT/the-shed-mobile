@@ -249,21 +249,25 @@ const walkUpTo = async (page, minusZ, deadline) => {
 
 const cornered = (me) => EDGES.x - Math.abs(me.x) < CORNER && (me.z - EDGES.top < CORNER || EDGES.bottom - me.z < CORNER);
 
-/** Out of a corner the boss has the Warrior backed into, along the fence. Whether it was in one. */
-const leaveCorner = async (page, minusZ) => {
+/**
+ * Out of a corner the boss has the Warrior backed into, along the fence. Whether it was in one. `look` runs after each
+ * step: the way out takes about 2 s, and a Great Yeti's breath comes and goes in 1 (CodeRabbit on #922).
+ */
+const leaveCorner = async (page, minusZ, look) => {
   const at = await page.evaluate(() => (window.seen.boss && window.seen.me ? { me: window.seen.me, boss: window.seen.boss } : null));
   if (!at || !cornered(at.me) || Math.hypot(at.boss.x - at.me.x, at.boss.z - at.me.z) >= FAR_BAND.min) return false;
   for (let step = 0; step < OUT_OF_CORNER_STEPS; step++) {
     const me = await page.evaluate(() => window.seen.me);
     if (!me || me.dead || Math.abs(me.x) <= OUT_OF_CORNER_X) break;
     await stepWith(page, keysFor(-me.x, 0, 0, minusZ));
+    await look();
   }
   return true;
 };
 
-/** Keeps the Warrior FAR_BAND off the boss: a step away when closer, toward when further. Whether it stepped. */
-const holdOff = async (page, minusZ) => {
-  if (await leaveCorner(page, minusZ)) return true;
+/** Keeps the Warrior FAR_BAND off the boss: a step away when closer, toward when further. Whether it stepped. `look`: see leaveCorner. */
+const holdOff = async (page, minusZ, look) => {
+  if (await leaveCorner(page, minusZ, look)) return true;
   if (await clearGate(page, minusZ)) return true;
   const at = await page.evaluate(() => (window.seen.boss && window.seen.me ? { me: window.seen.me, boss: window.seen.boss } : null));
   if (!at) return false;
@@ -321,6 +325,14 @@ export const meetBoss = async ({ base, who, name, map, title, kind, label, banne
     await page.screenshot({ path: `${out}/${name}-arrives.png` });
 
     const seen = new Set();
+    /** Photographs a move on screen now that hasn't been seen yet, if there is one. */
+    const look = async () => {
+      const left = moves.filter((move) => !seen.has(move));
+      const found = await page.evaluate((names) => names.find((move) => window.bossShows[move]()) ?? null, left);
+      if (!found) return;
+      seen.add(found);
+      await page.screenshot({ path: `${out}/${name}-${found}.png` });
+    };
     // The Warrior falls to the boss and the monsters round it on most runs (9 Dec: every run here, Giant Bull and
     // Golem King alike), at times before a far move comes round. Then it comes back from the Garden for one more round,
     // only for what the check needs (a move, and a far move where it has them): a second round costs about 2 minutes.
@@ -353,14 +365,10 @@ export const meetBoss = async ({ base, who, name, map, title, kind, label, banne
         if (provoked && left.some((move) => farMoves.includes(move))) {
           if (attacking) await page.keyboard.up("Space");
           attacking = false;
-          if (await holdOff(page, minusZ)) {
+          if (await holdOff(page, minusZ, look)) {
             // A step blocked by a tree still counts as steering, and a barrage can come and go over a few of them:
             // look for a move after each (CodeRabbit on #874).
-            const during = await page.evaluate((names) => names.find((move) => window.bossShows[move]()) ?? null, left);
-            if (during) {
-              seen.add(during);
-              await page.screenshot({ path: `${out}/${name}-${during}.png` });
-            }
+            await look();
             continue;
           }
         } else if (!attacking) {
