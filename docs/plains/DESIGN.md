@@ -354,6 +354,7 @@ _Status:_ ✅ **Changed again** (Daniel, 3 Dec, trying PR 1 on web): "your attac
 - A snail's touch does 8 to 10 damage. Knockback slides you back over 200 ms instead of jumping.
 - The portal home needs you to stand on it for 1.5 s, with a bar under it; a hit resets the timer.
   - *12 Dec 2026:* only if you moved onto it yourself. A monster's push (touch, charge, stomp) never starts the timer on any gate (`shoved`, `standOnPortal`), as arriving puts you 1.7 from one and a bump slid people back through it. Steering through the push, or any step after it, counts as moving yourself. The room decides; phones need no change.
+  - *12 Dec 2026:* the room judges the gate on the spot it tells phones (a hundredth of a unit, `spot2`), since a phone travels only if that spot is on the gate too. On the exact spot, about 1 in 250 of a gate's area was on it for the room and off it for the phone: the bar filled and started over for as long as you stood there.
 - Leaving any other way (the top-right button: back to the Garden or out of the World) asks first and costs 10% of the EXP gained since the last save. Walk through the portal to keep it all.
 - New snails fade in over a second and can't be hit or touch you until they have. A beaten snail stays where it fell with a sad face and fades out, with "+N EXP" above it and in a feed on the right.
 - The minimap shows the whole field (a smaller one is a setting); pressing it opens the World map. The chat log sits at the top middle.

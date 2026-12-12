@@ -1547,6 +1547,31 @@ describe("the map room", () => {
       expect(trips()).toEqual([{ kind: "portal", fighter: "a", to: "garden" }]);
     });
 
+    // The phone's own rule (usePlainsRoom.ts): it travels only when the message that says `portal` has you on a gate.
+    test.each(PLAINS.outpost.portals.map((gate) => gate.to))("standing anywhere on the rim of The Outpost's gate to %s, the phone travels on the first bar or is shown none", async (gateTo) => {
+      const { join, step, field, sent } = setup({ map: "outpost" });
+      await join("a");
+      const gate = PLAINS.outpost.portals.find((portal) => portal.to === gateTo);
+      if (!gate) throw new Error(`no gate to ${gateTo}`);
+      const seen = { travelled: 0, noBar: 0, stuck: [] as string[] };
+      for (let spot = 0; spot < 720; spot++) {
+        const reach = 0.794 + (spot % 12) / 1000;
+        const at = { x: gate.x + Math.sin(spot) * reach, z: gate.z + Math.cos(spot) * reach };
+        Object.assign(field().fighters.a, { ...at, portalSince: null, shoved: false });
+        const before = sent.length;
+        step(PORTAL_STAND_MS / STEP_MS + BROADCAST_EVERY);
+        const states = sent.slice(before).flatMap(({ message }) => (message.t === "state" && isWhole(message) ? [message] : []));
+        const travels = states.some((state) => state.events.some((e) => e.kind === "portal") && state.fighters.some((f) => portalAt("outpost", f) !== null));
+        const bar = states.some((state) => state.fighters.some((f) => f.portalSince !== null));
+        if (travels) seen.travelled += 1;
+        else if (bar) seen.stuck.push(`${at.x}, ${at.z}`);
+        else seen.noBar += 1;
+      }
+      expect(seen.stuck).toEqual([]);
+      expect(seen.travelled).toBeGreaterThan(100);
+      expect(seen.noBar).toBeGreaterThan(100);
+    });
+
     test("a tap whose press and release reach the room inside one step is still a swing", async () => {
       const { room, join, step, to } = setup();
       await join("a");

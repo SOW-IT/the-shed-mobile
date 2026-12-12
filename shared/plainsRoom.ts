@@ -23,6 +23,7 @@ import {
   QUESTS,
   removeFighter,
   reportTouch,
+  round2,
   saveDue,
   setAutoLock,
   setAway,
@@ -31,6 +32,7 @@ import {
   setRewind,
   setSkills,
   shieldLeft,
+  spot2,
   steer,
   questsOn,
   supports,
@@ -248,9 +250,6 @@ type Player = {
 
 type PartyAskOpen = { from: string; to: string; kind: PartyAskKind; at: number };
 const askKey = (from: string, to: string) => `${from}\n${to}`;
-
-/** Two decimals is a hundredth of a unit, under a pixel at any zoom: full precision was most of each message. */
-const round2 = (n: number) => Math.round(n * 100) / 100;
 
 const hpAfter = (saved: number | undefined, queued: Claim[]) => {
   let hp = typeof saved === "number" && Number.isFinite(saved) ? saved : undefined;
@@ -842,8 +841,7 @@ export class PlainsRoom<Conn> {
       if (!f) continue;
       const fighter: SentFighter = {
         id: f.id,
-        x: round2(f.x),
-        z: round2(f.z),
+        ...spot2(f),
         heading: round2(f.heading),
         walking: f.walking,
         level: f.level,
@@ -1024,7 +1022,6 @@ const moveSeen = (move: Move): Move => ({
 });
 
 export const seenMonster = (m: Monster): SeenMonster => ({ id: m.id, kind: m.kind, x: round2(m.x), z: round2(m.z), heading: round2(m.heading), moving: m.moving, hp: m.hp, hitAt: m.hitAt, bornAt: m.bornAt, ...(m.stompAt !== undefined && m.stompAt !== null ? { stompAt: m.stompAt, ...(m.stompAgain ? { stompAgain: true } : {}) } : {}), ...(m.move ? { move: moveSeen(m.move) } : {}), ...(m.aloftSince !== undefined && m.aloftSince !== null ? { aloftSince: m.aloftSince } : {}), ...(m.lowUntil !== undefined ? { lowUntil: m.lowUntil } : {}), ...(m.pinnedUntil !== undefined ? { pinnedUntil: m.pinnedUntil, ...(m.pinnedAt !== undefined ? { pinnedAt: m.pinnedAt } : {}) } : {}), ...(m.dazedUntil !== undefined ? { dazedUntil: m.dazedUntil } : {}) });
-const spot2 = (at: { x: number; z: number }) => ({ x: round2(at.x), z: round2(at.z) });
 
 const splitAfterDeath = (events: readonly FieldEvent[], me: string): (readonly FieldEvent[])[] => {
   const after = events.findIndex((e) => e.kind === "died" && e.fighter === me) + 1;
