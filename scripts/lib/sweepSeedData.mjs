@@ -276,11 +276,11 @@ export const RUINS_IOS_PERSON = 97;
 // Mountains 3. The Great Yeti check's (plains-great-yeti): a Lv. 50 one, as the Golem King's.
 export const MOUNTAINS_PERSON = 105;
 export const BOSS_YETI_FIGHTER = 106;
-// The flyers check's fighters (plains-flyers): Lv. 50 Warriors, as the Golem King's, a pair a run, one to watch a bat
+// The flyers check's fighters (plains-flyers): Lv. 50 Warriors with the Starter sword, a pair a run, one to watch a bat
 // in The Ruins 1 and one an eagle in The Mountains 2. Each starts from full HP, since each takes a dive every few
 // seconds while it watches (about 300 HP a bat run), and the HP stays down for the next run on the same backend: a
 // third run on the same pair fell before the bat dived (#886's CI). Enough pairs for verify's most runs of a check
-// (MAX_REPEAT; CodeRabbit on #886). No kills, so they never reach a leaderboard.
+// (MAX_REPEAT; CodeRabbit on #886). No kills, so they never reach a leaderboard. Their row is FLYERS_ROW, below.
 export const FLYERS_PEOPLE = Array.from({ length: 2 * MAX_REPEAT }, (_, i) => 107 + i);
 // The Charge check's fighter (plains-charge): a Lv. 30 Warrior with Charge at rank 10 and no upgrade, who charges
 // The Ruins 2's skeletons and mummies (they live through it, so the stun shows).
@@ -342,6 +342,11 @@ const GOLEM_FIGHTER_ROW = { level: 50, job: "warrior", gear: { "champion-greatsw
 // Potions for a boss's fighter, in its potion slot (plainsBossCheck.mjs drinks them): it waits a minute or more for the
 // boss among the map's own monsters. As many as anyone can carry, so every run on one backend has some.
 export const BOSS_FIGHTER_POTIONS = { potions: { "grand-elixir": 100 }, potionSlot: "grand-elixir" };
+// The flyers check hits a bat once and needs it alive to fly: with the Golem King fighter's Champion greatsword a
+// critical (5%) did 905 to 984 of its 680 HP. And a roll is a hash of the fighter, the monster's id and its HP, so going
+// back for the same unhurt bat rolled the same critical again (#918's CI, run 48987807720). The Starter sword's critical
+// does 566 at most. Dragonscale and potions (the check drinks them) keep the Warrior up through the dives.
+export const FLYERS_ROW = { level: 50, job: "warrior", gear: { "dragonscale-helmet": 1, "dragonscale-plate": 1 }, equipped: { sword: "starter-sword", helmet: "dragonscale-helmet", body: "dragonscale-plate" }, ...BOSS_FIGHTER_POTIONS, classQuest: { doneAt: 0 } };
 // The Outpost buyer sells a spare Leather cap to Daniel Kim a run and buys it back from Wilfred before the check ends.
 // It also sells one spoil stack, which nothing in the app can buy back: verify runs a check up to three times on one
 // backend (--repeat asks for more), and five stacks keep five runs' sales real.
@@ -433,7 +438,7 @@ const plainsRows = (now) => [
   plainsRow(person(BOSS_YETI_FIGHTER).email, now, { kills: 900, ...GOLEM_FIGHTER_ROW, ...BOSS_FIGHTER_POTIONS, jobSkills: WARRIOR_MAXED, jobSince: now - DAY }),
   ...AWAKENING_PEOPLE.map((i) => plainsRow(person(i).email, now, { level: 30, hp: 250, ...WARRIOR_KIT, jobSkills: WARRIOR_MAXED, jobSince: now - DAY, combat: { ult: 1 } })),
   ...BONFIRE_PEOPLE.map((i) => plainsRow(person(i).email, now, { level: 30, hp: 250, ...WARRIOR_KIT, jobSince: now - DAY })),
-  ...FLYERS_PEOPLE.map((i) => plainsRow(person(i).email, now, { ...GOLEM_FIGHTER_ROW, jobSince: now - DAY })),
+  ...FLYERS_PEOPLE.map((i) => plainsRow(person(i).email, now, { ...FLYERS_ROW, jobSince: now - DAY })),
   plainsRow(person(DESERT_PERSON).email, now, { kills: 900, level: 50, job: "warrior", gear: { "dragonslayer-greatsword": 1, "dragonscale-helmet": 1, "dragonscale-plate": 1 }, equipped: { sword: "dragonslayer-greatsword", helmet: "dragonscale-helmet", body: "dragonscale-plate" }, classQuest: { doneAt: 0 }, jobSince: now - DAY }),
   plainsRow(person(OUTPOST_BUYER).email, now, { kills: 900, ...OUTPOST_LEVEL, jobSince: now - DAY }),
   plainsRow(person(OUTPOST_WALKER).email, now, { kills: 900, ...OUTPOST_LEVEL, level: 28, spoils: {}, jobSince: now - DAY }),

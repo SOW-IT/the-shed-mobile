@@ -5,7 +5,8 @@ import { monthGrid } from "../../shared/calendar";
 import { growth } from "../../shared/farm";
 import { memberNameMatch, nameMatch, nameWords } from "../../shared/mergeSuggestions";
 import { gainExp, maxHp, MONSTERS, settledProgress } from "../../shared/plains";
-import { classLearnedOf, healCircle, jobPoints, jobPointsLeft, upgradeState } from "../../shared/plainsJobs";
+import { canEquip, swordDamage } from "../../shared/plainsGear";
+import { basicShareOf, classLearnedOf, critMultiplierOf, healCircle, jobPoints, jobPointsLeft, upgradeState } from "../../shared/plainsJobs";
 import { POTION_CARRY_MAX, POTIONS } from "../../shared/plainsPotions";
 import { pointsLeft } from "../../shared/plainsSkills";
 import { MAX_REPEAT } from "./verifyChecks.mjs";
@@ -54,6 +55,7 @@ import {
   BOSS_YETI_FIGHTER,
   BOSS_FIGHTER_POTIONS,
   FLYERS_PEOPLE,
+  FLYERS_ROW,
   MOUNTAINS_IOS_PERSON,
   DESERT_PERSON,
   OUTPOST_BUYER,
@@ -215,6 +217,13 @@ describe("the Plains checks' fighters", () => {
     const flyers = rows().plainsProfiles.filter((profile) => FLYERS_PEOPLE.some((i) => person(i).email === profile.email));
     expect(flyers).toHaveLength(FLYERS_PEOPLE.length);
     for (const row of flyers) expect(row).toMatchObject({ level: 50, job: "warrior", kills: 0, deaths: 0 });
+  });
+
+  test("the flyers check's Warrior can't kill a bat or an eagle with one hit, not even its hardest critical", () => {
+    const { max } = swordDamage(FLYERS_ROW.level, FLYERS_ROW.equipped.sword);
+    const hardest = Math.round(Math.round(max * basicShareOf(FLYERS_ROW.job)) * critMultiplierOf(FLYERS_ROW.job));
+    for (const kind of ["bat", "eagle"]) expect(hardest, kind).toBeLessThan(MONSTERS[kind].hp);
+    for (const id of Object.values(FLYERS_ROW.equipped)) expect(canEquip(id, FLYERS_ROW.level, FLYERS_ROW.job), id).toBe(true);
   });
 
   test("the ranged creep check's Archer is Lv. 1 with the Starter sword, so a green snail lives through a few arrows", () => {
