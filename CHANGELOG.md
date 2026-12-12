@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.94] - 2026-12-12
+
+### Changed
+- **@convex-dev/eslint-plugin 6.0.0** (from 5.0.1), a code check only. Its new rule `no-time-or-random-in-queries` stays off: it flags 300 places, which is its own piece of work.
+
 ## [2.17.93] - 2026-12-12
 
 ### Changed
