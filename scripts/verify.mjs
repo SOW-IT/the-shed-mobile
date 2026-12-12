@@ -917,7 +917,7 @@ const runIos = async (label, tree, work, routes, smoke, out, udid, checks = [], 
             const relaunchLog = join(work, `logs/check-${name}-ios-relaunch${attempt > 1 ? `-${attempt}` : ""}.log`);
             writeFileSync(relaunchLog, `${fresh.stdout}\n${fresh.stderr}`);
             relaunch.failed(after);
-            return `the app couldn't be opened again after ${after} failed${fresh.timedOut ? " (timed out)" : ""}, so it didn't run; see ${relative(ROOT, relaunchLog)}`;
+            return `the app couldn't be opened again and signed in after ${after} failed${fresh.timedOut ? " (timed out)" : ""}, so it didn't run; see ${relative(ROOT, relaunchLog)}`;
           }
         }
         // Maestro's driver keeps the screen's size from when it last looked,
