@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Alike at the Café tables, offline, on the 3D board. Screenshots each
+// Quarti at the Café tables, offline, on the 3D board. Screenshots each
 // seeded board at iPhone SE and Pro Max sizes and measures its squares and
 // tray. Then plays: slides a finger to the winning square and lets go, taps
 // an empty square a tall piece stands in front of, turns the board and
@@ -188,7 +188,7 @@ try {
 for (const failure of failures) console.log(`✘ ${failure}`);
 console.log(
   failures.length === 0
-    ? "Café Alike: each seeded board shows at iPhone SE and Pro Max sizes with 44pt squares and pieces; a finger shows the piece and places it where it lets go, the line and its traits are named, a tall piece doesn't take the tap for the square behind it, the board turns and plays from the other side, Bot places and picks, and Back asks first."
+    ? "Café Quarti: each seeded board shows at iPhone SE and Pro Max sizes with 44pt squares and pieces; a finger shows the piece and places it where it lets go, the line and its traits are named, a tall piece doesn't take the tap for the square behind it, the board turns and plays from the other side, Bot places and picks, and Back asks first."
     : `${failures.length} check(s) failed.`
 );
 process.exit(failures.length === 0 ? 0 : 1);

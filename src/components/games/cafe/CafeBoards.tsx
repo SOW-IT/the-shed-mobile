@@ -39,7 +39,7 @@ export type BoardProps = {
   names?: Record<Side, string>;
   /** Mancala: whose pits run down the left, nearest the viewer (their name is on the left too). */
   near?: Side;
-  /** Memory Match and Alike: the height the screen has for the board, so it fits a small phone. */
+  /** Memory Match and Quarti: the height the screen has for the board, so it fits a small phone. */
   room?: number;
 };
 

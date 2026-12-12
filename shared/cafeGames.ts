@@ -12,7 +12,7 @@ export const CAFE_GAMES = {
   reversi: { label: "Reversi", icon: "⚪" },
   mancala: { label: "Mancala", icon: "🪨" },
   memoryMatch: { label: "Memory Match", icon: "🃏" },
-  alike: { label: "Alike", icon: "🟤" },
+  alike: { label: "Quarti", icon: "🟤" },
 } as const;
 export type CafeGameKind = keyof typeof CAFE_GAMES;
 export const CAFE_GAME_ORDER: readonly CafeGameKind[] = ["fourInARow", "ticTacToe", "dotsAndBoxes", "fiveInARow", "reversi", "mancala", "memoryMatch", "alike"];
@@ -53,7 +53,7 @@ export type CafeBoard = {
   before?: number[];
   /** Memory Match: the pictures on the two cards in `flipped` (a pair, or two that turned back). */
   faces?: number[];
-  /** Alike: the piece in hand, for the player whose turn it is to place. None while they have one to pick. */
+  /** Quarti: the piece in hand, for the player whose turn it is to place. None while they have one to pick. */
   hand?: number;
 };
 
@@ -229,7 +229,7 @@ const flipCard = (board: CafeBoard, side: Side, card: number, layout: readonly n
   return { ok: true, board: next, winner: flipped.winner === 0 ? "draw" : sideOfMark(flipped.winner) };
 };
 
-// Alike: `cells` holds the pieces and `hand` the one to be placed. A turn is
+// Quarti: `cells` holds the pieces and `hand` the one to be placed. A turn is
 // placing that piece and then picking the other player's.
 const alikeMove = (board: CafeBoard, side: Side, move: number): MoveResult => {
   const played = playAlike(board.cells, board.hand, move);
@@ -250,12 +250,12 @@ const alikeMove = (board: CafeBoard, side: Side, move: number): MoveResult => {
   return played.draw ? { ok: true, board: next, winner: "draw" } : { ok: true, board: next };
 };
 
-/** The games whose turn is two moves on one clock: Memory Match's two cards, and Alike's placing and picking. */
+/** The games whose turn is two moves on one clock: Memory Match's two cards, and Quarti's placing and picking. */
 export const twoPartTurns = (kind: string) => kind === "memoryMatch" || kind === "alike";
 
 /**
  * Part way through a turn of two moves, so its clock keeps running: Memory
- * Match's first card is up and waiting for the second, or Alike's piece is
+ * Match's first card is up and waiting for the second, or Quarti's piece is
  * down and the other player's is still to be picked.
  */
 export const halfTurn = (kind: string, board: Pick<CafeBoard, "cells" | "boxes" | "hand">) =>
@@ -331,7 +331,7 @@ const timeOutMemory = (board: CafeBoard, random: () => number, layout: readonly 
   return { board: { ...current, missed: { ...board.missed, [side]: board.missed[side] + 1 } }, winner, why: "played" };
 };
 
-// Alike's clock makes random moves for that player: it places the piece in
+// Quarti's clock makes random moves for that player: it places the piece in
 // hand, and then, unless that ended the game, picks the other player's.
 const timeOutAlike = (board: CafeBoard, random: () => number): TimedOut => {
   const side = board.turn;
@@ -368,7 +368,7 @@ const discWinner = (cells: readonly number[]): Winner => {
 // When the clock runs out, Dots and Boxes draws a random free line for that
 // player, and scores it like any other line, Reversi plays a random legal
 // square, Mancala sows a random pit, Memory Match turns over random cards, and
-// Alike places and picks at random; the other games pass the turn.
+// Quarti places and picks at random; the other games pass the turn.
 export const timeOut = (kind: CafeGameKind, board: CafeBoard, random: () => number = Math.random, layout?: readonly number[]): TimedOut => {
   if (kind === "memoryMatch") return timeOutMemory(board, random, layout);
   if (kind === "alike") return timeOutAlike(board, random);

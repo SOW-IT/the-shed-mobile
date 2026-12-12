@@ -103,7 +103,7 @@ describe("previews", () => {
   });
 });
 
-describe("Alike offline", () => {
+describe("Quarti offline", () => {
   test("each preview opens on a reachable board, on your go", () => {
     expect(previewGame("alike")).toMatchObject({ kind: "alike", bot: "b", winner: null, board: { turn: "a", hand: 10 } });
     expect(previewGame("alike-pick")?.board).toMatchObject({ turn: "a" });

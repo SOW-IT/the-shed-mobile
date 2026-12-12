@@ -1,4 +1,4 @@
-// Alike's board: the 3D table (Table3D), the piece in hand, and the tray of
+// Quarti's board: the 3D table (Table3D), the piece in hand, and the tray of
 // pieces left. Placing is a tap on the table, picking a tap on the tray.
 
 import { ALIKE_PIECES, ALIKE_SIZE, alikeLeft, alikeName, alikePick, alikeTraits, alikeWinWords } from "@shared/cafeAlike";

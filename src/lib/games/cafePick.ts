@@ -196,7 +196,7 @@ export type CafeLayout =
   | { kind: "mancala"; layout: MancalaLayout }
   | { kind: "memoryMatch"; layout: MemoryLayout };
 
-/** `room` is the height the screen has for the board (Memory Match's cards shorten to fit it). Alike's board is the 3D table (table3d.ts). */
+/** `room` is the height the screen has for the board (Memory Match's cards shorten to fit it). Quarti's board is the 3D table (table3d.ts). */
 export const layoutFor = (kind: Exclude<CafeGameKind, "alike">, size: number, near: Side = "a", room = Infinity): CafeLayout => {
   if (kind === "mancala") return { kind, layout: mancalaLayout(size, near) };
   if (kind === "memoryMatch") return { kind, layout: memoryLayout(size, room) };

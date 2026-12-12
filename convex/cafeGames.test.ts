@@ -999,7 +999,7 @@ describe("Memory Match", () => {
   });
 });
 
-describe("Alike", () => {
+describe("Quarti", () => {
   const pick = (piece: number) => 15 + piece;
   const play = async (who: { who: ReturnType<typeof asUser> }, gameId: Id<"cafeGames">, move: number) => await who.who.mutation(api.cafeGames.move, { gameId, move });
 

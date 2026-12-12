@@ -174,7 +174,7 @@ const EndCard = ({ title, win, onRematch, onPicker, calm, score }: { title: stri
   );
 };
 
-/** On a screen shorter than this, Alike leaves out its name: its board, the piece in hand and the tray take the room. */
+/** On a screen shorter than this, Quarti leaves out its name: its board, the piece in hand and the tray take the room. */
 const SHORT_SCREEN = 620;
 
 const LocalGame = ({ game, names, onMove, onRename, onRematch, onPicker }: { game: LocalCafeGame; names: LocalNames; onMove: (move: number) => void; onRename: (side: Side, name: string) => void; onRematch: () => void; onPicker: () => void }) => {
@@ -184,7 +184,7 @@ const LocalGame = ({ game, names, onMove, onRename, onRematch, onPicker }: { gam
   const live = game.winner === null;
   const turn = game.board.turn;
   // Mancala stands on end, as tall as it needs, so it takes the width; so do
-  // Memory Match's cards and Alike's board, which shorten to the room left.
+  // Memory Match's cards and Quarti's board, which shorten to the room left.
   const boardSize = game.kind === "mancala" || game.kind === "memoryMatch" || game.kind === "alike" ? Math.min(440, width - 28) - 32 : Math.max(240, Math.min(Math.min(440, width - 28) - 32, height - 330));
   const winner = game.winner !== null && game.winner !== "draw" ? game.winner : null;
   const boxes = (side: Side) => cafeScore(game.kind, game.board, side);

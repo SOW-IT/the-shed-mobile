@@ -139,13 +139,13 @@ _Avoid_: announcements (those are [Org](./org.md)'s messages to Leaders)
 
 **Café table**:
 A seat-for-two game in the Café: Four in a Row, Tic-tac-toe, Dots and Boxes,
-Five in a Row, Reversi, Mancala, Memory Match or Alike. Sitting at a table with
+Five in a Row, Reversi, Mancala, Memory Match or Quarti. Sitting at a table with
 someone starts one round, with a timer per move (one timer covers both cards
-of a Memory Match turn, and both placing and picking in Alike). Café tables
+of a Memory Match turn, and both placing and picking in Quarti). Café tables
 pay no coins.
 _Avoid_: match, lobby
 
-**Alike**:
+**Quarti**:
 The Café table game with sixteen wooden pieces on a four by four board, drawn
 in 3D. Each piece has four **traits**: light or dark, tall or short, round or
 square, hollow or filled. The other player picks the piece you place, and
