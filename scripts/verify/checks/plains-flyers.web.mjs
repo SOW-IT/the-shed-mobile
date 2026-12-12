@@ -43,6 +43,9 @@ const GATE_CLEAR = 2.2;
 const ALONE = 4;
 const CLEAR_TO_SWING = 3;
 const TAKE_OFF_WAIT_MS = 15_000;
+// The Warrior drinks a grand elixir (400 HP) below this of its 675, as plainsBossCheck.mjs does, so dives never fell it.
+const DRINK_BELOW_HP = 400;
+const POTION_KEY = "1";
 // Birds the Warrior goes for before giving up, when the one it hit goes, or the Warrior is felled or carried off the map.
 const BIRD_TRIES = 3;
 // Circling watched for each bird's `circleMs` of the room's time, aloft and not diving, to count its turns, from TAKEOFF_MS after
@@ -93,14 +96,18 @@ const expect = async (page, what, ok) => {
   }
 };
 
-/** Keeps, from each frame, where the Warrior stands and every monster of `window.birdKind`: where, its move, whether it is up. */
+/**
+ * Keeps, from each frame, where the Warrior stands and every monster of `window.birdKind`: where, its move, whether it
+ * is up. And the ids of the monsters that died: a dead one leaves `monsters` at once, and only its corpse tells.
+ */
 const traceFrames = () => {
-  window.seen = { me: null, birds: [], others: [], now: 0 };
+  window.seen = { me: null, birds: [], others: [], died: [], now: 0 };
   window.birdKind = null;
   window.plainsTrace = (frame) => {
     const seen = window.seen;
     seen.now = frame.now;
-    seen.me = { x: frame.me.x, z: frame.me.z, dead: frame.me.dead };
+    seen.me = { x: frame.me.x, z: frame.me.z, hp: frame.me.hp, dead: frame.me.dead };
+    for (const e of frame.effects) if (e.kind === "corpse" && !seen.died.includes(e.of)) seen.died.push(e.of);
     seen.others = frame.monsters.filter((m) => m.hp > 0).map((m) => ({ id: m.id, x: m.x, z: m.z }));
     seen.birds = frame.monsters.filter((m) => m.kind === window.birdKind).map((m) => ({ id: m.id, x: m.x, z: m.z, hp: m.hp, move: m.move ?? null, aloft: m.aloftSince !== undefined && m.aloftSince !== null, aloftSince: m.aloftSince ?? null }));
   };
@@ -190,7 +197,14 @@ const keysFor = (dx, dz, dead, minusZ) => {
   return keys;
 };
 
+/** Drinks, as a player would, once the Warrior is hurt enough. */
+const drinkIfHurt = async (page) => {
+  const me = await page.evaluate(() => window.seen.me);
+  if (me && !me.dead && me.hp < DRINK_BELOW_HP) await page.keyboard.press(POTION_KEY);
+};
+
 const stepWith = async (page, keys) => {
+  await drinkIfHurt(page);
   for (const key of keys) await page.keyboard.down(key);
   await roomTime(page, (await now(page)) + STEP_MS);
   for (const key of keys) await page.keyboard.up(key);
@@ -223,7 +237,10 @@ const stepToward = (me, dx, dz) => {
 const waitClearOfGates = async (page, me, minusZ) => {
   const gate = me && !me.dead && GATES.find((gate) => Math.hypot(me.x - gate.x, me.z - gate.z) < GATE_CLEAR);
   if (gate) await stepWith(page, keysFor(me.x - gate.x, me.z - gate.z, 0, minusZ));
-  else await roomTime(page, (await now(page)) + STEP_MS);
+  else {
+    await drinkIfHurt(page);
+    await roomTime(page, (await now(page)) + STEP_MS);
+  }
 };
 
 /** Keeps the Warrior clear of the gates while `watching` runs: it stands still then, and each dive knocks it 1 back. */
@@ -240,6 +257,7 @@ const clearOfGatesWhile = async (page, minusZ, watching) => {
 };
 
 const birdOf = (page, id) => page.evaluate((id) => window.seen.birds.find((b) => b.id === id) ?? null, id);
+const hasDied = (page, id) => page.evaluate((id) => window.seen.died.includes(id), id);
 
 /** Walks up to the nearest perched bird, a short step at a time, never toward a gate. Its id, or null. */
 const walkUpToBird = async (page, minusZ) => {
@@ -313,7 +331,7 @@ const watchCircling = async (page, id, { settleMs, circleMs, turnsWanted = 0, lo
           const bird = window.seen.birds.find((b) => b.id === id);
           const at = window.seen.now;
           if (!bird || !me || me.dead) {
-            const why = !me ? "no Warrior in the frame" : me.dead ? "the Warrior fell" : `bird ${id} left the frame (birds now: ${JSON.stringify(window.seen.birds.map((b) => ({ id: b.id, hp: b.hp, aloft: b.aloft })))})`;
+            const why = !me ? "no Warrior in the frame" : me.dead ? "the Warrior fell" : window.seen.died.includes(id) ? `bird ${id} died` : `bird ${id} left the frame (birds now: ${JSON.stringify(window.seen.birds.map((b) => ({ id: b.id, hp: b.hp, aloft: b.aloft })))})`;
             return done({ gone: why, turns, gaps, watched, settled, path });
           }
           if (bird.aloft && !bird.move && at - bird.aloftSince >= takeoffMs) {
@@ -370,8 +388,8 @@ try {
     const minusZ = await upIsMinusZ(page);
     let id = null;
     let circling = null;
-    // A second bat joining in fells a Warrior that stands still (35 HP a hit; 12 Dec 2026), and a bump onto a gate takes
-    // it to the next map. Neither says how the bird flies, so it goes back in, at full HP if it fell, and tries again.
+    // A Warrior that stands still can be felled (12 Dec 2026, before it drank), and a bump onto a gate takes it to the
+    // next map. Neither says how the bird flies, so it goes back in, at full HP if it fell, and tries again.
     const lost = async () => {
       if (await page.evaluate(() => window.seen.me?.dead === true)) return "was felled";
       return (await page.getByTestId("plains-minimap").getByText(bird.title, { exact: true }).count()) === 0 ? "was carried off the map" : null;
@@ -386,23 +404,37 @@ try {
       }
       id = await walkUpToBird(page, minusZ);
       if (id === null && attempt < BIRD_TRIES && (await lost())) continue;
-      if (id === null) throw new Error(`never got up to a ${bird.kind} in ${bird.title}`);
-      // Hit it once, so it takes off after the Warrior, and no more: a Lv. 50 Warrior's few swings nearly kill a 680-HP
-      // bat. Then stand still and let it circle.
+      if (id === null) {
+        const gone = await lost();
+        throw new Error(`never got up to a ${bird.kind} in ${bird.title}${gone ? `: the Warrior ${gone}` : ""}`);
+      }
+      // Hit it once, so it takes off after the Warrior, and no more. Even a critical leaves it alive (FLYERS_ROW in
+      // sweepSeedData.mjs). Then stand still and let it circle.
       const hpBefore = (await birdOf(page, id))?.hp;
+      // Ids start again in a new room, so only deaths from here on are this bird's.
+      await page.evaluate(() => { window.seen.died = []; });
       await page.keyboard.down("Space");
       await page.waitForFunction(({ id, hpBefore }) => { const b = window.seen.birds.find((b) => b.id === id); return !b || b.aloft || b.hp < hpBefore; }, { id, hpBefore }, { timeout: TAKE_OFF_WAIT_MS }).catch(() => {});
       await page.keyboard.up("Space");
-      await page.waitForFunction((id) => { const b = window.seen.birds.find((b) => b.id === id); return !b || b.hp <= 0 || b.aloft; }, id, { timeout: TAKE_OFF_WAIT_MS }).catch(() => {});
+      await page.waitForFunction((id) => { const b = window.seen.birds.find((b) => b.id === id); return !b || b.hp <= 0 || b.aloft || window.seen.me?.dead; }, id, { timeout: TAKE_OFF_WAIT_MS }).catch(() => {});
       const upNow = await birdOf(page, id);
-      // Sometimes the bird is gone from the frame right after the hit instead of taking off (run 48717202843, 11 Dec
-      // 2026, with the Warrior still on the map; locally a bat that had its full 680 HP). Why isn't known: Space is held until the drawn HP drops, so more
-      // than one swing may land. Go for another, and log the HP it had, so the next one to look has that to go on.
-      if ((!upNow || upNow.hp <= 0) && attempt < BIRD_TRIES) {
-        console.log(`the ${bird.kind} ${id} fell or left the frame at the hit instead of taking off (it had ${hpBefore} HP); going for another`);
+      if (!upNow?.aloft) {
+        // Say which it was: the bird died, the Warrior did or was carried off, or the bird stayed on the ground. Only the
+        // last is about how the bird flies, so it fails at once; the others go for another bird while there are tries.
+        const gone = await lost();
+        const died = await hasDied(page, id);
+        const why = gone
+          ? `the Warrior ${gone}`
+          : died || (upNow && upNow.hp <= 0)
+            ? `the ${bird.kind} died of the hit`
+            : upNow
+              ? `the ${bird.kind} stayed on the ground (${upNow.hp < hpBefore ? `${upNow.hp} HP left` : "the swing never hurt it"})`
+              : `the ${bird.kind} left the frame alive`;
+        const what = `${bird.kind} ${id} never took off: ${why} (it had ${hpBefore} HP before the hit)`;
+        if (attempt === BIRD_TRIES || (!gone && !died && upNow && upNow.hp > 0)) throw new Error(what);
+        console.log(`${what}; going for another`);
         continue;
       }
-      if (!upNow?.aloft) throw new Error(`the ${bird.kind} never took off after the Warrior's hits (it had ${hpBefore} HP)`);
       const watched = await clearOfGatesWhile(page, minusZ, watchCircling(page, id, bird));
       if (watched.gone && attempt < BIRD_TRIES) {
         console.log(`${bird.kind}: ${watched.gone} after ${Math.round(watched.watched)} ms circling; trying again`);
@@ -417,7 +449,7 @@ try {
     if (circling.gone) console.log(`${bird.kind}: stopped watching: ${circling.gone}`);
     console.log(`${bird.kind}: watched ${circling.watched} ms circling, ${circling.turns} turns back, ${near.toFixed(2)} to ${far.toFixed(2)} off, ${(circling.path / Math.max(circling.settled / 1000, 0.001)).toFixed(2)} a second once settled`);
     await page.screenshot({ path: `${OUT}/plains-flyers-${bird.kind}-circling.png` });
-    await expect(page, `the ${bird.kind} circled long enough to judge (${Math.round(circling.watched)} of ${bird.circleMs} ms)`, !circling.gone && circling.watched >= bird.circleMs);
+    await expect(page, `the ${bird.kind} circled long enough to judge (${Math.round(circling.watched)} of ${bird.circleMs} ms${circling.gone ? `; ${circling.gone}` : ""})`, !circling.gone && circling.watched >= bird.circleMs);
     if (bird.weaves) await expect(page, `the bat zig-zags: it turned back round the Warrior at least ${bird.turnsWanted} times in ${Math.round(circling.watched)} ms (got ${circling.turns})`, circling.turns >= bird.turnsWanted);
     else await expect(page, `the eagle circles steadily one way round (turned back ${circling.turns} times)`, circling.turns <= 1);
     await expect(page, `the ${bird.kind} keeps ${bird.near} or more off while it circles (nearest ${near.toFixed(2)})`, near >= bird.near);
