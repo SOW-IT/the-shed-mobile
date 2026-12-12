@@ -17,6 +17,7 @@ import {
   playStones,
   readStoneMove,
   stackOf,
+  stoneColour,
   stepFrom,
   stoneMoves,
   stonePath,
@@ -82,6 +83,10 @@ describe("the board", () => {
     expect(Number.isSafeInteger(stack(tallest))).toBe(true);
     expect(letters(stack(tallest))).toBe(tallest);
     expect(ownerOf(stackOf(0))).toBeUndefined();
+  });
+
+  test("the first player's stones are clay and the second's slate", () => {
+    expect((["a", "b"] as const).map(stoneColour)).toEqual(["clay", "slate"]);
   });
 
   test("every move has its own number, and nothing else reads as one", () => {
