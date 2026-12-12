@@ -139,8 +139,8 @@ _Avoid_: announcements (those are [Org](./org.md)'s messages to Leaders)
 
 **Café table**:
 A seat-for-two game in the Café: Four in a Row, Tic-tac-toe, Dots and Boxes,
-Five in a Row, Reversi, Mancala, Memory Match or Quarti. Sitting at a table with
-someone starts one round, with a timer per move (one timer covers both cards
+Five in a Row, Reversi, Mancala, Memory Match, Quarti or Tac. Sitting at a table
+with someone starts one round, with a timer per move (one timer covers both cards
 of a Memory Match turn). Café tables pay no coins.
 _Avoid_: match, lobby
 
@@ -152,6 +152,18 @@ one of them a turn. Completing a line of four that share a trait wins,
 whoever placed the rest. You **choose** a piece, and can change it until it's
 placed. The board turns and tilts under a finger, and zooms with two. A first
 tap **aims** at a square, showing the piece there, and a second places it.
+
+**Tac**:
+The Café table game of stones on a five by five board, drawn in 3D (its id in
+the code is `stones`). Each player has 21 **stones** and one **capstone**, and
+wins with a **path**: their pieces, on top of their stacks, joining two
+opposite sides. A stone lies **flat** (part of a path) or is **standing** (it
+blocks, and is part of no path). A **stack** belongs to whoever's piece is on
+top. With no path, the most flat stones on top wins once the board is full,
+someone has placed every piece, or 30 moves in a row have placed nothing.
+The board moves, and an empty square is **aimed** at and then placed on, as in
+Quarti; a stack in hand drops a stone at each tap.
+_Avoid_: road, wall, Tak
 
 **Café record**:
 Someone's wins, losses and draws at each Café table game, shown on their card.

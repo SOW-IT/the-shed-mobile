@@ -14,6 +14,9 @@ export const worldColours = {
     board: { top: "#B9814F", edge: "#D09A68", lit: "#A87244", side: "#7C4E2C", shade: "#653D20", hole: "#7C4E2C", floor: "#5E3A1F" },
     light: { top: "#FBE9C6", edge: "#FFF8E6", lit: "#F6DDAE", side: "#E0B679", shade: "#BC8A4E", hole: "#A97B45", floor: "#7E5730" },
     dark: { top: "#5B3522", edge: "#A87653", lit: "#75462E", side: "#45261A", shade: "#24120A", hole: "#1C0D07", floor: "#0B0503" },
+    /** Stone in the café players' colours: clay for the first, slate for the second. */
+    clay: { top: "#F2A07C", edge: "#FFD2BB", lit: "#E58A64", side: "#C9603A", shade: "#8F3E20", hole: "#8F3E20", floor: "#6B2C15" },
+    slate: { top: "#3B6F64", edge: "#8CC0B2", lit: "#34655B", side: "#1D4A41", shade: "#0D2722", hole: "#0D2722", floor: "#071613" },
   },
   /** Chips and buttons over the garden: cream, forest and terracotta. */
   hud: {

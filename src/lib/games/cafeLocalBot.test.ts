@@ -1,7 +1,9 @@
 import { describe, expect, test } from "vitest";
 import { alikeOwner, alikePlace } from "../../../shared/cafeAlike";
 import { CAFE_BOT_NAME } from "../../../shared/cafeBots";
+import { newBoard } from "../../../shared/cafeGames";
 import { lastSowing } from "../../../shared/cafeMancala";
+import { packStoneMove, stackOf } from "../../../shared/cafeStones";
 import { BOT_THINK_MS, botsTurn, botWaitMs, CAFE_PREVIEWS, DEFAULT_NAMES, localPassWords, localSowWords, localTurnWords, playBot, playLocal, previewGame, rematchLocal, shownNames, startLocal } from "./cafeLocal";
 
 describe("playing the bot offline", () => {
@@ -87,6 +89,11 @@ describe("previews", () => {
       "alike-last",
       "alike-end",
       "alike-draw",
+      "stones",
+      "stones-stacks",
+      "stones-last",
+      "stones-end",
+      "stones-count",
     ]);
     expect(previewGame("reversi")).toMatchObject({ kind: "reversi", winner: null });
     expect(previewGame("reversi")?.board.flipped?.length).toBeGreaterThan(0);
@@ -123,6 +130,32 @@ describe("Quarti offline", () => {
     const first = playBot(startLocal("alike", "b", "b"), () => 0.5);
     expect(first.board.cells.filter((piece) => piece !== 0).map(alikeOwner)).toEqual(["b"]);
     expect(botsTurn(first)).toBe(false);
+  });
+});
+
+describe("Tac offline", () => {
+  const heights = (name: string) => previewGame(name)?.board.cells.map((cell) => stackOf(cell).owners.length) ?? [];
+
+  test("each preview opens on a reachable board, on your go", () => {
+    for (const name of ["stones", "stones-stacks", "stones-last"]) expect(previewGame(name)).toMatchObject({ kind: "stones", bot: "b", winner: null, board: { turn: "a" } });
+    expect(Math.max(...heights("stones-stacks"))).toBe(8);
+    const last = previewGame("stones-last");
+    const move = packStoneMove({ type: "slide", from: 13, direction: 3, drops: [1, 1, 1] });
+    if (last) expect(playLocal(last, move)).toMatchObject({ winner: "a", board: { line: [10, 11, 12, 13, 14] } });
+    expect(previewGame("stones-end")).toMatchObject({ winner: "a", board: { line: [10, 11, 12, 13, 14] } });
+    const count = previewGame("stones-count");
+    expect(count).toMatchObject({ winner: "a" });
+    expect(count?.board.line).toBeUndefined();
+  });
+
+  test("Bot answers a placed stone, and a rematch starts empty with the other player first", () => {
+    const placed = playLocal(startLocal("stones", "a", "b"), 12);
+    expect(botsTurn(placed)).toBe(true);
+    const answered = playBot(placed, () => 0.5);
+    expect(botsTurn(answered)).toBe(false);
+    expect(answered.board.cells.filter((cell) => cell !== 0)).toHaveLength(2);
+    const ended = previewGame("stones-end");
+    if (ended) expect(rematchLocal(ended)).toMatchObject({ winner: null, starter: "b", board: { turn: "b", cells: newBoard("stones").cells } });
   });
 });
 

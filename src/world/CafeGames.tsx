@@ -45,7 +45,7 @@ import {
   type TurnMark,
 } from "./cafe";
 import { CafeBoardView } from "@/components/games/cafe/CafeBoards";
-import { GameGlyph, GameTiles, SideToken } from "@/components/games/cafe/CafeParts";
+import { GameGlyph, GameTiles, SideToken, useTurnColours } from "@/components/games/cafe/CafeParts";
 import { useCafeTheme, type CafeTheme } from "@/components/games/cafe/cafeTheme";
 import { Bust, usePresence } from "./Overlays";
 import { useBatterySaver, useWorldName } from "./settings";
@@ -386,7 +386,7 @@ const ChallengeCard = ({
   );
 };
 
-const TurnBar = ({ endsAt, side, now, serverNow, calm }: { endsAt: number; side: Side; now: number; serverNow: () => number; calm: boolean }) => {
+const TurnBar = ({ endsAt, colour, now, serverNow, calm }: { endsAt: number; colour: string; now: number; serverNow: () => number; calm: boolean }) => {
   const c = useCafeTheme();
   const left = useSharedValue(1);
   const foreground = useForeground();
@@ -398,7 +398,7 @@ const TurnBar = ({ endsAt, side, now, serverNow, calm }: { endsAt: number; side:
   }, [endsAt, calm, foreground, left, serverNow]);
   const style = useAnimatedStyle(() => ({ width: `${left.get() * 100}%` }));
   const still = Math.max(0, Math.min(1, (endsAt - now) / CAFE_TURN_MS));
-  const fill = { backgroundColor: c[side].fill };
+  const fill = { backgroundColor: colour };
   return (
     <View style={[styles.track, { backgroundColor: c.track }]} testID="cafe-timer">
       {calm ? <View style={[styles.fill, fill, { width: `${still * 100}%` }]} /> : <Reanimated.View style={[styles.fill, fill, style]} />}
@@ -469,7 +469,7 @@ const Player = ({
           {name}
         </Text>
         <View style={[styles.tokenRow, end && styles.rowEnd]}>
-          <SideToken kind={kind} side={side} size={kind === "alike" ? 18 : 13} />
+          <SideToken kind={kind} side={side} size={kind === "alike" || kind === "stones" ? 18 : 13} />
           {score}
         </View>
       </View>
@@ -704,11 +704,12 @@ const CafeSheet = ({
   const kind = isCafeGameKind(game.kind) ? game.kind : null;
   const sheetWidth = Math.min(400, width - 28);
   const room = height - safe.top - bottom - 12;
+  const on3d = kind === "alike" || kind === "stones";
   // Mancala stands on end, as tall as it needs, so it takes the width; so do
-  // Memory Match's cards and Quarti's board, which shorten to the room left.
-  const boardSize = kind === "mancala" || kind === "memoryMatch" || kind === "alike" ? sheetWidth - 32 : Math.max(240, Math.min(sheetWidth - 32, room - 300));
-  // On a short phone Quarti is taller than the sheet: it opens at its end, with
-  // the board and the pieces on show, and its names a scroll up.
+  // Memory Match's cards and the 3D boards, which shorten to the room left.
+  const boardSize = kind === "mancala" || kind === "memoryMatch" || on3d ? sheetWidth - 32 : Math.max(240, Math.min(sheetWidth - 32, room - 300));
+  // On a short phone the 3D games are taller than the sheet: they open at their
+  // end, with the board and the pieces on show, and the names a scroll up.
   // Once a game: later changes, like a rematch note, leave it where it's been scrolled to.
   const body = useRef<ScrollViewInstance>(null);
   const opened = useRef<string | null>(null);
@@ -718,6 +719,7 @@ const CafeSheet = ({
     body.current?.scrollToEnd({ animated: false });
   };
   const result = game.result ? (watching ? watcherResultWords(game.result, names) : resultWords(game.result, mine, them)) : null;
+  const turnColours = useTurnColours(kind, game.board.turn);
   const turn = watching ? watcherTurnWords(game.board.turn, names) : turnWords(game.board.turn, mine, them);
   const myBoxes = kind ? cafeScore(kind, game.board, mine) : null;
   const theirBoxes = kind ? cafeScore(kind, game.board, theirs) : null;
@@ -763,7 +765,7 @@ const CafeSheet = ({
   const seconds = Math.min(TURN_SECONDS, secondsLeft(game.turnEndsAt, now));
   const edge = turnEdge(game, mine);
   const tinted = !watching && edge === "mine";
-  const turnColour = tinted ? c[mine].onTint : c[game.board.turn].turn;
+  const turnColour = tinted && kind !== "stones" ? c[mine].onTint : turnColours.words;
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
       <Pressable style={StyleSheet.absoluteFill} onPress={Keyboard.dismiss} accessible={false} testID="cafe-scrim">
@@ -790,7 +792,7 @@ const CafeSheet = ({
           accessibilityViewIsModal
         >
           {watching ? null : <TurnTint side={mine} on={tinted} calm={calm} />}
-          <SharpScrollView ref={body} onContentSizeChange={kind === "alike" ? openAtEnd : undefined} contentContainerStyle={styles.sheetBody} bounces={false} keyboardShouldPersistTaps="handled">
+          <SharpScrollView ref={body} onContentSizeChange={on3d ? openAtEnd : undefined} contentContainerStyle={styles.sheetBody} bounces={false} keyboardShouldPersistTaps="handled">
             <View testID="cafe-sheet-header" style={closable ? null : styles.headNoHandle} {...(closable ? swipe.headerHandlers : null)}>
               {closable ? <View style={[styles.handle, { backgroundColor: c.handle }]} testID="cafe-handle" /> : null}
               <View style={styles.sheetHead}>
@@ -826,13 +828,13 @@ const CafeSheet = ({
             {live ? (
               <View style={styles.turnStrip}>
                 <View style={styles.turnRow}>
-                  <View style={[styles.turnDot, { backgroundColor: turnColour }]} />
+                  {kind === "stones" ? <SideToken kind={kind} side={game.board.turn} size={16} /> : <View style={[styles.turnDot, { backgroundColor: turnColour }]} />}
                   <Text style={[styles.turnText, { color: turnColour }]} numberOfLines={1} accessibilityLiveRegion="polite" testID="cafe-turn">
                     {turn}
                   </Text>
                   <Text style={[styles.seconds, { color: c.secs }]} accessibilityLabel={`${seconds} seconds left`} testID="cafe-seconds">{`${seconds}s`}</Text>
                 </View>
-                <TurnBar endsAt={game.turnEndsAt} side={game.board.turn} now={now} serverNow={serverNow} calm={calm} />
+                <TurnBar endsAt={game.turnEndsAt} colour={turnColours.bar} now={now} serverNow={serverNow} calm={calm} />
                 {kind === "memoryMatch" ? (
                   // Memory Match's note comes and goes every turn, so its line is always kept: the board never moves.
                   <View style={styles.noteSlot} testID="cafe-note-slot">

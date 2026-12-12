@@ -1,6 +1,8 @@
 import { alikeColour } from "@shared/cafeAlike";
+import { stoneColour } from "@shared/cafeStones";
 import { CAFE_GAME_ORDER, CAFE_GAMES, type CafeGameKind, type Side } from "@shared/cafeGames";
 import { fonts } from "@/theme";
+import { worldColours } from "@/worldColours";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { CafePiece } from "./CafeBoards";
 import { useCafeTheme } from "./cafeTheme";
@@ -24,8 +26,17 @@ const GLYPH_PITS: readonly { id: string; stone: Side | null }[] = [
   { id: "6", stone: null },
 ];
 
-/** Whose side is whose, beside a name: the game's own piece in that player's colour. Quarti's are wood; the others play a disc. */
+/** Whose side is whose, beside a name: the game's own piece in that player's colour. Quarti's are wood and Tac's a flat stone; the others play a disc. */
 export const SideToken = ({ kind, side, size }: { kind?: CafeGameKind; side: Side; size: number }) => {
+  if (kind === "stones") {
+    return (
+      <View style={{ width: size, height: size }} testID={`cafe-token-${stoneColour(side)}`}>
+        <View style={[styles.glyphSolid, { left: size * 0.5, top: size * 0.6 }]}>
+          <Solid3D solid={{ shape: "square", w: 0.76, h: 0.2, wood: stoneColour(side) }} cell={size} yaw={-0.25} />
+        </View>
+      </View>
+    );
+  }
   if (kind !== "alike") return <CafePiece side={side} size={size} />;
   return (
     <View style={{ width: size, height: size }} testID={`cafe-token-${alikeColour(side)}`}>
@@ -34,6 +45,16 @@ export const SideToken = ({ kind, side, size }: { kind?: CafeGameKind; side: Sid
       </View>
     </View>
   );
+};
+
+/**
+ * The colours of the line that says whose turn it is. Tac's stones are the same
+ * in light and dark mode but the theme's side colours aren't, so its words are
+ * plain and its timer is the stones' colour: a player has one colour throughout.
+ */
+export const useTurnColours = (kind: CafeGameKind | null | undefined, side: Side) => {
+  const c = useCafeTheme();
+  return kind === "stones" ? { words: c.text, bar: worldColours.table3d[stoneColour(side)].top } : { words: c[side].turn, bar: c[side].fill };
 };
 
 export const GameGlyph = ({ kind, size = 22 }: { kind: CafeGameKind; size?: number }) => {
@@ -100,6 +121,22 @@ export const GameGlyph = ({ kind, size = 22 }: { kind: CafeGameKind; size?: numb
         </View>
         <View style={[styles.glyphSolid, { left: size * 0.67, top: size * 0.76 }]}>
           <Solid3D solid={{ shape: "square", w: 0.5, h: 0.3, hollow: true, wood: "light" }} cell={size} yaw={-0.25} />
+        </View>
+      </View>
+    );
+  }
+  if (kind === "stones") {
+    // A little stack of flat stones beside a standing one.
+    return (
+      <View style={{ width: size, height: size }}>
+        <View style={[styles.glyphSolid, { left: size * 0.68, top: size * 0.62 }]}>
+          <Solid3D solid={{ shape: "square", w: 0.46, d: 0.16, h: 0.72, wood: "slate" }} cell={size} yaw={-0.3} />
+        </View>
+        <View style={[styles.glyphSolid, { left: size * 0.36, top: size * 0.78 }]}>
+          <Solid3D solid={{ shape: "square", w: 0.52, h: 0.2, wood: "slate" }} cell={size} yaw={-0.25} />
+        </View>
+        <View style={[styles.glyphSolid, { left: size * 0.36, top: size * 0.66 }]}>
+          <Solid3D solid={{ shape: "square", w: 0.52, h: 0.2, wood: "clay" }} cell={size} yaw={-0.25} />
         </View>
       </View>
     );

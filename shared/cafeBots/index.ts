@@ -5,6 +5,7 @@ import { alikeBotMove } from "../cafeAlike";
 import { mancalaBotMove } from "../cafeMancala";
 import { memoryBotMove } from "../cafeMemory";
 import { reversiBotMove } from "../cafeReversi";
+import { stonesBotMove } from "../cafeStones";
 import { markOf, type CafeBot } from "./common";
 import { dotsAndBoxesBot } from "./dotsAndBoxes";
 import { fiveInARowBot } from "./fiveInARow";
@@ -22,6 +23,7 @@ const BOTS: Partial<Record<CafeGameKind, CafeBot>> = {
   reversi: (board, side, random) => reversiBotMove(board.cells, markOf(side), random),
   mancala: (board, side, random) => mancalaBotMove(board.cells, markOf(side), random),
   alike: (board, side, random) => alikeBotMove(board.cells, side, random),
+  stones: (board, side, random) => stonesBotMove(board.cells, markOf(side), random),
   memoryMatch: (board, _side, random, seen) => memoryBotMove(board.cells, board.boxes, seen, random),
 };
 

@@ -132,6 +132,11 @@ const MEMORY_GAME = [2, 13, 0, 15, 1, 4, 4, 17, 5, 6, 6, 19, 3, 7, 7, 18, 8, 21,
 const ALIKE_GAME = [46, 83, 234, 20, 76, 151, 107, 176, 13, 255, 165];
 const ALIKE_DRAW = [73, 53, 135, 223, 12, 88, 98, 186, 160, 123, 228, 145, 45, 30, 195, 246];
 
+// Tac: Bot against itself, won by the first player moving a stack of three
+// along the middle row, and one settled by the flat stones on top.
+const STONES_GAME = [0, 20, 1, 2, 201, 1, 12, 201, 11, 1427, 211, 23, 1387, 72, 71, 41, 13, 14, 19, 264, 8, 288, 13, 433, 8, 488, 13, 633, 8, 9, 18, 198, 269, 17, 293, 222, 14, 234, 413, 1, 4463];
+const STONES_COUNT = [20, 24, 10, 15, 12, 14, 9, 58, 234, 190, 17, 11, 7, 22, 23, 211, 864, 274, 1412, 233, 58, 313, 233, 18, 9, 389, 338, 19, 4, 12, 232, 8, 418, 18, 569, 19, 3, 2, 618, 18, 217, 11, 228, 13, 312, 798, 393, 12, 1038, 264, 333, 8, 388, 559, 14, 608, 388, 634, 13, 212, 393, 43, 269, 664, 318, 12, 18, 34, 15, 17];
+
 const replay = (game: LocalCafeGame, moves: readonly number[]) => moves.reduce(playLocal, game);
 
 const PREVIEWS: Record<string, () => LocalCafeGame> = {
@@ -155,6 +160,11 @@ const PREVIEWS: Record<string, () => LocalCafeGame> = {
   "alike-last": () => replay(startLocal("alike", "a", "b"), ALIKE_GAME.slice(0, 10)),
   "alike-end": () => replay(startLocal("alike", "a", "b"), ALIKE_GAME),
   "alike-draw": () => replay(startLocal("alike"), ALIKE_DRAW),
+  stones: () => replay(startLocal("stones", "a", "b"), STONES_GAME.slice(0, 10)),
+  "stones-stacks": () => replay(startLocal("stones", "a", "b"), STONES_GAME.slice(0, 38)),
+  "stones-last": () => replay(startLocal("stones", "a", "b"), STONES_GAME.slice(0, 40)),
+  "stones-end": () => replay(startLocal("stones", "a", "b"), STONES_GAME),
+  "stones-count": () => replay(startLocal("stones", "a", "b"), STONES_COUNT),
 };
 
 export const CAFE_PREVIEWS = Object.keys(PREVIEWS);
