@@ -105,8 +105,10 @@ onFlowComplete:
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: "${OUT}/check-swoop-paused"
+# The Continue button by its place: "Continue" also names the sideways card's
+# full-screen backdrop, and Maestro taps that in its middle, on the card.
 - tapOn:
-    text: "Continue"
+    point: "61%, 61%"
     waitToSettleTimeoutMs: 100
 - extendedWaitUntil:
     notVisible: "Game paused"
