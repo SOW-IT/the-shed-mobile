@@ -904,7 +904,7 @@ export const WorldScreen = ({
     const spot = arcadeSpotOf(latest.people);
     arcadeAt.current = spot;
     const walk = latest.people.find((p) => p.isMe)?.walk;
-    if (walk && arcadeSpotAt({ x: walk.toX, z: walk.toZ }) === null) latest.walkTo(spot.x, spot.z);
+    if (walk && (walk.toX !== spot.x || walk.toZ !== spot.z)) latest.walkTo(spot.x, spot.z);
   }, [watchArcade, arcadeOpen, hasWalk]);
 
   // Two people who came to the arcade at once can pick the same spot; the

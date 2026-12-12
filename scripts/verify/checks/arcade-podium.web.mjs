@@ -38,6 +38,41 @@ const expect = async (what, ok) => {
     await page.screenshot({ path: `${OUT}/failed-${failures.length}.png` });
   }
 };
+// The test backend's address, from the socket the app opens to it.
+let backend = null;
+page.on("websocket", (ws) => {
+  const url = new URL(ws.url());
+  if (url.pathname.endsWith("/sync")) backend = `http://${url.host}`;
+});
+// Walks you to exact spots on the ground, as a tap on them would: no tap is that exact.
+const walkTo = async (toX, toZ) => {
+  const token = await page.evaluate(() => localStorage.getItem(Object.keys(localStorage).find((key) => key.startsWith("__convexAuthJWT_"))));
+  const reply = await fetch(`${backend}/api/mutation`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ path: "world:move", args: { toX, toZ }, format: "json" }),
+  }).then((r) => r.json());
+  if (reply.status !== "success" || !reply.value.ok) throw new Error(`couldn't walk to ${toX}, ${toZ}: ${JSON.stringify(reply)}`);
+};
+// Waits until your figure is this far from the arcade's cabinet, on screen.
+const awayFromCabinet = (least, most) =>
+  page
+    .waitForFunction(
+      ([from, to]) => {
+        const middle = (el) => {
+          const box = el?.getBoundingClientRect();
+          return box && { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+        };
+        const me = middle(document.querySelector('[data-testid="world-me"]'));
+        const cabinet = middle(document.querySelector('[aria-label="Arcade"]'));
+        if (!me || !cabinet) return false;
+        const apart = Math.hypot(me.x - cabinet.x, me.y - cabinet.y);
+        return apart >= from && apart < to;
+      },
+      [least, most],
+      { timeout: 20_000 }
+    )
+    .then(() => true, () => false);
 const openArcade = async () => {
   await page.goto(`${BASE}/world?sheet=arcade`);
   await id("world-arcade").waitFor();
@@ -109,6 +144,19 @@ try {
   await expect("the arcade link walks you over to the arcade", walkedOver);
   await expect("the arcade stays open as you walk there", shown("world-arcade"));
   await page.screenshot({ path: `${OUT}/arcade-panel.png` });
+
+  // The same from a Garden arrival spot that's 0.05 from one of the arcade's
+  // overflow spots: being that near one isn't being at the arcade. Opening it
+  // from there used to leave you standing on the path.
+  // The World is opened afresh first: the arcade's own walk may still be on its
+  // way to the server, and would land after this one.
+  await page.goto(`${BASE}/world`);
+  await id("world-me").waitFor({ state: "attached" });
+  await walkTo(0, 5.6);
+  await expect("you start on the path, away from the arcade", awayFromCabinet(140, 240));
+  await openArcade();
+  await expect("the arcade link walks you over from an arrival spot beside an overflow spot", awayFromCabinet(0, 100));
+  await page.screenshot({ path: `${OUT}/arcade-link-from-arrival-spot.png` });
 
   // A game goes full screen; leaving it comes back to the World.
   await id("games-open-runner").click();
