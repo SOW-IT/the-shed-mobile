@@ -26,6 +26,8 @@ const TIMEOUT_MS = 60_000;
 const WIDE = { width: 900, height: 430 };
 // Rank 3 of each (JOB_SKILL_TABLE in shared/plainsJobs.ts).
 const BLINK_UNITS = 5.11;
+// Further than this between two frames is a blink: a step or a bump goes nowhere near it.
+const JUMP_UNITS = 3;
 const LIGHT_HEAL = 64;
 const SANCTUARY_HEAL = 15;
 const SHIELD_MS = 5000;
@@ -42,11 +44,15 @@ const expect = async (page, what, ok) => {
 
 // Keeps what each frame drew: where the Mage stands, every zone and heal by its id, and which test ids were ever
 // in the page (a burst is gone again in under half a second).
-const traceFrames = () => {
-  window.seen = { me: null, zones: [], heals: [], ids: {}, charging: null, now: 0 };
+const traceFrames = (jump) => {
+  window.seen = { me: null, landed: null, zones: [], heals: [], ids: {}, charging: null, now: 0 };
   window.plainsTrace = (frame) => {
     const seen = window.seen;
+    const was = seen.me;
     seen.me = { id: frame.me.id, x: frame.me.x, z: frame.me.z };
+    // Where a blink lands, kept from the frame that draws the jump: read later, a snail's bump is in it too (9 HP and
+    // 5.47 units on run 48931692472, 12 Dec 2026).
+    if (was && !seen.landed && Math.hypot(seen.me.x - was.x, seen.me.z - was.z) > jump) seen.landed = { ...seen.me };
     seen.now = frame.now;
     seen.charging = frame.skills.charging;
     for (const effect of frame.effects) {
@@ -65,7 +71,7 @@ const hpText = () => {
 
 const signIn = async (who) => {
   const context = await browser.newContext({ ...PINNED, viewport: WIDE, deviceScaleFactor: 2 });
-  await context.addInitScript(traceFrames);
+  await context.addInitScript(traceFrames, JUMP_UNITS);
   const page = await context.newPage();
   page.setDefaultTimeout(TIMEOUT_MS);
   await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(person(who).email)}&secret=${encodeURIComponent(SECRET)}`);
@@ -130,6 +136,12 @@ const ringKey = (page, name) =>
   }, `${name}, ready`, { timeout: 30_000 }).then((handle) => handle.jsonValue());
 const zoneOf = (page, skill) => page.waitForFunction((skill) => window.seen.zones.find((zone) => zone.skill === skill) ?? null, skill, { timeout: 10_000 }).then((zone) => zone.jsonValue(), () => null);
 const drew = (page, id) => page.waitForFunction((id) => window.seen.ids[id] === true, id, { timeout: 10_000 }).then(() => true, () => false);
+/** Where the Mage stands, with any earlier jump forgotten: read just before a blink's press. */
+const readyToBlink = (page) => page.evaluate(() => {
+  window.seen.landed = null;
+  return { ...window.seen.me };
+});
+const landingOf = (page) => page.waitForFunction(() => window.seen.landed, undefined, { timeout: 5000 }).then((me) => me.jsonValue(), () => null);
 const gap = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const healsOf = (page) => page.evaluate(() => window.seen.heals.filter((heal) => heal.fighter === window.seen.me.id).map((heal) => heal.amount));
 const hpAtLeast = (page, want) => page.waitForFunction(({ want, source }) => (new Function(`return (${source})`)()()?.hp ?? 0) >= want, { want, source: hpText.toString() }, { timeout: 8000 }).then(() => true, () => false);
@@ -141,7 +153,7 @@ try {
   await warper.screenshot({ path: `${OUT}/plains-mage-upgrades-1-tree-warp.png` });
   await intoPlains(warper);
   await walkEast(warper);
-  const start = await warper.evaluate(() => ({ ...window.seen.me }));
+  const start = await readyToBlink(warper);
   await warper.keyboard.press(await ringKey(warper, "Warp"));
   const hole = await zoneOf(warper, "warp");
   await expect(warper, "Warp opens a wormhole", hole !== null);
@@ -149,7 +161,8 @@ try {
     await expect(warper, `the wormhole opens where the Mage left (${gap(hole, start).toFixed(2)} units from it)`, gap(hole, start) < 0.3);
     await expect(warper, "the wormhole is drawn", drew(warper, "plains-zone-warp"));
     await warper.screenshot({ path: `${OUT}/plains-mage-upgrades-2-warp.png` });
-    const landed = await warper.waitForFunction(({ at, far }) => (Math.hypot(window.seen.me.x - at.x, window.seen.me.z - at.z) > far ? { ...window.seen.me } : null), { at: hole, far: BLINK_UNITS - 0.3 }, { timeout: 5000 }).then((me) => me.jsonValue(), () => null);
+    const landed = await landingOf(warper);
+    console.log(`Warp: landed ${landed ? gap(landed, hole).toFixed(2) : "nowhere"} from the wormhole; now ${gap(await warper.evaluate(() => window.seen.me), hole).toFixed(2)}`);
     await expect(warper, `the Mage lands ${BLINK_UNITS} units from the wormhole (got ${landed ? gap(landed, hole).toFixed(2) : "no move"})`, landed !== null && Math.abs(gap(landed, hole) - BLINK_UNITS) < 0.3);
   }
   const before = await warper.evaluate(hpText);
@@ -179,7 +192,7 @@ try {
   await nova.screenshot({ path: `${OUT}/plains-mage-upgrades-5-tree-nova.png` });
   await intoPlains(nova);
   await walkEast(nova);
-  const from = await nova.evaluate(() => ({ ...window.seen.me }));
+  const from = await readyToBlink(nova);
   await nova.keyboard.press(await ringKey(nova, "Nova Step"));
   const burst = await zoneOf(nova, "novastep");
   // Two frames of a burst that lasts under half a second: its start and its spread.
@@ -189,8 +202,8 @@ try {
   if (burst) {
     await expect(nova, `the burst is ${BLINK_UNITS} units from where the Mage stood (got ${gap(burst, from).toFixed(2)})`, Math.abs(gap(burst, from) - BLINK_UNITS) < 0.3);
     await expect(nova, "the burst is drawn", drew(nova, "plains-zone-novastep"));
-    const stands = await nova.waitForFunction((at) => (Math.hypot(window.seen.me.x - at.x, window.seen.me.z - at.z) < 0.3 ? true : null), burst, { timeout: 5000 }).then(() => true, () => false);
-    await expect(nova, "the Mage lands where the burst is", stands);
+    const landed = await landingOf(nova);
+    await expect(nova, `the Mage lands where the burst is (${landed ? `${gap(landed, burst).toFixed(2)} units off` : "no move"})`, landed !== null && gap(landed, burst) < 0.3);
   }
   const hurt = await nova.evaluate(hpText);
   await expect(nova, `the Nova Step Mage starts hurt enough for three heals (${hurt.hp} / ${hurt.top})`, hurt.top - hurt.hp >= 3 * SANCTUARY_HEAL);
