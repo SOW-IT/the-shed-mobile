@@ -1,40 +1,5 @@
 [
   {
-    "role": "input",
-    "pattern": "^(Search people, roles or teams in every year|Search members…|Search approved songs)$",
-    "reason": "TODO: the search inputs are 18pt tall inside a taller search bar, and on web only the input takes the click. Make the whole bar focus the input."
-  },
-  {
-    "role": "input",
-    "pattern": "^(Date|Time|Needed by)$",
-    "reason": "TODO: the web date and time inputs (src/components/DateInputs.web.tsx) are 42pt tall."
-  },
-  {
-    "role": "checkbox",
-    "pattern": "^.+, \\d+ (person|people|events?)$",
-    "reason": "TODO: the org and calendar filter chips are 36pt tall."
-  },
-  {
-    "role": "checkbox",
-    "pattern": "^(Email these \\d+ people|Also email everyone)$",
-    "reason": "TODO: the announcement email checkboxes are 26pt tall."
-  },
-  {
-    "reason": "TODO: the announcement's 'Show all' link is 16pt tall.",
-    "pattern": "^Show all \\d+$"
-  },
-  {
-    "role": "button",
-    "pattern": "^(Nudge approver|Nudge again in .+)$",
-    "reason": "TODO: the request card's Nudge pill (src/components/MyRequests.tsx) is 40pt; it's its own Pressable, not an IconButton."
-  },
-  {
-    "role": "switch",
-    "pattern": "^Only staff who haven't signed in: ",
-    "routes": ["/admin", "/admin?tab=teams", "/admin?tab=system"],
-    "reason": "TODO: the admin staff filter switch row is 36pt tall."
-  },
-  {
     "role": "button",
     "label": "Back to the games",
     "routes": ["/games/shooter", "/games/runner", "/games/glider", "/games/runner?preview=double", "/games/runner?preview=tall", "/games/runner?preview=wide", "/games/runner?preview=hang", "/games/glider?preview=dive", "/games/glider?preview=launch", "/games/glider?preview=high", "/games/glider?preview=world", "/games/glider?preview=world3", "/games/glider?preview=world6", "/games/glider?preview=night", "/games/slicer", "/games/slicer?preview=start", "/games/slicer?preview=midwave", "/games/slicer?preview=combo", "/games/slicer?preview=hazard", "/games/slicer?preview=late", "/games/slicer?preview=over"],
@@ -74,17 +39,7 @@
     "reason": "TODO: the insights chart's year bars are 36pt wide."
   },
   {
-    "pattern": "^events-edit$",
-    "reason": "TODO: the attendance weekly's Edit pill is 32pt."
-  },
-  {
     "pattern": "^profile-version$",
     "reason": "The version line is a hidden easter egg, not a control: it looks like text and keeps a plain cursor on purpose."
-  },
-  {
-    "role": "div",
-    "pattern": "^20\\d\\d$",
-    "routes": ["/mentoring", "/admin", "/admin?tab=teams", "/admin?tab=system"],
-    "reason": "TODO: the floating year picker is 41pt tall."
   }
 ]

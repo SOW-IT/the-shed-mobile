@@ -1,4 +1,5 @@
 import { AppIcon, type AppIconName } from "@/components/ui/icon";
+import { CHROME_MAX_FONT_SCALE } from "@/components/ui/styles";
 import { useWideLayout } from "@/components/nav/layout";
 import { headerPlacement, type ScreenHeader as ScreenHeaderSpec } from "@/lib/screenHeader";
 import { radius, spacing, typography, useAppTheme } from "@/theme";
@@ -33,7 +34,13 @@ const HeaderAction = ({ header }: { header: ScreenHeader }) => {
 const TopBarTitle = ({ title }: { title: string }) => {
   const t = useAppTheme();
   return (
-    <Text style={[typography.headline, { color: t.text }]} numberOfLines={1} accessibilityRole="header" testID="screen-header-title">
+    <Text
+      style={[typography.headline, { color: t.text }]}
+      numberOfLines={1}
+      maxFontSizeMultiplier={CHROME_MAX_FONT_SCALE}
+      accessibilityRole="header"
+      testID="screen-header-title"
+    >
       {title}
     </Text>
   );
