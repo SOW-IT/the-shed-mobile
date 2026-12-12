@@ -1,9 +1,15 @@
 import { describe, expect, test } from "vitest";
-import { floorSlide, mixHex, nearness, project, QUARTER_TURN, REST_YAW, RISE, shadowTip, sidesSeen, SQUASH, squareAt, squareCentre, tableFor, type Solid } from "./table3d";
+import { floorSlide, mixHex, nearness, project, QUARTER_TURN, quarterOf, REST_TILT, REST_YAW, RISE, shadowTip, sideSeen, sidesOf, SLAB, SQUASH, squareAt, squareCentre, tableFor, type Solid } from "./table3d";
+import { TILTS } from "./tableView";
 
 const SE_WIDTH = 276;
 const TALL = 0.98;
 const box: Solid = { shape: "square", w: 0.6, h: TALL, wood: "light" };
+/** The sides of a square piece the viewer can see. */
+const sidesSeen = (solid: Solid, yaw: number) =>
+  sidesOf(solid)
+    .map(({ id, length, ...side }) => ({ id, length, ...sideSeen(side, yaw + (solid.turn ?? 0), SQUASH) }))
+    .filter((side) => side.facing > 0);
 const YAWS = [REST_YAW, 0, 0.4, REST_YAW + QUARTER_TURN, REST_YAW - QUARTER_TURN, REST_YAW + 2 * QUARTER_TURN];
 
 describe("the 3D table", () => {
@@ -55,27 +61,48 @@ describe("the 3D table", () => {
     expect(table.cell * SQUASH).toBeGreaterThanOrEqual(44);
   });
 
-  test("the board and the tallest piece on it stay inside the view all the way round, and the view keeps its size", () => {
-    const rest = tableFor(4, 340, REST_YAW, TALL);
-    for (let yaw = -Math.PI; yaw <= Math.PI; yaw += 0.05) {
-      const table = tableFor(4, 340, yaw, TALL);
-      expect(table.height).toBeCloseTo(rest.height);
-      expect(table.rest).toBeCloseTo(rest.cell);
-      for (const [x, y] of [[-2.16, -2.16], [2.16, -2.16], [-2.16, 2.16], [2.16, 2.16]]) {
-        const at = project(table, x, y);
-        expect(at.x).toBeGreaterThanOrEqual(-0.01);
-        expect(at.x).toBeLessThanOrEqual(340.01);
-        expect(at.y).toBeGreaterThanOrEqual(-0.01);
-        expect(at.y).toBeLessThanOrEqual(table.height + 0.01);
+  test("the board and the tallest piece on it stay inside the view however it's turned and tilted, and the view keeps its size", () => {
+    for (const [n, tallest] of [[4, TALL], [5, 0.6]]) {
+      const rest = tableFor(n, 340, REST_YAW, tallest);
+      const edge = n / 2 + 0.16;
+      const back = (n - 1) / 2;
+      for (let yaw = -Math.PI; yaw <= Math.PI; yaw += 0.05) {
+        for (const tilt of [TILTS.min, REST_TILT, TILTS.max]) {
+          const table = tableFor(n, 340, yaw, tallest, tilt);
+          expect(table.height).toBeCloseTo(rest.height);
+          expect(table.rest).toBeCloseTo(rest.cell);
+          for (const [x, y] of [[-edge, -edge], [edge, -edge], [-edge, edge], [edge, edge]]) {
+            for (const z of [0, -SLAB]) {
+              const at = project(table, x, y, z);
+              expect(at.x).toBeGreaterThanOrEqual(-0.01);
+              expect(at.x).toBeLessThanOrEqual(340.01);
+              expect(at.y).toBeGreaterThanOrEqual(-0.01);
+              expect(at.y).toBeLessThanOrEqual(table.height + 0.01);
+            }
+          }
+          for (const [x, y] of [[-back, -back], [back, -back], [-back, back], [back, back]]) {
+            expect(project(table, x, y, tallest).y - 0.34 * table.squash * table.cell).toBeGreaterThanOrEqual(-0.01);
+          }
+        }
       }
     }
-    const back = project(rest, 1.5, -1.5, TALL);
-    expect(back.y - 0.34 * SQUASH * rest.cell).toBeGreaterThanOrEqual(0);
   });
 
-  test("nearer spots are drawn later, and a stack from the bottom up", () => {
-    expect(nearness(0, 0, 1)).toBeGreaterThan(nearness(0, 0, -1));
-    expect(nearness(QUARTER_TURN, 1, 0)).toBeGreaterThan(nearness(QUARTER_TURN, -1, 0));
+  test("nearer spots are drawn later all through a quarter turn, and a stack from the bottom up", () => {
+    expect([-0.1, 0.1, QUARTER_TURN + 0.1, -QUARTER_TURN - 0.1].map(quarterOf)).toEqual([3, 0, 1, 2]);
+    const spots = Array.from({ length: 16 }, (_, square) => squareCentre(4, square));
+    for (let yaw = -Math.PI; yaw <= Math.PI; yaw += 0.07) {
+      const table = tableFor(4, 340, yaw, TALL);
+      const quarter = quarterOf(yaw);
+      for (const a of spots) {
+        for (const b of spots) {
+          // Side by side on the board's own rows or columns: the one lower on the screen is in front.
+          if ((a.x === b.x) === (a.y === b.y)) continue;
+          const lower = project(table, a.x, a.y).y - project(table, b.x, b.y).y;
+          if (Math.abs(lower) > 0.01) expect(Math.sign(nearness(quarter, a.x, a.y) - nearness(quarter, b.x, b.y))).toBe(Math.sign(lower));
+        }
+      }
+    }
     expect(nearness(0, 0, 1, 0.5)).toBeGreaterThan(nearness(0, 0, 1));
     // A stack never jumps in front of the square before it.
     expect(nearness(0, 0, 0, 10)).toBeLessThan(nearness(0, 0, 1));

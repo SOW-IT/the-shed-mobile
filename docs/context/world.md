@@ -149,7 +149,9 @@ _Avoid_: match, lobby
 The Café table game with sixteen wooden pieces on a four by four board, drawn
 in 3D. Each piece has four **traits**: light or dark, tall or short, round or
 square, hollow or filled. The other player picks the piece you place, and
-completing a line of four that share a trait wins.
+completing a line of four that share a trait wins. The board turns and
+tilts under a finger, and zooms with two. A first tap **aims** at a square,
+showing the piece there, and a second places it.
 
 **Café record**:
 Someone's wins, losses and draws at each Café table game, shown on their card.
