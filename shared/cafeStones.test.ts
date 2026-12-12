@@ -28,6 +28,7 @@ import {
   stonesOpening,
   stonesRefusal,
   stonesWhy,
+  stoneToPlace,
   type StoneDirection,
   type StoneKind,
   type StoneMark,
@@ -118,6 +119,17 @@ describe("placing", () => {
     expect(at(second?.cells, 3, 4)).toEqual(["b", "a"]);
     expect(stonesOpening(second?.cells ?? [])).toBe(false);
     expect(at(after(second?.cells ?? [], place(5))?.cells, 5)).toEqual(["a"]);
+  });
+
+  test("the stone a player places next is theirs again as soon as their own first go is down", () => {
+    const empty = board({});
+    const one = after(empty, place(3))?.cells ?? [];
+    const two = after(one, place(4), 2)?.cells ?? [];
+    expect([empty, one, two].map((cells) => stoneToPlace(cells, 1))).toEqual([2, 1, 1]);
+    expect([empty, one, two].map((cells) => stoneToPlace(cells, 2))).toEqual([1, 1, 2]);
+    // It's the colour the rules go on to place, for whoever's go it is.
+    expect(at(one, 3)).toEqual(["b"]);
+    expect(at(two, 4)).toEqual(["a"]);
   });
 
   test("then your own, in any of the three ways, on an empty square only", () => {

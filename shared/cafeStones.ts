@@ -61,6 +61,16 @@ export const stonesLeft = (cells: readonly number[], mark: StoneMark) => leftOf(
 /** Each player's first go places one of the other player's stones: true until both have. */
 export const stonesOpening = (cells: readonly number[]) => cells.reduce((pieces, cell) => pieces + stackOf(cell).owners.length, 0) < 2;
 
+/**
+ * Whose stone `mark` places next: the other player's on its first go, its own
+ * from then on. Once its first go is down the only stone there is the other
+ * player's, so it's back to its own while the other player has theirs.
+ */
+export const stoneToPlace = (cells: readonly number[], mark: StoneMark): StoneMark => {
+  const other: StoneMark = mark === 1 ? 2 : 1;
+  return stonesOpening(cells) && !cells.some((cell) => ownerOf(stackOf(cell)) === other) ? other : mark;
+};
+
 /** The flat stones each player has on top, which settle a game with no path. */
 export const flatsOnTop = (cells: readonly number[], mark: StoneMark) =>
   cells.filter((cell) => {

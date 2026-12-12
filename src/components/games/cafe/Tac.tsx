@@ -24,6 +24,7 @@ import {
   stonesLeft,
   stonesOpening,
   stonesWhy,
+  stoneToPlace,
   type StoneCarry,
   type StoneKind,
   type StoneMark,
@@ -284,7 +285,7 @@ export const Tac = ({ board, side, canMove, onMove, size, calm, winner, names, n
   const left = stonesLeft(cells, me);
   const has = (kind: StoneKind) => (opening ? kind === "flat" : kind === "cap" ? left.cap > 0 : left.stones > 0);
   const kind = has(chosen) ? chosen : (STONE_KINDS.find(has) ?? "flat");
-  const placing = opening ? markOf(otherSide(side)) : me;
+  const placing = stoneToPlace(cells, me);
 
   const steps = !over && hand?.type === "carry" ? hand.steps : null;
   const carry = replay ? replay.steps[replay.at] : steps ? steps[steps.length - 1] : null;
