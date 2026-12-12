@@ -10,7 +10,8 @@ onFlowComplete:
 # A run that's interrupted on a phone: Sky Shooter under Notification Center
 # (the app is covered, not in the background, and its frames keep coming) and
 # then the Home Screen, and Swoop, sideways, with the Home Screen. Each is
-# paused on coming back and goes on with Continue. Read the screenshots: the
+# paused on coming back and goes on with Continue, and its card stays off a
+# screen opened over the game. Read the screenshots: the
 # card is upright in Sky Shooter and sideways, like the game, in Swoop.
 - openLink: "theshedmobile://games"
 - extendedWaitUntil:
@@ -27,6 +28,9 @@ onFlowComplete:
 - tapOn:
     id: game-play-area
     retryTapIfNoChange: false
+    waitToSettleTimeoutMs: 100
+# A game never settles, and Maestro's usual wait for that (8 s) outlasted the
+# run: it was over before it could be covered.
 - swipe:
     start: 50%,0%
     end: 50%,85%
@@ -49,7 +53,9 @@ onFlowComplete:
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: "${OUT}/check-shooter-paused"
-- tapOn: "Continue"
+- tapOn:
+    text: "Continue"
+    waitToSettleTimeoutMs: 100
 - extendedWaitUntil:
     notVisible: "Game paused"
     timeout: 5000
@@ -64,11 +70,18 @@ onFlowComplete:
     visible: "Game paused"
     timeout: 10000
 - takeScreenshot: "${OUT}/check-shooter-paused-home"
-- tapOn: "Leave game"
+# A link opens a screen on top of the paused game, as tapping a push does:
+# the card doesn't follow it there.
+- openLink: "theshedmobile://notifications"
 - extendedWaitUntil:
-    visible:
-      id: games-open-shooter
+    visible: "Notifications"
     timeout: 20000
+- extendedWaitUntil:
+    notVisible: "Game paused"
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: "${OUT}/check-notifications-over-paused"
 - openLink: "theshedmobile://games/glider"
 - waitForAnimationToEnd:
     timeout: 5000
@@ -79,6 +92,7 @@ onFlowComplete:
 - tapOn:
     id: game-play-area
     retryTapIfNoChange: false
+    waitToSettleTimeoutMs: 100
 - extendedWaitUntil:
     notVisible: "Hold to start"
     timeout: 5000
@@ -95,7 +109,9 @@ onFlowComplete:
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: "${OUT}/check-swoop-paused"
-- tapOn: "Continue"
+- tapOn:
+    text: "Continue"
+    waitToSettleTimeoutMs: 100
 - extendedWaitUntil:
     notVisible: "Game paused"
     timeout: 5000
