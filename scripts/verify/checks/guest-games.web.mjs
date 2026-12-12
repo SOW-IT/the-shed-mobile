@@ -173,15 +173,19 @@ await run("phone", { viewport: SE, colorScheme: "light" }, async (on) => {
   await fits("in place of the board");
 
   // Two people sign in on this phone, one after the other. Both are new, so each run of this check finds them without a score.
-  const token = () => page.evaluate(() => Object.entries(localStorage).find(([key]) => key.startsWith("__convexAuthJWT_"))?.[1] ?? null);
+  // Whose token it is: the app swaps the token itself on every load, so a new token isn't a new person.
+  const userNow = () =>
+    page.evaluate(() => {
+      const jwt = Object.entries(localStorage).find(([key]) => key.startsWith("__convexAuthJWT_"))?.[1];
+      return jwt ? JSON.parse(atob(jwt.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).sub.split("|")[0] : null;
+    });
   const as = async (email) => {
-    const before = await token();
+    const before = await userNow();
     await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(email)}&secret=${encodeURIComponent(SECRET)}`);
-    // Signed in as them, not still as the last one.
-    await page.waitForFunction((last) => {
-      const now = Object.entries(localStorage).find(([key]) => key.startsWith("__convexAuthJWT_"))?.[1];
-      return now !== undefined && now !== last;
-    }, before);
+    // The sign-in screen leaves once it has signed the last person out and this one in.
+    await page.waitForURL((url) => !url.pathname.startsWith("/e2e-auth"));
+    const user = await userNow();
+    if (user === null || user === before) throw new Error(`${email} isn't signed in`);
     await page.goto(`${BASE}/games/leaderboard`);
     await id("leaderboard-hub").waitFor();
   };
