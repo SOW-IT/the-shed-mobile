@@ -9,7 +9,7 @@
 // phone and a wide desktop window, and the one-bounce platforms' and tracks'
 // contrast with the page from day through dusk to night. The run that ends plays itself
 // (?autoplay=, test builds only), a practice run that isn't saved.
-import { mkdirSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { pauseClock } from "../../lib/pageClock.mjs";
@@ -21,6 +21,8 @@ const arg = (name) => {
 };
 const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
 const OUT = arg("out") ?? "check-hop";
+const seed = JSON.parse(readFileSync(arg("seed") ?? "sweep-seed.json", "utf8"));
+const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
 const TIMEOUT_MS = 60_000;
 const BEST = 160;
 
@@ -185,7 +187,7 @@ await run("phone", { width: 390, height: 844 }, async (page) => {
   await page.screenshot({ path: `${OUT}/hop-start.png` });
 
   // The picker keeps its arrow keys: choosing doesn't start the run.
-  await id(page, "character-mine").focus();
+  await id(page, "character-original").focus();
   await page.keyboard.press("ArrowRight");
   await expect(page, "phone: → in the picker picks Sij", id(page, "character-sij").getAttribute("aria-checked").then((v) => v === "true"));
   await page.keyboard.press("ArrowRight");
@@ -446,9 +448,9 @@ await run("phone-run", { width: 390, height: 844 }, async (page) => {
   const final = Number((await id(page, "game-final-score").textContent())?.replace(/,/g, ""));
   await expect(page, `phone: the run climbed past its target before falling off (${final})`, final >= 500);
 
-  // The game-over card's Leaderboard shows the arcade's menu over the game, on Hop's board, and its Play starts a new run.
+  // The game-over card's Leaderboard shows the arcade's menu over the game, saying to sign in (this part is signed out), and its Play starts a new run.
   await page.getByRole("button", { name: "Leaderboard" }).click();
-  await id(page, "leaderboard-page-hop").waitFor();
+  await id(page, "leaderboard-guest").waitFor();
   await expect(page, "phone: the leaderboard opens over the game, not on a route of its own", (async () => /\/games\/hop/.test(page.url()) && (await id(page, "leaderboard-screen").isVisible()))());
   await page.screenshot({ path: `${OUT}/hop-leaderboard.png` });
   await id(page, "leaderboard-play").click();
@@ -492,6 +494,9 @@ await run("propeller", { width: 390, height: 844 }, async (page) => {
 
 // Hop v2's leaderboard: two tabs, named as players know them, the new board first.
 await run("leaderboard-tabs", { width: 390, height: 844 }, async (page) => {
+  // The boards need an account.
+  await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(seed.people.admin)}&secret=${encodeURIComponent(SECRET)}`);
+  await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
   await page.goto(`${BASE}/games/leaderboard?game=hop`);
   const current = page.getByLabel("Hop v2 leaderboard", { exact: true }).first();
   const legacy = page.getByLabel("Hop v1 (legacy) leaderboard", { exact: true }).first();

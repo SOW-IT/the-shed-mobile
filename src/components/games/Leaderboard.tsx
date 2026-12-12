@@ -171,21 +171,8 @@ const GamePage = ({ game }: { game: GameId }) => {
           }}
         />
       ) : null}
-      <SignedOutNote />
       <Board key={version} game={game} version={version} />
     </ScrollView>
-  );
-};
-
-/** Why your scores aren't on the board, signed out; nothing else says. */
-const SignedOutNote = () => {
-  const t = useAppTheme();
-  const { isAuthenticated, isLoading } = useConvexAuth();
-  if (isAuthenticated || isLoading) return null;
-  return (
-    <View style={[styles.device, { backgroundColor: t.primarySoft }]}>
-      <Text style={[typography.caption, { color: t.dark ? t.text : t.primary }]}>Sign in and your scores go on the leaderboard.</Text>
-    </View>
   );
 };
 
@@ -204,7 +191,6 @@ export const LeaderboardHub = ({ onGame }: { onGame: (game: GameId) => void }) =
   const bests = useBests();
   return (
     <View style={styles.boardGap} testID="leaderboard-hub">
-      <SignedOutNote />
       {offline ? <OfflineNote testID="leaderboard-hub-offline" /> : null}
       <Card style={styles.list}>
         {GAME_IDS.map((game, index) => {

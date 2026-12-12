@@ -58,6 +58,40 @@ describe("persisted", () => {
     expect(best.get()).toBe(200);
   });
 
+  it("commits a change only once it's saved", async () => {
+    const queue = persisted<number>("test.commit", Number, 0, String);
+    const seen: number[] = [];
+    queue.subscribe(() => seen.push(queue.get()));
+    const failed = queue.commit(() => 7);
+    await settle();
+    expect(queue.get()).toBe(0);
+    writes[0].finish(false);
+    expect(await failed).toBe(false);
+    expect(queue.get()).toBe(0);
+    const saved = queue.commit(() => 7);
+    await settle();
+    writes[1].finish(true);
+    expect(await saved).toBe(true);
+    expect(seen).toEqual([7]);
+  });
+
+  it("commits onto a change made while it was saving", async () => {
+    const queue = persisted<number>("test.commit-race", Number, 0, String);
+    const committed = queue.commit((current) => current + 100);
+    await settle();
+    const other = queue.update((current) => current + 1);
+    await settle();
+    writes[0].finish(true);
+    await settle();
+    writes[1].finish(true);
+    expect(await committed).toBe(true);
+    await settle();
+    writes[2].finish(true);
+    await other;
+    expect(writes.map((w) => w.value)).toEqual(["100", "101", "101"]);
+    expect(queue.get()).toBe(101);
+  });
+
   it("skips a change that leaves a saved value alone", async () => {
     const best = persisted<number>("test.same", Number, 0, String);
     const first = best.update(() => 5);

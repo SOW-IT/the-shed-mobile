@@ -13,6 +13,9 @@ const CARA = "cara@sow.org.au";
 const DAN = "dan@sow.org.au";
 const EVE = "eve@sow.org.au";
 
+/** Someone signed in with no score: signed out, the boards are empty. */
+const reader = (t: T) => asUser(t, "reader@sow.org.au");
+
 const run = (runId: string, score: number, game: ScoreGameId = "runner") => ({
   runId,
   game,
@@ -38,10 +41,10 @@ const paidRows = (t: T) =>
   );
 
 describe("Garden Dash", () => {
-  test("its v2 board takes scores, reads signed out, and pays nothing until 10 people have a score", async () => {
+  test("its v2 board takes scores and pays nothing until 10 people have a score", async () => {
     const t = newConvex();
     expect(await t.query(api.gameScores.myLeaderboardPlace, { game: "chase", version: 2 })).toBeNull();
-    expect((await t.query(api.gameScores.leaderboard, { game: "chase", version: 2 })).top).toEqual([]);
+    expect((await reader(t).query(api.gameScores.leaderboard, { game: "chase", version: 2 })).top).toEqual([]);
     const anna = asUser(t, ANNA);
     const result = await anna.mutation(api.gameScores.submitScores, {
       scores: [v2("run-anna-dash", 900, "chase"), { ...run("run-anna-dash1", 900, "chase"), version: 1 }],
@@ -50,7 +53,7 @@ describe("Garden Dash", () => {
     expect(result.rejected.map((r) => r.runId)).toEqual(["run-anna-dash1"]);
     expect(result.coins).toEqual([]);
     expect(await anna.query(api.gameScores.myLeaderboardPlace, { game: "chase", version: 2 })).toEqual({ score: 900, rank: 1 });
-    expect((await t.query(api.gameScores.leaderboard, { game: "chase", version: 2 })).top.map((row) => row.score)).toEqual([900]);
+    expect((await reader(t).query(api.gameScores.leaderboard, { game: "chase", version: 2 })).top.map((row) => row.score)).toEqual([900]);
   });
 });
 
@@ -58,7 +61,7 @@ describe("Slicer", () => {
   test("its v2 board takes scores, turns away a v1 run and one too quick to be real, and pays nothing until 10 people have a score", async () => {
     const t = newConvex();
     expect(await t.query(api.gameScores.myLeaderboardPlace, { game: "slicer", version: 2 })).toBeNull();
-    expect((await t.query(api.gameScores.leaderboard, { game: "slicer", version: 2 })).top).toEqual([]);
+    expect((await reader(t).query(api.gameScores.leaderboard, { game: "slicer", version: 2 })).top).toEqual([]);
     const anna = asUser(t, ANNA);
     const result = await anna.mutation(api.gameScores.submitScores, {
       scores: [v2("run-anna-slicer", 240, "slicer"), { ...run("run-anna-slicer1", 240, "slicer"), version: 1 }, v2("run-anna-slicerfast", 9_000, "slicer")],
@@ -70,14 +73,14 @@ describe("Slicer", () => {
     ]);
     expect(result.coins).toEqual([]);
     expect(await anna.query(api.gameScores.myLeaderboardPlace, { game: "slicer", version: 2 })).toEqual({ score: 240, rank: 1 });
-    expect((await t.query(api.gameScores.leaderboard, { game: "slicer", version: 2 })).top.map((row) => row.score)).toEqual([240]);
+    expect((await reader(t).query(api.gameScores.leaderboard, { game: "slicer", version: 2 })).top.map((row) => row.score)).toEqual([240]);
   });
 });
 
 describe("Crossing", () => {
   test("its v2 board takes scores and turns away a v1 run or one too quick to be real", async () => {
     const t = newConvex();
-    expect((await t.query(api.gameScores.leaderboard, { game: "crossing", version: 2 })).top).toEqual([]);
+    expect((await reader(t).query(api.gameScores.leaderboard, { game: "crossing", version: 2 })).top).toEqual([]);
     const anna = asUser(t, ANNA);
     const result = await anna.mutation(api.gameScores.submitScores, {
       scores: [v2("run-anna-cross", 180, "crossing"), { ...run("run-anna-cross1", 180, "crossing"), version: 1 }, v2("run-anna-crossfast", 9_000, "crossing")],
@@ -117,7 +120,7 @@ describe("Crossing", () => {
 describe("Snakes", () => {
   test("its v2 board takes scores and turns away a v1 run or one too quick to be real", async () => {
     const t = newConvex();
-    expect((await t.query(api.gameScores.leaderboard, { game: "snakes", version: 2 })).top).toEqual([]);
+    expect((await reader(t).query(api.gameScores.leaderboard, { game: "snakes", version: 2 })).top).toEqual([]);
     const anna = asUser(t, ANNA);
     const result = await anna.mutation(api.gameScores.submitScores, {
       scores: [v2("run-anna-snakes", 240, "snakes"), { ...run("run-anna-snakes1", 240, "snakes"), version: 1 }, v2("run-anna-snakesfast", 14_000, "snakes")],
@@ -156,7 +159,7 @@ describe("Snakes", () => {
 describe("Doubles", () => {
   test("its v2 board takes scores and turns away a v1 run or one too quick to be real", async () => {
     const t = newConvex();
-    expect((await t.query(api.gameScores.leaderboard, { game: "doubles", version: 2 })).top).toEqual([]);
+    expect((await reader(t).query(api.gameScores.leaderboard, { game: "doubles", version: 2 })).top).toEqual([]);
     const anna = asUser(t, ANNA);
     const result = await anna.mutation(api.gameScores.submitScores, {
       scores: [v2("run-anna-doubles", 20_000, "doubles"), { ...run("run-anna-doubles1", 2_000, "doubles"), version: 1 }, v2("run-anna-doublesfast", 90_000, "doubles")],
@@ -167,14 +170,14 @@ describe("Doubles", () => {
       { runId: "run-anna-doublesfast", reason: "That score is too high for how long the run lasted." },
     ]);
     expect(await anna.query(api.gameScores.myLeaderboardPlace, { game: "doubles", version: 2 })).toEqual({ score: 20_000, rank: 1 });
-    expect((await t.query(api.gameScores.hub, {})).find((row) => row.game === "doubles")).toMatchObject({ leader: { score: 20_000 } });
+    expect((await reader(t).query(api.gameScores.hub, {})).find((row) => row.game === "doubles")).toMatchObject({ leader: { score: 20_000 } });
   });
 });
 
 describe("Stack", () => {
   test("its v2 board takes scores and turns away a v1 run or one too quick to be real", async () => {
     const t = newConvex();
-    expect((await t.query(api.gameScores.leaderboard, { game: "stack", version: 2 })).top).toEqual([]);
+    expect((await reader(t).query(api.gameScores.leaderboard, { game: "stack", version: 2 })).top).toEqual([]);
     const anna = asUser(t, ANNA);
     const result = await anna.mutation(api.gameScores.submitScores, {
       scores: [v2("run-anna-stack", 500, "stack"), { ...run("run-anna-stack1", 500, "stack"), version: 1 }, v2("run-anna-stackfast", 2_000, "stack")],
@@ -204,7 +207,7 @@ describe("versions", () => {
     const second = await anna.query(api.gameScores.leaderboard, { game: "runner", version: 2 });
     expect(second.top.map((row) => row.score)).toEqual([400]);
     expect(await anna.query(api.gameScores.myLeaderboardPlace, { game: "runner", version: 2 })).toEqual({ score: 400, rank: 1 });
-    const page = await t.query(api.gameScores.leaderboardPage, { game: "runner", version: 2, paginationOpts: { numItems: 10, cursor: null } });
+    const page = await reader(t).query(api.gameScores.leaderboardPage, { game: "runner", version: 2, paginationOpts: { numItems: 10, cursor: null } });
     expect(page.page.map((row) => row.score)).toEqual([400]);
     await anna.mutation(api.gameScores.submitScores, { scores: [run("run-anna-old2", 100), v2("run-anna-new2", 500)] });
     expect(await bests(t)).toEqual([
@@ -299,7 +302,7 @@ describe("versions", () => {
         [player(8), 10, 3, hop],
       ].sort()
     );
-    const podium = await t.query(api.gameScores.podium, { game: "hop", version: 2 });
+    const podium = await reader(t).query(api.gameScores.podium, { game: "hop", version: 2 });
     expect(podium.map((row) => row.score)).toEqual([2_000, 1_200, 800]);
   });
 
@@ -395,7 +398,7 @@ describe("submitScores", () => {
       [ANNA, "runner", 10, "run-anna-ok"],
       [ANNA, "glider", 9_000, "run-anna-swoop"],
     ]);
-    expect((await t.query(api.gameScores.leaderboard, { game: "glider" })).top.map((row) => row.score)).toEqual([9_000]);
+    expect((await reader(t).query(api.gameScores.leaderboard, { game: "glider" })).top.map((row) => row.score)).toEqual([9_000]);
   });
 
   test("refuses an oversized batch", async () => {
@@ -406,12 +409,12 @@ describe("submitScores", () => {
 });
 
 describe("leaderboard", () => {
-  test("anyone can read it, signed out too, with no best of their own", async () => {
+  test("anyone signed in can read it, with no best of their own until they've a score", async () => {
     const t = newConvex();
-    expect(await t.query(api.gameScores.leaderboard, { game: "runner" })).toEqual({ top: [], me: null });
+    expect(await reader(t).query(api.gameScores.leaderboard, { game: "runner" })).toEqual({ top: [], me: null });
     const best = run("run-anna-1", 300);
     await asUser(t, ANNA).mutation(api.gameScores.submitScores, { scores: [best] });
-    expect(await t.query(api.gameScores.leaderboard, { game: "runner" })).toEqual({
+    expect(await reader(t).query(api.gameScores.leaderboard, { game: "runner" })).toEqual({
       top: [{ id: expect.any(String), rank: 1, name: "anna", score: 300, playedAt: best.playedAt, isMe: false }],
       me: null,
     });
@@ -484,7 +487,7 @@ describe("leaderboard pages", () => {
 
   test("an empty game has one empty, finished page", async () => {
     const t = newConvex();
-    const page = await t.query(api.gameScores.leaderboardPage, {
+    const page = await reader(t).query(api.gameScores.leaderboardPage, {
       game: "runner",
       paginationOpts: { numItems: 10, cursor: null },
     });
@@ -499,7 +502,7 @@ describe("leaderboard pages", () => {
     let cursor: string | null = null;
     let pages = 0;
     for (;;) {
-      const result: { page: { score: number }[]; isDone: boolean; continueCursor: string } = await t.query(
+      const result: { page: { score: number }[]; isDone: boolean; continueCursor: string } = await reader(t).query(
         api.gameScores.leaderboardPage,
         { game: "flappy", paginationOpts: { numItems: 10, cursor } }
       );
@@ -525,8 +528,8 @@ describe("leaderboard pages", () => {
       ["ben", 700, false],
       ["Anna Lee", 500, true],
     ]);
-    const signedOut = await t.query(api.gameScores.leaderboardPage, args);
-    expect(signedOut.page.every((row) => !row.isMe)).toBe(true);
+    const readers = await reader(t).query(api.gameScores.leaderboardPage, args);
+    expect(readers.page.every((row) => !row.isMe)).toBe(true);
   });
 
   test("each row carries the date of that person's best run, not of a later lower one", async () => {
@@ -536,12 +539,12 @@ describe("leaderboard pages", () => {
     await anna.mutation(api.gameScores.submitScores, { scores: [best] });
     await anna.mutation(api.gameScores.submitScores, { scores: [run("run-anna-2", 200)] });
     const args = { game: "runner" as const, paginationOpts: { numItems: 10, cursor: null } };
-    expect((await t.query(api.gameScores.leaderboardPage, args)).page.map((row) => [row.score, row.playedAt])).toEqual([
+    expect((await reader(t).query(api.gameScores.leaderboardPage, args)).page.map((row) => [row.score, row.playedAt])).toEqual([
       [500, best.playedAt],
     ]);
     const better = run("run-anna-3", 800);
     await anna.mutation(api.gameScores.submitScores, { scores: [better] });
-    expect((await t.query(api.gameScores.leaderboardPage, args)).page.map((row) => [row.score, row.playedAt])).toEqual([
+    expect((await reader(t).query(api.gameScores.leaderboardPage, args)).page.map((row) => [row.score, row.playedAt])).toEqual([
       [800, better.playedAt],
     ]);
   });
@@ -549,7 +552,7 @@ describe("leaderboard pages", () => {
   test("refuses a page bigger than the limit", async () => {
     const t = newConvex();
     await expect(
-      t.query(api.gameScores.leaderboardPage, {
+      reader(t).query(api.gameScores.leaderboardPage, {
         game: "runner",
         paginationOpts: { numItems: MAX_PAGE_SIZE + 1, cursor: null },
       })
@@ -581,26 +584,26 @@ const seedBoard = (t: T, game: GameId, scores: readonly [string, number][], vers
 describe("hub", () => {
   test("lists every game's current board: its leader, and how many players its coins still wait for", async () => {
     const t = newConvex();
-    const empty = await t.query(api.gameScores.hub, {});
+    const empty = await reader(t).query(api.gameScores.hub, {});
     expect(empty.map((row) => row.game)).toEqual([...GAME_IDS]);
     expect(empty.every((row) => row.leader === null && row.entries === 0 && row.needed === PAYOUT_MIN_ENTRIES)).toBe(true);
     await seedBoard(t, "runner", [[ANNA, 300], [BEN, 900], [CARA, 500]]);
     await seedBoard(t, "hop", Array.from({ length: PAYOUT_MIN_ENTRIES + 3 }, (_, i) => [player(i), 100 + i] as [string, number]));
     // A legacy board's scores aren't the game's current ones.
     await seedBoard(t, "flappy", [[DAN, 77]], 1);
-    const hub = await t.query(api.gameScores.hub, {});
+    const hub = await reader(t).query(api.gameScores.hub, {});
     const row = (game: GameId) => hub.find((entry) => entry.game === game);
     expect(row("runner")).toEqual({ game: "runner", leader: { name: "ben", score: 900 }, entries: 3, needed: PAYOUT_MIN_ENTRIES });
     expect(row("hop")).toMatchObject({ leader: { score: 100 + PAYOUT_MIN_ENTRIES + 2 }, entries: PAYOUT_MIN_ENTRIES });
     expect(row("flappy")).toMatchObject({ leader: null, entries: 0 });
-    // The same answer for everyone: it reads nothing about the caller.
+    // The same answer for everyone signed in.
     expect(await asUser(t, ANNA).query(api.gameScores.hub, {})).toEqual(hub);
   });
 
   test("reads at most the players a board's coins wait for, however long the board is", async () => {
     const t = newConvex();
     await seedBoard(t, "runner", Array.from({ length: 60 }, (_, i) => [player(i), 1_000 + i] as [string, number]));
-    const read = await t.run(async (ctx) => {
+    const read = await reader(t).run(async (ctx) => {
       const before = await ctx.meta.getTransactionMetrics();
       await ctx.runQuery(api.gameScores.hub, {});
       const after = await ctx.meta.getTransactionMetrics();
@@ -633,10 +636,36 @@ describe("my places", () => {
   });
 });
 
+describe("signed out", () => {
+  test("no board, podium, hub or place gives anyone's name, score or look, on any version", async () => {
+    const t = newConvex();
+    await asUser(t, ANNA).mutation(api.world.saveLook, { look: { skin: 2, hair: 3, hairColour: 1, shirt: 4 } });
+    for (const game of GAME_IDS) for (const version of [1, 2, 3]) await seedBoard(t, game, [[ANNA, 300], [BEN, 900], [CARA, 500]], version);
+    for (const game of GAME_IDS) {
+      for (const version of [undefined, 1, 2, 3]) {
+        expect(await t.query(api.gameScores.leaderboard, { game, version })).toEqual({ top: [], me: null });
+        expect(await t.query(api.gameScores.podium, { game, version })).toEqual([]);
+        expect(await t.query(api.gameScores.leaderboardPage, { game, version, paginationOpts: { numItems: 10, cursor: null } })).toEqual({
+          page: [],
+          isDone: true,
+          continueCursor: "",
+        });
+        expect(await t.query(api.gameScores.myLeaderboardPlace, { game, version })).toBeNull();
+      }
+    }
+    // Every game has a row, so a released app's hub says "No scores yet" and not "…".
+    expect(await t.query(api.gameScores.hub, {})).toEqual(GAME_IDS.map((game) => ({ game, leader: null, entries: 0, needed: 0 })));
+    expect(await t.query(api.gameScores.myPlaces, {})).toBeNull();
+    expect(await t.query(api.gameScores.myBests, { current: true })).toBeNull();
+    // The same boards are there for someone signed in.
+    expect(await reader(t).query(api.gameScores.podium, { game: "runner", version: 2 })).toHaveLength(3);
+  });
+});
+
 describe("podium", () => {
   test("is empty until someone scores, then the top three, best first, with their World looks", async () => {
     const t = newConvex();
-    expect(await t.query(api.gameScores.podium, { game: "runner" })).toEqual([]);
+    expect(await reader(t).query(api.gameScores.podium, { game: "runner" })).toEqual([]);
     const look = { skin: 2, hair: 3, hairColour: 1, shirt: 4 };
     await asUser(t, ANNA).mutation(api.world.saveLook, { look });
     const scores: [string, number][] = [[ANNA, 300], [BEN, 900], [CARA, 500], [DAN, 100]];
@@ -652,14 +681,14 @@ describe("podium", () => {
       [500, false, withHeight(lookFor(CARA), CARA)],
       [300, true, withHeight(look, ANNA)],
     ]);
-    expect((await t.query(api.gameScores.podium, { game: "runner" })).every((row) => !row.isMe)).toBe(true);
+    expect((await reader(t).query(api.gameScores.podium, { game: "runner" })).every((row) => !row.isMe)).toBe(true);
   });
 
   test("shows one version's board, never mixing v1 and v2; no version is v1, as older apps ask", async () => {
     const t = newConvex();
     await asUser(t, ANNA).mutation(api.gameScores.submitScores, { scores: [run("run-anna-old", 9_000), v2("run-anna-new", 40)] });
     await asUser(t, BEN).mutation(api.gameScores.submitScores, { scores: [v2("run-ben-new", 70)] });
-    const scores = async (version?: number) => (await t.query(api.gameScores.podium, { game: "runner", version })).map((row) => row.score);
+    const scores = async (version?: number) => (await reader(t).query(api.gameScores.podium, { game: "runner", version })).map((row) => row.score);
     expect(await scores()).toEqual([9_000]);
     expect(await scores(1)).toEqual([9_000]);
     expect(await scores(2)).toEqual([70, 40]);

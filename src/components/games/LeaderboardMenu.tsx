@@ -8,6 +8,8 @@ import type { LeaderboardView } from "@/lib/games/leaderboardMenu";
 import { GAME_INFO, type GameId } from "../../../shared/games";
 import { FocusedStatusBar } from "./FocusedStatusBar";
 import { GamesPanelHeader } from "./GamesMenu";
+import { useSignedOut } from "@/hooks/useSignedOut";
+import { GuestBoard } from "./GuestSignIn";
 import { LeaderboardBoards, LeaderboardHub, PlayButton } from "./Leaderboard";
 import { OnlineBanner } from "./OnlineBanner";
 import { webStyle } from "@/lib/webOnly";
@@ -23,7 +25,8 @@ const blurBehind = webStyle(Platform.OS === "web" ? { backdropFilter: "blur(14px
  * title bar (back, the game's name, Play, and whatever `extra` the host adds,
  * such as a close button), over the hub or a game's board on a sheet of the
  * app's background. The arcade, the Games screen, a game's own Leaderboard
- * button and a link to a board all show this one.
+ * button and a link to a board all show this one. Signed out there are no
+ * boards: the same menu says to sign in, with your own best on this device.
  */
 export const LeaderboardMenu = ({
   view,
@@ -45,6 +48,7 @@ export const LeaderboardMenu = ({
   backTestID?: string;
 }) => {
   const t = useAppTheme();
+  const signedOut = useSignedOut();
   const board = view !== "hub";
   return (
     <>
@@ -53,8 +57,10 @@ export const LeaderboardMenu = ({
         {extra}
       </GamesPanelHeader>
       {/* The leaderboard is drawn in the app's theme, so it sits on a sheet of the app's background inside the glass. */}
-      <View style={[styles.sheet, { backgroundColor: t.background }, board && styles.fill]} testID={sheetTestID}>
-        {board ? (
+      <View style={[styles.sheet, { backgroundColor: t.background }, board && !signedOut && styles.fill]} testID={sheetTestID}>
+        {signedOut ? (
+          <GuestBoard game={board ? view : null} />
+        ) : board ? (
           <LeaderboardBoards game={view} onGame={onView} />
         ) : (
           <SharpScrollView style={styles.scroll} contentContainerStyle={styles.hub} showsVerticalScrollIndicator={false}>

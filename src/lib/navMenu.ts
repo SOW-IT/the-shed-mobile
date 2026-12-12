@@ -23,7 +23,7 @@ export type NavKey =
   | "announcements"
   | "grievances"
   | "garden"
-  | "guess"
+  | "games"
   | "admin";
 
 export const NAV_HREFS = {
@@ -43,7 +43,7 @@ export const NAV_HREFS = {
   announcements: "/announcements",
   grievances: "/grievances",
   garden: "/world",
-  guess: "/games/guess",
+  games: "/games",
   admin: "/admin",
 } as const satisfies Record<NavKey, string>;
 
@@ -64,7 +64,7 @@ export const NAV_LABELS: Record<NavKey, string> = {
   announcements: "Announcements",
   grievances: "Grievances",
   garden: "World",
-  guess: "Guess!",
+  games: "Games",
   admin: "Admin",
 };
 
@@ -160,9 +160,8 @@ export const sidebarItems = (viewer: NavViewer, homeShown = HOME_TAB_SHOWN): Nav
   if (viewer.isStaff) items.push("insights");
   if (viewer.canAnnounce) items.push("announcements");
   if (viewer.signedIn) items.push("garden");
-  // Guess! needs no account: signed out, it's the one game on offer (Daniel,
-  // 12 Dec). Signed in, it's in the Games list with the rest.
-  else items.push("guess");
+  // The games need no account (Daniel, 12 Dec). Signed in, they're opened from the World and Profile.
+  else items.push("games");
   if (viewer.canAdmin) items.push("admin");
   return items;
 };
@@ -200,7 +199,7 @@ export const activeNavKey = (pathname: string): NavKey | null => {
   if (pathname === "/grievances" || pathname.startsWith("/grievances/"))
     return "grievances";
   if (pathname === "/world") return "garden";
-  if (pathname === "/games/guess") return "guess";
+  if (pathname === "/games" || pathname.startsWith("/games/")) return "games";
   if (pathname === "/admin") return "admin";
   if (pathname === "/music" || pathname.startsWith("/music/")) {
     return "music";

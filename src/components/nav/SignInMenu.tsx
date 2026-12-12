@@ -24,11 +24,14 @@ export const SignInMenu = ({
   anchor,
   children,
 }: {
-  anchor: SignInMenuAnchor;
+  /** Where the menu goes, or how to work it out from its height once drawn (0 before). */
+  anchor: SignInMenuAnchor | ((menuHeight: number) => SignInMenuAnchor);
   children: (open: () => void) => ReactNode;
 }) => {
   const t = useAppTheme();
   const [visible, setVisible] = useState(false);
+  const [height, setHeight] = useState(0);
+  const { top, left } = typeof anchor === "function" ? anchor(height) : anchor;
   const sow = useGoogleSignIn();
   const apple = useAppleSignIn();
   const appleAvailable = useAppleSignInAvailable();
@@ -79,6 +82,7 @@ export const SignInMenu = ({
         >
           <View
             accessibilityViewIsModal
+            onLayout={(e) => setHeight(e.nativeEvent.layout.height)}
             accessibilityActions={[{ name: "escape", label: "Close menu" }]}
             onAccessibilityAction={(e) => {
               if (e.nativeEvent.actionName === "escape") dismiss();
@@ -86,7 +90,7 @@ export const SignInMenu = ({
             style={[
               styles.menu,
               t.shadowFloat,
-              { backgroundColor: t.card, top: anchor.top, left: anchor.left },
+              { backgroundColor: t.card, top, left },
             ]}
           >
             <Pressable

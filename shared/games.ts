@@ -265,8 +265,22 @@ type ScoreEntry = Omit<QueuedScore, "game"> & { game: ScoreGameId };
 
 const sameOwner = (a: QueuedScore, b: QueuedScore) => (a.account ?? null) === (b.account ?? null);
 
+/** The runs to send as `account`: their own. One nobody owns is claimed first (claimRuns). */
 export const submittableFor = (queue: readonly QueuedScore[], account: string): Submitted[] =>
-  queue.filter((queued) => queued.account === undefined || queued.account === account).map(({ account: _owner, ...run }) => run);
+  queue.filter((queued) => queued.account === account).map(({ account: _owner, ...run }) => run);
+
+/**
+ * Puts `account`'s name on the runs nobody owns (played signed out), keeping
+ * the better of two for the same board. Done before any of them is sent, so
+ * a run goes to the first person to sign in and nobody after: sent unnamed,
+ * one whose reply was lost could go again for the next person to sign in.
+ */
+export const claimRuns = (queue: readonly QueuedScore[], account: string, now: number): readonly QueuedScore[] => {
+  const unowned = queue.filter((queued) => queued.account === undefined);
+  if (unowned.length === 0) return queue;
+  const owned = queue.filter((queued) => queued.account !== undefined);
+  return unowned.reduce<readonly QueuedScore[]>((next, run) => enqueueScore(next, { ...run, account }, now), owned);
+};
 
 /** Why a score can't go on the leaderboard, or null when it can. */
 export const scoreProblem = (entry: ScoreEntry, now: number): string | null => {

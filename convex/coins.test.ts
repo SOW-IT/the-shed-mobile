@@ -110,7 +110,7 @@ describe("coins", () => {
     const t = newConvex();
     await podium(t);
     expect((await submit(t, [run("flappy", 900, "run-tie-1")])).coins).toEqual([{ runId: "run-tie-1", coins: 30, place: 1 }]);
-    const board = await t.query(api.gameScores.leaderboard, { game: "flappy" });
+    const board = await asUser(t, "reader@sow.org.au").query(api.gameScores.leaderboard, { game: "flappy" });
     expect(board.top.slice(0, 2).map((row) => row.rank)).toEqual([1, 1]);
   });
 

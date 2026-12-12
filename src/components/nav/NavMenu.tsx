@@ -72,7 +72,7 @@ const NAV_ICONS: Record<NavKey, { outline: AppIconName; filled: AppIconName }> =
       filled: "shield-checkmark",
     },
     garden: { outline: "leaf-outline", filled: "leaf" },
-    guess: { outline: "chatbubbles-outline", filled: "chatbubbles" },
+    games: { outline: "game-controller-outline", filled: "game-controller" },
     admin: { outline: "settings-outline", filled: "settings" },
   };
 

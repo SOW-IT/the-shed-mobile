@@ -1,0 +1,84 @@
+appId: au.org.sow.theshed
+# The next check expects the admin, so they're signed in again even when a step fails.
+onFlowComplete:
+  - openLink: "theshedmobile://e2e-auth?email=sweep.admin%40sow.org.au&secret=verify-only-secret"
+  - waitForAnimationToEnd:
+      timeout: 8000
+  # A sign-in link signs in in the background: wait on a screen that asks for it.
+  - openLink: "theshedmobile://org"
+  - extendedWaitUntil:
+      notVisible: "Sign in"
+      timeout: 15000
+---
+# The games with nobody signed in, on the iPhone: the top bar's Games opens
+# the list, its Sign in opens the sign-in menu on the screen, Flap plays to
+# its end, and where its leaderboard would be there's one line and Sign in.
+- openLink: "theshedmobile://e2e-auth?signout=1"
+- waitForAnimationToEnd:
+    timeout: 8000
+- openLink: "theshedmobile://org"
+- extendedWaitUntil:
+    visible: "Sign in"
+    timeout: 30000
+- takeScreenshot: "${OUT}/check-guest-games-home"
+- tapOn:
+    id: top-bar-games
+- extendedWaitUntil:
+    visible:
+      id: games-guest
+    timeout: 30000
+# Let the list settle first: a tap straight after it appears was lost (as in hop).
+- waitForAnimationToEnd:
+    timeout: 5000
+- assertVisible: "Sign in to put your scores on the leaderboard."
+- assertNotVisible:
+    id: games-open-leaderboard
+- assertNotVisible:
+    id: games-coins
+- assertNotVisible:
+    id: games-open-garden
+- takeScreenshot: "${OUT}/check-guest-games-list"
+- tapOn: "Sign in"
+- extendedWaitUntil:
+    visible: "Sign in with your SOW account"
+    timeout: 5000
+- takeScreenshot: "${OUT}/check-guest-games-sign-in"
+- tapOn:
+    point: "50%, 95%"
+- extendedWaitUntil:
+    notVisible: "Sign in with your SOW account"
+    timeout: 5000
+- tapOn:
+    id: games-open-flappy
+- extendedWaitUntil:
+    visible:
+      id: character-picker-flappy
+    timeout: 20000
+- assertNotVisible:
+    id: character-mine
+- takeScreenshot: "${OUT}/check-guest-games-start"
+# Below the start card's character picker. Left alone after that, the bird falls.
+- tapOn:
+    point: "50%, 88%"
+    retryTapIfNoChange: false
+- extendedWaitUntil:
+    visible:
+      id: game-saved-note
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: "${OUT}/check-guest-games-over"
+- tapOn: "Leaderboard"
+- extendedWaitUntil:
+    visible:
+      id: leaderboard-guest
+    timeout: 10000
+- assertNotVisible:
+    id: leaderboard-row
+- takeScreenshot: "${OUT}/check-guest-games-no-board"
+- tapOn:
+    id: leaderboard-back
+- extendedWaitUntil:
+    visible:
+      id: games-guest
+    timeout: 10000

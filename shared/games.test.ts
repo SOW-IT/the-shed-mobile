@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import {
   bestsFromRuns,
+  claimRuns,
   bestsToSync,
   BOARD_VERSIONS,
   CLOCK_SKEW_MS,
@@ -419,10 +420,28 @@ describe("queued runs on a shared phone", () => {
     expect(queue).toEqual([annas, bens, nobodys]);
     const { account: _anna, ...annaSent } = annas;
     const { account: _ben, ...benSent } = bens;
-    expect(submittableFor(queue, ANNA)).toEqual([annaSent, nobodys]);
-    expect(submittableFor(queue, BEN)).toEqual([benSent, nobodys]);
-    expect(submittableFor(queue, "cara@sow.org.au")).toEqual([nobodys]);
+    expect(submittableFor(queue, ANNA)).toEqual([annaSent]);
+    expect(submittableFor(queue, BEN)).toEqual([benSent]);
+    expect(submittableFor(queue, "cara@sow.org.au")).toEqual([]);
     expect(submittableFor(queue, ANNA).every((run) => !("account" in run))).toBe(true);
+  });
+
+  test("runs played signed out become the first person's to sign in, and nobody else's after", () => {
+    const guests = [entry({ runId: "run-guest-1", score: 90 }), entry({ runId: "run-guest-2", game: "hop", score: 70 })];
+    const annas = claimRuns(guests, ANNA, NOW);
+    expect(submittableFor(annas, ANNA).map((run) => run.runId)).toEqual(["run-guest-1", "run-guest-2"]);
+    expect(submittableFor(claimRuns(annas, BEN, NOW), BEN)).toEqual([]);
+  });
+
+  test("claiming keeps the better of a guest's run and one already theirs, and leaves everyone else's", () => {
+    const guest = entry({ runId: "run-guest-1", score: 90 });
+    const bens = entry({ runId: "run-ben-1", score: 50, account: BEN });
+    const low = entry({ runId: "run-anna-1", score: 40, account: ANNA });
+    const high = entry({ runId: "run-anna-2", score: 400, account: ANNA });
+    expect(claimRuns([low, guest, bens], ANNA, NOW)).toEqual([bens, { ...guest, account: ANNA }]);
+    expect(claimRuns([high, guest, bens], ANNA, NOW)).toEqual([high, bens]);
+    const owned = [high, bens];
+    expect(claimRuns(owned, ANNA, NOW)).toBe(owned);
   });
 
   test("a saved queue keeps who each run belongs to", () => {
