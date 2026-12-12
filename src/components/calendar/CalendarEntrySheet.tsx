@@ -178,25 +178,27 @@ export const CalendarEntrySheet = ({
   };
 
   const save = () =>
-    run(async () => {
-      let fields: {
-        name: string;
-        dateStart: number;
-        dateEnd: number;
-        notes: string;
-        due?: Due;
-        colour?: string;
-      };
-      const picked = colour ? { colour } : {};
-      if (deadline) {
-        const at = parseDateTimeInputValues(dateStr, allDay ? "00:00" : dueTime);
-        if (at === null) throw new Error("Enter a valid date (YYYY-MM-DD) and time (HH:MM).");
-        fields = { name, dateStart: at, dateEnd: at, notes, due: allDay ? "day" : "time", ...picked };
-      } else {
-        fields = { name, ...eventWindow(), notes, ...picked };
+    run(
+      async () => {
+        let fields: {
+          name: string;
+          dateStart: number;
+          dateEnd: number;
+          notes: string;
+          due?: Due;
+          colour?: string;
+        };
+        const picked = colour ? { colour } : {};
+        if (deadline) {
+          const at = parseDateTimeInputValues(dateStr, allDay ? "00:00" : dueTime);
+          if (at === null) throw new Error("Enter a valid date (YYYY-MM-DD) and time (HH:MM).");
+          fields = { name, dateStart: at, dateEnd: at, notes, due: allDay ? "day" : "time", ...picked };
+        } else {
+          fields = { name, ...eventWindow(), notes, ...picked };
+        }
+        await (entry ? updateEntry({ id: entry.id, ...fields }) : addEntry(fields));
       }
-      await (entry ? updateEntry({ id: entry.id, ...fields }) : addEntry(fields));
-    });
+    );
 
   return (
     <Sheet

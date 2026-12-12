@@ -5,4 +5,3 @@
 - The Garden says "Offline" when the connection drops. Its signal bars used to stay green.
 - Your local church no longer shows as "Pick a church" while the list loads, the list shows it's loading, and a church you pick shows straight away.
 - Devotionals says "Loading…" until your days arrive, not "No days logged this month yet".
-- Asking for a song again opens the form within a second and a half on a slow connection, instead of waiting for the duplicate check.

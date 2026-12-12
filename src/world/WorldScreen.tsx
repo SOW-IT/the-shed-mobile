@@ -279,38 +279,22 @@ const PingBars = ({ ms, onPress }: { ms: number | null; onPress: () => void }) =
   const [showMs] = useWorldSetting("pingMs");
   // The last reading says nothing about a connection that has gone.
   const offline = useOffline();
-  if (offline) {
-    return (
-      <Pressable
-        onPress={onPress}
-        accessibilityRole="button"
-        accessibilityLabel="You're offline"
-        accessibilityHint="Opens settings"
-        testID="world-ping"
-        hitSlop={10}
-        style={[styles.ping, styles.offline]}
-      >
-        <Ionicons name="cloud-offline-outline" size={16} color={hud.forest} />
-        <Text style={styles.pingText}>Offline</Text>
-      </Pressable>
-    );
-  }
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={ms === null ? "Your connection: measuring" : `Your connection: ${ms} milliseconds. ${connectionLabel(bars)}`}
+      accessibilityLabel={offline ? "You're offline" : ms === null ? "Your connection: measuring" : `Your connection: ${ms} milliseconds. ${connectionLabel(bars)}`}
       accessibilityHint="Opens settings"
       testID="world-ping"
       hitSlop={10}
-      style={styles.ping}
+      style={[styles.ping, offline && styles.offline]}
     >
-      {showMs === "on" ? (
+      {offline ? <Text style={styles.pingText}>Offline</Text> : showMs === "on" ? (
         <Text style={styles.pingText} testID="world-ping-ms">
           {ms === null ? "… ms" : `${Math.min(999, ms)} ms`}
         </Text>
       ) : null}
-      <WifiBars bars={bars} size={26} />
+      {offline ? <Ionicons name="cloud-offline-outline" size={16} color={hud.forest} /> : <WifiBars bars={bars} size={26} />}
     </Pressable>
   );
 };

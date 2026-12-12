@@ -491,11 +491,7 @@ export function ChurchPicker({ church }: { church: Church | null }) {
         onChange={(id) => void choose(id)}
         visibility={listed ? "yours-public" : "yours-leaders"}
       />
-      {church ? (
-        <View style={choosing && choosing.id !== church._id ? styles.replacing : undefined}>
-          <ChurchDetails church={church} onEdit={canEdit ? () => setEditing(true) : undefined} />
-        </View>
-      ) : null}
+      {church ? <ChurchDetails church={church} onEdit={canEdit ? () => setEditing(true) : undefined} /> : null}
       <ErrorBanner message={error} />
       <ChurchForm
         visible={editing}
@@ -507,7 +503,6 @@ export function ChurchPicker({ church }: { church: Church | null }) {
 }
 
 const styles = StyleSheet.create({
-  replacing: { opacity: 0.4 },
   face: {
     flexDirection: "row",
     alignItems: "center",
