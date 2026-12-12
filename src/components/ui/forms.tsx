@@ -8,7 +8,7 @@ import { useRegisterModal } from "./modalPresence";
 import { KeyboardFrame } from "./keyboardFrame";
 import { FastModal, SowSpinner, Txt } from "./primitives";
 import { useRevealFocusedInput } from "./revealFocus";
-import { styles } from "./styles";
+import { BADGE_MAX_FONT_SCALE, styles } from "./styles";
 import { useSwipeToClose } from "./swipeToClose";
 import { domNode } from "@/lib/webOnly";
 
@@ -231,7 +231,12 @@ export const OptionSheet = ({
   return (
     <FastModal visible={visible} onRequestClose={onClose}>
       <View style={{ flex: 1 }}>
-        <Pressable style={[StyleSheet.absoluteFill, { backgroundColor: t.overlay }]} onPress={onClose} />
+        <Pressable
+          style={[StyleSheet.absoluteFill, { backgroundColor: t.overlay }]}
+          onPress={onClose}
+          accessibilityRole="button"
+          accessibilityLabel="Close"
+        />
         <KeyboardFrame offset={spacing.md} style={styles.dialogOuter}>
           <Animated.View style={[styles.dialog, { backgroundColor: t.card }, swipe.dragStyle]}>
             <View style={styles.optionSheetHeader} testID="sheet-header" {...swipe.headerHandlers}>
@@ -389,7 +394,7 @@ export const Checkbox = ({
       accessibilityState={{ checked }}
       accessibilityLabel={label}
       style={({ pressed }) => [
-        { flexDirection: "row", alignItems: "center", gap: spacing.md },
+        styles.checkboxRow,
         pressed && { opacity: 0.7 },
       ]}
     >
@@ -426,6 +431,8 @@ const YearPill = ({
           pressed && { opacity: 0.7 },
         ]}
         onPress={() => setOpen(true)}
+        accessibilityRole="button"
+        accessibilityLabel={`Year, ${formatLabel ? formatLabel(year) : year}`}
       >
         <Txt style={styles.yearPillText}>{year}</Txt>
         <Ionicons name="chevron-down" size={14} color={t.muted} />
@@ -468,6 +475,9 @@ const SelectFace = ({
       <Text style={[typography.label, { color: t.muted }]}>{label}</Text>
       <Pressable
         disabled={disabled}
+        accessibilityRole="button"
+        accessibilityLabel={`${label}, ${display}`}
+        accessibilityState={{ disabled: Boolean(disabled) }}
         style={({ pressed }) => [
           styles.input,
           styles.inlineRow,
@@ -667,7 +677,7 @@ export const Segmented = ({
             </Text>
             {segment.badge ? (
               <View style={[styles.segmentBadge, { backgroundColor: t.warning }]}>
-                <Text style={styles.segmentBadgeText}>{segment.badge}</Text>
+                <Text maxFontSizeMultiplier={BADGE_MAX_FONT_SCALE} style={styles.segmentBadgeText}>{segment.badge}</Text>
               </View>
             ) : null}
             {segment.messageBadge ? (
@@ -677,7 +687,7 @@ export const Segmented = ({
                   { backgroundColor: fixedColours.messageBadge.bg, borderWidth: 1, borderColor: fixedColours.messageBadge.border },
                 ]}
               >
-                <Text style={[styles.segmentBadgeText, { color: fixedColours.messageBadge.text }]}>
+                <Text maxFontSizeMultiplier={BADGE_MAX_FONT_SCALE} style={[styles.segmentBadgeText, { color: fixedColours.messageBadge.text }]}>
                   {segment.messageBadge}
                 </Text>
               </View>

@@ -5,8 +5,8 @@ import { radius, spacing, useAppTheme } from "@/theme";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useConvexAuth, useQuery } from "convex/react";
 import type { MutableRefObject } from "react";
-import { useState } from "react";
-import { FlatList, StyleSheet, Text, View } from "react-native";
+import { memo, useState } from "react";
+import { StyleSheet, Text, View } from "react-native";
 import { api } from "../../../convex/_generated/api";
 import type { Doc } from "../../../convex/_generated/dataModel";
 import {
@@ -42,6 +42,47 @@ function PraiseManagersLine({
     </View>
   );
 }
+
+// One of your requests. Memoised, and the list is a plain map, so a page
+// loading below redraws only its own rows, not every card above it.
+const MineRow = memo(function MineRow({
+  request,
+  onOpen,
+  onEditRequest,
+  onDeleteRequest,
+  onRequestAgain,
+}: MusicRowActions & {
+  request: MusicRequest;
+  onOpen: (request: MusicRequest) => void;
+  onRequestAgain?: (request: Doc<"musicRequests">) => void;
+}) {
+  return (
+    <MyRequestCard
+      request={request}
+      onPress={() => onOpen(request)}
+      actions={
+        request.status === "PENDING" && (onEditRequest || onDeleteRequest) ? (
+          <MusicActionsMenu
+            onEdit={() => onEditRequest?.(request)}
+            onDelete={() => onDeleteRequest?.(request)}
+          />
+        ) : undefined
+      }
+      footer={
+        request.status === "DECLINED" && onRequestAgain ? (
+          <View style={styles.startAligned}>
+            <Btn
+              title="Request again"
+              icon="refresh-outline"
+              variant="tonal"
+              onPress={() => onRequestAgain(request)}
+            />
+          </View>
+        ) : undefined
+      }
+    />
+  );
+});
 
 export const MyRequestsTab = ({
   onEditRequest,
@@ -96,39 +137,18 @@ export const MyRequestsTab = ({
           />
         )
       ) : (
-        <FlatList
-          data={mine.rows}
-          scrollEnabled={false}
-          keyExtractor={(item) => item._id}
-          ItemSeparatorComponent={() => <View style={styles.separator} />}
-          renderItem={({ item }) => (
-            <MyRequestCard
+        <View style={styles.list}>
+          {mine.rows.map((item) => (
+            <MineRow
+              key={item._id}
               request={item}
-              onPress={() => setDetails(item)}
-              actions={
-                item.status === "PENDING" &&
-                (onEditRequest || onDeleteRequest) ? (
-                  <MusicActionsMenu
-                    onEdit={() => onEditRequest?.(item)}
-                    onDelete={() => onDeleteRequest?.(item)}
-                  />
-                ) : undefined
-              }
-              footer={
-                item.status === "DECLINED" && onRequestAgain ? (
-                  <View style={styles.startAligned}>
-                    <Btn
-                      title="Request again"
-                      icon="refresh-outline"
-                      variant="tonal"
-                      onPress={() => onRequestAgain(item)}
-                    />
-                  </View>
-                ) : undefined
-              }
+              onOpen={setDetails}
+              onEditRequest={onEditRequest}
+              onDeleteRequest={onDeleteRequest}
+              onRequestAgain={onRequestAgain}
             />
-          )}
-        />
+          ))}
+        </View>
       )}
       {mine.loadingMore ? <LoadingState /> : null}
       <SongDetailsSheet request={details} onClose={() => setDetails(null)} />
@@ -146,6 +166,6 @@ const styles = StyleSheet.create({
   },
   section: { gap: 10 },
   textColumn: { flex: 1, gap: 2 },
-  separator: { height: 12 },
+  list: { gap: 12 },
   startAligned: { alignItems: "flex-start" },
 });

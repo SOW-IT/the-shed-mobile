@@ -74,6 +74,7 @@ function ErrorFallback({
       <Pressable
         style={[styles.button, { backgroundColor: theme.primary }]}
         onPress={reloadInstead ? reloadPage : onRetry}
+        accessibilityRole="button"
       >
         <Text style={[styles.buttonText, { color: theme.onPrimary }]}>
           {reloadInstead ? "Reload" : "Try again"}

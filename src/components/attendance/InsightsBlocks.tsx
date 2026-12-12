@@ -329,5 +329,6 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     paddingVertical: spacing.md,
   },
-  followMore: { alignSelf: "center", paddingVertical: spacing.sm },
+  // 44pt to tap: 6pt more padding each side, taken back by the margins.
+  followMore: { alignSelf: "center", paddingVertical: spacing.sm + 6, marginVertical: -6 },
 });

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 import type { FunctionReference } from "convex/server";
 import { api } from "./_generated/api";
+import type { Id } from "./_generated/dataModel";
 import { staffYearStartMs } from "../shared/flow";
 import { DAY, YEAR, asUser, newConvex, type T } from "../test/convexFixture";
 import { BELLA, FIONA, HENRY, RACHEL, reimbursementSetup } from "../test/requestFlows";
@@ -108,5 +109,61 @@ describe("review queues skip paid requests", () => {
     expect(all).toHaveLength(THIS_YEAR_PAID + THIS_YEAR_OPEN + LAST_YEAR_OPEN);
     const times = all.map((r) => r._creationTime);
     expect(times).toEqual([...times].sort((a, b) => b - a));
+  });
+});
+
+describe("Finance's unread badge on All", () => {
+  const listed = async (t: T) => ((await asUser(t, FIONA).query(api.requests.allRequests, {})) ?? []).map((r) => r._id);
+  const badge = (t: T) => asUser(t, FIONA).query(api.comments.allRequestsUnreadTotal, {});
+  /** What the badge asked before: every request the list holds, then its threads. */
+  const badgeOfList = async (t: T) =>
+    await asUser(t, FIONA).query(api.comments.unreadTotalForRequests, { requestIds: await listed(t) });
+  const comment = (t: T, requestId: Id<"requests">, authorEmail: string) =>
+    t.run((ctx) => ctx.db.insert("requestComments", { requestId, authorEmail, body: "hello" }));
+  const commentOn = (t: T, description: string) =>
+    t.run(async (ctx) => {
+      for (const request of await ctx.db.query("requests").collect()) {
+        if (request.description === description) await ctx.db.insert("requestComments", { requestId: request._id, authorEmail: RACHEL, body: "hello" });
+      }
+    });
+
+  test("counts what the list's own threads count, without reading the list", async () => {
+    const t = await lateNovember();
+    const open = await listed(t);
+    await comment(t, open[0], RACHEL);
+    await comment(t, open[0], HENRY);
+    await comment(t, open[0], FIONA);
+    // Last staff year's still-open requests are on the list; its paid and declined ones aren't.
+    await comment(t, open[open.length - 1], RACHEL);
+    await commentOn(t, `request ${YEAR - 1}-1`);
+    await commentOn(t, `request ${YEAR - 1}-${LAST_YEAR_PAID + 1}`);
+    // This staff year's paid ones stay on it.
+    await commentOn(t, `request ${YEAR}-1`);
+    expect(await badge(t)).toBe(4);
+    expect(await badgeOfList(t)).toBe(4);
+
+    await asUser(t, FIONA).mutation(api.comments.markRead, { requestId: open[0] });
+    expect(await badge(t)).toBe(2);
+    expect(await badgeOfList(t)).toBe(2);
+
+    // Reading the list for its ids read all 40 of its requests.
+    const { documentsRead } = await readCost(t, FIONA, api.comments.allRequestsUnreadTotal);
+    expect(documentsRead).toBeLessThan(THIS_YEAR_PAID + THIS_YEAR_OPEN);
+  });
+
+  test("still counts every thread once there are too many comments to read at once", async () => {
+    const t = await lateNovember();
+    const open = await listed(t);
+    for (let i = 0; i < 205; i++) await comment(t, open[i % open.length], RACHEL);
+    expect(await badge(t)).toBe(205);
+    expect(await badgeOfList(t)).toBe(205);
+  });
+
+  test("is 0 for anyone who can't open All, signed in or not", async () => {
+    const t = await lateNovember();
+    await comment(t, (await listed(t))[0], BELLA);
+    expect(await badge(t)).toBe(1);
+    expect(await asUser(t, RACHEL).query(api.comments.allRequestsUnreadTotal, {})).toBe(0);
+    expect(await t.query(api.comments.allRequestsUnreadTotal, {})).toBe(0);
   });
 });

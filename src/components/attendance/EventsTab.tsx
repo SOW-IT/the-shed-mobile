@@ -334,16 +334,21 @@ export function EventsTab({
                       accessibilityLabel={`Edit ${event.name}`}
                       testID="events-edit"
                       onPress={() => setEditingEventId(event._id)}
-                      style={({ pressed }) => [
-                        styles.editButton,
-                        styles.editButtonOverlay,
-                        { borderColor: t.primary, backgroundColor: t.background },
-                        pressed && { opacity: 0.7 },
-                      ]}
+                      style={styles.editButtonOverlay}
                     >
-                      <Text style={[styles.editButtonText, { color: t.primary }]}>
-                        Edit
-                      </Text>
+                      {({ pressed }) => (
+                        <View
+                          style={[
+                            styles.editButton,
+                            { borderColor: t.primary, backgroundColor: t.background },
+                            pressed && { opacity: 0.7 },
+                          ]}
+                        >
+                          <Text style={[styles.editButtonText, { color: t.primary }]}>
+                            Edit
+                          </Text>
+                        </View>
+                      )}
                     </Pressable>
                   </View>
                 </FadeInView>
@@ -377,6 +382,8 @@ export function EventsTab({
     </>
   );
 }
+
+const EDIT_REACH = 6;
 
 const styles = StyleSheet.create({
   toolbar: {
@@ -487,9 +494,14 @@ const styles = StyleSheet.create({
     paddingVertical: 7,
   },
   editButtonText: { fontSize: 13, fontWeight: "700" },
+  // 44pt to tap around the 32pt pill, which stays where it was.
   editButtonOverlay: {
     position: "absolute",
-    right: spacing.lg,
-    bottom: spacing.md,
+    right: spacing.lg - EDIT_REACH,
+    bottom: spacing.md - EDIT_REACH,
+    padding: EDIT_REACH,
+    // The pill's height follows its font, 31-32pt, so the box sets the 44.
+    minHeight: 44,
+    justifyContent: "center",
   },
 });
