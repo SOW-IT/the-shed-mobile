@@ -4,6 +4,17 @@
 // palette re-exports them. Lint allows colour literals in this file.
 
 export const worldColours = {
+  /** The 3D café table and its two woods, far apart in brightness. The same in both themes. */
+  table3d: {
+    square: "#CB9663",
+    squareEdge: "#94623A",
+    shadow: "#1E0F06",
+    hover: "#FFF6DC",
+    /** `lit`, `side` and `shade` are a side facing the light, across it, and away from it. */
+    board: { top: "#B9814F", edge: "#D09A68", lit: "#A87244", side: "#7C4E2C", shade: "#653D20", hole: "#7C4E2C", floor: "#5E3A1F" },
+    light: { top: "#FBE9C6", edge: "#FFF8E6", lit: "#F6DDAE", side: "#E0B679", shade: "#BC8A4E", hole: "#A97B45", floor: "#7E5730" },
+    dark: { top: "#5B3522", edge: "#A87653", lit: "#75462E", side: "#45261A", shade: "#24120A", hole: "#1C0D07", floor: "#0B0503" },
+  },
   /** Chips and buttons over the garden: cream, forest and terracotta. */
   hud: {
     card: "#FFFEF8",
