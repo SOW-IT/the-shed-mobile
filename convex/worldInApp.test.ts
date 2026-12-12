@@ -282,4 +282,37 @@ describe("In the app", () => {
     const old = await asUser(t, ANNA).query(api.world.offlineRecent, { limit: OFFLINE_FIRST });
     expect(old.people.map((p) => p.name)).toEqual(["Ben"]);
   });
+
+  test("looks nobody up who is in the app, and adds no lookup for each person it lists", async () => {
+    const IN_APP = 20;
+    const AWAY = 15;
+    const cost = async (inApp: number) => {
+      const t = newConvex();
+      const now = Date.now();
+      const at = (i: number) => `s${String(i).padStart(2, "0")}@sow.org.au`;
+      await staff(t, [{ email: ANNA, name: "Anna" }, ...Array.from({ length: inApp + AWAY }, (_, i) => ({ email: at(i), name: `S${i}` }))]);
+      await t.run(async (ctx) => {
+        for (let i = 0; i < inApp + AWAY; i++) {
+          // Each one away was last in the app a second after their lastSeen row was written.
+          const away = i >= inApp;
+          const last = now - (away ? 60 * 60_000 + i * 60_000 : 10_000 + i);
+          await ctx.db.insert("lastSeen", { email: at(i), at: last });
+          await ctx.db.insert("appPresence", { email: at(i), appSeenAt: away ? last + 1_000 : last });
+        }
+      });
+      return await asUser(t, ANNA).run(async (ctx) => {
+        const before = await ctx.meta.getTransactionMetrics();
+        const list = await ctx.runQuery(api.world.offlineRecent, { limit: OFFLINE_FIRST, skipInApp: true, tick: 0 });
+        const after = await ctx.meta.getTransactionMetrics();
+        expect(list.people.map((p) => p.name)).toEqual(Array.from({ length: OFFLINE_FIRST }, (_, i) => `S${inApp + i}`));
+        expect(list.people[0].lastOnlineAt).toBe(now - 60 * 60_000 - inApp * 60_000 + 1_000);
+        expect(list.more).toBe(true);
+        return after.databaseQueries.used - before.databaseQueries.used;
+      });
+    };
+    const few = await cost(0);
+    // A profile, a World member and a look for each person listed, the next person's, and a few for the whole list.
+    expect(few).toBeLessThanOrEqual(OFFLINE_FIRST * 3 + 10);
+    expect(await cost(IN_APP)).toBe(few);
+  });
 });
