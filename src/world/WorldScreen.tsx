@@ -970,7 +970,7 @@ export const WorldScreen = ({
   const [cameByTeleport, setCameByTeleport] = useState(false);
   const darken = useCallback(() => {
     setVeiled(true);
-    darkening.current ??= new Promise<void>((resolve) => {
+    if (darkening.current === null) darkening.current = new Promise<void>((resolve) => {
       Animated.timing(fade, { toValue: 1, duration: FADE_OUT_MS, easing: Easing.inOut(Easing.quad), useNativeDriver: Platform.OS !== "web" }).start(() => resolve());
     });
     return darkening.current;

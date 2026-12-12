@@ -582,6 +582,13 @@ export const openRequestsAcrossYears = async (
   year: number
 ) => [...(await yearRequests(ctx, year)), ...(await carriedOverRequests(ctx, year))];
 
+/** Whether {@link openRequestsAcrossYears} lists this request, without reading the list. */
+export const isOpenAcrossYears = (request: Doc<"requests">, year: number) => {
+  const madeAt = request._creationTime;
+  if (madeAt < staffYearStartMs(year - 1) || madeAt >= staffYearStartMs(year + 1)) return false;
+  return madeAt >= staffYearStartMs(year) || !requestCompleted(request);
+};
+
 /**
  * {@link openRequestsAcrossYears} without this year's paid requests: everything a
  * review queue, the Reviewed list or a reminder can still act on.
@@ -721,7 +728,7 @@ async function requestForCaller(
 const inFinanceTeam = async (ctx: QueryCtx, caller: CallerContext) =>
   isMemberOfDepartment(caller.profile, (await teamsFor(ctx, caller.profile.year)).finance);
 
-const seesAllRequests = async (ctx: QueryCtx, caller: CallerContext) => {
+export const seesAllRequests = async (ctx: QueryCtx, caller: CallerContext) => {
   const teams = await teamsFor(ctx, caller.year);
   return await seesThrough(
     await lensFor(ctx, caller),

@@ -52,7 +52,9 @@ Each area's rules and vocabulary are in [CONTEXT-MAP.md](CONTEXT-MAP.md) and
   the version at the foot of Profile, each with a leaderboard whose top three
   are paid in SOW coins (`shared/coins.ts`,
   [ADR 0020](docs/adr/0020-offline-games-leaderboard-keeps-each-best.md)), plus
-  Café Games offline: the Café's table games on one phone, or against the bot.
+  Café Games offline: the Café's table games on one phone, or against the bot,
+  and Guess!, a forehead word-guessing party game for a room
+  (`src/components/games/GuessGame.tsx`, decks in `src/lib/games/guessDecks.ts`).
 - **Devotionals** (`src/components/devotionals/`, `convex/devotionals.ts`, rules
   in `shared/devotionals.ts` and `shared/bible.ts`): private daily devotionals
   with one or more passages picked from book, chapter and verse lists (or typed) and

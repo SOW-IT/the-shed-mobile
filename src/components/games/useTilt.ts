@@ -13,7 +13,8 @@ type Sensors = typeof import("expo-sensors"); // native-guarded: a type only, no
 // the games there have keys and touch.
 const native = Platform.OS !== "web" && requireOptionalNativeModule("ExponentAccelerometer") !== null;
 let sensors: Promise<Sensors | null> | null = null;
-const loadSensors = () =>
+/** expo-sensors once it's known to be there, or null (web, an app built without it). */
+export const loadSensors = () =>
   (sensors ??= native
     ? import("expo-sensors").then( // native-guarded: only once ExponentAccelerometer is known to be there
         (module) => module,

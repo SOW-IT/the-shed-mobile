@@ -8,6 +8,54 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.96] - 2026-12-12
+
+### Added
+- **Guess!, a word-guessing party game for a room.** One player holds the phone sideways on their forehead, screen out, and everyone else gives clues for the word on it without saying it. Tip the phone down when you get it, or up to pass (or tap the right or left half), with a tick and a sound for each. A turn is a minute after a 3, 2, 1 count; then a summary of the words got and passed and everyone's score, and the phone goes to the next player. Type in the players' names (kept on the phone) or play as Player 1, 2, 3. Eight decks written for SOW: Bible people, Bible places, Church life, Animals, Food, Act it out, Famous places and Everyday things. It has its own Party games section in the Games list, under the arcade games, and works offline. No account needed: signed out, it's in the top bar on a phone and in the sidebar on a wider screen. Arrives over the air.
+
+## [2.17.95] - 2026-12-12
+
+### Changed
+- **jose 6.2.18** (from 6.2.13), the library that checks sign-in tokens. Nothing changes for anyone using the app.
+
+### Fixed
+- **The Garden, homes and the rest of the World do less work while people walk.** People standing still, portal names and the chat log are no longer redrawn every frame, so your phone has more time for whoever is moving. Nothing looks different.
+- **Typing in the World's chat no longer redraws the whole place.** The three bouncing dots over someone typing now move by themselves.
+
+## [2.17.94] - 2026-12-12
+
+### Changed
+- **@convex-dev/eslint-plugin 6.0.0** (from 5.0.1), a code check only. Its new rule `no-time-or-random-in-queries` stays off: it flags 300 places, which is its own piece of work.
+
+## [2.17.93] - 2026-12-12
+
+### Changed
+- **Convex 1.51.0** (from 1.48.0) for the app and the backend. Nothing changes for anyone using the app.
+
+## [2.17.92] - 2026-12-12
+
+### Fixed
+- **Verify: plains-mage-upgrades reads where a Warp or Nova Step lands from the frame it lands in.** Before, it read the
+  Mage's spot a moment later, so a snail's bump in between failed the check (5.47 units where 5.11 was wanted).
+
+## [2.17.91] - 2026-12-12
+
+### Changed
+- **CI: the sweep and verify jobs start Chromium without apt.** The runner
+  already has every library Chromium links against, so the few missing fonts
+  now come from the jobs' own cache and the Ubuntu and Microsoft package
+  mirrors are only used when that doesn't work.
+
+### Fixed
+- **CI: a 403 from Microsoft's package server no longer fails a verify
+  shard.** Its source is left out when apt does run; nothing Chromium needs
+  comes from there.
+
+## [2.17.90] - 2026-12-12
+
+### Changed
+- **The Shed downloads less in the background.** The "Not here right now" list in the World reads under half of what it did each time someone's app checks in, and the unread comments badge on All, in Finance's Requests tab, no longer fetches every request to count them. Both show what they did before.
+
 ## [2.17.89] - 2026-12-12
 
 ### Fixed

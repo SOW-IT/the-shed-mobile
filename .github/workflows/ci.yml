@@ -215,8 +215,9 @@ jobs:
       # costs minutes and not the job's whole limit.
       - run: npm ci
         timeout-minutes: 6
-      # The fonts Chromium needs, as .deb files: apt's mirror sometimes
-      # crawls (scripts/ci-install-chromium.sh). Keyed by Playwright's version
+      # The fonts Chromium needs, as .deb files: installed from here, without
+      # apt (scripts/ci-install-chromium.sh), and what apt starts from when
+      # something is missing. Keyed by Playwright's version
       # and the runner image's: a newer image needs newer packages (mesa and
       # libdrm upgrades, 12 MB, on 3 Dec 2026), and a key that never changed
       # was never saved again, so every job fetched them from the mirror.
@@ -236,7 +237,8 @@ jobs:
         # font package after about 20 s before apt fetches it from
         # archive.ubuntu.com: slow, not stuck, about 3 to 4 min in all. At 4
         # it failed 3 shards on 1 Dec 2026, stopped mid-download each time.
-        timeout-minutes: 10
+        # 12 covers every limit in the script used up, one after another.
+        timeout-minutes: 12
       - name: Save Playwright's system packages
         if: matrix.shard == 1 && steps.playwright-debs.outputs.cache-hit != 'true'
         continue-on-error: true
@@ -388,7 +390,8 @@ jobs:
         # font package after about 20 s before apt fetches it from
         # archive.ubuntu.com: slow, not stuck, about 3 to 4 min in all. At 4
         # it failed 3 shards on 1 Dec 2026, stopped mid-download each time.
-        timeout-minutes: 10
+        # 12 covers every limit in the script used up, one after another.
+        timeout-minutes: 12
       # The first job to fetch packages the cache lacked saves them; another
       # job saving the same key at the same time only warns.
       - name: Save Playwright's system packages

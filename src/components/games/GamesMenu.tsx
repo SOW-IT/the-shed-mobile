@@ -324,6 +324,7 @@ export const GameRows = ({
   onOpen,
   onGarden,
   onCafe,
+  onGuess,
   online,
   nameOf = shortName,
   rowStyle,
@@ -332,6 +333,8 @@ export const GameRows = ({
   onGarden?: () => void;
   /** Opens Café Games (two players on one phone); left out over the World, whose Café has its own tables. */
   onCafe?: () => void;
+  /** Opens Guess!, the forehead word game for a room; left out over the World, like Café Games. */
+  onGuess?: () => void;
   online?: number;
   /** How players' names show: the World's Names setting. */
   nameOf?: (name: string) => string;
@@ -383,8 +386,23 @@ export const GameRows = ({
           {row.length === 1 ? <View style={styles.cardSlot} /> : null}
         </View>
       ))}
+      {onGuess ? (
+        // Party games get their own section: played by a room around one phone, offline, with no leaderboard.
+        <Animated.View style={[styles.section, rowStyle?.(lead + cards.length)]}>
+          <Text style={styles.sectionTitle} accessibilityRole="header" testID="games-party-header">
+            Party games
+          </Text>
+          <MenuRow
+            icon="chatbubbles"
+            title="Guess!"
+            detail="Hold the phone to your forehead while everyone gives clues. For a room, offline."
+            onPress={onGuess}
+            testID="games-open-guess"
+          />
+        </Animated.View>
+      ) : null}
       {waiting > 0 ? (
-        <Animated.View style={rowStyle?.(lead + cards.length)}>
+        <Animated.View style={rowStyle?.(lead + cards.length + (onGuess ? 1 : 0))}>
           <Text style={styles.waiting}>
             {waiting === 1 ? "A score is" : `${waiting} scores are`} saved on this device, waiting to go on the leaderboard
             when you&apos;re online and signed in.
@@ -416,7 +434,7 @@ export const GamesMenu = ({
   board: heldBoard,
   onBoard,
 }: {
-  onOpen: (target: GameId | "cafe") => void;
+  onOpen: (target: GameId | "cafe" | "guess") => void;
   onBack?: () => void;
   intro?: ReactNode;
   /** Opens the World; left out where it can't open (offline). */
@@ -481,7 +499,7 @@ export const GamesMenu = ({
         {intro}
         <View style={[styles.panel, blurBehind]}>
           <GamesPanelHeader title="Games" />
-          <GameRows onOpen={onOpen} onGarden={garden} onCafe={() => onOpen("cafe")} online={online} nameOf={nameOf} />
+          <GameRows onOpen={onOpen} onGarden={garden} onCafe={() => onOpen("cafe")} onGuess={() => onOpen("guess")} online={online} nameOf={nameOf} />
         </View>
       </ScrollView>
       <OnlineBanner />
@@ -517,6 +535,8 @@ const styles = StyleSheet.create({
   badge: { width: 34, height: 34, borderRadius: 17, alignItems: "center", justifyContent: "center", backgroundColor: hud.accent },
   title: { flexShrink: 1, fontFamily: fonts.display, fontSize: 19, color: glass.text },
   rows: { gap: 6, paddingHorizontal: 8 },
+  section: { gap: 6, paddingTop: 10 },
+  sectionTitle: { fontFamily: fonts.display, fontSize: 15, color: glass.muted, paddingHorizontal: 6 },
   row: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 60, paddingHorizontal: 10, paddingVertical: 8, borderRadius: 16, backgroundColor: glass.row },
   rowPressed: { backgroundColor: glass.rowPressed },
   icon: { width: 38, height: 38, borderRadius: 19, alignItems: "center", justifyContent: "center", backgroundColor: glass.row },

@@ -186,7 +186,7 @@ describe("Devotionals and People", () => {
   });
 
   test("signed out, People stays where it was, since there's no drawer and no Devotionals", () => {
-    expect(sidebarItems(signedOut, true)).toEqual(["home", "org", "churches", "grievances"]);
+    expect(sidebarItems(signedOut, true)).toEqual(["home", "org", "churches", "grievances", "guess"]);
   });
 
   test("the org chart is called People", () => {
@@ -353,5 +353,20 @@ describe("badgeText", () => {
     expect(badgeText(1)).toBe("1");
     expect(badgeText(99)).toBe("99");
     expect(badgeText(100)).toBe("99+");
+  });
+});
+
+describe("Guess!", () => {
+  test("signed out, the sidebar offers Guess!, the game that needs no account", () => {
+    expect(sidebarItems(signedOut)).toContain("guess");
+    expect(NAV_HREFS.guess).toBe("/games/guess");
+    expect(NAV_LABELS.guess).toBe("Guess!");
+  });
+
+  test("signed in, it's in the Games list instead, not the menus", () => {
+    for (const viewer of [guest, staff, admin, campusLeader]) {
+      expect(sidebarItems(viewer)).not.toContain("guess");
+      expect(drawerItems(viewer)).not.toContain("guess");
+    }
   });
 });
