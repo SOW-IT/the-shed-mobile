@@ -1,17 +1,18 @@
 // Quarti's board: the 3D table (Table3D), the piece in hand, and the tray of
-// pieces left. Placing is a tap on the table, picking a tap on the tray.
+// pieces left. Picking is a tap on the tray. Placing is two on the table:
+// the first shows the piece on a square, the second puts it down.
 
 import { ALIKE_PIECES, ALIKE_SIZE, alikeLeft, alikeName, alikePick, alikeTraits, alikeWinWords } from "@shared/cafeAlike";
 import { REST_YAW, squareCentre, type Solid } from "@/lib/games/table3d";
 import { fonts } from "@/theme";
 import { worldColours } from "@/worldColours";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { AccessibilityInfo, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import { BoardTouch } from "./BoardTouch";
 import type { BoardProps } from "./CafeBoards";
 import { Solid3D, solidReach } from "./Solid3D";
-import { Table3D, TurnRow, useTableTurn } from "./Table3D";
+import { Table3D, TurnRow, useTableView } from "./Table3D";
 
 const colours = worldColours.table3d;
 const TALL = 0.98;
@@ -100,7 +101,8 @@ const Tray = ({ left, width, slotHeight, canPick, onPick }: { left: readonly num
 };
 
 export const Alike = ({ board, side, canMove, onMove, size, calm, winner, names, room = Infinity }: BoardProps) => {
-  const turn = useTableTurn(calm);
+  const view = useTableView(calm);
+  const [aim, setAim] = useState<{ square: number; hand: number; by: "tap" | "mouse" } | null>(null);
   const { cells, hand, line, last } = board;
   const across = size + BLEED * 2;
   const slotHeight = Math.max(45, Math.min(52, Math.round((across / TRAY_COLUMNS) * 0.94)));
@@ -109,6 +111,9 @@ export const Alike = ({ board, side, canMove, onMove, size, calm, winner, names,
   const left = alikeLeft(cells, hand);
   const mine = names === undefined && board.turn === side;
   const over = winner !== null || left.length + (hand === undefined ? 0 : 1) === 0;
+  const canPlace = canMove && hand !== undefined;
+  // A square is aimed at with the piece in hand then, so it's forgotten with the piece.
+  const aimed = canPlace && aim?.hand === hand && cells[aim.square] === 0 ? aim : null;
   const words = over
     ? line
       ? alikeWinWords(cells, line)
@@ -118,7 +123,9 @@ export const Alike = ({ board, side, canMove, onMove, size, calm, winner, names,
         ? "Pick the piece they place next"
         : "Picking a piece"
       : mine
-        ? "Place this piece"
+        ? aimed?.by === "tap"
+          ? "Tap again to place it"
+          : "Place this piece"
         : "Placing this piece";
   const said = hand === undefined || over ? words : `${words}: ${alikeName(hand)}`;
   // The live region covers Android and the web; iOS needs telling.
@@ -130,27 +137,28 @@ export const Alike = ({ board, side, canMove, onMove, size, calm, winner, names,
     const piece = cells[square];
     return piece === 0 ? `${where}, empty` : `${where}, ${alikeName(piece)}${line?.includes(square) ? ", in the winning line" : ""}`;
   };
-  const canPlace = canMove && hand !== undefined;
   return (
     <View style={[styles.game, { marginHorizontal: -BLEED }]} testID="cafe-board-alike">
       <Table3D
         n={ALIKE_SIZE}
         width={width}
-        yaw={turn.yaw}
+        view={view}
         tallest={TALL}
         pieces={cells.flatMap((piece, square) => (piece === 0 ? [] : [{ key: `${piece}`, ...squareCentre(ALIKE_SIZE, square), solid: solidOf(piece), dim: line !== undefined && !line.includes(square) }]))}
         dropped={last === undefined ? undefined : `${cells[last]}`}
         lit={line}
         last={last}
-        enabled={canPlace && !turn.turning}
+        enabled={canPlace}
         open={(square) => cells[square] === 0}
         onSquare={onMove}
         label={label}
         ghost={hand === undefined ? undefined : { solid: solidOf(hand) }}
+        aimed={aimed?.square ?? null}
+        onAim={(square, by) => setAim(square === null || hand === undefined ? null : { square, hand, by })}
         calm={calm}
         testID="cafe-alike-table"
       />
-      <TurnRow onLeft={turn.left} onRight={turn.right} testID="cafe-alike">
+      <TurnRow onLeft={view.left} onRight={view.right} testID="cafe-alike">
         <View style={styles.bar}>
           {hand !== undefined && !over ? <Lifted key={hand} piece={hand} calm={calm} /> : null}
           <Text style={styles.words} numberOfLines={2} accessibilityLiveRegion="polite" testID="cafe-alike-words">

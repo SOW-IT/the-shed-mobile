@@ -1,10 +1,13 @@
 #!/usr/bin/env node
 // Quarti at the Café tables, offline, on the 3D board. Screenshots each
 // seeded board at iPhone SE and Pro Max sizes and measures its squares and
-// tray. Then plays: slides a finger to the winning square and lets go, taps
-// an empty square a tall piece stands in front of, turns the board and
-// places on the same square from the other side, and plays a round against
-// Bot, with a taken square and a taken piece ignored.
+// tray. Then moves the board and plays on it, by touch: a first tap shows
+// the piece and a second places it, a drag turns and tilts the board and a
+// pinch zooms it without placing anything, taps still find their squares
+// afterwards (one with a tall piece in front), and the board goes back to
+// normal. Then by mouse: the wheel zooms without scrolling the page, an
+// arrow turns the board, and a round against Bot, with a taken square and a
+// taken piece ignored.
 import { mkdirSync, readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
@@ -58,8 +61,27 @@ const run = async (page, work) => {
     await page.goto(`${BASE}/games/cafe?preview=${preview}`);
     await id("cafe-board-alike").waitFor({ timeout: 30_000 });
   };
+  // The piece shown on a square is drawn from a point with no size, which counts as hidden.
+  const aiming = () => page.getByTestId("cafe-alike-table-preview").first().waitFor({ state: "attached", timeout: 3_000 }).then(() => true, () => false);
+  // Resolves once the board has stopped turning: a piece on it keeps its place for a few frames.
+  const atRest = () =>
+    page.evaluate(
+      () =>
+        new Promise((done) => {
+          let last = "";
+          let same = 0;
+          const tick = () => {
+            const now = [...document.querySelectorAll('[data-testid^="table3d-piece-"]')].map((piece) => Object.values(piece.getBoundingClientRect().toJSON()).join()).join(";");
+            same = now === last ? same + 1 : 0;
+            last = now;
+            if (same >= 8) done();
+            else requestAnimationFrame(tick);
+          };
+          tick();
+        })
+    );
   const down = () => page.locator('[data-testid^="table3d-piece-"]').count();
-  await work({ id, shows, expect, text, says, label, labelled, centre, tap, open, down });
+  await work({ aiming, atRest, id, shows, expect, text, says, label, labelled, centre, tap, open, down });
 };
 const square = (n) => `cafe-alike-table-square-${n}`;
 
@@ -106,51 +128,132 @@ try {
     await page.close();
   }
 
-  const page = await browser.newPage({ ...PINNED, viewport: { width: 390, height: 844 }, reducedMotion: "no-preference" });
-  page.setDefaultTimeout(TIMEOUT_MS);
-  await signIn(page);
-  await run(page, async ({ id, shows, expect, says, label, labelled, centre, tap, open, down }) => {
-    // Slide: the piece shows on each square the finger crosses, and lands where it lets go.
+  const phone = await (await browser.newContext({ ...PINNED, viewport: { width: 390, height: 844 }, hasTouch: true, reducedMotion: "no-preference" })).newPage();
+  phone.setDefaultTimeout(TIMEOUT_MS);
+  // A touch browser on a Mac looks like an iPad, which the web page sends on to the app once a session (src/app/+html.tsx).
+  await phone.addInitScript(() => sessionStorage.setItem("shedAppBounce", "1"));
+  await signIn(phone);
+  const touches = await phone.context().newCDPSession(phone);
+  // Fingers, as a phone sends them: each step is where every finger on the glass is.
+  const touch = async (...steps) => {
+    const send = (type, points) => touches.send("Input.dispatchTouchEvent", { type, touchPoints: points.map(({ x, y }, id) => ({ x, y, id })) });
+    await send("touchStart", steps[0]);
+    for (const step of steps.slice(1)) await send("touchMove", step);
+    await send("touchEnd", []);
+  };
+  await run(phone, async ({ aiming, atRest, id, shows, expect, says, label, labelled, centre, open, down }) => {
+    const press = async (n) => touch([await centre(square(n))]);
+    const glide = (from, dx, dy) => touch(...Array.from({ length: 11 }, (_, i) => [{ x: from.x + (dx * i) / 10, y: from.y + (dy * i) / 10 }]));
+    const previewing = async () => (await phone.getByTestId("cafe-alike-table-preview").count()) > 0;
+    // The squares a screen reader finds move when the board comes to rest: wait for one to leave where it was.
+    const leaves = (n, from) =>
+      phone.waitForFunction(
+        ([name, x, y]) => {
+          const box = document.querySelector(`[data-testid="${name}"]`)?.getBoundingClientRect();
+          return box !== undefined && Math.hypot(box.x + box.width / 2 - x, box.y + box.height / 2 - y) > 12;
+        },
+        [square(n), from.x, from.y],
+        { timeout: 5_000 }
+      ).then(() => true, () => false);
+
+    // Tap: shown on the square first, moved by a tap on another, placed by a second tap on the same one.
     await open("alike-last");
-    const from = await centre(square(1));
-    const to = await centre(square(5));
-    await page.mouse.move(from.x, from.y);
-    await page.mouse.down();
-    await expect("play: a finger shows the piece on the square", shows(id("cafe-alike-table-preview"), 3_000));
-    await page.mouse.move(to.x, to.y, { steps: 4 });
-    await page.screenshot({ path: `${OUT}/play-preview.png` });
-    await page.mouse.up();
-    await expect("play: letting go places it there and wins", says("cafe-alike-words", "All four are tall and hollow."));
-    await expect("play: not where the finger started", Promise.resolve((await label(square(1))).endsWith("empty")));
-    await expect("play: the end card shows", shows(id("cafe-local-result")));
-    await page.screenshot({ path: `${OUT}/play-won.png` });
+    await press(1);
+    await expect("tap: a first tap shows the piece", aiming());
+    await expect("tap: and says what to do next", says("cafe-alike-words", "Tap again to place it"));
+    await expect("tap: without placing it", Promise.resolve((await label(square(1))).endsWith("empty")));
+    await phone.screenshot({ path: `${OUT}/play-preview.png` });
+    await press(5);
+    await expect("tap: a tap elsewhere moves it there", Promise.resolve((await label(square(5))).endsWith("empty") && (await previewing())));
+    await press(5);
+    await expect("tap: a second tap places it and wins", says("cafe-alike-words", "All four are tall and hollow."));
+    await expect("tap: not on the first square", Promise.resolve((await label(square(1))).endsWith("empty")));
+    await expect("tap: the end card shows", shows(id("cafe-local-result")));
+    await phone.screenshot({ path: `${OUT}/play-won.png` });
+
+    // Drag: the board turns and tilts, and nothing is placed, even with a piece showing.
+    await open("alike");
+    const standing = await down();
+    await press(0);
+    await expect("drag: the piece shows first", aiming());
+    const before = await centre(square(0));
+    const middle = await centre(square(9));
+    await glide(middle, 110, 50);
+    await expect("drag: it turns the board", leaves(0, before));
+    await expect("drag: and places nothing", Promise.resolve((await down()) === standing && (await label(square(0))).endsWith("empty")));
+    await expect("drag: the board can be put back", shows(id("cafe-alike-table-reset")));
+    await phone.screenshot({ path: `${OUT}/dragged.png` });
+
+    // Pinch: it zooms about the fingers, places nothing, and a tap still finds its square.
+    const turned = await centre(square(0));
+    const spread = (apart) => [{ x: middle.x - apart, y: middle.y - apart / 3 }, { x: middle.x + apart, y: middle.y + apart / 3 }];
+    await touch(...[20, 24, 28, 32, 36].map(spread));
+    await expect("pinch: it zooms", leaves(0, turned));
+    await expect("pinch: and places nothing", Promise.resolve((await down()) === standing));
+    await phone.screenshot({ path: `${OUT}/zoomed.png` });
+    await press(5);
+    await press(5);
+    await expect("pinch: two taps place the piece on their own square, turned, tilted and zoomed", labelled(square(5), "piece"));
+    await expect("pinch: and on no other", Promise.resolve((await down()) === standing + 1 && (await label(square(0))).endsWith("empty")));
+    await phone.screenshot({ path: `${OUT}/zoomed-placed.png` });
+    const zoomed = await centre(square(0));
+    await id("cafe-alike-table-reset").click();
+    await expect("reset: the board goes back", leaves(0, zoomed));
+    await expect("reset: and the button goes", id("cafe-alike-table-reset").waitFor({ state: "detached", timeout: 5_000 }).then(() => true, () => false));
+    await atRest();
+    await phone.screenshot({ path: `${OUT}/put-back.png` });
 
     // Square 6 is empty, and the tall piece on square 10 stands in front of it: tap that piece's top.
     await open("alike");
     await expect("behind: the square behind the tall piece is empty", Promise.resolve((await label(square(6))).endsWith("empty") && (await label(square(10))).includes("Tall")));
     const tall = await centre(square(10));
     const behind = await centre(square(6));
-    await page.mouse.click(tall.x, behind.y + 8);
-    await expect("behind: a tap on the tall piece's top goes to the empty square behind it", labelled(square(6), "piece"));
+    for (let tap = 0; tap < 2; tap++) await touch([{ x: tall.x, y: behind.y + 8 }]);
+    await expect("behind: taps on the tall piece's top go to the empty square behind it", labelled(square(6), "piece"));
+  });
+  await phone.close();
 
-    // A quarter turn: the back left square comes round to the front left, and a tap there still plays it.
-    await open("alike");
-    const before = await centre(square(0));
-    await id("cafe-alike-turn-left").click();
-    const moved = await page
-      .waitForFunction(
-        ([name, x, y]) => {
+  const page = await browser.newPage({ ...PINNED, viewport: { width: 390, height: 700 }, reducedMotion: "no-preference" });
+  page.setDefaultTimeout(TIMEOUT_MS);
+  await signIn(page);
+  await run(page, async ({ aiming, atRest, id, shows, expect, says, label, labelled, centre, tap, open, down }) => {
+    const reaches = (n, test, at) =>
+      page.waitForFunction(
+        ([name, kind, x, y]) => {
           const box = document.querySelector(`[data-testid="${name}"]`)?.getBoundingClientRect();
-          return box !== undefined && box.y + box.height / 2 > y + 100 && Math.abs(box.x + box.width / 2 - x) < 100;
+          if (!box) return false;
+          const [dx, dy] = [box.x + box.width / 2 - x, box.y + box.height / 2 - y];
+          return kind === "front" ? dy > 100 && Math.abs(dx) < 100 : Math.hypot(dx, dy) > 12;
         },
-        [square(0), before.x, before.y]
-      )
-      .then(() => true, () => false);
-    await expect("turn: the back left square comes round to the front", Promise.resolve(moved));
-    await expect("turn: the board can be played again once it's round", page.waitForFunction((name) => document.querySelector(`[data-testid="${name}"]`)?.getAttribute("aria-disabled") !== "true", square(0), { timeout: 5_000 }).then(() => true, () => false));
+        [square(n), test, at.x, at.y],
+        { timeout: 5_000 }
+      ).then(() => true, () => false);
+
+    // The wheel zooms about the pointer, and the page under it stays where it is.
+    await open("alike");
+    const first = await centre(square(0));
+    const under = await centre(square(10));
+    const tops = () => page.evaluate(() => [...document.querySelectorAll("*")].reduce((sum, node) => sum + node.scrollTop, window.scrollY));
+    const top = await tops();
+    await page.mouse.move(under.x, under.y);
+    for (let i = 0; i < 3; i++) await page.mouse.wheel(0, -120);
+    await expect("wheel: it zooms the board", reaches(0, "away", first));
+    await expect("wheel: without scrolling the page", Promise.resolve((await tops()) === top));
+    const held = await centre(square(10));
+    await expect("wheel: the square under the pointer stays there", Promise.resolve(Math.hypot(held.x - under.x, held.y - under.y) < 4));
+
+    // A quarter turn by the arrow: the back left square comes round to the front left, and a click there still plays it.
+    await open("alike");
+    const back = await centre(square(0));
+    await id("cafe-alike-turn-left").click();
+    await expect("turn: the back left square comes round to the front", reaches(0, "front", back));
+    await atRest();
+    const at = await centre(square(0));
+    await page.mouse.move(at.x, at.y);
+    await expect("turn: a mouse resting on a square shows the piece", aiming());
     await page.screenshot({ path: `${OUT}/turned.png` });
     await tap(square(0));
-    await expect("turn: a tap on it from the new side plays it", labelled(square(0), "piece"));
+    await expect("turn: one click there plays it", labelled(square(0), "piece"));
 
     // Against Bot.
     await page.goto(`${BASE}/games/cafe`);
@@ -188,7 +291,7 @@ try {
 for (const failure of failures) console.log(`✘ ${failure}`);
 console.log(
   failures.length === 0
-    ? "Café Quarti: each seeded board shows at iPhone SE and Pro Max sizes with 44pt squares and pieces; a finger shows the piece and places it where it lets go, the line and its traits are named, a tall piece doesn't take the tap for the square behind it, the board turns and plays from the other side, Bot places and picks, and Back asks first."
+    ? "Café Quarti: each seeded board shows at iPhone SE and Pro Max sizes with 44pt squares and pieces; a first tap shows the piece and a second places it, the line and its traits are named, a drag and a pinch move the board without placing anything, taps find their squares afterwards and behind a tall piece, the board goes back to normal, the wheel zooms without scrolling the page, the arrows turn it, Bot places and picks, and Back asks first."
     : `${failures.length} check(s) failed.`
 );
 process.exit(failures.length === 0 ? 0 : 1);

@@ -129,6 +129,25 @@ export const TopBar = ({
       </View>
       <View style={styles.rightRow} onLayout={(e) => setRightWidth(e.nativeEvent.layout.width)}>
         {right}
+        {/* Guess! needs no account: signed out, it's offered here (on a wide
+            screen, in the sidebar). Signed in, it's in the Games list. */}
+        {!isAuthenticated && !onBack ? (
+          <Pressable
+            onPress={() => router.push("/games/guess")}
+            hitSlop={NATIVE_HIT_SLOP}
+            accessibilityRole="button"
+            accessibilityLabel="Play Guess!"
+            testID="top-bar-guess"
+            style={styles.signInHit}
+          >
+            {({ pressed }) => (
+              <View style={[styles.signInButton, styles.guessButton, { borderColor: t.border, backgroundColor: t.card }, pressed && { opacity: 0.85 }]}>
+                <Ionicons name="chatbubbles-outline" size={16} color={t.text} />
+                <Text style={[typography.caption, { color: t.text, fontWeight: "800" }]}>Guess!</Text>
+              </View>
+            )}
+          </Pressable>
+        ) : null}
         {isStaff ? (
           <Animated.View style={{ transform: [{ scale: bell.scale }] }}>
             <Pressable
@@ -213,6 +232,7 @@ const styles = StyleSheet.create({
     paddingVertical: 9,
     borderRadius: radius.full,
   },
+  guessButton: { borderWidth: StyleSheet.hairlineWidth },
   badge: {
     position: "absolute",
     top: -5,

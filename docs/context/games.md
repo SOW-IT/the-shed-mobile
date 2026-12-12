@@ -4,6 +4,8 @@ Short single-player games you can play anywhere, even offline, each with a
 leaderboard for everyone at SOW. This context owns the games, each person's
 best and the leaderboards. Games are opened from the offline screen, Games and
 the [World](./world.md)'s arcade; the Café's table games belong to the World.
+Guess!, a party game for a room, has its own Party games section under them
+in the Games list, with no leaderboard.
 
 ## Language
 
@@ -18,6 +20,8 @@ The cabinet in the World, and the list in Games, that opens the arcade games.
 
 **Run**:
 One play of an arcade game, from start to game over, ending with a score.
+It pauses when the app stops being in front, and stays paused until the player
+presses Continue; a Doubles run has nothing to pause.
 _Avoid_: game, round, attempt
 
 **Saved board**:
@@ -30,6 +34,36 @@ _Avoid_: save slot, paused game
 A Stack bale dropped square on the one below, so nothing is cut off. It's
 worth twice a plain drop, and every third in a row makes the bale wider again.
 _Avoid_: bullseye, exact drop
+
+**Guess!**:
+The party game where one player holds the phone sideways on their forehead,
+screen out, and the room gives clues for the word on it. Always written with
+its exclamation mark; `guess` in ids and file names. Not an arcade game: no
+scores leave the phone.
+_Avoid_: Heads Up (another app's name), charades
+
+**Signed out** (Guess!):
+Guess! is the one game offered without an account: a Guess! button in a
+phone's top bar, and an item in a wide screen's sidebar. It reads and writes
+nothing on the server, so it works the same signed out, online or offline.
+_Avoid_: guest (in the code that means signed in with no SOW profile)
+
+**Party game**:
+A game for a room around one phone, played offline with no leaderboard. Its
+own section of the Games list, below the arcade games. Guess! is the first.
+_Avoid_: arcade game (that's the single-player ones), group game
+
+**Turn** (Guess!):
+One player's minute with the phone on their forehead, after a 3, 2, 1 count.
+Tipping it down (or tapping the right half) is got it, a point; tipping it up
+(or the left half) is a pass.
+_Avoid_: run (that's an arcade game's), round (in copy)
+
+**Deck** (Guess!):
+A list of words a turn draws from, written for SOW and bundled with the app.
+A word that has shown, answered or not, doesn't come up twice in one sitting
+until the whole deck has.
+_Avoid_: category, pack
 
 **Best**:
 A person's highest score in one game, the only score the leaderboard keeps for

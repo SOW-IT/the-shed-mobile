@@ -1,0 +1,132 @@
+appId: au.org.sow.theshed
+# Swoop turns the app to landscape: Maestro is told the device is sideways
+# while it's open, and upright again at the start and end, even when a step
+# fails, so the next flow reads an upright app.
+onFlowStart:
+  - setOrientation: PORTRAIT
+onFlowComplete:
+  - setOrientation: PORTRAIT
+---
+# A run that's interrupted on a phone: Stack under Notification Center (the
+# app is covered, not in the background, and its frames keep coming) and then
+# the Home Screen, and Swoop, sideways, with the Home Screen. Each is paused on
+# coming back and goes on with Continue, and its card stays off a screen
+# opened over the game. Read the screenshots: the card is upright in Stack and
+# sideways, like the game, in Swoop.
+# Stack plays itself here (test builds only) and then misses, about 28 s in.
+# Maestro takes 5 to 10 s over a tap and a swipe on a moving game, so a run
+# that ends sooner is over before it can be covered.
+# From the Games list, settled and upright: opened straight from a sideways
+# game (this check's own end, when it repeats), the tap below once left Stack.
+- openLink: "theshedmobile://games"
+- extendedWaitUntil:
+    visible:
+      id: games-open-runner
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 5000
+- openLink: "theshedmobile://games/stack?autoplay=100"
+- extendedWaitUntil:
+    visible: "Tap to start"
+    timeout: 30000
+- tapOn:
+    id: game-play-area
+    retryTapIfNoChange: false
+    waitToSettleTimeoutMs: 100
+- extendedWaitUntil:
+    notVisible: "Tap to start"
+    timeout: 5000
+- assertVisible: "Stack"
+- swipe:
+    start: 50%,0%
+    end: 50%,85%
+    duration: 300
+# Nothing to wait for: the run would be over by the end of this.
+- extendedWaitUntil:
+    visible: "nothing says this"
+    timeout: 26000
+    optional: true
+- takeScreenshot: "${OUT}/check-stack-covered"
+- swipe:
+    start: 50%,99%
+    end: 50%,15%
+    duration: 300
+- extendedWaitUntil:
+    visible: "Game paused"
+    timeout: 10000
+- assertNotVisible:
+    id: game-over
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: "${OUT}/check-stack-paused"
+- tapOn:
+    text: "Continue"
+    waitToSettleTimeoutMs: 100
+- extendedWaitUntil:
+    notVisible: "Game paused"
+    timeout: 5000
+- pressKey: Home
+- extendedWaitUntil:
+    visible: "nothing says this"
+    timeout: 5000
+    optional: true
+- launchApp:
+    stopApp: false
+- extendedWaitUntil:
+    visible: "Game paused"
+    timeout: 10000
+- takeScreenshot: "${OUT}/check-stack-paused-home"
+# A link opens a screen on top of the paused game, as tapping a push does:
+# the card doesn't follow it there.
+- openLink: "theshedmobile://notifications"
+- extendedWaitUntil:
+    visible: "Notifications"
+    timeout: 20000
+- extendedWaitUntil:
+    notVisible: "Game paused"
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: "${OUT}/check-notifications-over-paused"
+- openLink: "theshedmobile://games/glider"
+- waitForAnimationToEnd:
+    timeout: 5000
+- setOrientation: LANDSCAPE_LEFT
+- extendedWaitUntil:
+    visible: "Hold to start"
+    timeout: 30000
+- tapOn:
+    id: game-play-area
+    retryTapIfNoChange: false
+    waitToSettleTimeoutMs: 100
+- extendedWaitUntil:
+    notVisible: "Hold to start"
+    timeout: 5000
+- pressKey: Home
+- extendedWaitUntil:
+    visible: "nothing says this"
+    timeout: 5000
+    optional: true
+- launchApp:
+    stopApp: false
+- extendedWaitUntil:
+    visible: "Game paused"
+    timeout: 10000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: "${OUT}/check-swoop-paused"
+# The Continue button by its place: "Continue" also names the sideways card's
+# full-screen backdrop, and Maestro taps that in its middle, on the card.
+- tapOn:
+    point: "61%, 61%"
+    waitToSettleTimeoutMs: 100
+- extendedWaitUntil:
+    notVisible: "Game paused"
+    timeout: 5000
+- takeScreenshot: "${OUT}/check-swoop-continued"
+# End upright on the Games list, for the next check (see arcade-podium).
+- openLink: "theshedmobile://games"
+- extendedWaitUntil:
+    visible:
+      id: games-open-runner
+    timeout: 30000

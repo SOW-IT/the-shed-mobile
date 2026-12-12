@@ -1,8 +1,9 @@
 // Tac's board: the 3D table (Table3D) with stacks on it, what each
 // player has left, and the panel under it. With nothing picked up, a tap on an
-// empty square places the chosen piece. A tap on your own stack picks it up:
-// then each tap on a marked square drops one piece, and nothing is sent until
-// Done. A tap on any other stack lists what's in it.
+// empty square shows the chosen piece there and a second places it. A tap on
+// your own stack picks it up: then each tap on a marked square drops one
+// piece, and nothing is sent until Done. A tap on any other stack lists
+// what's in it.
 
 import {
   carriesOf,
@@ -39,7 +40,7 @@ import { AccessibilityInfo, Platform, Pressable, ScrollView, StyleSheet, Text, V
 import type { BoardProps } from "./CafeBoards";
 import { useCafeTheme } from "./cafeTheme";
 import { Solid3D, solidReach } from "./Solid3D";
-import { Table3D, TurnRow, useTableTurn } from "./Table3D";
+import { Table3D, TurnRow, useTableView } from "./Table3D";
 
 const colours = worldColours.table3d;
 /** The board runs a little past the sheet's padding, so its squares are as big as a small phone allows. */
@@ -225,6 +226,8 @@ type Table = {
   /** The board all of this belongs to: a new one starts it afresh. */
   key: string;
   hand: Hand | null;
+  /** The empty square the chosen piece shows on, before it's placed. */
+  aim: { square: number; by: "tap" | "mouse" } | null;
   /** The other player's move, shown a square at a time from `before`. */
   replay: { before: readonly number[]; steps: readonly StoneCarry[]; at: number } | null;
   /** The last move made on this screen, which has been seen already. */
@@ -236,11 +239,11 @@ const keyOf = (cells: readonly number[]) => cells.join(",");
 /** What's in hand, what's being looked at and what's being replayed, all of it dropped as soon as the board changes. */
 const useStonesTable = (board: BoardProps["board"], calm: boolean) => {
   const key = keyOf(board.cells);
-  const [table, setTable] = useState<Table>({ key, hand: null, replay: null });
+  const [table, setTable] = useState<Table>({ key, hand: null, aim: null, replay: null });
   if (table.key !== key) {
     const steps = calm || board.last === undefined || board.last === table.mine ? [] : carriesOf(board.last);
     const shown = board.before && steps.length > 0 && keyOf(board.before) === table.key ? { before: board.before, steps, at: 0 } : null;
-    setTable({ key, hand: null, replay: shown });
+    setTable({ key, hand: null, aim: null, replay: shown });
   }
   const { replay } = table;
   useEffect(() => {
@@ -250,8 +253,11 @@ const useStonesTable = (board: BoardProps["board"], calm: boolean) => {
   }, [replay]);
   return {
     hand: table.hand,
+    aim: table.aim,
     replay,
-    setHand: (hand: Hand | null) => setTable((now) => ({ ...now, hand })),
+    setHand: (hand: Hand | null) => setTable((now) => ({ ...now, hand, aim: null })),
+    // A mouse passing over the board leaves the stack being looked at open.
+    setAim: (aim: Table["aim"]) => setTable((now) => ({ ...now, aim, hand: aim?.by === "tap" ? null : now.hand })),
     sent: (move: number) => setTable((now) => ({ ...now, mine: move })),
   };
 };
@@ -265,9 +271,9 @@ const WHY = {
 
 export const Tac = ({ board, side, canMove, onMove, size, calm, winner, names, near = "a", room = Infinity }: BoardProps) => {
   const c = useCafeTheme();
-  const turn = useTableTurn(calm);
+  const view = useTableView(calm);
   const { cells, line, last } = board;
-  const { hand, replay, setHand, sent } = useStonesTable(board, calm);
+  const { hand, aim, replay, setHand, setAim, sent } = useStonesTable(board, calm);
   const [chosen, setChosen] = useState<StoneKind>("flat");
   const me = markOf(side);
   const howTo = useHowTo(names === undefined && cells.filter((cell) => cell !== 0).length < 2);
@@ -284,6 +290,7 @@ export const Tac = ({ board, side, canMove, onMove, size, calm, winner, names, n
   const carry = replay ? replay.steps[replay.at] : steps ? steps[steps.length - 1] : null;
   const shown = carry ? carryBoard(replay ? replay.before : cells, carry) : null;
   const mayMove = canMove && !replay && !over;
+  const aimed = mayMove && !steps && aim && cells[aim.square] === 0 ? aim : null;
 
   const whose = (mark: StoneMark) => (names ? names[sideOf(mark)] : mark === me ? "Yours" : "Theirs");
   const stackWords = (stack: StoneStack) => {
@@ -353,7 +360,9 @@ export const Tac = ({ board, side, canMove, onMove, size, calm, winner, names, n
               : `Holding ${carry.held}. Tap a dot to drop one there, or drop them all here.`
             : `Holding ${carry.held}. Tap a dot to go there.`
         : mayMove
-          ? opening
+          ? aimed?.by === "tap"
+            ? "Tap again to place it"
+            : opening
             ? "First go: place one of their stones"
             : "Place a piece, or tap your stack to move it"
           : "Tap a stack to see what's in it";
@@ -389,22 +398,24 @@ export const Tac = ({ board, side, canMove, onMove, size, calm, winner, names, n
       <Table3D
         n={STONES_SIZE}
         width={width}
-        yaw={turn.yaw}
+        view={view}
         tallest={0.6}
         pieces={pieces}
         dropped={landed === undefined ? undefined : `${landed}-0`}
         lit={over ? line : lit}
         marks={lit}
         last={shown ? shown.at : (looked ?? resting)}
-        enabled={!turn.turning && !replay}
+        enabled={!replay}
         open={open}
         onSquare={tapped}
         label={label}
         ghost={mayMove && !steps ? { solid: solidFor(kind, placing), on: (square) => cells[square] === 0 } : undefined}
+        aimed={aimed?.square ?? null}
+        onAim={(square, by) => setAim(square === null ? null : { square, by })}
         calm={calm}
         testID="cafe-stones-table"
       />
-      <TurnRow onLeft={turn.left} onRight={turn.right} testID="cafe-stones">
+      <TurnRow onLeft={view.left} onRight={view.right} testID="cafe-stones">
         {over ? (
           told
         ) : (

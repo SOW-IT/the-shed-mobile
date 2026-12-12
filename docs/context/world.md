@@ -149,7 +149,9 @@ _Avoid_: match, lobby
 The Café table game with sixteen wooden pieces on a four by four board, drawn
 in 3D. Each piece has four **traits**: light or dark, tall or short, round or
 square, hollow or filled. The other player picks the piece you place, and
-completing a line of four that share a trait wins.
+completing a line of four that share a trait wins. The board turns and
+tilts under a finger, and zooms with two. A first tap **aims** at a square,
+showing the piece there, and a second places it.
 
 **Tac**:
 The Café table game of stones on a five by five board, drawn in 3D (its id in
@@ -159,6 +161,8 @@ opposite sides. A stone lies **flat** (part of a path) or is **standing** (it
 blocks, and is part of no path). A **stack** belongs to whoever's piece is on
 top. With no path, the most flat stones on top wins once the board is full,
 someone has placed every piece, or 30 moves in a row have placed nothing.
+The board moves, and an empty square is **aimed** at and then placed on, as in
+Quarti; a stack in hand drops a stone at each tap.
 _Avoid_: road, wall, Tak
 
 **Café record**:

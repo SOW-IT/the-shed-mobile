@@ -41,10 +41,25 @@ const versionSegments = (game: GameId) =>
     accessibilityLabel: `${GAME_INFO[game].title} ${versionLabel(game, version)} leaderboard`,
   }));
 
+const OfflineNote = ({ testID }: { testID: string }) => {
+  const t = useAppTheme();
+  return (
+    <View style={[styles.device, { backgroundColor: t.ghost }]} testID={testID}>
+      <Text style={[typography.caption, { color: t.text }]}>
+        You&apos;re offline. Your scores are saved on this device until you&apos;re back online.
+      </Text>
+    </View>
+  );
+};
+
 const Board = ({ game, version }: { game: GameId; version: GameVersion }) => {
   const t = useAppTheme();
   const { isAuthenticated } = useConvexAuth();
+  const offline = useOffline();
+  const bests = useBests();
   const me = useQuery(api.gameScores.myLeaderboardPlace, { game, version });
+  // Asked for along with the rows, so the podium doesn't push them down once they're showing.
+  const podium = useQuery(api.gameScores.podium, { game, version });
   const { rows, hasMore, loadMore, loadingFirstPage, loadingMore } = usePagedQuery(api.gameScores.leaderboardPage, {
     scopeKey: `leaderboard:${game}:v${version}:${isAuthenticated ? "signed-in" : "signed-out"}`,
     args: (cursor) => ({ game, version, paginationOpts: { numItems: PAGE_SIZE, cursor } }),
@@ -52,9 +67,23 @@ const Board = ({ game, version }: { game: GameId; version: GameVersion }) => {
     keyOf: (row) => row.id,
   });
   const ranked = useMemo(() => withRanks(rows), [rows]);
-  if (loadingFirstPage) return <LoadingState />;
+  if (loadingFirstPage || podium === undefined || me === undefined) {
+    if (!offline) return <LoadingState />;
+    return (
+      <EmptyState
+        icon="cloud-offline-outline"
+        title="You're offline"
+        message={
+          bests[game] > 0
+            ? `Your best on this device is ${bests[game].toLocaleString()}. The board shows when you're back online.`
+            : "Your scores are saved on this device until you're back online."
+        }
+      />
+    );
+  }
   return (
     <View style={styles.boardTight}>
+      {offline ? <OfflineNote testID="leaderboard-offline" /> : null}
       <Podium game={game} version={version} />
       {me ? (
         // One slim row: the label, your best, and your place as "2nd", so the list starts sooner.
@@ -123,8 +152,6 @@ const Board = ({ game, version }: { game: GameId; version: GameVersion }) => {
 
 const GamePage = ({ game }: { game: GameId }) => {
   const t = useAppTheme();
-  const offline = useOffline();
-  const bests = useBests();
   const [version, setVersion] = useState<GameVersion>(CURRENT_GAME_VERSION[game]);
   return (
     <ScrollView
@@ -145,19 +172,7 @@ const GamePage = ({ game }: { game: GameId }) => {
         />
       ) : null}
       <SignedOutNote />
-      {offline ? (
-        <EmptyState
-          icon="cloud-offline-outline"
-          title="You're offline"
-          message={
-            bests[game] > 0
-              ? `Your best on this device is ${bests[game].toLocaleString()}. The board shows when you're back online.`
-              : "Your scores are saved on this device until you're back online."
-          }
-        />
-      ) : (
-        <Board key={version} game={game} version={version} />
-      )}
+      <Board key={version} game={game} version={version} />
     </ScrollView>
   );
 };
@@ -190,13 +205,7 @@ export const LeaderboardHub = ({ onGame }: { onGame: (game: GameId) => void }) =
   return (
     <View style={styles.boardGap} testID="leaderboard-hub">
       <SignedOutNote />
-      {offline ? (
-        <View style={[styles.device, { backgroundColor: t.ghost }]} testID="leaderboard-hub-offline">
-          <Text style={[typography.caption, { color: t.text }]}>
-            You&apos;re offline. Your scores are saved on this device until you&apos;re back online.
-          </Text>
-        </View>
-      ) : null}
+      {offline ? <OfflineNote testID="leaderboard-hub-offline" /> : null}
       <Card style={styles.list}>
         {GAME_IDS.map((game, index) => {
           const row = hub?.find((entry) => entry.game === game);

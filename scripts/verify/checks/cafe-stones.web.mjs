@@ -4,7 +4,10 @@
 // Then plays: picks up part of a stack and drops it a square at a time, with
 // an Undo on the way, to finish a path; taps the top of a tall stack to place
 // on the empty square behind it; looks through the other player's stack; and
-// plays the first moves of a game against Bot, how-to-play and all.
+// plays the first moves of a game against Bot, how-to-play and all. Then by
+// touch: a first tap shows the piece and a second places it, and a drag, a
+// tilt or a pinch moves the board without placing or moving anything, with
+// nothing in hand, with a piece showing and with a stack picked up.
 import { mkdirSync, readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
@@ -84,6 +87,82 @@ const signIn = async (page) => {
   if (!seed) return;
   await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(seed.people.admin)}&secret=${encodeURIComponent(SECRET)}`);
   await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
+};
+
+const moveTheBoard = async (page) => {
+  const { id, shows, expect, says, labelled, centre, marks, open } = helpers(page);
+  const touches = await page.context().newCDPSession(page);
+  // Fingers, as a phone sends them: each step is where every finger on the glass is.
+  const touch = async (...steps) => {
+    const send = (type, points) => touches.send("Input.dispatchTouchEvent", { type, touchPoints: points.map(({ x, y }, finger) => ({ x, y, id: finger })) });
+    await send("touchStart", steps[0]);
+    for (const step of steps.slice(1)) await send("touchMove", step);
+    await send("touchEnd", []);
+  };
+  // By touch throughout: a mouse left on the board aims, and stops aiming, as it goes.
+  const press = async (n) => touch([await centre(typeof n === "number" ? square(n) : n)]);
+  const glide = (from, dx, dy) => touch(...Array.from({ length: 11 }, (_, i) => [{ x: from.x + (dx * i) / 10, y: from.y + (dy * i) / 10 }]));
+  const aiming = () => page.getByTestId("cafe-stones-table-preview").first().waitFor({ state: "attached", timeout: 3_000 }).then(() => true, () => false);
+  /** Every square's label: what stands on each, whose it is and how high. */
+  const standing = () => page.locator('[data-testid^="cafe-stones-table-square-"]').evaluateAll((all) => all.map((each) => each.getAttribute("aria-label")).join("; "));
+  // The squares a screen reader finds move when the board comes to rest: wait for one to leave where it was.
+  const leaves = (n, from) =>
+    page
+      .waitForFunction(
+        ([name, x, y]) => {
+          const box = document.querySelector(`[data-testid="${name}"]`)?.getBoundingClientRect();
+          return box !== undefined && Math.hypot(box.x + box.width / 2 - x, box.y + box.height / 2 - y) > 8;
+        },
+        [square(n), from.x, from.y],
+        { timeout: 5_000 }
+      )
+      .then(() => true, () => false);
+  /** A drag across, one down and a pinch, starting on `from`: each moves the board, and leaves the stones and the words as they were. */
+  const moves = async (what, from) => {
+    const before = await standing();
+    const words = await id("cafe-stones-words").textContent();
+    const same = async () => (await standing()) === before && (await id("cafe-stones-words").textContent()) === words;
+    const start = await centre(square(from));
+    for (const [how, move] of [
+      ["a drag", () => glide(start, 90, 4)],
+      ["a tilt", () => glide(start, 2, 90)],
+      ["a pinch", () => touch(...[20, 24, 28, 32, 36].map((apart) => [{ x: start.x - apart, y: start.y }, { x: start.x + apart, y: start.y }]))],
+    ]) {
+      const corner = await centre(square(0));
+      await move();
+      await expect(`${what}: ${how} moves the board`, leaves(0, corner));
+      await expect(`${what}: ${how} places and moves nothing`, same());
+    }
+  };
+
+  // From an empty square, where a tap would place: nothing in hand, then with the piece showing.
+  await open("stones-stacks");
+  await moves("board", 15);
+  await page.screenshot({ path: `${OUT}/board-moved.png` });
+  await press("cafe-stones-table-reset");
+  await expect("reset: the board goes back", id("cafe-stones-table-reset").waitFor({ state: "detached", timeout: 5_000 }).then(() => true, () => false));
+  await press(15);
+  await expect("touch: a first tap shows the piece", aiming());
+  await expect("touch: and says what to do next", says("Tap again to place it"));
+  await expect("touch: without placing it", labelled(square(15), "empty"));
+  await moves("piece showing", 15);
+  await press(15);
+  await expect("touch: a second tap places it, on the moved board", labelled(square(15), "Yours, flat stone"));
+
+  // From your own stack, and from a marked square with the stack in hand, where a tap would drop one.
+  await open("stones-last");
+  await moves("own stack", 13);
+  await press("cafe-stones-table-reset");
+  await press(13);
+  await expect("touch: one tap picks a stack up", says("Holding 5. Tap a dot to go there."));
+  await press("cafe-stones-take-3");
+  await expect("touch: three are held", says("Holding 3. Tap a dot to go there."));
+  await moves("stack in hand", 12);
+  await expect("stack in hand: the same squares are marked", marks(8, 12, 14, 18));
+  await page.screenshot({ path: `${OUT}/board-moved-carrying.png` });
+  await press(12);
+  await expect("stack in hand: one tap on a dot drops one, on the moved board", says("Holding 2. Tap a dot to drop one there, or drop them all here."));
+  await expect("stack in hand: Undo is there to take it back", shows(id("cafe-stones-undo")));
 };
 
 try {
@@ -204,6 +283,14 @@ try {
   await tap(square(12));
   await expect("again: the first tap plays, with no how-to in the way", labelled(square(12), "flat stone"));
   await page.close();
+
+  const phone = await (await browser.newContext({ ...PINNED, viewport: { width: 390, height: 844 }, hasTouch: true, reducedMotion: "reduce" })).newPage();
+  phone.setDefaultTimeout(TIMEOUT_MS);
+  // A touch browser on a Mac looks like an iPad, which the web page sends on to the app once a session (src/app/+html.tsx).
+  await phone.addInitScript(() => sessionStorage.setItem("shedAppBounce", "1"));
+  await signIn(phone);
+  await moveTheBoard(phone);
+  await phone.close();
 } catch (error) {
   failures.push(failureLine(error));
 } finally {
@@ -213,7 +300,7 @@ try {
 for (const failure of failures) console.log(`✘ ${failure}`);
 console.log(
   failures.length === 0
-    ? "Café Tac: each seeded board fits iPhone SE and Pro Max with 44pt buttons; part of a stack is picked up, dropped a square at a time, undone and finished into a winning path; a tap behind a stack goes to the empty square; the other player's stack can be looked through; Bot answers, how to play opens once, and Back asks first."
+    ? "Café Tac: each seeded board fits iPhone SE and Pro Max with 44pt buttons; part of a stack is picked up, dropped a square at a time, undone and finished into a winning path; a tap behind a stack goes to the empty square; the other player's stack can be looked through; Bot answers, how to play opens once, and Back asks first; by touch a first tap shows the piece and a second places it, and a drag, a tilt or a pinch never places or moves a stone."
     : `${failures.length} check(s) failed.`
 );
 process.exit(failures.length === 0 ? 0 : 1);

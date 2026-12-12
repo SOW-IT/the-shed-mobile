@@ -2,8 +2,9 @@ appId: au.org.sow.theshed
 ---
 # Tac's 3D board by touch. Three stones are picked up from a stack of five and
 # dropped one to a square, with an Undo on the way, and Done finishes the
-# path. Then the other player's stack is looked through, and a standing stone
-# is placed.
+# path, with the board dragged round while a stack is in hand.
+# Then the other player's stack is looked through, and a standing stone shows
+# on a first tap, stays unplaced through a drag, and is placed by a second.
 - openLink: "theshedmobile://games/cafe?preview=stones-last"
 - extendedWaitUntil:
     visible:
@@ -19,6 +20,20 @@ appId: au.org.sow.theshed
     timeout: 5000
 - tapOn:
     id: cafe-stones-take-3
+- extendedWaitUntil:
+    visible: "Holding 3. Tap a dot to go there."
+    timeout: 5000
+# Across the near half of the board: it turns, and nothing is dropped.
+- swipe:
+    start: "35%, 58%"
+    end: "55%, 60%"
+    duration: 700
+- extendedWaitUntil:
+    visible:
+      id: cafe-stones-table-reset
+    timeout: 5000
+- assertVisible: "Holding 3. Tap a dot to go there."
+- takeScreenshot: "${OUT}/check-cafe-stones-dragged"
 - tapOn:
     id: cafe-stones-table-square-12
 - extendedWaitUntil:
@@ -66,6 +81,21 @@ appId: au.org.sow.theshed
     timeout: 5000
 - tapOn:
     id: cafe-stones-kind-standing
+- tapOn:
+    id: cafe-stones-table-square-15
+- extendedWaitUntil:
+    visible: "Tap again to place it"
+    timeout: 5000
+- swipe:
+    start: "35%, 58%"
+    end: "55%, 60%"
+    duration: 700
+- extendedWaitUntil:
+    visible:
+      id: cafe-stones-table-reset
+    timeout: 5000
+- assertVisible: "Row 4, column 1, empty"
+- takeScreenshot: "${OUT}/check-cafe-stones-aimed"
 - tapOn:
     id: cafe-stones-table-square-15
 - extendedWaitUntil:

@@ -14,10 +14,12 @@ import { Doc } from "../../convex/_generated/dataModel";
 import { RequestCard } from "@/components/RequestCard";
 import { useRequestUnreadCounts } from "@/hooks/useRequestUnreadCounts";
 import { useRequestStepActors } from "@/hooks/useRequestStepActors";
+import { useWhileOpen } from "@/hooks/useWhileOpen";
 import { EarlierYears, useEarlierYears } from "@/components/EarlierYears";
 import { ReceiptFilesNote } from "@/components/ReceiptFilesNote";
 import { ReceiptRecipientList } from "@/components/ReceiptRecipientList";
 import { LabelledField } from "@/components/events/LabelledField";
+import { SavingOffline } from "@/components/SavingOffline";
 import {
   Btn,
   ConfirmDialog,
@@ -60,25 +62,27 @@ const DeclineSheet = ({
   const [reason, setReason] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const whileOpen = useWhileOpen(target);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- reset on target change
     setReason("");
     setError(null);
+    setSubmitting(false);
   }, [target]);
 
   const handleDecline = async () => {
     if (!target || submitting || reason.trim() === "") return;
     setError(null);
     setSubmitting(true);
+    const ifOpen = whileOpen();
     try {
       await decline({ requestId: target.request._id, step: target.step, reason });
-      setReason("");
-      onClose();
+      ifOpen(onClose)();
     } catch (e) {
-      setError(errorMessage(e));
+      ifOpen(setError)(errorMessage(e));
     } finally {
-      setSubmitting(false);
+      ifOpen(setSubmitting)(false);
     }
   };
 
@@ -89,6 +93,7 @@ const DeclineSheet = ({
       title="Decline request"
       footer={
         <View style={{ gap: spacing.sm }}>
+          <SavingOffline saving={submitting} />
           <Btn
             title="Decline"
             variant="danger"
@@ -119,6 +124,7 @@ const PaySheet = ({
   const [comment, setComment] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [paying, setPaying] = useState(false);
+  const whileOpen = useWhileOpen(request);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- reset on request change
@@ -127,25 +133,25 @@ const PaySheet = ({
     );
     setComment("");
     setError(null);
+    setPaying(false);
   }, [request]);
 
   const handlePay = async () => {
     if (!request || paying || !(Number(paidAmount) > 0)) return;
     setError(null);
     setPaying(true);
+    const ifOpen = whileOpen();
     try {
       await pay({
         requestId: request._id,
         paidAmount: Number(paidAmount),
         comment: comment || undefined,
       });
-      setPaidAmount("");
-      setComment("");
-      onClose();
+      ifOpen(onClose)();
     } catch (e) {
-      setError(errorMessage(e));
+      ifOpen(setError)(errorMessage(e));
     } finally {
-      setPaying(false);
+      ifOpen(setPaying)(false);
     }
   };
 
@@ -156,6 +162,7 @@ const PaySheet = ({
       title="Pay reimbursement"
       footer={
         <View style={{ gap: spacing.sm }}>
+          <SavingOffline saving={paying} />
           <Btn
             title="Mark as paid"
             variant="success"

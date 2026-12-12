@@ -19,6 +19,8 @@ import { useRequestUnreadCounts } from "@/hooks/useRequestUnreadCounts";
 import { useRequestStepActors } from "@/hooks/useRequestStepActors";
 import { useMinuteTick } from "@/hooks/useMinuteTick";
 import { useRestartHold } from "@/hooks/useRestartHold";
+import { useWhileOpen } from "@/hooks/useWhileOpen";
+import { SavingOffline } from "@/components/SavingOffline";
 import { GuideSheet } from "@/components/ui/GuideSheet";
 import {
   getLocalFileSizeBytes,
@@ -137,10 +139,21 @@ const NewRequestSheet = ({
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const submittingRef = useRef(false);
+  // Changed since it was sent: on a slow connection you can be typing the next one when the first goes through.
+  const [edited, setEdited] = useState(false);
+  const editedNow = useRef(false);
+  useEffect(() => {
+    editedNow.current = edited;
+  }, [edited]);
+  const editing = (setValue: (value: string) => void) => (value: string) => {
+    setEdited(true);
+    setValue(value);
+  };
 
   useEffect(() => {
     if (!prefill) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- load resubmit prefill
+    setEdited(true);
     setDescription(prefill.description);
     setAmount(prefill.amount);
     setDepartment(prefill.department);
@@ -157,9 +170,11 @@ const NewRequestSheet = ({
     if (submittingRef.current || !complete) return;
     setError(null);
     submittingRef.current = true;
+    setEdited(false);
     setSubmitting(true);
     try {
       await submit({ description, amount: Number(amount), department });
+      if (editedNow.current) return;
       setDescription("");
       setAmount("");
       setDepartment(defaultDepartment);
@@ -178,23 +193,26 @@ const NewRequestSheet = ({
       onClose={onClose}
       title="New request"
       footer={
-        <Row spread>
-          <Btn title="Cancel" variant="ghost" onPress={onClose} />
-          <Btn title="Submit request" onPress={() => void handleSubmit()} loading={submitting} disabled={!complete} />
-        </Row>
+        <View style={{ gap: spacing.sm }}>
+          <SavingOffline saving={submitting && !edited} />
+          <Row spread>
+            <Btn title="Cancel" variant="ghost" onPress={onClose} />
+            <Btn title="Submit request" onPress={() => void handleSubmit()} loading={submitting} disabled={!complete} />
+          </Row>
+        </View>
       }
     >
         <Field
           label="Description"
           value={description}
-          onChangeText={setDescription}
+          onChangeText={editing(setDescription)}
           placeholder="What is this for?"
           multiline
         />
         <Field
           label="Amount ($)"
           value={amount}
-          onChangeText={(text) => setAmount(currencyText(text))}
+          onChangeText={(text) => editing(setAmount)(currencyText(text))}
           placeholder="0.00"
           keyboardType="decimal-pad"
         />
@@ -202,7 +220,7 @@ const NewRequestSheet = ({
           label="Department"
           value={department}
           options={departments}
-          onSelect={setDepartment}
+          onSelect={editing(setDepartment)}
         />
         <ApprovalPreview
           department={department}
@@ -391,6 +409,7 @@ const ReceiptSheet = ({
   const [uploading, setUploading] = useState(false);
   const [sending, setSending] = useState(false);
   const sendingRef = useRef(false);
+  const whileOpen = useWhileOpen(request);
   const [error, setError] = useState<string | null>(null);
   const [confirmExceeds, setConfirmExceeds] = useState<{ total: number } | null>(
     null
@@ -424,6 +443,9 @@ const ReceiptSheet = ({
     // eslint-disable-next-line react-hooks/set-state-in-effect -- reset draft on close
     setRecipients([emptyRecipient()]);
     setError(null);
+    setUploading(false);
+    setSending(false);
+    sendingRef.current = false;
   }, [request]);
 
   const updateRecipient = (index: number, patch: Partial<DraftRecipient>) =>
@@ -453,6 +475,8 @@ const ReceiptSheet = ({
   const uploadPickedReceipts = async (index: number, assets: PickedReceipt[]) => {
     if (assets.length === 0) return;
     setUploading(true);
+    // Closed part-way, a file still uploading must not land on the next request's receipt.
+    const ifOpen = whileOpen();
     try {
       for (const asset of assets) {
         const size = await getLocalFileSizeBytes(asset.uri);
@@ -479,7 +503,7 @@ const ReceiptSheet = ({
           name: asset.name,
           previewUri: asset.mimeType?.startsWith("image/") ? asset.uri : undefined,
         };
-        setRecipients((previous) =>
+        ifOpen(setRecipients)((previous) =>
           previous.map((recipient, recipientIndex) =>
             recipientIndex === index
               ? { ...recipient, files: [...recipient.files, uploaded] }
@@ -488,12 +512,13 @@ const ReceiptSheet = ({
         );
       }
     } finally {
-      setUploading(false);
+      ifOpen(setUploading)(false);
     }
   };
 
   const attachFromFiles = async (index: number) => {
     setError(null);
+    const ifOpen = whileOpen();
     try {
       const result = await withRestartHeld(() =>
         DocumentPicker.getDocumentAsync({
@@ -512,12 +537,13 @@ const ReceiptSheet = ({
         }))
       );
     } catch (e) {
-      setError(errorMessage(e));
+      ifOpen(setError)(errorMessage(e));
     }
   };
 
   const attachFromGallery = async (index: number) => {
     setError(null);
+    const ifOpen = whileOpen();
     try {
       const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (!permission.granted) {
@@ -549,7 +575,7 @@ const ReceiptSheet = ({
         })
       );
     } catch (e) {
-      setError(errorMessage(e));
+      ifOpen(setError)(errorMessage(e));
     }
   };
 
@@ -570,6 +596,7 @@ const ReceiptSheet = ({
     if (!request || sendingRef.current) return;
     sendingRef.current = true;
     setSending(true);
+    const ifOpen = whileOpen();
     try {
       await submitReceipt({
         requestId: request._id,
@@ -582,13 +609,14 @@ const ReceiptSheet = ({
           attachments: recipient.files.map(({ storageId, name }) => ({ storageId, name })),
         })),
       });
-      setRecipients([emptyRecipient()]);
-      onClose();
+      ifOpen(onClose)();
     } catch (e) {
-      setError(errorMessage(e));
+      ifOpen(setError)(errorMessage(e));
     } finally {
-      sendingRef.current = false;
-      setSending(false);
+      ifOpen(() => {
+        sendingRef.current = false;
+        setSending(false);
+      })();
     }
   };
 
@@ -624,6 +652,7 @@ const ReceiptSheet = ({
       title="Submit receipt"
       footer={
         <View style={{ gap: spacing.sm }}>
+          <SavingOffline saving={sending} />
           <Btn
             title="Submit receipt"
             onPress={handleSubmit}
