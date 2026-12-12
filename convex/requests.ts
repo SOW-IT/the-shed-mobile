@@ -175,7 +175,7 @@ export const notify = async (
     await ctx.scheduler.runAfter(0, internal.emails.send, {
       to,
       subject,
-      body: `${body}\n\nOpen in THE SHED: ${appUrl(link)}`,
+      body: `${body}\n\nOpen in The SHED: ${appUrl(link)}`,
     });
   }
   if (actor && to === actor) return;
@@ -295,7 +295,7 @@ const notifyNextActor = async (
         actor,
         subject: `A reimbursement request of $${formatAmount(request.amount)} needs your ${STEP_LABELS[step]} approval`,
         pushTitle: "Approval needed",
-        body: `The request below is waiting on your approval in THE SHED.\n\n${requestSummary(request)}`,
+        body: `The request below is waiting on your approval in The SHED.\n\n${requestSummary(request)}`,
         url: requestUrl(to, request),
         requestId: request._id,
       });
@@ -306,7 +306,7 @@ const notifyNextActor = async (
       actor,
       subject: `Your reimbursement request of $${formatAmount(request.amount)} has been approved`,
       pushTitle: "Request approved",
-      body: `Your request has been fully approved. Please open THE SHED and submit your receipt/invoice details.\n\n${requestSummary(request)}`,
+      body: `Your request has been fully approved. Please open The SHED and submit your receipt/invoice details.\n\n${requestSummary(request)}`,
       url: requestUrl(request.requesterEmail, request),
       requestId: request._id,
     });
@@ -582,6 +582,13 @@ export const openRequestsAcrossYears = async (
   year: number
 ) => [...(await yearRequests(ctx, year)), ...(await carriedOverRequests(ctx, year))];
 
+/** Whether {@link openRequestsAcrossYears} lists this request, without reading the list. */
+export const isOpenAcrossYears = (request: Doc<"requests">, year: number) => {
+  const madeAt = request._creationTime;
+  if (madeAt < staffYearStartMs(year - 1) || madeAt >= staffYearStartMs(year + 1)) return false;
+  return madeAt >= staffYearStartMs(year) || !requestCompleted(request);
+};
+
 /**
  * {@link openRequestsAcrossYears} without this year's paid requests: everything a
  * review queue, the Reviewed list or a reminder can still act on.
@@ -721,7 +728,7 @@ async function requestForCaller(
 const inFinanceTeam = async (ctx: QueryCtx, caller: CallerContext) =>
   isMemberOfDepartment(caller.profile, (await teamsFor(ctx, caller.profile.year)).finance);
 
-const seesAllRequests = async (ctx: QueryCtx, caller: CallerContext) => {
+export const seesAllRequests = async (ctx: QueryCtx, caller: CallerContext) => {
   const teams = await teamsFor(ctx, caller.year);
   return await seesThrough(
     await lensFor(ctx, caller),
@@ -1908,7 +1915,7 @@ export const submitReceipt = mutation({
           actor: email,
           subject: `A receipt for $${formatAmount(totalAmount)} is ready to pay`,
           pushTitle: "Receipt ready to pay",
-          body: `${requesterName} submitted their receipt (total $${formatAmount(totalAmount)}). Please pay the reimbursement in THE SHED.\n\n${requestSummary(request)}`,
+          body: `${requesterName} submitted their receipt (total $${formatAmount(totalAmount)}). Please pay the reimbursement in The SHED.\n\n${requestSummary(request)}`,
           url: requestUrl(to, request),
           requestId: request._id,
         });

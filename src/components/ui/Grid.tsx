@@ -9,15 +9,14 @@ import {
 import {
   type NativeScrollEvent,
   type NativeSyntheticEvent,
-  Platform,
   ScrollView,
   type ScrollViewInstance,
   View,
   type ViewInstance,
-  type ViewStyle,
 } from "react-native";
 import { spacing, useAppTheme } from "@/theme";
 import { Btn } from "./buttons";
+import { gradientStyle } from "./gradient";
 import { hapticSelect } from "./format";
 import { useScrollBy } from "./scrollAnchor";
 
@@ -34,11 +33,6 @@ export const ReadableColumn = ({
 const SHADOW_BLEED_X = spacing.md;
 const SHADOW_BLEED_Y = spacing.sm;
 const EDGE_SHADE_HEIGHT = spacing.lg;
-
-export const gradientStyle = (gradient: string): ViewStyle =>
-  (Platform.OS === "web"
-    ? { backgroundImage: gradient }
-    : { experimental_backgroundImage: gradient });
 
 const EdgeShade = ({
   edge,

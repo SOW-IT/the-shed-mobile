@@ -97,7 +97,7 @@ describe("submitting", () => {
     const sent = await emails(t);
     expect(sent.map((e) => e.to)).toEqual(["alex.morgan@example.com"]);
     expect(sent[0].subject).toBe("We've received your grievance");
-    expect(sent[0].body).not.toContain("Follow it in THE SHED");
+    expect(sent[0].body).not.toContain("Follow it in The SHED");
     expect(sent[0].body).not.toContain(g.ref.slice(0, 8));
     expect(sent[0].body).toContain("you can reply to those emails to talk with them");
     expect(sent[0].replyTo).toBeUndefined();
@@ -121,7 +121,7 @@ describe("submitting", () => {
     );
     expect(await get(t, id)).toMatchObject({ accountEmail: LEO, email: LEO });
     const toLeo = (await emails(t)).find((e) => e.to === LEO)!;
-    expect(toLeo.body).toContain(`Follow it in THE SHED: https://theshed.sow.org.au/grievances/${id}`);
+    expect(toLeo.body).toContain(`Follow it in The SHED: https://theshed.sow.org.au/grievances/${id}`);
     const mine = await asUser(t, LEO).query(api.grievances.mine, {});
     expect(mine).toHaveLength(1);
     expect(mine![0]).not.toHaveProperty("ref");
@@ -401,7 +401,7 @@ describe("staff years", () => {
     const history = await asUser(t, HANA).query(api.grievances.timeline, { id: open });
     expect(history!.at(-1)).toMatchObject({
       action: "carried-over",
-      actorName: "THE SHED",
+      actorName: "The SHED",
       detail: `${YEAR} → ${YEAR + 1}`,
     });
   });

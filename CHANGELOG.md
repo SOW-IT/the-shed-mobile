@@ -8,6 +8,137 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.90] - 2026-12-12
+
+### Changed
+- **The Shed downloads less in the background.** The "Not here right now" list in the World reads under half of what it did each time someone's app checks in, and the unread comments badge on All, in Finance's Requests tab, no longer fetches every request to count them. Both show what they did before.
+
+## [2.17.89] - 2026-12-12
+
+### Fixed
+- Faint text in dark mode (dates, counts, hints, the bottom tabs' inactive icons) is easier to read: it now has the 4.5:1 contrast secondary text needs on a card.
+- VoiceOver says what more controls are: the export sheet's options are checkboxes and radio buttons, pickers and the year picker are buttons with their value, an approval step reads its name and whether it's approved, and tapping outside a sheet is a Close button.
+- More controls are 44pt to tap, without moving anything: the filter chips, the year picker, search bars (the whole bar, not just the text), web date and time fields, the announcement email checkboxes and Show all, the Nudge button, the admin "Not signed in" filter and the attendance Edit pill.
+- At the largest text sizes, the big buttons along the bottom grow instead of cutting their words off, and badge numbers stay inside their circles.
+- At the largest text sizes the top bar's title, the tabs under it and a profile picture's initials no longer get cut off: like iOS's own bars, they grow to 1.3 times and stop there.
+
+## [2.17.88] - 2026-12-12
+
+### Changed
+- The Praise List scrolls smoothly on a phone. The Approved list now draws only the songs near the screen, where it used to keep every loaded song drawn and redraw them all each time another page arrived. On the iOS Simulator, scrolling through 400 songs held up the app for about 0.6 s, down from about 2.1 s. The longest pause went from about 0.6 s to under 0.12 s. Typing in its search no longer freezes the list for half a second.
+- To review and Mine, also in the Praise List, redraw only the requests that just loaded, not every card above them. Scrolling through declined requests holds the app up half as long as before.
+
+## [2.17.87] - 2026-12-12
+
+### Added
+- **The Outpost's bonfire heals you, like the Garden's fountain.** Stand by it and you get back 12% of your most HP
+  (at least 8) every 10 seconds until you're full. Its ring brightens while you're in reach, your HP shows over the
+  fire, and the fountain's green aura and "+N" show on you.
+
+### Changed
+- **The Highlands 3 no longer leads straight to The Desert 1.** The Desert is reached through The Outpost and The
+  Mountains. The Outpost's gate in The Highlands 3 moves to the far corner where the Desert's was, and The Mountains 3's
+  gate in The Desert 1 moves to the near corner. The road between them is gone from the World map.
+
+## [2.17.86] - 2026-12-11
+
+### Changed
+- Buttons and sheet titles across Reimbursements, Design Requests, Event Requests, Grievances, the Praise List and Devotionals are in sentence case ("Submit request", "Mark complete", "+ Make request").
+- The Praise List calls them song requests everywhere, including its notifications ("New song request", "Song request approved").
+- Mentoring writes "campus leader" in lower case mid-sentence, like the rest of the app.
+- Emails, push notifications and PDF footers call the app "The SHED", as the app does.
+- Doubles calls a play a run: "End this run?", "You ended this run.", "The run ends when nothing can move."
+
+### Fixed
+- Spotify and YouTube errors no longer show an HTTP status code ("Couldn't connect to Spotify (error 400)" now reads "Couldn't connect to Spotify. Try again in a moment.").
+- Music link errors on the Praise List read the same for Spotify and YouTube ("That doesn't look like a YouTube playlist link.").
+
+## [2.17.85] - 2026-12-11
+
+### Fixed
+- The Plains on a phone held upright: the HP and EXP bars end before the skill buttons, so the Q ring and the attack button no longer cover your HP numbers and EXP; the Bag button moves with them.
+- The Plains' minimap narrows on an upright phone instead of running under the Chat button.
+- The Bag's stats keep the damage range on one line ("523-566", not "523-" over "566"), and go to a second row on the smallest screens.
+- The skill tree's upgrade names shrink to fit on the web, as they do on an iPhone, instead of being cut to "Whirlwi…" and "Sanctu…".
+- The party chips keep "Lv. 7" on one line.
+
+## [2.17.84] - 2026-12-11
+
+### Changed
+- The web app loads about 640 KB less JavaScript before its first screen, on every page: the arcade games, the café's table games, Skia and the Plains' rules no longer come with the start of the app. They load when a game or the World opens, and the offline games still fetch them while you're online. Nothing looks different, and the phone apps are unchanged.
+
+## [2.17.83] - 2026-12-11
+
+### Fixed
+- The Plains' How to play card matches the game again: leaving a map costs no EXP, skills go on Q, E, R and F by default, you drag in the bottom left to move, and Wilfred Teh stands by the portal to The Plains.
+- Dash says 2.5 units (as it moves), and Shadow Veil says at least half your hits are critical hits.
+- Plainer shop and class messages: "You need 1 more SOW coin.", "You already have the iron sword.", "Fireball is a Mage skill.", "class" instead of "job", and empty shop and Bag screens that say where spoils come from.
+- Class skills show their rank, not a level, on a fighter's card and in the Skills window; the class reset box says your class skills, upgrades and Ultimate meter start again.
+
+## [2.17.82] - 2026-12-11
+
+### Changed
+- The Plains: the Warrior's Charge runs about twice as far (2.5 units, was 1.2), and faster, and nothing can hurt or knock the Warrior back from the moment it starts until a moment after it stops, so charging into a pack no longer bounces you off it. Every monster it hits is stunned for 1.5 s (2 s at rank 10), a boss for half as long. Stunning Charge and Trample also keep the Warrior safe while they run.
+- The Plains: the Warrior's Ultimate is now Awakening (it was Rage). On top of everything Rage gave, while it lasts every swing also cleaves into the monsters around those it hits for 55% of the damage, each swing heals 18% of the damage dealt (at most 6% of max HP a swing), and critical hits come 30% of the time instead of 5%. The Warrior is drawn bigger while it's on.
+
+## [2.17.81] - 2026-12-11
+
+### Fixed
+- On an iPhone, Go back from Mystic Man, Swoop or Slicer goes back to the Games list every time. Now and then the game's last frame stayed on the screen, squashed, and nothing could be tapped, because the screen slid away while the phone turned upright. These three games now open and close as the phone turns, without the slide.
+
+## [2.17.80] - 2026-12-11
+
+### Fixed
+- Floating Cancel and Save buttons (and the other floating buttons at the bottom of a screen) have the screen's colour behind them, fading in just above, so the form scrolling underneath no longer shows through the gap between them. The Calendar's Today, Month and Week bar on a wide screen does the same.
+- Mystic Man on the web no longer makes the page three screens wide: its background hills are kept inside the board.
+- The Praise List's Mine tab shows a proper empty state, with an icon, when you haven't requested any songs, or none match the filter.
+- Game leaderboards: the 3 on the 3rd-place step is no longer cut off at the bottom.
+- Admin → Users: a person's merge, edit and delete buttons move below their name together, instead of leaving the delete button on a line of its own.
+- Admin and Insights: the last item on a page scrolls clear of the floating year and range buttons.
+
+## [2.17.79] - 2026-12-11
+
+### Fixed
+- An offline game keeps going when the phone comes back online: the app no longer restarts into a new release under you, and the games say "You're back online." at the top (with the "Online" note in a game, the Café tables too). Leave the games when you like to land in The SHED.
+
+## [2.17.78] - 2026-12-11
+
+### Changed
+- The Plains does less work a frame, with nothing looking or playing differently: a grass tuft sways as one piece instead of three blades, a butterfly's two wings beat as one, and a monster's pose is worked out once a frame instead of five times. Standing in a field, the screen's style updates drop by about a quarter. Arrives over the air.
+
+## [2.17.77] - 2026-12-11
+
+### Fixed
+- CI: a Verify shard that is rerun after a failure keeps its own artifact for each attempt, and Verify web and the Web sweep read the newest. They had read the failed attempt's report on 6 of 34 reruns (8 to 11 Dec), staying red with every shard green.
+- CI: the Plains party check taps a part of a fighter's name tag that nothing covers, and moves that fighter aside when The Plains 1's signpost covers all of it. The signpost had failed it on 5 branches in 4 days.
+
+## [2.17.76] - 2026-12-11
+
+### Fixed
+- Phones get over-the-air updates again. The iPhone animation change from the last release needed a new App Store build, so the update couldn't reach phones; it's taken back out here and comes back with the next store build.
+
+## [2.17.75] - 2026-12-11
+
+### Fixed
+- The Plains menu's Skills and Quests tabs show a count of 10 or more on one line: 12 skill points showed as a 1 over a 2.
+- The Plains' World map keeps clear of the Dynamic Island and the home bar on a phone held sideways, as the Plains menu already did: on an iPhone Pro Max its edge sat under the island.
+- Verify's iOS half now runs on a new simulator, such as an iPhone SE or a Pro Max: it approves the app's links up front, so iOS's "Open in “The SHED”?" alert no longer stops the app loading, or sits over every screen, on a simulator's first run.
+
+## [2.17.74] - 2026-12-11
+
+### Changed
+- On iPhone, animations (positions, sway, fades) are drawn straight onto the screen instead of rebuilding the layout every frame, so the Plains and the Garden use less of the phone's main thread. Arrives with the next App Store build.
+
+## [2.17.73] - 2026-12-11
+
+### Fixed
+- **CI: Chromium installs on runners with no Ubuntu archive.** Some GitHub runners come with only Microsoft's package source, so every Verify shard on them failed before any check ran ("Unable to locate package fonts-…"). The install now adds the Ubuntu archive back when it's missing, or after a failed attempt.
+
+## [2.17.72] - 2026-12-11
+
+### Fixed
+- **Sign-in gets Convex Auth's security fixes** (`@convex-dev/auth` 0.0.96 to 0.0.100, the version 1 line). They close account-takeover and rate-limit holes in Convex Auth's code, password and phone sign-in, which this app doesn't use, so nobody is signed out and Google and Apple sign-in work as before. One change you could notice: if you signed in with Google and then sign in with Apple on the same email for the first time, your name stays the one Google gave, instead of Apple's.
+
 ## [2.17.71] - 2026-12-11
 
 ### Changed

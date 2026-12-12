@@ -54,7 +54,7 @@ const FormCard = ({
 }) => {
   const t = useAppTheme();
   const form = data.forms[kind];
-  const action = form.can.decide ? "Review" : form.can.fill ? "Fill In" : "View";
+  const action = form.can.decide ? "Review" : form.can.fill ? "Fill in" : "View";
   const cardLine = subFormCardLine(kind, form, {
     imported: !!data.event.legacyKey,
     canFill: form.can.fill,
@@ -220,7 +220,7 @@ export default function EventRequestScreen() {
                 <Row>
                   {can.edit ? (
                     <Btn
-                      title="Edit Event"
+                      title="Edit event"
                       variant="tonal"
                       icon="create-outline"
                       onPress={() => router.push(`/event-requests/new?edit=${event._id}`)}
@@ -237,7 +237,7 @@ export default function EventRequestScreen() {
                   ) : null}
                   {event.attendanceEventId || event.calendarEntryId ? (
                     <Btn
-                      title="On the Calendar"
+                      title="On the calendar"
                       variant="tonal"
                       icon="calendar-outline"
                       onPress={() => router.push(`/calendar?day=${event.startsAt.slice(0, 10)}&at=${Date.now()}`)}
@@ -252,7 +252,7 @@ export default function EventRequestScreen() {
                   />
                   {can.cancel ? (
                     <Btn
-                      title="Cancel Event"
+                      title="Cancel event"
                       variant="ghost"
                       onPress={() => {
                         setNote("");
@@ -294,11 +294,11 @@ export default function EventRequestScreen() {
       <Sheet
         visible={cancelling}
         onClose={() => setCancelling(false)}
-        title="Cancel This Event?"
+        title="Cancel this event?"
         footer={
           <View style={{ gap: spacing.sm }}>
             <Btn
-              title="Cancel Event"
+              title="Cancel event"
               variant="danger"
               loading={busy}
               onPress={() =>
@@ -308,7 +308,7 @@ export default function EventRequestScreen() {
                 )
               }
             />
-            <Btn title="Keep It" variant="ghost" onPress={() => setCancelling(false)} />
+            <Btn title="Keep it" variant="ghost" onPress={() => setCancelling(false)} />
           </View>
         }
       >

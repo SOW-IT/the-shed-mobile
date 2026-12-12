@@ -1,4 +1,5 @@
-import { CafeTableGames } from "@/components/games/CafeTableGames";
+import { useCafeTableGames } from "@/components/games/gameLoads";
+import { LoadingState } from "@/components/ui";
 import { backOr } from "@/lib/goBack";
 import { useLocalSearchParams, useNavigation, usePreventRemove, useRouter } from "expo-router";
 import { useCallback, useRef, useState } from "react";
@@ -25,7 +26,9 @@ export default function CafeGamesScreen() {
   const onStay = useCallback(() => {
     held.current = null;
   }, []);
+  const cafe = useCafeTableGames();
+  if (!cafe) return <LoadingState />;
   // Keyed on the preview: a link to another preview while this screen is open
   // (the iOS checks open one after another) starts that game afresh.
-  return <CafeTableGames key={preview ?? ""} onExit={exit} guard={{ asks, onStay }} preview={preview} />;
+  return <cafe.CafeTableGames key={preview ?? ""} onExit={exit} guard={{ asks, onStay }} preview={preview} />;
 }

@@ -165,15 +165,15 @@ export const MenteePicker = ({
   return (
     <OptionSheet
       visible={visible}
-      title={`Choose a Campus leader (${year})`}
+      title={`Choose a campus leader (${year})`}
       onClose={() => {
         setQuery("");
         onClose();
       }}
     >
-      <SearchField value={query} onChangeText={setQuery} placeholder="Search Campus leaders" />
+      <SearchField value={query} onChangeText={setQuery} placeholder="Search campus leaders" />
       {candidates === undefined ? <Muted>Loading…</Muted> : null}
-      {candidates && rows.length === 0 ? <Muted>No Campus leaders match.</Muted> : null}
+      {candidates && rows.length === 0 ? <Muted>No campus leaders match.</Muted> : null}
       {rows.map((c) => (
         <PickRow
           key={c.email}

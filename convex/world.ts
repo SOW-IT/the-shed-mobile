@@ -2192,24 +2192,25 @@ const OFFLINE_SEEN_SCAN = 1000;
 /** Staff profiles it reads at most for people never seen online. */
 const OFFLINE_NEVER_SCAN = 2000;
 
+/** Everyone whose app was open just now (IN_APP_MS), latest first. */
+const inAppRows = (ctx: Ctx, now: number) =>
+  ctx.db
+    .query("appPresence")
+    .withIndex("by_appSeenAt", (q) => q.gt("appSeenAt", now - IN_APP_MS))
+    .order("desc")
+    .take(IN_APP_SCAN);
+
 /**
  * Everyone with a staff profile this year who isn't in the garden, most
  * recently online in the app first, then people never seen, by name. Not
  * you, not anyone in the garden, nobody blocked either way. It returns at
  * most `limit` people with their looks, and whether there are more, so the
  * list starts short and grows on "Show all".
+ *
+ * Every app heartbeat reruns it, so it looks nobody up who is in the app (the
+ * order lastSeen gives starts with them), and reads stale appPresence rows as
+ * one range instead of one lookup a person.
  */
-const inAppEmails = async (ctx: Ctx, now: number) => {
-  const emails = new Set<string>();
-  const rows = await ctx.db
-    .query("appPresence")
-    .withIndex("by_appSeenAt", (q) => q.gt("appSeenAt", now - IN_APP_MS))
-    .order("desc")
-    .take(IN_APP_SCAN);
-  for (const row of rows) emails.add(row.email);
-  return emails;
-};
-
 export const offlineRecent = query({
   args: { limit: v.number(), skipInApp: v.optional(v.boolean()), tick: v.optional(v.number()) },
   returns: v.object({
@@ -2223,18 +2224,27 @@ export const offlineRecent = query({
     const isBlocked = await loadBlockFilter(ctx, email);
     const year = currentStaffYear();
     const limit = Math.min(OFFLINE_ALL_MAX, Math.max(1, Math.floor(args.limit)));
-    const inApp = args.skipInApp ? await inAppEmails(ctx, Date.now()) : new Set<string>();
-    const away = async (other: string) =>
-      other !== email && !inApp.has(other) && !(await memberByEmail(ctx, other)) && !(await isBlocked(other));
+    const inAppSince = Date.now() - IN_APP_MS;
+    const skipped = args.skipInApp ? await inAppRows(ctx, inAppSince + IN_APP_MS) : [];
+    const inApp = new Set(skipped.map((row) => row.email));
+    const hidden = async (other: string) => other === email || inApp.has(other) || (await isBlocked(other));
+    const inWorld = async (other: string) => (await memberByEmail(ctx, other)) !== null;
+    const profileIfAway = async (other: string) => {
+      if (await hidden(other)) return null;
+      const profile = await getProfile(ctx, other, year);
+      return profile && !(await inWorld(other)) ? profile : null;
+    };
     const found: { profile: Doc<"staffProfiles">; lastOnlineAt: number | null }[] = [];
     const listed = new Set<string>();
+    const everSeen = new Set<string>();
     let more = false;
     let scanned = 0;
     for await (const row of ctx.db.query("lastSeen").withIndex("by_at").order("desc")) {
       if (scanned++ === OFFLINE_SEEN_SCAN) break;
+      everSeen.add(row.email);
       if (listed.has(row.email)) continue;
-      const profile = await getProfile(ctx, row.email, year);
-      if (!profile || !(await away(profile.email))) continue;
+      const profile = await profileIfAway(row.email);
+      if (!profile) continue;
       if (found.length === limit) {
         more = true;
         break;
@@ -2243,15 +2253,19 @@ export const offlineRecent = query({
       found.push({ profile, lastOnlineAt: row.at });
     }
     if (!more) {
+      const sawAll = scanned <= OFFLINE_SEEN_SCAN;
+      const wasSeen = async (other: string) =>
+        everSeen.has(other) ||
+        (!sawAll &&
+          (await ctx.db
+            .query("lastSeen")
+            .withIndex("by_email", (q) => q.eq("email", other))
+            .first()) !== null);
       scanned = 0;
       for await (const profile of ctx.db.query("staffProfiles").withIndex("by_year_and_name", (q) => q.eq("year", year))) {
         if (scanned++ === OFFLINE_NEVER_SCAN) break;
-        if (listed.has(profile.email)) continue;
-        const seen = await ctx.db
-          .query("lastSeen")
-          .withIndex("by_email", (q) => q.eq("email", profile.email))
-          .first();
-        if (seen || !(await away(profile.email))) continue;
+        if (listed.has(profile.email) || (await wasSeen(profile.email))) continue;
+        if ((await hidden(profile.email)) || (await inWorld(profile.email))) continue;
         if (found.length === limit) {
           more = true;
           break;
@@ -2260,18 +2274,30 @@ export const offlineRecent = query({
         found.push({ profile, lastOnlineAt: null });
       }
     }
+    // The app can have been open since their lastSeen row, which is only written every few minutes. A row from
+    // before everyone found changes nothing, so this reads from the last of them on, without the people skipped above.
     const seenFloor = found.at(-1)?.lastOnlineAt ?? 0;
+    const room = IN_APP_SCAN - skipped.filter((row) => row.appSeenAt > seenFloor).length;
+    const opened =
+      args.skipInApp && (seenFloor >= inAppSince || room === 0)
+        ? []
+        : await ctx.db
+            .query("appPresence")
+            .withIndex("by_appSeenAt", (q) => (args.skipInApp ? q.gt("appSeenAt", seenFloor).lte("appSeenAt", inAppSince) : q.gt("appSeenAt", seenFloor)))
+            .order("desc")
+            .take(room);
+    const openedAt = new Map(opened.map((row) => [row.email, row.appSeenAt]));
+    const readAllOpened = opened.length < room;
     for (const entry of found) {
-      const appSeenAt = (await appPresenceOf(ctx, entry.profile.email))?.appSeenAt;
+      const other = entry.profile.email;
+      const appSeenAt = openedAt.get(other) ?? (readAllOpened ? undefined : (await appPresenceOf(ctx, other))?.appSeenAt);
       if (appSeenAt !== undefined && appSeenAt > (entry.lastOnlineAt ?? 0)) entry.lastOnlineAt = appSeenAt;
     }
     if (more) {
-      scanned = 0;
-      for await (const row of ctx.db.query("appPresence").withIndex("by_appSeenAt", (q) => q.gt("appSeenAt", seenFloor)).order("desc")) {
-        if (scanned++ === IN_APP_SCAN) break;
+      for (const row of opened) {
         if (listed.has(row.email)) continue;
-        const profile = await getProfile(ctx, row.email, year);
-        if (!profile || !(await away(profile.email))) continue;
+        const profile = await profileIfAway(row.email);
+        if (!profile) continue;
         listed.add(profile.email);
         found.push({ profile, lastOnlineAt: row.appSeenAt });
       }
@@ -2299,7 +2325,7 @@ export const inApp = query({
     const limit = Math.min(OFFLINE_ALL_MAX, Math.max(1, Math.floor(args.limit)));
     // Each with the email they're signed in as, which their game is kept under.
     const found: { profile: Doc<"staffProfiles">; signedIn: string }[] = [];
-    for (const other of await inAppEmails(ctx, Date.now())) {
+    for (const { email: other } of await inAppRows(ctx, Date.now())) {
       if (other === email || (await memberByEmail(ctx, other)) || (await isBlocked(other))) continue;
       const profile = await getProfile(ctx, other, year);
       if (profile) found.push({ profile, signedIn: other });

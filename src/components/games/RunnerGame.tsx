@@ -47,7 +47,7 @@ const DUCK_KEYS = new Set(["ArrowDown", "s", "S"]);
 const START_HINT =
   Platform.OS === "web"
     ? "Tap or press ↑ to start. Keys: ↑ or space to hop, hold for a big jump, ↓ to duck."
-    : "Tap to start.";
+    : "Tap to start";
 
 const ObstacleView = ({ o, groundY }: { o: Obstacle; groundY: number }) => {
   if (o.kind === "hang") {
@@ -151,15 +151,26 @@ const Scene = ({ state, height, look }: { state: RunnerState; height: number; lo
   return (
     <>
       <View style={[styles.moon, { backgroundColor: c.moon }]} />
-      {[-1, 0, 1, 2].map((copy) => (
-        <View
-          key={copy}
-          style={[
-            styles.hill,
-            { backgroundColor: c.hill, top: groundY - 70, transform: [{ translateX: hillShift + copy * (state.width + 220) }] },
-          ]}
-        />
-      ))}
+      {/* Clipped to the board and its reach: the copies waiting off to the
+          right made a web page three screens wide. */}
+      <View
+        pointerEvents="none"
+        style={[styles.hills, { left: -reach.left, width: state.width + reach.left + reach.right, height: groundY + 2 }]}
+      >
+        {[-1, 0, 1, 2].map((copy) => (
+          <View
+            key={copy}
+            style={[
+              styles.hill,
+              {
+                backgroundColor: c.hill,
+                top: groundY - 70,
+                transform: [{ translateX: reach.left + hillShift + copy * (state.width + 220) }],
+              },
+            ]}
+          />
+        ))}
+      </View>
       <View
         style={[
           styles.ground,
@@ -347,6 +358,7 @@ export const RunnerGame = ({
 
 const styles = StyleSheet.create({
   moon: { position: "absolute", right: 36, top: 24, width: 34, height: 34, borderRadius: 17, opacity: 0.9 },
+  hills: { position: "absolute", top: 0, overflow: "hidden" },
   hill: { position: "absolute", left: 0, width: 320, height: 140, borderRadius: 160 },
   ground: { position: "absolute", borderTopWidth: 2, overflow: "hidden" },
   clip: { position: "absolute", left: 0, top: 0, overflow: "hidden" },

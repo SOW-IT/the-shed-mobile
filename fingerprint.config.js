@@ -20,8 +20,26 @@ const withoutUnhashedPermission = (contents) => {
   return JSON.stringify(config);
 };
 
+// Reanimated's pods read package.json → reanimated.staticFeatureFlags at
+// `pod install` and compile them into the native code, but @expo/fingerprint
+// hashes only package.json's scripts. Without this source a flag change
+// would match the last store build's fingerprint, so the EAS workflows would
+// skip the build that turns it on.
+const reanimatedFlags = () => {
+  const { reanimated } = require("./package.json");
+  return reanimated === undefined
+    ? []
+    : [{
+        type: "contents",
+        id: "reanimatedStaticFeatureFlags",
+        contents: JSON.stringify(reanimated),
+        reasons: ["reanimatedStaticFeatureFlags"],
+      }];
+};
+
 module.exports = {
   ignorePaths: ["../eas-environment-secrets/**", "android", "android/**", "ios", "ios/**"],
+  extraSources: reanimatedFlags(),
   fileHookTransform: (source, chunk) =>
     source.type === "contents" && source.id === "expoConfig" && typeof chunk === "string"
       ? withoutUnhashedPermission(chunk)

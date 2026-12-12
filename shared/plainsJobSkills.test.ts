@@ -907,7 +907,7 @@ describe("class damage and reach", () => {
   });
 
   test("damage a second counts basic swings left between skills, every hit of a skill, full charges and crits", () => {
-    const warriorBasic = (1.5 * (1 - 1.7 / 14.2 - 0.4 / 11.7)) / 1.1;
+    const warriorBasic = (1.5 * (1 - 1.7 / 14.2 - 0.5 / 11.7)) / 1.1;
     expect(sustainedDps("warrior", 1)).toBeCloseTo((warriorBasic + 2.2 / 14.2 + 1.5 / 11.7) * 1.025, 9);
     const rogueBasic = (1 * (1 - 0.75 / 10.75 - 0.4 / 11.7) * 1.2) / 0.72;
     expect(sustainedDps("rogue", 1)).toBeCloseTo((rogueBasic + (2 * 0.9) / 10.75 + 0.8 / 11.7) * 1.075, 9);

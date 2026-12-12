@@ -46,7 +46,7 @@ export const PartyPanel = ({ party, frames, onOpen }: { party: PartyShown; frame
               <Text style={[styles.chipName, !here && styles.elsewhere]} numberOfLines={1}>
                 {m.userId === party.me ? "You" : m.name}
               </Text>
-              <Text style={styles.chipLevel}>{`Lv. ${level}`}</Text>
+              <Text style={styles.chipLevel} numberOfLines={1}>{`Lv. ${level}`}</Text>
             </View>
             <View style={styles.track}>
               <View style={[styles.fill, { width: `${Math.max(0, Math.min(100, (100 * hp) / Math.max(1, top)))}%` }]} />
@@ -187,7 +187,7 @@ const styles = StyleSheet.create({
   chipTop: { flexDirection: "row", alignItems: "center", gap: 3 },
   chipName: { flexShrink: 1, color: hud.card, fontSize: 10, fontWeight: "800" },
   elsewhere: { opacity: 0.7 },
-  chipLevel: { marginLeft: "auto", color: hud.card, fontSize: 9, fontWeight: "700" },
+  chipLevel: { marginLeft: "auto", flexShrink: 0, color: hud.card, fontSize: 9, fontWeight: "700" },
   track: { height: 4, borderRadius: 2, backgroundColor: colours.track, overflow: "hidden" },
   fill: { height: 4, borderRadius: 2, backgroundColor: colours.hp },
   scrim: { position: "absolute", left: 0, right: 0, top: 0, bottom: 0, backgroundColor: hud.scrim, alignItems: "center", justifyContent: "center", padding: 16 },

@@ -205,4 +205,19 @@ describe("a home's door", () => {
     });
     expect(await backTo(t, ANNA)).toBe("garden");
   });
+
+  test("past the lastSeen rows it reads, someone seen long ago still isn't listed as never seen", async () => {
+    const t = newConvex();
+    await staff(t, [
+      { email: ANNA, name: "Anna" },
+      { email: BEN, name: "Ben" },
+      { email: CARA, name: "Cara" },
+    ]);
+    await seen(t, BEN, 3000);
+    await t.run(async (ctx) => {
+      for (let i = 0; i < 1000; i++) await ctx.db.insert("lastSeen", { email: `visitor${i}@gmail.com`, at: Date.now() - MINUTE });
+    });
+    const list = await asUser(t, ANNA).query(api.world.offlineRecent, { limit: OFFLINE_FIRST });
+    expect(list.people.map((p) => [p.name, p.lastOnlineAt])).toEqual([["Cara", null]]);
+  });
 });

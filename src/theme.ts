@@ -178,7 +178,8 @@ const dark: AppTheme = {
   card: "#132A27",
   text: "#F5F3E3",
   muted: "#A6BAAF",
-  faint: "#71877C",
+  // 4.5:1 on a card, as secondary text needs (it was 3.9).
+  faint: "#809689",
   border: "#2A4842",
   separator: "#1F3A35",
   inputBackground: "#0F2421",
@@ -210,7 +211,7 @@ const dark: AppTheme = {
   surfaceEdge: { borderWidth: 1, borderColor: "#1F3A35" },
   shadowFloat: darkShadowFloat,
   devoCalendar: {
-    neutral: { bg: "#19332F", text: "#A6BAAF", subtext: "#71877C", border: "#2A4842" },
+    neutral: { bg: "#19332F", text: "#A6BAAF", subtext: "#809689", border: "#2A4842" },
     zero: { bg: "#4F221D", text: "#FFD7D0", subtext: "#F5ADA2", border: "#803B33" },
     low: { bg: "#522F1B", text: "#FFE1C4", subtext: "#F4BD8E", border: "#854F2D" },
     mid: { bg: "#4A3F19", text: "#FAF0B8", subtext: "#E6D27B", border: "#7D6B2A" },

@@ -1,5 +1,5 @@
 import { inBounds, maxHp, moveToward, PIERCE_MS, pierceSafeMs, PRESS_KEEP_MS, slideStep, SWING_MS, trampling, walkSpeed, walkStep, type Cast, type PlainsMap, type Push } from "../../../shared/plains";
-import { isJobSkillId, isLungeStab, jobSafeMs, type CastSkill, type Job } from "../../../shared/plainsJobs";
+import { isJobSkillId, isLungeStab, isRushSkill, jobSafeMs, RUSH_GRACE_MS, type CastSkill, type Job } from "../../../shared/plainsJobs";
 import { POTIONS, type PotionId } from "../../../shared/plainsPotions";
 import type { SeenFighter, Stick } from "../../../shared/plainsRoom";
 
@@ -148,6 +148,12 @@ export const nextAttackFacing = (
 export const safeAfterCast = (skill: CastSkill, level: number, now: number, safeUntil: number) => (isJobSkillId(skill) && jobSafeMs(skill, level) > 0 ? now + jobSafeMs(skill, level) : safeUntil);
 
 export const safeAfterRelease = (skill: CastSkill, heldMs: number, now: number, safeUntil: number) => (skill === "pierce" ? Math.max(safeUntil, now + pierceSafeMs(heldMs)) : safeUntil);
+
+/**
+ * Charge and its upgrades: nothing touches you from the press until a moment after the rush stops, as in the room. Kept
+ * in `safeUntil`, not read off the cast, which the phone lets go of before the grace is over (CodeRabbit on #895).
+ */
+export const safeAfterRush = (skill: CastSkill, moveMs: number, now: number, safeUntil: number) => (isRushSkill(skill) ? Math.max(safeUntil, now + moveMs + RUSH_GRACE_MS) : safeUntil);
 
 export const bumpProof = (cast: Pick<Cast, "skill" | "at" | "moveMs"> | null, safeUntil: number, now: number) =>
   now < safeUntil || (cast !== null && (cast.skill === "pierce" || isLungeStab(cast.skill)) && now < cast.at + PIERCE_MS) || trampling(cast, now);

@@ -80,7 +80,7 @@ export const FighterCard = ({ fighter, mine = false, party, onProfile, onClose }
         <View key={skill.id} style={styles.skillRow} testID={`fighter-card-skill-${skill.id}`}>
           <Ionicons name={SKILL_ICONS[skill.id]} size={16} color={hud.accent} />
           <Text style={styles.gearName}>{skill.name}</Text>
-          <Text style={styles.small}>{`Lv. ${skill.level}`}</Text>
+          <Text style={styles.small}>{`${job ? "Rank" : "Skill level"} ${skill.level}`}</Text>
         </View>
       ))}
       {party?.onPress ? (

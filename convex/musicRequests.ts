@@ -130,9 +130,9 @@ async function tellPraiseManagers(
       to,
       actor: requesterEmail,
       subject: single
-        ? `New music request: ${oneLine(first.title)}`
-        : `${songs.length} new music requests`,
-      pushTitle: single ? "New music request" : "New music requests",
+        ? `New song request: ${oneLine(first.title)}`
+        : `${songs.length} new song requests`,
+      pushTitle: single ? "New song request" : "New song requests",
       body,
       url: "/music?tab=review",
     });
@@ -597,7 +597,7 @@ export const toReview = query({
   handler: async (ctx) => {
     const caller = await requireProfile(ctx);
     if (!(await seesReviewQueue(ctx, caller))) {
-      throw new ConvexError("Only Praise Managers can review music requests.");
+      throw new ConvexError("Only Praise Managers can review song requests.");
     }
     const rows = await ctx.db
       .query("musicRequests")
@@ -615,7 +615,7 @@ export const declined = query({
     const caller = await requireProfile(ctx);
     if (!(await seesReviewQueue(ctx, caller))) {
       throw new ConvexError(
-        "Only Praise Managers can view declined music requests.",
+        "Only Praise Managers can view declined song requests.",
       );
     }
     const rows = await ctx.db
@@ -822,7 +822,7 @@ export const approve = mutation({
   handler: async (ctx, args) => {
     const caller = await requireProfile(ctx);
     if (!(await callerIsPraiseManager(ctx, caller))) {
-      throw new ConvexError("Only Praise Managers can approve music requests.");
+      throw new ConvexError("Only Praise Managers can approve song requests.");
     }
     const request = await ctx.db.get("musicRequests", args.requestId);
     if (!request) throw new ConvexError("We couldn't find that request. It may have been removed.");
@@ -844,7 +844,7 @@ export const approve = mutation({
     await tellRequester(
       ctx,
       request.requesterEmail,
-      "Music request approved",
+      "Song request approved",
       `"${request.title}" was approved by ${reviewerName}`,
       caller.email,
     );
@@ -859,7 +859,7 @@ export const decline = mutation({
   handler: async (ctx, args) => {
     const caller = await requireProfile(ctx);
     if (!(await callerIsPraiseManager(ctx, caller))) {
-      throw new ConvexError("Only Praise Managers can decline music requests.");
+      throw new ConvexError("Only Praise Managers can decline song requests.");
     }
     const request = await ctx.db.get("musicRequests", args.requestId);
     if (!request) throw new ConvexError("We couldn't find that request. It may have been removed.");
@@ -881,7 +881,7 @@ export const decline = mutation({
     await tellRequester(
       ctx,
       request.requesterEmail,
-      "Music request declined",
+      "Song request declined",
       declineComment
         ? `"${request.title}" was declined: ${declineComment}`
         : `"${request.title}" was declined by ${reviewerName}`,

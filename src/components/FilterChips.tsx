@@ -40,22 +40,28 @@ export function FilterChip({
         hapticSelect();
         onPress();
       }}
-      style={({ pressed }) => [
-        styles.chip,
-        on
-          ? { backgroundColor: t.primarySoft, borderColor: t.primarySoft, paddingLeft: 8 }
-          : { backgroundColor: t.card, borderColor: t.border, paddingLeft: colour ? 11 : 14 },
-        pressed && { opacity: 0.7 },
-      ]}
+      style={styles.chipTarget}
     >
-      {on ? (
-        <Ionicons name="checkmark-circle" size={18} color={dot ?? (t.dark ? t.text : t.primary)} />
-      ) : dot ? (
-        <View style={[styles.dot, { backgroundColor: dot }]} />
-      ) : null}
-      <Text style={[styles.chipText, { color: t.text }]}>{label}</Text>
-      {lockedNote ? <Ionicons name="lock-closed" size={11} color={t.muted} /> : null}
-      <Text style={[styles.chipCount, { color: t.muted }]}>{count}</Text>
+      {({ pressed }) => (
+        <View
+          style={[
+            styles.chip,
+            on
+              ? { backgroundColor: t.primarySoft, borderColor: t.primarySoft, paddingLeft: 8 }
+              : { backgroundColor: t.card, borderColor: t.border, paddingLeft: colour ? 11 : 14 },
+            pressed && { opacity: 0.7 },
+          ]}
+        >
+          {on ? (
+            <Ionicons name="checkmark-circle" size={18} color={dot ?? (t.dark ? t.text : t.primary)} />
+          ) : dot ? (
+            <View style={[styles.dot, { backgroundColor: dot }]} />
+          ) : null}
+          <Text style={[styles.chipText, { color: t.text }]}>{label}</Text>
+          {lockedNote ? <Ionicons name="lock-closed" size={11} color={t.muted} /> : null}
+          <Text style={[styles.chipCount, { color: t.muted }]}>{count}</Text>
+        </View>
+      )}
     </Pressable>
   );
 }
@@ -118,6 +124,8 @@ export function NoMatches({ message, onShowEveryone }: { message: string; onShow
   );
 }
 
+const CHIP_REACH = 4;
+
 const styles = StyleSheet.create({
   summary: {
     flexDirection: "row",
@@ -127,9 +135,12 @@ const styles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth,
   },
   nothing: { alignItems: "center", gap: spacing.sm, paddingVertical: spacing.xl },
-  chipScroll: { marginHorizontal: -spacing.lg },
-  chips: { flexDirection: "row", gap: spacing.sm - 2, paddingHorizontal: spacing.lg },
+  // The chips' 4pt reach above and below, inside the scroll view so it isn't clipped.
+  chipScroll: { marginHorizontal: -spacing.lg, marginVertical: -CHIP_REACH },
+  chips: { flexDirection: "row", gap: spacing.sm - 2, paddingHorizontal: spacing.lg, paddingVertical: CHIP_REACH },
   wrapped: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm - 2 },
+  // 44pt to tap around the 36pt chip; the margins keep the layout where it was.
+  chipTarget: { paddingVertical: CHIP_REACH, marginVertical: -CHIP_REACH },
   chip: {
     flexDirection: "row",
     alignItems: "center",
