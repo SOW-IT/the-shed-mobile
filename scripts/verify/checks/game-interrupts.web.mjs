@@ -5,7 +5,7 @@
 // with Continue. Doubles, where nothing moves until you do, isn't paused. In
 // Sky Shooter, an arrow key let go while the leave dialog is up doesn't keep
 // flying the plane after Continue. And a Slicer run is saved once when it
-// ends (a last frame used to save it again).
+// ends (on a slow phone, a last frame saved it again).
 import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
@@ -117,7 +117,7 @@ try {
       await expect("the run is paused on coming back", shows(pausedCard(page)));
       await expect("the run didn't end while away", gameOver(page).count().then((n) => n === 0));
       await page.screenshot({ path: `${OUT}/${game}-paused.png` });
-      await continueButton(page).click();
+      await continueButton(page).click({ timeout: 5_000 });
       await expect("Continue closes the pause", gone(pausedCard(page)));
       // Left alone, the run goes on: the snake reaches the hedge, the birds move.
       if (!moving) return expect("the run goes on after Continue", shows(gameOver(page), 30_000));
@@ -156,6 +156,9 @@ try {
   });
 
   await withGame("slicer", { width: 844, height: 390 }, async (page, expect) => {
+    // As slow as a phone: the extra frame only beat the save to it on a slow device.
+    const devtools = await page.context().newCDPSession(page);
+    await devtools.send("Emulation.setCPUThrottlingRate", { rate: 4 });
     await page.keyboard.press(" ");
     await page.getByText(/to start/).first().waitFor({ state: "detached" });
     // Sweep across the board until something is sliced (a run that scores nothing isn't saved), then leave it to end.
