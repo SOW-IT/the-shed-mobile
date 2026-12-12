@@ -15,6 +15,7 @@ export const cafeBoardValidator = v.object({
   before: v.optional(v.array(v.number())),
   faces: v.optional(v.array(v.number())),
   hand: v.optional(v.number()),
+  quiet: v.optional(v.number()),
 });
 
 export const cafeResultValidator = v.object({

@@ -90,6 +90,22 @@ export const GameGlyph = ({ kind, size = 22 }: { kind: CafeGameKind; size?: numb
       </View>
     );
   }
+  if (kind === "stones") {
+    // A little stack of flat stones beside a standing one.
+    return (
+      <View style={{ width: size, height: size }}>
+        <View style={[styles.glyphSolid, { left: size * 0.68, top: size * 0.62 }]}>
+          <Solid3D solid={{ shape: "square", w: 0.46, d: 0.16, h: 0.72, wood: "slate" }} cell={size} yaw={-0.3} />
+        </View>
+        <View style={[styles.glyphSolid, { left: size * 0.36, top: size * 0.78 }]}>
+          <Solid3D solid={{ shape: "square", w: 0.52, h: 0.2, wood: "slate" }} cell={size} yaw={-0.25} />
+        </View>
+        <View style={[styles.glyphSolid, { left: size * 0.36, top: size * 0.66 }]}>
+          <Solid3D solid={{ shape: "square", w: 0.52, h: 0.2, wood: "clay" }} cell={size} yaw={-0.25} />
+        </View>
+      </View>
+    );
+  }
   if (kind === "reversi") {
     // A disc caught mid-turn: half one colour, half the other.
     const disc = size - 6;

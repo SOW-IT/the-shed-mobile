@@ -1,0 +1,74 @@
+appId: au.org.sow.theshed
+---
+# Tac's 3D board by touch. Three stones are picked up from a stack of five and
+# dropped one to a square, with an Undo on the way, and Done finishes the
+# path. Then the other player's stack is looked through, and a standing stone
+# is placed.
+- openLink: "theshedmobile://games/cafe?preview=stones-last"
+- extendedWaitUntil:
+    visible:
+      id: cafe-board-stones
+    timeout: 60000
+- waitForAnimationToEnd:
+    timeout: 5000
+- assertVisible: "Row 3, column 3, Yours, flat stone.*"
+- tapOn:
+    id: cafe-stones-table-square-13
+- extendedWaitUntil:
+    visible: "Holding 5. Tap a dot to go there."
+    timeout: 5000
+- tapOn:
+    id: cafe-stones-take-3
+- tapOn:
+    id: cafe-stones-table-square-12
+- extendedWaitUntil:
+    visible: "Holding 2.*"
+    timeout: 5000
+- tapOn:
+    id: cafe-stones-table-square-11
+- extendedWaitUntil:
+    visible: "Holding 1.*"
+    timeout: 5000
+- takeScreenshot: "${OUT}/check-cafe-stones-moving"
+- tapOn:
+    id: cafe-stones-undo
+- extendedWaitUntil:
+    visible: "Holding 2.*"
+    timeout: 5000
+- tapOn:
+    id: cafe-stones-table-square-11
+- tapOn:
+    id: cafe-stones-table-square-10
+- extendedWaitUntil:
+    visible: "All down. Tap Done to make this move."
+    timeout: 5000
+- tapOn:
+    id: cafe-stones-done
+- extendedWaitUntil:
+    visible: "The path reaches the other side."
+    timeout: 5000
+- assertVisible:
+    id: cafe-local-result
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: "${OUT}/check-cafe-stones-won"
+- openLink: "theshedmobile://games/cafe?preview=stones-stacks"
+- extendedWaitUntil:
+    visible: "Row 3, column 4, Yours, flat stone on top, 8 high"
+    timeout: 10000
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: "${OUT}/check-cafe-stones-stacks"
+- tapOn:
+    id: cafe-stones-table-square-14
+- extendedWaitUntil:
+    visible: "Theirs, flat stone on top, 2 high"
+    timeout: 5000
+- tapOn:
+    id: cafe-stones-kind-standing
+- tapOn:
+    id: cafe-stones-table-square-15
+- extendedWaitUntil:
+    visible: "Row 4, column 1, Yours, standing stone"
+    timeout: 5000
+- takeScreenshot: "${OUT}/check-cafe-stones-placed"

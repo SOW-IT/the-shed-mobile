@@ -145,18 +145,20 @@ type Props = {
   /** Squares lit up (a winning line), and the one last played. */
   lit?: readonly number[];
   last?: number;
+  /** Squares to mark with a dot over whatever stands on them, where a tap belongs. */
+  marks?: readonly number[];
   enabled: boolean;
   /** Whether a tap on this square does something. */
   open: (square: number) => boolean;
   onSquare: (square: number) => void;
   label: (square: number) => string;
-  /** The piece a finger shows on the square it's over, before letting go, and what it would stand on. */
-  ghost?: { solid: Solid; z?: (square: number) => number };
+  /** The piece a finger shows on the square it's over, before letting go, what it would stand on, and the squares it shows on (all of them, left out). */
+  ghost?: { solid: Solid; z?: (square: number) => number; on?: (square: number) => boolean };
   calm: boolean;
   testID: string;
 };
 
-export const Table3D = ({ n, width, yaw, pieces, tallest, dropped, lit = [], last, enabled, open, onSquare, label, ghost, calm, testID }: Props) => {
+export const Table3D = ({ n, width, yaw, pieces, tallest, dropped, lit = [], last, marks = [], enabled, open, onSquare, label, ghost, calm, testID }: Props) => {
   const c = useCafeTheme();
   const table = tableFor(n, width, yaw, tallest);
   const { rest: cell, height, cx, cy } = table;
@@ -187,7 +189,7 @@ export const Table3D = ({ n, width, yaw, pieces, tallest, dropped, lit = [], las
         return (
           <>
             {flat(<View style={[styles.square, spot(square), { borderWidth: cell * 0.07, borderColor: colours.hover, borderRadius: cell * 0.16 }]} />)}
-            {ghost ? (
+            {ghost && (ghost.on?.(square) ?? true) ? (
               <View style={[styles.spot, styles.ghost, { transform: placed(table, at) }]}>
                 <Solid3D solid={ghost.solid} cell={cell} yaw={yaw} />
               </View>
@@ -223,6 +225,14 @@ export const Table3D = ({ n, width, yaw, pieces, tallest, dropped, lit = [], las
           <Standing key={piece.key} piece={piece} table={table} order={order.get(piece.key) ?? 0} drop={piece.key === dropped} calm={calm} />
         ))}
       </View>
+      {marks.map((square) => {
+        const { x, y } = squareCentre(n, square);
+        return (
+          <View key={square} pointerEvents="none" style={[styles.spot, { transform: placed(table, project(table, x, y)) }]} testID={`${testID}-mark-${square}`}>
+            <View style={[styles.mark, { left: -cell * 0.17, top: -cell * 0.17, width: cell * 0.34, height: cell * 0.34, borderRadius: cell * 0.17, borderWidth: cell * 0.05 }]} />
+          </View>
+        );
+      })}
       {squares.map((square) => {
         const { x, y } = squareCentre(n, square);
         const at = project(table, x, y);
@@ -276,6 +286,7 @@ const styles = StyleSheet.create({
   ink: { position: "absolute", backgroundColor: colours.shadow },
   shadows: { position: "absolute", left: 0, top: 0, right: 0, bottom: 0, opacity: 0.34 },
   ghost: { opacity: 0.72 },
+  mark: { position: "absolute", backgroundColor: colours.hover, borderColor: colours.shadow, transform: [{ scaleY: SQUASH }] },
   target: { position: "absolute" },
   turnRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   turn: { width: 44, height: 44, borderRadius: 22, borderWidth: 1, alignItems: "center", justifyContent: "center" },

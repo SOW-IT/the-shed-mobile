@@ -58,7 +58,7 @@ describe("the games", () => {
   });
 
   test("the games have plain names, in picker order", () => {
-    expect(CAFE_GAME_ORDER.map((kind) => CAFE_GAMES[kind].label)).toEqual(["Four in a Row", "Tic-tac-toe", "Dots and Boxes", "Five in a Row", "Reversi", "Mancala", "Memory Match", "Alike"]);
+    expect(CAFE_GAME_ORDER.map((kind) => CAFE_GAMES[kind].label)).toEqual(["Four in a Row", "Tic-tac-toe", "Dots and Boxes", "Five in a Row", "Reversi", "Mancala", "Memory Match", "Alike", "Tac"]);
     expect(isCafeGameKind("fourInARow")).toBe(true);
     expect(isCafeGameKind("chess")).toBe(false);
     expect(isCafeGameKind(3)).toBe(false);

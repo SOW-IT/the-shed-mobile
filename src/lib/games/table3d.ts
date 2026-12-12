@@ -102,8 +102,8 @@ export type Solid = {
   h: number;
   /** A hole sunk in its top. */
   hollow?: boolean;
-  /** What it's made of: the two woods differ in brightness, not just colour. `board` is the table's own. */
-  wood: "light" | "dark" | "board";
+  /** What it's made of: the two woods differ in brightness, not just colour, and so do the two stones, in the players' colours. `board` is the table's own. */
+  wood: "light" | "dark" | "clay" | "slate" | "board";
   /** Turned on its own square by this much. */
   turn?: number;
 };
