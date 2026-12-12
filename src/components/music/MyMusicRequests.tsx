@@ -323,8 +323,8 @@ const MusicRequestSheetContent = ({
       const friendlyMessage = /connect spotify again/i.test(message)
         ? message
         : accessDenied
-          ? "You don't have permission to import this playlist. Please use a Spotify playlist that you own or collaborate on."
-          : "We couldn't import this playlist. Please check the Spotify link and try again.";
+          ? "You can only import a Spotify playlist you own or collaborate on."
+          : "We couldn't import this playlist. Check the Spotify link and try again.";
 
       setError(friendlyMessage);
     } finally {
@@ -337,7 +337,7 @@ const MusicRequestSheetContent = ({
 
     const playlistUrl = youtubePlaylistUrl(musicLink);
     if (!playlistUrl) {
-      setSpotifyError("Please enter a valid YouTube playlist URL.");
+      setSpotifyError("That doesn't look like a YouTube playlist link.");
       return;
     }
 
@@ -453,7 +453,7 @@ const MusicRequestSheetContent = ({
     const cleanUrl = youtubeVideoUrl(musicLink);
 
     if (!cleanUrl) {
-      setSpotifyError("Please paste a valid YouTube video link.");
+      setSpotifyError("That doesn't look like a YouTube video link.");
       return;
     }
 
@@ -671,10 +671,10 @@ const MusicRequestSheetContent = ({
                     ? "Saving…"
                     : "Submitting…"
                   : prefill
-                    ? "Save Changes"
+                    ? "Save changes"
                     : addsDirectly
                       ? "Add to Playlist"
-                      : "Submit Request"
+                      : "Submit request"
               }
               onPress={() => void onSubmit()}
               disabled={
@@ -777,7 +777,7 @@ const MusicRequestSheetContent = ({
 
           <View style={{ position: "relative" }}>
             <Field
-              label="Music Link"
+              label="Music link"
               value={spotifyLink}
               onChangeText={changeMusicLink}
               placeholder="https://open.spotify.com/track/... or playlist/..."
@@ -1000,7 +1000,7 @@ const MusicRequestSheetContent = ({
       {manualExpanded && (
         <View style={{ gap: spacing.md }}>
           <Field
-            label="Song Title"
+            label="Song title"
             value={title}
             onChangeText={editing(setTitle)}
             placeholder="Enter song title"
@@ -1174,7 +1174,7 @@ const MusicRequestSheetContent = ({
               {editingSongIndex === index && (
                 <View style={{ gap: spacing.sm }}>
                   <Field
-                    label="Song Title"
+                    label="Song title"
                     value={editSongTitle}
                     onChangeText={setEditSongTitle}
                     placeholder="Enter song title"
@@ -1285,7 +1285,7 @@ export const MusicGuideSheet = ({
   <GuideSheet
     visible={visible}
     onClose={onClose}
-    title="How to submit a music request"
+    title="How to submit a song request"
     steps={buildGuideSteps()}
   />
 );

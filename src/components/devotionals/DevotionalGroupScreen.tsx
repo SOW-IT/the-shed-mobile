@@ -334,7 +334,7 @@ export const DevotionalGroupScreen = ({
           {group.isOwner ? (
             <IconButton
               name="person-add-outline"
-              accessibilityLabel="Invite Members"
+              accessibilityLabel="Invite members"
               onPress={() => setInviteOpen(true)}
             />
           ) : null}
@@ -419,7 +419,7 @@ export const DevotionalGroupScreen = ({
           ) : null}
           {group.isOwner ? (
             <Btn
-              title="Invite Members"
+              title="Invite members"
               variant="tonal"
               icon="person-add-outline"
               onPress={() => setInviteOpen(true)}

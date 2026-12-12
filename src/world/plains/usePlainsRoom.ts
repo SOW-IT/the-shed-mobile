@@ -56,7 +56,7 @@ import { isUltimateId, meterFull, ultimateLastsMs, GALE } from "../../../shared/
 import { afterRelease, firstHitMs, flashedBy, holdOver, keptAfterShown, keptWhileHeld, landsAtLungeEnd, leadOf, splitEarly, splitLandings, type Unlanded } from "./earlyHits";
 import { laggedLine, traceFrame } from "./lagSim";
 import { freshAsks, pausedAsks, type SkillAsk } from "./skillQueue";
-import { bumpProof, heardOwn, hpWhileDrinking, moveOwn, nextAttackFacing, nextLocalSwing, pushOwn, safeAfterCast, safeAfterRelease, shownOwn, shownSwingAt, startOwn, type AttackFacing, type LocalSwing, type Own, type Press } from "./predict";
+import { bumpProof, heardOwn, hpWhileDrinking, moveOwn, nextAttackFacing, nextLocalSwing, pushOwn, safeAfterCast, safeAfterRelease, safeAfterRush, shownOwn, shownSwingAt, startOwn, type AttackFacing, type LocalSwing, type Own, type Press } from "./predict";
 import { barHp, cachedBehind, drawnBehind, drawnLater, glide, holdsGround, keepLate, keepSnapshot, placedFor, playout, sampleAt, serverAhead, startStrike, stepStrike, type KnownHp, type Snapshot, type Strike } from "./smooth";
 import type { GearId } from "../../../shared/plainsGear";
 import { DRINK_GAP_MS, POTIONS, type PotionId, type Potions } from "../../../shared/plainsPotions";
@@ -100,7 +100,7 @@ export type Effect =
   | { id: number; kind: "drop"; item: GearId; to: string; x: number; z: number; at: number }
   | { id: number; kind: "corpse"; monster: MonsterKind; x: number; z: number; at: number; of?: number; to?: { x: number; z: number }; wait?: number }
   | { id: number; kind: "exp"; amount: number; x: number; z: number; at: number }
-  | { id: number; kind: "heal"; fighter: string; amount: number; at: number; potion?: PotionId }
+  | { id: number; kind: "heal"; fighter: string; amount: number; at: number; potion?: PotionId; /** A healing spot's tick: its aura is drawn the whole time you rest, so no burst. */ rest?: true }
   | { id: number; kind: "levelup"; fighter: string; level: number; at: number }
   | { id: number; kind: "claimReward"; coins: number; exp: number; at: number }
   | { id: number; kind: "trail"; skill: TrailSkill; from: { x: number; z: number }; to: { x: number; z: number }; at: number }
@@ -361,7 +361,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         } else if (event.kind === "fizzle" && event.fighter === me) {
           readyAt = { ...readyAt, [event.skill]: 0 };
           if (localCast?.skill === event.skill) localCast = null;
-          if (isDodgeSkill(event.skill) || event.skill === "pierce" || event.skill === "novastep" || event.skill === "backstab") safeUntil = 0;
+          if (isDodgeSkill(event.skill) || isRushSkill(event.skill) || event.skill === "pierce" || event.skill === "novastep" || event.skill === "backstab") safeUntil = 0;
           if (isUltimateId(event.skill)) localUlt = null;
           if (localCharged === event.skill || (localCharged === null && event.skill === "pierce")) charge(null, null);
         } else if ((event.kind === "hit" && event.by === me) || (event.kind === "miss" && event.fighter === me)) {
@@ -371,7 +371,8 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
             const target = lastShown.get(event.monster);
             const myJob = fighters.find((f) => f.id === me)?.job;
             const knock = (myJob ? basicKnockbackOf(myJob) : undefined) ?? HIT_KNOCKBACK;
-            land(event.monster, event.damage, target && aimFrom ? knockFor(aimFrom, target, aimFrom.heading, knock, HIT_STOP_MS) : undefined);
+            // Awakening's cleave pushes its monster away from the one beside it (`pushedFrom`), not from you.
+            land(event.monster, event.damage, target && aimFrom ? knockFor(event.pushedFrom ?? aimFrom, target, aimFrom.heading, knock, HIT_STOP_MS) : undefined);
             if (localSwing.at !== null && !flown) stopFrom = { swing: localSwing.at, at: now };
           }
         }
@@ -656,7 +657,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         localSwing = { at: null, lastEnd: now };
         readyAt = { ...readyAt, [skill]: now + castCooldownOf(skill, level) };
         localCast = { skill, at: now, heading: castHeading, level, landed: firstHitMs(skill) === null, ...(motion && isRushSkill(skill) ? { moveMs: motion.moveMs } : {}) };
-        safeUntil = safeAfterCast(skill, level, now, safeUntil);
+        safeUntil = safeAfterRush(skill, motion?.moveMs ?? 0, now, safeAfterCast(skill, level, now, safeUntil));
         if (isUltimateId(skill)) localUlt = { skill, at: now, until: now + ultimateLastsMs(skill) };
         const push = skill === "dash" ? dashPush(heading) : (motion?.push ?? null);
         if (push && isTeleportSkill(skill)) {

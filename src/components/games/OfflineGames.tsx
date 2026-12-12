@@ -1,16 +1,20 @@
+import { useRestartHold } from "@/hooks/useRestartHold";
+import { offlineStatus } from "@/lib/games/offlineStatus";
 import { useState } from "react";
 import type { GameId } from "../../../shared/games";
-import { CafeTableGames } from "./CafeTableGames";
 import type { LeaderboardView } from "@/lib/games/leaderboardMenu";
-import { GAME_SCREENS } from "./gameScreens";
+import { LoadingState } from "@/components/ui";
+import { useCafeTableGames, useGameScreens } from "./gameLoads";
 import { GamesMenu, GamesNotice } from "./GamesMenu";
+import { OnlineBanner } from "./OnlineBanner";
 import { useInGameLeaderboard } from "./useInGameLeaderboard";
 import { useMarkPlaying } from "./usePlayingNow";
 
 /**
  * The games without the app around them, for when the app can't load. When
- * the connection comes back, a small "Online" note shows and the menu's back
- * button leads into The SHED; nothing takes you out of a game on its own.
+ * the connection comes back, a small "Online" note shows, the menu says
+ * you're back online and its back button leads into The SHED; nothing takes
+ * you out of a game on its own.
  */
 export const OfflineGames = ({
   online,
@@ -28,12 +32,31 @@ export const OfflineGames = ({
   // and back from a game played from a board lands on that board.
   const [board, setBoard] = useState<LeaderboardView | null>(null);
   const game = view === "menu" || view === "cafe" ? null : view;
+  // Back online, a release may download and restart the app the moment it's
+  // free (OtaAutoUpdate), which took players out of their game: it waits
+  // until they leave the games.
+  useRestartHold(true);
+  const [seenOffline, setSeenOffline] = useState(!online);
+  if (!online && !seenOffline) setSeenOffline(true);
+  const status = offlineStatus({ online, seenOffline });
   // Back online in a game, you show on the Games list as playing it.
   useMarkPlaying(game, true);
   const leaderboard = useInGameLeaderboard(game, { onLeave: toMenu, onPlayOther: setView });
-  if (view === "cafe") return <CafeTableGames onExit={toMenu} />;
+  // Loaded with the offline games (LazyOfflineGames), so they're here by now.
+  const screens = useGameScreens();
+  const cafe = useCafeTableGames();
+  if (view === "cafe") {
+    if (!cafe) return <LoadingState />;
+    return (
+      <>
+        <cafe.CafeTableGames onExit={toMenu} />
+        <OnlineBanner />
+      </>
+    );
+  }
   if (game) {
-    const Game = GAME_SCREENS[game];
+    if (!screens) return <LoadingState />;
+    const Game = screens[game];
     return (
       <>
         {/* Keyed on the game too, so Play on another game's board starts that one fresh. */}
@@ -54,7 +77,11 @@ export const OfflineGames = ({
       onBoard={setBoard}
       onBack={canClose || online ? onLeave : undefined}
       intro={
-        online ? null : <GamesNotice testID="offline-notice">You&apos;re offline.</GamesNotice>
+        status === "offline" ? (
+          <GamesNotice testID="offline-notice">You&apos;re offline.</GamesNotice>
+        ) : status === "back-online" ? (
+          <GamesNotice testID="online-notice">You&apos;re back online.</GamesNotice>
+        ) : null
       }
     />
   );

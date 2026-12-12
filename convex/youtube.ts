@@ -57,7 +57,7 @@ export const importPlaylist = action({
 
       playlistId = url.searchParams.get("list");
     } catch {
-      throw new ConvexError("Please enter a valid YouTube playlist URL.");
+      throw new ConvexError("That doesn't look like a YouTube playlist link.");
     }
 
     if (!playlistId || !/^[a-zA-Z0-9_-]+$/.test(playlistId)) {
@@ -83,7 +83,7 @@ export const importPlaylist = action({
       }
 
       throw new ConvexError(
-        `Couldn't get that playlist from YouTube (error ${response.status}). Try again in a moment.`,
+        "Couldn't get that playlist from YouTube. Try again in a moment.",
       );
     }
 

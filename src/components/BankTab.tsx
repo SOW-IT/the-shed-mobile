@@ -282,7 +282,7 @@ export const BankTab = () => {
       <Row spread loading={saving}>
         <Btn title="Cancel" variant="ghost" onPress={cancel} />
         <Btn
-          title={isAdd ? "Add Account" : "Save"}
+          title={isAdd ? "Add account" : "Save"}
           onPress={() => void save()}
           disabled={saving || draftIncomplete || (!isAdd && editUnchanged)}
         />
@@ -392,7 +392,7 @@ export const BankTab = () => {
             accountForm(true)
           ) : (
             <Btn
-              title={preferred ? "Add Another Account" : "Add Bank Details"}
+              title={preferred ? "Add another account" : "Add bank details"}
               variant="ghost"
               disabled={editing}
               onPress={startAdd}

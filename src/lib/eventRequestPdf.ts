@@ -141,7 +141,7 @@ export async function buildEventRequestPdf(input: EventRequestPdfInput): Promise
   const { event, forms } = input.data;
   const doc = await PDFDocument.create();
   doc.setTitle(event.name);
-  doc.setCreator("THE SHED");
+  doc.setCreator("The SHED");
   const regular = await doc.embedFont(StandardFonts.Helvetica);
   const bold = await doc.embedFont(StandardFonts.HelveticaBold);
   const w = new EventWriter(doc, regular, bold);
@@ -276,6 +276,6 @@ export async function buildEventRequestPdf(input: EventRequestPdfInput): Promise
     }
   }
 
-  w.footer(`THE SHED - ${event.name} - downloaded ${sydneyDateTime(input.generatedAt)}`, regular);
+  w.footer(`The SHED - ${event.name} - downloaded ${sydneyDateTime(input.generatedAt)}`, regular);
   return await doc.save();
 }

@@ -212,7 +212,7 @@ export const SkillsBody = ({ onLearned }: { onLearned?: (() => void) | undefined
                 selected={shown === row.id}
                 slotKey={key}
                 pop={pop.id === row.id ? pop.n : 0}
-                label={`${row.name}, rank ${row.at} of ${row.max}${key ? `, on ${key}` : ""}`}
+                label={`${row.name}, ${job ? "rank" : "skill level"} ${row.at} of ${row.max}${key ? `, on ${key}` : ""}`}
                 onPress={() => pick(row.id)}
                 testID={`plains-skill-row-${row.id}`}
                 levelTestID={`plains-skill-level-${row.id}`}
@@ -355,7 +355,7 @@ const Detail = ({ row, job, wide, asking, busy, problem, onAsk, onCancel, onConf
   const verb = choosing ? "Choose" : at === 0 ? "Learn" : "Raise";
   const from = upgrade ? JOB_SKILL_TABLE[upgrade.from] : null;
   const other = upgrade?.other ? JOB_SKILL_TABLE[upgrade.other].name : null;
-  const tag = upgrade?.state === "locked" ? "Locked" : upgrade?.state === "closed" ? "Not chosen" : choosing ? "Ready to choose" : at >= max ? "Max rank" : job ? `Rank ${at} → ${at + 1}` : `Lv. ${at} → ${at + 1}`;
+  const tag = upgrade?.state === "locked" ? "Locked" : upgrade?.state === "closed" ? "Not chosen" : choosing ? "Ready to choose" : at >= max ? "Max rank" : job ? `Rank ${at} → ${at + 1}` : `Skill level ${at} → ${at + 1}`;
   const waiting = upgrade !== undefined && upgrade.state !== "taken";
   return (
     <>
@@ -384,11 +384,11 @@ const Detail = ({ row, job, wide, asking, busy, problem, onAsk, onCancel, onConf
       {upgrade?.state === "locked" && from ? (
         <Text style={styles.note} testID="plains-skill-locked-note">{`Unlocks when ${from.name} reaches rank ${max} (you're at ${upgrade.fromAt}). The numbers show its rank 1 beside ${from.name} at rank ${max}.`}</Text>
       ) : upgrade?.state === "closed" && from ? (
-        <Text style={styles.note} testID="plains-skill-closed-note">{`You did not choose this path${other ? `: you took ${other}` : ""}. Only one of the two can be learned.`}</Text>
+        <Text style={styles.note} testID="plains-skill-closed-note">{`You didn't choose this path${other ? `: you took ${other}` : ""}. Only one of the two can be learned.`}</Text>
       ) : at >= max ? null : asking ? (
         <PopIn style={[styles.confirm, wide ? styles.bottom : null]} testID="plains-skill-confirm">
           <Text style={styles.confirmText}>
-            {choosing && other ? `Take the ${name} path for 1 class point? ${other} will stay locked for good. You can only choose one.` : `${verb} ${name} for 1 ${job ? "class" : "skill"} point? You can't take it back.`}
+            {choosing && other ? `Take the ${name} path for 1 class point? ${other} stays locked for good.` : `${verb} ${name} for 1 ${job ? "class" : "skill"} point? You can't take it back.`}
           </Text>
           {problem ? <Text style={styles.problem}>{problem}</Text> : null}
           <View style={styles.confirmButtons}>
@@ -411,6 +411,19 @@ const Detail = ({ row, job, wide, asking, busy, problem, onAsk, onCancel, onConf
   );
 };
 
+const PAIR_FONT = 10;
+const PAIR_FONT_LEAST = 0.7;
+const PAIR_NAME_PAD = 3;
+/** About how wide a letter of the bold pair name is, as a share of its font size. */
+const PAIR_LETTER = 0.62;
+
+/**
+ * The pair name's font size on the web, which has no adjustsFontSizeToFit: shrunk, as an iPhone shrinks it, until
+ * the line fits its box, or the web cut "Whirlwind" and "Sanctuary" to "Whirlwi…" and "Sanctu…".
+ */
+const webPairFont = (line: string, room: number) =>
+  room > 0 ? Math.max(PAIR_FONT * PAIR_FONT_LEAST, Math.min(PAIR_FONT, room / (line.length * PAIR_LETTER))) : PAIR_FONT;
+
 /**
  * An upgrade's name under its small tile: the first word on one line and the rest on the next, each shrunk to fit.
  * Left to wrap by itself an iPhone broke words in the middle ("Sanctuar / y", "Guardia / n Light").
@@ -418,10 +431,16 @@ const Detail = ({ row, job, wide, asking, busy, problem, onAsk, onCancel, onConf
 const PairName = ({ name, off }: { name: string; off: boolean }) => {
   const [first, ...rest] = name.split(" ");
   const lines = rest.length > 0 ? [first, rest.join(" ")] : [first];
+  const [room, setRoom] = useState(0);
   return (
-    <View style={[styles.pairNameBox, off ? styles.pairNameOff : null]} accessible={false} importantForAccessibility="no-hide-descendants">
+    <View
+      style={[styles.pairNameBox, off ? styles.pairNameOff : null]}
+      accessible={false}
+      importantForAccessibility="no-hide-descendants"
+      onLayout={Platform.OS === "web" ? (event) => setRoom(event.nativeEvent.layout.width - 2 * PAIR_NAME_PAD) : undefined}
+    >
       {lines.map((line) => (
-        <Text key={line} style={styles.pairName} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{line}</Text>
+        <Text key={line} style={[styles.pairName, { fontSize: webPairFont(line, room) }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={PAIR_FONT_LEAST}>{line}</Text>
       ))}
     </View>
   );
@@ -468,8 +487,8 @@ const styles = StyleSheet.create({
   forkDrop: { width: 2, height: 6, backgroundColor: colours.skillLine },
   pair: { flexDirection: "row", alignSelf: "stretch", justifyContent: "space-around", marginTop: -4 },
   pairItem: { alignItems: "center", flex: 1, minWidth: 0 },
-  pairName: { color: hud.cream, fontSize: 10, fontWeight: "800", textAlign: "center", alignSelf: "stretch" },
-  pairNameBox: { alignSelf: "stretch", marginTop: 4, paddingHorizontal: 3 },
+  pairName: { color: hud.cream, fontSize: PAIR_FONT, fontWeight: "800", textAlign: "center", alignSelf: "stretch" },
+  pairNameBox: { alignSelf: "stretch", marginTop: 4, paddingHorizontal: PAIR_NAME_PAD },
   pairNameOff: { opacity: 0.55 },
   choose: { color: colours.skillBadge, fontSize: 9, fontWeight: "900", marginTop: 2, paddingHorizontal: 6, paddingVertical: 1, borderRadius: 6, overflow: "hidden", backgroundColor: gold.light },
   note: { color: garden.ink, fontSize: 12, fontWeight: "700" },

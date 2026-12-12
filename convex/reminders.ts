@@ -532,7 +532,7 @@ async function sendDigest(ctx: MutationCtx, to: string, items: Item[]) {
   await ctx.scheduler.runAfter(0, internal.emails.send, {
     to,
     subject: reminderSubject(emailed.length),
-    body: `${summarizeWaiting(countsByKind(emailed))}\n\n${emailed.map((item) => item.line).join("\n")}\n\nOpen in THE SHED: ${appUrl(link)}\n\nYou can turn these reminder emails off on your Profile in THE SHED.`,
+    body: `${summarizeWaiting(countsByKind(emailed))}\n\n${emailed.map((item) => item.line).join("\n")}\n\nOpen in The SHED: ${appUrl(link)}\n\nYou can turn these reminder emails off on your Profile in The SHED.`,
   });
 }
 
@@ -553,7 +553,7 @@ export const remindStale = internalMutation({
       await ctx.scheduler.runAfter(0, internal.emails.send, {
         to: MARKETING_TEAM_EMAIL,
         subject: `Reminder: ${plural(inbox.length, "approved design request")} still to finish`,
-        body: `${inbox.join("\n")}\n\nOpen in THE SHED: ${appUrl("/design-requests?tab=queue")}`,
+        body: `${inbox.join("\n")}\n\nOpen in The SHED: ${appUrl("/design-requests?tab=queue")}`,
       });
     }
     return null;

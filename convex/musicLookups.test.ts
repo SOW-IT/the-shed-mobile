@@ -84,13 +84,13 @@ describe("spotify.getTrack", () => {
     vi.stubEnv("SPOTIFY_CLIENT_SECRET", "secret");
     fetchMock.mockResolvedValueOnce(json({}, 400));
     await expect(t.action(api.spotify.getTrack, { link: TRACK })).rejects.toThrow(
-      "Couldn't connect to Spotify (error 400).",
+      "Couldn't connect to Spotify.",
     );
     fetchMock
       .mockResolvedValueOnce(json({ access_token: "token" }))
       .mockResolvedValueOnce(json({}, 404));
     await expect(t.action(api.spotify.getTrack, { link: TRACK })).rejects.toThrow(
-      "Couldn't look up that song on Spotify (error 404).",
+      "Couldn't look up that song on Spotify.",
     );
   });
 });
@@ -170,7 +170,7 @@ describe("spotify.searchTracks", () => {
     ).rejects.toThrow("Please sign in to do this.");
     fetchMock.mockResolvedValueOnce(json({ access_token: "token" })).mockResolvedValueOnce(json({}, 429));
     await expect(t.action(api.spotify.searchTracks, { query: "morning" })).rejects.toThrow(
-      "Spotify search isn't working right now (error 429).",
+      "Spotify search isn't working right now.",
     );
   });
 });
@@ -337,8 +337,8 @@ describe("youtube.importPlaylist", () => {
   test("rejects links that aren't YouTube playlists", async () => {
     const t = signedIn();
     for (const [link, message] of [
-      ["not a url", "Please enter a valid YouTube playlist URL."],
-      ["https://example.com/playlist?list=PL1", "Please enter a valid YouTube playlist URL."],
+      ["not a url", "That doesn't look like a YouTube playlist link."],
+      ["https://example.com/playlist?list=PL1", "That doesn't look like a YouTube playlist link."],
       ["https://www.youtube.com/watch?v=abcdefghijk", "That doesn't look like a YouTube playlist link."],
       ["https://music.youtube.com/playlist?list=bad!id", "That doesn't look like a YouTube playlist link."],
     ]) {
@@ -360,7 +360,7 @@ describe("youtube.importPlaylist", () => {
     );
     fetchMock.mockResolvedValueOnce(json({}, 500));
     await expect(t.action(api.youtube.importPlaylist, { link: PLAYLIST })).rejects.toThrow(
-      "Couldn't get that playlist from YouTube (error 500).",
+      "Couldn't get that playlist from YouTube.",
     );
   });
 });

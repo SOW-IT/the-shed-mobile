@@ -36,7 +36,7 @@ const KEYS: Record<string, Dir> = {
 
 const endLine = (run: DoublesState | null) => {
   if (!run?.over) return null;
-  if (run.end === "ended") return run.won ? "You made 2048 and finished there." : "You ended this game.";
+  if (run.end === "ended") return run.won ? "You made 2048 and finished there." : "You ended this run.";
   return run.won ? "You made 2048! Then the board filled up." : "The board is full: nothing can move.";
 };
 
@@ -184,7 +184,7 @@ export const DoublesGame = ({
       onPress={() => setAskingToEnd(true)}
       hitSlop={8}
       accessibilityRole="button"
-      accessibilityLabel="End this game"
+      accessibilityLabel="End this run"
       testID="doubles-end"
       style={styles.endTarget}
     >
@@ -230,9 +230,9 @@ export const DoublesGame = ({
       ) : askingToEnd && playing ? (
         <Ask
           testID="doubles-end-ask"
-          title="End this game?"
-          body={`Your score of ${(run?.score ?? 0).toLocaleString()} is saved, and the next game starts on a new board.`}
-          yes="End game"
+          title="End this run?"
+          body={`Your score of ${(run?.score ?? 0).toLocaleString()} is saved, and the next run starts on a new board.`}
+          yes="End run"
           no="Keep playing"
           onYes={() => {
             setAskingToEnd(false);

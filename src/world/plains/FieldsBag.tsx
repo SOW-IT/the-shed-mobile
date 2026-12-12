@@ -73,11 +73,11 @@ const Stats = ({ level, worn, hp, job }: { level: number; worn: Equipped; hp: nu
     [STAT_ICONS.hp, "HP", hpText],
   ] as const;
   return (
-    <View style={styles.stats} accessible accessibilityLabel={`Level ${level}, damage ${damage.min} to ${damage.max}, Defence ${defenceOf(worn)}, ${hp < most ? `${hp} of ${most}` : most} HP`} testID="fields-stats">
+    <View style={styles.stats} accessible accessibilityLabel={`Level ${level}, damage ${damage.min} to ${damage.max}, defence ${defenceOf(worn)}, ${hp < most ? `${hp} of ${most}` : most} HP`} testID="fields-stats">
       {items.map(([icon, label, value]) => (
         <View key={label} style={styles.stat}>
           {icon === null ? <Text style={styles.statLevel}>Lv.</Text> : <Ionicons name={icon} size={14} color={icon === STAT_ICONS.hp ? tiles.hp : glass.muted} />}
-          <Text style={styles.statValue}>{value}</Text>
+          <Text style={styles.statValue} numberOfLines={1}>{value}</Text>
         </View>
       ))}
     </View>
@@ -108,7 +108,7 @@ export const FieldsBag = ({ unsaved = NO_LOOT, potionsNow, hpNow: hpInMap, clock
         Spoils
       </Text>
       {spoils.length === 0 ? (
-        <Text style={styles.empty}>No spoils yet. Beat monsters in The Plains.</Text>
+        <Text style={styles.empty}>No spoils yet. Beat monsters in the fields.</Text>
       ) : (
         <TileGrid min={78}>
           {(width) =>
@@ -248,8 +248,10 @@ export const FieldsBag = ({ unsaved = NO_LOOT, potionsNow, hpNow: hpInMap, clock
 
 const styles = StyleSheet.create({
   body: { gap: 8, paddingHorizontal: 12, paddingBottom: 12 },
-  stats: { flexDirection: "row", gap: 6 },
-  stat: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, paddingVertical: 8, borderRadius: 12, backgroundColor: tiles.tile, borderWidth: 1, borderColor: tiles.edge },
+  stats: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
+  // Sized to their numbers, then sharing what's left, and a second row where they don't fit: four equal chips broke
+  // the damage range in two on a phone held upright ("523-" over "566").
+  stat: { flexGrow: 1, flexShrink: 0, flexBasis: "auto", flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 4, paddingVertical: 8, paddingHorizontal: 6, borderRadius: 12, backgroundColor: tiles.tile, borderWidth: 1, borderColor: tiles.edge },
   statLevel: { color: gold.light, fontWeight: "900", fontSize: 12 },
   statValue: { color: glass.text, fontFamily: fonts.display, fontSize: 16 },
   section: { color: glass.muted, fontWeight: "800", fontSize: 12, letterSpacing: 0.6, textTransform: "uppercase", paddingTop: 6 },

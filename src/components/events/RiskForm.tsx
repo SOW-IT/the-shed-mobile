@@ -66,7 +66,7 @@ const openLink = (url: string) => void openExternalLink(url);
 export const RiskStandardLinks = () => (
   <Row>
     <Btn
-      title="View the Standard"
+      title="View the standard"
       variant="tonal"
       icon="open-outline"
       onPress={() => openLink(RISK_STANDARD_VIEW_URL)}
@@ -349,7 +349,7 @@ const RiskRowEditor = ({
         multiline
         autoCapitalize="sentences"
       />
-      {onRemove ? <Btn title="Remove This Risk" variant="ghost" icon="trash-outline" onPress={onRemove} /> : null}
+      {onRemove ? <Btn title="Remove this risk" variant="ghost" icon="trash-outline" onPress={onRemove} /> : null}
     </Card>
   );
 };
@@ -399,7 +399,7 @@ export const RiskFormEditor = ({
             />
           ))}
           <Btn
-            title="+ Add Another Risk"
+            title="+ Add another risk"
             variant="tonal"
             onPress={() => onChange({ ...draft, risks: [...draft.risks, blankRisk()] })}
           />

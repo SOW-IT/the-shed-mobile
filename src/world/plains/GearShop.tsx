@@ -83,7 +83,7 @@ export const GearShop = ({ keeper, tab, balance, itemStyle, onDone }: { keeper: 
       return (
         <TapBox
           key={packs}
-          onPress={() => buy({ name: `${count} ${POTIONS[id].name.toLowerCase()}s`, price: cost, art: <PotionIcon potion={id} size={44} />, buy: async () => `${POTIONS[id].name} ×${(await buyPotions({ potion: id, packs, keeper })).held}.` })}
+          onPress={() => buy({ name: `${count} ${POTIONS[id].name.toLowerCase()}s`, price: cost, art: <PotionIcon potion={id} size={44} />, buy: async () => `${count} ${POTIONS[id].name.toLowerCase()}s bought. You have ${(await buyPotions({ potion: id, packs, keeper })).held}.` })}
           disabled={blocked}
           accessibilityRole="button"
           accessibilityLabel={`Buy ${count} ${POTIONS[id].name.toLowerCase()}s for ${coinCount(cost)}`}
@@ -151,7 +151,7 @@ export const GearShop = ({ keeper, tab, balance, itemStyle, onDone }: { keeper: 
             <View style={styles.emptyBox}>
               <Ionicons name="basket-outline" size={28} color={glass.muted} />
               <Text style={styles.empty} testID="wilfred-sell-empty">
-                Nothing to sell
+                Nothing to sell. Beat monsters in the fields for spoils.
               </Text>
             </View>
           ) : null}
@@ -225,7 +225,7 @@ export const GearShop = ({ keeper, tab, balance, itemStyle, onDone }: { keeper: 
                 onPress={() => void run(async () => `Sold for ${coinCount((await sellSpoils({ stack: choice, keeper })).coins)}.`)}
                 disabled={working}
                 accessibilityRole="button"
-                accessibilityLabel="Sell this stack"
+                accessibilityLabel={`Sell these spoils for ${coinCount((spoils.find(([id]) => id === choice)?.[1] ?? 0) * spoilPrice(choice))}`}
                 testID="wilfred-sell-one"
                 look={styles.soft}
                 dim={working}

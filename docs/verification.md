@@ -218,7 +218,11 @@ The jobs leave out lint, knip, typecheck and the unit tests (`--skip
 static`): the `ci` check runs all of them. The Web sweep still opens the same
 routes as all four roles and audits their tap targets.
 
-**Artifacts** (kept 7 days): `verify-web-<job>` has what a local run leaves
+**Artifacts** (kept 7 days): `verify-web-<job>-attempt-<n>` (`n` is the
+run attempt, so a rerun job leaves its own and the summary reads the newest:
+under one name, a rerun's passing report and the failed one it replaced
+were both in the run, and Verify web read the failed one on 6 of 34 reruns,
+8 to 11 Dec 2026) has what a local run leaves
 in `.verify/artifacts/<branch>/` (`report.json`, `summary.md`, `plan.json`,
 `before/web`, `after/web`, `diff/web`, the checks' screenshots under
 `after/web/checks`, and `logs/`), and `verify-web-report` has the merged
@@ -448,9 +452,13 @@ Everything a run starts lives under `.verify/`, which ignores itself
    (`scripts/lib/simulatorPick.mjs`). Boots it and waits until it can launch
    apps. Then it terminates the app, empties its data
    container, marks the dev menu as already seen, and opens the app in the
-   dev client against Metro. The flow signs out first, which clears the
-   session the app keeps in the keychain. The simulator keychain is not
-   reset: `simctl keychain reset` left the simulator unable to launch apps.
+   dev client against Metro. Before that it approves the app's two link
+   schemes, as tapping Open on iOS's "Open in “The SHED”?" alert would: a
+   new simulator asks it before its first link of each, and nothing opens
+   until someone answers (`scripts/lib/iosSchemeApproval.mjs`). The flow
+   signs out first, which clears the session the app keeps in the keychain.
+   The simulator keychain is not reset: `simctl keychain reset` left the
+   simulator unable to launch apps.
 6. Runs the routes: Playwright (`scripts/sweep.mjs --routes`) on web and, on
    iOS, a Maestro flow generated from the same routes
    (`.verify/run/<before|after>/ios-flow.yaml`). iOS signs in as the admin through
@@ -638,6 +646,14 @@ Maestro takes `index:` and Playwright `.nth()`.
   code is older than the branch, build one locally with
   `npx expo run:ios --no-bundler`. It goes to the gitignored `ios/`. Never use
   EAS for this.
+- Another screen size (`--device`, e.g. an iPhone SE or a Pro Max): make a
+  simulator of that type with `xcrun simctl create` and boot it once, outside
+  a run but inside the simulator lock (its first boot launches nothing for
+  minutes, and #884's run gave up on it). To install the dev client yourself,
+  run `xcrun simctl install` while it is still booted, once `xcrun simctl
+  bootstatus <udid> -b` has returned (a shut-down simulator refuses it), then
+  shut it down. Or leave the install to `--app`, which boots the simulator
+  first. Then pass `--device <its name>`.
 - Playwright's Chromium (`npx playwright install chromium`).
 
 ## Expected runtime (estimates, to be measured)

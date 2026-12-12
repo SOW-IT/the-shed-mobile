@@ -76,17 +76,8 @@ export default function RequestsScreen() {
         ? { requestIds: reviewRequestIds }
         : "skip"
     ) ?? 0;
-  const allRequestsForBadge = useQuery(
-    api.requests.allRequests,
-    me?.isFinance ? {} : "skip"
-  );
   const allUnreadComments =
-    useQuery(
-      api.comments.unreadTotalForRequests,
-      me?.isFinance && allRequestsForBadge
-        ? { requestIds: allRequestsForBadge.map((r) => r._id) }
-        : "skip"
-    ) ?? 0;
+    useQuery(api.comments.allRequestsUnreadTotal, me?.isFinance ? {} : "skip") ?? 0;
   const reviewCount = review
     ? countWaiting(
         review.hod,
@@ -352,7 +343,7 @@ export default function RequestsScreen() {
         footer={
           showMakeRequest ? (
             <FooterAction
-              title="+ Make Request"
+              title="+ Make request"
               onPress={openNewRequest}
               onInfo={() => setGuideOpen(true)}
             />

@@ -168,7 +168,7 @@ export default function GrievancesScreen() {
                     ) : null}
                     <Row>
                       <Btn
-                        title="Edit Form Options"
+                        title="Edit form options"
                         variant="tonal"
                         icon="list-outline"
                         disabled={!settings}

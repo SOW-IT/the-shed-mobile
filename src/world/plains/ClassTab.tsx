@@ -228,7 +228,7 @@ export const ClassTab = ({
           <PopIn style={styles.confirmCard} accessibilityViewIsModal>
             <Text style={styles.confirmTitle} accessibilityRole="header">Reset your class?</Text>
             <Text style={styles.confirmBody}>
-              Your level, EXP and completed class quest stay. Any class gear is unequipped to your Bag.
+              Your level, EXP and completed class quest stay. Your class skills, upgrades and Ultimate meter start again, and any class gear goes back to your Bag.
             </Text>
             <View style={styles.confirmLine}>
               <Text style={styles.detail}>Price</Text>

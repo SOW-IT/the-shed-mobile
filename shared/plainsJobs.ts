@@ -102,7 +102,7 @@ type JobSkillRow = {
   lostMs?: Scale;
   /** How far either side of straight ahead a forward fan reaches (Dagger Volley), in radians. */
   halfAngle?: number;
-  /** How long the monster it hits can't move or attack (Stunning Charge), in ms. A boss is never stunned. */
+  /** How long the monster it hits can't move or attack (Charge, Stunning Charge), in ms. */
   dazeMs?: Scale;
   /** Nothing knocks you back while its guard lasts (Fortress). */
   steady?: boolean;
@@ -147,7 +147,7 @@ export const JOB_SKILL_TABLE = {
   arrowstorm: { job: "archer", name: "Arrow Storm", blurb: "Hold to aim a wider volley, let go to rain arrows on the spot: the longer the hold, the longer the storm.", from: "arrowrain", set: 3, charge: true, cooldownMs: [9500, 0], lastsMs: 300, damage: [0.45, 0.022222], radius: [2.4, 0.066667], reach: [JOB_BASICS.archer.reach, 0], fullMs: 1500, minHoldMs: 300, pulses: 8, knockback: 0.1, stunMs: RAIN_STUN_MS },
   fallingstar: { job: "archer", name: "Falling Star", blurb: "Hold and aim, let go to call one great arrow down on the spot. It lands a moment later, on a mark everyone can see, and hits every monster there.", from: "arrowrain", set: 3, charge: true, cooldownMs: [9500, 0], lastsMs: 300, damage: [4, 0.222222], radius: [1.6, 0.044444], reach: [JOB_BASICS.archer.reach, 0], fullMs: 300, minHoldMs: 300, pulses: 1, landsMs: 800, knockback: 0.6, stunMs: RANGED_STUN_MS },
   doubleshot: { job: "archer", name: "Double Shot", blurb: "Two arrows in quick succession at your locked or closest monster in reach, or straight ahead when none is.", charge: false, cooldownMs: [6000, -200], lastsMs: 650, hitsAtMs: [250, 450], damage: [1.3, 0.005], reach: [JOB_BASICS.archer.reach, 0], knockback: 0.1, stunMs: RANGED_STUN_MS },
-  rollshot: { job: "archer", name: "Roll Shot", blurb: "Roll backwards out of trouble while loosing an arrow at your target, or straight ahead.", charge: false, cooldownMs: [8000, -300], lastsMs: 500, hitsAtMs: [200], damage: [0.9, 0.03], reach: [JOB_BASICS.archer.reach, 0], distance: [2.5, 0], moveMs: 500, knockback: 0.15, stunMs: RANGED_STUN_MS },
+  rollshot: { job: "archer", name: "Roll Shot", blurb: "Roll backwards out of trouble while loosing an arrow at your locked or closest monster in reach, or straight ahead when none is.", charge: false, cooldownMs: [8000, -300], lastsMs: 500, hitsAtMs: [200], damage: [0.9, 0.03], reach: [JOB_BASICS.archer.reach, 0], distance: [2.5, 0], moveMs: 500, knockback: 0.15, stunMs: RANGED_STUN_MS },
   arrowrain: { job: "archer", name: "Arrow Rain", blurb: "Hold to aim a volley, let go to rain arrows on the spot: the longer the hold, the longer the rain.", charge: true, cooldownMs: [14000, -500], lastsMs: 300, damage: [0.4, 0.015], radius: [1.6, 0.05], reach: [JOB_BASICS.archer.reach, 0], fullMs: 1500, minHoldMs: 300, knockback: 0.1, stunMs: RAIN_STUN_MS },
   // The Rogue's upgrades, the fourth round. Triple Stab's cooldown falls 0.1 s a rank from 7.4 s (5692.3 shows 7.4 s, 5000 6.5 s). The rest keep their skill's rank-10 cooldown: 5300 shows 6.89 s, 1550 2.015 s, 6300 8.19 s.
   // Shadow Step (Daniel, 9 Dec 2026) is the exception: its cooldown starts at Dodge's rank 5 (2.6 s) and falls to Dodge's rank 10 (2 s), and its primed window grows from 1.2 s to 2 s.
@@ -169,7 +169,8 @@ export const JOB_SKILL_TABLE = {
   fortress: { job: "warrior", name: "Fortress", blurb: "Brace yourself harder than ever: take far less damage for a while, and nothing knocks you back.", from: "ironwall", set: 5, charge: false, cooldownMs: [15500, 0], lastsMs: 300, cut: [0.45, 0.016667], wallMs: [9000, 555.5556], steady: true },
   warcry: { job: "warrior", name: "War Cry", blurb: "A great shout: you, and every player near you, take less damage for a while, and the monsters near you, a boss too, turn on you.", from: "ironwall", set: 5, charge: false, cooldownMs: [15500, 0], lastsMs: 300, cut: [0.42, 0.014444], othersCut: [0.25, 0.016667], radius: [3, 0.111111], wallMs: [9000, 333.3333] },
   cleave: { job: "warrior", name: "Cleave", blurb: "Hold to widen a great swing in front of you, let go to hit everything in it.", charge: true, cooldownMs: [10000, -300], lastsMs: 500, hitsAtMs: [150], damage: [2.2, 0.1], reach: [2.8, 0.08], fullMs: 1200, minHoldMs: 300, smallest: 1.8, weakest: 0.6, knockback: 0.75 },
-  rush: { job: "warrior", name: "Charge", blurb: "Rush ahead into the first monster in your way, knocking it and those beside it back.", charge: false, cooldownMs: [9000, -300], lastsMs: 400, damage: [1.5, 0.1], distance: [1.2, 0], radius: [1.2, 0], moveMs: 400, knockback: 1.6 },
+  // Daniel, 11 Dec 2026: "make it so the warrior becomes invincible and the enemies are stunned and the charge itself is longer, so bad i always get recoil". About twice as far (was 1.2 units in 400 ms) in 500 ms: 750 ms, at the old speed, kept the Warrior busy long enough to drop them below 15% ahead of the Archer at rank 10 (plainsJobSkills.test.ts). It stuns 1.5 s, to 2 s at rank 10, a boss half that.
+  rush: { job: "warrior", name: "Charge", blurb: "Rush ahead, unhurt, into the monsters in your way, knocking them back and stunning them: they can't move or attack for a moment. A boss is stunned for half as long.", charge: false, cooldownMs: [9000, -300], lastsMs: 500, damage: [1.5, 0.1], distance: [2.5, 0], radius: [1.2, 0], moveMs: 500, dazeMs: [1500, 55.5556], knockback: 1.6 },
   ironwall: { job: "warrior", name: "Iron Wall", blurb: "Brace yourself: take less damage for a while.", charge: false, cooldownMs: [20000, -500], lastsMs: 300, cut: [0.3, 0.01], wallMs: [6000, 300] },
 } as const satisfies Record<string, JobSkillRow>;
 
@@ -248,6 +249,11 @@ export const guardOf = (id: GuardSkill, rank: number) => {
 };
 /** How long a Stunning Charge stuns the monster it hits, in ms. */
 export const dazeMsOf = (rank: number) => Math.round(atRank(JOB_SKILL_TABLE.stunningcharge.dazeMs, rank));
+/** How long Charge stuns the monsters it hits, in ms; a boss for half as long (`CHARGE_BOSS_DAZE`). */
+export const chargeDazeMsOf = (rank: number) => Math.round(atRank(JOB_SKILL_TABLE.rush.dazeMs, rank));
+export const CHARGE_BOSS_DAZE = 0.5;
+/** After a Charge (or its upgrades) stops, nothing touches the Warrior for this long, so landing in a pack doesn't hurt at once. */
+export const RUSH_GRACE_MS = 250;
 
 export const chargeGrowth = (id: JobSkillId, heldMs: number) => {
   const row = jobSkillRow(id);
@@ -466,9 +472,9 @@ const basicPercent = (job: Job) => `${Math.round(JOB_BASICS[job].share * 100)}%`
 
 export const JOB_DESCRIPTIONS: Record<Job, string> = {
   mage: `A spellcaster wielding a staff. Arcane Claw strikes from ${JOB_BASICS.mage.reach} units away for ${basicPercent("mage")} damage. Lower max HP (80%), with magic skills.`,
-  archer: `A sharpshooter wielding a bow. Arrows reach ${JOB_BASICS.archer.reach} units for ${basicPercent("archer")} damage. Agile fighter with 85% max HP and ranged skills.`,
+  archer: `A sharpshooter wielding a bow. Arrows reach ${JOB_BASICS.archer.reach} units for ${basicPercent("archer")} damage. Lower max HP (85%), with ranged skills.`,
   rogue: "A swift fighter wielding a dagger, and the hardest hitter. Stabs 33% faster than a sword swings, moves 15% faster, and lands 15% critical hits (85% max HP).",
-  warrior: `A stalwart fighter wielding a greatsword. Each swing hits everything in its arc for ${basicPercent("warrior")} damage. High max HP (125%) built to stand firm in battle.`,
+  warrior: `A stalwart fighter wielding a greatsword. Each swing hits everything in its arc for ${basicPercent("warrior")} damage. Higher max HP (125%), built to stand firm in battle.`,
 };
 
 type ClassQuestState = {
@@ -595,7 +601,7 @@ export const jobSkillNumbers = (id: JobSkillId, rank: number) => {
     return `${safeSeconds(id, rank)} s untouchable, your next stab within ${step.ms / 1000} s a sure critical hit for ${percent(JOBS.rogue.critMultiplier + step.bonus)}, ${cooldown}`;
   }
   if (id === "smokebomb") return `${safeSeconds(id, rank)} s untouchable, monsters chasing you lose you for ${smokeMsOf(rank) / 1000} s, ${cooldown}`;
-  if (id === "backstab") return `${percent(jobDamageShare(id, rank))} damage, ${percent(backstabCritOf(rank))} critical chance, ${jobReach(id, rank)} units away, ${cooldown}`;
+  if (id === "backstab") return `${percent(jobDamageShare(id, rank))} damage, ${percent(backstabCritOf(rank))} critical hits, ${jobReach(id, rank)} units away, ${cooldown}`;
   if (id === "bladestorm") return `3 x ${percent(jobDamageShare(id, rank))} damage in ${jobRadius(id, rank).toFixed(1)} units, ${cooldown}`;
   if (id === "daggervolley") return `${percent(jobDamageShare(id, rank))} damage in a fan ${jobReach(id, rank).toFixed(1)} units long, ${cooldown}`;
   if (id === "ironwall") return `${percent(ironWallOf(rank).cut)} less damage for ${ironWallOf(rank).ms / 1000} s, ${cooldown}`;
@@ -606,6 +612,7 @@ export const jobSkillNumbers = (id: JobSkillId, rank: number) => {
   }
   if (id === "crushingblow") return `Up to ${percent(heldSwing(id, rank, Infinity).share)} damage on one monster, ${cooldown}`;
   if (id === "whirlwind") return `Up to ${percent(heldSwing(id, rank, Infinity).share)} damage all round you in ${heldSwing(id, rank, Infinity).reach.toFixed(1)} units, ${cooldown}`;
+  if (id === "rush") return `${percent(jobDamageShare(id, rank))} damage, stunned ${Math.round(chargeDazeMsOf(rank) / 10) / 100} s, ${cooldown}`;
   if (id === "stunningcharge") return `${percent(jobDamageShare(id, rank))} damage, stunned ${Math.round(dazeMsOf(rank) / 10) / 100} s, ${cooldown}`;
   if (id === "trample") return `${percent(jobDamageShare(id, rank))} damage to every monster along ${jobDistance(id, rank).toFixed(1)} units, ${cooldown}`;
   const reach = id === "cleave" || !jobSkillRow(id).reach ? "" : `, ${jobReach(id, rank)} units away`;

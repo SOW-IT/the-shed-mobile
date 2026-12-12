@@ -167,7 +167,7 @@ try {
   const yes = await chooser.getByTestId("plains-skill-confirm-yes").boundingBox();
   await expect(chooser, `the confirm's Choose button is on screen without scrolling by hand (bottom at ${yes ? Math.round(yes.y + yes.height) : "none"} of ${PORTRAIT.height})`, yes !== null && yes.y >= 0 && yes.y + yes.height <= PORTRAIT.height);
   const warning = (await chooser.getByTestId("plains-skill-confirm").textContent()) ?? "";
-  await expect(chooser, `the warning says Fireball closes for good and only one can be chosen (got "${warning}")`, /Take the Triple Claw path/.test(warning) && /Fireball will stay locked for good/.test(warning) && /You can only choose one/.test(warning));
+  await expect(chooser, `the warning says Fireball closes for good (got "${warning}")`, /Take the Triple Claw path/.test(warning) && /Fireball stays locked for good/.test(warning));
   await chooser.screenshot({ path: `${OUT}/plains-skill-tree-3-warning.png` });
 
   // Cancel changes nothing.
@@ -190,7 +190,7 @@ try {
   await chooser.getByTestId("plains-skill-row-fireball").click();
   await chooser.getByTestId("plains-skill-closed-note").waitFor();
   const closedNote = (await chooser.getByTestId("plains-skill-closed-note").textContent()) ?? "";
-  await expect(chooser, `tapping Fireball says the path wasn't chosen (got "${closedNote}")`, /You did not choose this path/.test(closedNote) && /Triple Claw/.test(closedNote));
+  await expect(chooser, `tapping Fireball says the path wasn't chosen (got "${closedNote}")`, /You didn't choose this path/.test(closedNote) && /Triple Claw/.test(closedNote));
   await expect(chooser, "a path not chosen has nothing to spend a point on", (await chooser.getByTestId("plains-skill-spend").count()) === 0);
   await chooser.screenshot({ path: `${OUT}/plains-skill-tree-4-chosen.png` });
 

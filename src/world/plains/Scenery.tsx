@@ -57,12 +57,11 @@ const BLADES = [-1, 0, 1] as const;
 
 type Clock = SharedValue<number>;
 
-const Blade = ({ k, plant, side, t }: { k: number; plant: Plant; side: (typeof BLADES)[number]; t: Clock }) => {
+/** A blade leans out by its side's fixed angle; the sway is its tuft's, one animated view a tuft instead of one a blade. */
+const Blade = ({ k, plant, side }: { k: number; plant: Plant; side: (typeof BLADES)[number] }) => {
   const height = 0.32 * k * plant.size;
-  const { phase } = plant;
-  const turn = useAnimatedStyle(() => ({ transform: [{ rotate: `${Math.sin(t.value * 1.6 + phase) * 7 + side * 18}deg` }] }));
   return (
-    <Reanimated.View
+    <View
       style={[
         styles.blade,
         {
@@ -72,20 +71,22 @@ const Blade = ({ k, plant, side, t }: { k: number; plant: Plant; side: (typeof B
           height: height * (side === 0 ? 1 : 0.8),
           backgroundColor: side === 0 ? colours.tuftLight : colours.tuft,
           transformOrigin: "50% 100%",
+          transform: [{ rotate: `${side * 18}deg` }],
         },
-        turn,
       ]}
     />
   );
 };
 
 const TuftArt = memo(function TuftArt({ k, plant, t }: { k: number; plant: Plant; t: Clock }) {
+  const { phase } = plant;
+  const turn = useAnimatedStyle(() => ({ transform: [{ rotate: `${Math.sin(t.value * 1.6 + phase) * 7}deg` }] }));
   return (
-    <>
+    <Reanimated.View style={[styles.abs, { transformOrigin: "0px 0px" }, turn]}>
       {BLADES.map((side) => (
-        <Blade key={side} k={k} plant={plant} side={side} t={t} />
+        <Blade key={side} k={k} plant={plant} side={side} />
       ))}
-    </>
+    </Reanimated.View>
   );
 });
 
@@ -106,7 +107,7 @@ const FlowerArt = memo(function FlowerArt({ k, plant, t }: { k: number; plant: P
 const PlantAt = memo(function PlantAt({ cam, plant, t }: { cam: PlainsCamera; plant: Plant; t: Clock }) {
   const foot = cam.project([plant.x, 0, plant.z]);
   return (
-    <View pointerEvents="none" style={[styles.abs, { left: foot.x, top: foot.y, zIndex: depthOf(plant.z) }]}>
+    <View pointerEvents="none" style={[styles.abs, { left: foot.x, top: foot.y, zIndex: depthOf(plant.z) }]} testID="plains-plant">
       {plant.kind === "tuft" ? <TuftArt k={cam.k} plant={plant} t={t} /> : <FlowerArt k={cam.k} plant={plant} t={t} />}
     </View>
   );
@@ -130,7 +131,7 @@ const Cloud = ({ cam, cloud, now }: { cam: PlainsCamera; cloud: (typeof CLOUDS)[
     const x = minX - 6 + ((start + (now.value / 1000) * speed) % CLOUD_SPAN);
     return { transform: [{ translateX: origin + (x - width / 2) * k }] };
   });
-  return <Reanimated.View style={[styles.abs, { left: 0, top: near, width: width * k, height: far - near, borderRadius: 999, backgroundColor: colours.cloudShadow }, drift]} />;
+  return <Reanimated.View style={[styles.abs, { left: 0, top: near, width: width * k, height: far - near, borderRadius: 999, backgroundColor: colours.cloudShadow }, drift]} testID="plains-cloud" />;
 };
 
 export const Ground = memo(function Ground({ cam, now }: { cam: PlainsCamera; now: Clock }) {
@@ -167,12 +168,14 @@ const Butterfly = ({ cam, b, i, now }: { cam: PlainsCamera; b: ButterflyHome; i:
     const at = flatPoint(k, x, y, z);
     return { transform: [{ translateX: originX + at.x }, { translateY: originY + at.y }] };
   });
+  // Both wings beat alike about the body's centre line, so one animated view carries the pair.
   const flap = useAnimatedStyle(() => ({ transform: [{ scaleX: 0.25 + 0.75 * Math.abs(Math.sin((now.value / 1000) * 13 + i)) }] }));
-  const flapOther = useAnimatedStyle(() => ({ transform: [{ scaleX: 0.25 + 0.75 * Math.abs(Math.sin((now.value / 1000) * 13 + i)) }] }));
   return (
     <Reanimated.View style={[styles.abs, { left: 0, top: 0 }, flight]} testID="plains-butterfly">
-      <Reanimated.View style={[styles.abs, styles.wing, { left: -wing, top: -wing / 2, width: wing, height: wing, backgroundColor: colours.wings[b.tint], transformOrigin: "100% 50%" }, flap]} />
-      <Reanimated.View style={[styles.abs, styles.wing, { left: 0, top: -wing / 2, width: wing, height: wing, backgroundColor: colours.wings[b.tint], transformOrigin: "0% 50%" }, flapOther]} />
+      <Reanimated.View style={[styles.abs, { left: 0, top: 0, transformOrigin: "0px 0px" }, flap]}>
+        <View style={[styles.abs, styles.wing, { left: -wing, top: -wing / 2, width: wing, height: wing, backgroundColor: colours.wings[b.tint] }]} />
+        <View style={[styles.abs, styles.wing, { left: 0, top: -wing / 2, width: wing, height: wing, backgroundColor: colours.wings[b.tint] }]} />
+      </Reanimated.View>
       <View style={[styles.abs, { left: -0.015 * k, top: -0.06 * k, width: 0.03 * k, height: 0.12 * k, borderRadius: k, backgroundColor: colours.body }]} />
     </Reanimated.View>
   );

@@ -750,7 +750,7 @@ export const invite = mutation({
     await ctx.scheduler.runAfter(0, internal.emails.send, {
       to: targetEmail,
       subject: message,
-      body: `${message}.\n\nOpen in THE SHED: ${appUrl(url)}`,
+      body: `${message}.\n\nOpen in The SHED: ${appUrl(url)}`,
     });
     return { alreadyInvited: false };
   },

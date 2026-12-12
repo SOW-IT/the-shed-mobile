@@ -10,12 +10,16 @@ import {
   inputToTime,
 } from "./dateTimeDisplay";
 
+// The field's border width. The hidden input reaches over it, so the whole
+// 44pt field takes the click (inside the border it was 41pt).
+const FIELD_BORDER = 1.5;
+
 const hiddenInputStyle: CSSProperties = {
   position: "absolute",
-  top: 0,
-  left: 0,
-  width: "100%",
-  height: "100%",
+  top: -FIELD_BORDER,
+  left: -FIELD_BORDER,
+  width: `calc(100% + ${2 * FIELD_BORDER}px)`,
+  height: `calc(100% + ${2 * FIELD_BORDER}px)`,
   margin: 0,
   padding: 0,
   border: "none",
@@ -29,6 +33,11 @@ const hiddenInputStyle: CSSProperties = {
 
 const typingInputStyle = (t: AppTheme): CSSProperties => ({
   ...hiddenInputStyle,
+  // Typing, it stays inside the border, which shows the field has focus.
+  top: 0,
+  left: 0,
+  width: "100%",
+  height: "100%",
   opacity: 1,
   cursor: "text",
   padding: "0 12px",
@@ -88,7 +97,7 @@ const WebPickerField = ({
           height: 44,
           paddingHorizontal: 12,
           borderRadius: 10,
-          borderWidth: 1.5,
+          borderWidth: FIELD_BORDER,
           borderColor: focused || (needed && !display) ? t.primary : "transparent",
           backgroundColor: t.inputBackground,
         }}

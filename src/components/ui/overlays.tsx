@@ -244,7 +244,12 @@ export const Sheet = ({
   return (
     <FastModal visible={visible} onRequestClose={onClose} onShow={onShow}>
       <View style={{ flex: 1 }}>
-        <Pressable style={[StyleSheet.absoluteFill, { backgroundColor: t.overlay }]} onPress={onClose} />
+        <Pressable
+          style={[StyleSheet.absoluteFill, { backgroundColor: t.overlay }]}
+          onPress={onClose}
+          accessibilityRole="button"
+          accessibilityLabel="Close"
+        />
         <KeyboardFrame
           offset={spacing.md}
           style={[

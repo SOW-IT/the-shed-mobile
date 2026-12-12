@@ -14,8 +14,8 @@ import { radius, spacing, useAppTheme, fixedColours } from "@/theme";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useConvexAuth, useMutation } from "convex/react";
 import type { MutableRefObject, ReactNode } from "react";
-import { useEffect, useRef, useState } from "react";
-import { FlatList, Pressable, StyleSheet, Text, View } from "react-native";
+import { memo, useEffect, useRef, useState } from "react";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { api } from "../../../convex/_generated/api";
 import {
   DetailLine,
@@ -103,36 +103,20 @@ export const ToReviewTab = ({
           </Text>
         </View>
       ) : (
-        <FlatList
-          data={visibleRequests}
-          scrollEnabled={false}
-          keyExtractor={(item) => item._id}
-          ItemSeparatorComponent={() => <View style={styles.separator} />}
-          renderItem={({ item }) =>
-            showingPending ? (
-              <ReviewCard
-                request={item}
-                canManageRequests={canManageRequests}
-                onDecline={() => setDeclineTarget(item)}
-                onPress={() => setDetails(item)}
-                actions={
-                  onEditRequest || onDeleteRequest ? (
-                    <MusicActionsMenu
-                      onEdit={() => onEditRequest?.(item)}
-                      onDelete={() => onDeleteRequest?.(item)}
-                    />
-                  ) : undefined
-                }
-              />
-            ) : (
-              <MyRequestCard
-                request={item}
-                showRequester
-                onPress={() => setDetails(item)}
-              />
-            )
-          }
-        />
+        <View style={styles.list}>
+          {visibleRequests.map((item) => (
+            <ReviewRow
+              key={item._id}
+              request={item}
+              pending={showingPending}
+              canManageRequests={canManageRequests}
+              onDecline={setDeclineTarget}
+              onOpen={setDetails}
+              onEditRequest={onEditRequest}
+              onDeleteRequest={onDeleteRequest}
+            />
+          ))}
+        </View>
       )}
       {review.loadingMore ? <LoadingState /> : null}
       <DeclineSheet
@@ -143,6 +127,44 @@ export const ToReviewTab = ({
     </View>
   );
 };
+
+// One request in the list. Memoised, and the list is a plain map, so a page
+// loading below redraws only its own rows, not every card above it.
+const ReviewRow = memo(function ReviewRow({
+  request,
+  pending,
+  canManageRequests,
+  onDecline,
+  onOpen,
+  onEditRequest,
+  onDeleteRequest,
+}: MusicRowActions & {
+  request: MusicRequest;
+  pending: boolean;
+  canManageRequests: boolean;
+  onDecline: (request: MusicRequest) => void;
+  onOpen: (request: MusicRequest) => void;
+}) {
+  if (!pending) {
+    return <MyRequestCard request={request} showRequester onPress={() => onOpen(request)} />;
+  }
+  return (
+    <ReviewCard
+      request={request}
+      canManageRequests={canManageRequests}
+      onDecline={() => onDecline(request)}
+      onPress={() => onOpen(request)}
+      actions={
+        onEditRequest || onDeleteRequest ? (
+          <MusicActionsMenu
+            onEdit={() => onEditRequest?.(request)}
+            onDelete={() => onDeleteRequest?.(request)}
+          />
+        ) : undefined
+      }
+    />
+  );
+});
 
 function DeclineSheet({
   request,
@@ -353,7 +375,7 @@ const styles = StyleSheet.create({
   },
   section: { gap: 10 },
   fill: { flex: 1 },
-  separator: { height: 12 },
+  list: { gap: 12 },
   stackSm: { gap: spacing.sm },
   row: { flexDirection: "row", alignItems: "center" },
 });

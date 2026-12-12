@@ -2,6 +2,7 @@ import { castKnockback, HIT_KNOCKBACK, hitAtMs, KNOCK_MS, SMOKE_RADIUS, swingMs,
 import { classWeaponOf, type Equipped } from "../../../shared/plainsGear";
 import {
   basicKnockbackOf,
+  chargeDazeMsOf,
   dazeMsOf,
   fallingStar,
   guardianLight,
@@ -280,16 +281,17 @@ const heldSwingScript = (id: "cleave" | "crushingblow" | "whirlwind", home: Spot
 };
 
 /** Charge and its upgrades: the rush ahead, and its trail. */
-const rushScript = (id: "rush" | "stunningcharge", stunned: boolean): Script => {
+const rushScript = (id: "rush" | "stunningcharge"): Script => {
   const row = jobSkillRow(id);
   const home = spot(HOME_X);
   const ahead = scaled(jobDistance(id, 1));
   const moveMs = row.moveMs ?? 0;
-  const daze = stunned ? dazeMsOf(1) : 0;
+  // Both stun what they hit; Charge runs further, so its snail stands just past where it stops.
+  const daze = id === "rush" ? chargeDazeMsOf(1) : dazeMsOf(1);
   return {
     home,
-    snail: spot(HOME_X + 1.2),
-    marks: stunned ? [{ on: 0, dazed: { at: LEAD_MS, until: LEAD_MS + daze } }] : [],
+    snail: spot(HOME_X + Math.max(1.2, ahead + 0.3)),
+    marks: daze > 0 ? [{ on: 0, dazed: { at: LEAD_MS, until: LEAD_MS + daze } }] : [],
     endMs: LEAD_MS + Math.max(row.lastsMs + 100, daze) + SETTLE_MS,
     still: LEAD_MS + 200,
     hits: [{ at: LEAD_MS, knock: knockOf(id), slideMs: moveMs }],
@@ -558,7 +560,7 @@ const warriorScript = (id: JobSkillId): Script | null => {
   const home = spot(HOME_X);
   if (id === "cleave" || id === "crushingblow") return heldSwingScript(id, home, [spot(HOME_X + 1.6)]);
   if (id === "whirlwind") return heldSwingScript(id, spot(-0.3), [spot(0.9), spot(-1.4)]);
-  if (id === "rush" || id === "stunningcharge") return rushScript(id, id === "stunningcharge");
+  if (id === "rush" || id === "stunningcharge") return rushScript(id);
   if (id === "ironwall" || id === "fortress" || id === "warcry") return guardScript(id);
   if (id === "trample") {
     const ahead = scaled(jobDistance(id, 1));

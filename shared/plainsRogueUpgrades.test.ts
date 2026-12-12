@@ -119,8 +119,8 @@ describe("the numbers Daniel decided (8 Dec; rank 1 are his)", () => {
   test("Backstab: 280% with a 40% critical chance, to 315% and 70%, at Twin Stab's rank-10 cooldown", () => {
     expect(backstabCritOf(1)).toBeCloseTo(0.4, 9);
     expect(backstabCritOf(10)).toBeCloseTo(0.7, 3);
-    expect(jobSkillNumbers("backstab", 1)).toBe("280% damage, 40% critical chance, 4 units away, 6.9 s cooldown");
-    expect(jobSkillNumbers("backstab", 10)).toBe("315% damage, 70% critical chance, 4 units away, 6.9 s cooldown");
+    expect(jobSkillNumbers("backstab", 1)).toBe("280% damage, 40% critical hits, 4 units away, 6.9 s cooldown");
+    expect(jobSkillNumbers("backstab", 10)).toBe("315% damage, 70% critical hits, 4 units away, 6.9 s cooldown");
     for (let rank = 1; rank <= 10; rank++) expect(jobCooldownOf("backstab", rank)).toBe(jobCooldownOf("twinstab", 10));
   });
 

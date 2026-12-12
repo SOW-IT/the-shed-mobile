@@ -63,7 +63,7 @@ export const GrievanceOptionsSheet = ({
         <View style={{ gap: spacing.sm }}>
           <ErrorBanner message={error} />
           <Btn
-            title="Save Options"
+            title="Save options"
             loading={busy}
             disabled={unchanged}
             onPress={() =>
@@ -119,7 +119,7 @@ export const GrievanceOptionsSheet = ({
       ))}
       <View style={{ flexDirection: "row" }}>
         <Btn
-          title="Add Option"
+          title="Add option"
           variant="tonal"
           icon="add"
           disabled={options.length >= MAX_GRIEVANCE_OPTIONS}

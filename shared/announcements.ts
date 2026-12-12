@@ -207,7 +207,7 @@ export const announcementEmail = (opts: {
   link: string;
 }): { subject: string; body: string } => ({
   subject: opts.title,
-  body: `${opts.message}\n\n— ${opts.senderName}, via THE SHED\n\nOpen in THE SHED: ${opts.link}`,
+  body: `${opts.message}\n\n— ${opts.senderName}, via The SHED\n\nOpen in The SHED: ${opts.link}`,
 });
 
 export type PersonOption = { email: string; name: string; detail: string };
