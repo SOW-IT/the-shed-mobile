@@ -44,16 +44,16 @@ describe("cleaning a HUD before it's saved", () => {
   });
 
   test("positions must be finite, four skill spots and the potion, and are clamped", () => {
-    expect(cleanHud({ slots: [], spots: { skills: [spot, spot, spot], potion: spot } }, learned)).toBe("That HUD layout doesn't add up.");
-    expect(cleanHud({ slots: [], spots: { ...spots, potion: { right: Number.NaN, bottom: 0 } } }, learned)).toBe("That HUD layout doesn't add up.");
-    expect(cleanHud({ slots: [], spots: { ...spots, potion: { right: Infinity, bottom: 0 } } }, learned)).toBe("That HUD layout doesn't add up.");
+    expect(cleanHud({ slots: [], spots: { skills: [spot, spot, spot], potion: spot } }, learned)).toBe("That HUD couldn't be saved. Open Edit HUD and try again.");
+    expect(cleanHud({ slots: [], spots: { ...spots, potion: { right: Number.NaN, bottom: 0 } } }, learned)).toBe("That HUD couldn't be saved. Open Edit HUD and try again.");
+    expect(cleanHud({ slots: [], spots: { ...spots, potion: { right: Infinity, bottom: 0 } } }, learned)).toBe("That HUD couldn't be saved. Open Edit HUD and try again.");
     const cleaned = cleanHud({ slots: ["dash"], spots: { skills: [{ right: -20, bottom: 99999 }, { right: 10.4, bottom: 20.6 }, spot, spot], potion: spot } }, learned);
     expect(cleaned).toEqual({ slots: ["dash", null, null, null], spots: { skills: [{ right: 0, bottom: HUD_SPOT_MAX }, { right: 10, bottom: 21 }, spot, spot], potion: spot } });
   });
 
   test("the attack button's spot is optional, as layouts saved before it moved have none, and is checked and clamped like the rest", () => {
     expect(cleanHud({ slots: [], spots }, learned)).toEqual({ slots: [null, null, null, null], spots });
-    expect(cleanHud({ slots: [], spots: { ...spots, attack: { right: Number.NaN, bottom: 0 } } }, learned)).toBe("That HUD layout doesn't add up.");
+    expect(cleanHud({ slots: [], spots: { ...spots, attack: { right: Number.NaN, bottom: 0 } } }, learned)).toBe("That HUD couldn't be saved. Open Edit HUD and try again.");
     expect(cleanHud({ slots: [], spots: { ...spots, attack: { right: 40.4, bottom: -3 } } }, learned)).toEqual({ slots: [null, null, null, null], spots: { ...spots, attack: { right: 40, bottom: 0 } } });
   });
 });

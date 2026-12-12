@@ -179,7 +179,7 @@ export default function GrievanceScreen() {
                   <Row>
                     {can.take && viewer ? (
                       <Btn
-                        title="Take It On"
+                        title="Take it on"
                         icon="hand-left-outline"
                         loading={busy}
                         onPress={() =>
@@ -208,7 +208,7 @@ export default function GrievanceScreen() {
                     ) : null}
                     {can.close ? (
                       <Btn
-                        title="Not Proceeding"
+                        title="Not proceeding"
                         variant="ghost"
                         onPress={() => {
                           setNote("");
@@ -256,11 +256,11 @@ export default function GrievanceScreen() {
       <Sheet
         visible={closing !== null}
         onClose={() => setClosing(null)}
-        title={resolving ? "Resolve Grievance" : "Not Proceeding"}
+        title={resolving ? "Resolve grievance" : "Not proceeding"}
         footer={
           <View style={{ gap: spacing.sm }}>
             <Btn
-              title={resolving ? "Resolve" : "Close Grievance"}
+              title={resolving ? "Resolve" : "Close grievance"}
               variant={resolving ? "success" : "danger"}
               loading={busy}
               disabled={note.trim() === ""}

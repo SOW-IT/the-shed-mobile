@@ -107,6 +107,8 @@ export const FighterArt = memo(function FighterArt({ cam, fighter, look: plainLo
   const shielded = fighter.shieldUntil !== undefined && now < fighter.shieldUntil && !fighter.dead ? fighter.shieldUntil - now : null;
   const primed = fighter.primedUntil !== undefined && now < fighter.primedUntil && !fighter.dead ? fighter.primedUntil - now : null;
   const ultimate = fighter.ultimate && now < fighter.ultimate.until && !fighter.dead ? fighter.ultimate.skill : null;
+  // Awakening, the Warrior's ultimate: the stronger form stands taller, from the feet.
+  const awake = ultimate === "rage";
   const portal = fighter.portalSince !== null && !fighter.dead ? fighter.portalSince : null;
   const previewHeading = aim ?? fighter.heading;
   const roll = motion?.kind === "bow" ? (motion.roll ?? null) : null;
@@ -134,10 +136,12 @@ export const FighterArt = memo(function FighterArt({ cam, fighter, look: plainLo
       {stomp ? <StompDust cam={cam} at={HERE} age={stomp.age - stomp.hitMs} front={false} /> : null}
       <View pointerEvents="none" style={[styles.origin, { transform: [{ translateX: lunge }, { translateY: drop }] }]}>
         <View pointerEvents="none" style={[styles.origin, { transform: body }]}>
-          {towardCamera ? null : sword}
-          {doing !== null && SPLIT_HOLD ? <HoldAvatar figure={figure} pose={pose} look={look} stride={stride} doing={doing} capColour={capColour} /> : <Avatar figure={figure} pose={pose} look={look} t={0} seed={1} stride={stride} doing={doing} capColour={capColour} />}
-          {towardCamera ? sword : null}
-          {primed !== null ? <PrimedGlow cam={cam} hand={hand} now={now} left={primed} /> : null}
+          <View pointerEvents="none" style={[styles.origin, awake ? { transformOrigin: `${figure.foot.x}px ${figure.foot.y}px`, transform: [{ scale: AWAKE_SCALE }] } : null]} testID={awake ? "plains-awakened" : undefined}>
+            {towardCamera ? null : sword}
+            {doing !== null && SPLIT_HOLD ? <HoldAvatar figure={figure} pose={pose} look={look} stride={stride} doing={doing} capColour={capColour} /> : <Avatar figure={figure} pose={pose} look={look} t={0} seed={1} stride={stride} doing={doing} capColour={capColour} />}
+            {towardCamera ? sword : null}
+            {primed !== null ? <PrimedGlow cam={cam} hand={hand} now={now} left={primed} /> : null}
+          </View>
         </View>
         {!bare && name ? (
           <View style={[styles.fighterTag, { left: figure.foot.x - 60, top: figure.foot.y - 1.9 * cam.k }]} testID={mate ? "plains-mate-tag" : "plains-fighter-tag"}>
@@ -167,6 +171,8 @@ export const ROLL_DROP = 0.2;
 export const ROLL_SQUASH = 0.3;
 const STOMP_SQUASH = 0.14;
 const STOMP_WIDEN = 0.08;
+/** How much bigger the Warrior is drawn while Awakening lasts. */
+const AWAKE_SCALE = 1.15;
 
 const screenAim = (cam: PlainsCamera, heading: number) => {
   const from = cam.project([0, 0, 0]);

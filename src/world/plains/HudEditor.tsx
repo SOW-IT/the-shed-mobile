@@ -199,7 +199,7 @@ export const HudEditor = ({ screen, left, turned, learned, slots, classSlots, sp
   return (
     <View style={StyleSheet.absoluteFill} testID="plains-hud-editor">
       <GestureDetector gesture={gesture} touchAction="none">
-        <View style={styles.scrim} accessibilityLabel="Edit HUD. Drag the rings and the attack button to move them." />
+        <View style={styles.scrim} accessibilityLabel={ultimate ? "Edit HUD. Drag the rings, the attack button, the potion slot and the Ultimate button to move them." : "Edit HUD. Drag the rings, the attack button and the potion slot to move them."} />
       </GestureDetector>
       {pieces.map((piece) => {
         const dragged = drag?.kind === "piece" && drag.piece === piece ? drag : null;
@@ -208,9 +208,10 @@ export const HudEditor = ({ screen, left, turned, learned, slots, classSlots, sp
         return (
           <View
             key={String(piece)}
+            accessible
             pointerEvents="none"
             style={[styles.ring, piece === "attack" ? styles.attack : piece === "ultimate" ? styles.ultimate : null, { left: dragged ? dragged.x : box.x, top: dragged ? dragged.y : box.y, width: box.size, height: box.size, borderRadius: box.size / 2 }, dragged ? styles.ringHeld : null, picked && typeof piece === "number" ? styles.ringTarget : null]}
-            accessibilityLabel={typeof piece === "number" ? `Slot ${slotName(piece, bindings)}: ${skill ? castName(skill) : "empty"}` : piece === "attack" ? "Attack" : piece === "ultimate" && ultimate ? ULTIMATES[ultimate].name : undefined}
+            accessibilityLabel={typeof piece === "number" ? `Slot ${slotName(piece, bindings)}: ${skill ? castName(skill) : "empty"}` : piece === "attack" ? "Attack" : piece === "ultimate" && ultimate ? ULTIMATES[ultimate].name : piece === "potion" ? "Potion slot" : undefined}
             testID={typeof piece === "number" ? `plains-hud-slot-${piece}` : `plains-hud-${piece}`}
           >
             {piece === "attack" ? <Ionicons name="flash" size={34} color={hud.card} /> : piece === "ultimate" && ultimate ? <Ionicons name={SKILL_ICONS[ultimate]} size={28} color={tint.meter} /> : piece === "potion" ? <PotionIcon potion={RED_POTION} size={24} /> : skill ? <Ionicons name={SKILL_ICONS[skill]} size={SKILL_ICON_SIZE} color={hud.card} /> : null}
@@ -226,7 +227,7 @@ export const HudEditor = ({ screen, left, turned, learned, slots, classSlots, sp
         {classSlots ? null : <View pointerEvents="none" style={styles.chipRow} testID="plains-hud-chip-row" />}
         <Text style={styles.hint}>
           {classSlots ? "Your class skills fill the rings in the order you learned them. " : learned.length === 0 ? "Learn skills in the Skills window to place them. " : "Drag a skill onto a ring, or tap a skill then a ring. "}
-          {ultimate ? "Drag the rings, the attack button and the Ultimate to move them." : "Drag the rings and the attack button to move them."}
+          {ultimate ? "Drag the rings, the attack button, the potion slot and the Ultimate button to move them." : "Drag the rings, the attack button and the potion slot to move them."}
         </Text>
         {problem ? <Text style={styles.problem}>{problem}</Text> : null}
         <View style={styles.buttons}>

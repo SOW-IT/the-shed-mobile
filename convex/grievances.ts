@@ -162,7 +162,7 @@ async function tellSubmitter(
   g: Grievance,
   opts: { actor: string; subject: string; body: string; replyTo?: string }
 ) {
-  const link = g.accountEmail ? `\n\nFollow it in THE SHED: ${appUrl(grievanceUrl(g))}` : "";
+  const link = g.accountEmail ? `\n\nFollow it in The SHED: ${appUrl(grievanceUrl(g))}` : "";
   await ctx.scheduler.runAfter(0, internal.emails.send, {
     to: g.email,
     subject: opts.subject,
@@ -629,7 +629,7 @@ export const timeline = query({
         action: event.action,
         actorName:
           event.actorEmail === "system"
-            ? "THE SHED"
+            ? "The SHED"
             : event.action === "submitted"
               ? g.name
               : ((await nameOf(ctx, event.actorEmail, g.year)) as string),

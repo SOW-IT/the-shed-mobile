@@ -55,6 +55,6 @@ export const cleanHud = (sent: SentHud, learned: Learned): Hud | string => {
   const slots = keptSlots(sent.slots, learned);
   if (!sent.spots) return { slots };
   const { skills, potion, attack, ultimate } = sent.spots;
-  if (skills.length !== SKILL_SLOTS || ![...skills, potion, ...(attack ? [attack] : []), ...(ultimate ? [ultimate] : [])].every(spotOk)) return "That HUD layout doesn't add up.";
+  if (skills.length !== SKILL_SLOTS || ![...skills, potion, ...(attack ? [attack] : []), ...(ultimate ? [ultimate] : [])].every(spotOk)) return "That HUD couldn't be saved. Open Edit HUD and try again.";
   return { slots, spots: { skills: skills.map(clampedSpot), potion: clampedSpot(potion), ...(attack ? { attack: clampedSpot(attack) } : {}), ...(ultimate ? { ultimate: clampedSpot(ultimate) } : {}) } };
 };

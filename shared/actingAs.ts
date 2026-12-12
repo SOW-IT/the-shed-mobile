@@ -121,7 +121,7 @@ export const personaHighlights = (persona: Persona, teams: Teams): string[] => {
     ...(persona.role === "director" ? ["Director approvals"] : []),
     ...(persona.role === "budgetManager" ? ["Budget approvals"] : []),
     ...(persona.role === "praiseManager"
-      ? ["Review music requests", "Manage approved songs"]
+      ? ["Review song requests", "Manage approved songs"]
       : []),
     ...(persona.role === "campusLeader"
       ? ["Opens on Attendance", "No requests or approvals"]

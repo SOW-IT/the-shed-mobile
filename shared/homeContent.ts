@@ -217,7 +217,7 @@ export const DEFAULT_HOME_BLOCKS: Record<HomeTabKey, HomeBlock[]> = {
       type: "text",
       text:
         "Websites, counsellors and helplines we often point people to, the " +
-        "same list THE SHED uses on the web.",
+        "same list The SHED uses on the web.",
     },
     { type: "heading", text: "Websites" },
     {

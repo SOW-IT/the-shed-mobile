@@ -175,6 +175,11 @@ export const forgetRejectedConnection = internalMutation({
 const SPOTIFY_RECONNECT =
   "Spotify access has ended. Connect Spotify again from your Profile page.";
 
+// Spotify's 403 on a playlist. Released apps find "denied access to playlist songs" in
+// the message to show their own wording, so keep that phrase.
+const PLAYLIST_DENIED =
+  "Spotify denied access to playlist songs. You can only import a playlist you own or collaborate on.";
+
 const allowedRedirectUris = new Set([
   "https://theshed.sow.org.au/spotify-callback",
   "http://localhost:8081/spotify-callback",
@@ -197,7 +202,7 @@ export const connect = action({
     }
 
     if (!allowedRedirectUris.has(args.redirectUri)) {
-      throw new ConvexError("Invalid Spotify redirect URI.");
+      throw new ConvexError("Spotify isn't set up right for The SHED. Let an admin know.");
     }
 
     const requestToken = spotifyTokenRequester();
@@ -213,7 +218,7 @@ export const connect = action({
 
     if (!response.ok) {
       throw new ConvexError(
-        `Couldn't connect to Spotify (error ${response.status}). Try again in a moment.`,
+        "Couldn't connect to Spotify. Try again in a moment.",
       );
     }
 
@@ -298,7 +303,7 @@ export const importPlaylist = action({
 
     const id = playlistId(link);
     if (!id) {
-      throw new ConvexError("Please paste a valid Spotify playlist URL.");
+      throw new ConvexError("That doesn't look like a Spotify playlist link.");
     }
 
     const connection = await ctx.runQuery(
@@ -342,7 +347,7 @@ export const importPlaylist = action({
           .catch(() => null);
         if (failure?.error === "invalid_grant") throw await forgetConnection();
         throw new ConvexError(
-          `Couldn't refresh your Spotify connection (error ${refreshResponse.status}). Try again in a moment. If it keeps happening, disconnect Spotify in Profile and connect it again.`,
+          `Couldn't refresh your Spotify connection. Try again in a moment. If it keeps happening, disconnect Spotify in Profile and connect it again.`,
         );
       }
 
@@ -390,7 +395,9 @@ export const importPlaylist = action({
     if (metadataResponse.status === 401) throw await forgetConnection();
     if (!metadataResponse.ok) {
       throw new ConvexError(
-        `Couldn't open that Spotify playlist (error ${metadataResponse.status}). Check the link and try again.`,
+        metadataResponse.status === 403
+          ? PLAYLIST_DENIED
+          : "Couldn't open that Spotify playlist. Check the link and try again.",
       );
     }
 
@@ -404,7 +411,9 @@ export const importPlaylist = action({
     if (response.status === 401) throw await forgetConnection();
     if (!response.ok) {
       throw new ConvexError(
-        `Spotify wouldn't share that playlist's songs (error ${response.status}). Check you can open it in Spotify.`,
+        response.status === 403
+          ? PLAYLIST_DENIED
+          : "Spotify wouldn't share that playlist's songs. Check you can open it in Spotify.",
       );
     }
 

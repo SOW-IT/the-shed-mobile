@@ -127,7 +127,7 @@ describe("Spotify connection", () => {
     );
     await expect(
       as.action(api.spotifyConnections.connect, { ...args, redirectUri: "https://evil.example" }),
-    ).rejects.toThrow("Invalid Spotify redirect URI.");
+    ).rejects.toThrow("Spotify isn't set up right for The SHED.");
     vi.stubEnv("SPOTIFY_CLIENT_SECRET", "");
     await expect(as.action(api.spotifyConnections.connect, args)).rejects.toThrow(
       "Spotify isn't set up for The SHED yet. Let an admin know.",
@@ -135,7 +135,7 @@ describe("Spotify connection", () => {
     vi.stubEnv("SPOTIFY_CLIENT_SECRET", "secret");
     fetchMock.mockResolvedValueOnce(json({}, 400));
     await expect(as.action(api.spotifyConnections.connect, args)).rejects.toThrow(
-      "Couldn't connect to Spotify (error 400).",
+      "Couldn't connect to Spotify.",
     );
     fetchMock.mockResolvedValueOnce(json({ access_token: "a", expires_in: 3600 }));
     await expect(as.action(api.spotifyConnections.connect, args)).rejects.toThrow(
@@ -267,7 +267,7 @@ describe("spotifyConnections.importPlaylist", () => {
     for (const link of ["nope", "https://example.com/playlist/x", "https://open.spotify.com/track/x"]) {
       await expect(
         as.action(api.spotifyConnections.importPlaylist, { link }),
-      ).rejects.toThrow("Please paste a valid Spotify playlist URL.");
+      ).rejects.toThrow("That doesn't look like a Spotify playlist link.");
     }
     await expect(run()).rejects.toThrow("Connect your Spotify account first.");
 
@@ -276,9 +276,9 @@ describe("spotifyConnections.importPlaylist", () => {
     await expect(run()).rejects.toThrow("Spotify isn't set up for The SHED yet. Let an admin know.");
     vi.stubEnv("SPOTIFY_CLIENT_ID", "client");
     fetchMock.mockResolvedValueOnce(json({}, 400));
-    await expect(run()).rejects.toThrow("Couldn't refresh your Spotify connection (error 400).");
+    await expect(run()).rejects.toThrow("Couldn't refresh your Spotify connection.");
     fetchMock.mockResolvedValueOnce(new Response("Bad gateway", { status: 502 }));
-    await expect(run()).rejects.toThrow("Couldn't refresh your Spotify connection (error 502).");
+    await expect(run()).rejects.toThrow("Couldn't refresh your Spotify connection.");
     expect(await storedConnection(t, userId)).not.toBeNull();
 
     // Another import refreshed the token while this one waited.
@@ -296,9 +296,9 @@ describe("spotifyConnections.importPlaylist", () => {
 
     await connectWith(t, userId, Date.now() + 3_600_000);
     fetchMock.mockResolvedValueOnce(json({}, 404));
-    await expect(run()).rejects.toThrow("Couldn't open that Spotify playlist (error 404).");
+    await expect(run()).rejects.toThrow("Couldn't open that Spotify playlist.");
     fetchMock.mockResolvedValueOnce(json({ name: "x" })).mockResolvedValueOnce(json({}, 403));
-    await expect(run()).rejects.toThrow("Spotify wouldn't share that playlist's songs (error 403).");
+    await expect(run()).rejects.toThrow("Spotify denied access to playlist songs.");
   });
 
   test("a token Spotify no longer accepts disconnects Spotify and asks to reconnect", async () => {

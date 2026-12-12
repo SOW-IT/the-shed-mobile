@@ -17,10 +17,13 @@ import {
   actionOwnerEmail,
   canSeeRequest,
   involvedApproverEmails,
+  isOpenAcrossYears,
   makeRequestVisibility,
   mineTabRequests,
   notify,
+  openRequestsAcrossYears,
   requestUrl,
+  seesAllRequests,
   viewsRequest,
 } from "./requests";
 import { ALLOWED_REACTIONS, APPROVED, eventStaffYear } from "../shared/flow";
@@ -187,6 +190,21 @@ const PROBE_THREADS_UP_TO = 8;
 const COMMENT_SCAN_LIMIT = 200;
 const READ_MARKER_LIMIT = 1000;
 
+/** Every comment, newest first, and when the caller last read each thread, or null when there are too many to read at once. */
+const scanComments = async (ctx: QueryCtx, email: string) => {
+  const comments = await ctx.db
+    .query("requestComments")
+    .order("desc")
+    .take(COMMENT_SCAN_LIMIT + 1);
+  if (comments.length > COMMENT_SCAN_LIMIT) return null;
+  const markers = await ctx.db
+    .query("commentReads")
+    .withIndex("by_user", (q) => q.eq("userEmail", email))
+    .take(READ_MARKER_LIMIT + 1);
+  if (markers.length > READ_MARKER_LIMIT) return null;
+  return { comments, lastReadAt: new Map(markers.map((m) => [m.requestId, m.lastReadAt])) };
+};
+
 async function unreadCountsFor(
   ctx: QueryCtx,
   requestIds: Iterable<Id<"requests">>,
@@ -199,17 +217,9 @@ async function unreadCountsFor(
     return counts;
   };
   if (ids.size <= PROBE_THREADS_UP_TO) return await probeEach();
-  const comments = await ctx.db
-    .query("requestComments")
-    .order("desc")
-    .take(COMMENT_SCAN_LIMIT + 1);
-  if (comments.length > COMMENT_SCAN_LIMIT) return await probeEach();
-  const markers = await ctx.db
-    .query("commentReads")
-    .withIndex("by_user", (q) => q.eq("userEmail", email))
-    .take(READ_MARKER_LIMIT + 1);
-  if (markers.length > READ_MARKER_LIMIT) return await probeEach();
-  const lastReadAt = new Map(markers.map((m) => [m.requestId, m.lastReadAt]));
+  const scan = await scanComments(ctx, email);
+  if (!scan) return await probeEach();
+  const { comments, lastReadAt } = scan;
   for (const id of ids) counts.set(id, 0);
   for (const comment of comments) {
     const count = counts.get(comment.requestId);
@@ -244,6 +254,42 @@ export const unreadTotalForRequests = query({
     let total = 0;
     for (const unread of (await unreadInVisibleThreads(ctx, caller, args.requestIds)).values()) {
       total += unread;
+    }
+    return total;
+  },
+});
+
+/**
+ * Finance's badge on All: unread comments across every request that list
+ * holds (requests.allRequests). It starts from the comments, so it reads only
+ * the requests with an unread one, and a request being submitted, approved or
+ * paid doesn't rerun it. Older apps read the whole list for its ids and ask
+ * unreadTotalForRequests.
+ */
+export const allRequestsUnreadTotal = query({
+  args: {},
+  returns: v.number(),
+  handler: async (ctx) => {
+    const caller = await optionalProfile(ctx);
+    if (!caller || !(await seesAllRequests(ctx, caller))) return 0;
+    const { email, year } = caller;
+    const scan = await scanComments(ctx, email);
+    if (!scan) {
+      const ids = (await openRequestsAcrossYears(ctx, year)).map((r) => r._id);
+      let total = 0;
+      for (const unread of (await unreadInVisibleThreads(ctx, caller, ids)).values()) total += unread;
+      return total;
+    }
+    const unreadIn = new Map<Id<"requests">, number>();
+    for (const { requestId, authorEmail, _creationTime } of scan.comments) {
+      if (authorEmail === email || _creationTime <= (scan.lastReadAt.get(requestId) ?? 0)) continue;
+      unreadIn.set(requestId, (unreadIn.get(requestId) ?? 0) + 1);
+    }
+    const canSee = makeRequestVisibility(ctx, caller);
+    let total = 0;
+    for (const [id, unread] of unreadIn) {
+      const request = await ctx.db.get("requests", id);
+      if (request && isOpenAcrossYears(request, year) && (await canSee(request))) total += unread;
     }
     return total;
   },

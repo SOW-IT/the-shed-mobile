@@ -20,6 +20,12 @@ const PanelInsetsContext = createContext<Insets | null>(null);
 
 export const PanelInsets = PanelInsetsContext.Provider;
 
+/** The insets a Plains card keeps clear of: the field's own, turned with it, inside The Plains; the device's elsewhere. */
+export const usePanelInsets = () => {
+  const deviceSafe = useSafeAreaInsets();
+  return useContext(PanelInsetsContext) ?? deviceSafe;
+};
+
 export const usePanelSize = () => {
   const window = useWindowDimensions();
   const size = useContext(PanelSize) ?? window;
@@ -44,8 +50,7 @@ type FrameProps = {
  */
 export const PanelFrame = ({ head, onClose, closeLabel, testID, closeTestID, wideMax = 720, children }: FrameProps) => {
   const window = useWindowDimensions();
-  const deviceSafe = useSafeAreaInsets();
-  const safe = useContext(PanelInsetsContext) ?? deviceSafe;
+  const safe = usePanelInsets();
   const [measured, setMeasured] = useState<{ width: number; height: number } | null>(null);
   const screen = measured ?? window;
   const wide = isWide(screen);

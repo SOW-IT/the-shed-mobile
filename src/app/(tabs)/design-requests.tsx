@@ -197,7 +197,7 @@ export default function DesignRequestsScreen() {
           footer={<EarlierRequests history={earlierMine} showRequester={false} unread={unread} />}
           empty={{
             title: earlierMine.groups.length > 0 ? "Nothing this year yet" : "No design requests",
-            message: "For an event, make an Event Request instead.",
+            message: "For an event, make an event request instead.",
           }}
         />
       ),
@@ -248,7 +248,7 @@ export default function DesignRequestsScreen() {
       header={{ title: "Design Requests", icon: "color-palette-outline" }}
       footer={
         <FooterAction
-          title="+ New Design Request"
+          title="+ New design request"
           disabled={noHead}
           note={
             noHead

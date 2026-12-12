@@ -30,6 +30,7 @@ const SPOT_MARGIN_PX = 28;
 const QUIET_FRAMES = 6;
 const SMALL_PHONE = { width: 667, height: 375 };
 const ROOMY = { width: 900, height: 700 };
+const PHONE = { width: 390, height: 844 };
 
 mkdirSync(OUT, { recursive: true });
 const email = person(DESERT_PERSON).email;
@@ -228,7 +229,9 @@ try {
   await page.setViewportSize(ROOMY);
   await teleportFromGarden(page, "desert1", "The Desert 1");
   await page.getByTestId("plains-minimap-portal-desert2").waitFor({ state: "attached" });
-  await page.getByTestId("plains-minimap-portal-highlands3").waitFor({ state: "attached" });
+  await page.getByTestId("plains-minimap-portal-mountains3").waitFor({ state: "attached" });
+  // No gate back to The Highlands 3 (Daniel, 11 Dec: "for highlands 3, it shouldn't connect directly to desert 1").
+  await expect(page, "The Desert 1 has no gate to The Highlands 3", (await page.getByTestId("plains-minimap-portal-highlands3").count()) === 0);
   await page.getByTestId("plains-monster").or(page.getByTestId("plains-monster-locked")).first().waitFor({ state: "attached" });
   await page.screenshot({ path: `${OUT}/plains-desert-1.png` });
   await expect(page, "walked through The Desert 1's far gate into The Desert 2, above the Lv. 50 player's teleport level", walkThrough(page, "plains-minimap-portal-desert2", "The Desert 2"));
@@ -238,12 +241,16 @@ try {
   await page.screenshot({ path: `${OUT}/plains-desert-2.png` });
 
   await toGarden(page);
+  await page.setViewportSize(PHONE);
   await teleportFromGarden(page, "highlands3", "The Highlands 3");
-  await page.getByTestId("plains-minimap-portal-desert1").waitFor({ state: "attached" });
-  await expect(page, "walked through The Highlands 3's far gate into The Desert 1", walkThrough(page, "plains-minimap-portal-desert1", "The Desert 1"));
-  await arriveIn(page, "The Desert 1");
-  await page.getByTestId("plains-minimap-portal-highlands3").waitFor({ state: "attached" });
-  await page.screenshot({ path: `${OUT}/plains-desert-1-from-highlands.png` });
+  await page.getByTestId("plains-minimap-portal-outpost").waitFor({ state: "attached" });
+  await page.getByTestId("plains-minimap-portal-highlands2").waitFor({ state: "attached" });
+  await expect(page, "The Highlands 3 has no gate to The Desert 1", (await page.getByTestId("plains-minimap-portal-desert1").count()) === 0);
+  await page.screenshot({ path: `${OUT}/plains-desert-highlands3-gates-390.png` });
+  await toGarden(page);
+  await teleportFromGarden(page, "desert1", "The Desert 1");
+  await page.getByTestId("plains-minimap-portal-mountains3").waitFor({ state: "attached" });
+  await page.screenshot({ path: `${OUT}/plains-desert-1-gates-390.png` });
   await toGarden(page);
 } catch (error) {
   failures.push(failureLine(error));
@@ -254,5 +261,5 @@ try {
 }
 
 for (const failure of failures) console.log(`✘ ${failure}`);
-console.log(failures.length === 0 ? "Plains desert: the World map shows The Desert with The Desert 2 and 3 locked at Lv. 50, The Desert 1 teleports in, its far gate walks into The Desert 2, and The Highlands 3's far gate walks into The Desert 1." : `${failures.length} check(s) failed.`);
+console.log(failures.length === 0 ? "Plains desert: the World map shows The Desert with The Desert 2 and 3 locked at Lv. 50, The Desert 1 teleports in, its far gate walks into The Desert 2, and The Highlands 3 and The Desert 1 have no gate to each other." : `${failures.length} check(s) failed.`);
 process.exit(failures.length === 0 ? 0 : 1);

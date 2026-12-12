@@ -58,7 +58,7 @@ export const SendConfirmDialog = ({
       {warn ? (
         <Muted>
           {n === 1 ? "They" : "These people"} won&apos;t get a push or an email, so they&apos;ll only
-          see it if they open THE SHED.
+          see it if they open The SHED.
         </Muted>
       ) : null}
       <NoPushList

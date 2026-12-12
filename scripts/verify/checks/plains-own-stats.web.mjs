@@ -74,14 +74,20 @@ const monsterInView = ({ width, height }) => {
   const feet = [...document.querySelectorAll('[data-testid="plains-monster"]')].map((node) => node.getBoundingClientRect());
   const me = document.querySelector('[data-testid="plains-me"]')?.getBoundingClientRect();
   if (feet.length === 0 || !me) return null;
-  const inside = feet.filter((foot) => foot.left > 60 && foot.left < width - 60 && foot.top > 140 && foot.top < height - 180);
+  // A tap near the signpost's board opens its quests instead of locking (#895's CI run: a snail by the sign took all ten
+  // tries): leave out a monster whose tap lands within a board's width of the board.
+  const board = document.querySelector('[data-testid^="plains-signpost-"]')?.children[2]?.getBoundingClientRect();
+  const bySign = (foot) => board !== undefined && Math.hypot(foot.left - (board.left + board.width / 2), foot.top - 10 - (board.top + board.height / 2)) < Math.max(board.width, board.height);
+  const inside = feet.filter((foot) => foot.left > 60 && foot.left < width - 60 && foot.top > 140 && foot.top < height - 180 && !bySign(foot));
   const byGap = (a, b) => Math.hypot(a.left - me.left, a.top - me.top) - Math.hypot(b.left - me.left, b.top - me.top);
   if (inside.length > 0) {
     const foot = inside.sort(byGap).at(-1);
     return { tap: { x: foot.left, y: foot.top - 10 } };
   }
-  const nearest = feet.sort(byGap)[0];
-  return { walk: { dx: nearest.left - me.left, dy: nearest.top - me.top } };
+  // Walk toward the nearest one away from the sign; with only the sign's left, step east to find others (#895's CI
+  // run walked up toward a snail by the sign ten times).
+  const nearest = feet.filter((foot) => !bySign(foot)).sort(byGap)[0];
+  return { walk: nearest ? { dx: nearest.left - me.left, dy: nearest.top - me.top } : { dx: 200, dy: 0 } };
 };
 
 const gateCleared = ({ span, clear }) => {
@@ -109,7 +115,8 @@ const lockAMonster = async (page) => {
       const keys = [Math.abs(sight.walk.dx) > 20 ? (sight.walk.dx > 0 ? "ArrowRight" : "ArrowLeft") : null, Math.abs(sight.walk.dy) > 20 ? (sight.walk.dy > 0 ? "ArrowDown" : "ArrowUp") : null].filter(Boolean);
       console.log(`try ${tries}: no monster well inside the screen, walking ${keys.join("+")}`);
       for (const key of keys) await page.keyboard.down(key);
-      await page.waitForFunction((view) => document.querySelectorAll('[data-testid="plains-monster"]').length > 0 && [...document.querySelectorAll('[data-testid="plains-monster"]')].some((node) => { const foot = node.getBoundingClientRect(); return foot.left > 60 && foot.left < view.width - 60 && foot.top > 140 && foot.top < view.height - 180; }), VIEWPORT, { timeout: 2000 }).catch(() => {});
+      // Walk until a monster the tap would take shows: the same test as monsterInView's, leaving out those by the sign.
+      await page.waitForFunction(`(${monsterInView})(${JSON.stringify(VIEWPORT)})?.tap !== undefined`, null, { timeout: 2000 }).catch(() => {});
       for (const key of keys) await page.keyboard.up(key);
       continue;
     }
@@ -117,7 +124,12 @@ const lockAMonster = async (page) => {
     await page.mouse.click(sight.tap.x, sight.tap.y);
     const locked = await page.waitForFunction(() => window.ownSeen?.lockedOn !== null && window.ownSeen?.lockedOn !== undefined, null, { timeout: 3000 }).then(() => true, () => false);
     if (locked) return (await seen(page)).lockedOn;
-    console.log(`try ${tries}: a tap on a monster locked nothing`);
+    const quests = await page.getByTestId("quest-card").isVisible();
+    console.log(`try ${tries}: a tap on a monster locked nothing${quests ? ", the signpost's quests opened" : ""}`);
+    if (quests) {
+      await page.getByTestId("quest-card-close").click();
+      await page.getByTestId("quest-card").waitFor({ state: "detached" });
+    }
   }
   throw new Error(`${2 * TRIES} tries locked no monster`);
 };
@@ -144,10 +156,14 @@ const nearestMonsterGap = ({ k }) => {
   return gaps.sort((a, b) => a.gap - b.gap)[0] ?? { dx: 0, dy: 0, gap: Infinity };
 };
 
-const tapMe = async (page) => {
+// A missed tap's way out (closing the signpost's quests, stepping clear) can drop the lock, so with `relock` a retry
+// locks on again first, or it would compare no lock with no lock (#892's CI run: lock 4, the signpost took tap 1, then
+// "was null, now null").
+const tapMe = async (page, relock) => {
   const stage = await page.getByTestId("plains").boundingBox();
   const k = plainsScale(stage.height);
   for (let tries = 1; tries <= TRIES; tries += 1) {
+    if (relock && tries > 1 && ((await seen(page)).lockedOn ?? null) === null) console.log(`tap ${tries}: the lock was dropped, locked on again to monster ${await relock(page)}`);
     const before = (await seen(page)).lockedOn;
     const spot = await page.evaluate(clearestBodySpot, { k });
     await page.mouse.click(spot.x, spot.y);
@@ -207,7 +223,7 @@ try {
 
   const locked = await lockAMonster(page);
   console.log(`locked on to monster ${locked}`);
-  const lockBefore = await tapMe(page);
+  const lockBefore = await tapMe(page, lockAMonster);
   await cardSays(page, "from tapping yourself");
   const lockAfter = (await seen(page)).lockedOn;
   await expect(page, `tapping yourself keeps the lock (was ${lockBefore}, now ${lockAfter})`, lockBefore !== null && lockAfter === lockBefore);

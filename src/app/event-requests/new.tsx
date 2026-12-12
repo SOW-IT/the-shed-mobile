@@ -99,7 +99,7 @@ export default function EventRequestFormScreen() {
   }, [draft, fields, editId, existing, ownDepartments]);
 
   const goBack = () => backOr(router, editId ? `/event-requests/${editId}` : "/event-requests");
-  const title = existing ? `Edit ${existing.event.name}` : "New Event Request";
+  const title = existing ? `Edit ${existing.event.name}` : "New event request";
 
   if (!authLoading && !isAuthenticated) {
     return (
@@ -167,7 +167,7 @@ export default function EventRequestFormScreen() {
       onBack={goBack}
       footer={
         <FooterAction
-          title={saving ? "Saving…" : existing ? "Save Changes" : "Create Event Request"}
+          title={saving ? "Saving…" : existing ? "Save changes" : "Create event request"}
           disabled={saving}
           note={error}
           onPress={() => void save()}

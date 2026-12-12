@@ -27,9 +27,9 @@ appId: au.org.sow.theshed
     id: group-today-progress
 - assertVisible: "Sweep morning devotions"
 - takeScreenshot: "${OUT}/devotional-invite-group"
-# The header's button and the card's both read "Invite Members"; the header's comes first.
+# The header's button and the card's both read "Invite members"; the header's comes first.
 - tapOn:
-    text: "Invite Members"
+    text: "Invite members"
     index: 0
 - extendedWaitUntil:
     visible:
