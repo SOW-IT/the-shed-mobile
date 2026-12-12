@@ -1054,6 +1054,18 @@ describe("Quarti", () => {
     expect(turnEndsAt).toEqual(near(Date.now() + CAFE_TURN_MS));
   });
 
+  test("a late move is left to the timeout, and one right on time counts", async () => {
+    const { t, anna, ben, gameId } = await startGame("alike");
+    vi.setSystemTime((await boardOf(t, gameId)).turnEndsAt);
+    expect(await play(anna, gameId, alikePlace(1, 0))).toEqual({ ok: true });
+    const row = await boardOf(t, gameId);
+    vi.setSystemTime(row.turnEndsAt + 1);
+    expect(await play(ben, gameId, alikePlace(2, 1))).toEqual({ ok: false, reason: "Time's up." });
+    expect(await boardOf(t, gameId)).toEqual(row);
+    await t.mutation(internal.cafeGames.timeout, { gameId, moves: row.moves });
+    expect((await boardOf(t, gameId)).board).toMatchObject({ turn: "a", missed: { a: 0, b: 1 } });
+  });
+
   test("a board the first build left on dev, with a piece in hand, can still be played", async () => {
     const { t, anna, ben, gameId } = await startGame("alike");
     const row = await boardOf(t, gameId);
@@ -1132,6 +1144,18 @@ describe("Tac", () => {
     expect(row.turnEndsAt).toEqual(near(Date.now() + CAFE_TURN_MS));
     // The move it timed out on has gone, so a late one for it is out of turn.
     expect((await rows(t)).games[0].endedAt).toBeUndefined();
+  });
+
+  test("a late move is left to the timeout, and one right on time counts", async () => {
+    const { t, anna, ben, gameId } = await startGame("stones");
+    vi.setSystemTime((await boardOf(t, gameId)).turnEndsAt);
+    expect(await play(anna, gameId, place(0))).toEqual({ ok: true });
+    const row = await boardOf(t, gameId);
+    vi.setSystemTime(row.turnEndsAt + 1);
+    expect(await play(ben, gameId, place(24))).toEqual(refused("Time's up."));
+    expect(await boardOf(t, gameId)).toEqual(row);
+    await t.mutation(internal.cafeGames.timeout, { gameId, moves: row.moves });
+    expect((await boardOf(t, gameId)).board).toMatchObject({ turn: "a", missed: { a: 0, b: 1 } });
   });
 
   test("a path wins for both to see, and a rematch starts empty", async () => {

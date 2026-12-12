@@ -12,6 +12,7 @@ import { mkdirSync, readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
+import { pauseClock } from "../../lib/pageClock.mjs";
 
 const arg = (name) => {
   const index = process.argv.indexOf(`--${name}`);
@@ -184,6 +185,15 @@ try {
     await expect("tap: the end card shows", shows(id("cafe-local-result")));
     await phone.screenshot({ path: `${OUT}/play-won.png` });
 
+    // Square 6 is empty, and the tall piece on square 10 stands in front of it: tap that piece's top.
+    await open("alike");
+    await expect("behind: the square behind the tall piece is empty", Promise.resolve((await label(square(6))).endsWith("empty") && (await label(square(10))).includes("Tall")));
+    await choose(9);
+    const tall = await centre(square(10));
+    const behind = await centre(square(6));
+    for (let tap = 0; tap < 2; tap++) await touch([{ x: tall.x, y: behind.y + 8 }]);
+    await expect("behind: taps on the tall piece's top go to the empty square behind it", labelled(square(6), "piece"));
+
     // Drag: the board turns and tilts, and nothing is placed, even with a piece showing.
     await open("alike");
     const standing = await down();
@@ -205,26 +215,24 @@ try {
     await expect("pinch: it zooms", leaves(0, turned));
     await expect("pinch: and places nothing", Promise.resolve((await down()) === standing));
     await phone.screenshot({ path: `${OUT}/zoomed.png` });
+    // The clock is held before the piece lands, so Bot can't reply (BOT_THINK_MS) before its board is looked at. Frames
+    // are the clock's too: taps need some between them. Only from here on, as real taps lose out to a running fake clock.
+    await phone.clock.install();
+    await pauseClock(phone, 100);
     await press(5);
+    await phone.clock.runFor(100);
     await press(5);
+    await phone.clock.runFor(100);
     await expect("pinch: two taps place the piece on their own square, turned, tilted and zoomed", labelled(square(5), "piece"));
     await expect("pinch: and on no other", Promise.resolve((await down()) === standing + 1 && (await label(square(0))).endsWith("empty")));
     await phone.screenshot({ path: `${OUT}/zoomed-placed.png` });
+    await phone.clock.resume();
     const zoomed = await centre(square(0));
     await id("cafe-alike-table-reset").click();
     await expect("reset: the board goes back", leaves(0, zoomed));
     await expect("reset: and the button goes", id("cafe-alike-table-reset").waitFor({ state: "detached", timeout: 5_000 }).then(() => true, () => false));
     await atRest();
     await phone.screenshot({ path: `${OUT}/put-back.png` });
-
-    // Square 6 is empty, and the tall piece on square 10 stands in front of it: tap that piece's top.
-    await open("alike");
-    await expect("behind: the square behind the tall piece is empty", Promise.resolve((await label(square(6))).endsWith("empty") && (await label(square(10))).includes("Tall")));
-    await choose(9);
-    const tall = await centre(square(10));
-    const behind = await centre(square(6));
-    for (let tap = 0; tap < 2; tap++) await touch([{ x: tall.x, y: behind.y + 8 }]);
-    await expect("behind: taps on the tall piece's top go to the empty square behind it", labelled(square(6), "piece"));
   });
   await phone.close();
 
@@ -272,6 +280,7 @@ try {
     await expect("turn: one click there plays it", labelled(square(0), "piece"));
 
     // Against Bot.
+    await page.clock.install();
     await page.goto(`${BASE}/games/cafe`);
     await id("cafe-local-picker-card").waitFor();
     await id("cafe-local-vs-bot").click();
@@ -287,10 +296,15 @@ try {
     await tap("cafe-alike-piece-13");
     await expect("bot: and you can change it", Promise.resolve((await shows(id("cafe-alike-chosen-13"))) && (await id("cafe-alike-chosen-7").count()) === 0));
     await page.screenshot({ path: `${OUT}/bot-chosen.png` });
+    // Held, so Bot's turn can't pass before it's looked for (BOT_THINK_MS).
+    await pauseClock(page, 100);
     await tap(square(5));
+    await page.clock.runFor(100);
     await expect("bot: it goes where you place it", labelled(square(5), "Short light square piece, hollow"));
     await expect("bot: and leaves the tray", labelled("cafe-alike-piece-13", "on the board"));
     await expect("bot: then it's Bot's turn", says("cafe-alike-words", "Their turn. Your pieces are light."));
+    await page.clock.runFor(2_000);
+    await page.clock.resume();
     await expect("bot: Bot places one and it's yours again", says("cafe-alike-words", yours, 20_000));
     await expect("bot: a dark one, gone from its own pieces", Promise.resolve((await down()) === 2 && (await page.locator('[data-testid^="cafe-alike-theirs-"]').count()) === 7));
     await page.screenshot({ path: `${OUT}/bot-replied.png` });

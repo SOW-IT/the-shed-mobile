@@ -1,13 +1,18 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
-import { RELAUNCH_TRIES, relaunchFlow, relaunchTracker } from "./iosRelaunch.mjs";
+import { RELAUNCH_TRIES, SIGN_IN_RETRIES, relaunchFlow, relaunchTracker } from "./iosRelaunch.mjs";
 
 describe("relaunchFlow", () => {
   const flow = relaunchFlow({ bundleId: "au.org.sow.theshed", scheme: "theshedmobile", adminEmail: "admin+verify@example.org", secret: "verify-only-secret" });
 
-  test("signs in as the admin first, with the address encoded", () => {
-    const lines = flow.split("\n");
+  const lines = flow.split("\n");
+  const signIn = '- openLink: "theshedmobile://e2e-auth?email=admin%2Bverify%40example.org&secret=verify-only-secret"';
+
+  test("signs in as the admin, with the address encoded, only once the app has loaded", () => {
     expect(lines[0]).toBe("appId: au.org.sow.theshed");
-    expect(lines[2]).toBe('- openLink: "theshedmobile://e2e-auth?email=admin%2Bverify%40example.org&secret=verify-only-secret"');
+    const loaded = lines.indexOf("    id: games-open-hop");
+    expect(loaded).toBeGreaterThan(0);
+    expect(lines.indexOf(signIn)).toBeGreaterThan(loaded);
   });
 
   test("waits on the Games list's first tile, not a fixed time", () => {
@@ -17,8 +22,20 @@ describe("relaunchFlow", () => {
     expect(flow).not.toMatch(/sleep|wait: \d/i);
   });
 
-  test("fails when the app comes back signed out", () => {
-    expect(flow).toContain('- assertNotVisible: "Sign in"');
+  test("signs in again while the Org screen has no menu button, then fails", () => {
+    expect(flow).toContain(`    while:\n      notVisible: "Open menu.*"\n    times: ${SIGN_IN_RETRIES}\n    commands:\n      ${signIn}`);
+    const org = lines.indexOf('- openLink: "theshedmobile://org"');
+    expect(org).toBeGreaterThan(lines.indexOf(signIn));
+    expect(lines.indexOf('- assertVisible: "Open menu.*"')).toBeGreaterThan(org);
+  });
+
+  test("the Org screen's bar still has the menu button it looks for, signed in only", () => {
+    const bar = readFileSync(new URL("../../src/components/nav/TopBar.tsx", import.meta.url), "utf8");
+    expect(bar).toMatch(/accessibilityLabel=\{badge > 0 \? `Open menu, \$\{badge\} to action` : "Open menu"\}/);
+  });
+
+  test("ends on the Games list", () => {
+    expect(lines.slice(-3)).toEqual(["- assertVisible:", "    id: games-open-hop", ""]);
   });
 });
 

@@ -710,7 +710,14 @@ const CafeSheet = ({
   const boardSize = kind === "mancala" || kind === "memoryMatch" || on3d ? sheetWidth - 32 : Math.max(240, Math.min(sheetWidth - 32, room - 300));
   // On a short phone the 3D games are taller than the sheet: they open at their
   // end, with the board and the pieces on show, and the names a scroll up.
+  // Once a game: later changes, like a rematch note, leave it where it's been scrolled to.
   const body = useRef<ScrollViewInstance>(null);
+  const opened = useRef<string | null>(null);
+  const openAtEnd = () => {
+    if (opened.current === game.id) return;
+    opened.current = game.id;
+    body.current?.scrollToEnd({ animated: false });
+  };
   const result = game.result ? (watching ? watcherResultWords(game.result, names) : resultWords(game.result, mine, them)) : null;
   const turn = watching ? watcherTurnWords(game.board.turn, names) : turnWords(game.board.turn, mine, them);
   const myBoxes = kind ? cafeScore(kind, game.board, mine) : null;
@@ -784,7 +791,7 @@ const CafeSheet = ({
           accessibilityViewIsModal
         >
           {watching ? null : <TurnTint side={mine} on={tinted} calm={calm} />}
-          <SharpScrollView ref={body} onContentSizeChange={on3d ? () => body.current?.scrollToEnd({ animated: false }) : undefined} contentContainerStyle={styles.sheetBody} bounces={false} keyboardShouldPersistTaps="handled">
+          <SharpScrollView ref={body} onContentSizeChange={on3d ? openAtEnd : undefined} contentContainerStyle={styles.sheetBody} bounces={false} keyboardShouldPersistTaps="handled">
             <View testID="cafe-sheet-header" style={closable ? null : styles.headNoHandle} {...(closable ? swipe.headerHandlers : null)}>
               {closable ? <View style={[styles.handle, { backgroundColor: c.handle }]} testID="cafe-handle" /> : null}
               <View style={styles.sheetHead}>
