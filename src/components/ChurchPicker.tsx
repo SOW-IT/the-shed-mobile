@@ -12,11 +12,13 @@ import {
   websiteLabel,
 } from "../../shared/churches";
 import { useRowIds } from "@/hooks/useRowIds";
+import { useWhileOpen } from "@/hooks/useWhileOpen";
 import { mapsLink } from "@/lib/externalLinks";
 import { openExternalLink } from "@/lib/openExternalLink";
 import { durations, radius, spacing, typography, useAppTheme } from "../theme";
 import { TimeInput } from "./DateInputs";
-import { Btn, ErrorBanner, errorMessage, Field, OptionSheet, Select, Sheet } from "./ui";
+import { SavingOffline } from "./SavingOffline";
+import { Btn, ErrorBanner, errorMessage, Field, LoadingState, OptionSheet, Select, Sheet } from "./ui";
 
 export type Church = {
   _id: Id<"churches">;
@@ -176,12 +178,12 @@ export function ChurchForm({
   visible,
   church,
   onClose,
-  onSaved,
+  onAdded,
 }: {
   visible: boolean;
   church: Church | null;
   onClose: () => void;
-  onSaved: (churchId: Id<"churches">) => void;
+  onAdded?: (churchId: Id<"churches">) => void;
 }) {
   const t = useAppTheme();
   const add = useMutation(api.churches.add);
@@ -205,26 +207,30 @@ export function ChurchForm({
       setWebsite(church?.website ?? "");
       setInstagram(church?.instagram ? `@${church.instagram}` : "");
       setError(null);
+      setSaving(false);
     }
   }
+
+  const whileOpen = useWhileOpen(openKey);
 
   const missingTime = services.some((service) => !service.time);
 
   const save = async () => {
     setSaving(true);
     setError(null);
+    const ifOpen = whileOpen();
     try {
       const details = { name, address, services, website, instagram };
       if (church) {
         await update({ churchId: church._id, ...details });
-        onSaved(church._id);
       } else {
-        onSaved(await add(details));
+        onAdded?.(await add(details));
       }
+      ifOpen(onClose)();
     } catch (e) {
-      setError(errorMessage(e));
+      ifOpen(setError)(errorMessage(e));
     } finally {
-      setSaving(false);
+      ifOpen(setSaving)(false);
     }
   };
 
@@ -234,11 +240,15 @@ export function ChurchForm({
       onClose={onClose}
       title={church ? "Edit church" : "Add a church"}
       footer={
-        <Btn
-          title={church ? "Save" : "Add church"}
-          onPress={() => void save()}
-          disabled={saving || !name.trim() || missingTime}
-        />
+        <View style={{ gap: spacing.sm }}>
+          <SavingOffline saving={saving} />
+          <Btn
+            title={church ? "Save" : "Add church"}
+            onPress={() => void save()}
+            loading={saving}
+            disabled={!name.trim() || missingTime}
+          />
+        </View>
       }
     >
       <Field label="Name" value={name} onChangeText={setName} placeholder="e.g. Harbour City Church" />
@@ -332,11 +342,14 @@ function ChurchVisibilityTag({ visibility }: { visibility: ChurchVisibility }) {
 export function ChurchSelect({
   label = "Local church",
   churchId,
+  known,
   onChange,
   visibility,
 }: {
   label?: string;
   churchId: Id<"churches"> | null;
+  /** A church the screen already has, so its name shows before the list loads. */
+  known?: Church | null;
   onChange: (churchId: Id<"churches"> | null) => void;
   visibility: ChurchVisibility;
 }) {
@@ -345,7 +358,8 @@ export function ChurchSelect({
   const canAdd = useCanEditChurches();
   const [listOpen, setListOpen] = useState(false);
   const [adding, setAdding] = useState(false);
-  const selected = churches?.find((c) => c._id === churchId) ?? null;
+  const selected = churches?.find((c) => c._id === churchId) ?? (known?._id === churchId ? known : null);
+  const loadingName = churchId !== null && churches === undefined;
   return (
     <View style={{ gap: spacing.xs }}>
       <View style={styles.labelRow}>
@@ -354,7 +368,7 @@ export function ChurchSelect({
       </View>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`${label}: ${selected?.name ?? "not set"}. Change`}
+        accessibilityLabel={`${label}: ${selected?.name ?? (loadingName ? "loading" : "not set")}. Change`}
         onPress={() => setListOpen(true)}
         style={({ pressed }) => [
           styles.face,
@@ -363,7 +377,7 @@ export function ChurchSelect({
         ]}
       >
         <Text style={[typography.body, { color: selected ? t.text : t.muted, flex: 1 }]} numberOfLines={1}>
-          {selected?.name ?? "Pick a church"}
+          {selected?.name ?? (loadingName ? "Loading…" : "Pick a church")}
         </Text>
         <Ionicons name="chevron-down" size={18} color={t.muted} />
       </Pressable>
@@ -372,6 +386,7 @@ export function ChurchSelect({
         <View style={styles.sheetNote}>
           <ChurchVisibilityNote visibility={visibility} />
         </View>
+        {churches === undefined ? <LoadingState /> : null}
         {(churches ?? []).map((option) => {
           const on = option._id === churchId;
           return (
@@ -440,10 +455,7 @@ export function ChurchSelect({
         visible={adding}
         church={null}
         onClose={() => setAdding(false)}
-        onSaved={(id) => {
-          setAdding(false);
-          onChange(id);
-        }}
+        onAdded={onChange}
       />
     </View>
   );
@@ -455,36 +467,47 @@ export function ChurchPicker({ church }: { church: Church | null }) {
   const listed = useQuery(api.directory.me)?.listsChurch === true;
   const [editing, setEditing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Your pick, shown while it saves.
+  const [choosing, setChoosing] = useState<{ id: Id<"churches"> | null } | null>(null);
 
   const choose = async (churchId: Id<"churches"> | null) => {
+    const pick = { id: churchId };
     setError(null);
+    setChoosing(pick);
     try {
       await setChurch({ churchId });
     } catch (e) {
       setError(errorMessage(e));
+    } finally {
+      setChoosing((now) => (now === pick ? null : now));
     }
   };
 
   return (
     <View style={{ gap: spacing.sm }}>
       <ChurchSelect
-        churchId={church?._id ?? null}
+        churchId={choosing ? choosing.id : (church?._id ?? null)}
+        known={church}
         onChange={(id) => void choose(id)}
         visibility={listed ? "yours-public" : "yours-leaders"}
       />
-      {church ? <ChurchDetails church={church} onEdit={canEdit ? () => setEditing(true) : undefined} /> : null}
+      {church ? (
+        <View style={choosing && choosing.id !== church._id ? styles.replacing : undefined}>
+          <ChurchDetails church={church} onEdit={canEdit ? () => setEditing(true) : undefined} />
+        </View>
+      ) : null}
       <ErrorBanner message={error} />
       <ChurchForm
         visible={editing}
         church={church}
         onClose={() => setEditing(false)}
-        onSaved={() => setEditing(false)}
       />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  replacing: { opacity: 0.4 },
   face: {
     flexDirection: "row",
     alignItems: "center",

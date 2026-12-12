@@ -29,6 +29,9 @@ import {
 } from "./MyMusicRequests";
 import { PraiseManagersTab } from "./PraiseManagersCard";
 
+/** How long asking for a song again waits to hear it's a duplicate before opening the form. */
+const DUPLICATE_CHECK_MS = 1500;
+
 export default function MusicScreen({ onBack }: { onBack?: () => void } = {}) {
   const convex = useConvex();
   const me = useQuery(api.directory.me);
@@ -75,7 +78,7 @@ export default function MusicScreen({ onBack }: { onBack?: () => void } = {}) {
 
   const handleRequestAgain = async (request: MusicRequest) => {
     const check = ++latestRequestAgainCheck.current;
-    const open = await convex
+    const asked = convex
       .query(api.musicRequests.checkDuplicate, {
         link: request.link,
         title: request.title,
@@ -84,6 +87,11 @@ export default function MusicScreen({ onBack }: { onBack?: () => void } = {}) {
         excludeId: request._id,
       })
       .catch(() => null);
+    // The form checks for duplicates too, so a slow answer doesn't hold it up.
+    const open = await Promise.race([
+      asked,
+      new Promise<null>((resolve) => setTimeout(() => resolve(null), DUPLICATE_CHECK_MS)),
+    ]);
     if (check !== latestRequestAgainCheck.current) return;
     if (open?.kind === "exact") {
       setToast({

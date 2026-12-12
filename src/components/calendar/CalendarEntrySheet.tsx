@@ -21,6 +21,7 @@ import { eventWindowFromInputs, subgroupLabel } from "@shared/rollcall";
 import { CATEGORY_COLOURS } from "@/components/calendar/categoryColours";
 import type { AttendanceDraft } from "@/components/attendance/CreateEventSheet";
 import { DateInput, TimeInput } from "@/components/DateInputs";
+import { SavingOffline } from "@/components/SavingOffline";
 import {
   Btn,
   Checkbox,
@@ -34,6 +35,7 @@ import {
   Select,
   Sheet,
 } from "@/components/ui";
+import { useWhileOpen } from "@/hooks/useWhileOpen";
 import { spacing } from "@/theme";
 
 export type EditableEntry = {
@@ -96,6 +98,7 @@ export const CalendarEntrySheet = ({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const whileOpen = useWhileOpen(visible);
 
   useEffect(() => {
     if (!visible) return;
@@ -134,6 +137,7 @@ export const CalendarEntrySheet = ({
     setWhere(defaultSubgroup);
     setAttendance(false);
     setError(null);
+    setBusy(false);
     /* eslint-enable react-hooks/set-state-in-effect */
   }, [visible, entry, day, time, defaultSubgroup]);
 
@@ -167,32 +171,32 @@ export const CalendarEntrySheet = ({
     });
   };
 
+  // A save still going when the sheet is opened again leaves the new one alone.
+  const run = (action: () => Promise<unknown>) => {
+    const ifOpen = whileOpen();
+    return runBusy(busy, ifOpen(setBusy), ifOpen(setError), action, ifOpen(onClose));
+  };
+
   const save = () =>
-    runBusy(
-      busy,
-      setBusy,
-      setError,
-      async () => {
-        let fields: {
-          name: string;
-          dateStart: number;
-          dateEnd: number;
-          notes: string;
-          due?: Due;
-          colour?: string;
-        };
-        const picked = colour ? { colour } : {};
-        if (deadline) {
-          const at = parseDateTimeInputValues(dateStr, allDay ? "00:00" : dueTime);
-          if (at === null) throw new Error("Enter a valid date (YYYY-MM-DD) and time (HH:MM).");
-          fields = { name, dateStart: at, dateEnd: at, notes, due: allDay ? "day" : "time", ...picked };
-        } else {
-          fields = { name, ...eventWindow(), notes, ...picked };
-        }
-        await (entry ? updateEntry({ id: entry.id, ...fields }) : addEntry(fields));
-      },
-      onClose
-    );
+    run(async () => {
+      let fields: {
+        name: string;
+        dateStart: number;
+        dateEnd: number;
+        notes: string;
+        due?: Due;
+        colour?: string;
+      };
+      const picked = colour ? { colour } : {};
+      if (deadline) {
+        const at = parseDateTimeInputValues(dateStr, allDay ? "00:00" : dueTime);
+        if (at === null) throw new Error("Enter a valid date (YYYY-MM-DD) and time (HH:MM).");
+        fields = { name, dateStart: at, dateEnd: at, notes, due: allDay ? "day" : "time", ...picked };
+      } else {
+        fields = { name, ...eventWindow(), notes, ...picked };
+      }
+      await (entry ? updateEntry({ id: entry.id, ...fields }) : addEntry(fields));
+    });
 
   return (
     <Sheet
@@ -202,6 +206,7 @@ export const CalendarEntrySheet = ({
       footer={
         <View style={{ gap: spacing.sm }}>
           <ErrorBanner message={error} />
+          <SavingOffline saving={busy} />
           <View style={styles.row}>
             {entry ? (
               <Btn
@@ -330,7 +335,7 @@ export const CalendarEntrySheet = ({
           title={`Delete "${entry.name}"?`}
           message="It comes off the calendar for everyone."
           confirmLabel="Delete entry"
-          onConfirm={() => void runBusy(busy, setBusy, setError, () => removeEntry({ id: entry.id }), onClose)}
+          onConfirm={() => void run(() => removeEntry({ id: entry.id }))}
           onClose={() => setConfirmDelete(false)}
         />
       ) : null}

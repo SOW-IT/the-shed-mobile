@@ -38,6 +38,7 @@ import Reanimated, { useAnimatedStyle, useDerivedValue, useSharedValue, withSequ
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { keyboardLift } from "@/hooks/keyboardOverlap";
 import { useKeyboardHeight } from "@/hooks/useKeyboardInset";
+import { useOffline } from "@/hooks/useOffline";
 import { announce } from "./announce";
 import { ARRIVE_WAIT_MS, arrivedAt, FADE_IN_MS, FADE_OUT_MS, sceneFor, TRIP_CANCELLED, TRIP_GIVE_UP_MS } from "./trip";
 import { APPROACH_MS, approachStep } from "./approach";
@@ -276,6 +277,24 @@ const TitlePill = ({ title, place, instance, open, onPress, bump, calm }: { titl
 const PingBars = ({ ms, onPress }: { ms: number | null; onPress: () => void }) => {
   const bars = ms === null ? undefined : pingBars(ms);
   const [showMs] = useWorldSetting("pingMs");
+  // The last reading says nothing about a connection that has gone.
+  const offline = useOffline();
+  if (offline) {
+    return (
+      <Pressable
+        onPress={onPress}
+        accessibilityRole="button"
+        accessibilityLabel="You're offline"
+        accessibilityHint="Opens settings"
+        testID="world-ping"
+        hitSlop={10}
+        style={[styles.ping, styles.offline]}
+      >
+        <Ionicons name="cloud-offline-outline" size={16} color={hud.forest} />
+        <Text style={styles.pingText}>Offline</Text>
+      </Pressable>
+    );
+  }
   return (
     <Pressable
       onPress={onPress}
@@ -2847,6 +2866,7 @@ const styles = StyleSheet.create({
   coinsUnder: { position: "absolute", left: 14 },
   decorateRow: { flexDirection: "row", justifyContent: "flex-end" },
   ping: { minWidth: 30, height: 44, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 4 },
+  offline: { paddingHorizontal: 8, borderRadius: 22, backgroundColor: hud.card },
   pingText: { fontSize: 12, fontWeight: "800", color: hud.forest, fontVariant: ["tabular-nums"] },
   overCafe: { zIndex: 2, elevation: 2 },
   logRow: { position: "absolute", left: 14, right: 14, maxWidth: 460, alignItems: "flex-start", gap: 8 },
