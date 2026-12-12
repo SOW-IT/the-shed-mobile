@@ -120,6 +120,14 @@ module.exports = defineConfig([
     },
   },
   {
+    // These draw while people walk, so they need React Compiler's caching. One
+    // bit of syntax it can't compile turns it off for the whole component, with
+    // no error: a `??=` in WorldScreen (#840) redrew the entire World each time
+    // anyone moved.
+    files: ["src/world/WorldScreen.tsx", "src/world/Garden.tsx", "src/world/ChatLog.tsx"],
+    rules: { "react-hooks/todo": "error", "react-hooks/unsupported-syntax": "error" },
+  },
+  {
     files: ["**/*.js", "**/*.cjs", "**/*.mjs"],
     languageOptions: { globals: globals.node },
   },
@@ -204,7 +212,7 @@ module.exports = defineConfig([
   },
   {
     // The palettes themselves.
-    files: ["src/theme.ts", "src/components/calendar/categoryColours.ts", "src/world/palette.ts", "src/worldColours.ts"],
+    files: ["src/theme.ts", "src/components/calendar/categoryColours.ts", "src/components/games/guessColours.ts", "src/world/palette.ts", "src/worldColours.ts"],
     rules: { "no-restricted-syntax": ["error", ...webBlindDialogs, rawLinking, asNever, doubleCast, droppedTransform] },
   },
   {

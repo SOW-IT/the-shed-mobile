@@ -1,14 +1,17 @@
 import { useRestartHold } from "@/hooks/useRestartHold";
 import { offlineStatus } from "@/lib/games/offlineStatus";
-import { useState } from "react";
+import { type Ref, useImperativeHandle, useState } from "react";
 import type { GameId } from "../../../shared/games";
 import type { LeaderboardView } from "@/lib/games/leaderboardMenu";
 import { LoadingState } from "@/components/ui";
-import { useCafeTableGames, useGameScreens } from "./gameLoads";
+import { useCafeTableGames, useGameScreens, useGuessGame } from "./gameLoads";
 import { GamesMenu, GamesNotice } from "./GamesMenu";
 import { OnlineBanner } from "./OnlineBanner";
 import { useInGameLeaderboard } from "./useInGameLeaderboard";
 import { useMarkPlaying } from "./usePlayingNow";
+
+/** Offline there's no navigation held back for Guess! to let go of. */
+const nothingHeld = () => undefined;
 
 /**
  * The games without the app around them, for when the app can't load. When
@@ -20,18 +23,24 @@ export const OfflineGames = ({
   online,
   onLeave,
   canClose = false,
+  backRef,
 }: {
   online: boolean;
   onLeave: () => void;
   /** Whether the menu always has a back button to the app behind it. */
   canClose?: boolean;
+  /**
+   * Android's back button, which goes to the modal around the games and not
+   * to them. Returns whether the games took it (Guess! asks before leaving).
+   */
+  backRef?: Ref<() => boolean>;
 }) => {
-  const [view, setView] = useState<GameId | "cafe" | "menu">("menu");
+  const [view, setView] = useState<GameId | "cafe" | "guess" | "menu">("menu");
   const toMenu = () => setView("menu");
   // The menu's leaderboard page, kept here: the menu unmounts under a game,
   // and back from a game played from a board lands on that board.
   const [board, setBoard] = useState<LeaderboardView | null>(null);
-  const game = view === "menu" || view === "cafe" ? null : view;
+  const game = view === "menu" || view === "cafe" || view === "guess" ? null : view;
   // Back online, a release may download and restart the app the moment it's
   // free (OtaAutoUpdate), which took players out of their game: it waits
   // until they leave the games.
@@ -45,11 +54,27 @@ export const OfflineGames = ({
   // Loaded with the offline games (LazyOfflineGames), so they're here by now.
   const screens = useGameScreens();
   const cafe = useCafeTableGames();
+  const guess = useGuessGame();
+  const [guessAsks, setGuessAsks] = useState(0);
+  useImperativeHandle(backRef, () => () => {
+    if (view !== "guess" || !guess) return false;
+    setGuessAsks((n) => n + 1);
+    return true;
+  }, [view, guess]);
   if (view === "cafe") {
     if (!cafe) return <LoadingState />;
     return (
       <>
         <cafe.CafeTableGames onExit={toMenu} />
+        <OnlineBanner />
+      </>
+    );
+  }
+  if (view === "guess") {
+    if (!guess) return <LoadingState />;
+    return (
+      <>
+        <guess.GuessGame onExit={toMenu} guard={{ asks: guessAsks, onStay: nothingHeld }} />
         <OnlineBanner />
       </>
     );

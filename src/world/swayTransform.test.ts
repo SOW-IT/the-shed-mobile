@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { idleSway, limbsFor } from "./limbs";
-import { swayTransform, type SwayFrame } from "./swayTransform";
+import { sameSwayFrame, swayTransform, type SwayFrame } from "./swayTransform";
 
 const FRAME: SwayFrame = { width: 400, height: 800, footX: 150, footY: 600, s: 80, up: 120, bodyHeight: 1.1 };
 
@@ -63,5 +63,17 @@ describe("swayTransform", () => {
     const full = apply(swayTransform(t, 1, 1, FRAME), FRAME.footX, headY).x - FRAME.footX;
     const half = apply(swayTransform(t, 1, 0.5, FRAME), FRAME.footX, headY).x - FRAME.footX;
     expect(half).toBeCloseTo(full / 2, 2);
+  });
+});
+
+describe("sameSwayFrame", () => {
+  test("a frame worked out again with the same numbers is the same", () => {
+    expect(sameSwayFrame(FRAME, { ...FRAME })).toBe(true);
+  });
+
+  test("any one number changing is a different frame", () => {
+    for (const key of Object.keys(FRAME) as (keyof SwayFrame)[]) {
+      expect(sameSwayFrame(FRAME, { ...FRAME, [key]: FRAME[key] + 1 }), key).toBe(false);
+    }
   });
 });

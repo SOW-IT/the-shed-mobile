@@ -32,9 +32,10 @@ import {
   type Walk,
   bodyScale,
 } from "@shared/world";
-import { Fragment, memo, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Image, Platform, Pressable, StyleSheet, Text, View, type GestureResponderEvent, type ImageSourcePropType, type LayoutChangeEvent } from "react-native";
+import type { SharedValue } from "react-native-reanimated";
 import { isPlainsMap, type QuestMark } from "@shared/plains";
 import type { Keeper } from "./shopTabs";
 import { SignpostMark } from "./plains/SignpostMark";
@@ -45,7 +46,7 @@ import { farm as farmPalette, garden, hud, places, plains as plainsColours } fro
 import { popShadow } from "./popShadow";
 import { buildScene, type HomeLook } from "./placeScenes";
 import { fitInRoom, footprint, FURNITURE, isFurniture, isTurn, seatsHere } from "@shared/home";
-import { Avatar, figureFor, headTop, hitBox, palmHeight, swimSink, Tag, touchK, type Doing } from "./Person";
+import { Avatar, type AvatarProps, figureFor, headTop, hitBox, palmHeight, sameAvatar, swimSink, Tag, touchK, type Doing } from "./Person";
 import { sitRise } from "./sitFoot";
 import { accepted } from "./announce";
 import type { DrawnPose, Gait } from "./gait";
@@ -67,7 +68,7 @@ import { animalAt, eggAt, GoodThumb, milkAt, PenAnimals, type Milking, type PenA
 import { phaseFor, zoneOf, type PenCorners } from "./animalMotion";
 import { useGlide } from "./useGlide";
 import { Paddle, Sway, useSwayClock } from "./Sway";
-import type { SwayFrame } from "./swayTransform";
+import { sameSwayFrame, type SwayFrame } from "./swayTransform";
 import { legsDepth, legsUnderTable, seatAt } from "./seats";
 import { isPending } from "./homeDecor";
 import { MAHJONG_TABLE_NAMES, mahjongSeatOf, seatPlace } from "@shared/mahjong/table";
@@ -170,6 +171,74 @@ const Layer = memo(function Layer({ prims }: { prims: Prim[] }) {
 const PropView = memo(function PropView({ prop }: { prop: Prop }) {
   return <Layer prims={prop.prims} />;
 });
+
+type SwayedAvatarProps = { clock: SharedValue<number>; weight: number; frame: SwayFrame; avatar: AvatarProps };
+
+/**
+ * An avatar that breathes and sways where it stands. The stage renders every
+ * frame while anyone walks; everyone who isn't moving is skipped here.
+ */
+const SwayedAvatar = memo(
+  function SwayedAvatar({ clock, weight, frame, avatar }: SwayedAvatarProps) {
+    return (
+      <Sway clock={clock} seed={avatar.seed} weight={weight} frame={frame}>
+        <Avatar {...avatar} />
+      </Sway>
+    );
+  },
+  (a, b) => a.clock === b.clock && a.weight === b.weight && sameSwayFrame(a.frame, b.frame) && sameAvatar(a.avatar, b.avatar)
+);
+
+type PadSpot = { to: Place; left: number; top: number; beside: { left: number; top: number; alignItems: "flex-start" | "flex-end" } };
+
+/** A portal's name and how many are there. `beside` moves it next to the pad, clear of someone standing on it. */
+const PadLabel = memo(function PadLabel({ pad, here, beside }: { pad: PadSpot; here: number; beside: boolean }) {
+  return (
+    <View style={[styles.padLabel, beside ? pad.beside : { left: pad.left, top: pad.top }]} testID={beside ? `world-pad-label-beside-${pad.to}` : undefined}>
+      {/* Seen, not read: the portal's screen-reader target above says its name and who's there (CodeRabbit on #771). */}
+      <View style={styles.padLabelRow} aria-hidden>
+        <Text style={styles.padLabelText} numberOfLines={1}>
+          {PLACE_TITLES[pad.to]}
+        </Text>
+        {/* How many are there, in a badge on the corner: run into the name, "The Plains 1 👤2" read as
+            The Plains 2 while you stepped through (Daniel, 5 Dec). */}
+        {here > 0 ? (
+          <View style={styles.padCount} testID={`world-pad-count-${pad.to}`}>
+            <Ionicons name="person" size={10} color={places.padLabel} />
+            <Text style={styles.padCountText}>{here}</Text>
+          </View>
+        ) : null}
+      </View>
+    </View>
+  );
+});
+
+type StageTargetSpot = { key: string; label: string; hint?: string; x: number; y: number; onActivate: () => void };
+
+const StageTarget = memo(function StageTarget({ id, label, hint, x, y, onActivate }: Omit<StageTargetSpot, "key" | "onActivate"> & { id: string; onActivate: (id: string) => void }) {
+  return (
+    <View
+      pointerEvents="none"
+      accessible
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityHint={hint}
+      accessibilityActions={ACTIVATE}
+      onAccessibilityAction={() => onActivate(id)}
+      style={[styles.target, { left: x - TARGET / 2, top: y - TARGET / 2 }]}
+    />
+  );
+});
+
+/** What VoiceOver can activate on the stage. Each one draws again only when it moved or its words changed, not every frame. */
+const StageTargets = ({ targets }: { targets: readonly StageTargetSpot[] }) => {
+  const latest = useRef(targets);
+  useEffect(() => {
+    latest.current = targets;
+  });
+  const activate = useCallback((id: string) => latest.current.find((target) => target.key === id)?.onActivate(), []);
+  return targets.map(({ key, label, hint, x, y }) => <StageTarget key={key} id={key} label={label} hint={hint} x={x} y={y} onActivate={activate} />);
+};
 
 const startsOf = (people: readonly { reply?: Reply }[], seen: Record<string, number>) => {
   const current: Record<string, number> = {};
@@ -523,7 +592,6 @@ export const Garden = ({
     swimmers.some((swimming, i) => swimming && poses[i]?.walking === true) ||
     doing.some((d) => d !== null) ||
     asks.length > 0 ||
-    (!saver && typingSince.some((at) => at !== undefined)) ||
     rolled?.rolling === true ||
     duelLooks.some((look) => look !== null) ||
     (!saver && highlighted !== null) ||
@@ -774,9 +842,7 @@ export const Garden = ({
       depth: figure.foot.depth,
       key: NPC.id,
       node: (
-        <Sway clock={swayClock} seed={3} weight={swaying ? 1 : 0} frame={swayFrame(cam, figure, NPC.look, 0)}>
-          <Avatar figure={figure} pose={NPC_POSE} look={NPC.look} t={0} seed={3} />
-        </Sway>
+        <SwayedAvatar clock={swayClock} weight={swaying ? 1 : 0} frame={swayFrame(cam, figure, NPC.look, 0)} avatar={{ figure, pose: NPC_POSE, look: NPC.look, t: 0, seed: 3 }} />
       ),
     });
     const head = cam.project([NPC.x, headTop(NPC.look), NPC.z]);
@@ -1055,23 +1121,28 @@ export const Garden = ({
         : planned;
     // Only someone moving needs the clock; for the rest t stays 0, so their
     // memoized avatar isn't redrawn while others walk.
+    const weight = swaying && !swimming && !d ? 1 - pose.strideAmp : 0;
+    const frame = swayFrame(cam, figure, p.look, seatRise);
     const avatar = (layer?: "legs" | "body") =>
       p.away ? (
         <View style={[StyleSheet.absoluteFill, styles.away]} pointerEvents="none">
           <Avatar figure={figure} pose={turned} look={p.look} t={0} seed={seed} stride={stride} />
         </View>
+      ) : swimming ? (
+        // Someone in the water paddling in place strokes on a clock of their own (Paddle).
+        <Sway clock={swayClock} seed={seed} weight={weight} frame={frame}>
+          <Paddle live={!saver && !paused && !pose.walking && !(pose.strideAmp > 0) && !d} t={saver && !pose.walking && !(pose.strideAmp > 0) && !d ? 0 : t} serverNow={serverNow}>
+            {(paddleT) => <Avatar figure={figure} pose={turned} look={p.look} t={paddleT} seed={seed} stride={stride} sit={seat?.height} doing={d} swim talk={talking[i]} layer={layer} nap={p.napping} />}
+          </Paddle>
+        </Sway>
       ) : (
         // Standing about, the breath and sway are Sway's, on the UI thread.
-        // Someone in the water paddling in place strokes on a clock of their own (Paddle).
-        <Sway clock={swayClock} seed={seed} weight={swaying && !swimming && !d ? 1 - pose.strideAmp : 0} frame={swayFrame(cam, figure, p.look, seatRise)}>
-          {swimming ? (
-            <Paddle live={!saver && !paused && !pose.walking && !(pose.strideAmp > 0) && !d} t={saver && !pose.walking && !(pose.strideAmp > 0) && !d ? 0 : t} serverNow={serverNow}>
-              {(paddleT) => <Avatar figure={figure} pose={turned} look={p.look} t={paddleT} seed={seed} stride={stride} sit={seat?.height} doing={d} swim talk={talking[i]} layer={layer} nap={p.napping} />}
-            </Paddle>
-          ) : (
-            <Avatar figure={figure} pose={turned} look={p.look} t={pose.walking || pose.strideAmp > 0 || d ? t : 0} seed={seed} stride={stride} sit={seat?.height} doing={d} talk={talking[i]} layer={layer} nap={p.napping} />
-          )}
-        </Sway>
+        <SwayedAvatar
+          clock={swayClock}
+          weight={weight}
+          frame={frame}
+          avatar={{ figure, pose: turned, look: p.look, t: pose.walking || pose.strideAmp > 0 || d ? t : 0, seed, stride, sit: seat?.height, doing: d, talk: talking[i], layer, nap: p.napping }}
+        />
       );
     // At the garden table, the legs and feet go under the table top and the
     // body stays at the seat, over it (legsUnderTable). Someone away is drawn
@@ -1116,7 +1187,7 @@ export const Garden = ({
           me={p.me}
           stageWidth={cam.width}
           line={line ?? waiting}
-          typing={typing === undefined ? undefined : saver ? 0 : t}
+          typing={typing === undefined ? undefined : paused ? "paused" : "live"}
           emote={emote}
           emoteRise={rise}
           lineFade={line && !chant ? bubbleFades[i] : 1}
@@ -1150,7 +1221,7 @@ export const Garden = ({
     });
   }
   const layered = layerOrder(actors);
-  const targets: { key: string; label: string; hint?: string; x: number; y: number; onActivate: () => void }[] = [];
+  const targets: StageTargetSpot[] = [];
   people.forEach((p, i) => {
     const pose = poses[i];
     if (!pose || p.me) return;
@@ -1310,28 +1381,7 @@ export const Garden = ({
         {padSpots.map((pad) => {
           const here = placeCounts?.[pad.to] ?? 0;
           const stoodOn = pad.up && poses.some((pose) => pose && !pose.walking && Math.hypot(pose.x - pad.x, pose.z - pad.z) <= portalRadius(pad));
-          return (
-            <View
-              key={`pad-${pad.to}`}
-              style={[styles.padLabel, stoodOn ? pad.beside : { left: pad.left, top: pad.top }]}
-              testID={stoodOn ? `world-pad-label-beside-${pad.to}` : undefined}
-            >
-              {/* Seen, not read: the portal's screen-reader target above says its name and who's there (CodeRabbit on #771). */}
-              <View style={styles.padLabelRow} aria-hidden>
-                <Text style={styles.padLabelText} numberOfLines={1}>
-                  {PLACE_TITLES[pad.to]}
-                </Text>
-                {/* How many are there, in a badge on the corner: run into the name, "The Plains 1 👤2" read as
-                    The Plains 2 while you stepped through (Daniel, 5 Dec). */}
-                {here > 0 ? (
-                  <View style={styles.padCount} testID={`world-pad-count-${pad.to}`}>
-                    <Ionicons name="person" size={10} color={places.padLabel} />
-                    <Text style={styles.padCountText}>{here}</Text>
-                  </View>
-                ) : null}
-              </View>
-            </View>
-          );
+          return <PadLabel key={`pad-${pad.to}`} pad={pad} here={here} beside={stoodOn} />;
         })}
         {layered.map((a) => (
           <Fragment key={a.key}>{a.node}</Fragment>
@@ -1340,19 +1390,7 @@ export const Garden = ({
       </View>
       </View>
       <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
-        {targets.map((target) => (
-          <View
-            key={target.key}
-            pointerEvents="none"
-            accessible
-            accessibilityRole="button"
-            accessibilityLabel={target.label}
-            accessibilityHint={target.hint}
-            accessibilityActions={ACTIVATE}
-            onAccessibilityAction={target.onActivate}
-            style={[styles.target, { left: target.x - TARGET / 2, top: target.y - TARGET / 2 }]}
-          />
-        ))}
+        <StageTargets targets={targets} />
         {meAt && meLabel ? (
           <View
             pointerEvents="none"
