@@ -470,7 +470,9 @@ Everything a run starts lives under `.verify/`, which ignores itself
    On iOS each check starts upright (the device turned to landscape and
    back), and after a check fails, or the route pass did, the app is
    stopped and opened again from Metro, signed in, on the Games list
-   (`scripts/lib/iosRelaunch.mjs`): a failure used to leave the app on its
+   (`scripts/lib/iosRelaunch.mjs`). It signs in once the app has loaded and
+   checks on the Org screen that it worked; if it didn't, the next check is
+   reported as not run. A failure used to leave the app on its
    screen, and every check after it failed too (16 of 22 in one of #696's
    full passes). A check that passes leaves the app as it is.
 
