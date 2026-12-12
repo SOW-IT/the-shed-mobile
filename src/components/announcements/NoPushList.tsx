@@ -109,6 +109,7 @@ const styles = StyleSheet.create({
   },
   heading: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
   person: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
-  // 44pt to tap around the 16pt line; the margins keep the layout where it was.
-  showAll: { alignSelf: "flex-start", minHeight: 44, justifyContent: "center", marginVertical: -14 },
+  // 44pt+ to tap around a 15pt line. The padding and margins cancel out, so the
+  // layout keeps the label's own height, however large the text.
+  showAll: { alignSelf: "flex-start", paddingVertical: 15, marginVertical: -15 },
 });
