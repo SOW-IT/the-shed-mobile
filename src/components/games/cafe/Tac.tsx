@@ -31,12 +31,13 @@ import {
 } from "@shared/cafeStones";
 import { otherSide, type Side } from "@shared/cafeGames";
 import { readStored, writeStored } from "@/lib/deviceStorage";
+import { domNode } from "@/lib/webOnly";
 import { REST_YAW, squareCentre, type Solid } from "@/lib/games/table3d";
 import { fonts } from "@/theme";
 import { worldColours } from "@/worldColours";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { useEffect, useState, type ReactNode } from "react";
-import { AccessibilityInfo, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useEffect, useRef, useState, type ReactNode, type Ref } from "react";
+import { AccessibilityInfo, Platform, Pressable, ScrollView, StyleSheet, Text, View, type ViewInstance } from "react-native";
 import type { BoardProps } from "./CafeBoards";
 import { useCafeTheme } from "./cafeTheme";
 import { Solid3D, solidReach } from "./Solid3D";
@@ -135,10 +136,11 @@ const StackList = ({ stack, held, words }: { stack: StoneStack; held: number; wo
   );
 };
 
-const Action = ({ label, onPress, disabled, primary, chosen, testID, children, accessibilityLabel }: { label?: string; onPress: () => void; disabled?: boolean; primary?: boolean; chosen?: boolean; testID: string; children?: ReactNode; accessibilityLabel?: string }) => {
+const Action = ({ label, onPress, disabled, primary, chosen, testID, children, accessibilityLabel, ref }: { ref?: Ref<ViewInstance>; label?: string; onPress: () => void; disabled?: boolean; primary?: boolean; chosen?: boolean; testID: string; children?: ReactNode; accessibilityLabel?: string }) => {
   const c = useCafeTheme();
   return (
     <Pressable
+      ref={ref}
       onPress={onPress}
       disabled={disabled}
       accessibilityRole={chosen === undefined ? "button" : "radio"}
@@ -172,6 +174,10 @@ const HOW_TO: readonly { id: string; kind: StoneKind; words: string }[] = [
 
 const HowTo = ({ onClose, mark }: { onClose: () => void; mark: StoneMark }) => {
   const c = useCafeTheme();
+  const close = useRef<ViewInstance | null>(null);
+  useEffect(() => {
+    if (Platform.OS === "web") close.current?.focus();
+  }, []);
   return (
     <View style={[styles.howTo, { backgroundColor: c.sheet, borderColor: c.tileEdge }]} accessibilityViewIsModal testID="cafe-stones-how-to">
       <Text style={[styles.howTitle, { color: c.text }]} accessibilityRole="header">
@@ -186,7 +192,7 @@ const HowTo = ({ onClose, mark }: { onClose: () => void; mark: StoneMark }) => {
         ))}
       </ScrollView>
       <View style={styles.actions}>
-        <Action label="Got it" primary onPress={onClose} testID="cafe-stones-how-to-close" />
+        <Action ref={close} label="Got it" primary onPress={onClose} testID="cafe-stones-how-to-close" />
       </View>
     </View>
   );
@@ -276,6 +282,19 @@ export const Tac = ({ board, side, canMove, onMove, size, calm, winner, names, n
   const [chosen, setChosen] = useState<StoneKind>("flat");
   const me = markOf(side);
   const howTo = useHowTo(names === undefined && cells.filter((cell) => cell !== 0).length < 2);
+
+  // On the web the game behind the how-to is inert, so Tab and Enter can't place a piece under it; when it closes, focus goes to its button.
+  const game = useRef<ViewInstance | null>(null);
+  const help = useRef<ViewInstance | null>(null);
+  const hadHowTo = useRef(false);
+  useEffect(() => {
+    if (Platform.OS !== "web") return;
+    const node = domNode(game.current);
+    if (howTo.open) node?.setAttribute("inert", "");
+    else node?.removeAttribute("inert");
+    if (!howTo.open && hadHowTo.current) help.current?.focus();
+    hadHowTo.current = howTo.open;
+  }, [howTo.open]);
 
   const why = stonesWhy(cells, line, board.quiet);
   const over = winner !== null || why !== null;
@@ -390,8 +409,8 @@ export const Tac = ({ board, side, canMove, onMove, size, calm, winner, names, n
     </View>
   );
 
-  return (
-    <View style={[styles.game, { marginHorizontal: -BLEED }]} testID="cafe-board-stones">
+  const table = (
+    <View ref={game} style={styles.game}>
       <Table3D
         n={STONES_SIZE}
         width={width}
@@ -425,7 +444,7 @@ export const Tac = ({ board, side, canMove, onMove, size, calm, winner, names, n
       {over ? null : (
         <View style={styles.wordsRow}>
           {told}
-          <Pressable onPress={howTo.show} accessibilityRole="button" accessibilityLabel="How to play" testID="cafe-stones-help" style={({ pressed }) => [styles.help, { backgroundColor: pressed ? c.tilePressed : c.tile, borderColor: c.tileEdge }]}>
+          <Pressable ref={help} onPress={howTo.show} accessibilityRole="button" accessibilityLabel="How to play" testID="cafe-stones-help" style={({ pressed }) => [styles.help, { backgroundColor: pressed ? c.tilePressed : c.tile, borderColor: c.tileEdge }]}>
             <Ionicons name="help" size={20} color={c.text} />
           </Pressable>
         </View>
@@ -463,6 +482,11 @@ export const Tac = ({ board, side, canMove, onMove, size, calm, winner, names, n
           )}
         </View>
       )}
+    </View>
+  );
+  return (
+    <View style={{ marginHorizontal: -BLEED }} testID="cafe-board-stones">
+      {table}
       {howTo.open ? <HowTo onClose={howTo.close} mark={me} /> : null}
     </View>
   );

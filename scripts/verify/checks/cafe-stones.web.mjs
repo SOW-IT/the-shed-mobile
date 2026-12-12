@@ -272,7 +272,19 @@ try {
   await id("cafe-local-stones").click();
   await expect("bot: how to play opens by itself the first time", shows(id("cafe-stones-how-to")));
   await page.screenshot({ path: `${OUT}/how-to.png` });
-  await id("cafe-stones-how-to-close").click();
+  // By keyboard: nothing behind the panel can be reached, so Enter can't place a piece under it.
+  const focused = (testId) => page.waitForFunction((name) => document.activeElement?.getAttribute("data-testid") === name, testId, { timeout: 5_000 }).then(() => true, () => false);
+  await expect("how to play: the keyboard starts on Got it", focused("cafe-stones-how-to-close"));
+  const reached = [];
+  for (let i = 0; i < 40; i++) {
+    await page.keyboard.press("Tab");
+    reached.push(await page.evaluate(() => document.activeElement?.getAttribute("data-testid") ?? ""));
+  }
+  const under = reached.filter((name) => name.startsWith("cafe-stones-") && !name.startsWith("cafe-stones-how-to"));
+  await expect(`how to play: Tab goes round the page and never to the game behind (${under.join()})`, Promise.resolve(under.length === 0 && reached.includes("cafe-stones-how-to-close")));
+  await id("cafe-stones-how-to-close").focus();
+  await page.keyboard.press("Enter");
+  await expect("how to play: Enter closes it, and the keyboard goes to its button", focused("cafe-stones-help"));
   await expect("bot: and closes", id("cafe-stones-how-to").waitFor({ state: "detached" }).then(() => true, () => false));
   await expect("bot: your first go is like any other, with nothing yet to move", says("Place a piece on any empty square"));
   await expect("bot: and any of your pieces can go down", Promise.resolve((await id("cafe-stones-kind-standing").isEnabled()) && (await id("cafe-stones-kind-cap").isEnabled())));
