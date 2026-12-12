@@ -225,11 +225,6 @@ export const HURT_HP = 24;
 export const PARTY_PEOPLE = [48, 49, 50];
 export const CLASS_NOTICE_PERSON = 56;
 export const CLASS_QUESTED_PERSON = 57;
-// The Group Heal check: a Lv. 12 Mage with Group Heal and a Lv. 12 friend,
-// both at 5 HP, so each of CI's three runs on one backend still heals them in
-// full (the Mage 25 of 128, the friend 50 of 160).
-export const HEAL_MAGE = 70;
-export const HEAL_FRIEND = 71;
 export const LEVEL_UP_WATCHER = 52;
 export const LEVEL_UP_PEOPLE = [53, 54, 55];
 export const ONE_KILL_TO_LV2 = 73;
@@ -297,6 +292,11 @@ export const AWAKENING_PEOPLE = Array.from({ length: MAX_REPEAT }, (_, i) => 148
 // The bonfire check's fighters (plains-bonfire): Lv. 30 Warriors with 250 of their 425 HP, who walk to The Outpost's
 // bonfire and heal there. They leave full, so one a run, enough for verify's most runs (MAX_REPEAT). No kills.
 export const BONFIRE_PEOPLE = Array.from({ length: MAX_REPEAT }, (_, i) => 168 + i);
+// The Group Heal check's pairs (plains-group-heal): a Lv. 12 Mage with Group Heal at 100 of 128 HP and a Lv. 12 friend
+// at 100 of 160, a pair a run. One pair for every run used to be healed a little nearer full each time: the fourth run
+// on one backend had 5 HP to give the friend, and the fifth none (verify --repeat 6, 12 Dec 2026). Enough pairs for
+// verify's most runs of a check (MAX_REPEAT).
+export const HEAL_PAIRS = Array.from({ length: MAX_REPEAT }, (_, i) => ({ mage: 188 + 2 * i, friend: 189 + 2 * i }));
 // The iOS Mountains check's own fighter (plains-mountains.ios.yaml), apart from the web check's, as for the Ruins.
 export const MOUNTAINS_IOS_PERSON = 104;
 // The Desert check's fighter (plains-desert): a Lv. 50 Warrior (the cap), high enough to teleport to The Desert 1 and
@@ -347,9 +347,11 @@ export const OUTPOST_SPARES = ["iron-helmet", "bronze-helmet", "leather-cap", "s
 export const OUTPOST_SOLD_SPARE = "leather-cap";
 const OUTPOST_LEVEL = { level: 30, job: "warrior", gear: { "knight-greatsword": 1, ...Object.fromEntries(OUTPOST_SPARES.map((id) => [id, 1])) }, equipped: { sword: "knight-greatsword" }, spoils: Object.fromEntries(OUTPOST_SPOILS.map((id) => [id, 2])), classQuest: { doneAt: 0 } };
 const BEACH_LEVEL = { level: 15, job: "warrior", gear: { "apprentice-greatsword": 1 }, equipped: { sword: "apprentice-greatsword" }, classQuest: { doneAt: 0 } };
-// The Mage starts at 40 HP, not 5: at 5 a snail by the gate killed it before it could heal (#885's CI shard).
-// 40 still leaves room for three full self-heals (128 - 40 = 88, three heals are 75).
-const HEAL_MAGE_ROW = { level: 12, hp: 40, job: "mage", jobSkills: [{ id: "groupheal", level: 1 }], gear: { "apprentice-staff": 1 }, equipped: { sword: "apprentice-staff" }, classQuest: { doneAt: 0 } };
+// The Group Heal pair's HP: room for one full heal each (25 of the Mage's 28, 50 of the friend's 60), and otherwise as
+// much as they can have. At 5 HP a snail felled the Mage before the heal (#885's CI shard), and then the friend while
+// the Mage charged (run 48945541314, 12 Dec 2026).
+const HEAL_HP = 100;
+const HEAL_MAGE_ROW = { level: 12, hp: HEAL_HP, job: "mage", jobSkills: [{ id: "groupheal", level: 1 }], gear: { "apprentice-staff": 1 }, equipped: { sword: "apprentice-staff" }, classQuest: { doneAt: 0 } };
 const CLASSED = { level: 12, job: "archer", jobSkills: [{ id: "doubleshot", level: 2 }, { id: "rollshot", level: 1 }], gear: { "apprentice-bow": 1 }, equipped: { sword: "apprentice-bow" }, classQuest: { doneAt: 0 } };
 const SKILLS_BEGINNER_ROW = { level: 6, skills: [{ id: "heavy", level: 2 }, { id: "dash", level: 1 }], gear: { "bronze-sword": 1 }, equipped: { sword: "bronze-sword" } };
 const SKILLS_CLASSED_ROW = { level: 16, job: "warrior", jobSkills: [{ id: "cleave", level: 4 }, { id: "rush", level: 2 }], gear: { "apprentice-greatsword": 1 }, equipped: { sword: "apprentice-greatsword" }, classQuest: { doneAt: 0 } };
@@ -398,8 +400,10 @@ const plainsRows = (now) => [
   plainsRow(person(LEVEL_UP_WATCHER).email, now, { kills: 70, ...FIGHTER_GEAR[2] }),
   ...LEVEL_UP_PEOPLE.map((i) => plainsRow(person(i).email, now, { exp: ONE_KILL_TO_LV2 })),
   plainsRow(person(MAP_ZOOM_PERSON).email, now, { kills: 70, ...FIGHTER_GEAR[2] }),
-  plainsRow(person(HEAL_MAGE).email, now, { kills: 120, ...HEAL_MAGE_ROW, jobSince: now - DAY }),
-  plainsRow(person(HEAL_FRIEND).email, now, { kills: 120, ...FIGHTER_GEAR[2], level: 12, hp: 5 }),
+  ...HEAL_PAIRS.flatMap(({ mage, friend }) => [
+    plainsRow(person(mage).email, now, { kills: 120, ...HEAL_MAGE_ROW, jobSince: now - DAY }),
+    plainsRow(person(friend).email, now, { kills: 120, ...FIGHTER_GEAR[2], level: 12, hp: HEAL_HP }),
+  ]),
   plainsRow(person(SKILLS_BEGINNER).email, now, { kills: 60, ...SKILLS_BEGINNER_ROW }),
   plainsRow(person(SKILLS_CLASSED).email, now, { kills: 400, ...SKILLS_CLASSED_ROW, jobSince: now - DAY }),
   plainsRow(person(SKILLS_SPENDER).email, now, { kills: 500, ...SKILLS_SPENDER_ROW, jobSince: now - DAY }),

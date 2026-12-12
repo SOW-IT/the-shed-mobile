@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-import { mkdirSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
-import { HEAL_FRIEND, HEAL_MAGE, person } from "../../lib/sweepSeedData.mjs";
+import { HEAL_PAIRS, person } from "../../lib/sweepSeedData.mjs";
 
 const arg = (name) => {
   const index = process.argv.indexOf(`--${name}`);
@@ -18,8 +18,18 @@ const SELF_HEAL = 25;
 const OTHERS_HEAL = 50;
 const FULL_HOLD_MS = 1700;
 const CLOSE_ENOUGH = 1.2;
+const OFF_THE_GATE = 3;
 
 mkdirSync(OUT, { recursive: true });
+// A fresh pair each run: a heal stays healed, and the same pair's fifth run had no HP left to heal.
+const RUNS = `${OUT}/.plains-group-heal-runs`;
+const run = existsSync(RUNS) ? Number(readFileSync(RUNS, "utf8")) || 0 : 0;
+writeFileSync(RUNS, String(run + 1));
+if (run >= HEAL_PAIRS.length) {
+  console.log(`✘ run ${run + 1}: the seed has ${HEAL_PAIRS.length} Group Heal pairs, one a run, and each has been healed now. Seed again for more runs.`);
+  process.exit(1);
+}
+const PAIR = HEAL_PAIRS[run];
 
 const browser = await chromium.launch();
 const failures = [];
@@ -31,7 +41,7 @@ const expect = async (page, what, ok) => {
 };
 
 const traceFrames = () => {
-  window.healSeen = { me: null, others: [], heals: [], charging: null, now: 0 };
+  window.healSeen = { me: null, others: [], heals: [], hurts: [], charging: null, now: 0 };
   window.healGap = (id) => {
     const { me, others } = window.healSeen;
     const them = others.find((f) => f.id === id);
@@ -40,12 +50,17 @@ const traceFrames = () => {
   window.plainsTrace = (frame) => {
     const seen = window.healSeen;
     seen.now = frame.now;
-    seen.me = { id: frame.me.id, x: frame.me.x, z: frame.me.z };
+    seen.me = { id: frame.me.id, x: frame.me.x, z: frame.me.z, hp: frame.me.hp };
     seen.others = frame.others.map((f) => ({ id: f.id, x: f.x, z: f.z }));
     seen.charging = frame.skills.charging;
     for (const effect of frame.effects) {
       if (effect.kind !== "heal" || effect.potion || seen.heals.some((h) => h.id === effect.id)) continue;
       seen.heals.push({ id: effect.id, fighter: effect.fighter, amount: effect.amount, at: effect.at });
+    }
+    // Hits this fighter takes: a snail in The Plains 1 can bump the friend while the heal lands.
+    for (const effect of frame.effects) {
+      if (effect.kind !== "damage" || !effect.mine || seen.hurts.some((h) => h.id === effect.id)) continue;
+      seen.hurts.push({ id: effect.id, damage: Number(effect.text) || 0 });
     }
   };
 };
@@ -57,9 +72,18 @@ const hpText = () => {
   return match ? { hp: Number(match[1]), top: Number(match[2]) } : null;
 };
 
+// The bar and the hits counted so far, read together once the bar shows the traced frame's HP: read apart, a hit
+// between the two is in the bar and is then allowed for again.
+const barAndHurts = () => {
+  const bar = window.healBar();
+  const { me, hurts } = window.healSeen;
+  return bar !== null && bar.hp === me?.hp ? { ...bar, hurts: hurts.length } : null;
+};
+
 const intoPlains = async (email) => {
   const context = await browser.newContext({ ...PINNED, viewport: { width: 900, height: 430 }, deviceScaleFactor: 2 });
   await context.addInitScript(traceFrames);
+  await context.addInitScript(`window.healBar = ${hpText}`);
   const page = await context.newPage();
   page.setDefaultTimeout(TIMEOUT_MS);
   await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(email)}&secret=${encodeURIComponent(SECRET)}`);
@@ -75,6 +99,12 @@ const intoPlains = async (email) => {
   await page.getByTestId("plains-connecting").waitFor({ state: "detached" });
   await page.waitForFunction(() => window.healSeen.me !== null);
   await page.waitForFunction(hpText);
+  // Off the arrival spot, away from the gate back to the Garden (as plains-party does): that spot is 1.7 from the
+  // gate, whose pad reaches 0.8, and a snail's bump knocks a fighter 1 back onto it, home 1.5 s later.
+  const fromX = await page.evaluate(() => window.healSeen.me.x);
+  await page.keyboard.down("ArrowRight");
+  await page.waitForFunction(({ fromX, off }) => window.healSeen.me.x - fromX >= off, { fromX, off: OFF_THE_GATE }, { timeout: 8000 }).catch(() => console.log("stepping off the arrival spot stopped short"));
+  await page.keyboard.up("ArrowRight");
   return page;
 };
 
@@ -104,14 +134,14 @@ const healRingKey = (page) =>
   }, undefined, { timeout: 30_000 }).then((handle) => handle.jsonValue());
 
 try {
-  const mage = await intoPlains(person(HEAL_MAGE).email);
-  const friend = await intoPlains(person(HEAL_FRIEND).email);
+  const mage = await intoPlains(person(PAIR.mage).email);
+  const friend = await intoPlains(person(PAIR.friend).email);
   const [mageId, friendId] = await Promise.all([mage, friend].map((page) => page.evaluate(() => window.healSeen.me.id)));
   console.log(`Mage ${mageId}, friend ${friendId}`);
   const apart = await walkTo(friend, mageId);
   console.log(`the friend stands ${apart.toFixed(2)} units from the Mage`);
 
-  const [mageBefore, friendBefore] = await Promise.all([mage.evaluate(hpText), friend.evaluate(hpText)]);
+  const [mageBefore, friendBefore] = await Promise.all([mage, friend].map((page) => page.waitForFunction(barAndHurts).then((h) => h.jsonValue())));
   console.log(`before: Mage ${mageBefore.hp} / ${mageBefore.top}, friend ${friendBefore.hp} / ${friendBefore.top}`);
   // A defeated fighter can't charge or be healed: say so, rather than time out waiting for the charge.
   if (!(mageBefore.hp > 0 && friendBefore.hp > 0)) throw new Error(`a fighter was defeated before the heal (Mage ${mageBefore.hp}, friend ${friendBefore.hp})`);
@@ -133,11 +163,18 @@ try {
   await expect(mage, `the Mage heals itself ${selfWants} HP (got ${mageSelf?.amount})`, mageSelf?.amount === selfWants);
   await expect(friend, `the friend in the circle is healed ${othersWants} HP, twice the Mage's 25 (got ${friendSelf?.amount})`, friendSelf?.amount === othersWants && othersWants > SELF_HEAL);
   await expect(mage, `the Mage sees the friend's heal as ${othersWants} (got ${mageSawFriend?.amount})`, mageSawFriend?.amount === othersWants);
-  await expect(friend, "the friend's own HP bar rises by the heal", friend.waitForFunction((want) => {
-    const bars = document.querySelector('[data-testid="plains-bars"]');
-    const label = [...(bars?.querySelectorAll("*") ?? [])].find((el) => /^\d+ \/ \d+$/.test(el.textContent ?? ""));
-    return Number(/^(\d+)/.exec(label?.textContent ?? "")?.[1]) >= want;
-  }, friendBefore.hp + othersWants, { timeout: 5000 }).then(() => true, () => false));
+  // Less whatever hit the friend since its bar was read: a snail's 1 HP bump while the heal landed left the bar at
+  // 54 of the 55 wanted (run 48712334833, 11 Dec 2026), with the heal itself right.
+  const barRose = await friend
+    .waitForFunction(({ was, heal, hurtsBefore }) => {
+      const shown = window.healBar()?.hp;
+      if (shown === undefined || shown !== window.healSeen.me.hp) return null;
+      const hurt = window.healSeen.hurts.slice(hurtsBefore).reduce((sum, h) => sum + h.damage, 0);
+      return shown >= was + heal - hurt ? { shown, hurt } : null;
+    }, { was: friendBefore.hp, heal: othersWants, hurtsBefore: friendBefore.hurts }, { timeout: 5000 })
+    .then((h) => h.jsonValue(), () => null);
+  if (barRose?.hurt) console.log(`the friend took ${barRose.hurt} HP of hits as the heal landed; its bar shows ${barRose.shown}`);
+  await expect(friend, "the friend's own HP bar rises by the heal", barRose !== null);
 } catch (error) {
   failures.push(failureLine(error));
   for (const [i, context] of browser.contexts().entries())

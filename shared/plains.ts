@@ -1487,6 +1487,8 @@ export type Fighter = {
   autoLock: boolean;
   push: Push | null;
   portalSince: number | null;
+  /** A monster's push put it where it stands, and it hasn't moved itself since: a gate there doesn't count down (`standOnPortal`). */
+  shoved: boolean;
   dead: boolean;
   gear: Equipped;
   reportsTouch: boolean;
@@ -1553,7 +1555,8 @@ export type Volley = Spot & { at: number; every: number; ticks: number; landed: 
 /** A healing circle that stays: heals everyone on it each `every` ms, `ticks` times. */
 export type Haven = Spot & { at: number; every: number; ticks: number; landed: number; radius: number; amount: number; others: number };
 
-export type Push = { x: number; z: number; speed: number; left: number; wait: number };
+/** `shoved`: a monster's push on a fighter, not its own dash or lunge. */
+export type Push = { x: number; z: number; speed: number; left: number; wait: number; shoved?: boolean };
 
 export type Monster = {
   id: number;
@@ -2024,6 +2027,7 @@ export const newFighter = (id: string, progress: Progress, at: Spot, now: number
   autoLock: true,
   push: null,
   portalSince: null,
+  shoved: false,
   dead: false,
   gear: { ...gear },
   reportsTouch: false,
@@ -2443,6 +2447,8 @@ export const walkStep = (at: Spot, stick: Spot, dt: number, map: PlainsMap, job?
 };
 
 const moveFighter = (f: Fighter, dt: number, map: PlainsMap, now: number) => {
+  // Still steering through the push counts as moving yourself: they'd walk on the moment it ends.
+  if (f.push) f.shoved = f.push.shoved === true && !stickPushed(f.input.stick);
   if (slide(f, dt, map)) {
     f.walking = false;
     return;
@@ -2464,12 +2470,14 @@ const moveFighter = (f: Fighter, dt: number, map: PlainsMap, now: number) => {
     f.x = walked.x;
     f.z = walked.z;
     f.walking = true;
+    f.shoved = false;
     return;
   }
   if (walkTo) {
     const arrived = moveToward(f, inBounds(walkTo, map), walkSpeed(f.job) * pace * snowPace(map, f) * dt, map);
     if (held !== null) f.heading = held;
     f.walking = !arrived;
+    f.shoved = false;
     if (arrived) f.input.walkTo = null;
     return;
   }
@@ -2929,6 +2937,7 @@ const beginJobCast = (field: Field, f: Fighter, ask: CastAsk, skill: JobSkillId,
     f.x = landed.x;
     f.z = landed.z;
     f.push = null;
+    f.shoved = false;
   } else if (motion.push) f.push = motion.push;
   // Dodge's sidesteps, and Backstab for its stab: it lands touching the monster, which mustn't bump it off first.
   if (isDodgeSkill(skill) || skill === "backstab") f.safe = { from: at, until: at + jobSafeMs(skill, level) };
@@ -3665,8 +3674,10 @@ const hurtWith = (field: Field, f: Fighter, m: Monster, rolled: number, knockbac
   f.hurtAt = field.now;
   f.contactSince = null;
   if (!steady) {
+    // Tapped a gate (older apps) and bumped on the way: it still meant to go, and the push has just ended its walk.
+    const toGate = f.input.walkTo !== null && portalAt(field.map, f.input.walkTo) !== null;
     f.input.walkTo = null;
-    f.push = knockFor(knockFrom, f, fallback, knockback);
+    f.push = { ...knockFor(knockFrom, f, fallback, knockback), shoved: !toGate };
   }
   if (f.portalSince !== null) f.portalSince = field.now;
   events.push({ kind: "hurt", fighter: f.id, damage, ...(blocked > 0 ? { blocked } : {}) });
@@ -4218,6 +4229,10 @@ const moveMonster = (field: Field, m: Monster, dt: number, events: FieldEvent[])
   }
 };
 
+/**
+ * A gate takes whoever stands on it for PORTAL_STAND_MS, but only once they have moved onto it themselves: a monster's
+ * push never starts the wait (Daniel, 12 Dec 2026), it only starts again one already running.
+ */
 const standOnPortal = (field: Field, f: Fighter, events: FieldEvent[]) => {
   const portal = portalAt(field.map, f);
   // A portal into a map above your level doesn't take you (the phone says why): nothing counts down on it.
@@ -4225,6 +4240,8 @@ const standOnPortal = (field: Field, f: Fighter, events: FieldEvent[]) => {
     f.portalSince = null;
     return;
   }
+  if (f.portalSince === null && f.shoved) return;
+  f.shoved = false;
   f.portalSince ??= field.now;
   if (field.now - f.portalSince < PORTAL_STAND_MS) return;
   f.portalSince = null;
