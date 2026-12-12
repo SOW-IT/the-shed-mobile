@@ -14,20 +14,29 @@
 /** How many times the flow opens the Games list while the app loads. */
 export const RELAUNCH_TRIES = 12;
 
+/** The Org screen's menu button, there only when signed in: "Open menu", or "Open menu, 3 to action" (TopBar.tsx). */
+const SIGNED_IN = "Open menu.*";
+
+/** How many times the flow signs in again when the app is still signed out. */
+export const SIGN_IN_RETRIES = 3;
+
 /**
  * The Maestro flow run once the app has been stopped and opened again from
- * Metro: sign in as the admin, as the route pass does, then open the Games
- * list until its first tile shows (the app may still be loading its bundle,
- * and a link opened before it has loaded does nothing).
+ * Metro: open the Games list until its first tile shows (the app may still be
+ * loading its bundle, and a link opened before it has loaded does nothing),
+ * sign in as the admin, check on the Org screen that it worked, and end on the
+ * Games list.
+ *
+ * It used to sign in first, while the app was starting and renewing the
+ * session it had saved, and the sign-in sometimes didn't last: 2 of 9
+ * relaunches left the app signed out (12 Dec 2026). Nothing said so, as it
+ * looked for "Sign in" on the Games list, which never shows those words, and a
+ * later check failed instead (leaderboard-hub, on "You: 31st"). The Org
+ * screen's bar shows "Sign in" signed out and the menu's button signed in.
  * @param {{ bundleId: string, scheme: string, adminEmail: string, secret: string, tries?: number }} options
  */
-export const relaunchFlow = ({ bundleId, scheme, adminEmail, secret, tries = RELAUNCH_TRIES }) =>
-  [
-    `appId: ${bundleId}`,
-    "---",
-    `- openLink: "${scheme}://e2e-auth?email=${encodeURIComponent(adminEmail)}&secret=${secret}"`,
-    "- waitForAnimationToEnd:",
-    "    timeout: 8000",
+export const relaunchFlow = ({ bundleId, scheme, adminEmail, secret, tries = RELAUNCH_TRIES }) => {
+  const openGames = [
     "- repeat:",
     "    while:",
     "      notVisible:",
@@ -39,9 +48,31 @@ export const relaunchFlow = ({ bundleId, scheme, adminEmail, secret, tries = REL
     "          timeout: 5000",
     "- assertVisible:",
     "    id: games-open-hop",
-    '- assertNotVisible: "Sign in"',
+  ];
+  const signIn = [
+    `- openLink: "${scheme}://e2e-auth?email=${encodeURIComponent(adminEmail)}&secret=${secret}"`,
+    "- waitForAnimationToEnd:",
+    "    timeout: 8000",
+    `- openLink: "${scheme}://org"`,
+    "- waitForAnimationToEnd:",
+    "    timeout: 8000",
+  ];
+  return [
+    `appId: ${bundleId}`,
+    "---",
+    ...openGames,
+    ...signIn,
+    "- repeat:",
+    "    while:",
+    `      notVisible: "${SIGNED_IN}"`,
+    `    times: ${SIGN_IN_RETRIES}`,
+    "    commands:",
+    ...signIn.map((line) => `      ${line}`),
+    `- assertVisible: "${SIGNED_IN}"`,
+    ...openGames,
     "",
   ].join("\n");
+};
 
 /**
  * Tracks whether the next check needs a fresh app. `failed(name)` after a

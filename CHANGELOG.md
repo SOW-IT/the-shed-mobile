@@ -8,6 +8,24 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.102] - 2026-12-12
+
+### Fixed
+- **Verify's Pierce check no longer fails beside The Plains' gates.** Its
+  fighter could turn and charge while standing on the gate to the Garden, and
+  be taken home mid-check. It now steps clear of the gates first, and lunges
+  only where the whole lunge fits on the map.
+
+## [2.17.101] - 2026-12-12
+
+### Fixed
+- **Verify on iPhone no longer carries on signed out after a failed check.**
+  The app is restarted after a failure, and it was signed in while still
+  starting, so the sign-in didn't always last: 2 of 9 restarts left it signed
+  out, and a later check failed instead, such as the leaderboard's "You:
+  31st". It now signs in once the app has loaded, checks that it worked, and
+  says so if it didn't.
+
 ## [2.17.100] - 2026-12-12
 
 ### Fixed
