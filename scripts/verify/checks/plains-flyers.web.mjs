@@ -338,9 +338,9 @@ try {
       await page.keyboard.up("Space");
       await page.waitForFunction((id) => { const b = window.seen.birds.find((b) => b.id === id); return !b || b.hp <= 0 || b.aloft; }, id, { timeout: TAKE_OFF_WAIT_MS }).catch(() => {});
       const upNow = await birdOf(page, id);
-      // The room keeps its monsters from run to run and check to check, and every Warrior before this one hit its
-      // bird: a bat worn down to 45 of its 680 HP fell to the first hit instead of taking off (run 48717202843, 11 Dec
-      // 2026, and verify --repeat 6). A fresh one takes its place 4 s later: go for that one.
+      // Sometimes the bird is gone from the frame right after the hit instead of taking off (run 48717202843, 11 Dec
+      // 2026; locally a bat that had its full 680 HP). Why isn't known: Space is held until the drawn HP drops, so more
+      // than one swing may land. Go for another, and log the HP it had, so the next one to look has that to go on.
       if ((!upNow || upNow.hp <= 0) && attempt < BIRD_TRIES) {
         console.log(`the ${bird.kind} ${id} fell or left the frame at the hit instead of taking off (it had ${hpBefore} HP); going for another`);
         continue;
