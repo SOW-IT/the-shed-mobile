@@ -61,6 +61,8 @@ export const isVersionOnlyDiff = (diff) => {
 export const SWEEP_TOOLING = [
   ".github/workflows/ci.yml",
   "scripts/sweep.mjs",
+  "scripts/ci-install-chromium.sh",
+  "scripts/ci-chromium-starts.mjs",
   "scripts/sweep-backend.sh",
   "scripts/sweep-seed.mjs",
   "scripts/sweep-plan.mjs",
