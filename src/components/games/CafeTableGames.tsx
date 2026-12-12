@@ -28,7 +28,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { AccessibilityInfo, Platform, Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } from "react-native";
 import Reanimated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withTiming } from "react-native-reanimated";
 import { CafeBoardView } from "./cafe/CafeBoards";
-import { GameGlyph, GameTiles, SideToken } from "./cafe/CafeParts";
+import { GameGlyph, GameTiles, SideToken, useTurnColours } from "./cafe/CafeParts";
 import { useCafeTheme } from "./cafe/cafeTheme";
 import { type BackGuard, useLeaveAsk } from "./useLeaveAsk";
 
@@ -109,6 +109,7 @@ const Plate = ({
   bot?: boolean;
 }) => {
   const c = useCafeTheme();
+  const turnColours = useTurnColours(kind, side);
   const end = side === "b";
   // On a narrow phone (an iPhone SE) a score and "Your go" don't both fit
   // beside the name; the lit plate and the turn bar already say whose go it is.
@@ -135,7 +136,7 @@ const Plate = ({
             </View>
           ) : null}
           {active && roomy ? (
-            <Text style={[styles.yourGo, { color: c[side].turn }]} numberOfLines={1}>
+            <Text style={[styles.yourGo, { color: turnColours.words }]} numberOfLines={1}>
               {bot ? "Thinking" : "Your go"}
             </Text>
           ) : null}
@@ -190,6 +191,7 @@ const LocalGame = ({ game, names, onMove, onRename, onRematch, onPicker }: { gam
   const live = game.winner === null;
   const on3d = game.kind === "alike" || game.kind === "stones";
   const turn = game.board.turn;
+  const turnColours = useTurnColours(game.kind, turn);
   // Mancala stands on end, as tall as it needs, so it takes the width; so do
   // Memory Match's cards and the 3D boards, which shorten to the room left.
   const boardSize = game.kind === "mancala" || game.kind === "memoryMatch" || on3d ? Math.min(440, width - 28) - 32 : Math.max(240, Math.min(Math.min(440, width - 28) - 32, height - 330));
@@ -219,7 +221,7 @@ const LocalGame = ({ game, names, onMove, onRename, onRematch, onPicker }: { gam
       {live && !(on3d && height < SHORT_SCREEN) ? (
         <View style={[styles.passBar, { backgroundColor: c.activeBg, borderColor: c.activeEdge }]}>
           <SideToken kind={game.kind} side={turn} size={16} />
-          <Text style={[styles.passText, { color: c[turn].turn }]} numberOfLines={1} testID="cafe-local-turn">
+          <Text style={[styles.passText, { color: turnColours.words }]} numberOfLines={1} testID="cafe-local-turn">
             {localTurnWords(game, names)}
           </Text>
         </View>

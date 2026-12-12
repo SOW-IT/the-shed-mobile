@@ -4,7 +4,8 @@
 // Then plays: picks up part of a stack and drops it a square at a time, with
 // an Undo on the way, to finish a path; taps the top of a tall stack to place
 // on the empty square behind it; looks through the other player's stack; and
-// plays the first moves of a game against Bot, how-to-play and all. Then by
+// plays the first moves of a game against Bot, how-to-play and all. In light
+// and dark, the piece beside each name is the colour of its stones. Then by
 // touch: a first tap shows the piece and a second places it, and a drag, a
 // tilt or a pinch moves the board without placing or moving anything, with
 // nothing in hand, with a piece showing and with a stack picked up.
@@ -191,6 +192,24 @@ try {
       else await expect(`${name} ${preview}: what each player has left is on show`, Promise.resolve((await id("cafe-stones-left-a").isVisible()) && (await id("cafe-stones-left-b").isVisible())));
       await page.screenshot({ path: `${OUT}/${name}-${preview}.png`, fullPage: true });
     }
+    // Each player is one colour: the piece beside their name, the count of what they have left, and their stones.
+    for (const colorScheme of ["light", "dark"]) {
+      await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
+      await open("stones-stacks");
+      const tops = await page.evaluate(() => {
+        // The last part of a piece drawn is its top face.
+        const top = (selector) => {
+          const all = document.querySelector(selector)?.querySelectorAll("*") ?? [];
+          return [...all].map((part) => getComputedStyle(part).backgroundColor).filter((colour) => colour !== "rgba(0, 0, 0, 0)").pop() ?? "nothing";
+        };
+        const beside = (side) => top(`[data-testid="cafe-local-plate-${side}"] [data-testid^="cafe-token-"]`);
+        const left = (side) => top(`[data-testid="cafe-stones-left-${side}"]`);
+        return { a: [beside("a"), left("a")], b: [beside("b"), left("b")] };
+      });
+      await expect(`${name} ${colorScheme}: each player's name has their own stone beside it (${JSON.stringify(tops)})`, Promise.resolve(tops.a[0] === tops.a[1] && tops.b[0] === tops.b[1] && tops.a[0] !== tops.b[0] && tops.a[0] !== "nothing"));
+      await page.screenshot({ path: `${OUT}/${name}-colours-${colorScheme}.png` });
+    }
+    await page.emulateMedia({ colorScheme: PINNED.colorScheme ?? "light", reducedMotion: "reduce" });
     // With a stack picked up, its five number buttons are the narrowest things to tap.
     await open("stones-stacks");
     await tap(square(13));

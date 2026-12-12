@@ -19,6 +19,7 @@ import {
   pickUp,
   stackOf,
   STONE_KINDS,
+  stoneColour,
   STONES_QUIET_LIMIT,
   STONES_SIZE,
   stonesLeft,
@@ -59,7 +60,7 @@ const STEP_MS = 320;
 
 const sideOf = (mark: StoneMark): Side => (mark === 1 ? "a" : "b");
 const markOf = (side: Side): StoneMark => (side === "a" ? 1 : 2);
-const stoneOf = (mark: StoneMark) => (mark === 1 ? ("clay" as const) : ("slate" as const));
+const stoneOf = (mark: StoneMark) => stoneColour(sideOf(mark));
 
 const KIND_NAMES: Record<StoneKind, { button: string; name: string }> = {
   flat: { button: "Flat", name: "flat stone" },

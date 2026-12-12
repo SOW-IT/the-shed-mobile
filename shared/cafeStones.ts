@@ -5,6 +5,8 @@
 // straight line, dropping some on each square they cross. Pure functions,
 // shared by the server and the offline game.
 
+import type { Side } from "./cafeGames";
+
 export const STONES_SIZE = 5;
 export const STONES_SQUARES = STONES_SIZE * STONES_SIZE;
 export const STONES_EACH = 21;
@@ -39,6 +41,9 @@ export const stackOf = (cell: number): StoneStack => {
   for (let bits = Math.floor(cell / 4); bits > 1; bits = Math.floor(bits / 2)) owners.push(bits % 2 === 0 ? 1 : 2);
   return { owners: owners.reverse(), top: STONE_KINDS[cell % 4] };
 };
+
+/** The colour of a player's stones. */
+export const stoneColour = (side: Side) => (side === "a" ? "clay" : "slate");
 
 /** Who a stack belongs to: whoever's piece is on top. */
 export const ownerOf = (stack: StoneStack): StoneMark | undefined => stack.owners[stack.owners.length - 1];
