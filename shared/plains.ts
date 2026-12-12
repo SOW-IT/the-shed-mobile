@@ -4229,12 +4229,20 @@ const moveMonster = (field: Field, m: Monster, dt: number, events: FieldEvent[])
   }
 };
 
+/** Two decimals is a hundredth of a unit, under a pixel at any zoom: full precision was most of each message. */
+export const round2 = (n: number) => Math.round(n * 100) / 100;
+/** The spot phones are told something is at. */
+export const spot2 = (at: Spot): Spot => ({ x: round2(at.x), z: round2(at.z) });
+
 /**
  * A gate takes whoever stands on it for PORTAL_STAND_MS, but only once they have moved onto it themselves: a monster's
  * push never starts the wait (Daniel, 12 Dec 2026), it only starts again one already running.
+ *
+ * Judged on the spot the phones are told (`spot2`): a phone travels only when that spot is on the gate too, so a
+ * fighter on the rim by the exact spot and off it by the told one waited for ever, the bar starting over (#920's CI).
  */
 const standOnPortal = (field: Field, f: Fighter, events: FieldEvent[]) => {
-  const portal = portalAt(field.map, f);
+  const portal = portalAt(field.map, spot2(f));
   // A portal into a map above your level doesn't take you (the phone says why): nothing counts down on it.
   if (!portal) {
     f.portalSince = null;

@@ -339,6 +339,9 @@ const RUINS_LEVEL = { level: 31, job: "warrior", gear: { "champion-greatsword": 
 // Lv. 50, the top: monsters hit as hard at any level, so only max HP grows with it (38% over Lv. 35). At Lv. 35 the
 // Warrior fell in every run of the boss check, at times before the Golem King's far moves came round (9 Dec).
 const GOLEM_FIGHTER_ROW = { level: 50, job: "warrior", gear: { "champion-greatsword": 1, "runed-helmet": 1, "runed-plate": 1 }, equipped: { sword: "champion-greatsword", helmet: "runed-helmet", body: "runed-plate" }, classQuest: { doneAt: 0 } };
+// Potions for a boss's fighter, in its potion slot (plainsBossCheck.mjs drinks them): it waits a minute or more for the
+// boss among the map's own monsters. As many as anyone can carry, so every run on one backend has some.
+export const BOSS_FIGHTER_POTIONS = { potions: { "grand-elixir": 100 }, potionSlot: "grand-elixir" };
 // The Outpost buyer sells a spare Leather cap to Daniel Kim a run and buys it back from Wilfred before the check ends.
 // It also sells one spoil stack, which nothing in the app can buy back: verify runs a check up to three times on one
 // backend (--repeat asks for more), and five stacks keep five runs' sales real.
@@ -423,11 +426,11 @@ const plainsRows = (now) => [
   ...[BOSS_MONKEY_FIGHTER, BOSS_BULL_FIGHTER, CHARGE_PERSON].map((i) => plainsRow(person(i).email, now, { kills: 900, level: 30, ...WARRIOR_KIT, jobSkills: WARRIOR_MAXED, jobSince: now - DAY })),
   plainsRow(person(TOP_GEAR_PERSON).email, now, { kills: 900, ...TOP_GEAR_ROW, jobSince: now - DAY }),
   plainsRow(person(RUINS_PERSON).email, now, { kills: 900, ...RUINS_LEVEL, jobSince: now - DAY }),
-  plainsRow(person(BOSS_GOLEM_FIGHTER).email, now, { kills: 900, ...GOLEM_FIGHTER_ROW, jobSkills: WARRIOR_MAXED, jobSince: now - DAY }),
+  plainsRow(person(BOSS_GOLEM_FIGHTER).email, now, { kills: 900, ...GOLEM_FIGHTER_ROW, ...BOSS_FIGHTER_POTIONS, jobSkills: WARRIOR_MAXED, jobSince: now - DAY }),
   plainsRow(person(RUINS_IOS_PERSON).email, now, { kills: 900, ...RUINS_LEVEL, level: 35, jobSince: now - DAY }),
   plainsRow(person(MOUNTAINS_PERSON).email, now, { kills: 900, ...RUINS_LEVEL, level: 43, jobSince: now - DAY }),
   plainsRow(person(MOUNTAINS_IOS_PERSON).email, now, { kills: 900, ...RUINS_LEVEL, level: 43, jobSince: now - DAY }),
-  plainsRow(person(BOSS_YETI_FIGHTER).email, now, { kills: 900, ...GOLEM_FIGHTER_ROW, jobSkills: WARRIOR_MAXED, jobSince: now - DAY }),
+  plainsRow(person(BOSS_YETI_FIGHTER).email, now, { kills: 900, ...GOLEM_FIGHTER_ROW, ...BOSS_FIGHTER_POTIONS, jobSkills: WARRIOR_MAXED, jobSince: now - DAY }),
   ...AWAKENING_PEOPLE.map((i) => plainsRow(person(i).email, now, { level: 30, hp: 250, ...WARRIOR_KIT, jobSkills: WARRIOR_MAXED, jobSince: now - DAY, combat: { ult: 1 } })),
   ...BONFIRE_PEOPLE.map((i) => plainsRow(person(i).email, now, { level: 30, hp: 250, ...WARRIOR_KIT, jobSince: now - DAY })),
   ...FLYERS_PEOPLE.map((i) => plainsRow(person(i).email, now, { ...GOLEM_FIGHTER_ROW, jobSince: now - DAY })),

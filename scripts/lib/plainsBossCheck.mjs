@@ -43,6 +43,17 @@ const SPOT_MARGIN_PX = 28;
 // Where the Warrior stands for moves made only from further off (the Golem King's boulders, 3 to 7 units): up close a
 // boss with a stomp always stomps once it can (shared/plains.ts, the stomp before pickMove), so those never come.
 const FAR_BAND = { min: 4, max: 6.5 };
+// The Warrior drinks below this. While it waits a minute or more for the boss, the map's own monsters hit it again and
+// again: a Lv. 50 one could meet the Great Yeti half beaten and fall before a far move came (#920's CI).
+const DRINK_BELOW_HP = 400;
+const POTION_KEY = "1";
+// The map's edges (MAP_BOUNDS in shared/plains.ts), and how near both of one corner's counts as backed into it. Stepping
+// away from the boss, or from the gate by that corner, only pushes into the fence there, and a boss that close makes no
+// far move: so the Warrior walks out along the fence until it is OUT_OF_CORNER_X from the middle.
+const EDGES = { x: 11.4, top: -8, bottom: 9.3 };
+const CORNER = 0.5;
+const OUT_OF_CORNER_X = 6;
+const OUT_OF_CORNER_STEPS = 14;
 const QUIET_FRAMES = 6;
 const ROOMY = { width: 900, height: 700 };
 
@@ -75,7 +86,7 @@ const traceFrames = ({ kind, starMarks }) => {
   window.plainsTrace = (frame) => {
     const seen = window.seen;
     seen.now = frame.now;
-    seen.me = { x: frame.me.x, z: frame.me.z, dead: frame.me.dead };
+    seen.me = { x: frame.me.x, z: frame.me.z, hp: frame.me.hp, dead: frame.me.dead };
     const boss = frame.monsters.find((m) => m.kind === kind);
     seen.boss = boss ? { id: boss.id, x: boss.x, z: boss.z, hp: boss.hp, move: boss.move ?? null, stompAt: boss.stompAt ?? null, stompAgain: boss.stompAgain === true } : null;
     for (const effect of frame.effects) if (effect.kind === "banner" && !seen.banners.includes(effect.text)) seen.banners.push(effect.text);
@@ -171,7 +182,14 @@ const keysFor = (dx, dz, dead, minusZ) => {
   return keys;
 };
 
+/** Drinks, as a player would, once the Warrior is hurt enough. A fighter seeded with no potions has nothing to drink. */
+const drinkIfHurt = async (page) => {
+  const me = await page.evaluate(() => window.seen.me);
+  if (me && !me.dead && me.hp < DRINK_BELOW_HP) await page.keyboard.press(POTION_KEY);
+};
+
 const stepWith = async (page, keys) => {
+  await drinkIfHurt(page);
   for (const key of keys) await page.keyboard.down(key);
   await page.waitForFunction((at) => window.seen.now >= at, (await page.evaluate(() => window.seen.now)) + STEP_MS);
   for (const key of keys) await page.keyboard.up(key);
@@ -229,8 +247,27 @@ const walkUpTo = async (page, minusZ, deadline) => {
   return false;
 };
 
-/** Keeps the Warrior FAR_BAND off the boss: a step away when closer, toward when further. Whether it stepped. */
-const holdOff = async (page, minusZ) => {
+const cornered = (me) => EDGES.x - Math.abs(me.x) < CORNER && (me.z - EDGES.top < CORNER || EDGES.bottom - me.z < CORNER);
+
+/**
+ * Out of a corner the boss has the Warrior backed into, along the fence. Whether it was in one. `look` runs after each
+ * step: the way out takes about 2 s, and a Great Yeti's breath comes and goes in 1 (CodeRabbit on #922).
+ */
+const leaveCorner = async (page, minusZ, look) => {
+  const at = await page.evaluate(() => (window.seen.boss && window.seen.me ? { me: window.seen.me, boss: window.seen.boss } : null));
+  if (!at || !cornered(at.me) || Math.hypot(at.boss.x - at.me.x, at.boss.z - at.me.z) >= FAR_BAND.min) return false;
+  for (let step = 0; step < OUT_OF_CORNER_STEPS; step++) {
+    const me = await page.evaluate(() => window.seen.me);
+    if (!me || me.dead || Math.abs(me.x) <= OUT_OF_CORNER_X) break;
+    await stepWith(page, keysFor(-me.x, 0, 0, minusZ));
+    await look();
+  }
+  return true;
+};
+
+/** Keeps the Warrior FAR_BAND off the boss: a step away when closer, toward when further. Whether it stepped. `look`: see leaveCorner. */
+const holdOff = async (page, minusZ, look) => {
+  if (await leaveCorner(page, minusZ, look)) return true;
   if (await clearGate(page, minusZ)) return true;
   const at = await page.evaluate(() => (window.seen.boss && window.seen.me ? { me: window.seen.me, boss: window.seen.boss } : null));
   if (!at) return false;
@@ -281,12 +318,21 @@ export const meetBoss = async ({ base, who, name, map, title, kind, label, banne
     const waitUntil = Math.min(Date.now() + BOSS_WAIT_MS, until);
     while (!(await page.evaluate(() => window.seen.boss !== null))) {
       if (Date.now() > waitUntil) throw new Error(`no ${name} came within ${BOSS_WAIT_MS / 1000} s`);
+      await drinkIfHurt(page);
       if (!(await clearGate(page, minusZ))) await page.waitForFunction(() => window.seen.boss !== null, undefined, { timeout: WATCH_SLICE_MS }).catch(() => {});
     }
     if (!wasHere) await expect(page, `the banner reads "${banner}" as it comes`, page.waitForFunction((text) => window.seen.banners.includes(text), banner, { timeout: 5000 }).then(() => true, () => false));
     await page.screenshot({ path: `${out}/${name}-arrives.png` });
 
     const seen = new Set();
+    /** Photographs a move on screen now that hasn't been seen yet, if there is one. */
+    const look = async () => {
+      const left = moves.filter((move) => !seen.has(move));
+      const found = await page.evaluate((names) => names.find((move) => window.bossShows[move]()) ?? null, left);
+      if (!found) return;
+      seen.add(found);
+      await page.screenshot({ path: `${out}/${name}-${found}.png` });
+    };
     // The Warrior falls to the boss and the monsters round it on most runs (9 Dec: every run here, Giant Bull and
     // Golem King alike), at times before a far move comes round. Then it comes back from the Garden for one more round,
     // only for what the check needs (a move, and a far move where it has them): a second round costs about 2 minutes.
@@ -312,20 +358,17 @@ export const meetBoss = async ({ base, who, name, map, title, kind, label, banne
       let attacking = false;
       while (seen.size < moves.length && Date.now() < until && !(await page.evaluate(() => window.seen.me?.dead === true || window.seen.boss === null))) {
         const left = moves.filter((move) => !seen.has(move));
+        await drinkIfHurt(page);
         provoked ||= (await page.evaluate(() => window.seen.boss?.hp ?? null)) < fullHp;
         // Once hit, far moves first, kept FAR_BAND off and not attacking, while the Warrior is still whole: up close
         // the boss's touch and slam beat it sooner. Then the attack held, so it closes in.
         if (provoked && left.some((move) => farMoves.includes(move))) {
           if (attacking) await page.keyboard.up("Space");
           attacking = false;
-          if (await holdOff(page, minusZ)) {
+          if (await holdOff(page, minusZ, look)) {
             // A step blocked by a tree still counts as steering, and a barrage can come and go over a few of them:
             // look for a move after each (CodeRabbit on #874).
-            const during = await page.evaluate((names) => names.find((move) => window.bossShows[move]()) ?? null, left);
-            if (during) {
-              seen.add(during);
-              await page.screenshot({ path: `${out}/${name}-${during}.png` });
-            }
+            await look();
             continue;
           }
         } else if (!attacking) {

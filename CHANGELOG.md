@@ -8,6 +8,13 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.105] - 2026-12-13
+
+### Fixed
+- **The Plains: a map gate always takes you through.** Stopping on the very
+  edge of a gate could leave you there with its bar filling and starting over.
+  Now the bar only shows where the gate will take you. No app update needed.
+
 ## [2.17.104] - 2026-12-13
 
 ### Added
