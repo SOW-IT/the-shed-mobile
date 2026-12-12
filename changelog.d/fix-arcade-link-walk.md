@@ -1,2 +1,0 @@
-### Fixed
-- **Opening the arcade from a link, or tapping it, always walks you over to it.** About one person in eight arrives in the Garden on a spot so close to where a crowd at the arcade would stand that the app took them to be there already, and left them on the path with the games open. Now only someone who walked to a spot at the arcade counts as there, and they still keep it. The arcade and where you arrive haven't moved.
