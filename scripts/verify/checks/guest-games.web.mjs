@@ -39,7 +39,7 @@ const run = async (label, options, steps) => {
   const id = (testId) => page.getByTestId(testId).first();
   const button = (name) => page.getByRole("button", { name, exact: true }).last();
   const shows = (locator, timeout = 20_000) => locator.waitFor({ timeout }).then(() => true, () => false);
-  const shot = (name) => page.evaluate(() => document.fonts.ready).then(() => page.screenshot({ path: `${OUT}/${label}-${name}.png` }));
+  const shot = (name) => page.evaluate(() => document.fonts.ready).then(() => page.screenshot({ path: `${OUT}/guest-games-${label}-${name}.png` }));
   const expect = async (what, ok) => {
     if (await ok) return;
     failures.push(`${label}: ${what}`);
@@ -68,7 +68,6 @@ const run = async (label, options, steps) => {
 /** Plays Mystic Man by leaving it alone until it runs into something, and gives the score. */
 const playMysticMan = async ({ page, id }) => {
   await id("game-play-area").waitFor();
-  await page.getByText(/to start$/).first().waitFor();
   await page.keyboard.press("Space");
   await id("game-over").waitFor({ timeout: 120_000 });
   return Number((await id("game-final-score").textContent())?.replace(/,/g, ""));
@@ -96,6 +95,13 @@ await run("phone", { viewport: SE, colorScheme: "light" }, async (on) => {
   await expect("Sign in opens the sign-in menu", shows(signIn));
   const menu = await signIn.boundingBox();
   await expect("the sign-in menu is on the screen", Promise.resolve(menu !== null && menu.x >= 0 && menu.x + menu.width <= SE.width && menu.y + menu.height <= SE.height));
+  // It fades in: read and photograph it once it's there.
+  await page.waitForFunction((words) => {
+    let el = [...document.querySelectorAll("[aria-label]")].find((node) => node.getAttribute("aria-label") === words) ?? null;
+    let opacity = el ? 1 : 0;
+    for (; el; el = el.parentElement) opacity *= Number(getComputedStyle(el).opacity);
+    return opacity > 0.99;
+  }, "Sign in with your SOW account");
   await shot("3-sign-in-menu");
   await page.mouse.click(SE.width / 2, SE.height - 20);
   await expect("a tap outside closes it", signIn.waitFor({ state: "hidden" }).then(() => true, () => false));
