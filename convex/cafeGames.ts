@@ -3,6 +3,7 @@ import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, mutation, query, type MutationCtx } from "./_generated/server";
 import {
+  appPlays,
   applyMove,
   CAFE_AWAY_GRACE_MS,
   CAFE_CHALLENGE_MS,
@@ -22,6 +23,7 @@ import {
   type CafeGameKind,
   type Side,
   timeOut,
+  twoPartTurns,
   type Winner,
 } from "../shared/cafeGames";
 import { dealMemory } from "../shared/cafeMemory";
@@ -322,9 +324,11 @@ export const pick = mutation({
 });
 
 export const respond = mutation({
-  args: { challengeId: v.id("cafeChallenges"), accept: v.boolean() },
+  // `plays` is the games the app has. An older app sends none, and would show
+  // a game it doesn't have as nothing at all, so it's turned away from one.
+  args: { challengeId: v.id("cafeChallenges"), accept: v.boolean(), plays: v.optional(v.array(v.string())) },
   returns: v.union(okReply, refusedReply),
-  handler: async (ctx, { challengeId, accept }) => {
+  handler: async (ctx, { challengeId, accept, plays }) => {
     const email = await requireEmail(ctx);
     const now = Date.now();
     const row = await theirChallenge(ctx, challengeId, email, now);
@@ -336,6 +340,7 @@ export const respond = mutation({
     }
     if (row.pickedBy === undefined || !isCafeGameKind(row.kind)) return refuse("Pick a game first.");
     if (row.pickedBy === email) return refuse("Waiting for them to answer.");
+    if (!appPlays(row.kind, plays)) return refuse("Update your app to play that one.");
     const me = await requireMe(ctx);
     const picker = await memberByEmail(ctx, row.pickedBy);
     if (!inCafeWith(me.member, picker) || (await blockedEither(ctx, email, picker.email))) return refuse("They've left the Café.");
@@ -356,13 +361,12 @@ export const move = mutation({
     if (!game || !side) return refuse("That isn't your game.");
     const row = await boardOf(ctx, gameId);
     if (game.endedAt !== undefined || !row || !isCafeGameKind(game.kind)) return refuse("That game's over.");
-    // Memory Match's one clock covers both cards: once it has run out, the
-    // scheduled timeout plays the turn, so a late card mustn't beat it there.
-    if (game.kind === "memoryMatch" && now > row.turnEndsAt) return refuse("Time's up.");
+    // One clock covers both moves of a two-part turn: once it has run out, the
+    // scheduled timeout plays the turn, so a late move mustn't beat it there.
+    if (twoPartTurns(game.kind) && now > row.turnEndsAt) return refuse("Time's up.");
     const result = applyMove(game.kind, row.board, side, move, row.layout);
     if (!result.ok) return refuse(result.reason);
     const moves = row.moves + 1;
-    // Memory Match's clock covers both cards of a turn.
     const turnEndsAt = halfTurn(game.kind, result.board) ? row.turnEndsAt : now + CAFE_TURN_MS;
     await ctx.db.patch("cafeBoards", row._id, { board: result.board, moves, turnEndsAt });
     if (result.winner !== undefined) await endGame(ctx, game, result.winner, "played", now);
@@ -609,14 +613,15 @@ const canWatch = async (ctx: Ctx, game: Game, email: string, member: Doc<"worldM
   member !== null && member.roomId === game.roomId && sideOf(game, email) === null && !(await blockedEither(ctx, email, game.a)) && !(await blockedEither(ctx, email, game.b));
 
 export const watch = mutation({
-  args: { gameId: v.id("cafeGames"), visit: v.string() },
+  args: { gameId: v.id("cafeGames"), visit: v.string(), plays: v.optional(v.array(v.string())) },
   returns: v.union(okReply, refusedReply),
-  handler: async (ctx, { gameId, visit }) => {
+  handler: async (ctx, { gameId, visit, plays }) => {
     const email = await requireEmail(ctx);
     const now = Date.now();
     const game = await ctx.db.get("cafeGames", gameId);
     if (!game) return refuse("That game's over.");
     if (sideOf(game, email)) return refuse("That's your game.");
+    if (!appPlays(game.kind, plays)) return refuse("Update your app to watch that one.");
     if (!(await canWatch(ctx, game, email, await memberByEmail(ctx, email)))) return refuse("That game isn't here.");
     const mine = await myWatches(ctx, gameId, email);
     const row = mine.find((watch) => watch.visit === visit);

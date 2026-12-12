@@ -1,0 +1,194 @@
+#!/usr/bin/env node
+// Alike at the Café tables, offline, on the 3D board. Screenshots each
+// seeded board at iPhone SE and Pro Max sizes and measures its squares and
+// tray. Then plays: slides a finger to the winning square and lets go, taps
+// an empty square a tall piece stands in front of, turns the board and
+// places on the same square from the other side, and plays a round against
+// Bot, with a taken square and a taken piece ignored.
+import { mkdirSync, readFileSync } from "node:fs";
+import { chromium } from "playwright";
+import { PINNED } from "../../lib/pinnedBrowser.mjs";
+import { failureLine } from "../../lib/checkError.mjs";
+
+const arg = (name) => {
+  const index = process.argv.indexOf(`--${name}`);
+  return index === -1 ? undefined : process.argv[index + 1];
+};
+const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
+const OUT = arg("out") ?? "check-cafe-alike";
+const seedFile = arg("seed");
+const seed = seedFile ? JSON.parse(readFileSync(seedFile, "utf8")) : null;
+const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
+const TIMEOUT_MS = 60_000;
+const SIZES = [
+  ["se", { width: 320, height: 568 }],
+  ["promax", { width: 430, height: 932 }],
+];
+const PREVIEWS = ["alike", "alike-pick", "alike-end", "alike-draw"];
+
+mkdirSync(OUT, { recursive: true });
+const browser = await chromium.launch();
+const failures = [];
+
+const run = async (page, work) => {
+  const id = (testId) => page.getByTestId(testId).first();
+  const shows = (locator, timeout = 10_000) => locator.waitFor({ timeout }).then(() => true, () => false);
+  const expect = async (what, ok) => {
+    if (!(await ok)) {
+      failures.push(what);
+      await page.screenshot({ path: `${OUT}/failed-${failures.length}.png` });
+    }
+  };
+  const text = async (testId) => (await id(testId).textContent())?.trim() ?? "";
+  const says = (testId, words, timeout = 10_000) => shows(page.getByTestId(testId).getByText(words, { exact: true }), timeout);
+  const label = async (testId) => (await id(testId).getAttribute("aria-label")) ?? "";
+  const labelled = (testId, words) =>
+    page.waitForFunction(([name, part]) => document.querySelector(`[data-testid="${name}"]`)?.getAttribute("aria-label")?.includes(part), [testId, words], { timeout: 10_000 }).then(() => true, () => false);
+  // The board's own touch handling sits over its squares, so tap where they are.
+  const centre = async (testId) => {
+    await id(testId).scrollIntoViewIfNeeded();
+    const box = await id(testId).boundingBox();
+    return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  };
+  const tap = async (testId) => {
+    const { x, y } = await centre(testId);
+    await page.mouse.click(x, y);
+  };
+  const open = async (preview) => {
+    await page.goto(`${BASE}/games/cafe?preview=${preview}`);
+    await id("cafe-board-alike").waitFor({ timeout: 30_000 });
+  };
+  const down = () => page.locator('[data-testid^="table3d-piece-"]').count();
+  await work({ id, shows, expect, text, says, label, labelled, centre, tap, open, down });
+};
+const square = (n) => `cafe-alike-table-square-${n}`;
+
+const signIn = async (page) => {
+  if (!seed) return;
+  await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(seed.people.admin)}&secret=${encodeURIComponent(SECRET)}`);
+  await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
+};
+
+try {
+  for (const [name, viewport] of SIZES) {
+    const page = await browser.newPage({ ...PINNED, viewport, reducedMotion: "reduce" });
+    page.setDefaultTimeout(TIMEOUT_MS);
+    await signIn(page);
+    await run(page, async ({ id, expect, says, text, label, open, down }) => {
+      for (const preview of PREVIEWS) {
+        await open(preview);
+        const ended = preview === "alike-end" || preview === "alike-draw";
+        const standing = { alike: 7, "alike-pick": 8, "alike-end": 12, "alike-draw": 16 }[preview];
+        await expect(`${name} ${preview}: ${standing} pieces stand on the board`, Promise.resolve((await down()) === standing));
+        if (preview === "alike") await expect(`${name} ${preview}: it says to place the piece`, says("cafe-alike-words", "Place this piece"));
+        if (preview === "alike-pick") await expect(`${name} ${preview}: it says to pick one`, says("cafe-alike-words", "Pick the piece they place next"));
+        if (preview === "alike-end") {
+          await expect(`${name} ${preview}: it says which traits won`, says("cafe-alike-words", "All four are tall and hollow."));
+          await expect(`${name} ${preview}: the winning line is marked`, Promise.resolve((await label(square(10))).endsWith("in the winning line") && !(await label(square(1))).includes("winning")));
+          await expect(`${name} ${preview}: the end card shows`, Promise.resolve((await text("cafe-local-result")).includes("Player 1 wins")));
+        }
+        if (preview === "alike-draw") await expect(`${name} ${preview}: a draw`, Promise.resolve((await text("cafe-local-result")).includes("Draw")));
+        const box = await id("cafe-alike-table").boundingBox();
+        await expect(`${name} ${preview}: the board fits the width`, Promise.resolve(box !== null && box.x >= 0 && box.x + box.width <= viewport.width));
+        for (const target of ended ? [square(0)] : [square(0), "cafe-alike-piece-1", "cafe-alike-turn-left"]) {
+          const size = await id(target).boundingBox();
+          await expect(`${name} ${preview}: ${target} is at least 44pt each way`, Promise.resolve(size !== null && size.width >= 44 && size.height >= 44));
+        }
+        await page.screenshot({ path: `${OUT}/${name}-${preview}.png`, fullPage: true });
+        if (name === "se" && !ended) {
+          await id("cafe-alike-tray").scrollIntoViewIfNeeded();
+          const [board, tray] = [await id("cafe-alike-table").boundingBox(), await id("cafe-alike-tray").boundingBox()];
+          await expect(`${name} ${preview}: the board and the whole tray are on screen together`, Promise.resolve(board.y >= -1 && tray.y + tray.height <= viewport.height + 1));
+          await page.screenshot({ path: `${OUT}/${name}-${preview}-tray.png` });
+        }
+      }
+    });
+    await page.close();
+  }
+
+  const page = await browser.newPage({ ...PINNED, viewport: { width: 390, height: 844 }, reducedMotion: "no-preference" });
+  page.setDefaultTimeout(TIMEOUT_MS);
+  await signIn(page);
+  await run(page, async ({ id, shows, expect, says, label, labelled, centre, tap, open, down }) => {
+    // Slide: the piece shows on each square the finger crosses, and lands where it lets go.
+    await open("alike-last");
+    const from = await centre(square(1));
+    const to = await centre(square(5));
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await expect("play: a finger shows the piece on the square", shows(id("cafe-alike-table-preview"), 3_000));
+    await page.mouse.move(to.x, to.y, { steps: 4 });
+    await page.screenshot({ path: `${OUT}/play-preview.png` });
+    await page.mouse.up();
+    await expect("play: letting go places it there and wins", says("cafe-alike-words", "All four are tall and hollow."));
+    await expect("play: not where the finger started", Promise.resolve((await label(square(1))).endsWith("empty")));
+    await expect("play: the end card shows", shows(id("cafe-local-result")));
+    await page.screenshot({ path: `${OUT}/play-won.png` });
+
+    // Square 6 is empty, and the tall piece on square 10 stands in front of it: tap that piece's top.
+    await open("alike");
+    await expect("behind: the square behind the tall piece is empty", Promise.resolve((await label(square(6))).endsWith("empty") && (await label(square(10))).includes("Tall")));
+    const tall = await centre(square(10));
+    const behind = await centre(square(6));
+    await page.mouse.click(tall.x, behind.y + 8);
+    await expect("behind: a tap on the tall piece's top goes to the empty square behind it", labelled(square(6), "piece"));
+
+    // A quarter turn: the back left square comes round to the front left, and a tap there still plays it.
+    await open("alike");
+    const before = await centre(square(0));
+    await id("cafe-alike-turn-left").click();
+    const moved = await page
+      .waitForFunction(
+        ([name, x, y]) => {
+          const box = document.querySelector(`[data-testid="${name}"]`)?.getBoundingClientRect();
+          return box !== undefined && box.y + box.height / 2 > y + 100 && Math.abs(box.x + box.width / 2 - x) < 100;
+        },
+        [square(0), before.x, before.y]
+      )
+      .then(() => true, () => false);
+    await expect("turn: the back left square comes round to the front", Promise.resolve(moved));
+    await expect("turn: the board can be played again once it's round", page.waitForFunction((name) => document.querySelector(`[data-testid="${name}"]`)?.getAttribute("aria-disabled") !== "true", square(0), { timeout: 5_000 }).then(() => true, () => false));
+    await page.screenshot({ path: `${OUT}/turned.png` });
+    await tap(square(0));
+    await expect("turn: a tap on it from the new side plays it", labelled(square(0), "piece"));
+
+    // Against Bot.
+    await page.goto(`${BASE}/games/cafe`);
+    await id("cafe-local-picker-card").waitFor();
+    await id("cafe-local-vs-bot").click();
+    await id("cafe-local-alike").click();
+    await expect("bot: you pick first", says("cafe-alike-words", "Pick the piece they place next"));
+    await tap(square(5));
+    await expect("bot: nothing to place yet, so the board ignores a tap", Promise.resolve((await down()) === 0));
+    await tap("cafe-alike-piece-7");
+    await expect("bot: the piece leaves the tray", labelled("cafe-alike-piece-7", "taken"));
+    await expect("bot: Bot places it and hands you one", says("cafe-alike-words", "Place this piece", 20_000));
+    await expect("bot: your piece is on the board", Promise.resolve((await page.getByTestId("table3d-piece-7").count()) === 1));
+    let taken = -1;
+    for (let n = 0; n < 16 && taken === -1; n++) if (!(await label(square(n))).endsWith("empty")) taken = n;
+    await tap(square(taken));
+    await expect("bot: a taken square is ignored", Promise.resolve((await down()) === 1 && (await id("cafe-alike-words").textContent()) === "Place this piece"));
+    await page.screenshot({ path: `${OUT}/bot-replied.png` });
+    await tap(square(taken === 0 ? 15 : 0));
+    await expect("bot: then it's yours to pick again", says("cafe-alike-words", "Pick the piece they place next"));
+    await tap("cafe-alike-piece-7");
+    await expect("bot: a taken piece is ignored", Promise.resolve((await id("cafe-alike-words").textContent()) === "Pick the piece they place next"));
+    await page.getByRole("button", { name: "Go back", exact: true }).first().click();
+    await expect("bot: Back mid-game asks first", shows(page.getByText("This game ends if you leave.").first()));
+    await page.getByRole("button", { name: "Stay", exact: true }).last().click();
+    await expect("bot: Stay keeps the game", shows(id("cafe-board-alike")));
+  });
+  await page.close();
+} catch (error) {
+  failures.push(failureLine(error));
+} finally {
+  await browser.close();
+}
+
+for (const failure of failures) console.log(`✘ ${failure}`);
+console.log(
+  failures.length === 0
+    ? "Café Alike: each seeded board shows at iPhone SE and Pro Max sizes with 44pt squares and pieces; a finger shows the piece and places it where it lets go, the line and its traits are named, a tall piece doesn't take the tap for the square behind it, the board turns and plays from the other side, Bot places and picks, and Back asks first."
+    : `${failures.length} check(s) failed.`
+);
+process.exit(failures.length === 0 ? 0 : 1);

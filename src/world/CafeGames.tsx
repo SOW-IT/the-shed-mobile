@@ -703,8 +703,8 @@ const CafeSheet = ({
   const sheetWidth = Math.min(400, width - 28);
   const room = height - safe.top - bottom - 12;
   // Mancala stands on end, as tall as it needs, so it takes the width; so do
-  // Memory Match's cards, which shorten to the room left.
-  const boardSize = kind === "mancala" || kind === "memoryMatch" ? sheetWidth - 32 : Math.max(240, Math.min(sheetWidth - 32, room - 300));
+  // Memory Match's cards and Alike's board, which shorten to the room left.
+  const boardSize = kind === "mancala" || kind === "memoryMatch" || kind === "alike" ? sheetWidth - 32 : Math.max(240, Math.min(sheetWidth - 32, room - 300));
   const result = game.result ? (watching ? watcherResultWords(game.result, names) : resultWords(game.result, mine, them)) : null;
   const turn = watching ? watcherTurnWords(game.board.turn, names) : turnWords(game.board.turn, mine, them);
   const myBoxes = kind ? cafeScore(kind, game.board, mine) : null;

@@ -24,10 +24,11 @@ import { fonts } from "@/theme";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withSequence, withSpring, withTiming, type SharedValue } from "react-native-reanimated";
+import { Alike } from "./Alike";
 import { BoardTouch } from "./BoardTouch";
 import { useCafeTheme } from "./cafeTheme";
 
-type BoardProps = {
+export type BoardProps = {
   board: CafeBoard;
   side: Side;
   canMove: boolean;
@@ -38,7 +39,7 @@ type BoardProps = {
   names?: Record<Side, string>;
   /** Mancala: whose pits run down the left, nearest the viewer (their name is on the left too). */
   near?: Side;
-  /** Memory Match: the height the screen has for the board, so its cards fit a small phone. */
+  /** Memory Match and Alike: the height the screen has for the board, so it fits a small phone. */
   room?: number;
 };
 
@@ -167,7 +168,7 @@ const Wood = ({ radius, top, base }: { radius: number; top: string; base: string
   </View>
 );
 
-const pickerFor = (kind: CafeGameKind, board: CafeBoard, size: number) => {
+const pickerFor = (kind: Exclude<CafeGameKind, "alike">, board: CafeBoard, size: number) => {
   const shape = layoutFor(kind, size);
   return (x: number, y: number) => moveAt(shape, board, x, y);
 };
@@ -1002,6 +1003,7 @@ const BOARDS: Record<CafeGameKind, (props: BoardProps) => React.JSX.Element> = {
   reversi: Reversi,
   mancala: Mancala,
   memoryMatch: MemoryMatch,
+  alike: Alike,
 };
 
 export const CafeBoardView = ({ kind, ...props }: BoardProps & { kind: CafeGameKind }) => {

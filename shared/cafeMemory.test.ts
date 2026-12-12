@@ -46,8 +46,8 @@ describe("the deal", () => {
     expect(CAFE_GAMES.memoryMatch.label).toBe("Memory Match");
   });
 
-  test("is offered at the tables, last, and against the bot", () => {
-    expect(CAFE_GAME_ORDER.at(-1)).toBe("memoryMatch");
+  test("is offered at the tables, and against the bot", () => {
+    expect(CAFE_GAME_ORDER).toContain("memoryMatch");
     expect(hasCafeBot("memoryMatch")).toBe(true);
   });
 

@@ -1,6 +1,7 @@
 // Bot, the Café's own player, for offline games against the phone. Each
 // game's move-picking lives in its own file; this is the one list of them.
 import type { CafeBoard, CafeGameKind, Side } from "../cafeGames";
+import { alikeBotMove } from "../cafeAlike";
 import { mancalaBotMove } from "../cafeMancala";
 import { memoryBotMove } from "../cafeMemory";
 import { reversiBotMove } from "../cafeReversi";
@@ -20,6 +21,7 @@ const BOTS: Partial<Record<CafeGameKind, CafeBot>> = {
   fiveInARow: fiveInARowBot,
   reversi: (board, side, random) => reversiBotMove(board.cells, markOf(side), random),
   mancala: (board, side, random) => mancalaBotMove(board.cells, markOf(side), random),
+  alike: (board, _side, random) => alikeBotMove(board.cells, board.hand, random),
   memoryMatch: (board, _side, random, seen) => memoryBotMove(board.cells, board.boxes, seen, random),
 };
 

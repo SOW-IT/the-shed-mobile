@@ -2,6 +2,7 @@ import { CAFE_GAME_ORDER, CAFE_GAMES, type CafeGameKind, type Side } from "@shar
 import { fonts } from "@/theme";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useCafeTheme } from "./cafeTheme";
+import { Solid3D } from "./Solid3D";
 
 const Dot = ({ colour, size }: { colour: string; size: number }) => <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: colour }} />;
 
@@ -76,6 +77,19 @@ export const GameGlyph = ({ kind, size = 22 }: { kind: CafeGameKind; size?: numb
       </View>
     );
   }
+  if (kind === "alike") {
+    // A tall dark round piece behind a short light square one with a hollow top.
+    return (
+      <View style={{ width: size, height: size }}>
+        <View style={[styles.glyphSolid, { left: size * 0.34, top: size * 0.68 }]}>
+          <Solid3D solid={{ shape: "round", w: 0.52, h: 0.82, wood: "dark" }} cell={size} yaw={0} />
+        </View>
+        <View style={[styles.glyphSolid, { left: size * 0.67, top: size * 0.76 }]}>
+          <Solid3D solid={{ shape: "square", w: 0.5, h: 0.3, hollow: true, wood: "light" }} cell={size} yaw={-0.25} />
+        </View>
+      </View>
+    );
+  }
   if (kind === "reversi") {
     // A disc caught mid-turn: half one colour, half the other.
     const disc = size - 6;
@@ -135,5 +149,6 @@ const styles = StyleSheet.create({
   glyphX: { fontSize: 10, fontWeight: "900", lineHeight: 11 },
   glyphBox: { borderWidth: 2, borderRadius: 3 },
   glyphFill: { flex: 1, margin: 2, borderRadius: 2 },
+  glyphSolid: { position: "absolute", width: 0, height: 0 },
   glyphPeg: { position: "absolute", width: 6, height: 6, borderRadius: 3 },
 });

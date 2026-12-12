@@ -82,6 +82,11 @@ describe("previews", () => {
       "memory-pair",
       "memory-miss",
       "memory-end",
+      "alike",
+      "alike-pick",
+      "alike-last",
+      "alike-end",
+      "alike-draw",
     ]);
     expect(previewGame("reversi")).toMatchObject({ kind: "reversi", winner: null });
     expect(previewGame("reversi")?.board.flipped?.length).toBeGreaterThan(0);
@@ -95,6 +100,30 @@ describe("previews", () => {
     expect(previewGame("chess")).toBeNull();
     expect(previewGame(undefined)).toBeNull();
     expect(previewGame("toString")).toBeNull();
+  });
+});
+
+describe("Alike offline", () => {
+  test("each preview opens on a reachable board, on your go", () => {
+    expect(previewGame("alike")).toMatchObject({ kind: "alike", bot: "b", winner: null, board: { turn: "a", hand: 10 } });
+    expect(previewGame("alike-pick")?.board).toMatchObject({ turn: "a" });
+    expect(previewGame("alike-pick")?.board.hand).toBeUndefined();
+    const last = previewGame("alike-last");
+    expect(last).toMatchObject({ winner: null, board: { turn: "a" } });
+    if (last) expect(playLocal(last, 5).winner).toBe("a");
+    expect(previewGame("alike-end")).toMatchObject({ winner: "a", board: { line: [0, 5, 10, 15] } });
+    expect(previewGame("alike-draw")).toMatchObject({ winner: "draw" });
+  });
+
+  test("Bot places your piece and then picks yours, two goes in a row", () => {
+    const picked = playLocal(startLocal("alike", "a", "b"), 16);
+    expect(botsTurn(picked)).toBe(true);
+    const placed = playBot(picked, () => 0.5);
+    expect(botsTurn(placed)).toBe(true);
+    expect(placed.board.cells.filter((piece) => piece !== 0)).toEqual([1]);
+    const handed = playBot(placed, () => 0.5);
+    expect(botsTurn(handed)).toBe(false);
+    expect(handed.board.hand).toBeGreaterThan(1);
   });
 });
 

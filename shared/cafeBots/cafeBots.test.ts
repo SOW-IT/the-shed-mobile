@@ -19,7 +19,8 @@ type Player = "bot" | "random";
 
 /** Any move the rules take, picked at random. */
 const randomMove = (kind: CafeGameKind, board: CafeBoard, random: () => number) => {
-  const tries = board.cells.map((_, i) => i).sort(() => random() - 0.5);
+  // Alike numbers its pieces to pick after its squares.
+  const tries = [...board.cells, ...board.cells].map((_, i) => i).sort(() => random() - 0.5);
   return tries.find((move) => applyMove(kind, board, board.turn, move).ok) ?? null;
 };
 
@@ -31,7 +32,7 @@ const playOut = (kind: CafeGameKind, players: Record<Side, Player>, random: () =
   const turn: Side = random() < 0.5 ? "a" : "b";
   let board: CafeBoard = { ...newBoard(kind), turn };
   // No game here lasts longer than this many moves.
-  const limit = kind === "mancala" ? 400 : board.cells.length + 1;
+  const limit = kind === "mancala" ? 400 : board.cells.length * 2 + 1;
   for (let moves = 0; moves < limit; moves++) {
     const side = board.turn;
     let move: number | null;
@@ -71,7 +72,7 @@ const timeAgain = (kind: CafeGameKind, board: CafeBoard) =>
 // the whole suite with coverage can take several times as long.
 // The games played out here, and how many of each. Memory Match isn't one:
 // its moves need the hidden deal, so its bot is tested in cafeMemory.test.ts.
-const GAMES = { fourInARow: 150, ticTacToe: 300, dotsAndBoxes: 200, fiveInARow: 100, reversi: 100, mancala: 200 } satisfies Partial<Record<CafeGameKind, number>>;
+const GAMES = { fourInARow: 150, ticTacToe: 300, dotsAndBoxes: 200, fiveInARow: 100, reversi: 100, mancala: 200, alike: 200 } satisfies Partial<Record<CafeGameKind, number>>;
 const PLAYED = Object.keys(GAMES) as (keyof typeof GAMES)[];
 const LONG_MS = 120_000;
 

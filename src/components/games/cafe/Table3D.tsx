@@ -46,7 +46,7 @@ export const useTableTurn = (calm: boolean) => {
   return { yaw, turning: yaw !== target, left: () => setQuarters((q) => q - 1), right: () => setQuarters((q) => q + 1) };
 };
 
-export type Piece3D = {
+type Piece3D = {
   key: string;
   /** Where its middle stands, in squares from the board's middle (`squareCentre`), and what it stands on. */
   x: number;

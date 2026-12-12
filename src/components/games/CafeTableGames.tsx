@@ -1,5 +1,5 @@
 import { CAFE_BOT_NAME, hasCafeBot } from "@shared/cafeBots";
-import { CAFE_GAMES, cafeScore, isCafeGameKind, type Side } from "@shared/cafeGames";
+import { CAFE_GAMES, cafeScore, isCafeGameKind, otherSide, type Side } from "@shared/cafeGames";
 import { ConfirmDialog, Screen } from "@/components/ui";
 import { fonts } from "@/theme";
 import { storedValue } from "@/lib/deviceStorage";
@@ -174,6 +174,9 @@ const EndCard = ({ title, win, onRematch, onPicker, calm, score }: { title: stri
   );
 };
 
+/** On a screen shorter than this, Alike leaves out its name: its board, the piece in hand and the tray take the room. */
+const SHORT_SCREEN = 620;
+
 const LocalGame = ({ game, names, onMove, onRename, onRematch, onPicker }: { game: LocalCafeGame; names: LocalNames; onMove: (move: number) => void; onRename: (side: Side, name: string) => void; onRematch: () => void; onPicker: () => void }) => {
   const c = useCafeTheme();
   const calm = useReducedMotion();
@@ -181,8 +184,8 @@ const LocalGame = ({ game, names, onMove, onRename, onRematch, onPicker }: { gam
   const live = game.winner === null;
   const turn = game.board.turn;
   // Mancala stands on end, as tall as it needs, so it takes the width; so do
-  // Memory Match's cards, which shorten to the room left.
-  const boardSize = game.kind === "mancala" || game.kind === "memoryMatch" ? Math.min(440, width - 28) - 32 : Math.max(240, Math.min(Math.min(440, width - 28) - 32, height - 330));
+  // Memory Match's cards and Alike's board, which shorten to the room left.
+  const boardSize = game.kind === "mancala" || game.kind === "memoryMatch" || game.kind === "alike" ? Math.min(440, width - 28) - 32 : Math.max(240, Math.min(Math.min(440, width - 28) - 32, height - 330));
   const winner = game.winner !== null && game.winner !== "draw" ? game.winner : null;
   const boxes = (side: Side) => cafeScore(game.kind, game.board, side);
   const scored = boxes("a") !== null;
@@ -193,12 +196,14 @@ const LocalGame = ({ game, names, onMove, onRename, onRematch, onPicker }: { gam
   }, [passNote]);
   return (
     <View style={[styles.sheet, { backgroundColor: c.sheet, borderColor: c.sheetEdge }]} testID="cafe-local-game">
-      <View style={styles.head}>
-        <GameGlyph kind={game.kind} />
-        <Text style={[styles.title, { color: c.text }]} accessibilityRole="header">
-          {CAFE_GAMES[game.kind].label}
-        </Text>
-      </View>
+      {game.kind === "alike" && height < SHORT_SCREEN ? null : (
+        <View style={styles.head}>
+          <GameGlyph kind={game.kind} />
+          <Text style={[styles.title, { color: c.text }]} accessibilityRole="header">
+            {CAFE_GAMES[game.kind].label}
+          </Text>
+        </View>
+      )}
       <View style={styles.versus}>
         <Plate side="a" names={names} active={live && turn === "a"} winner={winner === "a"} boxes={boxes("a")} onRename={onRename} calm={calm} bot={game.bot === "a"} />
         <Text style={[styles.vs, { color: c.faint }]}>vs</Text>
@@ -226,7 +231,7 @@ const LocalGame = ({ game, names, onMove, onRename, onRematch, onPicker }: { gam
           {passNote}
         </Text>
       ) : null}
-      <CafeBoardView kind={game.kind} board={game.board} side={turn} canMove={live && !botsTurn(game)} onMove={onMove} size={boardSize} room={height - 330} calm={calm} winner={winner} />
+      <CafeBoardView kind={game.kind} board={game.board} side={game.kind === "alike" && game.bot ? otherSide(game.bot) : turn} canMove={live && !botsTurn(game)} onMove={onMove} size={boardSize} room={height - 330} calm={calm} winner={winner} />
       {game.winner !== null ? (
         <EndCard
           title={localResultWords(game.winner, names)}
