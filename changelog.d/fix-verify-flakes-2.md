@@ -5,7 +5,7 @@
     them onto the gate back to the Garden, which took them home while their teammates waited.
   - **plains-group-heal** gets a fresh seeded Mage and friend for each run, so a fourth or fifth run on one backend
     still has HP to heal. It also steps off the arrival spot, and allows for a snail's hit on the friend while the heal
-    lands.
+    lands. Both start at 100 HP: the friend had 5, and a snail could fell them before the heal.
   - **plains-flyers** no longer stands still beside a gate, where a bump could leave it stuck or take it off the map. It
     watches the bat longer when it has seen too few turns. It tries again, up to three times, when the Warrior is felled
     or carried off, or when the bird it hits vanishes (why a bird vanishes at the hit still isn't known).

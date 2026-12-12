@@ -57,7 +57,7 @@ const traceFrames = () => {
       if (effect.kind !== "heal" || effect.potion || seen.heals.some((h) => h.id === effect.id)) continue;
       seen.heals.push({ id: effect.id, fighter: effect.fighter, amount: effect.amount, at: effect.at });
     }
-    // Hits this fighter takes: a snail in The Plains 1 can bump the friend (5 HP) while the heal lands.
+    // Hits this fighter takes: a snail in The Plains 1 can bump the friend while the heal lands.
     for (const effect of frame.effects) {
       if (effect.kind !== "damage" || !effect.mine || seen.hurts.some((h) => h.id === effect.id)) continue;
       seen.hurts.push({ id: effect.id, damage: Number(effect.text) || 0 });

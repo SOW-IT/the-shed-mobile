@@ -270,13 +270,13 @@ describe("the Plains checks' fighters", () => {
     }
   });
 
-  test("each Group Heal pair (one a run, MAX_REPEAT of them): the Mage knows Group Heal and both are hurt enough for a full heal", () => {
+  test("each Group Heal pair (one a run, MAX_REPEAT of them): the Mage knows Group Heal and both are hurt enough for a full heal, yet far from falling", () => {
     expect(HEAL_PAIRS).toHaveLength(MAX_REPEAT);
     for (const pair of HEAL_PAIRS) {
       const mage = rows().plainsProfiles.find((profile) => profile.email === person(pair.mage).email);
       const friend = rows().plainsProfiles.find((profile) => profile.email === person(pair.friend).email);
-      expect(mage).toMatchObject({ level: 12, hp: 40, job: "mage", jobSkills: [{ id: "groupheal", level: 1 }] });
-      expect(friend).toMatchObject({ level: 12, hp: 5 });
+      expect(mage).toMatchObject({ level: 12, hp: 100, job: "mage", jobSkills: [{ id: "groupheal", level: 1 }] });
+      expect(friend).toMatchObject({ level: 12, hp: 100 });
       expect(friend.job).toBeUndefined();
       expect(maxHp(mage.level, "mage") - mage.hp).toBeGreaterThanOrEqual(healCircle(1, Infinity).amount);
       expect(maxHp(friend.level) - friend.hp).toBeGreaterThanOrEqual(healCircle(1, Infinity).others);
