@@ -24,7 +24,8 @@
 #     the step's limit instead of using all of it. At 70 s a crawling mirror
 #     (12 MB still downloading after 70 s, three times over, on #741) was
 #     stopped mid-download every time; 150 s lets it finish, and three
-#     attempts still fit the step's 10 minutes after the quick way's 2;
+#     attempts still fit the step's 12 minutes after the quick way's 190 s at
+#     most (ciInstallChromium.test.mjs adds the limits up);
 #   - Microsoft's source is taken out of apt's list first.
 # A runner whose package index is stale fails with "Unable to locate package
 # fonts-…" (exit 100); the retry covers that too (once in 371 installs on

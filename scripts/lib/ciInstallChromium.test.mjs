@@ -135,4 +135,22 @@ describe("ci-install-chromium.sh", () => {
     expect(run.status).toBe(1);
     expect(run.calls.match(/--with-deps/g)).toHaveLength(3);
   });
+
+  // A step stopped by its own limit never reaches the last retry.
+  test("both install steps outlast every time limit in the script, one after another", () => {
+    const script = readFileSync(SCRIPT, "utf8").replace(/^\s*#.*$/gm, "");
+    const number = (name) => Number(script.match(new RegExp(`^${name}=(\\d+)$`, "m"))[1]);
+    const quick = [...script.matchAll(/\btimeout (\d+) /g)].map(([, seconds]) => Number(seconds));
+    expect(quick).toHaveLength(4);
+    const attempts = number("attempts");
+    // Between attempts: 5 s, then 10 s, and 2 s for the locks' holder to stop.
+    const pauses = Array.from({ length: attempts - 1 }, (_, index) => (index + 1) * 5 + 2);
+    const worst = [...quick, attempts * number("attempt_seconds"), ...pauses].reduce((sum, seconds) => sum + seconds, 0);
+
+    const ci = readFileSync(new URL("../../.github/workflows/ci.yml", import.meta.url), "utf8");
+    const limits = [...ci.matchAll(/run: bash scripts\/ci-install-chromium\.sh\n(?: +#.*\n)* +timeout-minutes: (\d+)/g)].map(([, minutes]) => Number(minutes) * 60);
+    expect(limits).toHaveLength(2);
+    // 30 s more for what has no limit of its own: copying and cleaning up.
+    for (const limit of limits) expect(limit).toBeGreaterThanOrEqual(worst + 30);
+  });
 });
