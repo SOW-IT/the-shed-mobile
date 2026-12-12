@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { clampTarget, halfWidthAt, inWater, OBSTACLES, PORTAL_RADIUS, PORTALS, WALK_BOUNDS } from "../../shared/world";
+import { arrivalSpot, clampTarget, clearSpot, coversPadLabel, distance, halfWidthAt, inWater, OBSTACLES, PLACES, PORTAL_RADIUS, PORTALS, spawnFor, WALK_BOUNDS } from "../../shared/world";
 import { ARCADE_SPOT_COUNT, ARCADE_SPOTS, arcadeSpot, arcadeSpotAt, arcadeSpotFor, arcadeSpotToMove, faceArcade, freeArcadeSpot, type ArcadeClaim } from "./arcadeSpots";
 
 const every = Array.from({ length: ARCADE_SPOT_COUNT }, (_, n) => arcadeSpot(n));
@@ -86,6 +86,32 @@ describe("picking a spot", () => {
     const mine = arcadeSpot(3);
     expect(arcadeSpotFor(mine, [])).toEqual(mine);
     expect(arcadeSpotFor(mine, [arcadeSpot(0), arcadeSpot(1), arcadeSpot(2), arcadeSpot(4)])).toEqual(mine);
+  });
+});
+
+describe("arriving in the Garden, then opening the arcade", () => {
+  // Every spot a first visit can start on (spawnFor spreads people over a
+  // small grid by who they are), and every way in from another place.
+  const spawns = [...new Map(Array.from({ length: 5000 }, (_, i) => spawnFor(`person${i}@example.com`)).map((s) => [`${s.x.toFixed(2)},${s.z.toFixed(2)}`, s])).values()];
+  const starts = [...spawns, ...PLACES.filter((p) => p !== "garden").map((p) => arrivalSpot(p, "garden"))];
+  // As the server lands them: alone, or with someone already standing there.
+  const land = (start: { x: number; z: number }, taken: { x: number; z: number }[]) => clearSpot("garden", start, { taken, labels: !coversPadLabel("garden", start) });
+  const arrivals = starts.flatMap((start) => {
+    const alone = land(start, []);
+    return [alone, land(start, [alone])];
+  });
+
+  test("some arrival spots are right beside an overflow spot, so this is worth testing", () => {
+    expect(spawns).toHaveLength(21 * 9);
+    expect(arrivals.filter((at) => arcadeSpotAt(at) !== null).length).toBeGreaterThan(0);
+  });
+
+  test("from every one of them, you're sent to the first free spot, never left where you arrived", () => {
+    expect(arrivals.filter((at) => distance(arcadeSpotFor(at, []), arcadeSpot(0)) > 0)).toEqual([]);
+  });
+
+  test("someone who walked to a spot, overflow ones too, stays on it", () => {
+    for (const spot of every) expect(arcadeSpotFor(clampTarget(spot.x, spot.z, "garden"), [arcadeSpot(0)])).toEqual(spot);
   });
 });
 

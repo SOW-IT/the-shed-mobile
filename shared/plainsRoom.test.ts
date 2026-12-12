@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { acceptClaim, advance, arrivalSpot, AWAY_MS, CHECKPOINT_MS, CHAT_MIN_APP_VERSION, supports, BOSS_FIRST_MAX_MS, BOSS_FIRST_MIN_MS, HIT_AT_MS, maxHp, TELEPORT_CALM_MS, MONSTERS, PLAINS, PORTAL_STAND_MS, PRESS_KEEP_MS, SIGNPOST_REACH, STEP_MS, SWING_MS, TOUCH_TRUST_MS, type Claim, type FieldEvent, type Monster, type PlainsMap, type QuestId } from "./plains";
+import { acceptClaim, advance, arrivalSpot, AWAY_MS, CHECKPOINT_MS, CHAT_MIN_APP_VERSION, supports, BOSS_FIRST_MAX_MS, BOSS_FIRST_MIN_MS, HIT_AT_MS, maxHp, TELEPORT_CALM_MS, MONSTERS, PLAINS, PORTAL_STAND_MS, portalAt, PRESS_KEEP_MS, SIGNPOST_REACH, STEP_MS, SWING_MS, TOUCH_TRUST_MS, type Claim, type FieldEvent, type Monster, type PlainsMap, type QuestId } from "./plains";
 import { CLASS_MIN_APP_VERSION, JOB_BASICS } from "./plainsJobs";
 import { DRINK_GAP_MS } from "./plainsPotions";
 import { randomLook } from "./world";
@@ -1518,6 +1518,34 @@ describe("the map room", () => {
       room.open(conn);
       await room.message(conn, JSON.stringify({ t: "hello", token: `ok:${userId}`, ...(back ? { back: true } : {}) }));
     };
+
+    test("bumped onto a gate, then back after a dropped socket: the gate still doesn't take you until you step on it yourself", async () => {
+      const { room, join, step, field, to } = setup();
+      await join("a");
+      // Keeps the room's field going while a is away.
+      await join("b");
+      const f = field();
+      const snail = { ...f.monsters[0], hp: 100, restUntil: Infinity, bornAt: -Infinity, chasing: null, wanderTo: null };
+      f.respawns = Array.from({ length: 20 }, () => Infinity);
+      const pad = PLAINS.plains1.portals[0];
+      Object.assign(f.fighters.a, { x: pad.x + 1.2, z: pad.z, guardUntil: 0 });
+      f.monsters = [{ ...snail, x: pad.x + 1.5, z: pad.z }];
+      step(1);
+      f.monsters = [];
+      step(6);
+      expect(portalAt("plains1", f.fighters.a)?.to).toBe("garden");
+      room.closed("a");
+      await rejoin(room, "a2", "a", true);
+      const trips = () => to("a2").flatMap((m) => (m.t === "state" ? m.events.filter((e) => e.kind === "portal") : []));
+      expect(portalAt("plains1", field().fighters.a)?.to).toBe("garden");
+      step((2 * PORTAL_STAND_MS) / STEP_MS);
+      expect(trips()).toEqual([]);
+      await room.message("a2", JSON.stringify({ t: "input", stick: { x: -1, z: 0 }, attack: false }));
+      step(1);
+      await room.message("a2", JSON.stringify({ t: "input", stick: null, attack: false }));
+      step(PORTAL_STAND_MS / STEP_MS + 1);
+      expect(trips()).toEqual([{ kind: "portal", fighter: "a", to: "garden" }]);
+    });
 
     test("a tap whose press and release reach the room inside one step is still a swing", async () => {
       const { room, join, step, to } = setup();
