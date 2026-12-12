@@ -35,7 +35,7 @@ export const alikeName = (piece: number) => {
   return `${tall ? "Tall" : "Short"} ${dark ? "dark" : "light"} ${square ? "square" : "round"} piece, ${hollow ? "hollow" : "filled"}`;
 };
 
-/** Whose a piece is: the first player has the light ones. */
+/** Whose a piece is: side a has the light ones. */
 export const alikeOwner = (piece: number): Side => (alikeTraits(piece).dark ? "b" : "a");
 /** The colour of a player's pieces, in words. */
 export const alikeColour = (side: Side) => (side === "a" ? "light" : "dark");

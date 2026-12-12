@@ -99,7 +99,7 @@ describe("turns", () => {
   };
   const NOT_THERE = { ok: false, reason: "That piece can't go there." };
 
-  test("each player has the eight pieces of one colour, the first the light ones", () => {
+  test("each player has the eight pieces of one colour, side a the light ones", () => {
     const empty = newBoard("alike").cells;
     expect(alikeLeft(empty, "a")).toEqual(pieces.filter((piece) => !alikeTraits(piece).dark));
     expect(alikeLeft(empty, "b")).toEqual(pieces.filter((piece) => alikeTraits(piece).dark));
