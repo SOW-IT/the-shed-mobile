@@ -305,7 +305,7 @@ export const pickUp = (cells: readonly number[], from: number, held: number): St
   held >= 1 && held <= mostCarried(stackOf(cells[from])) ? { from, held, drops: [] } : null;
 
 /** The square the held pieces are over. */
-export const carryAt = ({ from, direction, drops }: StoneCarry) => {
+const carryAt = ({ from, direction, drops }: StoneCarry) => {
   let at = from;
   for (let i = 0; direction !== undefined && i < drops.length; i++) at = stepFrom(at, direction) ?? at;
   return at;
@@ -377,9 +377,9 @@ export const moveEnds = (code: number) => {
 // --- Bot ------------------------------------------------------------------
 
 /** How often the bot makes do with one of its next best moves. */
-export const STONES_BOT_SLIP = 0.18;
+const STONES_BOT_SLIP = 0.18;
 /** How often it doesn't see that a stack could be moved to finish the other player's path (it always sees one stone filling a gap). */
-export const STONES_BOT_BLIND = 0.2;
+const STONES_BOT_BLIND = 0.2;
 /** How many of its best moves it checks for a path in one by the other player. */
 const CHECKED = 12;
 const FAR = 9;
