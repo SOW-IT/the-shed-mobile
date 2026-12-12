@@ -84,7 +84,8 @@ appId: au.org.sow.theshed
     timeout: 5000
 - tapOn:
     id: cafe-alike-table-square-0
+# Bot's reply wins through this square, which adds to its label.
 - extendedWaitUntil:
-    visible: "Row 1, column 1, Short light square piece, hollow"
+    visible: "Row 1, column 1, Short light square piece, hollow.*"
     timeout: 5000
 - takeScreenshot: "${OUT}/check-cafe-alike-placed"
