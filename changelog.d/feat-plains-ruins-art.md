@@ -1,0 +1,2 @@
+### Changed
+- **The Plains: The Ruins are properly drawn.** The Golem King has his own look now: dark stone, glowing amber cracks and a carved crown with gold trim, which falls off beside him when he's beaten. The Ruins 1, 2 and 3 show their broken columns and arches, with old flagstones, a dusty courtyard and rune-carved paving underfoot. The bat wing, old bone, linen wrap and golem core have new pictures, and so does the boulder that the Golem King throws and the Great Yeti rolls down the mountain.
