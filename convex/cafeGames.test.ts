@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { asUser, newConvex, PINNED_NOW, type T } from "../test/convexFixture";
-import { packStoneMove, stackOf, type StoneDirection, type StoneKind } from "../shared/cafeStones";
+import { packStack, packStoneMove, stackOf, type StoneDirection, type StoneKind } from "../shared/cafeStones";
 import { SEATS } from "../shared/world";
 import { alikeOwner, alikePlace } from "../shared/cafeAlike";
 import { CAFE_AWAY_GRACE_MS, CAFE_CHALLENGE_MS, CAFE_GAME_ORDER, CAFE_KEEP_MS, CAFE_QUIET_MS, CAFE_TURN_MS, CAFE_WATCH_TOUCH_MS, CAFE_WATCH_TTL_MS, CAFE_WATCH_WRITE_MS, newBoard } from "../shared/cafeGames";
@@ -1110,12 +1110,12 @@ describe("Tac", () => {
 
   test("turns away every kind of illegal move, and the board stays as it was", async () => {
     const { t, anna, ben, cara, gameId } = await startGame("stones");
-    expect(await play(anna, gameId, place(3, "cap"))).toEqual(refused("First, place one of their stones, lying flat."));
+    expect(await play(anna, gameId, slide(3, 1, 1))).toEqual(refused("That stack isn't yours."));
     expect(await play(ben, gameId, place(3))).toEqual(refused("It's not your turn."));
     expect(await play(cara, gameId, place(3))).toEqual(refused("That isn't your game."));
-    expect(await play(anna, gameId, place(3))).toEqual({ ok: true });
-    expect(await play(ben, gameId, place(3))).toEqual(refused("First, place one of their stones, lying flat."));
-    expect(await play(ben, gameId, place(10))).toEqual({ ok: true });
+    expect(await play(anna, gameId, place(10))).toEqual({ ok: true });
+    expect(await play(ben, gameId, place(10))).toEqual(refused("You can't go there."));
+    expect(await play(ben, gameId, place(3))).toEqual({ ok: true });
     // Anna's stone is on 10 and Ben's on 3.
     expect(await play(anna, gameId, place(3))).toEqual(refused("You can't go there."));
     expect(await play(anna, gameId, slide(3, 1, 1))).toEqual(refused("That stack isn't yours."));
@@ -1160,7 +1160,7 @@ describe("Tac", () => {
 
   test("a path wins for both to see, and a rematch starts empty", async () => {
     const { t, anna, ben, gameId } = await startGame("stones");
-    // Each places the other's first stone in a corner; then Anna lays the middle row and Ben the one behind it.
+    // A corner each; then Anna lays the middle row and Ben the one behind it.
     const game = [place(0), place(24), place(10), place(20, "standing"), place(11), place(21), place(12), place(22), place(13), place(23), place(14)];
     for (const [i, move] of game.entries()) expect(await play(i % 2 === 0 ? anna : ben, gameId, move)).toEqual({ ok: true });
     for (const who of [anna, ben]) {
@@ -1171,7 +1171,19 @@ describe("Tac", () => {
     await anna.who.mutation(api.cafeGames.rematch, { gameId });
     await ben.who.mutation(api.cafeGames.rematch, { gameId });
     const next = (await rows(t)).games.find((each) => each._id !== gameId);
-    expect(next?.kind).toBe("stones");
-    if (next) expect((await boardOf(t, next._id)).board.cells).toEqual(newBoard("stones").cells);
+    // Ben went second, so now he goes first.
+    expect(next).toMatchObject({ kind: "stones", a: BEN, b: ANNA });
+    if (next) expect((await boardOf(t, next._id)).board).toMatchObject({ turn: "a", cells: newBoard("stones").cells });
+  });
+
+  test("a game begun when first goes placed the other player's stone carries on", async () => {
+    const { t, anna, ben, gameId } = await startGame("stones");
+    await play(anna, gameId, place(3));
+    const row = await boardOf(t, gameId);
+    // As the old rule left it: Anna's first go put down one of Ben's.
+    await t.run((ctx) => ctx.db.patch("cafeBoards", row._id, { board: { ...row.board, cells: row.board.cells.map((cell, square) => (square === 3 ? packStack({ owners: [2], top: "flat" }) : cell)) } }));
+    expect(await play(ben, gameId, place(4))).toEqual({ ok: true });
+    expect(await play(anna, gameId, place(8))).toEqual({ ok: true });
+    expect((await boardOf(t, gameId)).board.cells.slice(3, 9).map((cell) => stackOf(cell).owners)).toEqual([[2], [2], [], [], [], [1]]);
   });
 });

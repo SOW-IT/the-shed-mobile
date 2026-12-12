@@ -274,16 +274,21 @@ try {
   await page.screenshot({ path: `${OUT}/how-to.png` });
   await id("cafe-stones-how-to-close").click();
   await expect("bot: and closes", id("cafe-stones-how-to").waitFor({ state: "detached" }).then(() => true, () => false));
-  await expect("bot: your first go is one of their stones", says("First go: place one of their stones"));
+  await expect("bot: your first go is like any other, with nothing yet to move", says("Place a piece on any empty square"));
+  await expect("bot: and any of your pieces can go down", Promise.resolve((await id("cafe-stones-kind-standing").isEnabled()) && (await id("cafe-stones-kind-cap").isEnabled())));
   await tap(square(12));
-  await expect("bot: their stone is down", labelled(square(12), "Theirs, flat stone"));
+  await expect("bot: your own stone is down", labelled(square(12), "Yours, flat stone"));
   await expect("bot: Bot answers, and it's your go", says("Place a piece, or tap your stack to move it", 20_000));
   await expect("bot: two stones are down", Promise.resolve((await down()) === 2));
+  // Bot's first stone can be on any square but yours.
+  const labels = await Promise.all(Array.from({ length: 25 }, (_, n) => label(square(n))));
+  const bots = labels.findIndex((each) => each.includes("Theirs"));
+  const empty = labels.findIndex((each) => each.endsWith("empty"));
   await id("cafe-stones-kind-standing").click();
-  await tap(square(12));
+  await tap(square(bots));
   await expect("bot: a tap on a taken square looks at it instead", says("Theirs, flat stone"));
-  await tap(square(11));
-  await expect("bot: the standing stone goes where it's tapped", labelled(square(11), "Yours, standing stone"));
+  await tap(square(empty));
+  await expect("bot: the standing stone goes where it's tapped", labelled(square(empty), "Yours, standing stone"));
   await expect("bot: and Bot answers again", says("Place a piece, or tap your stack to move it", 20_000));
   await page.screenshot({ path: `${OUT}/bot-replied.png` });
   await id("cafe-stones-help").click();

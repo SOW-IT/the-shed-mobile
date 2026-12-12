@@ -23,9 +23,7 @@ import {
   STONES_QUIET_LIMIT,
   STONES_SIZE,
   stonesLeft,
-  stonesOpening,
   stonesWhy,
-  stoneToPlace,
   type StoneCarry,
   type StoneKind,
   type StoneMark,
@@ -170,7 +168,6 @@ const HOW_TO: readonly { id: string; kind: StoneKind; words: string }[] = [
   { id: "cap", kind: "cap", words: "Your one capstone is part of your path too, and nothing can go on top of it. Moving by itself, it can flatten a standing stone." },
   { id: "move", kind: "flat", words: "Or move a stack with your piece on top. Pick up to five, go in a straight line, and drop at least one on each square. The bottom ones drop first." },
   { id: "end", kind: "flat", words: "If the board fills up, or someone has placed every piece, the most flat stones on top wins." },
-  { id: "first", kind: "flat", words: "Your very first go is different: you place one of the other player's stones." },
 ];
 
 const HowTo = ({ onClose, mark }: { onClose: () => void; mark: StoneMark }) => {
@@ -282,11 +279,9 @@ export const Tac = ({ board, side, canMove, onMove, size, calm, winner, names, n
 
   const why = stonesWhy(cells, line, board.quiet);
   const over = winner !== null || why !== null;
-  const opening = stonesOpening(cells);
   const left = stonesLeft(cells, me);
-  const has = (kind: StoneKind) => (opening ? kind === "flat" : kind === "cap" ? left.cap > 0 : left.stones > 0);
+  const has = (kind: StoneKind) => (kind === "cap" ? left.cap > 0 : left.stones > 0);
   const kind = has(chosen) ? chosen : (STONE_KINDS.find(has) ?? "flat");
-  const placing = stoneToPlace(cells, me);
 
   const steps = !over && hand?.type === "carry" ? hand.steps : null;
   const carry = replay ? replay.steps[replay.at] : steps ? steps[steps.length - 1] : null;
@@ -330,7 +325,7 @@ export const Tac = ({ board, side, canMove, onMove, size, calm, winner, names, n
     if (steps && carry?.from === square) return setHand(null);
     if (!steps && hand?.type === "look" && hand.square === square) return setHand(null);
     const stack = stackOf(cells[square]);
-    const up = mayMove && !opening && ownerOf(stack) === me ? pickUp(cells, square, mostCarried(stack)) : null;
+    const up = mayMove && ownerOf(stack) === me ? pickUp(cells, square, mostCarried(stack)) : null;
     setHand(up ? { type: "carry", steps: [up] } : { type: "look", square });
   };
   const done = () => {
@@ -364,9 +359,9 @@ export const Tac = ({ board, side, canMove, onMove, size, calm, winner, names, n
         : mayMove
           ? aimed?.by === "tap"
             ? "Tap again to place it"
-            : opening
-            ? "First go: place one of their stones"
-            : "Place a piece, or tap your stack to move it"
+            : cells.some((cell) => ownerOf(stackOf(cell)) === me)
+              ? "Place a piece, or tap your stack to move it"
+              : "Place a piece on any empty square"
           : "Tap a stack to see what's in it";
   // The live region covers Android and the web; iOS needs telling.
   useEffect(() => {
@@ -411,7 +406,7 @@ export const Tac = ({ board, side, canMove, onMove, size, calm, winner, names, n
         open={open}
         onSquare={tapped}
         label={label}
-        ghost={mayMove && !steps ? { solid: solidFor(kind, placing), on: (square) => cells[square] === 0 } : undefined}
+        ghost={mayMove && !steps ? { solid: solidFor(kind, me), on: (square) => cells[square] === 0 } : undefined}
         aimed={aimed?.square ?? null}
         onAim={(square, by) => setAim(square === null ? null : { square, by })}
         calm={calm}
@@ -462,7 +457,7 @@ export const Tac = ({ board, side, canMove, onMove, size, calm, winner, names, n
           ) : (
             STONE_KINDS.map((each) => (
               <Action key={each} label={KIND_NAMES[each].button} accessibilityLabel={`Place a ${KIND_NAMES[each].name}`} chosen={mayMove && kind === each} disabled={!mayMove || !has(each)} onPress={() => setChosen(each)} testID={`cafe-stones-kind-${each}`}>
-                <MiniPiece kind={each} mark={placing} width={34} height={24} />
+                <MiniPiece kind={each} mark={me} width={34} height={24} />
               </Action>
             ))
           )}

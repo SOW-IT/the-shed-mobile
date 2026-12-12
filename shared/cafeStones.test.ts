@@ -26,10 +26,8 @@ import {
   STONES_SQUARES,
   stonesBotMove,
   stonesLeft,
-  stonesOpening,
   stonesRefusal,
   stonesWhy,
-  stoneToPlace,
   type StoneDirection,
   type StoneKind,
   type StoneMark,
@@ -65,7 +63,7 @@ const place = (square: number, kind: StoneKind = "flat") => packStoneMove({ type
 const slide = (from: number, direction: StoneDirection, ...drops: number[]) => packStoneMove({ type: "slide", from, direction, drops });
 const after = (cells: readonly number[], move: number, mark: StoneMark = 1, quiet = 0) => playStones(cells, quiet, move, mark);
 const at = (cells: readonly number[] | undefined, ...squares: number[]) => squares.map((square) => letters(cells?.[square] ?? -1));
-/** Two stones out of the way, so the first goes are over. */
+/** A stone each, out of the way. */
 const BEGUN = { 20: "b", 24: "a" };
 
 describe("the board", () => {
@@ -110,34 +108,34 @@ describe("the board", () => {
 });
 
 describe("placing", () => {
-  test("each player's first go places one of the other player's stones, flat", () => {
+  test("your own piece from the very first go, in any of the three ways, and you can move it on your next", () => {
     const empty = board({});
-    expect(stonesOpening(empty)).toBe(true);
-    expect(after(empty, place(3, "standing"))).toBeNull();
-    expect(after(empty, place(3, "cap"))).toBeNull();
-    const first = after(empty, place(3));
-    expect(at(first?.cells, 3)).toEqual(["b"]);
-    expect(stonesLeft(first?.cells ?? [], 2)).toEqual({ stones: STONES_EACH - 1, cap: 1 });
-    // The second player can't move the stone that's theirs yet either.
-    expect(after(first?.cells ?? [], slide(3, RIGHT, 1), 2)).toBeNull();
-    const second = after(first?.cells ?? [], place(4), 2);
-    expect(at(second?.cells, 3, 4)).toEqual(["b", "a"]);
-    expect(stonesOpening(second?.cells ?? [])).toBe(false);
-    expect(at(after(second?.cells ?? [], place(5))?.cells, 5)).toEqual(["a"]);
+    for (const [mark, pieces] of [[1, ["a", "A", "x"]], [2, ["b", "B", "y"]]] as const) {
+      (["flat", "standing", "cap"] as const).forEach((kind, i) => expect(at(after(empty, place(3, kind), mark)?.cells, 3)).toEqual([pieces[i]]));
+    }
+    const two = after(after(empty, place(3))?.cells ?? [], place(4), 2)?.cells ?? [];
+    expect(at(two, 3, 4)).toEqual(["a", "b"]);
+    expect(at(after(two, slide(3, RIGHT, 1))?.cells, 3, 4)).toEqual(["", "ba"]);
+    expect(stonesLeft(two, 1)).toEqual({ stones: STONES_EACH - 1, cap: 1 });
   });
 
-  test("the stone a player places next is theirs again as soon as their own first go is down", () => {
-    const empty = board({});
-    const one = after(empty, place(3))?.cells ?? [];
-    const two = after(one, place(4), 2)?.cells ?? [];
-    expect([empty, one, two].map((cells) => stoneToPlace(cells, 1))).toEqual([2, 1, 1]);
-    expect([empty, one, two].map((cells) => stoneToPlace(cells, 2))).toEqual([1, 1, 2]);
-    // It's the colour the rules go on to place, for whoever's go it is.
-    expect(at(one, 3)).toEqual(["b"]);
-    expect(at(two, 4)).toEqual(["a"]);
+  test("a game begun when first goes placed the other player's stone can still be played out", () => {
+    // One go in, the only stone is the second player's; two in, they have one each.
+    for (const [cells, turn] of [[board({ 3: "b" }), "b"], [board({ 3: "b", 4: "a" }), "a"]] as const) {
+      const random = seeded(7);
+      let now: CafeBoard = { ...newBoard("stones"), cells, turn, last: place(3) };
+      let ended = false;
+      for (let moves = 0; moves < 1500 && !ended; moves++) {
+        const result = applyMove("stones", now, now.turn, cafeBotMove("stones", now, now.turn, random) ?? -1);
+        if (!result.ok) throw new Error(result.reason);
+        ended = result.winner !== undefined;
+        now = result.board;
+      }
+      expect(ended).toBe(true);
+    }
   });
 
-  test("then your own, in any of the three ways, on an empty square only", () => {
+  test("on an empty square only, whatever the piece", () => {
     const cells = board(BEGUN);
     expect(at(after(cells, place(0, "flat"))?.cells, 0)).toEqual(["a"]);
     expect(at(after(cells, place(0, "standing"), 2)?.cells, 0)).toEqual(["B"]);
@@ -310,8 +308,8 @@ describe("at the table", () => {
     const one = play(newBoard("stones"), place(0));
     expect(one).toMatchObject({ turn: "b", last: place(0), quiet: 0, before: board({}) });
     expect(applyMove("stones", one, "a", place(5))).toEqual({ ok: false, reason: "It's not your turn." });
-    const moved = play(one, place(24), place(12), slide(0, RIGHT, 1));
-    expect(moved).toMatchObject({ turn: "a", quiet: 1, last: slide(0, RIGHT, 1) });
+    const moved = play(one, place(24), place(12), slide(24, LEFT, 1));
+    expect(moved).toMatchObject({ turn: "a", quiet: 1, last: slide(24, LEFT, 1) });
   });
 
   test("a path ends the game, with its squares in `line`; a count can be a draw", () => {
@@ -324,7 +322,7 @@ describe("at the table", () => {
   test("a refused move says why", () => {
     const why = (cells: number[], move: number, mark: StoneMark = 1) => stonesRefusal(cells, move, mark);
     const cells = board({ ...BEGUN, 10: "a", 11: "B", 15: "x" });
-    expect(why(board({}), place(0, "cap"))).toBe("First, place one of their stones, lying flat.");
+    expect(why(board({}), slide(0, RIGHT, 1))).toBe("That stack isn't yours.");
     expect(why(cells, 75)).toBe("You can't go there.");
     expect(why(cells, place(10))).toBe("You can't go there.");
     expect(why(cells, place(0, "cap"))).toBe("You have none of those left.");
@@ -426,10 +424,10 @@ describe("Bot", () => {
     return { move, played };
   };
 
-  test("starts by putting your stone in a corner", () => {
+  test("starts with a flat stone of its own, whoever goes first", () => {
     for (let seed = 1; seed < 20; seed++) {
-      const { played } = bot(board({ 0: "a" }), 1, seeded(seed));
-      expect(at(played.cells, 4, 20, 24).filter((each) => each === "b")).toHaveLength(1);
+      expect(bot(board({}), 1, seeded(seed)).played.cells.filter((cell) => cell === stack("a"))).toHaveLength(1);
+      expect(bot(board({ 12: "a" }), 2, seeded(seed)).played.cells.filter((cell) => cell === stack("b"))).toHaveLength(1);
     }
   });
 

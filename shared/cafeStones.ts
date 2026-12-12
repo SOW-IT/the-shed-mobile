@@ -63,19 +63,6 @@ const leftOf = (stacks: readonly StoneStack[], mark: StoneMark): StonesLeft => {
 /** The pieces a player has yet to place. */
 export const stonesLeft = (cells: readonly number[], mark: StoneMark) => leftOf(cells.map(stackOf), mark);
 
-/** Each player's first go places one of the other player's stones: true until both have. */
-export const stonesOpening = (cells: readonly number[]) => cells.reduce((pieces, cell) => pieces + stackOf(cell).owners.length, 0) < 2;
-
-/**
- * Whose stone `mark` places next: the other player's on its first go, its own
- * from then on. Once its first go is down the only stone there is the other
- * player's, so it's back to its own while the other player has theirs.
- */
-export const stoneToPlace = (cells: readonly number[], mark: StoneMark): StoneMark => {
-  const other: StoneMark = mark === 1 ? 2 : 1;
-  return stonesOpening(cells) && !cells.some((cell) => ownerOf(stackOf(cell)) === other) ? other : mark;
-};
-
 /** The flat stones each player has on top, which settle a game with no path. */
 export const flatsOnTop = (cells: readonly number[], mark: StoneMark) =>
   cells.filter((cell) => {
@@ -160,18 +147,18 @@ const slide = (stacks: readonly StoneStack[], { from, direction, drops }: Extrac
   return next;
 };
 
-type Position = { stacks: readonly StoneStack[]; opening: boolean; left: StonesLeft };
+type Position = { stacks: readonly StoneStack[]; left: StonesLeft };
 const positionOf = (cells: readonly number[], mark: StoneMark): Position => {
   const stacks = cells.map(stackOf);
-  return { stacks, opening: stonesOpening(cells), left: leftOf(stacks, mark) };
+  return { stacks, left: leftOf(stacks, mark) };
 };
 
-const makeMove = ({ stacks, opening, left }: Position, mark: StoneMark, move: StoneMove): StoneStack[] | null => {
-  if (move.type === "slide") return opening || ownerOf(stacks[move.from]) !== mark ? null : slide(stacks, move);
+const makeMove = ({ stacks, left }: Position, mark: StoneMark, move: StoneMove): StoneStack[] | null => {
+  if (move.type === "slide") return ownerOf(stacks[move.from]) !== mark ? null : slide(stacks, move);
   if (stacks[move.square].owners.length > 0) return null;
-  if (opening ? move.kind !== "flat" : (move.kind === "cap" ? left.cap : left.stones) === 0) return null;
+  if ((move.kind === "cap" ? left.cap : left.stones) === 0) return null;
   const next = [...stacks];
-  next[move.square] = { owners: [opening ? otherMark(mark) : mark], top: move.kind };
+  next[move.square] = { owners: [mark], top: move.kind };
   return next;
 };
 
@@ -249,7 +236,6 @@ export const playStones = (cells: readonly number[], quiet: number, code: number
 export const stonesRefusal = (cells: readonly number[], code: number, mark: StoneMark) => {
   const move = readStoneMove(code);
   if (!move) return "You can't go there.";
-  if (stonesOpening(cells)) return "First, place one of their stones, lying flat.";
   if (move.type === "slide") return ownerOf(stackOf(cells[move.from])) === mark ? "That stack can't go there." : "That stack isn't yours.";
   return cells[move.square] === 0 ? "You have none of those left." : "You can't go there.";
 };
@@ -278,8 +264,7 @@ const runFrom = (stacks: readonly StoneStack[], from: number, direction: StoneDi
 
 type Slide = Extract<StoneMove, { type: "slide" }>;
 
-const slidesOf = ({ stacks, opening }: Position, mark: StoneMark): Slide[] => {
-  if (opening) return [];
+const slidesOf = ({ stacks }: Pick<Position, "stacks">, mark: StoneMark): Slide[] => {
   const slides: Slide[] = [];
   stacks.forEach((stack, from) => {
     if (ownerOf(stack) !== mark) return;
@@ -296,8 +281,8 @@ const slidesOf = ({ stacks, opening }: Position, mark: StoneMark): Slide[] => {
   return slides;
 };
 
-const placesOf = ({ stacks, opening, left }: Position): StoneMove[] => {
-  const kinds: StoneKind[] = opening ? ["flat"] : [...(left.stones > 0 ? (["flat", "standing"] as const) : []), ...(left.cap > 0 ? (["cap"] as const) : [])];
+const placesOf = ({ stacks, left }: Position): StoneMove[] => {
+  const kinds: StoneKind[] = [...(left.stones > 0 ? (["flat", "standing"] as const) : []), ...(left.cap > 0 ? (["cap"] as const) : [])];
   return stacks.flatMap((stack, square) => (stack.owners.length > 0 ? [] : kinds.map((kind) => ({ type: "place" as const, square, kind }))));
 };
 
@@ -450,7 +435,7 @@ const worth = (stacks: readonly StoneStack[], mark: StoneMark) => {
 };
 
 /** Whether `mark` could finish a path with the next move by moving a stack. */
-const slideWins = (at: Position, mark: StoneMark) =>
+const slideWins = (at: Pick<Position, "stacks">, mark: StoneMark) =>
   slidesOf(at, mark).some((move) => {
     const stacks = slide(at.stacks, move);
     return stacks !== null && pathOf(stacks, mark) !== null;
@@ -467,11 +452,6 @@ const pickOf = <T>(list: readonly T[], random: () => number) => list[Math.min(li
 export const stonesBotMove = (cells: readonly number[], mark: StoneMark, random: () => number = Math.random): number | null => {
   const at = positionOf(cells, mark);
   const other = otherMark(mark);
-  if (at.opening) {
-    // The other player's stone, out of the way: on a corner.
-    const corners = [0, STONES_SIZE - 1, STONES_SQUARES - STONES_SIZE, STONES_SQUARES - 1].filter((square) => cells[square] === 0);
-    return packStoneMove({ type: "place", square: pickOf(corners, random), kind: "flat" });
-  }
   const scored = [...placesOf(at), ...slidesOf(at, mark)].flatMap((move) => {
     const stacks = makeMove(at, mark, move);
     return stacks ? [{ move, stacks, score: worth(stacks, mark) + random() }] : [];
@@ -481,11 +461,10 @@ export const stonesBotMove = (cells: readonly number[], mark: StoneMark, random:
   if (win) return packStoneMove(win.move);
   scored.sort((p, q) => q.score - p.score);
   const blind = random() < STONES_BOT_BLIND;
-  const theirs = leftOf(at.stacks, other);
   const safe: StoneMove[] = [];
   for (const { move, stacks } of scored.slice(0, CHECKED)) {
     if (squaresShort(stacks, other) <= 1) continue;
-    if (!blind && slideWins({ stacks, opening: false, left: theirs }, other)) continue;
+    if (!blind && slideWins({ stacks }, other)) continue;
     safe.push(move);
     if (safe.length === 3) break;
   }
