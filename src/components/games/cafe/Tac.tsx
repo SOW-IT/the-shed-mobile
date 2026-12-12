@@ -301,8 +301,6 @@ export const Tac = ({ board, side, canMove, onMove, size, calm, winner, names, n
   const started = carry !== null && carry.drops.length > 0;
   const lit = steps && carry && mayMove ? carrySquares(cells, carry) : [];
   const open = (square: number) => {
-    // Not `enabled` off: switching touches back on can miss one made just as a replay ends.
-    if (replay) return false;
     if (steps && carry) return lit.includes(square) || (!started && mayMove && cells[square] !== 0);
     return cells[square] !== 0 || mayMove;
   };
@@ -398,7 +396,7 @@ export const Tac = ({ board, side, canMove, onMove, size, calm, winner, names, n
         lit={over ? line : lit}
         marks={lit}
         last={shown ? shown.at : (looked ?? resting)}
-        enabled={!turn.turning}
+        enabled={!turn.turning && !replay}
         open={open}
         onSquare={tapped}
         label={label}
