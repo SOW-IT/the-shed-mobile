@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { alikeOwner, alikePlace } from "../../../shared/cafeAlike";
 import { CAFE_BOT_NAME } from "../../../shared/cafeBots";
 import { newBoard } from "../../../shared/cafeGames";
 import { lastSowing } from "../../../shared/cafeMancala";
@@ -85,7 +86,6 @@ describe("previews", () => {
       "memory-miss",
       "memory-end",
       "alike",
-      "alike-pick",
       "alike-last",
       "alike-end",
       "alike-draw",
@@ -112,25 +112,24 @@ describe("previews", () => {
 
 describe("Quarti offline", () => {
   test("each preview opens on a reachable board, on your go", () => {
-    expect(previewGame("alike")).toMatchObject({ kind: "alike", bot: "b", winner: null, board: { turn: "a", hand: 10 } });
-    expect(previewGame("alike-pick")?.board).toMatchObject({ turn: "a" });
-    expect(previewGame("alike-pick")?.board.hand).toBeUndefined();
+    expect(previewGame("alike")).toMatchObject({ kind: "alike", bot: "b", winner: null, board: { turn: "a" } });
     const last = previewGame("alike-last");
     expect(last).toMatchObject({ winner: null, board: { turn: "a" } });
-    if (last) expect(playLocal(last, 5).winner).toBe("a");
+    if (last) expect(playLocal(last, alikePlace(11, 5)).winner).toBe("a");
     expect(previewGame("alike-end")).toMatchObject({ winner: "a", board: { line: [0, 5, 10, 15] } });
     expect(previewGame("alike-draw")).toMatchObject({ winner: "draw" });
   });
 
-  test("Bot places your piece and then picks yours, two goes in a row", () => {
-    const picked = playLocal(startLocal("alike", "a", "b"), 16);
-    expect(botsTurn(picked)).toBe(true);
-    const placed = playBot(picked, () => 0.5);
+  test("you and Bot place one each, each of your own colour, whoever starts", () => {
+    const placed = playLocal(startLocal("alike", "a", "b"), alikePlace(1, 0));
     expect(botsTurn(placed)).toBe(true);
-    expect(placed.board.cells.filter((piece) => piece !== 0)).toEqual([1]);
-    const handed = playBot(placed, () => 0.5);
-    expect(botsTurn(handed)).toBe(false);
-    expect(handed.board.hand).toBeGreaterThan(1);
+    const replied = playBot(placed, () => 0.5);
+    expect(botsTurn(replied)).toBe(false);
+    const down = replied.board.cells.filter((piece) => piece !== 0);
+    expect(down.map(alikeOwner).sort()).toEqual(["a", "b"]);
+    const first = playBot(startLocal("alike", "b", "b"), () => 0.5);
+    expect(first.board.cells.filter((piece) => piece !== 0).map(alikeOwner)).toEqual(["b"]);
+    expect(botsTurn(first)).toBe(false);
   });
 });
 

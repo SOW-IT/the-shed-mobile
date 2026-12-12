@@ -23,7 +23,6 @@ import {
   type CafeGameKind,
   type Side,
   timeOut,
-  twoPartTurns,
   type Winner,
 } from "../shared/cafeGames";
 import { dealMemory } from "../shared/cafeMemory";
@@ -361,12 +360,13 @@ export const move = mutation({
     if (!game || !side) return refuse("That isn't your game.");
     const row = await boardOf(ctx, gameId);
     if (game.endedAt !== undefined || !row || !isCafeGameKind(game.kind)) return refuse("That game's over.");
-    // One clock covers both moves of a two-part turn: once it has run out, the
-    // scheduled timeout plays the turn, so a late move mustn't beat it there.
-    if (twoPartTurns(game.kind) && now > row.turnEndsAt) return refuse("Time's up.");
+    // Memory Match's one clock covers both cards: once it has run out, the
+    // scheduled timeout plays the turn, so a late card mustn't beat it there.
+    if (game.kind === "memoryMatch" && now > row.turnEndsAt) return refuse("Time's up.");
     const result = applyMove(game.kind, row.board, side, move, row.layout);
     if (!result.ok) return refuse(result.reason);
     const moves = row.moves + 1;
+    // Memory Match's clock covers both cards of a turn.
     const turnEndsAt = halfTurn(game.kind, result.board) ? row.turnEndsAt : now + CAFE_TURN_MS;
     await ctx.db.patch("cafeBoards", row._id, { board: result.board, moves, turnEndsAt });
     if (result.winner !== undefined) await endGame(ctx, game, result.winner, "played", now);

@@ -1,6 +1,8 @@
+import { alikeColour } from "@shared/cafeAlike";
 import { CAFE_GAME_ORDER, CAFE_GAMES, type CafeGameKind, type Side } from "@shared/cafeGames";
 import { fonts } from "@/theme";
 import { Pressable, StyleSheet, Text, View } from "react-native";
+import { CafePiece } from "./CafeBoards";
 import { useCafeTheme } from "./cafeTheme";
 import { Solid3D } from "./Solid3D";
 
@@ -21,6 +23,18 @@ const GLYPH_PITS: readonly { id: string; stone: Side | null }[] = [
   { id: "5", stone: "a" },
   { id: "6", stone: null },
 ];
+
+/** Whose side is whose, beside a name: the game's own piece in that player's colour. Quarti's are wood; the others play a disc. */
+export const SideToken = ({ kind, side, size }: { kind?: CafeGameKind; side: Side; size: number }) => {
+  if (kind !== "alike") return <CafePiece side={side} size={size} />;
+  return (
+    <View style={{ width: size, height: size }} testID={`cafe-token-${alikeColour(side)}`}>
+      <View style={[styles.glyphSolid, { left: size * 0.5, top: size * 0.66 }]}>
+        <Solid3D solid={{ shape: "round", w: 0.84, h: 0.3, wood: alikeColour(side) }} cell={size} yaw={0} />
+      </View>
+    </View>
+  );
+};
 
 export const GameGlyph = ({ kind, size = 22 }: { kind: CafeGameKind; size?: number }) => {
   const c = useCafeTheme();

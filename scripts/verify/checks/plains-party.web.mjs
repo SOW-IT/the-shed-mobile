@@ -14,6 +14,8 @@ const OUT = arg("out") ?? "check-plains-party";
 const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
 const TIMEOUT_MS = 60_000;
 const [LEADER, INVITED, ASKER] = PARTY_PEOPLE;
+// How far each fighter steps off The Plains 1's arrival spot, away from the Garden gate (intoPlains).
+const OFF_THE_GATE = 3;
 
 mkdirSync(OUT, { recursive: true });
 
@@ -58,6 +60,11 @@ const intoPlains = async (email) => {
   await page.getByTestId("plains-me").waitFor({ state: "attached" });
   await page.getByTestId("plains-connecting").waitFor({ state: "detached" });
   await page.waitForFunction(() => window.partySeen.me !== null);
+  // Off the arrival spot, away from the gate back to the Garden: that spot is 1.7 from the gate, whose pad reaches
+  // 0.8, and a snail's bump knocks a fighter 1 back. A fighter left standing there while the others came in was
+  // bumped onto the pad and taken home 1.5 s later, and its teammates waited a minute for it (both locally, at
+  // (-10.25, 6.92), and on CI, runs 48734831884 and 48749878866, 11 Dec 2026).
+  await walkBy(page, "d", "x", OFF_THE_GATE);
   return page;
 };
 
