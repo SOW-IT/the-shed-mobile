@@ -21,7 +21,7 @@ const BOTS: Partial<Record<CafeGameKind, CafeBot>> = {
   fiveInARow: fiveInARowBot,
   reversi: (board, side, random) => reversiBotMove(board.cells, markOf(side), random),
   mancala: (board, side, random) => mancalaBotMove(board.cells, markOf(side), random),
-  alike: (board, _side, random) => alikeBotMove(board.cells, board.hand, random),
+  alike: (board, side, random) => alikeBotMove(board.cells, side, random),
   memoryMatch: (board, _side, random, seen) => memoryBotMove(board.cells, board.boxes, seen, random),
 };
 

@@ -19,8 +19,8 @@ type Player = "bot" | "random";
 
 /** Any move the rules take, picked at random. */
 const randomMove = (kind: CafeGameKind, board: CafeBoard, random: () => number) => {
-  // Quarti numbers its pieces to pick after its squares.
-  const tries = [...board.cells, ...board.cells].map((_, i) => i).sort(() => random() - 0.5);
+  // A Quarti move is one of sixteen pieces on one of the squares.
+  const tries = Array.from({ length: board.cells.length * (kind === "alike" ? 16 : 1) }, (_, i) => i).sort(() => random() - 0.5);
   return tries.find((move) => applyMove(kind, board, board.turn, move).ok) ?? null;
 };
 
@@ -32,7 +32,7 @@ const playOut = (kind: CafeGameKind, players: Record<Side, Player>, random: () =
   const turn: Side = random() < 0.5 ? "a" : "b";
   let board: CafeBoard = { ...newBoard(kind), turn };
   // No game here lasts longer than this many moves.
-  const limit = kind === "mancala" ? 400 : board.cells.length * 2 + 1;
+  const limit = kind === "mancala" ? 400 : board.cells.length + 1;
   for (let moves = 0; moves < limit; moves++) {
     const side = board.turn;
     let move: number | null;

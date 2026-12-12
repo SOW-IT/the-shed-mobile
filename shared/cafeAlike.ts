@@ -1,9 +1,10 @@
 // Quarti (its id in code and data is `alike`) on the café tables: a four by four board and sixteen pieces, one for
-// each mix of four two-way traits. The other player picks the piece you must
-// place; you place it on any empty square, then pick the one they place
-// next. Whoever completes a row, column or diagonal of four that share a
-// trait wins, whoever placed the rest. Pure functions, shared by the server
-// and the offline game.
+// each mix of four two-way traits. Each player has the eight of one colour. A
+// turn is one of your own pieces, placed on any empty square. Whoever completes
+// a row, column or diagonal of four that share a trait wins, whoever placed the
+// rest. Pure functions, shared by the server and the offline game.
+
+import type { Side } from "./cafeGames";
 
 export const ALIKE_SIZE = 4;
 export const ALIKE_SQUARES = ALIKE_SIZE * ALIKE_SIZE;
@@ -34,11 +35,13 @@ export const alikeName = (piece: number) => {
   return `${tall ? "Tall" : "Short"} ${dark ? "dark" : "light"} ${square ? "square" : "round"} piece, ${hollow ? "hollow" : "filled"}`;
 };
 
-// A move is one number: a square to place the piece in hand on, or, with no
-// piece in hand, a piece to hand over. The two never overlap, so a late tap
-// can't be read as the other.
-export const alikePick = (piece: number) => ALIKE_SQUARES + piece - 1;
-const pieceOf = (move: number) => move - ALIKE_SQUARES + 1;
+/** Whose a piece is: the first player has the light ones. */
+export const alikeOwner = (piece: number): Side => (alikeTraits(piece).dark ? "b" : "a");
+/** The colour of a player's pieces, in words. */
+export const alikeColour = (side: Side) => (side === "a" ? "light" : "dark");
+
+/** A move is one number: the piece, and the square it goes on. */
+export const alikePlace = (piece: number, square: number) => (piece - 1) * ALIKE_SQUARES + square;
 
 const LINES: readonly (readonly number[])[] = [
   ...Array.from({ length: ALIKE_SIZE }, (_, row) => Array.from({ length: ALIKE_SIZE }, (_, i) => row * ALIKE_SIZE + i)),
@@ -67,78 +70,66 @@ export const alikeWinWords = (cells: readonly number[], line: readonly number[])
   return `All four are ${said}.`;
 };
 
-/** The pieces neither on the board nor in hand. */
-export const alikeLeft = (cells: readonly number[], hand: number | undefined) =>
-  Array.from({ length: ALIKE_PIECES }, (_, i) => i + 1).filter((piece) => piece !== hand && !cells.includes(piece));
+/** A player's pieces that aren't on the board yet. */
+export const alikeLeft = (cells: readonly number[], side: Side) => Array.from({ length: ALIKE_PIECES }, (_, i) => i + 1).filter((piece) => alikeOwner(piece) === side && !cells.includes(piece));
 
-export const alikeOpen = (cells: readonly number[]) => cells.flatMap((piece, square) => (piece === 0 ? [square] : []));
+const alikeOpen = (cells: readonly number[]) => cells.flatMap((piece, square) => (piece === 0 ? [square] : []));
+
+/** Every move a player has. */
+export const alikeMoves = (cells: readonly number[], side: Side) => alikeLeft(cells, side).flatMap((piece) => alikeOpen(cells).map((square) => alikePlace(piece, square)));
 
 type AlikePlay = {
   cells: number[];
-  /** The piece in hand for whoever goes next; none while the same player has yet to pick one. */
-  hand?: number;
-  /** The same player goes on: the piece is down, and the next has to be picked. */
-  again: boolean;
+  square: number;
   /** The winning line, a square at a time (two lines end to end when one piece completes both). */
   line?: number[];
   draw?: boolean;
 };
 
-/** Every move the player to go has. */
-export const alikeMoves = (cells: readonly number[], hand: number | undefined) =>
-  hand === undefined ? alikeLeft(cells, hand).map(alikePick) : alikeOpen(cells);
-
-/** Places the piece in hand, or hands one over; null when the move isn't legal. */
-export const playAlike = (cells: readonly number[], hand: number | undefined, move: number): AlikePlay | null => {
-  if (cells.length !== ALIKE_SQUARES || !alikeMoves(cells, hand).includes(move)) return null;
-  if (hand === undefined) return { cells: [...cells], hand: pieceOf(move), again: false };
+/** Places one of `side`'s own pieces; null when the move isn't legal. */
+export const playAlike = (cells: readonly number[], side: Side, move: number): AlikePlay | null => {
+  if (cells.length !== ALIKE_SQUARES || !alikeMoves(cells, side).includes(move)) return null;
+  const square = move % ALIKE_SQUARES;
   const next = [...cells];
-  next[move] = hand;
-  const lines = alikeLines(next, move);
-  if (lines.length > 0) return { cells: next, again: false, line: lines.flat() };
-  if (alikeOpen(next).length === 0) return { cells: next, again: false, draw: true };
-  return { cells: next, again: true };
+  next[square] = Math.floor(move / ALIKE_SQUARES) + 1;
+  const lines = alikeLines(next, square);
+  if (lines.length > 0) return { cells: next, square, line: lines.flat() };
+  return alikeOpen(next).length === 0 ? { cells: next, square, draw: true } : { cells: next, square };
 };
 
-/** The square where `hand` would win at once, or null: the gap of a line of three it shares a trait with. */
-const winsAt = (cells: readonly number[], hand: number) => {
-  for (const line of LINES) {
+/** The moves that win at once: a piece of `side`'s in the gap of a line of three it shares a trait with. */
+export const alikeWins = (cells: readonly number[], side: Side) => {
+  const left = alikeLeft(cells, side);
+  return LINES.flatMap((line) => {
     const gaps = line.filter((square) => cells[square] === 0);
-    if (gaps.length === 1 && sharedTraits(line.map((square) => cells[square] || hand)).length > 0) return gaps[0];
-  }
-  return null;
+    if (gaps.length !== 1) return [];
+    return left.filter((piece) => sharedTraits(line.map((square) => cells[square] || piece)).length > 0).map((piece) => alikePlace(piece, gaps[0]));
+  });
 };
 
-/** The pieces that can be handed over without giving the other player a win at once. */
-export const safePieces = (cells: readonly number[], pieces: readonly number[] = alikeLeft(cells, undefined)) => pieces.filter((piece) => winsAt(cells, piece) === null);
+/** The moves that don't leave the other player a win at once. */
+export const alikeSafe = (cells: readonly number[], side: Side) =>
+  alikeMoves(cells, side).filter((move) => {
+    const played = playAlike(cells, side, move);
+    return played !== null && alikeWins(played.cells, side === "a" ? "b" : "a").length === 0;
+  });
 
-/** How often the bot doesn't look: it hands over, or leaves behind, whatever comes first. */
+/** How often the bot doesn't look at what its move leaves the other player. */
 const ALIKE_BOT_SLIP = 0.15;
 
 const pickOf = <T>(list: readonly T[], random: () => number) => list[Math.min(list.length - 1, Math.floor(random() * list.length))];
 
 /**
- * Bot's move. Placing: a win if there is one, else the square that leaves
- * the most pieces it can safely hand over. Picking: a piece that doesn't
- * win at once, if there's one left. Now and then it doesn't look (never when
+ * Bot's move: a win if there is one, else one that doesn't leave the other
+ * player a win, if it can find one. Now and then it doesn't look (never when
  * it could win), so it can be beaten. Null when it has no move.
  */
-export const alikeBotMove = (cells: readonly number[], hand: number | undefined, random: () => number = Math.random): number | null => {
-  const moves = alikeMoves(cells, hand);
+export const alikeBotMove = (cells: readonly number[], side: Side, random: () => number = Math.random): number | null => {
+  const moves = alikeMoves(cells, side);
   if (moves.length === 0) return null;
-  if (hand === undefined) {
-    const safe = safePieces(cells);
-    if (safe.length === 0 || random() < ALIKE_BOT_SLIP) return pickOf(moves, random);
-    return alikePick(pickOf(safe, random));
-  }
-  const win = winsAt(cells, hand);
-  if (win !== null) return win;
+  const wins = alikeWins(cells, side);
+  if (wins.length > 0) return pickOf(wins, random);
   if (random() < ALIKE_BOT_SLIP) return pickOf(moves, random);
-  const left = alikeLeft(cells, hand);
-  const scored = moves.map((square) => {
-    const next = [...cells];
-    next[square] = hand;
-    return { square, score: safePieces(next, left).length + random() * 0.9 };
-  });
-  return scored.reduce((best, next) => (next.score > best.score ? next : best)).square;
+  const safe = alikeSafe(cells, side);
+  return pickOf(safe.length > 0 ? safe : moves, random);
 };

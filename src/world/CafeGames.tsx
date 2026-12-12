@@ -1,12 +1,12 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { SharpScrollView } from "@/components/ui/SharpScrollView";
-import { CAFE_CHALLENGE_MS, CAFE_GAME_ORDER, CAFE_GAMES, CAFE_TURN_MS, cafeScore, isCafeGameKind, otherSide, recordScore, type CafeBoard, type Side } from "@shared/cafeGames";
+import { CAFE_CHALLENGE_MS, CAFE_GAME_ORDER, CAFE_GAMES, CAFE_TURN_MS, cafeScore, isCafeGameKind, otherSide, recordScore, type CafeBoard, type CafeGameKind, type Side } from "@shared/cafeGames";
 import { BUBBLE_MS, type Look } from "@shared/world";
 import { fonts } from "@/theme";
 import { useQuery } from "convex/react";
 import * as Haptics from "expo-haptics";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { Animated, Keyboard, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { Animated, Keyboard, Platform, Pressable, type ScrollViewInstance, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import Reanimated, {
   cancelAnimation,
   Easing,
@@ -44,8 +44,8 @@ import {
   type CafeChallengeView,
   type TurnMark,
 } from "./cafe";
-import { CafeBoardView, CafePiece } from "@/components/games/cafe/CafeBoards";
-import { GameGlyph, GameTiles } from "@/components/games/cafe/CafeParts";
+import { CafeBoardView } from "@/components/games/cafe/CafeBoards";
+import { GameGlyph, GameTiles, SideToken } from "@/components/games/cafe/CafeParts";
 import { useCafeTheme, type CafeTheme } from "@/components/games/cafe/cafeTheme";
 import { Bust, usePresence } from "./Overlays";
 import { useBatterySaver, useWorldName } from "./settings";
@@ -419,6 +419,7 @@ type SheetGame = {
 };
 
 const Player = ({
+  kind,
   name,
   look,
   side,
@@ -429,6 +430,7 @@ const Player = ({
   calm,
   testID,
 }: {
+  kind: CafeGameKind;
   name: string;
   look: Look | null;
   side: Side;
@@ -467,7 +469,7 @@ const Player = ({
           {name}
         </Text>
         <View style={[styles.tokenRow, end && styles.rowEnd]}>
-          <CafePiece side={side} size={13} />
+          <SideToken kind={kind} side={side} size={kind === "alike" ? 18 : 13} />
           {score}
         </View>
       </View>
@@ -705,6 +707,9 @@ const CafeSheet = ({
   // Mancala stands on end, as tall as it needs, so it takes the width; so do
   // Memory Match's cards and Quarti's board, which shorten to the room left.
   const boardSize = kind === "mancala" || kind === "memoryMatch" || kind === "alike" ? sheetWidth - 32 : Math.max(240, Math.min(sheetWidth - 32, room - 300));
+  // On a short phone Quarti is taller than the sheet: it opens at its end, with
+  // the board and the pieces on show, and its names a scroll up.
+  const body = useRef<ScrollViewInstance>(null);
   const result = game.result ? (watching ? watcherResultWords(game.result, names) : resultWords(game.result, mine, them)) : null;
   const turn = watching ? watcherTurnWords(game.board.turn, names) : turnWords(game.board.turn, mine, them);
   const myBoxes = kind ? cafeScore(kind, game.board, mine) : null;
@@ -778,7 +783,7 @@ const CafeSheet = ({
           accessibilityViewIsModal
         >
           {watching ? null : <TurnTint side={mine} on={tinted} calm={calm} />}
-          <SharpScrollView contentContainerStyle={styles.sheetBody} bounces={false} keyboardShouldPersistTaps="handled">
+          <SharpScrollView ref={body} onContentSizeChange={kind === "alike" ? () => body.current?.scrollToEnd({ animated: false }) : undefined} contentContainerStyle={styles.sheetBody} bounces={false} keyboardShouldPersistTaps="handled">
             <View testID="cafe-sheet-header" style={closable ? null : styles.headNoHandle} {...(closable ? swipe.headerHandlers : null)}>
               {closable ? <View style={[styles.handle, { backgroundColor: c.handle }]} testID="cafe-handle" /> : null}
               <View style={styles.sheetHead}>
@@ -805,9 +810,9 @@ const CafeSheet = ({
               </View>
             </View>
             <View style={styles.versus}>
-              <Player name={names[mine]} look={looks[mine]} side={mine} boxes={myBoxes} end={false} active={leftTurn} winner={winner === mine} calm={calm} testID={watching ? "cafe-plate-a" : "cafe-plate-me"} />
+              <Player kind={kind} name={names[mine]} look={looks[mine]} side={mine} boxes={myBoxes} end={false} active={leftTurn} winner={winner === mine} calm={calm} testID={watching ? "cafe-plate-a" : "cafe-plate-me"} />
               <Text style={[styles.vs, { color: c.faint }]}>vs</Text>
-              <Player name={them} look={looks[theirs]} side={theirs} boxes={theirBoxes} end active={live && !leftTurn} winner={winner === theirs} calm={calm} testID={watching ? "cafe-plate-b" : "cafe-plate-them"} />
+              <Player kind={kind} name={them} look={looks[theirs]} side={theirs} boxes={theirBoxes} end active={live && !leftTurn} winner={winner === theirs} calm={calm} testID={watching ? "cafe-plate-b" : "cafe-plate-them"} />
               <Said text={said[mine]} end={false} maxWidth={Math.floor((sheetWidth - 32) * (said[theirs] ? SAID_HALF : SAID_WIDE))} testID={watching ? "cafe-plate-a-said" : "cafe-plate-me-said"} />
               <Said text={said[theirs]} end maxWidth={Math.floor((sheetWidth - 32) * (said[mine] ? SAID_HALF : SAID_WIDE))} testID={watching ? "cafe-plate-b-said" : "cafe-plate-them-said"} />
             </View>

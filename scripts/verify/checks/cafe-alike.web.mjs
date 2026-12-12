@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 // Quarti at the Café tables, offline, on the 3D board. Screenshots each
 // seeded board at iPhone SE and Pro Max sizes and measures its squares and
-// tray. Then moves the board and plays on it, by touch: a first tap shows
+// tray, and that both players' pieces are on show. Then moves the board and plays on it, by touch: a first tap shows
 // the piece and a second places it, a drag turns and tilts the board and a
 // pinch zooms it without placing anything, taps still find their squares
 // afterwards (one with a tall piece in front), and the board goes back to
 // normal. Then by mouse: the wheel zooms without scrolling the page, an
-// arrow turns the board, and a round against Bot, with a taken square and a
-// taken piece ignored.
+// arrow turns the board, and a round against Bot: a chosen piece can be
+// changed, and Bot's pieces, a taken square and a used piece are ignored.
 import { mkdirSync, readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
@@ -25,9 +25,10 @@ const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
 const TIMEOUT_MS = 60_000;
 const SIZES = [
   ["se", { width: 320, height: 568 }],
+  ["se3", { width: 375, height: 667 }],
   ["promax", { width: 430, height: 932 }],
 ];
-const PREVIEWS = ["alike", "alike-pick", "alike-end", "alike-draw"];
+const PREVIEWS = ["alike", "alike-end", "alike-draw"];
 
 mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
@@ -100,10 +101,14 @@ try {
       for (const preview of PREVIEWS) {
         await open(preview);
         const ended = preview === "alike-end" || preview === "alike-draw";
-        const standing = { alike: 7, "alike-pick": 8, "alike-end": 12, "alike-draw": 16 }[preview];
+        const standing = { alike: 6, "alike-end": 11, "alike-draw": 16 }[preview];
         await expect(`${name} ${preview}: ${standing} pieces stand on the board`, Promise.resolve((await down()) === standing));
-        if (preview === "alike") await expect(`${name} ${preview}: it says to place the piece`, says("cafe-alike-words", "Place this piece"));
-        if (preview === "alike-pick") await expect(`${name} ${preview}: it says to pick one`, says("cafe-alike-words", "Pick the piece they place next"));
+        if (preview === "alike") {
+          await expect(`${name} ${preview}: it says to choose one of yours, and which colour they are`, says("cafe-alike-words", "Choose one of your light pieces"));
+          await expect(`${name} ${preview}: your plate shows a light piece and theirs a dark one`, Promise.resolve((await page.getByTestId("cafe-local-plate-a").getByTestId("cafe-token-light").count()) === 1 && (await page.getByTestId("cafe-local-plate-b").getByTestId("cafe-token-dark").count()) === 1));
+          await expect(`${name} ${preview}: the tray has only your colour`, Promise.resolve((await page.locator('[data-testid^="cafe-alike-piece-"][aria-label*="light"]').count()) === 8 && (await page.locator('[data-testid^="cafe-alike-piece-"]').count()) === 8));
+          await expect(`${name} ${preview}: the five they have left are on show`, Promise.resolve((await page.locator('[data-testid^="cafe-alike-theirs-"]').count()) === 5));
+        }
         if (preview === "alike-end") {
           await expect(`${name} ${preview}: it says which traits won`, says("cafe-alike-words", "All four are tall and hollow."));
           await expect(`${name} ${preview}: the winning line is marked`, Promise.resolve((await label(square(10))).endsWith("in the winning line") && !(await label(square(1))).includes("winning")));
@@ -117,10 +122,10 @@ try {
           await expect(`${name} ${preview}: ${target} is at least 44pt each way`, Promise.resolve(size !== null && size.width >= 44 && size.height >= 44));
         }
         await page.screenshot({ path: `${OUT}/${name}-${preview}.png`, fullPage: true });
-        if (name === "se" && !ended) {
-          await id("cafe-alike-tray").scrollIntoViewIfNeeded();
-          const [board, tray] = [await id("cafe-alike-table").boundingBox(), await id("cafe-alike-tray").boundingBox()];
-          await expect(`${name} ${preview}: the board and the whole tray are on screen together`, Promise.resolve(board.y >= -1 && tray.y + tray.height <= viewport.height + 1));
+        if (name !== "promax" && !ended) {
+          await id("cafe-alike-strip").scrollIntoViewIfNeeded();
+          const [board, strip] = [await id("cafe-alike-table").boundingBox(), await id("cafe-alike-strip").boundingBox()];
+          await expect(`${name} ${preview}: the board and both players' pieces are on screen together`, Promise.resolve(board.y >= -1 && strip.y + strip.height <= viewport.height + 1));
           await page.screenshot({ path: `${OUT}/${name}-${preview}-tray.png` });
         }
       }
@@ -142,6 +147,10 @@ try {
     await send("touchEnd", []);
   };
   await run(phone, async ({ aiming, atRest, id, shows, expect, says, label, labelled, centre, open, down }) => {
+    const choose = async (piece) => {
+      await touch([await centre(`cafe-alike-piece-${piece}`)]);
+      await expect(`choose: piece ${piece} is marked as chosen`, shows(id(`cafe-alike-chosen-${piece}`)));
+    };
     const press = async (n) => touch([await centre(square(n))]);
     const glide = (from, dx, dy) => touch(...Array.from({ length: 11 }, (_, i) => [{ x: from.x + (dx * i) / 10, y: from.y + (dy * i) / 10 }]));
     const previewing = async () => (await phone.getByTestId("cafe-alike-table-preview").count()) > 0;
@@ -159,6 +168,10 @@ try {
     // Tap: shown on the square first, moved by a tap on another, placed by a second tap on the same one.
     await open("alike-last");
     await press(1);
+    await expect("tap: nothing shows on a square before a piece is chosen", Promise.resolve(!(await previewing())));
+    await choose(11);
+    await expect("tap: once one is, it says what to do", says("cafe-alike-words", "Tap a square to place it"));
+    await press(1);
     await expect("tap: a first tap shows the piece", aiming());
     await expect("tap: and says what to do next", says("cafe-alike-words", "Tap again to place it"));
     await expect("tap: without placing it", Promise.resolve((await label(square(1))).endsWith("empty")));
@@ -174,6 +187,7 @@ try {
     // Drag: the board turns and tilts, and nothing is placed, even with a piece showing.
     await open("alike");
     const standing = await down();
+    await choose(11);
     await press(0);
     await expect("drag: the piece shows first", aiming());
     const before = await centre(square(0));
@@ -206,6 +220,7 @@ try {
     // Square 6 is empty, and the tall piece on square 10 stands in front of it: tap that piece's top.
     await open("alike");
     await expect("behind: the square behind the tall piece is empty", Promise.resolve((await label(square(6))).endsWith("empty") && (await label(square(10))).includes("Tall")));
+    await choose(9);
     const tall = await centre(square(10));
     const behind = await centre(square(6));
     for (let tap = 0; tap < 2; tap++) await touch([{ x: tall.x, y: behind.y + 8 }]);
@@ -248,6 +263,7 @@ try {
     await id("cafe-alike-turn-left").click();
     await expect("turn: the back left square comes round to the front", reaches(0, "front", back));
     await atRest();
+    await tap("cafe-alike-piece-11");
     const at = await centre(square(0));
     await page.mouse.move(at.x, at.y);
     await expect("turn: a mouse resting on a square shows the piece", aiming());
@@ -260,22 +276,29 @@ try {
     await id("cafe-local-picker-card").waitFor();
     await id("cafe-local-vs-bot").click();
     await id("cafe-local-alike").click();
-    await expect("bot: you pick first", says("cafe-alike-words", "Pick the piece they place next"));
+    const yours = "Choose one of your light pieces";
+    await expect("bot: you choose one of yours first", says("cafe-alike-words", yours));
     await tap(square(5));
-    await expect("bot: nothing to place yet, so the board ignores a tap", Promise.resolve((await down()) === 0));
+    await expect("bot: nothing is chosen yet, so the board ignores a tap", Promise.resolve((await down()) === 0));
+    await tap("cafe-alike-theirs-8");
+    await expect("bot: Bot's pieces can't be chosen", Promise.resolve((await id("cafe-alike-words").textContent()) === yours && (await page.locator('[data-testid^="cafe-alike-chosen-"]').count()) === 0));
     await tap("cafe-alike-piece-7");
-    await expect("bot: the piece leaves the tray", labelled("cafe-alike-piece-7", "taken"));
-    await expect("bot: Bot places it and hands you one", says("cafe-alike-words", "Place this piece", 20_000));
-    await expect("bot: your piece is on the board", Promise.resolve((await page.getByTestId("table3d-piece-7").count()) === 1));
-    let taken = -1;
-    for (let n = 0; n < 16 && taken === -1; n++) if (!(await label(square(n))).endsWith("empty")) taken = n;
-    await tap(square(taken));
-    await expect("bot: a taken square is ignored", Promise.resolve((await down()) === 1 && (await id("cafe-alike-words").textContent()) === "Place this piece"));
+    await expect("bot: the piece you tap is chosen", shows(id("cafe-alike-chosen-7")));
+    await tap("cafe-alike-piece-13");
+    await expect("bot: and you can change it", Promise.resolve((await shows(id("cafe-alike-chosen-13"))) && (await id("cafe-alike-chosen-7").count()) === 0));
+    await page.screenshot({ path: `${OUT}/bot-chosen.png` });
+    await tap(square(5));
+    await expect("bot: it goes where you place it", labelled(square(5), "Short light square piece, hollow"));
+    await expect("bot: and leaves the tray", labelled("cafe-alike-piece-13", "on the board"));
+    await expect("bot: then it's Bot's turn", says("cafe-alike-words", "Their turn. Your pieces are light."));
+    await expect("bot: Bot places one and it's yours again", says("cafe-alike-words", yours, 20_000));
+    await expect("bot: a dark one, gone from its own pieces", Promise.resolve((await down()) === 2 && (await page.locator('[data-testid^="cafe-alike-theirs-"]').count()) === 7));
     await page.screenshot({ path: `${OUT}/bot-replied.png` });
-    await tap(square(taken === 0 ? 15 : 0));
-    await expect("bot: then it's yours to pick again", says("cafe-alike-words", "Pick the piece they place next"));
-    await tap("cafe-alike-piece-7");
-    await expect("bot: a taken piece is ignored", Promise.resolve((await id("cafe-alike-words").textContent()) === "Pick the piece they place next"));
+    await tap("cafe-alike-piece-13");
+    await expect("bot: a used piece is ignored", Promise.resolve((await id("cafe-alike-words").textContent()) === yours));
+    await tap("cafe-alike-piece-1");
+    await tap(square(5));
+    await expect("bot: a taken square is ignored", Promise.resolve((await down()) === 2 && (await shows(id("cafe-alike-chosen-1")))));
     await page.getByRole("button", { name: "Go back", exact: true }).first().click();
     await expect("bot: Back mid-game asks first", shows(page.getByText("This game ends if you leave.").first()));
     await page.getByRole("button", { name: "Stay", exact: true }).last().click();
@@ -291,7 +314,7 @@ try {
 for (const failure of failures) console.log(`✘ ${failure}`);
 console.log(
   failures.length === 0
-    ? "Café Quarti: each seeded board shows at iPhone SE and Pro Max sizes with 44pt squares and pieces; a first tap shows the piece and a second places it, the line and its traits are named, a drag and a pinch move the board without placing anything, taps find their squares afterwards and behind a tall piece, the board goes back to normal, the wheel zooms without scrolling the page, the arrows turn it, Bot places and picks, and Back asks first."
+    ? "Café Quarti: each seeded board shows at iPhone SE and Pro Max sizes with 44pt squares and pieces and both players' pieces on show; a first tap shows the piece and a second places it, the line and its traits are named, a drag and a pinch move the board without placing anything, taps find their squares afterwards and behind a tall piece, the board goes back to normal, the wheel zooms without scrolling the page, the arrows turn it, you choose from your own colour and can change it, Bot answers with one of its own, and Back asks first."
     : `${failures.length} check(s) failed.`
 );
 process.exit(failures.length === 0 ? 0 : 1);

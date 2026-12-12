@@ -1,9 +1,10 @@
 appId: au.org.sow.theshed
 ---
-# Quarti's 3D board by touch. A first tap shows the piece on a square and a
+# Quarti's 3D board by touch. A piece is chosen from your tray, and can be
+# changed. A first tap shows the piece on a square and a
 # second places it. A drag turns the board and places nothing, taps find the
 # right square afterwards, and the board goes back to normal. An arrow turns
-# it too, and a piece is picked from the tray.
+# it too.
 - openLink: "theshedmobile://games/cafe?preview=alike-last"
 - extendedWaitUntil:
     visible:
@@ -12,6 +13,12 @@ appId: au.org.sow.theshed
 - waitForAnimationToEnd:
     timeout: 5000
 - assertVisible: "Row 2, column 2, empty"
+- assertVisible: "Choose one of your light pieces"
+- tapOn:
+    id: cafe-alike-piece-11
+- extendedWaitUntil:
+    visible: "Tap a square to place it"
+    timeout: 5000
 - tapOn:
     id: cafe-alike-table-square-5
 - extendedWaitUntil:
@@ -47,21 +54,23 @@ appId: au.org.sow.theshed
 - waitForAnimationToEnd:
     timeout: 5000
 - takeScreenshot: "${OUT}/check-cafe-alike-won"
-- openLink: "theshedmobile://games/cafe?preview=alike-pick"
+- openLink: "theshedmobile://games/cafe?preview=alike"
 - extendedWaitUntil:
-    visible: "Pick the piece they place next"
+    visible: "Choose one of your light pieces"
     timeout: 10000
 - waitForAnimationToEnd:
     timeout: 5000
 - tapOn:
-    id: cafe-alike-piece-4
+    id: cafe-alike-piece-11
 - extendedWaitUntil:
-    visible: "Tall dark round piece, filled, taken"
+    visible: "Tall light round piece, hollow, chosen"
     timeout: 5000
-- openLink: "theshedmobile://games/cafe?preview=alike"
+- tapOn:
+    id: cafe-alike-piece-13
 - extendedWaitUntil:
-    visible: "Place this piece"
-    timeout: 10000
+    visible: "Short light square piece, hollow, chosen"
+    timeout: 5000
+- assertNotVisible: "Tall light round piece, hollow, chosen"
 - tapOn:
     id: cafe-alike-turn-left
 - waitForAnimationToEnd:
@@ -76,6 +85,6 @@ appId: au.org.sow.theshed
 - tapOn:
     id: cafe-alike-table-square-0
 - extendedWaitUntil:
-    visible: "Row 1, column 1, Short dark round piece, hollow"
+    visible: "Row 1, column 1, Short light square piece, hollow"
     timeout: 5000
 - takeScreenshot: "${OUT}/check-cafe-alike-placed"

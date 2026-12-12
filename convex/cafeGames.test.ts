@@ -3,6 +3,7 @@ import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { asUser, newConvex, PINNED_NOW, type T } from "../test/convexFixture";
 import { SEATS } from "../shared/world";
+import { alikeOwner, alikePlace } from "../shared/cafeAlike";
 import { CAFE_AWAY_GRACE_MS, CAFE_CHALLENGE_MS, CAFE_GAME_ORDER, CAFE_KEEP_MS, CAFE_QUIET_MS, CAFE_TURN_MS, CAFE_WATCH_TOUCH_MS, CAFE_WATCH_TTL_MS, CAFE_WATCH_WRITE_MS, newBoard } from "../shared/cafeGames";
 
 const ANNA = "anna@sow.org.au";
@@ -1000,7 +1001,6 @@ describe("Memory Match", () => {
 });
 
 describe("Quarti", () => {
-  const pick = (piece: number) => 15 + piece;
   const play = async (who: { who: ReturnType<typeof asUser> }, gameId: Id<"cafeGames">, move: number) => await who.who.mutation(api.cafeGames.move, { gameId, move });
 
   test("an older app can't accept or watch it, and can still decline; a new one can", async () => {
@@ -1025,56 +1025,49 @@ describe("Quarti", () => {
     expect((await rows(t)).challenges).toHaveLength(0);
   });
 
-  test("turns away an illegal pick or placement, the other player and someone else", async () => {
+  test("turns away the other player's piece, a used one, a taken square, the other player and someone else", async () => {
     const { t, anna, ben, cara, gameId } = await startGame("alike");
-    expect(await play(anna, gameId, 3)).toEqual({ ok: false, reason: "Pick a piece that's left." });
-    expect(await play(ben, gameId, pick(1))).toEqual({ ok: false, reason: "It's not your turn." });
-    expect(await play(cara, gameId, pick(1))).toEqual({ ok: false, reason: "That isn't your game." });
-    expect(await play(anna, gameId, pick(1))).toEqual({ ok: true });
-    expect(await play(ben, gameId, pick(2))).toEqual({ ok: false, reason: "You can't go there." });
-    expect(await play(ben, gameId, 5)).toEqual({ ok: true });
-    expect(await play(ben, gameId, pick(1))).toEqual({ ok: false, reason: "Pick a piece that's left." });
-    expect(await play(ben, gameId, pick(2))).toEqual({ ok: true });
-    expect(await play(anna, gameId, 5)).toEqual({ ok: false, reason: "You can't go there." });
-    expect((await boardOf(t, gameId)).moves).toBe(3);
+    const refused = { ok: false, reason: "That piece can't go there." };
+    expect(await play(anna, gameId, alikePlace(2, 5))).toEqual(refused);
+    expect(await play(ben, gameId, alikePlace(2, 5))).toEqual({ ok: false, reason: "It's not your turn." });
+    expect(await play(cara, gameId, alikePlace(1, 5))).toEqual({ ok: false, reason: "That isn't your game." });
+    expect(await play(anna, gameId, alikePlace(1, 5))).toEqual({ ok: true });
+    expect(await play(anna, gameId, alikePlace(3, 6))).toEqual({ ok: false, reason: "It's not your turn." });
+    expect(await play(ben, gameId, alikePlace(3, 6))).toEqual(refused);
+    expect(await play(ben, gameId, alikePlace(2, 5))).toEqual(refused);
+    expect(await play(ben, gameId, alikePlace(2, 6))).toEqual({ ok: true });
+    expect(await play(anna, gameId, alikePlace(1, 7))).toEqual(refused);
+    expect((await boardOf(t, gameId)).moves).toBe(2);
   });
 
-  test("one clock covers placing and picking, and a late pick is left to the timeout", async () => {
-    const { t, anna, ben, gameId } = await startGame("alike");
-    await play(anna, gameId, pick(1));
-    const started = (await boardOf(t, gameId)).turnEndsAt;
-    expect(started).toEqual(near(Date.now() + CAFE_TURN_MS));
-    later(10_000);
-    await play(ben, gameId, 0);
-    const half = await boardOf(t, gameId);
-    expect(half.turnEndsAt).toBe(started);
-    vi.setSystemTime(started + 1);
-    expect(await play(ben, gameId, pick(2))).toEqual({ ok: false, reason: "Time's up." });
-    await t.mutation(internal.cafeGames.timeout, { gameId, moves: half.moves });
-    const row = await boardOf(t, gameId);
-    expect(row.board).toMatchObject({ turn: "a", missed: { a: 0, b: 1 } });
-    expect(row.board.cells.filter((piece) => piece !== 0)).toEqual([1]);
-    expect(row.board.hand).toBeGreaterThan(1);
-    expect(row.turnEndsAt).toEqual(near(Date.now() + CAFE_TURN_MS));
-  });
-
-  test("the timeout places and picks for someone who hasn't done either", async () => {
+  test("every move starts the next player's clock, and the timeout places one of their own pieces", async () => {
     const { t, anna, gameId } = await startGame("alike");
-    await play(anna, gameId, pick(4));
+    later(10_000);
+    await play(anna, gameId, alikePlace(1, 0));
+    expect((await boardOf(t, gameId)).turnEndsAt).toEqual(near(Date.now() + CAFE_TURN_MS));
     later(CAFE_TURN_MS);
     await t.mutation(internal.cafeGames.timeout, { gameId, moves: 1 });
-    const { board } = await boardOf(t, gameId);
-    expect(board.cells.filter((piece) => piece !== 0)).toEqual([4]);
-    expect(board.turn).toBe("a");
-    expect(board.hand).toBeDefined();
+    const { board, turnEndsAt } = await boardOf(t, gameId);
+    expect(board).toMatchObject({ turn: "a", missed: { a: 0, b: 1 } });
+    expect(board.cells.filter((piece) => piece !== 0).map(alikeOwner).sort()).toEqual(["a", "b"]);
+    expect(turnEndsAt).toEqual(near(Date.now() + CAFE_TURN_MS));
+  });
+
+  test("a board the first build left on dev, with a piece in hand, can still be played", async () => {
+    const { t, anna, ben, gameId } = await startGame("alike");
+    const row = await boardOf(t, gameId);
+    await t.run((ctx) => ctx.db.patch("cafeBoards", row._id, { board: { ...row.board, cells: [2, 4, ...Array.from({ length: 14 }, () => 0)], hand: 6 } }));
+    expect((await ben.who.query(api.cafeGames.mine, {}))?.game).toMatchObject({ kind: "alike" });
+    expect(await play(anna, gameId, alikePlace(1, 15))).toEqual({ ok: true });
+    expect((await boardOf(t, gameId)).board.hand).toBeUndefined();
+    expect(await play(ben, gameId, alikePlace(6, 8))).toEqual({ ok: true });
   });
 
   test("the player who completes the line wins, and both see it and the line", async () => {
     const { t, anna, ben, gameId } = await startGame("alike");
-    // Short, light and round, then three more short pieces along the back row, each placed by whoever was handed it.
-    const game = [pick(1), 0, pick(2), 1, pick(5), 2, pick(14), 3];
-    const turns = [anna, ben, ben, anna, anna, ben, ben, anna];
-    for (const [i, move] of game.entries()) expect(await play(turns[i], gameId, move)).toEqual({ ok: true });
+    // Four short pieces along the back row but for a dark one out of the way, the last placed by the first player.
+    const game = [alikePlace(1, 0), alikePlace(2, 1), alikePlace(5, 2), alikePlace(4, 12), alikePlace(13, 3)];
+    for (const [i, move] of game.entries()) expect(await play(i % 2 === 0 ? anna : ben, gameId, move)).toEqual({ ok: true });
     for (const who of [anna, ben]) {
       const seen = await who.who.query(api.cafeGames.mine, {});
       expect(seen?.game).toMatchObject({ result: { winner: "a", why: "played" }, board: { line: [0, 1, 2, 3] } });
