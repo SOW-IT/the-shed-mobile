@@ -8,6 +8,35 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.94] - 2026-12-12
+
+### Changed
+- **@convex-dev/eslint-plugin 6.0.0** (from 5.0.1), a code check only. Its new rule `no-time-or-random-in-queries` stays off: it flags 300 places, which is its own piece of work.
+
+## [2.17.93] - 2026-12-12
+
+### Changed
+- **Convex 1.51.0** (from 1.48.0) for the app and the backend. Nothing changes for anyone using the app.
+
+## [2.17.92] - 2026-12-12
+
+### Fixed
+- **Verify: plains-mage-upgrades reads where a Warp or Nova Step lands from the frame it lands in.** Before, it read the
+  Mage's spot a moment later, so a snail's bump in between failed the check (5.47 units where 5.11 was wanted).
+
+## [2.17.91] - 2026-12-12
+
+### Changed
+- **CI: the sweep and verify jobs start Chromium without apt.** The runner
+  already has every library Chromium links against, so the few missing fonts
+  now come from the jobs' own cache and the Ubuntu and Microsoft package
+  mirrors are only used when that doesn't work.
+
+### Fixed
+- **CI: a 403 from Microsoft's package server no longer fails a verify
+  shard.** Its source is left out when apt does run; nothing Chromium needs
+  comes from there.
+
 ## [2.17.90] - 2026-12-12
 
 ### Changed
