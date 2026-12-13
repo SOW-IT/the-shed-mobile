@@ -114,9 +114,11 @@ const stepWith = async (page, keys) => {
   for (const key of keys) await page.keyboard.up(key);
 };
 
-const walkTo = async (page, to, minusZ, near = NEAR) => {
+/** Walks to `to`; `stop`, when given, ends the walk early once it says so (the map changed under the fighter). */
+const walkTo = async (page, to, minusZ, near = NEAR, stop = async () => false) => {
   const until = Date.now() + WALK_MS;
   while (Date.now() < until) {
+    if (await stop()) return true;
     const { me } = await seen(page);
     if (!me || me.dead) return false;
     const dx = to.x - me.x;
@@ -127,14 +129,19 @@ const walkTo = async (page, to, minusZ, near = NEAR) => {
   return false;
 };
 
-/** Walks onto the gate to `to` and stands there until the map is `title`, walking back on if a monster knocks it off. */
+/**
+ * Walks onto the gate to `to` and stands there until the map is `title`, walking back on if a monster knocks it off.
+ * The gate is read again before each leg, and a walk stops once the map has changed: a gate kept from the map before
+ * would steer the fighter about the new one (CodeRabbit on #938).
+ */
 const throughGate = async (page, to, title, minusZ) => {
-  const gate = (await seen(page)).ground.gates.find((g) => g.to === to);
-  if (!gate) return false;
   const arrived = page.getByTestId("plains-minimap").getByText(title, { exact: true });
+  const there = async () => (await arrived.count()) > 0;
   const until = Date.now() + GATE_MS + WALK_MS;
   while (Date.now() < until) {
-    if ((await arrived.count()) > 0) return true;
+    if (await there()) return true;
+    const gate = (await seen(page)).ground?.gates.find((g) => g.to === to);
+    if (!gate) return arrived.waitFor({ timeout: GATE_MS }).then(() => true, () => false);
     const { me } = await seen(page);
     if (!me)
       return arrived
@@ -142,10 +149,10 @@ const throughGate = async (page, to, title, minusZ) => {
         .then(() => true)
         .catch(() => false);
     if (me.dead) return false;
-    if (Math.hypot(gate.x - me.x, gate.z - me.z) > NEAR) await walkTo(page, gate, minusZ);
+    if (Math.hypot(gate.x - me.x, gate.z - me.z) > NEAR) await walkTo(page, gate, minusZ, NEAR, there);
     else await page.waitForFunction((at) => window.seen.now >= at, (await page.evaluate(() => window.seen.now)) + STEP_MS, { timeout: STALL_MS }).catch(() => {});
   }
-  return (await arrived.count()) > 0;
+  return there();
 };
 
 /** The monsters' kinds once the room has sent some, and the map's crystals, with the minimap's marks for them. */

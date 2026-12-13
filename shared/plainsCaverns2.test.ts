@@ -3,11 +3,13 @@ import {
   addFighter,
   advance,
   arrivalSpot,
+  askCast,
   buried,
   type FieldEvent,
   type Kills,
   levelToEnter,
   lockOn,
+  maxHp,
   MONSTERS,
   newField,
   newFighter,
@@ -18,12 +20,15 @@ import {
   SHELL_TAKES,
   shellTakes,
   STEP_MS,
+  TOUCH_RANGE,
   type Field,
   type Monster,
   type MonsterKind,
   type PlainsMap,
 } from "./plains";
 import { isBlocked } from "./plainsGround";
+import { upgradeFrom } from "./plainsJobs";
+import { RAGE } from "./plainsUltimates";
 import { seenMonster } from "./plainsRoom";
 
 const START = 50_000;
@@ -307,5 +312,118 @@ describe("the boulder bug: it curls up, rolls, bounces off a wall once and ends 
     expect(ended).not.toBeNull();
     expect(bug.dazedUntil).toBe((ended ?? 0) + (MONSTERS["boulder-bug"].move?.recoverMs ?? 0));
     expect(shellTakes(bug, field.fighters.me)).toBe(false);
+  });
+});
+
+describe("review fixes (CodeRabbit on #938)", () => {
+  const at = on("caverns3", 24, 10);
+  /** A Warrior with War Cry learned (at its upgrade's rank 10, as plainsMountains.test.ts does). */
+  const warrior = (field: Field, spot: { x: number; z: number }) =>
+    addFighter(field, newFighter("w", { level: 55, exp: 0 }, spot, field.now, undefined, {}, [], "warrior", [{ id: upgradeFrom("warcry") ?? "warcry", level: 10 }, { id: "warcry", level: 1 }]));
+  /** A map with no monsters but the test's, and none coming: a mole spawned mid-test would hurt the fighter itself. */
+  const still = (map: PlainsMap) => {
+    const field = quiet(map);
+    field.respawns = Array.from({ length: 30 }, () => Number.POSITIVE_INFINITY);
+    return field;
+  };
+
+  test("Awakening's lifesteal heals from what the shell let through, not the whole roll", () => {
+    const field = still("caverns3");
+    addFighter(field, newFighter("me", { level: 15, exp: 0 }, { x: at.x + 1.2, z: at.z }, field.now, undefined, {}, [], "warrior"));
+    const me = field.fighters.me;
+    me.heading = WEST;
+    field.monsters = [monster("crystal-crab", at, EAST)];
+    me.ult = 1;
+    askCast(field, "me", "rage", "cast", null);
+    advance(field, field.now + 600);
+    expect(me.ultimate?.skill).toBe("rage");
+    me.hp = 20;
+    me.input.attack = true;
+    const events: FieldEvent[] = [];
+    for (let n = 0; n * STEP_MS < 700; n += 1) events.push(...advance(field, field.now + STEP_MS));
+    me.input.attack = false;
+    const hit = events.find((e): e is Extract<FieldEvent, { kind: "hit" }> => e.kind === "hit" && e.monster === 7);
+    const heal = events.find((e): e is Extract<FieldEvent, { kind: "heal" }> => e.kind === "heal");
+    expect(hit?.shell).toBe(true);
+    const cap = Math.round(maxHp(me.level, me.job) * RAGE.stealCap);
+    const fromShell = Math.round((hit?.damage ?? 0) * RAGE.lifesteal);
+    // Under the cap, so the cap can't hide which damage the heal came from.
+    expect(fromShell).toBeLessThan(cap);
+    expect(fromShell).toBeGreaterThan(0);
+    expect(heal?.healed).toBe(fromShell);
+  });
+
+  test("a pale newt asleep in the light doesn't hurt whoever walks into it", () => {
+    const crystal = PLAINS.caverns2.cave?.crystals[1] ?? { id: "", x: 0, z: 0 };
+    const near = { x: crystal.x + 1.5, z: crystal.z - 1 };
+    const field = still("caverns2");
+    field.lit = { [crystal.id]: field.now + 60_000 };
+    sturdy(field, "me", { x: near.x + 4, z: near.z });
+    field.monsters = [monster("pale-newt", near)];
+    run(field, 500);
+    expect(field.monsters[0].asleep).toBe(true);
+    field.fighters.me.x = near.x + TOUCH_RANGE / 2;
+    field.fighters.me.z = near.z;
+    const hurts: FieldEvent[] = [];
+    run(field, 2000, (events) => hurts.push(...events.filter((e) => e.kind === "hurt")));
+    expect(hurts).toEqual([]);
+    expect(field.monsters[0].asleep).toBe(true);
+  });
+
+  test("War Cry holds a hunting pale newt on the Warrior when the light comes on", () => {
+    const crystal = PLAINS.caverns2.cave?.crystals[1] ?? { id: "", x: 0, z: 0 };
+    const near = { x: crystal.x + 1.5, z: crystal.z - 1 };
+    const field = still("caverns2");
+    warrior(field, { x: near.x + 2, z: near.z });
+    field.monsters = [monster("pale-newt", near)];
+    const newt = field.monsters[0];
+    run(field, 200);
+    expect(newt.chasing).toBe("w");
+    expect(newt.hunting).toBe(true);
+    askCast(field, "w", "warcry", "cast", null);
+    run(field, STEP_MS);
+    expect(newt.taunt?.fighter).toBe("w");
+    field.lit = { [crystal.id]: field.now + 60_000 };
+    run(field, 1000);
+    expect(newt.chasing).toBe("w");
+    expect(newt.asleep).toBeUndefined();
+  });
+
+  test("War Cry wakes a pale newt asleep in the light and turns it on the Warrior", () => {
+    const crystal = PLAINS.caverns2.cave?.crystals[1] ?? { id: "", x: 0, z: 0 };
+    const near = { x: crystal.x + 1.5, z: crystal.z - 1 };
+    const field = still("caverns2");
+    field.lit = { [crystal.id]: field.now + 60_000 };
+    warrior(field, { x: near.x + 2, z: near.z });
+    field.monsters = [monster("pale-newt", near)];
+    const newt = field.monsters[0];
+    run(field, 500);
+    expect(newt.asleep).toBe(true);
+    askCast(field, "w", "warcry", "cast", null);
+    run(field, 1000);
+    expect(newt.chasing).toBe("w");
+    expect(newt.asleep).toBeUndefined();
+  });
+
+  test("a boulder bug dazed for longer than its rest on its back keeps the longer daze", () => {
+    const field = still("caverns3");
+    const wall = PLAINS.caverns3.layout.edges.maxX;
+    const start = { x: wall - 4, z: on("caverns3", 0, 10).z };
+    sturdy(field, "me", { x: wall - 0.6, z: start.z });
+    field.monsters = [monster("boulder-bug", start, EAST)];
+    const bug = field.monsters[0];
+    bug.chasing = "me";
+    let stunnedTill: number | null = null;
+    let ended = false;
+    run(field, 4000, (events) => {
+      // A Stunning Charge's 3 seconds landing just before the roll ends.
+      if (stunnedTill === null && bug.move?.step === 2) {
+        stunnedTill = field.now + 3000;
+        bug.dazedUntil = stunnedTill;
+      }
+      ended ||= stunnedTill !== null && events.some((e) => e.kind === "landed" && e.monster === bug.id) && bug.move === null;
+    });
+    expect(ended).toBe(true);
+    expect(bug.dazedUntil).toBe(stunnedTill);
   });
 });

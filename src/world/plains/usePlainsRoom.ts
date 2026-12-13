@@ -700,7 +700,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
       if (!stalled && !seenMe.dead && now >= guardUntil && ws && !lunging) {
         // A monster mid-move doesn't hurt on touch in the room, so it doesn't bump you here either.
         // A stunned monster doesn't hurt on touch in the room either.
-        const touching = shownMonsters.find((m) => !outOfReach(m, now) && !buried(m, now) && !gone.has(m.id) && !spawning({ now }, m) && !m.move && !(m.dazedUntil !== undefined && now < m.dazedUntil) && Math.hypot(m.x - me.x, m.z - me.z) < TOUCH_RANGE);
+        const touching = shownMonsters.find((m) => !outOfReach(m, now) && !buried(m, now) && !m.asleep && !gone.has(m.id) && !spawning({ now }, m) && !m.move && !(m.dazedUntil !== undefined && now < m.dazedUntil) && Math.hypot(m.x - me.x, m.z - me.z) < TOUCH_RANGE);
         if (touching) {
           localGuard = now + BUMP_GUARD_MS;
           // Rage, and Fortress while it lasts: nothing knocks you back.

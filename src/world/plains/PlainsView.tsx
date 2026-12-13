@@ -2265,7 +2265,8 @@ const Effects = ({ cam, view, bagAt }: { cam: PlainsCamera; view: FieldView; bag
             return (
               <View key={e.id} pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: 1 - age / DAMAGE_MS }]} testID="plains-crit">
                 <CritSpark x={at.x} y={rise + 4} size={0.9 * cam.k * (1 + 0.3 * Math.max(0, 1 - age / 200))} />
-                <Text style={[styles.damage, styles.damageCrit, { left: at.x - 50, top: rise - 8 }]}>{e.text}</Text>
+                {/* A critical hit the shell took is still the shell's: grey and smaller (CodeRabbit on #938). */}
+                <Text style={[styles.damage, styles.damageCrit, e.shell ? styles.damageShell : null, { left: at.x - 50, top: rise - 8 }]}>{e.text}</Text>
               </View>
             );
           }

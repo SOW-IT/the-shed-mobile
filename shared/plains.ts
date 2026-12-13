@@ -2946,7 +2946,9 @@ const strike = (field: Field, f: Fighter, target: Monster, struck: number, aimed
   const boss = isBossKind(target.kind);
   // A steady boss (the Giant Monkey, the Giant Bull) is never stunned or pushed by a hit, as a monster mid-move isn't.
   const stomping = (target.stompAt !== undefined && target.stompAt !== null) || moving(target) || spec.steady === true;
-  if (skill === undefined || !isUltimateId(skill)) fillMeter(field, f, Math.min(damage, Math.max(0, target.hp)));
+  // What the hit took off, after the shell and no more than it had left: Awakening's lifesteal heals from this.
+  const dealt = Math.min(damage, Math.max(0, target.hp));
+  if (skill === undefined || !isUltimateId(skill)) fillMeter(field, f, dealt);
   target.hp -= damage;
   target.hitAt = field.now;
   if (!stomping) {
@@ -2970,7 +2972,7 @@ const strike = (field: Field, f: Fighter, target: Monster, struck: number, aimed
     if (starts) rallyPack(field, target, f.id);
   }
   events.push({ kind: "hit", monster: target.id, by: f.id, damage, x: target.x, z: target.z, at: field.now, ...(skill ? { skill } : {}), left: Math.max(0, target.hp), ...(crit ? { crit: true } : {}), ...(shell ? { shell: true } : {}), ...(from ? { from: { x: from.x, z: from.z } } : {}) });
-  if (target.hp > 0) return;
+  if (target.hp > 0) return dealt;
   // Credit goes to whoever hit it and is alive on the map when it dies, for a boss too (Daniel, 9 Dec: "only alive,
   // not dead"; a boss used to credit the dead as well).
   const eligible = (id: string) => field.fighters[id]?.dead === false;
@@ -2996,6 +2998,7 @@ const strike = (field: Field, f: Fighter, target: Monster, struck: number, aimed
     field.owed.push(target.kind);
   }
   for (const [id, amount] of Object.entries(exp)) award(field.fighters[id], amount, events);
+  return dealt;
 };
 
 /**
@@ -3077,8 +3080,7 @@ const landBasic = (field: Field, f: Fighter, job: Job, aimer: Spot & { heading: 
     // The stab that lands spends the priming, primed or not by now.
     if (f.primed) f.primed = null;
     struck.push(hit.real);
-    dealt += Math.min(damage, Math.max(0, hit.real.hp));
-    strike(field, f, hit.real, damage, knockFor(aimer, hit, aimer.heading, knock, HIT_STOP_MS), events, undefined, crit, ranged ? aimer : undefined, field.now - rewind);
+    dealt += strike(field, f, hit.real, damage, knockFor(aimer, hit, aimer.heading, knock, HIT_STOP_MS), events, undefined, crit, ranged ? aimer : undefined, field.now - rewind);
   }
   if (raging(f, field.now)) {
     dealt += awakeCleave(field, f, struck, basic.share, knock, events);
@@ -3101,8 +3103,7 @@ const awakeCleave = (field: Field, f: Fighter, struck: readonly Monster[], share
       if (hit.has(m) || !field.monsters.includes(m) || spawning(field, m) || !hittable(field, f, m) || Math.hypot(m.x - from.x, m.z - from.z) > RAGE.cleaveRadius) continue;
       hit.add(m);
       const { damage, crit } = weaponHit(f, m, "cleave", share * RAGE.cleave, field.now);
-      dealt += Math.min(damage, Math.max(0, m.hp));
-      strike(field, f, m, damage, knockFor(from, m, f.heading, knock, HIT_STOP_MS), events, undefined, crit);
+      dealt += strike(field, f, m, damage, knockFor(from, m, f.heading, knock, HIT_STOP_MS), events, undefined, crit);
       // Pushed away from the monster beside it, not from the Warrior: the phone knocks it back the same way.
       const landed = events.findLast((event) => event.kind === "hit" && event.monster === m.id);
       if (landed?.kind === "hit") landed.pushedFrom = { x: from.x, z: from.z };
@@ -3635,6 +3636,10 @@ const turnOnMe = (field: Field, f: Fighter, at: Spot, radius: number, until: num
     m.farSince = null;
     m.wanderTo = null;
     m.taunt = { fighter: f.id, until };
+    // Turned on the Warrior as a hit would: a pale newt it held is no longer only hunting, so the light doesn't send it
+    // back to sleep, and one asleep wakes (CodeRabbit on #938).
+    delete m.hunting;
+    delete m.asleep;
     // A War Cry that turns a wolf calls its pack, as a hit does (CodeRabbit on #877).
     if (starts) rallyPack(field, m, f.id);
   }
@@ -4155,11 +4160,12 @@ const touches = (field: Field, events: FieldEvent[]) => {
       f.contactSince = null;
       continue;
     }
-    if (reported && !spawning(field, reported) && !moving(reported) && !dazed(reported, field.now) && touchedLately(field, f, reported)) {
+    // A pale newt asleep in the light fights only once hit: walking into it doesn't hurt (CodeRabbit on #938).
+    if (reported && !spawning(field, reported) && !moving(reported) && !dazed(reported, field.now) && !reported.asleep && touchedLately(field, f, reported)) {
       hurt(field, f, reported, events);
       continue;
     }
-    const near = field.monsters.find((m) => !spawning(field, m) && !moving(m) && !dazed(m, field.now) && !outOfReach(m, field.now) && hittable(field, f, m) && Math.hypot(f.x - m.x, f.z - m.z) < TOUCH_RANGE);
+    const near = field.monsters.find((m) => !spawning(field, m) && !moving(m) && !dazed(m, field.now) && !m.asleep && !outOfReach(m, field.now) && hittable(field, f, m) && Math.hypot(f.x - m.x, f.z - m.z) < TOUCH_RANGE);
     if (!near) {
       f.contactSince = null;
       continue;
@@ -4313,7 +4319,8 @@ const stepMove = (field: Field, m: Monster, move: Move, spec: MoveSpec, events: 
     // A roll stopped short by a wall turns off it and rolls on for what is left, once (the boulder bug).
     if (spec.bounce && step === 1 && bounceOff(field, m, move, spec)) return;
     // Rolled out, a boulder bug lies on its back: it touches nobody, as if dazed.
-    if (spec.bounce) m.dazedUntil = field.now + (spec.recoverMs ?? 0);
+    // A longer daze it already had (a Stunning Charge's) is kept, as `daze` keeps it (CodeRabbit on #938).
+    if (spec.bounce) m.dazedUntil = Math.max(m.dazedUntil ?? 0, field.now + (spec.recoverMs ?? 0));
     // A Charge's daze landed during the move outlasts the recovery (CodeRabbit on #895).
     m.stunUntil = Math.max(m.stunUntil, field.now + (spec.recoverMs ?? 0));
     return;
@@ -4325,7 +4332,7 @@ const stepMove = (field: Field, m: Monster, move: Move, spec: MoveSpec, events: 
   // A mole comes up where it lands and stays up, dizzy: the time it can be hit.
   const digs = MONSTERS[m.kind].digs;
   if (digs) {
-    m.dazedUntil = field.now + digs.upMs;
+    m.dazedUntil = Math.max(m.dazedUntil ?? 0, field.now + digs.upMs);
     m.stunUntil = Math.max(m.stunUntil, m.dazedUntil);
   }
   // Stuck after its snap (the crystal crab): it can't walk or turn, so whoever gets behind it is past its shell.
