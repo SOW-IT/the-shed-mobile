@@ -4,7 +4,6 @@
 //   dark-*.{jpg,png}    flat stand-ins for the test map only: a cave's ground, a stalagmite and a crystal, unlit and lit.
 //   field-caverns-1.jpg The Caverns 1's field, a stand-in drawn from its layout in shared/plains.ts: its rock where the
 //                       room has blocks, so the two can't disagree. Run this again if the layout changes.
-//   glow-worm*.png, glow-sac.png  stand-ins for the glow-worm, beaten, and its spoil, until they are painted.
 //   node scripts/plains-cave-art.mjs
 import { writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -113,17 +112,6 @@ const caveField = (map) => {
   return { svg, width: W, height: H };
 };
 
-const worm = (beaten) => {
-  const body = [0, 1, 2, 3, 4].map((n) => `<ellipse cx="${70 + n * 30}" cy="${beaten ? 176 : 160 - (n === 2 ? 8 : 0)}" rx="26" ry="${beaten ? 16 : 24}" fill="${n === 4 ? "#7ff0d8" : "#cbbfe0"}" stroke="${INK}" stroke-width="6"/>`).join("");
-  const glow = `<circle cx="190" cy="${beaten ? 176 : 160}" r="40" fill="#7ff0d8" opacity="${beaten ? 0.15 : 0.35}"/>`;
-  const face = beaten
-    ? `<path d="M52 166 l10 10 M62 166 l-10 10 M70 166 l10 10 M80 166 l-10 10" stroke="${INK}" stroke-width="4" stroke-linecap="round"/>`
-    : `<circle cx="56" cy="150" r="5" fill="${INK}"/><circle cx="74" cy="150" r="5" fill="${INK}"/><path d="M56 166 q9 7 18 0" fill="none" stroke="${INK}" stroke-width="4" stroke-linecap="round"/>`;
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256">${glow}${body}${face}</svg>`;
-};
-
-const sac = `<svg xmlns="http://www.w3.org/2000/svg" width="160" height="139"><circle cx="80" cy="74" r="56" fill="#7ff0d8" opacity="0.3"/><path d="M80 18 C120 40 128 112 80 122 C32 112 40 40 80 18 Z" fill="#7ff0d8" stroke="${INK}" stroke-width="6"/><path d="M68 44 C58 60 58 84 66 98" fill="none" stroke="#e6fffa" stroke-width="9" stroke-linecap="round"/></svg>`;
-
 const PICTURES = [
   { name: "light-edge.png", svg: edge(), width: 256, height: 256 },
   { name: "dark-ground.jpg", svg: field(), width: 1376, height: 768 },
@@ -131,9 +119,6 @@ const PICTURES = [
   { name: "dark-crystal.png", svg: crystal({ side: "#56749a", front: "#6c8db3", shine: "#8fb0d0", ink: INK, rays: false }), width: 300, height: 384 },
   { name: "dark-crystal-lit.png", svg: crystal({ side: "#6fdfee", front: "#9bf3fb", shine: "#f2ffff", ink: "#ffffff", rays: true }), width: 300, height: 384 },
   { name: "field-caverns-1.jpg", ...caveField("caverns1") },
-  { name: "glow-worm.png", svg: worm(false), width: 256, height: 256 },
-  { name: "glow-worm-dying.png", svg: worm(true), width: 256, height: 256 },
-  { name: "glow-sac.png", svg: sac, width: 160, height: 139 },
 ];
 
 const { chromium } = await import("playwright");

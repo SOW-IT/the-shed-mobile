@@ -578,7 +578,9 @@ Where it differs from the plan above:
   a crystal when it is ahead of the swing within the weapon's reach plus a trunk, as a swing reaches a tree; a cast
   lights it the same way from where it lands.
 - **The minimap marks each crystal** with a small diamond, lit or not, so it can be found in the dark.
-- **Stand-in art**, drawn by `scripts/plains-cave-art.mjs` where Gemini's quota ran out: listed in the PR.
+- **Art**: the glow-worm, beaten and standing, and the Glow sac are painted (Gemini). The Caverns 1's field and the
+  crystals are stand-ins drawn by `scripts/plains-cave-art.mjs`, the field from the map's layout so its rock and the
+  room's blocks can't disagree; listed in the PR.
 
 ## Round 1: questions and answers (13 Dec 2026)
 
