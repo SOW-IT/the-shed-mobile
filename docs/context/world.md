@@ -472,6 +472,18 @@ the +/- buttons or "Show the whole map" zoom it out and in, and a drag
 pans it.
 _Avoid_: atlas, overview (in copy)
 
+**The dark**:
+How a dark map is drawn (The Caverns, not yet in the game): its ground dim, and a soft
+**light** round each person and each lit crystal that shows it in full. Something
+outside every light is a faint shape, and a monster there shows only its eyes.
+_Avoid_: fog of war, shadow
+
+**Cave light**:
+The World setting for how dark a dark map is, Normal or Bright ("Bright cave
+light" in the Settings tab). Bright lifts the dark and widens your light. It
+changes nothing in a fight.
+_Avoid_: brightness, gamma
+
 **Minimap**:
 The small map in the corner of a map, showing you, other people, monsters
 and portals.

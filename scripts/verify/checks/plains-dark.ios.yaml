@@ -1,0 +1,35 @@
+appId: au.org.sow.theshed
+---
+# The Caverns' dark on its test map (docs/plains/plans/caverns.md, "How the dark is drawn"), on a phone: your light
+# alone, a friend's light joining yours, a lit crystal, the same at "Bright cave light", and the battery saver's
+# hard-edged lights. The scenes are scripted, so nothing waits on a room. Inside a Plains map Maestro finds nothing
+# on iOS, so this takes screenshots to look at rather than asserting; plains-dark.web.mjs measures the same scenes.
+# `light=` sets the setting as the scene opens, and the last scene puts it back to Normal.
+- openLink: "theshedmobile://e2e-plains-dark?scene=alone&light=normal"
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: "${OUT}/check-plains-dark-alone"
+- openLink: "theshedmobile://e2e-plains-dark?scene=friends"
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: "${OUT}/check-plains-dark-friends"
+- openLink: "theshedmobile://e2e-plains-dark?scene=crystal"
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: "${OUT}/check-plains-dark-crystal"
+- openLink: "theshedmobile://e2e-plains-dark?scene=crystal&hard=1"
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: "${OUT}/check-plains-dark-hard-edges"
+- openLink: "theshedmobile://e2e-plains-dark?scene=crystal&light=bright"
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: "${OUT}/check-plains-dark-bright"
+- openLink: "theshedmobile://e2e-plains-dark?scene=alone&light=normal"
+- waitForAnimationToEnd:
+    timeout: 8000
+- openLink: "theshedmobile://world"
+- extendedWaitUntil:
+    visible:
+      id: world-title|world-editor-close
+    timeout: 60000
