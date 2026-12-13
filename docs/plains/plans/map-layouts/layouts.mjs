@@ -143,10 +143,10 @@ export const LAYOUTS = [
     ovals: [],
     gates: [
       { x: 0.8, z: 4, side: "W", to: "The Forest 1" },
-      { x: 31.2, z: 12, side: "E", to: "The Forest 3" },
+      { x: 27.5, z: 0.6, side: "N", to: "The Forest 3" },
     ],
     signpost: { x: 3.6, z: 7 },
-    paths: [[[0, 4], [5, 5], [8, 10.5], [11, 13.4], [14.5, 11], [17.5, 5], [21, 2.8], [24.5, 5], [27, 10.5], [32, 12]]],
+    paths: [[[0, 4], [5, 5], [8, 10.5], [11, 13.4], [14.5, 11], [17.5, 5], [21, 2.8], [24.6, 5.4], [27.4, 3.6], [27.5, 0]]],
     plays: "The path weaves under one thicket and over the next, so you can't see the far gate from the near one. Snakes wait round the bends.",
   },
   {
@@ -159,16 +159,17 @@ export const LAYOUTS = [
     blocks: [],
     ovals: [{ x: 13, z: 11, rx: 3.6, rz: 2.6, kind: "greattree", label: "Great Tree" }],
     gates: [
-      { x: 0.8, z: 11, side: "W", to: "The Forest 2" },
-      { x: 25.2, z: 11, side: "E", to: "The Highlands 1" },
+      { x: 0.8, z: 11, side: "W", to: "The Highlands 1" },
+      { x: 13, z: 19.2, side: "S", to: "The Forest 2" },
     ],
-    signpost: { x: 3.6, z: 13.8 },
+    signpost: { x: 16.4, z: 18 },
     boss: { x: 13, z: 4, name: "Giant Monkey" },
     paths: [
-      [[0, 11], [5, 10.6], [8, 6.4], [13, 5.2], [18, 6.4], [21, 10.6], [26, 11]],
-      [[5, 10.6], [8, 15.4], [13, 16.6], [18, 15.4], [21, 10.6]],
+      [[0, 11], [5, 10.6]],
+      [[5, 10.6], [8, 6.4], [13, 5.2], [18, 6.4], [21, 10.6], [18, 15.4], [13, 16.6], [8, 15.4], [5, 10.6]],
+      [[13, 16.6], [13, 20]],
     ],
-    plays: "A ring round one huge tree: two ways to the far gate. The Giant Monkey drops in on the north side, so the south way goes round it.",
+    plays: "A ring round one huge tree. The short way from gate to gate is the south-west quarter; the long way round passes the Giant Monkey on the north side.",
   },
   {
     id: "beach1",
@@ -223,10 +224,10 @@ export const LAYOUTS = [
     ],
     ovals: [],
     gates: [
-      { x: 0.8, z: 13, side: "W", to: "The Forest 3" },
-      { x: 29.2, z: 4, side: "E", to: "The Highlands 2" },
+      { x: 0.8, z: 13, side: "W", to: "The Highlands 2" },
+      { x: 29.2, z: 4, side: "E", to: "The Forest 3" },
     ],
-    signpost: { x: 3.6, z: 10.4 },
+    signpost: { x: 26.4, z: 6.6 },
     paths: [[[0, 13], [8, 13.4], [13, 11.4], [15, 9], [17, 6.6], [22, 4.6], [30, 4]]],
     plays: "Two cliffs make a broad step: low meadow, a rise through the middle, high meadow. Boars have a long straight run at you on each level.",
   },
@@ -245,18 +246,18 @@ export const LAYOUTS = [
     ],
     ovals: [],
     gates: [
-      { x: 0.8, z: 10, side: "W", to: "The Highlands 1" },
-      { x: 27.2, z: 10, side: "E", to: "The Highlands 3" },
+      { x: 0.8, z: 10, side: "W", to: "The Highlands 3" },
+      { x: 27.2, z: 10, side: "E", to: "The Highlands 1" },
       { x: 14, z: 19.2, side: "S", to: "The Ruins 1" },
     ],
-    signpost: { x: 4, z: 7.6 },
+    signpost: { x: 24, z: 7.6 },
     paths: [
       [[0, 10], [14, 10], [28, 10]],
       [[14, 10], [14, 20]],
       [[14, 10], [14, 3.4]],
     ],
     labels: [{ x: 14, z: 1.8, text: "Lookout" }],
-    plays: "A cross: four rocky tors fill the corners, and the roads meet in the middle. East to the high pasture, south down to the Ruins, north to a lookout.",
+    plays: "A cross: four rocky tors fill the corners, and the roads meet in the middle. West to the high pasture, south down to the Ruins, north to a lookout.",
   },
   {
     id: "highlands3",
@@ -268,13 +269,13 @@ export const LAYOUTS = [
     blocks: [{ x: 0, z: 10, w: 18, d: 10, kind: "cliff" }],
     ovals: [],
     gates: [
-      { x: 0.8, z: 5, side: "W", to: "The Highlands 2" },
-      { x: 24, z: 19.2, side: "S", to: "The Outpost" },
+      { x: 0.8, z: 5, side: "W", to: "The Outpost" },
+      { x: 24, z: 19.2, side: "S", to: "The Highlands 2" },
     ],
-    signpost: { x: 3.6, z: 7.6 },
+    signpost: { x: 27, z: 16.4 },
     boss: { x: 21, z: 5, name: "Giant Bull" },
     paths: [[[0, 5], [10, 4.4], [19, 5.6], [23.4, 9.6], [24, 14], [24, 20]]],
-    plays: "An L. The Giant Bull holds the corner you must turn to reach the Outpost, with a long pasture to charge down.",
+    plays: "An L. You come in at the foot of the leg, and the Giant Bull holds the corner you must turn to reach the Outpost, with a long pasture to charge down.",
   },
   {
     id: "ruins1",
@@ -289,14 +290,14 @@ export const LAYOUTS = [
     ],
     ovals: [],
     gates: [
-      { x: 5, z: 0.6, side: "N", to: "The Highlands 2" },
-      { x: 27.2, z: 8, side: "E", to: "The Ruins 2" },
+      { x: 22, z: 0.6, side: "N", to: "The Highlands 2" },
+      { x: 0.8, z: 8, side: "W", to: "The Ruins 2" },
     ],
-    signpost: { x: 8.4, z: 3 },
-    paths: [[[5, 0], [5.4, 4.6], [9, 7.8], [13.7, 8], [20, 8.5], [28, 8]]],
+    signpost: { x: 25.2, z: 3.4 },
+    paths: [[[22, 0], [21.6, 4.6], [18.4, 7.8], [13.7, 8], [8, 8.5], [0, 8]]],
     labels: [
-      { x: 6.5, z: 13.4, text: "West court" },
-      { x: 21, z: 3.2, text: "East court" },
+      { x: 6.5, z: 3.2, text: "West court" },
+      { x: 21.5, z: 13.2, text: "East court" },
     ],
     plays: "Two courtyards and one doorway between them. Bats cross the wall; skeletons and you must use the door.",
   },
@@ -317,15 +318,15 @@ export const LAYOUTS = [
     ],
     ovals: [],
     gates: [
-      { x: 0.8, z: 15, side: "W", to: "The Ruins 1" },
-      { x: 25.2, z: 15, side: "E", to: "The Ruins 3" },
-      { x: 19.5, z: 0.6, side: "N", to: "The Outpost" },
+      { x: 25.2, z: 15, side: "E", to: "The Ruins 1" },
+      { x: 6, z: 19.2, side: "S", to: "The Ruins 3" },
+      { x: 6.4, z: 0.6, side: "N", to: "The Outpost" },
     ],
-    signpost: { x: 3.6, z: 12.6 },
+    signpost: { x: 22.6, z: 12.6 },
     paths: [
-      [[0, 15], [6, 15], [13, 15.3], [20, 15], [26, 15]],
-      [[20, 15], [19.9, 10], [19.5, 5], [19.5, 0]],
-      [[6, 15], [6.1, 10], [6, 4.8], [13, 4.7], [19.5, 5]],
+      [[26, 15], [20, 15], [13, 15.3], [6, 15], [6, 20]],
+      [[6, 15], [6.1, 10], [6, 4.8], [6.4, 0]],
+      [[6, 4.8], [13, 4.7], [19.5, 5], [19.9, 10], [20, 15]],
     ],
     plays: "Four rooms round a crossed wall, a doorway in each arm. Every room has two ways out, so a mummy that corners you can be led round.",
   },
@@ -341,10 +342,10 @@ export const LAYOUTS = [
       { x: 14, z: 10, w: 6, d: 4, kind: "wall" },
     ],
     ovals: [],
-    gates: [{ x: 0.8, z: 7, side: "W", to: "The Ruins 2" }],
-    signpost: { x: 3.6, z: 4.4 },
+    gates: [{ x: 7, z: 0.6, side: "N", to: "The Ruins 2" }],
+    signpost: { x: 3.8, z: 3 },
     boss: { x: 27, z: 7, name: "Golem King" },
-    paths: [[[0, 7], [14, 7], [20, 7], [24.6, 7]]],
+    paths: [[[7, 0], [7.2, 4], [10, 6.8], [14, 7], [20, 7], [24.6, 7]]],
     labels: [
       { x: 7, z: 11.6, text: "Antechamber" },
       { x: 27, z: 2.2, text: "Throne hall" },
@@ -361,16 +362,16 @@ export const LAYOUTS = [
     blocks: [],
     ovals: [],
     gates: [
-      { x: 3, z: 0.6, side: "N", to: "The Highlands 3" },
+      { x: 15, z: 0.6, side: "N", to: "The Mountains 1" },
       { x: 4, z: 12.2, side: "S", to: "The Ruins 2" },
-      { x: 17.2, z: 6.5, side: "E", to: "The Mountains 1" },
+      { x: 17.2, z: 6.5, side: "E", to: "The Highlands 3" },
     ],
     paths: [
       [[4, 13], [5, 9.4], [9, 7], [18, 6.5]],
-      [[3, 0], [4, 3.8], [9, 7]],
+      [[15, 0], [14, 3.8], [9, 7]],
     ],
     labels: [
-      { x: 9.4, z: 4.2, text: "Daniel Kim's shop" },
+      { x: 5.6, z: 3.4, text: "Daniel Kim's shop" },
       { x: 12, z: 9.6, text: "Bonfire" },
     ],
     plays: "The smallest map: no monsters, three gates a few steps apart, the shop and the bonfire between them.",
@@ -515,3 +516,47 @@ export const LAYOUTS = [
 /** A map's walkable ground in square units: its rectangle, less its solid blocks and ovals (snow doesn't block). */
 export const walkable = (map) =>
   map.w * map.d - map.blocks.reduce((sum, b) => sum + b.w * b.d, 0) - map.ovals.filter((o) => o.kind !== "snow").reduce((sum, o) => sum + Math.PI * o.rx * o.rz, 0);
+
+/** The World map today (src/world/plains/worldMapLayout.ts): a strip 1,230 by 308. */
+export const WORLD_TODAY = {
+  width: 1230,
+  height: 308,
+  spots: {
+    garden: [52, 101], plains1: [112, 62], plains2: [182, 140], plains3: [252, 62], forest1: [322, 140], forest2: [392, 62], forest3: [462, 140],
+    beach1: [322, 258], beach2: [432, 258], highlands1: [532, 62], highlands2: [602, 140], highlands3: [672, 62], ruins1: [602, 258], ruins2: [732, 258],
+    ruins3: [822, 258], outpost: [762, 150], mountains1: [872, 150], mountains2: [982, 258], mountains3: [1092, 150], desert1: [942, 62], desert2: [1052, 44],
+    desert3: [1162, 62],
+  },
+};
+
+/** The proposed World map: one island, 760 by 720. Each road leaves a map on the side its gate is on. */
+export const WORLD = {
+  width: 810,
+  height: 765,
+  spots: {
+    garden: [120, 680], plains1: [235, 665], plains2: [345, 640], plains3: [460, 595], forest1: [575, 540], forest2: [685, 480], forest3: [665, 375],
+    beach1: [575, 645], beach2: [690, 655], highlands1: [545, 410], highlands2: [400, 450], highlands3: [295, 370], ruins1: [345, 540], ruins2: [190, 470],
+    ruins3: [175, 575], outpost: [175, 355], mountains1: [300, 240], mountains2: [395, 325], mountains3: [505, 235], desert1: [525, 130], desert2: [640, 110],
+    desert3: [740, 165],
+  },
+  /** Kept empty for areas that aren't shown yet. */
+  rooms: [
+    { x: 30, y: 28, w: 330, h: 104, text: "Room for The Caverns: an underground inset, four maps" },
+    { x: 648, y: 232, w: 136, h: 86, text: "Room for a later area" },
+  ],
+  /** Where the Caverns' two mouths open, for the plan only. */
+  mouths: [[472, 227], [674, 104]],
+};
+
+export const ROADS = [
+  ["garden", "plains1"], ["plains1", "plains2"], ["plains2", "plains3"], ["plains3", "forest1"], ["forest1", "forest2"], ["forest2", "forest3"],
+  ["forest1", "beach1"], ["beach1", "beach2"], ["forest3", "highlands1"], ["highlands1", "highlands2"], ["highlands2", "highlands3"], ["highlands2", "ruins1"],
+  ["ruins1", "ruins2"], ["ruins2", "ruins3"], ["ruins2", "outpost"], ["highlands3", "outpost"], ["outpost", "mountains1"], ["mountains1", "mountains2"],
+  ["mountains2", "mountains3"], ["mountains3", "desert1"], ["desert1", "desert2"], ["desert2", "desert3"],
+];
+
+export const LEVELS = {
+  plains1: "1-3", plains2: "3-6", plains3: "6-9", forest1: "9-12", forest2: "12-15", forest3: "15-18", beach1: "13-14", beach2: "15-16", highlands1: "18-21",
+  highlands2: "21-24", highlands3: "24-27", ruins1: "23-27", ruins2: "27-31", ruins3: "31-35", outpost: "30+", mountains1: "35-39", mountains2: "39-43",
+  mountains3: "43-47", desert1: "47-52", desert2: "52-57", desert3: "57-62",
+};

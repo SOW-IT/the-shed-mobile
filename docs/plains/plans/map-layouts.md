@@ -2,7 +2,8 @@
 
 Daniel, 13 Dec 2026 11:05am: "especially the maps, it is just the same size, same path shape, same rectangle, same
 portal positions / can we make it more varied and interesting?" And at 11:06am, on the art: "use agy and make it look
-like the revamp improvement for #925".
+like the revamp improvement for #925". At 11:22am, on the World map: "can you also make the map not just horizontal
+mostly but more a square where the areas curve around or spread out more normally like a real map".
 
 This is the design, approved on 13 Dec (see Decided). Nothing in the game changes in this PR.
 
@@ -21,6 +22,7 @@ Top-down and flat, all to one scale. Drawn from `map-layouts/layouts.mjs` by `no
 | [outpost.png](map-layouts/outpost.png) | The Outpost |
 | [mountains.png](map-layouts/mountains.png) | The Mountains 1 to 3 |
 | [desert.png](map-layouts/desert.png) | The Desert 1 to 3 |
+| [world-map.png](map-layouts/world-map.png) | The World map: today's strip beside the proposed island |
 
 ![Today's map beside the 21 proposed](map-layouts/overview.png)
 
@@ -28,13 +30,18 @@ Top-down and flat, all to one scale. Drawn from `map-layouts/layouts.mjs` by `no
 
 Daniel, 11:21am: "the layouts for the maps are good".
 
-1. **The 21 layouts:** ✅ go as drawn.
-2. **A phone that hasn't updated yet, in a map that has changed:** ✅ ask it to update (option A). Entering a
-   changed map shows "This map has changed. Update to play it." with the Update button and a way back to the
-   Garden; unchanged maps play as normal. The orchestrator's pick, told to Daniel. The option not taken was letting
-   it play on a plain stand-in drawn from a shape the room sends.
-3. **How big the biggest map may be:** ✅ as drawn. The Desert 1 has 1.5 times today's ground, with 1.5 times the
-   monsters, and nothing goes above that.
+1. **The 21 layouts:** ✅ go as drawn. Since then five maps had a gate moved to another side so the gates agree with
+   the squarer World map he asked for a minute later; shapes and names are as approved ("Gates moved for the World
+   map", below).
+2. **A phone that hasn't updated yet, in a map that has changed:** ✅ it gets a message to update. Daniel, 11:23am:
+   "get a msg to update when they are on the older map" (replacing his 11:22am "older versions can just error").
+   Entering a changed map shows "This map has changed. Update to play it." with the Update button and a way back
+   to the Garden; unchanged maps play as normal. The option not taken was letting it play on a plain stand-in drawn
+   from a shape the room sends.
+3. **How big the biggest map may be:** ✅ 1.5 times. Daniel, 11:22am: "biggest map can be 1.5 times today's". The
+   Desert 1 has 1.5 times today's ground, with 1.5 times the monsters, and nothing goes above that.
+
+Not yet seen by Daniel: the World map below.
 
 The build is `plains-map-build`'s, from the build plan below.
 
@@ -78,7 +85,8 @@ Paths stay paint. A fork or a loop is drawn, and trunks and snow keep off it, bu
 - Every gate, signpost, start and arrival can be walked to from every other, by the route finder.
 - A trunk keeps `TREE_EDGE_CLEAR` (3 units) from every edge and block, as now, so nothing gets wedged.
 - Walkable ground between 0.8 and 1.55 times today's for a hunting map.
-- A gate you leave by one side arrives on the facing side of the next map (west to east, north to south).
+- A gate's side points at the next map on the World map, to within 60 degrees: go out of an east gate and the next
+  map is to the east. The drawing script fails when one doesn't.
 - No platforms and no jumping (Q4). A cliff is a wall, and a "ramp" is a gap in it.
 - The Great Yeti's shelf has no block in it, so its avalanche lanes run fence to bottom as they do now.
 
@@ -97,17 +105,17 @@ Sizes are width by depth in units. "Ground" is walkable ground against today's. 
 | The Plains 2 | The Long Meadow | 30 × 13 | 95% | W, E | A pond to walk round | |
 | The Plains 3 | Snail Hollow | 26 × 20 | 103% | W, E | A T: the road across the top, a hollow below | Giant Snail, in the hollow |
 | The Forest 1 | Three Clearings | 32 × 18 | 95% | W, E, S The Beach 1 | Three thickets leave three clearings | |
-| The Forest 2 | The Winding Wood | 32 × 16 | 110% | W high, E low | Two thickets, one from the top, one from the bottom | |
-| The Forest 3 | The Great Tree | 26 × 20 | 124% | W, E | A ring round one huge tree | Giant Monkey, north of the tree |
+| The Forest 2 | The Winding Wood | 32 × 16 | 110% | W The Forest 1, N The Forest 3 | Two thickets, one from the top, one from the bottom | |
+| The Forest 3 | The Great Tree | 26 × 20 | 124% | S The Forest 2, W The Highlands 1 | A ring round one huge tree | Giant Monkey, north of the tree |
 | The Beach 1 | The Long Shore | 36 × 10 | 89% | N The Forest 1, E | Long and thin, sea along the south | |
 | The Beach 2 | The Sandbar | 34 × 10 | 82% | W | A bridge over an inlet to an islet | |
-| The Highlands 1 | The Stair | 30 × 18 | 88% | W low, E high | Two cliffs make a broad step | |
-| The Highlands 2 | The Crossroads | 28 × 20 | 103% | W, E, S The Ruins 1 | Four tors fill the corners: a cross | |
-| The Highlands 3 | The Bull's Corner | 30 × 20 | 106% | W, S The Outpost | An L | Giant Bull, at the corner |
-| The Ruins 1 | The Gatehouse | 28 × 16 | 109% | N The Highlands 2, E | Two courts, one doorway | |
-| The Ruins 2 | The Four Courts | 26 × 20 | 122% | W, E, N The Outpost | Four rooms round a crossed wall | |
-| The Ruins 3 | The Throne Hall | 34 × 14 | 109% | W | Antechamber, passage, hall | Golem King, kept in the hall |
-| The Outpost | | 18 × 13 | 59% | N The Highlands 3, S The Ruins 2, E The Mountains 1 | Small; no monsters | |
+| The Highlands 1 | The Stair | 30 × 18 | 88% | E high The Forest 3, W low The Highlands 2 | Two cliffs make a broad step | |
+| The Highlands 2 | The Crossroads | 28 × 20 | 103% | E The Highlands 1, W The Highlands 3, S The Ruins 1 | Four tors fill the corners: a cross | |
+| The Highlands 3 | The Bull's Corner | 30 × 20 | 106% | S The Highlands 2, W The Outpost | An L | Giant Bull, at the corner |
+| The Ruins 1 | The Gatehouse | 28 × 16 | 109% | N The Highlands 2, W The Ruins 2 | Two courts, one doorway | |
+| The Ruins 2 | The Four Courts | 26 × 20 | 122% | E The Ruins 1, S The Ruins 3, N The Outpost | Four rooms round a crossed wall | |
+| The Ruins 3 | The Throne Hall | 34 × 14 | 109% | N The Ruins 2 | Antechamber, passage, hall | Golem King, kept in the hall |
+| The Outpost | | 18 × 13 | 59% | E The Highlands 3, S The Ruins 2, N The Mountains 1 | Small; no monsters | |
 | The Mountains 1 | The Pass Road | 24 × 20 | 104% | W The Outpost, S | A switchback of three ledges | |
 | The Mountains 2 | The Horseshoe | 28 × 16 | 98% | N, N | Down and back up round a rock spur | |
 | The Mountains 3 | The Summit Shelf | 26 × 18 | 113% | S, N The Desert 1, W The Caverns (later) | The pass up the west side, a shelf to the east | Great Yeti, kept on the shelf |
@@ -115,9 +123,7 @@ Sizes are width by depth in units. "Ground" is walkable ground against today's. 
 | The Desert 2 | The Canyon | 34 × 16 | 118% | W, E, S The Caverns (later) | A pass between two mesas | |
 | The Desert 3 | The Sink | 26 × 22 | 125% | W | A bowl with its corners cut off | Sand Wyrm, in the middle |
 
-Each picture says how its map plays. The gates follow the World map: the Beach is south of The Forest 1, the Ruins
-south of The Highlands 2, the Outpost between The Ruins 2 (below it), The Highlands 3 (above and left) and The
-Mountains 1 (right), and the Desert above The Mountains 3. The World map picture itself doesn't change.
+Each picture says how its map plays. Every gate's side follows the proposed World map (below), not today's strip.
 
 ### Room for The Caverns
 
@@ -130,16 +136,94 @@ well for map 2 or 3". Both gates are drawn as "to The Caverns (later)"; `plains-
 - **The Desert 2** gets a third gate: a sinkhole on the south edge of the east basin, with a fork of the road to it.
   The Desert 2 is the default; if `plains-caverns` picks The Desert 3 instead, the gate goes on the Sink's south edge
   and the bowl stays empty for the Sand Wyrm.
-- **Sides.** Leave The Mountains 3 by its west gate and you arrive on the east side of The Caverns 1; the last
-  Caverns map's north gate comes up through The Desert 2's south one.
-- **The World map's plan.** The Caverns go in the empty bottom right of the board, under the Mountains: The
-  Caverns 1 below The Mountains 3 (right of The Mountains 2), the next to its right, and the last up the right-hand
-  edge, its road running up and left to The Desert 2. The board grows to the right by about one spot (110). That
-  road passes close under The Desert 3, so The Desert 3 would be the tidier join on the map; that is
-  `plains-caverns`' call. A cave mouth is the one gate whose side needn't match the map: it goes down, not across.
-  The World map picture is redrawn in the Caverns' PR, not in the layout PRs.
+- **On the World map** the Caverns are underground, so they get an inset of their own (a framed "Underground"
+  panel in the empty sea north-west of the Mountains) instead of a place on the island. A cave mouth is the one gate
+  whose side needn't point anywhere on the map: it goes down. That keeps The Mountains 3's mouth on the pass, away
+  from the Yeti's shelf, wherever the Caverns are drawn. If `plains-caverns` joins The Desert 3 instead, nothing on
+  the island moves.
 
 The Plains 1 is left exactly as it is: it is where everyone starts, and it gives the rest something to differ from.
+
+## The World map
+
+Daniel, 13 Dec 11:22am: "can you also make the map not just horizontal mostly but more a square where the areas
+curve around or spread out more normally like a real map".
+
+![The World map: today's strip beside the proposed island](map-layouts/world-map.png)
+
+**Today** the board is a strip, 1,230 by 308: three rows, every area a band between two x values (`REGIONS` in
+`worldMapLayout.ts`), the road running left to right.
+
+**Proposed:** one island, 810 by 765. The Garden is in the south-west. The road runs east through the Plains along
+the south, into the Forest in the south-east with the Beach below it on the south coast, north up the east side
+through the Forest, back west across the middle through the Highlands, with the Ruins south of them, to the Outpost
+in the west. From there it climbs north-east into the Mountains, and the Desert lies beyond them along the north
+coast. Each area is its own patch of ground with its own border, not a band.
+
+**Room kept, and not drawn in the app yet:** the sea in the north-west for the Caverns' underground inset (four
+maps), and the bay between the Desert and the Forest for a later area. The board's art is drawn by a script from
+the layout, so adding either is a new region in the layout and a rerun, not a redraw by hand.
+
+### Gates moved for the World map
+
+Shapes, sizes, names, blocks and bosses are as Daniel approved. Only these gates and the path ends that reach them
+changed:
+
+| Map | Was | Now |
+| --- | --- | --- |
+| The Forest 2 | E, low in the east clearing, to The Forest 3 | N, at the top of the east clearing, to The Forest 3 |
+| The Forest 3 | W from The Forest 2, E to The Highlands 1 | S from The Forest 2 (the ring's south side), W to The Highlands 1 |
+| The Ruins 1 | N in the west court, E to The Ruins 2 | N in the east court, W to The Ruins 2 |
+| The Ruins 2 | W from The Ruins 1, E to The Ruins 3, N in the north-east room | E from The Ruins 1, S to The Ruins 3, N in the north-west room |
+| The Ruins 3 | W into the antechamber | N into the antechamber |
+| The Outpost | N at the west end to The Highlands 3, E to The Mountains 1 | N at the east end to The Mountains 1, E to The Highlands 3 |
+
+Three more keep every gate where it was and swap where two of them lead, because the road now crosses the Highlands
+from east to west: The Highlands 1 (E to The Forest 3, W to The Highlands 2), The Highlands 2 (E to The Highlands 1,
+W to The Highlands 3) and The Highlands 3 (S to The Highlands 2, W to The Outpost). In The Highlands 3 you now come
+in at the foot of the L and pass the Giant Bull's corner on the way to the Outpost, as before. Signposts moved to the
+new arrival gate in the maps above. The other twelve maps are untouched.
+
+`scripts/plains-map-layouts.mjs` checks all 43 gate ends against the World map (the Garden's own pad is in `shared/world.ts`) and fails if a road leaves a map
+more than 60 degrees off its gate's side.
+
+### On a landscape phone
+
+- **When it opens:** centred on where you are, at the scale it opens at today (`worldMapZoom` gives 1 on a phone).
+  A phone's window is about 640 by 300, so it shows your area and its neighbours: the dashed frame in the picture.
+  Names, levels and counts are the size they are today.
+- **The whole map:** the button still fits the whole board. A square board in a wide window fits at about 0.4,
+  under today's floor of 0.5 (`MIN_SCALE`). The floor drops to 0.4, where the compact marks apply as they do today
+  below 0.9: short names ("1", "Garden"), no level line, text never under 10 px. Neighbouring spots are at least 88 apart,
+  35 px at that scale. The overlap test that sweeps 40 scales runs down to the new floor; if marks touch there, the
+  floor stays at 0.5 and the whole-map view pans up and down by about 80 px instead.
+- **Pan and zoom** work as now (`worldMapView.ts` clamps to the board's width and height, whatever they are): pinch
+  round the fingers, one-finger drag, the three buttons, ctrl + wheel on web. There is now as much to pan up and
+  down as across.
+- **Kept:** the Garden and its hedge ring, locked spots and their notices, teleport on tap and its refusals, "You
+  are here", the counts, and a tap that ends a drag not teleporting. Every spot keeps today's spacing from its
+  neighbours (90 across or 88 down), which is what the touch-area tests need.
+
+### Build (its own PR)
+
+**Before the layouts, and it can go now.** It is drawing only: no room, no Convex, no netcode, nothing an older app
+depends on (each phone draws the World map from its own bundle). Today's gates are in the same three spots on every
+map, so nothing on the board agrees or disagrees with them yet; the layout PRs then arrive already matching it.
+
+1. `worldMapLayout.ts`: the new `SPOTS` (the 22 in `layouts.mjs`' `WORLD`), `HEIGHT` 765, and `REGIONS` as a list
+   of member spots in place of `from`/`to`/`top` bands; `regionOf` reads the list; each region's title gets a spot
+   of its own.
+2. `worldMapArt.ts`: an area's ground is drawn round its spots and roads (as the plan's picture does) with the same
+   seeded wobble, dashed borders and decor as today; the coast goes round the whole island; `keepOut` as now.
+   `node scripts/world-map-art.mjs` rewrites `world-map.png` and `docs/plains/art/world-map.svg`.
+3. `worldMapView.ts`: `MIN_SCALE` 0.4, if the sweep allows.
+4. Tests: `worldMapLayout.test.ts` (every road a gate both ways, spacing), `worldMapArt.test.ts` (art redrawn when
+   the layout changes, decor on land and in its region), `worldMapView.test.ts` (the 40-scale sweep to the new floor,
+   touch areas). Web checks `world-map-zoom` (it measures the board's height, and taps spots by where they are),
+   `world-map-counts`, and every check that teleports by tapping a spot (`plains-teleport`, `plains-ruins` and the
+   like). `plains-mountains.ios.yaml` taps at fixed screen points; it and the other two iOS checks that teleport are
+   rerun on the simulator.
+5. Not in this PR: the Caverns' inset and the later area. Each comes with its own area's PR.
 
 ## The art
 

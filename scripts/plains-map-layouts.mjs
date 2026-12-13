@@ -5,7 +5,7 @@
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { PINNED } from "./lib/pinnedBrowser.mjs";
-import { AREAS, BLOCK_KINDS, LAYOUTS, TODAY, walkable } from "../docs/plains/plans/map-layouts/layouts.mjs";
+import { AREAS, BLOCK_KINDS, LAYOUTS, LEVELS, ROADS, TODAY, walkable, WORLD, WORLD_TODAY } from "../docs/plains/plans/map-layouts/layouts.mjs";
 
 const HERE = join(dirname(fileURLToPath(import.meta.url)), "../docs/plains/plans/map-layouts");
 const INK = "#2b3a2e";
@@ -268,7 +268,114 @@ const areaPage = (area) => {
   return page(y + 20, out.join("\n"));
 };
 
-const pictures = [["overview", overview()], ...AREAS.map((area) => [area.id, areaPage(area)])];
+const titleOf = (id) => (id === "garden" ? "The Garden" : LAYOUTS.find((map) => map.id === id).title);
+const areaIdOf = (id) => (id === "garden" ? "garden" : LAYOUTS.find((map) => map.id === id).area);
+const WORLD_GROUND = { ...Object.fromEntries(AREAS.map((area) => [area.id, area.ground])), garden: "#7fbf6a" };
+
+/**
+ * Every gate against the World map: a road must leave each map within 60 degrees of the side its gate is on.
+ * Returns what doesn't, as text.
+ */
+const gatesOffTheMap = () => {
+  const wrong = [];
+  for (const [a, b] of ROADS) {
+    for (const [from, to] of [[a, b], [b, a]]) {
+      if (from === "garden") continue;
+      const gate = LAYOUTS.find((map) => map.id === from).gates.find((g) => g.to === titleOf(to));
+      if (!gate) {
+        wrong.push(`${from} has no gate to ${titleOf(to)}`);
+        continue;
+      }
+      const [fx, fy] = WORLD.spots[from];
+      const [tx, ty] = WORLD.spots[to];
+      const [ox, oz] = OUT[gate.side];
+      const along = ((tx - fx) * ox + (ty - fy) * oz) / Math.hypot(tx - fx, ty - fy);
+      if (along < 0.5) wrong.push(`${from}'s ${gate.side} gate to ${titleOf(to)} points ${Math.round((Math.acos(along) * 180) / Math.PI)} degrees off`);
+    }
+  }
+  return wrong;
+};
+
+/** A world map board, `k` pixels a board unit: sea, one island, a blob of ground per area, roads and spots. */
+const worldSvg = (world, k, { names }) => {
+  const at = (id) => world.spots[id].map((v) => v * k);
+  const ids = Object.keys(world.spots);
+  const clip = `board-${world.width}`;
+  const out = [`<clipPath id="${clip}"><rect width="${world.width * k}" height="${world.height * k}"/></clipPath><g clip-path="url(#${clip})"><rect width="${world.width * k}" height="${world.height * k}" fill="#a9d8ee"/>`];
+  const blob = (members, r, fill) => {
+    const parts = members.map((id) => `<circle cx="${at(id)[0]}" cy="${at(id)[1]}" r="${r * k}" fill="${fill}"/>`);
+    for (const [a, b] of ROADS) if (members.includes(a) && members.includes(b)) parts.push(`<path d="M${at(a)} L${at(b)}" stroke="${fill}" stroke-width="${r * 1.7 * k}" stroke-linecap="round"/>`);
+    return parts.join("");
+  };
+  out.push(blob(ids, 96, "#ffffff"), blob(ids, 90, "#f1e4bd"));
+  for (const area of ["garden", ...AREAS.map((a) => a.id)]) {
+    const members = ids.filter((id) => areaIdOf(id) === area);
+    out.push(blob(members, 62, "rgba(43,58,46,0.35)"), blob(members, 59, WORLD_GROUND[area]));
+  }
+  ROADS.forEach(([a, b], i) => {
+    const [ax, ay] = at(a);
+    const [bx, by] = at(b);
+    const bend = (i % 2 ? 1 : -1) * 0.12;
+    out.push(`<path d="M${ax} ${ay} Q${(ax + bx) / 2 - (by - ay) * bend} ${(ay + by) / 2 + (bx - ax) * bend} ${bx} ${by}" fill="none" stroke="#8a5a2b" stroke-width="${4 * k}" stroke-dasharray="${9 * k} ${6 * k}" stroke-linecap="round"/>`);
+  });
+  for (const [x, y] of world.mouths ?? []) out.push(`<path d="M${(x - 9) * k} ${(y + 8) * k} V${y * k} a${9 * k} ${9 * k} 0 0 1 ${18 * k} 0 V${(y + 8) * k} Z" fill="#2b2b33" stroke="#fff" stroke-width="2"/>`);
+  for (const room of world.rooms ?? []) {
+    out.push(`<rect x="${room.x * k}" y="${room.y * k}" width="${room.w * k}" height="${room.h * k}" rx="${10 * k}" fill="rgba(255,255,255,0.35)" stroke="${INK}" stroke-width="2" stroke-dasharray="10 8"/>`);
+    wrap(room.text, Math.floor(room.w / 7.4)).forEach((line, i) => out.push(`<text x="${(room.x + room.w / 2) * k}" y="${(room.y + 24 + i * 19) * k}" text-anchor="middle" font-size="${13.5 * k}" font-style="italic" fill="${INK}">${esc(line)}</text>`));
+  }
+  for (const id of ids) {
+    const [x, y] = at(id);
+    const boss = id !== "garden" && LAYOUTS.find((map) => map.id === id).boss;
+    out.push(`<circle cx="${x}" cy="${y}" r="${15 * k}" fill="${id === "outpost" ? SIGN : "#fff"}" stroke="${boss ? BOSS : INK}" stroke-width="${(boss ? 4 : 2.5) * k}"/>`);
+    const short = id === "garden" ? "G" : id === "outpost" ? "O" : id.slice(-1);
+    out.push(`<text x="${x}" y="${y + 5.5 * k}" text-anchor="middle" font-size="${16 * k}" font-weight="800" fill="${INK}">${short}</text>`);
+    if (!names) continue;
+    out.push(label(x, y + 31 * k, titleOf(id), 13.5 * k, "middle", INK));
+    if (LEVELS[id]) out.push(label(x, y + 45 * k, `Lv. ${LEVELS[id]}`, 11.5 * k, "middle", "#4a5a4e"));
+  }
+  return `${out.join("\n")}</g>`;
+};
+
+const worldPage = () => {
+  const out = [];
+  let y = 64;
+  out.push(`<text x="30" y="${y}" font-size="44" font-weight="800" fill="${INK}">The World map: today and proposed</text>`);
+  y += 60;
+  out.push(`<rect x="0" y="${y - 36}" width="${WIDTH}" height="54" fill="${INK}"/><text x="30" y="${y}" font-size="30" font-weight="800" fill="#fff">TODAY: a strip, 1,230 by 308</text>`);
+  y += 34;
+  const small = (WIDTH - 60) / WORLD_TODAY.width;
+  out.push(`<g transform="translate(30 ${y})">${worldSvg(WORLD_TODAY, small, { names: false })}</g>`);
+  y += WORLD_TODAY.height * small + 30;
+  out.push(`<text x="30" y="${y}" font-size="24" fill="${INK}">The same 22 places and roads, drawn the new way so only the shape differs. G is the Garden, O the Outpost.</text>`);
+  y += 70;
+  out.push(`<rect x="0" y="${y - 36}" width="${WIDTH}" height="54" fill="${INK}"/><text x="30" y="${y}" font-size="30" font-weight="800" fill="#fff">PROPOSED: one island, 810 by 765</text>`);
+  y += 34;
+  const big = (WIDTH - 60) / WORLD.width;
+  const phone = { w: 640, h: 300, on: WORLD.spots.highlands2 };
+  const px = Math.max(0, Math.min(WORLD.width - phone.w, phone.on[0] - phone.w / 2));
+  const py = Math.max(0, Math.min(WORLD.height - phone.h, phone.on[1] - phone.h / 2));
+  out.push(`<g transform="translate(30 ${y})">${worldSvg(WORLD, big, { names: true })}
+<rect x="${px * big}" y="${py * big}" width="${phone.w * big}" height="${phone.h * big}" rx="18" fill="none" stroke="${GATE}" stroke-width="5" stroke-dasharray="18 10"/>
+${label((px + 12) * big, (py + 20) * big, "What a phone shows when the map opens in The Highlands 2", 21, "start", GATE)}</g>`);
+  y += WORLD.height * big + 44;
+  const notes = [
+    "A red ring is a map with a boss. Each road leaves a map on the side its gate is on.",
+    "The Beach is on the south coast, the Mountains in the north with the Desert beyond them,",
+    "and the road winds from the Garden in the south-west round to the Desert in the north-east.",
+    "The two dashed boxes are kept empty and aren't drawn in the app until those areas exist.",
+    "The dark arches are where the Caverns' two mouths will open.",
+  ];
+  for (const line of notes) {
+    out.push(`<text x="30" y="${y}" font-size="25" fill="${INK}">${esc(line)}</text>`);
+    y += 34;
+  }
+  return page(y + 10, out.join("\n"));
+};
+
+const offTheMap = gatesOffTheMap();
+if (offTheMap.length > 0) throw new Error(`Gates that don't agree with the World map:\n${offTheMap.join("\n")}`);
+
+const pictures = [["overview", overview()], ...AREAS.map((area) => [area.id, areaPage(area)]), ["world-map", worldPage()]];
 
 const { chromium } = await import("playwright");
 const browser = await chromium.launch();
