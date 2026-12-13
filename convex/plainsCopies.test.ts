@@ -3,7 +3,7 @@ import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { asUser, newConvex, PINNED_NOW, type T } from "../test/convexFixture";
 import { reachLevel } from "../test/plainsLevel";
-import { MONSTERS, STEP_MS, type PlainsMap } from "../shared/plains";
+import { layoutRound, MONSTERS, STEP_MS, type PlainsMap } from "../shared/plains";
 import { PlainsRoom, type ServerMessage } from "../shared/plainsRoom";
 import { VISITS_KEPT } from "../shared/plainsVisits";
 
@@ -56,7 +56,8 @@ const copyOf = (t: T, map: PlainsMap, admit: Admit, saving: { gate?: Promise<voi
   const enter = async (conn: string, userId: string) => {
     talking.add(conn);
     room.open(conn);
-    await room.message(conn, JSON.stringify({ t: "hello", token: userId }));
+    // With this map's drawing, as an app of this release says: the room turns any other away.
+    await room.message(conn, JSON.stringify({ t: "hello", token: userId, layout: layoutRound(map) }));
   };
   const killOne = async (conn: string, userId: string) => {
     const field = room.current;
