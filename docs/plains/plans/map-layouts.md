@@ -4,7 +4,7 @@ Daniel, 13 Dec 2026 11:05am: "especially the maps, it is just the same size, sam
 portal positions / can we make it more varied and interesting?" And at 11:06am, on the art: "use agy and make it look
 like the revamp improvement for #925".
 
-This is the design, for Daniel to pick from. Nothing in the game changes in this PR.
+This is the design, approved on 13 Dec (see Decided). Nothing in the game changes in this PR.
 
 ## Pictures
 
@@ -24,23 +24,19 @@ Top-down and flat, all to one scale. Drawn from `map-layouts/layouts.mjs` by `no
 
 ![Today's map beside the 21 proposed](map-layouts/overview.png)
 
-## Questions for Daniel
+## Decided (13 Dec 2026)
 
-Three, each with a recommendation. The rest is decided below and can be changed by saying so.
+Daniel, 11:21am: "the layouts for the maps are good".
 
-1. **These 21 layouts: go, or change some?** Recommended: go as drawn. Name any map you'd like different and how; each
-   is a dozen numbers in one file until it is built.
-2. **A phone that hasn't updated yet, in a map that has changed.** It still has the old picture, the old gates and
-   the old edges, while the room runs the new ones.
-   - **A (recommended): ask it to update.** Entering a changed map shows "This map has changed. Update to play it."
-     with the Update button and a way back to the Garden. Unchanged maps play as normal. Cheap to build, and nobody
-     sees a broken map.
-   - **B: let it play on a plain stand-in.** The room sends the new shape and the phone draws it on flat ground with
-     no painted picture until it updates. Nobody waits, but it is about a week more work and a second way to draw
-     every map that has to be kept right.
-3. **How big may the biggest map be?** As drawn, The Desert 1 has 1.5 times today's ground (and 1.5 times the
-   monsters, so the hunting pace is the same), and The Beach 1 is 36 units long against today's 22.8.
-   Recommended: yes, cap it there. If that feels like too much walking, the Desert comes down to 1.2 times.
+1. **The 21 layouts:** ✅ go as drawn.
+2. **A phone that hasn't updated yet, in a map that has changed:** ✅ ask it to update (option A). Entering a
+   changed map shows "This map has changed. Update to play it." with the Update button and a way back to the
+   Garden; unchanged maps play as normal. The orchestrator's pick, told to Daniel. The option not taken was letting
+   it play on a plain stand-in drawn from a shape the room sends.
+3. **How big the biggest map may be:** ✅ as drawn. The Desert 1 has 1.5 times today's ground, with 1.5 times the
+   monsters, and nothing goes above that.
+
+The build is `plains-map-build`'s, from the build plan below.
 
 ## What is there today (origin/main, 13 Dec)
 
@@ -178,15 +174,16 @@ older phone would draw the old picture and the old gates, predict against the ol
 room (`predict.ts` snaps an error over 1.5 units). It could fight and leave by the World map (`world:travel` knows
 nothing of shapes) but not find a gate. So the hello gains `layouts: <n>`, the round of layouts the phone has, the
 way `upgrades` says which round of upgrades it can draw (`plainsRoom.ts`), and the room's welcome says each map's
-round. Question 2 decides what a phone that is behind then does. A phone from before that groundwork can say
+round. A phone that is behind shows the update notice (decided, 2). A phone from before that groundwork can say
 nothing, so the groundwork ships at least two days before the first map changes, and those few get the degraded map
 described here until they relaunch: the same gap accepted when the Outpost's gates moved (#885).
 
 **Two versions in one map.** There is one room and one layout in it: the room's. Nobody is ever in a different
-shape from the person beside them; only an out-of-date phone's drawing can be wrong, and question 2 covers that.
+shape from the person beside them; only an out-of-date phone's drawing could be wrong, and it is asked to update
+instead.
 
 **The store build.** No native change, so the fingerprint doesn't move and over-the-air updates keep flowing. A
-store build's own bundle is as old as the build: a new install plays it once, then updates. With answer A it sees
+store build's own bundle is as old as the build: a new install plays it once, then updates. It sees
 the update notice on a changed map in that first session. A production build after the last area lands would spare
 new installs that; it isn't required.
 
@@ -238,14 +235,14 @@ the cap comes back to 20 if a frame costs over 10% more than The Plains 1 does n
 
 ## Build plan
 
-Staging first for every PR, as for all Plains work. Each PR that touches `shared/plains*.ts` is Plains netcode and
+The build doesn't wait on staging (Daniel, 9 Dec 12:36am). Each PR that touches `shared/plains*.ts` is Plains netcode and
 gets a CodeRabbit review of its head.
 
 1. **Groundwork: a layout per map, all the same.** `PLAINS[map].layout` with today's numbers for all 21; `inMap`
    and every reader above take the map; gates carry a side; the hello's `layouts`. Nothing visible changes, and a
    test holds every map's bounds, gates, arrivals, spawns and a seeded two-minute replay to what they are today.
 2. **Groundwork: blocks.** Blocks, the route finder, spawns that skip blocks, monsters by ground, `boss.at` and
-   `boss.keep`, and whatever question 2 decides for a phone that is behind. No map uses them yet: they are tested on
+   `boss.keep`, and the update notice for a phone that is behind. No map uses them yet: they are tested on
    a map that exists only in tests. The boss check library reads gates and edges from the page.
 3. **The guide script and its test**, with The Plains 2 and 3 as the first maps through the whole pipeline: layout,
    guide, agy picture, overlay screenshot, checks. The two simplest shapes, and where the fewest people would notice
