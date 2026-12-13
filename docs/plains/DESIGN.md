@@ -2626,7 +2626,7 @@ PR 4 of `docs/plains/plans/caverns.md`'s build plan; its "As built (PR 4)" says 
 - **The spiderling**: `fromRoof` (phones lower it over its birth). A ring's `chillMs` slows whoever it hits.
 - **A boss's own prize** (`BossSpec.prize`, `bossPrizeFor`): the Crystal helmet, 1 in 20 to the top damage dealer.
   `GearSpec.unsold` keeps it out of the shops (`onSale`) and the drops; `CAVE_REACH.helmet` is its 4.5-unit light.
-- **Art**: all stand-ins from `scripts/plains-cave-art.mjs`.
+- **Art**: all stand-ins from `scripts/plains-cave-art.mjs`. Redrawn 14 Dec (`feat/plains-art-rest-6`): Gemini (Garden classic through agy, one picture a call) drew the cave wisp (a pale cyan flame spirit with a curling tail and loose sparks) and it beaten (melted into a dim puddle), and the spiderling (dark purple-navy, eight red eyes, its thread going up) and it beaten (on its back, legs curled up), right first time; the script no longer draws them. Its image quota then ran out until about 08:51 AEDT on 20 Dec, so the Crystal Spider (standing and beaten), the Wisp ember, the Spider silk and The Caverns 4's field are still stand-ins.
 - **Older apps**: they can't enter The Caverns, so none of this reaches them, except someone in a Crystal helmet,
   whom an older phone draws bare-headed (`gearSeen`).
 
