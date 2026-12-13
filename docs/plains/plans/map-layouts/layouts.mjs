@@ -433,14 +433,15 @@ export const LAYOUTS = [
     gates: [
       { x: 3.5, z: 17.2, side: "S", to: "The Mountains 2" },
       { x: 3.5, z: 0.6, side: "N", to: "The Desert 1" },
+      { x: 0.8, z: 9, side: "W", to: "The Caverns (later)" },
     ],
     signpost: { x: 5.2, z: 14.4 },
     boss: { x: 18, z: 9, name: "Great Yeti" },
     paths: [
       [[3.5, 18], [3.2, 9], [3.5, 0]],
-      [[3.2, 9], [9, 9], [13.6, 9]],
+      [[0, 9], [3.2, 9], [9, 9], [13.6, 9]],
     ],
-    plays: "The pass runs straight up the west side. East through a gap is a wide shelf, the Great Yeti's, open top to bottom for its avalanche.",
+    plays: "The pass runs straight up the west side, with a cave mouth in its cliff: the way down to The Caverns. East through a gap is a wide shelf, the Great Yeti's, open top to bottom for its avalanche.",
   },
   {
     id: "desert1",
@@ -477,10 +478,14 @@ export const LAYOUTS = [
     gates: [
       { x: 0.8, z: 8, side: "W", to: "The Desert 1" },
       { x: 33.2, z: 8, side: "E", to: "The Desert 3" },
+      { x: 27.5, z: 15.2, side: "S", to: "The Caverns (later)" },
     ],
     signpost: { x: 3.6, z: 5.4 },
-    paths: [[[0, 8], [8, 9], [13, 8], [21, 8], [26, 7], [34, 8]]],
-    plays: "Two open basins and a narrow pass between two mesas. Sand worms can't be walked round in the pass; vultures fly over the mesas.",
+    paths: [
+      [[0, 8], [8, 9], [13, 8], [21, 8], [26, 7], [34, 8]],
+      [[26, 7], [27.3, 11], [27.5, 16]],
+    ],
+    plays: "Two open basins and a narrow pass between two mesas. Sand worms can't be walked round in the pass; vultures fly over the mesas. A sinkhole in the east basin is the Caverns' other end.",
   },
   {
     id: "desert3",

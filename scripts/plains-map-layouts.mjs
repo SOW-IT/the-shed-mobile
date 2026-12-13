@@ -129,6 +129,7 @@ const mapSvg = (map, s, { detail, ghost }) => {
     const name = `to ${gate.to}`;
     if (gate.side === "W") parts.push(label(cx + r + 8, cy + text * 0.35, name, text, "start", GATE));
     else if (gate.side === "E") parts.push(label(cx - r - 8, cy + text * 0.35, name, text, "end", GATE));
+    else if (gate.x > map.w * 0.7) parts.push(label(cx - r - 8, cy + text * 0.35, name, text, "end", GATE));
     else if (gate.side === "N") parts.push(label(Math.max(cx, 4 * s) + r + 8, cy + text * 0.35, name, text, "start", GATE));
     else parts.push(label(cx + r + 8, cy + text * 0.2, name, text, "start", GATE));
   }

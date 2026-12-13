@@ -114,14 +114,34 @@ Sizes are width by depth in units. "Ground" is walkable ground against today's. 
 | The Outpost | | 18 × 13 | 59% | N The Highlands 3, S The Ruins 2, E The Mountains 1 | Small; no monsters | |
 | The Mountains 1 | The Pass Road | 24 × 20 | 104% | W The Outpost, S | A switchback of three ledges | |
 | The Mountains 2 | The Horseshoe | 28 × 16 | 98% | N, N | Down and back up round a rock spur | |
-| The Mountains 3 | The Summit Shelf | 26 × 18 | 113% | S, N The Desert 1 | The pass up the west side, a shelf to the east | Great Yeti, kept on the shelf |
+| The Mountains 3 | The Summit Shelf | 26 × 18 | 113% | S, N The Desert 1, W The Caverns (later) | The pass up the west side, a shelf to the east | Great Yeti, kept on the shelf |
 | The Desert 1 | The Oasis | 34 × 18 | 152% | S The Mountains 3, E | Wide open, one oasis | |
-| The Desert 2 | The Canyon | 34 × 16 | 118% | W, E | A pass between two mesas | |
+| The Desert 2 | The Canyon | 34 × 16 | 118% | W, E, S The Caverns (later) | A pass between two mesas | |
 | The Desert 3 | The Sink | 26 × 22 | 125% | W | A bowl with its corners cut off | Sand Wyrm, in the middle |
 
 Each picture says how its map plays. The gates follow the World map: the Beach is south of The Forest 1, the Ruins
 south of The Highlands 2, the Outpost between The Ruins 2 (below it), The Highlands 3 (above and left) and The
 Mountains 1 (right), and the Desert above The Mountains 3. The World map picture itself doesn't change.
+
+### Room for The Caverns
+
+Daniel, 13 Dec 11:19am, on the new Caverns area (Lv. 48 to 65): "go off of the mountains 3 and join into desert as
+well for map 2 or 3". Both gates are drawn as "to The Caverns (later)"; `plains-caverns` builds what is behind them.
+
+- **The Mountains 3** gets a third gate: a cave mouth in the west cliff of the pass, opposite the gap to the shelf.
+  It is on the pass, so nobody has to cross the Great Yeti to reach it, and the shelf keeps no block and no gate: its
+  avalanche lanes still run fence to bottom. It is 8.6 units from each of the pass's other two gates.
+- **The Desert 2** gets a third gate: a sinkhole on the south edge of the east basin, with a fork of the road to it.
+  The Desert 2 is the default; if `plains-caverns` picks The Desert 3 instead, the gate goes on the Sink's south edge
+  and the bowl stays empty for the Sand Wyrm.
+- **Sides.** Leave The Mountains 3 by its west gate and you arrive on the east side of The Caverns 1; the last
+  Caverns map's north gate comes up through The Desert 2's south one.
+- **The World map's plan.** The Caverns go in the empty bottom right of the board, under the Mountains: The
+  Caverns 1 below The Mountains 3 (right of The Mountains 2), the next to its right, and the last up the right-hand
+  edge, its road running up and left to The Desert 2. The board grows to the right by about one spot (110). That
+  road passes close under The Desert 3, so The Desert 3 would be the tidier join on the map; that is
+  `plains-caverns`' call. A cave mouth is the one gate whose side needn't match the map: it goes down, not across.
+  The World map picture is redrawn in the Caverns' PR, not in the layout PRs.
 
 The Plains 1 is left exactly as it is: it is where everyone starts, and it gives the rest something to differ from.
 
