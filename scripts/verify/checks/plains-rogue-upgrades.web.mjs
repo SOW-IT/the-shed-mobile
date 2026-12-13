@@ -113,6 +113,9 @@ const walkEast = async (page) => {
 // did so in #931's CI, at full HP.
 const LANE_AHEAD = 2;
 const LANE_SIDE = 0.9;
+const LUNGE_TRIES = 3;
+// Triple Stab's cooldown is at most about 5.6 s (SKILLS.triplestab in shared/plainsJobs.ts), plus a little.
+const TRIPLE_STAB_COOLDOWN_MS = 6000;
 /** Steps the Rogue up until no monster stands in the lane just east, and faces east again. Returns whether it cleared. */
 const clearLane = async (page) => {
   for (let tries = 0; tries < 10; tries++) {
@@ -186,11 +189,19 @@ try {
   await stabber.screenshot({ path: `${OUT}/plains-rogue-upgrades-1-tree-stabber.png` });
   await intoPlains(stabber);
   await walkEast(stabber);
-  await expect(stabber, "a lane clear of monsters opens east of the Rogue for Triple Stab", clearLane(stabber));
-
-  const lungeFrom = await stabber.evaluate(() => ({ ...window.seen.me }));
-  await holdAndLetGo(stabber, await ringKey(stabber, "Triple Stab"), 400, `${OUT}/plains-rogue-upgrades-2-triple-stab-aim.png`);
-  const lunged = await stabber.waitForFunction((from) => (Math.hypot(window.seen.me.x - from.x, window.seen.me.z - from.z) >= 1 ? { ...window.seen.me } : null), lungeFrom, { timeout: 3000 }).then((me) => me.jsonValue(), () => null);
+  // A monster can still wander into the lane during the hold (#931's CI, a run after the lane was cleared): Triple Stab
+  // then stops short of it. So the Rogue clears the lane and lunges again once the cooldown is over, up to LUNGE_TRIES.
+  const stabKey = await ringKey(stabber, "Triple Stab");
+  let lungeFrom = null;
+  let lunged = null;
+  for (let tries = 1; tries <= LUNGE_TRIES && lunged === null; tries++) {
+    if (tries > 1) await stabber.waitForFunction((at) => window.seen.now >= at, (await stabber.evaluate(() => window.seen.now)) + TRIPLE_STAB_COOLDOWN_MS);
+    await expect(stabber, "a lane clear of monsters opens east of the Rogue for Triple Stab", clearLane(stabber));
+    lungeFrom = await stabber.evaluate(() => ({ ...window.seen.me }));
+    await holdAndLetGo(stabber, stabKey, 400, `${OUT}/plains-rogue-upgrades-2-triple-stab-aim.png`);
+    lunged = await stabber.waitForFunction((from) => (Math.hypot(window.seen.me.x - from.x, window.seen.me.z - from.z) >= 1 ? { ...window.seen.me } : null), lungeFrom, { timeout: 3000 }).then((me) => me.jsonValue(), () => null);
+    if (lunged === null) console.log(`try ${tries}: no lunge; a monster in the lane: ${await stabber.evaluate(({ ahead, side }) => window.seen.monsters.some((m) => m.x - window.seen.me.x >= -0.2 && m.x - window.seen.me.x <= ahead && Math.abs(m.z - window.seen.me.z) <= side), { ahead: LANE_AHEAD, side: LANE_SIDE })}`);
+  }
   await stabber.screenshot({ path: `${OUT}/plains-rogue-upgrades-3-triple-stab.png` });
   await expect(stabber, `letting go of Triple Stab lunges the Rogue ahead (${lunged ? gap(lunged, lungeFrom).toFixed(2) : "no"} units)`, lunged !== null);
 
