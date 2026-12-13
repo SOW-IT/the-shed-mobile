@@ -3004,7 +3004,7 @@ const strike = (field: Field, f: Fighter, target: Monster, struck: number, aimed
  * is the phone's, drawn from the kill, and lasts 8 seconds.
  */
 /** In a lit crystal's light or the daylight, not just someone's own: where a blind pale newt sleeps. */
-export const inCrystalLight = (field: Pick<Field, "map" | "lit" | "now">, at: Spot) => {
+const inCrystalLight = (field: Pick<Field, "map" | "lit" | "now">, at: Spot) => {
   const cave = PLAINS[field.map].cave;
   if (!cave) return true;
   const near = (spot: Spot, reach: number) => Math.hypot(at.x - spot.x, at.z - spot.z) <= reach;
