@@ -22,7 +22,7 @@ const NO_BUTTONS = { left: Number.POSITIVE_INFINITY, bottom: 0 };
 export const DarkTestField = ({ asked, light, walking, unlit, hard }: { asked: string | undefined; light: string | undefined; walking: boolean; unlit: boolean; hard: boolean }) => {
   const scene = darkSceneOf(asked);
   const sideways = useSideways(true);
-  const [size, setSize] = useState({ width: 0, height: 0 });
+  const [size, setSize] = useState({ width: 0, height: 0, map: DARK_TEST_MAP });
   const [frames] = useState(() => newFrames<FieldView>());
   const calm = useBatterySaver();
   const field = useMemo(() => (unlit ? null : darkTestField(scene, GROUND_ART)), [unlit, scene]);
@@ -42,7 +42,7 @@ export const DarkTestField = ({ asked, light, walking, unlit, hard }: { asked: s
   }, [frames, scene, walking]);
   return (
     <Sideways turned={sideways.turned}>
-      <View style={styles.fill} onLayout={(e) => setSize({ width: e.nativeEvent.layout.width, height: e.nativeEvent.layout.height })} testID="plains-dark-test">
+      <View style={styles.fill} onLayout={(e) => setSize({ width: e.nativeEvent.layout.width, height: e.nativeEvent.layout.height, map: DARK_TEST_MAP })} testID="plains-dark-test">
         <FieldStage frames={frames} covered={false} size={size} bottomClear={0} bagX={0} map={DARK_TEST_MAP} look={STAND_IN_LOOK} mark={null} buttons={NO_BUTTONS} calm={calm} dark={dark} />
         {scene === "settings" ? (
           <MenuPanel tab="settings" onTab={nothing} skillsWaiting={0} questsReady={0} onClose={nothing}>

@@ -1,7 +1,7 @@
 import { memo, useMemo } from "react";
 import { Image, StyleSheet, View, type ImageSourcePropType, type ImageStyle } from "react-native";
 import Reanimated, { useAnimatedStyle, type SharedValue } from "react-native-reanimated";
-import { MAP_ART } from "@shared/plains";
+import { artOf, type PlainsMap } from "@shared/plains";
 import { plains as colours } from "../palette";
 import { useWorldSetting } from "../settings";
 import { CAVE_LIGHT, castOpacity, lampGlow, lightAt, lightsOf, nameOpacity, type DarkField, type Lamp, type Light } from "./caveLight";
@@ -57,9 +57,10 @@ export const useDark = (field: DarkField | null, calm: boolean, soft = !calm): D
   }, [field, caveLight, calm, soft]);
 };
 
-const pictureBox = (cam: PlainsCamera) => {
-  const topLeft = cam.project([MAP_ART.minX, 0, MAP_ART.minZ]);
-  const bottomRight = cam.project([MAP_ART.maxX, 0, MAP_ART.maxZ]);
+const pictureBox = (cam: PlainsCamera, map: PlainsMap) => {
+  const art = artOf(map);
+  const topLeft = cam.project([art.minX, 0, art.minZ]);
+  const bottomRight = cam.project([art.maxX, 0, art.maxZ]);
   return { left: topLeft.x, top: topLeft.y, width: bottomRight.x - topLeft.x, height: bottomRight.y - topLeft.y };
 };
 
@@ -68,7 +69,7 @@ const pictureBox = (cam: PlainsCamera) => {
  * picture inside is laid out stretched by as much, and the two line up to the pixel.
  */
 const Lit = ({ cam, dark, at }: { cam: PlainsCamera; dark: Dark; at?: { x: number; y: number } }) => {
-  const box = pictureBox(cam);
+  const box = pictureBox(cam, dark.field.map);
   const spot = at ?? { x: 0, y: 0 };
   return <Image source={dark.field.picture} resizeMode="stretch" style={[styles.at, { left: box.left - spot.x, top: (box.top - spot.y) / TILT, width: box.width, height: box.height / TILT }]} />;
 };
@@ -154,7 +155,7 @@ export const DarkGround = ({ frames, cam, sight, dark, depth }: { frames: Frames
     sameList
   );
   const LampView = dark.calm ? SteadyLamp : FadingLamp;
-  const box = pictureBox(cam);
+  const box = pictureBox(cam, dark.field.map);
   const past = PAST_THE_EDGE * cam.k;
   return (
     <View pointerEvents="none" style={[styles.ground, { zIndex: depth }]} testID="plains-dark">

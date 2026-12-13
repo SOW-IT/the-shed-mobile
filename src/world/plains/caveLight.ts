@@ -1,5 +1,5 @@
 import type { ImageSourcePropType } from "react-native";
-import type { treesOf } from "../../../shared/plains";
+import type { PlainsMap, treesOf } from "../../../shared/plains";
 import type { WorldSettingValue } from "../settings";
 import type { FieldView } from "./usePlainsRoom";
 
@@ -10,6 +10,7 @@ export type Lamp = Spot & { id: string; kind: "crystal" | "daylight"; reach: num
 
 /** A map that is dark. `litUntil`: until when each of `lamps` is lit, in their order, on the view's clock. */
 export type DarkField = {
+  map: PlainsMap;
   picture: ImageSourcePropType;
   lamps: readonly Lamp[];
   litUntil: (view: FieldView) => readonly number[];

@@ -1,8 +1,8 @@
-import { MAP_ART } from "../../../shared/plains";
+import { PICTURE_SCALE, type MapBox } from "../../../shared/plainsLayout";
 import type { Camera, ScreenPoint, Vec3 } from "../camera";
 
-const ART_PIXELS = { width: 1376, height: 768 };
-export const TILT = (ART_PIXELS.height / ART_PIXELS.width) * ((MAP_ART.maxX - MAP_ART.minX) / (MAP_ART.maxZ - MAP_ART.minZ));
+/** How much the ground is squashed front to back, as the field pictures are drawn. */
+export const TILT = PICTURE_SCALE.down / PICTURE_SCALE.across;
 const RISE = 0.95;
 const UNITS_TALL = 6.5;
 const MIN_SCALE = 44;
@@ -15,15 +15,16 @@ const settle = (focus: number, half: number, low: number, high: number) => (high
 export type PlainsCamera = Camera & { k: number; focus: { x: number; z: number } };
 
 /**
- * `bottomClear` is how many points the HUD takes at the bottom: at the map's
+ * The camera over a map whose picture covers `art`: it follows you and stops at the picture's edges, or centres a
+ * picture smaller than the screen. `bottomClear` is how many points the HUD takes at the bottom: at the map's
  * bottom edge the camera goes on past the art by that much, so someone
  * standing there is drawn above the HP and EXP bars, not under them.
  */
-export const plainsCamera = (width: number, height: number, follow: { x: number; z: number }, bottomClear = 0): PlainsCamera => {
+export const plainsCamera = (width: number, height: number, follow: { x: number; z: number }, art: MapBox, bottomClear = 0): PlainsCamera => {
   const k = plainsScale(height);
   return cameraOn(width, height, k, {
-    x: settle(follow.x, width / 2 / k, MAP_ART.minX, MAP_ART.maxX),
-    z: settle(follow.z, height / 2 / (k * TILT), MAP_ART.minZ, MAP_ART.maxZ + bottomClear / (k * TILT)),
+    x: settle(follow.x, width / 2 / k, art.minX, art.maxX),
+    z: settle(follow.z, height / 2 / (k * TILT), art.minZ, art.maxZ + bottomClear / (k * TILT)),
   });
 };
 

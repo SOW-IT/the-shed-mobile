@@ -339,7 +339,7 @@ describe("the Sand Wyrm, The Desert 3's boss", () => {
     expect(burrow).toMatchObject({ minRange: 3, triggerRange: 9, radius: 2 });
     expect(star).toMatchObject({ minRange: 3, triggerRange: 7, rays: { count: 8 } });
     if (!star) return;
-    expect(starMarks(star, { from: { x: 0, z: 0 }, to: { x: 0, z: 3 } })).toHaveLength(16);
+    expect(starMarks(star, { from: { x: 0, z: 0 }, to: { x: 0, z: 3 } }, "desert3")).toHaveLength(16);
     const kindsAt = (gap: number) => {
       const kinds = new Set<string>();
       for (let id = 1; id <= 40; id++) {

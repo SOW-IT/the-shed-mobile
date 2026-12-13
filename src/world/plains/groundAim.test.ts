@@ -4,12 +4,13 @@ import { GROUND_AIM_NEAR, tiltDistance } from "../../../shared/plainsGroundAim";
 import { JOB_BASICS } from "../../../shared/plainsJobs";
 import { AIM_EASE_MS, AIM_LET_GO_MS, aimingStick, easeAim, fineStick, groundAim, holdAim, KEY_AIM_PRESS_MS, KEY_AIM_SPEED, keysAimNow, lockHolds, nextAim, NO_AIM, NO_EASED_AIM, NO_KEY_AIM, restartKeyAim, steerKeyAim, walkKeyAim, type AimState, type EasedAim, type KeyAim } from "./groundAim";
 
+const MAP = "forest1";
 const T0 = 1_000_000;
 const REACH = JOB_BASICS.archer.reach;
 const me = { x: 0, z: 0, heading: 0 };
 
 const archer = () => {
-  const field = newField("forest1", T0, 11);
+  const field = newField(MAP, T0, 11);
   addFighter(field, newFighter("me", { level: 15, exp: 0 }, { x: 0, z: 0 }, T0, undefined, {}, [], "archer", [{ id: "arrowrain", level: 1 }]));
   field.fighters.me.heading = 0;
   field.respawns = Array.from({ length: 30 }, () => Infinity);
@@ -34,13 +35,13 @@ const castSpot = (field: Field, aim: { offset: { x: number; z: number } }) => {
 describe("the phone's ground aim", () => {
   test("Sanctuary's ring is where the room lays it: on the Mage with the stick at rest, pushed out by the stick, never onto the lock", () => {
     for (const stick of [null, { x: 0.05, z: 0.02 }, { x: 0.6, z: 0.2 }, { x: 0, z: -1 }]) {
-      const field = newField("forest1", T0, 11);
+      const field = newField(MAP, T0, 11);
       addFighter(field, newFighter("me", { level: 20, exp: 0 }, { x: 3, z: -2 }, T0, undefined, {}, [], "mage", [{ id: "groupheal", level: 10 }, { id: "sanctuary", level: 1 }]));
       field.fighters.me.heading = 0;
       field.respawns = Array.from({ length: 30 }, () => Infinity);
       const locked = slime(field, { x: 5, z: -2 });
       const at = { x: 3, z: -2, heading: 0 };
-      const aim = groundAim("sanctuary", 1, fineStick(stick), at, locked, field.now);
+      const aim = groundAim("sanctuary", 1, fineStick(stick), at, locked, field.now, MAP);
       expect(aim).not.toBeNull();
       if (!aim) continue;
       const atRest = stick === null || Math.hypot(stick.x, stick.z) < 0.1;
@@ -54,13 +55,13 @@ describe("the phone's ground aim", () => {
       expect(laid?.x).toBeCloseTo(aim.spot.x, 2);
       expect(laid?.z).toBeCloseTo(aim.spot.z, 2);
     }
-    expect(groundAim("guardianlight", 1, null, me, undefined, T0)).toBeNull();
+    expect(groundAim("guardianlight", 1, null, me, undefined, T0, MAP)).toBeNull();
   });
 
   test("the ring the phone draws is where the room lands the rain, for a pushed stick, a held stick in the dead zone and none", () => {
     for (const stick of [{ x: 0.6, z: 0.2 }, { x: -0.1, z: 0.05 }, { x: 0.3, z: -0.9 }, null]) {
       const field = archer();
-      const aim = groundAim("arrowrain", 1, fineStick(stick), me, undefined, field.now);
+      const aim = groundAim("arrowrain", 1, fineStick(stick), me, undefined, field.now, MAP);
       expect(aim).not.toBeNull();
       if (!aim) continue;
       const landed = castSpot(field, aim);
@@ -70,11 +71,11 @@ describe("the phone's ground aim", () => {
   });
 
   test("a held stick in the dead zone aims near on its bearing, not full reach ahead", () => {
-    const aim = groundAim("arrowrain", 1, fineStick({ x: 0.14, z: 0 }), me, undefined, T0);
+    const aim = groundAim("arrowrain", 1, fineStick({ x: 0.14, z: 0 }), me, undefined, T0, MAP);
     expect(aim?.source).toBe("stick");
     expect(aim?.spot.x).toBeCloseTo(GROUND_AIM_NEAR, 2);
     expect(aim?.spot.z).toBeCloseTo(0, 2);
-    const none = groundAim("arrowrain", 1, null, me, undefined, T0);
+    const none = groundAim("arrowrain", 1, null, me, undefined, T0, MAP);
     expect(none?.source).toBe("default");
     expect(none?.spot.z).toBeCloseTo(REACH, 2);
   });
@@ -82,19 +83,19 @@ describe("the phone's ground aim", () => {
   test("a lock takes the ring whatever the stick says, and the room agrees", () => {
     const field = archer();
     const monster = slime(field, { x: 3, z: 1 });
-    const aim = groundAim("arrowrain", 1, fineStick({ x: -1, z: 0 }), me, monster, field.now);
+    const aim = groundAim("arrowrain", 1, fineStick({ x: -1, z: 0 }), me, monster, field.now, MAP);
     expect(aim?.source).toBe("lock");
     expect(aim?.spot.x).toBeCloseTo(3, 2);
     expect(aim?.spot.z).toBeCloseTo(1, 2);
     if (aim) expect(castSpot(field, aim)).toEqual({ x: 3, z: 1 });
-    expect(groundAim("arrowrain", 1, null, me, { x: 3, z: 1, bornAt: T0 }, T0)?.source).toBe("default");
+    expect(groundAim("arrowrain", 1, null, me, { x: 3, z: 1, bornAt: T0 }, T0, MAP)?.source).toBe("default");
   });
 
   const feed = (samples: [number, { x: number; z: number } | null][]) => samples.reduce<AimState>((aim, [at, stick]) => nextAim(aim, fineStick(stick), T0 + at), NO_AIM);
 
   const landsWhereShown = (aim: AimState, at: number) => {
     const field = archer();
-    const shown = groundAim("arrowrain", 1, aimingStick(aim, T0 + at), me, undefined, field.now);
+    const shown = groundAim("arrowrain", 1, aimingStick(aim, T0 + at), me, undefined, field.now, MAP);
     expect(shown).not.toBeNull();
     if (shown) expect(castSpot(field, shown)?.z).toBeCloseTo(shown.spot.z, 6);
     return shown?.spot.z;
@@ -197,17 +198,17 @@ describe("the phone's ground aim", () => {
   });
 
   test("a skill that isn't ground-aimed has no ground aim", () => {
-    expect(groundAim("doubleshot", 1, { x: 1, z: 0 }, me, undefined, T0)).toBeNull();
-    expect(groundAim("cleave", 3, null, me, undefined, T0)).toBeNull();
+    expect(groundAim("doubleshot", 1, { x: 1, z: 0 }, me, undefined, T0, MAP)).toBeNull();
+    expect(groundAim("cleave", 3, null, me, undefined, T0, MAP)).toBeNull();
   });
 
   test("the Gale Arrow flies along the stick near a wall, whatever the tilt, and the phone's line agrees with the room", () => {
     const wall = { x: 10.5, z: 0, heading: Math.PI };
     for (const tilt of [0.3, 0.6, 1]) {
       const stick = { x: tilt * Math.SQRT1_2, z: tilt * Math.SQRT1_2 };
-      const aim = groundAim("galearrow", 1, stick, wall, undefined, T0);
+      const aim = groundAim("galearrow", 1, stick, wall, undefined, T0, MAP);
       expect(aim?.heading).toBeCloseTo(Math.PI / 4, 3);
-      const field = newField("forest1", T0, 11);
+      const field = newField(MAP, T0, 11);
       addFighter(field, newFighter("me", { level: 15, exp: 0 }, { x: wall.x, z: wall.z }, T0, undefined, {}, [], "archer", []));
       field.fighters.me.heading = wall.heading;
       field.fighters.me.ult = 1;
@@ -248,13 +249,13 @@ describe("the phone's ground aim", () => {
   test("Gale Arrow aims a bearing, so the keys never walk a spot for it", () => {
     const keys = walkKeyAim(walkKeyAim(steerKeyAim(NO_KEY_AIM, { x: 1, z: 0 }), "galearrow", 1, { x: 0, z: 3 }, T0), "galearrow", 1, { x: 0, z: 3 }, T0 + 500);
     expect(keys.offset).toBeNull();
-    expect(groundAim("galearrow", 1, { x: 0, z: 1 }, me, undefined, T0, { offset: { x: 2, z: 0 }, source: "keys" })?.source).toBe("stick");
+    expect(groundAim("galearrow", 1, { x: 0, z: 1 }, me, undefined, T0, MAP, { offset: { x: 2, z: 0 }, source: "keys" })?.source).toBe("stick");
   });
 
   test("the ring the keys walk is where the room lands the rain, and a lock still wins over them", () => {
     const field = archer();
     const keyed = { x: -1.5, z: 2.5 };
-    const aim = groundAim("arrowrain", 1, { x: 0, z: 1 }, me, undefined, field.now, { offset: keyed, source: "keys" });
+    const aim = groundAim("arrowrain", 1, { x: 0, z: 1 }, me, undefined, field.now, MAP, { offset: keyed, source: "keys" });
     expect(aim?.source).toBe("keys");
     expect(aim?.spot).toEqual(keyed);
     const landed = aim ? castSpot(field, aim) : undefined;
@@ -262,11 +263,11 @@ describe("the phone's ground aim", () => {
     expect(landed?.z).toBeCloseTo(keyed.z, 6);
     const locked = archer();
     const target = slime(locked, { x: 2, z: 3 });
-    expect(groundAim("arrowrain", 1, null, me, target, locked.now, { offset: keyed, source: "keys" })?.source).toBe("lock");
+    expect(groundAim("arrowrain", 1, null, me, target, locked.now, MAP, { offset: keyed, source: "keys" })?.source).toBe("lock");
   });
 
   test("the ring eases after the stick: never faster than the stick would move it, all the way to full reach when held", () => {
-    const stickSpot = (tilt: number) => groundAim("arrowrain", 1, { x: tilt, z: 0 }, me, undefined, T0)?.offset ?? { x: NaN, z: NaN };
+    const stickSpot = (tilt: number) => groundAim("arrowrain", 1, { x: tilt, z: 0 }, me, undefined, T0, MAP)?.offset ?? { x: NaN, z: NaN };
     // A sweep from the middle to full tilt in 300 ms, then held: frame by frame, the ring never outruns the stick's own spot.
     let eased: EasedAim = easeAim(NO_EASED_AIM, stickSpot(0.2), T0);
     let wasStick = stickSpot(0.2);
@@ -286,7 +287,7 @@ describe("the phone's ground aim", () => {
   });
 
   test("a quick wobble of the thumb moves the ring a fraction of what it moved the stick's spot", () => {
-    const stickSpot = (tilt: number) => groundAim("arrowrain", 1, { x: tilt, z: 0 }, me, undefined, T0)?.offset ?? { x: NaN, z: NaN };
+    const stickSpot = (tilt: number) => groundAim("arrowrain", 1, { x: tilt, z: 0 }, me, undefined, T0, MAP)?.offset ?? { x: NaN, z: NaN };
     let eased: EasedAim = easeAim(NO_EASED_AIM, stickSpot(0.6), T0);
     let low = Infinity;
     let high = -Infinity;

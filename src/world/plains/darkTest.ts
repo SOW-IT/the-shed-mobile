@@ -29,7 +29,7 @@ const ALWAYS = Number.POSITIVE_INFINITY;
 
 export const darkTestField = (scene: DarkScene, picture: ImageSourcePropType): DarkField => {
   const until = LAMPS.map((lamp) => (LIT[scene].includes(lamp.id) ? ALWAYS : 0));
-  return { picture, lamps: LAMPS, litUntil: () => until, trees: TREES };
+  return { map: DARK_TEST_MAP, picture, lamps: LAMPS, litUntil: () => until, trees: TREES };
 };
 
 const FACING = Math.PI / 2;
