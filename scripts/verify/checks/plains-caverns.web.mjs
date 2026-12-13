@@ -94,6 +94,13 @@ const throughGate = async (page, to, title, minusZ) => {
     .catch(() => false);
 };
 
+/** Whether `testId` shows in full: neither it nor anything round it still fading in (a menu card pops in). */
+const shownInFull = (page, testId) =>
+  page.waitForFunction((id) => {
+    for (let node = document.querySelector(`[data-testid="${id}"]`); node; node = node.parentElement) if (Number(getComputedStyle(node).opacity) < 1) return false;
+    return document.querySelector(`[data-testid="${id}"]`) !== null;
+  }, testId);
+
 const opacityOf = (page, testId) => page.evaluate((id) => Number(getComputedStyle(document.querySelector(`[data-testid="${id}"]`)).opacity), testId);
 
 try {
@@ -134,6 +141,7 @@ try {
   await page.getByTestId("plains-settings").click();
   await page.getByTestId("plains-settings-card").waitFor();
   await expect(page, 'Settings has "Bright cave light" on a dark map', page.getByTestId("plains-setting-cave-light").isVisible());
+  await shownInFull(page, "plains-setting-cave-light");
   await page.screenshot({ path: `${OUT}/plains-caverns-settings.png` });
   await page.getByTestId("plains-settings-close").click();
   await page.getByTestId("plains-settings-card").waitFor({ state: "detached" });

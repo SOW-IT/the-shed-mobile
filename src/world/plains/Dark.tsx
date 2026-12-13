@@ -215,7 +215,8 @@ const CrystalArt = memo(function CrystalArt({ cam, lamp, lit }: { cam: PlainsCam
   const at = cam.project([lamp.x, 0, lamp.z]);
   const width = CRYSTAL_WIDTH * cam.k;
   const height = width * CRYSTAL_ASPECT;
-  const art: ImageStyle = { position: "absolute", left: at.x - width / 2, top: at.y - height * 0.95, width, height, zIndex: depthOf(lamp.z) };
+  // A step behind anyone level with it: someone beside a crystal stands in front of it, not under it.
+  const art: ImageStyle = { position: "absolute", left: at.x - width / 2, top: at.y - height * 0.95, width, height, zIndex: depthOf(lamp.z) - 1 };
   return <Image source={lit ? CRYSTAL_LIT_ART : CRYSTAL_ART} style={art} testID={lit ? "plains-crystal-lit" : "plains-crystal"} />;
 });
 
