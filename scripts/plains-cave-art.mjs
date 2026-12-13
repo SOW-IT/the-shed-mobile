@@ -7,8 +7,9 @@
 //   pale-newt*.png, crystal-crab*.png, boulder-bug*.png and their spoils: stand-ins for The Caverns 2's and 3's
 //                       monsters until their painted art comes. The mole, its mound and its claw are painted, so
 //                       they're no longer drawn here.
-//   cave-wisp*.png, spiderling*.png, crystal-spider*.png, wisp-ember.png, spider-silk.png: stand-ins for The
-//                       Caverns 4's monsters, its boss and their spoils, the same way.
+//   crystal-spider*.png, wisp-ember.png, spider-silk.png: stand-ins for The Caverns 4's boss and its monsters'
+//                       spoils, the same way. The cave wisp and the spiderling are painted, so they're no longer
+//                       drawn here.
 //   node scripts/plains-cave-art.mjs
 import { writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -143,23 +144,11 @@ const bug = (state) =>
         ? `<path d="M30 140 Q128 250 226 140 Z" fill="#8f8577"/><path d="M60 140 l-10 -30 M96 140 l-4 -34 M160 140 l4 -34 M196 140 l10 -30" stroke-width="8"/>${shut(80, 170)}`
         : `<path d="M22 196 Q34 92 128 84 Q222 92 234 196 Z" fill="#8f8577"/><path d="M72 196 Q76 110 92 92 M128 196 V86 M184 196 Q180 110 164 92" fill="none" stroke-width="6"/><path d="M40 200 l-6 20 M90 200 l-2 22 M166 200 l2 22 M216 200 l6 20" stroke-width="8"/><path d="M30 120 q-20 -30 -10 -50 M40 112 q-6 -36 12 -48" fill="none" stroke-width="5"/>`,
   );
-const wisp = (beaten) =>
-  sprite(
-    beaten
-      ? `<ellipse cx="128" cy="196" rx="70" ry="18" fill="#7fe6f0" opacity="0.6" stroke="none"/><circle cx="128" cy="186" r="22" fill="#d9fbff"/>${shut(120, 184)}`
-      : `<circle cx="128" cy="118" r="96" fill="#7fe6f0" opacity="0.28" stroke="none"/><path d="M128 40 Q188 110 160 168 Q150 200 128 214 Q106 200 96 168 Q68 110 128 40 Z" fill="#bff7fb"/><path d="M128 80 Q156 128 140 168 Q134 184 128 190 Q122 184 116 168 Q100 128 128 80 Z" fill="#ffffff" stroke="none"/><circle cx="112" cy="140" r="7" fill="${INK}" stroke="none"/><circle cx="144" cy="140" r="7" fill="${INK}" stroke="none"/>`,
-  );
 const legs = (cx, cy, span, lift, width) =>
   [-1, 1]
     .flatMap((side) => [0, 1, 2, 3].map((n) => `<path d="M${cx + side * 20} ${cy} Q${cx + side * (span * 0.55)} ${cy - lift - n * 6} ${cx + side * span} ${cy + 20 + n * 16}" fill="none" stroke-width="${width}"/>`))
     .join("");
 const eyes = (cx, cy, r) => [-1, 1].flatMap((side) => [[side * r * 1.3, 0], [side * r * 3.4, -r * 0.6]].map(([dx, dy]) => `<circle cx="${cx + dx}" cy="${cy + dy}" r="${r}" fill="#ff3b3b" stroke="none"/>`)).join("");
-const spiderling = (beaten) =>
-  sprite(
-    beaten
-      ? `<ellipse cx="128" cy="170" rx="58" ry="32" fill="#4a4360"/>${legs(128, 164, 96, -20, 8)}${shut(112, 168)}${shut(144, 168)}`
-      : `${legs(128, 150, 104, 40, 8)}<ellipse cx="128" cy="138" rx="56" ry="44" fill="#4a4360"/><ellipse cx="128" cy="96" rx="30" ry="24" fill="#5b5374"/>${eyes(128, 98, 6)}<path d="M128 10 V52" stroke-width="3" stroke="#e8e4f4"/>`,
-  );
 const spider = (beaten) =>
   sprite(
     beaten
@@ -193,10 +182,6 @@ const PICTURES = [
     ["boulder-bug.png", bug("standing")],
     ["boulder-bug-curled.png", bug("curled")],
     ["boulder-bug-dying.png", bug("beaten")],
-    ["cave-wisp.png", wisp(false)],
-    ["cave-wisp-dying.png", wisp(true)],
-    ["spiderling.png", spiderling(false)],
-    ["spiderling-dying.png", spiderling(true)],
     ["crystal-spider.png", spider(false)],
     ["crystal-spider-dying.png", spider(true)],
   ].map(([name, svg]) => ({ name, svg, width: 256, height: 256 })),
