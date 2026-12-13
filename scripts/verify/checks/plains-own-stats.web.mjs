@@ -73,7 +73,10 @@ const closeCard = async (page) => {
 const monsterInView = ({ width, height }) => {
   const feet = [...document.querySelectorAll('[data-testid="plains-monster"]')].map((node) => node.getBoundingClientRect());
   const me = document.querySelector('[data-testid="plains-me"]')?.getBoundingClientRect();
-  if (feet.length === 0 || !me) return null;
+  // No monster drawn at all is not a reason to stop: off the screen they aren't drawn, so with every one out of sight
+  // the walk below steps east to find them (#942's CI run: standing in The Plains 1's top-left corner, all eight tries
+  // after the second came back with nothing to do).
+  if (!me) return null;
   // A tap near the signpost's board opens its quests instead of locking (#895's CI run: a snail by the sign took all ten
   // tries): leave out a monster whose tap lands within a board's width of the board.
   const board = document.querySelector('[data-testid^="plains-signpost-"]')?.children[2]?.getBoundingClientRect();
@@ -129,7 +132,11 @@ const lockAMonster = async (page) => {
       for (const key of keys) await page.keyboard.up(key);
       continue;
     }
-    if (!sight?.tap) continue;
+    if (!sight?.tap) {
+      console.log(`try ${tries}: you aren't on the screen yet`);
+      await page.getByTestId("plains-me").waitFor({ state: "attached", timeout: 2000 }).catch(() => {});
+      continue;
+    }
     await page.mouse.click(sight.tap.x, sight.tap.y);
     const locked = await page.waitForFunction(() => window.ownSeen?.lockedOn !== null && window.ownSeen?.lockedOn !== undefined, null, { timeout: 3000 }).then(() => true, () => false);
     if (locked) return (await seen(page)).lockedOn;
