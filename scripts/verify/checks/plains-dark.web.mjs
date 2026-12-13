@@ -110,6 +110,8 @@ const mostDarkened = async (page) => {
     return most;
   }, [on, without]);
 };
+/** The lights drawn at full strength: each crystal's window is there lit or not, at no strength while it isn't. */
+const litLights = (page) => page.evaluate(() => [...document.querySelectorAll('[data-testid^="plains-light-"]')].filter((light) => Number(getComputedStyle(light).opacity) > 0.99).map((light) => light.getAttribute("data-testid")));
 const writesAFrame = (page) =>
   page.evaluate(
     (frames) =>
@@ -186,7 +188,10 @@ try {
   await page.waitForFunction(() => Number(getComputedStyle(document.querySelector('[data-testid="plains-dark-ground"]')).opacity) === 0.6);
   await page.screenshot({ path: `${OUT}/4-settings.png` });
   await show(page, "scene=crystal");
-  expect("Bright cave light is kept after a reload", (await groundStrength(page)) === 0.6);
+  const kept = await page
+    .waitForFunction(() => Number(getComputedStyle(document.querySelector('[data-testid="plains-dark-ground"]')).opacity) === 0.6, null, { timeout: 10_000 })
+    .then(() => true, () => false);
+  expect("Bright cave light is kept after a reload", kept);
   await page.screenshot({ path: `${OUT}/5-bright.png` });
 
   const walking = await open("scene=six&walk=1");
@@ -194,10 +199,14 @@ try {
   await walking.screenshot({ path: `${OUT}/6-walking-six-lights.png` });
   const moved = writes["plains-light-carried"] ?? 0;
   expect(`walking moves your light with ${WRITES_TO_WALK} styles a frame (${moved.toFixed(2)})`, moved > 0 && moved <= WRITES_TO_WALK * 1.05);
+  const walkingLit = await litLights(walking);
+  expect(`all five crystals and your light are lit while you walk (${walkingLit.join(", ")})`, walkingLit.length === 6);
   expect("lit crystals cost nothing while you walk", !Object.keys(writes).some((owner) => /^plains-light-[a-e]$/.test(owner)));
 
   const saver = await open("scene=crystal", { reducedMotion: "reduce" });
   await saver.screenshot({ path: `${OUT}/7-battery-saver.png` });
+  const saverLit = await litLights(saver);
+  expect(`with the battery saver, your light and the one lit crystal's are drawn (${saverLit.join(", ")})`, saverLit.sort().join() === "plains-light-a,plains-light-carried");
   expect("the battery saver's lights have no soft edge", await saver.evaluate(() => [...document.querySelectorAll('[data-testid^="plains-light-"]')].every((light) => light.querySelectorAll("img").length === 1 && getComputedStyle(light).mixBlendMode === "normal")));
 
   const day = await open("scene=six&unlit=1");
