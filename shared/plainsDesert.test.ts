@@ -286,10 +286,9 @@ describe("the Sand Wyrm, The Desert 3's boss", () => {
   const wyrm = MONSTERS[SAND_WYRM_KIND];
 
   test("Lv. 63, one above The Desert 3, with the vulture's EXP per HP; it comes to The Desert 3 with its banner", () => {
-    expect([wyrm.level, wyrm.hp, wyrm.touch]).toEqual([63, 75000, { min: 137, max: 154 }]);
+    expect([wyrm.level, wyrm.hp, wyrm.touch]).toEqual([63, 180000, { min: 137, max: 154 }]);
     expect(wyrm.level).toBe((PLAINS.desert3.recommended[1] ?? 0) + 1);
     expect(wyrm.exp).toBe(Math.round((wyrm.hp * MONSTERS.vulture.exp) / MONSTERS.vulture.hp / 100) * 100);
-    expect(wyrm.hp / MONSTERS.vulture.hp).toBeCloseTo(MONSTERS["golem-king"].hp / MONSTERS["stone-golem"].hp, 0);
     expect(wyrm.steady).toBe(true);
     expect(isBossKind(SAND_WYRM_KIND)).toBe(true);
     expect(wyrm.spoil).toEqual({ id: "worm-tooth", chance: 0.2 });

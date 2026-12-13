@@ -264,7 +264,7 @@ describe("levels and EXP", () => {
       scorpion: 436,
       "sand-worm": 621,
       vulture: 884,
-      "sand-wyrm": 7600,
+      "sand-wyrm": 18300,
     });
     expect(MONSTERS[GIANT_SNAIL_KIND].exp).toBeGreaterThan(5 * monsterExp(MONSTERS[GIANT_SNAIL_KIND].level));
   });

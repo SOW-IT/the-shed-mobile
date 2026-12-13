@@ -33,6 +33,14 @@ const expect = async (page, what, ok) => {
     await page.screenshot({ path: `${OUT}/failed-${failures.length}.png` });
   }
 };
+// Panels fade in: a shot waits until the node and everything round it is fully opaque.
+const opaque = (page, testId) =>
+  page.waitForFunction((id) => {
+    let node = document.querySelector(`[data-testid="${id}"]`);
+    if (!node) return false;
+    for (; node; node = node.parentElement) if (Number(getComputedStyle(node).opacity) < 0.99) return false;
+    return true;
+  }, testId);
 const shown = (locator, timeout = 15_000) => locator.waitFor({ state: "attached", timeout }).then(() => true, () => false);
 
 try {
@@ -53,7 +61,7 @@ try {
 
   const fighterShot = async (name) => {
     const marker = await page.locator('[data-testid^="plains-me-sword-"]').first().boundingBox();
-    if (marker) await page.screenshot({ path: `${OUT}/${name}.png`, clip: { x: Math.max(0, marker.x - 110), y: Math.max(0, marker.y - 170), width: 220, height: 220 } });
+    if (marker) await page.screenshot({ path: `${OUT}/${name}.png`, clip: { x: Math.max(0, marker.x - 110), y: Math.max(0, marker.y - 200), width: 260, height: 250 } });
   };
   const openBag = async () => {
     await page.getByTestId("plains-bag").click();
@@ -72,8 +80,6 @@ try {
     const read = /(\d+) \/ (\d+)/.exec(document.querySelector('[data-testid="plains-bars"]')?.textContent ?? "");
     return read !== null && Number(read[1]) > 0 && Number(read[1]) <= Number(read[2]);
   }).then(() => true, () => false));
-  await page.screenshot({ path: `${OUT}/hud-lv65-top.png` });
-
   await openBag();
   for (const [id, worn] of [[TOP_STAFF, `fields-equipped-${TOP_STAFF}`], ...WORN.map((piece) => [piece, `fields-unequip-${piece}`])]) {
     await page.getByTestId(`fields-gear-${id}`).waitFor({ state: "attached" });
@@ -84,6 +90,8 @@ try {
   await page.getByTestId("plains-fields-close").click();
   await expect(page, "the Lv. 65 Mage holds the Sunfire staff in The Plains 1", await shown(page.getByTestId(`plains-me-sword-${TOP_STAFF}`)));
   await fighterShot("fighter-sunforged-sunfire");
+  await opaque(page, "plains-bars");
+  await page.screenshot({ path: `${OUT}/hud-lv65-top.png` });
 
   await openBag();
   await expect(page, `the Bag shows the ${TOP_STAFF} as equipped`, await shown(page.getByTestId(`fields-equipped-${TOP_STAFF}`)));
@@ -119,6 +127,7 @@ try {
   await page.getByTestId("plains-skill-board").waitFor();
   const points = Number(/\d+/.exec((await page.getByTestId("plains-skill-points").textContent()) ?? "")?.[0] ?? NaN);
   await expect(page, `a Lv. ${CAP} class has ${CAP_POINTS} points to spend (got ${points})`, points === CAP_POINTS);
+  await opaque(page, "plains-skill-board");
   await page.screenshot({ path: `${OUT}/skills-lv65.png` });
   await page.getByTestId("plains-skills-close").click();
   await page.getByTestId("plains-skills-card").waitFor({ state: "detached" });

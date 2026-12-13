@@ -651,7 +651,7 @@ in its lane. Step out of the lane to dodge it.
 _Avoid_: rockfall, boulders (the Golem King throws boulders)
 
 **Sand Wyrm**:
-The Lv. 63 boss of The Desert 3 (75,000 HP). A thrash round itself up close,
+The Lv. 63 boss of The Desert 3 (180,000 HP). A thrash round itself up close,
 and from further off it burrows and bursts up under you, or sends sand
 spouting up all round it on eight rays. No hit stuns or pushes it. It drops a
 Sunforged helmet, a Sunforged plate or the killer's Lv. 60 class weapon.

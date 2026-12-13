@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
-import { isBossKind, MAX_LEVEL, MONSTERS, type MonsterKind } from "./plains";
-import { GEAR, GEAR_IDS, swordDamage, type GearId, type GearSpec } from "./plainsGear";
+import { basicDps, isBossKind, MAX_LEVEL, MONSTERS, type MonsterKind } from "./plains";
+import { BARE, GEAR, GEAR_IDS, swordDamage, type GearId, type GearSpec } from "./plainsGear";
 import { basicShareOf, critChanceOf, critMultiplierOf, JOB_IDS, JOB_MIN_LEVEL, type Job } from "./plainsJobs";
 
 /**
@@ -77,12 +77,14 @@ describe("basic hits to kill a monster around your level", () => {
     }
   });
 
-  test("The Desert's boss is a longer fight than the Great Yeti at its own level, not a wall: the Sand Wyrm takes the yardstick 50 to 70 hits at Lv. 63, and the Yeti and the Golem King 45 to 70 at theirs", () => {
-    for (const [boss, level] of [["golem-king", 36], ["great-yeti", 48], ["sand-wyrm", 63]] as const) {
-      const { min, max } = swordDamage(level, bestWeapon(level, "warrior"));
-      const hits = MONSTERS[boss].hp / ((min + max) / 2);
-      expect(hits, boss).toBeGreaterThan(boss === "sand-wyrm" ? 50 : 45);
-      expect(hits, boss).toBeLessThan(70);
+  test("the Sand Wyrm (180,000 HP: Daniel, 13 Dec, \"yes to all\") is a fight of 75 seconds to 3 minutes for one Lv. 63 fighter landing every basic attack, two to four times the Great Yeti's at Lv. 48", () => {
+    const seconds = (boss: MonsterKind, level: number, job: Job) => MONSTERS[boss].hp / basicDps({ level, job, gear: { ...BARE, sword: bestWeapon(level, job) } });
+    for (const job of JOB_IDS) {
+      const wyrm = seconds("sand-wyrm", 63, job);
+      expect(wyrm, job).toBeGreaterThan(75);
+      expect(wyrm, job).toBeLessThan(180);
+      expect(wyrm / seconds("great-yeti", 48, job), job).toBeGreaterThan(2);
+      expect(wyrm / seconds("great-yeti", 48, job), job).toBeLessThan(4);
     }
   });
 

@@ -358,7 +358,7 @@ const GIANT_BULL_EXP = 830;
 const GOLEM_KING_EXP = 1490;
 const GREAT_YETI_EXP = 2420;
 /** The vulture's EXP per HP. */
-const SAND_WYRM_EXP = 7600;
+const SAND_WYRM_EXP = 18300;
 const BOSS_MOVE_GAP_MS = { min: 3000, max: 6000 } as const;
 /**
  * From Lv. 20 each level's monsters give 2.5% less than the 10% more a level would (10 Dec 2026). Weapons hit 5% harder
@@ -852,7 +852,7 @@ export const MONSTERS: Record<MonsterKind, MonsterSpec> = {
     name: "Sand Wyrm",
     plural: "sand wyrms",
     level: 63,
-    hp: 75000,
+    hp: 180000,
     touch: { min: 137, max: 154 },
     exp: SAND_WYRM_EXP,
     wanderSpeed: WALK_SPEED * 0.3,
