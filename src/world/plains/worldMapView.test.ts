@@ -26,7 +26,7 @@ import {
   REGION_TITLE_FONT,
   regionTitleBox,
   regionTitleScale,
-  regionTitlesShown,
+  regionTitlesFar,
   shortName,
   spotBoxes,
   stepCamera,
@@ -236,18 +236,24 @@ describe("the World map's marks as you zoom", () => {
     }
   });
 
-  test("region names never drop below the smallest readable size, and hide on a map zoomed out too far for them", () => {
+  test("region names never drop below the smallest readable size, and lose their label paper zoomed far out", () => {
     for (const scale of scales) expect(REGION_TITLE_FONT * regionTitleScale(scale), scale.toFixed(2)).toBeGreaterThanOrEqual(COMPACT_LABEL_SIZE);
-    expect(regionTitlesShown(MIN_SCALE)).toBe(false);
-    expect(regionTitlesShown(1)).toBe(true);
+    expect(regionTitlesFar(MIN_SCALE)).toBe(true);
+    expect(regionTitlesFar(1)).toBe(false);
   });
 
-  test("at every zoom where region names show, none covers a spot", () => {
-    for (const scale of scales.filter(regionTitlesShown)) {
+  test("at every zoom each area of more than one place shows its name, inside the board, covering no spot and no other name", () => {
+    for (const scale of scales) {
       const camera = { scale, x: 0, y: 0 };
-      for (const region of REGIONS) {
-        if (!region.titleAt) continue;
-        const title = at(regionTitleBox(scale, region.title), onScreen(camera, region.titleAt));
+      const named = REGIONS.flatMap((region) => {
+        const where = regionTitlesFar(scale) ? region.farTitleAt : region.titleAt;
+        expect(where === null, region.title).toBe(region.places.length === 1);
+        return where ? [{ region, title: at(regionTitleBox(scale, region.title), onScreen(camera, where)) }] : [];
+      });
+      expect(named).toHaveLength(7);
+      for (const { region, title } of named) {
+        expect(title.left >= 0 && title.top >= 0 && title.right <= WIDTH * scale && title.bottom <= HEIGHT * scale, `${region.title} inside the board at ${scale.toFixed(2)}`).toBe(true);
+        for (const other of named) if (other.region !== region) expect(apart(title, other.title), `${region.title} over ${other.region.title} at ${scale.toFixed(2)}`).toBe(true);
         for (const place of places) {
           const boxes = spotBoxes(scale, titleOf(place));
           const there = onScreen(camera, SPOTS[place]);

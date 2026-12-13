@@ -30,7 +30,7 @@ import {
   REGION_TITLE_TALL,
   regionTitleHalf,
   regionTitleSpacing,
-  regionTitlesShown,
+  regionTitlesFar,
   regionTitleScale,
   shortName,
   stepCamera,
@@ -91,6 +91,7 @@ export const WorldMapCard = ({ here, onClose, teleport, counts }: { here: "garde
   const { scale } = camera;
   const detail = detailAt(scale);
   const sized = sizesFor(markScale(scale), regionTitleScale(scale), regionTitleSpacing(scale));
+  const far = regionTitlesFar(scale);
   const all = spots();
   const [asking, setAsking] = useState<Spot | null>(null);
   // Each notice is a new one, even with the same words, so tapping a locked place again restarts its time.
@@ -213,13 +214,18 @@ export const WorldMapCard = ({ here, onClose, teleport, counts }: { here: "garde
           <View ref={board} style={[styles.board, { width: window.width, height: window.height }]} testID="world-map-window">
             <View style={[styles.world, { left: camera.x, top: camera.y, width: WIDTH * scale, height: HEIGHT * scale }]} testID="world-map-board">
               <Image source={WORLD_MAP_ART} style={styles.art} resizeMode="stretch" accessibilityIgnoresInvertColors />
-              {(regionTitlesShown(scale) ? REGIONS : []).map((region) => region.titleAt && (
-                <View key={region.title} pointerEvents="none" testID={`world-map-region-${region.ground}`} style={[styles.fieldLabelWrap, sized.fieldLabelWrap, { width: 2 * regionTitleHalf(scale, region.title) * sized.titleM, left: region.titleAt.x * scale - regionTitleHalf(scale, region.title) * sized.titleM, top: region.titleAt.y * scale }]}>
-                  <Text style={[styles.fieldLabel, sized.fieldLabel]}>
-                    {region.title}
-                  </Text>
-                </View>
-              ))}
+              {REGIONS.map((region) => {
+                const at = far ? region.farTitleAt : region.titleAt;
+                if (!at) return null;
+                const half = far ? FAR_TITLE_HALF : regionTitleHalf(scale, region.title) * sized.titleM;
+                return (
+                  <View key={region.title} pointerEvents="none" testID={`world-map-region-${region.ground}`} style={[styles.fieldLabelWrap, far ? null : [styles.fieldLabelPaper, sized.fieldLabelWrap], { width: 2 * half, left: at.x * scale - half, top: at.y * scale }]}>
+                    <Text style={far ? [styles.spotTitle, styles.farLabel] : [styles.fieldLabel, sized.fieldLabel]} numberOfLines={far ? 1 : undefined}>
+                      {far ? shortName(region.title) : region.title}
+                    </Text>
+                  </View>
+                );
+              })}
               {all.map((spot) => {
                 const mine = spot.id === here;
                 const need = spot.id !== "garden" && locked(spot.id) ? levelToEnter(spot.id) : null;
@@ -328,6 +334,9 @@ export const WorldMapCard = ({ here, onClose, teleport, counts }: { here: "garde
   );
 };
 
+/** Room each side of a far-out area name's middle: more than the longest needs, so none is cut short. */
+const FAR_TITLE_HALF = 40;
+
 const readable = (px: number) => Math.max(COMPACT_LABEL_SIZE, px);
 
 const sizesFor = (m: number, titleM: number, spacing: number) => ({
@@ -372,7 +381,9 @@ const styles = StyleSheet.create({
   outpostDot: { backgroundColor: colours.outpostSpot },
   mountainsDot: { backgroundColor: colours.mountainsSpot },
   desertDot: { backgroundColor: colours.desertSpot },
-  fieldLabelWrap: { position: "absolute", alignItems: "center", justifyContent: "center", backgroundColor: mapArt.labelPaper, borderWidth: 1, borderColor: mapArt.border },
+  fieldLabelWrap: { position: "absolute", alignItems: "center", justifyContent: "center" },
+  fieldLabelPaper: { backgroundColor: mapArt.labelPaper, borderWidth: 1, borderColor: mapArt.border },
+  farLabel: { fontSize: COMPACT_LABEL_SIZE, lineHeight: COMPACT_LABEL_SIZE + 2 },
   fieldLabel: { textAlign: "center", color: garden.ink, fontWeight: "800", textTransform: "uppercase", flexShrink: 0 },
   mineDot: { borderColor: hud.accent, borderWidth: 3 },
   hereRing: { position: "absolute", borderWidth: 3, borderColor: hud.accent },

@@ -136,7 +136,8 @@ export const touchBox = (scale: number, title: string): Box => {
 export const REGION_TITLE_TALL = 12;
 export const REGION_TITLE_FONT = 9;
 
-export const regionTitlesShown = (scale: number) => scale >= REGION_TITLES_FROM;
+/** Zoomed far out, an area's name is a plain word with no label paper behind it, as there is no room for that. */
+export const regionTitlesFar = (scale: number) => scale < REGION_TITLES_FROM;
 
 export const regionTitleSpacing = (scale: number) => (detailAt(scale) === "compact" ? 0 : 0.6);
 
@@ -144,7 +145,12 @@ export const regionTitleHalf = (scale: number, title: string) => title.length * 
 
 export const regionTitleScale = (scale: number) => Math.max(detailAt(scale) === "compact" ? 0 : scale, COMPACT_LABEL_SIZE / REGION_TITLE_FONT);
 
+/** Half as wide as the widest area's name is for its letters, at the smallest readable size ("Mountains"). */
+const FAR_TITLE_HALF_LETTER = 3.06;
+
 export const regionTitleBox = (scale: number, title: string): Box => {
+  // The word's ink, not its 12 px line: a mark may come as near as the top of a letter.
+  if (regionTitlesFar(scale)) return box(shortName(title).length * FAR_TITLE_HALF_LETTER, 1, COMPACT_LABEL_SIZE + 1);
   const m = regionTitleScale(scale);
   return box(regionTitleHalf(scale, title) * m, 0, REGION_TITLE_TALL * m);
 };

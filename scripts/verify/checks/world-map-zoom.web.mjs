@@ -2,6 +2,7 @@
 import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
+import { settledTop } from "../../lib/settledTop.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
 import { MAP_ZOOM_PERSON, person } from "../../lib/sweepSeedData.mjs";
 
@@ -16,9 +17,8 @@ const TIMEOUT_MS = 60_000;
 // HEIGHT in src/world/plains/worldMapLayout.ts.
 const BOARD_HEIGHT = 765;
 const LEAST_LABEL_PX = 10;
-// Below this scale the map leaves out its region names (REGION_TITLES_FROM in src/world/plains/worldMapView.ts). The
-// whole map fits a 667x375 window at about 0.35, so zoomed all the way out only the places' names are left to measure.
-const REGION_TITLES_FROM = 0.6;
+// The areas of more than one place (REGIONS in src/world/plains/worldMapLayout.ts), as the whole map names them.
+const AREAS = ["Plains", "Forest", "Beach", "Highlands", "Ruins", "Mountains", "Desert"];
 const QUIET_FRAMES = 6;
 
 mkdirSync(OUT, { recursive: true });
@@ -86,6 +86,11 @@ try {
   const opening = await scaleOf(page);
   await expect(page, `the map opens at today's framing, scale 1 on a 375 high screen (got ${opening.toFixed(2)})`, Math.abs(opening - 1) < 0.01);
   await expect(page, "it opens with 'You are here' on the Garden, inside the window", inside(await boxOf(page, "world-map-here"), window));
+  const hereText = page.getByTestId("world-map-here").getByText("You are here", { exact: true });
+  const line = await hereText.evaluate((node) => ({ tall: node.getBoundingClientRect().height, size: parseFloat(getComputedStyle(node).fontSize), cut: node.scrollWidth > node.clientWidth + 1 }));
+  await expect(page, `'You are here' is on one line, whole (${line.tall} px tall at ${line.size} px${line.cut ? ", cut short" : ""})`, line.tall < line.size * 2 && !line.cut);
+  // The card fades in: photograph it once it has.
+  await settledTop(page, "world-map-window");
   await page.screenshot({ path: `${OUT}/world-map-zoom-0-opening.png` });
 
   await page.getByTestId("world-map-fit").click();
@@ -94,8 +99,8 @@ try {
   await expect(page, `Show the whole map zooms out (scale ${fit.toFixed(2)})`, fit < opening);
   await expect(page, "the whole board fits in the window", inside(await boxOf(page, "world-map-board"), await boxOf(page, "world-map-window")));
   await expect(page, "zoomed all the way out, Zoom out and Show the whole map are off", (await page.getByTestId("world-map-zoom-out").isDisabled()) && (await page.getByTestId("world-map-fit").isDisabled()));
-  const regions = await page.getByTestId(/^world-map-region-/).count();
-  await expect(page, `zoomed out, region names show unless the map is below the scale that leaves them out (scale ${fit.toFixed(2)}, ${regions} shown)`, regions > 0 || fit < REGION_TITLES_FROM);
+  const named = (await page.getByTestId(/^world-map-region-/).allTextContents()).map((text) => text.trim());
+  await expect(page, `zoomed out, every area is named (got ${named.join(", ")})`, named.length === AREAS.length && AREAS.every((area) => named.includes(area)));
   const least = await smallestLabel(page);
   await expect(page, `zoomed out, no place's or region's name is smaller than ${LEAST_LABEL_PX} px (smallest ${least})`, least >= LEAST_LABEL_PX);
   await expect(page, "zoomed out, the Garden's player count still shows", (await page.getByTestId("world-map-count-garden").count()) === 1);

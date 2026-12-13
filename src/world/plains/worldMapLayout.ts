@@ -5,9 +5,10 @@ type At = { x: number; y: number };
 type Ground = "garden" | "plains" | "forest" | "beach" | "highlands" | "ruins" | "outpost" | "mountains" | "desert";
 /**
  * An area of the island: the places in it, whose ground the art draws round their spots and roads. `titleAt` is the
- * middle of its name's top edge, or null for an area of one place, whose own name says it.
+ * middle of its name's top edge, and `farTitleAt` the same with the map zoomed far out, where the marks take up more
+ * of the ground. Both are null for an area of one place, whose own name says it.
  */
-type Region = { title: string; places: readonly MapPlace[]; titleAt: At | null; ground: Ground };
+type Region = { title: string; places: readonly MapPlace[]; titleAt: At | null; farTitleAt: At | null; ground: Ground };
 type LockedSpot = At & { id: string; title: string; note: string; closed: string; from: MapPlace };
 
 export const WIDTH = 810;
@@ -66,15 +67,15 @@ export const ROADS: readonly (readonly [MapPlace, MapPlace])[] = [
 ];
 export const LOCKED_SPOTS: readonly LockedSpot[] = [];
 export const REGIONS: readonly Region[] = [
-  { title: "The Garden", places: ["garden"], titleAt: null, ground: "garden" },
-  { title: "The Plains", places: ["plains1", "plains2", "plains3"], titleAt: { x: 435, y: 645 }, ground: "plains" },
-  { title: "The Forest", places: ["forest1", "forest2", "forest3"], titleAt: { x: 670, y: 530 }, ground: "forest" },
-  { title: "The Beach", places: ["beach1", "beach2"], titleAt: { x: 620, y: 695 }, ground: "beach" },
-  { title: "The Highlands", places: ["highlands1", "highlands2", "highlands3"], titleAt: { x: 430, y: 390 }, ground: "highlands" },
-  { title: "The Ruins", places: ["ruins1", "ruins2", "ruins3"], titleAt: { x: 240, y: 520 }, ground: "ruins" },
-  { title: "The Outpost", places: ["outpost"], titleAt: null, ground: "outpost" },
-  { title: "The Mountains", places: ["mountains1", "mountains2", "mountains3"], titleAt: { x: 415, y: 270 }, ground: "mountains" },
-  { title: "The Desert", places: ["desert1", "desert2", "desert3"], titleAt: { x: 640, y: 160 }, ground: "desert" },
+  { title: "The Garden", places: ["garden"], titleAt: null, farTitleAt: null, ground: "garden" },
+  { title: "The Plains", places: ["plains1", "plains2", "plains3"], titleAt: { x: 435, y: 645 }, farTitleAt: { x: 330, y: 708 }, ground: "plains" },
+  { title: "The Forest", places: ["forest1", "forest2", "forest3"], titleAt: { x: 670, y: 530 }, farTitleAt: { x: 655, y: 310 }, ground: "forest" },
+  { title: "The Beach", places: ["beach1", "beach2"], titleAt: { x: 620, y: 695 }, farTitleAt: { x: 660, y: 590 }, ground: "beach" },
+  { title: "The Highlands", places: ["highlands1", "highlands2", "highlands3"], titleAt: { x: 430, y: 390 }, farTitleAt: { x: 510, y: 348 }, ground: "highlands" },
+  { title: "The Ruins", places: ["ruins1", "ruins2", "ruins3"], titleAt: { x: 240, y: 520 }, farTitleAt: { x: 270, y: 474 }, ground: "ruins" },
+  { title: "The Outpost", places: ["outpost"], titleAt: null, farTitleAt: null, ground: "outpost" },
+  { title: "The Mountains", places: ["mountains1", "mountains2", "mountains3"], titleAt: { x: 415, y: 270 }, farTitleAt: { x: 355, y: 176 }, ground: "mountains" },
+  { title: "The Desert", places: ["desert1", "desert2", "desert3"], titleAt: { x: 640, y: 160 }, farTitleAt: { x: 630, y: 48 }, ground: "desert" },
 ];
 
 export const SPOT_HALF_WIDTH = 45;
