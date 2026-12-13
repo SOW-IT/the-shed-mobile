@@ -271,6 +271,24 @@ export const MONSTER_ART: Record<MonsterKind, MonsterArt> = {
     aspect: 1,
     width: 1.5,
   },
+  "cave-wisp": {
+    source: require("../../../assets/images/plains/cave-wisp.png") as ImageSourcePropType,
+    dying: require("../../../assets/images/plains/cave-wisp-dying.png") as ImageSourcePropType,
+    aspect: 1,
+    width: 1.3,
+  },
+  spiderling: {
+    source: require("../../../assets/images/plains/spiderling.png") as ImageSourcePropType,
+    dying: require("../../../assets/images/plains/spiderling-dying.png") as ImageSourcePropType,
+    aspect: 1,
+    width: 1.4,
+  },
+  "crystal-spider": {
+    source: require("../../../assets/images/plains/crystal-spider.png") as ImageSourcePropType,
+    dying: require("../../../assets/images/plains/crystal-spider-dying.png") as ImageSourcePropType,
+    aspect: 1,
+    width: 3.4,
+  },
 };
 
 export const SPOIL_ASPECT = 139 / 160;
@@ -310,6 +328,8 @@ export const SPOIL_ART: Record<SpoilId, ImageSourcePropType> = {
   "newt-tail": require("../../../assets/images/plains/newt-tail.png") as ImageSourcePropType,
   "crystal-shard": require("../../../assets/images/plains/crystal-shard.png") as ImageSourcePropType,
   "bug-plate": require("../../../assets/images/plains/bug-plate.png") as ImageSourcePropType,
+  "wisp-ember": require("../../../assets/images/plains/wisp-ember.png") as ImageSourcePropType,
+  "spider-silk": require("../../../assets/images/plains/spider-silk.png") as ImageSourcePropType,
 };
 
 export const FIELD_ART: Record<PlainsMap, ImageSourcePropType> = {
@@ -337,6 +357,7 @@ export const FIELD_ART: Record<PlainsMap, ImageSourcePropType> = {
   caverns1: require("../../../assets/images/plains/field-caverns-1.jpg") as ImageSourcePropType,
   caverns2: require("../../../assets/images/plains/field-caverns-2.jpg") as ImageSourcePropType,
   caverns3: require("../../../assets/images/plains/field-caverns-3.jpg") as ImageSourcePropType,
+  caverns4: require("../../../assets/images/plains/field-caverns-4.jpg") as ImageSourcePropType,
 };
 
 const CACTUS_ASPECT = 384 / 560;

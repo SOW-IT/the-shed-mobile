@@ -184,5 +184,10 @@ export const movePoseOf = (moveKind: MoveKind | null, windup: number | null, flo
       return f > 0 ? { lean: 0, sx: 1, sy: 1, shiftX: 0, lift: 0 } : stompPose(windup);
     case "burrow":
       return burrowPose(windup, f);
+    // The Crystal Spider rears up to screech, as for a stomp; its drop is its height (hawkHeight), with no pose of its own.
+    case "screech":
+      return stompPose(windup);
+    case "drop":
+      return { lean: 0, sx: 1, sy: 1, shiftX: 0, lift: 0 };
   }
 };

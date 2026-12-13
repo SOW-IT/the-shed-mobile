@@ -2608,6 +2608,28 @@ PR 3 of `docs/plains/plans/caverns.md`'s build plan; its "As built (PR 3)" says 
 - **Art** (Garden classic through agy, one picture a call; `docs/plains/art/`, copied to `assets/images/plains/`): Gemini drew the mole (a plump dark mole with a pink star nose and pale digging claws), the beaten mole on its back, its mound of earth and the Mole claw, at the stand-ins' names and sizes; `MONSTER_ART.mole.eyes` is measured from its picture. The quota then ran out (about 5 hours to reset), so the pale newt, the crystal crab, the boulder bug (standing, curled and beaten), their spoils and both fields are stand-ins from `scripts/plains-cave-art.mjs`.
 - **Older apps**: they can't enter The Caverns, so the new monsters never meet them. The Desert 2's sinkhole is no gate to them: the room's `portal` there is ignored by their own `portalAt`, as The Mountains 3's cave mouth was.
 
+## The Caverns 4 and the Crystal Spider, as built (14 Dec 2026, `feat/plains-caverns-4`)
+
+PR 4 of `docs/plains/plans/caverns.md`'s build plan; its "As built (PR 4)" says where it differs from the plan.
+
+- **The map**: The Caverns 4 (34 x 20, Lv. 60-65, "The Spider's Hollow"): an antechamber, one tunnel and a round
+  hollow; boulder bugs, cave wisps and a spiderling, and the Crystal Spider. In from The Caverns 3's west gate, or by
+  teleport from Lv. 60. It is the pace test's main road from Lv. 62 (`MAIN_FROM`).
+- **Lights out** (`MonsterSpec.lightsOut`, `LightsOutSpec`): a screech (`MoveKind` "screech", no ring), then the
+  room's `lit` cleared, `Fighter.dimmedUntil` (`ownLightShare`, `DIMMED_SHARE`), the spider on the roof (`onRoof`:
+  out of every hit's targets with `buried`, as `unreachable`), and `dropFromRoof`, a "drop" ring where it lands.
+  `roofHeight` draws it climbing and falling through `hawkHeight`.
+- **The dazzle** (`MonsterSpec.dazzle`, `lightCrystal`): lighting a crystal near a dazzle monster dazes and stuns it
+  and drops its move, once a crystal (`Monster.dazzledBy`) between two lights out.
+- **The cave wisp**: `blinks` (`Monster.nextBlinkAt`, `blinkAt`, sent to phones), `keepsAway`, `light` (counted by
+  `inLight`, `lightsOf` and the dark's glows) and `drawnToLight` (`litCrystalNear`). Its gait is the new "float".
+- **The spiderling**: `fromRoof` (phones lower it over its birth). A ring's `chillMs` slows whoever it hits.
+- **A boss's own prize** (`BossSpec.prize`, `bossPrizeFor`): the Crystal helmet, 1 in 20 to the top damage dealer.
+  `GearSpec.unsold` keeps it out of the shops (`onSale`) and the drops; `CAVE_REACH.helmet` is its 4.5-unit light.
+- **Art**: all stand-ins from `scripts/plains-cave-art.mjs`.
+- **Older apps**: they can't enter The Caverns, so none of this reaches them, except someone in a Crystal helmet,
+  whom an older phone draws bare-headed (`gearSeen`).
+
 ## Next agent: start here
 
 1. **PR 1 and PR 2 are fully decided** (rounds 1 to 4, 3 Dec 2026). Build from the statuses above, not the recommendations: where they differ, the status wins.

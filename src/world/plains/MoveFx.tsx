@@ -122,6 +122,7 @@ export const MoveMark = ({ cam, map, kind, move, now, owner }: { cam: PlainsCame
     );
   }
   const shape = markShape(move.kind);
+  if (shape === "none") return null;
   if (shape === "ring") return <Ring cam={cam} at={move.to} radius={spec.radius} fill={fill} owner={owner} />;
   if (shape === "cone") return <Cone cam={cam} move={move} spec={spec} fill={fill} owner={owner} />;
   if (shape === "lanes") {

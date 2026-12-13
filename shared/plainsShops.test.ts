@@ -5,13 +5,17 @@ import { fieldKeeperIn, gearSellerOf, gearSoldBy, GEAR_KEEPERS, keeperFirstName,
 import { DANIEL_KIM } from "./world";
 
 describe("who sells what (Daniel, 8 Dec, Q11 and Q15)", () => {
-  test("Daniel Kim sells every piece from Lv. 30 and Wilfred Teh every piece below it, and nobody sells the Starter sword", () => {
+  test("Daniel Kim sells every piece from Lv. 30 and Wilfred Teh every piece below it, and nobody sells the Starter sword, nor the Crystal helmet only the Crystal Spider gives", () => {
     for (const id of GEAR_IDS) {
       const high = GEAR[id].level >= 30;
       expect(gearSellerOf(id), id).toBe(high ? "danielkim" : "wilfred");
-      expect(sellsGear("danielkim", id), id).toBe(high);
+      expect(sellsGear("danielkim", id), id).toBe(high && id !== "crystal-helmet");
       expect(sellsGear("wilfred", id), id).toBe(!high && id !== STARTER_SWORD);
     }
+  });
+
+  test("nobody lists the Crystal helmet", () => {
+    for (const keeper of GEAR_KEEPERS) expect(gearSoldBy(keeper, "helmet"), keeper).not.toContain("crystal-helmet");
   });
 
   test("Wilfred sells nothing at Lv. 30 or above", () => {

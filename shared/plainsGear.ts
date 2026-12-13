@@ -4,7 +4,11 @@ export type GearSlot = "sword" | "helmet" | "body";
 export const GEAR_SLOTS: readonly GearSlot[] = ["sword", "helmet", "body"];
 
 type Range = { min: number; max: number };
-export type GearSpec = { slot: GearSlot; name: string; level: number; price: number; tier: 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9; damage?: Range; defence?: number; job?: Job };
+/**
+ * `unsold`: no shop sells it and no monster drops it at random; one boss gives it (the Crystal helmet, the Crystal
+ * Spider's own prize). It still sells back, for `price` halved, as anything does.
+ */
+export type GearSpec = { slot: GearSlot; name: string; level: number; price: number; tier: 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10; damage?: Range; defence?: number; job?: Job; unsold?: true };
 export type GearCatalogue = Readonly<Record<string, GearSpec>>;
 
 export const GEAR = {
@@ -46,6 +50,9 @@ export const GEAR = {
   "obsidian-helmet": { slot: "helmet", name: "Obsidian helmet", level: 40, price: 140, tier: 7, defence: 13 },
   "dragonscale-helmet": { slot: "helmet", name: "Dragonscale helmet", level: 50, price: 200, tier: 8, defence: 15 },
   "sunforged-helmet": { slot: "helmet", name: "Sunforged helmet", level: 60, price: 280, tier: 9, defence: 18 },
+  // The Crystal Spider's own prize (docs/plains/plans/caverns.md, "Picked", 7): it sells for what a Sunforged helmet
+  // does, and worn in The Caverns your own light reaches further (CAVE_REACH.helmet).
+  "crystal-helmet": { slot: "helmet", name: "Crystal helmet", level: 65, price: 280, tier: 10, defence: 20, unsold: true },
   "padded-tunic": { slot: "body", name: "Padded tunic", level: 1, price: 15, tier: 0, defence: 2 },
   "bronze-mail": { slot: "body", name: "Bronze mail", level: 3, price: 20, tier: 1, defence: 3 },
   "iron-mail": { slot: "body", name: "Iron mail", level: 6, price: 30, tier: 2, defence: 5 },
@@ -189,7 +196,7 @@ const GEAR_DROP_WINDOW = 3;
 
 const droppable = (id: GearId, job: Job | undefined) => {
   const spec: GearSpec = GEAR[id];
-  if (spec.price === 0) return false;
+  if (spec.price === 0 || spec.unsold) return false;
   return spec.slot !== "sword" || spec.job === job;
 };
 

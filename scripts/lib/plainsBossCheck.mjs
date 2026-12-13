@@ -1,4 +1,5 @@
-// Meets one of The Plains' bosses for a verify check (plains-giant-monkey, plains-giant-bull, plains-golem-king, plains-great-yeti): a seeded
+// Meets one of The Plains' bosses for a verify check (plains-giant-monkey, plains-giant-bull, plains-golem-king, plains-great-yeti,
+// plains-crystal-spider): a seeded
 // Warrior teleports to the boss's map, waits for it to come with its banner (1 to 1.5 minutes after the room opens,
 // shared/plains.ts BOSS_FIRST_MAX_MS), walks up to it, holds the attack so it chases, and photographs each of its moves
 // the first time each is on screen. docs/plains/DESIGN.md, "PR 6 as built", has the rules; shared/plainsBosses.test.ts
@@ -78,6 +79,12 @@ const traceFrames = ({ kind, starMarks }) => {
     avalanche: () => making("avalanche") && marks() >= 2,
     // A chain's later charge: aimed again after the first.
     "second-charge": () => making("charge") && (window.seen.boss.move.step ?? 0) >= 1 && marks() >= 1,
+    // The Crystal Spider's web: its ring where the web lands.
+    web: () => making("throw") && marks() >= 1,
+    // The Crystal Spider's lights out: its screech, before it goes up to the roof.
+    "lights-out": () => making("screech"),
+    // Its drop from the roof: the ring on the ground where it will land.
+    drop: () => making("drop") && marks() >= 1,
     stomp: () => window.seen.boss?.stompAt !== null && window.seen.boss?.stompAt !== undefined && !window.seen.boss.stompAgain && telegraph(),
     "second-stomp": () => window.seen.boss?.stompAgain === true && telegraph(),
   };

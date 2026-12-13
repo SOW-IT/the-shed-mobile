@@ -322,6 +322,17 @@ export const CAVERNS_KIT = {
 export const CAVERNS_DEEP_PERSON = 249;
 export const CAVERNS_DEEP_IOS_PERSON = 250;
 export const CAVERNS_DEEP_LEVEL = 55;
+// The Crystal Spider check's fighter (plains-crystal-spider, web) and The Caverns 4's iOS one (plains-crystal-spider.ios.yaml):
+// Lv. 62 Warriors, high enough to teleport to The Caverns 4, in Sunforged with the Lv. 60 greatsword (all Lv. 60) and
+// Grand Elixirs, so the walk among spiderlings and wisps and up to the spider (its stomp takes up to 230) doesn't end
+// at once. The Crystal helmet is Lv. 65, so neither can wear it.
+export const CRYSTAL_SPIDER_FIGHTER = 251;
+export const CAVERNS_FOUR_IOS_PERSON = 252;
+export const CAVERNS_FOUR_LEVEL = 62;
+const CAVERNS_FOUR_KIT = {
+  gear: { "sunforged-greatsword": 1, "sunforged-helmet": 1, "sunforged-plate": 1 },
+  equipped: { sword: "sunforged-greatsword", helmet: "sunforged-helmet", body: "sunforged-plate" },
+};
 export const CAVERNS_DEEP_KIT = {
   gear: { "dragonslayer-greatsword": 1, "dragonscale-helmet": 1, "dragonscale-plate": 1 },
   equipped: { sword: "dragonslayer-greatsword", helmet: "dragonscale-helmet", body: "dragonscale-plate" },
@@ -466,6 +477,7 @@ const plainsRows = (now) => [
   ...FLYERS_PEOPLE.map((i) => plainsRow(person(i).email, now, { ...FLYERS_ROW, jobSince: now - DAY })),
   plainsRow(person(DESERT_PERSON).email, now, { kills: 900, level: 50, job: "warrior", gear: { "dragonslayer-greatsword": 1, "dragonscale-helmet": 1, "dragonscale-plate": 1 }, equipped: { sword: "dragonslayer-greatsword", helmet: "dragonscale-helmet", body: "dragonscale-plate" }, classQuest: { doneAt: 0 }, jobSince: now - DAY }),
   ...[CAVERNS_PERSON, CAVERNS_IOS_PERSON].map((i) => plainsRow(person(i).email, now, { kills: 900, ...BOSS_FIGHTER_POTIONS, level: CAVERNS_LEVEL, job: "warrior", ...CAVERNS_KIT, classQuest: { doneAt: 0 }, jobSince: now - DAY })),
+  ...[CRYSTAL_SPIDER_FIGHTER, CAVERNS_FOUR_IOS_PERSON].map((i) => plainsRow(person(i).email, now, { kills: 900, ...BOSS_FIGHTER_POTIONS, level: CAVERNS_FOUR_LEVEL, job: "warrior", ...CAVERNS_FOUR_KIT, jobSkills: WARRIOR_MAXED, classQuest: { doneAt: 0 }, jobSince: now - DAY })),
   ...[CAVERNS_DEEP_PERSON, CAVERNS_DEEP_IOS_PERSON].map((i) => plainsRow(person(i).email, now, { kills: 900, ...BOSS_FIGHTER_POTIONS, level: CAVERNS_DEEP_LEVEL, job: "warrior", ...CAVERNS_DEEP_KIT, classQuest: { doneAt: 0 }, jobSince: now - DAY })),
   plainsRow(person(OUTPOST_BUYER).email, now, { kills: 900, ...OUTPOST_LEVEL, jobSince: now - DAY }),
   plainsRow(person(OUTPOST_WALKER).email, now, { kills: 900, ...OUTPOST_LEVEL, level: 28, spoils: {}, jobSince: now - DAY }),

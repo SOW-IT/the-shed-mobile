@@ -34,7 +34,7 @@ describe("the World map's art", () => {
 
   test("The Caverns sit off the island, in their framed inset in the north-west sea, with every mark inside it", () => {
     const underground = places.filter(isUnderground);
-    expect(underground).toEqual(["caverns1", "caverns2", "caverns3"]);
+    expect(underground).toEqual(["caverns1", "caverns2", "caverns3", "caverns4"]);
     const { left, top, right, bottom } = UNDERGROUND;
     for (let x = left; x <= right; x += 5) for (let y = top; y <= bottom; y += 5) expect(onLand({ x, y }), `${x}, ${y}`).toBe(false);
     for (const place of underground) {

@@ -8,7 +8,7 @@ import { Sideways, useSideways } from "@/components/games/Sideways";
 import { GoldCoin } from "@/components/games/GoldCoin";
 import { coinCount } from "@shared/coins";
 import { allMaxed, learnedOf, pointsLeft } from "@shared/plainsSkills";
-import { artOf, atSignpost, buried, expToNext, facesCamera, galeLength, gaitLift, gaitTilt, HAWK_HIGH, hasMeadow, hawkHeight, isBossKind, isPlainsMap, KNOCK_MS, MAX_LEVEL, maxHp, MONSTERS, PLAINS, PORTAL_STAND_MS, portalAt, questMark, questProgressText, QUESTS, recommendedLabel, settledProgress, shutGateAt, SPAWN_MS, STOMP_RADIUS, stompOf, stompWindupOf, moveLasts, moveSpecOf, swingMs, tooLowFor, treesOf, walksInAtAnyLevel, type PlainsMap, type QuestId, type QuestMark, type QuestState, type Signpost } from "@shared/plains";
+import { artOf, atSignpost, buried, onRoof, ROOF_HIGH, expToNext, facesCamera, galeLength, gaitLift, gaitTilt, HAWK_HIGH, hasMeadow, hawkHeight, isBossKind, isPlainsMap, KNOCK_MS, MAX_LEVEL, maxHp, MONSTERS, PLAINS, PORTAL_STAND_MS, portalAt, questMark, questProgressText, QUESTS, recommendedLabel, settledProgress, shutGateAt, SPAWN_MS, STOMP_RADIUS, stompOf, stompWindupOf, moveLasts, moveSpecOf, swingMs, tooLowFor, treesOf, walksInAtAnyLevel, type PlainsMap, type QuestId, type QuestMark, type QuestState, type Signpost } from "@shared/plains";
 import type { MapBox } from "@shared/plainsLayout";
 import { castCooldownOf, castLevelOf, castName, chargeGrowth, isChargeSkill, isJobSkillId, jobOf, jobRadius, jobSkillsWaiting, jobSkillLevel, jobSlotsOf, classLearnedOf, type CastSkill } from "@shared/plainsJobs";
 import { slotsFor } from "@shared/plainsHud";
@@ -530,8 +530,8 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
     let best: SeenMonster | null = null;
     let bestGap = Infinity;
     for (const m of frame.monsters) {
-      // A mole under ground can't be locked on to: tapping its mound picks nothing.
-      if (buried(m, frame.now)) continue;
+      // A mole under ground can't be locked on to: tapping its mound picks nothing. Nor can the Crystal Spider on the roof.
+      if (buried(m, frame.now) || onRoof(m, frame.now)) continue;
       const spot = monsterTapSpot(view, m, frame.now);
       const gap = Math.hypot(spot.x - x, spot.y - y);
       if (gap < spot.r && gap < bestGap) {
@@ -2059,10 +2059,16 @@ const monsterPlace = (cam: PlainsCamera, view: FieldView | null, id: number, dar
   const ring = view.me.lockedOn === monster.id ? 1 + Math.sin(tick / 160) * 0.04 : 1;
   const windingUp = monster.move !== undefined && monster.move !== null && windup !== null && windup < 1;
   const bob = aloft ? flyerBob(monster.kind, tick, monster.id, windingUp) : 0;
-  const high = Math.max(0, hawkHeight(monster, tick) + bob);
+  // A spiderling comes down from the roof on its thread as it appears.
+  const lowering = spec.fromRoof ? ROOF_HIGH * (1 - born) : 0;
+  const high = Math.max(0, hawkHeight(monster, tick) + bob + lowering);
   const flap = aloft ? wingScale(monster.kind, tick, monster.id, windingUp) : RESTING_WINGS;
-  return { x: foot.x, y: foot.y, zIndex: depthOf(monster.z), opacity: born * (1 - STALLED_FADE * view.dim), lift, glide, tilt, ring, high, flap, stomp, windup, flown, ...(dark ? { seen: dark.seen(view, monster, monster.kind), named: dark.named(view, monster, monster.kind) } : null) };
+  return { x: foot.x, y: foot.y, zIndex: depthOf(monster.z), opacity: (spec.fromRoof ? 1 : born) * blinkShown(monster, tick) * (1 - STALLED_FADE * view.dim), lift, glide, tilt, ring, high, flap, stomp, windup, flown, ...(dark ? { seen: dark.seen(view, monster, monster.kind), named: dark.named(view, monster, monster.kind) } : null) };
 };
+
+/** A cave wisp blinking: it fades out over BLINK_FADE_MS, is drawn nowhere while it crosses, and fades in where it appears. */
+const BLINK_FADE_MS = 180;
+const blinkShown = (monster: SeenMonster, tick: number) => (monster.blinkAt === undefined ? 1 : Math.min(1, Math.abs(tick - monster.blinkAt) / BLINK_FADE_MS));
 
 /** How The Caverns' monsters are drawn otherwise than standing (MonsterState). */
 const monsterState = (monster: SeenMonster, tick: number, dazed: boolean): MonsterState | null => {

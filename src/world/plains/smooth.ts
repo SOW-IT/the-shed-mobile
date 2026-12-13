@@ -106,6 +106,7 @@ export const drawnLater = (fighter: SeenFighter, by: number): SeenFighter => ({
   ...(fighter.shieldUntil === undefined ? {} : { shieldUntil: fighter.shieldUntil + by }),
   ...(fighter.primedUntil === undefined ? {} : { primedUntil: fighter.primedUntil + by }),
   ...(fighter.chilledUntil === undefined ? {} : { chilledUntil: fighter.chilledUntil + by }),
+  ...(fighter.dimmedUntil === undefined ? {} : { dimmedUntil: fighter.dimmedUntil + by }),
   ...(fighter.ultimate ? { ultimate: { ...fighter.ultimate, at: fighter.ultimate.at + by, until: fighter.ultimate.until + by } } : {}),
 });
 
