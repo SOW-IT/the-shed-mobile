@@ -596,7 +596,8 @@ Where it differs from the plan above:
   Stunning Charge's daze, so phones draw the stars), and a dazed monster touches nobody. Its burrow (a 0.9 s ring,
   123 to 139) is how it hurts. Phones tell it is under ground from `dazedUntil` too, so nothing new is sent.
 - **Moles and pale newts go after anyone near** (6 and 5 units) without being hit first: a new `hunts` on the
-  monster spec. A newt asleep in the light lets go of whoever it was hunting; a hit wakes it, light or not.
+  monster spec. A newt asleep in the light lets go of whoever it was hunting; a hit wakes it, light or not. The room
+  sends `asleep: true` on a sleeping newt, and phones draw a "z z" over it.
 - **The shell** is worked out as the hit lands, from where the hitter stands against the crab's facing (all but the
   back 90°); the room's `hit` event carries `shell: true` and phones draw the number grey with a shield.
 - **The roll's bounce** turns off whatever stopped it (across, along or straight back, whichever leaves the most

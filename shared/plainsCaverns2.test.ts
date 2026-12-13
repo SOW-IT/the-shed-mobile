@@ -24,6 +24,7 @@ import {
   type PlainsMap,
 } from "./plains";
 import { isBlocked } from "./plainsGround";
+import { seenMonster } from "./plainsRoom";
 
 const START = 50_000;
 const EAST = Math.PI / 2;
@@ -184,6 +185,7 @@ describe("the pale newt: blind, it hunts in the dark and sleeps in the light", (
     field.monsters = [monster("pale-newt", near)];
     run(field, 200);
     expect(field.monsters[0].chasing).toBe("me");
+    expect(field.monsters[0].asleep).toBeUndefined();
   });
 
   test("in a lit crystal's light it lets go and sleeps where it is; hit, it wakes and fights back, light or not", () => {
@@ -196,6 +198,8 @@ describe("the pale newt: blind, it hunts in the dark and sleeps in the light", (
     field.lit = { [crystal.id]: field.now + 60_000 };
     run(field, 1000);
     expect(newt.chasing).toBeNull();
+    expect(newt.asleep).toBe(true);
+    expect(seenMonster(newt).asleep).toBe(true);
     const asleepAt = { x: newt.x, z: newt.z };
     run(field, 3000);
     expect({ x: newt.x, z: newt.z }).toEqual(asleepAt);
@@ -203,8 +207,11 @@ describe("the pale newt: blind, it hunts in the dark and sleeps in the light", (
     field.fighters.me.z = newt.z;
     field.fighters.me.heading = EAST;
     expect(swing(field).some((hit) => hit.monster === newt.id)).toBe(true);
+    expect(newt.asleep).toBeUndefined();
     run(field, 1000);
     expect(newt.chasing).toBe("me");
+    expect(newt.asleep).toBeUndefined();
+    expect(seenMonster(newt).asleep).toBeUndefined();
   });
 });
 

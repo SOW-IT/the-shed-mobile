@@ -1866,6 +1866,8 @@ export type Monster = {
   taunt?: { fighter: string; until: number };
   /** It went after whoever it chases by itself (`MonsterSpec.hunts`), not because they hit it: a blind one in light lets them go. */
   hunting?: true;
+  /** Blind and in the light (the pale newt), it sleeps where it is until something hits it. Sent to phones, which draw a "z z". */
+  asleep?: true;
 };
 
 export const pinned = (m: Pick<Monster, "pinnedUntil">, now: number) => m.pinnedUntil !== undefined && now < m.pinnedUntil;
@@ -2953,6 +2955,8 @@ const strike = (field: Field, f: Fighter, target: Monster, struck: number, aimed
     if (!aloftSinceThen(field, target, seenAt) && !pinned(target, field.now)) target.push = push;
   }
   target.damage[f.id] = (target.damage[f.id] ?? 0) + damage;
+  // A hit wakes a sleeping pale newt.
+  delete target.asleep;
   // Hit by the Rogue it lost in the smoke: it has found them again.
   if (target.lost?.fighter === f.id) delete target.lost;
   // A monster a War Cry turned on its Warrior stays on them until the cry is over, whoever else hits it.
@@ -4689,8 +4693,10 @@ const moveMonster = (field: Field, m: Monster, dt: number, events: FieldEvent[])
     if (m.chasing !== null) stopChasing(m);
     delete m.hunting;
     m.moving = false;
+    m.asleep = true;
     return;
   }
+  delete m.asleep;
   const hunted = m.chasing === null && hunt(field, m) ? field.fighters[m.chasing ?? ""] : undefined;
   const chased = hunted ?? (m.chasing ? field.fighters[m.chasing] : undefined);
   if (chased && !chased.dead && m.chasing) {
