@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { PLAINS, PLAINS_MAPS } from "../../../shared/plains";
 import { PORTALS } from "../../../shared/world";
-import { HEIGHT, LOCKED_SPOTS, type MapPlace, peopleOn, REGIONS, regionOf, ROADS, SPOT_ABOVE, SPOT_BELOW, SPOT_HALF_WIDTH, SPOTS, WIDTH } from "./worldMapLayout";
+import { HEIGHT, isUnderground, LOCKED_SPOTS, type MapPlace, peopleOn, REGIONS, regionOf, ROADS, SPOT_ABOVE, SPOT_BELOW, SPOT_HALF_WIDTH, SPOTS, WIDTH } from "./worldMapLayout";
 
 const places = Object.keys(SPOTS) as MapPlace[];
 type Box = { left: number; right: number; top: number; bottom: number };
@@ -24,7 +24,8 @@ describe("the World map's layout", () => {
 
   test("no region's name covers a spot or its 'You are here' tag, and every area of more than one place has one", () => {
     for (const region of REGIONS) {
-      expect(region.titleAt === null, region.title).toBe(region.places.length === 1);
+      // The Caverns has one map so far, and its name heads its inset all the same.
+      expect(region.titleAt === null, region.title).toBe(region.places.length === 1 && region.ground !== "caverns");
       if (!region.titleAt) continue;
       const { x, y } = region.titleAt;
       const title: Box = { left: x - 32, right: x + 32, top: y, bottom: y + 12 };
@@ -74,7 +75,7 @@ describe("the World map's layout", () => {
     expect(SPOTS.ruins1.y).toBeGreaterThan(SPOTS.highlands2.y);
     expect(SPOTS.outpost.x).toBeLessThan(middle.x);
     const deserts = [SPOTS.desert1, SPOTS.desert2, SPOTS.desert3];
-    const others = places.filter((place) => !place.startsWith("desert")).map((place) => SPOTS[place].y);
+    const others = places.filter((place) => !place.startsWith("desert") && !isUnderground(place)).map((place) => SPOTS[place].y);
     expect(Math.max(...deserts.map((at) => at.y))).toBeLessThan(Math.min(...others));
   });
 

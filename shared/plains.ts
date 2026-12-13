@@ -46,11 +46,11 @@ import { cooldownOf, damageShare, type Learned, type SkillId } from "./plainsSki
 import type { Combat } from "./plainsCombat";
 import { PARTY_MAX, PARTY_MIN_APP_VERSION, partyExp, partyMates, type PartyView } from "./plainsParty";
 import { DANIEL_KIM, WALK_SPEED } from "./world";
-import { FENCE_Z, FIELD_TOP, FIRST_LAYOUT, INWARD, type GateSide, type MapBox, type MapLayout } from "./plainsLayout";
+import { drawnLayout, FENCE_Z, FIELD_TOP, FIRST_LAYOUT, INWARD, type GateSide, type MapBox, type MapLayout } from "./plainsLayout";
 import { clampToBox, clearWay, glide, groundShare, isBlocked, outOfBlocks, reachPastBlocks, wayRound } from "./plainsGround";
 import { FOUNTAIN_EVERY_MS, healingSpotAt, healPerTick } from "./plainsFountain";
 
-export const PLAINS_MAPS = ["plains1", "plains2", "plains3", "forest1", "forest2", "forest3", "beach1", "beach2", "highlands1", "highlands2", "highlands3", "ruins1", "ruins2", "ruins3", "mountains1", "mountains2", "mountains3", "desert1", "desert2", "desert3", "outpost"] as const;
+export const PLAINS_MAPS = ["plains1", "plains2", "plains3", "forest1", "forest2", "forest3", "beach1", "beach2", "highlands1", "highlands2", "highlands3", "ruins1", "ruins2", "ruins3", "mountains1", "mountains2", "mountains3", "desert1", "desert2", "desert3", "outpost", "caverns1"] as const;
 export type PlainsMap = (typeof PLAINS_MAPS)[number];
 export const isPlainsMap = (place: unknown): place is PlainsMap => (PLAINS_MAPS as readonly unknown[]).includes(place);
 
@@ -165,7 +165,7 @@ const MOST_MONSTERS = 24;
 /** `ground`: the map's walkable ground against the first layout's (`groundShare`), so monsters stand as near each other on a map of any size. */
 export const monsterCount = (people: number, ground = 1) => Math.min(MOST_MONSTERS, Math.round(Math.min(MAX_MONSTERS, 6 + 2 * Math.max(1, people)) * ground));
 
-export type MonsterKind = "green-snail" | "blue-snail" | "red-snail" | "stump" | "mushroom" | "slime" | "giant-snail" | "horned-mushroom" | "blue-slime" | "monkey" | "snake" | "crab" | "pig" | "ribboned-pig" | "lobster" | "deer" | "boar" | "hawk" | "bull" | "giant-monkey" | "giant-bull" | "bat" | "skeleton" | "mummy" | "stone-golem" | "golem-king" | "mountain-goat" | "wolf" | "eagle" | "yeti" | "great-yeti" | "scorpion" | "sand-worm" | "vulture" | "sand-wyrm";
+export type MonsterKind = "green-snail" | "blue-snail" | "red-snail" | "stump" | "mushroom" | "slime" | "giant-snail" | "horned-mushroom" | "blue-slime" | "monkey" | "snake" | "crab" | "pig" | "ribboned-pig" | "lobster" | "deer" | "boar" | "hawk" | "bull" | "giant-monkey" | "giant-bull" | "bat" | "skeleton" | "mummy" | "stone-golem" | "golem-king" | "mountain-goat" | "wolf" | "eagle" | "yeti" | "great-yeti" | "scorpion" | "sand-worm" | "vulture" | "sand-wyrm" | "glow-worm";
 export const GIANT_SNAIL_KIND: MonsterKind = "giant-snail";
 export const GIANT_MONKEY_KIND: MonsterKind = "giant-monkey";
 export const GIANT_BULL_KIND: MonsterKind = "giant-bull";
@@ -210,8 +210,8 @@ export const STOMP_RADIUS = 2.4;
  */
 type StompSpec = { windupMs: number; radius: number; triggerRange: number; damage: { min: number; max: number }; knockback: number; gapMs: { min: number; max: number }; again?: { windupMs: number } };
 export const classQuestExp = () => Math.round(questBar(10) / 2);
-export type SpoilId = "green-snail-shell" | "blue-snail-shell" | "red-snail-shell" | "tree-branch" | "mushroom-cap" | "slime-gel" | "mushroom-horn" | "blue-slime-gel" | "banana" | "snake-skin" | "crab-claw" | "truffle" | "pink-ribbon" | "lobster-tail" | "antler" | "boar-tusk" | "hawk-feather" | "bull-horn" | "bat-wing" | "old-bone" | "linen-wrap" | "golem-core" | "goat-horn" | "wolf-pelt" | "eagle-talon" | "yeti-fur" | "scorpion-stinger" | "worm-tooth" | "vulture-talon";
-type Gait = "glide" | "hop" | "bounce" | "leap" | "slither" | "scuttle" | "trot" | "wiggle" | "bound";
+export type SpoilId = "green-snail-shell" | "blue-snail-shell" | "red-snail-shell" | "tree-branch" | "mushroom-cap" | "slime-gel" | "mushroom-horn" | "blue-slime-gel" | "banana" | "snake-skin" | "crab-claw" | "truffle" | "pink-ribbon" | "lobster-tail" | "antler" | "boar-tusk" | "hawk-feather" | "bull-horn" | "bat-wing" | "old-bone" | "linen-wrap" | "golem-core" | "goat-horn" | "wolf-pelt" | "eagle-talon" | "yeti-fur" | "scorpion-stinger" | "worm-tooth" | "vulture-talon" | "glow-sac";
+type Gait = "glide" | "hop" | "bounce" | "leap" | "slither" | "scuttle" | "trot" | "wiggle" | "bound" | "inch";
 
 /**
  * A monster's special move (Daniel, 6 Dec, Q83 and Q84): it stops for `windupMs` with a red mark on the ground where
@@ -344,6 +344,8 @@ type MonsterSpec = {
   pack?: number;
   /** Its touch poisons (the scorpion): `ticks` more hits of `damage`, `everyMs` apart, which armour doesn't stop. */
   poison?: PoisonSpec;
+  /** It glows (the glow-worm): on a dark map it is seen wherever it is. */
+  glows?: true;
 };
 type PoisonSpec = { damage: { min: number; max: number }; ticks: number; everyMs: number };
 
@@ -875,6 +877,22 @@ export const MONSTERS: Record<MonsterKind, MonsterSpec> = {
       { kind: "star", windupMs: 1000, flightMs: 500, gapMs: BOSS_MOVE_GAP_MS, triggerRange: 7, minRange: 3, reach: 5, radius: 1.0, damage: { min: 160, max: 180 }, knockback: 1.0, rays: { count: 8, at: [2.5, 5] } },
     ],
   },
+  // The Caverns 1's one monster (docs/plains/plans/caverns.md, "Monsters"): it inches along, stretching out and then
+  // pulling its tail up, and its tail glows, so it is seen anywhere in the dark. Touch only; beaten, it leaves a puddle
+  // of glow (the phone draws it from the kill).
+  "glow-worm": {
+    name: "Glow-worm",
+    plural: "glow-worms",
+    level: 49,
+    hp: 4100,
+    touch: { min: 103, max: 116 },
+    exp: monsterExp(49),
+    wanderSpeed: WALK_SPEED * 0.3,
+    chaseSpeed: WALK_SPEED * 0.55,
+    spoil: { id: "glow-sac", chance: 0.025 },
+    gait: "inch",
+    glows: true,
+  },
 };
 
 /** Every special move a monster can make: a boss's list, or the one move of a monster that has one. */
@@ -954,6 +972,9 @@ const WIGGLE_MS = 300;
 const WIGGLE_SWAY = 7;
 const BOUND_MS = 1000;
 const BOUND_AIR = 0.6;
+/** An inch: it moves while it stretches out, then stops to pull its tail up. */
+const INCH_MS = 1100;
+const INCH_ON = 0.55;
 
 const gaitPhase = (period: number, id: number, now: number) => (((now + id * 173) % period) + period) % period / period;
 
@@ -963,7 +984,14 @@ export const gaitPace = (kind: MonsterKind, id: number, now: number) => {
   if (gait === "leap") return gaitPhase(LEAP_MS, id, now) < LEAP_AIR ? 1 / LEAP_AIR : 0;
   if (gait === "bound") return gaitPhase(BOUND_MS, id, now) < BOUND_AIR ? 1 / BOUND_AIR : 0;
   if (gait === "scuttle") return gaitPhase(SCUTTLE_MS, id, now) < SCUTTLE_ON ? 1 / SCUTTLE_ON : 0;
+  if (gait === "inch") return gaitPhase(INCH_MS, id, now) < INCH_ON ? 1 / INCH_ON : 0;
   return 1;
+};
+
+/** How far an inching monster is stretched out, 0 to 1: out while it moves, back in as it pulls its tail up. */
+const inchStretch = (id: number, now: number) => {
+  const phase = gaitPhase(INCH_MS, id, now);
+  return phase < INCH_ON ? Math.sin((Math.PI / 2) * (phase / INCH_ON)) : Math.cos((Math.PI / 2) * ((phase - INCH_ON) / (1 - INCH_ON)));
 };
 
 export const gaitLift = (kind: MonsterKind, id: number, now: number) => {
@@ -982,7 +1010,7 @@ export const gaitLift = (kind: MonsterKind, id: number, now: number) => {
   }
   if (gait === "bounce") return Math.abs(Math.sin(Math.PI * gaitPhase(BOUNCE_MS, id, now)));
   if (gait === "trot" || gait === "wiggle") return Math.abs(Math.sin(Math.PI * gaitPhase(TROT_MS, id, now)));
-  return 0;
+  return gait === "inch" ? inchStretch(id, now) : 0;
 };
 
 export const gaitTilt = (kind: MonsterKind, id: number, now: number) => {
@@ -1026,6 +1054,7 @@ export const SPOILS: Record<SpoilId, { name: string }> = {
   "yeti-fur": { name: "Yeti fur" },
   "scorpion-stinger": { name: "Scorpion stinger" },
   "worm-tooth": { name: "Worm tooth" },
+  "glow-sac": { name: "Glow sac" },
   "vulture-talon": { name: "Vulture talon" },
 };
 export const SPOIL_NAMES = Object.fromEntries(Object.entries(SPOILS).map(([id, spoil]) => [id, spoil.name])) as Record<SpoilId, string>;
@@ -1083,7 +1112,27 @@ type MapSpec = {
   /** How many snowflakes fall over the screen (drawn only; Daniel, 9 Dec 5:31pm: light in The Mountains 1, thicker in 3). */
   snowfall?: number;
   keeper?: Spot;
+  /** A dark map (The Caverns): its crystals and the daylight at its mouth. */
+  cave?: CaveSpec;
 };
+
+/**
+ * A crystal (docs/plains/plans/caverns.md, "Crystals"): solid like a trunk, and any hit lights it for everyone on the
+ * map for `CRYSTAL_LIT_MS`, a hit while lit starting the time again. Nothing else: no damage, healing or EXP.
+ */
+type Crystal = Spot & { id: string };
+type CaveSpec = { crystals: readonly Crystal[]; daylight?: Spot & { reach: number } };
+export const CRYSTAL_LIT_MS = 20_000;
+/**
+ * How far each light reaches, in units ("Picked", 5): your own, a lit crystal's and a beaten glow-worm's puddle, which
+ * lasts `PUDDLE_MS`. The phone draws them (caveLight.ts); the room reads them to lock only onto what you can see.
+ */
+export const CAVE_REACH = { own: 3.5, crystal: 4.5, puddle: 2.5 } as const;
+export const PUDDLE_MS = 8000;
+export const caveOf = (map: PlainsMap) => PLAINS[map].cave;
+
+/** The Caverns 1, "The Cave Mouth", as docs/plains/plans/caverns/layouts.mjs draws it: two chambers joined by a 5-unit tunnel. */
+const CAVERNS_1 = drawnLayout({ round: 1, w: 30, d: 16, boxes: [[8, 0, 12, 5.5], [8, 10.5, 12, 5.5]] });
 /** An oval of deep snow, `rx` across and `rz` up and down from its middle. */
 type SnowPatch = Spot & { rx: number; rz: number };
 type ShutGate = Spot & { title: string; note: string; closed: string };
@@ -1103,6 +1152,7 @@ const NEAR_GATE = { x: -10.6, z: 7.6 };
 const FAR_GATE = { x: 10.6, z: -7.4 };
 const BRANCH_GATE = { x: 3.0, z: 7.9 };
 export const GATE_SPOTS: readonly Spot[] = [NEAR_GATE, FAR_GATE, BRANCH_GATE];
+const MOUNTAINS_3_CAVE_MOUTH = { x: -10.6, z: -0.6 };
 /**
  * Each map's quest signpost, a few steps from where you arrive, with that
  * map's own quests (Daniel, 4 Dec: "put the noticeboard for quests on that
@@ -1353,6 +1403,9 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     portals: [
       { to: "mountains2", ...NEAR_GATE, title: "The Mountains 2" },
       { to: "desert1", ...FAR_GATE, title: "The Desert 1" },
+      // The cave mouth, on the west side as the map layouts will draw it in the pass's cliff (the third gate's usual
+      // spot, BRANCH_GATE, is in deep snow here). Leaving west, you come into The Caverns 1 on its east.
+      { to: "caverns1", ...MOUNTAINS_3_CAVE_MOUTH, side: "W", title: "The Caverns 1" },
     ],
     signpost: { ...SIGNPOST_SPOT, quests: "mountains3" },
     trees: fieldTrees("mountains3", ["pine"], [[-5.2, -4], [-0.4, -3.6], [5.4, -2.6], [-4.4, 1.4], [-2.2, -0.6], [3.8, 2.4], [-4.4, 5.4]]),
@@ -1418,6 +1471,27 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     maxKillsPerMinute: 0,
     keeper: { x: DANIEL_KIM.x, z: DANIEL_KIM.z },
   },
+  caverns1: {
+    title: "The Caverns 1",
+    layout: CAVERNS_1.layout,
+    recommended: [48, 50],
+    monsters: ["glow-worm"],
+    start: CAVERNS_1.at(27, 6.6),
+    // The way on to The Caverns 2 (the west gate) opens with that map.
+    portals: [{ to: "mountains3", ...CAVERNS_1.at(29.2, 8), side: "E", title: "The Mountains 3" }],
+    signpost: { ...CAVERNS_1.at(26.4, 4.4), quests: "caverns1" },
+    trees: [],
+    maxKillsPerMinute: 20,
+    cave: {
+      crystals: [
+        { id: "caverns1-crystal-0", ...CAVERNS_1.at(25, 12.5) },
+        { id: "caverns1-crystal-1", ...CAVERNS_1.at(4, 3.5) },
+        { id: "caverns1-crystal-2", ...CAVERNS_1.at(4, 12.5) },
+      ],
+      // Round the gate, and far enough in that the signpost stands in it: the first thing done in the dark is by choice.
+      daylight: { ...CAVERNS_1.at(29.2, 8), reach: 4.8 },
+    },
+  },
 };
 
 const SOLIDS = new WeakMap<MapSpec, readonly Spot[]>();
@@ -1426,7 +1500,7 @@ const solidsOf = (map: PlainsMap): readonly Spot[] => {
   const spec = PLAINS[map];
   const known = SOLIDS.get(spec);
   if (known) return known;
-  const solids = [...spec.trees, ...(spec.keeper ? [spec.keeper] : [])];
+  const solids = [...spec.trees, ...(spec.keeper ? [spec.keeper] : []), ...(spec.cave?.crystals ?? [])];
   SOLIDS.set(spec, solids);
   return solids;
 };
@@ -1691,6 +1765,8 @@ export type Field = {
   /** Swings the room didn't land, and why, for the dev room's log. */
   refused: string[];
   bossAt?: number | null;
+  /** A dark map's crystals that have been hit: until when each is lit (`CRYSTAL_LIT_MS` from its last hit). */
+  lit?: Record<string, number>;
 };
 
 type Trail = { at: number; monsters: Map<number, Spot>; fighters: Map<string, Spot>; aloft: ReadonlySet<number> };
@@ -2747,9 +2823,24 @@ const strike = (field: Field, f: Fighter, target: Monster, damage: number, aimed
   for (const [id, amount] of Object.entries(exp)) award(field.fighters[id], amount, events);
 };
 
+/**
+ * Whether a monster is in light on a dark map, as the phones draw it: near anyone (their own light), near a lit
+ * crystal, in the daylight, or glowing itself. Everywhere on a map that isn't dark. A puddle's light is left out: it
+ * is the phone's, drawn from the kill, and lasts 8 seconds.
+ */
+export const inLight = (field: Pick<Field, "map" | "fighters" | "lit" | "now">, m: Spot & { kind: MonsterKind }) => {
+  const cave = PLAINS[field.map].cave;
+  if (!cave || MONSTERS[m.kind].glows) return true;
+  const near = (at: Spot, reach: number) => Math.hypot(m.x - at.x, m.z - at.z) <= reach;
+  if (cave.daylight && near(cave.daylight, cave.daylight.reach)) return true;
+  if (Object.values(field.fighters).some((f) => !f.dead && near(f, CAVE_REACH.own))) return true;
+  return cave.crystals.some((crystal) => (field.lit?.[crystal.id] ?? 0) > field.now && near(crystal, CAVE_REACH.crystal));
+};
+
 const followHits = (field: Field, f: Fighter, struck: readonly Monster[]) => {
   if (!f.autoLock || struck.length === 0) return;
-  const alive = struck.filter((m) => field.monsters.includes(m));
+  // Auto-lock picks only monsters you can see (docs/plains/plans/caverns.md, "Light and dark"); a hit lands either way.
+  const alive = struck.filter((m) => field.monsters.includes(m) && inLight(field, m));
   if (alive.some((m) => m.id === f.lockedOn)) return;
   let nearest: Monster | null = null;
   for (const m of alive) if (!nearest || Math.hypot(m.x - f.x, m.z - f.z) < Math.hypot(nearest.x - f.x, nearest.z - f.z)) nearest = m;
@@ -2856,9 +2947,56 @@ const primedStab = (f: Fighter, monster: Monster, share: number, now: number) =>
   return { damage: Math.max(1, Math.round(base * (critMultiplierOf(f.job) + f.primed.bonus))), crit: true };
 };
 
+/**
+ * Lights every crystal an attack reaches (docs/plains/plans/caverns.md, "Crystals": "any hit lights it"): within the
+ * class's basic reach, or the sword's if that is longer, and ahead of whoever made it, measured to the crystal's edge.
+ * A skill counts from where it was cast. A crystal hit while lit starts its 20 seconds again.
+ */
+const lightCrystals = (field: Field, by: Spot & { heading: number }, job: Job | undefined) => {
+  const crystals = PLAINS[field.map].cave?.crystals;
+  if (!crystals) return;
+  const reach = Math.max(SWORD_REACH, job ? JOB_BASICS[job].reach : SWORD_REACH) + TREE_TRUNK;
+  const ahead = facing(by.heading);
+  for (const crystal of crystals) {
+    const dx = crystal.x - by.x;
+    const dz = crystal.z - by.z;
+    const distance = Math.hypot(dx, dz);
+    if (distance > reach || (distance > TREE_TRUNK + 0.3 && dx * ahead.x + dz * ahead.z <= 0)) continue;
+    field.lit = { ...field.lit, [crystal.id]: field.now + CRYSTAL_LIT_MS };
+  }
+};
+
+/**
+ * An area skill's hit lights the crystals in its own shape, measured to each crystal's edge as a swing is: Cleave's
+ * and Crushing Blow's arc at the size they were released at, a ring round where it lands. A charged Cleave reaches
+ * further than a swing (CodeRabbit on #935). Skills that pick out one monster, or fly in a line, light only what the
+ * cast's start reaches (`lightCrystals`).
+ */
+const lightCrystalsInArea = (field: Field, f: Fighter, cast: Cast, skill: JobSkillId, middle: Spot) => {
+  const crystals = PLAINS[field.map].cave?.crystals.map((crystal, id) => ({ id, x: crystal.x, z: crystal.z, bornAt: -Infinity, crystal: crystal.id }));
+  if (!crystals) return;
+  const lit =
+    skill === "fanofknives" || skill === "bladestorm" || skill === "novastep"
+      ? ringTargets(field.now, middle, crystals, jobRadius(skill, cast.level) + TREE_TRUNK)
+      : skill === "whirlwind"
+        ? ringTargets(field.now, middle, crystals, (cast.size ?? 0) + TREE_TRUNK)
+        : skill === "cleave" || skill === "crushingblow"
+          ? arcTargets(field.now, { x: f.x, z: f.z, heading: cast.heading }, crystals, (cast.size ?? 0) + TREE_TRUNK)
+          : [];
+  for (const { crystal } of lit) field.lit = { ...field.lit, [crystal]: field.now + CRYSTAL_LIT_MS };
+};
+
+/** The crystals lit now, and until when; null on a map with none lit. */
+export const litCrystals = (field: Pick<Field, "lit" | "now">): Record<string, number> | null => {
+  if (!field.lit) return null;
+  const lit = Object.entries(field.lit).filter(([, until]) => until > field.now);
+  return lit.length > 0 ? Object.fromEntries(lit) : null;
+};
+
 const landSwing = (field: Field, f: Fighter, events: FieldEvent[]) => {
   const from = f.swingFrom;
   const aimer = from ? { x: f.x + from.dx, z: f.z + from.dz, heading: from.heading, lockedOn: f.lockedOn } : f;
+  lightCrystals(field, aimer, f.job);
   if (f.job) {
     landBasic(field, f, f.job, aimer, events);
     return;
@@ -3403,6 +3541,7 @@ const landJobHit = (field: Field, f: Fighter, cast: Cast, n: number, events: Fie
   }
   const seen = seenBy(field, f, ledRewind(f));
   const middle = { x: cast.spot?.x ?? f.x, z: cast.spot?.z ?? f.z };
+  lightCrystalsInArea(field, f, cast, skill, middle);
   if (skill === "crushingblow") {
     landCrushingBlow(field, f, cast, seen, prefix, events);
     return;
@@ -3538,6 +3677,7 @@ const casting = (field: Field, f: Fighter, events: FieldEvent[]) => {
       f.charged = skill;
       f.input.walkTo = null;
     }
+    if (f.cast?.at === field.now) lightCrystals(field, { x: f.x, z: f.z, heading: f.cast.heading }, f.job);
   }
   f.asks = waiting;
 };
@@ -4632,6 +4772,10 @@ export const QUESTS = {
   "picked-clean": { title: "Picked clean", map: "desert3", goal: { vulture: 10, "sand-worm": 5 }, coins: 16 },
   "high-noon": { title: "High noon", map: "desert3", goal: { vulture: 20, "sand-worm": 10 }, coins: 16, after: "picked-clean" },
   "lord-of-the-dunes": { title: "Lord of the dunes", map: "desert3", goal: { vulture: 32, "sand-worm": 16 }, coins: 18, after: "high-noon" },
+  // The Caverns 1: one kind, so the two-kind goals' totals (15, 30 and 48), and The Desert 1's coins beside it.
+  "a-light-in-the-dark": { title: "A light in the dark", map: "caverns1", goal: { "glow-worm": 15 }, coins: 14 },
+  "follow-the-glow": { title: "Follow the glow", map: "caverns1", goal: { "glow-worm": 30 }, coins: 14, after: "a-light-in-the-dark" },
+  "deeper-still": { title: "Deeper still", map: "caverns1", goal: { "glow-worm": 48 }, coins: 16, after: "follow-the-glow" },
 } as const satisfies Record<string, QuestSpec>;
 export type QuestId = keyof typeof QUESTS;
 export const QUEST_IDS = Object.keys(QUESTS) as QuestId[];

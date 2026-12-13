@@ -2,7 +2,7 @@ import type { PlainsMap } from "../../../shared/plains";
 
 export type MapPlace = "garden" | PlainsMap;
 type At = { x: number; y: number };
-type Ground = "garden" | "plains" | "forest" | "beach" | "highlands" | "ruins" | "outpost" | "mountains" | "desert";
+type Ground = "garden" | "plains" | "forest" | "beach" | "highlands" | "ruins" | "outpost" | "mountains" | "desert" | "caverns";
 /**
  * An area of the island: the places in it, whose ground the art draws round their spots and roads. `titleAt` is the
  * middle of its name's top edge, and `farTitleAt` the same with the map zoomed far out, where the marks take up more
@@ -46,6 +46,7 @@ export const SPOTS: Record<MapPlace, At> = {
   desert1: { x: 525, y: 130 },
   desert2: { x: 640, y: 110 },
   desert3: { x: 740, y: 165 },
+  caverns1: { x: 300, y: 90 },
 };
 export const ROADS: readonly (readonly [MapPlace, MapPlace])[] = [
   ["garden", "plains1"],
@@ -70,6 +71,7 @@ export const ROADS: readonly (readonly [MapPlace, MapPlace])[] = [
   ["highlands3", "outpost"],
   ["outpost", "mountains1"],
   ["mountains3", "desert1"],
+  ["mountains3", "caverns1"],
 ];
 export const LOCKED_SPOTS: readonly LockedSpot[] = [];
 export const REGIONS: readonly Region[] = [
@@ -82,7 +84,17 @@ export const REGIONS: readonly Region[] = [
   { title: "The Outpost", places: ["outpost"], titleAt: null, farTitleAt: null, ground: "outpost" },
   { title: "The Mountains", places: ["mountains1", "mountains2", "mountains3"], titleAt: { x: 415, y: 270 }, farTitleAt: { x: 355, y: 176 }, ground: "mountains" },
   { title: "The Desert", places: ["desert1", "desert2", "desert3"], titleAt: { x: 640, y: 160 }, farTitleAt: { x: 630, y: 48 }, ground: "desert" },
+  // Off the island, in the inset (UNDERGROUND), so its name shows though it has one map so far: it will have four.
+  { title: "The Caverns", places: ["caverns1"], titleAt: { x: 180, y: 22 }, farTitleAt: { x: 180, y: 120 }, ground: "caverns" },
 ];
+
+/**
+ * The Caverns' framed panel in the sea north-west of the Mountains (docs/plains/plans/map-layouts.md, "The World map"):
+ * a cave mouth goes down, so they needn't sit anywhere on the island. Its places make no land, and the way to them from
+ * the island is drawn as a tunnel.
+ */
+export const UNDERGROUND = { left: 145, top: 14, right: 345, bottom: 138 } as const;
+export const isUnderground = (place: MapPlace) => REGIONS.some((region) => region.ground === "caverns" && region.places.includes(place));
 
 export const SPOT_HALF_WIDTH = 45;
 export const SPOT_ABOVE = 40;

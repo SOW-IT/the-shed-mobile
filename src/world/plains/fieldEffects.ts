@@ -1,4 +1,4 @@
-import { type FieldEvent, SPOIL_NAMES } from "../../../shared/plains";
+import { type FieldEvent, MONSTERS, PUDDLE_MS, SPOIL_NAMES } from "../../../shared/plains";
 import { GEAR, type GearId } from "../../../shared/plainsGear";
 import { isPotionId } from "../../../shared/plainsPotions";
 import { isDodgeSkill, isLungeStab, isRollSkill, isRushSkill, isTeleportSkill, type CastSkill, type Job } from "../../../shared/plainsJobs";
@@ -39,7 +39,8 @@ export const zoneLasts = (skill: ZoneSkill, lasts: number) => (skill === "fallin
 
 const GALE_KEEP_MS = GALE.gatherMs + 2000;
 
-export const keptFor = (effect: Effect, otherwise: number) => (effect.kind === "zone" ? Math.max(otherwise, zoneLasts(effect.skill, effect.lasts)) : effect.kind === "gale" ? Math.max(otherwise, GALE_KEEP_MS) : otherwise);
+export const keptFor = (effect: Effect, otherwise: number) =>
+  effect.kind === "zone" ? Math.max(otherwise, zoneLasts(effect.skill, effect.lasts)) : effect.kind === "gale" ? Math.max(otherwise, GALE_KEEP_MS) : effect.kind === "puddle" ? Math.max(otherwise, PUDDLE_MS) : otherwise;
 
 /** How long a Fireball is in the air before it bursts on what it hit. */
 export const FIREBALL_FLIGHT_MS = 220;
@@ -91,7 +92,8 @@ export const effectsOf = (
   const hurtAt = events.some((event) => event.kind === "stomp" || event.kind === "landed") ? stompShownAt : at;
   return events.flatMap((event): Effect[] => {
     if (event.kind === "kill") {
-      const corpse: Effect[] = [{ id: id(), kind: "corpse", monster: event.monsterKind, x: event.x, z: event.z, at, of: event.monster, ...(event.to ? { to: event.to, wait: event.wait ?? 0 } : {}) }];
+      const puddle: Effect[] = MONSTERS[event.monsterKind].glows ? [{ id: id(), kind: "puddle", x: event.to?.x ?? event.x, z: event.to?.z ?? event.z, at }] : [];
+      const corpse: Effect[] = [{ id: id(), kind: "corpse", monster: event.monsterKind, x: event.x, z: event.z, at, of: event.monster, ...(event.to ? { to: event.to, wait: event.wait ?? 0 } : {}) }, ...puddle];
       const mine = event.exp[me] ?? 0;
       return mine > 0 ? [...corpse, { id: id(), kind: "exp", amount: mine, x: event.x, z: event.z, at }] : corpse;
     }

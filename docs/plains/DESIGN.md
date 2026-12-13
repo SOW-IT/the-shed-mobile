@@ -2583,6 +2583,18 @@ The second groundwork PR of `docs/plains/plans/map-layouts.md`. No map uses any 
 - **Measured.** One person alone, the mean distance to the nearest monster on each drawing is within 13% of the same map today. The room's step with four people in The Mountains 3: 15.1 µs on main, 15.3 now. On the shape with the most walls, The Ruins 2's, 124 µs, of the 50 ms a step has.
 - The boss checks read the map's gates and edges from the page (`plainsTrace`'s second argument), not a copy of their own.
 
+## The Caverns 1, the first dark map, as built (13 Dec 2026, `feat/plains-caverns-1`)
+
+PR 2 of `docs/plains/plans/caverns.md`'s build plan; its "As built (PR 2)" says where it differs from the plan.
+
+- **The map**: 30 x 16, Lv. 48-50, glow-worms only, a mouth chamber and a second chamber through a tunnel (`drawnLayout`, round 1). In through The Mountains 3's cave mouth (its west gate), or by teleport from Lv. 48.
+- **Dark** (`MapSpec.cave`): the phone draws it with PR 1's dark, its lamps the three crystals and the daylight at the mouth (`caveFieldOf`). The "Bright cave light" row shows in Settings on a dark map only.
+- **Crystals** are solid. A hit ahead within reach lights one for `CRYSTAL_LIT_MS` (20 s) on the room's clock (`lightCrystals`, `Field.lit`); the room sends the lit ones in `state`.
+- **In light** (`inLight`): auto-lock takes only monsters in light (someone's own light, a lit crystal, the daylight, or a monster that glows). A hit lands either way.
+- **Glow-worm**: inches (`gait: "inch"`, moving only while it stretches), glows, 4,100 HP. A kill leaves a puddle the phone draws from the `kill` event, lighting 2.5 units for 8 s.
+- **World map**: The Caverns sit in the "Underground" inset above the island, joined to The Mountains 3 by a dashed tunnel. The island's shape and decor are as before.
+- **Older apps**: no change for them. They don't know `caverns1` (a player saved there sees the Garden), and The Mountains 3's cave mouth is no gate to them: the room's `portal` there is ignored by their own `portalAt`.
+
 ## Next agent: start here
 
 1. **PR 1 and PR 2 are fully decided** (rounds 1 to 4, 3 Dec 2026). Build from the statuses above, not the recommendations: where they differ, the status wins.

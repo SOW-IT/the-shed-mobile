@@ -846,6 +846,8 @@ export const plains = {
   /** What a cave's dark is tinted with: the edge colour in light-edge.png (scripts/plains-cave-art.mjs). */
   dark: "#0D1026",
   darkEyes: "#FFF3A6",
+  /** A glow-worm's light, its puddle and its tail. */
+  glow: "#7FF0D8",
   fencePost: "#B98A5E",
   fenceRail: "#D6AE7E",
   mate: "#1F6FC4",
@@ -932,6 +934,7 @@ export const plains = {
   outpostSpot: "#F2B33D",
   mountainsSpot: "#7E93A3",
   desertSpot: "#D39A45",
+  cavernsSpot: "#7FD3DE",
   tooLow: "#E0514F",
   tuft: "#5E9E4E",
   tuftLight: "#7DBA62",
@@ -1114,6 +1117,11 @@ export const mapArt = {
   mountainsShade: "#C2CED3",
   desert: "#F0D59A",
   desertShade: "#E5C27E",
+  caverns: "#4A4560",
+  cavernsShade: "#3A364D",
+  cavernsRock: "#5E5877",
+  crystal: "#9FE7F0",
+  tunnel: "#5B5470",
   dune: "#E8C47E",
   duneShade: "#D6AB62",
   cactus: "#6FA35A",

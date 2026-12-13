@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { STOMP_WINDUP_MS, type FieldEvent } from "../../../shared/plains";
+import { PUDDLE_MS, STOMP_WINDUP_MS, type FieldEvent } from "../../../shared/plains";
 import { ARROW_FLIGHT_MS, effectsOf, FIREBALL_FLIGHT_MS, flightMs, isGroundZone, keptFor, NOVA_MS, shotOf, STAR_BURST_MS, trailOf, WAR_CRY_MS, zoneLasts } from "./fieldEffects";
 
 const shown = (events: FieldEvent[]) => {
@@ -30,6 +30,14 @@ test("a kill from a newer room carries its knockback, so the snail is knocked ba
   expect(corpse).toMatchObject({ kind: "corpse", x: 1, z: 2, to: { x: 1.8, z: 2 }, wait: 70 });
   const [old] = shown([{ kind: "kill", monster: 7, monsterKind: "green-snail", x: 1, z: 2, exp: {} }]);
   expect(old).not.toHaveProperty("to");
+});
+
+test("a beaten glow-worm leaves a puddle of glow where its knockback ends, kept for its 8 seconds; other kills leave none", () => {
+  const effects = shown([{ kind: "kill", monster: 7, monsterKind: "glow-worm", x: 1, z: 2, exp: {}, to: { x: 1.8, z: 2 }, wait: 70 }]);
+  const puddle = effects.find((effect) => effect.kind === "puddle");
+  expect(puddle).toMatchObject({ kind: "puddle", x: 1.8, z: 2, at: 1000 });
+  expect(puddle && keptFor(puddle, 1600)).toBe(PUDDLE_MS);
+  expect(shown([{ kind: "kill", monster: 7, monsterKind: "green-snail", x: 1, z: 2, exp: {} }]).some((effect) => effect.kind === "puddle")).toBe(false);
 });
 
 test("boss spawn and stomp events map to banner and stomp effects", () => {

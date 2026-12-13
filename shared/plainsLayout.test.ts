@@ -56,7 +56,8 @@ const BEFORE: Partial<Record<PlainsMap, string>> = {
   ruins3: "d98c54ce",
   mountains1: "05b61e9a",
   mountains2: "976247b2",
-  mountains3: "67758058",
+  // Taken again for The Caverns 1's gate (its hunter arrives through the last gate); without the gate it still gives 67758058.
+  mountains3: "1d559aa9",
   desert1: "169e348a",
   desert2: "65fc7099",
   desert3: "7bd6b429",
@@ -71,7 +72,9 @@ describe("a map's own layout (docs/plains/plans/map-layouts.md)", () => {
   test.each(PLAINS_MAPS)("%s: you can walk to its edges and no further", (map) => {
     const low = inBounds({ x: -FAR, z: -FAR }, map);
     const high = inBounds({ x: FAR, z: FAR }, map);
-    expect([low, high]).toEqual([{ x: -11.4, z: -8 }, { x: 11.4, z: 9.3 }]);
+    const { minX, maxX, minZ, maxZ } = PLAINS[map].layout.edges;
+    expect([low, high]).toEqual([{ x: minX, z: minZ }, { x: maxX, z: maxZ }]);
+    if (PLAINS[map].layout.round === 0) expect([low, high]).toEqual([{ x: -11.4, z: -8 }, { x: 11.4, z: 9.3 }]);
     expect(walkStep(high, { x: 1, z: 1 }, 1, map)).toEqual(high);
   });
 });

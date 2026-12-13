@@ -1,7 +1,8 @@
 # The Caverns: a design to build from
 
 A plan, settled in one round with Daniel, in the style of `docs/plains/DESIGN.md`. The build follows "Build plan"
-below, in its own PRs; PR 1, the dark on a test map, is built ("How the dark is drawn", "As built"). The drawings are `caverns/caverns-maps.png` and `caverns/caverns-dark-mock.png`
+below, in its own PRs; PR 1, the dark on a test map, is built ("How the dark is drawn", "As built"), and PR 2, The
+Caverns 1 ("Build plan", "As built (PR 2)"). The drawings are `caverns/caverns-maps.png` and `caverns/caverns-dark-mock.png`
 (`node docs/plains/plans/caverns/draw.mjs`, from `caverns/layouts.mjs`).
 
 Status, 13 Dec 2026: **round 1 answered, "yes to all"; nothing is left open.** The level cap's rise to 65 is being
@@ -560,6 +561,27 @@ Plains netcode and gets a review of its head; each carries its layouts, fields, 
    and the Crystal helmet, three quests, The Caverns 4 as the main road from Lv. 62 in the pace test. Waits for 3.
 
 3 and 4 could be built side by side once 2 has merged: they share only the monster table.
+
+### As built (PR 2, The Caverns 1)
+
+Where it differs from the plan above:
+
+- **The gate from The Mountains 3** is a west gate at its cave mouth, (-10.6, -0.6), not `BRANCH_GATE`, which
+  stands in The Mountains 3's deep snow. The Mountains 3's layout fingerprint moves for the gate's opening.
+- **The glow-worm has 4,100 HP**, not 3,900: at 3,900 The Caverns 1 ran 0.85 of the main road's time at Lv. 49, past
+  the pace test's band for a branch. At 4,100 it runs 0.92 to 0.94 at Lv. 48 to 50.
+- **The daylight reaches 4.8**, not about 4, so the signpost stands in it with room to read it.
+- **The quests pay 14 / 14 / 16 coins**, The Desert 1's since the 30% cut of 10 Dec (the 20 / 21 / 23 above are
+  from before it), and 15 / 30 / 48 glow-worms, as "What you win" has them.
+- **Which crystals are lit** is `Field.lit`, a crystal's id to the room's time it goes out, sent in every `state`
+  message while any is lit (at most three numbers), and left out otherwise; there is no `lit` event. A hit lights
+  a crystal when it is ahead of the swing within the weapon's reach plus a trunk, as a swing reaches a tree; a cast
+  lights it the same way as it starts, and an area skill (Cleave and Crushing Blow's arc, a ring such as Whirlwind's)
+  lights what its own shape reaches when it lands.
+- **The minimap marks each crystal** with a small diamond, lit or not, so it can be found in the dark.
+- **Art**: the glow-worm, beaten and standing, and the Glow sac are painted (Gemini). The Caverns 1's field and the
+  crystals are stand-ins drawn by `scripts/plains-cave-art.mjs`, the field from the map's layout so its rock and the
+  room's blocks can't disagree; listed in the PR.
 
 ## Round 1: questions and answers (13 Dec 2026)
 

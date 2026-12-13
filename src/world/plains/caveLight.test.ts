@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
-import { CAVE_LIGHT, castOpacity, lampGlow, lightAt, lightsOf, litShare, nameOpacity } from "./caveLight";
+import { CAVE_REACH, PUDDLE_MS } from "../../../shared/plains";
+import { CAVE_LIGHT, caveFieldOf, castOpacity, lampGlow, lightAt, lightsOf, litShare, nameOpacity, puddleGlow } from "./caveLight";
 import { darkSceneOf, darkTestField, darkTestView } from "./darkTest";
 
 const NOW = 1_000_000;
@@ -73,4 +74,31 @@ test("a friend's light shows you the monster beside them", () => {
   const field = darkTestField(scene, 0);
   expect(lightAt(lightsOf(field, view, REACH, false), beside)).toBeGreaterThan(0.9);
   expect(lightAt(lightsOf(field, { ...view, others: [] }, REACH, false), beside)).toBeLessThan(0.3);
+});
+
+test("The Caverns 1's dark: its crystals, lit until the room says, and the daylight at its mouth, always lit; no dark elsewhere", () => {
+  const picture = 0;
+  expect(caveFieldOf("desert1", picture)).toBeNull();
+  const field = caveFieldOf("caverns1", picture);
+  if (!field) throw new Error("caverns1 is dark");
+  expect(field.lamps.map((lamp) => [lamp.kind, lamp.reach])).toEqual([
+    ["crystal", CAVE_REACH.crystal],
+    ["crystal", CAVE_REACH.crystal],
+    ["crystal", CAVE_REACH.crystal],
+    ["daylight", 4.8],
+  ]);
+  const view = { ...darkTestView("alone", NOW, false), lit: { [field.lamps[1].id]: NOW + 5000 } };
+  expect(field.litUntil(view)).toEqual([0, NOW + 5000, 0, Number.POSITIVE_INFINITY]);
+  expect(field.litUntil({ ...view, lit: undefined })).toEqual([0, 0, 0, Number.POSITIVE_INFINITY]);
+  expect(lightsOf(field, view, REACH, false).map((light) => light.reach)).toEqual([CAVE_REACH.crystal, 4.8, REACH]);
+});
+
+test("a beaten glow-worm's puddle lights 2.5 units for 8 seconds, going out as a crystal does", () => {
+  const field = darkTestField("alone", 0, true);
+  const puddle = { id: 1, kind: "puddle" as const, x: 4, z: 1, at: NOW };
+  const view = (now: number) => ({ ...darkTestView("alone", now, false), effects: [puddle] });
+  const puddles = (now: number) => lightsOf(field, view(now), REACH, false).filter((light) => light.x === puddle.x && light.z === puddle.z);
+  expect(puddles(NOW + 1000)).toEqual([{ x: 4, z: 1, reach: CAVE_REACH.puddle, glow: 1 }]);
+  expect(puddleGlow(puddle, NOW + PUDDLE_MS - 1000, false)).toBeLessThan(1);
+  expect(puddles(NOW + PUDDLE_MS)).toEqual([]);
 });

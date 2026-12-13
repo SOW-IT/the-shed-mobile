@@ -1,5 +1,5 @@
-import { Redirect, useLocalSearchParams } from "expo-router";
-import { lazy, Suspense } from "react";
+import { Redirect, useFocusEffect, useLocalSearchParams } from "expo-router";
+import { lazy, Suspense, useCallback, useState } from "react";
 import { LoadingState } from "@/components/ui";
 import { E2E_BUILD } from "@/env";
 
@@ -14,7 +14,17 @@ const DarkTestField = lazy(() => import("@/world/plains/DarkTestField").then((m)
  */
 export default function E2ePlainsDark() {
   const { scene, light, walk, unlit, hard, lamps } = useLocalSearchParams<{ scene?: string; light?: string; walk?: string; unlit?: string; hard?: string; lamps?: string }>();
+  // Drawn only while in front. Each link opens another of these over the last, and one left drawing under the next
+  // screen kept the phone sideways: the check after plains-dark couldn't sign out, Maestro reading nothing (#935).
+  const [inFront, setInFront] = useState(true);
+  useFocusEffect(
+    useCallback(() => {
+      setInFront(true);
+      return () => setInFront(false);
+    }, []),
+  );
   if (!E2E_ENABLED) return <Redirect href="/" />;
+  if (!inFront) return null;
   return (
     <Suspense fallback={<LoadingState />}>
       <DarkTestField asked={scene} light={light} walking={walk === "1"} unlit={unlit === "1"} hard={hard === "1"} lampsOut={lamps === "off"} />
