@@ -4,6 +4,7 @@ import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
 import { FENCE_PERSON, person } from "../../lib/sweepSeedData.mjs";
+import { panInto } from "../../lib/plainsBossCheck.mjs";
 
 const arg = (name) => {
   const index = process.argv.indexOf(`--${name}`);
@@ -54,7 +55,7 @@ const toGarden = async (page) => {
 const teleportFromGarden = async (page, map, title) => {
   await page.getByTestId("world-map-open").click();
   await page.getByTestId("world-map").waitFor();
-  await page.getByTestId(`world-map-spot-${map}`).scrollIntoViewIfNeeded();
+  await panInto(page, `world-map-spot-${map}`);
   await page.getByTestId(`world-map-spot-${map}`).click();
   await page.getByTestId("teleport-yes").click();
   await page.getByTestId("world-me").waitFor({ state: "detached" });

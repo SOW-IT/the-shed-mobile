@@ -1,21 +1,25 @@
 import { PLAINS } from "../../../shared/plains";
 import { mapArt as c } from "../palette";
-import { HEIGHT, LOCKED_SPOTS, type MapPlace, REGION_TITLE_DROP, REGIONS, regionTitleX, ROADS, SPOTS, WIDTH } from "./worldMapLayout";
+import { HEIGHT, LOCKED_SPOTS, type MapPlace, REGIONS, ROADS, SPOTS, WIDTH } from "./worldMapLayout";
 import { type Box, regionTitleBox, spotBoxes } from "./worldMapView";
 
 type P = { x: number; y: number };
 type Region = (typeof REGIONS)[number];
-type Ground = "plains" | "forest" | "beach" | "highlands" | "ruins" | "mountains" | "desert";
-type Decor = { at: P; r: number; svg: string };
+type Ground = Region["ground"];
+type Decor = { at: P; r: number; tall: number; svg: string };
 
-const SEED = 20261207;
-const COAST = 10;
-const OUTSIDE = 24;
+const SEED = 20261213;
+/** How far the island reaches from its nearest spot or road, and the least sea kept between it and the board's edge. */
+const COAST = 84;
+const SEA_EDGE = 12;
+/** The sandy rim all round the coast. */
+const RIM = 9;
+/** The grid the outlines are traced on. Small enough to keep the bays, large enough that the wobble reads as drawn. */
+const CELL = 6;
 const KEEP_CLEAR = 3;
 const ROAD_CLEAR = 6;
 const EDGE_CLEAR = 7;
 const TRIES = 40;
-const SWELL = 110;
 
 export const random = (seed: number) => {
   let a = seed >>> 0;
@@ -41,40 +45,125 @@ const smoothClosed = (points: readonly P[]) => {
   return `${d}Z`;
 };
 
-const wobble = (from: P, to: P, step: number, amp: number, rand: () => number): P[] => {
-  const length = Math.hypot(to.x - from.x, to.y - from.y);
-  const count = Math.max(1, Math.round(length / step));
-  const nx = -(to.y - from.y) / (length || 1);
-  const ny = (to.x - from.x) / (length || 1);
-  const raw = Array.from({ length: count + 1 }, () => rand() * 2 - 1);
-  const swells = Math.max(1, Math.round(length / SWELL));
-  const phase = rand() * Math.PI * 2;
-  const soft = raw.map((v, i) => (i === 0 || i === count ? 0 : (raw[i - 1] + 2 * v + raw[i + 1]) / 4 + Math.sin((i / count) * Math.PI) * Math.sin((i / count) * Math.PI * swells + phase) * 0.9));
-  return soft.slice(0, count).map((v, i) => ({ x: from.x + ((to.x - from.x) * i) / count + nx * v * amp, y: from.y + ((to.y - from.y) * i) / count + ny * v * amp }));
-};
+/** Soft seeded noise, -1 to 1: one of these bends every outline, so a border and the coast it meets bend alike. */
+const WAVES = (() => {
+  const rand = random(SEED + 1);
+  return [150, 92, 58, 34, 23].map((length, i) => {
+    const turn = rand() * Math.PI * 2;
+    const k = (Math.PI * 2) / length;
+    return { kx: Math.cos(turn) * k, ky: Math.sin(turn) * k, phase: rand() * Math.PI * 2, amp: [3.2, 3.4, 2.4, 1.6, 0.9][i] };
+  });
+})();
 
-const outline = (corners: readonly P[], amps: readonly number[], step: number, rand: () => number) =>
-  corners.flatMap((corner, i) => (amps[i] > 0 ? wobble(corner, corners[(i + 1) % corners.length], step, amps[i], rand) : [corner]));
-
-const beach = REGIONS.find((region) => region.ground === "beach");
-export const BAY = { right: (beach?.from ?? WIDTH) - 4, top: (beach?.top ?? HEIGHT) + 18 };
-
-export const onLand = (p: P, margin = 0) => p.x >= COAST + margin && p.x <= WIDTH - COAST - margin && p.y >= COAST + margin && p.y <= HEIGHT - COAST - margin && !(p.x <= BAY.right + margin && p.y >= BAY.top - margin);
-
-const groundOf = (region: Region): Ground => region.ground ?? "plains";
-
-export const regionAt = (p: P): Region => {
-  const inside = REGIONS.filter((region) => p.x >= region.from && p.x <= region.to && p.y >= (region.top ?? 0));
-  return inside[inside.length - 1] ?? REGIONS[0];
-};
-
-const edgeGap = (p: P, region: Region) => {
-  const gaps = [region.from > 0 ? p.x - region.from : Infinity, region.to < WIDTH ? region.to - p.x : Infinity, region.top !== undefined ? p.y - region.top : Infinity];
-  for (const later of REGIONS.slice(REGIONS.indexOf(region) + 1)) {
-    const top = later.top ?? 0;
-    if (p.x >= later.from - EDGE_CLEAR * 2 && p.x <= later.to + EDGE_CLEAR * 2) gaps.push(top - p.y);
+/** A spot on the board nudged by the noise, so that what is measured from there comes out wobbly. */
+const bent = (p: P): P => {
+  let x = p.x;
+  let y = p.y;
+  for (const { kx, ky, phase, amp } of WAVES) {
+    x += amp * Math.sin(kx * p.x + ky * p.y + phase);
+    y += amp * Math.sin(ky * p.x - kx * p.y + phase * 2);
   }
-  return Math.min(...gaps.filter((gap) => gap > -1e9));
+  return { x, y };
+};
+
+const toRoad = (p: P, a: P, b: P) => {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const along = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy || 1)));
+  return Math.hypot(p.x - a.x - along * dx, p.y - a.y - along * dy);
+};
+
+const ROADS_IN = new Map(REGIONS.map((region) => [region, ROADS.filter(([a, b]) => region.places.includes(a) && region.places.includes(b))]));
+
+/** How far a spot is from a region's own places and the roads between them. */
+const reach = (p: P, region: Region) => Math.min(...region.places.map((place) => Math.hypot(p.x - SPOTS[place].x, p.y - SPOTS[place].y)), ...(ROADS_IN.get(region) ?? []).map(([a, b]) => toRoad(p, SPOTS[a], SPOTS[b])));
+
+/** How far out to sea a spot is: below 0 on the island, and more so the further inland. */
+const offshore = (p: P) => {
+  const q = bent(p);
+  const near = Math.min(...ROADS.map(([a, b]) => toRoad(q, SPOTS[a], SPOTS[b])), ...LOCKED_SPOTS.map((spot) => toRoad(q, SPOTS[spot.from], spot))) - COAST;
+  const swing = (q.x - p.x + q.y - p.y) / 2;
+  const edge = SEA_EDGE + swing / 2 - Math.min(p.x, p.y, WIDTH - p.x, HEIGHT - p.y);
+  // Both limits eased into one, so the coast turns along the board's edge without a corner.
+  const ease = 24;
+  const mix = Math.max(0, ease - Math.abs(near - edge)) / ease;
+  return Math.max(near, edge) + (mix * mix * ease) / 4;
+};
+
+export const onLand = (p: P, margin = 0) => offshore(p) <= -margin;
+
+const nearest = (p: P): { region: Region; gap: number } => {
+  const q = bent(p);
+  const sorted = REGIONS.map((region) => ({ region, far: reach(q, region) })).sort((a, b) => a.far - b.far);
+  return { region: sorted[0].region, gap: (sorted[1].far - sorted[0].far) / 2 };
+};
+
+export const regionAt = (p: P): Region => nearest(p).region;
+
+/** The outline of everywhere `inside` is at or below 0, traced on a grid: one closed loop for each piece or hole. */
+const trace = (inside: (p: P) => number): P[][] => {
+  const across = Math.ceil(WIDTH / CELL) + 2;
+  const down = Math.ceil(HEIGHT / CELL) + 2;
+  const at = (i: number, j: number): P => ({ x: (i - 1) * CELL, y: (j - 1) * CELL });
+  const value = Array.from({ length: down + 1 }, (_, j) => Array.from({ length: across + 1 }, (_, i) => (i === 0 || j === 0 || i === across || j === down ? 1 : inside(at(i, j)))));
+  const corners = [[0, 0], [1, 0], [1, 1], [0, 1]] as const;
+  const next = new Map<string, { to: string; p: P }>();
+  for (let j = 0; j < down; j++) {
+    for (let i = 0; i < across; i++) {
+      const cell = corners.map(([dx, dy]) => ({ i: i + dx, j: j + dy, v: value[j + dy][i + dx] }));
+      const crossings = cell.flatMap((a, k) => {
+        const b = cell[(k + 1) % 4];
+        if (a.v <= 0 === b.v <= 0) return [];
+        const [from, to] = [at(a.i, a.j), at(b.i, b.j)];
+        const t = a.v / (a.v - b.v);
+        return [{ key: [`${a.i},${a.j}`, `${b.i},${b.j}`].sort().join("|"), p: { x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t }, leaves: a.v <= 0 }];
+      });
+      // Going round a cell, the outline runs from where the ground is left to where it is next entered.
+      crossings.forEach((c, k) => {
+        if (c.leaves) next.set(c.key, { to: crossings[(k + 1) % crossings.length].key, p: c.p });
+      });
+    }
+  }
+  const loops: P[][] = [];
+  while (next.size > 0) {
+    const loop: P[] = [];
+    let key = next.keys().next().value;
+    for (let step = key === undefined ? undefined : next.get(key); key !== undefined && step; step = next.get(key)) {
+      loop.push(step.p);
+      next.delete(key);
+      key = step.to;
+    }
+    loops.push(loop);
+  }
+  return loops;
+};
+
+/** Each point drawn to the middle of itself and its neighbours: the grid's small steps go, the bays stay. */
+const eased = (loop: readonly P[]) =>
+  loop.map((p, i) => {
+    const before = loop[(i + loop.length - 1) % loop.length];
+    const after = loop[(i + 1) % loop.length];
+    return { x: (before.x + 2 * p.x + after.x) / 4, y: (before.y + 2 * p.y + after.y) / 4 };
+  });
+
+/** A traced outline as a smooth path, every other point kept. */
+const tracedPath = (inside: (p: P) => number) =>
+  trace(inside)
+    .filter((loop) => loop.length > 8)
+    .map((loop) => smoothClosed(eased(eased(eased(loop))).filter((_, i) => i % 2 === 0)))
+    .join("");
+
+/**
+ * A region's ground. It runs on under the regions drawn after it, which cover it up to the border they share, so
+ * that border is drawn once; and on into the sea, where the coast cuts it off.
+ */
+const regionPath = (region: Region) => {
+  const before = REGIONS.slice(0, REGIONS.indexOf(region));
+  return tracedPath((p) => {
+    const q = bent(p);
+    const mine = reach(q, region);
+    return Math.max(mine - COAST - 30, ...before.map((other) => (mine - reach(q, other)) / 2));
+  });
 };
 
 const titleOf = (place: MapPlace) => (place === "garden" ? "The Garden" : PLAINS[place].title);
@@ -90,10 +179,11 @@ export const keepOut = (): Box[] => [
     const boxes = spotBoxes(1, spot.title);
     return [boxes.dot, ...boxes.labels].map((box) => shift(box, spot, KEEP_CLEAR));
   }),
-  ...REGIONS.map((region) => shift(regionTitleBox(1, region.title), { x: regionTitleX(region), y: (region.top ?? 0) + REGION_TITLE_DROP }, KEEP_CLEAR)),
+  ...REGIONS.flatMap((region) => (region.titleAt ? [shift(regionTitleBox(1, region.title), region.titleAt, KEEP_CLEAR)] : [])),
 ];
 
-const hits = (box: Box, p: P, r: number) => p.x + r > box.left && p.x - r < box.right && p.y + r > box.top && p.y - r < box.bottom;
+/** Whether something standing at `p`, `r` each way and `tall` high, covers any of a box. */
+const hits = (box: Box, p: P, r: number, tall: number) => p.x + r > box.left && p.x - r < box.right && p.y + r > box.top && p.y - Math.max(r, tall) < box.bottom;
 
 type Road = { d: string; points: P[]; shut: boolean };
 
@@ -220,6 +310,17 @@ const cactus = ({ x, y }: P, s: number, side: number) => {
   return shadow(x, y, 4 * s) + strokes(4.6, c.ink) + strokes(3, c.cactus);
 };
 
+const tent = ({ x, y }: P, s: number) =>
+  shadow(x, y, 9 * s) +
+  `<path d="M${n(x - 8 * s)} ${n(y)}L${n(x)} ${n(y - 12 * s)}L${n(x + 8 * s)} ${n(y)}Z" fill="${c.canvas}" stroke="${c.ink}" stroke-width="0.9" stroke-linejoin="round"/>` +
+  `<path d="M${n(x)} ${n(y - 12 * s)}L${n(x + 8 * s)} ${n(y)}L${n(x + 3 * s)} ${n(y)}Z" fill="${c.canvasShade}"/>` +
+  `<path d="M${n(x - 2.6 * s)} ${n(y)}L${n(x)} ${n(y - 7.5 * s)}L${n(x + 2.6 * s)} ${n(y)}Z" fill="${c.trunk}" stroke="${c.ink}" stroke-width="0.7" stroke-linejoin="round"/>`;
+
+const campfire = ({ x, y }: P) =>
+  `<path d="M${n(x - 4)} ${n(y)}L${n(x + 4)} ${n(y - 2)}M${n(x - 4)} ${n(y - 2)}L${n(x + 4)} ${n(y)}" stroke="${c.trunk}" stroke-width="1.8" stroke-linecap="round"/>` +
+  `<path d="M${n(x - 2.6)} ${n(y - 2)}Q${n(x - 3)} ${n(y - 5)} ${n(x)} ${n(y - 8)}Q${n(x + 3)} ${n(y - 5)} ${n(x + 2.6)} ${n(y - 2)}Z" fill="${c.cap}" stroke="${c.ink}" stroke-width="0.6" stroke-linejoin="round"/>` +
+  circle(x, y - 3.3, 1.2, c.flowerHeart);
+
 const wave = ({ x, y }: P, s: number) => `<path d="M${n(x - 4 * s)} ${n(y)}q${n(2 * s)} ${n(-2.4 * s)} ${n(4 * s)} 0q${n(2 * s)} ${n(-2.4 * s)} ${n(4 * s)} 0" stroke="${c.wave}" stroke-width="1.1" fill="none" stroke-linecap="round" opacity="0.85"/>`;
 
 const cloud = ({ x, y }: P, s: number) => {
@@ -236,6 +337,11 @@ const compass = ({ x, y }: P, r: number) =>
   circle(x, y, r * 0.12, c.ink);
 
 const DENSITY: Record<Ground, { kind: string; per10k: number; r: number }[]> = {
+  garden: [
+    { kind: "bush", per10k: 2.4, r: 6 },
+    { kind: "flower", per10k: 9, r: 2 },
+    { kind: "tuft", per10k: 5, r: 3 },
+  ],
   plains: [
     { kind: "bush", per10k: 2.2, r: 6 },
     { kind: "tuft", per10k: 9, r: 3 },
@@ -264,17 +370,27 @@ const DENSITY: Record<Ground, { kind: string; per10k: number; r: number }[]> = {
     { kind: "block", per10k: 3.2, r: 4 },
     { kind: "rock", per10k: 2, r: 5 },
   ],
+  outpost: [
+    { kind: "tent", per10k: 1.8, r: 8 },
+    { kind: "campfire", per10k: 0.5, r: 4 },
+    { kind: "rock", per10k: 2, r: 5 },
+    { kind: "pine", per10k: 1.6, r: 6 },
+    { kind: "tuft", per10k: 4, r: 3 },
+  ],
   desert: [
     { kind: "dune", per10k: 3, r: 12 },
-    { kind: "cactus", per10k: 2.6, r: 5 },
+    { kind: "cactus", per10k: 3.2, r: 5 },
     { kind: "sand", per10k: 6, r: 4 },
   ],
   mountains: [
-    { kind: "peak", per10k: 3.2, r: 12 },
+    { kind: "peak", per10k: 3.8, r: 12 },
     { kind: "rock", per10k: 2.4, r: 5 },
     { kind: "pine", per10k: 1.2, r: 6 },
   ],
 };
+
+/** How high each stands above its foot, so none is put where its top would cover a name. */
+const TALL: Partial<Record<string, number>> = { tree: 20, pine: 19, palm: 19, bush: 9, hill: 14, rock: 5, peak: 18, column: 14, dune: 11, cactus: 15, tent: 15, campfire: 8, tuft: 6, mushroom: 7 };
 
 const draw = (kind: string, at: P, rand: () => number): string => {
   const s = 0.85 + rand() * 0.35;
@@ -307,6 +423,10 @@ const draw = (kind: string, at: P, rand: () => number): string => {
       return column(at, s, 6 + rand() * 6);
     case "dune":
       return dune(at, s);
+    case "tent":
+      return tent(at, s);
+    case "campfire":
+      return campfire(at);
     case "cactus":
       return cactus(at, s, rand() < 0.5 ? -1 : 1);
     default:
@@ -314,32 +434,31 @@ const draw = (kind: string, at: P, rand: () => number): string => {
   }
 };
 
-const regionPath = (region: Region, rand: () => number) => {
-  const shared = (edge: number) => REGIONS.slice(REGIONS.indexOf(region) + 1).some((later) => later.from === edge && (later.top ?? 0) <= (region.top ?? 0));
-  const left = region.from <= 0 ? -OUTSIDE : region.from;
-  const right = region.to >= WIDTH ? WIDTH + OUTSIDE : shared(region.to) ? region.to + 12 : region.to;
-  const top = region.top ?? -OUTSIDE;
-  const corners = [{ x: left, y: top }, { x: right, y: top }, { x: right, y: HEIGHT + OUTSIDE }, { x: left, y: HEIGHT + OUTSIDE }];
-  const amps = [region.top !== undefined ? 4 : 0, right === region.to ? 5 : 0, 0, left === region.from ? 5 : 0];
-  return smoothClosed(outline(corners, amps, 10, rand));
+/** The middle of every grid square of the board that is on the island, by region. */
+const landOf = () => {
+  const cells = new Map<Region, P[]>(REGIONS.map((region) => [region, []]));
+  for (let x = CELL / 2; x < WIDTH; x += CELL) for (let y = CELL / 2; y < HEIGHT; y += CELL) if (onLand({ x, y }, RIM)) cells.get(regionAt({ x, y }))?.push({ x, y });
+  return cells;
 };
 
 export const placeDecor = (rand: () => number, roads: readonly Road[]): Decor[] => {
   const blocked = keepOut();
   const placed: Decor[] = [];
-  for (const region of REGIONS) {
-    const ground = groundOf(region);
-    const top = region.top ?? 0;
-    const area = (region.to - region.from) * (HEIGHT - top);
-    for (const { kind, per10k, r } of DENSITY[ground]) {
+  for (const [region, cells] of landOf()) {
+    const area = cells.length * CELL * CELL;
+    for (const { kind, per10k, r } of DENSITY[region.ground]) {
       const want = Math.round((area / 10_000) * per10k);
+      const tall = TALL[kind] ?? r;
       let got = 0;
       for (let tries = 0; tries < want * TRIES && got < want; tries++) {
-        const at = { x: region.from + rand() * (region.to - region.from), y: top + rand() * (HEIGHT - top) };
-        const spread = kind === "tuft" || kind === "flower" || kind === "sand" || kind === "shell" ? 1 : 2;
-        if (regionAt(at) !== region || !onLand(at, r + 4) || edgeGap(at, region) < r + EDGE_CLEAR) continue;
-        if (roadGap(at, roads) < r + ROAD_CLEAR || blocked.some((box) => hits(box, at, r)) || placed.some((other) => Math.hypot(other.at.x - at.x, other.at.y - at.y) < (other.r + r) * (spread === 1 ? 0.8 : 1.1))) continue;
-        placed.push({ at, r, svg: draw(kind, at, rand) });
+        const cell = cells[Math.floor(rand() * cells.length)];
+        const at = { x: cell.x + (rand() - 0.5) * CELL, y: cell.y + (rand() - 0.5) * CELL };
+        const spread = kind === "tuft" || kind === "flower" || kind === "sand" || kind === "shell" ? 0.8 : 1.1;
+        const ground = nearest(at);
+        if (ground.region !== region || ground.gap < r + EDGE_CLEAR / 2 || !onLand(at, RIM + r) || !onLand({ x: at.x, y: at.y - tall }, 3)) continue;
+        if ([0, 0.5, 1].some((up) => roadGap({ x: at.x, y: at.y - tall * up }, roads) < (up === 0 ? r : r * 0.6) + ROAD_CLEAR)) continue;
+        if (blocked.some((box) => hits(box, at, r, tall)) || placed.some((other) => Math.hypot(other.at.x - at.x, other.at.y - at.y) < (other.r + r) * spread)) continue;
+        placed.push({ at, r, tall: Math.max(r, tall), svg: draw(kind, at, rand) });
         got++;
       }
     }
@@ -347,20 +466,25 @@ export const placeDecor = (rand: () => number, roads: readonly Road[]): Decor[] 
   return placed.sort((a, b) => a.at.y - b.at.y);
 };
 
+export const COMPASS = { x: 92, y: 96, r: 34 };
+export const CLOUDS: readonly (P & { size: number })[] = [
+  { x: 205, y: 60, size: 1.7 },
+  { x: 330, y: 112, size: 1.2 },
+  { x: 60, y: 235, size: 1.3 },
+  { x: 745, y: 300, size: 1.4 },
+  { x: 735, y: 38, size: 1.1 },
+  { x: 440, y: 728, size: 1.2 },
+];
+
 const seaDecor = (rand: () => number): string => {
   const waves: P[] = [];
-  for (let tries = 0; tries < 400 && waves.length < 14; tries++) {
-    const at = { x: COAST + rand() * BAY.right, y: BAY.top + 6 + rand() * (HEIGHT - BAY.top - 12) };
-    if (onLand(at, -10) || Math.hypot(at.x - COMPASS.x, at.y - COMPASS.y) < 26 || waves.some((w) => Math.hypot(w.x - at.x, w.y - at.y) < 18)) continue;
+  for (let tries = 0; tries < 4000 && waves.length < 90; tries++) {
+    const at = { x: 8 + rand() * (WIDTH - 16), y: 8 + rand() * (HEIGHT - 16) };
+    if (onLand(at, -16) || Math.hypot(at.x - COMPASS.x, at.y - COMPASS.y) < COMPASS.r + 12 || waves.some((w) => Math.hypot(w.x - at.x, w.y - at.y) < 30)) continue;
     waves.push(at);
   }
-  const edge: P[] = [];
-  for (let x = BAY.right + 30; x < WIDTH - 20; x += 46 + rand() * 30) edge.push({ x, y: HEIGHT - 3.5 });
-  return [...waves.map((at) => wave(at, 0.9)), ...edge.map((at) => wave(at, 0.7))].join("");
+  return waves.map((at) => wave(at, 0.8 + rand() * 0.5)).join("");
 };
-
-export const COMPASS = { x: COAST + 32, y: (BAY.top + HEIGHT) / 2 + 2, r: 17 };
-export const CLOUDS: readonly P[] = [{ x: COAST + 18, y: 14 }, { x: BAY.right - 52, y: HEIGHT - 16 }, { x: WIDTH - 30, y: 10 }];
 
 const gardenPlot = (rand: () => number) => {
   const { x, y } = SPOTS.garden;
@@ -375,34 +499,27 @@ const gardenPlot = (rand: () => number) => {
 
 export const worldMapSvg = (): string => {
   const rand = random(SEED);
-  const coast = smoothClosed(
-    outline(
-      [{ x: COAST, y: COAST + 2 }, { x: WIDTH - COAST, y: COAST }, { x: WIDTH - COAST, y: HEIGHT - COAST }, { x: BAY.right, y: HEIGHT - COAST }, { x: BAY.right, y: BAY.top }, { x: COAST, y: BAY.top - 6 }],
-      [4, 5, 6, 4, 5, 4],
-      12,
-      rand,
-    ),
-  );
-  const grounds = REGIONS.filter((region) => region.ground).map((region) => ({ region, d: regionPath(region, rand) }));
+  const coast = tracedPath(offshore);
   const roads = roadsOf(rand);
   const decor = placeDecor(rand, roads);
-  const shades: Record<Ground, string> = { plains: c.plainsShade, forest: c.forestShade, beach: c.beachShade, highlands: c.highlandsShade, ruins: c.ruinsShade, mountains: c.mountainsShade, desert: c.desertShade };
-  const meadows = Array.from({ length: Math.round(WIDTH / 40) }, () => ({ x: COAST + rand() * (WIDTH - 2 * COAST), y: COAST + rand() * (HEIGHT - 2 * COAST), w: 14 + rand() * 20 }))
-    .filter((p) => onLand(p, 12) && edgeGap(p, regionAt(p)) > p.w + 4)
-    .map((p) => ({ region: regionAt(p), svg: `<ellipse cx="${n(p.x)}" cy="${n(p.y)}" rx="${n(p.w)}" ry="${n(p.w * 0.45)}" fill="${shades[groundOf(regionAt(p))]}" opacity="0.7"/>` }));
-  const meadowsIn = (region: Region) => meadows.filter((meadow) => meadow.region === region).map((meadow) => meadow.svg);
-  const fills: Record<Ground, string> = { plains: c.plains, forest: c.forest, beach: c.beach, highlands: c.highlands, ruins: c.ruins, mountains: c.mountains, desert: c.desert };
+  const fills: Record<Ground, string> = { garden: c.garden, plains: c.plains, forest: c.forest, beach: c.beach, highlands: c.highlands, ruins: c.ruins, outpost: c.outpost, mountains: c.mountains, desert: c.desert };
+  const shades: Record<Ground, string> = { garden: c.gardenShade, plains: c.plainsShade, forest: c.forestShade, beach: c.beachShade, highlands: c.highlandsShade, ruins: c.ruinsShade, outpost: c.outpostShade, mountains: c.mountainsShade, desert: c.desertShade };
+  const meadows = Array.from({ length: 90 }, () => ({ x: rand() * WIDTH, y: rand() * HEIGHT, w: 14 + rand() * 20 }))
+    .map((p) => ({ ...p, ...nearest(p) }))
+    .filter((p) => onLand(p, p.w + RIM) && p.gap > p.w)
+    .map((p) => `<ellipse cx="${n(p.x)}" cy="${n(p.y)}" rx="${n(p.w)}" ry="${n(p.w * 0.45)}" fill="${shades[p.region.ground]}" opacity="0.7"/>`);
   return [
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${WIDTH} ${HEIGHT}" width="${WIDTH}" height="${HEIGHT}">`,
     `<defs><clipPath id="land"><path d="${coast}"/></clipPath></defs>`,
     `<rect width="${WIDTH}" height="${HEIGHT}" fill="${c.sea}"/>`,
-    `<path d="${coast}" fill="none" stroke="${c.seaDeep}" stroke-width="16" opacity="0.5" transform="translate(0 2)"/>`,
+    `<path d="${coast}" fill="none" stroke="${c.seaDeep}" stroke-width="22" opacity="0.5" stroke-linejoin="round" transform="translate(0 2)"/>`,
     seaDecor(rand),
-    `<path d="${coast}" fill="none" stroke="${c.foam}" stroke-width="7"/>`,
-    `<path d="${coast}" fill="${c.plains}"/>`,
+    `<path d="${coast}" fill="none" stroke="${c.foam}" stroke-width="8" stroke-linejoin="round"/>`,
     `<g clip-path="url(#land)">`,
-    ...meadowsIn(REGIONS[0]),
-    ...grounds.flatMap(({ region, d }) => [`<path d="${d}" fill="${fills[groundOf(region)]}" stroke="${c.border}" stroke-width="1.4" stroke-dasharray="5 3" stroke-linecap="round"/>`, ...meadowsIn(region)]),
+    ...REGIONS.map((region) => `<path d="${regionPath(region)}" fill="${fills[region.ground]}" stroke="${c.border}" stroke-width="1.4" stroke-dasharray="5 3" stroke-linecap="round"/>`),
+    ...meadows,
+    `<path d="${coast}" fill="none" stroke="${c.border}" stroke-width="${RIM * 2 + 1.6}" stroke-linejoin="round"/>`,
+    `<path d="${coast}" fill="none" stroke="${c.sand}" stroke-width="${RIM * 2}" stroke-linejoin="round"/>`,
     gardenPlot(rand),
     ...roads.filter((road) => !road.shut).map((road) => `<path d="${road.d}" fill="none" stroke="${c.roadEdge}" stroke-width="7" stroke-linecap="round"/>`),
     ...roads.filter((road) => !road.shut).map((road) => `<path d="${road.d}" fill="none" stroke="${c.road}" stroke-width="4.6" stroke-linecap="round"/>`),
@@ -411,7 +528,7 @@ export const worldMapSvg = (): string => {
     `</g>`,
     `<path d="${coast}" fill="none" stroke="${c.ink}" stroke-width="1.6" stroke-linejoin="round"/>`,
     compass(COMPASS, COMPASS.r),
-    ...CLOUDS.map((at, i) => cloud(at, i === 1 ? 1.1 : 0.9)),
+    ...CLOUDS.map((at) => cloud(at, at.size)),
     `</svg>`,
   ].join("\n");
 };

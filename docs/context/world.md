@@ -460,8 +460,10 @@ class. The Lv. 30 gear and the Elixirs are Daniel Kim's.
 **World map**:
 The overview of every field, with the Garden as one spot, the maps joined
 by their portals, each map's recommended level, where you are, and how
-many people are on each map now. It is drawn as an island (coast, sea,
-trees, sand, a compass) and opens at the same framing as before; pinch,
+many people are on each map now. It is drawn as one island, close to
+square, each area its own patch of ground, the road winding from the Garden
+in the south-west to The Desert in the north-east. It opens on where you
+are, not the whole island; pinch,
 the +/- buttons or "Show the whole map" zoom it out and in, and a drag
 pans it.
 _Avoid_: atlas, overview (in copy)

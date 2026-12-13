@@ -70,24 +70,10 @@ appId: au.org.sow.theshed
     visible:
       id: world-map-window
     timeout: 15000
-# The whole map in the window, then drag the board left until The Mountains 3 shows (the fit is small on a phone held
-# upright, and The Mountains are at its right end).
+# The whole map in the window: the island fits a phone held upright, so every place is in view with nothing to drag.
 - tapOn:
     id: world-map-fit
     waitToSettleTimeoutMs: 2000
-- repeat:
-    times: 10
-    while:
-      notVisible:
-        id: world-map-spot-mountains3
-    commands:
-      - swipe:
-          from:
-            id: world-map-window
-          direction: LEFT
-          duration: 600
-      - waitForAnimationToEnd:
-          timeout: 2000
 - assertVisible:
     id: world-map-spot-mountains3
 - takeScreenshot: "${OUT}/check-plains-mountains-world-map"

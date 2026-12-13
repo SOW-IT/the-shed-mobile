@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { PLAINS } from "../../../shared/plains";
-import { HEIGHT, type MapPlace, REGION_TITLE_DROP, REGIONS, regionTitleX, SPOTS, WIDTH } from "./worldMapLayout";
+import { mapWindowHeight } from "./hudLayout";
+import { HEIGHT, type MapPlace, REGIONS, SPOTS, WIDTH } from "./worldMapLayout";
 import {
   type Box,
   canZoom,
@@ -9,6 +10,7 @@ import {
   COMPACT_LABEL_SIZE,
   COMPACT_MARK,
   detailAt,
+  DOT,
   fitCamera,
   fitScale,
   isFit,
@@ -93,6 +95,14 @@ describe("the World map's camera", () => {
     expect(zoomAt(start, 0.01, { x: 0, y: 0 }, PHONE, range).scale).toBe(range.least);
     expect(fitScale({ width: 100, height: 100 })).toBe(MIN_SCALE);
     expect(zoomRange({ width: 3000, height: 3000 }, 1.4)).toEqual({ least: 1.4, most: 2.8 });
+  });
+
+  test("fit all shows the whole board on every iPhone held sideways, the smallest (375 high) too", () => {
+    for (const screen of [375, 390, 393, 402, 430, 440]) {
+      const window = { width: 619, height: mapWindowHeight(screen, HEIGHT) };
+      const fit = fitCamera(window, zoomRange(window, 1));
+      expect(HEIGHT * fit.scale, `${screen} high`).toBeLessThanOrEqual(window.height + 1e-9);
+    }
   });
 
   test("fit all shows the whole board inside the window", () => {
@@ -186,7 +196,10 @@ describe("the World map's marks as you zoom", () => {
     expect(markScale(MAX_SCALE)).toBe(MAX_SCALE);
     expect(detailAt(COMPACT_BELOW)).toBe("full");
     expect(detailAt(COMPACT_BELOW - 0.01)).toBe("compact");
-    expect(markScale(MIN_SCALE)).toBe(COMPACT_MARK);
+    expect(markScale(0.5)).toBe(COMPACT_MARK);
+    // On the smallest phones the marks shrink a little more: a dot is still 16 px or more, and text stays 10.
+    expect(markScale(MIN_SCALE)).toBeLessThan(COMPACT_MARK);
+    expect(DOT * markScale(MIN_SCALE)).toBeGreaterThanOrEqual(16);
     expect(COMPACT_LABEL_SIZE).toBeGreaterThanOrEqual(10);
     expect(12 * COMPACT_BELOW).toBeGreaterThanOrEqual(10);
     expect(shortName("The Plains 3")).toBe("3");
@@ -233,7 +246,8 @@ describe("the World map's marks as you zoom", () => {
     for (const scale of scales.filter(regionTitlesShown)) {
       const camera = { scale, x: 0, y: 0 };
       for (const region of REGIONS) {
-        const title = at(regionTitleBox(scale, region.title), onScreen(camera, { x: regionTitleX(region), y: (region.top ?? 0) + REGION_TITLE_DROP }));
+        if (!region.titleAt) continue;
+        const title = at(regionTitleBox(scale, region.title), onScreen(camera, region.titleAt));
         for (const place of places) {
           const boxes = spotBoxes(scale, titleOf(place));
           const there = onScreen(camera, SPOTS[place]);

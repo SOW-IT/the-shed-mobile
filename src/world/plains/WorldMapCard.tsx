@@ -10,7 +10,7 @@ import { usePanelInsets } from "./MenuPanel";
 import { PopIn } from "./PopIn";
 import { TapBox } from "./TapBox";
 import { CARD_PADDING, mapWindowHeight, mapWindowWidth, worldBoardWidth, worldMapZoom } from "./hudLayout";
-import { HEIGHT, LOCKED_SPOTS, type MapPlace, peopleOn, REGION_TITLE_DROP, REGIONS, regionOf, regionTitleX, SPOTS, WIDTH } from "./worldMapLayout";
+import { HEIGHT, LOCKED_SPOTS, type MapPlace, peopleOn, REGIONS, regionOf, SPOTS, WIDTH } from "./worldMapLayout";
 import {
   type Camera,
   canZoom,
@@ -43,7 +43,7 @@ const WORLD_MAP_ART = require("../../../assets/images/plains/world-map.png") as 
 type Place = MapPlace;
 type Spot = { id: Place; title: string; level: string | null; x: number; y: number };
 
-const dotStyleOf = (id: Place) => (id === "garden" ? "garden" : (regionOf(id)?.ground ?? "field"));
+const dotStyleOf = (id: Place) => regionOf(id)?.ground ?? "plains";
 
 const spots = (): Spot[] => [
   { id: "garden", title: "The Garden", level: null, ...SPOTS.garden },
@@ -213,8 +213,8 @@ export const WorldMapCard = ({ here, onClose, teleport, counts }: { here: "garde
           <View ref={board} style={[styles.board, { width: window.width, height: window.height }]} testID="world-map-window">
             <View style={[styles.world, { left: camera.x, top: camera.y, width: WIDTH * scale, height: HEIGHT * scale }]} testID="world-map-board">
               <Image source={WORLD_MAP_ART} style={styles.art} resizeMode="stretch" accessibilityIgnoresInvertColors />
-              {(regionTitlesShown(scale) ? REGIONS : []).map((region) => (
-                <View key={region.title} pointerEvents="none" testID={`world-map-region-${region.ground ?? "plains"}`} style={[styles.fieldLabelWrap, sized.fieldLabelWrap, { width: 2 * regionTitleHalf(scale, region.title) * sized.titleM, left: regionTitleX(region) * scale - regionTitleHalf(scale, region.title) * sized.titleM, top: ((region.top ?? 0) + REGION_TITLE_DROP) * scale }]}>
+              {(regionTitlesShown(scale) ? REGIONS : []).map((region) => region.titleAt && (
+                <View key={region.title} pointerEvents="none" testID={`world-map-region-${region.ground}`} style={[styles.fieldLabelWrap, sized.fieldLabelWrap, { width: 2 * regionTitleHalf(scale, region.title) * sized.titleM, left: region.titleAt.x * scale - regionTitleHalf(scale, region.title) * sized.titleM, top: region.titleAt.y * scale }]}>
                   <Text style={[styles.fieldLabel, sized.fieldLabel]}>
                     {region.title}
                   </Text>
@@ -240,7 +240,7 @@ export const WorldMapCard = ({ here, onClose, teleport, counts }: { here: "garde
                       {mine && detail === "full" ? (
                         <View style={[styles.here, sized.here]} testID="world-map-here">
                           <Ionicons name="location" size={sized.hereIcon} color={hud.onAccent} />
-                          <Text style={[styles.hereText, sized.hereText]}>You are here</Text>
+                          <Text style={[styles.hereText, sized.hereText]} numberOfLines={1}>You are here</Text>
                         </View>
                       ) : null}
                       {mine && detail === "compact" ? <View style={[styles.hereRing, sized.hereRing]} testID="world-map-here" /> : null}
@@ -338,10 +338,11 @@ const sizesFor = (m: number, titleM: number, spacing: number) => ({
   titleM,
   fieldLabelWrap: { height: REGION_TITLE_TALL * titleM, borderRadius: (REGION_TITLE_TALL / 2) * titleM },
   fieldLabel: { fontSize: REGION_TITLE_FONT * titleM, letterSpacing: spacing * titleM },
-  here: { top: -26 * m, paddingHorizontal: 8 * m },
+  // As wide as `spotBoxes` says: left to itself it takes the place's name's width, and wrapped over a short one.
+  here: { top: -26 * m, width: 90 * m },
   hereIcon: 12 * m,
   hereText: { fontSize: readable(10 * m) },
-  hereRing: { top: -HERE_RING, width: (DOT + 2 * HERE_RING) * m, height: (DOT + 2 * HERE_RING) * m, borderRadius: (DOT / 2 + HERE_RING) * m },
+  hereRing: { top: -HERE_RING * m, width: (DOT + 2 * HERE_RING) * m, height: (DOT + 2 * HERE_RING) * m, borderRadius: (DOT / 2 + HERE_RING) * m },
   count: { left: -16 * m, top: -4 * m, paddingHorizontal: 4 * m },
   countIcon: 9 * m,
   countText: { fontSize: readable(10 * m) },
@@ -363,11 +364,12 @@ const styles = StyleSheet.create({
   spotPress: { alignItems: "center" },
   dot: { borderWidth: 2, borderColor: garden.ink, alignItems: "center", justifyContent: "center" },
   gardenDot: { backgroundColor: colours.gardenSpot },
-  fieldDot: { backgroundColor: colours.fieldSpot },
+  plainsDot: { backgroundColor: colours.fieldSpot },
   forestDot: { backgroundColor: colours.forestSpot },
   beachDot: { backgroundColor: colours.beachSpot },
   highlandsDot: { backgroundColor: colours.highlandsSpot },
   ruinsDot: { backgroundColor: colours.ruinsSpot },
+  outpostDot: { backgroundColor: colours.outpostSpot },
   mountainsDot: { backgroundColor: colours.mountainsSpot },
   desertDot: { backgroundColor: colours.desertSpot },
   fieldLabelWrap: { position: "absolute", alignItems: "center", justifyContent: "center", backgroundColor: mapArt.labelPaper, borderWidth: 1, borderColor: mapArt.border },
@@ -378,7 +380,7 @@ const styles = StyleSheet.create({
   countText: { color: garden.ink, fontWeight: "800" },
   spotTitle: { color: garden.ink, fontWeight: "800", textShadowColor: mapArt.halo, textShadowRadius: 3, textShadowOffset: { width: 0, height: 0 } },
   level: { color: garden.ink, fontWeight: "700", textShadowColor: mapArt.halo, textShadowRadius: 3, textShadowOffset: { width: 0, height: 0 } },
-  here: { position: "absolute", flexDirection: "row", alignItems: "center", gap: 2, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, backgroundColor: hud.accent },
+  here: { position: "absolute", flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 2, paddingVertical: 2, borderRadius: 999, backgroundColor: hud.accent },
   hereText: { color: hud.onAccent, fontWeight: "800" },
   askScrim: { position: "absolute", left: 0, right: 0, top: 0, bottom: 0, backgroundColor: hud.scrim, alignItems: "center", justifyContent: "center" },
   ask: { backgroundColor: hud.card, borderRadius: 20, padding: CARD_PADDING, gap: 8, minWidth: 260, alignItems: "center" },
@@ -395,4 +397,4 @@ const styles = StyleSheet.create({
   askNoText: { color: hud.primary, fontSize: 15, fontWeight: "700" },
 });
 
-const DOT_STYLES = { garden: styles.gardenDot, field: styles.fieldDot, forest: styles.forestDot, beach: styles.beachDot, highlands: styles.highlandsDot, ruins: styles.ruinsDot, mountains: styles.mountainsDot, desert: styles.desertDot } as const;
+const DOT_STYLES = { garden: styles.gardenDot, plains: styles.plainsDot, forest: styles.forestDot, beach: styles.beachDot, highlands: styles.highlandsDot, ruins: styles.ruinsDot, outpost: styles.outpostDot, mountains: styles.mountainsDot, desert: styles.desertDot } as const;

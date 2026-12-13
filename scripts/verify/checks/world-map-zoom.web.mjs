@@ -13,12 +13,11 @@ const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
 const OUT = arg("out") ?? "check-world-map-zoom";
 const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
 const TIMEOUT_MS = 60_000;
-// HEIGHT in src/world/plains/worldMapLayout.ts: the branch row moved down 10 for The Outpost (#877).
-const BOARD_HEIGHT = 308;
+// HEIGHT in src/world/plains/worldMapLayout.ts.
+const BOARD_HEIGHT = 765;
 const LEAST_LABEL_PX = 10;
 // Below this scale the map leaves out its region names (REGION_TITLES_FROM in src/world/plains/worldMapView.ts). The
-// whole map fits a 667x375 window below it since The Mountains and The Desert made the map 1,410 wide (#877, #878), so zoomed
-// all the way out only the places' names are left to measure.
+// whole map fits a 667x375 window at about 0.35, so zoomed all the way out only the places' names are left to measure.
 const REGION_TITLES_FROM = 0.6;
 const QUIET_FRAMES = 6;
 
@@ -108,10 +107,11 @@ try {
   await notice.waitFor();
   await expect(page, "zoomed out, tapping the locked Forest 1 says what level it needs", ((await notice.textContent()) ?? "").includes("Reach Lv. 9 to go to The Forest 1."));
 
-  await page.getByTestId("world-map-zoom-in").click();
-  await scaleBecomes(page, { above: fit + 0.01, below: 0 });
-  await page.getByTestId("world-map-zoom-in").click();
-  await scaleBecomes(page, { above: opening + 0.01, below: 0 });
+  // Three taps (0.35, 0.52, 0.79, 1.18) from the whole map to closer than it opened.
+  for (let tap = 0, at = fit; tap < 3; tap++, at = await scaleOf(page)) {
+    await page.getByTestId("world-map-zoom-in").click();
+    await scaleBecomes(page, { above: at + 0.01, below: 0 });
+  }
   const closer = await scaleOf(page);
   await expect(page, `Zoom in goes past the opening scale (${closer.toFixed(2)})`, closer > opening);
   await expect(page, "zoomed in round where you are, 'You are here' stays in the window", inside(await boxOf(page, "world-map-here"), await boxOf(page, "world-map-window")));

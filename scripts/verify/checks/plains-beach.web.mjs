@@ -4,6 +4,7 @@ import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
 import { BEACH_PERSON, person } from "../../lib/sweepSeedData.mjs";
+import { panInto } from "../../lib/plainsBossCheck.mjs";
 
 const arg = (name) => {
   const index = process.argv.indexOf(`--${name}`);
@@ -105,7 +106,7 @@ const arriveIn = async (page, title) => {
 const teleportFromGarden = async (page, map, title) => {
   await page.getByTestId("world-map-open").click();
   await page.getByTestId("world-map").waitFor();
-  await page.getByTestId(`world-map-spot-${map}`).scrollIntoViewIfNeeded();
+  await panInto(page, `world-map-spot-${map}`);
   await page.getByTestId(`world-map-spot-${map}`).click();
   await page.getByTestId("teleport-yes").click();
   await page.getByTestId("world-me").waitFor({ state: "detached" });
@@ -128,7 +129,7 @@ try {
   await page.getByTestId("world-map-open").click();
   await page.getByTestId("world-map").waitFor();
   await expect(page, "the World map's window fits a 667x375 phone held sideways", insideWindow(page));
-  await page.getByTestId("world-map-spot-beach2").scrollIntoViewIfNeeded();
+  await panInto(page, "world-map-spot-beach2");
   await expect(page, 'the World map shows "The Beach" region', page.getByTestId("world-map-board").getByText("The Beach", { exact: true }).isVisible());
   await expect(page, "The Beach 1 and 2 are open to a Lv. 15 player", (await page.getByTestId("world-map-locked-beach1").count()) + (await page.getByTestId("world-map-locked-beach2").count()) === 0);
   await expect(page, "The Beach 1 reads Lv. 13-14", page.getByTestId("world-map-spot-beach1").getByText("Lv. 13-14", { exact: true }).isVisible());
@@ -186,5 +187,5 @@ try {
 }
 
 for (const failure of failures) console.log(`✘ ${failure}`);
-console.log(failures.length === 0 ? "Plains beach: the World map shows The Beach under the main road, The Forest 1's branch gate walks into The Beach 1 and its near gate back beside it, and the World map teleports a Lv. 15 player to The Beach 2." : `${failures.length} check(s) failed.`);
+console.log(failures.length === 0 ? "Plains beach: the World map shows The Beach on the south coast, The Forest 1's branch gate walks into The Beach 1 and its near gate back beside it, and the World map teleports a Lv. 15 player to The Beach 2." : `${failures.length} check(s) failed.`);
 process.exit(failures.length === 0 ? 0 : 1);

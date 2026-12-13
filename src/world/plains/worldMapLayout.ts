@@ -2,41 +2,43 @@ import type { PlainsMap } from "../../../shared/plains";
 
 export type MapPlace = "garden" | PlainsMap;
 type At = { x: number; y: number };
-type Region = { title: string; from: number; to: number; top?: number; titleX?: number; ground: "forest" | "beach" | "highlands" | "ruins" | "mountains" | "desert" | null };
+type Ground = "garden" | "plains" | "forest" | "beach" | "highlands" | "ruins" | "outpost" | "mountains" | "desert";
+/**
+ * An area of the island: the places in it, whose ground the art draws round their spots and roads. `titleAt` is the
+ * middle of its name's top edge, or null for an area of one place, whose own name says it.
+ */
+type Region = { title: string; places: readonly MapPlace[]; titleAt: At | null; ground: Ground };
 type LockedSpot = At & { id: string; title: string; note: string; closed: string; from: MapPlace };
 
-const TOP_ROW = 62;
-const MIDDLE_ROW = 140;
-const BRANCH_ROW = 258;
-
-export const HEIGHT = 308;
+export const WIDTH = 810;
+export const HEIGHT = 765;
+/**
+ * One island (docs/plains/plans/map-layouts.md, "The World map"; Daniel, 13 Dec 2026: "more a square where the areas
+ * curve around"). A road leaves each map on the side its gate is on there, so a spot moves only together with that plan.
+ */
 export const SPOTS: Record<MapPlace, At> = {
-  garden: { x: 52, y: (TOP_ROW + MIDDLE_ROW) / 2 },
-  plains1: { x: 112, y: TOP_ROW },
-  plains2: { x: 182, y: MIDDLE_ROW },
-  plains3: { x: 252, y: TOP_ROW },
-  forest1: { x: 322, y: MIDDLE_ROW },
-  forest2: { x: 392, y: TOP_ROW },
-  forest3: { x: 462, y: MIDDLE_ROW },
-  beach1: { x: 322, y: BRANCH_ROW },
-  beach2: { x: 432, y: BRANCH_ROW },
-  highlands1: { x: 532, y: TOP_ROW },
-  highlands2: { x: 602, y: MIDDLE_ROW },
-  highlands3: { x: 672, y: TOP_ROW },
-  ruins1: { x: 602, y: BRANCH_ROW },
-  ruins2: { x: 732, y: BRANCH_ROW },
-  ruins3: { x: 822, y: BRANCH_ROW },
-  // The Outpost sits between the three maps it joins (Daniel, 10 Dec): The Ruins 2, The Highlands 3 and The Mountains 1.
-  outpost: { x: 762, y: 150 },
-  // The Mountains run on from The Outpost, low and to the right; The Desert curves round above them, from The Mountains 3
-  // to its far end (Daniel, 10 Dec: "the desert should curve above the mountains in the map"). No road from The Highlands 3
-  // to The Desert 1 (Daniel, 11 Dec).
-  mountains1: { x: 872, y: 150 },
-  mountains2: { x: 982, y: BRANCH_ROW },
-  mountains3: { x: 1092, y: 150 },
-  desert1: { x: 942, y: TOP_ROW },
-  desert2: { x: 1052, y: 44 },
-  desert3: { x: 1162, y: TOP_ROW },
+  garden: { x: 120, y: 680 },
+  plains1: { x: 235, y: 665 },
+  plains2: { x: 345, y: 640 },
+  plains3: { x: 460, y: 595 },
+  forest1: { x: 575, y: 540 },
+  forest2: { x: 685, y: 480 },
+  forest3: { x: 665, y: 375 },
+  beach1: { x: 575, y: 645 },
+  beach2: { x: 690, y: 655 },
+  highlands1: { x: 545, y: 410 },
+  highlands2: { x: 400, y: 450 },
+  highlands3: { x: 295, y: 370 },
+  ruins1: { x: 345, y: 540 },
+  ruins2: { x: 190, y: 470 },
+  ruins3: { x: 175, y: 575 },
+  outpost: { x: 175, y: 355 },
+  mountains1: { x: 300, y: 240 },
+  mountains2: { x: 395, y: 325 },
+  mountains3: { x: 505, y: 235 },
+  desert1: { x: 525, y: 130 },
+  desert2: { x: 640, y: 110 },
+  desert3: { x: 740, y: 165 },
 };
 export const ROADS: readonly (readonly [MapPlace, MapPlace])[] = [
   ["garden", "plains1"],
@@ -64,27 +66,22 @@ export const ROADS: readonly (readonly [MapPlace, MapPlace])[] = [
 ];
 export const LOCKED_SPOTS: readonly LockedSpot[] = [];
 export const REGIONS: readonly Region[] = [
-  { title: "The Plains", from: 0, to: 287, ground: null },
-  { title: "The Forest", from: 287, to: 497, ground: "forest" },
-  { title: "The Highlands", from: 497, to: 810, ground: "highlands" },
-  { title: "The Beach", from: 200, to: 520, top: 190, titleX: 232, ground: "beach" },
-  { title: "The Desert", from: 810, to: 1230, titleX: 890, ground: "desert" },
-  { title: "The Ruins", from: 540, to: 850, top: 190, titleX: 777, ground: "ruins" },
-  { title: "The Mountains", from: 850, to: 1230, top: 120, titleX: 982, ground: "mountains" },
+  { title: "The Garden", places: ["garden"], titleAt: null, ground: "garden" },
+  { title: "The Plains", places: ["plains1", "plains2", "plains3"], titleAt: { x: 435, y: 645 }, ground: "plains" },
+  { title: "The Forest", places: ["forest1", "forest2", "forest3"], titleAt: { x: 670, y: 530 }, ground: "forest" },
+  { title: "The Beach", places: ["beach1", "beach2"], titleAt: { x: 620, y: 695 }, ground: "beach" },
+  { title: "The Highlands", places: ["highlands1", "highlands2", "highlands3"], titleAt: { x: 430, y: 390 }, ground: "highlands" },
+  { title: "The Ruins", places: ["ruins1", "ruins2", "ruins3"], titleAt: { x: 240, y: 520 }, ground: "ruins" },
+  { title: "The Outpost", places: ["outpost"], titleAt: null, ground: "outpost" },
+  { title: "The Mountains", places: ["mountains1", "mountains2", "mountains3"], titleAt: { x: 415, y: 270 }, ground: "mountains" },
+  { title: "The Desert", places: ["desert1", "desert2", "desert3"], titleAt: { x: 640, y: 160 }, ground: "desert" },
 ];
-export const WIDTH = Math.max(...REGIONS.filter((region) => region.top === undefined).map((region) => region.to));
-export const REGION_TITLE_DROP = 8;
-export const regionTitleX = (region: Region) => region.titleX ?? (region.from + region.to) / 2;
 
 export const SPOT_HALF_WIDTH = 45;
 export const SPOT_ABOVE = 40;
 export const SPOT_BELOW = 48;
 
-export const regionOf = (place: MapPlace): Region | undefined => {
-  const at = SPOTS[place];
-  const inside = REGIONS.filter((region) => at.x >= region.from && at.x <= region.to && (region.top === undefined || at.y >= region.top));
-  return inside[inside.length - 1];
-};
+export const regionOf = (place: MapPlace): Region | undefined => REGIONS.find((region) => region.places.includes(place));
 
 export const peopleOn = (counts: Readonly<Record<string, number>> | undefined, place: MapPlace): number | null => {
   const here = counts?.[place] ?? 0;

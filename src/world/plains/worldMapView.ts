@@ -7,12 +7,15 @@ type ZoomRange = { least: number; most: number };
 type Detail = "full" | "compact";
 export type Box = { left: number; right: number; top: number; bottom: number };
 
-export const MIN_SCALE = 0.5;
+/** The whole board in the smallest phone's window: 267 high on a 375-point screen held sideways. */
+export const MIN_SCALE = 0.345;
 const REGION_TITLES_FROM = 0.6;
 export const MAX_SCALE = 2;
 export const ZOOM_STEP = 1.5;
 export const COMPACT_BELOW = 0.9;
 export const COMPACT_MARK = 0.75;
+/** Below this the compact marks shrink with the board, or a spot's name would touch the mark under it. */
+const SHRINK_BELOW = 0.43;
 export const COMPACT_LABEL_SIZE = 10;
 export const DRAG_TAP_GRACE_MS = 250;
 const WHEEL_ZOOM_RATE = 0.01;
@@ -102,7 +105,7 @@ export const wheelCamera = (camera: Camera, wheel: Wheel, window: Size, range: Z
 
 export const detailAt = (scale: number): Detail => (scale < COMPACT_BELOW ? "compact" : "full");
 
-export const markScale = (scale: number) => (detailAt(scale) === "compact" ? COMPACT_MARK : scale);
+export const markScale = (scale: number) => (detailAt(scale) === "compact" ? COMPACT_MARK * Math.min(1, scale / SHRINK_BELOW) : scale);
 
 export const shortName = (title: string) => title.match(/\d+$/)?.[0] ?? title.replace(/^The /, "");
 
@@ -119,7 +122,8 @@ export const spotBoxes = (scale: number, title: string): SpotBoxes => {
   const dot = box(r, -r, r);
   if (detailAt(scale) === "compact") {
     const half = Math.max(7, shortName(title).length * 3.3);
-    return { dot, badge: { left: -16, right: -3, top: -r - 4, bottom: -r + 8 }, here: box(r + HERE_RING, -r - HERE_RING, r + HERE_RING), labels: [box(half, r + 2, r + 2 + COMPACT_LABEL_SIZE + 2)] };
+    const under = r + 4 * m;
+    return { dot, badge: { left: -r + 2 - 16 * m, right: -3, top: -r + 2, bottom: -r + 17 }, here: box(r + HERE_RING * m, -r - HERE_RING * m, r + HERE_RING * m), labels: [box(half, under, under + COMPACT_LABEL_SIZE + 2)] };
   }
   return { dot, badge: { left: -30 * m, right: -4 * m, top: -18 * m, bottom: -2 * m }, here: box(45 * m, -40 * m, -23 * m), labels: [box(37 * m, 18 * m, 34 * m), box(25 * m, 34 * m, 48 * m)] };
 };
