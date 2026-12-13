@@ -29,7 +29,8 @@ export type Dark = {
   named: (view: FieldView, at: { x: number; z: number }, monster?: MonsterKind) => number;
 };
 
-const glows = (monster: MonsterKind | undefined) => monster !== undefined && MONSTERS[monster].glows === true;
+/** A monster that glows (the glow-worm) or is a light (the cave wisp) is seen anywhere. */
+const glows = (monster: MonsterKind | undefined) => monster !== undefined && (MONSTERS[monster].glows === true || MONSTERS[monster].light !== undefined);
 
 const CALM_CHECK_MS = 100;
 const FAINT = 0.5;

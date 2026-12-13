@@ -1,5 +1,5 @@
 import type { ImageSourcePropType } from "react-native";
-import { CAVE_REACH, caveOf, PLAINS, PUDDLE_MS, type PlainsMap, type treesOf } from "../../../shared/plains";
+import { CAVE_REACH, caveOf, MONSTERS, ownLightShare, PLAINS, PUDDLE_MS, type PlainsMap, type treesOf } from "../../../shared/plains";
 import type { WorldSettingValue } from "../settings";
 import type { FieldView } from "./usePlainsRoom";
 
@@ -55,11 +55,20 @@ export const lightAt = (lights: readonly Light[], at: Spot) =>
 /** A beaten glow-worm's puddle: how brightly it glows now, going out as a crystal does. */
 export const puddleGlow = (puddle: { at: number }, now: number, calm: boolean) => lampGlow(puddle.at + PUDDLE_MS, now, calm);
 
+/**
+ * Every light on a dark map now: its lamps, each fighter's own (`reach`, the setting's, scaled by `ownLightShare`: wider
+ * in a Crystal helmet, halved by the Crystal Spider's lights out), the puddles beaten glow-worms leave, and the cave
+ * wisps, which are lights themselves.
+ */
 export const lightsOf = (field: DarkField, view: FieldView, reach: number, calm: boolean): Light[] => {
   const until = field.litUntil(view);
   return [
     ...field.lamps.map((lamp, n) => ({ x: lamp.x, z: lamp.z, reach: lamp.reach, glow: lampGlow(until[n] ?? 0, view.now, calm) })),
-    ...[view.me, ...view.others].map((fighter) => ({ x: fighter.x, z: fighter.z, reach, glow: 1 })),
+    ...[view.me, ...view.others].map((fighter) => ({ x: fighter.x, z: fighter.z, reach: reach * ownLightShare(fighter, view.now), glow: 1 })),
+    ...view.monsters.flatMap((monster) => {
+      const light = MONSTERS[monster.kind].light;
+      return light === undefined ? [] : [{ x: monster.x, z: monster.z, reach: light, glow: 1 }];
+    }),
     ...view.effects.flatMap((effect) => (effect.kind === "puddle" ? [{ x: effect.x, z: effect.z, reach: CAVE_REACH.puddle, glow: puddleGlow(effect, view.now, calm) }] : [])),
   ].filter((light) => light.glow > 0);
 };

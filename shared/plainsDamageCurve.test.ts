@@ -47,8 +47,8 @@ const averageHits = (level: number, foe: MonsterKind) => {
 };
 
 describe("basic hits to kill a monster around your level", () => {
-  test("the yardstick: a Lv. 47 player fights the scorpion, a Lv. 50 one the glow-worm (The Caverns 1), a Lv. 35 one the stone golem, with the Lv. 40, 50 and 30 weapons; from Lv. 52 the sand worm, The Caverns' pale newt at 53 and crystal crab at 56, the vulture at 57 and the boulder bug from 58, with the Lv. 60 weapon from 60", () => {
-    expect([5, 15, 25, 35, 47, 50, 52, 53, 56, 57, 58, 65].map(foeOf)).toEqual(["red-snail", "ribboned-pig", "bat", "stone-golem", "scorpion", "glow-worm", "sand-worm", "pale-newt", "crystal-crab", "vulture", "boulder-bug", "boulder-bug"]);
+  test("the yardstick: a Lv. 47 player fights the scorpion, a Lv. 50 one the glow-worm (The Caverns 1), a Lv. 35 one the stone golem, with the Lv. 40, 50 and 30 weapons; from Lv. 52 the sand worm, The Caverns' pale newt at 53 and crystal crab at 56, the vulture at 57, the boulder bug from 58, the cave wisp at 61 and the spiderling from 63, with the Lv. 60 weapon from 60", () => {
+    expect([5, 15, 25, 35, 47, 50, 52, 53, 56, 57, 58, 61, 63, 65].map(foeOf)).toEqual(["red-snail", "ribboned-pig", "bat", "stone-golem", "scorpion", "glow-worm", "sand-worm", "pale-newt", "crystal-crab", "vulture", "boulder-bug", "cave-wisp", "spiderling", "spiderling"]);
     expect([5, 15, 35, 47, 50, 59, 60].map((level) => bestWeapon(level, level < JOB_MIN_LEVEL ? "beginner" : "warrior"))).toEqual(["bronze-sword", "apprentice-greatsword", "champion-greatsword", "warlord-greatsword", "dragonslayer-greatsword", "dragonslayer-greatsword", "sunforged-greatsword"]);
   });
 
@@ -85,7 +85,7 @@ describe("basic hits to kill a monster around your level", () => {
       return Math.ceil(hp / ((min + max) / 2));
     };
     const bosses = (Object.keys(MONSTERS) as MonsterKind[]).filter((kind) => isBossKind(kind) && kind !== GIANT_SNAIL_KIND);
-    expect(Object.fromEntries(bosses.map((boss) => [boss, hits(boss)]))).toEqual({ "giant-monkey": 100, "giant-bull": 87, "golem-king": 67, "great-yeti": 52, "sand-wyrm": 59 });
+    expect(Object.fromEntries(bosses.map((boss) => [boss, hits(boss)]))).toEqual({ "giant-monkey": 100, "giant-bull": 87, "golem-king": 67, "great-yeti": 52, "sand-wyrm": 59, "crystal-spider": 60 });
     for (const boss of bosses) {
       expect(hits(boss), boss).toBeGreaterThanOrEqual(50);
       expect(hits(boss), boss).toBeLessThanOrEqual(100);
