@@ -2,8 +2,10 @@
 // Draws the dark's pictures (docs/plains/plans/caverns.md, "How the dark is drawn"):
 //   light-edge.png      the soft edge of every light, from litShare in src/world/plains/caveLight.ts. Run this again if that changes.
 //   dark-*.{jpg,png}    flat stand-ins for the test map only: a cave's ground, a stalagmite and a crystal, unlit and lit.
-//   field-caverns-1.jpg The Caverns 1's field, a stand-in drawn from its layout in shared/plains.ts: its rock where the
-//                       room has blocks, so the two can't disagree. Run this again if the layout changes.
+//   field-caverns-*.jpg The Caverns' fields, stand-ins drawn from their layouts in shared/plains.ts: rock where the
+//                       room has blocks, so the two can't disagree. Run this again if a layout changes.
+//   mole*.png, pale-newt*.png, crystal-crab*.png, boulder-bug*.png and their spoils: stand-ins for The Caverns 2's and
+//                       3's monsters until their painted art comes.
 //   node scripts/plains-cave-art.mjs
 import { writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -112,6 +114,47 @@ const caveField = (map) => {
   return { svg, width: W, height: H };
 };
 
+/**
+ * Stand-ins for The Caverns 2's and 3's monsters and spoils until their painted art comes (listed in the PR): flat
+ * shapes in the game's outline, facing left, on a 256 square (spoils 160 by 139).
+ */
+const sprite = (body, w = 256, h = 256) => `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><g stroke="${INK}" stroke-width="7" stroke-linejoin="round" stroke-linecap="round">${body}</g></svg>`;
+const shut = (x, y) => `<path d="M${x - 7} ${y - 7} l14 14 M${x + 7} ${y - 7} l-14 14" stroke-width="5"/>`;
+const mole = (beaten) =>
+  sprite(
+    beaten
+      ? `<ellipse cx="128" cy="170" rx="92" ry="58" fill="#6d5a4e"/><ellipse cx="128" cy="160" rx="56" ry="32" fill="#9a8577" stroke="none"/><path d="M62 118 l-14 -40 M86 108 l-4 -42 M170 108 l4 -42 M194 118 l14 -40" stroke="#efe0cf" stroke-width="12"/><circle cx="40" cy="170" r="16" fill="#f08aa4"/>${shut(80, 160)}${shut(108, 152)}`
+      : `<ellipse cx="136" cy="150" rx="96" ry="74" fill="#6d5a4e"/><ellipse cx="146" cy="168" rx="58" ry="40" fill="#9a8577" stroke="none"/><path d="M40 206 q-10 26 14 30 q16 -12 30 -2 M86 214 q-6 26 18 26 q14 -12 26 0" fill="#efe0cf"/><circle cx="46" cy="138" r="20" fill="#f08aa4"/><path d="M78 116 q8 -6 16 0" fill="none" stroke-width="6"/>`,
+  );
+const mound = sprite(`<path d="M24 214 Q60 120 128 108 Q196 120 232 214 Z" fill="#6b5442"/><circle cx="92" cy="170" r="11" fill="#8b735f"/><circle cx="150" cy="150" r="9" fill="#8b735f"/><circle cx="176" cy="190" r="12" fill="#8b735f"/><path d="M70 120 l-10 -16 M188 124 l12 -14" stroke-width="6"/>`);
+const newt = (beaten) =>
+  sprite(
+    beaten
+      ? `<path d="M30 190 Q120 150 230 196 Q120 216 30 190 Z" fill="#f2dfe0"/><path d="M42 174 l-14 -12 M42 190 l-18 4" stroke="#e89aac" stroke-width="8"/>${shut(64, 182)}`
+      : `<path d="M240 176 Q190 120 120 150 Q60 130 30 160 Q50 196 120 186 Q190 196 240 176 Z" fill="#f2dfe0"/><path d="M48 140 l-18 -18 M46 150 l-24 -6 M52 160 l-22 8" stroke="#e89aac" stroke-width="8"/><path d="M90 186 l-8 26 M160 188 l8 24" stroke-width="8"/><circle cx="58" cy="150" r="7" fill="#dfe6ee"/>`,
+  );
+const crab = (beaten) =>
+  sprite(
+    beaten
+      ? `<path d="M40 150 Q128 250 216 150 Z" fill="#7fb6d6"/><path d="M70 150 l-14 -40 M110 150 l-6 -46 M150 150 l6 -46 M190 150 l14 -40" stroke-width="9"/>${shut(104, 176)}${shut(152, 176)}`
+      : `<path d="M50 176 L72 104 L104 128 L128 84 L154 128 L188 100 L208 176 Z" fill="#9fd4ef"/><path d="M72 104 L104 128 L128 84" fill="none" stroke="#e8f8ff" stroke-width="5"/><path d="M60 176 l-20 34 M96 180 l-8 36 M162 180 l8 36 M198 176 l20 34" stroke-width="8"/><circle cx="30" cy="132" r="26" fill="#7fb6d6"/><circle cx="226" cy="140" r="18" fill="#7fb6d6"/><path d="M104 104 v-30 M150 104 v-30" stroke-width="6"/><circle cx="104" cy="70" r="8" fill="#fff"/><circle cx="150" cy="70" r="8" fill="#fff"/>`,
+  );
+const bug = (state) =>
+  sprite(
+    state === "curled"
+      ? `<circle cx="128" cy="150" r="92" fill="#8f8577"/><path d="M50 108 Q128 64 206 108 M40 150 Q128 104 216 150 M50 194 Q128 148 206 194" fill="none" stroke-width="6"/>`
+      : state === "beaten"
+        ? `<path d="M30 140 Q128 250 226 140 Z" fill="#8f8577"/><path d="M60 140 l-10 -30 M96 140 l-4 -34 M160 140 l4 -34 M196 140 l10 -30" stroke-width="8"/>${shut(80, 170)}`
+        : `<path d="M22 196 Q34 92 128 84 Q222 92 234 196 Z" fill="#8f8577"/><path d="M72 196 Q76 110 92 92 M128 196 V86 M184 196 Q180 110 164 92" fill="none" stroke-width="6"/><path d="M40 200 l-6 20 M90 200 l-2 22 M166 200 l2 22 M216 200 l6 20" stroke-width="8"/><path d="M30 120 q-20 -30 -10 -50 M40 112 q-6 -36 12 -48" fill="none" stroke-width="5"/>`,
+  );
+const spoil = (body) => sprite(body, 160, 139);
+const SPOILS = {
+  "mole-claw": spoil(`<path d="M40 112 Q50 40 120 26 Q86 66 84 116 Z" fill="#efe0cf"/>`),
+  "newt-tail": spoil(`<path d="M30 100 Q60 30 120 50 Q140 70 110 90 Q90 70 70 90 Q60 110 30 100 Z" fill="#f2dfe0"/>`),
+  "crystal-shard": spoil(`<path d="M60 120 L48 60 L80 14 L112 60 L100 120 Z" fill="#9fd4ef"/><path d="M68 60 L80 26 L84 112" fill="none" stroke="#e8f8ff" stroke-width="5"/>`),
+  "bug-plate": spoil(`<path d="M20 100 Q80 20 140 100 Q80 70 20 100 Z" fill="#8f8577"/>`),
+};
+
 const PICTURES = [
   { name: "light-edge.png", svg: edge(), width: 256, height: 256 },
   { name: "dark-ground.jpg", svg: field(), width: 1376, height: 768 },
@@ -119,6 +162,21 @@ const PICTURES = [
   { name: "dark-crystal.png", svg: crystal({ side: "#56749a", front: "#6c8db3", shine: "#8fb0d0", ink: INK, rays: false }), width: 300, height: 384 },
   { name: "dark-crystal-lit.png", svg: crystal({ side: "#6fdfee", front: "#9bf3fb", shine: "#f2ffff", ink: "#ffffff", rays: true }), width: 300, height: 384 },
   { name: "field-caverns-1.jpg", ...caveField("caverns1") },
+  { name: "field-caverns-2.jpg", ...caveField("caverns2") },
+  { name: "field-caverns-3.jpg", ...caveField("caverns3") },
+  ...[
+    ["mole.png", mole(false)],
+    ["mole-dying.png", mole(true)],
+    ["mole-mound.png", mound],
+    ["pale-newt.png", newt(false)],
+    ["pale-newt-dying.png", newt(true)],
+    ["crystal-crab.png", crab(false)],
+    ["crystal-crab-dying.png", crab(true)],
+    ["boulder-bug.png", bug("standing")],
+    ["boulder-bug-curled.png", bug("curled")],
+    ["boulder-bug-dying.png", bug("beaten")],
+  ].map(([name, svg]) => ({ name, svg, width: 256, height: 256 })),
+  ...Object.entries(SPOILS).map(([id, svg]) => ({ name: `${id}.png`, svg, width: 160, height: 139 })),
 ];
 
 const { chromium } = await import("playwright");

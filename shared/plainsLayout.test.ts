@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { addFighter, advance, arrivalSpot, BOSS_FIRST_MAX_MS, inBounds, lockOn, newField, newFighter, PLAINS, PLAINS_MAPS, steer, walkStep, type PlainsMap } from "./plains";
+import { isBlocked } from "./plainsGround";
 
 const T0 = 1_000_000;
 const FAR = 99;
@@ -59,7 +60,8 @@ const BEFORE: Partial<Record<PlainsMap, string>> = {
   // Taken again for The Caverns 1's gate (its hunter arrives through the last gate); without the gate it still gives 67758058.
   mountains3: "1d559aa9",
   desert1: "169e348a",
-  desert2: "65fc7099",
+  // Taken again for The Caverns 2's sinkhole (its hunter arrives through the last gate); without it it still gives 65fc7099.
+  desert2: "b42dd069",
   desert3: "7bd6b429",
   outpost: "27b93f91",
 };
@@ -69,12 +71,26 @@ describe("a map's own layout (docs/plains/plans/map-layouts.md)", () => {
     expect(replay(map)).toBe(before);
   });
 
-  test.each(PLAINS_MAPS)("%s: you can walk to its edges and no further", (map) => {
+  // The Caverns 3's corners are rock (docs/plains/plans/caverns/layouts.mjs): its own test below.
+  test.each(PLAINS_MAPS.filter((map) => map !== "caverns3"))("%s: you can walk to its edges and no further", (map) => {
     const low = inBounds({ x: -FAR, z: -FAR }, map);
     const high = inBounds({ x: FAR, z: FAR }, map);
     const { minX, maxX, minZ, maxZ } = PLAINS[map].layout.edges;
     expect([low, high]).toEqual([{ x: minX, z: minZ }, { x: maxX, z: maxZ }]);
     if (PLAINS[map].layout.round === 0) expect([low, high]).toEqual([{ x: -11.4, z: -8 }, { x: 11.4, z: 9.3 }]);
     expect(walkStep(high, { x: 1, z: 1 }, 1, map)).toEqual(high);
+  });
+
+  test("caverns3: its corners are rock, so a walk to a far corner stops on the open ground beside it, inside the edges", () => {
+    const { minX, maxX, minZ, maxZ } = PLAINS.caverns3.layout.edges;
+    for (const corner of [{ x: -FAR, z: -FAR }, { x: FAR, z: FAR }, { x: -FAR, z: FAR }, { x: FAR, z: -FAR }]) {
+      const at = inBounds(corner, "caverns3");
+      expect(at.x).toBeGreaterThanOrEqual(minX);
+      expect(at.x).toBeLessThanOrEqual(maxX);
+      expect(at.z).toBeGreaterThanOrEqual(minZ);
+      expect(at.z).toBeLessThanOrEqual(maxZ);
+      expect(isBlocked(PLAINS.caverns3.layout, at), JSON.stringify(corner)).toBe(false);
+      expect(Math.min(Math.abs(at.x - minX), Math.abs(at.x - maxX), Math.abs(at.z - minZ), Math.abs(at.z - maxZ)), JSON.stringify(corner)).toBeCloseTo(0, 6);
+    }
   });
 });

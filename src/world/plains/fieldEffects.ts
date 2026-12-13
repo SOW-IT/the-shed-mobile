@@ -98,7 +98,7 @@ export const effectsOf = (
       return mine > 0 ? [...corpse, { id: id(), kind: "exp", amount: mine, x: event.x, z: event.z, at }] : corpse;
     }
     if (event.kind === "hit") {
-      const damage: Effect = { id: id(), kind: "damage", x: event.x, z: event.z, text: `${event.damage}`, at, mine: false, ...(event.crit ? { crit: true } : {}) };
+      const damage: Effect = { id: id(), kind: "damage", x: event.x, z: event.z, text: event.shell ? `🛡${event.damage}` : `${event.damage}`, at, mine: false, ...(event.crit ? { crit: true } : {}), ...(event.shell ? { shell: true as const } : {}) };
       // A Piercing Arrow is one arrow however many it hits: its `shot` draws it, and each hit only waits for it.
       const shot = event.from && event.skill !== "piercingarrow" ? shotOf(event.skill, where(event.by)?.job) : null;
       return shot && event.from ? [{ id: id(), kind: "shot", shot, from: event.from, to: { x: event.x, z: event.z }, monster: event.monster, ...shotAt(event, event.by), ...(event.burst === undefined ? {} : { burst: event.burst }) }, damage] : [damage];

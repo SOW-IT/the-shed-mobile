@@ -1,0 +1,304 @@
+import { describe, expect, test } from "vitest";
+import {
+  addFighter,
+  advance,
+  arrivalSpot,
+  buried,
+  type FieldEvent,
+  type Kills,
+  levelToEnter,
+  lockOn,
+  MONSTERS,
+  newField,
+  newFighter,
+  PLAINS,
+  questsOn,
+  QUESTS,
+  recommendedLabel,
+  SHELL_TAKES,
+  shellTakes,
+  STEP_MS,
+  type Field,
+  type Monster,
+  type MonsterKind,
+  type PlainsMap,
+} from "./plains";
+import { isBlocked } from "./plainsGround";
+
+const START = 50_000;
+const EAST = Math.PI / 2;
+const WEST = -Math.PI / 2;
+
+const distance = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
+
+/** A spot on a map drawn as in docs/plains/plans/caverns/layouts.mjs: x right and z down from its top-left corner. */
+const on = (map: PlainsMap, x: number, z: number) => ({ x: PLAINS[map].layout.edges.minX + x, z: PLAINS[map].layout.edges.minZ + z });
+
+const quiet = (map: PlainsMap) => {
+  const field = newField(map, START, 3);
+  field.monsters = [];
+  field.respawns = [];
+  return field;
+};
+
+const monster = (kind: MonsterKind, at: { x: number; z: number }, heading = 0, id = 7): Monster => ({
+  id,
+  kind,
+  x: at.x,
+  z: at.z,
+  heading,
+  moving: false,
+  hp: MONSTERS[kind].hp,
+  chasing: null,
+  farSince: null,
+  wanderTo: null,
+  restUntil: Number.POSITIVE_INFINITY,
+  damage: {},
+  hitAt: 0,
+  stunUntil: 0,
+  push: null,
+  bornAt: START - 5000,
+});
+
+/** A fighter who doesn't go down while a test runs: their HP topped up before each step. */
+const sturdy = (field: Field, id: string, at: { x: number; z: number }, heading = EAST) => {
+  addFighter(field, newFighter(id, { level: 55, exp: 0 }, at, field.now));
+  field.fighters[id].heading = heading;
+};
+
+const run = (field: Field, ms: number, each?: (events: FieldEvent[]) => void) => {
+  const until = field.now + ms;
+  while (field.now < until) {
+    for (const f of Object.values(field.fighters)) f.hp = Math.max(f.hp, 5000);
+    const events = advance(field, Math.min(until, field.now + STEP_MS));
+    each?.(events);
+  }
+};
+
+const swing = (field: Field, id = "me") => {
+  field.fighters[id].input.attack = true;
+  const events: FieldEvent[] = [];
+  run(field, 700, (step) => events.push(...step));
+  field.fighters[id].input.attack = false;
+  return events.filter((e): e is Extract<FieldEvent, { kind: "hit" }> => e.kind === "hit");
+};
+
+describe("The Caverns 2 and 3 (docs/plains/plans/caverns.md, build plan, 3)", () => {
+  test("gates: The Caverns 1's west to The Caverns 2's east, its west to The Caverns 3's east, and its roof up to The Desert 2's sinkhole, each with a way back", () => {
+    expect(PLAINS.caverns1.portals.map((p) => [p.to, p.side])).toEqual([["mountains3", "E"], ["caverns2", "W"]]);
+    expect(PLAINS.caverns2.portals.map((p) => [p.to, p.side])).toEqual([["caverns1", "E"], ["caverns3", "W"], ["desert2", "N"]]);
+    expect(PLAINS.caverns3.portals.map((p) => [p.to, p.side])).toEqual([["caverns2", "E"]]);
+    expect(PLAINS.desert2.portals.find((p) => p.to === "caverns2")).toMatchObject({ side: "S", title: "The Caverns 2" });
+    const pairs: [PlainsMap, PlainsMap][] = [["caverns1", "caverns2"], ["caverns2", "caverns3"], ["caverns2", "desert2"]];
+    for (const [a, b] of pairs) {
+      for (const [map, from] of [[a, b], [b, a]] as const) {
+        const at = arrivalSpot(map, from);
+        expect(isBlocked(PLAINS[map].layout, at), `${map} from ${from}`).toBe(false);
+        expect(distance(at, PLAINS[map].portals.find((p) => p.to === from) ?? { x: Number.NaN, z: Number.NaN }), `${map} from ${from}`).toBeCloseTo(1.7, 6);
+      }
+    }
+  });
+
+  test("Lv. 50-55 and 55-60, teleport from Lv. 50 and 55; dark, with crystals on open ground, and daylight only under The Desert 2's sinkhole", () => {
+    expect(["caverns2", "caverns3"].map((map) => recommendedLabel(map as PlainsMap))).toEqual(["Lv. 50-55", "Lv. 55-60"]);
+    expect(levelToEnter("caverns2")).toBe(50);
+    expect(levelToEnter("caverns3")).toBe(55);
+    for (const map of ["caverns2", "caverns3"] as const) {
+      const spec = PLAINS[map];
+      for (const spot of [spec.start, spec.signpost ?? spec.start, ...(spec.cave?.crystals ?? [])]) expect(isBlocked(spec.layout, spot), `${map} ${JSON.stringify(spot)}`).toBe(false);
+    }
+    expect(PLAINS.caverns2.cave?.crystals).toHaveLength(3);
+    expect(PLAINS.caverns3.cave?.crystals).toHaveLength(4);
+    expect(PLAINS.caverns2.cave?.daylight).toMatchObject(on("caverns2", 16.5, 0.6));
+    expect(PLAINS.caverns3.cave?.daylight).toBeUndefined();
+  });
+
+  test("three of the easiest, two of the middle and one of the hardest on each; three quests each, 8/5/2, 15/10/5 and 24/16/8 kills of the map's mix", () => {
+    expect(PLAINS.caverns2.monsters).toEqual(["glow-worm", "glow-worm", "glow-worm", "mole", "mole", "pale-newt"]);
+    expect(PLAINS.caverns3.monsters).toEqual(["pale-newt", "pale-newt", "pale-newt", "crystal-crab", "crystal-crab", "boulder-bug"]);
+    for (const map of ["caverns2", "caverns3"] as const) {
+      const kinds = [...new Set(PLAINS[map].monsters)];
+      expect(questsOn(map).map((id) => kinds.map((kind) => (QUESTS[id].goal as Kills)[kind]))).toEqual([
+        [8, 5, 2],
+        [15, 10, 5],
+        [24, 16, 8],
+      ]);
+    }
+    expect(questsOn("caverns2").map((id) => QUESTS[id].coins)).toEqual([14, 16, 16]);
+    expect(questsOn("caverns3").map((id) => QUESTS[id].coins)).toEqual([16, 16, 18]);
+  });
+});
+
+describe("the mole: under ground until it comes up under you", () => {
+  const MIDDLE = on("caverns2", 16.5, 9);
+
+  test("under ground nobody can hit it or lock on to it; it hunts whoever comes within 6, comes up under them after its ring, and hurts them", () => {
+    const field = quiet("caverns2");
+    sturdy(field, "me", { x: MIDDLE.x - 1.2, z: MIDDLE.z });
+    field.monsters = [monster("mole", MIDDLE)];
+    const mole = field.monsters[0];
+    expect(buried(mole, field.now)).toBe(true);
+    lockOn(field, "me", mole.id);
+    expect(field.fighters.me.lockedOn).toBeNull();
+    // A swing right at it in its first moments passes over the mound.
+    expect(swing(field).filter((hit) => hit.monster === mole.id)).toEqual([]);
+    expect(mole.chasing).toBe("me");
+    const landed: FieldEvent[] = [];
+    run(field, 2000, (events) => landed.push(...events.filter((e) => e.kind === "landed" || e.kind === "hurt")));
+    expect(landed.some((e) => e.kind === "landed" && e.monster === mole.id && e.move === "burrow")).toBe(true);
+    expect(landed.some((e) => e.kind === "hurt" && e.fighter === "me")).toBe(true);
+  });
+
+  test("it comes up dizzy for 2.5 seconds, the time to hit it, then digs back down", () => {
+    const field = quiet("caverns2");
+    sturdy(field, "me", { x: MIDDLE.x - 3, z: MIDDLE.z });
+    field.monsters = [monster("mole", MIDDLE)];
+    const mole = field.monsters[0];
+    let upAt: number | null = null;
+    run(field, 3000, () => {
+      if (upAt === null && !buried(mole, field.now)) upAt = field.now;
+    });
+    expect(upAt).not.toBeNull();
+    const up = upAt ?? 0;
+    expect(mole.dazedUntil).toBe(up + (MONSTERS.mole.digs?.upMs ?? 0));
+    // Up: a swing lands, and it can be locked on to.
+    field.fighters.me.x = mole.x - 1.2;
+    field.fighters.me.z = mole.z;
+    field.fighters.me.heading = EAST;
+    lockOn(field, "me", mole.id);
+    expect(field.fighters.me.lockedOn).toBe(mole.id);
+    expect(swing(field).some((hit) => hit.monster === mole.id)).toBe(true);
+    run(field, up + 2500 - field.now + STEP_MS);
+    expect(buried(mole, field.now)).toBe(true);
+  });
+});
+
+describe("the pale newt: blind, it hunts in the dark and sleeps in the light", () => {
+  const map = "caverns2";
+  const crystal = PLAINS.caverns2.cave?.crystals[1] ?? { id: "", x: 0, z: 0 };
+  const near = { x: crystal.x + 1.5, z: crystal.z - 1 };
+
+  test("in the dark it goes after whoever is within 5 without being hit", () => {
+    const field = quiet(map);
+    sturdy(field, "me", { x: near.x + 3, z: near.z });
+    field.monsters = [monster("pale-newt", near)];
+    run(field, 200);
+    expect(field.monsters[0].chasing).toBe("me");
+  });
+
+  test("in a lit crystal's light it lets go and sleeps where it is; hit, it wakes and fights back, light or not", () => {
+    const field = quiet(map);
+    sturdy(field, "me", { x: near.x + 3, z: near.z });
+    field.monsters = [monster("pale-newt", near)];
+    const newt = field.monsters[0];
+    run(field, 200);
+    expect(newt.chasing).toBe("me");
+    field.lit = { [crystal.id]: field.now + 60_000 };
+    run(field, 1000);
+    expect(newt.chasing).toBeNull();
+    const asleepAt = { x: newt.x, z: newt.z };
+    run(field, 3000);
+    expect({ x: newt.x, z: newt.z }).toEqual(asleepAt);
+    field.fighters.me.x = newt.x - 1.2;
+    field.fighters.me.z = newt.z;
+    field.fighters.me.heading = EAST;
+    expect(swing(field).some((hit) => hit.monster === newt.id)).toBe(true);
+    run(field, 1000);
+    expect(newt.chasing).toBe("me");
+  });
+});
+
+describe("the crystal crab: its shell takes 40% of a hit from the front or sides, none from behind", () => {
+  const at = on("caverns3", 24, 10);
+
+  test("shellTakes: from ahead or either side, not from behind it", () => {
+    const crab = { kind: "crystal-crab" as const, ...at, heading: EAST, move: null };
+    expect(shellTakes(crab, { x: at.x + 1, z: at.z })).toBe(true);
+    expect(shellTakes(crab, { x: at.x, z: at.z + 1 })).toBe(true);
+    expect(shellTakes(crab, { x: at.x, z: at.z - 1 })).toBe(true);
+    expect(shellTakes(crab, { x: at.x - 1, z: at.z })).toBe(false);
+    expect(shellTakes(crab, { x: at.x - 1, z: at.z + 0.6 })).toBe(false);
+    expect(shellTakes({ ...crab, kind: "pale-newt" }, { x: at.x + 1, z: at.z })).toBe(false);
+  });
+
+  test("a swing from in front is marked as the shell's and lands 60% of what the same roll from behind does", () => {
+    const hitFrom = (side: number) => {
+      const field = quiet("caverns3");
+      sturdy(field, "me", { x: at.x + side * 1.2, z: at.z }, side > 0 ? WEST : EAST);
+      field.monsters = [monster("crystal-crab", at, EAST)];
+      return swing(field).find((hit) => hit.monster === 7);
+    };
+    const front = hitFrom(1);
+    const behind = hitFrom(-1);
+    expect(front?.shell).toBe(true);
+    expect(behind?.shell).toBeUndefined();
+    // The same seed rolls the same hit on both sides.
+    expect(front?.damage).toBe(Math.max(1, Math.round((behind?.damage ?? 0) * (1 - SHELL_TAKES))));
+  });
+
+  test("it turns to face whoever it chases; after its claw snap it is stuck for 1.5 seconds and can't turn", () => {
+    const field = quiet("caverns3");
+    sturdy(field, "me", { x: at.x + 2, z: at.z });
+    field.monsters = [monster("crystal-crab", at, WEST)];
+    const crab = field.monsters[0];
+    crab.chasing = "me";
+    run(field, 100);
+    expect(crab.heading).toBeCloseTo(EAST, 6);
+    let landedAt: number | null = null;
+    run(field, 3000, (events) => {
+      if (landedAt === null && events.some((e) => e.kind === "landed" && e.monster === crab.id)) landedAt = field.now;
+    });
+    expect(landedAt).not.toBeNull();
+    expect(crab.stunUntil).toBeGreaterThanOrEqual((landedAt ?? 0) + 1500);
+  });
+
+  test("stuck after the snap, it keeps facing where it snapped as you walk behind it, and turns once it is free", () => {
+    const field = quiet("caverns3");
+    sturdy(field, "me", { x: at.x + 2, z: at.z });
+    field.monsters = [monster("crystal-crab", at, EAST)];
+    const crab = field.monsters[0];
+    crab.chasing = "me";
+    let landed = false;
+    run(field, 3000, (events) => {
+      landed ||= events.some((e) => e.kind === "landed" && e.monster === crab.id);
+    });
+    expect(landed).toBe(true);
+    // Run until the next snap lands, then step round behind it at once.
+    landed = false;
+    while (!landed) run(field, STEP_MS, (events) => (landed = events.some((e) => e.kind === "landed" && e.monster === crab.id)));
+    const facing = crab.heading;
+    const free = crab.stunUntil;
+    field.fighters.me.x = crab.x - Math.sin(facing) * 1.2;
+    field.fighters.me.z = crab.z - Math.cos(facing) * 1.2;
+    run(field, 1000);
+    expect(crab.heading).toBe(facing);
+    run(field, free - field.now + 300);
+    expect(Math.cos(crab.heading - facing)).toBeLessThan(0);
+  });
+});
+
+describe("the boulder bug: it curls up, rolls, bounces off a wall once and ends on its back", () => {
+  test("its roll stopped short by a wall turns off it and rolls on for what is left; then it lies on its back for 2 seconds", () => {
+    const field = quiet("caverns3");
+    const wall = PLAINS.caverns3.layout.edges.maxX;
+    const at = { x: wall - 3, z: on("caverns3", 0, 10).z };
+    sturdy(field, "me", { x: wall - 0.6, z: at.z });
+    field.monsters = [monster("boulder-bug", { x: at.x - 1, z: at.z }, EAST)];
+    const bug = field.monsters[0];
+    bug.chasing = "me";
+    const steps: number[] = [];
+    let ended: number | null = null;
+    let curledHit = false;
+    run(field, 4000, (events) => {
+      if (bug.move?.step !== undefined && !steps.includes(bug.move.step)) steps.push(bug.move.step);
+      if (bug.move && shellTakes(bug, field.fighters.me)) curledHit = true;
+      if (ended === null && events.some((e) => e.kind === "landed" && e.monster === bug.id) && bug.move === null && steps.includes(2)) ended = field.now;
+    });
+    expect(steps).toContain(2);
+    expect(curledHit).toBe(true);
+    expect(bug.x).toBeLessThan(wall - 1);
+    expect(ended).not.toBeNull();
+    expect(bug.dazedUntil).toBe((ended ?? 0) + (MONSTERS["boulder-bug"].move?.recoverMs ?? 0));
+    expect(shellTakes(bug, field.fighters.me)).toBe(false);
+  });
+});

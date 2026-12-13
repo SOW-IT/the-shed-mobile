@@ -16,7 +16,13 @@ type Gait = (typeof MONSTERS)[keyof typeof MONSTERS]["gait"];
 type MonsterMotion = { lift: number; glide: number; tilt: number; ring: number; high: number; flap: number; /** On a dark map: how solid its body is drawn, and its level and HP bar. */ seen?: number; named?: number; stomp?: number | null; windup?: number | null; flown?: number | null };
 
 /** `moveKind` and `flightMs`: the pose of the move it is making, when that isn't its one move (a boss's, or a star's throw). */
-type MonsterStill = { k: number; kind: SeenMonster["kind"]; right: boolean; hit: boolean; hp: number; stomp: number | null; windup?: number | null; flown?: number | null; bare?: boolean; flying?: boolean; /** Its level in light letters, for a dark map. */ pale?: boolean; moveKind?: MoveKind; flightMs?: number };
+type MonsterStill = { k: number; kind: SeenMonster["kind"]; right: boolean; hit: boolean; hp: number; stomp: number | null; windup?: number | null; flown?: number | null; bare?: boolean; flying?: boolean; /** Its level in light letters, for a dark map. */ pale?: boolean; moveKind?: MoveKind; flightMs?: number; /** Drawn otherwise than standing (The Caverns' monsters). */ state?: MonsterState | null };
+
+/**
+ * "buried": a mole under ground, drawn as its mound with no level or HP bar; "curled": a boulder bug rolled up for its
+ * roll; "back": a boulder bug rolled out, on its back; "asleep": a pale newt sleeping in the light, with a "z" over it.
+ */
+export type MonsterState = "buried" | "curled" | "back" | "asleep";
 
 const HIT_OPACITY = 0.55;
 const INCH_STRETCH = 0.2;
@@ -119,11 +125,18 @@ export const MovingMonsterArt = memo(function MovingMonsterArt({ motion, locked,
 
 type Moved = { body: AnimatedStyle<ImageStyle>; shadow: AnimatedStyle<ViewStyle>; ring: AnimatedStyle<ViewStyle>; arrow: AnimatedStyle<ViewStyle>; label: AnimatedStyle<ViewStyle> };
 
-const MonsterBody = ({ k, kind, hit, hp, stomp, bare = false, flying = false, pale = false, locked, pose }: Omit<MonsterStill, "moveKind" | "flightMs"> & { locked: boolean; pose: Moved }) => {
+const stateArt = (kind: SeenMonster["kind"], state: MonsterState | null) => {
+  const art = ART[kind];
+  if (state === "buried") return art.buried ?? art.source;
+  if (state === "curled") return art.curled ?? art.source;
+  return state === "back" ? art.dying : art.source;
+};
+
+const MonsterBody = ({ k, kind, hit, hp, stomp, bare = false, flying = false, pale = false, state = null, locked, pose }: Omit<MonsterStill, "moveKind" | "flightMs"> & { locked: boolean; pose: Moved }) => {
   const spec = MONSTERS[kind];
   const art = ART[kind];
   const winged = flyingArt(kind, flying);
-  const source = winged ? (art.flying ?? art.source) : art.source;
+  const source = winged ? (art.flying ?? art.source) : stateArt(kind, state);
   const boss = isBossKind(kind);
   const width = artWidth(kind, flying, k);
   const height = width * art.aspect;
@@ -166,7 +179,12 @@ const MonsterBody = ({ k, kind, hit, hp, stomp, bare = false, flying = false, pa
       ) : null}
       <Reanimated.View style={[styles.shadow, { left: -width * 0.4, top: -width * 0.08, width: width * 0.8, height: width * 0.16, borderRadius: width }, pose.shadow]} />
       <Reanimated.Image source={source} style={[{ position: "absolute", left: -width / 2, top: -height, width, height, opacity: hit ? HIT_OPACITY : 1 }, pose.body]} />
-      {bare ? null : (
+      {state === "asleep" ? (
+        <Text style={[styles.sleep, pale && styles.pale, { left: width * 0.1, top: -height - 14 }]} testID="plains-monster-asleep">
+          z z
+        </Text>
+      ) : null}
+      {bare || state === "buried" ? null : (
         <Reanimated.View style={[styles.label, pose.label]}>
           <Text style={[styles.monsterLevel, boss && styles.bossLevel, pale && styles.pale, { left: boss ? -70 : -40, top: -height - 30 }]}>{boss ? `${spec.name} Lv. ${spec.level}` : `Lv. ${spec.level}`}</Text>
           <HpBar k={k} top={-height - 30 + LABEL_TO_HP_BAR} share={hpShare(hp, spec.hp)} boss={boss} />
@@ -188,4 +206,5 @@ const styles = StyleSheet.create({
   label: { position: "absolute", left: 0, top: 0 },
   eyes: { position: "absolute" },
   eye: { position: "absolute", backgroundColor: colours.darkEyes },
+  sleep: { position: "absolute", width: 40, color: garden.ink, fontSize: 13, fontWeight: "900", fontStyle: "italic" },
 });

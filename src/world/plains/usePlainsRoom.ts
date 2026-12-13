@@ -26,6 +26,7 @@ import {
   jobMotion,
   needsTarget,
   outOfReach,
+  buried,
   KNOCKBACK,
   knockFor,
   dragFor,
@@ -98,7 +99,7 @@ const FLASH_KEEP_MS = 2000;
 
 
 export type Effect =
-  | { id: number; kind: "damage"; x: number; z: number; text: string; at: number; mine: boolean; crit?: boolean; poison?: true }
+  | { id: number; kind: "damage"; x: number; z: number; text: string; at: number; mine: boolean; crit?: boolean; poison?: true; /** A shell took some of it: grey, with a small shield. */ shell?: true }
   | { id: number; kind: "label"; text: string; at: number; tone: "gold" | "plain" }
   | { id: number; kind: "spoil"; item: SpoilId; x: number; z: number; at: number }
   | { id: number; kind: "drop"; item: GearId; to: string; x: number; z: number; at: number }
@@ -699,7 +700,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
       if (!stalled && !seenMe.dead && now >= guardUntil && ws && !lunging) {
         // A monster mid-move doesn't hurt on touch in the room, so it doesn't bump you here either.
         // A stunned monster doesn't hurt on touch in the room either.
-        const touching = shownMonsters.find((m) => !outOfReach(m, now) && !gone.has(m.id) && !spawning({ now }, m) && !m.move && !(m.dazedUntil !== undefined && now < m.dazedUntil) && Math.hypot(m.x - me.x, m.z - me.z) < TOUCH_RANGE);
+        const touching = shownMonsters.find((m) => !outOfReach(m, now) && !buried(m, now) && !gone.has(m.id) && !spawning({ now }, m) && !m.move && !(m.dazedUntil !== undefined && now < m.dazedUntil) && Math.hypot(m.x - me.x, m.z - me.z) < TOUCH_RANGE);
         if (touching) {
           localGuard = now + BUMP_GUARD_MS;
           // Rage, and Fortress while it lasts: nothing knocks you back.
