@@ -329,6 +329,16 @@ covers. Its **round** goes up whenever the shape or the gates change, and an
 app a round behind can't play that map until it updates (since 13 Dec 2026).
 _Avoid_: bounds (for the shape), version (for the round)
 
+**Block**:
+Ground in a layout that nobody can stand on: thicket, cliff, wall, water or
+mesa. Walkers go round it and fliers over it; arrows and spells cross it
+(since 13 Dec 2026; no map has one yet).
+_Avoid_: obstacle, collider; trunk (a tree's, which is its own thing)
+
+**Keep**:
+The part of a map a boss won't leave, where its layout gives it one.
+_Avoid_: arena, leash
+
 **In sight**:
 What is near enough the view to be drawn at all: the box round the camera,
 moved two tiles at a time. Plants (since 4 Dec 2026) and butterflies (since 9

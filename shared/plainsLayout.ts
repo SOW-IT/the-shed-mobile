@@ -6,13 +6,24 @@ export const FENCE_Z = -8.5;
 export const FIELD_TOP = -8;
 
 /**
- * A map's own shape (docs/plains/plans/map-layouts.md). `edges`: the ground you can walk on. `art`: what its painted
- * field covers, a little past the edges and up over the fence to the sky.
+ * Ground nobody can stand on: thicket, cliff, wall, water or mesa, painted on the field. Fliers cross it in the air.
+ * An oval is `rx` across and `rz` up and down from its middle.
+ */
+export type Block = ({ shape: "box" } & MapBox) | { shape: "oval"; x: number; z: number; rx: number; rz: number };
+
+/**
+ * A map's own shape (docs/plains/plans/map-layouts.md). `edges`: the ground you can walk on, less its `blocks`. `art`:
+ * what its painted field covers, a little past the edges and up over the fence to the sky.
  *
  * `round`: which drawing of the map this is, raised whenever its shape or gates change. A phone says the round it has
  * when it joins, and the room takes only the one it is running: the two must agree on every wall and gate.
  */
-export type MapLayout = { round: number; edges: MapBox; art: MapBox };
+export type MapLayout = { round: number; edges: MapBox; art: MapBox; blocks: readonly Block[] };
+
+/** The side of a map a gate is on: N is a gap in the fence. */
+export type GateSide = "W" | "E" | "N" | "S";
+/** One step in from a gate on each side. */
+export const INWARD: Record<GateSide, { x: number; z: number }> = { W: { x: 1, z: 0 }, E: { x: -1, z: 0 }, N: { x: 0, z: 1 }, S: { x: 0, z: -1 } };
 
 const ART_PAST = { side: 0.6, top: 4, bottom: 0.3 };
 
@@ -24,7 +35,34 @@ const layout = (round: number, left: number, right: number, bottom: number): Map
   round,
   edges: { minX: left, maxX: right, minZ: FIELD_TOP, maxZ: bottom },
   art: { minX: left - ART_PAST.side, maxX: right + ART_PAST.side, minZ: FIELD_TOP - ART_PAST.top, maxZ: bottom + ART_PAST.bottom },
+  blocks: [],
 });
 
 /** The shape every map had before any had its own: 22.8 by 17.3 units. */
 export const FIRST_LAYOUT = layout(0, -11.4, 11.4, 9.3);
+
+/**
+ * How far a block against a map's edge carries on past it, so nobody walks along the edge between the two: a spot on a
+ * block's own border is open ground.
+ */
+const PAST_EDGE = 1;
+const TOUCHING = 1e-6;
+
+/**
+ * A map as docs/plains/plans/map-layouts/layouts.mjs draws it: `w` by `d` units, with everything measured from its top
+ * left corner (the fence is the top edge). `boxes` are `[x, z, w, d]` and `ovals` `[x, z, rx, rz]`. The map is centred
+ * across and hangs from the fence; `at` turns any other spot on the drawing into the game's units.
+ */
+export const drawnLayout = ({ round, w, d, boxes = [], ovals = [] }: { round: number; w: number; d: number; boxes?: readonly (readonly [number, number, number, number])[]; ovals?: readonly (readonly [number, number, number, number])[] }) => {
+  const at = (x: number, z: number) => ({ x: x - w / 2, z: z + FIELD_TOP });
+  const shape = layout(round, -w / 2, w / 2, FIELD_TOP + d);
+  const blocks: Block[] = [
+    ...boxes.map(([x, z, wide, deep]): Block => {
+      const from = at(x <= TOUCHING ? x - PAST_EDGE : x, z <= TOUCHING ? z - PAST_EDGE : z);
+      const to = at(x + wide >= w - TOUCHING ? x + wide + PAST_EDGE : x + wide, z + deep >= d - TOUCHING ? z + deep + PAST_EDGE : z + deep);
+      return { shape: "box", minX: from.x, maxX: to.x, minZ: from.z, maxZ: to.z };
+    }),
+    ...ovals.map(([x, z, rx, rz]): Block => ({ shape: "oval", ...at(x, z), rx, rz })),
+  ];
+  return { layout: { ...shape, blocks }, at };
+};

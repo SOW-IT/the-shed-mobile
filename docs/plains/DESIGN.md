@@ -2520,6 +2520,26 @@ Daniel, 13 Dec 2026 11:05am: "especially the maps, it is just the same size, sam
 - **Layout rounds.** `round` goes up whenever a map's shape or gates change. The phone's hello says the round it has (`layout`); the room takes only its own. It decides before it reads or saves anything for that person. Behind: `outdated`, and the phone shows "This map has changed. Update to play it." with Update and Back to the Garden (Daniel, 11:23am: "get a msg to update when they are on the older map"). From before this release, saying nothing: `denied`, which those apps show as "<map> isn't open to you right now." with Back to the Garden; they have no other words for it. Ahead, in the minutes between the two deploys: closed, and the phone tries again by itself.
 - **Tests:** `shared/plainsLayout.test.ts` plays a seeded two-person hunt of three and a half minutes on every map, a boss included, against fingerprints taken on 2.17.108. A map's line goes when its shape changes. `plainsRoom.test.ts` has the rounds, and the web check `plains-map-changed` plays each kind of app against the real room.
 
+## Blocks, the way round them, gates on any side (13 Dec 2026, `feat/plains-map-blocks`)
+
+The second groundwork PR of `docs/plains/plans/map-layouts.md`. No map uses any of it yet, so nothing you can see changes; the area PRs turn each map's drawing into its `layout`.
+
+**How to give a map a shape.** `drawnLayout({ round, w, d, boxes, ovals })` in `shared/plainsLayout.ts` takes the numbers as `map-layouts/layouts.mjs` draws them (from the top left corner) and hands back the `layout` and `at(x, z)`, which turns any other spot on the drawing (a gate, the signpost, trees, the boss) into the game's units. Raise `round` whenever the shape or a gate changes.
+
+**As built.**
+
+- **Blocks** (`MapLayout.blocks`): boxes and ovals nobody can stand on. `shared/plainsGround.ts` has the rules, run by the room and the phone alike. Every step, push and teleport goes through `moveTo`: it slides along a block, in steps short enough never to come out beyond the thinnest wall. A block against an edge carries on past it, so there is no gap to walk along.
+- **The way round** (`wayRound`): the turns of the shortest way, worked out once a layout. Tap to walk (`walkToward`) and a chasing or wandering monster use it. Walking by stick slides, as at an edge.
+- **Fliers** cross blocks in the air. One left with nobody to chase over a block flies on to the nearest open ground before it lands.
+- **Moves.** A lunge or charge stops at a block, and isn't started at someone behind one: the monster walks round instead. Star rings on a block and avalanche lanes one stands in are left out. Arrows, spells and swings cross blocks, as they cross trunks.
+- **Gates** can carry a `side` (W, E, N, S): you arrive a step in from it, and one on N opens a gap in the fence. Gates without one, on the first layout, arrive as before.
+- **Boss ground** (`boss.at`, `boss.keep`): where it wakes, and the box it won't leave. Someone who steps out of the box for `GIVE_UP_MS` is given up, and the boss walks back to `at`; until then it still makes its moves at them in range, so standing outside isn't a free shot.
+- **Monsters by ground.** `monsterCount` is today's number times the map's walkable ground against the first layout's (`groundShare`), at most 24. A map of the first shape has exactly as many as before, 20 at most.
+- **Not built:** the plan's named open spot for a flier pinned in a corner. Fliers pass over blocks, so the middle of the map does.
+- **Tests.** `shared/plainsGround.test.ts` draws a map only it has. `scripts/lib/plainsDrawnLayouts.test.mjs` puts all 21 approved drawings through the rules: every gate, signpost and boss by tap from every other, a monster chasing between every two gates, and everywhere someone could stand today coming out on open ground. The 21 maps in the game still replay as on 2.17.108.
+- **Measured.** One person alone, the mean distance to the nearest monster on each drawing is within 13% of the same map today. The room's step with four people in The Mountains 3: 15.1 µs on main, 15.3 now. On the shape with the most walls, The Ruins 2's, 124 µs, of the 50 ms a step has.
+- The boss checks read the map's gates and edges from the page (`plainsTrace`'s second argument), not a copy of their own.
+
 ## Next agent: start here
 
 1. **PR 1 and PR 2 are fully decided** (rounds 1 to 4, 3 Dec 2026). Build from the statuses above, not the recommendations: where they differ, the status wins.

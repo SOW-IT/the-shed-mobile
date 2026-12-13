@@ -23,11 +23,10 @@ const RUN_MS = 210_000;
 const ROUND_MIN_MS = 30_000;
 const ROUNDS = 3;
 const NEAR = 1.4;
-// Both boss maps' gates (NEAR_GATE and FAR_GATE in shared/plains.ts). The Warrior keeps GATE_CLEAR from them, so
+// The Warrior keeps GATE_CLEAR from every gate of the map (the page says where they are, `window.seen.ground`), so
 // neither its walk nor a charge's knock carries it off the map (CODING_STANDARDS.md): a pad is 0.8 across and takes
 // you only after 1.5 s on it (PORTAL_REACH, PORTAL_STAND_MS), and a step away follows any knock. 3.5 kept the walk
 // from a boss that stood by a gate, until its time ran out (9 Dec).
-const GATES = [{ x: -10.6, z: 7.6 }, { x: 10.6, z: -7.4 }];
 const GATE_CLEAR = 2.2;
 const WATCH_SLICE_MS = 1000;
 const STEP_MS = 150;
@@ -47,12 +46,11 @@ const FAR_BAND = { min: 4, max: 6.5 };
 // again: a Lv. 50 one could meet the Great Yeti half beaten and fall before a far move came (#920's CI).
 const DRINK_BELOW_HP = 400;
 const POTION_KEY = "1";
-// The map's edges (MAP_BOUNDS in shared/plains.ts), and how near both of one corner's counts as backed into it. Stepping
+// How near both of one corner's edges counts as backed into it. Stepping
 // away from the boss, or from the gate by that corner, only pushes into the fence there, and a boss that close makes no
-// far move: so the Warrior walks out along the fence until it is OUT_OF_CORNER_X from the middle.
-const EDGES = { x: 11.4, top: -8, bottom: 9.3 };
+// far move: so the Warrior walks out along the fence until it is OUT_OF_CORNER from the side it was backed against.
 const CORNER = 0.5;
-const OUT_OF_CORNER_X = 6;
+const OUT_OF_CORNER = 5.4;
 const OUT_OF_CORNER_STEPS = 14;
 const QUIET_FRAMES = 6;
 const ROOMY = { width: 900, height: 700 };
@@ -63,7 +61,7 @@ const ROOMY = { width: 900, height: 700 };
  * marks the phone drew for it.
  */
 const traceFrames = ({ kind, starMarks }) => {
-  window.seen = { me: null, boss: null, banners: [], now: 0 };
+  window.seen = { me: null, boss: null, banners: [], now: 0, ground: null };
   // The boss's own marks only: an eagle's dive ring in The Mountains 3 is a mark too (CodeRabbit on #880).
   const marks = () => (window.seen.boss ? document.querySelectorAll(`[data-testid="plains-move-mark-${window.seen.boss.id}"]`).length : 0);
   const telegraph = () => document.querySelector('[data-testid="plains-stomp-telegraph"]') !== null;
@@ -83,8 +81,9 @@ const traceFrames = ({ kind, starMarks }) => {
     stomp: () => window.seen.boss?.stompAt !== null && window.seen.boss?.stompAt !== undefined && !window.seen.boss.stompAgain && telegraph(),
     "second-stomp": () => window.seen.boss?.stompAgain === true && telegraph(),
   };
-  window.plainsTrace = (frame) => {
+  window.plainsTrace = (frame, ground) => {
     const seen = window.seen;
+    seen.ground = ground;
     seen.now = frame.now;
     seen.me = { x: frame.me.x, z: frame.me.z, hp: frame.me.hp, dead: frame.me.dead };
     const boss = frame.monsters.find((m) => m.kind === kind);
@@ -195,13 +194,15 @@ const stepWith = async (page, keys) => {
   for (const key of keys) await page.keyboard.up(key);
 };
 
+const groundOf = (page) => page.evaluate(() => window.seen.ground);
+
 /** The gate the Warrior stands within GATE_CLEAR of, if any. */
-const gateNear = (me) => GATES.find((gate) => Math.hypot(me.x - gate.x, me.z - gate.z) < GATE_CLEAR);
+const gateNear = (ground, me) => ground.gates.find((gate) => Math.hypot(me.x - gate.x, me.z - gate.z) < GATE_CLEAR);
 
 /** If the Warrior is near a gate, a step straight away from it. Whether it stepped. */
 const clearGate = async (page, minusZ) => {
   const me = await page.evaluate(() => window.seen.me);
-  const gate = me && gateNear(me);
+  const gate = me && gateNear(await groundOf(page), me);
   if (!gate) return false;
   await stepWith(page, keysFor(me.x - gate.x, me.z - gate.z, 0, minusZ));
   return true;
@@ -210,6 +211,7 @@ const clearGate = async (page, minusZ) => {
 /** Walks with the arrow keys, a short step at a time on the room's clock, until the Warrior stands within NEAR of the boss, never toward a gate. */
 const walkUpTo = async (page, minusZ, deadline) => {
   const until = Math.min(Date.now() + APPROACH_MS, deadline);
+  const ground = await groundOf(page);
   let side = 1;
   let last = null;
   while (Date.now() < until) {
@@ -229,7 +231,7 @@ const walkUpTo = async (page, minusZ, deadline) => {
     if (last.distance <= NEAR) return true;
     // A boss standing by a gate: wait for it to wander off rather than follow it there.
     const next = { x: at.me.x + Math.sign(dx) * 0.5, z: at.me.z + Math.sign(dz) * 0.5 };
-    if (gateNear(next)) {
+    if (gateNear(ground, next)) {
       await page.waitForFunction((at) => window.seen.now >= at, (await page.evaluate(() => window.seen.now)) + STEP_MS);
       continue;
     }
@@ -247,7 +249,8 @@ const walkUpTo = async (page, minusZ, deadline) => {
   return false;
 };
 
-const cornered = (me) => EDGES.x - Math.abs(me.x) < CORNER && (me.z - EDGES.top < CORNER || EDGES.bottom - me.z < CORNER);
+const fromSide = (edges, me) => Math.min(me.x - edges.minX, edges.maxX - me.x);
+const cornered = (edges, me) => fromSide(edges, me) < CORNER && (me.z - edges.minZ < CORNER || edges.maxZ - me.z < CORNER);
 
 /**
  * Out of a corner the boss has the Warrior backed into, along the fence. Whether it was in one. `look` runs after each
@@ -255,11 +258,12 @@ const cornered = (me) => EDGES.x - Math.abs(me.x) < CORNER && (me.z - EDGES.top 
  */
 const leaveCorner = async (page, minusZ, look) => {
   const at = await page.evaluate(() => (window.seen.boss && window.seen.me ? { me: window.seen.me, boss: window.seen.boss } : null));
-  if (!at || !cornered(at.me) || Math.hypot(at.boss.x - at.me.x, at.boss.z - at.me.z) >= FAR_BAND.min) return false;
+  const { edges } = await groundOf(page);
+  if (!at || !cornered(edges, at.me) || Math.hypot(at.boss.x - at.me.x, at.boss.z - at.me.z) >= FAR_BAND.min) return false;
   for (let step = 0; step < OUT_OF_CORNER_STEPS; step++) {
     const me = await page.evaluate(() => window.seen.me);
-    if (!me || me.dead || Math.abs(me.x) <= OUT_OF_CORNER_X) break;
-    await stepWith(page, keysFor(-me.x, 0, 0, minusZ));
+    if (!me || me.dead || fromSide(edges, me) >= OUT_OF_CORNER) break;
+    await stepWith(page, keysFor((edges.minX + edges.maxX) / 2 - me.x, 0, 0, minusZ));
     await look();
   }
   return true;
@@ -277,7 +281,7 @@ const holdOff = async (page, minusZ, look) => {
   if (distance >= FAR_BAND.min && distance <= FAR_BAND.max) return false;
   const sign = distance < FAR_BAND.min ? -1 : 1;
   const next = { x: at.me.x + sign * Math.sign(dx) * 0.5, z: at.me.z + sign * Math.sign(dz) * 0.5 };
-  if (gateNear(next)) return false;
+  if (gateNear(await groundOf(page), next)) return false;
   await stepWith(page, keysFor(sign * dx, sign * dz, 0.3, minusZ));
   return true;
 };

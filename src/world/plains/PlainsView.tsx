@@ -1601,7 +1601,7 @@ const Scene = ({ frames, size, bottomClear, map, look, mark, buttons, calm }: Om
       <Reanimated.View style={[StyleSheet.absoluteFill, sliding]} testID="plains-world">
         <FieldArt cam={flat} map={map} />
         {PLAINS[map].snow ? <DeepSnow cam={flat} map={map} /> : null}
-        <Fence cam={flat} art={art} />
+        <Fence cam={flat} art={art} portals={PLAINS[map].portals} />
         <View pointerEvents="none" style={[styles.origin, { zIndex: GROUND_DEPTH + 1 }]}>
           <Ground cam={flat} art={art} now={cloudNow} />
         </View>
@@ -1635,7 +1635,7 @@ const useSight = (frames: Frames<FieldView>, size: Stage, bottomClear: number) =
 
 const FieldPlants = ({ frames, size, bottomClear, flat, calm }: { frames: Frames<FieldView>; size: Stage; bottomClear: number; flat: PlainsCamera; calm: boolean }) => {
   const sight = useSight(frames, size, bottomClear);
-  return <Plants cam={flat} art={artOf(size.map)} sight={sight} clock={calm ? STILL : frames} />;
+  return <Plants cam={flat} layout={PLAINS[size.map].layout} sight={sight} clock={calm ? STILL : frames} />;
 };
 
 const FieldPortal = ({ frames, size, bottomClear, flat, portal, buttons }: { frames: Frames<FieldView>; size: Stage; bottomClear: number; flat: PlainsCamera; portal: Portal; buttons: ButtonRow }) => {

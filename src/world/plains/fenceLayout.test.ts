@@ -37,6 +37,20 @@ describe("the fence along the top of a map", () => {
     }
   });
 
+  test("a gate on the fence's side opens a gap in it, with a post either side and no rail across", () => {
+    const gate = 4;
+    const opened = fenceLayout(cam, art, [gate]);
+    const gateAt = cam.project([gate, 0, FENCE_Z]).x;
+    const across = ({ left, width }: { left: number; width: number }) => left < gateAt && left + width > gateAt;
+    expect(opened.rails).toHaveLength(4);
+    expect(opened.rails.some(across)).toBe(false);
+    expect(fence.rails.every(across)).toBe(true);
+    const beside = opened.posts.map((post) => Math.abs(post.left + post.width / 2 - gateAt) / cam.k).sort((a, b) => a - b);
+    expect(beside[0]).toBeCloseTo(1.2, 9);
+    expect(beside[1]).toBeCloseTo(1.2, 9);
+    expect(Math.max(...opened.rails.map((rail) => rail.left + rail.width))).toBeCloseTo(cam.project([art.maxX, 0, FENCE_Z]).x, 9);
+  });
+
   test("someone at the walkable top stands in front of the fence on screen", () => {
     expect(cam.project([0, 0, FIELD_TOP]).y).toBeGreaterThan(fence.line);
   });

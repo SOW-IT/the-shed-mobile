@@ -5,6 +5,8 @@ import { PLAINS_ROOM_URL } from "@/env";
 import { appVersion } from "@/hooks/useReportAppVersion";
 import { newFrames, type Frames } from "./frames";
 import {
+  PLAINS,
+  edgesOf,
   AWAY_MS,
   BUMP_GUARD_MS,
   castKnockback,
@@ -719,7 +721,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         skills: { learned, jobLearned, readyAt, rejoins, charging: localCharge, charged: localCharged, aim: localCharge === null || seenMe.dead ? null : chargeAim(localCharged ?? "pierce", sentStick.current, aimingStick(aimStick.current, local), heldAim, me, lockTarget, jobLearned, now, map), aimLocked: lockHolds(lockTarget, now) },
       };
       frames.set(frame);
-      traceFrame(frame);
+      traceFrame(frame, { edges: edgesOf(map), gates: PLAINS[map].portals });
       seen.drawnAt = local;
     };
 
