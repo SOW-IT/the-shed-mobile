@@ -4,6 +4,7 @@ import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
 import { FENCE_PERSON, person } from "../../lib/sweepSeedData.mjs";
+import { panInto } from "../../lib/plainsBossCheck.mjs";
 
 const arg = (name) => {
   const index = process.argv.indexOf(`--${name}`);
@@ -39,9 +40,20 @@ const expect = async (page, what, ok) => {
   }
 };
 
+// The fighter is Lv. 15, like The Beach 2's monsters, and one can beat them on the walk up: #931's CI met a pig on the
+// path and stopped 524 px short of the fence, defeated. So a map whose walk ends in defeat is walked again, from the
+// Garden, up to WALK_TRIES times.
+const WALK_TRIES = 3;
+const defeated = (page) => page.getByTestId("plains-defeated").count().then((n) => n > 0);
+const backFromDefeat = async (page) => {
+  await page.getByTestId("plains-defeated").getByText("Back to the Garden", { exact: true }).click();
+  await page.getByTestId("world-me").waitFor({ state: "attached" });
+};
+
 const toGarden = async (page) => {
   await page.goto(`${BASE}/world`);
   await page.getByTestId("world-me").or(page.getByTestId("plains-me")).first().waitFor({ state: "attached" });
+  if ((await page.getByTestId("plains-defeated").count()) > 0) await backFromDefeat(page);
   if ((await page.getByTestId("plains-me").count()) > 0) {
     await page.getByTestId("plains-leave").click();
     await page.getByTestId("plains-leave-garden").click();
@@ -54,7 +66,7 @@ const toGarden = async (page) => {
 const teleportFromGarden = async (page, map, title) => {
   await page.getByTestId("world-map-open").click();
   await page.getByTestId("world-map").waitFor();
-  await page.getByTestId(`world-map-spot-${map}`).scrollIntoViewIfNeeded();
+  await panInto(page, `world-map-spot-${map}`);
   await page.getByTestId(`world-map-spot-${map}`).click();
   await page.getByTestId("teleport-yes").click();
   await page.getByTestId("world-me").waitFor({ state: "detached" });
@@ -126,10 +138,18 @@ try {
 
   for (const { map, title } of MAPS) {
     await page.setViewportSize(ROOMY);
-    await toGarden(page);
-    await teleportFromGarden(page, map, title);
-    await page.getByTestId("plains-fence").waitFor({ state: "attached" });
-    await expect(page, `${title}: walking up comes to a stop`, walkUpToTheFence(page));
+    let stopped = false;
+    for (let tries = 1; tries <= WALK_TRIES; tries++) {
+      await toGarden(page);
+      await teleportFromGarden(page, map, title);
+      await page.getByTestId("plains-fence").waitFor({ state: "attached" });
+      stopped = await walkUpToTheFence(page);
+      if (!(await defeated(page))) break;
+      console.log(`${title}: try ${tries}: a monster beat the fighter on the walk up`);
+      await backFromDefeat(page);
+      stopped = false;
+    }
+    await expect(page, `${title}: walking up comes to a stop`, stopped);
     const seen = await fieldTops(page);
     await page.screenshot({ path: `${OUT}/plains-top-fence-${map}-900.png` });
     await expect(page, `${title}: the fence is drawn along the top (${seen.posts} posts)`, seen.posts >= 10 && seen.line !== null);

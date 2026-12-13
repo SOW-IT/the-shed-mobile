@@ -107,8 +107,8 @@ const quiet = (page) =>
 export const panInto = async (page, testId) => {
   const window = await page.getByTestId("world-map-window").boundingBox();
   const middle = { x: window.x + window.width / 2, y: window.y + window.height / 2 };
-  // Near the middle across, and inside the window up and down: the board can't pan up or down while the whole map fits
-  // the window's height, as it does since the map grew to 960 wide (#874).
+  // Near the middle across, and inside the window up and down: the board can't pan up or down while it fits the
+  // window's height, as on a phone held upright.
   const nearMiddle = (at) => Math.abs(at.x - middle.x) <= window.width / 4 && at.y >= window.y + SPOT_MARGIN_PX && at.y <= window.y + window.height - SPOT_MARGIN_PX;
   await page.mouse.move(middle.x, middle.y);
   for (let pan = 0; pan < MAX_PANS; pan++) {
@@ -121,7 +121,8 @@ export const panInto = async (page, testId) => {
     await quiet(page);
     const moved = await page.getByTestId("world-map-board").boundingBox();
     // The board is at its edge: the spot is as near the middle as it gets, and inside the window.
-    if (moved.x === board.x && moved.y === board.y) return;
+    // Within 2 px, not exactly still: a wheel step is whole pixels, so half a pixel off the middle it swings either side for good.
+    if (Math.abs(moved.x - board.x) < 2 && Math.abs(moved.y - board.y) < 2) return;
   }
   throw new Error(`${testId} never came into the middle of the World map's window`);
 };
