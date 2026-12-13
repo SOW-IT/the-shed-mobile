@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import {
+  acceptClaim,
   addFighter,
   advance,
   arrivalSpot,
@@ -159,6 +160,24 @@ describe("the cave wisp", () => {
     expect(spots.length - 1).toBeLessThanOrEqual(5);
   });
 
+  test("beside the rock between the hollow and the antechamber, its blinks never take it through to the other side", () => {
+    let blinks = 0;
+    for (const [x, z] of [[19.6, 4], [19.6, 16], [24.4, 4], [24.4, 16], [22, 8], [22, 12]]) {
+      for (let n = 0; n < 40; n++) {
+        const field = quiet();
+        const from = on("caverns4", x, z);
+        field.now += n * 137;
+        field.monsters = [{ ...monster("cave-wisp", from), nextBlinkAt: field.now }];
+        run(field, STEP_MS);
+        const wisp = field.monsters[0];
+        if (wisp.blinkAt === undefined) continue;
+        blinks += 1;
+        expect(clearWay(PLAINS.caverns4.layout, from, wisp), `from ${x}, ${z} to ${wisp.x}, ${wisp.z}`).toBe(true);
+      }
+    }
+    expect(blinks).toBeGreaterThan(200);
+  });
+
   test("it keeps its distance from whoever it chases and throws sparks at them", () => {
     const field = quiet();
     const at = on("caverns4", 28, 10);
@@ -179,6 +198,27 @@ describe("the cave wisp", () => {
     expect(inLight(field, wisp)).toBe(true);
     expect(inLight(field, bug)).toBe(true);
     expect(inLight(field, far)).toBe(false);
+  });
+
+  test("with no clear way anywhere, it stays where it is", () => {
+    const field = quiet();
+    // In the middle of the rock between the hollow and the antechamber, where only a knock could put it.
+    const from = on("caverns4", 22, 3);
+    expect(isBlocked(PLAINS.caverns4.layout, from)).toBe(true);
+    field.monsters = [{ ...monster("cave-wisp", from), nextBlinkAt: field.now }];
+    run(field, STEP_MS);
+    expect(field.monsters[0].blinkAt).toBeUndefined();
+  });
+
+  test("of two lit crystals in sight it goes to the nearer", () => {
+    const field = quiet();
+    const [near, far] = [crystals()[2], crystals()[1]];
+    const start = { x: near.x + 0.3 * (far.x - near.x), z: near.z + 0.3 * (far.z - near.z) };
+    field.monsters = [{ ...monster("cave-wisp", start), restUntil: 0, nextBlinkAt: Number.POSITIVE_INFINITY }];
+    field.lit = { [near.id]: field.now + 60_000, [far.id]: field.now + 60_000 };
+    run(field, 8000);
+    expect(distance(field.monsters[0], near)).toBeLessThan(distance(field.monsters[0], far));
+    expect(distance(field.monsters[0], near)).toBeLessThan(3);
   });
 
   test("a lit crystal draws it in: wandering, it goes to drift about just round the crystal", () => {
@@ -271,6 +311,31 @@ describe("the Crystal Spider (docs/plains/plans/caverns.md, \"The Crystal Spider
     expect(onRoof(spider, field.now)).toBe(false);
   });
 
+  test("it lowers a little over its ring as the drop winds up, then falls", () => {
+    const { field, spider } = spiderField();
+    spider.nextLightsOutAt = field.now;
+    run(field, 2600);
+    expect(spider.move?.kind).toBe("drop");
+    const drop = MONSTERS[CRYSTAL_SPIDER_KIND].lightsOut;
+    const at = spider.move?.at ?? 0;
+    expect(hawkHeight(spider, at)).toBeCloseTo(ROOF_HIGH, 5);
+    expect(hawkHeight(spider, at + (drop?.drop.windupMs ?? 0))).toBeCloseTo(0.7 * ROOF_HIGH, 5);
+    expect(hawkHeight(spider, at + (drop?.drop.windupMs ?? 0) + (drop?.drop.flightMs ?? 0))).toBeCloseTo(0, 5);
+  });
+
+  test("on the roof with nobody left to drop on, it comes down where it is", () => {
+    const { field, spider } = spiderField();
+    spider.nextLightsOutAt = field.now;
+    run(field, 1600);
+    expect(onRoof(spider, field.now)).toBe(true);
+    const where = { x: spider.x, z: spider.z };
+    field.fighters.me.dead = true;
+    run(field, 1000);
+    expect(onRoof(spider, field.now)).toBe(false);
+    expect(spider.move ?? null).toBeNull();
+    expect({ x: spider.x, z: spider.z }).toEqual(where);
+  });
+
   test("a crystal lit while it stands in that crystal's light dazzles it for 3 s: it stops what it was doing and stands still; each crystal does so once between two lights-outs", () => {
     const { field, spider } = spiderField();
     const crystal = ringCrystal();
@@ -312,6 +377,13 @@ describe("the Crystal Spider (docs/plains/plans/caverns.md, \"The Crystal Spider
     expect(won).toBeGreaterThan(0.04);
     expect(won).toBeLessThan(0.06);
     expect(bossPrizeFor("sand-wyrm", 1, "me", START)).toBeNull();
+  });
+
+  test("the save takes a Crystal helmet won in The Caverns 4, and from nowhere else", () => {
+    const saved = { level: 62, exp: 0, credit: 60, creditAt: START, batch: 0 };
+    const claim = { batch: 1, exp: 0, kills: 1, spoils: {}, gear: { "crystal-helmet": 1 }, died: false };
+    expect(acceptClaim("caverns4", saved, claim, START).gear).toEqual({ "crystal-helmet": 1 });
+    expect(acceptClaim("desert3", saved, claim, START).gear).toEqual({});
   });
 });
 

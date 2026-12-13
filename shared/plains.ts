@@ -415,7 +415,7 @@ const GREAT_YETI_EXP = 2420;
 /** The vulture's EXP per HP. */
 const SAND_WYRM_EXP = 7600;
 /** The spiderling's EXP per HP, as the Sand Wyrm pays the vulture's. */
-const CRYSTAL_SPIDER_EXP = 9400;
+const CRYSTAL_SPIDER_EXP = 8600;
 const BOSS_MOVE_GAP_MS = { min: 3000, max: 6000 } as const;
 /**
  * From Lv. 20 each level's monsters give 2.5% less than the 10% more a level would (10 Dec 2026). Weapons hit 5% harder
@@ -5386,7 +5386,7 @@ export const QUESTS = {
   "the-crystal-ring": { title: "The crystal ring", map: "caverns3", goal: { "pale-newt": 24, "crystal-crab": 16, "boulder-bug": 8 }, coins: 18, after: "hard-shells" },
   "rolling-stones": { title: "Rolling stones", map: "caverns4", goal: { "boulder-bug": 8, "cave-wisp": 5, spiderling: 2 }, coins: 16 },
   "will-o-the-wisp": { title: "Will o' the wisp", map: "caverns4", goal: { "boulder-bug": 15, "cave-wisp": 10, spiderling: 5 }, coins: 18, after: "rolling-stones" },
-  "the-spiders-hollow": { title: "The Spider's Hollow", map: "caverns4", goal: { "boulder-bug": 24, "cave-wisp": 16, spiderling: 8 }, coins: 18, after: "will-o-the-wisp" },
+  "the-spiders-hollow": { title: "The spider's hollow", map: "caverns4", goal: { "boulder-bug": 24, "cave-wisp": 16, spiderling: 8 }, coins: 18, after: "will-o-the-wisp" },
 } as const satisfies Record<string, QuestSpec>;
 export type QuestId = keyof typeof QUESTS;
 export const QUEST_IDS = Object.keys(QUESTS) as QuestId[];
