@@ -2520,6 +2520,39 @@ Daniel, 13 Dec 2026 11:05am: "especially the maps, it is just the same size, sam
 - **Layout rounds.** `round` goes up whenever a map's shape or gates change. The phone's hello says the round it has (`layout`); the room takes only its own. It decides before it reads or saves anything for that person. Behind: `outdated`, and the phone shows "This map has changed. Update to play it." with Update and Back to the Garden (Daniel, 11:23am: "get a msg to update when they are on the older map"). From before this release, saying nothing: `denied`, which those apps show as "<map> isn't open to you right now." with Back to the Garden; they have no other words for it. Ahead, in the minutes between the two deploys: closed, and the phone tries again by itself.
 - **Tests:** `shared/plainsLayout.test.ts` plays a seeded two-person hunt of three and a half minutes on every map, a boss included, against fingerprints taken on 2.17.108. A map's line goes when its shape changes. `plainsRoom.test.ts` has the rounds, and the web check `plains-map-changed` plays each kind of app against the real room.
 
+## Level cap 65 and the Lv. 60 weapons as built (13 Dec 2026, `feat/plains-level-cap-65`)
+
+Daniel, 13 Dec 11:23am, to "should the level cap go up from 50 to 65?": "level cap can go up yes". The Desert has run to Lv. 62 since #878 and nobody could get there. Built from the cap section of the Caverns plan; where the two differ, this section says why. No new map, monster or skill.
+
+- **The cap** (`MAX_LEVEL`): 65 (was 50). Teleports to The Desert 2 (Lv. 52) and 3 (Lv. 57) and Sunforged armour (Lv. 60) open by themselves.
+- **EXP at the cap** is dropped: `gainExp` and `settledProgress` set it to 0 at `MAX_LEVEL`, so nothing was banked at Lv. 50 and nothing will be at 65. Someone at Lv. 50 keeps the level, gear, coins, quests and points, with an empty bar that now fills. Quests don't hold back at the cap: they can be claimed and pay their coins, and their EXP is dropped.
+- **The bar** keeps growing 9% a level (`TOP_GROWTH`): 92,121 at Lv. 50, 141,740 at 55, 218,085 at 60, 307,844 at 64. Lv. 50 to 65 is 2,704,765 EXP.
+- **The pace** (`shared/plainsPace.test.ts`, now to the cap). With the monsters as they were, Lv. 52, 55 and 57 were quicker than or level with the one before (0.95, 0.98, 1.00). One number fixes all of them: the **vulture's HP, 7,600 to 8,700**. The plan's own fix, about 5% more HP on the sand worm, only moves the dip to Lv. 63. Every level from 51 to 64 now takes 1% to 9% longer than the last, but Lv. 60, which its new weapon holds level with 59. Lv. 50 to 65 is about 11.3 hours on the yardstick (Lv. 30 to 50 is 10.7), as Daniel settled on 13 Dec 11:48am.
+
+| Lv. | 49 | 50 | 51 | 52 | 53 | 54 | 55 | 56 | 57 | 58 | 59 | 60 | 61 | 62 | 63 | 64 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Map (Desert) | 1 | 1 | 1 | 2 | 2 | 2 | 2 | 2 | 3 | 3 | 3 | 3 | 3 | 3 | 3 | 3 |
+| Minutes | 39.6 | 36.0 | 38.1 | 38.6 | 39.3 | 40.8 | 41.1 | 42.4 | 43.5 | 47.4 | 48.9 | 48.7 | 49.8 | 52.4 | 53.2 | 58.0 |
+| Against the last | 1.04 | 0.91 | 1.06 | 1.01 | 1.02 | 1.04 | 1.01 | 1.03 | 1.03 | 1.09 | 1.03 | 1.00 | 1.02 | 1.05 | 1.01 | 1.09 |
+
+- **Lv. 60 class weapons** (`GEAR`): Sunstrike bow, Sunfang dagger, Sunforged greatsword, Sunfire staff, Damage 89-100, 600 coins. #876's rule carries on (widths 6 to 11, gaps 3 to 7; each price half as much again). Daniel Kim sells them by level alone, `gearDropsAt` drops them from Lv. 55 monsters, and the Sand Wyrm's weapon is now the Lv. 60 one. Gold and sun-orange, with a glow, 1.35 in the hand. Names, damage and price settled by Daniel, 13 Dec 11:48am. Armour needed nothing new: Dragonscale carries Lv. 50 to 59 and Sunforged the rest.
+- **Hits a kill** (`shared/plainsDamageCurve.test.ts`, now to 65): damage already grows 5% a level with no top, so the average class takes 5 to 10 basic hits on a monster of its level all the way. Mage / Archer / Rogue / Warrior: sand worm at Lv. 52 7 / 7 / 8 / 6; vulture at Lv. 57 10 / 10 / 11 / 7, at Lv. 60 with the new weapon 7 / 7 / 8 / 6, at Lv. 65 6 / 6 / 6 / 4.
+- **The Sand Wyrm: 65,000 to 75,000 HP** (Daniel, 13 Dec 12:44pm: "sand wyrm should be suggested scaling similar to the other bosses", in place of the 180,000 settled an hour before). EXP stays 7,600, the vulture's per HP, and it is 8.6 vultures, as the Golem King is 8.6 stone golems. `plainsDamageCurve.test.ts` now holds every boss but the Giant Snail to 50 to 100 average weapon hits at its own level. Times are for every hit landing, basic attacks then rank 10 skills all the time; the party is one of each class.
+
+| Boss | Lv. | HP | Hits | Alone: Rogue / Warrior / Mage / Archer, basics | With skills | Party of 4 |
+| --- | --- | --- | --- | --- | --- | --- |
+| Giant Snail (class quest) | 10 | 1,050 | 30 | 16 / 21 / 29 / 37 s | 14 / 17 / 20 / 20 s | 6 / 4 s |
+| Giant Monkey | 19 | 4,500 | 100 | 56 / 72 / 101 / 126 s | 48 / 59 / 70 / 68 s | 20 / 15 s |
+| Giant Bull | 28 | 8,100 | 87 | 48 / 62 / 87 / 109 s | 41 / 51 / 61 / 59 s | 17 / 13 s |
+| Golem King | 36 | 12,000 | 67 | 37 / 47 / 67 / 84 s | 32 / 39 / 47 / 45 s | 13 / 10 s |
+| Great Yeti | 48 | 22,000 | 52 | 29 / 37 / 52 / 65 s | 25 / 31 / 36 / 35 s | 10 / 8 s |
+| Sand Wyrm | 63 | 75,000 | 59 | 33 / 42 / 59 / 74 s | 28 / 35 / 41 / 40 s | 12 / 9 s |
+
+- **Class points**: one a level as before, so 58 at Lv. 65 (43 at Lv. 50). Three skills and one upgrade of each take 60, so nothing is left over and no new skill is needed.
+- **Older apps** (checked by running `main`'s shared code on a Lv. 57 row). The HUD reads the room's level, so it says "Lv. 57" with the right HP, but the EXP bar stays full and reads "Top". The Skills card, World map and quest list cap the level at 50: they show 43 class points, so the ones past that can't be spent yet, and The Desert 2 and 3 stay locked for a teleport (walking in works). A Lv. 60 weapon is missing from its Bag and drawn as the Starter sword. The room and Convex use the real level and weapon throughout, so nothing is lost and the next update shows it all.
+- **Schema**: none. No Convex function added, removed or renamed.
+- **Web and iOS checks**: `plains-top-gear` is now a Lv. 65 Mage (the HUD's "Top", Sunforged and the Sunfire staff, 58 points, The Desert 3 unlocked), with an iOS half; `plains-desert` checks a Lv. 50 fighter has a bar to fill; `plains-outpost` looks for the new gear in Daniel Kim's shop.
+
 ## Blocks, the way round them, gates on any side (13 Dec 2026, `feat/plains-map-blocks`)
 
 The second groundwork PR of `docs/plains/plans/map-layouts.md`. No map uses any of it yet, so nothing you can see changes; the area PRs turn each map's drawing into its `layout`.

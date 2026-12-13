@@ -311,7 +311,7 @@ The Desert 2 (Lv. 52) and 3 (Lv. 57) opens by itself (`levelToEnter`).
 
 **5. Damage and hits a kill.** Damage already scales 5% a level from Lv. 20 (`damageScale`), with no top.
 
-| You | Monster of your level | Basic hits, Mage / Archer / Rogue / Warrior (model) | The Sand Wyrm, yardstick hits |
+| You | Monster of your level | Basic hits, Mage / Archer / Rogue / Warrior (model) | The Sand Wyrm at 65,000 HP, yardstick hits |
 | --- | --- | --- | --- |
 | Lv. 50 | Scorpion (4,100) | 7 / 7 / 8 / 5 | 299 |
 | Lv. 52 | Sand worm (4,800) | 7 / 7 / 8 / 6 | 237 |
@@ -324,10 +324,10 @@ The Desert 2 (Lv. 52) and 3 (Lv. 57) opens by itself (`levelToEnter`).
 - Every regular monster stays inside the 5 to 10 guide at every level from 50 to 64, with or without the new weapon.
   `plainsDamageCurve.test.ts` stops at Lv. 50 in three places (the `test.each` lists and the "11 to 50" loop): run
   them to 65.
-- **The Sand Wyrm** (Lv. 63, 65,000 HP) was sized before damage scaled. At Lv. 62 to 64 it takes 49 to 57 yardstick
-  hits, where the Golem King took 165 at its level and the Great Yeti 216. It is a boss, so the guide doesn't bind
-  it, but it would fall in under a minute. **Settled**: raise it to about 180,000 HP, with its EXP kept per HP, in
-  this PR, since this is the PR that first lets anyone fight it on level.
+- **The Sand Wyrm** (Lv. 63, 65,000 HP): at Lv. 62 to 64 it takes 49 to 57 yardstick hits. At today's damage the Golem
+  King takes 67 at its own level and the Great Yeti 52. **Settled** (Daniel, 13 Dec 12:44pm: "sand wyrm should be
+  suggested scaling similar to the other bosses"): 75,000 HP, 59 hits at Lv. 63, with its EXP kept per HP (7,600), in
+  this PR. The table of every boss is in DESIGN.md, "Level cap 65".
 - **Hurt taken** grows 8% for each level a monster is above you (`takenMultiplier`) and HP 10 a level (`maxHp`: 540
   at Lv. 50, 690 at Lv. 65 before the class's share). Nothing to change.
 
