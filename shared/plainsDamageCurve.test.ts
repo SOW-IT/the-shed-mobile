@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
-import { isBossKind, MONSTERS, type MonsterKind } from "./plains";
-import { GEAR, GEAR_IDS, swordDamage, type GearId, type GearSpec } from "./plainsGear";
+import { basicDps, GIANT_SNAIL_KIND, isBossKind, MAX_LEVEL, MONSTERS, type MonsterKind } from "./plains";
+import { BARE, GEAR, GEAR_IDS, swordDamage, type GearId, type GearSpec } from "./plainsGear";
 import { basicShareOf, critChanceOf, critMultiplierOf, JOB_IDS, JOB_MIN_LEVEL, type Job } from "./plainsJobs";
 
 /**
@@ -47,12 +47,12 @@ const averageHits = (level: number, foe: MonsterKind) => {
 };
 
 describe("basic hits to kill a monster around your level", () => {
-  test("the yardstick: a Lv. 47 player fights the scorpion, a Lv. 50 one the scorpion too, a Lv. 35 one the stone golem, with the Lv. 40, 50 and 30 weapons", () => {
-    expect([5, 15, 25, 35, 47, 50].map(foeOf)).toEqual(["red-snail", "ribboned-pig", "bat", "stone-golem", "scorpion", "scorpion"]);
-    expect([5, 15, 35, 47, 50].map((level) => bestWeapon(level, level < JOB_MIN_LEVEL ? "beginner" : "warrior"))).toEqual(["bronze-sword", "apprentice-greatsword", "champion-greatsword", "warlord-greatsword", "dragonslayer-greatsword"]);
+  test("the yardstick: a Lv. 47 player fights the scorpion, a Lv. 50 one the scorpion too, a Lv. 35 one the stone golem, with the Lv. 40, 50 and 30 weapons; from Lv. 52 the sand worm, from 57 the vulture, with the Lv. 60 weapon from 60", () => {
+    expect([5, 15, 25, 35, 47, 50, 52, 56, 57, 65].map(foeOf)).toEqual(["red-snail", "ribboned-pig", "bat", "stone-golem", "scorpion", "scorpion", "sand-worm", "sand-worm", "vulture", "vulture"]);
+    expect([5, 15, 35, 47, 50, 59, 60].map((level) => bestWeapon(level, level < JOB_MIN_LEVEL ? "beginner" : "warrior"))).toEqual(["bronze-sword", "apprentice-greatsword", "champion-greatsword", "warlord-greatsword", "dragonslayer-greatsword", "dragonslayer-greatsword", "sunforged-greatsword"]);
   });
 
-  test.each([5, 15, 25, 35, 47, 50])("Lv. %i: every class kills a monster of its level in 4 to 12 basic hits", (level) => {
+  test.each([5, 15, 25, 35, 47, 50, 52, 55, 57, 60, 65])("Lv. %i: every class kills a monster of its level in 4 to 12 basic hits", (level) => {
     for (const build of buildsAt(level)) {
       const hits = hitsToKill(level, build, foeOf(level));
       expect(hits, `${build} on a ${foeOf(level)}`).toBeGreaterThanOrEqual(4);
@@ -60,7 +60,7 @@ describe("basic hits to kill a monster around your level", () => {
     }
   });
 
-  test.each([15, 25, 35, 47, 50])("Lv. %i: a monster 3 levels below takes 4 to 12 basic hits for every class", (level) => {
+  test.each([15, 25, 35, 47, 50, 55, 60, 65])("Lv. %i: a monster 3 levels below takes 4 to 12 basic hits for every class", (level) => {
     for (const build of buildsAt(level)) {
       const hits = hitsToKill(level, build, foeOf(level - 3));
       expect(hits, build).toBeGreaterThanOrEqual(4);
@@ -69,12 +69,38 @@ describe("basic hits to kill a monster around your level", () => {
   });
 
   // Lv. 10 is the one level below: the class weapon you just got makes a mushroom 4 or 5 hits (4.75 on average), as before.
-  test("at every level from 11 to 50 the average class kills a monster of its level in 5 to 10 basic hits", () => {
-    for (let level = JOB_MIN_LEVEL + 1; level <= 50; level++) {
+  test("at every level from 11 to the cap, 65, the average class kills a monster of its level in 5 to 10 basic hits", () => {
+    for (let level = JOB_MIN_LEVEL + 1; level <= MAX_LEVEL; level++) {
       const hits = averageHits(level, foeOf(level));
       expect(hits, `Lv. ${level}`).toBeGreaterThanOrEqual(5);
       expect(hits, `Lv. ${level}`).toBeLessThanOrEqual(10);
     }
+  });
+
+  // The Giant Snail is left out: it is the class quest's, met alone at Lv. 10, and takes 30.
+  test("a boss takes 50 to 100 average weapon hits at its own level, and the Sand Wyrm between the Great Yeti and the Golem King (Daniel, 13 Dec: \"sand wyrm should be suggested scaling similar to the other bosses\")", () => {
+    const hits = (boss: MonsterKind) => {
+      const { level, hp } = MONSTERS[boss];
+      const { min, max } = swordDamage(level, bestWeapon(level, "warrior"));
+      return Math.ceil(hp / ((min + max) / 2));
+    };
+    const bosses = (Object.keys(MONSTERS) as MonsterKind[]).filter((kind) => isBossKind(kind) && kind !== GIANT_SNAIL_KIND);
+    expect(Object.fromEntries(bosses.map((boss) => [boss, hits(boss)]))).toEqual({ "giant-monkey": 100, "giant-bull": 87, "golem-king": 67, "great-yeti": 52, "sand-wyrm": 59 });
+    for (const boss of bosses) {
+      expect(hits(boss), boss).toBeGreaterThanOrEqual(50);
+      expect(hits(boss), boss).toBeLessThanOrEqual(100);
+    }
+  });
+
+  test("the Sand Wyrm at Lv. 63 on basic attacks that all land: 30 to 75 seconds alone, about 12 for a party of one of each class", () => {
+    const dps = JOB_IDS.map((job) => basicDps({ level: 63, job, gear: { ...BARE, sword: bestWeapon(63, job) } }));
+    const { hp } = MONSTERS["sand-wyrm"];
+    for (const each of dps) {
+      expect(hp / each).toBeGreaterThan(30);
+      expect(hp / each).toBeLessThan(75);
+    }
+    expect(hp / dps.reduce((a, b) => a + b, 0)).toBeGreaterThan(10);
+    expect(hp / dps.reduce((a, b) => a + b, 0)).toBeLessThan(14);
   });
 
   test("Daniel's own case: at Lv. 50 a basic hit on a Lv. 47 scorpion is about 500 to 850, not 100 to 200", () => {
