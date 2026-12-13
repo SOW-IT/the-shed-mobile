@@ -1,12 +1,12 @@
 import { memo } from "react";
 import { StyleSheet, View } from "react-native";
-import { FENCE_Z } from "@shared/plains";
+import { FENCE_Z, type MapBox } from "@shared/plainsLayout";
 import { garden, plains as colours } from "../palette";
 import { depthOf, type PlainsCamera } from "./plainsCamera";
 import { fenceLayout } from "./fenceLayout";
 
-export const Fence = memo(function Fence({ cam }: { cam: PlainsCamera }) {
-  const { posts, rails, shadow } = fenceLayout(cam);
+export const Fence = memo(function Fence({ cam, art }: { cam: PlainsCamera; art: MapBox }) {
+  const { posts, rails, shadow } = fenceLayout(cam, art);
   const ink = Math.max(1, 0.022 * cam.k);
   return (
     <View pointerEvents="none" style={[styles.origin, { zIndex: depthOf(FENCE_Z) }]} testID="plains-fence">

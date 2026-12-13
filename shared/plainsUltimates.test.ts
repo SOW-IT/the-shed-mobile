@@ -202,7 +202,7 @@ describe("Gale Arrow", () => {
       expect(pushed.x).toBeCloseTo(0, 1);
       expect(pushed.z).toBeCloseTo(1, 3);
     }
-    expect(galeLength({ x: 0, z: -6 }, 0)).toBeCloseTo(15.3, 6);
+    expect(galeLength({ x: 0, z: -6 }, 0, "plains1")).toBeCloseTo(15.3, 6);
     expect(field.fighters.me.ult).toBe(0);
   });
 

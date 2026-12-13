@@ -46,17 +46,18 @@ import { cooldownOf, damageShare, type Learned, type SkillId } from "./plainsSki
 import type { Combat } from "./plainsCombat";
 import { PARTY_MAX, PARTY_MIN_APP_VERSION, partyExp, partyMates, type PartyView } from "./plainsParty";
 import { DANIEL_KIM, WALK_SPEED } from "./world";
+import { FENCE_Z, FIELD_TOP, FIRST_LAYOUT, type MapBox, type MapLayout } from "./plainsLayout";
 import { FOUNTAIN_EVERY_MS, healingSpotAt, healPerTick } from "./plainsFountain";
 
 export const PLAINS_MAPS = ["plains1", "plains2", "plains3", "forest1", "forest2", "forest3", "beach1", "beach2", "highlands1", "highlands2", "highlands3", "ruins1", "ruins2", "ruins3", "mountains1", "mountains2", "mountains3", "desert1", "desert2", "desert3", "outpost"] as const;
 export type PlainsMap = (typeof PLAINS_MAPS)[number];
 export const isPlainsMap = (place: unknown): place is PlainsMap => (PLAINS_MAPS as readonly unknown[]).includes(place);
 
-
-export const FENCE_Z = -8.5;
-export const FIELD_TOP = -8;
-const MAP_BOUNDS = { minX: -11.4, maxX: 11.4, minZ: FIELD_TOP, maxZ: 9.3 } as const;
-export const MAP_ART = { minX: -12, maxX: 12, minZ: -12, maxZ: 9.6 } as const;
+export { FENCE_Z, FIELD_TOP };
+export const edgesOf = (map: PlainsMap): MapBox => PLAINS[map].layout.edges;
+export const artOf = (map: PlainsMap): MapBox => PLAINS[map].layout.art;
+/** Which drawing of a map this code has (`MapLayout.round`). */
+export const layoutRound = (map: PlainsMap) => PLAINS[map].layout.round;
 
 /** Lv. 50 since Daniel, 8 Dec (Q3 of the Ruins and Mountains plan; Lv. 30 from 5 Dec). */
 export const MAX_LEVEL = 50;
@@ -267,18 +268,22 @@ const runsAlong = (kind: MoveKind) => kind === "lunge" || kind === "charge" || k
  * mark first"): `lanes.count` lanes from the fence to the bottom of the map, `lanes.every` apart across it, one on
  * whoever it chases (`move.to`). Lanes off the map are left out.
  */
-export const avalancheLanes = (spec: Pick<MoveSpec, "lanes">, move: Pick<Move, "to">): number[] => {
+export const avalancheLanes = (spec: Pick<MoveSpec, "lanes">, move: Pick<Move, "to">, map: PlainsMap): number[] => {
   if (!spec.lanes) return [];
+  const { minX, maxX } = edgesOf(map);
   const first = -Math.floor(spec.lanes.count / 2);
   const lanes: number[] = [];
   for (let i = 0; i < spec.lanes.count; i++) {
     const x = move.to.x + (first + i) * spec.lanes.every;
-    if (x >= MAP_BOUNDS.minX && x <= MAP_BOUNDS.maxX) lanes.push(x);
+    if (x >= minX && x <= maxX) lanes.push(x);
   }
   return lanes;
 };
 /** How far down the field an avalanche's boulders have rolled, `share` (0 to 1) through its flight. */
-export const boulderZ = (share: number) => FIELD_TOP + (MAP_BOUNDS.maxZ - FIELD_TOP) * Math.max(0, Math.min(1, share));
+export const boulderZ = (share: number, map: PlainsMap) => {
+  const { minZ, maxZ } = edgesOf(map);
+  return minZ + (maxZ - minZ) * Math.max(0, Math.min(1, share));
+};
 export const BOULDER_RADIUS = 0.6;
 /**
  * The corners on the ground of a breath's warning mark, `share` of its full size (0 to 1, as it winds up): from where
@@ -883,15 +888,16 @@ export const moveLasts = (spec: Pick<MoveSpec, "windupMs" | "flightMs" | "chain"
  * A star's rings: `rays.count` rays from where the monster stands, the first toward whoever it threw at (`move.to`),
  * a ring at each of `rays.at` units along each. Rings off the map are left out.
  */
-export const starMarks = (spec: Pick<MoveSpec, "rays">, move: Pick<Move, "from" | "to">): Spot[] => {
+export const starMarks = (spec: Pick<MoveSpec, "rays">, move: Pick<Move, "from" | "to">, map: PlainsMap): Spot[] => {
   if (!spec.rays) return [];
+  const { minX, maxX, minZ, maxZ } = edgesOf(map);
   const first = Math.atan2(move.to.x - move.from.x, move.to.z - move.from.z);
   const marks: Spot[] = [];
   for (let ray = 0; ray < spec.rays.count; ray++) {
     const angle = first + (ray * 2 * Math.PI) / spec.rays.count;
     for (const at of spec.rays.at) {
       const spot = { x: move.from.x + Math.sin(angle) * at, z: move.from.z + Math.cos(angle) * at };
-      if (spot.x >= MAP_BOUNDS.minX && spot.x <= MAP_BOUNDS.maxX && spot.z >= MAP_BOUNDS.minZ && spot.z <= MAP_BOUNDS.maxZ) marks.push(spot);
+      if (spot.x >= minX && spot.x <= maxX && spot.z >= minZ && spot.z <= maxZ) marks.push(spot);
     }
   }
   return marks;
@@ -1053,6 +1059,7 @@ type BossSpec = {
 
 type MapSpec = {
   title: string;
+  layout: MapLayout;
   recommended: readonly [number, number | null];
   monsters: readonly MonsterKind[];
   start: Spot;
@@ -1098,6 +1105,7 @@ const SIGNPOST_SPOT = { x: -7.6, z: 5.0 };
 export const PLAINS: Record<PlainsMap, MapSpec> = {
   plains1: {
     title: "The Plains 1",
+    layout: FIRST_LAYOUT,
     recommended: [1, 3],
     monsters: ["green-snail"],
     start: { x: -9.4, z: 6.4 },
@@ -1111,6 +1119,7 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
   },
   plains2: {
     title: "The Plains 2",
+    layout: FIRST_LAYOUT,
     recommended: [3, 6],
     monsters: ["blue-snail", "blue-snail", "red-snail"],
     start: { x: -9.4, z: 6.4 },
@@ -1124,6 +1133,7 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
   },
   plains3: {
     title: "The Plains 3",
+    layout: FIRST_LAYOUT,
     recommended: [6, 9],
     monsters: ["red-snail", "stump", "stump"],
     start: { x: -9.4, z: 6.4 },
@@ -1138,6 +1148,7 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
   },
   forest1: {
     title: "The Forest 1",
+    layout: FIRST_LAYOUT,
     // 9-12 since Daniel, 6 Dec (Q80: "forest should be 9-12, 12-15 and 15-18"); was 10-15.
     recommended: [9, 12],
     monsters: ["mushroom", "mushroom", "slime"],
@@ -1153,6 +1164,7 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
   },
   forest2: {
     title: "The Forest 2",
+    layout: FIRST_LAYOUT,
     recommended: [12, 15],
     monsters: ["horned-mushroom", "horned-mushroom", "blue-slime"],
     start: { x: -9.4, z: 6.4 },
@@ -1166,6 +1178,7 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
   },
   forest3: {
     title: "The Forest 3",
+    layout: FIRST_LAYOUT,
     recommended: [15, 18],
     monsters: ["monkey", "monkey", "snake"],
     start: { x: -9.4, z: 6.4 },
@@ -1180,6 +1193,7 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
   },
   beach1: {
     title: "The Beach 1",
+    layout: FIRST_LAYOUT,
     recommended: [13, 14],
     monsters: ["crab", "crab", "pig"],
     start: { x: -9.4, z: 6.4 },
@@ -1193,6 +1207,7 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
   },
   beach2: {
     title: "The Beach 2",
+    layout: FIRST_LAYOUT,
     recommended: [15, 16],
     monsters: ["ribboned-pig", "ribboned-pig", "lobster"],
     start: { x: -9.4, z: 6.4 },
@@ -1203,6 +1218,7 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
   },
   highlands1: {
     title: "The Highlands 1",
+    layout: FIRST_LAYOUT,
     recommended: [18, 21],
     monsters: ["deer", "deer", "boar"],
     start: { x: -9.4, z: 6.4 },
@@ -1216,6 +1232,7 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
   },
   highlands2: {
     title: "The Highlands 2",
+    layout: FIRST_LAYOUT,
     recommended: [21, 24],
     monsters: ["boar", "boar", "hawk"],
     start: { x: -9.4, z: 6.4 },
@@ -1230,6 +1247,7 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
   },
   highlands3: {
     title: "The Highlands 3",
+    layout: FIRST_LAYOUT,
     recommended: [24, 27],
     monsters: ["hawk", "hawk", "bull"],
     start: { x: -9.4, z: 6.4 },
@@ -1246,6 +1264,7 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
   },
   ruins1: {
     title: "The Ruins 1",
+    layout: FIRST_LAYOUT,
     recommended: [23, 27],
     monsters: ["bat", "bat", "skeleton"],
     start: { x: -9.4, z: 6.4 },
@@ -1259,6 +1278,7 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
   },
   ruins2: {
     title: "The Ruins 2",
+    layout: FIRST_LAYOUT,
     recommended: [27, 31],
     monsters: ["skeleton", "skeleton", "mummy"],
     start: { x: -9.4, z: 6.4 },
@@ -1273,6 +1293,7 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
   },
   ruins3: {
     title: "The Ruins 3",
+    layout: FIRST_LAYOUT,
     recommended: [31, 35],
     monsters: ["mummy", "mummy", "stone-golem"],
     start: { x: -9.4, z: 6.4 },
@@ -1285,6 +1306,7 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
   },
   mountains1: {
     title: "The Mountains 1",
+    layout: FIRST_LAYOUT,
     recommended: [35, 39],
     monsters: ["mountain-goat", "mountain-goat", "wolf"],
     start: { x: -9.4, z: 6.4 },
@@ -1300,6 +1322,7 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
   },
   mountains2: {
     title: "The Mountains 2",
+    layout: FIRST_LAYOUT,
     recommended: [39, 43],
     monsters: ["wolf", "wolf", "eagle"],
     start: { x: -9.4, z: 6.4 },
@@ -1315,6 +1338,7 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
   },
   mountains3: {
     title: "The Mountains 3",
+    layout: FIRST_LAYOUT,
     recommended: [43, 47],
     monsters: ["eagle", "eagle", "yeti"],
     start: { x: -9.4, z: 6.4 },
@@ -1331,6 +1355,7 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
   },
   desert1: {
     title: "The Desert 1",
+    layout: FIRST_LAYOUT,
     recommended: [47, 52],
     monsters: ["scorpion", "scorpion", "sand-worm"],
     start: { x: -9.4, z: 6.4 },
@@ -1345,6 +1370,7 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
   },
   desert2: {
     title: "The Desert 2",
+    layout: FIRST_LAYOUT,
     recommended: [52, 57],
     monsters: ["sand-worm", "sand-worm", "vulture"],
     start: { x: -9.4, z: 6.4 },
@@ -1358,6 +1384,7 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
   },
   desert3: {
     title: "The Desert 3",
+    layout: FIRST_LAYOUT,
     recommended: [57, 62],
     monsters: ["vulture", "vulture", "sand-worm"],
     start: { x: -9.4, z: 6.4 },
@@ -1369,6 +1396,7 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
   },
   outpost: {
     title: "The Outpost",
+    layout: FIRST_LAYOUT,
     recommended: [30, null],
     monsters: [],
     start: { x: -9.4, z: 6.4 },
@@ -1666,15 +1694,18 @@ const outOfTrees = (at: Spot, map: PlainsMap): Spot => {
     const gap = Math.hypot(dx, dz);
     if (gap >= TREE_TRUNK) continue;
     const outward = gap < 1e-6 ? { x: tree.x + TREE_TRUNK, z: tree.z } : { x: tree.x + (dx / gap) * TREE_TRUNK, z: tree.z + (dz / gap) * TREE_TRUNK };
-    return inMap(outward);
+    return inMap(outward, map);
   }
   return at;
 };
 
 /** Inside the field and out of the trees: every move, push and spawn goes through here, in the room and on the phone alike. */
-const inMap = (at: Spot): Spot => ({ x: clamp(at.x, MAP_BOUNDS.minX, MAP_BOUNDS.maxX), z: clamp(at.z, MAP_BOUNDS.minZ, MAP_BOUNDS.maxZ) });
+const inMap = (at: Spot, map: PlainsMap): Spot => {
+  const { minX, maxX, minZ, maxZ } = edgesOf(map);
+  return { x: clamp(at.x, minX, maxX), z: clamp(at.z, minZ, maxZ) };
+};
 
-export const inBounds = (at: Spot, map: PlainsMap): Spot => outOfTrees(inMap(at), map);
+export const inBounds = (at: Spot, map: PlainsMap): Spot => outOfTrees(inMap(at, map), map);
 
 const random = (field: Field) => {
   field.seed = (field.seed + 0x6d2b79f5) | 0;
@@ -1913,10 +1944,10 @@ const fanTargets = <M extends Targetable>(now: number, from: Spot, heading: numb
 
 const shotEnd = (from: Spot, heading: number, reach: number): Spot => ({ x: from.x + Math.sin(heading) * reach, z: from.z + Math.cos(heading) * reach });
 
-export const rainSpot = (from: Spot, heading: number, locked: Spot | undefined, reach: number, steered = false): Spot =>
-  !steered && locked && Math.hypot(locked.x - from.x, locked.z - from.z) <= reach ? { x: locked.x, z: locked.z } : inMap(shotEnd(from, heading, reach));
+export const rainSpot = (from: Spot, heading: number, locked: Spot | undefined, reach: number, map: PlainsMap, steered = false): Spot =>
+  !steered && locked && Math.hypot(locked.x - from.x, locked.z - from.z) <= reach ? { x: locked.x, z: locked.z } : inMap(shotEnd(from, heading, reach), map);
 
-export const aimedGroundSpot = (from: Spot, offset: Spot, locked: Spot | undefined, reach: number): Spot => inMap(groundAimSpot(from, offset, locked, reach));
+export const aimedGroundSpot = (from: Spot, offset: Spot, locked: Spot | undefined, reach: number, map: PlainsMap): Spot => inMap(groundAimSpot(from, offset, locked, reach), map);
 
 const skillPush = (heading: number, full: number, ms: number, distance = full): Push | null =>
   distance > 1e-6 ? { ...facing(heading), speed: full / (ms / 1000), left: distance, wait: 0 } : null;
@@ -2056,10 +2087,11 @@ export const newFighter = (id: string, progress: Progress, at: Spot, now: number
 const spawnSpot = (field: Field): Spot => {
   const people = Object.values(field.fighters).filter((f) => !f.dead);
   const entrances = PLAINS[field.map].portals;
+  const { minX, maxX, minZ, maxZ } = edgesOf(field.map);
   let best: Spot = { x: 0, z: 0 };
   let bestGap = -1;
   for (let i = 0; i < 24; i++) {
-    const spot = inBounds({ x: between(field, MAP_BOUNDS.minX + 1, MAP_BOUNDS.maxX - 1), z: between(field, MAP_BOUNDS.minZ + 1, MAP_BOUNDS.maxZ - 1) }, field.map);
+    const spot = inBounds({ x: between(field, minX + 1, maxX - 1), z: between(field, minZ + 1, maxZ - 1) }, field.map);
     const gap = Math.min(...[...people, ...entrances].map((p) => Math.hypot(p.x - spot.x, p.z - spot.z)), Infinity);
     if (gap >= SPAWN_CLEAR) return spot;
     if (gap > bestGap) {
@@ -2918,7 +2950,7 @@ const beginJobCast = (field: Field, f: Fighter, ask: CastAsk, skill: JobSkillId,
   const seen = seenBy(field, f);
   const locked = seen.find((m) => m.id === f.lockedOn && !spawning(field, m));
   const aim = groundAimOf(skill, level);
-  const aimed = aim && ask.spot ? aimedGroundSpot(from, ask.spot, aim.lockWins ? locked : undefined, aim.reach) : null;
+  const aimed = aim && ask.spot ? aimedGroundSpot(from, ask.spot, aim.lockWins ? locked : undefined, aim.reach, field.map) : null;
   const motion = landBehindNow(field, skill, from, jobMotion(skill, level, { ...from, lockedOn: f.lockedOn }, aimHeading(ask.aim, isDodgeSkill(skill) ? f.heading + Math.PI / 2 : f.heading), at, seen));
   if (NEEDS_TARGET.includes(skill) && !motion.target) return false;
   const heading = motion.heading;
@@ -2996,7 +3028,7 @@ const beginJobCast = (field: Field, f: Fighter, ask: CastAsk, skill: JobSkillId,
   }
   if (isRainSkill(skill)) {
     const volley = rainVolley(level, held, skill);
-    const spot = aimed ?? rainSpot(from, heading, locked, jobReach(skill, level), ask.steered);
+    const spot = aimed ?? rainSpot(from, heading, locked, jobReach(skill, level), field.map, ask.steered);
     f.volley = { ...spot, at: at + volley.firstMs, every: volley.everyMs, ticks: volley.ticks, landed: 0, radius: volley.radius, share: volley.share, ...(skill === "arrowstorm" ? { skill } : {}) };
     events.push(castEvent(f, cast, from, { spot, size: volley.radius, lasts: volley.lastsMs }));
     return true;
@@ -3004,7 +3036,7 @@ const beginJobCast = (field: Field, f: Fighter, ask: CastAsk, skill: JobSkillId,
   if (skill === "fallingstar") {
     // One volley of one arrow: it lands on the mark, on whatever stands there by then.
     const star = fallingStar(level);
-    const spot = aimed ?? rainSpot(from, heading, locked, jobReach(skill, level), ask.steered);
+    const spot = aimed ?? rainSpot(from, heading, locked, jobReach(skill, level), field.map, ask.steered);
     f.volley = { ...spot, at: at + star.landsMs, every: star.landsMs, ticks: 1, landed: 0, radius: star.radius, share: star.share, skill };
     events.push(castEvent(f, cast, from, { spot, size: star.radius, lasts: star.landsMs }));
     return true;
@@ -3488,7 +3520,7 @@ const fillMeter = (field: Field, f: Fighter, dealt: number) => {
   f.ult = meterAfter(f.ult, dealt, meterSize(f));
 };
 
-export const galeLength = (from: Spot, heading: number) => reachInMap(from, Math.sin(heading), Math.cos(heading), 100);
+export const galeLength = (from: Spot, heading: number, map: PlainsMap) => reachInMap(from, Math.sin(heading), Math.cos(heading), 100, map);
 
 const beginUltimate = (field: Field, f: Fighter, ask: CastAsk, skill: UltimateId, events: FieldEvent[]) => {
   const at = field.now;
@@ -3506,7 +3538,7 @@ const beginUltimate = (field: Field, f: Fighter, ask: CastAsk, skill: UltimateId
   const cast: Cast = { skill, at, heading, level: 1, landed: true };
   f.cast = cast;
   if (skill === "galearrow") {
-    const length = galeLength(from, heading);
+    const length = galeLength(from, heading, field.map);
     const launch = at + GALE.gatherMs;
     f.ultimate = { skill, at, until: launch + (length / GALE.speed) * 1000, arrow: { ...from, heading, launch, length, flown: 0, hit: [] } };
     events.push(castEvent(f, cast, from, { to: shotEnd(from, heading, length), size: GALE.width, lasts: GALE.gatherMs }));
@@ -3851,9 +3883,9 @@ const stepBarrage = (field: Field, m: Monster, move: Move, spec: MoveSpec, event
 
 /** An avalanche's boulders, `share` of the way down the field: each hits whoever is in its lane where it rolls, once. */
 const rollBoulders = (field: Field, m: Monster, move: Move, spec: MoveSpec, share: number, events: FieldEvent[]) => {
-  const z = boulderZ(share);
+  const z = boulderZ(share, field.map);
   const trampled = (m.trampled ??= []);
-  for (const lane of avalancheLanes(spec, move)) {
+  for (const lane of avalancheLanes(spec, move, field.map)) {
     for (const f of Object.values(field.fighters)) {
       if (trampled.includes(f.id) || !hurtByMove(field, f, m) || Math.abs(f.x - lane) > spec.radius || Math.abs(f.z - z) > BOULDER_RADIUS) continue;
       trampled.push(f.id);
@@ -3899,7 +3931,7 @@ const stepMove = (field: Field, m: Monster, move: Move, spec: MoveSpec, events: 
   if (spec.kind === "star") {
     restAfterMove(field, m, spec.gapMs);
     const hit = new Set<string>();
-    for (const mark of starMarks(spec, move)) ringLands(field, m, spec, mark, hit, events);
+    for (const mark of starMarks(spec, move, field.map)) ringLands(field, m, spec, mark, hit, events);
     return;
   }
   restAfterMove(field, m, spec.gapMs);
@@ -3947,9 +3979,10 @@ export const reachPastTrees = (from: Spot, dx: number, dz: number, reach: number
   return clear;
 };
 
-const reachInMap = (from: Spot, dx: number, dz: number, reach: number) => {
+const reachInMap = (from: Spot, dx: number, dz: number, reach: number, map: PlainsMap) => {
+  const { minX, maxX, minZ, maxZ } = edgesOf(map);
   const toWall = (at: number, step: number, low: number, high: number) => (step > 0 ? (high - at) / step : step < 0 ? (low - at) / step : Infinity);
-  return Math.max(0, Math.min(reach, toWall(from.x, dx, MAP_BOUNDS.minX, MAP_BOUNDS.maxX), toWall(from.z, dz, MAP_BOUNDS.minZ, MAP_BOUNDS.maxZ)));
+  return Math.max(0, Math.min(reach, toWall(from.x, dx, minX, maxX), toWall(from.z, dz, minZ, maxZ)));
 };
 
 /** Starts a move at whoever it chases: a lunge runs `reach` units their way (short of any trunk), a throw lands where they stand. */
@@ -3959,7 +3992,7 @@ const startMove = (field: Field, m: Monster, spec: MoveSpec, target: Spot & { id
   const distance = Math.hypot(dx, dz) || 1;
   m.heading = Math.atan2(dx, dz);
   const runs = markShape(spec.kind) === "lane";
-  const reach = runs ? Math.min(reachInMap(m, dx / distance, dz / distance, spec.reach), reachPastTrees(m, dx / distance, dz / distance, spec.reach, field.map)) : 0;
+  const reach = runs ? Math.min(reachInMap(m, dx / distance, dz / distance, spec.reach, field.map), reachPastTrees(m, dx / distance, dz / distance, spec.reach, field.map)) : 0;
   const to = spec.kind === "breath" ? { x: m.x + (dx / distance) * spec.reach, z: m.z + (dz / distance) * spec.reach } : runs ? inBounds({ x: m.x + (dx / distance) * reach, z: m.z + (dz / distance) * reach }, field.map) : inBounds({ x: target.x, z: target.z }, field.map);
   m.move = { kind: spec.kind, at: field.now, from: { x: m.x, z: m.z }, to, ...(step > 0 ? { step } : {}), ...(spec.kind === "barrage" && target.id !== undefined ? { chases: target.id } : {}) };
   m.moving = false;
@@ -4058,7 +4091,7 @@ const flies = (field: Field, m: Monster, spec: MoveSpec, target: Fighter | undef
   const lead = spec.weave ? spec.weave.lead : (ORBIT_LEAD * speed * dt) / orbit;
   const angle = Math.atan2(m.x - target.x, m.z - target.z) + turn * lead;
   m.moving = true;
-  walkRound(m, orbitSpot(m, target, angle, orbit), speed * dt, field.map);
+  walkRound(m, orbitSpot(m, target, angle, orbit, field.map), speed * dt, field.map);
   return true;
 };
 
@@ -4080,11 +4113,12 @@ export const orbitNow = (spec: MoveSpec, id: number, now: number) => {
  * back onto the flier (landed on someone in a corner), `orbit` off toward the middle of the field, so it still climbs
  * away before it dives again (CodeRabbit on #877).
  */
-const orbitSpot = (m: Monster, target: Spot, angle: number, orbit: number): Spot => {
+const orbitSpot = (m: Monster, target: Spot, angle: number, orbit: number, map: PlainsMap): Spot => {
   const out = { x: target.x + Math.sin(angle) * orbit, z: target.z + Math.cos(angle) * orbit };
-  const inside = inMap(out);
+  const inside = inMap(out, map);
   if (Math.hypot(inside.x - m.x, inside.z - m.z) > 1e-3) return out;
-  const middle = { x: (MAP_BOUNDS.minX + MAP_BOUNDS.maxX) / 2, z: (MAP_BOUNDS.minZ + MAP_BOUNDS.maxZ) / 2 };
+  const { minX, maxX, minZ, maxZ } = edgesOf(map);
+  const middle = { x: (minX + maxX) / 2, z: (minZ + maxZ) / 2 };
   const toMiddle = Math.hypot(middle.x - target.x, middle.z - target.z);
   if (toMiddle < 1e-6) return out;
   return { x: target.x + ((middle.x - target.x) / toMiddle) * orbit, z: target.z + ((middle.z - target.z) / toMiddle) * orbit };

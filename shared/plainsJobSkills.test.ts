@@ -472,9 +472,9 @@ describe("Archer skills", () => {
     const cast = ofKind(run(field, STEP_MS), "cast")[0];
     expect(cast.spot?.x).toBeCloseTo(0, 5);
     expect(cast.spot?.z).toBeCloseTo(JOB_BASICS.archer.reach, 5);
-    expect(rainSpot({ x: 0, z: 0 }, Math.PI / 2, { x: 3, z: 1 }, 6.5)).toEqual({ x: 3, z: 1 });
-    expect(rainSpot({ x: 0, z: 0 }, Math.PI / 2, { x: 7, z: 0 }, 6.5).x).toBeCloseTo(6.5, 5);
-    expect(rainSpot({ x: 0, z: 0 }, 0, undefined, 6.5).z).toBeCloseTo(6.5, 5);
+    expect(rainSpot({ x: 0, z: 0 }, Math.PI / 2, { x: 3, z: 1 }, 6.5, "plains1")).toEqual({ x: 3, z: 1 });
+    expect(rainSpot({ x: 0, z: 0 }, Math.PI / 2, { x: 7, z: 0 }, 6.5, "plains1").x).toBeCloseTo(6.5, 5);
+    expect(rainSpot({ x: 0, z: 0 }, 0, undefined, 6.5, "plains1").z).toBeCloseTo(6.5, 5);
   });
 
   test("a steered Arrow Rain follows the stick at full reach past a lock in reach; unsteered it keeps the lock", () => {
@@ -491,7 +491,7 @@ describe("Archer skills", () => {
     const steered = cast(true);
     expect(steered?.x).toBeCloseTo(0, 5);
     expect(steered?.z).toBeCloseTo(JOB_BASICS.archer.reach, 5);
-    expect(rainSpot({ x: 0, z: 0 }, 0, { x: 3, z: 1 }, 6.5, true).z).toBeCloseTo(6.5, 5);
+    expect(rainSpot({ x: 0, z: 0 }, 0, { x: 3, z: 1 }, 6.5, "plains1", true).z).toBeCloseTo(6.5, 5);
   });
 
   test("an aimed Arrow Rain lands on the sent spot clamped to reach, and a lock in or out of reach overrides it", () => {
@@ -511,20 +511,20 @@ describe("Archer skills", () => {
     const farLock = cast({ x: 0, z: 2 }, { x: 7.5, z: 0 });
     expect(farLock?.x).toBeCloseTo(JOB_BASICS.archer.reach, 5);
     expect(farLock?.z).toBeCloseTo(0, 5);
-    expect(aimedGroundSpot({ x: 0, z: 0 }, { x: 0, z: 2 }, undefined, 6.5)).toEqual({ x: 0, z: 2 });
+    expect(aimedGroundSpot({ x: 0, z: 0 }, { x: 0, z: 2 }, undefined, 6.5, "plains1")).toEqual({ x: 0, z: 2 });
   });
 
   test("Arrow Rain's spot is kept inside the map but never pushed out of a tree trunk past its reach", () => {
     const from = { x: -8.5, z: 2.6 };
     for (const tree of treesOf("plains1")) {
       const heading = Math.atan2(tree.x - from.x, tree.z - from.z);
-      const spot = rainSpot(from, heading, undefined, Math.hypot(tree.x - from.x, tree.z - from.z));
+      const spot = rainSpot(from, heading, undefined, Math.hypot(tree.x - from.x, tree.z - from.z), "plains1");
       expect(spot.x).toBeCloseTo(tree.x, 5);
       expect(spot.z).toBeCloseTo(tree.z, 5);
     }
-    const east = rainSpot(from, Math.PI / 2, undefined, 6.5);
+    const east = rainSpot(from, Math.PI / 2, undefined, 6.5, "plains1");
     expect(Math.hypot(east.x - from.x, east.z - from.z)).toBeLessThanOrEqual(6.5 + 1e-9);
-    expect(rainSpot({ x: 10, z: 0 }, Math.PI / 2, undefined, 6.5).x).toBeCloseTo(11.4, 5);
+    expect(rainSpot({ x: 10, z: 0 }, Math.PI / 2, undefined, 6.5, "plains1").x).toBeCloseTo(11.4, 5);
   });
 
   test("a line shot never hits a monster farther than its reach, even inside the line's width", () => {

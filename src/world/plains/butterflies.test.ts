@@ -1,7 +1,10 @@
 import { expect, test } from "vitest";
-import { MAP_ART } from "../../../shared/plains";
-import { BUTTERFLIES, BUTTERFLY_WING, butterfliesInSight, butterflyAt } from "./butterflies";
+import { artOf } from "../../../shared/plains";
+import { BUTTERFLY_WING, butterfliesInSight, butterfliesOn, butterflyAt } from "./butterflies";
 import { plainsCamera, sightAround, sightCell } from "./plainsCamera";
+
+const ART = artOf("plains1");
+const BUTTERFLIES = butterfliesOn(ART);
 
 const SCREENS = [
   { width: 844, height: 390, bottomClear: 0 },
@@ -16,10 +19,10 @@ const PATHS = BUTTERFLIES.map((b, i) => steps(0, 120, 0.2).map((t) => butterflyA
 test("a butterfly that can show on screen is always kept, wherever the camera is and whenever it is", () => {
   const missed: string[] = [];
   for (const { width, height, bottomClear } of SCREENS) {
-    for (const fx of steps(MAP_ART.minX, MAP_ART.maxX, 0.7)) {
-      for (const fz of steps(MAP_ART.minZ, MAP_ART.maxZ, 0.7)) {
-        const cam = plainsCamera(width, height, { x: fx, z: fz }, bottomClear);
-        const kept = new Set(butterfliesInSight(sightAround(width, height, sightCell(cam))).map(({ i }) => i));
+    for (const fx of steps(ART.minX, ART.maxX, 0.7)) {
+      for (const fz of steps(ART.minZ, ART.maxZ, 0.7)) {
+        const cam = plainsCamera(width, height, { x: fx, z: fz }, ART, bottomClear);
+        const kept = new Set(butterfliesInSight(BUTTERFLIES, sightAround(width, height, sightCell(cam))).map(({ i }) => i));
         const wing = BUTTERFLY_WING * cam.k;
         PATHS.forEach((path, i) => {
           if (kept.has(i)) return;
@@ -36,15 +39,15 @@ test("a butterfly that can show on screen is always kept, wherever the camera is
 });
 
 test("butterflies far from the camera are left out", () => {
-  const counts = steps(MAP_ART.minX, MAP_ART.maxX, 2).map((x) => {
-    const cam = plainsCamera(844, 390, { x, z: 0 });
-    return butterfliesInSight(sightAround(844, 390, sightCell(cam))).length;
+  const counts = steps(ART.minX, ART.maxX, 2).map((x) => {
+    const cam = plainsCamera(844, 390, { x, z: 0 }, ART);
+    return butterfliesInSight(BUTTERFLIES, sightAround(844, 390, sightCell(cam))).length;
   });
   expect(Math.min(...counts)).toBeLessThan(BUTTERFLIES.length);
   expect(Math.max(...counts)).toBeGreaterThan(0);
 });
 
 test("each kept butterfly keeps its own place in the list, so it flies the same path", () => {
-  const cam = plainsCamera(844, 390, { x: MAP_ART.maxX, z: 0 });
-  for (const { b, i } of butterfliesInSight(sightAround(844, 390, sightCell(cam)))) expect(BUTTERFLIES[i]).toBe(b);
+  const cam = plainsCamera(844, 390, { x: ART.maxX, z: 0 }, ART);
+  for (const { b, i } of butterfliesInSight(BUTTERFLIES, sightAround(844, 390, sightCell(cam)))) expect(BUTTERFLIES[i]).toBe(b);
 });

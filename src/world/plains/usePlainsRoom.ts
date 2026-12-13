@@ -14,6 +14,7 @@ import {
   chargeNeeds,
   dashPush,
   galeLength,
+  layoutRound,
   HEAVY_MS,
   hitAtMs,
   hitPush,
@@ -130,7 +131,7 @@ export type PartyNote = { text: string; at: number; with?: string };
 
 type PlainsRoomState = {
   frames: Frames<FieldView>;
-  status: "connecting" | "in" | "denied" | "offline" | "unavailable" | "replaced";
+  status: "connecting" | "in" | "denied" | "outdated" | "offline" | "unavailable" | "replaced";
   defeated: { lost: number } | null;
   kills: KillCount;
   loot: Loot;
@@ -166,8 +167,8 @@ const quantizeStick = (stick: Stick | null): Stick | null => {
   return { x: Math.round(Math.cos(angle) * level * 1000) / 1000, z: Math.round(Math.sin(angle) * level * 1000) / 1000 };
 };
 
-const chargeAim = (skill: CastSkill, stick: Stick | null, aimed: Stick | null, keyed: HeldAim | null, me: { x: number; z: number; heading: number }, locked: { x: number; z: number; bornAt: number } | undefined, jobLearned: LearnedJobSkills, now: number): ChargeAim => {
-  const ground = groundAim(skill, isJobSkillId(skill) ? jobSkillLevel(jobLearned, skill) : 0, aimed, me, locked, now, keyed);
+const chargeAim = (skill: CastSkill, stick: Stick | null, aimed: Stick | null, keyed: HeldAim | null, me: { x: number; z: number; heading: number }, locked: { x: number; z: number; bornAt: number } | undefined, jobLearned: LearnedJobSkills, now: number, map: PlainsMap): ChargeAim => {
+  const ground = groundAim(skill, isJobSkillId(skill) ? jobSkillLevel(jobLearned, skill) : 0, aimed, me, locked, now, map, keyed);
   if (ground) return { heading: ground.heading, spot: ground.spot };
   const aim = skillAim(skill, stick, me, locked);
   return { heading: Math.atan2(aim.x, aim.z), spot: null };
@@ -574,7 +575,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
       let heldAim: HeldAim | null = null;
       if (localCharge !== null && localCharged !== null && aimsCircle(localCharged)) {
         const level = isJobSkillId(localCharged) ? jobSkillLevel(jobLearned, localCharged) : 0;
-        const target = groundAim(localCharged, level, aimingStick(aimStick.current, local), me, undefined, now)?.offset ?? { x: 0, z: 0 };
+        const target = groundAim(localCharged, level, aimingStick(aimStick.current, local), me, undefined, now, map)?.offset ?? { x: 0, z: 0 };
         easedAim.current = easeAim(easedAim.current, target, local);
         const eased = easedAim.current.offset ?? target;
         keyAim.current = walkKeyAim(keyAim.current, localCharged, level, eased, local);
@@ -604,7 +605,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         }
         if (level < 1 || seenMe.dead || !ws0) continue;
         const stick = sentStick.current;
-        const ground = groundAim(ask.skill, level, aimingStick(aimStick.current, local), me, lockTarget, now, localCharged === ask.skill ? heldAim : null);
+        const ground = groundAim(ask.skill, level, aimingStick(aimStick.current, local), me, lockTarget, now, map, localCharged === ask.skill ? heldAim : null);
         const aim = ground ? ground.offset : skillAim(ask.skill, stick, me, lockTarget);
         const heading = ground ? ground.heading : Math.atan2(aim.x, aim.z);
         const skill = ask.skill;
@@ -625,7 +626,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
           localCast = { skill, at: now, heading, level, landed: firstHitMs(skill) === null, ...(stab ? { moveMs: stab.moveMs } : {}) };
           safeUntil = safeAfterRelease(skill, held, now, safeUntil);
           if (skill === "galearrow") {
-            const length = galeLength(me, heading);
+            const length = galeLength(me, heading, map);
             localUlt = { skill, at: now, until: now + GALE.gatherMs + (length / GALE.speed) * 1000 };
             effects = [...effects, { id: id(), kind: "gale", from: { x: me.x, z: me.z }, to: { x: me.x + Math.sin(heading) * length, z: me.z + Math.cos(heading) * length }, heading, at: now }];
           }
@@ -715,7 +716,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         unsavedExp,
         potions,
         drinkReady: local >= readyRef.current && drinkRef.current === null,
-        skills: { learned, jobLearned, readyAt, rejoins, charging: localCharge, charged: localCharged, aim: localCharge === null || seenMe.dead ? null : chargeAim(localCharged ?? "pierce", sentStick.current, aimingStick(aimStick.current, local), heldAim, me, lockTarget, jobLearned, now), aimLocked: lockHolds(lockTarget, now) },
+        skills: { learned, jobLearned, readyAt, rejoins, charging: localCharge, charged: localCharged, aim: localCharge === null || seenMe.dead ? null : chargeAim(localCharged ?? "pierce", sentStick.current, aimingStick(aimStick.current, local), heldAim, me, lockTarget, jobLearned, now, map), aimLocked: lockHolds(lockTarget, now) },
       };
       frames.set(frame);
       traceFrame(frame);
@@ -734,7 +735,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         if (away) ws.close();
         else {
           const version = appVersion();
-          put(ws, { t: "hello", token: tokenRef.current ?? "", autoLock: autoLockRef.current, touch: true, ...(fromRef.current ? { from: fromRef.current } : {}), ...(wasIn ? { back: true } : {}), ...(version ? { appVersion: version } : {}), upgrades: true, upgradeSet: UPGRADE_SET, delta: true, party: true, ultimates: true, bosses: true });
+          put(ws, { t: "hello", token: tokenRef.current ?? "", autoLock: autoLockRef.current, touch: true, ...(fromRef.current ? { from: fromRef.current } : {}), ...(wasIn ? { back: true } : {}), ...(version ? { appVersion: version } : {}), upgrades: true, upgradeSet: UPGRADE_SET, delta: true, party: true, ultimates: true, bosses: true, layout: layoutRound(map) });
         }
       };
       ws.onmessage = (event) => {
@@ -770,9 +771,9 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         } else if (message.t === "full") {
           copy = copy >= MAX_COPY ? 1 : copy + 1;
           tries = 0;
-        } else if (message.t === "denied") {
+        } else if (message.t === "denied" || message.t === "outdated") {
           closed = true;
-          setStatus("denied");
+          setStatus(message.t);
         } else if (message.t === "skills") {
           learned = message.skills;
           jobLearned = [...(message.jobSkills ?? []), ...(message.jobUpgrades ?? [])];
