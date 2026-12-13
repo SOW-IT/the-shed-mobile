@@ -70,24 +70,11 @@ appId: au.org.sow.theshed
     visible:
       id: world-map-window
     timeout: 15000
-# The whole map in the window, then drag the board left until The Mountains 3 shows (the fit is small on a phone held
-# upright, and The Mountains are at its right end).
+- takeScreenshot: "${OUT}/check-plains-mountains-world-map-opening"
+# The whole map in the window: the island fits a phone held upright, so every place is in view with nothing to drag.
 - tapOn:
     id: world-map-fit
     waitToSettleTimeoutMs: 2000
-- repeat:
-    times: 10
-    while:
-      notVisible:
-        id: world-map-spot-mountains3
-    commands:
-      - swipe:
-          from:
-            id: world-map-window
-          direction: LEFT
-          duration: 600
-      - waitForAnimationToEnd:
-          timeout: 2000
 - assertVisible:
     id: world-map-spot-mountains3
 - takeScreenshot: "${OUT}/check-plains-mountains-world-map"
@@ -111,6 +98,23 @@ appId: au.org.sow.theshed
     timeout: 30000
     optional: true
 - takeScreenshot: "${OUT}/check-plains-mountains-3-later"
+# The World map held sideways, as it is seen while playing: tapped open from the minimap, as it opens (round The
+# Mountains 3) and with the whole island showing, then closed. By point, as above: the minimap, "Show the whole map" and
+# the close button. The Garden coming at the end proves it closed.
+- tapOn:
+    point: "88%, 14%"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: "${OUT}/check-plains-mountains-world-map-sideways"
+- tapOn:
+    point: "15%, 87%"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: "${OUT}/check-plains-mountains-world-map-sideways-whole"
+- tapOn:
+    point: "87%, 89%"
+- waitForAnimationToEnd:
+    timeout: 3000
 # Back to the Garden, so the fighter is saved there.
 - tapOn:
     point: "91%, 89%"

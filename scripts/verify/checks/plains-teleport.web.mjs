@@ -5,6 +5,7 @@ import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
 import { person } from "../../lib/sweepSeedData.mjs";
 import { settledTop } from "../../lib/settledTop.mjs";
+import { panInto } from "../../lib/plainsBossCheck.mjs";
 
 const arg = (name) => {
   const index = process.argv.indexOf(`--${name}`);
@@ -48,6 +49,7 @@ try {
   await expect(page, "The Forest 1 (Lv. 9) is locked for a Lv. 7 player", (await page.getByTestId("world-map-locked-forest1").count()) === 1);
   await expect(page, "The Plains 3 (Lv. 6) is open to a Lv. 7 player", (await page.getByTestId("world-map-locked-plains3").count()) === 0);
   const mapTop = await settledTop(page, "world-map-window");
+  await panInto(page, "world-map-spot-forest1");
   await page.getByTestId("world-map-spot-forest1").click();
   const notice = page.getByTestId("world-map-notice");
   await notice.waitFor();
@@ -85,6 +87,7 @@ try {
     await page.screenshot({ path: `${OUT}/plains-teleport-focused.png` });
   }
 
+  await panInto(page, "world-map-spot-plains3");
   await page.getByTestId("world-map-spot-plains3").click();
   await page.getByTestId("teleport-yes").click();
   await page.getByTestId("plains-me").waitFor({ state: "attached" });

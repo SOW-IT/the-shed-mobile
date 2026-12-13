@@ -1,11 +1,11 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
-import { BAY, CLOUDS, COMPASS, keepOut, onLand, placeDecor, random, regionAt, worldMapSvg } from "./worldMapArt";
-import { HEIGHT, LOCKED_SPOTS, type MapPlace, REGIONS, regionOf, SPOTS, WIDTH } from "./worldMapLayout";
+import { CLOUDS, COMPASS, keepOut, onLand, placeDecor, random, regionAt, worldMapSvg } from "./worldMapArt";
+import { HEIGHT, LOCKED_SPOTS, type MapPlace, regionOf, SPOTS, WIDTH } from "./worldMapLayout";
 
 const REDRAW = "run `node scripts/world-map-art.mjs` and commit the SVG and PNG it writes";
 const places = Object.keys(SPOTS) as MapPlace[];
-const overlaps = (box: { left: number; right: number; top: number; bottom: number }, at: { x: number; y: number }, r: number) => at.x + r > box.left && at.x - r < box.right && at.y + r > box.top && at.y - r < box.bottom;
+const overlaps = (box: { left: number; right: number; top: number; bottom: number }, at: { x: number; y: number }, r: number, tall = r) => at.x + r > box.left && at.x - r < box.right && at.y + r > box.top && at.y - tall < box.bottom;
 
 describe("the World map's art", () => {
   test(`is drawn from the layout as it is now (else ${REDRAW})`, () => {
@@ -19,12 +19,17 @@ describe("the World map's art", () => {
   test("every spot stands on land, well inside the coast", () => {
     for (const place of places) expect(onLand(SPOTS[place], 20), place).toBe(true);
     for (const spot of LOCKED_SPOTS) expect(onLand(spot, 20), spot.id).toBe(true);
-    expect(onLand({ x: BAY.right - 20, y: HEIGHT - 20 })).toBe(false);
-    expect(onLand({ x: 2, y: 100 })).toBe(false);
   });
 
-  test("a point belongs to the region drawn on top there, as a spot does", () => {
-    for (const place of places) expect(regionAt(SPOTS[place]), place).toBe(regionOf(place) ?? REGIONS[0]);
+  test("it is one island: sea along every edge of the board, in the north-west, and in the bay between the Desert and the Forest", () => {
+    for (let x = 0; x <= WIDTH; x += 5) for (const y of [0, 4, HEIGHT - 4, HEIGHT]) expect(onLand({ x, y }), `${x}, ${y}`).toBe(false);
+    for (let y = 0; y <= HEIGHT; y += 5) for (const x of [0, 4, WIDTH - 4, WIDTH]) expect(onLand({ x, y }), `${x}, ${y}`).toBe(false);
+    expect(onLand({ x: 150, y: 100 })).toBe(false);
+    expect(onLand({ x: 700, y: 268 })).toBe(false);
+  });
+
+  test("every spot stands on its own region's ground", () => {
+    for (const place of places) expect(regionAt(SPOTS[place]), place).toBe(regionOf(place));
   });
 
   test("trees, rocks and the rest stay on land, in their own region, and clear of every spot's marks and region's name", () => {
@@ -33,7 +38,7 @@ describe("the World map's art", () => {
     expect(decor.length).toBeGreaterThan(80);
     for (const item of decor) {
       expect(onLand(item.at, item.r), JSON.stringify(item.at)).toBe(true);
-      for (const box of blocked) expect(overlaps(box, item.at, item.r), JSON.stringify(item.at)).toBe(false);
+      for (const box of blocked) expect(overlaps(box, item.at, item.r, item.tall), JSON.stringify(item.at)).toBe(false);
     }
     expect(decor.map((item) => item.at.y)).toEqual([...decor.map((item) => item.at.y)].sort((a, b) => a - b));
   });
@@ -41,6 +46,6 @@ describe("the World map's art", () => {
   test("the compass sits in the sea, and no cloud covers a spot", () => {
     expect(onLand(COMPASS, -COMPASS.r)).toBe(false);
     const blocked = keepOut();
-    for (const cloud of CLOUDS) for (const box of blocked) expect(overlaps(box, cloud, 8), JSON.stringify(cloud)).toBe(false);
+    for (const cloud of CLOUDS) for (const box of blocked) expect(overlaps(box, cloud, 9 * cloud.size), JSON.stringify(cloud)).toBe(false);
   });
 });
