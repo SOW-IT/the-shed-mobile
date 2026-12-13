@@ -40,14 +40,15 @@ describe("packChecks", () => {
 
   test("never more shards than the cap or than there are checks", () => {
     expect(packChecks(["mahjong"], { repeat: 3 })).toEqual([["mahjong"]]);
-    // 30 usual checks are 900 s: three shards of about 330 s, and a short target hits the cap of six.
+    // 30 usual checks are 900 s: three shards of about 330 s, and a short target hits the cap of eight.
     expect(packChecks(Array.from({ length: 30 }, (_, i) => `check-${i}`)).length).toBe(3);
-    expect(packChecks(Array.from({ length: 30 }, (_, i) => `check-${i}`), { target: 150 }).length).toBe(6);
+    expect(packChecks(Array.from({ length: 30 }, (_, i) => `check-${i}`), { target: 100 }).length).toBe(8);
   });
 
-  test("the real map's checks split into at most six shards of about equal length", () => {
+  test("the real map's checks split into at most eight shards of about equal length", () => {
     const shards = packChecks(realChecks);
-    expect(shards.length).toBeLessThanOrEqual(6);
+    // About 4,900 s of checks (13 Dec 2026) fill all eight: at the old cap of six the slowest shard ran 19 min.
+    expect(shards.length).toBe(8);
     expect(shards.flat().sort()).toEqual([...realChecks].sort());
   });
 });

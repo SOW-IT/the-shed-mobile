@@ -40,27 +40,40 @@ export const VERIFY_TOOLING = [
 const CANARY_AREA = "home";
 
 /**
- * Seconds a check takes in a CI job: the median of its runs in 120 passing
- * check jobs, 1-3 Dec 2026 (each check's row in the job's log). Only the
- * ones well off the usual are listed. Only the split uses them: a wrong
- * number makes one shard slower, never skips a check. They were a quiet
- * Mac's numbers, which put Chase (185 s on CI) down as a usual 40.
+ * Seconds a check takes in a CI job: the median of its passing runs in 42
+ * PR runs of 12-14 Dec 2026 (1,887 rows of Verify web's summary table).
+ * Only the ones well off the usual are listed. Only the split uses them: a
+ * wrong number makes one shard slower, never skips a check. The first table
+ * (1-3 Dec) had 22 checks and no Plains ones; by 13 Dec half the Plains
+ * checks took 50-130 s, so a full plan's slowest shard ran 15-19 min while
+ * the planner thought it was about 10.
  */
 const CHECK_SECONDS = {
-  chase: 185, hop: 160, mahjong: 136, "arcade-crowd": 108, "game-over-back": 106, slicer: 100, "backyard-chat": 90,
-  "mahjong-landscape": 82, "garden-chairs": 74, crossing: 62, "world-nap": 55, "world-idle-commits": 54, "leaderboard-hub": 49,
-  outfits: 15, "swoop-letterbox": 15, "passage-picker-close": 11, "leaderboard-link-tab": 9, "devotional-invite": 9,
-  "coins-podium": 9, "update-blocker": 8, "merge-suggestions": 7, "hop-scroll": 5,
+  chase: 216, hop: 193, "mahjong-landscape": 168, mahjong: 145, "plains-golem-king": 131, "plains-great-yeti": 128,
+  "game-over-back": 123, "plains-flyers": 106, "plains-giant-monkey": 105, "arcade-crowd": 104, slicer: 101,
+  "plains-giant-bull": 98, "backyard-chat": 94, "cafe-stones": 85, "plains-outpost": 83, "cafe-alike": 83,
+  "plains-skill-tree": 75, "guest-games": 75, "plains-caverns-deep": 75, "plains-desert": 71, "garden-chairs": 70,
+  crossing: 70, "plains-top-fence": 66, "plains-mountains": 66, "world-idle-commits": 63, "leaderboard-hub": 61,
+  "world-nap": 59, "plains-beach": 58, "game-interrupts": 58, "plains-ruins": 57, "plains-dark": 55, "coins-rewin": 54,
+  "plains-archer-upgrades": 52, "plains-skills-hud": 52, "plains-party": 50, doubles: 50, guess: 49,
+  "arcade-podium": 48, "plains-warrior-upgrades": 48, snakes: 48, "person-card": 45, "home-furniture": 45,
+  "plains-ranged-creep": 15, "plains-key-aim": 15, "dropped-connection": 15, "plains-bag-equip": 14,
+  "passage-picker-close": 13, "world-map-zoom": 12, "plains-teleport": 12, "coins-podium": 11, "plains-class-hud": 11,
+  "devotional-invite": 11, "leaderboard-link-tab": 10, "offline-back-online": 9, "merge-suggestions": 8,
+  "update-blocker": 8, "hop-scroll": 6,
 };
 const USUAL_CHECK_SECONDS = 30;
 /**
  * What one shard's checks should add up to, in those seconds. A check job
  * spends about 4.5 min before its first check (setup, the backend, Metro and
  * the warm-up), so 330 s of checks ends it at about 10 min, inside the
- * screen jobs' time. Every check (about 2,000 s) still fits the cap of six.
+ * screen jobs' time. Every check is now about 4,900 s (106 checks, 13 Dec
+ * 2026): at a cap of six each shard held about 820 s and ran 15-19 min, the
+ * slowest job of a full run, behind the sweep's 14. At eight a shard holds
+ * about 615 s and ends near the sweep's jobs.
  */
 const SHARD_SECONDS = 330;
-const MAX_CHECK_SHARDS = 6;
+const MAX_CHECK_SHARDS = 8;
 /** A changed check runs this many times in a row (docs/verification.md, "Same commit, same verdict"). */
 const CHANGED_CHECK_REPEAT = 3;
 
