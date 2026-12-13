@@ -234,6 +234,7 @@ try {
   // No gate back to The Highlands 3 (Daniel, 11 Dec: "for highlands 3, it shouldn't connect directly to desert 1").
   await expect(page, "The Desert 1 has no gate to The Highlands 3", (await page.getByTestId("plains-minimap-portal-highlands3").count()) === 0);
   await page.getByTestId("plains-monster").or(page.getByTestId("plains-monster-locked")).first().waitFor({ state: "attached" });
+  await expect(page, "a Lv. 50 player has an EXP bar to fill, not the cap's Top", (await page.getByTestId("plains-level").textContent()) === "Lv. 50" && (await page.getByTestId("plains-bars").getByText("Top", { exact: true }).count()) === 0 && (await page.getByTestId("plains-bars").getByText(/^\d+%$/).count()) === 1);
   await page.screenshot({ path: `${OUT}/plains-desert-1.png` });
   await expect(page, "walked through The Desert 1's far gate into The Desert 2, above the Lv. 50 player's teleport level", walkThrough(page, "plains-minimap-portal-desert2", "The Desert 2"));
   await arriveIn(page, "The Desert 2");

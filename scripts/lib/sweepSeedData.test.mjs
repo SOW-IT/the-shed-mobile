@@ -4,7 +4,7 @@ import { life } from "../../shared/animals";
 import { monthGrid } from "../../shared/calendar";
 import { growth } from "../../shared/farm";
 import { memberNameMatch, nameMatch, nameWords } from "../../shared/mergeSuggestions";
-import { gainExp, maxHp, MONSTERS, settledProgress } from "../../shared/plains";
+import { gainExp, MAX_LEVEL, maxHp, MONSTERS, settledProgress } from "../../shared/plains";
 import { canEquip, swordDamage } from "../../shared/plainsGear";
 import { basicShareOf, classLearnedOf, critMultiplierOf, healCircle, jobPoints, jobPointsLeft, upgradeState } from "../../shared/plainsJobs";
 import { POTION_CARRY_MAX, POTIONS } from "../../shared/plainsPotions";
@@ -51,6 +51,7 @@ import {
   RUINS_PERSON,
   BOSS_GOLEM_FIGHTER,
   RUINS_IOS_PERSON,
+  TOP_GEAR_IOS_PERSON,
   TOP_GEAR_PERSON,
   MOUNTAINS_PERSON,
   BOSS_YETI_FIGHTER,
@@ -209,7 +210,7 @@ describe("the backyard", () => {
 
 describe("the Plains checks' fighters", () => {
   test("each check signs in as its own fighter, so checks sharing one backend never move each other's gear, HP or potions", () => {
-    const fighters = [BAG_EQUIP_PERSON, BEACH_PERSON, HIGHLANDS_PERSON, FENCE_PERSON, CLASSED_PERSON, CREEP_ARCHER, POTION_PERSON, HP_WATCHER, ...HURT_PEOPLE, ...FOUNTAIN_PEOPLE, LEVEL_UP_WATCHER, ...LEVEL_UP_PEOPLE, MAP_ZOOM_PERSON, ...HEAL_PAIRS.flatMap(({ mage, friend }) => [mage, friend]), SKILLS_BEGINNER, SKILLS_CLASSED, SKILLS_SPENDER, SKILLS_MAXED, QUEST_KILLER, KIT_PERSON, KIT_BEGINNER, ...UPGRADE_CHOOSERS, UPGRADE_LOCKED, UPGRADE_CASTER, UPGRADE_WARPER, UPGRADE_NOVA, UPGRADE_TRIPLE, UPGRADE_PIERCER, UPGRADE_STABBER, UPGRADE_BACKSTABBER, UPGRADE_CRUSHER, UPGRADE_WHIRLER, BOSS_MONKEY_FIGHTER, BOSS_BULL_FIGHTER, RUINS_PERSON, BOSS_GOLEM_FIGHTER, RUINS_IOS_PERSON, MOUNTAINS_PERSON, BOSS_YETI_FIGHTER, MOUNTAINS_IOS_PERSON, TOP_GEAR_PERSON, DESERT_PERSON, OUTPOST_BUYER, OUTPOST_WALKER, OUTPOST_IOS_PERSON, ...FLYERS_PEOPLE, ...BONFIRE_PEOPLE, ...CHARGE_PEOPLE];
+    const fighters = [BAG_EQUIP_PERSON, BEACH_PERSON, HIGHLANDS_PERSON, FENCE_PERSON, CLASSED_PERSON, CREEP_ARCHER, POTION_PERSON, HP_WATCHER, ...HURT_PEOPLE, ...FOUNTAIN_PEOPLE, LEVEL_UP_WATCHER, ...LEVEL_UP_PEOPLE, MAP_ZOOM_PERSON, ...HEAL_PAIRS.flatMap(({ mage, friend }) => [mage, friend]), SKILLS_BEGINNER, SKILLS_CLASSED, SKILLS_SPENDER, SKILLS_MAXED, QUEST_KILLER, KIT_PERSON, KIT_BEGINNER, ...UPGRADE_CHOOSERS, UPGRADE_LOCKED, UPGRADE_CASTER, UPGRADE_WARPER, UPGRADE_NOVA, UPGRADE_TRIPLE, UPGRADE_PIERCER, UPGRADE_STABBER, UPGRADE_BACKSTABBER, UPGRADE_CRUSHER, UPGRADE_WHIRLER, BOSS_MONKEY_FIGHTER, BOSS_BULL_FIGHTER, RUINS_PERSON, BOSS_GOLEM_FIGHTER, RUINS_IOS_PERSON, MOUNTAINS_PERSON, BOSS_YETI_FIGHTER, MOUNTAINS_IOS_PERSON, TOP_GEAR_PERSON, TOP_GEAR_IOS_PERSON, DESERT_PERSON, OUTPOST_BUYER, OUTPOST_WALKER, OUTPOST_IOS_PERSON, ...FLYERS_PEOPLE, ...BONFIRE_PEOPLE, ...CHARGE_PEOPLE];
     expect(new Set(fighters).size).toBe(fighters.length);
   });
 
@@ -279,9 +280,18 @@ describe("the Plains checks' fighters", () => {
     for (const who of [BOSS_GOLEM_FIGHTER, BOSS_YETI_FIGHTER]) expect(rows().plainsProfiles.find((profile) => profile.email === person(who).email)).toMatchObject(BOSS_FIGHTER_POTIONS);
   });
 
-  test("the Desert check's fighter is a Lv. 50 Warrior in Dragonscale: the cap, which may teleport to The Desert 1 only", () => {
+  test("the Desert check's fighter is a Lv. 50 Warrior in Dragonscale, who may teleport to The Desert 1 only", () => {
     const desert = rows().plainsProfiles.find((profile) => profile.email === person(DESERT_PERSON).email);
     expect(desert).toMatchObject({ level: 50, job: "warrior", equipped: { sword: "dragonslayer-greatsword", helmet: "dragonscale-helmet", body: "dragonscale-plate" } });
+  });
+
+  test("the top gear checks' fighters are Mages at the cap, at the level of everything they own", () => {
+    for (const who of [TOP_GEAR_PERSON, TOP_GEAR_IOS_PERSON]) {
+      const row = rows().plainsProfiles.find((profile) => profile.email === person(who).email);
+      expect(row).toMatchObject({ level: MAX_LEVEL, job: "mage", equipped: { sword: "sunfire-staff", helmet: "sunforged-helmet", body: "sunforged-plate" } });
+      for (const id of Object.keys(row.gear)) expect(canEquip(id, row.level, row.job), id).toBe(true);
+      expect(jobPointsLeft(row.level, [])).toBe(58);
+    }
   });
 
   test("the top fence check's fighter is a Lv. 15 Warrior, high enough to teleport to The Forest 3 and The Beach 2", () => {

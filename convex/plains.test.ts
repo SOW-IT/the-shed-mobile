@@ -308,7 +308,18 @@ describe("your progress", () => {
     await patch(30, 16398);
     expect(await anna.query(api.plains.mine, {})).toMatchObject({ level: 30, exp: 16398, hp: 40 });
     await patch(49, 176962);
+    expect(await anna.query(api.plains.mine, {})).toMatchObject({ level: 51, exp: 326 });
+  });
+
+  test("someone who was at the old Lv. 50 cap keeps their level and starts filling the bar; at Lv. 65 EXP is dropped (Daniel, 13 Dec: the cap goes up to 65)", async () => {
+    const { t, anna, save } = await inThePlains();
+    await reachLevel(t, ANNA, 50);
     expect(await anna.query(api.plains.mine, {})).toMatchObject({ level: 50, exp: 0 });
+    expect(await save(claim(1, { exp: 4, kills: 1 }))).toMatchObject({ level: 50, exp: 4 });
+    await reachLevel(t, ANNA, 65);
+    later(60_000);
+    expect(await save(claim(2, { exp: 4, kills: 1 }))).toMatchObject({ level: 65, exp: 0 });
+    expect(await profileRow(t)).toMatchObject({ level: 65, exp: 0 });
   });
 
   test("joining reads the gear you wear, as long as you own it and are at its level", async () => {
@@ -856,12 +867,12 @@ describe("Wilfred Teh", () => {
     expect(await anna.query(api.plains.mine, {})).toMatchObject({ level: 30, equipped: { sword: "champion-greatsword", body: "runed-plate" } });
   });
 
-  test("Obsidian and the Lv. 40 weapons go on at Lv. 40, Dragonscale and the Lv. 50 weapons at Lv. 50, each class's weapon to that class only (Daniel, 8 Dec, Q9 and Q10)", async () => {
+  test("Obsidian and the Lv. 40 weapons go on at Lv. 40, Dragonscale and the Lv. 50 weapons at Lv. 50, Sunforged and the Lv. 60 weapons at Lv. 60, each class's weapon to that class only (Daniel, 8 Dec, Q9 and Q10)", async () => {
     const { t, anna, setLevel } = await inGarden();
     await reachLevel(t, ANNA, 39);
     await t.run(async (ctx) => {
       const row = await ctx.db.query("plainsProfiles").unique();
-      if (row) await ctx.db.patch("plainsProfiles", row._id, { job: "mage", gear: { "elder-staff": 1, "dragonheart-staff": 1, "warlord-greatsword": 1, "obsidian-helmet": 1, "obsidian-plate": 1, "dragonscale-helmet": 1, "dragonscale-plate": 1 } });
+      if (row) await ctx.db.patch("plainsProfiles", row._id, { job: "mage", gear: { "elder-staff": 1, "dragonheart-staff": 1, "warlord-greatsword": 1, "obsidian-helmet": 1, "obsidian-plate": 1, "dragonscale-helmet": 1, "dragonscale-plate": 1, "sunfire-staff": 1, "sunforged-greatsword": 1, "sunforged-helmet": 1, "sunforged-plate": 1 } });
     });
     await expect(anna.mutation(api.plains.equip, { slot: "sword", item: "elder-staff" })).rejects.toThrow(/Lv. 40 to equip/);
     await expect(anna.mutation(api.plains.equip, { slot: "helmet", item: "obsidian-helmet" })).rejects.toThrow(/Lv. 40 to equip/);
@@ -876,6 +887,14 @@ describe("Wilfred Teh", () => {
     expect(await anna.mutation(api.plains.equip, { slot: "sword", item: "dragonheart-staff" })).toMatchObject({ sword: "dragonheart-staff" });
     expect(await anna.mutation(api.plains.equip, { slot: "helmet", item: "dragonscale-helmet" })).toMatchObject({ helmet: "dragonscale-helmet" });
     expect(await anna.mutation(api.plains.equip, { slot: "body", item: "dragonscale-plate" })).toEqual({ sword: "dragonheart-staff", helmet: "dragonscale-helmet", body: "dragonscale-plate" });
+    await setLevel(59);
+    await expect(anna.mutation(api.plains.equip, { slot: "sword", item: "sunfire-staff" })).rejects.toThrow(/Lv. 60 to equip/);
+    await expect(anna.mutation(api.plains.equip, { slot: "body", item: "sunforged-plate" })).rejects.toThrow(/Lv. 60 to equip/);
+    await setLevel(60);
+    await expect(anna.mutation(api.plains.equip, { slot: "sword", item: "sunforged-greatsword" })).rejects.toThrow(/Only Warriors can equip that/);
+    expect(await anna.mutation(api.plains.equip, { slot: "sword", item: "sunfire-staff" })).toMatchObject({ sword: "sunfire-staff" });
+    await anna.mutation(api.plains.equip, { slot: "helmet", item: "sunforged-helmet" });
+    expect(await anna.mutation(api.plains.equip, { slot: "body", item: "sunforged-plate" })).toEqual({ sword: "sunfire-staff", helmet: "sunforged-helmet", body: "sunforged-plate" });
   });
 
   test("you equip a piece from the Bag at its level, anywhere but a map", async () => {
@@ -1079,7 +1098,7 @@ describe("The Plains 2 and 3", () => {
     expect(await anna.mutation(api.world.travel, { to: "mountains3", teleport: true })).toMatchObject({ ok: true, place: "mountains3" });
   });
 
-  test("The Mountains 3's far gate walks to The Desert 1, and on through 2 and 3, and The Highlands 3's old way there is kept only for a room still on the old gates (Daniel, 11 Dec); the World map takes you to The Desert 1 from Lv. 47 and to 2 and 3 not at the Lv. 50 cap", async () => {
+  test("The Mountains 3's far gate walks to The Desert 1, and on through 2 and 3, and The Highlands 3's old way there is kept only for a room still on the old gates (Daniel, 11 Dec); the World map takes you to The Desert 1 from Lv. 47 and to 2 and 3 from Lv. 52 and 57 (the cap was 50 until 13 Dec)", async () => {
     const { t, anna } = await inThePlains();
     await reachLevel(t, ANNA, 24);
     expect(await anna.mutation(api.world.travel, { to: "highlands3", teleport: true })).toMatchObject({ ok: true, place: "highlands3" });
@@ -1114,6 +1133,12 @@ describe("The Plains 2 and 3", () => {
     await reachLevel(t, ANNA, 50);
     await expect(anna.mutation(api.world.travel, { to: "desert2", teleport: true })).rejects.toThrow("Reach Lv. 52 to go to The Desert 2.");
     await expect(anna.mutation(api.world.travel, { to: "desert3", teleport: true })).rejects.toThrow("Reach Lv. 57 to go to The Desert 3.");
+    await reachLevel(t, ANNA, 52);
+    expect(await anna.mutation(api.world.travel, { to: "desert2", teleport: true })).toMatchObject({ ok: true, place: "desert2" });
+    later(10_000);
+    await expect(anna.mutation(api.world.travel, { to: "desert3", teleport: true })).rejects.toThrow("Reach Lv. 57 to go to The Desert 3.");
+    await reachLevel(t, ANNA, 57);
+    expect(await anna.mutation(api.world.travel, { to: "desert3", teleport: true })).toMatchObject({ ok: true, place: "desert3" });
   });
 
   test("The Forest 1's branch gate walks to The Beach 1 at any level, The Plains 3 has none; the World map takes you there from Lv. 13 and to The Beach 2 from Lv. 15", async () => {

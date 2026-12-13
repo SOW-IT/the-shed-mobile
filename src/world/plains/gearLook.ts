@@ -10,9 +10,9 @@ import { plains as colours } from "../palette";
  */
 export type WeaponLook = { kind: WeaponKind | "sword"; main: string; guard: string; gem: string | null; glow: string | null; size: number };
 
-/** A sword grows a little with its tier; a class weapon by its place in its class's list (Lv. 10, 20, 30). */
+/** A sword grows a little with its tier; a class weapon by its place in its class's list (Lv. 10, 20, … 60). */
 const SWORD_SIZES = [0.92, 1, 1.06, 1.12] as const;
-const CLASS_SIZES = [1, 1.1, 1.2, 1.25, 1.3] as const;
+const CLASS_SIZES = [1, 1.1, 1.2, 1.25, 1.3, 1.35] as const;
 
 /** 0 for a class's first weapon, 1 for its next, …, by level. */
 const specOf = (id: GearId): GearSpec => GEAR[id];

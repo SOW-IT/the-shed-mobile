@@ -1054,6 +1054,7 @@ export const plains = {
       { main: "#7A4A22", guard: "#E8B83A", gem: "#FFD36B", glow: "#FFE08A" },
       { main: "#3E5C7A", guard: "#C9D6E2", gem: "#8EE0FF", glow: "#9FD8FF" },
       { main: "#EDE3C8", guard: "#B83A3A", gem: "#FF7A4D", glow: "#FF9A6B" },
+      { main: "#F2B632", guard: "#8A4B12", gem: "#FFF3B0", glow: "#FFE27A" },
     ],
     dagger: [
       { main: "#A3ADB5", guard: "#6B4A2B", gem: null, glow: null },
@@ -1061,6 +1062,7 @@ export const plains = {
       { main: "#DCD0FF", guard: "#F4F9FC", gem: "#8EF0FF", glow: "#C6A8FF" },
       { main: "#4A4466", guard: "#A3ADB5", gem: "#7DF0C8", glow: "#7DF0C8" },
       { main: "#F2E6C9", guard: "#B83A3A", gem: "#FFB14D", glow: "#FF8A5C" },
+      { main: "#FFD766", guard: "#A8521A", gem: "#FFF6D6", glow: "#FFE27A" },
     ],
     greatsword: [
       { main: "#A3ADB5", guard: "#6B4A2B", gem: null, glow: null },
@@ -1068,6 +1070,7 @@ export const plains = {
       { main: "#FFF6D6", guard: "#E8B83A", gem: "#FF6B6B", glow: "#FFD36B" },
       { main: "#B8C2CC", guard: "#5A2A2A", gem: "#E0514F", glow: "#FF8A8A" },
       { main: "#FFE9C2", guard: "#8C1F1F", gem: "#FFB14D", glow: "#FF6B3D" },
+      { main: "#FFDF80", guard: "#D9822B", gem: "#FFFFFF", glow: "#FFE27A" },
     ],
     staff: [
       { main: "#8A5A3A", guard: "#6B4A2B", gem: "#9FD3F2", glow: null },
@@ -1075,6 +1078,7 @@ export const plains = {
       { main: "#3B2A5C", guard: "#E8B83A", gem: "#FFD36B", glow: "#FFE08A" },
       { main: "#4A3A2A", guard: "#8FD3E8", gem: "#B6F0FF", glow: "#B6F0FF" },
       { main: "#5C1F2A", guard: "#E8B83A", gem: "#FF4D3D", glow: "#FF8A5C" },
+      { main: "#B5651D", guard: "#FFD766", gem: "#FFF08A", glow: "#FFE27A" },
     ],
   },
 } as const;

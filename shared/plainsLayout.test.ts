@@ -38,7 +38,7 @@ const replay = (map: PlainsMap) => {
   return fingerprint(seen.join("\n"));
 };
 
-/** What each map did before it had a layout of its own (main at 2.17.108). A map's line goes when its shape changes. */
+/** What each map did before it had a layout of its own (main at 2.17.108). A map's line goes when its shape changes. The Desert 2 and 3 were taken again for the vulture's 8,700 HP and the Sand Wyrm's 75,000 (a monster's HP is in the fingerprint): with the old HP they still gave f50f83d1 and 6000ead3. */
 const BEFORE: Partial<Record<PlainsMap, string>> = {
   plains1: "78254fed",
   plains2: "976add48",
@@ -58,8 +58,8 @@ const BEFORE: Partial<Record<PlainsMap, string>> = {
   mountains2: "976247b2",
   mountains3: "67758058",
   desert1: "169e348a",
-  desert2: "f50f83d1",
-  desert3: "6000ead3",
+  desert2: "65fc7099",
+  desert3: "7bd6b429",
   outpost: "27b93f91",
 };
 

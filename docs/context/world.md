@@ -305,7 +305,7 @@ _Avoid_: base, camp, town (as its name)
 **Daniel Kim**:
 The shopkeeper who stands in The Outpost: tap him to open his shop. He sells
 every piece of gear from Lv. 30 (Runed, Obsidian, Dragonscale and Sunforged armour and
-the Lv. 30, 40 and 50 class weapons), every potion including the Elixirs, and buys
+the Lv. 30, 40, 50 and 60 class weapons), every potion including the Elixirs, and buys
 spoils and gear, like Wilfred Teh. He has no Class tab. He stands solid: you
 walk round him, as round a tree trunk.
 
@@ -352,14 +352,15 @@ fields or the Garden.
 _Avoid_: travel (in copy)
 
 **Level**:
-How far a person has come in the fields, from 1 to 50 (30 until 8 Dec 2026). The EXP to the next
+How far a person has come in the fields, from 1 to 65 (30 until 8 Dec 2026, 50 until 13 Dec 2026). EXP earned at 65 is
+dropped: the bar reads "Top". The EXP to the next
 level (the bar) is 74 at level 1 and grows 1.29 times a level, and 1.71 times
 on the first level of a new map (3, 6 and 9), to 1,704 at level 10; then 1.12
-times a level to 16,437 at level 30, and 1.09 times a level to 84,515 at level 49
+times a level to 16,437 at level 30, and 1.09 times a level to 84,515 at level 49 and 307,844 at level 64
 (20% smaller to level 30 and slower growing from there since 9 Dec 2026; quests
 still pay what they did on the old bar). Hunting on the right map, each level takes a bit longer than
-the last, except level 20, about 6% quicker than 19 because of its new class
-weapon (the levelling review, 6 Dec 2026; the weapon tier spread, 8 Dec 2026).
+the last, except levels 20, 30, 40 and 50, quicker than the one before because of their new class
+weapons, and level 60, about as long as 59 for the same reason (the levelling review, 6 Dec 2026; the weapon tier spread, 8 Dec 2026).
 Never an area.
 
 **Monster level**:
@@ -658,10 +659,10 @@ in its lane. Step out of the lane to dodge it.
 _Avoid_: rockfall, boulders (the Golem King throws boulders)
 
 **Sand Wyrm**:
-The Lv. 63 boss of The Desert 3 (65,000 HP). A thrash round itself up close,
+The Lv. 63 boss of The Desert 3 (75,000 HP). A thrash round itself up close,
 and from further off it burrows and bursts up under you, or sends sand
 spouting up all round it on eight rays. No hit stuns or pushes it. It drops a
-Sunforged helmet, a Sunforged plate or the killer's Lv. 50 class weapon.
+Sunforged helmet, a Sunforged plate or the killer's Lv. 60 class weapon.
 
 **Slam**:
 A stone golem's or a yeti's move: it stands still over a red ring round
@@ -775,7 +776,7 @@ shows still frames.
 
 **Class weapon**:
 A weapon only one job can buy and equip, drawn in the hand by its kind: bow,
-dagger, greatsword or staff. Each class has one at Lv. 10, 20, 30, 40 and 50,
+dagger, greatsword or staff. Each class has one at Lv. 10, 20, 30, 40, 50 and 60,
 each tier hitting harder by a wider range than the last. A beginner can buy none. One already owned by
 someone of another job (bought before 7 Dec 2026, or kept after a class reset)
 stays in their Bag and can be sold, but not equipped.
