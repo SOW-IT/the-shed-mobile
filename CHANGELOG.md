@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.111] - 2026-12-13
+
+### Added
+- A plan for The Caverns, a dark area of four Plains maps for Lv. 48 to 65 with seven new monsters and the Crystal Spider (`docs/plains/plans/caverns.md`), with the maps drawn from above. Nothing in the game changes yet.
+
 ## [2.17.110] - 2026-12-13
 
 ### Added
