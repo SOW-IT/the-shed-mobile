@@ -1,4 +1,4 @@
-import { aimedGroundSpot, aimHeading, spawning } from "../../../shared/plains";
+import { aimedGroundSpot, aimHeading, spawning, type PlainsMap } from "../../../shared/plains";
 import { aimsCircle, bearingAim, GROUND_AIM_DEAD_ZONE, groundAimOf, stickGroundAim, withinReach, type GroundAimSource } from "../../../shared/plainsGroundAim";
 import type { CastSkill } from "../../../shared/plainsJobs";
 
@@ -97,7 +97,7 @@ export const keysAimNow = (charging: CastSkill | null, held: { skill: CastSkill;
   return held.some((press) => !press.cooling && now - press.at <= KEY_AIM_PRESS_MS && keysSteer(press.skill, locked));
 };
 
-export const groundAim = (skill: CastSkill, level: number, stick: Spot | null, me: Spot & { heading: number }, locked: (Spot & { bornAt: number }) | undefined, now: number, held: HeldAim | null = null): GroundAim | null => {
+export const groundAim = (skill: CastSkill, level: number, stick: Spot | null, me: Spot & { heading: number }, locked: (Spot & { bornAt: number }) | undefined, now: number, map: PlainsMap, held: HeldAim | null = null): GroundAim | null => {
   const aim = groundAimOf(skill, level);
   if (!aim) return null;
   const landsOn = aim.lockWins && locked && !spawning({ now }, locked) ? locked : undefined;
@@ -107,7 +107,7 @@ export const groundAim = (skill: CastSkill, level: number, stick: Spot | null, m
     const offset = { x: thousandths(along.x), z: thousandths(along.z) };
     return { spot: { x: me.x + offset.x, z: me.z + offset.z }, offset, heading: aimHeading(offset, me.heading), source: aimed.source };
   }
-  const landed = aimedGroundSpot(me, aimed.offset, landsOn, aim.reach);
+  const landed = aimedGroundSpot(me, aimed.offset, landsOn, aim.reach, map);
   const offset = { x: thousandths(landed.x - me.x), z: thousandths(landed.z - me.z) };
-  return { spot: aimedGroundSpot(me, offset, undefined, aim.reach), offset, heading: aimHeading(offset, me.heading), source: landsOn ? "lock" : aimed.source };
+  return { spot: aimedGroundSpot(me, offset, undefined, aim.reach, map), offset, heading: aimHeading(offset, me.heading), source: landsOn ? "lock" : aimed.source };
 };

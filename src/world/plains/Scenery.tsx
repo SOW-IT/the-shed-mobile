@@ -1,10 +1,10 @@
-import { memo } from "react";
+import { memo, useMemo } from "react";
 import { StyleSheet, View } from "react-native";
 import Reanimated, { useAnimatedStyle, type SharedValue } from "react-native-reanimated";
-import { MAP_ART } from "@shared/plains";
+import type { MapBox } from "@shared/plainsLayout";
 import { garden, plains as colours } from "../palette";
 import { depthOf, flatPoint, inSight, type PlainsCamera, type Sight } from "./plainsCamera";
-import { BUTTERFLY_WING, butterfliesInSight, butterflyAt, type Butterfly as ButterflyHome, toWorld } from "./butterflies";
+import { BUTTERFLY_WING, butterfliesInSight, butterfliesOn, butterflyAt, type Butterfly as ButterflyHome, toWorld } from "./butterflies";
 import { useTicked, type Ticking } from "./drawn";
 
 
@@ -27,19 +27,19 @@ const seeded = (seed: number) => {
 
 type Plant = { id: string; x: number; z: number; kind: "tuft" | "flower"; tint: number; phase: number; size: number };
 
-const PLANTS: Plant[] = (() => {
+const plantsOn = (art: MapBox): Plant[] => {
   const random = seeded(42);
   const plants: Plant[] = [];
   MEADOWS.forEach((meadow, i) => {
     const count = Math.round((meadow.width * meadow.height) / 5200);
     for (let n = 0; n < count; n++) {
-      const at = toWorld(meadow.left + random() * meadow.width, meadow.top + random() * meadow.height);
+      const at = toWorld(meadow.left + random() * meadow.width, meadow.top + random() * meadow.height, art);
       const flower = (n + i) % 3 === 0;
       plants.push({ id: `${i}-${n}`, ...at, kind: flower ? "flower" : "tuft", tint: Math.floor(random() * 4), phase: random() * Math.PI * 2, size: 0.8 + random() * 0.4 });
     }
   });
   return plants;
-})();
+};
 
 
 const CLOUDS = [
@@ -47,12 +47,16 @@ const CLOUDS = [
   { id: "middle", z: 2, width: 9, depth: 4, speed: 0.25, start: 14 },
   { id: "near", z: 7, width: 6, depth: 2.6, speed: 0.4, start: 27 },
 ];
-const CLOUD_SPAN = 40;
+/** How far past either side of the map the clouds' shadows drift before they come round again. */
+const CLOUD_PAST = { before: 6, both: 16 };
 const FLOCK = [0, 1, 2];
 
 const SWAY_STEP_MS = 100;
 const PLANT_GROUPS = 6;
-const GROUPED = Array.from({ length: PLANT_GROUPS }, (_, group) => PLANTS.filter((_, index) => index % PLANT_GROUPS === group));
+const groupedPlants = (art: MapBox) => {
+  const plants = plantsOn(art);
+  return Array.from({ length: PLANT_GROUPS }, (_, group) => plants.filter((_, index) => index % PLANT_GROUPS === group));
+};
 const BLADES = [-1, 0, 1] as const;
 
 type Clock = SharedValue<number>;
@@ -120,25 +124,26 @@ const PlantGroup = memo(function PlantGroup({ cam, plants, sight, group, clock }
   return <>{plants.map((plant) => (inSight(sight, plant, PLANT_REACH, PLANT_REACH) ? <PlantAt key={plant.id} cam={cam} plant={plant} t={t} /> : null))}</>;
 });
 
-const Cloud = ({ cam, cloud, now }: { cam: PlainsCamera; cloud: (typeof CLOUDS)[number]; now: Clock }) => {
+const Cloud = ({ cam, art, cloud, now }: { cam: PlainsCamera; art: MapBox; cloud: (typeof CLOUDS)[number]; now: Clock }) => {
   const k = cam.k;
   const origin = cam.project([0, 0, 0]).x;
   const near = cam.project([0, 0, cloud.z - cloud.depth / 2]).y;
   const far = cam.project([0, 0, cloud.z + cloud.depth / 2]).y;
   const { start, speed, width } = cloud;
-  const minX = MAP_ART.minX;
+  const from = art.minX - CLOUD_PAST.before;
+  const span = art.maxX - art.minX + CLOUD_PAST.both;
   const drift = useAnimatedStyle(() => {
-    const x = minX - 6 + ((start + (now.value / 1000) * speed) % CLOUD_SPAN);
+    const x = from + ((start + (now.value / 1000) * speed) % span);
     return { transform: [{ translateX: origin + (x - width / 2) * k }] };
   });
   return <Reanimated.View style={[styles.abs, { left: 0, top: near, width: width * k, height: far - near, borderRadius: 999, backgroundColor: colours.cloudShadow }, drift]} testID="plains-cloud" />;
 };
 
-export const Ground = memo(function Ground({ cam, now }: { cam: PlainsCamera; now: Clock }) {
+export const Ground = memo(function Ground({ cam, art, now }: { cam: PlainsCamera; art: MapBox; now: Clock }) {
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
       {CLOUDS.map((cloud) => (
-        <Cloud key={cloud.id} cam={cam} cloud={cloud} now={now} />
+        <Cloud key={cloud.id} cam={cam} art={art} cloud={cloud} now={now} />
       ))}
     </View>
   );
@@ -146,10 +151,11 @@ export const Ground = memo(function Ground({ cam, now }: { cam: PlainsCamera; no
 
 const PLANT_REACH = 0.6;
 
-export const Plants = memo(function Plants({ cam, sight, clock }: { cam: PlainsCamera; sight: Sight; clock: Ticking<{ now: number }> }) {
+export const Plants = memo(function Plants({ cam, art, sight, clock }: { cam: PlainsCamera; art: MapBox; sight: Sight; clock: Ticking<{ now: number }> }) {
+  const grouped = useMemo(() => groupedPlants(art), [art]);
   return (
     <>
-      {GROUPED.map((plants, group) => (
+      {grouped.map((plants, group) => (
         <PlantGroup key={plants[0].id} cam={cam} plants={plants} sight={sight} group={group} clock={clock} />
       ))}
     </>
@@ -182,10 +188,11 @@ const Butterfly = ({ cam, b, i, now }: { cam: PlainsCamera; b: ButterflyHome; i:
 };
 
 
-export const Butterflies = memo(function Butterflies({ cam, sight, now }: { cam: PlainsCamera; sight: Sight; now: Clock }) {
+export const Butterflies = memo(function Butterflies({ cam, art, sight, now }: { cam: PlainsCamera; art: MapBox; sight: Sight; now: Clock }) {
+  const homes = useMemo(() => butterfliesOn(art), [art]);
   return (
     <>
-      {butterfliesInSight(sight).map(({ b, i }) => (
+      {butterfliesInSight(homes, sight).map(({ b, i }) => (
         <Butterfly key={b.id} cam={cam} b={b} i={i} now={now} />
       ))}
     </>

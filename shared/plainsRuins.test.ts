@@ -294,7 +294,7 @@ describe("the Golem King (Q7, Q16)", () => {
     expect(barrage).toMatchObject({ minRange: 3, triggerRange: 7, shots: { count: 4 } });
     expect(star).toMatchObject({ minRange: 3, triggerRange: 7, rays: { count: 6 } });
     if (!star) return;
-    expect(starMarks(star, { from: { x: 0, z: 0 }, to: { x: 0, z: 3 } })).toHaveLength(12);
+    expect(starMarks(star, { from: { x: 0, z: 0 }, to: { x: 0, z: 3 } }, "ruins3")).toHaveLength(12);
     const kindsAt = (gap: number) => {
       const kinds = new Set<string>();
       for (let id = 1; id <= 40; id++) {

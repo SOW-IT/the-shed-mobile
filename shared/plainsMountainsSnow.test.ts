@@ -213,10 +213,10 @@ describe("the Great Yeti's avalanche: lanes of boulders with a warning mark firs
   const avalanche = specOf("avalanche");
 
   test("three lanes across the field, one on whoever it chases, and none off the map", () => {
-    expect(avalancheLanes(avalanche, { to: { x: 0, z: 0 } })).toEqual([-3.4, 0, 3.4]);
-    expect(avalancheLanes(avalanche, { to: { x: 10, z: 0 } })).toEqual([6.6, 10]);
-    expect(boulderZ(0)).toBe(FIELD_TOP);
-    expect(boulderZ(1)).toBeGreaterThan(9);
+    expect(avalancheLanes(avalanche, { to: { x: 0, z: 0 } }, "mountains3")).toEqual([-3.4, 0, 3.4]);
+    expect(avalancheLanes(avalanche, { to: { x: 10, z: 0 } }, "mountains3")).toEqual([6.6, 10]);
+    expect(boulderZ(0, "mountains3")).toBe(FIELD_TOP);
+    expect(boulderZ(1, "mountains3")).toBeGreaterThan(9);
   });
 
   test("it comes from past the stomp's reach, and its warning lasts longer than any other move's wind-up", () => {
