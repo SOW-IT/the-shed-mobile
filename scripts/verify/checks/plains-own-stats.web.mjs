@@ -78,7 +78,11 @@ const monsterInView = ({ width, height }) => {
   // tries): leave out a monster whose tap lands within a board's width of the board.
   const board = document.querySelector('[data-testid^="plains-signpost-"]')?.children[2]?.getBoundingClientRect();
   const bySign = (foot) => board !== undefined && Math.hypot(foot.left - (board.left + board.width / 2), foot.top - 10 - (board.top + board.height / 2)) < Math.max(board.width, board.height);
-  const inside = feet.filter((foot) => foot.left > 60 && foot.left < width - 60 && foot.top > 140 && foot.top < height - 180 && !bySign(foot));
+  // Nor one whose tap lands on the minimap, which is the World map's button (#938's CI run: a tap under it opened the
+  // World map, which then covered every try after it).
+  const minimap = document.querySelector('[data-testid="plains-minimap"]')?.getBoundingClientRect();
+  const onMinimap = (foot) => minimap !== undefined && foot.left > minimap.left - 24 && foot.left < minimap.right + 24 && foot.top - 10 < minimap.bottom + 24;
+  const inside = feet.filter((foot) => foot.left > 60 && foot.left < width - 60 && foot.top > 140 && foot.top < height - 180 && !bySign(foot) && !onMinimap(foot));
   const byGap = (a, b) => Math.hypot(a.left - me.left, a.top - me.top) - Math.hypot(b.left - me.left, b.top - me.top);
   if (inside.length > 0) {
     const foot = inside.sort(byGap).at(-1);
@@ -87,10 +91,12 @@ const monsterInView = ({ width, height }) => {
   // Walk toward the nearest one away from the sign; with only the sign's left, step east to find others (#895's CI
   // run walked up toward a snail by the sign ten times). Leave out one under the HUD: at the map's bottom edge the
   // camera stops, so a monster down there stays under the HUD however far you walk (#938's CI run: a snail by the
-  // Garden gate took all ten tries, the walk turning left and right under it). With none left, step up and east.
-  const reachable = feet.filter((foot) => !bySign(foot) && foot.top < height - 180);
+  // Garden gate took all ten tries, the walk turning left and right under it), or under the minimap, which the top
+  // edge holds the same way. With none left, step east and away from the edge you stand near (the camera stops there,
+  // so you are drawn off the screen's middle, toward it).
+  const reachable = feet.filter((foot) => !bySign(foot) && !onMinimap(foot) && foot.top < height - 180);
   const nearest = reachable.sort(byGap)[0];
-  return { walk: nearest ? { dx: nearest.left - me.left, dy: nearest.top - me.top } : { dx: 200, dy: -200 } };
+  return { walk: nearest ? { dx: nearest.left - me.left, dy: nearest.top - me.top } : { dx: 200, dy: me.top > height / 2 ? -200 : 200 } };
 };
 
 const gateCleared = ({ span, clear }) => {
@@ -128,7 +134,12 @@ const lockAMonster = async (page) => {
     const locked = await page.waitForFunction(() => window.ownSeen?.lockedOn !== null && window.ownSeen?.lockedOn !== undefined, null, { timeout: 3000 }).then(() => true, () => false);
     if (locked) return (await seen(page)).lockedOn;
     const quests = await page.getByTestId("quest-card").isVisible();
-    console.log(`try ${tries}: a tap on a monster locked nothing${quests ? ", the signpost's quests opened" : ""}`);
+    const worldMap = await page.getByTestId("world-map").isVisible();
+    console.log(`try ${tries}: a tap on a monster locked nothing${quests ? ", the signpost's quests opened" : ""}${worldMap ? ", the World map opened" : ""}`);
+    if (worldMap) {
+      await page.getByTestId("world-map-close").click();
+      await page.getByTestId("world-map").waitFor({ state: "detached" });
+    }
     if (quests) {
       await page.getByTestId("quest-card-close").click();
       await page.getByTestId("quest-card").waitFor({ state: "detached" });
