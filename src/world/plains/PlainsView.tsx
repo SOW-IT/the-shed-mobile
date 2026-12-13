@@ -59,7 +59,8 @@ import { useDrawn, useEasedFrame, useTicked } from "./drawn";
 import type { Id } from "../../../convex/_generated/dataModel";
 import { Tree, treeFade, treeReach, treeTall } from "./Tree";
 import { Fence } from "./Fence";
-import { Crystals, DarkGround, type Dark } from "./Dark";
+import { caveFieldOf } from "./caveLight";
+import { Crystals, DarkGround, useDark, type Dark } from "./Dark";
 import { UpdateToPlay } from "./UpdateToPlay";
 import { useQuery } from "convex/react";
 import { api } from "../../../convex/_generated/api";
@@ -248,6 +249,9 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
   const myUltimate = ultimateOf(myJob ?? undefined);
   const ultimateRef = useRef(myUltimate);
   const stillFlash = useBatterySaver();
+  // The Caverns: dark, with lights (docs/plains/plans/caverns.md). Null on every other map.
+  const caveField = useMemo(() => caveFieldOf(map, FIELD_ART[map]), [map]);
+  const dark = useDark(caveField, stillFlash);
   const stalled = useFrame(frames, (view) => view?.stalled ?? false);
   const learned = learnedOf(progress?.skills);
   const classed = jobOf(progress?.job);
@@ -827,7 +831,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
       <PanelInsets value={insets}>
       <GestureDetector gesture={stage} touchAction="none">
         <View style={styles.fill} accessibilityLabel={`${PLAINS[map].title}. Drag in the bottom left to walk, tap to walk somewhere.`}>
-          <FieldStage frames={frames} size={size} bottomClear={bottomClear} bagX={size.width - bagRight - BAG_CENTRE} map={map} look={look} mark={signMark} buttons={buttonRow} covered={mapOpen || bagOpen || keysOpen || menu !== null || questsOpen !== null} calm={stillFlash} />
+          <FieldStage frames={frames} size={size} bottomClear={bottomClear} bagX={size.width - bagRight - BAG_CENTRE} map={map} look={look} mark={signMark} buttons={buttonRow} covered={mapOpen || bagOpen || keysOpen || menu !== null || questsOpen !== null} calm={stillFlash} dark={dark} />
           <FieldTalk frames={frames} size={size} bottomClear={bottomClear} talkers={talkers} talkNow={talkNow} calm={stillFlash} />
           <StickView shown={stickShown} />
         </View>
@@ -1003,7 +1007,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
       {bagOpen ? <FieldsCardNow frames={frames} unsaved={game.loot} onClose={() => setBagOpen(false)} joined={joined} onEquipped={game.regear} /> : null}
       {menu ? (
         <MenuPanel tab={menu} onTab={setMenu} skillsWaiting={skillsWaiting} questsReady={progress ? questsReadyIn(progress.quests ?? {}, settledProgress(progress).level, map, game.kills.unsavedBy) : 0} onClose={() => setMenu(null)}>
-          {menu === "skills" ? <SkillsBody onLearned={relearn} /> : menu === "quests" ? <PlainsQuestsTab frames={frames} map={map} unsavedKills={game.kills.unsavedBy} onClaim={game.claimQuest} onClose={() => setMenu(null)} /> : <SettingsTab onEditHud={editHud} />}
+          {menu === "skills" ? <SkillsBody onLearned={relearn} /> : menu === "quests" ? <PlainsQuestsTab frames={frames} map={map} unsavedKills={game.kills.unsavedBy} onClaim={game.claimQuest} onClose={() => setMenu(null)} /> : <SettingsTab onEditHud={editHud} caves={dark !== null} />}
         </MenuPanel>
       ) : null}
       {fighterOpen ? (
@@ -1297,7 +1301,7 @@ const FadingChat = ({ frames, stage, bottomClear, top, left, width, children }: 
   );
 };
 
-type FieldProps = { frames: Frames<FieldView>; size: Stage; bottomClear: number; bagX: number; map: PlainsMap; look: Look; mark: QuestMark; buttons: ButtonRow; calm: boolean; /** Set on a dark map: how its dark is drawn. No map is one yet. */ dark?: Dark | null };
+type FieldProps = { frames: Frames<FieldView>; size: Stage; bottomClear: number; bagX: number; map: PlainsMap; look: Look; mark: QuestMark; buttons: ButtonRow; calm: boolean; /** Set on a dark map (The Caverns): how its dark is drawn. */ dark?: Dark | null };
 
 const CALM_STEP_MS = 1000 / 30;
 
@@ -2040,7 +2044,7 @@ const monsterPlace = (cam: PlainsCamera, view: FieldView | null, id: number, dar
   const foot = cam.project([monster.x, 0, monster.z]);
   const tick = stepped(view.now, ART_STEP_MS);
   const born = Math.max(0, Math.min(1, (tick - monster.bornAt) / SPAWN_MS));
-  const stillWhenIdle = spec.gait === "hop" || spec.gait === "leap" || spec.gait === "bound" || spec.gait === "trot" || spec.gait === "wiggle";
+  const stillWhenIdle = spec.gait === "hop" || spec.gait === "leap" || spec.gait === "bound" || spec.gait === "trot" || spec.gait === "wiggle" || spec.gait === "inch";
   const aloft = spec.move?.kind === "dive" && hawkHeight(monster, tick) > 0;
   const stomp = monster.stompAt !== undefined && monster.stompAt !== null ? Math.max(0, Math.min(1, (view.now - monster.stompAt) / stompWindupOf(monster.kind, monster.stompAgain))) : null;
   const clock = monster.move ? poseClock(monster.kind, monster.move, view.now) : null;
@@ -2055,7 +2059,7 @@ const monsterPlace = (cam: PlainsCamera, view: FieldView | null, id: number, dar
   const bob = aloft ? flyerBob(monster.kind, tick, monster.id, windingUp) : 0;
   const high = Math.max(0, hawkHeight(monster, tick) + bob);
   const flap = aloft ? wingScale(monster.kind, tick, monster.id, windingUp) : RESTING_WINGS;
-  return { x: foot.x, y: foot.y, zIndex: depthOf(monster.z), opacity: born * (1 - STALLED_FADE * view.dim), lift, glide, tilt, ring, high, flap, stomp, windup, flown, ...(dark ? { seen: dark.seen(view, monster), named: dark.named(view, monster) } : null) };
+  return { x: foot.x, y: foot.y, zIndex: depthOf(monster.z), opacity: born * (1 - STALLED_FADE * view.dim), lift, glide, tilt, ring, high, flap, stomp, windup, flown, ...(dark ? { seen: dark.seen(view, monster, monster.kind), named: dark.named(view, monster, monster.kind) } : null) };
 };
 
 const monsterLook = (k: number, view: FieldView | null, id: number) => {
@@ -2174,7 +2178,7 @@ const Effects = ({ cam, view, bagAt }: { cam: PlainsCamera; view: FieldView; bag
       )}
       {effects.map((e) => {
         const age = now - e.at;
-        if (e.kind === "corpse" || e.kind === "banner" || e.kind === "trail") return null;
+        if (e.kind === "corpse" || e.kind === "banner" || e.kind === "trail" || e.kind === "puddle") return null;
         if (e.kind === "gale") {
           const length = Math.hypot(e.to.x - e.from.x, e.to.z - e.from.z);
           if (age < 0 || age > galeLastsMs(length)) return null;

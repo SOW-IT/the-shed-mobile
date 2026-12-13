@@ -234,6 +234,12 @@ export const MONSTER_ART: Record<MonsterKind, MonsterArt> = {
     aspect: 1,
     width: 2.7,
   },
+  "glow-worm": {
+    source: require("../../../assets/images/plains/glow-worm.png") as ImageSourcePropType,
+    dying: require("../../../assets/images/plains/glow-worm-dying.png") as ImageSourcePropType,
+    aspect: 1,
+    width: 1.3,
+  },
 };
 
 export const SPOIL_ASPECT = 139 / 160;
@@ -268,6 +274,7 @@ export const SPOIL_ART: Record<SpoilId, ImageSourcePropType> = {
   "scorpion-stinger": require("../../../assets/images/plains/scorpion-stinger.png") as ImageSourcePropType,
   "worm-tooth": require("../../../assets/images/plains/worm-tooth.png") as ImageSourcePropType,
   "vulture-talon": require("../../../assets/images/plains/vulture-talon.png") as ImageSourcePropType,
+  "glow-sac": require("../../../assets/images/plains/glow-sac.png") as ImageSourcePropType,
 };
 
 export const FIELD_ART: Record<PlainsMap, ImageSourcePropType> = {
@@ -292,6 +299,7 @@ export const FIELD_ART: Record<PlainsMap, ImageSourcePropType> = {
   desert2: require("../../../assets/images/plains/field-desert-2.jpg") as ImageSourcePropType,
   desert3: require("../../../assets/images/plains/field-desert-3.jpg") as ImageSourcePropType,
   outpost: require("../../../assets/images/plains/field-outpost.jpg") as ImageSourcePropType,
+  caverns1: require("../../../assets/images/plains/field-caverns-1.jpg") as ImageSourcePropType,
 };
 
 const CACTUS_ASPECT = 384 / 560;

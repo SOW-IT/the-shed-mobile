@@ -29,6 +29,7 @@ const AREA_DROP: Record<PlainsMap, 1 | 2 | null> = {
   desert2: 2,
   desert3: 2,
   outpost: null,
+  caverns1: 2,
 };
 
 /** Each quest's coins before 10 Dec, and after: Math.floor(before * 0.7). */
@@ -93,6 +94,10 @@ const QUEST_COINS: Record<string, readonly [before: number, after: number]> = {
   "picked-clean": [23, 16],
   "high-noon": [24, 16],
   "lord-of-the-dunes": [26, 18],
+  // The Caverns 1 came after the cut: The Desert 1's ladder beside it, as cut.
+  "a-light-in-the-dark": [20, 14],
+  "follow-the-glow": [21, 14],
+  "deeper-still": [23, 16],
 };
 
 describe("Plains coins (Daniel, 10 Dec 2026)", () => {

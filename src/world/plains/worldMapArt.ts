@@ -1,6 +1,6 @@
 import { PLAINS } from "../../../shared/plains";
 import { mapArt as c } from "../palette";
-import { HEIGHT, LOCKED_SPOTS, type MapPlace, REGIONS, ROADS, SPOTS, WIDTH } from "./worldMapLayout";
+import { HEIGHT, isUnderground, LOCKED_SPOTS, type MapPlace, REGIONS, ROADS, SPOTS, UNDERGROUND, WIDTH } from "./worldMapLayout";
 import { type Box, MIN_SCALE, regionTitleBox, spotBoxes } from "./worldMapView";
 
 type P = { x: number; y: number };
@@ -73,7 +73,11 @@ const toRoad = (p: P, a: P, b: P) => {
   return Math.hypot(p.x - a.x - along * dx, p.y - a.y - along * dy);
 };
 
-const ROADS_IN = new Map(REGIONS.map((region) => [region, ROADS.filter(([a, b]) => region.places.includes(a) && region.places.includes(b))]));
+/** The island's areas and roads: The Caverns, in their inset, make no land. */
+const ISLAND = REGIONS.filter((region) => region.ground !== "caverns");
+const ISLAND_ROADS = ROADS.filter(([a, b]) => !isUnderground(a) && !isUnderground(b));
+
+const ROADS_IN = new Map(ISLAND.map((region) => [region, ROADS.filter(([a, b]) => region.places.includes(a) && region.places.includes(b))]));
 
 /** How far a spot is from a region's own places and the roads between them. */
 const reach = (p: P, region: Region) => Math.min(...region.places.map((place) => Math.hypot(p.x - SPOTS[place].x, p.y - SPOTS[place].y)), ...(ROADS_IN.get(region) ?? []).map(([a, b]) => toRoad(p, SPOTS[a], SPOTS[b])));
@@ -81,7 +85,7 @@ const reach = (p: P, region: Region) => Math.min(...region.places.map((place) =>
 /** How far out to sea a spot is: below 0 on the island, and more so the further inland. */
 const offshore = (p: P) => {
   const q = bent(p);
-  const near = Math.min(...ROADS.map(([a, b]) => toRoad(q, SPOTS[a], SPOTS[b])), ...LOCKED_SPOTS.map((spot) => toRoad(q, SPOTS[spot.from], spot))) - COAST;
+  const near = Math.min(...ISLAND_ROADS.map(([a, b]) => toRoad(q, SPOTS[a], SPOTS[b])), ...LOCKED_SPOTS.map((spot) => toRoad(q, SPOTS[spot.from], spot))) - COAST;
   const swing = (q.x - p.x + q.y - p.y) / 2;
   const edge = SEA_EDGE + swing / 2 - Math.min(p.x, p.y, WIDTH - p.x, HEIGHT - p.y);
   // Both limits eased into one, so the coast turns along the board's edge without a corner.
@@ -94,7 +98,7 @@ export const onLand = (p: P, margin = 0) => offshore(p) <= -margin;
 
 const nearest = (p: P): { region: Region; gap: number } => {
   const q = bent(p);
-  const sorted = REGIONS.map((region) => ({ region, far: reach(q, region) })).sort((a, b) => a.far - b.far);
+  const sorted = ISLAND.map((region) => ({ region, far: reach(q, region) })).sort((a, b) => a.far - b.far);
   return { region: sorted[0].region, gap: (sorted[1].far - sorted[0].far) / 2 };
 };
 
@@ -158,7 +162,7 @@ const tracedPath = (inside: (p: P) => number) =>
  * that border is drawn once; and on into the sea, where the coast cuts it off.
  */
 const regionPath = (region: Region) => {
-  const before = REGIONS.slice(0, REGIONS.indexOf(region));
+  const before = ISLAND.slice(0, ISLAND.indexOf(region));
   return tracedPath((p) => {
     const q = bent(p);
     const mine = reach(q, region);
@@ -193,7 +197,7 @@ const hits = (box: Box, p: P, r: number, tall: number) => p.x + r > box.left && 
 type Road = { d: string; points: P[]; shut: boolean };
 
 const roadsOf = (rand: () => number): Road[] =>
-  [...ROADS.map(([a, b]) => ({ from: SPOTS[a], to: SPOTS[b], shut: false })), ...LOCKED_SPOTS.map((spot) => ({ from: SPOTS[spot.from], to: { x: spot.x, y: spot.y }, shut: true }))].map(({ from, to, shut }) => {
+  [...ISLAND_ROADS.map(([a, b]) => ({ from: SPOTS[a], to: SPOTS[b], shut: false })), ...LOCKED_SPOTS.map((spot) => ({ from: SPOTS[spot.from], to: { x: spot.x, y: spot.y }, shut: true }))].map(({ from, to, shut }) => {
     const dx = to.x - from.x;
     const dy = to.y - from.y;
     const length = Math.hypot(dx, dy);
@@ -342,6 +346,7 @@ const compass = ({ x, y }: P, r: number) =>
   circle(x, y, r * 0.12, c.ink);
 
 const DENSITY: Record<Ground, { kind: string; per10k: number; r: number }[]> = {
+  caverns: [],
   garden: [
     { kind: "bush", per10k: 2.4, r: 6 },
     { kind: "flower", per10k: 9, r: 2 },
@@ -441,7 +446,7 @@ const draw = (kind: string, at: P, rand: () => number): string => {
 
 /** The middle of every grid square of the board that is on the island, by region. */
 const landOf = () => {
-  const cells = new Map<Region, P[]>(REGIONS.map((region) => [region, []]));
+  const cells = new Map<Region, P[]>(ISLAND.map((region) => [region, []]));
   for (let x = CELL / 2; x < WIDTH; x += CELL) for (let y = CELL / 2; y < HEIGHT; y += CELL) if (onLand({ x, y }, RIM)) cells.get(regionAt({ x, y }))?.push({ x, y });
   return cells;
 };
@@ -473,13 +478,54 @@ export const placeDecor = (rand: () => number, roads: readonly Road[]): Decor[] 
 
 export const COMPASS = { x: 92, y: 96, r: 34 };
 export const CLOUDS: readonly (P & { size: number })[] = [
-  { x: 205, y: 60, size: 1.7 },
-  { x: 330, y: 112, size: 1.2 },
+  { x: 395, y: 34, size: 1.5 },
+  { x: 40, y: 330, size: 1.2 },
   { x: 60, y: 235, size: 1.3 },
   { x: 745, y: 300, size: 1.4 },
   { x: 735, y: 38, size: 1.1 },
   { x: 440, y: 728, size: 1.2 },
 ];
+
+/**
+ * The way down to The Caverns from The Mountains 3: a dashed tunnel to the inset, bent by a set amount and not by a
+ * draw of the island's numbers, so nothing else on the map moves for it.
+ */
+const tunnelOf = (): Road => {
+  const from = SPOTS.mountains3;
+  const to = SPOTS.caverns1;
+  const c1 = { x: from.x - 70, y: from.y - 20 };
+  const c2 = { x: to.x + 90, y: to.y + 70 };
+  const points = Array.from({ length: 25 }, (_, i) => {
+    const t = i / 24;
+    const u = 1 - t;
+    return { x: u * u * u * from.x + 3 * u * u * t * c1.x + 3 * u * t * t * c2.x + t * t * t * to.x, y: u * u * u * from.y + 3 * u * u * t * c1.y + 3 * u * t * t * c2.y + t * t * t * to.y };
+  });
+  return { d: `M${pt(from)}C${pt(c1)} ${pt(c2)} ${pt(to)}`, points, shut: false };
+};
+
+const crystal = ({ x, y }: P, s: number, lean: number) =>
+  `<path d="M${n(x - 2.2 * s)} ${n(y)}L${n(x - 1.6 * s + lean)} ${n(y - 6 * s)}L${n(x + lean)} ${n(y - 8.5 * s)}L${n(x + 1.6 * s + lean)} ${n(y - 6 * s)}L${n(x + 2.2 * s)} ${n(y)}Z" fill="${c.crystal}" stroke="${c.ink}" stroke-width="0.8" stroke-linejoin="round"/>`;
+
+/** The Caverns' framed panel: a cave seen in section, rock along its roof and floor, crystals on the floor. */
+const underground = () => {
+  const { left, top, right, bottom } = UNDERGROUND;
+  const w = right - left;
+  const roof = Array.from({ length: 9 }, (_, i) => {
+    const x = left + 10 + (i * (w - 20)) / 8;
+    return `<path d="M${n(x - 8)} ${n(top + 4)}L${n(x)} ${n(top + 13 + (i % 3) * 4)}L${n(x + 8)} ${n(top + 4)}Z" fill="${c.cavernsRock}"/>`;
+  });
+  const floor = `<path d="M${n(left + 4)} ${n(bottom - 4)}C${n(left + 40)} ${n(bottom - 20)} ${n(left + 80)} ${n(bottom - 8)} ${n(left + w / 2)} ${n(bottom - 16)}C${n(right - 70)} ${n(bottom - 24)} ${n(right - 30)} ${n(bottom - 10)} ${n(right - 4)} ${n(bottom - 14)}L${n(right - 4)} ${n(bottom - 4)}Z" fill="${c.cavernsRock}"/>`;
+  return [
+    `<rect x="${n(left + 2)}" y="${n(top + 4)}" width="${n(w)}" height="${n(bottom - top)}" rx="12" fill="${c.seaDeep}" opacity="0.8"/>`,
+    `<rect x="${n(left)}" y="${n(top)}" width="${n(w)}" height="${n(bottom - top)}" rx="12" fill="${c.caverns}" stroke="${c.ink}" stroke-width="1.6"/>`,
+    ...roof,
+    floor,
+    crystal({ x: left + 30, y: bottom - 14 }, 1.1, -1),
+    crystal({ x: left + 42, y: bottom - 12 }, 0.8, 1),
+    crystal({ x: right - 26, y: bottom - 14 }, 1, 0.5),
+    `<rect x="${n(left + 5)}" y="${n(top + 5)}" width="${n(w - 10)}" height="${n(bottom - top - 10)}" rx="8" fill="none" stroke="${c.canvas}" stroke-width="1" stroke-dasharray="3 3" opacity="0.6"/>`,
+  ].join("");
+};
 
 const seaDecor = (rand: () => number): string => {
   const waves: P[] = [];
@@ -506,9 +552,11 @@ export const worldMapSvg = (): string => {
   const rand = random(SEED);
   const coast = tracedPath(offshore);
   const roads = roadsOf(rand);
-  const decor = placeDecor(rand, roads);
-  const fills: Record<Ground, string> = { garden: c.garden, plains: c.plains, forest: c.forest, beach: c.beach, highlands: c.highlands, ruins: c.ruins, outpost: c.outpost, mountains: c.mountains, desert: c.desert };
-  const shades: Record<Ground, string> = { garden: c.gardenShade, plains: c.plainsShade, forest: c.forestShade, beach: c.beachShade, highlands: c.highlandsShade, ruins: c.ruinsShade, outpost: c.outpostShade, mountains: c.mountainsShade, desert: c.desertShade };
+  const tunnel = tunnelOf();
+  // Placed as before the tunnel, then cleared off it: placing round it would take other draws and move everything.
+  const decor = placeDecor(rand, roads).filter((item) => [0, 0.5, 1].every((up) => roadGap({ x: item.at.x, y: item.at.y - item.tall * up }, [tunnel]) >= item.r + ROAD_CLEAR / 2));
+  const fills: Record<Ground, string> = { garden: c.garden, plains: c.plains, forest: c.forest, beach: c.beach, highlands: c.highlands, ruins: c.ruins, outpost: c.outpost, mountains: c.mountains, desert: c.desert, caverns: c.caverns };
+  const shades: Record<Ground, string> = { garden: c.gardenShade, plains: c.plainsShade, forest: c.forestShade, beach: c.beachShade, highlands: c.highlandsShade, ruins: c.ruinsShade, outpost: c.outpostShade, mountains: c.mountainsShade, desert: c.desertShade, caverns: c.cavernsShade };
   const meadows = Array.from({ length: 90 }, () => ({ x: rand() * WIDTH, y: rand() * HEIGHT, w: 14 + rand() * 20 }))
     .map((p) => ({ ...p, ...nearest(p) }))
     .filter((p) => onLand(p, p.w + RIM) && p.gap > p.w)
@@ -521,7 +569,7 @@ export const worldMapSvg = (): string => {
     seaDecor(rand),
     `<path d="${coast}" fill="none" stroke="${c.foam}" stroke-width="8" stroke-linejoin="round"/>`,
     `<g clip-path="url(#land)">`,
-    ...REGIONS.map((region) => `<path d="${regionPath(region)}" fill="${fills[region.ground]}" stroke="${c.border}" stroke-width="1.4" stroke-dasharray="5 3" stroke-linecap="round"/>`),
+    ...ISLAND.map((region) => `<path d="${regionPath(region)}" fill="${fills[region.ground]}" stroke="${c.border}" stroke-width="1.4" stroke-dasharray="5 3" stroke-linecap="round"/>`),
     ...meadows,
     `<path d="${coast}" fill="none" stroke="${c.border}" stroke-width="${RIM * 2 + 1.6}" stroke-linejoin="round"/>`,
     `<path d="${coast}" fill="none" stroke="${c.sand}" stroke-width="${RIM * 2}" stroke-linejoin="round"/>`,
@@ -532,6 +580,9 @@ export const worldMapSvg = (): string => {
     ...decor.map((item) => item.svg),
     `</g>`,
     `<path d="${coast}" fill="none" stroke="${c.ink}" stroke-width="1.6" stroke-linejoin="round"/>`,
+    underground(),
+    `<path d="${tunnel.d}" fill="none" stroke="${c.ink}" stroke-width="4.6" stroke-dasharray="2.5 5.5" stroke-linecap="round" opacity="0.35"/>`,
+    `<path d="${tunnel.d}" fill="none" stroke="${c.tunnel}" stroke-width="3" stroke-dasharray="2.5 5.5" stroke-linecap="round"/>`,
     compass(COMPASS, COMPASS.r),
     ...CLOUDS.map((at) => cloud(at, at.size)),
     `</svg>`,

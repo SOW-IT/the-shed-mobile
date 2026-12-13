@@ -1,5 +1,5 @@
 import type { ImageSourcePropType } from "react-native";
-import type { PlainsMap, treesOf } from "../../../shared/plains";
+import { CAVE_REACH, caveOf, PLAINS, PUDDLE_MS, type PlainsMap, type treesOf } from "../../../shared/plains";
 import type { WorldSettingValue } from "../settings";
 import type { FieldView } from "./usePlainsRoom";
 
@@ -52,12 +52,32 @@ export type Light = Spot & { reach: number; glow: number };
 export const lightAt = (lights: readonly Light[], at: Spot) =>
   lights.reduce((most, light) => Math.max(most, light.glow * litShare(Math.hypot(at.x - light.x, at.z - light.z) / light.reach)), 0);
 
+/** A beaten glow-worm's puddle: how brightly it glows now, going out as a crystal does. */
+export const puddleGlow = (puddle: { at: number }, now: number, calm: boolean) => lampGlow(puddle.at + PUDDLE_MS, now, calm);
+
 export const lightsOf = (field: DarkField, view: FieldView, reach: number, calm: boolean): Light[] => {
   const until = field.litUntil(view);
   return [
     ...field.lamps.map((lamp, n) => ({ x: lamp.x, z: lamp.z, reach: lamp.reach, glow: lampGlow(until[n] ?? 0, view.now, calm) })),
     ...[view.me, ...view.others].map((fighter) => ({ x: fighter.x, z: fighter.z, reach, glow: 1 })),
+    ...view.effects.flatMap((effect) => (effect.kind === "puddle" ? [{ x: effect.x, z: effect.z, reach: CAVE_REACH.puddle, glow: puddleGlow(effect, view.now, calm) }] : [])),
   ].filter((light) => light.glow > 0);
+};
+
+const ALWAYS = Number.POSITIVE_INFINITY;
+
+/**
+ * A map of The Caverns as the room has it (`PLAINS[map].cave`): its crystals, lit while the room says, and the daylight
+ * at its mouth, always lit. Null on a map that isn't dark.
+ */
+export const caveFieldOf = (map: PlainsMap, picture: ImageSourcePropType): DarkField | null => {
+  const cave = caveOf(map);
+  if (!cave) return null;
+  const lamps: Lamp[] = [
+    ...cave.crystals.map((crystal): Lamp => ({ id: crystal.id, kind: "crystal", x: crystal.x, z: crystal.z, reach: CAVE_REACH.crystal })),
+    ...(cave.daylight ? [{ id: `${map}-daylight`, kind: "daylight" as const, x: cave.daylight.x, z: cave.daylight.z, reach: cave.daylight.reach }] : []),
+  ];
+  return { map, picture, lamps, litUntil: (view) => lamps.map((lamp) => (lamp.kind === "daylight" ? ALWAYS : (view.lit?.[lamp.id] ?? 0))), trees: PLAINS[map].trees };
 };
 
 const SEEN_FROM = 0.35;

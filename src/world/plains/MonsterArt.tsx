@@ -19,6 +19,8 @@ type MonsterMotion = { lift: number; glide: number; tilt: number; ring: number; 
 type MonsterStill = { k: number; kind: SeenMonster["kind"]; right: boolean; hit: boolean; hp: number; stomp: number | null; windup?: number | null; flown?: number | null; bare?: boolean; flying?: boolean; /** Its level in light letters, for a dark map. */ pale?: boolean; moveKind?: MoveKind; flightMs?: number };
 
 const HIT_OPACITY = 0.55;
+const INCH_STRETCH = 0.2;
+const INCH_SQUASH = 0.12;
 
 const flyingArt = (kind: SeenMonster["kind"], flying: boolean) => flying && ART[kind].flying !== undefined;
 
@@ -34,14 +36,16 @@ const poseOf = (gait: Gait, moveKind: MoveKind | null, flightMs: number, k: numb
   const face = right ? 1 : -1;
   const raised = motion.high * k;
   const gaitLiftNow = posing ? 0 : motion.lift;
-  const gaitBob = posing ? 0 : gait === "glide" || gait === "slither" ? motion.glide * k : gaitLiftNow * (gait === "hop" || gait === "leap" || gait === "bound" ? 0.45 : 0.16) * k;
+  const inching = gait === "inch" && !posing;
+  const gaitBob = posing || gait === "inch" ? 0 : gait === "glide" || gait === "slither" ? motion.glide * k : gaitLiftNow * (gait === "hop" || gait === "leap" || gait === "bound" ? 0.45 : 0.16) * k;
   const bob = raised + gaitBob + move.lift * k;
   const bounce = gait === "bounce" && !posing ? 0.14 * (1 - gaitLiftNow) : 0;
   const diving = moveKind === "dive" && flown !== null && flown > 0 && flown < 1;
   // `flap`: how tall the body is drawn as the wings beat (its own rhythm for each flier, flyerLook.ts).
   const flapScale = flying && !diving ? motion.flap : 1;
-  const sx = (1 + bounce) * move.sx;
-  const sy = (1 - bounce) * move.sy * flapScale;
+  // An inch: long and low as it reaches forward, back to its own shape as it pulls its tail up.
+  const sx = (1 + bounce) * (inching ? 1 + INCH_STRETCH * gaitLiftNow : 1) * move.sx;
+  const sy = (1 - bounce) * (inching ? 1 - INCH_SQUASH * gaitLiftNow : 1) * move.sy * flapScale;
   const angle = (posing ? 0 : motion.tilt) + face * move.lean;
   const rad = (angle * Math.PI) / 180;
   const pivotX = (height / 2) * sy * Math.sin(rad);

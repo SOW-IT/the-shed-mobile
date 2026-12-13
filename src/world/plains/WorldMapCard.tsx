@@ -382,6 +382,7 @@ const styles = StyleSheet.create({
   outpostDot: { backgroundColor: colours.outpostSpot },
   mountainsDot: { backgroundColor: colours.mountainsSpot },
   desertDot: { backgroundColor: colours.desertSpot },
+  cavernsDot: { backgroundColor: colours.cavernsSpot },
   fieldLabelWrap: { position: "absolute", alignItems: "center", justifyContent: "center" },
   fieldLabelPaper: { backgroundColor: mapArt.labelPaper, borderWidth: 1, borderColor: mapArt.border },
   farLabel: { fontSize: COMPACT_LABEL_SIZE, lineHeight: COMPACT_LABEL_SIZE + 2 },
@@ -409,4 +410,4 @@ const styles = StyleSheet.create({
   askNoText: { color: hud.primary, fontSize: 15, fontWeight: "700" },
 });
 
-const DOT_STYLES = { garden: styles.gardenDot, plains: styles.plainsDot, forest: styles.forestDot, beach: styles.beachDot, highlands: styles.highlandsDot, ruins: styles.ruinsDot, outpost: styles.outpostDot, mountains: styles.mountainsDot, desert: styles.desertDot } as const;
+const DOT_STYLES = { garden: styles.gardenDot, plains: styles.plainsDot, forest: styles.forestDot, beach: styles.beachDot, highlands: styles.highlandsDot, ruins: styles.ruinsDot, outpost: styles.outpostDot, mountains: styles.mountainsDot, desert: styles.desertDot, caverns: styles.cavernsDot } as const;

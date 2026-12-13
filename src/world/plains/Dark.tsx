@@ -1,10 +1,10 @@
-import { memo, useMemo } from "react";
+import { memo, useMemo, type ReactNode } from "react";
 import { Image, StyleSheet, View, type ImageSourcePropType, type ImageStyle } from "react-native";
 import Reanimated, { useAnimatedStyle, type SharedValue } from "react-native-reanimated";
-import { artOf, type PlainsMap } from "@shared/plains";
+import { artOf, CAVE_REACH, MONSTERS, type MonsterKind, type PlainsMap } from "@shared/plains";
 import { plains as colours } from "../palette";
 import { useWorldSetting } from "../settings";
-import { CAVE_LIGHT, castOpacity, lampGlow, lightAt, lightsOf, nameOpacity, type DarkField, type Lamp, type Light } from "./caveLight";
+import { CAVE_LIGHT, castOpacity, lampGlow, lightAt, lightsOf, nameOpacity, puddleGlow, type DarkField, type Lamp, type Light } from "./caveLight";
 import { useDrawn, useEasedFrame, useTicked } from "./drawn";
 import { perFrame, sameList, useFrame, type Frames } from "./frames";
 import { depthOf, inView, TILT, type PlainsCamera } from "./plainsCamera";
@@ -24,9 +24,12 @@ export type Dark = {
   soft: boolean;
   /** Whether a monster in the dark is faint enough to need its eyes drawn over it. */
   eyes: boolean;
-  seen: (view: FieldView, at: { x: number; z: number }) => number;
-  named: (view: FieldView, at: { x: number; z: number }) => number;
+  /** `kind`: a monster's, for one that glows (the glow-worm), which is seen anywhere. */
+  seen: (view: FieldView, at: { x: number; z: number }, monster?: MonsterKind) => number;
+  named: (view: FieldView, at: { x: number; z: number }, monster?: MonsterKind) => number;
 };
+
+const glows = (monster: MonsterKind | undefined) => monster !== undefined && MONSTERS[monster].glows === true;
 
 const CALM_CHECK_MS = 100;
 const FAINT = 0.5;
@@ -51,8 +54,8 @@ export const useDark = (field: DarkField | null, calm: boolean, soft = !calm): D
       calm,
       soft,
       eyes: cast < FAINT,
-      seen: (view, at) => castOpacity(lightAt(lights(view), at), cast, calm),
-      named: (view, at) => nameOpacity(lightAt(lights(view), at), calm),
+      seen: (view, at, monster) => (glows(monster) ? 1 : castOpacity(lightAt(lights(view), at), cast, calm)),
+      named: (view, at, monster) => (glows(monster) ? 1 : nameOpacity(lightAt(lights(view), at), calm)),
     };
   }, [field, caveLight, calm, soft]);
 };
@@ -119,24 +122,53 @@ const PAST_THE_EDGE = 4;
 
 const OUT_OF_SIGHT = { x: 0, y: 0, shown: 0 };
 
-/** The light someone carries: two transforms in a frame they walk in, and none while they stand. */
-const CarriedLight = ({ frames, cam, dark, id }: { frames: Frames<FieldView>; cam: PlainsCamera; dark: Dark; id: string }) => {
+type Shining = { x: number; z: number; glow: number };
+
+/** A light that moves or comes and goes: two transforms in a frame it moves in, and none while it stays put. */
+const MovingLight = ({ frames, cam, dark, reach, find, testID, children }: { frames: Frames<FieldView>; cam: PlainsCamera; dark: Dark; reach: number; find: (view: FieldView) => Shining | null; testID: string; children?: ReactNode }) => {
   const place = useDrawn(frames, (view) => {
-    const who = !view ? undefined : view.me.id === id ? view.me : view.others.find((other) => other.id === id);
-    if (!who) return OUT_OF_SIGHT;
-    const { x, y } = cam.project([who.x, 0, who.z]);
-    return { x, y, shown: 1 };
+    const light = view ? find(view) : null;
+    if (!light) return OUT_OF_SIGHT;
+    const { x, y } = cam.project([light.x, 0, light.z]);
+    return { x, y, shown: light.glow };
   });
   const moved = useAnimatedStyle(() => ({ opacity: place.value.shown, transform: [{ translateX: place.value.x }, { translateY: place.value.y }, { scaleY: TILT }] }));
   const held = useAnimatedStyle(() => ({ transform: [{ translateX: -place.value.x }, { translateY: -place.value.y / TILT }] }));
-  const radius = dark.reach * cam.k;
+  const radius = reach * cam.k;
   return (
-    <Reanimated.View style={[windowOf(radius, dark.soft), moved]} testID="plains-light-carried">
+    <Reanimated.View style={[windowOf(radius, dark.soft), moved]} testID={testID}>
       <Reanimated.View style={[styles.at, { left: radius, top: radius }, held]}>
         <Lit cam={cam} dark={dark} />
       </Reanimated.View>
+      {children}
       <Edge dark={dark} radius={radius} />
     </Reanimated.View>
+  );
+};
+
+/** The light someone carries. */
+const CarriedLight = ({ frames, cam, dark, id }: { frames: Frames<FieldView>; cam: PlainsCamera; dark: Dark; id: string }) => {
+  const find = (view: FieldView): Shining | null => {
+    const who = view.me.id === id ? view.me : view.others.find((other) => other.id === id);
+    return who ? { x: who.x, z: who.z, glow: 1 } : null;
+  };
+  return <MovingLight frames={frames} cam={cam} dark={dark} reach={dark.reach} find={find} testID="plains-light-carried" />;
+};
+
+const PUDDLE_SIZE = 0.7;
+
+/** A beaten glow-worm's puddle: a little pool of glow, and its light round it, going out after `PUDDLE_MS`. */
+const PuddleLight = ({ frames, cam, dark, id }: { frames: Frames<FieldView>; cam: PlainsCamera; dark: Dark; id: number }) => {
+  const find = (view: FieldView): Shining | null => {
+    const puddle = view.effects.find((effect) => effect.id === id && effect.kind === "puddle");
+    return puddle && puddle.kind === "puddle" ? { x: puddle.x, z: puddle.z, glow: puddleGlow(puddle, view.now, dark.calm) } : null;
+  };
+  const radius = CAVE_REACH.puddle * cam.k;
+  const pool = PUDDLE_SIZE * cam.k;
+  return (
+    <MovingLight frames={frames} cam={cam} dark={dark} reach={CAVE_REACH.puddle} find={find} testID="plains-light-puddle">
+      <View style={[styles.pool, { left: radius - pool, top: radius - pool, width: 2 * pool, height: 2 * pool, borderRadius: pool }]} />
+    </MovingLight>
   );
 };
 
@@ -154,6 +186,7 @@ export const DarkGround = ({ frames, cam, sight, dark, depth }: { frames: Frames
     },
     sameList
   );
+  const puddles = useFrame(frames, (view) => (view ? view.effects.flatMap((effect) => (effect.kind === "puddle" ? [effect.id] : [])) : []), sameList);
   const LampView = dark.calm ? SteadyLamp : FadingLamp;
   const box = pictureBox(cam, dark.field.map);
   const past = PAST_THE_EDGE * cam.k;
@@ -167,6 +200,9 @@ export const DarkGround = ({ frames, cam, sight, dark, depth }: { frames: Frames
       ))}
       {carried.map((id) => (
         <CarriedLight key={id} frames={frames} cam={cam} dark={dark} id={id} />
+      ))}
+      {puddles.map((id) => (
+        <PuddleLight key={id} frames={frames} cam={cam} dark={dark} id={id} />
       ))}
     </View>
   );
@@ -199,4 +235,5 @@ const styles = StyleSheet.create({
   under: { position: "absolute", backgroundColor: colours.dark },
   window: { position: "absolute", overflow: "hidden" },
   adds: { mixBlendMode: "lighten", borderWidth: RIM, borderColor: colours.dark },
+  pool: { position: "absolute", backgroundColor: colours.glow, opacity: 0.55 },
 });
