@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.125] - 2026-12-14
+
+### Changed
+- **The Plains: painted cave wisps and spiderlings in The Caverns 4.** The cave wisp is a pale cyan flame spirit that melts into a dim puddle when beaten, and the spiderling a round dark spider with eight red eyes on its thread, flipped on its back when beaten.
+
 ## [2.17.124] - 2026-12-14
 
 ### Changed
