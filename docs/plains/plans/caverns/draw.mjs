@@ -77,7 +77,7 @@ const mapSvg = (map, s, id) => {
   parts.push(`<rect x="${map.signpost.x * s - size / 2}" y="${map.signpost.z * s - size / 2}" width="${size}" height="${size}" rx="${0.2 * s}" fill="${SIGN}" stroke="${INK}" stroke-width="2"/>`);
   parts.push(`<text x="${map.signpost.x * s}" y="${map.signpost.z * s + 0.38 * s}" text-anchor="middle" font-size="${1.05 * s}" font-weight="800" fill="${INK}">!</text>`);
   for (const mark of map.labels ?? []) parts.push(label(mark.x * s, mark.z * s + text * 0.35, mark.text, text, "middle", "#fff", INK));
-  if (map.daylight) parts.push(label((map.daylight.x + 0.2) * s, (map.daylight.z + 2.6) * s, "daylight", text, "middle", "#fff", INK));
+  if (map.daylight) parts.push(label((map.daylight.x - 2.2) * s, (map.daylight.z + 3) * s, "daylight", text, "middle", "#fff", INK));
   for (const gate of map.gates) {
     const [ox, oz] = OUT[gate.side];
     const cx = gate.x * s;
@@ -125,7 +125,7 @@ const picture = () => {
   let y = 64;
   out.push(`<text x="30" y="${y}" font-size="46" font-weight="800" fill="${INK}">The Caverns: four maps, a draft</text>`);
   y += 42;
-  for (const line of ["Seen from straight above. In from The Mountains 3, out to The Desert 2 from the second map,", "the Crystal Spider in the fourth. All dark until a crystal is hit."]) {
+  for (const line of ["Seen from straight above. In from The Mountains 3 on the east, west and down to the Crystal Spider,", "and up to The Desert 2 from the second map. All dark until a crystal is hit."]) {
     out.push(`<text x="30" y="${y}" font-size="24" fill="${INK}">${esc(line)}</text>`);
     y += 31;
   }
@@ -142,7 +142,7 @@ const picture = () => {
     const left = (WIDTH - map.w * s) / 2;
     out.push(`<g transform="translate(${left} ${y})">${mapSvg(map, s, `clip-${i}`)}</g>`);
     if (i === 0) {
-      const cx = left + 3.6 * s;
+      const cx = left + 15 * s;
       const cy = y + 8 * s;
       out.push(`<circle cx="${cx}" cy="${cy}" r="${LIGHT.you * s}" fill="#fff3c4" fill-opacity="0.35" stroke="#fff3c4" stroke-width="2"/><circle cx="${cx}" cy="${cy}" r="${0.4 * s}" fill="#fff" stroke="${INK}" stroke-width="2"/>`);
       out.push(label(cx, cy - 0.8 * s, "your own light", 21, "middle", "#fff", INK));

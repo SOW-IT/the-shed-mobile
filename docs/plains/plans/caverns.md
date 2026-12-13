@@ -58,24 +58,30 @@ plan (#927, `docs/plains-map-layouts`) gives every map. `caverns/layouts.mjs` ho
 `crystals`. They need #927's blocks in the game before they can be built this way; on today's plain rectangles a
 cave would be an open field painted dark.
 
-| Map | Levels | Size | Shape | Gates |
-| --- | --- | --- | --- | --- |
-| The Caverns 1, "The Cave Mouth" | 48-50 | 26 x 16 | Daylight at the mouth, one tunnel, a second chamber. Three crystals. | The Mountains 3; The Caverns 2 |
-| The Caverns 2, "The Burrows" | 50-55 | 30 x 18 | Three chambers joined by two short tunnels, zig-zag. Four crystals. | The Caverns 1; The Caverns 3; The Desert 2 |
-| The Caverns 3, "The Crystal Ring" | 55-60 | 28 x 20 | A ring tunnel round a block of rock, with a pocket in the middle, The Geode. Five crystals. | The Caverns 2; The Caverns 4 |
-| The Caverns 4, "The Spider's Hollow" | 60-65 | 32 x 20 | An antechamber, one tunnel, a round hollow with five crystals in a ring round the boss. | The Caverns 3 |
+| Map | Levels | Size | Ground | Shape | Gates |
+| --- | --- | --- | --- | --- | --- |
+| The Caverns 1, "The Cave Mouth" | 48-50 | 30 x 16 | 88% | Daylight at the mouth, one tunnel, a second chamber. Three crystals. | E The Mountains 3; W The Caverns 2 |
+| The Caverns 2, "The Burrows" | 50-55 | 34 x 20 | 142% | Three chambers joined by two short tunnels, zig-zag. Three crystals. | E The Caverns 1; W The Caverns 3; N The Desert 2 |
+| The Caverns 3, "The Crystal Ring" | 55-60 | 30 x 20 | 126% | A ring tunnel round a block of rock, with a pocket in the middle, The Geode. Four crystals. | E The Caverns 2; W The Caverns 4 |
+| The Caverns 4, "The Spider's Hollow" | 60-65 | 34 x 20 | 143% | An antechamber, one tunnel, a round hollow with five crystals in a ring round the boss. | E The Caverns 3 |
 
-- **The other ends of the gates** are #927's to place: The Mountains 3 needs a third gate (its near and far gates go
-  to The Mountains 2 and The Desert 1) and The Desert 2 a third (near and far go to The Desert 1 and 3). In today's
-  code both have a free `BRANCH_GATE` spot. The Great Yeti's shelf stays open for its avalanche.
+- **They keep #927's rules for every layout** (`docs/plains/plans/map-layouts.md`, "Rules every layout keeps"), with
+  no cave exception: no way through narrower than 5 units (every tunnel is 5; the first draft's were 3.5 to 4); no
+  room smaller than 8 by 8; walkable ground between 0.8 and 1.55 times today's; and a gate left by one side arrives
+  on the facing side of the next map. So the area runs east to west: The Mountains 3's west gate comes in on the
+  east of The Caverns 1, and The Desert 2's south gate is The Caverns 2's north one, as #927 has drawn both.
+- **A crystal is solid like a trunk, so it keeps the trunk's rule**: 3 units from every edge and block. That puts
+  crystals in chambers and never in a tunnel, which a 5-unit tunnel has no room for.
+- **What #927 gives the build**: blocks and the route finder, gates on any side, the boss's set spot and the box it
+  stays in (`boss.at`, `boss.keep`: the hollow), and monsters by ground (The Caverns 2 and 4 get about 1.4 times
+  today's count).
+- **The other ends of the gates** are #927's, and drawn there as "to The Caverns (later)": The Mountains 3's west
+  gate, a cave mouth in the pass's cliff, and The Desert 2's south gate, a sinkhole in its east basin.
 - **Teleport** needs Lv. 48, 50, 55 and 60 (`levelToEnter`, the first number of each band); a gate takes anyone.
-- **Tunnels are 3.5 to 4 units wide**, about a third of a phone's width at the field's scale, so two people pass and
-  a monster can't be walked round without a fight.
 - **The mouth of The Caverns 1 is lit by daylight** for about 4 units round the gate. The signpost stands in it, so
   the first thing you do in the dark is by choice.
-- **The World map**: four more spots and two more roads on a board that is 1,230 wide because that is what fits a
-  667-wide phone at the smallest zoom. They go under The Mountains' band, with a road up to The Desert 2; #927 is
-  redrawing that plan and has been told to leave room.
+- **The World map**: #927's plan puts The Caverns in the empty bottom right of the board, under the Mountains, as an
+  underground inset of four maps; the picture is redrawn in the Caverns' build, not in the layout PRs.
 
 ## Light and dark
 
@@ -86,7 +92,7 @@ Recommended, and question 2 of round 1.
 - **Your own light** reaches 3.5 units: on a phone held sideways, a little under a third of the screen's width each
   side of you. It never goes out, except by the boss.
 - **Everyone carries the same light, and lights add up.** Two people side by side see more than one. No party needed.
-- **A lit crystal** lights 4.5 units round itself, enough for a whole chamber of The Caverns 1.
+- **A lit crystal** lights 4.5 units round itself, most of a chamber of The Caverns 1.
 - **What the dark hides**: a monster out of the light is a faint shape with a pair of bright eyes; its name and HP
   bar show only in light. **What it never hides**: anything about to hurt you (the red rings and lanes of monsters'
   moves), gates, the signpost's mark, loot on the ground, other players' names, and the whole HUD.
