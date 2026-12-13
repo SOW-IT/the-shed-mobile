@@ -1,5 +1,5 @@
 // The Caverns' four maps as a plan (docs/plains/plans/caverns.md), not game data. Each entry has the shape of the map
-// layout plan's LAYOUTS (docs/plains/plans/map-layouts/layouts.mjs on `docs/plains-map-layouts`, #927), so the build
+// layout plan's LAYOUTS (docs/plains/plans/map-layouts/layouts.mjs, #927), so the build
 // can move them in beside the other 21: x runs right and z runs down from the map's top left corner, `blocks` are
 // solid rock, and the walkable ground is the rectangle less its blocks. `crystals` is the one new field: a solid
 // crystal that lights LIGHT.crystal units round itself once it is hit.

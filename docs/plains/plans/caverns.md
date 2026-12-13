@@ -1,10 +1,11 @@
 # The Caverns: a design to build from
 
-A plan, in rounds with Daniel, in the style of `docs/plains/DESIGN.md`. **No game code yet**: nothing here is built
-until he says build it. The drawings are `caverns/caverns-maps.png` and `caverns/caverns-dark-mock.png`
+A plan, settled in one round with Daniel, in the style of `docs/plains/DESIGN.md`. **No game code yet**: the build
+follows "Build plan" below, in its own PRs. The drawings are `caverns/caverns-maps.png` and `caverns/caverns-dark-mock.png`
 (`node docs/plains/plans/caverns/draw.mjs`, from `caverns/layouts.mjs`).
 
-Status, 13 Dec 2026: round 1 asked, not answered.
+Status, 13 Dec 2026: **round 1 answered, "yes to all"; nothing is left open.** The level cap's rise to 65 is being
+built by another agent (`plains-level-cap`) from its section below.
 
 ## Daniel's words
 
@@ -14,6 +15,8 @@ Status, 13 Dec 2026: round 1 asked, not answered.
   Monsters: glow-worms, moles that pop up under you, crystal crabs that only take full damage from behind. Boss: a
   Crystal Spider that puts out the lights.
 - 11:17am: "4 maps with 1 monster for the first level and 3 monsters for the others for each level".
+- 11:48am, to round 1's five questions and the level cap's three: "caverns questions yes to all".
+- 11:48am, on #927's World map: "world map is good to build".
 - 11:23am, on raising the level cap from 50 to 65: "level cap can go up yes".
 - 11:19am: "do a metro after the revamp pr and the kaverns pr / for caverns 1, make the level suggestion just 2 levels,
   and for the others, 5 levels each / go off of the mountains 3 and join into desert as well for map 2 or 3 / start at
@@ -34,27 +37,39 @@ lists; names, monsters and art are ours.
 - The way in is a gate from **The Mountains 3**. The area also joins **The Desert** from its second or third map.
 - The Metro is a later area of its own, not designed here.
 
-## Assumed (say if any is wrong)
+- **Round 1, all five as recommended** (11:48am, "yes to all"): seven kinds of monster, placed as listed below; dim,
+  not black, with everyone's light adding up, red rings always showing and a "Cave light: Bright" setting; a hit
+  crystal lights its whole chamber for 20 seconds for everyone there, and nothing else; the Crystal Spider's fight
+  as written; and one Caverns-only item, the Crystal helmet, Lv. 65.
+- **The level cap goes from 50 to 65** (11:23am), with the three choices in its section: about 11 hours for Lv. 50
+  to 65, the Lv. 60 weapons and their names, and the Sand Wyrm's HP raised.
 
-1. **The Desert gate is The Caverns 2 to The Desert 2** (Lv. 50-55 beside Lv. 52-57), both ways. The Caverns 3
-   (55-60) to The Desert 3 (57-62) fits as well; the second map is the earlier meeting, so the dark is a short cut
-   between The Mountains and the middle of The Desert.
-2. ~~The level cap goes to 65.~~ **Agreed**, 11:23am: "level cap can go up yes". "Raising the cap to 65" below is
-   that work as its own PR, built by another agent, to merge first.
-3. **"Three kinds each" means some kinds carry over** from one map to the next, as every other area does: seven
-   kinds in all. Question 1 of round 1.
-4. **Each monster takes 5 to 10 basic hits at its own level**, as `shared/plainsDamageCurve.test.ts` holds every
+## Picked (mine to choose; say if any is wrong)
+
+Choices with an obvious default, made here so the build doesn't wait.
+
+1. **The Desert gate is The Caverns 2 to The Desert 2** (Lv. 50-55 beside Lv. 52-57), both ways, as #927 drew it.
+2. **Each monster takes 5 to 10 basic hits at its own level**, as `shared/plainsDamageCurve.test.ts` holds every
    monster to since 10 Dec.
-5. **Darkness only hides things on your phone.** The room never makes a hit miss or a monster stronger because you
-   can't see. That is what lets a "bright" setting exist for people who see poorly without it being an advantage in
-   a fight anyone else pays for.
+3. **Darkness only hides things on your phone.** The room never makes a hit miss or a monster stronger because you
+   can't see. That is what lets the "Bright" setting be free to leave on.
+4. **The mix on a three-kind map**: three of the easiest, two of the middle, one of the hardest.
+5. **The numbers of light**: your own light 3.5 units, a crystal's 4.5, a glow-worm's puddle 2.5 for 8 s, daylight
+   about 4 round The Caverns 1's gate.
+6. **Each monster's level, HP, touch and timings**, the spoils' names, the maps' nicknames, the quests' counts and
+   coins, and the boss's banner, all below. Quest titles are picked in the build, as every area's were.
+7. **The Crystal helmet's numbers**: Defence 20 (Sunforged's is 18), Lv. 65, never sold or dropped by anything else,
+   sells for what a Sunforged helmet does. It is its own roll, 1 in 20 to the killer, beside the boss's usual 1 in
+   10. Worn in The Caverns, your own light reaches 4.5 units. Its colour is a pale cyan, a tenth metal in
+   `tierMetal`.
+8. **No cave exception to #927's rules**: the tunnels were widened to 5 units instead.
 
 ## The maps
 
 ![The four maps from above](caverns/caverns-maps.png)
 
 Caves are rock with ground cut out of it, so each map is a rectangle with solid `blocks`, the shape the map layout
-plan (#927, `docs/plains-map-layouts`) gives every map. `caverns/layouts.mjs` holds the four in that shape, plus
+plan (#927, `docs/plains/plans/map-layouts.md`) gives every map. `caverns/layouts.mjs` holds the four in that shape, plus
 `crystals`. They need #927's blocks in the game before they can be built this way; on today's plain rectangles a
 cave would be an open field painted dark.
 
@@ -80,12 +95,14 @@ cave would be an open field painted dark.
 - **Teleport** needs Lv. 48, 50, 55 and 60 (`levelToEnter`, the first number of each band); a gate takes anyone.
 - **The mouth of The Caverns 1 is lit by daylight** for about 4 units round the gate. The signpost stands in it, so
   the first thing you do in the dark is by choice.
-- **The World map**: #927's plan puts The Caverns in the empty bottom right of the board, under the Mountains, as an
-  underground inset of four maps; the picture is redrawn in the Caverns' build, not in the layout PRs.
+- **The World map** (Daniel, 11:48am: "world map is good to build"): #927 gives The Caverns an inset of their own, a
+  framed "Underground" panel in the empty sea north-west of the Mountains, since a cave mouth goes down and needn't
+  point anywhere on the island. The inset's four spots and two roads are drawn in The Caverns' own PRs, not in the
+  World map's.
 
 ## Light and dark
 
-Recommended, and question 2 of round 1.
+Settled (question 2 of round 1).
 
 - **The dark is dim, never black.** Unlit ground is drawn at about 30% of its brightness, tinted blue. You can still
   make out walls, tunnels and the path.
@@ -108,7 +125,7 @@ half hours to reset), so that one is still owed.
 
 ## Crystals
 
-Recommended, and question 3 of round 1.
+Settled (question 3 of round 1).
 
 - A crystal is solid, like a tree: you walk round it.
 - **Any hit lights it**: a basic attack, an arrow, a skill that reaches it. It lights 4.5 units round itself for
@@ -118,7 +135,7 @@ Recommended, and question 3 of round 1.
 
 ## Monsters
 
-Seven kinds, each on one or two maps (recommended; question 1 of round 1 gives the other two ways). Every family
+Seven kinds, each on one or two maps (settled; question 1 of round 1). Every family
 moves its own way, and none moves like a monster already in the game.
 
 | Monster | Lv. | Maps | How it moves | How it fights | Spoil |
@@ -170,7 +187,7 @@ moves its own way, and none moves like a monster already in the game.
 
 ## The Crystal Spider
 
-Recommended, and question 4 of round 1. Lv. 66, one above The Caverns 4's top, by #872's rules for every boss: it
+Settled (question 4 of round 1). Lv. 66, one above The Caverns 4's top, by #872's rules for every boss: it
 comes 1 to 1.5 minutes after the room opens and after each kill, with a banner ("Something skitters in the dark of
 The Caverns 4..."); steady (no hit stuns or pushes it); EXP split by damage; one move every 3 to 6 s.
 
@@ -202,9 +219,8 @@ By the standing rules, with the cap at 65:
 - **Gear drops**: any monster drops gear around its level (`gearDropsAt`): Lv. 50 pieces in The Caverns 1 and 2,
   Lv. 60 pieces (Sunforged, and the Lv. 60 class weapons the cap PR adds) from Lv. 57 up.
 - **The boss's drop**, 1 in 10, by the rule every boss follows: a Sunforged helmet, a Sunforged plate or the
-  killer's Lv. 60 class weapon. The Sand Wyrm drops the same armour today, so question 5 of round 1 asks for one
-  thing only The Caverns has. Recommended: a **Crystal helmet** (Lv. 65, a little over Sunforged's, never sold) that
-  glows: in The Caverns your own light reaches 1 unit further.
+  killer's Lv. 60 class weapon. The Sand Wyrm drops the same armour, so The Caverns has one thing of its own
+  (question 5 of round 1): the **Crystal helmet** ("Picked", 7), which glows.
 - **Kill credit** 20 a minute, as every map.
 
 ## The pace test
@@ -216,7 +232,8 @@ By the standing rules, with the cap at 65:
 
 ## Raising the cap to 65 (its own PR, before The Caverns)
 
-Daniel, 13 Dec 11:23am: "level cap can go up yes". Built by another agent from this section. It adds no map and
+Daniel, 13 Dec 11:23am: "level cap can go up yes". Built by another agent (`plains-level-cap`) from this section;
+its three open choices were settled at 11:48am ("yes to all") and are marked below. It adds no map and
 nothing dark: it lets people past Lv. 50 into The Desert 2 and 3, which have been there since #878, and wear
 Sunforged.
 
@@ -250,9 +267,8 @@ The Desert 2 (Lv. 52) and 3 (Lv. 57) opens by itself (`levelToEnter`).
 | 64 | 307,844 | The Desert 3 | 54 | 1.09 |
 
 - **Lv. 50 to 65 is 2.7 million EXP and about 11 hours of hunting** (model), the same as Lv. 30 to 50 takes since
-  damage began to scale (the comment on `monsterExp`: "about 11 hours, was 15"). **Open, for Daniel**: whether 15
-  levels at the top should take as long as the 20 before them, or longer. `TOP_GROWTH` is the one knob: 10% a level
-  past 50 makes it about 12 hours, 12% about 14.
+  damage began to scale (the comment on `monsterExp`: "about 11 hours, was 15"). **Settled**: about 11 hours, so
+  `TOP_GROWTH` stays 9%.
 - **Two steps break the pace test's rule** that from Lv. 20 no level is more than 3% quicker than the one before, a
   weapon level aside: **Lv. 52 (0.95)**, on walking into The Desert 2, and Lv. 55 is on the line (0.98). The sand
   worm (Lv. 52, 4,800 HP, 621 EXP) is three times in four of The Desert 2's spawns and was sized when nobody could
@@ -282,8 +298,8 @@ The Desert 2 (Lv. 52) and 3 (Lv. 57) opens by itself (`levelToEnter`).
   and gaps 3, 4, 5, 6 so far): **Damage 89-100, 600 coins** (prices so far 80, 120, 180, 270, 400, each half as much
   again). It is the reward at Lv. 60 that Lv. 20, 30, 40 and 50 each had, and Sunforged armour has had no weapon
   beside it. Daniel Kim sells it by its level alone (`gearSellerOf`). Looks are colours, not pictures (`gearLook.ts`):
-  one more row a class, a sixth size in `CLASS_SIZES`. **Names to confirm with Daniel** (he confirmed the Lv. 40 and
-  50 ones): suggested Sunstrike bow, Sunfang dagger, Sunforged greatsword, Sunfire staff, to go with the armour.
+  one more row a class, a sixth size in `CLASS_SIZES`. **Names, settled**: Sunstrike bow, Sunfang dagger, Sunforged
+  greatsword, Sunfire staff, to go with the armour.
 - **Armour**: Sunforged (Lv. 60, helmet 18 and plate 23, 280 and 370 coins) is in `GEAR` and can now be worn. No
   Lv. 65 tier: armour comes every 10 levels. Dragonscale (Lv. 50) carries Lv. 50 to 59.
 - **Defence**: the rule is that a full set cuts 30% to 45% of an on-level touch. Sunforged (41) against the vulture
@@ -310,9 +326,8 @@ The Desert 2 (Lv. 52) and 3 (Lv. 57) opens by itself (`levelToEnter`).
   them to 65.
 - **The Sand Wyrm** (Lv. 63, 65,000 HP) was sized before damage scaled. At Lv. 62 to 64 it takes 49 to 57 yardstick
   hits, where the Golem King took 165 at its level and the Great Yeti 216. It is a boss, so the guide doesn't bind
-  it, but it will fall in under a minute. **Open, for Daniel**: leave it, or raise it to about 8.6 vultures' worth
-  of fight at today's damage (roughly 180,000 HP, with its EXP kept per HP). Recommended: raise it, in this PR, since
-  this is the PR that first lets anyone fight it on level.
+  it, but it would fall in under a minute. **Settled**: raise it to about 180,000 HP, with its EXP kept per HP, in
+  this PR, since this is the PR that first lets anyone fight it on level.
 - **Hurt taken** grows 8% for each level a monster is above you (`takenMultiplier`) and HP 10 a level (`maxHp`: 540
   at Lv. 50, 690 at Lv. 65 before the class's share). Nothing to change.
 
@@ -405,7 +420,7 @@ windows with hard edges only, which is the battery saver's version.
   has stars over it; the crab's "shell" hit shows a small shield beside a smaller grey number.
 - **A setting, "Cave light: Normal / Bright"**, with the World's other settings (kept on the phone, as Motion is).
   Bright draws the dark picture at 60%, your own light half as wide again, and nothing in the cast under 0.7. It
-  changes nothing in a fight (assumption 5), so anyone may leave it on.
+  changes nothing in a fight ("Picked", 3), so anyone may leave it on.
 - **Names, HP bars and chat** over heads are drawn above the field (`FieldTalk`) and stay as bright as today; the
   HUD is untouched.
 - **Checked** in the build with the web check's screenshots at both settings, and on the iOS Simulator at the
@@ -455,49 +470,73 @@ None expected, in either PR. Places are strings (`convex/schema.ts`), gear and s
 number, and the "Cave light" setting stays on the phone. If the build finds it needs a field, it is optional and
 listed in the PR.
 
-## How it would be split
+## Build plan
 
-1. **The cap to 65** (above), by another agent.
-2. **The Caverns 1**: the dark, your light, crystals, glow-worms, the "Cave light" setting, the gate from The
-   Mountains 3. Staging first, as every Plains PR, since the dark needs trying on a real phone.
-3. **The Caverns 2 and 3**: moles, pale newts, crystal crabs, boulder bugs, the gate to The Desert 2.
-4. **The Caverns 4**: cave wisps, spiderlings, the Crystal Spider and its drop.
+Four PRs of The Caverns' own, after two pieces of other people's work. Each touches `shared/plains*.ts`, so each is
+Plains netcode and gets a review of its head; each carries its layouts, fields, tests, web and iOS checks, a
+`changelog.d` note and screenshots, and its spots on the World map's "Underground" inset.
 
-Needs first: #927's map shapes in the game (or the caves are open fields painted dark), and #926's art redraws out
-of the way of the image quota.
+**Waits for:**
 
-## Round 1: questions and recommendations (asked 13 Dec 2026)
+- **The level cap at 65** (`plains-level-cap`, above). Without it nobody can be the level of The Caverns 2 to 4, and
+  there is no Lv. 60 weapon to size the last map's monsters by.
+- **The map groundwork**: PRs 1 and 2 of `docs/plains/plans/map-layouts.md`'s build plan (a layout per map with
+  gates on any side; then blocks, the route finder, monsters by ground, `boss.at` and `boss.keep`, and the update
+  notice for a phone that is behind). Tunnels and chambers are blocks.
+- **Not** the area redraws (that plan's PRs 3 to 8). Until The Mountains 3 and The Desert 2 are redrawn (its PRs 7
+  and 8), the two gates stand at today's free `BRANCH_GATE` spot on each; each moves to its cave mouth or sinkhole
+  in the PR that redraws its map.
+- **Art** comes through Gemini's image quota, shared with every other Plains job: stand-ins first where it runs
+  out, listed in the PR, as The Ruins did.
 
-Sent as `~/agent-ops/queue/plains-caverns-round-1.md`. Each has a recommendation; "yes to all" takes them.
+**The PRs, in order:**
+
+1. **The dark, measured.** The two pictures a map, light windows, the cast's fade, the battery saver's version and
+   the "Cave light" setting, on a map that exists only in tests and checks, with the numbers "How the dark is
+   drawn" asks for (web style writes, the iOS Simulator's main thread). No new place to go yet. If the windows
+   cost too much on iOS, this is where the hard-edged fallback is chosen, before any art.
+2. **The Caverns 1.** The map, its gate from The Mountains 3, crystals in the room, glow-worms and their puddles,
+   three quests. Waits for 1, the level cap and the groundwork.
+3. **The Caverns 2 and 3.** Moles, pale newts, crystal crabs and boulder bugs (time under ground, sleeping in the
+   light, the shell's 40%, the roll and its bounce), the gate to The Desert 2, six quests, the branch rows in the
+   pace test. Waits for 2.
+4. **The Caverns 4.** Cave wisps, spiderlings, the Crystal Spider (lights out, the drop from the roof, the dazzle)
+   and the Crystal helmet, three quests, The Caverns 4 as the main road from Lv. 62 in the pace test. Waits for 3.
+
+3 and 4 could be built side by side once 2 has merged: they share only the monster table.
+
+## Round 1: questions and answers (13 Dec 2026)
+
+Sent as `~/agent-ops/queue/plains-caverns-round-1.md`. Daniel, 11:48am: "caverns questions yes to all".
 
 **Q1. Seven kinds of monster that carry over, ten all new, or five?**
 Recommended: **seven** (the table above). Each of The Caverns 2, 3 and 4 has three kinds, one of them met on the map
 before, as every other area does it. Ten all-new kinds means every map is a fresh set, about nine more pictures and
 three more ways of fighting to build and balance. Five (the three from the pitch and two more) means each kind is
 on two or three maps and The Caverns 4 feels like The Caverns 3.
-_Status: asked._
+_Status: ✅ as recommended (Daniel, 13 Dec 11:48am: "yes to all")._
 
 **Q2. How dark, and do friends' lights add to yours?**
 Recommended: **dim, not black; you light about a third of the screen each side of you; everyone's light adds up.**
 The dark only hides: monsters fight the same, and you can still hit one you can't see. Auto-lock picks only what you
 can see. For the player: walking alone is tense, walking together is easier, and nobody is ever blind.
-_Status: asked._
+_Status: ✅ as recommended (Daniel, 13 Dec 11:48am: "yes to all")._
 
 **Q3. What does hitting a crystal do?**
 Recommended: **it lights its whole chamber for 20 seconds, for everyone, and nothing else.** Any hit does it. For
 the player: a reason to swing at something that isn't a monster, and a thing to do for the people behind you. The
 other way is for crystals to do more (heal a little, or hurt monsters in their light), which makes standing by one
 the best way to play every fight.
-_Status: asked._
+_Status: ✅ as recommended (Daniel, 13 Dec 11:48am: "yes to all")._
 
 **Q4. The Crystal Spider: is this the fight?**
 Recommended: **the six steps above.** It puts every light out and drops from the roof; you light a crystal beside
 it to dazzle it for 3 seconds. For the player: the only boss you beat with the map, not only with your weapon, and
 one a single player can do.
-_Status: asked._
+_Status: ✅ as recommended (Daniel, 13 Dec 11:48am: "yes to all")._
 
 **Q5. What can you win only in The Caverns?**
 Recommended: **a Crystal helmet from the Crystal Spider**, Lv. 65, never sold, a little better than Sunforged, and
 it glows: your own light in The Caverns reaches further. Besides the usual 1 in 10 Sunforged piece or Lv. 60 weapon.
 The other ways: nothing new (the Sand Wyrm's drops again), or a whole Crystal set (a helmet and a plate).
-_Status: asked._
+_Status: ✅ as recommended (Daniel, 13 Dec 11:48am: "yes to all")._
