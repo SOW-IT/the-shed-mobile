@@ -38,6 +38,9 @@ const USAGE = `node scripts/plains-perf.mjs <command> [options]
       [--lag 0]                 add this many ms (give or take a third) to every room message, each way
       [--taps 0]                then tap attack this many times next to a monster and time each hit's
                                 answer against the swing's impact frame
+  dark --base <url>             the Caverns' dark on its test map (/e2e-plains-dark): style writes a second by the
+       [--seconds 10]           nearest testID, script and task time, standing and walking, for the same scene unlit,
+       [--cpu 1]                with your light alone, with six lights, and with six hard-edged ones
   ios-cpu --process <name>      the CPU share of a simulator app process (its executable's name, e.g.
           | --pid <pid>         TheSHED; refused when more than one matches), sampled every second
           [--seconds 20]        (the app open in The Plains first, by hand or baguette)
@@ -680,6 +683,68 @@ const webRun = async () => {
   console.log(`written ${join(out, "perf.json")}`);
 };
 
+const DARK_VARIANTS = { unlit: "scene=six&unlit=1", "your light": "scene=alone", "six lights": "scene=six", "six, hard edges": "scene=six&hard=1" };
+const SETTLE_MS = 3000;
+
+const darkRun = async () => {
+  const base = option("base");
+  if (!base) throw new Error("--base <url> is required");
+  const seconds = Number(option("seconds", 10));
+  const cpuRate = Number(option("cpu", 1));
+  const { chromium } = await import("playwright");
+  const { PINNED } = await import("./lib/pinnedBrowser.mjs");
+  const browser = await chromium.launch();
+  const results = {};
+  try {
+    for (const [name, query] of Object.entries(DARK_VARIANTS))
+      for (const walk of [0, 1]) {
+        const page = await browser.newPage({ ...PINNED, viewport: { width: 844, height: 390 }, deviceScaleFactor: 2, reducedMotion: "no-preference" });
+        await page.goto(`${base.replace(/\/+$/, "")}/e2e-plains-dark?${query}&walk=${walk}`);
+        await page.getByTestId("plains-me").waitFor({ state: "attached" });
+        await page.waitForTimeout(SETTLE_MS);
+        const cdp = await page.context().newCDPSession(page);
+        await cdp.send("Performance.enable");
+        if (cpuRate > 1) await cdp.send("Emulation.setCPUThrottlingRate", { rate: cpuRate });
+        const metrics = async () => Object.fromEntries((await cdp.send("Performance.getMetrics")).metrics.map((metric) => [metric.name, metric.value]));
+        const before = await metrics();
+        const counted = await page.evaluate(
+          (ms) =>
+            new Promise((done) => {
+              const writes = {};
+              let frames = 0;
+              const watcher = new MutationObserver((changes) => {
+                for (const change of changes) {
+                  const owner = change.target.closest("[data-testid]")?.getAttribute("data-testid") ?? "(none)";
+                  writes[owner] = (writes[owner] ?? 0) + 1;
+                }
+              });
+              watcher.observe(document, { attributes: true, attributeFilter: ["style"], subtree: true });
+              const from = performance.now();
+              const tick = () => {
+                if (performance.now() - from < ms) {
+                  frames += 1;
+                  requestAnimationFrame(tick);
+                  return;
+                }
+                watcher.disconnect();
+                done({ writes, frames });
+              };
+              requestAnimationFrame(tick);
+            }),
+          seconds * 1000
+        );
+        const after = await metrics();
+        const per = (key) => Math.round(((after[key] - before[key]) * 1000) / seconds);
+        const writes = Object.entries(counted.writes).sort((a, b) => b[1] - a[1]);
+        results[`${name}, ${walk ? "walking" : "standing"}`] = { fps: +(counted.frames / seconds).toFixed(1), scriptMsPerSec: per("ScriptDuration"), taskMsPerSec: per("TaskDuration"), writesPerFrame: +(writes.reduce((sum, [, count]) => sum + count, 0) / counted.frames).toFixed(2), byView: Object.fromEntries(writes.map(([key, count]) => [key, +(count / counted.frames).toFixed(2)])) };
+        await page.close();
+      }
+  } finally {
+    await browser.close();
+  }
+  console.log(JSON.stringify(results, null, 2));
+};
+
 const iosCpu = async () => {
   const name = option("process");
   const given = option("pid");
@@ -711,7 +776,7 @@ const iosCpu = async () => {
   console.log(JSON.stringify({ pid: Number(pid), seconds, macLoad: +loadavg()[0].toFixed(1), meanCpuPercent: +(readings.reduce((a, b) => a + b, 0) / readings.length).toFixed(1), medianCpuPercent: sorted[Math.floor(sorted.length / 2)], readings }));
 };
 
-const commands = { room: roomBench, latency: latencyModel, stack, web: webRun, "ios-cpu": iosCpu };
+const commands = { room: roomBench, latency: latencyModel, stack, web: webRun, dark: darkRun, "ios-cpu": iosCpu };
 if (!commands[command]) {
   console.log(USAGE);
   process.exit(command ? 64 : 0);

@@ -1,0 +1,23 @@
+import { Redirect, useLocalSearchParams } from "expo-router";
+import { lazy, Suspense } from "react";
+import { LoadingState } from "@/components/ui";
+import { E2E_BUILD } from "@/env";
+
+const E2E_ENABLED = __DEV__ || E2E_BUILD;
+
+const DarkTestField = lazy(() => import("@/world/plains/DarkTestField").then((m) => ({ default: m.DarkTestField })));
+
+/**
+ * The Caverns' dark on a map that exists only here, for checks, screenshots and speed readings. In a build people use,
+ * this goes home. `?scene=` picks what stands where (darkTest.ts), `light=` sets "Cave light" (`bright` or `normal`), `walk=1` walks a lap, and `unlit=1` draws the same
+ * scene as a map that isn't dark and `hard=1` with hard-edged lights, to compare.
+ */
+export default function E2ePlainsDark() {
+  const { scene, light, walk, unlit, hard } = useLocalSearchParams<{ scene?: string; light?: string; walk?: string; unlit?: string; hard?: string }>();
+  if (!E2E_ENABLED) return <Redirect href="/" />;
+  return (
+    <Suspense fallback={<LoadingState />}>
+      <DarkTestField asked={scene} light={light} walking={walk === "1"} unlit={unlit === "1"} hard={hard === "1"} />
+    </Suspense>
+  );
+}

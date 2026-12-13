@@ -294,4 +294,5 @@ export const TREE_ART: Record<TreeKind, TreeArt> = {
   pine: { source: require("../../../assets/images/plains/tree-pine.png") as ImageSourcePropType, half: 1, aspect: 384 / 993 },
   palm: { source: require("../../../assets/images/plains/tree-palm.png") as ImageSourcePropType, half: 1.3, aspect: 384 / 680 },
   cactus: { source: require("../../../assets/images/plains/tree-cactus.png") as ImageSourcePropType, half: 0.9, aspect: CACTUS_ASPECT },
+  stalagmite: { source: require("../../../assets/images/plains/dark-stalagmite.png") as ImageSourcePropType, half: 0.8, aspect: 300 / 384 },
 };

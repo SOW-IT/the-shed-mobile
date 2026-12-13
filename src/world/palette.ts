@@ -843,6 +843,9 @@ export const favouriteColour = (look: Look): string | null => {
 
 export const plains = {
   hp: "#E0514F",
+  /** What a cave's dark is tinted with: the edge colour in light-edge.png (scripts/plains-cave-art.mjs). */
+  dark: "#0D1026",
+  darkEyes: "#FFF3A6",
   fencePost: "#B98A5E",
   fenceRail: "#D6AE7E",
   mate: "#1F6FC4",

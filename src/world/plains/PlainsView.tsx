@@ -58,6 +58,7 @@ import { useDrawn, useEasedFrame, useTicked } from "./drawn";
 import type { Id } from "../../../convex/_generated/dataModel";
 import { Tree, treeFade, treeReach, treeTall } from "./Tree";
 import { Fence } from "./Fence";
+import { Crystals, DarkGround, type Dark } from "./Dark";
 import { useQuery } from "convex/react";
 import { api } from "../../../convex/_generated/api";
 
@@ -1283,23 +1284,23 @@ const FadingChat = ({ frames, stage, bottomClear, top, left, width, children }: 
   );
 };
 
-type FieldProps = { frames: Frames<FieldView>; size: Stage; bottomClear: number; bagX: number; map: PlainsMap; look: Look; mark: QuestMark; buttons: ButtonRow; calm: boolean };
+type FieldProps = { frames: Frames<FieldView>; size: Stage; bottomClear: number; bagX: number; map: PlainsMap; look: Look; mark: QuestMark; buttons: ButtonRow; calm: boolean; /** Set on a dark map: how its dark is drawn. No map is one yet. */ dark?: Dark | null };
 
 const CALM_STEP_MS = 1000 / 30;
 
-const FieldStage = memo(function FieldStage({ frames: all, covered, ...rest }: FieldProps & { covered: boolean }) {
+export const FieldStage = memo(function FieldStage({ frames: all, covered, ...rest }: FieldProps & { covered: boolean }) {
   const field = useMemo(() => gatedFrames(all), [all]);
   const step = covered || rest.calm ? CALM_STEP_MS : null;
   useLayoutEffect(() => field.gate(step), [field, step]);
   return <FieldShown frames={field.frames} {...rest} />;
 });
 
-const FieldShown = ({ frames, size, bottomClear, bagX, map, look, mark, buttons, calm }: FieldProps) => {
+const FieldShown = ({ frames, size, bottomClear, bagX, map, look, mark, buttons, calm, dark = null }: FieldProps) => {
   const joined = useFrame(frames, (frame) => frame !== null);
   if (!joined || size.width <= 0) return null;
   return (
     <>
-      <Scene frames={frames} size={size} bottomClear={bottomClear} map={map} look={look} mark={mark} buttons={buttons} calm={calm} />
+      <Scene frames={frames} size={size} bottomClear={bottomClear} map={map} look={look} mark={mark} buttons={buttons} calm={calm} dark={dark} />
       {restSpotIn(map) ? <FieldRest frames={frames} size={size} bottomClear={bottomClear} map={map} /> : null}
       <FieldEffects frames={frames} size={size} bottomClear={bottomClear} bagX={bagX} />
     </>
@@ -1570,7 +1571,7 @@ const NO_POINTS: ReturnType<typeof fieldPoints> = [];
 
 const STILL = newFrames<FieldView>();
 
-const Scene = ({ frames, size, bottomClear, map, look, mark, buttons, calm }: Omit<FieldProps, "bagX">) => {
+const Scene = ({ frames, size, bottomClear, map, look, mark, buttons, calm, dark = null }: Omit<FieldProps, "bagX">) => {
   const flat = useMemo(() => originCamera(size.width, size.height), [size.width, size.height]);
   const shift = useDrawn(frames, (view) => shiftOf(camFor(size, view, bottomClear)));
   const sliding = useAnimatedStyle(() => ({ transform: [{ translateX: shift.value.x }, { translateY: shift.value.y }] }));
@@ -1583,12 +1584,16 @@ const Scene = ({ frames, size, bottomClear, map, look, mark, buttons, calm }: Om
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
       <Reanimated.View style={[StyleSheet.absoluteFill, sliding]} testID="plains-world">
-        <FieldArt cam={flat} map={map} />
+        {dark ? <DarkGround frames={frames} cam={flat} sight={(view) => camFor(size, view, bottomClear)} dark={dark} depth={GROUND_DEPTH} /> : <FieldArt cam={flat} map={map} />}
         {PLAINS[map].snow ? <DeepSnow cam={flat} map={map} /> : null}
-        <Fence cam={flat} />
-        <View pointerEvents="none" style={[styles.origin, { zIndex: GROUND_DEPTH + 1 }]}>
-          <Ground cam={flat} now={cloudNow} />
-        </View>
+        {dark ? null : (
+          <>
+            <Fence cam={flat} />
+            <View pointerEvents="none" style={[styles.origin, { zIndex: GROUND_DEPTH + 1 }]}>
+              <Ground cam={flat} now={cloudNow} />
+            </View>
+          </>
+        )}
         <LiveMoves frames={frames} flat={flat} />
         {PLAINS[map].portals.map((portal) => (
           <FieldPortal key={`portal-${portal.to}`} frames={frames} size={size} bottomClear={bottomClear} flat={flat} portal={portal} buttons={buttons} />
@@ -1597,13 +1602,14 @@ const Scene = ({ frames, size, bottomClear, map, look, mark, buttons, calm }: Om
         {sign ? <SignpostView cam={flat} sign={sign} mark={mark} now={artNow} /> : null}
         {keeper ? <KeeperArt cam={flat} keeper={keeper} /> : null}
         {restSpot ? <RestRing frames={frames} flat={flat} map={map} spot={restSpot} /> : null}
-        <FieldTrees frames={frames} size={size} bottomClear={bottomClear} flat={flat} map={map} nearOf={nearOf} />
-        {hasMeadow(map) ? <FieldPlants frames={frames} size={size} bottomClear={bottomClear} flat={flat} calm={calm} /> : null}
-        <Cast frames={frames} size={size} bottomClear={bottomClear} flat={flat} look={look} map={map} calm={calm} />
+        <FieldTrees frames={frames} size={size} bottomClear={bottomClear} flat={flat} map={map} nearOf={nearOf} dark={dark} />
+        {dark ? <Crystals frames={frames} cam={flat} dark={dark} /> : null}
+        {hasMeadow(map) && !dark ? <FieldPlants frames={frames} size={size} bottomClear={bottomClear} flat={flat} calm={calm} /> : null}
+        <Cast frames={frames} size={size} bottomClear={bottomClear} flat={flat} look={look} map={map} calm={calm} dark={dark} />
       </Reanimated.View>
       <FieldTooLow frames={frames} size={size} bottomClear={bottomClear} map={map} buttons={buttons} />
       <FieldShutNote frames={frames} size={size} bottomClear={bottomClear} map={map} buttons={buttons} />
-      {calm ? null : <FieldBirds frames={frames} size={size} now={artNow} />}
+      {calm || dark ? null : <FieldBirds frames={frames} size={size} now={artNow} />}
       {PLAINS[map].snowfall ? <Snowfall width={size.width} height={size.height} now={artNow} count={PLAINS[map].snowfall} /> : null}
     </View>
   );
@@ -1669,19 +1675,20 @@ const FieldShutNote = ({ frames, size, bottomClear, map, buttons }: { frames: Fr
 
 const NO_LABEL: { left: number | null; top: number | null } = { left: null, top: null };
 
-const FieldTrees = ({ frames, size, bottomClear, flat, map, nearOf }: { frames: Frames<FieldView>; size: Stage; bottomClear: number; flat: PlainsCamera; map: PlainsMap; nearOf: (view: FieldView | null) => readonly { x: number; y: number }[] }) => {
+const FieldTrees = ({ frames, size, bottomClear, flat, map, nearOf, dark }: { frames: Frames<FieldView>; size: Stage; bottomClear: number; flat: PlainsCamera; map: PlainsMap; nearOf: (view: FieldView | null) => readonly { x: number; y: number }[]; dark: Dark | null }) => {
+  const trees = dark ? dark.field.trees : treesOf(map);
   const shown = useFrame(
     frames,
     (view) => {
       const cam = camFor(size, view, bottomClear);
-      return cam ? treesOf(map).filter((tree) => inView(cam, tree, treeReach(tree.kind), treeTall(tree.kind))) : NO_TREES;
+      return cam ? trees.filter((tree) => inView(cam, tree, treeReach(tree.kind), treeTall(tree.kind))) : NO_TREES;
     },
     sameList
   );
   return (
     <>
       {shown.map((tree) => (
-        <FieldTree key={tree.id} frames={frames} flat={flat} tree={tree} nearOf={nearOf} />
+        <FieldTree key={tree.id} frames={frames} flat={flat} tree={tree} nearOf={nearOf} dark={dark} />
       ))}
     </>
   );
@@ -1690,8 +1697,8 @@ const FieldTrees = ({ frames, size, bottomClear, flat, map, nearOf }: { frames: 
 type PlacedTree = ReturnType<typeof treesOf>[number];
 const NO_TREES: PlacedTree[] = [];
 
-const FieldTree = ({ frames, flat, tree, nearOf }: { frames: Frames<FieldView>; flat: PlainsCamera; tree: PlacedTree; nearOf: (view: FieldView | null) => readonly { x: number; y: number }[] }) => {
-  const opacity = useEasedFrame(frames, (view) => treeFade(flat, tree, nearOf(view), tree.kind));
+const FieldTree = ({ frames, flat, tree, nearOf, dark }: { frames: Frames<FieldView>; flat: PlainsCamera; tree: PlacedTree; nearOf: (view: FieldView | null) => readonly { x: number; y: number }[]; dark: Dark | null }) => {
+  const opacity = useEasedFrame(frames, (view) => treeFade(flat, tree, nearOf(view), tree.kind) * (dark && view ? dark.seen(view, tree) : 1));
   return <Tree cam={flat} at={tree} kind={tree.kind} opacity={opacity} />;
 };
 
@@ -1737,22 +1744,22 @@ const rosterOf = (cam: PlainsCamera | null, view: FieldView | null, map: PlainsM
   };
 };
 
-const Cast = ({ frames, size, bottomClear, flat, look, map, calm }: { frames: Frames<FieldView>; size: Stage; bottomClear: number; flat: PlainsCamera; look: Look; map: PlainsMap; calm: boolean }) => {
+const Cast = ({ frames, size, bottomClear, flat, look, map, calm, dark }: { frames: Frames<FieldView>; size: Stage; bottomClear: number; flat: PlainsCamera; look: Look; map: PlainsMap; calm: boolean; dark: Dark | null }) => {
   const roster = useFrame(frames, (view) => rosterOf(camFor(size, view, bottomClear), view, map), sameRoster);
   return (
     <>
       {roster.under ? <LiveUnder frames={frames} flat={flat} look={look} /> : null}
       {roster.monsters.map((id) => (
-        <FieldMonster key={`m${id}`} frames={frames} flat={flat} id={id} />
+        <FieldMonster key={`m${id}`} frames={frames} flat={flat} id={id} dark={dark} />
       ))}
       {roster.others.map((id) => (
-        <FieldFighter key={id} frames={frames} flat={flat} id={id} look={null} />
+        <FieldFighter key={id} frames={frames} flat={flat} id={id} look={null} pale={dark !== null} />
       ))}
       {roster.rain ? <LiveRain frames={frames} flat={flat} /> : null}
       {roster.rain ? <LiveGaleAim frames={frames} flat={flat} /> : null}
       {roster.me ? <FieldFighter key={roster.me} frames={frames} flat={flat} id={roster.me} look={look} /> : null}
       <View pointerEvents="none" style={[styles.origin, { zIndex: TOP_DEPTH }]}>
-        {hasMeadow(map) ? <FieldButterflies frames={frames} size={size} bottomClear={bottomClear} flat={flat} calm={calm} /> : null}
+        {hasMeadow(map) && !dark ? <FieldButterflies frames={frames} size={size} bottomClear={bottomClear} flat={flat} calm={calm} /> : null}
       </View>
       {roster.timer ? <LivePortalTimer frames={frames} flat={flat} map={map} /> : null}
     </>
@@ -2010,7 +2017,7 @@ const monsterIn = (view: FieldView | null, id: number) => (view ? (monstersById(
 const HIDDEN_PLACE = { x: 0, y: 0, zIndex: 0, opacity: 0 };
 const HIDDEN_MONSTER = { ...HIDDEN_PLACE, lift: 0, glide: 0, tilt: 0, ring: 1, high: 0, flap: RESTING_WINGS, stomp: null as number | null, windup: null as number | null, flown: null as number | null };
 
-const monsterPlace = (cam: PlainsCamera, view: FieldView | null, id: number) => {
+const monsterPlace = (cam: PlainsCamera, view: FieldView | null, id: number, dark: Dark | null) => {
   const monster = monsterIn(view, id);
   if (!view || !monster) return HIDDEN_MONSTER;
   const spec = MONSTERS[monster.kind];
@@ -2032,7 +2039,7 @@ const monsterPlace = (cam: PlainsCamera, view: FieldView | null, id: number) => 
   const bob = aloft ? flyerBob(monster.kind, tick, monster.id, windingUp) : 0;
   const high = Math.max(0, hawkHeight(monster, tick) + bob);
   const flap = aloft ? wingScale(monster.kind, tick, monster.id, windingUp) : RESTING_WINGS;
-  return { x: foot.x, y: foot.y, zIndex: depthOf(monster.z), opacity: born * (1 - STALLED_FADE * view.dim), lift, glide, tilt, ring, high, flap, stomp, windup, flown };
+  return { x: foot.x, y: foot.y, zIndex: depthOf(monster.z), opacity: born * (1 - STALLED_FADE * view.dim), lift, glide, tilt, ring, high, flap, stomp, windup, flown, ...(dark ? { seen: dark.seen(view, monster), named: dark.named(view, monster) } : null) };
 };
 
 const monsterLook = (k: number, view: FieldView | null, id: number) => {
@@ -2067,15 +2074,15 @@ const placed = (place: { readonly value: typeof HIDDEN_PLACE }) => {
 
 const FOOT = { x: 0, z: 0 };
 
-const FieldMonster = ({ frames, flat, id }: { frames: Frames<FieldView>; flat: PlainsCamera; id: number }) => {
-  const place = useDrawn(frames, (view) => monsterPlace(flat, view, id));
+const FieldMonster = ({ frames, flat, id, dark }: { frames: Frames<FieldView>; flat: PlainsCamera; id: number; dark: Dark | null }) => {
+  const place = useDrawn(frames, (view) => monsterPlace(flat, view, id, dark));
   const art = useFrame(frames, (view) => monsterLook(flat.k, view, id), sameLook);
   const style = useAnimatedStyle(() => placed(place));
   if (!art) return null;
   const { dust, pinLeft, pinAge, dazeLeft, dazeAt, dazeHigh, ...still } = art;
   return (
     <Reanimated.View pointerEvents="none" style={[styles.origin, style]} testID={art.locked ? "plains-monster-locked" : "plains-monster"}>
-      <MovingMonsterArt {...still} motion={place} />
+      <MovingMonsterArt {...still} pale={dark !== null} eyes={dark?.eyes ?? false} motion={place} />
       {dust !== null ? <StompDust cam={flat} at={FOOT} age={dust} front /> : null}
       {pinLeft !== null && pinAge !== null ? <PinMark cam={flat} at={FOOT} left={pinLeft} age={pinAge} /> : null}
       {dazeLeft !== null ? <DazedStars cam={flat} at={FOOT} left={dazeLeft} now={dazeAt} height={dazeHigh} /> : null}
@@ -2110,7 +2117,7 @@ const fighterTag = (view: FieldView | null, id: string, myLook: Look | null) => 
   return fighter === view.me ? `me:${gearSeen(fighter.gear).sword}` : "other";
 };
 
-const FieldFighter = ({ frames, flat, id, look }: { frames: Frames<FieldView>; flat: PlainsCamera; id: string; look: Look | null }) => {
+const FieldFighter = ({ frames, flat, id, look, pale = false }: { frames: Frames<FieldView>; flat: PlainsCamera; id: string; look: Look | null; pale?: boolean }) => {
   const place = useDrawn(frames, (view) => fighterPlace(flat, view, id));
   const tag = useFrame(frames, (view) => fighterTag(view, id, look));
   const style = useAnimatedStyle(() => placed(place));
@@ -2118,15 +2125,15 @@ const FieldFighter = ({ frames, flat, id, look }: { frames: Frames<FieldView>; f
   const mine = tag !== "other";
   return (
     <Reanimated.View pointerEvents="none" style={[styles.origin, style]} testID={mine ? "plains-me" : "plains-other"}>
-      <FieldFighterArt frames={frames} flat={flat} id={id} look={look} />
+      <FieldFighterArt frames={frames} flat={flat} id={id} look={look} pale={pale} />
       {mine ? <View pointerEvents="none" testID={`plains-me-sword-${tag.slice(3)}`} /> : null}
     </Reanimated.View>
   );
 };
 
-const FieldFighterArt = ({ frames, flat, id, look }: { frames: Frames<FieldView>; flat: PlainsCamera; id: string; look: Look | null }) => {
+const FieldFighterArt = ({ frames, flat, id, look, pale }: { frames: Frames<FieldView>; flat: PlainsCamera; id: string; look: Look | null; pale: boolean }) => {
   const art = useFrame(frames, (view) => fighterLook(flat, view, id, look), sameFighterLook);
-  return art ? <FighterArt {...art} /> : null;
+  return art ? <FighterArt {...art} pale={pale} /> : null;
 };
 
 const OPEN_SHOT_RISE = 0.76;

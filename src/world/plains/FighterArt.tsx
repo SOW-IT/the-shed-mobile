@@ -6,7 +6,7 @@ import { gearSeen } from "@shared/plainsGear";
 import type { SeenFighter } from "@shared/plainsRoom";
 import type { Look } from "@shared/world";
 import { Avatar, avatarLayers, bodyPoint, figureFor, useAvatarLayers, type Doing } from "../Person";
-import { garden, plains as colours } from "../palette";
+import { garden, hud, plains as colours } from "../palette";
 import { bodyLean, headLean, leanShift } from "./lean";
 import type { PlainsCamera } from "./plainsCamera";
 import { lungeAimLength, pierceAimLength, thrustPose } from "./thrust";
@@ -25,7 +25,7 @@ import { RageAura, VEIL_FADE, VeilSmoke } from "./UltimateFx";
 const FALL_MS = 700;
 const HERE = { x: 0, z: 0 };
 
-export type FighterArtProps = { cam: PlainsCamera; fighter: SeenFighter; look: Look; now: number; name: string | null; rank?: number; aim?: number; bare?: boolean; mate?: boolean };
+export type FighterArtProps = { cam: PlainsCamera; fighter: SeenFighter; look: Look; now: number; name: string | null; rank?: number; aim?: number; bare?: boolean; mate?: boolean; /** Their name in light letters, for a dark map. */ pale?: boolean };
 
 
 export const sameFighterArt = (a: FighterArtProps, b: FighterArtProps) =>
@@ -34,6 +34,7 @@ export const sameFighterArt = (a: FighterArtProps, b: FighterArtProps) =>
   a.now === b.now &&
   a.name === b.name &&
   a.mate === b.mate &&
+  a.pale === b.pale &&
   a.fighter.heading === b.fighter.heading &&
   a.fighter.walking === b.fighter.walking &&
   a.fighter.dead === b.fighter.dead &&
@@ -61,7 +62,7 @@ export const sameFighterArt = (a: FighterArtProps, b: FighterArtProps) =>
   a.fighter.cast?.heading === b.fighter.cast?.heading &&
   a.fighter.cast?.moveMs === b.fighter.cast?.moveMs;
 
-export const FighterArt = memo(function FighterArt({ cam, fighter, look: plainLook, now, name, rank: myRank, aim, bare = false, mate = false }: FighterArtProps) {
+export const FighterArt = memo(function FighterArt({ cam, fighter, look: plainLook, now, name, rank: myRank, aim, bare = false, mate = false, pale = false }: FighterArtProps) {
   const rank = myRank ?? fighter.chargedRank ?? 1;
   const gear = gearSeen(fighter.gear);
   const { look, capColour } = useMemo(() => gearedLook(plainLook, { body: gear.body, helmet: gear.helmet }), [plainLook, gear.body, gear.helmet]);
@@ -145,7 +146,7 @@ export const FighterArt = memo(function FighterArt({ cam, fighter, look: plainLo
         </View>
         {!bare && name ? (
           <View style={[styles.fighterTag, { left: figure.foot.x - 60, top: figure.foot.y - 1.9 * cam.k }]} testID={mate ? "plains-mate-tag" : "plains-fighter-tag"}>
-            <Text style={[styles.fighterName, mate && styles.mateName]} numberOfLines={1}>
+            <Text style={[styles.fighterName, pale && styles.paleName, mate && styles.mateName]} numberOfLines={1}>
               {name ?? fighter.name}
             </Text>
           </View>
@@ -378,5 +379,6 @@ const styles = StyleSheet.create({
   origin: { position: "absolute", left: 0, top: 0 },
   fighterTag: { position: "absolute", width: 120, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 3 },
   fighterName: { color: garden.ink, fontSize: 11, fontWeight: "800" },
+  paleName: { color: hud.card, textShadowColor: colours.textShadow, textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 2 },
   mateName: { color: colours.mate, backgroundColor: colours.mateTag, paddingHorizontal: 4, borderRadius: 6, overflow: "hidden" },
 });

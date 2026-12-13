@@ -3,7 +3,7 @@ import { StyleSheet, Text, View, type ImageStyle, type ViewStyle } from "react-n
 import Reanimated, { useAnimatedStyle, useDerivedValue, type AnimatedStyle } from "react-native-reanimated";
 import { HAWK_HIGH, isBossKind, MONSTERS, STOMP_RADIUS, stompOf, type MoveKind } from "@shared/plains";
 import type { SeenMonster } from "@shared/plainsRoom";
-import { garden, plains as colours } from "../palette";
+import { garden, hud, plains as colours } from "../palette";
 import { MONSTER_ART as ART } from "./plainsArt";
 import { TILT } from "./plainsCamera";
 import { HpBar, LABEL_TO_HP_BAR } from "./HpBar";
@@ -13,16 +13,18 @@ import { hpShare } from "./overheadHp";
 
 type Gait = (typeof MONSTERS)[keyof typeof MONSTERS]["gait"];
 
-type MonsterMotion = { lift: number; glide: number; tilt: number; ring: number; high: number; flap: number; stomp?: number | null; windup?: number | null; flown?: number | null };
+type MonsterMotion = { lift: number; glide: number; tilt: number; ring: number; high: number; flap: number; /** On a dark map: how solid its body is drawn, and its level and HP bar. */ seen?: number; named?: number; stomp?: number | null; windup?: number | null; flown?: number | null };
 
 /** `moveKind` and `flightMs`: the pose of the move it is making, when that isn't its one move (a boss's, or a star's throw). */
-type MonsterStill = { k: number; kind: SeenMonster["kind"]; right: boolean; hit: boolean; hp: number; stomp: number | null; windup?: number | null; flown?: number | null; bare?: boolean; flying?: boolean; moveKind?: MoveKind; flightMs?: number };
+type MonsterStill = { k: number; kind: SeenMonster["kind"]; right: boolean; hit: boolean; hp: number; stomp: number | null; windup?: number | null; flown?: number | null; bare?: boolean; flying?: boolean; /** Its level in light letters, for a dark map. */ pale?: boolean; moveKind?: MoveKind; flightMs?: number };
+
+const HIT_OPACITY = 0.55;
 
 const flyingArt = (kind: SeenMonster["kind"], flying: boolean) => flying && ART[kind].flying !== undefined;
 
 const artWidth = (kind: SeenMonster["kind"], flying: boolean, k: number) => (flyingArt(kind, flying) ? (ART[kind].flyingWidth ?? ART[kind].width) : ART[kind].width) * k;
 
-const poseOf = (gait: Gait, moveKind: MoveKind | null, flightMs: number, k: number, height: number, right: boolean, stompProp: number | null, windupProp: number | null, flownProp: number | null, flying: boolean, motion: MonsterMotion, dive: DiveStyle) => {
+const poseOf = (gait: Gait, moveKind: MoveKind | null, flightMs: number, k: number, height: number, right: boolean, stompProp: number | null, windupProp: number | null, flownProp: number | null, flying: boolean, motion: MonsterMotion, dive: DiveStyle, hit: boolean) => {
   "worklet";
   const stomp = motion.stomp !== undefined ? motion.stomp : stompProp;
   const windup = motion.windup !== undefined ? motion.windup : windupProp;
@@ -46,12 +48,14 @@ const poseOf = (gait: Gait, moveKind: MoveKind | null, flightMs: number, k: numb
   const pivotY = (height / 2) * (1 - sy * Math.cos(rad));
   const liftShare = Math.min(1, (motion.high + move.lift) / HAWK_HIGH);
   const labelLift = raised + (stomp !== null ? move.lift * k : 0);
+  const { seen, named } = motion;
   return {
-    body: { transform: [{ translateX: face * move.shiftX * k + pivotX }, { translateY: -bob + pivotY }, { rotate: `${angle}deg` }, { scaleX: -face * sx }, { scaleY: sy }] },
-    shadow: { transform: [{ scale: (1 - 0.3 * gaitLiftNow) * (1 - 0.5 * liftShare) }] },
+    body: { ...(seen === undefined ? null : { opacity: hit ? HIT_OPACITY * seen : seen }), transform: [{ translateX: face * move.shiftX * k + pivotX }, { translateY: -bob + pivotY }, { rotate: `${angle}deg` }, { scaleX: -face * sx }, { scaleY: sy }] },
+    shadow: { ...(seen === undefined ? null : { opacity: seen }), transform: [{ scale: (1 - 0.3 * gaitLiftNow) * (1 - 0.5 * liftShare) }] },
     ring: { transform: [{ translateY: -raised }, { scale: motion.ring }] },
     arrow: { transform: [{ translateY: -(motion.ring - 1) * 60 - raised }] },
-    label: { transform: [{ translateY: -labelLift }] },
+    label: { ...(named === undefined ? null : { opacity: named }), transform: [{ translateY: -labelLift }] },
+    eyes: { opacity: 1 - (named ?? 1), transform: [{ translateX: face * move.shiftX * k }, { translateY: -bob }] },
   };
 };
 
@@ -59,34 +63,55 @@ export const MonsterArt = memo(function MonsterArt({ lift, glide, tilt = 0, high
   const spec = MONSTERS[still.kind];
   const flying = flyingArt(still.kind, still.flying ?? false);
   const height = artWidth(still.kind, flying, still.k) * ART[still.kind].aspect;
-  const pose = poseOf(spec.gait, still.moveKind ?? spec.move?.kind ?? null, still.flightMs ?? spec.move?.flightMs ?? 0, still.k, height, still.right, still.stomp, still.windup ?? null, still.flown ?? null, flying, { lift, glide, tilt, ring: ring ?? 1, high, flap }, diveStyleOf(spec.move));
+  const pose = poseOf(spec.gait, still.moveKind ?? spec.move?.kind ?? null, still.flightMs ?? spec.move?.flightMs ?? 0, still.k, height, still.right, still.stomp, still.windup ?? null, still.flown ?? null, flying, { lift, glide, tilt, ring: ring ?? 1, high, flap }, diveStyleOf(spec.move), still.hit);
   return <MonsterBody {...still} locked={ring !== null} pose={pose} />;
 });
 
-export const MovingMonsterArt = memo(function MovingMonsterArt({ motion, locked, ...still }: MonsterStill & { locked: boolean; motion: { readonly value: MonsterMotion } }) {
+const EYE_HEIGHT = 0.62;
+const EYE_GAP = 0.12;
+
+/** A monster's eyes on a dark map, at full strength while the rest of it is a faint shape, gone once it is lit. They go with its body. */
+const DarkEyes = ({ k, height, posed }: { k: number; height: number; posed: { readonly value: ReturnType<typeof poseOf> } }) => {
+  const size = Math.max(4, 0.11 * k);
+  const shining = useAnimatedStyle(() => posed.value.eyes);
+  return (
+    <Reanimated.View style={[styles.label, shining]} testID="plains-dark-eyes">
+      {[-1, 1].map((side) => (
+        <View key={side} style={[styles.eye, { left: side * EYE_GAP * k - size / 2, top: -height * EYE_HEIGHT - size / 2, width: size, height: size, borderRadius: size / 2 }]} />
+      ))}
+    </Reanimated.View>
+  );
+};
+
+export const MovingMonsterArt = memo(function MovingMonsterArt({ motion, locked, eyes = false, ...still }: MonsterStill & { locked: boolean; eyes?: boolean; motion: { readonly value: MonsterMotion } }) {
   const spec = MONSTERS[still.kind];
   const { gait } = spec;
   const moveKind = still.moveKind ?? spec.move?.kind ?? null;
   const flightMs = still.flightMs ?? spec.move?.flightMs ?? 0;
-  const { k, right, stomp } = still;
+  const { k, right, stomp, hit } = still;
   const windup = still.windup ?? null;
   const flown = still.flown ?? null;
   const flying = flyingArt(still.kind, still.flying ?? false);
   const height = artWidth(still.kind, flying, k) * ART[still.kind].aspect;
   const dive = diveStyleOf(spec.move);
   // One pose a tick, read by the five styles (each worked out the whole pose before).
-  const posed = useDerivedValue(() => poseOf(gait, moveKind, flightMs, k, height, right, stomp, windup, flown, flying, motion.value, dive), [gait, moveKind, flightMs, k, height, right, stomp, windup, flown, flying, motion, dive]);
+  const posed = useDerivedValue(() => poseOf(gait, moveKind, flightMs, k, height, right, stomp, windup, flown, flying, motion.value, dive, hit), [gait, moveKind, flightMs, k, height, right, stomp, windup, flown, flying, motion, dive, hit]);
   const body = useAnimatedStyle(() => posed.value.body);
   const shadow = useAnimatedStyle(() => posed.value.shadow);
   const ring = useAnimatedStyle(() => posed.value.ring);
   const arrow = useAnimatedStyle(() => posed.value.arrow);
   const label = useAnimatedStyle(() => posed.value.label);
-  return <MonsterBody {...still} locked={locked} pose={{ body, shadow, ring, arrow, label }} />;
+  return (
+    <>
+      <MonsterBody {...still} locked={locked} pose={{ body, shadow, ring, arrow, label }} />
+      {eyes ? <DarkEyes k={k} height={height} posed={posed} /> : null}
+    </>
+  );
 });
 
 type Moved = { body: AnimatedStyle<ImageStyle>; shadow: AnimatedStyle<ViewStyle>; ring: AnimatedStyle<ViewStyle>; arrow: AnimatedStyle<ViewStyle>; label: AnimatedStyle<ViewStyle> };
 
-const MonsterBody = ({ k, kind, hit, hp, stomp, bare = false, flying = false, locked, pose }: Omit<MonsterStill, "moveKind" | "flightMs"> & { locked: boolean; pose: Moved }) => {
+const MonsterBody = ({ k, kind, hit, hp, stomp, bare = false, flying = false, pale = false, locked, pose }: Omit<MonsterStill, "moveKind" | "flightMs"> & { locked: boolean; pose: Moved }) => {
   const spec = MONSTERS[kind];
   const art = ART[kind];
   const winged = flyingArt(kind, flying);
@@ -132,10 +157,10 @@ const MonsterBody = ({ k, kind, hit, hp, stomp, bare = false, flying = false, lo
         </>
       ) : null}
       <Reanimated.View style={[styles.shadow, { left: -width * 0.4, top: -width * 0.08, width: width * 0.8, height: width * 0.16, borderRadius: width }, pose.shadow]} />
-      <Reanimated.Image source={source} style={[{ position: "absolute", left: -width / 2, top: -height, width, height, opacity: hit ? 0.55 : 1 }, pose.body]} />
+      <Reanimated.Image source={source} style={[{ position: "absolute", left: -width / 2, top: -height, width, height, opacity: hit ? HIT_OPACITY : 1 }, pose.body]} />
       {bare ? null : (
         <Reanimated.View style={[styles.label, pose.label]}>
-          <Text style={[styles.monsterLevel, boss && styles.bossLevel, { left: boss ? -70 : -40, top: -height - 30 }]}>{boss ? `${spec.name} Lv. ${spec.level}` : `Lv. ${spec.level}`}</Text>
+          <Text style={[styles.monsterLevel, boss && styles.bossLevel, pale && styles.pale, { left: boss ? -70 : -40, top: -height - 30 }]}>{boss ? `${spec.name} Lv. ${spec.level}` : `Lv. ${spec.level}`}</Text>
           <HpBar k={k} top={-height - 30 + LABEL_TO_HP_BAR} share={hpShare(hp, spec.hp)} boss={boss} />
         </Reanimated.View>
       )}
@@ -149,7 +174,9 @@ const styles = StyleSheet.create({
   lockRing: { position: "absolute", borderWidth: 3.5, borderColor: colours.lock },
   lockArrow: { position: "absolute", width: 0, height: 0, borderLeftWidth: 9, borderRightWidth: 9, borderTopWidth: 12, borderLeftColor: "transparent", borderRightColor: "transparent", borderTopColor: colours.lock },
   monsterLevel: { position: "absolute", width: 80, textAlign: "center", color: garden.ink, fontSize: 10, fontWeight: "800" },
+  pale: { color: hud.card, textShadowColor: colours.textShadow, textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 2 },
   bossLevel: { width: 140, fontSize: 11 },
   shadow: { position: "absolute", backgroundColor: garden.shadow },
   label: { position: "absolute", left: 0, top: 0 },
+  eye: { position: "absolute", backgroundColor: colours.darkEyes },
 });
