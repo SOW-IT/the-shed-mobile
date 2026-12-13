@@ -1,11 +1,11 @@
 appId: au.org.sow.theshed
 ---
-# Lv. 65 on a phone (docs/plains/DESIGN.md, "Level cap 65"): the seeded Mage at the cap (person 98, TOP_GEAR_IOS_PERSON in
-# scripts/lib/sweepSeedData.mjs; the e2e secret is verify.mjs's own) sees The Desert 3 unlocked on the World map,
-# teleports there in Sunforged, and opens the Bag. Inside a Plains map Maestro finds nothing on iOS, so the Bag, Leave
-# and the dialog's "Back to the Garden" are tapped where they sit (points in the phone's upright frame, as in
-# plains-ruins.ios.yaml), and the screenshots show the level, the bar and the gear. Then back to the Garden and the
-# admin signed in again, as the next check expects.
+# Lv. 65 on a phone (docs/plains/DESIGN.md, "Level cap 65"): the seeded Mage at the cap (person 98,
+# TOP_GEAR_IOS_PERSON in scripts/lib/sweepSeedData.mjs; the e2e secret is verify.mjs's own) sees The Desert 3
+# unlocked on the World map, and teleports there in Sunforged. Inside a Plains map Maestro finds nothing on iOS, so
+# Leave and the dialog's "Back to the Garden" are tapped where they sit (points in the phone's upright frame, as in
+# plains-ruins.ios.yaml), and the screenshot shows the level, the bar and the gear (the Bag is the web check's).
+# Then back to the Garden and the admin signed in again, as the next check expects.
 - openLink: "theshedmobile://e2e-auth?signout=1"
 - waitForAnimationToEnd:
     timeout: 8000
