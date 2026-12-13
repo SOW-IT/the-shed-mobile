@@ -162,7 +162,7 @@ describe("the Giant Monkey and the Giant Bull (Daniel, 9 Dec 2026)", () => {
     const at = field.now + STEP_MS;
     const move = { kind: "star" as const, at, from: { x: 0, z: 0 }, to: { x: 0, z: 3 } };
     bossAt(field, GIANT_MONKEY_KIND, { x: 0, z: 0 }, { chasing: "a", move: { ...move } });
-    const marks = starMarks(spec, move);
+    const marks = starMarks(spec, move, "forest3");
     expect(marks).toHaveLength(16);
     expect(marks[1].x).toBeCloseTo(0);
     expect(marks[1].z).toBeCloseTo(4);
@@ -318,7 +318,7 @@ describe("what the phone reads of a boss", () => {
   });
 
   test("a move with no rays makes no star", () => {
-    expect(starMarks({}, { from: { x: 0, z: 0 }, to: { x: 1, z: 0 } })).toEqual([]);
+    expect(starMarks({}, { from: { x: 0, z: 0 }, to: { x: 1, z: 0 } }, "forest3")).toEqual([]);
   });
 
   test("the room sends a barrage's coconuts thrown so far, and a stomp's second", () => {

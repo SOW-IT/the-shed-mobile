@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { acceptClaim, advance, arrivalSpot, AWAY_MS, CHECKPOINT_MS, CHAT_MIN_APP_VERSION, supports, BOSS_FIRST_MAX_MS, BOSS_FIRST_MIN_MS, HIT_AT_MS, maxHp, TELEPORT_CALM_MS, MONSTERS, PLAINS, PORTAL_STAND_MS, portalAt, PRESS_KEEP_MS, SIGNPOST_REACH, STEP_MS, SWING_MS, TOUCH_TRUST_MS, type Claim, type FieldEvent, type Monster, type PlainsMap, type QuestId } from "./plains";
 import { CLASS_MIN_APP_VERSION, JOB_BASICS } from "./plainsJobs";
 import { DRINK_GAP_MS } from "./plainsPotions";
@@ -128,6 +128,48 @@ describe("the map room", () => {
     expect(closed.map((c) => c.reason)).toEqual(["denied", "denied"]);
     expect(room.ticking).toBe(false);
     expect(timers.size).toBe(0);
+  });
+
+  describe("a map whose shape has changed", () => {
+    const { layout } = PLAINS.plains1;
+    beforeEach(() => void (PLAINS.plains1.layout = { ...layout, round: 2 }));
+    afterEach(() => void (PLAINS.plains1.layout = layout));
+
+    const hello = async (made: ReturnType<typeof setup>, conn: Conn, said: object) => {
+      made.room.open(conn);
+      await made.room.message(conn, JSON.stringify({ t: "hello", token: "ok:dan", appVersion: CLASS_MIN_APP_VERSION, ...said }));
+    };
+
+    test.each([
+      ["an app behind it is told to update", { layout: 1 }, "outdated"],
+      ["an app from before maps had layouts gets the refusal it knows", {}, "denied"],
+      ["a round that isn't a number is an app behind it", { layout: "2" }, "outdated"],
+    ])("%s", async (_, said, answer) => {
+      const made = setup();
+      await hello(made, "old", said);
+      expect(made.sent).toEqual([{ conn: "old", message: { t: answer } }]);
+      expect(made.closed).toEqual([{ conn: "old", reason: answer }]);
+      expect(made.saves).toEqual([]);
+      expect(made.room.current).toBeNull();
+    });
+
+    test("an app ahead of the room is closed without an answer, so it tries again", async () => {
+      const made = setup();
+      await hello(made, "new", { layout: 3 });
+      expect(made.sent).toEqual([]);
+      expect(made.closed).toEqual([{ conn: "new", reason: "unavailable" }]);
+    });
+
+    test("an app with the room's own layout plays, and the same person's older app turned away beside it changes nothing", async () => {
+      const made = setup();
+      await hello(made, "phone", { layout: 2 });
+      expect(made.to("phone")[0]).toMatchObject({ t: "welcome", you: "dan" });
+      await hello(made, "tablet", { layout: 0 });
+      expect(made.closed).toEqual([{ conn: "tablet", reason: "outdated" }]);
+      made.step(BROADCAST_EVERY);
+      expect(Object.keys(made.field().fighters)).toEqual(["dan"]);
+      expect(made.saves).toEqual([]);
+    });
   });
 
   test("joining starts the tick and the room sends everyone's state", async () => {
