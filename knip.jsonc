@@ -7,6 +7,7 @@
     "src/**/*.{native,web}.tsx",
     "scripts/*.{mjs,sh}",
     "scripts/verify/checks/*.mjs",
+    "docs/plains/plans/*/draw.mjs",
     "babel.config.js",
     "fingerprint.config.js",
     "plains-server/src/index.ts"
