@@ -46,7 +46,8 @@ import { cooldownOf, damageShare, type Learned, type SkillId } from "./plainsSki
 import type { Combat } from "./plainsCombat";
 import { PARTY_MAX, PARTY_MIN_APP_VERSION, partyExp, partyMates, type PartyView } from "./plainsParty";
 import { DANIEL_KIM, WALK_SPEED } from "./world";
-import { FENCE_Z, FIELD_TOP, FIRST_LAYOUT, type MapBox, type MapLayout } from "./plainsLayout";
+import { FENCE_Z, FIELD_TOP, FIRST_LAYOUT, INWARD, type GateSide, type MapBox, type MapLayout } from "./plainsLayout";
+import { clampToBox, clearWay, glide, groundShare, isBlocked, outOfBlocks, reachPastBlocks, wayRound } from "./plainsGround";
 import { FOUNTAIN_EVERY_MS, healingSpotAt, healPerTick } from "./plainsFountain";
 
 export const PLAINS_MAPS = ["plains1", "plains2", "plains3", "forest1", "forest2", "forest3", "beach1", "beach2", "highlands1", "highlands2", "highlands3", "ruins1", "ruins2", "ruins3", "mountains1", "mountains2", "mountains3", "desert1", "desert2", "desert3", "outpost"] as const;
@@ -159,7 +160,10 @@ export const CAST_WAIT_MS = 400;
 export const castWaitMs = (job?: Job) => (job && JOB_BASICS[job].shape === "ranged" ? Math.max(CAST_WAIT_MS, hitAtMs(job) + CAST_WAIT_MS / 4) : CAST_WAIT_MS);
 const CAST_ASKS = 4;
 const MAX_MONSTERS = 20;
-export const monsterCount = (people: number) => Math.min(MAX_MONSTERS, 6 + 2 * Math.max(1, people));
+/** The most on the biggest maps, whoever is there: each one costs every phone in the map a view. */
+const MOST_MONSTERS = 24;
+/** `ground`: the map's walkable ground against the first layout's (`groundShare`), so monsters stand as near each other on a map of any size. */
+export const monsterCount = (people: number, ground = 1) => Math.min(MOST_MONSTERS, Math.round(Math.min(MAX_MONSTERS, 6 + 2 * Math.max(1, people)) * ground));
 
 export type MonsterKind = "green-snail" | "blue-snail" | "red-snail" | "stump" | "mushroom" | "slime" | "giant-snail" | "horned-mushroom" | "blue-slime" | "monkey" | "snake" | "crab" | "pig" | "ribboned-pig" | "lobster" | "deer" | "boar" | "hawk" | "bull" | "giant-monkey" | "giant-bull" | "bat" | "skeleton" | "mummy" | "stone-golem" | "golem-king" | "mountain-goat" | "wolf" | "eagle" | "yeti" | "great-yeti" | "scorpion" | "sand-worm" | "vulture" | "sand-wyrm";
 export const GIANT_SNAIL_KIND: MonsterKind = "giant-snail";
@@ -266,16 +270,16 @@ const runsAlong = (kind: MoveKind) => kind === "lunge" || kind === "charge" || k
 /**
  * An avalanche's lanes (the Great Yeti, Daniel 9 Dec: "boulders roll down the field in lanes you dodge, with a warning
  * mark first"): `lanes.count` lanes from the fence to the bottom of the map, `lanes.every` apart across it, one on
- * whoever it chases (`move.to`). Lanes off the map are left out.
+ * whoever it chases (`move.to`). Lanes off the map, or that a block stands in, are left out.
  */
 export const avalancheLanes = (spec: Pick<MoveSpec, "lanes">, move: Pick<Move, "to">, map: PlainsMap): number[] => {
   if (!spec.lanes) return [];
-  const { minX, maxX } = edgesOf(map);
+  const { minX, maxX, minZ, maxZ } = edgesOf(map);
   const first = -Math.floor(spec.lanes.count / 2);
   const lanes: number[] = [];
   for (let i = 0; i < spec.lanes.count; i++) {
     const x = move.to.x + (first + i) * spec.lanes.every;
-    if (x >= minX && x <= maxX) lanes.push(x);
+    if (x >= minX && x <= maxX && clearWay(PLAINS[map].layout, { x, z: minZ }, { x, z: maxZ })) lanes.push(x);
   }
   return lanes;
 };
@@ -886,7 +890,7 @@ export const moveLasts = (spec: Pick<MoveSpec, "windupMs" | "flightMs" | "chain"
   windupOf(spec, move) + (spec.shots ? (spec.shots.count - 1) * spec.shots.everyMs : 0) + spec.flightMs;
 /**
  * A star's rings: `rays.count` rays from where the monster stands, the first toward whoever it threw at (`move.to`),
- * a ring at each of `rays.at` units along each. Rings off the map are left out.
+ * a ring at each of `rays.at` units along each. Rings off the map or on a block are left out.
  */
 export const starMarks = (spec: Pick<MoveSpec, "rays">, move: Pick<Move, "from" | "to">, map: PlainsMap): Spot[] => {
   if (!spec.rays) return [];
@@ -897,7 +901,7 @@ export const starMarks = (spec: Pick<MoveSpec, "rays">, move: Pick<Move, "from" 
     const angle = first + (ray * 2 * Math.PI) / spec.rays.count;
     for (const at of spec.rays.at) {
       const spot = { x: move.from.x + Math.sin(angle) * at, z: move.from.z + Math.cos(angle) * at };
-      if (spot.x >= minX && spot.x <= maxX && spot.z >= minZ && spot.z <= maxZ) marks.push(spot);
+      if (spot.x >= minX && spot.x <= maxX && spot.z >= minZ && spot.z <= maxZ && !isBlocked(PLAINS[map].layout, spot)) marks.push(spot);
     }
   }
   return marks;
@@ -1042,12 +1046,14 @@ const spoilPriceOn = (map: PlainsMap) => (PLAINS[map].recommended[0] < SPOIL_PRI
 export const spoilPrice = (id: SpoilId) => Math.max(1, ...PLAINS_MAPS.filter((map) => PLAINS[map].monsters.some((kind) => MONSTERS[kind].spoil.id === id)).map(spoilPriceOn));
 
 type Spot = { x: number; z: number };
-type Portal = Spot & { to: "garden" | PlainsMap; title: string };
+/** `side`: which side of the map it is on, for where you arrive. None on the first layout, whose gates are in its corners. */
+type Portal = Spot & { to: "garden" | PlainsMap; title: string; side?: GateSide };
 export type Signpost = Spot & { quests: PlainsMap };
 
 /**
  * `drops`: the armour it can drop. `weaponLevel`: it can drop the killer's class weapon of that level as well, a
- * third of the time (Daniel, 9 Dec, Q12: "or the killer's weapon").
+ * third of the time (Daniel, 9 Dec, Q12: "or the killer's weapon"). `at`: where it wakes; anywhere, without one.
+ * `keep`: the ground it won't leave, however far whoever it chases goes.
  */
 type BossSpec = {
   kind: MonsterKind;
@@ -1055,6 +1061,8 @@ type BossSpec = {
   drops: readonly GearId[];
   dropChance: number;
   weaponLevel?: number;
+  at?: Spot;
+  keep?: MapBox;
 };
 
 type MapSpec = {
@@ -1412,8 +1420,16 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
   },
 };
 
-const SOLIDS = new Map<PlainsMap, readonly Spot[]>(PLAINS_MAPS.map((map) => [map, [...PLAINS[map].trees, ...(PLAINS[map].keeper ? [PLAINS[map].keeper] : [])]]));
-const solidsOf = (map: PlainsMap) => SOLIDS.get(map) ?? PLAINS[map].trees;
+const SOLIDS = new WeakMap<MapSpec, readonly Spot[]>();
+/** The trunks and the keeper you walk round. Kept by the map's spec, so they go with it if a test draws another map. */
+const solidsOf = (map: PlainsMap): readonly Spot[] => {
+  const spec = PLAINS[map];
+  const known = SOLIDS.get(spec);
+  if (known) return known;
+  const solids = [...spec.trees, ...(spec.keeper ? [spec.keeper] : [])];
+  SOLIDS.set(spec, solids);
+  return solids;
+};
 const hasMonsters = (map: PlainsMap) => PLAINS[map].monsters.length > 0;
 /** Every map with monsters, quests and a signpost: all but The Outpost. */
 export const HUNTING_MAPS = PLAINS_MAPS.filter(hasMonsters);
@@ -1428,6 +1444,10 @@ const ARRIVE_STEP = 1.7;
 export const arrivalSpot = (map: PlainsMap, from: unknown): Spot => {
   const portal = PLAINS[map].portals.find((p) => p.to === from);
   if (!portal) return PLAINS[map].start;
+  if (portal.side) {
+    const inward = INWARD[portal.side];
+    return inBounds({ x: portal.x + inward.x * ARRIVE_STEP, z: portal.z + inward.z * ARRIVE_STEP }, map);
+  }
   const length = Math.hypot(portal.x, portal.z);
   return inBounds({ x: portal.x - (portal.x / length) * ARRIVE_STEP, z: portal.z - (portal.z / length) * ARRIVE_STEP }, map);
 };
@@ -1699,13 +1719,16 @@ const outOfTrees = (at: Spot, map: PlainsMap): Spot => {
   return at;
 };
 
-/** Inside the field and out of the trees: every move, push and spawn goes through here, in the room and on the phone alike. */
 const inMap = (at: Spot, map: PlainsMap): Spot => {
   const { minX, maxX, minZ, maxZ } = edgesOf(map);
   return { x: clamp(at.x, minX, maxX), z: clamp(at.z, minZ, maxZ) };
 };
 
-export const inBounds = (at: Spot, map: PlainsMap): Spot => outOfTrees(inMap(at, map), map);
+/** Inside the field, out of its blocks and out of the trees: the nearest open ground to a spot, in the room and on the phone alike. */
+export const inBounds = (at: Spot, map: PlainsMap): Spot => outOfTrees(outOfBlocks(PLAINS[map].layout, inMap(at, map)), map);
+
+/** Where a move from one spot toward another ends up: every step, push and teleport goes through here, so none of them crosses a block. */
+export const moveTo = (from: Spot, to: Spot, map: PlainsMap): Spot => inBounds(glide(PLAINS[map].layout, from, to), map);
 
 const random = (field: Field) => {
   field.seed = (field.seed + 0x6d2b79f5) | 0;
@@ -1855,7 +1878,7 @@ export const lungePush = (heading: number, distance: number): Push | null =>
 
 export const lungeMs = (distance: number) => (distance / PIERCE_DISTANCE) * PIERCE_MS;
 
-export const pushEnd = (at: Spot, push: Push | null, map: PlainsMap): Spot => (push ? inBounds({ x: at.x + push.x * push.left, z: at.z + push.z * push.left }, map) : { x: at.x, z: at.z });
+export const pushEnd = (at: Spot, push: Push | null, map: PlainsMap): Spot => (push ? moveTo(at, { x: at.x + push.x * push.left, z: at.z + push.z * push.left }, map) : { x: at.x, z: at.z });
 
 type Targetable = Pick<Monster, "id" | "x" | "z" | "bornAt">;
 
@@ -2088,10 +2111,13 @@ const spawnSpot = (field: Field): Spot => {
   const people = Object.values(field.fighters).filter((f) => !f.dead);
   const entrances = PLAINS[field.map].portals;
   const { minX, maxX, minZ, maxZ } = edgesOf(field.map);
-  let best: Spot = { x: 0, z: 0 };
+  let best: Spot | null = null;
   let bestGap = -1;
   for (let i = 0; i < 24; i++) {
-    const spot = inBounds({ x: between(field, minX + 1, maxX - 1), z: between(field, minZ + 1, maxZ - 1) }, field.map);
+    const drawn = { x: between(field, minX + 1, maxX - 1), z: between(field, minZ + 1, maxZ - 1) };
+    // Drawn again rather than pushed out, or monsters would line the walls.
+    if (isBlocked(PLAINS[field.map].layout, drawn)) continue;
+    const spot = inBounds(drawn, field.map);
     const gap = Math.min(...[...people, ...entrances].map((p) => Math.hypot(p.x - spot.x, p.z - spot.z)), Infinity);
     if (gap >= SPAWN_CLEAR) return spot;
     if (gap > bestGap) {
@@ -2099,7 +2125,7 @@ const spawnSpot = (field: Field): Spot => {
       bestGap = gap;
     }
   }
-  return best;
+  return best ?? inBounds(PLAINS[field.map].start, field.map);
 };
 
 const PACK_SPREAD = { min: 1.2, max: 2.4 } as const;
@@ -2111,7 +2137,7 @@ const packSpot = (field: Field, kind: MonsterKind): Spot | null => {
   if (!mate) return null;
   const angle = between(field, -Math.PI, Math.PI);
   const reach = between(field, PACK_SPREAD.min, PACK_SPREAD.max);
-  const spot = inBounds({ x: mate.x + Math.sin(angle) * reach, z: mate.z + Math.cos(angle) * reach }, field.map);
+  const spot = moveTo(mate, { x: mate.x + Math.sin(angle) * reach, z: mate.z + Math.cos(angle) * reach }, field.map);
   const near = [...Object.values(field.fighters).filter((f) => !f.dead), ...PLAINS[field.map].portals];
   return near.every((p) => Math.hypot(p.x - spot.x, p.z - spot.z) >= SPAWN_CLEAR) ? spot : null;
 };
@@ -2150,7 +2176,7 @@ const kindsHeld = (field: Field) => {
  * share, else the kind furthest under its share. A field left lopsided (by
  * people leaving, or a room from before shares) evens out as kills happen.
  */
-const monstersWanted = (field: Field) => (hasMonsters(field.map) ? monsterCount(Object.keys(field.fighters).length) : 0);
+const monstersWanted = (field: Field) => (hasMonsters(field.map) ? monsterCount(Object.keys(field.fighters).length, groundShare(PLAINS[field.map].layout)) : 0);
 
 const kindToSpawn = (field: Field, owed: MonsterKind | undefined): MonsterKind => {
   const shares = monsterShares(field.map, monstersWanted(field));
@@ -2199,7 +2225,7 @@ const firstBossAt = (field: Field) => field.now + Math.round(between(field, BOSS
 const spawnBoss = (field: Field, events: FieldEvent[]) => {
   const boss = PLAINS[field.map].boss;
   if (!boss) return;
-  const at = spawnSpot(field);
+  const at = boss.at ?? spawnSpot(field);
   field.monsters.push({
     id: field.nextId++,
     kind: boss.kind,
@@ -2359,7 +2385,7 @@ export const reportTouch = (field: Field, id: string, monster: number) => {
 const endDive = (field: Field, m: Monster, gap: Gap) => {
   m.move = null;
   m.nextMoveAt = field.now + gapAfter(gap, m.id, field.now);
-  land(m);
+  setDown(field, m);
 };
 
 export const removeFighter = (field: Field, id: string) => {
@@ -2384,23 +2410,32 @@ const stopChasing = (m: Monster) => {
   m.wanderTo = null;
 };
 
-/** Moves a thing up to `distance` toward a spot, turning it to face the way it goes; true once it is there. The phone predicts with this too, so both walk the same way. */
-export const moveToward = (thing: { x: number; z: number; heading: number }, to: Spot, distance: number, map: PlainsMap) => {
+/** Moves a thing up to `distance` toward a spot, turning it to face the way it goes; true once it is there. `aloft`: in the air, over any block. */
+const moveToward = (thing: { x: number; z: number; heading: number }, to: Spot, distance: number, map: PlainsMap, aloft = false) => {
   const dx = to.x - thing.x;
   const dz = to.z - thing.z;
   const length = Math.hypot(dx, dz);
   if (length < 1e-6) return true;
   thing.heading = Math.atan2(dx, dz);
   const step = Math.min(distance, length);
-  const next = inBounds({ x: thing.x + (dx / length) * step, z: thing.z + (dz / length) * step }, map);
+  const ahead = { x: thing.x + (dx / length) * step, z: thing.z + (dz / length) * step };
+  const next = aloft ? outOfTrees(inMap(ahead, map), map) : moveTo(thing, ahead, map);
   thing.x = next.x;
   thing.z = next.z;
   return step >= length;
 };
 
+/** Tap to walk: toward a spot by the way round any block, up to `distance`; true once there. The phone predicts with this too, so both walk the same way. */
+export const walkToward = (thing: { x: number; z: number; heading: number }, spot: Spot, distance: number, map: PlainsMap) => {
+  const to = inBounds(spot, map);
+  const via = wayRound(PLAINS[map].layout, thing, to);
+  return moveToward(thing, via, distance, map) && via === to;
+};
+
 const TREE_SKIRT = 0.35;
 
-const aroundTrees = (from: Spot, to: Spot, map: PlainsMap): Spot => {
+/** `keep`: the ground a boss won't leave. It goes round a trunk on the side that keeps it there, if one does. */
+const aroundTrees = (from: Spot, to: Spot, map: PlainsMap, keep?: MapBox): Spot => {
   const dx = to.x - from.x;
   const dz = to.z - from.z;
   const length = Math.hypot(dx, dz);
@@ -2418,13 +2453,19 @@ const aroundTrees = (from: Spot, to: Spot, map: PlainsMap): Spot => {
     if (!blocker || along < blocker.along) blocker = { tree, side, along };
   }
   if (!blocker) return to;
-  const away = blocker.side > 0 ? -1 : 1;
-  return { x: blocker.tree.x + away * -uz * (wide + 0.1), z: blocker.tree.z + away * ux * (wide + 0.1) };
+  const { tree } = blocker;
+  const side = (away: number) => ({ x: tree.x + away * -uz * (wide + 0.1), z: tree.z + away * ux * (wide + 0.1) });
+  const near = side(blocker.side > 0 ? -1 : 1);
+  return keep && !sameSpot(inKeep(keep, near), near) ? side(blocker.side > 0 ? 1 : -1) : near;
 };
+const sameSpot = (a: Spot, b: Spot) => a.x === b.x && a.z === b.z;
 
-const walkRound = (thing: { x: number; z: number; heading: number }, to: Spot, distance: number, map: PlainsMap) => {
-  const via = aroundTrees(thing, to, map);
-  return moveToward(thing, via, distance, map) && via === to;
+/** `keep`: no step takes it out of that ground, whichever way round it goes. */
+const walkRound = (thing: { x: number; z: number; heading: number }, to: Spot, distance: number, map: PlainsMap, aloft = false, keep?: MapBox) => {
+  const via = aroundTrees(thing, aloft ? to : wayRound(PLAINS[map].layout, thing, to), map, keep);
+  const arrived = moveToward(thing, via, distance, map, aloft) && via === to;
+  if (keep) Object.assign(thing, inBounds(inKeep(keep, thing), map));
+  return arrived;
 };
 
 export const knockFor = (from: Spot, to: Spot, fallback: number, distance: number, wait = 0): Push => {
@@ -2456,7 +2497,7 @@ export const slideStep = (at: Spot, push: Push, dt: number, map: PlainsMap): { a
   const waited = Math.min(push.wait, dt * 1000);
   const moving = dt - waited / 1000;
   const step = Math.min(push.left, push.speed * moving);
-  const next = inBounds({ x: at.x + push.x * step, z: at.z + push.z * step }, map);
+  const next = moveTo(at, { x: at.x + push.x * step, z: at.z + push.z * step }, map);
   const left = push.left - step;
   return { at: next, push: left <= 1e-9 ? null : { ...push, left, wait: push.wait - waited } };
 };
@@ -2475,7 +2516,7 @@ export const walkStep = (at: Spot, stick: Spot, dt: number, map: PlainsMap, job?
   const push = Math.min(1, tilt);
   if (push <= STICK_DEAD_ZONE) return null;
   const step = (push * walkSpeed(job) * pace * snowPace(map, at) * dt) / tilt;
-  return inBounds({ x: at.x + stick.x * step, z: at.z + stick.z * step }, map);
+  return moveTo(at, { x: at.x + stick.x * step, z: at.z + stick.z * step }, map);
 };
 
 const moveFighter = (f: Fighter, dt: number, map: PlainsMap, now: number) => {
@@ -2506,7 +2547,7 @@ const moveFighter = (f: Fighter, dt: number, map: PlainsMap, now: number) => {
     return;
   }
   if (walkTo) {
-    const arrived = moveToward(f, inBounds(walkTo, map), walkSpeed(f.job) * pace * snowPace(map, f) * dt, map);
+    const arrived = walkToward(f, walkTo, walkSpeed(f.job) * pace * snowPace(map, f) * dt, map);
     if (held !== null) f.heading = held;
     f.walking = !arrived;
     f.shoved = false;
@@ -3979,21 +4020,34 @@ export const reachPastTrees = (from: Spot, dx: number, dz: number, reach: number
   return clear;
 };
 
-const reachInMap = (from: Spot, dx: number, dz: number, reach: number, map: PlainsMap) => {
-  const { minX, maxX, minZ, maxZ } = edgesOf(map);
+const reachInMap = (from: Spot, dx: number, dz: number, reach: number, map: PlainsMap) => reachInBox(from, dx, dz, reach, edgesOf(map));
+
+const reachInBox = (from: Spot, dx: number, dz: number, reach: number, { minX, maxX, minZ, maxZ }: MapBox) => {
   const toWall = (at: number, step: number, low: number, high: number) => (step > 0 ? (high - at) / step : step < 0 ? (low - at) / step : Infinity);
   return Math.max(0, Math.min(reach, toWall(from.x, dx, minX, maxX), toWall(from.z, dz, minZ, maxZ)));
 };
 
-/** Starts a move at whoever it chases: a lunge runs `reach` units their way (short of any trunk), a throw lands where they stand. */
+/** The ground a boss won't leave, on a map that gives it some. */
+const keepOf = (field: Field, m: Monster) => (isBossKind(m.kind) ? PLAINS[field.map].boss?.keep : undefined);
+const inKeep = (keep: MapBox | undefined, to: Spot): Spot => (keep ? clampToBox(keep, to) : to);
+/** Whoever it chases has gone out of its reach: too far off, or off the ground it keeps to. */
+const hasLeft = (field: Field, m: Monster, target: Spot, distance: number) => {
+  const kept = inKeep(keepOf(field, m), target);
+  return distance > GIVE_UP_DISTANCE || kept.x !== target.x || kept.z !== target.z;
+};
+
+/** Starts a move at whoever it chases: a lunge runs `reach` units their way (short of any trunk or block), a throw lands where they stand. */
 const startMove = (field: Field, m: Monster, spec: MoveSpec, target: Spot & { id?: string }, step = 0) => {
   const dx = target.x - m.x;
   const dz = target.z - m.z;
   const distance = Math.hypot(dx, dz) || 1;
   m.heading = Math.atan2(dx, dz);
   const runs = markShape(spec.kind) === "lane";
-  const reach = runs ? Math.min(reachInMap(m, dx / distance, dz / distance, spec.reach, field.map), reachPastTrees(m, dx / distance, dz / distance, spec.reach, field.map)) : 0;
-  const to = spec.kind === "breath" ? { x: m.x + (dx / distance) * spec.reach, z: m.z + (dz / distance) * spec.reach } : runs ? inBounds({ x: m.x + (dx / distance) * reach, z: m.z + (dz / distance) * reach }, field.map) : inBounds({ x: target.x, z: target.z }, field.map);
+  const keep = keepOf(field, m);
+  const ux = dx / distance;
+  const uz = dz / distance;
+  const reach = runs ? Math.min(reachInBox(m, ux, uz, spec.reach, keep ?? edgesOf(field.map)), reachPastTrees(m, ux, uz, spec.reach, field.map), reachPastBlocks(PLAINS[field.map].layout, m, ux, uz, spec.reach)) : 0;
+  const to = spec.kind === "breath" ? { x: m.x + (dx / distance) * spec.reach, z: m.z + (dz / distance) * spec.reach } : runs ? inBounds({ x: m.x + (dx / distance) * reach, z: m.z + (dz / distance) * reach }, field.map) : inBounds(spec.kind === "burrow" ? inKeep(keep, target) : { x: target.x, z: target.z }, field.map);
   m.move = { kind: spec.kind, at: field.now, from: { x: m.x, z: m.z }, to, ...(step > 0 ? { step } : {}), ...(spec.kind === "barrage" && target.id !== undefined ? { chases: target.id } : {}) };
   m.moving = false;
   if (spec.kind === "charge") m.trampled = [];
@@ -4033,6 +4087,11 @@ const land = (m: Monster) => {
   m.moving = false;
 };
 
+/** Lands, unless it is over a block: then it stays up, and `flies` brings it down at the nearest open ground. */
+const setDown = (field: Field, m: Monster) => {
+  if (!isBlocked(PLAINS[field.map].layout, m)) land(m);
+};
+
 const flies = (field: Field, m: Monster, spec: MoveSpec, target: Fighter | undefined, dt: number) => {
   const now = field.now;
   if (m.lowUntil !== undefined && now < m.lowUntil) {
@@ -4044,6 +4103,12 @@ const flies = (field: Field, m: Monster, spec: MoveSpec, target: Fighter | undef
   const aloft = m.aloftSince !== undefined && m.aloftSince !== null;
   if (!m.chasing || !target || target.dead) {
     if (!aloft) return false;
+    if (isBlocked(PLAINS[field.map].layout, m)) {
+      // Over a block: on to the nearest open ground before it lands.
+      m.moving = true;
+      moveToward(m, inBounds(m, field.map), MONSTERS[m.kind].chaseSpeed * dt, field.map, true);
+      return true;
+    }
     land(m);
     return true;
   }
@@ -4072,7 +4137,7 @@ const flies = (field: Field, m: Monster, spec: MoveSpec, target: Fighter | undef
     m.farSince ??= now;
     if (now - m.farSince >= GIVE_UP_MS) {
       stopChasing(m);
-      land(m);
+      setDown(field, m);
       m.restUntil = now + 1000;
       return true;
     }
@@ -4091,7 +4156,7 @@ const flies = (field: Field, m: Monster, spec: MoveSpec, target: Fighter | undef
   const lead = spec.weave ? spec.weave.lead : (ORBIT_LEAD * speed * dt) / orbit;
   const angle = Math.atan2(m.x - target.x, m.z - target.z) + turn * lead;
   m.moving = true;
-  walkRound(m, orbitSpot(m, target, angle, orbit, field.map), speed * dt, field.map);
+  walkRound(m, orbitSpot(m, target, angle, orbit, field.map), speed * dt, field.map, true);
   return true;
 };
 
@@ -4128,8 +4193,10 @@ const orbitSpot = (m: Monster, target: Spot, angle: number, orbit: number, map: 
  * The move it makes on someone `distance` off, if any: a monster's one move within its range, or, for a boss with
  * several, one picked at random among those it can make from there (`minRange` to `triggerRange`).
  */
-const pickMove = (m: Monster, distance: number, now: number): MoveSpec | undefined => {
-  const can = movesOf(m.kind).filter((spec) => distance <= spec.triggerRange && distance >= (spec.minRange ?? 0));
+const pickMove = (m: Monster, target: Spot, distance: number, now: number, map: PlainsMap): MoveSpec | undefined => {
+  const inRange = movesOf(m.kind).filter((spec) => distance <= spec.triggerRange && distance >= (spec.minRange ?? 0));
+  // Never a lunge or a charge at someone behind a block: it walks round to them instead.
+  const can = inRange.filter((spec) => markShape(spec.kind) !== "lane" || clearWay(PLAINS[map].layout, m, target));
   if (can.length < 2) return can[0];
   return can[Math.min(can.length - 1, Math.floor(hashShare(`pick:${m.id}:${now}`) * can.length))];
 };
@@ -4140,8 +4207,10 @@ const closeIn = (field: Field, m: Monster, target: Fighter | undefined, dt: numb
     m.moving = false;
     return;
   }
-  m.moving = Math.hypot(target.x - m.x, target.z - m.z) > TOUCH_RANGE * 0.6;
-  if (m.moving) walkRound(m, target, MONSTERS[m.kind].chaseSpeed * gaitPace(m.kind, m.id, field.now) * dt, field.map);
+  const keep = keepOf(field, m);
+  const to = inKeep(keep, target);
+  m.moving = Math.hypot(to.x - m.x, to.z - m.z) > TOUCH_RANGE * 0.6;
+  if (m.moving) walkRound(m, to, MONSTERS[m.kind].chaseSpeed * gaitPace(m.kind, m.id, field.now) * dt, field.map, false, keep);
 };
 
 const moveMonster = (field: Field, m: Monster, dt: number, events: FieldEvent[]) => {
@@ -4229,15 +4298,17 @@ const moveMonster = (field: Field, m: Monster, dt: number, events: FieldEvent[])
       m.moving = false;
       return;
     }
-    const next = field.now >= (m.nextMoveAt ?? 0) ? pickMove(m, distance, field.now) : undefined;
+    const next = field.now >= (m.nextMoveAt ?? 0) ? pickMove(m, target, distance, field.now, field.map) : undefined;
     if (next) {
       startMove(field, m, next, target);
       return;
     }
-    if (distance > GIVE_UP_DISTANCE && !tauntHolds(field, m)) {
+    if (hasLeft(field, m, target, distance) && !tauntHolds(field, m)) {
       m.farSince ??= field.now;
       if (field.now - m.farSince >= GIVE_UP_MS) {
         stopChasing(m);
+        // A boss that keeps to its ground goes back to where it woke.
+        if (keepOf(field, m)) m.wanderTo = PLAINS[field.map].boss?.at ?? null;
         m.restUntil = field.now + 1000;
         m.moving = false;
         return;
@@ -4253,10 +4324,10 @@ const moveMonster = (field: Field, m: Monster, dt: number, events: FieldEvent[])
   if (!m.wanderTo) {
     const angle = between(field, -Math.PI, Math.PI);
     const reach = between(field, 2, 5);
-    m.wanderTo = inBounds({ x: m.x + Math.sin(angle) * reach, z: m.z + Math.cos(angle) * reach }, field.map);
+    m.wanderTo = inBounds(inKeep(keepOf(field, m), { x: m.x + Math.sin(angle) * reach, z: m.z + Math.cos(angle) * reach }), field.map);
   }
   m.moving = true;
-  if (walkRound(m, m.wanderTo, spec.wanderSpeed * gaitPace(m.kind, m.id, field.now) * dt, field.map)) {
+  if (walkRound(m, m.wanderTo, spec.wanderSpeed * gaitPace(m.kind, m.id, field.now) * dt, field.map, false, keepOf(field, m))) {
     m.wanderTo = null;
     m.moving = false;
     m.restUntil = field.now + between(field, 1000, 3500);

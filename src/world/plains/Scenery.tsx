@@ -1,7 +1,8 @@
 import { memo, useMemo } from "react";
 import { StyleSheet, View } from "react-native";
 import Reanimated, { useAnimatedStyle, type SharedValue } from "react-native-reanimated";
-import type { MapBox } from "@shared/plainsLayout";
+import { isBlocked } from "@shared/plainsGround";
+import type { MapBox, MapLayout } from "@shared/plainsLayout";
 import { garden, plains as colours } from "../palette";
 import { depthOf, flatPoint, inSight, type PlainsCamera, type Sight } from "./plainsCamera";
 import { BUTTERFLY_WING, butterfliesInSight, butterfliesOn, butterflyAt, type Butterfly as ButterflyHome, toWorld } from "./butterflies";
@@ -53,9 +54,9 @@ const FLOCK = [0, 1, 2];
 
 const SWAY_STEP_MS = 100;
 const PLANT_GROUPS = 6;
-const groupedPlants = (art: MapBox) => {
-  const plants = plantsOn(art);
-  return Array.from({ length: PLANT_GROUPS }, (_, group) => plants.filter((_, index) => index % PLANT_GROUPS === group));
+const groupedPlants = (layout: MapLayout) => {
+  const plants = plantsOn(layout.art).filter((plant) => !isBlocked(layout, plant));
+  return Array.from({ length: PLANT_GROUPS }, (_, group) => ({ group, plants: plants.filter((_, index) => index % PLANT_GROUPS === group) }));
 };
 const BLADES = [-1, 0, 1] as const;
 
@@ -151,12 +152,12 @@ export const Ground = memo(function Ground({ cam, art, now }: { cam: PlainsCamer
 
 const PLANT_REACH = 0.6;
 
-export const Plants = memo(function Plants({ cam, art, sight, clock }: { cam: PlainsCamera; art: MapBox; sight: Sight; clock: Ticking<{ now: number }> }) {
-  const grouped = useMemo(() => groupedPlants(art), [art]);
+export const Plants = memo(function Plants({ cam, layout, sight, clock }: { cam: PlainsCamera; layout: MapLayout; sight: Sight; clock: Ticking<{ now: number }> }) {
+  const grouped = useMemo(() => groupedPlants(layout), [layout]);
   return (
     <>
-      {grouped.map((plants, group) => (
-        <PlantGroup key={plants[0].id} cam={cam} plants={plants} sight={sight} group={group} clock={clock} />
+      {grouped.map(({ group, plants }) => (
+        <PlantGroup key={group} cam={cam} plants={plants} sight={sight} group={group} clock={clock} />
       ))}
     </>
   );
