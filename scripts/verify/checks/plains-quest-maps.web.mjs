@@ -4,6 +4,7 @@ import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
 import { KIT_PERSON, person } from "../../lib/sweepSeedData.mjs";
+import { panInto } from "../../lib/plainsBossCheck.mjs";
 
 const arg = (name) => {
   const index = process.argv.indexOf(`--${name}`);
@@ -41,6 +42,7 @@ const intoForest = async (viewport) => {
     await page.getByTestId("world-me").waitFor({ state: "attached" });
   }
   await page.getByTestId("world-map-open").click();
+  await panInto(page, `world-map-spot-${HERE}`);
   await page.getByTestId(`world-map-spot-${HERE}`).click();
   await page.getByTestId("teleport-yes").click();
   await page.getByTestId("plains-me").waitFor({ state: "attached" });

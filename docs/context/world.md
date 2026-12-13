@@ -477,11 +477,25 @@ class. The Lv. 30 gear and the Elixirs are Daniel Kim's.
 **World map**:
 The overview of every field, with the Garden as one spot, the maps joined
 by their portals, each map's recommended level, where you are, and how
-many people are on each map now. It is drawn as an island (coast, sea,
-trees, sand, a compass) and opens at the same framing as before; pinch,
+many people are on each map now. It is drawn as one island, close to
+square, each area its own patch of ground, the road winding from the Garden
+in the south-west to The Desert in the north-east. It opens on where you
+are, not the whole island; pinch,
 the +/- buttons or "Show the whole map" zoom it out and in, and a drag
 pans it.
 _Avoid_: atlas, overview (in copy)
+
+**The dark**:
+How a dark map is drawn (The Caverns, not yet in the game): its ground dim, and a soft
+**light** round each person and each lit crystal that shows it in full. Something
+outside every light is a faint shape, and a monster there shows only its eyes.
+_Avoid_: fog of war, shadow
+
+**Cave light**:
+The World setting for how dark a dark map is, Normal or Bright ("Bright cave
+light" in the Settings tab). Bright lifts the dark and widens your light. It
+changes nothing in a fight.
+_Avoid_: brightness, gamma
 
 **Minimap**:
 The small map in the corner of a map, showing you, other people, monsters

@@ -107,8 +107,8 @@ const quiet = (page) =>
 export const panInto = async (page, testId) => {
   const window = await page.getByTestId("world-map-window").boundingBox();
   const middle = { x: window.x + window.width / 2, y: window.y + window.height / 2 };
-  // Near the middle across, and inside the window up and down: the board can't pan up or down while the whole map fits
-  // the window's height, as it does since the map grew to 960 wide (#874).
+  // Near the middle across, and inside the window up and down: the board can't pan up or down while it fits the
+  // window's height, as on a phone held upright.
   const nearMiddle = (at) => Math.abs(at.x - middle.x) <= window.width / 4 && at.y >= window.y + SPOT_MARGIN_PX && at.y <= window.y + window.height - SPOT_MARGIN_PX;
   await page.mouse.move(middle.x, middle.y);
   for (let pan = 0; pan < MAX_PANS; pan++) {
@@ -121,7 +121,8 @@ export const panInto = async (page, testId) => {
     await quiet(page);
     const moved = await page.getByTestId("world-map-board").boundingBox();
     // The board is at its edge: the spot is as near the middle as it gets, and inside the window.
-    if (moved.x === board.x && moved.y === board.y) return;
+    // Within 2 px, not exactly still: a wheel step is whole pixels, so half a pixel off the middle it swings either side for good.
+    if (Math.abs(moved.x - board.x) < 2 && Math.abs(moved.y - board.y) < 2) return;
   }
   throw new Error(`${testId} never came into the middle of the World map's window`);
 };
@@ -230,12 +231,19 @@ const walkUpTo = async (page, minusZ, deadline) => {
     last = { me: at.me, boss: at.boss, distance: Math.hypot(dx, dz) };
     if (last.distance <= NEAR) return true;
     // A boss standing by a gate: wait for it to wander off rather than follow it there.
-    const next = { x: at.me.x + Math.sign(dx) * 0.5, z: at.me.z + Math.sign(dz) * 0.5 };
-    if (gateNear(ground, next)) {
+    if (gateNear(ground, at.boss)) {
       await page.waitForFunction((at) => window.seen.now >= at, (await page.evaluate(() => window.seen.now)) + STEP_MS);
       continue;
     }
-    await stepWith(page, keysFor(dx, dz, NEAR / 2, minusZ));
+    // Toward it, never toward a gate: straight across or along when the slant would graze one. Waiting there instead
+    // left a Warrior just clear of The Mountains 3's left gate standing for the whole approach (#933).
+    const ways = [{ dx, dz }, { dx, dz: 0 }, { dx: 0, dz }].filter((way) => keysFor(way.dx, way.dz, NEAR / 2, minusZ).length > 0);
+    const way = ways.find((option) => !gateNear(ground, { x: at.me.x + Math.sign(option.dx) * 0.5, z: at.me.z + Math.sign(option.dz) * 0.5 }));
+    if (!way) {
+      await page.waitForFunction((at) => window.seen.now >= at, (await page.evaluate(() => window.seen.now)) + STEP_MS);
+      continue;
+    }
+    await stepWith(page, keysFor(way.dx, way.dz, NEAR / 2, minusZ));
     // Head-on into a tree (The Ruins 3 has seven) the Warrior doesn't move: go round it, a few steps across the way
     // to the boss, the other side next time.
     const after = await page.evaluate(() => window.seen.me);

@@ -1,0 +1,57 @@
+appId: au.org.sow.theshed
+---
+# The Caverns' dark on its test map (docs/plains/plans/caverns.md, "How the dark is drawn"), on a phone: your light
+# alone, a friend's light joining yours, a lit crystal, the same at "Bright cave light", and the battery saver's
+# hard-edged lights. The scenes are scripted, so nothing waits on a room. Inside a Plains map Maestro finds nothing
+# on iOS, so this takes screenshots to look at rather than asserting; plains-dark.web.mjs measures the same scenes.
+# Before each, it waits for that scene's own ready mark (outside the field, where Maestro can see it), drawn once the
+# scene asked for has its first frame: a mark from the scene before has another id.
+# `light=` sets the setting as the scene opens, and the last scene puts it back to Normal.
+- openLink: "theshedmobile://e2e-plains-dark?scene=alone&light=normal"
+- extendedWaitUntil:
+    visible:
+      id: plains-dark-ready-alone-normal
+    timeout: 60000
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: "${OUT}/check-plains-dark-alone"
+- openLink: "theshedmobile://e2e-plains-dark?scene=friends"
+- extendedWaitUntil:
+    visible:
+      id: plains-dark-ready-friends
+    timeout: 60000
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: "${OUT}/check-plains-dark-friends"
+- openLink: "theshedmobile://e2e-plains-dark?scene=crystal"
+- extendedWaitUntil:
+    visible:
+      id: plains-dark-ready-crystal
+    timeout: 60000
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: "${OUT}/check-plains-dark-crystal"
+- openLink: "theshedmobile://e2e-plains-dark?scene=crystal&hard=1"
+- extendedWaitUntil:
+    visible:
+      id: plains-dark-ready-crystal-hard
+    timeout: 60000
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: "${OUT}/check-plains-dark-hard-edges"
+- openLink: "theshedmobile://e2e-plains-dark?scene=crystal&light=bright"
+- extendedWaitUntil:
+    visible:
+      id: plains-dark-ready-crystal-bright
+    timeout: 60000
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: "${OUT}/check-plains-dark-bright"
+- openLink: "theshedmobile://e2e-plains-dark?scene=alone&light=normal"
+- waitForAnimationToEnd:
+    timeout: 8000
+- openLink: "theshedmobile://world"
+- extendedWaitUntil:
+    visible:
+      id: world-title|world-editor-close
+    timeout: 60000

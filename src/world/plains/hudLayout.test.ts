@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { OPENING_HEIGHT } from "./worldMapLayout";
 import { ULTIMATE_SIZE, ATTACK_BOTTOM, ATTACK_NUDGE, ATTACK_SIZE, barsHalfWidth, barsSpan, clashes, minimapFit, NOTICE_HEIGHT, NOTICE_MIN_WIDTH, noticeSpan, noticeSpot, defaultSpots, fitSpots, HUD_GRID, HUD_PIECES, LABEL_WIDTH, labelSpot, mapWindowHeight, mapWindowWidth, POTION_BOTTOM, POTION_RING_SIZE, POTIONS_LIFT, placeSpot, POTIONS_RIGHT, shownSpots, potionsLifted, portalInView, SKILL_BOX_SIZE, snapSpot, spotBounds, spotOf, type HudLayout, type HudScreen, SKILL_EDGE, SKILL_RING_SIZE, SKILL_RINGS, worldBoardWidth, worldMapZoom } from "./hudLayout";
 
 test("the potion slot goes up above the bars only where it would cover them and the Bag", () => {
@@ -78,6 +79,10 @@ test("the World map grows on a tall screen, up to 1.4 times, and spreads out to 
   expect(worldMapZoom(812, 208)).toBe(1.4);
   expect(worldMapZoom(430, 208)).toBeCloseTo(250 / 208, 5);
   expect(worldMapZoom(375, 208)).toBe(1);
+  // The island is taller than the board was; the map still opens at the size it did, upright and sideways.
+  expect(worldMapZoom(844, OPENING_HEIGHT)).toBe(1.4);
+  expect(worldMapZoom(390, OPENING_HEIGHT)).toBe(1);
+  expect(worldMapZoom(375, OPENING_HEIGHT)).toBe(1);
   expect(worldBoardWidth(375, 520 * 1.4)).toBe(728);
   expect(mapWindowWidth(375, worldBoardWidth(375, 728))).toBe(327);
   expect(mapWindowWidth(430, worldBoardWidth(430, 728))).toBe(382);

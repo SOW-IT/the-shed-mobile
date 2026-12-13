@@ -8,6 +8,23 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.117] - 2026-12-13
+
+### Added
+- **The Plains: the dark for The Caverns, built and measured on a test map.** Dim ground, a soft light round each person and each lit crystal, faint monsters with glowing eyes, the battery saver's plain lights, and a "Bright cave light" setting. Nothing in the game changes yet: no map is dark, and the setting appears with The Caverns.
+
+## [2.17.116] - 2026-12-13
+
+### Changed
+- **The World map is now one island, close to square, instead of a long
+  strip.** The road winds from the Garden in the south-west, east through The
+  Plains and The Forest (The Beach is on the south coast), back west through
+  The Highlands with The Ruins below them, up to The Outpost and The
+  Mountains, and on to The Desert in the north. Each area has its own patch of
+  ground and border, with a sandy coast all round, and The Outpost has its
+  tents and campfire. It still opens on where you are, and "Show the whole
+  map" now fits the whole island on every iPhone.
+
 ## [2.17.115] - 2026-12-13
 
 ### Changed
