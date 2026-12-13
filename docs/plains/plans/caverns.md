@@ -583,6 +583,36 @@ Where it differs from the plan above:
   crystals are stand-ins drawn by `scripts/plains-cave-art.mjs`, the field from the map's layout so its rock and the
   room's blocks can't disagree; listed in the PR.
 
+### As built (PR 3, The Caverns 2 and 3)
+
+Where it differs from the plan above:
+
+- **HP follows The Desert, not the table above.** The table was written before #930 raised The Desert's HP for the
+  Lv. 60 weapon (the vulture went to 8,700 at Lv. 57), and at its numbers a boulder bug took 3 basic hits at Lv. 65.
+  The four now sit on The Desert's curve between the sand worm (Lv. 52, 4,800) and the vulture: the mole 4,500,
+  the pale newt 5,400, the crystal crab 7,700 and the boulder bug 9,300. Touch and EXP are as planned. The damage
+  curve and the pace test pass with The Caverns 2 and 3 as branches within 15% of the main road.
+- **A mole touches nobody.** Under ground it can't touch; up, it is dizzy (the room's `dazedUntil`, the same as a
+  Stunning Charge's daze, so phones draw the stars), and a dazed monster touches nobody. Its burrow (a 0.9 s ring,
+  123 to 139) is how it hurts. Phones tell it is under ground from `dazedUntil` too, so nothing new is sent.
+- **Moles and pale newts go after anyone near** (6 and 5 units) without being hit first: a new `hunts` on the
+  monster spec. A newt asleep in the light lets go of whoever it was hunting; a hit wakes it, light or not.
+- **The shell** is worked out as the hit lands, from where the hitter stands against the crab's facing (all but the
+  back 90°); the room's `hit` event carries `shell: true` and phones draw the number grey with a shield.
+- **The roll's bounce** turns off whatever stopped it (across, along or straight back, whichever leaves the most
+  room) and rolls the rest with no wind-up, once. On its back the bug is dazed, so it draws as beaten and touches
+  nobody. While curled it draws as a ball.
+- **Gaits**: the newt's "dart" is new; the mole glides, the crab scuttles and the bug trots, as gaits already there.
+- **Gates**: The Caverns 1's west gate to The Caverns 2 (its layout's round goes to 2), The Caverns 2's west to The
+  Caverns 3, and its north gate up The Desert 2's sinkhole, a south gate at (7.4, 8.4) in its east basin. The Desert
+  2's layout fingerprint moves for the sinkhole. The Caverns 3's west gate to The Caverns 4 waits for that map.
+- **Daylight**: a little (3.5) under the sinkhole in The Caverns 2's middle chamber; none in The Caverns 3.
+- **Quests** pay 14 / 16 / 16 and 16 / 16 / 18 coins, the table's 21 / 23 / 24 and 23 / 24 / 26 after the 30% cut.
+- **The World map's inset** is wider (135 to 420 across) to hold three places in a row, with a second tunnel from The
+  Desert 2; a cloud moved off it.
+- **Art**: every new monster, the mole's mound, the bug curled, the four spoils and both fields are stand-ins drawn by
+  `scripts/plains-cave-art.mjs` (Gemini's quota ran out), listed in the PR.
+
 ## Round 1: questions and answers (13 Dec 2026)
 
 Sent as `~/agent-ops/queue/plains-caverns-round-1.md`. Daniel, 11:48am: "caverns questions yes to all".

@@ -2112,7 +2112,7 @@ const FieldMonster = ({ frames, flat, id, dark, map }: { frames: Frames<FieldVie
   if (!art) return null;
   const { dust, pinLeft, pinAge, dazeLeft, dazeAt, dazeHigh, ...still } = art;
   return (
-    <Reanimated.View pointerEvents="none" style={[styles.origin, style]} testID={art.locked ? "plains-monster-locked" : "plains-monster"}>
+    <Reanimated.View pointerEvents="none" style={[styles.origin, style]} testID={art.locked ? "plains-monster-locked" : art.state === "buried" ? "plains-monster-buried" : "plains-monster"}>
       <MovingMonsterArt {...still} pale={dark !== null} eyes={dark?.eyes ?? false} motion={place} />
       {dust !== null ? <StompDust cam={flat} at={FOOT} age={dust} front /> : null}
       {pinLeft !== null && pinAge !== null ? <PinMark cam={flat} at={FOOT} left={pinLeft} age={pinAge} /> : null}

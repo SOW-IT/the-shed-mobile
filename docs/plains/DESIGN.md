@@ -2595,6 +2595,18 @@ PR 2 of `docs/plains/plans/caverns.md`'s build plan; its "As built (PR 2)" says 
 - **World map**: The Caverns sit in the "Underground" inset above the island, joined to The Mountains 3 by a dashed tunnel. The island's shape and decor are as before.
 - **Older apps**: no change for them. They don't know `caverns1` (a player saved there sees the Garden), and The Mountains 3's cave mouth is no gate to them: the room's `portal` there is ignored by their own `portalAt`.
 
+## The Caverns 2 and 3, as built (13 Dec 2026, `feat/plains-caverns-2-3`)
+
+PR 3 of `docs/plains/plans/caverns.md`'s build plan; its "As built (PR 3)" says where it differs from the plan.
+
+- **The maps**: The Caverns 2 (34 x 20, Lv. 50-55, "The Burrows": three chambers zig-zag, glow-worms, moles and a pale newt) and The Caverns 3 (30 x 20, Lv. 55-60, "The Crystal Ring": a ring round a block of rock with The Geode in the middle, pale newts, crystal crabs and a boulder bug). In from The Caverns 1's west gate, down The Desert 2's sinkhole (its new south gate) into The Caverns 2's middle chamber, or by teleport from Lv. 50 and 55.
+- **Under ground** (`MonsterSpec.digs`, `buried`): a mole not up is out of every hit's targets (`hittable`, for swings, skills, arrows, lock-on and the touch), and phones draw its mound. Its burrow lands it up for 2.5 s, dazed.
+- **Hunting** (`MonsterSpec.hunts`): a mole or pale newt goes after the nearest fighter within reach without being hit. **Blind** (`MonsterSpec.blind`): a newt in a lit crystal's light or the daylight (`inCrystalLight`, not anyone's own light) lets go of whoever it hunted and sleeps until hit.
+- **Shells** (`MonsterSpec.shell`, `shellTakes`, `SHELL_TAKES`): "front" (the crab, from all but behind) and "curled" (the boulder bug, while it rolls). `strike` takes 40% off and marks the `hit` event `shell: true`.
+- **The roll** is a charge with `bounce`: stopped more than half a unit short, it turns off what stopped it and rolls on (`bounceOff`, `Move.step` 2). The crab's claw snap is a lunge with `recoverMs`: stuck, it can't turn.
+- **World map**: the Underground inset is wider, the three Caverns in a row, with a second dashed tunnel from The Desert 2.
+- **Older apps**: they can't enter The Caverns, so the new monsters never meet them. The Desert 2's sinkhole is no gate to them: the room's `portal` there is ignored by their own `portalAt`, as The Mountains 3's cave mouth was.
+
 ## Next agent: start here
 
 1. **PR 1 and PR 2 are fully decided** (rounds 1 to 4, 3 Dec 2026). Build from the statuses above, not the recommendations: where they differ, the status wins.
