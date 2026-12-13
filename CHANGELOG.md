@@ -8,6 +8,12 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.114] - 2026-12-13
+
+### Changed
+- **The Plains: the Sand Wyrm and the vulture have their own looks.** The Sand Wyrm was the sand worm painted orange. Now it's a huge armoured wyrm in rusty red scales, with horns and a mouthful of fangs, rearing out of the sand. The vulture was the hawk painted black. Now it's a real vulture, with a bald pink head, a cream ruff and a hooked beak, the same bird standing, flying and beaten.
+- **The Plains: proper defeated poses** for the Sand Wyrm, the vulture, the Giant Monkey, the Giant Bull, the yeti, the wolf and the mountain goat, in place of their standing pictures tipped over.
+
 ## [2.17.113] - 2026-12-13
 
 ### Added
