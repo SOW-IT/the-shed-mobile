@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
 import { CLOUDS, COMPASS, keepOut, onLand, placeDecor, random, regionAt, worldMapSvg } from "./worldMapArt";
-import { HEIGHT, LOCKED_SPOTS, type MapPlace, regionOf, SPOTS, WIDTH } from "./worldMapLayout";
+import { HEIGHT, isUnderground, LOCKED_SPOTS, type MapPlace, regionOf, SPOT_ABOVE, SPOT_BELOW, SPOT_HALF_WIDTH, SPOTS, UNDERGROUND, WIDTH } from "./worldMapLayout";
 
 const REDRAW = "run `node scripts/world-map-art.mjs` and commit the SVG and PNG it writes";
 const places = Object.keys(SPOTS) as MapPlace[];
@@ -17,7 +17,7 @@ describe("the World map's art", () => {
   });
 
   test("every spot stands on land, well inside the coast", () => {
-    for (const place of places) expect(onLand(SPOTS[place], 20), place).toBe(true);
+    for (const place of places.filter((place) => !isUnderground(place))) expect(onLand(SPOTS[place], 20), place).toBe(true);
     for (const spot of LOCKED_SPOTS) expect(onLand(spot, 20), spot.id).toBe(true);
   });
 
@@ -29,7 +29,18 @@ describe("the World map's art", () => {
   });
 
   test("every spot stands on its own region's ground", () => {
-    for (const place of places) expect(regionAt(SPOTS[place]), place).toBe(regionOf(place));
+    for (const place of places.filter((place) => !isUnderground(place))) expect(regionAt(SPOTS[place]), place).toBe(regionOf(place));
+  });
+
+  test("The Caverns sit off the island, in their framed inset in the north-west sea, with every mark inside it", () => {
+    const underground = places.filter(isUnderground);
+    expect(underground).toEqual(["caverns1"]);
+    const { left, top, right, bottom } = UNDERGROUND;
+    for (let x = left; x <= right; x += 5) for (let y = top; y <= bottom; y += 5) expect(onLand({ x, y }), `${x}, ${y}`).toBe(false);
+    for (const place of underground) {
+      const { x, y } = SPOTS[place];
+      expect(x - SPOT_HALF_WIDTH >= left && x + SPOT_HALF_WIDTH <= right && y - SPOT_ABOVE >= top && y + SPOT_BELOW <= bottom, place).toBe(true);
+    }
   });
 
   test("trees, rocks and the rest stay on land, in their own region, and clear of every spot's marks and region's name", () => {

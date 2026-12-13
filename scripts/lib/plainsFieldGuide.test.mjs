@@ -13,7 +13,9 @@ import { guidePrint, guideSvg, PICTURE_SCALE } from "./plainsFieldGuide.mjs";
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "../..");
 const GUIDES = join(ROOT, "docs/plains/art/guides");
 const prints = JSON.parse(readFileSync(join(GUIDES, "guides.json"), "utf8"));
-const REDRAWN = PLAINS_MAPS.filter((map) => PLAINS[map].layout.round > 0);
+// The 21 first maps redrawn to the plan's drawings: a new map with a shape of its own from the start (The Caverns) has
+// no drawing there and its own art.
+const REDRAWN = PLAINS_MAPS.filter((map) => PLAINS[map].layout.round > 0 && LAYOUTS.some((layout) => layout.id === map));
 const guideOf = (map) => guideSvg(PLAINS[map], LAYOUTS.find((layout) => layout.id === map));
 
 /** A PNG's width and height, from its header. */

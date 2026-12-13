@@ -32,13 +32,17 @@ const LOWEST_HORIZON_Z = -8.6;
 const OLD_TOP_Z = -9.2;
 const OLD_FAR_GATE = { x: 10.6, z: -8.0 };
 const UP = { x: 0, z: -1 };
-/** Somewhere to walk straight up from to the fence: the middle, or the nearest column to it with no block or trunk in the way. */
+/**
+ * Somewhere to walk straight up from to the fence: the middle, or the nearest column to it with no block, trunk or
+ * cave crystal in the way.
+ */
 const underSky = (map: PlainsMap) => {
   const { layout } = PLAINS[map];
+  const solid = [...treesOf(map), ...(PLAINS[map].cave?.crystals ?? [])];
   const from = Math.min(0, layout.edges.maxZ);
   for (let off = 0; off < layout.edges.maxX; off += 0.5) {
     for (const x of [off, -off]) {
-      const clear = (z: number) => !isBlocked(layout, { x, z }) && treesOf(map).every((t) => Math.hypot(t.x - x, t.z - z) > TREE_TRUNK + 0.5);
+      const clear = (z: number) => !isBlocked(layout, { x, z }) && solid.every((t) => Math.hypot(t.x - x, t.z - z) > TREE_TRUNK + 0.5);
       if (Array.from({ length: 100 }, (_, i) => from + (FIELD_TOP - from) * (i / 99)).every(clear)) return { x, z: from };
     }
   }
@@ -63,11 +67,12 @@ describe("the fence along the top of every map (Daniel, 7 Dec: \"just a fence an
   });
 
   test.each(PLAINS_MAPS)("%s keeps every trunk TREE_EDGE_CLEAR from every edge and block, so nothing gets wedged between a tree and the edge (Daniel, 8 Dec)", (map) => {
-    const trees = treesOf(map);
-    const { edges } = PLAINS[map].layout;
+    // A cave's crystals are solid like a trunk and keep the same rule (docs/plains/plans/caverns.md, "The maps").
+    const trees = [...treesOf(map), ...(PLAINS[map].cave?.crystals ?? [])];
     expect(trees.length).toBeGreaterThan(0);
+    const edge = PLAINS[map].layout.edges;
     for (const tree of trees) {
-      const nearestEdge = Math.min(tree.x - edges.minX, edges.maxX - tree.x, tree.z - edges.minZ, edges.maxZ - tree.z);
+      const nearestEdge = Math.min(tree.x - edge.minX, edge.maxX - tree.x, tree.z - edge.minZ, edge.maxZ - tree.z);
       expect(nearestEdge - TREE_TRUNK, tree.id).toBeGreaterThanOrEqual(TREE_EDGE_CLEAR);
       // No block within the same reach: a ring of spots round the trunk at that distance, and every ring inside it.
       const reach = TREE_TRUNK + TREE_EDGE_CLEAR;

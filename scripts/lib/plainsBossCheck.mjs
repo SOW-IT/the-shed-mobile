@@ -128,7 +128,7 @@ export const panInto = async (page, testId) => {
 };
 
 /** Back to the Garden: by the Leave menu, or by the defeated card's button when a boss has beaten the Warrior. */
-const toGarden = async (page) => {
+export const toGarden = async (page) => {
   const home = page.getByTestId("world-me");
   const back = page.getByTestId("plains-defeated").getByText("Back to the Garden", { exact: true });
   const leaveGarden = page.getByTestId("plains-leave-garden");
@@ -149,7 +149,7 @@ const toGarden = async (page) => {
   await home.waitFor({ state: "attached" });
 };
 
-const teleport = async (page, map, title) => {
+export const teleport = async (page, map, title) => {
   const slowDown = page.getByText(/^Slow down a little\./).first();
   for (let attempt = 1; ; attempt++) {
     await page.getByTestId("world-map-open").click();
@@ -166,7 +166,7 @@ const teleport = async (page, map, title) => {
 };
 
 /** Which way ArrowUp walks on this camera: a short step tells. */
-const upIsMinusZ = async (page) => {
+export const upIsMinusZ = async (page) => {
   const before = await page.evaluate(() => window.seen.me.z);
   await page.keyboard.down("ArrowUp");
   await page.waitForFunction((z) => Math.abs(window.seen.me.z - z) > 0.2, before, { timeout: 5000 });
@@ -175,7 +175,7 @@ const upIsMinusZ = async (page) => {
 };
 
 /** The keys that step the Warrior by (dx, dz), each axis only past `dead`. */
-const keysFor = (dx, dz, dead, minusZ) => {
+export const keysFor = (dx, dz, dead, minusZ) => {
   const keys = [];
   if (Math.abs(dx) > dead) keys.push(dx > 0 ? "ArrowRight" : "ArrowLeft");
   if (Math.abs(dz) > dead) keys.push((dz < 0) === minusZ ? "ArrowUp" : "ArrowDown");

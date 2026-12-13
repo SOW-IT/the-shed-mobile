@@ -284,7 +284,8 @@ describe("trees (Daniel, 4 Dec: solid, go round them; 6 Dec, Q91: a row along ea
     return { x: p.x - (p.x / length) * 1.7, z: p.z - (p.z / length) * 1.7 };
   };
 
-  test.each(PLAINS_MAPS)("%s's trees stand in the middle, clear of gates, arrivals, start and signpost, 2.5 apart, in bounds", (map) => {
+  // The maps of the first layout: a cave's solid things are its crystals, kept off its rock and edges in plainsFence.test.ts.
+  test.each(PLAINS_MAPS.filter((map) => PLAINS[map].layout.round === 0))("%s's trees stand in the middle, clear of gates, arrivals, start and signpost, 2.5 apart, in bounds", (map) => {
     const trees = treesOf(map);
     expect(trees.length).toBeGreaterThanOrEqual(6);
     const { portals, layout } = PLAINS[map];

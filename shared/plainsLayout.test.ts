@@ -55,7 +55,8 @@ const BEFORE: Partial<Record<PlainsMap, string>> = {
   ruins3: "d98c54ce",
   mountains1: "05b61e9a",
   mountains2: "976247b2",
-  mountains3: "67758058",
+  // Taken again for The Caverns 1's gate (its hunter arrives through the last gate); without the gate it still gives 67758058.
+  mountains3: "1d559aa9",
   desert1: "169e348a",
   desert2: "65fc7099",
   desert3: "7bd6b429",
@@ -75,6 +76,7 @@ describe("a map's own layout (docs/plains/plans/map-layouts.md)", () => {
     // A corner a block fills (The Plains 3's hedge banks) puts you on the block's nearest open side instead.
     if (blocks.length === 0) expect(high).toEqual({ x: edges.maxX, z: edges.maxZ });
     else expect([high.x <= edges.maxX, high.z <= edges.maxZ, isBlocked(PLAINS[map].layout, high)]).toEqual([true, true, false]);
+    if (PLAINS[map].layout.round === 0) expect([low, high]).toEqual([{ x: -11.4, z: -8 }, { x: 11.4, z: 9.3 }]);
     expect(walkStep(high, { x: 1, z: 1 }, 1, map)).toEqual(high);
   });
 

@@ -38,6 +38,7 @@ const counts = (field: Field) => {
   return held;
 };
 
+/** By people and by how much of the map is ground (The Caverns 1 is 88% of a first-layout map). */
 const sharesFor = (field: Field) => monsterShares(field.map, monsterCount(Object.keys(field.fighters).length, groundShare(PLAINS[field.map].layout)));
 
 const kills = (events: FieldEvent[]) => events.filter((e): e is Extract<FieldEvent, { kind: "kill" }> => e.kind === "kill");

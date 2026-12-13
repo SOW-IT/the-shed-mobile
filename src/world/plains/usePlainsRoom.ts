@@ -76,6 +76,7 @@ import { timeShots, type ShotTime, type Volleys } from "./shotTiming";
 import { afterStall, firstCopy, linkStalled, newKnownState, retryWait, roomStalled, STALL_MS, wholeState, withProfiles } from "./roomWire";
 
 const EFFECT_MS = 1600;
+const NONE_LIT: Readonly<Record<string, number>> = {};
 export const BANNER_MS = 5000;
 const LEAVE_WAIT_MS = 2000;
 const CLAIM_WAIT_MS = 5000;
@@ -102,6 +103,8 @@ export type Effect =
   | { id: number; kind: "spoil"; item: SpoilId; x: number; z: number; at: number }
   | { id: number; kind: "drop"; item: GearId; to: string; x: number; z: number; at: number }
   | { id: number; kind: "corpse"; monster: MonsterKind; x: number; z: number; at: number; of?: number; to?: { x: number; z: number }; wait?: number }
+  /** The glow a beaten glow-worm leaves (docs/plains/plans/caverns.md): a light on a dark map for `PUDDLE_MS`. */
+  | { id: number; kind: "puddle"; x: number; z: number; at: number }
   | { id: number; kind: "exp"; amount: number; x: number; z: number; at: number }
   | { id: number; kind: "heal"; fighter: string; amount: number; at: number; potion?: PotionId; /** A healing spot's tick: its aura is drawn the whole time you rest, so no burst. */ rest?: true }
   | { id: number; kind: "levelup"; fighter: string; level: number; at: number }
@@ -126,7 +129,8 @@ export type SkillsView = { learned: Learned; jobLearned: LearnedJobSkills; ready
  * shown as happening. `dim`: 0 to 1, how far the snails are faded for it, eased so they come back up in their new
  * places when the room is heard again.
  */
-export type FieldView = { now: number; shownAt: number; stalled: boolean; dim: number; me: SeenFighter; others: SeenFighter[]; monsters: SeenMonster[]; effects: Effect[]; bag: number; unsavedExp: number; potions: Potions; drinkReady: boolean; skills: SkillsView };
+/** `lit`: on a dark map, the crystals lit now and until when, on the room's clock (`now`). */
+export type FieldView = { now: number; shownAt: number; stalled: boolean; dim: number; me: SeenFighter; others: SeenFighter[]; monsters: SeenMonster[]; effects: Effect[]; bag: number; unsavedExp: number; potions: Potions; drinkReady: boolean; skills: SkillsView; lit?: Readonly<Record<string, number>> };
 
 export type PartyAskShown = { from: string; name: string; kind: PartyAskKind; until: number };
 export type PartyNote = { text: string; at: number; with?: string };
@@ -234,6 +238,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
     let closed = false;
     let you: string | null = null;
     let snapshots: Snapshot[] = [];
+    let lit: Readonly<Record<string, number>> = NONE_LIT;
     let ahead: number | null = null;
     let strikes = new Map<number, Strike>();
     // When each swing of yours passed its impact frame with no word from the room yet.
@@ -718,10 +723,11 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         unsavedExp,
         potions,
         drinkReady: local >= readyRef.current && drinkRef.current === null,
+        lit,
         skills: { learned, jobLearned, readyAt, rejoins, charging: localCharge, charged: localCharged, aim: localCharge === null || seenMe.dead ? null : chargeAim(localCharged ?? "pierce", sentStick.current, aimingStick(aimStick.current, local), heldAim, me, lockTarget, jobLearned, now, map), aimLocked: lockHolds(lockTarget, now) },
       };
       frames.set(frame);
-      traceFrame(frame, { edges: edgesOf(map), gates: PLAINS[map].portals, art: PLAINS[map].layout.art, blocks: PLAINS[map].layout.blocks, round: PLAINS[map].layout.round });
+      traceFrame(frame, { edges: edgesOf(map), gates: PLAINS[map].portals, crystals: PLAINS[map].cave?.crystals ?? [], art: PLAINS[map].layout.art, blocks: PLAINS[map].layout.blocks, round: PLAINS[map].layout.round });
       seen.drawnAt = local;
     };
 
@@ -835,6 +841,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
             ahead = serverAhead(ahead, sample);
             late = keepLate(late, ahead - sample);
             latestAck = message.ack ?? null;
+            lit = message.lit ?? NONE_LIT;
             snapshots = keepSnapshot(snapshots, { at: message.now, fighters, monsters: whole.monsters });
           }
           for (const [event, time] of timeShots(message.events, fighters, you, message.now, local + (ahead ?? 0), drawnBehind(shownBehind ?? 0), volleys, localCast)) shotTimes.set(event, time);
@@ -873,6 +880,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         late = [];
         lastFrame = null;
         snapshots = [];
+        lit = NONE_LIT;
         ahead = null;
         strikes = new Map();
         awaiting = [];

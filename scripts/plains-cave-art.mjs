@@ -2,6 +2,8 @@
 // Draws the dark's pictures (docs/plains/plans/caverns.md, "How the dark is drawn"):
 //   light-edge.png      the soft edge of every light, from litShare in src/world/plains/caveLight.ts. Run this again if that changes.
 //   dark-*.{jpg,png}    flat stand-ins for the test map only: a cave's ground, a stalagmite and a crystal, unlit and lit.
+//   field-caverns-1.jpg The Caverns 1's field, a stand-in drawn from its layout in shared/plains.ts: its rock where the
+//                       room has blocks, so the two can't disagree. Run this again if the layout changes.
 //   node scripts/plains-cave-art.mjs
 import { writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -12,6 +14,8 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const OUT = join(ROOT, "assets/images/plains");
 const { runnerImport } = await import("vite");
 const { litShare } = (await runnerImport(join(ROOT, "src/world/plains/caveLight.ts"), { configFile: false, logLevel: "silent" })).module;
+const { PLAINS } = (await runnerImport(join(ROOT, "shared/plains.ts"), { configFile: false, logLevel: "silent" })).module;
+const { PICTURE_SCALE } = (await runnerImport(join(ROOT, "shared/plainsLayout.ts"), { configFile: false, logLevel: "silent" })).module;
 
 const INK = "#2b2740";
 const NAVY = "#0d1026";
@@ -59,12 +63,62 @@ const stalagmite = `<svg xmlns="http://www.w3.org/2000/svg" width="300" height="
 const crystal = ({ side, front, shine, ink, rays }) =>
   `<svg xmlns="http://www.w3.org/2000/svg" width="300" height="384">${rays ? `<g stroke="#e9ffff" stroke-width="11" stroke-linecap="round"><path d="M150 46 V14 M88 64 L70 36 M212 64 L230 36 M42 128 L14 112 M258 128 L286 112"/></g>` : ""}<g stroke="${ink}" stroke-width="${rays ? 11 : 7}" stroke-linejoin="round"><path d="M36 360 L48 214 L80 168 L116 214 L122 360 Z" fill="${side}"/><path d="M178 360 L186 236 L222 192 L254 240 L264 360 Z" fill="${side}"/><path d="M84 370 L98 138 L150 72 L202 138 L216 370 Z" fill="${front}"/></g><path d="M112 150 L148 100 L140 356 L98 356 Z" fill="${shine}"/></svg>`;
 
+/** A map of The Caverns from its layout: rock all round, its ground cut out, a path between its gates, daylight at its mouth. */
+const caveField = (map) => {
+  const spec = PLAINS[map];
+  const { art, edges, blocks } = spec.layout;
+  const W = Math.round((art.maxX - art.minX) * PICTURE_SCALE.across);
+  const H = Math.round((art.maxZ - art.minZ) * PICTURE_SCALE.down);
+  const px = (x) => (x - art.minX) * PICTURE_SCALE.across;
+  const pz = (z) => (z - art.minZ) * PICTURE_SCALE.down;
+  const random = seeded(map.length * 97 + 11);
+  const ground = `<rect x="${px(edges.minX)}" y="${pz(edges.minZ) - 18}" width="${px(edges.maxX) - px(edges.minX)}" height="${pz(edges.maxZ) - pz(edges.minZ) + 18}" rx="26" fill="#8e86ac"/>`;
+  const sun = spec.cave?.daylight;
+  const daylight = sun
+    ? `<defs><radialGradient id="sun"><stop offset="0" stop-color="#f3dfa2" stop-opacity="0.95"/><stop offset="0.7" stop-color="#d9c39a" stop-opacity="0.5"/><stop offset="1" stop-color="#8e86ac" stop-opacity="0"/></radialGradient></defs><ellipse cx="${px(sun.x)}" cy="${pz(sun.z)}" rx="${sun.reach * PICTURE_SCALE.across}" ry="${sun.reach * PICTURE_SCALE.down}" fill="url(#sun)"/>`
+    : "";
+  const cracks = Array.from({ length: 60 }, () => {
+    const x = px(edges.minX) + random() * (px(edges.maxX) - px(edges.minX));
+    const y = pz(edges.minZ) + random() * (pz(edges.maxZ) - pz(edges.minZ));
+    const a = 14 + random() * 22;
+    return `<path d="M${x} ${y} l${a} ${-4 + random() * 8} l${a * 0.5} ${4 + random() * 6}" fill="none" stroke="#5f587c" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>`;
+  }).join("");
+  const gates = spec.portals.filter((portal) => portal.side === "E" || portal.side === "W");
+  const pathZ = gates.length > 0 ? gates[0].z : (edges.minZ + edges.maxZ) / 2;
+  const path = `M${px(art.minX)} ${pz(pathZ)} C${px(edges.minX / 2)} ${pz(pathZ) + 22} ${px(edges.maxX / 2)} ${pz(pathZ) - 22} ${px(art.maxX)} ${pz(pathZ)}`;
+  const rock = blocks
+    .filter((block) => block.shape === "box")
+    .map((block) => {
+      const left = px(Math.max(block.minX, art.minX - 1));
+      const right = px(Math.min(block.maxX, art.maxX + 1));
+      const top = pz(Math.max(block.minZ, art.minZ - 1));
+      const bottom = pz(Math.min(block.maxZ, art.maxZ + 1));
+      const facets = Array.from({ length: Math.round((right - left) / 40) }, () => {
+        const x = left + random() * (right - left - 30);
+        const y = top + 10 + random() * Math.max(10, bottom - top - 40);
+        return `<path d="M${x} ${y} l26 10 l-8 24 l-28 -6 Z" fill="${random() > 0.5 ? "#5d567a" : "#443e5e"}"/>`;
+      }).join("");
+      return `<rect x="${left}" y="${top}" width="${right - left}" height="${bottom - top}" rx="18" fill="#4f486b" stroke="${INK}" stroke-width="5"/>${facets}`;
+    })
+    .join("");
+  const stones = Array.from({ length: 34 }, () => {
+    const x = px(edges.minX + 0.6) + random() * (px(edges.maxX - 0.6) - px(edges.minX + 0.6));
+    const y = pz(edges.minZ + 0.6) + random() * (pz(edges.maxZ - 0.6) - pz(edges.minZ + 0.6));
+    const r = 6 + random() * 8;
+    return `<ellipse cx="${x}" cy="${y + r * 0.5}" rx="${r * 1.25}" ry="${r * 0.4}" fill="${INK}" opacity="0.25"/><ellipse cx="${x}" cy="${y}" rx="${r}" ry="${r * 0.68}" fill="#a49cc0" stroke="${INK}" stroke-width="2.5"/>`;
+  }).join("");
+  const roof = `M0 0 H${W} V${pz(edges.minZ) - 6} ${Array.from({ length: 21 }, (_, n) => `Q${W - n * (W / 21) - W / 42} ${pz(edges.minZ) + (n % 2 ? 18 : 2) + random() * 8} ${W - (n + 1) * (W / 21)} ${pz(edges.minZ) - 10 + random() * 12}`).join(" ")} Z`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}"><rect width="${W}" height="${H}" fill="#3e3856"/>${ground}${daylight}${cracks}<path d="${path}" fill="none" stroke="${INK}" stroke-width="64"/><path d="${path}" fill="none" stroke="#c9bfd6" stroke-width="57"/><path d="${path}" fill="none" stroke="#d8cfe2" stroke-width="32" stroke-dasharray="60 24"/>${stones}${rock}<path d="${roof}" fill="#4f486b" stroke="${INK}" stroke-width="4"/></svg>`;
+  return { svg, width: W, height: H };
+};
+
 const PICTURES = [
   { name: "light-edge.png", svg: edge(), width: 256, height: 256 },
   { name: "dark-ground.jpg", svg: field(), width: 1376, height: 768 },
   { name: "dark-stalagmite.png", svg: stalagmite, width: 300, height: 384 },
   { name: "dark-crystal.png", svg: crystal({ side: "#56749a", front: "#6c8db3", shine: "#8fb0d0", ink: INK, rays: false }), width: 300, height: 384 },
   { name: "dark-crystal-lit.png", svg: crystal({ side: "#6fdfee", front: "#9bf3fb", shine: "#f2ffff", ink: "#ffffff", rays: true }), width: 300, height: 384 },
+  { name: "field-caverns-1.jpg", ...caveField("caverns1") },
 ];
 
 const { chromium } = await import("playwright");

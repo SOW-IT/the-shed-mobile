@@ -247,10 +247,10 @@ describe("the World map's marks as you zoom", () => {
       const camera = { scale, x: 0, y: 0 };
       const named = REGIONS.flatMap((region) => {
         const where = regionTitlesFar(scale) ? region.farTitleAt : region.titleAt;
-        expect(where === null, region.title).toBe(region.places.length === 1);
+        expect(where === null, region.title).toBe(region.places.length === 1 && region.ground !== "caverns");
         return where ? [{ region, title: at(regionTitleBox(scale, region.title), onScreen(camera, where)) }] : [];
       });
-      expect(named).toHaveLength(7);
+      expect(named).toHaveLength(8);
       for (const { region, title } of named) {
         expect(title.left >= 0 && title.top >= 0 && title.right <= WIDTH * scale && title.bottom <= HEIGHT * scale, `${region.title} inside the board at ${scale.toFixed(2)}`).toBe(true);
         for (const other of named) if (other.region !== region) expect(apart(title, other.title), `${region.title} over ${other.region.title} at ${scale.toFixed(2)}`).toBe(true);

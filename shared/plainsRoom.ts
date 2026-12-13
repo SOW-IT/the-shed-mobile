@@ -4,6 +4,7 @@ import {
   arrivalSpot,
   inBounds,
   layoutRound,
+  litCrystals,
   askCast,
   askDrink,
   atSignpost,
@@ -182,8 +183,9 @@ export type ServerMessage =
   | { t: "denied" }
   /** This map has changed shape since the phone's app was published: it must update before it can play here. */
   | { t: "outdated" }
-  | { t: "state"; now: number; fighters: SentFighter[]; monsters: SeenMonster[]; events: FieldEvent[]; ack?: number }
-  | { t: "state"; d: 1; now: number; fighters: Delta[]; monsters: Delta[]; events: FieldEvent[]; ack?: number }
+  /** `lit`: a dark map's crystals lit now, and until when (left out when none are); older apps never go to one. */
+  | { t: "state"; now: number; fighters: SentFighter[]; monsters: SeenMonster[]; events: FieldEvent[]; ack?: number; lit?: Record<string, number> }
+  | { t: "state"; d: 1; now: number; fighters: Delta[]; monsters: Delta[]; events: FieldEvent[]; ack?: number; lit?: Record<string, number> }
   | { t: "saved"; level: number; exp: number; bag: number; batchExp: number; batchKills: number; batchKillsBy?: Kills; batchSpoils?: Claim["spoils"]; batchGear?: Claim["gear"] }
   | { t: "pong"; at: number }
   | { t: "skills"; skills: Learned; jobSkills?: LearnedJobSkills; jobUpgrades?: LearnedJobSkills; slots?: Slots; potions?: Potions }
@@ -839,6 +841,7 @@ export class PlainsRoom<Conn> {
     for (const m of field.monsters) monsterKinds.set(m.id, m.kind);
     for (const e of this.events) if (e.kind === "kill") monsterKinds.set(e.monster, e.monsterKind);
     const texts: FieldTexts = new WeakMap();
+    const lit = litCrystals(field);
     for (const [conn, to] of this.players) {
       const sent = fighters.map(({ fighter, profile, key }): SentFighter => {
         if (to.known.get(fighter.id) === key) return fighter;
@@ -848,7 +851,7 @@ export class PlainsRoom<Conn> {
       // The position sent is at field.now; the phone's own walk at the same
       // point is its clock on the last move plus the time since the room heard it.
       const ack = to.ack ? Math.round(to.ack.at + field.now - to.ack.heard) : undefined;
-      const whole: StateMessage = { t: "state", now: field.now, fighters: sent, monsters, events: this.events, ...(ack === undefined ? {} : { ack }) };
+      const whole: StateMessage = { t: "state", now: field.now, fighters: sent, monsters, events: this.events, ...(ack === undefined ? {} : { ack }), ...(lit ? { lit } : {}) };
       const state = filterStateFor(to.appVersion, to.ultimates ? whole : withoutUltimates(whole), monsterKinds, (version, capability) => canDraw(to, version, capability), to.upgradeSet);
       this.deps.send(conn, to.delta ? { ...state, d: 1, fighters: deltaOf(to.delta.fighters, state.fighters, PROFILE_KEYS, texts), monsters: deltaOf(to.delta.monsters, state.monsters, NO_KEYS, texts) } : state);
     }
