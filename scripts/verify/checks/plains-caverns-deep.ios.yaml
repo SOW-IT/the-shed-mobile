@@ -120,9 +120,27 @@ appId: au.org.sow.theshed
     visible:
       id: world-title
     timeout: 30000
+# Back from a map the phone turns upright again, and the Garden's title shows before it has: a tap on the map button
+# while it turns is lost (first iOS run, 13 Dec). Wait for the turn, and tap again if the map still didn't open.
+- waitForAnimationToEnd:
+    timeout: 5000
 - tapOn:
     id: world-map-open
     waitToSettleTimeoutMs: 2000
+- extendedWaitUntil:
+    visible:
+      id: world-map-window
+    timeout: 10000
+    optional: true
+- runFlow:
+    when:
+      notVisible:
+        id: world-map-window
+    commands:
+      - takeScreenshot: "${OUT}/check-plains-caverns-deep-map-retry"
+      - tapOn:
+          id: world-map-open
+          waitToSettleTimeoutMs: 2000
 - extendedWaitUntil:
     visible:
       id: world-map-window
