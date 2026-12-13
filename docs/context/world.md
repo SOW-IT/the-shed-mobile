@@ -292,6 +292,36 @@ stand, runs under the sand and bursts up in the ring, hurting whoever is still
 in it. Walk out of the ring to dodge it. The Sand Wyrm burrows too, with a
 bigger ring.
 _Avoid_: dig, tunnel
+
+**The Caverns**:
+The dark field under The Mountains, for levels 48 and up, reached through The
+Mountains 3's cave mouth (its west gate) into The Caverns 1 (Lv. 48-50,
+glow-worms). Their maps are dark (see **The dark**). On the World map they sit
+in the **Underground** inset, joined to The Mountains 3 by a dashed tunnel.
+_Avoid_: cave, dungeon, underground (as its name)
+
+**Crystal**:
+A pale stone that stands in a dark map. Hit it with a swing, a shot or a spell
+and it lights for 20 seconds, for everyone, flickering in its last 3 seconds;
+hit it again to start the 20 seconds over. It blocks the way as a tree does.
+_Avoid_: lamp, torch, lantern
+
+**Daylight**:
+The light at a cave's mouth, from the gate out: always lit. The Caverns 1's
+signpost stands in it.
+_Avoid_: sunlight, entrance light
+
+**Glow-worm**:
+The Caverns 1's monster (Lv. 49): a slow larva that inches along, its tail
+lit, so it shows in the dark. Beaten, it leaves a **puddle** of glow that lights
+the ground round it for 8 seconds. It may drop a Glow sac.
+_Avoid_: grub, larva (as its name)
+
+**Underground**:
+The World map's inset, above the island, for places under the ground: The
+Caverns.
+_Avoid_: basement, subterranean
+
 **The Outpost**:
 A traders' camp in the middle of The Ruins 2, The Highlands 3 and The
 Mountains 1, joined to each: a map with no monsters, no signpost and no
@@ -486,9 +516,11 @@ pans it.
 _Avoid_: atlas, overview (in copy)
 
 **The dark**:
-How a dark map is drawn (The Caverns, not yet in the game): its ground dim, and a soft
-**light** round each person and each lit crystal that shows it in full. Something
-outside every light is a faint shape, and a monster there shows only its eyes.
+How a dark map is drawn (The Caverns): its ground dim, and a soft **light**
+round each person, each lit crystal, a cave's daylight and a glow-worm's puddle
+that shows it in full. Something outside every light is a faint shape, and a
+monster there shows only its eyes. Auto-lock picks only monsters in a light;
+a hit lands either way.
 _Avoid_: fog of war, shadow
 
 **Cave light**:
