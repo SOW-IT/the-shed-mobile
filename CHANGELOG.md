@@ -8,6 +8,14 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.121] - 2026-12-14
+
+### Changed
+- Verify web splits a PR's checks with the times they take on CI now (the
+  Plains checks had none), into up to eight jobs instead of six: a full plan's
+  slowest check job drops from about 19 minutes to about 15, level with the
+  sweep.
+
 ## [2.17.120] - 2026-12-14
 
 ### Changed
