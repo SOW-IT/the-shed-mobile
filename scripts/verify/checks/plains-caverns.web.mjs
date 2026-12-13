@@ -32,7 +32,11 @@ const LIT_MS = 20_000;
 const FRESH_MS = 15_000;
 const SWING_MS = 5_000;
 const GATE_MS = 20_000;
+const STALL_MS = 2_000;
 const CRYSTALS = 3;
+/** Drinks a Grand Elixir (the seeded fighter's potion key) below this: a glow-worm's touch takes up to 116. */
+const DRINK_BELOW_HP = 350;
+const POTION_KEY = "1";
 const FULL = 0.99;
 
 mkdirSync(OUT, { recursive: true });
@@ -64,6 +68,8 @@ const expect = async (page, what, ok) => {
 const seen = (page) => page.evaluate(() => window.seen);
 
 const stepWith = async (page, keys) => {
+  const { me } = await seen(page);
+  if (me && !me.dead && me.hp < DRINK_BELOW_HP) await page.keyboard.press(POTION_KEY);
   for (const key of keys) await page.keyboard.down(key);
   await page.waitForFunction((at) => window.seen.now >= at, (await page.evaluate(() => window.seen.now)) + STEP_MS);
   for (const key of keys) await page.keyboard.up(key);
@@ -83,16 +89,30 @@ const walkTo = async (page, to, minusZ) => {
   return false;
 };
 
-/** Walks onto the gate to `to` and waits there until the map is `title`. */
+/**
+ * Walks onto the gate to `to` and stands there until the map is `title`. A glow-worm's touch knocks the Warrior off a
+ * gate and starts its count again (one CI run in three, #935), so while the map hasn't changed it walks back on.
+ */
 const throughGate = async (page, to, title, minusZ) => {
   const gate = (await seen(page)).ground.gates.find((g) => g.to === to);
-  if (!gate || !(await walkTo(page, gate, minusZ))) return false;
-  return page
-    .getByTestId("plains-minimap")
-    .getByText(title, { exact: true })
-    .waitFor({ timeout: GATE_MS })
-    .then(() => true)
-    .catch(() => false);
+  if (!gate) return false;
+  const arrived = page.getByTestId("plains-minimap").getByText(title, { exact: true });
+  const until = Date.now() + GATE_MS + WALK_MS;
+  while (Date.now() < until) {
+    if ((await arrived.count()) > 0) return true;
+    const { me } = await seen(page);
+    // Between two maps there is no Warrior for a moment: the next map's title is what to wait for.
+    if (!me)
+      return arrived
+        .waitFor({ timeout: GATE_MS })
+        .then(() => true)
+        .catch(() => false);
+    if (me.dead) return false;
+    if (Math.hypot(gate.x - me.x, gate.z - me.z) > NEAR) await walkTo(page, gate, minusZ);
+    // A step on the room's clock, or less if the clock stops: the map changing ends its frames.
+    else await page.waitForFunction((at) => window.seen.now >= at, (await page.evaluate(() => window.seen.now)) + STEP_MS, { timeout: STALL_MS }).catch(() => {});
+  }
+  return (await arrived.count()) > 0;
 };
 
 /** Whether `testId` shows in full: neither it nor anything round it still fading in (a menu card pops in). */

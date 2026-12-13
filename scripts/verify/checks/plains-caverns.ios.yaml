@@ -20,6 +20,20 @@ appId: au.org.sow.theshed
 - extendedWaitUntil:
     visible: "Sign in"
     timeout: 30000
+    optional: true
+# Run straight after plains-dark, the first sign-out link once didn't take (13 Dec, still signed in on People): send
+# it again, then insist.
+- runFlow:
+    when:
+      notVisible: "Sign in"
+    commands:
+      - openLink: "theshedmobile://e2e-auth?signout=1"
+      - waitForAnimationToEnd:
+          timeout: 8000
+      - openLink: "theshedmobile://org"
+- extendedWaitUntil:
+    visible: "Sign in"
+    timeout: 30000
 - openLink: "theshedmobile://e2e-auth?email=sweep.person248%40sow.org.au&secret=verify-only-secret"
 - waitForAnimationToEnd:
     timeout: 8000
