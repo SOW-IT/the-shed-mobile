@@ -323,6 +323,20 @@ describe("the Crystal Spider (docs/plains/plans/caverns.md, \"The Crystal Spider
     expect(hawkHeight(spider, at + (drop?.drop.windupMs ?? 0) + (drop?.drop.flightMs ?? 0))).toBeCloseTo(0, 5);
   });
 
+  test("on the roof with whoever it chased beaten, it drops on the nearest of the rest", () => {
+    const { field, spider } = spiderField();
+    const at = PLAINS.caverns4.boss?.at ?? { x: 0, z: 0 };
+    fighter(field, "far", { x: at.x, z: at.z + 6 });
+    fighter(field, "near", { x: at.x, z: at.z - 3 });
+    spider.nextLightsOutAt = field.now;
+    run(field, 1600);
+    expect(onRoof(spider, field.now)).toBe(true);
+    field.fighters.me.dead = true;
+    run(field, 1000);
+    expect(spider.move?.kind).toBe("drop");
+    expect(distance(spider.move?.to ?? spider, field.fighters.near)).toBeLessThan(0.01);
+  });
+
   test("on the roof with nobody left to drop on, it comes down where it is", () => {
     const { field, spider } = spiderField();
     spider.nextLightsOutAt = field.now;
