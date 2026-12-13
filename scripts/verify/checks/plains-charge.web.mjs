@@ -42,7 +42,7 @@ const RUNS = `${OUT}/.plains-charge-runs`;
 const run = existsSync(RUNS) ? Number(readFileSync(RUNS, "utf8")) || 0 : 0;
 writeFileSync(RUNS, String(run + 1));
 if (run >= CHARGE_PEOPLE.length) {
-  console.log(`✘ run ${run + 1}: the seed has ${CHARGE_PEOPLE.length} Charge fighters, one a run, and each has been hurt now. Seed again for more runs.`);
+  console.log(`✘ run ${run + 1}: the seed has ${CHARGE_PEOPLE.length} Charge fighters, one a run, and each has been hurt now. Seed again and delete ${RUNS} for more runs (verify starts each run with an empty ${OUT}).`);
   process.exit(1);
 }
 const browser = await chromium.launch();

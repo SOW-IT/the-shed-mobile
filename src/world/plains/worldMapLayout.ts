@@ -14,6 +14,12 @@ type LockedSpot = At & { id: string; title: string; note: string; closed: string
 export const WIDTH = 810;
 export const HEIGHT = 765;
 /**
+ * The board's height before the island (308), which the opening zoom is still worked out from (`worldMapZoom`), so the
+ * map opens at the size it did: 1 on a landscape phone, up to 1.4 on a tall screen. Worked out from HEIGHT, a phone
+ * held upright opened at 1 instead of 1.4 (CodeRabbit on #931).
+ */
+export const OPENING_HEIGHT = 308;
+/**
  * One island (docs/plains/plans/map-layouts.md, "The World map"; Daniel, 13 Dec 2026: "more a square where the areas
  * curve around"). A road leaves each map on the side its gate is on there, so a spot moves only together with that plan.
  */

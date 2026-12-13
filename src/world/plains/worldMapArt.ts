@@ -1,7 +1,7 @@
 import { PLAINS } from "../../../shared/plains";
 import { mapArt as c } from "../palette";
 import { HEIGHT, LOCKED_SPOTS, type MapPlace, REGIONS, ROADS, SPOTS, WIDTH } from "./worldMapLayout";
-import { type Box, regionTitleBox, spotBoxes } from "./worldMapView";
+import { type Box, MIN_SCALE, regionTitleBox, spotBoxes } from "./worldMapView";
 
 type P = { x: number; y: number };
 type Region = (typeof REGIONS)[number];
@@ -170,6 +170,8 @@ const titleOf = (place: MapPlace) => (place === "garden" ? "The Garden" : PLAINS
 
 const shift = (box: Box, by: P, grow: number): Box => ({ left: box.left + by.x - grow, right: box.right + by.x + grow, top: box.top + by.y - grow, bottom: box.bottom + by.y + grow });
 
+const onBoard = (box: Box, scale: number): Box => ({ left: box.left / scale, right: box.right / scale, top: box.top / scale, bottom: box.bottom / scale });
+
 export const keepOut = (): Box[] => [
   ...(Object.keys(SPOTS) as MapPlace[]).flatMap((place) => {
     const boxes = spotBoxes(1, titleOf(place));
@@ -180,6 +182,9 @@ export const keepOut = (): Box[] => [
     return [boxes.dot, ...boxes.labels].map((box) => shift(box, spot, KEEP_CLEAR));
   }),
   ...REGIONS.flatMap((region) => (region.titleAt ? [shift(regionTitleBox(1, region.title), region.titleAt, KEEP_CLEAR)] : [])),
+  // Zoomed far out the name is a plain word with no paper behind it, so nothing drawn may show through it. Its box is
+  // in screen points: on the board it is largest at the least zoom.
+  ...REGIONS.flatMap((region) => (region.farTitleAt ? [shift(onBoard(regionTitleBox(MIN_SCALE, region.title), MIN_SCALE), region.farTitleAt, KEEP_CLEAR)] : [])),
 ];
 
 /** Whether something standing at `p`, `r` each way and `tall` high, covers any of a box. */

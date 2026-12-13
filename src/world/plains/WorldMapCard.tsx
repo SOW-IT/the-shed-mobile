@@ -10,7 +10,7 @@ import { usePanelInsets } from "./MenuPanel";
 import { PopIn } from "./PopIn";
 import { TapBox } from "./TapBox";
 import { CARD_PADDING, mapWindowHeight, mapWindowWidth, worldBoardWidth, worldMapZoom } from "./hudLayout";
-import { HEIGHT, LOCKED_SPOTS, type MapPlace, peopleOn, REGIONS, regionOf, SPOTS, WIDTH } from "./worldMapLayout";
+import { HEIGHT, LOCKED_SPOTS, OPENING_HEIGHT, type MapPlace, peopleOn, REGIONS, regionOf, SPOTS, WIDTH } from "./worldMapLayout";
 import {
   type Camera,
   canZoom,
@@ -76,7 +76,7 @@ export const WorldMapCard = ({ here, onClose, teleport, counts }: { here: "garde
   const [laidOut, setLaidOut] = useState<{ width: number; height: number } | null>(null);
   const whole = laidOut ?? screen;
   const room = { width: Math.max(0, whole.width - safe.left - safe.right), height: whole.height };
-  const startScale = worldMapZoom(room.height, HEIGHT);
+  const startScale = worldMapZoom(room.height, OPENING_HEIGHT);
   const window = { width: mapWindowWidth(room.width, worldBoardWidth(room.width, WIDTH * startScale)), height: mapWindowHeight(room.height, HEIGHT * startScale) };
   const range = zoomRange(window, startScale);
   const hereAt = here ? SPOTS[here] : null;
@@ -246,7 +246,7 @@ export const WorldMapCard = ({ here, onClose, teleport, counts }: { here: "garde
                       {mine && detail === "full" ? (
                         <View style={[styles.here, sized.here]} testID="world-map-here">
                           <Ionicons name="location" size={sized.hereIcon} color={hud.onAccent} />
-                          <Text style={[styles.hereText, sized.hereText]} numberOfLines={1}>You are here</Text>
+                          <Text style={[styles.hereText, sized.hereText]} numberOfLines={1} maxFontSizeMultiplier={1}>You are here</Text>
                         </View>
                       ) : null}
                       {mine && detail === "compact" ? <View style={[styles.hereRing, sized.hereRing]} testID="world-map-here" /> : null}
@@ -347,7 +347,8 @@ const sizesFor = (m: number, titleM: number, spacing: number) => ({
   titleM,
   fieldLabelWrap: { height: REGION_TITLE_TALL * titleM, borderRadius: (REGION_TITLE_TALL / 2) * titleM },
   fieldLabel: { fontSize: REGION_TITLE_FONT * titleM, letterSpacing: spacing * titleM },
-  // As wide as `spotBoxes` says: left to itself it takes the place's name's width, and wrapped over a short one.
+  // As wide as `spotBoxes` says: left to itself it takes the place's name's width, and wrapped over a short one. Its
+  // label keeps its size whatever the system text size, or it would spill out of it (it grows with zoom instead).
   here: { top: -26 * m, width: 90 * m },
   hereIcon: 12 * m,
   hereText: { fontSize: readable(10 * m) },
