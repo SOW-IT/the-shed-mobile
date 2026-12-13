@@ -576,7 +576,8 @@ Where it differs from the plan above:
 - **Which crystals are lit** is `Field.lit`, a crystal's id to the room's time it goes out, sent in every `state`
   message while any is lit (at most three numbers), and left out otherwise; there is no `lit` event. A hit lights
   a crystal when it is ahead of the swing within the weapon's reach plus a trunk, as a swing reaches a tree; a cast
-  lights it the same way from where it lands.
+  lights it the same way as it starts, and an area skill (Cleave and Crushing Blow's arc, a ring such as Whirlwind's)
+  lights what its own shape reaches when it lands.
 - **The minimap marks each crystal** with a small diamond, lit or not, so it can be found in the dark.
 - **Art**: the glow-worm, beaten and standing, and the Glow sac are painted (Gemini). The Caverns 1's field and the
   crystals are stand-ins drawn by `scripts/plains-cave-art.mjs`, the field from the map's layout so its rock and the

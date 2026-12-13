@@ -56,6 +56,8 @@ import {
   MOUNTAINS_PERSON,
   BOSS_YETI_FIGHTER,
   CAVERNS_IOS_PERSON,
+  CAVERNS_KIT,
+  CAVERNS_LEVEL,
   CAVERNS_PERSON,
   BOSS_FIGHTER_POTIONS,
   FLYERS_PEOPLE,
@@ -231,6 +233,14 @@ describe("the Plains checks' fighters", () => {
     const flyers = rows().plainsProfiles.filter((profile) => FLYERS_PEOPLE.some((i) => person(i).email === profile.email));
     expect(flyers).toHaveLength(FLYERS_PEOPLE.length);
     for (const row of flyers) expect(row).toMatchObject({ level: 50, job: "warrior", kills: 0, deaths: 0 });
+  });
+
+  test("the Caverns checks' Warriors wear what they're seeded with: each piece is for their level, so joining keeps it on", () => {
+    for (const who of [CAVERNS_PERSON, CAVERNS_IOS_PERSON]) {
+      const row = rows().plainsProfiles.find((profile) => profile.email === person(who).email);
+      expect(row).toMatchObject({ level: CAVERNS_LEVEL, job: "warrior", ...CAVERNS_KIT });
+      for (const id of Object.values(row.equipped)) expect(canEquip(id, row.level, row.job), id).toBe(true);
+    }
   });
 
   test("the flyers check's Warrior can't kill a bat or an eagle with one hit, not even its hardest critical", () => {

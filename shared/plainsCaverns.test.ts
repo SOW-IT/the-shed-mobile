@@ -20,6 +20,7 @@ import {
   QUESTS,
   recommendedLabel,
   STEP_MS,
+  SWORD_REACH,
   TREE_EDGE_CLEAR,
   TREE_TRUNK,
   walkStep,
@@ -28,6 +29,7 @@ import {
   type MonsterKind,
 } from "./plains";
 import { isBlocked } from "./plainsGround";
+import { cleaveArea, JOB_BASICS } from "./plainsJobs";
 
 const START = 50_000;
 const LEVEL = 49;
@@ -194,6 +196,27 @@ describe("crystals: any hit lights one for everyone, for 20 seconds (caverns.md,
     askCast(field, "me", "dash", "cast", { x: 1, z: 0 });
     advance(field, field.now + STEP_MS);
     expect(litCrystals(field)?.[CRYSTAL.id]).toBeGreaterThan(field.now);
+  });
+
+  // CodeRabbit on #935: the cast's start lit only within a swing's reach, so a charged Cleave reaching further missed it.
+  test("an area skill lights what its own shape reaches: a fully charged Cleave from past a swing's reach", () => {
+    const from = 2.6;
+    const swingReach = Math.max(SWORD_REACH, JOB_BASICS.warrior.reach) + TREE_TRUNK;
+    expect(from).toBeGreaterThan(swingReach);
+    expect(from).toBeLessThan(cleaveArea(1, Number.POSITIVE_INFINITY).reach + TREE_TRUNK);
+    const cleaveFrom = (west: number) => {
+      const field = quiet();
+      addFighter(field, newFighter("me", { level: LEVEL, exp: 0 }, { x: CRYSTAL.x - west, z: CRYSTAL.z }, field.now, undefined, {}, [], "warrior", [{ id: "cleave", level: 1 }]));
+      field.fighters.me.heading = EAST;
+      askCast(field, "me", "cleave", "charge", { x: 1, z: 0 });
+      advance(field, field.now + 3000);
+      askCast(field, "me", "cleave", "release", { x: 1, z: 0 }, false, 3000);
+      advance(field, field.now + 1000);
+      return litCrystals(field)?.[CRYSTAL.id] ?? 0;
+    };
+    expect(cleaveFrom(from)).toBeGreaterThan(START);
+    // Past the Cleave's own reach it lights nothing.
+    expect(cleaveFrom(cleaveArea(1, Number.POSITIVE_INFINITY).reach + TREE_TRUNK + 0.4)).toBe(0);
   });
 
   test("an Archer's arrow lights one from further off, as far as the arrow reaches", () => {

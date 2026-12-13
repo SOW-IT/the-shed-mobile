@@ -2966,6 +2966,26 @@ const lightCrystals = (field: Field, by: Spot & { heading: number }, job: Job | 
   }
 };
 
+/**
+ * An area skill's hit lights the crystals in its own shape, measured to each crystal's edge as a swing is: Cleave's
+ * and Crushing Blow's arc at the size they were released at, a ring round where it lands. A charged Cleave reaches
+ * further than a swing (CodeRabbit on #935). Skills that pick out one monster, or fly in a line, light only what the
+ * cast's start reaches (`lightCrystals`).
+ */
+const lightCrystalsInArea = (field: Field, f: Fighter, cast: Cast, skill: JobSkillId, middle: Spot) => {
+  const crystals = PLAINS[field.map].cave?.crystals.map((crystal, id) => ({ id, x: crystal.x, z: crystal.z, bornAt: -Infinity, crystal: crystal.id }));
+  if (!crystals) return;
+  const lit =
+    skill === "fanofknives" || skill === "bladestorm" || skill === "novastep"
+      ? ringTargets(field.now, middle, crystals, jobRadius(skill, cast.level) + TREE_TRUNK)
+      : skill === "whirlwind"
+        ? ringTargets(field.now, middle, crystals, (cast.size ?? 0) + TREE_TRUNK)
+        : skill === "cleave" || skill === "crushingblow"
+          ? arcTargets(field.now, { x: f.x, z: f.z, heading: cast.heading }, crystals, (cast.size ?? 0) + TREE_TRUNK)
+          : [];
+  for (const { crystal } of lit) field.lit = { ...field.lit, [crystal]: field.now + CRYSTAL_LIT_MS };
+};
+
 /** The crystals lit now, and until when; null on a map with none lit. */
 export const litCrystals = (field: Pick<Field, "lit" | "now">): Record<string, number> | null => {
   if (!field.lit) return null;
@@ -3521,6 +3541,7 @@ const landJobHit = (field: Field, f: Fighter, cast: Cast, n: number, events: Fie
   }
   const seen = seenBy(field, f, ledRewind(f));
   const middle = { x: cast.spot?.x ?? f.x, z: cast.spot?.z ?? f.z };
+  lightCrystalsInArea(field, f, cast, skill, middle);
   if (skill === "crushingblow") {
     landCrushingBlow(field, f, cast, seen, prefix, events);
     return;
