@@ -28,7 +28,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { AccessibilityInfo, Platform, Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } from "react-native";
 import Reanimated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withTiming } from "react-native-reanimated";
 import { CafeBoardView } from "./cafe/CafeBoards";
-import { GameGlyph, GameTiles, SideToken } from "./cafe/CafeParts";
+import { GameGlyph, GameTiles, SideToken, useTurnColours } from "./cafe/CafeParts";
 import { useCafeTheme } from "./cafe/cafeTheme";
 import { type BackGuard, useLeaveAsk } from "./useLeaveAsk";
 
@@ -109,6 +109,7 @@ const Plate = ({
   bot?: boolean;
 }) => {
   const c = useCafeTheme();
+  const turnColours = useTurnColours(kind, side);
   const end = side === "b";
   // On a narrow phone (an iPhone SE) a score and "Your go" don't both fit
   // beside the name; the lit plate and the turn bar already say whose go it is.
@@ -135,7 +136,7 @@ const Plate = ({
             </View>
           ) : null}
           {active && roomy ? (
-            <Text style={[styles.yourGo, { color: c[side].turn }]} numberOfLines={1}>
+            <Text style={[styles.yourGo, { color: turnColours.words }]} numberOfLines={1}>
               {bot ? "Thinking" : "Your go"}
             </Text>
           ) : null}
@@ -177,9 +178,9 @@ const EndCard = ({ title, win, onRematch, onPicker, calm, score }: { title: stri
   );
 };
 
-/** On a screen shorter than this, Quarti leaves out its name and the turn
- * bar: its board and both players' pieces take the room, and the lit plate
- * and the words under the board say whose go it is.
+/** On a screen shorter than this, the 3D games leave out their name and the
+ * turn bar: the board and the pieces take the room, and the lit plate and the
+ * words under the board say whose go it is.
  */
 const SHORT_SCREEN = 700;
 
@@ -188,10 +189,12 @@ const LocalGame = ({ game, names, onMove, onRename, onRematch, onPicker }: { gam
   const calm = useReducedMotion();
   const { width, height } = useWindowDimensions();
   const live = game.winner === null;
+  const on3d = game.kind === "alike" || game.kind === "stones";
   const turn = game.board.turn;
+  const turnColours = useTurnColours(game.kind, turn);
   // Mancala stands on end, as tall as it needs, so it takes the width; so do
-  // Memory Match's cards and Quarti's board, which shorten to the room left.
-  const boardSize = game.kind === "mancala" || game.kind === "memoryMatch" || game.kind === "alike" ? Math.min(440, width - 28) - 32 : Math.max(240, Math.min(Math.min(440, width - 28) - 32, height - 330));
+  // Memory Match's cards and the 3D boards, which shorten to the room left.
+  const boardSize = game.kind === "mancala" || game.kind === "memoryMatch" || on3d ? Math.min(440, width - 28) - 32 : Math.max(240, Math.min(Math.min(440, width - 28) - 32, height - 330));
   const winner = game.winner !== null && game.winner !== "draw" ? game.winner : null;
   const boxes = (side: Side) => cafeScore(game.kind, game.board, side);
   const scored = boxes("a") !== null;
@@ -202,7 +205,7 @@ const LocalGame = ({ game, names, onMove, onRename, onRematch, onPicker }: { gam
   }, [passNote]);
   return (
     <View style={[styles.sheet, { backgroundColor: c.sheet, borderColor: c.sheetEdge }]} testID="cafe-local-game">
-      {game.kind === "alike" && height < SHORT_SCREEN ? null : (
+      {on3d && height < SHORT_SCREEN ? null : (
         <View style={styles.head}>
           <GameGlyph kind={game.kind} />
           <Text style={[styles.title, { color: c.text }]} accessibilityRole="header">
@@ -215,10 +218,10 @@ const LocalGame = ({ game, names, onMove, onRename, onRematch, onPicker }: { gam
         <Text style={[styles.vs, { color: c.faint }]}>vs</Text>
         <Plate kind={game.kind} side="b" names={names} active={live && turn === "b"} winner={winner === "b"} boxes={boxes("b")} onRename={onRename} calm={calm} bot={game.bot === "b"} />
       </View>
-      {live && !(game.kind === "alike" && height < SHORT_SCREEN) ? (
+      {live && !(on3d && height < SHORT_SCREEN) ? (
         <View style={[styles.passBar, { backgroundColor: c.activeBg, borderColor: c.activeEdge }]}>
           <SideToken kind={game.kind} side={turn} size={16} />
-          <Text style={[styles.passText, { color: c[turn].turn }]} numberOfLines={1} testID="cafe-local-turn">
+          <Text style={[styles.passText, { color: turnColours.words }]} numberOfLines={1} testID="cafe-local-turn">
             {localTurnWords(game, names)}
           </Text>
         </View>
@@ -237,7 +240,7 @@ const LocalGame = ({ game, names, onMove, onRename, onRematch, onPicker }: { gam
           {passNote}
         </Text>
       ) : null}
-      <CafeBoardView kind={game.kind} board={game.board} side={game.kind === "alike" && game.bot ? otherSide(game.bot) : turn} canMove={live && !botsTurn(game)} onMove={onMove} size={boardSize} room={height - 330} calm={calm} winner={winner} />
+      <CafeBoardView kind={game.kind} board={game.board} side={on3d && game.bot ? otherSide(game.bot) : turn} canMove={live && !botsTurn(game)} onMove={onMove} size={boardSize} room={height - 330} calm={calm} winner={winner} />
       {game.winner !== null ? (
         <EndCard
           title={localResultWords(game.winner, names)}

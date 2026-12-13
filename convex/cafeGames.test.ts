@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { asUser, newConvex, PINNED_NOW, type T } from "../test/convexFixture";
+import { packStack, packStoneMove, stackOf, type StoneDirection, type StoneKind } from "../shared/cafeStones";
 import { SEATS } from "../shared/world";
 import { alikeOwner, alikePlace } from "../shared/cafeAlike";
 import { CAFE_AWAY_GRACE_MS, CAFE_CHALLENGE_MS, CAFE_GAME_ORDER, CAFE_KEEP_MS, CAFE_QUIET_MS, CAFE_TURN_MS, CAFE_WATCH_TOUCH_MS, CAFE_WATCH_TTL_MS, CAFE_WATCH_WRITE_MS, newBoard } from "../shared/cafeGames";
@@ -1085,5 +1086,104 @@ describe("Quarti", () => {
       expect(seen?.game).toMatchObject({ result: { winner: "a", why: "played" }, board: { line: [0, 1, 2, 3] } });
     }
     expect((await rows(t)).records.filter((row) => row.kind === "alike").map(({ wins, losses }) => [wins, losses])).toEqual(expect.arrayContaining([[1, 0], [0, 1]]));
+  });
+});
+
+describe("Tac", () => {
+  const place = (square: number, kind: StoneKind = "flat") => packStoneMove({ type: "place", square, kind });
+  const slide = (from: number, direction: StoneDirection, ...drops: number[]) => packStoneMove({ type: "slide", from, direction, drops });
+  const play = async (who: { who: ReturnType<typeof asUser> }, gameId: Id<"cafeGames">, move: number) => await who.who.mutation(api.cafeGames.move, { gameId, move });
+  const refused = (reason: string) => ({ ok: false, reason });
+
+  test("an older app can't accept or watch it, even one that has Quarti; a new one can", async () => {
+    const { t, anna, ben, cara } = await trio();
+    const older = CAFE_GAME_ORDER.filter((kind) => kind !== "stones");
+    await anna.who.mutation(api.cafeGames.challenge, { to: ben.memberId, kind: "stones" });
+    const answer = { challengeId: (await rows(t)).challenges[0]._id, accept: true };
+    expect(await ben.who.mutation(api.cafeGames.respond, answer)).toEqual(refused("Update your app to play that one."));
+    expect(await ben.who.mutation(api.cafeGames.respond, { ...answer, plays: older })).toEqual(refused("Update your app to play that one."));
+    expect(await ben.who.mutation(api.cafeGames.respond, { ...answer, plays: [...CAFE_GAME_ORDER] })).toEqual({ ok: true });
+    const gameId = (await rows(t)).games[0]._id;
+    expect(await cara.who.mutation(api.cafeGames.watch, { gameId, visit: "old", plays: older })).toEqual(refused("Update your app to watch that one."));
+    expect(await cara.who.mutation(api.cafeGames.watch, { gameId, visit: "new", plays: [...CAFE_GAME_ORDER] })).toEqual({ ok: true });
+  });
+
+  test("turns away every kind of illegal move, and the board stays as it was", async () => {
+    const { t, anna, ben, cara, gameId } = await startGame("stones");
+    expect(await play(anna, gameId, slide(3, 1, 1))).toEqual(refused("That stack isn't yours."));
+    expect(await play(ben, gameId, place(3))).toEqual(refused("It's not your turn."));
+    expect(await play(cara, gameId, place(3))).toEqual(refused("That isn't your game."));
+    expect(await play(anna, gameId, place(10))).toEqual({ ok: true });
+    expect(await play(ben, gameId, place(10))).toEqual(refused("You can't go there."));
+    expect(await play(ben, gameId, place(3))).toEqual({ ok: true });
+    // Anna's stone is on 10 and Ben's on 3.
+    expect(await play(anna, gameId, place(3))).toEqual(refused("You can't go there."));
+    expect(await play(anna, gameId, slide(3, 1, 1))).toEqual(refused("That stack isn't yours."));
+    expect(await play(anna, gameId, slide(10, 3, 1))).toEqual(refused("That stack can't go there."));
+    expect(await play(anna, gameId, slide(10, 1, 2))).toEqual(refused("That stack can't go there."));
+    for (const nonsense of [75, -1, 1.5, 1e12]) expect(await play(anna, gameId, nonsense)).toEqual(refused("You can't go there."));
+    expect(await play(anna, gameId, place(11, "cap"))).toEqual({ ok: true });
+    expect(await play(ben, gameId, place(12, "standing"))).toEqual({ ok: true });
+    expect(await play(anna, gameId, place(0, "cap"))).toEqual(refused("You have none of those left."));
+    expect(await play(anna, gameId, slide(10, 1, 1))).toEqual(refused("That stack can't go there."));
+    expect((await boardOf(t, gameId)).moves).toBe(4);
+    expect(await play(anna, gameId, slide(11, 1, 1))).toEqual({ ok: true });
+    const { board } = await boardOf(t, gameId);
+    expect(stackOf(board.cells[12])).toEqual({ owners: [2, 1], top: "cap" });
+    expect(board.quiet).toBe(1);
+  });
+
+  test("the timeout makes a legal move for whoever ran out, and the other player gets a whole clock", async () => {
+    const { t, anna, gameId } = await startGame("stones");
+    await play(anna, gameId, place(0));
+    later(CAFE_TURN_MS);
+    await t.mutation(internal.cafeGames.timeout, { gameId, moves: 1 });
+    const row = await boardOf(t, gameId);
+    expect(row.board).toMatchObject({ turn: "a", missed: { a: 0, b: 1 } });
+    expect(row.board.cells.filter((cell) => cell !== 0).map((cell) => stackOf(cell))).toHaveLength(2);
+    expect(row.turnEndsAt).toEqual(near(Date.now() + CAFE_TURN_MS));
+    // The move it timed out on has gone, so a late one for it is out of turn.
+    expect((await rows(t)).games[0].endedAt).toBeUndefined();
+  });
+
+  test("a late move is left to the timeout, and one right on time counts", async () => {
+    const { t, anna, ben, gameId } = await startGame("stones");
+    vi.setSystemTime((await boardOf(t, gameId)).turnEndsAt);
+    expect(await play(anna, gameId, place(0))).toEqual({ ok: true });
+    const row = await boardOf(t, gameId);
+    vi.setSystemTime(row.turnEndsAt + 1);
+    expect(await play(ben, gameId, place(24))).toEqual(refused("Time's up."));
+    expect(await boardOf(t, gameId)).toEqual(row);
+    await t.mutation(internal.cafeGames.timeout, { gameId, moves: row.moves });
+    expect((await boardOf(t, gameId)).board).toMatchObject({ turn: "a", missed: { a: 0, b: 1 } });
+  });
+
+  test("a path wins for both to see, and a rematch starts empty", async () => {
+    const { t, anna, ben, gameId } = await startGame("stones");
+    // A corner each; then Anna lays the middle row and Ben the one behind it.
+    const game = [place(0), place(24), place(10), place(20, "standing"), place(11), place(21), place(12), place(22), place(13), place(23), place(14)];
+    for (const [i, move] of game.entries()) expect(await play(i % 2 === 0 ? anna : ben, gameId, move)).toEqual({ ok: true });
+    for (const who of [anna, ben]) {
+      const seen = await who.who.query(api.cafeGames.mine, {});
+      expect(seen?.game).toMatchObject({ kind: "stones", result: { winner: "a", why: "played" }, board: { line: [10, 11, 12, 13, 14] } });
+    }
+    expect(await play(ben, gameId, place(1))).toEqual(refused("That game's over."));
+    await anna.who.mutation(api.cafeGames.rematch, { gameId });
+    await ben.who.mutation(api.cafeGames.rematch, { gameId });
+    const next = (await rows(t)).games.find((each) => each._id !== gameId);
+    // Ben went second, so now he goes first.
+    expect(next).toMatchObject({ kind: "stones", a: BEN, b: ANNA });
+    if (next) expect((await boardOf(t, next._id)).board).toMatchObject({ turn: "a", cells: newBoard("stones").cells });
+  });
+
+  test("a game begun when first goes placed the other player's stone carries on", async () => {
+    const { t, anna, ben, gameId } = await startGame("stones");
+    await play(anna, gameId, place(3));
+    const row = await boardOf(t, gameId);
+    // As the old rule left it: Anna's first go put down one of Ben's.
+    await t.run((ctx) => ctx.db.patch("cafeBoards", row._id, { board: { ...row.board, cells: row.board.cells.map((cell, square) => (square === 3 ? packStack({ owners: [2], top: "flat" }) : cell)) } }));
+    expect(await play(ben, gameId, place(4))).toEqual({ ok: true });
+    expect(await play(anna, gameId, place(8))).toEqual({ ok: true });
+    expect((await boardOf(t, gameId)).board.cells.slice(3, 9).map((cell) => stackOf(cell).owners)).toEqual([[2], [2], [], [], [], [1]]);
   });
 });

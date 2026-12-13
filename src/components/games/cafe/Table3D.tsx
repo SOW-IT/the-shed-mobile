@@ -10,7 +10,7 @@
 // when it comes to rest, to move the squares a screen reader finds.
 
 import { nearness, project, quarterOf, RIM, SHADOW, shadowTip, SLAB, SQUASH, squareCentre, tableFor, turned, type Solid } from "@/lib/games/table3d";
-import { dragged, gripped, isStraight, nextQuarter, REST_EYE, squareUnder, straightened, zoomedAt, type Eye, type Frame, type Grip, type Touch } from "@/lib/games/tableView";
+import { dragged, gripped, isStraight, nextQuarter, REST_EYE, squareUnder, straightened, TILTS, zoomedAt, type Eye, type Frame, type Grip, type Touch } from "@/lib/games/tableView";
 import { domNode } from "@/lib/webOnly";
 import { worldColours } from "@/worldColours";
 import Ionicons from "@expo/vector-icons/Ionicons";
@@ -30,10 +30,14 @@ const DIM = 0.35;
 const MIN_TARGET = 44;
 /** Zoomed in, the board is cut off this far outside its view, so a shadow at the edge isn't cut at rest. */
 const SPILL = 6;
+/** How far in it's zoomed when a stack taller than `tallest` no longer shows above the view. */
+const STACKS_CUT_AT = 1.25;
 /** How much a notch of a mouse wheel zooms, and a trackpad's pinch, which comes as smaller steps. */
 const WHEEL_ZOOM = 0.002;
 const PINCH_ZOOM = 0.01;
 const WHEEL_REST_MS = 120;
+/** In front of every piece. */
+const MARK_ORDER = 1000;
 
 /**
  * How the table is seen, for a game to keep and give to `Table3D`: `left`
@@ -239,6 +243,8 @@ type Props = {
   /** Squares lit up (a winning line), and the one last played. */
   lit?: readonly number[];
   last?: number;
+  /** Squares to mark with a dot over whatever stands on them, where a tap belongs. */
+  marks?: readonly number[];
   /** Whether taps on squares do anything. The board can be moved either way. */
   enabled: boolean;
   /** Whether a tap on this square does something. */
@@ -249,16 +255,18 @@ type Props = {
    * The piece to show on a square before it counts, and what it would stand
    * on. With one, a first tap only aims at a square, and a tap on the square
    * aimed at plays it. A mouse aims by pointing, so its one click plays. The game
-   * keeps `aimed`, and forgets it when it's no longer for this move.
+   * keeps `aimed`, and forgets it when it's no longer for this move. It shows
+   * only on the squares `on` says (all of them, left out); on any other a
+   * first tap plays.
    */
-  ghost?: { solid: Solid; z?: (square: number) => number };
+  ghost?: { solid: Solid; z?: (square: number) => number; on?: (square: number) => boolean };
   aimed?: number | null;
   onAim?: (square: number | null, by: "tap" | "mouse") => void;
   calm: boolean;
   testID: string;
 };
 
-export const Table3D = ({ n, width, view, pieces, tallest, dropped, lit = [], last, enabled, open, onSquare, label, ghost, aimed = null, onAim, calm, testID }: Props) => {
+export const Table3D = ({ n, width, view, pieces, tallest, dropped, lit = [], last, marks = [], enabled, open, onSquare, label, ghost, aimed = null, onAim, calm, testID }: Props) => {
   const c = useCafeTheme();
   const { yaw, tilt, zoom, panX, panY, rest, setRest } = view;
   const seen = { yaw, tilt };
@@ -268,7 +276,8 @@ export const Table3D = ({ n, width, view, pieces, tallest, dropped, lit = [], la
   const { rest: cell, height } = tableFor(n, width, REST_EYE.yaw, tallest);
   const across = (n + RIM * 2) * cell;
   const squares = Array.from({ length: n * n }, (_, square) => square);
-  const aim = enabled && ghost && aimed !== null && open(aimed) ? { square: aimed, solid: ghost.solid, ...squareCentre(n, aimed), z: ghost.z?.(aimed) } : null;
+  const shows = (square: number) => enabled && ghost !== undefined && open(square) && (ghost.on?.(square) ?? true);
+  const aim = ghost && aimed !== null && shows(aimed) ? { square: aimed, solid: ghost.solid, ...squareCentre(n, aimed), z: ghost.z?.(aimed) } : null;
 
   const [quarter, setQuarter] = useState(quarterOf(REST_EYE.yaw));
   useAnimatedReaction(
@@ -282,11 +291,11 @@ export const Table3D = ({ n, width, view, pieces, tallest, dropped, lit = [], la
 
   const tapped = (square: number | null, clicked: boolean) => {
     if (!enabled || square === null || !open(square)) return;
-    if (ghost && onAim && aimed !== square && !clicked) onAim(square, "tap");
+    if (onAim && shows(square) && aimed !== square && !clicked) onAim(square, "tap");
     else onSquare(square);
   };
   const hovered = (square: number | null) => {
-    const next = enabled && ghost && square !== null && open(square) ? square : null;
+    const next = square !== null && shows(square) ? square : null;
     if (next !== aimed) onAim?.(next, "mouse");
   };
 
@@ -380,9 +389,14 @@ export const Table3D = ({ n, width, view, pieces, tallest, dropped, lit = [], la
     };
   }, [n, width, tallest, yaw, tilt, zoom, panX, panY, setRest]);
 
+  // A stack taller than `tallest` shows above the view, until it's zoomed in and the board itself would too.
+  const top = Math.max(0, ...pieces.map(({ z = 0, solid }) => z + solid.h));
+  const over = Math.max(0, top - tallest) * Math.cos(TILTS.min) * cell;
+  const edge = useAnimatedStyle(() => ({ top: -SPILL - over * Math.max(0, 1 - (zoom.get() - 1) / (STACKS_CUT_AT - 1)) }));
   const scene = useAnimatedStyle(() => {
     const table = tableFor(n, width, yaw.get(), tallest, tilt.get());
-    return { transform: [{ translateX: table.cx + panX.get() }, { translateY: table.cy + panY.get() }, { scale: (table.cell / cell) * zoom.get() }] };
+    const room = over * Math.max(0, 1 - (zoom.get() - 1) / (STACKS_CUT_AT - 1));
+    return { transform: [{ translateX: table.cx + panX.get() }, { translateY: table.cy + panY.get() + room }, { scale: (table.cell / cell) * zoom.get() }] };
   });
   // Everything lying on the board is laid out flat and turned and squashed as one.
   const flat = useAnimatedStyle(() => ({ transform: [{ scaleY: Math.sin(tilt.get()) }, { rotate: `${yaw.get()}rad` }] }));
@@ -394,7 +408,7 @@ export const Table3D = ({ n, width, view, pieces, tallest, dropped, lit = [], la
     <View style={[styles.table, { width, height }]}>
       <GestureDetector gesture={hold} touchAction="none">
         <View ref={box} style={StyleSheet.absoluteFill} pointerEvents="box-only" testID={testID}>
-          <View pointerEvents="none" style={styles.window}>
+          <Animated.View pointerEvents="none" style={[styles.window, edge]}>
             <Animated.View style={[styles.scene, scene]}>
               <Animated.View style={[styles.spot, slab]}>
                 <Solid3D solid={{ shape: "square", w: n + RIM * 2, h: SLAB, wood: "board" }} cell={cell} seen={seen} />
@@ -432,9 +446,14 @@ export const Table3D = ({ n, width, view, pieces, tallest, dropped, lit = [], la
                     </View>
                   </Spot>
                 ) : null}
+                {marks.map((square) => (
+                  <Spot key={`mark-${square}`} seen={seen} cell={cell} {...squareCentre(n, square)} order={MARK_ORDER} testID={`${testID}-mark-${square}`}>
+                    <View style={[styles.mark, { left: -cell * 0.17, top: -cell * 0.17, width: cell * 0.34, height: cell * 0.34, borderRadius: cell * 0.17, borderWidth: cell * 0.05 }]} />
+                  </Spot>
+                ))}
               </View>
             </Animated.View>
-          </View>
+          </Animated.View>
           {squares.map((square) => {
             const { x, y } = squareCentre(n, square);
             const at = project(still, x, y);
@@ -505,6 +524,7 @@ const styles = StyleSheet.create({
   ink: { position: "absolute", backgroundColor: colours.shadow },
   shadows: { position: "absolute", opacity: 0.34 },
   ghost: { opacity: 0.72 },
+  mark: { position: "absolute", backgroundColor: colours.hover, borderColor: colours.shadow, transform: [{ scaleY: SQUASH }] },
   turnRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   turn: { width: 44, height: 44, borderRadius: 22, borderWidth: 1, alignItems: "center", justifyContent: "center" },
   reset: { position: "absolute", left: 0, top: 0 },

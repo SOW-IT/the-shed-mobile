@@ -27,6 +27,7 @@ import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withSequ
 import { Alike } from "./Alike";
 import { BoardTouch } from "./BoardTouch";
 import { useCafeTheme } from "./cafeTheme";
+import { Tac } from "./Tac";
 
 export type BoardProps = {
   board: CafeBoard;
@@ -39,7 +40,7 @@ export type BoardProps = {
   names?: Record<Side, string>;
   /** Mancala: whose pits run down the left, nearest the viewer (their name is on the left too). */
   near?: Side;
-  /** Memory Match and Quarti: the height the screen has for the board, so it fits a small phone. */
+  /** Memory Match, Quarti and Tac: the height the screen has for the board, so it fits a small phone. */
   room?: number;
 };
 
@@ -168,7 +169,7 @@ const Wood = ({ radius, top, base }: { radius: number; top: string; base: string
   </View>
 );
 
-const pickerFor = (kind: Exclude<CafeGameKind, "alike">, board: CafeBoard, size: number) => {
+const pickerFor = (kind: Exclude<CafeGameKind, "alike" | "stones">, board: CafeBoard, size: number) => {
   const shape = layoutFor(kind, size);
   return (x: number, y: number) => moveAt(shape, board, x, y);
 };
@@ -1004,6 +1005,7 @@ const BOARDS: Record<CafeGameKind, (props: BoardProps) => React.JSX.Element> = {
   mancala: Mancala,
   memoryMatch: MemoryMatch,
   alike: Alike,
+  stones: Tac,
 };
 
 export const CafeBoardView = ({ kind, ...props }: BoardProps & { kind: CafeGameKind }) => {

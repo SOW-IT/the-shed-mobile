@@ -361,8 +361,8 @@ export const move = mutation({
     const row = await boardOf(ctx, gameId);
     if (game.endedAt !== undefined || !row || !isCafeGameKind(game.kind)) return refuse("That game's over.");
     // Once the clock has run out, the scheduled timeout plays the turn, so a
-    // late card in Memory Match or a late piece in Quarti mustn't beat it there.
-    if ((game.kind === "memoryMatch" || game.kind === "alike") && now > row.turnEndsAt) return refuse("Time's up.");
+    // late card in Memory Match or a late move in Quarti or Tac mustn't beat it there.
+    if ((game.kind === "memoryMatch" || game.kind === "alike" || game.kind === "stones") && now > row.turnEndsAt) return refuse("Time's up.");
     const result = applyMove(game.kind, row.board, side, move, row.layout);
     if (!result.ok) return refuse(result.reason);
     const moves = row.moves + 1;

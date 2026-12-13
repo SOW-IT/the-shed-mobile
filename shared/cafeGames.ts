@@ -1,6 +1,7 @@
 import { alikeMoves, ALIKE_SQUARES, playAlike } from "./cafeAlike";
 import { faceDown, flipMemory, MEMORY_CARDS, memoryStart, openCard, pairsOf } from "./cafeMemory";
 import { legalPits, mancalaStart, ownsPit, playMancala, storeCount } from "./cafeMancala";
+import { playStones, STONES_SQUARES, stoneMoves, stonesRefusal } from "./cafeStones";
 import { discCount, legalMoves, playReversi, REVERSI_SIZE, reversiStart } from "./cafeReversi";
 import { SEATS } from "./world";
 
@@ -13,9 +14,10 @@ export const CAFE_GAMES = {
   mancala: { label: "Mancala", icon: "🪨" },
   memoryMatch: { label: "Memory Match", icon: "🃏" },
   alike: { label: "Quarti", icon: "🟤" },
+  stones: { label: "Tac", icon: "👣" },
 } as const;
 export type CafeGameKind = keyof typeof CAFE_GAMES;
-export const CAFE_GAME_ORDER: readonly CafeGameKind[] = ["fourInARow", "ticTacToe", "dotsAndBoxes", "fiveInARow", "reversi", "mancala", "memoryMatch", "alike"];
+export const CAFE_GAME_ORDER: readonly CafeGameKind[] = ["fourInARow", "ticTacToe", "dotsAndBoxes", "fiveInARow", "reversi", "mancala", "memoryMatch", "alike", "stones"];
 export const isCafeGameKind = (value: unknown): value is CafeGameKind => typeof value === "string" && Object.hasOwn(CAFE_GAMES, value);
 /** The games every released app can draw. A later one is only started with someone whose app says it can play it. */
 const CAFE_FIRST_GAMES: readonly string[] = ["fourInARow", "ticTacToe", "dotsAndBoxes", "fiveInARow", "reversi", "mancala", "memoryMatch"];
@@ -49,10 +51,12 @@ export type CafeBoard = {
   flipped?: number[];
   /** Reversi: who had no move after the last one, so the other went again. */
   passed?: Side;
-  /** Mancala: the pits and stores before the last move, so the sowing can be shown again stone by stone. */
+  /** Mancala and Tac: the cells before the last move, so it can be shown again a step at a time. */
   before?: number[];
   /** Memory Match: the pictures on the two cards in `flipped` (a pair, or two that turned back). */
   faces?: number[];
+  /** Tac: moves in a row with nothing placed. Too many and the game stops and is counted. */
+  quiet?: number;
 };
 
 const GRIDS = {
@@ -92,7 +96,7 @@ const boxesBeside = (line: number) => {
 };
 
 const cellsOf = (kind: CafeGameKind) =>
-  kind === "alike" ? Array.from({ length: ALIKE_SQUARES }, () => 0) : kind === "reversi" ? reversiStart() : kind === "mancala" ? mancalaStart() : kind === "memoryMatch" ? memoryStart() : Array.from({ length: kind === "dotsAndBoxes" ? DOTS_LINES : GRIDS[kind].width * GRIDS[kind].height }, () => 0);
+  kind === "alike" || kind === "stones" ? Array.from({ length: kind === "alike" ? ALIKE_SQUARES : STONES_SQUARES }, () => 0) : kind === "reversi" ? reversiStart() : kind === "mancala" ? mancalaStart() : kind === "memoryMatch" ? memoryStart() : Array.from({ length: kind === "dotsAndBoxes" ? DOTS_LINES : GRIDS[kind].width * GRIDS[kind].height }, () => 0);
 
 export const newBoard = (kind: CafeGameKind): CafeBoard => ({
   cells: cellsOf(kind),
@@ -237,6 +241,26 @@ const alikeMove = (board: CafeBoard, side: Side, move: number): MoveResult => {
   return played.draw ? { ok: true, board: next, winner: "draw" } : { ok: true, board: next };
 };
 
+// Tac: each of `cells` is a whole stack (cafeStones.ts), and `last`
+// is the move itself, which says where each piece went.
+const stonesMove = (board: CafeBoard, side: Side, move: number): MoveResult => {
+  const played = playStones(board.cells, board.quiet ?? 0, move, markOf(side));
+  if (!played) return refuse(stonesRefusal(board.cells, move, markOf(side)));
+  const { missed } = fresh(board, side);
+  const next: CafeBoard = {
+    cells: played.cells,
+    boxes: board.boxes,
+    turn: otherSide(side),
+    missed,
+    last: move,
+    before: [...board.cells],
+    quiet: played.quiet,
+    ...(played.path ? { line: played.path } : {}),
+  };
+  if (played.winner === undefined) return { ok: true, board: next };
+  return { ok: true, board: next, winner: played.winner === 0 ? "draw" : sideOfMark(played.winner) };
+};
+
 /** Memory Match: the first card of a turn is up and waiting for the second, so the turn's clock keeps running. */
 export const halfTurn = (kind: string, board: Pick<CafeBoard, "cells" | "boxes">) => kind === "memoryMatch" && openCard(board.cells, board.boxes) !== null;
 
@@ -245,6 +269,7 @@ export const applyMove = (kind: CafeGameKind, board: CafeBoard, side: Side, move
   if (!Number.isInteger(move) || move < 0) return refuse("You can't go there.");
   if (kind === "memoryMatch") return flipCard(board, side, move, layout);
   if (kind === "alike") return alikeMove(board, side, move);
+  if (kind === "stones") return stonesMove(board, side, move);
   if (kind === "mancala") return sow(board, side, move);
   if (kind === "reversi") return move < REVERSI_SIZE * REVERSI_SIZE ? playDisc(board, side, move) : refuse("You can't go there.");
   if (kind === "fourInARow") {
@@ -319,6 +344,16 @@ const timeOutAlike = (board: CafeBoard, random: () => number): TimedOut => {
   return { board: { ...played.board, missed: { ...board.missed, [side]: board.missed[side] + 1 } }, winner: played.winner, why: "played" };
 };
 
+// Tac's clock makes a random move for that player, placing or
+// moving a stack. They always have one: the game stops when they wouldn't.
+const timeOutStones = (board: CafeBoard, random: () => number): TimedOut => {
+  const side = board.turn;
+  const open = stoneMoves(board.cells, markOf(side));
+  const played = open.length > 0 ? stonesMove(board, side, pickOf(open, random)) : null;
+  if (!played?.ok) return { board, winner: "draw", why: "played" };
+  return { board: { ...played.board, missed: { ...board.missed, [side]: board.missed[side] + 1 } }, winner: played.winner, why: "played" };
+};
+
 const pairWinner = (owners: readonly number[]): Winner => {
   const a = pairsOf(owners, 1);
   const b = pairsOf(owners, 2);
@@ -339,11 +374,13 @@ const discWinner = (cells: readonly number[]): Winner => {
 
 // When the clock runs out, Dots and Boxes draws a random free line for that
 // player, and scores it like any other line, Reversi plays a random legal
-// square, Mancala sows a random pit, Memory Match turns over random cards, and
-// Quarti places a random piece; the other games pass the turn.
+// square, Mancala sows a random pit, Memory Match turns over random cards,
+// Quarti places a random piece, and Tac makes a random move; the other games
+// pass the turn.
 export const timeOut = (kind: CafeGameKind, board: CafeBoard, random: () => number = Math.random, layout?: readonly number[]): TimedOut => {
   if (kind === "memoryMatch") return timeOutMemory(board, random, layout);
   if (kind === "alike") return timeOutAlike(board, random);
+  if (kind === "stones") return timeOutStones(board, random);
   if (kind === "reversi") return timeOutReversi(board, random);
   if (kind === "mancala") return timeOutMancala(board, random);
   if (kind !== "dotsAndBoxes") {
