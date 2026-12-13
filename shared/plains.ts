@@ -2434,7 +2434,8 @@ export const walkToward = (thing: { x: number; z: number; heading: number }, spo
 
 const TREE_SKIRT = 0.35;
 
-const aroundTrees = (from: Spot, to: Spot, map: PlainsMap): Spot => {
+/** `keep`: the ground a boss won't leave. It goes round a trunk on the side that keeps it there, if one does. */
+const aroundTrees = (from: Spot, to: Spot, map: PlainsMap, keep?: MapBox): Spot => {
   const dx = to.x - from.x;
   const dz = to.z - from.z;
   const length = Math.hypot(dx, dz);
@@ -2452,13 +2453,19 @@ const aroundTrees = (from: Spot, to: Spot, map: PlainsMap): Spot => {
     if (!blocker || along < blocker.along) blocker = { tree, side, along };
   }
   if (!blocker) return to;
-  const away = blocker.side > 0 ? -1 : 1;
-  return { x: blocker.tree.x + away * -uz * (wide + 0.1), z: blocker.tree.z + away * ux * (wide + 0.1) };
+  const { tree } = blocker;
+  const side = (away: number) => ({ x: tree.x + away * -uz * (wide + 0.1), z: tree.z + away * ux * (wide + 0.1) });
+  const near = side(blocker.side > 0 ? -1 : 1);
+  return keep && !sameSpot(inKeep(keep, near), near) ? side(blocker.side > 0 ? 1 : -1) : near;
 };
+const sameSpot = (a: Spot, b: Spot) => a.x === b.x && a.z === b.z;
 
-const walkRound = (thing: { x: number; z: number; heading: number }, to: Spot, distance: number, map: PlainsMap, aloft = false) => {
-  const via = aroundTrees(thing, aloft ? to : wayRound(PLAINS[map].layout, thing, to), map);
-  return moveToward(thing, via, distance, map, aloft) && via === to;
+/** `keep`: no step takes it out of that ground, whichever way round it goes. */
+const walkRound = (thing: { x: number; z: number; heading: number }, to: Spot, distance: number, map: PlainsMap, aloft = false, keep?: MapBox) => {
+  const via = aroundTrees(thing, aloft ? to : wayRound(PLAINS[map].layout, thing, to), map, keep);
+  const arrived = moveToward(thing, via, distance, map, aloft) && via === to;
+  if (keep) Object.assign(thing, inBounds(inKeep(keep, thing), map));
+  return arrived;
 };
 
 export const knockFor = (from: Spot, to: Spot, fallback: number, distance: number, wait = 0): Push => {
@@ -4200,9 +4207,10 @@ const closeIn = (field: Field, m: Monster, target: Fighter | undefined, dt: numb
     m.moving = false;
     return;
   }
-  const to = inKeep(keepOf(field, m), target);
+  const keep = keepOf(field, m);
+  const to = inKeep(keep, target);
   m.moving = Math.hypot(to.x - m.x, to.z - m.z) > TOUCH_RANGE * 0.6;
-  if (m.moving) walkRound(m, to, MONSTERS[m.kind].chaseSpeed * gaitPace(m.kind, m.id, field.now) * dt, field.map);
+  if (m.moving) walkRound(m, to, MONSTERS[m.kind].chaseSpeed * gaitPace(m.kind, m.id, field.now) * dt, field.map, false, keep);
 };
 
 const moveMonster = (field: Field, m: Monster, dt: number, events: FieldEvent[]) => {
@@ -4319,7 +4327,7 @@ const moveMonster = (field: Field, m: Monster, dt: number, events: FieldEvent[])
     m.wanderTo = inBounds(inKeep(keepOf(field, m), { x: m.x + Math.sin(angle) * reach, z: m.z + Math.cos(angle) * reach }), field.map);
   }
   m.moving = true;
-  if (walkRound(m, m.wanderTo, spec.wanderSpeed * gaitPace(m.kind, m.id, field.now) * dt, field.map)) {
+  if (walkRound(m, m.wanderTo, spec.wanderSpeed * gaitPace(m.kind, m.id, field.now) * dt, field.map, false, keepOf(field, m))) {
     m.wanderTo = null;
     m.moving = false;
     m.restUntil = field.now + between(field, 1000, 3500);

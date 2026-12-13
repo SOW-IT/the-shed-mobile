@@ -20,35 +20,44 @@ const isInside = (block: Block, p: Spot) =>
 
 export const isBlocked = (layout: MapLayout, p: Spot) => layout.blocks.some((block) => isInside(block, p));
 
-/** Out of one block by its nearest border that is on the map. */
-const outOf = (block: Block, p: Spot, edges: MapBox): Spot => {
+/** The ways straight out of one block onto its border, those on the map. */
+const exitsOf = (block: Block, p: Spot, edges: MapBox): Spot[] => {
   if (block.shape === "oval") {
     const dx = (p.x - block.x) / block.rx;
     const dz = (p.z - block.z) / block.rz;
     const far = Math.hypot(dx, dz);
-    return far < ROUNDING ? { x: block.x, z: block.z + block.rz } : { x: block.x + (dx / far) * block.rx, z: block.z + (dz / far) * block.rz };
+    return [far < ROUNDING ? { x: block.x, z: block.z + block.rz } : { x: block.x + (dx / far) * block.rx, z: block.z + (dz / far) * block.rz }];
   }
-  const [nearest = p] = [
+  return [
     { x: block.minX, z: p.z },
     { x: block.maxX, z: p.z },
     { x: p.x, z: block.minZ },
     { x: p.x, z: block.maxZ },
-  ]
-    .filter((border) => isInBox(edges, border))
-    .sort((a, b) => distance(a, p) - distance(b, p));
-  return nearest;
+  ].filter((border) => isInBox(edges, border));
 };
 
-const CORNER_PASSES = 4;
-/** Out of every block: where two meet, out of one can be into the other. Null when there is no way out (a map that is all block). */
+const CORNER_PASSES = 3;
+/**
+ * Out of every block, to the nearest open ground. Where two meet, out of one can be into the other, and out of that
+ * back into the first: so every way out of every block it is in is tried, and out again from each, and the nearest
+ * that is open wins (CodeRabbit on #932). Null when there is none (a map that is all block).
+ */
 const outOfAll = (layout: MapLayout, p: Spot): Spot | null => {
-  let at = p;
-  for (let pass = 0; pass < CORNER_PASSES; pass++) {
-    const block = layout.blocks.find((b) => isInside(b, at));
-    if (!block) return at;
-    at = outOf(block, at, layout.edges);
+  let tries = [p];
+  let best: Spot | null = null;
+  for (let pass = 0; pass < CORNER_PASSES && tries.length > 0; pass++) {
+    const next: Spot[] = [];
+    for (const at of tries) {
+      const inside = layout.blocks.filter((b) => isInside(b, at));
+      if (inside.length === 0) {
+        if (!best || distance(at, p) < distance(best, p)) best = at;
+        continue;
+      }
+      for (const block of inside) next.push(...exitsOf(block, at, layout.edges));
+    }
+    tries = next;
   }
-  return isBlocked(layout, at) ? null : at;
+  return best;
 };
 
 /** The nearest open ground to a spot picked out of nowhere (a tap, a spawn). */

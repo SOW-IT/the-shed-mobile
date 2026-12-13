@@ -91,6 +91,13 @@ describe("staying out of blocks", () => {
     for (let x = 19; x <= 27; x += 0.25) for (let z = 4; z <= 12; z += 0.25) expect(open(outOfBlocks(ROOMS, at(x, z))), `${x}, ${z}`).toBe(true);
   });
 
+  test("two blocks that overlap, where out of one is into the other and back, still come out on open ground (CodeRabbit on #932)", () => {
+    const pair = drawnLayout({ round: 1, w: 30, d: 20, boxes: [[10, 10, 6, 1.5], [12, 7, 1.5, 3.5]] });
+    const spot = pair.at(12.75, 10);
+    expect(isBlocked(pair.layout, spot)).toBe(true);
+    expect(outOfBlocks(pair.layout, spot)).toEqual(pair.at(12, 10));
+  });
+
   test("walking into a wall at an angle slides along it, head-on it stops, and a corner holds you", () => {
     const slid = glide(ROOMS, at(13, 4), at(15, 6));
     expect(slid.x).toBeCloseTo(at(14, 0).x, 9);
@@ -334,6 +341,24 @@ describe("a boss that keeps to its ground", () => {
     const boss = put(field, "golem-king", at(17, 17), { chasing: "me", nextMoveAt: 0, nextStompAt: T0 + 1e9, stompAt: null });
     run(field, STEP_MS);
     expect(boss.move).toBeTruthy();
+  });
+
+  test("going round a trunk by its edge, it takes the side that keeps it inside (CodeRabbit on #932)", () => {
+    // Its near side, going down past it, is outside the keep (x 16).
+    const tree = at(16.3, 12);
+    PLAINS[MAP] = { ...PLAINS[MAP], trees: [{ id: "edge", kind: "round", ...tree }] };
+    const field = quiet({ me: at(16.2, 17) });
+    const boss = put(field, "golem-king", at(16.2, 6), { chasing: "me", nextMoveAt: T0 + 1e9, nextStompAt: T0 + 1e9, stompAt: null });
+    let nearest = Infinity;
+    let widest = 0;
+    run(field, 20_000, () => {
+      widest = Math.max(widest, boss.x);
+      expect(inKeep(boss)).toBe(true);
+      nearest = Math.min(nearest, apart(boss, field.fighters.me));
+    });
+    expect(nearest).toBeLessThan(1);
+    // Round by the far side: the near one is outside.
+    expect(widest).toBeGreaterThan(tree.x + 0.45);
   });
 
   test("a burrow comes up inside it", () => {

@@ -26,7 +26,15 @@ export const fenceLayout = (cam: PlainsCamera, art: MapBox, gates: readonly numb
   const right = cam.project([art.maxX, 0, FENCE_Z]).x;
   const foot = cam.project([0, 0, FENCE_Z]).y;
   const top = cam.project([0, POST_TALL, FENCE_Z]).y;
-  const gaps = gates.map((x) => ({ from: x - GATE_GAP / 2, to: x + GATE_GAP / 2 })).sort((a, b) => a.from - b.from);
+  // Each gap cut to the fence's length, and gaps that meet made one (CodeRabbit on #932).
+  const gaps: { from: number; to: number }[] = [];
+  for (const x of [...gates].sort((a, b) => a - b)) {
+    const gap = { from: Math.max(art.minX, x - GATE_GAP / 2), to: Math.min(art.maxX, x + GATE_GAP / 2) };
+    const last = gaps.at(-1);
+    if (gap.to <= gap.from) continue;
+    if (last && gap.from <= last.to) last.to = Math.max(last.to, gap.to);
+    else gaps.push(gap);
+  }
   const standing = [...fencePostXs(art).filter((x) => gaps.every((gap) => x < gap.from || x > gap.to)), ...gaps.flatMap((gap) => [gap.from, gap.to])];
   const posts = standing.map((x) => {
     const at = cam.project([x, 0, FENCE_Z]).x;
@@ -35,7 +43,8 @@ export const fenceLayout = (cam: PlainsCamera, art: MapBox, gates: readonly numb
   const ends = [art.minX, ...gaps.flatMap((gap) => [gap.from, gap.to]), art.maxX].map((x) => cam.project([x, 0, FENCE_Z]).x);
   const rails = RAIL_HEIGHTS.flatMap((y) => {
     const top = cam.project([0, y, FENCE_Z]).y - (RAIL_THICK * k) / 2;
-    return Array.from({ length: gaps.length + 1 }, (_, i) => ({ left: ends[2 * i], top, width: ends[2 * i + 1] - ends[2 * i], height: RAIL_THICK * k }));
+    // A gate at either end of the fence leaves no rail on that side.
+    return Array.from({ length: gaps.length + 1 }, (_, i) => ({ left: ends[2 * i], top, width: ends[2 * i + 1] - ends[2 * i], height: RAIL_THICK * k })).filter((rail) => rail.width > 0);
   });
   const shadow = { left, top: foot - (SHADOW_DEEP * k) / 2, width: right - left, height: SHADOW_DEEP * k };
   return { posts, rails, shadow, line: foot };
