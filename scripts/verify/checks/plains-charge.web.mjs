@@ -6,11 +6,11 @@
 //  - the rush runs on past the old charge's 1.2 units, as far as it could ever go;
 //  - stars circle the head of the monster it hits;
 //  - no damage number comes up over the Warrior while the rush lasts.
-import { mkdirSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
-import { CHARGE_PERSON, person } from "../../lib/sweepSeedData.mjs";
+import { CHARGE_PEOPLE, person } from "../../lib/sweepSeedData.mjs";
 import { panInto } from "../../lib/plainsBossCheck.mjs";
 
 const arg = (name) => {
@@ -38,6 +38,13 @@ const SHOWN_FROM_MS = 150;
 const SPAWN_MS = 1000;
 
 mkdirSync(OUT, { recursive: true });
+const RUNS = `${OUT}/.plains-charge-runs`;
+const run = existsSync(RUNS) ? Number(readFileSync(RUNS, "utf8")) || 0 : 0;
+writeFileSync(RUNS, String(run + 1));
+if (run >= CHARGE_PEOPLE.length) {
+  console.log(`✘ run ${run + 1}: the seed has ${CHARGE_PEOPLE.length} Charge fighters, one a run, and each has been hurt now. Seed again for more runs.`);
+  process.exit(1);
+}
 const browser = await chromium.launch();
 const failures = [];
 const expect = async (page, what, ok) => {
@@ -68,7 +75,7 @@ const signIn = async () => {
   await context.addInitScript(traceFrames);
   const page = await context.newPage();
   page.setDefaultTimeout(TIMEOUT_MS);
-  await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(person(CHARGE_PERSON).email)}&secret=${encodeURIComponent(SECRET)}`);
+  await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(person(CHARGE_PEOPLE[run]).email)}&secret=${encodeURIComponent(SECRET)}`);
   await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
   await page.goto(`${BASE}/world`);
   await page.getByTestId("world-me").or(page.getByTestId("plains-me")).first().waitFor({ state: "attached" });
@@ -145,30 +152,33 @@ const lineUp = async (page) => {
 try {
   const page = await signIn();
   await intoRuins2(page);
-  // The monster can step out of the way between lining up and the press reaching the room: up to three tries, each
-  // from a ready ring.
+  // The monster can step out of the way, or walk in too near for a long rush, between lining up and the press reaching
+  // the room: up to three tries, each from a ready ring. A charge that could not pass the old reach fails all three.
+  // Nothing goes between lining up and the press: a screenshot there gave a skeleton time to walk 0.4 nearer, and the
+  // rush ran 1.14 (#931's CI).
   let stunned = false;
+  let ran = 0;
   let pressedAt = 0;
   let trailsBefore = 0;
-  for (let tries = 0; tries < 3 && !stunned; tries++) {
+  for (let tries = 0; tries < 3 && !(stunned && ran > OLD_REACH); tries++) {
     const key = await chargeKey(page);
     if ((await lineUp(page)) === null) continue;
-    await page.screenshot({ path: `${OUT}/plains-charge-1-lined-up.png` });
     trailsBefore = await page.evaluate(() => window.seen.trails.length);
     pressedAt = await page.evaluate(() => window.seen.now);
     await page.keyboard.press(key);
     stunned = await page.waitForFunction(() => document.querySelector('[data-testid="plains-dazed"]') !== null, undefined, { timeout: 2000 }).then(() => true, () => false);
+    const trail = await page.waitForFunction((before) => window.seen.trails[before] ?? null, trailsBefore, { timeout: 5000 }).then((handle) => handle.jsonValue(), () => null);
+    ran = trail ? Math.hypot(trail.to.x - trail.from.x, trail.to.z - trail.from.z) : 0;
+    console.log(`try ${tries + 1}: ${stunned ? "stunned a monster" : "stunned nothing"}, ran ${ran.toFixed(2)}`);
   }
-  await page.screenshot({ path: `${OUT}/plains-charge-2-stunned.png` });
+  await page.screenshot({ path: `${OUT}/plains-charge-1-stunned.png` });
   await expect(page, "the monster Charge hits is stunned: stars circle its head", stunned);
-  const trail = await page.waitForFunction((before) => window.seen.trails[before] ?? null, trailsBefore, { timeout: 5000 }).then((handle) => handle.jsonValue(), () => null);
-  const ran = trail ? Math.hypot(trail.to.x - trail.from.x, trail.to.z - trail.from.z) : 0;
   await expect(page, `Charge runs past the old charge's ${OLD_REACH} units (ran ${ran.toFixed(2)})`, ran > OLD_REACH);
   // Wait out the rush on the phone's clock, then read the numbers shown over the Warrior meanwhile.
   await page.waitForFunction((at) => window.seen.now >= at, pressedAt + RUSH_MS + 200);
   const hurtInRush = await page.evaluate(({ from, until }) => window.seen.hurts.filter((hurt) => hurt.at >= from && hurt.at < until), { from: pressedAt + SHOWN_FROM_MS, until: pressedAt + RUSH_MS });
   await expect(page, `nothing hurts the Warrior while Charge rushes (shown: ${hurtInRush.map((hurt) => hurt.text).join(", ") || "none"})`, hurtInRush.length === 0);
-  await page.screenshot({ path: `${OUT}/plains-charge-3-after.png` });
+  await page.screenshot({ path: `${OUT}/plains-charge-2-after.png` });
   // Leave the map, so the next check's sign-in starts from the Garden.
   await backToGarden(page);
 } catch (error) {
