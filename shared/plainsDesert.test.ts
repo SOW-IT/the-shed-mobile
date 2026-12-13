@@ -11,6 +11,7 @@ import {
   GATE_SPOTS,
   isBossKind,
   levelToEnter,
+  MAX_LEVEL,
   maxHp,
   MONSTERS,
   monsterExp,
@@ -135,7 +136,7 @@ describe("The Desert 1 to 3 (Daniel, 9 Dec: \"a new area to go from the highland
 
   test("the ladder: scorpion 47, sand worm 52, vulture 57, each with more HP, touching harder and paying monsterExp of its level", () => {
     expect(KINDS.map((kind) => MONSTERS[kind].level)).toEqual([47, 52, 57]);
-    expect(KINDS.map((kind) => MONSTERS[kind].hp)).toEqual([4100, 4800, 7600]);
+    expect(KINDS.map((kind) => MONSTERS[kind].hp)).toEqual([4100, 4800, 8700]);
     expect(KINDS.map((kind) => MONSTERS[kind].touch)).toEqual([
       { min: 99, max: 112 },
       { min: 109, max: 123 },
@@ -285,33 +286,33 @@ describe("the Sand Wyrm, The Desert 3's boss", () => {
   const wyrm = MONSTERS[SAND_WYRM_KIND];
 
   test("Lv. 63, one above The Desert 3, with the vulture's EXP per HP; it comes to The Desert 3 with its banner", () => {
-    expect([wyrm.level, wyrm.hp, wyrm.touch]).toEqual([63, 65000, { min: 137, max: 154 }]);
+    expect([wyrm.level, wyrm.hp, wyrm.touch]).toEqual([63, 75000, { min: 137, max: 154 }]);
     expect(wyrm.level).toBe((PLAINS.desert3.recommended[1] ?? 0) + 1);
     expect(wyrm.exp).toBe(Math.round((wyrm.hp * MONSTERS.vulture.exp) / MONSTERS.vulture.hp / 100) * 100);
     expect(wyrm.hp / MONSTERS.vulture.hp).toBeCloseTo(MONSTERS["golem-king"].hp / MONSTERS["stone-golem"].hp, 0);
     expect(wyrm.steady).toBe(true);
     expect(isBossKind(SAND_WYRM_KIND)).toBe(true);
     expect(wyrm.spoil).toEqual({ id: "worm-tooth", chance: 0.2 });
-    expect(PLAINS.desert3.boss).toMatchObject({ kind: SAND_WYRM_KIND, banner: SAND_WYRM_BANNER, dropChance: 0.1, weaponLevel: 50 });
+    expect(PLAINS.desert3.boss).toMatchObject({ kind: SAND_WYRM_KIND, banner: SAND_WYRM_BANNER, dropChance: 0.1, weaponLevel: 60 });
     expect(SAND_WYRM_BANNER).toBe("The sand shifts in The Desert 3...");
     for (const map of ["desert1", "desert2"] as const) expect(PLAINS[map].boss).toBeUndefined();
   });
 
-  test("it drops a Sunforged helmet, a Sunforged plate or the killer's Lv. 50 class weapon, a third each, 1 kill in 10", () => {
+  test("it drops a Sunforged helmet, a Sunforged plate or the killer's Lv. 60 class weapon, a third each, 1 kill in 10", () => {
     expect(PLAINS.desert3.boss?.drops).toEqual(["sunforged-helmet", "sunforged-plate"]);
     const drops = Array.from({ length: 3000 }, (_, i) => bossDropFor(SAND_WYRM_KIND, i, "a@sow.org.au", START, "warrior"));
     const got = drops.filter((drop) => drop !== null);
     expect(got.length / drops.length).toBeGreaterThan(0.08);
     expect(got.length / drops.length).toBeLessThan(0.12);
-    expect(new Set(got)).toEqual(new Set(["sunforged-helmet", "sunforged-plate", "dragonslayer-greatsword"]));
+    expect(new Set(got)).toEqual(new Set(["sunforged-helmet", "sunforged-plate", "sunforged-greatsword"]));
   });
 
-  test("Sunforged is a Lv. 60 set above Dragonscale (41 Defence, 32% of a vulture's touch), worn from Lv. 60 only, so no one at the cap", () => {
+  test("Sunforged is a Lv. 60 set above Dragonscale (41 Defence, 32% of a vulture's touch), worn from Lv. 60 only", () => {
     expect([GEAR["sunforged-helmet"], GEAR["sunforged-plate"]].map(({ level, tier, defence }) => [level, tier, defence])).toEqual([[60, 9, 18], [60, 9, 23]]);
     const set = defenceOf({ helmet: "sunforged-helmet", body: "sunforged-plate" });
     expect(set).toBeGreaterThan(defenceOf({ helmet: "dragonscale-helmet", body: "dragonscale-plate" }));
     expect(set / ((MONSTERS.vulture.touch.min + MONSTERS.vulture.touch.max) / 2)).toBeCloseTo(0.324, 2);
-    expect(canEquip("sunforged-plate", 50, "warrior")).toBe(false);
+    expect(canEquip("sunforged-plate", 59, "warrior")).toBe(false);
     expect(canEquip("sunforged-plate", 60, "warrior")).toBe(true);
   });
 
@@ -414,7 +415,10 @@ describe("Desert quests and spoils", () => {
 });
 
 describe("the cap", () => {
-  test("a Lv. 50 fighter (the cap today) may enter The Desert 1 but not teleport on to 2 or 3", () => {
+  test("the cap is past The Desert 3's top, so its maps open in turn: a Lv. 50 fighter may teleport to The Desert 1 only, a Lv. 52 one to 2 and a Lv. 57 one to 3", () => {
+    expect(MAX_LEVEL).toBeGreaterThanOrEqual(PLAINS.desert3.recommended[1] ?? 0);
+    expect(DESERT.map((map) => !tooLowFor(52, map))).toEqual([true, true, false]);
+    expect(DESERT.map((map) => !tooLowFor(57, map))).toEqual([true, true, true]);
     expect(tooLowFor(LEVEL, "desert1")).toBe(false);
     expect(tooLowFor(LEVEL, "desert2")).toBe(true);
     expect(tooLowFor(LEVEL, "desert3")).toBe(true);
