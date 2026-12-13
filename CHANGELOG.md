@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.119] - 2026-12-13
+
+### Added
+- **The Plains: The Caverns 1, the first dark map (Lv. 48-50).** Walk in through The Mountains 3's cave mouth, or teleport from the World map, where The Caverns sit in a new "Underground" inset. Inside it is dark: you see by your own light, your friends' and the daylight at the mouth. Hit one of its three crystals to light it for 20 seconds, for everyone. Its glow-worms glow, so they show anywhere, and a beaten one leaves a puddle of glow for 8 seconds. Three quests at its signpost, a Glow sac to find, and the "Bright cave light" setting now shows in Settings while you're there.
+
 ## [2.17.118] - 2026-12-13
 
 ### Changed
