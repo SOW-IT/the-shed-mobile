@@ -58,8 +58,8 @@ export const FIELD_TOP = -8;
 const MAP_BOUNDS = { minX: -11.4, maxX: 11.4, minZ: FIELD_TOP, maxZ: 9.3 } as const;
 export const MAP_ART = { minX: -12, maxX: 12, minZ: -12, maxZ: 9.6 } as const;
 
-/** Lv. 50 since Daniel, 8 Dec (Q3 of the Ruins and Mountains plan; Lv. 30 from 5 Dec). */
-export const MAX_LEVEL = 50;
+/** Lv. 65 since Daniel, 13 Dec ("level cap can go up yes"; Lv. 50 from 8 Dec, Lv. 30 from 5 Dec). EXP earned here is dropped, not kept for a later cap. */
+export const MAX_LEVEL = 65;
 /**
  * The EXP bar, from the levelling review (Daniel, 6 Dec 2026: "levelling up should become harder per level … a bit
  * harder than previous level but not out of hand"; docs/plains/plans/levelling-review.md). Hunting on the right map,
@@ -837,7 +837,7 @@ export const MONSTERS: Record<MonsterKind, MonsterSpec> = {
     name: "Vulture",
     plural: "vultures",
     level: 57,
-    hp: 7600,
+    hp: 8700,
     touch: { min: 119, max: 134 },
     exp: monsterExp(57),
     wanderSpeed: WALK_SPEED * 0.3,
@@ -852,7 +852,7 @@ export const MONSTERS: Record<MonsterKind, MonsterSpec> = {
     name: "Sand Wyrm",
     plural: "sand wyrms",
     level: 63,
-    hp: 65000,
+    hp: 75000,
     touch: { min: 137, max: 154 },
     exp: SAND_WYRM_EXP,
     wanderSpeed: WALK_SPEED * 0.3,
@@ -1365,7 +1365,7 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     signpost: { ...SIGNPOST_SPOT, quests: "desert3" },
     trees: fieldTrees("desert3", ["cactus", "cactus", "palm"], [[-5.2, -4.4], [-0.8, -3.8], [5.4, -2.8], [-4.8, 1], [-2.6, -1], [3.8, 2.8], [-4.4, 5.6]]),
     maxKillsPerMinute: 20,
-    boss: { kind: SAND_WYRM_KIND, banner: SAND_WYRM_BANNER, drops: SAND_WYRM_DROPS, dropChance: BOSS_DROP_CHANCE, weaponLevel: 50 },
+    boss: { kind: SAND_WYRM_KIND, banner: SAND_WYRM_BANNER, drops: SAND_WYRM_DROPS, dropChance: BOSS_DROP_CHANCE, weaponLevel: 60 },
   },
   outpost: {
     title: "The Outpost",

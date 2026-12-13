@@ -72,13 +72,17 @@ describe("Wilfred's catalogue", () => {
       [50, 400],
       [50, 400],
       [50, 400],
+      [60, 600],
+      [60, 600],
+      [60, 600],
+      [60, 600],
     ]);
     expect(gearOfSlot("helmet").map((id) => [GEAR[id].level, GEAR[id].price])).toEqual([[1, 10], [3, 15], [6, 25], [9, 35], [15, 50], [20, 70], [30, 100], [40, 140], [50, 200], [60, 280]]);
     expect(gearOfSlot("body").map((id) => [GEAR[id].level, GEAR[id].price])).toEqual([[1, 15], [3, 20], [6, 30], [9, 45], [15, 65], [20, 90], [30, 130], [40, 180], [50, 260], [60, 370]]);
-    expect(GEAR_IDS).toHaveLength(44);
+    expect(GEAR_IDS).toHaveLength(48);
   });
 
-  test("each class has a weapon at Lv. 10, 20, 30, 40 and 50, in that order", () => {
+  test("each class has a weapon at Lv. 10, 20, 30, 40, 50 and 60, in that order", () => {
     const classWeapons = GEAR_IDS.filter((id) => "job" in GEAR[id]);
     expect(classWeapons.map((id) => [id, GEAR[id].level, GEAR[id].price])).toEqual([
       ["apprentice-bow", 10, 80],
@@ -101,6 +105,10 @@ describe("Wilfred's catalogue", () => {
       ["dragonfang-dagger", 50, 400],
       ["dragonslayer-greatsword", 50, 400],
       ["dragonheart-staff", 50, 400],
+      ["sunstrike-bow", 60, 600],
+      ["sunfang-dagger", 60, 600],
+      ["sunforged-greatsword", 60, 600],
+      ["sunfire-staff", 60, 600],
     ]);
     expect(statOf("hunter-bow")).toBe("Damage 33-40");
     expect(statOf("archmage-staff")).toBe("Damage 44-52");
@@ -109,6 +117,10 @@ describe("Wilfred's catalogue", () => {
     expect(canEquip("sage-staff", 15, "mage")).toBe(false);
     expect(statOf("elder-staff")).toBe("Damage 57-66");
     expect(statOf("dragonslayer-greatsword")).toBe("Damage 72-82");
+    expect(statOf("sunforged-greatsword")).toBe("Damage 89-100");
+    expect(canEquip("sunfire-staff", 59, "mage")).toBe(false);
+    expect(canEquip("sunfire-staff", 60, "mage")).toBe(true);
+    expect(canEquip("sunfire-staff", 60, "rogue")).toBe(false);
     expect(canEquip("warlord-greatsword", 39, "warrior")).toBe(false);
     expect(canEquip("warlord-greatsword", 40, "warrior")).toBe(true);
     expect(canEquip("dragonfang-dagger", 50, "archer")).toBe(false);
@@ -116,11 +128,11 @@ describe("Wilfred's catalogue", () => {
   });
 
   test("each class weapon tier is one wider than the last and starts one further past its top (Daniel, 8 Dec: \"6 at lvl 10, 7 at lvl 20 ... 3 between lvl 10 and 20, 4 between lvl 20 and 30\")", () => {
-    const tiers = (["apprentice-greatsword", "knight-greatsword", "champion-greatsword", "warlord-greatsword", "dragonslayer-greatsword"] as const).map((id) => GEAR[id].damage);
-    expect(tiers.map(({ min, max }) => max - min)).toEqual([6, 7, 8, 9, 10]);
-    expect(tiers.slice(1).map(({ min }, n) => min - tiers[n].max)).toEqual([3, 4, 5, 6]);
+    const tiers = (["apprentice-greatsword", "knight-greatsword", "champion-greatsword", "warlord-greatsword", "dragonslayer-greatsword", "sunforged-greatsword"] as const).map((id) => GEAR[id].damage);
+    expect(tiers.map(({ min, max }) => max - min)).toEqual([6, 7, 8, 9, 10, 11]);
+    expect(tiers.slice(1).map(({ min }, n) => min - tiers[n].max)).toEqual([3, 4, 5, 6, 7]);
     const sameTier = (level: number) => new Set(GEAR_IDS.filter((id) => "job" in GEAR[id] && GEAR[id].level === level).map((id) => statOf(id)));
-    for (const level of [10, 20, 30, 40, 50]) expect(sameTier(level).size).toBe(1);
+    for (const level of [10, 20, 30, 40, 50, 60]) expect(sameTier(level).size).toBe(1);
   });
 
   test("a weapon is drawn by its class's weapon kind, never by its id", () => {
@@ -162,6 +174,7 @@ describe("damage and Defence", () => {
     expect(swordDamage(21, "knight-greatsword")).toEqual({ min: 56, max: 63 });
     expect(swordDamage(47, "warlord-greatsword")).toEqual({ min: 385, max: 418 });
     expect(swordDamage(50, "dragonslayer-greatsword")).toEqual({ min: 523, max: 566 });
+    expect(swordDamage(60, "sunforged-greatsword")).toEqual({ min: 1042, max: 1119 });
   });
 
   test("Defence comes off each hit taken, never below 1", () => {
@@ -211,7 +224,7 @@ describe("what you can wear", () => {
       "oak-bow": { slot: "sword", name: "Oak bow", level: 10, price: 80, tier: 3, damage: { min: 22, max: 28 }, job: "archer" },
       "mage-hat": { slot: "helmet", name: "Mage hat", level: 10, price: 50, tier: 3, defence: 4, job: "mage" },
     };
-    expect(GEAR_IDS).toHaveLength(44);
+    expect(GEAR_IDS).toHaveLength(48);
     expect(isGearId("oak-bow")).toBe(false);
     expect(canEquip("oak-bow", 10, "archer")).toBe(false);
     expect(canEquip("oak-bow", 10, "archer", catalogue)).toBe(true);
@@ -257,7 +270,7 @@ describe("class weapons are sold to their own class only (Daniel, 7 Dec)", () =>
     expect(classOnlyLabel("mage")).toBe("Mages only");
     expect(classOnlyLabel("rogue")).toBe("Rogues only");
     expect(classOnlyLabel("warrior")).toBe("Warriors only");
-    expect(GEAR_IDS.filter((id) => classLockOf(id, undefined) !== null)).toHaveLength(20);
+    expect(GEAR_IDS.filter((id) => classLockOf(id, undefined) !== null)).toHaveLength(24);
   });
 });
 
@@ -277,7 +290,7 @@ describe("gear a monster drops", () => {
     expect(gearDropsAt(40, undefined).sort()).toEqual(["obsidian-helmet", "obsidian-plate"].sort());
   });
 
-  test("a stone golem (Lv. 34) still drops Lv. 30 gear; Lv. 40 gear drops from Lv. 35 to 45, Lv. 50 gear from Lv. 45", () => {
+  test("a stone golem (Lv. 34) still drops Lv. 30 gear; Lv. 40 gear drops from Lv. 35 to 45, Lv. 50 gear from Lv. 45 to 56, Lv. 60 gear from Lv. 55", () => {
     expect(gearDropsAt(34, "warrior").sort()).toEqual(["champion-greatsword", "runed-helmet", "runed-plate"].sort());
     expect(gearDropsAt(35, "mage").sort()).toEqual(["archmage-staff", "elder-staff", "obsidian-helmet", "obsidian-plate", "runed-helmet", "runed-plate"].sort());
     expect(gearDropsAt(36, "mage").sort()).toEqual(["elder-staff", "obsidian-helmet", "obsidian-plate"].sort());
@@ -285,13 +298,17 @@ describe("gear a monster drops", () => {
     expect(gearDropsAt(37, "archer").sort()).toEqual(["obsidian-helmet", "obsidian-plate", "storm-bow"].sort());
     expect(gearDropsAt(46, "rogue").sort()).toEqual(["dragonfang-dagger", "dragonscale-helmet", "dragonscale-plate"].sort());
     expect(gearDropsAt(50, undefined).sort()).toEqual(["dragonscale-helmet", "dragonscale-plate"].sort());
+    expect(gearDropsAt(54, "mage").sort()).toEqual(["dragonheart-staff", "dragonscale-helmet", "dragonscale-plate"].sort());
+    expect(gearDropsAt(55, "archer").sort()).toEqual(["dragonbone-bow", "dragonscale-helmet", "dragonscale-plate", "sunforged-helmet", "sunforged-plate", "sunstrike-bow"].sort());
+    expect(gearDropsAt(57, "warrior").sort()).toEqual(["sunforged-greatsword", "sunforged-helmet", "sunforged-plate"].sort());
+    expect(gearDropsAt(65, "rogue").sort()).toEqual(["sunfang-dagger", "sunforged-helmet", "sunforged-plate"].sort());
   });
 
   test("weapons are only the killer's class, a beginner's only the beginner swords, and the Starter sword never drops", () => {
     const weapons = (job: Parameters<typeof gearDropsAt>[1]) => [...new Set(Array.from({ length: MAX_LEVEL }, (_, i) => gearDropsAt(i + 1, job)).flat())].filter((id) => GEAR[id].slot === "sword").sort();
     expect(weapons(undefined)).toEqual(["bronze-sword", "iron-sword", "steel-sword"]);
-    expect(weapons("rogue")).toEqual(["apprentice-dagger", "dragonfang-dagger", "nightfang-dagger", "phantom-dagger", "shadow-dagger"]);
-    expect(weapons("archer")).toEqual(["apprentice-bow", "dragonbone-bow", "hunter-bow", "ranger-bow", "storm-bow"]);
+    expect(weapons("rogue")).toEqual(["apprentice-dagger", "dragonfang-dagger", "nightfang-dagger", "phantom-dagger", "shadow-dagger", "sunfang-dagger"]);
+    expect(weapons("archer")).toEqual(["apprentice-bow", "dragonbone-bow", "hunter-bow", "ranger-bow", "storm-bow", "sunstrike-bow"]);
   });
 
   test("the roll picks evenly across the window", () => {

@@ -2,7 +2,7 @@
 // 8 Dec 2026; docs/plains/DESIGN.md "Plan: upgrades", docs/adr/0026). This PR
 // has the Mage's first pair, Triple Claw and Fireball, from Twin Claw.
 import { describe, expect, test } from "vitest";
-import { addFighter, advance, askCast, jobSkillRoll, needsTarget, newField, newFighter, setRewind, STEP_MS, type Field, type FieldEvent, type Monster } from "./plains";
+import { addFighter, advance, askCast, jobSkillRoll, MAX_LEVEL, needsTarget, newField, newFighter, setRewind, STEP_MS, type Field, type FieldEvent, type Monster } from "./plains";
 import {
   canRaiseJobSkill,
   castAs,
@@ -125,6 +125,14 @@ describe("which skills are upgrades", () => {
     expect(jobSkillsWaiting(50, "mage", mageDone)).toBe(3);
     expect(jobSkillsWaiting(50, "mage", [...mageDone, { id: "warp", level: 3 }])).toBe(0);
     expect(jobSkillsWaiting(39, "mage", mageDone)).toBe(0);
+  });
+
+  test("the cap at 65 gives 58 class points, 15 more than Lv. 50, two short of filling three skills and an upgrade of each", () => {
+    expect([jobPoints(50), jobPoints(MAX_LEVEL)]).toEqual([43, 58]);
+    const full: LearnedJobSkills = [...skillsOfJob("mage"), ...(["tripleclaw", "warp", "guardianlight"] as const)].map((id) => ({ id, level: JOB_SKILL_MAX }));
+    expect(jobPointsSpent(full) - jobPoints(MAX_LEVEL)).toBe(2);
+    const mageSkills: LearnedJobSkills = skillsOfJob("mage").map((id) => ({ id, level: JOB_SKILL_MAX }));
+    expect(jobSkillsWaiting(MAX_LEVEL, "mage", mageSkills)).toBe(28);
   });
 });
 

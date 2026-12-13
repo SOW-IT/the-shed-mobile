@@ -18,8 +18,8 @@ describe("who sells what (Daniel, 8 Dec, Q11 and Q15)", () => {
     for (const slot of ["sword", "helmet", "body"] as const) for (const id of gearSoldBy("wilfred", slot)) expect(GEAR[id].level, id).toBeLessThan(30);
   });
 
-  test("Daniel Kim's list: the Runed, Obsidian, Dragonscale and Sunforged helmets and plates, and every class's Lv. 30, 40 and 50 weapons (#876, #878)", () => {
-    expect(gearSoldBy("danielkim", "sword")).toEqual(["ranger-bow", "phantom-dagger", "champion-greatsword", "archmage-staff", "storm-bow", "nightfang-dagger", "warlord-greatsword", "elder-staff", "dragonbone-bow", "dragonfang-dagger", "dragonslayer-greatsword", "dragonheart-staff"]);
+  test("Daniel Kim's list: the Runed, Obsidian, Dragonscale and Sunforged helmets and plates, and every class's Lv. 30, 40, 50 and 60 weapons (#876, #878)", () => {
+    expect(gearSoldBy("danielkim", "sword")).toEqual(["ranger-bow", "phantom-dagger", "champion-greatsword", "archmage-staff", "storm-bow", "nightfang-dagger", "warlord-greatsword", "elder-staff", "dragonbone-bow", "dragonfang-dagger", "dragonslayer-greatsword", "dragonheart-staff", "sunstrike-bow", "sunfang-dagger", "sunforged-greatsword", "sunfire-staff"]);
     expect(gearSoldBy("danielkim", "helmet")).toEqual(["runed-helmet", "obsidian-helmet", "dragonscale-helmet", "sunforged-helmet"]);
     expect(gearSoldBy("danielkim", "body")).toEqual(["runed-plate", "obsidian-plate", "dragonscale-plate", "sunforged-plate"]);
   });
