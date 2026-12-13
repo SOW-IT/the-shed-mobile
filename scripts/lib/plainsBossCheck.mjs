@@ -122,7 +122,8 @@ export const panInto = async (page, testId) => {
     await quiet(page);
     const moved = await page.getByTestId("world-map-board").boundingBox();
     // The board is at its edge: the spot is as near the middle as it gets, and inside the window.
-    if (moved.x === board.x && moved.y === board.y) return;
+    // Within 2 px, not exactly still: a wheel step is whole pixels, so half a pixel off the middle it swings either side for good.
+    if (Math.abs(moved.x - board.x) < 2 && Math.abs(moved.y - board.y) < 2) return;
   }
   throw new Error(`${testId} never came into the middle of the World map's window`);
 };
