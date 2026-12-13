@@ -2435,6 +2435,11 @@ const Minimap = ({ frames, stage, bottomClear, map, size, top, left, onPress }: 
           return <View key={p.to} style={[styles.dotPortal, { left: at.left - 4.5, top: at.top - 4.5 }]} testID={`plains-minimap-portal-${p.to}`} />;
         })}
         {shutDot ? <View style={[styles.dotPortal, styles.dotShut, { left: shutDot.left - 4.5, top: shutDot.top - 4.5 }]} testID="plains-minimap-shut" /> : null}
+        {/* A cave's crystals, so you can find one in the dark to light it. */}
+        {(PLAINS[map].cave?.crystals ?? []).map((crystal) => {
+          const at = minimapDot(k, art, crystal.x, crystal.z);
+          return <View key={crystal.id} style={[styles.dotCrystal, { left: at.left - 3.5, top: at.top - 3.5 }]} testID={`plains-minimap-crystal-${crystal.id}`} />;
+        })}
         {roster.monsters.map((id, n) => (roster.bosses[n] ? <MinimapDot key={id} dots={dots} group="monsters" id={id} look={styles.dotBoss} half={5} /> : <MinimapDot key={id} dots={dots} group="monsters" id={id} look={styles.dotMonster} half={3} />))}
         {roster.others.map((id) => (
           <MinimapDot key={id} dots={dots} group="others" id={id} look={styles.dotOther} half={4} />
@@ -2576,6 +2581,7 @@ const styles = StyleSheet.create({
   minimap: { overflow: "hidden", borderWidth: 2, borderColor: colours.rim, backgroundColor: garden.lawn },
   minimapView: { position: "absolute", borderWidth: 1, borderColor: colours.ring, borderRadius: 2 },
   dotPortal: { position: "absolute", width: 9, height: 9, borderRadius: 5, backgroundColor: colours.portal, borderWidth: 1.5, borderColor: garden.ink },
+  dotCrystal: { position: "absolute", width: 7, height: 7, transform: [{ rotate: "45deg" }], backgroundColor: colours.glow, borderWidth: 1, borderColor: garden.ink },
   dotMonster: { position: "absolute", width: 6, height: 6, borderRadius: 3, backgroundColor: colours.hp },
   dotBoss: { position: "absolute", width: 10, height: 10, borderRadius: 5, backgroundColor: colours.hp, borderWidth: 2, borderColor: colours.bossDot },
   dotOther: { position: "absolute", width: 8, height: 8, borderRadius: 4, backgroundColor: hud.card, borderWidth: 1.5, borderColor: garden.ink },

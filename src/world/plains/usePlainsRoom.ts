@@ -727,7 +727,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         skills: { learned, jobLearned, readyAt, rejoins, charging: localCharge, charged: localCharged, aim: localCharge === null || seenMe.dead ? null : chargeAim(localCharged ?? "pierce", sentStick.current, aimingStick(aimStick.current, local), heldAim, me, lockTarget, jobLearned, now, map), aimLocked: lockHolds(lockTarget, now) },
       };
       frames.set(frame);
-      traceFrame(frame, { edges: edgesOf(map), gates: PLAINS[map].portals });
+      traceFrame(frame, { edges: edgesOf(map), gates: PLAINS[map].portals, crystals: PLAINS[map].cave?.crystals ?? [] });
       seen.drawnAt = local;
     };
 

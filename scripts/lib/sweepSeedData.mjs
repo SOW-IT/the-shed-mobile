@@ -305,6 +305,10 @@ export const MOUNTAINS_IOS_PERSON = 104;
 // The Desert check's fighter (plains-desert): a Lv. 50 Warrior, high enough to teleport to The Desert 1 and
 // no further, in Dragonscale with the Lv. 50 greatsword so the walk on to The Desert 2 doesn't end in a fall.
 export const DESERT_PERSON = 103;
+// The Caverns check's fighters (plains-caverns, web and iOS): Lv. 48 Warriors, high enough to teleport to The Caverns 1,
+// in Dragonscale with the Lv. 50 greatsword so a walk in the dark among glow-worms doesn't end in a fall.
+export const CAVERNS_PERSON = 247;
+export const CAVERNS_IOS_PERSON = 248;
 // The Outpost check's two (plains-outpost): a Lv. 30 Warrior who teleports in and trades with Daniel Kim, holding two
 // Bull horns and a spare Iron helmet to sell, and a Lv. 28 one, under The Outpost's Lv. 30, who walks in from The
 // Ruins 2.
@@ -444,6 +448,7 @@ const plainsRows = (now) => [
   ...BONFIRE_PEOPLE.map((i) => plainsRow(person(i).email, now, { level: 30, hp: 250, ...WARRIOR_KIT, jobSince: now - DAY })),
   ...FLYERS_PEOPLE.map((i) => plainsRow(person(i).email, now, { ...FLYERS_ROW, jobSince: now - DAY })),
   plainsRow(person(DESERT_PERSON).email, now, { kills: 900, level: 50, job: "warrior", gear: { "dragonslayer-greatsword": 1, "dragonscale-helmet": 1, "dragonscale-plate": 1 }, equipped: { sword: "dragonslayer-greatsword", helmet: "dragonscale-helmet", body: "dragonscale-plate" }, classQuest: { doneAt: 0 }, jobSince: now - DAY }),
+  ...[CAVERNS_PERSON, CAVERNS_IOS_PERSON].map((i) => plainsRow(person(i).email, now, { kills: 900, level: 48, job: "warrior", gear: { "dragonslayer-greatsword": 1, "dragonscale-helmet": 1, "dragonscale-plate": 1 }, equipped: { sword: "dragonslayer-greatsword", helmet: "dragonscale-helmet", body: "dragonscale-plate" }, classQuest: { doneAt: 0 }, jobSince: now - DAY })),
   plainsRow(person(OUTPOST_BUYER).email, now, { kills: 900, ...OUTPOST_LEVEL, jobSince: now - DAY }),
   plainsRow(person(OUTPOST_WALKER).email, now, { kills: 900, ...OUTPOST_LEVEL, level: 28, spoils: {}, jobSince: now - DAY }),
   plainsRow(person(OUTPOST_IOS_PERSON).email, now, { kills: 900, ...OUTPOST_LEVEL, jobSince: now - DAY }),
