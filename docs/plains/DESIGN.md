@@ -2525,7 +2525,17 @@ Daniel, 13 Dec 11:23am, to "should the level cap go up from 50 to 65?": "level c
 
 - **Lv. 60 class weapons** (`GEAR`): Sunstrike bow, Sunfang dagger, Sunforged greatsword, Sunfire staff, Damage 89-100, 600 coins. #876's rule carries on (widths 6 to 11, gaps 3 to 7; each price half as much again). Daniel Kim sells them by level alone, `gearDropsAt` drops them from Lv. 55 monsters, and the Sand Wyrm's weapon is now the Lv. 60 one. Gold and sun-orange, with a glow, 1.35 in the hand. Names, damage and price settled by Daniel, 13 Dec 11:48am. Armour needed nothing new: Dragonscale carries Lv. 50 to 59 and Sunforged the rest.
 - **Hits a kill** (`shared/plainsDamageCurve.test.ts`, now to 65): damage already grows 5% a level with no top, so the average class takes 5 to 10 basic hits on a monster of its level all the way. Mage / Archer / Rogue / Warrior: sand worm at Lv. 52 7 / 7 / 8 / 6; vulture at Lv. 57 10 / 10 / 11 / 7, at Lv. 60 with the new weapon 7 / 7 / 8 / 6, at Lv. 65 6 / 6 / 6 / 4.
-- **The Sand Wyrm: 65,000 to 180,000 HP** (Daniel, 13 Dec 11:48am: "caverns questions yes to all"), its EXP kept at the vulture's per HP (7,600 to 18,300). One Lv. 63 fighter landing every hit with the Lv. 60 weapon beats it in 79 s (Rogue), 101 s (Warrior), 142 s (Mage) or 178 s (Archer) on basic attacks, and 68 to 99 s using rank 10 skills all the time; walking out of its moves comes on top, and a party shares it. That is about three times as long as the Golem King at Lv. 36 (37 to 84 s) or the Great Yeti at Lv. 48 (29 to 65 s). The plan's 165 and 216 hits for those two are from before damage grew with level: they take the yardstick 67 and 52 today, and the Sand Wyrm 142.
+- **The Sand Wyrm: 65,000 to 75,000 HP** (Daniel, 13 Dec 12:44pm: "sand wyrm should be suggested scaling similar to the other bosses", in place of the 180,000 settled an hour before). EXP stays 7,600, the vulture's per HP, and it is 8.6 vultures, as the Golem King is 8.6 stone golems. `plainsDamageCurve.test.ts` now holds every boss but the Giant Snail to 50 to 100 average weapon hits at its own level. Times are for every hit landing, basic attacks then rank 10 skills all the time; the party is one of each class.
+
+| Boss | Lv. | HP | Hits | Alone: Rogue / Warrior / Mage / Archer, basics | With skills | Party of 4 |
+| --- | --- | --- | --- | --- | --- | --- |
+| Giant Snail (class quest) | 10 | 1,050 | 30 | 16 / 21 / 29 / 37 s | 14 / 17 / 20 / 20 s | 6 / 4 s |
+| Giant Monkey | 19 | 4,500 | 100 | 56 / 72 / 101 / 126 s | 48 / 59 / 70 / 68 s | 20 / 15 s |
+| Giant Bull | 28 | 8,100 | 87 | 48 / 62 / 87 / 109 s | 41 / 51 / 61 / 59 s | 17 / 13 s |
+| Golem King | 36 | 12,000 | 67 | 37 / 47 / 67 / 84 s | 32 / 39 / 47 / 45 s | 13 / 10 s |
+| Great Yeti | 48 | 22,000 | 52 | 29 / 37 / 52 / 65 s | 25 / 31 / 36 / 35 s | 10 / 8 s |
+| Sand Wyrm | 63 | 75,000 | 59 | 33 / 42 / 59 / 74 s | 28 / 35 / 41 / 40 s | 12 / 9 s |
+
 - **Class points**: one a level as before, so 58 at Lv. 65 (43 at Lv. 50). Three skills and one upgrade of each take 60, so nothing is left over and no new skill is needed.
 - **Older apps** (checked by running `main`'s shared code on a Lv. 57 row). The HUD reads the room's level, so it says "Lv. 57" with the right HP, but the EXP bar stays full and reads "Top". The Skills card, World map and quest list cap the level at 50: they show 43 class points, so the ones past that can't be spent yet, and The Desert 2 and 3 stay locked for a teleport (walking in works). A Lv. 60 weapon is missing from its Bag and drawn as the Starter sword. The room and Convex use the real level and weapon throughout, so nothing is lost and the next update shows it all.
 - **Schema**: none. No Convex function added, removed or renamed.

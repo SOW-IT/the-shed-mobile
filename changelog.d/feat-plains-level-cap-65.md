@@ -4,4 +4,4 @@
 
 ### Changed
 - **Vultures have more HP** (8,700, was 7,600), so each level in The Desert takes a little longer than the one before.
-- **The Sand Wyrm is a much longer fight** (180,000 HP, was 65,000), pays more EXP to match (18,300, was 7,600), and can drop your Lv. 60 class weapon in place of the Lv. 50 one.
+- **The Sand Wyrm has more HP** (75,000, was 65,000), so it takes about as many hits at its level as the Golem King and the Great Yeti. It can drop your Lv. 60 class weapon in place of the Lv. 50 one.
