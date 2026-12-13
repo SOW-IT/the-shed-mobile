@@ -1,5 +1,5 @@
 import { Image, StyleSheet, View, type ImageSourcePropType } from "react-native";
-import { avalancheLanes, BOULDER_RADIUS, breathMarkCorners, boulderZ, FIELD_TOP, MAP_ART, markShape, moveSpecOf, shotAt, starMarks, windupOf, type MonsterKind, type Move, type MoveKind, type MoveSpec } from "@shared/plains";
+import { avalancheLanes, BOULDER_RADIUS, breathMarkCorners, boulderZ, edgesOf, artOf, markShape, moveSpecOf, shotAt, starMarks, windupOf, type MonsterKind, type Move, type MoveKind, type MoveSpec, type PlainsMap } from "@shared/plains";
 import { plains as colours } from "../palette";
 import { THROW_FOLLOW_MS } from "./monsterPose";
 import { MONSTER_ART } from "./plainsArt";
@@ -96,7 +96,7 @@ const markId = (owner: number) => `plains-move-mark-${owner}`;
  * 6 Dec, Q84: "wind-up + ground mark"): a lane for a lunge, a ring for a throw. It fills as the wind-up runs. A star
  * has a ring for each of its coconuts, and a barrage one for each coconut from when it is thrown until it lands.
  */
-export const MoveMark = ({ cam, kind, move, now, owner }: { cam: PlainsCamera; kind: MonsterKind; move: Move; now: number; owner: number }) => {
+export const MoveMark = ({ cam, map, kind, move, now, owner }: { cam: PlainsCamera; map: PlainsMap; kind: MonsterKind; move: Move; now: number; owner: number }) => {
   const spec = moveSpecOf(kind, move.kind);
   if (!spec) return null;
   if (spec.kind === "barrage") {
@@ -115,7 +115,7 @@ export const MoveMark = ({ cam, kind, move, now, owner }: { cam: PlainsCamera; k
   if (spec.kind === "star") {
     return (
       <>
-        {starMarks(spec, move).map((mark) => (
+        {starMarks(spec, move, map).map((mark) => (
           <Ring key={`${mark.x},${mark.z}`} cam={cam} at={mark} radius={spec.radius} fill={fill} owner={owner} />
         ))}
       </>
@@ -127,8 +127,8 @@ export const MoveMark = ({ cam, kind, move, now, owner }: { cam: PlainsCamera; k
   if (shape === "lanes") {
     return (
       <>
-        {avalancheLanes(spec, move).map((x) => (
-          <Lane key={x} cam={cam} from={{ x, z: FIELD_TOP }} to={{ x, z: MAP_ART.maxZ }} radius={spec.radius} fill={fill} owner={owner} />
+        {avalancheLanes(spec, move, map).map((x) => (
+          <Lane key={x} cam={cam} from={{ x, z: edgesOf(map).minZ }} to={{ x, z: artOf(map).maxZ }} radius={spec.radius} fill={fill} owner={owner} />
         ))}
       </>
     );
@@ -229,7 +229,7 @@ const RightTriangle = ({ corner, up, along, colour }: { corner: ScreenSpot; up: 
  * Thrown coconuts in the air, from the monkey's hand to the middle of their marks, in an arc: one for a throw, one for
  * each of a star's rings, and each of a barrage's that is in the air.
  */
-export const MoveShot = ({ cam, kind, move, now }: { cam: PlainsCamera; kind: MonsterKind; move: Move; now: number }) => {
+export const MoveShot = ({ cam, map, kind, move, now }: { cam: PlainsCamera; map: PlainsMap; kind: MonsterKind; move: Move; now: number }) => {
   const spec = moveSpecOf(kind, move.kind);
   if (!spec) return null;
   const scale = handScale(kind);
@@ -243,13 +243,13 @@ export const MoveShot = ({ cam, kind, move, now }: { cam: PlainsCamera; kind: Mo
       </>
     );
   }
-  if (spec.kind === "avalanche") return <Boulders cam={cam} move={move} spec={spec} now={now} />;
+  if (spec.kind === "avalanche") return <Boulders cam={cam} map={map} move={move} spec={spec} now={now} />;
   if (spec.kind !== "throw" && spec.kind !== "star") return null;
   const { flown } = moveProgress(move, windupOf(spec, move), spec.flightMs, now);
   if (spec.kind === "star") {
     return (
       <>
-        {starMarks(spec, move).map((mark) => (
+        {starMarks(spec, move, map).map((mark) => (
           <Coconut key={`${mark.x},${mark.z}`} cam={cam} from={move.from} to={mark} flown={flown} scale={scale} art={art} />
         ))}
       </>
@@ -259,14 +259,14 @@ export const MoveShot = ({ cam, kind, move, now }: { cam: PlainsCamera; kind: Mo
 };
 
 /** An avalanche's boulders, one a lane, rolling down the field from the fence once its wind-up is over. */
-const Boulders = ({ cam, move, spec, now }: { cam: PlainsCamera; move: Move; spec: MoveSpec; now: number }) => {
+const Boulders = ({ cam, map, move, spec, now }: { cam: PlainsCamera; map: PlainsMap; move: Move; spec: MoveSpec; now: number }) => {
   const { flown } = moveProgress(move, windupOf(spec, move), spec.flightMs, now);
   if (flown <= 0 || flown >= 1) return null;
-  const z = boulderZ(flown);
+  const z = boulderZ(flown, map);
   const size = BOULDER_RADIUS * 2 * cam.k;
   return (
     <>
-      {avalancheLanes(spec, move).map((x) => {
+      {avalancheLanes(spec, move, map).map((x) => {
         const at = cam.project([x, BOULDER_RADIUS, z]);
         return (
           <View key={x} pointerEvents="none" style={[styles.shot, { zIndex: depthOf(z) + 1 }]} testID="plains-move-shot">

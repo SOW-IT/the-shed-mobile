@@ -2,6 +2,7 @@ import {
   addFighter,
   advance,
   arrivalSpot,
+  layoutRound,
   askCast,
   askDrink,
   atSignpost,
@@ -131,7 +132,7 @@ export type Stick = { x: number; z: number };
 
 export type ClientMessage =
   /** `back`: this phone was in this room a moment ago and lost its socket, so it asks for the place it stood. */
-  | { t: "hello"; token: string; autoLock?: boolean; touch?: boolean; from?: string; back?: boolean; appVersion?: string; delta?: boolean; party?: boolean; upgrades?: boolean; /** The latest round of upgrades this phone can draw (UPGRADE_SET); left out by the first build with upgrades, which knows round 1. */ upgradeSet?: number; ultimates?: boolean; /** It can draw the Giant Monkey and the Giant Bull (SAID_BOSSES). */ bosses?: boolean }
+  | { t: "hello"; token: string; autoLock?: boolean; touch?: boolean; from?: string; back?: boolean; appVersion?: string; delta?: boolean; party?: boolean; upgrades?: boolean; /** The latest round of upgrades this phone can draw (UPGRADE_SET); left out by the first build with upgrades, which knows round 1. */ upgradeSet?: number; ultimates?: boolean; /** It can draw the Giant Monkey and the Giant Bull (SAID_BOSSES). */ bosses?: boolean; /** Which drawing of this map it has (`layoutRound`); left out by apps from before maps had layouts, which have the first. */ layout?: number }
   | { t: "input"; stick: Stick | null; attack: boolean; rewind?: number; lead?: number; at?: number; from?: { x: number; z: number; heading: number } }
   | { t: "touch"; monster: number; rewind?: number; at?: number }
   | { t: "walk"; to: Stick; at?: number }
@@ -178,6 +179,8 @@ export type ServerMessage =
   | { t: "welcome"; you: string; now: number; bag: number; potions?: Potions; skills?: Learned; jobSkills?: LearnedJobSkills; jobUpgrades?: LearnedJobSkills; slots?: Slots; readyAt?: ReadyAt }
   | { t: "full" }
   | { t: "denied" }
+  /** This map has changed shape since the phone's app was published: it must update before it can play here. */
+  | { t: "outdated" }
   | { t: "state"; now: number; fighters: SentFighter[]; monsters: SeenMonster[]; events: FieldEvent[]; ack?: number }
   | { t: "state"; d: 1; now: number; fighters: Delta[]; monsters: Delta[]; events: FieldEvent[]; ack?: number }
   | { t: "saved"; level: number; exp: number; bag: number; batchExp: number; batchKills: number; batchKillsBy?: Kills; batchSpoils?: Claim["spoils"]; batchGear?: Claim["gear"] }
@@ -360,6 +363,7 @@ export class PlainsRoom<Conn> {
     if (message.t === "hello") {
       this.saysUltimates.set(conn, message.ultimates === true);
       this.saysBosses.set(conn, message.bosses === true);
+      if (this.wrongLayout(conn, message.layout)) return;
     }
     if (message.t === "hello") return this.hello(conn, message.token, message.autoLock !== false, message.touch === true, message.from, message.back === true, typeof message.appVersion === "string" ? message.appVersion : undefined, message.delta === true, message.party === true, message.upgrades === true ? upgradeSetOf(message.upgradeSet) : 0);
     const player = this.players.get(conn);
@@ -619,7 +623,22 @@ export class PlainsRoom<Conn> {
     }
   }
 
-  private turnAway(conn: Conn, why: "full" | "denied") {
+  /**
+   * Turns away a phone with another drawing of this map than the room's: they would disagree on the walls and gates.
+   * Before anything is read or saved for whoever it is, so nothing of theirs changes and nobody here sees them. An app
+   * behind the room hears it must update ("denied" if it is from before there was such an answer); one ahead of it, in
+   * the minutes a release takes to reach the room, is closed and tries again by itself.
+   */
+  private wrongLayout(conn: Conn, said: unknown) {
+    const has = typeof said === "number" && Number.isFinite(said) ? said : 0;
+    const round = layoutRound(this.map);
+    if (has === round || !this.waiting.delete(conn)) return false;
+    if (has > round) this.deps.close(conn, "unavailable");
+    else this.turnAway(conn, said === undefined ? "denied" : "outdated");
+    return true;
+  }
+
+  private turnAway(conn: Conn, why: "full" | "denied" | "outdated") {
     this.deps.send(conn, { t: why });
     this.deps.close(conn, why);
   }

@@ -323,6 +323,12 @@ stuck), and a wooden **fence** along its top (since 7 Dec) that nobody,
 monster or person, gets past into the sky.
 _Avoid_: level, stage, zone
 
+**Layout**:
+A map's own shape: the ground you can walk on and the box its painted field
+covers. Its **round** goes up whenever the shape or the gates change, and an
+app a round behind can't play that map until it updates (since 13 Dec 2026).
+_Avoid_: bounds (for the shape), version (for the round)
+
 **In sight**:
 What is near enough the view to be drawn at all: the box round the camera,
 moved two tiles at a time. Plants (since 4 Dec 2026) and butterflies (since 9

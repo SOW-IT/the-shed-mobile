@@ -1,20 +1,21 @@
-import { MAP_ART } from "../../../shared/plains";
+import type { MapBox } from "../../../shared/plainsLayout";
 import { inSight, type Sight } from "./plainsCamera";
 
 const ART = { width: 1376, height: 768 };
-export const toWorld = (px: number, py: number) => ({
-  x: MAP_ART.minX + (px / ART.width) * (MAP_ART.maxX - MAP_ART.minX),
-  z: MAP_ART.minZ + (py / ART.height) * (MAP_ART.maxZ - MAP_ART.minZ),
+/** Where a pixel of a 1376 by 768 field picture is on a map whose picture covers `art`. */
+export const toWorld = (px: number, py: number, art: MapBox) => ({
+  x: art.minX + (px / ART.width) * (art.maxX - art.minX),
+  z: art.minZ + (py / ART.height) * (art.maxZ - art.minZ),
 });
 
 export type Butterfly = { id: string; x: number; z: number; tint: number };
 
-export const BUTTERFLIES: readonly Butterfly[] = [
-  { id: "upper", ...toWorld(700, 240), tint: 0 },
-  { id: "lower", ...toWorld(900, 600), tint: 1 },
-  { id: "right", ...toWorld(1180, 430), tint: 2 },
-  { id: "left", ...toWorld(220, 470), tint: 3 },
-  { id: "corner", ...toWorld(260, 260), tint: 0 },
+export const butterfliesOn = (art: MapBox): readonly Butterfly[] => [
+  { id: "upper", ...toWorld(700, 240, art), tint: 0 },
+  { id: "lower", ...toWorld(900, 600, art), tint: 1 },
+  { id: "right", ...toWorld(1180, 430, art), tint: 2 },
+  { id: "left", ...toWorld(220, 470, art), tint: 3 },
+  { id: "corner", ...toWorld(260, 260, art), tint: 0 },
 ];
 
 export const butterflyAt = (homeX: number, homeZ: number, i: number, t: number) => {
@@ -30,4 +31,4 @@ export const BUTTERFLY_WING = 0.13;
 const BUTTERFLY_REACH = 2;
 const BUTTERFLY_TALL = 2;
 
-export const butterfliesInSight = (sight: Sight) => BUTTERFLIES.flatMap((b, i) => (inSight(sight, b, BUTTERFLY_REACH, BUTTERFLY_TALL) ? [{ b, i }] : []));
+export const butterfliesInSight = (homes: readonly Butterfly[], sight: Sight) => homes.flatMap((b, i) => (inSight(sight, b, BUTTERFLY_REACH, BUTTERFLY_TALL) ? [{ b, i }] : []));

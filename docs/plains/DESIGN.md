@@ -2508,6 +2508,18 @@ Daniel, 11 Dec 2026: "what happened to the performance/ui improvements?" #875 me
 
 **Left for later.** The avatar's stride re-renders it every frame while walking; drawing the stride on Reanimated means rewriting how `Person.tsx` draws the avatar. The native flag waits for the store build.
 
+## A layout per map, all still the first shape (13 Dec 2026, `feat/plains-map-layout-data`)
+
+Daniel, 13 Dec 2026 11:05am: "especially the maps, it is just the same size, same path shape, same rectangle, same portal positions / can we make it more varied and interesting?" The design is `docs/plains/plans/map-layouts.md` (#927). This is its first groundwork PR: nothing you can see changes.
+
+**As built.**
+
+- `shared/plainsLayout.ts` holds a map's shape (`MapLayout`): `edges` (the ground you walk on), `art` (what its painted field covers) and `round`. Every map in `PLAINS` has a `layout`, all 21 `FIRST_LAYOUT` (22.8 by 17.3 units). `MAP_BOUNDS` and `MAP_ART` are gone: `edgesOf(map)` and `artOf(map)` replace them.
+- Everything that read the shared bounds takes the map: walking, pushes, spawns, lunges, star rings, avalanche lanes, a flier's orbit, Gale Arrow's length and ground aims in the rules; the camera, fence, field picture, minimap, scenery, clouds, butterflies and move marks on the phone. The fence and the top of the field (`FENCE_Z`, `FIELD_TOP`) are in the same place on every map.
+- `TILT` comes from the field pictures' pixels to a unit (`PICTURE_SCALE`), so a map of another size isn't stretched.
+- **Layout rounds.** `round` goes up whenever a map's shape or gates change. The phone's hello says the round it has (`layout`); the room takes only its own. It decides before it reads or saves anything for that person. Behind: `outdated`, and the phone shows "This map has changed. Update to play it." with Update and Back to the Garden (Daniel, 11:23am: "get a msg to update when they are on the older map"). From before this release, saying nothing: `denied`, which those apps show as "<map> isn't open to you right now." with Back to the Garden; they have no other words for it. Ahead, in the minutes between the two deploys: closed, and the phone tries again by itself.
+- **Tests:** `shared/plainsLayout.test.ts` plays a seeded two-person hunt of three and a half minutes on every map, a boss included, against fingerprints taken on 2.17.108. A map's line goes when its shape changes. `plainsRoom.test.ts` has the rounds, and the web check `plains-map-changed` plays each kind of app against the real room.
+
 ## Level cap 65 and the Lv. 60 weapons as built (13 Dec 2026, `feat/plains-level-cap-65`)
 
 Daniel, 13 Dec 11:23am, to "should the level cap go up from 50 to 65?": "level cap can go up yes". The Desert has run to Lv. 62 since #878 and nobody could get there. Built from the cap section of the Caverns plan; where the two differ, this section says why. No new map, monster or skill.
@@ -2540,6 +2552,7 @@ Daniel, 13 Dec 11:23am, to "should the level cap go up from 50 to 65?": "level c
 - **Older apps** (checked by running `main`'s shared code on a Lv. 57 row). The HUD reads the room's level, so it says "Lv. 57" with the right HP, but the EXP bar stays full and reads "Top". The Skills card, World map and quest list cap the level at 50: they show 43 class points, so the ones past that can't be spent yet, and The Desert 2 and 3 stay locked for a teleport (walking in works). A Lv. 60 weapon is missing from its Bag and drawn as the Starter sword. The room and Convex use the real level and weapon throughout, so nothing is lost and the next update shows it all.
 - **Schema**: none. No Convex function added, removed or renamed.
 - **Web and iOS checks**: `plains-top-gear` is now a Lv. 65 Mage (the HUD's "Top", Sunforged and the Sunfire staff, 58 points, The Desert 3 unlocked), with an iOS half; `plains-desert` checks a Lv. 50 fighter has a bar to fill; `plains-outpost` looks for the new gear in Daniel Kim's shop.
+
 
 ## Next agent: start here
 
