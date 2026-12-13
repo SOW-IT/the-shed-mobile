@@ -10,14 +10,14 @@ const DarkTestField = lazy(() => import("@/world/plains/DarkTestField").then((m)
 /**
  * The Caverns' dark on a map that exists only here, for checks, screenshots and speed readings. In a build people use,
  * this goes home. `?scene=` picks what stands where (darkTest.ts), `light=` sets "Cave light" (`bright` or `normal`), `walk=1` walks a lap, and `unlit=1` draws the same
- * scene as a map that isn't dark and `hard=1` with hard-edged lights, to compare.
+ * scene as a map that isn't dark and `hard=1` with hard-edged lights and `lamps=off` with every crystal unlit, to compare.
  */
 export default function E2ePlainsDark() {
-  const { scene, light, walk, unlit, hard } = useLocalSearchParams<{ scene?: string; light?: string; walk?: string; unlit?: string; hard?: string }>();
+  const { scene, light, walk, unlit, hard, lamps } = useLocalSearchParams<{ scene?: string; light?: string; walk?: string; unlit?: string; hard?: string; lamps?: string }>();
   if (!E2E_ENABLED) return <Redirect href="/" />;
   return (
     <Suspense fallback={<LoadingState />}>
-      <DarkTestField asked={scene} light={light} walking={walk === "1"} unlit={unlit === "1"} hard={hard === "1"} />
+      <DarkTestField asked={scene} light={light} walking={walk === "1"} unlit={unlit === "1"} hard={hard === "1"} lampsOut={lamps === "off"} />
     </Suspense>
   );
 }

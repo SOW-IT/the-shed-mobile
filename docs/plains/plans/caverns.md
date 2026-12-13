@@ -424,7 +424,8 @@ in a build people use). No map in the game is dark yet. Where it differs from th
   view carries a real window**, not a glow under their feet (point 5). A 2-point navy rim hides the hairline the
   window's own edge would leave.
 - **Something in the dark** is drawn at 25% (Bright: 70%), its name and HP bar fade out before it does, and a monster
-  shows two bright eyes until it is lit. Other people's names are in light letters. A move's red mark is never dimmed.
+  shows its bright eyes until it is lit, where its picture has them (`eyes` in `MONSTER_ART`), leaning and stretching
+  with its body. Other people's names are in light letters. A move's red mark is never dimmed.
 - **A dark map leaves out** the fence, clouds, birds, plants and butterflies; a stalagmite is a new kind of tree.
 - **The battery saver**: hard-edged ovals, no blend, no fades, the cast seen or not, lights worked out every 100 ms,
   and a lit crystal's last 3 seconds a steady dimmer light.
@@ -441,20 +442,22 @@ in a build people use). No map in the game is dark yet. Where it differs from th
 
 | Scene | Standing | Walking |
 | --- | --- | --- |
-| The same scene on a map that isn't dark | 15 | 38.5 |
-| Your light alone | 2 | 31.8 |
-| Six lights (five crystals and yours) | 2 | 31.9 |
-| Six, hard edges | 2 | 30.8 |
+| The same scene on a map that isn't dark | 14.8 | 41.8 |
+| Your light alone (the crystals out) | 2 | 33.2 |
+| Six lights (five crystals and yours) | 2 | 32.4 |
+| Six, hard edges | 2 | 32.4 |
 
 The 2 standing are the golem's held red mark; your light adds exactly 2 a frame while you walk, and lit crystals none.
-iOS Simulator (iPhone 17 Pro, release bundle, median of three 12 s spans, % of one core):
+Every variant is the same scene, with everyone in the same places. iOS Simulator (iPhone 17 Pro, release bundle,
+median of three 12 s spans, % of one core; the app had no backend, so it was retrying its connection throughout,
+the same in every row):
 
 | Scene | Main thread, standing | Main thread, walking | All threads, walking |
 | --- | --- | --- | --- |
-| The same scene on a map that isn't dark | 37.3 | 41.1 | 109 |
-| Your light alone | 16.8 | 25.4 | 70.5 |
-| Six lights | 17.9 | 24.7 | 68.7 |
-| Six, hard edges | 18.2 | 24.6 | 68.3 |
+| The same scene on a map that isn't dark | 40.9 | 43.7 | 119 |
+| Your light alone (the crystals out) | 20.1 | 26.6 | 73.4 |
+| Six lights | 19.7 | 26.4 | 72.1 |
+| Six, hard edges | 20.2 | 25.9 | 71.4 |
 
 A dark map costs less than the same map lit, because it leaves out the plants, butterflies and clouds. Hard edges
 save nothing measurable on the main thread, so **soft lights stay**, and hard edges are the battery saver's only.

@@ -4,7 +4,7 @@ import Reanimated, { useAnimatedStyle, useDerivedValue, type AnimatedStyle } fro
 import { HAWK_HIGH, isBossKind, MONSTERS, STOMP_RADIUS, stompOf, type MoveKind } from "@shared/plains";
 import type { SeenMonster } from "@shared/plainsRoom";
 import { garden, hud, plains as colours } from "../palette";
-import { MONSTER_ART as ART } from "./plainsArt";
+import { MONSTER_ART as ART, type EyeSpot } from "./plainsArt";
 import { TILT } from "./plainsCamera";
 import { HpBar, LABEL_TO_HP_BAR } from "./HpBar";
 import { RESTING_WINGS } from "./flyerLook";
@@ -49,13 +49,15 @@ const poseOf = (gait: Gait, moveKind: MoveKind | null, flightMs: number, k: numb
   const liftShare = Math.min(1, (motion.high + move.lift) / HAWK_HIGH);
   const labelLift = raised + (stomp !== null ? move.lift * k : 0);
   const { seen, named } = motion;
+  const bodyShape = [{ translateX: face * move.shiftX * k + pivotX }, { translateY: -bob + pivotY }, { rotate: `${angle}deg` }, { scaleX: -face * sx }, { scaleY: sy }];
   return {
-    body: { ...(seen === undefined ? null : { opacity: hit ? HIT_OPACITY * seen : seen }), transform: [{ translateX: face * move.shiftX * k + pivotX }, { translateY: -bob + pivotY }, { rotate: `${angle}deg` }, { scaleX: -face * sx }, { scaleY: sy }] },
+    body: { ...(seen === undefined ? null : { opacity: hit ? HIT_OPACITY * seen : seen }), transform: bodyShape },
     shadow: { ...(seen === undefined ? null : { opacity: seen }), transform: [{ scale: (1 - 0.3 * gaitLiftNow) * (1 - 0.5 * liftShare) }] },
     ring: { transform: [{ translateY: -raised }, { scale: motion.ring }] },
     arrow: { transform: [{ translateY: -(motion.ring - 1) * 60 - raised }] },
     label: { ...(named === undefined ? null : { opacity: named }), transform: [{ translateY: -labelLift }] },
-    eyes: { opacity: 1 - (named ?? 1), transform: [{ translateX: face * move.shiftX * k }, { translateY: -bob }] },
+    // The body's own shape (lean, stretch, the stomp's crouch), so the eyes stay on its face; their own strength.
+    eyes: { opacity: 1 - (named ?? 1), transform: bodyShape },
   };
 };
 
@@ -67,17 +69,19 @@ export const MonsterArt = memo(function MonsterArt({ lift, glide, tilt = 0, high
   return <MonsterBody {...still} locked={ring !== null} pose={pose} />;
 });
 
-const EYE_HEIGHT = 0.62;
-const EYE_GAP = 0.12;
+const SOME_EYES: EyeSpot = { x: 0.5, y: 0.38, gap: 0.08 };
 
-/** A monster's eyes on a dark map, at full strength while the rest of it is a faint shape, gone once it is lit. They go with its body. */
-const DarkEyes = ({ k, height, posed }: { k: number; height: number; posed: { readonly value: ReturnType<typeof poseOf> } }) => {
+/**
+ * A monster's eyes on a dark map, at full strength while the rest of it is a faint shape, gone once it is lit. They sit
+ * in a box laid out as the body's picture is and posed as it is, so they lean and stretch with it.
+ */
+const DarkEyes = ({ k, width, height, spot, posed }: { k: number; width: number; height: number; spot: EyeSpot; posed: { readonly value: ReturnType<typeof poseOf> } }) => {
   const size = Math.max(4, 0.11 * k);
   const shining = useAnimatedStyle(() => posed.value.eyes);
   return (
-    <Reanimated.View style={[styles.label, shining]} testID="plains-dark-eyes">
-      {[-1, 1].map((side) => (
-        <View key={side} style={[styles.eye, { left: side * EYE_GAP * k - size / 2, top: -height * EYE_HEIGHT - size / 2, width: size, height: size, borderRadius: size / 2 }]} />
+    <Reanimated.View style={[styles.eyes, { left: -width / 2, top: -height, width, height }, shining]} testID="plains-dark-eyes">
+      {(spot.gap === 0 ? [0] : [-1, 1]).map((side) => (
+        <View key={side} style={[styles.eye, { left: width * (spot.x + side * spot.gap) - size / 2, top: height * spot.y - size / 2, width: size, height: size, borderRadius: size / 2 }]} />
       ))}
     </Reanimated.View>
   );
@@ -104,7 +108,7 @@ export const MovingMonsterArt = memo(function MovingMonsterArt({ motion, locked,
   return (
     <>
       <MonsterBody {...still} locked={locked} pose={{ body, shadow, ring, arrow, label }} />
-      {eyes ? <DarkEyes k={k} height={height} posed={posed} /> : null}
+      {eyes ? <DarkEyes k={k} width={artWidth(still.kind, flying, k)} height={height} spot={ART[still.kind].eyes ?? SOME_EYES} posed={posed} /> : null}
     </>
   );
 });
@@ -178,5 +182,6 @@ const styles = StyleSheet.create({
   bossLevel: { width: 140, fontSize: 11 },
   shadow: { position: "absolute", backgroundColor: garden.shadow },
   label: { position: "absolute", left: 0, top: 0 },
+  eyes: { position: "absolute" },
   eye: { position: "absolute", backgroundColor: colours.darkEyes },
 });

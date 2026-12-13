@@ -40,7 +40,7 @@ const USAGE = `node scripts/plains-perf.mjs <command> [options]
                                 answer against the swing's impact frame
   dark --base <url>             the Caverns' dark on its test map (/e2e-plains-dark): style writes a second by the
        [--seconds 10]           nearest testID, script and task time, standing and walking, for the same scene unlit,
-       [--cpu 1]                with your light alone, with six lights, and with six hard-edged ones
+       [--cpu 1]                with your light alone (the crystals out), with six lights, and with six hard-edged ones
   ios-cpu --process <name>      the CPU share of a simulator app process (its executable's name, e.g.
           | --pid <pid>         TheSHED; refused when more than one matches), sampled every second
           [--seconds 20]        (the app open in The Plains first, by hand or baguette)
@@ -683,7 +683,7 @@ const webRun = async () => {
   console.log(`written ${join(out, "perf.json")}`);
 };
 
-const DARK_VARIANTS = { unlit: "scene=six&unlit=1", "your light": "scene=alone", "six lights": "scene=six", "six, hard edges": "scene=six&hard=1" };
+const DARK_VARIANTS = { unlit: "scene=six&unlit=1", "your light": "scene=six&lamps=off", "six lights": "scene=six", "six, hard edges": "scene=six&hard=1" };
 const SETTLE_MS = 3000;
 
 const darkRun = async () => {

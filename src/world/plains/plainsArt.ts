@@ -1,7 +1,14 @@
 import type { ImageSourcePropType } from "react-native";
 import type { MonsterKind, PlainsMap, SpoilId, TreeKind } from "@shared/plains";
 
-type MonsterArt = { source: ImageSourcePropType; dying: ImageSourcePropType; aspect: number; width: number; flying?: ImageSourcePropType; flyingWidth?: number };
+/**
+ * Where a monster's eyes are in its picture, for a dark map's glowing eyes (Dark.tsx): their middle as shares of the
+ * picture's width and height from its top left, and how far each is from that middle as a share of its width (0 for
+ * one eye). Without it, two eyes a little above the picture's middle.
+ */
+export type EyeSpot = { x: number; y: number; gap: number };
+
+type MonsterArt = { source: ImageSourcePropType; dying: ImageSourcePropType; aspect: number; width: number; flying?: ImageSourcePropType; flyingWidth?: number; eyes?: EyeSpot };
 
 const SNAIL_ASPECT = 229 / 256;
 
@@ -147,18 +154,21 @@ export const MONSTER_ART: Record<MonsterKind, MonsterArt> = {
     dying: require("../../../assets/images/plains/skeleton-dying.png") as ImageSourcePropType,
     aspect: 1,
     width: 1.15,
+    eyes: { x: 0.41, y: 0.31, gap: 0.076 },
   },
   mummy: {
     source: require("../../../assets/images/plains/mummy.png") as ImageSourcePropType,
     dying: require("../../../assets/images/plains/mummy-dying.png") as ImageSourcePropType,
     aspect: 1,
     width: 1.2,
+    eyes: { x: 0.54, y: 0.35, gap: 0 },
   },
   "stone-golem": {
     source: require("../../../assets/images/plains/stone-golem.png") as ImageSourcePropType,
     dying: require("../../../assets/images/plains/stone-golem-dying.png") as ImageSourcePropType,
     aspect: 1,
     width: 1.55,
+    eyes: { x: 0.384, y: 0.36, gap: 0.05 },
   },
   "golem-king": {
     source: require("../../../assets/images/plains/golem-king.png") as ImageSourcePropType,

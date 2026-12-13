@@ -27,8 +27,9 @@ const LIT: Record<DarkScene, readonly string[]> = { alone: [], friends: [], crys
 /** On for as long as the scene is open. */
 const ALWAYS = Number.POSITIVE_INFINITY;
 
-export const darkTestField = (scene: DarkScene, picture: ImageSourcePropType): DarkField => {
-  const until = LAMPS.map((lamp) => (LIT[scene].includes(lamp.id) ? ALWAYS : 0));
+/** `lampsOut`: the scene with every crystal unlit, to measure the lights against the same people in the same places. */
+export const darkTestField = (scene: DarkScene, picture: ImageSourcePropType, lampsOut = false): DarkField => {
+  const until = LAMPS.map((lamp) => (!lampsOut && LIT[scene].includes(lamp.id) ? ALWAYS : 0));
   return { map: DARK_TEST_MAP, picture, lamps: LAMPS, litUntil: () => until, trees: TREES };
 };
 
