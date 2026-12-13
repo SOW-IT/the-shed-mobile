@@ -8,7 +8,7 @@ import type { MonsterKind, PlainsMap, SpoilId, TreeKind } from "@shared/plains";
  */
 export type EyeSpot = { x: number; y: number; gap: number };
 
-type MonsterArt = { source: ImageSourcePropType; dying: ImageSourcePropType; aspect: number; width: number; flying?: ImageSourcePropType; flyingWidth?: number; eyes?: EyeSpot };
+type MonsterArt = { source: ImageSourcePropType; dying: ImageSourcePropType; aspect: number; width: number; flying?: ImageSourcePropType; flyingWidth?: number; eyes?: EyeSpot; /** Under ground (the mole): its mound. */ buried?: ImageSourcePropType; /** Curled up for its roll (the boulder bug). */ curled?: ImageSourcePropType };
 
 const SNAIL_ASPECT = 229 / 256;
 
@@ -240,6 +240,37 @@ export const MONSTER_ART: Record<MonsterKind, MonsterArt> = {
     aspect: 1,
     width: 1.3,
   },
+  // Stand-ins drawn by scripts/plains-cave-art.mjs until The Caverns 2's and 3's painted art comes.
+  mole: {
+    source: require("../../../assets/images/plains/mole.png") as ImageSourcePropType,
+    dying: require("../../../assets/images/plains/mole-dying.png") as ImageSourcePropType,
+    buried: require("../../../assets/images/plains/mole-mound.png") as ImageSourcePropType,
+    aspect: 1,
+    width: 1.2,
+    // Measured from mole.png: one eye just behind the star nose, the other on the cheek.
+    eyes: { x: 0.31, y: 0.31, gap: 0.105 },
+  },
+  "pale-newt": {
+    source: require("../../../assets/images/plains/pale-newt.png") as ImageSourcePropType,
+    dying: require("../../../assets/images/plains/pale-newt-dying.png") as ImageSourcePropType,
+    aspect: 1,
+    width: 1.3,
+    eyes: { x: 0.23, y: 0.58, gap: 0 },
+  },
+  "crystal-crab": {
+    source: require("../../../assets/images/plains/crystal-crab.png") as ImageSourcePropType,
+    dying: require("../../../assets/images/plains/crystal-crab-dying.png") as ImageSourcePropType,
+    aspect: 1,
+    width: 1.3,
+    eyes: { x: 0.5, y: 0.27, gap: 0.09 },
+  },
+  "boulder-bug": {
+    source: require("../../../assets/images/plains/boulder-bug.png") as ImageSourcePropType,
+    dying: require("../../../assets/images/plains/boulder-bug-dying.png") as ImageSourcePropType,
+    curled: require("../../../assets/images/plains/boulder-bug-curled.png") as ImageSourcePropType,
+    aspect: 1,
+    width: 1.5,
+  },
 };
 
 export const SPOIL_ASPECT = 139 / 160;
@@ -275,6 +306,10 @@ export const SPOIL_ART: Record<SpoilId, ImageSourcePropType> = {
   "worm-tooth": require("../../../assets/images/plains/worm-tooth.png") as ImageSourcePropType,
   "vulture-talon": require("../../../assets/images/plains/vulture-talon.png") as ImageSourcePropType,
   "glow-sac": require("../../../assets/images/plains/glow-sac.png") as ImageSourcePropType,
+  "mole-claw": require("../../../assets/images/plains/mole-claw.png") as ImageSourcePropType,
+  "newt-tail": require("../../../assets/images/plains/newt-tail.png") as ImageSourcePropType,
+  "crystal-shard": require("../../../assets/images/plains/crystal-shard.png") as ImageSourcePropType,
+  "bug-plate": require("../../../assets/images/plains/bug-plate.png") as ImageSourcePropType,
 };
 
 export const FIELD_ART: Record<PlainsMap, ImageSourcePropType> = {
@@ -300,6 +335,8 @@ export const FIELD_ART: Record<PlainsMap, ImageSourcePropType> = {
   desert3: require("../../../assets/images/plains/field-desert-3.jpg") as ImageSourcePropType,
   outpost: require("../../../assets/images/plains/field-outpost.jpg") as ImageSourcePropType,
   caverns1: require("../../../assets/images/plains/field-caverns-1.jpg") as ImageSourcePropType,
+  caverns2: require("../../../assets/images/plains/field-caverns-2.jpg") as ImageSourcePropType,
+  caverns3: require("../../../assets/images/plains/field-caverns-3.jpg") as ImageSourcePropType,
 };
 
 const CACTUS_ASPECT = 384 / 560;

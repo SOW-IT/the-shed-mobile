@@ -50,7 +50,7 @@ import { drawnLayout, FENCE_Z, FIELD_TOP, FIRST_LAYOUT, INWARD, type GateSide, t
 import { clampToBox, clearWay, glide, groundShare, isBlocked, outOfBlocks, reachPastBlocks, wayRound } from "./plainsGround";
 import { FOUNTAIN_EVERY_MS, healingSpotAt, healPerTick } from "./plainsFountain";
 
-export const PLAINS_MAPS = ["plains1", "plains2", "plains3", "forest1", "forest2", "forest3", "beach1", "beach2", "highlands1", "highlands2", "highlands3", "ruins1", "ruins2", "ruins3", "mountains1", "mountains2", "mountains3", "desert1", "desert2", "desert3", "outpost", "caverns1"] as const;
+export const PLAINS_MAPS = ["plains1", "plains2", "plains3", "forest1", "forest2", "forest3", "beach1", "beach2", "highlands1", "highlands2", "highlands3", "ruins1", "ruins2", "ruins3", "mountains1", "mountains2", "mountains3", "desert1", "desert2", "desert3", "outpost", "caverns1", "caverns2", "caverns3"] as const;
 export type PlainsMap = (typeof PLAINS_MAPS)[number];
 export const isPlainsMap = (place: unknown): place is PlainsMap => (PLAINS_MAPS as readonly unknown[]).includes(place);
 
@@ -165,7 +165,7 @@ const MOST_MONSTERS = 24;
 /** `ground`: the map's walkable ground against the first layout's (`groundShare`), so monsters stand as near each other on a map of any size. */
 export const monsterCount = (people: number, ground = 1) => Math.min(MOST_MONSTERS, Math.round(Math.min(MAX_MONSTERS, 6 + 2 * Math.max(1, people)) * ground));
 
-export type MonsterKind = "green-snail" | "blue-snail" | "red-snail" | "stump" | "mushroom" | "slime" | "giant-snail" | "horned-mushroom" | "blue-slime" | "monkey" | "snake" | "crab" | "pig" | "ribboned-pig" | "lobster" | "deer" | "boar" | "hawk" | "bull" | "giant-monkey" | "giant-bull" | "bat" | "skeleton" | "mummy" | "stone-golem" | "golem-king" | "mountain-goat" | "wolf" | "eagle" | "yeti" | "great-yeti" | "scorpion" | "sand-worm" | "vulture" | "sand-wyrm" | "glow-worm";
+export type MonsterKind = "green-snail" | "blue-snail" | "red-snail" | "stump" | "mushroom" | "slime" | "giant-snail" | "horned-mushroom" | "blue-slime" | "monkey" | "snake" | "crab" | "pig" | "ribboned-pig" | "lobster" | "deer" | "boar" | "hawk" | "bull" | "giant-monkey" | "giant-bull" | "bat" | "skeleton" | "mummy" | "stone-golem" | "golem-king" | "mountain-goat" | "wolf" | "eagle" | "yeti" | "great-yeti" | "scorpion" | "sand-worm" | "vulture" | "sand-wyrm" | "glow-worm" | "mole" | "pale-newt" | "crystal-crab" | "boulder-bug";
 export const GIANT_SNAIL_KIND: MonsterKind = "giant-snail";
 export const GIANT_MONKEY_KIND: MonsterKind = "giant-monkey";
 export const GIANT_BULL_KIND: MonsterKind = "giant-bull";
@@ -210,8 +210,8 @@ export const STOMP_RADIUS = 2.4;
  */
 type StompSpec = { windupMs: number; radius: number; triggerRange: number; damage: { min: number; max: number }; knockback: number; gapMs: { min: number; max: number }; again?: { windupMs: number } };
 export const classQuestExp = () => Math.round(questBar(10) / 2);
-export type SpoilId = "green-snail-shell" | "blue-snail-shell" | "red-snail-shell" | "tree-branch" | "mushroom-cap" | "slime-gel" | "mushroom-horn" | "blue-slime-gel" | "banana" | "snake-skin" | "crab-claw" | "truffle" | "pink-ribbon" | "lobster-tail" | "antler" | "boar-tusk" | "hawk-feather" | "bull-horn" | "bat-wing" | "old-bone" | "linen-wrap" | "golem-core" | "goat-horn" | "wolf-pelt" | "eagle-talon" | "yeti-fur" | "scorpion-stinger" | "worm-tooth" | "vulture-talon" | "glow-sac";
-type Gait = "glide" | "hop" | "bounce" | "leap" | "slither" | "scuttle" | "trot" | "wiggle" | "bound" | "inch";
+export type SpoilId = "green-snail-shell" | "blue-snail-shell" | "red-snail-shell" | "tree-branch" | "mushroom-cap" | "slime-gel" | "mushroom-horn" | "blue-slime-gel" | "banana" | "snake-skin" | "crab-claw" | "truffle" | "pink-ribbon" | "lobster-tail" | "antler" | "boar-tusk" | "hawk-feather" | "bull-horn" | "bat-wing" | "old-bone" | "linen-wrap" | "golem-core" | "goat-horn" | "wolf-pelt" | "eagle-talon" | "yeti-fur" | "scorpion-stinger" | "worm-tooth" | "vulture-talon" | "glow-sac" | "mole-claw" | "newt-tail" | "crystal-shard" | "bug-plate";
+type Gait = "glide" | "hop" | "bounce" | "leap" | "slither" | "scuttle" | "trot" | "wiggle" | "bound" | "inch" | "dart";
 
 /**
  * A monster's special move (Daniel, 6 Dec, Q83 and Q84): it stops for `windupMs` with a red mark on the ground where
@@ -262,6 +262,8 @@ export type MoveSpec = {
   weave?: { depth: number; everyMs: number; lead: number };
   /** A dive's quick retreat (the bat): for `ms` after it takes off again it flies at `pace` times its chase speed. */
   retreat?: { ms: number; pace: number };
+  /** A charge that bounces (the boulder bug's roll): stopped short by a wall, it turns off it once and rolls on for what is left. */
+  bounce?: true;
 };
 export const markShape = (kind: MoveKind) => (kind === "lunge" || kind === "charge" ? "lane" : kind === "breath" ? "cone" : kind === "avalanche" ? "lanes" : "ring");
 /** Moves that carry the monster from its spot to `to` in flight; the breath and the avalanche leave it standing. */
@@ -346,6 +348,21 @@ type MonsterSpec = {
   poison?: PoisonSpec;
   /** It glows (the glow-worm): on a dark map it is seen wherever it is. */
   glows?: true;
+  /**
+   * It lives under ground (the mole): a mound nobody can hit, that touches nobody, until its burrow comes up under
+   * someone. Then it stays up, dizzy, for `upMs`: the time to hit it.
+   */
+  digs?: { upMs: number };
+  /** It goes after anyone this near without being hit first (the mole, the pale newt); `blind`: only while it is in the dark. */
+  hunts?: number;
+  /** Blind (the pale newt): it hunts only in the dark, and in a lit crystal's light it sleeps until something hits it. */
+  blind?: true;
+  /**
+   * A shell that takes SHELL_TAKES of a hit (docs/plains/plans/caverns.md, "Monsters"): "front", from the front or sides
+   * (the crystal crab, which turns to face whoever it chases); "curled", while it is curled up for its roll (the
+   * boulder bug).
+   */
+  shell?: "front" | "curled";
 };
 type PoisonSpec = { damage: { min: number; max: number }; ticks: number; everyMs: number };
 
@@ -893,6 +910,71 @@ export const MONSTERS: Record<MonsterKind, MonsterSpec> = {
     gait: "inch",
     glows: true,
   },
+  // The Caverns 2: a mound of earth that can't be hit, coming up under whoever is near with a ring first, then dizzy
+  // above ground for 2.5 s (the time to hit it) before it digs down again.
+  mole: {
+    name: "Mole",
+    plural: "moles",
+    level: 51,
+    hp: 4500,
+    touch: { min: 107, max: 121 },
+    exp: monsterExp(51),
+    wanderSpeed: WALK_SPEED * 0.35,
+    chaseSpeed: WALK_SPEED * 0.6,
+    spoil: { id: "mole-claw", chance: 0.025 },
+    gait: "glide",
+    digs: { upMs: 2500 },
+    hunts: 6,
+    move: { kind: "burrow", windupMs: 900, flightMs: 400, gapMs: { min: 4500, max: 6500 }, triggerRange: 6, reach: 6, radius: 1.3, damage: { min: 123, max: 139 }, knockback: 1.4 },
+  },
+  // The Caverns 2 and 3: blind, it darts about in short bursts and hunts in the dark; in a lit crystal's light it falls
+  // asleep and only fights back if hit.
+  "pale-newt": {
+    name: "Pale newt",
+    plural: "pale newts",
+    level: 53,
+    hp: 5400,
+    touch: { min: 111, max: 125 },
+    exp: monsterExp(53),
+    wanderSpeed: WALK_SPEED * 0.35,
+    chaseSpeed: WALK_SPEED * 0.75,
+    spoil: { id: "newt-tail", chance: 0.025 },
+    gait: "dart",
+    hunts: 5,
+    blind: true,
+  },
+  // The Caverns 3: it scuttles sideways, always turning to face you, and its crystal shell takes 40% of a hit from the
+  // front or sides. After its claw snap it is stuck for 1.5 s and can't turn: the time to get behind it.
+  "crystal-crab": {
+    name: "Crystal crab",
+    plural: "crystal crabs",
+    level: 56,
+    hp: 7700,
+    touch: { min: 117, max: 132 },
+    exp: monsterExp(56),
+    wanderSpeed: WALK_SPEED * 0.3,
+    chaseSpeed: WALK_SPEED * 0.55,
+    spoil: { id: "crystal-shard", chance: 0.025 },
+    gait: "scuttle",
+    shell: "front",
+    move: { kind: "lunge", windupMs: 700, flightMs: 200, gapMs: { min: 3000, max: 5000 }, triggerRange: 2.6, reach: 2.2, radius: 0.8, damage: { min: 140, max: 158 }, knockback: 1.2, recoverMs: 1500 },
+  },
+  // The Caverns 3: it plods; curled into a ball it rolls 7 units, bounces off one wall and rolls on, its shell taking
+  // 40% while curled, then lies on its back for 2 s.
+  "boulder-bug": {
+    name: "Boulder bug",
+    plural: "boulder bugs",
+    level: 58,
+    hp: 9300,
+    touch: { min: 121, max: 136 },
+    exp: monsterExp(58),
+    wanderSpeed: WALK_SPEED * 0.25,
+    chaseSpeed: WALK_SPEED * 0.4,
+    spoil: { id: "bug-plate", chance: 0.025 },
+    gait: "trot",
+    shell: "curled",
+    move: { kind: "charge", windupMs: 800, flightMs: 700, gapMs: { min: 4000, max: 6500 }, triggerRange: 6, reach: 7, radius: 0.85, damage: { min: 145, max: 163 }, knockback: 1.8, recoverMs: 2000, bounce: true },
+  },
 };
 
 /** Every special move a monster can make: a boss's list, or the one move of a monster that has one. */
@@ -957,6 +1039,8 @@ export const unseenBy = (version: string | undefined, saysBosses = false): Monst
   (Object.keys(MONSTERS) as MonsterKind[]).filter((kind) => !supports(version, kind) || (!saysBosses && SAID_BOSSES.includes(kind)));
 
 const fightsWith = (f: Pick<Fighter, "unseen">, m: Pick<Monster, "kind">) => !f.unseen?.includes(m.kind);
+/** Whether `f` can hit `m` now: a monster they fight, and not under ground. */
+const hittable = (field: Pick<Field, "now">, f: Pick<Fighter, "unseen">, m: Pick<Monster, "kind" | "dazedUntil">) => fightsWith(f, m) && !buried(m, field.now);
 
 const HOP_MS = 900;
 const HOP_AIR = 0.55;
@@ -975,6 +1059,9 @@ const BOUND_AIR = 0.6;
 /** An inch: it moves while it stretches out, then stops to pull its tail up. */
 const INCH_MS = 1100;
 const INCH_ON = 0.55;
+/** A dart: a quick burst, then it freezes (the pale newt). */
+const DART_MS = 1300;
+const DART_ON = 0.3;
 
 const gaitPhase = (period: number, id: number, now: number) => (((now + id * 173) % period) + period) % period / period;
 
@@ -985,6 +1072,7 @@ export const gaitPace = (kind: MonsterKind, id: number, now: number) => {
   if (gait === "bound") return gaitPhase(BOUND_MS, id, now) < BOUND_AIR ? 1 / BOUND_AIR : 0;
   if (gait === "scuttle") return gaitPhase(SCUTTLE_MS, id, now) < SCUTTLE_ON ? 1 / SCUTTLE_ON : 0;
   if (gait === "inch") return gaitPhase(INCH_MS, id, now) < INCH_ON ? 1 / INCH_ON : 0;
+  if (gait === "dart") return gaitPhase(DART_MS, id, now) < DART_ON ? 1 / DART_ON : 0;
   return 1;
 };
 
@@ -1055,6 +1143,10 @@ export const SPOILS: Record<SpoilId, { name: string }> = {
   "scorpion-stinger": { name: "Scorpion stinger" },
   "worm-tooth": { name: "Worm tooth" },
   "glow-sac": { name: "Glow sac" },
+  "mole-claw": { name: "Mole claw" },
+  "newt-tail": { name: "Newt tail" },
+  "crystal-shard": { name: "Crystal shard" },
+  "bug-plate": { name: "Bug plate" },
   "vulture-talon": { name: "Vulture talon" },
 };
 export const SPOIL_NAMES = Object.fromEntries(Object.entries(SPOILS).map(([id, spoil]) => [id, spoil.name])) as Record<SpoilId, string>;
@@ -1132,7 +1224,11 @@ export const PUDDLE_MS = 8000;
 export const caveOf = (map: PlainsMap) => PLAINS[map].cave;
 
 /** The Caverns 1, "The Cave Mouth", as docs/plains/plans/caverns/layouts.mjs draws it: two chambers joined by a 5-unit tunnel. */
-const CAVERNS_1 = drawnLayout({ round: 1, w: 30, d: 16, boxes: [[8, 0, 12, 5.5], [8, 10.5, 12, 5.5]] });
+const CAVERNS_1 = drawnLayout({ round: 2, w: 30, d: 16, boxes: [[8, 0, 12, 5.5], [8, 10.5, 12, 5.5]] });
+/** The Caverns 2, "The Burrows": three chambers joined by two short tunnels, zig-zag, and the way up to The Desert 2 in the middle one's roof. */
+const CAVERNS_2 = drawnLayout({ round: 1, w: 34, d: 20, boxes: [[21, 0, 4, 10.5], [21, 15.5, 4, 4.5], [8, 0, 4, 3.5], [8, 8.5, 4, 11.5]] });
+/** The Caverns 3, "The Crystal Ring": a ring tunnel round a block of rock, with a pocket in the middle, The Geode. */
+const CAVERNS_3 = drawnLayout({ round: 1, w: 30, d: 20, boxes: [[9, 5, 12, 2], [9, 13, 12, 2], [18, 7, 3, 6], [27, 0, 3, 3], [0, 0, 3, 3], [27, 17, 3, 3], [0, 17, 3, 3]] });
 /** An oval of deep snow, `rx` across and `rz` up and down from its middle. */
 type SnowPatch = Spot & { rx: number; rz: number };
 type ShutGate = Spot & { title: string; note: string; closed: string };
@@ -1153,6 +1249,8 @@ const FAR_GATE = { x: 10.6, z: -7.4 };
 const BRANCH_GATE = { x: 3.0, z: 7.9 };
 export const GATE_SPOTS: readonly Spot[] = [NEAR_GATE, FAR_GATE, BRANCH_GATE];
 const MOUNTAINS_3_CAVE_MOUTH = { x: -10.6, z: -0.6 };
+/** The Desert 2's way down to The Caverns 2: a sinkhole in its east basin, on the bottom edge, clear of the cacti. */
+const DESERT_2_SINKHOLE = { x: 7.4, z: 8.4 };
 /**
  * Each map's quest signpost, a few steps from where you arrive, with that
  * map's own quests (Daniel, 4 Dec: "put the noticeboard for quests on that
@@ -1438,6 +1536,7 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     portals: [
       { to: "desert1", ...NEAR_GATE, title: "The Desert 1" },
       { to: "desert3", ...FAR_GATE, title: "The Desert 3" },
+      { to: "caverns2", ...DESERT_2_SINKHOLE, side: "S", title: "The Caverns 2" },
     ],
     signpost: { ...SIGNPOST_SPOT, quests: "desert2" },
     trees: fieldTrees("desert2", ["cactus"], [[-4, -4.4], [1.8, -3.6], [6.8, -4.5], [-5.8, -0.2], [-2.4, 2.6], [3.4, 1.8], [6, 4.4]]),
@@ -1477,8 +1576,10 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     recommended: [48, 50],
     monsters: ["glow-worm"],
     start: CAVERNS_1.at(27, 6.6),
-    // The way on to The Caverns 2 (the west gate) opens with that map.
-    portals: [{ to: "mountains3", ...CAVERNS_1.at(29.2, 8), side: "E", title: "The Mountains 3" }],
+    portals: [
+      { to: "mountains3", ...CAVERNS_1.at(29.2, 8), side: "E", title: "The Mountains 3" },
+      { to: "caverns2", ...CAVERNS_1.at(0.8, 8), side: "W", title: "The Caverns 2" },
+    ],
     signpost: { ...CAVERNS_1.at(26.4, 4.4), quests: "caverns1" },
     trees: [],
     maxKillsPerMinute: 20,
@@ -1490,6 +1591,52 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
       ],
       // Round the gate, and far enough in that the signpost stands in it: the first thing done in the dark is by choice.
       daylight: { ...CAVERNS_1.at(29.2, 8), reach: 4.8 },
+    },
+  },
+  caverns2: {
+    title: "The Caverns 2",
+    layout: CAVERNS_2.layout,
+    recommended: [50, 55],
+    // Three of the easiest, two of the middle, one of the hardest: half the map is the kind met on the map before.
+    monsters: ["glow-worm", "glow-worm", "glow-worm", "mole", "mole", "pale-newt"],
+    start: CAVERNS_2.at(30.6, 6),
+    portals: [
+      { to: "caverns1", ...CAVERNS_2.at(33.2, 5), side: "E", title: "The Caverns 1" },
+      { to: "caverns3", ...CAVERNS_2.at(0.8, 6), side: "W", title: "The Caverns 3" },
+      { to: "desert2", ...CAVERNS_2.at(16.5, 0.6), side: "N", title: "The Desert 2" },
+    ],
+    signpost: { ...CAVERNS_2.at(30.4, 8.4), quests: "caverns2" },
+    trees: [],
+    maxKillsPerMinute: 20,
+    cave: {
+      crystals: [
+        { id: "caverns2-crystal-0", ...CAVERNS_2.at(29.5, 15) },
+        { id: "caverns2-crystal-1", ...CAVERNS_2.at(16.5, 15) },
+        { id: "caverns2-crystal-2", ...CAVERNS_2.at(4, 14.5) },
+      ],
+      // The sinkhole up to The Desert 2 lets the sky in, a little: the middle chamber's one patch of daylight.
+      daylight: { ...CAVERNS_2.at(16.5, 0.6), reach: 3.5 },
+    },
+  },
+  caverns3: {
+    title: "The Caverns 3",
+    layout: CAVERNS_3.layout,
+    recommended: [55, 60],
+    monsters: ["pale-newt", "pale-newt", "pale-newt", "crystal-crab", "crystal-crab", "boulder-bug"],
+    start: CAVERNS_3.at(26.6, 9.2),
+    // The way on to The Caverns 4 (the west gate) opens with that map.
+    portals: [{ to: "caverns2", ...CAVERNS_3.at(29.2, 10), side: "E", title: "The Caverns 2" }],
+    signpost: { ...CAVERNS_3.at(26.4, 7.2), quests: "caverns3" },
+    trees: [],
+    maxKillsPerMinute: 20,
+    cave: {
+      crystals: [
+        { id: "caverns3-crystal-0", ...CAVERNS_3.at(25, 14) },
+        { id: "caverns3-crystal-1", ...CAVERNS_3.at(5, 6) },
+        { id: "caverns3-crystal-2", ...CAVERNS_3.at(5, 14) },
+        // The Geode's own, in the pocket in the middle.
+        { id: "caverns3-crystal-3", ...CAVERNS_3.at(13.5, 10) },
+      ],
     },
   },
 };
@@ -1717,15 +1864,37 @@ export type Monster = {
   dazedUntil?: number;
   /** War Cry: the Warrior it has turned on, and until when. Until then a hit from anyone else doesn't turn it away. */
   taunt?: { fighter: string; until: number };
+  /** It went after whoever it chases by itself (`MonsterSpec.hunts`), not because they hit it: a blind one in light lets them go. */
+  hunting?: true;
+  /** Blind and in the light (the pale newt), it sleeps where it is until something hits it. Sent to phones, which draw a "z z". */
+  asleep?: true;
 };
 
 export const pinned = (m: Pick<Monster, "pinnedUntil">, now: number) => m.pinnedUntil !== undefined && now < m.pinnedUntil;
 const dazed = (m: Pick<Monster, "dazedUntil">, now: number) => m.dazedUntil !== undefined && now < m.dazedUntil;
+/**
+ * Under ground (the mole): all the time it isn't up, dizzy, after coming up under someone. Nobody can hit it, aim at it
+ * or lock on to it, and it touches nobody; it still chases, as a mound. Phones tell it the same way, from `dazedUntil`.
+ */
+export const buried = (m: Pick<Monster, "kind" | "dazedUntil">, now: number) => MONSTERS[m.kind].digs !== undefined && !dazed(m, now);
+/** The share of a hit a shell takes (docs/plains/plans/caverns.md, "Monsters"). */
+export const SHELL_TAKES = 0.4;
+/** A crystal crab's shell covers all but the back: a hit from within this angle of straight behind it gets through. */
+const SHELL_OPEN = Math.PI / 4;
+/** Whether a monster's shell takes some of a hit from `from`: a crab's from the front or sides, a boulder bug's while it is curled up. */
+export const shellTakes = (m: Pick<Monster, "kind" | "x" | "z" | "heading" | "move">, from: Spot) => {
+  const shell = MONSTERS[m.kind].shell;
+  if (shell === "curled") return moving(m);
+  if (shell !== "front") return false;
+  const toward = Math.atan2(from.x - m.x, from.z - m.z);
+  const off = Math.abs(Math.atan2(Math.sin(toward - m.heading), Math.cos(toward - m.heading)));
+  return Math.hypot(from.x - m.x, from.z - m.z) < 1e-6 || off < Math.PI - SHELL_OPEN;
+};
 
 export const outOfReach = (m: Pick<Monster, "aloftSince">, at: number) => m.aloftSince !== undefined && m.aloftSince !== null && at >= m.aloftSince;
 
 export type FieldEvent =
-  | { kind: "hit"; monster: number; by: string; damage: number; x: number; z: number; at: number; skill?: CastSkill; left?: number; crit?: boolean; from?: Spot; /** How wide the burst around this hit is drawn (Fireball). */ burst?: number; /** Where this hit pushes its monster from, when that isn't the fighter: the middle of a burst. */ pushedFrom?: Spot; /** The spot this hit drags its monster toward, instead of knocking it back: the middle of a wormhole (Warp). */ pull?: Spot }
+  | { kind: "hit"; monster: number; by: string; damage: number; x: number; z: number; at: number; skill?: CastSkill; left?: number; crit?: boolean; from?: Spot; /** Its shell took SHELL_TAKES of it (the crystal crab, the boulder bug curled up): drawn grey, with a small shield. */ shell?: true; /** How wide the burst around this hit is drawn (Fireball). */ burst?: number; /** Where this hit pushes its monster from, when that isn't the fighter: the middle of a burst. */ pushedFrom?: Spot; /** The spot this hit drags its monster toward, instead of knocking it back: the middle of a wormhole (Warp). */ pull?: Spot }
   | { kind: "cast"; fighter: string; skill: CastSkill; at: number; x: number; z: number; heading: number; to?: Spot; target?: number | null; size?: number; lasts?: number; spot?: Spot }
   | { kind: "fizzle"; fighter: string; skill: CastSkill }
   | { kind: "heal"; fighter: string; by: string; healed: number; /** A healing spot's tick (The Outpost's bonfire), not a skill's. */ rest?: true }
@@ -2386,7 +2555,7 @@ export const claimAim = (field: Field, id: string, aim: Spot & { heading: number
 export const lockOn = (field: Field, id: string, monster: number | null) => {
   const f = field.fighters[id];
   if (!f || f.dead) return;
-  f.lockedOn = monster !== null && field.monsters.some((m) => m.id === monster && fightsWith(f, m)) ? monster : null;
+  f.lockedOn = monster !== null && field.monsters.some((m) => m.id === monster && hittable(field, f, m)) ? monster : null;
 };
 
 export const askDrink = (field: Field, id: string, potion: PotionId) => {
@@ -2484,6 +2653,7 @@ const stopChasing = (m: Monster) => {
   m.chasing = null;
   m.farSince = null;
   m.wanderTo = null;
+  delete m.hunting;
 };
 
 /** Moves a thing up to `distance` toward a spot, turning it to face the way it goes; true once it is there. `aloft`: in the air, over any block. */
@@ -2652,7 +2822,7 @@ export const setParty = (field: Field, id: string, party: PartyView | null) => {
 
 export const spawning = (field: Pick<Field, "now">, m: Pick<Monster, "bornAt">) => field.now - m.bornAt < SPAWN_MS;
 
-const lockedTarget = (field: Field, f: Fighter) => (f.lockedOn === null ? undefined : field.monsters.find((m) => m.id === f.lockedOn));
+const lockedTarget = (field: Field, f: Fighter) => (f.lockedOn === null ? undefined : field.monsters.find((m) => m.id === f.lockedOn && !buried(m, field.now)));
 
 export const headingToLock = (lock: Spot | undefined, from: Spot): number | null =>
   lock && Math.hypot(lock.x - from.x, lock.z - from.z) > 1e-3 ? Math.atan2(lock.x - from.x, lock.z - from.z) : null;
@@ -2730,7 +2900,7 @@ const outOfReachThen = (field: Field, m: Monster, at: number) => outOfReach(m, a
 
 const aloftSinceThen = (field: Field, m: Monster, at: number) => outOfReach(m, field.now) || (at < field.now && (aloftThen(field, m.id, at) || field.trail.some((t) => t.at >= at && t.aloft.has(m.id))));
 
-const seenBy = (field: Field, f: Fighter, rewind = f.rewind) => field.monsters.filter((m) => fightsWith(f, m)).map((m) => ({ ...m, ...(rewind > 0 ? monsterAt(field, m, field.now - rewind) : { x: m.x, z: m.z }), real: m }));
+const seenBy = (field: Field, f: Fighter, rewind = f.rewind) => field.monsters.filter((m) => hittable(field, f, m)).map((m) => ({ ...m, ...(rewind > 0 ? monsterAt(field, m, field.now - rewind) : { x: m.x, z: m.z }), real: m }));
 
 const keepTrail = (field: Field) => {
   field.trail = field.trail.filter((t) => t.at >= field.now - TRAIL_MS);
@@ -2768,13 +2938,17 @@ const rallyPack = (field: Field, leader: Monster, fighter: string) => {
   }
 };
 
-const strike = (field: Field, f: Fighter, target: Monster, damage: number, aimed: Push, events: FieldEvent[], skill?: CastSkill, crit = false, from?: Spot, seenAt = field.now - f.rewind) => {
+const strike = (field: Field, f: Fighter, target: Monster, struck: number, aimed: Push, events: FieldEvent[], skill?: CastSkill, crit = false, from?: Spot, seenAt = field.now - f.rewind) => {
   const spec = MONSTERS[target.kind];
+  const shell = shellTakes(target, from ?? f);
+  const damage = shell ? Math.max(1, Math.round(struck * (1 - SHELL_TAKES))) : struck;
   const push = hitPush(aimed, f.level, target.kind, damage, skill);
   const boss = isBossKind(target.kind);
   // A steady boss (the Giant Monkey, the Giant Bull) is never stunned or pushed by a hit, as a monster mid-move isn't.
   const stomping = (target.stompAt !== undefined && target.stompAt !== null) || moving(target) || spec.steady === true;
-  if (skill === undefined || !isUltimateId(skill)) fillMeter(field, f, Math.min(damage, Math.max(0, target.hp)));
+  // What the hit took off, after the shell and no more than it had left: Awakening's lifesteal heals from this.
+  const dealt = Math.min(damage, Math.max(0, target.hp));
+  if (skill === undefined || !isUltimateId(skill)) fillMeter(field, f, dealt);
   target.hp -= damage;
   target.hitAt = field.now;
   if (!stomping) {
@@ -2783,6 +2957,8 @@ const strike = (field: Field, f: Fighter, target: Monster, damage: number, aimed
     if (!aloftSinceThen(field, target, seenAt) && !pinned(target, field.now)) target.push = push;
   }
   target.damage[f.id] = (target.damage[f.id] ?? 0) + damage;
+  // A hit wakes a sleeping pale newt.
+  delete target.asleep;
   // Hit by the Rogue it lost in the smoke: it has found them again.
   if (target.lost?.fighter === f.id) delete target.lost;
   // A monster a War Cry turned on its Warrior stays on them until the cry is over, whoever else hits it.
@@ -2792,10 +2968,11 @@ const strike = (field: Field, f: Fighter, target: Monster, damage: number, aimed
     target.chasing = f.id;
     target.farSince = null;
     target.wanderTo = null;
+    delete target.hunting;
     if (starts) rallyPack(field, target, f.id);
   }
-  events.push({ kind: "hit", monster: target.id, by: f.id, damage, x: target.x, z: target.z, at: field.now, ...(skill ? { skill } : {}), left: Math.max(0, target.hp), ...(crit ? { crit: true } : {}), ...(from ? { from: { x: from.x, z: from.z } } : {}) });
-  if (target.hp > 0) return;
+  events.push({ kind: "hit", monster: target.id, by: f.id, damage, x: target.x, z: target.z, at: field.now, ...(skill ? { skill } : {}), left: Math.max(0, target.hp), ...(crit ? { crit: true } : {}), ...(shell ? { shell: true } : {}), ...(from ? { from: { x: from.x, z: from.z } } : {}) });
+  if (target.hp > 0) return dealt;
   // Credit goes to whoever hit it and is alive on the map when it dies, for a boss too (Daniel, 9 Dec: "only alive,
   // not dead"; a boss used to credit the dead as well).
   const eligible = (id: string) => field.fighters[id]?.dead === false;
@@ -2821,6 +2998,7 @@ const strike = (field: Field, f: Fighter, target: Monster, damage: number, aimed
     field.owed.push(target.kind);
   }
   for (const [id, amount] of Object.entries(exp)) award(field.fighters[id], amount, events);
+  return dealt;
 };
 
 /**
@@ -2828,6 +3006,15 @@ const strike = (field: Field, f: Fighter, target: Monster, damage: number, aimed
  * crystal, in the daylight, or glowing itself. Everywhere on a map that isn't dark. A puddle's light is left out: it
  * is the phone's, drawn from the kill, and lasts 8 seconds.
  */
+/** In a lit crystal's light or the daylight, not just someone's own: where a blind pale newt sleeps. */
+const inCrystalLight = (field: Pick<Field, "map" | "lit" | "now">, at: Spot) => {
+  const cave = PLAINS[field.map].cave;
+  if (!cave) return true;
+  const near = (spot: Spot, reach: number) => Math.hypot(at.x - spot.x, at.z - spot.z) <= reach;
+  if (cave.daylight && near(cave.daylight, cave.daylight.reach)) return true;
+  return cave.crystals.some((crystal) => (field.lit?.[crystal.id] ?? 0) > field.now && near(crystal, CAVE_REACH.crystal));
+};
+
 export const inLight = (field: Pick<Field, "map" | "fighters" | "lit" | "now">, m: Spot & { kind: MonsterKind }) => {
   const cave = PLAINS[field.map].cave;
   if (!cave || MONSTERS[m.kind].glows) return true;
@@ -2893,8 +3080,7 @@ const landBasic = (field: Field, f: Fighter, job: Job, aimer: Spot & { heading: 
     // The stab that lands spends the priming, primed or not by now.
     if (f.primed) f.primed = null;
     struck.push(hit.real);
-    dealt += Math.min(damage, Math.max(0, hit.real.hp));
-    strike(field, f, hit.real, damage, knockFor(aimer, hit, aimer.heading, knock, HIT_STOP_MS), events, undefined, crit, ranged ? aimer : undefined, field.now - rewind);
+    dealt += strike(field, f, hit.real, damage, knockFor(aimer, hit, aimer.heading, knock, HIT_STOP_MS), events, undefined, crit, ranged ? aimer : undefined, field.now - rewind);
   }
   if (raging(f, field.now)) {
     dealt += awakeCleave(field, f, struck, basic.share, knock, events);
@@ -2914,11 +3100,10 @@ const awakeCleave = (field: Field, f: Fighter, struck: readonly Monster[], share
   for (const from of struck) {
     // A kill takes the monster out of `field.monsters`: walk a copy, and skip any already gone.
     for (const m of [...field.monsters]) {
-      if (hit.has(m) || !field.monsters.includes(m) || spawning(field, m) || !fightsWith(f, m) || Math.hypot(m.x - from.x, m.z - from.z) > RAGE.cleaveRadius) continue;
+      if (hit.has(m) || !field.monsters.includes(m) || spawning(field, m) || !hittable(field, f, m) || Math.hypot(m.x - from.x, m.z - from.z) > RAGE.cleaveRadius) continue;
       hit.add(m);
       const { damage, crit } = weaponHit(f, m, "cleave", share * RAGE.cleave, field.now);
-      dealt += Math.min(damage, Math.max(0, m.hp));
-      strike(field, f, m, damage, knockFor(from, m, f.heading, knock, HIT_STOP_MS), events, undefined, crit);
+      dealt += strike(field, f, m, damage, knockFor(from, m, f.heading, knock, HIT_STOP_MS), events, undefined, crit);
       // Pushed away from the monster beside it, not from the Warrior: the phone knocks it back the same way.
       const landed = events.findLast((event) => event.kind === "hit" && event.monster === m.id);
       if (landed?.kind === "hit") landed.pushedFrom = { x: from.x, z: from.z };
@@ -3451,6 +3636,10 @@ const turnOnMe = (field: Field, f: Fighter, at: Spot, radius: number, until: num
     m.farSince = null;
     m.wanderTo = null;
     m.taunt = { fighter: f.id, until };
+    // Turned on the Warrior as a hit would: a pale newt it held is no longer only hunting, so the light doesn't send it
+    // back to sleep, and one asleep wakes (CodeRabbit on #938).
+    delete m.hunting;
+    delete m.asleep;
     // A War Cry that turns a wolf calls its pack, as a hit does (CodeRabbit on #877).
     if (starts) rallyPack(field, m, f.id);
   }
@@ -3518,7 +3707,7 @@ const landJobHit = (field: Field, f: Fighter, cast: Cast, n: number, events: Fie
       landLineShot(field, f, cast, skill, prefix, events);
       return;
     }
-    const target = field.monsters.find((m) => m.id === cast.target) ?? (skill === "rollshot" || skill === "pinningshot" || skill === "backstab" ? undefined : followUpTarget(field, f, cast, skill));
+    const target = field.monsters.find((m) => m.id === cast.target && !buried(m, field.now)) ?? (skill === "rollshot" || skill === "pinningshot" || skill === "backstab" ? undefined : followUpTarget(field, f, cast, skill));
     const stab = isLungeStab(skill) || skill === "backstab";
     const reach = stab ? TWIN_STAB_REACH : jobReach(skill, cast.level) + RANGED_SLACK;
     const from = isLungeStab(skill) ? pushEnd(f, f.push, field.map) : f;
@@ -3586,7 +3775,7 @@ const rain = (field: Field, f: Fighter, events: FieldEvent[]) => {
     const n = volley.landed;
     volley.landed += 1;
     const struck: Monster[] = [];
-    for (const m of ringTargets(field.now, volley, field.monsters.filter((target) => fightsWith(f, target)), volley.radius)) {
+    for (const m of ringTargets(field.now, volley, field.monsters.filter((target) => hittable(field, f, target)), volley.radius)) {
       if (!field.monsters.includes(m)) continue;
       const { damage, crit } = weaponHit(f, m, `${skill}:${n}`, volley.share, field.now);
       struck.push(m);
@@ -3786,7 +3975,7 @@ const galeTick = (field: Field, f: Fighter, arrow: GaleFlight, events: FieldEven
   const struck: Monster[] = [];
   const swept = arrow.flown;
   arrow.flown = flown;
-  for (const m of galeHits(field.now, arrow, field.monsters.filter((target) => fightsWith(f, target)), swept, flown)) {
+  for (const m of galeHits(field.now, arrow, field.monsters.filter((target) => hittable(field, f, target)), swept, flown)) {
     arrow.hit.push(m.id);
     const { damage, crit } = weaponHit(f, m, "galearrow", share, field.now);
     struck.push(m);
@@ -3964,18 +4153,19 @@ const touchedLately = (field: Field, f: Fighter, m: Monster) => {
 
 const touches = (field: Field, events: FieldEvent[]) => {
   for (const f of Object.values(field.fighters)) {
-    const reported = f.reported === null ? undefined : field.monsters.find((m) => m.id === f.reported && fightsWith(f, m) && !outOfReach(m, field.now));
+    const reported = f.reported === null ? undefined : field.monsters.find((m) => m.id === f.reported && hittable(field, f, m) && !outOfReach(m, field.now));
     f.reported = null;
     // A bump doesn't hurt someone whose phone has stalled (AWAY_MS) either: they can't see it or step away.
     if (f.dead || field.now < f.guardUntil || piercing(field, f) || f.away || isSafe(f, field.now)) {
       f.contactSince = null;
       continue;
     }
-    if (reported && !spawning(field, reported) && !moving(reported) && !dazed(reported, field.now) && touchedLately(field, f, reported)) {
+    // A pale newt asleep in the light fights only once hit: walking into it doesn't hurt (CodeRabbit on #938).
+    if (reported && !spawning(field, reported) && !moving(reported) && !dazed(reported, field.now) && !reported.asleep && touchedLately(field, f, reported)) {
       hurt(field, f, reported, events);
       continue;
     }
-    const near = field.monsters.find((m) => !spawning(field, m) && !moving(m) && !dazed(m, field.now) && !outOfReach(m, field.now) && fightsWith(f, m) && Math.hypot(f.x - m.x, f.z - m.z) < TOUCH_RANGE);
+    const near = field.monsters.find((m) => !spawning(field, m) && !moving(m) && !dazed(m, field.now) && !m.asleep && !outOfReach(m, field.now) && hittable(field, f, m) && Math.hypot(f.x - m.x, f.z - m.z) < TOUCH_RANGE);
     if (!near) {
       f.contactSince = null;
       continue;
@@ -4126,6 +4316,11 @@ const stepMove = (field: Field, m: Monster, move: Move, spec: MoveSpec, events: 
       startMove(field, m, spec, target, step);
       return;
     }
+    // A roll stopped short by a wall turns off it and rolls on for what is left, once (the boulder bug).
+    if (spec.bounce && step === 1 && bounceOff(field, m, move, spec)) return;
+    // Rolled out, a boulder bug lies on its back: it touches nobody, as if dazed.
+    // A longer daze it already had (a Stunning Charge's) is kept, as `daze` keeps it (CodeRabbit on #938).
+    if (spec.bounce) m.dazedUntil = Math.max(m.dazedUntil ?? 0, field.now + (spec.recoverMs ?? 0));
     // A Charge's daze landed during the move outlasts the recovery (CodeRabbit on #895).
     m.stunUntil = Math.max(m.stunUntil, field.now + (spec.recoverMs ?? 0));
     return;
@@ -4134,6 +4329,14 @@ const stepMove = (field: Field, m: Monster, move: Move, spec: MoveSpec, events: 
     m.aloftSince = null;
     m.lowUntil = field.now + (spec.lowMs ?? 0);
   }
+  // A mole comes up where it lands and stays up, dizzy: the time it can be hit.
+  const digs = MONSTERS[m.kind].digs;
+  if (digs) {
+    m.dazedUntil = Math.max(m.dazedUntil ?? 0, field.now + digs.upMs);
+    m.stunUntil = Math.max(m.stunUntil, m.dazedUntil);
+  }
+  // Stuck after its snap (the crystal crab): it can't walk or turn, so whoever gets behind it is past its shell.
+  if (spec.recoverMs !== undefined) m.stunUntil = Math.max(m.stunUntil, field.now + spec.recoverMs);
   for (const f of Object.values(field.fighters)) {
     if (hurtByMove(field, f, m) && inMoveMark(move, spec.radius, f)) hurtWith(field, f, m, moveRoll(f, m, spec.damage), spec.knockback, events);
   }
@@ -4174,6 +4377,39 @@ const inKeep = (keep: MapBox | undefined, to: Spot): Spot => (keep ? clampToBox(
 const hasLeft = (field: Field, m: Monster, target: Spot, distance: number) => {
   const kept = inKeep(keepOf(field, m), target);
   return distance > GIVE_UP_DISTANCE || kept.x !== target.x || kept.z !== target.z;
+};
+
+/** How far a lane from `from` heading `dx`, `dz` (a unit vector) gets before an edge, a trunk or a block stops it. */
+const laneReach = (field: Field, m: Monster, from: Spot, dx: number, dz: number, reach: number) =>
+  Math.min(reachInBox(from, dx, dz, reach, keepOf(field, m) ?? edgesOf(field.map)), reachPastTrees(from, dx, dz, reach, field.map), reachPastBlocks(PLAINS[field.map].layout, from, dx, dz, reach));
+
+/** How much shorter than its full reach a roll may stop and still count as having rolled it out. */
+const BOUNCE_SLACK = 0.5;
+
+/**
+ * The boulder bug's bounce: when its roll stopped more than BOUNCE_SLACK short, it turns off what stopped it (across,
+ * along, or straight back, whichever leaves it the most room) and rolls on for what is left, with no wind-up. False
+ * when it rolled its whole way, or there is no room to roll on.
+ */
+const bounceOff = (field: Field, m: Monster, move: Move, spec: MoveSpec) => {
+  const dx = move.to.x - move.from.x;
+  const dz = move.to.z - move.from.z;
+  const went = Math.hypot(dx, dz);
+  const left = spec.reach - went;
+  if (went < 1e-6 || left <= BOUNCE_SLACK) return false;
+  const ux = dx / went;
+  const uz = dz / went;
+  const ways = [
+    { x: -ux, z: uz },
+    { x: ux, z: -uz },
+    { x: -ux, z: -uz },
+  ].map((way) => ({ ...way, room: laneReach(field, m, m, way.x, way.z, left) }));
+  const best = ways.reduce((a, b) => (b.room > a.room + 1e-6 ? b : a));
+  if (best.room <= BOUNCE_SLACK) return false;
+  m.heading = Math.atan2(best.x, best.z);
+  m.move = { kind: spec.kind, at: field.now - spec.windupMs, from: { x: m.x, z: m.z }, to: inBounds({ x: m.x + best.x * best.room, z: m.z + best.z * best.room }, field.map), step: 2 };
+  m.trampled = [];
+  return true;
 };
 
 /** Starts a move at whoever it chases: a lunge runs `reach` units their way (short of any trunk or block), a throw lands where they stand. */
@@ -4351,6 +4587,33 @@ const closeIn = (field: Field, m: Monster, target: Fighter | undefined, dt: numb
   const to = inKeep(keep, target);
   m.moving = Math.hypot(to.x - m.x, to.z - m.z) > TOUCH_RANGE * 0.6;
   if (m.moving) walkRound(m, to, MONSTERS[m.kind].chaseSpeed * gaitPace(m.kind, m.id, field.now) * dt, field.map, false, keep);
+  // A crystal crab scuttles sideways and keeps its shell to whoever it chases, walking or not.
+  if (MONSTERS[m.kind].shell === "front" && Math.hypot(target.x - m.x, target.z - m.z) > 1e-6) m.heading = Math.atan2(target.x - m.x, target.z - m.z);
+};
+
+/**
+ * A monster that hunts (the mole, the pale newt) goes after the nearest fighter within `hunts` of it without being hit
+ * first; a blind one only while it is in the dark. True when it has someone to chase now.
+ */
+const hunt = (field: Field, m: Monster) => {
+  const spec = MONSTERS[m.kind];
+  if (spec.hunts === undefined || m.lost !== undefined) return false;
+  if (spec.blind && inCrystalLight(field, m)) return false;
+  let found: Fighter | undefined;
+  let best = spec.hunts;
+  for (const f of Object.values(field.fighters)) {
+    if (f.dead || f.away || veiled(f, field.now) || isSafe(f, field.now) || !fightsWith(f, m)) continue;
+    const distance = Math.hypot(f.x - m.x, f.z - m.z);
+    if (distance > best) continue;
+    best = distance;
+    found = f;
+  }
+  if (!found) return false;
+  m.chasing = found.id;
+  m.hunting = true;
+  m.farSince = null;
+  m.wanderTo = null;
+  return true;
 };
 
 const moveMonster = (field: Field, m: Monster, dt: number, events: FieldEvent[]) => {
@@ -4431,7 +4694,20 @@ const moveMonster = (field: Field, m: Monster, dt: number, events: FieldEvent[])
     m.moving = false;
     return;
   }
-  if (target && !target.dead && m.chasing) {
+  // Blind, in a crystal's light or the daylight (the pale newt): it lets go of whoever it hunted and sleeps where it is,
+  // until someone hits it.
+  if (spec.blind && inCrystalLight(field, m) && (m.hunting || m.chasing === null)) {
+    if (m.chasing !== null) stopChasing(m);
+    delete m.hunting;
+    m.moving = false;
+    m.asleep = true;
+    return;
+  }
+  delete m.asleep;
+  const hunted = m.chasing === null && hunt(field, m) ? field.fighters[m.chasing ?? ""] : undefined;
+  const chased = hunted ?? (m.chasing ? field.fighters[m.chasing] : undefined);
+  if (chased && !chased.dead && m.chasing) {
+    const target = chased;
     const distance = Math.hypot(target.x - m.x, target.z - m.z);
     if (stomp && distance <= stomp.triggerRange && field.now >= (m.nextStompAt ?? 0) && (!spec.moves || field.now >= (m.nextMoveAt ?? 0))) {
       m.stompAt = field.now;
@@ -4776,6 +5052,14 @@ export const QUESTS = {
   "a-light-in-the-dark": { title: "A light in the dark", map: "caverns1", goal: { "glow-worm": 15 }, coins: 14 },
   "follow-the-glow": { title: "Follow the glow", map: "caverns1", goal: { "glow-worm": 30 }, coins: 14, after: "a-light-in-the-dark" },
   "deeper-still": { title: "Deeper still", map: "caverns1", goal: { "glow-worm": 48 }, coins: 16, after: "follow-the-glow" },
+  // Three kinds: today's totals (15, 30, 48) in the map's own mix, three of the easiest to one of the hardest; the
+  // coins are The Desert 2's and 3's beside them (docs/plains/plans/caverns.md, "What you win").
+  molehills: { title: "Molehills", map: "caverns2", goal: { "glow-worm": 8, mole: 5, "pale-newt": 2 }, coins: 14 },
+  "under-your-feet": { title: "Under your feet", map: "caverns2", goal: { "glow-worm": 15, mole: 10, "pale-newt": 5 }, coins: 16, after: "molehills" },
+  "the-burrows": { title: "The Burrows", map: "caverns2", goal: { "glow-worm": 24, mole: 16, "pale-newt": 8 }, coins: 16, after: "under-your-feet" },
+  "pale-and-blind": { title: "Pale and blind", map: "caverns3", goal: { "pale-newt": 8, "crystal-crab": 5, "boulder-bug": 2 }, coins: 16 },
+  "hard-shells": { title: "Hard shells", map: "caverns3", goal: { "pale-newt": 15, "crystal-crab": 10, "boulder-bug": 5 }, coins: 16, after: "pale-and-blind" },
+  "the-crystal-ring": { title: "The crystal ring", map: "caverns3", goal: { "pale-newt": 24, "crystal-crab": 16, "boulder-bug": 8 }, coins: 18, after: "hard-shells" },
 } as const satisfies Record<string, QuestSpec>;
 export type QuestId = keyof typeof QUESTS;
 export const QUEST_IDS = Object.keys(QUESTS) as QuestId[];

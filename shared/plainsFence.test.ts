@@ -148,7 +148,8 @@ describe("the fence along the top of every map (Daniel, 7 Dec: \"just a fence an
     if (spec.signpost) expect(inBounds(spec.signpost, map)).toEqual({ x: spec.signpost.x, z: spec.signpost.z });
   });
 
-  test.each(PLAINS_MAPS.filter((map) => PLAINS[map].portals.length > 1))("%s: an older app walking onto its far portal, drawn where it used to be, still goes through", (map) => {
+  // The Caverns are new to every app that has them, so no older app ever drew their gates elsewhere.
+  test.each(PLAINS_MAPS.filter((map) => PLAINS[map].portals.length > 1 && PLAINS[map].cave === undefined))("%s: an older app walking onto its far portal, drawn where it used to be, still goes through", (map) => {
     const field = quiet(map, { x: 8, z: -6 });
     steer(field, "me", { stick: null, walkTo: OLD_FAR_GATE, attack: false });
     const far = PLAINS[map].portals.find((p) => p.x > 0 && p.z < 0);

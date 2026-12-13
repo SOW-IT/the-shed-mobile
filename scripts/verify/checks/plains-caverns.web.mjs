@@ -30,6 +30,12 @@ const IN_FRONT = 0.45;
 const LIT_MS = 20_000;
 /** A crystal lit by the swing has most of its 20 seconds left by the time the phone hears of it. */
 const FRESH_MS = 15_000;
+/**
+ * How far the frame's clock can trail the room's when the crystal is lit: the phone's `now` is its estimate of the
+ * room's, a few milliseconds off (20,010 ms left on CI, #938). A tenth of a second covers that and still fails a crystal
+ * lit for longer than 20 seconds.
+ */
+const CLOCK_SLACK_MS = 100;
 const SWING_MS = 5_000;
 const GATE_MS = 20_000;
 const STALL_MS = 2_000;
@@ -183,7 +189,7 @@ try {
   if (lit) {
     const { lit: until, now } = await seen(page);
     const left = until[crystal.id] - now;
-    await expect(page, `the crystal is lit for 20 seconds from the swing (${Math.round(left)} ms left)`, left > FRESH_MS && left <= LIT_MS);
+    await expect(page, `the crystal is lit for 20 seconds from the swing (${Math.round(left)} ms left)`, left > FRESH_MS && left <= LIT_MS + CLOCK_SLACK_MS);
     await page.getByTestId("plains-crystal-lit").waitFor({ state: "attached" });
     await page.waitForFunction(([id, full]) => Number(getComputedStyle(document.querySelector(`[data-testid="plains-light-${id}"]`)).opacity) > full, [crystal.id, FULL]);
     await page.screenshot({ path: `${OUT}/plains-caverns-crystal-lit.png` });
