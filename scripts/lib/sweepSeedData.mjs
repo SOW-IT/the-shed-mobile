@@ -316,6 +316,16 @@ export const CAVERNS_KIT = {
   gear: { "warlord-greatsword": 1, "obsidian-helmet": 1, "obsidian-plate": 1 },
   equipped: { sword: "warlord-greatsword", helmet: "obsidian-helmet", body: "obsidian-plate" },
 };
+// The Caverns 2 and 3 check's fighters (plains-caverns-deep, web and iOS): Lv. 55 Warriors, high enough to teleport to
+// either, in Dragonscale with the Lv. 50 greatsword (all Lv. 50, so none of it is taken off as they join) and Grand
+// Elixirs, so a walk among crabs and boulder bugs (a roll takes up to 163) doesn't end in a fall.
+export const CAVERNS_DEEP_PERSON = 249;
+export const CAVERNS_DEEP_IOS_PERSON = 250;
+export const CAVERNS_DEEP_LEVEL = 55;
+export const CAVERNS_DEEP_KIT = {
+  gear: { "dragonslayer-greatsword": 1, "dragonscale-helmet": 1, "dragonscale-plate": 1 },
+  equipped: { sword: "dragonslayer-greatsword", helmet: "dragonscale-helmet", body: "dragonscale-plate" },
+};
 // The Outpost check's two (plains-outpost): a Lv. 30 Warrior who teleports in and trades with Daniel Kim, holding two
 // Bull horns and a spare Iron helmet to sell, and a Lv. 28 one, under The Outpost's Lv. 30, who walks in from The
 // Ruins 2.
@@ -456,6 +466,7 @@ const plainsRows = (now) => [
   ...FLYERS_PEOPLE.map((i) => plainsRow(person(i).email, now, { ...FLYERS_ROW, jobSince: now - DAY })),
   plainsRow(person(DESERT_PERSON).email, now, { kills: 900, level: 50, job: "warrior", gear: { "dragonslayer-greatsword": 1, "dragonscale-helmet": 1, "dragonscale-plate": 1 }, equipped: { sword: "dragonslayer-greatsword", helmet: "dragonscale-helmet", body: "dragonscale-plate" }, classQuest: { doneAt: 0 }, jobSince: now - DAY }),
   ...[CAVERNS_PERSON, CAVERNS_IOS_PERSON].map((i) => plainsRow(person(i).email, now, { kills: 900, ...BOSS_FIGHTER_POTIONS, level: CAVERNS_LEVEL, job: "warrior", ...CAVERNS_KIT, classQuest: { doneAt: 0 }, jobSince: now - DAY })),
+  ...[CAVERNS_DEEP_PERSON, CAVERNS_DEEP_IOS_PERSON].map((i) => plainsRow(person(i).email, now, { kills: 900, ...BOSS_FIGHTER_POTIONS, level: CAVERNS_DEEP_LEVEL, job: "warrior", ...CAVERNS_DEEP_KIT, classQuest: { doneAt: 0 }, jobSince: now - DAY })),
   plainsRow(person(OUTPOST_BUYER).email, now, { kills: 900, ...OUTPOST_LEVEL, jobSince: now - DAY }),
   plainsRow(person(OUTPOST_WALKER).email, now, { kills: 900, ...OUTPOST_LEVEL, level: 28, spoils: {}, jobSince: now - DAY }),
   plainsRow(person(OUTPOST_IOS_PERSON).email, now, { kills: 900, ...OUTPOST_LEVEL, jobSince: now - DAY }),

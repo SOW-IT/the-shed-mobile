@@ -296,9 +296,50 @@ _Avoid_: dig, tunnel
 **The Caverns**:
 The dark field under The Mountains, for levels 48 and up, reached through The
 Mountains 3's cave mouth (its west gate) into The Caverns 1 (Lv. 48-50,
-glow-worms). Their maps are dark (see **The dark**). On the World map they sit
-in the **Underground** inset, joined to The Mountains 3 by a dashed tunnel.
+glow-worms), or down The Desert 2's **sinkhole** into The Caverns 2 (Lv. 50-55,
+glow-worms, moles and pale newts); The Caverns 3 (Lv. 55-60, pale newts,
+crystal crabs and boulder bugs) is beyond it. Their maps are dark (see **The
+dark**). On the World map they sit in the **Underground** inset, joined to the
+island by dashed tunnels.
 _Avoid_: cave, dungeon, underground (as its name)
+
+**Sinkhole**:
+The Desert 2's way down to The Caverns 2, a gate on the south edge of its east
+basin. Below, it lets a little daylight into The Caverns 2's middle chamber.
+_Avoid_: pit, hole
+
+**Mole**:
+The Caverns 2's monster (Lv. 51) that lives under ground: a mound of earth
+nobody can hit or lock on to. It goes after anyone who comes near, shows a ring
+under them, and comes up in it, hurting whoever is still there; then it stays
+up, dizzy, for 2.5 seconds, the time to hit it, before it digs down again. It
+may drop a Mole claw.
+_Avoid_: digger, burrower
+
+**Pale newt**:
+A blind monster of The Caverns 2 and 3 (Lv. 53) that darts about in short
+bursts. In the dark it goes after anyone near; in a lit crystal's light or the
+daylight it falls asleep where it is, a "z z" over it, and fights only if hit.
+It may drop a Newt tail.
+_Avoid_: salamander, axolotl
+
+**Crystal crab**:
+The Caverns 3's monster (Lv. 56) with a crystal **shell**. It scuttles sideways,
+turning to face whoever it chases. After its claw snap it is stuck for 1.5
+seconds and can't turn: the time to get behind it. It may drop a Crystal shard.
+_Avoid_: rock crab, gem crab
+
+**Boulder bug**:
+The Caverns 3's monster (Lv. 58), a pill-bug the size of a boulder. It curls
+up, rolls at you, bounces off one wall and rolls on, its **shell** up while it
+is curled, then lies on its back for 2 seconds. It may drop a Bug plate.
+_Avoid_: pill bug, woodlouse (as its name)
+
+**Shell**:
+What takes 40% of a hit on a crystal crab from the front or sides (none from
+behind), and on a boulder bug while it is curled up. A hit the shell took shows
+as a grey number with a small shield.
+_Avoid_: armour, block, guard
 
 **Crystal**:
 A pale stone that stands in a dark map. Hit it with a swing, a shot or a spell

@@ -33,7 +33,7 @@ const bestSword = (level: number): Sword => {
  * Off the main road: the Beach, and The Highlands 3 (the main road runs on through the Ruins to the Mountains, Q2, and
  * from Lv. 47 the hunter goes on to The Desert 1, through The Highlands 3's far gate).
  */
-const BRANCH_MAPS: readonly PlainsMap[] = ["beach1", "beach2", "highlands3", "caverns1"];
+const BRANCH_MAPS: readonly PlainsMap[] = ["beach1", "beach2", "highlands3", "caverns1", "caverns2", "caverns3"];
 const MAIN_ROAD = HUNTING_MAPS.filter((map) => !BRANCH_MAPS.includes(map));
 // You hunt on the highest map of the main road you may enter, its spawn list in order (two of the first kind for each of the second).
 const mapFor = (level: number): PlainsMap => MAIN_ROAD.filter((map) => levelToEnter(map) <= level).reduce((a, b) => (levelToEnter(b) >= levelToEnter(a) ? b : a));
@@ -149,8 +149,8 @@ describe("the levelling pace, hunting on the right map", () => {
         const branch = minutesAt(level, map);
         expect(branch / minutes[level - 1], `${map} Lv. ${level}`).toBeGreaterThan(0.85);
         expect(branch / minutes[level - 1], `${map} Lv. ${level}`).toBeLessThan(1.15);
-        // A new weapon makes a level quicker on a branch as on the main road (The Caverns 1 runs to Lv. 50).
-        if (level > low && !WEAPON_LEVELS.includes(level)) expect(branch, `${map} Lv. ${level}`).toBeGreaterThanOrEqual(minutesAt(level - 1, map));
+        // A new weapon makes a level quicker on a branch as on the main road (The Caverns 1 runs to Lv. 50, The Caverns 3 to 60).
+        if (level > low && !WEAPON_LEVELS.includes(level) && level !== LAST_WEAPON_LEVEL) expect(branch, `${map} Lv. ${level}`).toBeGreaterThanOrEqual(minutesAt(level - 1, map));
       }
     }
     expect(minutesAt(15, "beach2")).toBeGreaterThan(minutesAt(14, "beach1"));

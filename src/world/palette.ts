@@ -874,6 +874,8 @@ export const plains = {
   hurt: "#FFB4A8",
   /** A scorpion's poison ticking: smaller green numbers. */
   poison: "#9BE36A",
+  /** A hit a shell took some of (the crystal crab, the boulder bug curled up). */
+  shellHit: "#B7BCC6",
   grip: "#5E3A26",
   /** Leather, bronze, iron, steel, mithril (Lv. 15), gilded (Lv. 20), runed (Lv. 30), obsidian (Lv. 40), dragonscale (Lv. 50), sunforged (Lv. 60). */
   tierMetal: ["#8A5A3A", "#B87333", "#8C969E", "#D6DEE4", "#8FD3E8", "#E8B83A", "#8A5FD1", "#4A4360", "#C0453A", "#F2B632"],

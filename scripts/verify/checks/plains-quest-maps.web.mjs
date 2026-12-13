@@ -15,7 +15,7 @@ const OUT = arg("out") ?? "check-plains-quest-maps";
 const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
 const TIMEOUT_MS = 60_000;
 const HERE = "forest1";
-const TOP_DOWN = ["caverns1", "desert3", "desert2", "desert1", "mountains3", "mountains2", "mountains1", "ruins3", "ruins2", "ruins1", "highlands3", "highlands2", "highlands1", "beach2", "beach1", "forest3", "forest2", "forest1", "plains3", "plains2", "plains1"];
+const TOP_DOWN = ["caverns3", "caverns2", "caverns1", "desert3", "desert2", "desert1", "mountains3", "mountains2", "mountains1", "ruins3", "ruins2", "ruins1", "highlands3", "highlands2", "highlands1", "beach2", "beach1", "forest3", "forest2", "forest1", "plains3", "plains2", "plains1"];
 const PORTRAIT = { width: 390, height: 844 };
 const LANDSCAPE = { width: 844, height: 390 };
 
@@ -69,7 +69,7 @@ try {
   const page = await intoForest(PORTRAIT);
   await openQuests(page);
   const order = await headerOrder(page);
-  await expect(page, `the maps run from the last added (The Caverns 1) down to The Plains 1 (got ${order.join(", ")})`, order.join() === TOP_DOWN.join());
+  await expect(page, `the maps run from the last added (The Caverns 3) down to The Plains 1 (got ${order.join(", ")})`, order.join() === TOP_DOWN.join());
   await expect(page, "the map you are on starts open", (await expanded(page, HERE)) === "true");
   for (const map of TOP_DOWN.filter((map) => map !== HERE)) await expect(page, `${map} starts closed`, (await expanded(page, map)) === "false");
   await expect(page, "the map you are on is scrolled into view", inView(page, `quest-map-${HERE}`, PORTRAIT));

@@ -74,7 +74,9 @@ describe("the fence along the top of every map (Daniel, 7 Dec: \"just a fence an
     for (const tree of trees) {
       const nearestEdge = Math.min(tree.x - edge.minX, edge.maxX - tree.x, tree.z - edge.minZ, edge.maxZ - tree.z);
       expect(nearestEdge - TREE_TRUNK, tree.id).toBeGreaterThanOrEqual(TREE_EDGE_CLEAR);
-      // No block within the same reach: a ring of spots round the trunk at that distance, and every ring inside it.
+      // A tree has no block within the same reach: a ring of spots round the trunk at that distance, and every ring
+      // inside it. A crystal may stand by the rock it grows from (The Caverns 3's ring tunnel), so only the edges hold it.
+      if (!treesOf(map).some((t) => t.id === tree.id)) continue;
       const reach = TREE_TRUNK + TREE_EDGE_CLEAR;
       for (let r = reach / 4; r <= reach + 1e-9; r += reach / 4) {
         for (let a = 0; a < 64; a++) expect(isBlocked(PLAINS[map].layout, { x: tree.x + r * Math.cos((a / 32) * Math.PI), z: tree.z + r * Math.sin((a / 32) * Math.PI) }), tree.id).toBe(false);
@@ -168,8 +170,9 @@ describe("the fence along the top of every map (Daniel, 7 Dec: \"just a fence an
     if (spec.signpost) expect(inBounds(spec.signpost, map)).toEqual({ x: spec.signpost.x, z: spec.signpost.z });
   });
 
-  // Only on maps still on the first drawing: on a changed one the room turns an older app away (plainsRoom.test.ts).
-  test.each(PLAINS_MAPS.filter((map) => PLAINS[map].portals.length > 1 && PLAINS[map].layout.round === 0))("%s: an older app walking onto its far portal, drawn where it used to be, still goes through", (map) => {
+  // Only on maps still on the first drawing: on a changed one the room turns an older app away (plainsRoom.test.ts),
+  // and the Caverns are new to every app that has them, so no older app ever drew their gates elsewhere.
+  test.each(PLAINS_MAPS.filter((map) => PLAINS[map].portals.length > 1 && PLAINS[map].layout.round === 0 && PLAINS[map].cave === undefined))("%s: an older app walking onto its far portal, drawn where it used to be, still goes through", (map) => {
     const field = quiet(map, { x: 8, z: -6 });
     steer(field, "me", { stick: null, walkTo: OLD_FAR_GATE, attack: false });
     const far = PLAINS[map].portals.find((p) => p.x > 0 && p.z < 0);

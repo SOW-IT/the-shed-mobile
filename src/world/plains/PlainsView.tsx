@@ -8,7 +8,7 @@ import { Sideways, useSideways } from "@/components/games/Sideways";
 import { GoldCoin } from "@/components/games/GoldCoin";
 import { coinCount } from "@shared/coins";
 import { allMaxed, learnedOf, pointsLeft } from "@shared/plainsSkills";
-import { artOf, atSignpost, expToNext, facesCamera, galeLength, gaitLift, gaitTilt, HAWK_HIGH, hasMeadow, hawkHeight, isBossKind, isPlainsMap, KNOCK_MS, MAX_LEVEL, maxHp, MONSTERS, PLAINS, PORTAL_STAND_MS, portalAt, questMark, questProgressText, QUESTS, recommendedLabel, settledProgress, shutGateAt, SPAWN_MS, STOMP_RADIUS, stompOf, stompWindupOf, moveLasts, moveSpecOf, swingMs, tooLowFor, treesOf, walksInAtAnyLevel, type PlainsMap, type QuestId, type QuestMark, type QuestState, type Signpost } from "@shared/plains";
+import { artOf, atSignpost, buried, expToNext, facesCamera, galeLength, gaitLift, gaitTilt, HAWK_HIGH, hasMeadow, hawkHeight, isBossKind, isPlainsMap, KNOCK_MS, MAX_LEVEL, maxHp, MONSTERS, PLAINS, PORTAL_STAND_MS, portalAt, questMark, questProgressText, QUESTS, recommendedLabel, settledProgress, shutGateAt, SPAWN_MS, STOMP_RADIUS, stompOf, stompWindupOf, moveLasts, moveSpecOf, swingMs, tooLowFor, treesOf, walksInAtAnyLevel, type PlainsMap, type QuestId, type QuestMark, type QuestState, type Signpost } from "@shared/plains";
 import type { MapBox } from "@shared/plainsLayout";
 import { castCooldownOf, castLevelOf, castName, chargeGrowth, isChargeSkill, isJobSkillId, jobOf, jobRadius, jobSkillsWaiting, jobSkillLevel, jobSlotsOf, classLearnedOf, type CastSkill } from "@shared/plainsJobs";
 import { slotsFor } from "@shared/plainsHud";
@@ -43,7 +43,7 @@ import { FighterArt, sameFighterArt, type FighterArtProps } from "./FighterArt";
 import { artClock } from "./artClock";
 import { FlyingArrow } from "./FlyingArrow";
 import { flyerBob, RESTING_WINGS, wingScale } from "./flyerLook";
-import { MonsterArt, MovingMonsterArt } from "./MonsterArt";
+import { MonsterArt, type MonsterState, MovingMonsterArt } from "./MonsterArt";
 import { THROW_FOLLOW_MS } from "./monsterPose";
 import { TapBox } from "./TapBox";
 import { PopIn } from "./PopIn";
@@ -530,6 +530,8 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
     let best: SeenMonster | null = null;
     let bestGap = Infinity;
     for (const m of frame.monsters) {
+      // A mole under ground can't be locked on to: tapping its mound picks nothing.
+      if (buried(m, frame.now)) continue;
       const spot = monsterTapSpot(view, m, frame.now);
       const gap = Math.hypot(spot.x - x, spot.y - y);
       if (gap < spot.r && gap < bestGap) {
@@ -2062,6 +2064,13 @@ const monsterPlace = (cam: PlainsCamera, view: FieldView | null, id: number, dar
   return { x: foot.x, y: foot.y, zIndex: depthOf(monster.z), opacity: born * (1 - STALLED_FADE * view.dim), lift, glide, tilt, ring, high, flap, stomp, windup, flown, ...(dark ? { seen: dark.seen(view, monster, monster.kind), named: dark.named(view, monster, monster.kind) } : null) };
 };
 
+/** How The Caverns' monsters are drawn otherwise than standing (MonsterState). */
+const monsterState = (monster: SeenMonster, tick: number, dazed: boolean): MonsterState | null => {
+  if (buried(monster, tick)) return "buried";
+  if (MONSTERS[monster.kind].shell === "curled") return monster.move?.kind === "charge" ? "curled" : dazed ? "back" : null;
+  return monster.asleep ? "asleep" : null;
+};
+
 const monsterLook = (k: number, view: FieldView | null, id: number) => {
   const monster = monsterIn(view, id);
   if (!view || !monster) return null;
@@ -2081,7 +2090,7 @@ const monsterLook = (k: number, view: FieldView | null, id: number) => {
   const dazeLeft = monster.dazedUntil !== undefined && tick < monster.dazedUntil ? monster.dazedUntil - tick : null;
   // Over its head: a hawk in the air is its flight's height up, and drawn wider (CodeRabbit on #867).
   const dazeHigh = dazeLeft === null ? 0 : dazeHeight(monster.kind, flying) + (flying ? hawkHeight(monster, tick) : 0);
-  return { k, kind: monster.kind, right, hit: view.now - monster.hitAt < 160, hp: monster.hp, stomp, ...(clock ? { moveKind: clock.kind, flightMs: clock.flightMs } : {}), flying, dust, pinLeft: pinnedFor?.left ?? null, pinAge: pinnedFor?.age ?? null, dazeLeft, dazeAt: dazeLeft === null ? 0 : tick, dazeHigh, locked: view.me.lockedOn === monster.id };
+  return { k, kind: monster.kind, right, hit: view.now - monster.hitAt < 160, hp: monster.hp, stomp, state: monsterState(monster, tick, dazeLeft !== null), ...(clock ? { moveKind: clock.kind, flightMs: clock.flightMs } : {}), flying, dust, pinLeft: pinnedFor?.left ?? null, pinAge: pinnedFor?.age ?? null, dazeLeft, dazeAt: dazeLeft === null ? 0 : tick, dazeHigh, locked: view.me.lockedOn === monster.id };
 };
 
 const sameLook = <T extends object>(a: T | null, b: T | null) => (a === null || b === null ? a === b : sameEntries(a, b));
@@ -2101,7 +2110,7 @@ const FieldMonster = ({ frames, flat, id, dark }: { frames: Frames<FieldView>; f
   if (!art) return null;
   const { dust, pinLeft, pinAge, dazeLeft, dazeAt, dazeHigh, ...still } = art;
   return (
-    <Reanimated.View pointerEvents="none" style={[styles.origin, style]} testID={art.locked ? "plains-monster-locked" : "plains-monster"}>
+    <Reanimated.View pointerEvents="none" style={[styles.origin, style]} testID={art.locked ? "plains-monster-locked" : art.state === "buried" ? "plains-monster-buried" : "plains-monster"}>
       <MovingMonsterArt {...still} pale={dark !== null} eyes={dark?.eyes ?? false} motion={place} />
       {dust !== null ? <StompDust cam={flat} at={FOOT} age={dust} front /> : null}
       {pinLeft !== null && pinAge !== null ? <PinMark cam={flat} at={FOOT} left={pinLeft} age={pinAge} /> : null}
@@ -2256,12 +2265,13 @@ const Effects = ({ cam, view, bagAt }: { cam: PlainsCamera; view: FieldView; bag
             return (
               <View key={e.id} pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: 1 - age / DAMAGE_MS }]} testID="plains-crit">
                 <CritSpark x={at.x} y={rise + 4} size={0.9 * cam.k * (1 + 0.3 * Math.max(0, 1 - age / 200))} />
-                <Text style={[styles.damage, styles.damageCrit, { left: at.x - 50, top: rise - 8 }]}>{e.text}</Text>
+                {/* A critical hit the shell took is still the shell's: grey and smaller (CodeRabbit on #938). */}
+                <Text style={[styles.damage, styles.damageCrit, e.shell ? styles.damageShell : null, { left: at.x - 50, top: rise - 8 }]}>{e.text}</Text>
               </View>
             );
           }
           return (
-            <Text key={e.id} style={[styles.damage, e.mine ? styles.damageMine : null, e.poison ? styles.damagePoison : null, { left: at.x - 40, top: rise, opacity: 1 - age / DAMAGE_MS }]}>
+            <Text key={e.id} style={[styles.damage, e.mine ? styles.damageMine : null, e.poison ? styles.damagePoison : null, e.shell ? styles.damageShell : null, { left: at.x - 40, top: rise, opacity: 1 - age / DAMAGE_MS }]}>
               {e.text}
             </Text>
           );
@@ -2567,6 +2577,7 @@ const styles = StyleSheet.create({
   damage: { position: "absolute", width: 80, textAlign: "center", color: hud.card, fontSize: 22, fontWeight: "900", textShadowColor: colours.damageShadow, textShadowOffset: { width: 0, height: 2 }, textShadowRadius: 0 },
   damageMine: { color: colours.hurt },
   damagePoison: { color: colours.poison, fontSize: 17 },
+  damageShell: { color: colours.shellHit, fontSize: 15 },
   damageCrit: { width: 100, fontSize: 32, color: colours.crit },
   claimReward: { position: "absolute", width: 200, alignItems: "center", gap: 2 },
   claimCoinsRow: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 5 },

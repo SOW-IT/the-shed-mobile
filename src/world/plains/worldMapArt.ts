@@ -478,7 +478,7 @@ export const placeDecor = (rand: () => number, roads: readonly Road[]): Decor[] 
 
 export const COMPASS = { x: 92, y: 96, r: 34 };
 export const CLOUDS: readonly (P & { size: number })[] = [
-  { x: 395, y: 34, size: 1.5 },
+  { x: 500, y: 20, size: 1.5 },
   { x: 40, y: 330, size: 1.2 },
   { x: 60, y: 235, size: 1.3 },
   { x: 745, y: 300, size: 1.4 },
@@ -486,15 +486,8 @@ export const CLOUDS: readonly (P & { size: number })[] = [
   { x: 440, y: 728, size: 1.2 },
 ];
 
-/**
- * The way down to The Caverns from The Mountains 3: a dashed tunnel to the inset, bent by a set amount and not by a
- * draw of the island's numbers, so nothing else on the map moves for it.
- */
-const tunnelOf = (): Road => {
-  const from = SPOTS.mountains3;
-  const to = SPOTS.caverns1;
-  const c1 = { x: from.x - 70, y: from.y - 20 };
-  const c2 = { x: to.x + 90, y: to.y + 70 };
+/** A bezier from `from` to `to` with set controls, as a road. */
+const curve = (from: P, c1: P, c2: P, to: P): Road => {
   const points = Array.from({ length: 25 }, (_, i) => {
     const t = i / 24;
     const u = 1 - t;
@@ -502,6 +495,31 @@ const tunnelOf = (): Road => {
   });
   return { d: `M${pt(from)}C${pt(c1)} ${pt(c2)} ${pt(to)}`, points, shut: false };
 };
+
+/**
+ * The ways down to The Caverns, dashed tunnels to the inset: from The Mountains 3's cave mouth to The Caverns 1, and
+ * from The Desert 2's sinkhole to The Caverns 2, along the north coast. Bent by set amounts and not by a draw of the
+ * island's numbers, so nothing else on the map moves for them.
+ */
+const tunnelsOf = (): Road[] => {
+  const mountains = SPOTS.mountains3;
+  const first = SPOTS.caverns1;
+  const desert = SPOTS.desert2;
+  const second = SPOTS.caverns2;
+  return [
+    curve(mountains, { x: mountains.x - 70, y: mountains.y - 20 }, { x: first.x + 90, y: first.y + 70 }, first),
+    curve(desert, { x: desert.x - 60, y: desert.y - 90 }, { x: second.x + 40, y: second.y - 80 }, second),
+  ];
+};
+
+/** The paths between The Caverns' own maps, inside the inset: set, like the tunnels. */
+const caveRoadsOf = (): Road[] =>
+  ROADS.filter(([a, b]) => isUnderground(a) && isUnderground(b)).map(([a, b]) => {
+    const from = SPOTS[a];
+    const to = SPOTS[b];
+    const third = { x: (to.x - from.x) / 3, y: (to.y - from.y) / 3 };
+    return curve(from, { x: from.x + third.x, y: from.y + third.y - 8 }, { x: from.x + 2 * third.x, y: from.y + 2 * third.y + 8 }, to);
+  });
 
 const crystal = ({ x, y }: P, s: number, lean: number) =>
   `<path d="M${n(x - 2.2 * s)} ${n(y)}L${n(x - 1.6 * s + lean)} ${n(y - 6 * s)}L${n(x + lean)} ${n(y - 8.5 * s)}L${n(x + 1.6 * s + lean)} ${n(y - 6 * s)}L${n(x + 2.2 * s)} ${n(y)}Z" fill="${c.crystal}" stroke="${c.ink}" stroke-width="0.8" stroke-linejoin="round"/>`;
@@ -552,9 +570,10 @@ export const worldMapSvg = (): string => {
   const rand = random(SEED);
   const coast = tracedPath(offshore);
   const roads = roadsOf(rand);
-  const tunnel = tunnelOf();
+  const tunnels = tunnelsOf();
+  const caveRoads = caveRoadsOf();
   // Placed as before the tunnel, then cleared off it: placing round it would take other draws and move everything.
-  const decor = placeDecor(rand, roads).filter((item) => [0, 0.5, 1].every((up) => roadGap({ x: item.at.x, y: item.at.y - item.tall * up }, [tunnel]) >= item.r + ROAD_CLEAR / 2));
+  const decor = placeDecor(rand, roads).filter((item) => [0, 0.5, 1].every((up) => roadGap({ x: item.at.x, y: item.at.y - item.tall * up }, tunnels) >= item.r + ROAD_CLEAR / 2));
   const fills: Record<Ground, string> = { garden: c.garden, plains: c.plains, forest: c.forest, beach: c.beach, highlands: c.highlands, ruins: c.ruins, outpost: c.outpost, mountains: c.mountains, desert: c.desert, caverns: c.caverns };
   const shades: Record<Ground, string> = { garden: c.gardenShade, plains: c.plainsShade, forest: c.forestShade, beach: c.beachShade, highlands: c.highlandsShade, ruins: c.ruinsShade, outpost: c.outpostShade, mountains: c.mountainsShade, desert: c.desertShade, caverns: c.cavernsShade };
   const meadows = Array.from({ length: 90 }, () => ({ x: rand() * WIDTH, y: rand() * HEIGHT, w: 14 + rand() * 20 }))
@@ -581,8 +600,10 @@ export const worldMapSvg = (): string => {
     `</g>`,
     `<path d="${coast}" fill="none" stroke="${c.ink}" stroke-width="1.6" stroke-linejoin="round"/>`,
     underground(),
-    `<path d="${tunnel.d}" fill="none" stroke="${c.ink}" stroke-width="4.6" stroke-dasharray="2.5 5.5" stroke-linecap="round" opacity="0.35"/>`,
-    `<path d="${tunnel.d}" fill="none" stroke="${c.tunnel}" stroke-width="3" stroke-dasharray="2.5 5.5" stroke-linecap="round"/>`,
+    ...caveRoads.map((road) => `<path d="${road.d}" fill="none" stroke="${c.ink}" stroke-width="5.4" stroke-linecap="round" opacity="0.35"/>`),
+    ...caveRoads.map((road) => `<path d="${road.d}" fill="none" stroke="${c.tunnel}" stroke-width="3.6" stroke-linecap="round"/>`),
+    ...tunnels.map((tunnel) => `<path d="${tunnel.d}" fill="none" stroke="${c.ink}" stroke-width="4.6" stroke-dasharray="2.5 5.5" stroke-linecap="round" opacity="0.35"/>`),
+    ...tunnels.map((tunnel) => `<path d="${tunnel.d}" fill="none" stroke="${c.tunnel}" stroke-width="3" stroke-dasharray="2.5 5.5" stroke-linecap="round"/>`),
     compass(COMPASS, COMPASS.r),
     ...CLOUDS.map((at) => cloud(at, at.size)),
     `</svg>`,
