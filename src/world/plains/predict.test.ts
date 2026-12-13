@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { addFighter, advance, FIELD_TOP, headingToLock, lockOn, GATE_SPOTS, PIERCE_MS, PIERCE_SAFE_LEEWAY_MS, pierceSafeMs, inBounds, KNOCK_MS, KNOCKBACK, knockFor, newFighter, newField, PLAINS, PLAINS_MAPS, PRESS_KEEP_MS, steer, SWING_MS, swingMs, TREE_TRUNK, treesOf, type PlainsMap } from "../../../shared/plains";
+import { addFighter, advance, arrivalSpot, headingToLock, lockOn, GATE_SPOTS, PIERCE_MS, PIERCE_SAFE_LEEWAY_MS, pierceSafeMs, inBounds, KNOCK_MS, KNOCKBACK, knockFor, newFighter, newField, PLAINS, PLAINS_MAPS, PRESS_KEEP_MS, steer, SWING_MS, swingMs, TREE_TRUNK, treesOf, type PlainsMap } from "../../../shared/plains";
 import { dodgeSafeMs, RUSH_GRACE_MS } from "../../../shared/plainsJobs";
 import type { SeenFighter } from "../../../shared/plainsRoom";
 import { randomLook, WALK_SPEED } from "../../../shared/world";
@@ -287,9 +287,13 @@ describe("trees (Daniel, 4 Dec: solid, go round them; 6 Dec, Q91: a row along ea
   test.each(PLAINS_MAPS)("%s's trees stand in the middle, clear of gates, arrivals, start and signpost, 2.5 apart, in bounds", (map) => {
     const trees = treesOf(map);
     expect(trees.length).toBeGreaterThanOrEqual(6);
-    const clear = [...GATE_SPOTS, ...GATE_SPOTS.map(toward), PLAINS[map].start, ...(PLAINS[map].signpost ? [PLAINS[map].signpost] : [])];
+    const { portals, layout } = PLAINS[map];
+    // On the first layout every map's gates stood on the same three spots, and the trees keep clear of all three.
+    const firstGates = layout.round === 0 ? [...GATE_SPOTS, ...GATE_SPOTS.map(toward)] : [];
+    const clear = [...portals, ...portals.map((p) => arrivalSpot(map, p.to)), ...firstGates, PLAINS[map].start, ...(PLAINS[map].signpost ? [PLAINS[map].signpost] : [])];
+    const { edges } = layout;
     for (const t of trees) {
-      expect(Math.abs(t.x) <= 11.4 && t.z >= FIELD_TOP && t.z <= 9.3, t.id).toBe(true);
+      expect(t.x >= edges.minX && t.x <= edges.maxX && t.z >= edges.minZ && t.z <= edges.maxZ, t.id).toBe(true);
       for (const spot of clear) expect(Math.hypot(t.x - spot.x, t.z - spot.z), t.id).toBeGreaterThanOrEqual(2.2);
       for (const other of trees) if (other !== t) expect(Math.hypot(t.x - other.x, t.z - other.z), `${t.id} ${other.id}`).toBeGreaterThanOrEqual(2.5);
       expect(inside(map, inBounds(t, map))).toBe(false);

@@ -24,6 +24,7 @@ import {
   type Field,
   type PlainsMap,
 } from "./plains";
+import { isBlocked } from "./plainsGround";
 import type { JobSkillId } from "./plainsJobs";
 
 const T0 = 1_000_000;
@@ -31,7 +32,18 @@ const LOWEST_HORIZON_Z = -8.6;
 const OLD_TOP_Z = -9.2;
 const OLD_FAR_GATE = { x: 10.6, z: -8.0 };
 const UP = { x: 0, z: -1 };
-const EDGE = { minX: -11.4, maxX: 11.4, minZ: FIELD_TOP, maxZ: 9.3 };
+/** Somewhere to walk straight up from to the fence: the middle, or the nearest column to it with no block or trunk in the way. */
+const underSky = (map: PlainsMap) => {
+  const { layout } = PLAINS[map];
+  const from = Math.min(0, layout.edges.maxZ);
+  for (let off = 0; off < layout.edges.maxX; off += 0.5) {
+    for (const x of [off, -off]) {
+      const clear = (z: number) => !isBlocked(layout, { x, z }) && treesOf(map).every((t) => Math.hypot(t.x - x, t.z - z) > TREE_TRUNK + 0.5);
+      if (Array.from({ length: 100 }, (_, i) => from + (FIELD_TOP - from) * (i / 99)).every(clear)) return { x, z: from };
+    }
+  }
+  throw new Error(`${map} has no open column to the fence`);
+};
 
 const quiet = (map: PlainsMap, at = { x: 0, z: 0 }) => {
   const field = newField(map, T0, 5);
@@ -50,12 +62,18 @@ describe("the fence along the top of every map (Daniel, 7 Dec: \"just a fence an
     expect(FIELD_TOP).toBeGreaterThan(OLD_TOP_Z);
   });
 
-  test.each(PLAINS_MAPS)("%s keeps every trunk TREE_EDGE_CLEAR from every edge, so nothing gets wedged between a tree and the edge (Daniel, 8 Dec)", (map) => {
+  test.each(PLAINS_MAPS)("%s keeps every trunk TREE_EDGE_CLEAR from every edge and block, so nothing gets wedged between a tree and the edge (Daniel, 8 Dec)", (map) => {
     const trees = treesOf(map);
+    const { edges } = PLAINS[map].layout;
     expect(trees.length).toBeGreaterThan(0);
     for (const tree of trees) {
-      const nearestEdge = Math.min(tree.x - EDGE.minX, EDGE.maxX - tree.x, tree.z - EDGE.minZ, EDGE.maxZ - tree.z);
+      const nearestEdge = Math.min(tree.x - edges.minX, edges.maxX - tree.x, tree.z - edges.minZ, edges.maxZ - tree.z);
       expect(nearestEdge - TREE_TRUNK, tree.id).toBeGreaterThanOrEqual(TREE_EDGE_CLEAR);
+      // No block within the same reach: a ring of spots round the trunk at that distance, and every ring inside it.
+      const reach = TREE_TRUNK + TREE_EDGE_CLEAR;
+      for (let r = reach / 4; r <= reach + 1e-9; r += reach / 4) {
+        for (let a = 0; a < 64; a++) expect(isBlocked(PLAINS[map].layout, { x: tree.x + r * Math.cos((a / 32) * Math.PI), z: tree.z + r * Math.sin((a / 32) * Math.PI) }), tree.id).toBe(false);
+      }
     }
   });
 
@@ -67,11 +85,12 @@ describe("the fence along the top of every map (Daniel, 7 Dec: \"just a fence an
   });
 
   test.each(PLAINS_MAPS)("%s: walking straight up stops at the fence, in the room and step by step on the phone alike", (map) => {
-    const field = quiet(map);
+    const from = underSky(map);
+    const field = quiet(map, from);
     steer(field, "me", { stick: UP, walkTo: null, attack: false });
     run(field, 12_000);
     expect(field.fighters.me.z).toBeCloseTo(FIELD_TOP, 9);
-    let phone = { x: 0, z: 0 };
+    let phone = from;
     for (let t = 0; t < 12_000; t += 16) phone = walkStep(phone, UP, 0.016, map) ?? phone;
     expect(phone.z).toBeCloseTo(FIELD_TOP, 9);
   });
@@ -144,7 +163,8 @@ describe("the fence along the top of every map (Daniel, 7 Dec: \"just a fence an
     if (spec.signpost) expect(inBounds(spec.signpost, map)).toEqual({ x: spec.signpost.x, z: spec.signpost.z });
   });
 
-  test.each(PLAINS_MAPS.filter((map) => PLAINS[map].portals.length > 1))("%s: an older app walking onto its far portal, drawn where it used to be, still goes through", (map) => {
+  // Only on maps still on the first drawing: on a changed one the room turns an older app away (plainsRoom.test.ts).
+  test.each(PLAINS_MAPS.filter((map) => PLAINS[map].portals.length > 1 && PLAINS[map].layout.round === 0))("%s: an older app walking onto its far portal, drawn where it used to be, still goes through", (map) => {
     const field = quiet(map, { x: 8, z: -6 });
     steer(field, "me", { stick: null, walkTo: OLD_FAR_GATE, attack: false });
     const far = PLAINS[map].portals.find((p) => p.x > 0 && p.z < 0);

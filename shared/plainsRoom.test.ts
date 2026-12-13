@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
-import { acceptClaim, advance, arrivalSpot, AWAY_MS, CHECKPOINT_MS, CHAT_MIN_APP_VERSION, supports, BOSS_FIRST_MAX_MS, BOSS_FIRST_MIN_MS, HIT_AT_MS, maxHp, TELEPORT_CALM_MS, MONSTERS, PLAINS, PORTAL_STAND_MS, portalAt, PRESS_KEEP_MS, SIGNPOST_REACH, STEP_MS, SWING_MS, TOUCH_TRUST_MS, type Claim, type FieldEvent, type Monster, type PlainsMap, type QuestId } from "./plains";
+import { acceptClaim, advance, arrivalSpot, layoutRound, AWAY_MS, CHECKPOINT_MS, CHAT_MIN_APP_VERSION, supports, BOSS_FIRST_MAX_MS, BOSS_FIRST_MIN_MS, HIT_AT_MS, maxHp, TELEPORT_CALM_MS, MONSTERS, PLAINS, PORTAL_STAND_MS, portalAt, PRESS_KEEP_MS, SIGNPOST_REACH, STEP_MS, SWING_MS, TOUCH_TRUST_MS, type Claim, type FieldEvent, type Monster, type PlainsMap, type QuestId } from "./plains";
 import { CLASS_MIN_APP_VERSION, JOB_BASICS } from "./plainsJobs";
 import { DRINK_GAP_MS } from "./plainsPotions";
 import { randomLook } from "./world";
@@ -76,11 +76,11 @@ const setup = (options: { admitted?: (userId: string) => Joined | null; joined?:
   });
   const talking = new Set<Conn>();
   const quiet = new Set<Conn>();
-  // Phones join as the current app unless a test names an older one.
+  // Phones join as the current app, with this map's drawing, unless a test names an older one.
   const join = async (conn: Conn, userId = conn, appVersion: string = CLASS_MIN_APP_VERSION) => {
     room.open(conn);
     talking.add(conn);
-    await room.message(conn, JSON.stringify({ t: "hello", token: `ok:${userId}`, appVersion }));
+    await room.message(conn, JSON.stringify({ t: "hello", token: `ok:${userId}`, appVersion, layout: layoutRound(options.map ?? "plains1") }));
   };
   // Phones ping every second; these keep everyone joined talking unless a test hushes them.
   const step = (n = 1) => {
@@ -151,6 +151,18 @@ describe("the map room", () => {
       expect(made.closed).toEqual([{ conn: "old", reason: answer }]);
       expect(made.saves).toEqual([]);
       expect(made.room.current).toBeNull();
+    });
+
+    test.each(["plains2", "plains3"] as const)("%s, redrawn, turns away every app with the old drawing, while The Plains 1 still takes them", async (map) => {
+      PLAINS.plains1.layout = layout;
+      for (const [said, answer] of [[{}, "denied"], [{ layout: 0 }, "outdated"]] as const) {
+        const changed = setup({ map });
+        await hello(changed, "old", said);
+        expect(changed.closed).toEqual([{ conn: "old", reason: answer }]);
+        const same = setup();
+        await hello(same, "old", said);
+        expect(same.closed).toEqual([]);
+      }
     });
 
     test("an app ahead of the room is closed without an answer, so it tries again", async () => {

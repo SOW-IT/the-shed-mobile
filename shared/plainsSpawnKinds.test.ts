@@ -19,6 +19,7 @@ import {
   type MonsterKind,
   type PlainsMap,
 } from "./plains";
+import { groundShare } from "./plainsGround";
 
 // Daniel, 7 Dec: "for an area control the different lvld mobs separately instead of it choosing randomly after
 // killing a mob, because sometimes there's just one type of mob".
@@ -37,7 +38,7 @@ const counts = (field: Field) => {
   return held;
 };
 
-const sharesFor = (field: Field) => monsterShares(field.map, monsterCount(Object.keys(field.fighters).length));
+const sharesFor = (field: Field) => monsterShares(field.map, monsterCount(Object.keys(field.fighters).length, groundShare(PLAINS[field.map].layout)));
 
 const kills = (events: FieldEvent[]) => events.filter((e): e is Extract<FieldEvent, { kind: "kill" }> => e.kind === "kill");
 
