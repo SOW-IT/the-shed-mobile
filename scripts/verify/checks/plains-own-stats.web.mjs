@@ -85,9 +85,12 @@ const monsterInView = ({ width, height }) => {
     return { tap: { x: foot.left, y: foot.top - 10 } };
   }
   // Walk toward the nearest one away from the sign; with only the sign's left, step east to find others (#895's CI
-  // run walked up toward a snail by the sign ten times).
-  const nearest = feet.filter((foot) => !bySign(foot)).sort(byGap)[0];
-  return { walk: nearest ? { dx: nearest.left - me.left, dy: nearest.top - me.top } : { dx: 200, dy: 0 } };
+  // run walked up toward a snail by the sign ten times). Leave out one under the HUD: at the map's bottom edge the
+  // camera stops, so a monster down there stays under the HUD however far you walk (#938's CI run: a snail by the
+  // Garden gate took all ten tries, the walk turning left and right under it). With none left, step up and east.
+  const reachable = feet.filter((foot) => !bySign(foot) && foot.top < height - 180);
+  const nearest = reachable.sort(byGap)[0];
+  return { walk: nearest ? { dx: nearest.left - me.left, dy: nearest.top - me.top } : { dx: 200, dy: -200 } };
 };
 
 const gateCleared = ({ span, clear }) => {
