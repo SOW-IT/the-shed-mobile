@@ -4,8 +4,9 @@
 //   dark-*.{jpg,png}    flat stand-ins for the test map only: a cave's ground, a stalagmite and a crystal, unlit and lit.
 //   field-caverns-*.jpg The Caverns' fields, stand-ins drawn from their layouts in shared/plains.ts: rock where the
 //                       room has blocks, so the two can't disagree. Run this again if a layout changes.
-//   mole*.png, pale-newt*.png, crystal-crab*.png, boulder-bug*.png and their spoils: stand-ins for The Caverns 2's and
-//                       3's monsters until their painted art comes.
+//   pale-newt*.png, crystal-crab*.png, boulder-bug*.png and their spoils: stand-ins for The Caverns 2's and 3's
+//                       monsters until their painted art comes. The mole, its mound and its claw are painted, so
+//                       they're no longer drawn here.
 //   node scripts/plains-cave-art.mjs
 import { writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -120,13 +121,6 @@ const caveField = (map) => {
  */
 const sprite = (body, w = 256, h = 256) => `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><g stroke="${INK}" stroke-width="7" stroke-linejoin="round" stroke-linecap="round">${body}</g></svg>`;
 const shut = (x, y) => `<path d="M${x - 7} ${y - 7} l14 14 M${x + 7} ${y - 7} l-14 14" stroke-width="5"/>`;
-const mole = (beaten) =>
-  sprite(
-    beaten
-      ? `<ellipse cx="128" cy="170" rx="92" ry="58" fill="#6d5a4e"/><ellipse cx="128" cy="160" rx="56" ry="32" fill="#9a8577" stroke="none"/><path d="M62 118 l-14 -40 M86 108 l-4 -42 M170 108 l4 -42 M194 118 l14 -40" stroke="#efe0cf" stroke-width="12"/><circle cx="40" cy="170" r="16" fill="#f08aa4"/>${shut(80, 160)}${shut(108, 152)}`
-      : `<ellipse cx="136" cy="150" rx="96" ry="74" fill="#6d5a4e"/><ellipse cx="146" cy="168" rx="58" ry="40" fill="#9a8577" stroke="none"/><path d="M40 206 q-10 26 14 30 q16 -12 30 -2 M86 214 q-6 26 18 26 q14 -12 26 0" fill="#efe0cf"/><circle cx="46" cy="138" r="20" fill="#f08aa4"/><path d="M78 116 q8 -6 16 0" fill="none" stroke-width="6"/>`,
-  );
-const mound = sprite(`<path d="M24 214 Q60 120 128 108 Q196 120 232 214 Z" fill="#6b5442"/><circle cx="92" cy="170" r="11" fill="#8b735f"/><circle cx="150" cy="150" r="9" fill="#8b735f"/><circle cx="176" cy="190" r="12" fill="#8b735f"/><path d="M70 120 l-10 -16 M188 124 l12 -14" stroke-width="6"/>`);
 const newt = (beaten) =>
   sprite(
     beaten
@@ -149,7 +143,6 @@ const bug = (state) =>
   );
 const spoil = (body) => sprite(body, 160, 139);
 const SPOILS = {
-  "mole-claw": spoil(`<path d="M40 112 Q50 40 120 26 Q86 66 84 116 Z" fill="#efe0cf"/>`),
   "newt-tail": spoil(`<path d="M30 100 Q60 30 120 50 Q140 70 110 90 Q90 70 70 90 Q60 110 30 100 Z" fill="#f2dfe0"/>`),
   "crystal-shard": spoil(`<path d="M60 120 L48 60 L80 14 L112 60 L100 120 Z" fill="#9fd4ef"/><path d="M68 60 L80 26 L84 112" fill="none" stroke="#e8f8ff" stroke-width="5"/>`),
   "bug-plate": spoil(`<path d="M20 100 Q80 20 140 100 Q80 70 20 100 Z" fill="#8f8577"/>`),
@@ -165,9 +158,6 @@ const PICTURES = [
   { name: "field-caverns-2.jpg", ...caveField("caverns2") },
   { name: "field-caverns-3.jpg", ...caveField("caverns3") },
   ...[
-    ["mole.png", mole(false)],
-    ["mole-dying.png", mole(true)],
-    ["mole-mound.png", mound],
     ["pale-newt.png", newt(false)],
     ["pale-newt-dying.png", newt(true)],
     ["crystal-crab.png", crab(false)],

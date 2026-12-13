@@ -611,8 +611,10 @@ Where it differs from the plan above:
 - **Quests** pay 14 / 16 / 16 and 16 / 16 / 18 coins, the table's 21 / 23 / 24 and 23 / 24 / 26 after the 30% cut.
 - **The World map's inset** is wider (135 to 420 across) to hold three places in a row, with a second tunnel from The
   Desert 2; a cloud moved off it.
-- **Art**: every new monster, the mole's mound, the bug curled, the four spoils and both fields are stand-ins drawn by
-  `scripts/plains-cave-art.mjs` (Gemini's quota ran out), listed in the PR.
+- **Art**: Gemini (Garden classic through agy, one picture a call) drew the mole, the beaten mole, its mound and the
+  Mole claw (`docs/plains/art/`, copied to `assets/images/plains/`); the mole's eyes in the dark are measured from its
+  picture. Its quota ran out after them, so the pale newt, the crystal crab, the boulder bug (standing, curled and
+  beaten), their three spoils and both fields are stand-ins drawn by `scripts/plains-cave-art.mjs`, listed in the PR.
 
 ## Round 1: questions and answers (13 Dec 2026)
 

@@ -30,6 +30,13 @@ const INCH_SQUASH = 0.12;
 
 const flyingArt = (kind: SeenMonster["kind"], flying: boolean) => flying && ART[kind].flying !== undefined;
 
+/**
+ * The move it is posed for. A mole under ground is drawn as its mound, which stays where it is while the mole winds up
+ * and tunnels: the sand worm's burrow pose (sinking flat, then bursting up) is for a body above ground, and squashed
+ * the mound to a sliver just as it warned where the mole would come up.
+ */
+const posedMove = (still: Pick<MonsterStill, "kind" | "moveKind" | "state">) => (still.state === "buried" ? null : (still.moveKind ?? MONSTERS[still.kind].move?.kind ?? null));
+
 const artWidth = (kind: SeenMonster["kind"], flying: boolean, k: number) => (flyingArt(kind, flying) ? (ART[kind].flyingWidth ?? ART[kind].width) : ART[kind].width) * k;
 
 const poseOf = (gait: Gait, moveKind: MoveKind | null, flightMs: number, k: number, height: number, right: boolean, stompProp: number | null, windupProp: number | null, flownProp: number | null, flying: boolean, motion: MonsterMotion, dive: DiveStyle, hit: boolean) => {
@@ -75,7 +82,7 @@ export const MonsterArt = memo(function MonsterArt({ lift, glide, tilt = 0, high
   const spec = MONSTERS[still.kind];
   const flying = flyingArt(still.kind, still.flying ?? false);
   const height = artWidth(still.kind, flying, still.k) * ART[still.kind].aspect;
-  const pose = poseOf(spec.gait, still.moveKind ?? spec.move?.kind ?? null, still.flightMs ?? spec.move?.flightMs ?? 0, still.k, height, still.right, still.stomp, still.windup ?? null, still.flown ?? null, flying, { lift, glide, tilt, ring: ring ?? 1, high, flap }, diveStyleOf(spec.move), still.hit);
+  const pose = poseOf(spec.gait, posedMove(still), still.flightMs ?? spec.move?.flightMs ?? 0, still.k, height, still.right, still.stomp, still.windup ?? null, still.flown ?? null, flying, { lift, glide, tilt, ring: ring ?? 1, high, flap }, diveStyleOf(spec.move), still.hit);
   return <MonsterBody {...still} locked={ring !== null} pose={pose} />;
 });
 
@@ -100,7 +107,7 @@ const DarkEyes = ({ k, width, height, spot, posed }: { k: number; width: number;
 export const MovingMonsterArt = memo(function MovingMonsterArt({ motion, locked, eyes = false, ...still }: MonsterStill & { locked: boolean; eyes?: boolean; motion: { readonly value: MonsterMotion } }) {
   const spec = MONSTERS[still.kind];
   const { gait } = spec;
-  const moveKind = still.moveKind ?? spec.move?.kind ?? null;
+  const moveKind = posedMove(still);
   const flightMs = still.flightMs ?? spec.move?.flightMs ?? 0;
   const { k, right, stomp, hit } = still;
   const windup = still.windup ?? null;
@@ -118,7 +125,8 @@ export const MovingMonsterArt = memo(function MovingMonsterArt({ motion, locked,
   return (
     <>
       <MonsterBody {...still} locked={locked} pose={{ body, shadow, ring, arrow, label }} />
-      {eyes ? <DarkEyes k={k} width={artWidth(still.kind, flying, k)} height={height} spot={ART[still.kind].eyes ?? SOME_EYES} posed={posed} /> : null}
+      {/* Under ground a mole has no eyes to see, only its mound. */}
+      {eyes && still.state !== "buried" ? <DarkEyes k={k} width={artWidth(still.kind, flying, k)} height={height} spot={ART[still.kind].eyes ?? SOME_EYES} posed={posed} /> : null}
     </>
   );
 });

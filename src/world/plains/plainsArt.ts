@@ -247,6 +247,8 @@ export const MONSTER_ART: Record<MonsterKind, MonsterArt> = {
     buried: require("../../../assets/images/plains/mole-mound.png") as ImageSourcePropType,
     aspect: 1,
     width: 1.2,
+    // Measured from mole.png: one eye just behind the star nose, the other on the cheek.
+    eyes: { x: 0.31, y: 0.31, gap: 0.105 },
   },
   "pale-newt": {
     source: require("../../../assets/images/plains/pale-newt.png") as ImageSourcePropType,

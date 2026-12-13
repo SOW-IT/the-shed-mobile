@@ -2605,6 +2605,7 @@ PR 3 of `docs/plains/plans/caverns.md`'s build plan; its "As built (PR 3)" says 
 - **Shells** (`MonsterSpec.shell`, `shellTakes`, `SHELL_TAKES`): "front" (the crab, from all but behind) and "curled" (the boulder bug, while it rolls). `strike` takes 40% off and marks the `hit` event `shell: true`.
 - **The roll** is a charge with `bounce`: stopped more than half a unit short, it turns off what stopped it and rolls on (`bounceOff`, `Move.step` 2). The crab's claw snap is a lunge with `recoverMs`: stuck, it can't turn.
 - **World map**: the Underground inset is wider, the three Caverns in a row, with a second dashed tunnel from The Desert 2.
+- **Art** (Garden classic through agy, one picture a call; `docs/plains/art/`, copied to `assets/images/plains/`): Gemini drew the mole (a plump dark mole with a pink star nose and pale digging claws), the beaten mole on its back, its mound of earth and the Mole claw, at the stand-ins' names and sizes; `MONSTER_ART.mole.eyes` is measured from its picture. The quota then ran out (about 5 hours to reset), so the pale newt, the crystal crab, the boulder bug (standing, curled and beaten), their spoils and both fields are stand-ins from `scripts/plains-cave-art.mjs`.
 - **Older apps**: they can't enter The Caverns, so the new monsters never meet them. The Desert 2's sinkhole is no gate to them: the room's `portal` there is ignored by their own `portalAt`, as The Mountains 3's cave mouth was.
 
 ## Next agent: start here
