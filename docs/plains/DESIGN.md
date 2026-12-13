@@ -2588,7 +2588,7 @@ The second groundwork PR of `docs/plains/plans/map-layouts.md`. No map uses any 
 PR 2 of `docs/plains/plans/caverns.md`'s build plan; its "As built (PR 2)" says where it differs from the plan.
 
 - **The map**: 30 x 16, Lv. 48-50, glow-worms only, a mouth chamber and a second chamber through a tunnel (`drawnLayout`, round 1). In through The Mountains 3's cave mouth (its west gate), or by teleport from Lv. 48.
-- **Dark** (`MapSpec.cave`, `isDark`): the phone draws it with PR 1's dark, its lamps the three crystals and the daylight at the mouth (`caveFieldOf`). The "Bright cave light" row shows in Settings on a dark map only.
+- **Dark** (`MapSpec.cave`): the phone draws it with PR 1's dark, its lamps the three crystals and the daylight at the mouth (`caveFieldOf`). The "Bright cave light" row shows in Settings on a dark map only.
 - **Crystals** are solid. A hit ahead within reach lights one for `CRYSTAL_LIT_MS` (20 s) on the room's clock (`lightCrystals`, `Field.lit`); the room sends the lit ones in `state`.
 - **In light** (`inLight`): auto-lock takes only monsters in light (someone's own light, a lit crystal, the daylight, or a monster that glows). A hit lands either way.
 - **Glow-worm**: inches (`gait: "inch"`, moving only while it stretches), glows, 4,100 HP. A kill leaves a puddle the phone draws from the `kill` event, lighting 2.5 units for 8 s.

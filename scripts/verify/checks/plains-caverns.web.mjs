@@ -24,8 +24,9 @@ const STEP_MS = 150;
 const WALK_MS = 45_000;
 /** Close enough to a spot to stop walking to it. */
 const NEAR = 0.45;
-/** Where the Warrior stands to swing at a crystal: this far to its west, then facing east into it. */
+/** Where the Warrior stands to swing at a crystal: this far to its west, and a little in front so the photo shows the Warrior whole, then facing east into it. */
 const BESIDE = 1.1;
+const IN_FRONT = 0.45;
 const LIT_MS = 20_000;
 /** A crystal lit by the swing has most of its 20 seconds left by the time the phone hears of it. */
 const FRESH_MS = 15_000;
@@ -150,7 +151,7 @@ try {
   await page.setViewportSize(ROOMY);
   const minusZ = await upIsMinusZ(page);
   const crystal = ground.crystals[0];
-  await expect(page, "walked up beside the first crystal", walkTo(page, { x: crystal.x - BESIDE, z: crystal.z }, minusZ));
+  await expect(page, "walked up beside the first crystal", walkTo(page, { x: crystal.x - BESIDE, z: crystal.z + IN_FRONT }, minusZ));
   await stepWith(page, ["ArrowRight"]);
   await page.keyboard.down("Space");
   const lit = await page

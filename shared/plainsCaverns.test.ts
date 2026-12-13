@@ -6,6 +6,7 @@ import {
   askCast,
   CAVE_REACH,
   CRYSTAL_LIT_MS,
+  gaitLift,
   gaitPace,
   inLight,
   levelToEnter,
@@ -106,6 +107,17 @@ describe("The Caverns 1 (docs/plains/plans/caverns.md, build plan, 2)", () => {
     const paces = Array.from({ length: 1100 }, (_, ms) => gaitPace("glow-worm", 3, ms));
     expect(paces.filter((pace) => pace === 0).length).toBeGreaterThan(400);
     expect(paces.reduce((sum, pace) => sum + pace, 0) / paces.length).toBeCloseTo(1, 1);
+    // Its stretch, 0 to 1: out while it moves, all the way out as it stops, then back in as it pulls its tail up.
+    const stretch = Array.from({ length: 1100 }, (_, ms) => gaitLift("glow-worm", 3, ms));
+    expect(Math.min(...stretch)).toBeGreaterThanOrEqual(0);
+    expect(Math.max(...stretch)).toBeCloseTo(1, 2);
+    const moving = stretch.filter((_, ms) => paces[ms] > 0);
+    const resting = stretch.filter((_, ms) => paces[ms] === 0);
+    expect(moving.length).toBeGreaterThan(0);
+    expect(resting.length).toBeGreaterThan(0);
+    expect(Math.min(...moving)).toBeLessThan(0.1);
+    expect(Math.min(...resting)).toBeLessThan(0.1);
+    expect(gaitLift("scorpion", 3, 500)).toBe(0);
   });
 
   test("three quests at its signpost: 15, 30 and 48 glow-worms, The Desert 1's coins beside it", () => {

@@ -1120,7 +1120,7 @@ type MapSpec = {
  * A crystal (docs/plains/plans/caverns.md, "Crystals"): solid like a trunk, and any hit lights it for everyone on the
  * map for `CRYSTAL_LIT_MS`, a hit while lit starting the time again. Nothing else: no damage, healing or EXP.
  */
-export type Crystal = Spot & { id: string };
+type Crystal = Spot & { id: string };
 type CaveSpec = { crystals: readonly Crystal[]; daylight?: Spot & { reach: number } };
 export const CRYSTAL_LIT_MS = 20_000;
 /**
@@ -1130,7 +1130,6 @@ export const CRYSTAL_LIT_MS = 20_000;
 export const CAVE_REACH = { own: 3.5, crystal: 4.5, puddle: 2.5 } as const;
 export const PUDDLE_MS = 8000;
 export const caveOf = (map: PlainsMap) => PLAINS[map].cave;
-export const isDark = (map: PlainsMap) => PLAINS[map].cave !== undefined;
 
 /** The Caverns 1, "The Cave Mouth", as docs/plains/plans/caverns/layouts.mjs draws it: two chambers joined by a 5-unit tunnel. */
 const CAVERNS_1 = drawnLayout({ round: 1, w: 30, d: 16, boxes: [[8, 0, 12, 5.5], [8, 10.5, 12, 5.5]] });
