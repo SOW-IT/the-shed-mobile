@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.115] - 2026-12-13
+
+### Changed
+- **The Plains is ready for maps with walls, ponds and gates on any side.** Groundwork only: every map plays as it did. When the new maps arrive, tapping somewhere behind a wall will walk you round to it, monsters will come round after you, and a bigger map will have more monsters to match.
+
 ## [2.17.114] - 2026-12-13
 
 ### Changed
