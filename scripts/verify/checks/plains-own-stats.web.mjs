@@ -134,7 +134,7 @@ const lockAMonster = async (page) => {
     }
     if (!sight?.tap) {
       console.log(`try ${tries}: you aren't on the screen yet`);
-      await page.waitForTimeout(500);
+      await page.getByTestId("plains-me").waitFor({ state: "attached", timeout: 2000 }).catch(() => {});
       continue;
     }
     await page.mouse.click(sight.tap.x, sight.tap.y);
