@@ -1,7 +1,7 @@
 # The Caverns: a design to build from
 
-A plan, settled in one round with Daniel, in the style of `docs/plains/DESIGN.md`. **No game code yet**: the build
-follows "Build plan" below, in its own PRs. The drawings are `caverns/caverns-maps.png` and `caverns/caverns-dark-mock.png`
+A plan, settled in one round with Daniel, in the style of `docs/plains/DESIGN.md`. The build follows "Build plan"
+below, in its own PRs; PR 1, the dark on a test map, is built ("How the dark is drawn", "As built"). The drawings are `caverns/caverns-maps.png` and `caverns/caverns-dark-mock.png`
 (`node docs/plains/plans/caverns/draw.mjs`, from `caverns/layouts.mjs`).
 
 Status, 13 Dec 2026: **round 1 answered, "yes to all"; nothing is left open.** The level cap's rise to 65 is being
@@ -409,6 +409,62 @@ iOS Simulator as #898 did), on a field with six windows: standing still in a lit
 walking adds two a frame; the Simulator's main thread stays within what one more animated view cost in The
 Mountains (the snowfall's 5 to 9% of a core). If the clipped windows cost more than that on iOS, the fallback is
 windows with hard edges only, which is the battery saver's version.
+
+### As built (PR 1, The dark, measured)
+
+On a map that exists only for checks (`src/world/plains/darkTest.ts`, shown at `/e2e-plains-dark`, which goes home
+in a build people use). No map in the game is dark yet. Where it differs from the design above:
+
+- **One picture, not two.** The dark ground is the lit picture itself at 30% (Bright: 60%) over the cave's navy,
+  which is what "30% brightness, a blue tint" makes, lines up by construction, and costs no second download. Bright
+  needs no picture of its own.
+- **Windows blend with `mixBlendMode: "lighten"`** (a plain style: React Native 0.88 on iOS, CSS on web; no GL,
+  nothing native). Where two lights overlap, the ground is as lit as the brighter makes it and neither draws its dark
+  rim over the other, so point 7's workaround (fading your own window near a crystal) isn't needed, and **everyone in
+  view carries a real window**, not a glow under their feet (point 5). A 2-point navy rim hides the hairline the
+  window's own edge would leave.
+- **Something in the dark** is drawn at 25% (Bright: 70%), its name and HP bar fade out before it does, and a monster
+  shows its bright eyes until it is lit, where its picture has them (`eyes` in `MONSTER_ART`), leaning and stretching
+  with its body. Other people's names are in light letters. A move's red mark is never dimmed.
+- **A dark map leaves out** the fence, clouds, birds, plants and butterflies; a stalagmite is a new kind of tree.
+- **The battery saver**: hard-edged ovals, no blend, no fades, the cast seen or not, lights worked out every 100 ms,
+  and a lit crystal's last 3 seconds a steady dimmer light.
+- **"Cave light"** is the World setting `plainsCaveLight` (Normal or Bright, kept on the phone). Its row, "Bright cave
+  light", is in the Settings tab only where `SettingsTab` is given `caves`, and the game doesn't give it yet: it
+  shows nobody a setting that does nothing for them. PR 2 turns it on with The Caverns 1.
+- **Left for PR 2**, as they live in the room: auto-lock picking only monsters you can see, crystals lit by hits,
+  glow-worm puddles, and what the minimap shows on a dark map.
+- **Stand-in art**, drawn by `scripts/plains-cave-art.mjs`: the cave ground, stalagmite, crystal (unlit and lit) and
+  the light's soft edge. The ground is The Ruins 3's layout recoloured.
+
+**The numbers** (13 Dec 2026, `node scripts/plains-perf.mjs dark`, and the iOS Simulator's main thread through
+`ps`). Web, at 844 x 390, style writes a frame:
+
+| Scene | Standing | Walking |
+| --- | --- | --- |
+| The same scene on a map that isn't dark | 14.8 | 41.8 |
+| Your light alone (the crystals out) | 2 | 33.2 |
+| Six lights (five crystals and yours) | 2 | 32.4 |
+| Six, hard edges | 2 | 32.4 |
+
+The 2 standing are the golem's held red mark; your light adds exactly 2 a frame while you walk, and lit crystals none.
+Every variant is the same scene, with everyone in the same places. iOS Simulator (iPhone 17 Pro, release bundle,
+median of three 12 s spans, % of one core; the app had no backend, so it was retrying its connection throughout,
+the same in every row):
+
+| Scene | Main thread, standing | Main thread, walking | All threads, walking |
+| --- | --- | --- | --- |
+| The same scene on a map that isn't dark | 40.9 | 43.7 | 119 |
+| Your light alone (the crystals out) | 20.1 | 26.6 | 73.4 |
+| Six lights | 19.7 | 26.4 | 72.1 |
+| Six, hard edges | 20.2 | 25.9 | 71.4 |
+
+A dark map costs less than the same map lit, because it leaves out the plants, butterflies and clouds. Hard edges
+save nothing measurable on the main thread, so **soft lights stay**, and hard edges are the battery saver's only.
+The Simulator draws with the Mac's GPU, so these say nothing about blending's GPU cost on a real phone; a phone with
+the battery saver on gets no blending at all. A map that isn't dark is no worse than on `main`: `plains-perf.mjs
+web --styles` on The Plains 1, five runs each, median standing 809 writes a second (main 926) and fighting 1,363
+not counting your own avatar's (main 1,291), with the same script time (78 ms a second), within the runs' spread.
 
 ## Readable for people who see poorly
 

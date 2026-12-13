@@ -23,9 +23,10 @@ const Row = ({ icon, title, children }: { icon: keyof typeof Ionicons.glyphMap; 
   </View>
 );
 
-export const SettingsTab = ({ onEditHud }: { onEditHud: () => void }) => {
+export const SettingsTab = ({ onEditHud, caves = false }: { onEditHud: () => void; /** Whether there is a dark map to light: without one the "Cave light" row would do nothing. */ caves?: boolean }) => {
   const [minimap, setMinimap] = useWorldSetting("plainsMinimap");
   const [autoLock, setAutoLock] = useWorldSetting("plainsAutoLock");
+  const [caveLight, setCaveLight] = useWorldSetting("plainsCaveLight");
   const { wide } = usePanelSize();
   return (
     <ScrollView contentContainerStyle={[styles.body, wide ? styles.bodyWide : null]}>
@@ -37,6 +38,14 @@ export const SettingsTab = ({ onEditHud }: { onEditHud: () => void }) => {
         <Row icon="locate" title="Auto-lock on hit">
           <Switch on={autoLock === "on"} label="Auto-lock on hit" onChange={(on) => setAutoLock(on ? "on" : "off")} testID="plains-setting-auto-lock" />
         </Row>
+        {caves ? (
+          <>
+            <View style={styles.rule} />
+            <Row icon="flashlight" title="Bright cave light">
+              <Switch on={caveLight === "bright"} label="Bright cave light" onChange={(on) => setCaveLight(on ? "bright" : "normal")} testID="plains-setting-cave-light" />
+            </Row>
+          </>
+        ) : null}
       </View>
       <Pressable onPress={onEditHud} accessibilityRole="button" accessibilityLabel="Edit HUD" testID="plains-setting-edit-hud" style={({ pressed }) => [styles.group, pressed ? styles.pressed : null]}>
         <Row icon="grid" title="Edit HUD">

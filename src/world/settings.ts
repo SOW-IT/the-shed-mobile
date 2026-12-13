@@ -69,6 +69,7 @@ export const WORLD_SETTINGS = {
   mahjongSideTiles: choice("worldMahjongSideTiles", ["me", "owner"] as const, "me"),
   plainsMinimap: choice("worldPlainsMinimap", ["big", "small"] as const, "big"),
   plainsAutoLock: choice("worldPlainsAutoLock", ["on", "off"] as const, "on"),
+  plainsCaveLight: choice("worldPlainsCaveLight", ["normal", "bright"] as const, "normal"),
 };
 
 /** Screens shorter than this get the one-row hand unless the player picks two. */
