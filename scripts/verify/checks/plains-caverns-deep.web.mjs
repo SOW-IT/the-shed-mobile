@@ -204,6 +204,9 @@ const shellHit = async (page) => {
 try {
   const context = await browser.newContext({ ...PINNED, viewport: SMALL_PHONE, deviceScaleFactor: 2 });
   await context.addInitScript(traceFrames);
+  // Auto-lock off: locked on to a pale newt it had hit, the Warrior kept turning to the newt and swung past the crab
+  // beside it (9 hits, none the shell's, CI on #938). Unlocked, it swings the way it last walked: at the crab.
+  await context.addInitScript(() => localStorage.setItem("worldPlainsAutoLock", "off"));
   const page = await context.newPage();
   page.setDefaultTimeout(TIMEOUT_MS);
   await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(email)}&secret=${encodeURIComponent(SECRET)}`);
