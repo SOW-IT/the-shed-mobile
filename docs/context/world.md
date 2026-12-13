@@ -298,8 +298,9 @@ The dark field under The Mountains, for levels 48 and up, reached through The
 Mountains 3's cave mouth (its west gate) into The Caverns 1 (Lv. 48-50,
 glow-worms), or down The Desert 2's **sinkhole** into The Caverns 2 (Lv. 50-55,
 glow-worms, moles and pale newts); The Caverns 3 (Lv. 55-60, pale newts,
-crystal crabs and boulder bugs) is beyond it. Their maps are dark (see **The
-dark**). On the World map they sit in the **Underground** inset, joined to the
+crystal crabs and boulder bugs) is beyond it, and The Caverns 4 (Lv. 60-65,
+boulder bugs, cave wisps and spiderlings, and the **Crystal Spider**) beyond
+that. Their maps are dark (see **The dark**). On the World map they sit in the **Underground** inset, joined to the
 island by dashed tunnels.
 _Avoid_: cave, dungeon, underground (as its name)
 
@@ -340,6 +341,21 @@ What takes 40% of a hit on a crystal crab from the front or sides (none from
 behind), and on a boulder bug while it is curled up. A hit the shell took shows
 as a grey number with a small shield.
 _Avoid_: armour, block, guard
+
+**Cave wisp**:
+The Caverns 4's monster (Lv. 61), a floating wisp of light. Every few seconds it
+**blinks**: it goes out and shows again about 4 units off, never through rock.
+It keeps its distance and throws sparks (a ring where you stand). It is a light
+itself, so it and what is near it show in the dark, and a lit crystal draws it
+in to drift round it. It may drop a Wisp ember.
+_Avoid_: ghost, will-o'-the-wisp (as its name)
+
+**Spiderling**:
+The Caverns 4's monster (Lv. 63), a small crystal spider that comes down from
+the roof on a thread and hops. Up close it pounces; further off it shoots web
+(a ring where you stand), and caught in it you walk slowly for 3 seconds. It
+may drop Spider silk.
+_Avoid_: baby spider, small spider
 
 **Crystal**:
 A pale stone that stands in a dark map. Hit it with a swing, a shot or a spell
@@ -708,7 +724,7 @@ again whenever it chases someone still standing, which can be at once.
 One big monster a map, at most one alive per room, coming 1 to 1.5 minutes
 after the room opens and again 1 to 1.5 minutes after each kill, with a room
 banner: the Giant Snail (The Plains 3), the Giant Monkey (The Forest 3), the
-Giant Bull (The Highlands 3), the Golem King (The Ruins 3), the Great Yeti (The Mountains 3) and the Sand Wyrm (The Desert 3). Only fighters who damaged it and are alive on the
+Giant Bull (The Highlands 3), the Golem King (The Ruins 3), the Great Yeti (The Mountains 3), the Sand Wyrm (The Desert 3) and the Crystal Spider (The Caverns 4). Only fighters who damaged it and are alive on the
 map when it falls get its EXP and kill credit, split by damage. Each kill drops
 a piece 1 time in 10. Upgrades hurt a boss but never pin, stun or drag it, and
 Smoke Bomb doesn't fool it; War Cry turns it.
@@ -752,6 +768,25 @@ The Great Yeti's move from further off: three lanes marked down the field,
 one on whoever it chases, then a boulder rolls down each and hits whoever is
 in its lane. Step out of the lane to dodge it.
 _Avoid_: rockfall, boulders (the Golem King throws boulders)
+
+**Crystal Spider**:
+The Lv. 66 boss of The Caverns 4 (89,000 HP), in the round hollow at its west
+end. Up close it stomps; further off it shoots web. About every 25 seconds of a
+fight comes its **lights out**: it screeches, every lit crystal goes dark,
+everyone's own light shrinks to half for 8 seconds, and it climbs to the roof,
+where nothing can hit it, then drops on someone (a ring shows where). A crystal
+lit while it stands in that crystal's light **dazzles** it: it stands still for
+3 seconds. Each crystal dazzles it once between two lights out. No hit stuns or
+pushes it. It drops a Sunforged helmet, a Sunforged plate or the killer's Lv. 60
+class weapon, and its own prize, the **Crystal helmet**, 1 time in 20 to whoever
+did it most damage.
+_Avoid_: spider queen, Crystal Queen
+
+**Crystal helmet**:
+A helmet (Lv. 65, Defence 20) only the Crystal Spider gives: no shop sells it
+and no other monster drops it. Worn in The Caverns, your own light reaches 4.5
+units instead of 3.5. It sells for what a Sunforged helmet does.
+_Avoid_: crystal hat, glowing helmet
 
 **Sand Wyrm**:
 The Lv. 63 boss of The Desert 3 (75,000 HP). A thrash round itself up close,

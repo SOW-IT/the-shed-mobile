@@ -622,6 +622,45 @@ Where it differs from the plan above:
   picture. Its quota ran out after them, so the pale newt, the crystal crab, the boulder bug (standing, curled and
   beaten), their three spoils and both fields are stand-ins drawn by `scripts/plains-cave-art.mjs`, listed in the PR.
 
+### As built (PR 4, The Caverns 4 and the Crystal Spider)
+
+Where it differs from the plan above:
+
+- **HP follows The Desert and the pace test, not the table.** The cave wisp has 12,300 (the table's 8,600) and the
+  spiderling 14,000 (9,600), on The Desert's curve after #930 as in PR 3. With The Caverns 4 as the main road from
+  Lv. 62, the pace test needs each level to take a little longer than the one before: at 11,300 and 12,800, Lv. 62
+  went faster than Lv. 61 (0.98 of it). The damage curve stays at 5 to 10 basic hits, and Lv. 60 to 65 now takes 4.3
+  hours on the main road (4.4 before). The Caverns 4 is a branch at Lv. 60 and 61, within 15% of The Desert 3.
+- **The Crystal Spider has 89,000 HP** (about 83,000), 60 hits of the Lv. 60 weapon at Lv. 66, inside the bosses'
+  52 to 67. Its EXP is 8,600 (about 11,700): the spiderling's EXP per HP, as the Sand Wyrm pays the vulture's.
+- **Touch** came down two points for the 30% rule, as the table said it might: the spiderling 129-145, the spider
+  135-151. The wisp's is as planned.
+- **The map** (34 x 20, "The Spider's Hollow"): an antechamber at the east end with the gate back to The Caverns 3
+  and one crystal, a tunnel, and the round hollow at the west end with five crystals in a ring round where the spider
+  wakes. The spider keeps to the hollow. The Caverns 3's west gate leads here.
+- **Lights out** starts its 25 s from the spider's first chase. The screech is a move with no ring; as it ends the
+  room clears every lit crystal, sends each fighter's `dimmedUntil` (8 s), and the spider climbs (0.6 s, drawn up a
+  thread to 4 units). A second later it crosses above whoever it chases (or the nearest fighter) and drops: a ring for
+  1.2 s, lowering a little, then it lands there. With nobody left to drop on it comes down where it is. On the roof
+  nothing can hit it, lock on to it or tap it.
+- **The dazzle** is the room's `dazedUntil` (the stars a Stunning Charge draws) with its stun, and it drops whatever
+  move or stomp the spider was making. A crystal dazzles it when lit by any hit, skill or ring while the spider is
+  within the crystal's light (4.5 units). The spider keeps the crystals that dazzled it since the last lights out.
+- **The Crystal helmet** is a `GearSpec` with `unsold: true`, so no shop lists it and no monster drops it; its own
+  1 in 20 roll goes to whoever did the boss the most damage, the same one the boss's drop is rolled from. A save takes
+  it only from The Caverns 4 (the boss's drops include it). Tier 10, pale cyan (`#BFF4F7`).
+- **The wisp's blink** is 3 to 5 s apart, to a spot 2 to 4 units off with a clear way to it (8 tries, else it stays).
+  The room sends `blinkAt` and phones fade it out and in. Its light counts in the room's `inLight` (auto-lock) as well
+  as on phones. A lit crystal within 10 units draws a wandering wisp to drift within 2 of it.
+- **The spiderling** comes down from 4 units over its birth. Its web throw's slow is a new `chillMs` on any ring
+  that lands, which the spider's web uses too.
+- **Quests**: "Rolling stones", "Will o' the wisp" and "The spider's hollow", paying 16 / 18 / 18 (24 / 26 / 27
+  before the 30% cut).
+- **The World map's inset** is wider to the west (38 to 420), with The Caverns 4 west of The Caverns 3; the compass
+  and a cloud moved out of its way.
+- **Art**: every new picture is a stand-in drawn by `scripts/plains-cave-art.mjs` (the wisp, the spiderling and the
+  spider, each standing and beaten; the Wisp ember and Spider silk; The Caverns 4's field), listed in the PR.
+
 ## Round 1: questions and answers (13 Dec 2026)
 
 Sent as `~/agent-ops/queue/plains-caverns-round-1.md`. Daniel, 11:48am: "caverns questions yes to all".

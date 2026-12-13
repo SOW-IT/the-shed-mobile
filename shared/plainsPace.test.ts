@@ -35,8 +35,15 @@ const bestSword = (level: number): Sword => {
  */
 const BRANCH_MAPS: readonly PlainsMap[] = ["beach1", "beach2", "highlands3", "caverns1", "caverns2", "caverns3"];
 const MAIN_ROAD = HUNTING_MAPS.filter((map) => !BRANCH_MAPS.includes(map));
+/**
+ * The Caverns 4 lets you in at Lv. 60 (`levelToEnter`), but The Desert 3 stays the main road to the end of its band: from
+ * Lv. 62 The Caverns 4 is the only map, so the main road (docs/plains/plans/caverns.md, "The pace test"). Before that it
+ * is a branch, held to the main road's pace as the others are.
+ */
+const MAIN_FROM: Partial<Record<PlainsMap, number>> = { caverns4: 62 };
+const mainFrom = (map: PlainsMap) => MAIN_FROM[map] ?? levelToEnter(map);
 // You hunt on the highest map of the main road you may enter, its spawn list in order (two of the first kind for each of the second).
-const mapFor = (level: number): PlainsMap => MAIN_ROAD.filter((map) => levelToEnter(map) <= level).reduce((a, b) => (levelToEnter(b) >= levelToEnter(a) ? b : a));
+const mapFor = (level: number): PlainsMap => MAIN_ROAD.filter((map) => mainFrom(map) <= level).reduce((a, b) => (mainFrom(b) >= mainFrom(a) ? b : a));
 
 const killMs = (level: number, kind: MonsterKind) => {
   const { min, max } = swordDamage(level, bestSword(level).id);
@@ -71,9 +78,9 @@ const ROUNDED_FROM = 20;
 const average = (steps: readonly number[]) => steps.reduce((a, b) => a * b, 1) ** (1 / steps.length);
 
 describe("the levelling pace, hunting on the right map", () => {
-  test("the yardstick: a Steel sword at Lv. 9, the Lv. 10 class weapon, then the Lv. 20, 30, 40, 50 and 60 ones; and the right map for each level, the Ruins after The Highlands 2, the Mountains after The Ruins 3 and the Desert from Lv. 47", () => {
+  test("the yardstick: a Steel sword at Lv. 9, the Lv. 10 class weapon, then the Lv. 20, 30, 40, 50 and 60 ones; and the right map for each level, the Ruins after The Highlands 2, the Mountains after The Ruins 3, the Desert from Lv. 47 and The Caverns 4 from Lv. 62", () => {
     expect([1, 3, 6, 9, 10, 19, 20, 29, 30, 39, 40, 49, 50, 59, 60, 64].map((level) => bestSword(level).id)).toEqual(["starter-sword", "bronze-sword", "iron-sword", "steel-sword", "apprentice-greatsword", "apprentice-greatsword", "knight-greatsword", "knight-greatsword", "champion-greatsword", "champion-greatsword", "warlord-greatsword", "warlord-greatsword", "dragonslayer-greatsword", "dragonslayer-greatsword", "sunforged-greatsword", "sunforged-greatsword"]);
-    expect([1, 2, 3, 5, 6, 8, 9, 11, 12, 15, 17, 18, 21, 22, 23, 26, 27, 30, 31, 34, 35, 38, 39, 42, 43, 46, 47, 51, 52, 56, 57, 64].map(mapFor)).toEqual(["plains1", "plains1", "plains2", "plains2", "plains3", "plains3", "forest1", "forest1", "forest2", "forest3", "forest3", "highlands1", "highlands2", "highlands2", "ruins1", "ruins1", "ruins2", "ruins2", "ruins3", "ruins3", "mountains1", "mountains1", "mountains2", "mountains2", "mountains3", "mountains3", "desert1", "desert1", "desert2", "desert2", "desert3", "desert3"]);
+    expect([1, 2, 3, 5, 6, 8, 9, 11, 12, 15, 17, 18, 21, 22, 23, 26, 27, 30, 31, 34, 35, 38, 39, 42, 43, 46, 47, 51, 52, 56, 57, 61, 62, 64].map(mapFor)).toEqual(["plains1", "plains1", "plains2", "plains2", "plains3", "plains3", "forest1", "forest1", "forest2", "forest3", "forest3", "highlands1", "highlands2", "highlands2", "ruins1", "ruins1", "ruins2", "ruins2", "ruins3", "ruins3", "mountains1", "mountains1", "mountains2", "mountains2", "mountains3", "mountains3", "desert1", "desert1", "desert2", "desert2", "desert3", "desert3", "caverns4", "caverns4"]);
   });
 
   test("Lv. 1 takes about 2 minutes, Lv. 10 about 11, Lv. 1 to 10 about 40 minutes and Lv. 10 to 30 about 6 hours (Daniel, Q97: keep Lv. 1 quick; 7 Dec: monsters give 25% more; 9 Dec: Lv. 1 to 30 about 20% faster than before)", () => {
@@ -142,10 +149,14 @@ describe("the levelling pace, hunting on the right map", () => {
     expect(perLevel).toBeLessThan(1.08);
   });
 
-  test("a branch map keeps the main road's pace: each of its levels within 15% of the main road's, none quicker than the one before but with a new weapon (the Beach, Q81)", () => {
-    for (const map of BRANCH_MAPS) {
-      const [low, high] = PLAINS[map].recommended;
-      for (let level = low; level <= (high ?? low); level++) {
+  test("a branch map keeps the main road's pace: each of its levels within 15% of the main road's, none quicker than the one before but with a new weapon (the Beach, Q81); The Caverns 4 too, until it is the main road", () => {
+    const branches: readonly (readonly [PlainsMap, number, number])[] = [
+      ...BRANCH_MAPS.map((map) => [map, PLAINS[map].recommended[0], PLAINS[map].recommended[1] ?? PLAINS[map].recommended[0]] as const),
+      ...Object.entries(MAIN_FROM).map(([map, from]) => [map as PlainsMap, PLAINS[map as PlainsMap].recommended[0], (from ?? 0) - 1] as const),
+    ];
+    expect(branches.at(-1)).toEqual(["caverns4", 60, 61]);
+    for (const [map, low, high] of branches) {
+      for (let level = low; level <= high; level++) {
         const branch = minutesAt(level, map);
         expect(branch / minutes[level - 1], `${map} Lv. ${level}`).toBeGreaterThan(0.85);
         expect(branch / minutes[level - 1], `${map} Lv. ${level}`).toBeLessThan(1.15);
@@ -171,6 +182,7 @@ describe("the levelling pace, hunting on the right map", () => {
 
   test("hours a band (11 Dec 2026; before quicker kills: 0.7, 2.4, 3.9, 6.1 and 8.6)", () => {
     const hours = [1, 10, 20, 30, 40, 50, 60].map((from) => Math.round((total(from, Math.min(from === 1 ? 10 : from + 10, PACED_UNTIL)) / 60) * 10) / 10);
-    expect(hours).toEqual([0.7, 2.4, 3.7, 4.9, 5.8, 6.9, 4.4]);
+    // Lv. 60 to 65 was 4.4 before The Caverns 4 took over the main road from Lv. 62.
+    expect(hours).toEqual([0.7, 2.4, 3.7, 4.9, 5.8, 6.9, 4.3]);
   });
 });

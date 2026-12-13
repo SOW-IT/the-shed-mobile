@@ -93,7 +93,8 @@ describe("The Caverns 2 and 3 (docs/plains/plans/caverns.md, build plan, 3)", ()
   test("gates: The Caverns 1's west to The Caverns 2's east, its west to The Caverns 3's east, and its roof up to The Desert 2's sinkhole, each with a way back", () => {
     expect(PLAINS.caverns1.portals.map((p) => [p.to, p.side])).toEqual([["mountains3", "E"], ["caverns2", "W"]]);
     expect(PLAINS.caverns2.portals.map((p) => [p.to, p.side])).toEqual([["caverns1", "E"], ["caverns3", "W"], ["desert2", "N"]]);
-    expect(PLAINS.caverns3.portals.map((p) => [p.to, p.side])).toEqual([["caverns2", "E"]]);
+    // Its west gate, on to The Caverns 4, came with that map (shared/plainsCaverns4.test.ts).
+    expect(PLAINS.caverns3.portals.map((p) => [p.to, p.side])).toEqual([["caverns2", "E"], ["caverns4", "W"]]);
     expect(PLAINS.desert2.portals.find((p) => p.to === "caverns2")).toMatchObject({ side: "S", title: "The Caverns 2" });
     const pairs: [PlainsMap, PlainsMap][] = [["caverns1", "caverns2"], ["caverns2", "caverns3"], ["caverns2", "desert2"]];
     for (const [a, b] of pairs) {

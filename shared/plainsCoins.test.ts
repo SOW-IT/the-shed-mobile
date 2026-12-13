@@ -32,6 +32,7 @@ const AREA_DROP: Record<PlainsMap, 1 | 2 | null> = {
   caverns1: 2,
   caverns2: 2,
   caverns3: 2,
+  caverns4: 2,
 };
 
 /** Each quest's coins before 10 Dec, and after: Math.floor(before * 0.7). */
@@ -106,6 +107,10 @@ const QUEST_COINS: Record<string, readonly [before: number, after: number]> = {
   "pale-and-blind": [23, 16],
   "hard-shells": [24, 16],
   "the-crystal-ring": [26, 18],
+  // The Caverns 4: 24 / 26 / 27, on The Desert's ladder (docs/plains/plans/caverns.md, "What you win").
+  "rolling-stones": [24, 16],
+  "will-o-the-wisp": [26, 18],
+  "the-spiders-hollow": [27, 18],
 };
 
 describe("Plains coins (Daniel, 10 Dec 2026)", () => {

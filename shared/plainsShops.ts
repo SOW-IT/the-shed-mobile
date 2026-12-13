@@ -1,4 +1,4 @@
-import { GEAR, GEAR_IDS, STARTER_SWORD, type GearId, type GearSlot } from "./plainsGear";
+import { GEAR, GEAR_IDS, STARTER_SWORD, type GearId, type GearSlot, type GearSpec } from "./plainsGear";
 import { POTION_IDS, POTIONS, type PotionId } from "./plainsPotions";
 import { DANIEL_KIM, FIELD_PLACES, PLACE_TITLES, WILFRED } from "./world";
 
@@ -11,15 +11,17 @@ export const GEAR_KEEPER_NPCS = { wilfred: WILFRED, danielkim: DANIEL_KIM } as c
 const HIGH_GEAR_LEVEL = 30;
 
 export const gearSellerOf = (id: GearId): GearKeeper => (GEAR[id].level >= HIGH_GEAR_LEVEL ? "danielkim" : "wilfred");
+/** Gear a shop has: all but the starter sword and what only a boss gives (`unsold`). */
+const onSale = (id: GearId) => id !== STARTER_SWORD && (GEAR[id] as GearSpec).unsold !== true;
 
-export const sellsGear = (keeper: GearKeeper, id: GearId) => id !== STARTER_SWORD && gearSellerOf(id) === keeper;
+export const sellsGear = (keeper: GearKeeper, id: GearId) => onSale(id) && gearSellerOf(id) === keeper;
 
 export const sellsPotion = (keeper: GearKeeper, id: PotionId) => {
   const { onSale, seller } = POTIONS[id];
   return onSale && (seller === "everyone" || seller === keeper);
 };
 
-export const gearSoldBy = (keeper: GearKeeper, slot: GearSlot) => GEAR_IDS.filter((id) => GEAR[id].slot === slot && gearSellerOf(id) === keeper);
+export const gearSoldBy = (keeper: GearKeeper, slot: GearSlot) => GEAR_IDS.filter((id) => GEAR[id].slot === slot && (GEAR[id] as GearSpec).unsold !== true && gearSellerOf(id) === keeper);
 
 export const potionsSoldBy = (keeper: GearKeeper) => POTION_IDS.filter((id) => sellsPotion(keeper, id));
 

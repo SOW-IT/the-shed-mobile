@@ -163,8 +163,10 @@ export type SeenFighter = Pick<Fighter, "id" | "x" | "z" | "heading" | "walking"
     steady?: true;
     /** Until when Guardian Light's shield is on them, while it still has HP left to soak up. */
     shieldUntil?: number;
-    /** Until when the Great Yeti's ice breath slows them. */
+    /** Until when the Great Yeti's ice breath slows them (or a web does). */
     chilledUntil?: number;
+    /** Until when the Crystal Spider's lights out dims their own light. */
+    dimmedUntil?: number;
     /** Until when a Shadow Step primes their next stab, while it hasn't landed yet: the dagger glows. */
     primedUntil?: number;
     ult?: number;
@@ -175,7 +177,7 @@ export type UltimateShown = { skill: UltimateId; at: number; until: number };
 export type Profile = { name: string; look: Look; gear?: Equipped; job?: Job; party?: string; partyable?: true; member?: string };
 /** A fighter as the state message carries it: the profile only the first time this phone sees them (or when it changes). */
 export type SentFighter = Omit<SeenFighter, keyof Profile> & Partial<Profile>;
-export type SeenMonster = Pick<Monster, "id" | "kind" | "x" | "z" | "heading" | "moving" | "hp" | "hitAt" | "bornAt"> & { stompAt?: number | null; /** The stomp it winds up is its second in a row (the Giant Bull). */ stompAgain?: boolean; move?: Move | null; aloftSince?: number | null; lowUntil?: number; /** Until when a Pinning Shot holds it where it is, and since when. */ pinnedUntil?: number; pinnedAt?: number; /** Until when a Stunning Charge stuns it. */ dazedUntil?: number; /** A pale newt asleep in the light. */ asleep?: true };
+export type SeenMonster = Pick<Monster, "id" | "kind" | "x" | "z" | "heading" | "moving" | "hp" | "hitAt" | "bornAt"> & { stompAt?: number | null; /** The stomp it winds up is its second in a row (the Giant Bull). */ stompAgain?: boolean; move?: Move | null; aloftSince?: number | null; lowUntil?: number; /** Until when a Pinning Shot holds it where it is, and since when. */ pinnedUntil?: number; pinnedAt?: number; /** Until when a Stunning Charge stuns it (or a crystal dazzles the Crystal Spider). */ dazedUntil?: number; /** A pale newt asleep in the light. */ asleep?: true; /** When a cave wisp last blinked: phones fade it out and in round it. */ blinkAt?: number };
 
 export type ServerMessage =
   | { t: "welcome"; you: string; now: number; bag: number; potions?: Potions; skills?: Learned; jobSkills?: LearnedJobSkills; jobUpgrades?: LearnedJobSkills; slots?: Slots; readyAt?: ReadyAt }
@@ -884,6 +886,7 @@ export class PlainsRoom<Conn> {
         ...(f.shield && shieldLeft(f, field.now) > 0 ? { shieldUntil: f.shield.until } : {}),
         ...(f.primed && field.now < f.primed.until ? { primedUntil: f.primed.until } : {}),
         ...(f.chilledUntil !== undefined && field.now < f.chilledUntil ? { chilledUntil: f.chilledUntil } : {}),
+        ...(f.dimmedUntil !== undefined && field.now < f.dimmedUntil ? { dimmedUntil: f.dimmedUntil } : {}),
         ...(f.job ? { ult: meterFull(f.ult) ? 1 : Math.floor(f.ult * 100) / 100 } : {}),
         ...(f.ultimate && f.ultimate.until > field.now ? { ultimate: { skill: f.ultimate.skill, at: f.ultimate.at, until: Math.round(f.ultimate.until) } } : {}),
       };
@@ -1045,7 +1048,7 @@ const moveSeen = (move: Move): Move => ({
   ...(move.shots === undefined ? {} : { shots: move.shots.map((shot) => ({ at: shot.at, to: spot2(shot.to) })) }),
 });
 
-export const seenMonster = (m: Monster): SeenMonster => ({ id: m.id, kind: m.kind, x: round2(m.x), z: round2(m.z), heading: round2(m.heading), moving: m.moving, hp: m.hp, hitAt: m.hitAt, bornAt: m.bornAt, ...(m.stompAt !== undefined && m.stompAt !== null ? { stompAt: m.stompAt, ...(m.stompAgain ? { stompAgain: true } : {}) } : {}), ...(m.move ? { move: moveSeen(m.move) } : {}), ...(m.aloftSince !== undefined && m.aloftSince !== null ? { aloftSince: m.aloftSince } : {}), ...(m.lowUntil !== undefined ? { lowUntil: m.lowUntil } : {}), ...(m.pinnedUntil !== undefined ? { pinnedUntil: m.pinnedUntil, ...(m.pinnedAt !== undefined ? { pinnedAt: m.pinnedAt } : {}) } : {}), ...(m.dazedUntil !== undefined ? { dazedUntil: m.dazedUntil } : {}), ...(m.asleep ? { asleep: true } : {}) });
+export const seenMonster = (m: Monster): SeenMonster => ({ id: m.id, kind: m.kind, x: round2(m.x), z: round2(m.z), heading: round2(m.heading), moving: m.moving, hp: m.hp, hitAt: m.hitAt, bornAt: m.bornAt, ...(m.stompAt !== undefined && m.stompAt !== null ? { stompAt: m.stompAt, ...(m.stompAgain ? { stompAgain: true } : {}) } : {}), ...(m.move ? { move: moveSeen(m.move) } : {}), ...(m.aloftSince !== undefined && m.aloftSince !== null ? { aloftSince: m.aloftSince } : {}), ...(m.lowUntil !== undefined ? { lowUntil: m.lowUntil } : {}), ...(m.pinnedUntil !== undefined ? { pinnedUntil: m.pinnedUntil, ...(m.pinnedAt !== undefined ? { pinnedAt: m.pinnedAt } : {}) } : {}), ...(m.dazedUntil !== undefined ? { dazedUntil: m.dazedUntil } : {}), ...(m.asleep ? { asleep: true } : {}), ...(m.blinkAt !== undefined ? { blinkAt: m.blinkAt } : {}) });
 
 const splitAfterDeath = (events: readonly FieldEvent[], me: string): (readonly FieldEvent[])[] => {
   const after = events.findIndex((e) => e.kind === "died" && e.fighter === me) + 1;

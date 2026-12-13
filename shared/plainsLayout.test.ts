@@ -69,8 +69,9 @@ describe("a map's own layout (docs/plains/plans/map-layouts.md)", () => {
     expect(replay(map)).toBe(before);
   });
 
-  // The Caverns 3's corners are rock (docs/plains/plans/caverns/layouts.mjs): its own test below.
-  test.each(PLAINS_MAPS.filter((map) => map !== "caverns3"))("%s: you can walk to its edges and no further", (map) => {
+  // The Caverns 3's corners are rock, and The Caverns 4's hollow's (docs/plains/plans/caverns/layouts.mjs): their own test below.
+  const ROCK_CORNERED: readonly PlainsMap[] = ["caverns3", "caverns4"];
+  test.each(PLAINS_MAPS.filter((map) => !ROCK_CORNERED.includes(map)))("%s: you can walk to its edges and no further", (map) => {
     const { edges, blocks } = PLAINS[map].layout;
     const low = inBounds({ x: -FAR, z: -FAR }, map);
     const high = inBounds({ x: FAR, z: FAR }, map);
@@ -82,15 +83,15 @@ describe("a map's own layout (docs/plains/plans/map-layouts.md)", () => {
     expect(walkStep(high, { x: 1, z: 1 }, 1, map)).toEqual(high);
   });
 
-  test("caverns3: its corners are rock, so a walk to a far corner stops on the open ground beside it, inside the edges", () => {
-    const { minX, maxX, minZ, maxZ } = PLAINS.caverns3.layout.edges;
+  test.each(ROCK_CORNERED)("%s: its corners are rock, so a walk to a far corner stops on the open ground beside it, inside the edges", (map) => {
+    const { minX, maxX, minZ, maxZ } = PLAINS[map].layout.edges;
     for (const corner of [{ x: -FAR, z: -FAR }, { x: FAR, z: FAR }, { x: -FAR, z: FAR }, { x: FAR, z: -FAR }]) {
-      const at = inBounds(corner, "caverns3");
+      const at = inBounds(corner, map);
       expect(at.x).toBeGreaterThanOrEqual(minX);
       expect(at.x).toBeLessThanOrEqual(maxX);
       expect(at.z).toBeGreaterThanOrEqual(minZ);
       expect(at.z).toBeLessThanOrEqual(maxZ);
-      expect(isBlocked(PLAINS.caverns3.layout, at), JSON.stringify(corner)).toBe(false);
+      expect(isBlocked(PLAINS[map].layout, at), JSON.stringify(corner)).toBe(false);
       expect(Math.min(Math.abs(at.x - minX), Math.abs(at.x - maxX), Math.abs(at.z - minZ), Math.abs(at.z - maxZ)), JSON.stringify(corner)).toBeCloseTo(0, 6);
     }
   });

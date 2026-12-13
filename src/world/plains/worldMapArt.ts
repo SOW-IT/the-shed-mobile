@@ -476,11 +476,12 @@ export const placeDecor = (rand: () => number, roads: readonly Road[]): Decor[] 
   return placed.sort((a, b) => a.at.y - b.at.y);
 };
 
-export const COMPASS = { x: 92, y: 96, r: 34 };
+/** In the open sea below the inset, which The Caverns 4 took the compass's old spot for. */
+export const COMPASS = { x: 66, y: 205, r: 30 };
 export const CLOUDS: readonly (P & { size: number })[] = [
   { x: 500, y: 20, size: 1.5 },
   { x: 40, y: 330, size: 1.2 },
-  { x: 60, y: 235, size: 1.3 },
+  { x: 92, y: 272, size: 1.1 },
   { x: 745, y: 300, size: 1.4 },
   { x: 735, y: 38, size: 1.1 },
   { x: 440, y: 728, size: 1.2 },

@@ -50,7 +50,7 @@ import { drawnLayout, FENCE_Z, FIELD_TOP, FIRST_LAYOUT, INWARD, type GateSide, t
 import { clampToBox, clearWay, glide, groundShare, isBlocked, outOfBlocks, reachPastBlocks, wayRound } from "./plainsGround";
 import { FOUNTAIN_EVERY_MS, healingSpotAt, healPerTick } from "./plainsFountain";
 
-export const PLAINS_MAPS = ["plains1", "plains2", "plains3", "forest1", "forest2", "forest3", "beach1", "beach2", "highlands1", "highlands2", "highlands3", "ruins1", "ruins2", "ruins3", "mountains1", "mountains2", "mountains3", "desert1", "desert2", "desert3", "outpost", "caverns1", "caverns2", "caverns3"] as const;
+export const PLAINS_MAPS = ["plains1", "plains2", "plains3", "forest1", "forest2", "forest3", "beach1", "beach2", "highlands1", "highlands2", "highlands3", "ruins1", "ruins2", "ruins3", "mountains1", "mountains2", "mountains3", "desert1", "desert2", "desert3", "outpost", "caverns1", "caverns2", "caverns3", "caverns4"] as const;
 export type PlainsMap = (typeof PLAINS_MAPS)[number];
 export const isPlainsMap = (place: unknown): place is PlainsMap => (PLAINS_MAPS as readonly unknown[]).includes(place);
 
@@ -165,14 +165,15 @@ const MOST_MONSTERS = 24;
 /** `ground`: the map's walkable ground against the first layout's (`groundShare`), so monsters stand as near each other on a map of any size. */
 export const monsterCount = (people: number, ground = 1) => Math.min(MOST_MONSTERS, Math.round(Math.min(MAX_MONSTERS, 6 + 2 * Math.max(1, people)) * ground));
 
-export type MonsterKind = "green-snail" | "blue-snail" | "red-snail" | "stump" | "mushroom" | "slime" | "giant-snail" | "horned-mushroom" | "blue-slime" | "monkey" | "snake" | "crab" | "pig" | "ribboned-pig" | "lobster" | "deer" | "boar" | "hawk" | "bull" | "giant-monkey" | "giant-bull" | "bat" | "skeleton" | "mummy" | "stone-golem" | "golem-king" | "mountain-goat" | "wolf" | "eagle" | "yeti" | "great-yeti" | "scorpion" | "sand-worm" | "vulture" | "sand-wyrm" | "glow-worm" | "mole" | "pale-newt" | "crystal-crab" | "boulder-bug";
+export type MonsterKind = "green-snail" | "blue-snail" | "red-snail" | "stump" | "mushroom" | "slime" | "giant-snail" | "horned-mushroom" | "blue-slime" | "monkey" | "snake" | "crab" | "pig" | "ribboned-pig" | "lobster" | "deer" | "boar" | "hawk" | "bull" | "giant-monkey" | "giant-bull" | "bat" | "skeleton" | "mummy" | "stone-golem" | "golem-king" | "mountain-goat" | "wolf" | "eagle" | "yeti" | "great-yeti" | "scorpion" | "sand-worm" | "vulture" | "sand-wyrm" | "glow-worm" | "mole" | "pale-newt" | "crystal-crab" | "boulder-bug" | "cave-wisp" | "spiderling" | "crystal-spider";
 export const GIANT_SNAIL_KIND: MonsterKind = "giant-snail";
 export const GIANT_MONKEY_KIND: MonsterKind = "giant-monkey";
 export const GIANT_BULL_KIND: MonsterKind = "giant-bull";
 export const GOLEM_KING_KIND: MonsterKind = "golem-king";
 export const GREAT_YETI_KIND: MonsterKind = "great-yeti";
 export const SAND_WYRM_KIND: MonsterKind = "sand-wyrm";
-const BOSS_KINDS: ReadonlySet<MonsterKind> = new Set([GIANT_SNAIL_KIND, GIANT_MONKEY_KIND, GIANT_BULL_KIND, GOLEM_KING_KIND, GREAT_YETI_KIND, SAND_WYRM_KIND]);
+export const CRYSTAL_SPIDER_KIND: MonsterKind = "crystal-spider";
+const BOSS_KINDS: ReadonlySet<MonsterKind> = new Set([GIANT_SNAIL_KIND, GIANT_MONKEY_KIND, GIANT_BULL_KIND, GOLEM_KING_KIND, GREAT_YETI_KIND, SAND_WYRM_KIND, CRYSTAL_SPIDER_KIND]);
 export const isBossKind = (kind: MonsterKind) => BOSS_KINDS.has(kind);
 /**
  * The bosses a phone knows only when it says so in its hello (`bosses`), not by its version: the number this release
@@ -193,6 +194,7 @@ export const GIANT_BULL_BANNER = "The ground shakes in The Highlands 3...";
 export const GOLEM_KING_BANNER = "Stone grinds on stone in The Ruins 3...";
 export const GREAT_YETI_BANNER = "A roar shakes the snow in The Mountains 3...";
 export const SAND_WYRM_BANNER = "The sand shifts in The Desert 3...";
+export const CRYSTAL_SPIDER_BANNER = "Something skitters in the dark of The Caverns 4...";
 const BOSS_DROP_CHANCE = 1 / 10;
 export const GIANT_SNAIL_DROPS = ["steel-helmet", "steel-plate"] as const satisfies readonly GearId[];
 const GIANT_MONKEY_DROPS = ["gilded-helmet", "gilded-plate"] as const satisfies readonly GearId[];
@@ -200,6 +202,10 @@ const GIANT_BULL_DROPS = ["runed-helmet", "runed-plate"] as const satisfies read
 const GOLEM_KING_DROPS = ["runed-helmet", "runed-plate"] as const satisfies readonly GearId[];
 const GREAT_YETI_DROPS = ["obsidian-helmet", "obsidian-plate"] as const satisfies readonly GearId[];
 const SAND_WYRM_DROPS = ["sunforged-helmet", "sunforged-plate"] as const satisfies readonly GearId[];
+/** The Sand Wyrm's armour, as the rule for every boss has it; the Crystal helmet is its own roll (`BossSpec.prize`). */
+const CRYSTAL_SPIDER_DROPS = SAND_WYRM_DROPS;
+/** "Picked", 7: 1 in 20 to the killer (the top damage dealer, whom a boss's drops follow), beside the usual 1 in 10. */
+const CRYSTAL_HELMET_PRIZE = { item: "crystal-helmet", chance: 1 / 20 } as const satisfies { item: GearId; chance: number };
 export const STOMP_GAP_MS = { min: 2000, max: 5000 } as const;
 export const STOMP_WINDUP_MS = 1200;
 export const STOMP_RADIUS = 2.4;
@@ -210,8 +216,8 @@ export const STOMP_RADIUS = 2.4;
  */
 type StompSpec = { windupMs: number; radius: number; triggerRange: number; damage: { min: number; max: number }; knockback: number; gapMs: { min: number; max: number }; again?: { windupMs: number } };
 export const classQuestExp = () => Math.round(questBar(10) / 2);
-export type SpoilId = "green-snail-shell" | "blue-snail-shell" | "red-snail-shell" | "tree-branch" | "mushroom-cap" | "slime-gel" | "mushroom-horn" | "blue-slime-gel" | "banana" | "snake-skin" | "crab-claw" | "truffle" | "pink-ribbon" | "lobster-tail" | "antler" | "boar-tusk" | "hawk-feather" | "bull-horn" | "bat-wing" | "old-bone" | "linen-wrap" | "golem-core" | "goat-horn" | "wolf-pelt" | "eagle-talon" | "yeti-fur" | "scorpion-stinger" | "worm-tooth" | "vulture-talon" | "glow-sac" | "mole-claw" | "newt-tail" | "crystal-shard" | "bug-plate";
-type Gait = "glide" | "hop" | "bounce" | "leap" | "slither" | "scuttle" | "trot" | "wiggle" | "bound" | "inch" | "dart";
+export type SpoilId = "green-snail-shell" | "blue-snail-shell" | "red-snail-shell" | "tree-branch" | "mushroom-cap" | "slime-gel" | "mushroom-horn" | "blue-slime-gel" | "banana" | "snake-skin" | "crab-claw" | "truffle" | "pink-ribbon" | "lobster-tail" | "antler" | "boar-tusk" | "hawk-feather" | "bull-horn" | "bat-wing" | "old-bone" | "linen-wrap" | "golem-core" | "goat-horn" | "wolf-pelt" | "eagle-talon" | "yeti-fur" | "scorpion-stinger" | "worm-tooth" | "vulture-talon" | "glow-sac" | "mole-claw" | "newt-tail" | "crystal-shard" | "bug-plate" | "wisp-ember" | "spider-silk";
+type Gait = "glide" | "hop" | "bounce" | "leap" | "slither" | "scuttle" | "trot" | "wiggle" | "bound" | "inch" | "dart" | "float";
 
 /**
  * A monster's special move (Daniel, 6 Dec, Q83 and Q84): it stops for `windupMs` with a red mark on the ground where
@@ -219,7 +225,7 @@ type Gait = "glide" | "hop" | "bounce" | "leap" | "slither" | "scuttle" | "trot"
  * the monster `reach` units at you along a lane `radius` wide; a throw lands a projectile in a ring `radius` wide
  * where you stood. Walk or Dash out of the mark to dodge it.
  */
-export type MoveKind = "lunge" | "throw" | "charge" | "dive" | "barrage" | "star" | "avalanche" | "breath" | "burrow";
+export type MoveKind = "lunge" | "throw" | "charge" | "dive" | "barrage" | "star" | "avalanche" | "breath" | "burrow" | "screech" | "drop";
 type Gap = { readonly min: number; readonly max: number };
 /**
  * `minRange`: the move is only made on someone at least this far off (the Giant Monkey's charge). `shots`: a barrage,
@@ -248,7 +254,7 @@ export type MoveSpec = {
   lanes?: { count: number; every: number };
   /** A breath: how far either side of its aim the cone reaches, in radians. */
   cone?: number;
-  /** A breath: how long whoever it hits walks at CHILLED_PACE. */
+  /** A breath or a web: how long whoever it hits walks at CHILLED_PACE. */
   chillMs?: number;
   /** A dive: how high it flies while it circles (HAWK_HIGH unless set). */
   high?: number;
@@ -265,7 +271,8 @@ export type MoveSpec = {
   /** A charge that bounces (the boulder bug's roll): stopped short by a wall, it turns off it once and rolls on for what is left. */
   bounce?: true;
 };
-export const markShape = (kind: MoveKind) => (kind === "lunge" || kind === "charge" ? "lane" : kind === "breath" ? "cone" : kind === "avalanche" ? "lanes" : "ring");
+/** A screech (the Crystal Spider's lights out) marks nothing: it hurts nobody. */
+export const markShape = (kind: MoveKind) => (kind === "lunge" || kind === "charge" ? "lane" : kind === "breath" ? "cone" : kind === "avalanche" ? "lanes" : kind === "screech" ? "none" : "ring");
 /** Moves that carry the monster from its spot to `to` in flight; the breath and the avalanche leave it standing. */
 const runsAlong = (kind: MoveKind) => kind === "lunge" || kind === "charge" || kind === "dive" || kind === "burrow";
 
@@ -363,7 +370,27 @@ type MonsterSpec = {
    * boulder bug).
    */
   shell?: "front" | "curled";
+  /** It is a light itself, this far round (the cave wisp): seen in the dark, and it lights what is near it. */
+  light?: number;
+  /** It blinks out and appears `reach` units off, `gapMs` apart (the cave wisp): never through rock. */
+  blinks?: { gapMs: Gap; reach: number };
+  /** It keeps its distance (the cave wisp): chasing, it stays about this far from whoever it chases, and throws. */
+  keepsAway?: number;
+  /** Lit crystals draw it in close (the cave wisp): wandering, it heads for a lit crystal near it. */
+  drawnToLight?: true;
+  /** It lowers itself from the roof on a thread as it comes (the spiderling): the phone draws it so. */
+  fromRoof?: true;
+  /** The Crystal Spider's lights out (docs/plains/plans/caverns.md, "The Crystal Spider", 4). */
+  lightsOut?: LightsOutSpec;
+  /** Lighting a crystal it stands in the light of dazzles it for `ms` (the Crystal Spider): it stands still and does nothing. */
+  dazzle?: { ms: number };
 };
+/**
+ * About every `everyMs` it screeches (`screech`, its wind-up the screech): every lit crystal goes dark, everyone's own
+ * light shrinks to DIMMED_SHARE for `dimMs`, and it climbs its thread to the roof, where nothing can hit it. `roofMs`
+ * later it drops on whoever it chases: `drop` winds up over a ring where they stand, then lands there.
+ */
+type LightsOutSpec = { everyMs: number; screech: MoveSpec; roofMs: number; drop: MoveSpec; dimMs: number };
 type PoisonSpec = { damage: { min: number; max: number }; ticks: number; everyMs: number };
 
 export const MOVE_WINDUP_MS = 600;
@@ -387,6 +414,8 @@ const GOLEM_KING_EXP = 1490;
 const GREAT_YETI_EXP = 2420;
 /** The vulture's EXP per HP. */
 const SAND_WYRM_EXP = 7600;
+/** The spiderling's EXP per HP, as the Sand Wyrm pays the vulture's. */
+const CRYSTAL_SPIDER_EXP = 8600;
 const BOSS_MOVE_GAP_MS = { min: 3000, max: 6000 } as const;
 /**
  * From Lv. 20 each level's monsters give 2.5% less than the 10% more a level would (10 Dec 2026). Weapons hit 5% harder
@@ -975,12 +1004,80 @@ export const MONSTERS: Record<MonsterKind, MonsterSpec> = {
     shell: "curled",
     move: { kind: "charge", windupMs: 800, flightMs: 700, gapMs: { min: 4000, max: 6500 }, triggerRange: 6, reach: 7, radius: 0.85, damage: { min: 145, max: 163 }, knockback: 1.8, recoverMs: 2000, bounce: true },
   },
+  // The Caverns 4: it floats, blinks out and appears somewhere else every few seconds, keeps its distance and throws
+  // sparks (a ring where you stand). It is a light itself, and lit crystals draw it in close.
+  "cave-wisp": {
+    name: "Cave wisp",
+    plural: "cave wisps",
+    level: 61,
+    hp: 12300,
+    touch: { min: 127, max: 143 },
+    exp: monsterExp(61),
+    wanderSpeed: WALK_SPEED * 0.3,
+    chaseSpeed: WALK_SPEED * 0.6,
+    spoil: { id: "wisp-ember", chance: 0.025 },
+    gait: "float",
+    light: 2.5,
+    blinks: { gapMs: { min: 3000, max: 5000 }, reach: 4 },
+    keepsAway: 3.5,
+    drawnToLight: true,
+    move: { kind: "throw", windupMs: 800, flightMs: 450, gapMs: { min: 2500, max: 4000 }, triggerRange: 6, reach: 6, radius: 1.0, damage: { min: 140, max: 158 }, knockback: 0.8 },
+  },
+  // The Caverns 4: it lowers itself from the roof on a thread and hops; it pounces 3 units, and from further off its web
+  // slows your walk for 3 s, as the Great Yeti's breath does.
+  spiderling: {
+    name: "Spiderling",
+    plural: "spiderlings",
+    level: 63,
+    hp: 14000,
+    touch: { min: 129, max: 145 },
+    exp: monsterExp(63),
+    wanderSpeed: WALK_SPEED * 0.4,
+    chaseSpeed: WALK_SPEED * 0.75,
+    spoil: { id: "spider-silk", chance: 0.025 },
+    gait: "hop",
+    fromRoof: true,
+    moves: [
+      { kind: "lunge", windupMs: 600, flightMs: 250, gapMs: { min: 3000, max: 4500 }, triggerRange: 3.2, reach: 3, radius: 0.8, damage: { min: 150, max: 168 }, knockback: 1.2 },
+      { kind: "throw", windupMs: 700, flightMs: 450, gapMs: { min: 4000, max: 6000 }, triggerRange: 6, minRange: 3.2, reach: 6, radius: 1.0, damage: { min: 120, max: 135 }, knockback: 0.4, chillMs: 3000 },
+    ],
+  },
+  // The Caverns 4's boss (docs/plains/plans/caverns.md, "The Crystal Spider"): in the dark you see its eight red eyes.
+  // Up close it sweeps its legs round itself; from further off it shoots web, which slows whoever it catches. About
+  // every 25 s it puts the lights out and drops from the roof on someone. Lighting a crystal it stands in the light of
+  // dazzles it for 3 s, once a crystal between two lights-outs: the one thing that stops it. No hit stuns or pushes it.
+  "crystal-spider": {
+    name: "Crystal Spider",
+    plural: "crystal spiders",
+    level: 66,
+    hp: 89000,
+    touch: { min: 135, max: 151 },
+    exp: CRYSTAL_SPIDER_EXP,
+    wanderSpeed: WALK_SPEED * 0.3,
+    chaseSpeed: WALK_SPEED * 0.5,
+    spoil: { id: "spider-silk", chance: 0.2 },
+    gait: "scuttle",
+    steady: true,
+    stomp: { windupMs: 1300, radius: 3.2, triggerRange: 3, damage: { min: 205, max: 230 }, knockback: 1.7, gapMs: BOSS_MOVE_GAP_MS },
+    moves: [{ kind: "throw", windupMs: 900, flightMs: 500, gapMs: BOSS_MOVE_GAP_MS, triggerRange: 9, minRange: 3, reach: 9, radius: 1.8, damage: { min: 170, max: 190 }, knockback: 0.6, chillMs: 3000 }],
+    lightsOut: {
+      everyMs: 25_000,
+      screech: { kind: "screech", windupMs: 1500, flightMs: 0, gapMs: BOSS_MOVE_GAP_MS, triggerRange: Number.POSITIVE_INFINITY, reach: 0, radius: 0, damage: { min: 0, max: 0 }, knockback: 0 },
+      roofMs: 1000,
+      drop: { kind: "drop", windupMs: 1200, flightMs: 300, gapMs: BOSS_MOVE_GAP_MS, triggerRange: Number.POSITIVE_INFINITY, reach: 0, radius: 2.2, damage: { min: 195, max: 220 }, knockback: 1.8 },
+      dimMs: 8000,
+    },
+    dazzle: { ms: 3000 },
+  },
 };
 
-/** Every special move a monster can make: a boss's list, or the one move of a monster that has one. */
+/** Every special move a monster picks from: a boss's list, or the one move of a monster that has one. */
 const movesOf = (kind: MonsterKind): readonly MoveSpec[] => MONSTERS[kind].moves ?? (MONSTERS[kind].move ? [MONSTERS[kind].move] : []);
-/** The spec of the move a monster is making, found by the move's kind. */
-export const moveSpecOf = (kind: MonsterKind, moveKind: MoveKind): MoveSpec | undefined => movesOf(kind).find((spec) => spec.kind === moveKind);
+/** The spec of the move a monster is making, found by the move's kind: the Crystal Spider's lights out too, which it never picks. */
+export const moveSpecOf = (kind: MonsterKind, moveKind: MoveKind): MoveSpec | undefined => {
+  const lightsOut = MONSTERS[kind].lightsOut;
+  return movesOf(kind).find((spec) => spec.kind === moveKind) ?? (lightsOut ? [lightsOut.screech, lightsOut.drop].find((spec) => spec.kind === moveKind) : undefined);
+};
 /** A move's wind-up: a chain's later steps have their own, shorter one. */
 export const windupOf = (spec: Pick<MoveSpec, "windupMs" | "chain">, move: Pick<Move, "step">) => ((move.step ?? 0) > 0 && spec.chain ? spec.chain.windupMs : spec.windupMs);
 /** When a barrage's `n`th coconut (from 0) is thrown. */
@@ -1040,7 +1137,7 @@ export const unseenBy = (version: string | undefined, saysBosses = false): Monst
 
 const fightsWith = (f: Pick<Fighter, "unseen">, m: Pick<Monster, "kind">) => !f.unseen?.includes(m.kind);
 /** Whether `f` can hit `m` now: a monster they fight, and not under ground. */
-const hittable = (field: Pick<Field, "now">, f: Pick<Fighter, "unseen">, m: Pick<Monster, "kind" | "dazedUntil">) => fightsWith(f, m) && !buried(m, field.now);
+const hittable = (field: Pick<Field, "now">, f: Pick<Fighter, "unseen">, m: Pick<Monster, "kind" | "dazedUntil" | "aloftSince">) => fightsWith(f, m) && !unreachable(m, field.now);
 
 const HOP_MS = 900;
 const HOP_AIR = 0.55;
@@ -1062,6 +1159,7 @@ const INCH_ON = 0.55;
 /** A dart: a quick burst, then it freezes (the pale newt). */
 const DART_MS = 1300;
 const DART_ON = 0.3;
+const FLOAT_MS = 1800;
 
 const gaitPhase = (period: number, id: number, now: number) => (((now + id * 173) % period) + period) % period / period;
 
@@ -1098,6 +1196,8 @@ export const gaitLift = (kind: MonsterKind, id: number, now: number) => {
   }
   if (gait === "bounce") return Math.abs(Math.sin(Math.PI * gaitPhase(BOUNCE_MS, id, now)));
   if (gait === "trot" || gait === "wiggle") return Math.abs(Math.sin(Math.PI * gaitPhase(TROT_MS, id, now)));
+  // A float: it bobs slowly, never touching the ground (the cave wisp).
+  if (gait === "float") return 0.6 + 0.4 * Math.sin(2 * Math.PI * gaitPhase(FLOAT_MS, id, now));
   return gait === "inch" ? inchStretch(id, now) : 0;
 };
 
@@ -1147,6 +1247,8 @@ export const SPOILS: Record<SpoilId, { name: string }> = {
   "newt-tail": { name: "Newt tail" },
   "crystal-shard": { name: "Crystal shard" },
   "bug-plate": { name: "Bug plate" },
+  "wisp-ember": { name: "Wisp ember" },
+  "spider-silk": { name: "Spider silk" },
   "vulture-talon": { name: "Vulture talon" },
 };
 export const SPOIL_NAMES = Object.fromEntries(Object.entries(SPOILS).map(([id, spoil]) => [id, spoil.name])) as Record<SpoilId, string>;
@@ -1184,6 +1286,8 @@ type BossSpec = {
   weaponLevel?: number;
   at?: Spot;
   keep?: MapBox;
+  /** A piece of its own, on a roll of its own to the top damage dealer, beside `drops` (the Crystal Spider's Crystal helmet). */
+  prize?: { item: GearId; chance: number };
 };
 
 type MapSpec = {
@@ -1219,7 +1323,15 @@ export const CRYSTAL_LIT_MS = 20_000;
  * How far each light reaches, in units ("Picked", 5): your own, a lit crystal's and a beaten glow-worm's puddle, which
  * lasts `PUDDLE_MS`. The phone draws them (caveLight.ts); the room reads them to lock only onto what you can see.
  */
-export const CAVE_REACH = { own: 3.5, crystal: 4.5, puddle: 2.5 } as const;
+export const CAVE_REACH = { own: 3.5, crystal: 4.5, puddle: 2.5, helmet: 4.5 } as const;
+/** What the Crystal Spider's lights out leaves of everyone's own light, for LightsOutSpec.dimMs. */
+export const DIMMED_SHARE = 0.5;
+/**
+ * How far someone's own light reaches against CAVE_REACH.own: further in a Crystal helmet ("Picked", 7: 4.5 units),
+ * halved while the Crystal Spider's lights out lasts. The phone scales the setting's reach by it.
+ */
+export const ownLightShare = (f: { gear?: { helmet: GearId | null }; dimmedUntil?: number }, now: number) =>
+  (f.gear?.helmet === "crystal-helmet" ? CAVE_REACH.helmet / CAVE_REACH.own : 1) * (f.dimmedUntil !== undefined && now < f.dimmedUntil ? DIMMED_SHARE : 1);
 export const PUDDLE_MS = 8000;
 export const caveOf = (map: PlainsMap) => PLAINS[map].cave;
 
@@ -1229,6 +1341,11 @@ const CAVERNS_1 = drawnLayout({ round: 2, w: 30, d: 16, boxes: [[8, 0, 12, 5.5],
 const CAVERNS_2 = drawnLayout({ round: 1, w: 34, d: 20, boxes: [[21, 0, 4, 10.5], [21, 15.5, 4, 4.5], [8, 0, 4, 3.5], [8, 8.5, 4, 11.5]] });
 /** The Caverns 3, "The Crystal Ring": a ring tunnel round a block of rock, with a pocket in the middle, The Geode. */
 const CAVERNS_3 = drawnLayout({ round: 1, w: 30, d: 20, boxes: [[9, 5, 12, 2], [9, 13, 12, 2], [18, 7, 3, 6], [27, 0, 3, 3], [0, 0, 3, 3], [27, 17, 3, 3], [0, 17, 3, 3]] });
+/**
+ * The Caverns 4, "The Spider's Hollow": an antechamber, one tunnel, and a round hollow with five crystals in a ring
+ * round its boss. The hollow's corners are rock, rounding it off.
+ */
+const CAVERNS_4 = drawnLayout({ round: 1, w: 34, d: 20, boxes: [[20, 0, 4, 7.5], [20, 12.5, 4, 7.5], [16, 0, 4, 3.5], [0, 0, 4, 3.5], [16, 16.5, 4, 3.5], [0, 16.5, 4, 3.5]] });
 /** An oval of deep snow, `rx` across and `rz` up and down from its middle. */
 type SnowPatch = Spot & { rx: number; rz: number };
 type ShutGate = Spot & { title: string; note: string; closed: string };
@@ -1632,8 +1749,10 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     recommended: [55, 60],
     monsters: ["pale-newt", "pale-newt", "pale-newt", "crystal-crab", "crystal-crab", "boulder-bug"],
     start: CAVERNS_3.at(26.6, 9.2),
-    // The way on to The Caverns 4 (the west gate) opens with that map.
-    portals: [{ to: "caverns2", ...CAVERNS_3.at(29.2, 10), side: "E", title: "The Caverns 2" }],
+    portals: [
+      { to: "caverns2", ...CAVERNS_3.at(29.2, 10), side: "E", title: "The Caverns 2" },
+      { to: "caverns4", ...CAVERNS_3.at(0.8, 10), side: "W", title: "The Caverns 4" },
+    ],
     signpost: { ...CAVERNS_3.at(26.4, 7.2), quests: "caverns3" },
     trees: [],
     maxKillsPerMinute: 20,
@@ -1644,6 +1763,30 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
         { id: "caverns3-crystal-2", ...CAVERNS_3.at(5, 14) },
         // The Geode's own, in the pocket in the middle.
         { id: "caverns3-crystal-3", ...CAVERNS_3.at(13.5, 10) },
+      ],
+    },
+  },
+  caverns4: {
+    title: "The Caverns 4",
+    layout: CAVERNS_4.layout,
+    recommended: [60, 65],
+    monsters: ["boulder-bug", "boulder-bug", "boulder-bug", "cave-wisp", "cave-wisp", "spiderling"],
+    start: CAVERNS_4.at(30.6, 10),
+    portals: [{ to: "caverns3", ...CAVERNS_4.at(33.2, 10), side: "E", title: "The Caverns 3" }],
+    signpost: { ...CAVERNS_4.at(30.4, 6.6), quests: "caverns4" },
+    trees: [],
+    maxKillsPerMinute: 20,
+    // It wakes in the middle of the hollow and keeps to it: the tunnel and the antechamber are the hunters'.
+    boss: { kind: CRYSTAL_SPIDER_KIND, banner: CRYSTAL_SPIDER_BANNER, drops: CRYSTAL_SPIDER_DROPS, dropChance: BOSS_DROP_CHANCE, weaponLevel: 60, at: CAVERNS_4.at(10, 10), keep: { minX: CAVERNS_4.at(0, 0).x, maxX: CAVERNS_4.at(19, 0).x, minZ: CAVERNS_4.at(0, 0).z, maxZ: CAVERNS_4.at(0, 20).z }, prize: CRYSTAL_HELMET_PRIZE },
+    cave: {
+      crystals: [
+        { id: "caverns4-crystal-0", ...CAVERNS_4.at(29, 15) },
+        // The hollow's ring of five, round where the spider wakes.
+        { id: "caverns4-crystal-1", ...CAVERNS_4.at(10, 3.5) },
+        { id: "caverns4-crystal-2", ...CAVERNS_4.at(15.5, 7) },
+        { id: "caverns4-crystal-3", ...CAVERNS_4.at(13, 15.5) },
+        { id: "caverns4-crystal-4", ...CAVERNS_4.at(7, 15.5) },
+        { id: "caverns4-crystal-5", ...CAVERNS_4.at(4.5, 7) },
       ],
     },
   },
@@ -1793,6 +1936,8 @@ export type Fighter = {
   /** Shadow Step: until when the Rogue's next stab is a sure critical hit, and what it adds to the critical multiplier. */
   primed?: { until: number; bonus: number } | null;
   chilledUntil?: number;
+  /** Until when the Crystal Spider's lights out keeps their own light at DIMMED_SHARE of its reach. */
+  dimmedUntil?: number;
   /** When the last Pierce lunge began, kept past the cast so a late touch report can tell the lunge was shielded. */
   lungedAt: number | null;
   /**
@@ -1876,6 +2021,13 @@ export type Monster = {
   hunting?: true;
   /** Blind and in the light (the pale newt), it sleeps where it is until something hits it. Sent to phones, which draw a "z z". */
   asleep?: true;
+  /** When its next lights out is due (`MonsterSpec.lightsOut`), from when it first chases someone. */
+  nextLightsOutAt?: number;
+  /** The crystals that have dazzled it since its last lights out: each does once between two. */
+  dazzledBy?: string[];
+  /** When it next blinks (`MonsterSpec.blinks`), and when it last did: phones fade it out and in round that. */
+  nextBlinkAt?: number;
+  blinkAt?: number;
 };
 
 export const pinned = (m: Pick<Monster, "pinnedUntil">, now: number) => m.pinnedUntil !== undefined && now < m.pinnedUntil;
@@ -1885,6 +2037,10 @@ const dazed = (m: Pick<Monster, "dazedUntil">, now: number) => m.dazedUntil !== 
  * or lock on to it, and it touches nobody; it still chases, as a mound. Phones tell it the same way, from `dazedUntil`.
  */
 export const buried = (m: Pick<Monster, "kind" | "dazedUntil">, now: number) => MONSTERS[m.kind].digs !== undefined && !dazed(m, now);
+/** Up on the roof (the Crystal Spider, from its screech until its drop lands): nobody can hit it, aim at it or lock on to it. */
+export const onRoof = (m: Pick<Monster, "kind" | "aloftSince">, now: number) => MONSTERS[m.kind].lightsOut !== undefined && outOfReach(m, now);
+/** Out of every hit's way: a mole under ground, or the Crystal Spider on the roof. */
+const unreachable = (m: Pick<Monster, "kind" | "dazedUntil" | "aloftSince">, now: number) => buried(m, now) || onRoof(m, now);
 /** The share of a hit a shell takes (docs/plains/plans/caverns.md, "Monsters"). */
 export const SHELL_TAKES = 0.4;
 /** A crystal crab's shell covers all but the back: a hit from within this angle of straight behind it gets through. */
@@ -2060,7 +2216,13 @@ const bossWeapons = (boss: BossSpec): GearId[] => (boss.weaponLevel === undefine
 /** Every piece a boss of this kind can drop, for any class. */
 export const bossDrops = (kind: MonsterKind): GearId[] => {
   const boss = bossOf(kind);
-  return boss ? [...boss.drops, ...bossWeapons(boss)] : [];
+  return boss ? [...boss.drops, ...bossWeapons(boss), ...(boss.prize ? [boss.prize.item] : [])] : [];
+};
+
+/** A boss's own prize (the Crystal Spider's Crystal helmet): its own roll of the kill, to the top damage dealer alone. */
+export const bossPrizeFor = (kind: MonsterKind, monsterId: number, to: string, at: number): GearId | null => {
+  const prize = bossOf(kind)?.prize;
+  return prize && hashShare(`boss-prize:${kind}:${monsterId}:${to}:${at}`) < prize.chance ? prize.item : null;
 };
 
 /**
@@ -2830,7 +2992,7 @@ export const setParty = (field: Field, id: string, party: PartyView | null) => {
 
 export const spawning = (field: Pick<Field, "now">, m: Pick<Monster, "bornAt">) => field.now - m.bornAt < SPAWN_MS;
 
-const lockedTarget = (field: Field, f: Fighter) => (f.lockedOn === null ? undefined : field.monsters.find((m) => m.id === f.lockedOn && !buried(m, field.now)));
+const lockedTarget = (field: Field, f: Fighter) => (f.lockedOn === null ? undefined : field.monsters.find((m) => m.id === f.lockedOn && !unreachable(m, field.now)));
 
 export const headingToLock = (lock: Spot | undefined, from: Spot): number | null =>
   lock && Math.hypot(lock.x - from.x, lock.z - from.z) > 1e-3 ? Math.atan2(lock.x - from.x, lock.z - from.z) : null;
@@ -2996,6 +3158,8 @@ const strike = (field: Field, f: Fighter, target: Monster, struck: number, aimed
       const bossGear = top ? bossDropFor(target.kind, target.id, top, field.now, field.fighters[to].job) : null;
       if (bossGear) events.push({ kind: "gear", item: bossGear, to, x: target.x, z: target.z });
     }
+    const prize = top ? bossPrizeFor(target.kind, target.id, top, field.now) : null;
+    if (top && prize) events.push({ kind: "gear", item: prize, to: top, x: target.x, z: target.z });
   } else if (random(field) < GEAR_DROP_CHANCE) {
     for (const to of [f.id, ...mates(f.id).filter(eligible)]) events.push({ kind: "gear", item: gearDropAt(spec.level, field.fighters[to].job, random(field)), to, x: target.x, z: target.z });
   }
@@ -3023,12 +3187,14 @@ const inCrystalLight = (field: Pick<Field, "map" | "lit" | "now">, at: Spot) => 
   return cave.crystals.some((crystal) => (field.lit?.[crystal.id] ?? 0) > field.now && near(crystal, CAVE_REACH.crystal));
 };
 
-export const inLight = (field: Pick<Field, "map" | "fighters" | "lit" | "now">, m: Spot & { kind: MonsterKind }) => {
+export const inLight = (field: Pick<Field, "map" | "fighters" | "lit" | "now"> & { monsters?: readonly Pick<Monster, "kind" | "x" | "z">[] }, m: Spot & { kind: MonsterKind }) => {
   const cave = PLAINS[field.map].cave;
-  if (!cave || MONSTERS[m.kind].glows) return true;
+  if (!cave || MONSTERS[m.kind].glows || MONSTERS[m.kind].light !== undefined) return true;
   const near = (at: Spot, reach: number) => Math.hypot(m.x - at.x, m.z - at.z) <= reach;
   if (cave.daylight && near(cave.daylight, cave.daylight.reach)) return true;
-  if (Object.values(field.fighters).some((f) => !f.dead && near(f, CAVE_REACH.own))) return true;
+  if (Object.values(field.fighters).some((f) => !f.dead && near(f, CAVE_REACH.own * ownLightShare(f, field.now)))) return true;
+  // A cave wisp lights what is near it.
+  if (field.monsters?.some((other) => { const light = MONSTERS[other.kind].light; return light !== undefined && near(other, light); })) return true;
   return cave.crystals.some((crystal) => (field.lit?.[crystal.id] ?? 0) > field.now && near(crystal, CAVE_REACH.crystal));
 };
 
@@ -3155,7 +3321,26 @@ const lightCrystals = (field: Field, by: Spot & { heading: number }, job: Job | 
     const dz = crystal.z - by.z;
     const distance = Math.hypot(dx, dz);
     if (distance > reach || (distance > TREE_TRUNK + 0.3 && dx * ahead.x + dz * ahead.z <= 0)) continue;
-    field.lit = { ...field.lit, [crystal.id]: field.now + CRYSTAL_LIT_MS };
+    lightCrystal(field, crystal);
+  }
+};
+
+/**
+ * Lights a crystal for CRYSTAL_LIT_MS. A monster that dazzles (the Crystal Spider) standing in its light is dazzled:
+ * it stops what it was doing, stands still and does nothing for `dazzle.ms`, once a crystal between two lights-outs.
+ * Up on the roof it is out of every light.
+ */
+const lightCrystal = (field: Field, crystal: Crystal) => {
+  field.lit = { ...field.lit, [crystal.id]: field.now + CRYSTAL_LIT_MS };
+  for (const m of field.monsters) {
+    const dazzle = MONSTERS[m.kind].dazzle;
+    if (!dazzle || outOfReach(m, field.now) || m.dazzledBy?.includes(crystal.id) || Math.hypot(m.x - crystal.x, m.z - crystal.z) > CAVE_REACH.crystal) continue;
+    m.dazzledBy = [...(m.dazzledBy ?? []), crystal.id];
+    m.dazedUntil = Math.max(m.dazedUntil ?? 0, field.now + dazzle.ms);
+    m.stunUntil = Math.max(m.stunUntil, m.dazedUntil);
+    m.move = null;
+    m.stompAt = null;
+    delete m.stompAgain;
   }
 };
 
@@ -3166,7 +3351,7 @@ const lightCrystals = (field: Field, by: Spot & { heading: number }, job: Job | 
  * cast's start reaches (`lightCrystals`).
  */
 const lightCrystalsInArea = (field: Field, f: Fighter, cast: Cast, skill: JobSkillId, middle: Spot) => {
-  const crystals = PLAINS[field.map].cave?.crystals.map((crystal, id) => ({ id, x: crystal.x, z: crystal.z, bornAt: -Infinity, crystal: crystal.id }));
+  const crystals = PLAINS[field.map].cave?.crystals.map((crystal, id) => ({ id, x: crystal.x, z: crystal.z, bornAt: -Infinity, crystal }));
   if (!crystals) return;
   const lit =
     skill === "fanofknives" || skill === "bladestorm" || skill === "novastep"
@@ -3176,7 +3361,7 @@ const lightCrystalsInArea = (field: Field, f: Fighter, cast: Cast, skill: JobSki
         : skill === "cleave" || skill === "crushingblow"
           ? arcTargets(field.now, { x: f.x, z: f.z, heading: cast.heading }, crystals, (cast.size ?? 0) + TREE_TRUNK)
           : [];
-  for (const { crystal } of lit) field.lit = { ...field.lit, [crystal]: field.now + CRYSTAL_LIT_MS };
+  for (const { crystal } of lit) lightCrystal(field, crystal);
 };
 
 /** The crystals lit now, and until when; null on a map with none lit. */
@@ -3715,7 +3900,7 @@ const landJobHit = (field: Field, f: Fighter, cast: Cast, n: number, events: Fie
       landLineShot(field, f, cast, skill, prefix, events);
       return;
     }
-    const target = field.monsters.find((m) => m.id === cast.target && !buried(m, field.now)) ?? (skill === "rollshot" || skill === "pinningshot" || skill === "backstab" ? undefined : followUpTarget(field, f, cast, skill));
+    const target = field.monsters.find((m) => m.id === cast.target && !unreachable(m, field.now)) ?? (skill === "rollshot" || skill === "pinningshot" || skill === "backstab" ? undefined : followUpTarget(field, f, cast, skill));
     const stab = isLungeStab(skill) || skill === "backstab";
     const reach = stab ? TWIN_STAB_REACH : jobReach(skill, cast.level) + RANGED_SLACK;
     const from = isLungeStab(skill) ? pushEnd(f, f.push, field.map) : f;
@@ -4313,6 +4498,10 @@ const stepMove = (field: Field, m: Monster, move: Move, spec: MoveSpec, events: 
     for (const mark of starMarks(spec, move, field.map)) ringLands(field, m, spec, mark, hit, events);
     return;
   }
+  if (spec.kind === "screech") {
+    lightsOut(field, m, events);
+    return;
+  }
   restAfterMove(field, m, spec.gapMs);
   events.push({ kind: "landed", monster: m.id, move: spec.kind, x: move.to.x, z: move.to.z, radius: spec.radius });
   if (spec.kind === "charge") {
@@ -4337,6 +4526,8 @@ const stepMove = (field: Field, m: Monster, move: Move, spec: MoveSpec, events: 
     m.aloftSince = null;
     m.lowUntil = field.now + (spec.lowMs ?? 0);
   }
+  // Down off the roof where the Crystal Spider dropped.
+  if (spec.kind === "drop") m.aloftSince = null;
   // A mole comes up where it lands and stays up, dizzy: the time it can be hit.
   const digs = MONSTERS[m.kind].digs;
   if (digs) {
@@ -4346,8 +4537,50 @@ const stepMove = (field: Field, m: Monster, move: Move, spec: MoveSpec, events: 
   // Stuck after its snap (the crystal crab): it can't walk or turn, so whoever gets behind it is past its shell.
   if (spec.recoverMs !== undefined) m.stunUntil = Math.max(m.stunUntil, field.now + spec.recoverMs);
   for (const f of Object.values(field.fighters)) {
-    if (hurtByMove(field, f, m) && inMoveMark(move, spec.radius, f)) hurtWith(field, f, m, moveRoll(f, m, spec.damage), spec.knockback, events);
+    if (!hurtByMove(field, f, m) || !inMoveMark(move, spec.radius, f)) continue;
+    hurtWith(field, f, m, moveRoll(f, m, spec.damage), spec.knockback, events);
+    // A web (the spiderling's, the Crystal Spider's) slows whoever it catches, as the Great Yeti's breath does.
+    if (spec.chillMs !== undefined && !f.dead) f.chilledUntil = field.now + spec.chillMs;
   }
+};
+
+/**
+ * The Crystal Spider's screech is over: every lit crystal goes dark, everyone on the map has their own light dimmed,
+ * the crystals may dazzle it again, and it climbs its thread to the roof. It drops `roofMs` later (`dropFromRoof`).
+ */
+const lightsOut = (field: Field, m: Monster, events: FieldEvent[]) => {
+  const spec = MONSTERS[m.kind].lightsOut;
+  m.move = null;
+  if (!spec) return;
+  events.push({ kind: "landed", monster: m.id, move: "screech", x: m.x, z: m.z, radius: 0 });
+  delete field.lit;
+  for (const f of Object.values(field.fighters)) if (!f.dead) f.dimmedUntil = field.now + spec.dimMs;
+  m.dazzledBy = [];
+  m.aloftSince = field.now;
+  m.nextMoveAt = field.now + spec.roofMs;
+};
+
+/**
+ * On the roof, the Crystal Spider waits `roofMs`, then drops on whoever it chases (the nearest it fights, if they are
+ * gone): it crosses the roof to above them, and `drop` winds up over a ring where they stand. With nobody to drop on it
+ * comes down where it is.
+ */
+const dropFromRoof = (field: Field, m: Monster, spec: LightsOutSpec) => {
+  m.moving = false;
+  if (field.now < (m.nextMoveAt ?? 0)) return;
+  const fights = (f: Fighter | undefined): f is Fighter => f !== undefined && !f.dead && !f.away && !isSafe(f, field.now) && fightsWith(f, m);
+  const chased = m.chasing ? field.fighters[m.chasing] : undefined;
+  const nearest = Object.values(field.fighters).filter(fights).sort((a, b) => Math.hypot(a.x - m.x, a.z - m.z) - Math.hypot(b.x - m.x, b.z - m.z))[0];
+  const target = fights(chased) ? chased : nearest;
+  if (!target) {
+    m.aloftSince = null;
+    restAfterMove(field, m, spec.drop.gapMs);
+    return;
+  }
+  const to = inBounds(inKeep(keepOf(field, m), target), field.map);
+  m.x = to.x;
+  m.z = to.z;
+  m.move = { kind: "drop", at: field.now, from: to, to };
 };
 
 /**
@@ -4438,6 +4671,23 @@ const startMove = (field: Field, m: Monster, spec: MoveSpec, target: Spot & { id
 };
 
 export const TAKEOFF_MS = 400;
+/** How high the roof is: where the Crystal Spider hangs from its thread, and spiderlings come down from. */
+export const ROOF_HIGH = 4;
+/** How long the Crystal Spider takes to climb its thread to the roof after its screech. */
+const CLIMB_MS = 600;
+/**
+ * How high the Crystal Spider hangs: climbing to the roof after its screech and up there till its drop, then lowering a
+ * little over its ring as the drop winds up, and falling as it lands.
+ */
+const roofHeight = (m: Pick<Monster, "aloftSince" | "move">, spec: LightsOutSpec, now: number) => {
+  if (m.move?.kind === "drop") {
+    const lowered = Math.max(0, Math.min(1, (now - m.move.at) / spec.drop.windupMs));
+    const fallen = Math.max(0, Math.min(1, (now - m.move.at - spec.drop.windupMs) / spec.drop.flightMs));
+    return ROOF_HIGH * (1 - 0.3 * lowered) * (1 - fallen * fallen);
+  }
+  if (m.aloftSince === undefined || m.aloftSince === null) return 0;
+  return ROOF_HIGH * Math.max(0, Math.min(1, (now - m.aloftSince) / CLIMB_MS));
+};
 /** How long a bird takes to get off the ground and fly out to `orbit` from whoever it circles. */
 export const climbMs = (kind: MonsterKind, orbit: number) => TAKEOFF_MS + (orbit / MONSTERS[kind].chaseSpeed) * 1000;
 export const HAWK_HIGH = 2.2;
@@ -4454,6 +4704,8 @@ export const flyHigh = (kind: MonsterKind) => {
 };
 
 export const hawkHeight = (m: Pick<Monster, "kind" | "aloftSince" | "move">, now: number) => {
+  const lightsOut = MONSTERS[m.kind].lightsOut;
+  if (lightsOut) return roofHeight(m, lightsOut, now);
   const spec = MONSTERS[m.kind].move;
   if (spec?.kind !== "dive") return 0;
   const high = spec.high ?? HAWK_HIGH;
@@ -4592,11 +4844,62 @@ const closeIn = (field: Field, m: Monster, target: Fighter | undefined, dt: numb
     return;
   }
   const keep = keepOf(field, m);
+  const away = MONSTERS[m.kind].keepsAway;
+  if (away !== undefined) {
+    keepAway(field, m, target, away, dt, keep);
+    return;
+  }
   const to = inKeep(keep, target);
   m.moving = Math.hypot(to.x - m.x, to.z - m.z) > TOUCH_RANGE * 0.6;
   if (m.moving) walkRound(m, to, MONSTERS[m.kind].chaseSpeed * gaitPace(m.kind, m.id, field.now) * dt, field.map, false, keep);
   // A crystal crab scuttles sideways and keeps its shell to whoever it chases, walking or not.
   if (MONSTERS[m.kind].shell === "front" && Math.hypot(target.x - m.x, target.z - m.z) > 1e-6) m.heading = Math.atan2(target.x - m.x, target.z - m.z);
+};
+
+/**
+ * Keeps `away` units from whoever it chases (the cave wisp): it backs off when they come closer and drifts in when they
+ * go further, always facing them, so it throws from where it hangs.
+ */
+const keepAway = (field: Field, m: Monster, target: Fighter, away: number, dt: number, keep: MapBox | undefined) => {
+  const distance = Math.hypot(m.x - target.x, m.z - target.z);
+  const out = distance > 1e-6 ? { x: (m.x - target.x) / distance, z: (m.z - target.z) / distance } : facing(m.heading);
+  const to = inBounds(inKeep(keep, { x: target.x + out.x * away, z: target.z + out.z * away }), field.map);
+  m.moving = Math.abs(distance - away) > KEEP_AWAY_SLACK && Math.hypot(to.x - m.x, to.z - m.z) > KEEP_AWAY_SLACK;
+  if (m.moving) walkRound(m, to, MONSTERS[m.kind].chaseSpeed * gaitPace(m.kind, m.id, field.now) * dt, field.map, false, keep);
+  if (distance > 1e-6) m.heading = Math.atan2(target.x - m.x, target.z - m.z);
+};
+const KEEP_AWAY_SLACK = 0.5;
+
+/** How far round a lit crystal a cave wisp drifts, and how far off it sees one. */
+const LAMP_HOVER = 2;
+const LAMP_SEEN = 10;
+const litCrystalNear = (field: Field, m: Monster) =>
+  PLAINS[field.map]
+    .cave?.crystals.filter((crystal) => (field.lit?.[crystal.id] ?? 0) > field.now && Math.hypot(crystal.x - m.x, crystal.z - m.z) <= LAMP_SEEN)
+    .sort((a, b) => Math.hypot(a.x - m.x, a.z - m.z) - Math.hypot(b.x - m.x, b.z - m.z))[0];
+
+/**
+ * Blinks out and appears `reach` units off (the cave wisp), every `gapMs`: the way it goes is picked from the hash of
+ * its id and the time, so the room's random draws are left as they were. Never through rock, nor into a tree or a
+ * crystal. True when it blinked now.
+ */
+const BLINK_TRIES = 8;
+const blink = (field: Field, m: Monster, spec: NonNullable<MonsterSpec["blinks"]>) => {
+  m.nextBlinkAt ??= m.bornAt + SPAWN_MS + gapAfter(spec.gapMs, m.id, m.bornAt);
+  if (field.now < m.nextBlinkAt || m.move) return false;
+  m.nextBlinkAt = field.now + gapAfter(spec.gapMs, m.id, field.now);
+  const turn = hashShare(`blink:${m.id}:${field.now}`) * 2 * Math.PI;
+  for (let n = 0; n < BLINK_TRIES; n++) {
+    const angle = turn + (n * 2 * Math.PI) / BLINK_TRIES;
+    const to = inBounds(inKeep(keepOf(field, m), { x: m.x + Math.sin(angle) * spec.reach, z: m.z + Math.cos(angle) * spec.reach }), field.map);
+    if (Math.hypot(to.x - m.x, to.z - m.z) < spec.reach / 2 || !clearWay(PLAINS[field.map].layout, m, to)) continue;
+    m.x = to.x;
+    m.z = to.z;
+    m.blinkAt = field.now;
+    m.wanderTo = null;
+    return true;
+  }
+  return false;
 };
 
 /**
@@ -4661,6 +4964,10 @@ const moveMonster = (field: Field, m: Monster, dt: number, events: FieldEvent[])
     return;
   }
   if (spec.move?.kind === "dive" && flies(field, m, spec.move, target, dt)) return;
+  if (spec.lightsOut && onRoof(m, field.now)) {
+    dropFromRoof(field, m, spec.lightsOut);
+    return;
+  }
   const stomp = spec.stomp;
   if (stomp && m.stompAt !== undefined && m.stompAt !== null) {
     m.moving = false;
@@ -4702,6 +5009,10 @@ const moveMonster = (field: Field, m: Monster, dt: number, events: FieldEvent[])
     m.moving = false;
     return;
   }
+  if (spec.blinks && blink(field, m, spec.blinks)) {
+    m.moving = false;
+    return;
+  }
   // Blind, in a crystal's light or the daylight (the pale newt): it lets go of whoever it hunted and sleeps where it is,
   // until someone hits it.
   if (spec.blind && inCrystalLight(field, m) && (m.hunting || m.chasing === null)) {
@@ -4717,6 +5028,16 @@ const moveMonster = (field: Field, m: Monster, dt: number, events: FieldEvent[])
   if (chased && !chased.dead && m.chasing) {
     const target = chased;
     const distance = Math.hypot(target.x - m.x, target.z - m.z);
+    // About every 25 s of a fight the Crystal Spider screeches and puts the lights out.
+    if (spec.lightsOut) {
+      m.nextLightsOutAt ??= field.now + spec.lightsOut.everyMs;
+      if (field.now >= m.nextLightsOutAt) {
+        m.nextLightsOutAt = field.now + spec.lightsOut.everyMs;
+        m.moving = false;
+        m.move = { kind: "screech", at: field.now, from: { x: m.x, z: m.z }, to: { x: m.x, z: m.z } };
+        return;
+      }
+    }
     if (stomp && distance <= stomp.triggerRange && field.now >= (m.nextStompAt ?? 0) && (!spec.moves || field.now >= (m.nextMoveAt ?? 0))) {
       m.stompAt = field.now;
       m.moving = false;
@@ -4748,7 +5069,10 @@ const moveMonster = (field: Field, m: Monster, dt: number, events: FieldEvent[])
   if (!m.wanderTo) {
     const angle = between(field, -Math.PI, Math.PI);
     const reach = between(field, 2, 5);
-    m.wanderTo = inBounds(inKeep(keepOf(field, m), { x: m.x + Math.sin(angle) * reach, z: m.z + Math.cos(angle) * reach }), field.map);
+    const lamp = spec.drawnToLight ? litCrystalNear(field, m) : undefined;
+    // Drawn in close to a lit crystal (the cave wisp): it drifts about just round it.
+    const from = lamp ? { x: lamp.x + Math.sin(angle) * LAMP_HOVER, z: lamp.z + Math.cos(angle) * LAMP_HOVER } : { x: m.x + Math.sin(angle) * reach, z: m.z + Math.cos(angle) * reach };
+    m.wanderTo = inBounds(inKeep(keepOf(field, m), from), field.map);
   }
   m.moving = true;
   if (walkRound(m, m.wanderTo, spec.wanderSpeed * gaitPace(m.kind, m.id, field.now) * dt, field.map, false, keepOf(field, m))) {
@@ -5068,6 +5392,9 @@ export const QUESTS = {
   "pale-and-blind": { title: "Pale and blind", map: "caverns3", goal: { "pale-newt": 8, "crystal-crab": 5, "boulder-bug": 2 }, coins: 16 },
   "hard-shells": { title: "Hard shells", map: "caverns3", goal: { "pale-newt": 15, "crystal-crab": 10, "boulder-bug": 5 }, coins: 16, after: "pale-and-blind" },
   "the-crystal-ring": { title: "The crystal ring", map: "caverns3", goal: { "pale-newt": 24, "crystal-crab": 16, "boulder-bug": 8 }, coins: 18, after: "hard-shells" },
+  "rolling-stones": { title: "Rolling stones", map: "caverns4", goal: { "boulder-bug": 8, "cave-wisp": 5, spiderling: 2 }, coins: 16 },
+  "will-o-the-wisp": { title: "Will o' the wisp", map: "caverns4", goal: { "boulder-bug": 15, "cave-wisp": 10, spiderling: 5 }, coins: 18, after: "rolling-stones" },
+  "the-spiders-hollow": { title: "The spider's hollow", map: "caverns4", goal: { "boulder-bug": 24, "cave-wisp": 16, spiderling: 8 }, coins: 18, after: "will-o-the-wisp" },
 } as const satisfies Record<string, QuestSpec>;
 export type QuestId = keyof typeof QUESTS;
 export const QUEST_IDS = Object.keys(QUESTS) as QuestId[];

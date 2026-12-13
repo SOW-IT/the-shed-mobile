@@ -49,6 +49,7 @@ export const SPOTS: Record<MapPlace, At> = {
   caverns1: { x: 375, y: 100 },
   caverns2: { x: 278, y: 100 },
   caverns3: { x: 181, y: 100 },
+  caverns4: { x: 84, y: 100 },
 };
 export const ROADS: readonly (readonly [MapPlace, MapPlace])[] = [
   ["garden", "plains1"],
@@ -76,6 +77,7 @@ export const ROADS: readonly (readonly [MapPlace, MapPlace])[] = [
   ["mountains3", "caverns1"],
   ["caverns1", "caverns2"],
   ["caverns2", "caverns3"],
+  ["caverns3", "caverns4"],
   ["desert2", "caverns2"],
 ];
 export const LOCKED_SPOTS: readonly LockedSpot[] = [];
@@ -90,7 +92,7 @@ export const REGIONS: readonly Region[] = [
   { title: "The Mountains", places: ["mountains1", "mountains2", "mountains3"], titleAt: { x: 415, y: 270 }, farTitleAt: { x: 355, y: 176 }, ground: "mountains" },
   { title: "The Desert", places: ["desert1", "desert2", "desert3"], titleAt: { x: 640, y: 160 }, farTitleAt: { x: 630, y: 48 }, ground: "desert" },
   // Off the island, in the inset (UNDERGROUND).
-  { title: "The Caverns", places: ["caverns1", "caverns2", "caverns3"], titleAt: { x: 180, y: 22 }, farTitleAt: { x: 278, y: 34 }, ground: "caverns" },
+  { title: "The Caverns", places: ["caverns1", "caverns2", "caverns3", "caverns4"], titleAt: { x: 132, y: 22 }, farTitleAt: { x: 230, y: 34 }, ground: "caverns" },
 ];
 
 /**
@@ -98,7 +100,7 @@ export const REGIONS: readonly Region[] = [
  * a cave mouth goes down, so they needn't sit anywhere on the island. Its places make no land, and the way to them from
  * the island is drawn as a tunnel.
  */
-export const UNDERGROUND = { left: 135, top: 14, right: 420, bottom: 150 } as const;
+export const UNDERGROUND = { left: 38, top: 14, right: 420, bottom: 150 } as const;
 export const isUnderground = (place: MapPlace) => REGIONS.some((region) => region.ground === "caverns" && region.places.includes(place));
 
 export const SPOT_HALF_WIDTH = 45;
