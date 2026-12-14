@@ -5,12 +5,13 @@ appId: au.org.sow.theshed
 # (AGENT-RULES 3): on another size the tap misses and the check fails, it can't pass. Maestro can't pinch, and it can't
 # read where a view is, so the map is put in a known place and a tap proves where a place went: the web check
 # world-map-gestures measures the pinch and each drag.
-# 1. "Show the whole map", then three double taps at (10%, 42%), bare map at every step, zoom in round that point to
-#    1.675x (0.496 x 1.5 x 1.5 x 1.5): "Show the whole map" turns on again, so they zoomed.
-# 2. That puts The Ruins 2 at (55.4%, 70.5%). A drag from (55%, 70%) to (25%, 52%) moves the map 120.6 left and 157.3
-#    up, the map point under the finger staying under it, so The Ruins 2 ends at (25.4%, 52.8%): a tap at (25%, 53%)
-#    lands 3 points from its middle and asks to teleport there (or, for a fighter below its level, says the level it
-#    needs). The nearest other place is 178 points away. Worked out with worldMapView.ts's own camera maths.
+# 1. "Show the whole map", then Zoom in three times, round the Garden, to 1.675x (0.496 x 1.5 x 1.5 x 1.5). Not by
+#    double taps: Maestro takes over two seconds to send two taps, too slow for any double tap (the web check times one).
+# 2. That puts The Ruins 2 at (47.9%, 47.8%). A drag from bare map at (60%, 40%) to (85%, 57%) moves the map 100.5
+#    right and 148.6 down, the map point under the finger staying under it (and the map has room both ways), so The
+#    Ruins 2 ends at (72.9%, 64.8%): a tap at (73%, 65%) lands 2 points from its middle and asks to teleport there (or,
+#    for a fighter below its level, says the level it needs). Had the map not moved, the tap would land 179 points from
+#    it; after the drag the nearest other place is 178 points away. Worked out with worldMapView.ts's own camera maths.
 # Ends with the map closed, in the Garden, as the next check expects.
 - openLink: "theshedmobile://world"
 - extendedWaitUntil:
@@ -45,27 +46,19 @@ appId: au.org.sow.theshed
     id: world-map-fit
     enabled: false
 - takeScreenshot: "${OUT}/check-world-map-gestures-whole"
-- doubleTapOn:
-    point: "10%, 42%"
-- waitForAnimationToEnd:
-    timeout: 1500
+- repeat:
+    times: 3
+    commands:
+      - tapOn:
+          id: world-map-zoom-in
+          waitToSettleTimeoutMs: 1500
 - assertVisible:
     id: world-map-fit
     enabled: true
-- doubleTapOn:
-    point: "10%, 42%"
-- waitForAnimationToEnd:
-    timeout: 1500
-- doubleTapOn:
-    point: "10%, 42%"
-- waitForAnimationToEnd:
-    timeout: 1500
-- assertNotVisible:
-    id: teleport-dialog
 - takeScreenshot: "${OUT}/check-world-map-gestures-zoomed"
 - swipe:
-    start: "55%, 70%"
-    end: "25%, 52%"
+    start: "60%, 40%"
+    end: "85%, 57%"
     duration: 1500
 - waitForAnimationToEnd:
     timeout: 1500
@@ -73,7 +66,7 @@ appId: au.org.sow.theshed
     id: teleport-dialog
 - takeScreenshot: "${OUT}/check-world-map-gestures-dragged"
 - tapOn:
-    point: "25%, 53%"
+    point: "73%, 65%"
 - extendedWaitUntil:
     visible: "Teleport to The Ruins 2\\?|Reach Lv\\. \\d+ to go to The Ruins 2\\."
     timeout: 5000
