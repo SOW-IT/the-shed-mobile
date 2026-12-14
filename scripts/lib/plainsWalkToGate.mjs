@@ -58,7 +58,8 @@ export const traceWalker = () => {
 
 /**
  * Walks to `map`'s gate to `to` until `arrived` (a test id) shows. Each step holds the keys toward the next stop for
- * `stepMs`; false if `steps` go by without arriving. The page needs `traceWalker` as an init script.
+ * `stepMs`; false if `steps` go by without arriving, or the fighter falls or leaves the map, saying which in the log.
+ * The page needs `traceWalker` as an init script.
  */
 export const walkToGate = async (page, map, to, arrived, { steps = 400, stepMs = 150 } = {}) => {
   const ground = await plainsGround();
@@ -73,19 +74,55 @@ export const walkToGate = async (page, map, to, arrived, { steps = 400, stepMs =
       held.add(key);
     }
   };
+  let last = "never placed on the map";
   try {
     for (let step = 0; step < steps; step++) {
       if ((await page.getByTestId(arrived).count()) > 0) return true;
+      if ((await page.getByTestId("plains-defeated").count()) > 0) {
+        console.log(`walkToGate: felled in ${map} on the way to its gate to ${to}, last at ${last}`);
+        return false;
+      }
+      if ((await page.getByTestId("plains-me").count()) === 0) {
+        console.log(`walkToGate: off ${map} on the way to its gate to ${to}, last at ${last}`);
+        return false;
+      }
       const me = await page.evaluate(() => window.walkMe);
       if (!me) {
         await page.waitForTimeout(stepMs);
         continue;
       }
+      last = `${me.x.toFixed(1)}, ${me.z.toFixed(1)}`;
       await hold(keysToward(me, nextStop(ground, map, to, me)));
       await page.waitForTimeout(stepMs);
     }
-    return (await page.getByTestId(arrived).count()) > 0;
+    if ((await page.getByTestId(arrived).count()) > 0) return true;
+    console.log(`walkToGate: out of steps in ${map} on the way to its gate to ${to}, last at ${last}`);
+    return false;
   } finally {
     await hold([]);
   }
+};
+
+/**
+ * Whether ArrowUp walks toward smaller z on this camera, told by a short step: `readZ` is a page function giving the
+ * fighter's z. Next to a wall, ArrowUp can go nowhere (The Ruins 2's crossed wall, #947's CI): then a step down tells,
+ * the other way round. Throws if neither moves the fighter.
+ */
+export const upIsMinusZ = async (page, readZ, { moveMs = 2500, pollMs = 50 } = {}) => {
+  const probe = async (key) => {
+    const before = await page.evaluate(readZ);
+    await page.keyboard.down(key);
+    let now = before;
+    for (let waited = 0; waited < moveMs && Math.abs(now - before) <= 0.2; waited += pollMs) {
+      await page.waitForTimeout(pollMs);
+      now = await page.evaluate(readZ);
+    }
+    await page.keyboard.up(key);
+    return Math.abs(now - before) > 0.2 ? now < before : null;
+  };
+  const up = await probe("ArrowUp");
+  if (up !== null) return up;
+  const down = await probe("ArrowDown");
+  if (down === null) throw new Error("the fighter couldn't step up or down to tell which way is up");
+  return !down;
 };

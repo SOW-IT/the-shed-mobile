@@ -12,6 +12,7 @@ import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
 import { CHARGE_PEOPLE, person } from "../../lib/sweepSeedData.mjs";
 import { panInto } from "../../lib/plainsBossCheck.mjs";
+import { upIsMinusZ } from "../../lib/plainsWalkToGate.mjs";
 
 const arg = (name) => {
   const index = process.argv.indexOf(`--${name}`);
@@ -114,12 +115,8 @@ const stepWith = async (page, keys) => {
  * Warrior, between CHARGE_AHEAD's distances, and the Warrior faces it. Returns which way, or null.
  */
 const lineUp = async (page) => {
-  // Which way ArrowUp walks on this camera: a short step tells.
-  const before = await page.evaluate(() => window.seen.me.z);
-  await page.keyboard.down("ArrowUp");
-  await page.waitForFunction((z) => Math.abs(window.seen.me.z - z) > 0.2, before, { timeout: 5000 });
-  await page.keyboard.up("ArrowUp");
-  const upIsMinusZ = (await page.evaluate(() => window.seen.me.z)) < before;
+  // Which way ArrowUp walks on this camera (scripts/lib/plainsWalkToGate.mjs): a step down tells when a wall stops one up.
+  const minusZ = await upIsMinusZ(page, () => window.seen.me.z);
   for (let tries = 0; tries < 120; tries++) {
     const seen = await page.evaluate((spawnMs) => {
       const me = window.seen.me;
@@ -134,7 +131,7 @@ const lineUp = async (page) => {
     const toward = m.dx > 0 ? "ArrowRight" : "ArrowLeft";
     const away = m.dx > 0 ? "ArrowLeft" : "ArrowRight";
     const ahead = Math.abs(m.dx);
-    if (Math.abs(m.dz) > CHARGE_SIDE) await stepWith(page, [(m.dz < 0) === upIsMinusZ ? "ArrowUp" : "ArrowDown"]);
+    if (Math.abs(m.dz) > CHARGE_SIDE) await stepWith(page, [(m.dz < 0) === minusZ ? "ArrowUp" : "ArrowDown"]);
     else if (ahead > CHARGE_AHEAD.max) await stepWith(page, [toward]);
     else if (ahead < CHARGE_AHEAD.min) await stepWith(page, [away]);
     else {

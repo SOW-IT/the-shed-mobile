@@ -16,6 +16,7 @@ const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
 const TIMEOUT_MS = 60_000;
 const STEP_TIMEOUT_MS = 8_000;
 const MAX_TELEPORT_TRIES = 4;
+const WALK_TRIES = 2;
 const ARRIVE_MS = 12_000;
 const LEAVE_TRY_MS = 10_000;
 const LEAVE_TRIES = 4;
@@ -289,10 +290,16 @@ try {
   await walker.screenshot({ path: `${OUT}/plains-outpost-locked.png` });
   await walker.getByTestId("world-map-close").click();
   await walker.getByTestId("world-map").waitFor({ state: "detached" });
-  await teleportFromGarden(walker, "ruins2", "The Ruins 2");
   // Round The Ruins 2's crossed wall by the room's route finder: steering straight at the gate's dot stopped on the
-  // wall (#947's CI).
-  await expect(walker, "a Lv. 28 player walked round The Ruins 2's walls onto its Outpost gate", walkToGate(walker, "ruins2", "outpost", "plains-portal-timer"));
+  // wall (#947's CI). The walk crosses rooms of Lv. 27 to 31 monsters, and once in three runs on CI it ended in the
+  // Garden: a second walk from a fresh teleport, as plains-flyers retries its bird. walkToGate logs why one stopped.
+  let onGate = false;
+  for (let attempt = 1; attempt <= WALK_TRIES && !onGate; attempt++) {
+    if (attempt > 1) await toGarden(walker);
+    await teleportFromGarden(walker, "ruins2", "The Ruins 2");
+    onGate = await walkToGate(walker, "ruins2", "outpost", "plains-portal-timer");
+  }
+  await expect(walker, "a Lv. 28 player walked round The Ruins 2's walls onto its Outpost gate", onGate);
   await expect(walker, "The Ruins 2's Outpost gate never says your level is too low", (await walker.getByTestId("plains-too-low").count()) === 0);
   await walker.screenshot({ path: `${OUT}/plains-outpost-gate.png` });
   await expect(walker, "a Lv. 28 player walked through The Ruins 2's branch gate into The Outpost", walker.getByTestId("plains-minimap").getByText("The Outpost", { exact: true }).waitFor({ timeout: ARRIVE_MS }).then(() => true, () => false));

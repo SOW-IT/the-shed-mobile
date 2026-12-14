@@ -16,6 +16,7 @@ import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
 import { person, UPGRADE_CRUSHER, UPGRADE_WHIRLER } from "../../lib/sweepSeedData.mjs";
 import { panInto } from "../../lib/plainsBossCheck.mjs";
+import { upIsMinusZ } from "../../lib/plainsWalkToGate.mjs";
 
 const arg = (name) => {
   const index = process.argv.indexOf(`--${name}`);
@@ -162,19 +163,8 @@ const stepWith = async (page, keys) => {
  * the Warrior, within the charge's reach, and the Warrior faces it. Returns which way, or null.
  */
 const lineUp = async (page) => {
-  // Which way ArrowUp walks on this camera: a short step tells. The Ruins 2's walls can stand right above the
-  // Warrior, where ArrowUp goes nowhere (#947's CI): then ArrowDown tells, the other way round.
-  const probe = async (key) => {
-    const before = await page.evaluate(() => window.seen.me.z);
-    await page.keyboard.down(key);
-    const moved = await page.waitForFunction((z) => Math.abs(window.seen.me.z - z) > 0.2, before, { timeout: 2500 }).then(() => true, () => false);
-    await page.keyboard.up(key);
-    return moved ? (await page.evaluate(() => window.seen.me.z)) < before : null;
-  };
-  const upWent = await probe("ArrowUp");
-  const downWent = upWent === null ? await probe("ArrowDown") : null;
-  if (upWent === null && downWent === null) throw new Error("the Warrior couldn't step up or down to tell which way is up");
-  const upIsMinusZ = upWent ?? !downWent;
+  // Which way ArrowUp walks on this camera (scripts/lib/plainsWalkToGate.mjs): a step down tells when a wall stops one up.
+  const minusZ = await upIsMinusZ(page, () => window.seen.me.z);
   for (let tries = 0; tries < 120; tries++) {
     const seen = await page.evaluate((spawnMs) => {
       const me = window.seen.me;
@@ -189,7 +179,7 @@ const lineUp = async (page) => {
     const toward = m.dx > 0 ? "ArrowRight" : "ArrowLeft";
     const away = m.dx > 0 ? "ArrowLeft" : "ArrowRight";
     const ahead = Math.abs(m.dx);
-    if (Math.abs(m.dz) > CHARGE_SIDE) await stepWith(page, [(m.dz < 0) === upIsMinusZ ? "ArrowUp" : "ArrowDown"]);
+    if (Math.abs(m.dz) > CHARGE_SIDE) await stepWith(page, [(m.dz < 0) === minusZ ? "ArrowUp" : "ArrowDown"]);
     else if (ahead > CHARGE_AHEAD.max) await stepWith(page, [toward]);
     else if (ahead < CHARGE_AHEAD.min) await stepWith(page, [away]);
     else {
