@@ -1592,7 +1592,8 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     layout: FOUR_COURTS.layout,
     recommended: [27, 31],
     monsters: ["skeleton", "skeleton", "mummy"],
-    start: FOUR_COURTS.at(22.4, 15.6),
+    // A unit west of the east arm's end (x 22.4), so you don't arrive under a wall's corner: walking up from there went nowhere.
+    start: FOUR_COURTS.at(21.4, 15.6),
     portals: [
       { to: "ruins1", ...FOUR_COURTS.at(25.2, 15), side: "E", title: "The Ruins 1" },
       { to: "ruins3", ...FOUR_COURTS.at(6, 19.2), side: "S", title: "The Ruins 3" },
