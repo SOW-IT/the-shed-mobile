@@ -190,6 +190,13 @@ const sitInStool = async (who, place) => {
   return false;
 };
 
+/** The World under the table isn't drawn on web while the table covers it (night-perf-1215), and is again once they leave. */
+const worldDrawn = (who, drawn) =>
+  holds(who, (want) => {
+    const stage = document.querySelector('[data-testid="world-stage"]');
+    return stage !== null && (getComputedStyle(stage).visibility === "visible") === want;
+  }, drawn);
+
 /** The World's chat box is drawn over the table: visible, inside the window, and not covered at its middle. */
 const chatBoxOnScreen = ({ page }) =>
   page.evaluate(() => {
@@ -353,6 +360,7 @@ try {
 
   // A chat line and an emote at the table show by the seat. The chat box is there at the table, on screen, and sends.
   await expect(guest, "the chat box is on screen at the table", chatBoxOnScreen(guest));
+  await expect(guest, "the World under the table isn't drawn", worldDrawn(guest, false));
   await guest.page.getByTestId("world-chat-input").fill("Good luck everyone!").catch(() => {});
   await guest.page.getByTestId("world-send").click().catch(() => {});
   await expect(host, "a line typed at the table reaches the others", hears(host, "Good luck everyone!"));
@@ -503,6 +511,7 @@ try {
       gaveBack = true;
       await id(watcher, "mahjong-leave").click();
       if (await appears(watcher, "mahjong-give-up", 3_000)) await id(watcher, "mahjong-give-up-confirm").click();
+      await expect(watcher, "the World is drawn again after leaving the table", worldDrawn(watcher, true));
       delete seen.watcher;
       await expect(host, "the seat shows the bot's name while it plays for the leader", host.page.getByTestId(`mahjong-player-${tookSeat}`).getByText(tookSeat === 2 ? /^Dragon B/ : /^Lotus B/).first().waitFor({ timeout: 10_000 }).then(() => true, () => false));
       await shot(host, "stand-in");
