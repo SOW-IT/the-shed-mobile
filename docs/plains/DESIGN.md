@@ -2684,8 +2684,12 @@ gates and the bridge. All five are round 1, built as drawn in `layouts.mjs`.
   Tree now stands where they fought.
 - **Checks:** `plains-top-fence` walks to a column with nothing above it before walking up (the Great Tree stands
   over The Forest 3's start), from the trees and blocks the page traces (`plainsTrace` now says the trees too).
-  `plains-map-layouts` covers all seven redrawn maps, on web and iOS, each as its own Lv. 15 Warrior (people 253 and
-  254); the iOS check visits each map through `flows/plains-map-visit.yaml`.
+  `plains-map-layouts` covers all seven redrawn maps on web, as its own Lv. 15 Warrior (person 253). On iOS a map
+  visit takes about 80 s and one check has 300 s, so the maps are split over four checks of at most two
+  (`plains-map-layouts`, `-forest`, `-great-tree`, `-beach`; the two-map ones take about 270 s). All four sign in as
+  person 254 and share `flows/plains-map-sign-in.yaml`, `plains-map-visit.yaml` and `plains-map-sign-out.yaml`. A
+  visit waits for the field to draw before its screenshot: Maestro sees nothing inside a Plains map on iOS, so a
+  screenshot of the dark joining screen once passed.
 - **The fields are stand-ins.** The Gemini image quota ran out on 14 Dec until about Sun 20 Dec, and Daniel said
   "Ship stand-ins now": `scripts/plains-field-standins.mjs` draws each from the same plan as its guide
   (`fieldPlan` in `plainsFieldGuide.mjs`), so every thicket, the Great Tree's roots, the rock pool and the inlet sit

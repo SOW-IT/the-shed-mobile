@@ -1,0 +1,68 @@
+appId: au.org.sow.theshed
+---
+# The redrawn maps' iOS checks (plains-map-layouts*.ios.yaml) start here: signed in as their seeded Lv. 15 Warrior
+# (person 254, MAP_LAYOUTS_IOS_PERSON in scripts/lib/sweepSeedData.mjs) and in the Garden.
+# Sign out first, as plains-caverns.ios.yaml does: a sign-in link that lands while the sign-out screen is still up
+# only updates its params (CodeRabbit on #880), and on 14 Dec this check's sign-in landed there and left the phone
+# signed out. Wait until signed out shows, sending the link again if it didn't take.
+- openLink: "theshedmobile://e2e-auth?signout=1"
+- waitForAnimationToEnd:
+    timeout: 8000
+- openLink: "theshedmobile://org"
+- extendedWaitUntil:
+    visible: "Sign in"
+    timeout: 30000
+    optional: true
+- runFlow:
+    when:
+      notVisible: "Sign in"
+    commands:
+      - openLink: "theshedmobile://e2e-auth?signout=1"
+      - waitForAnimationToEnd:
+          timeout: 8000
+      - openLink: "theshedmobile://org"
+- extendedWaitUntil:
+    visible: "Sign in"
+    timeout: 30000
+- openLink: "theshedmobile://e2e-auth?email=sweep.person254%40sow.org.au&secret=verify-only-secret"
+- waitForAnimationToEnd:
+    timeout: 8000
+# A sign-in link signs in in the background: wait on a screen that asks for it.
+- openLink: "theshedmobile://org"
+- extendedWaitUntil:
+    notVisible: "Sign in"
+    timeout: 15000
+- openLink: "theshedmobile://world"
+- extendedWaitUntil:
+    visible:
+      id: "world-title|world-editor-close"
+    timeout: 30000
+    optional: true
+# Neither showed: the fighter came back to a Plains map it was saved in. Leave for the Garden.
+- runFlow:
+    when:
+      notVisible:
+        id: "world-title|world-editor-close"
+    commands:
+      - tapOn:
+          point: "91%, 89%"
+      - waitForAnimationToEnd:
+          timeout: 3000
+      - tapOn:
+          point: "56%, 50%"
+- extendedWaitUntil:
+    visible:
+      id: "world-title|world-editor-close"
+    timeout: 60000
+- runFlow:
+    when:
+      visible:
+        id: world-editor-close
+    commands:
+      - tapOn:
+          id: world-editor-close
+          waitToSettleTimeoutMs: 2000
+- extendedWaitUntil:
+    visible:
+      id: world-title
+    timeout: 30000
