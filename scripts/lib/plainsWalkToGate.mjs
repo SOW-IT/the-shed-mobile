@@ -14,13 +14,13 @@ const NEAR = 0.3;
 const ON_GATE_WAIT_MS = 1000;
 
 let loaded = null;
-/** The maps and the route finder, from the same TypeScript the room and the phone run. */
+/** The maps, the route finder and its line-of-way test, from the same TypeScript the room and the phone run. */
 export const plainsGround = async () => {
   if (!loaded) {
     const { runnerImport } = await import("vite");
     const load = async (file) => (await runnerImport(join(ROOT, file), { configFile: false, logLevel: "silent" })).module;
-    const [{ PLAINS }, { wayRound }] = await Promise.all([load("shared/plains.ts"), load("shared/plainsGround.ts")]);
-    loaded = { PLAINS, wayRound };
+    const [{ PLAINS }, { clearWay, wayRound }] = await Promise.all([load("shared/plains.ts"), load("shared/plainsGround.ts")]);
+    loaded = { PLAINS, clearWay, wayRound };
   }
   return loaded;
 };

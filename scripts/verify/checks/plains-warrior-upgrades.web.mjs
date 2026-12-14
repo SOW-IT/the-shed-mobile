@@ -16,7 +16,7 @@ import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
 import { person, UPGRADE_CRUSHER, UPGRADE_WHIRLER } from "../../lib/sweepSeedData.mjs";
 import { panInto } from "../../lib/plainsBossCheck.mjs";
-import { upIsMinusZ } from "../../lib/plainsWalkToGate.mjs";
+import { plainsGround, upIsMinusZ } from "../../lib/plainsWalkToGate.mjs";
 
 const arg = (name) => {
   const index = process.argv.indexOf(`--${name}`);
@@ -162,18 +162,24 @@ const stepWith = async (page, keys) => {
  * Walks with the arrow keys until a monster a charge can hit (one past its first second) is straight east or west of
  * the Warrior, within the charge's reach, and the Warrior faces it. Returns which way, or null.
  */
-const lineUp = async (page) => {
+const lineUp = async (page, map) => {
+  const { PLAINS, clearWay, wayRound } = await plainsGround();
   // Which way ArrowUp walks on this camera (scripts/lib/plainsWalkToGate.mjs): a step down tells when a wall stops one up.
   const minusZ = await upIsMinusZ(page, () => window.seen.me.z);
   for (let tries = 0; tries < 120; tries++) {
     const seen = await page.evaluate((spawnMs) => {
       const me = window.seen.me;
-      const closest = window.seen.monsters.filter((m) => window.seen.now - m.bornAt >= spawnMs).map((m) => ({ dx: m.x - me.x, dz: m.z - me.z })).sort((a, b) => Math.hypot(a.dx, a.dz) - Math.hypot(b.dx, b.dz))[0] ?? null;
-      return { closest, heading: me.heading };
+      const near = window.seen.monsters.filter((m) => window.seen.now - m.bornAt >= spawnMs).map((m) => ({ x: m.x, z: m.z, dx: m.x - me.x, dz: m.z - me.z })).sort((a, b) => Math.hypot(a.dx, a.dz) - Math.hypot(b.dx, b.dz));
+      return { me: { x: me.x, z: me.z }, near, heading: me.heading };
     }, SPAWN_MS);
-    const m = seen.closest;
+    // The nearest with no wall between: one across The Ruins 2's crossed wall can't be lined up on or charged
+    // (#947's CI: three tries lined up on none).
+    const m = seen.near.find((monster) => clearWay(PLAINS[map].layout, seen.me, monster)) ?? null;
     if (!m) {
-      await stepWith(page, ["ArrowRight"]);
+      // None in sight past the walls: walk round toward the nearest by the room's route finder, or east if none is up.
+      const to = seen.near[0] ? wayRound(PLAINS[map].layout, seen.me, seen.near[0]) : null;
+      const keys = to ? [...(Math.abs(to.x - seen.me.x) > 0.3 ? [to.x > seen.me.x ? "ArrowRight" : "ArrowLeft"] : []), ...(Math.abs(to.z - seen.me.z) > 0.3 ? [(to.z < seen.me.z) === minusZ ? "ArrowUp" : "ArrowDown"] : [])] : [];
+      await stepWith(page, keys.length > 0 ? keys : ["ArrowRight"]);
       continue;
     }
     const toward = m.dx > 0 ? "ArrowRight" : "ArrowLeft";
@@ -226,7 +232,7 @@ try {
   let stunned = false;
   for (let tries = 0; tries < 3 && !stunned; tries++) {
     const chargeKey = await ringKey(crusher, "Stunning Charge");
-    if ((await lineUp(crusher)) === null) continue;
+    if ((await lineUp(crusher, "ruins2")) === null) continue;
     await crusher.keyboard.press(chargeKey);
     stunned = await crusher.waitForFunction(() => document.querySelector('[data-testid="plains-dazed"]') !== null, undefined, { timeout: 2000 }).then(() => true, () => false);
   }
