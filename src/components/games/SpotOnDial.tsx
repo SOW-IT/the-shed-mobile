@@ -172,6 +172,7 @@ export const SpotOnDial = ({
             onResponderTerminationRequest={() => false}
             onResponderGrant={follow}
             onResponderMove={follow}
+            onResponderRelease={follow}
             testID="spot-on-slider"
           />
         ) : null}
@@ -182,7 +183,7 @@ export const SpotOnDial = ({
 
 /** Which end a guess is nearer, in words: VoiceOver's label for the needle (and how the iOS check sees it move). */
 const nearer = (guess: number, pair: SpotOnPair) =>
-  guess < 45 ? `nearer ${pair[0]}` : guess > 55 ? `nearer ${pair[1]}` : `in the middle of ${pair[0]} and ${pair[1]}`;
+  guess <= 20 ? `right by ${pair[0]}` : guess < 45 ? `nearer ${pair[0]}` : guess >= 80 ? `right by ${pair[1]}` : guess > 55 ? `nearer ${pair[1]}` : `in the middle of ${pair[0]} and ${pair[1]}`;
 
 const hex = (colour: string) => [1, 3, 5].map((i) => parseInt(colour.slice(i, i + 2), 16));
 

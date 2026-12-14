@@ -68,8 +68,9 @@ appId: au.org.sow.theshed
     start: "50%, 58%"
     end: "88%, 58%"
     duration: 800
+# Where the finger lifts, near the right end: the needle follows it all the way.
 - extendedWaitUntil:
-    visible: "Your guess, nearer .*"
+    visible: "Your guess, right by .*"
     timeout: 3000
 - takeScreenshot: "${OUT}/check-spot-on-guess"
 - tapOn:
