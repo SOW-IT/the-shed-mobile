@@ -801,7 +801,9 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
   }, [stage, pressSkill, releaseSkill, markOff]);
   /* eslint-enable react-hooks/refs */
 
-  const minimapLeft = Platform.OS === "ios" ? MINIMAP_EDGE : MINIMAP_EDGE + insets.left;
+  // Inside the safe area on every phone (Daniel, 14 Dec: "the minimap on top left, it clips on the phone border"): on
+  // iOS it sat 8 points from the edge, so held sideways it ran under the screen's rounded corner and the status bar.
+  const minimapLeft = MINIMAP_EDGE + insets.left;
   const buttonRow: ButtonRow = useMemo(() => ({ left: size.width - (14 + insets.right + TOP_BUTTONS * 44 + (TOP_BUTTONS - 1) * 8), bottom: 14 + insets.top + 44 }), [size.width, insets.right, insets.top]);
   const minimap = minimapFit(minimapWant, minimapLeft, buttonRow);
   const chatFrom = minimapLeft + minimap + CHAT_GAP;
