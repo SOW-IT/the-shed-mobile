@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.135] - 2026-12-15
+
+### Changed
+- **The Ruins and The Outpost have shapes of their own.** The Ruins 1, The Gatehouse, is two courtyards with one doorway between them: bats fly over the wall, skeletons and you use the door. The Ruins 2, The Four Courts, is four rooms round a crossed wall, a doorway in each arm. The Ruins 3, The Throne Hall, is an antechamber, a passage and a hall, and the Golem King now wakes at the hall's far end and won't follow you out of it. The Outpost is small, with its three gates a few steps apart and Daniel Kim's shop and the bonfire between them. All four have new fields, drawn as stand-ins until their paintings come. An app on the old shapes isn't let in: from 2.17.112 it is asked to update, and an older one is told the map isn't open to it and takes the update by itself.
+
 ## [2.17.134] - 2026-12-15
 
 ### Added
