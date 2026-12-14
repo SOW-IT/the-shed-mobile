@@ -82,7 +82,13 @@ try {
   await page.getByTestId("world-map").waitFor();
   await page.getByTestId("world-map-locked-forest1").waitFor();
 
+  // A full-screen map (Daniel, 14 Dec): edge to edge with no card, border or title, and one X at the top right, a
+  // whole 44-point tap on screen. It only fades in, so it is in place from its first frame.
   const window = await boxOf(page, "world-map-window");
+  await expect(page, `the map fills the whole 667x375 screen (window ${window.x},${window.y} ${window.width}x${window.height})`, window.x === 0 && window.y === 0 && window.width === 667 && window.height === 375);
+  await expect(page, "no 'World map' title over the map", (await page.getByTestId("world-map").getByText("World map", { exact: true }).count()) === 0);
+  const close = await boxOf(page, "world-map-close");
+  await expect(page, `the X is a 44-point tap at the top right, on screen (${close.x},${close.y} ${close.width}x${close.height})`, close.width >= 44 && close.height >= 44 && close.x + close.width <= 667 && close.y >= 0 && close.x > 667 / 2 && close.y < 375 / 4);
   const opening = await scaleOf(page);
   await expect(page, `the map opens at today's framing, scale 1 on a 375 high screen (got ${opening.toFixed(2)})`, Math.abs(opening - 1) < 0.01);
   await expect(page, "it opens with 'You are here' on the Garden, inside the window", inside(await boxOf(page, "world-map-here"), window));
