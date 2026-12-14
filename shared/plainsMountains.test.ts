@@ -101,9 +101,12 @@ const swingUntilHit = (field: Field, who: string, until: number) => {
   return false;
 };
 
+// The Outpost's gate up to The Mountains 1, wherever its drawing puts it (docs/plains/plans/map-layouts.md).
+const OUTPOST_TO_MOUNTAINS = PLAINS.outpost.portals.find((p) => p.to === "mountains1") ?? { x: NaN, z: NaN };
+
 describe("The Mountains 1 to 3 (guide #862, work item 3)", () => {
   test("The Outpost's far gate leads to The Mountains 1, then on to 2 and 3 and back, and The Mountains 3 on to The Desert 1, Lv. 35-39, 39-43 and 43-47 (Daniel, 10 Dec)", () => {
-    expect(PLAINS.outpost.portals.find((p) => p.to === "mountains1")).toMatchObject({ x: 10.6, z: -7.4, title: "The Mountains 1" });
+    expect(PLAINS.outpost.portals.find((p) => p.to === "mountains1")).toMatchObject({ side: "N", title: "The Mountains 1" });
     expect(PLAINS.ruins3.portals.some((p) => p.to === "mountains1")).toBe(false);
     expect(PLAINS.mountains1.portals.map((p) => p.to)).toEqual(["outpost", "mountains2"]);
     expect(PLAINS.mountains2.portals.map((p) => p.to)).toEqual(["mountains1", "mountains3"]);
@@ -121,7 +124,7 @@ describe("The Mountains 1 to 3 (guide #862, work item 3)", () => {
   });
 
   test("no gate is shut any more: The Outpost's far gate is a portal, and no map has a shut gate", () => {
-    expect(portalAt("outpost", { x: 10.6, z: -7.4 })?.to).toBe("mountains1");
+    expect(portalAt("outpost", OUTPOST_TO_MOUNTAINS)?.to).toBe("mountains1");
     for (const map of Object.keys(PLAINS) as PlainsMap[]) {
       expect(PLAINS[map].shut, map).toBeUndefined();
       for (const gate of GATE_SPOTS) expect(shutGateAt(map, gate), map).toBeNull();
@@ -129,7 +132,7 @@ describe("The Mountains 1 to 3 (guide #862, work item 3)", () => {
   });
 
   test("a Lv. 1 fighter on The Outpost's far gate is taken to The Mountains 1: portals take anyone", () => {
-    const field = fieldWith("outpost", [{ id: "me", at: { x: 10.6, z: -7.4 } }], []);
+    const field = fieldWith("outpost", [{ id: "me", at: OUTPOST_TO_MOUNTAINS }], []);
     field.fighters.me.level = 1;
     expect(ofKind(stepTo(field, START + PORTAL_STAND_MS + 100), "portal")[0]).toMatchObject({ fighter: "me", to: "mountains1" });
   });

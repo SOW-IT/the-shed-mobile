@@ -3,6 +3,7 @@ import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
+import { traceWalker, walkToGate } from "../../lib/plainsWalkToGate.mjs";
 import { OUTPOST_BUYER, OUTPOST_SOLD_SPARE, OUTPOST_SPOILS, OUTPOST_WALKER, person } from "../../lib/sweepSeedData.mjs";
 
 const arg = (name) => {
@@ -14,15 +15,11 @@ const OUT = arg("out") ?? "check-plains-outpost";
 const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
 const TIMEOUT_MS = 60_000;
 const STEP_TIMEOUT_MS = 8_000;
-// The Ruins 2 walk runs from the start corner to the branch gate, about 14 units at about 0.13 a step.
-const MAX_STEPS = 400;
 const MAX_TELEPORT_TRIES = 4;
-const MAX_WALK_TRIES = 3;
+const WALK_TRIES = 2;
 const ARRIVE_MS = 12_000;
 const LEAVE_TRY_MS = 10_000;
 const LEAVE_TRIES = 4;
-const DEAD_ZONE_PX = 2;
-const SETTLE_FRAMES = 18;
 const MAX_PANS = 12;
 const PAN_STEP_PX = 200;
 const SPOT_MARGIN_PX = 28;
@@ -50,69 +47,6 @@ const centreOf = (page, testId) =>
     return box ? { x: box.left + box.width / 2, y: box.top + box.height / 2 } : null;
   }, testId);
 
-const walkOnto = async (page, dotId, arrived) => {
-  const held = new Set();
-  const hold = async (want) => {
-    for (const key of [...held])
-      if (!want.has(key)) {
-        await page.keyboard.up(key);
-        held.delete(key);
-      }
-    for (const key of want)
-      if (!held.has(key)) {
-        await page.keyboard.down(key);
-        held.add(key);
-      }
-  };
-  try {
-    for (let step = 0; step < MAX_STEPS; step++) {
-      if ((await page.getByTestId(arrived).count()) > 0) {
-        await hold(new Set());
-        const stayed = await page.evaluate(
-          ([done, frames]) =>
-            new Promise((resolve) => {
-              let seen = 0;
-              const tick = () => {
-                if (!document.querySelector(`[data-testid="${done}"]`)) return resolve(false);
-                if (++seen >= frames) return resolve(true);
-                requestAnimationFrame(tick);
-              };
-              requestAnimationFrame(tick);
-            }),
-          [arrived, SETTLE_FRAMES],
-        );
-        if (stayed || (await page.getByTestId(dotId).count()) === 0) return true;
-        continue;
-      }
-      const me = await centreOf(page, "plains-minimap-me");
-      const portal = await centreOf(page, dotId);
-      if (!me || !portal) return false;
-      const want = new Set();
-      if (portal.x - me.x > DEAD_ZONE_PX) want.add("ArrowRight");
-      if (me.x - portal.x > DEAD_ZONE_PX) want.add("ArrowLeft");
-      if (portal.y - me.y > DEAD_ZONE_PX) want.add("ArrowDown");
-      if (me.y - portal.y > DEAD_ZONE_PX) want.add("ArrowUp");
-      await hold(want);
-      if (want.size === 0) {
-        await page.getByTestId(arrived).waitFor({ timeout: STEP_TIMEOUT_MS });
-        return true;
-      }
-      await page.waitForFunction(
-        ([from, near, done]) => {
-          if (document.querySelector(`[data-testid="${done}"]`)) return true;
-          const box = document.querySelector('[data-testid="plains-minimap-me"]')?.getBoundingClientRect();
-          return !!box && Math.hypot(box.left + box.width / 2 - from.x, box.top + box.height / 2 - from.y) > near;
-        },
-        [me, DEAD_ZONE_PX / 2, arrived],
-        { timeout: STEP_TIMEOUT_MS },
-      );
-    }
-    return false;
-  } finally {
-    await hold(new Set());
-  }
-};
-
 const toGarden = async (page) => {
   const home = page.getByTestId("world-me");
   const back = page.getByTestId("plains-defeated").getByText("Back to the Garden", { exact: true });
@@ -138,18 +72,6 @@ const arriveIn = async (page, title) => {
   await page.getByTestId("plains-me").waitFor({ state: "attached" });
   await page.getByTestId("plains-minimap").getByText(title, { exact: true }).waitFor();
   await page.getByTestId("plains-connecting").waitFor({ state: "detached" });
-};
-
-const walkThrough = async (page, dotId, title) => {
-  for (let attempt = 1; ; attempt++) {
-    try {
-      await walkOnto(page, dotId, "plains-portal-timer");
-      await page.getByTestId("plains-minimap").getByText(title, { exact: true }).waitFor({ timeout: ARRIVE_MS });
-      return true;
-    } catch (error) {
-      if (attempt === MAX_WALK_TRIES) throw error;
-    }
-  }
 };
 
 const teleportFromGarden = async (page, map, title) => {
@@ -221,7 +143,9 @@ const coversChat = (page, turned = false) =>
 const signIn = async (who, device = { viewport: ROOMY }) => {
   const email = person(who).email;
   console.log(`signed in as ${email}`);
-  const page = await (await browser.newContext({ ...PINNED, deviceScaleFactor: 2, ...device })).newPage();
+  const context = await browser.newContext({ ...PINNED, deviceScaleFactor: 2, ...device });
+  await context.addInitScript(traceWalker);
+  const page = await context.newPage();
   page.setDefaultTimeout(TIMEOUT_MS);
   await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(email)}&secret=${encodeURIComponent(SECRET)}`);
   await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
@@ -366,11 +290,27 @@ try {
   await walker.screenshot({ path: `${OUT}/plains-outpost-locked.png` });
   await walker.getByTestId("world-map-close").click();
   await walker.getByTestId("world-map").waitFor({ state: "detached" });
-  await teleportFromGarden(walker, "ruins2", "The Ruins 2");
-  await walkOnto(walker, "plains-minimap-portal-outpost", "plains-portal-timer");
-  await expect(walker, "The Ruins 2's Outpost gate never says your level is too low", (await walker.getByTestId("plains-too-low").count()) === 0);
-  await walker.screenshot({ path: `${OUT}/plains-outpost-gate.png` });
-  await expect(walker, "a Lv. 28 player walked through The Ruins 2's branch gate into The Outpost", walkThrough(walker, "plains-minimap-portal-outpost", "The Outpost"));
+  // Round The Ruins 2's crossed wall by the room's route finder: steering straight at the gate's dot stopped on the
+  // wall (#947's CI). The walk crosses rooms of Lv. 27 to 31 monsters, and once in three runs on CI it ended in the
+  // Garden: a second walk from a fresh teleport, as plains-flyers retries its bird. walkToGate logs why one stopped.
+  // A try ends only when The Outpost's title shows: a monster can push the walker off the gate during its countdown,
+  // and the room then drops the timer (CodeRabbit on #947), so a timer seen is not yet a walk through.
+  let onGate = false;
+  let tooLow = false;
+  let walkedIn = false;
+  for (let attempt = 1; attempt <= WALK_TRIES && !walkedIn; attempt++) {
+    if (attempt > 1) await toGarden(walker);
+    await teleportFromGarden(walker, "ruins2", "The Ruins 2");
+    if (!(await walkToGate(walker, "ruins2", "outpost", "plains-portal-timer"))) continue;
+    if (!onGate) await walker.screenshot({ path: `${OUT}/plains-outpost-gate.png` });
+    onGate = true;
+    tooLow ||= (await walker.getByTestId("plains-too-low").count()) > 0;
+    walkedIn = await walker.getByTestId("plains-minimap").getByText("The Outpost", { exact: true }).waitFor({ timeout: ARRIVE_MS }).then(() => true, () => false);
+    if (!walkedIn) console.log(`plains-outpost: try ${attempt} stood on the Outpost gate but never reached The Outpost`);
+  }
+  await expect(walker, "a Lv. 28 player walked round The Ruins 2's walls onto its Outpost gate", onGate);
+  await expect(walker, "The Ruins 2's Outpost gate never says your level is too low", !tooLow);
+  await expect(walker, "a Lv. 28 player walked through The Ruins 2's branch gate into The Outpost", walkedIn);
   await arriveIn(walker, "The Outpost");
   await walker.getByTestId("plains-keeper-danielkim").waitFor({ state: "attached" });
   await walker.screenshot({ path: `${OUT}/plains-outpost-walked-in.png` });

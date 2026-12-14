@@ -22,8 +22,9 @@ const OUT = arg("out") ?? "check-plains-bonfire";
 const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
 const TIMEOUT_MS = 60_000;
 const PHONE = { width: 390, height: 844 };
-// BONFIRE in shared/plainsFountain.ts, and how near its middle to stop: well inside its 1.6 reach.
-const BONFIRE = { x: -8.55, z: 2.55 };
+// BONFIRE in shared/plainsFountain.ts, and how near its middle to stop: well inside its 1.6 reach. It moved with The
+// Outpost's own shape (docs/plains/plans/map-layouts.md); a stale spot here heals nobody, so the check fails.
+const BONFIRE = { x: 3, z: 1.6 };
 const NEAR = 0.6;
 // A tick is FOUNTAIN_EVERY_MS (10 s) from arriving: two ticks, and room for a slow runner.
 const TWO_TICKS_MS = 35_000;

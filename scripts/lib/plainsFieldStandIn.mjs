@@ -24,6 +24,10 @@ export const STAND_IN_LOOKS = {
   highlands1: { sky: ["#dbe9f2", "#eef3f2"], far: "hills", hills: ["#8fbf6a", "#6fa457"], ground: ["#a9c867", "#93b558"], road: "#e2b47c", edge: "#9a7047", ink: "#33402f", bits: "heath" },
   highlands2: { sky: ["#dfe6ea", "#eef1ef"], far: "hills", hills: ["#8ea3ad", "#71899a"], ground: ["#a6c965", "#90b456"], road: "#a8a6a0", edge: "#6d6b66", ink: "#33402f", bits: "heath" },
   highlands3: { sky: ["#e3e8ea", "#f0efe8"], far: "peaks", hills: ["#90a1b2", "#71839a"], ground: ["#d7aa63", "#c4954f"], road: "#e8bf88", edge: "#9a7047", ink: "#3d3a32", bits: "dry" },
+  ruins1: { sky: ["#e9eeea", "#cbd8da"], far: "ruins", ground: ["#a8bd7a", "#9bb26f"], road: "#d2cdbf", edge: "#7c776a", ink: "#3c3f36", bits: "ruins" },
+  ruins2: { sky: ["#e6ebe6", "#c7d3d2"], far: "ruins", ground: ["#a4b976", "#97ad6b"], road: "#cfc9ba", edge: "#7a7466", ink: "#3c3f36", bits: "ruins" },
+  ruins3: { sky: ["#e2e3dc", "#c4c9c4"], far: "ruins", ground: ["#9fb170", "#92a565"], road: "#ccc5b4", edge: "#767062", ink: "#3c3f36", bits: "ruins" },
+  outpost: { sky: ["#e3f0f5", "#c4e0ec"], far: "hills", hills: ["#86b864", "#6ea154"], ground: ["#9fcd68", "#8fbf5b"], road: "#e2b36d", edge: "#8d6838", ink: "#3d3a2c", bits: "meadow" },
 };
 
 const BAND = 56;
@@ -53,6 +57,17 @@ const farRow = (look, width, horizon, random) => {
     }
     return shapes.join("");
   }
+  if (look.far === "ruins") {
+    const hills = `<path d="M0 ${n(horizon - 18)} Q${n(width * 0.25)} ${n(horizon - 46)} ${n(width * 0.5)} ${n(horizon - 22)} T${width} ${n(horizon - 28)} V${n(horizon)} H0 Z" fill="#8fa3a6"/>`;
+    const columns = [];
+    for (let x = 30 + random() * 40; x < width - 30; x += 120 + random() * 160) {
+      const tall = 18 + random() * Math.min(40, horizon - 40);
+      columns.push(random() < 0.3
+        ? `<path d="M${n(x)} ${n(horizon)} V${n(horizon - tall)} Q${n(x + 14)} ${n(horizon - tall - 16)} ${n(x + 28)} ${n(horizon - tall)} V${n(horizon)}" fill="none" stroke="#c9c5b8" stroke-width="7"/>`
+        : `<rect x="${n(x)}" y="${n(horizon - tall)}" width="9" height="${n(tall)}" fill="#d5d1c4" stroke="#3c3f36" stroke-width="1.5"/>`);
+    }
+    return hills + columns.join("");
+  }
   const shapes = [];
   for (let x = -20; x < width + 40; x += 34 + random() * 30) {
     const tall = 40 + random() * Math.min(60, horizon - 30);
@@ -70,6 +85,12 @@ const bit = (kind, x, y, random, ink) => {
     if (r < 0.45) return `<ellipse cx="${n(x)}" cy="${n(y)}" rx="6" ry="4.5" fill="#f4efe6" stroke="${ink}" stroke-width="1.5"/>`;
     return `<ellipse cx="${n(x)}" cy="${n(y)}" rx="4" ry="2.5" fill="#bdb3a4" stroke="${ink}" stroke-width="1.2"/>`;
   }
+  if (kind === "ruins") {
+    const r = random();
+    if (r < 0.18) return `<path d="M${n(x - 22)} ${n(y)} l6 -9 h30 l-6 9 Z" fill="#cdc8ba" stroke="${ink}" stroke-width="1.5"/>`;
+    if (r < 0.45) return `<ellipse cx="${n(x)}" cy="${n(y)}" rx="4" ry="2.5" fill="#9c988e" stroke="${ink}" stroke-width="1"/>`;
+  }
+  if (kind === "meadow" && random() < 0.3) return `<circle cx="${n(x)}" cy="${n(y)}" r="3" fill="${random() < 0.5 ? "#fff7e8" : "#f3a0b8"}" stroke="${ink}" stroke-width="1"/>`;
   if (kind === "heath" || kind === "dry") {
     const r = random();
     if (kind === "heath" && r < 0.25) return `<circle cx="${n(x)}" cy="${n(y - 6)}" r="4" fill="${random() < 0.5 ? "#f6d04d" : "#f7f1ea"}" stroke="${ink}" stroke-width="1"/><path d="M${n(x)} ${n(y - 2)} v6" stroke="#4f7a4f" stroke-width="2"/>`;
@@ -78,6 +99,39 @@ const bit = (kind, x, y, random, ink) => {
     return `<path d="M${n(x - 5)} ${n(y)} l3 -9 M${n(x)} ${n(y)} l0 -11 M${n(x + 5)} ${n(y)} l-3 -9" stroke="${kind === "dry" ? "#a7763d" : "#5f8a45"}" stroke-width="2" stroke-linecap="round"/>`;
   }
   return `<path d="M${n(x - 5)} ${n(y)} l3 -9 M${n(x)} ${n(y)} l0 -11 M${n(x + 5)} ${n(y)} l-3 -9" stroke="#4f7a4f" stroke-width="2" stroke-linecap="round"/>`;
+};
+
+/** A stone wall: its footprint flagged with grey blocks in courses, a moss line along its top. */
+const wall = (b, px, py, look) => {
+  const x0 = px(b.minX);
+  const y0 = py(b.minZ);
+  const w = (b.maxX - b.minX) * PICTURE_SCALE.across;
+  const h = (b.maxZ - b.minZ) * PICTURE_SCALE.down;
+  const id = `w${Math.round(x0)}x${Math.round(y0)}`;
+  const courses = [];
+  for (let y = y0, row = 0; y < y0 + h; y += 18, row++) {
+    courses.push(`<path d="M${n(x0)} ${n(y)} H${n(x0 + w)}" stroke="#77736a" stroke-width="2"/>`);
+    for (let x = x0 + (row % 2 ? 14 : 0); x < x0 + w; x += 28) courses.push(`<path d="M${n(x)} ${n(y)} V${n(y + 18)}" stroke="#77736a" stroke-width="2"/>`);
+  }
+  return `<clipPath id="${id}"><rect x="${n(x0)}" y="${n(y0)}" width="${n(w)}" height="${n(h)}"/></clipPath><rect x="${n(x0)}" y="${n(y0)}" width="${n(w)}" height="${n(h)}" fill="#aaa598"/><g clip-path="url(#${id})">${courses.join("")}</g><rect x="${n(x0)}" y="${n(y0)}" width="${n(w)}" height="${n(h)}" fill="none" stroke="${look.ink}" stroke-width="3"/><path d="M${n(x0)} ${n(y0 + 2)} H${n(x0 + w)}" stroke="#6f8f55" stroke-width="4" opacity="0.8"/>`;
+};
+
+/** The Outpost's shop: a tent behind where its keeper stands. */
+const shopTent = (at, px, py, look) => {
+  const x = px(at.x);
+  const y = py(at.z) - 30;
+  return `<path d="M${n(x - 80)} ${n(y)} L${n(x - 20)} ${n(y - 90)} L${n(x + 60)} ${n(y - 90)} L${n(x + 90)} ${n(y)} Z" fill="#eadcc0" stroke="${look.ink}" stroke-width="3"/><path d="M${n(x - 84)} ${n(y - 40)} H${n(x + 88)}" stroke="#b5533c" stroke-width="10"/><rect x="${n(x - 30)}" y="${n(y - 40)}" width="44" height="40" fill="#7d5434" stroke="${look.ink}" stroke-width="2"/><rect x="${n(x + 44)}" y="${n(y - 24)}" width="24" height="24" fill="#b8875a" stroke="${look.ink}" stroke-width="2"/>`;
+};
+
+/** The Outpost's bonfire: a ring of stones round a fire, where the room heals you (shared/plainsFountain.ts, BONFIRE). */
+const bonfire = (at, px, py, look) => {
+  const x = px(at.x);
+  const y = py(at.z);
+  const stones = Array.from({ length: 9 }, (_, i) => {
+    const a = (i / 9) * Math.PI * 2;
+    return `<ellipse cx="${n(x + Math.cos(a) * 30)}" cy="${n(y + Math.sin(a) * 17)}" rx="9" ry="6" fill="#a59d92" stroke="${look.ink}" stroke-width="1.5"/>`;
+  }).join("");
+  return `<ellipse cx="${n(x)}" cy="${n(y)}" rx="30" ry="17" fill="#5a4636"/>${stones}<path d="M${n(x - 10)} ${n(y)} Q${n(x - 12)} ${n(y - 24)} ${n(x)} ${n(y - 34)} Q${n(x + 12)} ${n(y - 24)} ${n(x + 10)} ${n(y)} Z" fill="#f29a3a" stroke="${look.ink}" stroke-width="1.5"/><path d="M${n(x - 4)} ${n(y)} Q${n(x - 5)} ${n(y - 12)} ${n(x)} ${n(y - 18)} Q${n(x + 5)} ${n(y - 12)} ${n(x + 4)} ${n(y)} Z" fill="#ffd36b"/>`;
 };
 
 const thicket = (b, px, py, look, random) => {
@@ -159,8 +213,11 @@ const cliff = (b, px, py, look, random) => {
   return `<clipPath id="${id}"><rect x="${n(x0)}" y="${n(y0)}" width="${n(w)}" height="${n(h)}"/></clipPath><rect x="${n(x0)}" y="${n(y0)}" width="${n(w)}" height="${n(h)}" fill="#8b9186"/><g clip-path="url(#${id})">${ledges.join("")}${cracks}${boulders}<rect x="${n(x0)}" y="${n(y0 + h - foot)}" width="${n(w)}" height="${n(foot)}" fill="#5f645c"/></g><rect x="${n(x0)}" y="${n(y0)}" width="${n(w)}" height="${n(h)}" fill="none" stroke="${look.ink}" stroke-width="3"/>`;
 };
 
-/** The stand-in for `spec` (a PLAINS map) drawn from `drawing` (its plan drawing) in `look`, as an SVG. */
-export const standInSvg = (spec, drawing, look) => {
+/**
+ * The stand-in for `spec` (a PLAINS map) drawn from `drawing` (its plan drawing) in `look`, as an SVG. `bonfire`: where
+ * the room heals you on this map, if it does, drawn as the ring of stones it heals round; a keeper gets a shop tent.
+ */
+export const standInSvg = (spec, drawing, look, { bonfire: fire } = {}) => {
   const { width, height, px, py, horizon, roads, blocks, kinds, edges } = fieldPlan(spec, drawing);
   const random = seeded(drawing.w * 100 + drawing.d);
   const parts = [`<defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${look.sky[0]}"/><stop offset="1" stop-color="${look.sky[1]}"/></linearGradient></defs>`];
@@ -176,6 +233,7 @@ export const standInSvg = (spec, drawing, look) => {
     if (kinds[i] === "thicket") parts.push(thicket(b, px, py, look, random));
     else if (kinds[i] === "greattree") parts.push(greatTree(b, px, py, look, random));
     else if (kinds[i] === "water") parts.push(water(b, px, py, look));
+    else if (kinds[i] === "wall") parts.push(wall(b, px, py, look));
     else if (kinds[i] === "cliff") parts.push(cliff(b, px, py, look, random));
     else throw new Error(`${drawing.id}: no stand-in for a ${kinds[i]} block`);
   });
@@ -192,6 +250,8 @@ export const standInSvg = (spec, drawing, look) => {
     parts.push(`<rect x="${n(x0 - 8)}" y="${n(bridgeTop)}" width="${n(w + 16)}" height="${n(bridgeH)}" fill="#b8875a" stroke="${look.ink}" stroke-width="3"/>`);
     for (let x = x0 - 8 + 16; x < x0 + w + 8; x += 16) parts.push(`<path d="M${n(x)} ${n(bridgeTop)} V${n(bridgeTop + bridgeH)}" stroke="#7d5434" stroke-width="2"/>`);
   }
+  if (spec.keeper) parts.push(shopTent(spec.keeper, px, py, look));
+  if (fire) parts.push(bonfire(fire, px, py, look));
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">${parts.join("")}</svg>`;
   return { svg, width, height };
 };

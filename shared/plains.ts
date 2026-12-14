@@ -1414,6 +1414,25 @@ const STAIR = drawnLayout({ round: 1, w: 30, d: 18, crowd: 1.3, boxes: [[0, 0, 1
 const CROSSROADS = drawnLayout({ round: 1, w: 28, d: 20, boxes: [[0, 0, 7, 5.5], [21, 0, 7, 5.5], [0, 14.5, 7, 5.5], [21, 14.5, 7, 5.5]] });
 /** An L: a cliff fills the south-west, and the Giant Bull holds the corner between the leg and the pasture. */
 const BULLS_CORNER = drawnLayout({ round: 1, w: 30, d: 20, boxes: [[0, 10, 18, 10]] });
+/** Two courts and the one doorway between them, 5 units wide (map-layouts.md, "The 21 layouts"). */
+const GATEHOUSE = drawnLayout({ round: 1, w: 28, d: 16, boxes: [[13, 0, 1.5, 5.5], [13, 10.5, 1.5, 5.5]] });
+/** Four rooms round a crossed wall, a doorway in each arm. */
+const FOUR_COURTS = drawnLayout({
+  round: 1,
+  w: 26,
+  d: 20,
+  boxes: [[12.25, 0, 1.5, 2.2], [12.25, 7.2, 1.5, 5.6], [12.25, 17.8, 1.5, 2.2], [0, 9.25, 3.6, 1.5], [8.6, 9.25, 8.8, 1.5], [22.4, 9.25, 3.6, 1.5]],
+});
+/** The antechamber, a passage 6 units wide, and the hall the Golem King keeps to. */
+const THRONE_HALL = drawnLayout({ round: 1, w: 34, d: 14, boxes: [[14, 0, 6, 4], [14, 10, 6, 4]] });
+/** The smallest map: no blocks, three gates a few steps apart, the shop and the bonfire between them. */
+const OUTPOST = drawnLayout({ round: 1, w: 18, d: 13 });
+// Their trees keep TREE_EDGE_CLEAR from every edge and wall, off the roads and away from the gates, start, signpost,
+// keeper and bonfire: The Ruins 2's four rooms have room for three, and The Outpost, all road, shop and bonfire, one.
+const TREES_RUINS1 = [[4, 4.4], [-4.6, -4.4], [-4.6, 4.4], [10.4, 2.2], [4, -2.4], [-9.4, -4.4]] as const;
+const TREES_RUINS2 = [[7.6, -4.4], [-9.4, -2.2], [-9.4, 6.2]] as const;
+const TREES_RUINS3 = [[-6.6, 2.4], [-13.4, 2.4], [6.6, -4.4], [13.4, -4.4], [6.6, 2.4], [13.4, 2.4]] as const;
+const TREES_OUTPOST = [[-0.6, 1.4]] as const;
 
 export const PLAINS: Record<PlainsMap, MapSpec> = {
   plains1: {
@@ -1577,45 +1596,47 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
   },
   ruins1: {
     title: "The Ruins 1",
-    layout: FIRST_LAYOUT,
+    layout: GATEHOUSE.layout,
     recommended: [23, 27],
     monsters: ["bat", "bat", "skeleton"],
-    start: { x: -9.4, z: 6.4 },
+    start: GATEHOUSE.at(23.2, 3.6),
     portals: [
-      { to: "highlands2", ...NEAR_GATE, title: "The Highlands 2" },
-      { to: "ruins2", ...FAR_GATE, title: "The Ruins 2" },
+      { to: "highlands2", ...GATEHOUSE.at(22, 0.6), side: "N", title: "The Highlands 2" },
+      { to: "ruins2", ...GATEHOUSE.at(0.8, 8), side: "W", title: "The Ruins 2" },
     ],
-    signpost: { ...SIGNPOST_SPOT, quests: "ruins1" },
-    trees: fieldTrees("ruins1", ["pine", "round"], [[-5.2, -3.6], [0.4, -4.4], [6, -3.4], [-4.8, 0.6], [-1.8, 1.4], [4.4, 0.6], [6.4, 4.8]]),
+    signpost: { ...GATEHOUSE.at(25.2, 3.4), quests: "ruins1" },
+    trees: fieldTrees("ruins1", ["pine", "round"], TREES_RUINS1),
     maxKillsPerMinute: 20,
   },
   ruins2: {
     title: "The Ruins 2",
-    layout: FIRST_LAYOUT,
+    layout: FOUR_COURTS.layout,
     recommended: [27, 31],
     monsters: ["skeleton", "skeleton", "mummy"],
-    start: { x: -9.4, z: 6.4 },
+    // A unit west of the east arm's end (x 22.4), so you don't arrive under a wall's corner: walking up from there went nowhere.
+    start: FOUR_COURTS.at(21.4, 15.6),
     portals: [
-      { to: "ruins1", ...NEAR_GATE, title: "The Ruins 1" },
-      { to: "ruins3", ...FAR_GATE, title: "The Ruins 3" },
-      { to: "outpost", ...BRANCH_GATE, title: "The Outpost" },
+      { to: "ruins1", ...FOUR_COURTS.at(25.2, 15), side: "E", title: "The Ruins 1" },
+      { to: "ruins3", ...FOUR_COURTS.at(6, 19.2), side: "S", title: "The Ruins 3" },
+      { to: "outpost", ...FOUR_COURTS.at(6.4, 0.6), side: "N", title: "The Outpost" },
     ],
-    signpost: { ...SIGNPOST_SPOT, quests: "ruins2" },
-    trees: fieldTrees("ruins2", ["pine", "round"], [[-3.6, -4.2], [2.2, -3.2], [6.4, -4.4], [-5.6, -0.4], [-2.8, 2.2], [3, 1.4], [6.2, 4.6]]),
+    signpost: { ...FOUR_COURTS.at(22.6, 12.6), quests: "ruins2" },
+    trees: fieldTrees("ruins2", ["pine", "round"], TREES_RUINS2),
     maxKillsPerMinute: 20,
   },
   ruins3: {
     title: "The Ruins 3",
-    layout: FIRST_LAYOUT,
+    layout: THRONE_HALL.layout,
     recommended: [31, 35],
     monsters: ["mummy", "mummy", "stone-golem"],
-    start: { x: -9.4, z: 6.4 },
+    start: THRONE_HALL.at(5.6, 4.2),
     // A dead end (Daniel, 10 Dec: "the ruins 3 should lead to nothing else"): The Mountains are reached through The Outpost.
-    portals: [{ to: "ruins2", ...NEAR_GATE, title: "The Ruins 2" }],
-    signpost: { ...SIGNPOST_SPOT, quests: "ruins3" },
-    trees: fieldTrees("ruins3", ["pine", "round"], [[-5.4, -4.2], [-0.6, -3.4], [5.2, -2.4], [-4.6, 1.2], [-2.4, -0.8], [3.6, 2.6], [-4.2, 5.4]]),
+    portals: [{ to: "ruins2", ...THRONE_HALL.at(7, 0.6), side: "N", title: "The Ruins 2" }],
+    signpost: { ...THRONE_HALL.at(3.8, 3), quests: "ruins3" },
+    trees: fieldTrees("ruins3", ["pine", "round"], TREES_RUINS3),
     maxKillsPerMinute: 20,
-    boss: { kind: GOLEM_KING_KIND, banner: GOLEM_KING_BANNER, drops: GOLEM_KING_DROPS, dropChance: BOSS_DROP_CHANCE, weaponLevel: 30 },
+    // It wakes at the hall's far end and keeps to the hall: the antechamber and the passage are the hunters'.
+    boss: { kind: GOLEM_KING_KIND, banner: GOLEM_KING_BANNER, drops: GOLEM_KING_DROPS, dropChance: BOSS_DROP_CHANCE, weaponLevel: 30, at: THRONE_HALL.at(27, 7), keep: { minX: THRONE_HALL.at(20, 0).x, maxX: THRONE_HALL.at(34, 0).x, minZ: THRONE_HALL.at(0, 0).z, maxZ: THRONE_HALL.at(0, 14).z } },
   },
   mountains1: {
     title: "The Mountains 1",
@@ -1713,17 +1734,17 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
   },
   outpost: {
     title: "The Outpost",
-    layout: FIRST_LAYOUT,
+    layout: OUTPOST.layout,
     recommended: [30, null],
     monsters: [],
-    start: { x: -9.4, z: 6.4 },
-    // In the middle of the three maps it joins (Daniel, 10 Dec).
+    start: OUTPOST.at(9.6, 5.4),
+    // In the middle of the three maps it joins (Daniel, 10 Dec): The Ruins 2 below, The Mountains 1 above, The Highlands 3 east.
     portals: [
-      { to: "ruins2", ...NEAR_GATE, title: "The Ruins 2" },
-      { to: "mountains1", ...FAR_GATE, title: "The Mountains 1" },
-      { to: "highlands3", ...BRANCH_GATE, title: "The Highlands 3" },
+      { to: "ruins2", ...OUTPOST.at(4, 12.2), side: "S", title: "The Ruins 2" },
+      { to: "mountains1", ...OUTPOST.at(15, 0.6), side: "N", title: "The Mountains 1" },
+      { to: "highlands3", ...OUTPOST.at(17.2, 6.5), side: "E", title: "The Highlands 3" },
     ],
-    trees: fieldTrees("outpost", ["pine", "round"], [[-5.6, -3.6], [-1.2, -4.4], [4.4, -4.2], [7.8, -0.8], [5.4, 3.6], [-1.6, 1.6]]),
+    trees: fieldTrees("outpost", ["pine", "round"], TREES_OUTPOST),
     maxKillsPerMinute: 0,
     keeper: { x: DANIEL_KIM.x, z: DANIEL_KIM.z },
   },

@@ -16,6 +16,7 @@ import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
 import { person, UPGRADE_CRUSHER, UPGRADE_WHIRLER } from "../../lib/sweepSeedData.mjs";
 import { panInto } from "../../lib/plainsBossCheck.mjs";
+import { lineUp } from "../../lib/plainsLineUp.mjs";
 
 const arg = (name) => {
   const index = process.argv.indexOf(`--${name}`);
@@ -151,51 +152,6 @@ const movesOn = async (page, key, far, ms = 3000) => {
 };
 // A monster in its first second (SPAWN_MS in shared/plains.ts) can't be targeted: a charge passes over it.
 const SPAWN_MS = 1000;
-/** Steps with `keys` held for 150 ms on the room's clock. */
-const stepWith = async (page, keys) => {
-  for (const key of keys) await page.keyboard.down(key);
-  await page.waitForFunction((at) => window.seen.now >= at, (await page.evaluate(() => window.seen.now)) + 150);
-  for (const key of keys) await page.keyboard.up(key);
-};
-/**
- * Walks with the arrow keys until a monster a charge can hit (one past its first second) is straight east or west of
- * the Warrior, within the charge's reach, and the Warrior faces it. Returns which way, or null.
- */
-const lineUp = async (page) => {
-  // Which way ArrowUp walks on this camera: a short step tells.
-  const before = await page.evaluate(() => window.seen.me.z);
-  await page.keyboard.down("ArrowUp");
-  await page.waitForFunction((z) => Math.abs(window.seen.me.z - z) > 0.2, before, { timeout: 5000 });
-  await page.keyboard.up("ArrowUp");
-  const upIsMinusZ = (await page.evaluate(() => window.seen.me.z)) < before;
-  for (let tries = 0; tries < 120; tries++) {
-    const seen = await page.evaluate((spawnMs) => {
-      const me = window.seen.me;
-      const closest = window.seen.monsters.filter((m) => window.seen.now - m.bornAt >= spawnMs).map((m) => ({ dx: m.x - me.x, dz: m.z - me.z })).sort((a, b) => Math.hypot(a.dx, a.dz) - Math.hypot(b.dx, b.dz))[0] ?? null;
-      return { closest, heading: me.heading };
-    }, SPAWN_MS);
-    const m = seen.closest;
-    if (!m) {
-      await stepWith(page, ["ArrowRight"]);
-      continue;
-    }
-    const toward = m.dx > 0 ? "ArrowRight" : "ArrowLeft";
-    const away = m.dx > 0 ? "ArrowLeft" : "ArrowRight";
-    const ahead = Math.abs(m.dx);
-    if (Math.abs(m.dz) > CHARGE_SIDE) await stepWith(page, [(m.dz < 0) === upIsMinusZ ? "ArrowUp" : "ArrowDown"]);
-    else if (ahead > CHARGE_AHEAD.max) await stepWith(page, [toward]);
-    else if (ahead < CHARGE_AHEAD.min) await stepWith(page, [away]);
-    else {
-      // In place: east is heading π/2, west −π/2. Turn with a tap toward it if the Warrior faces elsewhere.
-      const want = m.dx > 0 ? Math.PI / 2 : -Math.PI / 2;
-      if (Math.abs(Math.atan2(Math.sin(seen.heading - want), Math.cos(seen.heading - want))) < 0.2) return toward;
-      await page.keyboard.down(toward);
-      await page.waitForFunction((want) => Math.abs(Math.atan2(Math.sin(window.seen.me.heading - want), Math.cos(window.seen.me.heading - want))) < 0.2, want, { timeout: 3000 }).catch(() => {});
-      await page.keyboard.up(toward);
-    }
-  }
-  return null;
-};
 
 try {
   // 1. Fortress, Crushing Blow and Stunning Charge.
@@ -229,7 +185,7 @@ try {
   let stunned = false;
   for (let tries = 0; tries < 3 && !stunned; tries++) {
     const chargeKey = await ringKey(crusher, "Stunning Charge");
-    if ((await lineUp(crusher)) === null) continue;
+    if ((await lineUp(crusher, "ruins2", { side: CHARGE_SIDE, ahead: CHARGE_AHEAD, spawnMs: SPAWN_MS })) === null) continue;
     await crusher.keyboard.press(chargeKey);
     stunned = await crusher.waitForFunction(() => document.querySelector('[data-testid="plains-dazed"]') !== null, undefined, { timeout: 2000 }).then(() => true, () => false);
   }
