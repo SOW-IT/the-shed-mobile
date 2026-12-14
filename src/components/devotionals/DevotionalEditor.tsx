@@ -1,5 +1,5 @@
 import { SignInPrompt } from "@/components/SignInPrompt";
-import { Btn, Card, IconButton, LoadingState, Muted, Screen, Segmented, Toast, type ToastState } from "@/components/ui";
+import { Btn, Card, EmptyState, IconButton, LoadingState, Muted, Screen, Segmented, Toast, type ToastState } from "@/components/ui";
 import { KeyboardScrollView, useKeyboardInset } from "@/hooks/useKeyboardInset";
 import { useOffline } from "@/hooks/useOffline";
 import {
@@ -330,9 +330,13 @@ export const DevotionalEditor = ({ date, onBack }: { date: string; onBack: () =>
   if (!validDate) {
     return (
       <Screen title="Devotionals" onBack={onBack}>
-        <Card>
-          <Muted>{dateCheck.ok ? "Invalid date." : dateCheck.error}</Muted>
-        </Card>
+        <EmptyState
+          icon="calendar-outline"
+          // A title, like every empty state's, so without the full stop.
+          title={(dateCheck.ok ? "Invalid date." : dateCheck.error).replace(/\.$/, "")}
+          message="Pick a day from Devotionals to log it."
+          action={{ label: "Back to Devotionals", onPress: onBack }}
+        />
       </Screen>
     );
   }
