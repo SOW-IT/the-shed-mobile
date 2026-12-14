@@ -125,7 +125,7 @@ export const WorldMapCard = ({
   const justDragged = useRef(false);
   // One record of the fingers for every touch on the map: where each went down, and the camera and fingers the touch
   // is measured from (`gripCamera`), kept here as well as in state so that two moves before the next render both count.
-  const hold = useRef<{ down: Finger[]; grip: Grip; dragging: boolean; lastTap: { at: Finger; time: number } | null }>({ down: [], grip: { camera, fingers: [] }, dragging: false, lastTap: null });
+  const hold = useRef<{ down: Finger[]; grip: Grip; camera: Camera; dragging: boolean; lastTap: { at: Finger; time: number } | null }>({ down: [], grip: { camera, fingers: [] }, camera, dragging: false, lastTap: null });
   const live = useRef({ camera, window, range, frame, turned });
   useEffect(() => {
     live.current = { camera, window, range, frame, turned };
@@ -171,8 +171,9 @@ export const WorldMapCard = ({
     const follow = (now: Finger[]) => {
       const held = hold.current;
       const view = live.current;
-      const next = gripCamera(held.grip, now, view.window, view.range);
+      const next = gripCamera(held.grip, held.camera, now, view.window, view.range);
       held.grip = next.grip;
+      held.camera = next.camera;
       setView({ frame: view.frame, camera: next.camera });
     };
     // One gesture for one finger or several: a drag and a pinch used to be two, each starting from its own camera.
@@ -186,7 +187,10 @@ export const WorldMapCard = ({
         if (still.length === 0) held.dragging = false;
         held.down = [...still, ...now.filter((f) => !still.some((d) => d.id === f.id))];
         // Until it is a drag the grip is where the fingers went down, so the map point under each stays under it.
-        if (!held.dragging) held.grip = { camera: live.current.camera, fingers: held.down };
+        if (!held.dragging) {
+          held.camera = live.current.camera;
+          held.grip = { camera: held.camera, fingers: held.down };
+        }
         else follow(now);
         if (now.length > 1 && !held.dragging) {
           held.dragging = true;

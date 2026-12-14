@@ -99,14 +99,17 @@ const sameFingers = (a: readonly Finger[], b: readonly Finger[]) => a.length ===
 /**
  * The camera for the fingers `now`, measured from where they were taken hold of (`grip`), not from the last event:
  * a browser sends each finger's move on its own, and step by step half a two-finger pan reads as a pinch, which the
- * zoom limit then cuts short (the map shrank 3% in a two-finger pan near the most zoom). The grip starts again from
- * here when a finger goes down or lifts, and when an edge stops the map, so dragging back moves it at once.
+ * zoom limit then cuts short (the map shrank 3% in a two-finger pan near the most zoom). When a finger goes down or
+ * lifts, the map stays where it is (`last`, the camera the last move gave) and the grip starts again from there: measured
+ * from the old grip with only the fingers left, lifting one finger of a pinch undid the pinch. It starts again when an
+ * edge stops the map too, so dragging back moves it at once.
  */
-export const gripCamera = (grip: Grip, now: readonly Finger[], window: Size, range: ZoomRange): { camera: Camera; grip: Grip } => {
+export const gripCamera = (grip: Grip, last: Camera, now: readonly Finger[], window: Size, range: ZoomRange): { camera: Camera; grip: Grip } => {
+  if (!sameFingers(grip.fingers, now)) return { camera: last, grip: { camera: last, fingers: now } };
   const free = fingersMove(grip.camera, grip.fingers, now, range);
   const camera = clampCamera(free, window);
   const stopped = camera.x !== free.x || camera.y !== free.y;
-  return { camera, grip: !sameFingers(grip.fingers, now) || stopped ? { camera, fingers: now } : grip };
+  return { camera, grip: stopped ? { camera, fingers: now } : grip };
 };
 
 /** Whether any finger is further than `DRAG_SLOP` from where it went down. */
