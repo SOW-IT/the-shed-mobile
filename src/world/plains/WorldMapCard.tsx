@@ -132,7 +132,7 @@ export const WorldMapCard = ({
   const justDragged = useRef(false);
   // One record of the fingers for every touch on the map: where each went down, and the camera and fingers the touch
   // is measured from (`gripCamera`), kept here as well as in state so that two moves before the next render both count.
-  const hold = useRef<{ down: Finger[]; grip: Grip; camera: Camera; dragging: boolean }>({ down: [], grip: gripOf(camera, []), camera, dragging: false });
+  const hold = useRef<{ down: Finger[]; grip: Grip; camera: Camera; last: Finger[]; dragging: boolean }>({ down: [], grip: gripOf(camera, []), camera, last: [], dragging: false });
   // The fingers of the moves since the last frame, followed once a frame: a browser sends each finger's move as an
   // event of its own, and between the two half a two-finger pan reads as a pinch (Fable on #954).
   const queued = useRef<{ frame: number | null; now: Finger[] | null }>({ frame: null, now: null });
@@ -191,13 +191,15 @@ export const WorldMapCard = ({
       const view = live.current;
       const outside = elsewhere.current;
       if (outside) {
+        // From where the fingers were when the camera changed, so this move counts too.
         elsewhere.current = null;
         held.camera = outside;
-        held.grip = gripOf(outside, now);
+        held.grip = gripOf(outside, held.last);
       }
       const next = gripCamera(held.grip, held.camera, now, view.window, view.range);
       held.grip = next.grip;
       held.camera = next.camera;
+      held.last = now;
       setView({ frame: view.frame, camera: next.camera });
     };
     const takeQueued = () => {
@@ -234,6 +236,7 @@ export const WorldMapCard = ({
           held.camera = elsewhere.current ?? live.current.camera;
           elsewhere.current = null;
           held.grip = gripOf(held.camera, now.length > 1 ? now : held.down);
+          held.last = held.grip.fingers.slice();
         } else follow(now);
         if (now.length > 1 && !held.dragging) {
           held.dragging = true;
