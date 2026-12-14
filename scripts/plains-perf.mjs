@@ -13,6 +13,8 @@ const USAGE = `node scripts/plains-perf.mjs <command> [options]
   room [--seconds 120]          the real PlainsRoom in Node: bytes a second to each phone, states a second
        [--players 1,4,20]       and step cost (mean and p95), whole states against changes only, 1 and 4
                                 players unless --players lists the counts
+       [--maps plains1,desert1] the maps to run (The Plains 1 and The Forest 1 unless given; The Desert 1,
+                                the biggest, is the plan's perf case: docs/plains/plans/map-layouts.md)
   latency [--samples 40000]     the hit-timing model: share of your basic hits shown on the impact frame,
                                 per class and link, the old lead (median + 60) against the new one
   stack --port <first> [--web]  a throwaway local stack on <first> and the next four ports: Convex backend
@@ -24,6 +26,7 @@ const USAGE = `node scripts/plains-perf.mjs <command> [options]
                                 commits, socket traffic and own basic hits, standing and fighting (walking to
                                 the nearest monster), with Reduce Motion off and on
       [--person archer]         beginner (armoured), archer, warrior, mage, rogue, or an email
+      [--map plains1]           the map to teleport to (a person of its level: --person with an email)
       [--runs 1] [--seconds 20] [--motion no-preference,reduce]
       [--cpu 1]                 slow the page's CPU this many times (4 is roughly a mid-range phone)
       [--profile]               a CPU profile of each span: the 30 functions with the most self time
@@ -129,7 +132,8 @@ const roomBench = async () => {
   };
   const rows = [];
   const counts = option("players")?.split(",").map(Number);
-  const cases = counts ? counts.flatMap((players) => [["plains1", players], ["forest1", players]]) : [["plains1", 1], ["plains1", 4], ["forest1", 4]];
+  const maps = option("maps")?.split(",");
+  const cases = counts || maps ? (maps ?? ["plains1", "forest1"]).flatMap((map) => (counts ?? [1, 4]).map((players) => [map, players])) : [["plains1", 1], ["plains1", 4], ["forest1", 4]];
   for (const [map, players] of cases) for (const delta of [false, true]) rows.push(await run(map, players, delta));
   console.table(rows);
 };
@@ -351,6 +355,7 @@ const webRun = async () => {
   const { hitAtMs } = await shared("shared/plains.ts");
   const fighters = { beginner: SWEEP_PEOPLE.leader, archer: person(CREEP_ARCHER).email, warrior: person(BEACH_PERSON).email, ...Object.fromEntries(Object.entries(CLASS_FIGHTERS).map(([job, index]) => [job, person(index).email])) };
   const who = option("person", "archer");
+  const map = option("map", "plains1");
   const email = fighters[who] ?? who;
   const job = who in fighters && who !== "beginner" ? who : undefined;
   const components = flag("components");
@@ -572,7 +577,10 @@ const webRun = async () => {
           await page.getByTestId("world-menu").waitFor();
           await page.getByTestId("world-menu-world-map").click();
         }
-        await page.getByTestId("world-map-spot-plains1").click();
+        // A map off the World map's window is clicked where it is: the board pans, it doesn't scroll.
+        const spot = page.getByTestId(`world-map-spot-${map}`);
+        if (map === "plains1") await spot.click();
+        else await spot.dispatchEvent("click");
         await page.getByTestId("teleport-yes").click();
         await page.getByTestId("plains-me").waitFor({ state: "attached" });
         await page.getByTestId("plains-connecting").waitFor({ state: "detached" });

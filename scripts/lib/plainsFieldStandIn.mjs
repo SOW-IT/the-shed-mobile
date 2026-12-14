@@ -31,6 +31,9 @@ export const STAND_IN_LOOKS = {
   mountains1: { sky: ["#e2e8ee", "#f3f5f7"], far: "peaks", hills: ["#a9b7a6", "#93a493"], ground: ["#c5d0bb", "#b8c5ae"], road: "#dacdc7", edge: "#8a8f88", ink: "#3c4046", bits: "alpine" },
   mountains2: { sky: ["#e2e7ee", "#f2f4f7"], far: "peaks", hills: ["#aab4bd", "#8f9ba8"], ground: ["#d0d8cc", "#c3ccbf"], road: "#e3dcd8", edge: "#949aa0", ink: "#3c4046", bits: "alpine" },
   mountains3: { sky: ["#e1e7ef", "#f2f4f7"], far: "peaks", hills: ["#b4bccb", "#9ba5b6"], ground: ["#dfe3e8", "#d2d7de"], road: "#eef0f3", edge: "#a3abb6", ink: "#3d424a", bits: "snowy" },
+  desert1: { sky: ["#cfe6ef", "#f4ead2"], far: "hills", hills: ["#ecd29c", "#e4bf7a"], ground: ["#f3d898", "#eccb84"], road: "#e3ad6a", edge: "#a47a45", ink: "#4a3a2a", bits: "dry" },
+  desert2: { sky: ["#d6e2df", "#f2e6cc"], far: "hills", hills: ["#e9c98e", "#e0b673"], ground: ["#f0cf8c", "#e8c27a"], road: "#e0a663", edge: "#9e7342", ink: "#4a3a2a", bits: "dry" },
+  desert3: { sky: ["#c8b3ad", "#ecc9a6"], far: "hills", hills: ["#e9ae6c", "#df9a58"], ground: ["#efb675", "#e6a663"], road: "#d98d4e", edge: "#8e5a32", ink: "#4a3328", bits: "dry" },
 };
 
 const BAND = 56;
@@ -234,6 +237,15 @@ const rock = (b, px, py, look, random) => {
   return `${cliff(b, px, py, look, random, ROCK_PAINT)}<g clip-path="url(#c${Math.round(x0)}x${Math.round(y0)})">${drifts.join("")}</g>`;
 };
 
+/** A desert mesa: a cliff of banded sandstone, its flat top lit along the upper edge. */
+const MESA_PAINT = { face: "#c47a4a", ledge: "#9f5b34", lit: "#dc9a68", crack: "#8a4d2c", boulder: "#cf8a5a", shine: "#e8b48a", foot: "#8f5232" };
+const mesa = (b, px, py, look, random) => {
+  const x0 = px(b.minX);
+  const y0 = py(b.minZ);
+  const w = (b.maxX - b.minX) * PICTURE_SCALE.across;
+  return `${cliff(b, px, py, look, random, MESA_PAINT)}<g clip-path="url(#c${Math.round(x0)}x${Math.round(y0)})"><rect x="${n(x0)}" y="${n(y0)}" width="${n(w)}" height="10" fill="#e9b27c"/></g>`;
+};
+
 /**
  * The stand-in for `spec` (a PLAINS map) drawn from `drawing` (its plan drawing) in `look`, as an SVG. `bonfire`: where
  * the room heals you on this map, if it does, drawn as the ring of stones it heals round; a keeper gets a shop tent.
@@ -257,6 +269,7 @@ export const standInSvg = (spec, drawing, look, { bonfire: fire } = {}) => {
     else if (kinds[i] === "wall") parts.push(wall(b, px, py, look));
     else if (kinds[i] === "cliff") parts.push(cliff(b, px, py, look, random));
     else if (kinds[i] === "rock") parts.push(rock(b, px, py, look, random));
+    else if (kinds[i] === "mesa") parts.push(mesa(b, px, py, look, random));
     else throw new Error(`${drawing.id}: no stand-in for a ${kinds[i]} block`);
   });
   // The Beach 2's plank bridge: the gap between its two inlet blocks, carrying the track across.

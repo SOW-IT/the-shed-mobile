@@ -3,7 +3,7 @@ appId: au.org.sow.theshed
 # The Ruins 1 and 2 on a phone, their walls and doorways in the field (docs/plains/DESIGN.md, "The Ruins and The
 # Outpost redrawn").
 # The screenshots are for a reviewer to look at, as the web check plains-map-layouts draws each layout over its field.
-# The check signs in as its own seeded Lv. 43 Warrior (flows/plains-map-sign-in.yaml), visits each map from the Garden
+# The check signs in as its own seeded Lv. 57 Warrior (flows/plains-map-sign-in.yaml), visits each map from the Garden
 # (flows/plains-map-visit.yaml), then signs the admin in again (flows/plains-map-sign-out.yaml). A visit takes about
 # 80 s on this Mac, so each iOS check takes at most two maps to stay inside verify's 300 s for one check: on 14 Dec,
 # all seven in one check ran out of time on the third.

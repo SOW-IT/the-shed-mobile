@@ -8,7 +8,6 @@ import {
   BOSS_FIRST_MIN_MS,
   gapAfter,
   hasMeadow,
-  GATE_SPOTS,
   isBossKind,
   levelToEnter,
   MAX_LEVEL,
@@ -128,7 +127,7 @@ describe("The Desert 1 to 3 (Daniel, 9 Dec: \"a new area to go from the highland
       expect(spec.trees.some((t) => t.kind === "cactus"), map).toBe(true);
       for (const tree of spec.trees) {
         expect(["cactus", "palm"]).toContain(tree.kind);
-        for (const gate of GATE_SPOTS) expect(distance(tree, gate), `${map} ${tree.id}`).toBeGreaterThanOrEqual(2.2);
+        for (const gate of spec.portals) expect(distance(tree, gate), `${map} ${tree.id}`).toBeGreaterThanOrEqual(2.2);
         expect(distance(tree, spec.start), `${map} ${tree.id}`).toBeGreaterThanOrEqual(2.2);
         if (spec.signpost) expect(distance(tree, spec.signpost), `${map} ${tree.id}`).toBeGreaterThan(SIGNPOST_REACH);
       }

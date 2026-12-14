@@ -33,9 +33,9 @@ describe("The Highlands 3 no longer joins The Desert 1 (Daniel, 11 Dec: \"for hi
   });
 
   test("the gates left: no hole where the Desert's stood. The Highlands 3 is drawn as an L, in at its foot and out west past the Giant Bull", () => {
-    const [near, far] = GATE_SPOTS;
     expect(PLAINS.highlands3.portals.map(({ to, side }) => ({ to, side }))).toEqual([{ to: "highlands2", side: "S" }, { to: "outpost", side: "W" }]);
-    expect(PLAINS.desert1.portals.map(({ x, z }) => ({ x, z }))).toEqual([near, far]);
+    // The Desert 1's two: in from The Mountains 3 on its south edge, on east to The Desert 2.
+    expect(PLAINS.desert1.portals.map(({ to, side }) => ({ to, side }))).toEqual([{ to: "mountains3", side: "S" }, { to: "desert2", side: "E" }]);
   });
 
   test("every map is still reachable from The Plains 1, and every gate has one back", () => {

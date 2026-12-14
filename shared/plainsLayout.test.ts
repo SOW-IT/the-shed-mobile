@@ -42,10 +42,7 @@ const replay = (map: PlainsMap) => {
 /** What each map did before it had a layout of its own (main at 2.17.108). A map's line goes when its shape changes. The Desert 2 and 3 were taken again for the vulture's 8,700 HP and the Sand Wyrm's 75,000 (a monster's HP is in the fingerprint): with the old HP they still gave f50f83d1 and 6000ead3. */
 const BEFORE: Partial<Record<PlainsMap, string>> = {
   plains1: "78254fed",
-  desert1: "169e348a",
   // Taken again for The Caverns 2's sinkhole (its hunter arrives through the last gate); without it it still gives 65fc7099.
-  desert2: "b42dd069",
-  desert3: "7bd6b429",
 };
 
 describe("a map's own layout (docs/plains/plans/map-layouts.md)", () => {
@@ -55,8 +52,8 @@ describe("a map's own layout (docs/plains/plans/map-layouts.md)", () => {
 
   // The Caverns 3's corners are rock, and The Caverns 4's hollow's (docs/plains/plans/caverns/layouts.mjs), and cliffs
   // fill The Highlands 1's top left and bottom right and all four of The Highlands 2's, and The Lantern Camp's are
-  // rock: their own test below.
-  const ROCK_CORNERED: readonly PlainsMap[] = ["caverns3", "caverns4", "highlands1", "highlands2", "cavecamp"];
+  // rock, and mesas cut off The Desert 3's: their own test below.
+  const ROCK_CORNERED: readonly PlainsMap[] = ["caverns3", "caverns4", "highlands1", "highlands2", "cavecamp", "desert3"];
   test.each(PLAINS_MAPS.filter((map) => !ROCK_CORNERED.includes(map)))("%s: you can walk to its edges and no further", (map) => {
     const { edges, blocks } = PLAINS[map].layout;
     const low = inBounds({ x: -FAR, z: -FAR }, map);
