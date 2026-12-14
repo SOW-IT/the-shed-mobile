@@ -268,6 +268,7 @@ const WATER: Record<Place, readonly Water[]> = {
   caverns2: [],
   caverns3: [],
   caverns4: [],
+  cavecamp: [],
   home: [],
   backyard: [],
 };
@@ -423,7 +424,7 @@ export const OBSTACLES = [
 ] as const;
 export type Obstacle = { id: string; x: number; z: number; rx: number; rz: number };
 
-export const PLACES = ["garden", "chapel", "campfire", "cafe", "beach", "library", "plains1", "plains2", "plains3", "forest1", "forest2", "forest3", "beach1", "beach2", "highlands1", "highlands2", "highlands3", "ruins1", "ruins2", "ruins3", "mountains1", "mountains2", "mountains3", "desert1", "desert2", "desert3", "outpost", "caverns1", "caverns2", "caverns3", "caverns4"] as const;
+export const PLACES = ["garden", "chapel", "campfire", "cafe", "beach", "library", "plains1", "plains2", "plains3", "forest1", "forest2", "forest3", "beach1", "beach2", "highlands1", "highlands2", "highlands3", "ruins1", "ruins2", "ruins3", "mountains1", "mountains2", "mountains3", "desert1", "desert2", "desert3", "outpost", "caverns1", "caverns2", "caverns3", "caverns4", "cavecamp"] as const;
 export type PublicPlace = (typeof PLACES)[number];
 export const HOME = "home";
 export const BACKYARD = "backyard";
@@ -464,6 +465,7 @@ export const PLACE_TITLES: Record<Place, string> = {
   caverns2: "The Caverns 2",
   caverns3: "The Caverns 3",
   caverns4: "The Caverns 4",
+  cavecamp: "The Lantern Camp",
   home: "Home",
   backyard: "Backyard",
 };
@@ -555,6 +557,7 @@ export const PLACE_OBSTACLES: Record<Place, readonly Obstacle[]> = {
   caverns2: [],
   caverns3: [],
   caverns4: [],
+  cavecamp: [],
   home: [],
   backyard: [...PLOT_OBSTACLES, ...PEN_OBSTACLES],
 };
@@ -669,10 +672,10 @@ export const PORTALS: Record<Place, readonly Portal[]> = {
   desert3: [{ to: "desert2", x: 0, z: 7 }],
   caverns1: [
     { to: "mountains3", x: 0, z: 7 },
-    { to: "caverns2", x: 0, z: -10 },
+    { to: "cavecamp", x: 0, z: -10 },
   ],
   caverns2: [
-    { to: "caverns1", x: 0, z: 7 },
+    { to: "cavecamp", x: 0, z: 7 },
     { to: "caverns3", x: 0, z: -10 },
     { to: "desert2", x: 3.2, z: 3 },
   ],
@@ -681,6 +684,10 @@ export const PORTALS: Record<Place, readonly Portal[]> = {
     { to: "caverns4", x: 0, z: -10 },
   ],
   caverns4: [{ to: "caverns3", x: 0, z: 7 }],
+  cavecamp: [
+    { to: "caverns1", x: 0, z: 7 },
+    { to: "caverns2", x: 0, z: -10 },
+  ],
   outpost: [
     { to: "ruins2", x: 0, z: 7 },
     { to: "mountains1", x: 0, z: -10 },
@@ -699,17 +706,19 @@ const leadsTo = (from: Place, to: Place) => PORTALS[from].some((pad) => pad.to =
 // lag Convex's) may still send someone through, so their travel is still accepted. It doesn't help released apps: the
 // room decides when you walk through a gate, so on one of those The Ruins 3's old far gate is only a drawing
 // (docs/plains/DESIGN.md, "The map's new links"). The same for The Highlands 3 and The Desert 1, joined until Daniel's
-// 11 Dec ask (CodeRabbit on #904).
+// 11 Dec ask (CodeRabbit on #904), and for The Caverns 1 and 2, joined until The Lantern Camp went between them (14 Dec).
 const OLD_WAYS: readonly (readonly [Place, Place])[] = [
   ["garden", "beach"],
   ["ruins3", "mountains1"],
   ["mountains1", "ruins3"],
   ["highlands3", "desert1"],
   ["desert1", "highlands3"],
+  ["caverns1", "caverns2"],
+  ["caverns2", "caverns1"],
 ];
 const oldWay = (from: Place, to: Place) => OLD_WAYS.some(([a, b]) => a === from && b === to);
 
-export const FIELD_PLACES = ["plains1", "plains2", "plains3", "forest1", "forest2", "forest3", "beach1", "beach2", "highlands1", "highlands2", "highlands3", "ruins1", "ruins2", "ruins3", "mountains1", "mountains2", "mountains3", "desert1", "desert2", "desert3", "outpost", "caverns1", "caverns2", "caverns3", "caverns4"] as const satisfies readonly Place[];
+export const FIELD_PLACES = ["plains1", "plains2", "plains3", "forest1", "forest2", "forest3", "beach1", "beach2", "highlands1", "highlands2", "highlands3", "ruins1", "ruins2", "ruins3", "mountains1", "mountains2", "mountains3", "desert1", "desert2", "desert3", "outpost", "caverns1", "caverns2", "caverns3", "caverns4", "cavecamp"] as const satisfies readonly Place[];
 const isField = (place: Place) => (FIELD_PLACES as readonly Place[]).includes(place);
 
 const OLD_APPS_SEE: Partial<Record<Place, Place>> = Object.fromEntries(FIELD_PLACES.map((field) => [field, WORLD_PLACE]));
@@ -854,6 +863,7 @@ export const SEATS: Record<Place, readonly Seat[]> = {
   caverns2: [],
   caverns3: [],
   caverns4: [],
+  cavecamp: [],
   home: [],
   backyard: [],
 };
@@ -903,6 +913,7 @@ export const STANDS: Record<Place, readonly Stand[]> = {
   caverns2: [],
   caverns3: [],
   caverns4: [],
+  cavecamp: [],
   home: [],
   backyard: [],
 };
@@ -1532,6 +1543,20 @@ export const WILFRED = {
     pantsColour: 2,
     favourite: 2,
   } satisfies Look,
+} as const;
+
+/**
+ * Wilfred Teh again, at his stall in The Lantern Camp (Daniel, 14 Dec 2026: "have wilfred sell weapons and armour for lvl
+ * 60+"): the same look as in the Garden, his own id. Left of the campfire, clear of both gates and the chat.
+ */
+export const WILFRED_CAMP = {
+  id: "npc:wilfred-camp",
+  name: WILFRED.name,
+  place: "cavecamp",
+  x: -4.6,
+  z: 3.8,
+  heading: 0.5,
+  look: WILFRED.look,
 } as const;
 
 export const JOSH_QUEK = {

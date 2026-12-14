@@ -479,7 +479,7 @@ export const placeDecor = (rand: () => number, roads: readonly Road[]): Decor[] 
 /** In the open sea below the inset, which The Caverns 4 took the compass's old spot for. */
 export const COMPASS = { x: 66, y: 205, r: 30 };
 export const CLOUDS: readonly (P & { size: number })[] = [
-  { x: 500, y: 20, size: 1.5 },
+  { x: 580, y: 16, size: 1.5 },
   { x: 40, y: 330, size: 1.2 },
   { x: 92, y: 272, size: 1.1 },
   { x: 745, y: 300, size: 1.4 },

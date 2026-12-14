@@ -451,7 +451,8 @@ export const saveHud = mutation({
   },
 });
 
-const keeperArg = v.optional(v.union(v.literal("wilfred"), v.literal("danielkim")));
+/** `wilfredcamp` (Wilfred in The Lantern Camp) is new: released apps only ever send the other two, or none. */
+const keeperArg = v.optional(v.union(v.literal("wilfred"), v.literal("danielkim"), v.literal("wilfredcamp")));
 
 /** What a shop says when you're short: "You need 1 more SOW coin." */
 const moreCoins = (short: number) => `You need ${short} more SOW coin${short === 1 ? "" : "s"}.`;
@@ -513,7 +514,7 @@ export const buyGear = mutation({
     if ((gear[item] ?? 0) > 0) throw new ConvexError(`You already have the ${GEAR[item].name.toLowerCase()}.`);
     const lockedTo = classLockOf(item, jobOf(row.job));
     if (lockedTo) throw new ConvexError(`Only ${JOBS[lockedTo].name}s can buy the ${GEAR[item].name.toLowerCase()}.`);
-    if (!sellsGear(keeper, item)) throw new ConvexError(soldElsewhere(keeper));
+    if (!sellsGear(keeper, item)) throw new ConvexError(soldElsewhere(keeper, (other) => sellsGear(other, item)));
     const price = GEAR[item].price;
     const wallet = await ensureWallet(ctx, me.email, now);
     if (wallet.balance < price) throw new ConvexError(moreCoins(price - wallet.balance));
@@ -608,7 +609,7 @@ export const buyPotions = mutation({
   handler: async (ctx, { potion, packs, keeper = "wilfred" }) => {
     const me = await atKeeper(ctx, keeper);
     if (!isPotionId(potion) || !POTIONS[potion].onSale) throw new ConvexError(`${keeperFirstName(keeper)} doesn't sell that.`);
-    if (!sellsPotion(keeper, potion)) throw new ConvexError(soldElsewhere(keeper));
+    if (!sellsPotion(keeper, potion)) throw new ConvexError(soldElsewhere(keeper, (other) => sellsPotion(other, potion)));
     if (!Number.isSafeInteger(packs) || packs < 1) throw new ConvexError("Pick how many packs to buy.");
     const now = Date.now();
     const row = await ensureProfile(ctx, me.email, now);

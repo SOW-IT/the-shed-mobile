@@ -2630,6 +2630,45 @@ PR 4 of `docs/plains/plans/caverns.md`'s build plan; its "As built (PR 4)" says 
 - **Older apps**: they can't enter The Caverns, so none of this reaches them, except someone in a Crystal helmet,
   whom an older phone draws bare-headed (`gearSeen`).
 
+## The Lantern Camp as built (14 Dec 2026, `feat/plains-cavern-rest`)
+
+Daniel, 14 Dec 2026, 8:21pm: "also, between caverns 1 and 2, add a resting place similar to the outpost but for lvl 50+
+and have wilfred sell weapons and armour for lvl 60+".
+
+- **The map** (`PLAINS.cavecamp`, "The Lantern Camp", `CAVE_CAMP` in `shared/plains.ts`): 26 x 16, one chamber with
+  rock in its four corners, `recommended: [50, null]`, no monsters, signpost, quests or boss, `maxKillsPerMinute: 0`,
+  two stalagmites. No `cave` spec: its lanterns light it, so it isn't dark. A teleport sets you down by the campfire,
+  with Wilfred in view. The name is ours, and the id `cavecamp` stays if Daniel renames it.
+- **Gates.** The Caverns 1's west gate now leads to the camp (was The Caverns 2); the camp's east gate leads back and
+  its west gate on to The Caverns 2, whose east gate leads back to the camp (was The Caverns 1). The Desert 2's sinkhole
+  still goes straight to The Caverns 2. A gate takes anyone in (`walksInAtAnyLevel`, as The Outpost); a teleport needs
+  Lv. 50. The World's `PORTALS` follow, and `OLD_WAYS` keeps The Caverns 1 to 2 and back accepted by Convex for a room
+  still on the old gates.
+- **Older apps.** The Caverns 1 is layout round 3 and The Caverns 2 round 2, so a phone with their old gates is turned
+  away from those two rooms to update (`wrongLayout`), rather than walk into a camp it can't draw. Elsewhere they see
+  the camp as the Garden (`OLD_APPS_SEE`), as every new map.
+- **The campfire** (`CAMPFIRE` in `shared/plainsFountain.ts`, (0, -2.6)) heals by the fountain's rule, as The
+  Outpost's bonfire (`HEALING_SPOTS`).
+- **Wilfred's stall** (`WILFRED_CAMP` in `shared/world.ts`, keeper `wilfredcamp` in `shared/plainsShops.ts`): Wilfred
+  Teh's name and look, his own id, at (-4.6, 3.8), solid like a trunk. Tap him for Weapons, Armour, Potions and Sell (no
+  Class tab: a class is reset in the Garden). He sells every piece from Lv. 60 (`CAMP_GEAR_LEVEL`): today the Sunforged
+  set, which Daniel Kim keeps selling too, and any Lv. 60+ piece added later. Potions: the Garden Wilfred's three. A
+  refusal names the first other keeper who sells the thing (`soldElsewhere(keeper, sells)`), or says nobody here does.
+- **Convex.** `keeperArg` takes `"wilfredcamp"` as well: additive, released apps never send it. No schema change.
+- **World map.** Its own one-place region, underground, in the inset between The Caverns 1 and 2. Five names in one
+  row don't fit between the board's edge and the coast below the Desert, so the inset now fills the board's top-left
+  corner (0, 0 to 434, 150) and its spots go up and down by turns, 86 apart; The Caverns' name moved to the inset's
+  foot, and zoomed out to the sea off its top-right corner (beside "Camp" it read "Camp Caverns" on the iOS run). A spot's name now takes its own width in `spotBoxes` (it was 74 for every name, so the tests passed while the
+  first try's names ran into each other on the web). Zoomed out, a spot's short name is its title's last word ("Camp").
+- **Art.** `field-cave-camp.jpg` is a stand-in from `scripts/plains-cave-art.mjs`: a Caverns floor with the campfire,
+  bedrolls, five lanterns and Wilfred's rug and chest. Owed a repaint with the other Caverns stand-ins. No new item art:
+  the Lv. 60 gear had its art already.
+- **Tests.** `shared/plainsCaveCamp.test.ts` (no monsters, the gates, a walk from The Caverns 1 through the camp to The
+  Caverns 2 and all the way back, the campfire, Wilfred's spot), `shared/plainsShops.test.ts` (his list),
+  `convex/plains.test.ts` ("Wilfred in The Lantern Camp": the Lv. 50 teleport, the walk's trips, a Sunforged buy and the
+  refusals). Verify: `plains-cave-camp` (web: World map, teleport, buy a Sunforged helmet and sell it back, the gates to
+  The Caverns 2 and 1) and its iOS check (the camp and Wilfred's shop on a phone).
+
 ## The Plains 2 and 3 redrawn (13 Dec 2026, `feat/plains-map-plains-2-3`)
 
 The first maps through the whole pipeline of `docs/plains/plans/map-layouts.md`: layout, guide, painted field,

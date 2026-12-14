@@ -7,7 +7,15 @@ const places = Object.keys(SPOTS) as MapPlace[];
 type Box = { left: number; right: number; top: number; bottom: number };
 const box = (place: MapPlace, half: number, from: number, to: number): Box => ({ left: SPOTS[place].x - half, right: SPOTS[place].x + half, top: SPOTS[place].y + from, bottom: SPOTS[place].y + to });
 const hereTag = (place: MapPlace) => box(place, SPOT_HALF_WIDTH, -SPOT_ABOVE, -23);
-const labels = (place: MapPlace) => [box(place, 14, -14, 14), box(place, 37, 18, 34), box(place, 25, 34, SPOT_BELOW)];
+const titleOf = (place: MapPlace) => (place === "garden" ? "The Garden" : PLAINS[place].title);
+/**
+ * The name as wide as it is drawn: about 6.2 points a letter at its 12-point bold (measured on the web: "The Caverns 3"
+ * is 80 wide), and never less than the 74 the label was first given. With a fixed 74 the five Caverns names ran into
+ * each other while this passed.
+ */
+const NAME_LETTER = 6.2;
+const nameHalf = (place: MapPlace) => Math.max(37, (titleOf(place).length * NAME_LETTER) / 2);
+const labels = (place: MapPlace) => [box(place, 14, -14, 14), box(place, nameHalf(place), 18, 34), box(place, 25, 34, SPOT_BELOW)];
 const boxOf = (place: MapPlace) => box(place, SPOT_HALF_WIDTH, -SPOT_ABOVE, SPOT_BELOW);
 const apart = (a: Box, b: Box) => a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top;
 
@@ -24,8 +32,7 @@ describe("the World map's layout", () => {
 
   test("no region's name covers a spot or its 'You are here' tag, and every area of more than one place has one", () => {
     for (const region of REGIONS) {
-      // The Caverns has one map so far, and its name heads its inset all the same.
-      expect(region.titleAt === null, region.title).toBe(region.places.length === 1 && region.ground !== "caverns");
+      expect(region.titleAt === null, region.title).toBe(region.places.length === 1);
       if (!region.titleAt) continue;
       const { x, y } = region.titleAt;
       const title: Box = { left: x - 32, right: x + 32, top: y, bottom: y + 12 };

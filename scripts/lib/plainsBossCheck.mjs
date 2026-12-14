@@ -43,6 +43,11 @@ const SPOT_MARGIN_PX = 28;
 // Where the Warrior stands for moves made only from further off (the Golem King's boulders, 3 to 7 units): up close a
 // boss with a stomp always stomps once it can (shared/plains.ts, the stomp before pickMove), so those never come.
 const FAR_BAND = { min: 4, max: 6.5 };
+// A boss gives up on whoever stays more than 8 units off for 5 s (shared/plains.ts, GIVE_UP_DISTANCE and GIVE_UP_MS),
+// and the room doesn't tell phones whom it chases. Held off behind The Caverns 4's rock, the Warrior lost the Crystal
+// Spider so and watched it for the rest of the run, no web and no lights out (#951's CI). So with no move begun for
+// twice a boss's longest gap between moves (BOSS_MOVE_GAP_MS, 6 s), the Warrior walks back up and hits it again.
+const QUIET_MS = 12_000;
 // The Warrior drinks below this. While it waits a minute or more for the boss, the map's own monsters hit it again and
 // again: a Lv. 50 one could meet the Great Yeti half beaten and fall before a far move came (#920's CI).
 const DRINK_BELOW_HP = 400;
@@ -372,13 +377,23 @@ export const meetBoss = async ({ base, who, name, map, title, kind, label, banne
       if (!walkedUp) await expect(page, `"${label}" shows over it`, page.getByText(label, { exact: true }).first().waitFor({ state: "attached", timeout: 5000 }).then(() => true, () => false));
       walkedUp = true;
       // A boss makes moves only at whoever it chases, and it chases whoever hit it (shared/plains.ts): so a hit first.
-      const fullHp = await page.evaluate(() => window.seen.boss?.hp ?? null);
+      let fullHp = await page.evaluate(() => window.seen.boss?.hp ?? null);
       let provoked = false;
       let attacking = false;
+      let lastMoveAt = Date.now();
       while (seen.size < moves.length && Date.now() < until && !(await page.evaluate(() => window.seen.me?.dead === true || window.seen.boss === null))) {
         const left = moves.filter((move) => !seen.has(move));
         await drinkIfHurt(page);
-        provoked ||= (await page.evaluate(() => window.seen.boss?.hp ?? null)) < fullHp;
+        const { hp, moving } = await page.evaluate(() => ({ hp: window.seen.boss?.hp ?? null, moving: window.seen.boss?.move != null || window.seen.boss?.stompAt != null }));
+        if (moving) lastMoveAt = Date.now();
+        provoked ||= hp < fullHp;
+        if (provoked && !attacking && Date.now() - lastMoveAt > QUIET_MS) {
+          console.log(`no move for ${QUIET_MS / 1000} s while holding off: walking back up to hit it again`);
+          if (!(await walkUpTo(page, minusZ, until))) break;
+          fullHp = await page.evaluate(() => window.seen.boss?.hp ?? null);
+          provoked = false;
+          lastMoveAt = Date.now();
+        }
         // Once hit, far moves first, kept FAR_BAND off and not attacking, while the Warrior is still whole: up close
         // the boss's touch and slam beat it sooner. Then the attack held, so it closes in.
         if (provoked && left.some((move) => farMoves.includes(move))) {

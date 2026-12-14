@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { addFighter, advance, GATE_SPOTS, maxHp, newField, newFighter, PLAINS, PLAINS_MAPS, STEP_MS, type Field, type FieldEvent, type PlainsMap } from "./plains";
-import { BONFIRE, FOUNTAIN, FOUNTAIN_EVERY_MS, FOUNTAIN_REACH, HEALING_SPOTS, healingSpotAt, healPerTick, byFountain } from "./plainsFountain";
+import { BONFIRE, CAMPFIRE, FOUNTAIN, FOUNTAIN_EVERY_MS, FOUNTAIN_REACH, HEALING_SPOTS, healingSpotAt, healPerTick, byFountain } from "./plainsFountain";
 import { DANIEL_KIM, PORTALS, WORLD_PLACE } from "./world";
 
 const START = 50_000;
@@ -60,6 +60,7 @@ describe("The Outpost's bonfire heals like the Garden's fountain (Daniel, 11 Dec
     expect(HEALING_SPOTS).toEqual([
       { place: WORLD_PLACE, ...FOUNTAIN, reach: FOUNTAIN_REACH },
       { place: "outpost", ...BONFIRE, reach: FOUNTAIN_REACH },
+      { place: "cavecamp", ...CAMPFIRE, reach: FOUNTAIN_REACH },
     ]);
     expect(healingSpotAt("outpost", BONFIRE)?.place).toBe("outpost");
     expect(healingSpotAt("outpost", { x: BONFIRE.x + FOUNTAIN_REACH + 0.01, z: BONFIRE.z })).toBeNull();

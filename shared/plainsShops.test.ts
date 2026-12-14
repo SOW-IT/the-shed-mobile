@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { GEAR, GEAR_IDS, STARTER_SWORD } from "./plainsGear";
 import { POTION_IDS } from "./plainsPotions";
 import { fieldKeeperIn, gearSellerOf, gearSoldBy, GEAR_KEEPERS, keeperFirstName, potionsSoldBy, sellsGear, sellsPotion, soldElsewhere } from "./plainsShops";
-import { DANIEL_KIM } from "./world";
+import { DANIEL_KIM, WILFRED_CAMP } from "./world";
 
 describe("who sells what (Daniel, 8 Dec, Q11 and Q15)", () => {
   test("Daniel Kim sells every piece from Lv. 30 and Wilfred Teh every piece below it, and nobody sells the Starter sword, nor the Crystal helmet only the Crystal Spider gives", () => {
@@ -28,6 +28,14 @@ describe("who sells what (Daniel, 8 Dec, Q11 and Q15)", () => {
     expect(gearSoldBy("danielkim", "body")).toEqual(["runed-plate", "obsidian-plate", "dragonscale-plate", "sunforged-plate"]);
   });
 
+  test("Wilfred in The Lantern Camp sells the weapons and armour from Lv. 60, the Sunforged set Daniel Kim also sells (Daniel, 14 Dec 2026)", () => {
+    expect(gearSoldBy("wilfredcamp", "sword")).toEqual(["sunstrike-bow", "sunfang-dagger", "sunforged-greatsword", "sunfire-staff"]);
+    expect(gearSoldBy("wilfredcamp", "helmet")).toEqual(["sunforged-helmet"]);
+    expect(gearSoldBy("wilfredcamp", "body")).toEqual(["sunforged-plate"]);
+    for (const id of GEAR_IDS) expect(sellsGear("wilfredcamp", id), id).toBe(GEAR[id].level >= 60 && id !== "crystal-helmet");
+    expect(potionsSoldBy("wilfredcamp")).toEqual(potionsSoldBy("wilfred"));
+  });
+
   test("Wilfred keeps the Starter sword on his list to equip, though it isn't for sale", () => {
     expect(gearSoldBy("wilfred", "sword")[0]).toBe(STARTER_SWORD);
   });
@@ -39,14 +47,22 @@ describe("who sells what (Daniel, 8 Dec, Q11 and Q15)", () => {
     expect(POTION_IDS.filter((id) => !sellsPotion("wilfred", id) && sellsPotion("danielkim", id))).toEqual(["elixir", "grand-elixir"]);
   });
 
-  test("a refusal names the keeper who does sell it, and where", () => {
-    expect(soldElsewhere("wilfred")).toBe("Daniel Kim sells that in The Outpost.");
-    expect(soldElsewhere("danielkim")).toBe("Wilfred Teh sells that in The Garden.");
+  test("a refusal names the first other keeper who does sell it, and where, or says nobody here does", () => {
+    const gear = (id: (typeof GEAR_IDS)[number]) => (other: (typeof GEAR_KEEPERS)[number]) => sellsGear(other, id);
+    expect(soldElsewhere("wilfred", gear("runed-helmet"))).toBe("Daniel Kim sells that in The Outpost.");
+    expect(soldElsewhere("wilfred", gear("sunforged-helmet"))).toBe("Daniel Kim sells that in The Outpost.");
+    expect(soldElsewhere("danielkim", gear("steel-helmet"))).toBe("Wilfred Teh sells that in The Garden.");
+    expect(soldElsewhere("wilfredcamp", gear("dragonscale-helmet"))).toBe("Daniel Kim sells that in The Outpost.");
+    expect(soldElsewhere("wilfredcamp", gear("steel-helmet"))).toBe("Wilfred Teh sells that in The Garden.");
+    expect(soldElsewhere("wilfredcamp", (other) => sellsPotion(other, "elixir"))).toBe("Daniel Kim sells that in The Outpost.");
+    expect(soldElsewhere("danielkim", gear("crystal-helmet"))).toBe("Daniel doesn't sell that.");
     expect(keeperFirstName("danielkim")).toBe("Daniel");
+    expect(keeperFirstName("wilfredcamp")).toBe("Wilfred");
   });
 
   test("the keeper standing in a field: Daniel Kim in The Outpost, nobody elsewhere", () => {
     expect(fieldKeeperIn("outpost")).toBe(DANIEL_KIM);
+    expect(fieldKeeperIn("cavecamp")).toBe(WILFRED_CAMP);
     expect(fieldKeeperIn("highlands1")).toBeNull();
     expect(fieldKeeperIn("garden")).toBeNull();
   });

@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { DANIEL_KIM, FARMER, JOSH_QUEK, NPC, WILFRED } from "../../shared/world";
+import { DANIEL_KIM, FARMER, JOSH_QUEK, NPC, WILFRED, WILFRED_CAMP } from "../../shared/world";
 import { FARM_OFFERS_FROM, KEEPER_JOB, KEEPERS, SHOP_TABS } from "./shopTabs";
 
 test("Sijin sells furniture and wallpaper only, and Josh everything for the farm, animals too", () => {
@@ -17,7 +17,10 @@ test("Sijin sells furniture and wallpaper only, and Josh everything for the farm
   expect(KEEPERS.joshq).toBe(JOSH_QUEK);
   expect(KEEPERS.danielkim).toBe(DANIEL_KIM);
   expect(DANIEL_KIM.place).toBe("outpost");
-  expect(KEEPER_JOB).toEqual({ sijin: "mage", josh: "archer", wilfred: "rogue", joshq: "warrior", danielkim: "warrior" });
+  expect(SHOP_TABS.wilfredcamp.map((tab) => tab.id)).toEqual(["swords", "armour", "potions", "sell"]);
+  expect(KEEPERS.wilfredcamp).toBe(WILFRED_CAMP);
+  expect(WILFRED_CAMP).toMatchObject({ name: WILFRED.name, place: "cavecamp", look: WILFRED.look });
+  expect(KEEPER_JOB).toEqual({ sijin: "mage", josh: "archer", wilfred: "rogue", joshq: "warrior", danielkim: "warrior", wilfredcamp: "rogue" });
 });
 
 test("plot, coop and barn offers come from Josh, in the Garden", () => {
