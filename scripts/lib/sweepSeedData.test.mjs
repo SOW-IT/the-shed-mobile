@@ -12,6 +12,7 @@ import { pointsLeft } from "../../shared/plainsSkills";
 import { MAX_REPEAT } from "./verifyChecks.mjs";
 import {
   BAG_EQUIP_PERSON,
+  BEACH_PEOPLE,
   BEACH_PERSON,
   FENCE_PERSON,
   HEAL_PAIRS,
@@ -220,7 +221,7 @@ describe("the backyard", () => {
 
 describe("the Plains checks' fighters", () => {
   test("each check signs in as its own fighter, so checks sharing one backend never move each other's gear, HP or potions", () => {
-    const fighters = [BAG_EQUIP_PERSON, BEACH_PERSON, HIGHLANDS_PERSON, FENCE_PERSON, CLASSED_PERSON, CREEP_ARCHER, POTION_PERSON, HP_WATCHER, ...HURT_PEOPLE, ...FOUNTAIN_PEOPLE, LEVEL_UP_WATCHER, ...LEVEL_UP_PEOPLE, MAP_ZOOM_PERSON, ...HEAL_PAIRS.flatMap(({ mage, friend }) => [mage, friend]), SKILLS_BEGINNER, SKILLS_CLASSED, SKILLS_SPENDER, SKILLS_MAXED, QUEST_KILLER, KIT_PERSON, KIT_BEGINNER, ...UPGRADE_CHOOSERS, UPGRADE_LOCKED, UPGRADE_CASTER, UPGRADE_WARPER, UPGRADE_NOVA, UPGRADE_TRIPLE, UPGRADE_PIERCER, UPGRADE_STABBER, UPGRADE_BACKSTABBER, UPGRADE_CRUSHER, UPGRADE_WHIRLER, BOSS_MONKEY_FIGHTER, BOSS_BULL_FIGHTER, RUINS_PERSON, BOSS_GOLEM_FIGHTER, RUINS_IOS_PERSON, MOUNTAINS_PERSON, BOSS_YETI_FIGHTER, MOUNTAINS_IOS_PERSON, TOP_GEAR_PERSON, TOP_GEAR_IOS_PERSON, DESERT_PERSON, CAVERNS_PERSON, CAVERNS_IOS_PERSON, OUTPOST_BUYER, OUTPOST_WALKER, OUTPOST_IOS_PERSON, ...FLYERS_PEOPLE, ...BONFIRE_PEOPLE, ...CHARGE_PEOPLE, CAVERNS_DEEP_PERSON, CAVERNS_DEEP_IOS_PERSON, CRYSTAL_SPIDER_FIGHTER, CAVERNS_FOUR_IOS_PERSON, MAP_LAYOUTS_PERSON, MAP_LAYOUTS_IOS_PERSON];
+    const fighters = [BAG_EQUIP_PERSON, ...BEACH_PEOPLE, HIGHLANDS_PERSON, FENCE_PERSON, CLASSED_PERSON, CREEP_ARCHER, POTION_PERSON, HP_WATCHER, ...HURT_PEOPLE, ...FOUNTAIN_PEOPLE, LEVEL_UP_WATCHER, ...LEVEL_UP_PEOPLE, MAP_ZOOM_PERSON, ...HEAL_PAIRS.flatMap(({ mage, friend }) => [mage, friend]), SKILLS_BEGINNER, SKILLS_CLASSED, SKILLS_SPENDER, SKILLS_MAXED, QUEST_KILLER, KIT_PERSON, KIT_BEGINNER, ...UPGRADE_CHOOSERS, UPGRADE_LOCKED, UPGRADE_CASTER, UPGRADE_WARPER, UPGRADE_NOVA, UPGRADE_TRIPLE, UPGRADE_PIERCER, UPGRADE_STABBER, UPGRADE_BACKSTABBER, UPGRADE_CRUSHER, UPGRADE_WHIRLER, BOSS_MONKEY_FIGHTER, BOSS_BULL_FIGHTER, RUINS_PERSON, BOSS_GOLEM_FIGHTER, RUINS_IOS_PERSON, MOUNTAINS_PERSON, BOSS_YETI_FIGHTER, MOUNTAINS_IOS_PERSON, TOP_GEAR_PERSON, TOP_GEAR_IOS_PERSON, DESERT_PERSON, CAVERNS_PERSON, CAVERNS_IOS_PERSON, OUTPOST_BUYER, OUTPOST_WALKER, OUTPOST_IOS_PERSON, ...FLYERS_PEOPLE, ...BONFIRE_PEOPLE, ...CHARGE_PEOPLE, CAVERNS_DEEP_PERSON, CAVERNS_DEEP_IOS_PERSON, CRYSTAL_SPIDER_FIGHTER, CAVERNS_FOUR_IOS_PERSON, MAP_LAYOUTS_PERSON, MAP_LAYOUTS_IOS_PERSON];
     expect(new Set(fighters).size).toBe(fighters.length);
   });
 
@@ -263,9 +264,15 @@ describe("the Plains checks' fighters", () => {
     expect(row.equipped).toBeUndefined();
   });
 
-  test("the Beach check's fighter is a Lv. 15 Warrior, high enough to teleport to The Beach 2", () => {
-    const row = rows().plainsProfiles.find((profile) => profile.email === person(BEACH_PERSON).email);
-    expect(row).toMatchObject({ level: 15, job: "warrior", equipped: { sword: "apprentice-greatsword" } });
+  test("the Beach check has a Lv. 15 Warrior for every run verify can make of it, high enough to teleport to The Beach 2, at full HP", () => {
+    expect(BEACH_PEOPLE).toHaveLength(MAX_REPEAT);
+    expect(BEACH_PEOPLE[0]).toBe(BEACH_PERSON);
+    expect(new Set(BEACH_PEOPLE).size).toBe(MAX_REPEAT);
+    for (const i of BEACH_PEOPLE) {
+      const row = rows().plainsProfiles.find((profile) => profile.email === person(i).email);
+      expect(row, `person ${i}`).toMatchObject({ level: 15, job: "warrior", equipped: { sword: "apprentice-greatsword" } });
+      expect(row.hp, `person ${i}`).toBeUndefined();
+    }
   });
 
   test("the Highlands check's fighter is a Lv. 24 Warrior, high enough to teleport to The Highlands 3", () => {

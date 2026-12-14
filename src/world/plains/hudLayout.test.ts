@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { OPENING_HEIGHT } from "./worldMapLayout";
-import { ULTIMATE_SIZE, ATTACK_BOTTOM, ATTACK_NUDGE, ATTACK_SIZE, barsHalfWidth, barsSpan, clashes, minimapFit, NOTICE_HEIGHT, NOTICE_MIN_WIDTH, noticeSpan, noticeSpot, defaultSpots, fitSpots, HUD_GRID, HUD_PIECES, LABEL_WIDTH, labelSpot, mapWindowHeight, mapWindowWidth, POTION_BOTTOM, POTION_RING_SIZE, POTIONS_LIFT, placeSpot, POTIONS_RIGHT, shownSpots, potionsLifted, portalInView, SKILL_BOX_SIZE, snapSpot, spotBounds, spotOf, type HudLayout, type HudScreen, SKILL_EDGE, SKILL_RING_SIZE, SKILL_RINGS, worldBoardWidth, worldMapZoom } from "./hudLayout";
+import { ULTIMATE_SIZE, ATTACK_BOTTOM, ATTACK_NUDGE, ATTACK_SIZE, barsHalfWidth, barsSpan, clashes, minimapFit, NOTICE_HEIGHT, NOTICE_MIN_WIDTH, noticeSpan, noticeSpot, defaultSpots, fitSpots, HUD_GRID, HUD_PIECES, LABEL_WIDTH, labelSpot, POTION_BOTTOM, POTION_RING_SIZE, POTIONS_LIFT, placeSpot, POTIONS_RIGHT, shownSpots, potionsLifted, portalInView, SKILL_BOX_SIZE, snapSpot, spotBounds, spotOf, type HudLayout, type HudScreen, SKILL_EDGE, SKILL_RING_SIZE, SKILL_RINGS, worldMapZoom } from "./hudLayout";
 
 test("the potion slot goes up above the bars only where it would cover them and the Bag", () => {
   expect(potionsLifted(667, 24)).toBe(true);
@@ -67,15 +67,7 @@ test("a portal label stays on screen and below the top-right buttons", () => {
   expect(labelSpot({ left: -50, top: -30 }, screen, buttons)).toEqual({ left: 8, top: 8 });
 });
 
-test("the World map's window shows the whole board when it fits, else as much as the screen allows, to scroll", () => {
-  expect(mapWindowWidth(1280, 520)).toBe(520);
-  expect(mapWindowWidth(576, 520)).toBe(520);
-  expect(mapWindowWidth(400, 520)).toBe(352);
-  expect(mapWindowWidth(400, 520) + 2 * 24).toBe(400);
-  expect(mapWindowWidth(20, 520)).toBe(0);
-});
-
-test("the World map grows on a tall screen, up to 1.4 times, and spreads out to fill a wide one, up to 900, never below its own size (Daniel, 7 Dec)", () => {
+test("the World map opens larger on a tall screen, up to 1.4 times, never below its own size (Daniel, 7 Dec)", () => {
   expect(worldMapZoom(812, 208)).toBe(1.4);
   expect(worldMapZoom(430, 208)).toBeCloseTo(250 / 208, 5);
   expect(worldMapZoom(375, 208)).toBe(1);
@@ -83,18 +75,6 @@ test("the World map grows on a tall screen, up to 1.4 times, and spreads out to 
   expect(worldMapZoom(844, OPENING_HEIGHT)).toBe(1.4);
   expect(worldMapZoom(390, OPENING_HEIGHT)).toBe(1);
   expect(worldMapZoom(375, OPENING_HEIGHT)).toBe(1);
-  expect(worldBoardWidth(375, 520 * 1.4)).toBe(728);
-  expect(mapWindowWidth(375, worldBoardWidth(375, 728))).toBe(327);
-  expect(mapWindowWidth(430, worldBoardWidth(430, 728))).toBe(382);
-  expect(worldBoardWidth(667, 520)).toBe(619);
-  expect(mapWindowWidth(667, worldBoardWidth(667, 520))).toBe(619);
-  expect(worldBoardWidth(932, 700)).toBe(884);
-  expect(worldBoardWidth(1280, 728)).toBe(900);
-  expect(worldBoardWidth(1280, 1000)).toBe(1000);
-  expect(mapWindowHeight(375, 278)).toBe(267);
-  expect(mapWindowHeight(430, 278)).toBe(278);
-  expect(mapWindowHeight(812, 278 * 1.4)).toBeCloseTo(278 * 1.4, 5);
-  expect(mapWindowHeight(50, 278)).toBe(0);
 });
 
 test("a portal's label shows only while some of the portal is on screen", () => {

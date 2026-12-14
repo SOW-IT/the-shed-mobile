@@ -8,6 +8,19 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.132] - 2026-12-14
+
+### Fixed
+- **The plains-beach check no longer fails when a monster bumps its Warrior onto a gate.** A gate only counts down for a fighter that walked onto it, so the check now steps off and back on when a push leaves it on the pad, walks back when it's pushed off, and finds its way to the gate around trees and walls. Each of its runs signs in as a fresh Warrior, so ten runs in a row no longer wear one down until it falls.
+
+## [2.17.131] - 2026-12-14
+
+### Changed
+- The World map fills the whole screen, upright and sideways, with no white card, border or "World map" title. Its X sits at the top right, over the map and clear of the status bar and the Dynamic Island, and the zoom buttons stay clear of the home bar.
+
+### Fixed
+- In The Plains on an iPhone, the minimap no longer runs under the screen's rounded corner and the status bar: it keeps inside the safe area, held either way.
+
 ## [2.17.130] - 2026-12-14
 
 ### Fixed

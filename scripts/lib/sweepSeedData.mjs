@@ -216,6 +216,10 @@ export const CREEP_ARCHER = 33;
 export const POTION_PERSON = 35;
 export const BAG_EQUIP_PERSON = 28;
 export const BEACH_PERSON = 29;
+// The Beach check's Warriors (plains-beach), BEACH_PERSON first: one a run, enough for verify's most runs (MAX_REPEAT).
+// Forest 1's monsters bump it on the way to the gates and the HP it loses stays lost, so one Warrior was felled on the
+// ninth run of ten. The rest come after the Lantern Camp's numbers (272, 273), with room to spare.
+export const BEACH_PEOPLE = [BEACH_PERSON, ...Array.from({ length: MAX_REPEAT - 1 }, (_, i) => 280 + i)];
 export const HIGHLANDS_PERSON = 40;
 export const FENCE_PERSON = 60;
 export const POTION_PERSON_HOLDS = { "red-potion": 20, "greater-potion": 8, "mega-potion": 4 };
@@ -441,7 +445,7 @@ const plainsRows = (now) => [
   ...FOUNTAIN_PEOPLE.map((i) => plainsRow(person(i).email, now, { hp: 38 })),
   plainsRow(person(CLASSED_PERSON).email, now, { ...CLASSED, jobSince: now - DAY }),
   plainsRow(person(CREEP_ARCHER).email, now, { kills: 10 * CREEP_ARCHER, job: "archer", classQuest: { doneAt: 0 }, jobSince: now - DAY }),
-  plainsRow(person(BEACH_PERSON).email, now, { kills: 10 * BEACH_PERSON, ...BEACH_LEVEL, jobSince: now - DAY }),
+  ...BEACH_PEOPLE.map((i) => plainsRow(person(i).email, now, { kills: 10 * i, ...BEACH_LEVEL, jobSince: now - DAY })),
   plainsRow(person(HIGHLANDS_PERSON).email, now, { kills: 10 * HIGHLANDS_PERSON, ...HIGHLANDS_LEVEL, jobSince: now - DAY }),
   plainsRow(person(FENCE_PERSON).email, now, { kills: 10 * FENCE_PERSON, ...BEACH_LEVEL, jobSince: now - DAY }),
   ...[MAP_LAYOUTS_PERSON, MAP_LAYOUTS_IOS_PERSON].map((i) => plainsRow(person(i).email, now, { kills: 10 * i, ...RUINS_LEVEL, jobSince: now - DAY })),

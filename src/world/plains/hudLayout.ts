@@ -83,25 +83,11 @@ const MINIMAP_GAP = 8;
 export const minimapFit = (want: number, left: number, buttons: ButtonRow) => Math.max(0, Math.min(want, buttons.left - MINIMAP_GAP - left));
 
 export const CARD_PADDING = 16;
-const SCREEN_MARGIN = 8;
-const WORLD_MAP_MAX_WIDTH = 900;
 const WORLD_MAP_MAX_ZOOM = 1.4;
 const WORLD_MAP_CHROME = 180;
 
-/**
- * How wide the World map's window is: the whole board when the screen has room (with the card's padding and a
- * margin each side), else as wide as it can be, and the board scrolls sideways in it. The board grows with the
- * world (Daniel, 6 Dec), so it's never shrunk to fit: its names would be too small to read.
- */
-export const mapWindowWidth = (screenWidth: number, boardWidth: number) => Math.min(boardWidth, Math.max(0, screenWidth - 2 * (CARD_PADDING + SCREEN_MARGIN)));
-
-const MAP_CARD_CHROME = 60;
-
-export const mapWindowHeight = (screenHeight: number, boardHeight: number) => Math.min(boardHeight, Math.max(0, screenHeight - 2 * (CARD_PADDING + SCREEN_MARGIN) - MAP_CARD_CHROME));
-
+/** How far the World map opens zoomed in: more on a tall screen, up to 1.4 times, never below its own size. */
 export const worldMapZoom = (screenHeight: number, boardHeight: number) => Math.max(1, Math.min(WORLD_MAP_MAX_ZOOM, (screenHeight - WORLD_MAP_CHROME) / boardHeight));
-
-export const worldBoardWidth = (screenWidth: number, leastWidth: number) => Math.max(leastWidth, Math.min(WORLD_MAP_MAX_WIDTH, screenWidth - 2 * (CARD_PADDING + SCREEN_MARGIN)));
 
 /**
  * Whether any of a portal's art is on screen: its label shows only then, not
