@@ -11,6 +11,7 @@ import {
   isBossKind,
   maxHp,
   monsterCount,
+  monstersFor,
   monsterShares,
   newFighter,
   newField,
@@ -19,7 +20,6 @@ import {
   type MonsterKind,
   type PlainsMap,
 } from "./plains";
-import { groundShare } from "./plainsGround";
 
 // Daniel, 7 Dec: "for an area control the different lvld mobs separately instead of it choosing randomly after
 // killing a mob, because sometimes there's just one type of mob".
@@ -38,8 +38,8 @@ const counts = (field: Field) => {
   return held;
 };
 
-/** By people and by how much of the map is ground (The Caverns 1 is 88% of a first-layout map). */
-const sharesFor = (field: Field) => monsterShares(field.map, monsterCount(Object.keys(field.fighters).length, groundShare(PLAINS[field.map].layout)));
+/** By people, by how much of the map is ground (The Caverns 1 is 88% of a first-layout map) and by its `crowd`. */
+const sharesFor = (field: Field) => monsterShares(field.map, monstersFor(field.map, Object.keys(field.fighters).length));
 
 const kills = (events: FieldEvent[]) => events.filter((e): e is Extract<FieldEvent, { kind: "kill" }> => e.kind === "kill");
 

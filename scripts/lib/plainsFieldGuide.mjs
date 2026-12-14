@@ -11,7 +11,7 @@ const HORIZON_Z = -8.8;
 const FIELD_TOP = -8;
 const SKY = "#cdeef0";
 const INK = "#2b3a2e";
-const PATH_WIDE = 1.5;
+export const PATH_WIDE = 1.5;
 const GATE = "#7a4fd6";
 const SIGN = "#f2b632";
 const PAD = 0.8;
@@ -49,24 +49,34 @@ const pastEdges = (path, w, d) => {
  * pixels. `drawing` is the same map in layouts.mjs, for what the layout doesn't hold: the road, and what each block is
  * (hedge, water, cliff ...), in the same order the layout's blocks were made in (boxes, then ovals).
  */
-export const guideSvg = (spec, drawing) => {
+/**
+ * Where a map's field picture puts things: its size in pixels, `px` and `py` from the game's units, the horizon's row,
+ * each road as an SVG path and what each of the layout's blocks is. The guide and the stand-in field
+ * (plainsFieldStandIn.mjs) both draw from it, so they can't disagree with the layout or each other.
+ */
+export const fieldPlan = (spec, drawing) => {
   const { art, edges, blocks } = spec.layout;
   if (Math.abs(edges.maxX - edges.minX - drawing.w) > TOUCHING || Math.abs(edges.maxZ - edges.minZ - drawing.d) > TOUCHING) throw new Error(`${drawing.id}: the drawing is ${drawing.w} by ${drawing.d} and the layout isn't`);
   const kinds = [...drawing.blocks, ...drawing.ovals.filter((o) => o.kind !== "snow")].map((b) => b.kind);
   if (kinds.length !== blocks.length) throw new Error(`${drawing.id}: the drawing has ${kinds.length} blocks and the layout ${blocks.length}`);
-  const area = AREAS.find((a) => a.id === drawing.area);
   const width = Math.round((art.maxX - art.minX) * PICTURE_SCALE.across);
   const height = Math.round((art.maxZ - art.minZ) * PICTURE_SCALE.down);
   const px = (x) => (x - art.minX) * PICTURE_SCALE.across;
   const py = (z) => (z - art.minZ) * PICTURE_SCALE.down;
   const fromDrawing = ([x, z]) => [px(x - drawing.w / 2), py(z + FIELD_TOP)];
+  const roads = drawing.paths.map((path) => curve(pastEdges(path, drawing.w, drawing.d).map(fromDrawing)));
+  return { width, height, px, py, horizon: py(HORIZON_Z), roads, blocks, kinds, edges };
+};
+
+export const guideSvg = (spec, drawing) => {
+  const { width, height, px, py, roads, blocks, kinds } = fieldPlan(spec, drawing);
+  const area = AREAS.find((a) => a.id === drawing.area);
   const parts = [
     `<rect x="0" y="0" width="${width}" height="${height}" fill="${area.ground}"/>`,
     `<rect x="0" y="0" width="${width}" height="${n(py(HORIZON_Z))}" fill="${SKY}"/>`,
     `<path d="M0 ${n(py(HORIZON_Z))} H${width}" stroke="${INK}" stroke-width="2"/>`,
   ];
   // Every road's outline under every road, so a fork joins the road it leaves with no line across it.
-  const roads = drawing.paths.map((path) => curve(pastEdges(path, drawing.w, drawing.d).map(fromDrawing)));
   for (const d of roads) parts.push(`<path d="${d}" fill="none" stroke="${INK}" stroke-width="${n((PATH_WIDE + 0.15) * PICTURE_SCALE.down)}" stroke-linecap="round" stroke-linejoin="round"/>`);
   for (const d of roads) parts.push(`<path d="${d}" fill="none" stroke="${area.path}" stroke-width="${n(PATH_WIDE * PICTURE_SCALE.down)}" stroke-linecap="round" stroke-linejoin="round"/>`);
   blocks.forEach((b, i) => {

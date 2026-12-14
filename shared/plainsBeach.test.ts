@@ -8,7 +8,6 @@ import {
   gaitLift,
   gaitPace,
   gaitTilt,
-  GATE_SPOTS,
   isSpoilId,
   levelToEnter,
   MONSTERS,
@@ -86,13 +85,14 @@ describe("The Beach 1 and 2, a side road off The Forest 1 (Daniel, 7 Dec: the be
 
   test("the branch gate sits mid-way along the bottom edge, clear of the other gates, the signpost and the start", () => {
     const gate = branchGate();
-    expect(GATE_SPOTS).toContainEqual({ x: gate.x, z: gate.z });
+    // The Forest 1's own bottom edge since its layout (map-layouts.md, "Three Clearings"): the S gate, half-way across.
+    const { edges } = PLAINS.forest1.layout;
+    expect([gate.side, gate.x]).toEqual(["S", (edges.minX + edges.maxX) / 2]);
     for (const other of PLAINS.forest1.portals.filter((p) => p !== gate)) expect(distance(gate, other)).toBeGreaterThanOrEqual(4);
     expect(distance(gate, PLAINS.forest1.signpost ?? NOWHERE)).toBeGreaterThanOrEqual(3);
     expect(distance(gate, PLAINS.forest1.start)).toBeGreaterThanOrEqual(3);
-    expect(Math.abs(gate.x)).toBeLessThan(11.4);
-    expect(gate.z).toBeLessThan(9.3);
-    expect(gate.z).toBeGreaterThan(7);
+    expect(gate.z).toBeLessThan(edges.maxZ);
+    expect(gate.z).toBeGreaterThan(edges.maxZ - 2);
     expect(portalAt("forest1", gate)?.to).toBe("beach1");
     expect(portalAt("plains3", gate)).toBeNull();
     const back = arrivalSpot("forest1", "beach1");

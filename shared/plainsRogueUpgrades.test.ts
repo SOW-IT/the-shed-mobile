@@ -37,7 +37,8 @@ const DAMAGING = ["triplestab", "backstab", "bladestorm", "daggervolley"] as con
 const taking = (id: JobSkillId, level = 1): LearnedJobSkills => [{ id: upgradeFrom(id) ?? id, level: 10 }, { id, level }];
 
 const rogue = (learned: LearnedJobSkills, level = 20) => {
-  const field = newField("forest1", T0, 11);
+  // The Plains 1 keeps the first layout: open ground round (0, 0), where The Forest 1 now has its thickets.
+  const field = newField("plains1", T0, 11);
   addFighter(field, newFighter("me", { level, exp: 0 }, { x: 0, z: 0 }, T0, undefined, {}, [], "rogue", learned));
   return field;
 };
