@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.129] - 2026-12-14
+
+### Changed
+- **The Highlands have shapes of their own.** The Highlands 1, The Stair, is a broad step between two cliffs, from the high meadow by The Forest down to the low one. The Highlands 2, The Crossroads, has four rocky tors in its corners and roads that meet in the middle, west to The Highlands 3, south to The Ruins and north to a lookout. The Highlands 3, The Bull's Corner, is an L: you come in at its foot and turn the corner past the Giant Bull to reach The Outpost. All three have new fields, drawn as stand-ins until their paintings come. An app on the old shapes isn't let in: from 2.17.112 it is asked to update, and an older one is told the map isn't open to it and takes the update by itself.
+
 ## [2.17.128] - 2026-12-14
 
 ### Changed
