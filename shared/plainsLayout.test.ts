@@ -138,12 +138,20 @@ describe("a map's own layout (docs/plains/plans/map-layouts.md)", () => {
     return sum / (probes.length * 20);
   };
 
-  // The Outpost has no monsters: the rule is for hunting maps. The Mountains 2's wolves spawn in packs, so its nearest
-  // monster was already further off before it was redrawn: 1.28 of The Plains 1's on today's shape. It keeps that.
-  const BEFORE_REDRAW: Partial<Record<PlainsMap, number>> = { mountains2: 1.28 };
-  test.each(CHANGED.filter((map) => PLAINS[map].monsters.length > 0))("%s: a monster is as near you as in The Plains 1, within 15% (the plan's spacing rule)", (map) => {
-    const ratio = meanNearest(map) / meanNearest("plains1") / (BEFORE_REDRAW[map] ?? 1);
+  // The Outpost has no monsters: the rule is for hunting maps. The Mountains 2 is held to its own first shape instead.
+  const PACKED: readonly PlainsMap[] = ["mountains2"];
+  test.each(CHANGED.filter((map) => PLAINS[map].monsters.length > 0 && !PACKED.includes(map)))("%s: a monster is as near you as in The Plains 1, within 15% (the plan's spacing rule)", (map) => {
+    const ratio = meanNearest(map) / meanNearest("plains1");
     expect(ratio).toBeGreaterThan(0.85);
+    expect(ratio).toBeLessThan(1.15);
+  });
+  // Not the plan's rule (Fable on #955): its wolves spawn in packs, so its nearest monster was already further off than in
+  // The Plains 1 before it was redrawn. 1.28 is that figure, measured with this test's meanNearest on its first shape
+  // (main at 2053ba91, before #955); the redraw keeps it within 15%, with `crowd` 1.1.
+  test("mountains2: a monster is as near you as on its first shape, within 15% (wolf packs; not the plan's rule)", () => {
+    const ratio = meanNearest("mountains2") / meanNearest("plains1") / 1.28;
+    expect(ratio).toBeGreaterThan(0.85);
+    expect(ratio).toBeLessThan(1.15);
     expect(ratio).toBeLessThan(1.15);
   });
 });

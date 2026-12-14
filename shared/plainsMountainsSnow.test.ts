@@ -168,6 +168,30 @@ describe("the Great Yeti's ice breath: a cone that slows", () => {
   });
 });
 
+describe("the ice breath stays on its shelf (Fable on #955)", () => {
+  test("aimed toward the pass, it hurts whoever is on its shelf and nobody in the gap past its cliff face", () => {
+    const keep = PLAINS.mountains3.boss?.keep ?? { minX: -Infinity, maxX: Infinity, minZ: -Infinity, maxZ: Infinity };
+    const breath = specOf("breath");
+    const m = greatYeti({ x: keep.minX + 3, z: 1 });
+    const field = fieldWith(
+      [
+        { id: "a", at: { x: keep.minX + 1, z: 1 } },
+        { id: "b", at: { x: keep.minX - 1, z: 1 } },
+      ],
+      [m],
+    );
+    const move = { kind: "breath" as const, at: field.now, from: { x: m.x, z: m.z }, to: { x: m.x - breath.reach, z: m.z } };
+    expect([inCone(move, breath, field.fighters.a), inCone(move, breath, field.fighters.b)]).toEqual([true, true]);
+    m.move = move;
+    const hurt: string[] = [];
+    while (m.move && field.now < START + 3000) {
+      for (const e of ofKind(advance(field, field.now + STEP_MS), "hurt")) hurt.push(e.fighter);
+    }
+    expect(hurt).toEqual(["a"]);
+    expect(field.fighters.b.chilledUntil).toBeUndefined();
+  });
+});
+
 describe("the ice breath's warning (CodeRabbit on #880)", () => {
   const breath = specOf("breath");
   const inside = (p: { x: number; z: number }, [a, b, c]: readonly { x: number; z: number }[]) => {
@@ -234,6 +258,32 @@ describe("the Great Yeti's avalanche: lanes of boulders with a warning mark firs
     expect(hurt.sort()).toEqual(["a", "c"]);
     expect(m.move).toBeNull();
     expect(BOULDER_RADIUS).toBeGreaterThan(0);
+  });
+
+  test("its lanes and boulders stay on its shelf: none in the pass, and nobody hurt off its ground (Fable on #955)", () => {
+    const keep = PLAINS.mountains3.boss?.keep ?? { minX: -Infinity, maxX: Infinity, minZ: -Infinity, maxZ: Infinity };
+    // Whoever it chases by the cliff: the lane a step west would be in the pass.
+    expect(avalancheLanes(avalanche, { to: { x: keep.minX + 1, z: 0 } }, "mountains3")).toEqual([keep.minX + 1, keep.minX + 1 + 3.4]);
+    for (let x = keep.minX; x <= keep.maxX; x += 0.5) {
+      for (const lane of avalancheLanes(avalanche, { to: { x, z: 0 } }, "mountains3")) expect(lane).toBeGreaterThanOrEqual(keep.minX);
+    }
+    // A lane by the cliff's face reaches past it into the gap: someone stood there, off its ground, is left alone.
+    const m = greatYeti({ x: 0, z: -6 });
+    const field = fieldWith(
+      [
+        { id: "a", at: { x: -3.4, z: 2 } },
+        { id: "b", at: { x: keep.minX - 0.15, z: 2 } },
+      ],
+      [m],
+    );
+    expect(Math.abs(field.fighters.b.x - -3.4)).toBeLessThanOrEqual(avalanche.radius);
+    m.move = { kind: "avalanche", at: field.now, from: { x: 0, z: -6 }, to: { x: 0, z: 2 } };
+    const hurt: string[] = [];
+    while (m.move && field.now < START + 6000) {
+      for (const e of ofKind(advance(field, field.now + STEP_MS), "hurt")) hurt.push(e.fighter);
+      for (const id of ["a", "b"]) Object.assign(field.fighters[id], { push: null });
+    }
+    expect(hurt).toEqual(["a"]);
   });
 
   test("nothing rolls during the warning: the first boulder leaves the fence once the wind-up ends", () => {

@@ -279,11 +279,15 @@ const runsAlong = (kind: MoveKind) => kind === "lunge" || kind === "charge" || k
 /**
  * An avalanche's lanes (the Great Yeti, Daniel 9 Dec: "boulders roll down the field in lanes you dodge, with a warning
  * mark first"): `lanes.count` lanes from the fence to the bottom of the map, `lanes.every` apart across it, one on
- * whoever it chases (`move.to`). Lanes off the map, or that a block stands in, are left out.
+ * whoever it chases (`move.to`). Lanes off the map, that a block stands in, or off the ground the map's boss keeps to
+ * (the avalanche is a boss's move: The Mountains 3's pass stays clear of it, Fable on #955) are left out.
  */
 export const avalancheLanes = (spec: Pick<MoveSpec, "lanes">, move: Pick<Move, "to">, map: PlainsMap): number[] => {
   if (!spec.lanes) return [];
-  const { minX, maxX, minZ, maxZ } = edgesOf(map);
+  const keep = PLAINS[map].boss?.keep;
+  const { minX: edgeMin, maxX: edgeMax, minZ, maxZ } = edgesOf(map);
+  const minX = Math.max(edgeMin, keep?.minX ?? -Infinity);
+  const maxX = Math.min(edgeMax, keep?.maxX ?? Infinity);
   const first = -Math.floor(spec.lanes.count / 2);
   const lanes: number[] = [];
   for (let i = 0; i < spec.lanes.count; i++) {
@@ -4535,7 +4539,7 @@ const rollBoulders = (field: Field, m: Monster, move: Move, spec: MoveSpec, shar
   const trampled = (m.trampled ??= []);
   for (const lane of avalancheLanes(spec, move, field.map)) {
     for (const f of Object.values(field.fighters)) {
-      if (trampled.includes(f.id) || !hurtByMove(field, f, m) || Math.abs(f.x - lane) > spec.radius || Math.abs(f.z - z) > BOULDER_RADIUS) continue;
+      if (trampled.includes(f.id) || !hurtByMove(field, f, m) || !onItsGround(field, m, f) || Math.abs(f.x - lane) > spec.radius || Math.abs(f.z - z) > BOULDER_RADIUS) continue;
       trampled.push(f.id);
       hurtWith(field, f, m, moveRoll(f, m, spec.damage), spec.knockback, events, { x: lane, z: z - 1 }, 0);
     }
@@ -4570,7 +4574,7 @@ const stepMove = (field: Field, m: Monster, move: Move, spec: MoveSpec, events: 
     restAfterMove(field, m, spec.gapMs);
     events.push({ kind: "landed", monster: m.id, move: spec.kind, x: move.to.x, z: move.to.z, radius: spec.reach });
     for (const f of Object.values(field.fighters)) {
-      if (!hurtByMove(field, f, m) || !inCone(move, spec, f)) continue;
+      if (!hurtByMove(field, f, m) || !onItsGround(field, m, f) || !inCone(move, spec, f)) continue;
       hurtWith(field, f, m, moveRoll(f, m, spec.damage), spec.knockback, events, move.from);
       if (spec.chillMs !== undefined && !f.dead) f.chilledUntil = field.now + spec.chillMs;
     }
@@ -4698,6 +4702,17 @@ const reachInBox = (from: Spot, dx: number, dz: number, reach: number, { minX, m
 /** The ground a boss won't leave, on a map that gives it some. */
 const keepOf = (field: Field, m: Monster) => (isBossKind(m.kind) ? PLAINS[field.map].boss?.keep : undefined);
 const inKeep = (keep: MapBox | undefined, to: Spot): Spot => (keep ? clampToBox(keep, to) : to);
+/**
+ * Whether `p` is on the ground a boss keeps to (anywhere, for any other monster). Its far-reaching moves, the breath and
+ * the avalanche, start only at someone there and hurt nobody off it, so The Mountains 3's pass stays clear of the Great
+ * Yeti on its shelf (Fable on #955). A throw still lands on someone outside, in range (the Golem King's, #947), and the
+ * stomp round where it stands still hits whoever is next to it, so nobody fights it from just off its ground unhurt.
+ */
+const reachesFar = (kind: MoveKind) => kind === "breath" || kind === "avalanche";
+const onItsGround = (field: Field, m: Monster, p: Spot) => {
+  const keep = keepOf(field, m);
+  return !keep || (p.x >= keep.minX && p.x <= keep.maxX && p.z >= keep.minZ && p.z <= keep.maxZ);
+};
 /** Whoever it chases has gone out of its reach: too far off, or off the ground it keeps to. */
 const hasLeft = (field: Field, m: Monster, target: Spot, distance: number) => {
   const kept = inKeep(keepOf(field, m), target);
@@ -5127,7 +5142,8 @@ const moveMonster = (field: Field, m: Monster, dt: number, events: FieldEvent[])
       m.moving = false;
       return;
     }
-    const next = field.now >= (m.nextMoveAt ?? 0) ? pickMove(m, target, distance, field.now, field.map) : undefined;
+    const picked = field.now >= (m.nextMoveAt ?? 0) ? pickMove(m, target, distance, field.now, field.map) : undefined;
+    const next = picked && (!reachesFar(picked.kind) || onItsGround(field, m, target)) ? picked : undefined;
     if (next) {
       startMove(field, m, next, target);
       return;

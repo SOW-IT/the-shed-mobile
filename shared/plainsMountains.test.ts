@@ -436,7 +436,10 @@ describe("the Great Yeti (Q7, Q16)", () => {
   test("it wakes in the middle of its shelf and keeps to it: it won't follow you through the gap into the pass (map-layouts.md, boss ground)", () => {
     const keep = PLAINS.mountains3.boss?.keep ?? { minX: -Infinity, maxX: Infinity, minZ: -Infinity, maxZ: Infinity };
     const at = PLAINS.mountains3.boss?.at ?? { x: NaN, z: NaN };
-    expect(keep.minX).toBe(-4);
+    // Its ground starts at the east face of the pass's cliff (the two rock blocks either side of the gap).
+    const cliffs = PLAINS.mountains3.layout.blocks.filter((b) => b.shape === "box");
+    expect(cliffs).toHaveLength(2);
+    for (const cliff of cliffs) expect(cliff.shape === "box" && cliff.maxX).toBe(keep.minX);
     expect([at.x > keep.minX, at.x < keep.maxX, at.z > keep.minZ, at.z < keep.maxZ]).toEqual([true, true, true, true]);
     // Every gate is in the pass, off its shelf.
     for (const gate of PLAINS.mountains3.portals) expect(gate.x).toBeLessThan(keep.minX);
@@ -459,6 +462,35 @@ describe("the Great Yeti (Q7, Q16)", () => {
       expect(great.x).toBeGreaterThanOrEqual(keep.minX);
     }
     expect(great.chasing).toBeNull();
+  });
+
+  test("with its moves on, it never breathes or brings an avalanche down on someone in the pass (Fable on #955)", () => {
+    const keep = PLAINS.mountains3.boss?.keep ?? { minX: -Infinity, maxX: Infinity, minZ: -Infinity, maxZ: Infinity };
+    const at = PLAINS.mountains3.boss?.at ?? { x: NaN, z: NaN };
+    const field = newField("mountains3", START, 7);
+    // In the pass, level with the gap: once the Yeti stands at its cliff face they are 5.5 off, in reach of both.
+    const spot = { x: keep.minX - 5.5, z: at.z };
+    for (const cliff of PLAINS.mountains3.layout.blocks) expect(cliff.shape === "box" && spot.x < cliff.minX).toBe(true);
+    addFighter(field, newFighter("a", { level: LEVEL, exp: 0 }, spot, START));
+    field.fighters.a.hp = 1e9;
+    advance(field, (field.bossAt ?? 0) + STEP_MS);
+    const great = field.monsters.find((m) => m.kind === GREAT_YETI_KIND);
+    if (!great) throw new Error("the Great Yeti came");
+    // It has followed them to its cliff face, as far as its ground goes.
+    Object.assign(great, { x: keep.minX, z: at.z, chasing: "a", farSince: null, nextMoveAt: 0, nextStompAt: 0 });
+    const moves = new Set<string>();
+    let closest = Infinity;
+    let now = field.now;
+    for (let i = 0; i < 160; i++) {
+      advance(field, (now += 250));
+      Object.assign(field.fighters.a, { x: spot.x, z: spot.z });
+      if (great.move) moves.add(great.move.kind);
+      closest = Math.min(closest, Math.hypot(great.x - spot.x, great.z - spot.z));
+    }
+    // It came close enough for both, and used neither: nor did anything hurt them.
+    expect(closest).toBeLessThanOrEqual(moveSpecOf(GREAT_YETI_KIND, "breath")?.triggerRange ?? 0);
+    expect([...moves]).toEqual([]);
+    expect(field.fighters.a.hp).toBe(1e9);
   });
 
   test("it stomps twice in a row, as the Giant Bull does: the second lands as the bump guard ends and hits whoever is back in its ring", () => {

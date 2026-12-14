@@ -8,7 +8,7 @@ import { describe, expect, test } from "vitest";
 import { LAYOUTS } from "../../docs/plains/plans/map-layouts/layouts.mjs";
 import { PLAINS, PLAINS_MAPS } from "../../shared/plains";
 import { PICTURE_SCALE as GAME_SCALE } from "../../shared/plainsLayout";
-import { guidePrint, guideSvg, PATH_WIDE, PICTURE_SCALE } from "./plainsFieldGuide.mjs";
+import { guidePrint, guideSvg, PATH_WIDE, PICTURE_SCALE, roadPoints } from "./plainsFieldGuide.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "../..");
 const GUIDES = join(ROOT, "docs/plains/art/guides");
@@ -84,10 +84,14 @@ describe("deep snow on the redrawn maps (docs/plains/plans/map-layouts.md: snow 
     const drawing = LAYOUTS.find((layout) => layout.id === map);
     expect(SNOWY.length).toBeGreaterThan(0);
     for (const o of drawing.ovals.filter((oval) => oval.kind === "snow")) {
-      // Points round the snow's rim, each at least half a road's width from every stretch of road.
+      // Points round the snow's rim, each at least half a road's width from the road as it is painted: the curve through
+      // the drawing's points, which bows off the straight line between them at a bend (Fable on #955).
       for (let a = 0; a < 64; a++) {
         const rim = { x: o.x + o.rx * Math.cos((a / 32) * Math.PI), z: o.z + o.rz * Math.sin((a / 32) * Math.PI) };
-        for (const path of drawing.paths) for (let i = 1; i < path.length; i++) expect(toSegment(rim, path[i - 1], path[i]), `${map} (${o.x}, ${o.z})`).toBeGreaterThan(PATH_WIDE / 2);
+        for (const path of drawing.paths) {
+          const road = roadPoints(path, drawing.w, drawing.d);
+          for (let i = 1; i < road.length; i++) expect(toSegment(rim, road[i - 1], road[i]), `${map} (${o.x}, ${o.z})`).toBeGreaterThan(PATH_WIDE / 2);
+        }
       }
     }
   });

@@ -19,18 +19,30 @@ const TOUCHING = 1e-6;
 
 const n = (value) => Math.round(value * 10) / 10;
 
-/** A smooth line through the points (Catmull-Rom as cubic Béziers), already in pixels. */
-const curve = (p) => {
-  let d = `M${n(p[0][0])} ${n(p[0][1])}`;
-  for (let i = 0; i < p.length - 1; i++) {
+/** A smooth line through the points (Catmull-Rom), as cubic Béziers: each is [from, control, control, to]. */
+const bends = (p) =>
+  p.slice(0, -1).map((b, i) => {
     const a = p[Math.max(0, i - 1)];
-    const b = p[i];
     const c = p[i + 1];
     const e = p[Math.min(p.length - 1, i + 2)];
-    d += ` C${n(b[0] + (c[0] - a[0]) / 6)} ${n(b[1] + (c[1] - a[1]) / 6)} ${n(c[0] - (e[0] - b[0]) / 6)} ${n(c[1] - (e[1] - b[1]) / 6)} ${n(c[0])} ${n(c[1])}`;
-  }
-  return d;
-};
+    return [b, [b[0] + (c[0] - a[0]) / 6, b[1] + (c[1] - a[1]) / 6], [c[0] - (e[0] - b[0]) / 6, c[1] - (e[1] - b[1]) / 6], c];
+  });
+
+/** That line as an SVG path, its points already in pixels. */
+const curve = (p) => `M${n(p[0][0])} ${n(p[0][1])}` + bends(p).map(([, c1, c2, c]) => ` C${n(c1[0])} ${n(c1[1])} ${n(c2[0])} ${n(c2[1])} ${n(c[0])} ${n(c[1])}`).join("");
+
+/**
+ * Points along a road as it is painted, in the drawing's units: the curve the guide draws through its points, run on past
+ * the map's edges, `per` points to each bend. For tests that measure the painted road, not the straight lines between.
+ */
+export const roadPoints = (path, w, d, per = 24) =>
+  bends(pastEdges(path, w, d)).flatMap(([b, c1, c2, c], i) =>
+    Array.from({ length: per + (i === 0 ? 1 : 0) }, (_, k) => {
+      const t = (k + (i === 0 ? 0 : 1)) / per;
+      const u = 1 - t;
+      return [0, 1].map((axis) => u ** 3 * b[axis] + 3 * u * u * t * c1[axis] + 3 * u * t * t * c2[axis] + t ** 3 * c[axis]);
+    }),
+  );
 
 /** A road that starts or ends on the map's edge runs on to the picture's, so the paint carries it out of sight. */
 const pastEdges = (path, w, d) => {
