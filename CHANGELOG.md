@@ -8,6 +8,12 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.130] - 2026-12-14
+
+### Fixed
+- The plains-flyers and plains-skill-tree verify checks no longer fail now and then and pass on a rerun. Their fighters now walk a way planned round the map's trees, walls and gates, read from the map the field draws (`scripts/lib/plainsWalk.mjs`). Before, the flyers Warrior walked straight at the bird and, with a pine in the way, stepped out and back until it ran out of time (#925, #947). The skill tree's Mage judged distance from the screen's boxes and used up its 16 tries in moments when no monster was on screen where it came in, so Q was never pressed (#925).
+- plains-skill-tree has a fresh Mage to choose an upgrade for each of verify's 20 runs, not 3, so `--repeat` can measure it.
+
 ## [2.17.129] - 2026-12-14
 
 ### Changed

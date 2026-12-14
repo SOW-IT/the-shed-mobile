@@ -9,6 +9,7 @@ import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
 import { FLYERS_PEOPLE, person } from "../../lib/sweepSeedData.mjs";
+import { arrowKeys, GATE_CLEAR, headFor, pathTo } from "../../lib/plainsWalk.mjs";
 
 const arg = (name) => {
   const index = process.argv.indexOf(`--${name}`);
@@ -30,13 +31,12 @@ const ROOMY = { width: 900, height: 700 };
 const STEP_MS = 150;
 const NEAR = 1.2;
 const APPROACH_MS = 45_000;
-// Less than this in a step is stuck on a tree (a step at walking speed covers about 0.3).
+// Less than this in a step went nowhere (a step at walking speed covers about 0.3): a bump, or the way was wrong.
 const STUCK_MOVE = 0.03;
-const SIDESTEPS = 4;
-// The maps' gates (NEAR_GATE and FAR_GATE in shared/plains.ts): the walk keeps clear of them so no step carries the
-// Warrior off the map (a pad takes you after 1.5 s on it).
-const GATES = [{ x: -10.6, z: 7.6 }, { x: 10.6, z: -7.4 }, { x: 3.0, z: 7.9 }];
-const GATE_CLEAR = 2.2;
+// The walk follows a way planned over the map's own ground (scripts/lib/plainsWalk.mjs), round its trees and walls and
+// never in toward a gate (a pad takes you after 1.5 s on it). Before, it walked straight at the bird and sidestepped
+// when a step went nowhere, each time to the other side, so a Warrior with a pine between it and the eagle stepped out
+// and back for the whole walk (#925); The Ruins 1's new walls and gates (#947) stopped it the same way.
 // The bird the Warrior goes for has no other monster this near it, and the Warrior swings only with none this near
 // itself: a swing that also caught a skeleton or the other bat (The Ruins 1 has two and a skeleton) brought them down
 // on the Warrior and felled it from full HP on #886's CI.
@@ -97,15 +97,16 @@ const expect = async (page, what, ok) => {
 };
 
 /**
- * Keeps, from each frame, where the Warrior stands and every monster of `window.birdKind`: where, its move, whether it
+ * Keeps, from each frame, the map's ground (its edges, walls, trees and gates), where the Warrior stands and every monster of `window.birdKind`: where, its move, whether it
  * is up. And the ids of the monsters that died: a dead one leaves `monsters` at once, and only its corpse tells.
  */
 const traceFrames = () => {
-  window.seen = { me: null, birds: [], others: [], died: [], now: 0 };
+  window.seen = { me: null, birds: [], others: [], died: [], now: 0, ground: null };
   window.birdKind = null;
-  window.plainsTrace = (frame) => {
+  window.plainsTrace = (frame, ground) => {
     const seen = window.seen;
     seen.now = frame.now;
+    seen.ground = ground;
     seen.me = { x: frame.me.x, z: frame.me.z, hp: frame.me.hp, dead: frame.me.dead };
     for (const e of frame.effects) if (e.kind === "corpse" && !seen.died.includes(e.of)) seen.died.push(e.of);
     seen.others = frame.monsters.filter((m) => m.hp > 0).map((m) => ({ id: m.id, x: m.x, z: m.z }));
@@ -191,13 +192,6 @@ const upIsMinusZ = async (page) => {
   return (await page.evaluate(() => window.seen.me.z)) < before;
 };
 
-const keysFor = (dx, dz, dead, minusZ) => {
-  const keys = [];
-  if (Math.abs(dx) > dead) keys.push(dx > 0 ? "ArrowRight" : "ArrowLeft");
-  if (Math.abs(dz) > dead) keys.push((dz < 0) === minusZ ? "ArrowUp" : "ArrowDown");
-  return keys;
-};
-
 /** Drinks, as a player would, once the Warrior is hurt enough. */
 const drinkIfHurt = async (page) => {
   const me = await page.evaluate(() => window.seen.me);
@@ -212,32 +206,13 @@ const stepWith = async (page, keys) => {
 };
 
 /**
- * Whether a step from `me` along (dx, dz) goes in toward a gate. A step leading away is fine however near the gate is:
- * refusing those too left a Warrior that a bump had put 1.3 from the gate standing there for the whole walk, with an
- * eagle in the open (run 48926240889, 12 Dec 2026).
- */
-const towardGate = (me, { dx, dz }) => {
-  const off = (gate, x, z) => Math.hypot(x - gate.x, z - gate.z);
-  return GATES.some((gate) => {
-    const then = off(gate, me.x + Math.sign(dx) * 0.5, me.z + Math.sign(dz) * 0.5);
-    return then < GATE_CLEAR && then < off(gate, me.x, me.z);
-  });
-};
-
-/** The next step toward the bird: straight at it, or along one axis when that would go in toward a gate. Null: neither will do. */
-const stepToward = (me, dx, dz) => {
-  const go = (d) => (Math.abs(d) > NEAR / 2 ? d : 0);
-  const ways = [{ dx: go(dx), dz: go(dz) }, { dx: 0, dz: go(dz) }, { dx: go(dx), dz: 0 }];
-  return ways.find((way) => (way.dx !== 0 || way.dz !== 0) && !towardGate(me, way)) ?? null;
-};
-
-/**
  * A step's wait, or a step clear of a gate this near: waiting beside one, a bump lands the Warrior on its pad, and it
  * spent the walk in The Mountains 1, where there are no eagles (run 48702299444, 11 Dec 2026).
  */
 const waitClearOfGates = async (page, me, minusZ) => {
-  const gate = me && !me.dead && GATES.find((gate) => Math.hypot(me.x - gate.x, me.z - gate.z) < GATE_CLEAR);
-  if (gate) await stepWith(page, keysFor(me.x - gate.x, me.z - gate.z, 0, minusZ));
+  const gates = (await page.evaluate(() => window.seen.ground?.gates)) ?? [];
+  const gate = me && !me.dead && gates.find((gate) => Math.hypot(me.x - gate.x, me.z - gate.z) < GATE_CLEAR);
+  if (gate) await stepWith(page, arrowKeys(me.x - gate.x, me.z - gate.z, minusZ));
   else {
     await drinkIfHurt(page);
     await roomTime(page, (await now(page)) + STEP_MS);
@@ -260,52 +235,61 @@ const clearOfGatesWhile = async (page, minusZ, watching) => {
 const birdOf = (page, id) => page.evaluate((id) => window.seen.birds.find((b) => b.id === id) ?? null, id);
 const hasDied = (page, id) => page.evaluate((id) => window.seen.died.includes(id), id);
 
-/** Walks up to the nearest perched bird, a short step at a time, never toward a gate. Its id, or null. */
+/**
+ * Walks up to the nearest perched bird it has a way to, a short step at a time along a way planned round the map's
+ * trees, walls and gates and planned again each step (the bird can hop, and a bump moves the Warrior). Its id, or null.
+ */
 const walkUpToBird = async (page, minusZ) => {
   const until = Date.now() + APPROACH_MS;
-  let side = 1;
   let last = "nothing seen";
+  // Why each pass of the walk went no nearer, counted, so a walk that runs out says what held it up.
+  const held = {};
+  const hold = (why) => {
+    held[why] = (held[why] ?? 0) + 1;
+  };
+  let walked = 0;
   const where = (spot) => `${spot.x.toFixed(1)}, ${spot.z.toFixed(1)}`;
   while (Date.now() < until) {
-    const at = await page.evaluate(({ alone, gates, clear }) => {
-      const me = window.seen.me;
+    const at = await page.evaluate(({ alone, clear }) => {
+      const { me, ground } = window.seen;
       const lonely = (b) => window.seen.others.every((o) => o.id === b.id || Math.hypot(o.x - b.x, o.z - b.z) >= alone);
       // A bird perched by a gate can't be reached without stepping near the gate: wait for one away from them.
-      const reachable = (b) => gates.every((g) => Math.hypot(b.x - g.x, b.z - g.z) >= clear);
+      const reachable = (b) => (ground?.gates ?? []).every((g) => Math.hypot(b.x - g.x, b.z - g.z) >= clear);
       const perched = window.seen.birds.filter((b) => !b.aloft && !b.move && b.hp > 0 && lonely(b) && reachable(b));
-      if (!me || perched.length === 0) return { me, none: window.seen.birds.map((b) => ({ id: b.id, aloft: b.aloft, hp: b.hp })) };
-      const bird = perched.reduce((a, b) => (Math.hypot(a.x - me.x, a.z - me.z) <= Math.hypot(b.x - me.x, b.z - me.z) ? a : b));
-      return { me, bird };
-    }, { alone: ALONE, gates: GATES, clear: GATE_CLEAR + NEAR });
-    if (!at.me || at.me.dead || at.none) {
-      last = !at.me ? "no Warrior in the frame" : at.me.dead ? "the Warrior fell" : `no perched bird with nothing else within ${ALONE} and clear of the gates (birds: ${JSON.stringify(at.none)})`;
+      if (!me || !ground || perched.length === 0) return { me, ground, none: window.seen.birds.map((b) => ({ id: b.id, aloft: b.aloft, hp: b.hp })) };
+      return { me, ground, perched };
+    }, { alone: ALONE, clear: GATE_CLEAR + NEAR });
+    if (!at.me || at.me.dead || !at.ground || at.none) {
+      last = !at.me ? "no Warrior in the frame" : at.me.dead ? "the Warrior fell" : !at.ground ? "no ground in the frame" : `no perched bird with nothing else within ${ALONE} and clear of the gates (birds: ${JSON.stringify(at.none)})`;
+      hold(!at.me ? "no Warrior" : at.me.dead ? "fell" : !at.ground ? "no ground" : "no lone perched bird");
       await waitClearOfGates(page, at.me, minusZ);
       continue;
     }
-    const dx = at.bird.x - at.me.x;
-    const dz = at.bird.z - at.me.z;
-    if (Math.hypot(dx, dz) <= NEAR) {
-      const crowded = await page.evaluate(({ id, clear }) => window.seen.others.some((o) => o.id !== id && Math.hypot(o.x - window.seen.me.x, o.z - window.seen.me.z) < clear), { id: at.bird.id, clear: CLEAR_TO_SWING });
-      if (!crowded) return at.bird.id;
-      last = `up to bird ${at.bird.id}, but another monster is within ${CLEAR_TO_SWING} of the Warrior`;
+    // The bird with the shortest way to it.
+    const ways = at.perched.map((bird) => ({ bird, way: pathTo(at.ground, at.me, bird, { near: NEAR }) })).filter(({ way }) => way !== null);
+    if (ways.length === 0) {
+      last = `Warrior at ${where(at.me)}, no way to any of ${at.perched.length} perched birds`;
+      hold("no way");
+      await waitClearOfGates(page, at.me, minusZ);
+      continue;
+    }
+    const { bird, way } = ways.reduce((a, b) => (b.way.length < a.way.length ? b : a));
+    if (way.length === 1) {
+      const crowded = await page.evaluate(({ id, clear }) => window.seen.others.some((o) => o.id !== id && Math.hypot(o.x - window.seen.me.x, o.z - window.seen.me.z) < clear), { id: bird.id, clear: CLEAR_TO_SWING });
+      if (!crowded) return bird.id;
+      last = `up to bird ${bird.id}, but another monster is within ${CLEAR_TO_SWING} of the Warrior`;
+      hold("crowded at the bird");
       await roomTime(page, (await now(page)) + STEP_MS);
       continue;
     }
-    last = `Warrior at ${where(at.me)}, bird ${at.bird.id} at ${where(at.bird)}, ${Math.hypot(dx, dz).toFixed(1)} off`;
-    const way = stepToward(at.me, dx, dz);
-    if (way === null) {
-      last += " (held back: the step would go near a gate)";
-      await waitClearOfGates(page, at.me, minusZ);
-      continue;
-    }
-    await stepWith(page, keysFor(way.dx, way.dz, 0, minusZ));
+    last = `Warrior at ${where(at.me)}, bird ${bird.id} at ${where(bird)}, ${Math.hypot(bird.x - at.me.x, bird.z - at.me.z).toFixed(1)} off, ${way.length - 1} cells of way`;
+    const head = headFor(at.ground, way);
+    await stepWith(page, arrowKeys(head.x - at.me.x, head.z - at.me.z, minusZ));
+    walked++;
     const after = await page.evaluate(() => window.seen.me);
-    if (after && Math.hypot(after.x - at.me.x, after.z - at.me.z) < STUCK_MOVE) {
-      for (let step = 0; step < SIDESTEPS; step++) await stepWith(page, keysFor(-dz * side, dx * side, 0, minusZ));
-      side = -side;
-    }
+    if (after && Math.hypot(after.x - at.me.x, after.z - at.me.z) < STUCK_MOVE) hold("a step went nowhere");
   }
-  console.log(`walk: out of time, ${last}`);
+  console.log(`walk: out of time, ${last}; ${walked} steps, held up: ${JSON.stringify(held)}`);
   return null;
 };
 
