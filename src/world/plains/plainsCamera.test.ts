@@ -1,6 +1,6 @@
-import { expect, test } from "vitest";
+import { describe, expect, test } from "vitest";
 import { artOf, inBounds } from "../../../shared/plains";
-import { depthOf, fixedCamera, flatPoint, inSight, inView, laneOnScreen, originCamera, plainsCamera, sightAround, sightCell, TILT } from "./plainsCamera";
+import { depthOf, fixedCamera, flatPoint, inSight, inView, laneOnScreen, originCamera, plainsCamera, plainsScale, plainsSight, SEEN_AREA, sightAround, sightCell, TILT } from "./plainsCamera";
 
 const ART = artOf("plains1");
 const bottomEdge = inBounds({ x: 0, z: 99 }, "plains1");
@@ -105,4 +105,47 @@ test("a fixed camera draws its focus in the middle of its box at the scale it wa
   expect(middle.y).toBe(36);
   expect(cam.k).toBe(18);
   expect(cam.project([2.5, 0, -0.4]).x).toBe(56 + 18);
+});
+
+describe("every screen sees the same amount of the field", () => {
+  // The window sizes, and the field each draws: a phone (and a touch browser) held upright draws the field turned.
+  const SCREENS = { phone: [390, 844], turnedPhone: [844, 390], iPhone17ProSideways: [874, 402], laptop: [1280, 800], desktop: [1920, 1080], big: [2560, 1440] } as const;
+  const areaOf = ([width, height]: readonly [number, number]) => {
+    const seen = plainsSight(width, height);
+    return seen.across * seen.deep;
+  };
+
+  test.each(Object.entries(SCREENS))("%s sees SEEN_AREA of the map", (_, size) => {
+    expect(areaOf(size)).toBeCloseTo(SEEN_AREA / TILT, 6);
+  });
+
+  test("a bigger window draws the field bigger instead of showing more", () => {
+    expect(plainsScale(2560, 1440)).toBeCloseTo(2 * plainsScale(1280, 720), 9);
+    expect(plainsCamera(2560, 1440, { x: 0, z: 0 }, ART).k).toBe(plainsScale(2560, 1440));
+  });
+
+  test("the camera, the sight and the minimap's rectangle are the same box", () => {
+    for (const [width, height] of Object.values(SCREENS)) {
+      const cam = plainsCamera(width, height, { x: 0, z: 0 }, ART);
+      const seen = plainsSight(width, height);
+      const corner = cam.ground(0, 0);
+      const far = cam.ground(width, height);
+      if (!corner || !far) throw new Error("the camera found no ground under its corners");
+      expect(far.x - corner.x).toBeCloseTo(seen.across, 9);
+      expect(far.z - corner.z).toBeCloseTo(seen.deep, 9);
+      const sight = sightAround(width, height, { x: 0, z: 0 });
+      expect(sight.maxX - sight.minX).toBeCloseTo(seen.across + 2, 9);
+      expect(sight.maxZ - sight.minZ).toBeCloseTo(seen.deep + 2, 9);
+    }
+  });
+
+  test("a window stranger than a phone or a wide monitor sees less, never a longer strip", () => {
+    for (const [width, height] of [[3800, 800], [500, 1600]] as const) expect(areaOf([width, height])).toBeLessThan(SEEN_AREA / TILT);
+    expect(plainsSight(3800, 800).across).toBeCloseTo(plainsSight(2400, 1000).across, 9);
+  });
+
+  test("a tiny window keeps a tappable zoom and sees less", () => {
+    expect(plainsScale(240, 120)).toBe(30);
+    expect(areaOf([240, 120])).toBeLessThan(SEEN_AREA / TILT);
+  });
 });

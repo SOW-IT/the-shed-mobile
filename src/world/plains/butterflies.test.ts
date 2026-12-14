@@ -39,11 +39,17 @@ test("a butterfly that can show on screen is always kept, wherever the camera is
 });
 
 test("butterflies far from the camera are left out", () => {
-  const counts = steps(ART.minX, ART.maxX, 2).map((x) => {
-    const cam = plainsCamera(844, 390, { x, z: 0 }, ART);
-    return butterfliesInSight(BUTTERFLIES, sightAround(844, 390, sightCell(cam))).length;
-  });
-  expect(Math.min(...counts)).toBeLessThan(BUTTERFLIES.length);
+  // A phone now sees most of a map (plainsCamera.ts, SEEN_AREA), and every butterfly of a 24-unit map is always near
+  // enough to keep: on a map twice the size, the far ones are left out.
+  const big = { minX: ART.minX, maxX: ART.minX + 2 * (ART.maxX - ART.minX), minZ: ART.minZ, maxZ: ART.minZ + 2 * (ART.maxZ - ART.minZ) };
+  const homes = butterfliesOn(big);
+  const counts = steps(big.minX, big.maxX, 2).flatMap((x) =>
+    steps(big.minZ, big.maxZ, 2).map((z) => {
+      const cam = plainsCamera(844, 390, { x, z }, big);
+      return butterfliesInSight(homes, sightAround(844, 390, sightCell(cam))).length;
+    })
+  );
+  expect(Math.min(...counts)).toBeLessThan(homes.length);
   expect(Math.max(...counts)).toBeGreaterThan(0);
 });
 

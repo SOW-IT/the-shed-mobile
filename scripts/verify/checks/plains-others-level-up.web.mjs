@@ -4,6 +4,7 @@ import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
 import { LEVEL_UP_PEOPLE, LEVEL_UP_WATCHER, person } from "../../lib/sweepSeedData.mjs";
+import { installPlainsScale } from "../../lib/plainsZoom.mjs";
 
 const arg = (name) => {
   const index = process.argv.indexOf(`--${name}`);
@@ -78,6 +79,7 @@ const intoPlains = async (email) => {
   const context = await browser.newContext({ ...PINNED, viewport: { width: 900, height: 430 }, deviceScaleFactor: 2 });
   await context.addInitScript(traceFrames);
   const page = await context.newPage();
+  await installPlainsScale(page);
   page.setDefaultTimeout(TIMEOUT_MS);
   await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(email)}&secret=${encodeURIComponent(SECRET)}`);
   await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
@@ -165,7 +167,7 @@ const burstOver = ({ id, nearK }) => {
   const at = others.findIndex((f) => f.id === id);
   const fighter = at >= 0 ? document.querySelectorAll('[data-testid="plains-other"]')[at]?.getBoundingClientRect() : null;
   if (!field || !fighter) return null;
-  const k = Math.max(44, Math.min(84, field.height / 6.5));
+  const k = window.plainsScale(field.width, field.height);
   const labels = [...document.querySelectorAll('[data-testid="plains-level-up"]')]
     .flatMap((burst) => [...burst.querySelectorAll("*")].filter((el) => el.children.length === 0 && el.textContent === "Level up!"))
     .map((el) => el.getBoundingClientRect());

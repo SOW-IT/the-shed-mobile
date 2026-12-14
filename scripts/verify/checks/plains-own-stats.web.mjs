@@ -4,6 +4,7 @@ import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
 import { person, SKILLS_CLASSED } from "../../lib/sweepSeedData.mjs";
+import { plainsScale } from "../../lib/plainsZoom.mjs";
 
 const arg = (name) => {
   const index = process.argv.indexOf(`--${name}`);
@@ -42,8 +43,6 @@ const traceFrames = () => {
 };
 
 const seen = (page) => page.evaluate(() => window.ownSeen);
-
-const plainsScale = (height) => Math.max(44, Math.min(84, height / 6.5));
 
 const cardSays = async (page, how) => {
   const card = page.getByTestId("fighter-card");
@@ -182,7 +181,7 @@ const nearestMonsterGap = ({ k }) => {
 // "was null, now null").
 const tapMe = async (page, relock) => {
   const stage = await page.getByTestId("plains").boundingBox();
-  const k = plainsScale(stage.height);
+  const k = plainsScale(stage.width, stage.height);
   for (let tries = 1; tries <= TRIES; tries += 1) {
     if (relock && tries > 1 && ((await seen(page)).lockedOn ?? null) === null) console.log(`tap ${tries}: the lock was dropped, locked on again to monster ${await relock(page)}`);
     const before = (await seen(page)).lockedOn;
