@@ -1393,8 +1393,11 @@ const GREAT_TREE = drawnLayout({ round: 1, w: 26, d: 20, ovals: [[13, 11, 3.6, 2
 const LONG_SHORE = drawnLayout({ round: 1, w: 36, d: 10, ovals: [[20, 9, 2.2, 1.2]] });
 /** The inlet, above and below the 5-unit bridge to the islet. */
 const SANDBAR = drawnLayout({ round: 1, w: 34, d: 10, boxes: [[22, 0, 3, 2.5], [22, 7.5, 3, 2.5]] });
-/** Two cliffs make a broad step: the low meadow to the west, the high meadow to the east, a rise between. */
-const STAIR = drawnLayout({ round: 1, w: 30, d: 18, boxes: [[0, 0, 12, 8], [18, 10, 12, 8]] });
+/**
+ * Two cliffs make a broad step: the low meadow to the west, the high meadow to the east, a rise between. The cliffs
+ * leave the two meadows far apart, so it holds more monsters than its ground alone gives (`crowd`).
+ */
+const STAIR = drawnLayout({ round: 1, w: 30, d: 18, crowd: 1.3, boxes: [[0, 0, 12, 8], [18, 10, 12, 8]] });
 /** Four rocky tors fill the corners, and the roads cross in the middle. */
 const CROSSROADS = drawnLayout({ round: 1, w: 28, d: 20, boxes: [[0, 0, 7, 5.5], [21, 0, 7, 5.5], [0, 14.5, 7, 5.5], [21, 14.5, 7, 5.5]] });
 /** An L: a cliff fills the south-west, and the Giant Bull holds the corner between the leg and the pasture. */

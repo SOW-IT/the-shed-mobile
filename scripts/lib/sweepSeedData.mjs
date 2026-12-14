@@ -328,8 +328,8 @@ export const CAVERNS_DEEP_LEVEL = 55;
 // at once. The Crystal helmet is Lv. 65, so neither can wear it.
 export const CRYSTAL_SPIDER_FIGHTER = 251;
 export const CAVERNS_FOUR_IOS_PERSON = 252;
-// The redrawn maps' layout check's fighters (plains-map-layouts, web and iOS): Lv. 15 Warriors, high enough to teleport
-// to The Plains 2 and 3, The Forest 1 to 3 and The Beach 1 and 2, apart from the Lv. 7 one plains-teleport signs in as.
+// The redrawn maps' layout check's fighters (plains-map-layouts, web and iOS): Lv. 24 Warriors, high enough to teleport
+// to every redrawn map from The Plains 2 to The Highlands 3, apart from the Lv. 7 one plains-teleport signs in as.
 export const MAP_LAYOUTS_PERSON = 253;
 export const MAP_LAYOUTS_IOS_PERSON = 254;
 export const CAVERNS_FOUR_LEVEL = 62;
@@ -441,7 +441,7 @@ const plainsRows = (now) => [
   plainsRow(person(BEACH_PERSON).email, now, { kills: 10 * BEACH_PERSON, ...BEACH_LEVEL, jobSince: now - DAY }),
   plainsRow(person(HIGHLANDS_PERSON).email, now, { kills: 10 * HIGHLANDS_PERSON, ...HIGHLANDS_LEVEL, jobSince: now - DAY }),
   plainsRow(person(FENCE_PERSON).email, now, { kills: 10 * FENCE_PERSON, ...BEACH_LEVEL, jobSince: now - DAY }),
-  ...[MAP_LAYOUTS_PERSON, MAP_LAYOUTS_IOS_PERSON].map((i) => plainsRow(person(i).email, now, { kills: 10 * i, ...BEACH_LEVEL, jobSince: now - DAY })),
+  ...[MAP_LAYOUTS_PERSON, MAP_LAYOUTS_IOS_PERSON].map((i) => plainsRow(person(i).email, now, { kills: 10 * i, ...HIGHLANDS_LEVEL, jobSince: now - DAY })),
   ...PARTY_PEOPLE.map((i) => plainsRow(person(i).email, now, { kills: 70, ...FIGHTER_GEAR[2] })),
   plainsRow(person(CLASS_NOTICE_PERSON).email, now, { kills: 300, ...FIGHTER_GEAR[2], level: 10 }),
   plainsRow(person(CLASS_QUESTED_PERSON).email, now, { kills: 300, ...FIGHTER_GEAR[2], level: 10, classQuest: { accepted: { archer: now - DAY } } }),
