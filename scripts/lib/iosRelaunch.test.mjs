@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
-import { RELAUNCH_TRIES, SIGN_IN_RETRIES, relaunchFlow, relaunchTracker } from "./iosRelaunch.mjs";
+import { RELAUNCH_TRIES, SIGN_IN_RETRIES, UPRIGHT_STEPS, relaunchFlow, relaunchTracker } from "./iosRelaunch.mjs";
 
 describe("relaunchFlow", () => {
   const flow = relaunchFlow({ bundleId: "au.org.sow.theshed", scheme: "theshedmobile", adminEmail: "admin+verify@example.org", secret: "verify-only-secret" });
@@ -13,6 +13,12 @@ describe("relaunchFlow", () => {
     const loaded = lines.indexOf("    id: games-open-hop");
     expect(loaded).toBeGreaterThan(0);
     expect(lines.indexOf(signIn)).toBeGreaterThan(loaded);
+  });
+
+  test("turns the device sideways and back before it looks for anything, so a check that failed in landscape doesn't leave Maestro reading a 402-point-tall screen", () => {
+    expect(lines.slice(2, 2 + UPRIGHT_STEPS.length)).toEqual(UPRIGHT_STEPS);
+    expect(UPRIGHT_STEPS.indexOf("- setOrientation: LANDSCAPE_LEFT")).toBeLessThan(UPRIGHT_STEPS.indexOf("- setOrientation: PORTRAIT"));
+    expect(lines.indexOf("    id: games-open-hop")).toBeGreaterThan(1 + UPRIGHT_STEPS.length);
   });
 
   test("waits on the Games list's first tile, not a fixed time", () => {

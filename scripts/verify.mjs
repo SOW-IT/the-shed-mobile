@@ -15,7 +15,7 @@ import { maestroDrivers, strayMaestro } from "./lib/strayMaestro.mjs";
 import { collectShots, findShot, SHOTS_FOLDER } from "./lib/maestroShots.mjs";
 import { findJavaHome } from "./lib/javaHome.mjs";
 import { DEFAULT_DEVICE, pickSimulator } from "./lib/simulatorPick.mjs";
-import { relaunchFlow, relaunchTracker } from "./lib/iosRelaunch.mjs";
+import { UPRIGHT_STEPS, relaunchFlow, relaunchTracker } from "./lib/iosRelaunch.mjs";
 import { schemeApprovals } from "./lib/iosSchemeApproval.mjs";
 import { acquire, currentHolder, ownRecord, release, tryAcquire } from "./lib/verifyLock.mjs";
 import { blocking, CHECK_LIMIT_SECONDS, describeChecks, MAX_REPEAT, parseQuarantine, runChecks, warmUpFor } from "./lib/verifyChecks.mjs";
@@ -857,7 +857,7 @@ const runMaestro = (args, opts) => new Promise((resolve, reject) => {
  */
 const orientationReset = (work) => {
   const file = join(work, "orientation-reset.yaml");
-  writeFileSync(file, `appId: ${BUNDLE_ID}\n---\n- setOrientation: LANDSCAPE_LEFT\n- setOrientation: PORTRAIT\n- waitForAnimationToEnd:\n    timeout: 5000\n`);
+  writeFileSync(file, [`appId: ${BUNDLE_ID}`, "---", ...UPRIGHT_STEPS, ""].join("\n"));
   return file;
 };
 
