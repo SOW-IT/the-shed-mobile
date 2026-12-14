@@ -2655,10 +2655,11 @@ and have wilfred sell weapons and armour for lvl 60+".
   set, which Daniel Kim keeps selling too, and any Lv. 60+ piece added later. Potions: the Garden Wilfred's three. A
   refusal names the first other keeper who sells the thing (`soldElsewhere(keeper, sells)`), or says nobody here does.
 - **Convex.** `keeperArg` takes `"wilfredcamp"` as well: additive, released apps never send it. No schema change.
-- **World map.** Its own one-place region, underground, in the inset between The Caverns 1 and 2. Five spots fit the
-  inset's row only 82 apart (the labels' least), so the inset now runs from the board's left edge (6) to 426 and every
-  Caverns spot moved; the island's coast below the Desert stops it widening east. Zoomed out, a spot's short name is
-  its title's last word ("Camp").
+- **World map.** Its own one-place region, underground, in the inset between The Caverns 1 and 2. Five names in one
+  row don't fit between the board's edge and the coast below the Desert, so the inset now fills the board's top-left
+  corner (0, 0 to 434, 150) and its spots go up and down by turns, 86 apart; The Caverns' name moved to the inset's
+  foot. A spot's name now takes its own width in `spotBoxes` (it was 74 for every name, so the tests passed while the
+  first try's names ran into each other on the web). Zoomed out, a spot's short name is its title's last word ("Camp").
 - **Art.** `field-cave-camp.jpg` is a stand-in from `scripts/plains-cave-art.mjs`: a Caverns floor with the campfire,
   bedrolls, five lanterns and Wilfred's rug and chest. Owed a repaint with the other Caverns stand-ins. No new item art:
   the Lv. 60 gear had its art already.
