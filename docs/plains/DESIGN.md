@@ -2658,7 +2658,7 @@ and have wilfred sell weapons and armour for lvl 60+".
 - **World map.** Its own one-place region, underground, in the inset between The Caverns 1 and 2. Five names in one
   row don't fit between the board's edge and the coast below the Desert, so the inset now fills the board's top-left
   corner (0, 0 to 434, 150) and its spots go up and down by turns, 86 apart; The Caverns' name moved to the inset's
-  foot. A spot's name now takes its own width in `spotBoxes` (it was 74 for every name, so the tests passed while the
+  foot, and zoomed out to the sea off its top-right corner (beside "Camp" it read "Camp Caverns" on the iOS run). A spot's name now takes its own width in `spotBoxes` (it was 74 for every name, so the tests passed while the
   first try's names ran into each other on the web). Zoomed out, a spot's short name is its title's last word ("Camp").
 - **Art.** `field-cave-camp.jpg` is a stand-in from `scripts/plains-cave-art.mjs`: a Caverns floor with the campfire,
   bedrolls, five lanterns and Wilfred's rug and chest. Owed a repaint with the other Caverns stand-ins. No new item art:

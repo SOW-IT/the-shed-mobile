@@ -96,7 +96,7 @@ export const REGIONS: readonly Region[] = [
   { title: "The Mountains", places: ["mountains1", "mountains2", "mountains3"], titleAt: { x: 415, y: 270 }, farTitleAt: { x: 355, y: 176 }, ground: "mountains" },
   { title: "The Desert", places: ["desert1", "desert2", "desert3"], titleAt: { x: 640, y: 160 }, farTitleAt: { x: 630, y: 48 }, ground: "desert" },
   // Off the island, in the inset (UNDERGROUND).
-  { title: "The Caverns", places: ["caverns1", "caverns2", "caverns3", "caverns4"], titleAt: { x: 215, y: 137 }, farTitleAt: { x: 410, y: 128 }, ground: "caverns" },
+  { title: "The Caverns", places: ["caverns1", "caverns2", "caverns3", "caverns4"], titleAt: { x: 215, y: 137 }, farTitleAt: { x: 490, y: 16 }, ground: "caverns" },
   // Underground too, so in the inset; a place of its own, whose name says it.
   { title: "The Lantern Camp", places: ["cavecamp"], titleAt: null, farTitleAt: null, ground: "caverns" },
 ];
