@@ -1,26 +1,23 @@
+import { dateFormat } from "../../shared/dateFormat";
 import { SYDNEY_TIME_ZONE } from "../../shared/flow";
 
-export const sydneyDay = (ms: number) =>
-  new Date(ms).toLocaleDateString("en-AU", {
-    timeZone: SYDNEY_TIME_ZONE,
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
+// Kept in constants, so each finds its formatter at once (dateFormat): these
+// run once per row of a list.
+const DAY = { timeZone: SYDNEY_TIME_ZONE, day: "numeric", month: "short", year: "numeric" } as const;
+const DATE_TIME = { ...DAY, hour: "numeric", minute: "2-digit" } as const;
+const TIME = { timeZone: SYDNEY_TIME_ZONE, hour: "numeric", minute: "2-digit" } as const;
+// A formatter throws on a time that isn't one, where toLocaleString said so.
+const shown = (format: Intl.DateTimeFormat, ms: number) => {
+  const date = new Date(ms);
+  return Number.isNaN(date.getTime()) ? "Invalid Date" : format.format(date);
+};
+
+export const sydneyDay = (ms: number) => shown(dateFormat(DAY), ms);
 
 export const sydneyDateTime = (ms: number) =>
-  new Date(ms)
-    .toLocaleString("en-AU", {
-      timeZone: SYDNEY_TIME_ZONE,
-      day: "numeric",
-      month: "short",
-      year: "numeric",
-      hour: "numeric",
-      minute: "2-digit",
-    })
+  shown(dateFormat(DATE_TIME), ms)
     .replace(/[  ]/g, " ");
 
 export const sydneyTime = (ms: number) =>
-  new Date(ms)
-    .toLocaleTimeString("en-AU", { timeZone: SYDNEY_TIME_ZONE, hour: "numeric", minute: "2-digit" })
+  shown(dateFormat(TIME), ms)
     .replace(/[\u202f\u00a0]/g, " ");

@@ -31,6 +31,7 @@ import { type AttendanceDraft, CreateEventSheet } from "@/components/attendance/
 import { CalendarEntrySheet, type EditableEntry } from "@/components/calendar/CalendarEntrySheet";
 import { CATEGORY_COLOURS, eventColour } from "@/components/calendar/categoryColours";
 import { dayTitle } from "@/components/calendar/dayTitle";
+import { dateFormat } from "@shared/dateFormat";
 import { BAR_ROW, barColumn, EventBar, MoreLabel } from "@/components/calendar/EventBar";
 import { SwipePeriod, type SwipePeriodHandle } from "@/components/calendar/SwipePeriod";
 import { WeekView } from "@/components/calendar/WeekView";
@@ -61,14 +62,15 @@ const VIEWS = [
   { key: "week", label: "Week" },
 ];
 
+const MONTH_TITLE = { month: "long", year: "numeric", timeZone: "UTC" } as const;
 const monthTitle = (year: number, month: number) =>
-  new Intl.DateTimeFormat("en-AU", { month: "long", year: "numeric", timeZone: "UTC" }).format(
+  dateFormat(MONTH_TITLE).format(
     new Date(Date.UTC(year, month - 1, 1))
   );
 
 const formatDay = (key: string, options: Intl.DateTimeFormatOptions) => {
   const [y, m, d] = key.split("-").map(Number);
-  return new Intl.DateTimeFormat("en-AU", { ...options, timeZone: "UTC" }).format(
+  return dateFormat({ ...options, timeZone: "UTC" }).format(
     new Date(Date.UTC(y, m - 1, d))
   );
 };
@@ -84,13 +86,9 @@ const weekTitle = (week: string[]) => {
     : `${formatDay(first, { ...short, year: "numeric" })} – ${formatDay(last, { ...short, year: "numeric" })}`;
 };
 
+const SHORT_DAY = { weekday: "short", day: "numeric", month: "short", timeZone: "Australia/Sydney" } as const;
 const shortDay = (ms: number) =>
-  new Intl.DateTimeFormat("en-AU", {
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-    timeZone: "Australia/Sydney",
-  }).format(new Date(ms));
+  dateFormat(SHORT_DAY).format(new Date(ms));
 
 // The month or week showing. Swiping is the way along, so a screen reader can
 // step it like a slider, and on web the ← → keys do (see the screen). A wide
