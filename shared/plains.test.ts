@@ -1036,7 +1036,7 @@ describe("what Convex accepts", () => {
 
   test("a room still on the numbers before the levelling review has its claims taken whole on every map (Convex deploys first)", () => {
     // Each map's best EXP a kill before the review: no map's went down, so no old-room ceiling is needed.
-    const before: Record<PlainsMap, number> = { plains1: 2, plains2: 7, plains3: 15, forest1: 22, forest2: 28, forest3: 40, beach1: 29, beach2: 35, highlands1: 57, highlands2: 69, highlands3: 92, ruins1: 115, ruins2: 168, ruins3: 2110, mountains1: 361, mountains2: 528, mountains3: 4600, desert1: 1369, desert2: 2205, desert3: 18900, outpost: 0, caverns1: 503, caverns2: 667, caverns3: 949, caverns4: 8600 };
+    const before: Record<PlainsMap, number> = { plains1: 2, plains2: 7, plains3: 15, forest1: 22, forest2: 28, forest3: 40, beach1: 29, beach2: 35, highlands1: 57, highlands2: 69, highlands3: 92, ruins1: 115, ruins2: 168, ruins3: 2110, mountains1: 361, mountains2: 528, mountains3: 4600, desert1: 1369, desert2: 2205, desert3: 18900, outpost: 0, caverns1: 503, caverns2: 667, caverns3: 949, caverns4: 8600, cavecamp: 0 };
     for (const map of PLAINS_MAPS) {
       const kills = 10;
       const after = acceptClaim(map, { level: 20, exp: 0, credit: kills, creditAt: T0, batch: 0 }, { batch: 1, exp: kills * before[map], kills, spoils: {}, died: false }, T0);
@@ -1171,6 +1171,7 @@ describe("quests", () => {
       desert2: [27640, 33165, 39800],
       desert3: [31055, 37270, 44720],
       outpost: [],
+      cavecamp: [],
       caverns1: [19615, 23540, 28250],
       caverns2: [21670, 26005, 31205],
       caverns3: [29885, 35865, 43035],

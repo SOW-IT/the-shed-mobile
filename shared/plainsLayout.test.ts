@@ -62,8 +62,9 @@ describe("a map's own layout (docs/plains/plans/map-layouts.md)", () => {
   });
 
   // The Caverns 3's corners are rock, and The Caverns 4's hollow's (docs/plains/plans/caverns/layouts.mjs), and cliffs
-  // fill The Highlands 1's top left and bottom right and all four of The Highlands 2's: their own test below.
-  const ROCK_CORNERED: readonly PlainsMap[] = ["caverns3", "caverns4", "highlands1", "highlands2"];
+  // fill The Highlands 1's top left and bottom right and all four of The Highlands 2's, and The Lantern Camp's are
+  // rock: their own test below.
+  const ROCK_CORNERED: readonly PlainsMap[] = ["caverns3", "caverns4", "highlands1", "highlands2", "cavecamp"];
   test.each(PLAINS_MAPS.filter((map) => !ROCK_CORNERED.includes(map)))("%s: you can walk to its edges and no further", (map) => {
     const { edges, blocks } = PLAINS[map].layout;
     const low = inBounds({ x: -FAR, z: -FAR }, map);
@@ -112,7 +113,7 @@ describe("a map's own layout (docs/plains/plans/map-layouts.md)", () => {
   });
 
   // The first maps redrawn: the Caverns had their own shape from the start, so had no old spots and keep their own pace.
-  const CHANGED = PLAINS_MAPS.filter((map) => PLAINS[map].layout.round > 0 && PLAINS[map].cave === undefined);
+  const CHANGED = PLAINS_MAPS.filter((map) => PLAINS[map].layout.round > 0 && PLAINS[map].cave === undefined && PLAINS[map].monsters.length > 0);
   /** Every spot a changed map's gates, start and signpost had on the first layout, and where each gate set you down. */
   const OLD_SPOTS = [...GATE_SPOTS, ...GATE_SPOTS.map((g) => ({ x: g.x - (g.x / Math.hypot(g.x, g.z)) * 1.7, z: g.z - (g.z / Math.hypot(g.x, g.z)) * 1.7 })), { x: -9.4, z: 6.4 }, { x: -7.6, z: 5 }];
 

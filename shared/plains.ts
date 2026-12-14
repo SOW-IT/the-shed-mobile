@@ -45,12 +45,12 @@ import { afterDrinking, DRINK_GAP_MS, POTIONS, potionsOf, type PotionId, type Po
 import { cooldownOf, damageShare, type Learned, type SkillId } from "./plainsSkills";
 import type { Combat } from "./plainsCombat";
 import { PARTY_MAX, PARTY_MIN_APP_VERSION, partyExp, partyMates, type PartyView } from "./plainsParty";
-import { DANIEL_KIM, WALK_SPEED } from "./world";
+import { DANIEL_KIM, WALK_SPEED, WILFRED_CAMP } from "./world";
 import { drawnLayout, FENCE_Z, FIELD_TOP, FIRST_LAYOUT, INWARD, type GateSide, type MapBox, type MapLayout } from "./plainsLayout";
 import { clampToBox, clearWay, glide, groundShare, isBlocked, outOfBlocks, reachPastBlocks, wayRound } from "./plainsGround";
 import { FOUNTAIN_EVERY_MS, healingSpotAt, healPerTick } from "./plainsFountain";
 
-export const PLAINS_MAPS = ["plains1", "plains2", "plains3", "forest1", "forest2", "forest3", "beach1", "beach2", "highlands1", "highlands2", "highlands3", "ruins1", "ruins2", "ruins3", "mountains1", "mountains2", "mountains3", "desert1", "desert2", "desert3", "outpost", "caverns1", "caverns2", "caverns3", "caverns4"] as const;
+export const PLAINS_MAPS = ["plains1", "plains2", "plains3", "forest1", "forest2", "forest3", "beach1", "beach2", "highlands1", "highlands2", "highlands3", "ruins1", "ruins2", "ruins3", "mountains1", "mountains2", "mountains3", "desert1", "desert2", "desert3", "outpost", "caverns1", "caverns2", "caverns3", "caverns4", "cavecamp"] as const;
 export type PlainsMap = (typeof PLAINS_MAPS)[number];
 export const isPlainsMap = (place: unknown): place is PlainsMap => (PLAINS_MAPS as readonly unknown[]).includes(place);
 
@@ -1335,10 +1335,16 @@ export const ownLightShare = (f: { gear?: { helmet: GearId | null }; dimmedUntil
 export const PUDDLE_MS = 8000;
 export const caveOf = (map: PlainsMap) => PLAINS[map].cave;
 
-/** The Caverns 1, "The Cave Mouth", as docs/plains/plans/caverns/layouts.mjs draws it: two chambers joined by a 5-unit tunnel. */
-const CAVERNS_1 = drawnLayout({ round: 2, w: 30, d: 16, boxes: [[8, 0, 12, 5.5], [8, 10.5, 12, 5.5]] });
-/** The Caverns 2, "The Burrows": three chambers joined by two short tunnels, zig-zag, and the way up to The Desert 2 in the middle one's roof. */
-const CAVERNS_2 = drawnLayout({ round: 1, w: 34, d: 20, boxes: [[21, 0, 4, 10.5], [21, 15.5, 4, 4.5], [8, 0, 4, 3.5], [8, 8.5, 4, 11.5]] });
+/**
+ * The Caverns 1, "The Cave Mouth", as docs/plains/plans/caverns/layouts.mjs draws it: two chambers joined by a 5-unit
+ * tunnel. Round 3: its west gate leads to The Lantern Camp, no longer straight on to The Caverns 2 (Daniel, 14 Dec).
+ */
+const CAVERNS_1 = drawnLayout({ round: 3, w: 30, d: 16, boxes: [[8, 0, 12, 5.5], [8, 10.5, 12, 5.5]] });
+/**
+ * The Caverns 2, "The Burrows": three chambers joined by two short tunnels, zig-zag, and the way up to The Desert 2 in
+ * the middle one's roof. Round 2: its east gate leads back to The Lantern Camp, no longer to The Caverns 1.
+ */
+const CAVERNS_2 = drawnLayout({ round: 2, w: 34, d: 20, boxes: [[21, 0, 4, 10.5], [21, 15.5, 4, 4.5], [8, 0, 4, 3.5], [8, 8.5, 4, 11.5]] });
 /** The Caverns 3, "The Crystal Ring": a ring tunnel round a block of rock, with a pocket in the middle, The Geode. */
 const CAVERNS_3 = drawnLayout({ round: 1, w: 30, d: 20, boxes: [[9, 5, 12, 2], [9, 13, 12, 2], [18, 7, 3, 6], [27, 0, 3, 3], [0, 0, 3, 3], [27, 17, 3, 3], [0, 17, 3, 3]] });
 /**
@@ -1346,6 +1352,12 @@ const CAVERNS_3 = drawnLayout({ round: 1, w: 30, d: 20, boxes: [[9, 5, 12, 2], [
  * round its boss. The hollow's corners are rock, rounding it off.
  */
 const CAVERNS_4 = drawnLayout({ round: 1, w: 34, d: 20, boxes: [[20, 0, 4, 7.5], [20, 12.5, 4, 7.5], [16, 0, 4, 3.5], [0, 0, 4, 3.5], [16, 16.5, 4, 3.5], [0, 16.5, 4, 3.5]] });
+/**
+ * The Lantern Camp, between The Caverns 1 and 2 (Daniel, 14 Dec 2026: "a resting place similar to the outpost but for lvl
+ * 50+"): one chamber with rock in its four corners, a gate in the middle of each side. Its lanterns light it, so it
+ * isn't dark.
+ */
+const CAVE_CAMP = drawnLayout({ round: 1, w: 26, d: 16, boxes: [[0, 0, 5, 4], [21, 0, 5, 4], [0, 12, 5, 4], [21, 12, 5, 4]] });
 /** An oval of deep snow, `rx` across and `rz` up and down from its middle. */
 type SnowPatch = Spot & { rx: number; rz: number };
 type ShutGate = Spot & { title: string; note: string; closed: string };
@@ -1723,7 +1735,7 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     start: CAVERNS_1.at(27, 6.6),
     portals: [
       { to: "mountains3", ...CAVERNS_1.at(29.2, 8), side: "E", title: "The Mountains 3" },
-      { to: "caverns2", ...CAVERNS_1.at(0.8, 8), side: "W", title: "The Caverns 2" },
+      { to: "cavecamp", ...CAVERNS_1.at(0.8, 8), side: "W", title: "The Lantern Camp" },
     ],
     signpost: { ...CAVERNS_1.at(26.4, 4.4), quests: "caverns1" },
     trees: [],
@@ -1746,7 +1758,7 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     monsters: ["glow-worm", "glow-worm", "glow-worm", "mole", "mole", "pale-newt"],
     start: CAVERNS_2.at(30.6, 6),
     portals: [
-      { to: "caverns1", ...CAVERNS_2.at(33.2, 5), side: "E", title: "The Caverns 1" },
+      { to: "cavecamp", ...CAVERNS_2.at(33.2, 5), side: "E", title: "The Lantern Camp" },
       { to: "caverns3", ...CAVERNS_2.at(0.8, 6), side: "W", title: "The Caverns 3" },
       { to: "desert2", ...CAVERNS_2.at(16.5, 0.6), side: "N", title: "The Desert 2" },
     ],
@@ -1810,6 +1822,22 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
       ],
     },
   },
+  cavecamp: {
+    title: "The Lantern Camp",
+    layout: CAVE_CAMP.layout,
+    recommended: [50, null],
+    monsters: [],
+    start: CAVE_CAMP.at(22.8, 6.6),
+    // Back to The Caverns 1 the way you came in, on to The Caverns 2 across the chamber.
+    portals: [
+      { to: "caverns1", ...CAVE_CAMP.at(25.2, 8), side: "E", title: "The Caverns 1" },
+      { to: "caverns2", ...CAVE_CAMP.at(0.8, 8), side: "W", title: "The Caverns 2" },
+    ],
+    // Two stalagmites, clear of the path between the gates, the campfire and Wilfred's stall.
+    trees: fieldTrees("cavecamp", ["stalagmite"], [[-4.2, -4.4], [4.4, 4.4]]),
+    maxKillsPerMinute: 0,
+    keeper: { x: WILFRED_CAMP.x, z: WILFRED_CAMP.z },
+  },
 };
 
 const SOLIDS = new WeakMap<MapSpec, readonly Spot[]>();
@@ -1823,7 +1851,7 @@ const solidsOf = (map: PlainsMap): readonly Spot[] => {
   return solids;
 };
 const hasMonsters = (map: PlainsMap) => PLAINS[map].monsters.length > 0;
-/** Every map with monsters, quests and a signpost: all but The Outpost. */
+/** Every map with monsters, quests and a signpost: all but The Outpost and The Lantern Camp. */
 export const HUNTING_MAPS = PLAINS_MAPS.filter(hasMonsters);
 
 export const recommendedLabel = (map: PlainsMap) => {
@@ -1863,7 +1891,7 @@ export const mayTeleport = (f: Pick<Fighter, "dead" | "hurtAt">, now: number) =>
 export const levelToEnter = (map: PlainsMap) => PLAINS[map].recommended[0];
 /** Whether `level` is below the map's entry level: Convex's travel, the room's portals and teleports all refuse it. */
 export const tooLowFor = (level: number, to: Portal["to"]) => isPlainsMap(to) && levelToEnter(to) > level;
-/** A map with no monsters (The Outpost) only shuts its teleport below its level: its portal takes anyone (Daniel, 8 Dec, Q13). */
+/** A map with no monsters (The Outpost, The Lantern Camp) only shuts its teleport below its level: its portal takes anyone (Daniel, 8 Dec, Q13). */
 export const walksInAtAnyLevel = (to: Portal["to"]) => isPlainsMap(to) && !hasMonsters(to);
 export const tooLowNotice = (to: PlainsMap) => `Reach Lv. ${levelToEnter(to)} to go to ${PLAINS[to].title}.`;
 

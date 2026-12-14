@@ -88,7 +88,7 @@ describe("The Caverns 1 (docs/plains/plans/caverns.md, build plan, 2)", () => {
     const back = PLAINS.caverns1.portals.find((p) => p.to === "mountains3");
     expect(into).toMatchObject({ side: "W", title: "The Caverns 1" });
     expect(back).toMatchObject({ side: "E", title: "The Mountains 3" });
-    expect(PLAINS.caverns1.portals.map((p) => p.to)).toEqual(["mountains3", "caverns2"]);
+    expect(PLAINS.caverns1.portals.map((p) => p.to)).toEqual(["mountains3", "cavecamp"]);
     expect(recommendedLabel("caverns1")).toBe("Lv. 48-50");
     expect(levelToEnter("caverns1")).toBe(48);
     // You arrive a step inside each gate, on open ground.

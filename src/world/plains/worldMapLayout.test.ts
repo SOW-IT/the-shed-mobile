@@ -24,8 +24,7 @@ describe("the World map's layout", () => {
 
   test("no region's name covers a spot or its 'You are here' tag, and every area of more than one place has one", () => {
     for (const region of REGIONS) {
-      // The Caverns has one map so far, and its name heads its inset all the same.
-      expect(region.titleAt === null, region.title).toBe(region.places.length === 1 && region.ground !== "caverns");
+      expect(region.titleAt === null, region.title).toBe(region.places.length === 1);
       if (!region.titleAt) continue;
       const { x, y } = region.titleAt;
       const title: Box = { left: x - 32, right: x + 32, top: y, bottom: y + 12 };

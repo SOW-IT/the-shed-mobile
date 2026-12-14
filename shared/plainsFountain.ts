@@ -22,10 +22,17 @@ export const FOUNTAIN_EVERY_MS = 10_000;
  */
 export const BONFIRE = { x: -8.55, z: 2.55 } as const;
 
-/** Where resting heals: one rule for each. The Garden's world (Convex) and The Outpost's room both read this list. */
+/**
+ * The Lantern Camp's campfire, in the middle of its chamber and a little up from the path between its gates
+ * (field-cave-camp.jpg draws it here). It heals as The Outpost's bonfire does.
+ */
+export const CAMPFIRE = { x: 0, z: -2.6 } as const;
+
+/** Where resting heals: one rule for each. The Garden's world (Convex) and the rest maps' rooms all read this list. */
 export const HEALING_SPOTS: readonly { place: string; x: number; z: number; reach: number }[] = [
   { place: WORLD_PLACE, ...FOUNTAIN, reach: FOUNTAIN_REACH },
   { place: "outpost", ...BONFIRE, reach: FOUNTAIN_REACH },
+  { place: "cavecamp", ...CAMPFIRE, reach: FOUNTAIN_REACH },
 ];
 
 export const healingSpotAt = (place: string, at: { x: number; z: number }) => HEALING_SPOTS.find((spot) => spot.place === place && Math.hypot(at.x - spot.x, at.z - spot.z) <= spot.reach) ?? null;

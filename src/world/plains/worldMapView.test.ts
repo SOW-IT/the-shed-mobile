@@ -204,6 +204,7 @@ describe("the World map's marks as you zoom", () => {
     expect(12 * COMPACT_BELOW).toBeGreaterThanOrEqual(10);
     expect(shortName("The Plains 3")).toBe("3");
     expect(shortName("The Garden")).toBe("Garden");
+    expect(shortName("The Lantern Camp")).toBe("Camp");
   });
 
   test("at every zoom, no spot's dot, badge, names or 'You are here' mark covers another spot's", () => {
@@ -247,7 +248,7 @@ describe("the World map's marks as you zoom", () => {
       const camera = { scale, x: 0, y: 0 };
       const named = REGIONS.flatMap((region) => {
         const where = regionTitlesFar(scale) ? region.farTitleAt : region.titleAt;
-        expect(where === null, region.title).toBe(region.places.length === 1 && region.ground !== "caverns");
+        expect(where === null, region.title).toBe(region.places.length === 1);
         return where ? [{ region, title: at(regionTitleBox(scale, region.title), onScreen(camera, where)) }] : [];
       });
       expect(named).toHaveLength(8);

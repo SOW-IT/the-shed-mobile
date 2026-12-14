@@ -107,7 +107,8 @@ export const detailAt = (scale: number): Detail => (scale < COMPACT_BELOW ? "com
 
 export const markScale = (scale: number) => (detailAt(scale) === "compact" ? COMPACT_MARK * Math.min(1, scale / SHRINK_BELOW) : scale);
 
-export const shortName = (title: string) => title.match(/\d+$/)?.[0] ?? title.replace(/^The /, "");
+/** A spot's name zoomed far out: its last word, so "3" for The Plains 3 and "Camp" for The Lantern Camp. */
+export const shortName = (title: string) => title.split(" ").at(-1) ?? title;
 
 const box = (half: number, top: number, bottom: number, shift = 0): Box => ({ left: shift - half, right: shift + half, top, bottom });
 
