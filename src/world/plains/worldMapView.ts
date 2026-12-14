@@ -46,11 +46,13 @@ export const zoomAt = (camera: Camera, scale: number, focal: Point, window: Size
   return clampCamera({ scale: next, x: focal.x - (focal.x - camera.x) * grow, y: focal.y - (focal.y - camera.y) * grow }, window);
 };
 
-export const pinchCamera = (start: Camera, factor: number, startFocal: Point, focal: Point, window: Size, range: ZoomRange): Camera => {
+const unclampedPinch = (start: Camera, factor: number, startFocal: Point, focal: Point, range: ZoomRange): Camera => {
   const next = clamp(start.scale * factor, range.least, range.most);
   const grow = next / start.scale;
-  return clampCamera({ scale: next, x: focal.x - (startFocal.x - start.x) * grow, y: focal.y - (startFocal.y - start.y) * grow }, window);
+  return { scale: next, x: focal.x - (startFocal.x - start.x) * grow, y: focal.y - (startFocal.y - start.y) * grow };
 };
+
+export const pinchCamera = (start: Camera, factor: number, startFocal: Point, focal: Point, window: Size, range: ZoomRange): Camera => clampCamera(unclampedPinch(start, factor, startFocal, focal, range), window);
 
 export const panCamera = (start: Camera, dx: number, dy: number, window: Size): Camera => clampCamera({ ...start, x: start.x + dx, y: start.y + dy }, window);
 
@@ -61,7 +63,7 @@ export type Finger = { id: number; x: number; y: number };
 export const DRAG_SLOP = 8;
 /** A second tap this soon after the first, and this near it, zooms in a step there. */
 export const DOUBLE_TAP_MS = 300;
-export const DOUBLE_TAP_SLOP = 30;
+const DOUBLE_TAP_SLOP = 30;
 
 const middleOf = (fingers: readonly Finger[]): Point => ({
   x: fingers.reduce((sum, f) => sum + f.x, 0) / fingers.length,
@@ -77,14 +79,34 @@ const spreadOf = (fingers: readonly Finger[], middle: Point) => fingers.reduce((
  * times count, so putting one down or lifting one moves nothing. Until then a drag and a pinch were two gestures that
  * shared one starting camera, so a second finger, or lifting one, threw the map back to where the other began.
  */
-export const fingersCamera = (camera: Camera, was: readonly Finger[], now: readonly Finger[], window: Size, range: ZoomRange): Camera => {
+const fingersMove = (camera: Camera, was: readonly Finger[], now: readonly Finger[], range: ZoomRange): Camera => {
   const after = now.filter((f) => was.some((w) => w.id === f.id));
   if (after.length === 0) return camera;
   const before = after.map((f) => was.find((w) => w.id === f.id) ?? f);
   const [from, to] = [middleOf(before), middleOf(after)];
   const spread = after.length > 1 ? spreadOf(before, from) : 0;
   const factor = spread > 1 ? spreadOf(after, to) / spread : 1;
-  return pinchCamera(camera, factor, from, to, window, range);
+  return unclampedPinch(camera, factor, from, to, range);
+};
+
+export const fingersCamera = (camera: Camera, was: readonly Finger[], now: readonly Finger[], window: Size, range: ZoomRange): Camera => clampCamera(fingersMove(camera, was, now, range), window);
+
+/** The camera and the fingers a touch is measured from. */
+export type Grip = { camera: Camera; fingers: readonly Finger[] };
+
+const sameFingers = (a: readonly Finger[], b: readonly Finger[]) => a.length === b.length && a.every((f) => b.some((g) => g.id === f.id));
+
+/**
+ * The camera for the fingers `now`, measured from where they were taken hold of (`grip`), not from the last event:
+ * a browser sends each finger's move on its own, and step by step half a two-finger pan reads as a pinch, which the
+ * zoom limit then cuts short (the map shrank 3% in a two-finger pan near the most zoom). The grip starts again from
+ * here when a finger goes down or lifts, and when an edge stops the map, so dragging back moves it at once.
+ */
+export const gripCamera = (grip: Grip, now: readonly Finger[], window: Size, range: ZoomRange): { camera: Camera; grip: Grip } => {
+  const free = fingersMove(grip.camera, grip.fingers, now, range);
+  const camera = clampCamera(free, window);
+  const stopped = camera.x !== free.x || camera.y !== free.y;
+  return { camera, grip: !sameFingers(grip.fingers, now) || stopped ? { camera, fingers: now } : grip };
 };
 
 /** Whether any finger is further than `DRAG_SLOP` from where it went down. */

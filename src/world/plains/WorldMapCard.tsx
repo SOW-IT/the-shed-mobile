@@ -21,7 +21,8 @@ import {
   doubleTapCamera,
   DRAG_TAP_GRACE_MS,
   type Finger,
-  fingersCamera,
+  gripCamera,
+  type Grip,
   fitCamera,
   HERE_RING,
   isDoubleTap,
@@ -122,9 +123,9 @@ export const WorldMapCard = ({
     return () => clearTimeout(timer);
   }, [notice]);
   const justDragged = useRef(false);
-  // One record of the fingers for every touch on the map: where each went down, where the camera last moved them
-  // from, and the camera itself, kept here as well as in state so that two moves before the next render both count.
-  const hold = useRef<{ down: Finger[]; was: Finger[]; camera: Camera; dragging: boolean; lastTap: { at: Finger; time: number } | null }>({ down: [], was: [], camera, dragging: false, lastTap: null });
+  // One record of the fingers for every touch on the map: where each went down, and the camera and fingers the touch
+  // is measured from (`gripCamera`), kept here as well as in state so that two moves before the next render both count.
+  const hold = useRef<{ down: Finger[]; grip: Grip; dragging: boolean; lastTap: { at: Finger; time: number } | null }>({ down: [], grip: { camera, fingers: [] }, dragging: false, lastTap: null });
   const live = useRef({ camera, window, range, frame, turned });
   useEffect(() => {
     live.current = { camera, window, range, frame, turned };
@@ -170,11 +171,9 @@ export const WorldMapCard = ({
     const follow = (now: Finger[]) => {
       const held = hold.current;
       const view = live.current;
-      if (held.dragging) {
-        held.camera = fingersCamera(held.camera, held.was, now, view.window, view.range);
-        setView({ frame: view.frame, camera: held.camera });
-      }
-      held.was = now;
+      const next = gripCamera(held.grip, now, view.window, view.range);
+      held.grip = next.grip;
+      setView({ frame: view.frame, camera: next.camera });
     };
     // One gesture for one finger or several: a drag and a pinch used to be two, each starting from its own camera.
     return Gesture.Manual()
@@ -184,12 +183,10 @@ export const WorldMapCard = ({
         const now = fingersOf(event);
         // Fingers already down keep where they went down; a touch that ended unseen is forgotten.
         const still = held.down.filter((d) => now.some((f) => f.id === d.id));
-        if (still.length === 0) {
-          held.camera = live.current.camera;
-          held.dragging = false;
-        }
+        if (still.length === 0) held.dragging = false;
         held.down = [...still, ...now.filter((f) => !still.some((d) => d.id === f.id))];
-        if (!held.dragging) held.was = held.down;
+        // Until it is a drag the grip is where the fingers went down, so the map point under each stays under it.
+        if (!held.dragging) held.grip = { camera: live.current.camera, fingers: held.down };
         else follow(now);
         if (now.length > 1 && !held.dragging) {
           held.dragging = true;
@@ -211,10 +208,11 @@ export const WorldMapCard = ({
         const now = fingersOf(event, true);
         const down = held.down;
         held.down = down.filter((d) => now.some((f) => f.id === d.id));
-        if (held.dragging) follow(now);
-        if (now.length > 0) return;
+        if (now.length > 0) {
+          if (held.dragging) follow(now);
+          return;
+        }
         const tap = !held.dragging && down.length === 1 ? down[0] : undefined;
-        held.was = [];
         if (held.dragging) {
           settle();
           manager.end();
@@ -233,7 +231,6 @@ export const WorldMapCard = ({
         const held = hold.current;
         if (held.dragging) settle();
         held.down = [];
-        held.was = [];
         manager.fail();
       });
   }, []);
