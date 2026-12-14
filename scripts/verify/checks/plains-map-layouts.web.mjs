@@ -30,6 +30,10 @@ const REDRAWN = [
   { map: "forest3", title: "The Forest 3", blocks: 1 },
   { map: "beach1", title: "The Beach 1", blocks: 1 },
   { map: "beach2", title: "The Beach 2", blocks: 2 },
+  { map: "ruins1", title: "The Ruins 1", blocks: 2 },
+  { map: "ruins2", title: "The Ruins 2", blocks: 6 },
+  { map: "ruins3", title: "The Ruins 3", blocks: 2 },
+  { map: "outpost", title: "The Outpost", blocks: 0 },
 ];
 
 mkdirSync(OUT, { recursive: true });

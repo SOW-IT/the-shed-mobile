@@ -1,6 +1,6 @@
 appId: au.org.sow.theshed
 ---
-# The redrawn maps' iOS checks (plains-map-layouts*.ios.yaml) start here: signed in as their seeded Lv. 15 Warrior
+# The redrawn maps' iOS checks (plains-map-layouts*.ios.yaml) start here: signed in as their seeded Lv. 31 Warrior
 # (person 254, MAP_LAYOUTS_IOS_PERSON in scripts/lib/sweepSeedData.mjs) and in the Garden.
 # Sign out first, as plains-caverns.ios.yaml does: a sign-in link that lands while the sign-out screen is still up
 # only updates its params (CodeRabbit on #880), and on 14 Dec this check's sign-in landed there and left the phone

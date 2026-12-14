@@ -33,9 +33,10 @@ const APPROACH_MS = 45_000;
 // Less than this in a step is stuck on a tree (a step at walking speed covers about 0.3).
 const STUCK_MOVE = 0.03;
 const SIDESTEPS = 4;
-// The maps' gates (NEAR_GATE and FAR_GATE in shared/plains.ts): the walk keeps clear of them so no step carries the
-// Warrior off the map (a pad takes you after 1.5 s on it).
-const GATES = [{ x: -10.6, z: 7.6 }, { x: 10.6, z: -7.4 }, { x: 3.0, z: 7.9 }];
+// The walk keeps clear of the map's gates so no step carries the Warrior off the map (a pad takes you after 1.5 s on
+// it). Each map has its own (docs/plains/plans/map-layouts.md): they come from the page's trace, where the map draws
+// them, and are set on arriving in each map.
+let GATES = [];
 const GATE_CLEAR = 2.2;
 // The bird the Warrior goes for has no other monster this near it, and the Warrior swings only with none this near
 // itself: a swing that also caught a skeleton or the other bat (The Ruins 1 has two and a skeleton) brought them down
@@ -101,11 +102,12 @@ const expect = async (page, what, ok) => {
  * is up. And the ids of the monsters that died: a dead one leaves `monsters` at once, and only its corpse tells.
  */
 const traceFrames = () => {
-  window.seen = { me: null, birds: [], others: [], died: [], now: 0 };
+  window.seen = { me: null, birds: [], others: [], died: [], now: 0, gates: [] };
   window.birdKind = null;
-  window.plainsTrace = (frame) => {
+  window.plainsTrace = (frame, ground) => {
     const seen = window.seen;
     seen.now = frame.now;
+    seen.gates = ground.gates.map((gate) => ({ x: gate.x, z: gate.z }));
     seen.me = { x: frame.me.x, z: frame.me.z, hp: frame.me.hp, dead: frame.me.dead };
     for (const e of frame.effects) if (e.kind === "corpse" && !seen.died.includes(e.of)) seen.died.push(e.of);
     seen.others = frame.monsters.filter((m) => m.hp > 0).map((m) => ({ id: m.id, x: m.x, z: m.z }));
@@ -385,7 +387,8 @@ try {
     await page.evaluate((kind) => {
       window.birdKind = kind;
     }, bird.kind);
-    await page.waitForFunction(() => window.seen.me !== null && window.seen.birds.length > 0);
+    await page.waitForFunction(() => window.seen.me !== null && window.seen.birds.length > 0 && window.seen.gates.length > 0);
+    GATES = await page.evaluate(() => window.seen.gates);
     const minusZ = await upIsMinusZ(page);
     let id = null;
     let circling = null;
