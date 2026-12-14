@@ -1,0 +1,195 @@
+// Spot On: a party game on one phone. The clue-giver alone sees a secret
+// spot on a scale between two words (Cold to Hot), hides it, says a clue,
+// and passes the phone; the group sets a slider where they think the spot
+// is. The closer, the more points. These are its rules, with no screens.
+
+import { cleanName, NAME_MAX, PLAYERS_MAX } from "./guess";
+import { random } from "./random";
+
+export { NAME_MAX, PLAYERS_MAX };
+
+/** The scale runs 0 (the left word) to SCALE_MAX (the right word). */
+export const SCALE_MAX = 100;
+/** The secret spot is never right at an end: it falls in SPOT_MIN to SPOT_MAX. */
+export const SPOT_MIN = 10;
+export const SPOT_MAX = 90;
+
+/** The target's bands, narrowest first: a guess within `within` of the spot scores `points`. */
+export const BANDS = [
+  { within: 4, points: 4 },
+  { within: 12, points: 3 },
+  { within: 20, points: 2 },
+] as const;
+
+/** The most a guess can score: a bullseye. */
+export const BULLSEYE = BANDS[0].points;
+
+/** What a right left-or-right call scores the other team. */
+export const CALL_POINTS = 1;
+
+/** A guess's points: the narrowest band it lands in, or 0 outside them all. */
+export const pointsFor = (spot: number, guess: number): number => {
+  const off = Math.abs(spot - guess);
+  return BANDS.find((band) => off <= band.within)?.points ?? 0;
+};
+
+/** A fresh secret spot, a whole number from SPOT_MIN to SPOT_MAX. */
+export const secretSpot = (seed: number): number => SPOT_MIN + Math.floor(random({ seed }) * (SPOT_MAX - SPOT_MIN + 1));
+
+/** A guess held on the scale: a whole number from 0 to SCALE_MAX. */
+export const clampGuess = (value: number): number => (Number.isFinite(value) ? Math.round(Math.max(0, Math.min(SCALE_MAX, value))) : SCALE_MAX / 2);
+
+export type SpotOnCall = "left" | "right";
+
+/**
+ * Whether the other team's call is right: the spot is on that side of the
+ * guess. A bullseye leaves no side to call, so no call is right then.
+ */
+export const callIsRight = (spot: number, guess: number, call: SpotOnCall): boolean => {
+  if (pointsFor(spot, guess) === BULLSEYE) return false;
+  return call === (spot < guess ? "left" : "right");
+};
+
+/** A scale's two ends, as `[left, right]`. */
+export type SpotOnPair = readonly [string, string];
+
+/**
+ * The next pair: one not yet up this sitting (`used`, as "left|right" keys),
+ * picked at random; once every pair has been up, any but the one on screen.
+ */
+export const nextPair = (pairs: readonly SpotOnPair[], used: readonly string[], seed: number, not?: SpotOnPair): SpotOnPair => {
+  const seen = new Set(used);
+  const notKey = not ? pairKey(not) : null;
+  const fresh = pairs.filter((pair) => !seen.has(pairKey(pair)) && pairKey(pair) !== notKey);
+  const pool = fresh.length > 0 ? fresh : pairs.filter((pair) => pairKey(pair) !== notKey);
+  const from = pool.length > 0 ? pool : pairs;
+  return from[Math.floor(random({ seed }) * from.length)] ?? pairs[0];
+};
+
+export const pairKey = (pair: SpotOnPair): string => `${pair[0]}|${pair[1]}`;
+
+// The players. Names and teams are kept on the phone; scores are for this
+// sitting only.
+
+export type SpotOnMode = "everyone" | "teams";
+export type SpotOnTeam = 0 | 1;
+export const TEAM_NAMES = ["Team 1", "Team 2"] as const;
+
+/** A player: their name, their team (used in Teams mode) and the points their clues have scored. */
+export type SpotOnPlayer = { name: string; team: SpotOnTeam; score: number };
+
+const defaultName = (index: number) => `Player ${index + 1}`;
+
+export const DEFAULT_SPOT_PLAYERS: readonly SpotOnPlayer[] = [0, 1, 2, 3].map((i) => ({ name: defaultName(i), team: (i % 2) as SpotOnTeam, score: 0 }));
+
+/** Saved names and teams, as `[name, team]` pairs, back as players; null when what's saved isn't that. */
+export const restoreSpotPlayers = (saved: string): SpotOnPlayer[] | null => {
+  try {
+    const rows: unknown = JSON.parse(saved);
+    if (!Array.isArray(rows) || rows.length === 0) return null;
+    return rows.slice(0, PLAYERS_MAX).map((row, i) => {
+      const [name, team] = Array.isArray(row) ? (row as unknown[]) : [];
+      return { name: typeof name === "string" ? cleanName(name, i) : defaultName(i), team: team === 1 ? 1 : team === 0 ? 0 : ((i % 2) as SpotOnTeam), score: 0 };
+    });
+  } catch {
+    return null;
+  }
+};
+
+export const saveSpotPlayers = (players: readonly SpotOnPlayer[]): string => JSON.stringify(players.map((p) => [p.name, p.team]));
+
+const teamSize = (players: readonly SpotOnPlayer[], team: SpotOnTeam) => players.filter((p) => p.team === team).length;
+
+/** A new player, on whichever team is smaller (Team 1 when they're level), so new players split 1, 2, 1, 2. */
+export const addSpotPlayer = (players: readonly SpotOnPlayer[]): SpotOnPlayer[] => {
+  if (players.length >= PLAYERS_MAX) return [...players];
+  const team: SpotOnTeam = teamSize(players, 1) < teamSize(players, 0) ? 1 : 0;
+  return [...players, { name: defaultName(players.length), team, score: 0 }];
+};
+
+/** One player taken off; anyone still called by their number takes their new number. At least one stays. */
+export const removeSpotPlayer = (players: readonly SpotOnPlayer[], index: number): SpotOnPlayer[] => {
+  if (players.length <= 1) return [...players];
+  const numbered = /^Player \d+$/;
+  return players.filter((_, i) => i !== index).map((p, i) => (numbered.test(p.name) ? { ...p, name: defaultName(i) } : p));
+};
+
+export const renameSpotPlayer = (players: readonly SpotOnPlayer[], index: number, raw: string): SpotOnPlayer[] =>
+  players.map((p, i) => (i === index ? { ...p, name: cleanName(raw, i) } : p));
+
+export const switchTeam = (players: readonly SpotOnPlayer[], index: number): SpotOnPlayer[] =>
+  players.map((p, i) => (i === index ? { ...p, team: (1 - p.team) as SpotOnTeam } : p));
+
+/** Two even teams dealt at random: the players shuffled, then split 1, 2, 1, 2. */
+export const shuffleTeams = (players: readonly SpotOnPlayer[], seed: number): SpotOnPlayer[] => {
+  const state = { seed };
+  const order = players.map((_, i) => i);
+  for (let i = order.length - 1; i > 0; i--) {
+    const j = Math.floor(random(state) * (i + 1));
+    [order[i], order[j]] = [order[j], order[i]];
+  }
+  const team = new Map(order.map((player, place) => [player, (place % 2) as SpotOnTeam]));
+  return players.map((p, i) => ({ ...p, team: team.get(i) ?? 0 }));
+};
+
+/** Why the game can't start yet, or null when it can. */
+export const startBlock = (players: readonly SpotOnPlayer[], mode: SpotOnMode): string | null => {
+  if (mode === "everyone") return players.length < 2 ? "Add someone to guess" : null;
+  const short = ([0, 1] as const).find((team) => teamSize(players, team) < 2);
+  return short === undefined ? null : `${TEAM_NAMES[short]} needs at least 2 players`;
+};
+
+/**
+ * Who gives the clues in one lap, in order, as indexes into `players`.
+ * Everyone: each player once, as they sit. Teams: the teams take turns, Team
+ * 1 first, each giving as many clues as the larger team has players, the
+ * clue-giver going round each team in turn.
+ */
+export const lapOrder = (players: readonly SpotOnPlayer[], mode: SpotOnMode): number[] => {
+  const all = players.map((_, i) => i);
+  if (mode === "everyone") return all;
+  const teams = ([0, 1] as const).map((team) => all.filter((i) => players[i].team === team));
+  const turns = Math.max(teams[0].length, teams[1].length);
+  const order: number[] = [];
+  for (let n = 0; n < turns; n++) {
+    for (const team of teams) if (team.length > 0) order.push(team[n % team.length]);
+  }
+  return order;
+};
+
+/** The two teams' scores this sitting: the points from their clues and from their left-or-right calls. */
+export type TeamScores = readonly [{ clues: number; calls: number }, { clues: number; calls: number }];
+
+export const NO_TEAM_SCORES: TeamScores = [
+  { clues: 0, calls: 0 },
+  { clues: 0, calls: 0 },
+];
+
+export const teamTotal = (team: TeamScores[number]) => team.clues + team.calls;
+
+/** One turn scored: `points` to the clue-giver (and their team), and in Teams mode a right call's point to the other team. */
+export const scoreTurn = (
+  { players, teams }: { players: readonly SpotOnPlayer[]; teams: TeamScores },
+  { giver, points, callRight }: { giver: number; points: number; callRight: boolean }
+): { players: SpotOnPlayer[]; teams: TeamScores } => {
+  const team = players[giver]?.team ?? 0;
+  const add = (i: SpotOnTeam) => ({
+    clues: teams[i].clues + (i === team ? points : 0),
+    calls: teams[i].calls + (i !== team && callRight ? CALL_POINTS : 0),
+  });
+  const next: TeamScores = [add(0), add(1)];
+  return { players: players.map((p, i) => (i === giver ? { ...p, score: p.score + points } : p)), teams: next };
+};
+
+/** The players by score, highest first; a tie keeps the order they sit in. */
+export const spotStandings = (players: readonly SpotOnPlayer[]): SpotOnPlayer[] =>
+  players.map((player, i) => ({ player, i })).sort((a, b) => b.player.score - a.player.score || a.i - b.i).map(({ player }) => player);
+
+/** The winning team, or null for a draw. */
+export const winningTeam = (teams: TeamScores): SpotOnTeam | null => {
+  const [a, b] = [teamTotal(teams[0]), teamTotal(teams[1])];
+  return a === b ? null : a > b ? 0 : 1;
+};
+
+/** "1 point" or "3 points". */
+export const pointCount = (n: number) => `${n} ${n === 1 ? "point" : "points"}`;

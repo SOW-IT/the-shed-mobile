@@ -3,9 +3,10 @@ import type { GAME_SCREENS as GameScreens } from "./gameScreens";
 
 type CafeModule = typeof import("./CafeTableGames");
 type GuessModule = typeof import("./GuessGame");
+type SpotOnModule = typeof import("./SpotOnGame");
 
 /**
- * The arcade's games, the café's table games and Guess!, loaded on their own
+ * The arcade's games, the café's table games and the party games, loaded on their own
  * on the web. Each is wanted from two places, a route (games/[game], games/cafe) and
  * the offline games, and the web export puts any module two lazily loaded
  * parts share into the one shared file every page loads first: about 900 KB
@@ -50,11 +51,14 @@ const useLoaded = <T,>(loader: Loader<T>) => {
 const gameScreens: Loader<typeof GameScreens> = { load: () => import("./gameScreens").then((m) => m.GAME_SCREENS) };
 const cafeTableGames: Loader<CafeModule> = { load: () => import("./CafeTableGames") };
 const guessGame: Loader<GuessModule> = { load: () => import("./GuessGame") };
+const spotOnGame: Loader<SpotOnModule> = { load: () => import("./SpotOnGame") };
 
 export const useGameScreens = () => useLoaded(gameScreens);
 /** The café module (render `cafe.CafeTableGames`), undefined until it has loaded. */
 export const useCafeTableGames = () => useLoaded(cafeTableGames);
 /** The Guess! module (render `guess.GuessGame`), undefined until it has loaded. */
 export const useGuessGame = () => useLoaded(guessGame);
-/** Both, for playing offline: a web page can't fetch them once the connection has gone. */
-export const preloadGames = () => Promise.all([preload(gameScreens), preload(cafeTableGames), preload(guessGame)]);
+/** The Spot On module (render `spotOn.SpotOnGame`), undefined until it has loaded. */
+export const useSpotOnGame = () => useLoaded(spotOnGame);
+/** All of them, for playing offline: a web page can't fetch them once the connection has gone. */
+export const preloadGames = () => Promise.all([preload(gameScreens), preload(cafeTableGames), preload(guessGame), preload(spotOnGame)]);

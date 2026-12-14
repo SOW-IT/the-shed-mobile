@@ -13,14 +13,13 @@ import {
   roundScore,
   wordLayout,
 } from "@/lib/games/guess";
-import { playSound } from "@/lib/sound";
 import { Btn, Muted, Row } from "@/components/ui";
 import { fonts, typography, useAppTheme } from "@/theme";
 import { requireOptionalNativeModule } from "expo";
-import * as Haptics from "expo-haptics";
 import { useEffect, useEffectEvent, useState } from "react";
 import { AppState, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { FocusedStatusBar } from "./FocusedStatusBar";
+import { feel } from "./partyFeel";
 import { guessColours as c } from "./guessColours";
 import { Sideways, useSideways } from "./Sideways";
 import { useGuessTilt } from "./useGuessTilt";
@@ -32,10 +31,6 @@ import { useGuessTilt } from "./useGuessTilt";
 
 /** A turn in play: its words, its clock, and the flash after an answer. */
 export type RoundStage = { kind: "round"; round: GuessRound; clock: GuessClock; flash: { tilt: GuessTilt; until: number } | null };
-
-const GOT_SOUND = require("../../../assets/games/guess/got.wav") as number;
-const PASS_SOUND = require("../../../assets/games/guess/pass.wav") as number;
-const END_SOUND = require("../../../assets/games/guess/end.wav") as number;
 
 // expo-keep-awake's native module, which comes with expo itself: a round has
 // no touches for a minute, longer than the shortest auto-lock. Asked for
@@ -49,19 +44,6 @@ const useKeepAwake = (on: boolean) => {
     keepAwake.activate("guess").catch(() => undefined);
     return () => void keepAwake.deactivate("guess").catch(() => undefined);
   }, [on]);
-};
-
-/** The haptic tick and the sound for an answer, or the round's end. */
-export const feel = (what: GuessTilt | "end", sound: boolean) => {
-  void playSound(what === "got" ? GOT_SOUND : what === "pass" ? PASS_SOUND : END_SOUND, { always: sound });
-  if (Platform.OS === "web") return;
-  const done =
-    what === "got"
-      ? Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)
-      : what === "pass"
-        ? Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium)
-        : Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
-  done.catch(() => undefined);
 };
 
 /** A tick while `on`, for the round's clock and the flash, and a way to bring it up to date at once. */
