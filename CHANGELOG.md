@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.139] - 2026-12-15
+
+### Fixed
+- Checks: on iOS, one check failing in a sideways game no longer stops every check after it from running, and the arcade check waits for the phone to finish turning before it taps Back to the games.
+
 ## [2.17.138] - 2026-12-15
 
 ### Added
