@@ -119,7 +119,7 @@ describe("The Beach 1 and 2, a side road off The Forest 1 (Daniel, 7 Dec: the be
   });
 
   test("palm trees line the beaches' edges and none stands near a gate", () => {
-    for (const map of ["beach1", "beach2", "plains3", "forest1"] as const) for (const tree of PLAINS[map].trees) for (const gate of GATE_SPOTS) expect(distance(tree, gate), `${map} ${tree.id}`).toBeGreaterThanOrEqual(2.2);
+    for (const map of ["beach1", "beach2", "plains3", "forest1"] as const) for (const tree of PLAINS[map].trees) for (const gate of PLAINS[map].portals) expect(distance(tree, gate), `${map} ${tree.id}`).toBeGreaterThanOrEqual(2.2);
     expect(new Set(PLAINS.beach1.trees.map((t) => t.kind))).toEqual(new Set(["palm"]));
     expect(new Set(PLAINS.beach2.trees.map((t) => t.kind))).toEqual(new Set(["palm"]));
   });

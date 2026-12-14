@@ -61,7 +61,7 @@ const shared = async (file) => {
 
 const roomBench = async () => {
   const seconds = Number(option("seconds", 120));
-  const { STEP_MS } = await shared("shared/plains.ts");
+  const { layoutRound, STEP_MS } = await shared("shared/plains.ts");
   const { CLASS_MIN_APP_VERSION } = await shared("shared/plainsJobs.ts");
   const { randomLook } = await shared("shared/world.ts");
   const { PlainsRoom } = await shared("shared/plainsRoom.ts");
@@ -100,7 +100,7 @@ const roomBench = async () => {
     const conns = Array.from({ length: players }, (_, n) => `p${n}`);
     for (const conn of conns) {
       room.open(conn);
-      await say(conn, { t: "hello", token: `ok:${conn}`, appVersion: CLASS_MIN_APP_VERSION, autoLock: true, delta });
+      await say(conn, { t: "hello", token: `ok:${conn}`, appVersion: CLASS_MIN_APP_VERSION, autoLock: true, delta, layout: layoutRound(map) });
     }
     for (let n = 0; n < 4; n++) await Promise.resolve();
     down.clear();

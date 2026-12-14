@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { addFighter, advance, arrivalSpot, BOSS_FIRST_MAX_MS, inBounds, lockOn, newField, newFighter, PLAINS, PLAINS_MAPS, steer, walkStep, type PlainsMap } from "./plains";
+import { addFighter, advance, arrivalSpot, BOSS_FIRST_MAX_MS, GATE_SPOTS, inBounds, isBossKind, lockOn, newField, newFighter, PLAINS, PLAINS_MAPS, steer, walkStep, type PlainsMap } from "./plains";
 import { isBlocked } from "./plainsGround";
 
 const T0 = 1_000_000;
@@ -42,8 +42,6 @@ const replay = (map: PlainsMap) => {
 /** What each map did before it had a layout of its own (main at 2.17.108). A map's line goes when its shape changes. The Desert 2 and 3 were taken again for the vulture's 8,700 HP and the Sand Wyrm's 75,000 (a monster's HP is in the fingerprint): with the old HP they still gave f50f83d1 and 6000ead3. */
 const BEFORE: Partial<Record<PlainsMap, string>> = {
   plains1: "78254fed",
-  plains2: "976add48",
-  plains3: "a217380d",
   forest1: "ea2964c5",
   forest2: "89a14e50",
   forest3: "9552f1cd",
@@ -74,10 +72,13 @@ describe("a map's own layout (docs/plains/plans/map-layouts.md)", () => {
   // The Caverns 3's corners are rock, and The Caverns 4's hollow's (docs/plains/plans/caverns/layouts.mjs): their own test below.
   const ROCK_CORNERED: readonly PlainsMap[] = ["caverns3", "caverns4"];
   test.each(PLAINS_MAPS.filter((map) => !ROCK_CORNERED.includes(map)))("%s: you can walk to its edges and no further", (map) => {
+    const { edges, blocks } = PLAINS[map].layout;
     const low = inBounds({ x: -FAR, z: -FAR }, map);
     const high = inBounds({ x: FAR, z: FAR }, map);
-    const { minX, maxX, minZ, maxZ } = PLAINS[map].layout.edges;
-    expect([low, high]).toEqual([{ x: minX, z: minZ }, { x: maxX, z: maxZ }]);
+    expect(low).toEqual({ x: edges.minX, z: edges.minZ });
+    // A corner a block fills (The Plains 3's hedge banks) puts you on the block's nearest open side instead.
+    if (blocks.length === 0) expect(high).toEqual({ x: edges.maxX, z: edges.maxZ });
+    else expect([high.x <= edges.maxX, high.z <= edges.maxZ, isBlocked(PLAINS[map].layout, high)]).toEqual([true, true, false]);
     if (PLAINS[map].layout.round === 0) expect([low, high]).toEqual([{ x: -11.4, z: -8 }, { x: 11.4, z: 9.3 }]);
     expect(walkStep(high, { x: 1, z: 1 }, 1, map)).toEqual(high);
   });
@@ -93,5 +94,45 @@ describe("a map's own layout (docs/plains/plans/map-layouts.md)", () => {
       expect(isBlocked(PLAINS[map].layout, at), JSON.stringify(corner)).toBe(false);
       expect(Math.min(Math.abs(at.x - minX), Math.abs(at.x - maxX), Math.abs(at.z - minZ), Math.abs(at.z - maxZ)), JSON.stringify(corner)).toBeCloseTo(0, 6);
     }
+  });
+
+  // The first maps redrawn: the Caverns had their own shape from the start, so had no old spots and keep their own pace.
+  const CHANGED = PLAINS_MAPS.filter((map) => PLAINS[map].layout.round > 0 && PLAINS[map].cave === undefined);
+  /** Every spot a changed map's gates, start and signpost had on the first layout, and where each gate set you down. */
+  const OLD_SPOTS = [...GATE_SPOTS, ...GATE_SPOTS.map((g) => ({ x: g.x - (g.x / Math.hypot(g.x, g.z)) * 1.7, z: g.z - (g.z / Math.hypot(g.x, g.z)) * 1.7 })), { x: -9.4, z: 6.4 }, { x: -7.6, z: 5 }];
+
+  test.each(CHANGED)("%s: a spot from the map's old shape (where a dropped phone stood, kept 30 seconds) comes back on open ground", (map) => {
+    const { layout } = PLAINS[map];
+    for (const old of OLD_SPOTS) {
+      const me = inBounds(old, map);
+      const { edges } = layout;
+      expect([me.x >= edges.minX && me.x <= edges.maxX && me.z >= edges.minZ && me.z <= edges.maxZ, isBlocked(layout, me)], `${old.x}, ${old.z}`).toEqual([true, false]);
+    }
+  });
+
+  /**
+   * How far you stand from the nearest monster, on average, the moment a room fills for one person: over a grid of
+   * open spots and 20 seeds. A map of another size or with blocks has as many monsters to its ground (`monsterCount`),
+   * so this holds the hunting pace the pacing tests assume (plainsPace.test.ts).
+   */
+  const meanNearest = (map: PlainsMap) => {
+    const { layout } = PLAINS[map];
+    const { edges } = layout;
+    const probes: { x: number; z: number }[] = [];
+    for (let x = edges.minX + 0.5; x < edges.maxX; x += 1) for (let z = edges.minZ + 0.5; z < edges.maxZ; z += 1) if (!isBlocked(layout, { x, z })) probes.push({ x, z });
+    let sum = 0;
+    for (let seed = 1; seed <= 20; seed++) {
+      const field = newField(map, T0, seed);
+      addFighter(field, newFighter("me", { level: 10, exp: 0 }, arrivalSpot(map, PLAINS[map].portals[0].to), T0));
+      const monsters = field.monsters.filter((m) => !isBossKind(m.kind));
+      for (const p of probes) sum += Math.min(...monsters.map((m) => Math.hypot(m.x - p.x, m.z - p.z)));
+    }
+    return sum / (probes.length * 20);
+  };
+
+  test.each(CHANGED)("%s: a monster is as near you as in The Plains 1, within 15% (the plan's spacing rule)", (map) => {
+    const ratio = meanNearest(map) / meanNearest("plains1");
+    expect(ratio).toBeGreaterThan(0.85);
+    expect(ratio).toBeLessThan(1.15);
   });
 });

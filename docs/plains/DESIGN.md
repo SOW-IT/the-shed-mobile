@@ -2630,6 +2630,33 @@ PR 4 of `docs/plains/plans/caverns.md`'s build plan; its "As built (PR 4)" says 
 - **Older apps**: they can't enter The Caverns, so none of this reaches them, except someone in a Crystal helmet,
   whom an older phone draws bare-headed (`gearSeen`).
 
+## The Plains 2 and 3 redrawn (13 Dec 2026, `feat/plains-map-plains-2-3`)
+
+The first maps through the whole pipeline of `docs/plains/plans/map-layouts.md`: layout, guide, painted field,
+overlay screenshot, checks.
+
+- **The Plains 2, The Long Meadow:** 30 by 13, gates west and east facing each other on the road, which arches over a
+  pond in the middle. The drawing's pond (rz 1.6, centred 8.8 down) left 2.6 units below it; it is now rz 1.5,
+  centred 6.5 down, so 5 units clear above and below (the plan's narrowest way through), and the road moved up to
+  keep clear of it (the orchestrator, 13 Dec: "if moving or trimming the water a little does it without changing the
+  map's look"). `layouts.mjs` has the same change.
+- **The Plains 3, Snail Hollow:** 26 by 20, the road straight across the top and a fork down into a hollow between
+  two hedge banks, where the Giant Snail wakes (`boss.at`; it needs no `keep`).
+- Both are round 1. An app with the first drawing is turned away from these two maps with the update notice (one
+  from before maps had layouts gets the refusal it knows); The Plains 1 and every other map still take it.
+- **Trees** stand 3 units clear of every edge and block (`plainsFence.test.ts` now checks blocks too), off the road
+  and away from the gates, arrivals, start and signpost.
+- **Spacing:** with monsters counted by ground, the mean distance to the nearest monster on each is within 15% of
+  The Plains 1's (`plainsLayout.test.ts`).
+- **The guide** (`scripts/plains-field-guide.mjs`, `scripts/lib/plainsFieldGuide.mjs`): each map's layout drawn flat
+  at the field picture's real size, which agy paints over. `docs/plains/art/guides/` has the guides, their
+  fingerprints and the prompts. `plainsFieldGuide.test.mjs` fails when a layout moves without its guide, or a field
+  picture isn't its guide's size.
+- **The overlay** (`plains-map-layouts.web.mjs`): each redrawn map with its edges, blocks and gates drawn over the
+  painted field, from the layout the page traces (`plainsTrace` now also says the art box, blocks and round).
+- **The room** puts a spot it kept for a dropped phone through `inBounds` too, so it is on the map's ground whatever
+  the map was when it was kept.
+
 ## Next agent: start here
 
 1. **PR 1 and PR 2 are fully decided** (rounds 1 to 4, 3 Dec 2026). Build from the statuses above, not the recommendations: where they differ, the status wins.

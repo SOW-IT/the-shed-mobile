@@ -71,13 +71,13 @@ export const LAYOUTS = [
     w: 30,
     d: 13,
     blocks: [],
-    ovals: [{ x: 15, z: 8.8, rx: 3, rz: 1.6, kind: "water", label: "Pond" }],
+    ovals: [{ x: 15, z: 6.5, rx: 3, rz: 1.5, kind: "water", label: "Pond" }],
     gates: [
       { x: 0.8, z: 6.5, side: "W", to: "The Plains 1" },
       { x: 29.2, z: 6.5, side: "E", to: "The Plains 3" },
     ],
     signpost: { x: 3.6, z: 4.2 },
-    paths: [[[0, 6.5], [7, 6.2], [11.5, 4.6], [18.5, 4.6], [23, 6.3], [30, 6.5]]],
+    paths: [[[0, 6.5], [7, 6.2], [11.5, 3.2], [18.5, 3.2], [23, 6.3], [30, 6.5]]],
     plays: "Wider and shallower, gates facing each other across it. The pond is the first thing a beginner walks round.",
   },
   {

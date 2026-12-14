@@ -2,6 +2,7 @@ import {
   addFighter,
   advance,
   arrivalSpot,
+  inBounds,
   layoutRound,
   litCrystals,
   askCast,
@@ -474,7 +475,8 @@ export class PlainsRoom<Conn> {
     const stood = this.lost.get(userId);
     this.lost.delete(userId);
     const again = back && stood && now - stood.at < KEEP_LOST_MS ? stood : null;
-    const fighter = newFighter(userId, joined, again ?? arrivalSpot(this.map, from), now, gearSeen(joined.equipped), potions, skills, job, jobSkills);
+    // Through inBounds too, so a kept spot is always on this map's ground (map-layouts.md, "Standing where there is no ground any more").
+    const fighter = newFighter(userId, joined, again ? inBounds(again, this.map) : arrivalSpot(this.map, from), now, gearSeen(joined.equipped), potions, skills, job, jobSkills);
     if (again) Object.assign(fighter, { heading: again.heading, shoved: again.shoved });
     const readySaved = combatOf(joined.combat, now).readyAt ?? {};
     const readyAt = laterCooldowns(readySaved, ...queued.map((sent) => runningCooldowns(sent.combat?.readyAt, now)));

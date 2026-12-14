@@ -12,6 +12,7 @@ import {
   GIANT_SNAIL_BANNER,
   GIANT_SNAIL_DROPS,
   GIANT_SNAIL_KIND,
+  layoutRound,
   MONSTERS,
   newField,
   newFighter,
@@ -32,6 +33,9 @@ import {
 import { BARE } from "./plainsGear";
 import { filterStateFor, PlainsRoom, type ServerMessage } from "./plainsRoom";
 import { randomLook } from "./world";
+
+/** Phones here have The Plains 3 as it is drawn now: the room turns away any other drawing. */
+const HOLLOW_ROUND = layoutRound("plains3");
 
 const ofKind = <K extends FieldEvent["kind"]>(events: readonly FieldEvent[], kind: K) =>
   events.filter((e): e is Extract<FieldEvent, { kind: K }> => e.kind === kind);
@@ -270,7 +274,7 @@ describe("Giant Snail in The Plains 3", () => {
 
     for (const id of ["a", "b"]) {
       room.open(id);
-      await room.message(id, JSON.stringify({ t: "hello", token: `ok:${id}`, appVersion: "2.16.0" }));
+      await room.message(id, JSON.stringify({ t: "hello", layout: HOLLOW_ROUND, token: `ok:${id}`, appVersion: "2.16.0" }));
     }
     const field = room.current;
     if (!field) throw new Error("expected field");
@@ -366,11 +370,11 @@ describe("Giant Snail in The Plains 3", () => {
     };
 
     room.open("missing");
-    await room.message("missing", JSON.stringify({ t: "hello", token: "ok:missing" }));
+    await room.message("missing", JSON.stringify({ t: "hello", layout: HOLLOW_ROUND, token: "ok:missing" }));
     room.open("old");
-    await room.message("old", JSON.stringify({ t: "hello", token: "ok:old", appVersion: "2.15.6" }));
+    await room.message("old", JSON.stringify({ t: "hello", layout: HOLLOW_ROUND, token: "ok:old", appVersion: "2.15.6" }));
     room.open("fresh");
-    await room.message("fresh", JSON.stringify({ t: "hello", token: "ok:fresh", appVersion: "2.16.0" }));
+    await room.message("fresh", JSON.stringify({ t: "hello", layout: HOLLOW_ROUND, token: "ok:fresh", appVersion: "2.16.0" }));
 
     const field = room.current;
     if (!field) throw new Error("expected field");
@@ -467,7 +471,7 @@ describe("Giant Snail in The Plains 3", () => {
     }
 
     room.open("fresh-rejoin");
-    await room.message("fresh-rejoin", JSON.stringify({ t: "hello", token: "ok:fresh" }));
+    await room.message("fresh-rejoin", JSON.stringify({ t: "hello", layout: HOLLOW_ROUND, token: "ok:fresh" }));
     field.bossAt = clock + STEP_MS;
     step(2);
     const rejoinStates = statesOf("fresh-rejoin");
@@ -506,9 +510,9 @@ describe("Giant Snail in The Plains 3", () => {
       }
     };
     room.open("old");
-    await room.message("old", JSON.stringify({ t: "hello", token: "ok:old", appVersion: "2.15.6" }));
+    await room.message("old", JSON.stringify({ t: "hello", layout: HOLLOW_ROUND, token: "ok:old", appVersion: "2.15.6" }));
     room.open("fresh");
-    await room.message("fresh", JSON.stringify({ t: "hello", token: "ok:fresh", appVersion: "2.16.0" }));
+    await room.message("fresh", JSON.stringify({ t: "hello", layout: HOLLOW_ROUND, token: "ok:fresh", appVersion: "2.16.0" }));
     const field = room.current;
     if (!field) throw new Error("expected field");
     field.monsters = [];
@@ -562,7 +566,7 @@ describe("Giant Snail in The Plains 3", () => {
     });
     for (const id of ["a", "b"]) {
       room.open(id);
-      await room.message(id, JSON.stringify({ t: "hello", token: `ok:${id}`, appVersion: "2.16.0" }));
+      await room.message(id, JSON.stringify({ t: "hello", layout: HOLLOW_ROUND, token: `ok:${id}`, appVersion: "2.16.0" }));
     }
     const field = room.current;
     if (!field) throw new Error("expected field");
@@ -630,7 +634,7 @@ describe("Giant Snail in The Plains 3", () => {
 
     for (const id of ["alive", "deadInMap", "leftMap"]) {
       room.open(id);
-      await room.message(id, JSON.stringify({ t: "hello", token: `ok:${id}`, appVersion: "2.16.0" }));
+      await room.message(id, JSON.stringify({ t: "hello", layout: HOLLOW_ROUND, token: `ok:${id}`, appVersion: "2.16.0" }));
     }
     const field = room.current;
     if (!field) throw new Error("expected field");
