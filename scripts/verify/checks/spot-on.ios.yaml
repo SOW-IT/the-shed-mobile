@@ -6,9 +6,11 @@ appId: au.org.sow.theshed
 # hidden, a drag on the scale for the guess, the reveal with its points);
 # closing the next turn asks, and Leave goes back to the setup.
 - openLink: "theshedmobile://games"
+# Spot On's row starts below the fold, under Guess!'s: wait for the list
+# (Guess!'s row, at the fold's edge, as guess.ios.yaml does), then scroll.
 - extendedWaitUntil:
     visible:
-      id: games-open-spot-on
+      id: games-open-guess
     timeout: 30000
 - waitForAnimationToEnd:
     timeout: 5000
