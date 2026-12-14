@@ -2698,6 +2698,34 @@ gates and the bridge. All five are round 1, built as drawn in `layouts.mjs`.
   its inlet blocks is plank bridge, since all of it can be walked. A follow-up PR paints them with agy over their
   guides (`docs/plains/art/guides/README.md`, "Stand-ins still to paint", has the prompts).
 
+## The Ruins and The Outpost redrawn (14 Dec 2026, `feat/plains-map-ruins-outpost`)
+
+The plan's sixth PR (docs/plains/plans/map-layouts.md, "Build plan"): walls and doorways, and the first kept boss.
+
+- **The Ruins 1, The Gatehouse:** 28 by 16, a wall down the middle with one 5-unit doorway. N gate to The Highlands
+  2, W to The Ruins 2.
+- **The Ruins 2, The Four Courts:** 26 by 20, four rooms round a crossed wall, a doorway in each arm. E to The Ruins
+  1, S to The Ruins 3, N to The Outpost. Its rooms leave room for three trees.
+- **The Ruins 3, The Throne Hall:** 34 by 14, an antechamber, a passage 6 units wide and the hall. N gate to The
+  Ruins 2, still its only one. The Golem King wakes at the hall's far end (`boss.at`) and keeps to the hall
+  (`boss.keep`, from the passage's end at x 3 to the east edge): it drops a chase once you are out of the hall.
+  `shared/plainsRuins.test.ts` stands you in the passage with it chasing and its throws held off; with no `keep` it
+  follows you down the passage to the far wall. Its star test now fires in the hall: from (0, 0), now in the passage,
+  the walls stopped three of its twelve rays.
+- **The Outpost:** 18 by 13, no blocks and no monsters. S to The Ruins 2, N to The Mountains 1, E to The Highlands 3.
+  Daniel Kim (`DANIEL_KIM` in `shared/world.ts`) and the bonfire (`BONFIRE` in `shared/plainsFountain.ts`) move onto
+  it: today's spots are off the new map. Convex only checks you are in The Outpost to trade, never where you stand,
+  and an app on the old drawing can't enter. One tree fits.
+- **Pace:** the Ruins keep the spacing rule (within 15% of The Plains 1) with no `crowd`. The Outpost has no monsters,
+  so the rule's test skips it.
+- **Stand-in fields**, as for The Forest and The Beach: stone walls in courses, a stone road, broken columns on the
+  skyline; and in The Outpost a shop tent behind Daniel Kim and the bonfire's ring of stones where the room heals you
+  (`scripts/plains-field-standins.mjs` reads the spot from `HEALING_SPOTS`). They replace #925's paintings, which stay
+  in `docs/plains/art/` as the references for the repaint; the four are on the README's stand-in list with prompts.
+- **Checks:** `plains-map-layouts` covers the four (its fighters are now Lv. 31, to reach them), on iOS in two more
+  checks of two maps (`-ruins`, `-throne`). `plains-flyers` reads each map's gates from the page's trace in place of
+  the three old shared spots, and `plains-bonfire` walks to the bonfire's new spot.
+
 ## Next agent: start here
 
 1. **PR 1 and PR 2 are fully decided** (rounds 1 to 4, 3 Dec 2026). Build from the statuses above, not the recommendations: where they differ, the status wins.
