@@ -54,6 +54,53 @@ export const pinchCamera = (start: Camera, factor: number, startFocal: Point, fo
 
 export const panCamera = (start: Camera, dx: number, dy: number, window: Size): Camera => clampCamera({ ...start, x: start.x + dx, y: start.y + dy }, window);
 
+/** A finger on the map, where the map's own top-left corner is 0, 0 (turned with the map when it is drawn turned). */
+export type Finger = { id: number; x: number; y: number };
+
+/** How far a finger goes before a touch is a drag, not a tap on a place. */
+export const DRAG_SLOP = 8;
+/** A second tap this soon after the first, and this near it, zooms in a step there. */
+export const DOUBLE_TAP_MS = 300;
+export const DOUBLE_TAP_SLOP = 30;
+
+const middleOf = (fingers: readonly Finger[]): Point => ({
+  x: fingers.reduce((sum, f) => sum + f.x, 0) / fingers.length,
+  y: fingers.reduce((sum, f) => sum + f.y, 0) / fingers.length,
+});
+
+const spreadOf = (fingers: readonly Finger[], middle: Point) => fingers.reduce((sum, f) => sum + Math.hypot(f.x - middle.x, f.y - middle.y), 0) / fingers.length;
+
+/**
+ * Moves the camera as the fingers moved from `was` to `now`, the way a map in the hand does (Daniel, 15 Dec: "it should
+ * drag as I drag my finger across it and when i pinch it should zoom"): the map point under the fingers' middle stays
+ * under it, and two or more fingers zoom by how much further apart they are, round that point. Only fingers down both
+ * times count, so putting one down or lifting one moves nothing. Until then a drag and a pinch were two gestures that
+ * shared one starting camera, so a second finger, or lifting one, threw the map back to where the other began.
+ */
+export const fingersCamera = (camera: Camera, was: readonly Finger[], now: readonly Finger[], window: Size, range: ZoomRange): Camera => {
+  const after = now.filter((f) => was.some((w) => w.id === f.id));
+  if (after.length === 0) return camera;
+  const before = after.map((f) => was.find((w) => w.id === f.id) ?? f);
+  const [from, to] = [middleOf(before), middleOf(after)];
+  const spread = after.length > 1 ? spreadOf(before, from) : 0;
+  const factor = spread > 1 ? spreadOf(after, to) / spread : 1;
+  return pinchCamera(camera, factor, from, to, window, range);
+};
+
+/** Whether any finger is further than `DRAG_SLOP` from where it went down. */
+export const pastSlop = (down: readonly Finger[], now: readonly Finger[]) =>
+  now.some((f) => {
+    const from = down.find((d) => d.id === f.id);
+    return from !== undefined && Math.hypot(f.x - from.x, f.y - from.y) > DRAG_SLOP;
+  });
+
+/** Whether a tap at `at` follows one at `last` closely enough to zoom in. */
+export const isDoubleTap = (last: { at: Point; time: number } | null, at: Point, time: number) =>
+  last !== null && time - last.time <= DOUBLE_TAP_MS && Math.hypot(at.x - last.at.x, at.y - last.at.y) <= DOUBLE_TAP_SLOP;
+
+/** A double tap zooms in one step round where it landed. */
+export const doubleTapCamera = (camera: Camera, at: Point, window: Size, range: ZoomRange): Camera => zoomAt(camera, camera.scale * ZOOM_STEP, at, window, range);
+
 export const onScreen = (camera: Camera, at: Point): Point => ({ x: camera.x + at.x * camera.scale, y: camera.y + at.y * camera.scale });
 
 const inWindow = (point: Point, window: Size) => point.x >= 0 && point.x <= window.width && point.y >= 0 && point.y <= window.height;

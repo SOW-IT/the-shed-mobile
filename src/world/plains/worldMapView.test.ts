@@ -19,6 +19,13 @@ import {
   onScreen,
   openingCamera,
   panCamera,
+  pastSlop,
+  isDoubleTap,
+  doubleTapCamera,
+  DRAG_SLOP,
+  DOUBLE_TAP_MS,
+  fingersCamera,
+  type Finger,
   pinchCamera,
   revealHere,
   revealSpot,
@@ -175,6 +182,96 @@ describe("the World map's camera", () => {
     const moved = panCamera(start, -30, 10, PHONE);
     expect(moved.x).toBeCloseTo(start.x - 30, 5);
     expect(panCamera(start, 5000, 5000, PHONE)).toMatchObject({ x: 0, y: 0 });
+  });
+
+  describe("fingers on the map", () => {
+    const range = zoomRange(PHONE, 1);
+    const start = openingCamera(1.5, SPOTS.plains2, PHONE);
+    const under = (camera: typeof start, at: { x: number; y: number }) => ({ x: (at.x - camera.x) / camera.scale, y: (at.y - camera.y) / camera.scale });
+    const finger = (id: number, x: number, y: number): Finger => ({ id, x, y });
+    const drag = (camera: typeof start, path: Finger[][]) => path.slice(1).reduce((was, now, i) => fingersCamera(was, path[i] ?? [], now, PHONE, range), camera);
+
+    test("a drag keeps the map point under the finger under it, step after step", () => {
+      const down = finger(1, 300, 130);
+      const spot = under(start, down);
+      const path = [0, 1, 2, 3, 4].map((step) => [finger(1, 300 - step * 12, 130 + step * 5)]);
+      const end = drag(start, path);
+      const lifted = path.at(-1)?.[0] ?? down;
+      expect(end.scale).toBe(start.scale);
+      expect(under(end, lifted).x).toBeCloseTo(spot.x, 5);
+      expect(under(end, lifted).y).toBeCloseTo(spot.y, 5);
+    });
+
+    test("it moves the map as far as the finger, whatever the zoom", () => {
+      for (const scale of [1, 1.5, MAX_SCALE]) {
+        const camera = openingCamera(scale, SPOTS.plains2, PHONE);
+        const moved = fingersCamera(camera, [finger(1, 300, 130)], [finger(1, 290, 132)], PHONE, range);
+        expect(moved, `at ${scale}`).toEqual({ scale, x: camera.x - 10, y: camera.y + 2 });
+      }
+    });
+
+    test("a pinch zooms round the point between the fingers, and pans with them", () => {
+      const was = [finger(1, 250, 130), finger(2, 350, 130)];
+      const spot = under(start, { x: 300, y: 130 });
+      const now = [finger(1, 220, 120), finger(2, 360, 120)];
+      const pinched = fingersCamera(start, was, now, PHONE, range);
+      expect(pinched.scale).toBeCloseTo(Math.min(range.most, start.scale * 1.4), 5);
+      expect(under(pinched, { x: 290, y: 120 }).x).toBeCloseTo(spot.x, 5);
+      expect(under(pinched, { x: 290, y: 120 }).y).toBeCloseTo(spot.y, 5);
+    });
+
+    test("putting a second finger down or lifting one moves nothing", () => {
+      const one = [finger(1, 300, 130)];
+      const two = [finger(1, 300, 130), finger(2, 360, 160)];
+      expect(fingersCamera(start, one, two, PHONE, range)).toEqual(clampCamera(start, PHONE));
+      expect(fingersCamera(start, two, one, PHONE, range)).toEqual(clampCamera(start, PHONE));
+      expect(fingersCamera(start, one, [finger(3, 10, 10)], PHONE, range)).toBe(start);
+    });
+
+    test("pinch, lift one finger, carry on dragging: no jump, and the map follows the finger left", () => {
+      const pinched = drag(start, [
+        [finger(1, 250, 130), finger(2, 350, 130)],
+        [finger(1, 240, 130), finger(2, 360, 130)],
+      ]);
+      const left = finger(2, 360, 130);
+      const spot = under(pinched, left);
+      const lifted = fingersCamera(pinched, [finger(1, 240, 130), left], [left], PHONE, range);
+      expect(lifted).toEqual(clampCamera(pinched, PHONE));
+      const dragged = fingersCamera(lifted, [left], [finger(2, 330, 140)], PHONE, range);
+      expect(under(dragged, { x: 330, y: 140 }).x).toBeCloseTo(spot.x, 5);
+      expect(under(dragged, { x: 330, y: 140 }).y).toBeCloseTo(spot.y, 5);
+    });
+
+    test("at an edge the map stops, and it comes back the moment the finger turns round", () => {
+      const atEdge = fingersCamera(start, [finger(1, 300, 130)], [finger(1, 300 + 5000, 130)], PHONE, range);
+      expect(atEdge.x).toBe(0);
+      const back = fingersCamera(atEdge, [finger(1, 5300, 130)], [finger(1, 5280, 130)], PHONE, range);
+      expect(back.x).toBeCloseTo(-20, 5);
+    });
+
+    test("fingers too close together to measure don't zoom", () => {
+      const same = [finger(1, 300, 130), finger(2, 300, 130)];
+      expect(fingersCamera(start, same, [finger(1, 290, 130), finger(2, 310, 130)], PHONE, range).scale).toBe(start.scale);
+    });
+
+    test("a touch is a drag only once a finger is past the slop", () => {
+      const down = [finger(1, 100, 100)];
+      expect(pastSlop(down, [finger(1, 100 + DRAG_SLOP, 100)])).toBe(false);
+      expect(pastSlop(down, [finger(1, 100 + DRAG_SLOP + 1, 100)])).toBe(true);
+      expect(pastSlop(down, [finger(2, 400, 100)])).toBe(false);
+    });
+
+    test("a quick second tap near the first zooms in a step round it", () => {
+      const at = { x: 300, y: 130 };
+      expect(isDoubleTap(null, at, 0)).toBe(false);
+      expect(isDoubleTap({ at, time: 0 }, { x: 310, y: 140 }, DOUBLE_TAP_MS)).toBe(true);
+      expect(isDoubleTap({ at, time: 0 }, at, DOUBLE_TAP_MS + 1)).toBe(false);
+      expect(isDoubleTap({ at, time: 0 }, { x: 400, y: 130 }, 10)).toBe(false);
+      const spot = under(start, at);
+      const zoomed = doubleTapCamera(start, at, PHONE, range);
+      expect(zoomed.scale).toBeCloseTo(Math.min(range.most, start.scale * ZOOM_STEP), 5);
+      expect(under(zoomed, at).x).toBeCloseTo(spot.x, 5);
+    });
   });
 
   test("the wheel pans, and with ctrl (a trackpad pinch) zooms round the pointer", () => {

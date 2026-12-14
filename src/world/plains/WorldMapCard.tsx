@@ -1,7 +1,7 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { type ComponentRef, useEffect, useMemo, useRef, useState } from "react";
 import { Image, type ImageSourcePropType, type LayoutChangeEvent, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
-import { Gesture, GestureDetector } from "react-native-gesture-handler";
+import { Gesture, GestureDetector, type GestureTouchEvent } from "react-native-gesture-handler";
 import { levelToEnter, PLAINS, PLAINS_MAPS, recommendedLabel, TELEPORT_CALM_MS, tooLowFor, tooLowNotice, type PlainsMap } from "@shared/plains";
 import { domNode } from "@/lib/webOnly";
 import { garden, hud, mapArt, plains as colours } from "../palette";
@@ -9,6 +9,7 @@ import { FloatNote } from "./FloatNote";
 import { usePanelInsets } from "./MenuPanel";
 import { PopIn } from "./PopIn";
 import { TapBox } from "./TapBox";
+import { unturnedTouches } from "./touches";
 import { CARD_PADDING, worldMapZoom } from "./hudLayout";
 import { HEIGHT, LOCKED_SPOTS, OPENING_HEIGHT, type MapPlace, peopleOn, REGIONS, regionOf, SPOTS, WIDTH } from "./worldMapLayout";
 import {
@@ -17,14 +18,17 @@ import {
   COMPACT_LABEL_SIZE,
   detailAt,
   DOT,
+  doubleTapCamera,
   DRAG_TAP_GRACE_MS,
+  type Finger,
+  fingersCamera,
   fitCamera,
   HERE_RING,
+  isDoubleTap,
   isFit,
   markScale,
   openingCamera,
-  panCamera,
-  pinchCamera,
+  pastSlop,
   revealSpot,
   REGION_TITLE_FONT,
   REGION_TITLE_TALL,
@@ -68,7 +72,20 @@ export type Teleport = {
  * `teleport`, tapping a place asks "Teleport to …?", or says you're being attacked. Only the World map's places,
  * not spots within a map, and not the minimap, which opens this card.
  */
-export const WorldMapCard = ({ here, onClose, teleport, counts }: { here: "garden" | PlainsMap | null; onClose: () => void; teleport?: Teleport; counts?: Readonly<Record<string, number>> }) => {
+export const WorldMapCard = ({
+  here,
+  onClose,
+  teleport,
+  counts,
+  turned = false,
+}: {
+  here: "garden" | PlainsMap | null;
+  onClose: () => void;
+  teleport?: Teleport;
+  counts?: Readonly<Record<string, number>>;
+  /** Drawn a quarter turn round, inside The Plains on a phone held upright (`Sideways`): the web's touches are turned back. */
+  turned?: boolean;
+}) => {
   const screen = useWindowDimensions();
   // The map fills the whole screen, under the status bar and the Dynamic Island too (Daniel, 14 Dec: "a full map
   // modal with a x at the top right on top is better and no white border or 'World map' title"); only the buttons
@@ -105,10 +122,12 @@ export const WorldMapCard = ({ here, onClose, teleport, counts }: { here: "garde
     return () => clearTimeout(timer);
   }, [notice]);
   const justDragged = useRef(false);
-  const gestureStart = useRef<{ camera: Camera; focal: { x: number; y: number } }>({ camera, focal: { x: 0, y: 0 } });
-  const live = useRef({ camera, window, range, frame });
+  // One record of the fingers for every touch on the map: where each went down, where the camera last moved them
+  // from, and the camera itself, kept here as well as in state so that two moves before the next render both count.
+  const hold = useRef<{ down: Finger[]; was: Finger[]; camera: Camera; dragging: boolean; lastTap: { at: Finger; time: number } | null }>({ down: [], was: [], camera, dragging: false, lastTap: null });
+  const live = useRef({ camera, window, range, frame, turned });
   useEffect(() => {
-    live.current = { camera, window, range, frame };
+    live.current = { camera, window, range, frame, turned };
   });
   const board = useRef<ComponentRef<typeof View>>(null);
   useEffect(() => {
@@ -142,30 +161,81 @@ export const WorldMapCard = ({ here, onClose, teleport, counts }: { here: "garde
         justDragged.current = false;
       }, DRAG_TAP_GRACE_MS);
     };
-    const pan = Gesture.Pan()
+    // On iOS a touch's x and y are already in the map's own turned frame; the web's are the page's, turned back here.
+    // A lifted finger can still be among `allTouches` as it goes: it no longer counts.
+    const fingersOf = (event: GestureTouchEvent, lifted = false) => {
+      const { all, changed } = unturnedTouches(event, live.current.turned, live.current.window.height);
+      return lifted ? all.filter((f) => !changed.some((c) => c.id === f.id)) : all;
+    };
+    const follow = (now: Finger[]) => {
+      const held = hold.current;
+      const view = live.current;
+      if (held.dragging) {
+        held.camera = fingersCamera(held.camera, held.was, now, view.window, view.range);
+        setView({ frame: view.frame, camera: held.camera });
+      }
+      held.was = now;
+    };
+    // One gesture for one finger or several: a drag and a pinch used to be two, each starting from its own camera.
+    return Gesture.Manual()
       .runOnJS(true)
-      .maxPointers(1)
-      .minDistance(6)
-      .onStart(() => {
-        gestureStart.current = { camera: live.current.camera, focal: { x: 0, y: 0 } };
+      .onTouchesDown((event, manager) => {
+        const held = hold.current;
+        const now = fingersOf(event);
+        // Fingers already down keep where they went down; a touch that ended unseen is forgotten.
+        const still = held.down.filter((d) => now.some((f) => f.id === d.id));
+        if (still.length === 0) {
+          held.camera = live.current.camera;
+          held.dragging = false;
+        }
+        held.down = [...still, ...now.filter((f) => !still.some((d) => d.id === f.id))];
+        if (!held.dragging) held.was = held.down;
+        else follow(now);
+        if (now.length > 1 && !held.dragging) {
+          held.dragging = true;
+          manager.activate();
+        }
       })
-      .onUpdate((event) => {
-        const now = live.current;
-        setView({ frame: now.frame, camera: panCamera(gestureStart.current.camera, event.translationX, event.translationY, now.window) });
+      .onTouchesMove((event, manager) => {
+        const held = hold.current;
+        const now = fingersOf(event);
+        if (!held.dragging && pastSlop(held.down, now)) {
+          // From where the finger went down, so the map point it landed on stays under it.
+          held.dragging = true;
+          manager.activate();
+        }
+        if (held.dragging) follow(now);
       })
-      .onEnd(settle);
-    const pinch = Gesture.Pinch()
-      .runOnJS(true)
-      .onStart((event) => {
-        gestureStart.current = { camera: live.current.camera, focal: { x: event.focalX, y: event.focalY } };
+      .onTouchesUp((event, manager) => {
+        const held = hold.current;
+        const now = fingersOf(event, true);
+        const down = held.down;
+        held.down = down.filter((d) => now.some((f) => f.id === d.id));
+        if (held.dragging) follow(now);
+        if (now.length > 0) return;
+        const tap = !held.dragging && down.length === 1 ? down[0] : undefined;
+        held.was = [];
+        if (held.dragging) {
+          settle();
+          manager.end();
+          return;
+        }
+        // eslint-disable-next-line react-hooks/purity -- runs when a finger lifts, not while rendering
+        const time = Date.now();
+        if (tap && isDoubleTap(held.lastTap, tap, time)) {
+          held.lastTap = null;
+          const view = live.current;
+          setView({ frame: view.frame, camera: doubleTapCamera(view.camera, tap, view.window, view.range) });
+        } else held.lastTap = tap ? { at: tap, time } : null;
+        manager.fail();
       })
-      .onUpdate((event) => {
-        const now = live.current;
-        const start = gestureStart.current;
-        setView({ frame: now.frame, camera: pinchCamera(start.camera, event.scale, start.focal, { x: event.focalX, y: event.focalY }, now.window, now.range) });
-      })
-      .onEnd(settle);
-    return Gesture.Simultaneous(pinch, pan);
+      .onTouchesCancelled((_event, manager) => {
+        const held = hold.current;
+        if (held.dragging) settle();
+        held.down = [];
+        held.was = [];
+        manager.fail();
+      });
   }, []);
   /* eslint-enable react-hooks/refs */
   const reveal = (at: { x: number; y: number }, title: string) => move(revealSpot(camera, at, title, window));
