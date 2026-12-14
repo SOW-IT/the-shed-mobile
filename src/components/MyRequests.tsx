@@ -3,7 +3,7 @@ import { useMutation, useQuery } from "convex/react";
 import * as DocumentPicker from "expo-document-picker";
 import * as ImagePicker from "expo-image-picker";
 import { withRestartHeld } from "@/lib/restartHold";
-import { Fragment, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Alert, Image, Platform, Pressable, StyleSheet, Switch, Text, View } from "react-native";
 import {
   DIRECTOR_APPROVAL_THRESHOLD,
@@ -257,7 +257,8 @@ const ApprovalPreview = ({
       <Text style={[typography.label, { color: t.muted }]}>{heading}</Text>
       <View style={styles.previewRow}>
         {steps.map((step, i) => (
-          <Fragment key={step.step}>
+          // The arrow wraps with the step it points to, so a line never ends on one.
+          <View key={step.step} style={styles.previewLink}>
             {i > 0 ? <Ionicons name="chevron-forward" size={12} color={t.faint} /> : null}
             <View
               style={[
@@ -273,7 +274,7 @@ const ApprovalPreview = ({
                 {step.skipped ? "Skipped" : (step.name ?? "Not set")}
               </Text>
             </View>
-          </Fragment>
+          </View>
         ))}
       </View>
     </View>
@@ -1044,6 +1045,7 @@ const nudgeButtonStyle = {
 
 const styles = StyleSheet.create({
   previewRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 6 },
+  previewLink: { flexDirection: "row", alignItems: "center", gap: 6 },
   receiptThumb: { width: 48, height: 48, borderRadius: radius.sm },
   previewStep: {
     paddingHorizontal: 10,

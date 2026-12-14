@@ -15,7 +15,7 @@ import { maestroDrivers, strayMaestro } from "./lib/strayMaestro.mjs";
 import { collectShots, findShot, SHOTS_FOLDER } from "./lib/maestroShots.mjs";
 import { findJavaHome } from "./lib/javaHome.mjs";
 import { DEFAULT_DEVICE, pickSimulator } from "./lib/simulatorPick.mjs";
-import { relaunchFlow, relaunchTracker } from "./lib/iosRelaunch.mjs";
+import { UPRIGHT_STEPS, relaunchFlow, relaunchTracker } from "./lib/iosRelaunch.mjs";
 import { schemeApprovals } from "./lib/iosSchemeApproval.mjs";
 import { acquire, currentHolder, ownRecord, release, tryAcquire } from "./lib/verifyLock.mjs";
 import { blocking, CHECK_LIMIT_SECONDS, describeChecks, MAX_REPEAT, parseQuarantine, runChecks, warmUpFor } from "./lib/verifyChecks.mjs";
@@ -857,7 +857,7 @@ const runMaestro = (args, opts) => new Promise((resolve, reject) => {
  */
 const orientationReset = (work) => {
   const file = join(work, "orientation-reset.yaml");
-  writeFileSync(file, `appId: ${BUNDLE_ID}\n---\n- setOrientation: LANDSCAPE_LEFT\n- setOrientation: PORTRAIT\n- waitForAnimationToEnd:\n    timeout: 5000\n`);
+  writeFileSync(file, [`appId: ${BUNDLE_ID}`, "---", ...UPRIGHT_STEPS, ""].join("\n"));
   return file;
 };
 
@@ -910,9 +910,22 @@ const runIos = async (label, tree, work, routes, smoke, out, udid, checks = [], 
           log(`relaunching the app before ${name}: ${after} failed and may have left it on any screen`);
           spawnSync("xcrun", ["simctl", "terminate", udid, BUNDLE_ID]);
           sh("xcrun", ["simctl", "openurl", udid, devClientUrl], { timeout: 60_000 });
-          const fresh = await runMaestro(["--device", udid, "test", ...maestroTestFlags(PORTS.maestroDriver), relaunchFile], {
+          const relaunchOnce = () => runMaestro(["--device", udid, "test", ...maestroTestFlags(PORTS.maestroDriver), relaunchFile], {
             cwd: work, env: maestroEnv, timeout: 180_000,
           });
+          let fresh = await relaunchOnce();
+          // The relaunch starts with the upright turn, and setOrientation can
+          // hang on a driver that hung once (the reset below, 2 Dec 2026). As
+          // there: once, a fresh driver and a fresh launch, then again, so a
+          // hang can't fail every check after it (Fable on #956).
+          if (fresh.timedOut) {
+            log(`relaunching before ${name} hung; restarting Maestro's driver and the app, then relaunching again`);
+            await stopDriver(udid);
+            spawnSync("xcrun", ["simctl", "terminate", udid, BUNDLE_ID], { timeout: 20_000 });
+            sh("xcrun", ["simctl", "openurl", udid, devClientUrl], { timeout: 60_000 });
+            await sleep(15_000);
+            fresh = await relaunchOnce();
+          }
           if (fresh.status !== 0) {
             const relaunchLog = join(work, `logs/check-${name}-ios-relaunch${attempt > 1 ? `-${attempt}` : ""}.log`);
             writeFileSync(relaunchLog, `${fresh.stdout}\n${fresh.stderr}`);

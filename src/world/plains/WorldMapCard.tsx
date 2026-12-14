@@ -1,7 +1,7 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { type ComponentRef, useEffect, useMemo, useRef, useState } from "react";
-import { Image, type ImageSourcePropType, type LayoutChangeEvent, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
-import { Gesture, GestureDetector } from "react-native-gesture-handler";
+import { Image, type ImageSourcePropType, type LayoutChangeEvent, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { Gesture, GestureDetector, type GestureTouchEvent } from "react-native-gesture-handler";
 import { levelToEnter, PLAINS, PLAINS_MAPS, recommendedLabel, TELEPORT_CALM_MS, tooLowFor, tooLowNotice, type PlainsMap } from "@shared/plains";
 import { domNode } from "@/lib/webOnly";
 import { garden, hud, mapArt, plains as colours } from "../palette";
@@ -9,6 +9,7 @@ import { FloatNote } from "./FloatNote";
 import { usePanelInsets } from "./MenuPanel";
 import { PopIn } from "./PopIn";
 import { TapBox } from "./TapBox";
+import { unturnedTouches } from "./touches";
 import { CARD_PADDING, worldMapZoom } from "./hudLayout";
 import { HEIGHT, LOCKED_SPOTS, OPENING_HEIGHT, type MapPlace, peopleOn, REGIONS, regionOf, SPOTS, WIDTH } from "./worldMapLayout";
 import {
@@ -17,14 +18,19 @@ import {
   COMPACT_LABEL_SIZE,
   detailAt,
   DOT,
+  doubleTapCamera,
+  DRAG_SLOP,
   DRAG_TAP_GRACE_MS,
+  type Finger,
+  gripCamera,
+  gripOf,
+  type Grip,
   fitCamera,
   HERE_RING,
   isFit,
   markScale,
   openingCamera,
-  panCamera,
-  pinchCamera,
+  pastSlop,
   revealSpot,
   REGION_TITLE_FONT,
   REGION_TITLE_TALL,
@@ -68,7 +74,20 @@ export type Teleport = {
  * `teleport`, tapping a place asks "Teleport to …?", or says you're being attacked. Only the World map's places,
  * not spots within a map, and not the minimap, which opens this card.
  */
-export const WorldMapCard = ({ here, onClose, teleport, counts }: { here: "garden" | PlainsMap | null; onClose: () => void; teleport?: Teleport; counts?: Readonly<Record<string, number>> }) => {
+export const WorldMapCard = ({
+  here,
+  onClose,
+  teleport,
+  counts,
+  turned = false,
+}: {
+  here: "garden" | PlainsMap | null;
+  onClose: () => void;
+  teleport?: Teleport;
+  counts?: Readonly<Record<string, number>>;
+  /** Drawn a quarter turn round, inside The Plains on a phone held upright (`Sideways`): the web's touches are turned back. */
+  turned?: boolean;
+}) => {
   const screen = useWindowDimensions();
   // The map fills the whole screen, under the status bar and the Dynamic Island too (Daniel, 14 Dec: "a full map
   // modal with a x at the top right on top is better and no white border or 'World map' title"); only the buttons
@@ -84,7 +103,13 @@ export const WorldMapCard = ({ here, onClose, teleport, counts }: { here: "garde
   const frame = `${window.width}x${window.height}@${startScale}:${here ?? ""}`;
   const [view, setView] = useState<{ frame: string; camera: Camera } | null>(null);
   const camera = view?.frame === frame ? view.camera : openingCamera(startScale, hereAt, window);
-  const move = (next: Camera) => setView({ frame, camera: next });
+  // A camera set from outside the gesture (a zoom button, Show the whole map, a place taking focus, the wheel) while a
+  // finger is down: the next move goes on from it instead of putting the map back (Fable on #954).
+  const elsewhere = useRef<Camera | null>(null);
+  const move = (next: Camera) => {
+    elsewhere.current = next;
+    setView({ frame, camera: next });
+  };
   const measure = (event: LayoutChangeEvent) => {
     const { width, height } = event.nativeEvent.layout;
     setLaidOut((was) => (was && was.width === width && was.height === height ? was : { width, height }));
@@ -105,10 +130,21 @@ export const WorldMapCard = ({ here, onClose, teleport, counts }: { here: "garde
     return () => clearTimeout(timer);
   }, [notice]);
   const justDragged = useRef(false);
-  const gestureStart = useRef<{ camera: Camera; focal: { x: number; y: number } }>({ camera, focal: { x: 0, y: 0 } });
-  const live = useRef({ camera, window, range, frame });
+  // One record of the fingers for every touch on the map: where each went down, and the camera and fingers the touch
+  // is measured from (`gripCamera`), kept here as well as in state so that two moves before the next render both count.
+  const hold = useRef<{ down: Finger[]; grip: Grip; camera: Camera; last: Finger[]; dragging: boolean }>({ down: [], grip: gripOf(camera, []), camera, last: [], dragging: false });
+  // The fingers of the moves since the last frame, followed once a frame: a browser sends each finger's move as an
+  // event of its own, and between the two half a two-finger pan reads as a pinch (Fable on #954).
+  const queued = useRef<{ frame: number | null; now: Finger[] | null }>({ frame: null, now: null });
+  useEffect(
+    () => () => {
+      if (queued.current.frame !== null) cancelAnimationFrame(queued.current.frame);
+    },
+    [],
+  );
+  const live = useRef({ camera, window, range, frame, turned });
   useEffect(() => {
-    live.current = { camera, window, range, frame };
+    live.current = { camera, window, range, frame, turned };
   });
   const board = useRef<ComponentRef<typeof View>>(null);
   useEffect(() => {
@@ -118,7 +154,9 @@ export const WorldMapCard = ({ here, onClose, teleport, counts }: { here: "garde
       event.preventDefault();
       const box = node.getBoundingClientRect();
       const now = live.current;
-      setView({ frame: now.frame, camera: wheelCamera(now.camera, { deltaX: event.deltaX, deltaY: event.deltaY, zoom: event.ctrlKey, at: { x: event.clientX - box.left, y: event.clientY - box.top } }, now.window, now.range) });
+      const next = wheelCamera(now.camera, { deltaX: event.deltaX, deltaY: event.deltaY, zoom: event.ctrlKey, at: { x: event.clientX - box.left, y: event.clientY - box.top } }, now.window, now.range);
+      elsewhere.current = next;
+      setView({ frame: now.frame, camera: next });
     };
     // The window clips the board but a browser still scrolls it to show a focused or clicked spot, and then
     // everything pinned in it (the notice, the zoom buttons) slid off to the side. The camera does the moving
@@ -142,30 +180,117 @@ export const WorldMapCard = ({ here, onClose, teleport, counts }: { here: "garde
         justDragged.current = false;
       }, DRAG_TAP_GRACE_MS);
     };
-    const pan = Gesture.Pan()
+    // On iOS a touch's x and y are already in the map's own turned frame; the web's are the page's, turned back here.
+    // A lifted finger can still be among `allTouches` as it goes: it no longer counts.
+    const fingersOf = (event: GestureTouchEvent, lifted = false) => {
+      const { all, changed } = unturnedTouches(event, live.current.turned, live.current.window.height);
+      return lifted ? all.filter((f) => !changed.some((c) => c.id === f.id)) : all;
+    };
+    const follow = (now: Finger[]) => {
+      const held = hold.current;
+      const view = live.current;
+      const outside = elsewhere.current;
+      if (outside) {
+        // From where the fingers were when the camera changed, so this move counts too.
+        elsewhere.current = null;
+        held.camera = outside;
+        held.grip = gripOf(outside, held.last);
+      }
+      const next = gripCamera(held.grip, held.camera, now, view.window, view.range);
+      held.grip = next.grip;
+      held.camera = next.camera;
+      held.last = now;
+      setView({ frame: view.frame, camera: next.camera });
+    };
+    const takeQueued = () => {
+      const q = queued.current;
+      if (q.frame !== null) cancelAnimationFrame(q.frame);
+      const now = q.now;
+      q.frame = null;
+      q.now = null;
+      return now;
+    };
+    const flush = () => {
+      const now = takeQueued();
+      if (now) follow(now);
+    };
+    const followSoon = (now: Finger[]) => {
+      const q = queued.current;
+      q.now = now;
+      if (q.frame === null) q.frame = requestAnimationFrame(flush);
+    };
+    // One gesture for one finger or several: a drag and a pinch used to be two, each starting from its own camera.
+    const fingers = Gesture.Manual()
       .runOnJS(true)
-      .maxPointers(1)
-      .minDistance(6)
-      .onStart(() => {
-        gestureStart.current = { camera: live.current.camera, focal: { x: 0, y: 0 } };
+      .onTouchesDown((event, manager) => {
+        flush();
+        const held = hold.current;
+        const now = fingersOf(event);
+        // Fingers already down keep where they went down; a touch that ended unseen is forgotten.
+        const still = held.down.filter((d) => now.some((f) => f.id === d.id));
+        if (still.length === 0) held.dragging = false;
+        held.down = [...still, ...now.filter((f) => !still.some((d) => d.id === f.id))];
+        // Until it is a drag the grip is where the finger went down, so the map point under it stays under it. A second
+        // finger takes hold where both are now: the first one's wander inside the slop moved nothing, so it can't count.
+        if (!held.dragging) {
+          held.camera = elsewhere.current ?? live.current.camera;
+          elsewhere.current = null;
+          held.grip = gripOf(held.camera, now.length > 1 ? now : held.down);
+          held.last = held.grip.fingers.slice();
+        } else follow(now);
+        if (now.length > 1 && !held.dragging) {
+          held.dragging = true;
+          manager.activate();
+        }
       })
-      .onUpdate((event) => {
-        const now = live.current;
-        setView({ frame: now.frame, camera: panCamera(gestureStart.current.camera, event.translationX, event.translationY, now.window) });
+      .onTouchesMove((event, manager) => {
+        const held = hold.current;
+        const now = fingersOf(event);
+        if (!held.dragging && pastSlop(held.down, now)) {
+          // From where the finger went down, so the map point it landed on stays under it.
+          held.dragging = true;
+          manager.activate();
+        }
+        if (held.dragging) followSoon(now);
       })
-      .onEnd(settle);
-    const pinch = Gesture.Pinch()
+      .onTouchesUp((event, manager) => {
+        flush();
+        const held = hold.current;
+        const now = fingersOf(event, true);
+        held.down = held.down.filter((d) => now.some((f) => f.id === d.id));
+        if (now.length > 0) {
+          if (held.dragging) follow(now);
+          return;
+        }
+        if (held.dragging) {
+          settle();
+          manager.end();
+        } else manager.fail();
+      })
+      .onTouchesCancelled((_event, manager) => {
+        takeQueued();
+        const held = hold.current;
+        if (held.dragging) settle();
+        held.down = [];
+        manager.fail();
+      });
+    // A double tap zooms in a step where it lands. The system's own double tap, not one worked out from the fingers'
+    // touches: on iOS a second tap 100 ms after the first never zoomed that way.
+    // A finger that moves past the slop is a drag, not a tap: without the limit two quick drags zoomed in as a double tap.
+    const doubleTap = Gesture.Tap()
       .runOnJS(true)
-      .onStart((event) => {
-        gestureStart.current = { camera: live.current.camera, focal: { x: event.focalX, y: event.focalY } };
-      })
-      .onUpdate((event) => {
-        const now = live.current;
-        const start = gestureStart.current;
-        setView({ frame: now.frame, camera: pinchCamera(start.camera, event.scale, start.focal, { x: event.focalX, y: event.focalY }, now.window, now.range) });
-      })
-      .onEnd(settle);
-    return Gesture.Simultaneous(pinch, pan);
+      .numberOfTaps(2)
+      .maxDistance(DRAG_SLOP)
+      .onEnd((event, done) => {
+        if (!done) return;
+        const view = live.current;
+        // As with the fingers: iOS gives the map's own turned frame, the web the page's.
+        const box = Platform.OS === "web" ? domNode(board.current)?.getBoundingClientRect() : undefined;
+        const page = box ? { x: event.absoluteX - box.left, y: event.absoluteY - box.top } : { x: event.x, y: event.y };
+        const at = box && view.turned ? { x: page.y, y: view.window.height - page.x } : page;
+        setView({ frame: view.frame, camera: doubleTapCamera(view.camera, at, view.window, view.range) });
+      });
+    return Gesture.Simultaneous(fingers, doubleTap);
   }, []);
   /* eslint-enable react-hooks/refs */
   const reveal = (at: { x: number; y: number }, title: string) => move(revealSpot(camera, at, title, window));
@@ -292,20 +417,21 @@ export const WorldMapCard = ({ here, onClose, teleport, counts }: { here: "garde
                 </View>
               ))}
             </View>
-            <View style={[styles.zoomBar, { right: Math.max(safe.right, BUTTON_EDGE) - BOX_SLACK, bottom: Math.max(safe.bottom, BUTTON_EDGE) - BOX_SLACK }]}>
-              <TapBox box={styles.zoomBox} look={styles.zoomButton} dim={!canZoom(camera, 1, range)} disabled={!canZoom(camera, 1, range)} accessibilityRole="button" accessibilityLabel="Zoom in" onPress={() => zoom(1)} testID="world-map-zoom-in">
-                <Ionicons name="add" size={20} color={garden.ink} />
-              </TapBox>
-              <TapBox box={styles.zoomBox} look={styles.zoomButton} dim={!canZoom(camera, -1, range)} disabled={!canZoom(camera, -1, range)} accessibilityRole="button" accessibilityLabel="Zoom out" onPress={() => zoom(-1)} testID="world-map-zoom-out">
-                <Ionicons name="remove" size={20} color={garden.ink} />
-              </TapBox>
-              <TapBox box={styles.zoomBox} look={styles.zoomButton} dim={fitted} disabled={fitted} accessibilityRole="button" accessibilityLabel="Show the whole map" onPress={() => move(fit)} testID="world-map-fit">
-                <Ionicons name="scan-outline" size={18} color={garden.ink} />
-              </TapBox>
-            </View>
             <FloatNote text={notice?.text ?? null} testID="world-map-notice" style={{ top: Math.max(safe.top, BUTTON_EDGE), paddingLeft: safe.left + NOTE_CLEAR, paddingRight: safe.right + NOTE_CLEAR }} />
           </View>
         </GestureDetector>
+        {/* Outside the map's gesture, as the X is: two quick taps on Zoom in are two zooms, not a double tap on the map too. */}
+        <View style={[styles.zoomBar, { right: Math.max(safe.right, BUTTON_EDGE) - BOX_SLACK, bottom: Math.max(safe.bottom, BUTTON_EDGE) - BOX_SLACK }]}>
+          <TapBox box={styles.zoomBox} look={styles.zoomButton} dim={!canZoom(camera, 1, range)} disabled={!canZoom(camera, 1, range)} accessibilityRole="button" accessibilityLabel="Zoom in" onPress={() => zoom(1)} testID="world-map-zoom-in">
+            <Ionicons name="add" size={20} color={garden.ink} />
+          </TapBox>
+          <TapBox box={styles.zoomBox} look={styles.zoomButton} dim={!canZoom(camera, -1, range)} disabled={!canZoom(camera, -1, range)} accessibilityRole="button" accessibilityLabel="Zoom out" onPress={() => zoom(-1)} testID="world-map-zoom-out">
+            <Ionicons name="remove" size={20} color={garden.ink} />
+          </TapBox>
+          <TapBox box={styles.zoomBox} look={styles.zoomButton} dim={fitted} disabled={fitted} accessibilityRole="button" accessibilityLabel="Show the whole map" onPress={() => move(fit)} testID="world-map-fit">
+            <Ionicons name="scan-outline" size={18} color={garden.ink} />
+          </TapBox>
+        </View>
         <TapBox box={[styles.close, { top: Math.max(safe.top, BUTTON_EDGE) - BOX_SLACK, right: Math.max(safe.right, BUTTON_EDGE) - BOX_SLACK }]} look={styles.zoomButton} accessibilityRole="button" accessibilityLabel="Close the World map" onPress={onClose} testID="world-map-close">
           <Ionicons name="close" size={22} color={garden.ink} />
         </TapBox>

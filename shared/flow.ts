@@ -1,4 +1,4 @@
-
+import { dateFormat } from "./dateFormat";
 
 export const ROLES = [
   "Staff",
@@ -231,18 +231,20 @@ const sydneyYmdFixedOffset = (
   };
 };
 
+const SYDNEY_YMD = {
+  timeZone: SYDNEY_TIME_ZONE,
+  year: "numeric",
+  month: "numeric",
+  day: "numeric",
+  hour: "numeric",
+  hour12: false,
+} as const;
+
 export const sydneyYmd = (
   date: Date
 ): { year: number; month: number; day: number; hour: number } => {
   try {
-    const parts = new Intl.DateTimeFormat("en-AU", {
-      timeZone: SYDNEY_TIME_ZONE,
-      year: "numeric",
-      month: "numeric",
-      day: "numeric",
-      hour: "numeric",
-      hour12: false,
-    }).formatToParts(date);
+    const parts = dateFormat(SYDNEY_YMD).formatToParts(date);
     const num = (type: Intl.DateTimeFormatPartTypes) => {
       const value = parts.find((p) => p.type === type)?.value;
       return Number((value ?? "0") === "24" ? "0" : (value ?? "0"));
