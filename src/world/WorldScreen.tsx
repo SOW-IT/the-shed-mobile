@@ -613,6 +613,8 @@ export const WorldScreen = ({
   const mahjongCovers = shownPreview !== null || playingAtTable(mahjong.mine, sat) || (world.place === "cafe" && mahjongWatch !== null);
   // Nor is the arcade left open over the table (a preview opened from it, or watching a game from beside the cabinet): its cards would take the table's taps.
   if (arcadeOpen && mahjongCovers) setArcadeOpen(false);
+  // The table itself is up, opaque over the whole World (a watched table may still be loading, with the World showing).
+  const tableDrawn = shownPreview !== null || playingAtTable(mahjong.mine, sat);
   // At the mahjong table the phone may turn on its side (the table lays itself out for it), and then the chat bar waits behind the table's chat button.
   // With the table's "On its side" option it's always landscape: the app turns where the build can, and otherwise the table is drawn turned (see MahjongTable).
   const [tableLandscape] = useWorldSetting("mahjongLandscape");
@@ -2536,6 +2538,7 @@ export const WorldScreen = ({
             : null
         }
         paused={!foreground || editing}
+        covered={tableDrawn}
         farm={inBackyard ? gardenFarm : null}
         yard={inBackyard ? gardenYard : null}
         onYardCardAt={setYardCardAt}

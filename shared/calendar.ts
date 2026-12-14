@@ -1,4 +1,5 @@
 import { isTagColour, TAG_COLOUR_HEX, tagHexOf } from "./attendanceTags";
+import { dateFormat } from "./dateFormat";
 import { DAY_MS, pad2 } from "./datetime";
 import { acronym, SYDNEY_TIME_ZONE, universityColour } from "./flow";
 import { isOrgWideSubgroup, SOW_SUBGROUP, subgroupLabel, type TagList } from "./rollcall";
@@ -273,14 +274,16 @@ export const weekLayout = <E extends { dateStart: number; dateEnd: number }>(
   };
 };
 
+const SYDNEY_HOUR_MINUTE = {
+  timeZone: SYDNEY_TIME_ZONE,
+  hour: "numeric",
+  minute: "numeric",
+  hourCycle: "h23",
+} as const;
+
 // Minutes since midnight in Sydney.
 export const sydneyMinutes = (ms: number): number => {
-  const parts = new Intl.DateTimeFormat("en-AU", {
-    timeZone: SYDNEY_TIME_ZONE,
-    hour: "numeric",
-    minute: "numeric",
-    hourCycle: "h23",
-  }).formatToParts(new Date(ms));
+  const parts = dateFormat(SYDNEY_HOUR_MINUTE).formatToParts(new Date(ms));
   const num = (type: Intl.DateTimeFormatPartTypes) =>
     Number(parts.find((p) => p.type === type)?.value);
   return (num("hour") % 24) * 60 + num("minute");
