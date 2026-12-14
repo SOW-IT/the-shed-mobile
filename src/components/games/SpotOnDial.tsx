@@ -2,8 +2,9 @@ import { gradientStyle } from "@/components/ui/gradient";
 import { BANDS, clampGuess, SCALE_MAX, type SpotOnPair } from "@/lib/games/spotOn";
 import { fonts } from "@/theme";
 import * as Haptics from "expo-haptics";
-import { useEffect, useEffectEvent, useState } from "react";
-import { Animated, type GestureResponderEvent, type LayoutChangeEvent, Platform, StyleSheet, Text, View } from "react-native";
+import { Gesture, GestureDetector } from "react-native-gesture-handler";
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
+import { Animated, type LayoutChangeEvent, Platform, StyleSheet, Text, View } from "react-native";
 import { spotOnColours as c } from "./spotOnColours";
 
 /** How tall the target's strip is, above the scale's bar. */
@@ -58,10 +59,27 @@ export const SpotOnDial = ({
     if (Platform.OS !== "web" && Math.floor(next / 10) !== Math.floor(guess / 10)) Haptics.selectionAsync().catch(() => undefined);
     onGuess(next);
   };
-  // The finger's spot on the scale: the touch layer has nothing in it, so its locationX is along the scale.
-  const follow = (event: GestureResponderEvent) => {
-    if (width > 0) move((event.nativeEvent.locationX / width) * SCALE_MAX);
+  // The finger's spot on the scale, as a Pan from the gesture handler: on iOS a
+  // plain responder's touch was taken away mid-drag and the needle stopped short (#950).
+  const follow = (x: number) => {
+    if (width > 0) move((x / width) * SCALE_MAX);
   };
+  const latest = useRef(follow);
+  useEffect(() => {
+    latest.current = follow;
+  });
+  /* eslint-disable react-hooks/refs -- the gesture reads the ref only when a touch arrives, never while rendering */
+  const pan = useMemo(
+    () =>
+      Gesture.Pan()
+        .runOnJS(true)
+        .minDistance(0)
+        .onBegin((event) => latest.current(event.x))
+        .onUpdate((event) => latest.current(event.x))
+        .onEnd((event) => latest.current(event.x)),
+    []
+  );
+  /* eslint-enable react-hooks/refs */
   const draggable = onGuess !== undefined && guess != null;
 
   // The web's arrow keys nudge the needle: 1 a press, 10 with Shift.
@@ -159,22 +177,18 @@ export const SpotOnDial = ({
         ) : null}
         {labels}
         {draggable ? (
-          <View
-            style={styles.touch}
-            accessible
-            accessibilityRole="adjustable"
-            accessibilityLabel={`Your guess, ${nearer(guess, pair)}`}
-            accessibilityValue={{ min: 0, max: SCALE_MAX, now: guess }}
-            accessibilityActions={[{ name: "increment" }, { name: "decrement" }]}
-            onAccessibilityAction={(event) => move(guess + (event.nativeEvent.actionName === "increment" ? 5 : -5))}
-            onStartShouldSetResponder={() => true}
-            onMoveShouldSetResponder={() => true}
-            onResponderTerminationRequest={() => false}
-            onResponderGrant={follow}
-            onResponderMove={follow}
-            onResponderRelease={follow}
-            testID="spot-on-slider"
-          />
+          <GestureDetector gesture={pan}>
+            <View
+              style={styles.touch}
+              accessible
+              accessibilityRole="adjustable"
+              accessibilityLabel={`Your guess, ${nearer(guess, pair)}`}
+              accessibilityValue={{ min: 0, max: SCALE_MAX, now: guess }}
+              accessibilityActions={[{ name: "increment" }, { name: "decrement" }]}
+              onAccessibilityAction={(event) => move(guess + (event.nativeEvent.actionName === "increment" ? 5 : -5))}
+              testID="spot-on-slider"
+            />
+          </GestureDetector>
         ) : null}
       </View>
     </View>
