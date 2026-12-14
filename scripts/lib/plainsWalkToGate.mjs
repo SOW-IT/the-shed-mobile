@@ -1,0 +1,91 @@
+// Walks a fighter to one of its map's gates with the arrow keys, round the map's walls and thickets by the room's own
+// route finder (`wayRound` in shared/plainsGround.ts): docs/plains/plans/map-layouts.md, "Checks that hard-code
+// today's spots", the shared `walkToGate` helper. Holding keys in a fixed direction, or steering at the gate's minimap
+// dot, stops against the first wall in the way: The Ruins 2's crossed wall stood between its start and its Outpost
+// gate, and plains-outpost timed out there on #947's CI.
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), "../..");
+
+/** Nearer than this to the next turn on either axis, that axis needs no key. */
+const NEAR = 0.3;
+
+let loaded = null;
+/** The maps and the route finder, from the same TypeScript the room and the phone run. */
+export const plainsGround = async () => {
+  if (!loaded) {
+    const { runnerImport } = await import("vite");
+    const load = async (file) => (await runnerImport(join(ROOT, file), { configFile: false, logLevel: "silent" })).module;
+    const [{ PLAINS }, { wayRound }] = await Promise.all([load("shared/plains.ts"), load("shared/plainsGround.ts")]);
+    loaded = { PLAINS, wayRound };
+  }
+  return loaded;
+};
+
+/**
+ * The arrow keys that walk from `me` toward `to`. The fence is the map's top edge (shared/plainsLayout.ts), so up
+ * is toward smaller z, as on every map's camera.
+ */
+export const keysToward = (me, to) => {
+  const keys = [];
+  if (to.x - me.x > NEAR) keys.push("ArrowRight");
+  if (me.x - to.x > NEAR) keys.push("ArrowLeft");
+  if (to.z - me.z > NEAR) keys.push("ArrowDown");
+  if (me.z - to.z > NEAR) keys.push("ArrowUp");
+  return keys;
+};
+
+/** Where to walk next from `me` on `map` to reach its gate to `to`: the gate itself, or the next turn round a block. */
+export const nextStop = ({ PLAINS, wayRound }, map, to, me) => {
+  const gate = PLAINS[map].portals.find((portal) => portal.to === to);
+  if (!gate) throw new Error(`${map} has no gate to ${to}`);
+  return wayRound(PLAINS[map].layout, me, gate);
+};
+
+/**
+ * An init script for the page: keeps where the fighter stands from the dev build's frame trace in `window.walkMe`,
+ * and hands each frame on to whatever trace the check set before it.
+ */
+export const traceWalker = () => {
+  const before = window.plainsTrace;
+  window.walkMe = null;
+  window.plainsTrace = (frame, ground) => {
+    window.walkMe = frame.me ? { x: frame.me.x, z: frame.me.z } : null;
+    before?.(frame, ground);
+  };
+};
+
+/**
+ * Walks to `map`'s gate to `to` until `arrived` (a test id) shows. Each step holds the keys toward the next stop for
+ * `stepMs`; false if `steps` go by without arriving. The page needs `traceWalker` as an init script.
+ */
+export const walkToGate = async (page, map, to, arrived, { steps = 400, stepMs = 150 } = {}) => {
+  const ground = await plainsGround();
+  const held = new Set();
+  const hold = async (want) => {
+    for (const key of [...held]) if (!want.includes(key)) {
+      await page.keyboard.up(key);
+      held.delete(key);
+    }
+    for (const key of want) if (!held.has(key)) {
+      await page.keyboard.down(key);
+      held.add(key);
+    }
+  };
+  try {
+    for (let step = 0; step < steps; step++) {
+      if ((await page.getByTestId(arrived).count()) > 0) return true;
+      const me = await page.evaluate(() => window.walkMe);
+      if (!me) {
+        await page.waitForTimeout(stepMs);
+        continue;
+      }
+      await hold(keysToward(me, nextStop(ground, map, to, me)));
+      await page.waitForTimeout(stepMs);
+    }
+    return (await page.getByTestId(arrived).count()) > 0;
+  } finally {
+    await hold([]);
+  }
+};
