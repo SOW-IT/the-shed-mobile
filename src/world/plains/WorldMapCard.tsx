@@ -362,20 +362,21 @@ export const WorldMapCard = ({
                 </View>
               ))}
             </View>
-            <View style={[styles.zoomBar, { right: Math.max(safe.right, BUTTON_EDGE) - BOX_SLACK, bottom: Math.max(safe.bottom, BUTTON_EDGE) - BOX_SLACK }]}>
-              <TapBox box={styles.zoomBox} look={styles.zoomButton} dim={!canZoom(camera, 1, range)} disabled={!canZoom(camera, 1, range)} accessibilityRole="button" accessibilityLabel="Zoom in" onPress={() => zoom(1)} testID="world-map-zoom-in">
-                <Ionicons name="add" size={20} color={garden.ink} />
-              </TapBox>
-              <TapBox box={styles.zoomBox} look={styles.zoomButton} dim={!canZoom(camera, -1, range)} disabled={!canZoom(camera, -1, range)} accessibilityRole="button" accessibilityLabel="Zoom out" onPress={() => zoom(-1)} testID="world-map-zoom-out">
-                <Ionicons name="remove" size={20} color={garden.ink} />
-              </TapBox>
-              <TapBox box={styles.zoomBox} look={styles.zoomButton} dim={fitted} disabled={fitted} accessibilityRole="button" accessibilityLabel="Show the whole map" onPress={() => move(fit)} testID="world-map-fit">
-                <Ionicons name="scan-outline" size={18} color={garden.ink} />
-              </TapBox>
-            </View>
             <FloatNote text={notice?.text ?? null} testID="world-map-notice" style={{ top: Math.max(safe.top, BUTTON_EDGE), paddingLeft: safe.left + NOTE_CLEAR, paddingRight: safe.right + NOTE_CLEAR }} />
           </View>
         </GestureDetector>
+        {/* Outside the map's gesture, as the X is: two quick taps on Zoom in are two zooms, not a double tap on the map too. */}
+        <View style={[styles.zoomBar, { right: Math.max(safe.right, BUTTON_EDGE) - BOX_SLACK, bottom: Math.max(safe.bottom, BUTTON_EDGE) - BOX_SLACK }]}>
+          <TapBox box={styles.zoomBox} look={styles.zoomButton} dim={!canZoom(camera, 1, range)} disabled={!canZoom(camera, 1, range)} accessibilityRole="button" accessibilityLabel="Zoom in" onPress={() => zoom(1)} testID="world-map-zoom-in">
+            <Ionicons name="add" size={20} color={garden.ink} />
+          </TapBox>
+          <TapBox box={styles.zoomBox} look={styles.zoomButton} dim={!canZoom(camera, -1, range)} disabled={!canZoom(camera, -1, range)} accessibilityRole="button" accessibilityLabel="Zoom out" onPress={() => zoom(-1)} testID="world-map-zoom-out">
+            <Ionicons name="remove" size={20} color={garden.ink} />
+          </TapBox>
+          <TapBox box={styles.zoomBox} look={styles.zoomButton} dim={fitted} disabled={fitted} accessibilityRole="button" accessibilityLabel="Show the whole map" onPress={() => move(fit)} testID="world-map-fit">
+            <Ionicons name="scan-outline" size={18} color={garden.ink} />
+          </TapBox>
+        </View>
         <TapBox box={[styles.close, { top: Math.max(safe.top, BUTTON_EDGE) - BOX_SLACK, right: Math.max(safe.right, BUTTON_EDGE) - BOX_SLACK }]} look={styles.zoomButton} accessibilityRole="button" accessibilityLabel="Close the World map" onPress={onClose} testID="world-map-close">
           <Ionicons name="close" size={22} color={garden.ink} />
         </TapBox>
