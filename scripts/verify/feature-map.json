@@ -361,7 +361,7 @@
       "files": [
         "src/app/games/guess.tsx",
         "src/components/games/{GuessGame.tsx,GuessRound.tsx,useGuessTilt.ts,guessColours.ts,partyFeel.ts}",
-        "src/lib/games/{guess,guessDecks}.ts",
+        "src/lib/games/{guess,guessDecks,partyPlayers}.ts",
         "assets/games/guess/**"
       ],
       "routes": ["/games/guess", "/games/guess?preview=play", "/games/guess?preview=got", "/games/guess?preview=summary"],
@@ -372,7 +372,7 @@
       "files": [
         "src/app/games/spot-on.tsx",
         "src/components/games/{SpotOnGame.tsx,SpotOnDial.tsx,spotOnColours.ts,partyFeel.ts}",
-        "src/lib/games/{spotOn,spotOnPairs}.ts"
+        "src/lib/games/{spotOn,spotOnPairs,partyPlayers}.ts"
       ],
       "routes": ["/games/spot-on", "/games/spot-on?preview=secret", "/games/spot-on?preview=guess", "/games/spot-on?preview=call", "/games/spot-on?preview=reveal", "/games/spot-on?preview=scores", "/games/spot-on?preview=team-scores"],
       "checks": ["spot-on"]

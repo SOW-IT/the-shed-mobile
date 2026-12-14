@@ -35,6 +35,8 @@ export const SpotOnDial = ({
   onGuess,
   revealing = false,
   celebrate = false,
+  keys = true,
+  tellSpot = false,
 }: {
   pair: SpotOnPair;
   spot?: number | null;
@@ -44,6 +46,10 @@ export const SpotOnDial = ({
   revealing?: boolean;
   /** Rings ripple out from the needle: a bullseye. */
   celebrate?: boolean;
+  /** Whether the web's arrow keys move the needle (not while a question is up over it). */
+  keys?: boolean;
+  /** Says where the spot is to VoiceOver: the clue-giver's own look at it. */
+  tellSpot?: boolean;
 }) => {
   const [width, setWidth] = useState(0);
   const [show] = useState(() => new Animated.Value(revealing ? 0 : 1));
@@ -87,7 +93,7 @@ export const SpotOnDial = ({
     if (guess != null) move(guess + by);
   });
   useEffect(() => {
-    if (!draggable || Platform.OS !== "web" || typeof window === "undefined") return;
+    if (!draggable || !keys || Platform.OS !== "web" || typeof window === "undefined") return;
     const onKey = (event: KeyboardEvent) => {
       const step = event.shiftKey ? 10 : 1;
       if (event.key === "ArrowLeft") nudge(-step);
@@ -97,7 +103,7 @@ export const SpotOnDial = ({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [draggable]);
+  }, [draggable, keys]);
 
   const bands = spot == null ? null : (
     <Animated.View
@@ -157,7 +163,12 @@ export const SpotOnDial = ({
         </View>
       </View>
       <View style={styles.area} onLayout={(event: LayoutChangeEvent) => setWidth(event.nativeEvent.layout.width)}>
-        <View style={styles.target}>
+        <View
+          style={styles.target}
+          accessible={tellSpot && spot != null}
+          accessibilityLabel={tellSpot && spot != null ? `The secret spot: ${nearer(spot, pair)}, at ${spot} of ${SCALE_MAX}` : undefined}
+          testID={tellSpot ? "spot-on-spot-label" : undefined}
+        >
           <View style={styles.targetWell} />
           {bands}
         </View>
@@ -181,6 +192,8 @@ export const SpotOnDial = ({
             <View
               style={styles.touch}
               accessible
+              // On the web, a stop for Tab, so a keyboard reaches the slider.
+              focusable
               accessibilityRole="adjustable"
               accessibilityLabel={`Your guess, ${nearer(guess, pair)}`}
               accessibilityValue={{ min: 0, max: SCALE_MAX, now: guess }}

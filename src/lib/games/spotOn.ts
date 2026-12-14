@@ -3,7 +3,7 @@
 // and passes the phone; the group sets a slider where they think the spot
 // is. The closer, the more points. These are its rules, with no screens.
 
-import { cleanName, NAME_MAX, PLAYERS_MAX } from "./guess";
+import { cleanName, defaultName, NAME_MAX, PLAYERS_MAX } from "./partyPlayers";
 import { random } from "./random";
 
 export { NAME_MAX, PLAYERS_MAX };
@@ -78,8 +78,6 @@ export const TEAM_NAMES = ["Team 1", "Team 2"] as const;
 /** A player: their name, their team (used in Teams mode) and the points their clues have scored. */
 export type SpotOnPlayer = { name: string; team: SpotOnTeam; score: number };
 
-const defaultName = (index: number) => `Player ${index + 1}`;
-
 export const DEFAULT_SPOT_PLAYERS: readonly SpotOnPlayer[] = [0, 1, 2, 3].map((i) => ({ name: defaultName(i), team: (i % 2) as SpotOnTeam, score: 0 }));
 
 /** Saved names and teams, as `[name, team]` pairs, back as players; null when what's saved isn't that. */
@@ -140,53 +138,69 @@ export const startBlock = (players: readonly SpotOnPlayer[], mode: SpotOnMode): 
 };
 
 /**
- * Who gives the clues in one lap, in order, as indexes into `players`.
- * Everyone: each player once, as they sit. Teams: the teams take turns, Team
- * 1 first, each giving as many clues as the larger team has players, the
- * clue-giver going round each team in turn.
+ * Who gives the clues in lap `lap` (0 the first), in order, as indexes into
+ * `players`. Everyone: each player once, as they sit. Teams: the teams take
+ * turns, Team 1 first, each giving as many clues as the larger team has
+ * players, the clue-giver going round each team in turn and carrying on
+ * from there next lap: with uneven teams the extra clue moves round the
+ * smaller team, not always to its first player.
  */
-export const lapOrder = (players: readonly SpotOnPlayer[], mode: SpotOnMode): number[] => {
+export const lapOrder = (players: readonly SpotOnPlayer[], mode: SpotOnMode, lap = 0): number[] => {
   const all = players.map((_, i) => i);
   if (mode === "everyone") return all;
   const teams = ([0, 1] as const).map((team) => all.filter((i) => players[i].team === team));
   const turns = Math.max(teams[0].length, teams[1].length);
   const order: number[] = [];
   for (let n = 0; n < turns; n++) {
-    for (const team of teams) if (team.length > 0) order.push(team[n % team.length]);
+    for (const team of teams) if (team.length > 0) order.push(team[(lap * turns + n) % team.length]);
   }
   return order;
 };
 
-/** The two teams' scores this sitting: the points from their clues and from their left-or-right calls. */
-export type TeamScores = readonly [{ clues: number; calls: number }, { clues: number; calls: number }];
+/** Each team's points from its left-or-right calls this sitting: Team 1's, then Team 2's. */
+export type CallScores = readonly [number, number];
 
-export const NO_TEAM_SCORES: TeamScores = [
-  { clues: 0, calls: 0 },
-  { clues: 0, calls: 0 },
-];
+export const NO_CALLS: CallScores = [0, 0];
 
-export const teamTotal = (team: TeamScores[number]) => team.clues + team.calls;
+/** A team's score: the points its members' clues have scored, and its calls'. */
+export type TeamScore = { clues: number; calls: number };
 
-/** One turn scored: `points` to the clue-giver (and their team), and in Teams mode a right call's point to the other team. */
-export const scoreTurn = (
-  { players, teams }: { players: readonly SpotOnPlayer[]; teams: TeamScores },
-  { giver, points, callRight }: { giver: number; points: number; callRight: boolean }
-): { players: SpotOnPlayer[]; teams: TeamScores } => {
-  const team = players[giver]?.team ?? 0;
-  const add = (i: SpotOnTeam) => ({
-    clues: teams[i].clues + (i === team ? points : 0),
-    calls: teams[i].calls + (i !== team && callRight ? CALL_POINTS : 0),
+/**
+ * The two teams' scores, from who is on each team now: a player's clue
+ * points go with them when they change team, so a team's total is always
+ * the sum of the rows listed under it, plus its calls.
+ */
+export const teamScores = (players: readonly SpotOnPlayer[], calls: CallScores): readonly [TeamScore, TeamScore] => {
+  const score = (team: SpotOnTeam): TeamScore => ({
+    clues: players.filter((p) => p.team === team).reduce((sum, p) => sum + p.score, 0),
+    calls: calls[team],
   });
-  const next: TeamScores = [add(0), add(1)];
-  return { players: players.map((p, i) => (i === giver ? { ...p, score: p.score + points } : p)), teams: next };
+  return [score(0), score(1)];
 };
+
+export const teamTotal = (team: TeamScore) => team.clues + team.calls;
+
+/** One turn scored: `points` to the clue-giver, and a right call's point to the other team. */
+export const scoreTurn = (
+  { players, calls }: { players: readonly SpotOnPlayer[]; calls: CallScores },
+  { giver, points, callRight }: { giver: number; points: number; callRight: boolean }
+): { players: SpotOnPlayer[]; calls: CallScores } => {
+  const other = 1 - (players[giver]?.team ?? 0);
+  return {
+    players: players.map((p, i) => (i === giver ? { ...p, score: p.score + points } : p)),
+    calls: callRight ? [calls[0] + (other === 0 ? CALL_POINTS : 0), calls[1] + (other === 1 ? CALL_POINTS : 0)] : calls,
+  };
+};
+
+/** A sitting's scores back to nothing: every player's, and the calls'. */
+export const resetScores = (players: readonly SpotOnPlayer[]): SpotOnPlayer[] => players.map((p) => ({ ...p, score: 0 }));
 
 /** The players by score, highest first; a tie keeps the order they sit in. */
 export const spotStandings = (players: readonly SpotOnPlayer[]): SpotOnPlayer[] =>
   players.map((player, i) => ({ player, i })).sort((a, b) => b.player.score - a.player.score || a.i - b.i).map(({ player }) => player);
 
 /** The winning team, or null for a draw. */
-export const winningTeam = (teams: TeamScores): SpotOnTeam | null => {
+export const winningTeam = (teams: readonly [TeamScore, TeamScore]): SpotOnTeam | null => {
   const [a, b] = [teamTotal(teams[0]), teamTotal(teams[1])];
   return a === b ? null : a > b ? 0 : 1;
 };

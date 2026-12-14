@@ -3,6 +3,7 @@
 // half) when you get it, up (or the left half) to pass. These are its rules,
 // with no screens: the round's clock, the words, the tilt and the scores.
 
+import { cleanName, defaultName, PLAYERS_MAX } from "./partyPlayers";
 import { random } from "./random";
 
 /** How long a round lasts once the word is up. */
@@ -12,8 +13,7 @@ export const COUNTDOWN_SECONDS = 3;
 /** How long the green or orange flash after an answer stays before the next word. */
 export const FLASH_MS = 650;
 
-export const PLAYERS_MAX = 12;
-export const NAME_MAX = 16;
+export { cleanName, NAME_MAX, PLAYERS_MAX } from "./partyPlayers";
 
 /** A word answered in a round: got it, or passed. */
 export type GuessAnswer = { word: string; got: boolean };
@@ -156,13 +156,6 @@ export const readTilt = (armed: boolean, angle: number | null): { armed: boolean
 
 export type GuessPlayer = { name: string; score: number };
 
-const defaultName = (index: number) => `Player ${index + 1}`;
-
-/** A typed name, tidied: spaces trimmed and squeezed, cut to NAME_MAX, or the player's number when it's empty. */
-export const cleanName = (raw: string, index: number): string => {
-  const name = raw.replace(/\s+/g, " ").trim().slice(0, NAME_MAX).trim();
-  return name || defaultName(index);
-};
 
 export const DEFAULT_PLAYERS: readonly GuessPlayer[] = [0, 1, 2].map((i) => ({ name: defaultName(i), score: 0 }));
 

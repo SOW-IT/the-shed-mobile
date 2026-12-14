@@ -7,12 +7,13 @@ import {
   DEFAULT_SPOT_PLAYERS,
   lapOrder,
   nextPair,
-  NO_TEAM_SCORES,
+  NO_CALLS,
   pairKey,
   pointCount,
   pointsFor,
   removeSpotPlayer,
   renameSpotPlayer,
+  resetScores,
   restoreSpotPlayers,
   saveSpotPlayers,
   scoreTurn,
@@ -25,6 +26,7 @@ import {
   spotStandings,
   startBlock,
   switchTeam,
+  teamScores,
   teamTotal,
   winningTeam,
 } from "./spotOn";
@@ -96,6 +98,21 @@ describe("Spot On turns", () => {
     expect(lapOrder(players(0, 0, 1, 1, 0), "teams")).toEqual([0, 2, 1, 3, 4, 2]);
   });
 
+  it("moves the smaller team's extra clue round its players from lap to lap", () => {
+    // Team 1: 0, 1, 4. Team 2: 2, 3. Each lap gives each team 3 clues.
+    const list = players(0, 0, 1, 1, 0);
+    const team2 = (lap: number) => lapOrder(list, "teams", lap).filter((i) => list[i].team === 1);
+    expect(team2(0)).toEqual([2, 3, 2]);
+    expect(team2(1)).toEqual([3, 2, 3]);
+    expect(team2(2)).toEqual([2, 3, 2]);
+    // Two laps: each of Team 2 gives 3 clues, not 4 and 2.
+    const both = [...team2(0), ...team2(1)];
+    expect(both.filter((i) => i === 2)).toHaveLength(3);
+    // The larger team goes round once a lap, the same each lap.
+    for (const lap of [0, 1, 2]) expect(lapOrder(list, "teams", lap).filter((i) => list[i].team === 0)).toEqual([0, 1, 4]);
+    expect(lapOrder(players(0, 1, 0), "everyone", 3)).toEqual([0, 1, 2]);
+  });
+
   it("says why it can't start: one player, or a team short of two", () => {
     expect(startBlock(players(0), "everyone")).toBe("Add someone to guess");
     expect(startBlock(players(0, 0), "everyone")).toBeNull();
@@ -106,28 +123,36 @@ describe("Spot On turns", () => {
 });
 
 describe("Spot On scores", () => {
-  it("gives the clue-giver and their team the points, and a right call a point to the other team", () => {
-    let state = { players: players(0, 1, 0, 1), teams: NO_TEAM_SCORES };
+  it("gives the clue-giver the points, and a right call a point to the other team", () => {
+    let state = { players: players(0, 1, 0, 1), calls: NO_CALLS };
     state = scoreTurn(state, { giver: 0, points: 3, callRight: true });
     expect(state.players.map((p) => p.score)).toEqual([3, 0, 0, 0]);
-    expect(state.teams).toEqual([
+    expect(state.calls).toEqual([0, 1]);
+    expect(teamScores(state.players, state.calls)).toEqual([
       { clues: 3, calls: 0 },
       { clues: 0, calls: 1 },
     ]);
     state = scoreTurn(state, { giver: 1, points: 4, callRight: false });
-    expect(state.players.map((p) => p.score)).toEqual([3, 4, 0, 0]);
-    expect(state.teams.map(teamTotal)).toEqual([3, 5]);
-    expect(winningTeam(state.teams)).toBe(1);
+    expect(teamScores(state.players, state.calls).map(teamTotal)).toEqual([3, 5]);
+    expect(winningTeam(teamScores(state.players, state.calls))).toBe(1);
     state = scoreTurn(state, { giver: 2, points: 2, callRight: false });
-    expect(winningTeam(state.teams)).toBeNull();
+    expect(winningTeam(teamScores(state.players, state.calls))).toBeNull();
   });
 
-  it("keeps a team's score when a player moves team", () => {
-    const state = scoreTurn({ players: players(0, 1, 0, 1), teams: NO_TEAM_SCORES }, { giver: 0, points: 4, callRight: false });
-    const moved = switchTeam(state.players, 0);
-    expect(moved[0].team).toBe(1);
-    expect(moved[0].score).toBe(4);
-    expect(state.teams[0].clues).toBe(4);
+  it("keeps each team's total the sum of the players on it now, when a player changes team", () => {
+    // Lap 1: Team 1 (P1, P3) 7, Team 2 (P2, P4) 3. Then P3 and P4 swap teams.
+    let state = { players: players(0, 1, 0, 1), calls: NO_CALLS };
+    state = scoreTurn(state, { giver: 0, points: 3, callRight: false });
+    state = scoreTurn(state, { giver: 2, points: 4, callRight: false });
+    state = scoreTurn(state, { giver: 1, points: 3, callRight: false });
+    const swapped = switchTeam(switchTeam(state.players, 2), 3);
+    expect(teamScores(swapped, state.calls).map(teamTotal)).toEqual([3, 7]);
+    expect(swapped[2]).toMatchObject({ team: 1, score: 4 });
+  });
+
+  it("starts a sitting's scores again", () => {
+    const state = scoreTurn({ players: players(0, 1), calls: NO_CALLS }, { giver: 0, points: 4, callRight: false });
+    expect(resetScores(state.players).map((p) => p.score)).toEqual([0, 0]);
   });
 
   it("ranks players by score, a tie in seat order", () => {

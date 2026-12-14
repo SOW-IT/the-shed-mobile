@@ -78,6 +78,20 @@ const headerIn = (page) =>
     return opacity > 0.99;
   });
 
+/**
+ * Taps one of a turn's buttons until its step has gone. A step ignores taps
+ * for a moment after it opens (so a double tap can't carry on through it),
+ * and a script taps faster than people do.
+ */
+const advance = async (page, testId) => {
+  const target = id(page, testId);
+  for (let tries = 0; tries < 10; tries++) {
+    await target.click({ timeout: 2_000 }).catch(() => {});
+    if (await gone(target, 900)) return;
+  }
+  throw new Error(`${testId} didn't move the turn on`);
+};
+
 /** Drags the needle to `share` (0 to 1) of the scale's width, as a finger would. */
 const dragTo = async (page, share) => {
   const box = await id(page, "spot-on-slider").boundingBox();
@@ -106,26 +120,26 @@ const playTurn = async (page, tag, { share, call } = { share: 0.7 }) => {
   await expect(page, `${tag}: the pass screen names who's up`, shows(id(page, "spot-on-step-pass")));
   const who = await text(page, "spot-on-pass-name");
   await page.screenshot({ path: `${OUT}/${tag}-1-pass.png` });
-  await id(page, "spot-on-show").click();
+  await advance(page, "spot-on-show");
   await expect(page, `${tag}: the clue-giver sees the target`, shows(id(page, "spot-on-bands")));
   await expect(page, `${tag}: with the clue rule`, shows(id(page, "spot-on-rule")));
   await page.screenshot({ path: `${OUT}/${tag}-2-secret.png` });
-  await id(page, "spot-on-hide").click();
+  await advance(page, "spot-on-hide");
   await expect(page, `${tag}: Hide it covers the spot`, shows(id(page, "spot-on-say-clue")));
   await expect(page, `${tag}: no bands once hidden`, gone(id(page, "spot-on-bands")));
   await page.screenshot({ path: `${OUT}/${tag}-3-cover.png` });
-  await id(page, "spot-on-start-guess").click();
+  await advance(page, "spot-on-start-guess");
   await expect(page, `${tag}: the group guesses`, shows(id(page, "spot-on-step-guess")));
   await expect(page, `${tag}: still no bands while guessing`, Promise.resolve((await id(page, "spot-on-bands").count()) === 0));
   await dragTo(page, share);
   const at = await needleAt(page);
   await expect(page, `${tag}: dragging moves the needle near ${Math.round(share * 100)} (at ${at})`, Promise.resolve(at !== null && Math.abs(at - share * 100) <= 3));
   await page.screenshot({ path: `${OUT}/${tag}-4-guess.png` });
-  await id(page, "spot-on-lock").click();
+  await advance(page, "spot-on-lock");
   if (call) {
     await expect(page, `${tag}: the other team is asked left or right`, shows(id(page, "spot-on-call-question")));
     await page.screenshot({ path: `${OUT}/${tag}-5-call.png` });
-    await id(page, `spot-on-call-${call}`).click();
+    await advance(page, `spot-on-call-${call}`);
   }
   await expect(page, `${tag}: the reveal`, shows(id(page, "spot-on-step-reveal")));
   await expect(page, `${tag}: the reveal shows the target`, shows(id(page, "spot-on-bands")));
@@ -165,12 +179,18 @@ await run("everyone", { viewport: { width: 390, height: 844 } }, async (page) =>
   const first = await playTurn(page, "everyone");
   await expect(page, "Sam gives the first clue", Promise.resolve(first.who === "Sam"));
   await expect(page, "next is Ali", shows(page.getByText("Next: pass to Ali")));
-  await id(page, "spot-on-next").click();
+  // A double tap on Next stops at the pass screen: it doesn't go on to show Ali's spot to the room.
+  // Past the reveal's own guard first (600 ms from when it opened, timed in the page), as a person reading it would be.
+  await page.waitForFunction((since) => performance.now() - since > 800, await page.evaluate(() => performance.now()));
+  const next = await id(page, "spot-on-next").boundingBox();
+  await page.mouse.dblclick(next.x + next.width / 2, next.y + next.height / 2);
+  await expect(page, "a double tap on Next stops at the pass screen", shows(id(page, "spot-on-step-pass")));
+  await expect(page, "and doesn't show the next spot", Promise.resolve((await id(page, "spot-on-step-secret").count()) === 0));
 
   // Ali's turn: a new pair once, then leaving asks, and Stay keeps the turn.
   await id(page, "spot-on-step-pass").waitFor();
   const pair = await text(page, "spot-on-pair");
-  await id(page, "spot-on-new-pair").click();
+  await advance(page, "spot-on-new-pair");
   await expect(page, "New pair changes the scale", page.waitForFunction((was) => document.querySelector('[data-testid="spot-on-pair"]')?.textContent?.trim() !== was, pair).then(() => true, () => false));
   await expect(page, "New pair is once a turn", gone(id(page, "spot-on-new-pair")));
   await id(page, "spot-on-close").click();
@@ -181,7 +201,7 @@ await run("everyone", { viewport: { width: 390, height: 844 } }, async (page) =>
   await expect(page, "Stay keeps the turn", shows(id(page, "spot-on-step-pass")));
 
   const second = await playTurn(page, "everyone-ali", { share: 0.3 });
-  await id(page, "spot-on-next").click();
+  await advance(page, "spot-on-next");
   await expect(page, "a lap of two ends in the scores", shows(id(page, "spot-on-scores")));
   await expect(page, "the scores say the group's total", Promise.resolve((await text(page, "spot-on-scores-title")) === `Together you scored ${first.points + second.points} point${first.points + second.points === 1 ? "" : "s"}`));
   await headerIn(page);
@@ -206,18 +226,29 @@ await run("teams", { viewport: { width: 390, height: 844 }, hasTouch: true, isMo
   const turn = await playTurn(page, "teams", { share: 0.5, call: "left" });
   await expect(page, "the reveal says how the call went", shows(id(page, "spot-on-call-result")));
   await expect(page, "and both teams' totals", shows(page.getByText(new RegExp(`^Team 1: ${turn.points}$`))));
+  // Leaving the next turn and starting again carries the lap on from it.
+  await advance(page, "spot-on-next");
+  await id(page, "spot-on-step-pass").waitFor();
+  const second = await text(page, "spot-on-pass-name");
+  await id(page, "spot-on-close").click();
+  await expect(page, "leaving a turn says the lap carries on", shows(page.getByText("This turn won't count. Start carries on the lap from it.")));
+  await button(page, "Leave").click();
+  await expect(page, "the setup offers to carry on", shows(page.getByText(`Carry on: ${second} gives the next clue`)));
+  await id(page, "spot-on-start").click();
+  await expect(page, "it carries on at clue 2", page.waitForFunction(() => document.querySelector('[data-testid="spot-on-turn-count"]')?.textContent?.trim() === "Clue 2 of 4").then(() => true, () => false));
+  await expect(page, `with ${second} again`, Promise.resolve((await text(page, "spot-on-pass-name")) === second));
   // The rest of the lap, then the team scores.
   for (let n = 2; n <= 4; n++) {
-    await id(page, "spot-on-next").click();
-    await id(page, "spot-on-show").click();
-    await id(page, "spot-on-hide").click();
-    await id(page, "spot-on-start-guess").click();
-    await id(page, "spot-on-lock").click();
-    await id(page, "spot-on-call-right").click();
+    if (n > 2) await advance(page, "spot-on-next");
+    await advance(page, "spot-on-show");
+    await advance(page, "spot-on-hide");
+    await advance(page, "spot-on-start-guess");
+    await advance(page, "spot-on-lock");
+    await advance(page, "spot-on-call-right");
     await id(page, "spot-on-step-reveal").waitFor();
   }
   await expect(page, "the last turn's button is See the scores", shows(page.getByText("See the scores")));
-  await id(page, "spot-on-next").click();
+  await advance(page, "spot-on-next");
   await expect(page, "the lap ends in the team scores", shows(id(page, "spot-on-team-score-0")));
   await expect(page, "with a winner or a draw", Promise.resolve(/^(Team [12] wins!|It's a draw!)$/.test(await text(page, "spot-on-scores-title"))));
   await headerIn(page);
@@ -225,13 +256,14 @@ await run("teams", { viewport: { width: 390, height: 844 }, hasTouch: true, isMo
 
   // The bonus off: no call.
   await id(page, "spot-on-change").click();
+  await expect(page, "with scores, the setup says a mode switch starts them again", shows(id(page, "spot-on-mode-resets")));
   await id(page, "spot-on-bonus").click();
   await expect(page, "the bonus switches off", shows(page.getByRole("switch", { name: "Left or right bonus", checked: false })));
   await id(page, "spot-on-start").click();
-  await id(page, "spot-on-show").click();
-  await id(page, "spot-on-hide").click();
-  await id(page, "spot-on-start-guess").click();
-  await id(page, "spot-on-lock").click();
+  await advance(page, "spot-on-show");
+  await advance(page, "spot-on-hide");
+  await advance(page, "spot-on-start-guess");
+  await advance(page, "spot-on-lock");
   await expect(page, "with the bonus off, Lock it in goes straight to the reveal", shows(id(page, "spot-on-step-reveal")));
   await expect(page, "and no call result", Promise.resolve((await id(page, "spot-on-call-result").count()) === 0));
 });

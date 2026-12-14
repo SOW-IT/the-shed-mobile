@@ -11,13 +11,15 @@ import {
   lapOrder,
   NAME_MAX,
   nextPair,
-  NO_TEAM_SCORES,
+  type CallScores,
+  NO_CALLS,
   pairKey,
   PLAYERS_MAX,
   pointCount,
   pointsFor,
   removeSpotPlayer,
   renameSpotPlayer,
+  resetScores,
   restoreSpotPlayers,
   saveSpotPlayers,
   scoreTurn,
@@ -31,13 +33,14 @@ import {
   startBlock,
   switchTeam,
   TEAM_NAMES,
-  type TeamScores,
+  type TeamScore,
+  teamScores,
   teamTotal,
   winningTeam,
 } from "@/lib/games/spotOn";
 import { SPOT_ON_PAIRS } from "@/lib/games/spotOnPairs";
 import { fonts, typography, useAppTheme } from "@/theme";
-import { type ReactNode, useEffect, useState, useSyncExternalStore } from "react";
+import { type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Animated, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { FocusedStatusBar } from "./FocusedStatusBar";
@@ -71,6 +74,9 @@ const bonusStore = storedValue<boolean>({
 const useStored = <T,>(store: { subscribe: (fn: () => void) => () => void; get: () => T; set: (value: T) => void }) =>
   [useSyncExternalStore(store.subscribe, store.get, store.get), store.set] as const;
 
+/** How long a turn's new step ignores taps, so a double tap doesn't carry on through it. */
+const STEP_TAP_GUARD_MS = 600;
+
 /** Where a turn is: the hand-off to the clue-giver, their secret look, the cover, the guess, the other team's call, the reveal. */
 type TurnStep = "pass" | "secret" | "clue" | "guess" | "call" | "reveal";
 
@@ -103,10 +109,7 @@ const PREVIEW_PLAYERS: SpotOnPlayer[] = [
   { name: "Jo", team: 0, score: 4 },
   { name: "Mei", team: 1, score: 6 },
 ];
-const PREVIEW_TEAMS: TeamScores = [
-  { clues: 11, calls: 1 },
-  { clues: 9, calls: 2 },
-];
+const PREVIEW_CALLS: CallScores = [1, 2];
 
 const previewStage = (preview: SpotOnPreview | undefined): Stage => {
   if (!preview) return { kind: "setup" };
@@ -147,14 +150,30 @@ export const SpotOnGame = ({ onExit, guard, preview }: { onExit: () => void; gua
   // launch they arrive a moment after the first render.
   const [sitting, setSitting] = useState<SpotOnPlayer[] | null>(preview ? PREVIEW_PLAYERS : null);
   const players = sitting ?? saved.map((p) => ({ ...p, score: 0 }));
-  const [teams, setTeams] = useState<TeamScores>(preview ? PREVIEW_TEAMS : NO_TEAM_SCORES);
+  const [calls, setCalls] = useState<CallScores>(preview ? PREVIEW_CALLS : NO_CALLS);
+  const teams = teamScores(players, calls);
+  // Laps begun this sitting, so the extra clue of uneven teams moves round (lapOrder).
+  const [laps, setLaps] = useState(0);
+  // A lap left mid-turn: Start carries it on from that turn, while the same players are on the same teams.
+  const [paused, setPaused] = useState<{ order: readonly number[]; at: number } | null>(null);
   const [used, setUsed] = useState<readonly string[]>([]);
   const [stage, setStage] = useState<Stage>(() => previewStage(preview));
   const leaveAsk = useLeaveAsk(guard);
 
   const changePlayers = (next: SpotOnPlayer[]) => {
+    // A rename keeps the lap that was left; anyone added, taken off or moved starts a new one.
+    if (next.length !== players.length || next.some((p, i) => p.team !== players[i]?.team)) setPaused(null);
     setSitting(next);
     setSaved(next);
+  };
+
+  // Everyone and Teams score differently, so switching starts the scores again (the setup says so).
+  const changeMode = (next: SpotOnMode) => {
+    if (next === mode) return;
+    setMode(next);
+    setSitting(resetScores(players));
+    setCalls(NO_CALLS);
+    setPaused(null);
   };
 
   const turnAt = (order: readonly number[], at: number, seen: readonly string[]): Turn => {
@@ -165,16 +184,22 @@ export const SpotOnGame = ({ onExit, guard, preview }: { onExit: () => void; gua
 
   const startLap = () => {
     setSitting(players);
-    setStage(turnAt(lapOrder(players, mode), 0, used));
+    if (paused) {
+      setPaused(null);
+      setStage(turnAt(paused.order, paused.at, used));
+      return;
+    }
+    setLaps(laps + 1);
+    setStage(turnAt(lapOrder(players, mode, laps), 0, used));
   };
 
   const reveal = (turn: Turn, call: SpotOnCall | null) => {
     const points = pointsFor(turn.spot, turn.guess);
     const callRight = call !== null && callIsRight(turn.spot, turn.guess, call);
     const giver = turn.order[turn.at];
-    const next = scoreTurn({ players, teams }, { giver, points, callRight });
+    const next = scoreTurn({ players, calls }, { giver, points, callRight });
     setSitting(next.players);
-    setTeams(next.teams);
+    setCalls(next.calls);
     feel(points === 0 ? "pass" : "got", sound);
     setStage({ ...turn, step: "reveal", call, result: { points, callRight } });
   };
@@ -187,9 +212,14 @@ export const SpotOnGame = ({ onExit, guard, preview }: { onExit: () => void; gua
     }
   };
 
-  const scored = players.some((p) => p.score > 0) || teamTotal(teams[0]) + teamTotal(teams[1]) > 0;
+  const scored = players.some((p) => p.score > 0) || calls[0] + calls[1] > 0;
   const leave = () => {
     if (stage.kind === "setup") return onExit();
+    // A turn left before its reveal is played again; one left on its reveal has counted, so the lap carries on after it.
+    if (stage.kind === "turn") {
+      const at = stage.step === "reveal" ? stage.at + 1 : stage.at;
+      setPaused(at < stage.order.length ? { order: stage.order, at } : null);
+    }
     setStage({ kind: "setup" });
   };
 
@@ -201,6 +231,7 @@ export const SpotOnGame = ({ onExit, guard, preview }: { onExit: () => void; gua
           players={players}
           teams={teams}
           mode={mode}
+          asking={leaveAsk.asking}
           onClose={leaveAsk.ask}
           onSkip={() => {
             const pair = nextPair(SPOT_ON_PAIRS, used, newSeed(), stage.pair);
@@ -232,7 +263,10 @@ export const SpotOnGame = ({ onExit, guard, preview }: { onExit: () => void; gua
           bonus={bonus}
           sound={sound}
           onPlayers={changePlayers}
-          onMode={setMode}
+          onMode={changeMode}
+          scored={scored}
+          resume={paused ? (players[paused.order[paused.at]]?.name ?? null) : null}
+          next={players[lapOrder(players, mode, laps)[0] ?? 0]?.name ?? ""}
           onBonus={setBonus}
           onSound={setSound}
           onStart={startLap}
@@ -244,7 +278,9 @@ export const SpotOnGame = ({ onExit, guard, preview }: { onExit: () => void; gua
         title="Are you sure you want to leave?"
         message={
           stage.kind === "turn"
-            ? "This turn won't count."
+            ? stage.step === "reveal"
+              ? "Start carries on the lap from the next clue."
+              : "This turn won't count. Start carries on the lap from it."
             : stage.kind === "setup" && scored
               ? "The scores start again when you come back."
               : undefined
@@ -274,11 +310,20 @@ const Setup = ({
   onSound,
   onStart,
   onBack,
+  scored,
+  resume,
+  next,
 }: {
   players: SpotOnPlayer[];
   mode: SpotOnMode;
   bonus: boolean;
   sound: boolean;
+  /** Whether anyone has points this sitting (a mode switch starts them again). */
+  scored: boolean;
+  /** Who gives the next clue of a lap that was left mid-way, or null. */
+  resume: string | null;
+  /** Who gives the first clue of a new lap. */
+  next: string;
   onPlayers: (players: SpotOnPlayer[]) => void;
   onMode: (mode: SpotOnMode) => void;
   onBonus: (on: boolean) => void;
@@ -290,8 +335,7 @@ const Setup = ({
   const insets = useSafeAreaInsets();
   const blocked = startBlock(players, mode);
   // Scores show once anyone has some: before that a column of noughts is only noise.
-  const scored = players.some((p) => p.score > 0);
-  const first = players[lapOrder(players, mode)[0] ?? 0]?.name ?? "";
+  const showScores = players.some((p) => p.score > 0);
   return (
     <Screen
       title="Spot On"
@@ -308,7 +352,7 @@ const Setup = ({
             style={({ pressed }) => [styles.start, { backgroundColor: blocked ? t.ghost : t.primary }, pressed && styles.pressed]}
           >
             <Text style={[styles.startText, { color: blocked ? t.muted : t.onPrimary }]} numberOfLines={1}>
-              {blocked ?? `Start: ${first} gives the first clue`}
+              {blocked ?? (resume ? `Carry on: ${resume} gives the next clue` : `Start: ${next} gives the first clue`)}
             </Text>
           </Pressable>
         </View>
@@ -341,6 +385,11 @@ const Setup = ({
             );
           })}
         </View>
+        {scored ? (
+          <Text style={[typography.caption, { color: t.muted }]} testID="spot-on-mode-resets">
+            Switching between Everyone and Teams starts the scores again.
+          </Text>
+        ) : null}
         <Text style={[typography.caption, { color: t.muted }]}>
           {mode === "everyone"
             ? "Everyone guesses together. Each player gives one clue a lap, and keeps the points it scores."
@@ -372,7 +421,7 @@ const Setup = ({
               index={i}
               player={player}
               teams={mode === "teams"}
-              showScore={scored}
+              showScore={showScores}
               canRemove={players.length > 1}
               onRename={(name) => onPlayers(renameSpotPlayer(players, i, name))}
               onTeam={() => onPlayers(switchTeam(players, i))}
@@ -532,6 +581,7 @@ const TurnScreen = ({
   players,
   teams,
   mode,
+  asking,
   onClose,
   onSkip,
   onShow,
@@ -544,8 +594,10 @@ const TurnScreen = ({
 }: {
   turn: Turn;
   players: SpotOnPlayer[];
-  teams: TeamScores;
+  teams: readonly [TeamScore, TeamScore];
   mode: SpotOnMode;
+  /** The leave question is up: the arrow keys leave the needle alone. */
+  asking: boolean;
   onClose: () => void;
   onSkip: () => void;
   onShow: () => void;
@@ -557,6 +609,19 @@ const TurnScreen = ({
   onNext: () => void;
 }) => {
   const insets = useSafeAreaInsets();
+  // Each step's main button sits where the last one did: a double tap on Next
+  // would open the next player's secret spot to the whole room, and one on
+  // Start guessing would lock in a guess at 50. So a step ignores taps for a
+  // moment after it opens.
+  const openedAt = useRef(0);
+  useEffect(() => {
+    openedAt.current = Date.now();
+  }, [turn.step, turn.at]);
+  const once =
+    <A extends unknown[]>(action: (...args: A) => void) =>
+    (...args: A) => {
+      if (Date.now() - openedAt.current >= STEP_TAP_GUARD_MS) action(...args);
+    };
   const giver = players[turn.order[turn.at]] ?? players[0];
   const name = giver?.name ?? "";
   const team = giver?.team ?? 0;
@@ -595,14 +660,14 @@ const TurnScreen = ({
                   {turn.pair[0]} ↔ {turn.pair[1]}
                 </Text>
                 {turn.skipped ? null : (
-                  <Pressable onPress={onSkip} accessibilityRole="button" testID="spot-on-new-pair" style={({ pressed }) => [styles.pill, pressed && styles.pressed]}>
+                  <Pressable onPress={once(onSkip)} accessibilityRole="button" testID="spot-on-new-pair" style={({ pressed }) => [styles.pill, pressed && styles.pressed]}>
                     <Ionicons name="refresh" size={16} color={c.word} />
                     <Text style={styles.pillText}>New pair (once a turn)</Text>
                   </Pressable>
                 )}
               </View>
             </View>
-            <BigButton label={`I'm ${name}: show me the spot`} icon="eye" onPress={onShow} testID="spot-on-show" />
+            <BigButton label={`I'm ${name}: show me the spot`} icon="eye" onPress={once(onShow)} testID="spot-on-show" />
           </>
         );
       case "secret":
@@ -614,12 +679,12 @@ const TurnScreen = ({
                 <Text style={styles.secretTagText}>Only {name} should see this</Text>
               </View>
               <Text style={styles.headline}>Give a clue for the 4</Text>
-              <SpotOnDial pair={turn.pair} spot={turn.spot} />
+              <SpotOnDial pair={turn.pair} spot={turn.spot} tellSpot />
               <Text style={styles.rule} testID="spot-on-rule">
                 One word or short phrase. No numbers, no pointing, no words from the scale.
               </Text>
             </View>
-            <BigButton label="Hide it" icon="eye-off" onPress={onHide} testID="spot-on-hide" />
+            <BigButton label="Hide it" icon="eye-off" onPress={once(onHide)} testID="spot-on-hide" />
           </>
         );
       case "clue":
@@ -633,7 +698,7 @@ const TurnScreen = ({
               <Text style={styles.note}>{teamsMode ? `to ${TEAM_NAMES[team]}.` : "to everyone else."} The spot is hidden now.</Text>
               <SpotOnDial pair={turn.pair} />
             </View>
-            <BigButton label={teamsMode ? `${TEAM_NAMES[team]}: start guessing` : "Start guessing"} icon="hand-left" onPress={onGuessing} testID="spot-on-start-guess" />
+            <BigButton label={teamsMode ? `${TEAM_NAMES[team]}: start guessing` : "Start guessing"} icon="hand-left" onPress={once(onGuessing)} testID="spot-on-start-guess" />
           </>
         );
       case "guess":
@@ -642,10 +707,10 @@ const TurnScreen = ({
             <View style={styles.middle}>
               {teamsMode ? <TeamBadge team={team} /> : <Text style={styles.kicker}>Everyone guesses</Text>}
               <Text style={styles.headline}>Where is {name}&apos;s spot?</Text>
-              <SpotOnDial pair={turn.pair} guess={turn.guess} onGuess={onGuess} />
+              <SpotOnDial pair={turn.pair} guess={turn.guess} onGuess={onGuess} keys={!asking} />
               <Text style={styles.note}>Drag the needle and agree on one spot. {name} stays quiet!</Text>
             </View>
-            <BigButton label="Lock it in" icon="lock-closed" onPress={onLock} testID="spot-on-lock" />
+            <BigButton label="Lock it in" icon="lock-closed" onPress={once(onLock)} testID="spot-on-lock" />
           </>
         );
       case "call":
@@ -660,8 +725,8 @@ const TurnScreen = ({
               <Text style={styles.note}>Correct call: +{CALL_POINTS} for {TEAM_NAMES[other]}.</Text>
             </View>
             <View style={styles.callRow}>
-              <BigButton label="Left" icon="arrow-back" onPress={() => onCall("left")} testID="spot-on-call-left" flex />
-              <BigButton label="Right" icon="arrow-forward" onPress={() => onCall("right")} testID="spot-on-call-right" flex iconAfter />
+              <BigButton label="Left" icon="arrow-back" onPress={once(() => onCall("left"))} testID="spot-on-call-left" flex />
+              <BigButton label="Right" icon="arrow-forward" onPress={once(() => onCall("right"))} testID="spot-on-call-right" flex iconAfter />
             </View>
           </>
         );
@@ -681,7 +746,8 @@ const TurnScreen = ({
               <Text style={styles.note}>
                 {name}&apos;s clue{teamsMode ? `, ${TEAM_NAMES[team]}'s guess` : ""}
               </Text>
-              <SpotOnDial pair={turn.pair} spot={turn.spot} guess={turn.guess} revealing celebrate={points === BULLSEYE} />
+              {/* Its own key, so it mounts afresh and the bands slide in: otherwise React keeps the guess step's dial. */}
+              <SpotOnDial key="reveal" pair={turn.pair} spot={turn.spot} guess={turn.guess} revealing celebrate={points === BULLSEYE} />
               {turn.call ? (
                 <Text style={[styles.callResult, { color: turn.result?.callRight ? c.right : c.hint }]} testID="spot-on-call-result">
                   {TEAM_NAMES[other]} said {turn.call}.{" "}
@@ -704,7 +770,7 @@ const TurnScreen = ({
             <BigButton
               label={nextGiver ? `Next: pass to ${nextGiver}` : "See the scores"}
               icon={nextGiver ? "arrow-forward" : "trophy"}
-              onPress={onNext}
+              onPress={once(onNext)}
               testID="spot-on-next"
               iconAfter={nextGiver !== undefined}
             />
@@ -794,7 +860,7 @@ const Scores = ({
 }: {
   mode: SpotOnMode;
   players: SpotOnPlayer[];
-  teams: TeamScores;
+  teams: readonly [TeamScore, TeamScore];
   bonus: boolean;
   onAgain: () => void;
   onSetup: () => void;

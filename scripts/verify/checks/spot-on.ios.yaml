@@ -62,6 +62,18 @@ appId: au.org.sow.theshed
       id: spot-on-slider
     timeout: 5000
 - assertVisible: "Your guess, in the middle of .*"
+# A drag that starts at the scale's far left end, a finger's width from the
+# screen's edge: it moves the needle and doesn't set off the swipe back,
+# whose leave question would cover the turn.
+- swipe:
+    start: "9%, 58%"
+    end: "22%, 58%"
+    duration: 800
+- assertNotVisible: "Are you sure you want to leave?"
+- assertVisible:
+    id: spot-on-lock
+- assertVisible: "Your guess, right by .*"
+- takeScreenshot: "${OUT}/check-spot-on-guess-left"
 # A finger dragged along the scale, from the middle to near the right end
 # (a swipe "on" the slider's id left the needle where it was, #950).
 - swipe:
