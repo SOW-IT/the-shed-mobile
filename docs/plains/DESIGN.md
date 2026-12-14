@@ -2847,7 +2847,9 @@ shape of its own.
   times the monsters.
 - **Speed:** `scripts/plains-perf.mjs room` takes `--maps` now, and `web` takes `--map`. With four people The Desert 1
   sends each phone 6.3 KB a second of changes against The Plains 1's 5.2, and its room step is 83 µs against 65 (a step
-  has 50 ms).
+  has 50 ms). On web, the same Lv. 50 Warrior holds 60 fps with a 95th-percentile frame of 16.7 to 16.8 ms in both
+  maps, fighting and standing, at full speed and with the CPU slowed four times, so the cap stays at 24 (the plan's
+  10% rule).
 - **Stand-in fields**, as for The Mountains: sand in the colours of #925's fields, dunes on the skyline, sandstone
   mesas, the oasis as a pool ringed with stones. #925's paintings stay in `docs/plains/art/` for the repaint; the three
   are on the README's stand-in list with prompts.
