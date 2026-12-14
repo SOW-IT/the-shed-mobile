@@ -68,6 +68,16 @@ const settled = (page, testId) =>
     return opacity > 0.99 && was !== null && was.tid === tid && Math.abs(was.y - box.y) < 0.5;
   }, testId, { polling: 100 });
 
+/** Waits for the screen's header (its Go back button) to finish fading in, for a screenshot. */
+const headerIn = (page) =>
+  page.waitForFunction(() => {
+    let el = document.querySelector('[aria-label="Go back"]');
+    if (!el) return false;
+    let opacity = 1;
+    for (; el; el = el.parentElement) opacity *= Number(getComputedStyle(el).opacity);
+    return opacity > 0.99;
+  });
+
 /** Drags the needle to `share` (0 to 1) of the scale's width, as a finger would. */
 const dragTo = async (page, share) => {
   const box = await id(page, "spot-on-slider").boundingBox();
@@ -174,6 +184,7 @@ await run("everyone", { viewport: { width: 390, height: 844 } }, async (page) =>
   await id(page, "spot-on-next").click();
   await expect(page, "a lap of two ends in the scores", shows(id(page, "spot-on-scores")));
   await expect(page, "the scores say the group's total", Promise.resolve((await text(page, "spot-on-scores-title")) === `Together you scored ${first.points + second.points} point${first.points + second.points === 1 ? "" : "s"}`));
+  await headerIn(page);
   await page.screenshot({ path: `${OUT}/scores-everyone.png`, fullPage: true });
 });
 
@@ -209,6 +220,7 @@ await run("teams", { viewport: { width: 390, height: 844 }, hasTouch: true, isMo
   await id(page, "spot-on-next").click();
   await expect(page, "the lap ends in the team scores", shows(id(page, "spot-on-team-score-0")));
   await expect(page, "with a winner or a draw", Promise.resolve(/^(Team [12] wins!|It's a draw!)$/.test(await text(page, "spot-on-scores-title"))));
+  await headerIn(page);
   await page.screenshot({ path: `${OUT}/scores-teams.png`, fullPage: true });
 
   // The bonus off: no call.

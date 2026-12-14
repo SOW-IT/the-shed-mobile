@@ -643,7 +643,7 @@ const TurnScreen = ({
               {teamsMode ? <TeamBadge team={team} /> : <Text style={styles.kicker}>Everyone guesses</Text>}
               <Text style={styles.headline}>Where is {name}&apos;s spot?</Text>
               <SpotOnDial pair={turn.pair} guess={turn.guess} onGuess={onGuess} />
-              <Text style={styles.note}>Drag the needle. Agree on one spot between you.</Text>
+              <Text style={styles.note}>Drag the needle and agree on one spot. {name} stays quiet!</Text>
             </View>
             <BigButton label="Lock it in" icon="lock-closed" onPress={onLock} testID="spot-on-lock" />
           </>
@@ -657,7 +657,7 @@ const TurnScreen = ({
                 Is the spot left or right of their guess?
               </Text>
               <SpotOnDial pair={turn.pair} guess={turn.guess} />
-              <Text style={styles.note}>Right call: +{CALL_POINTS} for {TEAM_NAMES[other]}.</Text>
+              <Text style={styles.note}>Correct call: +{CALL_POINTS} for {TEAM_NAMES[other]}.</Text>
             </View>
             <View style={styles.callRow}>
               <BigButton label="Left" icon="arrow-back" onPress={() => onCall("left")} testID="spot-on-call-left" flex />
@@ -685,7 +685,7 @@ const TurnScreen = ({
               {turn.call ? (
                 <Text style={[styles.callResult, { color: turn.result?.callRight ? c.right : c.hint }]} testID="spot-on-call-result">
                   {TEAM_NAMES[other]} said {turn.call}.{" "}
-                  {turn.result?.callRight ? `Right call, +${CALL_POINTS}!` : points === BULLSEYE ? "No side to call on a bullseye." : "Wrong call."}
+                  {turn.result?.callRight ? `Correct call, +${CALL_POINTS}!` : points === BULLSEYE ? "No side to call on a bullseye." : "Wrong call."}
                 </Text>
               ) : null}
               {teamsMode ? <Text style={styles.tallyLabel}>Scores so far</Text> : null}
