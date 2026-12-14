@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.126] - 2026-12-14
+
+### Changed
+- **The Plains 2 and 3 have shapes of their own.** The Plains 2, The Long Meadow, is wide and shallow, with its gates facing each other across a road that arches over a pond. The Plains 3, Snail Hollow, has the road straight across the top and a fork down into a hollow between two hedge banks, where the Giant Snail wakes. Both have new painted fields. An app too old for the new shapes is asked to update before it goes in.
+
 ## [2.17.125] - 2026-12-14
 
 ### Changed
