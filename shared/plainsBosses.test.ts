@@ -13,6 +13,7 @@ import {
   GIANT_MONKEY_BANNER,
   GIANT_MONKEY_KIND,
   isBossKind,
+  layoutRound,
   MONSTERS,
   moveSpecOf,
   newField,
@@ -67,7 +68,7 @@ const bossAt = (field: Field, kind: MonsterKind, at: { x: number; z: number }, e
 };
 
 /** A field with no other monsters and no boss timer, and a tough fighter `a` (who never goes down in these tests). */
-const fieldWith = (map: "forest3" | "highlands3", at: { x: number; z: number }, level = 18) => {
+const fieldWith = (map: "plains1" | "highlands3", at: { x: number; z: number }, level = 18) => {
   const field = newField(map, START, 5);
   field.bossAt = null;
   const a = newFighter("a", { level, exp: 0 }, at, START);
@@ -77,6 +78,12 @@ const fieldWith = (map: "forest3" | "highlands3", at: { x: number; z: number }, 
   field.respawns = Array.from({ length: 30 }, () => Infinity);
   return { field, a };
 };
+
+/**
+ * Where the Giant Monkey's moves are tried: open ground round (0, 0). The Forest 3's middle is the Great Tree now
+ * (map-layouts.md), and The Plains 1 keeps the first layout, so the moves land where these tests put them.
+ */
+const OPEN = "plains1";
 
 describe("the Giant Monkey and the Giant Bull (Daniel, 9 Dec 2026)", () => {
   test("stats, maps and banners as decided", () => {
@@ -103,14 +110,14 @@ describe("the Giant Monkey and the Giant Bull (Daniel, 9 Dec 2026)", () => {
     for (const wait of waits) expect(wait).toBeGreaterThanOrEqual(BOSS_FIRST_MIN_MS);
     for (const wait of waits) expect(wait).toBeLessThanOrEqual(BOSS_FIRST_MAX_MS);
     const field = newField(map, START, 7);
-    addFighter(field, newFighter("a", { level: 20, exp: 0 }, { x: -9.4, z: 6.4 }, START));
+    addFighter(field, newFighter("a", { level: 20, exp: 0 }, PLAINS[map].start, START));
     const events = advance(field, (field.bossAt ?? 0) + STEP_MS);
     expect(ofKind(events, "boss")).toEqual([{ kind: "boss", monsterKind: kind, message: banner }]);
     expect(field.monsters.filter((m) => m.kind === kind)).toHaveLength(1);
   });
 
   test("no hit stuns or pushes them, and the killing hit leaves them where they stand (Q6)", () => {
-    const { field, a } = fieldWith("forest3", { x: 0, z: 0 });
+    const { field, a } = fieldWith(OPEN, { x: 0, z: 0 });
     a.gear = { sword: "steel-sword", helmet: null, body: null };
     // Its touch would knock them out of reach: they stand their ground for this test.
     a.guardUntil = Infinity;
@@ -130,12 +137,12 @@ describe("the Giant Monkey and the Giant Bull (Daniel, 9 Dec 2026)", () => {
   });
 
   test("the barrage throws 5 coconuts 0.35 s apart, each at where its target stands as it throws (Q7)", () => {
-    const { field, a } = fieldWith("forest3", { x: 0, z: 3 });
+    const { field, a } = fieldWith(OPEN, { x: 0, z: 3 });
     const spec = moveSpecOf(GIANT_MONKEY_KIND, "barrage");
     if (!spec?.shots) throw new Error("expected a barrage");
     const at = field.now + STEP_MS;
     bossAt(field, GIANT_MONKEY_KIND, { x: 0, z: 0 }, { chasing: "a", move: { kind: "barrage", at, from: { x: 0, z: 0 }, to: { x: 0, z: 3 }, chases: "a" } });
-    // Clear of The Forest 3's trunks, which would move a spot (the room aims at inBounds of where they stand).
+    // Clear of the trunks, which would move a spot (the room aims at inBounds of where they stand).
     const spots = [-3, -1.5, 0, 1.5, 3].map((x) => ({ x, z: 5 }));
     const landed: { at: number; x: number; z: number }[] = [];
     const until = at + spec.windupMs + 4 * spec.shots.everyMs + spec.flightMs;
@@ -153,7 +160,7 @@ describe("the Giant Monkey and the Giant Bull (Daniel, 9 Dec 2026)", () => {
   });
 
   test("the star lands 16 coconuts on 8 rays at once: in a ring you're hit once, between two rays you're not (Q7)", () => {
-    const { field, a } = fieldWith("forest3", { x: 0, z: 4 });
+    const { field, a } = fieldWith(OPEN, { x: 0, z: 4 });
     const between = newFighter("between", { level: 18, exp: 0 }, { x: Math.sin(Math.PI / 8) * 4, z: Math.cos(Math.PI / 8) * 4 }, START);
     addFighter(field, between);
     field.monsters = [];
@@ -162,7 +169,7 @@ describe("the Giant Monkey and the Giant Bull (Daniel, 9 Dec 2026)", () => {
     const at = field.now + STEP_MS;
     const move = { kind: "star" as const, at, from: { x: 0, z: 0 }, to: { x: 0, z: 3 } };
     bossAt(field, GIANT_MONKEY_KIND, { x: 0, z: 0 }, { chasing: "a", move: { ...move } });
-    const marks = starMarks(spec, move, "forest3");
+    const marks = starMarks(spec, move, OPEN);
     expect(marks).toHaveLength(16);
     expect(marks[1].x).toBeCloseTo(0);
     expect(marks[1].z).toBeCloseTo(4);
@@ -179,7 +186,7 @@ describe("the Giant Monkey and the Giant Bull (Daniel, 9 Dec 2026)", () => {
     const kindsAt = (distance: number) => {
       const kinds = new Set<string>();
       for (let id = 1; id <= 60; id++) {
-        const { field } = fieldWith("forest3", { x: 0, z: distance });
+        const { field } = fieldWith(OPEN, { x: 0, z: distance });
         bossAt(field, GIANT_MONKEY_KIND, { x: 0, z: 0 }, { id, chasing: "a", nextMoveAt: 0, restUntil: 0 });
         advance(field, field.now + STEP_MS);
         const made = field.monsters[0].move;
@@ -286,9 +293,10 @@ describe("the Giant Monkey and the Giant Bull (Daniel, 9 Dec 2026)", () => {
       seed: () => 17,
     });
     room.open("says");
-    await room.message("says", JSON.stringify({ t: "hello", token: "ok:says", appVersion: "2.17.0", bosses: true }));
+    // Both say The Forest 3's layout round, or the room turns them away; it shows the bosses on `bosses` alone.
+    await room.message("says", JSON.stringify({ t: "hello", token: "ok:says", appVersion: "2.17.0", bosses: true, layout: layoutRound("forest3") }));
     room.open("quiet");
-    await room.message("quiet", JSON.stringify({ t: "hello", token: "ok:quiet", appVersion: "2.17.0" }));
+    await room.message("quiet", JSON.stringify({ t: "hello", token: "ok:quiet", appVersion: "2.17.0", layout: layoutRound("forest3") }));
     const field = room.current;
     if (!field) throw new Error("expected field");
     expect(field.fighters.says.unseen).toEqual([]);

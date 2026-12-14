@@ -18,7 +18,11 @@ export type Block = ({ shape: "box" } & MapBox) | { shape: "oval"; x: number; z:
  * `round`: which drawing of the map this is, raised whenever its shape or gates change. A phone says the round it has
  * when it joins, and the room takes only the one it is running: the two must agree on every wall and gate.
  */
-export type MapLayout = { round: number; edges: MapBox; art: MapBox; blocks: readonly Block[] };
+/**
+ * `crowd`: more monsters than its ground alone gives, where the shape leaves more of it far from any (clearings joined
+ * by gaps): set so a monster is as near you as in The Plains 1, within 15% (map-layouts.md, "Spawn density").
+ */
+export type MapLayout = { round: number; edges: MapBox; art: MapBox; blocks: readonly Block[]; crowd?: number };
 
 /** The side of a map a gate is on: N is a gap in the fence. */
 export type GateSide = "W" | "E" | "N" | "S";
@@ -53,7 +57,7 @@ const TOUCHING = 1e-6;
  * left corner (the fence is the top edge). `boxes` are `[x, z, w, d]` and `ovals` `[x, z, rx, rz]`. The map is centred
  * across and hangs from the fence; `at` turns any other spot on the drawing into the game's units.
  */
-export const drawnLayout = ({ round, w, d, boxes = [], ovals = [] }: { round: number; w: number; d: number; boxes?: readonly (readonly [number, number, number, number])[]; ovals?: readonly (readonly [number, number, number, number])[] }) => {
+export const drawnLayout = ({ round, w, d, boxes = [], ovals = [], crowd }: { round: number; w: number; d: number; boxes?: readonly (readonly [number, number, number, number])[]; ovals?: readonly (readonly [number, number, number, number])[]; crowd?: number }) => {
   const at = (x: number, z: number) => ({ x: x - w / 2, z: z + FIELD_TOP });
   const shape = layout(round, -w / 2, w / 2, FIELD_TOP + d);
   const blocks: Block[] = [
@@ -64,5 +68,5 @@ export const drawnLayout = ({ round, w, d, boxes = [], ovals = [] }: { round: nu
     }),
     ...ovals.map(([x, z, rx, rz]): Block => ({ shape: "oval", ...at(x, z), rx, rz })),
   ];
-  return { layout: { ...shape, blocks }, at };
+  return { layout: { ...shape, blocks, ...(crowd === undefined ? {} : { crowd }) }, at };
 };

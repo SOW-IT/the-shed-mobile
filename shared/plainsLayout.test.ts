@@ -42,11 +42,6 @@ const replay = (map: PlainsMap) => {
 /** What each map did before it had a layout of its own (main at 2.17.108). A map's line goes when its shape changes. The Desert 2 and 3 were taken again for the vulture's 8,700 HP and the Sand Wyrm's 75,000 (a monster's HP is in the fingerprint): with the old HP they still gave f50f83d1 and 6000ead3. */
 const BEFORE: Partial<Record<PlainsMap, string>> = {
   plains1: "78254fed",
-  forest1: "ea2964c5",
-  forest2: "89a14e50",
-  forest3: "9552f1cd",
-  beach1: "b9d4706c",
-  beach2: "4c0c869b",
   highlands1: "698c3a77",
   highlands2: "4862c3a7",
   highlands3: "7e5e3cf6",

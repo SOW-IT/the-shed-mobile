@@ -1382,6 +1382,13 @@ const SIGNPOST_SPOT = { x: -7.6, z: 5.0 };
  */
 const LONG_MEADOW = drawnLayout({ round: 1, w: 30, d: 13, ovals: [[15, 6.5, 3, 1.5]] });
 const SNAIL_HOLLOW = drawnLayout({ round: 1, w: 26, d: 20, boxes: [[0, 12, 7, 8], [19, 12, 7, 8]] });
+const THREE_CLEARINGS = drawnLayout({ round: 1, w: 32, d: 18, crowd: 1.35, boxes: [[0, 11, 10, 7], [22, 11, 10, 7], [11, 0, 10, 6]] });
+const WINDING_WOOD = drawnLayout({ round: 1, w: 32, d: 16, crowd: 1.1, boxes: [[9, 0, 4, 10], [19, 6, 4, 10]] });
+const GREAT_TREE = drawnLayout({ round: 1, w: 26, d: 20, ovals: [[13, 11, 3.6, 2.6]] });
+/** The rock pool sits on the shore line, so there is no 2-unit slot between it and the sea (map-layouts.md: no way through under 5). */
+const LONG_SHORE = drawnLayout({ round: 1, w: 36, d: 10, ovals: [[20, 8.8, 2.2, 1.2]] });
+/** The inlet, above and below the 5-unit bridge to the islet. */
+const SANDBAR = drawnLayout({ round: 1, w: 34, d: 10, boxes: [[22, 0, 3, 2.5], [22, 7.5, 3, 2.5]] });
 
 export const PLAINS: Record<PlainsMap, MapSpec> = {
   plains1: {
@@ -1429,72 +1436,72 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
   },
   forest1: {
     title: "The Forest 1",
-    layout: FIRST_LAYOUT,
+    layout: THREE_CLEARINGS.layout,
     // 9-12 since Daniel, 6 Dec (Q80: "forest should be 9-12, 12-15 and 15-18"); was 10-15.
     recommended: [9, 12],
     monsters: ["mushroom", "mushroom", "slime"],
-    start: { x: -9.4, z: 6.4 },
+    start: THREE_CLEARINGS.at(2.5, 5.6),
     portals: [
-      { to: "plains3", ...NEAR_GATE, title: "The Plains 3" },
-      { to: "forest2", ...FAR_GATE, title: "The Forest 2" },
-      { to: "beach1", ...BRANCH_GATE, title: "The Beach 1" },
+      { to: "plains3", ...THREE_CLEARINGS.at(0.8, 5.5), side: "W", title: "The Plains 3" },
+      { to: "forest2", ...THREE_CLEARINGS.at(31.2, 5.5), side: "E", title: "The Forest 2" },
+      { to: "beach1", ...THREE_CLEARINGS.at(16, 17.2), side: "S", title: "The Beach 1" },
     ],
-    signpost: { ...SIGNPOST_SPOT, quests: "forest1" },
-    trees: fieldTrees("forest1", ["pine", "round"], [[-6.4, -2.8], [-2.4, -2.2], [3.2, -2.8], [4.8, 1], [2.2, 1.2], [6.6, 5.2], [-4.8, 1]]),
+    signpost: { ...THREE_CLEARINGS.at(3.6, 8.2), quests: "forest1" },
+    trees: fieldTrees("forest1", ["pine", "round"], [[-11.6, -4.4], [11.6, -4.4], [-1.6, 5.4], [2.4, 3.8]]),
     maxKillsPerMinute: 20,
   },
   forest2: {
     title: "The Forest 2",
-    layout: FIRST_LAYOUT,
+    layout: WINDING_WOOD.layout,
     recommended: [12, 15],
     monsters: ["horned-mushroom", "horned-mushroom", "blue-slime"],
-    start: { x: -9.4, z: 6.4 },
+    start: WINDING_WOOD.at(2.5, 4.1),
     portals: [
-      { to: "forest1", ...NEAR_GATE, title: "The Forest 1" },
-      { to: "forest3", ...FAR_GATE, title: "The Forest 3" },
+      { to: "forest1", ...WINDING_WOOD.at(0.8, 4), side: "W", title: "The Forest 1" },
+      { to: "forest3", ...WINDING_WOOD.at(27.5, 0.6), side: "N", title: "The Forest 3" },
     ],
-    signpost: { ...SIGNPOST_SPOT, quests: "forest2" },
-    trees: fieldTrees("forest2", ["pine", "round"], [[6, -3.2], [1.6, -4.4], [-4.6, -3.6], [3.4, 0.4], [-2.6, 1.2], [-5.6, -0.8], [6.4, 5]]),
+    signpost: { ...WINDING_WOOD.at(3.6, 7), quests: "forest2" },
+    trees: fieldTrees("forest2", ["pine", "round"], [[-12.4, 2], [12.4, -3], [10.6, 4.4], [10.6, 0.4], [-9.6, 4.4]]),
     maxKillsPerMinute: 20,
   },
   forest3: {
     title: "The Forest 3",
-    layout: FIRST_LAYOUT,
+    layout: GREAT_TREE.layout,
     recommended: [15, 18],
     monsters: ["monkey", "monkey", "snake"],
-    start: { x: -9.4, z: 6.4 },
+    start: GREAT_TREE.at(13, 17.4),
     portals: [
-      { to: "forest2", ...NEAR_GATE, title: "The Forest 2" },
-      { to: "highlands1", ...FAR_GATE, title: "The Highlands 1" },
+      { to: "forest2", ...GREAT_TREE.at(13, 19.2), side: "S", title: "The Forest 2" },
+      { to: "highlands1", ...GREAT_TREE.at(0.8, 11), side: "W", title: "The Highlands 1" },
     ],
-    signpost: { ...SIGNPOST_SPOT, quests: "forest3" },
-    trees: fieldTrees("forest3", ["palm"], [[5.2, -4.2], [-0.6, -3], [-5.8, -4.4], [5, 0.4], [2.6, 1.6], [-4.2, 0.4], [-2.8, 3]]),
+    signpost: { ...GREAT_TREE.at(16.4, 18), quests: "forest3" },
+    trees: fieldTrees("forest3", ["palm"], [[-9.4, -4.4], [9.4, 8.4], [4.4, -4.4], [-6.4, 8.4], [9.4, 1], [-3, -3.8], [-8.8, 0.8]]),
     maxKillsPerMinute: 20,
-    boss: { kind: GIANT_MONKEY_KIND, banner: GIANT_MONKEY_BANNER, drops: GIANT_MONKEY_DROPS, dropChance: BOSS_DROP_CHANCE, weaponLevel: 20 },
+    boss: { kind: GIANT_MONKEY_KIND, banner: GIANT_MONKEY_BANNER, drops: GIANT_MONKEY_DROPS, dropChance: BOSS_DROP_CHANCE, weaponLevel: 20, at: GREAT_TREE.at(13, 4) },
   },
   beach1: {
     title: "The Beach 1",
-    layout: FIRST_LAYOUT,
+    layout: LONG_SHORE.layout,
     recommended: [13, 14],
     monsters: ["crab", "crab", "pig"],
-    start: { x: -9.4, z: 6.4 },
+    start: LONG_SHORE.at(4, 2.8),
     portals: [
-      { to: "forest1", ...NEAR_GATE, title: "The Forest 1" },
-      { to: "beach2", ...FAR_GATE, title: "The Beach 2" },
+      { to: "forest1", ...LONG_SHORE.at(2.6, 0.6), side: "N", title: "The Forest 1" },
+      { to: "beach2", ...LONG_SHORE.at(35.2, 5), side: "E", title: "The Beach 2" },
     ],
-    signpost: { ...SIGNPOST_SPOT, quests: "beach1" },
-    trees: fieldTrees("beach1", ["palm"], [[4.2, -3], [-1.6, -4.4], [-6.8, -2.6], [5.2, -0.2], [2.4, 0.6], [-3.4, 2.4], [6.2, 5.2]]),
+    signpost: { ...LONG_SHORE.at(6, 5), quests: "beach1" },
+    trees: fieldTrees("beach1", ["palm"], [[-9.2, -3.6], [13.4, -1.6], [2.2, -4], [-3.4, -1.6], [7.6, -1.8]]),
     maxKillsPerMinute: 20,
   },
   beach2: {
     title: "The Beach 2",
-    layout: FIRST_LAYOUT,
+    layout: SANDBAR.layout,
     recommended: [15, 16],
     monsters: ["ribboned-pig", "ribboned-pig", "lobster"],
-    start: { x: -9.4, z: 6.4 },
-    portals: [{ to: "beach1", ...NEAR_GATE, title: "The Beach 1" }],
-    signpost: { ...SIGNPOST_SPOT, quests: "beach2" },
-    trees: fieldTrees("beach2", ["palm"], [[6.4, -4.4], [2.4, -2.2], [-3, -4], [-5.8, -1.4], [-2.2, 1.2], [-1.6, -1.6], [4.2, 1.6]]),
+    start: SANDBAR.at(2.5, 5),
+    portals: [{ to: "beach1", ...SANDBAR.at(0.8, 5), side: "W", title: "The Beach 1" }],
+    signpost: { ...SANDBAR.at(3.6, 2.8), quests: "beach2" },
+    trees: fieldTrees("beach2", ["palm"], [[-12, -2.2], [13.4, -4.4], [0.8, -1.6], [-5.6, -2.4], [-2, -4.4]]),
     maxKillsPerMinute: 20,
   },
   highlands1: {
@@ -2591,7 +2598,9 @@ const kindsHeld = (field: Field) => {
  * share, else the kind furthest under its share. A field left lopsided (by
  * people leaving, or a room from before shares) evens out as kills happen.
  */
-const monstersWanted = (field: Field) => (hasMonsters(field.map) ? monsterCount(Object.keys(field.fighters).length, groundShare(PLAINS[field.map].layout)) : 0);
+/** How many monsters a map holds for this many people: by its ground, and its `crowd` where its shape needs more. */
+export const monstersFor = (map: PlainsMap, people: number) => monsterCount(people, groundShare(PLAINS[map].layout) * (PLAINS[map].layout.crowd ?? 1));
+const monstersWanted = (field: Field) => (hasMonsters(field.map) ? monstersFor(field.map, Object.keys(field.fighters).length) : 0);
 
 const kindToSpawn = (field: Field, owed: MonsterKind | undefined): MonsterKind => {
   const shares = monsterShares(field.map, monstersWanted(field));

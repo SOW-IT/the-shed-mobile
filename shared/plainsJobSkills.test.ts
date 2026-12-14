@@ -76,7 +76,8 @@ const T0 = 1_000_000;
 const BEGINNER: Learned = [{ id: "heavy", level: 3 }, { id: "dash", level: 3 }, { id: "pierce", level: 3 }];
 
 const classed = (job: Job, jobSkills: LearnedJobSkills, at = { x: 0, z: 0 }) => {
-  const field = newField("forest1", T0, 11);
+  // The Plains 1 keeps the first layout: open ground round (0, 0), where The Forest 1 now has its thickets.
+  const field = newField("plains1", T0, 11);
   addFighter(field, newFighter("me", { level: 15, exp: 0 }, at, T0, undefined, {}, BEGINNER, job, jobSkills));
   return field;
 };
@@ -696,7 +697,7 @@ describe("Rogue skills", () => {
   });
 
   test("Twin Stab's second stab still lands on a monster its first stab pushed hard (Greptile on #815: a Lv. 20 Rogue's dagger on a Stump 2.5 ahead, 0.6 aside)", () => {
-    const field = newField("forest1", T0, 11);
+    const field = newField("plains1", T0, 11);
     addFighter(field, newFighter("me", { level: 20, exp: 0 }, { x: 0, z: 0 }, T0, { sword: "apprentice-dagger", helmet: null, body: null }, {}, BEGINNER, "rogue", [{ id: "twinstab", level: 1 }]));
     const [stump] = slimes(field, [{ x: 0.6, z: 2.5 }], { kind: "stump" });
     askCast(field, "me", "twinstab", "charge", null);
