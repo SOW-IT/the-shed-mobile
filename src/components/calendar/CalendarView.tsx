@@ -25,6 +25,7 @@ import { subgroupLabel } from "@shared/rollcall";
 import { universityColour } from "@shared/flow";
 import { togglePicked } from "@shared/churches";
 import { ChromeScreen } from "@/components/ChromeScreen";
+import { SignInPrompt } from "@/components/SignInPrompt";
 import { useBottomLift } from "@/components/nav/tabBarShown";
 import { useWideLayout } from "@/components/nav/layout";
 import { type AttendanceDraft, CreateEventSheet } from "@/components/attendance/CreateEventSheet";
@@ -300,10 +301,14 @@ export function CalendarView({ onBack }: { onBack?: () => void } = {}) {
   if (!staff && onBack) {
     return (
       <ChromeScreen onBack={onBack}>
-        <Card>
-          <Txt style={typography.section}>Calendar</Txt>
-          <Muted>The Calendar is for SOW staff.</Muted>
-        </Card>
+        {me === null ? (
+          <SignInPrompt what="page" />
+        ) : (
+          <Card>
+            <Txt style={typography.section}>Calendar</Txt>
+            <Muted>The Calendar is for SOW staff.</Muted>
+          </Card>
+        )}
       </ChromeScreen>
     );
   }
