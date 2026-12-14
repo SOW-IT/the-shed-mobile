@@ -5127,6 +5127,10 @@ const moveMonster = (field: Field, m: Monster, dt: number, events: FieldEvent[])
   if (chased && !chased.dead && m.chasing) {
     const target = chased;
     const distance = Math.hypot(target.x - m.x, target.z - m.z);
+    // Back on its ground (or taunted): its 5 s to give up start again from the next time they leave, even if a move,
+    // a stomp or a screech starts this step and returns first (CodeRabbit on #955).
+    const far = hasLeft(field, m, target, distance) && !tauntHolds(field, m);
+    if (!far) m.farSince = null;
     // About every 25 s of a fight the Crystal Spider screeches and puts the lights out.
     if (spec.lightsOut) {
       m.nextLightsOutAt ??= field.now + spec.lightsOut.everyMs;
@@ -5148,7 +5152,7 @@ const moveMonster = (field: Field, m: Monster, dt: number, events: FieldEvent[])
       startMove(field, m, next, target);
       return;
     }
-    if (hasLeft(field, m, target, distance) && !tauntHolds(field, m)) {
+    if (far) {
       m.farSince ??= field.now;
       if (field.now - m.farSince >= GIVE_UP_MS) {
         stopChasing(m);
@@ -5158,7 +5162,7 @@ const moveMonster = (field: Field, m: Monster, dt: number, events: FieldEvent[])
         m.moving = false;
         return;
       }
-    } else m.farSince = null;
+    }
     closeIn(field, m, target, dt);
     return;
   }
