@@ -1393,6 +1393,15 @@ const GREAT_TREE = drawnLayout({ round: 1, w: 26, d: 20, ovals: [[13, 11, 3.6, 2
 const LONG_SHORE = drawnLayout({ round: 1, w: 36, d: 10, ovals: [[20, 9, 2.2, 1.2]] });
 /** The inlet, above and below the 5-unit bridge to the islet. */
 const SANDBAR = drawnLayout({ round: 1, w: 34, d: 10, boxes: [[22, 0, 3, 2.5], [22, 7.5, 3, 2.5]] });
+/**
+ * Two cliffs make a broad step: the low meadow to the west, the high meadow to the east, a rise between. The cliffs
+ * leave the two meadows far apart, so it holds more monsters than its ground alone gives (`crowd`).
+ */
+const STAIR = drawnLayout({ round: 1, w: 30, d: 18, crowd: 1.3, boxes: [[0, 0, 12, 8], [18, 10, 12, 8]] });
+/** Four rocky tors fill the corners, and the roads cross in the middle. */
+const CROSSROADS = drawnLayout({ round: 1, w: 28, d: 20, boxes: [[0, 0, 7, 5.5], [21, 0, 7, 5.5], [0, 14.5, 7, 5.5], [21, 14.5, 7, 5.5]] });
+/** An L: a cliff fills the south-west, and the Giant Bull holds the corner between the leg and the pasture. */
+const BULLS_CORNER = drawnLayout({ round: 1, w: 30, d: 20, boxes: [[0, 10, 18, 10]] });
 /** Two courts and the one doorway between them, 5 units wide (map-layouts.md, "The 21 layouts"). */
 const GATEHOUSE = drawnLayout({ round: 1, w: 28, d: 16, boxes: [[13, 0, 1.5, 5.5], [13, 10.5, 1.5, 5.5]] });
 /** Four rooms round a crossed wall, a doorway in each arm. */
@@ -1529,49 +1538,49 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
   },
   highlands1: {
     title: "The Highlands 1",
-    layout: FIRST_LAYOUT,
+    layout: STAIR.layout,
     recommended: [18, 21],
     monsters: ["deer", "deer", "boar"],
-    start: { x: -9.4, z: 6.4 },
+    start: STAIR.at(27.5, 4),
     portals: [
-      { to: "forest3", ...NEAR_GATE, title: "The Forest 3" },
-      { to: "highlands2", ...FAR_GATE, title: "The Highlands 2" },
+      { to: "forest3", ...STAIR.at(29.2, 4), side: "E", title: "The Forest 3" },
+      { to: "highlands2", ...STAIR.at(0.8, 13), side: "W", title: "The Highlands 2" },
     ],
-    signpost: { ...SIGNPOST_SPOT, quests: "highlands1" },
-    trees: fieldTrees("highlands1", ["pine", "round"], [[-4.8, -4.2], [0.6, -3], [6.2, -4.4], [-5.2, 0], [-2.6, 1.6], [4, 0], [6, 5.6]]),
+    signpost: { ...STAIR.at(26.4, 6.6), quests: "highlands1" },
+    trees: fieldTrees("highlands1", ["pine", "round"], [[0.8, -3.7], [4, -4.2], [7.5, -1.6], [-10, 3.6], [-3.5, 6.5], [-0.6, 6.5]]),
     maxKillsPerMinute: 20,
   },
   highlands2: {
     title: "The Highlands 2",
-    layout: FIRST_LAYOUT,
+    layout: CROSSROADS.layout,
     recommended: [21, 24],
     monsters: ["boar", "boar", "hawk"],
-    start: { x: -9.4, z: 6.4 },
+    start: CROSSROADS.at(25.5, 10),
     portals: [
-      { to: "highlands1", ...NEAR_GATE, title: "The Highlands 1" },
-      { to: "highlands3", ...FAR_GATE, title: "The Highlands 3" },
-      { to: "ruins1", ...BRANCH_GATE, title: "The Ruins 1" },
+      { to: "highlands1", ...CROSSROADS.at(27.2, 10), side: "E", title: "The Highlands 1" },
+      { to: "highlands3", ...CROSSROADS.at(0.8, 10), side: "W", title: "The Highlands 3" },
+      { to: "ruins1", ...CROSSROADS.at(14, 19.2), side: "S", title: "The Ruins 1" },
     ],
-    signpost: { ...SIGNPOST_SPOT, quests: "highlands2" },
-    trees: fieldTrees("highlands2", ["pine", "round"], [[-4.2, -3], [1.6, -4.4], [5.8, -2.2], [-5, 0.8], [-2.4, 0.6], [3.4, 2.4]]),
+    signpost: { ...CROSSROADS.at(24, 7.6), quests: "highlands2" },
+    trees: fieldTrees("highlands2", ["pine", "round"], [[-2.2, -4.4], [3.4, -4.2], [2.7, -1], [-3.8, 5], [4.5, 3.5], [2.2, 8.4]]),
     maxKillsPerMinute: 20,
   },
   highlands3: {
     title: "The Highlands 3",
-    layout: FIRST_LAYOUT,
+    layout: BULLS_CORNER.layout,
     recommended: [24, 27],
     monsters: ["hawk", "hawk", "bull"],
-    start: { x: -9.4, z: 6.4 },
+    start: BULLS_CORNER.at(24, 17.5),
     portals: [
-      { to: "highlands2", ...NEAR_GATE, title: "The Highlands 2" },
+      { to: "highlands2", ...BULLS_CORNER.at(24, 19.2), side: "S", title: "The Highlands 2" },
       // No gate to The Desert 1 (Daniel, 11 Dec: "for highlands 3, it shouldn't connect directly to desert 1"): the way on
-      // is The Outpost, so it takes the far gate the Desert's had.
-      { to: "outpost", ...FAR_GATE, title: "The Outpost" },
+      // is The Outpost, past the Giant Bull's corner.
+      { to: "outpost", ...BULLS_CORNER.at(0.8, 5), side: "W", title: "The Outpost" },
     ],
-    signpost: { ...SIGNPOST_SPOT, quests: "highlands3" },
-    trees: fieldTrees("highlands3", ["pine", "round"], [[6.4, -4.4], [2.4, -2.2], [-3, -4], [-5.8, -1.4], [-2.2, 1.2], [-4.4, 5.2], [4.4, 2]]),
+    signpost: { ...BULLS_CORNER.at(27, 16.4), quests: "highlands3" },
+    trees: fieldTrees("highlands3", ["pine", "round"], [[10.3, -4.4], [10.6, -0.2], [11.4, 5], [6.5, 6.8], [-10.2, -1.6], [-5.6, -1.6]]),
     maxKillsPerMinute: 20,
-    boss: { kind: GIANT_BULL_KIND, banner: GIANT_BULL_BANNER, drops: GIANT_BULL_DROPS, dropChance: BOSS_DROP_CHANCE, weaponLevel: 30 },
+    boss: { kind: GIANT_BULL_KIND, banner: GIANT_BULL_BANNER, drops: GIANT_BULL_DROPS, dropChance: BOSS_DROP_CHANCE, weaponLevel: 30, at: BULLS_CORNER.at(21, 5) },
   },
   ruins1: {
     title: "The Ruins 1",

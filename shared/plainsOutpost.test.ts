@@ -114,7 +114,8 @@ describe("Daniel Kim stands in The Outpost", () => {
     for (const tree of PLAINS.outpost.trees) expect(Math.hypot(spot.x - tree.x, spot.z - tree.z), tree.id).toBeGreaterThan(2.5);
     const pushed = inBounds(spot, "outpost");
     expect(Math.hypot(pushed.x - spot.x, pushed.z - spot.z)).toBeGreaterThan(0.3);
-    expect(inBounds(spot, "highlands1")).toEqual(spot);
+    // On a map with nothing standing there (The Plains 1 keeps its first, open shape), the same spot is left alone.
+    expect(inBounds(spot, "plains1")).toEqual(spot);
   });
 
   test("a fighter walking into him stops at his edge", () => {

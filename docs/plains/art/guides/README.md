@@ -63,6 +63,9 @@ The old paintings in `docs/plains/art/field-*.jpg` are the colour references.
 - The Forest 3 (`field-forest-3.jpg`)
 - The Beach 1 (`field-beach-1.jpg`)
 - The Beach 2 (`field-beach-2.jpg`)
+- The Highlands 1 (`field-highlands-1.jpg`)
+- The Highlands 2 (`field-highlands-2.jpg`)
+- The Highlands 3 (`field-highlands-3.jpg`)
 - The Ruins 1 (`field-ruins-1.jpg`)
 - The Ruins 2 (`field-ruins-2.jpg`)
 - The Ruins 3 (`field-ruins-3.jpg`)
@@ -161,6 +164,62 @@ The old paintings in `docs/plains/art/field-*.jpg` are the colour references.
 > Save it as a PNG at <out>, exactly as wide and tall as the canvas. Use Garden classic image generation, one
 > picture. Look at the canvas and the two reference pictures first. Do not edit any other file.
 
+### The Highlands 1, The Stair
+
+> Paint a game field picture in exactly the style and finish of docs/plains/art/field-ruins-1.jpg: soft flat cartoon
+> colours, thin dark outlines, broad horizontal bands of lighter and darker ground, little tufts and a few pebbles,
+> low distant scenery along the horizon. Keep the colours of docs/plains/art/field-highlands-1.jpg: fresh bright
+> upland green grass in bands, a warm tan dirt road with a darker edge, small yellow and white flowers and purple
+> heather tufts, rolling green hills behind the horizon under a pale sky. Paint it over the guide <canvas> and keep
+> EXACTLY its composition: the horizon where the light blue sky meets the green, the road exactly where the cream band
+> climbs from the left edge, between the two blocks, to the right edge, and a rocky cliff exactly filling each grey
+> block: grey layered rock seen from above at the game's tilt, broken ledges and cracks, a lighter top face and a
+> darker shadowed foot along its lower edge, filling the block to the picture's edges and never spilling out of it.
+> The meadow below the first cliff and the one above the second are open grass. Apart from the cliffs, paint nothing
+> that stands up off the ground (no trees, fences, posts, big rocks, buildings, people, animals): the game draws its
+> own trees. Nothing in the guide may move, grow or shrink. The purple rings are where the game draws its gates: paint
+> plain road under them, no rings. The yellow square is where the game draws a signpost: paint plain ground there, no
+> square. Below the guide the canvas is plain filler: carry the ground on down over it. Paint no text. Save it as a
+> PNG at <out>, exactly as wide and tall as the canvas. Use Garden classic image generation, one picture. Look at the
+> canvas and the two reference pictures first. Do not edit any other file.
+
+### The Highlands 2, The Crossroads
+
+> Paint a game field picture in exactly the style and finish of docs/plains/art/field-ruins-1.jpg: soft flat cartoon
+> colours, thin dark outlines, broad horizontal bands of lighter and darker ground, little tufts and a few pebbles,
+> low distant scenery along the horizon. Keep the colours of docs/plains/art/field-highlands-2.jpg: fresh bright
+> upland green grass in bands, a grey flagstone road with a darker edge, purple heather tufts and a few small stones,
+> blue-grey mountains behind the horizon under a pale cloudy sky. Paint it over the guide <canvas> and keep EXACTLY
+> its composition: the horizon where the light blue sky meets the green, the roads exactly where the cream bands
+> cross, from the left edge to the right edge and from the lookout at the top end down to the bottom edge, and a rocky
+> cliff exactly filling each grey block: grey layered rock seen from above at the game's tilt, broken ledges and
+> cracks, a lighter top face and a darker shadowed foot along its lower edge, filling the block to the picture's edges
+> and never spilling out of it. The four cliffs are rocky tors filling the corners. Apart from the cliffs, paint
+> nothing that stands up off the ground (no trees, fences, posts, big rocks, buildings, people, animals): the game
+> draws its own trees. Nothing in the guide may move, grow or shrink. The purple rings are where the game draws its
+> gates: paint plain road under them, no rings. The yellow square is where the game draws a signpost: paint plain
+> ground there, no square. Below the guide the canvas is plain filler: carry the ground on down over it. Paint no
+> text. Save it as a PNG at <out>, exactly as wide and tall as the canvas. Use Garden classic image generation, one
+> picture. Look at the canvas and the two reference pictures first. Do not edit any other file.
+
+### The Highlands 3, The Bull's Corner
+
+> Paint a game field picture in exactly the style and finish of docs/plains/art/field-ruins-1.jpg: soft flat cartoon
+> colours, thin dark outlines, broad horizontal bands of lighter and darker ground, little tufts and a few pebbles,
+> low distant scenery along the horizon. Keep the colours of docs/plains/art/field-highlands-3.jpg: dry golden-tan
+> pasture grass in bands, a pale sandy dirt road with a darker edge, a few dry grass tufts and pebbles, snow-capped
+> grey mountains behind the horizon under a pale sky. Paint it over the guide <canvas> and keep EXACTLY its
+> composition: the horizon where the light blue sky meets the ground, the road exactly where the cream band runs from
+> the left edge along the top and turns down to the bottom edge, and a rocky cliff exactly filling each grey block:
+> grey layered rock seen from above at the game's tilt, broken ledges and cracks, a lighter top face and a darker
+> shadowed foot along its lower edge, filling the block to the picture's edges and never spilling out of it. The big
+> open L of pasture round it is where the Giant Bull charges: plain open ground. Apart from the cliffs, paint nothing
+> that stands up off the ground (no trees, fences, posts, big rocks, buildings, people, animals): the game draws its
+> own trees. Nothing in the guide may move, grow or shrink. The purple rings are where the game draws its gates: paint
+> plain road under them, no rings. The yellow square is where the game draws a signpost: paint plain ground there, no
+> square. Below the guide the canvas is plain filler: carry the ground on down over it. Paint no text. Save it as a
+> PNG at <out>, exactly as wide and tall as the canvas. Use Garden classic image generation, one picture. Look at the
+> canvas and the two reference pictures first. Do not edit any other file.
 ### The Ruins 1, The Gatehouse
 
 > Paint a game field picture in exactly the style and finish of docs/plains/art/field-ruins-1.jpg, which is also

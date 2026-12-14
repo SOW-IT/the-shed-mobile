@@ -89,7 +89,7 @@ const stepTo = (field: Field, until: number) => {
 
 describe("The Ruins 1 to 3 (guide #862, work item 2a)", () => {
   test("The Highlands 2's branch gate leads to The Ruins 1, then on to 2 and 3 and back, Lv. 23-27, 27-31 and 31-35 (Daniel, 8 Dec, Q1)", () => {
-    expect(PLAINS.highlands2.portals.find((p) => p.to === "ruins1")).toMatchObject({ x: 3.0, z: 7.9, title: "The Ruins 1" });
+    expect(PLAINS.highlands2.portals.find((p) => p.to === "ruins1")).toMatchObject({ side: "S", title: "The Ruins 1" });
     expect(PLAINS.ruins1.portals.map((p) => p.to)).toEqual(["highlands2", "ruins2"]);
     expect(PLAINS.ruins2.portals.map((p) => p.to)).toEqual(["ruins1", "ruins3", "outpost"]);
     expect(PLAINS.ruins3.portals.map((p) => p.to)).toEqual(["ruins2"]);
@@ -104,7 +104,9 @@ describe("The Ruins 1 to 3 (guide #862, work item 2a)", () => {
   });
 
   test("a Lv. 1 fighter on The Highlands 2's branch gate is taken to The Ruins 1: portals take anyone", () => {
-    const field = fieldWith("highlands2", [{ id: "me", at: { x: 3.0, z: 7.9 } }], null);
+    const gate = PLAINS.highlands2.portals.find((p) => p.to === "ruins1");
+    if (!gate) throw new Error("The Highlands 2 has a gate to The Ruins 1");
+    const field = fieldWith("highlands2", [{ id: "me", at: { x: gate.x, z: gate.z } }], null);
     field.fighters.me.level = 1;
     expect(ofKind(stepTo(field, START + PORTAL_STAND_MS + 100), "portal")[0]).toMatchObject({ fighter: "me", to: "ruins1" });
   });

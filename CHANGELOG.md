@@ -8,6 +8,16 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.129] - 2026-12-14
+
+### Changed
+- **The Highlands have shapes of their own.** The Highlands 1, The Stair, is a broad step between two cliffs, from the high meadow by The Forest down to the low one. The Highlands 2, The Crossroads, has four rocky tors in its corners and roads that meet in the middle, west to The Highlands 3, south to The Ruins and north to a lookout. The Highlands 3, The Bull's Corner, is an L: you come in at its foot and turn the corner past the Giant Bull to reach The Outpost. All three have new fields, drawn as stand-ins until their paintings come. An app on the old shapes isn't let in: from 2.17.112 it is asked to update, and an older one is told the map isn't open to it and takes the update by itself.
+
+## [2.17.128] - 2026-12-14
+
+### Changed
+- **The Forest and The Beach have shapes of their own.** The Forest 1, Three Clearings, has three thickets leaving three clearings, with the way south to The Beach forking off the middle one. In The Forest 2, The Winding Wood, the path weaves under one thicket and over the next, and its gate on to The Forest 3 is now at the top. The Forest 3, The Great Tree, is a ring round one huge tree, with the Giant Monkey north of it. The Beach 1, The Long Shore, is long and thin, with a rock pool on the shore. The Beach 2, The Sandbar, ends in a plank bridge over an inlet to an islet. All five have new fields, drawn as stand-ins until their paintings come. An app on the old shapes isn't let in: from 2.17.112 it is asked to update, and an older one is told the map isn't open to it and takes the update by itself.
+
 ## [2.17.127] - 2026-12-14
 
 ### Changed

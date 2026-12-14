@@ -2698,6 +2698,33 @@ gates and the bridge. All five are round 1, built as drawn in `layouts.mjs`.
   its inlet blocks is plank bridge, since all of it can be walked. A follow-up PR paints them with agy over their
   guides (`docs/plains/art/guides/README.md`, "Stand-ins still to paint", has the prompts).
 
+## The Highlands redrawn (14 Dec 2026, `feat/plains-map-highlands`)
+
+The plan's fifth PR (`docs/plains/plans/map-layouts.md`, "Build plan"): the first cliffs, and the Giant Bull's
+corner. All three are round 1, built as drawn in `layouts.mjs`, with nothing moved or trimmed: every way through is
+5 units or more as drawn.
+
+- **The Highlands 1, The Stair:** 30 by 18, a cliff in the top left and one in the bottom right make a broad step:
+  the low meadow to the west, the high meadow to the east, the rise between. Gates E (high) to The Forest 3, where
+  you arrive, and W (low) to The Highlands 2. `crowd` 1.3: the cliffs leave the two meadows far apart, and with
+  ground alone a monster stood 24% further off than in The Plains 1 (9 monsters alone, against 8).
+- **The Highlands 2, The Crossroads:** 28 by 20, four tors fill the corners, and the roads cross in the middle. Gates
+  E to The Highlands 1 (where you arrive), W to The Highlands 3 and S to The Ruins 1; the road north ends at the
+  lookout.
+- **The Highlands 3, The Bull's Corner:** 30 by 20, an L: a cliff fills the bottom left. You come in at the foot of the
+  leg (S, from The Highlands 2) and turn the corner west to The Outpost, past the Giant Bull, who wakes at the corner
+  (`boss.at`; no `keep`: the plan gives one only to the Golem King and the Great Yeti).
+- **Tests that used these maps as open ground** now stand where the ground is: the bull's charges run down the
+  pasture across the top of The Highlands 3, the edge charge runs down the leg to the bottom edge, and the trunk test
+  uses a tree of the new layout. The Highlands 2's branch gate and the trees' distance from the gates are read from
+  each map's own portals.
+- **Checks:** `plains-map-layouts` covers all ten redrawn maps on web. Its two Warriors (persons 253 and 254) are
+  Lv. 24 now, to teleport to The Highlands 3. On iOS the Highlands take two more checks, `plains-map-layouts-highlands`
+  (1 and 2) and `-bulls-corner` (3), on the shared flows.
+- **The fields are stand-ins**, as The Forest's and The Beach's are: `plainsFieldStandIn.mjs` now paints a cliff
+  (grey layered rock clipped to its block, a darker foot along its front) and the Highlands' looks (rolling hills
+  behind The Highlands 1, blue-grey mountains behind 2, snow peaks over the dry pasture of 3). They are on the list in
+  `docs/plains/art/guides/README.md`, with their prompts, for the same agy repaint.
 ## The Ruins and The Outpost redrawn (14 Dec 2026, `feat/plains-map-ruins-outpost`)
 
 The plan's sixth PR (docs/plains/plans/map-layouts.md, "Build plan"): walls and doorways, and the first kept boss.

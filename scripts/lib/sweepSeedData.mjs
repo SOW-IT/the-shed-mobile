@@ -329,8 +329,8 @@ export const CAVERNS_DEEP_LEVEL = 55;
 export const CRYSTAL_SPIDER_FIGHTER = 251;
 export const CAVERNS_FOUR_IOS_PERSON = 252;
 // The redrawn maps' layout check's fighters (plains-map-layouts, web and iOS): Lv. 31 Warriors, high enough to teleport
-// to every map redrawn so far, The Ruins 3 and The Outpost the highest, apart from the Lv. 7 one plains-teleport signs
-// in as.
+// to every map redrawn so far, The Highlands, The Ruins 3 and The Outpost the highest, apart from the Lv. 7 one
+// plains-teleport signs in as.
 export const MAP_LAYOUTS_PERSON = 253;
 export const MAP_LAYOUTS_IOS_PERSON = 254;
 export const CAVERNS_FOUR_LEVEL = 62;
