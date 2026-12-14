@@ -146,6 +146,9 @@ await run("everyone", { viewport: { width: 390, height: 844 } }, async (page) =>
   await id(page, "spot-on-name-1").fill("Ali");
   await id(page, "spot-on-name-1").press("Enter");
   await expect(page, "two players can start, Sam first", shows(page.getByText("Start: Sam gives the first clue")));
+  await id(page, "spot-on-name-1").blur();
+  await page.mouse.move(195, 400);
+  await page.mouse.wheel(0, -3000);
   await page.screenshot({ path: `${OUT}/setup-everyone.png`, fullPage: true });
 
   await id(page, "spot-on-start").click();
@@ -219,6 +222,17 @@ await run("teams", { viewport: { width: 390, height: 844 }, hasTouch: true, isMo
   await id(page, "spot-on-lock").click();
   await expect(page, "with the bonus off, Lock it in goes straight to the reveal", shows(id(page, "spot-on-step-reveal")));
   await expect(page, "and no call result", Promise.resolve((await id(page, "spot-on-call-result").count()) === 0));
+});
+
+await run("stills", { viewport: { width: 390, height: 844 } }, async (page) => {
+  // Test builds open on a still moment: a bullseye's reveal, with its rings, and the team scores.
+  await page.goto(`${BASE}/games/spot-on?preview=reveal`);
+  await expect(page, "the reveal preview is a bullseye", shows(page.getByText("Spot on!")));
+  await settled(page, "spot-on-bands");
+  await page.screenshot({ path: `${OUT}/preview-bullseye.png` });
+  await page.goto(`${BASE}/games/spot-on?preview=team-scores`);
+  await expect(page, "the team scores preview", shows(id(page, "spot-on-team-score-0")));
+  await page.screenshot({ path: `${OUT}/preview-team-scores.png` });
 });
 
 await browser.close();

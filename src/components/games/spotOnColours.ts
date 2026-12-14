@@ -35,7 +35,9 @@ export const spotOnColours = {
   onButton: "#2A1C00",
   teams: ["#3C7DF0", "#E5486A"],
   /** Each team's screen behind its own guess or call. */
-  teamDark: ["#14295C", "#4F1428"],
+  teamDark: ["#173C8F", "#4F1428"],
+  /** Behind the scale on every screen, so its ends stay crisp on any colour. */
+  backdrop: "rgba(6, 10, 26, 0.38)",
   /** A player's row on the setup, by team: a wash of its colour, for either theme. */
   teamTint: ["rgba(60, 125, 240, 0.10)", "rgba(229, 72, 106, 0.10)"],
   leaderTint: "rgba(255, 198, 74, 0.14)",

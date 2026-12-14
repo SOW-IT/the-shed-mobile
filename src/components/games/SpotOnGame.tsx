@@ -112,8 +112,9 @@ const previewStage = (preview: SpotOnPreview | undefined): Stage => {
   if (!preview) return { kind: "setup" };
   if (preview === "scores" || preview === "team-scores") return { kind: "scores" };
   const step: TurnStep = preview;
+  // The reveal is a bullseye, to show its rings; the others any spot.
   const guess = 58;
-  const spot = 64;
+  const spot = preview === "reveal" ? 60 : 64;
   return {
     kind: "turn",
     order: [0, 1, 2, 3],
@@ -639,7 +640,7 @@ const TurnScreen = ({
         return (
           <>
             <View style={styles.middle}>
-              <Text style={styles.kicker}>{teamsMode ? `${TEAM_NAMES[team]} guesses` : "Everyone guesses"}</Text>
+              {teamsMode ? <TeamBadge team={team} /> : <Text style={styles.kicker}>Everyone guesses</Text>}
               <Text style={styles.headline}>Where is {name}&apos;s spot?</Text>
               <SpotOnDial pair={turn.pair} guess={turn.guess} onGuess={onGuess} />
               <Text style={styles.note}>Drag the needle. Agree on one spot between you.</Text>
@@ -677,12 +678,9 @@ const TurnScreen = ({
                   {points === 0 ? "No points" : `+${pointCount(points)}`}
                 </Text>
               </Pop>
-              {points > 0 ? (
-                <Text style={styles.note}>
-                  for {name}
-                  {teamsMode ? ` and ${TEAM_NAMES[team]}` : ""}
-                </Text>
-              ) : null}
+              <Text style={styles.note}>
+                {name}&apos;s clue{teamsMode ? `, ${TEAM_NAMES[team]}'s guess` : ""}
+              </Text>
               <SpotOnDial pair={turn.pair} spot={turn.spot} guess={turn.guess} revealing celebrate={points === BULLSEYE} />
               {turn.call ? (
                 <Text style={[styles.callResult, { color: turn.result?.callRight ? c.right : c.hint }]} testID="spot-on-call-result">
@@ -690,6 +688,7 @@ const TurnScreen = ({
                   {turn.result?.callRight ? `Right call, +${CALL_POINTS}!` : points === BULLSEYE ? "No side to call on a bullseye." : "Wrong call."}
                 </Text>
               ) : null}
+              {teamsMode ? <Text style={styles.tallyLabel}>Scores so far</Text> : null}
               {teamsMode ? (
                 <View style={styles.tally}>
                   {([0, 1] as const).map((tm) => (
@@ -804,6 +803,8 @@ const Scores = ({
   const t = useAppTheme();
   const winner = winningTeam(teams);
   const group = players.reduce((sum, p) => sum + p.score, 0);
+  // Everyone on the top score is highlighted, so a tie doesn't look like a win.
+  const top = Math.max(0, ...players.map((p) => p.score));
   return (
     <Screen title="Spot On" onBack={onBack} maxWidth={560}>
       <View style={styles.page} testID="spot-on-scores">
@@ -849,7 +850,7 @@ const Scores = ({
             <View style={[styles.card, { backgroundColor: t.card, borderColor: t.border }]} testID="spot-on-standings">
               {spotStandings(players).map((p, i) => (
                 // eslint-disable-next-line react/no-array-index-key -- two players can share a name
-                <View key={i} style={[styles.scoreRow, i === 0 && p.score > 0 && styles.leader]}>
+                <View key={i} style={[styles.scoreRow, top > 0 && p.score === top && styles.leader]}>
                   <Text style={[styles.rank, { color: t.muted }]}>{i + 1}</Text>
                   <Text style={[typography.body, styles.grow, { color: t.text }]} numberOfLines={1}>
                     {p.name}
@@ -941,6 +942,7 @@ const styles = StyleSheet.create({
   resultTitle: { fontFamily: fonts.display, fontSize: 44, lineHeight: 50, color: c.button, textAlign: "center" },
   resultPoints: { fontFamily: fonts.display, fontSize: 28, color: c.word, textAlign: "center" },
   callResult: { fontFamily: fonts.display, fontSize: 17, textAlign: "center" },
+  tallyLabel: { fontSize: 12.5, fontWeight: "700", color: c.faint, textTransform: "uppercase", letterSpacing: 0.6, marginBottom: -6 },
   tally: { flexDirection: "row", gap: 10 },
   tallyChip: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 16 },
   tallyText: { fontFamily: fonts.display, fontSize: 17, color: c.onTeam },

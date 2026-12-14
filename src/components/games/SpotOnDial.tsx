@@ -12,6 +12,8 @@ const TRACK_HEIGHT = 26;
 const KNOB = 40;
 /** The needle starts below the bands' numbers, so it never runs through one. */
 const NEEDLE_TOP = 30;
+/** The narrowest slice of a band, on the scale, that shows its number. */
+const LABEL_ROOM = 3;
 
 const BAND_COLOURS: Record<number, string> = { 2: c.band2, 3: c.band3, 4: c.band4 };
 
@@ -98,17 +100,21 @@ export const SpotOnDial = ({
     </Animated.View>
   );
 
+  // With the bands up, the needle starts below their numbers; without, it runs the strip's height.
+  const needleTop = spot == null ? 6 : NEEDLE_TOP;
   // The bands' points, over the needle so it never hides one.
   const labels =
     spot == null ? null : (
       <Animated.View style={[styles.labels, { opacity: show }]} pointerEvents="none">
         {BANDS.flatMap((band, i) => {
           const inner = i === 0 ? 0 : BANDS[i - 1].within;
-          const middle = i === 0 ? [spot] : [spot - (inner + band.within) / 2, spot + (inner + band.within) / 2];
-          return middle
-            .filter((x) => x > 2 && x < SCALE_MAX - 2)
-            .map((x) => (
-              <Text key={`${band.points}-${x}`} style={[styles.bandLabel, { left: at(x) }]}>
+          // Each side's slice of the band, as much of it as is on the scale; a number in any slice wide enough to hold one.
+          const slices: [number, number][] = i === 0 ? [[spot - band.within, spot + band.within]] : [[spot - band.within, spot - inner], [spot + inner, spot + band.within]];
+          return slices
+            .map(([from, to]) => [Math.max(0, from), Math.min(SCALE_MAX, to)] as const)
+            .filter(([from, to]) => to - from >= LABEL_ROOM)
+            .map(([from, to]) => (
+              <Text key={`${band.points}-${from}`} style={[styles.bandLabel, { left: at((from + to) / 2) }]}>
                 {band.points}
               </Text>
             ));
@@ -155,9 +161,9 @@ export const SpotOnDial = ({
           ))}
         </View>
         {guess != null ? (
-          <View style={[styles.needleAt, { left: at(guess) }]} pointerEvents="none" testID="spot-on-needle">
-            <View style={styles.needle} />
-            {celebrate ? <Rings /> : null}
+          <View style={[styles.needleAt, { left: at(guess), top: needleTop }]} pointerEvents="none" testID="spot-on-needle">
+            <View style={[styles.needle, { height: TARGET_HEIGHT - needleTop + TRACK_HEIGHT / 2 }]} />
+            {celebrate ? <Rings top={TARGET_HEIGHT - needleTop + TRACK_HEIGHT / 2 - KNOB / 2} /> : null}
             <View style={styles.knob}>
               <View style={[styles.knobDot, { backgroundColor: alongScale(guess) }]} />
             </View>
@@ -192,7 +198,7 @@ const alongScale = (value: number): string => {
 };
 
 /** Two gold rings rippling out from the needle's knob, once. */
-const Rings = () => {
+const Rings = ({ top }: { top: number }) => {
   const [rings] = useState(() => [new Animated.Value(0), new Animated.Value(0)]);
   useEffect(() => {
     Animated.stagger(
@@ -208,6 +214,7 @@ const Rings = () => {
           key={i}
           style={[
             styles.ring,
+            { top },
             { opacity: ring.interpolate({ inputRange: [0, 1], outputRange: [0.8, 0] }), transform: [{ scale: ring.interpolate({ inputRange: [0, 1], outputRange: [1, 3] }) }] },
           ]}
         />
@@ -217,7 +224,7 @@ const Rings = () => {
 };
 
 const styles = StyleSheet.create({
-  dial: { width: "100%", gap: 18 },
+  dial: { width: "100%", gap: 14, padding: 12, borderRadius: 22, backgroundColor: c.backdrop },
   ends: { flexDirection: "row", gap: 12 },
   end: { flex: 1, flexDirection: "row", alignItems: "center", gap: 8, minHeight: 72, paddingHorizontal: 14, paddingVertical: 12, borderRadius: 16, borderWidth: 2 },
   endRight: { justifyContent: "flex-end" },
@@ -234,10 +241,10 @@ const styles = StyleSheet.create({
   track: { height: TRACK_HEIGHT, borderBottomLeftRadius: 13, borderBottomRightRadius: 13, overflow: "hidden" },
   tick: { position: "absolute", top: 0, width: 2, marginLeft: -1, height: 9, backgroundColor: c.tick },
   tickMiddle: { height: 14 },
-  needleAt: { position: "absolute", top: NEEDLE_TOP, bottom: 0, width: KNOB, marginLeft: -KNOB / 2, alignItems: "center" },
-  needle: { width: 4, height: TARGET_HEIGHT - NEEDLE_TOP + TRACK_HEIGHT / 2, borderRadius: 2, backgroundColor: c.needle, shadowColor: c.shadow, shadowOpacity: 0.35, shadowRadius: 3, shadowOffset: { width: 0, height: 1 } },
+  needleAt: { position: "absolute", bottom: 0, width: KNOB, marginLeft: -KNOB / 2, alignItems: "center" },
+  needle: { width: 4, borderRadius: 2, backgroundColor: c.needle, shadowColor: c.shadow, shadowOpacity: 0.35, shadowRadius: 3, shadowOffset: { width: 0, height: 1 } },
   knob: { width: KNOB, height: KNOB, marginTop: -KNOB / 2, borderRadius: KNOB / 2, backgroundColor: c.needle, alignItems: "center", justifyContent: "center", shadowColor: c.shadow, shadowOpacity: 0.35, shadowRadius: 4, shadowOffset: { width: 0, height: 2 } },
   knobDot: { width: 16, height: 16, borderRadius: 8 },
-  ring: { position: "absolute", top: TARGET_HEIGHT - NEEDLE_TOP + TRACK_HEIGHT / 2 - KNOB / 2, width: KNOB, height: KNOB, borderRadius: KNOB / 2, borderWidth: 3, borderColor: c.band3 },
+  ring: { position: "absolute", width: KNOB, height: KNOB, borderRadius: KNOB / 2, borderWidth: 3, borderColor: c.band3 },
   touch: { position: "absolute", left: 0, right: 0, top: -24, bottom: -12 },
 });
