@@ -238,8 +238,9 @@ try {
   // The Mountains lead on to The Desert (Daniel, 10 Dec).
   await page.getByTestId("plains-minimap-portal-desert1").waitFor({ state: "attached" });
   await expect(page, "The Mountains 3 has no shut gate", (await page.getByTestId("plains-minimap-shut").count()) === 0);
-  // Deep snow is drawn on the ground whether or not it is in sight, so all four of The Mountains 3's patches are there.
-  await expect(page, "The Mountains 3 draws its four patches of deep snow", (await page.getByTestId("plains-deep-snow").count()) === 4);
+  // Deep snow is drawn on the ground whether or not it is in sight, so both of The Mountains 3's patches, one at each end
+  // of the Great Yeti's shelf, are there.
+  await expect(page, "The Mountains 3 draws its two patches of deep snow", (await page.getByTestId("plains-deep-snow").count()) === 2);
   await expect(page, "snow falls in The Mountains 3", (await page.getByTestId("plains-snowfall").count()) === 1);
   await page.getByTestId("plains-monster").or(page.getByTestId("plains-monster-locked")).first().waitFor({ state: "attached" });
   await page.screenshot({ path: `${OUT}/plains-mountains-3.png` });

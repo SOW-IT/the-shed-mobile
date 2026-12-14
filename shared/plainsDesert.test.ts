@@ -106,7 +106,8 @@ describe("The Desert 1 to 3 (Daniel, 9 Dec: \"a new area to go from the highland
   });
 
   test("a Lv. 1 fighter on The Mountains 3's far gate is taken to The Desert 1: portals take anyone", () => {
-    const field = fieldWith("mountains3", [{ id: "me", at: { x: 10.6, z: -7.4 } }], null);
+    const gate = PLAINS.mountains3.portals.find((p) => p.to === "desert1") ?? { x: NaN, z: NaN };
+    const field = fieldWith("mountains3", [{ id: "me", at: { x: gate.x, z: gate.z } }], null);
     field.fighters.me.level = 1;
     expect(ofKind(stepTo(field, START + PORTAL_STAND_MS + 100), "portal")[0]).toMatchObject({ fighter: "me", to: "desert1" });
   });
