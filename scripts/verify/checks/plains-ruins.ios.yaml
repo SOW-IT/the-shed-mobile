@@ -113,7 +113,8 @@ appId: au.org.sow.theshed
 # takes screenshots to look at rather than asserting: The Ruins 3 once it has drawn, then after the 1 to 1.5 minutes
 # the Golem King takes to come. Its banner text is waited for, optionally, in case a later Maestro can read it; today
 # the wait runs its full 45 s (the King comes 1 to 1.5 minutes after the room opens, so it may come after the
-# screenshot): leaving and the sign-ins took the check to 285 s of its 300 with 75 s here.
+# screenshot): leaving and the sign-ins took the check to 285 s of its 300 with 75 s here. The King wakes at the hall's
+# far end (`boss.at` in shared/plains.ts), off screen from where you arrive: its banner, not the King, is what to look for.
 - extendedWaitUntil:
     notVisible:
       id: teleport-yes
