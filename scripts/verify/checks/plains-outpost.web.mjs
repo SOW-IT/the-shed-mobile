@@ -293,16 +293,24 @@ try {
   // Round The Ruins 2's crossed wall by the room's route finder: steering straight at the gate's dot stopped on the
   // wall (#947's CI). The walk crosses rooms of Lv. 27 to 31 monsters, and once in three runs on CI it ended in the
   // Garden: a second walk from a fresh teleport, as plains-flyers retries its bird. walkToGate logs why one stopped.
+  // A try ends only when The Outpost's title shows: a monster can push the walker off the gate during its countdown,
+  // and the room then drops the timer (CodeRabbit on #947), so a timer seen is not yet a walk through.
   let onGate = false;
-  for (let attempt = 1; attempt <= WALK_TRIES && !onGate; attempt++) {
+  let tooLow = false;
+  let walkedIn = false;
+  for (let attempt = 1; attempt <= WALK_TRIES && !walkedIn; attempt++) {
     if (attempt > 1) await toGarden(walker);
     await teleportFromGarden(walker, "ruins2", "The Ruins 2");
-    onGate = await walkToGate(walker, "ruins2", "outpost", "plains-portal-timer");
+    if (!(await walkToGate(walker, "ruins2", "outpost", "plains-portal-timer"))) continue;
+    if (!onGate) await walker.screenshot({ path: `${OUT}/plains-outpost-gate.png` });
+    onGate = true;
+    tooLow ||= (await walker.getByTestId("plains-too-low").count()) > 0;
+    walkedIn = await walker.getByTestId("plains-minimap").getByText("The Outpost", { exact: true }).waitFor({ timeout: ARRIVE_MS }).then(() => true, () => false);
+    if (!walkedIn) console.log(`plains-outpost: try ${attempt} stood on the Outpost gate but never reached The Outpost`);
   }
   await expect(walker, "a Lv. 28 player walked round The Ruins 2's walls onto its Outpost gate", onGate);
-  await expect(walker, "The Ruins 2's Outpost gate never says your level is too low", (await walker.getByTestId("plains-too-low").count()) === 0);
-  await walker.screenshot({ path: `${OUT}/plains-outpost-gate.png` });
-  await expect(walker, "a Lv. 28 player walked through The Ruins 2's branch gate into The Outpost", walker.getByTestId("plains-minimap").getByText("The Outpost", { exact: true }).waitFor({ timeout: ARRIVE_MS }).then(() => true, () => false));
+  await expect(walker, "The Ruins 2's Outpost gate never says your level is too low", !tooLow);
+  await expect(walker, "a Lv. 28 player walked through The Ruins 2's branch gate into The Outpost", walkedIn);
   await arriveIn(walker, "The Outpost");
   await walker.getByTestId("plains-keeper-danielkim").waitFor({ state: "attached" });
   await walker.screenshot({ path: `${OUT}/plains-outpost-walked-in.png` });
