@@ -30,7 +30,8 @@ import { useState, useSyncExternalStore } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { guessColours as c } from "./guessColours";
-import { feel, RoundScreen, type RoundStage } from "./GuessRound";
+import { RoundScreen, type RoundStage } from "./GuessRound";
+import { feel, partySoundStore } from "./partyFeel";
 import { type BackGuard, useLeaveAsk } from "./useLeaveAsk";
 
 
@@ -46,13 +47,6 @@ const deckStore = storedValue<GuessDeckId>({
   initial: GUESS_DECKS[0].id,
   restore: (saved) => (isGuessDeckId(saved) ? saved : null),
   serialize: (id) => id,
-});
-
-const soundStore = storedValue<boolean>({
-  key: "guessSounds",
-  initial: true,
-  restore: (saved) => (saved === "on" ? true : saved === "off" ? false : null),
-  serialize: (on) => (on ? "on" : "off"),
 });
 
 const useStored = <T,>(store: { subscribe: (fn: () => void) => () => void; get: () => T; set: (value: T) => void }) =>
@@ -97,7 +91,7 @@ export const GuessGame = ({
 }) => {
   const [names, setNames] = useStored(namesStore);
   const [deckId, setDeckId] = useStored(deckStore);
-  const [sound, setSound] = useStored(soundStore);
+  const [sound, setSound] = useStored(partySoundStore);
   // The saved names until this sitting changes them or plays a turn: on a cold
   // launch they arrive a moment after the first render.
   const [sitting, setPlayers] = useState<GuessPlayer[] | null>(null);

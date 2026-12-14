@@ -275,7 +275,7 @@
         "convex/{gameScores,gameScoreData,gameCharacters,gamePlayers}.ts",
         "shared/{games,gameCharacters,names,leaderboard,cafeGames,cafeReversi,cafeMancala,cafeMemory,cafeAlike,cafeStones}.ts"
       ],
-      "routes": ["/games", "/games/cafe", "/games/guess", "/games/shooter", "/games/runner", "/games/flappy", "/games/glider", "/games/hop", "/games/chase", "/games/crossing", "/games/snakes", "/games/doubles", "/games/stack", "/games/slicer", "/games/leaderboard", "/games/leaderboard?game=runner", "/games/leaderboard?game=glider", "/games/leaderboard?game=hop", "/games/leaderboard?game=chase", "/games/leaderboard?game=crossing", "/games/leaderboard?game=snakes", "/games/leaderboard?game=slicer"],
+      "routes": ["/games", "/games/cafe", "/games/guess", "/games/spot-on", "/games/shooter", "/games/runner", "/games/flappy", "/games/glider", "/games/hop", "/games/chase", "/games/crossing", "/games/snakes", "/games/doubles", "/games/stack", "/games/slicer", "/games/leaderboard", "/games/leaderboard?game=runner", "/games/leaderboard?game=glider", "/games/leaderboard?game=hop", "/games/leaderboard?game=chase", "/games/leaderboard?game=crossing", "/games/leaderboard?game=snakes", "/games/leaderboard?game=slicer"],
       "checks": ["arcade-podium", "arcade-cards", "game-over-back", "leaderboard-link-tab", "leaderboard-hub", "leaderboard-in-game", "status-bar-after-game", "coins-rewin", "games-landscape", "offline-back-online", "dropped-connection", "game-interrupts", "guest-games"]
     },
     "games-cafe": {
@@ -360,12 +360,22 @@
       "narrows": ["games"],
       "files": [
         "src/app/games/guess.tsx",
-        "src/components/games/{GuessGame.tsx,GuessRound.tsx,useGuessTilt.ts,guessColours.ts}",
-        "src/lib/games/{guess,guessDecks}.ts",
+        "src/components/games/{GuessGame.tsx,GuessRound.tsx,useGuessTilt.ts,guessColours.ts,partyFeel.ts}",
+        "src/lib/games/{guess,guessDecks,partyPlayers}.ts",
         "assets/games/guess/**"
       ],
       "routes": ["/games/guess", "/games/guess?preview=play", "/games/guess?preview=got", "/games/guess?preview=summary"],
       "checks": ["guess", "guest-games"]
+    },
+    "games-spot-on": {
+      "narrows": ["games"],
+      "files": [
+        "src/app/games/spot-on.tsx",
+        "src/components/games/{SpotOnGame.tsx,SpotOnDial.tsx,spotOnColours.ts,partyFeel.ts}",
+        "src/lib/games/{spotOn,spotOnPairs,partyPlayers}.ts"
+      ],
+      "routes": ["/games/spot-on", "/games/spot-on?preview=secret", "/games/spot-on?preview=guess", "/games/spot-on?preview=call", "/games/spot-on?preview=reveal", "/games/spot-on?preview=scores", "/games/spot-on?preview=team-scores"],
+      "checks": ["spot-on"]
     },
     "games-stack": {
       "narrows": ["games"],

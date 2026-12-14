@@ -1,0 +1,1037 @@
+import Ionicons from "@expo/vector-icons/Ionicons";
+import { ConfirmDialog, Screen } from "@/components/ui";
+import { storedValue } from "@/lib/deviceStorage";
+import { newSeed } from "@/lib/games/random";
+import {
+  addSpotPlayer,
+  BULLSEYE,
+  callIsRight,
+  CALL_POINTS,
+  DEFAULT_SPOT_PLAYERS,
+  lapOrder,
+  NAME_MAX,
+  nextPair,
+  type CallScores,
+  NO_CALLS,
+  pairKey,
+  PLAYERS_MAX,
+  pointCount,
+  pointsFor,
+  removeSpotPlayer,
+  renameSpotPlayer,
+  resetScores,
+  restoreSpotPlayers,
+  saveSpotPlayers,
+  scoreTurn,
+  secretSpot,
+  shuffleTeams,
+  type SpotOnCall,
+  type SpotOnMode,
+  type SpotOnPair,
+  type SpotOnPlayer,
+  spotStandings,
+  startBlock,
+  switchTeam,
+  TEAM_NAMES,
+  type TeamScore,
+  teamScores,
+  teamTotal,
+  winningTeam,
+} from "@/lib/games/spotOn";
+import { SPOT_ON_PAIRS } from "@/lib/games/spotOnPairs";
+import { fonts, typography, useAppTheme } from "@/theme";
+import { type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { Animated, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { FocusedStatusBar } from "./FocusedStatusBar";
+import { feel, partySoundStore } from "./partyFeel";
+import { SpotOnDial } from "./SpotOnDial";
+import { spotOnColours as c } from "./spotOnColours";
+import { type BackGuard, useLeaveAsk } from "./useLeaveAsk";
+
+const playersStore = storedValue<readonly SpotOnPlayer[]>({
+  key: "spotOnPlayers",
+  initial: DEFAULT_SPOT_PLAYERS,
+  restore: (saved) => restoreSpotPlayers(saved),
+  serialize: saveSpotPlayers,
+});
+
+const modeStore = storedValue<SpotOnMode>({
+  key: "spotOnMode",
+  initial: "everyone",
+  restore: (saved) => (saved === "everyone" || saved === "teams" ? saved : null),
+  serialize: (mode) => mode,
+});
+
+/** Teams mode's left-or-right call: on unless turned off (Daniel, 14 Dec). */
+const bonusStore = storedValue<boolean>({
+  key: "spotOnBonus",
+  initial: true,
+  restore: (saved) => (saved === "on" ? true : saved === "off" ? false : null),
+  serialize: (on) => (on ? "on" : "off"),
+});
+
+const useStored = <T,>(store: { subscribe: (fn: () => void) => () => void; get: () => T; set: (value: T) => void }) =>
+  [useSyncExternalStore(store.subscribe, store.get, store.get), store.set] as const;
+
+/** How long a turn's new step ignores taps, so a double tap doesn't carry on through it. */
+const STEP_TAP_GUARD_MS = 600;
+
+/** Where a turn is: the hand-off to the clue-giver, their secret look, the cover, the guess, the other team's call, the reveal. */
+type TurnStep = "pass" | "secret" | "clue" | "guess" | "call" | "reveal";
+
+type Turn = {
+  kind: "turn";
+  /** The lap's clue-givers, as indexes into the players, and which of them is up. */
+  order: readonly number[];
+  at: number;
+  pair: SpotOnPair;
+  spot: number;
+  step: TurnStep;
+  guess: number;
+  /** Whether this turn's one "New pair" has been used. */
+  skipped: boolean;
+  call: SpotOnCall | null;
+  /** Once revealed: the points and whether the call was right. */
+  result: { points: number; callRight: boolean } | null;
+  /** The mode the lap began in: it keeps its rules to the end, whatever the setup shows meanwhile. */
+  mode: SpotOnMode;
+};
+
+type Stage = { kind: "setup" } | Turn | { kind: "scores"; mode: SpotOnMode };
+
+/** Test builds only: Spot On opened on a still moment, for screenshots. */
+type SpotOnPreview = "secret" | "guess" | "call" | "reveal" | "scores" | "team-scores";
+const PREVIEWS: readonly SpotOnPreview[] = ["secret", "guess", "call", "reveal", "scores", "team-scores"];
+export const isSpotOnPreview = (value: string): value is SpotOnPreview => (PREVIEWS as readonly string[]).includes(value);
+
+const PREVIEW_PLAYERS: SpotOnPlayer[] = [
+  { name: "Sam", team: 0, score: 7 },
+  { name: "Ali", team: 1, score: 3 },
+  { name: "Jo", team: 0, score: 4 },
+  { name: "Mei", team: 1, score: 6 },
+];
+const PREVIEW_CALLS: CallScores = [1, 2];
+
+const previewStage = (preview: SpotOnPreview | undefined): Stage => {
+  if (!preview) return { kind: "setup" };
+  if (preview === "scores") return { kind: "scores", mode: "everyone" };
+  if (preview === "team-scores") return { kind: "scores", mode: "teams" };
+  const step: TurnStep = preview;
+  // The reveal is a bullseye, to show its rings; the others any spot.
+  const guess = 58;
+  const spot = preview === "reveal" ? 60 : 64;
+  return {
+    kind: "turn",
+    order: [0, 1, 2, 3],
+    at: 0,
+    pair: ["Cold", "Hot"],
+    spot,
+    step,
+    guess,
+    skipped: false,
+    call: preview === "reveal" ? "right" : null,
+    result: preview === "reveal" ? { points: pointsFor(spot, guess), callRight: callIsRight(spot, guess, "right") } : null,
+    mode: preview === "call" || preview === "reveal" ? "teams" : "everyone",
+  };
+};
+
+/**
+ * Spot On: a party game for a room around one phone. The clue-giver alone
+ * sees a secret spot on a scale between two words, hides it, says a clue
+ * and passes the phone; the group sets the needle where they think the spot
+ * is. Within 4 scores 4, within 12 scores 3, within 20 scores 2. Everyone
+ * plays together, or two teams take turns, the other team calling left or
+ * right for a point. Played without a connection: the pairs come with the app.
+ */
+export const SpotOnGame = ({ onExit, guard, preview }: { onExit: () => void; guard?: BackGuard; preview?: SpotOnPreview }) => {
+  const [saved, setSaved] = useStored(playersStore);
+  const [storedMode, setMode] = useStored(modeStore);
+  const [bonus, setBonus] = useStored(bonusStore);
+  const [sound, setSound] = useStored(partySoundStore);
+  const mode: SpotOnMode = preview === "team-scores" || preview === "call" || preview === "reveal" ? "teams" : preview === "scores" ? "everyone" : storedMode;
+  // The saved names until this sitting changes them or plays a turn: on a cold
+  // launch they arrive a moment after the first render.
+  const [sitting, setSitting] = useState<SpotOnPlayer[] | null>(preview ? PREVIEW_PLAYERS : null);
+  const players = sitting ?? saved.map((p) => ({ ...p, score: 0 }));
+  const [calls, setCalls] = useState<CallScores>(preview ? PREVIEW_CALLS : NO_CALLS);
+  const teams = teamScores(players, calls);
+  // Laps begun this sitting, so the extra clue of uneven teams moves round (lapOrder).
+  const [laps, setLaps] = useState(0);
+  // A lap left mid-turn: Start carries it on from that turn, while the same players are on the same teams.
+  const [paused, setPaused] = useState<{ order: readonly number[]; at: number; mode: SpotOnMode } | null>(null);
+  const [used, setUsed] = useState<readonly string[]>([]);
+  const [stage, setStage] = useState<Stage>(() => previewStage(preview));
+  const leaveAsk = useLeaveAsk(guard);
+
+  const changePlayers = (next: SpotOnPlayer[]) => {
+    // A rename keeps the lap that was left; anyone added, taken off or moved starts a new one.
+    if (next.length !== players.length || next.some((p, i) => p.team !== players[i]?.team)) setPaused(null);
+    setSitting(next);
+    setSaved(next);
+  };
+
+  // Everyone and Teams score differently, so switching starts the scores again (the setup says so).
+  const changeMode = (next: SpotOnMode) => {
+    if (next === mode) return;
+    setMode(next);
+    setSitting(resetScores(players));
+    setCalls(NO_CALLS);
+    setPaused(null);
+  };
+
+  const turnAt = (order: readonly number[], at: number, seen: readonly string[], lapMode: SpotOnMode): Turn => {
+    // Never the scale just played, even once every scale has had a turn: the last one shown is the last used.
+    const last = SPOT_ON_PAIRS.find((pair) => pairKey(pair) === seen.at(-1));
+    const pair = nextPair(SPOT_ON_PAIRS, seen, newSeed(), last);
+    setUsed([...seen, pairKey(pair)]);
+    return { kind: "turn", order, at, pair, spot: secretSpot(newSeed()), step: "pass", guess: 50, skipped: false, call: null, result: null, mode: lapMode };
+  };
+
+  const startLap = () => {
+    setSitting(players);
+    if (paused?.mode === mode) {
+      setPaused(null);
+      setStage(turnAt(paused.order, paused.at, used, mode));
+      return;
+    }
+    setPaused(null);
+    setLaps(laps + 1);
+    setStage(turnAt(lapOrder(players, mode, laps), 0, used, mode));
+  };
+
+  const reveal = (turn: Turn, call: SpotOnCall | null) => {
+    const points = pointsFor(turn.spot, turn.guess);
+    const callRight = call !== null && callIsRight(turn.spot, turn.guess, call);
+    const giver = turn.order[turn.at];
+    const next = scoreTurn({ players, calls }, { giver, points, callRight });
+    setSitting(next.players);
+    setCalls(next.calls);
+    feel(points === 0 ? "pass" : "got", sound);
+    setStage({ ...turn, step: "reveal", call, result: { points, callRight } });
+  };
+
+  const afterTurn = (turn: Turn) => {
+    if (turn.at + 1 < turn.order.length) setStage(turnAt(turn.order, turn.at + 1, used, turn.mode));
+    else {
+      feel("end", sound);
+      setStage({ kind: "scores", mode: turn.mode });
+    }
+  };
+
+  const scored = players.some((p) => p.score > 0) || calls[0] + calls[1] > 0;
+  const leave = () => {
+    if (stage.kind === "setup") return onExit();
+    // A turn left before its reveal is played again; one left on its reveal has counted, so the lap carries on after it.
+    if (stage.kind === "turn") {
+      const at = stage.step === "reveal" ? stage.at + 1 : stage.at;
+      setPaused(at < stage.order.length ? { order: stage.order, at, mode: stage.mode } : null);
+    }
+    setStage({ kind: "setup" });
+  };
+
+  return (
+    <>
+      {stage.kind === "turn" ? (
+        <TurnScreen
+          turn={stage}
+          players={players}
+          teams={teams}
+          mode={stage.mode}
+          asking={leaveAsk.asking}
+          onClose={leaveAsk.ask}
+          onSkip={() => {
+            const pair = nextPair(SPOT_ON_PAIRS, used, newSeed(), stage.pair);
+            setUsed([...used, pairKey(pair)]);
+            setStage({ ...stage, pair, skipped: true });
+          }}
+          onShow={() => setStage({ ...stage, step: "secret" })}
+          onHide={() => setStage({ ...stage, step: "clue" })}
+          onGuessing={() => setStage({ ...stage, step: "guess" })}
+          onGuess={(guess) => setStage({ ...stage, guess })}
+          onLock={() => (stage.mode === "teams" && bonus ? setStage({ ...stage, step: "call" }) : reveal(stage, null))}
+          onCall={(call) => reveal(stage, call)}
+          onNext={() => afterTurn(stage)}
+        />
+      ) : stage.kind === "scores" ? (
+        <Scores
+          mode={stage.mode}
+          players={players}
+          teams={teams}
+          bonus={bonus}
+          onAgain={startLap}
+          onSetup={() => setStage({ kind: "setup" })}
+          onBack={leaveAsk.ask}
+        />
+      ) : (
+        <Setup
+          players={players}
+          mode={mode}
+          bonus={bonus}
+          sound={sound}
+          onPlayers={changePlayers}
+          onMode={changeMode}
+          scored={scored}
+          resume={paused?.mode === mode ? (players[paused.order[paused.at]]?.name ?? null) : null}
+          next={players[lapOrder(players, mode, laps)[0] ?? 0]?.name ?? ""}
+          onBonus={setBonus}
+          onSound={setSound}
+          onStart={startLap}
+          onBack={leaveAsk.ask}
+        />
+      )}
+      <ConfirmDialog
+        visible={leaveAsk.asking}
+        title="Are you sure you want to leave?"
+        message={
+          stage.kind === "turn"
+            ? stage.step === "reveal"
+              ? "Start carries on the lap from the next clue."
+              : "This turn won't count. Start carries on the lap from it."
+            : stage.kind === "setup" && scored
+              ? "The scores start again when you come back."
+              : undefined
+        }
+        confirmLabel="Leave"
+        cancelLabel="Stay"
+        onConfirm={() => {
+          leaveAsk.stay();
+          leave();
+        }}
+        onClose={leaveAsk.stay}
+      />
+    </>
+  );
+};
+
+// The setup: how to play, Everyone or Teams, the players, and the switches.
+
+const Setup = ({
+  players,
+  mode,
+  bonus,
+  sound,
+  onPlayers,
+  onMode,
+  onBonus,
+  onSound,
+  onStart,
+  onBack,
+  scored,
+  resume,
+  next,
+}: {
+  players: SpotOnPlayer[];
+  mode: SpotOnMode;
+  bonus: boolean;
+  sound: boolean;
+  /** Whether anyone has points this sitting (a mode switch starts them again). */
+  scored: boolean;
+  /** Who gives the next clue of a lap that was left mid-way, or null. */
+  resume: string | null;
+  /** Who gives the first clue of a new lap. */
+  next: string;
+  onPlayers: (players: SpotOnPlayer[]) => void;
+  onMode: (mode: SpotOnMode) => void;
+  onBonus: (on: boolean) => void;
+  onSound: (on: boolean) => void;
+  onStart: () => void;
+  onBack: () => void;
+}) => {
+  const t = useAppTheme();
+  const insets = useSafeAreaInsets();
+  const blocked = startBlock(players, mode);
+  // Scores show once anyone has some: before that a column of noughts is only noise.
+  const showScores = players.some((p) => p.score > 0);
+  return (
+    <Screen
+      title="Spot On"
+      onBack={onBack}
+      maxWidth={560}
+      footer={
+        <View style={[styles.footer, { paddingBottom: insets.bottom + 10, backgroundColor: t.background, borderTopColor: t.separator }]}>
+          <Pressable
+            onPress={onStart}
+            disabled={blocked !== null}
+            accessibilityRole="button"
+            aria-disabled={blocked !== null}
+            testID="spot-on-start"
+            style={({ pressed }) => [styles.start, { backgroundColor: blocked ? t.ghost : t.primary }, pressed && styles.pressed]}
+          >
+            <Text style={[styles.startText, { color: blocked ? t.muted : t.onPrimary }]} numberOfLines={1}>
+              {blocked ?? (resume ? `Carry on: ${resume} gives the next clue` : `Start: ${next} gives the first clue`)}
+            </Text>
+          </Pressable>
+        </View>
+      }
+    >
+      <View style={styles.page} testID="spot-on-setup">
+        <View style={[styles.hero, { backgroundColor: c.play }]}>
+          <Text style={styles.heroTitle}>How to play</Text>
+          <SpotOnDial pair={["Cold", "Hot"]} spot={66} guess={60} />
+          <HowLine n={1}>The clue-giver alone sees where the secret spot is, then hides it.</HowLine>
+          <HowLine n={2}>They say a clue, like &quot;soup&quot;, and pass the phone.</HowLine>
+          <HowLine n={3}>Everyone else moves the needle to where they think the spot is. Closer scores more: 4, 3 or 2.</HowLine>
+        </View>
+
+        <View style={[styles.segment, { backgroundColor: t.ghost }]} accessibilityRole="radiogroup">
+          {(["everyone", "teams"] as const).map((m) => {
+            const on = m === mode;
+            return (
+              <Pressable
+                key={m}
+                onPress={() => onMode(m)}
+                accessibilityRole="radio"
+                aria-checked={on}
+                testID={`spot-on-mode-${m}`}
+                style={[styles.segmentOption, on && { backgroundColor: c.play }]}
+              >
+                <Ionicons name={m === "everyone" ? "people" : "flag"} size={18} color={on ? c.word : t.muted} />
+                <Text style={[styles.segmentText, { color: on ? c.word : t.text }]}>{m === "everyone" ? "Everyone" : "Teams"}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+        {scored ? (
+          <Text style={[typography.caption, { color: t.muted }]} testID="spot-on-mode-resets">
+            Switching between Everyone and Teams starts the scores again.
+          </Text>
+        ) : null}
+        <Text style={[typography.caption, { color: t.muted }]}>
+          {mode === "everyone"
+            ? "Everyone guesses together. Each player gives one clue a lap, and keeps the points it scores."
+            : "Two teams take turns. Only the clue-giver's team guesses; the lap ends when both teams have had the same number of clues."}
+        </Text>
+
+        <View style={styles.headRow}>
+          <Text style={[typography.section, styles.grow, { color: t.text }]} accessibilityRole="header">
+            Players
+          </Text>
+          {mode === "teams" ? (
+            <Pressable
+              onPress={() => onPlayers(shuffleTeams(players, newSeed()))}
+              accessibilityRole="button"
+              testID="spot-on-shuffle"
+              style={({ pressed }) => [styles.smallButton, { borderColor: t.border }, pressed && styles.pressed]}
+            >
+              <Ionicons name="shuffle" size={18} color={t.primary} />
+              <Text style={[styles.smallButtonText, { color: t.primary }]}>Shuffle teams</Text>
+            </Pressable>
+          ) : null}
+        </View>
+        {mode === "teams" ? <Text style={[typography.caption, { color: t.muted }]}>Tap a player&apos;s number to move them to the other team.</Text> : null}
+        <View style={styles.list}>
+          {players.map((player, i) => (
+            <PlayerRow
+              // eslint-disable-next-line react/no-array-index-key -- a row is a seat: names change as they're typed
+              key={i}
+              index={i}
+              player={player}
+              teams={mode === "teams"}
+              showScore={showScores}
+              canRemove={players.length > 1}
+              onRename={(name) => onPlayers(renameSpotPlayer(players, i, name))}
+              onTeam={() => onPlayers(switchTeam(players, i))}
+              onRemove={() => onPlayers(removeSpotPlayer(players, i))}
+            />
+          ))}
+          {players.length < PLAYERS_MAX ? (
+            <Pressable
+              onPress={() => onPlayers(addSpotPlayer(players))}
+              accessibilityRole="button"
+              testID="spot-on-add-player"
+              style={({ pressed }) => [styles.addRow, { borderColor: t.border }, pressed && styles.pressed]}
+            >
+              <Ionicons name="add" size={20} color={t.primary} />
+              <Text style={[styles.addText, { color: t.primary }]}>Add a player</Text>
+            </Pressable>
+          ) : null}
+        </View>
+
+        {mode === "teams" ? (
+          <Toggle
+            icon="swap-horizontal"
+            label="Left or right bonus"
+            detail="After a guess, the other team calls whether the spot is left or right of it, for a point."
+            on={bonus}
+            onChange={onBonus}
+            testID="spot-on-bonus"
+          />
+        ) : null}
+        <Toggle icon={sound ? "volume-high-outline" : "volume-mute-outline"} label="Sounds" on={sound} onChange={onSound} testID="spot-on-sounds" />
+      </View>
+    </Screen>
+  );
+};
+
+const HowLine = ({ n, children }: { n: number; children: ReactNode }) => (
+  <View style={styles.howRow}>
+    <View style={styles.howNumber}>
+      <Text style={styles.howNumberText}>{n}</Text>
+    </View>
+    <Text style={styles.howText}>{children}</Text>
+  </View>
+);
+
+/** A setting's row: the whole row is the switch, a big target, and the knob is drawn. */
+const Toggle = ({
+  icon,
+  label,
+  detail,
+  on,
+  onChange,
+  testID,
+}: {
+  icon: keyof typeof Ionicons.glyphMap;
+  label: string;
+  detail?: string;
+  on: boolean;
+  onChange: (on: boolean) => void;
+  testID: string;
+}) => {
+  const t = useAppTheme();
+  return (
+    <Pressable
+      onPress={() => onChange(!on)}
+      accessibilityRole="switch"
+      aria-checked={on}
+      accessibilityLabel={label}
+      testID={testID}
+      style={({ pressed }) => [styles.toggleRow, { backgroundColor: t.card, borderColor: t.border }, pressed && styles.pressed]}
+    >
+      <Ionicons name={icon} size={20} color={t.text} />
+      <View style={styles.grow}>
+        <Text style={[typography.body, { color: t.text }]}>{label}</Text>
+        {detail ? <Text style={[typography.caption, { color: t.muted }]}>{detail}</Text> : null}
+      </View>
+      <View style={[styles.track, { backgroundColor: on ? c.play : t.border }]}>
+        <View style={[styles.knob, on && styles.knobOn]} />
+      </View>
+    </Pressable>
+  );
+};
+
+const PlayerRow = ({
+  index,
+  player,
+  teams,
+  showScore,
+  canRemove,
+  onRename,
+  onTeam,
+  onRemove,
+}: {
+  index: number;
+  player: SpotOnPlayer;
+  teams: boolean;
+  showScore: boolean;
+  canRemove: boolean;
+  onRename: (name: string) => void;
+  onTeam: () => void;
+  onRemove: () => void;
+}) => {
+  const t = useAppTheme();
+  const [draft, setDraft] = useState<string | null>(null);
+  const save = () => {
+    if (draft !== null) onRename(draft);
+    setDraft(null);
+  };
+  const teamColour = c.teams[player.team];
+  return (
+    <View style={[styles.player, { backgroundColor: teams ? c.teamTint[player.team] : t.card, borderColor: teams ? teamColour : t.border }]} testID={`spot-on-player-${index}`}>
+      {teams ? (
+        <Pressable
+          onPress={onTeam}
+          accessibilityRole="button"
+          accessibilityLabel={`${player.name} is on ${TEAM_NAMES[player.team]}. Move to ${TEAM_NAMES[1 - player.team]}`}
+          testID={`spot-on-team-${index}`}
+          // A 44-point target round a smaller disc, so the row keeps its margin.
+          style={({ pressed }) => [styles.teamTarget, pressed && styles.pressed]}
+        >
+          <View style={[styles.teamChip, { backgroundColor: teamColour }]}>
+            <Text style={styles.teamChipText}>{player.team + 1}</Text>
+          </View>
+        </Pressable>
+      ) : (
+        <View style={styles.seat}>
+          <Text style={[styles.seatText, { color: t.muted }]}>{index + 1}</Text>
+        </View>
+      )}
+      <TextInput
+        value={draft ?? player.name}
+        onFocus={() => setDraft(player.name)}
+        onChangeText={setDraft}
+        onBlur={save}
+        onSubmitEditing={save}
+        maxLength={NAME_MAX}
+        selectTextOnFocus
+        returnKeyType="done"
+        accessibilityLabel={`Name for player ${index + 1}`}
+        testID={`spot-on-name-${index}`}
+        style={[styles.nameInput, { color: t.text }]}
+      />
+      {showScore ? (
+        <Text style={[styles.points, { color: t.text }]} testID={`spot-on-score-${index}`}>
+          {player.score}
+        </Text>
+      ) : null}
+      {canRemove ? (
+        <Pressable onPress={onRemove} accessibilityRole="button" accessibilityLabel={`Remove ${player.name}`} testID={`spot-on-remove-${index}`} style={styles.remove}>
+          <Ionicons name="close" size={18} color={t.muted} />
+        </Pressable>
+      ) : null}
+    </View>
+  );
+};
+
+// A turn: full screen, its colour saying who should be looking.
+
+const TurnScreen = ({
+  turn,
+  players,
+  teams,
+  mode,
+  asking,
+  onClose,
+  onSkip,
+  onShow,
+  onHide,
+  onGuessing,
+  onGuess,
+  onLock,
+  onCall,
+  onNext,
+}: {
+  turn: Turn;
+  players: SpotOnPlayer[];
+  teams: readonly [TeamScore, TeamScore];
+  mode: SpotOnMode;
+  /** The leave question is up: the arrow keys leave the needle alone. */
+  asking: boolean;
+  onClose: () => void;
+  onSkip: () => void;
+  onShow: () => void;
+  onHide: () => void;
+  onGuessing: () => void;
+  onGuess: (guess: number) => void;
+  onLock: () => void;
+  onCall: (call: SpotOnCall) => void;
+  onNext: () => void;
+}) => {
+  const insets = useSafeAreaInsets();
+  // Each step's main button sits where the last one did: a double tap on Next
+  // would open the next player's secret spot to the whole room, and one on
+  // Start guessing would lock in a guess at 50. So a step ignores taps for a
+  // moment after it opens.
+  const [viewHeight, setViewHeight] = useState(0);
+  const [contentHeight, setContentHeight] = useState(0);
+  const overflows = viewHeight > 0 && contentHeight > viewHeight + 1;
+  const openedAt = useRef(0);
+  useEffect(() => {
+    openedAt.current = Date.now();
+  }, [turn.step, turn.at]);
+  const once =
+    <A extends unknown[]>(action: (...args: A) => void) =>
+    (...args: A) => {
+      if (Date.now() - openedAt.current >= STEP_TAP_GUARD_MS) action(...args);
+    };
+  const giver = players[turn.order[turn.at]] ?? players[0];
+  const name = giver?.name ?? "";
+  const team = giver?.team ?? 0;
+  const other = (1 - team) as 0 | 1;
+  const teamsMode = mode === "teams";
+  // Each step's own colour, so a glance across the room says whose screen it is.
+  const background =
+    turn.step === "secret"
+      ? c.secret
+      : turn.step === "pass"
+        ? c.cover
+        : turn.step === "clue"
+          ? c.hidden
+          : teamsMode && turn.step === "guess"
+            ? c.teamDark[team]
+            : teamsMode && turn.step === "call"
+              ? c.teamDark[other]
+              : c.play;
+  const nextGiver = turn.at + 1 < turn.order.length ? players[turn.order[turn.at + 1]]?.name : undefined;
+
+  const body = (() => {
+    switch (turn.step) {
+      case "pass":
+        return (
+          <>
+            <View style={styles.middle}>
+              <Text style={styles.kicker}>Pass the phone to</Text>
+              <Text style={styles.bigName} numberOfLines={2} testID="spot-on-pass-name">
+                {name}
+              </Text>
+              {teamsMode ? <TeamBadge team={team} /> : null}
+              <Text style={styles.note}>Only {name} looks at the next screen.</Text>
+              <View style={styles.pairCard}>
+                <Text style={styles.pairLabel}>This turn&apos;s scale</Text>
+                <Text style={styles.pairText} testID="spot-on-pair">
+                  {turn.pair[0]} ↔ {turn.pair[1]}
+                </Text>
+                {turn.skipped ? null : (
+                  <Pressable onPress={once(onSkip)} accessibilityRole="button" testID="spot-on-new-pair" style={({ pressed }) => [styles.pill, pressed && styles.pressed]}>
+                    <Ionicons name="refresh" size={16} color={c.word} />
+                    <Text style={styles.pillText}>New pair (once a turn)</Text>
+                  </Pressable>
+                )}
+              </View>
+            </View>
+            <BigButton label={`I'm ${name}: show me the spot`} icon="eye" onPress={once(onShow)} testID="spot-on-show" />
+          </>
+        );
+      case "secret":
+        return (
+          <>
+            <View style={styles.middle}>
+              <View style={styles.secretTag}>
+                <Ionicons name="lock-closed" size={14} color={c.word} />
+                <Text style={styles.secretTagText}>Only {name} should see this</Text>
+              </View>
+              <Text style={styles.headline}>Give a clue for the 4</Text>
+              <SpotOnDial pair={turn.pair} spot={turn.spot} tellSpot />
+              <Text style={styles.rule} testID="spot-on-rule">
+                One word or short phrase. No numbers, no pointing, no words from the scale.
+              </Text>
+            </View>
+            <BigButton label="Hide it" icon="eye-off" onPress={once(onHide)} testID="spot-on-hide" />
+          </>
+        );
+      case "clue":
+        return (
+          <>
+            <View style={styles.middle}>
+              <Ionicons name="chatbubble-ellipses" size={64} color={c.button} />
+              <Text style={styles.headline} testID="spot-on-say-clue">
+                Say your clue, then pass the phone
+              </Text>
+              <Text style={styles.note}>{teamsMode ? `to ${TEAM_NAMES[team]}.` : "to everyone else."} The spot is hidden now.</Text>
+              <SpotOnDial pair={turn.pair} />
+            </View>
+            <BigButton label={teamsMode ? `${TEAM_NAMES[team]}: start guessing` : "Start guessing"} icon="hand-left" onPress={once(onGuessing)} testID="spot-on-start-guess" />
+          </>
+        );
+      case "guess":
+        return (
+          <>
+            <View style={styles.middle}>
+              {teamsMode ? <TeamBadge team={team} /> : <Text style={styles.kicker}>Everyone guesses</Text>}
+              <Text style={styles.headline}>Where is {name}&apos;s spot?</Text>
+              <SpotOnDial pair={turn.pair} guess={turn.guess} onGuess={onGuess} keys={!asking} />
+              <Text style={styles.note}>Drag the needle and agree on one spot. {name} stays quiet!</Text>
+            </View>
+            <BigButton label="Lock it in" icon="lock-closed" onPress={once(onLock)} testID="spot-on-lock" />
+          </>
+        );
+      case "call":
+        return (
+          <>
+            <View style={styles.middle}>
+              <TeamBadge team={other} />
+              <Text style={styles.headline} testID="spot-on-call-question">
+                Is the spot left or right of their guess?
+              </Text>
+              <SpotOnDial pair={turn.pair} guess={turn.guess} />
+              <Text style={styles.note}>Correct call: +{CALL_POINTS} for {TEAM_NAMES[other]}.</Text>
+            </View>
+            <View style={styles.callRow}>
+              <BigButton label="Left" icon="arrow-back" onPress={once(() => onCall("left"))} testID="spot-on-call-left" flex />
+              <BigButton label="Right" icon="arrow-forward" onPress={once(() => onCall("right"))} testID="spot-on-call-right" flex iconAfter />
+            </View>
+          </>
+        );
+      case "reveal": {
+        const points = turn.result?.points ?? 0;
+        return (
+          <>
+            <View style={styles.middle}>
+              <Pop>
+                <Text style={styles.resultTitle} testID="spot-on-result">
+                  {points === BULLSEYE ? "Spot on!" : points === 0 ? "Missed it" : points === 3 ? "So close!" : "Not bad!"}
+                </Text>
+                <Text style={styles.resultPoints} testID="spot-on-result-points">
+                  {points === 0 ? "No points" : `+${pointCount(points)}`}
+                </Text>
+              </Pop>
+              <Text style={styles.note}>
+                {name}&apos;s clue{teamsMode ? `, ${TEAM_NAMES[team]}'s guess` : ""}
+              </Text>
+              {/* Its own key, so it mounts afresh and the bands slide in: otherwise React keeps the guess step's dial. */}
+              <SpotOnDial key="reveal" pair={turn.pair} spot={turn.spot} guess={turn.guess} revealing celebrate={points === BULLSEYE} />
+              {turn.call ? (
+                <Text style={[styles.callResult, { color: turn.result?.callRight ? c.right : c.hint }]} testID="spot-on-call-result">
+                  {TEAM_NAMES[other]} said {turn.call}.{" "}
+                  {turn.result?.callRight ? `Correct call, +${CALL_POINTS}!` : points === BULLSEYE ? "No side to call on a bullseye." : "Wrong call."}
+                </Text>
+              ) : null}
+              {teamsMode ? <Text style={styles.tallyLabel}>Scores so far</Text> : null}
+              {teamsMode ? (
+                <View style={styles.tally}>
+                  {([0, 1] as const).map((tm) => (
+                    <View key={tm} style={[styles.tallyChip, { backgroundColor: c.teams[tm] }]}>
+                      <Text style={styles.tallyText}>
+                        {TEAM_NAMES[tm]}: {teamTotal(teams[tm])}
+                      </Text>
+                    </View>
+                  ))}
+                </View>
+              ) : null}
+            </View>
+            <BigButton
+              label={nextGiver ? `Next: pass to ${nextGiver}` : "See the scores"}
+              icon={nextGiver ? "arrow-forward" : "trophy"}
+              onPress={once(onNext)}
+              testID="spot-on-next"
+              iconAfter={nextGiver !== undefined}
+            />
+          </>
+        );
+      }
+    }
+  })();
+
+  return (
+    <View style={[styles.turn, { backgroundColor: background }]} testID={`spot-on-step-${turn.step}`}>
+      <FocusedStatusBar style="light" />
+      <ScrollView
+        contentContainerStyle={[styles.turnPage, { paddingTop: insets.top + 8, paddingBottom: insets.bottom + 16 }]}
+        // The guess step holds still so a drag moves the needle, not the page,
+        // unless its content is taller than the screen (large text on a small
+        // phone): then it scrolls, so Lock it in can always be reached.
+        scrollEnabled={turn.step !== "guess" || overflows}
+        onLayout={(e) => setViewHeight(e.nativeEvent.layout.height)}
+        onContentSizeChange={(_, height) => setContentHeight(height)}
+        keyboardShouldPersistTaps="handled"
+      >
+        <View style={styles.turnBar}>
+          <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Go back" testID="spot-on-close" hitSlop={10} style={({ pressed }) => [styles.chip, pressed && styles.pressed]}>
+            <Ionicons name="close" size={22} color={c.word} />
+          </Pressable>
+          <Text style={styles.turnCount} testID="spot-on-turn-count">
+            Clue {turn.at + 1} of {turn.order.length}
+          </Text>
+          <View style={styles.chipSpace} />
+        </View>
+        {body}
+      </ScrollView>
+    </View>
+  );
+};
+
+/** Its children spring in, a little small to full size: the reveal's points. */
+const Pop = ({ children }: { children: ReactNode }) => {
+  const [grow] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    Animated.spring(grow, { toValue: 1, friction: 5, tension: 120, useNativeDriver: Platform.OS !== "web" }).start();
+  }, [grow]);
+  return (
+    <Animated.View style={[styles.pop, { opacity: grow, transform: [{ scale: grow.interpolate({ inputRange: [0, 1], outputRange: [0.8, 1] }) }] }]}>
+      {children}
+    </Animated.View>
+  );
+};
+
+const TeamBadge = ({ team }: { team: 0 | 1 }) => (
+  <View style={[styles.teamBadge, { backgroundColor: c.teams[team] }]} testID={`spot-on-team-badge-${team}`}>
+    <Ionicons name="flag" size={14} color={c.onTeam} />
+    <Text style={styles.teamBadgeText}>{TEAM_NAMES[team]}</Text>
+  </View>
+);
+
+const BigButton = ({
+  label,
+  icon,
+  onPress,
+  testID,
+  flex = false,
+  iconAfter = false,
+}: {
+  label: string;
+  icon: keyof typeof Ionicons.glyphMap;
+  onPress: () => void;
+  testID: string;
+  flex?: boolean;
+  iconAfter?: boolean;
+}) => (
+  <Pressable onPress={onPress} accessibilityRole="button" testID={testID} style={({ pressed }) => [styles.bigButton, flex && styles.grow, pressed && styles.pressed]}>
+    {iconAfter ? null : <Ionicons name={icon} size={22} color={c.onButton} />}
+    <Text style={styles.bigButtonText} numberOfLines={1}>
+      {label}
+    </Text>
+    {iconAfter ? <Ionicons name={icon} size={22} color={c.onButton} /> : null}
+  </Pressable>
+);
+
+// The scores after a lap.
+
+const Scores = ({
+  mode,
+  players,
+  teams,
+  bonus,
+  onAgain,
+  onSetup,
+  onBack,
+}: {
+  mode: SpotOnMode;
+  players: SpotOnPlayer[];
+  teams: readonly [TeamScore, TeamScore];
+  bonus: boolean;
+  onAgain: () => void;
+  onSetup: () => void;
+  onBack: () => void;
+}) => {
+  const t = useAppTheme();
+  const winner = winningTeam(teams);
+  const group = players.reduce((sum, p) => sum + p.score, 0);
+  // Everyone on the top score is highlighted, so a tie doesn't look like a win.
+  const top = Math.max(0, ...players.map((p) => p.score));
+  return (
+    <Screen title="Spot On" onBack={onBack} maxWidth={560}>
+      <View style={styles.page} testID="spot-on-scores">
+        {mode === "teams" ? (
+          <>
+            <Text style={[typography.title, { color: t.text }]} testID="spot-on-scores-title">
+              {winner === null ? "It's a draw!" : `${TEAM_NAMES[winner]} wins!`}
+            </Text>
+            {([0, 1] as const)
+              .slice()
+              .sort((a, b) => (winner === null ? a - b : a === winner ? -1 : b === winner ? 1 : 0))
+              .map((tm) => (
+                <View key={tm} style={[styles.teamCard, { borderColor: c.teams[tm], backgroundColor: t.card }]} testID={`spot-on-team-score-${tm}`}>
+                  <View style={styles.teamCardHead}>
+                    <TeamBadge team={tm} />
+                    <Text style={[styles.teamTotal, { color: t.text }]}>{teamTotal(teams[tm])}</Text>
+                  </View>
+                  {players
+                    .filter((p) => p.team === tm)
+                    .map((p, i) => (
+                      // eslint-disable-next-line react/no-array-index-key -- two players can share a name
+                      <View key={i} style={styles.scoreRow}>
+                        <Text style={[typography.body, styles.grow, { color: t.text }]} numberOfLines={1}>
+                          {p.name}
+                        </Text>
+                        <Text style={[styles.points, { color: t.text }]}>{p.score}</Text>
+                      </View>
+                    ))}
+                  {bonus || teams[tm].calls > 0 ? (
+                    <View style={styles.scoreRow}>
+                      <Text style={[typography.body, styles.grow, { color: t.muted }]}>Left or right calls</Text>
+                      <Text style={[styles.points, { color: t.muted }]}>{teams[tm].calls}</Text>
+                    </View>
+                  ) : null}
+                </View>
+              ))}
+          </>
+        ) : (
+          <>
+            <Text style={[typography.title, { color: t.text }]} testID="spot-on-scores-title">
+              Together you scored {pointCount(group)}
+            </Text>
+            <View style={[styles.card, { backgroundColor: t.card, borderColor: t.border }]} testID="spot-on-standings">
+              {spotStandings(players).map((p, i) => (
+                // eslint-disable-next-line react/no-array-index-key -- two players can share a name
+                <View key={i} style={[styles.scoreRow, top > 0 && p.score === top && styles.leader]}>
+                  <Text style={[styles.rank, { color: t.muted }]}>{i + 1}</Text>
+                  <Text style={[typography.body, styles.grow, { color: t.text }]} numberOfLines={1}>
+                    {p.name}
+                  </Text>
+                  <Text style={[styles.points, { color: t.text }]}>{p.score}</Text>
+                </View>
+              ))}
+              <Text style={[typography.caption, { color: t.muted }]}>Each player keeps the points their own clues scored.</Text>
+            </View>
+          </>
+        )}
+        <Pressable onPress={onAgain} accessibilityRole="button" testID="spot-on-again" style={({ pressed }) => [styles.start, { backgroundColor: t.primary }, pressed && styles.pressed]}>
+          <Text style={[styles.startText, { color: t.onPrimary }]}>Play another lap</Text>
+        </Pressable>
+        <Pressable onPress={onSetup} accessibilityRole="button" testID="spot-on-change" style={({ pressed }) => [styles.secondary, { backgroundColor: t.ghost }, pressed && styles.pressed]}>
+          <Text style={[styles.secondaryText, { color: t.text }]}>{mode === "teams" ? "Change teams" : "Change players"}</Text>
+        </Pressable>
+      </View>
+    </Screen>
+  );
+};
+
+const styles = StyleSheet.create({
+  pressed: { opacity: 0.75 },
+  grow: { flex: 1 },
+  page: { gap: 14, paddingBottom: 24 },
+  card: { gap: 10, padding: 16, borderRadius: 20, borderWidth: 1 },
+  hero: { gap: 14, padding: 18, borderRadius: 24 },
+  heroTitle: { fontFamily: fonts.display, fontSize: 20, color: c.word },
+  howRow: { flexDirection: "row", alignItems: "flex-start", gap: 10 },
+  howNumber: { width: 24, height: 24, borderRadius: 12, backgroundColor: c.button, alignItems: "center", justifyContent: "center" },
+  howNumberText: { fontFamily: fonts.display, fontSize: 14, color: c.onButton },
+  howText: { flex: 1, fontSize: 15, lineHeight: 21, fontWeight: "600", color: c.hint },
+  segment: { flexDirection: "row", padding: 4, borderRadius: 18, gap: 4 },
+  segmentOption: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, minHeight: 44, borderRadius: 14 },
+  segmentText: { fontFamily: fonts.display, fontSize: 16 },
+  headRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+  smallButton: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: 44, paddingHorizontal: 12, borderRadius: 20, borderWidth: 1.5 },
+  smallButtonText: { fontFamily: fonts.display, fontSize: 14 },
+  list: { gap: 8 },
+  player: { flexDirection: "row", alignItems: "center", gap: 4, minHeight: 56, paddingLeft: 4, paddingRight: 4, borderRadius: 16, borderWidth: 1.5 },
+  teamTarget: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
+  teamChip: { width: 38, height: 38, borderRadius: 19, alignItems: "center", justifyContent: "center" },
+  teamChipText: { fontFamily: fonts.display, fontSize: 17, color: c.onTeam },
+  seat: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
+  seatText: { fontFamily: fonts.display, fontSize: 16 },
+  nameInput: { flex: 1, minHeight: 44, fontFamily: fonts.display, fontSize: 16, paddingVertical: 10 },
+  points: { minWidth: 24, textAlign: "right", fontFamily: fonts.display, fontSize: 20, fontVariant: ["tabular-nums"] },
+  remove: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
+  addRow: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, minHeight: 48, borderRadius: 16, borderWidth: 1.5, borderStyle: "dashed" },
+  addText: { fontFamily: fonts.display, fontSize: 15 },
+  toggleRow: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 52, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 16, borderWidth: 1 },
+  track: { width: 46, height: 28, borderRadius: 14, padding: 3, justifyContent: "center" },
+  knob: { width: 22, height: 22, borderRadius: 11, backgroundColor: c.word },
+  knobOn: { alignSelf: "flex-end" },
+  footer: { width: "100%", maxWidth: 560, alignSelf: "center", paddingTop: 10, paddingHorizontal: 16, borderTopWidth: StyleSheet.hairlineWidth },
+  start: { minHeight: 56, borderRadius: 28, alignItems: "center", justifyContent: "center", paddingHorizontal: 20 },
+  startText: { fontFamily: fonts.display, fontSize: 18 },
+  secondary: { minHeight: 48, borderRadius: 24, alignItems: "center", justifyContent: "center", paddingHorizontal: 20 },
+  secondaryText: { fontFamily: fonts.display, fontSize: 15.5 },
+  scoreRow: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 28 },
+  leader: { marginHorizontal: -8, paddingHorizontal: 8, paddingVertical: 6, borderRadius: 12, borderWidth: 2, borderColor: c.band3, backgroundColor: c.leaderTint },
+  rank: { width: 20, fontFamily: fonts.display, fontSize: 15, fontVariant: ["tabular-nums"] },
+  teamCard: { gap: 8, padding: 16, borderRadius: 20, borderWidth: 2 },
+  teamCardHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  teamTotal: { fontFamily: fonts.display, fontSize: 40, fontVariant: ["tabular-nums"] },
+  turn: { flex: 1 },
+  turnPage: { flexGrow: 1, width: "100%", maxWidth: 560, alignSelf: "center", paddingHorizontal: 20, gap: 16 },
+  turnBar: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", minHeight: 44 },
+  chip: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", backgroundColor: c.chip },
+  chipSpace: { width: 44 },
+  turnCount: { fontFamily: fonts.display, fontSize: 15, color: c.hint },
+  middle: { flex: 1, alignItems: "center", justifyContent: "center", gap: 14 },
+  kicker: { fontFamily: fonts.display, fontSize: 18, color: c.hint, textAlign: "center" },
+  bigName: { fontFamily: fonts.display, fontSize: 52, lineHeight: 58, color: c.word, textAlign: "center" },
+  headline: { fontFamily: fonts.display, fontSize: 28, lineHeight: 34, color: c.word, textAlign: "center" },
+  prompt: { fontFamily: fonts.display, fontSize: 20, lineHeight: 26, color: c.word, textAlign: "center" },
+  note: { fontSize: 15, lineHeight: 21, fontWeight: "600", color: c.hint, textAlign: "center" },
+  rule: { fontSize: 14, lineHeight: 20, fontWeight: "700", color: c.hint, textAlign: "center", paddingHorizontal: 12, paddingVertical: 10, borderRadius: 12, backgroundColor: c.chip, overflow: "hidden" },
+  secretTag: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 14, backgroundColor: c.chip },
+  secretTagText: { fontFamily: fonts.display, fontSize: 14, color: c.word },
+  pairCard: { alignSelf: "stretch", alignItems: "center", gap: 6, padding: 14, borderRadius: 18, backgroundColor: c.chip, marginTop: 8 },
+  pairLabel: { fontSize: 12.5, fontWeight: "700", color: c.faint, textTransform: "uppercase", letterSpacing: 0.6 },
+  pairText: { fontFamily: fonts.display, fontSize: 20, color: c.word, textAlign: "center" },
+  bigButton: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 10, minHeight: 60, paddingHorizontal: 20, borderRadius: 30, backgroundColor: c.button },
+  bigButtonText: { flexShrink: 1, fontFamily: fonts.display, fontSize: 19, color: c.onButton },
+  callRow: { flexDirection: "row", gap: 12 },
+  teamBadge: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 14 },
+  teamBadgeText: { fontFamily: fonts.display, fontSize: 15, color: c.onTeam },
+  resultTitle: { fontFamily: fonts.display, fontSize: 44, lineHeight: 50, color: c.button, textAlign: "center" },
+  resultPoints: { fontFamily: fonts.display, fontSize: 28, color: c.word, textAlign: "center" },
+  callResult: { fontFamily: fonts.display, fontSize: 17, textAlign: "center" },
+  tallyLabel: { fontSize: 12.5, fontWeight: "700", color: c.faint, textTransform: "uppercase", letterSpacing: 0.6, marginBottom: -6 },
+  tally: { flexDirection: "row", gap: 10 },
+  tallyChip: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 16 },
+  tallyText: { fontFamily: fonts.display, fontSize: 17, color: c.onTeam },
+  pop: { alignItems: "center", gap: 4 },
+  pill: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 44, paddingHorizontal: 18, borderRadius: 22, borderWidth: 1, borderColor: c.pillEdge, backgroundColor: c.card },
+  pillText: { fontSize: 14.5, fontWeight: "700", color: c.word },
+});

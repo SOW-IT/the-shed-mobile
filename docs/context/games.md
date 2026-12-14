@@ -4,8 +4,8 @@ Short single-player games you can play anywhere, even offline, each with a
 leaderboard for everyone at SOW. This context owns the games, each person's
 best and the leaderboards. Games are opened from the offline screen, Games and
 the [World](./world.md)'s arcade; the Café's table games belong to the World.
-Guess!, a party game for a room, has its own Party games section under them
-in the Games list, with no leaderboard.
+Guess! and Spot On, party games for a room, have their own Party games
+section under them in the Games list, with no leaderboard.
 
 ## Language
 
@@ -56,7 +56,7 @@ _Avoid_: guest (in the code that can also mean signed in with no SOW profile)
 
 **Party game**:
 A game for a room around one phone, played offline with no leaderboard. Its
-own section of the Games list, below the arcade games. Guess! is the first.
+own section of the Games list, below the arcade games: Guess! and Spot On.
 _Avoid_: arcade game (that's the single-player ones), group game
 
 **Turn** (Guess!):
@@ -70,6 +70,41 @@ A list of words a turn draws from, written for SOW and bundled with the app.
 A word that has shown, answered or not, doesn't come up twice in one sitting
 until the whole deck has.
 _Avoid_: category, pack
+
+**Spot On**:
+The party game where the clue-giver alone sees a secret spot on a scale
+between two words (Cold to Hot), hides it, says a clue and passes the phone;
+the others set the needle where they think the spot is. `spot-on` in ids,
+`spotOn` in code. Everyone plays together, or two teams take turns.
+_Avoid_: Wavelength (a board game's name), dial (in copy)
+
+**Clue-giver** (Spot On):
+The player whose turn it is: the only one to see the spot. In Everyone mode
+each player is the clue-giver once a lap; in Teams mode a smaller team's
+players take turns at its extra clues, so both teams give as many (Lap).
+_Avoid_: psychic, leader
+
+**Scale** (Spot On):
+The pair of words a turn is about, one at each end, and the bar between them
+from 0 to 100. About 80 bundled pairs; a pair doesn't come up twice in a
+sitting until every one has, and the clue-giver may swap it once a turn.
+_Avoid_: card, spectrum
+
+**Target** (Spot On):
+The bands round the secret spot: within 4 scores 4, within 12 scores 3,
+within 20 scores 2. Shown to the clue-giver, then hidden until the reveal.
+_Avoid_: zone (in copy)
+
+**Lap** (Spot On):
+Every player giving one clue (in Teams mode, as many clues each team as the
+larger team has players), then the scores.
+_Avoid_: round
+
+**Left or right bonus** (Spot On, Teams mode):
+After a team locks in its guess, the other team calls whether the spot is
+left or right of it, for 1 point; nothing on a bullseye. A setting, on by
+default.
+_Avoid_: steal
 
 **Best**:
 A person's highest score in one game, the only score the leaderboard keeps for

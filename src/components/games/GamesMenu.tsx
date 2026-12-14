@@ -327,6 +327,7 @@ export const GameRows = ({
   onGarden,
   onCafe,
   onGuess,
+  onSpotOn,
   online,
   nameOf = shortName,
   rowStyle,
@@ -337,6 +338,8 @@ export const GameRows = ({
   onCafe?: () => void;
   /** Opens Guess!, the forehead word game for a room; left out over the World, like Café Games. */
   onGuess?: () => void;
+  /** Opens Spot On, the party game of guessing a secret spot on a scale; left out with Guess!. */
+  onSpotOn?: () => void;
   online?: number;
   /** How players' names show: the World's Names setting. */
   nameOf?: (name: string) => string;
@@ -402,6 +405,15 @@ export const GameRows = ({
             onPress={onGuess}
             testID="games-open-guess"
           />
+          {onSpotOn ? (
+            <MenuRow
+              icon="locate"
+              title="Spot On"
+              detail="One player hides a secret spot on a scale and gives a clue. Everyone else finds it. For a room, offline."
+              onPress={onSpotOn}
+              testID="games-open-spot-on"
+            />
+          ) : null}
         </Animated.View>
       ) : null}
       {waiting > 0 && !signedOut ? (
@@ -437,7 +449,7 @@ export const GamesMenu = ({
   board: heldBoard,
   onBoard,
 }: {
-  onOpen: (target: GameId | "cafe" | "guess") => void;
+  onOpen: (target: GameId | "cafe" | "guess" | "spot-on") => void;
   onBack?: () => void;
   intro?: ReactNode;
   /** Opens the World; left out where it can't open (offline). */
@@ -504,7 +516,7 @@ export const GamesMenu = ({
         {signedOut ? <GuestSignIn /> : null}
         <View style={[styles.panel, blurBehind]}>
           <GamesPanelHeader title="Games" />
-          <GameRows onOpen={onOpen} onGarden={garden} onCafe={() => onOpen("cafe")} onGuess={() => onOpen("guess")} online={online} nameOf={nameOf} />
+          <GameRows onOpen={onOpen} onGarden={garden} onCafe={() => onOpen("cafe")} onGuess={() => onOpen("guess")} onSpotOn={() => onOpen("spot-on")} online={online} nameOf={nameOf} />
         </View>
       </ScrollView>
       <OnlineBanner />
