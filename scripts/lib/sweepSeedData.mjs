@@ -340,6 +340,16 @@ export const CAVERNS_FOUR_IOS_PERSON = 252;
 export const MAP_LAYOUTS_PERSON = 253;
 export const MAP_LAYOUTS_IOS_PERSON = 254;
 export const CAVERNS_FOUR_LEVEL = 62;
+// The Lantern Camp check's fighters (plains-cave-camp, web and iOS): Lv. 60 Warriors, high enough to teleport to the camp
+// and to buy from Wilfred's Lv. 60 list, in Sunforged with Grand Elixirs for the walk through The Caverns 2's gate and
+// back, and CAVE_CAMP_COINS each: the web check buys a Sunforged helmet and sells it back for half each run, so it
+// costs half the helmet a run, and the coins last verify's most runs (MAX_REPEAT): 2,000 ran out on the 14th (CodeRabbit
+// on #951). After UPGRADE_CHOOSERS' last (271).
+export const CAVE_CAMP_PERSON = 272;
+export const CAVE_CAMP_IOS_PERSON = 273;
+/** GEAR["sunforged-helmet"].price, which the test pins. */
+export const CAVE_CAMP_HELMET = 280;
+export const CAVE_CAMP_COINS = CAVE_CAMP_HELMET + (MAX_REPEAT - 1) * (CAVE_CAMP_HELMET - Math.floor(CAVE_CAMP_HELMET / 2));
 const CAVERNS_FOUR_KIT = {
   gear: { "sunforged-greatsword": 1, "sunforged-helmet": 1, "sunforged-plate": 1 },
   equipped: { sword: "sunforged-greatsword", helmet: "sunforged-helmet", body: "sunforged-plate" },
@@ -490,6 +500,7 @@ const plainsRows = (now) => [
   plainsRow(person(DESERT_PERSON).email, now, { kills: 900, level: 50, job: "warrior", gear: { "dragonslayer-greatsword": 1, "dragonscale-helmet": 1, "dragonscale-plate": 1 }, equipped: { sword: "dragonslayer-greatsword", helmet: "dragonscale-helmet", body: "dragonscale-plate" }, classQuest: { doneAt: 0 }, jobSince: now - DAY }),
   ...[CAVERNS_PERSON, CAVERNS_IOS_PERSON].map((i) => plainsRow(person(i).email, now, { kills: 900, ...BOSS_FIGHTER_POTIONS, level: CAVERNS_LEVEL, job: "warrior", ...CAVERNS_KIT, classQuest: { doneAt: 0 }, jobSince: now - DAY })),
   ...[CRYSTAL_SPIDER_FIGHTER, CAVERNS_FOUR_IOS_PERSON].map((i) => plainsRow(person(i).email, now, { kills: 900, ...BOSS_FIGHTER_POTIONS, level: CAVERNS_FOUR_LEVEL, job: "warrior", ...CAVERNS_FOUR_KIT, jobSkills: WARRIOR_MAXED, classQuest: { doneAt: 0 }, jobSince: now - DAY })),
+  ...[CAVE_CAMP_PERSON, CAVE_CAMP_IOS_PERSON].map((i) => plainsRow(person(i).email, now, { kills: 900, ...BOSS_FIGHTER_POTIONS, level: 60, job: "warrior", gear: { "sunforged-greatsword": 1, "sunforged-plate": 1 }, equipped: { sword: "sunforged-greatsword", body: "sunforged-plate" }, classQuest: { doneAt: 0 }, jobSince: now - DAY })),
   ...[CAVERNS_DEEP_PERSON, CAVERNS_DEEP_IOS_PERSON].map((i) => plainsRow(person(i).email, now, { kills: 900, ...BOSS_FIGHTER_POTIONS, level: CAVERNS_DEEP_LEVEL, job: "warrior", ...CAVERNS_DEEP_KIT, classQuest: { doneAt: 0 }, jobSince: now - DAY })),
   plainsRow(person(OUTPOST_BUYER).email, now, { kills: 900, ...OUTPOST_LEVEL, jobSince: now - DAY }),
   plainsRow(person(OUTPOST_WALKER).email, now, { kills: 900, ...OUTPOST_LEVEL, level: 28, spoils: {}, jobSince: now - DAY }),
@@ -560,7 +571,10 @@ export const bulkRows = ({ now, year, hasTable = () => true, versionedBoards = t
     // The admin's home, furnished with one of each seat, and a second chair
     // still in the tray to drag out. Bought, so the wallet has the 150 coins
     // every new player starts with.
-    worldWallets: [{ email: admin, balance: 150, earnedDay: "2000-01-01", earnedToday: 0, items: { chair: 2, beanbag: 1, sofa: 1, bed: 1 }, wallpapers: [] }],
+    worldWallets: [
+      { email: admin, balance: 150, earnedDay: "2000-01-01", earnedToday: 0, items: { chair: 2, beanbag: 1, sofa: 1, bed: 1 }, wallpapers: [] },
+      ...[CAVE_CAMP_PERSON, CAVE_CAMP_IOS_PERSON].map((i) => ({ email: person(i).email, balance: CAVE_CAMP_COINS, earnedDay: "2000-01-01", earnedToday: 0, items: {}, wallpapers: [] })),
+    ],
     worldHomes: [seededHome(admin, now)],
     devotionals: devotionalRows(now),
     // The admin's games against the leader, for the profile's head to head:

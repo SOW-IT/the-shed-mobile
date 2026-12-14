@@ -86,7 +86,7 @@ import { InviteCard, KnockCard } from "./InviteCard";
 import { nextExpiry, settleWatched, visitButton, visitStateOf, type Watched } from "./visitAsk";
 import { ShopPanel } from "./Shop";
 import { KEEPER_JOB, KEEPERS, type Keeper } from "./shopTabs";
-import { fieldKeeperIn } from "@shared/plainsShops";
+import { fieldKeeperIdIn, fieldKeeperIn } from "@shared/plainsShops";
 import { api } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
 import { gameLabel, gameToWatch, playingByPerson } from "./cafe";
@@ -228,6 +228,7 @@ const PLACE_MARKS: Record<Place, keyof typeof Ionicons.glyphMap> = {
   caverns2: "map",
   caverns3: "map",
   caverns4: "map",
+  cavecamp: "flame",
   home: "home",
   backyard: "flower",
 };
@@ -1981,11 +1982,13 @@ export const WorldScreen = ({
       onBlocked={() => setChatFresh((n) => n + 1)}
     />
   );
+  const fieldKeeper = fieldKeeperIdIn(world.place);
   const openFieldShop = useCallback(() => {
+    if (fieldKeeper === null) return;
     setPerson(null);
-    setShopKeeper("danielkim");
+    setShopKeeper(fieldKeeper);
     setShopOpen(true);
-  }, []);
+  }, [fieldKeeper]);
   const shopPanel = (
     <ShopPanel
       open={shopOpen}
