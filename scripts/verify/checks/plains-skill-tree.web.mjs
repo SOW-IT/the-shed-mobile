@@ -17,6 +17,7 @@ import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
 import { person, SKILLS_CLASSED, UPGRADE_CASTER, UPGRADE_CHOOSERS, UPGRADE_LOCKED } from "../../lib/sweepSeedData.mjs";
 import { settledTop } from "../../lib/settledTop.mjs";
+import { installPlainsScale } from "../../lib/plainsZoom.mjs";
 
 const arg = (name) => {
   const index = process.argv.indexOf(`--${name}`);
@@ -56,6 +57,7 @@ const expect = async (page, what, ok) => {
 
 const signIn = async (who, viewport) => {
   const page = await (await browser.newContext({ ...PINNED, viewport, deviceScaleFactor: 2 })).newPage();
+  await installPlainsScale(page);
   page.setDefaultTimeout(TIMEOUT_MS);
   await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(person(who).email)}&secret=${encodeURIComponent(SECRET)}`);
   await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
@@ -111,7 +113,7 @@ const nearest = ({ tilt }) => {
   const field = document.querySelector('[data-testid="plains"]')?.getBoundingClientRect();
   const me = document.querySelector('[data-testid="plains-me"]')?.getBoundingClientRect();
   if (!field || !me) return null;
-  const k = Math.max(44, Math.min(84, field.height / 6.5));
+  const k = window.plainsScale(field.width, field.height);
   const away = [...document.querySelectorAll('[data-testid="plains-monster"], [data-testid="plains-monster-locked"]')].map((node) => {
     const at = node.getBoundingClientRect();
     const dx = (at.left - me.left) / k;

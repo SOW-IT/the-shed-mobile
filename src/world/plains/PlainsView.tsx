@@ -15,7 +15,7 @@ import { slotsFor } from "@shared/plainsHud";
 import type { SeenFighter, SeenMonster } from "@shared/plainsRoom";
 import type { EmoteId, Look } from "@shared/world";
 import { garden, gold, hud, plains as colours, tiles } from "../palette";
-import { depthOf, inView, originCamera, plainsCamera, sightAround, sightCell, TILT, type PlainsCamera } from "./plainsCamera";
+import { depthOf, inView, originCamera, plainsCamera, plainsSight, sightAround, sightCell, TILT, type PlainsCamera } from "./plainsCamera";
 import { useBatterySaver, useWorldSetting } from "../settings";
 import { FIREBALL_BURST_MS, FIREBALL_FLIGHT_MS, isGroundZone, zoneLasts } from "./fieldEffects";
 import { BANNER_MS, usePlainsRoom, type Effect, type FieldView } from "./usePlainsRoom";
@@ -2390,7 +2390,8 @@ const NO_MINIMAP_ROSTER: MinimapRoster = { monsters: [], bosses: [], others: [] 
 const minimapDotsOf = (cam: PlainsCamera | null, view: FieldView | null, size: number, art: MapBox): MinimapDots => {
   if (!cam || !view) return NO_DOTS;
   const k = minimapScale(size, art);
-  const sight = { width: cam.width / cam.k, depth: cam.height / (cam.k * TILT) };
+  const seen = plainsSight(cam.width, cam.height);
+  const sight = { width: seen.across, depth: seen.deep };
   const sightAt = minimapDot(k, art, cam.focus.x - sight.width / 2, cam.focus.z - sight.depth / 2);
   return {
     step: Math.floor(view.now / MINIMAP_STEP_MS),

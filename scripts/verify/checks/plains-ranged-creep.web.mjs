@@ -4,6 +4,7 @@ import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
 import { CREEP_ARCHER, person } from "../../lib/sweepSeedData.mjs";
+import { installPlainsScale } from "../../lib/plainsZoom.mjs";
 
 const arg = (name) => {
   const index = process.argv.indexOf(`--${name}`);
@@ -37,7 +38,7 @@ const sight = ({ tilt, target }) => {
   const field = document.querySelector('[data-testid="plains"]')?.getBoundingClientRect();
   const me = document.querySelector('[data-testid="plains-me"]')?.getBoundingClientRect();
   if (!field || !me) return null;
-  const k = Math.max(44, Math.min(84, field.height / 6.5));
+  const k = window.plainsScale(field.width, field.height);
   const away = (node) => {
     const at = node.getBoundingClientRect();
     const dx = (at.left - me.left) / k;
@@ -56,7 +57,7 @@ const follow = ({ tilt }) => {
   const me = document.querySelector('[data-testid="plains-me"]')?.getBoundingClientRect();
   if (!node || !node.isConnected || node.dataset.testid !== "plains-monster-locked") return { lost: true, distance: Infinity, hp: null };
   if (!field || !me) return null;
-  const k = Math.max(44, Math.min(84, field.height / 6.5));
+  const k = window.plainsScale(field.width, field.height);
   const at = node.getBoundingClientRect();
   const fill = node.querySelector('[style*="width: "][style*="%"]');
   return { lost: false, distance: Math.hypot((at.left - me.left) / k, (at.top - me.top) / (k * tilt)), hp: fill ? parseFloat(fill.style.width) : null };
@@ -84,6 +85,7 @@ const keysToward = (near) => [Math.abs(near.dx) > 0.4 ? (near.dx > 0 ? "ArrowRig
 
 try {
   const page = await (await browser.newContext({ ...PINNED, viewport: { width: 900, height: 430 }, deviceScaleFactor: 2 })).newPage();
+  await installPlainsScale(page);
   page.setDefaultTimeout(TIMEOUT_MS);
   await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(email)}&secret=${encodeURIComponent(SECRET)}`);
   await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
@@ -120,7 +122,7 @@ try {
           const field = document.querySelector('[data-testid="plains"]')?.getBoundingClientRect();
           const me = document.querySelector('[data-testid="plains-me"]')?.getBoundingClientRect();
           if (!field || !me) return false;
-          const k = Math.max(44, Math.min(84, field.height / 6.5));
+          const k = window.plainsScale(field.width, field.height);
           const all = [...document.querySelectorAll('[data-testid="plains-monster"]')].map((node) => {
             const at = node.getBoundingClientRect();
             return Math.hypot((at.left - me.left) / k, (at.top - me.top) / (k * tilt));
