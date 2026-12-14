@@ -5,7 +5,7 @@ import { monthGrid } from "../../shared/calendar";
 import { growth } from "../../shared/farm";
 import { memberNameMatch, nameMatch, nameWords } from "../../shared/mergeSuggestions";
 import { gainExp, MAX_LEVEL, maxHp, MONSTERS, settledProgress } from "../../shared/plains";
-import { canEquip, swordDamage } from "../../shared/plainsGear";
+import { canEquip, GEAR, sellPrice, swordDamage } from "../../shared/plainsGear";
 import { basicShareOf, classLearnedOf, critMultiplierOf, healCircle, jobPoints, jobPointsLeft, upgradeState } from "../../shared/plainsJobs";
 import { POTION_CARRY_MAX, POTIONS } from "../../shared/plainsPotions";
 import { pointsLeft } from "../../shared/plainsSkills";
@@ -72,6 +72,7 @@ import {
   DESERT_PERSON,
   OUTPOST_BUYER,
   CAVE_CAMP_COINS,
+  CAVE_CAMP_HELMET,
   CAVE_CAMP_IOS_PERSON,
   CAVE_CAMP_PERSON,
   OUTPOST_WALKER,
@@ -432,6 +433,15 @@ describe("the Lantern Camp check's fighters", () => {
       const { email } = person(who);
       expect(rows().plainsProfiles.find((profile) => profile.email === email)).toMatchObject({ level: 60, job: "warrior", equipped: { sword: "sunforged-greatsword", body: "sunforged-plate" } });
       expect(rows().worldWallets.find((wallet) => wallet.email === email)).toMatchObject({ balance: CAVE_CAMP_COINS });
+    }
+  });
+
+  test("the web check's wallet lasts verify's most runs, each buying a Sunforged helmet and selling it back", () => {
+    expect(CAVE_CAMP_HELMET).toBe(GEAR["sunforged-helmet"].price);
+    let coins = CAVE_CAMP_COINS;
+    for (let run = 1; run <= MAX_REPEAT; run++) {
+      expect(coins, `run ${run}`).toBeGreaterThanOrEqual(CAVE_CAMP_HELMET);
+      coins += sellPrice("sunforged-helmet") - CAVE_CAMP_HELMET;
     }
   });
 });

@@ -337,11 +337,14 @@ export const MAP_LAYOUTS_IOS_PERSON = 254;
 export const CAVERNS_FOUR_LEVEL = 62;
 // The Lantern Camp check's fighters (plains-cave-camp, web and iOS): Lv. 60 Warriors, high enough to teleport to the camp
 // and to buy from Wilfred's Lv. 60 list, in Sunforged with Grand Elixirs for the walk through The Caverns 2's gate and
-// back, and CAVE_CAMP_COINS each: the web check buys a Sunforged helmet (280) and sells it back (140) each run.
-// After UPGRADE_CHOOSERS' last (271).
+// back, and CAVE_CAMP_COINS each: the web check buys a Sunforged helmet and sells it back for half each run, so it
+// costs half the helmet a run, and the coins last verify's most runs (MAX_REPEAT): 2,000 ran out on the 14th (CodeRabbit
+// on #951). After UPGRADE_CHOOSERS' last (271).
 export const CAVE_CAMP_PERSON = 272;
 export const CAVE_CAMP_IOS_PERSON = 273;
-export const CAVE_CAMP_COINS = 2000;
+/** GEAR["sunforged-helmet"].price, which the test pins. */
+export const CAVE_CAMP_HELMET = 280;
+export const CAVE_CAMP_COINS = CAVE_CAMP_HELMET + (MAX_REPEAT - 1) * (CAVE_CAMP_HELMET - Math.floor(CAVE_CAMP_HELMET / 2));
 const CAVERNS_FOUR_KIT = {
   gear: { "sunforged-greatsword": 1, "sunforged-helmet": 1, "sunforged-plate": 1 },
   equipped: { sword: "sunforged-greatsword", helmet: "sunforged-helmet", body: "sunforged-plate" },
