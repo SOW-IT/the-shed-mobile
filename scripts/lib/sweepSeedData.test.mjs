@@ -65,6 +65,9 @@ import {
   MOUNTAINS_IOS_PERSON,
   DESERT_PERSON,
   OUTPOST_BUYER,
+  CAVE_CAMP_COINS,
+  CAVE_CAMP_IOS_PERSON,
+  CAVE_CAMP_PERSON,
   OUTPOST_WALKER,
   OUTPOST_IOS_PERSON,
   OUTPOST_SPARES,
@@ -214,7 +217,7 @@ describe("the backyard", () => {
 
 describe("the Plains checks' fighters", () => {
   test("each check signs in as its own fighter, so checks sharing one backend never move each other's gear, HP or potions", () => {
-    const fighters = [BAG_EQUIP_PERSON, BEACH_PERSON, HIGHLANDS_PERSON, FENCE_PERSON, CLASSED_PERSON, CREEP_ARCHER, POTION_PERSON, HP_WATCHER, ...HURT_PEOPLE, ...FOUNTAIN_PEOPLE, LEVEL_UP_WATCHER, ...LEVEL_UP_PEOPLE, MAP_ZOOM_PERSON, ...HEAL_PAIRS.flatMap(({ mage, friend }) => [mage, friend]), SKILLS_BEGINNER, SKILLS_CLASSED, SKILLS_SPENDER, SKILLS_MAXED, QUEST_KILLER, KIT_PERSON, KIT_BEGINNER, ...UPGRADE_CHOOSERS, UPGRADE_LOCKED, UPGRADE_CASTER, UPGRADE_WARPER, UPGRADE_NOVA, UPGRADE_TRIPLE, UPGRADE_PIERCER, UPGRADE_STABBER, UPGRADE_BACKSTABBER, UPGRADE_CRUSHER, UPGRADE_WHIRLER, BOSS_MONKEY_FIGHTER, BOSS_BULL_FIGHTER, RUINS_PERSON, BOSS_GOLEM_FIGHTER, RUINS_IOS_PERSON, MOUNTAINS_PERSON, BOSS_YETI_FIGHTER, MOUNTAINS_IOS_PERSON, TOP_GEAR_PERSON, TOP_GEAR_IOS_PERSON, DESERT_PERSON, CAVERNS_PERSON, CAVERNS_IOS_PERSON, OUTPOST_BUYER, OUTPOST_WALKER, OUTPOST_IOS_PERSON, ...FLYERS_PEOPLE, ...BONFIRE_PEOPLE, ...CHARGE_PEOPLE];
+    const fighters = [BAG_EQUIP_PERSON, BEACH_PERSON, HIGHLANDS_PERSON, FENCE_PERSON, CLASSED_PERSON, CREEP_ARCHER, POTION_PERSON, HP_WATCHER, ...HURT_PEOPLE, ...FOUNTAIN_PEOPLE, LEVEL_UP_WATCHER, ...LEVEL_UP_PEOPLE, MAP_ZOOM_PERSON, ...HEAL_PAIRS.flatMap(({ mage, friend }) => [mage, friend]), SKILLS_BEGINNER, SKILLS_CLASSED, SKILLS_SPENDER, SKILLS_MAXED, QUEST_KILLER, KIT_PERSON, KIT_BEGINNER, ...UPGRADE_CHOOSERS, UPGRADE_LOCKED, UPGRADE_CASTER, UPGRADE_WARPER, UPGRADE_NOVA, UPGRADE_TRIPLE, UPGRADE_PIERCER, UPGRADE_STABBER, UPGRADE_BACKSTABBER, UPGRADE_CRUSHER, UPGRADE_WHIRLER, BOSS_MONKEY_FIGHTER, BOSS_BULL_FIGHTER, RUINS_PERSON, BOSS_GOLEM_FIGHTER, RUINS_IOS_PERSON, MOUNTAINS_PERSON, BOSS_YETI_FIGHTER, MOUNTAINS_IOS_PERSON, TOP_GEAR_PERSON, TOP_GEAR_IOS_PERSON, DESERT_PERSON, CAVERNS_PERSON, CAVERNS_IOS_PERSON, OUTPOST_BUYER, OUTPOST_WALKER, OUTPOST_IOS_PERSON, ...FLYERS_PEOPLE, ...BONFIRE_PEOPLE, ...CHARGE_PEOPLE, CAVE_CAMP_PERSON, CAVE_CAMP_IOS_PERSON];
     expect(new Set(fighters).size).toBe(fighters.length);
   });
 
@@ -414,6 +417,16 @@ describe("the Plains checks' fighters", () => {
     const row = rows().plainsProfiles.find((profile) => profile.email === person(BAG_EQUIP_PERSON).email);
     expect(row).toMatchObject({ level: 4, gear: { "bronze-sword": 1 }, equipped: { sword: "bronze-sword" } });
     expect(row.hp).toBeUndefined();
+  });
+});
+
+describe("the Lantern Camp check's fighters", () => {
+  test("Lv. 60 Warriors in what they can wear, with coins for Wilfred's Lv. 60 list and their own wallets", () => {
+    for (const who of [CAVE_CAMP_PERSON, CAVE_CAMP_IOS_PERSON]) {
+      const { email } = person(who);
+      expect(rows().plainsProfiles.find((profile) => profile.email === email)).toMatchObject({ level: 60, job: "warrior", equipped: { sword: "sunforged-greatsword", body: "sunforged-plate" } });
+      expect(rows().worldWallets.find((wallet) => wallet.email === email)).toMatchObject({ balance: CAVE_CAMP_COINS });
+    }
   });
 });
 

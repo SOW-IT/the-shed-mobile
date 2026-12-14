@@ -1827,7 +1827,8 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     layout: CAVE_CAMP.layout,
     recommended: [50, null],
     monsters: [],
-    start: CAVE_CAMP.at(22.8, 6.6),
+    // A teleport sets you down by the campfire, with Wilfred's stall in view.
+    start: CAVE_CAMP.at(11.4, 9.2),
     // Back to The Caverns 1 the way you came in, on to The Caverns 2 across the chamber.
     portals: [
       { to: "caverns1", ...CAVE_CAMP.at(25.2, 8), side: "E", title: "The Caverns 1" },
