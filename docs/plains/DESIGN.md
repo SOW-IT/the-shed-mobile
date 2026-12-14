@@ -2686,6 +2686,12 @@ gates and the bridge. All five are round 1, built as drawn in `layouts.mjs`.
   over The Forest 3's start), from the trees and blocks the page traces (`plainsTrace` now says the trees too).
   `plains-map-layouts` covers all seven redrawn maps, on web and iOS, each as its own Lv. 15 Warrior (people 253 and
   254); the iOS check visits each map through `flows/plains-map-visit.yaml`.
+- **The fields are stand-ins.** The Gemini image quota ran out on 14 Dec until about Sun 20 Dec, and Daniel said
+  "Ship stand-ins now": `scripts/plains-field-standins.mjs` draws each from the same plan as its guide
+  (`fieldPlan` in `plainsFieldGuide.mjs`), so every thicket, the Great Tree's roots, the rock pool and the inlet sit
+  exactly on their blocks, in the banded style of the fields they replaced. The Beach 2's whole 5-unit gap between
+  its inlet blocks is plank bridge, since all of it can be walked. A follow-up PR paints them with agy over their
+  guides (`docs/plains/art/guides/README.md`, "Stand-ins still to paint", has the prompts).
 
 ## Next agent: start here
 
