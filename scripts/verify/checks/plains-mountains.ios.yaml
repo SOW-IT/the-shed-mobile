@@ -100,21 +100,24 @@ appId: au.org.sow.theshed
 - takeScreenshot: "${OUT}/check-plains-mountains-3-later"
 # The World map held sideways, as it is seen while playing: tapped open from the minimap, as it opens (round The
 # Mountains 3) and with the whole island showing, then closed. By point, as above: the minimap, "Show the whole map" and
-# the close button. The Garden coming at the end proves it closed.
+# the close button. The map fills the screen (Daniel, 14 Dec), so its buttons sit in the screen's corners: "Show the
+# whole map" at the bottom right of the field (the phone's bottom left) and the X at the top right (the phone's bottom
+# right), each inside the safe area. The field after the X, and the Garden at the end, prove it closed.
 - tapOn:
     point: "88%, 14%"
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: "${OUT}/check-plains-mountains-world-map-sideways"
 - tapOn:
-    point: "15%, 87%"
+    point: "7%, 91%"
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: "${OUT}/check-plains-mountains-world-map-sideways-whole"
 - tapOn:
-    point: "87%, 89%"
+    point: "93%, 91%"
 - waitForAnimationToEnd:
     timeout: 3000
+- takeScreenshot: "${OUT}/check-plains-mountains-world-map-sideways-closed"
 # Back to the Garden, so the fighter is saved there.
 - tapOn:
     point: "91%, 89%"

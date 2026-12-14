@@ -1,6 +1,5 @@
 import { describe, expect, test } from "vitest";
 import { PLAINS } from "../../../shared/plains";
-import { mapWindowHeight } from "./hudLayout";
 import { HEIGHT, type MapPlace, REGIONS, SPOTS, WIDTH } from "./worldMapLayout";
 import {
   type Box,
@@ -99,7 +98,7 @@ describe("the World map's camera", () => {
 
   test("fit all shows the whole board on every iPhone held sideways, the smallest (375 high) too", () => {
     for (const screen of [375, 390, 393, 402, 430, 440]) {
-      const window = { width: 619, height: mapWindowHeight(screen, HEIGHT) };
+      const window = { width: 2.17 * screen, height: screen };
       const fit = fitCamera(window, zoomRange(window, 1));
       expect(HEIGHT * fit.scale, `${screen} high`).toBeLessThanOrEqual(window.height + 1e-9);
     }
