@@ -83,8 +83,7 @@ try {
   await page.getByTestId("world-map-locked-forest1").waitFor();
 
   // A full-screen map (Daniel, 14 Dec): edge to edge with no card, border or title, and one X at the top right, a
-  // whole 44-point tap on screen. The fade-in nudges it down 8 px: measure once it has settled.
-  await settledTop(page, "world-map-window");
+  // whole 44-point tap on screen. It only fades in, so it is in place from its first frame.
   const window = await boxOf(page, "world-map-window");
   await expect(page, `the map fills the whole 667x375 screen (window ${window.x},${window.y} ${window.width}x${window.height})`, window.x === 0 && window.y === 0 && window.width === 667 && window.height === 375);
   await expect(page, "no 'World map' title over the map", (await page.getByTestId("world-map").getByText("World map", { exact: true }).count()) === 0);

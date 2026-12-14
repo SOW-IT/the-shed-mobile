@@ -201,7 +201,7 @@ export const WorldMapCard = ({ here, onClose, teleport, counts }: { here: "garde
   const fitted = isFit(camera, window, range);
   return (
     <View style={styles.scrim} testID="world-map" onLayout={measure}>
-      <PopIn style={StyleSheet.absoluteFill} accessibilityViewIsModal accessibilityLabel="World map">
+      <PopIn still style={StyleSheet.absoluteFill} accessibilityViewIsModal accessibilityLabel="World map">
         <GestureDetector gesture={gestures} touchAction="none">
           <View ref={board} style={[styles.board, { width: window.width, height: window.height }]} testID="world-map-window">
             <View style={[styles.world, { left: camera.x, top: camera.y, width: WIDTH * scale, height: HEIGHT * scale }]} testID="world-map-board">
