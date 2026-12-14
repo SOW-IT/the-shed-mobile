@@ -12,7 +12,7 @@ import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
 import { CHARGE_PEOPLE, person } from "../../lib/sweepSeedData.mjs";
 import { panInto } from "../../lib/plainsBossCheck.mjs";
-import { plainsGround, upIsMinusZ } from "../../lib/plainsWalkToGate.mjs";
+import { lineUp } from "../../lib/plainsLineUp.mjs";
 
 const arg = (name) => {
   const index = process.argv.indexOf(`--${name}`);
@@ -104,53 +104,6 @@ const chargeKey = (page) =>
     const ring = [...document.querySelectorAll('[data-testid^="plains-skill-"]')].find((el) => el.getAttribute("aria-label") === "Charge, ready");
     return ring ? ring.getAttribute("data-testid").replace("plains-skill-", "") : null;
   }, undefined, { timeout: 30_000 }).then((handle) => handle.jsonValue());
-/** Steps with `keys` held for 150 ms on the room's clock. */
-const stepWith = async (page, keys) => {
-  for (const key of keys) await page.keyboard.down(key);
-  await page.waitForFunction((at) => window.seen.now >= at, (await page.evaluate(() => window.seen.now)) + 150);
-  for (const key of keys) await page.keyboard.up(key);
-};
-/**
- * Walks with the arrow keys until a monster Charge can hit (one past its first second) is straight east or west of the
- * Warrior, between CHARGE_AHEAD's distances, and the Warrior faces it. Returns which way, or null.
- */
-const lineUp = async (page, map) => {
-  const { PLAINS, clearWay, wayRound } = await plainsGround();
-  // Which way ArrowUp walks on this camera (scripts/lib/plainsWalkToGate.mjs): a step down tells when a wall stops one up.
-  const minusZ = await upIsMinusZ(page, () => window.seen.me.z);
-  for (let tries = 0; tries < 120; tries++) {
-    const seen = await page.evaluate((spawnMs) => {
-      const me = window.seen.me;
-      const near = window.seen.monsters.filter((m) => window.seen.now - m.bornAt >= spawnMs).map((m) => ({ x: m.x, z: m.z, dx: m.x - me.x, dz: m.z - me.z })).sort((a, b) => Math.hypot(a.dx, a.dz) - Math.hypot(b.dx, b.dz));
-      return { me: { x: me.x, z: me.z }, near, heading: me.heading };
-    }, SPAWN_MS);
-    // The nearest with no wall between: one across The Ruins 2's crossed wall can't be lined up on or charged
-    // (#947's CI: three tries lined up on none).
-    const m = seen.near.find((monster) => clearWay(PLAINS[map].layout, seen.me, monster)) ?? null;
-    if (!m) {
-      // None in sight past the walls: walk round toward the nearest by the room's route finder, or east if none is up.
-      const to = seen.near[0] ? wayRound(PLAINS[map].layout, seen.me, seen.near[0]) : null;
-      const keys = to ? [...(Math.abs(to.x - seen.me.x) > 0.3 ? [to.x > seen.me.x ? "ArrowRight" : "ArrowLeft"] : []), ...(Math.abs(to.z - seen.me.z) > 0.3 ? [(to.z < seen.me.z) === minusZ ? "ArrowUp" : "ArrowDown"] : [])] : [];
-      await stepWith(page, keys.length > 0 ? keys : ["ArrowRight"]);
-      continue;
-    }
-    const toward = m.dx > 0 ? "ArrowRight" : "ArrowLeft";
-    const away = m.dx > 0 ? "ArrowLeft" : "ArrowRight";
-    const ahead = Math.abs(m.dx);
-    if (Math.abs(m.dz) > CHARGE_SIDE) await stepWith(page, [(m.dz < 0) === minusZ ? "ArrowUp" : "ArrowDown"]);
-    else if (ahead > CHARGE_AHEAD.max) await stepWith(page, [toward]);
-    else if (ahead < CHARGE_AHEAD.min) await stepWith(page, [away]);
-    else {
-      // In place: east is heading π/2, west −π/2. Turn with a tap toward it if the Warrior faces elsewhere.
-      const want = m.dx > 0 ? Math.PI / 2 : -Math.PI / 2;
-      if (Math.abs(Math.atan2(Math.sin(seen.heading - want), Math.cos(seen.heading - want))) < 0.2) return toward;
-      await page.keyboard.down(toward);
-      await page.waitForFunction((want) => Math.abs(Math.atan2(Math.sin(window.seen.me.heading - want), Math.cos(window.seen.me.heading - want))) < 0.2, want, { timeout: 3000 }).catch(() => {});
-      await page.keyboard.up(toward);
-    }
-  }
-  return null;
-};
 
 try {
   const page = await signIn();
@@ -165,7 +118,7 @@ try {
   let trailsBefore = 0;
   for (let tries = 0; tries < 3 && !(stunned && ran > OLD_REACH); tries++) {
     const key = await chargeKey(page);
-    if ((await lineUp(page, "ruins2")) === null) continue;
+    if ((await lineUp(page, "ruins2", { side: CHARGE_SIDE, ahead: CHARGE_AHEAD, spawnMs: SPAWN_MS })) === null) continue;
     trailsBefore = await page.evaluate(() => window.seen.trails.length);
     pressedAt = await page.evaluate(() => window.seen.now);
     await page.keyboard.press(key);

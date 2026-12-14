@@ -12,7 +12,7 @@ import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
 import { AWAKENING_PEOPLE, person } from "../../lib/sweepSeedData.mjs";
 import { panInto } from "../../lib/plainsBossCheck.mjs";
-import { upIsMinusZ } from "../../lib/plainsWalkToGate.mjs";
+import { lineUp } from "../../lib/plainsLineUp.mjs";
 
 const arg = (name) => {
   const index = process.argv.indexOf(`--${name}`);
@@ -92,54 +92,13 @@ const backToGarden = async (page) => {
   await page.getByTestId("plains-leave-garden").click();
   await page.getByTestId("world-me").waitFor({ state: "attached" });
 };
-/** Steps with `keys` held for 150 ms on the room's clock. */
-const stepWith = async (page, keys) => {
-  for (const key of keys) await page.keyboard.down(key);
-  await page.waitForFunction((at) => window.seen.now >= at, (await page.evaluate(() => window.seen.now)) + 150);
-  for (const key of keys) await page.keyboard.up(key);
-};
-/**
- * Walks with the arrow keys until a monster (one past its first second) is straight east or west of the Warrior,
- * within the swing's reach (AHEAD), and the Warrior faces it. Returns which way, or null.
- */
-const lineUp = async (page) => {
-  // Which way ArrowUp walks on this camera (scripts/lib/plainsWalkToGate.mjs): a step down tells when a wall stops one up.
-  const minusZ = await upIsMinusZ(page, () => window.seen.me.z);
-  for (let tries = 0; tries < 120; tries++) {
-    const seen = await page.evaluate((spawnMs) => {
-      const me = window.seen.me;
-      const closest = window.seen.monsters.filter((m) => window.seen.now - m.bornAt >= spawnMs).map((m) => ({ dx: m.x - me.x, dz: m.z - me.z })).sort((a, b) => Math.hypot(a.dx, a.dz) - Math.hypot(b.dx, b.dz))[0] ?? null;
-      return { closest, heading: me.heading };
-    }, SPAWN_MS);
-    const m = seen.closest;
-    if (!m) {
-      await stepWith(page, ["ArrowRight"]);
-      continue;
-    }
-    const toward = m.dx > 0 ? "ArrowRight" : "ArrowLeft";
-    const away = m.dx > 0 ? "ArrowLeft" : "ArrowRight";
-    const ahead = Math.abs(m.dx);
-    if (Math.abs(m.dz) > SIDE) await stepWith(page, [(m.dz < 0) === minusZ ? "ArrowUp" : "ArrowDown"]);
-    else if (ahead > AHEAD.max) await stepWith(page, [toward]);
-    else if (ahead < AHEAD.min) await stepWith(page, [away]);
-    else {
-      // In place: east is heading π/2, west −π/2. Turn with a tap toward it if the Warrior faces elsewhere.
-      const want = m.dx > 0 ? Math.PI / 2 : -Math.PI / 2;
-      if (Math.abs(Math.atan2(Math.sin(seen.heading - want), Math.cos(seen.heading - want))) < 0.2) return toward;
-      await page.keyboard.down(toward);
-      await page.waitForFunction((want) => Math.abs(Math.atan2(Math.sin(window.seen.me.heading - want), Math.cos(window.seen.me.heading - want))) < 0.2, want, { timeout: 3000 }).catch(() => {});
-      await page.keyboard.up(toward);
-    }
-  }
-  return null;
-};
 
 try {
   const page = await signIn();
   await intoRuins2(page);
   await page.getByTestId("plains-ultimate-full").waitFor({ state: "attached" });
   await expect(page, "the Ultimate button names Awakening, ready", page.getByLabel("Awakening, ready", { exact: true }).count().then((n) => n === 1));
-  await expect(page, "a monster to fight comes in line", lineUp(page).then((way) => way !== null));
+  await expect(page, "a monster to fight comes in line", lineUp(page, "ruins2", { side: SIDE, ahead: AHEAD, spawnMs: SPAWN_MS }).then((way) => way !== null));
   await page.keyboard.press("t");
   await expect(page, "the Ultimate button reads Awakening, active", page.getByLabel("Awakening, active", { exact: true }).waitFor({ state: "attached", timeout: 5000 }).then(() => true, () => false));
   await expect(page, "the Warrior is drawn in the stronger form", page.waitForFunction(() => window.seen.ids["plains-awakened"] === true, undefined, { timeout: 5000 }).then(() => true, () => false));
@@ -149,7 +108,7 @@ try {
   const healsBefore = await page.evaluate(() => window.seen.heals.length);
   let healed = [];
   for (let burst = 0; burst < SWING_BURSTS && healed.length === 0; burst++) {
-    if (burst > 0 && (await lineUp(page)) === null) continue;
+    if (burst > 0 && (await lineUp(page, "ruins2", { side: SIDE, ahead: AHEAD, spawnMs: SPAWN_MS })) === null) continue;
     const from = await page.evaluate(() => window.seen.now);
     await page.keyboard.down(" ");
     await page.waitForFunction(({ before, until }) => window.seen.heals.length > before || window.seen.now >= until, { before: healsBefore, until: from + SWING_BURST_MS }, { timeout: SWING_BURST_MS + 10_000 });
