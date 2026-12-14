@@ -47,9 +47,6 @@ const BEFORE: Partial<Record<PlainsMap, string>> = {
   forest3: "9552f1cd",
   beach1: "b9d4706c",
   beach2: "4c0c869b",
-  highlands1: "698c3a77",
-  highlands2: "4862c3a7",
-  highlands3: "7e5e3cf6",
   ruins1: "bfbe36d9",
   ruins2: "4e455519",
   ruins3: "d98c54ce",
@@ -69,8 +66,9 @@ describe("a map's own layout (docs/plains/plans/map-layouts.md)", () => {
     expect(replay(map)).toBe(before);
   });
 
-  // The Caverns 3's corners are rock, and The Caverns 4's hollow's (docs/plains/plans/caverns/layouts.mjs): their own test below.
-  const ROCK_CORNERED: readonly PlainsMap[] = ["caverns3", "caverns4"];
+  // The Caverns 3's corners are rock, and The Caverns 4's hollow's (docs/plains/plans/caverns/layouts.mjs), and cliffs
+  // fill The Highlands 1's top left and bottom right and all four of The Highlands 2's: their own test below.
+  const ROCK_CORNERED: readonly PlainsMap[] = ["caverns3", "caverns4", "highlands1", "highlands2"];
   test.each(PLAINS_MAPS.filter((map) => !ROCK_CORNERED.includes(map)))("%s: you can walk to its edges and no further", (map) => {
     const { edges, blocks } = PLAINS[map].layout;
     const low = inBounds({ x: -FAR, z: -FAR }, map);
