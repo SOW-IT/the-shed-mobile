@@ -8,7 +8,6 @@ import {
   askCast,
   gaitLift,
   gaitPace,
-  GATE_SPOTS,
   HAWK_HIGH,
   HIT_AT_MS,
   hawkHeight,
@@ -128,7 +127,7 @@ describe("The Highlands 1 to 3 (round 11's PR 4)", () => {
   test("pines and round trees alternate along the edges, none near a gate", () => {
     for (const map of HIGHLANDS) {
       expect(new Set(PLAINS[map].trees.map((t) => t.kind))).toEqual(new Set(["pine", "round"]));
-      for (const tree of PLAINS[map].trees) for (const gate of GATE_SPOTS) expect(distance(tree, gate), `${map} ${tree.id}`).toBeGreaterThanOrEqual(2.2);
+      for (const tree of PLAINS[map].trees) for (const gate of PLAINS[map].portals) expect(distance(tree, gate), `${map} ${tree.id}`).toBeGreaterThanOrEqual(2.2);
     }
   });
 
@@ -162,34 +161,37 @@ describe("The Highlands 1 to 3 (round 11's PR 4)", () => {
 });
 
 describe("the bull charges", () => {
+  /** Lanes run down the open pasture across the top of The Highlands 3, clear of its cliff and trees. */
+  const P = -6;
+
   test("it paws for 600 ms without moving, then crosses 5 units in 450 ms, hitting the fighter in its lane once and not the one beside it", () => {
-    const m = monster("bull", { x: 0, z: 0 }, "target");
-    const field = fieldWith("highlands3", [{ id: "target", at: { x: 0, z: 2 } }, { id: "side", at: { x: 1, z: 1 } }], m);
+    const m = monster("bull", { x: 0, z: P }, "target");
+    const field = fieldWith("highlands3", [{ id: "target", at: { x: 0, z: P + 2 } }, { id: "side", at: { x: 1, z: P + 1 } }], m);
     const spec = moveOf("bull");
     stepTo(field, START + STEP_MS);
     const began = START + STEP_MS;
-    expect(m.move).toMatchObject({ kind: "charge", at: began, from: { x: 0, z: 0 } });
-    expect(m.move?.to.z).toBeCloseTo(5);
+    expect(m.move).toMatchObject({ kind: "charge", at: began, from: { x: 0, z: P } });
+    expect(m.move?.to.z).toBeCloseTo(P + 5);
     stepTo(field, began + MOVE_WINDUP_MS);
-    expect(m.z).toBe(0);
+    expect(m.z).toBe(P);
     expect(field.fighters.target.hp).toBe(maxHp(LEVEL));
     const midway = stepTo(field, began + MOVE_WINDUP_MS + spec.flightMs / 2);
-    expect(m.z).toBeGreaterThan(2);
-    expect(m.z).toBeLessThan(5);
+    expect(m.z).toBeGreaterThan(P + 2);
+    expect(m.z).toBeLessThan(P + 5);
     expect(ofKind(midway, "landed")).toHaveLength(0);
     expect(ofKind(midway, "hurt").filter((e) => e.fighter === "target")).toHaveLength(1);
     const events = stepTo(field, began + MOVE_WINDUP_MS + spec.flightMs);
-    expect(m.z).toBeCloseTo(5);
+    expect(m.z).toBeCloseTo(P + 5);
     expect(ofKind([...midway, ...events], "hurt").filter((e) => e.fighter === "target")).toHaveLength(1);
     expect(field.fighters.side.hp).toBe(maxHp(LEVEL));
-    expect(ofKind(events, "landed")).toEqual([{ kind: "landed", monster: 7, move: "charge", x: 0, z: 5, radius: spec.radius }]);
+    expect(ofKind(events, "landed")).toEqual([{ kind: "landed", monster: 7, move: "charge", x: 0, z: P + 5, radius: spec.radius }]);
     expect(m.stunUntil).toBe(field.now + 600);
     expect(m.nextMoveAt).toBe(field.now + gapAfter(spec.gapMs, 7, field.now));
   });
 
   test("a Warrior's Charge stun that outlasts the bull's recovery isn't cut short when its charge lands (CodeRabbit on #895)", () => {
-    const m = monster("bull", { x: 0, z: 0 }, "target");
-    const field = fieldWith("highlands3", [{ id: "target", at: { x: 3, z: 3 } }], m);
+    const m = monster("bull", { x: 0, z: P }, "target");
+    const field = fieldWith("highlands3", [{ id: "target", at: { x: 3, z: P + 3 } }], m);
     const spec = moveOf("bull");
     stepTo(field, START + STEP_MS);
     const began = START + STEP_MS;
@@ -202,31 +204,31 @@ describe("the bull charges", () => {
   });
 
   test("it throws whoever it runs over aside, off its lane, not on ahead of it", () => {
-    const m = monster("bull", { x: 0, z: 0 }, "target");
-    const field = fieldWith("highlands3", [{ id: "target", at: { x: 0, z: 2 } }, { id: "beside", at: { x: 0.4, z: 3 } }], m);
+    const m = monster("bull", { x: 0, z: P }, "target");
+    const field = fieldWith("highlands3", [{ id: "target", at: { x: 0, z: P + 2 } }, { id: "beside", at: { x: 0.4, z: P + 3 } }], m);
     const spec = moveOf("bull");
     stepTo(field, START + STEP_MS + MOVE_WINDUP_MS + spec.flightMs + 600);
     expect(field.fighters.target.hp).toBeLessThan(maxHp(LEVEL));
     expect(field.fighters.beside.hp).toBeLessThan(maxHp(LEVEL));
     expect(Math.abs(field.fighters.target.x)).toBeGreaterThan(1);
-    expect(field.fighters.target.z).toBeCloseTo(2, 0);
+    expect(field.fighters.target.z).toBeCloseTo(P + 2, 0);
     expect(field.fighters.beside.x).toBeGreaterThan(1.4);
-    expect(field.fighters.beside.z).toBeCloseTo(3, 0);
+    expect(field.fighters.beside.z).toBeCloseTo(P + 3, 0);
   });
 
   test("whoever stands right at its horns as it sets off is thrown aside too, not along the lane", () => {
-    const m = monster("bull", { x: 0, z: 0 }, "close");
-    const field = fieldWith("highlands3", [{ id: "close", at: { x: 0.05, z: 0.6 } }], m);
+    const m = monster("bull", { x: 0, z: P }, "close");
+    const field = fieldWith("highlands3", [{ id: "close", at: { x: 0.05, z: P + 0.6 } }], m);
     const spec = moveOf("bull");
     stepTo(field, START + STEP_MS + MOVE_WINDUP_MS + spec.flightMs + 600);
     expect(field.fighters.close.hp).toBeLessThan(maxHp(LEVEL));
     expect(Math.abs(field.fighters.close.x)).toBeGreaterThan(1);
-    expect(field.fighters.close.z).toBeCloseTo(0.6, 0);
+    expect(field.fighters.close.z).toBeCloseTo(P + 0.6, 0);
   });
 
   test("a fighter who steps out of the lane during the wind-up isn't hit", () => {
-    const m = monster("bull", { x: 0, z: 0 }, "target");
-    const field = fieldWith("highlands3", [{ id: "target", at: { x: 0, z: 2 } }], m);
+    const m = monster("bull", { x: 0, z: P }, "target");
+    const field = fieldWith("highlands3", [{ id: "target", at: { x: 0, z: P + 2 } }], m);
     stepTo(field, START + STEP_MS);
     field.fighters.target.x = 2;
     stepTo(field, START + STEP_MS + MOVE_WINDUP_MS + moveOf("bull").flightMs + STEP_MS);
@@ -234,8 +236,8 @@ describe("the bull charges", () => {
   });
 
   test("a fighter who walks into the lane mid-charge is hit once", () => {
-    const m = monster("bull", { x: 0, z: 0 }, "target");
-    const field = fieldWith("highlands3", [{ id: "target", at: { x: 0, z: 2 } }, { id: "crosser", at: { x: 3, z: 4 } }], m);
+    const m = monster("bull", { x: 0, z: P }, "target");
+    const field = fieldWith("highlands3", [{ id: "target", at: { x: 0, z: P + 2 } }, { id: "crosser", at: { x: 3, z: P + 4 } }], m);
     stepTo(field, START + STEP_MS);
     field.fighters.target.x = 3;
     stepTo(field, START + STEP_MS + MOVE_WINDUP_MS + 100);
@@ -245,20 +247,22 @@ describe("the bull charges", () => {
   });
 
   test("a charge at the map's edge stops at the edge", () => {
-    const m = monster("bull", { x: 0, z: 7 }, "target");
-    const field = fieldWith("highlands3", [{ id: "target", at: { x: 0, z: 9 } }], m);
+    // Down the leg of the L, toward the bottom edge.
+    const { maxZ } = PLAINS.highlands3.layout.edges;
+    const m = monster("bull", { x: 6, z: maxZ - 3 }, "target");
+    const field = fieldWith("highlands3", [{ id: "target", at: { x: 6, z: maxZ - 1 } }], m);
     stepTo(field, START + STEP_MS);
-    expect(m.move?.to.z).toBeLessThanOrEqual(9.3);
+    expect(m.move?.to.z).toBeLessThanOrEqual(maxZ);
     stepTo(field, START + STEP_MS + MOVE_WINDUP_MS + moveOf("bull").flightMs + STEP_MS);
-    expect(m.z).toBeLessThanOrEqual(9.3);
+    expect(m.z).toBeLessThanOrEqual(maxZ);
   });
 
   test("its mark is a lane, and its body doesn't hurt on touch while it paws", () => {
-    const lane = { kind: "charge" as const, from: { x: 0, z: 0 }, to: { x: 0, z: 5 } };
-    expect(inMoveMark(lane, 0.75, { x: 0.7, z: 3 })).toBe(true);
-    expect(inMoveMark(lane, 0.75, { x: 0.8, z: 3 })).toBe(false);
-    const m = monster("bull", { x: 0, z: 0 }, "target");
-    const field = fieldWith("highlands3", [{ id: "target", at: { x: 0, z: 0.5 } }], m);
+    const lane = { kind: "charge" as const, from: { x: 0, z: P }, to: { x: 0, z: P + 5 } };
+    expect(inMoveMark(lane, 0.75, { x: 0.7, z: P + 3 })).toBe(true);
+    expect(inMoveMark(lane, 0.75, { x: 0.8, z: P + 3 })).toBe(false);
+    const m = monster("bull", { x: 0, z: P }, "target");
+    const field = fieldWith("highlands3", [{ id: "target", at: { x: 0, z: P + 0.5 } }], m);
     stepTo(field, START + STEP_MS);
     expect(m.move).not.toBeNull();
     stepTo(field, START + MOVE_WINDUP_MS);
@@ -668,18 +672,18 @@ describe("the hawk dives", () => {
 
 describe("the bull and the trees", () => {
   test("a charge that starts against a trunk and heads into it stops there, and one heading away runs free", () => {
-    const trunk = PLAINS.highlands3.trees.find((t) => t.x === 4.4 && t.z === 2);
+    const trunk = PLAINS.highlands3.trees.find((t) => t.x === 10.6 && t.z === -0.2);
     expect(trunk).toBeDefined();
-    const against = { x: 4.4 - TREE_TRUNK, z: 2 };
+    const against = { x: 10.6 - TREE_TRUNK, z: -0.2 };
     expect(reachPastTrees(against, 1, 0, 5, "highlands3")).toBeCloseTo(0, 9);
     expect(reachPastTrees(against, -1, 0, 5, "highlands3")).toBe(5);
-    expect(reachPastTrees({ x: 1.6, z: 2 }, 1, 0, 5, "highlands3")).toBeCloseTo(4.4 - TREE_TRUNK - 1.6, 9);
+    expect(reachPastTrees({ x: 7.8, z: -0.2 }, 1, 0, 5, "highlands3")).toBeCloseTo(10.6 - TREE_TRUNK - 7.8, 9);
     const spec = moveOf("bull");
     const m = monster("bull", against, "target", { nextMoveAt: START });
-    const field = fieldWith("highlands3", [{ id: "target", at: { x: 5.2, z: 2 } }], m);
+    const field = fieldWith("highlands3", [{ id: "target", at: { x: 11.4, z: -0.2 } }], m);
     const events = stepTo(field, START + STEP_MS + spec.windupMs + spec.flightMs);
     expect(ofKind(events, "landed").map((e) => e.move)).toEqual(["charge"]);
-    expect(m.x).toBeLessThanOrEqual(4.4 - TREE_TRUNK + 1e-9);
+    expect(m.x).toBeLessThanOrEqual(10.6 - TREE_TRUNK + 1e-9);
     expect(ofKind(events, "hurt").filter((e) => e.fighter === "target")).toHaveLength(0);
   });
 });
@@ -722,16 +726,19 @@ describe("the Highlands and the fence along the top", () => {
 });
 
 describe("The Highlands 2's branch gate", () => {
-  test("it leads to The Ruins 1 at any level, from where the shut Ruins gate stood, and nothing is shut there any more", () => {
+  test("it leads to The Ruins 1 at any level, from the south end of the crossroads, and nothing is shut there", () => {
+    const gate = PLAINS.highlands2.portals.find((p) => p.to === "ruins1");
+    if (!gate) throw new Error("The Highlands 2 has a gate to The Ruins 1");
+    expect(gate).toMatchObject({ side: "S", title: "The Ruins 1" });
     expect(PLAINS.highlands2.shut).toBeUndefined();
-    expect(portalAt("highlands2", { x: 3.0, z: 7.9 })).toMatchObject({ to: "ruins1", title: "The Ruins 1" });
-    expect(shutGateAt("highlands2", { x: 3.0, z: 7.9 })).toBeNull();
-    const field = fieldWith("highlands2", [{ id: "me", at: { x: 3.0, z: 7.9 } }], null);
+    expect(portalAt("highlands2", gate)).toMatchObject({ to: "ruins1", title: "The Ruins 1" });
+    expect(shutGateAt("highlands2", gate)).toBeNull();
+    const field = fieldWith("highlands2", [{ id: "me", at: { x: gate.x, z: gate.z } }], null);
     field.fighters.me.level = 1;
     const events = stepTo(field, START + 5000);
     expect(ofKind(events, "portal")[0]).toMatchObject({ fighter: "me", to: "ruins1" });
     expect(PORTAL_STAND_MS).toBeLessThan(5000);
-    for (const tree of PLAINS.highlands2.trees) expect(distance(tree, { x: 3.0, z: 7.9 })).toBeGreaterThanOrEqual(2.2);
+    for (const tree of PLAINS.highlands2.trees) expect(distance(tree, gate)).toBeGreaterThanOrEqual(2.2);
   });
 
   test("\"ruins\" alone is still not a map, a place or a room", () => {
