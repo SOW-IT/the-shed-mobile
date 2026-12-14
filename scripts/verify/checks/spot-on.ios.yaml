@@ -14,13 +14,14 @@ appId: au.org.sow.theshed
     timeout: 30000
 - waitForAnimationToEnd:
     timeout: 5000
-# Party games sit under the arcade grid, below an iPhone's fold.
+# Party games sit under the arcade grid, below an iPhone's fold. Spot On is
+# the list's last row, so it can't be scrolled to the middle: no centring
+# (with it, one run of two never found the row).
 - scrollUntilVisible:
     element:
       id: games-open-spot-on
     direction: DOWN
     visibilityPercentage: 100
-    centerElement: true
 - takeScreenshot: "${OUT}/check-spot-on-games-list"
 - tapOn:
     id: games-open-spot-on
