@@ -10,6 +10,8 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), "../..");
 
 /** Nearer than this to the next turn on either axis, that axis needs no key. */
 const NEAR = 0.3;
+/** Standing on a gate this long with no timer, the walk steps off and back on. */
+const ON_GATE_WAIT_MS = 1000;
 
 let loaded = null;
 /** The maps and the route finder, from the same TypeScript the room and the phone run. */
@@ -92,7 +94,22 @@ export const walkToGate = async (page, map, to, arrived, { steps = 400, stepMs =
         continue;
       }
       last = `${me.x.toFixed(1)}, ${me.z.toFixed(1)}`;
-      await hold(keysToward(me, nextStop(ground, map, to, me)));
+      const stop = nextStop(ground, map, to, me);
+      const keys = keysToward(me, stop);
+      if (keys.length === 0) {
+        // On the gate with no timer: the room starts a gate's wait only for a fighter that walked onto it, not one a
+        // monster's push left there (standOnPortal in shared/plains.ts; #952 found it in plains-beach). Wait a moment
+        // for the timer, then step off away from the gate and walk back on.
+        await hold([]);
+        await page.getByTestId(arrived).waitFor({ timeout: ON_GATE_WAIT_MS }).catch(() => {});
+        if ((await page.getByTestId(arrived).count()) > 0) return true;
+        // Gates stand by the edges: a step toward the map's middle takes you off the pad.
+        const off = keysToward(me, { x: 0, z: 0 });
+        await hold(off.length > 0 ? off : ["ArrowDown"]);
+        await page.waitForTimeout(stepMs);
+        continue;
+      }
+      await hold(keys);
       await page.waitForTimeout(stepMs);
     }
     if ((await page.getByTestId(arrived).count()) > 0) return true;
