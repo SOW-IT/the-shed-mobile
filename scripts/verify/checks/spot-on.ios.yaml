@@ -60,12 +60,16 @@ appId: au.org.sow.theshed
     visible:
       id: spot-on-slider
     timeout: 5000
-# A finger dragged along the scale, from the middle to near the right end.
+- assertVisible: "Your guess, in the middle of .*"
+# A finger dragged along the scale, from the middle to near the right end
+# (a swipe "on" the slider's id left the needle where it was, #950).
 - swipe:
-    from:
-      id: spot-on-slider
-    direction: RIGHT
-    duration: 600
+    start: "50%, 58%"
+    end: "88%, 58%"
+    duration: 800
+- extendedWaitUntil:
+    visible: "Your guess, nearer .*"
+    timeout: 3000
 - takeScreenshot: "${OUT}/check-spot-on-guess"
 - tapOn:
     id: spot-on-lock

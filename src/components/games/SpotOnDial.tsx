@@ -138,19 +138,7 @@ export const SpotOnDial = ({
           <Text style={styles.arrow}>→</Text>
         </View>
       </View>
-      <View
-        style={styles.area}
-        onLayout={(event: LayoutChangeEvent) => setWidth(event.nativeEvent.layout.width)}
-        accessible={draggable}
-        accessibilityRole={draggable ? "adjustable" : undefined}
-        accessibilityLabel={draggable ? `Your guess, between ${pair[0]} and ${pair[1]}` : undefined}
-        accessibilityValue={draggable && guess != null ? { min: 0, max: SCALE_MAX, now: guess } : undefined}
-        accessibilityActions={draggable ? [{ name: "increment" }, { name: "decrement" }] : undefined}
-        onAccessibilityAction={(event) => {
-          if (guess == null) return;
-          move(guess + (event.nativeEvent.actionName === "increment" ? 5 : -5));
-        }}
-      >
+      <View style={styles.area} onLayout={(event: LayoutChangeEvent) => setWidth(event.nativeEvent.layout.width)}>
         <View style={styles.target}>
           <View style={styles.targetWell} />
           {bands}
@@ -173,6 +161,12 @@ export const SpotOnDial = ({
         {draggable ? (
           <View
             style={styles.touch}
+            accessible
+            accessibilityRole="adjustable"
+            accessibilityLabel={`Your guess, ${nearer(guess, pair)}`}
+            accessibilityValue={{ min: 0, max: SCALE_MAX, now: guess }}
+            accessibilityActions={[{ name: "increment" }, { name: "decrement" }]}
+            onAccessibilityAction={(event) => move(guess + (event.nativeEvent.actionName === "increment" ? 5 : -5))}
             onStartShouldSetResponder={() => true}
             onMoveShouldSetResponder={() => true}
             onResponderTerminationRequest={() => false}
@@ -185,6 +179,10 @@ export const SpotOnDial = ({
     </View>
   );
 };
+
+/** Which end a guess is nearer, in words: VoiceOver's label for the needle (and how the iOS check sees it move). */
+const nearer = (guess: number, pair: SpotOnPair) =>
+  guess < 45 ? `nearer ${pair[0]}` : guess > 55 ? `nearer ${pair[1]}` : `in the middle of ${pair[0]} and ${pair[1]}`;
 
 const hex = (colour: string) => [1, 3, 5].map((i) => parseInt(colour.slice(i, i + 2), 16));
 
