@@ -17,7 +17,7 @@ const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
 const OUT = arg("out") ?? "check-plains-map-layouts";
 const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
 const TIMEOUT_MS = 60_000;
-/** Tall enough for the camera's largest scale (84 px a unit) and wide enough to show the whole of each map at it: The Beach 1's 36 units and its art's edges are 3,125 px. */
+/** Tall enough for the camera's largest scale, and as wide as The Beach 1's 36 units and its art's edges at 84 px a unit. */
 const WHOLE_MAP = { width: 3200, height: 1300 };
 /** shared/plainsLayout.ts's PICTURE_SCALE: the ground is squashed this much front to back. */
 const TILT = 768 / 21.6 / (1376 / 24);
@@ -94,9 +94,11 @@ const drawOverlay = (page) =>
     overlay.style.cssText = "position:fixed;inset:0;pointer-events:none;z-index:2147483647";
     overlay.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="${window.innerWidth}" height="${window.innerHeight}">${shapes.join("")}</svg>`;
     document.body.appendChild(overlay);
-    // Where each gate's label stands across the screen, against where the overlay put the gate: the gates on screen
-    // (the game draws no label for one out of sight).
-    const gates = ground.gates.filter((gate) => px(gate.x) >= 0 && px(gate.x) <= window.innerWidth).map((gate) => {
+    // Where each gate's label stands across the screen, against where the overlay put the gate: the gates on screen,
+    // across and down (the game draws no label for one out of sight: The Forest 1's south gate is below the screen
+    // when you arrive in the north-west, #945's CI).
+    const onScreen = (gate) => px(gate.x) >= 0 && px(gate.x) <= window.innerWidth && py(gate.z) >= 0 && py(gate.z) <= window.innerHeight;
+    const gates = ground.gates.filter(onScreen).map((gate) => {
       const label = document.querySelector(`[data-testid="plains-portal-${gate.to}"]`)?.getBoundingClientRect();
       return { to: gate.to, drawn: label ? label.left + label.width / 2 : null, traced: px(gate.x), unit: ux };
     });
