@@ -517,6 +517,31 @@ describe("the Great Yeti (Q7, Q16)", () => {
     expect(great.farSince).toBeNull();
   });
 
+  test("back on its shelf during a stomp under way, they get a fresh 5 s too (CodeRabbit on #955)", () => {
+    const keep = PLAINS.mountains3.boss?.keep ?? { minX: -Infinity, maxX: Infinity, minZ: -Infinity, maxZ: Infinity };
+    const at = PLAINS.mountains3.boss?.at ?? { x: NaN, z: NaN };
+    const field = newField("mountains3", START, 7);
+    addFighter(field, newFighter("a", { level: LEVEL, exp: 0 }, { x: keep.minX - 1.5, z: at.z }, START));
+    field.fighters.a.hp = 1e9;
+    advance(field, (field.bossAt ?? 0) + STEP_MS);
+    const great = field.monsters.find((m) => m.kind === GREAT_YETI_KIND);
+    if (!great) throw new Error("the Great Yeti came");
+    Object.assign(great, { x: keep.minX, z: at.z, chasing: "a", farSince: null, nextMoveAt: Number.POSITIVE_INFINITY, nextStompAt: Number.POSITIVE_INFINITY });
+    // In the gap, off its shelf, for 2 s: its 5 s to give up are running.
+    let now = field.now;
+    for (let i = 0; i < 8; i++) {
+      advance(field, (now += 250));
+      Object.assign(field.fighters.a, { x: keep.minX - 1.5, z: at.z });
+    }
+    expect(great.farSince).not.toBeNull();
+    // A stomp winds up; they step onto its shelf beside it while it does.
+    Object.assign(great, { x: keep.minX, z: at.z, stompAt: now });
+    Object.assign(field.fighters.a, { x: keep.minX + 1, z: at.z });
+    advance(field, (now += STEP_MS));
+    expect(great.stompAt).not.toBeNull();
+    expect(great.farSince).toBeNull();
+  });
+
   test("it stomps twice in a row, as the Giant Bull does: the second lands as the bump guard ends and hits whoever is back in its ring", () => {
     expect(yeti.stomp?.again).toEqual({ windupMs: BUMP_GUARD_MS });
     const m = monster(GREAT_YETI_KIND, { x: 0, z: 0 }, "a", { restUntil: 0, nextStompAt: 0, nextMoveAt: 0 });

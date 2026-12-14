@@ -5050,6 +5050,10 @@ const moveMonster = (field: Field, m: Monster, dt: number, events: FieldEvent[])
   }
   const target = m.chasing ? field.fighters[m.chasing] : undefined;
   if (m.chasing && (!target || target.dead)) stopChasing(m);
+  // Back on its ground (or taunted): its 5 s to give up start again from the next time they leave. This runs before
+  // anything that returns early, a move or a stomp under way or one starting this step, so a step spent back on its
+  // ground always counts (CodeRabbit on #955). Its stomp still hits whoever is in reach, on its ground or not.
+  if (m.chasing && target && !(hasLeft(field, m, target, Math.hypot(target.x - m.x, target.z - m.z)) && !tauntHolds(field, m))) m.farSince = null;
   const diveTarget = m.move?.chases === undefined ? m.chasing : m.move.chases;
   const diveTargetGone = !diveTarget || !field.fighters[diveTarget] || field.fighters[diveTarget].dead;
   if (spec.move?.kind === "dive" && m.move && diveTargetGone) {
@@ -5127,10 +5131,8 @@ const moveMonster = (field: Field, m: Monster, dt: number, events: FieldEvent[])
   if (chased && !chased.dead && m.chasing) {
     const target = chased;
     const distance = Math.hypot(target.x - m.x, target.z - m.z);
-    // Back on its ground (or taunted): its 5 s to give up start again from the next time they leave, even if a move,
-    // a stomp or a screech starts this step and returns first (CodeRabbit on #955).
+    // Off its ground and not taunted: the 5 s to give up run (cleared above whenever they are back).
     const far = hasLeft(field, m, target, distance) && !tauntHolds(field, m);
-    if (!far) m.farSince = null;
     // About every 25 s of a fight the Crystal Spider screeches and puts the lights out.
     if (spec.lightsOut) {
       m.nextLightsOutAt ??= field.now + spec.lightsOut.everyMs;
