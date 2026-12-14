@@ -180,7 +180,7 @@ export const LAYOUTS = [
     d: 10,
     sea: true,
     blocks: [],
-    ovals: [{ x: 20, z: 6.8, rx: 2.2, rz: 1.2, kind: "water", label: "Rock pool" }],
+    ovals: [{ x: 20, z: 9, rx: 2.2, rz: 1.2, kind: "water", label: "Rock pool" }],
     gates: [
       { x: 2.6, z: 0.6, side: "N", to: "The Forest 1" },
       { x: 35.2, z: 5, side: "E", to: "The Beach 2" },

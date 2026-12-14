@@ -2427,13 +2427,14 @@ describe("upgrades in the room (docs/adr/0026)", () => {
   const WATCHER: Joined = { name: "Watcher", look: LOOK, level: 20, exp: 0, batch: 1, spoils: {} };
   const statesOf = (messages: WholeServerMessage[]) => messages.filter((m): m is State => m.t === "state");
   const slime = (id: number, x: number): Monster => ({ id, kind: "slime", x, z: 0, heading: 0, moving: false, hp: 5000, chasing: null, farSince: null, wanderTo: null, restUntil: Infinity, damage: {}, hitAt: 0, stunUntil: 0, push: null, bornAt: -Infinity });
-  // A phone that knows upgrades says so in its hello; one from before them doesn't.
+  // A phone that knows upgrades says so in its hello; one from before them doesn't. On The Plains 1, which keeps the
+  // first layout, as a phone that old has no layout round and a redrawn map turns it away.
   const hello = async (room: PlainsRoom<Conn>, conn: Conn, upgrades: boolean) => {
     room.open(conn);
     await room.message(conn, JSON.stringify({ t: "hello", token: `ok:${conn}`, appVersion: CLASS_MIN_APP_VERSION, ...(upgrades ? { upgrades: true } : {}) }));
   };
   const seated = async () => {
-    const made = setup({ map: "forest1", joined: (id) => (id === "a" || id === "old" ? MAGE : WATCHER) });
+    const made = setup({ map: "plains1", joined: (id) => (id === "a" || id === "old" ? MAGE : WATCHER) });
     await hello(made.room, "a", true);
     await hello(made.room, "new", true);
     await hello(made.room, "before", false);
@@ -2475,7 +2476,7 @@ describe("upgrades in the room (docs/adr/0026)", () => {
   });
 
   test("a phone from before upgrades presses Twin Claw and casts the Triple Claw taken on another device", async () => {
-    const made = setup({ map: "forest1", joined: () => MAGE });
+    const made = setup({ map: "plains1", joined: () => MAGE });
     await hello(made.room, "old", false);
     const field = made.field();
     Object.assign(field.fighters.old, { x: 0, z: 0, hp: 9999 });
@@ -2525,7 +2526,7 @@ describe("upgrades in the room (docs/adr/0026)", () => {
       await room.message(conn, JSON.stringify({ t: "hello", token: `ok:${conn}`, appVersion: CLASS_MIN_APP_VERSION, ...extra }));
     };
     const room3 = async () => {
-      const made = setup({ map: "forest1", joined: (id) => (id === "a" ? BLINKER : WATCHER) });
+      const made = setup({ map: "plains1", joined: (id) => (id === "a" ? BLINKER : WATCHER) });
       await says(made.room, "a", { upgrades: true, upgradeSet: 2 });
       await says(made.room, "two", { upgrades: true, upgradeSet: 2 });
       await says(made.room, "one", { upgrades: true });
@@ -2593,7 +2594,7 @@ describe("upgrades in the room (docs/adr/0026)", () => {
     });
 
     test("a phone on the first build with upgrades presses Blink and Group Heal and casts the Warp and Guardian Light taken on another device", async () => {
-      const made = setup({ map: "forest1", joined: () => BLINKER });
+      const made = setup({ map: "plains1", joined: () => BLINKER });
       await says(made.room, "old", { upgrades: true });
       const field = made.field();
       Object.assign(field.fighters.old, { x: 0, z: 0, hp: 50 });
@@ -2623,7 +2624,7 @@ describe("upgrades in the room (docs/adr/0026)", () => {
         [{ upgrades: true }, { blink: now + 4000, tripleclaw: now + 900, groupheal: now + 8000 }],
         [{}, { blink: now + 4000, twinclaw: now + 900, groupheal: now + 8000 }],
       ] as const) {
-        const { room, to } = setup({ map: "forest1", joined: () => ({ ...BLINKER, combat }) });
+        const { room, to } = setup({ map: "plains1", joined: () => ({ ...BLINKER, combat }) });
         await says(room, "a", extra);
         const welcome = to("a").find((m) => m.t === "welcome");
         expect(welcome && "readyAt" in welcome ? welcome.readyAt : undefined, JSON.stringify(extra)).toEqual(readyAt);
@@ -2688,7 +2689,7 @@ describe("upgrades in the room (docs/adr/0026)", () => {
       await room.message(conn, JSON.stringify({ t: "hello", token: `ok:${conn}`, appVersion: CLASS_MIN_APP_VERSION, ...extra }));
     };
     const room4 = async () => {
-      const made = setup({ map: "forest1", joined: (id) => (id === "a" ? ARCHER : WATCHER) });
+      const made = setup({ map: "plains1", joined: (id) => (id === "a" ? ARCHER : WATCHER) });
       await says(made.room, "a", { upgrades: true, upgradeSet: 3 });
       await says(made.room, "three", { upgrades: true, upgradeSet: 3 });
       await says(made.room, "two", { upgrades: true, upgradeSet: 2 });
@@ -2764,7 +2765,7 @@ describe("upgrades in the room (docs/adr/0026)", () => {
         [{ upgrades: true, upgradeSet: 2 }, { doubleshot: now + 4000, rollshot: now + 900, arrowrain: now + 8000 }],
         [{}, { doubleshot: now + 4000, rollshot: now + 900, arrowrain: now + 8000 }],
       ] as const) {
-        const { room, to } = setup({ map: "forest1", joined: () => ({ ...ARCHER, combat }) });
+        const { room, to } = setup({ map: "plains1", joined: () => ({ ...ARCHER, combat }) });
         await says(room, "a", extra);
         const welcome = to("a").find((m) => m.t === "welcome");
         expect(welcome && "readyAt" in welcome ? welcome.readyAt : undefined, JSON.stringify(extra)).toEqual(readyAt);
@@ -2781,7 +2782,7 @@ describe("upgrades in the room (docs/adr/0026)", () => {
       await room.message(conn, JSON.stringify({ t: "hello", token: `ok:${conn}`, appVersion: CLASS_MIN_APP_VERSION, ...extra }));
     };
     const room5 = async () => {
-      const made = setup({ map: "forest1", joined: (id) => (id === "a" ? ROGUE : WATCHER) });
+      const made = setup({ map: "plains1", joined: (id) => (id === "a" ? ROGUE : WATCHER) });
       await says(made.room, "a", { upgrades: true, upgradeSet: 4 });
       await says(made.room, "four", { upgrades: true, upgradeSet: 4 });
       await says(made.room, "three", { upgrades: true, upgradeSet: 3 });
@@ -2835,7 +2836,7 @@ describe("upgrades in the room (docs/adr/0026)", () => {
         const seen = statesOf(to(conn)).flatMap((state) => state.fighters).filter((f) => f.id === "a" && f.primedUntil !== undefined);
         expect(seen.length, conn).toBeGreaterThan(0);
       }
-      const beginner = setup({ map: "forest1", joined: (id) => (id === "a" ? ROGUE : WATCHER) });
+      const beginner = setup({ map: "plains1", joined: (id) => (id === "a" ? ROGUE : WATCHER) });
       await says(beginner.room, "a", { upgrades: true, upgradeSet: 4 });
       beginner.room.open("old");
       await beginner.room.message("old", JSON.stringify({ t: "hello", token: "ok:old", appVersion: "2.15.0" }));
@@ -2854,7 +2855,7 @@ describe("upgrades in the room (docs/adr/0026)", () => {
       await room.message(conn, JSON.stringify({ t: "hello", token: `ok:${conn}`, appVersion: CLASS_MIN_APP_VERSION, ...extra }));
     };
     const room5 = async () => {
-      const made = setup({ map: "forest1", joined: (id) => (id === "a" ? WARRIOR : WATCHER) });
+      const made = setup({ map: "plains1", joined: (id) => (id === "a" ? WARRIOR : WATCHER) });
       await says(made.room, "a", { upgrades: true, upgradeSet: 5 });
       await says(made.room, "five", { upgrades: true, upgradeSet: 5 });
       await says(made.room, "four", { upgrades: true, upgradeSet: 4 });
@@ -2917,7 +2918,7 @@ describe("upgrades in the room (docs/adr/0026)", () => {
         const seen = statesOf(to(conn)).flatMap((state) => state.fighters).filter((f) => f.id === "a" && f.steady === true && f.wallUntil !== undefined);
         expect(seen.length, conn).toBeGreaterThan(0);
       }
-      const beginner = setup({ map: "forest1", joined: (id) => (id === "a" ? WARRIOR : WATCHER) });
+      const beginner = setup({ map: "plains1", joined: (id) => (id === "a" ? WARRIOR : WATCHER) });
       await says(beginner.room, "a", { upgrades: true, upgradeSet: 5 });
       beginner.room.open("old");
       await beginner.room.message("old", JSON.stringify({ t: "hello", token: "ok:old", appVersion: "2.15.0" }));

@@ -7,7 +7,7 @@ import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
-import { person } from "../../lib/sweepSeedData.mjs";
+import { MAP_LAYOUTS_PERSON, person } from "../../lib/sweepSeedData.mjs";
 
 const arg = (name) => {
   const index = process.argv.indexOf(`--${name}`);
@@ -17,19 +17,23 @@ const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
 const OUT = arg("out") ?? "check-plains-map-layouts";
 const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
 const TIMEOUT_MS = 60_000;
-const LEVEL_SEVEN_PERSON = 8;
-/** Tall enough for the camera's largest scale and wide enough to show the whole of either map at it. */
-const WHOLE_MAP = { width: 2700, height: 1300 };
+/** Tall enough for the camera's largest scale, and as wide as The Beach 1's 36 units and its art's edges at 84 px a unit. */
+const WHOLE_MAP = { width: 3200, height: 1300 };
 /** shared/plainsLayout.ts's PICTURE_SCALE: the ground is squashed this much front to back. */
 const TILT = 768 / 21.6 / (1376 / 24);
 /** The maps redrawn so far, with how many blocks each was drawn with. */
 const REDRAWN = [
   { map: "plains2", title: "The Plains 2", blocks: 1 },
   { map: "plains3", title: "The Plains 3", blocks: 2 },
+  { map: "forest1", title: "The Forest 1", blocks: 3 },
+  { map: "forest2", title: "The Forest 2", blocks: 2 },
+  { map: "forest3", title: "The Forest 3", blocks: 1 },
+  { map: "beach1", title: "The Beach 1", blocks: 1 },
+  { map: "beach2", title: "The Beach 2", blocks: 2 },
 ];
 
 mkdirSync(OUT, { recursive: true });
-const email = person(LEVEL_SEVEN_PERSON).email;
+const email = person(MAP_LAYOUTS_PERSON).email;
 console.log(`signed in as ${email}`);
 
 const browser = await chromium.launch();
@@ -90,9 +94,11 @@ const drawOverlay = (page) =>
     overlay.style.cssText = "position:fixed;inset:0;pointer-events:none;z-index:2147483647";
     overlay.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="${window.innerWidth}" height="${window.innerHeight}">${shapes.join("")}</svg>`;
     document.body.appendChild(overlay);
-    // Where each gate's label stands across the screen, against where the overlay put the gate: the gates on screen
-    // (the game draws no label for one out of sight).
-    const gates = ground.gates.filter((gate) => px(gate.x) >= 0 && px(gate.x) <= window.innerWidth).map((gate) => {
+    // Where each gate's label stands across the screen, against where the overlay put the gate: the gates on screen,
+    // across and down (the game draws no label for one out of sight: The Forest 1's south gate is below the screen
+    // when you arrive in the north-west, #945's CI).
+    const onScreen = (gate) => px(gate.x) >= 0 && px(gate.x) <= window.innerWidth && py(gate.z) >= 0 && py(gate.z) <= window.innerHeight;
+    const gates = ground.gates.filter(onScreen).map((gate) => {
       const label = document.querySelector(`[data-testid="plains-portal-${gate.to}"]`)?.getBoundingClientRect();
       return { to: gate.to, drawn: label ? label.left + label.width / 2 : null, traced: px(gate.x), unit: ux };
     });

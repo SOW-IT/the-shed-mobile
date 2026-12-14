@@ -1,0 +1,22 @@
+appId: au.org.sow.theshed
+---
+# The redrawn maps' iOS checks end here: the admin signed in again and in the Garden, as the next check expects.
+- openLink: "theshedmobile://e2e-auth?signout=1"
+- waitForAnimationToEnd:
+    timeout: 8000
+- openLink: "theshedmobile://org"
+- extendedWaitUntil:
+    visible: "Sign in"
+    timeout: 30000
+- openLink: "theshedmobile://e2e-auth?email=sweep.admin%40sow.org.au&secret=verify-only-secret"
+- waitForAnimationToEnd:
+    timeout: 8000
+- openLink: "theshedmobile://org"
+- extendedWaitUntil:
+    notVisible: "Sign in"
+    timeout: 30000
+- openLink: "theshedmobile://world"
+- extendedWaitUntil:
+    visible:
+      id: world-title
+    timeout: 60000

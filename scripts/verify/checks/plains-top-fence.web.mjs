@@ -97,6 +97,35 @@ const settle = (page, testId) =>
     [STILL_FRAMES, MOST_FRAMES, testId],
   );
 
+/**
+ * A map that changed shape can have a block or a trunk between where you arrive and the fence (The Forest 3's Great
+ * Tree), so the walk up starts under open sky (map-layouts.md, "Checks that hard-code today's spots"): the nearest
+ * column with nothing above you, read from the room's own ground (a dev build's `plainsTrace`).
+ */
+const CLEAR = 0.7;
+const TRUNK = 0.45;
+const openAbove = (ground, x, z) =>
+  ground.blocks.every((b) => (b.shape === "box" ? x <= b.minX - CLEAR || x >= b.maxX + CLEAR || b.minZ >= z : Math.abs(x - b.x) >= b.rx + CLEAR || b.z - b.rz >= z)) &&
+  ground.trees.every((t) => Math.abs(t.x - x) >= TRUNK + CLEAR || t.z >= z);
+const openColumn = (ground, me) => {
+  const { minX, maxX } = ground.edges;
+  for (let off = 0; off < maxX - minX; off += 0.25) for (const x of [me.x - off, me.x + off]) if (x > minX + 1 && x < maxX - 1 && openAbove(ground, x, me.z)) return x;
+  throw new Error(`no open column to the fence from ${me.x.toFixed(1)}, ${me.z.toFixed(1)}`);
+};
+const underOpenSky = async (page) => {
+  await page.waitForFunction(() => window.seen?.me && window.seen.ground);
+  const { me, ground } = await page.evaluate(() => window.seen);
+  const x = openColumn(ground, me);
+  if (Math.abs(x - me.x) < 0.2) return;
+  const key = x > me.x ? "ArrowRight" : "ArrowLeft";
+  await page.keyboard.down(key);
+  try {
+    await page.waitForFunction((to) => Math.abs(window.seen.me.x - to) < 0.2 || (to > window.seen.me.x) !== (to > window.seen.was), x, { polling: "raf" });
+  } finally {
+    await page.keyboard.up(key);
+  }
+};
+
 const dotTop = (page) => page.evaluate(() => document.querySelector('[data-testid="plains-minimap-me"]')?.getBoundingClientRect().top ?? null);
 
 const walkUpToTheFence = async (page) => {
@@ -131,7 +160,16 @@ const fieldTops = (page) =>
   });
 
 try {
-  const page = await (await browser.newContext({ ...PINNED, viewport: ROOMY, deviceScaleFactor: 2 })).newPage();
+  const context = await browser.newContext({ ...PINNED, viewport: ROOMY, deviceScaleFactor: 2 });
+  await context.addInitScript(() => {
+    window.seen = { me: null, ground: null, was: null };
+    window.plainsTrace = (frame, ground) => {
+      window.seen.was = window.seen.me?.x ?? null;
+      window.seen.me = frame.me ? { x: frame.me.x, z: frame.me.z } : null;
+      window.seen.ground = ground;
+    };
+  });
+  const page = await context.newPage();
   page.setDefaultTimeout(TIMEOUT_MS);
   await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(email)}&secret=${encodeURIComponent(SECRET)}`);
   await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
@@ -143,6 +181,7 @@ try {
       await toGarden(page);
       await teleportFromGarden(page, map, title);
       await page.getByTestId("plains-fence").waitFor({ state: "attached" });
+      await underOpenSky(page);
       stopped = await walkUpToTheFence(page);
       if (!(await defeated(page))) break;
       console.log(`${title}: try ${tries}: a monster beat the fighter on the walk up`);

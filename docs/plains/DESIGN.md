@@ -2657,6 +2657,47 @@ overlay screenshot, checks.
 - **The room** puts a spot it kept for a dropped phone through `inBounds` too, so it is on the map's ground whatever
   the map was when it was kept.
 
+## The Forest and The Beach redrawn (14 Dec 2026, `feat/plains-map-forest-beach`)
+
+The plan's fourth PR (`docs/plains/plans/map-layouts.md`, "Build plan"): the first thickets, the first map with three
+gates and the bridge. All five are round 1, built as drawn in `layouts.mjs`.
+
+- **The Forest 1, Three Clearings:** 32 by 18, three thickets (two from the bottom corners, one from the top middle)
+  leaving three clearings joined by 5-unit gaps. Gates W to The Plains 3, E to The Forest 2 and S to The Beach 1,
+  where the road forks off the middle clearing.
+- **The Forest 2, The Winding Wood:** 32 by 16, one thicket down from the top and one up from the bottom. Its gate
+  to The Forest 3 is now N, at the top of the east clearing (the plan's "Gates moved for the World map").
+- **The Forest 3, The Great Tree:** 26 by 20, a ring round one huge tree (an oval block). Its gate from The Forest 2
+  is now S, on the ring's south side, and the Giant Monkey wakes north of the tree (`boss.at`).
+- **The Beach 1, The Long Shore:** 36 by 10. The drawing's rock pool left a 2-unit slot between it and the bottom
+  edge; 10 units deep, no pool can have 5 on both sides, so it sits on the shore line instead (centred 9 down, was
+  6.8), with 7.8 units of beach above it and no slot below (the orchestrator, 13 Dec: build it at the plan's 5-unit
+  minimum "if moving or trimming the water a little does it without changing the map's look"). It runs 0.2 past the
+  bottom edge, blocking 2.4 units of it: an oval's rim is open ground, and at 8.8 down it only touched the edge, so you
+  could walk along the edge behind it (CodeRabbit on #945). `layouts.mjs` moves it too.
+- **The Beach 2, The Sandbar:** 34 by 10, an inlet above and below a 5-unit bridge to the islet.
+- **`crowd`:** with monsters counted by ground alone, a monster in The Forest 1 stood 20% further off than in The
+  Plains 1 (29% with four people): its clearings and gaps leave more ground far from any. A layout's `crowd` adds to
+  its count (`monstersFor` in `shared/plains.ts`): 1.35 for The Forest 1 (10 monsters alone, against 8) and 1.1 for
+  The Forest 2, which bring both within 15% at 1, 2 and 4 people. `plainsLayout.test.ts` holds the rule.
+- **Tests that used these maps only as open ground** (the monkey's and snake's moves, the Giant Monkey's, the Mage's,
+  Archer's and Rogue's skills, the upgrades in the room) run on The Plains 1, which keeps the first layout: the Great
+  Tree now stands where they fought.
+- **Checks:** `plains-top-fence` walks to a column with nothing above it before walking up (the Great Tree stands
+  over The Forest 3's start), from the trees and blocks the page traces (`plainsTrace` now says the trees too).
+  `plains-map-layouts` covers all seven redrawn maps on web, as its own Lv. 15 Warrior (person 253). On iOS a map
+  visit takes about 80 s and one check has 300 s, so the maps are split over four checks of at most two
+  (`plains-map-layouts`, `-forest`, `-great-tree`, `-beach`; the two-map ones take about 270 s). All four sign in as
+  person 254 and share `flows/plains-map-sign-in.yaml`, `plains-map-visit.yaml` and `plains-map-sign-out.yaml`. A
+  visit waits for the field to draw before its screenshot: Maestro sees nothing inside a Plains map on iOS, so a
+  screenshot of the dark joining screen once passed.
+- **The fields are stand-ins.** The Gemini image quota ran out on 14 Dec until about Sun 20 Dec, and Daniel said
+  "Ship stand-ins now": `scripts/plains-field-standins.mjs` draws each from the same plan as its guide
+  (`fieldPlan` in `plainsFieldGuide.mjs`), so every thicket, the Great Tree's roots, the rock pool and the inlet sit
+  exactly on their blocks, in the banded style of the fields they replaced. The Beach 2's whole 5-unit gap between
+  its inlet blocks is plank bridge, since all of it can be walked. A follow-up PR paints them with agy over their
+  guides (`docs/plains/art/guides/README.md`, "Stand-ins still to paint", has the prompts).
+
 ## Next agent: start here
 
 1. **PR 1 and PR 2 are fully decided** (rounds 1 to 4, 3 Dec 2026). Build from the statuses above, not the recommendations: where they differ, the status wins.

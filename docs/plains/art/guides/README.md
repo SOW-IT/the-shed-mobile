@@ -49,3 +49,110 @@ below), and the canvas is cut back to the guide's own size: the test holds the p
 > stands up off the ground apart from the hedges (no trees, bushes, fences, posts, big rocks, buildings, people,
 > animals) and no text. Hills and a few far trees may stand behind the horizon only. Save it as a PNG at <out>,
 > exactly as wide and tall as the guide.
+
+## Stand-ins still to paint
+
+The Gemini image quota ran out on 14 Dec 2026 until about Sun 20 Dec 9am, and Daniel said "Ship stand-ins now". So
+these fields are stand-ins drawn from their layouts by `node scripts/plains-field-standins.mjs <map>`
+(`scripts/lib/plainsFieldStandIn.mjs`), each where its blocks are, in the flat banded style of the fields they
+replaced. Paint each over its guide with the prompt below, cut it to the guide's size, and take it off this list.
+The old paintings in `docs/plains/art/field-*.jpg` are the colour references.
+
+- The Forest 1 (`field-forest-1.jpg`)
+- The Forest 2 (`field-forest-2.jpg`)
+- The Forest 3 (`field-forest-3.jpg`)
+- The Beach 1 (`field-beach-1.jpg`)
+- The Beach 2 (`field-beach-2.jpg`)
+
+### The Forest 1, Three Clearings
+
+> Paint a game field picture in exactly the style and finish of docs/plains/art/field-ruins-1.jpg: soft flat cartoon
+> colours, thin dark outlines, broad horizontal bands of lighter and darker ground, little tufts and a few pebbles,
+> low distant scenery along the horizon. Keep the colours of docs/plains/art/field-forest-1.jpg: muted forest green
+> grass in bands, a warm orange-tan dirt road with a darker edge, a few small red mushrooms and leaf tufts, misty
+> pine silhouettes behind the horizon. Paint it over the guide <canvas> and keep EXACTLY its composition: the
+> horizon where the light blue sky meets the green, the road exactly where the cream band runs from the left edge to
+> the right edge with its fork straight down to the bottom edge, and a dense thicket exactly filling each dark green
+> block: tangled dark green undergrowth and bushes seen from above at the game's tilt, leafy and layered, with a
+> darker shadowed edge along its top and a few ferns at its rim, filling the block to the picture's edges. Apart
+> from the thickets, paint nothing that stands up off the ground (no single trees, fences, posts, big rocks,
+> buildings, people, animals): the game draws its own trees. The three clearings between the thickets are open
+> grass. Nothing in the guide may move, grow or shrink. The purple rings are where the game draws its gates: paint
+> plain road under them, no rings. The yellow square is where the game draws a signpost: paint plain ground there,
+> no square. Below the guide the canvas is plain filler: carry the ground on down over it. Paint no text. Save it as
+> a PNG at <out>, exactly as wide and tall as the canvas. Use Garden classic image generation, one picture. Look at
+> the canvas and the two reference pictures first. Do not edit any other file.
+
+### The Forest 2, The Winding Wood
+
+> Paint a game field picture in exactly the style and finish of docs/plains/art/field-ruins-1.jpg: soft flat cartoon
+> colours, thin dark outlines, broad horizontal bands of lighter and darker ground, little tufts and a few pebbles,
+> low distant scenery along the horizon. Keep the colours of docs/plains/art/field-forest-2.jpg: muted forest green
+> grass in bands, a warm orange-tan dirt road with a darker edge, a few small red mushrooms and leaf tufts, misty
+> pine silhouettes behind the horizon. Paint it over the guide <canvas> and keep EXACTLY its composition: the
+> horizon where the light blue sky meets the green, the road exactly where the cream band winds from the left edge,
+> under the first block, over the second and up to the top edge, and a dense thicket exactly filling each dark green
+> block: tangled dark green undergrowth and bushes seen from above at the game's tilt, leafy and layered, with a
+> darker shadowed edge along its top and a few ferns at its rim, filling the block to the picture's edges. Apart
+> from the thickets, paint nothing that stands up off the ground (no single trees, fences, posts, big rocks,
+> buildings, people, animals): the game draws its own trees. Nothing in the guide may move, grow or shrink. The
+> purple rings are where the game draws its gates: paint plain road under them, no rings. The yellow square is where
+> the game draws a signpost: paint plain ground there, no square. Below the guide the canvas is plain filler: carry
+> the ground on down over it. Paint no text. Save it as a PNG at <out>, exactly as wide and tall as the canvas. Use
+> Garden classic image generation, one picture. Look at the canvas and the two reference pictures first. Do not edit
+> any other file.
+
+### The Forest 3, The Great Tree
+
+> Paint a game field picture in exactly the style and finish of docs/plains/art/field-ruins-1.jpg: soft flat cartoon
+> colours, thin dark outlines, broad horizontal bands of lighter and darker ground, little tufts and a few pebbles,
+> low distant scenery along the horizon. Keep the colours of docs/plains/art/field-forest-3.jpg: muted jungle green
+> grass in bands, a warm orange-tan dirt road with a darker edge, palm and jungle silhouettes behind the horizon.
+> Paint it over the guide <canvas> and keep EXACTLY its composition: the horizon where the light blue sky meets the
+> green, the road exactly where the cream band runs in from the left edge, round the ring and down to the bottom
+> edge, and the base of one huge ancient tree exactly filling the dark oval: a massive gnarled trunk foot with thick
+> roots spreading over the ground inside the oval and a deep shadow, seen from above at the game's tilt, its roots
+> never leaving the oval. Apart from that great tree's base, paint nothing that stands up off the ground (no other
+> trees, fences, posts, big rocks, buildings, people, animals): the game draws its own trees. Nothing in the guide
+> may move, grow or shrink. The purple rings are where the game draws its gates: paint plain road under them, no
+> rings. The yellow square is where the game draws a signpost: paint plain ground there, no square. Below the guide
+> the canvas is plain filler: carry the ground on down over it. Paint no text. Save it as a PNG at <out>, exactly as
+> wide and tall as the canvas. Use Garden classic image generation, one picture. Look at the canvas and the two
+> reference pictures first. Do not edit any other file.
+
+### The Beach 1, The Long Shore
+
+> Paint a game field picture in exactly the style and finish of docs/plains/art/field-ruins-1.jpg: soft flat cartoon
+> colours, thin dark outlines, broad horizontal bands of lighter and darker ground, little tufts and a few pebbles,
+> low distant scenery along the horizon. Keep the colours of docs/plains/art/field-beach-1.jpg: warm pale yellow
+> sand in bands, a darker brown sandy track with a dark edge, small shells, starfish, pebbles and footprints, a calm
+> blue sea along the horizon under a light blue sky with soft clouds. Paint it over the guide <canvas> and keep
+> EXACTLY its composition: the horizon where the light blue sky meets the sand (paint the sea there, as in the
+> reference), the track exactly where the cream band runs from the top-left gate to the right edge, and a rock pool
+> exactly filling the blue oval at the bottom edge: clear shallow water with a rim of wet rocks and a little
+> seaweed, its lower side open to a thin line of surf along the bottom edge of the guide. Paint nothing that stands
+> up off the ground (no trees, fences, posts, big rocks, buildings, people, animals): the game draws its own palms.
+> Nothing in the guide may move, grow or shrink. The purple rings are where the game draws its gates: paint plain
+> road under them, no rings. The yellow square is where the game draws a signpost: paint plain ground there, no
+> square. Below the guide the canvas is plain filler: carry the ground on down over it. Paint no text. Save it as a
+> PNG at <out>, exactly as wide and tall as the canvas. Use Garden classic image generation, one picture. Look at
+> the canvas and the two reference pictures first. Do not edit any other file.
+
+### The Beach 2, The Sandbar
+
+> Paint a game field picture in exactly the style and finish of docs/plains/art/field-ruins-1.jpg: soft flat cartoon
+> colours, thin dark outlines, broad horizontal bands of lighter and darker ground, little tufts and a few pebbles,
+> low distant scenery along the horizon. Keep the colours of docs/plains/art/field-beach-2.jpg: sunset pink and
+> coral sand in bands, a darker rose-brown sandy track with a dark edge, a few shells, starfish and small tide
+> puddles, a sunset sky and sea along the horizon. Paint it over the guide <canvas> and keep EXACTLY its
+> composition: the horizon where the light blue sky meets the sand (paint the sunset sea there, as in the
+> reference), the track exactly where the cream band runs from the left edge, and a tidal inlet exactly filling the
+> two blue blocks: shallow sea water running in from the top block and out through the bottom block, with a simple
+> flat wooden plank bridge across the gap between them carrying the track, flat on the ground like a boardwalk. To
+> the right of the inlet the islet: the same sand, a little paler. Paint nothing that stands up off the ground apart
+> from that flat bridge (no trees, fences, posts, rails, big rocks, buildings, people, animals): the game draws its
+> own palms. Nothing in the guide may move, grow or shrink. The purple rings are where the game draws its gates:
+> paint plain road under them, no rings. The yellow square is where the game draws a signpost: paint plain ground
+> there, no square. Below the guide the canvas is plain filler: carry the ground on down over it. Paint no text.
+> Save it as a PNG at <out>, exactly as wide and tall as the canvas. Use Garden classic image generation, one
+> picture. Look at the canvas and the two reference pictures first. Do not edit any other file.

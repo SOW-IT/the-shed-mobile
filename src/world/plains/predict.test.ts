@@ -271,7 +271,7 @@ describe("trees (Daniel, 4 Dec: solid, go round them; 6 Dec, Q91: a row along ea
   });
 
   test("each map has its own trees: a trunk in The Forest 1 is open ground in The Plains 1", () => {
-    const pine = treesOf("forest1").find((t) => !inside("plains1", t) && treesOf("plains1").every((p) => Math.hypot(p.x - t.x, p.z - t.z) > 1));
+    const pine = treesOf("forest1").find((t) => !inside("plains1", t) && t.x >= PLAINS.plains1.layout.edges.minX && t.x <= PLAINS.plains1.layout.edges.maxX && treesOf("plains1").every((p) => Math.hypot(p.x - t.x, p.z - t.z) > 1));
     if (!pine) throw new Error("every Forest 1 tree stands where a Plains 1 tree does");
     const spot = { x: pine.x, z: pine.z };
     expect(inBounds(spot, "plains1")).toEqual(spot);

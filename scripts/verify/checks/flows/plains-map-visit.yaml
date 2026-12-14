@@ -1,0 +1,105 @@
+appId: au.org.sow.theshed
+---
+# One map of plains-map-layouts.ios.yaml: from the Garden, open the World map, teleport to ${MAP}, screenshot it and
+# leave for the Garden again. Inside a Plains map Maestro finds nothing on iOS, so Leave and the dialog's "Back to the
+# Garden" are tapped where they sit (plains-ruins.ios.yaml): the sideways top right button is (91%, 89%) in the
+# phone's upright frame.
+# Back from a map, the Garden is still settling: a tap on the World map button then can go nowhere, so wait, and tap
+# again if the map hasn't opened.
+- waitForAnimationToEnd:
+    timeout: 5000
+- tapOn:
+    id: world-map-open
+    waitToSettleTimeoutMs: 2000
+- extendedWaitUntil:
+    visible:
+      id: world-map-window
+    timeout: 8000
+    optional: true
+- runFlow:
+    when:
+      notVisible:
+        id: world-map-window
+    commands:
+      - tapOn:
+          id: world-map-open
+          waitToSettleTimeoutMs: 2000
+- extendedWaitUntil:
+    visible:
+      id: world-map-window
+    timeout: 15000
+- tapOn:
+    id: world-map-fit
+    waitToSettleTimeoutMs: 2000
+- repeat:
+    times: 8
+    while:
+      notVisible:
+        id: world-map-spot-${MAP}
+    commands:
+      - swipe:
+          from:
+            id: world-map-window
+          direction: RIGHT
+          duration: 600
+      - waitForAnimationToEnd:
+          timeout: 2000
+# Still out of sight: it lies the other way (The Forest and The Beach are east of The Plains).
+- repeat:
+    times: 16
+    while:
+      notVisible:
+        id: world-map-spot-${MAP}
+    commands:
+      - swipe:
+          from:
+            id: world-map-window
+          direction: LEFT
+          duration: 600
+      - waitForAnimationToEnd:
+          timeout: 2000
+- tapOn:
+    id: world-map-spot-${MAP}
+    waitToSettleTimeoutMs: 2000
+- tapOn:
+    id: teleport-yes
+- extendedWaitUntil:
+    notVisible:
+      id: teleport-yes
+    timeout: 30000
+# Wait for the field to draw. On 14 Dec The Plains 2 and 3 were shot 5 s after the teleport while the screen was still
+# dark, and the check passed: Maestro can't see the field on iOS, so nothing failed. The card that shows until you
+# have joined is waited out if Maestro can read it, then 8 s more go by (a wait for a label nothing has).
+- extendedWaitUntil:
+    notVisible: "Joining the field…"
+    timeout: 30000
+- extendedWaitUntil:
+    visible:
+      id: plains-map-visit-never-shown
+    timeout: 8000
+    optional: true
+- takeScreenshot: "${OUT}/check-plains-map-layouts-${MAP}"
+# Leave, and again if the Garden doesn't come: on 14 Dec the first tap on Leave went nowhere on every map, just after
+# the screenshot (taken while the field was perhaps still coming). The wait inside is short so that a lost tap costs
+# 6 s, not 20 (each iOS check has 300 s).
+- repeat:
+    times: 4
+    while:
+      notVisible:
+        id: world-title
+    commands:
+      - tapOn:
+          point: "91%, 89%"
+      - waitForAnimationToEnd:
+          timeout: 3000
+      - tapOn:
+          point: "56%, 50%"
+      - extendedWaitUntil:
+          visible:
+            id: world-title
+          timeout: 6000
+          optional: true
+- extendedWaitUntil:
+    visible:
+      id: world-title
+    timeout: 30000
