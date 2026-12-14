@@ -10,9 +10,28 @@ appId: au.org.sow.theshed
 # to the Garden" are tapped where they sit, and the Garden coming is what proves it worked. Points are in the phone's
 # upright frame while the game runs sideways: the sideways top right button (89%, 9%) is (91%, 89%) here.
 # Sign out first, as verify.mjs's route flow does: a sign-in link alone keeps whoever is signed in.
+# Wait until signed out shows, sending the sign-out again if it didn't take: a sign-in link that lands while the
+# sign-out screen is still up only updates its params (CodeRabbit on #880), and on 14 Dec this check's sign-in landed
+# there and left the phone signed out (flows/plains-map-sign-in.yaml does the same).
 - openLink: "theshedmobile://e2e-auth?signout=1"
 - waitForAnimationToEnd:
     timeout: 8000
+- openLink: "theshedmobile://org"
+- extendedWaitUntil:
+    visible: "Sign in"
+    timeout: 30000
+    optional: true
+- runFlow:
+    when:
+      notVisible: "Sign in"
+    commands:
+      - openLink: "theshedmobile://e2e-auth?signout=1"
+      - waitForAnimationToEnd:
+          timeout: 8000
+      - openLink: "theshedmobile://org"
+- extendedWaitUntil:
+    visible: "Sign in"
+    timeout: 30000
 - openLink: "theshedmobile://e2e-auth?email=sweep.person97%40sow.org.au&secret=verify-only-secret"
 - waitForAnimationToEnd:
     timeout: 8000
@@ -59,6 +78,21 @@ appId: au.org.sow.theshed
 - tapOn:
     id: world-map-open
     waitToSettleTimeoutMs: 2000
+# Just signed in, the Garden can still be busy: on 14 Dec this tap took 18 s to land and the map didn't open, twice.
+# One more tap if it hasn't.
+- extendedWaitUntil:
+    visible:
+      id: world-map-window
+    timeout: 10000
+    optional: true
+- runFlow:
+    when:
+      notVisible:
+        id: world-map-window
+    commands:
+      - tapOn:
+          id: world-map-open
+          waitToSettleTimeoutMs: 2000
 - extendedWaitUntil:
     visible:
       id: world-map-window

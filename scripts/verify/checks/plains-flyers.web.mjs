@@ -8,6 +8,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
+import { plainsGround } from "../../lib/plainsWalkToGate.mjs";
 import { FLYERS_PEOPLE, person } from "../../lib/sweepSeedData.mjs";
 
 const arg = (name) => {
@@ -33,6 +34,9 @@ const APPROACH_MS = 45_000;
 // Less than this in a step is stuck on a tree (a step at walking speed covers about 0.3).
 const STUCK_MOVE = 0.03;
 const SIDESTEPS = 4;
+// Stuck this many steps running on one side of a tree, the sidesteps go the other way. Turning on every stuck step
+// went left then right round The Ruins 1's tree at (4, -2.4) and never got past it (#947's CI).
+const SAME_SIDE_TRIES = 3;
 // The walk keeps clear of the map's gates so no step carries the Warrior off the map (a pad takes you after 1.5 s on
 // it). Each map has its own (docs/plains/plans/map-layouts.md): they come from the page's trace, where the map draws
 // them, and are set on arriving in each map.
@@ -263,9 +267,11 @@ const birdOf = (page, id) => page.evaluate((id) => window.seen.birds.find((b) =>
 const hasDied = (page, id) => page.evaluate((id) => window.seen.died.includes(id), id);
 
 /** Walks up to the nearest perched bird, a short step at a time, never toward a gate. Its id, or null. */
-const walkUpToBird = async (page, minusZ) => {
+const walkUpToBird = async (page, map, minusZ) => {
   const until = Date.now() + APPROACH_MS;
+  const { PLAINS, wayRound } = await plainsGround();
   let side = 1;
+  let stuck = 0;
   let last = "nothing seen";
   const where = (spot) => `${spot.x.toFixed(1)}, ${spot.z.toFixed(1)}`;
   while (Date.now() < until) {
@@ -294,7 +300,9 @@ const walkUpToBird = async (page, minusZ) => {
       continue;
     }
     last = `Warrior at ${where(at.me)}, bird ${at.bird.id} at ${where(at.bird)}, ${Math.hypot(dx, dz).toFixed(1)} off`;
-    const way = stepToward(at.me, dx, dz);
+    // Round the map's walls by the room's route finder (scripts/lib/plainsWalkToGate.mjs): to the bird, or the next turn.
+    const next = wayRound(PLAINS[map].layout, at.me, at.bird);
+    const way = stepToward(at.me, next.x - at.me.x, next.z - at.me.z);
     if (way === null) {
       last += " (held back: the step would go near a gate)";
       await waitClearOfGates(page, at.me, minusZ);
@@ -303,9 +311,9 @@ const walkUpToBird = async (page, minusZ) => {
     await stepWith(page, keysFor(way.dx, way.dz, 0, minusZ));
     const after = await page.evaluate(() => window.seen.me);
     if (after && Math.hypot(after.x - at.me.x, after.z - at.me.z) < STUCK_MOVE) {
-      for (let step = 0; step < SIDESTEPS; step++) await stepWith(page, keysFor(-dz * side, dx * side, 0, minusZ));
-      side = -side;
-    }
+      for (let step = 0; step < SIDESTEPS; step++) await stepWith(page, keysFor(-way.dz * side, way.dx * side, 0, minusZ));
+      if (++stuck % SAME_SIDE_TRIES === 0) side = -side;
+    } else stuck = 0;
   }
   console.log(`walk: out of time, ${last}`);
   return null;
@@ -406,7 +414,7 @@ try {
         await teleportFromGarden(page, bird.map, bird.title);
         await page.waitForFunction(() => window.seen.me !== null && !window.seen.me.dead && window.seen.birds.length > 0);
       }
-      id = await walkUpToBird(page, minusZ);
+      id = await walkUpToBird(page, bird.map, minusZ);
       if (id === null && attempt < BIRD_TRIES && (await lost())) continue;
       if (id === null) {
         const gone = await lost();
