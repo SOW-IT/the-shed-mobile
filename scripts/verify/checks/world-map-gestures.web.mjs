@@ -43,7 +43,25 @@ const expect = async (page, what, ok) => {
   }
 };
 
-const quiet = (page) => page.evaluate((frames) => new Promise((done) => { let left = frames; const tick = () => (--left <= 0 ? done() : requestAnimationFrame(tick)); requestAnimationFrame(tick); }), QUIET_FRAMES);
+// Until the board has stood still for QUIET_FRAMES frames running: the state a gesture leaves, however slow the runner.
+const quiet = (page) =>
+  page.evaluate(
+    (frames) =>
+      new Promise((done) => {
+        let still = 0;
+        let last = "";
+        const tick = () => {
+          const box = document.querySelector('[data-testid="world-map-board"]')?.getBoundingClientRect();
+          const now = box ? `${box.x},${box.y},${box.width},${box.height}` : "";
+          still = now === last ? still + 1 : 0;
+          last = now;
+          if (still >= frames) done();
+          else requestAnimationFrame(tick);
+        };
+        requestAnimationFrame(tick);
+      }),
+    QUIET_FRAMES,
+  );
 const boxOf = async (page, id) => {
   const box = await page.getByTestId(id).boundingBox();
   if (!box) throw new Error(`${id} has no box`);
@@ -171,11 +189,10 @@ const doubleTap = async (page, where) => {
   await quiet(page);
   const after = await boxOf(page, "world-map-board");
   const grew = after.width / before.width;
-  await expect(page, `${where}: a double tap zooms in a step (${ZOOM_STEP}x, or to the most zoom; got ${grew.toFixed(3)}x)`, grew > 1.01 && grew <= ZOOM_STEP + 0.01);
-  if (Math.abs(grew - ZOOM_STEP) < 0.01) {
-    const kept = shareOf(after, at);
-    await expect(page, `${where}: round the tapped place (moved ${Math.round((kept.x - spot.x) * after.width)},${Math.round((kept.y - spot.y) * after.height)} px)`, near(kept.x * after.width, spot.x * after.width) && near(kept.y * after.height, spot.y * after.height));
-  }
+  // After the pinch the Garden's map is at 1.82, so a step (2.73) stays under the most zoom (2.8).
+  await expect(page, `${where}: a double tap zooms in a step (${ZOOM_STEP}x; got ${grew.toFixed(3)}x)`, Math.abs(grew - ZOOM_STEP) < 0.01);
+  const kept = shareOf(after, at);
+  await expect(page, `${where}: round the tapped place (moved ${Math.round((kept.x - spot.x) * after.width)},${Math.round((kept.y - spot.y) * after.height)} px)`, near(kept.x * after.width, spot.x * after.width) && near(kept.y * after.height, spot.y * after.height));
   await expect(page, `${where}: a double tap on bare map asks nothing`, (await page.getByTestId("teleport-dialog").count()) === 0);
 };
 
