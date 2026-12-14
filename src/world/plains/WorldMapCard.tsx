@@ -9,7 +9,7 @@ import { FloatNote } from "./FloatNote";
 import { usePanelInsets } from "./MenuPanel";
 import { PopIn } from "./PopIn";
 import { TapBox } from "./TapBox";
-import { CARD_PADDING, mapWindowHeight, mapWindowWidth, worldBoardWidth, worldMapZoom } from "./hudLayout";
+import { CARD_PADDING, worldMapZoom } from "./hudLayout";
 import { HEIGHT, LOCKED_SPOTS, OPENING_HEIGHT, type MapPlace, peopleOn, REGIONS, regionOf, SPOTS, WIDTH } from "./worldMapLayout";
 import {
   type Camera,
@@ -70,14 +70,15 @@ export type Teleport = {
  */
 export const WorldMapCard = ({ here, onClose, teleport, counts }: { here: "garden" | PlainsMap | null; onClose: () => void; teleport?: Teleport; counts?: Readonly<Record<string, number>> }) => {
   const screen = useWindowDimensions();
-  // Held sideways on a Pro Max the field's left edge is the Dynamic Island's side (62 points), and the card
-  // reached 8 points from it, the board's edge under the island; the other Plains cards already kept clear.
+  // The map fills the whole screen, under the status bar and the Dynamic Island too (Daniel, 14 Dec: "a full map
+  // modal with a x at the top right on top is better and no white border or 'World map' title"); only the buttons
+  // and the notice keep inside the safe area, where nothing covers them. Until then it was a white card, and its X sat
+  // just under the status bar, hard to press.
   const safe = usePanelInsets();
   const [laidOut, setLaidOut] = useState<{ width: number; height: number } | null>(null);
   const whole = laidOut ?? screen;
-  const room = { width: Math.max(0, whole.width - safe.left - safe.right), height: whole.height };
-  const startScale = worldMapZoom(room.height, OPENING_HEIGHT);
-  const window = { width: mapWindowWidth(room.width, worldBoardWidth(room.width, WIDTH * startScale)), height: mapWindowHeight(room.height, HEIGHT * startScale) };
+  const startScale = worldMapZoom(whole.height, OPENING_HEIGHT);
+  const window = { width: whole.width, height: whole.height };
   const range = zoomRange(window, startScale);
   const hereAt = here ? SPOTS[here] : null;
   const frame = `${window.width}x${window.height}@${startScale}:${here ?? ""}`;
@@ -199,17 +200,8 @@ export const WorldMapCard = ({ here, onClose, teleport, counts }: { here: "garde
   const fit = fitCamera(window, range);
   const fitted = isFit(camera, window, range);
   return (
-    <View style={[styles.scrim, { paddingLeft: safe.left, paddingRight: safe.right }]} testID="world-map" onLayout={measure}>
-      <Pressable style={StyleSheet.absoluteFill} accessibilityRole="button" accessibilityLabel="Close the World map" onPress={onClose} />
-      <PopIn style={styles.card} accessibilityViewIsModal>
-        <View style={styles.header}>
-          <Text style={styles.title} accessibilityRole="header">
-            World map
-          </Text>
-          <TapBox box={styles.close} look={styles.closeIcon} accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} testID="world-map-close">
-            <Ionicons name="close" size={20} color={garden.ink} />
-          </TapBox>
-        </View>
+    <View style={styles.scrim} testID="world-map" onLayout={measure}>
+      <PopIn style={StyleSheet.absoluteFill} accessibilityViewIsModal accessibilityLabel="World map">
         <GestureDetector gesture={gestures} touchAction="none">
           <View ref={board} style={[styles.board, { width: window.width, height: window.height }]} testID="world-map-window">
             <View style={[styles.world, { left: camera.x, top: camera.y, width: WIDTH * scale, height: HEIGHT * scale }]} testID="world-map-board">
@@ -300,7 +292,7 @@ export const WorldMapCard = ({ here, onClose, teleport, counts }: { here: "garde
                 </View>
               ))}
             </View>
-            <View style={styles.zoomBar}>
+            <View style={[styles.zoomBar, { right: Math.max(safe.right, BUTTON_EDGE) - BOX_SLACK, bottom: Math.max(safe.bottom, BUTTON_EDGE) - BOX_SLACK }]}>
               <TapBox box={styles.zoomBox} look={styles.zoomButton} dim={!canZoom(camera, 1, range)} disabled={!canZoom(camera, 1, range)} accessibilityRole="button" accessibilityLabel="Zoom in" onPress={() => zoom(1)} testID="world-map-zoom-in">
                 <Ionicons name="add" size={20} color={garden.ink} />
               </TapBox>
@@ -311,9 +303,12 @@ export const WorldMapCard = ({ here, onClose, teleport, counts }: { here: "garde
                 <Ionicons name="scan-outline" size={18} color={garden.ink} />
               </TapBox>
             </View>
-            <FloatNote text={notice?.text ?? null} testID="world-map-notice" />
+            <FloatNote text={notice?.text ?? null} testID="world-map-notice" style={{ top: Math.max(safe.top, BUTTON_EDGE), paddingLeft: safe.left + NOTE_CLEAR, paddingRight: safe.right + NOTE_CLEAR }} />
           </View>
         </GestureDetector>
+        <TapBox box={[styles.close, { top: Math.max(safe.top, BUTTON_EDGE) - BOX_SLACK, right: Math.max(safe.right, BUTTON_EDGE) - BOX_SLACK }]} look={styles.zoomButton} accessibilityRole="button" accessibilityLabel="Close the World map" onPress={onClose} testID="world-map-close">
+          <Ionicons name="close" size={22} color={garden.ink} />
+        </TapBox>
       </PopIn>
       {asking ? (
         <View style={styles.askScrim} testID="teleport-dialog">
@@ -333,6 +328,13 @@ export const WorldMapCard = ({ here, onClose, teleport, counts }: { here: "garde
     </View>
   );
 };
+
+/** The least gap between the screen's edge and a button's ring, where the safe area gives none (a phone held sideways). */
+const BUTTON_EDGE = 12;
+/** A button's 44-point tap box reaches this far past its 34-point ring. */
+const BOX_SLACK = 5;
+/** The notice keeps clear of the X at the top right, and the same each side so it stays centred. */
+const NOTE_CLEAR = 52;
 
 /** Room each side of a far-out area name's middle: more than the longest needs, so none is cut short. */
 const FAR_TITLE_HALF = 40;
@@ -361,13 +363,10 @@ const sizesFor = (m: number, titleM: number, spacing: number) => ({
 });
 
 const styles = StyleSheet.create({
-  scrim: { position: "absolute", left: 0, right: 0, top: 0, bottom: 0, backgroundColor: hud.scrim, alignItems: "center", justifyContent: "center" },
-  card: { backgroundColor: hud.card, borderRadius: 20, padding: CARD_PADDING, gap: 8 },
-  header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  scrim: { position: "absolute", left: 0, right: 0, top: 0, bottom: 0, backgroundColor: mapArt.sea },
   title: { color: garden.ink, fontSize: 17, fontWeight: "800" },
-  close: { marginRight: -10, marginTop: -8, marginBottom: -8 },
-  closeIcon: { alignItems: "center", justifyContent: "center" },
-  board: { borderRadius: 14, backgroundColor: mapArt.sea, overflow: "hidden", flexGrow: 0 },
+  close: { position: "absolute" },
+  board: { backgroundColor: mapArt.sea, overflow: "hidden" },
   world: { position: "absolute" },
   art: { position: "absolute", left: 0, top: 0, width: "100%", height: "100%" },
   spotWrap: { position: "absolute", alignItems: "center" },
@@ -399,7 +398,7 @@ const styles = StyleSheet.create({
   ask: { backgroundColor: hud.card, borderRadius: 20, padding: CARD_PADDING, gap: 8, minWidth: 260, alignItems: "center" },
   levelRow: { flexDirection: "row", alignItems: "center", gap: 3 },
   levelLocked: { color: colours.tooLow, fontWeight: "800" },
-  zoomBar: { position: "absolute", right: 2, bottom: 2 },
+  zoomBar: { position: "absolute" },
   zoomBox: { minWidth: 44, minHeight: 44 },
   zoomButton: { width: 34, height: 34, borderRadius: 17, alignItems: "center", justifyContent: "center", backgroundColor: hud.card, borderWidth: 1.5, borderColor: garden.ink },
   askRow: { flexDirection: "row", gap: 10, marginTop: 4 },
