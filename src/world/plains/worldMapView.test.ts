@@ -20,12 +20,11 @@ import {
   openingCamera,
   panCamera,
   pastSlop,
-  isDoubleTap,
   doubleTapCamera,
   DRAG_SLOP,
-  DOUBLE_TAP_MS,
   fingersCamera,
   gripCamera,
+  gripOf,
   type Finger,
   pinchCamera,
   revealHere,
@@ -250,39 +249,69 @@ describe("the World map's camera", () => {
       expect(back.x).toBeCloseTo(-20, 5);
     });
 
-    test("two fingers moving together, one event a finger as a browser sends them, pan without zooming, even at the most zoom", () => {
+    /** Two fingers 100 apart pan `by` along the line between them, 6 points a frame, both moves in each frame. */
+    const panTogether = (camera: typeof start, window: typeof PHONE, by: number, y = 130) => {
+      const at = (moved: number) => [finger(1, 150 + moved, y), finger(2, 250 + moved, y)];
+      const within = zoomRange(window, 1);
+      let grip = gripOf(camera, at(0));
+      let now = camera;
+      for (let moved = 6; moved <= Math.abs(by); moved += 6) ({ camera: now, grip } = gripCamera(grip, now, at(moved * Math.sign(by)), window, within));
+      return now;
+    };
+
+    test("two fingers moving together pan without zooming, at the most zoom, the least, and pressed against an edge (Fable on #954)", () => {
       const top = clampCamera({ ...start, scale: range.most }, PHONE);
-      let grip: { camera: typeof start; fingers: readonly Finger[] } = { camera: top, fingers: [finger(1, 250, 130), finger(2, 350, 130)] };
-      let camera = top;
-      const at = (step: number) => [finger(1, 250 - step * 5, 130), finger(2, 350 - step * 5, 130)];
-      for (let step = 1; step <= 8; step++) {
-        const [one, two] = at(step);
-        const [, wasTwo] = at(step - 1);
-        for (const now of [[one, wasTwo], [one, two]]) ({ camera, grip } = gripCamera(grip, camera, now.filter((f): f is Finger => f !== undefined), PHONE, range));
-      }
-      expect(camera.scale).toBe(range.most);
-      expect(camera.x).toBeCloseTo(top.x - 40, 5);
-      expect(camera.y).toBeCloseTo(top.y, 5);
+      const panned = panTogether(top, PHONE, -48);
+      expect(panned).toEqual({ scale: range.most, x: top.x - 48, y: top.y });
+      const upright = { width: 390, height: 844 };
+      const upRange = zoomRange(upright, 1);
+      const whole = clampCamera({ scale: upRange.least, x: 0, y: 0 }, upright);
+      for (const by of [60, -60]) expect(panTogether(whole, upright, by, 400), `whole map, ${by}`).toEqual(whole);
+      const atLeft = clampCamera({ scale: upRange.most, x: 0, y: -300 }, upright);
+      expect(panTogether(atLeft, upright, 60, 400)).toEqual(atLeft);
+      // Pushed 60 into the edge, then back 30: the map comes away from it at once.
+      let grip = gripOf(atLeft, [finger(1, 150, 400), finger(2, 250, 400)]);
+      let camera = atLeft;
+      for (const moved of [30, 60, 30]) ({ camera, grip } = gripCamera(grip, camera, [finger(1, 150 + moved, 400), finger(2, 250 + moved, 400)], upright, upRange));
+      expect(camera.x).toBeCloseTo(-30, 5);
     });
 
-    test("a grip is measured from where the fingers took hold, and starts again where the map is when a finger changes or an edge stops it", () => {
-      const grip = { camera: start, fingers: [finger(1, 300, 130)] };
+    test("a grip is measured from where the fingers took hold, and starts again where the map is when a finger changes", () => {
+      const grip = gripOf(start, [finger(1, 300, 130)]);
       const moved = gripCamera(grip, start, [finger(1, 290, 130)], PHONE, range);
       expect(moved.grip).toBe(grip);
       expect(moved.camera.x).toBeCloseTo(start.x - 10, 5);
       const second = gripCamera(moved.grip, moved.camera, [finger(1, 290, 130), finger(2, 350, 160)], PHONE, range);
       expect(second.camera).toBe(moved.camera);
-      expect(second.grip).toEqual({ camera: moved.camera, fingers: [finger(1, 290, 130), finger(2, 350, 160)] });
-      const edge = gripCamera(grip, start, [finger(1, 5300, 130)], PHONE, range);
+      expect(second.grip).toEqual(gripOf(moved.camera, [finger(1, 290, 130), finger(2, 350, 160)]));
+    });
+
+    test("an edge stops the map on its own axis, and it comes back the moment the finger turns round", () => {
+      const grip = gripOf(start, [finger(1, 300, 130)]);
+      const edge = gripCamera(grip, start, [finger(1, 5300, 140)], PHONE, range);
       expect(edge.camera.x).toBe(0);
-      expect(edge.grip.fingers[0]?.x).toBe(5300);
-      expect(gripCamera(edge.grip, edge.camera, [finger(1, 5280, 130)], PHONE, range).camera.x).toBeCloseTo(-20, 5);
+      expect(edge.camera.y).toBeCloseTo(start.y + 10, 5);
+      expect(edge.grip.fingers).toBe(grip.fingers);
+      const back = gripCamera(edge.grip, edge.camera, [finger(1, 5280, 150)], PHONE, range).camera;
+      expect(back.x).toBeCloseTo(-20, 5);
+      expect(back.y).toBeCloseTo(start.y + 20, 5);
+    });
+
+    test("a pinch past the most zoom zooms back out once the fingers close in a little, not only back where the limit was (Fable on #954)", () => {
+      const from = clampCamera({ ...start, scale: 1.6 }, PHONE);
+      const two = [finger(1, 250, 130), finger(2, 350, 130)];
+      const apart = (times: number) => [finger(1, 300 - 50 * times, 130), finger(2, 300 + 50 * times, 130)];
+      let { camera, grip } = gripCamera(gripOf(from, two), from, apart(3), PHONE, range);
+      expect(camera.scale).toBe(range.most);
+      ({ camera, grip } = gripCamera(grip, camera, apart(2.7), PHONE, range));
+      expect(camera.scale, "past the limit, a closing pinch zooms out within a tenth").toBeLessThan(range.most);
+      expect(camera.scale).toBeCloseTo((range.most * 1.05 * 2.7) / 3, 5);
     });
 
     test("lifting one finger of a pinch keeps its zoom, and the finger left drags on from there", () => {
       const two = [finger(1, 250, 130), finger(2, 350, 130)];
       const spread = [finger(1, 230, 130), finger(2, 370, 130)];
-      const pinched = gripCamera({ camera: start, fingers: two }, start, spread, PHONE, range);
+      const pinched = gripCamera(gripOf(start, two), start, spread, PHONE, range);
       expect(pinched.camera.scale).toBeCloseTo(Math.min(range.most, start.scale * 1.4), 5);
       const left = finger(2, 370, 130);
       const lifted = gripCamera(pinched.grip, pinched.camera, [left], PHONE, range);
@@ -306,12 +335,8 @@ describe("the World map's camera", () => {
       expect(pastSlop(down, [finger(2, 400, 100)])).toBe(false);
     });
 
-    test("a quick second tap near the first zooms in a step round it", () => {
+    test("a double tap zooms in a step round where it landed", () => {
       const at = { x: 300, y: 130 };
-      expect(isDoubleTap(null, at, 0)).toBe(false);
-      expect(isDoubleTap({ at, time: 0 }, { x: 310, y: 140 }, DOUBLE_TAP_MS)).toBe(true);
-      expect(isDoubleTap({ at, time: 0 }, at, DOUBLE_TAP_MS + 1)).toBe(false);
-      expect(isDoubleTap({ at, time: 0 }, { x: 400, y: 130 }, 10)).toBe(false);
       const spot = under(start, at);
       const zoomed = doubleTapCamera(start, at, PHONE, range);
       expect(zoomed.scale).toBeCloseTo(Math.min(range.most, start.scale * ZOOM_STEP), 5);

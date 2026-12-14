@@ -1,6 +1,6 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { type ComponentRef, useEffect, useMemo, useRef, useState } from "react";
-import { Image, type ImageSourcePropType, type LayoutChangeEvent, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { Image, type ImageSourcePropType, type LayoutChangeEvent, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { Gesture, GestureDetector, type GestureTouchEvent } from "react-native-gesture-handler";
 import { levelToEnter, PLAINS, PLAINS_MAPS, recommendedLabel, TELEPORT_CALM_MS, tooLowFor, tooLowNotice, type PlainsMap } from "@shared/plains";
 import { domNode } from "@/lib/webOnly";
@@ -22,10 +22,10 @@ import {
   DRAG_TAP_GRACE_MS,
   type Finger,
   gripCamera,
+  gripOf,
   type Grip,
   fitCamera,
   HERE_RING,
-  isDoubleTap,
   isFit,
   markScale,
   openingCamera,
@@ -102,7 +102,13 @@ export const WorldMapCard = ({
   const frame = `${window.width}x${window.height}@${startScale}:${here ?? ""}`;
   const [view, setView] = useState<{ frame: string; camera: Camera } | null>(null);
   const camera = view?.frame === frame ? view.camera : openingCamera(startScale, hereAt, window);
-  const move = (next: Camera) => setView({ frame, camera: next });
+  // A camera set from outside the gesture (a zoom button, Show the whole map, a place taking focus, the wheel) while a
+  // finger is down: the next move goes on from it instead of putting the map back (Fable on #954).
+  const elsewhere = useRef<Camera | null>(null);
+  const move = (next: Camera) => {
+    elsewhere.current = next;
+    setView({ frame, camera: next });
+  };
   const measure = (event: LayoutChangeEvent) => {
     const { width, height } = event.nativeEvent.layout;
     setLaidOut((was) => (was && was.width === width && was.height === height ? was : { width, height }));
@@ -125,7 +131,16 @@ export const WorldMapCard = ({
   const justDragged = useRef(false);
   // One record of the fingers for every touch on the map: where each went down, and the camera and fingers the touch
   // is measured from (`gripCamera`), kept here as well as in state so that two moves before the next render both count.
-  const hold = useRef<{ down: Finger[]; grip: Grip; camera: Camera; dragging: boolean; lastTap: { at: Finger; time: number } | null }>({ down: [], grip: { camera, fingers: [] }, camera, dragging: false, lastTap: null });
+  const hold = useRef<{ down: Finger[]; grip: Grip; camera: Camera; dragging: boolean }>({ down: [], grip: gripOf(camera, []), camera, dragging: false });
+  // The fingers of the moves since the last frame, followed once a frame: a browser sends each finger's move as an
+  // event of its own, and between the two half a two-finger pan reads as a pinch (Fable on #954).
+  const queued = useRef<{ frame: number | null; now: Finger[] | null }>({ frame: null, now: null });
+  useEffect(
+    () => () => {
+      if (queued.current.frame !== null) cancelAnimationFrame(queued.current.frame);
+    },
+    [],
+  );
   const live = useRef({ camera, window, range, frame, turned });
   useEffect(() => {
     live.current = { camera, window, range, frame, turned };
@@ -138,7 +153,9 @@ export const WorldMapCard = ({
       event.preventDefault();
       const box = node.getBoundingClientRect();
       const now = live.current;
-      setView({ frame: now.frame, camera: wheelCamera(now.camera, { deltaX: event.deltaX, deltaY: event.deltaY, zoom: event.ctrlKey, at: { x: event.clientX - box.left, y: event.clientY - box.top } }, now.window, now.range) });
+      const next = wheelCamera(now.camera, { deltaX: event.deltaX, deltaY: event.deltaY, zoom: event.ctrlKey, at: { x: event.clientX - box.left, y: event.clientY - box.top } }, now.window, now.range);
+      elsewhere.current = next;
+      setView({ frame: now.frame, camera: next });
     };
     // The window clips the board but a browser still scrolls it to show a focused or clicked spot, and then
     // everything pinned in it (the notice, the zoom buttons) slid off to the side. The camera does the moving
@@ -171,27 +188,52 @@ export const WorldMapCard = ({
     const follow = (now: Finger[]) => {
       const held = hold.current;
       const view = live.current;
+      const outside = elsewhere.current;
+      if (outside) {
+        elsewhere.current = null;
+        held.camera = outside;
+        held.grip = gripOf(outside, now);
+      }
       const next = gripCamera(held.grip, held.camera, now, view.window, view.range);
       held.grip = next.grip;
       held.camera = next.camera;
       setView({ frame: view.frame, camera: next.camera });
     };
+    const takeQueued = () => {
+      const q = queued.current;
+      if (q.frame !== null) cancelAnimationFrame(q.frame);
+      const now = q.now;
+      q.frame = null;
+      q.now = null;
+      return now;
+    };
+    const flush = () => {
+      const now = takeQueued();
+      if (now) follow(now);
+    };
+    const followSoon = (now: Finger[]) => {
+      const q = queued.current;
+      q.now = now;
+      if (q.frame === null) q.frame = requestAnimationFrame(flush);
+    };
     // One gesture for one finger or several: a drag and a pinch used to be two, each starting from its own camera.
-    return Gesture.Manual()
+    const fingers = Gesture.Manual()
       .runOnJS(true)
       .onTouchesDown((event, manager) => {
+        flush();
         const held = hold.current;
         const now = fingersOf(event);
         // Fingers already down keep where they went down; a touch that ended unseen is forgotten.
         const still = held.down.filter((d) => now.some((f) => f.id === d.id));
         if (still.length === 0) held.dragging = false;
         held.down = [...still, ...now.filter((f) => !still.some((d) => d.id === f.id))];
-        // Until it is a drag the grip is where the fingers went down, so the map point under each stays under it.
+        // Until it is a drag the grip is where the finger went down, so the map point under it stays under it. A second
+        // finger takes hold where both are now: the first one's wander inside the slop moved nothing, so it can't count.
         if (!held.dragging) {
-          held.camera = live.current.camera;
-          held.grip = { camera: held.camera, fingers: held.down };
-        }
-        else follow(now);
+          held.camera = elsewhere.current ?? live.current.camera;
+          elsewhere.current = null;
+          held.grip = gripOf(held.camera, now.length > 1 ? now : held.down);
+        } else follow(now);
         if (now.length > 1 && !held.dragging) {
           held.dragging = true;
           manager.activate();
@@ -205,38 +247,44 @@ export const WorldMapCard = ({
           held.dragging = true;
           manager.activate();
         }
-        if (held.dragging) follow(now);
+        if (held.dragging) followSoon(now);
       })
       .onTouchesUp((event, manager) => {
+        flush();
         const held = hold.current;
         const now = fingersOf(event, true);
-        const down = held.down;
-        held.down = down.filter((d) => now.some((f) => f.id === d.id));
+        held.down = held.down.filter((d) => now.some((f) => f.id === d.id));
         if (now.length > 0) {
           if (held.dragging) follow(now);
           return;
         }
-        const tap = !held.dragging && down.length === 1 ? down[0] : undefined;
         if (held.dragging) {
           settle();
           manager.end();
-          return;
-        }
-        // eslint-disable-next-line react-hooks/purity -- runs when a finger lifts, not while rendering
-        const time = Date.now();
-        if (tap && isDoubleTap(held.lastTap, tap, time)) {
-          held.lastTap = null;
-          const view = live.current;
-          setView({ frame: view.frame, camera: doubleTapCamera(view.camera, tap, view.window, view.range) });
-        } else held.lastTap = tap ? { at: tap, time } : null;
-        manager.fail();
+        } else manager.fail();
       })
       .onTouchesCancelled((_event, manager) => {
+        takeQueued();
         const held = hold.current;
         if (held.dragging) settle();
         held.down = [];
         manager.fail();
       });
+    // A double tap zooms in a step where it lands. The system's own double tap, not one worked out from the fingers'
+    // touches: on iOS a second tap 100 ms after the first never zoomed that way.
+    const doubleTap = Gesture.Tap()
+      .runOnJS(true)
+      .numberOfTaps(2)
+      .onEnd((event, done) => {
+        if (!done) return;
+        const view = live.current;
+        // As with the fingers: iOS gives the map's own turned frame, the web the page's.
+        const box = Platform.OS === "web" ? domNode(board.current)?.getBoundingClientRect() : undefined;
+        const page = box ? { x: event.absoluteX - box.left, y: event.absoluteY - box.top } : { x: event.x, y: event.y };
+        const at = box && view.turned ? { x: page.y, y: view.window.height - page.x } : page;
+        setView({ frame: view.frame, camera: doubleTapCamera(view.camera, at, view.window, view.range) });
+      });
+    return Gesture.Simultaneous(fingers, doubleTap);
   }, []);
   /* eslint-enable react-hooks/refs */
   const reveal = (at: { x: number; y: number }, title: string) => move(revealSpot(camera, at, title, window));

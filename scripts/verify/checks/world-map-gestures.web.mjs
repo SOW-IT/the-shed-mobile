@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // The World map in the hand, on a phone held upright (Daniel, 15 Dec: "it should drag as I drag my finger across it and
 // when i pinch it should zoom"): a drag from anywhere on the map moves it exactly as far as the finger, two fingers
-// zoom round the point between them and pan together, a second finger joining a drag moves nothing, and a double tap
-// zooms in. Once from the Garden, where the map is drawn as it is, and once from The Plains, where a phone held upright
+// zoom round the point between them and pan together, a second finger joining a drag moves nothing, a zoom button
+// tapped mid-drag sticks, and a double tap zooms in; and a mouse drag on a computer moves it as far as the mouse. Once from the Garden, where the map is drawn as it is, and once from The Plains, where a phone held upright
 // draws it turned a quarter turn: there a drag used to move the map along the other axis.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { chromium } from "playwright";
@@ -189,11 +189,72 @@ const doubleTap = async (page, where) => {
   await quiet(page);
   const after = await boxOf(page, "world-map-board");
   const grew = after.width / before.width;
-  // After the pinch the Garden's map is at 1.82, so a step (2.73) stays under the most zoom (2.8).
+  // Each caller leaves room for a whole step under the most zoom (2.8 in the Garden, 2 turned in The Plains).
   await expect(page, `${where}: a double tap zooms in a step (${ZOOM_STEP}x; got ${grew.toFixed(3)}x)`, Math.abs(grew - ZOOM_STEP) < 0.01);
   const kept = shareOf(after, at);
   await expect(page, `${where}: round the tapped place (moved ${Math.round((kept.x - spot.x) * after.width)},${Math.round((kept.y - spot.y) * after.height)} px)`, near(kept.x * after.width, spot.x * after.width) && near(kept.y * after.height, spot.y * after.height));
   await expect(page, `${where}: a double tap on bare map asks nothing`, (await page.getByTestId("teleport-dialog").count()) === 0);
+};
+
+/** A second finger landing before the first has gone past the slop takes hold where both are: nothing moves (Fable on #954). */
+const secondInsideSlop = async (page, where) => {
+  const hand = await fingers(page);
+  const window = await boxOf(page, "world-map-window");
+  const middle = { x: window.x + window.width / 2, y: window.y + window.height / 2 };
+  const before = await boxOf(page, "world-map-board");
+  const wander = { id: 1, x: middle.x + 5, y: middle.y + 3 };
+  await hand.down([{ id: 1, ...middle }]);
+  await hand.move([wander]);
+  const pair = [wander, { id: 2, x: wander.x + 100, y: wander.y }];
+  await hand.down(pair);
+  await quiet(page);
+  const held = await boxOf(page, "world-map-board");
+  await expect(page, `${where}: a second finger landing inside the first's slop moves nothing (moved ${Math.round(held.x - before.x)},${Math.round(held.y - before.y)}, ${(held.width / before.width).toFixed(3)}x)`, near(held.x, before.x) && near(held.y, before.y) && near(held.width, before.width));
+  const step = held.x + DRAG <= window.x ? DRAG / 2 : -DRAG / 2;
+  await hand.along(pair, pair.map((f) => ({ x: f.x + step, y: f.y })));
+  await hand.up();
+  await quiet(page);
+  const after = await boxOf(page, "world-map-board");
+  await expect(page, `${where}: then the two drag ${step} together, no zoom (went ${Math.round(after.x - held.x)},${Math.round(after.y - held.y)}, ${(after.width / held.width).toFixed(3)}x)`, near(after.x - held.x, step) && near(after.y, held.y) && near(after.width, held.width));
+};
+
+/** Zoom out tapped while a finger holds the map: the next move goes on from the new zoom, not back to the old (Fable on #954). */
+const zoomWhileHeld = async (page, where) => {
+  const hand = await fingers(page);
+  const window = await boxOf(page, "world-map-window");
+  const start = { id: 1, x: window.x + window.width / 2, y: window.y + window.height / 2 };
+  const before = await boxOf(page, "world-map-board");
+  const step = before.y + DRAG <= window.y ? DRAG / 2 : -DRAG / 2;
+  await hand.down([start]);
+  await hand.along([start], [{ x: start.x, y: start.y + step }]);
+  await quiet(page);
+  await page.getByTestId("world-map-zoom-out").click();
+  await quiet(page);
+  const zoomed = await boxOf(page, "world-map-board");
+  await expect(page, `${where}: Zoom out works with a finger on the map (${(zoomed.width / before.width).toFixed(3)}x)`, Math.abs(zoomed.width / before.width - 1 / ZOOM_STEP) < 0.01);
+  const room = zoomed.y + DRAG <= window.y ? DRAG / 2 : -DRAG / 2;
+  const held = { id: 1, x: start.x, y: start.y + step };
+  await hand.along([held], [{ x: held.x, y: held.y + room }]);
+  await hand.up();
+  await quiet(page);
+  const after = await boxOf(page, "world-map-board");
+  await expect(page, `${where}: and the finger drags on from the new zoom (${room}; went ${Math.round(after.y - zoomed.y)}, ${(after.width / zoomed.width).toFixed(3)}x)`, near(after.width, zoomed.width) && near(after.y - zoomed.y, room) && near(after.x, zoomed.x));
+};
+
+/** A mouse drag on a computer moves the map as far as the mouse. */
+const mouseDrag = async (page) => {
+  const window = await boxOf(page, "world-map-window");
+  const before = await boxOf(page, "world-map-board");
+  const dx = before.x + DRAG <= window.x ? DRAG : -DRAG;
+  const dy = before.y + DRAG <= window.y ? DRAG : -DRAG;
+  const at = { x: window.x + window.width / 2, y: window.y + window.height / 2 };
+  await page.mouse.move(at.x, at.y);
+  await page.mouse.down();
+  await page.mouse.move(at.x + dx, at.y + dy, { steps: STEPS });
+  await page.mouse.up();
+  await quiet(page);
+  const after = await boxOf(page, "world-map-board");
+  await expect(page, `computer: a mouse drag of ${dx},${dy} moves the map ${dx},${dy} (went ${Math.round(after.x - before.x)},${Math.round(after.y - before.y)})`, near(after.x - before.x, dx) && near(after.y - before.y, dy) && near(after.width, before.width));
 };
 
 const startsIn = async (page) => {
@@ -227,8 +288,10 @@ try {
   await settledTop(page, "world-map-window");
   await drags(page, "Garden", await startsIn(page));
   await page.screenshot({ path: `${OUT}/world-map-gestures-garden-dragged.png` });
+  await secondInsideSlop(page, "Garden");
   await pinchAndPan(page, "Garden");
   await doubleTap(page, "Garden");
+  await zoomWhileHeld(page, "Garden");
   await page.getByTestId("world-map-close").click();
   await page.getByTestId("world-map").waitFor({ state: "detached" });
 
@@ -239,15 +302,28 @@ try {
   await settledTop(page, "world-map-window");
   const turned = await boxOf(page, "world-map-window");
   await expect(page, `in The Plains the map is drawn turned, the full ${PHONE.width}x${PHONE.height} screen (window ${show(turned)})`, near(turned.width, PHONE.width) && near(turned.height, PHONE.height));
-  // Held upright the turned board is no wider than the screen is tall: a step in gives it room every way.
-  await page.getByTestId("world-map-zoom-in").click();
-  await quiet(page);
+  // Held upright the turned board is no wider than the screen is tall: a step in gives it room every way. A double tap
+  // takes it, turned.
+  await doubleTap(page, "The Plains");
   await drags(page, "The Plains", { "the middle": { x: PHONE.width / 2, y: PHONE.height / 2 }, "near the top": { x: PHONE.width / 2, y: 120 }, "near the bottom": { x: PHONE.width / 2 - 60, y: PHONE.height - 140 } });
   await page.screenshot({ path: `${OUT}/world-map-gestures-plains-dragged.png` });
   await pinchAndPan(page, "The Plains");
   await page.getByTestId("world-map-close").click();
   await page.getByTestId("world-map").waitFor({ state: "detached" });
   await toGarden(page);
+  await page.context().close();
+
+  // A computer: no touch, a mouse.
+  const desk = await (await browser.newContext({ ...PINNED, viewport: { width: 1024, height: 700 } })).newPage();
+  desk.setDefaultTimeout(TIMEOUT_MS);
+  await desk.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(fighter.email)}&secret=${encodeURIComponent(SECRET)}`);
+  await desk.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
+  await desk.goto(`${BASE}/world`);
+  await desk.getByTestId("world-me").waitFor({ state: "attached" });
+  await desk.getByTestId("world-map-open").click();
+  await desk.getByTestId("world-map").waitFor();
+  await settledTop(desk, "world-map-window");
+  await mouseDrag(desk);
 } catch (error) {
   failures.push(failureLine(error));
   for (const [i, context] of browser.contexts().entries())
@@ -259,5 +335,5 @@ try {
 for (const failure of failures) console.log(`✘ ${failure}`);
 // Every line in full, for the PR: verify's summary cuts a long list short.
 writeFileSync(`${OUT}/world-map-gestures-failures.txt`, failures.map((f) => `✘ ${f}\n`).join(""));
-console.log(failures.length === 0 ? "World map gestures: a drag from anywhere moves the map as far as the finger, in the Garden and turned in The Plains; a pinch zooms round the fingers, two fingers pan, and a second finger joining a drag moves nothing; a double tap zooms in." : `${failures.length} check(s) failed.`);
+console.log(failures.length === 0 ? "World map gestures: a drag from anywhere moves the map as far as the finger, in the Garden and turned in The Plains; a pinch zooms round the fingers, two fingers pan, and a second finger joining a drag moves nothing; a double tap zooms in; a mouse drag moves it as far as the mouse." : `${failures.length} check(s) failed.`);
 process.exit(failures.length === 0 ? 0 : 1);
