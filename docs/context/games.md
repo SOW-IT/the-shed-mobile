@@ -79,8 +79,9 @@ the others set the needle where they think the spot is. `spot-on` in ids,
 _Avoid_: Wavelength (a board game's name), dial (in copy)
 
 **Clue-giver** (Spot On):
-The player whose turn it is: the only one to see the spot. Each player is
-the clue-giver once a lap.
+The player whose turn it is: the only one to see the spot. In Everyone mode
+each player is the clue-giver once a lap; in Teams mode a smaller team's
+players take turns at its extra clues, so both teams give as many (Lap).
 _Avoid_: psychic, leader
 
 **Scale** (Spot On):

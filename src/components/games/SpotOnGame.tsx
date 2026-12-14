@@ -94,9 +94,11 @@ type Turn = {
   call: SpotOnCall | null;
   /** Once revealed: the points and whether the call was right. */
   result: { points: number; callRight: boolean } | null;
+  /** The mode the lap began in: it keeps its rules to the end, whatever the setup shows meanwhile. */
+  mode: SpotOnMode;
 };
 
-type Stage = { kind: "setup" } | Turn | { kind: "scores" };
+type Stage = { kind: "setup" } | Turn | { kind: "scores"; mode: SpotOnMode };
 
 /** Test builds only: Spot On opened on a still moment, for screenshots. */
 type SpotOnPreview = "secret" | "guess" | "call" | "reveal" | "scores" | "team-scores";
@@ -113,7 +115,8 @@ const PREVIEW_CALLS: CallScores = [1, 2];
 
 const previewStage = (preview: SpotOnPreview | undefined): Stage => {
   if (!preview) return { kind: "setup" };
-  if (preview === "scores" || preview === "team-scores") return { kind: "scores" };
+  if (preview === "scores") return { kind: "scores", mode: "everyone" };
+  if (preview === "team-scores") return { kind: "scores", mode: "teams" };
   const step: TurnStep = preview;
   // The reveal is a bullseye, to show its rings; the others any spot.
   const guess = 58;
@@ -129,6 +132,7 @@ const previewStage = (preview: SpotOnPreview | undefined): Stage => {
     skipped: false,
     call: preview === "reveal" ? "right" : null,
     result: preview === "reveal" ? { points: pointsFor(spot, guess), callRight: callIsRight(spot, guess, "right") } : null,
+    mode: preview === "call" || preview === "reveal" ? "teams" : "everyone",
   };
 };
 
@@ -155,7 +159,7 @@ export const SpotOnGame = ({ onExit, guard, preview }: { onExit: () => void; gua
   // Laps begun this sitting, so the extra clue of uneven teams moves round (lapOrder).
   const [laps, setLaps] = useState(0);
   // A lap left mid-turn: Start carries it on from that turn, while the same players are on the same teams.
-  const [paused, setPaused] = useState<{ order: readonly number[]; at: number } | null>(null);
+  const [paused, setPaused] = useState<{ order: readonly number[]; at: number; mode: SpotOnMode } | null>(null);
   const [used, setUsed] = useState<readonly string[]>([]);
   const [stage, setStage] = useState<Stage>(() => previewStage(preview));
   const leaveAsk = useLeaveAsk(guard);
@@ -176,21 +180,24 @@ export const SpotOnGame = ({ onExit, guard, preview }: { onExit: () => void; gua
     setPaused(null);
   };
 
-  const turnAt = (order: readonly number[], at: number, seen: readonly string[]): Turn => {
-    const pair = nextPair(SPOT_ON_PAIRS, seen, newSeed());
+  const turnAt = (order: readonly number[], at: number, seen: readonly string[], lapMode: SpotOnMode): Turn => {
+    // Never the scale just played, even once every scale has had a turn: the last one shown is the last used.
+    const last = SPOT_ON_PAIRS.find((pair) => pairKey(pair) === seen.at(-1));
+    const pair = nextPair(SPOT_ON_PAIRS, seen, newSeed(), last);
     setUsed([...seen, pairKey(pair)]);
-    return { kind: "turn", order, at, pair, spot: secretSpot(newSeed()), step: "pass", guess: 50, skipped: false, call: null, result: null };
+    return { kind: "turn", order, at, pair, spot: secretSpot(newSeed()), step: "pass", guess: 50, skipped: false, call: null, result: null, mode: lapMode };
   };
 
   const startLap = () => {
     setSitting(players);
-    if (paused) {
+    if (paused?.mode === mode) {
       setPaused(null);
-      setStage(turnAt(paused.order, paused.at, used));
+      setStage(turnAt(paused.order, paused.at, used, mode));
       return;
     }
+    setPaused(null);
     setLaps(laps + 1);
-    setStage(turnAt(lapOrder(players, mode, laps), 0, used));
+    setStage(turnAt(lapOrder(players, mode, laps), 0, used, mode));
   };
 
   const reveal = (turn: Turn, call: SpotOnCall | null) => {
@@ -205,10 +212,10 @@ export const SpotOnGame = ({ onExit, guard, preview }: { onExit: () => void; gua
   };
 
   const afterTurn = (turn: Turn) => {
-    if (turn.at + 1 < turn.order.length) setStage(turnAt(turn.order, turn.at + 1, used));
+    if (turn.at + 1 < turn.order.length) setStage(turnAt(turn.order, turn.at + 1, used, turn.mode));
     else {
       feel("end", sound);
-      setStage({ kind: "scores" });
+      setStage({ kind: "scores", mode: turn.mode });
     }
   };
 
@@ -218,7 +225,7 @@ export const SpotOnGame = ({ onExit, guard, preview }: { onExit: () => void; gua
     // A turn left before its reveal is played again; one left on its reveal has counted, so the lap carries on after it.
     if (stage.kind === "turn") {
       const at = stage.step === "reveal" ? stage.at + 1 : stage.at;
-      setPaused(at < stage.order.length ? { order: stage.order, at } : null);
+      setPaused(at < stage.order.length ? { order: stage.order, at, mode: stage.mode } : null);
     }
     setStage({ kind: "setup" });
   };
@@ -230,7 +237,7 @@ export const SpotOnGame = ({ onExit, guard, preview }: { onExit: () => void; gua
           turn={stage}
           players={players}
           teams={teams}
-          mode={mode}
+          mode={stage.mode}
           asking={leaveAsk.asking}
           onClose={leaveAsk.ask}
           onSkip={() => {
@@ -242,13 +249,13 @@ export const SpotOnGame = ({ onExit, guard, preview }: { onExit: () => void; gua
           onHide={() => setStage({ ...stage, step: "clue" })}
           onGuessing={() => setStage({ ...stage, step: "guess" })}
           onGuess={(guess) => setStage({ ...stage, guess })}
-          onLock={() => (mode === "teams" && bonus ? setStage({ ...stage, step: "call" }) : reveal(stage, null))}
+          onLock={() => (stage.mode === "teams" && bonus ? setStage({ ...stage, step: "call" }) : reveal(stage, null))}
           onCall={(call) => reveal(stage, call)}
           onNext={() => afterTurn(stage)}
         />
       ) : stage.kind === "scores" ? (
         <Scores
-          mode={mode}
+          mode={stage.mode}
           players={players}
           teams={teams}
           bonus={bonus}
@@ -265,7 +272,7 @@ export const SpotOnGame = ({ onExit, guard, preview }: { onExit: () => void; gua
           onPlayers={changePlayers}
           onMode={changeMode}
           scored={scored}
-          resume={paused ? (players[paused.order[paused.at]]?.name ?? null) : null}
+          resume={paused?.mode === mode ? (players[paused.order[paused.at]]?.name ?? null) : null}
           next={players[lapOrder(players, mode, laps)[0] ?? 0]?.name ?? ""}
           onBonus={setBonus}
           onSound={setSound}
@@ -538,9 +545,12 @@ const PlayerRow = ({
           accessibilityRole="button"
           accessibilityLabel={`${player.name} is on ${TEAM_NAMES[player.team]}. Move to ${TEAM_NAMES[1 - player.team]}`}
           testID={`spot-on-team-${index}`}
-          style={({ pressed }) => [styles.teamChip, { backgroundColor: teamColour }, pressed && styles.pressed]}
+          // A 44-point target round a smaller disc, so the row keeps its margin.
+          style={({ pressed }) => [styles.teamTarget, pressed && styles.pressed]}
         >
-          <Text style={styles.teamChipText}>{player.team + 1}</Text>
+          <View style={[styles.teamChip, { backgroundColor: teamColour }]}>
+            <Text style={styles.teamChipText}>{player.team + 1}</Text>
+          </View>
         </Pressable>
       ) : (
         <View style={styles.seat}>
@@ -613,6 +623,9 @@ const TurnScreen = ({
   // would open the next player's secret spot to the whole room, and one on
   // Start guessing would lock in a guess at 50. So a step ignores taps for a
   // moment after it opens.
+  const [viewHeight, setViewHeight] = useState(0);
+  const [contentHeight, setContentHeight] = useState(0);
+  const overflows = viewHeight > 0 && contentHeight > viewHeight + 1;
   const openedAt = useRef(0);
   useEffect(() => {
     openedAt.current = Date.now();
@@ -785,7 +798,12 @@ const TurnScreen = ({
       <FocusedStatusBar style="light" />
       <ScrollView
         contentContainerStyle={[styles.turnPage, { paddingTop: insets.top + 8, paddingBottom: insets.bottom + 16 }]}
-        scrollEnabled={turn.step !== "guess"}
+        // The guess step holds still so a drag moves the needle, not the page,
+        // unless its content is taller than the screen (large text on a small
+        // phone): then it scrolls, so Lock it in can always be reached.
+        scrollEnabled={turn.step !== "guess" || overflows}
+        onLayout={(e) => setViewHeight(e.nativeEvent.layout.height)}
+        onContentSizeChange={(_, height) => setContentHeight(height)}
         keyboardShouldPersistTaps="handled"
       >
         <View style={styles.turnBar}>
@@ -954,13 +972,14 @@ const styles = StyleSheet.create({
   segmentOption: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, minHeight: 44, borderRadius: 14 },
   segmentText: { fontFamily: fonts.display, fontSize: 16 },
   headRow: { flexDirection: "row", alignItems: "center", gap: 8 },
-  smallButton: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: 40, paddingHorizontal: 12, borderRadius: 20, borderWidth: 1.5 },
+  smallButton: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: 44, paddingHorizontal: 12, borderRadius: 20, borderWidth: 1.5 },
   smallButtonText: { fontFamily: fonts.display, fontSize: 14 },
   list: { gap: 8 },
-  player: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: 56, paddingLeft: 6, paddingRight: 4, borderRadius: 16, borderWidth: 1.5 },
-  teamChip: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center" },
+  player: { flexDirection: "row", alignItems: "center", gap: 4, minHeight: 56, paddingLeft: 4, paddingRight: 4, borderRadius: 16, borderWidth: 1.5 },
+  teamTarget: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
+  teamChip: { width: 38, height: 38, borderRadius: 19, alignItems: "center", justifyContent: "center" },
   teamChipText: { fontFamily: fonts.display, fontSize: 17, color: c.onTeam },
-  seat: { width: 40, height: 40, alignItems: "center", justifyContent: "center" },
+  seat: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
   seatText: { fontFamily: fonts.display, fontSize: 16 },
   nameInput: { flex: 1, minHeight: 44, fontFamily: fonts.display, fontSize: 16, paddingVertical: 10 },
   points: { minWidth: 24, textAlign: "right", fontFamily: fonts.display, fontSize: 20, fontVariant: ["tabular-nums"] },

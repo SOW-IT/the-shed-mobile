@@ -190,6 +190,11 @@ describe("Spot On players and teams", () => {
     expect(removeSpotPlayer(players(0), 0)).toHaveLength(1);
   });
 
+  it("keeps a typed name that only looks like a number when someone leaves", () => {
+    const list = removeSpotPlayer(renameSpotPlayer(DEFAULT_SPOT_PLAYERS, 2, "Player 99"), 0);
+    expect(list.map((p) => p.name)).toEqual(["Player 1", "Player 99", "Player 3"]);
+  });
+
   it("shuffles into two even teams, the same for the same seed", () => {
     const list = players(0, 0, 0, 0, 0, 0, 0);
     const dealt = shuffleTeams(list, 7);

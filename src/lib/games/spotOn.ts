@@ -108,8 +108,11 @@ export const addSpotPlayer = (players: readonly SpotOnPlayer[]): SpotOnPlayer[] 
 /** One player taken off; anyone still called by their number takes their new number. At least one stays. */
 export const removeSpotPlayer = (players: readonly SpotOnPlayer[], index: number): SpotOnPlayer[] => {
   if (players.length <= 1) return [...players];
-  const numbered = /^Player \d+$/;
-  return players.filter((_, i) => i !== index).map((p, i) => (numbered.test(p.name) ? { ...p, name: defaultName(i) } : p));
+  // Only a name still the number it was given moves up with its seat: "Player 4" in the fourth seat, not a typed "Player 99".
+  return players
+    .map((p, i) => ({ p, given: p.name === defaultName(i) }))
+    .filter((_, i) => i !== index)
+    .map(({ p, given }, i) => (given ? { ...p, name: defaultName(i) } : p));
 };
 
 export const renameSpotPlayer = (players: readonly SpotOnPlayer[], index: number, raw: string): SpotOnPlayer[] =>
