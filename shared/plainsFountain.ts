@@ -16,11 +16,12 @@ export const healPerTick = (most: number) => Math.max(8, Math.round(most * 0.12)
 export const FOUNTAIN_EVERY_MS = 10_000;
 
 /**
- * The Outpost's bonfire, the ring of stones painted in its field (field-outpost.jpg, about (197, 518) of 1376x768,
- * over MAP_ART). Daniel, 11 Dec: "make the bonfire like the fountain in the garden and going near it allows you to be
- * healed". It heals by the fountain's rule: the same reach, tick and amount.
+ * The Outpost's bonfire, the ring of stones drawn in its field (field-outpost.jpg), at (12, 9.6) of its 18 by 13
+ * drawing, below the road between the three gates (docs/plains/plans/map-layouts/layouts.mjs). Daniel, 11 Dec: "make
+ * the bonfire like the fountain in the garden and going near it allows you to be healed". It heals by the fountain's
+ * rule: the same reach, tick and amount.
  */
-export const BONFIRE = { x: -8.55, z: 2.55 } as const;
+export const BONFIRE = { x: 3, z: 1.6 } as const;
 
 /** Where resting heals: one rule for each. The Garden's world (Convex) and The Outpost's room both read this list. */
 export const HEALING_SPOTS: readonly { place: string; x: number; z: number; reach: number }[] = [

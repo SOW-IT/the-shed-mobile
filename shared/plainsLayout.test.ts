@@ -45,9 +45,6 @@ const BEFORE: Partial<Record<PlainsMap, string>> = {
   highlands1: "698c3a77",
   highlands2: "4862c3a7",
   highlands3: "7e5e3cf6",
-  ruins1: "bfbe36d9",
-  ruins2: "4e455519",
-  ruins3: "d98c54ce",
   mountains1: "05b61e9a",
   mountains2: "976247b2",
   // Taken again for The Caverns 1's gate (its hunter arrives through the last gate); without the gate it still gives 67758058.
@@ -56,7 +53,6 @@ const BEFORE: Partial<Record<PlainsMap, string>> = {
   // Taken again for The Caverns 2's sinkhole (its hunter arrives through the last gate); without it it still gives 65fc7099.
   desert2: "b42dd069",
   desert3: "7bd6b429",
-  outpost: "27b93f91",
 };
 
 describe("a map's own layout (docs/plains/plans/map-layouts.md)", () => {
@@ -147,7 +143,8 @@ describe("a map's own layout (docs/plains/plans/map-layouts.md)", () => {
     return sum / (probes.length * 20);
   };
 
-  test.each(CHANGED)("%s: a monster is as near you as in The Plains 1, within 15% (the plan's spacing rule)", (map) => {
+  // The Outpost has no monsters: the rule is for hunting maps.
+  test.each(CHANGED.filter((map) => PLAINS[map].monsters.length > 0))("%s: a monster is as near you as in The Plains 1, within 15% (the plan's spacing rule)", (map) => {
     const ratio = meanNearest(map) / meanNearest("plains1");
     expect(ratio).toBeGreaterThan(0.85);
     expect(ratio).toBeLessThan(1.15);

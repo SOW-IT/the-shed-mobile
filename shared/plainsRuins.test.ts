@@ -8,7 +8,6 @@ import {
   bossDropFor,
   bossDrops,
   gapAfter,
-  GATE_SPOTS,
   GOLEM_KING_BANNER,
   GOLEM_KING_KIND,
   isBossKind,
@@ -126,7 +125,7 @@ describe("The Ruins 1 to 3 (guide #862, work item 2a)", () => {
       const spec = PLAINS[map];
       expect(new Set(spec.trees.map((t) => t.kind))).toEqual(new Set(["pine", "round"]));
       for (const tree of spec.trees) {
-        for (const gate of GATE_SPOTS) expect(distance(tree, gate), `${map} ${tree.id}`).toBeGreaterThanOrEqual(2.2);
+        for (const gate of spec.portals) expect(distance(tree, gate), `${map} ${tree.id}`).toBeGreaterThanOrEqual(2.2);
         expect(distance(tree, spec.start), `${map} ${tree.id}`).toBeGreaterThanOrEqual(2.2);
         if (spec.signpost) expect(distance(tree, spec.signpost), `${map} ${tree.id}`).toBeGreaterThan(SIGNPOST_REACH);
       }
@@ -287,6 +286,32 @@ describe("the Golem King (Q7, Q16)", () => {
     expect(field.monsters.filter((m) => m.kind === GOLEM_KING_KIND)).toHaveLength(1);
   });
 
+  test("it wakes at the hall's far end and keeps to the hall: it won't follow you out into the passage (map-layouts.md, boss ground)", () => {
+    const keep = PLAINS.ruins3.boss?.keep ?? { minX: -Infinity, maxX: Infinity, minZ: -Infinity, maxZ: Infinity };
+    const at = PLAINS.ruins3.boss?.at ?? { x: NaN, z: NaN };
+    expect(keep.minX).toBe(3);
+    expect([at.x > keep.minX, at.x < keep.maxX, at.z > keep.minZ, at.z < keep.maxZ]).toEqual([true, true, true, true]);
+    const field = newField("ruins3", START, 7);
+    // You stand in the passage, a step and a half out of the hall, and it comes for you walking (its throws and slam
+    // held off, which would stop it short): with no ground of its own it follows you down the passage.
+    addFighter(field, newFighter("a", { level: LEVEL, exp: 0 }, { x: keep.minX - 1.5, z: at.z }, START));
+    field.fighters.a.hp = 1e9;
+    advance(field, (field.bossAt ?? 0) + STEP_MS);
+    const king = field.monsters.find((m) => m.kind === GOLEM_KING_KIND);
+    if (!king) throw new Error("the Golem King came");
+    expect([king.x, king.z]).toEqual([at.x, at.z]);
+    const walkOnly = () => Object.assign(king, { nextMoveAt: Number.POSITIVE_INFINITY, nextStompAt: Number.POSITIVE_INFINITY });
+    Object.assign(king, { chasing: "a" });
+    walkOnly();
+    let now = field.now;
+    for (let i = 0; i < 120; i++) {
+      advance(field, (now += 250));
+      walkOnly();
+      expect(king.x).toBeGreaterThanOrEqual(keep.minX);
+    }
+    expect(king.chasing).toBeNull();
+  });
+
   test("up close it slams a 3.2 ring round itself; from 3 to 7 units off it throws boulders, at you or all round it", () => {
     expect(king.stomp).toMatchObject({ windupMs: 1300, radius: 3.2, triggerRange: 3 });
     const barrage = moveSpecOf(GOLEM_KING_KIND, "barrage");
@@ -294,7 +319,9 @@ describe("the Golem King (Q7, Q16)", () => {
     expect(barrage).toMatchObject({ minRange: 3, triggerRange: 7, shots: { count: 4 } });
     expect(star).toMatchObject({ minRange: 3, triggerRange: 7, rays: { count: 6 } });
     if (!star) return;
-    expect(starMarks(star, { from: { x: 0, z: 0 }, to: { x: 0, z: 3 } }, "ruins3")).toHaveLength(12);
+    // In the hall, where it keeps: the walls round the passage stop a ray as they stop anything (map-layouts.md).
+    const hall = PLAINS.ruins3.boss?.at ?? { x: NaN, z: NaN };
+    expect(starMarks(star, { from: hall, to: { x: hall.x, z: hall.z + 3 } }, "ruins3")).toHaveLength(12);
     const kindsAt = (gap: number) => {
       const kinds = new Set<string>();
       for (let id = 1; id <= 40; id++) {
