@@ -162,12 +162,19 @@ const stepWith = async (page, keys) => {
  * the Warrior, within the charge's reach, and the Warrior faces it. Returns which way, or null.
  */
 const lineUp = async (page) => {
-  // Which way ArrowUp walks on this camera: a short step tells.
-  const before = await page.evaluate(() => window.seen.me.z);
-  await page.keyboard.down("ArrowUp");
-  await page.waitForFunction((z) => Math.abs(window.seen.me.z - z) > 0.2, before, { timeout: 5000 });
-  await page.keyboard.up("ArrowUp");
-  const upIsMinusZ = (await page.evaluate(() => window.seen.me.z)) < before;
+  // Which way ArrowUp walks on this camera: a short step tells. The Ruins 2's walls can stand right above the
+  // Warrior, where ArrowUp goes nowhere (#947's CI): then ArrowDown tells, the other way round.
+  const probe = async (key) => {
+    const before = await page.evaluate(() => window.seen.me.z);
+    await page.keyboard.down(key);
+    const moved = await page.waitForFunction((z) => Math.abs(window.seen.me.z - z) > 0.2, before, { timeout: 2500 }).then(() => true, () => false);
+    await page.keyboard.up(key);
+    return moved ? (await page.evaluate(() => window.seen.me.z)) < before : null;
+  };
+  const upWent = await probe("ArrowUp");
+  const downWent = upWent === null ? await probe("ArrowDown") : null;
+  if (upWent === null && downWent === null) throw new Error("the Warrior couldn't step up or down to tell which way is up");
+  const upIsMinusZ = upWent ?? !downWent;
   for (let tries = 0; tries < 120; tries++) {
     const seen = await page.evaluate((spawnMs) => {
       const me = window.seen.me;
