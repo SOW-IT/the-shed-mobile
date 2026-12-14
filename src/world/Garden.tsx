@@ -294,6 +294,7 @@ export const Garden = ({
   ball = null,
   onKick,
   paused = false,
+  covered = false,
   farm = null,
   fountain = null,
   yard = null,
@@ -351,6 +352,8 @@ export const Garden = ({
   ball?: Ball | null;
   onKick?: (dirX: number, dirZ: number) => void;
   paused?: boolean;
+  /** Something opaque covers the whole stage (the mahjong table): on web it isn't drawn, as Chrome otherwise re-layers its 3D floor every frame (night-perf-1215: 149 to 64 ms of main-thread work a second at the table). */
+  covered?: boolean;
   farm?: GardenFarm | null;
   fountain?: FountainRest | null;
   yard?: GardenYard | null;
@@ -1337,7 +1340,7 @@ export const Garden = ({
     itemProp && decor ? { x: (itemProp.box.left + itemProp.box.right) / 2, y: Math.max(HUD_HEIGHT + Math.max(HUD_CLEAR_TOP, decor.hudTop), itemProp.box.top - 8) } : null;
 
   return (
-    <View style={[styles.fill, { backgroundColor: scene.sky }]} onLayout={onLayout}>
+    <View style={[styles.fill, { backgroundColor: scene.sky }, covered && notDrawn]} onLayout={onLayout}>
       {/* The ground takes taps; the asks sit beside it, not inside it, so
           on iOS a tap on an ask's button never reaches the ground. */}
       <View
@@ -1707,6 +1710,9 @@ const promptOffset = (
   }
   return lift;
 };
+
+// Kept in the layout (sizes and the camera stay put), but not painted. Web only: native was not measured.
+const notDrawn = Platform.OS === "web" ? webStyle({ visibility: "hidden" }) : null;
 
 const styles = StyleSheet.create({
   fill: { flex: 1, overflow: "hidden" },
