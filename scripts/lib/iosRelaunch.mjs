@@ -11,6 +11,17 @@
 // Checks that pass leave the app as it is (a relaunch costs 15 to 30 s), so a
 // green pass takes as long as before.
 
+/**
+ * The device to landscape and back, so Maestro reads the screen size afresh,
+ * then a wait for the turn to settle. Maestro's driver keeps the size from
+ * when it last looked: after a check failed in a sideways game it still
+ * thought the screen 402 points tall, so the relaunch found nothing below
+ * that (the Games list's Hop tile is at 490) and failed, and every check after
+ * arcade-podium was skipped: 58 of 58 "failed" in the 15 Dec 2026 nightly.
+ * verify.mjs runs these before each check too.
+ */
+export const UPRIGHT_STEPS = ["- setOrientation: LANDSCAPE_LEFT", "- setOrientation: PORTRAIT", "- waitForAnimationToEnd:", "    timeout: 5000"];
+
 /** How many times the flow opens the Games list while the app loads. */
 export const RELAUNCH_TRIES = 12;
 
@@ -22,7 +33,7 @@ export const SIGN_IN_RETRIES = 3;
 
 /**
  * The Maestro flow run once the app has been stopped and opened again from
- * Metro: open the Games list until its first tile shows (the app may still be
+ * Metro: turn the device upright afresh (UPRIGHT_STEPS), open the Games list until its first tile shows (the app may still be
  * loading its bundle, and a link opened before it has loaded does nothing),
  * sign in as the admin, check on the Org screen that it worked, and end on the
  * Games list.
@@ -60,6 +71,7 @@ export const relaunchFlow = ({ bundleId, scheme, adminEmail, secret, tries = REL
   return [
     `appId: ${bundleId}`,
     "---",
+    ...UPRIGHT_STEPS,
     ...openGames,
     ...signIn,
     "- repeat:",
