@@ -78,6 +78,28 @@ describe("a map's own layout (docs/plains/plans/map-layouts.md)", () => {
     expect(walkStep(high, { x: 1, z: 1 }, 1, map)).toEqual(high);
   });
 
+  // CodeRabbit on #945: an oval's rim is open ground, so a pool that only touched the bottom edge let you walk along
+  // the edge behind it; and the way out of an oval was away from its middle, past the edge for a pool running over
+  // it. The edge under the pool is water, and a walk east along the edge, or pressing into it, stops at the pool or
+  // goes round its top: it never passes below the pool's middle.
+  test.each([{ x: 1, z: 0 }, { x: 1, z: 0.3 }])("The Beach 1's rock pool closes the bottom edge: walking %o along it never passes behind the pool", (dir) => {
+    const { layout } = PLAINS.beach1;
+    const [pool] = layout.blocks;
+    if (pool.shape !== "oval") throw new Error("The Beach 1's first block is its rock pool");
+    expect(isBlocked(layout, { x: pool.x, z: layout.edges.maxZ })).toBe(true);
+    let at = { x: pool.x - 6, z: layout.edges.maxZ };
+    const behind: { x: number; z: number }[] = [];
+    for (let i = 0; i < 80; i++) {
+      const next = walkStep(at, dir, 0.25, "beach1");
+      if (!next) throw new Error(`no step from ${JSON.stringify(at)}`);
+      at = next;
+      if (Math.abs(at.x - pool.x) < pool.rx / 2 && at.z > pool.z) behind.push(at);
+      expect(isBlocked(layout, at)).toBe(false);
+      expect(at.z).toBeLessThanOrEqual(layout.edges.maxZ);
+    }
+    expect(behind).toEqual([]);
+  });
+
   test.each(ROCK_CORNERED)("%s: its corners are rock, so a walk to a far corner stops on the open ground beside it, inside the edges", (map) => {
     const { minX, maxX, minZ, maxZ } = PLAINS[map].layout.edges;
     for (const corner of [{ x: -FAR, z: -FAR }, { x: FAR, z: FAR }, { x: -FAR, z: FAR }, { x: FAR, z: -FAR }]) {

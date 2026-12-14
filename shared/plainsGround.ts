@@ -20,13 +20,20 @@ const isInside = (block: Block, p: Spot) =>
 
 export const isBlocked = (layout: MapLayout, p: Spot) => layout.blocks.some((block) => isInside(block, p));
 
-/** The ways straight out of one block onto its border, those on the map. */
+/**
+ * The ways straight out of one block onto its border, those on the map. Out of an oval is away from its middle; where
+ * that is off the map (The Beach 1's rock pool runs past the bottom edge), it is out sideways at the same depth
+ * instead, or you would come out under the pool, past the edge, and walk on behind it (CodeRabbit on #945).
+ */
 const exitsOf = (block: Block, p: Spot, edges: MapBox): Spot[] => {
   if (block.shape === "oval") {
     const dx = (p.x - block.x) / block.rx;
     const dz = (p.z - block.z) / block.rz;
     const far = Math.hypot(dx, dz);
-    return [far < ROUNDING ? { x: block.x, z: block.z + block.rz } : { x: block.x + (dx / far) * block.rx, z: block.z + (dz / far) * block.rz }];
+    const away = far < ROUNDING ? { x: block.x, z: block.z + block.rz } : { x: block.x + (dx / far) * block.rx, z: block.z + (dz / far) * block.rz };
+    if (isInBox(edges, away)) return [away];
+    const side = block.rx * Math.sqrt(Math.max(0, 1 - dz ** 2));
+    return [{ x: block.x - side, z: p.z }, { x: block.x + side, z: p.z }].filter((border) => isInBox(edges, border));
   }
   return [
     { x: block.minX, z: p.z },

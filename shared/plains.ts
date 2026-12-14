@@ -1385,8 +1385,12 @@ const SNAIL_HOLLOW = drawnLayout({ round: 1, w: 26, d: 20, boxes: [[0, 12, 7, 8]
 const THREE_CLEARINGS = drawnLayout({ round: 1, w: 32, d: 18, crowd: 1.35, boxes: [[0, 11, 10, 7], [22, 11, 10, 7], [11, 0, 10, 6]] });
 const WINDING_WOOD = drawnLayout({ round: 1, w: 32, d: 16, crowd: 1.1, boxes: [[9, 0, 4, 10], [19, 6, 4, 10]] });
 const GREAT_TREE = drawnLayout({ round: 1, w: 26, d: 20, ovals: [[13, 11, 3.6, 2.6]] });
-/** The rock pool sits on the shore line, so there is no 2-unit slot between it and the sea (map-layouts.md: no way through under 5). */
-const LONG_SHORE = drawnLayout({ round: 1, w: 36, d: 10, ovals: [[20, 8.8, 2.2, 1.2]] });
+/**
+ * The rock pool sits on the shore line, so there is no 2-unit slot between it and the sea (map-layouts.md: no way
+ * through under 5). It runs 0.2 past the bottom edge: an oval's rim is open ground, so one that only touched the edge
+ * let you walk along the edge behind it (CodeRabbit on #945).
+ */
+const LONG_SHORE = drawnLayout({ round: 1, w: 36, d: 10, ovals: [[20, 9, 2.2, 1.2]] });
 /** The inlet, above and below the 5-unit bridge to the islet. */
 const SANDBAR = drawnLayout({ round: 1, w: 34, d: 10, boxes: [[22, 0, 3, 2.5], [22, 7.5, 3, 2.5]] });
 

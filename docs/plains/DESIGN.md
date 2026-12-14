@@ -2670,10 +2670,11 @@ gates and the bridge. All five are round 1, built as drawn in `layouts.mjs`.
 - **The Forest 3, The Great Tree:** 26 by 20, a ring round one huge tree (an oval block). Its gate from The Forest 2
   is now S, on the ring's south side, and the Giant Monkey wakes north of the tree (`boss.at`).
 - **The Beach 1, The Long Shore:** 36 by 10. The drawing's rock pool left a 2-unit slot between it and the bottom
-  edge; 10 units deep, no pool can have 5 on both sides, so it sits on the shore line instead (centred 8.8 down, was
-  6.8), with 7.6 units of beach above it and no slot below (the orchestrator, 13 Dec: build it at the plan's 5-unit
-  minimum "if moving or trimming the water a little does it without changing the map's look"). `layouts.mjs` moves
-  it too.
+  edge; 10 units deep, no pool can have 5 on both sides, so it sits on the shore line instead (centred 9 down, was
+  6.8), with 7.8 units of beach above it and no slot below (the orchestrator, 13 Dec: build it at the plan's 5-unit
+  minimum "if moving or trimming the water a little does it without changing the map's look"). It runs 0.2 past the
+  bottom edge, blocking 2.4 units of it: an oval's rim is open ground, and at 8.8 down it only touched the edge, so you
+  could walk along the edge behind it (CodeRabbit on #945). `layouts.mjs` moves it too.
 - **The Beach 2, The Sandbar:** 34 by 10, an inlet above and below a 5-unit bridge to the islet.
 - **`crowd`:** with monsters counted by ground alone, a monster in The Forest 1 stood 20% further off than in The
   Plains 1 (29% with four people): its clearings and gaps leave more ground far from any. A layout's `crowd` adds to
