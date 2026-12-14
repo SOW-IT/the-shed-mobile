@@ -18,6 +18,7 @@ import { failureLine } from "../../lib/checkError.mjs";
 import { person, SKILLS_CLASSED, UPGRADE_CASTER, UPGRADE_CHOOSERS, UPGRADE_LOCKED } from "../../lib/sweepSeedData.mjs";
 import { settledTop } from "../../lib/settledTop.mjs";
 import { installPlainsScale } from "../../lib/plainsZoom.mjs";
+import { arrowKeys, headFor, pathTo } from "../../lib/plainsWalk.mjs";
 
 const arg = (name) => {
   const index = process.argv.indexOf(`--${name}`);
@@ -31,10 +32,17 @@ const PORTRAIT = { width: 430, height: 900 };
 const WIDE = { width: 900, height: 430 };
 const SMALL = { width: 667, height: 375 };
 const PAIR = ["tripleclaw", "fireball"];
-const ART_TILT = (768 / 1376) * (24 / 21.6);
 // A Mage reaches 4.5 units: stop a little inside it, and not on top of the monster.
 const IN_REACH = 4;
 const TOO_CLOSE = 2;
+// The walk to a monster for the Fireball, on the room's clock: a step, and how long the walk may take in all. The Mage
+// comes in by the Garden's gate, and The Plains 1's monsters wander anywhere on the map: one can be 15 units off, about
+// 6 s at walking speed, and may wander off again.
+const STEP_MS = 150;
+const CAST_WALK_MS = 45_000;
+const CAST_WAIT_MS = 2500;
+// Less than this in a step went nowhere (a step at walking speed covers about 0.3).
+const STUCK_MOVE = 0.03;
 
 mkdirSync(OUT, { recursive: true });
 const RUNS = `${OUT}/.plains-skill-tree-runs`;
@@ -55,8 +63,24 @@ const expect = async (page, what, ok) => {
   }
 };
 
+/**
+ * Keeps, from each frame the field draws (lagSim.ts hands it over in a dev build), the map's ground, where the Mage
+ * stands and every live monster: the room's own spots, where the screen's boxes are only near them.
+ */
+const traceFrames = () => {
+  window.seen = { me: null, monsters: [], now: 0, ground: null };
+  window.plainsTrace = (frame, ground) => {
+    window.seen.now = frame.now;
+    window.seen.ground = ground;
+    window.seen.me = { x: frame.me.x, z: frame.me.z, dead: frame.me.dead };
+    window.seen.monsters = frame.monsters.filter((m) => m.hp > 0).map((m) => ({ id: m.id, x: m.x, z: m.z }));
+  };
+};
+
 const signIn = async (who, viewport) => {
-  const page = await (await browser.newContext({ ...PINNED, viewport, deviceScaleFactor: 2 })).newPage();
+  const context = await browser.newContext({ ...PINNED, viewport, deviceScaleFactor: 2 });
+  await context.addInitScript(traceFrames);
+  const page = await context.newPage();
   await installPlainsScale(page);
   page.setDefaultTimeout(TIMEOUT_MS);
   await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(person(who).email)}&secret=${encodeURIComponent(SECRET)}`);
@@ -109,20 +133,61 @@ const below = async (page, upgrade, from) => {
   return up !== null && parent !== null && up.y >= parent.y + parent.height;
 };
 
-const nearest = ({ tilt }) => {
-  const field = document.querySelector('[data-testid="plains"]')?.getBoundingClientRect();
-  const me = document.querySelector('[data-testid="plains-me"]')?.getBoundingClientRect();
-  if (!field || !me) return null;
-  const k = window.plainsScale(field.width, field.height);
-  const away = [...document.querySelectorAll('[data-testid="plains-monster"], [data-testid="plains-monster-locked"]')].map((node) => {
-    const at = node.getBoundingClientRect();
-    const dx = (at.left - me.left) / k;
-    const dz = (at.top - me.top) / (k * tilt);
-    return { dx, dz, distance: Math.hypot(dx, dz) };
-  });
-  return away.sort((a, b) => a.distance - b.distance)[0] ?? null;
+const roomTime = (page, at) => page.waitForFunction((at) => window.seen.now >= at, at);
+const now = (page) => page.evaluate(() => window.seen.now);
+/** Which way ArrowUp walks on this camera: a short step tells. */
+const upIsMinusZ = async (page) => {
+  const before = await page.evaluate(() => window.seen.me.z);
+  await page.keyboard.down("ArrowUp");
+  await page.waitForFunction((z) => Math.abs(window.seen.me.z - z) > 0.2, before, { timeout: 5000 });
+  await page.keyboard.up("ArrowUp");
+  return (await page.evaluate(() => window.seen.me.z)) < before;
 };
-const keysToward = (near) => [Math.abs(near.dx) > 0.4 ? (near.dx > 0 ? "ArrowRight" : "ArrowLeft") : null, Math.abs(near.dz) > 0.4 ? (near.dz > 0 ? "ArrowDown" : "ArrowUp") : null].filter(Boolean);
+const stepWith = async (page, keys) => {
+  for (const key of keys) await page.keyboard.down(key);
+  await roomTime(page, (await now(page)) + STEP_MS);
+  for (const key of keys) await page.keyboard.up(key);
+};
+
+/**
+ * Walks the Mage to between TOO_CLOSE and IN_REACH of the nearest monster, along a way round the map's trees and away
+ * from its gates (scripts/lib/plainsWalk.mjs), planned again each step, and presses Q there, until a Fireball flies or
+ * CAST_WALK_MS of the room's time is up. Q with no monster in reach casts nothing and starts no cooldown (beginJobCast
+ * in shared/plains.ts), so a press that throws nothing is tried again. Whether it threw one, and what held it up when
+ * it didn't.
+ *
+ * Before, it judged distance from the screen's boxes and spent a step of a fixed 16 each pass, with no wait when no
+ * monster was drawn: with none on the screen where the Mage came in, the 16 passed in moments and Q was never pressed
+ * (#925).
+ */
+const castFireball = async (page) => {
+  const minusZ = await upIsMinusZ(page);
+  const until = (await now(page)) + CAST_WALK_MS;
+  const held = { "no monster": 0, "no way": 0, "a step went nowhere": 0, "pressed, no ball": 0 };
+  let near = null;
+  while ((await now(page)) < until) {
+    const { me, ground, monsters } = await page.evaluate(() => window.seen);
+    const ways = me && !me.dead && ground ? monsters.map((m) => ({ m, way: pathTo(ground, me, m, { near: IN_REACH, far: TOO_CLOSE }) })).filter(({ way }) => way !== null) : [];
+    if (ways.length === 0) {
+      held[monsters.length === 0 ? "no monster" : "no way"]++;
+      await roomTime(page, (await now(page)) + STEP_MS);
+      continue;
+    }
+    const { m, way } = ways.reduce((a, b) => (b.way.length < a.way.length ? b : a));
+    near = { distance: Math.hypot(m.x - me.x, m.z - me.z) };
+    if (way.length === 1) {
+      await page.keyboard.press("q");
+      if (await page.waitForFunction(() => window.__fire.ball > 0, null, { timeout: CAST_WAIT_MS }).then(() => true, () => false)) return { cast: true, held };
+      held["pressed, no ball"]++;
+      continue;
+    }
+    const head = headFor(ground, way);
+    await stepWith(page, arrowKeys(head.x - me.x, head.z - me.z, minusZ));
+    const after = await page.evaluate(() => window.seen.me);
+    if (after && Math.hypot(after.x - me.x, after.z - me.z) < STUCK_MOVE) held["a step went nowhere"]++;
+  }
+  return { cast: false, held, near };
+};
 
 try {
   // 1. Locked: Twin Claw at rank 4.
@@ -241,7 +306,7 @@ try {
   await caster.getByTestId("teleport-yes").click();
   await caster.getByTestId("plains-me").waitFor({ state: "attached" });
   await caster.getByTestId("plains-connecting").waitFor({ state: "detached" });
-  await caster.waitForFunction(nearest, { tilt: ART_TILT });
+  await caster.waitForFunction(() => window.seen.me !== null);
   // Watch for the ball and its burst from before the cast: both are gone again within half a second.
   await caster.evaluate(() => {
     window.__fire = { ball: 0, burst: 0 };
@@ -250,31 +315,9 @@ try {
       if (document.querySelector('[data-testid="plains-fireball-burst"]')) window.__fire.burst += 1;
     }).observe(document.body, { childList: true, subtree: true });
   });
-  let cast = false;
-  for (let step = 0; step < 16 && !cast; step++) {
-    const near = await caster.evaluate(nearest, { tilt: ART_TILT });
-    if (near && near.distance <= IN_REACH && near.distance >= TOO_CLOSE) {
-      await caster.keyboard.press("q");
-      cast = await caster
-        .waitForFunction(() => window.__fire.ball > 0, null, { timeout: 2500 })
-        .then(() => true, () => false);
-      continue;
-    }
-    if (!near) continue;
-    const keys = near.distance < TOO_CLOSE ? keysToward({ dx: -near.dx, dz: -near.dz }) : keysToward(near);
-    for (const key of keys) await caster.keyboard.down(key);
-    await caster
-      .waitForFunction(
-        ({ tilt, low, high, nearestSource }) => {
-          const near = new Function(`return (${nearestSource})`)()({ tilt });
-          return near !== null && near.distance <= high && near.distance >= low;
-        },
-        { tilt: ART_TILT, low: TOO_CLOSE, high: IN_REACH, nearestSource: nearest.toString() },
-        { timeout: 3000 }
-      )
-      .catch(() => {});
-    for (const key of keys) await caster.keyboard.up(key);
-  }
+  const thrown = await castFireball(caster);
+  const cast = thrown.cast;
+  if (!cast) console.log(`Fireball: none thrown in ${CAST_WALK_MS / 1000} s; held up: ${JSON.stringify(thrown.held)}; last monster aimed for ${thrown.near ? `${thrown.near.distance.toFixed(1)} off` : "none"}`);
   await expect(caster, "pressing Q with a monster in reach throws a Fireball", cast);
   if (cast) {
     await caster.waitForFunction(() => window.__fire.burst > 0, null, { timeout: 5000 }).catch(() => {});

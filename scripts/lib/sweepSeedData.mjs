@@ -236,11 +236,13 @@ export const SKILLS_CLASSED = 73;
 export const SKILLS_SPENDER = 74;
 export const SKILLS_MAXED = 75;
 // The skill tree check (plains-skill-tree): Mages at each stage of Twin Claw's
-// pair of upgrades. Choosing is for good, so there's one chooser a run (CI
-// runs a check up to three times on one backend), as with the fountain.
+// pair of upgrades. Choosing is for good, so there's one chooser a run, enough
+// for verify's most runs of a check (MAX_REPEAT): three ran out on the fourth
+// run of --repeat, so a flake rate couldn't be measured. The rest come after
+// the map layouts' numbers.
 // The admin is one more Mage with both upgrades open: the iOS check signs in as the admin (as every iOS check
 // does), reads the warning and cancels, so it leaves the choice as it found it.
-export const UPGRADE_CHOOSERS = [80, 81, 82];
+export const UPGRADE_CHOOSERS = [80, 81, 82, ...Array.from({ length: MAX_REPEAT - 3 }, (_, i) => 255 + i)];
 export const UPGRADE_LOCKED = 83;
 export const UPGRADE_CASTER = 84;
 // The Mage's other two pairs: one who took Warp and Guardian Light, one who took Nova Step and Sanctuary, each
