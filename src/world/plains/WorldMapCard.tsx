@@ -19,6 +19,7 @@ import {
   detailAt,
   DOT,
   doubleTapCamera,
+  DRAG_SLOP,
   DRAG_TAP_GRACE_MS,
   type Finger,
   gripCamera,
@@ -272,9 +273,11 @@ export const WorldMapCard = ({
       });
     // A double tap zooms in a step where it lands. The system's own double tap, not one worked out from the fingers'
     // touches: on iOS a second tap 100 ms after the first never zoomed that way.
+    // A finger that moves past the slop is a drag, not a tap: without the limit two quick drags zoomed in as a double tap.
     const doubleTap = Gesture.Tap()
       .runOnJS(true)
       .numberOfTaps(2)
+      .maxDistance(DRAG_SLOP)
       .onEnd((event, done) => {
         if (!done) return;
         const view = live.current;

@@ -276,6 +276,19 @@ describe("the World map's camera", () => {
       expect(camera.x).toBeCloseTo(-30, 5);
     });
 
+    test("at the most zoom against an edge, a two-finger pan that comes one finger at a time doesn't zoom out (CodeRabbit on #954)", () => {
+      const twoRange = { least: range.least, most: 2 };
+      const atEdge = { scale: 2, x: 0, y: -200 };
+      let grip = gripOf(atEdge, [finger(1, 250, 130), finger(2, 350, 130)]);
+      let camera = atEdge;
+      for (const now of [
+        [finger(1, 250, 130), finger(2, 355, 130)],
+        [finger(1, 255, 130), finger(2, 355, 130)],
+      ])
+        ({ camera, grip } = gripCamera(grip, camera, now, PHONE, twoRange));
+      expect(camera).toEqual(atEdge);
+    });
+
     test("a grip is measured from where the fingers took hold, and starts again where the map is when a finger changes", () => {
       const grip = gripOf(start, [finger(1, 300, 130)]);
       const moved = gripCamera(grip, start, [finger(1, 290, 130)], PHONE, range);

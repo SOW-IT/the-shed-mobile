@@ -1,8 +1,10 @@
 appId: au.org.sow.theshed
 ---
-# The World map in the hand on an iPhone 17 Pro (402x874 points, upright), from the Garden (Daniel, 15 Dec: "it should
-# drag as I drag my finger across it"). Maestro can't pinch, and it can't read where a view is, so the map is put in a
-# known place and a tap proves where a place went: the web check world-map-gestures measures the pinch and each drag.
+# The World map in the hand on an iPhone 17 Pro, upright, from the Garden (Daniel, 15 Dec: "it should drag as I drag my
+# finger across it"). The numbers below are for its 402x874 points, the one simulator verify uses on this Mac
+# (AGENT-RULES 3): on another size the tap misses and the check fails, it can't pass. Maestro can't pinch, and it can't
+# read where a view is, so the map is put in a known place and a tap proves where a place went: the web check
+# world-map-gestures measures the pinch and each drag.
 # 1. "Show the whole map", then three double taps at (10%, 42%), bare map at every step, zoom in round that point to
 #    1.675x (0.496 x 1.5 x 1.5 x 1.5): "Show the whole map" turns on again, so they zoomed.
 # 2. That puts The Ruins 2 at (55.4%, 70.5%). A drag from (55%, 70%) to (25%, 52%) moves the map 120.6 left and 157.3
