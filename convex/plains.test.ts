@@ -769,6 +769,61 @@ describe("Daniel Kim in The Outpost (Daniel, 8 Dec, Q11, Q13 and Q15)", () => {
   });
 });
 
+describe("Wilfred in The Lantern Camp (Daniel, 14 Dec 2026: \"have wilfred sell weapons and armour for lvl 60+\")", () => {
+  const COINS = 2000;
+  const atLevel = async (level: number) => {
+    const t = newConvex();
+    const anna = asUser(t, ANNA);
+    await anna.mutation(api.world.join, {});
+    await reachLevel(t, ANNA, level);
+    await t.run(async (ctx) => {
+      const row = await ctx.db.query("plainsProfiles").unique();
+      if (row) await ctx.db.patch("plainsProfiles", row._id, { job: "warrior", gear: { "iron-helmet": 1 }, spoils: { "mole-claw": 2 } });
+      const wallet = await ctx.db.query("worldWallets").withIndex("by_email", (q) => q.eq("email", ANNA)).unique();
+      if (wallet) await ctx.db.patch("worldWallets", wallet._id, { balance: COINS });
+      else await ctx.db.insert("worldWallets", { email: ANNA, balance: COINS, earnedDay: "2000-01-01", earnedToday: 0, items: {}, wallpapers: [] });
+    });
+    return { t, anna };
+  };
+
+  test("a teleport to the camp needs Lv. 50, and the walk from The Caverns 1 is a trip Convex takes", async () => {
+    const { t, anna } = await atLevel(49);
+    await expect(anna.mutation(api.world.travel, { to: "cavecamp", teleport: true })).rejects.toThrow("Reach Lv. 50 to go to The Lantern Camp.");
+    await reachLevel(t, ANNA, 50);
+    expect(await anna.mutation(api.world.travel, { to: "caverns1", teleport: true })).toMatchObject({ ok: true, place: "caverns1" });
+    expect(await anna.mutation(api.world.travel, { to: "cavecamp" })).toMatchObject({ ok: true, place: "cavecamp" });
+    expect(await anna.mutation(api.world.travel, { to: "caverns2" })).toMatchObject({ ok: true, place: "caverns2" });
+  });
+
+  test("there he sells the Lv. 60 weapons and armour and his usual potions, buys spoils and gear, and sends you on for the rest", async () => {
+    const { anna } = await atLevel(60);
+    expect(await anna.mutation(api.world.travel, { to: "cavecamp", teleport: true })).toMatchObject({ ok: true, place: "cavecamp" });
+    expect(await anna.mutation(api.plains.buyGear, { item: "sunforged-greatsword", keeper: "wilfredcamp" })).toEqual({ balance: COINS - 600, coins: -600 });
+    expect(await anna.mutation(api.plains.buyGear, { item: "sunforged-plate", keeper: "wilfredcamp" })).toEqual({ balance: COINS - 970, coins: -370 });
+    expect(await anna.mutation(api.plains.buyPotions, { potion: "mega-potion", packs: 1, keeper: "wilfredcamp" })).toMatchObject({ coins: -1, held: 2 });
+    await expect(anna.mutation(api.plains.buyGear, { item: "dragonscale-helmet", keeper: "wilfredcamp" })).rejects.toThrow("Daniel Kim sells that in The Outpost.");
+    await expect(anna.mutation(api.plains.buyGear, { item: "steel-helmet", keeper: "wilfredcamp" })).rejects.toThrow("Wilfred Teh sells that in The Garden.");
+    await expect(anna.mutation(api.plains.buyPotions, { potion: "elixir", packs: 1, keeper: "wilfredcamp" })).rejects.toThrow("Daniel Kim sells that in The Outpost.");
+    await expect(anna.mutation(api.plains.buyGear, { item: "sunfire-staff", keeper: "wilfredcamp" })).rejects.toThrow(/Only Mages/);
+    expect((await anna.mutation(api.plains.sellSpoils, { keeper: "wilfredcamp" })).coins).toBeGreaterThan(0);
+    expect(await anna.mutation(api.plains.sellGear, { item: "iron-helmet", keeper: "wilfredcamp" })).toMatchObject({ coins: 12 });
+    // The Garden's Wilfred and Daniel Kim are elsewhere.
+    await expect(anna.mutation(api.plains.buyGear, { item: "sunforged-helmet" })).rejects.toThrow("Find Wilfred Teh in The Garden to trade.");
+    await expect(anna.mutation(api.plains.buyGear, { item: "sunforged-helmet", keeper: "danielkim" })).rejects.toThrow("Find Daniel Kim in The Outpost to trade.");
+    const mine = await anna.query(api.plains.mine, {});
+    expect(mine?.gear).toEqual({ "sunforged-greatsword": 1, "sunforged-plate": 1 });
+  });
+
+  test("anywhere else he can't be traded with", async () => {
+    const { anna } = await atLevel(60);
+    await expect(anna.mutation(api.plains.buyGear, { item: "sunforged-helmet", keeper: "wilfredcamp" })).rejects.toThrow("Find Wilfred Teh in The Lantern Camp to trade.");
+    expect(await anna.mutation(api.world.travel, { to: "outpost", teleport: true })).toMatchObject({ ok: true, place: "outpost" });
+    await expect(anna.mutation(api.plains.sellSpoils, { keeper: "wilfredcamp" })).rejects.toThrow("Find Wilfred Teh in The Lantern Camp to trade.");
+    // Daniel Kim still sells the Sunforged set.
+    expect(await anna.mutation(api.plains.buyGear, { item: "sunforged-helmet", keeper: "danielkim" })).toMatchObject({ coins: -280 });
+  });
+});
+
 describe("Wilfred Teh", () => {
   const inGarden = async () => {
     const t = newConvex();

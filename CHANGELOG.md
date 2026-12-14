@@ -8,6 +8,20 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.133] - 2026-12-14
+
+### Added
+- **The Plains: The Lantern Camp (Lv. 50+)**, a rest place under ground between The Caverns 1 and 2. No monsters, a campfire that heals you as The Outpost's bonfire does, and Wilfred's stall, where he sells the Lv. 60 weapons and armour and his usual potions, and buys spoils and gear. Walk in from The Caverns 1's west gate (at any level), go on west to The Caverns 2, or teleport from the World map from Lv. 50.
+
+### Changed
+- **The Caverns 1's west gate** now leads to The Lantern Camp, and The Caverns 2's east gate back to it. The Desert 2's sinkhole still goes straight to The Caverns 2.
+- **The World map's Caverns inset** is wider, with The Lantern Camp between The Caverns 1 and 2.
+
+## [2.17.132] - 2026-12-14
+
+### Fixed
+- **The plains-beach check no longer fails when a monster bumps its Warrior onto a gate.** A gate only counts down for a fighter that walked onto it, so the check now steps off and back on when a push leaves it on the pad, walks back when it's pushed off, and finds its way to the gate around trees and walls. Each of its runs signs in as a fresh Warrior, so ten runs in a row no longer wear one down until it falls.
+
 ## [2.17.131] - 2026-12-14
 
 ### Changed

@@ -296,13 +296,24 @@ _Avoid_: dig, tunnel
 **The Caverns**:
 The dark field under The Mountains, for levels 48 and up, reached through The
 Mountains 3's cave mouth (its west gate) into The Caverns 1 (Lv. 48-50,
-glow-worms), or down The Desert 2's **sinkhole** into The Caverns 2 (Lv. 50-55,
-glow-worms, moles and pale newts); The Caverns 3 (Lv. 55-60, pale newts,
+glow-worms), through **The Lantern Camp** to The Caverns 2 (Lv. 50-55,
+glow-worms, moles and pale newts), or down The Desert 2's **sinkhole** straight
+into The Caverns 2; The Caverns 3 (Lv. 55-60, pale newts,
 crystal crabs and boulder bugs) is beyond it, and The Caverns 4 (Lv. 60-65,
 boulder bugs, cave wisps and spiderlings, and the **Crystal Spider**) beyond
 that. Their maps are dark (see **The dark**). On the World map they sit in the **Underground** inset, joined to the
 island by dashed tunnels.
 _Avoid_: cave, dungeon, underground (as its name)
+
+**The Lantern Camp**:
+A rest place under ground between The Caverns 1 and 2, for Lv. 50 and up: a
+map with no monsters, no signpost and no quests, lit by lanterns (not dark),
+where Wilfred Teh keeps a stall and a **campfire** heals as The Outpost's
+bonfire does. The Caverns 1's west gate leads in, and its own west gate on to
+The Caverns 2. A gate takes anyone in; the World map's teleport needs Lv. 50
+("Lv. 50+"). On the World map it sits in the **Underground** inset between The
+Caverns 1 and 2.
+_Avoid_: rest stop, base, town (as its name)
 
 **Sinkhole**:
 The Desert 2's way down to The Caverns 2, a gate on the south edge of its east
@@ -376,7 +387,7 @@ _Avoid_: grub, larva (as its name)
 
 **Underground**:
 The World map's inset, above the island, for places under the ground: The
-Caverns.
+Caverns and The Lantern Camp.
 _Avoid_: basement, subterranean
 
 **The Outpost**:
@@ -559,7 +570,10 @@ _Avoid_: well, healing spot (in copy)
 **Wilfred Teh**:
 The Garden's shop, by the portal to The Plains: he sells the gear below Lv. 30
 and the red, greater and mega potions, buys spoils and gear, and resets a
-class. The Lv. 30 gear and the Elixirs are Daniel Kim's.
+class. The Lv. 30 gear and the Elixirs are Daniel Kim's. He also keeps a stall
+in The Lantern Camp, where he sells the weapons and armour from Lv. 60 (the
+Sunforged set, which Daniel Kim sells too) and the same potions, and buys
+spoils and gear; that stall has no Class tab.
 
 **World map**:
 The overview of every field, with the Garden as one spot, the maps joined

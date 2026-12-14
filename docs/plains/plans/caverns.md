@@ -76,8 +76,8 @@ cave would be an open field painted dark.
 
 | Map | Levels | Size | Ground | Shape | Gates |
 | --- | --- | --- | --- | --- | --- |
-| The Caverns 1, "The Cave Mouth" | 48-50 | 30 x 16 | 88% | Daylight at the mouth, one tunnel, a second chamber. Three crystals. | E The Mountains 3; W The Caverns 2 |
-| The Caverns 2, "The Burrows" | 50-55 | 34 x 20 | 142% | Three chambers joined by two short tunnels, zig-zag. Three crystals. | E The Caverns 1; W The Caverns 3; N The Desert 2 |
+| The Caverns 1, "The Cave Mouth" | 48-50 | 30 x 16 | 88% | Daylight at the mouth, one tunnel, a second chamber. Three crystals. | E The Mountains 3; W The Caverns 2 (The Lantern Camp since 14 Dec) |
+| The Caverns 2, "The Burrows" | 50-55 | 34 x 20 | 142% | Three chambers joined by two short tunnels, zig-zag. Three crystals. | E The Caverns 1 (The Lantern Camp since 14 Dec); W The Caverns 3; N The Desert 2 |
 | The Caverns 3, "The Crystal Ring" | 55-60 | 30 x 20 | 126% | A ring tunnel round a block of rock, with a pocket in the middle, The Geode. Four crystals. | E The Caverns 2; W The Caverns 4 |
 | The Caverns 4, "The Spider's Hollow" | 60-65 | 34 x 20 | 143% | An antechamber, one tunnel, a round hollow with five crystals in a ring round the boss. | E The Caverns 3 |
 
@@ -526,6 +526,10 @@ As The Ruins, The Mountains, The Desert and The Outpost went (DESIGN.md, each on
 None expected, in either PR. Places are strings (`convex/schema.ts`), gear and spoils are kept by id, the level is a
 number, and the "Cave light" setting stays on the phone. If the build finds it needs a field, it is optional and
 listed in the PR.
+
+**Added after the plan (14 Dec 2026):** The Lantern Camp, a lit rest place with no monsters between The Caverns 1
+and 2, for Lv. 50+, where Wilfred sells the Lv. 60 gear (docs/plains/DESIGN.md, "The Lantern Camp as built"). It is
+not in `caverns/layouts.mjs`: its shape is `CAVE_CAMP` in `shared/plains.ts`.
 
 ## Build plan
 

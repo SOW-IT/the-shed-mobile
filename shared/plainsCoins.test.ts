@@ -29,6 +29,7 @@ const AREA_DROP: Record<PlainsMap, 1 | 2 | null> = {
   desert2: 2,
   desert3: 2,
   outpost: null,
+  cavecamp: null,
   caverns1: 2,
   caverns2: 2,
   caverns3: 2,

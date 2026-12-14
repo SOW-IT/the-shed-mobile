@@ -230,7 +230,7 @@ export const ShopPanel = ({
         </Animated.View>
         {tab === "class" ? (
           <ClassTab keeper={keeper} balance={balance} onDone={onBought} />
-        ) : keeper === "wilfred" || keeper === "danielkim" ? (
+        ) : keeper === "wilfred" || keeper === "danielkim" || keeper === "wilfredcamp" ? (
           <GearShop keeper={keeper} tab={tab === "armour" || tab === "sell" || tab === "potions" ? tab : "swords"} balance={balance} itemStyle={(n) => itemStyle(overlay, n)} onDone={onBought} />
         ) : (
           <>

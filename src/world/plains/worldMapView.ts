@@ -107,7 +107,8 @@ export const detailAt = (scale: number): Detail => (scale < COMPACT_BELOW ? "com
 
 export const markScale = (scale: number) => (detailAt(scale) === "compact" ? COMPACT_MARK * Math.min(1, scale / SHRINK_BELOW) : scale);
 
-export const shortName = (title: string) => title.match(/\d+$/)?.[0] ?? title.replace(/^The /, "");
+/** A spot's name zoomed far out: its last word, so "3" for The Plains 3 and "Camp" for The Lantern Camp. */
+export const shortName = (title: string) => title.split(" ").at(-1) ?? title;
 
 const box = (half: number, top: number, bottom: number, shift = 0): Box => ({ left: shift - half, right: shift + half, top, bottom });
 
@@ -115,6 +116,9 @@ export const DOT = 28;
 export const HERE_RING = 4;
 
 type SpotBoxes = { dot: Box; badge: Box; here: Box; labels: Box[] };
+
+/** Half a letter of a place's name at full detail, at 12 points. */
+const NAME_HALF_LETTER = 3.1;
 
 export const spotBoxes = (scale: number, title: string): SpotBoxes => {
   const m = markScale(scale);
@@ -125,7 +129,10 @@ export const spotBoxes = (scale: number, title: string): SpotBoxes => {
     const under = r + 4 * m;
     return { dot, badge: { left: -r + 2 - 16 * m, right: -3, top: -r + 2, bottom: -r + 17 }, here: box(r + HERE_RING * m, -r - HERE_RING * m, r + HERE_RING * m), labels: [box(half, under, under + COMPACT_LABEL_SIZE + 2)] };
   }
-  return { dot, badge: { left: -30 * m, right: -4 * m, top: -18 * m, bottom: -2 * m }, here: box(45 * m, -40 * m, -23 * m), labels: [box(37 * m, 18 * m, 34 * m), box(25 * m, 34 * m, 48 * m)] };
+  // The name as wide as it is drawn (about 6.2 points a letter at 12 points: "The Caverns 3" is 80 wide on the web), and
+  // never less than the 74 it was first given. A fixed 74 let the Caverns' long names run into each other.
+  const nameHalf = Math.max(37, title.length * NAME_HALF_LETTER);
+  return { dot, badge: { left: -30 * m, right: -4 * m, top: -18 * m, bottom: -2 * m }, here: box(45 * m, -40 * m, -23 * m), labels: [box(nameHalf * m, 18 * m, 34 * m), box(25 * m, 34 * m, 48 * m)] };
 };
 
 export const touchBox = (scale: number, title: string): Box => {
