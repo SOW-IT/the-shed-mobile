@@ -55,6 +55,19 @@ const gone = (locator, timeout = 10_000) => locator.waitFor({ state: "hidden", t
 const text = async (page, testId) => ((await id(page, testId).textContent()) ?? "").trim();
 const button = (page, name) => page.getByRole("button", { name, exact: true }).last();
 
+/** Waits for an element to finish fading in: every layer up to the page fully opaque, and still. */
+const settled = (page, testId) =>
+  page.waitForFunction((tid) => {
+    let el = document.querySelector(`[data-testid="${tid}"]`);
+    if (!el) return false;
+    const box = el.getBoundingClientRect();
+    const was = window.__spotOnLast ?? null;
+    window.__spotOnLast = { tid, y: box.y };
+    let opacity = 1;
+    for (; el; el = el.parentElement) opacity *= Number(getComputedStyle(el).opacity);
+    return opacity > 0.99 && was !== null && was.tid === tid && Math.abs(was.y - box.y) < 0.5;
+  }, testId, { polling: 100 });
+
 /** Drags the needle to `share` (0 to 1) of the scale's width, as a finger would. */
 const dragTo = async (page, share) => {
   const box = await id(page, "spot-on-slider").boundingBox();
@@ -106,10 +119,11 @@ const playTurn = async (page, tag, { share, call } = { share: 0.7 }) => {
   }
   await expect(page, `${tag}: the reveal`, shows(id(page, "spot-on-step-reveal")));
   await expect(page, `${tag}: the reveal shows the target`, shows(id(page, "spot-on-bands")));
+  await settled(page, "spot-on-bands");
   const points = await text(page, "spot-on-result-points");
-  await expect(page, `${tag}: the reveal says the points (${points})`, Promise.resolve(/^\+[0234] points?$/.test(points)));
+  await expect(page, `${tag}: the reveal says the points (${points})`, Promise.resolve(/^(\+[234] points|No points)$/.test(points)));
   await page.screenshot({ path: `${OUT}/${tag}-6-reveal.png` });
-  return { who, points: Number(points.replace(/\D/g, "")) };
+  return { who, points: Number(points.replace(/\D/g, "") || 0) };
 };
 
 await run("everyone", { viewport: { width: 390, height: 844 } }, async (page) => {
@@ -150,6 +164,7 @@ await run("everyone", { viewport: { width: 390, height: 844 } }, async (page) =>
   await expect(page, "closing a turn asks", shows(page.getByText(QUESTION)));
   await expect(page, "it says the turn won't count", shows(page.getByText("This turn won't count.")));
   await button(page, "Stay").click();
+  await expect(page, "Stay closes the question", gone(page.getByText(QUESTION)));
   await expect(page, "Stay keeps the turn", shows(id(page, "spot-on-step-pass")));
 
   const second = await playTurn(page, "everyone-ali", { share: 0.3 });

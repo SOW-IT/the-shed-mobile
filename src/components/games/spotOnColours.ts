@@ -7,6 +7,8 @@ export const spotOnColours = {
   secret: "#3A1D5C",
   /** The cover after "Hide it", and the other team's call. */
   cover: "#0F5257",
+  /** The cover once the spot is hidden: darker, the spot locked away. */
+  hidden: "#0A393D",
   word: "#FFFFFF",
   hint: "rgba(255, 255, 255, 0.78)",
   faint: "rgba(255, 255, 255, 0.45)",
@@ -16,6 +18,8 @@ export const spotOnColours = {
   warm: "#F4733D",
   /** The middle of the scale's bar, between cold and warm. */
   middle: "#B48CF0",
+  coldTint: "rgba(70, 179, 230, 0.14)",
+  warmTint: "rgba(244, 115, 61, 0.14)",
   /** The target's bands, 2, 3 and 4 points. */
   band2: "#FFE7A3",
   band3: "#FFC64A",
@@ -23,12 +27,20 @@ export const spotOnColours = {
   onBand: "#3A2600",
   needle: "#FFFFFF",
   bandEdge: "rgba(58, 38, 0, 0.35)",
-  tick: "rgba(255, 255, 255, 0.7)",
+  tick: "rgba(22, 30, 58, 0.42)",
   shadow: "#000000",
   got: "#23864B",
   miss: "#C8611E",
   button: "#FFC64A",
   onButton: "#2A1C00",
   teams: ["#3C7DF0", "#E5486A"],
+  /** Each team's screen behind its own guess or call. */
+  teamDark: ["#14295C", "#4F1428"],
+  /** A player's row on the setup, by team: a wash of its colour, for either theme. */
+  teamTint: ["rgba(60, 125, 240, 0.10)", "rgba(229, 72, 106, 0.10)"],
+  leaderTint: "rgba(255, 198, 74, 0.14)",
+  pillEdge: "rgba(255, 255, 255, 0.24)",
+  /** A right left-or-right call. */
+  right: "#7BE495",
   onTeam: "#FFFFFF",
 } as const;

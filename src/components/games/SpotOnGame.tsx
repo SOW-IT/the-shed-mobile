@@ -37,8 +37,8 @@ import {
 } from "@/lib/games/spotOn";
 import { SPOT_ON_PAIRS } from "@/lib/games/spotOnPairs";
 import { fonts, typography, useAppTheme } from "@/theme";
-import { type ReactNode, useState, useSyncExternalStore } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { type ReactNode, useEffect, useState, useSyncExternalStore } from "react";
+import { Animated, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { FocusedStatusBar } from "./FocusedStatusBar";
 import { feel, partySoundStore } from "./partyFeel";
@@ -288,6 +288,8 @@ const Setup = ({
   const t = useAppTheme();
   const insets = useSafeAreaInsets();
   const blocked = startBlock(players, mode);
+  // Scores show once anyone has some: before that a column of noughts is only noise.
+  const scored = players.some((p) => p.score > 0);
   const first = players[lapOrder(players, mode)[0] ?? 0]?.name ?? "";
   return (
     <Screen
@@ -360,6 +362,7 @@ const Setup = ({
             </Pressable>
           ) : null}
         </View>
+        {mode === "teams" ? <Text style={[typography.caption, { color: t.muted }]}>Tap a player&apos;s number to move them to the other team.</Text> : null}
         <View style={styles.list}>
           {players.map((player, i) => (
             <PlayerRow
@@ -368,6 +371,7 @@ const Setup = ({
               index={i}
               player={player}
               teams={mode === "teams"}
+              showScore={scored}
               canRemove={players.length > 1}
               onRename={(name) => onPlayers(renameSpotPlayer(players, i, name))}
               onTeam={() => onPlayers(switchTeam(players, i))}
@@ -454,6 +458,7 @@ const PlayerRow = ({
   index,
   player,
   teams,
+  showScore,
   canRemove,
   onRename,
   onTeam,
@@ -462,6 +467,7 @@ const PlayerRow = ({
   index: number;
   player: SpotOnPlayer;
   teams: boolean;
+  showScore: boolean;
   canRemove: boolean;
   onRename: (name: string) => void;
   onTeam: () => void;
@@ -475,7 +481,7 @@ const PlayerRow = ({
   };
   const teamColour = c.teams[player.team];
   return (
-    <View style={[styles.player, { backgroundColor: t.card, borderColor: teams ? teamColour : t.border }]} testID={`spot-on-player-${index}`}>
+    <View style={[styles.player, { backgroundColor: teams ? c.teamTint[player.team] : t.card, borderColor: teams ? teamColour : t.border }]} testID={`spot-on-player-${index}`}>
       {teams ? (
         <Pressable
           onPress={onTeam}
@@ -504,9 +510,11 @@ const PlayerRow = ({
         testID={`spot-on-name-${index}`}
         style={[styles.nameInput, { color: t.text }]}
       />
-      <Text style={[styles.points, { color: t.text }]} testID={`spot-on-score-${index}`}>
-        {player.score}
-      </Text>
+      {showScore ? (
+        <Text style={[styles.points, { color: t.text }]} testID={`spot-on-score-${index}`}>
+          {player.score}
+        </Text>
+      ) : null}
       {canRemove ? (
         <Pressable onPress={onRemove} accessibilityRole="button" accessibilityLabel={`Remove ${player.name}`} testID={`spot-on-remove-${index}`} style={styles.remove}>
           <Ionicons name="close" size={18} color={t.muted} />
@@ -553,7 +561,19 @@ const TurnScreen = ({
   const team = giver?.team ?? 0;
   const other = (1 - team) as 0 | 1;
   const teamsMode = mode === "teams";
-  const background = turn.step === "secret" ? c.secret : turn.step === "clue" || turn.step === "call" || turn.step === "pass" ? c.cover : c.play;
+  // Each step's own colour, so a glance across the room says whose screen it is.
+  const background =
+    turn.step === "secret"
+      ? c.secret
+      : turn.step === "pass"
+        ? c.cover
+        : turn.step === "clue"
+          ? c.hidden
+          : teamsMode && turn.step === "guess"
+            ? c.teamDark[team]
+            : teamsMode && turn.step === "call"
+              ? c.teamDark[other]
+              : c.play;
   const nextGiver = turn.at + 1 < turn.order.length ? players[turn.order[turn.at + 1]]?.name : undefined;
 
   const body = (() => {
@@ -574,9 +594,9 @@ const TurnScreen = ({
                   {turn.pair[0]} ↔ {turn.pair[1]}
                 </Text>
                 {turn.skipped ? null : (
-                  <Pressable onPress={onSkip} accessibilityRole="button" testID="spot-on-new-pair" hitSlop={8} style={({ pressed }) => [styles.linkButton, pressed && styles.pressed]}>
-                    <Ionicons name="refresh" size={16} color={c.hint} />
-                    <Text style={styles.linkText}>New pair (once a turn)</Text>
+                  <Pressable onPress={onSkip} accessibilityRole="button" testID="spot-on-new-pair" style={({ pressed }) => [styles.pill, pressed && styles.pressed]}>
+                    <Ionicons name="refresh" size={16} color={c.word} />
+                    <Text style={styles.pillText}>New pair (once a turn)</Text>
                   </Pressable>
                 )}
               </View>
@@ -592,8 +612,8 @@ const TurnScreen = ({
                 <Ionicons name="lock-closed" size={14} color={c.word} />
                 <Text style={styles.secretTagText}>Only {name} should see this</Text>
               </View>
+              <Text style={styles.headline}>Give a clue for the 4</Text>
               <SpotOnDial pair={turn.pair} spot={turn.spot} />
-              <Text style={styles.prompt}>Think of a clue that puts the needle on the 4.</Text>
               <Text style={styles.rule} testID="spot-on-rule">
                 One word or short phrase. No numbers, no pointing, no words from the scale.
               </Text>
@@ -610,9 +630,7 @@ const TurnScreen = ({
                 Say your clue, then pass the phone
               </Text>
               <Text style={styles.note}>{teamsMode ? `to ${TEAM_NAMES[team]}.` : "to everyone else."} The spot is hidden now.</Text>
-              <Text style={styles.pairText}>
-                {turn.pair[0]} ↔ {turn.pair[1]}
-              </Text>
+              <SpotOnDial pair={turn.pair} />
             </View>
             <BigButton label={teamsMode ? `${TEAM_NAMES[team]}: start guessing` : "Start guessing"} icon="hand-left" onPress={onGuessing} testID="spot-on-start-guess" />
           </>
@@ -651,21 +669,25 @@ const TurnScreen = ({
         return (
           <>
             <View style={styles.middle}>
-              <Text style={styles.resultTitle} testID="spot-on-result">
-                {points === BULLSEYE ? "Spot on!" : points === 0 ? "Missed it" : points === 3 ? "So close!" : "Not bad!"}
-              </Text>
-              <Text style={styles.resultPoints} testID="spot-on-result-points">
-                +{pointCount(points)}
-              </Text>
-              <Text style={styles.note}>
-                for {name}
-                {teamsMode ? ` and ${TEAM_NAMES[team]}` : ""}
-              </Text>
-              <SpotOnDial pair={turn.pair} spot={turn.spot} guess={turn.guess} revealing />
+              <Pop>
+                <Text style={styles.resultTitle} testID="spot-on-result">
+                  {points === BULLSEYE ? "Spot on!" : points === 0 ? "Missed it" : points === 3 ? "So close!" : "Not bad!"}
+                </Text>
+                <Text style={styles.resultPoints} testID="spot-on-result-points">
+                  {points === 0 ? "No points" : `+${pointCount(points)}`}
+                </Text>
+              </Pop>
+              {points > 0 ? (
+                <Text style={styles.note}>
+                  for {name}
+                  {teamsMode ? ` and ${TEAM_NAMES[team]}` : ""}
+                </Text>
+              ) : null}
+              <SpotOnDial pair={turn.pair} spot={turn.spot} guess={turn.guess} revealing celebrate={points === BULLSEYE} />
               {turn.call ? (
-                <Text style={styles.callResult} testID="spot-on-call-result">
-                  {TEAM_NAMES[other]} called {turn.call}:{" "}
-                  {turn.result?.callRight ? `right, +${CALL_POINTS}` : points === BULLSEYE ? "no side to call on a bullseye" : "wrong"}
+                <Text style={[styles.callResult, { color: turn.result?.callRight ? c.right : c.hint }]} testID="spot-on-call-result">
+                  {TEAM_NAMES[other]} said {turn.call}.{" "}
+                  {turn.result?.callRight ? `Right call, +${CALL_POINTS}!` : points === BULLSEYE ? "No side to call on a bullseye." : "Wrong call."}
                 </Text>
               ) : null}
               {teamsMode ? (
@@ -685,7 +707,7 @@ const TurnScreen = ({
               icon={nextGiver ? "arrow-forward" : "trophy"}
               onPress={onNext}
               testID="spot-on-next"
-              iconAfter
+              iconAfter={nextGiver !== undefined}
             />
           </>
         );
@@ -713,6 +735,19 @@ const TurnScreen = ({
         {body}
       </ScrollView>
     </View>
+  );
+};
+
+/** Its children spring in, a little small to full size: the reveal's points. */
+const Pop = ({ children }: { children: ReactNode }) => {
+  const [grow] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    Animated.spring(grow, { toValue: 1, friction: 5, tension: 120, useNativeDriver: Platform.OS !== "web" }).start();
+  }, [grow]);
+  return (
+    <Animated.View style={[styles.pop, { opacity: grow, transform: [{ scale: grow.interpolate({ inputRange: [0, 1], outputRange: [0.8, 1] }) }] }]}>
+      {children}
+    </Animated.View>
   );
 };
 
@@ -814,7 +849,7 @@ const Scores = ({
             <View style={[styles.card, { backgroundColor: t.card, borderColor: t.border }]} testID="spot-on-standings">
               {spotStandings(players).map((p, i) => (
                 // eslint-disable-next-line react/no-array-index-key -- two players can share a name
-                <View key={i} style={styles.scoreRow}>
+                <View key={i} style={[styles.scoreRow, i === 0 && p.score > 0 && styles.leader]}>
                   <Text style={[styles.rank, { color: t.muted }]}>{i + 1}</Text>
                   <Text style={[typography.body, styles.grow, { color: t.text }]} numberOfLines={1}>
                     {p.name}
@@ -861,7 +896,7 @@ const styles = StyleSheet.create({
   seat: { width: 40, height: 40, alignItems: "center", justifyContent: "center" },
   seatText: { fontFamily: fonts.display, fontSize: 16 },
   nameInput: { flex: 1, minHeight: 44, fontFamily: fonts.display, fontSize: 16, paddingVertical: 10 },
-  points: { minWidth: 24, textAlign: "right", fontFamily: fonts.display, fontSize: 17, fontVariant: ["tabular-nums"] },
+  points: { minWidth: 24, textAlign: "right", fontFamily: fonts.display, fontSize: 20, fontVariant: ["tabular-nums"] },
   remove: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
   addRow: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, minHeight: 48, borderRadius: 16, borderWidth: 1.5, borderStyle: "dashed" },
   addText: { fontFamily: fonts.display, fontSize: 15 },
@@ -875,6 +910,7 @@ const styles = StyleSheet.create({
   secondary: { minHeight: 48, borderRadius: 24, alignItems: "center", justifyContent: "center", paddingHorizontal: 20 },
   secondaryText: { fontFamily: fonts.display, fontSize: 15.5 },
   scoreRow: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 28 },
+  leader: { marginHorizontal: -8, paddingHorizontal: 8, paddingVertical: 6, borderRadius: 12, borderWidth: 2, borderColor: c.band3, backgroundColor: c.leaderTint },
   rank: { width: 20, fontFamily: fonts.display, fontSize: 15, fontVariant: ["tabular-nums"] },
   teamCard: { gap: 8, padding: 16, borderRadius: 20, borderWidth: 2 },
   teamCardHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
@@ -897,8 +933,6 @@ const styles = StyleSheet.create({
   pairCard: { alignSelf: "stretch", alignItems: "center", gap: 6, padding: 14, borderRadius: 18, backgroundColor: c.chip, marginTop: 8 },
   pairLabel: { fontSize: 12.5, fontWeight: "700", color: c.faint, textTransform: "uppercase", letterSpacing: 0.6 },
   pairText: { fontFamily: fonts.display, fontSize: 20, color: c.word, textAlign: "center" },
-  linkButton: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: 36, paddingHorizontal: 8 },
-  linkText: { fontSize: 14, fontWeight: "700", color: c.hint, textDecorationLine: "underline" },
   bigButton: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 10, minHeight: 60, paddingHorizontal: 20, borderRadius: 30, backgroundColor: c.button },
   bigButtonText: { flexShrink: 1, fontFamily: fonts.display, fontSize: 19, color: c.onButton },
   callRow: { flexDirection: "row", gap: 12 },
@@ -906,8 +940,11 @@ const styles = StyleSheet.create({
   teamBadgeText: { fontFamily: fonts.display, fontSize: 15, color: c.onTeam },
   resultTitle: { fontFamily: fonts.display, fontSize: 44, lineHeight: 50, color: c.button, textAlign: "center" },
   resultPoints: { fontFamily: fonts.display, fontSize: 28, color: c.word, textAlign: "center" },
-  callResult: { fontSize: 15, fontWeight: "700", color: c.word, textAlign: "center" },
+  callResult: { fontFamily: fonts.display, fontSize: 17, textAlign: "center" },
   tally: { flexDirection: "row", gap: 10 },
-  tallyChip: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 14 },
-  tallyText: { fontFamily: fonts.display, fontSize: 15, color: c.onTeam },
+  tallyChip: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 16 },
+  tallyText: { fontFamily: fonts.display, fontSize: 17, color: c.onTeam },
+  pop: { alignItems: "center", gap: 4 },
+  pill: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 44, paddingHorizontal: 18, borderRadius: 22, borderWidth: 1, borderColor: c.pillEdge, backgroundColor: c.card },
+  pillText: { fontSize: 14.5, fontWeight: "700", color: c.word },
 });

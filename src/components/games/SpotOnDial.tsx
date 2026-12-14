@@ -10,6 +10,8 @@ import { spotOnColours as c } from "./spotOnColours";
 const TARGET_HEIGHT = 72;
 const TRACK_HEIGHT = 26;
 const KNOB = 40;
+/** The needle starts below the bands' numbers, so it never runs through one. */
+const NEEDLE_TOP = 30;
 
 const BAND_COLOURS: Record<number, string> = { 2: c.band2, 3: c.band3, 4: c.band4 };
 
@@ -29,6 +31,7 @@ export const SpotOnDial = ({
   guess,
   onGuess,
   revealing = false,
+  celebrate = false,
 }: {
   pair: SpotOnPair;
   spot?: number | null;
@@ -36,6 +39,8 @@ export const SpotOnDial = ({
   onGuess?: (value: number) => void;
   /** The bands slide in, for the reveal. */
   revealing?: boolean;
+  /** Rings ripple out from the needle: a bullseye. */
+  celebrate?: boolean;
 }) => {
   const [width, setWidth] = useState(0);
   const [show] = useState(() => new Animated.Value(revealing ? 0 : 1));
@@ -90,34 +95,41 @@ export const SpotOnDial = ({
           />
         );
       })}
-      {BANDS.flatMap((band, i) => {
-        const inner = i === 0 ? 0 : BANDS[i - 1].within;
-        const middle = i === 0 ? [spot] : [spot - (inner + band.within) / 2, spot + (inner + band.within) / 2];
-        return middle
-          .filter((x) => x > 2 && x < SCALE_MAX - 2)
-          .map((x) => (
-            <Text key={`${band.points}-${x}`} style={[styles.bandLabel, { left: at(x) }]}>
-              {band.points}
-            </Text>
-          ));
-      })}
     </Animated.View>
   );
+
+  // The bands' points, over the needle so it never hides one.
+  const labels =
+    spot == null ? null : (
+      <Animated.View style={[styles.labels, { opacity: show }]} pointerEvents="none">
+        {BANDS.flatMap((band, i) => {
+          const inner = i === 0 ? 0 : BANDS[i - 1].within;
+          const middle = i === 0 ? [spot] : [spot - (inner + band.within) / 2, spot + (inner + band.within) / 2];
+          return middle
+            .filter((x) => x > 2 && x < SCALE_MAX - 2)
+            .map((x) => (
+              <Text key={`${band.points}-${x}`} style={[styles.bandLabel, { left: at(x) }]}>
+                {band.points}
+              </Text>
+            ));
+        })}
+      </Animated.View>
+    );
 
   return (
     <View style={styles.dial} testID="spot-on-dial">
       <View style={styles.ends}>
-        <View style={[styles.end, { borderColor: c.cold }]}>
-          <Text style={styles.arrow}>‹</Text>
+        <View style={[styles.end, { borderColor: c.cold, backgroundColor: c.coldTint }]}>
+          <Text style={styles.arrow}>←</Text>
           <Text style={styles.endText} numberOfLines={3} testID="spot-on-left">
             {pair[0]}
           </Text>
         </View>
-        <View style={[styles.end, styles.endRight, { borderColor: c.warm }]}>
+        <View style={[styles.end, styles.endRight, { borderColor: c.warm, backgroundColor: c.warmTint }]}>
           <Text style={[styles.endText, styles.endTextRight]} numberOfLines={3} testID="spot-on-right">
             {pair[1]}
           </Text>
-          <Text style={styles.arrow}>›</Text>
+          <Text style={styles.arrow}>→</Text>
         </View>
       </View>
       <View
@@ -145,11 +157,13 @@ export const SpotOnDial = ({
         {guess != null ? (
           <View style={[styles.needleAt, { left: at(guess) }]} pointerEvents="none" testID="spot-on-needle">
             <View style={styles.needle} />
+            {celebrate ? <Rings /> : null}
             <View style={styles.knob}>
-              <View style={styles.knobDot} />
+              <View style={[styles.knobDot, { backgroundColor: alongScale(guess) }]} />
             </View>
           </View>
         ) : null}
+        {labels}
         {draggable ? (
           <View
             style={styles.touch}
@@ -166,26 +180,64 @@ export const SpotOnDial = ({
   );
 };
 
+const hex = (colour: string) => [1, 3, 5].map((i) => parseInt(colour.slice(i, i + 2), 16));
+
+/** The bar's colour at `value`: cold, through the middle, to warm. */
+const alongScale = (value: number): string => {
+  const share = Math.max(0, Math.min(1, value / SCALE_MAX));
+  const [from, to, t] = share < 0.5 ? [c.cold, c.middle, share * 2] : [c.middle, c.warm, share * 2 - 1];
+  const a = hex(from);
+  const b = hex(to);
+  return `#${a.map((x, i) => Math.round(x + (b[i] - x) * t).toString(16).padStart(2, "0")).join("")}`;
+};
+
+/** Two gold rings rippling out from the needle's knob, once. */
+const Rings = () => {
+  const [rings] = useState(() => [new Animated.Value(0), new Animated.Value(0)]);
+  useEffect(() => {
+    Animated.stagger(
+      220,
+      rings.map((ring) => Animated.timing(ring, { toValue: 1, duration: 900, useNativeDriver: Platform.OS !== "web" }))
+    ).start();
+  }, [rings]);
+  return (
+    <>
+      {rings.map((ring, i) => (
+        <Animated.View
+          // eslint-disable-next-line react/no-array-index-key -- two fixed rings, never reordered
+          key={i}
+          style={[
+            styles.ring,
+            { opacity: ring.interpolate({ inputRange: [0, 1], outputRange: [0.8, 0] }), transform: [{ scale: ring.interpolate({ inputRange: [0, 1], outputRange: [1, 3] }) }] },
+          ]}
+        />
+      ))}
+    </>
+  );
+};
+
 const styles = StyleSheet.create({
   dial: { width: "100%", gap: 18 },
   ends: { flexDirection: "row", gap: 12 },
-  end: { flex: 1, flexDirection: "row", alignItems: "center", gap: 6, minHeight: 64, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 16, borderWidth: 2, backgroundColor: c.card },
+  end: { flex: 1, flexDirection: "row", alignItems: "center", gap: 8, minHeight: 72, paddingHorizontal: 14, paddingVertical: 12, borderRadius: 16, borderWidth: 2 },
   endRight: { justifyContent: "flex-end" },
   endText: { flexShrink: 1, fontFamily: fonts.display, fontSize: 19, lineHeight: 23, color: c.word },
   endTextRight: { textAlign: "right" },
-  arrow: { fontFamily: fonts.display, fontSize: 26, color: c.faint },
+  arrow: { fontSize: 16, fontWeight: "700", color: c.hint },
   area: { width: "100%", height: TARGET_HEIGHT + TRACK_HEIGHT + KNOB / 2 + 8, marginHorizontal: 0 },
   target: { height: TARGET_HEIGHT, borderTopLeftRadius: 14, borderTopRightRadius: 14, overflow: "hidden" },
   targetWell: { position: "absolute", left: 0, right: 0, top: 0, bottom: 0, backgroundColor: c.card },
   band: { position: "absolute", top: 0, bottom: 0 },
   bandCentre: { borderLeftWidth: 1.5, borderRightWidth: 1.5, borderColor: c.bandEdge },
-  bandLabel: { position: "absolute", bottom: 8, width: 24, marginLeft: -12, textAlign: "center", fontFamily: fonts.display, fontSize: 18, color: c.onBand },
+  labels: { position: "absolute", left: 0, right: 0, top: 0, height: TARGET_HEIGHT },
+  bandLabel: { position: "absolute", top: 8, width: 24, marginLeft: -12, textAlign: "center", fontFamily: fonts.display, fontSize: 18, color: c.onBand },
   track: { height: TRACK_HEIGHT, borderBottomLeftRadius: 13, borderBottomRightRadius: 13, overflow: "hidden" },
   tick: { position: "absolute", top: 0, width: 2, marginLeft: -1, height: 9, backgroundColor: c.tick },
   tickMiddle: { height: 14 },
-  needleAt: { position: "absolute", top: 0, bottom: 0, width: KNOB, marginLeft: -KNOB / 2, alignItems: "center" },
-  needle: { width: 4, height: TARGET_HEIGHT + TRACK_HEIGHT / 2, borderRadius: 2, backgroundColor: c.needle, shadowColor: c.shadow, shadowOpacity: 0.35, shadowRadius: 3, shadowOffset: { width: 0, height: 1 } },
+  needleAt: { position: "absolute", top: NEEDLE_TOP, bottom: 0, width: KNOB, marginLeft: -KNOB / 2, alignItems: "center" },
+  needle: { width: 4, height: TARGET_HEIGHT - NEEDLE_TOP + TRACK_HEIGHT / 2, borderRadius: 2, backgroundColor: c.needle, shadowColor: c.shadow, shadowOpacity: 0.35, shadowRadius: 3, shadowOffset: { width: 0, height: 1 } },
   knob: { width: KNOB, height: KNOB, marginTop: -KNOB / 2, borderRadius: KNOB / 2, backgroundColor: c.needle, alignItems: "center", justifyContent: "center", shadowColor: c.shadow, shadowOpacity: 0.35, shadowRadius: 4, shadowOffset: { width: 0, height: 2 } },
-  knobDot: { width: 14, height: 14, borderRadius: 7, backgroundColor: c.play },
+  knobDot: { width: 16, height: 16, borderRadius: 8 },
+  ring: { position: "absolute", top: TARGET_HEIGHT - NEEDLE_TOP + TRACK_HEIGHT / 2 - KNOB / 2, width: KNOB, height: KNOB, borderRadius: KNOB / 2, borderWidth: 3, borderColor: c.band3 },
   touch: { position: "absolute", left: 0, right: 0, top: -24, bottom: -12 },
 });
