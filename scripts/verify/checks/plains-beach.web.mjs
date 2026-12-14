@@ -164,6 +164,11 @@ const arriveIn = async (page, title) => {
   await page.getByTestId("plains-me").waitFor({ state: "attached" });
   await page.getByTestId("plains-minimap").getByText(title, { exact: true }).waitFor();
   await page.getByTestId("plains-connecting").waitFor({ state: "detached" });
+  // The World's veil fades in over the new map (FADE_IN_MS in src/world/trip.ts): a shot taken under it is all but black.
+  await page.waitForFunction(() => {
+    const veil = document.querySelector('[data-testid="world-veil"]');
+    return !veil || Number(getComputedStyle(veil).opacity) === 0;
+  });
 };
 
 const teleportFromGarden = async (page, map, title) => {
