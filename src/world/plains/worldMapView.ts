@@ -54,6 +54,88 @@ export const pinchCamera = (start: Camera, factor: number, startFocal: Point, fo
 
 export const panCamera = (start: Camera, dx: number, dy: number, window: Size): Camera => clampCamera({ ...start, x: start.x + dx, y: start.y + dy }, window);
 
+/** A finger on the map, where the map's own top-left corner is 0, 0 (turned with the map when it is drawn turned). */
+export type Finger = { id: number; x: number; y: number };
+
+/** How far a finger goes before a touch is a drag, not a tap on a place. */
+export const DRAG_SLOP = 8;
+
+const middleOf = (fingers: readonly Finger[]): Point => ({
+  x: fingers.reduce((sum, f) => sum + f.x, 0) / fingers.length,
+  y: fingers.reduce((sum, f) => sum + f.y, 0) / fingers.length,
+});
+
+const spreadOf = (fingers: readonly Finger[], middle: Point) => fingers.reduce((sum, f) => sum + Math.hypot(f.x - middle.x, f.y - middle.y), 0) / fingers.length;
+
+/**
+ * How far a pinch may go past a zoom limit before the grip gives way: closing the fingers again zooms back out once
+ * they are this much nearer, not only once they are back where the limit was reached (Fable on #954). Not 1: two
+ * fingers panning never keep their spread exactly, and at a limit each wobble out would otherwise ratchet the zoom in.
+ */
+const ZOOM_GIVE = 1.05;
+
+/**
+ * What a touch is measured from: its fingers where they took hold, the map point under their middle, the scale their
+ * spread is measured against, and how far edges have held the map back from following them, in screen points.
+ */
+export type Grip = { fingers: readonly Finger[]; at: Point; scale: number; held: Point };
+
+export const gripOf = (camera: Camera, fingers: readonly Finger[]): Grip => {
+  const middle = fingers.length > 0 ? middleOf(fingers) : { x: 0, y: 0 };
+  return { fingers, at: { x: (middle.x - camera.x) / camera.scale, y: (middle.y - camera.y) / camera.scale }, scale: camera.scale, held: { x: 0, y: 0 } };
+};
+
+const sameFingers = (a: readonly Finger[], b: readonly Finger[]) => a.length === b.length && a.every((f) => b.some((g) => g.id === f.id));
+
+/**
+ * The camera for the fingers `now`, the way a map in the hand moves (Daniel, 15 Dec: "it should drag as I drag my finger
+ * across it and when i pinch it should zoom"): the map point under the fingers' middle stays under it, and two or more
+ * fingers zoom by how much further apart they are than when they took hold (`grip`), round that point.
+ *
+ * Measured from the grip, not added up event by event, so nothing creeps in over a long drag: the grip's fingers stay as
+ * they took hold for as long as the same fingers are down. (A browser sends each finger's move as an event of its own,
+ * and half a two-finger pan reads as a pinch: the card hands this the fingers once a frame, both moves in.) What gives
+ * way instead:
+ * - a finger going down or lifting: the map stays where it is (`last`, the camera the last move gave) and the grip
+ *   starts again from there. Measured from the old grip with only the fingers left, lifting one finger of a pinch undid
+ *   the pinch;
+ * - an edge: the grip takes in how far the edge held the map back, on that axis only, so dragging back moves the map at
+ *   once (Fable on #954: starting the whole grip again there brought back a 6% zoom drift);
+ * - a zoom limit: the scale the spread is measured against, once the pinch is `ZOOM_GIVE` past it.
+ */
+export const gripCamera = (grip: Grip, last: Camera, now: readonly Finger[], window: Size, range: ZoomRange): { camera: Camera; grip: Grip } => {
+  if (!sameFingers(grip.fingers, now) || now.length === 0) return { camera: last, grip: gripOf(last, now) };
+  const [from, to] = [middleOf(grip.fingers), middleOf(now)];
+  const spread = now.length > 1 ? spreadOf(grip.fingers, from) : 0;
+  const factor = spread > 1 ? spreadOf(now, to) / spread : 1;
+  const wanted = grip.scale * factor;
+  const scale = clamp(wanted, range.least, range.most);
+  const free = { scale, x: to.x - grip.at.x * scale + grip.held.x, y: to.y - grip.at.y * scale + grip.held.y };
+  const camera = clampCamera(free, window);
+  const given = clamp(wanted, range.least / ZOOM_GIVE, range.most * ZOOM_GIVE);
+  if (camera.x === free.x && camera.y === free.y && given === wanted) return { camera, grip };
+  return {
+    camera,
+    grip: { fingers: grip.fingers, at: grip.at, scale: given / factor, held: { x: grip.held.x + camera.x - free.x, y: grip.held.y + camera.y - free.y } },
+  };
+};
+
+/**
+ * Moves the camera as the fingers moved from `was` to `now`, in one step (`gripCamera`). Only fingers down both times
+ * count, so putting one down or lifting one moves nothing.
+ */
+export const fingersCamera = (camera: Camera, was: readonly Finger[], now: readonly Finger[], window: Size, range: ZoomRange): Camera => gripCamera(gripOf(camera, was), camera, now, window, range).camera;
+
+/** Whether any finger is further than `DRAG_SLOP` from where it went down. */
+export const pastSlop = (down: readonly Finger[], now: readonly Finger[]) =>
+  now.some((f) => {
+    const from = down.find((d) => d.id === f.id);
+    return from !== undefined && Math.hypot(f.x - from.x, f.y - from.y) > DRAG_SLOP;
+  });
+
+/** A double tap zooms in one step round where it landed. */
+export const doubleTapCamera = (camera: Camera, at: Point, window: Size, range: ZoomRange): Camera => zoomAt(camera, camera.scale * ZOOM_STEP, at, window, range);
+
 export const onScreen = (camera: Camera, at: Point): Point => ({ x: camera.x + at.x * camera.scale, y: camera.y + at.y * camera.scale });
 
 const inWindow = (point: Point, window: Size) => point.x >= 0 && point.x <= window.width && point.y >= 0 && point.y <= window.height;

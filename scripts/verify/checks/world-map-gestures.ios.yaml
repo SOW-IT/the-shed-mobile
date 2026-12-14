@@ -1,0 +1,86 @@
+appId: au.org.sow.theshed
+---
+# The World map in the hand on an iPhone 17 Pro, upright, from the Garden (Daniel, 15 Dec: "it should drag as I drag my
+# finger across it"). The numbers below are for its 402x874 points, the one simulator verify uses on this Mac
+# (AGENT-RULES 3): on another size the tap misses and the check fails, it can't pass. Maestro can't pinch, and it can't
+# read where a view is, so the map is put in a known place and a tap proves where a place went: the web check
+# world-map-gestures measures the pinch and each drag.
+# 1. "Show the whole map", then Zoom in three times, round the Garden, to 1.675x (0.496 x 1.5 x 1.5 x 1.5). Not by
+#    double taps: Maestro takes over two seconds to send two taps, too slow for any double tap (the web check times one).
+# 2. That puts The Ruins 2 at (47.9%, 47.8%). A drag from bare map at (60%, 40%) to (85%, 57%) moves the map 100.5
+#    right and 148.6 down, the map point under the finger staying under it (and the map has room both ways), so The
+#    Ruins 2 ends at (72.9%, 64.8%): a tap at (73%, 65%) lands 2 points from its middle and asks to teleport there (or,
+#    for a fighter below its level, says the level it needs). Had the map not moved, the tap would land 179 points from
+#    it; after the drag the nearest other place is 178 points away. Worked out with worldMapView.ts's own camera maths.
+# Ends with the map closed, in the Garden, as the next check expects.
+- openLink: "theshedmobile://world"
+- extendedWaitUntil:
+    visible:
+      id: "world-title|world-editor-close"
+    timeout: 60000
+- runFlow:
+    when:
+      visible:
+        id: world-editor-close
+    commands:
+      - tapOn:
+          id: world-editor-close
+          waitToSettleTimeoutMs: 2000
+- extendedWaitUntil:
+    visible:
+      id: world-title
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 5000
+- tapOn:
+    id: world-map-open
+    waitToSettleTimeoutMs: 2000
+- extendedWaitUntil:
+    visible:
+      id: world-map-window
+    timeout: 15000
+- tapOn:
+    id: world-map-fit
+    waitToSettleTimeoutMs: 2000
+- assertVisible:
+    id: world-map-fit
+    enabled: false
+- takeScreenshot: "${OUT}/check-world-map-gestures-whole"
+- repeat:
+    times: 3
+    commands:
+      - tapOn:
+          id: world-map-zoom-in
+          waitToSettleTimeoutMs: 1500
+- assertVisible:
+    id: world-map-fit
+    enabled: true
+- takeScreenshot: "${OUT}/check-world-map-gestures-zoomed"
+- swipe:
+    start: "60%, 40%"
+    end: "85%, 57%"
+    duration: 1500
+- waitForAnimationToEnd:
+    timeout: 1500
+- assertNotVisible:
+    id: teleport-dialog
+- takeScreenshot: "${OUT}/check-world-map-gestures-dragged"
+- tapOn:
+    point: "73%, 65%"
+- extendedWaitUntil:
+    visible: "Teleport to The Ruins 2\\?|Reach Lv\\. \\d+ to go to The Ruins 2\\."
+    timeout: 5000
+- takeScreenshot: "${OUT}/check-world-map-gestures-ruins2"
+- runFlow:
+    when:
+      visible:
+        id: teleport-no
+    commands:
+      - tapOn:
+          id: teleport-no
+- tapOn:
+    id: world-map-close
+- extendedWaitUntil:
+    notVisible:
+      id: world-map-window
+    timeout: 5000
