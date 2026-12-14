@@ -5,6 +5,7 @@ import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
 import { BEACH_PERSON, person } from "../../lib/sweepSeedData.mjs";
 import { panInto } from "../../lib/plainsBossCheck.mjs";
+import { traceWalker, walkToGate } from "../../lib/plainsWalkToGate.mjs";
 
 const arg = (name) => {
   const index = process.argv.indexOf(`--${name}`);
@@ -14,9 +15,6 @@ const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
 const OUT = arg("out") ?? "check-plains-beach";
 const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
 const TIMEOUT_MS = 60_000;
-const STEP_TIMEOUT_MS = 8_000;
-const MAX_STEPS = 80;
-const DEAD_ZONE_PX = 2;
 const SMALL_PHONE = { width: 667, height: 375 };
 const ROOMY = { width: 900, height: 700 };
 
@@ -38,52 +36,6 @@ const centreOf = (page, testId) =>
     const box = document.querySelector(`[data-testid="${id}"]`)?.getBoundingClientRect();
     return box ? { x: box.left + box.width / 2, y: box.top + box.height / 2 } : null;
   }, testId);
-
-const walkOntoPortal = async (page, to) => {
-  const held = new Set();
-  const hold = async (want) => {
-    for (const key of [...held])
-      if (!want.has(key)) {
-        await page.keyboard.up(key);
-        held.delete(key);
-      }
-    for (const key of want)
-      if (!held.has(key)) {
-        await page.keyboard.down(key);
-        held.add(key);
-      }
-  };
-  try {
-    for (let step = 0; step < MAX_STEPS; step++) {
-      if ((await page.getByTestId("plains-portal-timer").count()) > 0) return true;
-      const me = await centreOf(page, "plains-minimap-me");
-      const portal = await centreOf(page, `plains-minimap-portal-${to}`);
-      if (!me || !portal) return false;
-      const want = new Set();
-      if (portal.x - me.x > DEAD_ZONE_PX) want.add("ArrowRight");
-      if (me.x - portal.x > DEAD_ZONE_PX) want.add("ArrowLeft");
-      if (portal.y - me.y > DEAD_ZONE_PX) want.add("ArrowDown");
-      if (me.y - portal.y > DEAD_ZONE_PX) want.add("ArrowUp");
-      await hold(want);
-      if (want.size === 0) {
-        await page.getByTestId("plains-portal-timer").waitFor({ timeout: STEP_TIMEOUT_MS });
-        return true;
-      }
-      await page.waitForFunction(
-        ([from, near]) => {
-          if (document.querySelector('[data-testid="plains-portal-timer"]')) return true;
-          const box = document.querySelector('[data-testid="plains-minimap-me"]')?.getBoundingClientRect();
-          return !!box && Math.hypot(box.left + box.width / 2 - from.x, box.top + box.height / 2 - from.y) > near;
-        },
-        [me, DEAD_ZONE_PX / 2],
-        { timeout: STEP_TIMEOUT_MS },
-      );
-    }
-    return false;
-  } finally {
-    await hold(new Set());
-  }
-};
 
 const toGarden = async (page) => {
   await page.goto(`${BASE}/world`);
@@ -120,7 +72,9 @@ const insideWindow = (page) =>
   }, SMALL_PHONE);
 
 try {
-  const page = await (await browser.newContext({ ...PINNED, viewport: SMALL_PHONE, deviceScaleFactor: 2 })).newPage();
+  const context = await browser.newContext({ ...PINNED, viewport: SMALL_PHONE, deviceScaleFactor: 2 });
+  await context.addInitScript(traceWalker);
+  const page = await context.newPage();
   page.setDefaultTimeout(TIMEOUT_MS);
   await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(email)}&secret=${encodeURIComponent(SECRET)}`);
   await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
@@ -146,7 +100,9 @@ try {
   await teleportFromGarden(page, "forest1", "The Forest 1");
   await page.getByTestId("plains-minimap-portal-beach1").waitFor({ state: "attached" });
   await page.screenshot({ path: `${OUT}/plains-beach-forest1-gate.png` });
-  await expect(page, "walked onto The Forest 1's branch gate to The Beach 1", walkOntoPortal(page, "beach1"));
+  // By the Warrior's own spot to the gate's (scripts/lib/plainsWalkToGate.mjs): steering at the minimap's dots stopped
+  // within 2 px of the gate's dot but off its pad, and waited there for a timer that never came (#947's CI).
+  await expect(page, "walked onto The Forest 1's branch gate to The Beach 1", walkToGate(page, "forest1", "beach1", "plains-portal-timer"));
   await page.screenshot({ path: `${OUT}/plains-beach-branch-gate.png` });
   await arriveIn(page, "The Beach 1");
   await page.getByTestId("plains-minimap-portal-forest1").waitFor({ state: "attached" });
@@ -161,7 +117,7 @@ try {
   await page.getByTestId("world-map-close").click();
   await page.getByTestId("world-map").waitFor({ state: "detached" });
 
-  await expect(page, "walked onto The Beach 1's near gate back to The Forest 1", walkOntoPortal(page, "forest1"));
+  await expect(page, "walked onto The Beach 1's near gate back to The Forest 1", walkToGate(page, "beach1", "forest1", "plains-portal-timer"));
   await arriveIn(page, "The Forest 1");
   await page.getByTestId("plains-minimap-portal-beach1").waitFor({ state: "attached" });
   const cameOut = await centreOf(page, "plains-minimap-me");
