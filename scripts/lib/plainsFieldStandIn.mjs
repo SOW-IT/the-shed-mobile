@@ -28,6 +28,9 @@ export const STAND_IN_LOOKS = {
   ruins2: { sky: ["#e6ebe6", "#c7d3d2"], far: "ruins", ground: ["#a4b976", "#97ad6b"], road: "#cfc9ba", edge: "#7a7466", ink: "#3c3f36", bits: "ruins" },
   ruins3: { sky: ["#e2e3dc", "#c4c9c4"], far: "ruins", ground: ["#9fb170", "#92a565"], road: "#ccc5b4", edge: "#767062", ink: "#3c3f36", bits: "ruins" },
   outpost: { sky: ["#e3f0f5", "#c4e0ec"], far: "hills", hills: ["#86b864", "#6ea154"], ground: ["#9fcd68", "#8fbf5b"], road: "#e2b36d", edge: "#8d6838", ink: "#3d3a2c", bits: "meadow" },
+  mountains1: { sky: ["#e2e8ee", "#f3f5f7"], far: "peaks", hills: ["#a9b7a6", "#93a493"], ground: ["#c5d0bb", "#b8c5ae"], road: "#dacdc7", edge: "#8a8f88", ink: "#3c4046", bits: "alpine" },
+  mountains2: { sky: ["#e2e7ee", "#f2f4f7"], far: "peaks", hills: ["#aab4bd", "#8f9ba8"], ground: ["#d0d8cc", "#c3ccbf"], road: "#e3dcd8", edge: "#949aa0", ink: "#3c4046", bits: "alpine" },
+  mountains3: { sky: ["#e1e7ef", "#f2f4f7"], far: "peaks", hills: ["#b4bccb", "#9ba5b6"], ground: ["#dfe3e8", "#d2d7de"], road: "#eef0f3", edge: "#a3abb6", ink: "#3d424a", bits: "snowy" },
 };
 
 const BAND = 56;
@@ -89,6 +92,12 @@ const bit = (kind, x, y, random, ink) => {
     const r = random();
     if (r < 0.18) return `<path d="M${n(x - 22)} ${n(y)} l6 -9 h30 l-6 9 Z" fill="#cdc8ba" stroke="${ink}" stroke-width="1.5"/>`;
     if (r < 0.45) return `<ellipse cx="${n(x)}" cy="${n(y)}" rx="4" ry="2.5" fill="#9c988e" stroke="${ink}" stroke-width="1"/>`;
+  }
+  if (kind === "alpine" || kind === "snowy") {
+    const r = random();
+    if (r < 0.3) return `<ellipse cx="${n(x)}" cy="${n(y)}" rx="7" ry="4" fill="#a3a8ad" stroke="${ink}" stroke-width="1.2"/><ellipse cx="${n(x - 1.5)}" cy="${n(y - 1.5)}" rx="3.5" ry="1.6" fill="#f4f6f8"/>`;
+    if (kind === "alpine" && r < 0.42) return `<circle cx="${n(x)}" cy="${n(y)}" r="3" fill="${random() < 0.5 ? "#f7f4ee" : "#b7a6d6"}" stroke="${ink}" stroke-width="1"/>`;
+    return `<path d="M${n(x - 5)} ${n(y)} l3 -8 M${n(x)} ${n(y)} l0 -10 M${n(x + 5)} ${n(y)} l-3 -8" stroke="${kind === "snowy" ? "#aab3bd" : "#7d9278"}" stroke-width="2" stroke-linecap="round"/>`;
   }
   if (kind === "meadow" && random() < 0.3) return `<circle cx="${n(x)}" cy="${n(y)}" r="3" fill="${random() < 0.5 ? "#fff7e8" : "#f3a0b8"}" stroke="${ink}" stroke-width="1"/>`;
   if (kind === "heath" || kind === "dry") {
@@ -186,7 +195,9 @@ const water = (b, px, py, look) => {
  * A cliff, seen from above at the game's tilt: grey rock in ledges, a lighter top face, a dark foot along its front
  * edge and a few cracks. Clipped to the block, so the rock ends exactly where the room's wall does.
  */
-const cliff = (b, px, py, look, random) => {
+const CLIFF_PAINT = { face: "#8b9186", ledge: "#6b7068", lit: "#a9aea4", crack: "#5c6159", boulder: "#9a9f95", shine: "#b9bdb3", foot: "#5f645c" };
+const ROCK_PAINT = { face: "#7d8790", ledge: "#5f6972", lit: "#a3adb6", crack: "#4f5861", boulder: "#929ca5", shine: "#c3cad1", foot: "#535c65" };
+const cliff = (b, px, py, look, random, paint = CLIFF_PAINT) => {
   const x0 = px(b.minX);
   const y0 = py(b.minZ);
   const w = (b.maxX - b.minX) * PICTURE_SCALE.across;
@@ -196,21 +207,31 @@ const cliff = (b, px, py, look, random) => {
   for (let y = y0 + 18; y < y0 + h; y += 34 + random() * 16) {
     const points = [];
     for (let x = x0 - 10; x <= x0 + w + 20; x += 40) points.push(`${n(x)} ${n(y + random() * 10 - 5)}`);
-    ledges.push(`<path d="M${points.join(" L")}" fill="none" stroke="#6b7068" stroke-width="3"/><path d="M${points.join(" L")}" transform="translate(0 4)" fill="none" stroke="#a9aea4" stroke-width="2"/>`);
+    ledges.push(`<path d="M${points.join(" L")}" fill="none" stroke="${paint.ledge}" stroke-width="3"/><path d="M${points.join(" L")}" transform="translate(0 4)" fill="none" stroke="${paint.lit}" stroke-width="2"/>`);
   }
   const cracks = Array.from({ length: Math.round((w * h) / 9000) }, () => {
     const x = x0 + random() * w;
     const y = y0 + random() * h;
-    return `<path d="M${n(x)} ${n(y)} l${n(random() * 10 - 5)} 9 l${n(random() * 10 - 5)} 8" stroke="#5c6159" stroke-width="1.6" fill="none"/>`;
+    return `<path d="M${n(x)} ${n(y)} l${n(random() * 10 - 5)} 9 l${n(random() * 10 - 5)} 8" stroke="${paint.crack}" stroke-width="1.6" fill="none"/>`;
   }).join("");
   const boulders = Array.from({ length: Math.round(w / 70) }, () => {
     const x = x0 + random() * w;
     const y = y0 + 12 + random() * (h - 24);
     const r = 9 + random() * 8;
-    return `<ellipse cx="${n(x)}" cy="${n(y)}" rx="${n(r)}" ry="${n(r * 0.7)}" fill="#9a9f95" stroke="${look.ink}" stroke-width="1.5"/><ellipse cx="${n(x - r * 0.25)}" cy="${n(y - r * 0.2)}" rx="${n(r * 0.45)}" ry="${n(r * 0.25)}" fill="#b9bdb3"/>`;
+    return `<ellipse cx="${n(x)}" cy="${n(y)}" rx="${n(r)}" ry="${n(r * 0.7)}" fill="${paint.boulder}" stroke="${look.ink}" stroke-width="1.5"/><ellipse cx="${n(x - r * 0.25)}" cy="${n(y - r * 0.2)}" rx="${n(r * 0.45)}" ry="${n(r * 0.25)}" fill="${paint.shine}"/>`;
   }).join("");
   const foot = Math.min(16, h * 0.15);
-  return `<clipPath id="${id}"><rect x="${n(x0)}" y="${n(y0)}" width="${n(w)}" height="${n(h)}"/></clipPath><rect x="${n(x0)}" y="${n(y0)}" width="${n(w)}" height="${n(h)}" fill="#8b9186"/><g clip-path="url(#${id})">${ledges.join("")}${cracks}${boulders}<rect x="${n(x0)}" y="${n(y0 + h - foot)}" width="${n(w)}" height="${n(foot)}" fill="#5f645c"/></g><rect x="${n(x0)}" y="${n(y0)}" width="${n(w)}" height="${n(h)}" fill="none" stroke="${look.ink}" stroke-width="3"/>`;
+  return `<clipPath id="${id}"><rect x="${n(x0)}" y="${n(y0)}" width="${n(w)}" height="${n(h)}"/></clipPath><rect x="${n(x0)}" y="${n(y0)}" width="${n(w)}" height="${n(h)}" fill="${paint.face}"/><g clip-path="url(#${id})">${ledges.join("")}${cracks}${boulders}<rect x="${n(x0)}" y="${n(y0 + h - foot)}" width="${n(w)}" height="${n(foot)}" fill="${paint.foot}"/></g><rect x="${n(x0)}" y="${n(y0)}" width="${n(w)}" height="${n(h)}" fill="none" stroke="${look.ink}" stroke-width="3"/>`;
+};
+
+/** A band of mountain rock: a cliff in blue-grey, with snow lying along its top. */
+const rock = (b, px, py, look, random) => {
+  const x0 = px(b.minX);
+  const y0 = py(b.minZ);
+  const w = (b.maxX - b.minX) * PICTURE_SCALE.across;
+  const drifts = [];
+  for (let x = x0; x < x0 + w; x += 36) drifts.push(`<ellipse cx="${n(Math.min(x + 18, x0 + w - 18))}" cy="${n(y0 + 7)}" rx="22" ry="${n(6 + random() * 4)}" fill="#f4f7fa"/>`);
+  return `${cliff(b, px, py, look, random, ROCK_PAINT)}<g clip-path="url(#c${Math.round(x0)}x${Math.round(y0)})">${drifts.join("")}</g>`;
 };
 
 /**
@@ -235,6 +256,7 @@ export const standInSvg = (spec, drawing, look, { bonfire: fire } = {}) => {
     else if (kinds[i] === "water") parts.push(water(b, px, py, look));
     else if (kinds[i] === "wall") parts.push(wall(b, px, py, look));
     else if (kinds[i] === "cliff") parts.push(cliff(b, px, py, look, random));
+    else if (kinds[i] === "rock") parts.push(rock(b, px, py, look, random));
     else throw new Error(`${drawing.id}: no stand-in for a ${kinds[i]} block`);
   });
   // The Beach 2's plank bridge: the gap between its two inlet blocks, carrying the track across.

@@ -388,8 +388,8 @@ export const LAYOUTS = [
       { x: 7, z: 12.5, w: 17, d: 2, kind: "rock" },
     ],
     ovals: [
-      { x: 11, z: 11.4, rx: 2.6, rz: 0.8, kind: "snow" },
-      { x: 13, z: 18.6, rx: 3, rz: 1, kind: "snow" },
+      { x: 11, z: 11.6, rx: 2.6, rz: 0.8, kind: "snow" },
+      { x: 13, z: 18.8, rx: 3, rz: 0.8, kind: "snow" },
     ],
     gates: [
       { x: 0.8, z: 2.8, side: "W", to: "The Outpost" },
@@ -407,7 +407,7 @@ export const LAYOUTS = [
     w: 28,
     d: 16,
     blocks: [{ x: 11, z: 0, w: 6, d: 10, kind: "rock" }],
-    ovals: [{ x: 14, z: 14, rx: 4, rz: 1.4, kind: "snow" }],
+    ovals: [{ x: 14, z: 14.2, rx: 4, rz: 1.4, kind: "snow" }],
     gates: [
       { x: 4, z: 0.6, side: "N", to: "The Mountains 1" },
       { x: 24, z: 0.6, side: "N", to: "The Mountains 3" },

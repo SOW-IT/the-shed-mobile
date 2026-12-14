@@ -8,7 +8,7 @@ import { describe, expect, test } from "vitest";
 import { LAYOUTS } from "../../docs/plains/plans/map-layouts/layouts.mjs";
 import { PLAINS, PLAINS_MAPS } from "../../shared/plains";
 import { PICTURE_SCALE as GAME_SCALE } from "../../shared/plainsLayout";
-import { guidePrint, guideSvg, PICTURE_SCALE } from "./plainsFieldGuide.mjs";
+import { guidePrint, guideSvg, PATH_WIDE, PICTURE_SCALE } from "./plainsFieldGuide.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "../..");
 const GUIDES = join(ROOT, "docs/plains/art/guides");
@@ -63,5 +63,32 @@ describe("the guides the painted fields are made over", () => {
     const drawing = LAYOUTS.find((layout) => layout.id === "plains2");
     const moved = { ...spec, layout: { ...spec.layout, blocks: spec.layout.blocks.map((b) => ({ ...b, x: b.x + 0.5 })) } };
     expect(guidePrint(guideSvg(moved, drawing).svg)).not.toBe(guidePrint(guideSvg(spec, drawing).svg));
+  });
+});
+
+describe("deep snow on the redrawn maps (docs/plains/plans/map-layouts.md: snow is kept off the road by hand)", () => {
+  const SNOWY = REDRAWN.filter((map) => PLAINS[map].snow);
+  /** How far a point is from the segment a to b. */
+  const toSegment = (p, [ax, az], [bx, bz]) => {
+    const t = Math.max(0, Math.min(1, ((p.x - ax) * (bx - ax) + (p.z - az) * (bz - az)) / ((bx - ax) ** 2 + (bz - az) ** 2)));
+    return Math.hypot(p.x - ax - t * (bx - ax), p.z - az - t * (bz - az));
+  };
+
+  test.each(SNOWY)("%s's snow is where its drawing puts it", (map) => {
+    const drawing = LAYOUTS.find((layout) => layout.id === map);
+    const drawn = drawing.ovals.filter((o) => o.kind === "snow").map((o) => ({ x: o.x - drawing.w / 2, z: o.z + PLAINS[map].layout.edges.minZ, rx: o.rx, rz: o.rz }));
+    expect(PLAINS[map].snow.map((p) => ({ ...p }))).toEqual(drawn.map((o) => ({ x: expect.closeTo(o.x, 6), z: expect.closeTo(o.z, 6), rx: o.rx, rz: o.rz })));
+  });
+
+  test.each(SNOWY)("%s's painted road stays out of its snow", (map) => {
+    const drawing = LAYOUTS.find((layout) => layout.id === map);
+    expect(SNOWY.length).toBeGreaterThan(0);
+    for (const o of drawing.ovals.filter((oval) => oval.kind === "snow")) {
+      // Points round the snow's rim, each at least half a road's width from every stretch of road.
+      for (let a = 0; a < 64; a++) {
+        const rim = { x: o.x + o.rx * Math.cos((a / 32) * Math.PI), z: o.z + o.rz * Math.sin((a / 32) * Math.PI) };
+        for (const path of drawing.paths) for (let i = 1; i < path.length; i++) expect(toSegment(rim, path[i - 1], path[i]), `${map} (${o.x}, ${o.z})`).toBeGreaterThan(PATH_WIDE / 2);
+      }
+    }
   });
 });

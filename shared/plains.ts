@@ -1377,7 +1377,6 @@ const NEAR_GATE = { x: -10.6, z: 7.6 };
 const FAR_GATE = { x: 10.6, z: -7.4 };
 const BRANCH_GATE = { x: 3.0, z: 7.9 };
 export const GATE_SPOTS: readonly Spot[] = [NEAR_GATE, FAR_GATE, BRANCH_GATE];
-const MOUNTAINS_3_CAVE_MOUTH = { x: -10.6, z: -0.6 };
 /** The Desert 2's way down to The Caverns 2: a sinkhole in its east basin, on the bottom edge, clear of the cacti. */
 const DESERT_2_SINKHOLE = { x: 7.4, z: 8.4 };
 /**
@@ -1433,6 +1432,16 @@ const TREES_RUINS1 = [[4, 4.4], [-4.6, -4.4], [-4.6, 4.4], [10.4, 2.2], [4, -2.4
 const TREES_RUINS2 = [[7.6, -4.4], [-9.4, -2.2], [-9.4, 6.2]] as const;
 const TREES_RUINS3 = [[-6.6, 2.4], [-13.4, 2.4], [6.6, -4.4], [13.4, -4.4], [6.6, 2.4], [13.4, 2.4]] as const;
 const TREES_OUTPOST = [[-0.6, 1.4]] as const;
+/** A switchback: three ledges, one above the next, joined at alternate ends by gaps in two long rock bands. */
+const PASS_ROAD = drawnLayout({ round: 1, w: 24, d: 20, crowd: 1.5, boxes: [[0, 5.5, 17, 2], [7, 12.5, 17, 2]] });
+/** Down one side of a rock spur from the north edge and back up the other. */
+const HORSESHOE = drawnLayout({ round: 1, w: 28, d: 16, crowd: 1.1, boxes: [[11, 0, 6, 10]] });
+/** The pass up the west side and, through a gap in its cliff, the Great Yeti's shelf, open fence to bottom for its avalanche. */
+const SUMMIT_SHELF = drawnLayout({ round: 1, w: 26, d: 18, crowd: 1.2, boxes: [[7, 0, 2, 5.5], [7, 12.5, 2, 5.5]] });
+// No trunk fits on The Mountains 1: its ledges are 5 to 5.5 units deep, and a trunk keeps TREE_EDGE_CLEAR from rock on
+// both sides. The Mountains 3's stand on the Yeti's shelf, the pass being 7 wide with the road down its middle.
+const TREES_MOUNTAINS2 = [[-10.4, 4.4], [-6.8, -1.6], [6.6, -4.4], [10.2, 0.8], [8.2, 4.4]] as const;
+const TREES_MOUNTAINS3 = [[-0.4, -4.2], [-0.4, 6.2], [3.8, 6.4], [9.4, 1]] as const;
 
 export const PLAINS: Record<PlainsMap, MapSpec> = {
   plains1: {
@@ -1640,55 +1649,58 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
   },
   mountains1: {
     title: "The Mountains 1",
-    layout: FIRST_LAYOUT,
+    layout: PASS_ROAD.layout,
     recommended: [35, 39],
     monsters: ["mountain-goat", "mountain-goat", "wolf"],
-    start: { x: -9.4, z: 6.4 },
+    start: PASS_ROAD.at(5.4, 2.7),
     portals: [
-      { to: "outpost", ...NEAR_GATE, title: "The Outpost" },
-      { to: "mountains2", ...FAR_GATE, title: "The Mountains 2" },
+      { to: "outpost", ...PASS_ROAD.at(0.8, 2.8), side: "W", title: "The Outpost" },
+      { to: "mountains2", ...PASS_ROAD.at(21, 19.2), side: "S", title: "The Mountains 2" },
     ],
-    signpost: { ...SIGNPOST_SPOT, quests: "mountains1" },
-    trees: fieldTrees("mountains1", ["pine"], [[-5, -4], [1, -3.4], [6.2, -4.2], [-5.4, 1], [-2, 2.2], [4.2, 1.2], [6.4, 4.6]]),
+    signpost: { ...PASS_ROAD.at(3.6, 4.5), quests: "mountains1" },
+    trees: [],
     snowfall: 10,
-    snow: snowPatches([[-6.4, -4.6, 2.4, 1.5], [5.8, 5.0, 2.6, 1.6]]),
+    // Beside the road where it turns, so cutting a corner is a wade.
+    snow: snowPatches([[-1, 3.6, 2.6, 0.8], [1, 10.8, 3, 0.8]]),
     maxKillsPerMinute: 20,
   },
   mountains2: {
     title: "The Mountains 2",
-    layout: FIRST_LAYOUT,
+    layout: HORSESHOE.layout,
     recommended: [39, 43],
     monsters: ["wolf", "wolf", "eagle"],
-    start: { x: -9.4, z: 6.4 },
+    start: HORSESHOE.at(4.4, 3.4),
     portals: [
-      { to: "mountains1", ...NEAR_GATE, title: "The Mountains 1" },
-      { to: "mountains3", ...FAR_GATE, title: "The Mountains 3" },
+      { to: "mountains1", ...HORSESHOE.at(4, 0.6), side: "N", title: "The Mountains 1" },
+      { to: "mountains3", ...HORSESHOE.at(24, 0.6), side: "N", title: "The Mountains 3" },
     ],
-    signpost: { ...SIGNPOST_SPOT, quests: "mountains2" },
-    trees: fieldTrees("mountains2", ["pine"], [[-4, -4.4], [2, -3], [6.6, -4.4], [-5.8, -0.6], [-2.6, 1.8], [3.4, 1.6], [6, 4.8]]),
+    signpost: { ...HORSESHOE.at(7, 3.4), quests: "mountains2" },
+    trees: fieldTrees("mountains2", ["pine"], TREES_MOUNTAINS2),
     snowfall: 18,
-    snow: snowPatches([[-7.2, -5.0, 2.4, 1.5], [-0.6, -5.6, 2.2, 1.3], [5.0, 5.2, 2.8, 1.6]]),
+    // Under the spur, where the road bends round: cutting the corner means wading.
+    snow: snowPatches([[0, 6.2, 4, 1.4]]),
     maxKillsPerMinute: 20,
   },
   mountains3: {
     title: "The Mountains 3",
-    layout: FIRST_LAYOUT,
+    layout: SUMMIT_SHELF.layout,
     recommended: [43, 47],
     monsters: ["eagle", "eagle", "yeti"],
-    start: { x: -9.4, z: 6.4 },
+    start: SUMMIT_SHELF.at(3.3, 13.6),
     portals: [
-      { to: "mountains2", ...NEAR_GATE, title: "The Mountains 2" },
-      { to: "desert1", ...FAR_GATE, title: "The Desert 1" },
-      // The cave mouth, on the west side as the map layouts will draw it in the pass's cliff (the third gate's usual
-      // spot, BRANCH_GATE, is in deep snow here). Leaving west, you come into The Caverns 1 on its east.
-      { to: "caverns1", ...MOUNTAINS_3_CAVE_MOUTH, side: "W", title: "The Caverns 1" },
+      { to: "mountains2", ...SUMMIT_SHELF.at(3.5, 17.2), side: "S", title: "The Mountains 2" },
+      { to: "desert1", ...SUMMIT_SHELF.at(3.5, 0.6), side: "N", title: "The Desert 1" },
+      // The cave mouth in the pass's west cliff, opposite the gap to the shelf, so nobody crosses the Great Yeti to
+      // reach it. Leaving west, you come into The Caverns 1 on its east.
+      { to: "caverns1", ...SUMMIT_SHELF.at(0.8, 9), side: "W", title: "The Caverns 1" },
     ],
-    signpost: { ...SIGNPOST_SPOT, quests: "mountains3" },
-    trees: fieldTrees("mountains3", ["pine"], [[-5.2, -4], [-0.4, -3.6], [5.4, -2.6], [-4.4, 1.4], [-2.2, -0.6], [3.8, 2.4], [-4.4, 5.4]]),
+    signpost: { ...SUMMIT_SHELF.at(5.2, 14.4), quests: "mountains3" },
+    trees: fieldTrees("mountains3", ["pine"], TREES_MOUNTAINS3),
     snowfall: 30,
-    snow: snowPatches([[-7.4, -5.0, 2.6, 1.6], [-0.8, -5.4, 2.4, 1.4], [4.6, 5.0, 2.8, 1.7], [9.0, 2.6, 1.6, 1.4]]),
+    snow: snowPatches([[8, -5.4, 3, 1.4], [8, 7.4, 3, 1.4]]),
     maxKillsPerMinute: 20,
-    boss: { kind: GREAT_YETI_KIND, banner: GREAT_YETI_BANNER, drops: GREAT_YETI_DROPS, dropChance: BOSS_DROP_CHANCE, weaponLevel: 40 },
+    // It wakes in the middle of its shelf and keeps to it: the pass, with all three gates, is the hunters'.
+    boss: { kind: GREAT_YETI_KIND, banner: GREAT_YETI_BANNER, drops: GREAT_YETI_DROPS, dropChance: BOSS_DROP_CHANCE, weaponLevel: 40, at: SUMMIT_SHELF.at(18, 9), keep: { minX: SUMMIT_SHELF.at(9, 0).x, maxX: SUMMIT_SHELF.at(26, 0).x, minZ: SUMMIT_SHELF.at(0, 0).z, maxZ: SUMMIT_SHELF.at(0, 18).z } },
   },
   desert1: {
     title: "The Desert 1",

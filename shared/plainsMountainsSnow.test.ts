@@ -9,7 +9,6 @@ import {
   CHILLED_PACE,
   DEEP_SNOW_PACE,
   FIELD_TOP,
-  GATE_SPOTS,
   GREAT_YETI_KIND,
   inCone,
   MONSTERS,
@@ -71,28 +70,20 @@ const specOf = (kind: MoveKind) => {
   return spec;
 };
 
-/** How far a point is from the segment a to b. */
-const toSegment = (p: { x: number; z: number }, a: { x: number; z: number }, b: { x: number; z: number }) => {
-  const dx = b.x - a.x;
-  const dz = b.z - a.z;
-  const t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.z - a.z) * dz) / (dx * dx + dz * dz)));
-  return Math.hypot(p.x - a.x - t * dx, p.z - a.z - t * dz);
-};
-
 describe("deep snow (Daniel, 9 Dec 5:31pm: deep snow slows you, packed paths don't)", () => {
-  test("each Mountains map has deep snow, more the higher it is, and no other map has any", () => {
-    expect(MOUNTAINS.map((map) => PLAINS[map].snow?.length)).toEqual([2, 3, 4]);
+  test("each Mountains map has deep snow where its drawing puts it, and no other map has any", () => {
+    expect(MOUNTAINS.map((map) => PLAINS[map].snow?.length)).toEqual([2, 1, 2]);
     for (const map of Object.keys(PLAINS) as PlainsMap[]) if (!map.startsWith("mountains")) expect(PLAINS[map].snow).toBeUndefined();
   });
 
-  test("the packed road from gate to gate, the start, the signpost and every gate stay clear of it", () => {
-    const [near, far] = GATE_SPOTS;
+  // The painted road is kept off it by hand, as the plan says: scripts/lib/plainsFieldGuide.test.mjs checks the drawings'
+  // roads against it. The room's shortest way may wade through: cutting a corner is what the snow is there to slow.
+  test("the start, the signpost and every gate stay clear of it", () => {
     for (const map of MOUNTAINS) {
       const spec = PLAINS[map];
       for (const patch of spec.snow ?? []) {
         const edge = Math.max(patch.rx, patch.rz);
-        expect(toSegment(patch, near, far) - edge).toBeGreaterThan(2);
-        for (const spot of [spec.start, ...spec.portals, ...(spec.signpost ? [spec.signpost] : [])]) expect(Math.hypot(patch.x - spot.x, patch.z - spot.z) - edge).toBeGreaterThan(SIGNPOST_REACH);
+        for (const spot of [spec.start, ...spec.portals, ...(spec.signpost ? [spec.signpost] : [])]) expect(Math.hypot(patch.x - spot.x, patch.z - spot.z) - edge, map).toBeGreaterThan(SIGNPOST_REACH);
       }
     }
   });

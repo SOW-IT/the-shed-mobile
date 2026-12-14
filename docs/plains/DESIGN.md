@@ -2792,6 +2792,39 @@ The plan's sixth PR (docs/plains/plans/map-layouts.md, "Build plan"): walls and 
   checks of two maps (`-ruins`, `-throne`). `plains-flyers` reads each map's gates from the page's trace in place of
   the three old shared spots, and `plains-bonfire` walks to the bonfire's new spot.
 
+## The Mountains redrawn (15 Dec 2026, `feat/plains-map-mountains`)
+
+The plan's seventh PR (docs/plains/plans/map-layouts.md, "Build plan"): deep snow moved onto the new ledges, and the
+Great Yeti's shelf.
+
+- **The Mountains 1, The Pass Road:** 24 by 20, a switchback. Two rock bands, 17 units long, leave three ledges joined
+  at alternate ends. W gate to The Outpost, S to The Mountains 2. No tree fits: a ledge is 5 to 5.5 units deep, and a
+  trunk keeps `TREE_EDGE_CLEAR` from rock on both sides, so the fence test and the pines test both allow it none, by
+  name.
+- **The Mountains 2, The Horseshoe:** 28 by 16, a rock spur 6 wide down from the north edge. Both gates are on the
+  north edge, one each side of the spur. Five pines.
+- **The Mountains 3, The Summit Shelf:** 26 by 18. The pass runs up the west side, with all three gates: S to The
+  Mountains 2, N to The Desert 1, and the cave mouth to The Caverns 1 in its west cliff (`MOUNTAINS_3_CAVE_MOUTH`, the
+  old shared spot, goes). Through a 7-unit gap in the pass's cliff is the shelf. The Great Yeti wakes in its middle
+  (`boss.at`) and keeps to it (`boss.keep`, from the cliff's east face at x -4 to the east edge). No block stands on
+  the shelf, so the avalanche's lanes still run fence to bottom there (`avalancheLanes` leaves out the lanes the
+  cliff stands in). `shared/plainsMountains.test.ts` stands you in the gap with it chasing and its moves held off;
+  with no `keep` it follows you off the shelf. Four pines, all on the shelf: the pass is 7 wide with the road down
+  its middle.
+- **Deep snow** moves onto the drawings' patches: two in The Mountains 1 by the road's turns, one under The Mountains
+  2's spur, one at each end of the Yeti's shelf (2, 1 and 2, where today's were 2, 3 and 4). The room's shortest way
+  between gates may wade through, as cutting a corner should. The painted road is kept off it, now tested against the
+  drawings in `scripts/lib/plainsFieldGuide.test.mjs`. Three patches moved up to 0.2 units, in the drawing too, so
+  the road's edge doesn't touch them.
+- **Pace:** `crowd` 1.5 in The Mountains 1 and 1.2 in The Mountains 3 keep the spacing rule. The Mountains 2's wolves
+  spawn in packs, so its nearest monster was already 1.28 times The Plains 1's on today's shape. The test holds it to
+  that figure, within 15% (`crowd` 1.1).
+- **Stand-in fields**, as for The Ruins: blue-grey rock with snow along its top, a pale road, snowy peaks on the
+  skyline, the ground greener in 1 and whiter in 3. The app draws the deep snow over the field, as before. #925's
+  paintings stay in `docs/plains/art/` for the repaint; the three are on the README's stand-in list with prompts.
+- **Checks:** `plains-map-layouts` covers the three (its fighters are now Lv. 43, to reach The Mountains 3), on iOS in
+  two more checks (`-mountains`, `-summit`). `plains-mountains` counts The Mountains 3's two snow patches.
+
 ## Next agent: start here
 
 1. **PR 1 and PR 2 are fully decided** (rounds 1 to 4, 3 Dec 2026). Build from the statuses above, not the recommendations: where they differ, the status wins.

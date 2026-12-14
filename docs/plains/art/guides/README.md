@@ -70,6 +70,9 @@ The old paintings in `docs/plains/art/field-*.jpg` are the colour references.
 - The Ruins 2 (`field-ruins-2.jpg`)
 - The Ruins 3 (`field-ruins-3.jpg`)
 - The Outpost (`field-outpost.jpg`)
+- The Mountains 1 (`field-mountains-1.jpg`)
+- The Mountains 2 (`field-mountains-2.jpg`)
+- The Mountains 3 (`field-mountains-3.jpg`)
 
 ### The Forest 1, Three Clearings
 
@@ -284,3 +287,49 @@ The old paintings in `docs/plains/art/field-*.jpg` are the colour references.
 > no square. Below the guide the canvas is plain filler: carry the ground on down over it. Paint no text. Save it as
 > a PNG at <out>, exactly as wide and tall as the canvas. Use Garden classic image generation, one picture. Look at
 > the canvas and the two reference pictures first. Do not edit any other file.
+
+### The Mountains 1, The Pass Road
+
+> Paint a game field picture in exactly the style and finish of docs/plains/art/field-ruins-1.jpg. Keep the colours
+> of docs/plains/art/field-mountains-1.jpg: cool grey-green grass in bands with a few small pale flowers and grey stones, a dusty pinkish-grey road with a darker edge, grey-green hills with snowy peaks behind the horizon. Paint it over the guide <canvas> and keep EXACTLY its composition: the horizon where the light
+> blue sky meets the ground, the road exactly where the cream band zigzags from the left edge across each ledge to the bottom gate, and a band of mountain rock exactly filling each grey block: blue-grey stone in rough ledges and cracks, seen
+> from above at the game's tilt, with a little snow lying along its top and scree at its foot, filling the block to
+> the picture's edges. Apart from the rock, paint nothing that stands up off the ground (no trees, posts, big
+> boulders, people, animals), and no drifts of deep snow on the ground: the game draws its own trees and its own
+> deep snow.
+> Nothing in the guide may move, grow or shrink. The purple rings are where the game draws its gates: paint plain
+> road or ground under them, no rings. The yellow square is where the game draws a signpost: paint plain ground there,
+> no square. Below the guide the canvas is plain filler: carry the ground on down over it. Paint no text. Save it as
+> a PNG at <out>, exactly as wide and tall as the canvas. Use Garden classic image generation, one picture. Look at
+> the canvas and the two reference pictures first. Do not edit any other file.
+
+### The Mountains 2, The Horseshoe
+
+> Paint a game field picture in exactly the style and finish of docs/plains/art/field-ruins-1.jpg. Keep the colours
+> of docs/plains/art/field-mountains-2.jpg: pale grey-green grass in bands, thinly snowed, a few grey stones, a pale grey road with a darker edge, grey snowy peaks behind the horizon. Paint it over the guide <canvas> and keep EXACTLY its composition: the horizon where the light
+> blue sky meets the ground, the road exactly where the cream band comes down from the top left gate, round under the block and back up to the top right gate, and a band of mountain rock exactly filling each grey block: blue-grey stone in rough ledges and cracks, seen
+> from above at the game's tilt, with a little snow lying along its top and scree at its foot, filling the block to
+> the picture's edges. Apart from the rock, paint nothing that stands up off the ground (no trees, posts, big
+> boulders, people, animals), and no drifts of deep snow on the ground: the game draws its own trees and its own
+> deep snow.
+> Nothing in the guide may move, grow or shrink. The purple rings are where the game draws its gates: paint plain
+> road or ground under them, no rings. The yellow square is where the game draws a signpost: paint plain ground there,
+> no square. Below the guide the canvas is plain filler: carry the ground on down over it. Paint no text. Save it as
+> a PNG at <out>, exactly as wide and tall as the canvas. Use Garden classic image generation, one picture. Look at
+> the canvas and the two reference pictures first. Do not edit any other file.
+
+### The Mountains 3, The Summit Shelf
+
+> Paint a game field picture in exactly the style and finish of docs/plains/art/field-ruins-1.jpg. Keep the colours
+> of docs/plains/art/field-mountains-3.jpg: snowy pale grey-white ground in bands, a few grey stones and frosted tufts, a packed white snow road with a blue-grey edge, tall snowy blue-grey peaks behind the horizon. Paint it over the guide <canvas> and keep EXACTLY its composition: the horizon where the light
+> blue sky meets the ground, the roads exactly where the cream bands run up the left side from the bottom edge to the top edge and across from the left edge through the gap between the two blocks onto the open ground, and a band of mountain rock exactly filling each grey block: blue-grey stone in rough ledges and cracks, seen
+> from above at the game's tilt, with a little snow lying along its top and scree at its foot, filling the block to
+> the picture's edges. Apart from the rock, paint nothing that stands up off the ground (no trees, posts, big
+> boulders, people, animals), and no drifts of deep snow on the ground: the game draws its own trees and its own
+> deep snow.
+> Nothing in the guide may move, grow or shrink. The purple rings are where the game draws its gates: paint plain
+> road or ground under them, no rings. The yellow square is where the game draws a signpost: paint plain ground there,
+> no square. Below the guide the canvas is plain filler: carry the ground on down over it. Paint no text. Save it as
+> a PNG at <out>, exactly as wide and tall as the canvas. Use Garden classic image generation, one picture. Look at
+> the canvas and the two reference pictures first. Do not edit any other file.
+

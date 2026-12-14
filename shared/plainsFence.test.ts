@@ -69,7 +69,8 @@ describe("the fence along the top of every map (Daniel, 7 Dec: \"just a fence an
   test.each(PLAINS_MAPS)("%s keeps every trunk TREE_EDGE_CLEAR from every edge and block, so nothing gets wedged between a tree and the edge (Daniel, 8 Dec)", (map) => {
     // A cave's crystals are solid like a trunk and keep the same rule (docs/plains/plans/caverns.md, "The maps").
     const trees = [...treesOf(map), ...(PLAINS[map].cave?.crystals ?? [])];
-    expect(trees.length).toBeGreaterThan(0);
+    // The Mountains 1's ledges are too narrow for any trunk to keep this rule, so it has none (plains.ts, PASS_ROAD).
+    expect(trees.length > 0).toBe(map !== "mountains1");
     const edge = PLAINS[map].layout.edges;
     for (const tree of trees) {
       const nearestEdge = Math.min(tree.x - edge.minX, edge.maxX - tree.x, tree.z - edge.minZ, edge.maxZ - tree.z);
