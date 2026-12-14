@@ -1,15 +1,16 @@
 appId: au.org.sow.theshed
 ---
-# The Plains 2 and 3 on a phone, each in its own shape with its painted field (docs/plains/DESIGN.md, "The Plains 2 and 3
-# redrawn"): the screenshots are for a reviewer to look at, as the web check of the same name draws the layout over
-# the field. The check signs in as the seeded Lv. 7 person 8 (the web check's own), teleports to each map from the
-# Garden and leaves again, then signs the admin in again, as the next check expects. Inside a Plains map Maestro finds
-# nothing on iOS, so Leave and the dialog's "Back to the Garden" are tapped where they sit (plains-ruins.ios.yaml):
-# the sideways top right button is (91%, 89%) in the phone's upright frame.
+# The redrawn maps on a phone, each in its own shape with its painted field (docs/plains/DESIGN.md, "The Plains 2 and 3
+# redrawn" and "The Forest and The Beach redrawn"): the screenshots are for a reviewer to look at, as the web check of
+# the same name draws the layout over the field. The check signs in as its own seeded Lv. 15 Warrior (person 254,
+# MAP_LAYOUTS_IOS_PERSON), visits each map from the Garden (flows/plains-map-visit.yaml), then signs the admin in
+# again, as the next check expects. Inside a Plains map Maestro finds nothing on iOS, so Leave and the dialog's "Back
+# to the Garden" are tapped where they sit (plains-ruins.ios.yaml): the sideways top right button is (91%, 89%) in the
+# phone's upright frame.
 - openLink: "theshedmobile://e2e-auth?signout=1"
 - waitForAnimationToEnd:
     timeout: 8000
-- openLink: "theshedmobile://e2e-auth?email=sweep.person8%40sow.org.au&secret=verify-only-secret"
+- openLink: "theshedmobile://e2e-auth?email=sweep.person254%40sow.org.au&secret=verify-only-secret"
 - waitForAnimationToEnd:
     timeout: 8000
 - openLink: "theshedmobile://org"
@@ -50,130 +51,34 @@ appId: au.org.sow.theshed
     visible:
       id: world-title
     timeout: 30000
-# Back from a map, the Garden is still settling: a tap on the World map button then can go nowhere, so wait, and tap
-# again if the map hasn't opened.
-- waitForAnimationToEnd:
-    timeout: 5000
-- tapOn:
-    id: world-map-open
-    waitToSettleTimeoutMs: 2000
-- extendedWaitUntil:
-    visible:
-      id: world-map-window
-    timeout: 8000
-    optional: true
 - runFlow:
-    when:
-      notVisible:
-        id: world-map-window
-    commands:
-      - tapOn:
-          id: world-map-open
-          waitToSettleTimeoutMs: 2000
-- extendedWaitUntil:
-    visible:
-      id: world-map-window
-    timeout: 15000
-- tapOn:
-    id: world-map-fit
-    waitToSettleTimeoutMs: 2000
-- repeat:
-    times: 8
-    while:
-      notVisible:
-        id: world-map-spot-plains2
-    commands:
-      - swipe:
-          from:
-            id: world-map-window
-          direction: RIGHT
-          duration: 600
-      - waitForAnimationToEnd:
-          timeout: 2000
-- tapOn:
-    id: world-map-spot-plains2
-    waitToSettleTimeoutMs: 2000
-- tapOn:
-    id: teleport-yes
-- extendedWaitUntil:
-    notVisible:
-      id: teleport-yes
-    timeout: 30000
-- waitForAnimationToEnd:
-    timeout: 5000
-- takeScreenshot: "${OUT}/check-plains-map-layouts-plains2"
-- tapOn:
-    point: "91%, 89%"
-- waitForAnimationToEnd:
-    timeout: 3000
-- tapOn:
-    point: "56%, 50%"
-- extendedWaitUntil:
-    visible:
-      id: world-title
-    timeout: 30000
-# Back from a map, the Garden is still settling: a tap on the World map button then can go nowhere, so wait, and tap
-# again if the map hasn't opened.
-- waitForAnimationToEnd:
-    timeout: 5000
-- tapOn:
-    id: world-map-open
-    waitToSettleTimeoutMs: 2000
-- extendedWaitUntil:
-    visible:
-      id: world-map-window
-    timeout: 8000
-    optional: true
+    file: flows/plains-map-visit.yaml
+    env:
+      MAP: plains2
 - runFlow:
-    when:
-      notVisible:
-        id: world-map-window
-    commands:
-      - tapOn:
-          id: world-map-open
-          waitToSettleTimeoutMs: 2000
-- extendedWaitUntil:
-    visible:
-      id: world-map-window
-    timeout: 15000
-- tapOn:
-    id: world-map-fit
-    waitToSettleTimeoutMs: 2000
-- repeat:
-    times: 8
-    while:
-      notVisible:
-        id: world-map-spot-plains3
-    commands:
-      - swipe:
-          from:
-            id: world-map-window
-          direction: RIGHT
-          duration: 600
-      - waitForAnimationToEnd:
-          timeout: 2000
-- tapOn:
-    id: world-map-spot-plains3
-    waitToSettleTimeoutMs: 2000
-- tapOn:
-    id: teleport-yes
-- extendedWaitUntil:
-    notVisible:
-      id: teleport-yes
-    timeout: 30000
-- waitForAnimationToEnd:
-    timeout: 5000
-- takeScreenshot: "${OUT}/check-plains-map-layouts-plains3"
-- tapOn:
-    point: "91%, 89%"
-- waitForAnimationToEnd:
-    timeout: 3000
-- tapOn:
-    point: "56%, 50%"
-- extendedWaitUntil:
-    visible:
-      id: world-title
-    timeout: 30000
+    file: flows/plains-map-visit.yaml
+    env:
+      MAP: plains3
+- runFlow:
+    file: flows/plains-map-visit.yaml
+    env:
+      MAP: forest1
+- runFlow:
+    file: flows/plains-map-visit.yaml
+    env:
+      MAP: forest2
+- runFlow:
+    file: flows/plains-map-visit.yaml
+    env:
+      MAP: forest3
+- runFlow:
+    file: flows/plains-map-visit.yaml
+    env:
+      MAP: beach1
+- runFlow:
+    file: flows/plains-map-visit.yaml
+    env:
+      MAP: beach2
 - openLink: "theshedmobile://e2e-auth?signout=1"
 - waitForAnimationToEnd:
     timeout: 8000

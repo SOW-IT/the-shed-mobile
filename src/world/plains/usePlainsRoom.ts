@@ -17,6 +17,7 @@ import {
   dashPush,
   galeLength,
   layoutRound,
+  treesOf,
   HEAVY_MS,
   hitAtMs,
   hitPush,
@@ -728,7 +729,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         skills: { learned, jobLearned, readyAt, rejoins, charging: localCharge, charged: localCharged, aim: localCharge === null || seenMe.dead ? null : chargeAim(localCharged ?? "pierce", sentStick.current, aimingStick(aimStick.current, local), heldAim, me, lockTarget, jobLearned, now, map), aimLocked: lockHolds(lockTarget, now) },
       };
       frames.set(frame);
-      traceFrame(frame, { edges: edgesOf(map), gates: PLAINS[map].portals, crystals: PLAINS[map].cave?.crystals ?? [], art: PLAINS[map].layout.art, blocks: PLAINS[map].layout.blocks, round: PLAINS[map].layout.round });
+      traceFrame(frame, { edges: edgesOf(map), gates: PLAINS[map].portals, crystals: PLAINS[map].cave?.crystals ?? [], art: PLAINS[map].layout.art, blocks: PLAINS[map].layout.blocks, round: PLAINS[map].layout.round, trees: treesOf(map) });
       seen.drawnAt = local;
     };
 

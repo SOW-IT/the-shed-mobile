@@ -2657,6 +2657,36 @@ overlay screenshot, checks.
 - **The room** puts a spot it kept for a dropped phone through `inBounds` too, so it is on the map's ground whatever
   the map was when it was kept.
 
+## The Forest and The Beach redrawn (14 Dec 2026, `feat/plains-map-forest-beach`)
+
+The plan's fourth PR (`docs/plains/plans/map-layouts.md`, "Build plan"): the first thickets, the first map with three
+gates and the bridge. All five are round 1, built as drawn in `layouts.mjs`.
+
+- **The Forest 1, Three Clearings:** 32 by 18, three thickets (two from the bottom corners, one from the top middle)
+  leaving three clearings joined by 5-unit gaps. Gates W to The Plains 3, E to The Forest 2 and S to The Beach 1,
+  where the road forks off the middle clearing.
+- **The Forest 2, The Winding Wood:** 32 by 16, one thicket down from the top and one up from the bottom. Its gate
+  to The Forest 3 is now N, at the top of the east clearing (the plan's "Gates moved for the World map").
+- **The Forest 3, The Great Tree:** 26 by 20, a ring round one huge tree (an oval block). Its gate from The Forest 2
+  is now S, on the ring's south side, and the Giant Monkey wakes north of the tree (`boss.at`).
+- **The Beach 1, The Long Shore:** 36 by 10. The drawing's rock pool left a 2-unit slot between it and the bottom
+  edge; 10 units deep, no pool can have 5 on both sides, so it sits on the shore line instead (centred 8.8 down, was
+  6.8), with 7.6 units of beach above it and no slot below (the orchestrator, 13 Dec: build it at the plan's 5-unit
+  minimum "if moving or trimming the water a little does it without changing the map's look"). `layouts.mjs` moves
+  it too.
+- **The Beach 2, The Sandbar:** 34 by 10, an inlet above and below a 5-unit bridge to the islet.
+- **`crowd`:** with monsters counted by ground alone, a monster in The Forest 1 stood 20% further off than in The
+  Plains 1 (29% with four people): its clearings and gaps leave more ground far from any. A layout's `crowd` adds to
+  its count (`monstersFor` in `shared/plains.ts`): 1.35 for The Forest 1 (10 monsters alone, against 8) and 1.1 for
+  The Forest 2, which bring both within 15% at 1, 2 and 4 people. `plainsLayout.test.ts` holds the rule.
+- **Tests that used these maps only as open ground** (the monkey's and snake's moves, the Giant Monkey's, the Mage's,
+  Archer's and Rogue's skills, the upgrades in the room) run on The Plains 1, which keeps the first layout: the Great
+  Tree now stands where they fought.
+- **Checks:** `plains-top-fence` walks to a column with nothing above it before walking up (the Great Tree stands
+  over The Forest 3's start), from the trees and blocks the page traces (`plainsTrace` now says the trees too).
+  `plains-map-layouts` covers all seven redrawn maps, on web and iOS, each as its own Lv. 15 Warrior (people 253 and
+  254); the iOS check visits each map through `flows/plains-map-visit.yaml`.
+
 ## Next agent: start here
 
 1. **PR 1 and PR 2 are fully decided** (rounds 1 to 4, 3 Dec 2026). Build from the statuses above, not the recommendations: where they differ, the status wins.
