@@ -2958,6 +2958,46 @@ where it differs.
   iOS half starts in The Metro 1 (seeded there, then signed out from there each run) and photographs it every 2.5 s
   for 35 s, failing if the World puts it anywhere else.
 
+## The Metro 2 as built (16 Dec 2026, `feat/plains-metro-2`)
+
+PR 3 of `docs/plains/plans/metro.md`'s build plan, which named The Metro 2 and 3 together; it is The Metro 2 alone,
+with The Metro 3 the next PR, as The Caverns came a map at a time. The plan's "As built" notes say where it differs.
+
+- **The map** (`metro2`, "The Metro 2", "The Junction", Lv. 67-70): 34 by 20 (`drawnLayout`, round 1), a wall in each
+  corner, two lines crossing in the middle (`tracks`: `trackAcross` at plan z 8.75, west to east, and `trackDown` at
+  plan x 15.75, north to south), so four platforms. In from The Metro 1's new east gate on its north platform, arriving
+  on the west; its own way on east to The Metro 3 comes with that map. 20 kills a minute at most, no trees. Teleport
+  would need Lv. 67, but it isn't on the World map yet either (`OFF_MAP`, with The Metro 1).
+- **Its trains take turns** (`runTrains`, `nextTrainAt` with `lines`): one train every 10 to 15 s between the two lines,
+  alternating, so each line still has one every 20 to 30 s and the crossing is never warned of twice at once. The
+  phone draws a north-south train out of the back wall and off the south edge (`metro-train-down.png`).
+- **The lamp moth** (Lv. 68, 18,000 HP, touch 139-155, 1,923 EXP): flutters (`gait: "flutter"`, a quick bob, rocking)
+  and shakes its dust over you (a `throw`: a ring where you stand, 0.8 s, 130-146) that slows your walk for 3 s
+  (`chillMs`, the Great Yeti's chill). Spoil: Moth dust. The plan's "loops round the platform lamps" isn't built: there
+  are no lamps yet; it wanders as others do.
+- **The drain eel** (Lv. 69, 19,000 HP, touch 141-157, 2,064 EXP): one in each of the three `drains` (`MonsterSpec.drain`,
+  `Monster.drain`), outside the map's listed monsters (`listedKind`), so `monstersFor` and the shares count only the rats
+  and moths. In its grate it is `buried` (`digs`, as the mole): nobody can hit it and it touches nobody; the phone draws
+  its eyes over the water (`drain-eel-eyes.png`). It lunges out at the nearest fighter within 3 units (a `lunge`, a lane,
+  0.8 s, 170-190), lies on the floor 2 s (`digs.upMs`), the time to hit it, then slides back under to its grate
+  (`lurk`). It never wanders or chases. Beaten, it comes back to its own grate RESPAWN_MS later (`Field.drainEels`,
+  `fillDrains`), never through `respawns` or `owed`. Spoil: Eel fin.
+- **HP**: the plan's 7.5 basic hits sketch gave the moth too few for the pace rule. The moth's 18,000 and the eel's
+  19,000 keep every level from 67 to 75 on The Metro 2 within the pace test's 3% quicker and 10% longer than the last
+  (1.06 at most), and the average class at 9.25 hits on the moth at Lv. 68 and 9 on the eel at 69, inside the damage
+  curve's 5 to 10. Lv. 65 to 75 is about 10 hours (8.9 for Lv. 60 to 70 and 5.3 for Lv. 70 to 75 in the pace test's bands).
+- **Quests** at its signpost: "Moths to the lamp" (9 rats, 6 moths), "Change here" (18, 12) and "All change" (29, 19),
+  12, 12 and 13 coins. The eels aren't in a quest: they aren't listed monsters.
+- **Older apps**: as The Metro 1. Their bundle has no `metro2`, so The Metro 1's east gate isn't drawn for them and their
+  own `portalAt` never travels through it; and they never reach The Metro 1 anyway. Nothing new is sent on other maps.
+- **Stand-in art** (`scripts/plains-metro-art.mjs`, `--only` draws just the named pictures): the field, the moth and the
+  eel (standing, beaten, and the eel's eyes), Moth dust, Eel fin and the north-south train.
+- **Schema**: none. `metro2` joins `PLACES`, `FIELD_PLACES` and `PORTALS`.
+- **Checks**: `plains-metro-2` (web) starts a seeded Lv. 68 Warrior in The Metro 2 (it was last there, `METRO_TWO_LAST`),
+  sees both lines' signals, the three kinds and an eel in each grate, stands by a grate until its eel lunges out and
+  slides back, and watches a train on each line in turn. Its iOS half photographs The Metro 2 every 2.5 s for 35 s.
+  Both end in The Metro 2, so the next run starts there.
+
 ## Next agent: start here
 
 1. **PR 1 and PR 2 are fully decided** (rounds 1 to 4, 3 Dec 2026). Build from the statuses above, not the recommendations: where they differ, the status wins.

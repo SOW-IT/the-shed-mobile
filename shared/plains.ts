@@ -50,7 +50,7 @@ import { drawnLayout, FENCE_Z, FIELD_TOP, FIRST_LAYOUT, INWARD, type GateSide, t
 import { clampToBox, clearWay, glide, groundShare, isBlocked, outOfBlocks, reachPastBlocks, wayRound } from "./plainsGround";
 import { FOUNTAIN_EVERY_MS, healingSpotAt, healPerTick } from "./plainsFountain";
 
-export const PLAINS_MAPS = ["plains1", "plains2", "plains3", "forest1", "forest2", "forest3", "beach1", "beach2", "highlands1", "highlands2", "highlands3", "ruins1", "ruins2", "ruins3", "mountains1", "mountains2", "mountains3", "desert1", "desert2", "desert3", "outpost", "caverns1", "caverns2", "caverns3", "caverns4", "cavecamp", "metro1"] as const;
+export const PLAINS_MAPS = ["plains1", "plains2", "plains3", "forest1", "forest2", "forest3", "beach1", "beach2", "highlands1", "highlands2", "highlands3", "ruins1", "ruins2", "ruins3", "mountains1", "mountains2", "mountains3", "desert1", "desert2", "desert3", "outpost", "caverns1", "caverns2", "caverns3", "caverns4", "cavecamp", "metro1", "metro2"] as const;
 export type PlainsMap = (typeof PLAINS_MAPS)[number];
 export const isPlainsMap = (place: unknown): place is PlainsMap => (PLAINS_MAPS as readonly unknown[]).includes(place);
 
@@ -168,7 +168,7 @@ const MOST_MONSTERS = 24;
 /** `ground`: the map's walkable ground against the first layout's (`groundShare`), so monsters stand as near each other on a map of any size. */
 export const monsterCount = (people: number, ground = 1) => Math.min(MOST_MONSTERS, Math.round(Math.min(MAX_MONSTERS, 6 + 2 * Math.max(1, people)) * ground));
 
-export type MonsterKind = "green-snail" | "blue-snail" | "red-snail" | "stump" | "mushroom" | "slime" | "giant-snail" | "horned-mushroom" | "blue-slime" | "monkey" | "snake" | "crab" | "pig" | "ribboned-pig" | "lobster" | "deer" | "boar" | "hawk" | "bull" | "giant-monkey" | "giant-bull" | "bat" | "skeleton" | "mummy" | "stone-golem" | "golem-king" | "mountain-goat" | "wolf" | "eagle" | "yeti" | "great-yeti" | "scorpion" | "sand-worm" | "vulture" | "sand-wyrm" | "glow-worm" | "mole" | "pale-newt" | "crystal-crab" | "boulder-bug" | "cave-wisp" | "spiderling" | "crystal-spider" | "tunnel-rat";
+export type MonsterKind = "green-snail" | "blue-snail" | "red-snail" | "stump" | "mushroom" | "slime" | "giant-snail" | "horned-mushroom" | "blue-slime" | "monkey" | "snake" | "crab" | "pig" | "ribboned-pig" | "lobster" | "deer" | "boar" | "hawk" | "bull" | "giant-monkey" | "giant-bull" | "bat" | "skeleton" | "mummy" | "stone-golem" | "golem-king" | "mountain-goat" | "wolf" | "eagle" | "yeti" | "great-yeti" | "scorpion" | "sand-worm" | "vulture" | "sand-wyrm" | "glow-worm" | "mole" | "pale-newt" | "crystal-crab" | "boulder-bug" | "cave-wisp" | "spiderling" | "crystal-spider" | "tunnel-rat" | "lamp-moth" | "drain-eel";
 export const GIANT_SNAIL_KIND: MonsterKind = "giant-snail";
 export const GIANT_MONKEY_KIND: MonsterKind = "giant-monkey";
 export const GIANT_BULL_KIND: MonsterKind = "giant-bull";
@@ -219,8 +219,8 @@ export const STOMP_RADIUS = 2.4;
  */
 type StompSpec = { windupMs: number; radius: number; triggerRange: number; damage: { min: number; max: number }; knockback: number; gapMs: { min: number; max: number }; again?: { windupMs: number } };
 export const classQuestExp = () => Math.round(questBar(10) / 2);
-export type SpoilId = "green-snail-shell" | "blue-snail-shell" | "red-snail-shell" | "tree-branch" | "mushroom-cap" | "slime-gel" | "mushroom-horn" | "blue-slime-gel" | "banana" | "snake-skin" | "crab-claw" | "truffle" | "pink-ribbon" | "lobster-tail" | "antler" | "boar-tusk" | "hawk-feather" | "bull-horn" | "bat-wing" | "old-bone" | "linen-wrap" | "golem-core" | "goat-horn" | "wolf-pelt" | "eagle-talon" | "yeti-fur" | "scorpion-stinger" | "worm-tooth" | "vulture-talon" | "glow-sac" | "mole-claw" | "newt-tail" | "crystal-shard" | "bug-plate" | "wisp-ember" | "spider-silk" | "chewed-ticket";
-type Gait = "glide" | "hop" | "bounce" | "leap" | "slither" | "scuttle" | "trot" | "wiggle" | "bound" | "inch" | "dart" | "float" | "scurry";
+export type SpoilId = "green-snail-shell" | "blue-snail-shell" | "red-snail-shell" | "tree-branch" | "mushroom-cap" | "slime-gel" | "mushroom-horn" | "blue-slime-gel" | "banana" | "snake-skin" | "crab-claw" | "truffle" | "pink-ribbon" | "lobster-tail" | "antler" | "boar-tusk" | "hawk-feather" | "bull-horn" | "bat-wing" | "old-bone" | "linen-wrap" | "golem-core" | "goat-horn" | "wolf-pelt" | "eagle-talon" | "yeti-fur" | "scorpion-stinger" | "worm-tooth" | "vulture-talon" | "glow-sac" | "mole-claw" | "newt-tail" | "crystal-shard" | "bug-plate" | "wisp-ember" | "spider-silk" | "chewed-ticket" | "moth-dust" | "eel-fin";
+type Gait = "glide" | "hop" | "bounce" | "leap" | "slither" | "scuttle" | "trot" | "wiggle" | "bound" | "inch" | "dart" | "float" | "scurry" | "flutter";
 
 /**
  * A monster's special move (Daniel, 6 Dec, Q83 and Q84): it stops for `windupMs` with a red mark on the ground where
@@ -391,6 +391,11 @@ type MonsterSpec = {
   lightsOut?: LightsOutSpec;
   /** Lighting a crystal it stands in the light of dazzles it for `ms` (the Crystal Spider): it stands still and does nothing. */
   dazzle?: { ms: number };
+  /**
+   * It lives in a drain grate, one to each of a map's `drains` (the drain eel): not one of the map's listed monsters,
+   * it comes back to its own grate the usual RESPAWN_MS after it is beaten (docs/plains/plans/metro.md, "Monsters").
+   */
+  drain?: true;
 };
 /**
  * About every `everyMs` it screeches (`screech`, its wind-up the screech): every lit crystal goes dark, everyone's own
@@ -1090,6 +1095,38 @@ export const MONSTERS: Record<MonsterKind, MonsterSpec> = {
     spoil: { id: "chewed-ticket", chance: 0.025 },
     gait: "scurry",
   },
+  // The Metro 2: it flutters about and shakes its dust over you (a ring where you stand), which slows your walk for 3 s,
+  // as the Great Yeti's breath does (docs/plains/plans/metro.md, "Monsters").
+  "lamp-moth": {
+    name: "Lamp moth",
+    plural: "lamp moths",
+    level: 68,
+    hp: 18000,
+    touch: { min: 139, max: 155 },
+    exp: monsterExp(68),
+    wanderSpeed: WALK_SPEED * 0.4,
+    chaseSpeed: WALK_SPEED * 0.7,
+    spoil: { id: "moth-dust", chance: 0.025 },
+    gait: "flutter",
+    move: { kind: "throw", windupMs: 800, flightMs: 300, gapMs: { min: 3500, max: 5500 }, triggerRange: 5, reach: 5, radius: 1.2, damage: { min: 130, max: 146 }, knockback: 0.4, chillMs: 3000 },
+  },
+  // The Metro 2 and 3: one in each drain grate, only its eyes showing. It lunges out at anyone within 3 units (a lane),
+  // then lies on the floor for 2 s, the time to hit it, and slides back under (`lurk`).
+  "drain-eel": {
+    name: "Drain eel",
+    plural: "drain eels",
+    level: 69,
+    hp: 19000,
+    touch: { min: 141, max: 157 },
+    exp: monsterExp(69),
+    wanderSpeed: 0,
+    chaseSpeed: 0,
+    spoil: { id: "eel-fin", chance: 0.025 },
+    gait: "glide",
+    digs: { upMs: 2000 },
+    drain: true,
+    move: { kind: "lunge", windupMs: 800, flightMs: 250, gapMs: { min: 2500, max: 4000 }, triggerRange: 3, reach: 3, radius: 0.8, damage: { min: 170, max: 190 }, knockback: 1.2 },
+  },
 };
 
 /** Every special move a monster picks from: a boss's list, or the one move of a monster that has one. */
@@ -1186,6 +1223,9 @@ const SCURRY_MS = 1500;
 const SCURRY_DASHES: readonly (readonly [number, number])[] = [[0, 0.15], [0.25, 0.4]];
 const SCURRY_ON = SCURRY_DASHES.reduce((sum, [from, to]) => sum + to - from, 0);
 const SCURRY_SNIFF = 3;
+/** A flutter (the lamp moth): it bobs up and down quickly in the air, rocking side to side. */
+const FLUTTER_MS = 520;
+const FLUTTER_ROCK = 6;
 
 const gaitPhase = (period: number, id: number, now: number) => (((now + id * 173) % period) + period) % period / period;
 
@@ -1228,6 +1268,8 @@ export const gaitLift = (kind: MonsterKind, id: number, now: number) => {
   if (gait === "trot" || gait === "wiggle") return Math.abs(Math.sin(Math.PI * gaitPhase(TROT_MS, id, now)));
   // A float: it bobs slowly, never touching the ground (the cave wisp).
   if (gait === "float") return 0.6 + 0.4 * Math.sin(2 * Math.PI * gaitPhase(FLOAT_MS, id, now));
+  // A flutter: up off the ground and bobbing quickly (the lamp moth).
+  if (gait === "flutter") return 0.9 + 0.3 * Math.sin(2 * Math.PI * gaitPhase(FLUTTER_MS, id, now));
   return gait === "inch" ? inchStretch(id, now) : 0;
 };
 
@@ -1238,6 +1280,7 @@ export const gaitTilt = (kind: MonsterKind, id: number, now: number) => {
     return phase < SCUTTLE_ON ? SCUTTLE_ROCK * Math.sin((2 * Math.PI * phase) / SCUTTLE_ON) : 0;
   }
   if (gait === "wiggle") return WIGGLE_SWAY * Math.sin(2 * Math.PI * gaitPhase(WIGGLE_MS, id, now));
+  if (gait === "flutter") return FLUTTER_ROCK * Math.sin(2 * Math.PI * gaitPhase(FLUTTER_MS * 2, id, now));
   if (gait === "scurry") {
     const phase = gaitPhase(SCURRY_MS, id, now);
     const last = SCURRY_DASHES.at(-1)?.[1] ?? 0;
@@ -1285,6 +1328,8 @@ export const SPOILS: Record<SpoilId, { name: string }> = {
   "wisp-ember": { name: "Wisp ember" },
   "spider-silk": { name: "Spider silk" },
   "chewed-ticket": { name: "Chewed ticket" },
+  "moth-dust": { name: "Moth dust" },
+  "eel-fin": { name: "Eel fin" },
   "vulture-talon": { name: "Vulture talon" },
 };
 export const SPOIL_NAMES = Object.fromEntries(Object.entries(SPOILS).map(([id, spoil]) => [id, spoil.name])) as Record<SpoilId, string>;
@@ -1350,6 +1395,8 @@ type MapSpec = {
   cave?: CaveSpec;
   /** The Metro's lines: walkable ground a train runs along now and then, edge to edge (docs/plains/plans/metro.md, "Trains"). */
   tracks?: readonly Track[];
+  /** The Metro's drain grates, where drain eels live, one to each (docs/plains/plans/metro.md, "Monsters"). */
+  drains?: readonly Spot[];
 };
 
 /**
@@ -1410,11 +1457,22 @@ const trackAcross = (drawn: { at: (x: number, z: number) => Spot; layout: MapLay
   return { along: "x", minX, maxX, minZ: drawn.at(0, z).z, maxZ: drawn.at(0, z + TRACK_WIDTH).z };
 };
 
+/** A line across a drawn map from north to south, its west edge `x` units in from the left, as layouts.mjs gives it. */
+const trackDown = (drawn: { at: (x: number, z: number) => Spot; layout: MapLayout }, x: number): Track => {
+  const { minZ, maxZ } = drawn.layout.art;
+  return { along: "z", minX: drawn.at(x, 0).x, maxX: drawn.at(x + TRACK_WIDTH, 0).x, minZ, maxZ };
+};
+
 /**
  * The Metro 1, "The Sunken Platform", as docs/plains/plans/metro/layouts.mjs draws it: a platform north and south of one
  * line across the middle, a wall in two corners. You come down from The Desert 3 onto the south platform.
  */
 const METRO_1 = drawnLayout({ round: 1, w: 30, d: 16, boxes: [[0, 0, 6, 4], [24, 12, 6, 4]] });
+/**
+ * The Metro 2, "The Junction": two lines crossing in the middle, so four platforms, a wall in each corner, and three
+ * drain grates (docs/plains/plans/metro/layouts.mjs).
+ */
+const METRO_2 = drawnLayout({ round: 1, w: 34, d: 20, boxes: [[0, 16, 5, 4], [29, 0, 5, 4], [0, 0, 5, 3.5], [29, 16.5, 5, 3.5]] });
 /** An oval of deep snow, `rx` across and `rz` up and down from its middle. */
 type SnowPatch = Spot & { rx: number; rz: number };
 type ShutGate = Spot & { title: string; note: string; closed: string };
@@ -1949,12 +2007,30 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     recommended: [65, 67],
     monsters: ["tunnel-rat"],
     start: METRO_1.at(9, 13.6),
-    // The stairs up to The Desert 3. The way on east to The Metro 2 comes with it (docs/plains/plans/metro.md, "Build plan").
-    portals: [{ to: "desert3", ...METRO_1.at(9, 15.2), side: "S", title: "The Desert 3" }],
+    // The stairs up to The Desert 3, and the way on east from the north platform to The Metro 2.
+    portals: [
+      { to: "desert3", ...METRO_1.at(9, 15.2), side: "S", title: "The Desert 3" },
+      { to: "metro2", ...METRO_1.at(29.2, 3), side: "E", title: "The Metro 2" },
+    ],
     signpost: { ...METRO_1.at(12, 12.6), quests: "metro1" },
     trees: [],
     maxKillsPerMinute: 20,
     tracks: [trackAcross(METRO_1, 7)],
+  },
+  metro2: {
+    title: "The Metro 2",
+    layout: METRO_2.layout,
+    recommended: [67, 70],
+    monsters: ["tunnel-rat", "tunnel-rat", "tunnel-rat", "lamp-moth", "lamp-moth"],
+    start: METRO_2.at(2.6, 6),
+    // Back west to The Metro 1. The way on east to The Metro 3 comes with it (docs/plains/plans/metro.md, "Build plan").
+    portals: [{ to: "metro1", ...METRO_2.at(0.8, 6), side: "W", title: "The Metro 1" }],
+    signpost: { ...METRO_2.at(4.4, 7), quests: "metro2" },
+    trees: [],
+    maxKillsPerMinute: 20,
+    // Two lines crossing in the middle; their trains take turns (`runTrains`).
+    tracks: [trackAcross(METRO_2, 8.75), trackDown(METRO_2, 15.75)],
+    drains: [METRO_2.at(9, 15), METRO_2.at(25, 4.5), METRO_2.at(24, 15.5)],
   },
 };
 
@@ -2165,6 +2241,8 @@ export type Monster = {
   stunUntil: number;
   push: Push | null;
   bornAt: number;
+  /** Which of the map's `drains` it lives in (the drain eel). The room's own: phones aren't sent it. */
+  drain?: number;
   stompAt?: number | null;
   /** The stomp it is winding up is its second in a row (`StompSpec.again`). */
   stompAgain?: boolean;
@@ -2272,6 +2350,8 @@ export type Field = {
   lit?: Record<string, number>;
   /** The Metro: each track's next train, by its place in `MapSpec.tracks`, and whether it has come out yet (`struck`). */
   trains?: Train[];
+  /** The Metro's drains, by their place in `MapSpec.drains`: when each one's eel comes back, null while it is out. */
+  drainEels?: (number | null)[];
 };
 
 export type Train = { at: number; struck?: true };
@@ -2755,7 +2835,7 @@ export const monsterShares = (map: PlainsMap, want: number): Map<MonsterKind, nu
 /** Each regular kind's count: alive, plus owed respawns not yet due. */
 const kindsHeld = (field: Field) => {
   const held = new Map<MonsterKind, number>();
-  for (const m of field.monsters) if (!isBossKind(m.kind)) held.set(m.kind, (held.get(m.kind) ?? 0) + 1);
+  for (const m of field.monsters) if (listedKind(m.kind)) held.set(m.kind, (held.get(m.kind) ?? 0) + 1);
   for (const kind of field.owed) held.set(kind, (held.get(kind) ?? 0) + 1);
   return held;
 };
@@ -2810,6 +2890,36 @@ const spawn = (field: Field, owed?: MonsterKind) => {
   });
 };
 
+/** Each of a map's drains gets its eel back once it is due (`Field.drainEels`): at its own grate, never anywhere else. */
+const fillDrains = (field: Field) => {
+  const drains = PLAINS[field.map].drains;
+  if (!drains || !field.drainEels) return;
+  for (const [drain, at] of drains.entries()) {
+    const due = field.drainEels[drain];
+    if (due === null || field.now < due) continue;
+    field.drainEels[drain] = null;
+    field.monsters.push({
+      id: field.nextId++,
+      kind: "drain-eel",
+      x: at.x,
+      z: at.z,
+      heading: between(field, -Math.PI, Math.PI),
+      moving: false,
+      hp: MONSTERS["drain-eel"].hp,
+      chasing: null,
+      farSince: null,
+      wanderTo: null,
+      restUntil: field.now,
+      damage: {},
+      hitAt: 0,
+      stunUntil: 0,
+      push: null,
+      bornAt: field.now,
+      drain,
+    });
+  }
+};
+
 const nextBossAt = (field: Field) => field.now + Math.round(between(field, BOSS_RESPAWN_MIN_MS, BOSS_RESPAWN_MAX_MS));
 const firstBossAt = (field: Field) => field.now + Math.round(between(field, BOSS_FIRST_MIN_MS, BOSS_FIRST_MAX_MS));
 
@@ -2846,7 +2956,13 @@ export const newField = (map: PlainsMap, now: number, seed: number): Field => {
   const field: Field = { map, now, fighters: {}, monsters: [], respawns: [], owed: [], nextId: 1, seed, trail: [], refused: [] };
   if (PLAINS[map].boss) field.bossAt = firstBossAt(field);
   const tracks = PLAINS[map].tracks;
-  if (tracks) field.trains = tracks.map(() => ({ at: nextTrainAt(field, now) }));
+  if (tracks) {
+    // One after another: with two lines the second's first train comes in the gap after the first's.
+    field.trains = [];
+    for (const _ of tracks) field.trains.push({ at: nextTrainAt(field, field.trains.at(-1)?.at ?? now, tracks.length) });
+  }
+  const drains = PLAINS[map].drains;
+  if (drains) field.drainEels = drains.map(() => now);
   return field;
 };
 
@@ -2990,7 +3106,9 @@ export const removeFighter = (field: Field, id: string) => {
   }
 };
 
-const regularMonsterCount = (field: Field) => field.monsters.filter((m) => !isBossKind(m.kind)).length;
+/** A map's listed monsters: not its boss, nor a drain's eel, which comes back to its own grate (`fillDrains`). */
+const listedKind = (kind: MonsterKind) => !isBossKind(kind) && MONSTERS[kind].drain === undefined;
+const regularMonsterCount = (field: Field) => field.monsters.filter((m) => listedKind(m.kind)).length;
 
 const fillMonsters = (field: Field) => {
   const want = monstersWanted(field);
@@ -3358,6 +3476,7 @@ const slay = (field: Field, target: Monster, striker: string | null, push: Push 
   }
   field.monsters = field.monsters.filter((m) => m !== target);
   if (boss) field.bossAt = nextBossAt(field);
+  else if (target.drain !== undefined && field.drainEels) field.drainEels[target.drain] = field.now + RESPAWN_MS;
   else {
     field.respawns.push(field.now + RESPAWN_MS);
     field.owed.push(target.kind);
@@ -3579,8 +3698,11 @@ export const TRAIN_MONSTER_SHARE = 0.3;
 const TRAIN_CLEAR = 0.6;
 const TRAIN_LOOK = 0.5;
 
-/** On a step of the room's, so the warning and the hit fall on the same step for everyone. */
-const nextTrainAt = (field: Field, after: number) => after + Math.round(between(field, TRAIN_GAP_MS.min, TRAIN_GAP_MS.max) / STEP_MS) * STEP_MS;
+/**
+ * On a step of the room's, so the warning and the hit fall on the same step for everyone. With `lines` tracks they take
+ * turns (The Metro 2): one train every 20 to 30 s split between them, so each line still has one every 20 to 30 s.
+ */
+const nextTrainAt = (field: Field, after: number, lines = 1) => after + Math.round(between(field, TRAIN_GAP_MS.min / lines, TRAIN_GAP_MS.max / lines) / STEP_MS) * STEP_MS;
 
 export const inLane = (track: MapBox, p: Spot) => p.x >= track.minX && p.x <= track.maxX && p.z >= track.minZ && p.z <= track.maxZ;
 
@@ -3654,7 +3776,11 @@ const runTrains = (field: Field, events: FieldEvent[]) => {
       trainHits(field, track, events);
     }
     // 20 to 30 s from this train's coming, not from its passing, so the gap between trains is the gap (CodeRabbit on #967).
-    if (train.struck && field.now >= train.at + TRAIN_PASS_MS) field.trains[i] = { at: nextTrainAt(field, train.at) };
+    // With two lines, the next on this one comes in the gap after the other line's next: they take turns.
+    if (train.struck && field.now >= train.at + TRAIN_PASS_MS) {
+      const others = field.trains.filter((_, j) => j !== i).map((other) => other.at);
+      field.trains[i] = { at: nextTrainAt(field, Math.max(train.at, ...others), tracks.length) };
+    }
   }
 };
 
@@ -5237,6 +5363,45 @@ const hunt = (field: Field, m: Monster) => {
   return true;
 };
 
+/** How fast a drain eel slides back to its grate, under the floor. */
+const DRAIN_SLIDE = WALK_SPEED * 0.8;
+
+/**
+ * A drain eel (docs/plains/plans/metro.md, "Monsters"): it waits in its grate, where nothing can hit it, and lunges at
+ * the nearest fighter within its move's reach. After its 2 s on the floor (`digs.upMs`) it slides back under to its
+ * grate. It never wanders or chases.
+ */
+const lurk = (field: Field, m: Monster, dt: number) => {
+  const home = m.drain === undefined ? undefined : PLAINS[field.map].drains?.[m.drain];
+  const move = MONSTERS[m.kind].move;
+  if (m.chasing !== null) stopChasing(m);
+  if (!home || !move) {
+    m.moving = false;
+    return;
+  }
+  if (Math.hypot(home.x - m.x, home.z - m.z) > 0.05) {
+    m.moving = true;
+    if (walkRound(m, home, DRAIN_SLIDE * dt, field.map)) m.moving = false;
+    return;
+  }
+  // Back in: exactly on its grate, where phones draw its eyes.
+  m.x = home.x;
+  m.z = home.z;
+  m.moving = false;
+  if (field.now < (m.nextMoveAt ?? 0)) return;
+  let target: Fighter | undefined;
+  let best = move.triggerRange;
+  for (const f of Object.values(field.fighters)) {
+    if (f.dead || f.away || veiled(f, field.now) || isSafe(f, field.now) || !fightsWith(f, m)) continue;
+    const distance = Math.hypot(f.x - m.x, f.z - m.z);
+    if (distance > best) continue;
+    best = distance;
+    target = f;
+  }
+  const picked = target ? pickMove(m, target, best, field.now, field.map) : undefined;
+  if (target && picked) startMove(field, m, picked, target);
+};
+
 const moveMonster = (field: Field, m: Monster, dt: number, events: FieldEvent[]) => {
   const spec = MONSTERS[m.kind];
   // A pin that has run out is forgotten, so phones stop being sent it.
@@ -5325,6 +5490,10 @@ const moveMonster = (field: Field, m: Monster, dt: number, events: FieldEvent[])
   }
   if (spec.blinks && blink(field, m, spec.blinks)) {
     m.moving = false;
+    return;
+  }
+  if (spec.drain) {
+    lurk(field, m, dt);
     return;
   }
   // Blind, in a crystal's light or the daylight (the pale newt): it lets go of whoever it hunted and sleeps where it is,
@@ -5459,6 +5628,7 @@ const tick = (field: Field, dt: number, events: FieldEvent[]) => {
     }
   }
   fillMonsters(field);
+  fillDrains(field);
   const boss = PLAINS[field.map].boss;
   if (boss && field.bossAt !== undefined && field.bossAt !== null && field.now >= field.bossAt && !field.monsters.some((m) => m.kind === boss.kind)) {
     spawnBoss(field, events);
@@ -5710,6 +5880,10 @@ export const QUESTS = {
   "mind-the-gap": { title: "Mind the gap", map: "metro1", goal: { "tunnel-rat": 15 }, coins: 11 },
   "rat-run": { title: "Rat run", map: "metro1", goal: { "tunnel-rat": 30 }, coins: 12, after: "mind-the-gap" },
   "end-of-the-line": { title: "End of the line", map: "metro1", goal: { "tunnel-rat": 48 }, coins: 12, after: "rat-run" },
+  // The Metro 2: its two listed kinds, three rats to two moths (the drain eels aren't listed: docs/plains/plans/metro.md).
+  "moths-to-the-lamp": { title: "Moths to the lamp", map: "metro2", goal: { "tunnel-rat": 9, "lamp-moth": 6 }, coins: 12 },
+  "change-here": { title: "Change here", map: "metro2", goal: { "tunnel-rat": 18, "lamp-moth": 12 }, coins: 12, after: "moths-to-the-lamp" },
+  "all-change": { title: "All change", map: "metro2", goal: { "tunnel-rat": 29, "lamp-moth": 19 }, coins: 13, after: "change-here" },
   // Three kinds: today's totals (15, 30, 48) in the map's own mix, three of the easiest to one of the hardest; the
   // coins are The Desert 2's and 3's beside them (docs/plains/plans/caverns.md, "What you win").
   molehills: { title: "Molehills", map: "caverns2", goal: { "glow-worm": 8, mole: 5, "pale-newt": 2 }, coins: 9 },

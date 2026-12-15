@@ -1,0 +1,205 @@
+import { describe, expect, test } from "vitest";
+import {
+  addFighter,
+  advance,
+  arrivalSpot,
+  buried,
+  gaitLift,
+  gaitTilt,
+  inBounds,
+  inLane,
+  levelToEnter,
+  MONSTERS,
+  monstersFor,
+  newField,
+  newFighter,
+  PLAINS,
+  questsOn,
+  recommendedLabel,
+  RESPAWN_MS,
+  STEP_MS,
+  TRACK_WIDTH,
+  TRAIN_GAP_MS,
+  TRAIN_PASS_MS,
+  trainsSeen,
+  type Field,
+  type FieldEvent,
+  type Monster,
+} from "./plains";
+import { isBlocked } from "./plainsGround";
+
+type Spot = { x: number; z: number };
+
+const START = 50_000;
+const LEVEL = 68;
+const TRACKS = PLAINS.metro2.tracks ?? [];
+const DRAINS = PLAINS.metro2.drains ?? [];
+const inAnyLane = (p: Spot) => TRACKS.some((track) => inLane(track, p));
+
+/** The Metro 2 with "me" at `at`, its listed monsters cleared so only the eels are about, and no train for a minute. */
+const junction = (at: Spot, level = LEVEL) => {
+  const field = newField("metro2", START, 7);
+  addFighter(field, newFighter("me", { level, exp: 0 }, at, field.now));
+  field.trains = TRACKS.map((_, i) => ({ at: START + 60_000 + i * 12_000 }));
+  advance(field, field.now + STEP_MS);
+  field.monsters = field.monsters.filter((m) => m.kind === "drain-eel");
+  field.respawns = [];
+  field.owed = [];
+  return field;
+};
+
+const eelAt = (field: Field, drain: number): Monster | undefined => field.monsters.find((m) => m.kind === "drain-eel" && m.drain === drain);
+
+/** Steps on with everyone standing still; the listed monsters kept away, so only the eels act. */
+const wait = (field: Field, ms: number) => {
+  const events: FieldEvent[] = [];
+  for (let t = 0; t < ms; t += STEP_MS) {
+    for (const f of Object.values(field.fighters)) f.input = { stick: null, walkTo: null, attack: false };
+    events.push(...advance(field, field.now + STEP_MS));
+    field.monsters = field.monsters.filter((m) => m.kind === "drain-eel");
+    field.respawns = [];
+    field.owed = [];
+  }
+  return events;
+};
+
+/** A spot `away` units straight west of a drain: open platform, off both lines, for every drain. */
+const besideDrain = (drain: number, away: number) => ({ x: DRAINS[drain].x - away, z: DRAINS[drain].z });
+
+describe("The Metro 2, \"The Junction\" (docs/plains/plans/metro.md, build plan, 3)", () => {
+  test("in from The Metro 1's east gate on its west, Lv. 67-70, teleport from Lv. 67; you arrive on open ground off both lines", () => {
+    expect(PLAINS.metro1.portals.find((p) => p.to === "metro2")).toMatchObject({ side: "E", title: "The Metro 2" });
+    expect(PLAINS.metro2.portals).toEqual([expect.objectContaining({ to: "metro1", side: "W", title: "The Metro 1" })]);
+    expect(recommendedLabel("metro2")).toBe("Lv. 67-70");
+    expect(levelToEnter("metro2")).toBe(67);
+    for (const [map, from] of [["metro2", "metro1"], ["metro1", "metro2"]] as const) {
+      const spot = arrivalSpot(map, from);
+      expect(isBlocked(PLAINS[map].layout, spot), map).toBe(false);
+      expect(inBounds(spot, map)).toEqual(spot);
+      expect((PLAINS[map].tracks ?? []).some((track) => inLane(track, spot)), map).toBe(false);
+    }
+    expect([isBlocked(PLAINS.metro2.layout, PLAINS.metro2.start), inAnyLane(PLAINS.metro2.start)]).toEqual([false, false]);
+  });
+
+  test("two lines cross in the middle, one west to east and one north to south, each edge to edge and walkable", () => {
+    const { edges, art } = PLAINS.metro2.layout;
+    expect(TRACKS.map((track) => track.along)).toEqual(["x", "z"]);
+    const [across, down] = TRACKS;
+    expect([across.maxZ - across.minZ, down.maxX - down.minX]).toEqual([TRACK_WIDTH, TRACK_WIDTH]);
+    expect([across.minX, across.maxX, down.minZ, down.maxZ]).toEqual([art.minX, art.maxX, art.minZ, art.maxZ]);
+    const crossing = { x: (down.minX + down.maxX) / 2, z: (across.minZ + across.maxZ) / 2 };
+    expect([inLane(across, crossing), inLane(down, crossing)]).toEqual([true, true]);
+    for (let x = edges.minX; x <= edges.maxX; x += 0.5) expect(isBlocked(PLAINS.metro2.layout, { x, z: crossing.z }), `x ${x}`).toBe(false);
+    for (let z = edges.minZ; z <= edges.maxZ; z += 0.5) expect(isBlocked(PLAINS.metro2.layout, { x: crossing.x, z }), `z ${z}`).toBe(false);
+  });
+
+  test("the two lines take turns: never both warned at once, the trains alternate, and each line still has one every 20 to 30 s", () => {
+    const field = newField("metro2", START, 11);
+    const arrivals: { line: number; at: number }[] = [];
+    let both = 0;
+    for (let t = 0; t < 10 * 60_000; t += STEP_MS) {
+      advance(field, field.now + STEP_MS);
+      const seen = trainsSeen(field) ?? {};
+      const lines = Object.keys(seen);
+      if (lines.length > 1) both++;
+      for (const line of lines) {
+        const at = seen[line];
+        if (!arrivals.some((a) => a.line === Number(line) && a.at === at)) arrivals.push({ line: Number(line), at });
+      }
+    }
+    expect(both).toBe(0);
+    expect(arrivals.length).toBeGreaterThan(30);
+    for (let i = 1; i < arrivals.length; i++) expect(arrivals[i].line, `train ${i}`).not.toBe(arrivals[i - 1].line);
+    for (const line of [0, 1]) {
+      const times = arrivals.filter((a) => a.line === line).map((a) => a.at);
+      for (let i = 1; i < times.length; i++) {
+        expect(times[i] - times[i - 1], `line ${line}, train ${i}`).toBeGreaterThanOrEqual(TRAIN_GAP_MS.min - STEP_MS);
+        expect(times[i] - times[i - 1], `line ${line}, train ${i}`).toBeLessThanOrEqual(TRAIN_GAP_MS.max + STEP_MS);
+      }
+    }
+    // And a train has gone well before the other line's warning starts.
+    for (let i = 1; i < arrivals.length; i++) expect(arrivals[i].at - arrivals[i - 1].at).toBeGreaterThan(TRAIN_PASS_MS * 5);
+  });
+
+  test("three rats to two lamp moths, by its ground, with an eel in each of three drain grates besides; three quests at its signpost", () => {
+    expect(PLAINS.metro2.monsters).toEqual(["tunnel-rat", "tunnel-rat", "tunnel-rat", "lamp-moth", "lamp-moth"]);
+    expect(DRAINS).toHaveLength(3);
+    for (const drain of DRAINS) expect([isBlocked(PLAINS.metro2.layout, drain), inAnyLane(drain)]).toEqual([false, false]);
+    const field = newField("metro2", START, 3);
+    addFighter(field, newFighter("me", { level: LEVEL, exp: 0 }, PLAINS.metro2.start, field.now));
+    advance(field, field.now + STEP_MS);
+    const eels = field.monsters.filter((m) => m.kind === "drain-eel");
+    expect(eels.map((m) => [m.drain, m.x, m.z])).toEqual(DRAINS.map((at, i) => [i, at.x, at.z]));
+    expect(field.monsters.filter((m) => m.kind !== "drain-eel")).toHaveLength(monstersFor("metro2", 1));
+    expect(questsOn("metro2")).toEqual(["moths-to-the-lamp", "change-here", "all-change"]);
+  });
+
+  test("the lamp moth (Lv. 68) flutters, and its dust is a ring where you stand that slows your walk for 3 s", () => {
+    expect(MONSTERS["lamp-moth"]).toMatchObject({ level: 68, gait: "flutter", spoil: { id: "moth-dust" }, move: { kind: "throw", windupMs: 800, chillMs: 3000 } });
+    const lifts = Array.from({ length: 520 }, (_, ms) => gaitLift("lamp-moth", 0, ms));
+    expect(Math.min(...lifts)).toBeGreaterThan(0.5);
+    expect(Math.max(...lifts) - Math.min(...lifts)).toBeGreaterThan(0.4);
+    const tilts = Array.from({ length: 1040 }, (_, ms) => gaitTilt("lamp-moth", 0, ms));
+    expect([Math.min(...tilts) < -5, Math.max(...tilts) > 5]).toEqual([true, true]);
+  });
+
+  test("in its grate a drain eel can't be hit, never wanders off, and leaves someone out of its reach alone", () => {
+    const field = junction(besideDrain(0, 4));
+    const eel = eelAt(field, 0);
+    if (!eel) throw new Error("The Metro 2's first drain has its eel");
+    expect(buried(eel, field.now)).toBe(true);
+    const events = wait(field, 8000);
+    expect(events.filter((e) => e.kind === "hurt" || (e.kind === "landed" && e.monster === eel.id))).toEqual([]);
+    expect([eel.x, eel.z]).toEqual([DRAINS[0].x, DRAINS[0].z]);
+    expect(buried(eel, field.now)).toBe(true);
+  });
+
+  test("it lunges at whoever comes within 3 units, lies on the floor for 2 s where it can be hit, then slides back under to its grate", () => {
+    const field = junction(besideDrain(0, 2));
+    const eel = eelAt(field, 0);
+    if (!eel) throw new Error("The Metro 2's first drain has its eel");
+    const events = wait(field, 3000);
+    const landed = events.find((e) => e.kind === "landed" && e.monster === eel.id);
+    expect(landed).toMatchObject({ kind: "landed", move: "lunge" });
+    expect(events.some((e) => e.kind === "hurt" && e.fighter === "me")).toBe(true);
+    const out = { x: eel.x, z: eel.z };
+    expect(Math.hypot(out.x - DRAINS[0].x, out.z - DRAINS[0].z)).toBeGreaterThan(1);
+    expect(buried(eel, field.now)).toBe(false);
+    // Moved off out of its reach, so it doesn't lunge again on its way home.
+    field.fighters.me.x = DRAINS[0].x - 8;
+    wait(field, 2000 + 4000);
+    expect([eel.x, eel.z]).toEqual([DRAINS[0].x, DRAINS[0].z]);
+    expect(buried(eel, field.now)).toBe(true);
+  });
+
+  test("a beaten eel comes back to its own grate RESPAWN_MS later, not before, and never counts among the map's listed monsters", () => {
+    const field = junction(besideDrain(1, 6));
+    const eel = eelAt(field, 1);
+    if (!eel) throw new Error("The Metro 2's second drain has its eel");
+    // Up on the floor after a lunge, so a hit can land; this one finishes it.
+    eel.dazedUntil = field.now + 2000;
+    eel.hp = 1;
+    eel.damage = { me: MONSTERS["drain-eel"].hp - 1 };
+    const f = field.fighters.me;
+    f.x = eel.x - 0.8;
+    f.z = eel.z;
+    f.heading = Math.PI / 2;
+    f.input = { stick: null, walkTo: null, attack: true };
+    const events: FieldEvent[] = [];
+    for (let t = 0; t < 1500 && !events.some((e) => e.kind === "kill"); t += STEP_MS) {
+      events.push(...advance(field, field.now + STEP_MS));
+      field.monsters = field.monsters.filter((m) => m.kind === "drain-eel");
+    }
+    const kill = events.find((e) => e.kind === "kill");
+    expect(kill).toMatchObject({ kind: "kill", monster: eel.id, monsterKind: "drain-eel" });
+    const killedAt = field.now;
+    expect([field.respawns, field.owed]).toEqual([[], []]);
+    expect(eelAt(field, 1)).toBeUndefined();
+    f.x = DRAINS[1].x - 8;
+    while (field.now < killedAt + RESPAWN_MS - STEP_MS) wait(field, STEP_MS);
+    expect(eelAt(field, 1)).toBeUndefined();
+    wait(field, 2 * STEP_MS);
+    expect(eelAt(field, 1)).toMatchObject({ x: DRAINS[1].x, z: DRAINS[1].z, hp: MONSTERS["drain-eel"].hp });
+    expect(field.monsters.filter((m) => m.kind === "drain-eel")).toHaveLength(3);
+  });
+});

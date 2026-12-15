@@ -92,7 +92,7 @@ describe("The Metro 1 (docs/plains/plans/metro.md, build plan, 2)", () => {
     const back = PLAINS.metro1.portals.find((p) => p.to === "desert3");
     expect(into).toMatchObject({ side: "N", title: "The Metro 1" });
     expect(back).toMatchObject({ side: "S", title: "The Desert 3" });
-    expect(PLAINS.metro1.portals.map((p) => p.to)).toEqual(["desert3"]);
+    expect(PLAINS.metro1.portals.map((p) => p.to)).toEqual(["desert3", "metro2"]);
     expect(recommendedLabel("metro1")).toBe("Lv. 65-67");
     expect(levelToEnter("metro1")).toBe(65);
     // You arrive a step inside each gate, on open ground, and The Metro 1's arrival is on the south platform.

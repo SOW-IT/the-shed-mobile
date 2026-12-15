@@ -362,6 +362,15 @@ export const METRO_MAX_HP = 875;
  * puts whoever comes back to it at its start (`arrivalSpot`), wherever they were saved, so it can't be put on the line.
  */
 export const METRO_IOS_LAST = { lastPlace: "metro1", lastX: -6, lastZ: 5.6 };
+// The Metro 2 check's fighters (plains-metro-2, web and iOS): Lv. 68 Warriors in the same kit, among rats, lamp moths
+// and drain eels. The Metro 2 isn't on the World map either, and walking there takes The Desert 3's stairs and The
+// Metro 1's line, so both were last in The Metro 2 (METRO_TWO_LAST): the World puts them back there as it opens, and
+// each run ends there, so the next starts there too.
+export const METRO_TWO_PERSON = 276;
+export const METRO_TWO_IOS_PERSON = 277;
+export const METRO_TWO_LEVEL = 68;
+/** The Metro 2's arrival spot (PLAINS.metro2.start, which a test pins). */
+export const METRO_TWO_LAST = { lastPlace: "metro2", lastX: -14.4, lastZ: -2 };
 /** GEAR["sunforged-helmet"].price, which the test pins. */
 export const CAVE_CAMP_HELMET = 280;
 export const CAVE_CAMP_COINS = CAVE_CAMP_HELMET + (MAX_REPEAT - 1) * (CAVE_CAMP_HELMET - Math.floor(CAVE_CAMP_HELMET / 2));
@@ -518,6 +527,7 @@ const plainsRows = (now) => [
   ...[CAVERNS_PERSON, CAVERNS_IOS_PERSON].map((i) => plainsRow(person(i).email, now, { kills: 900, ...BOSS_FIGHTER_POTIONS, level: CAVERNS_LEVEL, job: "warrior", ...CAVERNS_KIT, classQuest: { doneAt: 0 }, jobSince: now - DAY })),
   ...[CRYSTAL_SPIDER_FIGHTER, CAVERNS_FOUR_IOS_PERSON].map((i) => plainsRow(person(i).email, now, { kills: 900, ...BOSS_FIGHTER_POTIONS, level: CAVERNS_FOUR_LEVEL, job: "warrior", ...CAVERNS_FOUR_KIT, jobSkills: WARRIOR_MAXED, classQuest: { doneAt: 0 }, jobSince: now - DAY })),
   ...[METRO_PERSON, METRO_IOS_PERSON].map((i) => plainsRow(person(i).email, now, { kills: 900, ...BOSS_FIGHTER_POTIONS, level: METRO_LEVEL, job: "warrior", gear: { "sunforged-greatsword": 1, "crystal-helmet": 1, "sunforged-plate": 1 }, equipped: { sword: "sunforged-greatsword", helmet: "crystal-helmet", body: "sunforged-plate" }, jobSkills: WARRIOR_MAXED, classQuest: { doneAt: 0 }, jobSince: now - DAY })),
+  ...[METRO_TWO_PERSON, METRO_TWO_IOS_PERSON].map((i) => plainsRow(person(i).email, now, { kills: 900, ...BOSS_FIGHTER_POTIONS, level: METRO_TWO_LEVEL, job: "warrior", gear: { "sunforged-greatsword": 1, "crystal-helmet": 1, "sunforged-plate": 1 }, equipped: { sword: "sunforged-greatsword", helmet: "crystal-helmet", body: "sunforged-plate" }, jobSkills: WARRIOR_MAXED, classQuest: { doneAt: 0 }, jobSince: now - DAY })),
   ...[CAVE_CAMP_PERSON, CAVE_CAMP_IOS_PERSON].map((i) => plainsRow(person(i).email, now, { kills: 900, ...BOSS_FIGHTER_POTIONS, level: 60, job: "warrior", gear: { "sunforged-greatsword": 1, "sunforged-plate": 1 }, equipped: { sword: "sunforged-greatsword", body: "sunforged-plate" }, classQuest: { doneAt: 0 }, jobSince: now - DAY })),
   ...[CAVERNS_DEEP_PERSON, CAVERNS_DEEP_IOS_PERSON].map((i) => plainsRow(person(i).email, now, { kills: 900, ...BOSS_FIGHTER_POTIONS, level: CAVERNS_DEEP_LEVEL, job: "warrior", ...CAVERNS_DEEP_KIT, classQuest: { doneAt: 0 }, jobSince: now - DAY })),
   plainsRow(person(OUTPOST_BUYER).email, now, { kills: 900, ...OUTPOST_LEVEL, jobSince: now - DAY }),
@@ -574,8 +584,12 @@ export const bulkRows = ({ now, year, hasTable = () => true, versionedBoards = t
       ...[staff, leader].map((email) => ({ email, emailVerificationTime: verified })),
     ],
     gameScores: scoreRows(now, versionedBoards),
-    // The iOS Metro check's fighter was last in The Metro 1, so the World puts it back there.
-    worldVisitors: [{ email: person(METRO_IOS_PERSON).email, name: person(METRO_IOS_PERSON).name, lastSeenAt: now - DAY, ...METRO_IOS_LAST }],
+    // The iOS Metro check's fighter was last in The Metro 1, and both Metro 2 checks' in The Metro 2, so the World puts
+    // each back there.
+    worldVisitors: [
+      { email: person(METRO_IOS_PERSON).email, name: person(METRO_IOS_PERSON).name, lastSeenAt: now - DAY, ...METRO_IOS_LAST },
+      ...[METRO_TWO_PERSON, METRO_TWO_IOS_PERSON].map((i) => ({ email: person(i).email, name: person(i).name, lastSeenAt: now - DAY, ...METRO_TWO_LAST })),
+    ],
     worldLooks: [
       ...PODIUM_LOOKS.map((look, i) => ({ email: `sweep.player0${i + 1}@sow.org.au`, look, updatedAt: now - DAY })),
       ...PLAYING.map(({ i, look }) => ({ email: person(i).email, look, updatedAt: now - DAY })),
