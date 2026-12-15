@@ -146,18 +146,19 @@ describe("The Metro 3, \"The Depot\" (docs/plains/plans/metro.md, build plan, 3)
   });
 
   test("every way round the carriages is 5 units or more (#927's rule; Fable on #976)", () => {
-    const { art } = PLAINS.metro3.layout;
+    // Against the walkable edges, not the picture's (`art` runs past them).
+    const { edges } = PLAINS.metro3.layout;
     const north = carriages.filter((c) => c.maxZ < LINE.minZ).sort((a, b) => a.minX - b.minX);
     const south = carriages.filter((c) => c.minZ > LINE.maxZ).sort((a, b) => a.minX - b.minX);
     expect([north.length, south.length]).toEqual([2, 2]);
     // Behind each row, between the two of a row, and to each side wall.
     const ways = [
-      ...north.map((c) => c.minZ - art.minZ),
-      ...south.map((c) => art.maxZ - c.maxZ),
+      ...north.map((c) => c.minZ - edges.minZ),
+      ...south.map((c) => edges.maxZ - c.maxZ),
       north[1].minX - north[0].maxX,
       south[1].minX - south[0].maxX,
-      ...[north[0], south[0]].map((c) => c.minX - art.minX),
-      ...[north[1], south[1]].map((c) => art.maxX - c.maxX),
+      ...[north[0], south[0]].map((c) => c.minX - edges.minX),
+      ...[north[1], south[1]].map((c) => edges.maxX - c.maxX),
     ];
     for (const [i, way] of ways.entries()) expect(way, `way ${i}`).toBeGreaterThanOrEqual(5);
   });
