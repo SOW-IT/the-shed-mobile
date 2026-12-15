@@ -2825,6 +2825,42 @@ Great Yeti's shelf.
 - **Checks:** `plains-map-layouts` covers the three (its fighters are now Lv. 43, to reach The Mountains 3), on iOS in
   two more checks (`-mountains`, `-summit`). `plains-mountains` counts The Mountains 3's two snow patches.
 
+## The Desert redrawn (15 Dec 2026, `feat/plains-map-desert`)
+
+The plan's eighth and last PR (docs/plains/plans/map-layouts.md, "Build plan"): every map but The Plains 1 now has a
+shape of its own.
+
+- **The Desert 1, The Oasis:** 34 by 18, the biggest map, at 1.5 times the first shape's ground (Daniel, 13 Dec: "biggest
+  map can be 1.5 times today's"), open but for the oasis. Its monster count follows its ground, with no `crowd`, so 12
+  alone where The Plains 1 has 8, and 21 with four people. S gate to The Mountains 3, E to The Desert 2. Seven cacti
+  and palms.
+- **The Desert 2, The Canyon:** 34 by 16, two basins joined by a pass 6 wide between two mesas. W gate to The Desert 1,
+  E to The Desert 3, and the sinkhole to The Caverns 2 on the east basin's south edge, at the end of a fork in the road
+  (`DESERT_2_SINKHOLE`, the old shared spot, goes). `crowd` 1.25 keeps the spacing rule. No cactus fits in the pass: a
+  trunk keeps `TREE_EDGE_CLEAR` from the mesas on both sides. Six cacti in the basins.
+- **The Desert 3, The Sink:** 26 by 22, a bowl with a mesa in each corner. One gate, W to The Desert 2. The Sand Wyrm
+  wakes in the middle (`boss.at`), and needs no `keep`: the bowl is open. Four cacti, above and below the road round
+  the bowl, so the middle stays clear for its burrow. Its corners are rock, so the edges test treats it as
+  The Caverns 3's.
+- **A burrow needs a clear way** (Fable on #958): a sand worm, the Sand Wyrm or a mole no longer burrows at someone
+  behind a block, as a lunge doesn't: it walks round. The burrow runs straight under the sand and the phone draws it
+  sliding there, so across The Desert 1's oasis or a mesa's corner it crossed water and rock. In The Caverns, a mole
+  across cave rock now walks round too.
+- **Spacing:** a monster is 6 to 9% further off than in The Plains 1 in The Desert 2 and 3, and 11 to 14% in The
+  Desert 1, with 1, 2 and 4 people: all within the plan's 15%. The Desert 1 takes no `crowd`, as nothing goes over 1.5
+  times the monsters.
+- **Speed:** `scripts/plains-perf.mjs room` takes `--maps` now, and `web` takes `--map`. With four people The Desert 1
+  sends each phone 6.3 KB a second of changes against The Plains 1's 5.2, and its room step is 83 µs against 65 (a step
+  has 50 ms). On web, the same Lv. 50 Warrior holds 60 fps with a 95th-percentile frame of 16.7 to 16.8 ms in both
+  maps, fighting and standing, at full speed and with the CPU slowed four times, so the cap stays at 24 (the plan's
+  10% rule).
+- **Stand-in fields**, as for The Mountains: sand in the colours of #925's fields, dunes on the skyline, sandstone
+  mesas, the oasis as a pool ringed with stones. #925's paintings stay in `docs/plains/art/` for the repaint; the three
+  are on the README's stand-in list with prompts.
+- **Checks:** `plains-map-layouts` covers the three (its fighters are now Lv. 57, to reach The Desert 3), on iOS in two
+  more checks (`-desert`, `-sink`). `plains-desert` walks from The Desert 1 to The Desert 2 with `walkToGate` instead
+  of steering at the gate's dot on the minimap.
+
 ## Next agent: start here
 
 1. **PR 1 and PR 2 are fully decided** (rounds 1 to 4, 3 Dec 2026). Build from the statuses above, not the recommendations: where they differ, the status wins.

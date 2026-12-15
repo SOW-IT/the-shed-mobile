@@ -1381,8 +1381,6 @@ const NEAR_GATE = { x: -10.6, z: 7.6 };
 const FAR_GATE = { x: 10.6, z: -7.4 };
 const BRANCH_GATE = { x: 3.0, z: 7.9 };
 export const GATE_SPOTS: readonly Spot[] = [NEAR_GATE, FAR_GATE, BRANCH_GATE];
-/** The Desert 2's way down to The Caverns 2: a sinkhole in its east basin, on the bottom edge, clear of the cacti. */
-const DESERT_2_SINKHOLE = { x: 7.4, z: 8.4 };
 /**
  * Each map's quest signpost, a few steps from where you arrive, with that
  * map's own quests (Daniel, 4 Dec: "put the noticeboard for quests on that
@@ -1446,6 +1444,17 @@ const SUMMIT_SHELF = drawnLayout({ round: 1, w: 26, d: 18, crowd: 1.2, boxes: [[
 // both sides. The Mountains 3's stand on the Yeti's shelf, the pass being 7 wide with the road down its middle.
 const TREES_MOUNTAINS2 = [[-10.4, 4.4], [-6.8, -1.6], [6.6, -4.4], [10.2, 0.8], [8.2, 4.4]] as const;
 const TREES_MOUNTAINS3 = [[-0.4, -4.2], [-0.4, 6.2], [3.8, 6.4], [9.4, 1]] as const;
+/** The biggest map, one and a half times the first shape's ground (Daniel, 13 Dec), with one oasis and nothing else in the way. */
+const OASIS = drawnLayout({ round: 1, w: 34, d: 18, ovals: [[12, 8, 2.8, 1.6]] });
+/** Two open basins and a pass 6 units wide between two mesas. */
+const CANYON = drawnLayout({ round: 1, w: 34, d: 16, crowd: 1.25, boxes: [[13, 0, 8, 5], [13, 11, 8, 5]] });
+/** A round bowl with its corners cut off by mesas, open in the middle for the Sand Wyrm to burrow. */
+const SINK = drawnLayout({ round: 1, w: 26, d: 22, boxes: [[0, 0, 5, 4], [21, 0, 5, 4], [0, 18, 5, 4], [21, 18, 5, 4]] });
+// None in The Desert 2's pass: it is 6 wide, and a trunk keeps TREE_EDGE_CLEAR from the mesas on both sides. The Desert
+// 3's stand above and below the bowl's road, leaving the middle open.
+const TREES_DESERT1 = [[-12, -3.6], [-1.6, -4.4], [4.6, -4.2], [-12, 5.4], [-6, 6.2], [1.6, 6.4], [7.4, 6.2]] as const;
+const TREES_DESERT2 = [[-10.4, -4.4], [-8.4, 4.4], [-12.6, 4.4], [8, -4.4], [13.4, -4.4], [13.4, 4]] as const;
+const TREES_DESERT3 = [[-4, -4.4], [4, -4.4], [-4, 10.4], [4, 10.4]] as const;
 
 export const PLAINS: Record<PlainsMap, MapSpec> = {
   plains1: {
@@ -1708,45 +1717,45 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
   },
   desert1: {
     title: "The Desert 1",
-    layout: FIRST_LAYOUT,
+    layout: OASIS.layout,
     recommended: [47, 52],
     monsters: ["scorpion", "scorpion", "sand-worm"],
-    start: { x: -9.4, z: 6.4 },
+    start: OASIS.at(29.2, 13.6),
     portals: [
-      // The way back is The Mountains 3 alone since The Highlands 3's gate went (Daniel, 11 Dec), so it takes the near gate.
-      { to: "mountains3", ...NEAR_GATE, title: "The Mountains 3" },
-      { to: "desert2", ...FAR_GATE, title: "The Desert 2" },
+      { to: "mountains3", ...OASIS.at(30, 17.2), side: "S", title: "The Mountains 3" },
+      { to: "desert2", ...OASIS.at(33.2, 6), side: "E", title: "The Desert 2" },
     ],
-    signpost: { ...SIGNPOST_SPOT, quests: "desert1" },
-    trees: fieldTrees("desert1", ["cactus", "palm", "cactus"], [[-5.6, -3.8], [0.2, -4.5], [6.2, -3], [-4.4, 1.4], [-1, 2.8], [4.6, 1.2], [6.6, 5]]),
+    signpost: { ...OASIS.at(26.6, 14.6), quests: "desert1" },
+    trees: fieldTrees("desert1", ["cactus", "palm", "cactus"], TREES_DESERT1),
     maxKillsPerMinute: 20,
   },
   desert2: {
     title: "The Desert 2",
-    layout: FIRST_LAYOUT,
+    layout: CANYON.layout,
     recommended: [52, 57],
     monsters: ["sand-worm", "sand-worm", "vulture"],
-    start: { x: -9.4, z: 6.4 },
+    start: CANYON.at(5.2, 7.4),
     portals: [
-      { to: "desert1", ...NEAR_GATE, title: "The Desert 1" },
-      { to: "desert3", ...FAR_GATE, title: "The Desert 3" },
-      { to: "caverns2", ...DESERT_2_SINKHOLE, side: "S", title: "The Caverns 2" },
+      { to: "desert1", ...CANYON.at(0.8, 8), side: "W", title: "The Desert 1" },
+      { to: "desert3", ...CANYON.at(33.2, 8), side: "E", title: "The Desert 3" },
+      // The way down to The Caverns 2: a sinkhole on the east basin's south edge, at the end of a fork of the road.
+      { to: "caverns2", ...CANYON.at(27.5, 15.2), side: "S", title: "The Caverns 2" },
     ],
-    signpost: { ...SIGNPOST_SPOT, quests: "desert2" },
-    trees: fieldTrees("desert2", ["cactus"], [[-4, -4.4], [1.8, -3.6], [6.8, -4.5], [-5.8, -0.2], [-2.4, 2.6], [3.4, 1.8], [6, 4.4]]),
+    signpost: { ...CANYON.at(3.6, 5.4), quests: "desert2" },
+    trees: fieldTrees("desert2", ["cactus"], TREES_DESERT2),
     maxKillsPerMinute: 20,
   },
   desert3: {
     title: "The Desert 3",
-    layout: FIRST_LAYOUT,
+    layout: SINK.layout,
     recommended: [57, 62],
     monsters: ["vulture", "vulture", "sand-worm"],
-    start: { x: -9.4, z: 6.4 },
-    portals: [{ to: "desert2", ...NEAR_GATE, title: "The Desert 2" }],
-    signpost: { ...SIGNPOST_SPOT, quests: "desert3" },
-    trees: fieldTrees("desert3", ["cactus", "cactus", "palm"], [[-5.2, -4.4], [-0.8, -3.8], [5.4, -2.8], [-4.8, 1], [-2.6, -1], [3.8, 2.8], [-4.4, 5.6]]),
+    start: SINK.at(5.6, 10.6),
+    portals: [{ to: "desert2", ...SINK.at(0.8, 11), side: "W", title: "The Desert 2" }],
+    signpost: { ...SINK.at(3.6, 8.4), quests: "desert3" },
+    trees: fieldTrees("desert3", ["cactus", "cactus", "palm"], TREES_DESERT3),
     maxKillsPerMinute: 20,
-    boss: { kind: SAND_WYRM_KIND, banner: SAND_WYRM_BANNER, drops: SAND_WYRM_DROPS, dropChance: BOSS_DROP_CHANCE, weaponLevel: 60 },
+    boss: { kind: SAND_WYRM_KIND, banner: SAND_WYRM_BANNER, drops: SAND_WYRM_DROPS, dropChance: BOSS_DROP_CHANCE, weaponLevel: 60, at: SINK.at(15, 11) },
   },
   outpost: {
     title: "The Outpost",
@@ -4930,8 +4939,10 @@ const orbitSpot = (m: Monster, target: Spot, angle: number, orbit: number, map: 
  */
 const pickMove = (m: Monster, target: Spot, distance: number, now: number, map: PlainsMap): MoveSpec | undefined => {
   const inRange = movesOf(m.kind).filter((spec) => distance <= spec.triggerRange && distance >= (spec.minRange ?? 0));
-  // Never a lunge or a charge at someone behind a block: it walks round to them instead.
-  const can = inRange.filter((spec) => markShape(spec.kind) !== "lane" || clearWay(PLAINS[map].layout, m, target));
+  // Never a lunge, a charge or a burrow at someone behind a block: it walks round to them instead. A burrow runs
+  // under the sand in a straight line, and the phone draws it sliding there: under The Desert 1's oasis or a mesa's
+  // corner it would cross water and rock (Fable on #958).
+  const can = inRange.filter((spec) => (markShape(spec.kind) !== "lane" && spec.kind !== "burrow") || clearWay(PLAINS[map].layout, m, target));
   if (can.length < 2) return can[0];
   return can[Math.min(can.length - 1, Math.floor(hashShare(`pick:${m.id}:${now}`) * can.length))];
 };

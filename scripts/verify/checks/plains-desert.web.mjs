@@ -3,6 +3,7 @@ import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
+import { traceWalker, walkToGate } from "../../lib/plainsWalkToGate.mjs";
 import { DESERT_PERSON, person } from "../../lib/sweepSeedData.mjs";
 
 const arg = (name) => {
@@ -13,17 +14,11 @@ const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
 const OUT = arg("out") ?? "check-plains-desert";
 const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
 const TIMEOUT_MS = 60_000;
-const STEP_TIMEOUT_MS = 8_000;
-// A walk from a gate's arrival spot to the far gate crosses the map: about 24 units at about 0.13 a step (the minimap
-// dot moving DEAD_ZONE_PX / 2), some 180 steps before knockback (the Ruins check's count).
-const MAX_STEPS = 400;
 const MAX_TELEPORT_TRIES = 4;
 const MAX_WALK_TRIES = 3;
 const ARRIVE_MS = 12_000;
 const LEAVE_TRY_MS = 10_000;
 const LEAVE_TRIES = 4;
-const DEAD_ZONE_PX = 2;
-const SETTLE_FRAMES = 18;
 const MAX_PANS = 12;
 const PAN_STEP_PX = 200;
 const SPOT_MARGIN_PX = 28;
@@ -42,75 +37,6 @@ const expect = async (page, what, ok) => {
   if (!(await ok)) {
     failures.push(what);
     await page.screenshot({ path: `${OUT}/failed-${failures.length}.png` });
-  }
-};
-
-const centreOf = (page, testId) =>
-  page.evaluate((id) => {
-    const box = document.querySelector(`[data-testid="${id}"]`)?.getBoundingClientRect();
-    return box ? { x: box.left + box.width / 2, y: box.top + box.height / 2 } : null;
-  }, testId);
-
-const walkOnto = async (page, dotId, arrived) => {
-  const held = new Set();
-  const hold = async (want) => {
-    for (const key of [...held])
-      if (!want.has(key)) {
-        await page.keyboard.up(key);
-        held.delete(key);
-      }
-    for (const key of want)
-      if (!held.has(key)) {
-        await page.keyboard.down(key);
-        held.add(key);
-      }
-  };
-  try {
-    for (let step = 0; step < MAX_STEPS; step++) {
-      if ((await page.getByTestId(arrived).count()) > 0) {
-        await hold(new Set());
-        const stayed = await page.evaluate(
-          ([done, frames]) =>
-            new Promise((resolve) => {
-              let seen = 0;
-              const tick = () => {
-                if (!document.querySelector(`[data-testid="${done}"]`)) return resolve(false);
-                if (++seen >= frames) return resolve(true);
-                requestAnimationFrame(tick);
-              };
-              requestAnimationFrame(tick);
-            }),
-          [arrived, SETTLE_FRAMES],
-        );
-        if (stayed || (await page.getByTestId(dotId).count()) === 0) return true;
-        continue;
-      }
-      const me = await centreOf(page, "plains-minimap-me");
-      const portal = await centreOf(page, dotId);
-      if (!me || !portal) return false;
-      const want = new Set();
-      if (portal.x - me.x > DEAD_ZONE_PX) want.add("ArrowRight");
-      if (me.x - portal.x > DEAD_ZONE_PX) want.add("ArrowLeft");
-      if (portal.y - me.y > DEAD_ZONE_PX) want.add("ArrowDown");
-      if (me.y - portal.y > DEAD_ZONE_PX) want.add("ArrowUp");
-      await hold(want);
-      if (want.size === 0) {
-        await page.getByTestId(arrived).waitFor({ timeout: STEP_TIMEOUT_MS });
-        return true;
-      }
-      await page.waitForFunction(
-        ([from, near, done]) => {
-          if (document.querySelector(`[data-testid="${done}"]`)) return true;
-          const box = document.querySelector('[data-testid="plains-minimap-me"]')?.getBoundingClientRect();
-          return !!box && Math.hypot(box.left + box.width / 2 - from.x, box.top + box.height / 2 - from.y) > near;
-        },
-        [me, DEAD_ZONE_PX / 2, arrived],
-        { timeout: STEP_TIMEOUT_MS },
-      );
-    }
-    return false;
-  } finally {
-    await hold(new Set());
   }
 };
 
@@ -141,16 +67,15 @@ const arriveIn = async (page, title) => {
   await page.getByTestId("plains-connecting").waitFor({ state: "detached" });
 };
 
-const walkThrough = async (page, dotId, title) => {
-  for (let attempt = 1; ; attempt++) {
-    try {
-      await walkOnto(page, dotId, "plains-portal-timer");
-      await page.getByTestId("plains-minimap").getByText(title, { exact: true }).waitFor({ timeout: ARRIVE_MS });
-      return true;
-    } catch (error) {
-      if (attempt === MAX_WALK_TRIES) throw error;
-    }
+// By the room's route finder (walkToGate), not straight at the gate's dot on the minimap: The Desert 1's road bends
+// round its oasis, and a straight walk can stop against the water. A try ends only when the next map's title shows, as
+// a monster can push the walker off the gate during its countdown.
+const walkThrough = async (page, map, to, title) => {
+  for (let attempt = 1; attempt <= MAX_WALK_TRIES; attempt++) {
+    if (!(await walkToGate(page, map, to, "plains-portal-timer"))) continue;
+    if (await page.getByTestId("plains-minimap").getByText(title, { exact: true }).waitFor({ timeout: ARRIVE_MS }).then(() => true, () => false)) return true;
   }
+  return false;
 };
 
 const teleportFromGarden = async (page, map, title) => {
@@ -208,7 +133,9 @@ const insideWindow = (page) =>
   }, SMALL_PHONE);
 
 try {
-  const page = await (await browser.newContext({ ...PINNED, viewport: SMALL_PHONE, deviceScaleFactor: 2 })).newPage();
+  const context = await browser.newContext({ ...PINNED, viewport: SMALL_PHONE, deviceScaleFactor: 2 });
+  await context.addInitScript(traceWalker);
+  const page = await context.newPage();
   page.setDefaultTimeout(TIMEOUT_MS);
   await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(email)}&secret=${encodeURIComponent(SECRET)}`);
   await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
@@ -236,7 +163,7 @@ try {
   await page.getByTestId("plains-monster").or(page.getByTestId("plains-monster-locked")).first().waitFor({ state: "attached" });
   await expect(page, "a Lv. 50 player has an EXP bar to fill, not the cap's Top", (await page.getByTestId("plains-level").textContent()) === "Lv. 50" && (await page.getByTestId("plains-bars").getByText("Top", { exact: true }).count()) === 0 && (await page.getByTestId("plains-bars").getByText(/^\d+%$/).count()) === 1);
   await page.screenshot({ path: `${OUT}/plains-desert-1.png` });
-  await expect(page, "walked through The Desert 1's far gate into The Desert 2, above the Lv. 50 player's teleport level", walkThrough(page, "plains-minimap-portal-desert2", "The Desert 2"));
+  await expect(page, "walked through The Desert 1's far gate into The Desert 2, above the Lv. 50 player's teleport level", walkThrough(page, "desert1", "desert2", "The Desert 2"));
   await arriveIn(page, "The Desert 2");
   await page.getByTestId("plains-minimap-portal-desert3").waitFor({ state: "attached" });
   await page.getByTestId("plains-monster").or(page.getByTestId("plains-monster-locked")).first().waitFor({ state: "attached" });

@@ -334,8 +334,8 @@ export const CAVERNS_DEEP_LEVEL = 55;
 // at once. The Crystal helmet is Lv. 65, so neither can wear it.
 export const CRYSTAL_SPIDER_FIGHTER = 251;
 export const CAVERNS_FOUR_IOS_PERSON = 252;
-// The redrawn maps' layout check's fighters (plains-map-layouts, web and iOS): Lv. 43 Warriors, high enough to teleport
-// to every map redrawn so far, The Mountains 3 the highest, apart from the Lv. 7 one plains-teleport signs in as.
+// The redrawn maps' layout check's fighters (plains-map-layouts, web and iOS): Lv. 57 Warriors, high enough to teleport
+// to every map redrawn so far, The Desert 3 the highest, apart from the Lv. 7 one plains-teleport signs in as.
 export const MAP_LAYOUTS_PERSON = 253;
 export const MAP_LAYOUTS_IOS_PERSON = 254;
 export const CAVERNS_FOUR_LEVEL = 62;
@@ -457,7 +457,9 @@ const plainsRows = (now) => [
   ...BEACH_PEOPLE.map((i) => plainsRow(person(i).email, now, { kills: 10 * i, ...BEACH_LEVEL, jobSince: now - DAY })),
   plainsRow(person(HIGHLANDS_PERSON).email, now, { kills: 10 * HIGHLANDS_PERSON, ...HIGHLANDS_LEVEL, jobSince: now - DAY }),
   plainsRow(person(FENCE_PERSON).email, now, { kills: 10 * FENCE_PERSON, ...BEACH_LEVEL, jobSince: now - DAY }),
-  ...[MAP_LAYOUTS_PERSON, MAP_LAYOUTS_IOS_PERSON].map((i) => plainsRow(person(i).email, now, { kills: 10 * i, ...RUINS_LEVEL, level: 43, jobSince: now - DAY })),
+  // In Dragonscale, The Desert's own set: in the Runed set a Lv. 57 Warrior could fall to The Desert 3's vultures while
+  // the iOS check waits there, and the defeated dialog would take its taps (Fable on #958).
+  ...[MAP_LAYOUTS_PERSON, MAP_LAYOUTS_IOS_PERSON].map((i) => plainsRow(person(i).email, now, { kills: 10 * i, ...RUINS_LEVEL, level: 57, gear: { "dragonslayer-greatsword": 1, "dragonscale-helmet": 1, "dragonscale-plate": 1 }, equipped: { sword: "dragonslayer-greatsword", helmet: "dragonscale-helmet", body: "dragonscale-plate" }, jobSince: now - DAY })),
   ...PARTY_PEOPLE.map((i) => plainsRow(person(i).email, now, { kills: 70, ...FIGHTER_GEAR[2] })),
   plainsRow(person(CLASS_NOTICE_PERSON).email, now, { kills: 300, ...FIGHTER_GEAR[2], level: 10 }),
   plainsRow(person(CLASS_QUESTED_PERSON).email, now, { kills: 300, ...FIGHTER_GEAR[2], level: 10, classQuest: { accepted: { archer: now - DAY } } }),

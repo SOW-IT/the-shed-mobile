@@ -8,9 +8,10 @@ import {
   BOSS_FIRST_MIN_MS,
   gapAfter,
   hasMeadow,
-  GATE_SPOTS,
   isBossKind,
   levelToEnter,
+  monstersFor,
+  arrivalSpot,
   MAX_LEVEL,
   maxHp,
   MONSTERS,
@@ -43,6 +44,7 @@ import {
   type PlainsMap,
 } from "./plains";
 import { canEquip, defenceOf, GEAR, gearDropsAt } from "./plainsGear";
+import { isBlocked } from "./plainsGround";
 import { isPlace } from "./world";
 
 const START = 50_000;
@@ -128,7 +130,7 @@ describe("The Desert 1 to 3 (Daniel, 9 Dec: \"a new area to go from the highland
       expect(spec.trees.some((t) => t.kind === "cactus"), map).toBe(true);
       for (const tree of spec.trees) {
         expect(["cactus", "palm"]).toContain(tree.kind);
-        for (const gate of GATE_SPOTS) expect(distance(tree, gate), `${map} ${tree.id}`).toBeGreaterThanOrEqual(2.2);
+        for (const gate of spec.portals) expect(distance(tree, gate), `${map} ${tree.id}`).toBeGreaterThanOrEqual(2.2);
         expect(distance(tree, spec.start), `${map} ${tree.id}`).toBeGreaterThanOrEqual(2.2);
         if (spec.signpost) expect(distance(tree, spec.signpost), `${map} ${tree.id}`).toBeGreaterThan(SIGNPOST_REACH);
       }
@@ -216,6 +218,17 @@ describe("the scorpion's poison (\"a hit leaves a short damage-over-time\")", ()
   });
 });
 
+describe("how many monsters The Desert holds (map-layouts.md: 1.5 times the monsters at most, and never above the cap)", () => {
+  test.each([
+    ["desert1", [12, 15, 21, 24]],
+    ["desert2", [12, 15, 21, 24]],
+    ["desert3", [10, 12, 17, 24]],
+  ] as const)("%s with 1, 2, 4 and 7 people", (map, counts) => {
+    expect([1, 2, 4, 7].map((people) => monstersFor(map, people))).toEqual(counts);
+    for (const [i, people] of [1, 2, 4, 7].entries()) expect(counts[i]).toBeLessThanOrEqual(Math.ceil(monstersFor("plains1", people) * 1.55));
+  });
+});
+
 describe("the sand worm burrows (\"burrow and burst up under a player after a warning mark on the ground\")", () => {
   const burrow = moveSpecOf("sand-worm", "burrow");
 
@@ -249,6 +262,19 @@ describe("the sand worm burrows (\"burrow and burst up under a player after a wa
     expect(field.fighters.target.hp).toBe(10_000);
     expect(m.move ?? null).toBeNull();
     expect(m.nextMoveAt).toBe(field.now + gapAfter(burrow.gapMs, 7, field.now));
+  });
+
+  test("no burrow under a block: across The Desert 1's oasis it walks round instead (Fable on #958)", () => {
+    // The oasis spans x -7.8 to -2.2 on z 0: the worm and its target stand either side of it, 6.8 apart.
+    const m = monster("sand-worm", { x: -8.4, z: 0 }, "target", { restUntil: 0, nextMoveAt: START + 100 });
+    const field = fieldWith("desert1", [{ id: "target", at: { x: -1.6, z: 0 } }], m);
+    field.fighters.target.hp = 10_000;
+    const moves: string[] = [];
+    for (let t = START + 100; t <= START + 2_000; t += STEP_MS) {
+      stepTo(field, t);
+      if (m.move) moves.push(m.move.kind);
+    }
+    expect(moves).not.toContain("burrow");
   });
 
   test("up close it bites instead: no burrow at someone within 2.5", () => {
@@ -297,6 +323,27 @@ describe("the Sand Wyrm, The Desert 3's boss", () => {
     expect(PLAINS.desert3.boss).toMatchObject({ kind: SAND_WYRM_KIND, banner: SAND_WYRM_BANNER, dropChance: 0.1, weaponLevel: 60 });
     expect(SAND_WYRM_BANNER).toBe("The sand shifts in The Desert 3...");
     for (const map of ["desert1", "desert2"] as const) expect(PLAINS[map].boss).toBeUndefined();
+  });
+
+  test("it wakes in the middle of The Sink, on open ground and out of its burrow's reach of the gate (map-layouts.md; Fable on #958)", () => {
+    const at = PLAINS.desert3.boss?.at ?? { x: NaN, z: NaN };
+    const { layout } = PLAINS.desert3;
+    const burrow = moveSpecOf(SAND_WYRM_KIND, "burrow");
+    if (!burrow) throw new Error("expected the Wyrm's burrow");
+    expect(isBlocked(layout, at)).toBe(false);
+    // The bowl's middle: within 3 of the centre of the map's edges.
+    const middle = { x: (layout.edges.minX + layout.edges.maxX) / 2, z: (layout.edges.minZ + layout.edges.maxZ) / 2 };
+    expect(distance(at, middle)).toBeLessThanOrEqual(3);
+    // Coming through the only gate, or at the map's start, you stand further off than its burrow carries.
+    expect(distance(at, arrivalSpot("desert3", "desert2"))).toBeGreaterThan(burrow.triggerRange);
+    expect(distance(at, PLAINS.desert3.start)).toBeGreaterThan(burrow.triggerRange);
+    const field = newField("desert3", START, 7);
+    addFighter(field, newFighter("a", { level: LEVEL, exp: 0 }, PLAINS.desert3.start, START));
+    field.fighters.a.hp = 1e9;
+    advance(field, (field.bossAt ?? 0) + STEP_MS);
+    const wyrmThere = field.monsters.find((m) => m.kind === SAND_WYRM_KIND);
+    if (!wyrmThere) throw new Error("the Sand Wyrm came");
+    expect([wyrmThere.x, wyrmThere.z]).toEqual([at.x, at.z]);
   });
 
   test("it drops a Sunforged helmet, a Sunforged plate or the killer's Lv. 60 class weapon, a third each, 1 kill in 10", () => {
