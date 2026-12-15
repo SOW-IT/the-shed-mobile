@@ -1348,8 +1348,16 @@ export const hasSky = (map: PlainsMap) => !map.startsWith("metro");
  * monster lives on maps either side (the mummy's linen wrap) sells at the higher price.
  */
 const SPOIL_PRICE_FROM_LEVEL = 30;
+/** The kind that lives in a map's drain grates (`MapSpec.drains`). */
+const DRAIN_KIND: MonsterKind = "drain-eel";
+/**
+ * Every regular kind a map holds: its listed monsters and, on a map with drain grates, their eels, which the list leaves
+ * out (they never count towards its monster numbers). Spoil prices, a claim's EXP ceiling and its kills by kind read this,
+ * so an eel's fin and EXP count like the rest (Fable on #975).
+ */
+const kindsOn = (map: PlainsMap): readonly MonsterKind[] => (PLAINS[map].drains?.length ? [...PLAINS[map].monsters, DRAIN_KIND] : PLAINS[map].monsters);
 const spoilPriceOn = (map: PlainsMap) => (PLAINS[map].recommended[0] < SPOIL_PRICE_FROM_LEVEL ? 1 : 2);
-export const spoilPrice = (id: SpoilId) => Math.max(1, ...PLAINS_MAPS.filter((map) => PLAINS[map].monsters.some((kind) => MONSTERS[kind].spoil.id === id)).map(spoilPriceOn));
+export const spoilPrice = (id: SpoilId) => Math.max(1, ...PLAINS_MAPS.filter((map) => kindsOn(map).some((kind) => MONSTERS[kind].spoil.id === id)).map(spoilPriceOn));
 
 type Spot = { x: number; z: number };
 /** `side`: which side of the map it is on, for where you arrive. None on the first layout, whose gates are in its corners. */
@@ -2900,12 +2908,12 @@ const fillDrains = (field: Field) => {
     field.drainEels[drain] = null;
     field.monsters.push({
       id: field.nextId++,
-      kind: "drain-eel",
+      kind: DRAIN_KIND,
       x: at.x,
       z: at.z,
       heading: between(field, -Math.PI, Math.PI),
       moving: false,
-      hp: MONSTERS["drain-eel"].hp,
+      hp: MONSTERS[DRAIN_KIND].hp,
       chasing: null,
       farSince: null,
       wanderTo: null,
@@ -5365,12 +5373,26 @@ const hunt = (field: Field, m: Monster) => {
 
 /** How fast a drain eel slides back to its grate, under the floor. */
 const DRAIN_SLIDE = WALK_SPEED * 0.8;
+/** How close to its grate a drain eel is home. */
+const DRAIN_HOME = 0.05;
 
 /**
  * A drain eel (docs/plains/plans/metro.md, "Monsters"): it waits in its grate, where nothing can hit it, and lunges at
  * the nearest fighter within its move's reach. After its 2 s on the floor (`digs.upMs`) it slides back under to its
  * grate. It never wanders or chases.
  */
+const DRAIN_OUT_MS = 300;
+/**
+ * A drain eel off its grate, past its 2 s, is still on the floor: pinned there by a Pinning Shot, stunned, or sliding
+ * home. It stays down (`dazedUntil`, so `buried` is false) and can be hit, and phones draw it lying there, not as its eyes
+ * over water on bare tiles (Fable on #975). Only once it is back at its grate does it go under. A lunge under way is left
+ * alone: it surfaces when it lands (`digs.upMs`).
+ */
+const outOfItsGrate = (field: Field, m: Monster) => {
+  const home = m.drain === undefined ? undefined : PLAINS[field.map].drains?.[m.drain];
+  if (!home || m.move || Math.hypot(home.x - m.x, home.z - m.z) <= DRAIN_HOME) return;
+  m.dazedUntil = Math.max(m.dazedUntil ?? 0, field.now + DRAIN_OUT_MS);
+};
 const lurk = (field: Field, m: Monster, dt: number) => {
   const home = m.drain === undefined ? undefined : PLAINS[field.map].drains?.[m.drain];
   const move = MONSTERS[m.kind].move;
@@ -5379,7 +5401,7 @@ const lurk = (field: Field, m: Monster, dt: number) => {
     m.moving = false;
     return;
   }
-  if (Math.hypot(home.x - m.x, home.z - m.z) > 0.05) {
+  if (Math.hypot(home.x - m.x, home.z - m.z) > DRAIN_HOME) {
     m.moving = true;
     if (walkRound(m, home, DRAIN_SLIDE * dt, field.map)) m.moving = false;
     return;
@@ -5410,6 +5432,7 @@ const moveMonster = (field: Field, m: Monster, dt: number, events: FieldEvent[])
     delete m.pinnedAt;
   }
   if (m.dazedUntil !== undefined && field.now >= m.dazedUntil) delete m.dazedUntil;
+  if (spec.drain) outOfItsGrate(field, m);
   if (m.taunt !== undefined && (field.now >= m.taunt.until || field.fighters[m.taunt.fighter]?.dead !== false)) delete m.taunt;
   if (m.lost !== undefined && field.now >= m.lost.until) {
     // The smoke has cleared: it goes back after the Rogue it lost, unless it has someone else to chase by now or the
@@ -5692,7 +5715,7 @@ const CREDIT_MAX_MINUTES = 10;
 export const START_CREDIT_MINUTES = 1;
 const mapMonsterKinds = (map: PlainsMap) => {
   const boss = PLAINS[map].boss;
-  return boss ? [...PLAINS[map].monsters, boss.kind] : PLAINS[map].monsters;
+  return boss ? [...kindsOn(map), boss.kind] : kindsOn(map);
 };
 /**
  * A map's old best EXP a kill, kept as its claim ceiling while rooms on the old numbers finish (Convex deploys before
@@ -5741,7 +5764,7 @@ const creditNow = (map: PlainsMap, saved: Pick<Saved, "credit" | "creditAt">, no
 
 const DROP_JOBS: readonly (Job | undefined)[] = [undefined, ...JOB_IDS];
 const mapGearDrops = (map: PlainsMap): ReadonlySet<GearId> =>
-  new Set([...PLAINS[map].monsters.flatMap((kind) => DROP_JOBS.flatMap((job) => gearDropsAt(MONSTERS[kind].level, job))), ...(PLAINS[map].boss ? bossDrops(PLAINS[map].boss.kind) : [])]);
+  new Set([...kindsOn(map).flatMap((kind) => DROP_JOBS.flatMap((job) => gearDropsAt(MONSTERS[kind].level, job))), ...(PLAINS[map].boss ? bossDrops(PLAINS[map].boss.kind) : [])]);
 
 export const acceptClaim = (map: PlainsMap, saved: Saved, claim: Claim, now: number) => {
   const credit = creditNow(map, saved, now, partySizeOf(claim.party));

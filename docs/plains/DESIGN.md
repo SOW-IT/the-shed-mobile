@@ -2981,7 +2981,10 @@ with The Metro 3 the next PR, as The Caverns came a map at a time. The plan's "A
   its eyes over the water (`drain-eel-eyes.png`). It lunges out at the nearest fighter within 3 units (a `lunge`, a lane,
   0.8 s, 170-190), lies on the floor 2 s (`digs.upMs`), the time to hit it, then slides back under to its grate
   (`lurk`). It never wanders or chases. Beaten, it comes back to its own grate RESPAWN_MS later (`Field.drainEels`,
-  `fillDrains`), never through `respawns` or `owed`. Spoil: Eel fin.
+  `fillDrains`), never through `respawns` or `owed`. Spoil: Eel fin. Held off its grate past its 2 s (a Pinning Shot,
+  a stun) or sliding home, it stays down and can be hit (`outOfItsGrate`), and goes under only at its grate. Code that
+  asks what a map holds reads `kindsOn` (listed monsters plus a map's drain eels): the Eel fin's price (2 coins), a
+  claim's EXP ceiling and kills by kind, and the map's gear drops (Fable on #975).
 - **HP**: the plan's 7.5 basic hits sketch gave the moth too few for the pace rule. The moth's 18,000 and the eel's
   19,000 keep every level from 67 to 75 on The Metro 2 within the pace test's 3% quicker and 10% longer than the last
   (1.06 at most), and the average class at 9.25 hits on the moth at Lv. 68 and 9 on the eel at 69, inside the damage

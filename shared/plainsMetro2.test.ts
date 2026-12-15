@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import {
+  acceptClaim,
   addFighter,
   advance,
   arrivalSpot,
@@ -17,6 +18,7 @@ import {
   questsOn,
   recommendedLabel,
   RESPAWN_MS,
+  spoilPrice,
   STEP_MS,
   TRACK_WIDTH,
   TRAIN_GAP_MS,
@@ -170,6 +172,43 @@ describe("The Metro 2, \"The Junction\" (docs/plains/plans/metro.md, build plan,
     wait(field, 2000 + 4000);
     expect([eel.x, eel.z]).toEqual([DRAINS[0].x, DRAINS[0].z]);
     expect(buried(eel, field.now)).toBe(true);
+  });
+
+  test("an eel's fin sells like the map's other spoils, and a claim of eel kills keeps their EXP and kills (Fable on #975)", () => {
+    expect([spoilPrice("eel-fin"), spoilPrice("moth-dust")]).toEqual([2, 2]);
+    const saved = { level: 69, exp: 0, credit: 30, creditAt: START, batch: 0 };
+    const eels = 6;
+    const after = acceptClaim("metro2", saved, { batch: 1, exp: eels * MONSTERS["drain-eel"].exp, kills: eels, killsBy: { "drain-eel": eels }, spoils: { "eel-fin": 1 }, died: false }, START);
+    expect(MONSTERS["drain-eel"].exp).toBeGreaterThan(MONSTERS["lamp-moth"].exp);
+    expect([after.gained, after.killsBy, after.spoils]).toEqual([eels * MONSTERS["drain-eel"].exp, { "drain-eel": eels }, { "eel-fin": 1 }]);
+    // The Metro 1 has no grates: an eel's kills there are none of its own.
+    expect(acceptClaim("metro1", saved, { batch: 1, exp: 0, kills: 1, killsBy: { "drain-eel": 1 }, spoils: {}, died: false }, START).killsBy).toEqual({});
+  });
+
+  test("an eel held off its grate past its 2 s (a Pinning Shot) stays a hittable eel on the floor until it is home (Fable on #975)", () => {
+    const field = newField("metro2", START, 5);
+    addFighter(field, newFighter("me", { level: LEVEL, exp: 0 }, PLAINS.metro2.start, field.now));
+    field.trains = PLAINS.metro2.tracks?.map(() => ({ at: START + 600_000 }));
+    advance(field, field.now + STEP_MS);
+    const eel = field.monsters.find((m) => m.kind === "drain-eel" && m.drain === 0);
+    const grate = PLAINS.metro2.drains?.[0];
+    if (!eel || !grate) throw new Error("no eel at grate 0");
+    expect(buried(eel, field.now)).toBe(true);
+    eel.x = grate.x + 2;
+    eel.pinnedUntil = field.now + 1500;
+    eel.pinnedAt = field.now;
+    let underAway = 0;
+    let home = false;
+    for (let t = 0; t < 6000 && !home; t += STEP_MS) {
+      advance(field, field.now + STEP_MS);
+      const away = Math.hypot(eel.x - grate.x, eel.z - grate.z) > 0.05;
+      if (away && buried(eel, field.now)) underAway += 1;
+      if (field.now < START + 1500) expect(eel.x).toBe(grate.x + 2);
+      home = !away;
+    }
+    expect([home, underAway]).toEqual([true, 0]);
+    for (let t = 0; t < 1000; t += STEP_MS) advance(field, field.now + STEP_MS);
+    expect([eel.x, eel.z, buried(eel, field.now)]).toEqual([grate.x, grate.z, true]);
   });
 
   test("an eel with no grate of its own (one put on a map without drains) stays where it is and does nothing", () => {
