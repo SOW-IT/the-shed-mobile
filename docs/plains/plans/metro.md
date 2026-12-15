@@ -4,8 +4,8 @@ A plan for a new area, worked out with Daniel in rounds, in the style of `docs/p
 built yet. The drawings are `metro/metro-maps.png` and `metro/metro-train-mock.png`
 (`node docs/plains/plans/metro/draw.mjs`, from `metro/layouts.mjs`).
 
-Status, 15 Dec 2026: **round 1 asked, not answered.** Everything below "Agreed" is a recommendation until he says so.
-Each question of round 1 is at the end, with what it changes.
+Status, 15 Dec 2026: **round 1 answered, "go for it" (1:02pm): every recommendation stands.** The build follows
+"Build plan", in its own PRs.
 
 ## Daniel's words
 
@@ -13,6 +13,7 @@ Each question of round 1 is at the end, with what it changes.
 - The orchestrator's reading, told to him at 11:21am and not corrected since: a new map area, an underground railway,
   started once the map layouts revamp (#927 and its build, PRs up to #958) and The Caverns (#928 to #951) had merged.
   Both have.
+- 15 Dec, 1:02pm, to round 1's five questions: "go for it".
 
 Standing decisions that apply (Daniel, earlier): damage scales with level; 2 coins a spoil from Lv. 30 to 60; the
 hardship comes from how many monsters there are, not how hard each is to kill (5 to 10 hits a kill is the guide);
@@ -23,10 +24,22 @@ lists; names, monsters and art are ours, nothing copied from another game.
 
 - A new area, **The Metro**: an old underground railway under the island.
 - It comes after The Caverns.
+- **Round 1, all five as recommended** (1:02pm, "go for it"): Lv. 65 to 75 with the cap raised to 75 in its own PR
+  first; four maps in from The Desert 3, gates drawn as train doors, no tunnel to The Caverns 4; trains every 20 to
+  30 s, 20% of your HP and never your last, 30% of a monster's, no riding; the seven monsters as placed; the Runaway
+  Engine with its levers, the Lv. 70 weapons and armour, and the Engineer's plate.
 
-Nothing else yet: levels, the number of maps, the monsters and where it joins are his to say (round 1).
+## Picked (mine to choose; say if any is wrong)
 
-## What I'd build (round 1's recommendations, together)
+1. **Class points past 60 have nothing to buy for now** (from Lv. 67). Something to spend them on is a later design.
+2. **The Lv. 70 gear is sold where the Lv. 60 gear is**: Daniel Kim in The Outpost and Wilfred in The Lantern Camp
+   (`plainsShops.ts` stocks by level, so no code). No new shop or rest stop.
+3. **The Lv. 70 names**: Railsteel bow, Railsteel dagger, Railsteel greatsword, Railsteel staff; the Railsteel helmet
+   and plate. Their numbers are in "Raising the cap to 75".
+4. **Starting numbers** (HP, touch, timings) are set in each build against `plainsDamageCurve.test.ts` and the pace
+   test, as The Caverns' were.
+
+## What's being built (round 1's recommendations, all agreed)
 
 - **The next area past the cap**: Lv. 65 to 75, with `MAX_LEVEL` raised from 65 to 75 in its own PR first.
 - **Four maps**, like The Caverns: The Metro 1 (Lv. 65-67) has one kind of monster, The Metro 2, 3 and 4 three each,
@@ -137,18 +150,17 @@ One player can do it; friends make it quicker (one throws levers, the others hit
 
 Question 5 of round 1, with the cap's numbers in question 1.
 
-- **A Lv. 70 weapon for each class**, on #876's rule (range one wider, gap one wider): Damage 100-112, 900 coins
-  (each price half as much again as the last). Names to pick in the build.
-- **A Lv. 70 armour set**, helmet and plate, a step above Sunforged, as Sunforged was above the set before it.
+- **A Lv. 70 weapon for each class**, on #876's rule (range one wider, gap one wider): Damage 108-120, 900 coins
+  (width 12, gap 8; each price half as much again as the last): the Railsteel bow, dagger, greatsword and staff.
+- **A Lv. 70 armour set**, the Railsteel helmet (Defence 21, 390 coins) and plate (Defence 27, 520 coins), a step above
+  Sunforged (18 and 23) as Sunforged was above Dragonscale; the helmet is one above the Crystal helmet's 20.
 - **One Metro-only prize**: the **Engineer's plate**, Lv. 75, from the Runaway Engine (its own 1 in 20 to the killer,
-  beside the usual 1 in 10 for a Lv. 70 piece), a little better than the Lv. 70 plate, never sold. Other ways: no
+  beside the usual 1 in 10 for a Lv. 70 piece), a little better than the Lv. 70 plate (Defence 29), never sold; it sells back for what Railsteel plate does. Other ways: no
   prize of its own; or a helmet to go with it.
 - 2 coins a spoil, as from Lv. 30, and three quests a signpost. Where the Lv. 70 gear is sold is open: Wilfred at The
   Lantern Camp, or a shop of its own (a later question, with a rest stop like The Lantern Camp if he wants one).
 
 ## Raising the cap to 75 (its own PR, before The Metro)
-
-Only if question 1 is answered as recommended.
 
 - `MAX_LEVEL` 65 to 75. The EXP bar keeps its 9% a level from Lv. 30 (`TOP_GROWTH`): Lv. 65 to 75 is about **5.1
   million EXP**, roughly **10 hours** of hunting by the pace model (Lv. 50 to 65 is 2.7 million and about 11 hours).
@@ -189,9 +201,9 @@ None expected: places are strings (`convex/schema.ts`), gear and spoils are kept
 
 ## Build plan
 
-After round 1, and only once he says build it:
+Agreed 15 Dec ("go for it"). One PR each, in order:
 
-1. The cap to 75 and the Lv. 70 gear (if question 1 goes that way).
+1. The cap to 75 and the Lv. 70 gear.
 2. Trains on a test map, measured on the shared iPhone and on web, with the room's timetable.
 3. The Metro 1 and The Desert 3's gate.
 4. The Metro 2 and 3.
@@ -199,7 +211,7 @@ After round 1, and only once he says build it:
 
 ## Round 1: questions (15 Dec 2026)
 
-Sent to Daniel as `queue/plains-metro-round-1.md`. Answers go here.
+Sent to Daniel as `queue/plains-metro-round-1.md`. Answered 15 Dec, 1:02pm: "go for it", yes to all five.
 
 1. **Levels and the cap.** Lv. 65 to 75 with the cap raised to 75 (recommended), or a side area at Lv. 35 to 47 off
    The Outpost, beside The Mountains, with no cap change.
