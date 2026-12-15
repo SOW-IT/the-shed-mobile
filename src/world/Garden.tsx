@@ -159,13 +159,12 @@ const FOCUS = { x: 0, z: -2.6 };
 const FIRE = PLACE_OBSTACLES.campfire.find((o) => o.id === "fire")!;
 
 const Layer = memo(function Layer({ prims }: { prims: Prim[] }) {
-  return (
-    <>
-      {prims.map((prim) => (
-        <Shape key={prim.key} prim={prim} />
-      ))}
-    </>
-  );
+  const shapes = prims.map((prim) => <Shape key={prim.key} prim={prim} />);
+  // Keep static shapes together on iOS so inserting a moving character
+  // between props doesn't reorder hundreds of sibling views.
+  return Platform.OS === "ios" ? (
+    <View collapsable={false} style={StyleSheet.absoluteFill} pointerEvents="none">{shapes}</View>
+  ) : <>{shapes}</>;
 });
 
 const PropView = memo(function PropView({ prop }: { prop: Prop }) {
