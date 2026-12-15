@@ -11,11 +11,11 @@
 //     jobs: exits 1 unless each screen shard's after pass passed.
 //
 // Node built-ins only: both run without `npm ci`.
-import { appendFileSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { changedAgainst, resolveDiffBase } from "./lib/diffFiles.mjs";
 import { ciSummaryMarkdown, formatCiPlan, mergeReports, planCiVerify, readShardReports, sweepVerdict } from "./lib/verifyCi.mjs";
-import { planSweep } from "./lib/verifyPlan.mjs";
+import { planSweep, readFeatureMap } from "./lib/verifyPlan.mjs";
 
 const [command, ...rest] = process.argv.slice(2);
 const arg = (name, fallback) => {
@@ -30,7 +30,7 @@ const say = (markdown) => {
 
 const plan = () => {
   const base = arg("base", "origin/main");
-  const map = JSON.parse(readFileSync(new URL("./verify/feature-map.json", import.meta.url), "utf8"));
+  const map = readFeatureMap();
   const webChecks = readdirSync(new URL("./verify/checks/", import.meta.url))
     .filter((file) => file.endsWith(".web.mjs"))
     .map((file) => file.replace(/\.web\.mjs$/, ""));
