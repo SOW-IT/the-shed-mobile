@@ -5,10 +5,8 @@ appId: au.org.sow.theshed
 # (inside a Plains map it finds nothing on iOS), so the check signs in as its own seeded Lv. 66 Warrior (person 275,
 # METRO_IOS_PERSON in scripts/lib/sweepSeedData.mjs; the e2e secret is verify.mjs's own), whom the seed last saw in The
 # Metro 1, and the World puts it back there as it opens. It photographs the map as it arrives and every 2.5 s for 35 s,
-# so a train's warning (2.5 s) and its pass are caught: a train comes every 20 to 30 s. Then it leaves for the
-# Garden and signs the admin in again, as the next check expects. A second run on the same backend starts in the Garden
-# (the fighter was saved there): it teleports to The Desert 3 instead and photographs the stairs down. Points are in
-# the phone's upright frame while the game runs sideways: the sideways top right button (89%, 9%) is (91%, 89%) here.
+# so a train's warning (2.5 s) and its pass are caught: a train comes every 20 to 30 s. Then it signs out from there,
+# so the World keeps the fighter there for the next run, and signs the admin in again, as the next check expects.
 # Sign out first, as verify.mjs's route flow does: a sign-in link alone keeps whoever is signed in.
 - openLink: "theshedmobile://e2e-auth?signout=1"
 - waitForAnimationToEnd:
@@ -42,44 +40,15 @@ appId: au.org.sow.theshed
     notVisible: "Sign in"
     timeout: 15000
 - openLink: "theshedmobile://world"
-# The Garden shows only on a run after the first: The Metro 1 is where the seed left the fighter.
+# The World puts the fighter back in The Metro 1, where the seed (first run) or the last run's sign-out (every run
+# after) left it. The World's own screen showing instead means it isn't there: the check fails rather than photograph
+# somewhere else (CodeRabbit on #967). The wait is a text no screen shows, so the field has time to draw.
 - extendedWaitUntil:
-    visible:
-      id: "world-title|world-editor-close"
-    timeout: 20000
+    visible: "No screen says this"
+    timeout: 15000
     optional: true
-- runFlow:
-    when:
-      visible:
-        id: world-editor-close
-    commands:
-      - tapOn:
-          id: world-editor-close
-          waitToSettleTimeoutMs: 2000
-- runFlow:
-    when:
-      visible:
-        id: world-title
-    commands:
-      - tapOn:
-          id: world-map-open
-          waitToSettleTimeoutMs: 2000
-      - extendedWaitUntil:
-          visible:
-            id: world-map-window
-          timeout: 15000
-      - tapOn:
-          id: world-map-fit
-          waitToSettleTimeoutMs: 2000
-      - tapOn:
-          id: world-map-spot-desert3
-          waitToSettleTimeoutMs: 2000
-      - tapOn:
-          id: teleport-yes
-      - extendedWaitUntil:
-          notVisible:
-            id: teleport-yes
-          timeout: 30000
+- assertNotVisible:
+    id: "world-title|world-editor-close"
 # From here the check takes screenshots to look at rather than asserting. The wait is a text no screen shows, waited
 # for in full.
 - waitForAnimationToEnd:
@@ -155,23 +124,12 @@ appId: au.org.sow.theshed
     timeout: 2500
     optional: true
 - takeScreenshot: "${OUT}/check-plains-metro-1-350"
-# Back to the Garden, so the fighter is saved there.
-- tapOn:
-    point: "91%, 89%"
-- waitForAnimationToEnd:
-    timeout: 3000
-- takeScreenshot: "${OUT}/check-plains-metro-leave"
-- tapOn:
-    point: "56%, 50%"
-- extendedWaitUntil:
-    visible:
-      id: world-title
-    timeout: 30000
+# Signed out from The Metro 1 itself, not from the Garden: the World saves the fighter where it is, so the next run on
+# this backend starts in The Metro 1 again. Wait for the sign-out to show before the admin's sign-in link, which
+# otherwise can land while the World is still closing (both runs here, 10 Dec).
 - openLink: "theshedmobile://e2e-auth?signout=1"
 - waitForAnimationToEnd:
     timeout: 8000
-# Signed out from the Garden, the World tidies up as it closes: wait for the sign-out to show before the admin's
-# sign-in link, which otherwise can land while it is still going (both runs here, 10 Dec).
 - openLink: "theshedmobile://org"
 - extendedWaitUntil:
     visible: "Sign in"

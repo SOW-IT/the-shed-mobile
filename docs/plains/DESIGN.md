@@ -2900,8 +2900,8 @@ where it differs.
 
 - **The map** (`metro1`, "The Metro 1", Lv. 65-67): a station platform 30 by 16 (`drawnLayout`, round 1), walls at two
   corners, one line across it east to west (`tracks`, 2.5 wide at plan z 7). In by stairs at The Desert 3's north-west
-  (`SINK.at(8, 0.6)`), which open at Lv. 65 as any hunting map's gate does (`tooLowFor`); The Metro 1's own way out is
-  the same stairs, up. 20 kills a minute at most, no trees.
+  (`SINK.at(8, 0.6)`), which take anyone, as every gate has since Q89 (6 Dec), with "Your level is too low for this
+  area" over them below Lv. 65; The Metro 1's own way out is the same stairs, up. 20 kills a minute at most, no trees.
 - **The tunnel rat** (Lv. 66, 17,000 HP, touch 135-151, 1,670 EXP): scurries (`gait: "scurry"`, a dash, a pause, a
   shorter dash, a sniff) and bites. Spoil: the Chewed ticket. Quests "Mind the gap" (15), "Rat run" (30) and "End of
   the line" (48). Drops Railsteel (`gearDropsAt`, Lv. 65 up).
@@ -2917,9 +2917,13 @@ where it differs.
   `run-over` event for a monster it hits (a damage number). A fighter's hit is the `hurt` event, with `train: true`.
 - **The World map**: The Metro 1 isn't on it yet (`OFF_MAP`): the board has no sea for a Metro panel. See the plan's
   "The maps". The World map opens from The Metro 1 with no "You are here".
-- **Older apps** never reach it: their bundle has no `metro1`, so The Desert 3's stairs aren't drawn and can't be
-  walked through, and Convex's `world.travel` only takes them where their app can go. Nothing they're sent changes:
-  the room sends `trains` only on The Metro 1, and `run-over` only there.
+- **Older apps** can't go in: their bundle has no `metro1`, so The Desert 3's stairs aren't drawn, and though the room
+  counts down on them for anyone (Q89), an older phone's own `portalAt` finds no gate there and never travels. Nothing they're sent changes: the room sends `trains` only on The
+  Metro 1, and `run-over` only there. **One way they can end up there**, as with every map before it: someone who leaves
+  the World in The Metro 1 on a newer app or the web and then opens an older bundle is put back there by `world.join`
+  (`cameBackTo`), which doesn't know the app's version. The older bundle reads the unknown place as the Garden
+  (`placeFrom`) while the server has it in The Metro 1, until it travels. Fixing that means `join` taking the app's
+  version, for every new map, in its own PR.
 - **Stand-in art** (`scripts/plains-metro-art.mjs`, drawn, not painted): the field, the rat and its dying frame, the
   Chewed ticket and the train.
 - **Schema**: none. No Convex function added, removed or renamed; `metro1` joins `PLACES` and `PORTALS`.

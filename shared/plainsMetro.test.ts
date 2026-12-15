@@ -18,8 +18,10 @@ import {
   PLAINS,
   questsOn,
   recommendedLabel,
+  PORTAL_STAND_MS,
   STEP_MS,
   TRACK_WIDTH,
+  tooLowFor,
   TRAIN_GAP_MS,
   TRAIN_HURT_SHARE,
   TRAIN_MONSTER_SHARE,
@@ -102,6 +104,25 @@ describe("The Metro 1 (docs/plains/plans/metro.md, build plan, 2)", () => {
     expect(arrivalSpot("metro1", "desert3").z).toBeGreaterThan(TRACK.maxZ);
   });
 
+  test("the stairs take anyone down, a Lv. 1 too: a gate opens at any level, only teleport needs Lv. 65 (Daniel, 6 Dec, Q89)", () => {
+    const into = PLAINS.desert3.portals.find((p) => p.to === "metro1");
+    if (!into) throw new Error("The Desert 3 has stairs");
+    const portalAfter = (level: number) => {
+      const field = newField("desert3", START, 5);
+      field.monsters = [];
+      field.respawns = [];
+      addFighter(field, newFighter("me", { level, exp: 0 }, { x: into.x, z: into.z + 1.2 }, field.now));
+      const f = field.fighters.me;
+      const events: FieldEvent[] = [];
+      // Walks onto the stairs itself (a push never starts the wait), then stands there.
+      f.input = { stick: null, walkTo: { x: into.x, z: into.z }, attack: false };
+      for (let t = 0; t < PORTAL_STAND_MS + 3000; t += STEP_MS) events.push(...advance(field, field.now + STEP_MS));
+      return events.filter((e) => e.kind === "portal");
+    };
+    for (const level of [1, 64, 65]) expect(portalAfter(level), `Lv. ${level}`).toContainEqual({ kind: "portal", fighter: "me", to: "metro1" });
+    expect([tooLowFor(64, "metro1"), tooLowFor(65, "metro1")]).toEqual([true, false]);
+  });
+
   test("one line, 2.5 units wide, edge to edge across the middle, with a platform of open ground on each side", () => {
     const { edges } = PLAINS.metro1.layout;
     expect(PLAINS.metro1.tracks).toHaveLength(1);
@@ -143,10 +164,18 @@ describe("The Metro's trains (docs/plains/plans/metro.md, \"Trains\")", () => {
     advance(field, first + TRAIN_PASS_MS - STEP_MS);
     expect(trainsSeen(field)).toEqual({ "0": first });
     advance(field, first + TRAIN_PASS_MS);
-    const next = field.trains?.[0].at ?? 0;
-    expect(next - field.now).toBeGreaterThanOrEqual(TRAIN_GAP_MS.min);
-    expect(next - field.now).toBeLessThanOrEqual(TRAIN_GAP_MS.max);
     expect(trainsSeen(field)).toBeNull();
+    // From one train's coming to the next's, over many trains: 20 to 30 s, and the warning never starts before the last
+    // has passed.
+    let last = first;
+    for (let n = 0; n < 30; n++) {
+      const next = field.trains?.[0].at ?? 0;
+      expect(next - last).toBeGreaterThanOrEqual(TRAIN_GAP_MS.min);
+      expect(next - last).toBeLessThanOrEqual(TRAIN_GAP_MS.max);
+      expect(next - TRAIN_WARN_MS).toBeGreaterThan(last + TRAIN_PASS_MS);
+      advance(field, next + TRAIN_PASS_MS);
+      last = next;
+    }
     // A map with no tracks has no trains.
     expect(newField("caverns1", START, 9).trains).toBeUndefined();
   });
@@ -227,14 +256,18 @@ describe("The Metro's trains (docs/plains/plans/metro.md, \"Trains\")", () => {
     const hitBefore = station(BESIDE);
     hitBefore.monsters = [{ ...rat(ON_LINE, 100), damage: { me: 5000 } }];
     const paid = toTrain(hitBefore).find((e) => e.kind === "kill");
-    expect(paid).toMatchObject({ kind: "kill", monster: RAT, monsterKind: "tunnel-rat", exp: { me: MONSTERS["tunnel-rat"].exp } });
+    expect(paid).toMatchObject({ kind: "kill", monster: RAT, monsterKind: "tunnel-rat" });
+    expect(paid?.kind === "kill" ? paid.exp : null).toEqual({ me: MONSTERS["tunnel-rat"].exp });
     expect(hitBefore.monsters.some((m) => m.id === RAT)).toBe(false);
     expect(hitBefore.owed).toEqual(["tunnel-rat"]);
 
     const untouched = station(BESIDE);
     untouched.monsters = [rat(ON_LINE, 100)];
     const events = toTrain(untouched);
-    expect(events.find((e) => e.kind === "kill")).toMatchObject({ kind: "kill", monster: RAT, exp: {} });
+    const kill = events.find((e) => e.kind === "kill");
+    expect(kill).toMatchObject({ kind: "kill", monster: RAT });
+    // Exactly nothing: a subset match would take `{ me: 1670 }` for `{}` (CodeRabbit on #967).
+    expect(kill?.kind === "kill" ? kill.exp : null).toEqual({});
     expect(events.some((e) => e.kind === "spoil" || e.kind === "gear")).toBe(false);
   });
 

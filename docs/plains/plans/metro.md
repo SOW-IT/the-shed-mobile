@@ -81,9 +81,8 @@ boss map a loop of track, two `spurs` ending in buffer stops, and two `levers`.
 - **Tracks are walkable ground.** Standing on one is safe until its signal turns red. Monsters walk over them too.
 - **The Desert 3's end**: a stairway down at about (8, 0.6) of The Sink, between its north-west mesa and the road
   round the bowl. It is the map's second gate; The Sink keeps its shape.
-- **Teleport** needs Lv. 65, 67, 70 and 73 (`levelToEnter`, the first number of each band). So does a gate, as every
-  hunting map's has since 5 Dec (`tooLowFor`): The Desert 3's stairs read "Reach Lv. 65 to go through" below it. (This
-  line first said a gate takes anyone, which was wrong; corrected in PR 2.)
+- **Teleport** needs Lv. 65, 67, 70 and 73 (`levelToEnter`, the first number of each band); a gate takes anyone
+  (Daniel, 6 Dec, Q89), with "Your level is too low for this area" over it below Lv. 65.
 - **The World map**: The Metro goes in the "Underground" inset The Caverns have, as a line of four stations with a
   railway between them, joined to The Desert 3's spot. **As built in PR 2 it isn't on the World map yet** (question
   for Daniel in that PR): The Caverns' four maps and the camp fill the inset, and the board has no sea left the size of

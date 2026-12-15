@@ -3644,7 +3644,8 @@ const runTrains = (field: Field, events: FieldEvent[]) => {
       train.struck = true;
       trainHits(field, track, events);
     }
-    if (train.struck && field.now >= train.at + TRAIN_PASS_MS) field.trains[i] = { at: nextTrainAt(field, field.now) };
+    // 20 to 30 s from this train's coming, not from its passing, so the gap between trains is the gap (CodeRabbit on #967).
+    if (train.struck && field.now >= train.at + TRAIN_PASS_MS) field.trains[i] = { at: nextTrainAt(field, train.at) };
   }
 };
 
@@ -5402,7 +5403,7 @@ export const spot2 = (at: Spot): Spot => ({ x: round2(at.x), z: round2(at.z) });
  */
 const standOnPortal = (field: Field, f: Fighter, events: FieldEvent[]) => {
   const portal = portalAt(field.map, spot2(f));
-  // A portal into a map above your level doesn't take you (the phone says why): nothing counts down on it.
+  // A portal takes you at any level (Daniel, 6 Dec, Q89): only the World map's teleport needs the map's level.
   if (!portal) {
     f.portalSince = null;
     return;
