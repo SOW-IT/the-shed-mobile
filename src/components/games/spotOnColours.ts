@@ -5,10 +5,8 @@ export const spotOnColours = {
   play: "#1B2440",
   /** The clue-giver's secret screen: a different colour, so a glance says "don't look". */
   secret: "#3A1D5C",
-  /** The cover after "Hide it", and the other team's call. */
+  /** The pass screen, where the spot is still covered. */
   cover: "#0F5257",
-  /** The cover once the spot is hidden: darker, the spot locked away. */
-  hidden: "#0A393D",
   word: "#FFFFFF",
   hint: "rgba(255, 255, 255, 0.78)",
   faint: "rgba(255, 255, 255, 0.45)",
@@ -26,6 +24,18 @@ export const spotOnColours = {
   band4: "#FF9500",
   onBand: "#3A2600",
   needle: "#FFFFFF",
+  /** The needle's dark edge, so it shows on the palest band. */
+  needleShade: "rgba(0, 0, 0, 0.45)",
+  /** The dial's ring, its hub, and its face inside the rim. */
+  bezel: "#0B1022",
+  face: "#18214A",
+  /** The cover over the face while the spot is hidden. */
+  lid: "#0E4A4F",
+  /** The scale's words on their solid coloured boxes. */
+  onEnd: "#10192E",
+  /** Lock it in's edge, and its edge after an early let-go. */
+  holdEdge: "rgba(255, 198, 74, 0.55)",
+  early: "#FF8A65",
   bandEdge: "rgba(58, 38, 0, 0.35)",
   tick: "rgba(22, 30, 58, 0.42)",
   shadow: "#000000",

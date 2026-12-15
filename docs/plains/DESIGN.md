@@ -2958,6 +2958,17 @@ where it differs.
   iOS half starts in The Metro 1 (seeded there, then signed out from there each run) and photographs it every 2.5 s
   for 35 s, failing if the World puts it anywhere else.
 
+## A quest for each level an area spans, and more quest EXP (15 Dec 2026, `feat/plains-quest-count`)
+
+Daniel, 15 Dec 9:58pm: "for areas that span 4 levels, like ruins, have 4 quests / for areas that span 5 levels, have 5 quests / and overall let quests give more exp, and taper off at 35% instead of lower before".
+
+- **How many**: as many quests as the map's band spans (`recommended` high minus low), never under three (5 Dec's "3 quests per sign post"; the orchestrator, 15 Dec: nothing is removed). The Ruins 1 to 3 and The Mountains 1 to 3 (4 levels) get a fourth; The Desert 1 to 3 and The Caverns 2 to 4 (5 levels) a fourth and a fifth. The Plains 1, The Caverns 1 and The Metro 1 (2 levels) and The Beach 1 and 2 (1) keep three. `shared/plains.test.ts` checks the rule on every map.
+- **The new quests** follow the third: 54 kills, then 66 (36 and 18, then 44 and 22 of a two-kind map; 27/18/9, then 33/22/11 of a three-kind cavern). A kill on one earns at least what it does on the third (48 kills for 1.2² of the first quest; these 1.2³ and 1.2⁴), so a fourth or fifth never makes a level slower.
+- **Coins**: an area pays no more all told than its three quests did (Fable on #974: quest coins had just been cut 30%). Each quest's place on the map's ladder is scaled to that total, rounded down, at least 1, so every quest on these signposts pays less than before: The Ruins 1 3 / 4 / 5 / 5 (was 5 / 6 / 7), The Desert 3 6 / 6 / 6 / 6 / 7 (was 11 / 11 / 12). All quests together pay 456 coins, 25 fewer than the 481 before.
+- **EXP** (`questBarShare`): `35% + 55% / (1 + (L - 1) / 6)` of `questBar` (the bar before the 0.8 cut), was `24% + 48% / ...`. The cap on a first quest (`QUEST_MOST_KILLS`) goes from 39 to 52 kills' worth. Two limits on what is really paid, of `expToNext` at the map's middle level (Fable on #974): a first quest pays **at least 35%** (`QUEST_PAID_FLOOR`; the kill cap had held The Desert 3 to 21%), and **no quest pays more than one bar** (Snail trouble had paid 105%). Paid share of a first quest: The Plains 1 100% (84% before), The Forest 1 69% (52%), The Highlands 3 48% (36%), and 35% from The Ruins 3 up (16% to 27% before).
+- **A level with its quests done**, kills of the map's middle level to level up: The Plains 1 12 (unchanged: its three quests pay 95 each, one bar, 285 all told as before), The Forest 1 30 to 25, The Highlands 3 43 to 36, The Ruins 2 53 to 46, The Mountains 3 70 to 54, The Desert 3 99 to 62, The Caverns 4 94 to 61.
+- **Old apps**: the app lists quests from its own `QUESTS`, so one without this release shows three on each signpost and skips the new ids in a saved profile; Convex and the room pay `questExp` and the coins from the new code to everyone.
+
 ## The Metro 2 as built (16 Dec 2026, `feat/plains-metro-2`)
 
 PR 3 of `docs/plains/plans/metro.md`'s build plan, which named The Metro 2 and 3 together; it is The Metro 2 alone,
@@ -2995,6 +3006,10 @@ with The Metro 3 the next PR, as The Caverns came a map at a time. The plan's "A
   own `portalAt` never travels through it; and they never reach The Metro 1 anyway. Nothing new is sent on other maps.
 - **Stand-in art** (`scripts/plains-metro-art.mjs`, `--only` draws just the named pictures): the field, the moth and the
   eel (standing, beaten, and the eel's eyes), Moth dust, Eel fin and the north-south train.
+- **Light** (`FIELD_LIGHT`, #972's layer): `junction-light.png` (`scripts/plains-light.mjs`, "junction"), a row of
+  lights on each of the four platforms, clear of both lines and their signals, in The Metro 1's colours.
+- **After #974**: The Metro 2 spans 3 levels, so its signpost keeps three quests and its coins; their EXP follows the new
+  `questBarShare` (152,090, 182,510 and 219,010).
 - **Schema**: none. `metro2` joins `PLACES`, `FIELD_PLACES` and `PORTALS`.
 - **Checks**: `plains-metro-2` (web) starts a seeded Lv. 68 Warrior in The Metro 2 (it was last there, `METRO_TWO_LAST`),
   sees both lines' signals, the three kinds and an eel in each grate, stands by a grate until its eel lunges out and

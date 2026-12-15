@@ -8,6 +8,41 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.155] - 2026-12-16
+
+### Changed
+- Spot On's scale is now a dial: a half circle like a speedometer, with the scale's words in coloured boxes under its two ends. The group turns a needle from the hub to where they think the spot is.
+- Spot On's target is narrower: its five bands together cover a quarter of the dial (the 4 is within 2 of the spot, the 3 within 7, the 2 within 12).
+- Spot On's pass screen shows this turn's scale on the dial, with the spot covered until the clue-giver taps "I'm …: show me the spot".
+- Spot On has no "Start guessing" step: after "Hide it" the group is straight on the dial, under a banner telling the clue-giver to say the clue and pass the phone.
+- Lock it in in Spot On is held for 3 seconds: a bar fills and counts down, with a haptic tick each second and a buzz when it locks. Let go early and it says to hold for 3 seconds.
+- The setup's button in Spot On just says Start.
+
+### Fixed
+- A scale's long word in Spot On no longer breaks mid-word ("Undercooke-d"): it shrinks to fit, wrapping only between words.
+
+## [2.17.154] - 2026-12-16
+
+### Changed
+- Sunlight dapples The Plains, trees and monsters cast softer shadows, and lit crystals glow in the Caverns. Health bars and skill buttons stand out against the scenery.
+
+## [2.17.153] - 2026-12-16
+
+### Added
+- The Plains: The Ruins and The Mountains have a fourth quest on each signpost, and The Desert and The Caverns 2 to 4 a fourth and a fifth: an area now has a quest for each level it spans, never under three. An area's quests share the coins its three paid, so each pays a little less.
+
+### Changed
+- The Plains: quests give more EXP. A first quest now pays at least 35% of a level on every map (The Desert 3's paid 16%), and no quest pays more than a whole level.
+
+## [2.17.152] - 2026-12-16
+
+### Added
+- The Metro 1, the first map of The Metro, the underground railway under The Desert, for Lv. 65 to 67: go down the
+  new stairs in The Desert 3. Tunnel rats live there, with three signpost quests and the Chewed ticket.
+- Trains on The Metro's line, one every 20 to 30 seconds: the signals turn red and the track glows red just before
+  one comes. A train takes a fifth of your HP (never your last), throws you off the line, takes 30% off any monster it
+  catches, and a monster it finishes is yours if you hurt it most.
+
 ## [2.17.151] - 2026-12-15
 
 ### Changed

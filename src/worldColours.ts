@@ -53,8 +53,8 @@ export const worldColours = {
   gold: { light: "#F6D365", text: "#B07A10" },
   /** The garden's sky and lawn, behind the Games list outside the World. */
   sky: "#CDE9EC",
-  lawn: "#A8D58C",
-  stripe: "#B4DC99",
+  lawn: "#80C68B",
+  stripe: "#93D18B",
   /** Crossing's own few, over that lawn: its score bar's ink, its pills, and its Go back button (a ride-on mower's red). */
   crossing: {
     ink: "#1F3A33",

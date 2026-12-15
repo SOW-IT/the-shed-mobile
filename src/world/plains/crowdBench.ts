@@ -1,4 +1,4 @@
-import { HIT_AT_MS, MONSTERS, SWING_MS } from "../../../shared/plains";
+import { HIT_AT_MS, MONSTERS, SWING_MS, TRAIN_PASS_MS, TRAIN_WARN_MS, type PlainsMap } from "../../../shared/plains";
 import { darkTestView } from "./darkTest";
 import type { FieldView } from "./usePlainsRoom";
 
@@ -7,7 +7,13 @@ const LAP_MS = 6000;
 const WARMUP_MS = 3000;
 const SAMPLE_MS = 2 * LAP_MS;
 const EPOCH = 10_000_000;
-export const crowdView = (elapsed: number, fight: boolean): FieldView => {
+// One train per lap. Its nose reaches the tunnel after the warning, then the lane clears.
+const trainAt = (elapsed: number) => {
+  const phase = elapsed % LAP_MS;
+  return phase < TRAIN_WARN_MS + TRAIN_PASS_MS ? { "0": EPOCH + elapsed - phase + TRAIN_WARN_MS } : undefined;
+};
+
+export const crowdView = (elapsed: number, fight: boolean, map: PlainsMap = "ruins3"): FieldView => {
   const now = EPOCH + elapsed;
   const view = darkTestView("alone", now, false);
   const turn = elapsed * 2 * Math.PI / LAP_MS;
@@ -19,6 +25,7 @@ export const crowdView = (elapsed: number, fight: boolean): FieldView => {
   const heading = fight ? target * Math.PI / 2 : Math.atan2(2 * Math.cos(turn), -Math.sin(turn));
   return {
     ...view,
+    ...(map === "metro1" ? { trains: trainAt(elapsed) } : {}),
     me: { ...view.me, walking: true, x, z, heading, swingAt: fight ? swing : null, lockedOn: fight ? target : null },
     monsters: fight ? Array.from({ length: 16 }, (_, i) => {
       const base = view.monsters[i % 4];

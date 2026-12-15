@@ -357,6 +357,29 @@ export const SPOIL_ART: Record<SpoilId, ImageSourcePropType> = {
   "eel-fin": require("../../../assets/images/plains/eel-fin.png") as ImageSourcePropType,
 };
 
+export const FOOT_SHADE = require("../../../assets/images/plains/foot-shade.png") as ImageSourcePropType;
+
+const meadow = require("../../../assets/images/plains/meadow-light.png") as ImageSourcePropType;
+const forest = require("../../../assets/images/plains/forest-light.png") as ImageSourcePropType;
+const frost = require("../../../assets/images/plains/frost-light.png") as ImageSourcePropType;
+const sand = require("../../../assets/images/plains/sand-light.png") as ImageSourcePropType;
+
+// The Caverns have their own moving lights. Keep the daylight layer out
+// of both the unlit ground and the windows cut into it.
+export const FIELD_LIGHT: Record<PlainsMap, ImageSourcePropType | null> = {
+  plains1: meadow, plains2: meadow, plains3: meadow,
+  forest1: forest, forest2: forest, forest3: forest,
+  beach1: sand, beach2: sand,
+  highlands1: meadow, highlands2: meadow, highlands3: meadow,
+  ruins1: sand, ruins2: sand, ruins3: sand,
+  mountains1: frost, mountains2: frost, mountains3: frost,
+  desert1: sand, desert2: sand, desert3: sand,
+  outpost: frost, cavecamp: null,
+  metro1: require("../../../assets/images/plains/station-light.png") as ImageSourcePropType,
+  metro2: require("../../../assets/images/plains/junction-light.png") as ImageSourcePropType,
+  caverns1: null, caverns2: null, caverns3: null, caverns4: null,
+};
+
 export const FIELD_ART: Record<PlainsMap, ImageSourcePropType> = {
   plains1: require("../../../assets/images/plains/field-plains-1.jpg") as ImageSourcePropType,
   plains2: require("../../../assets/images/plains/field-plains-2.jpg") as ImageSourcePropType,

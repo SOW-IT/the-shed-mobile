@@ -11,6 +11,7 @@ import { depthOf, inView, TILT, type PlainsCamera } from "./plainsCamera";
 import type { FieldView } from "./usePlainsRoom";
 
 const EDGE_ART = require("../../../assets/images/plains/light-edge.png") as ImageSourcePropType;
+const CRYSTAL_HALO = require("../../../assets/images/plains/crystal-halo.png") as ImageSourcePropType;
 const CRYSTAL_ART = require("../../../assets/images/plains/dark-crystal.png") as ImageSourcePropType;
 const CRYSTAL_LIT_ART = require("../../../assets/images/plains/dark-crystal-lit.png") as ImageSourcePropType;
 
@@ -218,7 +219,15 @@ const CrystalArt = memo(function CrystalArt({ cam, lamp, lit }: { cam: PlainsCam
   const height = width * CRYSTAL_ASPECT;
   // A step behind anyone level with it: someone beside a crystal stands in front of it, not under it.
   const art: ImageStyle = { position: "absolute", left: at.x - width / 2, top: at.y - height * 0.95, width, height, zIndex: depthOf(lamp.z) - 1 };
-  return <Image source={lit ? CRYSTAL_LIT_ART : CRYSTAL_ART} style={art} testID={lit ? "plains-crystal-lit" : "plains-crystal"} />;
+  return (
+    <>
+      {lit ? (
+        <Image pointerEvents="none" source={CRYSTAL_HALO} resizeMode="stretch"
+          style={{ ...art, left: at.x - width * 1.25, top: at.y - height * 1.3, width: width * 2.5, height: height * 1.7 }} />
+      ) : null}
+      <Image source={lit ? CRYSTAL_LIT_ART : CRYSTAL_ART} style={art} testID={lit ? "plains-crystal-lit" : "plains-crystal"} />
+    </>
+  );
 });
 
 /** The crystals themselves, among the trees and monsters. One that isn't lit is drawn dim but whole: you have to find it to hit it. */

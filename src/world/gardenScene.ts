@@ -239,9 +239,9 @@ export const buildGarden = (cam: Camera): Scene => {
   // The far slopes sit behind the lawn, outside the walkable courtyard.
   g.groundDisc(-16, -12, 23, 29, garden.farHill);
   g.groundDisc(17, -10, 22, 28, garden.nearHill);
-  g.groundDisc(0, -2, 34, 34, garden.meadow);
+  g.groundDisc(0, -2, 34, 34, garden.lawn);
   for (let z = -16; z <= 10; z += 2) {
-    g.groundQuad([[-9, z - 0.5], [9, z - 0.5], [9, z + 0.5], [-9, z + 0.5]], garden.sunlitGrass);
+    g.groundQuad([[-9, z - 0.5], [9, z - 0.5], [9, z + 0.5], [-9, z + 0.5]], garden.stripe);
   }
   // Break the mowing stripes with pools of light through the trees.
   for (const [x, z, size] of [[-2, -7, 1.8], [2, -5, 1.3], [1, 2, 2.4], [-2, 5, 1.7]]) {
@@ -273,7 +273,7 @@ export const buildGarden = (cam: Camera): Scene => {
   g.groundDisc(-3.35, 1.92, 1.13, 0.76, garden.pool);
   for (const [x, z] of [[-3.4, 1.8], [-2.3, 2.7], [-3.1, 2.9]]) {
     g.groundDisc(x - 0.05, z - 0.06, 0.3, 0.28, garden.shadow);
-    g.groundDisc(x, z, 0.26, 0.24, garden.canopySun);
+    g.groundDisc(x, z, 0.26, 0.24, garden.canopyLight);
   }
   // The picnic blanket, front right.
   for (let i = 0; i < 4; i++) {
@@ -294,8 +294,8 @@ export const buildGarden = (cam: Camera): Scene => {
   const trees = [...TREES].sort((p, q) => depthOf(cam, p[0], p[1]) - depthOf(cam, q[0], q[1])).reverse();
   for (const [x, z, s] of trees) {
     b.cylinder(x, z, 0, 1.6 * s, 0.22 * s, 0.16 * s, garden.trunk);
-    b.ball([x, 2.2 * s, z], 1.15 * s, garden.canopyShade, { ink: 0.06 });
-    b.ball([x + 0.6 * s, 2.9 * s, z + 0.2], 0.75 * s, garden.canopySun, { ink: 0.05 });
+    b.ball([x, 2.2 * s, z], 1.15 * s, garden.canopy, { ink: 0.06 });
+    b.ball([x + 0.6 * s, 2.9 * s, z + 0.2], 0.75 * s, garden.canopyLight, { ink: 0.05 });
   }
   const hedges: [number, number, number, number, number][] = [
     [-3.2, -12, 3.6, 1.1, 1.1],
@@ -307,7 +307,7 @@ export const buildGarden = (cam: Camera): Scene => {
   ];
   const backParts: { depth: number; draw: () => void }[] = hedges.map(([x, z, w, d, h]) => ({
     depth: depthOf(cam, x, z + d / 2),
-    draw: () => b.box(x, h / 2, z, w, h, d, garden.boxwood, 0.05),
+    draw: () => b.box(x, h / 2, z, w, h, d, garden.hedge, 0.05),
   }));
   backParts.push({
     depth: depthOf(cam, 0, -11.9),

@@ -390,6 +390,7 @@ export const IronWallGlow = ({ cam, at, now }: { cam: PlainsCamera; at: Spot; no
 
 export const CritSpark = ({ x, y, size }: { x: number; y: number; size: number }) => (
   <View pointerEvents="none" style={[styles.spark, { left: x - size / 2, top: y - size / 2, width: size, height: size }]} testID="plains-crit-spark">
+    <View style={[styles.sparkHalo, { width: size, height: size, borderRadius: size / 2 }]} />
     <View style={[styles.sparkRay, { width: size, height: size / 5, top: (size * 2) / 5 }]} />
     <View style={[styles.sparkRay, { width: size / 5, height: size, left: (size * 2) / 5 }]} />
     <View style={[styles.sparkCore, { width: size / 2.5, height: size / 2.5, left: size * 0.3, top: size * 0.3, borderRadius: size / 5 }]} />
@@ -537,6 +538,7 @@ const styles = StyleSheet.create({
   aura: { position: "absolute", borderWidth: 2 },
   wall: { position: "absolute", borderWidth: 2, borderColor: colours.wallEdge, backgroundColor: colours.wallGlow },
   spark: { position: "absolute" },
+  sparkHalo: { position: "absolute", backgroundColor: colours.burstGlow },
   sparkRay: { position: "absolute", backgroundColor: colours.crit, borderRadius: 2 },
   sparkCore: { position: "absolute", backgroundColor: colours.critCore },
 });

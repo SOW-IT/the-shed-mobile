@@ -258,6 +258,7 @@ try {
   await page.getByTestId("plains-keeper-wilfred-camp").waitFor({ state: "attached" });
   await page.getByTestId("plains-minimap-portal-caverns1").waitFor({ state: "attached" });
   await page.getByTestId("plains-minimap-portal-caverns2").waitFor({ state: "attached" });
+  await expect(page, "the underground Lantern Camp has no daylight layer", (await page.getByTestId("plains-field-light").count()) === 0);
   await page.screenshot({ path: `${OUT}/plains-cave-camp.png` });
 
   await openShop(page);

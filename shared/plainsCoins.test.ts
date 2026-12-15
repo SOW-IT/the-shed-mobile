@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { MONSTERS, PLAINS, PLAINS_MAPS, QUEST_IDS, QUESTS, spoilPrice, type PlainsMap } from "./plains";
+import { MONSTERS, PLAINS, PLAINS_MAPS, QUEST_IDS, QUESTS, questsOn, spoilPrice, type PlainsMap, type QuestId } from "./plains";
 import { CLASS_QUEST_COINS } from "./plainsJobs";
 
 /**
@@ -43,6 +43,19 @@ const AREA_DROP: Record<PlainsMap, 1 | 2 | null> = {
  * never below 1 for a quest that pays: a quest paying 1 can't go lower and still pay.
  */
 const questCoinCut = (coins: number) => (coins === 0 ? 0 : Math.max(1, Math.floor((7 * coins) / 10)));
+
+/**
+ * What a quest pays once an area has more than three (15 Dec, Fable on #974): the area's coins all told stay at or under
+ * its first three's after the cuts, each quest scaled to that from its own cut coins, rounded down, at least 1.
+ */
+const questCoinSpread = (id: QuestId) => {
+  const here = questsOn(QUESTS[id].map);
+  const cut = (quest: QuestId) => questCoinCut(QUEST_COINS[quest][1]);
+  if (here.length <= 3) return cut(id);
+  const before = here.slice(0, 3).reduce((sum, quest) => sum + cut(quest), 0);
+  const ladder = here.reduce((sum, quest) => sum + cut(quest), 0);
+  return Math.max(1, Math.floor((cut(id) * before) / ladder));
+};
 
 /** Each quest's coins before 10 Dec, after that cut (Math.floor(before * 0.7)), and after 15 Dec's (questCoinCut). */
 const QUEST_COINS: Record<string, readonly [before10Dec: number, before15Dec: number, now: number]> = {
@@ -124,6 +137,26 @@ const QUEST_COINS: Record<string, readonly [before10Dec: number, before15Dec: nu
   "mind-the-gap": [24, 16, 11],
   "rat-run": [26, 18, 12],
   "end-of-the-line": [27, 18, 12],
+  // 15 Dec: a fourth quest where an area spans 4 levels and a fifth where it spans 5, after both cuts. Each goes on up
+  // its map's ladder above (by 1, then 2, as the maps before them did) and takes both cuts.
+  "things-that-go-bump": [16, 11, 7],
+  "its-a-wrap": [18, 12, 8],
+  "stone-cold": [19, 13, 9],
+  "lone-wolf": [21, 14, 9],
+  "talons-out": [22, 15, 10],
+  abominable: [24, 16, 11],
+  "sand-in-your-boots": [24, 16, 11],
+  "desert-storm": [26, 18, 12],
+  "the-worm-turns": [26, 18, 12],
+  "bone-yard": [27, 18, 12],
+  "heat-wave": [27, 18, 12],
+  mirage: [29, 20, 14],
+  "tunnel-vision": [26, 18, 12],
+  "down-the-hole": [27, 18, 12],
+  "crystal-clear": [27, 18, 12],
+  "shell-shock": [29, 20, 14],
+  "tangled-web": [29, 20, 14],
+  "into-the-web": [30, 21, 14],
   // The Metro 2, the same way: one step up The Metro 1's ladder at each.
   "moths-to-the-lamp": [26, 18, 12],
   "change-here": [27, 18, 12],
@@ -156,6 +189,19 @@ describe("Plains coins (Daniel, 10 and 15 Dec 2026)", () => {
     expect(Math.floor(25 * 0.7)).toBe(17);
   });
 
+  test("15 Dec: an area with a fourth or fifth quest pays no more coins all told than its first three did, and none falls along a signpost", () => {
+    for (const map of PLAINS_MAPS) {
+      const here = questsOn(map);
+      const paid = here.reduce((sum, id) => sum + QUESTS[id].coins, 0);
+      const before = here.slice(0, 3).reduce((sum, id) => sum + QUEST_COINS[id][2], 0);
+      expect(paid, map).toBeLessThanOrEqual(before);
+      if (here.length > 3) expect(paid, map).toBeGreaterThanOrEqual(before - here.length);
+      for (let i = 1; i < here.length; i++) expect(QUESTS[here[i]].coins, here[i]).toBeGreaterThanOrEqual(QUESTS[here[i - 1]].coins);
+    }
+    expect(questsOn("ruins1").map((id) => QUESTS[id].coins)).toEqual([3, 4, 5, 5]);
+    expect(questsOn("desert3").map((id) => QUESTS[id].coins)).toEqual([6, 6, 6, 6, 7]);
+  });
+
   test("15 Dec: every quest pays 70% of its 10 Dec coins, rounded down, at least 1, and the class quest too", () => {
     expect(questCoinCut(5)).toBe(3);
     expect(questCoinCut(4)).toBe(2);
@@ -164,14 +210,18 @@ describe("Plains coins (Daniel, 10 and 15 Dec 2026)", () => {
     for (const id of QUEST_IDS) {
       const [, before, now] = QUEST_COINS[id];
       expect(now, id).toBe(questCoinCut(before));
-      expect(QUESTS[id].coins, id).toBe(now);
+      expect(QUESTS[id].coins, id).toBe(questCoinSpread(id));
     }
     // Every paying quest is cut, but for the one that paid 1 and so stays at 1.
-    expect(QUEST_IDS.filter((id) => QUESTS[id].coins > 0 && QUESTS[id].coins === QUEST_COINS[id][1])).toEqual(["more-snail-trouble"]);
+    expect(QUEST_IDS.filter((id) => QUESTS[id].coins > 0 && QUESTS[id].coins >= QUEST_COINS[id][1])).toEqual(["more-snail-trouble"]);
     expect(QUEST_IDS.filter((id) => QUESTS[id].coins === 0)).toEqual(["snail-trouble", "feeling-blue", "stumped"]);
     const total = (at: 1 | 2) => QUEST_IDS.reduce((sum, id) => sum + QUEST_COINS[id][at], 0);
-    // 684 and 446 at the cut (#971), with The Metro 1's three since (52 and 35) and The Metro 2's (55 and 37).
-    expect([total(1), total(2)]).toEqual([684 + 52 + 55, 446 + 35 + 37]);
+    // 684 and 446 at the cut (#971), with The Metro 1's three since (52 and 35), 15 Dec's eighteen fourth and fifth
+    // quests (304 and 205) and The Metro 2's three (55 and 37).
+    expect([total(1), total(2)]).toEqual([684 + 52 + 304 + 55, 446 + 35 + 205 + 37]);
+    // Paid now: the 446 + 35 + 37 of the first three on every signpost, less the 25 the spread rounds away. More quests,
+    // no more coins.
+    expect(QUEST_IDS.reduce((sum, id) => sum + QUESTS[id].coins, 0)).toBe(446 + 35 + 37 - 25);
     expect(CLASS_QUEST_COINS).toBe(questCoinCut(17));
     expect(CLASS_QUEST_COINS).toBe(11);
   });

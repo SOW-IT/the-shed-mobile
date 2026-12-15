@@ -65,7 +65,7 @@ import { UpdateToPlay } from "./UpdateToPlay";
 import { useQuery } from "convex/react";
 import { api } from "../../../convex/_generated/api";
 
-import { FIELD_ART, MONSTER_ART as ART, SPOIL_ART, SPOIL_ASPECT } from "./plainsArt";
+import { FIELD_ART, FIELD_LIGHT, FOOT_SHADE, MONSTER_ART as ART, SPOIL_ART, SPOIL_ASPECT } from "./plainsArt";
 import { moveAim, MoveMark, MoveShot, poseClock } from "./MoveFx";
 import { Trains } from "./Trains";
 import { BobbingSignpostMark } from "./SignpostMark";
@@ -1484,7 +1484,7 @@ const SignpostView = memo(function SignpostView({ cam, sign, mark, now }: { cam:
   const board = { width: 1.5 * k, height: 0.42 * k };
   return (
     <View pointerEvents="none" style={[styles.origin, { zIndex: depthOf(sign.z) }]} testID={`plains-signpost-${sign.quests}`}>
-      <View style={[styles.shadow, { left: foot.x - 0.35 * k, top: foot.y - 0.07 * k, width: 0.7 * k, height: 0.14 * k, borderRadius: k }]} />
+      <Image source={FOOT_SHADE} resizeMode="stretch" style={{ position: "absolute", left: foot.x - 0.58 * k, top: foot.y - 0.14 * k, width: 1.1 * k, height: 0.28 * k }} />
       <View style={[styles.signPost, { left: foot.x - post.width / 2, top: foot.y - post.height, width: post.width, height: post.height }]} />
       <View style={[styles.signBoard, { left: foot.x - board.width / 2, top: foot.y - post.height - 0.1 * k, width: board.width, height: board.height, borderRadius: 0.06 * k }]}>
         <Text style={[styles.signText, { fontSize: Math.max(8, 0.15 * k) }]} numberOfLines={1}>
@@ -1507,7 +1507,14 @@ const FieldArt = memo(function FieldArt({ cam, map }: { cam: PlainsCamera; map: 
   const art = artOf(map);
   const topLeft = cam.project([art.minX, 0, art.minZ]);
   const bottomRight = cam.project([art.maxX, 0, art.maxZ]);
-  return <Image testID="plains-field-art" source={FIELD_ART[map]} style={{ position: "absolute", zIndex: GROUND_DEPTH, left: topLeft.x, top: topLeft.y, width: bottomRight.x - topLeft.x, height: bottomRight.y - topLeft.y }} />;
+  const light = FIELD_LIGHT[map];
+  const box = { position: "absolute", zIndex: GROUND_DEPTH, left: topLeft.x, top: topLeft.y, width: bottomRight.x - topLeft.x, height: bottomRight.y - topLeft.y } as const;
+  return (
+    <>
+      <Image testID="plains-field-art" source={FIELD_ART[map]} style={box} />
+      {light ? <Image testID="plains-field-light" source={light} resizeMode="stretch" style={box} /> : null}
+    </>
+  );
 });
 
 /**
@@ -2490,7 +2497,7 @@ const textShadow = { textShadowColor: colours.textShadow, textShadowOffset: { wi
 
 const styles = StyleSheet.create({
   deepSnow: { position: "absolute", backgroundColor: colours.deepSnow, borderWidth: 1.5, borderColor: colours.deepSnowEdge },
-  fill: { flex: 1, overflow: "hidden", backgroundColor: garden.lawn },
+  fill: { flex: 1, overflow: "hidden", backgroundColor: colours.fieldSpot },
   hidden: { opacity: 0 },
   stickRing: { position: "absolute", width: STICK_RADIUS * 2, height: STICK_RADIUS * 2, borderRadius: STICK_RADIUS, backgroundColor: colours.well, borderWidth: 1.5, borderColor: colours.ring },
   stickKnob: { position: "absolute", width: 40, height: 40, borderRadius: 20, backgroundColor: colours.knob },
@@ -2500,13 +2507,13 @@ const styles = StyleSheet.create({
   cardLink: { minHeight: 44, alignItems: "center", justifyContent: "center" },
   roundButton: { width: 44, height: 44, borderRadius: 22, backgroundColor: colours.glass, borderWidth: 1.5, borderColor: colours.ring, alignItems: "center", justifyContent: "center" },
   barsRoom: { position: "absolute", paddingTop: LEVEL_CHIP_HEADROOM },
-  bars: { flexDirection: "row", alignItems: "center", paddingTop: 6, paddingBottom: 4, paddingHorizontal: 10, borderRadius: 14, backgroundColor: colours.glass, borderWidth: 1, borderColor: colours.ring },
+  bars: { flexDirection: "row", alignItems: "center", paddingTop: 6, paddingBottom: 4, paddingHorizontal: 10, borderRadius: 14, backgroundColor: colours.glassDeep, borderWidth: 1, borderColor: colours.glassLight },
   classNotice: { position: "absolute" },
   partyRow: { position: "absolute", left: 0, right: 0, alignItems: "center" },
   partyToast: { position: "absolute", alignSelf: "center", top: 140, backgroundColor: colours.pill, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 6 },
   partyToastText: { color: hud.card, fontSize: 13, fontWeight: "800" },
   levelChipBox: { position: "absolute", left: 10 - LEVEL_CHIP_PAD, top: 0, paddingHorizontal: LEVEL_CHIP_PAD, alignItems: "flex-start" },
-  levelChip: { height: 16, paddingHorizontal: 7, borderRadius: 9, overflow: "hidden", backgroundColor: colours.pill, justifyContent: "center" },
+  levelChip: { height: 16, paddingHorizontal: 7, borderRadius: 9, overflow: "hidden", backgroundColor: colours.glassDeep, borderWidth: 1, borderColor: colours.exp, justifyContent: "center" },
   levelChipText: { lineHeight: 16, color: gold.light, fontSize: 11, fontWeight: "900", fontVariant: ["tabular-nums"] },
   barStack: { flex: 1, gap: 4 },
   barLine: { flexDirection: "row", alignItems: "center", gap: 5 },
@@ -2516,9 +2523,9 @@ const styles = StyleSheet.create({
   mapLevel: { color: gold.light, fontSize: 10, fontWeight: "900" },
   small: { color: hud.card, fontSize: 11, fontWeight: "800", ...textShadow },
   hpTrack: { flex: 1, height: 8, borderRadius: 4, backgroundColor: colours.track, overflow: "hidden" },
-  hpFill: { height: "100%", backgroundColor: colours.hp },
+  hpFill: { height: "100%", backgroundColor: colours.hp, borderTopWidth: 2, borderTopColor: colours.hpShine },
   expTrack: { flex: 1, height: 6, borderRadius: 3, backgroundColor: colours.track, borderWidth: 1, borderColor: tiles.line, overflow: "hidden" },
-  expFill: { height: "100%", backgroundColor: colours.exp },
+  expFill: { height: "100%", backgroundColor: colours.exp, borderTopWidth: 1, borderTopColor: colours.expShine },
   bagBox: { position: "absolute" },
   bag: { height: BAG_HEIGHT, paddingHorizontal: 8, borderRadius: 14, backgroundColor: colours.glass, flexDirection: "row", alignItems: "center", gap: 4 },
   bagCount: { color: hud.card, fontSize: 11, fontWeight: "800" },
@@ -2530,13 +2537,13 @@ const styles = StyleSheet.create({
   potionCount: { position: "absolute", right: -6, bottom: -4, minWidth: 18, paddingHorizontal: 3, borderRadius: 9, overflow: "hidden", backgroundColor: colours.pill, color: hud.card, fontSize: 11, fontWeight: "800", textAlign: "center" },
   drinkRing: { position: "absolute", borderWidth: 3 },
   drinkSpark: { position: "absolute" },
-  heal: { position: "absolute", width: 80, textAlign: "center", color: colours.heal, fontSize: 20, fontWeight: "900", textShadowColor: colours.damageShadow, textShadowOffset: { width: 0, height: 2 }, textShadowRadius: 0 },
+  heal: { position: "absolute", width: 80, textAlign: "center", color: colours.heal, fontSize: 20, fontWeight: "900", textShadowColor: colours.damageShadow, textShadowOffset: { width: 0, height: 2 }, textShadowRadius: 2 },
   hiddenWhileEditing: { opacity: 0 },
   skillBox: { position: "absolute", width: SKILL_BOX_SIZE, height: SKILL_BOX_SIZE, alignItems: "center", justifyContent: "center" },
   // A filled ring's key sits in a pill outside its top-left edge, readable at 1x (Plains QA on #762).
   skillKeyCorner: { position: "absolute", left: -7, top: -7, minWidth: 18, paddingHorizontal: 3, borderRadius: 9, overflow: "hidden", backgroundColor: colours.pill, fontSize: 11, textAlign: "center", opacity: 1 },
   badge: { position: "absolute", top: -4, right: -4, minWidth: 18, paddingHorizontal: 4, borderRadius: 9, overflow: "hidden", backgroundColor: colours.hp, color: hud.card, fontSize: 11, fontWeight: "900", textAlign: "center" },
-  skillRing: { width: SKILL_RING_SIZE, height: SKILL_RING_SIZE, borderRadius: SKILL_RING_SIZE / 2, borderWidth: 1.5, borderColor: colours.ring, backgroundColor: colours.well, alignItems: "center", justifyContent: "center" },
+  skillRing: { width: SKILL_RING_SIZE, height: SKILL_RING_SIZE, borderRadius: SKILL_RING_SIZE / 2, borderWidth: 1.5, borderColor: colours.ring, backgroundColor: colours.keyWell, alignItems: "center", justifyContent: "center" },
   skillRingCooling: { borderColor: colours.well },
   skillRingHeld: { borderColor: hud.accent, borderWidth: 2.5 },
   buttonFace: { position: "absolute", left: 0, right: 0, top: 0, bottom: 0, alignItems: "center", justifyContent: "center" },
@@ -2554,6 +2561,7 @@ const styles = StyleSheet.create({
     borderRadius: ATTACK_SIZE / 2,
     backgroundColor: colours.attack,
     borderWidth: 2,
+    borderBottomWidth: 4,
     borderColor: colours.rim,
     alignItems: "center",
     justifyContent: "center",
@@ -2580,27 +2588,26 @@ const styles = StyleSheet.create({
   signBoard: { position: "absolute", backgroundColor: colours.signBoard, borderWidth: 1.5, borderColor: garden.ink, alignItems: "center", justifyContent: "center", paddingHorizontal: 4 },
   signText: { color: garden.ink, fontWeight: "800" },
   portalText: { paddingHorizontal: 10, paddingVertical: 3, borderRadius: 999, overflow: "hidden", backgroundColor: colours.pill, color: hud.card, fontSize: 11, fontWeight: "700" },
-  shadow: { position: "absolute", backgroundColor: garden.shadow },
   stompWave: { position: "absolute", borderWidth: 4, borderColor: colours.stompRing },
   restRing: { position: "absolute", backgroundColor: "transparent" },
   bossBanner: { position: "absolute", alignSelf: "center", backgroundColor: colours.bossBannerBg, borderWidth: 1.5, borderColor: colours.bossBannerRim, borderRadius: 16, paddingHorizontal: 18, paddingVertical: 8 },
   bossBannerText: { color: colours.exp, fontSize: 14, fontWeight: "900", ...textShadow },
-  damage: { position: "absolute", width: 80, textAlign: "center", color: hud.card, fontSize: 22, fontWeight: "900", textShadowColor: colours.damageShadow, textShadowOffset: { width: 0, height: 2 }, textShadowRadius: 0 },
+  damage: { position: "absolute", width: 80, textAlign: "center", color: hud.card, fontSize: 22, fontWeight: "900", textShadowColor: colours.damageShadow, textShadowOffset: { width: 0, height: 2 }, textShadowRadius: 2 },
   damageMine: { color: colours.hurt },
   damagePoison: { color: colours.poison, fontSize: 17 },
   damageShell: { color: colours.shellHit, fontSize: 15 },
   damageCrit: { width: 100, fontSize: 32, color: colours.crit },
   claimReward: { position: "absolute", width: 200, alignItems: "center", gap: 2 },
   claimCoinsRow: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 5 },
-  claimCoins: { color: colours.markGold, fontSize: 20, fontWeight: "900", textShadowColor: colours.damageShadow, textShadowOffset: { width: 0, height: 2 }, textShadowRadius: 0 },
-  claimExp: { color: colours.exp, fontSize: 19, fontWeight: "900", textShadowColor: colours.damageShadow, textShadowOffset: { width: 0, height: 2 }, textShadowRadius: 0 },
+  claimCoins: { color: colours.markGold, fontSize: 20, fontWeight: "900", textShadowColor: colours.damageShadow, textShadowOffset: { width: 0, height: 2 }, textShadowRadius: 2 },
+  claimExp: { color: colours.exp, fontSize: 19, fontWeight: "900", textShadowColor: colours.damageShadow, textShadowOffset: { width: 0, height: 2 }, textShadowRadius: 2 },
   floatLabel: { position: "absolute", width: 200, textAlign: "center", color: hud.card, fontSize: 11, fontWeight: "800", ...textShadow },
   expOver: { position: "absolute", width: 100, textAlign: "center", color: colours.exp, fontSize: 15, fontWeight: "900", ...textShadow },
   chat: { position: "absolute" },
   expGain: { position: "absolute", width: 120, textAlign: "right", color: colours.exp, fontSize: 13, fontWeight: "800", ...textShadow },
   gold: { color: colours.exp, fontSize: 14 },
   minimapRow: { position: "absolute", alignItems: "flex-start", gap: 4 },
-  minimap: { overflow: "hidden", borderWidth: 2, borderColor: colours.rim, backgroundColor: garden.lawn },
+  minimap: { overflow: "hidden", borderWidth: 2, borderColor: colours.rim, backgroundColor: colours.fieldSpot },
   minimapView: { position: "absolute", borderWidth: 1, borderColor: colours.ring, borderRadius: 2 },
   dotPortal: { position: "absolute", width: 9, height: 9, borderRadius: 5, backgroundColor: colours.portal, borderWidth: 1.5, borderColor: garden.ink },
   dotCrystal: { position: "absolute", width: 7, height: 7, transform: [{ rotate: "45deg" }], backgroundColor: colours.glow, borderWidth: 1, borderColor: garden.ink },

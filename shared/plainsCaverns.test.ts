@@ -122,10 +122,10 @@ describe("The Caverns 1 (docs/plains/plans/caverns.md, build plan, 2)", () => {
     expect(gaitLift("scorpion", 3, 500)).toBe(0);
   });
 
-  test("three quests at its signpost: 15, 30 and 48 glow-worms, The Desert 1's coins beside it", () => {
+  test("three quests at its signpost (it spans 2 levels, and every signpost has at least three): 15, 30 and 48 glow-worms, paying The Desert 1's 9, 9 and 11 coins of before its fourth and fifth quest shared them (15 Dec)", () => {
     const quests = questsOn("caverns1");
     expect(quests.map((id) => QUESTS[id].goal)).toEqual([{ "glow-worm": 15 }, { "glow-worm": 30 }, { "glow-worm": 48 }]);
-    expect(quests.map((id) => QUESTS[id].coins)).toEqual(questsOn("desert1").map((id) => QUESTS[id].coins));
+    expect(quests.map((id) => QUESTS[id].coins)).toEqual([9, 9, 11]);
   });
 
   test("the signpost and where you start stand in the daylight at the mouth; the crystals stand out of it, two past the tunnel", () => {

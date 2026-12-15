@@ -2,9 +2,8 @@ import { memo } from "react";
 import { Image, StyleSheet, View } from "react-native";
 import Reanimated, { useAnimatedStyle, type SharedValue } from "react-native-reanimated";
 import type { TreeKind } from "@shared/plains";
-import { garden } from "../palette";
 import { fadeFor } from "./fade";
-import { TREE_ART } from "./plainsArt";
+import { FOOT_SHADE, TREE_ART } from "./plainsArt";
 import { depthOf, type PlainsCamera } from "./plainsCamera";
 
 type Spot = { x: number; z: number };
@@ -26,8 +25,8 @@ export const treeTall = (kind: TreeKind) => tallness(kind);
  * near it or go behind it, gradually, like the minimap.
  */
 const TreeShadow = memo(function TreeShadow({ k, kind }: { k: number; kind: TreeKind }) {
-  const width = 1.45 * halfWidth(kind) * k;
-  return <View style={[styles.shadow, { left: -width / 2, top: -0.18 * k, width, height: 0.36 * k, borderRadius: k }]} />;
+  const width = 2.25 * halfWidth(kind) * k;
+  return <Image testID="plains-tree-shadow" source={FOOT_SHADE} resizeMode="stretch" style={[styles.at, { left: -width * 0.57, top: -0.31 * k, width, height: 0.68 * k }]} />;
 });
 
 export const treeFade = (cam: PlainsCamera, at: Spot, near: readonly { x: number; y: number }[], kind: TreeKind) => {
@@ -56,6 +55,5 @@ export const Tree = memo(function Tree({ cam, at, kind, opacity }: { cam: Plains
 
 const styles = StyleSheet.create({
   at: { position: "absolute" },
-  shadow: { position: "absolute", backgroundColor: garden.shadow },
   art: { width: "100%", height: "100%" },
 });

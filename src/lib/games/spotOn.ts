@@ -14,11 +14,16 @@ export const SCALE_MAX = 100;
 export const SPOT_MIN = 10;
 export const SPOT_MAX = 90;
 
-/** The target's bands, narrowest first: a guess within `within` of the spot scores `points`. */
+/**
+ * The target's bands, narrowest first: a guess within `within` of the spot
+ * scores `points`. Each band is 5 marks wide (the 4 is the spot and 2 either
+ * side), so all five slices together are 25 of the scale's 101 marks: about
+ * a quarter of the dial (Daniel, 15 Dec 2026).
+ */
 export const BANDS = [
-  { within: 4, points: 4 },
-  { within: 12, points: 3 },
-  { within: 20, points: 2 },
+  { within: 2, points: 4 },
+  { within: 7, points: 3 },
+  { within: 12, points: 2 },
 ] as const;
 
 /** The most a guess can score: a bullseye. */

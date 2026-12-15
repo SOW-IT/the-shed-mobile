@@ -35,25 +35,33 @@ import { SPOT_ON_PAIRS } from "./spotOnPairs";
 const players = (...teams: SpotOnTeam[]): SpotOnPlayer[] => teams.map((team, i) => ({ name: `P${i + 1}`, team, score: 0 }));
 
 describe("Spot On scoring", () => {
-  it("scores 4 within 4 of the spot, 3 within 12, 2 within 20, and nothing further", () => {
+  it("scores 4 within 2 of the spot, 3 within 7, 2 within 12, and nothing further", () => {
     expect(BANDS.map((b) => [b.within, b.points])).toEqual([
-      [4, 4],
-      [12, 3],
-      [20, 2],
+      [2, 4],
+      [7, 3],
+      [12, 2],
     ]);
     const spot = 50;
     expect(pointsFor(spot, 50)).toBe(4);
-    expect(pointsFor(spot, 46)).toBe(4);
-    expect(pointsFor(spot, 54)).toBe(4);
-    expect(pointsFor(spot, 55)).toBe(3);
-    expect(pointsFor(spot, 38)).toBe(3);
-    expect(pointsFor(spot, 62)).toBe(3);
-    expect(pointsFor(spot, 63)).toBe(2);
-    expect(pointsFor(spot, 30)).toBe(2);
-    expect(pointsFor(spot, 70)).toBe(2);
-    expect(pointsFor(spot, 71)).toBe(0);
-    expect(pointsFor(spot, 29)).toBe(0);
+    expect(pointsFor(spot, 48)).toBe(4);
+    expect(pointsFor(spot, 52)).toBe(4);
+    expect(pointsFor(spot, 53)).toBe(3);
+    expect(pointsFor(spot, 43)).toBe(3);
+    expect(pointsFor(spot, 57)).toBe(3);
+    expect(pointsFor(spot, 58)).toBe(2);
+    expect(pointsFor(spot, 38)).toBe(2);
+    expect(pointsFor(spot, 62)).toBe(2);
+    expect(pointsFor(spot, 63)).toBe(0);
+    expect(pointsFor(spot, 37)).toBe(0);
     expect(pointsFor(spot, 0)).toBe(0);
+  });
+
+  it("gives the bands a quarter of the scale between them: 25 of its 101 marks score", () => {
+    const scoring = Array.from({ length: 101 }, (_, guess) => guess).filter((guess) => pointsFor(50, guess) > 0);
+    expect(scoring).toHaveLength(25);
+    // Five slices of 5 (2, 3, 4, 3, 2): the 4 once, the 3 and the 2 on each side.
+    const marks = BANDS.map((band) => scoring.filter((guess) => pointsFor(50, guess) === band.points).length);
+    expect(marks).toEqual([5, 10, 10]);
   });
 
   it("puts the secret spot on a whole number from 10 to 90, the same for the same seed", () => {
@@ -79,9 +87,10 @@ describe("Spot On scoring", () => {
     expect(callIsRight(30, 60, "right")).toBe(false);
     expect(callIsRight(80, 60, "right")).toBe(true);
     expect(callIsRight(80, 60, "left")).toBe(false);
-    // Within 4: a bullseye.
-    expect(callIsRight(57, 60, "left")).toBe(false);
-    expect(callIsRight(57, 60, "right")).toBe(false);
+    // Within 2: a bullseye. Just outside it, the call counts again.
+    expect(callIsRight(58, 60, "left")).toBe(false);
+    expect(callIsRight(58, 60, "right")).toBe(false);
+    expect(callIsRight(57, 60, "left")).toBe(true);
     expect(callIsRight(60, 60, "left")).toBe(false);
   });
 });
