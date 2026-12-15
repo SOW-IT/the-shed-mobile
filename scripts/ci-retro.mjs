@@ -13,7 +13,7 @@
 import { execFile, execFileSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
 import { promisify } from "node:util";
-import { attemptsOf, failureOf, jobKind, minutesBetween, renderCiReport } from "./lib/ciRetro.mjs";
+import { attemptsOf, failureOf, jobKind, minutesBetween, oncePerRun, renderCiReport } from "./lib/ciRetro.mjs";
 import { retrying } from "./lib/reviewRetro.mjs";
 
 const usage = "usage: node scripts/ci-retro.mjs [--since YYYY-MM-DD | --days N] [--out report.md] [--json data.json] [--no-merges]";
@@ -34,7 +34,7 @@ const gh = (args) => retrying(() => run("gh", args));
 const git = (...args) => run("git", args);
 const lines = (text) => text.split("\n").filter(Boolean).map((line) => JSON.parse(line));
 const execFileAsync = promisify(execFile);
-/** `gh` for many calls at once: eight side by side, each tried again once. */
+/** `gh` for many calls at once: eight side by side, each tried again once. A call that fails twice gives null; the others keep their results. */
 const ghAll = async (calls) => {
   const results = new Array(calls.length);
   let next = 0;
@@ -42,7 +42,7 @@ const ghAll = async (calls) => {
     while (next < calls.length) {
       const index = next++;
       const call = () => execFileAsync("gh", calls[index], { encoding: "utf8", maxBuffer: 1 << 28 }).then((result) => result.stdout);
-      results[index] = await call().catch(call);
+      results[index] = await call().catch(call).catch(() => null);
     }
   };
   await Promise.all(Array.from({ length: 8 }, worker));
@@ -50,10 +50,17 @@ const ghAll = async (calls) => {
 };
 
 const repo = gh(["repo", "view", "--json", "nameWithOwner", "-q", ".nameWithOwner"]).trim();
-const runs = lines(
+// GitHub lists at most 1,000 runs for one query, and drops the oldest past that without saying so.
+const LIMIT = 1000;
+const listed = lines(
   gh(["api", "-X", "GET", "--paginate", `repos/${repo}/actions/workflows/${WORKFLOW}/runs`, "-f", `created=>=${since}`, "-f", "per_page=100",
-    "--jq", ".workflow_runs[] | select(.status == \"completed\") | {id, event, branch: .head_branch, sha: .head_sha, attempts: .run_attempt, created: .created_at}"]),
+    "--jq", ".workflow_runs[] | {id, status, event, branch: .head_branch, sha: .head_sha, attempts: .run_attempt, created: .created_at}"]),
 );
+if (listed.length >= LIMIT) {
+  console.error(`${LIMIT} or more runs since ${since}: GitHub lists no more than that, so the report would leave the oldest out. Use a later --since.`);
+  process.exit(2);
+}
+const runs = listed.filter((ciRun) => ciRun.status === "completed");
 console.error(`${runs.length} finished runs since ${since}; reading their jobs...`);
 
 const attempts = runs.flatMap((ciRun) => Array.from({ length: ciRun.attempts }, (_, index) => ({ id: ciRun.id, attempt: index + 1 })));
@@ -61,7 +68,12 @@ const jobLists = await ghAll(
   attempts.map(({ id, attempt }) => ["api", "-X", "GET", "--paginate", `repos/${repo}/actions/runs/${id}/attempts/${attempt}/jobs`, "-f", "per_page=100",
     "--jq", `.jobs[] | {run: ${id}, attempt: ${attempt}, id, name, conclusion, created: .created_at, started: .started_at, completed: .completed_at}`]),
 );
-const jobs = jobLists.flatMap(lines);
+const missing = jobLists.filter((list) => list === null).length;
+if (missing > 0) {
+  console.error(`${missing} of ${attempts.length} job lists could not be read; the totals would be short. Run it again.`);
+  process.exit(1);
+}
+const jobs = oncePerRun(jobLists.flatMap(lines));
 const jobsOf = Map.groupBy(jobs, (job) => job.run);
 const eventOf = new Map(runs.map((ciRun) => [ciRun.id, ciRun.event]));
 const branchOf = new Map(runs.map((ciRun) => [ciRun.id, ciRun.branch]));
@@ -79,7 +91,9 @@ for (const job of jobs) {
 // The jobs that carry a verdict of their own; `ci`'s failures are unit tests or lint, read on the PR.
 const failed = jobs.filter((job) => job.conclusion === "failure" && /^(Verify shard|Sweep screens) \(/.test(job.name));
 console.error(`${failed.length} failed verify and sweep jobs; reading their logs...`);
-const logs = await ghAll(failed.map((job) => ["api", "--allow-escape-sequences", `repos/${repo}/actions/jobs/${job.id}/logs`])).catch(() => []);
+const logs = await ghAll(failed.map((job) => ["api", "--allow-escape-sequences", `repos/${repo}/actions/jobs/${job.id}/logs`]));
+const unread = logs.filter((log) => log === null).length;
+if (unread > 0) console.error(`${unread} of ${failed.length} logs could not be read (a lost runner, or a log past its retention); the report says so.`);
 const failures = failed.map((job, index) => ({
   job: job.id,
   run: job.run,
@@ -88,7 +102,7 @@ const failures = failed.map((job, index) => ({
   branch: branchOf.get(job.run),
   day: (job.started ?? job.created).slice(0, 10),
   rerunPassed: (jobsOf.get(job.run) ?? []).some((other) => other.name === job.name && other.attempt > job.attempt && other.conclusion === "success"),
-  ...failureOf(logs[index] ?? ""),
+  ...failureOf(logs[index]),
 }));
 
 // Which pull-request runs were on a head that only merged main in, and what those merges conflicted on.
@@ -105,12 +119,21 @@ if (!process.argv.includes("--no-merges")) {
     for (const number of mine) {
       const shas = git("rev-list", "--merges", "--first-parent", `refs/ci-retro/${number}`, "--not", "origin/main").split("\n").filter(Boolean);
       for (const sha of shas) {
+        // A merge of main: what came in is on main. A merge of another feature branch isn't counted.
+        try {
+          git("merge-base", "--is-ancestor", `${sha}^2`, "origin/main");
+        } catch (error) {
+          if (error.status === 1) continue;
+          throw error;
+        }
         mergeShas.add(sha);
         let conflicts = [];
         try {
           git("merge-tree", "--write-tree", "--name-only", "--no-messages", `${sha}^1`, `${sha}^2`);
         } catch (error) {
-          // Exit 1 is a conflict: the tree's id, then the conflicted files.
+          // Exit 1 is a conflict: the tree's id, then the conflicted files. Anything else (a git before 2.38 has
+          // no --write-tree) is an error, not a clean merge.
+          if (error.status !== 1) throw error;
           conflicts = String(error.stdout ?? "").split("\n").slice(1).filter(Boolean);
         }
         merges.push({ pr: number, sha, conflicts });

@@ -50,7 +50,7 @@ const unique = (items) => [...new Set(items)];
  * Until 15 Dec 2026 both areas listed every Plains check on one line each
  * (1,436 and 1,952 characters), and each PR with a new check added to both
  * lines: 28 of the 41 merges that changed the map from 8 to 15 Dec changed
- * nothing else in it, and 34 of the week's 73 conflicting merges of `main`
+ * nothing else in it, and 33 of the week's 67 conflicting merges of `main`
  * into a PR conflicted in the map, 28 of them only there because of those
  * names. The two lists had also drifted apart:
  * plains-kill-quest (#832) and plains-skills-hud (#830) were in the World's

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { attemptsOf, failureOf, FIX_JOB_BRANCHES, flakeTable, jobKind, minutesBetween, renderCiReport, spread } from "./ciRetro.mjs";
+import { attemptsOf, failureOf, FIX_JOB_BRANCHES, flakeTable, jobKind, minutesBetween, oncePerRun, renderCiReport, spread } from "./ciRetro.mjs";
 import { describeChecks } from "./verifyChecks.mjs";
 
 const stamp = (line) => `2026-12-11T08:13:29.2735088Z ${line}`;
@@ -11,6 +11,25 @@ describe("jobKind", () => {
     expect(jobKind("Verify shard (checks ×3: plains-flyers)")).toBe("Verify web: changed checks, three times");
     expect(jobKind("Sweep screens (shard 2 of 6)")).toBe("Web sweep: screens");
     expect(jobKind("ci")).toBe("ci");
+  });
+});
+
+describe("oncePerRun", () => {
+  const job = (run, attempt, name, started, id) => ({ run, attempt, name, started, id });
+
+  test("drops the jobs a rerun's list carries over, and keeps the ones it ran again", () => {
+    const jobs = [
+      job(1, 2, "ci", "2026-12-10T23:45:37Z", 21),
+      job(1, 2, "Verify shard (checks: hop)", "2026-12-11T00:04:00Z", 22),
+      job(1, 1, "ci", "2026-12-10T23:45:37Z", 11),
+      job(1, 1, "Verify shard (checks: hop)", "2026-12-10T23:46:00Z", 12),
+      job(2, 1, "ci", "2026-12-10T23:45:37Z", 31),
+    ];
+    expect(oncePerRun(jobs).map((kept) => kept.id)).toEqual([11, 12, 31, 22]);
+  });
+
+  test("a skipped job, with no start, is kept once", () => {
+    expect(oncePerRun([job(1, 1, "Sweep screens (shard 1 of 6)", null, 1), job(1, 2, "Sweep screens (shard 1 of 6)", null, 2)]).map((kept) => kept.id)).toEqual([1]);
   });
 });
 
@@ -43,6 +62,22 @@ describe("failureOf", () => {
       { name: "plains-flyers", passed: 2, of: 3, why: "plains-flyers broke" },
       { name: "plains-ruins", passed: 0, of: 3, why: "plains-ruins broke" },
     ]);
+  });
+
+  test("the table's marks say how many of three runs passed, when the verdict line was cut before its tally", () => {
+    const log = [stamp("[verify] ✘ after: web: route screens not opened (--skip routes); checks passed: a, b, c"), stamp("| plains-flyers | web | after | flaky | ✔✘✔ | 106s |"), stamp("| hop | web | after | pass | ✔✔✔ | 9s |")].join("\n");
+    expect(failureOf(log).checks).toEqual([{ name: "plains-flyers", passed: 2, of: 3, why: "" }]);
+  });
+
+  test("a quarantined check beside a real failure isn't a failure, and its verdict isn't a check's name", () => {
+    const quarantined = { ...ran("coins-rewin", true, false, false), quarantine: { check: "coins-rewin", platform: "web", owner: "deterministic-inputs (#648)", reason: "r", since: "2026-11-30" } };
+    const log = [verdictLine([ran("plains-ruins", false, false, false), quarantined]), stamp("| coins-rewin | web | after | flaky, quarantined (deterministic-inputs (#648)) | ✔✘✘ | 54s |")].join("\n");
+    expect(log).toContain("coins-rewin flaky (1 of 3 runs passed), owner");
+    expect(failureOf(log).checks.map(({ name, passed, of }) => ({ name, passed, of }))).toEqual([{ name: "plains-ruins", passed: 0, of: 3 }]);
+  });
+
+  test("a log that couldn't be fetched is its own cause", () => {
+    expect(failureOf(null)).toEqual({ cause: "log not read", checks: [] });
   });
 
   test("reads through the colour codes GitHub's logs carry", () => {
@@ -119,6 +154,7 @@ describe("renderCiReport", () => {
       ...["feat/a", "feat/b", "feat/c"].map((branch) => ({ cause: "checks", branch, day: "2026-12-10", rerunPassed: true, checks: [{ name: "plains-party", passed: null, why: "a | b" }] })),
       { cause: "checks", branch: "feat/a", day: "2026-12-10", rerunPassed: true, checks: [{ name: "hop", passed: null, why: "" }] },
       { cause: "chromium", branch: "feat/a", day: "2026-12-10", rerunPassed: true, checks: [] },
+      { cause: "log not read", branch: "feat/a", day: "2026-12-10", rerunPassed: false, checks: [] },
     ],
     merges: [
       { pr: 9, sha: "m1", conflicts: [] },
@@ -137,7 +173,7 @@ describe("renderCiReport", () => {
   test(`marks a check with both verdicts on ${FIX_JOB_BRANCHES} branches, and not one on fewer`, () => {
     expect(report).toContain("| **plains-party** | 3 | 3 | 3 | 12-10 | a \\| b |");
     expect(report).toContain("| hop | 1 | 1 | 1 | 12-10 | - |");
-    expect(report).toContain("Failed jobs by cause: checks 4, chromium 1.");
+    expect(report).toContain("Failed jobs by cause: checks 4, chromium 1, log not read 1. **1 failed job(s) had no log to read, so the table below is short by up to that many.**");
   });
 
   test("lists the files merges of main conflicted in, most often first", () => {
@@ -150,6 +186,7 @@ describe("renderCiReport", () => {
     const quiet = renderCiReport({ since: "2026-12-08", runs: [], minutes: {}, failures: [], merges: null });
     expect(quiet).toContain("None.");
     expect(quiet).not.toContain("Merges of `main`");
+    expect(quiet).not.toContain("had no log to read");
   });
 });
 

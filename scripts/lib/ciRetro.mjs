@@ -21,6 +21,25 @@ export const spread = (values) => {
   return { count: sorted.length, median: at(0.5), p90: at(0.9), max: sorted.at(-1) ?? 0, sum: sorted.reduce((total, value) => total + value, 0) };
 };
 
+/**
+ * Each job once. A rerun's job list repeats the jobs that weren't run again,
+ * under new ids with their first start and end times (run 49422525261's
+ * second attempt lists all 21 jobs and ran 3), so summing every attempt's
+ * list counted those minutes twice. The earliest attempt keeps the job.
+ * @template {{ run: number, attempt: number, name: string, started: string | null }} Job
+ * @param {Job[]} jobs
+ * @returns {Job[]}
+ */
+export const oncePerRun = (jobs) => {
+  const seen = new Set();
+  return [...jobs].sort((a, b) => a.attempt - b.attempt).filter((job) => {
+    const key = `${job.run} ${job.name} ${job.started}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+};
+
 const plainLog = (text) => text.replace(/\x1b\[[0-9;]*m/g, "").replace(/^\S+Z /gm, "");
 
 /**
@@ -30,21 +49,28 @@ const plainLog = (text) => text.replace(/\x1b\[[0-9;]*m/g, "").replace(/^\S+Z /g
  * that didn't pass (scripts/lib/verifyChecks.mjs, describeChecks) and, for a
  * check run once, a row in the summary table. A check run three times says
  * how many passed: some but not all is the same commit giving both verdicts.
- * @param {string} text the job's log
- * @returns {{ cause: "checks" | "screens" | "chromium" | "other", checks: { name: string, passed: number | null, of: number | null, why: string }[] }}
+ * @param {string | null} text the job's log, or null when it couldn't be fetched
+ * @returns {{ cause: "checks" | "screens" | "chromium" | "other" | "log not read", checks: { name: string, passed: number | null, of: number | null, why: string }[] }}
  */
 export const failureOf = (text) => {
+  if (text === null) return { cause: "log not read", checks: [] };
   const log = plainLog(text);
   if (/Chromium could not be installed/.test(log)) return { cause: "chromium", checks: [] };
   const lines = log.split("\n");
   const verdict = lines.find((line) => line.includes("[verify] ✘")) ?? "";
   const checks = new Map();
+  // The table has a row a check; a quarantined one's verdict cell says so, and it isn't a failure of the job.
   for (const line of lines) {
-    const row = /^\| ([\w-]+) \| (?:web|ios) \| (?:before|after) \| (?:fail|flaky) \|/.exec(line);
-    if (row) checks.set(row[1], { name: row[1], passed: null, of: null, why: "" });
+    const row = /^\| ([\w-]+) \| (?:web|ios) \| (?:before|after) \| (?:fail|flaky) \| ([^|]*) \|/.exec(line);
+    if (!row) continue;
+    const marks = [...row[2].trim()];
+    checks.set(row[1], { name: row[1], passed: marks.length > 1 ? marks.filter((mark) => mark === "✔").length : null, of: marks.length > 1 ? marks.length : null, why: "" });
   }
-  for (const match of verdict.matchAll(/([a-z][\w-]*)(?: \(flaky\))? \((\d+) of (\d+) runs passed\)/g)) {
-    checks.set(match[1], { name: match[1], passed: Number(match[2]), of: Number(match[3]), why: "" });
+  // The same from the verdict line, for a log with no table: only the list of checks that failed, which ends
+  // where the quarantined ones ("name flaky (1 of 3 runs passed), owner ...") or the slow ones begin.
+  const failedList = /\d+ of \d+ checks (?:failed|flaky): (.*?)(?:; quarantined, not counted:|; near the |$)/.exec(verdict)?.[1] ?? "";
+  for (const match of failedList.matchAll(/([a-z][\w-]*)(?: \(flaky\))? \((\d+) of (\d+) runs passed\)/g)) {
+    if (!checks.has(match[1])) checks.set(match[1], { name: match[1], passed: Number(match[2]), of: Number(match[3]), why: "" });
   }
   for (const check of checks.values()) {
     // Up to the next ✘, less the name of the check that one belongs to.
@@ -160,7 +186,7 @@ export const renderCiReport = ({ since, runs, minutes, failures, merges }) => {
     "",
     "## Checks that failed",
     "",
-    `Failed jobs by cause: ${Object.entries(causes).map(([cause, count]) => `${cause} ${count}`).join(", ") || "none"}. "Both verdicts" counts the failures where the same commit also passed the check: a rerun of the job went green, or some of its three runs in a row did. A check with both verdicts on ${FIX_JOB_BRANCHES} or more branches is marked: fix it or quarantine it by name (docs/verification.md, "Same commit, same verdict").`,
+    `Failed jobs by cause: ${Object.entries(causes).map(([cause, count]) => `${cause} ${count}`).join(", ") || "none"}.${causes["log not read"] ? ` **${causes["log not read"]} failed job(s) had no log to read, so the table below is short by up to that many.**` : ""} "Both verdicts" counts the failures where the same commit also passed the check: a rerun of the job went green, or some of its three runs in a row did. A check with both verdicts on ${FIX_JOB_BRANCHES} or more branches is marked: fix it or quarantine it by name (docs/verification.md, "Same commit, same verdict").`,
     "",
   ];
   if (flakes.length === 0) out.push("None.");

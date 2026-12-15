@@ -114,6 +114,9 @@ describe("ownerReviews", () => {
   it("leaves out replies to a review, a reviewer bot's own posts and a mention further down", () => {
     const comments = [
       { login: "kimchankwon", body: "Thanks, Fable. All fixed in d8ab7d0." },
+      { login: "kimchankwon", body: "## Fable review: fixes\n\nAll three are in d8ab7d0." },
+      { login: "kimchankwon", body: "## Fable reviewed this at d8ab7d0" },
+      { login: "kimchankwon", body: "**Fable review fixes** in d8ab7d0" },
       { login: "kimchankwon", body: "Re the agy review: both minors fixed in 83691cf." },
       { login: "kimchankwon", body: "Fable's tests finding (review body above) is fixed." },
       { login: "kimchankwon", body: "Merged main.\n\n## Fable review\n\nstill to come" },
@@ -146,7 +149,7 @@ describe("renderReport", () => {
     const prs = [pr(590, "feat: outfits", {}, false, true), pr(628, "fix(verify): outfits check", { 590: 15 }), fableOnly];
     const report = renderReport({ since: "2026-11-26", prs });
     expect(report).toContain("# Review retro: 3 PRs merged since 2026-11-26");
-    expect(report).toContain("- Read by a Fable or agy review posted from the owner's account, which the gate doesn't count: 1; 1 of them had no other review.");
+    expect(report).toContain("- Read by a Fable or agy review posted from the owner's account by the time it merged, which the gate doesn't count: 1; 1 of them had no other review.");
     expect(report).toContain("- Big under AGENTS.md's rule but never reviewed by CodeRabbit or Greptile: 2; 1 of them with no Fable or agy review either.");
     expect(report).toContain("| #590 | 608 changed lines of app or Convex code (over 300) | none | feat: outfits |");
     expect(report).toContain("| #857 | 608 changed lines of app or Convex code (over 300) | Fable 2, agy 1 | feat(plains): Ultimates |");

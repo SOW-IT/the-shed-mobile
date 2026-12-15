@@ -69,22 +69,26 @@ export const NOT_CODE = /(^|\/)(package(-lock)?\.json|app\.json|CHANGELOG\.md)$|
 
 export const isFixTitle = (title) => /^(fix|revert)\b|\bfix(es|ed)?\b|regression|follow-?up/i.test(title);
 
-const OWNER_REVIEW = /^\s*(?:##\s*|\*\*)(?:Review by Claude )?(Fable|agy)\b[^\n*]{0,20}(?:review)?/i;
+// The whole heading, so a reply headed "## Fable review: fixes" isn't one: "## Fable review" alone on its line,
+// "**Fable review**", "**Fable code review**", "**agy review**" or "**Review by Claude Fable**".
+const OWNER_REVIEW = /^\s*(?:## (Fable|agy) (?:code )?review[ \t]*(?:\r?\n|$)|\*\*(Fable|agy) (?:code )?review\*\*|\*\*Review by Claude (Fable)\*\*)/i;
 
 /**
  * Reviews a Fable or Gemini (agy) sub-agent posted from the owner's account,
- * as a review or a comment that opens "## Fable review", "**Fable code
- * review**" or "**agy review**". The review gate doesn't count them
- * (scripts/lib/coderabbitCoverage.mjs), so the retro lists them beside it:
- * on 8 and 9 Dec 2026 they were the only review 19 merged PRs had, and from
- * 15 Dec every PR gets one. A reply ("Thanks, Fable", "Re the agy review")
- * isn't a review.
+ * as a review or a comment under one of those headings. The review gate
+ * doesn't count them (scripts/lib/coderabbitCoverage.mjs), so the retro
+ * lists them beside it: on 8 and 9 Dec 2026 they were the only review 19
+ * merged PRs had, and from 15 Dec every PR gets one. A reply ("Thanks,
+ * Fable", "Re the agy review") isn't a review. The script passes the posts
+ * made by the merge, as for every other review, so one that landed later
+ * (#840's) isn't counted.
  * @param {{ comments: { login: string, body: string }[], reviews: { login: string, body?: string, commit?: string }[], isReviewer: (login: string) => boolean }} input
  */
 export const ownerReviews = ({ comments, reviews, isReviewer }) =>
   [...reviews, ...comments].flatMap((post) => {
-    const by = isReviewer(post.login) ? null : OWNER_REVIEW.exec(post.body ?? "")?.[1];
-    if (!by || !/review/i.test((post.body ?? "").slice(0, 60))) return [];
+    const heading = isReviewer(post.login) ? null : OWNER_REVIEW.exec(post.body ?? "");
+    if (!heading) return [];
+    const by = heading[1] ?? heading[2] ?? heading[3];
     return [{ by: /agy/i.test(by) ? "agy" : "Fable", commit: post.commit ?? /\b[0-9a-f]{7,40}\b/.exec((post.body ?? "").slice(0, 300))?.[0] ?? null }];
   });
 
@@ -138,7 +142,7 @@ export const renderReport = ({ since, prs }) => {
   out.push(`# Review retro: ${prs.length} PRs merged since ${since}`, "");
   out.push(`- Reviewed by CodeRabbit or Greptile: ${reviewed.length} of ${prs.length}; ${findings} inline findings from CodeRabbit and Greptile, ${unanswered.length} with no reply.`);
   const ownerRead = prs.filter((pr) => (pr.review.owner ?? []).length > 0);
-  out.push(`- Read by a Fable or agy review posted from the owner's account, which the gate doesn't count: ${ownerRead.length}; ${ownerRead.filter((pr) => !pr.review.reviewed).length} of them had no other review.`);
+  out.push(`- Read by a Fable or agy review posted from the owner's account by the time it merged, which the gate doesn't count: ${ownerRead.length}; ${ownerRead.filter((pr) => !pr.review.reviewed).length} of them had no other review.`);
   out.push(`- Big under AGENTS.md's rule but never reviewed by CodeRabbit or Greptile: ${unreviewedBig.length}; ${unreviewedBig.filter((pr) => (pr.review.owner ?? []).length === 0).length} of them with no Fable or agy review either.`);
   out.push(`- Big PRs whose merged head no review covers: ${uncovered.length}. Merged while the review gate was pending: ${pendingAtMerge.length}.`);
   out.push(`- Merged with a check failed or still running: ${redAtMerge.length}.`);
@@ -147,7 +151,7 @@ export const renderReport = ({ since, prs }) => {
   out.push("## Big PRs with no CodeRabbit or Greptile review", "");
   if (unreviewedBig.length === 0) out.push("None.", "");
   else {
-    out.push(row(["PR", "Why big", "Fable or agy reviews", "Title"]), row(["---", "---", "---", "---"]));
+    out.push(row(["PR", "Why big", "Fable or agy reviews by the merge", "Title"]), row(["---", "---", "---", "---"]));
     for (const pr of unreviewedBig) out.push(row([`#${pr.number}`, clip(pr.size.reasons.join("; "), 60), tallyOwner(pr.review.owner ?? []), clip(pr.title)]));
     out.push("");
   }

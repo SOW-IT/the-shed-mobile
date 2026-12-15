@@ -67,8 +67,10 @@ minutes). It needs `gh` signed in as an account that can read the repo, and
 The report also counts the reviews a Fable or agy sub-agent posted from the
 owner's account ("## Fable review", "**Fable code review**", "**agy
 review**"), which the review gate doesn't: the first summary line that names
-them, and a column in the first table. A big PR with "none" there had no
-review of any kind.
+them, and a column in the first table. Like every review in the report, they
+count only if posted by the time the PR merged: a big PR with "none" there
+merged with no review of any kind on it (one may have landed after, as on
+#840).
 
 ### The CI half
 
@@ -92,7 +94,7 @@ Typecheck & Test" since then it reports:
 - **Merges of `main` into a PR**: how many were clean (nothing made them
   necessary) and which files the others conflicted in. A file near the top
   that every PR appends to is a list to break up (the Plains check names in
-  `feature-map.json`, 34 of 73 conflicting merges on 8 to 15 Dec 2026).
+  `feature-map.json`, 33 of 67 conflicting merges on 8 to 15 Dec 2026).
 
 The first run (15 Dec 2026, 8 to 15 Dec) is the baseline in #963's
 description.

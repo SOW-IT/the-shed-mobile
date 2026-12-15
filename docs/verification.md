@@ -103,7 +103,7 @@ after the checks each one lists, by name
 Until 15 Dec 2026 each new check was added to both areas' lists, one line of
 1,436 and one of 1,952 characters: from 8 to 15 Dec, 28 of the 41 merges
 that changed the map changed only those names, and they were why the map
-conflicted in 28 of the 73 merges of `main` into a PR that had conflicts
+conflicted in 28 of the 67 merges of `main` into a PR that had conflicts
 (12 of those merges conflicted nowhere else). The two lists had drifted as
 well: `plains-kill-quest` and `plains-skills-hud` were in the World's and
 not the Plains', so no Plains PR ran them. A check with another name is
