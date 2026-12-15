@@ -268,8 +268,8 @@ export const UPGRADE_WHIRLER = 92;
 // The boss checks' Lv. 30 Warriors, one a boss: each waits out its boss's first coming and draws its moves.
 export const BOSS_MONKEY_FIGHTER = 93;
 export const BOSS_BULL_FIGHTER = 94;
-// The top gear check's fighters (plains-top-gear), web and iOS: Mages at the cap, Lv. 65, in the Sunforged set with the
-// Lv. 60 staff, who also own the Dragonscale set and the Lv. 50 staff. No class skills, so all 58 points are unspent.
+// The top gear check's fighters (plains-top-gear), web and iOS: Mages at the cap, Lv. 75, in the Railsteel set with the
+// Lv. 70 staff, who also own the Sunforged set and the Lv. 60 staff. No class skills, so all 68 points are unspent.
 export const TOP_GEAR_PERSON = 99;
 export const TOP_GEAR_IOS_PERSON = 98;
 // The Ruins check's fighter (plains-ruins): a Lv. 31 Warrior, high enough to teleport to The Ruins 3. The Golem King
@@ -384,10 +384,10 @@ const KIT_ROW = {
 };
 const HIGHLANDS_LEVEL = { level: 24, job: "warrior", gear: { "knight-greatsword": 1 }, equipped: { sword: "knight-greatsword" }, classQuest: { doneAt: 0 } };
 const TOP_GEAR_ROW = {
-  level: 65,
+  level: 75,
   job: "mage",
-  gear: { "dragonheart-staff": 1, "sunfire-staff": 1, "dragonscale-helmet": 1, "dragonscale-plate": 1, "sunforged-helmet": 1, "sunforged-plate": 1 },
-  equipped: { sword: "sunfire-staff", helmet: "sunforged-helmet", body: "sunforged-plate" },
+  gear: { "sunfire-staff": 1, "railsteel-staff": 1, "sunforged-helmet": 1, "sunforged-plate": 1, "railsteel-helmet": 1, "railsteel-plate": 1 },
+  equipped: { sword: "railsteel-staff", helmet: "railsteel-helmet", body: "railsteel-plate" },
   classQuest: { doneAt: 0 },
 };
 const RUINS_LEVEL = { level: 31, job: "warrior", gear: { "champion-greatsword": 1, "runed-helmet": 1, "runed-plate": 1 }, equipped: { sword: "champion-greatsword", helmet: "runed-helmet", body: "runed-plate" }, classQuest: { doneAt: 0 } };

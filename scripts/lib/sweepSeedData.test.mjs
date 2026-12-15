@@ -317,9 +317,9 @@ describe("the Plains checks' fighters", () => {
   test("the top gear checks' fighters are Mages at the cap, at the level of everything they own", () => {
     for (const who of [TOP_GEAR_PERSON, TOP_GEAR_IOS_PERSON]) {
       const row = rows().plainsProfiles.find((profile) => profile.email === person(who).email);
-      expect(row).toMatchObject({ level: MAX_LEVEL, job: "mage", equipped: { sword: "sunfire-staff", helmet: "sunforged-helmet", body: "sunforged-plate" } });
+      expect(row).toMatchObject({ level: MAX_LEVEL, job: "mage", equipped: { sword: "railsteel-staff", helmet: "railsteel-helmet", body: "railsteel-plate" } });
       for (const id of Object.keys(row.gear)) expect(canEquip(id, row.level, row.job), id).toBe(true);
-      expect(jobPointsLeft(row.level, [])).toBe(58);
+      expect(jobPointsLeft(row.level, [])).toBe(68);
     }
   });
 

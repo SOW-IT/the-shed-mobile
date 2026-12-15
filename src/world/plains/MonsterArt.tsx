@@ -1,4 +1,4 @@
-import { memo } from "react";
+import { memo, type ReactNode } from "react";
 import { StyleSheet, Text, View, type ImageStyle, type ViewStyle } from "react-native";
 import Reanimated, { useAnimatedStyle, useDerivedValue, type AnimatedStyle } from "react-native-reanimated";
 import { HAWK_HIGH, isBossKind, MONSTERS, STOMP_RADIUS, stompOf, type MoveKind } from "@shared/plains";
@@ -81,9 +81,10 @@ const poseOf = (gait: Gait, moveKind: MoveKind | null, flightMs: number, k: numb
 export const MonsterArt = memo(function MonsterArt({ lift, glide, tilt = 0, high = 0, flap = RESTING_WINGS, ring, ...still }: MonsterStill & { lift: number; glide: number; tilt?: number; high?: number; flap?: number; ring: number | null }) {
   const spec = MONSTERS[still.kind];
   const flying = flyingArt(still.kind, still.flying ?? false);
-  const height = artWidth(still.kind, flying, still.k) * ART[still.kind].aspect;
+  const width = artWidth(still.kind, flying, still.k);
+  const height = width * ART[still.kind].aspect;
   const pose = poseOf(spec.gait, posedMove(still), still.flightMs ?? spec.move?.flightMs ?? 0, still.k, height, still.right, still.stomp, still.windup ?? null, still.flown ?? null, flying, { lift, glide, tilt, ring: ring ?? 1, high, flap }, diveStyleOf(spec.move), still.hit);
-  return <MonsterBody {...still} locked={ring !== null} pose={pose} />;
+  return <MonsterBody {...still} target={ring !== null ? <Target width={width} height={height} pose={pose} /> : null} pose={pose} />;
 });
 
 const SOME_EYES: EyeSpot = { x: 0.5, y: 0.38, gap: 0.08 };
@@ -119,19 +120,34 @@ export const MovingMonsterArt = memo(function MovingMonsterArt({ motion, locked,
   const posed = useDerivedValue(() => poseOf(gait, moveKind, flightMs, k, height, right, stomp, windup, flown, flying, motion.value, dive, hit), [gait, moveKind, flightMs, k, height, right, stomp, windup, flown, flying, motion, dive, hit]);
   const body = useAnimatedStyle(() => posed.value.body);
   const shadow = useAnimatedStyle(() => posed.value.shadow);
-  const ring = useAnimatedStyle(() => posed.value.ring);
-  const arrow = useAnimatedStyle(() => posed.value.arrow);
   const label = useAnimatedStyle(() => posed.value.label);
   return (
     <>
-      <MonsterBody {...still} locked={locked} pose={{ body, shadow, ring, arrow, label }} />
+      <MonsterBody {...still} target={locked ? <MovingTarget width={artWidth(still.kind, flying, k)} height={height} posed={posed} /> : null} pose={{ body, shadow, label }} />
       {/* Under ground a mole has no eyes to see, only its mound. */}
       {eyes && still.state !== "buried" ? <DarkEyes k={k} width={artWidth(still.kind, flying, k)} height={height} spot={ART[still.kind].eyes ?? SOME_EYES} posed={posed} /> : null}
     </>
   );
 });
 
-type Moved = { body: AnimatedStyle<ImageStyle>; shadow: AnimatedStyle<ViewStyle>; ring: AnimatedStyle<ViewStyle>; arrow: AnimatedStyle<ViewStyle>; label: AnimatedStyle<ViewStyle> };
+type Moved = { body: AnimatedStyle<ImageStyle>; shadow: AnimatedStyle<ViewStyle>; label: AnimatedStyle<ViewStyle> };
+
+type TargetSize = { width: number; height: number };
+
+const Target = ({ width, height, pose }: TargetSize & { pose: { ring: AnimatedStyle<ViewStyle>; arrow: AnimatedStyle<ViewStyle> } }) => (
+  <>
+    <Reanimated.View style={[styles.lockRing, { left: -width * 0.75, top: -height * 0.5 - width * 0.55, width: width * 1.5, height: width * 1.1, borderRadius: width }, pose.ring]} testID="plains-lock-ring" />
+    {/* A target arrow over the level tag, bobbing with the ring, so the lock reads at a glance. */}
+    <Reanimated.View style={[styles.lockArrow, { left: -9, top: -height - 52 }, pose.arrow]} testID="plains-lock-arrow" />
+  </>
+);
+
+// Only the selected monster needs to subscribe to the ring and arrow on every tick.
+const MovingTarget = ({ width, height, posed }: TargetSize & { posed: { readonly value: ReturnType<typeof poseOf> } }) => {
+  const ring = useAnimatedStyle(() => posed.value.ring);
+  const arrow = useAnimatedStyle(() => posed.value.arrow);
+  return <Target width={width} height={height} pose={{ ring, arrow }} />;
+};
 
 const stateArt = (kind: SeenMonster["kind"], state: MonsterState | null) => {
   const art = ART[kind];
@@ -140,7 +156,7 @@ const stateArt = (kind: SeenMonster["kind"], state: MonsterState | null) => {
   return state === "back" ? art.dying : art.source;
 };
 
-const MonsterBody = ({ k, kind, hit, hp, stomp, bare = false, flying = false, pale = false, state = null, locked, pose }: Omit<MonsterStill, "moveKind" | "flightMs"> & { locked: boolean; pose: Moved }) => {
+const MonsterBody = ({ k, kind, hit, hp, stomp, bare = false, flying = false, pale = false, state = null, target, pose }: Omit<MonsterStill, "moveKind" | "flightMs"> & { target: ReactNode; pose: Moved }) => {
   const spec = MONSTERS[kind];
   const art = ART[kind];
   const winged = flyingArt(kind, flying);
@@ -178,13 +194,7 @@ const MonsterBody = ({ k, kind, hit, hp, stomp, bare = false, flying = false, pa
           />
         </View>
       ) : null}
-      {locked ? (
-        <>
-          <Reanimated.View style={[styles.lockRing, { left: -width * 0.75, top: -height * 0.5 - width * 0.55, width: width * 1.5, height: width * 1.1, borderRadius: width }, pose.ring]} testID="plains-lock-ring" />
-          {/* A target arrow over the level tag, bobbing with the ring, so the lock reads at a glance. */}
-          <Reanimated.View style={[styles.lockArrow, { left: -9, top: -height - 52 }, pose.arrow]} testID="plains-lock-arrow" />
-        </>
-      ) : null}
+      {target}
       <Reanimated.View style={[styles.shadow, { left: -width * 0.4, top: -width * 0.08, width: width * 0.8, height: width * 0.16, borderRadius: width }, pose.shadow]} />
       <Reanimated.Image source={source} style={[{ position: "absolute", left: -width / 2, top: -height, width, height, opacity: hit ? HIT_OPACITY : 1 }, pose.body]} />
       {state === "asleep" ? (

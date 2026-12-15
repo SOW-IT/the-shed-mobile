@@ -22,16 +22,16 @@ describe("who sells what (Daniel, 8 Dec, Q11 and Q15)", () => {
     for (const slot of ["sword", "helmet", "body"] as const) for (const id of gearSoldBy("wilfred", slot)) expect(GEAR[id].level, id).toBeLessThan(30);
   });
 
-  test("Daniel Kim's list: the Runed, Obsidian, Dragonscale and Sunforged helmets and plates, and every class's Lv. 30, 40, 50 and 60 weapons (#876, #878)", () => {
-    expect(gearSoldBy("danielkim", "sword")).toEqual(["ranger-bow", "phantom-dagger", "champion-greatsword", "archmage-staff", "storm-bow", "nightfang-dagger", "warlord-greatsword", "elder-staff", "dragonbone-bow", "dragonfang-dagger", "dragonslayer-greatsword", "dragonheart-staff", "sunstrike-bow", "sunfang-dagger", "sunforged-greatsword", "sunfire-staff"]);
-    expect(gearSoldBy("danielkim", "helmet")).toEqual(["runed-helmet", "obsidian-helmet", "dragonscale-helmet", "sunforged-helmet"]);
-    expect(gearSoldBy("danielkim", "body")).toEqual(["runed-plate", "obsidian-plate", "dragonscale-plate", "sunforged-plate"]);
+  test("Daniel Kim's list: the Runed, Obsidian, Dragonscale, Sunforged and Railsteel helmets and plates, and every class's Lv. 30, 40, 50, 60 and 70 weapons (#876, #878)", () => {
+    expect(gearSoldBy("danielkim", "sword")).toEqual(["ranger-bow", "phantom-dagger", "champion-greatsword", "archmage-staff", "storm-bow", "nightfang-dagger", "warlord-greatsword", "elder-staff", "dragonbone-bow", "dragonfang-dagger", "dragonslayer-greatsword", "dragonheart-staff", "sunstrike-bow", "sunfang-dagger", "sunforged-greatsword", "sunfire-staff", "railsteel-bow", "railsteel-dagger", "railsteel-greatsword", "railsteel-staff"]);
+    expect(gearSoldBy("danielkim", "helmet")).toEqual(["runed-helmet", "obsidian-helmet", "dragonscale-helmet", "sunforged-helmet", "railsteel-helmet"]);
+    expect(gearSoldBy("danielkim", "body")).toEqual(["runed-plate", "obsidian-plate", "dragonscale-plate", "sunforged-plate", "railsteel-plate"]);
   });
 
-  test("Wilfred in The Lantern Camp sells the weapons and armour from Lv. 60, the Sunforged set Daniel Kim also sells (Daniel, 14 Dec 2026)", () => {
-    expect(gearSoldBy("wilfredcamp", "sword")).toEqual(["sunstrike-bow", "sunfang-dagger", "sunforged-greatsword", "sunfire-staff"]);
-    expect(gearSoldBy("wilfredcamp", "helmet")).toEqual(["sunforged-helmet"]);
-    expect(gearSoldBy("wilfredcamp", "body")).toEqual(["sunforged-plate"]);
+  test("Wilfred in The Lantern Camp sells the weapons and armour from Lv. 60, the Sunforged and Railsteel sets Daniel Kim also sells (Daniel, 14 Dec 2026; The Metro's plan, \"Picked\" 2)", () => {
+    expect(gearSoldBy("wilfredcamp", "sword")).toEqual(["sunstrike-bow", "sunfang-dagger", "sunforged-greatsword", "sunfire-staff", "railsteel-bow", "railsteel-dagger", "railsteel-greatsword", "railsteel-staff"]);
+    expect(gearSoldBy("wilfredcamp", "helmet")).toEqual(["sunforged-helmet", "railsteel-helmet"]);
+    expect(gearSoldBy("wilfredcamp", "body")).toEqual(["sunforged-plate", "railsteel-plate"]);
     for (const id of GEAR_IDS) expect(sellsGear("wilfredcamp", id), id).toBe(GEAR[id].level >= 60 && id !== "crystal-helmet");
     expect(potionsSoldBy("wilfredcamp")).toEqual(potionsSoldBy("wilfred"));
   });

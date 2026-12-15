@@ -551,6 +551,13 @@ After round 5 the draw loop still called `setView` 60 times a second on the hook
 - A tree's fade is worked out in the scene and handed to the tree as a number, so a tree re-renders only when its fade changes.
 - The swoosh follows the swinger instead of staying where the swing began. Swinging locks movement, so it only differs when a push lands mid-swing.
 
+**Repeatable renderer comparison.** The E2E field plays the same walk and fight on each build. It uses the game’s field renderer with scripted positions and hit times. After three seconds of warmup it measures two six-second laps. The fight adds 16 moving monsters, 15 swings and a lock that moves every three swings. It excludes room traffic, input handling and the live HUD. Keep the fixture and driver identical on both builds.
+
+- On a production E2E web export, run `node scripts/plains-perf.mjs crowd --dir <export> --cpu 12 --runs 3 --out <folder>`. The browser runs at 844 × 390 with a 2× device scale. The CPU slowdown stresses JS and does not model a specific phone.
+- With the iPhone 17 Pro simulator already running the checkout through Metro, use `node scripts/plains-perf.mjs ios-crowd --udid <id> --runs 3 --out <folder>` under the simulator lock. Keep the build mode and settings the same. The process samples include development overhead. Peak sampled RSS is the largest once-a-second resident size, not GPU memory or the iOS memory footprint.
+- Compare the median and range of each scene’s FPS and 95th percentile frame interval in `crowd.json`. These are intervals between JS animation callbacks. They do not count GPU draws or prove how often the display presented a frame. Inspect the screenshots for the ring and arrow.
+- For a separate live-room check use `web --person beginner --shots --motion no-preference` on the stack below. It walks across the map and steers round obstacles. Discard samples marked `valid: false`. The first entry may include a cold room start. Compare it separately from later entries. Avoid `--profile` for timings because the sampler adds overhead.
+
 **Measured** on a production web export, headless Chrome on this Mac, script time per frame, mean of three runs each (dev builds are no guide here: React's development build captures a stack for every element, which hid most of the gain). `node scripts/plains-perf.mjs stack --port <first> --web` starts a throwaway local backend, room and production export, and `node scripts/plains-perf.mjs web --base <url>` measures it (the retro of 7 Dec 2026 first measured the dev build and read no gain where there was one).
 
 | | Before (#765) | After |
@@ -2860,6 +2867,38 @@ shape of its own.
 - **Checks:** `plains-map-layouts` covers the three (its fighters are now Lv. 57, to reach The Desert 3), on iOS in two
   more checks (`-desert`, `-sink`). `plains-desert` walks from The Desert 1 to The Desert 2 with `walkToGate` instead
   of steering at the gate's dot on the minimap.
+
+## Level cap 75 and the Railsteel gear as built (15 Dec 2026, `feat/plains-level-cap-75`)
+
+The Metro's first build PR (docs/plains/plans/metro.md, on #959: "Raising the cap to 75" and "What you win"), from
+Daniel's "go for it" to its round 1, 15 Dec 1:02pm. No new map, monster or skill: The Metro's maps follow in their own PRs.
+
+- **The cap** (`MAX_LEVEL`): 75 (was 65). EXP at the cap is still dropped. Someone saved at Lv. 65 keeps the level with
+  an empty bar that now fills. The bar keeps growing 9% a level: 335,550 at Lv. 65 to 728,779 at 74, 5,097,990 EXP
+  from 65 to 75.
+- **Nowhere of Lv. 66 to 75 to hunt yet.** Until The Metro 1 comes, someone past 65 hunts The Caverns 4 and The Desert
+  3. The pace test runs to the cap with The Caverns 4 as the main road from Lv. 62 to 75: about 11.7 hours from 65 to
+  75 on the yardstick, each level 4% to 9% longer than the last but Lv. 67 (1% quicker) and Lv. 70, the Railsteel
+  weapon's (2% quicker). The Metro's maps take over from there. The damage curve test still stops at 65, the top of the
+  highest map's band: past it nothing is of your level to fight.
+- **Class points**: 68 at Lv. 75; 60 fill a class, so from Lv. 67 the rest have nothing to buy (the plan's "Picked" 1).
+  The "points waiting" badge (`jobSkillsWaiting`) and the Skills card's pill (`jobPointsToSpend`) now count only the
+  ranks a class can still buy, so a Lv. 70 Mage with all three skills at the top sees 30, not 33, and 0 once everything
+  is full (the pill went on showing the spare points until Fable's review).
+- **The Railsteel gear** (`GEAR`): the Railsteel bow, dagger, greatsword and staff, Lv. 70, Damage 108-120, 900 coins
+  (#876's rule: width 12, gap 8, half as much again); the Railsteel helmet, Lv. 70, Defence 21, 390 coins; and the
+  Railsteel plate, Defence 27, 520 coins. Together they take 30 to 45% of an on-level touch, as every set does. A new
+  metal, tier 11, a blued steel (`tierMetal`); each class weapon a look of its own at size 1.4, with a red gem and a glow.
+  Daniel Kim and Wilfred in The Lantern Camp sell it by level, with no code; `gearDropsAt` drops it from Lv. 65 monsters,
+  which come with The Metro (the Crystal Spider, Lv. 66, drops by its own list).
+- **Older apps**: as at the cap's last rise. The HUD reads the room's level and says "Lv. 70", the EXP bar reads "Top"
+  from 65, the Skills card, World map and quest list read the level as 65 (58 points), and a Railsteel piece is missing
+  from its Bag and drawn as the Starter sword or no armour. The room and Convex use the real level and gear, so nothing
+  is lost.
+- **Schema**: none. No Convex function added, removed or renamed.
+- **Checks**: `plains-top-gear` is now a Lv. 75 Mage in Railsteel with the Railsteel staff and 68 points, who also owns
+  Sunforged and the Sunfire staff; the card and both badges (the HUD's and the menu's) read 60, the points it can spend.
+  Its iOS half is the same flow on the same seed.
 
 ## Next agent: start here
 

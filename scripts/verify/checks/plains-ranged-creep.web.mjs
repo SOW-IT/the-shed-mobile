@@ -60,7 +60,12 @@ const follow = ({ tilt }) => {
   const k = window.plainsScale(field.width, field.height);
   const at = node.getBoundingClientRect();
   const fill = node.querySelector('[style*="width: "][style*="%"]');
-  return { lost: false, distance: Math.hypot((at.left - me.left) / k, (at.top - me.top) / (k * tilt)), hp: fill ? parseFloat(fill.style.width) : null };
+  // Sample the markers on the very same locked node and frame as its HP loss.
+  const visible = (id) => {
+    const marker = node.querySelector(`[data-testid="${id}"]`);
+    return marker?.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && marker.getBoundingClientRect().width > 0;
+  };
+  return { lost: false, ring: visible("plains-lock-ring"), arrow: visible("plains-lock-arrow"), distance: Math.hypot((at.left - me.left) / k, (at.top - me.top) / (k * tilt)), hp: fill ? parseFloat(fill.style.width) : null };
 };
 
 const creptTo = async (page, { creep, from, hpBelow }) => {
@@ -152,6 +157,8 @@ try {
   const end = await creptTo(page, { creep: CREEP, from: start.distance, hpBelow: start.hp - HP_DROP });
   console.log(`after: ${end.distance.toFixed(2)} units, HP ${end.hp}%`);
   await page.screenshot({ path: `${OUT}/plains-ranged-creep-3-closest.png` });
+  await expect(page, "the locked monster showed the target ring after the hit", end.ring);
+  await expect(page, "the locked monster showed the target arrow after the hit", end.arrow);
   await page.keyboard.up(" ");
 
   await expect(page, `the locked monster walked ${CREEP} units closer (from ${start.distance.toFixed(2)} to ${end.distance.toFixed(2)})`, end.distance <= start.distance - CREEP);

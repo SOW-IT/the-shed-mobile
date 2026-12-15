@@ -127,13 +127,14 @@ const run = (field: Field, ms: number) => advance(field, field.now + ms);
 const ofKind = <K extends FieldEvent["kind"]>(events: FieldEvent[], kind: K) => events.filter((e): e is Extract<FieldEvent, { kind: K }> => e.kind === kind);
 
 describe("levels and EXP", () => {
-  test("the EXP bar: 74 at Lv. 1, 1.29 times a level and 1.71 times into a new map to Lv. 10's 1,704, then 1.12 times a level to 30 and 1.09 times a level to 65, where it stops (the levelling review, Daniel 6 Dec; cap 50 on 8 Dec, 65 on 13 Dec; 20% smaller to Lv. 30 and 15 hours from 30 to 50 on 9 Dec)", () => {
+  test("the EXP bar: 74 at Lv. 1, 1.29 times a level and 1.71 times into a new map to Lv. 10's 1,704, then 1.12 times a level to 30 and 1.09 times a level to 75, where it stops (the levelling review, Daniel 6 Dec; cap 50 on 8 Dec, 65 on 13 Dec, 75 on 15 Dec; 20% smaller to Lv. 30 and 15 hours from 30 to 50 on 9 Dec)", () => {
     const bars = Array.from({ length: MAX_LEVEL - 1 }, (_, i) => expToNext(i + 1));
-    expect(MAX_LEVEL).toBe(65);
+    expect(MAX_LEVEL).toBe(75);
     expect(bars.slice(0, 10)).toEqual([74, 95, 163, 210, 271, 464, 599, 772, 1321, 1704]);
     expect(bars.slice(10, 29)).toEqual([1908, 2137, 2394, 2681, 3003, 3363, 3767, 4219, 4725, 5292, 5927, 6639, 7435, 8328, 9327, 10446, 11700, 13104, 14676]);
     expect(bars.slice(29, 49)).toEqual([16437, 17917, 19529, 21287, 23203, 25291, 27567, 30048, 32752, 35700, 38913, 42415, 46233, 50393, 54929, 59873, 65261, 71135, 77537, 84515]);
-    expect(bars.slice(49)).toEqual([92121, 100412, 109449, 119300, 130037, 141740, 154497, 168401, 183557, 200078, 218085, 237712, 259106, 282426, 307844]);
+    expect(bars.slice(49, 64)).toEqual([92121, 100412, 109449, 119300, 130037, 141740, 154497, 168401, 183557, 200078, 218085, 237712, 259106, 282426, 307844]);
+    expect(bars.slice(64)).toEqual([335550, 365750, 398667, 434547, 473656, 516286, 562751, 613399, 668605, 728779]);
     // The bigger step is the first level of each map below Lv. 10, where the monsters' EXP jumps.
     const newMap = new Set((["plains2", "plains3", "forest1"] as const).map(levelToEnter));
     expect([...newMap]).toEqual([3, 6, 9]);
@@ -142,7 +143,8 @@ describe("levels and EXP", () => {
     expect(bars.slice(0, 9).reduce((a, b) => a + b, 0)).toBe(3969);
     expect(bars.slice(9, 29).reduce((a, b) => a + b, 0)).toBe(122775);
     expect(bars.slice(29, 49).reduce((a, b) => a + b, 0)).toBe(840935);
-    expect(bars.slice(49).reduce((a, b) => a + b, 0)).toBe(2704765);
+    expect(bars.slice(49, 64).reduce((a, b) => a + b, 0)).toBe(2704765);
+    expect(bars.slice(64).reduce((a, b) => a + b, 0)).toBe(5097990);
     expect(expToNext(MAX_LEVEL)).toBe(0);
     expect(expToNext(0)).toBe(74);
     expect(gainExp({ level: 1, exp: 0 }, 3969)).toEqual({ level: 10, exp: 0, levels: 9 });
@@ -153,8 +155,11 @@ describe("levels and EXP", () => {
     expect(gainExp({ level: 49, exp: 0 }, 84515)).toEqual({ level: 50, exp: 0, levels: 1 });
     // The old cap saved no EXP at Lv. 50: those rows start on an empty bar and fill it.
     expect(gainExp({ level: 50, exp: 0 }, 500)).toEqual({ level: 50, exp: 500, levels: 0 });
+    // The old cap saved no EXP at Lv. 65 either.
+    expect(gainExp({ level: 64, exp: 0 }, 307844 + 900)).toEqual({ level: 65, exp: 900, levels: 1 });
+    expect(gainExp({ level: 65, exp: 0 }, 500)).toEqual({ level: 65, exp: 500, levels: 0 });
     // At the cap EXP is dropped, not kept for a later one.
-    expect(gainExp({ level: 64, exp: 0 }, 307844 + 900)).toEqual({ level: MAX_LEVEL, exp: 0, levels: 1 });
+    expect(gainExp({ level: 74, exp: 0 }, 728779 + 900)).toEqual({ level: MAX_LEVEL, exp: 0, levels: 1 });
     expect(gainExp({ level: MAX_LEVEL, exp: 0 }, 500)).toEqual({ level: MAX_LEVEL, exp: 0, levels: 0 });
   });
 
@@ -177,7 +182,9 @@ describe("levels and EXP", () => {
     expect(settledProgress({ level: 31, exp: 5 })).toEqual({ level: 31, exp: 5 });
     expect(settledProgress({ level: 50, exp: 0 })).toEqual({ level: 50, exp: 0 });
     expect(settledProgress({ level: 51, exp: 5 })).toEqual({ level: 51, exp: 5 });
-    expect(settledProgress({ level: 66, exp: 5 })).toEqual({ level: MAX_LEVEL, exp: 0 });
+    expect(settledProgress({ level: 65, exp: 0 })).toEqual({ level: 65, exp: 0 });
+    expect(settledProgress({ level: 66, exp: 5 })).toEqual({ level: 66, exp: 5 });
+    expect(settledProgress({ level: 76, exp: 5 })).toEqual({ level: MAX_LEVEL, exp: 0 });
     expect(settledProgress({ level: 0, exp: 5 })).toEqual({ level: 1, exp: 5 });
   });
 

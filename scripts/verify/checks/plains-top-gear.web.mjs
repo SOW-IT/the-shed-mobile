@@ -13,13 +13,15 @@ const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
 const OUT = arg("out") ?? "check-plains-top-gear";
 const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
 const TIMEOUT_MS = 60_000;
-const TOP_STAFF = "sunfire-staff";
-const LV50_STAFF = "dragonheart-staff";
-const WORN = ["sunforged-helmet", "sunforged-plate"];
-const OWNED = ["dragonscale-helmet", "dragonscale-plate"];
-// The cap (MAX_LEVEL) and its class points (jobPoints): shared/plains.test.ts and plainsUpgrades.test.ts pin both.
-const CAP = 65;
-const CAP_POINTS = 58;
+const TOP_STAFF = "railsteel-staff";
+const LAST_STAFF = "sunfire-staff";
+const WORN = ["railsteel-helmet", "railsteel-plate"];
+const OWNED = ["sunforged-helmet", "sunforged-plate"];
+// The cap (MAX_LEVEL) and its class points (jobPoints): shared/plains.test.ts and plainsUpgrades.test.ts pin both. The
+// seeded Mage holds 68 but a class has 60 ranks to buy, so the card's pill and both badges say 60 (jobPointsToSpend).
+const CAP = 75;
+const CAP_POINTS = 68;
+const TO_SPEND = 60;
 
 mkdirSync(OUT, { recursive: true });
 const email = person(TOP_GEAR_PERSON).email;
@@ -88,27 +90,31 @@ try {
     await page.getByTestId(worn).waitFor();
   }
   await page.getByTestId("plains-fields-close").click();
-  await expect(page, "the Lv. 65 Mage holds the Sunfire staff in The Plains 1", await shown(page.getByTestId(`plains-me-sword-${TOP_STAFF}`)));
-  await fighterShot("fighter-sunforged-sunfire");
+  const settings = (await page.getByTestId("plains-settings").getAttribute("aria-label")) ?? "";
+  await expect(page, `the HUD's badge says ${TO_SPEND} points to spend, not ${CAP_POINTS} (got "${settings}")`, settings.includes(`${TO_SPEND} skill points to spend`));
+  const badge = (await page.getByTestId("plains-skills-badge").textContent()) ?? "";
+  await expect(page, `the HUD's visible badge reads ${TO_SPEND} (got "${badge}")`, badge.trim() === String(TO_SPEND));
+  await expect(page, `the Lv. ${CAP} Mage holds the Railsteel staff in The Plains 1`, await shown(page.getByTestId(`plains-me-sword-${TOP_STAFF}`)));
+  await fighterShot("fighter-railsteel");
   await opaque(page, "plains-bars");
-  await page.screenshot({ path: `${OUT}/hud-lv65-top.png` });
+  await page.screenshot({ path: `${OUT}/hud-lv75-top.png` });
 
   await openBag();
   await expect(page, `the Bag shows the ${TOP_STAFF} as equipped`, await shown(page.getByTestId(`fields-equipped-${TOP_STAFF}`)));
   for (const id of WORN) await expect(page, `the Bag shows the ${id} as worn`, await shown(page.getByTestId(`fields-unequip-${id}`)));
-  for (const id of [LV50_STAFF, ...OWNED]) await expect(page, `the Bag lists the ${id} to equip`, await shown(page.getByTestId(`fields-equip-${id}`)));
-  await page.getByTestId(`fields-gear-${LV50_STAFF}`).scrollIntoViewIfNeeded();
+  for (const id of [LAST_STAFF, ...OWNED]) await expect(page, `the Bag lists the ${id} to equip`, await shown(page.getByTestId(`fields-equip-${id}`)));
+  await page.getByTestId(`fields-gear-${LAST_STAFF}`).scrollIntoViewIfNeeded();
   await page.screenshot({ path: `${OUT}/bag-top-gear.png` });
   await page.getByTestId("plains-fields-close").click();
 
-  await equipFromBag(LV50_STAFF);
+  await equipFromBag(LAST_STAFF);
   for (const id of OWNED) {
     await page.getByTestId(`fields-equip-${id}`).click();
     await page.getByTestId(`fields-unequip-${id}`).waitFor();
   }
   await page.getByTestId("plains-fields-close").click();
-  await expect(page, "the room put the Dragonheart staff in the Mage's hand", await shown(page.getByTestId(`plains-me-sword-${LV50_STAFF}`)));
-  await fighterShot("fighter-dragonscale-dragonheart");
+  await expect(page, "the room put the Sunfire staff in the Mage's hand", await shown(page.getByTestId(`plains-me-sword-${LAST_STAFF}`)));
+  await fighterShot("fighter-sunforged-sunfire");
 
   await equipFromBag(TOP_STAFF);
   for (const id of WORN) {
@@ -116,19 +122,23 @@ try {
     await page.getByTestId(`fields-unequip-${id}`).waitFor();
   }
   await page.getByTestId("plains-fields-close").click();
-  await expect(page, "the Sunfire staff is back in the Mage's hand", await shown(page.getByTestId(`plains-me-sword-${TOP_STAFF}`)));
+  await expect(page, "the Railsteel staff is back in the Mage's hand", await shown(page.getByTestId(`plains-me-sword-${TOP_STAFF}`)));
 
   await page.getByTestId("plains-leave").click();
   await page.getByTestId("plains-leave-garden").click();
   await page.getByTestId("world-me").waitFor({ state: "attached" });
 
   await page.getByTestId("world-title").click();
+  // The Garden's progress query loads after the menu opens; wait for its count, then read the label whatever it says.
+  await page.getByTestId("world-menu-skills").filter({ hasText: /Skills \(\d+\)/ }).waitFor().catch(() => {});
+  const menuSkills = (await page.getByTestId("world-menu-skills").textContent()) ?? "";
+  await expect(page, `the menu's badge reads Skills (${TO_SPEND}) (got "${menuSkills}")`, menuSkills.includes(`Skills (${TO_SPEND})`));
   await page.getByTestId("world-menu-skills").click();
   await page.getByTestId("plains-skill-board").waitFor();
   const points = Number(/\d+/.exec((await page.getByTestId("plains-skill-points").textContent()) ?? "")?.[0] ?? NaN);
-  await expect(page, `a Lv. ${CAP} class has ${CAP_POINTS} points to spend (got ${points})`, points === CAP_POINTS);
+  await expect(page, `a Lv. ${CAP} class with no skills has ${TO_SPEND} points it can spend of its ${CAP_POINTS} (got ${points})`, points === TO_SPEND);
   await opaque(page, "plains-skill-board");
-  await page.screenshot({ path: `${OUT}/skills-lv65.png` });
+  await page.screenshot({ path: `${OUT}/skills-lv75.png` });
   await page.getByTestId("plains-skills-close").click();
   await page.getByTestId("plains-skills-card").waitFor({ state: "detached" });
 
@@ -145,5 +155,5 @@ try {
 }
 
 for (const failure of failures) console.log(`✘ ${failure}`);
-console.log(failures.length === 0 ? "Plains top gear: a Lv. 65 Mage, at the top level, wore Sunforged and the Sunfire staff, then Dragonscale and the Dragonheart staff, all from the Bag in The Plains 1; has 58 class points; and may teleport to The Desert 3." : `${failures.length} check(s) failed.`);
+console.log(failures.length === 0 ? "Plains top gear: a Lv. 75 Mage, at the top level, wore Railsteel and the Railsteel staff, then Sunforged and the Sunfire staff, all from the Bag in The Plains 1; has 68 class points, 60 of them to spend, on the card and both badges; and may teleport to The Desert 3." : `${failures.length} check(s) failed.`);
 process.exit(failures.length === 0 ? 0 : 1);

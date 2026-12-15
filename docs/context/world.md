@@ -402,8 +402,8 @@ _Avoid_: base, camp, town (as its name)
 
 **Daniel Kim**:
 The shopkeeper who stands in The Outpost: tap him to open his shop. He sells
-every piece of gear from Lv. 30 (Runed, Obsidian, Dragonscale and Sunforged armour and
-the Lv. 30, 40, 50 and 60 class weapons), every potion including the Elixirs, and buys
+every piece of gear from Lv. 30 (Runed, Obsidian, Dragonscale, Sunforged and Railsteel armour and
+the Lv. 30, 40, 50, 60 and 70 class weapons), every potion including the Elixirs, and buys
 spoils and gear, like Wilfred Teh. He has no Class tab. He stands solid: you
 walk round him, as round a tree trunk.
 
@@ -460,11 +460,11 @@ fields or the Garden.
 _Avoid_: travel (in copy)
 
 **Level**:
-How far a person has come in the fields, from 1 to 65 (30 until 8 Dec 2026, 50 until 13 Dec 2026). EXP earned at 65 is
+How far a person has come in the fields, from 1 to 75 (30 until 8 Dec 2026, 50 until 13 Dec 2026, 65 until 15 Dec 2026). EXP earned at 75 is
 dropped: the bar reads "Top". The EXP to the next
 level (the bar) is 74 at level 1 and grows 1.29 times a level, and 1.71 times
 on the first level of a new map (3, 6 and 9), to 1,704 at level 10; then 1.12
-times a level to 16,437 at level 30, and 1.09 times a level to 84,515 at level 49 and 307,844 at level 64
+times a level to 16,437 at level 30, and 1.09 times a level to 84,515 at level 49, 307,844 at level 64 and 728,779 at level 74
 (20% smaller to level 30 and slower growing from there since 9 Dec 2026; quests
 still pay what they did on the old bar). Hunting on the right map, each level takes a bit longer than
 the last, except levels 20, 30, 40 and 50, quicker than the one before because of their new class
@@ -538,8 +538,8 @@ _Avoid_: armour rating, DEF (in copy)
 **Armour tier**:
 The metal a helmet and body armour come in, one tier at each level a new set
 opens: Leather (Lv. 1), Bronze (3), Iron (6), Steel (9), Mithril (15), Gilded
-(20), Runed (30), Obsidian (40), Dragonscale (50) and Sunforged (60, the Sand
-Wyrm's, past the level cap for now). Each tier has its own colour on the
+(20), Runed (30), Obsidian (40), Dragonscale (50), Sunforged (60, the Sand
+Wyrm's) and Railsteel (70, for The Metro). Each tier has its own colour on the
 helmet, the top and the thumbnail. From Lv. 30 a new tier comes every 10
 levels.
 _Avoid_: rarity, grade
@@ -572,7 +572,7 @@ The Garden's shop, by the portal to The Plains: he sells the gear below Lv. 30
 and the red, greater and mega potions, buys spoils and gear, and resets a
 class. The Lv. 30 gear and the Elixirs are Daniel Kim's. He also keeps a stall
 in The Lantern Camp, where he sells the weapons and armour from Lv. 60 (the
-Sunforged set, which Daniel Kim sells too) and the same potions, and buys
+Sunforged and Railsteel sets, which Daniel Kim sells too) and the same potions, and buys
 spoils and gear; that stall has no Class tab.
 
 **World map**:

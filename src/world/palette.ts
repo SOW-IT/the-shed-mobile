@@ -877,8 +877,8 @@ export const plains = {
   /** A hit a shell took some of (the crystal crab, the boulder bug curled up). */
   shellHit: "#B7BCC6",
   grip: "#5E3A26",
-  /** Leather, bronze, iron, steel, mithril (Lv. 15), gilded (Lv. 20), runed (Lv. 30), obsidian (Lv. 40), dragonscale (Lv. 50), sunforged (Lv. 60), crystal (the Crystal helmet, Lv. 65: a pale cyan). */
-  tierMetal: ["#8A5A3A", "#B87333", "#8C969E", "#D6DEE4", "#8FD3E8", "#E8B83A", "#8A5FD1", "#4A4360", "#C0453A", "#F2B632", "#BFF4F7"],
+  /** Leather, bronze, iron, steel, mithril (Lv. 15), gilded (Lv. 20), runed (Lv. 30), obsidian (Lv. 40), dragonscale (Lv. 50), sunforged (Lv. 60), crystal (the Crystal helmet, Lv. 65: a pale cyan), railsteel (Lv. 70: a blued steel). */
+  tierMetal: ["#8A5A3A", "#B87333", "#8C969E", "#D6DEE4", "#8FD3E8", "#E8B83A", "#8A5FD1", "#4A4360", "#C0453A", "#F2B632", "#BFF4F7", "#4F6F8F"],
   tunic: "#B89B72",
   blades: [
     { blade: "#D9E6EE", guard: "#8A5A3A" },
@@ -1063,6 +1063,7 @@ export const plains = {
       { main: "#3E5C7A", guard: "#C9D6E2", gem: "#8EE0FF", glow: "#9FD8FF" },
       { main: "#EDE3C8", guard: "#B83A3A", gem: "#FF7A4D", glow: "#FF9A6B" },
       { main: "#F2B632", guard: "#8A4B12", gem: "#FFF3B0", glow: "#FFE27A" },
+      { main: "#4F6F8F", guard: "#C9D6E2", gem: "#FF5A3C", glow: "#FFB07A" },
     ],
     dagger: [
       { main: "#A3ADB5", guard: "#6B4A2B", gem: null, glow: null },
@@ -1071,6 +1072,7 @@ export const plains = {
       { main: "#4A4466", guard: "#A3ADB5", gem: "#7DF0C8", glow: "#7DF0C8" },
       { main: "#F2E6C9", guard: "#B83A3A", gem: "#FFB14D", glow: "#FF8A5C" },
       { main: "#FFD766", guard: "#A8521A", gem: "#FFF6D6", glow: "#FFE27A" },
+      { main: "#8FA8C2", guard: "#2E3A48", gem: "#FF5A3C", glow: "#FFB07A" },
     ],
     greatsword: [
       { main: "#A3ADB5", guard: "#6B4A2B", gem: null, glow: null },
@@ -1079,6 +1081,7 @@ export const plains = {
       { main: "#B8C2CC", guard: "#5A2A2A", gem: "#E0514F", glow: "#FF8A8A" },
       { main: "#FFE9C2", guard: "#8C1F1F", gem: "#FFB14D", glow: "#FF6B3D" },
       { main: "#FFDF80", guard: "#D9822B", gem: "#FFFFFF", glow: "#FFE27A" },
+      { main: "#A9BCD0", guard: "#3A4E66", gem: "#FF5A3C", glow: "#FFB07A" },
     ],
     staff: [
       { main: "#8A5A3A", guard: "#6B4A2B", gem: "#9FD3F2", glow: null },
@@ -1087,6 +1090,7 @@ export const plains = {
       { main: "#4A3A2A", guard: "#8FD3E8", gem: "#B6F0FF", glow: "#B6F0FF" },
       { main: "#5C1F2A", guard: "#E8B83A", gem: "#FF4D3D", glow: "#FF8A5C" },
       { main: "#B5651D", guard: "#FFD766", gem: "#FFF08A", glow: "#FFE27A" },
+      { main: "#3A4E66", guard: "#C9D6E2", gem: "#FF7A4D", glow: "#FFB07A" },
     ],
   },
 } as const;
