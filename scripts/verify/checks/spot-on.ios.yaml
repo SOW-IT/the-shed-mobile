@@ -97,8 +97,9 @@ appId: au.org.sow.theshed
     id: spot-on-lock
     retryTapIfNoChange: false
     waitToSettleTimeoutMs: 300
+# The button's label carries its state (VoiceOver reads only that).
 - extendedWaitUntil:
-    visible: "Too quick! Hold for 3 seconds"
+    visible: "Lock it in: Too quick! Hold for 3 seconds"
     timeout: 3000
 - swipe:
     start: "50%, 90%"

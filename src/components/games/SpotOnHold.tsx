@@ -178,7 +178,8 @@ export const SpotOnHold = ({
       onPressOut={release}
       onLayout={(event: LayoutChangeEvent) => setWidth(event.nativeEvent.layout.width)}
       accessibilityRole="button"
-      accessibilityLabel="Lock it in"
+      // The button's label is the only text VoiceOver (and the iOS check) reads in it, so it carries the state.
+      accessibilityLabel={phase === "idle" ? "Lock it in" : `Lock it in: ${label}`}
       accessibilityHint="Hold for 3 seconds to lock in the guess"
       accessibilityActions={[{ name: "activate" }]}
       onAccessibilityAction={(event) => {
