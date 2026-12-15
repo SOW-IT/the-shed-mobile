@@ -7,7 +7,9 @@
 // the points; let go early and it asks for the whole 3 seconds), then
 // Teams mode: teams switched by their chips, the left-or-right call, the
 // reveal scoring both teams, a whole lap to the team scores, and the bonus
-// switched off skipping the call. Leaving a turn asks first.
+// switched off skipping the call. Leaving a turn asks first. One hold is a
+// touch through the browser's long-press contextmenu, and one lock is a
+// screen reader's activate.
 import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
@@ -147,6 +149,37 @@ const holdLock = async (page) => {
   }
   await page.waitForFunction(() => !document.querySelector('[data-testid="spot-on-step-guess"]'), null, { timeout: 5_000 });
   return held;
+};
+
+/**
+ * Holds Lock it in with a finger (a touch, through Chrome's DevTools
+ * protocol), and half a second in sends the contextmenu that Chrome on
+ * Android and Windows touch screens fire on a long press: that used to end
+ * the press, so every hold said "Too quick!". The hold has to run through it
+ * to "Locked in!", and the menu itself has to be stopped.
+ */
+const touchHoldLock = async (page) => {
+  const box = await id(page, "spot-on-lock").boundingBox();
+  if (!box) throw new Error("no Lock it in to hold");
+  const point = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point] });
+  try {
+    await page.waitForFunction((at) => performance.now() - at > 600, await page.evaluate(() => performance.now()));
+    const menuStopped = await page.evaluate(({ x, y }) => {
+      const target = document.elementFromPoint(x, y);
+      const event = new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 2 });
+      target?.dispatchEvent(event);
+      return target !== null && event.defaultPrevented;
+    }, point);
+    await expect(page, "a touch long press's contextmenu is stopped (no menu over the button)", Promise.resolve(menuStopped));
+    await expect(page, "and the touch hold runs through it to Locked in!", shows(id(page, "spot-on-lock").getByText("Locked in!", { exact: true })));
+    await expect(page, "not Too quick!", Promise.resolve((await page.getByText("Too quick! Hold for 3 seconds").count()) === 0));
+  } finally {
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await cdp.detach();
+  }
+  await page.waitForFunction(() => !document.querySelector('[data-testid="spot-on-step-guess"]'), null, { timeout: 5_000 });
 };
 
 /** One turn from the pass screen to the reveal, with a screenshot of each step under `tag`. */
@@ -293,7 +326,8 @@ await run("teams", { viewport: { width: 390, height: 844 }, hasTouch: true, isMo
     if (n > 2) await advance(page, "spot-on-next");
     await advance(page, "spot-on-show");
     await advance(page, "spot-on-hide");
-    await holdLock(page);
+    // One of them held with a finger, as on a phone's browser.
+    await (n === 3 ? touchHoldLock(page) : holdLock(page));
     await advance(page, "spot-on-call-right");
     await id(page, "spot-on-step-reveal").waitFor();
   }
@@ -312,7 +346,10 @@ await run("teams", { viewport: { width: 390, height: 844 }, hasTouch: true, isMo
   await id(page, "spot-on-start").click();
   await advance(page, "spot-on-show");
   await advance(page, "spot-on-hide");
-  await holdLock(page);
+  // A screen reader's activate: a click with nothing held (detail 0), once the step's opening guard is past. It locks at once.
+  await page.waitForFunction((since) => performance.now() - since > 800, await page.evaluate(() => performance.now()));
+  await id(page, "spot-on-lock").evaluate((node) => node.click());
+  await expect(page, "a screen reader's activate locks the guess", shows(id(page, "spot-on-lock").getByText("Locked in!", { exact: true })));
   await expect(page, "with the bonus off, Lock it in goes straight to the reveal", shows(id(page, "spot-on-step-reveal")));
   await expect(page, "and no call result", Promise.resolve((await id(page, "spot-on-call-result").count()) === 0));
 });
@@ -334,7 +371,7 @@ for (const error of pageErrors) failures.push(`page error: ${error}`);
 for (const failure of failures) console.log(`✘ ${failure}`);
 console.log(
   failures.length === 0
-    ? "Spot On: the row opens it; one player can't start; a turn goes pass, secret, then straight to the dial (turned) with the clue banner, Lock it in held 3 seconds (let go early, it asks again), reveal; a new scale once; leaving asks; Teams mode switches teams, calls left or right, scores a lap to a winner, and the bonus off skips the call."
+    ? "Spot On: the row opens it; one player can't start; a turn goes pass, secret, then straight to the dial (turned) with the clue banner, Lock it in held 3 seconds (let go early, it asks again; a touch hold runs through the long press's contextmenu; a screen reader's click locks), reveal; a new scale once; leaving asks; Teams mode switches teams, calls left or right, scores a lap to a winner, and the bonus off skips the call."
     : `${failures.length} check(s) failed.`
 );
 process.exit(failures.length === 0 ? 0 : 1);

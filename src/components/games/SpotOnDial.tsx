@@ -198,18 +198,21 @@ export const SpotOnDial = ({
     spot == null || hidden || radius <= 0 ? null : (
       <Animated.View style={[StyleSheet.absoluteFill, { opacity: show }]} pointerEvents="none" testID="spot-on-bands">
         {/* Each band a whole wedge as wide as it scores, the narrower ones on top: no seams, so no overlap, and its edges are where its points end. */}
-        {[...BANDS].reverse().map((band) => (
-          <Slice
-            key={band.points}
-            cx={cx}
-            cy={cy}
-            radius={face}
-            from={Math.max(0, spot - band.within - 0.5)}
-            to={Math.min(SCALE_MAX, spot + band.within + 0.5)}
-            colour={BAND_COLOURS[band.points]}
-            overlap={1}
-          />
-        ))}
+        {/* Cut to the face's round edge: a wedge's far edge is straight, and its corners would stand on the rim. */}
+        <View style={[halfDisc(cx, cy, face), styles.bandClip]}>
+          {[...BANDS].reverse().map((band) => (
+            <Slice
+              key={band.points}
+              cx={face}
+              cy={face}
+              radius={face}
+              from={Math.max(0, spot - band.within - 0.5)}
+              to={Math.min(SCALE_MAX, spot + band.within + 0.5)}
+              colour={BAND_COLOURS[band.points]}
+              overlap={1}
+            />
+          ))}
+        </View>
         <View style={[halfDisc(cx, cy, radius * BAND_IN), { backgroundColor: c.face }]} />
         {BANDS.flatMap((band, i) => {
           const centre = i === 0 ? [spot] : [spot - (BANDS[i - 1].within + band.within + 1) / 2, spot + (BANDS[i - 1].within + band.within + 1) / 2];
@@ -218,7 +221,8 @@ export const SpotOnDial = ({
             .map((value) => {
               const at = pointAt(cx, cy, BAND_IN * radius + (face - BAND_IN * radius) * NUMBER_AT, value);
               return (
-                <Text key={`${band.points}-${value}`} style={[styles.bandNumber, { left: at.x - 12, top: at.y - numberSize * 0.7, fontSize: numberSize, lineHeight: numberSize * 1.3 }]}>
+                // A set size, not the phone's text size: they're drawn into the dial, five marks apart, and grown they ran into each other.
+                <Text key={`${band.points}-${value}`} allowFontScaling={false} style={[styles.bandNumber, { left: at.x - 12, top: at.y - numberSize * 0.7, fontSize: numberSize, lineHeight: numberSize * 1.3 }]}>
                   {band.points}
                 </Text>
               );
@@ -237,20 +241,23 @@ export const SpotOnDial = ({
   ) : null;
 
   // The gold ring round the top as Lock it in is held: one slice lights at a time, left to right.
-  const ring =
-    hold && radius > 0 ? (
-      <View style={StyleSheet.absoluteFill} pointerEvents="none">
-        {Array.from({ length: HOLD_SLICES }, (_, i) => {
-          const arm = radius + BEZEL + 7;
-          const along = (2 * Math.PI * arm) / (HOLD_SLICES * 2);
-          return (
-            <View key={i} style={[styles.ringArm, { left: cx - along / 2 - 0.5, top: cy - arm, width: along + 1, height: arm, transform: [{ rotate: `${turnOf(((i + 0.5) / HOLD_SLICES) * SCALE_MAX)}deg` }] }]}>
-              <Animated.View style={[styles.ringSlice, { opacity: hold.interpolate({ inputRange: [i / HOLD_SLICES, (i + 1) / HOLD_SLICES], outputRange: [0, 1], extrapolate: "clamp" }) }]} />
-            </View>
-          );
-        })}
-      </View>
-    ) : null;
+  const ring = useMemo(
+    () =>
+      hold && radius > 0 ? (
+          <View style={StyleSheet.absoluteFill} pointerEvents="none">
+            {Array.from({ length: HOLD_SLICES }, (_, i) => {
+              const arm = radius + BEZEL + 7;
+              const along = (2 * Math.PI * arm) / (HOLD_SLICES * 2);
+              return (
+                <View key={i} style={[styles.ringArm, { left: cx - along / 2 - 0.5, top: cy - arm, width: along + 1, height: arm, transform: [{ rotate: `${turnOf(((i + 0.5) / HOLD_SLICES) * SCALE_MAX)}deg` }] }]}>
+                  <Animated.View style={[styles.ringSlice, { opacity: hold.interpolate({ inputRange: [i / HOLD_SLICES, (i + 1) / HOLD_SLICES], outputRange: [0, 1], extrapolate: "clamp" }) }]} />
+                </View>
+              );
+            })}
+          </View>
+        ) : null,
+    [hold, radius, cx, cy]
+  );
 
   // The needle, a plain needle from the hub (Daniel, 15 Dec), over the bands and their numbers.
   const needle =
@@ -355,6 +362,7 @@ const styles = StyleSheet.create({
   tick: { width: 2, height: 10, borderRadius: 1, backgroundColor: c.tick },
   tickMiddle: { height: 16 },
   bandNumber: { position: "absolute", width: 24, textAlign: "center", fontFamily: fonts.display, color: c.onBand, textShadowColor: c.band2, textShadowRadius: 3, textShadowOffset: { width: 0, height: 0 } },
+  bandClip: { overflow: "hidden" },
   lid: { backgroundColor: c.lid, alignItems: "center", overflow: "hidden" },
   lidInner: { alignItems: "center", gap: 6 },
   lidText: { fontFamily: fonts.display, fontSize: 18, color: c.word },

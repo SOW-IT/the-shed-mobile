@@ -2,7 +2,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { fonts } from "@/theme";
 import * as Haptics from "expo-haptics";
 import { useEffect, useRef, useState } from "react";
-import { Animated, Easing, type LayoutChangeEvent, Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { Animated, Easing, type GestureResponderEvent, type LayoutChangeEvent, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { webStyle } from "@/lib/webOnly";
 import { spotOnColours as c } from "./spotOnColours";
 
@@ -17,6 +17,9 @@ type Phase = "idle" | "holding" | "early" | "done";
 
 /** On the web, no text selection or callout over a held button. */
 const noSelect = webStyle(Platform.OS === "web" ? { userSelect: "none", WebkitTouchCallout: "none" } : {});
+
+/** The web's long press: nothing to do, but having one keeps the hold through the browser's contextmenu. */
+const keepHolding = () => undefined;
 
 const haptic = (kind: "tick" | "done" | "early") => {
   if (Platform.OS === "web") return;
@@ -108,8 +111,11 @@ export const SpotOnHold = ({
     );
   };
 
+  // Whether a finger, mouse or key started a press since the web's last click: a click with none is a screen reader's.
+  const pressedSinceClick = useRef(false);
   const start = () => {
     pressed.current = true;
+    pressedSinceClick.current = true;
     if (phaseRef.current === "holding" || phaseRef.current === "done") return;
     for (const timer of timers.current) clearTimeout(timer);
     timers.current = [];
@@ -180,6 +186,16 @@ export const SpotOnHold = ({
     };
   }, [keys]);
 
+  // The web: a screen reader's activate is a click with nothing held (its
+  // detail 0), and locks at once, as VoiceOver's does in the app. A finger's
+  // or the mouse's own click after a hold does nothing: the hold has run.
+  const webClick = (event: GestureResponderEvent) => {
+    const native: unknown = event.nativeEvent;
+    const bare = typeof MouseEvent !== "undefined" && native instanceof MouseEvent && native.type === "click" && (native.detail === 0 || !pressedSinceClick.current);
+    pressedSinceClick.current = false;
+    if (bare && canActivate()) finish();
+  };
+
   const label =
     phase === "done" ? "Locked in!" : phase === "early" ? "Too quick! Hold for 3 seconds" : phase === "holding" ? `Keep holding… ${left}` : "Hold for 3 seconds to lock it in";
   const fill = progress.interpolate({ inputRange: [0, 1], outputRange: [0, width], extrapolate: "clamp" });
@@ -187,7 +203,7 @@ export const SpotOnHold = ({
     <View style={[styles.content, { width }]}>
       {phase === "idle" ? <Ionicons name="lock-closed" size={20} color={colour === c.word ? c.button : colour} /> : null}
       {phase === "done" ? <Ionicons name="checkmark" size={24} color={colour} /> : null}
-      <Text style={[styles.label, { color: colour }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
+      <Text style={[styles.label, { color: colour }]} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.7}>
         {label}
       </Text>
     </View>
@@ -196,6 +212,11 @@ export const SpotOnHold = ({
     <Pressable
       onPressIn={start}
       onPressOut={release}
+      onPress={Platform.OS === "web" ? webClick : undefined}
+      // On the web a long press fires contextmenu (Chrome on Android, Windows
+      // touch), which ends the press, so every hold said "Too quick!". With an
+      // onLongPress react-native-web keeps the press and stops the menu.
+      onLongPress={Platform.OS === "web" ? keepHolding : undefined}
       onLayout={(event: LayoutChangeEvent) => setWidth(event.nativeEvent.layout.width)}
       accessibilityRole="button"
       // The button's label is the only text VoiceOver (and the iOS check) reads in it, so it carries the state.
@@ -229,5 +250,5 @@ const styles = StyleSheet.create({
   fillEarly: { opacity: 0.55 },
   over: { position: "absolute", left: 0, top: 0, bottom: 0, overflow: "hidden" },
   content: { position: "absolute", left: 0, top: 0, bottom: 0, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 10, paddingHorizontal: 16 },
-  label: { flexShrink: 1, fontFamily: fonts.display, fontSize: 19 },
+  label: { flexShrink: 1, fontFamily: fonts.display, fontSize: 19, textAlign: "center" },
 });
