@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fitsAt, fitSize, textWidth } from "./spotOnFit";
+import { endSize, fitsAt, fitSize, textWidth } from "./spotOnFit";
 import { SPOT_ON_PAIRS } from "./spotOnPairs";
 
 /** A scale's box on the smallest phone the app runs on (iPhone SE, 320 pt wide): half the row, less padding. */
@@ -29,5 +29,28 @@ describe("Spot On's scale words", () => {
     expect(fitSize("Undercooked", 20, SIZES)).toBe(SIZES.min);
     expect(fitSize("   ", 100, SIZES)).toBe(SIZES.min);
     expect(fitSize("Hot", 0, SIZES)).toBe(SIZES.min);
+  });
+});
+
+describe("a scale word's size with the phone's text size", () => {
+  it("fits as drawn, scaled up by Larger Text, without breaking a word", () => {
+    for (const fontScale of [1, 1.2, 1.35]) {
+      const size = endSize("Undercooked", 110, fontScale, false);
+      // What the phone draws is the size set times its text size.
+      expect(fitsAt("Undercooked", 110, size * fontScale, 1)).toBe(true);
+    }
+    // Without the text size in the sum it would be drawn 20% too wide and break.
+    expect(fitsAt("Undercooked", 110, fitSize("Undercooked", 110, { max: 22, min: 13 }) * 1.2, 1)).toBe(false);
+  });
+
+  it("starts from the small dial's smaller size, and treats no text size as 1", () => {
+    expect(endSize("Hot", 200, 1, true)).toBe(18);
+    expect(endSize("Hot", 200, 1, false)).toBe(22);
+    expect(endSize("Hot", 200, 0, false)).toBe(22);
+  });
+
+  it("fits every scale's words in the smallest box at the largest Larger Text step", () => {
+    const tight = SPOT_ON_PAIRS.flat().filter((word) => !fitsAt(word, SMALLEST_BOX, endSize(word, SMALLEST_BOX, 1.35, false) * 1.35));
+    expect(tight).toEqual([]);
   });
 });

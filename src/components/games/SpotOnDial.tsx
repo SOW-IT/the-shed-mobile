@@ -1,12 +1,12 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { BANDS, clampGuess, SCALE_MAX, type SpotOnPair } from "@/lib/games/spotOn";
-import { fitSize } from "@/lib/games/spotOnFit";
+import { endSize } from "@/lib/games/spotOnFit";
 import { fonts } from "@/theme";
 import * as Haptics from "expo-haptics";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import { useReducedMotion } from "react-native-reanimated";
 import { memo, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
-import { Animated, type LayoutChangeEvent, Platform, StyleSheet, Text, View } from "react-native";
+import { Animated, type LayoutChangeEvent, Platform, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { spotOnColours as c } from "./spotOnColours";
 
 // Spot On's dial: a half circle like a speedometer (Daniel, 15 Dec 2026),
@@ -42,9 +42,9 @@ const BAND_COLOURS: Record<number, string> = { 2: c.band2, 3: c.band3, 4: c.band
 const turnOf = (value: number) => (value / SCALE_MAX - 0.5) * 180;
 
 /** A slice of colour from the hub out to `radius`, between marks `from` and `to`: a triangle, its point on the hub, turned into place. */
-const Slice = ({ cx, cy, radius, from, to, colour }: { cx: number; cy: number; radius: number; from: number; to: number; colour: string }) => {
+const Slice = ({ cx, cy, radius, from, to, colour, overlap = OVERLAP }: { cx: number; cy: number; radius: number; from: number; to: number; colour: string; overlap?: number }) => {
   // The slice's half-width at the rim: the scale's 100 marks share 180 degrees, so half the slice is (to - from) / 100 of a right angle.
-  const half = radius * Math.tan(((to - from) / SCALE_MAX) * (Math.PI / 2)) * OVERLAP;
+  const half = radius * Math.tan(((to - from) / SCALE_MAX) * (Math.PI / 2)) * overlap;
   return (
     <View
       style={[
@@ -197,15 +197,19 @@ export const SpotOnDial = ({
   const bands =
     spot == null || hidden || radius <= 0 ? null : (
       <Animated.View style={[StyleSheet.absoluteFill, { opacity: show }]} pointerEvents="none" testID="spot-on-bands">
-        {[...BANDS].reverse().flatMap((band, i, all) => {
-          // The band's two sides (the 4 is one slice round the spot), each as far as the scale goes.
-          const inner = i === all.length - 1 ? -1 : all[i + 1].within;
-          const sides: [number, number][] = inner < 0 ? [[spot - band.within - 0.5, spot + band.within + 0.5]] : [[spot - band.within - 0.5, spot - inner - 0.5], [spot + inner + 0.5, spot + band.within + 0.5]];
-          return sides
-            .map(([from, to]) => [Math.max(0, from), Math.min(SCALE_MAX, to)] as const)
-            .filter(([from, to]) => to > from)
-            .map(([from, to]) => <Slice key={`${band.points}-${from}`} cx={cx} cy={cy} radius={face} from={from} to={to} colour={BAND_COLOURS[band.points]} />);
-        })}
+        {/* Each band a whole wedge as wide as it scores, the narrower ones on top: no seams, so no overlap, and its edges are where its points end. */}
+        {[...BANDS].reverse().map((band) => (
+          <Slice
+            key={band.points}
+            cx={cx}
+            cy={cy}
+            radius={face}
+            from={Math.max(0, spot - band.within - 0.5)}
+            to={Math.min(SCALE_MAX, spot + band.within + 0.5)}
+            colour={BAND_COLOURS[band.points]}
+            overlap={1}
+          />
+        ))}
         <View style={[halfDisc(cx, cy, radius * BAND_IN), { backgroundColor: c.face }]} />
         {BANDS.flatMap((band, i) => {
           const centre = i === 0 ? [spot] : [spot - (BANDS[i - 1].within + band.within + 1) / 2, spot + (BANDS[i - 1].within + band.within + 1) / 2];
@@ -304,11 +308,16 @@ export const SpotOnDial = ({
   );
 };
 
-/** One of the pair's words in its coloured box, as big as fits without breaking a word. */
+/**
+ * One of the pair's words in its coloured box, as big as fits without
+ * breaking a word. The phone's text size multiplies whatever size is set, so
+ * the fit is made in the room left after it: with Larger Text the word starts
+ * bigger but still shrinks to fit (down to the 13 px every bundled word fits at).
+ */
 const End = ({ word, side, small }: { word: string; side: "left" | "right"; small: boolean }) => {
   const [room, setRoom] = useState(0);
-  const max = small ? 18 : 22;
-  const size = fitSize(word, room, { max, min: 13 });
+  const { fontScale } = useWindowDimensions();
+  const size = endSize(word, room, fontScale, small);
   return (
     <View
       style={[styles.end, small && styles.endSmall, { backgroundColor: side === "left" ? c.cold : c.warm }]}

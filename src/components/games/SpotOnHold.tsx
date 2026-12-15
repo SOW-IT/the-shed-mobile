@@ -34,19 +34,23 @@ const haptic = (kind: "tick" | "done" | "early") => {
  * whose rim fills gold with it, where the finger doesn't cover it.
  * `onHolding` says when a hold starts and stops, so the dial can stay still
  * under it. VoiceOver's activate locks at once (holding is awkward with it),
- * and on the web Space or Enter can be held instead.
+ * unless `canActivate` says the step has only just opened, and on the web
+ * Space or Enter can be held instead, while nothing else has the focus.
  */
 export const SpotOnHold = ({
   progress,
   onLock,
   onHolding,
   keys = true,
+  canActivate = () => true,
 }: {
   progress: Animated.Value;
   onLock: () => void;
   onHolding: (holding: boolean) => void;
-  /** Whether the web's Space and Enter hold it (not while a question is up over it). */
+  /** Whether the web's Space and Enter hold it (not while a question is up over it: one held as it opens is let go). */
   keys?: boolean;
+  /** Whether VoiceOver's activate may lock it now: a second tap on Hide it lands here. */
+  canActivate?: () => boolean;
 }) => {
   const [phase, setPhase] = useState<Phase>("idle");
   const [left, setLeft] = useState(3);
@@ -116,14 +120,25 @@ export const SpotOnHold = ({
     );
   };
 
-  // The web: Space or Enter held down holds it. The keys reach the latest start and release through a ref.
+  // The web: Space or Enter held down holds it, when the focus is on it or on
+  // nothing (Enter on the close chip is the chip's). The keys reach the latest
+  // start and release through a ref. A hold whose key-up can't arrive is let
+  // go: the leave question opening over it, or the window losing the focus.
   const handlers = useRef({ start, release });
   useEffect(() => {
     handlers.current = { start, release };
   });
   useEffect(() => {
-    if (!keys || Platform.OS !== "web" || typeof window === "undefined") return;
-    const isHoldKey = (event: KeyboardEvent) => event.key === " " || event.key === "Enter";
+    if (!keys) {
+      handlers.current.release();
+      return;
+    }
+    if (Platform.OS !== "web" || typeof window === "undefined") return;
+    const isHoldKey = (event: KeyboardEvent) => {
+      if (event.key !== " " && event.key !== "Enter") return false;
+      const focus = document.activeElement;
+      return !focus || focus === document.body || focus.getAttribute("data-testid") === "spot-on-lock";
+    };
     const down = (event: KeyboardEvent) => {
       if (!isHoldKey(event)) return;
       event.preventDefault();
@@ -134,11 +149,14 @@ export const SpotOnHold = ({
       event.preventDefault();
       handlers.current.release();
     };
+    const blur = () => handlers.current.release();
     window.addEventListener("keydown", down);
     window.addEventListener("keyup", up);
+    window.addEventListener("blur", blur);
     return () => {
       window.removeEventListener("keydown", down);
       window.removeEventListener("keyup", up);
+      window.removeEventListener("blur", blur);
     };
   }, [keys]);
 
@@ -164,7 +182,7 @@ export const SpotOnHold = ({
       accessibilityHint="Hold for 3 seconds to lock in the guess"
       accessibilityActions={[{ name: "activate" }]}
       onAccessibilityAction={(event) => {
-        if (event.nativeEvent.actionName === "activate") finish();
+        if (event.nativeEvent.actionName === "activate" && canActivate()) finish();
       }}
       testID="spot-on-lock"
       // On the web, no text selection over a held button.

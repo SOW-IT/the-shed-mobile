@@ -623,8 +623,8 @@ const TurnScreen = ({
   const insets = useSafeAreaInsets();
   // Each step's main button sits where the last one did: a double tap on Next
   // would open the next player's secret spot to the whole room, and one on
-  // Start guessing would lock in a guess at 50. So a step ignores taps for a
-  // moment after it opens.
+  // Hide it would land on Lock it in (VoiceOver's activate locks at once). So
+  // a step ignores taps for a moment after it opens.
   const [viewHeight, setViewHeight] = useState(0);
   const [contentHeight, setContentHeight] = useState(0);
   const overflows = viewHeight > 0 && contentHeight > viewHeight + 1;
@@ -732,7 +732,7 @@ const TurnScreen = ({
                 {name} stays quiet!
               </Text>
             </View>
-            <SpotOnHold key={turn.at} progress={progress} onLock={onLock} onHolding={setHolding} keys={!asking} />
+            <SpotOnHold key={turn.at} progress={progress} onLock={onLock} onHolding={setHolding} keys={!asking} canActivate={() => Date.now() - openedAt.current >= STEP_TAP_GUARD_MS} />
           </>
         );
       case "call":
@@ -806,8 +806,10 @@ const TurnScreen = ({
         contentContainerStyle={[styles.turnPage, { paddingTop: insets.top + 8, paddingBottom: insets.bottom + 16 }]}
         // The guess step holds still so a drag moves the needle, not the page,
         // unless its content is taller than the screen (large text on a small
-        // phone): then it scrolls, so Lock it in can always be reached.
-        scrollEnabled={turn.step !== "guess" || overflows}
+        // phone): then it scrolls, so Lock it in can always be reached. Never
+        // while Lock it in is held: a thumb drifting in those 3 seconds would
+        // start a scroll and take the hold away ("Too quick!").
+        scrollEnabled={(turn.step !== "guess" || overflows) && !holding}
         onLayout={(e) => setViewHeight(e.nativeEvent.layout.height)}
         onContentSizeChange={(_, height) => setContentHeight(height)}
         keyboardShouldPersistTaps="handled"

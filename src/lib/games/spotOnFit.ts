@@ -50,3 +50,14 @@ export const fitSize = (text: string, width: number, { max, min, lines = 2 }: { 
 
 /** Whether `text` fits `width` at `size` in `lines` lines without a broken word: for tests. */
 export const fitsAt = (text: string, width: number, size: number, lines = 2): boolean => linesAt(text.trim().split(/\s+/).filter(Boolean), width, size) <= lines;
+
+/**
+ * The size to set on a scale word in its box, `room` px wide, when the
+ * phone's text size multiplies every size set by `fontScale`: the fit is made
+ * in the room left after it, so the word as drawn (size × fontScale) fits too,
+ * down to the 13 px every bundled word fits at (as drawn).
+ */
+export const endSize = (word: string, room: number, fontScale: number, small: boolean): number => {
+  const scale = fontScale > 0 ? fontScale : 1;
+  return fitSize(word, room / scale, { max: small ? 18 : 22, min: 13 / scale });
+};

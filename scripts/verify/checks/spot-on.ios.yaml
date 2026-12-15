@@ -61,22 +61,26 @@ appId: au.org.sow.theshed
     id: spot-on-bands
 - assertVisible: "Your guess, in the middle of .*"
 - takeScreenshot: "${OUT}/check-spot-on-hidden"
-# A finger turning the dial from its top round to near the left end (the
-# hub is at the middle of the dial's foot, about 59% down an iPhone 17 Pro):
-# the needle follows the angle, and the banner goes once it moves.
+# A finger turning the dial (on an iPhone 17 Pro its hub is at the middle of
+# its foot, about 57% down, and it reaches 20 pt from each side). This one
+# starts at the left foot, a finger's width from the screen's edge, and goes
+# up round to about 30: the needle follows the angle without setting off the
+# swipe back (whose leave question would cover the turn), and the banner goes
+# once it moves. "nearer" is new: before, the label said "in the middle".
 - swipe:
-    start: "50%, 46%"
-    end: "22%, 56%"
+    start: "9%, 56%"
+    end: "33%, 46%"
     duration: 800
 - assertNotVisible: "Are you sure you want to leave?"
 - extendedWaitUntil:
-    visible: "Your guess, right by .*"
+    visible: "Your guess, nearer .*"
     timeout: 3000
 - assertNotVisible:
     id: spot-on-say-clue
 - takeScreenshot: "${OUT}/check-spot-on-guess-left"
 # Round to near the right end (a swipe "on" the slider's id left the needle
-# where it was, #950).
+# where it was, #950): the label goes from "nearer" to "right by", so the
+# needle moved.
 - swipe:
     start: "50%, 46%"
     end: "78%, 56%"
@@ -87,8 +91,12 @@ appId: au.org.sow.theshed
 - takeScreenshot: "${OUT}/check-spot-on-guess"
 # Lock it in is held for 3 seconds: a finger kept on it (a swipe of a few
 # points over 4.5 s; a tap only starts the bar and lets go).
+# A tap is let go at once: "Too quick!" shows for 2 s, so the tap neither
+# waits for the screen to settle nor taps again when it looks unchanged.
 - tapOn:
     id: spot-on-lock
+    retryTapIfNoChange: false
+    waitToSettleTimeoutMs: 300
 - extendedWaitUntil:
     visible: "Too quick! Hold for 3 seconds"
     timeout: 3000

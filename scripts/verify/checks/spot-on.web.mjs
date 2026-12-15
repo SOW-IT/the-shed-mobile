@@ -123,13 +123,18 @@ const needleAt = (page) =>
     return Math.round((Math.atan2(b, a) / Math.PI) * 100 + 50);
   });
 
-/** Holds Lock it in until the turn moves on: 3 seconds, then "Locked in!". */
+/**
+ * Holds Lock it in until the turn moves on, and says how long that took: the
+ * hold's 3 seconds and "Locked in!"'s half second, so never under 3 seconds.
+ */
 const holdLock = async (page) => {
   const box = await id(page, "spot-on-lock").boundingBox();
   if (!box) throw new Error("no Lock it in to hold");
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  const since = Date.now();
   await page.mouse.down();
   await page.waitForFunction(() => !document.querySelector('[data-testid="spot-on-step-guess"]'), null, { timeout: 10_000 }).finally(() => page.mouse.up());
+  return Date.now() - since;
 };
 
 /** One turn from the pass screen to the reveal, with a screenshot of each step under `tag`. */
@@ -152,7 +157,8 @@ const playTurn = async (page, tag, { share, call } = { share: 0.7 }) => {
   const at = await needleAt(page);
   await expect(page, `${tag}: turning the dial moves the needle near ${Math.round(share * 100)} (at ${at})`, Promise.resolve(at !== null && Math.abs(at - share * 100) <= 3));
   await page.screenshot({ path: `${OUT}/${tag}-4-guess.png` });
-  await holdLock(page);
+  const held = await holdLock(page);
+  await expect(page, `${tag}: Lock it in only locks after the whole 3 seconds (${held} ms)`, Promise.resolve(held >= 3000));
   if (call) {
     await expect(page, `${tag}: the other team is asked left or right`, shows(id(page, "spot-on-call-question")));
     await page.screenshot({ path: `${OUT}/${tag}-5-call.png` });
