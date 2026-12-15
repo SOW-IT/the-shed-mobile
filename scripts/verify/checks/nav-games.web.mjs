@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // Games in the menu, right under World (Daniel, 15 Dec). Signed in, on a wide
 // screen (the sidebar) and at a phone's size (the drawer): Games is the entry
-// straight after World, and tapping it opens the games list, where the
-// sidebar shows it as the current page. Signed out, on a wide screen, Games
+// straight after World, and tapping it opens the games list, full screen like
+// the World. Signed out, on a wide screen, Games
 // stands where World would be, and the phone keeps the top bar's Games.
 import { mkdirSync, readFileSync } from "node:fs";
 import { chromium } from "playwright";
@@ -86,10 +86,8 @@ await run("wide", { viewport: WIDE, colorScheme: "light" }, async ({ page, expec
   underWorld(expect, await menuKeys(page));
   await shot("1-sidebar");
   await opensList(page, expect);
-  // The current page's row is tinted; World's isn't.
-  const tint = (key) => page.getByTestId(`nav-item-${key}`).first().evaluate((el) => getComputedStyle(el).backgroundColor);
-  const [games, garden] = await Promise.all([tint("games"), tint("garden")]);
-  expect(`the sidebar shows Games as the current page (${games} against World's ${garden})`, games !== garden);
+  // The games are full screen, like the World (src/app/_layout.tsx): no sidebar beside them.
+  expect("the games list has the whole window", await page.getByTestId("nav-item-games").count() === 0);
   await shot("2-games");
 });
 
@@ -116,7 +114,7 @@ await browser.close();
 for (const failure of failures) console.log(`✘ ${failure}`);
 console.log(
   failures.length === 0
-    ? "Games in the menu: right under World in the sidebar and the drawer, signed in; it opens the games list and shows as the current page. Signed out, the sidebar has Games."
+    ? "Games in the menu: right under World in the sidebar and the drawer, signed in; it opens the games list. Signed out, the sidebar has Games."
     : `${failures.length} check(s) failed.`,
 );
 process.exit(failures.length === 0 ? 0 : 1);
