@@ -315,6 +315,22 @@ The Caverns 2. A gate takes anyone in; the World map's teleport needs Lv. 50
 Caverns 1 and 2.
 _Avoid_: rest stop, base, town (as its name)
 
+**The Metro**:
+The underground railway under The Desert, for levels 65 to 75, reached down
+**stairs** at The Desert 3's north-west into The Metro 1 (Lv. 65-67, tunnel
+rats). Its maps are station platforms with a **line** across them that
+**trains** run along. The Metro 2 to 4 and its boss, the Runaway Engine, come
+later (docs/plains/plans/metro.md). Not on the World map yet.
+_Avoid_: subway, underground, tube (as its name)
+
+**Train**:
+What runs along a Metro **line** every 20 to 30 seconds. Its **signals** go red
+and its lane shows red 2.5 seconds before it comes out of its tunnel. It hits
+whoever stands in the lane once: a fifth of your HP, never the last of it, and
+you are thrown off the line; a monster loses 30%, and one it finishes pays
+whoever hurt it most.
+_Avoid_: carriage, tram, subway car
+
 **Sinkhole**:
 The Desert 2's way down to The Caverns 2, a gate on the south edge of its east
 basin. Below, it lets a little daylight into The Caverns 2's middle chamber.

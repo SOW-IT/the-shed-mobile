@@ -23,6 +23,8 @@ test("the damage you take is the room's number too", () => {
 test("a scorpion's poison shows as its own number, marked so the field draws it green; a plain hurt isn't", () => {
   expect(shown([{ kind: "hurt", fighter: "me", damage: 15, poison: true }])).toEqual([expect.objectContaining({ kind: "damage", text: "15", mine: true, poison: true })]);
   expect(shown([{ kind: "hurt", fighter: "me", damage: 6 }])[0]).not.toHaveProperty("poison");
+  expect(shown([{ kind: "hurt", fighter: "me", damage: 175, train: true }])).toEqual([expect.objectContaining({ kind: "damage", text: "175", mine: true, train: true })]);
+  expect(shown([{ kind: "hurt", fighter: "me", damage: 6 }])[0]).not.toHaveProperty("train");
 });
 
 test("a kill from a newer room carries its knockback, so the snail is knocked back before it fades", () => {

@@ -108,7 +108,8 @@ export const keptWhileHeld = (sampled: readonly SeenMonster[], held: readonly He
 
 export const keptAfterShown = (kept: readonly SeenMonster[], shown: readonly FieldEvent[], stamp: number): SeenMonster[] =>
   kept.map((m) => {
-    const left = shown.flatMap((event) => (event.kind === "hit" && event.monster === m.id && event.left !== undefined ? [event.left] : [])).at(-1);
+    // A Metro train's hit (`run-over`) shown at once counts as a hit does (CodeRabbit on #967).
+    const left = shown.flatMap((event) => ((event.kind === "hit" || event.kind === "run-over") && event.monster === m.id && event.left !== undefined ? [event.left] : [])).at(-1);
     return left === undefined ? m : { ...m, hp: left, hitAt: stamp };
   });
 

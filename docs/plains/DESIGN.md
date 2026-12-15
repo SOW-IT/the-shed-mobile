@@ -2917,6 +2917,47 @@ quest to 70%, rounded down.
 - **Tests**: `shared/plainsCoins.test.ts` keeps each quest's coins before 10 Dec, before 15 Dec and now, and checks
   every quest pays its 15 Dec amount times 0.7, rounded down, at least 1.
 
+## The Metro 1 and its trains as built (15 Dec 2026, `feat/plains-metro-1`)
+
+PR 2 of `docs/plains/plans/metro.md`'s build plan: one map, one monster and the trains. The plan's "As built" notes say
+where it differs.
+
+- **The map** (`metro1`, "The Metro 1", Lv. 65-67): a station platform 30 by 16 (`drawnLayout`, round 1), walls at two
+  corners, one line across it east to west (`tracks`, 2.5 wide at plan z 7). In by stairs at The Desert 3's north-west
+  (`SINK.at(8, 0.6)`), which take anyone, as every gate has since Q89 (6 Dec), with "Your level is too low for this
+  area" over them below Lv. 65; The Metro 1's own way out is the same stairs, up. 20 kills a minute at most, no trees.
+- **The tunnel rat** (Lv. 66, 17,000 HP, touch 135-151, 1,670 EXP): scurries (`gait: "scurry"`, a dash, a pause, a
+  shorter dash, a sniff) and bites. Spoil: the Chewed ticket. Quests "Mind the gap" (15), "Rat run" (30) and "End of
+  the line" (48), paying The Caverns 4's 11, 12 and 12 coins (after #971's cut). Drops Railsteel (`gearDropsAt`, Lv. 65 up).
+- **Trains** (`runTrains`, every step after the monsters move and their touches, so a bump in the same step can't
+  take the throw's place): one a track every 20 to 30 s (`nextTrainAt`, on the
+  room's step), warned 2.5 s ahead and passing in 1 s. At the pass it hits once whoever stands in the lane: a fighter
+  loses 20% of their most HP but never the last 1 (at 1 HP it takes nothing and shows no number, so a World map teleport isn't held), and is thrown straight out to open ground (`offTrack`) unless Rage
+  or Fortress holds them; the dead, the away and anyone Dodging, veiled or Blinked in the last 0.3 s (`blinkedAt`) are
+  spared. A monster loses 30% and
+  is pushed off; one it finishes pays its EXP and spoil to whoever hurt it most, as a kill by them would (`slay`, split
+  out of `strike`), and its gear roll too. Bosses, monsters spawning and any under ground are spared.
+- **The phone**: a signal at each end of the line, two lamps, red above green, one lit (green; red from the warning until the train has gone, so it reads without colour), the red lane
+  filling over the warning as a lunge's does, and the train (`metro-train.png`) out of the west tunnel and into the
+  east. The room sends `trains` (track to when the train comes out) only while one is warned of or passing, and a
+  `run-over` event for a monster it hits (a damage number). A fighter's hit is the `hurt` event, with `train: true`.
+- **The World map**: The Metro 1 isn't on it yet (`OFF_MAP`): the board has no sea for a Metro panel. See the plan's
+  "The maps". The World map opens from The Metro 1 with no "You are here".
+- **Older apps** can't go in: their bundle has no `metro1`, so The Desert 3's stairs aren't drawn, and though the room
+  counts down on them for anyone (Q89), an older phone's own `portalAt` finds no gate there and never travels. Nothing they're sent changes: the room sends `trains` only on The
+  Metro 1, and `run-over` only there. **One way they can end up there**, as with every map before it: someone who leaves
+  the World in The Metro 1 on a newer app or the web and then opens an older bundle is put back there by `world.join`
+  (`cameBackTo`), which doesn't know the app's version. The older bundle reads the unknown place as the Garden
+  (`placeFrom`) while the server has it in The Metro 1, until it travels. Fixing that means `join` taking the app's
+  version, for every new map, in its own PR.
+- **Stand-in art** (`scripts/plains-metro-art.mjs`, drawn, not painted): the field, the rat and its dying frame, the
+  Chewed ticket and the train.
+- **Schema**: none. No Convex function added, removed or renamed; `metro1` joins `PLACES` and `PORTALS`.
+- **Checks**: `plains-metro` (web) walks a Lv. 66 Warrior down The Desert 3's stairs, waits on the line for a train,
+  and sees the signals go red, the lane, the train, the HP it took and the throw off the line, then walks back up. Its
+  iOS half starts in The Metro 1 (seeded there, then signed out from there each run) and photographs it every 2.5 s
+  for 35 s, failing if the World puts it anywhere else.
+
 ## Next agent: start here
 
 1. **PR 1 and PR 2 are fully decided** (rounds 1 to 4, 3 Dec 2026). Build from the statuses above, not the recommendations: where they differ, the status wins.
