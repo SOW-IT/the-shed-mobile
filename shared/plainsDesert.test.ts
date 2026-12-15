@@ -95,7 +95,7 @@ describe("The Desert 1 to 3 (Daniel, 9 Dec: \"a new area to go from the highland
     expect(PLAINS.highlands3.portals.some((p) => p.to === "desert1")).toBe(false);
     expect(PLAINS.desert1.portals.map((p) => p.to)).toEqual(["mountains3", "desert2"]);
     expect(PLAINS.desert2.portals.map((p) => p.to)).toEqual(["desert1", "desert3", "caverns2"]);
-    expect(PLAINS.desert3.portals.map((p) => p.to)).toEqual(["desert2"]);
+    expect(PLAINS.desert3.portals.map((p) => p.to)).toEqual(["desert2", "metro1"]);
     expect(DESERT.map(recommendedLabel)).toEqual(["Lv. 47-52", "Lv. 52-57", "Lv. 57-62"]);
     expect(DESERT.map(levelToEnter)).toEqual([47, 52, 57]);
     expect(tooLowFor(46, "desert1")).toBe(true);
@@ -416,13 +416,13 @@ describe("the Sand Wyrm, The Desert 3's boss", () => {
 });
 
 describe("the Desert's ground", () => {
-  test("has no grass tufts, flowers or butterflies; every other map keeps them", () => {
-    for (const map of PLAINS_MAPS) expect(hasMeadow(map), map).toBe(!map.startsWith("desert"));
+  test("has no grass tufts, flowers or butterflies, nor has The Metro's platform; every other map keeps them", () => {
+    for (const map of PLAINS_MAPS) expect(hasMeadow(map), map).toBe(!map.startsWith("desert") && !map.startsWith("metro"));
   });
 });
 
 describe("Desert quests and spoils", () => {
-  test("five quests on each signpost (it spans 5 levels, 15 Dec), each after the one before, more coins each step and each map", () => {
+  test("five quests on each signpost (it spans 5 levels, 15 Dec), each after the one before, coins never falling along it", () => {
     for (const map of DESERT) {
       const ids = questsOn(map);
       expect(ids).toHaveLength(5);
@@ -436,19 +436,22 @@ describe("Desert quests and spoils", () => {
       for (const id of ids) expect(new Set(questTargets(id).map(([kind]) => kind))).toEqual(new Set(PLAINS[map].monsters));
     }
     expect(DESERT.map((map) => questsOn(map).map((id) => QUESTS[id].coins))).toEqual([
-      [9, 9, 11, 11, 12],
-      [9, 11, 11, 12, 12],
-      [11, 11, 12, 12, 14],
+      [5, 5, 6, 6, 6],
+      [5, 6, 6, 6, 6],
+      [6, 6, 6, 6, 7],
     ]);
     expect(DESERT.map((map) => questsOn(map).map(questExp))).toEqual([
-      [25880, 31055, 37265, 44720, 53660],
-      [36850, 44220, 53065, 63680, 76415],
-      [41410, 49690, 59630, 71555, 85865],
+      [29580, 35495, 42595, 51115, 61340],
+      [45515, 54615, 65540, 78645, 94375],
+      [70025, 84035, 100840, 121005, 145210],
     ]);
-    expect(QUESTS["sting-operation"].coins).toBeGreaterThan(QUESTS["heart-of-stone"].coins);
+    // Five quests share what three paid (Fable on #974); the signpost all told still pays more than The Mountains 3's.
+    const total = (map: PlainsMap) => questsOn(map).reduce((sum, id) => sum + QUESTS[id].coins, 0);
+    expect(DESERT.map(total)).toEqual([28, 29, 31]);
+    expect(total("desert1")).toBeGreaterThan(total("mountains3"));
     expect(questGoal("sting-operation")).toBe("Beat 10 scorpions and 5 sand worms in The Desert 1");
     expect(questGoal("lord-of-the-dunes")).toBe("Beat 32 vultures and 16 sand worms in The Desert 3");
-    expect(questGoal("mirage")).toBe("Beat 48 vultures and 24 sand worms in The Desert 3");
+    expect(questGoal("mirage")).toBe("Beat 44 vultures and 22 sand worms in The Desert 3");
   });
 
   test("three new 2-coin spoils, and Convex keeps a map's own kills only", () => {

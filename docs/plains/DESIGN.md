@@ -2917,15 +2917,57 @@ quest to 70%, rounded down.
 - **Tests**: `shared/plainsCoins.test.ts` keeps each quest's coins before 10 Dec, before 15 Dec and now, and checks
   every quest pays its 15 Dec amount times 0.7, rounded down, at least 1.
 
-## A quest for each level an area spans, and quest EXP up a third (15 Dec 2026, `feat/plains-quest-count`)
+## The Metro 1 and its trains as built (15 Dec 2026, `feat/plains-metro-1`)
+
+PR 2 of `docs/plains/plans/metro.md`'s build plan: one map, one monster and the trains. The plan's "As built" notes say
+where it differs.
+
+- **The map** (`metro1`, "The Metro 1", Lv. 65-67): a station platform 30 by 16 (`drawnLayout`, round 1), walls at two
+  corners, one line across it east to west (`tracks`, 2.5 wide at plan z 7). In by stairs at The Desert 3's north-west
+  (`SINK.at(8, 0.6)`), which take anyone, as every gate has since Q89 (6 Dec), with "Your level is too low for this
+  area" over them below Lv. 65; The Metro 1's own way out is the same stairs, up. 20 kills a minute at most, no trees.
+- **The tunnel rat** (Lv. 66, 17,000 HP, touch 135-151, 1,670 EXP): scurries (`gait: "scurry"`, a dash, a pause, a
+  shorter dash, a sniff) and bites. Spoil: the Chewed ticket. Quests "Mind the gap" (15), "Rat run" (30) and "End of
+  the line" (48), paying The Caverns 4's 11, 12 and 12 coins (after #971's cut). Drops Railsteel (`gearDropsAt`, Lv. 65 up).
+- **Trains** (`runTrains`, every step after the monsters move and their touches, so a bump in the same step can't
+  take the throw's place): one a track every 20 to 30 s (`nextTrainAt`, on the
+  room's step), warned 2.5 s ahead and passing in 1 s. At the pass it hits once whoever stands in the lane: a fighter
+  loses 20% of their most HP but never the last 1 (at 1 HP it takes nothing and shows no number, so a World map teleport isn't held), and is thrown straight out to open ground (`offTrack`) unless Rage
+  or Fortress holds them; the dead, the away and anyone Dodging, veiled or Blinked in the last 0.3 s (`blinkedAt`) are
+  spared. A monster loses 30% and
+  is pushed off; one it finishes pays its EXP and spoil to whoever hurt it most, as a kill by them would (`slay`, split
+  out of `strike`), and its gear roll too. Bosses, monsters spawning and any under ground are spared.
+- **The phone**: a signal at each end of the line, two lamps, red above green, one lit (green; red from the warning until the train has gone, so it reads without colour), the red lane
+  filling over the warning as a lunge's does, and the train (`metro-train.png`) out of the west tunnel and into the
+  east. The room sends `trains` (track to when the train comes out) only while one is warned of or passing, and a
+  `run-over` event for a monster it hits (a damage number). A fighter's hit is the `hurt` event, with `train: true`.
+- **The World map**: The Metro 1 isn't on it yet (`OFF_MAP`): the board has no sea for a Metro panel. See the plan's
+  "The maps". The World map opens from The Metro 1 with no "You are here".
+- **Older apps** can't go in: their bundle has no `metro1`, so The Desert 3's stairs aren't drawn, and though the room
+  counts down on them for anyone (Q89), an older phone's own `portalAt` finds no gate there and never travels. Nothing they're sent changes: the room sends `trains` only on The
+  Metro 1, and `run-over` only there. **One way they can end up there**, as with every map before it: someone who leaves
+  the World in The Metro 1 on a newer app or the web and then opens an older bundle is put back there by `world.join`
+  (`cameBackTo`), which doesn't know the app's version. The older bundle reads the unknown place as the Garden
+  (`placeFrom`) while the server has it in The Metro 1, until it travels. Fixing that means `join` taking the app's
+  version, for every new map, in its own PR.
+- **Stand-in art** (`scripts/plains-metro-art.mjs`, drawn, not painted): the field, the rat and its dying frame, the
+  Chewed ticket and the train.
+- **Schema**: none. No Convex function added, removed or renamed; `metro1` joins `PLACES` and `PORTALS`.
+- **Checks**: `plains-metro` (web) walks a Lv. 66 Warrior down The Desert 3's stairs, waits on the line for a train,
+  and sees the signals go red, the lane, the train, the HP it took and the throw off the line, then walks back up. Its
+  iOS half starts in The Metro 1 (seeded there, then signed out from there each run) and photographs it every 2.5 s
+  for 35 s, failing if the World puts it anywhere else.
+
+## A quest for each level an area spans, and more quest EXP (15 Dec 2026, `feat/plains-quest-count`)
 
 Daniel, 15 Dec 9:58pm: "for areas that span 4 levels, like ruins, have 4 quests / for areas that span 5 levels, have 5 quests / and overall let quests give more exp, and taper off at 35% instead of lower before".
 
-- **How many**: as many quests as the map's band spans (`recommended` high minus low), never under three (5 Dec's "3 quests per sign post"; the orchestrator, 15 Dec: nothing is removed). The Ruins 1 to 3 and The Mountains 1 to 3 (4 levels) get a fourth; The Desert 1 to 3 and The Caverns 2 to 4 (5 levels) a fourth and a fifth. The Plains 1 and The Caverns 1 (2 levels) and The Beach 1 and 2 (1) keep three. `shared/plains.test.ts` checks the rule on every map.
-- **The new quests** follow the third: 60 kills, then 72 (40 and 20, then 48 and 24 of a two-kind map; 30/20/10, then 36/24/12 of a three-kind cavern). That is about the third's EXP per kill (48 kills for 1.2² of the first quest; these 1.2³ and 1.2⁴), so a fourth or fifth never makes a level slower. Coins go on up each map's pre-cut ladder by 1 or 2 and take both 30% cuts, rounded down: 7 to 14.
-- **EXP** (`questBarShare`): `35% + 55% / (1 + (L - 1) / 6)`, was `24% + 48% / ...`: 90% at Lv. 1 (72%), 76% at Lv. 3 (60%), 49% at Lv. 19 (36%), 41% at Lv. 49 (29%), never under 35%. The cap on a first quest (`QUEST_MOST_KILLS`) goes from 39 to 52 kills' worth: it already held every map from The Highlands 2 up, so the share alone would have raised nothing there. With both, every map's quests pay 25% (The Plains 1) to 36% (The Highlands 1) more, a third more on most.
-- **A level with its quests done**, kills of the map's middle level to level up: The Plains 3 22 to 19, The Forest 1 30 to 25, The Highlands 3 43 to 36, The Ruins 2 53 to 47, The Mountains 3 70 to 62, The Desert 2 73 to 67, The Caverns 4 94 to 87 (kills only: 51, 75, 108, 134, 176, 183, 238).
-- **Old apps**: the app lists quests from its own `QUESTS`, so one without this release shows three on each signpost and skips the new ids in a saved profile; Convex and the room pay `questExp` from the new code to everyone.
+- **How many**: as many quests as the map's band spans (`recommended` high minus low), never under three (5 Dec's "3 quests per sign post"; the orchestrator, 15 Dec: nothing is removed). The Ruins 1 to 3 and The Mountains 1 to 3 (4 levels) get a fourth; The Desert 1 to 3 and The Caverns 2 to 4 (5 levels) a fourth and a fifth. The Plains 1, The Caverns 1 and The Metro 1 (2 levels) and The Beach 1 and 2 (1) keep three. `shared/plains.test.ts` checks the rule on every map.
+- **The new quests** follow the third: 54 kills, then 66 (36 and 18, then 44 and 22 of a two-kind map; 27/18/9, then 33/22/11 of a three-kind cavern). A kill on one earns at least what it does on the third (48 kills for 1.2² of the first quest; these 1.2³ and 1.2⁴), so a fourth or fifth never makes a level slower.
+- **Coins**: an area pays no more all told than its three quests did (Fable on #974: quest coins had just been cut 30%). Each quest's place on the map's ladder is scaled to that total, rounded down, at least 1, so every quest on these signposts pays less than before: The Ruins 1 3 / 4 / 5 / 5 (was 5 / 6 / 7), The Desert 3 6 / 6 / 6 / 6 / 7 (was 11 / 11 / 12). All quests together pay 456 coins, 25 fewer than the 481 before.
+- **EXP** (`questBarShare`): `35% + 55% / (1 + (L - 1) / 6)` of `questBar` (the bar before the 0.8 cut), was `24% + 48% / ...`. The cap on a first quest (`QUEST_MOST_KILLS`) goes from 39 to 52 kills' worth. Two limits on what is really paid, of `expToNext` at the map's middle level (Fable on #974): a first quest pays **at least 35%** (`QUEST_PAID_FLOOR`; the kill cap had held The Desert 3 to 21%), and **no quest pays more than one bar** (Snail trouble had paid 105%). Paid share of a first quest: The Plains 1 100% (84% before), The Forest 1 69% (52%), The Highlands 3 48% (36%), and 35% from The Ruins 3 up (16% to 27% before).
+- **A level with its quests done**, kills of the map's middle level to level up: The Plains 1 12 (unchanged: its three quests pay 95 each, one bar, 285 all told as before), The Forest 1 30 to 25, The Highlands 3 43 to 36, The Ruins 2 53 to 46, The Mountains 3 70 to 54, The Desert 3 99 to 62, The Caverns 4 94 to 61.
+- **Old apps**: the app lists quests from its own `QUESTS`, so one without this release shows three on each signpost and skips the new ids in a saved profile; Convex and the room pay `questExp` and the coins from the new code to everyone.
 
 ## Next agent: start here
 

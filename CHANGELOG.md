@@ -8,6 +8,20 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.152] - 2026-12-16
+
+### Added
+- The Metro 1, the first map of The Metro, the underground railway under The Desert, for Lv. 65 to 67: go down the
+  new stairs in The Desert 3. Tunnel rats live there, with three signpost quests and the Chewed ticket.
+- Trains on The Metro's line, one every 20 to 30 seconds: the signals turn red and the track glows red just before
+  one comes. A train takes a fifth of your HP (never your last), throws you off the line, takes 30% off any monster it
+  catches, and a monster it finishes is yours if you hurt it most.
+
+## [2.17.151] - 2026-12-15
+
+### Changed
+- **Tac opens with a swap.** On each player's very first go, they place one of the other player's stones, flat, on any empty square, as in the classic game Tac comes from. The board shows the stone in their colour and says "Place a stone for <name>", and there's no stone or capstone to choose. From the third go on, everyone plays their own pieces as before. Bot and the turn clock follow the same rule. A game already under way when this arrives carries on as it began.
+
 ## [2.17.150] - 2026-12-15
 
 ### Changed

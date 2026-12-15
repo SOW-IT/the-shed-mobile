@@ -4,7 +4,8 @@
 // Then plays: picks up part of a stack and drops it a square at a time, with
 // an Undo on the way, to finish a path; taps the top of a tall stack to place
 // on the empty square behind it; looks through the other player's stack; and
-// plays the first moves of a game against Bot, how-to-play and all. In light
+// plays the first moves of a game against Bot, how-to-play and all, where
+// each first go places a flat stone of the other player's. In light
 // and dark, the piece beside each name is the colour of its stones. Then by
 // touch: a first tap shows the piece and a second places it, and a drag, a
 // tilt or a pinch moves the board without placing or moving anything, with
@@ -13,6 +14,9 @@ import { mkdirSync, readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
+
+/** Each player's stones (shared/cafeStones.ts STONES_EACH). */
+const STONES_EACH = 21;
 
 const arg = (name) => {
   const index = process.argv.indexOf(`--${name}`);
@@ -286,18 +290,24 @@ try {
   await page.keyboard.press("Enter");
   await expect("how to play: Enter closes it, and the keyboard goes to its button", focused("cafe-stones-help"));
   await expect("bot: and closes", id("cafe-stones-how-to").waitFor({ state: "detached" }).then(() => true, () => false));
-  await expect("bot: your first go is like any other, with nothing yet to move", says("Place a piece on any empty square"));
-  await expect("bot: and any of your pieces can go down", Promise.resolve((await id("cafe-stones-kind-standing").isEnabled()) && (await id("cafe-stones-kind-cap").isEnabled())));
+  // The opening: your first stone is Bot's, flat, with no piece to choose.
+  await expect("bot: your first go places a stone for Bot", says("Place a stone for Bot"));
+  await expect("bot: with no stone or capstone to choose", Promise.resolve((await page.getByTestId("cafe-stones-kind-standing").count()) === 0 && (await page.getByTestId("cafe-stones-kind-cap").count()) === 0));
+  await page.screenshot({ path: `${OUT}/opening.png` });
   await tap(square(12));
-  await expect("bot: your own stone is down", labelled(square(12), "Yours, flat stone"));
-  await expect("bot: Bot answers, and it's your go", says("Place a piece, or tap your stack to move it", 20_000));
+  await expect("bot: the stone down is Bot's", labelled(square(12), "Theirs, flat stone"));
+  await expect("bot: and comes out of Bot's pieces", labelled("cafe-stones-left-b", `${STONES_EACH - 1} stones`));
+  await expect("bot: Bot answers with one of yours, and it's your go", says("Place a piece, or tap your stack to move it", 20_000));
   await expect("bot: two stones are down", Promise.resolve((await down()) === 2));
-  // Bot's first stone can be on any square but yours.
+  await expect("bot: now every piece can be chosen", Promise.resolve((await id("cafe-stones-kind-standing").isEnabled()) && (await id("cafe-stones-kind-cap").isEnabled())));
+  await page.screenshot({ path: `${OUT}/opening-answered.png` });
+  // Bot's first stone is one of yours, on any square but 12.
   const labels = await Promise.all(Array.from({ length: 25 }, (_, n) => label(square(n))));
-  const bots = labels.findIndex((each) => each.includes("Theirs"));
+  await expect(`bot: Bot put down one of your stones (${labels.filter((each) => !each.endsWith("empty")).join("; ")})`, Promise.resolve(labels.filter((each) => each.includes("Yours, flat stone")).length === 1));
+  await expect("bot: and your pieces paid for it", labelled("cafe-stones-left-a", `${STONES_EACH - 1} stones`));
   const empty = labels.findIndex((each) => each.endsWith("empty"));
   await id("cafe-stones-kind-standing").click();
-  await tap(square(bots));
+  await tap(square(12));
   await expect("bot: a tap on a taken square looks at it instead", says("Theirs, flat stone"));
   await tap(square(empty));
   await expect("bot: the standing stone goes where it's tapped", labelled(square(empty), "Yours, standing stone"));
@@ -317,7 +327,7 @@ try {
   await id("cafe-local-vs-bot").click();
   await id("cafe-local-stones").click();
   await tap(square(12));
-  await expect("again: the first tap plays, with no how-to in the way", labelled(square(12), "flat stone"));
+  await expect("again: the first tap plays, with no how-to in the way", labelled(square(12), "Theirs, flat stone"));
   await page.close();
 
   const phone = await (await browser.newContext({ ...PINNED, viewport: { width: 390, height: 844 }, hasTouch: true, reducedMotion: "reduce" })).newPage();
@@ -336,7 +346,7 @@ try {
 for (const failure of failures) console.log(`✘ ${failure}`);
 console.log(
   failures.length === 0
-    ? "Café Tac: each seeded board fits iPhone SE and Pro Max with 44pt buttons; part of a stack is picked up, dropped a square at a time, undone and finished into a winning path; a tap behind a stack goes to the empty square; the other player's stack can be looked through; Bot answers, how to play opens once, and Back asks first; by touch a first tap shows the piece and a second places it, and a drag, a tilt or a pinch never places or moves a stone."
+    ? "Café Tac: each seeded board fits iPhone SE and Pro Max with 44pt buttons; part of a stack is picked up, dropped a square at a time, undone and finished into a winning path; a tap behind a stack goes to the empty square; the other player's stack can be looked through; each first go places a flat stone for the other player, with no piece to choose; Bot answers, how to play opens once, and Back asks first; by touch a first tap shows the piece and a second places it, and a drag, a tilt or a pinch never places or moves a stone."
     : `${failures.length} check(s) failed.`
 );
 process.exit(failures.length === 0 ? 0 : 1);

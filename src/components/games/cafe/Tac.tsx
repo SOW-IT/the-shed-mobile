@@ -20,9 +20,11 @@ import {
   stackOf,
   STONE_KINDS,
   stoneColour,
+  stonePlacedFor,
   STONES_QUIET_LIMIT,
   STONES_SIZE,
   stonesLeft,
+  stonesOpening,
   stonesWhy,
   type StoneCarry,
   type StoneKind,
@@ -166,6 +168,7 @@ const Action = ({ label, onPress, disabled, primary, chosen, testID, children, a
 
 const HOW_TO: readonly { id: string; kind: StoneKind; words: string }[] = [
   { id: "goal", kind: "flat", words: "Join two opposite sides of the board with a path of your stones. Squares join along their edges, not at corners." },
+  { id: "first", kind: "flat", words: "On your very first go, place one of the other player's stones, flat, on any empty square. After that, you play your own." },
   { id: "kinds", kind: "standing", words: "On your go, place one piece. A flat stone is part of your path. A standing stone isn't, but it blocks the way." },
   { id: "cap", kind: "cap", words: "Your one capstone is part of your path too, and nothing can go on top of it. Moving by itself, it can flatten a standing stone." },
   { id: "move", kind: "flat", words: "Or move a stack with your piece on top. Pick up to five, go in a straight line, and drop at least one on each square. The bottom ones drop first." },
@@ -274,7 +277,7 @@ const WHY = {
   quiet: `${STONES_QUIET_LIMIT} moves, nothing placed.`,
 } as const;
 
-export const Tac = ({ board, side, canMove, onMove, size, calm, winner, names, near = "a", room = Infinity }: BoardProps) => {
+export const Tac = ({ board, side, canMove, onMove, size, calm, winner, names, rival, near = "a", room = Infinity }: BoardProps) => {
   const c = useCafeTheme();
   const view = useTableView(calm);
   const { cells, line, last } = board;
@@ -298,9 +301,13 @@ export const Tac = ({ board, side, canMove, onMove, size, calm, winner, names, n
 
   const why = stonesWhy(cells, line, board.quiet);
   const over = winner !== null || why !== null;
-  const left = stonesLeft(cells, me);
+  // The opening: this player's first stone is the other player's, and lies flat.
+  // Only on your own go: a player waiting, or someone watching, sees the board as it is.
+  const opening = canMove && board.turn === side && !over && stonesOpening(cells, me);
+  const placing = opening ? stonePlacedFor(cells, me) : me;
+  const left = stonesLeft(cells, placing);
   const has = (kind: StoneKind) => (kind === "cap" ? left.cap > 0 : left.stones > 0);
-  const kind = has(chosen) ? chosen : (STONE_KINDS.find(has) ?? "flat");
+  const kind = opening ? "flat" : has(chosen) ? chosen : (STONE_KINDS.find(has) ?? "flat");
 
   const steps = !over && hand?.type === "carry" ? hand.steps : null;
   const carry = replay ? replay.steps[replay.at] : steps ? steps[steps.length - 1] : null;
@@ -344,7 +351,7 @@ export const Tac = ({ board, side, canMove, onMove, size, calm, winner, names, n
     if (steps && carry?.from === square) return setHand(null);
     if (!steps && hand?.type === "look" && hand.square === square) return setHand(null);
     const stack = stackOf(cells[square]);
-    const up = mayMove && ownerOf(stack) === me ? pickUp(cells, square, mostCarried(stack)) : null;
+    const up = mayMove && !opening && ownerOf(stack) === me ? pickUp(cells, square, mostCarried(stack)) : null;
     setHand(up ? { type: "carry", steps: [up] } : { type: "look", square });
   };
   const done = () => {
@@ -378,7 +385,9 @@ export const Tac = ({ board, side, canMove, onMove, size, calm, winner, names, n
         : mayMove
           ? aimed?.by === "tap"
             ? "Tap again to place it"
-            : cells.some((cell) => ownerOf(stackOf(cell)) === me)
+            : opening
+              ? `Place a stone for ${rival ?? names?.[otherSide(side)] ?? "the other player"}`
+              : cells.some((cell) => ownerOf(stackOf(cell)) === me)
               ? "Place a piece, or tap your stack to move it"
               : "Place a piece on any empty square"
           : "Tap a stack to see what's in it";
@@ -425,7 +434,7 @@ export const Tac = ({ board, side, canMove, onMove, size, calm, winner, names, n
         open={open}
         onSquare={tapped}
         label={label}
-        ghost={mayMove && !steps ? { solid: solidFor(kind, me), on: (square) => cells[square] === 0 } : undefined}
+        ghost={mayMove && !steps ? { solid: solidFor(kind, placing), on: (square) => cells[square] === 0 } : undefined}
         aimed={aimed?.square ?? null}
         onAim={(square, by) => setAim(square === null ? null : { square, by })}
         calm={calm}
@@ -450,7 +459,7 @@ export const Tac = ({ board, side, canMove, onMove, size, calm, winner, names, n
         </View>
       )}
       {over ? null : (
-        <View style={styles.actions} accessibilityRole={steps ? undefined : "radiogroup"}>
+        <View style={styles.actions} accessibilityRole={steps || opening ? undefined : "radiogroup"}>
           {steps && carry && started ? (
             <>
               <Action label="Undo" onPress={undo} disabled={!mayMove} testID="cafe-stones-undo" />
@@ -473,6 +482,9 @@ export const Tac = ({ board, side, canMove, onMove, size, calm, winner, names, n
               ))}
               {most < 4 ? <Action label="Put down" onPress={undo} testID="cafe-stones-put-down" /> : null}
             </>
+          ) : opening ? (
+            // Only a flat stone of theirs can go down: there's nothing to choose.
+            <View style={styles.noChoice} testID="cafe-stones-opening" />
           ) : (
             STONE_KINDS.map((each) => (
               <Action key={each} label={KIND_NAMES[each].button} accessibilityLabel={`Place a ${KIND_NAMES[each].name}`} chosen={mayMove && kind === each} disabled={!mayMove || !has(each)} onPress={() => setChosen(each)} testID={`cafe-stones-kind-${each}`}>
@@ -514,6 +526,7 @@ const styles = StyleSheet.create({
   tokenStanding: { width: 8, height: 13, borderRadius: 2, borderWidth: 1.5 },
   tokenCap: { width: 13, height: 13, borderRadius: 7, borderWidth: 1.5 },
   actions: { flexDirection: "row", gap: 6 },
+  noChoice: { height: 50 },
   action: { flex: 1, minWidth: 44, height: 50, borderRadius: 16, borderWidth: 1.5, alignItems: "center", justifyContent: "center", paddingHorizontal: 4 },
   actionText: { fontFamily: fonts.display, fontSize: 16 },
   actionSmall: { fontFamily: fonts.display, fontSize: 12, letterSpacing: -0.1 },

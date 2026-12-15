@@ -593,12 +593,11 @@ describe("the Great Yeti (Q7, Q16)", () => {
   });
 });
 
-/** Quests that pay the same as the one before them (a first quest: as the map before's first): 15 Dec's 30% cut, rounded down, made them equal. */
-const SAME_COINS = new Set(["old-goats", "birds-of-prey", "big-foot", "lone-wolf"]);
 
 describe("Mountains quests and spoils", () => {
-  test("four quests on each signpost (it spans 4 levels, 15 Dec), each after the one before, more coins each step and each map, carrying on from The Ruins", () => {
-    let lastFirst: number = QUESTS["set-in-stone"].coins;
+  test("four quests on each signpost (it spans 4 levels, 15 Dec), each after the one before, coins never falling along it and more all told each map, carrying on from The Ruins", () => {
+    const total = (map: PlainsMap) => questsOn(map).reduce((sum, id) => sum + QUESTS[id].coins, 0);
+    let lastTotal = total("ruins3");
     for (const map of MOUNTAINS) {
       const ids = questsOn(map);
       expect(ids, map).toHaveLength(4);
@@ -607,23 +606,19 @@ describe("Mountains quests and spoils", () => {
       expect(QUESTS[ids[2]]).toMatchObject({ after: ids[1] });
       expect(QUESTS[ids[3]]).toMatchObject({ after: ids[2] });
       const coins = ids.map((id) => QUESTS[id].coins);
-      // 15 Dec's 30% cut, rounded down, made some neighbours equal: each is named in SAME_COINS.
-      for (const i of [1, 2, 3]) {
-        if (SAME_COINS.has(ids[i])) expect(coins[i], ids[i]).toBe(coins[i - 1]);
-        else expect(coins[i], ids[i]).toBeGreaterThan(coins[i - 1]);
-      }
-      if (SAME_COINS.has(ids[0])) expect(coins[0], ids[0]).toBe(lastFirst);
-      else expect(coins[0], ids[0]).toBeGreaterThan(lastFirst);
-      lastFirst = coins[0];
+      // Four quests share what three paid (Fable on #974), rounded down: neighbours can pay the same.
+      for (const i of [1, 2, 3]) expect(coins[i], ids[i]).toBeGreaterThanOrEqual(coins[i - 1]);
+      expect(total(map), map).toBeGreaterThan(lastTotal);
+      lastTotal = total(map);
       for (const id of ids) expect(QUESTS[id]).not.toHaveProperty("firstQuestExp");
     }
-    expect(questsOn("mountains1").map((id) => QUESTS[id].coins)).toEqual([7, 8, 9, 9]);
-    expect(questsOn("mountains2").map((id) => QUESTS[id].coins)).toEqual([8, 9, 9, 10]);
-    expect(questsOn("mountains3").map((id) => QUESTS[id].coins)).toEqual([9, 9, 10, 11]);
+    expect(questsOn("mountains1").map((id) => QUESTS[id].coins)).toEqual([5, 5, 6, 6]);
+    expect(questsOn("mountains2").map((id) => QUESTS[id].coins)).toEqual([5, 6, 6, 7]);
+    expect(questsOn("mountains3").map((id) => QUESTS[id].coins)).toEqual([6, 6, 7, 7]);
     expect(questExp("old-goats")).toBeGreaterThan(questExp("set-in-stone"));
     expect(questGoal("old-goats")).toBe("Beat 10 mountain goats and 5 wolves in The Mountains 1");
     expect(questGoal("peak-season")).toBe("Beat 32 eagles and 16 yetis in The Mountains 3");
-    expect(questGoal("abominable")).toBe("Beat 40 eagles and 20 yetis in The Mountains 3");
+    expect(questGoal("abominable")).toBe("Beat 36 eagles and 18 yetis in The Mountains 3");
   });
 
   test("a quest counts only kills saved in its own map", () => {

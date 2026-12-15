@@ -369,28 +369,25 @@ describe("the Golem King (Q7, Q16)", () => {
   });
 });
 
-/** Quests that pay the same as the one before them: 15 Dec's 30% cut, rounded down, made them equal. */
-const SAME_COINS = new Set(["curse-of-the-tomb", "rock-bottom", "things-that-go-bump"]);
 
 describe("Ruins quests and spoils", () => {
-  test("four quests on each signpost (it spans 4 levels, 15 Dec), each after the one before, more coins each step and each map, carrying on from The Highlands", () => {
+  test("four quests on each signpost (it spans 4 levels, 15 Dec), each after the one before, coins never falling along it and more all told each map, carrying on from The Highlands", () => {
     for (const map of RUINS) {
       const ids = questsOn(map);
       expect(ids).toHaveLength(4);
       expect(questBefore(ids[0])).toBeNull();
       for (let i = 1; i < ids.length; i++) {
         expect(questBefore(ids[i])).toBe(ids[i - 1]);
-        if (SAME_COINS.has(ids[i])) expect(QUESTS[ids[i]].coins, ids[i]).toBe(QUESTS[ids[i - 1]].coins);
-        else expect(QUESTS[ids[i]].coins, ids[i]).toBeGreaterThan(QUESTS[ids[i - 1]].coins);
+        expect(QUESTS[ids[i]].coins, ids[i]).toBeGreaterThanOrEqual(QUESTS[ids[i - 1]].coins);
         expect(questExp(ids[i])).toBeGreaterThan(questExp(ids[i - 1]));
         for (const [kind, count] of questTargets(ids[i])) expect(count).toBeGreaterThan(questTargets(ids[i - 1]).find(([k]) => k === kind)?.[1] ?? Infinity);
       }
       for (const id of ids) expect(new Set(questTargets(id).map(([kind]) => kind))).toEqual(new Set(PLAINS[map].monsters));
     }
     expect(RUINS.map((map) => questsOn(map).map((id) => QUESTS[id].coins))).toEqual([
-      [5, 6, 7, 7],
-      [6, 7, 7, 8],
-      [7, 7, 8, 9],
+      [3, 4, 5, 5],
+      [4, 5, 5, 5],
+      [4, 4, 5, 6],
     ]);
     expect(RUINS.map((map) => questsOn(map).map(questExp))).toEqual([
       [4695, 5635, 6765, 8115],
@@ -398,10 +395,14 @@ describe("Ruins quests and spoils", () => {
       [7555, 9070, 10885, 13060],
     ]);
     expect(questExp("bats-in-the-belfry")).toBeGreaterThan(questExp("seeing-red"));
-    expect(QUESTS["bats-in-the-belfry"].coins).toBeGreaterThan(QUESTS["seeing-red"].coins);
+    // Four quests share what three paid (Fable on #974), so a Ruins quest can pay less than a Highlands one; the signpost
+    // all told pays more.
+    const total = (map: PlainsMap) => questsOn(map).reduce((sum, id) => sum + QUESTS[id].coins, 0);
+    expect(RUINS.map(total)).toEqual([17, 19, 19]);
+    expect(total("ruins1")).toBeGreaterThan(total("highlands3"));
     expect(questGoal("bats-in-the-belfry")).toBe("Beat 10 bats and 5 skeletons in The Ruins 1");
     expect(questGoal("heart-of-stone")).toBe("Beat 32 mummies and 16 stone golems in The Ruins 3");
-    expect(questGoal("stone-cold")).toBe("Beat 40 mummies and 20 stone golems in The Ruins 3");
+    expect(questGoal("stone-cold")).toBe("Beat 36 mummies and 18 stone golems in The Ruins 3");
   });
 
   test("a quest counts only kills saved in its own map", () => {
