@@ -36,9 +36,11 @@ appId: au.org.sow.theshed
       id: game-leaderboard-panel
     timeout: 5000
 - assertVisible: ".*to start.*"
-# Into a run (a touch on either half starts it), then the swipe from the left edge.
+# Into a run: a quick touch below the start card (on it, it picks a
+# character), then the swipe from the left edge. The swipe is also a move in
+# Hop and can carry it off its platform: either way it must stay in the game.
 - tapOn:
-    point: "25%, 60%"
+    point: "25%, 88%"
     retryTapIfNoChange: false
 - extendedWaitUntil:
     notVisible: ".*to start.*"
@@ -55,18 +57,18 @@ appId: au.org.sow.theshed
     id: games-open-hop
 - assertNotVisible: "Leave this game\\?"
 - takeScreenshot: "${OUT}/check-hop-after-swipe"
-# The back button leaves, asking first during a run.
+# The back button leaves, asking first if the run is still going.
 - tapOn: "Back to the games"
-- extendedWaitUntil:
-    visible: "Leave this game\\?"
-    timeout: 5000
-- tapOn: "Leave game"
+- runFlow:
+    when:
+      visible: "Leave this game\\?"
+    commands:
+      - tapOn: "Leave game"
 - extendedWaitUntil:
     visible:
       id: games-open-hop
     timeout: 20000
-# Spot On's setup: the swipe does nothing, and the back button leaves
-# (nothing to lose yet, so it doesn't ask). Its row is the list's last, under
+# Spot On's setup: the swipe does nothing, and the back button leaves. Its row is the list's last, under
 # the fold: scrolled to without centring (spot-on.ios.yaml).
 - waitForAnimationToEnd:
     timeout: 5000
@@ -91,8 +93,13 @@ appId: au.org.sow.theshed
     id: spot-on-setup
 - assertNotVisible: "Are you sure you want to leave\\?"
 - takeScreenshot: "${OUT}/check-spot-on-after-swipe"
-- tapOn:
-    id: spot-on-close
+# The setup's back arrow (spot-on-close is the turns' close button).
+- tapOn: "Go back"
+- runFlow:
+    when:
+      visible: "Are you sure you want to leave\\?"
+    commands:
+      - tapOn: "Leave"
 - extendedWaitUntil:
     visible:
       id: games-open-spot-on
