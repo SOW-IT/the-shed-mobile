@@ -1502,11 +1502,19 @@ const TOP_DEPTH = 100_000;
 const LABEL_GRAIN = 8;
 const grained = (value: number) => Math.round(value * LABEL_GRAIN) / LABEL_GRAIN;
 
+const MEADOW_LIGHT = require("../../../assets/images/plains/meadow-light.png") as ImageSourcePropType;
+
 const FieldArt = memo(function FieldArt({ cam, map }: { cam: PlainsCamera; map: PlainsMap }) {
   const art = artOf(map);
   const topLeft = cam.project([art.minX, 0, art.minZ]);
   const bottomRight = cam.project([art.maxX, 0, art.maxZ]);
-  return <Image testID="plains-field-art" source={FIELD_ART[map]} style={{ position: "absolute", zIndex: GROUND_DEPTH, left: topLeft.x, top: topLeft.y, width: bottomRight.x - topLeft.x, height: bottomRight.y - topLeft.y }} />;
+  const box = { position: "absolute", zIndex: GROUND_DEPTH, left: topLeft.x, top: topLeft.y, width: bottomRight.x - topLeft.x, height: bottomRight.y - topLeft.y } as const;
+  return (
+    <>
+      <Image testID="plains-field-art" source={FIELD_ART[map]} style={box} />
+      {map === "plains1" ? <Image source={MEADOW_LIGHT} resizeMode="stretch" style={box} /> : null}
+    </>
+  );
 });
 
 /**

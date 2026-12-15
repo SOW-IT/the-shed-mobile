@@ -1,0 +1,89 @@
+#!/usr/bin/env node
+// node scripts/plains-light.mjs. Paint light separately from the grounds so
+// replacing a map picture never loses its lighting or moves the paths.
+import { writeFileSync } from "node:fs";
+import { chromium } from "playwright";
+
+const browser = await chromium.launch();
+try {
+  const page = await browser.newPage();
+  const draw = async (name, colours) => {
+    const data = await page.evaluate((palette) => {
+      const canvas = document.createElement("canvas");
+      canvas.width = palette ? 768 : 128;
+      canvas.height = palette ? 429 : 48;
+      const c = canvas.getContext("2d");
+      let seed = 385;
+      const random = () => ((seed = (1664525 * seed + 1013904223) >>> 0) / 4294967296);
+      const wash = (x, y, w, h, colour, alpha) => {
+        c.save();
+        c.translate(x, y);
+        c.scale(w, h);
+        c.globalAlpha = alpha;
+        const g = c.createRadialGradient(0, 0, 0, 0, 0, 1);
+        g.addColorStop(0, colour);
+        g.addColorStop(0.55, colour + "8c");
+        g.addColorStop(1, colour + "00");
+        c.fillStyle = g;
+        c.fillRect(-1, -1, 2, 2);
+        c.restore();
+      };
+      if (!palette) {
+        wash(64, 24, 64, 24, "#0B3541", 0.38);
+        wash(64, 24, 40, 13, "#112C37", 0.4);
+      } else {
+        c.scale(0.75, 0.75);
+        const [cool, warm, fleck] = palette;
+        c.fillStyle = cool;
+        c.globalAlpha = 0.21;
+        c.fillRect(0, 0, 1024, 572);
+        wash(0, 40, 620, 520, cool, 0.4);
+        wash(990, 510, 470, 470, cool, 0.36);
+        // Slanting bands, broken up into pools where the light reaches the ground.
+        c.save();
+        c.transform(1, 0, -0.57, 1, 0, 0);
+        for (const x of [320, 685, 840, 1260]) {
+          wash(x, 240, 178, 710, warm, 0.36);
+          wash(x - 54, 290, 24, 630, warm, 0.18);
+          wash(x - 88, 290, 6, 610, warm, 0.14);
+        }
+        c.restore();
+        for (let i = 0; i < 85; i++) {
+          const x = random() * 1024;
+          const y = random() * 572;
+          const tint = i % 3 ? warm : cool;
+          wash(x, y, 48 + random() * 76, 24 + random() * 36, tint, 0.19);
+          for (let j = 0; j < 13; j++) {
+            const px = x + random() * 128 - 64;
+            const py = y + random() * 58 - 29;
+            const r = 2 + random() * 9;
+            wash(px, py, r, r * 0.56, tint, 0.26);
+          }
+        }
+        for (let i = 0; i < 560; i++) {
+          const x = random() * 1024;
+          const y = random() * 572;
+          c.globalAlpha = 0.24 + random() * 0.42;
+          c.fillStyle = i % 3 ? fleck : cool;
+          c.beginPath();
+          c.ellipse(x, y, 0.6 + random() * 2, 0.8, -random() * 0.6, 0, 2 * Math.PI);
+          c.fill();
+          if (i % 11 === 0) wash(x, y, 7, 6, fleck, 0.48);
+        }
+      }
+      // Keep the translucent pictures small enough for over-the-air updates.
+      const pixels = c.getImageData(0, 0, canvas.width, canvas.height);
+      for (let i = 0; i < pixels.data.length; i++) {
+        const step = i % 4 === 3 ? 4 : 16;
+        pixels.data[i] = Math.round(pixels.data[i] / step) * step;
+      }
+      c.putImageData(pixels, 0, 0);
+      return canvas.toDataURL();
+    }, colours);
+    writeFileSync(new URL(`../assets/images/plains/${name}.png`, import.meta.url), Buffer.from(data.split(",")[1], "base64"));
+  };
+  await draw("foot-shade", null);
+  await draw("meadow-light", ["#006C68", "#FFEB87", "#FFFFD8"]);
+} finally {
+  await browser.close();
+}
