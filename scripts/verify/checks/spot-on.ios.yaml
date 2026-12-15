@@ -2,9 +2,11 @@ appId: au.org.sow.theshed
 ---
 # Spot On on the iPhone: the row in the Games list's Party games opens the
 # setup; a whole turn in Everyone mode is passed hand to hand (the pass
-# screen, the clue-giver's secret look at the target, the cover once it's
-# hidden, a drag on the scale for the guess, the reveal with its points);
-# closing the next turn asks, and Leave goes back to the setup.
+# screen with the spot covered, the clue-giver's secret look at the target,
+# Hide it going straight to the dial with the "say your clue" banner, a
+# finger turning the dial for the guess, Lock it in held for 3 seconds, the
+# reveal with its points); closing the next turn asks, and Leave goes back
+# to the setup.
 - openLink: "theshedmobile://games"
 # Spot On's row starts below the fold, under Guess!'s: wait for the list
 # (Guess!'s row, at the fold's edge, as guess.ios.yaml does), then scroll.
@@ -46,47 +48,63 @@ appId: au.org.sow.theshed
       id: spot-on-rule
     timeout: 5000
 - takeScreenshot: "${OUT}/check-spot-on-secret"
+# No "Start guessing": Hide it goes straight to the dial, under the banner.
 - tapOn:
     id: spot-on-hide
 - extendedWaitUntil:
     visible:
       id: spot-on-say-clue
     timeout: 5000
+- assertVisible:
+    id: spot-on-slider
 - assertNotVisible:
     id: spot-on-bands
-- takeScreenshot: "${OUT}/check-spot-on-cover"
-- tapOn:
-    id: spot-on-start-guess
-- extendedWaitUntil:
-    visible:
-      id: spot-on-slider
-    timeout: 5000
 - assertVisible: "Your guess, in the middle of .*"
-# A drag that starts at the scale's far left end, a finger's width from the
-# screen's edge: it moves the needle and doesn't set off the swipe back,
-# whose leave question would cover the turn.
+- takeScreenshot: "${OUT}/check-spot-on-hidden"
+# A finger turning the dial (on an iPhone 17 Pro its hub is at the middle of
+# its foot, about 57% down, and it reaches 20 pt from each side). This one
+# starts at the left foot, a finger's width from the screen's edge, and goes
+# up round to about 30: the needle follows the angle without setting off the
+# swipe back (whose leave question would cover the turn), and the banner goes
+# once it moves. "nearer" is new: before, the label said "in the middle".
 - swipe:
-    start: "9%, 58%"
-    end: "22%, 58%"
+    start: "9%, 56%"
+    end: "33%, 46%"
     duration: 800
 - assertNotVisible: "Are you sure you want to leave?"
-- assertVisible:
-    id: spot-on-lock
-- assertVisible: "Your guess, right by .*"
+- extendedWaitUntil:
+    visible: "Your guess, nearer .*"
+    timeout: 3000
+- assertNotVisible:
+    id: spot-on-say-clue
 - takeScreenshot: "${OUT}/check-spot-on-guess-left"
-# A finger dragged along the scale, from the middle to near the right end
-# (a swipe "on" the slider's id left the needle where it was, #950).
+# Round to near the right end (a swipe "on" the slider's id left the needle
+# where it was, #950): the label goes from "nearer" to "right by", so the
+# needle moved.
 - swipe:
-    start: "50%, 58%"
-    end: "88%, 58%"
+    start: "50%, 46%"
+    end: "78%, 56%"
     duration: 800
-# Where the finger lifts, near the right end: the needle follows it all the way.
 - extendedWaitUntil:
     visible: "Your guess, right by .*"
     timeout: 3000
 - takeScreenshot: "${OUT}/check-spot-on-guess"
+# Lock it in is held for 3 seconds: a finger kept on it (a swipe of a few
+# points over 4.5 s; a tap only starts the bar and lets go).
+# A tap is let go at once: "Too quick!" shows for 2 s, so the tap neither
+# waits for the screen to settle nor taps again when it looks unchanged.
 - tapOn:
     id: spot-on-lock
+    retryTapIfNoChange: false
+    waitToSettleTimeoutMs: 300
+# The button's label carries its state (VoiceOver reads only that).
+- extendedWaitUntil:
+    visible: "Lock it in: Too quick! Hold for 3 seconds"
+    timeout: 3000
+- swipe:
+    start: "50%, 90%"
+    end: "52%, 90%"
+    duration: 4500
 - extendedWaitUntil:
     visible:
       id: spot-on-result-points
