@@ -172,6 +172,24 @@ describe("The Metro 2, \"The Junction\" (docs/plains/plans/metro.md, build plan,
     expect(buried(eel, field.now)).toBe(true);
   });
 
+  test("an eel with no grate of its own (one put on a map without drains) stays where it is and does nothing", () => {
+    const field = newField("metro1", START, 7);
+    addFighter(field, newFighter("me", { level: LEVEL, exp: 0 }, PLAINS.metro1.start, field.now));
+    field.trains = [{ at: START + 60_000 }];
+    const stray: Monster = { id: 77, kind: "drain-eel", x: PLAINS.metro1.start.x + 1.5, z: PLAINS.metro1.start.z, heading: 0, moving: true, hp: MONSTERS["drain-eel"].hp, chasing: "me", farSince: null, wanderTo: null, restUntil: 0, damage: {}, hitAt: 0, stunUntil: 0, push: null, bornAt: START - 5000 };
+    field.monsters = [stray];
+    field.respawns = [];
+    const events: FieldEvent[] = [];
+    for (let t = 0; t < 4000; t += STEP_MS) {
+      field.fighters.me.input = { stick: null, walkTo: null, attack: false };
+      events.push(...advance(field, field.now + STEP_MS));
+      field.monsters = field.monsters.filter((m) => m.kind === "drain-eel");
+      field.respawns = [];
+    }
+    expect([stray.x, stray.z, stray.moving, stray.chasing]).toEqual([PLAINS.metro1.start.x + 1.5, PLAINS.metro1.start.z, false, null]);
+    expect(events.filter((e) => e.kind === "landed" || e.kind === "hurt")).toEqual([]);
+  });
+
   test("a beaten eel comes back to its own grate RESPAWN_MS later, not before, and never counts among the map's listed monsters", () => {
     const field = junction(besideDrain(1, 6));
     const eel = eelAt(field, 1);
