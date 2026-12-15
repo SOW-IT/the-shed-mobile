@@ -8,6 +8,15 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.146] - 2026-12-15
+
+### Added
+- The Plains: the level cap goes from 65 to 75, ready for The Metro, a new area for Lv. 65 to 75 coming next.
+- Railsteel gear for Lv. 70: a bow, dagger, greatsword and staff, a helmet and a plate, sold by Daniel Kim in The Outpost and Wilfred in The Lantern Camp.
+
+### Fixed
+- The Skills badge counts only the class points you can still spend.
+
 ## [2.17.145] - 2026-12-15
 
 ### Added
