@@ -2929,10 +2929,12 @@ where it differs.
 - **The tunnel rat** (Lv. 66, 17,000 HP, touch 135-151, 1,670 EXP): scurries (`gait: "scurry"`, a dash, a pause, a
   shorter dash, a sniff) and bites. Spoil: the Chewed ticket. Quests "Mind the gap" (15), "Rat run" (30) and "End of
   the line" (48), paying The Caverns 4's 11, 12 and 12 coins (after #971's cut). Drops Railsteel (`gearDropsAt`, Lv. 65 up).
-- **Trains** (`runTrains`, every step after the monsters move): one a track every 20 to 30 s (`nextTrainAt`, on the
+- **Trains** (`runTrains`, every step after the monsters move and their touches, so a bump in the same step can't
+  take the throw's place): one a track every 20 to 30 s (`nextTrainAt`, on the
   room's step), warned 2.5 s ahead and passing in 1 s. At the pass it hits once whoever stands in the lane: a fighter
   loses 20% of their most HP but never the last 1 (at 1 HP it takes nothing and shows no number, so a World map teleport isn't held), and is thrown straight out to open ground (`offTrack`) unless Rage
-  or Fortress holds them; the dead, the away and anyone Dodging, Blinking or veiled are spared. A monster loses 30% and
+  or Fortress holds them; the dead, the away and anyone Dodging, veiled or Blinked in the last 0.3 s (`blinkedAt`) are
+  spared. A monster loses 30% and
   is pushed off; one it finishes pays its EXP and spoil to whoever hurt it most, as a kill by them would (`slay`, split
   out of `strike`), and its gear roll too. Bosses, monsters spawning and any under ground are spared.
 - **The phone**: a signal at each end of the line, two lamps, red above green, one lit (green; red from the warning until the train has gone, so it reads without colour), the red lane

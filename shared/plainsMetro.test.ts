@@ -214,18 +214,51 @@ describe("The Metro's trains (docs/plains/plans/metro.md, \"Trains\")", () => {
     expect(again.some((e) => e.kind === "died")).toBe(false);
   });
 
-  test("off the lane you are safe, and so is anyone mid-Dodge, idle on a stalled link, or dead; the guard after a bump is no help", () => {
+  test("off the lane you are safe, and so is anyone mid-Dodge or just Blinked, idle on a stalled link, or dead; the guard after a bump is no help", () => {
     const beside = station(BESIDE);
     expect(toTrain(beside).filter((e) => e.kind === "hurt")).toEqual([]);
     const dodging = station();
     dodging.fighters.me.safe = { from: dodging.trains?.[0].at ?? 0, until: (dodging.trains?.[0].at ?? 0) + 500 };
     expect(toTrain(dodging).filter((e) => e.kind === "hurt")).toEqual([]);
+    // Blink lands at once and sets no `safe`: one this recent is Blink's moment, which the train spares.
+    const blinkedBefore = (ago: number) => {
+      const field = station();
+      const at = field.trains?.[0].at ?? 0;
+      while (field.now < at - ago) {
+        field.fighters.me.input = { stick: null, walkTo: null, attack: false };
+        advance(field, field.now + STEP_MS);
+      }
+      field.fighters.me.blinkedAt = field.now;
+      return toTrain(field).filter((e) => e.kind === "hurt");
+    };
+    expect(blinkedBefore(STEP_MS)).toEqual([]);
+    expect(blinkedBefore(2000)).toHaveLength(1);
     const away = station();
     away.fighters.me.away = true;
     expect(toTrain(away).filter((e) => e.kind === "hurt")).toEqual([]);
     const guarded = station();
     guarded.fighters.me.guardUntil = (guarded.trains?.[0].at ?? 0) + 1000;
     expect(toTrain(guarded).filter((e) => e.kind === "hurt")).toHaveLength(1);
+  });
+
+  test("a rat's bump in the same step as the train doesn't take the place of the throw: you still end up off the line", () => {
+    const field = station();
+    const at = field.trains?.[0].at ?? 0;
+    const me = field.fighters.me;
+    while (field.now < at - STEP_MS) {
+      me.input = { stick: null, walkTo: null, attack: false };
+      advance(field, field.now + STEP_MS);
+    }
+    // A rat right beside you along the line, still, arriving the step before the train: it bumps you in the train's step.
+    field.monsters = [{ ...rat({ x: me.x - 0.5, z: me.z }), bornAt: START - 60_000 }];
+    me.guardUntil = 0;
+    const events: FieldEvent[] = [];
+    for (let t = 0; t < 1500; t += STEP_MS) {
+      me.input = { stick: null, walkTo: null, attack: false };
+      events.push(...advance(field, field.now + STEP_MS));
+    }
+    expect(events.filter((e) => e.kind === "hurt" && e.train)).toHaveLength(1);
+    expect(inLane(TRACK, me), `${me.x}, ${me.z}`).toBe(false);
   });
 
   test("a steady fighter (Rage) takes the 20% but isn't thrown: it stays in the lane, and the train still hits it only once", () => {

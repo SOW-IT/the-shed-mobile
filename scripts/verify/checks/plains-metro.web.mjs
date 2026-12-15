@@ -182,7 +182,9 @@ try {
     const off = thrown.find((f) => !inLane(track, f));
     const last = thrown.at(-1);
     await expect(page, `the train hit the Warrior once (${trainHits.length} hits)`, trainHits.length === 1);
-    await expect(page, `the train took a fifth of the Warrior's ${METRO_MAX_HP} HP, ${TRAIN_CUT} (took ${trainHits[0]?.damage})`, trainHits[0]?.damage === TRAIN_CUT);
+    // A fifth of the most HP, but never the last of it: rats may have worn the Warrior below 176 while it waited.
+    const cut = before ? Math.min(TRAIN_CUT, before.hp - 1) : TRAIN_CUT;
+    await expect(page, `the train took a fifth of the Warrior's ${METRO_MAX_HP} HP, ${TRAIN_CUT}, or all but 1 of ${before?.hp} (took ${trainHits[0]?.damage}, expected ${cut})`, trainHits[0]?.damage === cut);
     await expect(page, `the Warrior stood in the lane just before the train (${before?.x.toFixed(1)}, ${before?.z.toFixed(1)})`, before !== undefined && inLane(track, before));
     await expect(page, "the Warrior is still standing", !me.dead && me.hp >= 1);
     await expect(page, `the train threw the Warrior off the line (${off ? "off" : "still on it"} by ${THROWN_MS} ms; last at ${last?.x.toFixed(1)}, ${last?.z.toFixed(1)})`, off !== undefined);

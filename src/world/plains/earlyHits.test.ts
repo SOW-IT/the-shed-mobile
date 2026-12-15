@@ -190,6 +190,13 @@ describe("a snail while its hits are held back", () => {
     expect(keptWhileHeld([afterBoth], [{ stamp: 1000, kept }], new Map([[1, 1000]]))).toEqual([{ ...afterBoth, hp: 80 }]);
   });
 
+  test("a train's hit shown in the same message as a held fireball: the bar shows the train's HP, not the HP before it", () => {
+    const train: FieldEvent = { kind: "run-over", monster: 1, damage: 30, x: 0, z: 0, left: 70 };
+    const kept = keptAfterShown([snail(1, 100)], [train], 1000);
+    const afterBoth = { ...snail(1, 40, 3), hitAt: 1000 };
+    expect(keptWhileHeld([afterBoth], [{ stamp: 1000, kept }], new Map([[1, 1000]]))).toEqual([{ ...afterBoth, hp: 70 }]);
+  });
+
   test("a melee hit and a lethal arrow in one message: the snail stays, at the melee's HP, until the arrow lands", () => {
     const kept = keptAfterShown([snail(1, 100, 2)], [hit(1)].map((e) => ({ ...e, left: 30 })), 1000);
     expect(keptWhileHeld([snail(2, 50)], [{ stamp: 1000, kept }], new Map([[1, 1000]]))).toEqual([snail(2, 50), { ...snail(1, 30, 2), hitAt: 1000 }]);

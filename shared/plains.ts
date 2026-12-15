@@ -2089,6 +2089,8 @@ export type Fighter = {
   jobSkills?: LearnedJobSkills;
   readyAt: Partial<Record<CastSkill, number>>;
   cast: Cast | null;
+  /** When this fighter last Blinked or Warped: the cast is gone at once, and a train spares Blink's moment. */
+  blinkedAt?: number;
   charging: number | null;
   charged: CastSkill | null;
   safe: { from: number; until: number } | null;
@@ -3607,10 +3609,17 @@ const throwOff = (track: Track, p: Spot & { heading: number }, map: PlainsMap): 
   return knockFor(p, to, p.heading, Math.hypot(to.x - p.x, to.z - p.z));
 };
 
+/**
+ * Blink's moment, which a train spares as it does Dodge's (`isSafe`): Blink and Warp land at once, set no `safe` and
+ * their cast is gone by the next step, so a Blink this recent (`blinkedAt`) counts (CodeRabbit on #967).
+ */
+const TRAIN_BLINK_MS = 300;
+const blinking = (f: Pick<Fighter, "blinkedAt">, now: number) => f.blinkedAt !== undefined && now - f.blinkedAt < TRAIN_BLINK_MS;
+
 const trainHits = (field: Field, track: Track, events: FieldEvent[]) => {
   for (const f of Object.values(field.fighters)) {
     // Dodge's and Blink's moment, Shadow Veil and a stalled link spare you; the guard after a bump doesn't.
-    if (f.dead || f.away || isSafe(f, field.now) || !inLane(track, f)) continue;
+    if (f.dead || f.away || isSafe(f, field.now) || blinking(f, field.now) || !inLane(track, f)) continue;
     const damage = Math.max(0, Math.min(f.hp - 1, Math.round(maxHp(f.level, f.job) * TRAIN_HURT_SHARE)));
     f.hp -= damage;
     // At 1 HP the train takes nothing: no "0" over you, and the World map's teleport isn't held for it (Fable on #967).
@@ -3806,6 +3815,7 @@ const beginJobCast = (field: Field, f: Fighter, ask: CastAsk, skill: JobSkillId,
   const cast: Cast = { skill, at, heading, level, landed: true, target: motion.target?.id ?? null, hitsAt: (row.hitsAtMs ?? []).map((ms) => at + ms) };
   f.cast = cast;
   const to = motion.push ? { to: pushEnd(from, motion.push, field.map) } : {};
+  if (isBlinkSkill(skill)) f.blinkedAt = at;
   if (isTeleportSkill(skill) && motion.push) {
     const landed = pushEnd(from, motion.push, field.map);
     f.x = landed.x;
@@ -5474,8 +5484,10 @@ const tick = (field: Field, dt: number, events: FieldEvent[]) => {
     drink(field, f, events);
   }
   for (const m of field.monsters) moveMonster(field, m, dt, events);
-  runTrains(field, events);
+  // Trains after touches: a monster's bump in the same step would otherwise take the place of the train's throw and
+  // leave you in the lane (CodeRabbit on #967).
   touches(field, events);
+  runTrains(field, events);
   for (const f of Object.values(field.fighters)) if (!f.dead && !f.away) standOnPortal(field, f, events);
   keepTrail(field);
 };
