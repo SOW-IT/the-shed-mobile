@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.145] - 2026-12-15
+
+### Added
+- The World's arcade lists the party games (Guess!, Spot On) under their own heading, as the Games list does. Each opens its own screen, and leaving it comes back to the arcade.
+
 ## [2.17.144] - 2026-12-15
 
 ### Added
