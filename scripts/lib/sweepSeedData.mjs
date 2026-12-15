@@ -301,6 +301,10 @@ export const AWAKENING_PEOPLE = Array.from({ length: MAX_REPEAT }, (_, i) => 148
 // The bonfire check's fighters (plains-bonfire): Lv. 30 Warriors with 250 of their 425 HP, who walk to The Outpost's
 // bonfire and heal there. They leave full, so one a run, enough for verify's most runs (MAX_REPEAT). No kills.
 export const BONFIRE_PEOPLE = Array.from({ length: MAX_REPEAT }, (_, i) => 168 + i);
+// The Arcane Beam check's fighters (plains-arcane-beam): Lv. 35 Mages, high enough to teleport to The Ruins 3, whose
+// mummies and golems last much of the beam, with a full Ultimate meter and potions for the walk. Casting it empties
+// the meter, so one a run, enough for verify's most runs (MAX_REPEAT). After BEACH_PEOPLE's last (298). No kills.
+export const BEAM_PEOPLE = Array.from({ length: MAX_REPEAT }, (_, i) => 300 + i);
 // The Group Heal check's pairs (plains-group-heal): a Lv. 12 Mage with Group Heal at 100 of 128 HP and a Lv. 12 friend
 // at 100 of 160, a pair a run. One pair for every run used to be healed a little nearer full each time: the fourth run
 // on one backend had 5 HP to give the friend, and the fifth none (verify --repeat 6, 12 Dec 2026). Enough pairs for
@@ -513,6 +517,7 @@ const plainsRows = (now) => [
   ...CHARGE_PEOPLE.map((i) => plainsRow(person(i).email, now, { level: 30, ...WARRIOR_KIT, jobSkills: WARRIOR_MAXED, jobSince: now - DAY })),
   ...AWAKENING_PEOPLE.map((i) => plainsRow(person(i).email, now, { level: 30, hp: 250, ...WARRIOR_KIT, jobSkills: WARRIOR_MAXED, jobSince: now - DAY, combat: { ult: 1 } })),
   ...BONFIRE_PEOPLE.map((i) => plainsRow(person(i).email, now, { level: 30, hp: 250, ...WARRIOR_KIT, jobSince: now - DAY })),
+  ...BEAM_PEOPLE.map((i) => plainsRow(person(i).email, now, { level: 35, ...MAGE_KIT, ...BOSS_FIGHTER_POTIONS, jobSince: now - DAY, combat: { ult: 1 } })),
   ...FLYERS_PEOPLE.map((i) => plainsRow(person(i).email, now, { ...FLYERS_ROW, jobSince: now - DAY })),
   plainsRow(person(DESERT_PERSON).email, now, { kills: 900, level: 50, job: "warrior", gear: { "dragonslayer-greatsword": 1, "dragonscale-helmet": 1, "dragonscale-plate": 1 }, equipped: { sword: "dragonslayer-greatsword", helmet: "dragonscale-helmet", body: "dragonscale-plate" }, classQuest: { doneAt: 0 }, jobSince: now - DAY }),
   ...[CAVERNS_PERSON, CAVERNS_IOS_PERSON].map((i) => plainsRow(person(i).email, now, { kills: 900, ...BOSS_FIGHTER_POTIONS, level: CAVERNS_LEVEL, job: "warrior", ...CAVERNS_KIT, classQuest: { doneAt: 0 }, jobSince: now - DAY })),

@@ -9,7 +9,6 @@ import {
   edgesOf,
   AWAY_MS,
   BUMP_GUARD_MS,
-  castKnockback,
   castLasts,
   castRoots,
   castWaitMs,
@@ -30,7 +29,6 @@ import {
   buried,
   KNOCKBACK,
   knockFor,
-  dragFor,
   lungeMs,
   lungePush,
   maxHp,
@@ -62,11 +60,11 @@ import { afterRelease, firstHitMs, flashedBy, holdOver, keptAfterShown, keptWhil
 import { laggedLine, traceFrame } from "./lagSim";
 import { freshAsks, pausedAsks, type SkillAsk } from "./skillQueue";
 import { bumpProof, heardOwn, hpWhileDrinking, moveOwn, nextAttackFacing, nextLocalSwing, pushOwn, safeAfterCast, safeAfterRelease, safeAfterRush, shownOwn, shownSwingAt, startOwn, type AttackFacing, type LocalSwing, type Own, type Press } from "./predict";
-import { barHp, cachedBehind, drawnBehind, drawnLater, glide, holdsGround, keepLate, keepSnapshot, placedFor, playout, sampleAt, serverAhead, startStrike, stepStrike, type KnownHp, type Snapshot, type Strike } from "./smooth";
+import { barHp, cachedBehind, drawnBehind, drawnLater, glide, holdsGround, keepLate, keepSnapshot, placedFor, playout, sampleAt, serverAhead, startStrike, skillKnock, stepStrike, type KnownHp, type Snapshot, type Strike } from "./smooth";
 import type { GearId } from "../../../shared/plainsGear";
 import { DRINK_GAP_MS, POTIONS, type PotionId, type Potions } from "../../../shared/plainsPotions";
 import type { Learned } from "../../../shared/plainsSkills";
-import { basicKnockbackOf, castCooldownOf, castLevelOf, isChargeSkill, isDodgeSkill, isJobSkillId, isLungeStab, isRollSkill, isRushSkill, isTeleportSkill, JOB_SKILL_TABLE, jobSkillLevel, UPGRADE_SET, type CastSkill, type LearnedJobSkills } from "../../../shared/plainsJobs";
+import { basicKnockbackOf, castCooldownOf, castLevelOf, isChargeSkill, isDodgeSkill, isJobSkillId, isLungeStab, isRollSkill, isRushSkill, isTeleportSkill, jobSkillLevel, UPGRADE_SET, type CastSkill, type LearnedJobSkills } from "../../../shared/plainsJobs";
 import { killsAfterEvents, killsAfterSave, NO_KILLS, type KillCount } from "./killCount";
 import { bagShown, lootAfter, lootSaved, NO_LOOT, type Loot } from "./unsavedLoot";
 import { aimsCircle } from "../../../shared/plainsGroundAim";
@@ -367,12 +365,10 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         if (event.kind === "run-over" && (hpKnown.get(event.monster)?.at ?? -Infinity) <= stamp) hpKnown.set(event.monster, { hp: event.left, at: stamp });
         if (event.kind === "run-over") leftNow.set(event.monster, Math.min(event.left, leftNow.get(event.monster) ?? event.left));
         if (event.kind === "hit" && event.by === me && event.skill) {
-          const target = lastShown.get(event.monster);
           const heading = localCast?.skill === event.skill ? localCast.heading : (aimFrom?.heading ?? 0);
           const lunged = event.skill === "pierce" || isLungeStab(event.skill) || isRushSkill(event.skill);
-          if (!target || !aimFrom) land(event.monster, event.damage, undefined, event.skill);
-          else if (event.pull) land(event.monster, event.damage, dragFor(event.pull, target, JOB_SKILL_TABLE.warp.pull), event.skill, true);
-          else land(event.monster, event.damage, knockFor(event.pushedFrom ?? aimFrom, target, heading, castKnockback(event.skill), lunged ? Math.max(0, lungeUntil - now) : HIT_STOP_MS), event.skill);
+          const knock = skillKnock({ skill: event.skill, pull: event.pull, pushedFrom: event.pushedFrom }, lastShown.get(event.monster), aimFrom, heading, lunged ? Math.max(0, lungeUntil - now) : HIT_STOP_MS);
+          if (knock) land(event.monster, event.damage, knock.push, event.skill, knock.dragged);
         } else if (event.kind === "fizzle" && event.fighter === me) {
           readyAt = { ...readyAt, [event.skill]: 0 };
           if (localCast?.skill === event.skill) localCast = null;

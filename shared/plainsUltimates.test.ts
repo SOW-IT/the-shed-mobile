@@ -148,7 +148,8 @@ describe("Arcane Beam", () => {
     expect(share * (1000 / BEAM.everyMs)).toBeCloseTo(((3 * JOB_BASICS.mage.share) / JOB_BASICS.mage.ms) * 1000, 3);
     expect(BEAM_TICKS).toBe(32);
     const field = classed("mage");
-    monsters(field, [{ x: 0, z: 1 }, { x: 0, z: 4.2 }, { x: 0, z: 6 }, { x: 2, z: 2 }], { stunUntil: Infinity });
+    // Pinned, so the beam's push doesn't carry the one near its end out of reach (plainsBeam.test.ts pins the push).
+    monsters(field, [{ x: 0, z: 1 }, { x: 0, z: 4.2 }, { x: 0, z: 6 }, { x: 2, z: 2 }], { stunUntil: Infinity, pinnedUntil: Infinity });
     full(field);
     askCast(field, "me", "arcanebeam", "cast", { x: 0, z: 1 });
     const events = run(field, BEAM.lastsMs + 500);
