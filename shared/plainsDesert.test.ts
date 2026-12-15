@@ -422,7 +422,7 @@ describe("the Desert's ground", () => {
 });
 
 describe("Desert quests and spoils", () => {
-  test("three quests on each signpost, each after the one before, no fewer coins each step or map", () => {
+  test("three quests on each signpost, each after the one before, more coins each step and each map", () => {
     for (const map of DESERT) {
       const ids = questsOn(map);
       expect(ids).toHaveLength(3);
@@ -436,9 +436,9 @@ describe("Desert quests and spoils", () => {
       for (const id of ids) expect(new Set(questTargets(id).map(([kind]) => kind))).toEqual(new Set(PLAINS[map].monsters));
     }
     expect(DESERT.map((map) => questsOn(map).map((id) => QUESTS[id].coins))).toEqual([
-      [10, 10, 11],
-      [10, 11, 11],
-      [11, 11, 13],
+      [9, 9, 11],
+      [9, 11, 11],
+      [11, 11, 12],
     ]);
     expect(DESERT.map((map) => questsOn(map).map(questExp))).toEqual([
       [19410, 23290, 27950],

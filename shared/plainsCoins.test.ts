@@ -37,10 +37,10 @@ const AREA_DROP: Record<PlainsMap, 1 | 2 | null> = {
 };
 
 /**
- * Daniel, 15 Dec 2026: "lower the amount of coins you get from quests by 30%". 70% to the nearest coin, a half
- * rounding down so no cut is less than 30% by rounding up, and never below 1 for a quest that pays.
+ * Daniel, 15 Dec 2026: "lower the amount of coins you get from quests by 30%". 70%, rounded down as on 10 Dec, but
+ * never below 1 for a quest that pays: a quest paying 1 can't go lower and still pay.
  */
-const questCoinCut = (coins: number) => (coins === 0 ? 0 : Math.max(1, Math.ceil((7 * coins - 5) / 10)));
+const questCoinCut = (coins: number) => (coins === 0 ? 0 : Math.max(1, Math.floor((7 * coins) / 10)));
 
 /** Each quest's coins before 10 Dec, after that cut (Math.floor(before * 0.7)), and after 15 Dec's (questCoinCut). */
 const QUEST_COINS: Record<string, readonly [before10Dec: number, before15Dec: number, now: number]> = {
@@ -51,73 +51,73 @@ const QUEST_COINS: Record<string, readonly [before10Dec: number, before15Dec: nu
   stumped: [1, 0, 0],
   "still-stumped": [4, 2, 1],
   "into-the-woods": [5, 3, 2],
-  "deeper-into-the-woods": [6, 4, 3],
+  "deeper-into-the-woods": [6, 4, 2],
   "snail-season": [4, 2, 1],
-  "deep-blue": [6, 4, 3],
-  "stumped-for-good": [7, 4, 3],
-  "lost-in-the-woods": [7, 4, 3],
-  "horns-and-goo": [6, 4, 3],
-  "more-horns-and-goo": [7, 4, 3],
+  "deep-blue": [6, 4, 2],
+  "stumped-for-good": [7, 4, 2],
+  "lost-in-the-woods": [7, 4, 2],
+  "horns-and-goo": [6, 4, 2],
+  "more-horns-and-goo": [7, 4, 2],
   "the-dark-woods": [8, 5, 3],
-  "monkey-business": [7, 4, 3],
+  "monkey-business": [7, 4, 2],
   "snakes-in-the-grass": [8, 5, 3],
   "king-of-the-jungle": [9, 6, 4],
-  "pinch-and-oink": [6, 4, 3],
-  "snip-snap": [7, 4, 3],
+  "pinch-and-oink": [6, 4, 2],
+  "snip-snap": [7, 4, 2],
   "hog-wash": [8, 5, 3],
-  "pretty-in-pink": [7, 4, 3],
+  "pretty-in-pink": [7, 4, 2],
   "lobster-pot": [8, 5, 3],
   "shore-thing": [9, 6, 4],
   "oh-deer": [8, 5, 3],
   "tusks-and-antlers": [9, 6, 4],
-  "the-hills-are-alive": [11, 7, 5],
+  "the-hills-are-alive": [11, 7, 4],
   "boar-hunt": [9, 6, 4],
-  hawkeye: [11, 7, 5],
-  "eyes-on-the-skies": [12, 8, 6],
-  "seeing-red": [11, 7, 5],
-  "by-the-horns": [12, 8, 6],
+  hawkeye: [11, 7, 4],
+  "eyes-on-the-skies": [12, 8, 5],
+  "seeing-red": [11, 7, 4],
+  "by-the-horns": [12, 8, 5],
   "top-of-the-world": [13, 9, 6],
-  "bats-in-the-belfry": [12, 8, 6],
+  "bats-in-the-belfry": [12, 8, 5],
   "bone-dry": [13, 9, 6],
   "skeleton-crew": [15, 10, 7],
   "under-wraps": [13, 9, 6],
   "bare-bones": [15, 10, 7],
-  "curse-of-the-tomb": [16, 11, 8],
+  "curse-of-the-tomb": [16, 11, 7],
   "set-in-stone": [15, 10, 7],
-  "rock-bottom": [16, 11, 8],
+  "rock-bottom": [16, 11, 7],
   "heart-of-stone": [18, 12, 8],
-  "old-goats": [16, 11, 8],
+  "old-goats": [16, 11, 7],
   "cry-wolf": [18, 12, 8],
   "leader-of-the-pack": [19, 13, 9],
   "howl-at-the-moon": [18, 12, 8],
   "eagle-eyed": [19, 13, 9],
-  "birds-of-prey": [21, 14, 10],
+  "birds-of-prey": [21, 14, 9],
   "snow-blind": [19, 13, 9],
-  "big-foot": [21, 14, 10],
+  "big-foot": [21, 14, 9],
   "peak-season": [22, 15, 10],
-  "sting-operation": [20, 14, 10],
-  "shifting-sands": [21, 14, 10],
+  "sting-operation": [20, 14, 9],
+  "shifting-sands": [21, 14, 9],
   "a-sting-in-the-tail": [23, 16, 11],
-  "can-of-worms": [21, 14, 10],
+  "can-of-worms": [21, 14, 9],
   "circling-overhead": [23, 16, 11],
   "dust-to-dust": [24, 16, 11],
   "picked-clean": [23, 16, 11],
   "high-noon": [24, 16, 11],
-  "lord-of-the-dunes": [26, 18, 13],
+  "lord-of-the-dunes": [26, 18, 12],
   // The Caverns 1 came after the cut: The Desert 1's ladder beside it, as cut.
-  "a-light-in-the-dark": [20, 14, 10],
-  "follow-the-glow": [21, 14, 10],
+  "a-light-in-the-dark": [20, 14, 9],
+  "follow-the-glow": [21, 14, 9],
   "deeper-still": [23, 16, 11],
-  molehills: [21, 14, 10],
+  molehills: [21, 14, 9],
   "under-your-feet": [23, 16, 11],
   "the-burrows": [24, 16, 11],
   "pale-and-blind": [23, 16, 11],
   "hard-shells": [24, 16, 11],
-  "the-crystal-ring": [26, 18, 13],
+  "the-crystal-ring": [26, 18, 12],
   // The Caverns 4: 24 / 26 / 27, on The Desert's ladder (docs/plains/plans/caverns.md, "What you win").
   "rolling-stones": [24, 16, 11],
-  "will-o-the-wisp": [26, 18, 13],
-  "the-spiders-hollow": [27, 18, 13],
+  "will-o-the-wisp": [26, 18, 12],
+  "the-spiders-hollow": [27, 18, 12],
 };
 
 describe("Plains coins (Daniel, 10 and 15 Dec 2026)", () => {
@@ -146,21 +146,22 @@ describe("Plains coins (Daniel, 10 and 15 Dec 2026)", () => {
     expect(Math.floor(25 * 0.7)).toBe(17);
   });
 
-  test("15 Dec: every quest pays about 70% of its 10 Dec coins, and the class quest too", () => {
+  test("15 Dec: every quest pays 70% of its 10 Dec coins, rounded down, at least 1, and the class quest too", () => {
     expect(questCoinCut(5)).toBe(3);
-    expect(questCoinCut(4)).toBe(3);
+    expect(questCoinCut(4)).toBe(2);
     expect(questCoinCut(2)).toBe(1);
     expect(questCoinCut(1)).toBe(1);
     for (const id of QUEST_IDS) {
       const [, before, now] = QUEST_COINS[id];
       expect(now, id).toBe(questCoinCut(before));
       expect(QUESTS[id].coins, id).toBe(now);
-      // Within half a coin of 70% (a 1 stays 1), and never more than before.
-      expect(Math.abs(now - before * 0.7), id).toBeLessThanOrEqual(0.5);
-      expect(now, id).toBeLessThanOrEqual(before);
     }
+    // Every paying quest is cut, but for the one that paid 1 and so stays at 1.
+    expect(QUEST_IDS.filter((id) => QUESTS[id].coins > 0 && QUESTS[id].coins === QUEST_COINS[id][1])).toEqual(["more-snail-trouble"]);
     expect(QUEST_IDS.filter((id) => QUESTS[id].coins === 0)).toEqual(["snail-trouble", "feeling-blue", "stumped"]);
+    const total = (at: 1 | 2) => QUEST_IDS.reduce((sum, id) => sum + QUEST_COINS[id][at], 0);
+    expect([total(1), total(2)]).toEqual([684, 446]);
     expect(CLASS_QUEST_COINS).toBe(questCoinCut(17));
-    expect(CLASS_QUEST_COINS).toBe(12);
+    expect(CLASS_QUEST_COINS).toBe(11);
   });
 });

@@ -369,25 +369,28 @@ describe("the Golem King (Q7, Q16)", () => {
   });
 });
 
+/** Quests that pay the same as the one before them: 15 Dec's 30% cut, rounded down, made them equal. */
+const SAME_COINS = new Set(["curse-of-the-tomb", "rock-bottom"]);
+
 describe("Ruins quests and spoils", () => {
-  test("three quests on each signpost, each after the one before, no fewer coins each step or map, carrying on from The Highlands", () => {
+  test("three quests on each signpost, each after the one before, more coins each step and each map, carrying on from The Highlands", () => {
     for (const map of RUINS) {
       const ids = questsOn(map);
       expect(ids).toHaveLength(3);
       expect(questBefore(ids[0])).toBeNull();
       for (let i = 1; i < ids.length; i++) {
         expect(questBefore(ids[i])).toBe(ids[i - 1]);
-        // At least as many: 15 Dec's 30% cut rounds some neighbours to the same coins.
-        expect(QUESTS[ids[i]].coins).toBeGreaterThanOrEqual(QUESTS[ids[i - 1]].coins);
+        if (SAME_COINS.has(ids[i])) expect(QUESTS[ids[i]].coins, ids[i]).toBe(QUESTS[ids[i - 1]].coins);
+        else expect(QUESTS[ids[i]].coins, ids[i]).toBeGreaterThan(QUESTS[ids[i - 1]].coins);
         expect(questExp(ids[i])).toBeGreaterThan(questExp(ids[i - 1]));
         for (const [kind, count] of questTargets(ids[i])) expect(count).toBeGreaterThan(questTargets(ids[i - 1]).find(([k]) => k === kind)?.[1] ?? Infinity);
       }
       for (const id of ids) expect(new Set(questTargets(id).map(([kind]) => kind))).toEqual(new Set(PLAINS[map].monsters));
     }
     expect(RUINS.map((map) => questsOn(map).map((id) => QUESTS[id].coins))).toEqual([
-      [6, 6, 7],
-      [6, 7, 8],
-      [7, 8, 8],
+      [5, 6, 7],
+      [6, 7, 7],
+      [7, 7, 8],
     ]);
     expect(RUINS.map((map) => questsOn(map).map(questExp))).toEqual([
       [3525, 4230, 5075],
