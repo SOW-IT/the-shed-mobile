@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.142] - 2026-12-15
+
+### Added
+- A design for The Metro, a new area of The Plains under the island, for Daniel to answer before anything is built (`docs/plains/plans/metro.md`).
+
 ## [2.17.141] - 2026-12-15
 
 ### Changed
