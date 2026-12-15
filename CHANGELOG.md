@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.154] - 2026-12-16
+
+### Changed
+- Sunlight dapples The Plains, trees and monsters cast softer shadows, and lit crystals glow in the Caverns. Health bars and skill buttons stand out against the scenery.
+
 ## [2.17.153] - 2026-12-16
 
 ### Added
