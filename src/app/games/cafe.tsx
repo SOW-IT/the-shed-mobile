@@ -2,13 +2,19 @@ import { useCafeTableGames } from "@/components/games/gameLoads";
 import { LoadingState } from "@/components/ui";
 import { backOr } from "@/lib/goBack";
 import { useLocalSearchParams, useNavigation, usePreventRemove, useRouter } from "expo-router";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
 
 export default function CafeGamesScreen() {
   const router = useRouter();
   const { preview } = useLocalSearchParams<{ preview?: string }>();
   const navigation = useNavigation();
-  // The browser's back and the iOS swipe back are held, always, and asked
+  // No swipe back from the screen's left edge, as from the arcade games: the
+  // back button is the way out (Daniel, 15 Dec 2026). Set here rather than in
+  // the root layout, which every screen shares.
+  useLayoutEffect(() => {
+    navigation.setOptions({ gestureEnabled: false });
+  }, [navigation]);
+  // The browser's back is held, always, and asked
   // about in the screen's own dialog, the same as its back button.
   const [asks, setAsks] = useState(0);
   const held = useRef<Parameters<typeof navigation.dispatch>[0] | null>(null);

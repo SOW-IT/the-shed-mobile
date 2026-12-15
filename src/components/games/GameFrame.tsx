@@ -7,6 +7,8 @@ import { OnlineBanner } from "./OnlineBanner";
 import { FocusedStatusBar, useScreenInFront } from "./FocusedStatusBar";
 import { CoinGain } from "./CoinGain";
 import { LeaveGameDialog } from "./LeaveGameDialog";
+import { BoardOverGame } from "./BoardOverGame";
+import { useBoardPeek } from "./useInGameLeaderboard";
 import { PICKER_WIDTH } from "./GameCharacter";
 import { useForeground } from "./usePlayingNow";
 import { needsLeaveConfirm } from "@/lib/games/leave";
@@ -119,14 +121,19 @@ export const useGameSession = <S extends Run>(game: GameId, { waits = false }: {
   const canRestartByKey = useCallback(() => Date.now() - overAt.current > RESTART_LOCK_MS, []);
   const askToLeave = useCallback(() => setPause({ on: true, away: false }), []);
   const keepPlaying = useCallback(() => setPause((current) => ({ ...current, on: false })), []);
+  // Paused as if the player had stepped away (the leaderboard over the game):
+  // back at the game, Continue carries on. Not a game that waits for the player.
+  const pauseRun = useCallback(() => {
+    if (!waits) setPause({ on: true, away: true });
+  }, [waits]);
   const paused = pause.on && phase === "playing";
   const result = run?.over ? { score: run.score, previousBest: bestAtStart, runId, practice: practising } : null;
-  return { run, setRun, phase, paused, pausedAway: pause.away, result, best, begin, restart, canRestartByKey, askToLeave, keepPlaying };
+  return { run, setRun, phase, paused, pausedAway: pause.away, result, best, begin, restart, canRestartByKey, askToLeave, keepPlaying, pauseRun };
 };
 
 type GameSession = Pick<
   ReturnType<typeof useGameSession>,
-  "phase" | "paused" | "pausedAway" | "result" | "best" | "restart" | "askToLeave" | "keepPlaying"
+  "phase" | "paused" | "pausedAway" | "result" | "best" | "restart" | "askToLeave" | "keepPlaying" | "pauseRun"
 >;
 
 /**
@@ -238,6 +245,15 @@ export const GameFrame = ({
   const offline = useOffline();
   useNoSwipeBack();
   const screenInFront = useScreenInFront();
+  // The leaderboard over the game, from the trophy at the top. A run pauses
+  // under it and asks to Continue when it closes, so nothing happens unseen.
+  const peek = useBoardPeek();
+  const openBoard = peek
+    ? () => {
+        session.pauseRun();
+        peek.open();
+      }
+    : null;
   const { phase, result, best, askToLeave, keepPlaying } = session;
   const playing = phase === "playing" && !savesRun;
   const onPlayingChange = guard?.onPlayingChange;
@@ -245,15 +261,28 @@ export const GameFrame = ({
     onPlayingChange?.(playing);
   }, [onPlayingChange, playing]);
   // A swipe or browser back was blocked: ask, the same as the back button.
+  // The leaderboard over the game closes, or the question would wait behind it.
   const leaveAsks = guard?.leaveAsks ?? 0;
   const seenAsks = useRef(leaveAsks);
+  const latestPeek = useLatest(peek);
   useEffect(() => {
     if (leaveAsks === seenAsks.current) return;
     seenAsks.current = leaveAsks;
-    if (playing) askToLeave();
-  }, [leaveAsks, playing, askToLeave]);
+    if (!playing) return;
+    latestPeek.current?.close();
+    askToLeave();
+  }, [leaveAsks, playing, askToLeave, latestPeek]);
+  // Another game's Play on the board over a run: asked first, like leaving.
+  // Leave then goes to that game rather than back.
+  const [switchTo, setSwitchTo] = useState<GameId | null>(null);
+  const leave = () => {
+    if (!switchTo || !peek) return onExit();
+    setSwitchTo(null);
+    peek.playOther(switchTo);
+  };
   const back = () => (needsLeaveConfirm(phase) && !savesRun ? askToLeave() : onExit());
   const stay = () => {
+    setSwitchTo(null);
     keepPlaying();
     guard?.onStay();
   };
@@ -375,6 +404,22 @@ export const GameFrame = ({
         </View>
         <Stat label="Score" value={score} ink={ink} />
         <Stat label="Best" value={result?.practice ? best : Math.max(best, result?.score ?? 0)} ink={ink} />
+        {openBoard ? (
+          <Pressable
+            onPress={openBoard}
+            hitSlop={6}
+            accessibilityRole="button"
+            accessibilityLabel="Open the leaderboard"
+            testID="game-leaderboard"
+            style={styles.backTarget}
+          >
+            {({ pressed }) => (
+              <View style={[styles.back, pressed && { opacity: 0.6 }]}>
+                <Ionicons name="trophy" size={19} color={g.text} />
+              </View>
+            )}
+          </Pressable>
+        ) : null}
       </View>
       {underBar}
       </View>
@@ -429,7 +474,26 @@ export const GameFrame = ({
       </View>
       <OnlineBanner />
       {/* A sheet is drawn over every screen, so not while a link has opened one on top of the game. */}
-      <LeaveGameDialog visible={session.paused && screenInFront} away={session.pausedAway} onLeave={onExit} onContinue={stay} inline={!!insets} />
+      <LeaveGameDialog visible={session.paused && screenInFront && !peek?.view} away={session.pausedAway} onLeave={leave} onContinue={stay} inline={!!insets} />
+      {peek?.view ? (
+        <BoardOverGame
+          view={peek.view}
+          onView={peek.onView}
+          onClose={peek.close}
+          insets={frameInsets}
+          onPlay={(next) => {
+            if (next !== game && playing) {
+              peek.close();
+              setSwitchTo(next);
+              return askToLeave();
+            }
+            if (next !== game) return peek.playOther(next);
+            // Play on this game's own board: back to it, a fresh run if the last one is over.
+            peek.close();
+            if (phase === "over") session.restart();
+          }}
+        />
+      ) : null}
     </Frame>
   );
 };

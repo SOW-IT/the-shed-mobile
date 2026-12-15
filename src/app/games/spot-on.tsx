@@ -3,7 +3,7 @@ import { LoadingState } from "@/components/ui";
 import { E2E_BUILD } from "@/env";
 import { backOr } from "@/lib/goBack";
 import { useLocalSearchParams, useNavigation, usePreventRemove, useRouter } from "expo-router";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
 
 export default function SpotOnScreen() {
   const router = useRouter();
@@ -14,7 +14,13 @@ export default function SpotOnScreen() {
   const testBuild = __DEV__ || E2E_BUILD;
   // Loaded on its own on the web (gameLoads), like the other games.
   const spotOn = useSpotOnGame();
-  // The browser's back and the iOS swipe back are held, and asked about in
+  // No swipe back from the screen's left edge, as from the arcade games: the
+  // back button is the way out (Daniel, 15 Dec 2026). Set here rather than in
+  // the root layout, which every screen shares.
+  useLayoutEffect(() => {
+    navigation.setOptions({ gestureEnabled: false });
+  }, [navigation]);
+  // The browser's back is held, and asked about in
   // the screen's own dialog, the same as its back button (as Guess! does).
   const [asks, setAsks] = useState(0);
   const held = useRef<Parameters<typeof navigation.dispatch>[0] | null>(null);
