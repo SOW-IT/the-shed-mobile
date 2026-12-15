@@ -358,7 +358,7 @@ export const FIELD_LIGHT: Record<PlainsMap, ImageSourcePropType | null> = {
   ruins1: sand, ruins2: sand, ruins3: sand,
   mountains1: frost, mountains2: frost, mountains3: frost,
   desert1: sand, desert2: sand, desert3: sand,
-  outpost: frost, cavecamp: sand,
+  outpost: frost, cavecamp: null,
   metro1: require("../../../assets/images/plains/station-light.png") as ImageSourcePropType,
   caverns1: null, caverns2: null, caverns3: null, caverns4: null,
 };

@@ -2,6 +2,7 @@
 // node scripts/plains-light.mjs. Paint light separately from the grounds so
 // replacing a map picture never loses its lighting or moves the paths.
 import { writeFileSync } from "node:fs";
+import { PNG } from "pngjs";
 import { chromium } from "playwright";
 import { PINNED } from "./lib/pinnedBrowser.mjs";
 
@@ -11,8 +12,10 @@ try {
   const draw = async (name, colours) => {
     const data = await page.evaluate((palette) => {
       const canvas = document.createElement("canvas");
-      canvas.width = palette ? 768 : 128;
-      canvas.height = palette ? 429 : 48;
+      const outdoor = Array.isArray(palette);
+      const halo = palette === "halo";
+      canvas.width = outdoor ? 384 : palette === "station" ? 768 : 128;
+      canvas.height = outdoor ? 215 : palette === "station" ? 429 : 48;
       const c = canvas.getContext("2d");
       let seed = 385;
       const random = () => ((seed = (1664525 * seed + 1013904223) >>> 0) / 4294967296);
@@ -29,7 +32,10 @@ try {
         c.fillRect(-1, -1, 2, 2);
         c.restore();
       };
-      if (!palette) {
+      if (halo) {
+        wash(64, 24, 64, 24, "#7FF0D8", 0.38);
+        wash(64, 24, 40, 13, "#7FF0D8", 0.4);
+      } else if (!palette) {
         wash(64, 24, 64, 24, "#0B3541", 0.38);
         wash(64, 24, 40, 13, "#112C37", 0.4);
       } else if (palette === "station") {
@@ -41,7 +47,7 @@ try {
           wash(x, 336, 86, 68, "#FFEBAB", 0.43);
         }
       } else {
-        c.scale(0.75, 0.75);
+        c.scale(canvas.width / 1024, canvas.height / 572);
         const [cool, warm, fleck, strength] = palette;
         seed += parseInt(cool.slice(1), 16);
         c.fillStyle = cool;
@@ -81,14 +87,17 @@ try {
           if (i % 11 === 0) wash(x, y, 7, 6, fleck, 0.48);
         }
       }
-      // Ease into the colour outside a short map on a tall screen.
-      if (Array.isArray(palette)) {
-        const fade = c.createLinearGradient(0, 0, 0, 572);
-        for (const at of [0, 0.09, 0.88, 1]) fade.addColorStop(at, at === 0 || at === 1 ? "transparent" : "black");
+      // A wide or tall window can show the background beyond any edge.
+      if (outdoor || palette === "station") {
+        c.resetTransform();
         c.globalAlpha = 1;
         c.globalCompositeOperation = "destination-in";
-        c.fillStyle = fade;
-        c.fillRect(0, 0, 1024, 572);
+        for (const [x, y, inset] of [[canvas.width, 0, 0.06], [0, canvas.height, 0.1]]) {
+          const fade = c.createLinearGradient(0, 0, x, y);
+          for (const at of [0, inset, 1 - inset, 1]) fade.addColorStop(at, at === 0 || at === 1 ? "transparent" : "black");
+          c.fillStyle = fade;
+          c.fillRect(0, 0, canvas.width, canvas.height);
+        }
       }
       // Keep the translucent pictures small enough for over-the-air updates.
       const pixels = c.getImageData(0, 0, canvas.width, canvas.height);
@@ -99,8 +108,11 @@ try {
       c.putImageData(pixels, 0, 0);
       return canvas.toDataURL();
     }, colours);
-    writeFileSync(new URL(`../assets/images/plains/${name}.png`, import.meta.url), Buffer.from(data.split(",")[1], "base64"));
+    // Keep repeated RGBA values intact for deflate instead of filtering neighbouring pixels.
+    const png = PNG.sync.read(Buffer.from(data.split(",")[1], "base64"));
+    writeFileSync(new URL(`../assets/images/plains/${name}.png`, import.meta.url), PNG.sync.write(png, { filterType: 0, deflateStrategy: 0 }));
   };
+  await draw("crystal-halo", "halo");
   await draw("station-light", "station");
   await draw("foot-shade", null);
   await draw("meadow-light", ["#006C68", "#FFEB87", "#FFFFD8", 0.21]);

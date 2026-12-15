@@ -137,6 +137,8 @@ const writesAFrame = (page) =>
 
 try {
   const page = await open("scene=alone&light=normal");
+  const shadows = await strengths(page, "plains-monster-shadow");
+  expect("all five monsters cast shadows", shadows.length === 5 && shadows.every((opacity) => opacity > 0));
   await page.screenshot({ path: `${OUT}/1-alone.png` });
   expect("alone, one light is carried", (await count(page, "plains-light-carried")) === 1);
   expect("unlit ground is drawn at 30%", (await groundStrength(page)) === 0.3);

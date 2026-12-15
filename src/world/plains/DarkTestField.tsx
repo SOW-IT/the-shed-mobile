@@ -4,6 +4,8 @@ import { holdAppChrome } from "@/components/nav/appChrome";
 import { Sideways, useSideways } from "@/components/games/Sideways";
 import { plains as colours } from "../palette";
 import { useBatterySaver, WORLD_SETTINGS } from "../settings";
+import { caveFieldOf } from "./caveLight";
+import { FIELD_ART } from "./plainsArt";
 import { crowdView, frameSample } from "./crowdBench";
 import { useDark } from "./Dark";
 import { darkSceneOf, darkTestField, darkTestView, DARK_TEST_MAP } from "./darkTest";
@@ -14,6 +16,7 @@ import { FieldStage } from "./PlainsView";
 import { SettingsTab } from "./SettingsTab";
 import type { FieldView } from "./usePlainsRoom";
 
+const BENCH_MAPS = ["forest1", "metro1", "caverns3", "ruins3"] as const;
 const GROUND_ART = require("../../../assets/images/plains/dark-ground.jpg") as ImageSourcePropType;
 
 const nothing = () => undefined;
@@ -23,15 +26,23 @@ const NO_BUTTONS = { left: Number.POSITIVE_INFINITY, bottom: 0 };
 
 /** The dark on a map of its own (darkTest.ts), drawn by the game's own field. `unlit` draws the same scene as a map that isn't dark, `hard` the lights without their soft edges, and `lampsOut` with every crystal unlit. */
 export const DarkTestField = ({ asked, light, walking, unlit, hard, lampsOut }: { asked: string | undefined; light: string | undefined; walking: boolean; unlit: boolean; hard: boolean; lampsOut: boolean }) => {
-  const bench = asked === "bench-walk" || asked === "bench-fight" ? asked : null;
+  const requestedMap = BENCH_MAPS.find((name) => asked === `bench-walk-${name}` || asked === `bench-fight-${name}`);
+  const map = requestedMap ?? DARK_TEST_MAP;
+  const bench = requestedMap || asked === "bench-walk" || asked === "bench-fight" ? asked : null;
   const [result, setResult] = useState("");
   const scene = darkSceneOf(asked);
   const sideways = useSideways(true);
-  const [size, setSize] = useState({ width: 0, height: 0, map: DARK_TEST_MAP });
+  const [size, setSize] = useState({ width: 0, height: 0, map });
   const ready = !bench || (size.width > 0 && size.height > 0);
   const [frames] = useState(() => newFrames<FieldView>());
   const calm = useBatterySaver();
-  const field = useMemo(() => (unlit ? null : darkTestField(scene, GROUND_ART, lampsOut)), [unlit, scene, lampsOut]);
+  const field = useMemo(() => {
+    if (!bench) return unlit ? null : darkTestField(scene, GROUND_ART, lampsOut);
+    const cave = caveFieldOf(map, FIELD_ART[map]);
+    if (!cave) return null;
+    const lit = cave.lamps.map(() => Number.POSITIVE_INFINITY);
+    return { ...cave, litUntil: () => lit };
+  }, [bench, map, unlit, scene, lampsOut]);
   const dark = useDark(field, calm, !calm && !hard);
   const [drawn, setDrawn] = useState<string | null>(null);
   useEffect(holdAppChrome, []);
@@ -48,7 +59,7 @@ export const DarkTestField = ({ asked, light, walking, unlit, hard, lampsOut }: 
     const show = () => {
       if (!bench) return frames.set(darkTestView(scene, SCENE_EPOCH + Date.now() - start, walking));
       const elapsed = performance.now() - begin;
-      frames.set(crowdView(elapsed, bench === "bench-fight"));
+      frames.set(crowdView(elapsed, bench.startsWith("bench-fight"), map));
       const reading = sample?.(elapsed);
       if (reading) {
         setResult(bench + " " + JSON.stringify(reading));
@@ -68,12 +79,12 @@ export const DarkTestField = ({ asked, light, walking, unlit, hard, lampsOut }: 
     show();
     next = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(next);
-  }, [frames, scene, walking, light, hard, bench, ready]);
+  }, [frames, scene, walking, light, hard, bench, ready, map]);
   return (
     <>
       <Sideways turned={sideways.turned}>
-        <View style={styles.fill} onLayout={(e) => setSize({ width: e.nativeEvent.layout.width, height: e.nativeEvent.layout.height, map: DARK_TEST_MAP })} testID="plains-dark-test">
-          <FieldStage frames={frames} covered={false} size={size} bottomClear={0} bagX={0} map={DARK_TEST_MAP} look={STAND_IN_LOOK} mark={null} buttons={NO_BUTTONS} calm={calm} dark={dark} />
+        <View style={styles.fill} onLayout={(e) => setSize({ width: e.nativeEvent.layout.width, height: e.nativeEvent.layout.height, map })} testID="plains-dark-test">
+          <FieldStage frames={frames} covered={false} size={size} bottomClear={0} bagX={0} map={map} look={STAND_IN_LOOK} mark={null} buttons={NO_BUTTONS} calm={calm} dark={dark} />
           {scene === "settings" ? (
             <MenuPanel tab="settings" onTab={nothing} skillsWaiting={0} questsReady={0} onClose={nothing}>
               <SettingsTab onEditHud={nothing} caves />

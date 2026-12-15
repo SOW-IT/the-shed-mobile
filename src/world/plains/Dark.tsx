@@ -7,11 +7,11 @@ import { useWorldSetting } from "../settings";
 import { CAVE_LIGHT, castOpacity, lampGlow, lightAt, lightsOf, nameOpacity, puddleGlow, type DarkField, type Lamp, type Light } from "./caveLight";
 import { useDrawn, useEasedFrame, useTicked } from "./drawn";
 import { perFrame, sameList, useFrame, type Frames } from "./frames";
-import { FOOT_SHADE } from "./plainsArt";
 import { depthOf, inView, TILT, type PlainsCamera } from "./plainsCamera";
 import type { FieldView } from "./usePlainsRoom";
 
 const EDGE_ART = require("../../../assets/images/plains/light-edge.png") as ImageSourcePropType;
+const CRYSTAL_HALO = require("../../../assets/images/plains/crystal-halo.png") as ImageSourcePropType;
 const CRYSTAL_ART = require("../../../assets/images/plains/dark-crystal.png") as ImageSourcePropType;
 const CRYSTAL_LIT_ART = require("../../../assets/images/plains/dark-crystal-lit.png") as ImageSourcePropType;
 
@@ -222,8 +222,8 @@ const CrystalArt = memo(function CrystalArt({ cam, lamp, lit }: { cam: PlainsCam
   return (
     <>
       {lit ? (
-        <Image pointerEvents="none" source={FOOT_SHADE} resizeMode="stretch"
-          style={{ ...art, left: at.x - width * 1.25, top: at.y - height * 1.3, width: width * 2.5, height: height * 1.7, tintColor: colours.glow }} />
+        <Image pointerEvents="none" source={CRYSTAL_HALO} resizeMode="stretch"
+          style={{ ...art, left: at.x - width * 1.25, top: at.y - height * 1.3, width: width * 2.5, height: height * 1.7 }} />
       ) : null}
       <Image source={lit ? CRYSTAL_LIT_ART : CRYSTAL_ART} style={art} testID={lit ? "plains-crystal-lit" : "plains-crystal"} />
     </>

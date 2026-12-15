@@ -1512,7 +1512,7 @@ const FieldArt = memo(function FieldArt({ cam, map }: { cam: PlainsCamera; map: 
   return (
     <>
       <Image testID="plains-field-art" source={FIELD_ART[map]} style={box} />
-      {light ? <Image source={light} resizeMode="stretch" style={box} /> : null}
+      {light ? <Image testID="plains-field-light" source={light} resizeMode="stretch" style={box} /> : null}
     </>
   );
 });

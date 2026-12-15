@@ -26,7 +26,7 @@ export const treeTall = (kind: TreeKind) => tallness(kind);
  */
 const TreeShadow = memo(function TreeShadow({ k, kind }: { k: number; kind: TreeKind }) {
   const width = 2.25 * halfWidth(kind) * k;
-  return <Image source={FOOT_SHADE} resizeMode="stretch" style={[styles.at, { left: -width * 0.57, top: -0.31 * k, width, height: 0.68 * k }]} />;
+  return <Image testID="plains-tree-shadow" source={FOOT_SHADE} resizeMode="stretch" style={[styles.at, { left: -width * 0.57, top: -0.31 * k, width, height: 0.68 * k }]} />;
 });
 
 export const treeFade = (cam: PlainsCamera, at: Spot, near: readonly { x: number; y: number }[], kind: TreeKind) => {

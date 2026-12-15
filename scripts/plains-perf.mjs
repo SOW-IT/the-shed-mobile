@@ -42,6 +42,7 @@ const USAGE = `node scripts/plains-perf.mjs <command> [options]
       [--taps 0]                then tap attack this many times next to a monster and time each hit's
                                 answer against the swing's impact frame
   crowd --dir <web export>      fixed walk and 16-monster fight, or --base <url> [--runs 3] [--cpu 4] [--out dir]
+       [--maps forest1,metro1,caverns3,ruins3] also for ios-crowd, default ruins3
   dark --base <url>             the Caverns' dark on its test map (/e2e-plains-dark): style writes a second by the
        [--seconds 10]           nearest testID, script and task time, standing and walking, for the same scene unlit,
        [--cpu 1]                with your light alone (the crystals out), with six lights, and with six hard-edged ones
@@ -755,6 +756,14 @@ const webRun = async () => {
 const monsterIds = /^plains-monster(?:-locked|-buried)?$/;
 
 // A rendering fixture, independent of room timing, terrain collisions and player progression.
+const crowdScenes = () => {
+  const maps = option("maps")?.split(",") ?? [null];
+  return maps.flatMap((map) => {
+    if (map !== null && !["forest1", "metro1", "caverns3", "ruins3"].includes(map)) throw new Error(`Unsupported crowd map: ${map}`);
+    return ["walk", "fight"].map((scene) => map ? `${scene}-${map}` : scene);
+  });
+};
+
 const crowdRun = async () => {
   const dir = option("dir");
   const base = option("base");
@@ -773,7 +782,7 @@ const crowdRun = async () => {
     if (server) await new Promise((done, fail) => server.once("listening", done).once("error", fail));
     const url = server ? `http://127.0.0.1:${server.address().port}` : base;
     for (let run = 1; run <= runs; run++) {
-      for (const scene of ["walk", "fight"]) {
+      for (const scene of crowdScenes()) {
         const page = await browser.newPage({ ...PINNED, viewport: { width: 844, height: 390 }, deviceScaleFactor: 2, reducedMotion: "no-preference" });
         const cdp = await page.context().newCDPSession(page);
         await cdp.send("Emulation.setCPUThrottlingRate", { rate: cpu });
@@ -781,8 +790,8 @@ const crowdRun = async () => {
         const result = await page.getByTestId("plains-bench-result").getAttribute("aria-label", { timeout: 60000 });
         if (!result?.startsWith(`bench-${scene} `)) throw new Error(`Missing ${scene} timing`);
         const mounted = await page.getByTestId(monsterIds).count();
-        if (mounted !== (scene === "fight" ? 16 : 0)) throw new Error(`${scene}: unexpected monster count ${mounted}`);
-        if (scene === "fight") {
+        if (mounted !== (scene.startsWith("fight") ? 16 : 0)) throw new Error(`${scene}: unexpected monster count ${mounted}`);
+        if (scene.startsWith("fight")) {
           const locked = page.getByTestId("plains-monster-locked");
           for (const id of ["plains-lock-ring", "plains-lock-arrow"]) await locked.getByTestId(id).waitFor({ state: "visible" });
         }
@@ -906,7 +915,7 @@ const iosCrowd = async () => {
   const resultLabel = (node) => node.identifier === "plains-bench-result" ? node.label : node.children?.map(resultLabel).find(Boolean);
   const samples = [];
   for (let run = 1; run <= runs; run++) {
-    for (const scene of ["walk", "fight"]) {
+    for (const scene of crowdScenes()) {
       sh("xcrun", ["simctl", "openurl", udid, `theshedmobile://e2e-plains-dark?scene=bench-${scene}&unlit=1`]);
       // Leave time for the link, orientation and bundle before sampling the process.
       await new Promise((done) => setTimeout(done, 7000));

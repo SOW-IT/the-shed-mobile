@@ -85,6 +85,21 @@ const teleportTo = async (page, map, title) => {
   });
 };
 
+// RN Web paints Image as a background and keeps a transparent img for accessibility.
+// Check the painted layer as well as the download, including on slow connections.
+const waitForPicture = (page, id) =>
+  page.waitForFunction((key) => {
+    const nodes = [...document.querySelectorAll(`[data-testid="${key}"]`)];
+    return nodes.length > 0 && nodes.every((node) => {
+      const img = node.querySelector("img");
+      if (!img?.complete || !img.naturalWidth) return false;
+      return [...node.children].some((layer) => {
+        const box = layer.getBoundingClientRect();
+        return box.width > 0 && box.height > 0 && layer.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && getComputedStyle(layer).backgroundImage !== "none";
+      });
+    });
+  }, id);
+
 /** Draws the traced layout over the field picture: the edges dashed white, each block red, each gate a purple ring. */
 const drawOverlay = (page) =>
   page.evaluate(() => {
@@ -134,6 +149,8 @@ try {
     await toGarden(page);
     await teleportTo(page, map, title);
     await page.waitForFunction((count) => window.seenGround?.blocks?.length === count, blocks);
+    await waitForPicture(page, "plains-field-light");
+    if (map === "forest1") await waitForPicture(page, "plains-tree-shadow");
     await page.screenshot({ path: `${OUT}/plains-map-layouts-${map}.png` });
     const drawn = await drawOverlay(page);
     await expect(page, `${title}: the page traced its layout and the field picture is on screen`, drawn !== null);
