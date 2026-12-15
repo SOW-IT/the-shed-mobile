@@ -7,7 +7,7 @@ import { useRef, type RefObject } from "react";
 import { Animated, Platform, Pressable, StyleSheet, useWindowDimensions, View, type ScrollViewInstance } from "react-native";
 import { SharpScrollView } from "@/components/ui/SharpScrollView";
 import { blurBehind, itemStyle, popStyle, useOverlayClock } from "./Overlays";
-import { glass } from "./palette";
+import { garden, glass } from "./palette";
 
 /**
  * The arcade's games as a panel over the World, like Settings. Nothing
@@ -148,6 +148,7 @@ const styles = StyleSheet.create({
     backgroundColor: Platform.OS === "web" ? glass.panel : glass.panelSolid,
     borderWidth: 1.5,
     borderColor: glass.edge,
+    borderTopColor: garden.arcadeScreen,
     paddingTop: 12,
     overflow: "hidden",
     transformOrigin: "top left",
