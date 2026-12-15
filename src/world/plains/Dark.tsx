@@ -7,6 +7,7 @@ import { useWorldSetting } from "../settings";
 import { CAVE_LIGHT, castOpacity, lampGlow, lightAt, lightsOf, nameOpacity, puddleGlow, type DarkField, type Lamp, type Light } from "./caveLight";
 import { useDrawn, useEasedFrame, useTicked } from "./drawn";
 import { perFrame, sameList, useFrame, type Frames } from "./frames";
+import { FOOT_SHADE } from "./plainsArt";
 import { depthOf, inView, TILT, type PlainsCamera } from "./plainsCamera";
 import type { FieldView } from "./usePlainsRoom";
 
@@ -218,7 +219,15 @@ const CrystalArt = memo(function CrystalArt({ cam, lamp, lit }: { cam: PlainsCam
   const height = width * CRYSTAL_ASPECT;
   // A step behind anyone level with it: someone beside a crystal stands in front of it, not under it.
   const art: ImageStyle = { position: "absolute", left: at.x - width / 2, top: at.y - height * 0.95, width, height, zIndex: depthOf(lamp.z) - 1 };
-  return <Image source={lit ? CRYSTAL_LIT_ART : CRYSTAL_ART} style={art} testID={lit ? "plains-crystal-lit" : "plains-crystal"} />;
+  return (
+    <>
+      {lit ? (
+        <Image pointerEvents="none" source={FOOT_SHADE} resizeMode="stretch"
+          style={{ ...art, left: at.x - width * 1.25, top: at.y - height * 1.3, width: width * 2.5, height: height * 1.7, tintColor: colours.glow }} />
+      ) : null}
+      <Image source={lit ? CRYSTAL_LIT_ART : CRYSTAL_ART} style={art} testID={lit ? "plains-crystal-lit" : "plains-crystal"} />
+    </>
+  );
 });
 
 /** The crystals themselves, among the trees and monsters. One that isn't lit is drawn dim but whole: you have to find it to hit it. */

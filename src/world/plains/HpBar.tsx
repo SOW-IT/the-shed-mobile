@@ -14,6 +14,6 @@ export const HpBar = memo(function HpBar({ k, x = 0, top, share, boss = false, t
 });
 
 const styles = StyleSheet.create({
-  track: { position: "absolute", height: 4, borderRadius: 2, backgroundColor: colours.monsterTrack, overflow: "hidden" },
-  fill: { height: "100%", backgroundColor: colours.hp },
+  track: { position: "absolute", height: 6, borderRadius: 3, borderWidth: 1, borderColor: colours.monsterTrack, backgroundColor: colours.monsterTrack, overflow: "hidden" },
+  fill: { height: "100%", backgroundColor: colours.hp, borderTopWidth: 1, borderTopColor: colours.hpShine },
 });

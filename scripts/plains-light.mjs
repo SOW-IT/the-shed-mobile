@@ -34,9 +34,10 @@ try {
         wash(64, 24, 40, 13, "#112C37", 0.4);
       } else {
         c.scale(0.75, 0.75);
-        const [cool, warm, fleck] = palette;
+        const [cool, warm, fleck, strength] = palette;
+        seed += parseInt(cool.slice(1), 16);
         c.fillStyle = cool;
-        c.globalAlpha = 0.21;
+        c.globalAlpha = strength;
         c.fillRect(0, 0, 1024, 572);
         wash(0, 40, 620, 520, cool, 0.4);
         wash(990, 510, 470, 470, cool, 0.36);
@@ -72,10 +73,19 @@ try {
           if (i % 11 === 0) wash(x, y, 7, 6, fleck, 0.48);
         }
       }
+      // Ease into the colour outside a short map on a tall screen.
+      if (palette) {
+        const fade = c.createLinearGradient(0, 0, 0, 572);
+        for (const at of [0, 0.09, 0.88, 1]) fade.addColorStop(at, at === 0 || at === 1 ? "transparent" : "black");
+        c.globalAlpha = 1;
+        c.globalCompositeOperation = "destination-in";
+        c.fillStyle = fade;
+        c.fillRect(0, 0, 1024, 572);
+      }
       // Keep the translucent pictures small enough for over-the-air updates.
       const pixels = c.getImageData(0, 0, canvas.width, canvas.height);
       for (let i = 0; i < pixels.data.length; i++) {
-        const step = i % 4 === 3 ? 4 : 16;
+        const step = i % 4 === 3 ? 6 : 20;
         pixels.data[i] = Math.round(pixels.data[i] / step) * step;
       }
       c.putImageData(pixels, 0, 0);
@@ -84,7 +94,10 @@ try {
     writeFileSync(new URL(`../assets/images/plains/${name}.png`, import.meta.url), Buffer.from(data.split(",")[1], "base64"));
   };
   await draw("foot-shade", null);
-  await draw("meadow-light", ["#006C68", "#FFEB87", "#FFFFD8"]);
+  await draw("meadow-light", ["#006C68", "#FFEB87", "#FFFFD8", 0.21]);
+  await draw("forest-light", ["#063E56", "#CCF883", "#F4FFAC", 0.25]);
+  await draw("frost-light", ["#4458A2", "#D8FFFF", "#FFFFFF", 0.13]);
+  await draw("sand-light", ["#704D82", "#FFE1A0", "#FFFAD9", 0.14]);
 } finally {
   await browser.close();
 }
