@@ -124,8 +124,10 @@ const needleAt = (page) =>
   });
 
 /**
- * Holds Lock it in until the turn moves on, and says how long that took: the
- * hold's 3 seconds and "Locked in!"'s half second, so never under 3 seconds.
+ * Holds Lock it in until it says "Locked in!", and says how long that took
+ * (never under its 3 seconds); then lets go, and the turn moves on. It waits
+ * for the finger to lift: the reveal taking the button away under a finger
+ * left iOS's next tap unanswered.
  */
 const holdLock = async (page) => {
   const box = await id(page, "spot-on-lock").boundingBox();
@@ -133,8 +135,18 @@ const holdLock = async (page) => {
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   const since = Date.now();
   await page.mouse.down();
-  await page.waitForFunction(() => !document.querySelector('[data-testid="spot-on-step-guess"]'), null, { timeout: 10_000 }).finally(() => page.mouse.up());
-  return Date.now() - since;
+  let held;
+  try {
+    await id(page, "spot-on-lock").getByText("Locked in!", { exact: true }).waitFor({ timeout: 10_000 });
+    held = Date.now() - since;
+    // Still held after "Locked in!": the turn waits for the finger.
+    await page.waitForFunction((at) => performance.now() - at > 800, await page.evaluate(() => performance.now()));
+    await expect(page, "Lock it in waits for the finger to lift before the turn moves on", shows(id(page, "spot-on-step-guess")));
+  } finally {
+    await page.mouse.up();
+  }
+  await page.waitForFunction(() => !document.querySelector('[data-testid="spot-on-step-guess"]'), null, { timeout: 5_000 });
+  return held;
 };
 
 /** One turn from the pass screen to the reveal, with a screenshot of each step under `tag`. */

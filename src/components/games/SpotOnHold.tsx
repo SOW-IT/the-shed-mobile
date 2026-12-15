@@ -8,7 +8,7 @@ import { spotOnColours as c } from "./spotOnColours";
 
 /** How long Lock it in is held (Daniel, 15 Dec 2026: "they need to hold it for 3 seconds"). */
 const HOLD_MS = 3000;
-/** How long "Locked in!" shows before the turn moves on. */
+/** How long "Locked in!" shows at least before the turn moves on (and on, until the finger is lifted). */
 const LOCKED_MS = 500;
 /** How long "Too quick!" stays up after an early let-go. */
 const EARLY_MS = 2000;
@@ -56,6 +56,9 @@ export const SpotOnHold = ({
   const [left, setLeft] = useState(3);
   const [width, setWidth] = useState(0);
   const phaseRef = useRef<Phase>("idle");
+  // Whether a finger (or the web's key) is on it now, and whether "Locked in!" has shown long enough.
+  const pressed = useRef(false);
+  const shown = useRef(false);
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
   const go = (next: Phase) => {
     phaseRef.current = next;
@@ -82,16 +85,31 @@ export const SpotOnHold = ({
     [progress]
   );
 
+  // The turn moves on once "Locked in!" has shown for LOCKED_MS and the finger
+  // is off: the reveal takes this button away, and on iOS a button taken away
+  // under a finger left the next tap (on Next, where this was) unanswered.
+  const locked = useRef(false);
+  const lockOnce = () => {
+    if (locked.current) return;
+    locked.current = true;
+    onLock();
+  };
   const finish = () => {
     if (phaseRef.current === "done") return;
     progress.stopAnimation();
     progress.setValue(1);
     go("done");
     haptic("done");
-    timers.current.push(setTimeout(onLock, LOCKED_MS));
+    timers.current.push(
+      setTimeout(() => {
+        shown.current = true;
+        if (!pressed.current) lockOnce();
+      }, LOCKED_MS)
+    );
   };
 
   const start = () => {
+    pressed.current = true;
     if (phaseRef.current === "holding" || phaseRef.current === "done") return;
     for (const timer of timers.current) clearTimeout(timer);
     timers.current = [];
@@ -107,6 +125,8 @@ export const SpotOnHold = ({
   };
 
   const release = () => {
+    pressed.current = false;
+    if (phaseRef.current === "done" && shown.current) lockOnce();
     if (phaseRef.current !== "holding") return;
     progress.stopAnimation();
     go("early");
