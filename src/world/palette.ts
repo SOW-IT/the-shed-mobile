@@ -1176,7 +1176,7 @@ export const mapArt = {
   compassNorth: "#E0514F",
   hedge: "#5E9E4E",
   plot: "#A8D58C",
-  labelPaper: "rgba(255, 252, 240, 0.88)",
+  labelPaper: "#FFFCF0",
   halo: "rgba(255, 255, 255, 0.85)",
 } as const;
 
