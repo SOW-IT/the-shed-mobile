@@ -211,6 +211,21 @@ describe("The Metro 2, \"The Junction\" (docs/plains/plans/metro.md, build plan,
     expect([eel.x, eel.z, buried(eel, field.now)]).toEqual([grate.x, grate.z, true]);
   });
 
+  test("an eel pushed off its grate as its 2 s run out is hittable at the end of that step (CodeRabbit on #975)", () => {
+    const field = newField("metro2", START, 5);
+    addFighter(field, newFighter("me", { level: LEVEL, exp: 0 }, PLAINS.metro2.start, field.now));
+    field.trains = PLAINS.metro2.tracks?.map(() => ({ at: START + 600_000 }));
+    advance(field, field.now + STEP_MS);
+    const eel = field.monsters.find((m) => m.kind === "drain-eel" && m.drain === 1);
+    const grate = PLAINS.metro2.drains?.[1];
+    if (!eel || !grate) throw new Error("no eel at grate 1");
+    eel.dazedUntil = field.now + STEP_MS;
+    eel.push = { x: 1, z: 0, speed: 6, left: 1.5, wait: 0 };
+    advance(field, field.now + STEP_MS);
+    expect(Math.hypot(eel.x - grate.x, eel.z - grate.z)).toBeGreaterThan(0.05);
+    expect(buried(eel, field.now)).toBe(false);
+  });
+
   test("an eel with no grate of its own (one put on a map without drains) stays where it is and does nothing", () => {
     const field = newField("metro1", START, 7);
     addFighter(field, newFighter("me", { level: LEVEL, exp: 0 }, PLAINS.metro1.start, field.now));

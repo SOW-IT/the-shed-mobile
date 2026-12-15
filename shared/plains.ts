@@ -5432,7 +5432,6 @@ const moveMonster = (field: Field, m: Monster, dt: number, events: FieldEvent[])
     delete m.pinnedAt;
   }
   if (m.dazedUntil !== undefined && field.now >= m.dazedUntil) delete m.dazedUntil;
-  if (spec.drain) outOfItsGrate(field, m);
   if (m.taunt !== undefined && (field.now >= m.taunt.until || field.fighters[m.taunt.fighter]?.dead !== false)) delete m.taunt;
   if (m.lost !== undefined && field.now >= m.lost.until) {
     // The smoke has cleared: it goes back after the Rogue it lost, unless it has someone else to chase by now or the
@@ -5681,6 +5680,9 @@ const tick = (field: Field, dt: number, events: FieldEvent[]) => {
   // leave you in the lane (CodeRabbit on #967).
   touches(field, events);
   runTrains(field, events);
+  // Last, once everything that moves a monster this step has: a push (a hit's knockback, a train's throw) can carry an
+  // eel off its grate after its own step (CodeRabbit on #975).
+  for (const m of field.monsters) if (MONSTERS[m.kind].drain) outOfItsGrate(field, m);
   for (const f of Object.values(field.fighters)) if (!f.dead && !f.away) standOnPortal(field, f, events);
   keepTrail(field);
 };

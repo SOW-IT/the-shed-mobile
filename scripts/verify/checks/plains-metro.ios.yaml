@@ -42,13 +42,13 @@ appId: au.org.sow.theshed
 - openLink: "theshedmobile://world"
 # The World puts the fighter back in The Metro 1, where the seed (first run) or the last run's sign-out (every run
 # after) left it. The World's own screen showing instead means it isn't there, and the join or reconnect screen that it
-# hasn't got there yet: the check fails rather than photograph somewhere else (CodeRabbit on #967). The wait is a text no screen shows, so the field has time to draw.
+# hasn't got there yet, and an error card (outdated, denied, unavailable, replaced) that it never will: the check fails rather than photograph somewhere else (CodeRabbit on #967 and #975). The wait is a text no screen shows, so the field has time to draw.
 - extendedWaitUntil:
     visible: "No screen says this"
     timeout: 15000
     optional: true
 - assertNotVisible:
-    id: "world-title|world-editor-close|world-between|plains-connecting"
+    id: "world-title|world-editor-close|world-between|plains-connecting|plains-outdated|plains-denied|plains-unavailable|plains-replaced"
 # From here the check takes screenshots to look at rather than asserting. The wait is a text no screen shows, waited
 # for in full.
 - waitForAnimationToEnd:
