@@ -1,0 +1,141 @@
+appId: au.org.sow.theshed
+---
+# No swipe back out of a game: a swipe from the screen's left edge leaves the
+# game where it is, and its back button is the way out. Hop, mid-run (it
+# doesn't end on its own; the arcade games have had no swipe back since
+# #509, so this half guards that), then Spot On and Guess!, the party games
+# this turned it off for (Café Games: cafe-back-confirm). On the way, Hop's
+# trophy shows its leaderboard over the game, and back closes it.
+# Hop's start card says "Hold a side to start" on a phone, or "Tap to start,
+# then tilt to steer" with tilt on: matched by "to start".
+- openLink: "theshedmobile://games"
+- extendedWaitUntil:
+    visible:
+      id: games-open-hop
+    timeout: 30000
+# Let the list settle first: a tap straight after it appears was lost (as in hop).
+- waitForAnimationToEnd:
+    timeout: 5000
+- tapOn:
+    id: games-open-hop
+- extendedWaitUntil:
+    visible: ".*to start.*"
+    timeout: 30000
+# The trophy at the top: Hop's board over the game, and back to it.
+- tapOn:
+    id: game-leaderboard
+- extendedWaitUntil:
+    visible:
+      id: game-leaderboard-panel
+    timeout: 10000
+- takeScreenshot: "${OUT}/check-hop-leaderboard"
+- tapOn:
+    id: game-leaderboard-close
+- extendedWaitUntil:
+    notVisible:
+      id: game-leaderboard-panel
+    timeout: 5000
+- assertVisible: ".*to start.*"
+# Into a run: a quick touch below the start card (on it, it picks a
+# character), then the swipe from the left edge. The swipe is also a move in
+# Hop and can carry it off its platform: either way it must stay in the game.
+- tapOn:
+    point: "25%, 88%"
+    retryTapIfNoChange: false
+- extendedWaitUntil:
+    notVisible: ".*to start.*"
+    timeout: 5000
+- swipe:
+    start: "1%, 50%"
+    end: "85%, 50%"
+    duration: 400
+- waitForAnimationToEnd:
+    timeout: 3000
+- assertVisible:
+    id: game-play-area
+- assertNotVisible:
+    id: games-open-hop
+- assertNotVisible: "Leave this game\\?"
+- takeScreenshot: "${OUT}/check-hop-after-swipe"
+# The back button leaves, asking first if the run is still going.
+- tapOn: "Back to the games"
+- runFlow:
+    when:
+      visible: "Leave this game\\?"
+    commands:
+      - tapOn: "Leave game"
+- extendedWaitUntil:
+    visible:
+      id: games-open-hop
+    timeout: 20000
+# Spot On's setup: the swipe does nothing, and the back button leaves. Its row is the list's last, under
+# the fold: scrolled to without centring (spot-on.ios.yaml).
+- waitForAnimationToEnd:
+    timeout: 5000
+- scrollUntilVisible:
+    element:
+      id: games-open-spot-on
+    direction: DOWN
+    visibilityPercentage: 100
+- tapOn:
+    id: games-open-spot-on
+- extendedWaitUntil:
+    visible:
+      id: spot-on-setup
+    timeout: 20000
+- swipe:
+    start: "1%, 50%"
+    end: "85%, 50%"
+    duration: 400
+- waitForAnimationToEnd:
+    timeout: 3000
+- assertVisible:
+    id: spot-on-setup
+- assertNotVisible: "Are you sure you want to leave\\?"
+- takeScreenshot: "${OUT}/check-spot-on-after-swipe"
+# The setup's back arrow (spot-on-close is the turns' close button).
+- tapOn: "Go back"
+- runFlow:
+    when:
+      visible: "Are you sure you want to leave\\?"
+    commands:
+      - tapOn: "Leave"
+- extendedWaitUntil:
+    visible:
+      id: games-open-spot-on
+    timeout: 20000
+- assertNotVisible:
+    id: spot-on-setup
+# Guess!'s setup: the swipe does nothing, and the back button asks first.
+- waitForAnimationToEnd:
+    timeout: 5000
+- scrollUntilVisible:
+    element:
+      id: games-open-guess
+    direction: DOWN
+    visibilityPercentage: 100
+- tapOn:
+    id: games-open-guess
+- extendedWaitUntil:
+    visible:
+      id: guess-setup
+    timeout: 20000
+- swipe:
+    start: "1%, 50%"
+    end: "85%, 50%"
+    duration: 400
+- waitForAnimationToEnd:
+    timeout: 3000
+- assertVisible:
+    id: guess-setup
+- assertNotVisible: "Are you sure you want to leave\\?"
+- takeScreenshot: "${OUT}/check-guess-after-swipe"
+- tapOn: "Go back"
+- extendedWaitUntil:
+    visible: "Are you sure you want to leave\\?"
+    timeout: 5000
+- tapOn: "Leave"
+- extendedWaitUntil:
+    visible:
+      id: games-open-guess
+    timeout: 30000

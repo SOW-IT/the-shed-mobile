@@ -449,7 +449,7 @@ await run("phone-run", { width: 390, height: 844 }, async (page) => {
   await expect(page, `phone: the run climbed past its target before falling off (${final})`, final >= 500);
 
   // The game-over card's Leaderboard shows the arcade's menu over the game, saying to sign in (this part is signed out), and its Play starts a new run.
-  await page.getByRole("button", { name: "Leaderboard" }).click();
+  await page.getByRole("button", { name: "Leaderboard", exact: true }).click();
   await id(page, "leaderboard-guest").waitFor();
   await expect(page, "phone: the leaderboard opens over the game, not on a route of its own", (async () => /\/games\/hop/.test(page.url()) && (await id(page, "leaderboard-screen").isVisible()))());
   await page.screenshot({ path: `${OUT}/hop-leaderboard.png` });

@@ -1,9 +1,10 @@
 appId: au.org.sow.theshed
 ---
-# Café Games (two players on one phone) asks before going back, from the
-# back button and from the swipe back at the screen's left edge, in the
-# picker, mid-game and after a game. Stay keeps the screen; Leave goes back
-# one step: out of a game to the picker, out of the picker to the Games list.
+# Café Games (two players on one phone) asks before going back from the back
+# button, in the picker, mid-game and after a game, and a swipe from the
+# screen's left edge does nothing (no swipe back out of a game). Stay keeps
+# the screen; Leave goes back one step: out of a game to the picker, out of
+# the picker to the Games list.
 - openLink: "theshedmobile://games"
 - extendedWaitUntil:
     visible:
@@ -30,21 +31,17 @@ appId: au.org.sow.theshed
     timeout: 5000
 - assertVisible:
     id: cafe-local-picker-card
-# Picker: the swipe back from the left edge asks too, instead of leaving.
+# Picker: a swipe from the left edge neither leaves nor asks.
 - swipe:
     start: "1%, 50%"
     end: "85%, 50%"
     duration: 400
-- extendedWaitUntil:
-    visible: "Are you sure you want to leave\\?"
-    timeout: 5000
-- takeScreenshot: "${OUT}/check-cafe-picker-swipe-question"
-- tapOn: "Stay"
-- extendedWaitUntil:
-    notVisible: "Are you sure you want to leave\\?"
-    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 3000
+- assertNotVisible: "Are you sure you want to leave\\?"
 - assertVisible:
     id: cafe-local-picker-card
+- takeScreenshot: "${OUT}/check-cafe-picker-after-swipe"
 # Mid-game, one move in.
 - tapOn:
     id: cafe-local-fourInARow
@@ -66,11 +63,18 @@ appId: au.org.sow.theshed
     timeout: 5000
 - assertVisible:
     id: cafe-local-game
-# Mid-game: swipe back, then Leave goes to the picker, not out of Café Games.
+# Mid-game: a swipe from the left edge does nothing; back, then Leave goes to
+# the picker, not out of Café Games.
 - swipe:
     start: "1%, 50%"
     end: "85%, 50%"
     duration: 400
+- waitForAnimationToEnd:
+    timeout: 3000
+- assertNotVisible: "This game ends if you leave."
+- assertVisible:
+    id: cafe-local-game
+- tapOn: "Go back"
 - extendedWaitUntil:
     visible: "This game ends if you leave."
     timeout: 5000

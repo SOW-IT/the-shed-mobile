@@ -7,7 +7,7 @@ import { LoadingState } from "@/components/ui";
 import { useCafeTableGames, useGameScreens, useGuessGame, useSpotOnGame } from "./gameLoads";
 import { GamesMenu, GamesNotice } from "./GamesMenu";
 import { OnlineBanner } from "./OnlineBanner";
-import { useInGameLeaderboard } from "./useInGameLeaderboard";
+import { BoardPeekProvider, useInGameLeaderboard } from "./useInGameLeaderboard";
 import { useMarkPlaying } from "./usePlayingNow";
 
 /** Offline there's no navigation held back for a party game to let go of. */
@@ -93,7 +93,7 @@ export const OfflineGames = ({
     if (!screens) return <LoadingState />;
     const Game = screens[game];
     return (
-      <>
+      <BoardPeekProvider value={leaderboard.peek}>
         {/* Keyed on the game too, so Play on another game's board starts that one fresh. */}
         <Game
           key={`${game}:${leaderboard.run}`}
@@ -102,7 +102,7 @@ export const OfflineGames = ({
           onLeaderboard={leaderboard.open}
         />
         {leaderboard.overlay}
-      </>
+      </BoardPeekProvider>
     );
   }
   return (
