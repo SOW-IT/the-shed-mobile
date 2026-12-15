@@ -18,11 +18,10 @@ appId: au.org.sow.theshed
 # The route screens before it end on a game's leaderboard, opened over that
 # game, over the tabs, and a link to People opens under them: back out of the
 # board, the game and the Games list first.
+# Four rounds, each tapping whichever back button shows: a repeat's while
+# read the menu button as shown mid-way and stopped after one round.
 - repeat:
-    times: 8
-    while:
-      notVisible:
-        id: top-bar-menu
+    times: 4
     commands:
       - runFlow:
           when:
