@@ -5,6 +5,8 @@ import {
   arrivalSpot,
   gaitPace,
   gaitTilt,
+  hasMeadow,
+  hasSky,
   inBounds,
   inLane,
   levelToEnter,
@@ -122,6 +124,8 @@ describe("The Metro 1 (docs/plains/plans/metro.md, build plan, 2)", () => {
     const tilts = Array.from({ length: 1500 }, (_, ms) => gaitTilt("tunnel-rat", 0, ms));
     expect(tilts.slice(0, 600).every((tilt) => tilt === 0)).toBe(true);
     expect(Math.max(...tilts.slice(600).map(Math.abs))).toBeGreaterThan(2);
+    // A tiled platform under ground: no grass, flowers, butterflies or birds.
+    expect([hasMeadow("metro1"), hasSky("metro1"), hasSky("desert3")]).toEqual([false, false, true]);
     expect(questsOn("metro1")).toEqual(["mind-the-gap", "rat-run", "end-of-the-line"]);
   });
 });
