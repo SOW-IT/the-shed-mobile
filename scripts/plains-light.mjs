@@ -32,6 +32,14 @@ try {
       if (!palette) {
         wash(64, 24, 64, 24, "#0B3541", 0.38);
         wash(64, 24, 40, 13, "#112C37", 0.4);
+      } else if (palette === "station") {
+        // Two rows of overhead lights leave the track and its signals clear.
+        c.fillStyle = "#14385338";
+        c.fillRect(0, 0, canvas.width, canvas.height);
+        for (let x = 64; x < canvas.width; x += 128) {
+          wash(x, 150, 86, 98, "#CDFAFF", 0.52);
+          wash(x, 336, 86, 68, "#FFEBAB", 0.43);
+        }
       } else {
         c.scale(0.75, 0.75);
         const [cool, warm, fleck, strength] = palette;
@@ -74,7 +82,7 @@ try {
         }
       }
       // Ease into the colour outside a short map on a tall screen.
-      if (palette) {
+      if (Array.isArray(palette)) {
         const fade = c.createLinearGradient(0, 0, 0, 572);
         for (const at of [0, 0.09, 0.88, 1]) fade.addColorStop(at, at === 0 || at === 1 ? "transparent" : "black");
         c.globalAlpha = 1;
@@ -93,6 +101,7 @@ try {
     }, colours);
     writeFileSync(new URL(`../assets/images/plains/${name}.png`, import.meta.url), Buffer.from(data.split(",")[1], "base64"));
   };
+  await draw("station-light", "station");
   await draw("foot-shade", null);
   await draw("meadow-light", ["#006C68", "#FFEB87", "#FFFFD8", 0.21]);
   await draw("forest-light", ["#063E56", "#CCF883", "#F4FFAC", 0.25]);
