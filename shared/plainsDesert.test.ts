@@ -95,7 +95,7 @@ describe("The Desert 1 to 3 (Daniel, 9 Dec: \"a new area to go from the highland
     expect(PLAINS.highlands3.portals.some((p) => p.to === "desert1")).toBe(false);
     expect(PLAINS.desert1.portals.map((p) => p.to)).toEqual(["mountains3", "desert2"]);
     expect(PLAINS.desert2.portals.map((p) => p.to)).toEqual(["desert1", "desert3", "caverns2"]);
-    expect(PLAINS.desert3.portals.map((p) => p.to)).toEqual(["desert2"]);
+    expect(PLAINS.desert3.portals.map((p) => p.to)).toEqual(["desert2", "metro1"]);
     expect(DESERT.map(recommendedLabel)).toEqual(["Lv. 47-52", "Lv. 52-57", "Lv. 57-62"]);
     expect(DESERT.map(levelToEnter)).toEqual([47, 52, 57]);
     expect(tooLowFor(46, "desert1")).toBe(true);
@@ -416,8 +416,8 @@ describe("the Sand Wyrm, The Desert 3's boss", () => {
 });
 
 describe("the Desert's ground", () => {
-  test("has no grass tufts, flowers or butterflies; every other map keeps them", () => {
-    for (const map of PLAINS_MAPS) expect(hasMeadow(map), map).toBe(!map.startsWith("desert"));
+  test("has no grass tufts, flowers or butterflies, nor has The Metro's platform; every other map keeps them", () => {
+    for (const map of PLAINS_MAPS) expect(hasMeadow(map), map).toBe(!map.startsWith("desert") && !map.startsWith("metro"));
   });
 });
 
@@ -436,9 +436,9 @@ describe("Desert quests and spoils", () => {
       for (const id of ids) expect(new Set(questTargets(id).map(([kind]) => kind))).toEqual(new Set(PLAINS[map].monsters));
     }
     expect(DESERT.map((map) => questsOn(map).map((id) => QUESTS[id].coins))).toEqual([
-      [14, 14, 16],
-      [14, 16, 16],
-      [16, 16, 18],
+      [9, 9, 11],
+      [9, 11, 11],
+      [11, 11, 12],
     ]);
     expect(DESERT.map((map) => questsOn(map).map(questExp))).toEqual([
       [19410, 23290, 27950],

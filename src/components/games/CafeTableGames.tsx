@@ -191,6 +191,8 @@ const LocalGame = ({ game, names, onMove, onRename, onRematch, onPicker }: { gam
   const live = game.winner === null;
   const on3d = game.kind === "alike" || game.kind === "stones";
   const turn = game.board.turn;
+  // A 3D board against Bot is seen from your side all game; otherwise from whoever's turn it is.
+  const side = on3d && game.bot ? otherSide(game.bot) : turn;
   const turnColours = useTurnColours(game.kind, turn);
   // Mancala stands on end, as tall as it needs, so it takes the width; so do
   // Memory Match's cards and the 3D boards, which shorten to the room left.
@@ -240,7 +242,7 @@ const LocalGame = ({ game, names, onMove, onRename, onRematch, onPicker }: { gam
           {passNote}
         </Text>
       ) : null}
-      <CafeBoardView kind={game.kind} board={game.board} side={on3d && game.bot ? otherSide(game.bot) : turn} canMove={live && !botsTurn(game)} onMove={onMove} size={boardSize} room={height - 330} calm={calm} winner={winner} />
+      <CafeBoardView kind={game.kind} board={game.board} side={side} canMove={live && !botsTurn(game)} onMove={onMove} size={boardSize} room={height - 330} calm={calm} winner={winner} rival={names[otherSide(side)]} />
       {game.winner !== null ? (
         <EndCard
           title={localResultWords(game.winner, names)}

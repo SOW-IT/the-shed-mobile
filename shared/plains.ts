@@ -50,7 +50,7 @@ import { drawnLayout, FENCE_Z, FIELD_TOP, FIRST_LAYOUT, INWARD, type GateSide, t
 import { clampToBox, clearWay, glide, groundShare, isBlocked, outOfBlocks, reachPastBlocks, wayRound } from "./plainsGround";
 import { FOUNTAIN_EVERY_MS, healingSpotAt, healPerTick } from "./plainsFountain";
 
-export const PLAINS_MAPS = ["plains1", "plains2", "plains3", "forest1", "forest2", "forest3", "beach1", "beach2", "highlands1", "highlands2", "highlands3", "ruins1", "ruins2", "ruins3", "mountains1", "mountains2", "mountains3", "desert1", "desert2", "desert3", "outpost", "caverns1", "caverns2", "caverns3", "caverns4", "cavecamp"] as const;
+export const PLAINS_MAPS = ["plains1", "plains2", "plains3", "forest1", "forest2", "forest3", "beach1", "beach2", "highlands1", "highlands2", "highlands3", "ruins1", "ruins2", "ruins3", "mountains1", "mountains2", "mountains3", "desert1", "desert2", "desert3", "outpost", "caverns1", "caverns2", "caverns3", "caverns4", "cavecamp", "metro1"] as const;
 export type PlainsMap = (typeof PLAINS_MAPS)[number];
 export const isPlainsMap = (place: unknown): place is PlainsMap => (PLAINS_MAPS as readonly unknown[]).includes(place);
 
@@ -168,7 +168,7 @@ const MOST_MONSTERS = 24;
 /** `ground`: the map's walkable ground against the first layout's (`groundShare`), so monsters stand as near each other on a map of any size. */
 export const monsterCount = (people: number, ground = 1) => Math.min(MOST_MONSTERS, Math.round(Math.min(MAX_MONSTERS, 6 + 2 * Math.max(1, people)) * ground));
 
-export type MonsterKind = "green-snail" | "blue-snail" | "red-snail" | "stump" | "mushroom" | "slime" | "giant-snail" | "horned-mushroom" | "blue-slime" | "monkey" | "snake" | "crab" | "pig" | "ribboned-pig" | "lobster" | "deer" | "boar" | "hawk" | "bull" | "giant-monkey" | "giant-bull" | "bat" | "skeleton" | "mummy" | "stone-golem" | "golem-king" | "mountain-goat" | "wolf" | "eagle" | "yeti" | "great-yeti" | "scorpion" | "sand-worm" | "vulture" | "sand-wyrm" | "glow-worm" | "mole" | "pale-newt" | "crystal-crab" | "boulder-bug" | "cave-wisp" | "spiderling" | "crystal-spider";
+export type MonsterKind = "green-snail" | "blue-snail" | "red-snail" | "stump" | "mushroom" | "slime" | "giant-snail" | "horned-mushroom" | "blue-slime" | "monkey" | "snake" | "crab" | "pig" | "ribboned-pig" | "lobster" | "deer" | "boar" | "hawk" | "bull" | "giant-monkey" | "giant-bull" | "bat" | "skeleton" | "mummy" | "stone-golem" | "golem-king" | "mountain-goat" | "wolf" | "eagle" | "yeti" | "great-yeti" | "scorpion" | "sand-worm" | "vulture" | "sand-wyrm" | "glow-worm" | "mole" | "pale-newt" | "crystal-crab" | "boulder-bug" | "cave-wisp" | "spiderling" | "crystal-spider" | "tunnel-rat";
 export const GIANT_SNAIL_KIND: MonsterKind = "giant-snail";
 export const GIANT_MONKEY_KIND: MonsterKind = "giant-monkey";
 export const GIANT_BULL_KIND: MonsterKind = "giant-bull";
@@ -219,8 +219,8 @@ export const STOMP_RADIUS = 2.4;
  */
 type StompSpec = { windupMs: number; radius: number; triggerRange: number; damage: { min: number; max: number }; knockback: number; gapMs: { min: number; max: number }; again?: { windupMs: number } };
 export const classQuestExp = () => Math.round(questBar(10) / 2);
-export type SpoilId = "green-snail-shell" | "blue-snail-shell" | "red-snail-shell" | "tree-branch" | "mushroom-cap" | "slime-gel" | "mushroom-horn" | "blue-slime-gel" | "banana" | "snake-skin" | "crab-claw" | "truffle" | "pink-ribbon" | "lobster-tail" | "antler" | "boar-tusk" | "hawk-feather" | "bull-horn" | "bat-wing" | "old-bone" | "linen-wrap" | "golem-core" | "goat-horn" | "wolf-pelt" | "eagle-talon" | "yeti-fur" | "scorpion-stinger" | "worm-tooth" | "vulture-talon" | "glow-sac" | "mole-claw" | "newt-tail" | "crystal-shard" | "bug-plate" | "wisp-ember" | "spider-silk";
-type Gait = "glide" | "hop" | "bounce" | "leap" | "slither" | "scuttle" | "trot" | "wiggle" | "bound" | "inch" | "dart" | "float";
+export type SpoilId = "green-snail-shell" | "blue-snail-shell" | "red-snail-shell" | "tree-branch" | "mushroom-cap" | "slime-gel" | "mushroom-horn" | "blue-slime-gel" | "banana" | "snake-skin" | "crab-claw" | "truffle" | "pink-ribbon" | "lobster-tail" | "antler" | "boar-tusk" | "hawk-feather" | "bull-horn" | "bat-wing" | "old-bone" | "linen-wrap" | "golem-core" | "goat-horn" | "wolf-pelt" | "eagle-talon" | "yeti-fur" | "scorpion-stinger" | "worm-tooth" | "vulture-talon" | "glow-sac" | "mole-claw" | "newt-tail" | "crystal-shard" | "bug-plate" | "wisp-ember" | "spider-silk" | "chewed-ticket";
+type Gait = "glide" | "hop" | "bounce" | "leap" | "slither" | "scuttle" | "trot" | "wiggle" | "bound" | "inch" | "dart" | "float" | "scurry";
 
 /**
  * A monster's special move (Daniel, 6 Dec, Q83 and Q84): it stops for `windupMs` with a red mark on the ground where
@@ -1076,6 +1076,20 @@ export const MONSTERS: Record<MonsterKind, MonsterSpec> = {
     },
     dazzle: { ms: 3000 },
   },
+  // The Metro 1: it scurries along in short dashes and stops to sniff, and pays no heed to a train's warning, so a rat
+  // that chases you onto the line is often caught (docs/plains/plans/metro.md, "Monsters").
+  "tunnel-rat": {
+    name: "Tunnel rat",
+    plural: "tunnel rats",
+    level: 66,
+    hp: 17000,
+    touch: { min: 135, max: 151 },
+    exp: monsterExp(66),
+    wanderSpeed: WALK_SPEED * 0.4,
+    chaseSpeed: WALK_SPEED * 0.75,
+    spoil: { id: "chewed-ticket", chance: 0.025 },
+    gait: "scurry",
+  },
 };
 
 /** Every special move a monster picks from: a boss's list, or the one move of a monster that has one. */
@@ -1167,6 +1181,11 @@ const INCH_ON = 0.55;
 const DART_MS = 1300;
 const DART_ON = 0.3;
 const FLOAT_MS = 1800;
+/** A scurry (the tunnel rat): two quick dashes, then a stop to sniff, nose bobbing. */
+const SCURRY_MS = 1500;
+const SCURRY_DASHES: readonly (readonly [number, number])[] = [[0, 0.15], [0.25, 0.4]];
+const SCURRY_ON = SCURRY_DASHES.reduce((sum, [from, to]) => sum + to - from, 0);
+const SCURRY_SNIFF = 3;
 
 const gaitPhase = (period: number, id: number, now: number) => (((now + id * 173) % period) + period) % period / period;
 
@@ -1178,6 +1197,10 @@ export const gaitPace = (kind: MonsterKind, id: number, now: number) => {
   if (gait === "scuttle") return gaitPhase(SCUTTLE_MS, id, now) < SCUTTLE_ON ? 1 / SCUTTLE_ON : 0;
   if (gait === "inch") return gaitPhase(INCH_MS, id, now) < INCH_ON ? 1 / INCH_ON : 0;
   if (gait === "dart") return gaitPhase(DART_MS, id, now) < DART_ON ? 1 / DART_ON : 0;
+  if (gait === "scurry") {
+    const phase = gaitPhase(SCURRY_MS, id, now);
+    return SCURRY_DASHES.some(([from, to]) => phase >= from && phase < to) ? 1 / SCURRY_ON : 0;
+  }
   return 1;
 };
 
@@ -1215,6 +1238,11 @@ export const gaitTilt = (kind: MonsterKind, id: number, now: number) => {
     return phase < SCUTTLE_ON ? SCUTTLE_ROCK * Math.sin((2 * Math.PI * phase) / SCUTTLE_ON) : 0;
   }
   if (gait === "wiggle") return WIGGLE_SWAY * Math.sin(2 * Math.PI * gaitPhase(WIGGLE_MS, id, now));
+  if (gait === "scurry") {
+    const phase = gaitPhase(SCURRY_MS, id, now);
+    const last = SCURRY_DASHES.at(-1)?.[1] ?? 0;
+    return phase >= last ? SCURRY_SNIFF * Math.sin((2 * Math.PI * 4 * (phase - last)) / (1 - last)) : 0;
+  }
   return 0;
 };
 
@@ -1256,6 +1284,7 @@ export const SPOILS: Record<SpoilId, { name: string }> = {
   "bug-plate": { name: "Bug plate" },
   "wisp-ember": { name: "Wisp ember" },
   "spider-silk": { name: "Spider silk" },
+  "chewed-ticket": { name: "Chewed ticket" },
   "vulture-talon": { name: "Vulture talon" },
 };
 export const SPOIL_NAMES = Object.fromEntries(Object.entries(SPOILS).map(([id, spoil]) => [id, spoil.name])) as Record<SpoilId, string>;
@@ -1263,8 +1292,10 @@ export const isSpoilId = (id: string): id is SpoilId => Object.hasOwn(SPOILS, id
 const PLAINS_REGIONS = ["plains", "forest", "beach", "highlands", "ruins", "mountains", "desert"] as const;
 type PlainsRegion = (typeof PLAINS_REGIONS)[number];
 const regionOf = (map: PlainsMap): PlainsRegion => PLAINS_REGIONS.find((region) => map.startsWith(region)) ?? "plains";
-/** Whether the phone draws grass tufts, flowers and butterflies on a map: not on The Desert's sand. */
-export const hasMeadow = (map: PlainsMap) => regionOf(map) !== "desert";
+/** Whether the phone draws grass tufts, flowers and butterflies on a map: not on The Desert's sand, nor The Metro's tiles. */
+export const hasMeadow = (map: PlainsMap) => regionOf(map) !== "desert" && !map.startsWith("metro");
+/** Whether birds fly over a map: not over The Metro, under ground. (The Caverns have none as they are dark.) */
+export const hasSky = (map: PlainsMap) => !map.startsWith("metro");
 /**
  * What a spoil sells for, from the level band of the maps its monster lives on (Daniel, 10 Dec 2026: "everything up
  * to lvl 30 area should be 1 coin drops and from lvl 30 to 60 it should be 2 coins"). A map counts by the first level
@@ -1317,6 +1348,8 @@ type MapSpec = {
   keeper?: Spot;
   /** A dark map (The Caverns): its crystals and the daylight at its mouth. */
   cave?: CaveSpec;
+  /** The Metro's lines: walkable ground a train runs along now and then, edge to edge (docs/plains/plans/metro.md, "Trains"). */
+  tracks?: readonly Track[];
 };
 
 /**
@@ -1365,6 +1398,23 @@ const CAVERNS_4 = drawnLayout({ round: 1, w: 34, d: 20, boxes: [[20, 0, 4, 7.5],
  * isn't dark.
  */
 const CAVE_CAMP = drawnLayout({ round: 1, w: 26, d: 16, boxes: [[0, 0, 5, 4], [21, 0, 5, 4], [0, 12, 5, 4], [21, 12, 5, 4]] });
+/**
+ * A line of The Metro (docs/plains/plans/metro.md, "Trains"): walkable ground, `along` x (west to east) or z, edge to
+ * edge of its map, `TRACK_WIDTH` across. A train runs along it now and then, its lane the whole box.
+ */
+export type Track = MapBox & { along: "x" | "z" };
+export const TRACK_WIDTH = 2.5;
+/** A line across a drawn map from west to east, its north edge `z` units down from the top, as layouts.mjs gives it. */
+const trackAcross = (drawn: { at: (x: number, z: number) => Spot; layout: MapLayout }, z: number): Track => {
+  const { minX, maxX } = drawn.layout.art;
+  return { along: "x", minX, maxX, minZ: drawn.at(0, z).z, maxZ: drawn.at(0, z + TRACK_WIDTH).z };
+};
+
+/**
+ * The Metro 1, "The Sunken Platform", as docs/plains/plans/metro/layouts.mjs draws it: a platform north and south of one
+ * line across the middle, a wall in two corners. You come down from The Desert 3 onto the south platform.
+ */
+const METRO_1 = drawnLayout({ round: 1, w: 30, d: 16, boxes: [[0, 0, 6, 4], [24, 12, 6, 4]] });
 /** An oval of deep snow, `rx` across and `rz` up and down from its middle. */
 type SnowPatch = Spot & { rx: number; rz: number };
 type ShutGate = Spot & { title: string; note: string; closed: string };
@@ -1754,7 +1804,12 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     recommended: [57, 62],
     monsters: ["vulture", "vulture", "sand-worm"],
     start: SINK.at(5.6, 10.6),
-    portals: [{ to: "desert2", ...SINK.at(0.8, 11), side: "W", title: "The Desert 2" }],
+    portals: [
+      { to: "desert2", ...SINK.at(0.8, 11), side: "W", title: "The Desert 2" },
+      // Station stairs in the bowl's north-west, between its mesa and the road round: nobody crosses the Sand Wyrm's
+      // middle to reach them. Leaving north, you come into The Metro 1 on its south.
+      { to: "metro1", ...SINK.at(8, 0.6), side: "N", title: "The Metro 1" },
+    ],
     signpost: { ...SINK.at(3.6, 8.4), quests: "desert3" },
     trees: fieldTrees("desert3", ["cactus", "cactus", "palm"], TREES_DESERT3),
     maxKillsPerMinute: 20,
@@ -1887,6 +1942,19 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     trees: fieldTrees("cavecamp", ["stalagmite"], [[-4.2, -4.4], [4.4, 4.4]]),
     maxKillsPerMinute: 0,
     keeper: { x: WILFRED_CAMP.x, z: WILFRED_CAMP.z },
+  },
+  metro1: {
+    title: "The Metro 1",
+    layout: METRO_1.layout,
+    recommended: [65, 67],
+    monsters: ["tunnel-rat"],
+    start: METRO_1.at(9, 13.6),
+    // The stairs up to The Desert 3. The way on east to The Metro 2 comes with it (docs/plains/plans/metro.md, "Build plan").
+    portals: [{ to: "desert3", ...METRO_1.at(9, 15.2), side: "S", title: "The Desert 3" }],
+    signpost: { ...METRO_1.at(12, 12.6), quests: "metro1" },
+    trees: [],
+    maxKillsPerMinute: 20,
+    tracks: [trackAcross(METRO_1, 7)],
   },
 };
 
@@ -2021,6 +2089,8 @@ export type Fighter = {
   jobSkills?: LearnedJobSkills;
   readyAt: Partial<Record<CastSkill, number>>;
   cast: Cast | null;
+  /** When this fighter last Blinked or Warped: the cast is gone at once, and a train spares Blink's moment. */
+  blinkedAt?: number;
   charging: number | null;
   charged: CastSkill | null;
   safe: { from: number; until: number } | null;
@@ -2163,7 +2233,9 @@ export type FieldEvent =
   | { kind: "miss"; fighter: string; from?: Spot; to?: Spot }
   | { kind: "shot"; fighter: string; skill: CastSkill; from: Spot; to: Spot; /** When it was loosed on the room's clock, which a catch-up batch's stamp may be past: its hits carry the same. */ at?: number }
   /** `blocked`: how much of the hit a shield took (Guardian Light); `damage` is what got through, 0 when it took it all. */
-  | { kind: "hurt"; fighter: string; damage: number; blocked?: number; /** A scorpion's poison, not a hit: phones show it green. */ poison?: true }
+  | { kind: "hurt"; fighter: string; damage: number; blocked?: number; /** A scorpion's poison, not a hit: phones show it green. */ poison?: true; /** A train's, on The Metro: it took TRAIN_HURT_SHARE and threw you off the line. */ train?: true }
+  /** A train ran a monster over (The Metro): TRAIN_MONSTER_SHARE of its most HP, by nobody; `left` is what it has after. */
+  | { kind: "run-over"; monster: number; damage: number; x: number; z: number; left: number }
   /** `to` and `wait`: where the lethal hit's knockback ends and its hit-stop, so phones play it before the fade (added 5 Dec; older rooms leave them out). */
   | { kind: "kill"; monster: number; monsterKind: MonsterKind; x: number; z: number; exp: Record<string, number>; to?: Spot; wait?: number }
   | { kind: "spoil"; item: SpoilId; to: string; x: number; z: number }
@@ -2198,7 +2270,11 @@ export type Field = {
   bossAt?: number | null;
   /** A dark map's crystals that have been hit: until when each is lit (`CRYSTAL_LIT_MS` from its last hit). */
   lit?: Record<string, number>;
+  /** The Metro: each track's next train, by its place in `MapSpec.tracks`, and whether it has come out yet (`struck`). */
+  trains?: Train[];
 };
+
+export type Train = { at: number; struck?: true };
 
 type Trail = { at: number; monsters: Map<number, Spot>; fighters: Map<string, Spot>; aloft: ReadonlySet<number> };
 
@@ -2769,6 +2845,8 @@ const spawnBoss = (field: Field, events: FieldEvent[]) => {
 export const newField = (map: PlainsMap, now: number, seed: number): Field => {
   const field: Field = { map, now, fighters: {}, monsters: [], respawns: [], owed: [], nextId: 1, seed, trail: [], refused: [] };
   if (PLAINS[map].boss) field.bossAt = firstBossAt(field);
+  const tracks = PLAINS[map].tracks;
+  if (tracks) field.trains = tracks.map(() => ({ at: nextTrainAt(field, now) }));
   return field;
 };
 
@@ -3213,7 +3291,6 @@ const strike = (field: Field, f: Fighter, target: Monster, struck: number, aimed
   const shell = shellTakes(target, from ?? f);
   const damage = shell ? Math.max(1, Math.round(struck * (1 - SHELL_TAKES))) : struck;
   const push = hitPush(aimed, f.level, target.kind, damage, skill);
-  const boss = isBossKind(target.kind);
   // A steady boss (the Giant Monkey, the Giant Bull) is never stunned or pushed by a hit, as a monster mid-move isn't.
   const stomping = (target.stompAt !== undefined && target.stompAt !== null) || moving(target) || spec.steady === true;
   // What the hit took off, after the shell and no more than it had left: Awakening's lifesteal heals from this.
@@ -3243,13 +3320,26 @@ const strike = (field: Field, f: Fighter, target: Monster, struck: number, aimed
   }
   events.push({ kind: "hit", monster: target.id, by: f.id, damage, x: target.x, z: target.z, at: field.now, ...(skill ? { skill } : {}), left: Math.max(0, target.hp), ...(crit ? { crit: true } : {}), ...(shell ? { shell: true } : {}), ...(from ? { from: { x: from.x, z: from.z } } : {}) });
   if (target.hp > 0) return dealt;
+  slay(field, target, f.id, push, events);
+  return dealt;
+};
+
+/**
+ * A monster's death and what it pays: `striker` is whoever landed the last hit, who rolls for its gear (a boss's goes
+ * by damage instead); null when a train finished it (docs/plains/plans/metro.md, "Picked" 5), which rolls for the top
+ * damage dealer as if they had struck it. One nobody hit pays nothing.
+ */
+const slay = (field: Field, target: Monster, striker: string | null, push: Push | null, events: FieldEvent[]) => {
+  const spec = MONSTERS[target.kind];
+  const boss = isBossKind(target.kind);
   // Credit goes to whoever hit it and is alive on the map when it dies, for a boss too (Daniel, 9 Dec: "only alive,
   // not dead"; a boss used to credit the dead as well).
   const eligible = (id: string) => field.fighters[id]?.dead === false;
   const mates = (id: string) => matesIn(field, id);
   const exp = partyExp(spec.exp, target.damage, eligible, mates);
   // A steady boss falls where it stands: the killing hit doesn't push it either.
-  events.push({ kind: "kill", monster: target.id, monsterKind: target.kind, x: target.x, z: target.z, exp, to: pushEnd(target, spec.steady ? null : push, field.map), wait: spec.steady ? 0 : push.wait });
+  const thrown = spec.steady ? null : push;
+  events.push({ kind: "kill", monster: target.id, monsterKind: target.kind, x: target.x, z: target.z, exp, to: pushEnd(target, thrown, field.map), wait: thrown?.wait ?? 0 });
   const top = topDamage(target, eligible);
   const sharers = top ? [top, ...mates(top).filter(eligible)] : [];
   if (top && random(field) < spec.spoil.chance) for (const to of sharers) events.push({ kind: "spoil", item: spec.spoil.id, to, x: target.x, z: target.z });
@@ -3260,8 +3350,11 @@ const strike = (field: Field, f: Fighter, target: Monster, struck: number, aimed
     }
     const prize = top ? bossPrizeFor(target.kind, target.id, top, field.now) : null;
     if (top && prize) events.push({ kind: "gear", item: prize, to: top, x: target.x, z: target.z });
-  } else if (random(field) < GEAR_DROP_CHANCE) {
-    for (const to of [f.id, ...mates(f.id).filter(eligible)]) events.push({ kind: "gear", item: gearDropAt(spec.level, field.fighters[to].job, random(field)), to, x: target.x, z: target.z });
+  } else {
+    const finder = striker ?? top;
+    if (finder && random(field) < GEAR_DROP_CHANCE) {
+      for (const to of [finder, ...mates(finder).filter(eligible)]) events.push({ kind: "gear", item: gearDropAt(spec.level, field.fighters[to].job, random(field)), to, x: target.x, z: target.z });
+    }
   }
   field.monsters = field.monsters.filter((m) => m !== target);
   if (boss) field.bossAt = nextBossAt(field);
@@ -3270,7 +3363,6 @@ const strike = (field: Field, f: Fighter, target: Monster, struck: number, aimed
     field.owed.push(target.kind);
   }
   for (const [id, amount] of Object.entries(exp)) award(field.fighters[id], amount, events);
-  return dealt;
 };
 
 /**
@@ -3471,6 +3563,108 @@ export const litCrystals = (field: Pick<Field, "lit" | "now">): Record<string, n
   return lit.length > 0 ? Object.fromEntries(lit) : null;
 };
 
+/**
+ * The Metro's trains (docs/plains/plans/metro.md, "Trains"): one along each track every 20 to 30 s, its lane red for
+ * TRAIN_WARN_MS before it comes out of its tunnel at `at`. Whoever is in the lane at that instant is hit once, however
+ * long it takes to pass.
+ */
+export const TRAIN_GAP_MS = { min: 20_000, max: 30_000 } as const;
+export const TRAIN_WARN_MS = 2500;
+export const TRAIN_PASS_MS = 1000;
+/** A fighter loses this share of their most HP, never their last point: a train never kills you or costs you EXP. */
+export const TRAIN_HURT_SHARE = 0.2;
+/** A monster loses this share of its most HP, which can kill it. A boss is never hit. */
+export const TRAIN_MONSTER_SHARE = 0.3;
+/** How far past the lane's edge a train throws whoever it hits. */
+const TRAIN_CLEAR = 0.6;
+const TRAIN_LOOK = 0.5;
+
+/** On a step of the room's, so the warning and the hit fall on the same step for everyone. */
+const nextTrainAt = (field: Field, after: number) => after + Math.round(between(field, TRAIN_GAP_MS.min, TRAIN_GAP_MS.max) / STEP_MS) * STEP_MS;
+
+export const inLane = (track: MapBox, p: Spot) => p.x >= track.minX && p.x <= track.maxX && p.z >= track.minZ && p.z <= track.maxZ;
+
+/**
+ * The nearest open ground off the lane, straight out from `p` to either side: on the walk grid (out of every block and
+ * trunk), and off the lane. In The Metro 1 that is the platform's edge; beside a carriage, the strip by it.
+ */
+export const offTrack = (track: Track, p: Spot, map: PlainsMap): Spot => {
+  const across = track.along === "x" ? "z" : "x";
+  const low = track.along === "x" ? track.minZ : track.minX;
+  const high = track.along === "x" ? track.maxZ : track.maxX;
+  const steps = Math.ceil(TRACK_WIDTH / TRAIN_LOOK) * 4;
+  const candidates: Spot[] = [];
+  for (let n = 0; n <= steps; n++) {
+    for (const edge of [low - TRAIN_CLEAR - n * TRAIN_LOOK, high + TRAIN_CLEAR + n * TRAIN_LOOK]) candidates.push(across === "z" ? { x: p.x, z: edge } : { x: edge, z: p.z });
+  }
+  const open = candidates
+    .map((spot) => ({ spot, settled: inBounds(spot, map) }))
+    .filter(({ spot, settled }) => Math.hypot(settled.x - spot.x, settled.z - spot.z) < 1e-6 && !inLane(track, settled))
+    .sort((a, b) => Math.hypot(a.spot.x - p.x, a.spot.z - p.z) - Math.hypot(b.spot.x - p.x, b.spot.z - p.z));
+  return open[0]?.spot ?? inBounds(p, map);
+};
+
+const throwOff = (track: Track, p: Spot & { heading: number }, map: PlainsMap): Push => {
+  const to = offTrack(track, p, map);
+  return knockFor(p, to, p.heading, Math.hypot(to.x - p.x, to.z - p.z));
+};
+
+/**
+ * Blink's moment, which a train spares as it does Dodge's (`isSafe`): Blink and Warp land at once, set no `safe` and
+ * their cast is gone by the next step, so a Blink this recent (`blinkedAt`) counts (CodeRabbit on #967).
+ */
+const TRAIN_BLINK_MS = 300;
+const blinking = (f: Pick<Fighter, "blinkedAt">, now: number) => f.blinkedAt !== undefined && now - f.blinkedAt < TRAIN_BLINK_MS;
+
+const trainHits = (field: Field, track: Track, events: FieldEvent[]) => {
+  for (const f of Object.values(field.fighters)) {
+    // Dodge's and Blink's moment, Shadow Veil and a stalled link spare you; the guard after a bump doesn't.
+    if (f.dead || f.away || isSafe(f, field.now) || blinking(f, field.now) || !inLane(track, f)) continue;
+    const damage = Math.max(0, Math.min(f.hp - 1, Math.round(maxHp(f.level, f.job) * TRAIN_HURT_SHARE)));
+    f.hp -= damage;
+    // At 1 HP the train takes nothing: no "0" over you, and the World map's teleport isn't held for it (Fable on #967).
+    if (damage > 0) f.hurtAt = field.now;
+    f.contactSince = null;
+    if (!standsFirm(f, field.now)) {
+      f.input.walkTo = null;
+      f.push = { ...throwOff(track, f, field.map), shoved: true };
+    }
+    if (f.portalSince !== null) f.portalSince = field.now;
+    if (damage > 0) events.push({ kind: "hurt", fighter: f.id, damage, train: true });
+  }
+  for (const m of [...field.monsters]) {
+    if (isBossKind(m.kind) || m.hp <= 0 || spawning(field, m) || unreachable(m, field.now) || !inLane(track, m)) continue;
+    const damage = Math.round(MONSTERS[m.kind].hp * TRAIN_MONSTER_SHARE);
+    const push = throwOff(track, m, field.map);
+    m.hp -= damage;
+    m.hitAt = field.now;
+    if (!pinned(m, field.now)) m.push = push;
+    events.push({ kind: "run-over", monster: m.id, damage, x: m.x, z: m.z, left: Math.max(0, m.hp) });
+    if (m.hp <= 0) slay(field, m, null, push, events);
+  }
+};
+
+const runTrains = (field: Field, events: FieldEvent[]) => {
+  const tracks = PLAINS[field.map].tracks;
+  if (!tracks || !field.trains) return;
+  for (const [i, track] of tracks.entries()) {
+    const train = field.trains[i];
+    if (!train.struck && field.now >= train.at) {
+      train.struck = true;
+      trainHits(field, track, events);
+    }
+    // 20 to 30 s from this train's coming, not from its passing, so the gap between trains is the gap (CodeRabbit on #967).
+    if (train.struck && field.now >= train.at + TRAIN_PASS_MS) field.trains[i] = { at: nextTrainAt(field, train.at) };
+  }
+};
+
+/** The trains phones are shown, by track: each from its warning until it has passed, when it comes out of its tunnel. */
+export const trainsSeen = (field: Pick<Field, "trains" | "now">): Record<string, number> | null => {
+  if (!field.trains) return null;
+  const seen = field.trains.flatMap((train, i) => (field.now >= train.at - TRAIN_WARN_MS ? [[String(i), train.at] as const] : []));
+  return seen.length > 0 ? Object.fromEntries(seen) : null;
+};
+
 const landSwing = (field: Field, f: Fighter, events: FieldEvent[]) => {
   const from = f.swingFrom;
   const aimer = from ? { x: f.x + from.dx, z: f.z + from.dz, heading: from.heading, lockedOn: f.lockedOn } : f;
@@ -3621,6 +3815,7 @@ const beginJobCast = (field: Field, f: Fighter, ask: CastAsk, skill: JobSkillId,
   const cast: Cast = { skill, at, heading, level, landed: true, target: motion.target?.id ?? null, hitsAt: (row.hitsAtMs ?? []).map((ms) => at + ms) };
   f.cast = cast;
   const to = motion.push ? { to: pushEnd(from, motion.push, field.map) } : {};
+  if (isBlinkSkill(skill)) f.blinkedAt = at;
   if (isTeleportSkill(skill) && motion.push) {
     const landed = pushEnd(from, motion.push, field.map);
     f.x = landed.x;
@@ -4357,11 +4552,13 @@ const die = (field: Field, f: Fighter, events: FieldEvent[]) => {
   for (const m of field.monsters) if (m.chasing === f.id) stopChasing(m);
 };
 
+/** Rage, and Fortress while it lasts: nothing knocks you back, a train included. */
+const standsFirm = (f: Fighter, now: number) => raging(f, now) || (f.wall?.steady === true && now < f.wall.until);
+
 const hurtWith = (field: Field, f: Fighter, m: Monster, rolled: number, knockback: number, events: FieldEvent[], knockFrom: Spot = m, fallback = m.heading) => {
   const rage = raging(f, field.now);
   const walled = wallTaken(rolled, f.wall, field.now, rage);
-  // Rage, and Fortress while it lasts: nothing knocks you back.
-  const steady = rage || (f.wall?.steady === true && field.now < f.wall.until);
+  const steady = standsFirm(f, field.now);
   const blocked = shieldTakes(f, walled, field.now);
   const damage = walled - blocked;
   f.hp = Math.max(0, f.hp - damage);
@@ -5216,7 +5413,7 @@ export const spot2 = (at: Spot): Spot => ({ x: round2(at.x), z: round2(at.z) });
  */
 const standOnPortal = (field: Field, f: Fighter, events: FieldEvent[]) => {
   const portal = portalAt(field.map, spot2(f));
-  // A portal into a map above your level doesn't take you (the phone says why): nothing counts down on it.
+  // A portal takes you at any level (Daniel, 6 Dec, Q89): only the World map's teleport needs the map's level.
   if (!portal) {
     f.portalSince = null;
     return;
@@ -5287,7 +5484,10 @@ const tick = (field: Field, dt: number, events: FieldEvent[]) => {
     drink(field, f, events);
   }
   for (const m of field.monsters) moveMonster(field, m, dt, events);
+  // Trains after touches: a monster's bump in the same step would otherwise take the place of the train's throw and
+  // leave you in the lane (CodeRabbit on #967).
   touches(field, events);
+  runTrains(field, events);
   for (const f of Object.values(field.fighters)) if (!f.dead && !f.away) standOnPortal(field, f, events);
   keepTrail(field);
 };
@@ -5433,8 +5633,10 @@ export const saveDue = (pending: Pending, lastSaveAt: number, now: number) =>
   pending.died || pending.fled || pending.levelled || Object.entries(pending.killsBy).some(([kind, n]) => isMonsterKind(kind) && isBossKind(kind) && (n ?? 0) > 0) || Object.keys(pending.gear).length > 0 || ((pending.kills > 0 || potionsDrunk(pending) > 0) && now - lastSaveAt >= CHECKPOINT_MS);
 
 /**
- * `coins`: 70% of what each quest paid before 10 Dec 2026, rounded down (Daniel: "all the quests should have 30%
- * less coins than current and round down"), so the first quest on each Plains signpost pays none.
+ * `coins`: cut by 30% twice. On 10 Dec 2026 to 70% rounded down (Daniel: "all the quests should have 30% less coins
+ * than current and round down"), so the first quest on each Plains signpost pays none; on 15 Dec to 70% of that,
+ * rounded down again but never below 1 for a quest that pays (Daniel: "lower the amount of coins you get from quests
+ * by 30%"), so More snail trouble keeps its 1. `questCoinCut` in shared/plainsCoins.test.ts pins the rule.
  */
 type QuestSpec = { title: string; map: PlainsMap; goal: Kills; coins: number; after?: string };
 
@@ -5442,79 +5644,83 @@ export const QUESTS = {
   "snail-trouble": { title: "Snail trouble", map: "plains1", goal: { "green-snail": 12 }, coins: 0 },
   "more-snail-trouble": { title: "More snail trouble", map: "plains1", goal: { "green-snail": 24 }, coins: 1, after: "snail-trouble" },
   "feeling-blue": { title: "Feeling blue", map: "plains2", goal: { "blue-snail": 12 }, coins: 0 },
-  "still-feeling-blue": { title: "Still feeling blue", map: "plains2", goal: { "blue-snail": 20, "red-snail": 10 }, coins: 2, after: "feeling-blue" },
+  "still-feeling-blue": { title: "Still feeling blue", map: "plains2", goal: { "blue-snail": 20, "red-snail": 10 }, coins: 1, after: "feeling-blue" },
   stumped: { title: "Stumped", map: "plains3", goal: { stump: 10 }, coins: 0 },
-  "still-stumped": { title: "Still stumped", map: "plains3", goal: { stump: 20, "red-snail": 10 }, coins: 2, after: "stumped" },
-  "into-the-woods": { title: "Into the woods", map: "forest1", goal: { mushroom: 10, slime: 5 }, coins: 3 },
-  "deeper-into-the-woods": { title: "Deeper into the woods", map: "forest1", goal: { mushroom: 20, slime: 10 }, coins: 4, after: "into-the-woods" },
+  "still-stumped": { title: "Still stumped", map: "plains3", goal: { stump: 20, "red-snail": 10 }, coins: 1, after: "stumped" },
+  "into-the-woods": { title: "Into the woods", map: "forest1", goal: { mushroom: 10, slime: 5 }, coins: 2 },
+  "deeper-into-the-woods": { title: "Deeper into the woods", map: "forest1", goal: { mushroom: 20, slime: 10 }, coins: 2, after: "into-the-woods" },
   // A third on every signpost (Daniel, 5 Dec: "have 3 quests per sign post"), after the second, about twice its size.
-  "snail-season": { title: "Snail season", map: "plains1", goal: { "green-snail": 40 }, coins: 2, after: "more-snail-trouble" },
-  "deep-blue": { title: "Deep blue", map: "plains2", goal: { "blue-snail": 30, "red-snail": 20 }, coins: 4, after: "still-feeling-blue" },
-  "stumped-for-good": { title: "Stumped for good", map: "plains3", goal: { stump: 25, "red-snail": 20 }, coins: 4, after: "still-stumped" },
-  "lost-in-the-woods": { title: "Lost in the woods", map: "forest1", goal: { mushroom: 32, slime: 16 }, coins: 4, after: "deeper-into-the-woods" },
-  "horns-and-goo": { title: "Horns and goo", map: "forest2", goal: { "horned-mushroom": 10, "blue-slime": 5 }, coins: 4 },
-  "more-horns-and-goo": { title: "More horns and goo", map: "forest2", goal: { "horned-mushroom": 20, "blue-slime": 10 }, coins: 4, after: "horns-and-goo" },
-  "the-dark-woods": { title: "The dark woods", map: "forest2", goal: { "horned-mushroom": 32, "blue-slime": 16 }, coins: 5, after: "more-horns-and-goo" },
-  "monkey-business": { title: "Monkey business", map: "forest3", goal: { monkey: 10, snake: 5 }, coins: 4 },
-  "snakes-in-the-grass": { title: "Snakes in the grass", map: "forest3", goal: { monkey: 20, snake: 10 }, coins: 5, after: "monkey-business" },
-  "king-of-the-jungle": { title: "King of the jungle", map: "forest3", goal: { monkey: 32, snake: 16 }, coins: 6, after: "snakes-in-the-grass" },
-  "pinch-and-oink": { title: "Pinch and oink", map: "beach1", goal: { crab: 10, pig: 5 }, coins: 4 },
-  "snip-snap": { title: "Snip snap", map: "beach1", goal: { crab: 20, pig: 10 }, coins: 4, after: "pinch-and-oink" },
-  "hog-wash": { title: "Hog wash", map: "beach1", goal: { crab: 32, pig: 16 }, coins: 5, after: "snip-snap" },
-  "pretty-in-pink": { title: "Pretty in pink", map: "beach2", goal: { "ribboned-pig": 10, lobster: 5 }, coins: 4 },
-  "lobster-pot": { title: "Lobster pot", map: "beach2", goal: { "ribboned-pig": 20, lobster: 10 }, coins: 5, after: "pretty-in-pink" },
-  "shore-thing": { title: "Shore thing", map: "beach2", goal: { "ribboned-pig": 32, lobster: 16 }, coins: 6, after: "lobster-pot" },
-  "oh-deer": { title: "Oh deer", map: "highlands1", goal: { deer: 10, boar: 5 }, coins: 5 },
-  "tusks-and-antlers": { title: "Tusks and antlers", map: "highlands1", goal: { deer: 20, boar: 10 }, coins: 6, after: "oh-deer" },
-  "the-hills-are-alive": { title: "The hills are alive", map: "highlands1", goal: { deer: 32, boar: 16 }, coins: 7, after: "tusks-and-antlers" },
-  "boar-hunt": { title: "Boar hunt", map: "highlands2", goal: { boar: 10, hawk: 5 }, coins: 6 },
-  hawkeye: { title: "Hawkeye", map: "highlands2", goal: { boar: 20, hawk: 10 }, coins: 7, after: "boar-hunt" },
-  "eyes-on-the-skies": { title: "Eyes on the skies", map: "highlands2", goal: { boar: 32, hawk: 16 }, coins: 8, after: "hawkeye" },
-  "seeing-red": { title: "Seeing red", map: "highlands3", goal: { hawk: 10, bull: 5 }, coins: 7 },
-  "by-the-horns": { title: "By the horns", map: "highlands3", goal: { hawk: 20, bull: 10 }, coins: 8, after: "seeing-red" },
-  "top-of-the-world": { title: "Top of the world", map: "highlands3", goal: { hawk: 32, bull: 16 }, coins: 9, after: "by-the-horns" },
-  "bats-in-the-belfry": { title: "Bats in the belfry", map: "ruins1", goal: { bat: 10, skeleton: 5 }, coins: 8 },
-  "bone-dry": { title: "Bone dry", map: "ruins1", goal: { bat: 20, skeleton: 10 }, coins: 9, after: "bats-in-the-belfry" },
-  "skeleton-crew": { title: "Skeleton crew", map: "ruins1", goal: { bat: 32, skeleton: 16 }, coins: 10, after: "bone-dry" },
-  "under-wraps": { title: "Under wraps", map: "ruins2", goal: { skeleton: 10, mummy: 5 }, coins: 9 },
-  "bare-bones": { title: "Bare bones", map: "ruins2", goal: { skeleton: 20, mummy: 10 }, coins: 10, after: "under-wraps" },
-  "curse-of-the-tomb": { title: "Curse of the tomb", map: "ruins2", goal: { skeleton: 32, mummy: 16 }, coins: 11, after: "bare-bones" },
-  "set-in-stone": { title: "Set in stone", map: "ruins3", goal: { mummy: 10, "stone-golem": 5 }, coins: 10 },
-  "rock-bottom": { title: "Rock bottom", map: "ruins3", goal: { mummy: 20, "stone-golem": 10 }, coins: 11, after: "set-in-stone" },
-  "heart-of-stone": { title: "Heart of stone", map: "ruins3", goal: { mummy: 32, "stone-golem": 16 }, coins: 12, after: "rock-bottom" },
-  "old-goats": { title: "Old goats", map: "mountains1", goal: { "mountain-goat": 10, wolf: 5 }, coins: 11 },
-  "cry-wolf": { title: "Cry wolf", map: "mountains1", goal: { "mountain-goat": 20, wolf: 10 }, coins: 12, after: "old-goats" },
-  "leader-of-the-pack": { title: "Leader of the pack", map: "mountains1", goal: { "mountain-goat": 32, wolf: 16 }, coins: 13, after: "cry-wolf" },
-  "howl-at-the-moon": { title: "Howl at the moon", map: "mountains2", goal: { wolf: 10, eagle: 5 }, coins: 12 },
-  "eagle-eyed": { title: "Eagle-eyed", map: "mountains2", goal: { wolf: 20, eagle: 10 }, coins: 13, after: "howl-at-the-moon" },
-  "birds-of-prey": { title: "Birds of prey", map: "mountains2", goal: { wolf: 32, eagle: 16 }, coins: 14, after: "eagle-eyed" },
-  "snow-blind": { title: "Snow blind", map: "mountains3", goal: { eagle: 10, yeti: 5 }, coins: 13 },
-  "big-foot": { title: "Big foot", map: "mountains3", goal: { eagle: 20, yeti: 10 }, coins: 14, after: "snow-blind" },
-  "peak-season": { title: "Peak season", map: "mountains3", goal: { eagle: 32, yeti: 16 }, coins: 15, after: "big-foot" },
-  "sting-operation": { title: "Sting operation", map: "desert1", goal: { scorpion: 10, "sand-worm": 5 }, coins: 14 },
-  "shifting-sands": { title: "Shifting sands", map: "desert1", goal: { scorpion: 20, "sand-worm": 10 }, coins: 14, after: "sting-operation" },
-  "a-sting-in-the-tail": { title: "A sting in the tail", map: "desert1", goal: { scorpion: 32, "sand-worm": 16 }, coins: 16, after: "shifting-sands" },
-  "can-of-worms": { title: "Can of worms", map: "desert2", goal: { "sand-worm": 10, vulture: 5 }, coins: 14 },
-  "circling-overhead": { title: "Circling overhead", map: "desert2", goal: { "sand-worm": 20, vulture: 10 }, coins: 16, after: "can-of-worms" },
-  "dust-to-dust": { title: "Dust to dust", map: "desert2", goal: { "sand-worm": 32, vulture: 16 }, coins: 16, after: "circling-overhead" },
-  "picked-clean": { title: "Picked clean", map: "desert3", goal: { vulture: 10, "sand-worm": 5 }, coins: 16 },
-  "high-noon": { title: "High noon", map: "desert3", goal: { vulture: 20, "sand-worm": 10 }, coins: 16, after: "picked-clean" },
-  "lord-of-the-dunes": { title: "Lord of the dunes", map: "desert3", goal: { vulture: 32, "sand-worm": 16 }, coins: 18, after: "high-noon" },
+  "snail-season": { title: "Snail season", map: "plains1", goal: { "green-snail": 40 }, coins: 1, after: "more-snail-trouble" },
+  "deep-blue": { title: "Deep blue", map: "plains2", goal: { "blue-snail": 30, "red-snail": 20 }, coins: 2, after: "still-feeling-blue" },
+  "stumped-for-good": { title: "Stumped for good", map: "plains3", goal: { stump: 25, "red-snail": 20 }, coins: 2, after: "still-stumped" },
+  "lost-in-the-woods": { title: "Lost in the woods", map: "forest1", goal: { mushroom: 32, slime: 16 }, coins: 2, after: "deeper-into-the-woods" },
+  "horns-and-goo": { title: "Horns and goo", map: "forest2", goal: { "horned-mushroom": 10, "blue-slime": 5 }, coins: 2 },
+  "more-horns-and-goo": { title: "More horns and goo", map: "forest2", goal: { "horned-mushroom": 20, "blue-slime": 10 }, coins: 2, after: "horns-and-goo" },
+  "the-dark-woods": { title: "The dark woods", map: "forest2", goal: { "horned-mushroom": 32, "blue-slime": 16 }, coins: 3, after: "more-horns-and-goo" },
+  "monkey-business": { title: "Monkey business", map: "forest3", goal: { monkey: 10, snake: 5 }, coins: 2 },
+  "snakes-in-the-grass": { title: "Snakes in the grass", map: "forest3", goal: { monkey: 20, snake: 10 }, coins: 3, after: "monkey-business" },
+  "king-of-the-jungle": { title: "King of the jungle", map: "forest3", goal: { monkey: 32, snake: 16 }, coins: 4, after: "snakes-in-the-grass" },
+  "pinch-and-oink": { title: "Pinch and oink", map: "beach1", goal: { crab: 10, pig: 5 }, coins: 2 },
+  "snip-snap": { title: "Snip snap", map: "beach1", goal: { crab: 20, pig: 10 }, coins: 2, after: "pinch-and-oink" },
+  "hog-wash": { title: "Hog wash", map: "beach1", goal: { crab: 32, pig: 16 }, coins: 3, after: "snip-snap" },
+  "pretty-in-pink": { title: "Pretty in pink", map: "beach2", goal: { "ribboned-pig": 10, lobster: 5 }, coins: 2 },
+  "lobster-pot": { title: "Lobster pot", map: "beach2", goal: { "ribboned-pig": 20, lobster: 10 }, coins: 3, after: "pretty-in-pink" },
+  "shore-thing": { title: "Shore thing", map: "beach2", goal: { "ribboned-pig": 32, lobster: 16 }, coins: 4, after: "lobster-pot" },
+  "oh-deer": { title: "Oh deer", map: "highlands1", goal: { deer: 10, boar: 5 }, coins: 3 },
+  "tusks-and-antlers": { title: "Tusks and antlers", map: "highlands1", goal: { deer: 20, boar: 10 }, coins: 4, after: "oh-deer" },
+  "the-hills-are-alive": { title: "The hills are alive", map: "highlands1", goal: { deer: 32, boar: 16 }, coins: 4, after: "tusks-and-antlers" },
+  "boar-hunt": { title: "Boar hunt", map: "highlands2", goal: { boar: 10, hawk: 5 }, coins: 4 },
+  hawkeye: { title: "Hawkeye", map: "highlands2", goal: { boar: 20, hawk: 10 }, coins: 4, after: "boar-hunt" },
+  "eyes-on-the-skies": { title: "Eyes on the skies", map: "highlands2", goal: { boar: 32, hawk: 16 }, coins: 5, after: "hawkeye" },
+  "seeing-red": { title: "Seeing red", map: "highlands3", goal: { hawk: 10, bull: 5 }, coins: 4 },
+  "by-the-horns": { title: "By the horns", map: "highlands3", goal: { hawk: 20, bull: 10 }, coins: 5, after: "seeing-red" },
+  "top-of-the-world": { title: "Top of the world", map: "highlands3", goal: { hawk: 32, bull: 16 }, coins: 6, after: "by-the-horns" },
+  "bats-in-the-belfry": { title: "Bats in the belfry", map: "ruins1", goal: { bat: 10, skeleton: 5 }, coins: 5 },
+  "bone-dry": { title: "Bone dry", map: "ruins1", goal: { bat: 20, skeleton: 10 }, coins: 6, after: "bats-in-the-belfry" },
+  "skeleton-crew": { title: "Skeleton crew", map: "ruins1", goal: { bat: 32, skeleton: 16 }, coins: 7, after: "bone-dry" },
+  "under-wraps": { title: "Under wraps", map: "ruins2", goal: { skeleton: 10, mummy: 5 }, coins: 6 },
+  "bare-bones": { title: "Bare bones", map: "ruins2", goal: { skeleton: 20, mummy: 10 }, coins: 7, after: "under-wraps" },
+  "curse-of-the-tomb": { title: "Curse of the tomb", map: "ruins2", goal: { skeleton: 32, mummy: 16 }, coins: 7, after: "bare-bones" },
+  "set-in-stone": { title: "Set in stone", map: "ruins3", goal: { mummy: 10, "stone-golem": 5 }, coins: 7 },
+  "rock-bottom": { title: "Rock bottom", map: "ruins3", goal: { mummy: 20, "stone-golem": 10 }, coins: 7, after: "set-in-stone" },
+  "heart-of-stone": { title: "Heart of stone", map: "ruins3", goal: { mummy: 32, "stone-golem": 16 }, coins: 8, after: "rock-bottom" },
+  "old-goats": { title: "Old goats", map: "mountains1", goal: { "mountain-goat": 10, wolf: 5 }, coins: 7 },
+  "cry-wolf": { title: "Cry wolf", map: "mountains1", goal: { "mountain-goat": 20, wolf: 10 }, coins: 8, after: "old-goats" },
+  "leader-of-the-pack": { title: "Leader of the pack", map: "mountains1", goal: { "mountain-goat": 32, wolf: 16 }, coins: 9, after: "cry-wolf" },
+  "howl-at-the-moon": { title: "Howl at the moon", map: "mountains2", goal: { wolf: 10, eagle: 5 }, coins: 8 },
+  "eagle-eyed": { title: "Eagle-eyed", map: "mountains2", goal: { wolf: 20, eagle: 10 }, coins: 9, after: "howl-at-the-moon" },
+  "birds-of-prey": { title: "Birds of prey", map: "mountains2", goal: { wolf: 32, eagle: 16 }, coins: 9, after: "eagle-eyed" },
+  "snow-blind": { title: "Snow blind", map: "mountains3", goal: { eagle: 10, yeti: 5 }, coins: 9 },
+  "big-foot": { title: "Big foot", map: "mountains3", goal: { eagle: 20, yeti: 10 }, coins: 9, after: "snow-blind" },
+  "peak-season": { title: "Peak season", map: "mountains3", goal: { eagle: 32, yeti: 16 }, coins: 10, after: "big-foot" },
+  "sting-operation": { title: "Sting operation", map: "desert1", goal: { scorpion: 10, "sand-worm": 5 }, coins: 9 },
+  "shifting-sands": { title: "Shifting sands", map: "desert1", goal: { scorpion: 20, "sand-worm": 10 }, coins: 9, after: "sting-operation" },
+  "a-sting-in-the-tail": { title: "A sting in the tail", map: "desert1", goal: { scorpion: 32, "sand-worm": 16 }, coins: 11, after: "shifting-sands" },
+  "can-of-worms": { title: "Can of worms", map: "desert2", goal: { "sand-worm": 10, vulture: 5 }, coins: 9 },
+  "circling-overhead": { title: "Circling overhead", map: "desert2", goal: { "sand-worm": 20, vulture: 10 }, coins: 11, after: "can-of-worms" },
+  "dust-to-dust": { title: "Dust to dust", map: "desert2", goal: { "sand-worm": 32, vulture: 16 }, coins: 11, after: "circling-overhead" },
+  "picked-clean": { title: "Picked clean", map: "desert3", goal: { vulture: 10, "sand-worm": 5 }, coins: 11 },
+  "high-noon": { title: "High noon", map: "desert3", goal: { vulture: 20, "sand-worm": 10 }, coins: 11, after: "picked-clean" },
+  "lord-of-the-dunes": { title: "Lord of the dunes", map: "desert3", goal: { vulture: 32, "sand-worm": 16 }, coins: 12, after: "high-noon" },
   // The Caverns 1: one kind, so the two-kind goals' totals (15, 30 and 48), and The Desert 1's coins beside it.
-  "a-light-in-the-dark": { title: "A light in the dark", map: "caverns1", goal: { "glow-worm": 15 }, coins: 14 },
-  "follow-the-glow": { title: "Follow the glow", map: "caverns1", goal: { "glow-worm": 30 }, coins: 14, after: "a-light-in-the-dark" },
-  "deeper-still": { title: "Deeper still", map: "caverns1", goal: { "glow-worm": 48 }, coins: 16, after: "follow-the-glow" },
+  "a-light-in-the-dark": { title: "A light in the dark", map: "caverns1", goal: { "glow-worm": 15 }, coins: 9 },
+  "follow-the-glow": { title: "Follow the glow", map: "caverns1", goal: { "glow-worm": 30 }, coins: 9, after: "a-light-in-the-dark" },
+  "deeper-still": { title: "Deeper still", map: "caverns1", goal: { "glow-worm": 48 }, coins: 11, after: "follow-the-glow" },
+  // The Metro 1: one kind, as The Caverns 1, with The Caverns 4's coins beside it (after #971's cut).
+  "mind-the-gap": { title: "Mind the gap", map: "metro1", goal: { "tunnel-rat": 15 }, coins: 11 },
+  "rat-run": { title: "Rat run", map: "metro1", goal: { "tunnel-rat": 30 }, coins: 12, after: "mind-the-gap" },
+  "end-of-the-line": { title: "End of the line", map: "metro1", goal: { "tunnel-rat": 48 }, coins: 12, after: "rat-run" },
   // Three kinds: today's totals (15, 30, 48) in the map's own mix, three of the easiest to one of the hardest; the
   // coins are The Desert 2's and 3's beside them (docs/plains/plans/caverns.md, "What you win").
-  molehills: { title: "Molehills", map: "caverns2", goal: { "glow-worm": 8, mole: 5, "pale-newt": 2 }, coins: 14 },
-  "under-your-feet": { title: "Under your feet", map: "caverns2", goal: { "glow-worm": 15, mole: 10, "pale-newt": 5 }, coins: 16, after: "molehills" },
-  "the-burrows": { title: "The Burrows", map: "caverns2", goal: { "glow-worm": 24, mole: 16, "pale-newt": 8 }, coins: 16, after: "under-your-feet" },
-  "pale-and-blind": { title: "Pale and blind", map: "caverns3", goal: { "pale-newt": 8, "crystal-crab": 5, "boulder-bug": 2 }, coins: 16 },
-  "hard-shells": { title: "Hard shells", map: "caverns3", goal: { "pale-newt": 15, "crystal-crab": 10, "boulder-bug": 5 }, coins: 16, after: "pale-and-blind" },
-  "the-crystal-ring": { title: "The crystal ring", map: "caverns3", goal: { "pale-newt": 24, "crystal-crab": 16, "boulder-bug": 8 }, coins: 18, after: "hard-shells" },
-  "rolling-stones": { title: "Rolling stones", map: "caverns4", goal: { "boulder-bug": 8, "cave-wisp": 5, spiderling: 2 }, coins: 16 },
-  "will-o-the-wisp": { title: "Will o' the wisp", map: "caverns4", goal: { "boulder-bug": 15, "cave-wisp": 10, spiderling: 5 }, coins: 18, after: "rolling-stones" },
-  "the-spiders-hollow": { title: "The spider's hollow", map: "caverns4", goal: { "boulder-bug": 24, "cave-wisp": 16, spiderling: 8 }, coins: 18, after: "will-o-the-wisp" },
+  molehills: { title: "Molehills", map: "caverns2", goal: { "glow-worm": 8, mole: 5, "pale-newt": 2 }, coins: 9 },
+  "under-your-feet": { title: "Under your feet", map: "caverns2", goal: { "glow-worm": 15, mole: 10, "pale-newt": 5 }, coins: 11, after: "molehills" },
+  "the-burrows": { title: "The Burrows", map: "caverns2", goal: { "glow-worm": 24, mole: 16, "pale-newt": 8 }, coins: 11, after: "under-your-feet" },
+  "pale-and-blind": { title: "Pale and blind", map: "caverns3", goal: { "pale-newt": 8, "crystal-crab": 5, "boulder-bug": 2 }, coins: 11 },
+  "hard-shells": { title: "Hard shells", map: "caverns3", goal: { "pale-newt": 15, "crystal-crab": 10, "boulder-bug": 5 }, coins: 11, after: "pale-and-blind" },
+  "the-crystal-ring": { title: "The crystal ring", map: "caverns3", goal: { "pale-newt": 24, "crystal-crab": 16, "boulder-bug": 8 }, coins: 12, after: "hard-shells" },
+  "rolling-stones": { title: "Rolling stones", map: "caverns4", goal: { "boulder-bug": 8, "cave-wisp": 5, spiderling: 2 }, coins: 11 },
+  "will-o-the-wisp": { title: "Will o' the wisp", map: "caverns4", goal: { "boulder-bug": 15, "cave-wisp": 10, spiderling: 5 }, coins: 12, after: "rolling-stones" },
+  "the-spiders-hollow": { title: "The spider's hollow", map: "caverns4", goal: { "boulder-bug": 24, "cave-wisp": 16, spiderling: 8 }, coins: 12, after: "will-o-the-wisp" },
 } as const satisfies Record<string, QuestSpec>;
 export type QuestId = keyof typeof QUESTS;
 export const QUEST_IDS = Object.keys(QUESTS) as QuestId[];

@@ -280,6 +280,7 @@ describe("levels and EXP", () => {
       "cave-wisp": 1173,
       "spiderling": 1351,
       "crystal-spider": 8600,
+      "tunnel-rat": 1670,
     });
     expect(MONSTERS[GIANT_SNAIL_KIND].exp).toBeGreaterThan(5 * monsterExp(MONSTERS[GIANT_SNAIL_KIND].level));
   });
@@ -1043,7 +1044,7 @@ describe("what Convex accepts", () => {
 
   test("a room still on the numbers before the levelling review has its claims taken whole on every map (Convex deploys first)", () => {
     // Each map's best EXP a kill before the review: no map's went down, so no old-room ceiling is needed.
-    const before: Record<PlainsMap, number> = { plains1: 2, plains2: 7, plains3: 15, forest1: 22, forest2: 28, forest3: 40, beach1: 29, beach2: 35, highlands1: 57, highlands2: 69, highlands3: 92, ruins1: 115, ruins2: 168, ruins3: 2110, mountains1: 361, mountains2: 528, mountains3: 4600, desert1: 1369, desert2: 2205, desert3: 18900, outpost: 0, caverns1: 503, caverns2: 667, caverns3: 949, caverns4: 8600, cavecamp: 0 };
+    const before: Record<PlainsMap, number> = { plains1: 2, plains2: 7, plains3: 15, forest1: 22, forest2: 28, forest3: 40, beach1: 29, beach2: 35, highlands1: 57, highlands2: 69, highlands3: 92, ruins1: 115, ruins2: 168, ruins3: 2110, mountains1: 361, mountains2: 528, mountains3: 4600, desert1: 1369, desert2: 2205, desert3: 18900, outpost: 0, caverns1: 503, caverns2: 667, caverns3: 949, caverns4: 8600, cavecamp: 0, metro1: 1 };
     for (const map of PLAINS_MAPS) {
       const kills = 10;
       const after = acceptClaim(map, { level: 20, exp: 0, credit: kills, creditAt: T0, batch: 0 }, { batch: 1, exp: kills * before[map], kills, spoils: {}, died: false }, T0);
@@ -1135,7 +1136,9 @@ describe("quests", () => {
       for (const id of [next, last]) expect(questTargets(id)).toHaveLength(Math.min(2, kinds.size));
       expect(questCount(next)).toBeGreaterThan(questCount(first));
       expect(questCount(last)).toBeGreaterThan(questCount(next));
-      expect(QUESTS[next].coins).toBeGreaterThan(QUESTS[first].coins);
+      // The Forest 1 pays 2 / 2 / 2 since 15 Dec's 30% cut, rounded down (3 / 4 / 4 before).
+      if (map === "forest1") expect(QUESTS[next].coins).toBe(QUESTS[first].coins);
+      else expect(QUESTS[next].coins).toBeGreaterThan(QUESTS[first].coins);
       expect(QUESTS[last].coins).toBeGreaterThanOrEqual(QUESTS[next].coins);
       for (const id of questsOn(map)) {
         expect(QUESTS[id].coins).toBeLessThanOrEqual(30);
@@ -1183,6 +1186,7 @@ describe("quests", () => {
       caverns2: [21670, 26005, 31205],
       caverns3: [29885, 35865, 43035],
       caverns4: [42535, 51045, 61250],
+      metro1: [65130, 78155, 93785],
     };
     for (const map of PLAINS_MAPS) expect(questsOn(map).map(questExp), map).toEqual(table[map]);
     expect(questBarShare(1)).toBeCloseTo(0.72, 6);
@@ -1567,8 +1571,8 @@ describe("The Forest 1", () => {
   test("a two-kind quest counts each kind to its own goal, and becomes ready when both are met", () => {
     expect(questGoal("into-the-woods")).toBe("Beat 10 mushrooms and 5 slimes in The Forest 1");
     expect(questCount("into-the-woods")).toBe(15);
-    expect(QUESTS["into-the-woods"].coins).toBe(3);
-    expect(QUESTS["deeper-into-the-woods"]).toMatchObject({ goal: { mushroom: 20, slime: 10 }, coins: 4 });
+    expect(QUESTS["into-the-woods"].coins).toBe(2);
+    expect(QUESTS["deeper-into-the-woods"]).toMatchObject({ goal: { mushroom: 20, slime: 10 }, coins: 2 });
     const started = { "into-the-woods": { kills: 0, acceptedAt: 1 } };
     const some = questsAfterKills(started, { mushroom: 14, slime: 2, "green-snail": 3 });
     expect(some).toEqual({ quests: { "into-the-woods": { kills: 12, killsBy: { mushroom: 10, slime: 2 }, acceptedAt: 1 } }, ready: [] });

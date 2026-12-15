@@ -990,6 +990,10 @@ export const plains = {
   },
   stompRing: "#E0514F",
   stompFill: "rgba(224, 81, 79, 0.28)",
+  /** The Metro's signals: green while the line is clear, red from a train's warning until it has passed. */
+  signalGreen: "#5FD068",
+  signalRed: "#FF4B3E",
+  signalPost: "#2E3340",
   bossBannerBg: "rgba(24, 34, 30, 0.88)",
   bossBannerRim: "#F6D365",
   bossDot: "#F6D365",

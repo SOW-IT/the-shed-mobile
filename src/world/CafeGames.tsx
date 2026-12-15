@@ -863,7 +863,7 @@ const CafeSheet = ({
                 <Text style={[styles.warnSub, { color: c.onPrimary }]}>or you lose</Text>
               </Pressable>
             ) : null}
-            <CafeBoardView kind={kind} board={game.board} side={mine} near={mine} canMove={myTurn && !busy} onMove={onMove} size={boardSize} room={room - 300} calm={calm} winner={winner} names={watching ? names : undefined} />
+            <CafeBoardView kind={kind} board={game.board} side={mine} near={mine} canMove={myTurn && !busy} onMove={onMove} size={boardSize} room={room - 300} calm={calm} winner={winner} names={watching ? names : undefined} rival={them} />
             {result ? (
               <EndCard calm={calm} win={result.won}>
                 <View style={styles.result} accessibilityLiveRegion="polite" testID="cafe-result">

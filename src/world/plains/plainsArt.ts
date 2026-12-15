@@ -289,6 +289,14 @@ export const MONSTER_ART: Record<MonsterKind, MonsterArt> = {
     aspect: 1,
     width: 3.4,
   },
+  // A stand-in drawn by scripts/plains-metro-art.mjs until The Metro's painted art comes.
+  "tunnel-rat": {
+    source: require("../../../assets/images/plains/tunnel-rat.png") as ImageSourcePropType,
+    dying: require("../../../assets/images/plains/tunnel-rat-dying.png") as ImageSourcePropType,
+    aspect: 1,
+    width: 1.3,
+    eyes: { x: 0.19, y: 0.57, gap: 0 },
+  },
 };
 
 export const SPOIL_ASPECT = 139 / 160;
@@ -330,6 +338,7 @@ export const SPOIL_ART: Record<SpoilId, ImageSourcePropType> = {
   "bug-plate": require("../../../assets/images/plains/bug-plate.png") as ImageSourcePropType,
   "wisp-ember": require("../../../assets/images/plains/wisp-ember.png") as ImageSourcePropType,
   "spider-silk": require("../../../assets/images/plains/spider-silk.png") as ImageSourcePropType,
+  "chewed-ticket": require("../../../assets/images/plains/chewed-ticket.png") as ImageSourcePropType,
 };
 
 export const FOOT_SHADE = require("../../../assets/images/plains/foot-shade.png") as ImageSourcePropType;
@@ -380,6 +389,7 @@ export const FIELD_ART: Record<PlainsMap, ImageSourcePropType> = {
   caverns3: require("../../../assets/images/plains/field-caverns-3.jpg") as ImageSourcePropType,
   caverns4: require("../../../assets/images/plains/field-caverns-4.jpg") as ImageSourcePropType,
   cavecamp: require("../../../assets/images/plains/field-cave-camp.jpg") as ImageSourcePropType,
+  metro1: require("../../../assets/images/plains/field-metro-1.jpg") as ImageSourcePropType,
 };
 
 const CACTUS_ASPECT = 384 / 560;

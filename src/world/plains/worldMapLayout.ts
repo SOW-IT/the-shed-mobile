@@ -1,6 +1,12 @@
 import type { PlainsMap } from "../../../shared/plains";
 
-export type MapPlace = "garden" | PlainsMap;
+/**
+ * Maps not on the World map yet: The Metro, until Daniel says where its panel goes (the board has no sea left the size
+ * of one, docs/plains/plans/metro.md, "The World map"). You walk in from The Desert 3 meanwhile.
+ */
+export const OFF_MAP = ["metro1"] as const satisfies readonly PlainsMap[];
+export type MapPlace = "garden" | Exclude<PlainsMap, (typeof OFF_MAP)[number]>;
+export const isMapPlace = <P extends "garden" | PlainsMap>(place: P): place is Extract<P, MapPlace> => !(OFF_MAP as readonly string[]).includes(place);
 type At = { x: number; y: number };
 type Ground = "garden" | "plains" | "forest" | "beach" | "highlands" | "ruins" | "outpost" | "mountains" | "desert" | "caverns";
 /**
