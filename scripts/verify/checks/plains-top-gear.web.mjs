@@ -92,6 +92,8 @@ try {
   await page.getByTestId("plains-fields-close").click();
   const settings = (await page.getByTestId("plains-settings").getAttribute("aria-label")) ?? "";
   await expect(page, `the HUD's badge says ${TO_SPEND} points to spend, not ${CAP_POINTS} (got "${settings}")`, settings.includes(`${TO_SPEND} skill points to spend`));
+  const badge = (await page.getByTestId("plains-skills-badge").textContent()) ?? "";
+  await expect(page, `the HUD's visible badge reads ${TO_SPEND} (got "${badge}")`, badge.trim() === String(TO_SPEND));
   await expect(page, `the Lv. ${CAP} Mage holds the Railsteel staff in The Plains 1`, await shown(page.getByTestId(`plains-me-sword-${TOP_STAFF}`)));
   await fighterShot("fighter-railsteel");
   await opaque(page, "plains-bars");
@@ -127,6 +129,8 @@ try {
   await page.getByTestId("world-me").waitFor({ state: "attached" });
 
   await page.getByTestId("world-title").click();
+  // The Garden's progress query loads after the menu opens; wait for its count, then read the label whatever it says.
+  await page.getByTestId("world-menu-skills").filter({ hasText: /Skills \(\d+\)/ }).waitFor().catch(() => {});
   const menuSkills = (await page.getByTestId("world-menu-skills").textContent()) ?? "";
   await expect(page, `the menu's badge reads Skills (${TO_SPEND}) (got "${menuSkills}")`, menuSkills.includes(`Skills (${TO_SPEND})`));
   await page.getByTestId("world-menu-skills").click();
