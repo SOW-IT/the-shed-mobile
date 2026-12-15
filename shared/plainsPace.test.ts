@@ -62,9 +62,14 @@ const minutesAt = (level: number, on: PlainsMap = mapFor(level)) => {
   return expToNext(level) / ((exp * 60_000) / ms);
 };
 
-const PACED_UNTIL = MAX_LEVEL;
-/** The Desert's levels, hunting on the main road: from its first map's to the cap. */
+/**
+ * Paced as far as there are maps to hunt on: the top of the highest band. Since 15 Dec the cap (75) is above it, until
+ * The Metro's maps come (docs/plains/plans/metro.md, "Build plan"); each of them takes this further by itself.
+ */
+const PACED_UNTIL = Math.max(...HUNTING_MAPS.map((map) => PLAINS[map].recommended[1] ?? 0));
+/** The Desert's levels, hunting on the main road: from its first map's to the end of The Caverns 4's band. */
 const DESERT_FROM = 50;
+const DESERT_TO = 65;
 const minutes = Array.from({ length: PACED_UNTIL - 1 }, (_, i) => minutesAt(i + 1));
 const growth = (level: number) => minutes[level - 1] / minutes[level - 2];
 const total = (from: number, to: number) => minutes.slice(from - 1, to - 1).reduce((a, b) => a + b, 0);
@@ -120,7 +125,7 @@ describe("the levelling pace, hunting on the right map", () => {
   });
 
   test("The Desert to the cap: Lv. 48, 49 and 51 to 64 each take longer than the level before, by at most 10%, a new map included (Daniel: every level a bit longer than the last, never a jump); Lv. 60, with its new weapon, no more than 59 and at most 3% less", () => {
-    for (let level = 48; level < MAX_LEVEL; level++) {
+    for (let level = 48; level < DESERT_TO; level++) {
       if (level === DESERT_FROM || level === LAST_WEAPON_LEVEL) continue;
       expect(growth(level), `Lv. ${level}`).toBeGreaterThan(1.005);
       expect(growth(level), `Lv. ${level}`).toBeLessThanOrEqual(1.1);
@@ -130,8 +135,12 @@ describe("the levelling pace, hunting on the right map", () => {
   });
 
   test("Lv. 50 to 65 is about 11 hours, as long as Lv. 30 to 50 (Daniel, 13 Dec: the cap goes up to 65)", () => {
-    expect(total(DESERT_FROM, MAX_LEVEL) / 60).toBeGreaterThan(10.5);
-    expect(total(DESERT_FROM, MAX_LEVEL) / 60).toBeLessThan(12);
+    expect(total(DESERT_FROM, DESERT_TO) / 60).toBeGreaterThan(10.5);
+    expect(total(DESERT_FROM, DESERT_TO) / 60).toBeLessThan(12);
+  });
+
+  test("paced to Lv. 65, the top of The Caverns 4, below the cap of 75 until The Metro's maps come (Daniel, 15 Dec: \"go for it\")", () => {
+    expect([PACED_UNTIL, MAX_LEVEL]).toEqual([DESERT_TO, 75]);
   });
 
   test("below Lv. 11 each level takes 10% to 30% longer than the last, a new map included", () => {

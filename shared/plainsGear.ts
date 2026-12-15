@@ -8,7 +8,7 @@ type Range = { min: number; max: number };
  * `unsold`: no shop sells it and no monster drops it at random; one boss gives it (the Crystal helmet, the Crystal
  * Spider's own prize). It still sells back, for `price` halved, as anything does.
  */
-export type GearSpec = { slot: GearSlot; name: string; level: number; price: number; tier: 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10; damage?: Range; defence?: number; job?: Job; unsold?: true };
+export type GearSpec = { slot: GearSlot; name: string; level: number; price: number; tier: 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11; damage?: Range; defence?: number; job?: Job; unsold?: true };
 export type GearCatalogue = Readonly<Record<string, GearSpec>>;
 
 export const GEAR = {
@@ -40,6 +40,11 @@ export const GEAR = {
   "sunfang-dagger": { slot: "sword", name: "Sunfang dagger", level: 60, price: 600, tier: 3, damage: { min: 89, max: 100 }, job: "rogue" },
   "sunforged-greatsword": { slot: "sword", name: "Sunforged greatsword", level: 60, price: 600, tier: 3, damage: { min: 89, max: 100 }, job: "warrior" },
   "sunfire-staff": { slot: "sword", name: "Sunfire staff", level: 60, price: 600, tier: 3, damage: { min: 89, max: 100 }, job: "mage" },
+  // The Lv. 70 weapons for The Metro (docs/plains/plans/metro.md, "What you win"): #876's rule, width 12 and gap 8.
+  "railsteel-bow": { slot: "sword", name: "Railsteel bow", level: 70, price: 900, tier: 3, damage: { min: 108, max: 120 }, job: "archer" },
+  "railsteel-dagger": { slot: "sword", name: "Railsteel dagger", level: 70, price: 900, tier: 3, damage: { min: 108, max: 120 }, job: "rogue" },
+  "railsteel-greatsword": { slot: "sword", name: "Railsteel greatsword", level: 70, price: 900, tier: 3, damage: { min: 108, max: 120 }, job: "warrior" },
+  "railsteel-staff": { slot: "sword", name: "Railsteel staff", level: 70, price: 900, tier: 3, damage: { min: 108, max: 120 }, job: "mage" },
   "leather-cap": { slot: "helmet", name: "Leather cap", level: 1, price: 10, tier: 0, defence: 1 },
   "bronze-helmet": { slot: "helmet", name: "Bronze helmet", level: 3, price: 15, tier: 1, defence: 2 },
   "iron-helmet": { slot: "helmet", name: "Iron helmet", level: 6, price: 25, tier: 2, defence: 3 },
@@ -53,6 +58,7 @@ export const GEAR = {
   // The Crystal Spider's own prize (docs/plains/plans/caverns.md, "Picked", 7): it sells for what a Sunforged helmet
   // does, and worn in The Caverns your own light reaches further (CAVE_REACH.helmet).
   "crystal-helmet": { slot: "helmet", name: "Crystal helmet", level: 65, price: 280, tier: 10, defence: 20, unsold: true },
+  "railsteel-helmet": { slot: "helmet", name: "Railsteel helmet", level: 70, price: 390, tier: 11, defence: 21 },
   "padded-tunic": { slot: "body", name: "Padded tunic", level: 1, price: 15, tier: 0, defence: 2 },
   "bronze-mail": { slot: "body", name: "Bronze mail", level: 3, price: 20, tier: 1, defence: 3 },
   "iron-mail": { slot: "body", name: "Iron mail", level: 6, price: 30, tier: 2, defence: 5 },
@@ -63,6 +69,7 @@ export const GEAR = {
   "obsidian-plate": { slot: "body", name: "Obsidian plate", level: 40, price: 180, tier: 7, defence: 16 },
   "dragonscale-plate": { slot: "body", name: "Dragonscale plate", level: 50, price: 260, tier: 8, defence: 19 },
   "sunforged-plate": { slot: "body", name: "Sunforged plate", level: 60, price: 370, tier: 9, defence: 23 },
+  "railsteel-plate": { slot: "body", name: "Railsteel plate", level: 70, price: 520, tier: 11, defence: 27 },
 } as const satisfies Record<string, GearSpec>;
 
 export type GearId = keyof typeof GEAR;

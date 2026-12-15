@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { basicDps, GIANT_SNAIL_KIND, isBossKind, MAX_LEVEL, MONSTERS, type MonsterKind } from "./plains";
+import { basicDps, GIANT_SNAIL_KIND, HUNTING_MAPS, isBossKind, MONSTERS, PLAINS, type MonsterKind } from "./plains";
 import { BARE, GEAR, GEAR_IDS, swordDamage, type GearId, type GearSpec } from "./plainsGear";
 import { basicShareOf, critChanceOf, critMultiplierOf, JOB_IDS, JOB_MIN_LEVEL, type Job } from "./plainsJobs";
 
@@ -49,7 +49,7 @@ const averageHits = (level: number, foe: MonsterKind) => {
 describe("basic hits to kill a monster around your level", () => {
   test("the yardstick: a Lv. 47 player fights the scorpion, a Lv. 50 one the glow-worm (The Caverns 1), a Lv. 35 one the stone golem, with the Lv. 40, 50 and 30 weapons; from Lv. 52 the sand worm, The Caverns' pale newt at 53 and crystal crab at 56, the vulture at 57, the boulder bug from 58, the cave wisp at 61 and the spiderling from 63, with the Lv. 60 weapon from 60", () => {
     expect([5, 15, 25, 35, 47, 50, 52, 53, 56, 57, 58, 61, 63, 65].map(foeOf)).toEqual(["red-snail", "ribboned-pig", "bat", "stone-golem", "scorpion", "glow-worm", "sand-worm", "pale-newt", "crystal-crab", "vulture", "boulder-bug", "cave-wisp", "spiderling", "spiderling"]);
-    expect([5, 15, 35, 47, 50, 59, 60].map((level) => bestWeapon(level, level < JOB_MIN_LEVEL ? "beginner" : "warrior"))).toEqual(["bronze-sword", "apprentice-greatsword", "champion-greatsword", "warlord-greatsword", "dragonslayer-greatsword", "dragonslayer-greatsword", "sunforged-greatsword"]);
+    expect([5, 15, 35, 47, 50, 59, 60, 69, 70].map((level) => bestWeapon(level, level < JOB_MIN_LEVEL ? "beginner" : "warrior"))).toEqual(["bronze-sword", "apprentice-greatsword", "champion-greatsword", "warlord-greatsword", "dragonslayer-greatsword", "dragonslayer-greatsword", "sunforged-greatsword", "sunforged-greatsword", "railsteel-greatsword"]);
   });
 
   test.each([5, 15, 25, 35, 47, 50, 52, 55, 57, 60, 65])("Lv. %i: every class kills a monster of its level in 4 to 12 basic hits", (level) => {
@@ -69,8 +69,12 @@ describe("basic hits to kill a monster around your level", () => {
   });
 
   // Lv. 10 is the one level below: the class weapon you just got makes a mushroom 4 or 5 hits (4.75 on average), as before.
-  test("at every level from 11 to the cap, 65, the average class kills a monster of its level in 5 to 10 basic hits", () => {
-    for (let level = JOB_MIN_LEVEL + 1; level <= MAX_LEVEL; level++) {
+  // To the top of the highest map's band, 65: the cap is 75 from 15 Dec, but there is nothing of Lv. 66 to 75 to fight
+  // until The Metro's maps come, each of which takes this further by itself (docs/plains/plans/metro.md).
+  const topBand = Math.max(...HUNTING_MAPS.map((map) => PLAINS[map].recommended[1] ?? 0));
+  test("at every level from 11 to the top of the highest map, 65, the average class kills a monster of its level in 5 to 10 basic hits", () => {
+    expect(topBand).toBe(65);
+    for (let level = JOB_MIN_LEVEL + 1; level <= topBand; level++) {
       const hits = averageHits(level, foeOf(level));
       expect(hits, `Lv. ${level}`).toBeGreaterThanOrEqual(5);
       expect(hits, `Lv. ${level}`).toBeLessThanOrEqual(10);

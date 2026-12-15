@@ -2861,6 +2861,34 @@ shape of its own.
   more checks (`-desert`, `-sink`). `plains-desert` walks from The Desert 1 to The Desert 2 with `walkToGate` instead
   of steering at the gate's dot on the minimap.
 
+## Level cap 75 and the Railsteel gear as built (15 Dec 2026, `feat/plains-level-cap-75`)
+
+The Metro's first build PR (docs/plains/plans/metro.md, on #959: "Raising the cap to 75" and "What you win"), from
+Daniel's "go for it" to its round 1, 15 Dec 1:02pm. No new map, monster or skill: The Metro's maps follow in their own PRs.
+
+- **The cap** (`MAX_LEVEL`): 75 (was 65). EXP at the cap is still dropped. Someone saved at Lv. 65 keeps the level with
+  an empty bar that now fills. The bar keeps growing 9% a level: 335,550 at Lv. 65 to 728,779 at 74, 5,097,990 EXP
+  from 65 to 75.
+- **Nowhere of Lv. 66 to 75 to hunt yet.** Until The Metro 1 comes, someone past 65 hunts The Caverns 4 and The Desert
+  3, and each level gets slower. The pace test and the damage curve test now run to the top of the highest map's band
+  (65 today), not to the cap, so each Metro map takes them on to 75 by itself.
+- **Class points**: 68 at Lv. 75; 60 fill a class, so from Lv. 67 the rest have nothing to buy (the plan's "Picked" 1).
+  The "points waiting" badge (`jobSkillsWaiting`) now counts only the ranks a class can still buy, so a Lv. 70 Mage
+  with all three skills at the top sees 30, not 33, and nothing once everything is full.
+- **The Railsteel gear** (`GEAR`): the Railsteel bow, dagger, greatsword and staff, Lv. 70, Damage 108-120, 900 coins
+  (#876's rule: width 12, gap 8, half as much again); the Railsteel helmet, Lv. 70, Defence 21, 390 coins; and the
+  Railsteel plate, Defence 27, 520 coins. Together they take 30 to 45% of an on-level touch, as every set does. A new
+  metal, tier 11, a blued steel (`tierMetal`); each class weapon a look of its own at size 1.4, with a red gem and a glow.
+  Daniel Kim and Wilfred in The Lantern Camp sell it by level, with no code; `gearDropsAt` drops it from Lv. 65 monsters,
+  which come with The Metro (the Crystal Spider, Lv. 66, drops by its own list).
+- **Older apps**: as at the cap's last rise. The HUD reads the room's level and says "Lv. 70", the EXP bar reads "Top"
+  from 65, the Skills card, World map and quest list read the level as 65 (58 points), and a Railsteel piece is missing
+  from its Bag and drawn as the Starter sword or no armour. The room and Convex use the real level and gear, so nothing
+  is lost.
+- **Schema**: none. No Convex function added, removed or renamed.
+- **Checks**: `plains-top-gear` is now a Lv. 75 Mage in Railsteel with the Railsteel staff and 68 points, who also owns
+  Sunforged and the Sunfire staff; its iOS half is the same flow on the same seed.
+
 ## Next agent: start here
 
 1. **PR 1 and PR 2 are fully decided** (rounds 1 to 4, 3 Dec 2026). Build from the statuses above, not the recommendations: where they differ, the status wins.
