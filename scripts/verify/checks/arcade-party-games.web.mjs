@@ -55,6 +55,8 @@ try {
   for (const { game, name } of PARTY) {
     await expect(`the arcade lists ${name}`, shows(arcade.getByTestId(`games-open-${game}`)));
   }
+  // The last party game in sight, for the screenshot.
+  await arcade.getByTestId(`games-open-${PARTY[PARTY.length - 1].game}`).scrollIntoViewIfNeeded();
   await page.screenshot({ path: `${OUT}/arcade-party-games.png` });
 
   for (const { game, name, setup } of PARTY) {
