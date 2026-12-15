@@ -2,7 +2,7 @@
 // The Metro 3 (docs/plains/plans/metro.md, build plan, 3): a Lv. 71 Warrior the World puts back in The Metro 3, where
 // the seed last saw it (it isn't on the World map yet). One live line with a signal at each end, a siding either side
 // with two carriages parked on each (solid), track crickets and rust centipedes about and a drain eel in each of the
-// four grates; a cricket leaps at the Warrior; and a train on the line, warned of and passing. The run ends in The
+// four grates; a train on the line, warned of and passing; then a cricket leaps at the Warrior. The run ends in The
 // Metro 3, so the World keeps the fighter there for the next.
 import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
@@ -128,8 +128,25 @@ try {
   await expect(page, `an eel in each grate (${eels.length} eels)`, eels.length === 4 && ground.drains.every((drain) => eelBy(eels, drain, IN_GRATE)));
   await page.screenshot({ path: `${OUT}/plains-metro-3.png` });
 
-  // A cricket only leaps at whoever it chases, so: up to the nearest one, strike it, and step back out to 2 to 5 units
-  // (its leap's minRange and triggerRange), where it leaps (its ring on the ground, then it lands).
+  // A train first, while nothing chases the Warrior (a monster here chases only once struck): back to the platform by the
+  // way in, off the line.
+  await expect(page, "walked back to the way in", walkTo(page, { x: ground.gates[0].x + 2, z: ground.gates[0].z }, minusZ));
+  const trainBy = (await seen(page)).now + TRAIN_WITHIN_MS;
+  while ((await seen(page)).trains["0"] === undefined && (await seen(page)).now < trainBy && !(await seen(page)).me.dead) await stepWith(page, []);
+  const warned = (await seen(page)).trains["0"] !== undefined;
+  await expect(page, "a train on the line was warned of within 40 seconds", warned);
+  if (warned) {
+    await page.getByTestId("plains-signal-0-start-red").waitFor({ state: "attached" });
+    await page.getByTestId("plains-train-lane-0").waitFor({ state: "attached" });
+    await page.screenshot({ path: `${OUT}/plains-metro-3-warning.png` });
+    await page.getByTestId("plains-train-0").waitFor({ state: "attached", timeout: PASSES_WITHIN_MS });
+    await page.screenshot({ path: `${OUT}/plains-metro-3-train.png` });
+  }
+  await page.waitForFunction(() => window.seen.trains["0"] === undefined, null, { timeout: PASSES_WITHIN_MS }).catch(() => {});
+
+  // Then a cricket's leap, last, so the crickets it strikes chase the Warrior only for the end of the run (with a melee
+  // leap as well as their touch, a 40 s train wait among them beat it in CI on #976). A cricket only leaps at whoever it
+  // chases, so: up to the nearest one, strike it, and step back (it leaps at any range up to its triggerRange).
   const nearestCricket = (now) =>
     now.monsters
       .filter((m) => m.kind === "track-cricket")
@@ -162,23 +179,8 @@ try {
   }
   if (leapt) await page.screenshot({ path: `${OUT}/plains-metro-3-leap.png` });
   await expect(page, "a track cricket leapt at the Warrior", leapt);
-
-  // Back to the platform by the way in, off the line, for a train.
-  await expect(page, "walked back to the way in", walkTo(page, { x: ground.gates[0].x + 2, z: ground.gates[0].z }, minusZ));
-  // The crickets it struck still chase it: it waits drinking (stepWith drinks under DRINK_BELOW_HP), not just waiting.
-  const trainBy = (await seen(page)).now + TRAIN_WITHIN_MS;
-  while ((await seen(page)).trains["0"] === undefined && (await seen(page)).now < trainBy && !(await seen(page)).me.dead) await stepWith(page, []);
-  const warned = (await seen(page)).trains["0"] !== undefined;
-  await expect(page, "a train on the line was warned of within 40 seconds", warned);
-  if (warned) {
-    await page.getByTestId("plains-signal-0-start-red").waitFor({ state: "attached" });
-    await page.getByTestId("plains-train-lane-0").waitFor({ state: "attached" });
-    await page.screenshot({ path: `${OUT}/plains-metro-3-warning.png` });
-    await page.getByTestId("plains-train-0").waitFor({ state: "attached", timeout: PASSES_WITHIN_MS });
-    await page.screenshot({ path: `${OUT}/plains-metro-3-train.png` });
-  }
-  await page.waitForFunction(() => window.seen.trains["0"] === undefined, null, { timeout: PASSES_WITHIN_MS }).catch(() => {});
   await expect(page, "the Warrior is still standing at the end (it drank while monsters chased it)", (await seen(page)).me.dead === false);
+
   // Ends here, in The Metro 3, so the World keeps the fighter here for the next run.
 } catch (error) {
   failures.push(failureLine(error));
@@ -189,5 +191,5 @@ try {
 }
 
 for (const failure of failures) console.log(`✘ ${failure}`);
-console.log(failures.length === 0 ? "Plains metro 3: The Metro 3 has one live line with its signals, four parked carriages, crickets, centipedes and an eel in each of four drain grates; a cricket leaps at the Warrior; a train is warned of and passes." : `${failures.length} check(s) failed.`);
+console.log(failures.length === 0 ? "Plains metro 3: The Metro 3 has one live line with its signals, four parked carriages, crickets, centipedes and an eel in each of four drain grates; a train is warned of and passes; a cricket leaps at the Warrior." : `${failures.length} check(s) failed.`);
 process.exit(failures.length === 0 ? 0 : 1);
