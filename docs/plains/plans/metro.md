@@ -257,6 +257,9 @@ Agreed 15 Dec ("go for it"). One PR each, in order:
 3. The Metro 2 and 3. As built: The Metro 2 alone (`DESIGN.md`, "The Metro 2 as built"), The Metro 3 the next PR, a
    map a PR as The Caverns went. The lamp moth has 18,000 HP and the drain eel 19,000 for the pace rule; the moth
    doesn't circle lamps (there are none yet); the two lines' trains take turns, one every 10 to 15 s between them.
+   The Metro 3 (`DESIGN.md`, "The Metro 3 as built"): the track cricket has 25,000 HP and the rust centipede 26,500
+   for the pace rule; the cricket's leap is a move of its own (`leap`), not a lunge with a ring; the centipede "bites
+   twice" as two short charges; it doesn't chirp between leaps yet.
 4. The Metro 4 and the Runaway Engine.
 
 ## Round 1: questions (15 Dec 2026)

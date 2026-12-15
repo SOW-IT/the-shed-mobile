@@ -10,6 +10,10 @@
 //   drain-eel*.png      the drain eel out on the floor and beaten, and drain-eel-eyes.png its eyes over the water in its
 //                       grate (drawn while it is under, `buried`); eel-fin.png its spoil.
 //   metro-train-down.png the train on a north-south line, seen from above and in front.
+//   field-metro-3.jpg   The Metro 3's field: its live line, a siding either side ending in buffer stops, the carriages
+//                       parked on them (the room's blocks that stand on a siding) and its four drain grates.
+//   track-cricket*.png  the track cricket, standing and beaten; cricket-wing.png its spoil.
+//   rust-centipede*.png the rust centipede, standing and beaten; rusty-segment.png its spoil.
 //   node scripts/plains-metro-art.mjs
 import { writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -80,8 +84,31 @@ const metroField = (map) => {
     const platformEdges = [top - 10, bottom].map((y) => `<rect x="0" y="${y}" width="${W}" height="10" fill="${EDGE}"/>`).join("");
     return `<rect x="0" y="${top}" width="${W}" height="${deep}" fill="${BALLAST}"/>${sleepers}${rails}${platformEdges}${mouth(px(art.minX) + 40)}${mouth(px(art.maxX) - 40)}`;
   });
+  // A siding (The Metro 3): a line no train runs on, a buffer stop at each end instead of a tunnel.
+  const sidings = (spec.sidings ?? []).map((siding) => {
+    const top = pz(siding.minZ);
+    const bottom = pz(siding.maxZ);
+    const deep = bottom - top;
+    const sleepers = Array.from({ length: Math.ceil(art.maxX - art.minX) }, (_, n) => `<rect x="${px(art.minX + n + 0.35)}" y="${top + deep * 0.12}" width="${PICTURE_SCALE.across * 0.3}" height="${deep * 0.76}" fill="${SLEEPER}"/>`).join("");
+    const rails = [0.3, 0.7].map((share) => `<rect x="0" y="${top + deep * share - 4}" width="${W}" height="8" fill="${RAIL}" stroke="${INK}" stroke-width="2"/>`).join("");
+    const stop = (x) => `<rect x="${x - 18}" y="${top + deep * 0.15}" width="36" height="${deep * 0.7}" rx="6" fill="#d9483b" stroke="${INK}" stroke-width="5"/><path d="M${x - 18} ${top + deep * 0.35} h36 M${x - 18} ${top + deep * 0.65} h36" stroke="#f4f1ea" stroke-width="8"/>`;
+    return `<rect x="0" y="${top}" width="${W}" height="${deep}" fill="${BALLAST}" opacity="0.85"/>${sleepers}${rails}${stop(px(edges.minX) + 30)}${stop(px(edges.maxX) - 30)}`;
+  });
+  const onSiding = (block) => (spec.sidings ?? []).some((siding) => block.minZ >= siding.minZ - 0.01 && block.maxZ <= siding.maxZ + 0.01);
+  // A parked carriage, seen from above: its roof, a red stripe down each side, vents along the middle.
+  const carriages = blocks
+    .filter((block) => block.shape === "box" && onSiding(block))
+    .map((block) => {
+      const left = px(block.minX);
+      const right = px(block.maxX);
+      const top = pz(block.minZ);
+      const bottom = pz(block.maxZ);
+      const vents = Array.from({ length: 4 }, (_, n) => `<rect x="${left + ((right - left) * (n + 0.6)) / 4.2}" y="${(top + bottom) / 2 - 12}" width="${(right - left) / 9}" height="24" rx="4" fill="#bdb6a8" stroke="${INK}" stroke-width="3"/>`).join("");
+      return `<rect x="${left}" y="${top}" width="${right - left}" height="${bottom - top}" rx="18" fill="#e8e3d8" stroke="${INK}" stroke-width="6"/><rect x="${left + 10}" y="${top + 8}" width="${right - left - 20}" height="12" fill="#d9483b" stroke="none"/><rect x="${left + 10}" y="${bottom - 20}" width="${right - left - 20}" height="12" fill="#d9483b" stroke="none"/>${vents}`;
+    })
+    .join("");
   const walls = blocks
-    .filter((block) => block.shape === "box")
+    .filter((block) => block.shape === "box" && !onSiding(block))
     .map((block) => {
       const left = px(Math.max(block.minX, art.minX - 1));
       const right = px(Math.min(block.maxX, art.maxX + 1));
@@ -121,7 +148,7 @@ const metroField = (map) => {
     .join("");
   // The x lines first, so a north-south line's rails cross over them where they meet.
   const drawn = [...lines.filter((_, i) => spec.tracks[i].along === "x"), ...lines.filter((_, i) => spec.tracks[i].along === "z")];
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}"><rect width="${W}" height="${H}" fill="${WALL_DARK}"/>${back}${ground}${drawn.join("")}${drains}${stairs}${walls}</svg>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}"><rect width="${W}" height="${H}" fill="${WALL_DARK}"/>${back}${ground}${sidings.join("")}${drawn.join("")}${drains}${stairs}${walls}${carriages}</svg>`;
   return { svg, width: W, height: H };
 };
 
@@ -172,6 +199,27 @@ const trainDown = () => {
   return { svg: sprite(`${roof(10)}${roof(540)}${face}`, W, H), width: W, height: H };
 };
 
+const cricket = (beaten) =>
+  sprite(
+    beaten
+      ? `<ellipse cx="128" cy="206" rx="70" ry="24" fill="#6c8a3c"/><path d="M80 200 l-30 30 M170 200 l34 28" stroke-width="8"/><circle cx="68" cy="196" r="20" fill="#6c8a3c"/>${shut(66, 194)}`
+      : `<path d="M150 150 L206 82 L236 210" fill="none" stroke="#4f6a2a" stroke-width="12"/><path d="M60 170 Q80 112 150 118 Q206 126 214 172 Q140 196 60 170 Z" fill="#7da04a"/><path d="M90 140 Q140 96 206 150" fill="#9fbf62"/><circle cx="60" cy="150" r="28" fill="#7da04a"/><circle cx="48" cy="142" r="8" fill="#2b2740" stroke="none"/><path d="M40 128 Q20 70 4 60 M52 124 Q44 66 34 50" fill="none" stroke-width="4"/><path d="M80 184 l-10 34 M118 188 l-4 30" stroke-width="7"/>`,
+  );
+const wing = spoil(`<path d="M20 110 Q40 30 140 24 Q120 80 40 120 Z" fill="#c9e09a"/><path d="M30 108 Q70 64 132 32 M44 114 Q80 86 120 60" fill="none" stroke-width="4"/>`);
+const centipede = (beaten) => {
+  const body = (y, curl) => Array.from({ length: 7 }, (_, n) => {
+    const x = 44 + n * 28;
+    const cy = y + Math.sin(n * curl) * 10;
+    return `<path d="M${x} ${cy + 18} l-6 22 M${x} ${cy + 18} l6 22" stroke-width="5"/><ellipse cx="${x}" cy="${cy}" rx="18" ry="20" fill="${n % 2 ? "#a45a2c" : "#b8692f"}"/>`;
+  }).join("");
+  return sprite(
+    beaten
+      ? `${body(206, 0.2)}<circle cx="30" cy="202" r="20" fill="#8a4824"/>${shut(28, 200)}`
+      : `${body(170, 0.9)}<circle cx="28" cy="160" r="24" fill="#8a4824"/><circle cx="20" cy="152" r="6" fill="#f4e04d"/><path d="M12 170 l-10 12 M24 176 l-2 16" stroke-width="5"/><path d="M20 140 Q6 110 -2 104 M32 138 Q30 106 24 96" fill="none" stroke-width="4"/>`,
+  );
+};
+const segment = spoil(`<ellipse cx="80" cy="74" rx="56" ry="40" fill="#b8692f"/><path d="M40 60 Q80 40 120 60 M44 88 Q80 104 116 88" fill="none" stroke="#8a4824" stroke-width="6"/><circle cx="62" cy="66" r="5" fill="#d9a05a" stroke="none"/><circle cx="98" cy="80" r="4" fill="#d9a05a" stroke="none"/>`);
+
 const PICTURES = [
   { name: "field-metro-1.jpg", ...metroField("metro1") },
   { name: "tunnel-rat.png", svg: rat(false), width: 256, height: 256 },
@@ -187,6 +235,13 @@ const PICTURES = [
   { name: "drain-eel-eyes.png", svg: eelEyes, width: 256, height: 256 },
   { name: "eel-fin.png", svg: fin, width: 160, height: 139 },
   { name: "metro-train-down.png", ...trainDown() },
+  { name: "field-metro-3.jpg", ...metroField("metro3") },
+  { name: "track-cricket.png", svg: cricket(false), width: 256, height: 256 },
+  { name: "track-cricket-dying.png", svg: cricket(true), width: 256, height: 256 },
+  { name: "cricket-wing.png", svg: wing, width: 160, height: 139 },
+  { name: "rust-centipede.png", svg: centipede(false), width: 256, height: 256 },
+  { name: "rust-centipede-dying.png", svg: centipede(true), width: 256, height: 256 },
+  { name: "rusty-segment.png", svg: segment, width: 160, height: 139 },
 ];
 // `--only name,name` draws just those, so a new map's pictures don't redraw (and change the bytes of) the ones already in.
 const only = process.argv.includes("--only") ? process.argv[process.argv.indexOf("--only") + 1].split(",") : null;

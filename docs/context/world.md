@@ -320,9 +320,10 @@ The underground railway under The Desert, for levels 65 to 75, reached down
 **stairs** at The Desert 3's north-west into The Metro 1 (Lv. 65-67, tunnel
 rats). Its maps are station platforms with a **line** across them that
 **trains** run along. The Metro 2 (Lv. 67-70, "The Junction") has two lines
-crossing, whose trains take turns, and **drain grates**. The Metro 3 and 4 and
-its boss, the Runaway Engine, come later (docs/plains/plans/metro.md). Not on
-the World map yet.
+crossing, whose trains take turns, and **drain grates**. The Metro 3 (Lv. 70-73,
+"The Depot") has one line and a **siding** either side of it, with track
+crickets and rust centipedes. The Metro 4 and its boss, the Runaway Engine, come
+later (docs/plains/plans/metro.md). Not on the World map yet.
 _Avoid_: subway, underground, tube (as its name)
 
 **Train**:
@@ -331,10 +332,17 @@ and its lane shows red 2.5 seconds before it comes out of its tunnel. It hits
 whoever stands in the lane once: a fifth of your HP, never the last of it, and
 you are thrown off the line; a monster loses 30%, and one it finishes pays
 whoever hurt it most.
-_Avoid_: carriage, tram, subway car
+_Avoid_: carriage (a parked one, on a **siding**), tram, subway car
+
+**Siding**:
+Rails in The Metro 3 that no train runs on, with a buffer stop at each end and
+two **carriages** parked on each. A carriage is solid: you walk round it, and a
+monster can't leap or lunge through it. A rust centipede runs fast on a siding
+as on a line.
+_Avoid_: dead line, spur
 
 **Drain grate**:
-A square of bars in a Metro platform's floor (The Metro 2 has three), home to
+A square of bars in a Metro platform's floor (The Metro 2 has three, The Metro 3 four), home to
 one **drain eel**. In its grate the eel can't be hit; it lunges out at anyone
 within 3 units, lies on the floor for 2 seconds, then slides back in. A beaten
 eel comes back to its own grate, and eels aren't counted among a map's monsters.

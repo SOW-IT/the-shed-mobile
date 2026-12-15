@@ -285,6 +285,8 @@ describe("levels and EXP", () => {
       "tunnel-rat": 1670,
       "lamp-moth": 1923,
       "drain-eel": 2064,
+      "track-cricket": 2377,
+      "rust-centipede": 2551,
     });
     expect(MONSTERS[GIANT_SNAIL_KIND].exp).toBeGreaterThan(5 * monsterExp(MONSTERS[GIANT_SNAIL_KIND].level));
   });
@@ -1048,7 +1050,7 @@ describe("what Convex accepts", () => {
 
   test("a room still on the numbers before the levelling review has its claims taken whole on every map (Convex deploys first)", () => {
     // Each map's best EXP a kill before the review: no map's went down, so no old-room ceiling is needed.
-    const before: Record<PlainsMap, number> = { plains1: 2, plains2: 7, plains3: 15, forest1: 22, forest2: 28, forest3: 40, beach1: 29, beach2: 35, highlands1: 57, highlands2: 69, highlands3: 92, ruins1: 115, ruins2: 168, ruins3: 2110, mountains1: 361, mountains2: 528, mountains3: 4600, desert1: 1369, desert2: 2205, desert3: 18900, outpost: 0, caverns1: 503, caverns2: 667, caverns3: 949, caverns4: 8600, cavecamp: 0, metro1: 1, metro2: 1 };
+    const before: Record<PlainsMap, number> = { plains1: 2, plains2: 7, plains3: 15, forest1: 22, forest2: 28, forest3: 40, beach1: 29, beach2: 35, highlands1: 57, highlands2: 69, highlands3: 92, ruins1: 115, ruins2: 168, ruins3: 2110, mountains1: 361, mountains2: 528, mountains3: 4600, desert1: 1369, desert2: 2205, desert3: 18900, outpost: 0, caverns1: 503, caverns2: 667, caverns3: 949, caverns4: 8600, cavecamp: 0, metro1: 1, metro2: 1, metro3: 1 };
     for (const map of PLAINS_MAPS) {
       const kills = 10;
       const after = acceptClaim(map, { level: 20, exp: 0, credit: kills, creditAt: T0, batch: 0 }, { batch: 1, exp: kills * before[map], kills, spoils: {}, died: false }, T0);
@@ -1192,6 +1194,7 @@ describe("quests", () => {
       cavecamp: [],
       metro1: [128010, 153615, 184340],
       metro2: [152090, 182510, 219010],
+      metro3: [196965, 236355, 283625],
     };
     for (const map of PLAINS_MAPS) expect(questsOn(map).map(questExp), map).toEqual(table[map]);
     expect(questBarShare(1)).toBeCloseTo(0.9, 6);
@@ -1677,7 +1680,7 @@ test("every signpost offers as many quests as levels its area spans, never under
   expect(counts).toEqual({
     plains1: 3, plains2: 3, plains3: 3, forest1: 3, forest2: 3, forest3: 3, beach1: 3, beach2: 3, highlands1: 3, highlands2: 3, highlands3: 3,
     ruins1: 4, ruins2: 4, ruins3: 4, mountains1: 4, mountains2: 4, mountains3: 4, desert1: 5, desert2: 5, desert3: 5,
-    caverns1: 3, caverns2: 5, caverns3: 5, caverns4: 5, metro1: 3, metro2: 3,
+    caverns1: 3, caverns2: 5, caverns3: 5, caverns4: 5, metro1: 3, metro2: 3, metro3: 3,
   });
 });
 

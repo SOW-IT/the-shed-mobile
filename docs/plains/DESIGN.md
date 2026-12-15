@@ -3016,6 +3016,43 @@ with The Metro 3 the next PR, as The Caverns came a map at a time. The plan's "A
   slides back, and watches a train on each line in turn. Its iOS half photographs The Metro 2 every 2.5 s for 35 s.
   Both end in The Metro 2, so the next run starts there.
 
+## The Metro 3 as built (16 Dec 2026, `feat/plains-metro-3`)
+
+The rest of PR 3 of `docs/plains/plans/metro.md`'s build plan, after The Metro 2 (#975).
+
+- **The map** (`metro3`, "The Metro 3", "The Depot", Lv. 70-73): 34 by 20 (`drawnLayout`, round 1). One live line across
+  the middle (`tracks`: `trackAcross` at plan z 8.75), and a siding either side of it (`MapSpec.sidings`, plan z 2 and
+  15) that no train runs on, with two parked carriages on each: the room's four blocks, so solid, and cover (a lunge or a
+  leap can't pass one, `clearWay`). Four drain grates. In from The Metro 2's new east gate on its north-east platform,
+  arriving on the west; its own way on east to The Metro 4 comes with that map. 20 kills a minute at most, no trees.
+  Off the World map with The Metro 1 and 2 (`OFF_MAP`).
+- **The track cricket** (Lv. 71, 25,000 HP, touch 145-161, 2,377 EXP): `gait: "leap"`, and a new move, a `leap`
+  (`MoveKind`): a ring where you stand, 0.9 s, then it springs to it in an arc (0.45 s, 175-195) and lands there, from
+  2 to 5 units off. It runs along like a burrow (`runsAlong`) and needs a clear way, so it never leaps over a carriage.
+  Phones draw a crouch, then an arc (`leapPose`). Spoil: Cricket wing.
+- **The rust centipede** (Lv. 72, 26,500 HP, touch 147-163, 2,551 EXP): `MonsterSpec.rails`, `{ on: 1.8, off: 0.75 }`:
+  its walk is 1.8 times as fast on a line or a siding and 0.75 times on the platform (`groundPace`), so it comes at you
+  down the rails. It bites twice: a short charge (2.5 units, 120-135) and a second straight after (`chain`). Spoil: Rusty
+  segment.
+- **HP**: the plan's 7.5 basic hits sketch made Lv. 70 15% quicker than Lv. 69, with the Railsteel weapon, past the pace
+  rule's 3% (Lv. 70 isn't one of the weapon levels allowed a jump). At 25,000 and 26,500 every level from 65 to 75 is
+  within 3% quicker and 10% longer than the last (0.986 at Lv. 70), Lv. 65 to 75 is 9.8 hours, and the average class
+  takes 9.75 hits on the cricket at Lv. 71 and the centipede at 72, 9.25 at 73.
+- **Quests** at its signpost: "Leap of faith" (10 crickets, 5 centipedes), "Off the rails" (20, 10) and "Shunting yard"
+  (32, 16), 14 coins each (one step up The Metro 2's ladder, then both cuts), EXP 196,965, 236,355 and 283,625. Three:
+  it spans 3 levels.
+- **Light**: `depot-light.png` (`scripts/plains-light.mjs`, "depot"), a row over each platform between a siding and the
+  line, measured on the field picture (its back wall takes its top).
+- **Older apps**: their bundle has no `metro3`, so The Metro 2's east gate isn't drawn for them and their own `portalAt`
+  never travels through it. The `leap` move and `rails` live only in Metro 3 rooms, which they never join.
+- **Stand-in art** (`scripts/plains-metro-art.mjs --only ...`): the field (the sidings with buffer stops, the carriages
+  seen from above), the cricket and the centipede (standing and beaten), Cricket wing and Rusty segment.
+- **Schema**: none. `metro3` joins `PLACES`, `FIELD_PLACES` and `PORTALS`.
+- **Checks**: `plains-metro-3` (web) starts a seeded Lv. 71 Warrior in The Metro 3 (`METRO_THREE_LAST`), sees the line's
+  signal, four carriages off the line, the three kinds and an eel in each of four grates, walks toward a cricket until
+  one leaps, and watches a train warned of and passing. Its iOS half photographs The Metro 3 every 2.5 s for 35 s. Both
+  end in The Metro 3.
+
 ## Next agent: start here
 
 1. **PR 1 and PR 2 are fully decided** (rounds 1 to 4, 3 Dec 2026). Build from the statuses above, not the recommendations: where they differ, the status wins.

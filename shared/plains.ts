@@ -50,7 +50,7 @@ import { drawnLayout, FENCE_Z, FIELD_TOP, FIRST_LAYOUT, INWARD, type GateSide, t
 import { clampToBox, clearWay, glide, groundShare, isBlocked, outOfBlocks, reachPastBlocks, wayRound } from "./plainsGround";
 import { FOUNTAIN_EVERY_MS, healingSpotAt, healPerTick } from "./plainsFountain";
 
-export const PLAINS_MAPS = ["plains1", "plains2", "plains3", "forest1", "forest2", "forest3", "beach1", "beach2", "highlands1", "highlands2", "highlands3", "ruins1", "ruins2", "ruins3", "mountains1", "mountains2", "mountains3", "desert1", "desert2", "desert3", "outpost", "caverns1", "caverns2", "caverns3", "caverns4", "cavecamp", "metro1", "metro2"] as const;
+export const PLAINS_MAPS = ["plains1", "plains2", "plains3", "forest1", "forest2", "forest3", "beach1", "beach2", "highlands1", "highlands2", "highlands3", "ruins1", "ruins2", "ruins3", "mountains1", "mountains2", "mountains3", "desert1", "desert2", "desert3", "outpost", "caverns1", "caverns2", "caverns3", "caverns4", "cavecamp", "metro1", "metro2", "metro3"] as const;
 export type PlainsMap = (typeof PLAINS_MAPS)[number];
 export const isPlainsMap = (place: unknown): place is PlainsMap => (PLAINS_MAPS as readonly unknown[]).includes(place);
 
@@ -168,7 +168,7 @@ const MOST_MONSTERS = 24;
 /** `ground`: the map's walkable ground against the first layout's (`groundShare`), so monsters stand as near each other on a map of any size. */
 export const monsterCount = (people: number, ground = 1) => Math.min(MOST_MONSTERS, Math.round(Math.min(MAX_MONSTERS, 6 + 2 * Math.max(1, people)) * ground));
 
-export type MonsterKind = "green-snail" | "blue-snail" | "red-snail" | "stump" | "mushroom" | "slime" | "giant-snail" | "horned-mushroom" | "blue-slime" | "monkey" | "snake" | "crab" | "pig" | "ribboned-pig" | "lobster" | "deer" | "boar" | "hawk" | "bull" | "giant-monkey" | "giant-bull" | "bat" | "skeleton" | "mummy" | "stone-golem" | "golem-king" | "mountain-goat" | "wolf" | "eagle" | "yeti" | "great-yeti" | "scorpion" | "sand-worm" | "vulture" | "sand-wyrm" | "glow-worm" | "mole" | "pale-newt" | "crystal-crab" | "boulder-bug" | "cave-wisp" | "spiderling" | "crystal-spider" | "tunnel-rat" | "lamp-moth" | "drain-eel";
+export type MonsterKind = "green-snail" | "blue-snail" | "red-snail" | "stump" | "mushroom" | "slime" | "giant-snail" | "horned-mushroom" | "blue-slime" | "monkey" | "snake" | "crab" | "pig" | "ribboned-pig" | "lobster" | "deer" | "boar" | "hawk" | "bull" | "giant-monkey" | "giant-bull" | "bat" | "skeleton" | "mummy" | "stone-golem" | "golem-king" | "mountain-goat" | "wolf" | "eagle" | "yeti" | "great-yeti" | "scorpion" | "sand-worm" | "vulture" | "sand-wyrm" | "glow-worm" | "mole" | "pale-newt" | "crystal-crab" | "boulder-bug" | "cave-wisp" | "spiderling" | "crystal-spider" | "tunnel-rat" | "lamp-moth" | "drain-eel" | "track-cricket" | "rust-centipede";
 export const GIANT_SNAIL_KIND: MonsterKind = "giant-snail";
 export const GIANT_MONKEY_KIND: MonsterKind = "giant-monkey";
 export const GIANT_BULL_KIND: MonsterKind = "giant-bull";
@@ -219,7 +219,7 @@ export const STOMP_RADIUS = 2.4;
  */
 type StompSpec = { windupMs: number; radius: number; triggerRange: number; damage: { min: number; max: number }; knockback: number; gapMs: { min: number; max: number }; again?: { windupMs: number } };
 export const classQuestExp = () => Math.round(questBar(10) / 2);
-export type SpoilId = "green-snail-shell" | "blue-snail-shell" | "red-snail-shell" | "tree-branch" | "mushroom-cap" | "slime-gel" | "mushroom-horn" | "blue-slime-gel" | "banana" | "snake-skin" | "crab-claw" | "truffle" | "pink-ribbon" | "lobster-tail" | "antler" | "boar-tusk" | "hawk-feather" | "bull-horn" | "bat-wing" | "old-bone" | "linen-wrap" | "golem-core" | "goat-horn" | "wolf-pelt" | "eagle-talon" | "yeti-fur" | "scorpion-stinger" | "worm-tooth" | "vulture-talon" | "glow-sac" | "mole-claw" | "newt-tail" | "crystal-shard" | "bug-plate" | "wisp-ember" | "spider-silk" | "chewed-ticket" | "moth-dust" | "eel-fin";
+export type SpoilId = "green-snail-shell" | "blue-snail-shell" | "red-snail-shell" | "tree-branch" | "mushroom-cap" | "slime-gel" | "mushroom-horn" | "blue-slime-gel" | "banana" | "snake-skin" | "crab-claw" | "truffle" | "pink-ribbon" | "lobster-tail" | "antler" | "boar-tusk" | "hawk-feather" | "bull-horn" | "bat-wing" | "old-bone" | "linen-wrap" | "golem-core" | "goat-horn" | "wolf-pelt" | "eagle-talon" | "yeti-fur" | "scorpion-stinger" | "worm-tooth" | "vulture-talon" | "glow-sac" | "mole-claw" | "newt-tail" | "crystal-shard" | "bug-plate" | "wisp-ember" | "spider-silk" | "chewed-ticket" | "moth-dust" | "eel-fin" | "cricket-wing" | "rusty-segment";
 type Gait = "glide" | "hop" | "bounce" | "leap" | "slither" | "scuttle" | "trot" | "wiggle" | "bound" | "inch" | "dart" | "float" | "scurry" | "flutter";
 
 /**
@@ -228,7 +228,7 @@ type Gait = "glide" | "hop" | "bounce" | "leap" | "slither" | "scuttle" | "trot"
  * the monster `reach` units at you along a lane `radius` wide; a throw lands a projectile in a ring `radius` wide
  * where you stood. Walk or Dash out of the mark to dodge it.
  */
-export type MoveKind = "lunge" | "throw" | "charge" | "dive" | "barrage" | "star" | "avalanche" | "breath" | "burrow" | "screech" | "drop";
+export type MoveKind = "lunge" | "throw" | "charge" | "dive" | "barrage" | "star" | "avalanche" | "breath" | "burrow" | "screech" | "drop" | "leap";
 type Gap = { readonly min: number; readonly max: number };
 /**
  * `minRange`: the move is only made on someone at least this far off (the Giant Monkey's charge). `shots`: a barrage,
@@ -277,7 +277,8 @@ export type MoveSpec = {
 /** A screech (the Crystal Spider's lights out) marks nothing: it hurts nobody. */
 export const markShape = (kind: MoveKind) => (kind === "lunge" || kind === "charge" ? "lane" : kind === "breath" ? "cone" : kind === "avalanche" ? "lanes" : kind === "screech" ? "none" : "ring");
 /** Moves that carry the monster from its spot to `to` in flight; the breath and the avalanche leave it standing. */
-const runsAlong = (kind: MoveKind) => kind === "lunge" || kind === "charge" || kind === "dive" || kind === "burrow";
+/** A leap (the track cricket) carries it through the air to its ring, as a burrow carries the sand worm under the ground. */
+const runsAlong = (kind: MoveKind) => kind === "lunge" || kind === "charge" || kind === "dive" || kind === "burrow" || kind === "leap";
 
 /**
  * An avalanche's lanes (the Great Yeti, Daniel 9 Dec: "boulders roll down the field in lanes you dodge, with a warning
@@ -396,6 +397,12 @@ type MonsterSpec = {
    * it comes back to its own grate the usual RESPAWN_MS after it is beaten (docs/plains/plans/metro.md, "Monsters").
    */
   drain?: true;
+  /**
+   * How its walk speed changes with the ground (the rust centipede): `on` times as fast on a map's rails (`tracks` and
+   * `sidings`), `off` times anywhere else (docs/plains/plans/metro.md, "Monsters": "runs fast along the rails, slowly on
+   * concrete").
+   */
+  rails?: { on: number; off: number };
 };
 /**
  * About every `everyMs` it screeches (`screech`, its wind-up the screech): every lit crystal goes dark, everyone's own
@@ -1127,6 +1134,37 @@ export const MONSTERS: Record<MonsterKind, MonsterSpec> = {
     drain: true,
     move: { kind: "lunge", windupMs: 800, flightMs: 250, gapMs: { min: 2500, max: 4000 }, triggerRange: 3, reach: 3, radius: 0.8, damage: { min: 170, max: 190 }, knockback: 1.2 },
   },
+  // The Metro 3: it leaps 2 to 5 units in an arc and lands on you (a ring where it will land, 0.9 s), and can't leap
+  // over a carriage (docs/plains/plans/metro.md, "Monsters").
+  "track-cricket": {
+    name: "Track cricket",
+    plural: "track crickets",
+    level: 71,
+    hp: 25000,
+    touch: { min: 145, max: 161 },
+    exp: monsterExp(71),
+    wanderSpeed: WALK_SPEED * 0.4,
+    chaseSpeed: WALK_SPEED * 0.75,
+    spoil: { id: "cricket-wing", chance: 0.025 },
+    gait: "leap",
+    move: { kind: "leap", windupMs: 900, flightMs: 450, gapMs: { min: 3000, max: 5000 }, triggerRange: 5, minRange: 2, reach: 5, radius: 1.1, damage: { min: 175, max: 195 }, knockback: 1.0 },
+  },
+  // The Metro 3 and 4: fast along the rails and slow on the platforms (`rails`), so it comes at you down the line; it
+  // bites twice (a short charge, then another).
+  "rust-centipede": {
+    name: "Rust centipede",
+    plural: "rust centipedes",
+    level: 72,
+    hp: 26500,
+    touch: { min: 147, max: 163 },
+    exp: monsterExp(72),
+    wanderSpeed: WALK_SPEED * 0.35,
+    chaseSpeed: WALK_SPEED * 0.6,
+    spoil: { id: "rusty-segment", chance: 0.025 },
+    gait: "slither",
+    rails: { on: 1.8, off: 0.75 },
+    move: { kind: "charge", windupMs: 700, flightMs: 250, gapMs: { min: 3000, max: 5000 }, triggerRange: 2.8, reach: 2.5, radius: 0.7, damage: { min: 120, max: 135 }, knockback: 0.8, recoverMs: 400, chain: { count: 2, windupMs: 300 } },
+  },
 };
 
 /** Every special move a monster picks from: a boss's list, or the one move of a monster that has one. */
@@ -1229,6 +1267,13 @@ const FLUTTER_ROCK = 6;
 
 const gaitPhase = (period: number, id: number, now: number) => (((now + id * 173) % period) + period) % period / period;
 
+/** Whether a spot is on a map's rails: a line or a siding. */
+const onRails = (map: PlainsMap, p: Spot) => [...(PLAINS[map].tracks ?? []), ...(PLAINS[map].sidings ?? [])].some((t) => p.x >= t.minX && p.x <= t.maxX && p.z >= t.minZ && p.z <= t.maxZ);
+/** How a monster's ground changes its walk (`MonsterSpec.rails`): 1 for any without. */
+export const groundPace = (map: PlainsMap, m: Pick<Monster, "kind" | "x" | "z">) => {
+  const rails = MONSTERS[m.kind].rails;
+  return rails ? (onRails(map, m) ? rails.on : rails.off) : 1;
+};
 export const gaitPace = (kind: MonsterKind, id: number, now: number) => {
   const gait = MONSTERS[kind].gait;
   if (gait === "hop") return gaitPhase(HOP_MS, id, now) < HOP_AIR ? 1 / HOP_AIR : 0;
@@ -1330,6 +1375,8 @@ export const SPOILS: Record<SpoilId, { name: string }> = {
   "chewed-ticket": { name: "Chewed ticket" },
   "moth-dust": { name: "Moth dust" },
   "eel-fin": { name: "Eel fin" },
+  "cricket-wing": { name: "Cricket wing" },
+  "rusty-segment": { name: "Rusty segment" },
   "vulture-talon": { name: "Vulture talon" },
 };
 export const SPOIL_NAMES = Object.fromEntries(Object.entries(SPOILS).map(([id, spoil]) => [id, spoil.name])) as Record<SpoilId, string>;
@@ -1405,6 +1452,8 @@ type MapSpec = {
   tracks?: readonly Track[];
   /** The Metro's drain grates, where drain eels live, one to each (docs/plains/plans/metro.md, "Monsters"). */
   drains?: readonly Spot[];
+  /** The Metro 3's sidings: rails no train runs on, where carriages stand. Drawn in the field; the rust centipede runs fast on them. */
+  sidings?: readonly Track[];
 };
 
 /**
@@ -1481,6 +1530,11 @@ const METRO_1 = drawnLayout({ round: 1, w: 30, d: 16, boxes: [[0, 0, 6, 4], [24,
  * drain grates (docs/plains/plans/metro/layouts.mjs).
  */
 const METRO_2 = drawnLayout({ round: 1, w: 34, d: 20, boxes: [[0, 16, 5, 4], [29, 0, 5, 4], [0, 0, 5, 3.5], [29, 16.5, 5, 3.5]] });
+/**
+ * The Metro 3, "The Depot": one live line across the middle and a siding either side of it, two parked carriages on each
+ * (solid, cover from a leap or a lunge), and four drain grates (docs/plains/plans/metro.md, "The maps").
+ */
+const METRO_3 = drawnLayout({ round: 1, w: 34, d: 20, boxes: [[6, 2.1, 8, 2.3], [20, 2.1, 8, 2.3], [9, 15.1, 8, 2.3], [23, 15.1, 8, 2.3]] });
 /** An oval of deep snow, `rx` across and `rz` up and down from its middle. */
 type SnowPatch = Spot & { rx: number; rz: number };
 type ShutGate = Spot & { title: string; note: string; closed: string };
@@ -2031,14 +2085,32 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     recommended: [67, 70],
     monsters: ["tunnel-rat", "tunnel-rat", "tunnel-rat", "lamp-moth", "lamp-moth"],
     start: METRO_2.at(2.6, 6),
-    // Back west to The Metro 1. The way on east to The Metro 3 comes with it (docs/plains/plans/metro.md, "Build plan").
-    portals: [{ to: "metro1", ...METRO_2.at(0.8, 6), side: "W", title: "The Metro 1" }],
+    // Back west to The Metro 1, and on east to The Metro 3 from the north-east platform.
+    portals: [
+      { to: "metro1", ...METRO_2.at(0.8, 6), side: "W", title: "The Metro 1" },
+      { to: "metro3", ...METRO_2.at(33.2, 6), side: "E", title: "The Metro 3" },
+    ],
     signpost: { ...METRO_2.at(4.4, 7), quests: "metro2" },
     trees: [],
     maxKillsPerMinute: 20,
     // Two lines crossing in the middle; their trains take turns (`runTrains`).
     tracks: [trackAcross(METRO_2, 8.75), trackDown(METRO_2, 15.75)],
     drains: [METRO_2.at(9, 15), METRO_2.at(25, 4.5), METRO_2.at(24, 15.5)],
+  },
+  metro3: {
+    title: "The Metro 3",
+    layout: METRO_3.layout,
+    recommended: [70, 73],
+    monsters: ["track-cricket", "track-cricket", "rust-centipede"],
+    start: METRO_3.at(2.6, 6.5),
+    // Back west to The Metro 2. The way on east to The Metro 4 comes with it (docs/plains/plans/metro.md, "Build plan").
+    portals: [{ to: "metro2", ...METRO_3.at(0.8, 6.5), side: "W", title: "The Metro 2" }],
+    signpost: { ...METRO_3.at(4.4, 7.2), quests: "metro3" },
+    trees: [],
+    maxKillsPerMinute: 20,
+    tracks: [trackAcross(METRO_3, 8.75)],
+    sidings: [trackAcross(METRO_3, 2), trackAcross(METRO_3, 15)],
+    drains: [METRO_3.at(14.5, 6.5), METRO_3.at(30, 6.5), METRO_3.at(5.5, 13), METRO_3.at(21, 13)],
   },
 };
 
@@ -5321,7 +5393,7 @@ const pickMove = (m: Monster, target: Spot, distance: number, now: number, map: 
   // Never a lunge, a charge or a burrow at someone behind a block: it walks round to them instead. A burrow runs
   // under the sand in a straight line, and the phone draws it sliding there: under The Desert 1's oasis or a mesa's
   // corner it would cross water and rock (Fable on #958).
-  const can = inRange.filter((spec) => (markShape(spec.kind) !== "lane" && spec.kind !== "burrow") || clearWay(PLAINS[map].layout, m, target));
+  const can = inRange.filter((spec) => (markShape(spec.kind) !== "lane" && spec.kind !== "burrow" && spec.kind !== "leap") || clearWay(PLAINS[map].layout, m, target));
   if (can.length < 2) return can[0];
   return can[Math.min(can.length - 1, Math.floor(hashShare(`pick:${m.id}:${now}`) * can.length))];
 };
@@ -5340,7 +5412,7 @@ const closeIn = (field: Field, m: Monster, target: Fighter | undefined, dt: numb
   }
   const to = inKeep(keep, target);
   m.moving = Math.hypot(to.x - m.x, to.z - m.z) > TOUCH_RANGE * 0.6;
-  if (m.moving) walkRound(m, to, MONSTERS[m.kind].chaseSpeed * gaitPace(m.kind, m.id, field.now) * dt, field.map, false, keep);
+  if (m.moving) walkRound(m, to, MONSTERS[m.kind].chaseSpeed * gaitPace(m.kind, m.id, field.now) * groundPace(field.map, m) * dt, field.map, false, keep);
   // A crystal crab scuttles sideways and keeps its shell to whoever it chases, walking or not.
   if (MONSTERS[m.kind].shell === "front" && Math.hypot(target.x - m.x, target.z - m.z) > 1e-6) m.heading = Math.atan2(target.x - m.x, target.z - m.z);
 };
@@ -5354,7 +5426,7 @@ const keepAway = (field: Field, m: Monster, target: Fighter, away: number, dt: n
   const out = distance > 1e-6 ? { x: (m.x - target.x) / distance, z: (m.z - target.z) / distance } : facing(m.heading);
   const to = inBounds(inKeep(keep, { x: target.x + out.x * away, z: target.z + out.z * away }), field.map);
   m.moving = Math.abs(distance - away) > KEEP_AWAY_SLACK && Math.hypot(to.x - m.x, to.z - m.z) > KEEP_AWAY_SLACK;
-  if (m.moving) walkRound(m, to, MONSTERS[m.kind].chaseSpeed * gaitPace(m.kind, m.id, field.now) * dt, field.map, false, keep);
+  if (m.moving) walkRound(m, to, MONSTERS[m.kind].chaseSpeed * gaitPace(m.kind, m.id, field.now) * groundPace(field.map, m) * dt, field.map, false, keep);
   if (distance > 1e-6) m.heading = Math.atan2(target.x - m.x, target.z - m.z);
 };
 const KEEP_AWAY_SLACK = 0.5;
@@ -5628,7 +5700,7 @@ const moveMonster = (field: Field, m: Monster, dt: number, events: FieldEvent[])
     m.wanderTo = inBounds(inKeep(keepOf(field, m), from), field.map);
   }
   m.moving = true;
-  if (walkRound(m, m.wanderTo, spec.wanderSpeed * gaitPace(m.kind, m.id, field.now) * dt, field.map, false, keepOf(field, m))) {
+  if (walkRound(m, m.wanderTo, spec.wanderSpeed * gaitPace(m.kind, m.id, field.now) * groundPace(field.map, m) * dt, field.map, false, keepOf(field, m))) {
     m.wanderTo = null;
     m.moving = false;
     m.restUntil = field.now + between(field, 1000, 3500);
@@ -5954,6 +6026,10 @@ export const QUESTS = {
   "moths-to-the-lamp": { title: "Moths to the lamp", map: "metro2", goal: { "tunnel-rat": 9, "lamp-moth": 6 }, coins: 12 },
   "change-here": { title: "Change here", map: "metro2", goal: { "tunnel-rat": 18, "lamp-moth": 12 }, coins: 12, after: "moths-to-the-lamp" },
   "all-change": { title: "All change", map: "metro2", goal: { "tunnel-rat": 29, "lamp-moth": 19 }, coins: 13, after: "change-here" },
+  // The Metro 3: its two listed kinds, two crickets to each centipede (the drain eels aren't listed).
+  "leap-of-faith": { title: "Leap of faith", map: "metro3", goal: { "track-cricket": 10, "rust-centipede": 5 }, coins: 14 },
+  "off-the-rails": { title: "Off the rails", map: "metro3", goal: { "track-cricket": 20, "rust-centipede": 10 }, coins: 14, after: "leap-of-faith" },
+  "shunting-yard": { title: "Shunting yard", map: "metro3", goal: { "track-cricket": 32, "rust-centipede": 16 }, coins: 14, after: "off-the-rails" },
   // Three kinds: today's totals (15, 30, 48) in the map's own mix, three of the easiest to one of the hardest; the
   // coins are The Desert 2's and 3's beside them (docs/plains/plans/caverns.md, "What you win").
   molehills: { title: "Molehills", map: "caverns2", goal: { "glow-worm": 8, mole: 5, "pale-newt": 2 }, coins: 5 },

@@ -143,6 +143,22 @@ export const burrowPose = (wound: number, flown: number): MovePose => {
   return { lean: 0, sx: 1.3 - 0.4 * burst, sy: 0.06 + 1.14 * burst, shiftX: 0, lift: 0.3 * burst };
 };
 
+/** A leap (the track cricket): it crouches as it winds up, then springs up in an arc and lands with a squash. */
+export const leapPose = (wound: number, flown: number): MovePose => {
+  "worklet";
+  const w = clamp01(wound);
+  const f = clamp01(flown);
+  if (w === 0 && f === 0) return { lean: 0, sx: 1, sy: 1, shiftX: 0, lift: 0 };
+  if (w < 1) {
+    const crouch = easeInOut(w);
+    return { lean: -6 * crouch, sx: 1 + 0.12 * crouch, sy: 1 - 0.2 * crouch, shiftX: 0, lift: 0 };
+  }
+  if (f >= 1) return { lean: 0, sx: 1, sy: 1, shiftX: 0, lift: 0 };
+  const arc = Math.sin(f * Math.PI);
+  const land = f > 0.85 ? (f - 0.85) / 0.15 : 0;
+  return { lean: 10 - 20 * f, sx: 0.94 + 0.12 * land, sy: 1.08 - 0.16 * land, shiftX: 0, lift: 1.0 * arc };
+};
+
 export const stompPose = (stomp: number): MovePose => {
   "worklet";
   const s = clamp01(stomp);
@@ -189,5 +205,7 @@ export const movePoseOf = (moveKind: MoveKind | null, windup: number | null, flo
       return stompPose(windup);
     case "drop":
       return { lean: 0, sx: 1, sy: 1, shiftX: 0, lift: 0 };
+    case "leap":
+      return leapPose(windup, f);
   }
 };
