@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { CURRENT_GAME_VERSION, SCORE_LIMITS, scoreProblem } from "../../../shared/games";
+import { GLIDER_V3 } from "./gliderTuning";
 import {
   autoHold,
   blend,
@@ -139,15 +140,17 @@ describe("Swoop's hills", () => {
 });
 
 describe("each world is harder than the last", () => {
-  test("difficulty follows a pure logarithmic curve from day 1 through day 8 (1× old day 10) to a 3× plateau at day 32", () => {
+  test("difficulty follows a logarithmic curve with no top: an eighth harder than before, and still rising past day 32", () => {
     const steps = (pick: (world: number) => number, from: number, to: number) =>
       Array.from({ length: to - from }, (_, i) => pick(from + i + 1) - pick(from + i));
-    const diffs = steps(difficulty, 1, 32);
+    const diffs = steps(difficulty, 1, 200);
     expect(diffs.every((d) => d > 0)).toBe(true);
-    // Purely logarithmic: strictly positive and strictly decreasing increments from day 1 to day 32.
+    // Logarithmic: strictly positive and strictly decreasing increments, with no plateau.
     for (let i = 1; i < diffs.length; i++) expect(diffs[i]).toBeLessThan(diffs[i - 1]);
-    // Plateaus cleanly from day 32 onward.
-    for (const world of [33, 40, 60]) expect(difficulty(world)).toBeCloseTo(difficulty(32), 9);
+    // Until Dec 2026 day 8 was 9 steps and day 32 the top, at 27; "slightly harder" is an eighth more.
+    expect(difficulty(8) - difficulty(1)).toBeCloseTo(9 * 1.125, 1);
+    expect(difficulty(32) - difficulty(1)).toBeCloseTo(27 * 1.125, 0);
+    expect(difficulty(100) - difficulty(32)).toBeGreaterThan(20);
     expect(harshness(1)).toBe(0);
     expect(harshness(HARDEST_WORLD)).toBeCloseTo(1, 6);
     expect(harshness(32)).toBeCloseTo(3, 6);
@@ -160,40 +163,65 @@ describe("each world is harder than the last", () => {
       (w: number) => worldRules(w).tolerance,
       (w: number) => worldRules(w).squeeze,
       (w: number) => worldRules(w).bumpiness,
+      (w: number) => worldRules(w).roughKeep,
+      (w: number) => levelSwing(w),
     ]) {
-      const all = steps(pick, 1, 40);
+      const all = steps(pick, 1, 100);
       expect(all[0]).not.toBe(0);
       expect(all.every((step) => Math.sign(step) === Math.sign(all[0]) || step === 0)).toBe(true);
+      // No top: past day 32 every knob moves every day, the same way it always has.
+      expect(all.slice(31).every((step) => Math.sign(step) === Math.sign(all[0]))).toBe(true);
     }
-    expect(worldRules(HARDEST_WORLD).steepest).toBeCloseTo(GLIDER.maxSlope, 6);
+    // ...but only towards what a bird can fly: never past the late limits.
+    for (const world of [100, 1000, 100_000]) {
+      const rules = worldRules(world);
+      expect(rules.steepest).toBeLessThanOrEqual(GLIDER.maxSlope);
+      expect(rules.span).toBeGreaterThan(GLIDER_V3.span.late);
+      expect(rules.drop).toBeLessThan(GLIDER_V3.drop.late);
+      expect(rules.tolerance).toBeGreaterThan((GLIDER_V3.perfectLandingDegrees.late * Math.PI) / 180);
+      expect(rules.day).toBeGreaterThanOrEqual(GLIDER_V3.day.lateSeconds);
+    }
+    // Day 8 reaches the old limit, and from there it climbs slowly on towards the late one.
+    expect(worldRules(HARDEST_WORLD).steepest).toBeGreaterThanOrEqual(GLIDER_V3.steepest.limit);
+    expect(worldRules(HARDEST_WORLD).steepest).toBeLessThan(GLIDER_V3.steepest.limit + 0.05);
+    expect(worldRules(32).steepest).toBeGreaterThan(worldRules(16).steepest);
     expect(worldRules(1).oddity).toBe(0);
     for (let world = 1; world < 40; world++) expect(worldRules(world + 1).oddity).toBeGreaterThanOrEqual(worldRules(world).oddity);
     expect(worldRules(8).oddity).toBeGreaterThan(0.7);
     expect(worldRules(32).oddity).toBeGreaterThan(0.9);
     expect(worldRules(32).oddity).toBeLessThanOrEqual(0.97);
-    for (let world = 1; world < 60; world++) expect(worldRules(world).length / worldRules(world).day).toBeLessThan(GLIDER.maxSpeed);
+    for (let world = 1; world < 300; world++) expect(worldRules(world).length / worldRules(world).day).toBeLessThan(GLIDER.maxSpeed);
     expect(worldRules(0)).toEqual(worldRules(1));
   });
 
-  test("the day starts at 35 s, hits 20 s at day 8, and curves logarithmically down to 15 s at day 32, then stays there", () => {
-    const days = Array.from({ length: 60 }, (_, i) => dayLength(i + 1));
+  test("the day starts at 35 s, hits 20 s at day 8, curves logarithmically down to 15 s at day 32, then keeps shortening towards 13 s", () => {
+    const days = Array.from({ length: 200 }, (_, i) => dayLength(i + 1));
     expect(days[0]).toBe(35);
     expect(FLOOR_DAY).toBe(15);
     expect(days[7]).toBe(20);
     expect(days[31]).toBe(FLOOR_DAY);
     expect(days[27]).toBeGreaterThan(FLOOR_DAY);
-    expect(days.slice(31).every((day) => day === FLOOR_DAY)).toBe(true);
-    for (let world = 2; world <= 32; world++) expect(days[world - 1]).toBeLessThanOrEqual(days[world - 2]);
+    expect(days[39]).toBeLessThan(FLOOR_DAY);
+    expect(days[59]).toBeLessThan(days[39]);
+    expect(days[99]).toBeLessThan(days[59]);
+    expect(days[199]).toBeLessThan(days[99]);
+    expect(Math.min(...days)).toBeGreaterThan(GLIDER_V3.day.lateSeconds);
+    for (let world = 2; world <= 200; world++) expect(days[world - 1]).toBeLessThanOrEqual(days[world - 2]);
     expect(days[0] - days[1]).toBeGreaterThan(days[9] - days[10]);
     expect(days[1]).toBeCloseTo(29.3, 1);
     expect(days[3]).toBeCloseTo(24.2, 1);
     expect(days[15]).toBeCloseTo(16.8, 1);
     for (let world = 1; world <= 60; world++) expect(worldRules(world).day).toBe(dayLength(world));
+    // The day shortens past day 32 and the world doesn't, so the pace the bird must keep keeps rising.
+    for (const world of [40, 60, 100, 200]) expect(worldLength(world)).toBe(worldLength(32));
+    const pace = (world: number) => worldLength(world) / dayLength(world);
+    expect(pace(40)).toBeGreaterThan(pace(32));
+    expect(pace(100)).toBeGreaterThan(pace(60));
   });
 
   test("world 1 is gentle and not much longer than before, and worlds get shorter from world 9 as the ground gets harder", () => {
     expect(worldLength(1)).toBeLessThan(1.7 * 8_938);
-    for (let world = 9; world < 40; world++) expect(worldLength(world + 1)).toBeLessThanOrEqual(worldLength(world));
+    for (let world = 9; world < 100; world++) expect(worldLength(world + 1)).toBeLessThanOrEqual(worldLength(world));
     expect(worldLength(30)).toBeLessThan(worldLength(10));
   });
 });
@@ -425,14 +453,18 @@ describe("wide hills first, odd shapes later", () => {
     return length / crests;
   };
 
-  test("the hills narrow every world to world 12, then stay that narrow", () => {
-    const gaps = [1, 6, 11].map(crestGap);
+  test("the hills narrow quickly to world 8, then keep narrowing slowly", () => {
+    // Past world 8 the crest gap is mostly the odd shapes' doing (plateaus,
+    // ramps, cliffs), so it is the usual span that keeps narrowing.
+    const gaps = [1, 4, 8].map(crestGap);
     gaps.slice(1).forEach((gap, i) => expect(gap).toBeLessThan(gaps[i]));
-    expect(gaps[0]).toBeGreaterThan(1.2 * gaps[2]);
-    for (const world of [13, 20, 50]) expect(worldRules(world).span).toBe(worldRules(12).span);
+    expect(gaps[0]).toBeGreaterThan(1.5 * crestGap(11));
+    const spans = Array.from({ length: 100 }, (_, i) => worldRules(i + 1).span);
+    spans.slice(1).forEach((span, i) => expect(span).toBeLessThan(spans[i]));
+    expect(spans[7] - spans[8]).toBeGreaterThan(5 * (spans[20] - spans[21]));
   });
 
-  test("the ground gets harsher logarithmically from day 1 through day 8 and keeps escalating to the day 32 plateau", () => {
+  test("the ground gets harsher logarithmically from day 1 through day 8 and keeps escalating through day 100", () => {
     const harshIndex = (world: number) => {
       let length = 0;
       let shaped = 0;
@@ -459,9 +491,12 @@ describe("wide hills first, odd shapes later", () => {
     expect(mean).toBeGreaterThan(0.15);
     expect(early[7]).toBeGreaterThan(early[0] + 1.5);
     expect(early[3]).toBeGreaterThan(early[0] + 0.45);
-    const later = [8, 16, 32].map(harshIndex);
-    expect(later[1]).toBeGreaterThan(later[0]);
-    expect(later[2]).toBeGreaterThan(later[1]);
+    const later = [8, 16, 32, 60].map(harshIndex);
+    later.slice(1).forEach((value, i) => expect(value).toBeGreaterThan(later[i]));
+    // By day 100 the hills can't get much taller (ceiling and floor), so 40
+    // seeds' index wobbles around day 60's; the knobs themselves keep moving
+    // (see "each world is harder than the last").
+    expect(harshIndex(100)).toBeGreaterThan(later[2]);
     const range = (world: number) => {
       let total = 0;
       for (let seed = 1; seed <= 40; seed++) {
@@ -471,7 +506,8 @@ describe("wide hills first, odd shapes later", () => {
       return total / 40;
     };
     expect(range(16)).toBeGreaterThan(1.7 * range(1));
-    expect(range(32)).toBeGreaterThan(range(16) * 1.1);
+    expect(range(32)).toBeGreaterThan(range(16));
+    expect(range(100)).toBeGreaterThan(range(32));
   }, 60_000);
 
   test("diving a little early still gets through world 1 on nearly every seed, diving a little late every time doesn't, and neither gets past world 5", () => {
@@ -790,7 +826,9 @@ describe("score", () => {
     expect(version).toBe(3);
     expect(worldBonus(3)).toBe(3 * GLIDER.worldPoints);
     expect(worldBonus(500)).toBe(worldBonus(GLIDER.pointedWorlds));
-    expect(maxWorldScore(1000)).toBe(maxWorldScore(200));
+    // Past day 32 the days shorten, so a world can't be worth more than an earlier one.
+    expect(maxWorldScore(1000)).toBeLessThanOrEqual(maxWorldScore(200));
+    expect(maxWorldScore(200)).toBeLessThanOrEqual(maxWorldScore(32));
     expect(maxGliderScore(15)).toBeLessThanOrEqual(limit.max);
     // Upper bound on v3's scoring rate. Every term takes the best case: the
     // bird always at the Double Fever top speed, every bonus at the Double

@@ -1,7 +1,7 @@
 // Split out of glider.test.ts so CI's test shards can run it alongside the rest.
 import { describe, expect, test } from "vitest";
-import { FIRST_WORLD, GLIDER, HILL_SHAPES, hold, newGlider, stepGlider, shapeChance, worldHills, worldShapes } from "./glider";
-import { FRAME, SEEDS, reading, good, withMistakes, finishWorld } from "./gliderTestPilots";
+import { FIRST_WORLD, GLIDER, HILL_SHAPES, difficulty, hold, newGlider, stepGlider, shapeChance, worldHills, worldRules, worldShapes } from "./glider";
+import { FRAME, SEEDS, reading, good, withMistakes, finishWorld, perfectRun } from "./gliderTestPilots";
 
 describe("wide hills first, odd shapes later", () => {
   test("in the middle worlds a good run, with the odd late move, uses most of the day, and a run with a few real mistakes mostly runs out of daylight", () => {
@@ -65,4 +65,31 @@ describe("wide hills first, odd shapes later", () => {
       expect((over[shape] ?? 0) / met[shape], shape).toBeGreaterThanOrEqual(0.5);
     }
   }, 120_000);
+});
+
+describe("no top: the mountains keep getting harder, and stay flyable", () => {
+  test("every day to day 100 is harder than the one before", () => {
+    for (let world = 1; world < 100; world++) {
+      const today = worldRules(world);
+      const next = worldRules(world + 1);
+      expect(difficulty(world + 1), `day ${world + 1}`).toBeGreaterThan(difficulty(world));
+      expect(next.steepest, `day ${world + 1}`).toBeGreaterThanOrEqual(today.steepest);
+      expect(next.drop, `day ${world + 1}`).toBeGreaterThan(today.drop);
+      expect(next.span, `day ${world + 1}`).toBeLessThan(today.span);
+      expect(next.day, `day ${world + 1}`).toBeLessThanOrEqual(today.day);
+      if (world >= 32) expect(next.steepest, `day ${world + 1}`).toBeGreaterThan(today.steepest);
+    }
+  });
+
+  // A practised run (the pilots that finish worlds 1 to 30) still finishes
+  // the late days, and a good run, with the odd late move, often does.
+  test.each([40, 60, 100])("day %i can still be finished", (world) => {
+    for (const seed of [1, 2, 3]) {
+      const used = perfectRun(world, seed);
+      expect(used, `day ${world}, seed ${seed}`).not.toBeNull();
+      expect(used ?? 1).toBeLessThan(1);
+    }
+    const finished = [1, 2, 3, 4, 5, 6].filter((seed) => finishWorld(world, seed, good(seed)) !== null).length;
+    expect(finished, `day ${world}`).toBeGreaterThanOrEqual(2);
+  }, 90_000);
 });

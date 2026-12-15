@@ -5,7 +5,7 @@
 // Unlike the other games, y grows upward here: it's the height above the
 // bottom of the world. The scene turns it over when it draws.
 import { random } from "./random";
-import { GLIDER_V3, ramp } from "./gliderTuning";
+import { GLIDER_V3, curveSteps, lateShare, ramp } from "./gliderTuning";
 
 export const GLIDER = {
   /** Gravity while light (let go) and heavy (held), in world units a second squared. */
@@ -38,8 +38,8 @@ export const GLIDER = {
   /** Height above nearby mountain peaks where the cloud band starts and tops out. */
   cloudAbovePeaks: GLIDER_V3.speed.cloudAbovePeaks,
   maxAbovePeaks: GLIDER_V3.speed.maxAbovePeaks,
-  /** Steepest slope a hill may have, rise over run. */
-  maxSlope: 2.03,
+  /** Steepest slope a hill may ever have, rise over run: the late days close in on it. */
+  maxSlope: GLIDER_V3.steepest.late,
   /** In the air at least this long before a landing can be perfect. */
   perfectAir: GLIDER_V3.speed.perfectAir,
   /** A landing this much faster than the ground's own slope would give. */
@@ -127,29 +127,27 @@ export const FLOOR_DAY = V2.day.floorSeconds;
 const wholeWorld = (world: number) => Math.max(1, Math.floor(world));
 
 /**
- * Pure logarithmic terrain difficulty curve:
- * - Day 1: 0 steps (gentle warmup).
- * - Day 8: 9 steps (1× old Day 10 difficulty).
- * - Day 32: 27 steps (3× old Day 10 difficulty), plateauing cleanly for Day 32+.
+ * Logarithmic terrain difficulty with no top: 0 steps at Day 1, about 10 at
+ * Day 8, 30 at Day 32, and still rising after, more slowly every day.
  */
-export const difficulty = (world: number) => {
-  const w = Math.min(wholeWorld(world), V2.difficulty.plateauEnd);
-  const { a, scale, logScale } = V2.difficulty;
-  return a + scale * Math.log(1 + (w - 1) / logScale);
-};
+export const difficulty = (world: number) => V2.difficulty.a + curveSteps(world);
 
 const steps = (world: number) => difficulty(world) - difficulty(1);
 
 export const harshness = (world: number) => steps(world) / steps(HARDEST_WORLD);
 
+/** Seconds of daylight: down to FLOOR_DAY at Day 32 on a log curve, then on towards lateSeconds. */
 export const dayLength = (world: number) => {
   const left = Math.max(0, 1 - Math.log(wholeWorld(world)) / Math.log(V2.day.floorWorld));
-  return Math.round((FLOOR_DAY + (V2.day.firstSeconds - FLOOR_DAY) * left ** V2.day.curve) * 10) / 10;
+  const early = FLOOR_DAY + (V2.day.firstSeconds - FLOOR_DAY) * left ** V2.day.curve;
+  return Math.round((early - (FLOOR_DAY - V2.day.lateSeconds) * lateShare(steps(world), steps(V2.day.floorWorld))) * 10) / 10;
 };
 
+/** Past Day 32 the day shortens and the world doesn't, so the bird must fly faster. */
 export const worldLength = (world: number) => {
-  const n = wholeWorld(world) - 1;
-  return Math.round((dayLength(world) * Math.min(ramp(V2.pace, n), ramp(V2.latePace, n))) / 100) * 100;
+  const whole = Math.min(wholeWorld(world), V2.day.floorWorld);
+  const n = whole - 1;
+  return Math.round((dayLength(whole) * Math.min(ramp(V2.pace, n), ramp(V2.latePace, n))) / 100) * 100;
 };
 
 export const worldRules = (world: number): WorldRules => {

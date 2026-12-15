@@ -1,0 +1,3 @@
+### Changed
+
+- Swoop's mountains keep getting harder every day instead of levelling off. Until now the hills stopped changing around Day 12 and the day stopped shortening at Day 32, so every day after looked and played the same. Now the hills keep getting a little steeper, narrower, taller and bumpier every day, perfect landings get a little tighter, and from Day 32 the daylight keeps shortening while the course stays as long, so you have to fly faster. Each of these slows down as it nears the most a bird can fly, so a late day is hard but never impossible. Every day from Day 2 on is also slightly harder than before (about an eighth further along the curve).
