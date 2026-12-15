@@ -14,8 +14,9 @@ try {
       const canvas = document.createElement("canvas");
       const outdoor = Array.isArray(palette);
       const halo = palette === "halo";
-      canvas.width = outdoor ? 384 : palette === "station" ? 768 : 128;
-      canvas.height = outdoor ? 215 : palette === "station" ? 429 : 48;
+      const indoor = palette === "station" || palette === "junction";
+      canvas.width = outdoor ? 384 : indoor ? 768 : 128;
+      canvas.height = outdoor ? 215 : palette === "station" ? 429 : palette === "junction" ? 452 : 48;
       const c = canvas.getContext("2d");
       let seed = 385;
       const random = () => ((seed = (1664525 * seed + 1013904223) >>> 0) / 4294967296);
@@ -45,6 +46,15 @@ try {
         for (let x = 64; x < canvas.width; x += 128) {
           wash(x, 150, 86, 98, "#CDFAFF", 0.52);
           wash(x, 336, 86, 68, "#FFEBAB", 0.43);
+        }
+      } else if (palette === "junction") {
+        // The Metro 2 (34 by 20, 22.6 px a unit): a row of lights on each of its four platforms, clear of the line across
+        // (y 198 to 254) and the line down (x 356 to 412).
+        c.fillStyle = "#14385338";
+        c.fillRect(0, 0, canvas.width, canvas.height);
+        for (const x of [72, 182, 292, 476, 586, 696]) {
+          wash(x, 100, 58, 78, "#CDFAFF", 0.52);
+          wash(x, 352, 58, 72, "#FFEBAB", 0.43);
         }
       } else {
         c.scale(canvas.width / 1024, canvas.height / 572);
@@ -88,7 +98,7 @@ try {
         }
       }
       // A wide or tall window can show the background beyond any edge.
-      if (outdoor || palette === "station") {
+      if (outdoor || indoor) {
         c.resetTransform();
         c.globalAlpha = 1;
         c.globalCompositeOperation = "destination-in";
@@ -114,6 +124,7 @@ try {
   };
   await draw("crystal-halo", "halo");
   await draw("station-light", "station");
+  await draw("junction-light", "junction");
   await draw("foot-shade", null);
   await draw("meadow-light", ["#006C68", "#FFEB87", "#FFFFD8", 0.21]);
   await draw("forest-light", ["#063E56", "#CCF883", "#F4FFAC", 0.25]);

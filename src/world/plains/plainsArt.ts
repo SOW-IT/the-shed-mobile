@@ -297,6 +297,20 @@ export const MONSTER_ART: Record<MonsterKind, MonsterArt> = {
     width: 1.3,
     eyes: { x: 0.19, y: 0.57, gap: 0 },
   },
+  "lamp-moth": {
+    source: require("../../../assets/images/plains/lamp-moth.png") as ImageSourcePropType,
+    dying: require("../../../assets/images/plains/lamp-moth-dying.png") as ImageSourcePropType,
+    aspect: 1,
+    width: 1.4,
+  },
+  // Out of its grate it lies on the floor; in it, only its eyes show over the bars (`buried`).
+  "drain-eel": {
+    source: require("../../../assets/images/plains/drain-eel.png") as ImageSourcePropType,
+    dying: require("../../../assets/images/plains/drain-eel-dying.png") as ImageSourcePropType,
+    buried: require("../../../assets/images/plains/drain-eel-eyes.png") as ImageSourcePropType,
+    aspect: 1,
+    width: 1.6,
+  },
 };
 
 export const SPOIL_ASPECT = 139 / 160;
@@ -339,6 +353,8 @@ export const SPOIL_ART: Record<SpoilId, ImageSourcePropType> = {
   "wisp-ember": require("../../../assets/images/plains/wisp-ember.png") as ImageSourcePropType,
   "spider-silk": require("../../../assets/images/plains/spider-silk.png") as ImageSourcePropType,
   "chewed-ticket": require("../../../assets/images/plains/chewed-ticket.png") as ImageSourcePropType,
+  "moth-dust": require("../../../assets/images/plains/moth-dust.png") as ImageSourcePropType,
+  "eel-fin": require("../../../assets/images/plains/eel-fin.png") as ImageSourcePropType,
 };
 
 export const FOOT_SHADE = require("../../../assets/images/plains/foot-shade.png") as ImageSourcePropType;
@@ -360,6 +376,7 @@ export const FIELD_LIGHT: Record<PlainsMap, ImageSourcePropType | null> = {
   desert1: sand, desert2: sand, desert3: sand,
   outpost: frost, cavecamp: null,
   metro1: require("../../../assets/images/plains/station-light.png") as ImageSourcePropType,
+  metro2: require("../../../assets/images/plains/junction-light.png") as ImageSourcePropType,
   caverns1: null, caverns2: null, caverns3: null, caverns4: null,
 };
 
@@ -391,6 +408,7 @@ export const FIELD_ART: Record<PlainsMap, ImageSourcePropType> = {
   caverns4: require("../../../assets/images/plains/field-caverns-4.jpg") as ImageSourcePropType,
   cavecamp: require("../../../assets/images/plains/field-cave-camp.jpg") as ImageSourcePropType,
   metro1: require("../../../assets/images/plains/field-metro-1.jpg") as ImageSourcePropType,
+  metro2: require("../../../assets/images/plains/field-metro-2.jpg") as ImageSourcePropType,
 };
 
 const CACTUS_ASPECT = 384 / 560;

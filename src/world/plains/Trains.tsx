@@ -8,6 +8,8 @@ import { depthOf, type PlainsCamera } from "./plainsCamera";
 import type { FieldView } from "./usePlainsRoom";
 
 const TRAIN = require("../../../assets/images/plains/metro-train.png") as ImageSourcePropType;
+/** The train on a north-south line (The Metro 2), seen from above and in front: out of the back wall, off the south edge. */
+const TRAIN_DOWN = require("../../../assets/images/plains/metro-train-down.png") as ImageSourcePropType;
 /** The train picture's size in units: a short train of two carriages, standing on the rails. */
 const TRAIN_LONG = 14;
 const TRAIN_TALL = 3.2;
@@ -25,7 +27,8 @@ const warnShare = (now: number, at: number | undefined) => (at === undefined || 
 /**
  * The Metro's trains (docs/plains/plans/metro.md, "Trains"): a signal at each end of every track, red from the warning
  * until the train has passed; the red lane over the whole track while it is warned of, filling as the wind-up of a
- * monster's lunge does; and the train itself, out of the west tunnel and into the east one in TRAIN_PASS_MS.
+ * monster's lunge does; and the train itself, out of the west tunnel and into the east one in TRAIN_PASS_MS (on a
+ * north-south line, out of the back wall and off the south edge).
  */
 export const Trains = ({ frames, cam, map }: { frames: Frames<FieldView>; cam: PlainsCamera; map: PlainsMap }) => {
   const tracks = PLAINS[map].tracks ?? [];
@@ -63,7 +66,18 @@ const TrainNow = ({ frames, cam, track, line, at }: { frames: Frames<FieldView>;
     );
   }
   const passed = trainShare(now, at);
-  if (passed >= 1 || track.along !== "x") return null;
+  if (passed >= 1) return null;
+  if (track.along === "z") {
+    // Its nose comes out of the back wall at `at`, its tail goes off the south edge as it ends.
+    const nose = track.minZ + (track.maxZ - track.minZ + TRAIN_LONG) * passed;
+    const tail = cam.project([track.minX + 0.15, 0, nose - TRAIN_LONG]);
+    const front = cam.project([track.maxX - 0.15, 0, nose]);
+    return (
+      <View pointerEvents="none" style={[styles.origin, { zIndex: depthOf(nose) }]} testID={`plains-train-${line}`}>
+        <Image source={TRAIN_DOWN} style={{ position: "absolute", left: tail.x, top: tail.y, width: front.x - tail.x, height: front.y - tail.y }} />
+      </View>
+    );
+  }
   // Its nose comes out of the west tunnel at `at`; its tail goes into the east one as it ends.
   const nose = track.minX + (track.maxX - track.minX + TRAIN_LONG) * passed;
   const foot = cam.project([nose - TRAIN_LONG, 0, track.maxZ - 0.3]);

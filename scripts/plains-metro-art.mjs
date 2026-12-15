@@ -5,6 +5,11 @@
 //                       picture and the room can't disagree. Run this again if the layout or the track moves.
 //   tunnel-rat*.png     the tunnel rat, standing and beaten, on a 256 square facing left; chewed-ticket.png its spoil.
 //   metro-train.png     the train that runs along a track, two carriages side on (src/world/plains/Trains.tsx).
+//   field-metro-2.jpg   The Metro 2's field, as The Metro 1's: two lines crossing, and its three drain grates.
+//   lamp-moth*.png      the lamp moth, standing and beaten; moth-dust.png its spoil.
+//   drain-eel*.png      the drain eel out on the floor and beaten, and drain-eel-eyes.png its eyes over the water in its
+//                       grate (drawn while it is under, `buried`); eel-fin.png its spoil.
+//   metro-train-down.png the train on a north-south line, seen from above and in front.
 //   node scripts/plains-metro-art.mjs
 import { writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -53,7 +58,19 @@ const metroField = (map) => {
   ].join("");
   const ground = `<rect x="${px(edges.minX)}" y="${pz(edges.minZ)}" width="${px(edges.maxX) - px(edges.minX)}" height="${pz(edges.maxZ) - pz(edges.minZ)}" fill="${TILE}"/>${tiles.join("")}<g stroke="${TILE_LINE}" stroke-width="2">${grid}</g>`;
   // The line: ballast, a sleeper every unit, two rails, a yellow edge along each platform, a tunnel mouth at each end.
+  // A north-south line (The Metro 2) the same turned: its tunnels are in the back wall and past the south edge.
   const lines = (spec.tracks ?? []).map((track) => {
+    if (track.along === "z") {
+      const left = px(track.minX);
+      const right = px(track.maxX);
+      const wide = right - left;
+      const sleepers = Array.from({ length: Math.ceil(art.maxZ - art.minZ) }, (_, n) => `<rect x="${left + wide * 0.12}" y="${pz(art.minZ + n + 0.35)}" width="${wide * 0.76}" height="${PICTURE_SCALE.down * 0.3}" fill="${SLEEPER}"/>`).join("");
+      const rails = [0.3, 0.7].map((share) => `<rect x="${left + wide * share - 4}" y="0" width="8" height="${H}" fill="${RAIL}" stroke="${INK}" stroke-width="2"/>`).join("");
+      const platformEdges = [left - 10, right].map((x) => `<rect x="${x}" y="0" width="10" height="${H}" fill="${EDGE}"/>`).join("");
+      const middle = (left + right) / 2;
+      const mouth = `<path d="M${middle - wide * 0.7} ${pz(edges.minZ)} V${pz(edges.minZ) - 60} Q${middle} ${pz(edges.minZ) - 150} ${middle + wide * 0.7} ${pz(edges.minZ) - 60} V${pz(edges.minZ)} Z" fill="#1b1d24" stroke="${INK}" stroke-width="6"/>`;
+      return `<rect x="${left}" y="0" width="${wide}" height="${H}" fill="${BALLAST}"/>${sleepers}${rails}${platformEdges}${mouth}`;
+    }
     const top = pz(track.minZ);
     const bottom = pz(track.maxZ);
     const deep = bottom - top;
@@ -90,7 +107,21 @@ const metroField = (map) => {
       return Array.from({ length: 5 }, (_, n) => `<rect x="${x - 70 + n * 4}" y="${y + n * 14}" width="${140 - n * 8}" height="14" fill="${n % 2 ? "#a7a194" : "#b9b3a6"}" stroke="${INK}" stroke-width="2"/>`).join("");
     })
     .join("");
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}"><rect width="${W}" height="${H}" fill="${WALL_DARK}"/>${back}${ground}${lines.join("")}${stairs}${walls}</svg>`;
+  // A drain grate (The Metro 2 and 3): a dark square of water under bars, a drain eel's home.
+  const drains = (spec.drains ?? [])
+    .map((drain) => {
+      const size = 1.3;
+      const left = px(drain.x - size / 2);
+      const top = pz(drain.z - size / 2);
+      const wide = size * PICTURE_SCALE.across;
+      const deep = size * PICTURE_SCALE.down;
+      const bars = Array.from({ length: 5 }, (_, n) => `<line x1="${left + (wide * (n + 1)) / 6}" y1="${top + 6}" x2="${left + (wide * (n + 1)) / 6}" y2="${top + deep - 6}"/>`).join("");
+      return `<rect x="${left}" y="${top}" width="${wide}" height="${deep}" rx="8" fill="#1d2b2a" stroke="${INK}" stroke-width="6"/><g stroke="#8b9496" stroke-width="7">${bars}</g>`;
+    })
+    .join("");
+  // The x lines first, so a north-south line's rails cross over them where they meet.
+  const drawn = [...lines.filter((_, i) => spec.tracks[i].along === "x"), ...lines.filter((_, i) => spec.tracks[i].along === "z")];
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}"><rect width="${W}" height="${H}" fill="${WALL_DARK}"/>${back}${ground}${drawn.join("")}${drains}${stairs}${walls}</svg>`;
   return { svg, width: W, height: H };
 };
 
@@ -115,18 +146,55 @@ const train = () => {
   return { svg: sprite(`${car(10, false)}${car(566, true)}`, W, H), width: W, height: H };
 };
 
+const moth = (beaten) =>
+  sprite(
+    beaten
+      ? `<ellipse cx="128" cy="206" rx="50" ry="22" fill="#b89a6a"/><path d="M84 200 Q40 170 30 214 Z M172 200 Q216 170 226 214 Z" fill="#e8d6a8"/><circle cx="92" cy="196" r="16" fill="#b89a6a"/>${shut(90, 194)}`
+      : `<path d="M120 120 Q40 40 22 110 Q30 170 116 140 Z" fill="#e8d6a8"/><path d="M136 120 Q216 40 234 110 Q226 170 140 140 Z" fill="#e8d6a8"/><path d="M118 146 Q60 170 64 214 Q104 206 124 160 Z" fill="#d9c48e"/><path d="M138 146 Q196 170 192 214 Q152 206 132 160 Z" fill="#d9c48e"/><circle cx="70" cy="104" r="14" fill="#c98a3a" stroke="none"/><circle cx="186" cy="104" r="14" fill="#c98a3a" stroke="none"/><ellipse cx="128" cy="150" rx="20" ry="52" fill="#b89a6a"/><circle cx="128" cy="96" r="22" fill="#b89a6a"/><circle cx="118" cy="92" r="6" fill="#2b2740" stroke="none"/><circle cx="138" cy="92" r="6" fill="#2b2740" stroke="none"/><path d="M118 76 Q100 44 86 40 M138 76 Q156 44 170 40" fill="none" stroke-width="5"/>`,
+  );
+const eel = (beaten) =>
+  sprite(
+    beaten
+      ? `<path d="M24 210 Q80 180 128 206 Q176 232 232 200" fill="none" stroke="#5f7a5a" stroke-width="30"/><path d="M24 210 Q80 180 128 206 Q176 232 232 200" fill="none" stroke="#2b2740" stroke-width="4" stroke-dasharray="1 0" opacity="0.4"/>${shut(36, 204)}`
+      : `<path d="M30 190 Q70 130 120 170 Q170 210 226 160" fill="none" stroke="#2b2740" stroke-width="40"/><path d="M30 190 Q70 130 120 170 Q170 210 226 160" fill="none" stroke="#6f8f63" stroke-width="30"/><path d="M200 150 l26 -30 l8 40 Z" fill="#8fae7a"/><circle cx="28" cy="186" r="22" fill="#6f8f63"/><circle cx="22" cy="178" r="7" fill="#f4e04d"/><circle cx="22" cy="178" r="3" fill="#2b2740" stroke="none"/><path d="M8 196 Q20 204 34 198" fill="none" stroke-width="4"/>`,
+  );
+// Only its eyes over the water: the grate itself is in the field's picture, under it.
+const eelEyes = sprite(`<ellipse cx="128" cy="200" rx="64" ry="20" fill="#30504c" stroke-width="4" opacity="0.9"/><circle cx="104" cy="190" r="16" fill="#f4e04d"/><circle cx="152" cy="190" r="16" fill="#f4e04d"/><circle cx="104" cy="192" r="7" fill="#2b2740" stroke="none"/><circle cx="152" cy="192" r="7" fill="#2b2740" stroke="none"/>`);
+const dust = spoil(`<path d="M50 50 Q80 30 110 50 L118 110 Q80 128 42 110 Z" fill="#e8d6a8"/><path d="M56 52 Q80 66 104 52" fill="none" stroke-width="5"/><circle cx="66" cy="84" r="5" fill="#f4e04d" stroke="none"/><circle cx="90" cy="96" r="5" fill="#f4e04d" stroke="none"/><circle cx="96" cy="74" r="4" fill="#f4e04d" stroke="none"/><circle cx="130" cy="40" r="4" fill="#f4e04d" stroke="none"/><circle cx="30" cy="36" r="4" fill="#f4e04d" stroke="none"/>`);
+const fin = spoil(`<path d="M22 104 Q60 22 138 30 Q110 70 128 110 Z" fill="#8fae7a"/><path d="M40 98 Q70 60 118 44 M60 104 Q84 76 122 64 M84 106 Q100 90 124 86" fill="none" stroke-width="4"/>`);
+// The train on a north-south line: seen from above and in front, its roof running away up the screen, its face at the
+// bottom (src/world/plains/Trains.tsx stretches it along the line).
+const trainDown = () => {
+  const W = 256;
+  const H = 1120;
+  const roof = (y) => `<rect x="24" y="${y}" width="208" height="528" rx="26" fill="#e8e3d8"/><rect x="40" y="${y + 20}" width="176" height="488" rx="16" fill="#d6d0c3" stroke-width="4"/><rect x="24" y="${y}" width="22" height="528" fill="#d9483b" stroke="none"/><rect x="210" y="${y}" width="22" height="528" fill="#d9483b" stroke="none"/>`;
+  const face = `<rect x="24" y="1000" width="208" height="110" rx="20" fill="#d9483b"/><rect x="52" y="1014" width="152" height="50" rx="10" fill="#bfe3f2"/><circle cx="62" cy="1090" r="10" fill="#f4e04d"/><circle cx="194" cy="1090" r="10" fill="#f4e04d"/>`;
+  return { svg: sprite(`${roof(10)}${roof(540)}${face}`, W, H), width: W, height: H };
+};
+
 const PICTURES = [
   { name: "field-metro-1.jpg", ...metroField("metro1") },
   { name: "tunnel-rat.png", svg: rat(false), width: 256, height: 256 },
   { name: "tunnel-rat-dying.png", svg: rat(true), width: 256, height: 256 },
   { name: "chewed-ticket.png", svg: ticket, width: 160, height: 139 },
   { name: "metro-train.png", ...train() },
+  { name: "field-metro-2.jpg", ...metroField("metro2") },
+  { name: "lamp-moth.png", svg: moth(false), width: 256, height: 256 },
+  { name: "lamp-moth-dying.png", svg: moth(true), width: 256, height: 256 },
+  { name: "moth-dust.png", svg: dust, width: 160, height: 139 },
+  { name: "drain-eel.png", svg: eel(false), width: 256, height: 256 },
+  { name: "drain-eel-dying.png", svg: eel(true), width: 256, height: 256 },
+  { name: "drain-eel-eyes.png", svg: eelEyes, width: 256, height: 256 },
+  { name: "eel-fin.png", svg: fin, width: 160, height: 139 },
+  { name: "metro-train-down.png", ...trainDown() },
 ];
+// `--only name,name` draws just those, so a new map's pictures don't redraw (and change the bytes of) the ones already in.
+const only = process.argv.includes("--only") ? process.argv[process.argv.indexOf("--only") + 1].split(",") : null;
 
 const { chromium } = await import("playwright");
 const browser = await chromium.launch();
 try {
-  for (const { name, svg, width, height } of PICTURES) {
+  for (const { name, svg, width, height } of PICTURES.filter((picture) => !only || only.includes(picture.name))) {
     const page = await browser.newPage({ ...PINNED, viewport: { width, height }, deviceScaleFactor: 1 });
     await page.setContent(`<!doctype html><html><body style="margin:0;background:transparent">${svg}</body></html>`);
     const jpg = name.endsWith(".jpg");
@@ -136,4 +204,4 @@ try {
 } finally {
   await browser.close();
 }
-console.log(`Drew ${PICTURES.map((picture) => picture.name).join(", ")} in ${OUT}`);
+console.log(`Drew ${PICTURES.filter((picture) => !only || only.includes(picture.name)).map((picture) => picture.name).join(", ")} in ${OUT}`);

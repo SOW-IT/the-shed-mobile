@@ -254,7 +254,9 @@ Agreed 15 Dec ("go for it"). One PR each, in order:
    15% faster than Lv. 64 on The Caverns 4, past the pace rule's 10% (`plainsPace.test.ts`); at 17,000 each level
    takes 0.98 to 1.09 times the one before. The Metro 1 is the highest main-road map from Lv. 65, so the 65 to 75 hunt
    in the pace model moved there from The Caverns 4: about 9.5 to 11 hours.
-3. The Metro 2 and 3.
+3. The Metro 2 and 3. As built: The Metro 2 alone (`DESIGN.md`, "The Metro 2 as built"), The Metro 3 the next PR, a
+   map a PR as The Caverns went. The lamp moth has 18,000 HP and the drain eel 19,000 for the pace rule; the moth
+   doesn't circle lamps (there are none yet); the two lines' trains take turns, one every 10 to 15 s between them.
 4. The Metro 4 and the Runaway Engine.
 
 ## Round 1: questions (15 Dec 2026)

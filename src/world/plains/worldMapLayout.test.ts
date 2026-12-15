@@ -20,8 +20,8 @@ const boxOf = (place: MapPlace) => box(place, SPOT_HALF_WIDTH, -SPOT_ABOVE, SPOT
 const apart = (a: Box, b: Box) => a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top;
 
 describe("the World map's layout", () => {
-  test("every map and the Garden has a spot but The Metro 1, which waits for Daniel's word on its panel; and no spot's dot, name, level or 'You are here' tag covers another's", () => {
-    expect(OFF_MAP).toEqual(["metro1"]);
+  test("every map and the Garden has a spot but The Metro 1 and 2, which wait for Daniel's word on The Metro's panel; and no spot's dot, name, level or 'You are here' tag covers another's", () => {
+    expect(OFF_MAP).toEqual(["metro1", "metro2"]);
     expect(new Set(places)).toEqual(new Set(["garden", ...PLAINS_MAPS.filter((map) => !(OFF_MAP as readonly string[]).includes(map))]));
     for (const a of places) {
       for (const b of places) {
@@ -97,7 +97,7 @@ test("the map's roads are the gates: a road for every gate, each gate both ways,
   const gates = new Set<string>();
   for (const map of PLAINS_MAPS) {
     for (const portal of PLAINS[map].portals) {
-      // A gate to a place not on the map yet (The Metro 1) has no road to draw: its way back is checked below as well.
+      // A gate to a place not on the map yet (The Metro) has no road to draw: its way back is checked below as well.
       if (!isMapPlace(map) || !isMapPlace(portal.to)) {
         expect(portal.to === "garden" || PLAINS[portal.to].portals.some((p) => p.to === map), `${portal.to} back to ${map}`).toBe(true);
         continue;

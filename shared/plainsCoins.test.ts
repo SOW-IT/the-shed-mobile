@@ -35,6 +35,7 @@ const AREA_DROP: Record<PlainsMap, 1 | 2 | null> = {
   caverns3: 2,
   caverns4: 2,
   metro1: 2,
+  metro2: 2,
 };
 
 /**
@@ -156,6 +157,10 @@ const QUEST_COINS: Record<string, readonly [before10Dec: number, before15Dec: nu
   "shell-shock": [29, 20, 14],
   "tangled-web": [29, 20, 14],
   "into-the-web": [30, 21, 14],
+  // The Metro 2, the same way: one step up The Metro 1's ladder at each.
+  "moths-to-the-lamp": [26, 18, 12],
+  "change-here": [27, 18, 12],
+  "all-change": [28, 19, 13],
 };
 
 describe("Plains coins (Daniel, 10 and 15 Dec 2026)", () => {
@@ -211,12 +216,12 @@ describe("Plains coins (Daniel, 10 and 15 Dec 2026)", () => {
     expect(QUEST_IDS.filter((id) => QUESTS[id].coins > 0 && QUESTS[id].coins >= QUEST_COINS[id][1])).toEqual(["more-snail-trouble"]);
     expect(QUEST_IDS.filter((id) => QUESTS[id].coins === 0)).toEqual(["snail-trouble", "feeling-blue", "stumped"]);
     const total = (at: 1 | 2) => QUEST_IDS.reduce((sum, id) => sum + QUEST_COINS[id][at], 0);
-    // 684 and 446 at the cut (#971), with The Metro 1's three since (52 and 35) and 15 Dec's eighteen fourth and fifth
-    // quests (304 and 205).
-    expect([total(1), total(2)]).toEqual([684 + 52 + 304, 446 + 35 + 205]);
-    // Paid now: the 446 + 35 of the first three on every signpost, less the 25 the spread rounds away. More quests, no
-    // more coins.
-    expect(QUEST_IDS.reduce((sum, id) => sum + QUESTS[id].coins, 0)).toBe(446 + 35 - 25);
+    // 684 and 446 at the cut (#971), with The Metro 1's three since (52 and 35), 15 Dec's eighteen fourth and fifth
+    // quests (304 and 205) and The Metro 2's three (55 and 37).
+    expect([total(1), total(2)]).toEqual([684 + 52 + 304 + 55, 446 + 35 + 205 + 37]);
+    // Paid now: the 446 + 35 + 37 of the first three on every signpost, less the 25 the spread rounds away. More quests,
+    // no more coins.
+    expect(QUEST_IDS.reduce((sum, id) => sum + QUESTS[id].coins, 0)).toBe(446 + 35 + 37 - 25);
     expect(CLASS_QUEST_COINS).toBe(questCoinCut(17));
     expect(CLASS_QUEST_COINS).toBe(11);
   });
