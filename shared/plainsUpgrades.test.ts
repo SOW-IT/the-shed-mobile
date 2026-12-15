@@ -14,6 +14,7 @@ import {
   jobDamageShare,
   jobPoints,
   jobPointsLeft,
+  jobPointsToSpend,
   jobPointsSpent,
   jobRadius,
   jobSkillNumbers,
@@ -127,12 +128,19 @@ describe("which skills are upgrades", () => {
     expect(jobSkillsWaiting(39, "mage", mageDone)).toBe(0);
   });
 
-  test("the cap at 65 gives 58 class points, 15 more than Lv. 50, two short of filling three skills and an upgrade of each", () => {
-    expect([jobPoints(50), jobPoints(MAX_LEVEL)]).toEqual([43, 58]);
+  test("Lv. 65 gives 58 class points, two short of filling three skills and an upgrade of each; the cap at 75 gives 68, so from Lv. 67 points have nothing to buy and nothing says they wait (The Metro's plan, \"Picked\" 1)", () => {
+    expect([jobPoints(50), jobPoints(65), jobPoints(67), jobPoints(MAX_LEVEL)]).toEqual([43, 58, 60, 68]);
     const full: LearnedJobSkills = [...skillsOfJob("mage"), ...(["tripleclaw", "warp", "guardianlight"] as const)].map((id) => ({ id, level: JOB_SKILL_MAX }));
-    expect(jobPointsSpent(full) - jobPoints(MAX_LEVEL)).toBe(2);
+    expect(jobPointsSpent(full) - jobPoints(65)).toBe(2);
+    expect(jobPointsLeft(MAX_LEVEL, full)).toBe(8);
+    // The 8 spare points show nowhere: not on the badge, not on the Skills card's pill (Fable on #960).
+    expect(jobSkillsWaiting(MAX_LEVEL, "mage", full)).toBe(0);
+    expect(jobPointsToSpend(MAX_LEVEL, "mage", full)).toBe(0);
+    expect(jobPointsToSpend(MAX_LEVEL, "mage", [])).toBe(60);
+    expect(jobPointsToSpend(65, "mage", [])).toBe(58);
     const mageSkills: LearnedJobSkills = skillsOfJob("mage").map((id) => ({ id, level: JOB_SKILL_MAX }));
-    expect(jobSkillsWaiting(MAX_LEVEL, "mage", mageSkills)).toBe(28);
+    expect(jobSkillsWaiting(65, "mage", mageSkills)).toBe(28);
+    expect(jobSkillsWaiting(MAX_LEVEL, "mage", mageSkills)).toBe(30);
   });
 });
 

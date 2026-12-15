@@ -311,15 +311,22 @@ describe("your progress", () => {
     expect(await anna.query(api.plains.mine, {})).toMatchObject({ level: 51, exp: 326 });
   });
 
-  test("someone who was at the old Lv. 50 cap keeps their level and starts filling the bar; at Lv. 65 EXP is dropped (Daniel, 13 Dec: the cap goes up to 65)", async () => {
+  test("someone who was at the old Lv. 50 cap keeps their level and starts filling the bar; at Lv. 75 EXP is dropped (Daniel, 13 Dec: the cap goes up to 65; 15 Dec: to 75)", async () => {
     const { t, anna, save } = await inThePlains();
     await reachLevel(t, ANNA, 50);
     expect(await anna.query(api.plains.mine, {})).toMatchObject({ level: 50, exp: 0 });
     expect(await save(claim(1, { exp: 4, kills: 1 }))).toMatchObject({ level: 50, exp: 4 });
-    await reachLevel(t, ANNA, 65);
+    await reachLevel(t, ANNA, 75);
     later(60_000);
-    expect(await save(claim(2, { exp: 4, kills: 1 }))).toMatchObject({ level: 65, exp: 0 });
-    expect(await profileRow(t)).toMatchObject({ level: 65, exp: 0 });
+    expect(await save(claim(2, { exp: 4, kills: 1 }))).toMatchObject({ level: 75, exp: 0 });
+    expect(await profileRow(t)).toMatchObject({ level: 75, exp: 0 });
+  });
+
+  test("someone who was at the old Lv. 65 cap keeps their level and starts filling the bar (Daniel, 15 Dec: The Metro, with the cap at 75)", async () => {
+    const { t, save } = await inThePlains();
+    await reachLevel(t, ANNA, 65);
+    expect(await save(claim(1, { exp: 4, kills: 1 }))).toMatchObject({ level: 65, exp: 4 });
+    expect(await profileRow(t)).toMatchObject({ level: 65, exp: 4 });
   });
 
   test("joining reads the gear you wear, as long as you own it and are at its level", async () => {
@@ -922,12 +929,12 @@ describe("Wilfred Teh", () => {
     expect(await anna.query(api.plains.mine, {})).toMatchObject({ level: 30, equipped: { sword: "champion-greatsword", body: "runed-plate" } });
   });
 
-  test("Obsidian and the Lv. 40 weapons go on at Lv. 40, Dragonscale and the Lv. 50 weapons at Lv. 50, Sunforged and the Lv. 60 weapons at Lv. 60, each class's weapon to that class only (Daniel, 8 Dec, Q9 and Q10)", async () => {
+  test("Obsidian and the Lv. 40 weapons go on at Lv. 40, Dragonscale and the Lv. 50 weapons at Lv. 50, Sunforged and the Lv. 60 weapons at Lv. 60, Railsteel and the Lv. 70 weapons at Lv. 70, each class's weapon to that class only (Daniel, 8 Dec, Q9 and Q10)", async () => {
     const { t, anna, setLevel } = await inGarden();
     await reachLevel(t, ANNA, 39);
     await t.run(async (ctx) => {
       const row = await ctx.db.query("plainsProfiles").unique();
-      if (row) await ctx.db.patch("plainsProfiles", row._id, { job: "mage", gear: { "elder-staff": 1, "dragonheart-staff": 1, "warlord-greatsword": 1, "obsidian-helmet": 1, "obsidian-plate": 1, "dragonscale-helmet": 1, "dragonscale-plate": 1, "sunfire-staff": 1, "sunforged-greatsword": 1, "sunforged-helmet": 1, "sunforged-plate": 1 } });
+      if (row) await ctx.db.patch("plainsProfiles", row._id, { job: "mage", gear: { "elder-staff": 1, "dragonheart-staff": 1, "warlord-greatsword": 1, "obsidian-helmet": 1, "obsidian-plate": 1, "dragonscale-helmet": 1, "dragonscale-plate": 1, "sunfire-staff": 1, "sunforged-greatsword": 1, "sunforged-helmet": 1, "sunforged-plate": 1, "railsteel-staff": 1, "railsteel-greatsword": 1, "railsteel-helmet": 1, "railsteel-plate": 1 } });
     });
     await expect(anna.mutation(api.plains.equip, { slot: "sword", item: "elder-staff" })).rejects.toThrow(/Lv. 40 to equip/);
     await expect(anna.mutation(api.plains.equip, { slot: "helmet", item: "obsidian-helmet" })).rejects.toThrow(/Lv. 40 to equip/);
@@ -950,6 +957,14 @@ describe("Wilfred Teh", () => {
     expect(await anna.mutation(api.plains.equip, { slot: "sword", item: "sunfire-staff" })).toMatchObject({ sword: "sunfire-staff" });
     await anna.mutation(api.plains.equip, { slot: "helmet", item: "sunforged-helmet" });
     expect(await anna.mutation(api.plains.equip, { slot: "body", item: "sunforged-plate" })).toEqual({ sword: "sunfire-staff", helmet: "sunforged-helmet", body: "sunforged-plate" });
+    await setLevel(69);
+    await expect(anna.mutation(api.plains.equip, { slot: "sword", item: "railsteel-staff" })).rejects.toThrow(/Lv. 70 to equip/);
+    await expect(anna.mutation(api.plains.equip, { slot: "helmet", item: "railsteel-helmet" })).rejects.toThrow(/Lv. 70 to equip/);
+    await setLevel(70);
+    await expect(anna.mutation(api.plains.equip, { slot: "sword", item: "railsteel-greatsword" })).rejects.toThrow(/Only Warriors can equip that/);
+    expect(await anna.mutation(api.plains.equip, { slot: "sword", item: "railsteel-staff" })).toMatchObject({ sword: "railsteel-staff" });
+    await anna.mutation(api.plains.equip, { slot: "helmet", item: "railsteel-helmet" });
+    expect(await anna.mutation(api.plains.equip, { slot: "body", item: "railsteel-plate" })).toEqual({ sword: "railsteel-staff", helmet: "railsteel-helmet", body: "railsteel-plate" });
   });
 
   test("you equip a piece from the Bag at its level, anywhere but a map", async () => {

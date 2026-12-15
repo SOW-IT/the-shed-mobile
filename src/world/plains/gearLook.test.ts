@@ -43,11 +43,13 @@ describe("gear as drawn in a map", () => {
     for (const kind of ["apprentice-bow", "apprentice-dagger", "apprentice-greatsword", "apprentice-staff"] as const) {
       const job = weaponKindOf(kind);
       const line = GEAR_IDS.filter((id) => weaponKindOf(id) === job).map(weaponLook);
-      expect(line.map((l) => l.size)).toEqual([1, 1.1, 1.2, 1.25, 1.3, 1.35]);
-      expect(line.map((l) => l.glow !== null)).toEqual([false, false, true, true, true, true]);
+      expect(line.map((l) => l.size)).toEqual([1, 1.1, 1.2, 1.25, 1.3, 1.35, 1.4]);
+      expect(line.map((l) => l.glow !== null)).toEqual([false, false, true, true, true, true, true]);
+      // Each level has a look of its own, the Lv. 70 one too, rather than repeating the last.
+      expect(new Set(line.map((l) => l.main)).size).toBe(line.length);
       expect(line[1].gem).not.toBeNull();
     }
-    expect(gearOfSlot("sword").filter((id) => weaponLook(id).glow !== null)).toHaveLength(16);
+    expect(gearOfSlot("sword").filter((id) => weaponLook(id).glow !== null)).toHaveLength(20);
   });
 
   test("Obsidian and Dragonscale each have a metal of their own (Daniel, 8 Dec, Q9)", () => {

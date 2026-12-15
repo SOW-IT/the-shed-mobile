@@ -15,6 +15,7 @@ import {
   JOB_SKILL_TABLE,
   jobOf,
   jobPointsLeft,
+  jobPointsToSpend,
   JOBS,
   jobSkillLevel,
   jobSlotsOf,
@@ -109,7 +110,8 @@ export const SkillsBody = ({ onLearned }: { onLearned?: (() => void) | undefined
   const jobLearned = classLearnedOf(mine?.jobSkills, mine?.jobUpgrades, job);
   const savedForJobs = jobPointsLeft(level, jobLearned);
   const slots: (CastSkill | null)[] = job ? jobSlotsOf(jobLearned) : slotsFor(learned, mine && "hud" in mine ? mine.hud : undefined);
-  const unassigned = job ? savedForJobs : left;
+  // A class past Lv. 67 holds more points than it has ranks to buy: the pill counts only what can be spent.
+  const unassigned = job ? jobPointsToSpend(level, job, jobLearned) : left;
   const rows: Row[] = job
     ? skillsOfJob(job).map((id) => ({ id, name: JOB_SKILL_TABLE[id].name, blurb: JOB_SKILL_TABLE[id].blurb, at: jobSkillLevel(jobLearned, id), max: JOB_SKILL_MAX, open: mine !== undefined && canRaiseJobSkill(level, job, jobLearned, id) }))
     : SKILL_IDS.map((id) => ({ id, name: SKILLS[id].name, blurb: SKILLS[id].blurb, at: skillLevel(learned, id), max: SKILL_MAX, open: mine !== undefined && canRaise(level, learned, id) }));

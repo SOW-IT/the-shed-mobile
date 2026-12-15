@@ -60,8 +60,11 @@ export const artOf = (map: PlainsMap): MapBox => PLAINS[map].layout.art;
 /** Which drawing of a map this code has (`MapLayout.round`). */
 export const layoutRound = (map: PlainsMap) => PLAINS[map].layout.round;
 
-/** Lv. 65 since Daniel, 13 Dec ("level cap can go up yes"; Lv. 50 from 8 Dec, Lv. 30 from 5 Dec). EXP earned here is dropped, not kept for a later cap. */
-export const MAX_LEVEL = 65;
+/**
+ * Lv. 75 since Daniel, 15 Dec (The Metro's round 1, "go for it": docs/plains/plans/metro.md; Lv. 65 from 13 Dec, Lv. 50
+ * from 8 Dec, Lv. 30 from 5 Dec). EXP earned here is dropped, not kept for a later cap.
+ */
+export const MAX_LEVEL = 75;
 /**
  * The EXP bar, from the levelling review (Daniel, 6 Dec 2026: "levelling up should become harder per level … a bit
  * harder than previous level but not out of hand"; docs/plains/plans/levelling-review.md). Hunting on the right map,
