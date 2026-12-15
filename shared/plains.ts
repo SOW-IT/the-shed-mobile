@@ -4939,8 +4939,10 @@ const orbitSpot = (m: Monster, target: Spot, angle: number, orbit: number, map: 
  */
 const pickMove = (m: Monster, target: Spot, distance: number, now: number, map: PlainsMap): MoveSpec | undefined => {
   const inRange = movesOf(m.kind).filter((spec) => distance <= spec.triggerRange && distance >= (spec.minRange ?? 0));
-  // Never a lunge or a charge at someone behind a block: it walks round to them instead.
-  const can = inRange.filter((spec) => markShape(spec.kind) !== "lane" || clearWay(PLAINS[map].layout, m, target));
+  // Never a lunge, a charge or a burrow at someone behind a block: it walks round to them instead. A burrow runs
+  // under the sand in a straight line, and the phone draws it sliding there: under The Desert 1's oasis or a mesa's
+  // corner it would cross water and rock (Fable on #958).
+  const can = inRange.filter((spec) => (markShape(spec.kind) !== "lane" && spec.kind !== "burrow") || clearWay(PLAINS[map].layout, m, target));
   if (can.length < 2) return can[0];
   return can[Math.min(can.length - 1, Math.floor(hashShare(`pick:${m.id}:${now}`) * can.length))];
 };

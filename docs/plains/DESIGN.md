@@ -2842,6 +2842,10 @@ shape of its own.
   wakes in the middle (`boss.at`), and needs no `keep`: the bowl is open. Four cacti, above and below the road round
   the bowl, so the middle stays clear for its burrow. Its corners are rock, so the edges test treats it as
   The Caverns 3's.
+- **A burrow needs a clear way** (Fable on #958): a sand worm, the Sand Wyrm or a mole no longer burrows at someone
+  behind a block, as a lunge doesn't: it walks round. The burrow runs straight under the sand and the phone draws it
+  sliding there, so across The Desert 1's oasis or a mesa's corner it crossed water and rock. In The Caverns, a mole
+  across cave rock now walks round too.
 - **Spacing:** a monster is 6 to 9% further off than in The Plains 1 in The Desert 2 and 3, and 11 to 14% in The
   Desert 1, with 1, 2 and 4 people: all within the plan's 15%. The Desert 1 takes no `crowd`, as nothing goes over 1.5
   times the monsters.

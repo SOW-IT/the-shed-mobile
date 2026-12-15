@@ -39,10 +39,9 @@ const replay = (map: PlainsMap) => {
   return fingerprint(seen.join("\n"));
 };
 
-/** What each map did before it had a layout of its own (main at 2.17.108). A map's line goes when its shape changes. The Desert 2 and 3 were taken again for the vulture's 8,700 HP and the Sand Wyrm's 75,000 (a monster's HP is in the fingerprint): with the old HP they still gave f50f83d1 and 6000ead3. */
+/** What each map did before it had a layout of its own (main at 2.17.108). A map's line goes when its shape changes: with The Desert redrawn, only The Plains 1, which keeps its shape, is left. */
 const BEFORE: Partial<Record<PlainsMap, string>> = {
   plains1: "78254fed",
-  // Taken again for The Caverns 2's sinkhole (its hunter arrives through the last gate); without it it still gives 65fc7099.
 };
 
 describe("a map's own layout (docs/plains/plans/map-layouts.md)", () => {
