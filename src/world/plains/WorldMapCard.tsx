@@ -5,6 +5,7 @@ import { Gesture, GestureDetector, type GestureTouchEvent } from "react-native-g
 import { levelToEnter, PLAINS, PLAINS_MAPS, recommendedLabel, TELEPORT_CALM_MS, tooLowFor, tooLowNotice, type PlainsMap } from "@shared/plains";
 import { domNode } from "@/lib/webOnly";
 import { garden, hud, mapArt, plains as colours } from "../palette";
+import { popShadow } from "../popShadow";
 import { FloatNote } from "./FloatNote";
 import { usePanelInsets } from "./MenuPanel";
 import { PopIn } from "./PopIn";
@@ -509,7 +510,7 @@ const styles = StyleSheet.create({
   desertDot: { backgroundColor: colours.desertSpot },
   cavernsDot: { backgroundColor: colours.cavernsSpot },
   fieldLabelWrap: { position: "absolute", alignItems: "center", justifyContent: "center" },
-  fieldLabelPaper: { backgroundColor: mapArt.labelPaper, borderWidth: 1, borderColor: mapArt.border },
+  fieldLabelPaper: { ...popShadow(2), backgroundColor: mapArt.labelPaper, borderWidth: 1, borderColor: mapArt.border },
   farLabel: { fontSize: COMPACT_LABEL_SIZE, lineHeight: COMPACT_LABEL_SIZE + 2 },
   fieldLabel: { textAlign: "center", color: garden.ink, fontWeight: "800", textTransform: "uppercase", flexShrink: 0 },
   mineDot: { borderColor: hud.accent, borderWidth: 3 },
@@ -518,7 +519,7 @@ const styles = StyleSheet.create({
   countText: { color: garden.ink, fontWeight: "800" },
   spotTitle: { color: garden.ink, fontWeight: "800", textShadowColor: mapArt.halo, textShadowRadius: 3, textShadowOffset: { width: 0, height: 0 } },
   level: { color: garden.ink, fontWeight: "700", textShadowColor: mapArt.halo, textShadowRadius: 3, textShadowOffset: { width: 0, height: 0 } },
-  here: { position: "absolute", flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 2, paddingVertical: 2, borderRadius: 999, backgroundColor: hud.accent },
+  here: { ...popShadow(2), position: "absolute", flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 2, paddingVertical: 2, borderRadius: 999, backgroundColor: hud.accent },
   hereText: { color: hud.onAccent, fontWeight: "800" },
   askScrim: { position: "absolute", left: 0, right: 0, top: 0, bottom: 0, backgroundColor: hud.scrim, alignItems: "center", justifyContent: "center" },
   ask: { backgroundColor: hud.card, borderRadius: 20, padding: CARD_PADDING, gap: 8, minWidth: 260, alignItems: "center" },
@@ -526,7 +527,7 @@ const styles = StyleSheet.create({
   levelLocked: { color: colours.tooLow, fontWeight: "800" },
   zoomBar: { position: "absolute" },
   zoomBox: { minWidth: 44, minHeight: 44 },
-  zoomButton: { width: 34, height: 34, borderRadius: 17, alignItems: "center", justifyContent: "center", backgroundColor: hud.card, borderWidth: 1.5, borderColor: garden.ink },
+  zoomButton: { ...popShadow(2), width: 34, height: 34, borderRadius: 17, alignItems: "center", justifyContent: "center", backgroundColor: hud.card, borderWidth: 1.5, borderColor: garden.ink },
   askRow: { flexDirection: "row", gap: 10, marginTop: 4 },
   askButton: { minHeight: 44, minWidth: 100, paddingHorizontal: 20, borderRadius: 22, backgroundColor: hud.primary, alignItems: "center", justifyContent: "center" },
   askNo: { backgroundColor: hud.card, borderWidth: 1.5, borderColor: hud.primary },

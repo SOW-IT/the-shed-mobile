@@ -67,7 +67,7 @@ import { animalFor, buildingFor, BUILDINGS } from "@shared/animals";
 import { animalAt, eggAt, GoodThumb, milkAt, PenAnimals, type Milking, type PenAnimal } from "./Animals";
 import { phaseFor, zoneOf, type PenCorners } from "./animalMotion";
 import { useGlide } from "./useGlide";
-import { Paddle, Sway, useSwayClock } from "./Sway";
+import { Paddle, PondLight, Sway, useSwayClock } from "./Sway";
 import { sameSwayFrame, type SwayFrame } from "./swayTransform";
 import { legsDepth, legsUnderTable, seatAt } from "./seats";
 import { isPending } from "./homeDecor";
@@ -1357,6 +1357,7 @@ export const Garden = ({
       >
       <View style={StyleSheet.absoluteFill} pointerEvents="none">
         <Layer prims={scene.ground} />
+        {place === "garden" && cam && <PondLight cam={cam} clock={swayClock} />}
         <Layer prims={scene.backdrop} />
         {cam
           ? PORTALS[place]

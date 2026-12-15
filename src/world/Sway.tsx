@@ -1,6 +1,8 @@
 import { memo, useEffect, useState, type ReactNode } from "react";
 import { StyleSheet } from "react-native";
 import Animated, { type SharedValue, useAnimatedStyle, useFrameCallback, useSharedValue } from "react-native-reanimated";
+import type { Camera } from "./camera";
+import { garden } from "./palette";
 import { AMBIENT_FRAME_MS } from "./frameClock";
 import { swayTransform, type SwayFrame } from "./swayTransform";
 
@@ -22,6 +24,24 @@ export const useSwayClock = (live: boolean): SharedValue<number> => {
   }, [frames, live]);
   return clock;
 };
+
+// Two short reflections ride the same clock as the people on the bank.
+// Only their opacity and width move, so the projected pond stays cached.
+export const PondLight = memo(function PondLight({ clock, cam }: { clock: SharedValue<number>; cam: Camera }) {
+  const a = cam.project([-3.08, 0, 2.24]);
+  const b = cam.project([-2.36, 0, 1.82]);
+  const shimmer = useAnimatedStyle(() => {
+    const wave = Math.sin(clock.value * 2);
+    return { opacity: 0.7 + 0.25 * wave, transform: [{ scaleX: 1 + 0.3 * wave }] };
+  });
+  const line = { position: "absolute", borderRadius: 4, backgroundColor: garden.glint } as const;
+  return (
+    <>
+      <Animated.View style={[line, { left: a.x, top: a.y, width: a.scale * 0.54, height: 2 }, shimmer]} />
+      <Animated.View style={[line, { left: b.x, top: b.y, width: b.scale * 0.31, height: 2 }, shimmer]} />
+    </>
+  );
+});
 
 const STILL_FRAME: SwayFrame = { width: 0, height: 0, footX: 0, footY: 0, s: 0, up: 0, bodyHeight: 0 };
 
