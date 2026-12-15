@@ -94,7 +94,7 @@ Typecheck & Test" since then it reports:
   that every PR appends to is a list to break up (the Plains check names in
   `feature-map.json`, 34 of 73 conflicting merges on 8 to 15 Dec 2026).
 
-The first run (15 Dec 2026, 8 to 15 Dec) is the baseline in #PRNUMBER's
+The first run (15 Dec 2026, 8 to 15 Dec) is the baseline in #963's
 description.
 
 ## 2. Read every candidate before calling it an escape
