@@ -87,7 +87,8 @@ export default function World() {
         mahjongPreview={preview}
         onGame={(target) => {
           setAwayKind("arcade");
-          router.push({ pathname: "/games/[game]", params: { game: target } });
+          // A party game has its own screen (/games/guess, /games/spot-on), as from the Games list.
+          router.push(`/games/${target}`);
         }}
         onCalendar={() => {
           setAwayKind("browse");

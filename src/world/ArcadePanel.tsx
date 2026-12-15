@@ -1,4 +1,4 @@
-import { GameRows, GamesActions, GamesPanelHeader } from "@/components/games/GamesMenu";
+import { GameRows, GamesActions, GamesPanelHeader, type PartyGame } from "@/components/games/GamesMenu";
 import { LeaderboardMenu } from "@/components/games/LeaderboardMenu";
 import { menuBack } from "@/lib/games/leaderboardMenu";
 import Ionicons from "@expo/vector-icons/Ionicons";
@@ -12,8 +12,9 @@ import { glass } from "./palette";
 /**
  * The arcade's games as a panel over the World, like Settings. Nothing
  * covers the rest of the screen, so the World keeps going behind it: you can
- * still walk, chat and tap people. Picking a game goes into it, and the panel
- * waits under the game, so leaving it comes back here as you left it. The trophy
+ * still walk, chat and tap people. Picking a game (a party game too) goes into
+ * it, and the panel waits under the game, so leaving it comes back here as you
+ * left it. The trophy
  * turns the panel over to the leaderboard (the hub, then a game's board),
  * the same components as the leaderboard's screen, without leaving the World.
  * The World keeps which page it's on and how far the games are scrolled: it
@@ -49,11 +50,11 @@ export const ArcadePanel = ({
   nameOf: (name: string) => string;
   /** Room kept free at the bottom, for the chat bar. */
   bottom: number;
-  /** Goes into a game. */
-  onOpen: (game: GameId) => void;
+  /** Goes into a game: an arcade game, or a party game (Guess!, Spot On). */
+  onOpen: (game: GameId | PartyGame) => void;
   onClose: () => void;
 }) => {
-  const overlay = useOverlayClock(open, GAME_IDS.length + 2);
+  const overlay = useOverlayClock(open, GAME_IDS.length + 3);
   const { width, height } = useWindowDimensions();
   const setView = onView;
   // The games go back to where they were scrolled, once, when their size is known.
@@ -112,7 +113,7 @@ export const ArcadePanel = ({
                 if (kept.opening === opening && kept.y > 0) grid.current?.scrollTo({ y: kept.y, animated: false });
               }}
             >
-              <GameRows onOpen={onOpen} nameOf={nameOf} rowStyle={(i) => itemStyle(overlay, i + 1)} />
+              <GameRows onOpen={onOpen} onParty={onOpen} nameOf={nameOf} rowStyle={(i) => itemStyle(overlay, i + 1)} />
             </SharpScrollView>
           </>
         ) : (
