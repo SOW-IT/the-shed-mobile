@@ -41,9 +41,11 @@ const USAGE = `node scripts/plains-perf.mjs <command> [options]
       [--lag 0]                 add this many ms (give or take a third) to every room message, each way
       [--taps 0]                then tap attack this many times next to a monster and time each hit's
                                 answer against the swing's impact frame
+  crowd --dir <web export>      fixed walk and 16-monster fight, or --base <url> [--runs 3] [--cpu 4] [--out dir]
   dark --base <url>             the Caverns' dark on its test map (/e2e-plains-dark): style writes a second by the
        [--seconds 10]           nearest testID, script and task time, standing and walking, for the same scene unlit,
        [--cpu 1]                with your light alone (the crystals out), with six lights, and with six hard-edged ones
+  ios-crowd --udid <id>         same scenes with TheSHED already open under verify-lock [--runs 3] [--out dir]
   ios-cpu --process <name>      CPU share and peak sampled RSS of a simulator app process (its executable's name, e.g.
           | --pid <pid>         TheSHED; refused when more than one matches), sampled every second
           [--seconds 20]        (the app open in The Plains first, by hand or baguette)
@@ -352,10 +354,13 @@ const webRun = async () => {
   const { chromium } = await import("playwright");
   const { PINNED } = await import("./lib/pinnedBrowser.mjs");
   const { CREEP_ARCHER, BEACH_PERSON, SWEEP_PEOPLE, person } = await import("./lib/sweepSeedData.mjs");
-  const { hitAtMs } = await shared("shared/plains.ts");
+  const { hitAtMs, PLAINS, treesOf, edgesOf } = await shared("shared/plains.ts");
+  const { pathTo, headFor, arrowKeys } = await import("./lib/plainsWalk.mjs");
   const fighters = { beginner: SWEEP_PEOPLE.leader, archer: person(CREEP_ARCHER).email, warrior: person(BEACH_PERSON).email, ...Object.fromEntries(Object.entries(CLASS_FIGHTERS).map(([job, index]) => [job, person(index).email])) };
   const who = option("person", "archer");
   const map = option("map", "plains1");
+  const edges = edgesOf(map);
+  const ground = { edges, gates: PLAINS[map].portals, crystals: PLAINS[map].cave?.crystals ?? [], blocks: PLAINS[map].layout.blocks, trees: treesOf(map) };
   const email = fighters[who] ?? who;
   const job = who in fighters && who !== "beginner" ? who : undefined;
   const components = flag("components");
@@ -442,7 +447,8 @@ const webRun = async () => {
     };
     requestAnimationFrame(tick);
   };
-  const results = { person: who, email, map, lagMs, runs: [] };
+  let firstEntry = true;
+  const results = { person: who, email, map, lagMs, cpuRate, profile, runs: [] };
   const browser = await chromium.launch();
   try {
     for (let run = 1; run <= runs; run++) {
@@ -452,7 +458,7 @@ const webRun = async () => {
         await context.addInitScript(hook, { tally: components, styled: styles });
         const page = await context.newPage();
         page.setDefaultTimeout(60_000);
-        const wire = { down: 0, downBytes: 0, convexDown: 0, convexDownBytes: 0, up: 0, upBytes: 0, you: null, distance: 0, hits: 0, misses: 0, presses: [], landed: [], fighters: new Map(), monsters: new Map() };
+        const wire = { down: 0, downBytes: 0, convexDown: 0, convexDownBytes: 0, up: 0, upBytes: 0, you: null, deathAt: null, distance: 0, hits: 0, misses: 0, presses: [], landed: [], fighters: new Map(), monsters: new Map() };
         const keep = (known, entries) => {
           const present = new Set();
           for (const entry of entries) {
@@ -493,6 +499,7 @@ const webRun = async () => {
                 const previous = wire.fighters.get(wire.you);
                 keep(wire.fighters, parsed.fighters);
                 const current = wire.fighters.get(wire.you);
+                if (current?.dead && wire.deathAt === null) wire.deathAt = performance.now();
                 if (previous && current) wire.distance += Math.hypot(current.x - previous.x, current.z - previous.z);
                 keep(wire.monsters, parsed.monsters);
               }
@@ -528,7 +535,11 @@ const webRun = async () => {
         if (cpuRate > 1) await cdp.send("Emulation.setCPUThrottlingRate", { rate: cpuRate });
         const metrics = async () => Object.fromEntries((await cdp.send("Performance.getMetrics")).metrics.map((metric) => [metric.name, metric.value]));
         const measure = async (name, act) => {
-          const before = await metrics();
+          if (profile) {
+            await cdp.send("Profiler.enable");
+            await cdp.send("Profiler.setSamplingInterval", { interval: 200 });
+            await cdp.send("Profiler.start");
+          }
           await page.evaluate(() => {
             window.__commits = 0;
             window.__renders = {};
@@ -538,25 +549,27 @@ const webRun = async () => {
             window.__deltas = [];
           });
           const wireBefore = { ...wire };
-          if (profile) {
-            await cdp.send("Profiler.enable");
-            await cdp.send("Profiler.setSamplingInterval", { interval: 200 });
-            await cdp.send("Profiler.start");
-          }
+          const before = await metrics();
+          const started = performance.now();
           await act();
           const after = await metrics();
           const elapsed = after.Timestamp - before.Timestamp;
-          const hot = profile ? hottest((await cdp.send("Profiler.stop")).profile, elapsed) : null;
           const { commits, deltas, renders, styled, writeFrames, alone } = await page.evaluate(() => ({ commits: window.__commits, deltas: window.__deltas, renders: window.__renders, styled: window.__styled, writeFrames: window.__writeFrames, alone: window.__alone }));
+          const hot = profile ? hottest((await cdp.send("Profiler.stop")).profile, elapsed) : null;
           const frames = [...deltas].sort((a, b) => a - b);
           const per = (key) => Math.round(((after[key] - before[key]) * 1000) / elapsed);
+          const mountedMonsters = await page.getByTestId(monsterIds).count();
+          const defeated = wire.deathAt !== null || await page.getByTestId("plains-defeated").isVisible();
+          await cdp.send("HeapProfiler.collectGarbage");
+          const heap = await cdp.send("Runtime.getHeapUsage");
           thisRun[`${motion}/${name}`] = {
-            defeated: await page.getByTestId("plains-defeated").isVisible(),
+            defeated,
+            deathMs: wire.deathAt === null ? null : Math.max(0, Math.round(wire.deathAt - started)),
             distance: +(wire.distance - wireBefore.distance).toFixed(2),
             durationMs: Math.round(elapsed * 1000),
-            jsHeapMiB: +(after.JSHeapUsedSize / 1048576).toFixed(1),
+            heapAfterGcMiB: +(heap.usedSize / 1048576).toFixed(1),
             scriptMsPerFrame: deltas.length ? +((after.ScriptDuration - before.ScriptDuration) * 1000 / deltas.length).toFixed(2) : null,
-            mountedMonsters: await page.getByTestId("plains-monster").count(),
+            mountedMonsters,
             fps: +(deltas.length / elapsed).toFixed(1),
             frameP95Ms: frames.length === 0 ? null : +frames[Math.floor(frames.length * 0.95)].toFixed(1),
             framesOver33Ms: deltas.filter((delta) => delta > 33.4).length,
@@ -579,8 +592,9 @@ const webRun = async () => {
           };
           if (flag("shots")) await page.screenshot({ path: join(out, `${run}-${motion}-${name}.png`) });
           const sample = thisRun[`${motion}/${name}`];
+          sample.valid = !defeated && deltas.length > 0 && (name !== "walking" || sample.distance >= elapsed * 1.5) && (name !== "fighting" || wire.hits > wireBefore.hits);
           console.log(run, motion, name, JSON.stringify(sample));
-          if (sample.defeated || (name === "walking" && !sample.distance) || (name === "fighting" && !sample.hitsPerSec)) {
+          if (!sample.valid) {
             console.error(`Invalid ${name} sample. Check defeat, distance and hits before comparing runs.`);
             process.exitCode = 1;
           }
@@ -596,11 +610,13 @@ const webRun = async () => {
         const spot = page.getByTestId(`world-map-spot-${map}`);
         if (map === "plains1") await spot.click();
         else await spot.dispatchEvent("click");
+        await page.getByTestId("teleport-yes").waitFor();
         const start = performance.now();
         await page.getByTestId("teleport-yes").click();
         await page.getByTestId("plains-me").waitFor({ state: "attached" });
         await page.getByTestId("plains-connecting").waitFor({ state: "detached" });
-        thisRun[`${motion}/entry`] = { teleportToConnectedMs: Math.round(performance.now() - start) };
+        thisRun[`${motion}/entry`] = { firstEntry, teleportToConnectedMs: Math.round(performance.now() - start) };
+        firstEntry = false;
         await page.keyboard.down("ArrowRight");
         await page.waitForTimeout(2500);
         await page.keyboard.up("ArrowRight");
@@ -615,6 +631,10 @@ const webRun = async () => {
         const steer = async (reach) => {
           const near = nearestOnWire();
           const want = new Set(near && near.distance > reach ? [Math.abs(near.dx) > 0.4 ? (near.dx > 0 ? "ArrowRight" : "ArrowLeft") : null, Math.abs(near.dz) > 0.4 ? (near.dz > 0 ? "ArrowDown" : "ArrowUp") : null].filter(Boolean) : []);
+          await pressDirection(want);
+          return near;
+        };
+        const pressDirection = async (want) => {
           for (const key of [...held]) if (!want.has(key)) {
             await page.keyboard.up(key);
             held.delete(key);
@@ -623,7 +643,6 @@ const webRun = async () => {
             await page.keyboard.down(key);
             held.add(key);
           }
-          return near;
         };
         const face = async (near) => {
           const key = Math.abs(near.dx) >= Math.abs(near.dz) ? (near.dx > 0 ? "ArrowRight" : "ArrowLeft") : near.dz > 0 ? "ArrowDown" : "ArrowUp";
@@ -636,20 +655,35 @@ const webRun = async () => {
           held.clear();
         };
         await measure("standing", () => page.waitForTimeout(seconds * 1000));
-        await measure("walking", async () => {
+        if (!thisRun[`${motion}/standing`].defeated) await measure("walking", async () => {
+          // Cross the field between its ends, steering round blocks and portals.
           const until = Date.now() + seconds * 1000;
-          let key = "ArrowLeft";
-          while (Date.now() < until) {
-            await page.keyboard.down(key);
-            await page.waitForTimeout(Math.max(0, Math.min(800, until - Date.now())));
-            await page.keyboard.up(key);
-            key = key === "ArrowLeft" ? "ArrowRight" : "ArrowLeft";
+          const middle = (edges.minX + edges.maxX) / 2;
+          let right = (wire.fighters.get(wire.you)?.x ?? middle) <= middle;
+          while (Date.now() < until && wire.deathAt === null) {
+            const me = wire.fighters.get(wire.you);
+            if (!me) break;
+            const goal = { x: right ? edges.maxX - 2 : edges.minX + 2, z: (edges.minZ + edges.maxZ) / 2 };
+            const way = pathTo(ground, me, goal, { near: 3 });
+            if (!way) break;
+            if (way.length === 1) {
+              right = !right;
+              continue;
+            }
+            const next = headFor(ground, way);
+            await pressDirection(new Set(arrowKeys(next.x - me.x, next.z - me.z, true)));
+            await page.waitForTimeout(150);
           }
+          await stopSteering();
         });
+        if (thisRun[`${motion}/standing`].defeated || thisRun[`${motion}/walking`].defeated) {
+          await context.close();
+          continue;
+        }
         await measure("fighting", async () => {
           const until = Date.now() + seconds * 1000;
           let swinging = false;
-          while (Date.now() < until) {
+          while (Date.now() < until && wire.deathAt === null) {
             const missesBefore = wire.misses;
             const near = await steer(1.1);
             const close = near !== null && near.distance <= 1.1;
@@ -668,7 +702,7 @@ const webRun = async () => {
           await stopSteering();
           if (swinging) await page.keyboard.up(" ");
         });
-        if (taps > 0 && motion === motions[0]) {
+        if (taps > 0 && motion === motions[0] && !thisRun[`${motion}/fighting`].defeated) {
           const hitAt = hitAtMs(job);
           const lateness = [];
           let missed = 0;
@@ -716,6 +750,56 @@ const webRun = async () => {
   }
   writeFileSync(join(out, "perf.json"), JSON.stringify(results, null, 1));
   console.log(`written ${join(out, "perf.json")}`);
+};
+
+const monsterIds = /^plains-monster(?:-locked|-buried)?$/;
+
+// A rendering fixture, independent of room timing, terrain collisions and player progression.
+const crowdRun = async () => {
+  const dir = option("dir");
+  const base = option("base");
+  if (!dir && !base) throw new Error("Give --dir <web export> or --base <url>");
+  const runs = Number(option("runs", 3));
+  const cpu = Number(option("cpu", 4));
+  if (!Number.isInteger(runs) || runs < 1 || !Number.isFinite(cpu) || cpu < 1) throw new Error("Invalid runs or cpu");
+  const out = resolve(option("out", ".verify/crowd"));
+  mkdirSync(out, { recursive: true });
+  const { chromium } = await import("playwright");
+  const browser = await chromium.launch();
+  const { PINNED } = await import("./lib/pinnedBrowser.mjs");
+  const server = dir ? serveStatic(resolve(dir), 0) : null;
+  const samples = [];
+  try {
+    if (server) await new Promise((done, fail) => server.once("listening", done).once("error", fail));
+    const url = server ? `http://127.0.0.1:${server.address().port}` : base;
+    for (let run = 1; run <= runs; run++) {
+      for (const scene of ["walk", "fight"]) {
+        const page = await browser.newPage({ ...PINNED, viewport: { width: 844, height: 390 }, deviceScaleFactor: 2, reducedMotion: "no-preference" });
+        const cdp = await page.context().newCDPSession(page);
+        await cdp.send("Emulation.setCPUThrottlingRate", { rate: cpu });
+        await page.goto(`${url}/e2e-plains-dark?scene=bench-${scene}&unlit=1`);
+        const result = await page.getByTestId("plains-bench-result").getAttribute("aria-label", { timeout: 60000 });
+        if (!result?.startsWith(`bench-${scene} `)) throw new Error(`Missing ${scene} timing`);
+        const mounted = await page.getByTestId(monsterIds).count();
+        if (mounted !== (scene === "fight" ? 16 : 0)) throw new Error(`${scene}: unexpected monster count ${mounted}`);
+        if (scene === "fight") {
+          const locked = page.getByTestId("plains-monster-locked");
+          for (const id of ["plains-lock-ring", "plains-lock-arrow"]) await locked.getByTestId(id).waitFor({ state: "visible" });
+        }
+        await cdp.send("HeapProfiler.collectGarbage");
+        const { usedSize } = await cdp.send("Runtime.getHeapUsage");
+        const sample = { run, scene, cpu, mounted, ...JSON.parse(result.slice(result.indexOf("{"))), heapAfterGcMiB: +(usedSize / 1048576).toFixed(1) };
+        samples.push(sample);
+        console.log(JSON.stringify(sample));
+        await page.screenshot({ path: join(out, `${run}-${scene}.png`) });
+        await page.close();
+      }
+    }
+    writeFileSync(join(out, "crowd.json"), JSON.stringify(samples, null, 2));
+  } finally {
+    server?.close();
+    await browser.close();
+  }
 };
 
 const DARK_VARIANTS = { unlit: "scene=six&unlit=1", "your light": "scene=six&lamps=off", "six lights": "scene=six", "six, hard edges": "scene=six&hard=1" };
@@ -780,11 +864,8 @@ const darkRun = async () => {
   console.log(JSON.stringify(results, null, 2));
 };
 
-const iosCpu = async () => {
-  const name = option("process");
-  const given = option("pid");
+const sampleProcess = async (name, given, seconds) => {
   if (!name && !given) throw new Error("--process <name> or --pid <pid> is required");
-  const seconds = Number(option("seconds", 20));
   const matches = given
     ? [given]
     : sh("ps", ["-axo", "pid=,comm="])
@@ -810,10 +891,39 @@ const iosCpu = async () => {
     lastAt = nowAt;
   }
   const sorted = [...readings].sort((a, b) => a - b);
-  console.log(JSON.stringify({ pid: Number(pid), seconds, peakRssMiB: +(peakRssKiB / 1024).toFixed(1), macLoad: +loadavg()[0].toFixed(1), meanCpuPercent: +(readings.reduce((a, b) => a + b, 0) / readings.length).toFixed(1), medianCpuPercent: sorted[Math.floor(sorted.length / 2)], readings }));
+  return { pid: Number(pid), seconds, sampledPeakRssMiB: +(peakRssKiB / 1024).toFixed(1), macLoad: +loadavg()[0].toFixed(1), meanCpuPercent: +(readings.reduce((a, b) => a + b, 0) / readings.length).toFixed(1), medianCpuPercent: sorted[Math.floor(sorted.length / 2)], readings };
 };
 
-const commands = { room: roomBench, latency: latencyModel, stack, web: webRun, dark: darkRun, "ios-cpu": iosCpu };
+const iosCpu = async () => console.log(JSON.stringify(await sampleProcess(option("process"), option("pid"), Number(option("seconds", 20)))));
+
+// The caller holds verify-lock and has opened this checkout in the simulator.
+const iosCrowd = async () => {
+  const udid = option("udid");
+  const runs = Number(option("runs", 3));
+  if (!udid || !Number.isInteger(runs) || runs < 1) throw new Error("Give --udid <simulator> and a positive run count");
+  const out = resolve(option("out", ".verify/ios-crowd"));
+  mkdirSync(out, { recursive: true });
+  const resultLabel = (node) => node.identifier === "plains-bench-result" ? node.label : node.children?.map(resultLabel).find(Boolean);
+  const samples = [];
+  for (let run = 1; run <= runs; run++) {
+    for (const scene of ["walk", "fight"]) {
+      sh("xcrun", ["simctl", "openurl", udid, `theshedmobile://e2e-plains-dark?scene=bench-${scene}&unlit=1`]);
+      // Leave time for the link, orientation and bundle before sampling the process.
+      await new Promise((done) => setTimeout(done, 7000));
+      const processStats = await sampleProcess("TheSHED", null, 10);
+      await new Promise((done) => setTimeout(done, 3000));
+      sh("baguette", ["screenshot", "--udid", udid, "--output", join(out, `${run}-${scene}.jpg`), "--scale", "2"]);
+      const label = resultLabel(JSON.parse(sh("baguette", ["describe-ui", "--udid", udid])));
+      if (!label?.startsWith(`bench-${scene} `)) throw new Error(`Missing ${scene} timing. Check the screenshot and Metro bundle.`);
+      const sample = { run, scene, ...JSON.parse(label.slice(label.indexOf("{"))), ...processStats };
+      samples.push(sample);
+      console.log(JSON.stringify(sample));
+    }
+  }
+  writeFileSync(join(out, "crowd.json"), JSON.stringify(samples, null, 2));
+};
+
+const commands = { room: roomBench, latency: latencyModel, stack, web: webRun, crowd: crowdRun, dark: darkRun, "ios-cpu": iosCpu, "ios-crowd": iosCrowd };
 if (!commands[command]) {
   console.log(USAGE);
   process.exit(command ? 64 : 0);

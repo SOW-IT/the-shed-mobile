@@ -551,6 +551,13 @@ After round 5 the draw loop still called `setView` 60 times a second on the hook
 - A tree's fade is worked out in the scene and handed to the tree as a number, so a tree re-renders only when its fade changes.
 - The swoosh follows the swinger instead of staying where the swing began. Swinging locks movement, so it only differs when a push lands mid-swing.
 
+**Repeatable renderer comparison.** The E2E field plays the same walk and fight on each build. It uses the game’s field renderer with scripted positions and hit times. After three seconds of warmup it measures two six-second laps. The fight adds 16 moving monsters, 15 swings and a lock that moves every three swings. It excludes room traffic, input handling and the live HUD. Keep the fixture and driver identical on both builds.
+
+- On a production E2E web export, run `node scripts/plains-perf.mjs crowd --dir <export> --cpu 12 --runs 3 --out <folder>`. The browser runs at 844 × 390 with a 2× device scale. The CPU slowdown stresses JS and does not model a specific phone.
+- With the iPhone 17 Pro simulator already running the checkout through Metro, use `node scripts/plains-perf.mjs ios-crowd --udid <id> --runs 3 --out <folder>` under the simulator lock. Keep the build mode and settings the same. The process samples include development overhead. Peak sampled RSS is the largest once-a-second resident size, not GPU memory or the iOS memory footprint.
+- Compare the median and range of each scene’s FPS and 95th percentile frame interval in `crowd.json`. These are intervals between JS animation callbacks. They do not count GPU draws or prove how often the display presented a frame. Inspect the screenshots for the ring and arrow.
+- For a separate live-room check use `web --person beginner --shots --motion no-preference` on the stack below. It walks across the map and steers round obstacles. Discard samples marked `valid: false`. The first entry may include a cold room start. Compare it separately from later entries. Avoid `--profile` for timings because the sampler adds overhead.
+
 **Measured** on a production web export, headless Chrome on this Mac, script time per frame, mean of three runs each (dev builds are no guide here: React's development build captures a stack for every element, which hid most of the gain). `node scripts/plains-perf.mjs stack --port <first> --web` starts a throwaway local backend, room and production export, and `node scripts/plains-perf.mjs web --base <url>` measures it (the retro of 7 Dec 2026 first measured the dev build and read no gain where there was one).
 
 | | Before (#765) | After |
