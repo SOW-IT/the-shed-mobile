@@ -25,7 +25,7 @@ import { formatHistory, historyEntry, REPORT_SCHEMA, runVerdict, summarizeHistor
 import { parseShard } from "./lib/sweepShards.mjs";
 import { runScreens } from "./lib/verifyPhase.mjs";
 import { reservePorts } from "./lib/verifyPorts.mjs";
-import { classify, isVersionOnlyDiff, planRun, planVerification, resolveRoutes, routeSlug, touchesNativeCode, VERSION_FILES } from "./lib/verifyPlan.mjs";
+import { classify, isVersionOnlyDiff, planRun, planVerification, readFeatureMap, resolveRoutes, routeSlug, touchesNativeCode, VERSION_FILES } from "./lib/verifyPlan.mjs";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url)).replace(/\/$/, "");
 const STATE = join(ROOT, ".verify");
@@ -42,7 +42,7 @@ const EXPO_TMP = join(tmpdir(), `theshed-verify-tmp-${TREE_HASH}`);
 // fresh machine, so there the servers keep the default $TMPDIR and its cache.
 const KEEP_METRO_CACHE = process.env.VERIFY_KEEP_METRO_CACHE === "1";
 const CLEAR_METRO = KEEP_METRO_CACHE ? [] : ["--clear"];
-const MAP = JSON.parse(readFileSync(join(ROOT, "scripts/verify/feature-map.json"), "utf8"));
+const MAP = readFeatureMap();
 // One for the whole Mac, outside every worktree and $TMPDIR (which a sandbox
 // may move): iOS steps share the simulator (verifyLock.mjs). Ports are
 // reserved one by one next to it (verifyPorts.mjs).

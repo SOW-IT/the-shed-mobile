@@ -64,6 +64,39 @@ minutes). It needs `gh` signed in as an account that can read the repo, and
 - **Review threads with no reply**: CodeRabbit or Greptile inline findings
   with no answer.
 
+The report also counts the reviews a Fable or agy sub-agent posted from the
+owner's account ("## Fable review", "**Fable code review**", "**agy
+review**"), which the review gate doesn't: the first summary line that names
+them, and a column in the first table. A big PR with "none" there had no
+review of any kind.
+
+### The CI half
+
+```bash
+node scripts/ci-retro.mjs --days 7 --out "${TMPDIR:-/tmp}/ci-retro.md" --json "${TMPDIR:-/tmp}/ci-retro.json"
+```
+
+About 4 minutes for a week (about 800 run attempts). For the runs of "Lint,
+Typecheck & Test" since then it reports:
+
+- **Runner-minutes** by job, on PRs and on `main`, and how many PR runs
+  went red, were cancelled by a newer push, or were rerun, with the minutes
+  from the first red to the last verdict.
+- **Checks that failed**, one row a check: failures, on how many branches,
+  and "both verdicts", the failures where the same commit also passed the
+  check. A check in bold has both verdicts on three or more branches: it
+  gets a fix job, or a line in `scripts/verify/quarantine.json`, before the
+  next retro. Read its "most often" reason first: `plains-party`'s timeouts
+  were a snail's bump taking a player back through a gate (#915).
+- **A green run's slowest job**, by kind: what to split or speed up next.
+- **Merges of `main` into a PR**: how many were clean (nothing made them
+  necessary) and which files the others conflicted in. A file near the top
+  that every PR appends to is a list to break up (the Plains check names in
+  `feature-map.json`, 34 of 73 conflicting merges on 8 to 15 Dec 2026).
+
+The first run (15 Dec 2026, 8 to 15 Dec) is the baseline in #PRNUMBER's
+description.
+
 ## 2. Read every candidate before calling it an escape
 
 The script finds candidates, not verdicts. Open each fix PR's description

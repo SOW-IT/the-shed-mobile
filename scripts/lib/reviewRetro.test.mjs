@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checksAtMerge, escapeCandidates, isFixTitle, isTransient, NOT_CODE, prNumberOf, removedRanges, renderReport, retrying, reviewSummary } from "./reviewRetro.mjs";
+import { checksAtMerge, escapeCandidates, isFixTitle, isTransient, NOT_CODE, ownerReviews, prNumberOf, removedRanges, renderReport, retrying, reviewSummary } from "./reviewRetro.mjs";
 
 describe("prNumberOf", () => {
   it("reads the squash-merge suffix", () => {
@@ -87,6 +87,42 @@ describe("reviewSummary", () => {
   });
 });
 
+describe("ownerReviews", () => {
+  const isReviewer = (login) => /coderabbit|greptile/.test(login);
+
+  it("finds the Fable and agy reviews posted from the owner's account, as reviews or as comments, with their commit", () => {
+    const found = ownerReviews({
+      isReviewer,
+      reviews: [
+        { login: "kimchankwon", body: "**Fable code review** (claude-fable-5-2) of 61b0c2e: two findings", commit: "61b0c2e9f1aa" },
+        { login: "kimchankwon", body: "**agy review** (gemini-4-neon-high) of 61b0c2e", commit: "61b0c2e9f1aa" },
+        { login: "kimchankwon", body: "", commit: "61b0c2e9f1aa" },
+      ],
+      comments: [
+        { login: "kimchankwon", body: "## Fable review\n\nNo blocking issues. Reviewed at b53d0dc5." },
+        { login: "kimchankwon", body: "**Review by Claude Fable** (instead of CodeRabbit)\n\nThree findings." },
+      ],
+    });
+    expect(found).toEqual([
+      { by: "Fable", commit: "61b0c2e9f1aa" },
+      { by: "agy", commit: "61b0c2e9f1aa" },
+      { by: "Fable", commit: "b53d0dc5" },
+      { by: "Fable", commit: null },
+    ]);
+  });
+
+  it("leaves out replies to a review, a reviewer bot's own posts and a mention further down", () => {
+    const comments = [
+      { login: "kimchankwon", body: "Thanks, Fable. All fixed in d8ab7d0." },
+      { login: "kimchankwon", body: "Re the agy review: both minors fixed in 83691cf." },
+      { login: "kimchankwon", body: "Fable's tests finding (review body above) is fixed." },
+      { login: "kimchankwon", body: "Merged main.\n\n## Fable review\n\nstill to come" },
+      { login: "coderabbitai[bot]", body: "## Fable review\n\nquoted" },
+    ];
+    expect(ownerReviews({ isReviewer, reviews: [], comments })).toEqual([]);
+  });
+});
+
 const pr = (number, title, origins = {}, reviewed = true, big = false) => ({
   number,
   title,
@@ -106,11 +142,14 @@ describe("escapeCandidates", () => {
 
 describe("renderReport", () => {
   it("summarises each section and marks unreviewed big origins", () => {
-    const prs = [pr(590, "feat: outfits", {}, false, true), pr(628, "fix(verify): outfits check", { 590: 15 })];
+    const fableOnly = { ...pr(857, "feat(plains): Ultimates", {}, false, true), review: { reviewed: false, triggered: false, findings: 0, unanswered: [], owner: [{ by: "Fable", commit: "abc1234" }, { by: "agy", commit: "abc1234" }, { by: "Fable", commit: "def5678" }] } };
+    const prs = [pr(590, "feat: outfits", {}, false, true), pr(628, "fix(verify): outfits check", { 590: 15 }), fableOnly];
     const report = renderReport({ since: "2026-11-26", prs });
-    expect(report).toContain("# Review retro: 2 PRs merged since 2026-11-26");
-    expect(report).toContain("- Big under AGENTS.md's rule but never reviewed: 1.");
-    expect(report).toContain("| #590 | 608 changed lines of app or Convex code (over 300) | feat: outfits |");
+    expect(report).toContain("# Review retro: 3 PRs merged since 2026-11-26");
+    expect(report).toContain("- Read by a Fable or agy review posted from the owner's account, which the gate doesn't count: 1; 1 of them had no other review.");
+    expect(report).toContain("- Big under AGENTS.md's rule but never reviewed by CodeRabbit or Greptile: 2; 1 of them with no Fable or agy review either.");
+    expect(report).toContain("| #590 | 608 changed lines of app or Convex code (over 300) | none | feat: outfits |");
+    expect(report).toContain("| #857 | 608 changed lines of app or Convex code (over 300) | Fable 2, agy 1 | feat(plains): Ultimates |");
     expect(report).toContain("| #628 | #590 | 15 | **no (big)** | fix(verify): outfits check |");
     expect(report).toContain("## Review threads with no reply\n\nNone.");
   });
