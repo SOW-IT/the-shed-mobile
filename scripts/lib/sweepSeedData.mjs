@@ -301,8 +301,8 @@ export const AWAKENING_PEOPLE = Array.from({ length: MAX_REPEAT }, (_, i) => 148
 // The bonfire check's fighters (plains-bonfire): Lv. 30 Warriors with 250 of their 425 HP, who walk to The Outpost's
 // bonfire and heal there. They leave full, so one a run, enough for verify's most runs (MAX_REPEAT). No kills.
 export const BONFIRE_PEOPLE = Array.from({ length: MAX_REPEAT }, (_, i) => 168 + i);
-// The Arcane Beam check's fighters (plains-arcane-beam): Lv. 35 Mages, high enough to teleport to The Mountains 1, whose
-// goats charge and last most of the beam, with a full Ultimate meter. Casting it empties
+// The Arcane Beam check's fighters (plains-arcane-beam): Lv. 35 Mages, high enough to teleport to The Ruins 3, whose
+// mummies and golems last much of the beam, with a full Ultimate meter and potions for the walk. Casting it empties
 // the meter, so one a run, enough for verify's most runs (MAX_REPEAT). After BEACH_PEOPLE's last (298). No kills.
 export const BEAM_PEOPLE = Array.from({ length: MAX_REPEAT }, (_, i) => 300 + i);
 // The Group Heal check's pairs (plains-group-heal): a Lv. 12 Mage with Group Heal at 100 of 128 HP and a Lv. 12 friend
