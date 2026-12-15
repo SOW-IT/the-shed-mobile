@@ -3,10 +3,11 @@
 // replacing a map picture never loses its lighting or moves the paths.
 import { writeFileSync } from "node:fs";
 import { chromium } from "playwright";
+import { PINNED } from "./lib/pinnedBrowser.mjs";
 
 const browser = await chromium.launch();
 try {
-  const page = await browser.newPage();
+  const page = await browser.newPage({ ...PINNED });
   const draw = async (name, colours) => {
     const data = await page.evaluate((palette) => {
       const canvas = document.createElement("canvas");
