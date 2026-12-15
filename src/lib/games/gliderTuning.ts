@@ -12,8 +12,9 @@ export const curveSteps = (world: number) => {
   return scale * Math.log(1 + (Math.max(1, Math.floor(world)) - 1) / logScale);
 };
 
-/** How far a knob has gone from its limit towards its late value: 0 until `from` steps, then rising towards 1. */
-export const lateShare = (steps: number, from: number) => 1 - Math.exp(-Math.max(0, steps - from) / GLIDER_V3.late.steps);
+/** How far a knob has gone from its limit towards its late value: 0 until `from` steps, then rising towards 1, `over` steps to go about two thirds of the way. */
+export const lateShare = (steps: number, from: number, over: number = GLIDER_V3.late.steps) =>
+  1 - Math.exp(-Math.max(0, steps - from) / over);
 
 export const ramp = (setting: Ramp, steps: number): number => {
   const linear = setting.first + setting.perWorld * Math.max(0, steps);
@@ -61,8 +62,14 @@ export const GLIDER_V3 = {
    * Day 8 and is about a third of the way on by Day 32 and two thirds by Day 100.
    */
   late: { steps: 40 },
-  /** Past Day 32 the day still shortens towards lateSeconds, while the world stays as long as Day 32's. */
-  day: { firstSeconds: 35, floorSeconds: 15, floorWorld: 32, lateSeconds: 14, curve: Math.log(0.25) / Math.log(0.4) },
+  /**
+   * Past Day 32 the day still shortens towards lateSeconds, on a slower clock
+   * than the hills (lateSteps rather than late.steps), while the world stays
+   * as long as Day 32's: 14.6 s on Day 60, 14.3 s on Day 100, 13.9 s on Day 200.
+   * Closing in on 12 s faster than that left Day 100 unfinishable on seeds the
+   * test pilots tried (glider.late-days.test.ts).
+   */
+  day: { firstSeconds: 35, floorSeconds: 15, floorWorld: 32, lateSeconds: 12, lateSteps: 100, curve: Math.log(0.25) / Math.log(0.4) },
   pace: { first: 375, perWorld: 34, limit: 530 },
   latePace: { first: 495, perWorld: -7, limit: 340 },
   span: { first: 370, perWorld: -18, limit: 156, late: 135 },
@@ -72,7 +79,7 @@ export const GLIDER_V3 = {
   squeeze: { first: 0, perWorld: 0.04, limit: 0.46, late: 0.55 },
   bumpiness: { first: 0.1, perWorld: 0.036, limit: 0.52, late: 0.62 },
   perfectLandingDegrees: { first: 34, perWorld: -2.2, limit: 6, late: 5 },
-  steepest: { first: 1.31, perWorld: 0.08, limit: 2.03, late: 2.45 },
+  steepest: { first: 1.31, perWorld: 0.08, limit: 2.03, late: 2.55 },
   oddShapeLimit: 0.97,
   backToBackShare: { first: 0, perWorld: 0.035, limit: 0.92 },
   landingZone: { first: 1, perWorld: -0.06, limit: 0.2 },

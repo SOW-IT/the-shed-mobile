@@ -857,7 +857,7 @@ describe("myBests", () => {
     expect(mine?.bests).toHaveLength(2);
   });
 
-  test("bests are per version: v2 asks for its own, no version is v1, and current returns each game's active version (v3 for Swoop)", async () => {
+  test("bests are per version: v2 asks for its own, no version is v1, and current returns each game's active version (v4 for Swoop), and an older app's v3 run stays on the v3 board", async () => {
     const t = newConvex();
     const anna = asUser(t, ANNA);
     await anna.mutation(api.gameScores.submitScores, {
@@ -867,6 +867,7 @@ describe("myBests", () => {
         v2("run-anna-flap", 12, "flappy"),
         v2("run-anna-glider-v2", 1_500, "glider"),
         { ...run("run-anna-glider-v3", 2_200, "glider"), version: 3 },
+        { ...run("run-anna-glider-v4", 1_800, "glider"), version: 4 },
       ],
     });
     expect((await anna.query(api.gameScores.myBests, {}))?.bests).toEqual([{ game: "runner", score: 9_000 }]);
@@ -879,8 +880,10 @@ describe("myBests", () => {
     expect((await anna.query(api.gameScores.myBests, { current: true }))?.bests).toEqual([
       { game: "runner", score: 400 },
       { game: "flappy", score: 12 },
-      { game: "glider", score: 2_200 },
+      { game: "glider", score: 1_800 },
     ]);
+    const v4Board = await anna.query(api.gameScores.leaderboard, { game: "glider", version: 4 });
+    expect(v4Board.top.map((row) => row.score)).toEqual([1_800]);
     const v3Board = await anna.query(api.gameScores.leaderboard, { game: "glider", version: 3 });
     expect(v3Board.top.map((row) => row.score)).toEqual([2_200]);
     const v2Board = await anna.query(api.gameScores.leaderboard, { game: "glider", version: 2 });

@@ -180,6 +180,10 @@ describe("each world is harder than the last", () => {
       expect(rules.tolerance).toBeGreaterThan((GLIDER_V3.perfectLandingDegrees.late * Math.PI) / 180);
       expect(rules.day).toBeGreaterThanOrEqual(GLIDER_V3.day.lateSeconds);
     }
+    // Daniel, 16 Dec 2026: steeper late hills than this PR's first cut (late limit 2.45), which gave these.
+    for (const [world, before] of [[32, 2.2], [60, 2.27], [100, 2.32], [200, 2.37]]) {
+      expect(worldRules(world).steepest).toBeGreaterThan(before + 0.02);
+    }
     // Day 8 reaches the old limit, and from there it climbs slowly on towards the late one.
     expect(worldRules(HARDEST_WORLD).steepest).toBeGreaterThanOrEqual(GLIDER_V3.steepest.limit);
     expect(worldRules(HARDEST_WORLD).steepest).toBeLessThan(GLIDER_V3.steepest.limit + 0.05);
@@ -193,7 +197,7 @@ describe("each world is harder than the last", () => {
     expect(worldRules(0)).toEqual(worldRules(1));
   });
 
-  test("the day starts at 35 s, hits 20 s at day 8, curves logarithmically down to 15 s at day 32, then keeps shortening towards 14 s", () => {
+  test("the day starts at 35 s, hits 20 s at day 8, curves logarithmically down to 15 s at day 32, then keeps shortening towards 12 s", () => {
     const days = Array.from({ length: 200 }, (_, i) => dayLength(i + 1));
     expect(days[0]).toBe(35);
     expect(FLOOR_DAY).toBe(15);
@@ -205,6 +209,12 @@ describe("each world is harder than the last", () => {
     expect(days[99]).toBeLessThan(days[59]);
     expect(days[199]).toBeLessThan(days[99]);
     expect(Math.min(...days)).toBeGreaterThan(GLIDER_V3.day.lateSeconds);
+    // Daniel, 16 Dec 2026: the late days tail off to 12 s. Slowly: Day 100 still has the daylight its hardest courses need.
+    expect(GLIDER_V3.day.lateSeconds).toBe(12);
+    expect(days[59]).toBeCloseTo(14.6, 1);
+    expect(days[99]).toBeCloseTo(14.3, 1);
+    expect(days[199]).toBeCloseTo(13.9, 1);
+    expect(dayLength(100_000)).toBeLessThan(12.5);
     for (let world = 2; world <= 200; world++) expect(days[world - 1]).toBeLessThanOrEqual(days[world - 2]);
     expect(days[0] - days[1]).toBeGreaterThan(days[9] - days[10]);
     expect(days[1]).toBeCloseTo(29.3, 1);
@@ -822,7 +832,7 @@ describe("score", () => {
   test("the server's limits sit above anything the rules allow, per second, and above any believable run in all", () => {
     const version = CURRENT_GAME_VERSION.glider;
     const limit = SCORE_LIMITS[version].glider;
-    expect(version).toBe(3);
+    expect(version).toBe(4);
     expect(worldBonus(3)).toBe(3 * GLIDER.worldPoints);
     expect(worldBonus(500)).toBe(worldBonus(GLIDER.pointedWorlds));
     // Past day 32 the days shorten, so a world can't be worth more than an earlier one.
