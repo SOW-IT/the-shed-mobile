@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.150] - 2026-12-15
+
+### Changed
+- Plains quests pay 30% fewer SOW coins, rounded down, and never under 1 for a quest that pays; the class quest pays 11 coins (was 17). Coins already paid stay paid.
+
 ## [2.17.149] - 2026-12-15
 
 ### Changed
