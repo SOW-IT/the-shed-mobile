@@ -594,7 +594,7 @@ describe("the Great Yeti (Q7, Q16)", () => {
 });
 
 describe("Mountains quests and spoils", () => {
-  test("three quests on each signpost, each after the one before, more coins each step and each map, carrying on from The Ruins", () => {
+  test("three quests on each signpost, each after the one before, no fewer coins each step or map, carrying on from The Ruins", () => {
     let lastFirst: number = QUESTS["set-in-stone"].coins;
     for (const map of MOUNTAINS) {
       const ids = questsOn(map);
@@ -603,15 +603,16 @@ describe("Mountains quests and spoils", () => {
       expect(QUESTS[ids[1]]).toMatchObject({ after: ids[0] });
       expect(QUESTS[ids[2]]).toMatchObject({ after: ids[1] });
       const coins = ids.map((id) => QUESTS[id].coins);
-      expect(coins[1]).toBeGreaterThan(coins[0]);
-      expect(coins[2]).toBeGreaterThan(coins[1]);
-      expect(coins[0]).toBeGreaterThan(lastFirst);
+      // At least as many: 15 Dec's 30% cut rounds some neighbours to the same coins.
+      expect(coins[1]).toBeGreaterThanOrEqual(coins[0]);
+      expect(coins[2]).toBeGreaterThanOrEqual(coins[1]);
+      expect(coins[0]).toBeGreaterThanOrEqual(lastFirst);
       lastFirst = coins[0];
       for (const id of ids) expect(QUESTS[id]).not.toHaveProperty("firstQuestExp");
     }
-    expect(questsOn("mountains1").map((id) => QUESTS[id].coins)).toEqual([11, 12, 13]);
-    expect(questsOn("mountains2").map((id) => QUESTS[id].coins)).toEqual([12, 13, 14]);
-    expect(questsOn("mountains3").map((id) => QUESTS[id].coins)).toEqual([13, 14, 15]);
+    expect(questsOn("mountains1").map((id) => QUESTS[id].coins)).toEqual([8, 8, 9]);
+    expect(questsOn("mountains2").map((id) => QUESTS[id].coins)).toEqual([8, 9, 10]);
+    expect(questsOn("mountains3").map((id) => QUESTS[id].coins)).toEqual([9, 10, 10]);
     expect(questExp("old-goats")).toBeGreaterThan(questExp("set-in-stone"));
     expect(questGoal("old-goats")).toBe("Beat 10 mountain goats and 5 wolves in The Mountains 1");
     expect(questGoal("peak-season")).toBe("Beat 32 eagles and 16 yetis in The Mountains 3");
