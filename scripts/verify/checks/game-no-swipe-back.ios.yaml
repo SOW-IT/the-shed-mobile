@@ -2,8 +2,12 @@ appId: au.org.sow.theshed
 ---
 # No swipe back out of a game: a swipe from the screen's left edge leaves the
 # game where it is, and its back button is the way out. Hop, mid-run (it
-# doesn't end on its own), and Spot On, a party game. On the way, Hop's
+# doesn't end on its own; the arcade games have had no swipe back since
+# #509, so this half guards that), then Spot On and Guess!, the party games
+# this turned it off for (Café Games: cafe-back-confirm). On the way, Hop's
 # trophy shows its leaderboard over the game, and back closes it.
+# Hop's start card says "Hold a side to start" on a phone, or "Tap to start,
+# then tilt to steer" with tilt on: matched by "to start".
 - openLink: "theshedmobile://games"
 - extendedWaitUntil:
     visible:
@@ -15,7 +19,7 @@ appId: au.org.sow.theshed
 - tapOn:
     id: games-open-hop
 - extendedWaitUntil:
-    visible: "Tap to start"
+    visible: ".*to start.*"
     timeout: 30000
 # The trophy at the top: Hop's board over the game, and back to it.
 - tapOn:
@@ -31,13 +35,13 @@ appId: au.org.sow.theshed
     notVisible:
       id: game-leaderboard-panel
     timeout: 5000
-- assertVisible: "Tap to start"
-# Into a run, then the swipe from the left edge.
+- assertVisible: ".*to start.*"
+# Into a run (a touch on either half starts it), then the swipe from the left edge.
 - tapOn:
-    id: game-play-area
+    point: "25%, 60%"
     retryTapIfNoChange: false
 - extendedWaitUntil:
-    notVisible: "Tap to start"
+    notVisible: ".*to start.*"
     timeout: 5000
 - swipe:
     start: "1%, 50%"
@@ -95,3 +99,36 @@ appId: au.org.sow.theshed
     timeout: 20000
 - assertNotVisible:
     id: spot-on-setup
+# Guess!'s setup: the swipe does nothing, and the back button asks first.
+- waitForAnimationToEnd:
+    timeout: 5000
+- scrollUntilVisible:
+    element:
+      id: games-open-guess
+    direction: DOWN
+    visibilityPercentage: 100
+- tapOn:
+    id: games-open-guess
+- extendedWaitUntil:
+    visible:
+      id: guess-setup
+    timeout: 20000
+- swipe:
+    start: "1%, 50%"
+    end: "85%, 50%"
+    duration: 400
+- waitForAnimationToEnd:
+    timeout: 3000
+- assertVisible:
+    id: guess-setup
+- assertNotVisible: "Are you sure you want to leave\\?"
+- takeScreenshot: "${OUT}/check-guess-after-swipe"
+- tapOn: "Go back"
+- extendedWaitUntil:
+    visible: "Are you sure you want to leave\\?"
+    timeout: 5000
+- tapOn: "Leave"
+- extendedWaitUntil:
+    visible:
+      id: games-open-guess
+    timeout: 30000

@@ -1,11 +1,16 @@
 #!/usr/bin/env node
 // The trophy at the top of a game shows that game's leaderboard over it, on
 // the same route, and closing it comes back to the game where you were:
-// - Flap, before a run: the trophy opens Flap's board; Space behind it
-//   doesn't start a run; Escape closes it, and the start card is still there.
+// - Flap, before a run: the trophy opens Flap's board and takes focus off
+//   the trophy; Space then doesn't start a run behind it; Escape closes it,
+//   the start card is still there, and Space now starts the run (it once
+//   reopened the board, from the trophy still focused).
 // - Hop, mid-run (it doesn't end on its own): the trophy pauses the run under
 //   Hop's board; its back arrow closes it to "Game paused", and Continue
 //   carries on with the same run. A tap beside the panel closes it too.
+// - Hop, mid-run: Play on Flap's board asks first; Continue keeps the run,
+//   Leave game goes to Flap. The browser's back with the board up closes it
+//   and asks too.
 import { mkdirSync, readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
@@ -72,14 +77,20 @@ try {
   await page.screenshot({ path: `${OUT}/flappy-trophy.png` });
   await openBoard("flappy", "Flap");
   await page.screenshot({ path: `${OUT}/flappy-leaderboard.png` });
-  // Space, Flap's start key, goes nowhere while the board is up.
+  // Focus is in the board, not on the trophy (whose Space would press it).
+  await expect("flappy: the board takes focus from the trophy", page.evaluate(() => !document.activeElement?.closest('[data-testid="game-leaderboard"]')));
+  // Space, Flap's start key, reaches the page but not the game while the board is up.
   await page.keyboard.press(" ");
   await frames(30);
-  await expect("flappy: Space behind the board doesn't start a run", id("game-over").count().then((n) => n === 0));
+  await expect("flappy: Space behind the board doesn't start a run", page.getByText(/to start/i).first().isVisible());
   await page.keyboard.press("Escape");
   await expect("flappy: Escape closes the board", gone("game-leaderboard-panel"));
   await expect("flappy: back at the game, still before a run", shown(/to start/i));
   await expect("flappy: still on the game's route", path() === "/games/flappy");
+  // Space now starts the run, and doesn't open the board again.
+  await page.keyboard.press(" ");
+  await expect("flappy: after Escape, Space starts the run", page.getByText(/to start/i).first().waitFor({ state: "hidden", timeout: 10_000 }).then(() => true, () => false));
+  await expect("flappy: and doesn't open the board again", id("game-leaderboard-panel").count().then((n) => n === 0));
 
   // Hop, mid-run.
   await page.goto(`${BASE}/games/hop`);
@@ -105,7 +116,39 @@ try {
   await expect("hop: a tap beside the board closes it", gone("game-leaderboard-panel"));
   await expect("hop: to the same paused run", shown("Game paused"));
   await page.getByRole("button", { name: "Continue", exact: true }).last().click();
+  await page.getByText("Game paused").first().waitFor({ state: "hidden" });
   await page.screenshot({ path: `${OUT}/hop-carried-on.png` });
+
+  // Another game's Play over a run asks first.
+  const playFlap = async () => {
+    await openBoard("hop", "Hop");
+    await id("leaderboard-logo-flappy").click();
+    await expect("hop: a logo moves the board to Flap's", page.waitForFunction(() => document.querySelector('[data-testid="leaderboard-title"]')?.textContent === "Flap").then(() => true, () => false));
+    await id("leaderboard-play").click();
+  };
+  await playFlap();
+  await expect("hop: Play on Flap's board mid-run asks first", shown("Leave this game?"));
+  await expect("hop: with the board closed", gone("game-leaderboard-panel"));
+  await expect("hop: still in Hop while it asks", path() === "/games/hop");
+  await page.screenshot({ path: `${OUT}/hop-play-other-asks.png` });
+  await page.getByRole("button", { name: "Continue", exact: true }).last().click();
+  await page.getByText("Leave this game?").first().waitFor({ state: "hidden" });
+  await expect("hop: Continue keeps the run", page.getByText(/to start/i).count().then((n) => n === 0));
+  await expect("hop: in Hop", path() === "/games/hop");
+  // The browser's back with the board up: it closes and asks.
+  await openBoard("hop", "Hop");
+  await page.goBack();
+  await expect("hop: the browser's back closes the board", gone("game-leaderboard-panel"));
+  await expect("hop: and asks", shown("Leave this game?"));
+  await expect("hop: without leaving yet", path() === "/games/hop");
+  await page.getByRole("button", { name: "Continue", exact: true }).last().click();
+  await page.getByText("Leave this game?").first().waitFor({ state: "hidden" });
+  // Leave game after Play on Flap's board goes to Flap.
+  await playFlap();
+  await shown("Leave this game?");
+  await page.getByRole("button", { name: "Leave game", exact: true }).last().click();
+  await expect("hop: Leave game goes to Flap", page.waitForURL(/\/games\/flappy/, { timeout: 10_000 }).then(() => true, () => false));
+  await expect("flappy: a fresh game, before a run", shown(/to start/i));
 } catch (error) {
   failures.push(failureLine(error));
   await page.screenshot({ path: `${OUT}/failed-error.png` }).catch(() => {});

@@ -108,7 +108,11 @@ export default function GameScreen() {
   // Another game's Play takes this one's place, so back from it still lands where this one was opened from.
   const leaderboard = useInGameLeaderboard(isGameId(game) ? game : null, {
     onLeave: exit,
-    onPlayOther: (next) => router.replace({ pathname: "/games/[game]", params: { game: next } }),
+    // Asked about already, by the game or because its run is over: nothing to hold.
+    onPlayOther: (next) => {
+      disablePrevention();
+      router.replace({ pathname: "/games/[game]", params: { game: next } });
+    },
   });
   const screens = useGameScreens();
   if (!isGameId(game)) return <Redirect href="/games" />;

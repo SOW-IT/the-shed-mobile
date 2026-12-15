@@ -1,8 +1,9 @@
 import { fixedColours } from "@/theme";
 import { worldColours } from "@/worldColours";
-import { Platform, Pressable, StyleSheet, View } from "react-native";
+import { useEffect, useRef } from "react";
+import { Platform, Pressable, StyleSheet, View, type ViewInstance } from "react-native";
 import type { LeaderboardView } from "@/lib/games/leaderboardMenu";
-import { webStyle } from "@/lib/webOnly";
+import { domNode, webStyle } from "@/lib/webOnly";
 import type { GameId } from "../../../shared/games";
 import { LeaderboardMenu } from "./LeaderboardMenu";
 import { useWebKeys } from "./useGameLoop";
@@ -39,6 +40,16 @@ export const BoardOverGame = ({
     event.preventDefault();
     onClose();
   });
+  // On the web, focus moves into the board: keys go to it, not to the trophy
+  // behind (whose Space would open it again), and when the board closes focus
+  // goes back to the page, so Space reaches the game.
+  const panel = useRef<ViewInstance>(null);
+  useEffect(() => {
+    if (Platform.OS !== "web") return;
+    const node = domNode(panel.current);
+    node?.setAttribute("tabindex", "-1");
+    node?.focus({ preventScroll: true });
+  }, []);
   return (
     <View
       style={[
@@ -47,16 +58,19 @@ export const BoardOverGame = ({
         { paddingTop: insets.top + GAP, paddingRight: insets.right + GAP, paddingBottom: insets.bottom + GAP, paddingLeft: insets.left + GAP },
       ]}
       accessibilityViewIsModal
+      role="dialog"
+      aria-modal
+      aria-label="Leaderboard"
       testID="game-leaderboard-panel"
     >
       <Pressable
         style={[StyleSheet.absoluteFill, styles.dim]}
         onPress={onClose}
         accessibilityRole="button"
-        accessibilityLabel="Back to the game"
+        accessibilityLabel="Close the leaderboard"
         testID="game-leaderboard-dim"
       />
-      <View style={[styles.panel, blurBehind]}>
+      <View ref={panel} style={[styles.panel, blurBehind]}>
         <LeaderboardMenu
           view={view}
           onView={onView}

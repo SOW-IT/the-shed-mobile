@@ -261,15 +261,28 @@ export const GameFrame = ({
     onPlayingChange?.(playing);
   }, [onPlayingChange, playing]);
   // A swipe or browser back was blocked: ask, the same as the back button.
+  // The leaderboard over the game closes, or the question would wait behind it.
   const leaveAsks = guard?.leaveAsks ?? 0;
   const seenAsks = useRef(leaveAsks);
+  const latestPeek = useLatest(peek);
   useEffect(() => {
     if (leaveAsks === seenAsks.current) return;
     seenAsks.current = leaveAsks;
-    if (playing) askToLeave();
-  }, [leaveAsks, playing, askToLeave]);
+    if (!playing) return;
+    latestPeek.current?.close();
+    askToLeave();
+  }, [leaveAsks, playing, askToLeave, latestPeek]);
+  // Another game's Play on the board over a run: asked first, like leaving.
+  // Leave then goes to that game rather than back.
+  const [switchTo, setSwitchTo] = useState<GameId | null>(null);
+  const leave = () => {
+    if (!switchTo || !peek) return onExit();
+    setSwitchTo(null);
+    peek.playOther(switchTo);
+  };
   const back = () => (needsLeaveConfirm(phase) && !savesRun ? askToLeave() : onExit());
   const stay = () => {
+    setSwitchTo(null);
     keepPlaying();
     guard?.onStay();
   };
@@ -461,7 +474,7 @@ export const GameFrame = ({
       </View>
       <OnlineBanner />
       {/* A sheet is drawn over every screen, so not while a link has opened one on top of the game. */}
-      <LeaveGameDialog visible={session.paused && screenInFront && !peek?.view} away={session.pausedAway} onLeave={onExit} onContinue={stay} inline={!!insets} />
+      <LeaveGameDialog visible={session.paused && screenInFront && !peek?.view} away={session.pausedAway} onLeave={leave} onContinue={stay} inline={!!insets} />
       {peek?.view ? (
         <BoardOverGame
           view={peek.view}
@@ -469,6 +482,11 @@ export const GameFrame = ({
           onClose={peek.close}
           insets={frameInsets}
           onPlay={(next) => {
+            if (next !== game && playing) {
+              peek.close();
+              setSwitchTo(next);
+              return askToLeave();
+            }
             if (next !== game) return peek.playOther(next);
             // Play on this game's own board: back to it, a fresh run if the last one is over.
             peek.close();
