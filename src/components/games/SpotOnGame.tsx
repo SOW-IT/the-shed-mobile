@@ -41,7 +41,7 @@ import {
 import { SPOT_ON_PAIRS } from "@/lib/games/spotOnPairs";
 import { fonts, typography, useAppTheme } from "@/theme";
 import { type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { Animated, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Animated, type LayoutChangeEvent, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { FocusedStatusBar } from "./FocusedStatusBar";
 import { feel, partySoundStore } from "./partyFeel";
@@ -77,6 +77,8 @@ const useStored = <T,>(store: { subscribe: (fn: () => void) => () => void; get: 
 
 /** How long a turn's new step ignores taps, so a double tap doesn't carry on through it. */
 const STEP_TAP_GUARD_MS = 600;
+/** The guess's heading slot's least height: the banner with a short name on one line. */
+const SLOT_MIN = 76;
 
 /**
  * Where a turn is: the hand-off to the clue-giver, their secret look, the
@@ -646,6 +648,9 @@ const TurnScreen = ({
   useEffect(() => {
     progress.setValue(0);
   }, [stepKey, progress]);
+  // The banner's height this turn: the question takes its place at no less, so the dial doesn't move up when the banner goes (a long name wraps the banner past the slot's 76).
+  const [banner, setBanner] = useState<{ at: number; height: number } | null>(null);
+  const slotHeight = banner?.at === turn.at ? banner.height : 0;
   const giver = players[turn.order[turn.at]] ?? players[0];
   const name = giver?.name ?? "";
   const team = giver?.team ?? 0;
@@ -711,13 +716,13 @@ const TurnScreen = ({
             <View style={styles.middle}>
               {teamsMode ? <TeamBadge team={team} /> : null}
               {/* The banner and the question share one slot, so the dial doesn't move when the banner goes. */}
-              <View style={styles.slot}>
+              <View style={[styles.slot, { minHeight: Math.max(SLOT_MIN, slotHeight) }]}>
                 {turn.moved ? (
                   <Text style={styles.headline} numberOfLines={2}>
                     Where is {name}&apos;s spot?
                   </Text>
                 ) : (
-                  <View style={styles.banner} testID="spot-on-say-clue">
+                  <View style={styles.banner} testID="spot-on-say-clue" onLayout={(event: LayoutChangeEvent) => setBanner({ at: turn.at, height: event.nativeEvent.layout.height })}>
                     <Ionicons name="chatbubble" size={22} color={c.onButton} />
                     <View style={styles.grow}>
                       <Text style={styles.bannerTitle}>{name}: say your clue</Text>
@@ -1025,8 +1030,8 @@ const styles = StyleSheet.create({
   secretTag: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 14, backgroundColor: c.chip },
   secretTagText: { fontFamily: fonts.display, fontSize: 14, color: c.word },
   /** The guess's heading slot: the banner or the question, the same height either way. */
-  slot: { alignSelf: "stretch", minHeight: 76, justifyContent: "center" },
-  banner: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 76, paddingHorizontal: 16, paddingVertical: 10, borderRadius: 18, backgroundColor: c.button },
+  slot: { alignSelf: "stretch", minHeight: SLOT_MIN, justifyContent: "center" },
+  banner: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: SLOT_MIN, paddingHorizontal: 16, paddingVertical: 10, borderRadius: 18, backgroundColor: c.button },
   bannerTitle: { fontFamily: fonts.display, fontSize: 19, lineHeight: 23, color: c.onButton },
   bannerText: { fontSize: 13.5, lineHeight: 18, fontWeight: "600", color: c.onButton },
   bigButton: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 10, minHeight: 60, paddingHorizontal: 20, borderRadius: 30, backgroundColor: c.button },

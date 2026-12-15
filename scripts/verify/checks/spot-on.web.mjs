@@ -131,10 +131,16 @@ const needleAt = (page) =>
  * for the finger to lift: the reveal taking the button away under a finger
  * left iOS's next tap unanswered.
  */
-const holdLock = async (page) => {
+const holdLock = async (page, { regrab = false } = {}) => {
   const box = await id(page, "spot-on-lock").boundingBox();
   if (!box) throw new Error("no Lock it in to hold");
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  if (regrab) {
+    // Let go just short of the 3 seconds and grab it again at once, while the bar is still running back: the new hold starts from empty.
+    await page.mouse.down();
+    await page.waitForFunction((at) => performance.now() - at > 2_700, await page.evaluate(() => performance.now()));
+    await page.mouse.up();
+  }
   const since = Date.now();
   await page.mouse.down();
   let held;
@@ -197,8 +203,12 @@ const playTurn = async (page, tag, { share, call } = { share: 0.7 }) => {
   await expect(page, `${tag}: with the "say your clue" banner`, shows(id(page, "spot-on-say-clue")));
   await expect(page, `${tag}: no bands once hidden`, Promise.resolve((await id(page, "spot-on-bands").count()) === 0));
   await page.screenshot({ path: `${OUT}/${tag}-3-hidden.png` });
+  const dialBefore = (await id(page, "spot-on-dial").boundingBox())?.y;
   await dragTo(page, share);
   await expect(page, `${tag}: the banner goes once the dial moves`, gone(id(page, "spot-on-say-clue")));
+  // The question takes the banner's place at its height: the dial doesn't jump under the finger (a long name wraps the banner).
+  const dialAfter = (await id(page, "spot-on-dial").boundingBox())?.y;
+  await expect(page, `${tag}: the dial stays put as the banner goes (${dialBefore} to ${dialAfter})`, Promise.resolve(dialBefore != null && dialAfter != null && Math.abs(dialAfter - dialBefore) < 1));
   const at = await needleAt(page);
   await expect(page, `${tag}: turning the dial moves the needle near ${Math.round(share * 100)} (at ${at})`, Promise.resolve(at !== null && Math.abs(at - share * 100) <= 3));
   await page.screenshot({ path: `${OUT}/${tag}-4-guess.png` });
@@ -255,6 +265,14 @@ await run("everyone", { viewport: { width: 390, height: 844 } }, async (page) =>
   await expect(page, "Lock it in let go early says to hold for 3 seconds", shows(page.getByText("Too quick! Hold for 3 seconds")));
   await expect(page, "and the guess stays", shows(id(page, "spot-on-step-guess")));
   await page.screenshot({ path: `${OUT}/everyone-too-quick.png` });
+  // Space held with the focus on nothing, then the focus moves to another button (as Tab would) before it's let go: its key-up still lets go.
+  await expect(page, "Too quick! clears", shows(page.getByText("Hold for 3 seconds to lock it in"), 5_000));
+  await page.evaluate(() => (document.activeElement instanceof HTMLElement ? document.activeElement.blur() : undefined));
+  await page.keyboard.down(" ");
+  await expect(page, "Space held holds it", shows(page.getByText(/^Keep holding/).first()));
+  await id(page, "spot-on-close").focus();
+  await page.keyboard.up(" ");
+  await expect(page, "Space let go with the focus moved still lets go (Too quick!)", shows(page.getByText("Too quick! Hold for 3 seconds")));
   // Back to the start of that turn: closing it asks, and Leave and Start carry the lap on from it.
   await id(page, "spot-on-close").click();
   await button(page, "Leave").click();
@@ -296,6 +314,8 @@ await run("teams", { viewport: { width: 390, height: 844 }, hasTouch: true, isMo
   await page.goto(`${BASE}/games/spot-on`);
   await id(page, "spot-on-setup").waitFor();
   await id(page, "spot-on-mode-teams").click();
+  // The longest name, so the "say your clue" banner wraps.
+  await id(page, "spot-on-name-0").fill("W".repeat(16));
   await expect(page, "Teams mode has a Shuffle button", shows(id(page, "spot-on-shuffle")));
   await expect(page, "and the left or right bonus, on", shows(page.getByRole("switch", { name: "Left or right bonus", checked: true })));
   // Four players split 1, 2, 1, 2. Moving one leaves Team 2 short.
@@ -327,7 +347,11 @@ await run("teams", { viewport: { width: 390, height: 844 }, hasTouch: true, isMo
     await advance(page, "spot-on-show");
     await advance(page, "spot-on-hide");
     // One of them held with a finger, as on a phone's browser.
-    await (n === 3 ? touchHoldLock(page) : holdLock(page));
+    if (n === 3) await touchHoldLock(page);
+    else {
+      const held = await holdLock(page, { regrab: n === 4 });
+      await expect(page, `clue ${n}: Lock it in takes the whole 3 seconds${n === 4 ? ", grabbed again as it ran back" : ""} (${held} ms)`, Promise.resolve(held >= 3000));
+    }
     await advance(page, "spot-on-call-right");
     await id(page, "spot-on-step-reveal").waitFor();
   }
@@ -339,7 +363,8 @@ await run("teams", { viewport: { width: 390, height: 844 }, hasTouch: true, isMo
   await page.screenshot({ path: `${OUT}/scores-teams.png`, fullPage: true });
 
   // The bonus off: no call.
-  await id(page, "spot-on-change").click();
+  // Tapped until the setup opens, like the turn's buttons: one tap now and then went unanswered as the scores screen came in.
+  await advance(page, "spot-on-change");
   await expect(page, "with scores, the setup says a mode switch starts them again", shows(id(page, "spot-on-mode-resets")));
   await id(page, "spot-on-bonus").click();
   await expect(page, "the bonus switches off", shows(page.getByRole("switch", { name: "Left or right bonus", checked: false })));

@@ -102,6 +102,8 @@ export const SpotOnHold = ({
     progress.stopAnimation();
     progress.setValue(1);
     go("done");
+    // The dial stays still from here, however it was locked (VoiceOver's or a screen reader's activate holds nothing): a turn made in the half second before the reveal would be lost.
+    onHolding(true);
     haptic("done");
     timers.current.push(
       setTimeout(() => {
@@ -123,10 +125,11 @@ export const SpotOnHold = ({
     setLeft(3);
     onHolding(true);
     haptic("tick");
-    progress.stopAnimation((from) => {
-      Animated.timing(progress, { toValue: 1, duration: HOLD_MS * (1 - from), easing: Easing.linear, useNativeDriver: false }).start(({ finished }) => {
-        if (finished) finish();
-      });
+    // Every hold is the whole 3 seconds, from empty: one started again during the let-go's rewind doesn't carry on from where it was.
+    progress.stopAnimation();
+    progress.setValue(0);
+    Animated.timing(progress, { toValue: 1, duration: HOLD_MS, easing: Easing.linear, useNativeDriver: false }).start(({ finished }) => {
+      if (finished) finish();
     });
   };
 
@@ -160,6 +163,8 @@ export const SpotOnHold = ({
       return;
     }
     if (Platform.OS !== "web" || typeof window === "undefined") return;
+    // Which key is holding it: its key-up lets go wherever the focus has moved to since (Tab while holding).
+    let heldKey: string | null = null;
     const isHoldKey = (event: KeyboardEvent) => {
       if (event.key !== " " && event.key !== "Enter") return false;
       const focus = document.activeElement;
@@ -168,10 +173,13 @@ export const SpotOnHold = ({
     const down = (event: KeyboardEvent) => {
       if (!isHoldKey(event)) return;
       event.preventDefault();
-      if (!event.repeat) handlers.current.start();
+      if (event.repeat) return;
+      heldKey = event.key;
+      handlers.current.start();
     };
     const up = (event: KeyboardEvent) => {
-      if (!isHoldKey(event)) return;
+      if (event.key !== heldKey && !isHoldKey(event)) return;
+      if (event.key === heldKey) heldKey = null;
       event.preventDefault();
       handlers.current.release();
     };
