@@ -2900,6 +2900,23 @@ Daniel's "go for it" to its round 1, 15 Dec 1:02pm. No new map, monster or skill
   Sunforged and the Sunfire staff; the card and both badges (the HUD's and the menu's) read 60, the points it can spend.
   Its iOS half is the same flow on the same seed.
 
+## Quest coins down 30% again (15 Dec 2026, `feat/quest-coins`)
+
+Daniel, 15 Dec: "lower the amount of coins you get from quests by 30%". The 10 Dec cut (#887) had already taken every
+quest to 70%, rounded down.
+
+- **Every quest's coins** (`QUESTS[quest].coins`) are 70% of what they were, rounded down as on 10 Dec, but never
+  below 1 for a quest that pays: More snail trouble keeps its 1. The three first quests of The Plains still pay none.
+  All 72 quests pay 446 coins (684 before, 35% less). Some follow-ups now pay the same as the quest before them (The
+  Forest 1 pays 2 / 2 / 2); the area tests name each one.
+- **The class quest** (`CLASS_QUEST_COINS`) pays 11 (17 before).
+- **Not quests, unchanged**: spoils, games, the arcade's re-win, and gifts.
+- **Coins already paid stay paid**, and a claimed quest is never paid again (`claimQuestFor` checks `doneAt`). An app
+  from before this change shows the old amount on the quest card and the class tab until it takes the update; Convex
+  pays the new one, and the "+N coins" that rises on a claim shows what was paid.
+- **Tests**: `shared/plainsCoins.test.ts` keeps each quest's coins before 10 Dec, before 15 Dec and now, and checks
+  every quest pays its 15 Dec amount times 0.7, rounded down, at least 1.
+
 ## Next agent: start here
 
 1. **PR 1 and PR 2 are fully decided** (rounds 1 to 4, 3 Dec 2026). Build from the statuses above, not the recommendations: where they differ, the status wins.

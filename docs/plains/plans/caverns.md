@@ -576,7 +576,8 @@ Where it differs from the plan above:
   the pace test's band for a branch. At 4,100 it runs 0.92 to 0.94 at Lv. 48 to 50.
 - **The daylight reaches 4.8**, not about 4, so the signpost stands in it with room to read it.
 - **The quests pay 14 / 14 / 16 coins**, The Desert 1's since the 30% cut of 10 Dec (the 20 / 21 / 23 above are
-  from before it), and 15 / 30 / 48 glow-worms, as "What you win" has them.
+  from before it), and 15 / 30 / 48 glow-worms, as "What you win" has them. Since the second 30% cut (15 Dec),
+  9 / 9 / 11.
 - **Which crystals are lit** is `Field.lit`, a crystal's id to the room's time it goes out, sent in every `state`
   message while any is lit (at most three numbers), and left out otherwise; there is no `lit` event. A hit lights
   a crystal when it is ahead of the swing within the weapon's reach plus a trunk, as a swing reaches a tree; a cast
@@ -618,7 +619,8 @@ Where it differs from the plan above:
   Caverns 3, and its north gate up The Desert 2's sinkhole, a south gate at (7.4, 8.4) in its east basin. The Desert
   2's layout fingerprint moves for the sinkhole. The Caverns 3's west gate to The Caverns 4 waits for that map.
 - **Daylight**: a little (3.5) under the sinkhole in The Caverns 2's middle chamber; none in The Caverns 3.
-- **Quests** pay 14 / 16 / 16 and 16 / 16 / 18 coins, the table's 21 / 23 / 24 and 23 / 24 / 26 after the 30% cut.
+- **Quests** pay 14 / 16 / 16 and 16 / 16 / 18 coins, the table's 21 / 23 / 24 and 23 / 24 / 26 after the 30% cut. Since the second
+  30% cut (15 Dec), 9 / 11 / 11 and 11 / 11 / 12.
 - **The World map's inset** is wider (135 to 420 across) to hold three places in a row, with a second tunnel from The
   Desert 2; a cloud moved off it.
 - **Art**: Gemini (Garden classic through agy, one picture a call) drew the mole, the beaten mole, its mound and the
