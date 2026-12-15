@@ -1,0 +1,47 @@
+appId: au.org.sow.theshed
+---
+# Games in the drawer, right under World (Daniel, 15 Dec), signed in as the
+# admin: the top bar's menu opens the drawer, Games sits below World with
+# Admin, the entry after it for the admin, below Games, and tapping Games
+# opens the games list. The web check nav-games reads the entries' order
+# itself, and covers the wide screen's sidebar.
+- openLink: "theshedmobile://org"
+# A check run straight after the route screens can start with the World's
+# character editor open: close it first.
+- runFlow:
+    when:
+      visible:
+        id: world-editor-close
+    commands:
+      - tapOn:
+          id: world-editor-close
+- extendedWaitUntil:
+    visible:
+      id: top-bar-menu
+    timeout: 30000
+- tapOn:
+    id: top-bar-menu
+- extendedWaitUntil:
+    visible:
+      id: nav-item-games
+    timeout: 10000
+- waitForAnimationToEnd:
+    timeout: 3000
+- assertVisible:
+    id: nav-item-games
+    below:
+      id: nav-item-garden
+- assertVisible:
+    id: nav-item-admin
+    below:
+      id: nav-item-games
+- takeScreenshot: "${OUT}/nav-games-drawer"
+- tapOn:
+    id: nav-item-games
+- extendedWaitUntil:
+    visible:
+      id: games-open-guess
+    timeout: 30000
+- takeScreenshot: "${OUT}/nav-games-list"
+# Leave the next check where it expects to start.
+- openLink: "theshedmobile://org"

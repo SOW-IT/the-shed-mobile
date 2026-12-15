@@ -158,7 +158,7 @@ describe("who sees which pages", () => {
 
   test("the drawer holds only what the bottom tabs and sidebar leave out", () => {
     expect(drawerItems(signedOut)).toEqual([]);
-    expect(drawerItems(guest)).toEqual(["org", "garden"]);
+    expect(drawerItems(guest)).toEqual(["org", "garden", "games"]);
     expect(drawerItems(financeHead)).toEqual(drawerItems(staff));
     for (const viewer of [staff, campusLeader, admin]) {
       const drawer = drawerItems(viewer);
@@ -212,7 +212,7 @@ describe("Home", () => {
 });
 
 describe("Insights in the menus", () => {
-  test("sits at the bottom for everyone who has it there, with only Announcements, World and Admin below", () => {
+  test("sits at the bottom for everyone who has it there, with only Announcements, World, Games and Admin below", () => {
     const viewers = [
       guest,
       staff,
@@ -230,7 +230,7 @@ describe("Insights in the menus", () => {
       const below = items.slice(items.indexOf("insights") + 1);
       expect(
         below.filter(
-          (key) => key !== "announcements" && key !== "garden" && key !== "admin",
+          (key) => key !== "announcements" && key !== "garden" && key !== "games" && key !== "admin",
         ),
       ).toEqual([]);
       if (items.includes("announcements")) {
@@ -256,6 +256,7 @@ describe("navEntries", () => {
       { kind: "item", key: "insights" },
       { kind: "item", key: "announcements" },
       { kind: "item", key: "garden" },
+      { kind: "item", key: "games" },
       { kind: "item", key: "admin" },
     ]);
     expect(navEntries(sidebarItems(staff, true)).slice(0, 3)).toEqual([
@@ -279,6 +280,7 @@ describe("navEntries", () => {
       { kind: "item", key: "org" },
       { kind: "item", key: "insights" },
       { kind: "item", key: "garden" },
+      { kind: "item", key: "games" },
     ]);
   });
 });
@@ -363,10 +365,12 @@ describe("Games", () => {
     expect(NAV_LABELS.games).toBe("Games");
   });
 
-  test("signed in, it's in neither menu, as before", () => {
-    for (const viewer of [guest, staff, admin, campusLeader]) {
-      expect(sidebarItems(viewer)).not.toContain("games");
-      expect(drawerItems(viewer)).not.toContain("games");
+  test("signed in, it sits right under World in the sidebar and the drawer", () => {
+    for (const viewer of [guest, staff, admin, campusLeader, financeHead, mentor, campusLeaderAdmin]) {
+      for (const items of [sidebarItems(viewer), drawerItems(viewer)]) {
+        expect(items.filter((key) => key === "games")).toEqual(["games"]);
+        expect(items[items.indexOf("garden") + 1]).toBe("games");
+      }
     }
   });
 
