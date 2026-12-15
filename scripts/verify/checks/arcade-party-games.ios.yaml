@@ -1,0 +1,92 @@
+appId: au.org.sow.theshed
+# A turn of Guess! is in landscape: Maestro is told the device is sideways
+# while it's on, and upright at the start and end, even when a step fails,
+# so the next flow reads an upright app.
+onFlowStart:
+  - setOrientation: PORTRAIT
+onFlowComplete:
+  - setOrientation: PORTRAIT
+---
+# The World's arcade lists the party games: Guess! opens over the World, its
+# turn turns the phone sideways, and leaving it (the turn's close, then the
+# setup's back) comes back to the World with the arcade still open.
+- openLink: "theshedmobile://world?sheet=arcade"
+# The World may load cold here (see arcade-podium).
+- extendedWaitUntil:
+    visible:
+      id: world-arcade
+    timeout: 60000
+- extendedWaitUntil:
+    visible:
+      id: world-stage
+    timeout: 20000
+- waitForAnimationToEnd:
+    timeout: 5000
+# Party games sit under the arcade's grid, below the panel's fold.
+- scrollUntilVisible:
+    element:
+      id: games-open-spot-on
+    direction: DOWN
+    visibilityPercentage: 100
+- assertVisible:
+    id: games-party-header
+- assertVisible:
+    id: games-open-guess
+- takeScreenshot: "${OUT}/check-arcade-party-games"
+- tapOn:
+    id: games-open-guess
+    retryTapIfNoChange: false
+- extendedWaitUntil:
+    visible:
+      id: guess-setup
+    timeout: 20000
+- takeScreenshot: "${OUT}/check-arcade-guess-setup"
+- tapOn:
+    id: guess-start
+- setOrientation: LANDSCAPE_LEFT
+- extendedWaitUntil:
+    visible:
+      id: guess-word
+    timeout: 15000
+- takeScreenshot: "${OUT}/check-arcade-guess-word"
+- tapOn:
+    id: guess-close
+    waitToSettleTimeoutMs: 300
+    retryTapIfNoChange: false
+- extendedWaitUntil:
+    visible: "Are you sure you want to leave?"
+    timeout: 5000
+# Leaving the turn turns the screen upright: a retry, seeing it still
+# turning, would tap whatever is behind.
+- tapOn:
+    text: "Leave"
+    retryTapIfNoChange: false
+- setOrientation: PORTRAIT
+- waitForAnimationToEnd:
+    timeout: 5000
+- extendedWaitUntil:
+    visible:
+      id: guess-setup
+    timeout: 10000
+- tapOn: "Go back"
+- extendedWaitUntil:
+    visible: "Are you sure you want to leave?"
+    timeout: 5000
+- tapOn:
+    text: "Leave"
+    retryTapIfNoChange: false
+- waitForAnimationToEnd:
+    timeout: 5000
+- extendedWaitUntil:
+    visible:
+      id: world-stage
+    timeout: 20000
+- extendedWaitUntil:
+    visible:
+      id: games-open-guess
+    timeout: 10000
+- assertVisible:
+    id: world-arcade
+- takeScreenshot: "${OUT}/check-arcade-after-guess"
+- tapOn:
+    id: world-arcade-close

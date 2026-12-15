@@ -49,9 +49,16 @@ try {
   const header = arcade.getByTestId("games-party-header");
   await expect("the arcade has a Party games heading", shows(header));
   await header.scrollIntoViewIfNeeded();
-  const card = await arcade.getByTestId("games-open-shooter").boundingBox();
+  // Below every card, not only the first row: the lowest card's bottom edge.
+  const cardsBottom = await page.evaluate((party) => {
+    const cards = [...document.querySelectorAll('[data-testid="world-arcade"] [data-testid^="games-open-"]')].filter((el) => {
+      const game = (el.getAttribute("data-testid") ?? "").slice("games-open-".length);
+      return /^[a-z]+$/.test(game) && !party.includes(game);
+    });
+    return cards.length === 0 ? null : Math.max(...cards.map((el) => el.getBoundingClientRect().bottom));
+  }, PARTY.map((p) => p.game));
   const headerBox = await header.boundingBox();
-  await expect("the Party games are below the arcade's game cards", Promise.resolve(card !== null && headerBox !== null && headerBox.y > card.y + card.height));
+  await expect("the Party games are below all the arcade's game cards", Promise.resolve(cardsBottom !== null && headerBox !== null && headerBox.y >= cardsBottom));
   for (const { game, name } of PARTY) {
     await expect(`the arcade lists ${name}`, shows(arcade.getByTestId(`games-open-${game}`)));
   }
@@ -59,6 +66,10 @@ try {
   await arcade.getByTestId(`games-open-${PARTY[PARTY.length - 1].game}`).scrollIntoViewIfNeeded();
   await page.screenshot({ path: `${OUT}/arcade-party-games.png` });
 
+  // The World drops ?sheet=arcade once it has opened the arcade, so an arcade
+  // showing after a game is one kept open, not one the link opened again.
+  const noSheet = () => !new URL(page.url()).searchParams.has("sheet");
+  await expect("the World drops the arcade link once the arcade is open", page.waitForFunction(() => !new URL(location.href).searchParams.has("sheet"), null, { timeout: 10_000 }).then(() => true, () => false));
   for (const { game, name, setup } of PARTY) {
     // Opened from the arcade, the party game is its own screen, as from the Games list.
     await arcade.getByTestId(`games-open-${game}`).click();
@@ -71,6 +82,7 @@ try {
     await expect(`leaving ${name} asks first`, shows(page.getByText(QUESTION)));
     await page.getByRole("button", { name: "Leave", exact: true }).last().click();
     await expect(`leaving ${name} comes back to the World`, page.waitForURL(/\/world(\?|$)/, { timeout: 20_000 }).then(() => true, () => false));
+    await expect(`back from ${name} is the World without the arcade link`, Promise.resolve(noSheet()));
     await expect(`the arcade is still open after ${name}`, shows(arcade.getByTestId(`games-open-${game}`), 20_000));
     await page.screenshot({ path: `${OUT}/arcade-after-${game}.png` });
   }
