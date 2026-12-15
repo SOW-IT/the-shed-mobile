@@ -26,6 +26,7 @@ import {
   isPlainsMap,
   questExp,
   questBarShare,
+  QUEST_PAID_FLOOR,
   questKillExp,
   questLevel,
   questBefore,
@@ -81,6 +82,7 @@ import {
   type MonsterKind,
   type SpoilId,
   type PlainsMap,
+  type QuestId,
   LOCK_RANGE,
   KNOCK_MS,
   PORTAL_STAND_MS,
@@ -1158,52 +1160,53 @@ describe("quests", () => {
     expect(questReady("still-feeling-blue", { kills: 24, acceptedAt: 0 })).toBe(false);
   });
 
-  test("quest EXP is a share of the bar at the map's middle level on every map: 72% at Lv. 1 tapering to 24%, 20% more for each follow-up, to the nearest 5, a bump on top of 8 to 40 kills' worth (at most 39) (Daniel, 6 Dec, Q92; 7 Dec: all maps by level, then 60% / 50% / 40% at Lv. 1 / 3 / 8 down toward 20%; 8 Dec: \"for exp, instead of 30% just do around 20% more than before\")", () => {
+  test("quest EXP is a share of the bar at the map's middle level on every map: 90% at Lv. 1 tapering to 35%, 20% more for each follow-up, to the nearest 5, a bump on top of 8 to 53 kills' worth (at most 52) (Daniel, 6 Dec, Q92; 7 Dec: all maps by level; 8 Dec: \"for exp, instead of 30% just do around 20% more than before\"; 15 Dec: \"overall let quests give more exp, and taper off at 35% instead of lower before\", from 72% toward 24% and at most 39 kills' worth)", () => {
     const table: Record<PlainsMap, number[]> = {
-      plains1: [80, 95, 110],
-      plains2: [145, 175, 210],
-      plains3: [360, 430, 520],
-      forest1: [885, 1060, 1275],
-      forest2: [1195, 1435, 1725],
-      forest3: [1585, 1905, 2285],
-      beach1: [1195, 1435, 1725],
-      beach2: [1440, 1730, 2075],
-      highlands1: [2125, 2550, 3060],
-      highlands2: [2860, 3430, 4120],
-      highlands3: [3365, 4040, 4850],
-      ruins1: [3525, 4230, 5075],
-      ruins2: [4275, 5130, 6160],
-      ruins3: [5670, 6800, 8160],
-      mountains1: [8230, 9875, 11850],
-      mountains2: [9995, 11995, 14395],
-      mountains3: [13275, 15930, 19115],
-      desert1: [19410, 23290, 27950],
-      desert2: [27640, 33165, 39800],
-      desert3: [31055, 37270, 44720],
+      plains1: [95, 95, 95],
+      plains2: [190, 210, 210],
+      plains3: [470, 560, 599],
+      forest1: [1180, 1415, 1695],
+      forest2: [1595, 1915, 2300],
+      forest3: [2130, 2560, 3070],
+      beach1: [1595, 1915, 2300],
+      beach2: [1935, 2320, 2785],
+      highlands1: [2880, 3455, 4145],
+      highlands2: [3815, 4575, 5490],
+      highlands3: [4490, 5385, 6465],
+      ruins1: [4695, 5635, 6765, 8115],
+      ruins2: [5705, 6845, 8210, 9855],
+      ruins3: [7555, 9070, 10885, 13060],
+      mountains1: [10970, 13165, 15800, 18960],
+      mountains2: [14845, 17815, 21375, 25655],
+      mountains3: [20955, 25145, 30175, 36210],
+      desert1: [29580, 35495, 42595, 51115, 61340],
+      desert2: [45515, 54615, 65540, 78645, 94375],
+      desert3: [70025, 84035, 100840, 121005, 145210],
       outpost: [],
+      caverns1: [29580, 35495, 42595],
+      caverns2: [38305, 45970, 55160, 66195, 79435],
+      caverns3: [58940, 70730, 84875, 101850, 122220],
+      caverns4: [90685, 108825, 130590, 156705, 188050],
       cavecamp: [],
-      caverns1: [19615, 23540, 28250],
-      caverns2: [21670, 26005, 31205],
-      caverns3: [29885, 35865, 43035],
-      caverns4: [42535, 51045, 61250],
-      metro1: [65130, 78155, 93785],
+      metro1: [128010, 153615, 184340],
     };
     for (const map of PLAINS_MAPS) expect(questsOn(map).map(questExp), map).toEqual(table[map]);
-    expect(questBarShare(1)).toBeCloseTo(0.72, 6);
-    expect(questBarShare(3)).toBeCloseTo(0.6, 6);
-    expect(questBarShare(8)).toBeCloseTo(0.462, 3);
-    expect(questBarShare(19)).toBeCloseTo(0.36, 3);
-    expect(questBarShare(100)).toBeCloseTo(0.267, 3);
+    expect(questBarShare(1)).toBeCloseTo(0.9, 6);
+    expect(questBarShare(3)).toBeCloseTo(0.7625, 6);
+    expect(questBarShare(8)).toBeCloseTo(0.604, 3);
+    expect(questBarShare(19)).toBeCloseTo(0.4875, 3);
+    expect(questBarShare(100)).toBeCloseTo(0.381, 3);
+    expect(questBarShare(1e9)).toBeCloseTo(0.35, 6);
     for (let level = 2; level <= 100; level++) {
       expect(questBarShare(level), `Lv. ${level}`).toBeLessThan(questBarShare(level - 1));
-      expect(questBarShare(level), `Lv. ${level}`).toBeGreaterThan(0.24);
+      expect(questBarShare(level), `Lv. ${level}`).toBeGreaterThan(0.35);
     }
     for (let level = 2; level < 30; level++) expect(expToNext(level) * questBarShare(level), `Lv. ${level}`).toBeGreaterThan(expToNext(level - 1) * questBarShare(level - 1));
-    for (const map of HUNTING_MAPS.filter((map) => questLevel(map) < MAX_LEVEL)) expect(Math.abs(questExp(questsOn(map)[0]) - Math.min((expToNext(questLevel(map)) / 0.8) * questBarShare(questLevel(map)), 39 * questKillExp(map))), map).toBeLessThanOrEqual(3);
-    for (const map of HUNTING_MAPS) {
-      const kills = questExp(questsOn(map)[0]) / questKillExp(map);
-      expect(kills, map).toBeGreaterThan(8);
-      expect(kills, map).toBeLessThan(40);
+    for (const map of HUNTING_MAPS.filter((map) => questLevel(map) < MAX_LEVEL)) {
+      const bar = expToNext(questLevel(map));
+      const formula = Math.min(bar, Math.max(QUEST_PAID_FLOOR * bar, Math.min((bar / 0.8) * questBarShare(questLevel(map)), 52 * questKillExp(map))));
+      expect(Math.abs(questExp(questsOn(map)[0]) - formula), map).toBeLessThanOrEqual(3);
+      expect(questExp(questsOn(map)[0]) / questKillExp(map), map).toBeGreaterThan(8);
     }
     expect(questLevel("plains1")).toBe(2);
     expect(questLevel("forest1")).toBe(10);
@@ -1215,6 +1218,20 @@ describe("quests", () => {
     expect(questExp("pinch-and-oink")).toBeGreaterThan(questExp("into-the-woods"));
     expect(questExp("pretty-in-pink")).toBeGreaterThan(questExp("pinch-and-oink"));
     for (const id of QUEST_IDS) expect(questExp(id)).toBeGreaterThan(0);
+  });
+
+  test("what a quest really pays of the bar at its map's middle level: a first quest at least 35% on every map, and no quest more than one bar (Daniel, 15 Dec: \"taper off at 35%\"; Fable on #974: the kill cap paid The Desert 3 21% and Snail trouble 105%)", () => {
+    expect(QUEST_PAID_FLOOR).toBe(0.35);
+    const paid = (id: QuestId) => questExp(id) / expToNext(questLevel(QUESTS[id].map));
+    for (const map of HUNTING_MAPS) {
+      const here = questsOn(map);
+      expect(paid(here[0]), map).toBeGreaterThanOrEqual(0.35 - 0.0001);
+      for (const id of here) expect(paid(id), id).toBeLessThanOrEqual(1);
+    }
+    // The floor holds the top maps: every first quest from The Mountains 2 up is 35% of its bar, to the nearest 5.
+    for (const map of ["mountains2", "mountains3", "desert1", "desert2", "desert3", "caverns1", "caverns2", "caverns3", "caverns4", "metro1"] as const) expect(paid(questsOn(map)[0]), map).toBeCloseTo(0.35, 3);
+    // The one-bar cap holds The Plains 1 to 3 only: Snail trouble pays one bar, not 105%.
+    expect(QUEST_IDS.filter((id) => paid(id) === 1)).toEqual(["snail-trouble", "more-snail-trouble", "still-feeling-blue", "snail-season", "deep-blue", "stumped-for-good"]);
   });
 
   test("a follow-up opens only once its first quest is claimed, not merely ready", () => {
@@ -1634,17 +1651,41 @@ describe("Pierce shields you from bumps", () => {
   });
 });
 
-test("every signpost offers three quests, each after the one before, bigger and better paid", () => {
+test("every signpost offers as many quests as levels its area spans, never under three, each after the one before, bigger and better paid (Daniel, 5 Dec: \"have 3 quests per sign post\"; 15 Dec: \"for areas that span 4 levels, like ruins, have 4 quests / for areas that span 5 levels, have 5 quests\")", () => {
+  const counts: Record<string, number> = {};
   for (const map of HUNTING_MAPS) {
+    const [low, high] = PLAINS[map].recommended;
     const here = QUEST_IDS.filter((id) => QUESTS[id].map === map);
-    expect(here).toHaveLength(3);
-    const [first, second, third] = here;
-    expect(questBefore(first)).toBeNull();
-    expect(questBefore(second)).toBe(first);
-    expect(questBefore(third)).toBe(second);
-    expect(questCount(third)).toBeGreaterThan(questCount(second));
-    expect(QUESTS[third].coins).toBeGreaterThanOrEqual(QUESTS[second].coins);
-    expect(questExp(third)).toBeGreaterThan(questExp(second));
+    counts[map] = here.length;
+    expect(high, map).not.toBeNull();
+    expect(here, `${map} spans Lv. ${low}-${high}`).toHaveLength(Math.max(3, (high ?? low) - low));
+    expect(questBefore(here[0])).toBeNull();
+    for (let step = 1; step < here.length; step++) {
+      const [before, id] = [here[step - 1], here[step]];
+      expect(questBefore(id), id).toBe(before);
+      if (step >= 2) expect(questCount(id), id).toBeGreaterThan(questCount(before));
+      expect(QUESTS[id].coins, id).toBeGreaterThanOrEqual(QUESTS[before].coins);
+      // The one-bar cap makes some of The Plains' follow-ups pay the same as the quest before.
+      expect(questExp(id), id).toBeGreaterThanOrEqual(questExp(before));
+      for (const [kind] of questTargets(id)) expect(PLAINS[map].monsters, id).toContain(kind);
+    }
+  }
+  // The Ruins and The Mountains span 4 levels each, The Desert and The Caverns 2 to 4 five; the rest keep three.
+  expect(counts).toEqual({
+    plains1: 3, plains2: 3, plains3: 3, forest1: 3, forest2: 3, forest3: 3, beach1: 3, beach2: 3, highlands1: 3, highlands2: 3, highlands3: 3,
+    ruins1: 4, ruins2: 4, ruins3: 4, mountains1: 4, mountains2: 4, mountains3: 4, desert1: 5, desert2: 5, desert3: 5,
+    caverns1: 3, caverns2: 5, caverns3: 5, caverns4: 5, metro1: 3,
+  });
+});
+
+test("a quest after the third earns at least what the third does per kill, so a fourth and fifth never slow a level down (15 Dec; Fable on #974: 0.96 passed the old 0.95)", () => {
+  for (const map of HUNTING_MAPS) {
+    const here = questsOn(map);
+    const perKill = (id: QuestId) => questExp(id) / questCount(id);
+    for (const id of here.slice(3)) {
+      expect(perKill(id), id).toBeGreaterThanOrEqual(perKill(here[2]));
+      expect(perKill(id) / perKill(here[2]), id).toBeLessThan(1.1);
+    }
   }
 });
 

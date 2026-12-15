@@ -622,11 +622,16 @@ and portals.
 
 **Quest**:
 A task a map's signpost gives you, such as "Beat 12 green snails". Each map
-has a first quest and a **follow-up** that opens once the earlier one is
-claimed, asking for more kills for better coins and EXP. A first quest pays a
-share of the EXP bar at the map's middle level (72% at Lv. 1, 60% at Lv. 3,
-tapering toward 24%) but never more than 39 of that map's kills, the same rule on
-every map unless a map sets its own, and each follow-up 20% more. Reaching the kill goal
+has a first quest and **follow-ups**, each opening once the one before is
+claimed, asking for more kills for better coins and EXP: as many quests as
+levels the map's band spans, never under three (four in The Ruins and The
+Mountains, five in The Desert and The Caverns 2 to 4). A first quest pays a
+share of the EXP bar at the map's middle level (90% at Lv. 1, 76% at Lv. 3,
+tapering toward 35%) but never more than 52 of that map's kills, the same rule on
+every map unless a map sets its own, and each follow-up 20% more. Whatever those
+give, a first quest pays at least 35% of the level's real bar and no quest more
+than one whole bar. A map with more than three quests pays no more coins all told
+than its three did. Reaching the kill goal
 makes the quest ready; stand at that map's signpost and claim it to receive its
 SOW coins and EXP once.
 _Avoid_: mission, task (in copy)
