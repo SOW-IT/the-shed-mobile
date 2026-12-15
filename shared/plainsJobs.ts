@@ -546,14 +546,17 @@ export const canRaiseJobSkill = (level: number, job: Job | undefined, learned: L
 };
 /**
  * Ranks a class can still buy: each class skill to the top, and one of its upgrades (the one taken, or either) to the
- * top. Past Lv. 67 a class has more points than this (60 fill one), so the badge counts only what can be spent.
+ * top. Past Lv. 67 a class has more points than this (60 fill one), so the badge and the Skills card count only what can be spent.
  */
 const jobRanksLeft = (job: Job, learned: LearnedJobSkills) =>
   skillsOfJob(job).reduce((sum, id) => {
     const upgrade = upgradeTaken(learned, id);
     return sum + JOB_SKILL_MAX - jobSkillLevel(learned, id) + (upgradesOf(id).length === 0 ? 0 : JOB_SKILL_MAX - (upgrade ? jobSkillLevel(learned, upgrade) : 0));
   }, 0);
-export const jobSkillsWaiting = (level: number, job: Job, learned: LearnedJobSkills) => (JOB_SKILL_IDS.some((id) => canRaiseJobSkill(level, job, learned, id)) ? Math.min(jobPointsLeft(level, learned), jobRanksLeft(job, learned)) : 0);
+/** Class points you can spend now: those left, but no more than the ranks still to buy. The Skills card's pill shows this. */
+export const jobPointsToSpend = (level: number, job: Job, learned: LearnedJobSkills) => Math.min(jobPointsLeft(level, learned), jobRanksLeft(job, learned));
+/** The badge on the menu and the HUD: the points to spend, while some rank can be raised. */
+export const jobSkillsWaiting = (level: number, job: Job, learned: LearnedJobSkills) => (JOB_SKILL_IDS.some((id) => canRaiseJobSkill(level, job, learned, id)) ? jobPointsToSpend(level, job, learned) : 0);
 export const raisedJobSkill = (learned: LearnedJobSkills, id: JobSkillId): LearnedJobSkills =>
   learned.some((s) => s.id === id) ? learned.map((s) => (s.id === id ? { id, level: Math.min(JOB_SKILL_MAX, s.level + 1) } : s)) : [...learned, { id, level: 1 }];
 /** The class skills in the order learned, each with the upgrade taken from it in its place. */

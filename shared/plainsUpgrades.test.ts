@@ -14,6 +14,7 @@ import {
   jobDamageShare,
   jobPoints,
   jobPointsLeft,
+  jobPointsToSpend,
   jobPointsSpent,
   jobRadius,
   jobSkillNumbers,
@@ -132,7 +133,11 @@ describe("which skills are upgrades", () => {
     const full: LearnedJobSkills = [...skillsOfJob("mage"), ...(["tripleclaw", "warp", "guardianlight"] as const)].map((id) => ({ id, level: JOB_SKILL_MAX }));
     expect(jobPointsSpent(full) - jobPoints(65)).toBe(2);
     expect(jobPointsLeft(MAX_LEVEL, full)).toBe(8);
+    // The 8 spare points show nowhere: not on the badge, not on the Skills card's pill (Fable on #960).
     expect(jobSkillsWaiting(MAX_LEVEL, "mage", full)).toBe(0);
+    expect(jobPointsToSpend(MAX_LEVEL, "mage", full)).toBe(0);
+    expect(jobPointsToSpend(MAX_LEVEL, "mage", [])).toBe(60);
+    expect(jobPointsToSpend(65, "mage", [])).toBe(58);
     const mageSkills: LearnedJobSkills = skillsOfJob("mage").map((id) => ({ id, level: JOB_SKILL_MAX }));
     expect(jobSkillsWaiting(65, "mage", mageSkills)).toBe(28);
     expect(jobSkillsWaiting(MAX_LEVEL, "mage", mageSkills)).toBe(30);

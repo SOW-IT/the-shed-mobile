@@ -2870,11 +2870,14 @@ Daniel's "go for it" to its round 1, 15 Dec 1:02pm. No new map, monster or skill
   an empty bar that now fills. The bar keeps growing 9% a level: 335,550 at Lv. 65 to 728,779 at 74, 5,097,990 EXP
   from 65 to 75.
 - **Nowhere of Lv. 66 to 75 to hunt yet.** Until The Metro 1 comes, someone past 65 hunts The Caverns 4 and The Desert
-  3, and each level gets slower. The pace test and the damage curve test now run to the top of the highest map's band
-  (65 today), not to the cap, so each Metro map takes them on to 75 by itself.
+  3. The pace test runs to the cap with The Caverns 4 as the main road from Lv. 62 to 75: about 11.7 hours from 65 to
+  75 on the yardstick, each level 4% to 9% longer than the last but Lv. 67 (1% quicker) and Lv. 70, the Railsteel
+  weapon's (2% quicker). The Metro's maps take over from there. The damage curve test still stops at 65, the top of the
+  highest map's band: past it nothing is of your level to fight.
 - **Class points**: 68 at Lv. 75; 60 fill a class, so from Lv. 67 the rest have nothing to buy (the plan's "Picked" 1).
-  The "points waiting" badge (`jobSkillsWaiting`) now counts only the ranks a class can still buy, so a Lv. 70 Mage
-  with all three skills at the top sees 30, not 33, and nothing once everything is full.
+  The "points waiting" badge (`jobSkillsWaiting`) and the Skills card's pill (`jobPointsToSpend`) now count only the
+  ranks a class can still buy, so a Lv. 70 Mage with all three skills at the top sees 30, not 33, and 0 once everything
+  is full (the pill went on showing the spare points until Fable's review).
 - **The Railsteel gear** (`GEAR`): the Railsteel bow, dagger, greatsword and staff, Lv. 70, Damage 108-120, 900 coins
   (#876's rule: width 12, gap 8, half as much again); the Railsteel helmet, Lv. 70, Defence 21, 390 coins; and the
   Railsteel plate, Defence 27, 520 coins. Together they take 30 to 45% of an on-level touch, as every set does. A new
@@ -2887,7 +2890,8 @@ Daniel's "go for it" to its round 1, 15 Dec 1:02pm. No new map, monster or skill
   is lost.
 - **Schema**: none. No Convex function added, removed or renamed.
 - **Checks**: `plains-top-gear` is now a Lv. 75 Mage in Railsteel with the Railsteel staff and 68 points, who also owns
-  Sunforged and the Sunfire staff; its iOS half is the same flow on the same seed.
+  Sunforged and the Sunfire staff; the card and both badges (the HUD's and the menu's) read 60, the points it can spend.
+  Its iOS half is the same flow on the same seed.
 
 ## Next agent: start here
 

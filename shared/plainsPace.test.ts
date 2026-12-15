@@ -63,10 +63,12 @@ const minutesAt = (level: number, on: PlainsMap = mapFor(level)) => {
 };
 
 /**
- * Paced as far as there are maps to hunt on: the top of the highest band. Since 15 Dec the cap (75) is above it, until
- * The Metro's maps come (docs/plains/plans/metro.md, "Build plan"); each of them takes this further by itself.
+ * To the cap. From 15 Dec the cap (75) is above the highest map's band (65) until The Metro's maps come
+ * (docs/plains/plans/metro.md, "Build plan"): those levels are hunted on The Caverns 4, and held to the same rules.
  */
-const PACED_UNTIL = Math.max(...HUNTING_MAPS.map((map) => PLAINS[map].recommended[1] ?? 0));
+const PACED_UNTIL = MAX_LEVEL;
+/** The top of the highest map's band. */
+const TOP_BAND = Math.max(...HUNTING_MAPS.map((map) => PLAINS[map].recommended[1] ?? 0));
 /** The Desert's levels, hunting on the main road: from its first map's to the end of The Caverns 4's band. */
 const DESERT_FROM = 50;
 const DESERT_TO = 65;
@@ -139,8 +141,15 @@ describe("the levelling pace, hunting on the right map", () => {
     expect(total(DESERT_FROM, DESERT_TO) / 60).toBeLessThan(12);
   });
 
-  test("paced to Lv. 65, the top of The Caverns 4, below the cap of 75 until The Metro's maps come (Daniel, 15 Dec: \"go for it\")", () => {
-    expect([PACED_UNTIL, MAX_LEVEL]).toEqual([DESERT_TO, 75]);
+  test("Lv. 65 to 75, above every map's band until The Metro's maps come, is hunted on The Caverns 4: about 12 hours, each level 0% to 10% longer than the last but Lv. 67 and the Lv. 70 weapon's, at most 3% quicker (Daniel, 15 Dec: \"go for it\"; Fable on #960)", () => {
+    expect([TOP_BAND, MAX_LEVEL]).toEqual([DESERT_TO, 75]);
+    for (let level = DESERT_TO; level < MAX_LEVEL; level++) {
+      expect(mapFor(level), `Lv. ${level}`).toBe("caverns4");
+      expect(growth(level), `Lv. ${level}`).toBeGreaterThanOrEqual(0.97);
+      expect(growth(level), `Lv. ${level}`).toBeLessThanOrEqual(1.1);
+    }
+    expect(total(DESERT_TO, MAX_LEVEL) / 60).toBeGreaterThan(11);
+    expect(total(DESERT_TO, MAX_LEVEL) / 60).toBeLessThan(12.5);
   });
 
   test("below Lv. 11 each level takes 10% to 30% longer than the last, a new map included", () => {
@@ -190,8 +199,9 @@ describe("the levelling pace, hunting on the right map", () => {
   });
 
   test("hours a band (11 Dec 2026; before quicker kills: 0.7, 2.4, 3.9, 6.1 and 8.6)", () => {
-    const hours = [1, 10, 20, 30, 40, 50, 60].map((from) => Math.round((total(from, Math.min(from === 1 ? 10 : from + 10, PACED_UNTIL)) / 60) * 10) / 10);
-    // Lv. 60 to 65 was 4.4 before The Caverns 4 took over the main road from Lv. 62.
-    expect(hours).toEqual([0.7, 2.4, 3.7, 4.9, 5.8, 6.9, 4.3]);
+    const hours = [1, 10, 20, 30, 40, 50, 60, 70].map((from) => Math.round((total(from, Math.min(from === 1 ? 10 : from + 10, PACED_UNTIL)) / 60) * 10) / 10);
+    // Lv. 60 to 65 was 4.4 before The Caverns 4 took over the main road from Lv. 62; Lv. 60 to 70 and 70 to 75 are on
+    // The Caverns 4 until The Metro's maps come (15 Dec).
+    expect(hours).toEqual([0.7, 2.4, 3.7, 4.9, 5.8, 6.9, 9.6, 6.4]);
   });
 });

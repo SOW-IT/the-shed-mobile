@@ -17,9 +17,11 @@ const TOP_STAFF = "railsteel-staff";
 const LAST_STAFF = "sunfire-staff";
 const WORN = ["railsteel-helmet", "railsteel-plate"];
 const OWNED = ["sunforged-helmet", "sunforged-plate"];
-// The cap (MAX_LEVEL) and its class points (jobPoints): shared/plains.test.ts and plainsUpgrades.test.ts pin both.
+// The cap (MAX_LEVEL) and its class points (jobPoints): shared/plains.test.ts and plainsUpgrades.test.ts pin both. The
+// seeded Mage holds 68 but a class has 60 ranks to buy, so the card's pill and both badges say 60 (jobPointsToSpend).
 const CAP = 75;
 const CAP_POINTS = 68;
+const TO_SPEND = 60;
 
 mkdirSync(OUT, { recursive: true });
 const email = person(TOP_GEAR_PERSON).email;
@@ -88,6 +90,8 @@ try {
     await page.getByTestId(worn).waitFor();
   }
   await page.getByTestId("plains-fields-close").click();
+  const settings = (await page.getByTestId("plains-settings").getAttribute("aria-label")) ?? "";
+  await expect(page, `the HUD's badge says ${TO_SPEND} points to spend, not ${CAP_POINTS} (got "${settings}")`, settings.includes(`${TO_SPEND} skill points to spend`));
   await expect(page, `the Lv. ${CAP} Mage holds the Railsteel staff in The Plains 1`, await shown(page.getByTestId(`plains-me-sword-${TOP_STAFF}`)));
   await fighterShot("fighter-railsteel");
   await opaque(page, "plains-bars");
@@ -123,10 +127,12 @@ try {
   await page.getByTestId("world-me").waitFor({ state: "attached" });
 
   await page.getByTestId("world-title").click();
+  const menuSkills = (await page.getByTestId("world-menu-skills").textContent()) ?? "";
+  await expect(page, `the menu's badge reads Skills (${TO_SPEND}) (got "${menuSkills}")`, menuSkills.includes(`Skills (${TO_SPEND})`));
   await page.getByTestId("world-menu-skills").click();
   await page.getByTestId("plains-skill-board").waitFor();
   const points = Number(/\d+/.exec((await page.getByTestId("plains-skill-points").textContent()) ?? "")?.[0] ?? NaN);
-  await expect(page, `a Lv. ${CAP} class has ${CAP_POINTS} points to spend (got ${points})`, points === CAP_POINTS);
+  await expect(page, `a Lv. ${CAP} class with no skills has ${TO_SPEND} points it can spend of its ${CAP_POINTS} (got ${points})`, points === TO_SPEND);
   await opaque(page, "plains-skill-board");
   await page.screenshot({ path: `${OUT}/skills-lv75.png` });
   await page.getByTestId("plains-skills-close").click();
@@ -145,5 +151,5 @@ try {
 }
 
 for (const failure of failures) console.log(`✘ ${failure}`);
-console.log(failures.length === 0 ? "Plains top gear: a Lv. 75 Mage, at the top level, wore Railsteel and the Railsteel staff, then Sunforged and the Sunfire staff, all from the Bag in The Plains 1; has 68 class points; and may teleport to The Desert 3." : `${failures.length} check(s) failed.`);
+console.log(failures.length === 0 ? "Plains top gear: a Lv. 75 Mage, at the top level, wore Railsteel and the Railsteel staff, then Sunforged and the Sunfire staff, all from the Bag in The Plains 1; has 68 class points, 60 of them to spend, on the card and both badges; and may teleport to The Desert 3." : `${failures.length} check(s) failed.`);
 process.exit(failures.length === 0 ? 0 : 1);
