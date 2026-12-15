@@ -15,6 +15,30 @@ appId: au.org.sow.theshed
     commands:
       - tapOn:
           id: world-editor-close
+# The route screens before it leave the last games leaderboard open over the
+# tabs, and a link to People opens under it: back out of the games first.
+- repeat:
+    times: 6
+    while:
+      notVisible:
+        id: top-bar-menu
+    commands:
+      - runFlow:
+          when:
+            visible:
+              id: leaderboard-back
+          commands:
+            - tapOn:
+                id: leaderboard-back
+      - runFlow:
+          when:
+            visible:
+              id: games-back
+          commands:
+            - tapOn:
+                id: games-back
+      - waitForAnimationToEnd:
+          timeout: 3000
 - extendedWaitUntil:
     visible:
       id: top-bar-menu
