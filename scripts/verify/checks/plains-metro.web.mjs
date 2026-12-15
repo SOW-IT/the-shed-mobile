@@ -30,8 +30,14 @@ const TRAIN_WITHIN_MS = 40_000;
 const PASSES_WITHIN_MS = 6_000;
 /** A train takes a fifth of the most HP (TRAIN_HURT_SHARE): 175 of the seeded Warrior's 875, more than a rat's bite. */
 const TRAIN_CUT = Math.round(METRO_MAX_HP * 0.2);
-/** How far before the train's moment the Warrior's last frame in the lane is looked for, and after it its first one off. */
+/** How far before the train's moment the Warrior's last frame in the lane is looked for. */
 const HIT_FRAMES_MS = 700;
+/**
+ * How long after the train the Warrior is looked for off the line. The room throws it at once, but the phone draws its
+ * own fighter from its prediction and eases a correction under 1.5 units in over a while instead of jumping, so 700 ms
+ * after the train it was still on the lane's edge (z 1.5 of a throw to 2.1) in one CI run of three on #967.
+ */
+const THROWN_MS = 2_500;
 /** Drinks a Grand Elixir below this, but never while waiting for the train, so the train's cut is what's measured. */
 const DRINK_BELOW_HP = 500;
 const POTION_KEY = "1";
@@ -170,12 +176,16 @@ try {
     const { history, me } = await seen(page);
     const trainHits = (await seen(page)).trainHits.slice(earlier.length);
     const before = history.filter((f) => f.now < at && f.now >= at - HIT_FRAMES_MS).at(-1);
-    const after = history.find((f) => f.now >= at + HIT_FRAMES_MS) ?? history.at(-1);
+    // Off the line in some frame of the THROWN_MS after it: a rat can knock the Warrior back on later.
+    await page.waitForFunction((t) => window.seen.now >= t, at + THROWN_MS).catch(() => {});
+    const thrown = (await seen(page)).history.filter((f) => f.now > at && f.now <= at + THROWN_MS);
+    const off = thrown.find((f) => !inLane(track, f));
+    const last = thrown.at(-1);
     await expect(page, `the train hit the Warrior once (${trainHits.length} hits)`, trainHits.length === 1);
     await expect(page, `the train took a fifth of the Warrior's ${METRO_MAX_HP} HP, ${TRAIN_CUT} (took ${trainHits[0]?.damage})`, trainHits[0]?.damage === TRAIN_CUT);
     await expect(page, `the Warrior stood in the lane just before the train (${before?.x.toFixed(1)}, ${before?.z.toFixed(1)})`, before !== undefined && inLane(track, before));
     await expect(page, "the Warrior is still standing", !me.dead && me.hp >= 1);
-    await expect(page, `the train threw the Warrior off the line (${after.x.toFixed(1)}, ${after.z.toFixed(1)})`, !inLane(track, after));
+    await expect(page, `the train threw the Warrior off the line (${off ? "off" : "still on it"} by ${THROWN_MS} ms; last at ${last?.x.toFixed(1)}, ${last?.z.toFixed(1)})`, off !== undefined);
     await page.getByTestId("plains-signal-0-start-green").waitFor({ state: "attached" });
     await page.screenshot({ path: `${OUT}/plains-metro-after.png` });
   }
