@@ -8,6 +8,14 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.144] - 2026-12-15
+
+### Added
+- A trophy at the top of every arcade game shows that game's leaderboard over it. A run pauses underneath, and closing the board comes back to it with Continue.
+
+### Changed
+- No swipe back from the screen's left edge in Café Games, Guess! or Spot On either, the same as the arcade games: the back button is the way out.
+
 ## [2.17.143] - 2026-12-15
 
 ### Changed
