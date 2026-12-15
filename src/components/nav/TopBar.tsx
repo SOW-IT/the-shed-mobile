@@ -86,6 +86,7 @@ export const TopBar = ({
               hitSlop={NATIVE_HIT_SLOP}
               accessibilityRole="button"
               accessibilityLabel={badge > 0 ? `Open menu, ${badge} to action` : "Open menu"}
+              testID="top-bar-menu"
               style={styles.menuBtn}
             >
               <View>

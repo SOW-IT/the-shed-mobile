@@ -143,7 +143,7 @@ export const drawerItems = (viewer: NavViewer): NavKey[] => {
   // Staff have the Calendar as a bottom tab, so Insights moves in here.
   if (viewer.isStaff) items.push("insights");
   if (viewer.canAnnounce) items.push("announcements");
-  items.push("garden");
+  items.push("garden", "games");
   if (viewer.canAdmin) items.push("admin");
   return items;
 };
@@ -159,9 +159,10 @@ export const sidebarItems = (viewer: NavViewer, homeShown = HOME_TAB_SHOWN): Nav
   if (viewer.canMentoring) items.push("mentoring");
   if (viewer.isStaff) items.push("insights");
   if (viewer.canAnnounce) items.push("announcements");
+  // Games sits right under World (Daniel, 15 Dec). The games need no account (Daniel, 12 Dec), so signed out,
+  // with no World, it stands in World's place.
   if (viewer.signedIn) items.push("garden");
-  // The games need no account (Daniel, 12 Dec). Signed in, they're opened from the World and Profile.
-  else items.push("games");
+  items.push("games");
   if (viewer.canAdmin) items.push("admin");
   return items;
 };
