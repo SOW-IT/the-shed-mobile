@@ -41,8 +41,10 @@ const expect = (what, ok) => {
 
 // An invite or a knock left by an earlier check on the same backend (person-card leaves the admin holding an invite)
 // shows again on every page load, over the Garden's left side, where Wilfred stands: a tap meant for him then lands
-// on its Go and walks you home (#970). Put any such card away first.
-const putAwayCards = async (page) => {
+// on its Go and walks you home (#970). Put any such card away first; `wait` gives one that's still loading time to show.
+const putAwayCards = async (page, wait = 0) => {
+  const cards = page.getByTestId("world-invite-later").or(page.getByTestId("world-knock-later"));
+  if (wait > 0) await cards.first().waitFor({ timeout: wait }).catch(() => {});
   for (const later of ["world-invite-later", "world-knock-later"]) {
     const button = page.getByTestId(later).first();
     if (await button.isVisible()) {
@@ -51,6 +53,8 @@ const putAwayCards = async (page) => {
     }
   }
 };
+
+const CARD_WAIT_MS = 3_000;
 
 const tapMiddle = async (page, label) => {
   await putAwayCards(page);
@@ -83,6 +87,8 @@ const signIn = async (page) => {
     await id("world-me").waitFor({ state: "attached" });
   }
   await toGarden(page);
+  // A card left over from an earlier check arrives with the World's first queries.
+  await putAwayCards(page, CARD_WAIT_MS);
 };
 
 // The previews' snails are pictures, which can arrive after the card: a "before" shot taken without them then differs
@@ -95,8 +101,15 @@ const picturesIn = (page, testId) =>
 
 const openClassTab = async (page, trainer, job) => {
   const id = (testId) => page.getByTestId(testId);
-  await tapMiddle(page, trainer);
-  await id("world-shop").waitFor({ timeout: 20_000 });
+  // A card that shows up after all can still take the tap and walk you home: then back to the Garden, and once more.
+  for (let attempt = 1; ; attempt++) {
+    await tapMiddle(page, trainer);
+    const opened = await id("world-shop").waitFor({ timeout: 20_000 }).then(() => true, () => false);
+    if (opened) break;
+    if (attempt === 2) throw new Error(`${trainer}: the shop didn't open`);
+    await putAwayCards(page, CARD_WAIT_MS);
+    await toGarden(page);
+  }
   await id("world-shop-tab-class").click();
   const card = id(`class-moves-${job}`);
   const shown = await card.waitFor({ timeout: 20_000 }).then(() => true, () => false);

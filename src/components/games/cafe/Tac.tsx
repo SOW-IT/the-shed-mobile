@@ -302,8 +302,9 @@ export const Tac = ({ board, side, canMove, onMove, size, calm, winner, names, r
   const why = stonesWhy(cells, line, board.quiet);
   const over = winner !== null || why !== null;
   // The opening: this player's first stone is the other player's, and lies flat.
-  const opening = !over && stonesOpening(cells, me);
-  const placing = stonePlacedFor(cells, me);
+  // Only on your own go: a player waiting, or someone watching, sees the board as it is.
+  const opening = canMove && board.turn === side && !over && stonesOpening(cells, me);
+  const placing = opening ? stonePlacedFor(cells, me) : me;
   const left = stonesLeft(cells, placing);
   const has = (kind: StoneKind) => (kind === "cap" ? left.cap > 0 : left.stones > 0);
   const kind = opening ? "flat" : has(chosen) ? chosen : (STONE_KINDS.find(has) ?? "flat");
