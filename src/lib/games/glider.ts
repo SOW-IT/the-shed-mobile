@@ -140,7 +140,8 @@ export const harshness = (world: number) => steps(world) / steps(HARDEST_WORLD);
 export const dayLength = (world: number) => {
   const left = Math.max(0, 1 - Math.log(wholeWorld(world)) / Math.log(V2.day.floorWorld));
   const early = FLOOR_DAY + (V2.day.firstSeconds - FLOOR_DAY) * left ** V2.day.curve;
-  return Math.round((early - (FLOOR_DAY - V2.day.lateSeconds) * lateShare(steps(world), steps(V2.day.floorWorld))) * 10) / 10;
+  // Rounded to a tenth to Day 32; the late part isn't, so every day after is a little shorter than the last.
+  return Math.round(early * 10) / 10 - (FLOOR_DAY - V2.day.lateSeconds) * lateShare(steps(world), steps(V2.day.floorWorld));
 };
 
 /** Past Day 32 the day shortens and the world doesn't, so the bird must fly faster. */

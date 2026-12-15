@@ -1,17 +1,18 @@
 // Split out of glider.test.ts so CI's test shards can run it alongside the rest.
 import { describe, expect, test } from "vitest";
 import { FIRST_WORLD, GLIDER, HILL_SHAPES, difficulty, hold, newGlider, stepGlider, shapeChance, worldHills, worldRules, worldShapes } from "./glider";
-import { FRAME, SEEDS, reading, good, withMistakes, finishWorld, perfectRun } from "./gliderTestPilots";
+import { FRAME, SEEDS, reading, good, withMistakes, finishWorld } from "./gliderTestPilots";
 
 describe("wide hills first, odd shapes later", () => {
   test("in the middle worlds a good run, with the odd late move, uses most of the day, and a run with a few real mistakes mostly runs out of daylight", () => {
     const seeds = [1, 2, 3, 4, 5, 6];
     for (const world of [8, 12, 15]) {
-      const used = seeds
+      // Ten seeds, not six: on six, one seed's luck decided it (main had 3 of 6 on worlds 12 and 15).
+      const used = SEEDS.slice(0, 10)
         .map((seed) => finishWorld(world, seed, good(seed)))
         .filter((share): share is number => share !== null)
         .sort((a, b) => a - b);
-      expect(used.length, `world ${world}`).toBeGreaterThanOrEqual(3);
+      expect(used.length, `world ${world}`).toBeGreaterThanOrEqual(5);
       expect(used[1], `world ${world}`).toBeGreaterThan(0.7);
       const sloppyDone = seeds.filter((seed) => finishWorld(world, seed, withMistakes(good(seed), seed)) !== null).length;
       expect(sloppyDone, `world ${world}`).toBeLessThanOrEqual(2);
@@ -77,19 +78,12 @@ describe("no top: the mountains keep getting harder, and stay flyable", () => {
       expect(next.drop, `day ${world + 1}`).toBeGreaterThan(today.drop);
       expect(next.span, `day ${world + 1}`).toBeLessThan(today.span);
       expect(next.day, `day ${world + 1}`).toBeLessThanOrEqual(today.day);
-      if (world >= 32) expect(next.steepest, `day ${world + 1}`).toBeGreaterThan(today.steepest);
+      if (world >= 32) {
+        expect(next.steepest, `day ${world + 1}`).toBeGreaterThan(today.steepest);
+        expect(next.day, `day ${world + 1}`).toBeLessThan(today.day);
+      }
     }
   });
 
-  // A practised run (the pilots that finish worlds 1 to 30) still finishes
-  // the late days, and a good run, with the odd late move, often does.
-  test.each([40, 60, 100])("day %i can still be finished", (world) => {
-    for (const seed of [1, 2, 3]) {
-      const used = perfectRun(world, seed);
-      expect(used, `day ${world}, seed ${seed}`).not.toBeNull();
-      expect(used ?? 1).toBeLessThan(1);
-    }
-    const finished = [1, 2, 3, 4, 5, 6].filter((seed) => finishWorld(world, seed, good(seed)) !== null).length;
-    expect(finished, `day ${world}`).toBeGreaterThanOrEqual(2);
-  }, 90_000);
+  // Days 40 to 100, and runs from them, are checked in glider.late-days.test.ts.
 });

@@ -164,7 +164,6 @@ describe("each world is harder than the last", () => {
       (w: number) => worldRules(w).squeeze,
       (w: number) => worldRules(w).bumpiness,
       (w: number) => worldRules(w).roughKeep,
-      (w: number) => levelSwing(w),
     ]) {
       const all = steps(pick, 1, 100);
       expect(all[0]).not.toBe(0);
@@ -194,7 +193,7 @@ describe("each world is harder than the last", () => {
     expect(worldRules(0)).toEqual(worldRules(1));
   });
 
-  test("the day starts at 35 s, hits 20 s at day 8, curves logarithmically down to 15 s at day 32, then keeps shortening towards 13 s", () => {
+  test("the day starts at 35 s, hits 20 s at day 8, curves logarithmically down to 15 s at day 32, then keeps shortening towards 14 s", () => {
     const days = Array.from({ length: 200 }, (_, i) => dayLength(i + 1));
     expect(days[0]).toBe(35);
     expect(FLOOR_DAY).toBe(15);

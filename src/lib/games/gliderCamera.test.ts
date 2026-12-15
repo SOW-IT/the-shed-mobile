@@ -65,7 +65,7 @@ const throughDay = (day: number) => {
 const birdOnScreen = (frame: GliderState) => birdPixels(unitPixels(BOARD, frame.camera.zoom));
 
 describe("Swoop's bird on screen", () => {
-  test.each([10, 20, 30])("scales proportionally with the world and stays readable all through day %i", (day) => {
+  test.each([10, 20, 30, 100])("scales proportionally with the world and stays readable all through day %i", (day) => {
     const dayOne = Math.max(...frames.filter((frame) => frame.world === 1).map(birdOnScreen));
     const run = throughDay(day);
     expect(run.at(-1)!.world).toBe(day + 1);
@@ -146,6 +146,7 @@ describe("Swoop's background", () => {
 describe.each([
   ["through worlds 1 to 3", frames],
   ["through world 20, where the ground rises and falls far more", bigSwing],
+  ["through day 100, where the late days' hills are tallest and steepest", throughDay(100)],
 ] as const)("Swoop's zoom %s", (_, frames) => {
   const logs = frames.map((frame) => Math.log(frame.camera.zoom));
 
@@ -186,7 +187,7 @@ describe.each([
 
 describe("Swoop's earth", () => {
   test("reaches below the lowest ground of every day, however deep the valleys get", () => {
-    for (const day of [1, 10, 27, 29, 30, 60]) {
+    for (const day of [1, 10, 27, 29, 30, 60, 100, 1000]) {
       for (const seed of [2, 55, 81]) {
         const hills = worldHills(seed, day, 0);
         const lowest = Math.min(...hills.map((point) => point.y));
@@ -198,7 +199,7 @@ describe("Swoop's earth", () => {
 });
 
 describe("Swoop's valleys on screen", () => {
-  test.each([1, 5, 10, 20, 30])("the ground below and the lowest ground anywhere ahead on screen stay in view every frame of day %i, with the bird", (day) => {
+  test.each([1, 5, 10, 20, 30, 100])("the ground below and the lowest ground anywhere ahead on screen stay in view every frame of day %i, with the bird", (day) => {
     const run = throughDay(day);
     expect(run.length).toBeGreaterThan(100);
     for (const frame of run) {
