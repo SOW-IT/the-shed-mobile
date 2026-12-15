@@ -15,10 +15,11 @@ appId: au.org.sow.theshed
     commands:
       - tapOn:
           id: world-editor-close
-# The route screens before it leave the last games leaderboard open over the
-# tabs, and a link to People opens under it: back out of the games first.
+# The route screens before it end on a game's leaderboard, opened over that
+# game, over the tabs, and a link to People opens under them: back out of the
+# board, the game and the Games list first.
 - repeat:
-    times: 6
+    times: 8
     while:
       notVisible:
         id: top-bar-menu
@@ -30,6 +31,11 @@ appId: au.org.sow.theshed
           commands:
             - tapOn:
                 id: leaderboard-back
+      - runFlow:
+          when:
+            visible: "Back to the games"
+          commands:
+            - tapOn: "Back to the games"
       - runFlow:
           when:
             visible:
