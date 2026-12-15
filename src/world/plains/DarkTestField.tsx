@@ -4,6 +4,7 @@ import { holdAppChrome } from "@/components/nav/appChrome";
 import { Sideways, useSideways } from "@/components/games/Sideways";
 import { plains as colours } from "../palette";
 import { useBatterySaver, WORLD_SETTINGS } from "../settings";
+import { crowdView, frameSample } from "./crowdBench";
 import { useDark } from "./Dark";
 import { darkSceneOf, darkTestField, darkTestView, DARK_TEST_MAP } from "./darkTest";
 import { newFrames } from "./frames";
@@ -22,9 +23,12 @@ const NO_BUTTONS = { left: Number.POSITIVE_INFINITY, bottom: 0 };
 
 /** The dark on a map of its own (darkTest.ts), drawn by the game's own field. `unlit` draws the same scene as a map that isn't dark, `hard` the lights without their soft edges, and `lampsOut` with every crystal unlit. */
 export const DarkTestField = ({ asked, light, walking, unlit, hard, lampsOut }: { asked: string | undefined; light: string | undefined; walking: boolean; unlit: boolean; hard: boolean; lampsOut: boolean }) => {
+  const bench = asked === "bench-walk" || asked === "bench-fight" ? asked : null;
+  const [result, setResult] = useState("");
   const scene = darkSceneOf(asked);
   const sideways = useSideways(true);
   const [size, setSize] = useState({ width: 0, height: 0, map: DARK_TEST_MAP });
+  const ready = !bench || (size.width > 0 && size.height > 0);
   const [frames] = useState(() => newFrames<FieldView>());
   const calm = useBatterySaver();
   const field = useMemo(() => (unlit ? null : darkTestField(scene, GROUND_ART, lampsOut)), [unlit, scene, lampsOut]);
@@ -35,23 +39,36 @@ export const DarkTestField = ({ asked, light, walking, unlit, hard, lampsOut }: 
     if (light === "bright" || light === "normal") WORLD_SETTINGS.plainsCaveLight.set(light);
   }, [light]);
   useEffect(() => {
+    if (!ready) return;
+    let sample = bench ? frameSample() : null;
+    const begin = performance.now();
     let next = 0;
     const start = Date.now();
     const shown = readyId(scene, light, hard);
-    const show = () => frames.set(darkTestView(scene, SCENE_EPOCH + Date.now() - start, walking));
+    const show = () => {
+      if (!bench) return frames.set(darkTestView(scene, SCENE_EPOCH + Date.now() - start, walking));
+      const elapsed = performance.now() - begin;
+      frames.set(crowdView(elapsed, bench === "bench-fight"));
+      const reading = sample?.(elapsed);
+      if (reading) {
+        setResult(bench + " " + JSON.stringify(reading));
+        sample = null;
+      }
+    };
     let marked = false;
     const tick = () => {
       show();
       if (!marked) {
         marked = true;
         setDrawn(shown);
+        if (bench) setResult("");
       }
       next = requestAnimationFrame(tick);
     };
     show();
     next = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(next);
-  }, [frames, scene, walking, light, hard]);
+  }, [frames, scene, walking, light, hard, bench, ready]);
   return (
     <>
       <Sideways turned={sideways.turned}>
@@ -65,6 +82,7 @@ export const DarkTestField = ({ asked, light, walking, unlit, hard, lampsOut }: 
         </View>
       </Sideways>
       {/* Outside the field, which the iOS checks can't see into: the scene asked for has drawn its first frame. */}
+      {bench && result.startsWith(bench) ? <View accessible style={styles.ready} testID="plains-bench-result" accessibilityLabel={result} /> : null}
       {drawn && size.width > 0 ? <View accessible style={styles.ready} testID={drawn} /> : null}
     </>
   );
