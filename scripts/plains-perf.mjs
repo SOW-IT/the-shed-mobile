@@ -23,7 +23,7 @@ const USAGE = `node scripts/plains-perf.mjs <command> [options]
                                 another checkout (main, for a before number); --no-minify keeps
                                 component names for web --components
   web --base <url> [--out dir]  Playwright against a stack's web export: frame rate, script time, React
-                                commits, socket traffic and own basic hits, standing and fighting (walking to
+                                commits, socket traffic and own basic hits, standing, walking and fighting (walking to
                                 the nearest monster), with Reduce Motion off and on
       [--person archer]         beginner (armoured), archer, warrior, mage, rogue, or an email
       [--map plains1]           the map to teleport to (a person of its level: --person with an email)
@@ -44,7 +44,7 @@ const USAGE = `node scripts/plains-perf.mjs <command> [options]
   dark --base <url>             the Caverns' dark on its test map (/e2e-plains-dark): style writes a second by the
        [--seconds 10]           nearest testID, script and task time, standing and walking, for the same scene unlit,
        [--cpu 1]                with your light alone (the crystals out), with six lights, and with six hard-edged ones
-  ios-cpu --process <name>      the CPU share of a simulator app process (its executable's name, e.g.
+  ios-cpu --process <name>      CPU share and peak sampled RSS of a simulator app process (its executable's name, e.g.
           | --pid <pid>         TheSHED; refused when more than one matches), sampled every second
           [--seconds 20]        (the app open in The Plains first, by hand or baguette)
 `;
@@ -442,7 +442,7 @@ const webRun = async () => {
     };
     requestAnimationFrame(tick);
   };
-  const results = { person: who, email, lagMs, runs: [] };
+  const results = { person: who, email, map, lagMs, runs: [] };
   const browser = await chromium.launch();
   try {
     for (let run = 1; run <= runs; run++) {
@@ -452,7 +452,7 @@ const webRun = async () => {
         await context.addInitScript(hook, { tally: components, styled: styles });
         const page = await context.newPage();
         page.setDefaultTimeout(60_000);
-        const wire = { down: 0, downBytes: 0, convexDown: 0, convexDownBytes: 0, up: 0, upBytes: 0, you: null, hits: 0, misses: 0, presses: [], landed: [], fighters: new Map(), monsters: new Map() };
+        const wire = { down: 0, downBytes: 0, convexDown: 0, convexDownBytes: 0, up: 0, upBytes: 0, you: null, distance: 0, hits: 0, misses: 0, presses: [], landed: [], fighters: new Map(), monsters: new Map() };
         const keep = (known, entries) => {
           const present = new Set();
           for (const entry of entries) {
@@ -490,7 +490,10 @@ const webRun = async () => {
               const parsed = JSON.parse(message);
               if (parsed.t === "welcome") wire.you = parsed.you;
               if (parsed.t === "state") {
+                const previous = wire.fighters.get(wire.you);
                 keep(wire.fighters, parsed.fighters);
+                const current = wire.fighters.get(wire.you);
+                if (previous && current) wire.distance += Math.hypot(current.x - previous.x, current.z - previous.z);
                 keep(wire.monsters, parsed.monsters);
               }
               for (const event of parsed.t === "state" ? parsed.events : []) {
@@ -542,33 +545,45 @@ const webRun = async () => {
           }
           await act();
           const after = await metrics();
-          const hot = profile ? hottest((await cdp.send("Profiler.stop")).profile, seconds) : null;
+          const elapsed = after.Timestamp - before.Timestamp;
+          const hot = profile ? hottest((await cdp.send("Profiler.stop")).profile, elapsed) : null;
           const { commits, deltas, renders, styled, writeFrames, alone } = await page.evaluate(() => ({ commits: window.__commits, deltas: window.__deltas, renders: window.__renders, styled: window.__styled, writeFrames: window.__writeFrames, alone: window.__alone }));
           const frames = [...deltas].sort((a, b) => a - b);
-          const per = (key) => Math.round(((after[key] - before[key]) * 1000) / seconds);
+          const per = (key) => Math.round(((after[key] - before[key]) * 1000) / elapsed);
           thisRun[`${motion}/${name}`] = {
-            fps: +(deltas.length / seconds).toFixed(1),
+            defeated: await page.getByTestId("plains-defeated").isVisible(),
+            distance: +(wire.distance - wireBefore.distance).toFixed(2),
+            durationMs: Math.round(elapsed * 1000),
+            jsHeapMiB: +(after.JSHeapUsedSize / 1048576).toFixed(1),
+            scriptMsPerFrame: deltas.length ? +((after.ScriptDuration - before.ScriptDuration) * 1000 / deltas.length).toFixed(2) : null,
+            mountedMonsters: await page.getByTestId("plains-monster").count(),
+            fps: +(deltas.length / elapsed).toFixed(1),
             frameP95Ms: frames.length === 0 ? null : +frames[Math.floor(frames.length * 0.95)].toFixed(1),
             framesOver33Ms: deltas.filter((delta) => delta > 33.4).length,
-            commitsPerSec: +(commits / seconds).toFixed(1),
+            commitsPerSec: +(commits / elapsed).toFixed(1),
             scriptMsPerSec: per("ScriptDuration"),
             taskMsPerSec: per("TaskDuration"),
-            hitsPerSec: +((wire.hits - wireBefore.hits) / seconds).toFixed(2),
-            missesPerSec: +((wire.misses - wireBefore.misses) / seconds).toFixed(2),
-            downBytesPerSec: Math.round((wire.downBytes - wireBefore.downBytes) / seconds),
-            downMsgsPerSec: +((wire.down - wireBefore.down) / seconds).toFixed(1),
-            upBytesPerSec: Math.round((wire.upBytes - wireBefore.upBytes) / seconds),
-            upMsgsPerSec: +((wire.up - wireBefore.up) / seconds).toFixed(1),
-            convexDownBytesPerSec: Math.round((wire.convexDownBytes - wireBefore.convexDownBytes) / seconds),
-            convexDownMsgsPerSec: +((wire.convexDown - wireBefore.convexDown) / seconds).toFixed(1),
+            hitsPerSec: +((wire.hits - wireBefore.hits) / elapsed).toFixed(2),
+            missesPerSec: +((wire.misses - wireBefore.misses) / elapsed).toFixed(2),
+            downBytesPerSec: Math.round((wire.downBytes - wireBefore.downBytes) / elapsed),
+            downMsgsPerSec: +((wire.down - wireBefore.down) / elapsed).toFixed(1),
+            upBytesPerSec: Math.round((wire.upBytes - wireBefore.upBytes) / elapsed),
+            upMsgsPerSec: +((wire.up - wireBefore.up) / elapsed).toFixed(1),
+            convexDownBytesPerSec: Math.round((wire.convexDownBytes - wireBefore.convexDownBytes) / elapsed),
+            convexDownMsgsPerSec: +((wire.convexDown - wireBefore.convexDown) / elapsed).toFixed(1),
             macLoad: +loadavg()[0].toFixed(1),
             ...(hot ? { selfMsPerSec: hot } : {}),
-            ...(components ? { rendersPerSec: Object.fromEntries(Object.entries(renders).sort((a, b) => b[1] - a[1]).slice(0, 25).map(([name, count]) => [name, +(count / seconds).toFixed(1)])) } : {}),
-            ...(styles ? { framesWithWritesPerSec: +(writeFrames / seconds).toFixed(1), framesWrittenByOneAlonePerSec: Object.fromEntries(Object.entries(alone).sort((a, b) => b[1] - a[1]).slice(0, 10).map(([key, count]) => [key, +(count / seconds).toFixed(1)])) } : {}),
-            ...(styles ? { styleWritesPerSec: Object.fromEntries(Object.entries(styled).sort((a, b) => b[1] - a[1]).slice(0, 25).map(([key, count]) => [key, +(count / seconds).toFixed(1)])) } : {}),
+            ...(components ? { rendersPerSec: Object.fromEntries(Object.entries(renders).sort((a, b) => b[1] - a[1]).slice(0, 25).map(([name, count]) => [name, +(count / elapsed).toFixed(1)])) } : {}),
+            ...(styles ? { framesWithWritesPerSec: +(writeFrames / elapsed).toFixed(1), framesWrittenByOneAlonePerSec: Object.fromEntries(Object.entries(alone).sort((a, b) => b[1] - a[1]).slice(0, 10).map(([key, count]) => [key, +(count / elapsed).toFixed(1)])) } : {}),
+            ...(styles ? { styleWritesPerSec: Object.fromEntries(Object.entries(styled).sort((a, b) => b[1] - a[1]).slice(0, 25).map(([key, count]) => [key, +(count / elapsed).toFixed(1)])) } : {}),
           };
           if (flag("shots")) await page.screenshot({ path: join(out, `${run}-${motion}-${name}.png`) });
-          console.log(run, motion, name, JSON.stringify(thisRun[`${motion}/${name}`]));
+          const sample = thisRun[`${motion}/${name}`];
+          console.log(run, motion, name, JSON.stringify(sample));
+          if (sample.defeated || (name === "walking" && !sample.distance) || (name === "fighting" && !sample.hitsPerSec)) {
+            console.error(`Invalid ${name} sample. Check defeat, distance and hits before comparing runs.`);
+            process.exitCode = 1;
+          }
         };
         if (flag("garden")) await measure("garden", () => page.waitForTimeout(seconds * 1000));
         if ((await page.getByTestId("world-map-open").count()) > 0) await page.getByTestId("world-map-open").click();
@@ -581,9 +596,11 @@ const webRun = async () => {
         const spot = page.getByTestId(`world-map-spot-${map}`);
         if (map === "plains1") await spot.click();
         else await spot.dispatchEvent("click");
+        const start = performance.now();
         await page.getByTestId("teleport-yes").click();
         await page.getByTestId("plains-me").waitFor({ state: "attached" });
         await page.getByTestId("plains-connecting").waitFor({ state: "detached" });
+        thisRun[`${motion}/entry`] = { teleportToConnectedMs: Math.round(performance.now() - start) };
         await page.keyboard.down("ArrowRight");
         await page.waitForTimeout(2500);
         await page.keyboard.up("ArrowRight");
@@ -619,6 +636,16 @@ const webRun = async () => {
           held.clear();
         };
         await measure("standing", () => page.waitForTimeout(seconds * 1000));
+        await measure("walking", async () => {
+          const until = Date.now() + seconds * 1000;
+          let key = "ArrowLeft";
+          while (Date.now() < until) {
+            await page.keyboard.down(key);
+            await page.waitForTimeout(Math.max(0, Math.min(800, until - Date.now())));
+            await page.keyboard.up(key);
+            key = key === "ArrowLeft" ? "ArrowRight" : "ArrowLeft";
+          }
+        });
         await measure("fighting", async () => {
           const until = Date.now() + seconds * 1000;
           let swinging = false;
@@ -770,6 +797,7 @@ const iosCpu = async () => {
   const [pid] = matches;
   const cpuSeconds = () => sh("ps", ["-o", "time=", "-p", pid]).split(":").reduce((total, part) => total * 60 + Number(part), 0);
   const readings = [];
+  let peakRssKiB = 0;
   let last = cpuSeconds();
   let lastAt = performance.now();
   for (let n = 0; n < seconds; n++) {
@@ -777,11 +805,12 @@ const iosCpu = async () => {
     const now = cpuSeconds();
     const nowAt = performance.now();
     readings.push(+((100 * (now - last) * 1000) / (nowAt - lastAt)).toFixed(1));
+    peakRssKiB = Math.max(peakRssKiB, Number(sh("ps", ["-o", "rss=", "-p", pid])));
     last = now;
     lastAt = nowAt;
   }
   const sorted = [...readings].sort((a, b) => a - b);
-  console.log(JSON.stringify({ pid: Number(pid), seconds, macLoad: +loadavg()[0].toFixed(1), meanCpuPercent: +(readings.reduce((a, b) => a + b, 0) / readings.length).toFixed(1), medianCpuPercent: sorted[Math.floor(sorted.length / 2)], readings }));
+  console.log(JSON.stringify({ pid: Number(pid), seconds, peakRssMiB: +(peakRssKiB / 1024).toFixed(1), macLoad: +loadavg()[0].toFixed(1), meanCpuPercent: +(readings.reduce((a, b) => a + b, 0) / readings.length).toFixed(1), medianCpuPercent: sorted[Math.floor(sorted.length / 2)], readings }));
 };
 
 const commands = { room: roomBench, latency: latencyModel, stack, web: webRun, dark: darkRun, "ios-cpu": iosCpu };
