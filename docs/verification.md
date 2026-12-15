@@ -94,6 +94,21 @@ they added art), and about half the checks had nothing to do with the
 Plains. Run through the new map, the same pushes need a third fewer jobs.
 A World change still runs every World check, the Plains ones included.
 
+**A Plains check needs no line in the map.** Both areas carry
+`"checkPrefixes": ["plains-"]`: every check file named `plains-*` is theirs,
+after the checks each one lists, by name
+(`scripts/lib/verifyPlan.mjs`, `withPrefixedChecks`). So a PR that adds
+`scripts/verify/checks/plains-<name>.web.mjs` doesn't edit
+`feature-map.json`, and a `ci` test fails if one is listed there as well.
+Until 15 Dec 2026 each new check was added to both areas' lists, one line of
+1,436 and one of 1,952 characters: from 8 to 15 Dec, 28 of the 41 merges
+that changed the map changed only those names, and they were why the map
+conflicted in 28 of the 67 merges of `main` into a PR that had conflicts
+(12 of those merges conflicted nowhere else). The two lists had drifted as
+well: `plains-kill-quest` and `plains-skills-hud` were in the World's and
+not the Plains', so no Plains PR ran them. A check with another name is
+still listed under its area's `checks`.
+
 **Billing and plans** (RevenueCat, subscriptions): unit tests only. The plan
 output says so whenever a billing file is in the diff. The app has no billing
 code today. A future billing area goes in the map with `"unitOnly": true`.
@@ -298,6 +313,13 @@ is a broken check. Verify treats it as one:
 - A pass that takes 80% or more of the 300 s limit is named in the summary
   as near the limit: the next slow run times it out (backyard-chat on iOS
   ran 287 to 294 s on 28 Nov). A check that hits the limit says it timed out.
+- CI has no `--history`, so `node scripts/ci-retro.mjs --days 7` reads it
+  back from GitHub: each check that failed in a Verify web job, on how many
+  branches, and how often the same commit also passed it (a rerun of the job
+  went green, or some of its three runs in a row did). From 8 to 15 Dec 2026
+  that was 43 checks, 168 failed jobs and 64 reruns, 51 of them green. Read why a check failed
+  before calling it a flake: four that month were the game (#899, #915,
+  #919, #922).
 - `scripts/verify/quarantine.json` lists checks that run and are reported
   but don't fail the run, each with its platform, an owner, a reason and the
   date it went in. There is no rerun-until-green: the only way past a broken

@@ -1,7 +1,8 @@
+import { readdirSync, readFileSync } from "node:fs";
 import { matchesGlob } from "node:path";
 
 /**
- * @typedef {{ files: string[], routes: string[], unitOnly?: boolean, checks?: string[], narrows?: string[] }} Area
+ * @typedef {{ files: string[], routes: string[], unitOnly?: boolean, checks?: string[], checkPrefixes?: string[], narrows?: string[] }} Area
  * @typedef {{
  *   static: string[], core: string[], smoke: string[],
  *   areas: Record<string, Area>, fullOnlyRoutes: string[], nativeFiles?: string[]
@@ -39,6 +40,53 @@ const matches = (file, glob) => {
 const matchesAny = (file, globs) => globs.some((glob) => matches(file, glob));
 
 const unique = (items) => [...new Set(items)];
+
+/**
+ * The map with each area's checks filled in: the ones it lists, in that
+ * order, then every check in `checkNames` that starts with one of the area's
+ * `checkPrefixes`, by name. So a new `plains-*.web.mjs` joins the Plains and
+ * the World by being there, and its PR doesn't edit the map.
+ *
+ * Until 15 Dec 2026 both areas listed every Plains check on one line each
+ * (1,436 and 1,952 characters), and each PR with a new check added to both
+ * lines: 28 of the 41 merges that changed the map from 8 to 15 Dec changed
+ * nothing else in it, and 33 of the week's 67 conflicting merges of `main`
+ * into a PR conflicted in the map, 28 of them only there because of those
+ * names. The two lists had also drifted apart:
+ * plains-kill-quest (#832) and plains-skills-hud (#830) were in the World's
+ * and not the Plains', so no Plains PR ran them.
+ * @param {FeatureMap} map
+ * @param {string[]} checkNames every check there is a file for, on any platform
+ * @returns {FeatureMap}
+ */
+export const withPrefixedChecks = (map, checkNames) => ({
+  ...map,
+  areas: Object.fromEntries(
+    Object.entries(map.areas).map(([name, area]) => {
+      const prefixes = area.checkPrefixes ?? [];
+      if (prefixes.length === 0) return [name, area];
+      const listed = area.checks ?? [];
+      const named = unique(checkNames).filter((check) => prefixes.some((prefix) => check.startsWith(prefix)) && !listed.includes(check));
+      return [name, { ...area, checks: [...listed, ...named.sort()] }];
+    }),
+  ),
+});
+
+const VERIFY_DIR = new URL("../verify/", import.meta.url);
+
+/** A check's name is its file's, up to the first dot: `hop.web.mjs` and `hop.ios.yaml` are both `hop`. */
+const checkNamesIn = (files) => unique(files.map((file) => file.split(".")[0]));
+
+/**
+ * scripts/verify/feature-map.json as verify reads it, with each area's
+ * `checkPrefixes` filled in from the files in scripts/verify/checks.
+ * @returns {FeatureMap}
+ */
+export const readFeatureMap = () => {
+  const map = JSON.parse(readFileSync(new URL("feature-map.json", VERIFY_DIR), "utf8"));
+  const files = readdirSync(new URL("checks/", VERIFY_DIR), { withFileTypes: true }).filter((entry) => entry.isFile()).map((entry) => entry.name);
+  return withPrefixedChecks(map, checkNamesIn(files));
+};
 
 /**
  * Every PR bumps `"version"` in these three files, which would make each one a

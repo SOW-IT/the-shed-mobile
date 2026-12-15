@@ -67,7 +67,7 @@ const playToGameOver = async () => {
   await id("game-over").waitFor({ timeout: RUN_MS });
 };
 const openLeaderboardFromGameOver = async (where) => {
-  await page.getByRole("button", { name: "Leaderboard" }).first().click();
+  await page.getByRole("button", { name: "Leaderboard", exact: true }).first().click();
   await expect(`${where}: the game-over card's Leaderboard shows the arcade's menu`, seen("leaderboard-screen"));
   await expect(`${where}: on Flap's board`, page.getByTestId("leaderboard-title").first().textContent().then((t) => t === "Flap"));
   await expect(`${where}: over the game, not on a route of its own`, /\/games\/flappy/.test(path()));

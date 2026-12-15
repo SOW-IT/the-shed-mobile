@@ -1,11 +1,11 @@
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
-import { planSweep } from "./verifyPlan.mjs";
+import { planSweep, readFeatureMap } from "./verifyPlan.mjs";
 import { ciSummaryMarkdown, formatCiPlan, mergeReports, packChecks, planCiVerify, readShardReports, sweepVerdict, VERIFY_TOOLING } from "./verifyCi.mjs";
 
-const realMap = JSON.parse(readFileSync(new URL("../verify/feature-map.json", import.meta.url), "utf8"));
+const realMap = readFeatureMap();
 const realChecks = readdirSync(new URL("../verify/checks/", import.meta.url))
   .filter((file) => file.endsWith(".web.mjs"))
   .map((file) => file.replace(/\.web\.mjs$/, ""));

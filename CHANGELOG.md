@@ -8,6 +8,21 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.144] - 2026-12-15
+
+### Added
+- A trophy at the top of every arcade game shows that game's leaderboard over it. A run pauses underneath, and closing the board comes back to it with Continue.
+
+### Changed
+- No swipe back from the screen's left edge in Café Games, Guess! or Spot On either, the same as the arcade games: the back button is the way out.
+
+## [2.17.143] - 2026-12-15
+
+### Changed
+- **A new Plains check no longer edits the verify map.** The Plains and the World now take every check named `plains-*` by its name, so a pull request that adds one leaves `scripts/verify/feature-map.json` alone. Each new check used to be added to the same two long lines, and from 8 to 15 Dec that is where 28 of the 67 conflicting merges of `main` into a pull request conflicted. Plains pull requests also run `plains-kill-quest` and `plains-skills-hud` now, which only the World's list had.
+- **The review retro has a CI half.** `node scripts/ci-retro.mjs --days 7` reports a week of CI: runner-minutes by job, the checks that failed on a commit that also passed them, what reruns cost, and the files that conflict when `main` is merged into a pull request.
+- **The review retro counts Fable and agy reviews.** Its report lists the reviews a sub-agent posted on a pull request from the owner's account, which it used to show as no review.
+
 ## [2.17.142] - 2026-12-15
 
 ### Added
