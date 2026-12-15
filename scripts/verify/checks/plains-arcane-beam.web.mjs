@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // The Mage's Ultimate, the Arcane Beam (Daniel, 15 Dec 2026: "fix the magic beam ultimate for mage making mobs sometimes
 // not get knocked back when they should, and teleporting towards the player even though they are taking damage over
-// time"; shared/plainsBeam.test.ts and src/world/plains/beamDrawn.test.ts have the rules). A seeded Lv. 30 Mage with a
-// full meter lines up on a monster in The Ruins 2's pack and casts it, standing still for the 8 s it lasts:
+// time"; shared/plainsBeam.test.ts and src/world/plains/beamDrawn.test.ts have the rules). A seeded Lv. 35 Mage with a
+// full meter lines up on a mountain goat in The Mountains 1 (they charge, and live through most of the beam) and casts it, standing still for the 8 s it lasts:
 //  - the Ultimate button reads "Arcane Beam, active";
 //  - no monster the beam has held is drawn coming at the Mage faster than one walks, during the beam or as it ends
 //    (before the fix one was drawn held still, then slid a unit or more toward the Mage when the beam ended);
@@ -31,16 +31,18 @@ const BEAM_MS = 8000;
 const REACH = 4.5;
 const HALF_WIDTH = 0.6;
 // Line up well inside it, so the monster is held from the first tick.
-const AHEAD = { min: 1.2, max: 2.4 };
+const AHEAD = { min: 1.5, max: 2.8 };
 const SIDE = 0.3;
 // A monster in its first second (SPAWN_MS in shared/plains.ts) can't be hit.
 const SPAWN_MS = 1000;
 // Held: in the beam's lane for this long (more than a tick, 250 ms), as the phone drew it.
 const HELD_MS = 400;
-// Over any WINDOW_MS, a monster the beam held may come no nearer than a walking one can (Ruins monsters chase at under
-// 2 a second); a slide back to where the room had it was a unit or more in 150 ms.
+// Over any WINDOW_MS, a monster the beam held may come no nearer than a walking one can: the quickest here, a mountain
+// goat mid-bound, covers 2.6 a second, 0.39 in 150 ms (a goat came 0.34 nearer just after the beam on this check's
+// first run). A goat's charge covers about 1.7 in 150 ms, and the phone's old slide back to where the room had a monster
+// 0.6 to 2.9 (src/world/plains/beamDrawn.test.ts on the old code).
 const WINDOW_MS = 150;
-const MOST_CLOSER = 0.35;
+const MOST_CLOSER = 0.55;
 // Watched this long after the beam ends: the old slide came about 300 ms after its last tick.
 const AFTER_MS = 1000;
 
@@ -88,11 +90,11 @@ const signIn = async () => {
   if ((await page.getByTestId("plains-me").count()) > 0) await backToGarden(page);
   return page;
 };
-const intoRuins2 = async (page) => {
+const intoMountains1 = async (page) => {
   await page.getByTestId("world-map-open").click();
   await page.getByTestId("world-map").waitFor();
-  await panInto(page, "world-map-spot-ruins2");
-  await page.getByTestId("world-map-spot-ruins2").click();
+  await panInto(page, "world-map-spot-mountains1");
+  await page.getByTestId("world-map-spot-mountains1").click();
   await page.getByTestId("teleport-yes").click();
   await page.getByTestId("plains-me").waitFor({ state: "attached" });
   await page.getByTestId("plains-connecting").waitFor({ state: "detached" });
@@ -144,10 +146,10 @@ const judge = (tape, castAt) => {
 
 try {
   const page = await signIn();
-  await intoRuins2(page);
+  await intoMountains1(page);
   await page.getByTestId("plains-ultimate-full").waitFor({ state: "attached" });
   await expect(page, "the Ultimate button names the Arcane Beam, ready", page.getByLabel("Arcane Beam, ready", { exact: true }).count().then((n) => n === 1));
-  await expect(page, "a monster to burn comes in line", lineUp(page, "ruins2", { side: SIDE, ahead: AHEAD, spawnMs: SPAWN_MS }).then((way) => way !== null));
+  await expect(page, "a monster to burn comes in line", lineUp(page, "mountains1", { side: SIDE, ahead: AHEAD, spawnMs: SPAWN_MS }).then((way) => way !== null));
   await page.evaluate(() => {
     window.tape = [];
     window.taping = true;
@@ -169,6 +171,7 @@ try {
   await expect(page, `no monster the beam held is drawn coming at the Mage more than ${MOST_CLOSER} in ${WINDOW_MS} ms (${said})`, held.every((m) => m.worst <= MOST_CLOSER));
   await expect(page, `a monster the beam held ends further off than where it first held it (${said})`, held.some((m) => m.to > m.from + 0.2));
   console.log(`  held: ${said}`);
+  writeFileSync(`${OUT}/plains-arcane-beam-held.txt`, `${said}\n`);
   // Leave the map, so the next check's sign-in starts from the Garden.
   await backToGarden(page);
   const video = page.video();
