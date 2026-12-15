@@ -1403,7 +1403,7 @@ describe("quests", () => {
     const balanceBefore = (await anna.query(api.coins.mine, {}))?.balance ?? 0;
     const claimed = await t.mutation(internal.plains.claimQuestFor, { userId, map: "highlands1", quest: "oh-deer" });
     expect(claimed).toMatchObject({ coins: 3, expGained: questExp("oh-deer") });
-    expect(questExp("oh-deer")).toBe(2125);
+    expect(questExp("oh-deer")).toBe(2880);
     expect((await anna.query(api.coins.mine, {}))?.balance).toBe(balanceBefore + 3);
   });
 
@@ -1418,7 +1418,7 @@ describe("quests", () => {
     const balanceBefore = (await anna.query(api.coins.mine, {}))?.balance ?? 0;
     const claimed = await t.mutation(internal.plains.claimQuestFor, { userId, map: "ruins1", quest: "bats-in-the-belfry" });
     expect(claimed).toMatchObject({ coins: 5, expGained: questExp("bats-in-the-belfry") });
-    expect(questExp("bats-in-the-belfry")).toBe(3525);
+    expect(questExp("bats-in-the-belfry")).toBe(4695);
     expect((await anna.query(api.coins.mine, {}))?.balance).toBe(balanceBefore + 5);
   });
 
@@ -1433,7 +1433,7 @@ describe("quests", () => {
     const balanceBefore = (await anna.query(api.coins.mine, {}))?.balance ?? 0;
     const claimed = await t.mutation(internal.plains.claimQuestFor, { userId, map: "mountains1", quest: "old-goats" });
     expect(claimed).toMatchObject({ coins: 7, expGained: questExp("old-goats") });
-    expect(questExp("old-goats")).toBe(8230);
+    expect(questExp("old-goats")).toBe(10970);
     expect((await anna.query(api.coins.mine, {}))?.balance).toBe(balanceBefore + 7);
   });
 
@@ -1448,7 +1448,7 @@ describe("quests", () => {
     const balanceBefore = (await anna.query(api.coins.mine, {}))?.balance ?? 0;
     const claimed = await t.mutation(internal.plains.claimQuestFor, { userId, map: "beach1", quest: "pinch-and-oink" });
     expect(claimed).toMatchObject({ coins: 2, expGained: questExp("pinch-and-oink") });
-    expect(questExp("pinch-and-oink")).toBe(1195);
+    expect(questExp("pinch-and-oink")).toBe(1595);
     expect((await anna.query(api.coins.mine, {}))?.balance).toBe(balanceBefore + 2);
   });
 

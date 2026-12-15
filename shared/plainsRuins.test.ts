@@ -370,13 +370,13 @@ describe("the Golem King (Q7, Q16)", () => {
 });
 
 /** Quests that pay the same as the one before them: 15 Dec's 30% cut, rounded down, made them equal. */
-const SAME_COINS = new Set(["curse-of-the-tomb", "rock-bottom"]);
+const SAME_COINS = new Set(["curse-of-the-tomb", "rock-bottom", "things-that-go-bump"]);
 
 describe("Ruins quests and spoils", () => {
-  test("three quests on each signpost, each after the one before, more coins each step and each map, carrying on from The Highlands", () => {
+  test("four quests on each signpost (it spans 4 levels, 15 Dec), each after the one before, more coins each step and each map, carrying on from The Highlands", () => {
     for (const map of RUINS) {
       const ids = questsOn(map);
-      expect(ids).toHaveLength(3);
+      expect(ids).toHaveLength(4);
       expect(questBefore(ids[0])).toBeNull();
       for (let i = 1; i < ids.length; i++) {
         expect(questBefore(ids[i])).toBe(ids[i - 1]);
@@ -388,19 +388,20 @@ describe("Ruins quests and spoils", () => {
       for (const id of ids) expect(new Set(questTargets(id).map(([kind]) => kind))).toEqual(new Set(PLAINS[map].monsters));
     }
     expect(RUINS.map((map) => questsOn(map).map((id) => QUESTS[id].coins))).toEqual([
-      [5, 6, 7],
-      [6, 7, 7],
-      [7, 7, 8],
+      [5, 6, 7, 7],
+      [6, 7, 7, 8],
+      [7, 7, 8, 9],
     ]);
     expect(RUINS.map((map) => questsOn(map).map(questExp))).toEqual([
-      [3525, 4230, 5075],
-      [4275, 5130, 6160],
-      [5670, 6800, 8160],
+      [4695, 5635, 6765, 8115],
+      [5705, 6845, 8210, 9855],
+      [7555, 9070, 10885, 13060],
     ]);
     expect(questExp("bats-in-the-belfry")).toBeGreaterThan(questExp("seeing-red"));
     expect(QUESTS["bats-in-the-belfry"].coins).toBeGreaterThan(QUESTS["seeing-red"].coins);
     expect(questGoal("bats-in-the-belfry")).toBe("Beat 10 bats and 5 skeletons in The Ruins 1");
     expect(questGoal("heart-of-stone")).toBe("Beat 32 mummies and 16 stone golems in The Ruins 3");
+    expect(questGoal("stone-cold")).toBe("Beat 40 mummies and 20 stone golems in The Ruins 3");
   });
 
   test("a quest counts only kills saved in its own map", () => {

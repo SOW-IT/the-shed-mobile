@@ -2917,6 +2917,16 @@ quest to 70%, rounded down.
 - **Tests**: `shared/plainsCoins.test.ts` keeps each quest's coins before 10 Dec, before 15 Dec and now, and checks
   every quest pays its 15 Dec amount times 0.7, rounded down, at least 1.
 
+## A quest for each level an area spans, and quest EXP up a third (15 Dec 2026, `feat/plains-quest-count`)
+
+Daniel, 15 Dec 9:58pm: "for areas that span 4 levels, like ruins, have 4 quests / for areas that span 5 levels, have 5 quests / and overall let quests give more exp, and taper off at 35% instead of lower before".
+
+- **How many**: as many quests as the map's band spans (`recommended` high minus low), never under three (5 Dec's "3 quests per sign post"; the orchestrator, 15 Dec: nothing is removed). The Ruins 1 to 3 and The Mountains 1 to 3 (4 levels) get a fourth; The Desert 1 to 3 and The Caverns 2 to 4 (5 levels) a fourth and a fifth. The Plains 1 and The Caverns 1 (2 levels) and The Beach 1 and 2 (1) keep three. `shared/plains.test.ts` checks the rule on every map.
+- **The new quests** follow the third: 60 kills, then 72 (40 and 20, then 48 and 24 of a two-kind map; 30/20/10, then 36/24/12 of a three-kind cavern). That is about the third's EXP per kill (48 kills for 1.2² of the first quest; these 1.2³ and 1.2⁴), so a fourth or fifth never makes a level slower. Coins go on up each map's pre-cut ladder by 1 or 2 and take both 30% cuts, rounded down: 7 to 14.
+- **EXP** (`questBarShare`): `35% + 55% / (1 + (L - 1) / 6)`, was `24% + 48% / ...`: 90% at Lv. 1 (72%), 76% at Lv. 3 (60%), 49% at Lv. 19 (36%), 41% at Lv. 49 (29%), never under 35%. The cap on a first quest (`QUEST_MOST_KILLS`) goes from 39 to 52 kills' worth: it already held every map from The Highlands 2 up, so the share alone would have raised nothing there. With both, every map's quests pay 25% (The Plains 1) to 36% (The Highlands 1) more, a third more on most.
+- **A level with its quests done**, kills of the map's middle level to level up: The Plains 3 22 to 19, The Forest 1 30 to 25, The Highlands 3 43 to 36, The Ruins 2 53 to 47, The Mountains 3 70 to 62, The Desert 2 73 to 67, The Caverns 4 94 to 87 (kills only: 51, 75, 108, 134, 176, 183, 238).
+- **Old apps**: the app lists quests from its own `QUESTS`, so one without this release shows three on each signpost and skips the new ids in a saved profile; Convex and the room pay `questExp` from the new code to everyone.
+
 ## Next agent: start here
 
 1. **PR 1 and PR 2 are fully decided** (rounds 1 to 4, 3 Dec 2026). Build from the statuses above, not the recommendations: where they differ, the status wins.

@@ -120,7 +120,7 @@ describe("The Caverns 2 and 3 (docs/plains/plans/caverns.md, build plan, 3)", ()
     expect(PLAINS.caverns3.cave?.daylight).toBeUndefined();
   });
 
-  test("three of the easiest, two of the middle and one of the hardest on each; three quests each, 8/5/2, 15/10/5 and 24/16/8 kills of the map's mix", () => {
+  test("three of the easiest, two of the middle and one of the hardest on each; five quests each (they span 5 levels, 15 Dec), 8/5/2, 15/10/5, 24/16/8, 30/20/10 and 36/24/12 kills of the map's mix", () => {
     expect(PLAINS.caverns2.monsters).toEqual(["glow-worm", "glow-worm", "glow-worm", "mole", "mole", "pale-newt"]);
     expect(PLAINS.caverns3.monsters).toEqual(["pale-newt", "pale-newt", "pale-newt", "crystal-crab", "crystal-crab", "boulder-bug"]);
     for (const map of ["caverns2", "caverns3"] as const) {
@@ -129,10 +129,12 @@ describe("The Caverns 2 and 3 (docs/plains/plans/caverns.md, build plan, 3)", ()
         [8, 5, 2],
         [15, 10, 5],
         [24, 16, 8],
+        [30, 20, 10],
+        [36, 24, 12],
       ]);
     }
-    expect(questsOn("caverns2").map((id) => QUESTS[id].coins)).toEqual([9, 11, 11]);
-    expect(questsOn("caverns3").map((id) => QUESTS[id].coins)).toEqual([11, 11, 12]);
+    expect(questsOn("caverns2").map((id) => QUESTS[id].coins)).toEqual([9, 11, 11, 12, 12]);
+    expect(questsOn("caverns3").map((id) => QUESTS[id].coins)).toEqual([11, 11, 12, 12, 14]);
   });
 });
 

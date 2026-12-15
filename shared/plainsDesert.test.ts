@@ -422,10 +422,10 @@ describe("the Desert's ground", () => {
 });
 
 describe("Desert quests and spoils", () => {
-  test("three quests on each signpost, each after the one before, more coins each step and each map", () => {
+  test("five quests on each signpost (it spans 5 levels, 15 Dec), each after the one before, more coins each step and each map", () => {
     for (const map of DESERT) {
       const ids = questsOn(map);
-      expect(ids).toHaveLength(3);
+      expect(ids).toHaveLength(5);
       expect(questBefore(ids[0])).toBeNull();
       for (let i = 1; i < ids.length; i++) {
         expect(questBefore(ids[i])).toBe(ids[i - 1]);
@@ -436,18 +436,19 @@ describe("Desert quests and spoils", () => {
       for (const id of ids) expect(new Set(questTargets(id).map(([kind]) => kind))).toEqual(new Set(PLAINS[map].monsters));
     }
     expect(DESERT.map((map) => questsOn(map).map((id) => QUESTS[id].coins))).toEqual([
-      [9, 9, 11],
-      [9, 11, 11],
-      [11, 11, 12],
+      [9, 9, 11, 11, 12],
+      [9, 11, 11, 12, 12],
+      [11, 11, 12, 12, 14],
     ]);
     expect(DESERT.map((map) => questsOn(map).map(questExp))).toEqual([
-      [19410, 23290, 27950],
-      [27640, 33165, 39800],
-      [31055, 37270, 44720],
+      [25880, 31055, 37265, 44720, 53660],
+      [36850, 44220, 53065, 63680, 76415],
+      [41410, 49690, 59630, 71555, 85865],
     ]);
     expect(QUESTS["sting-operation"].coins).toBeGreaterThan(QUESTS["heart-of-stone"].coins);
     expect(questGoal("sting-operation")).toBe("Beat 10 scorpions and 5 sand worms in The Desert 1");
     expect(questGoal("lord-of-the-dunes")).toBe("Beat 32 vultures and 16 sand worms in The Desert 3");
+    expect(questGoal("mirage")).toBe("Beat 48 vultures and 24 sand worms in The Desert 3");
   });
 
   test("three new 2-coin spoils, and Convex keeps a map's own kills only", () => {

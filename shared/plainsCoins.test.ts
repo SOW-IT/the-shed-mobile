@@ -118,6 +118,26 @@ const QUEST_COINS: Record<string, readonly [before10Dec: number, before15Dec: nu
   "rolling-stones": [24, 16, 11],
   "will-o-the-wisp": [26, 18, 12],
   "the-spiders-hollow": [27, 18, 12],
+  // 15 Dec: a fourth quest where an area spans 4 levels and a fifth where it spans 5, after both cuts. Each goes on up
+  // its map's ladder above (by 1, then 2, as the maps before them did) and takes both cuts.
+  "things-that-go-bump": [16, 11, 7],
+  "its-a-wrap": [18, 12, 8],
+  "stone-cold": [19, 13, 9],
+  "lone-wolf": [21, 14, 9],
+  "talons-out": [22, 15, 10],
+  abominable: [24, 16, 11],
+  "sand-in-your-boots": [24, 16, 11],
+  "desert-storm": [26, 18, 12],
+  "the-worm-turns": [26, 18, 12],
+  "bone-yard": [27, 18, 12],
+  "heat-wave": [27, 18, 12],
+  mirage: [29, 20, 14],
+  "tunnel-vision": [26, 18, 12],
+  "down-the-hole": [27, 18, 12],
+  "crystal-clear": [27, 18, 12],
+  "shell-shock": [29, 20, 14],
+  "tangled-web": [29, 20, 14],
+  "into-the-web": [30, 21, 14],
 };
 
 describe("Plains coins (Daniel, 10 and 15 Dec 2026)", () => {
@@ -160,7 +180,8 @@ describe("Plains coins (Daniel, 10 and 15 Dec 2026)", () => {
     expect(QUEST_IDS.filter((id) => QUESTS[id].coins > 0 && QUESTS[id].coins === QUEST_COINS[id][1])).toEqual(["more-snail-trouble"]);
     expect(QUEST_IDS.filter((id) => QUESTS[id].coins === 0)).toEqual(["snail-trouble", "feeling-blue", "stumped"]);
     const total = (at: 1 | 2) => QUEST_IDS.reduce((sum, id) => sum + QUEST_COINS[id][at], 0);
-    expect([total(1), total(2)]).toEqual([684, 446]);
+    // 684 and 446 over the 57 quests before 15 Dec's fourth and fifth; their 18 add 304 and 205.
+    expect([total(1), total(2)]).toEqual([988, 651]);
     expect(CLASS_QUEST_COINS).toBe(questCoinCut(17));
     expect(CLASS_QUEST_COINS).toBe(11);
   });

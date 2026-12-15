@@ -5517,6 +5517,29 @@ export const QUESTS = {
   "rolling-stones": { title: "Rolling stones", map: "caverns4", goal: { "boulder-bug": 8, "cave-wisp": 5, spiderling: 2 }, coins: 11 },
   "will-o-the-wisp": { title: "Will o' the wisp", map: "caverns4", goal: { "boulder-bug": 15, "cave-wisp": 10, spiderling: 5 }, coins: 12, after: "rolling-stones" },
   "the-spiders-hollow": { title: "The spider's hollow", map: "caverns4", goal: { "boulder-bug": 24, "cave-wisp": 16, spiderling: 8 }, coins: 12, after: "will-o-the-wisp" },
+  // As many quests as levels the area spans, never under three (Daniel, 15 Dec: "for areas that span 4 levels, like
+  // ruins, have 4 quests / for areas that span 5 levels, have 5 quests"). Each carries the ladder on: 60 kills, then
+  // 72 (40 and 20, then 48 and 24, or 3:2:1 of three kinds), so a kill on one earns about what it does on the third
+  // (48 kills for 1.2^2 of the first quest's EXP, these 1.2^3 and 1.2^4). The coins go on up the map's pre-cut ladder
+  // by 1 or 2 and take both cuts, rounded down (`QUEST_COINS` in shared/plainsCoins.test.ts).
+  "things-that-go-bump": { title: "Things that go bump", map: "ruins1", goal: { bat: 40, skeleton: 20 }, coins: 7, after: "skeleton-crew" },
+  "its-a-wrap": { title: "It's a wrap", map: "ruins2", goal: { skeleton: 40, mummy: 20 }, coins: 8, after: "curse-of-the-tomb" },
+  "stone-cold": { title: "Stone cold", map: "ruins3", goal: { mummy: 40, "stone-golem": 20 }, coins: 9, after: "heart-of-stone" },
+  "lone-wolf": { title: "Lone wolf", map: "mountains1", goal: { "mountain-goat": 40, wolf: 20 }, coins: 9, after: "leader-of-the-pack" },
+  "talons-out": { title: "Talons out", map: "mountains2", goal: { wolf: 40, eagle: 20 }, coins: 10, after: "birds-of-prey" },
+  abominable: { title: "Abominable", map: "mountains3", goal: { eagle: 40, yeti: 20 }, coins: 11, after: "peak-season" },
+  "sand-in-your-boots": { title: "Sand in your boots", map: "desert1", goal: { scorpion: 40, "sand-worm": 20 }, coins: 11, after: "a-sting-in-the-tail" },
+  "desert-storm": { title: "Desert storm", map: "desert1", goal: { scorpion: 48, "sand-worm": 24 }, coins: 12, after: "sand-in-your-boots" },
+  "the-worm-turns": { title: "The worm turns", map: "desert2", goal: { "sand-worm": 40, vulture: 20 }, coins: 12, after: "dust-to-dust" },
+  "bone-yard": { title: "Bone yard", map: "desert2", goal: { "sand-worm": 48, vulture: 24 }, coins: 12, after: "the-worm-turns" },
+  "heat-wave": { title: "Heat wave", map: "desert3", goal: { vulture: 40, "sand-worm": 20 }, coins: 12, after: "lord-of-the-dunes" },
+  mirage: { title: "Mirage", map: "desert3", goal: { vulture: 48, "sand-worm": 24 }, coins: 14, after: "heat-wave" },
+  "tunnel-vision": { title: "Tunnel vision", map: "caverns2", goal: { "glow-worm": 30, mole: 20, "pale-newt": 10 }, coins: 12, after: "the-burrows" },
+  "down-the-hole": { title: "Down the hole", map: "caverns2", goal: { "glow-worm": 36, mole: 24, "pale-newt": 12 }, coins: 12, after: "tunnel-vision" },
+  "crystal-clear": { title: "Crystal clear", map: "caverns3", goal: { "pale-newt": 30, "crystal-crab": 20, "boulder-bug": 10 }, coins: 12, after: "the-crystal-ring" },
+  "shell-shock": { title: "Shell shock", map: "caverns3", goal: { "pale-newt": 36, "crystal-crab": 24, "boulder-bug": 12 }, coins: 14, after: "crystal-clear" },
+  "tangled-web": { title: "Tangled web", map: "caverns4", goal: { "boulder-bug": 30, "cave-wisp": 20, spiderling: 10 }, coins: 14, after: "the-spiders-hollow" },
+  "into-the-web": { title: "Into the web", map: "caverns4", goal: { "boulder-bug": 36, "cave-wisp": 24, spiderling: 12 }, coins: 14, after: "tangled-web" },
 } as const satisfies Record<string, QuestSpec>;
 export type QuestId = keyof typeof QUESTS;
 export const QUEST_IDS = Object.keys(QUESTS) as QuestId[];
@@ -5537,8 +5560,12 @@ export const questLevel = (map: PlainsMap) => {
   const [low, high] = PLAINS[map].recommended;
   return Math.floor((low + (high ?? low)) / 2);
 };
-const QUEST_SHARE_FLOOR = 0.24;
-const QUEST_SHARE_TOP = 0.48;
+/**
+ * A first quest's share of the bar at the map's middle level, tapering from 90% at Lv. 1 toward a 35% floor (Daniel,
+ * 15 Dec: "overall let quests give more exp, and taper off at 35% instead of lower before"; it was 72% toward 24%).
+ */
+const QUEST_SHARE_FLOOR = 0.35;
+const QUEST_SHARE_TOP = 0.55;
 const QUEST_SHARE_HALVES_AFTER = 6;
 export const questBarShare = (level: number) => QUEST_SHARE_FLOOR + QUEST_SHARE_TOP / (1 + (Math.max(1, level) - 1) / QUEST_SHARE_HALVES_AFTER);
 const NEXT_QUEST = 1.2;
@@ -5546,7 +5573,9 @@ const questStep = (id: QuestId): number => {
   const before = questBefore(id);
   return before ? 1 + questStep(before) : 0;
 };
-const QUEST_MOST_KILLS = 39;
+// The share is capped at this many of the map's kills' worth, which holds every map from The Highlands 2 up, so it
+// rises with the share: 39 to 52 is a third more, as the share gives the maps under it (15 Dec).
+const QUEST_MOST_KILLS = 52;
 export const questKillExp = (map: PlainsMap) => PLAINS[map].monsters.reduce((sum, kind) => sum + MONSTERS[kind].exp, 0) / PLAINS[map].monsters.length;
 const firstQuestOf = (map: PlainsMap) => {
   const level = questLevel(map);
