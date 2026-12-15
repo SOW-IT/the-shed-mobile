@@ -38,6 +38,13 @@ lists; names, monsters and art are ours, nothing copied from another game.
    and plate. Their numbers are in "Raising the cap to 75".
 4. **Starting numbers** (HP, touch, timings) are set in each build against `plainsDamageCurve.test.ts` and the pace
    test, as The Caverns' were.
+5. **A monster a train finishes pays as any kill does** (Fable on #959): the train's 30% is not counted as anyone's
+   damage, so EXP is split by the damage fighters dealt (`partyExp`), the spoil and the boss-free gear roll go to the
+   top damage dealer as if they struck it, and the quest kill counts for those it would have. One nobody hit gives
+   nothing. (The first draft paid whoever hit it last; main has no such field, and it let one tag steal a kill.)
+6. **The cap goes to 75 before The Metro's maps, as Daniel answered.** Until they come, Lv. 65 to 75 is hunted on The
+   Caverns 4: about 11.7 hours on the pace test's yardstick, against roughly 8.5 to 10 on The Metro once it is there,
+   so grinding ahead in The Caverns 4 is the slow way and buys little. Accepted; the Metro maps follow PR 1 directly.
 
 ## What's being built (round 1's recommendations, all agreed)
 
@@ -64,8 +71,8 @@ boss map a loop of track, two `spurs` ending in buffer stops, and two `levers`.
 | --- | --- | --- | --- | --- | --- |
 | The Metro 1, "The Sunken Platform" | 65-67 | 30 x 16 | 110% | Two platforms and one line between them. You come down on the south platform and leave from the north one, so you learn to cross on green. | S The Desert 3; E The Metro 2 |
 | The Metro 2, "The Junction" | 67-70 | 34 x 20 | 153% | Two lines crossing in the middle: four platforms, trains from two ways. Three drains. | W The Metro 1; E The Metro 3 |
-| The Metro 3, "The Depot" | 70-73 | 34 x 20 | 150% | A yard of four parked carriages (solid, cover) on sidings, one live line between them. Two drains. | W The Metro 2; E The Metro 4 |
-| The Metro 4, "The Terminus" | 73-75 | 34 x 20 | 154% | A concourse, a barrier, and a loop of track round the old booking hall. No trains: the boss is the train. | W The Metro 3 |
+| The Metro 3, "The Depot" | 70-73 | 34 x 20 | 150% | A yard of four parked carriages (solid, cover) on sidings, one live line between them. Four drains. | W The Metro 2; E The Metro 4 |
+| The Metro 4, "The Terminus" | 73-75 | 34 x 20 | 154% | A concourse, a barrier, a strip of platform, and a loop of track round the old booking hall. No trains: the boss is the train. | W The Metro 3 |
 
 - **They keep #927's rules**: no way through narrower than 5 units (the gaps between carriages and walls are 5 or
   more), no room smaller than 8 by 8, ground between 0.8 and 1.55 times The Plains 1's, and a gate left by one side
@@ -92,10 +99,17 @@ Question 3 of round 1. The recommendation:
 - **Warning first, always**: 2.5 s before, the signals at both ends turn red, the rails hum, and a red lane covers the
   whole track, drawn as monsters' lanes are and never dimmed or hidden. Then the train runs through in 1 s, edge to
   edge, out of one tunnel mouth and into the other.
-- **Caught, you** lose 20% of your most HP and are thrown to the nearer platform. It never takes your last HP: a
-  train can't kill you. (Other way: it can, like any monster's hit.)
-- **Caught, a monster** loses 30% of its most HP and is thrown off. A boss is never hit. The EXP of a monster a train
-  finishes goes to whoever hit it last; one no one hit gives nothing.
+- **One hit a train, at one instant**: whoever is in the lane when the train comes out of its tunnel (the end of
+  the 2.5 s warning) is hit once, however long the train takes to pass.
+- **Caught, you** lose 20% of your most HP, never below 1: the train's own floor, so a train can't kill you and never
+  costs you EXP (Daniel's answer to question 3). You are thrown to the nearest open ground off the lane, found on the
+  room's walk grid, not a set distance: in The Metro 3 that is the strip beside a carriage or the gap between two.
+  A steady fighter (Rage, Fortress) takes the 20% but is not thrown, so stays in the lane: it is still one hit.
+- **Guards** (Fable on #959): a train is not a monster's move. What makes you untouchable spares you from it too:
+  Dodge's and Blink's moment, `isSafe`, and a fighter whose link has stalled (`away`), so nobody idle is worn to 1 HP
+  every 25 s. The short guard after being hit (`guardUntil`) does not: a rat's bite doesn't make you train-proof.
+- **Caught, a monster** loses 30% of its most HP (it can kill) and is thrown off the same way. A boss is never hit.
+  Its EXP, spoil, gear roll and quest kill go as "Picked" 5 says.
 - **Trains are the room's**: the timetable is a field of the map's room state, so every phone sees the same train at
   the same moment, and older phones see nothing (below). The red lane uses the lane drawing monsters' moves already
   have.
@@ -111,20 +125,25 @@ of the middle, one of the hardest). None moves like a monster already in the gam
 | --- | --- | --- | --- | --- | --- |
 | Tunnel rat | 66 | 1, 2 | Scurries along walls and platform edges in short dashes, stops to sniff. | Bites (touch). Runs from a train's lane late, so it is often caught. | Chewed ticket |
 | Lamp moth | 68 | 2 | Flutters in loops round the platform lamps. | Shakes dust over you (a ring, 0.8 s): you walk slowly for 3 s (the Great Yeti's chill). | Moth dust |
-| Drain eel | 69 | 2, 3 | Lives in a drain grate; only its eyes show. | Lunges out at anyone within 3 units (a lane, 0.8 s), then flops on the floor for 2 s, which is when you hit it, and slides back. | Eel fin |
+| Drain eel | 69 | 2, 3 | Lives in a drain grate, one to a grate; only its eyes show. | Lunges out at anyone within 3 units (a lane, 0.8 s), then flops on the floor for 2 s, which is when you hit it, and slides back. | Eel fin |
 | Track cricket | 71 | 3 | Leaps 4 to 5 units in an arc, chirps between leaps. | Lands on you (a ring where it will land, 0.9 s). Can't leap over a carriage. | Cricket wing |
 | Rust centipede | 72 | 3, 4 | Runs fast along the rails, slowly on concrete. | Uses the line to cut you off; bites twice. On the track when a train comes, it takes the hit like anyone. | Rusty segment |
 | Clockwork porter | 74 | 4 | A stiff march; a key turns in its back. | Pushes a luggage trolley in a long lane (1 s). After every third move it winds down and stands still for 2.5 s. | Brass cog |
 | Fuse sprite | 75 | 4 | Zips along the wall cables from lamp to lamp. | Its shock jumps to everyone within 2 units of the one it hits, so a party spreads out. | Spark coil |
 
-- The Metro 1: tunnel rat. The Metro 2: tunnel rat x3, lamp moth x2, drain eel x1. The Metro 3: drain eel x3,
-  track cricket x2, rust centipede x1. The Metro 4: rust centipede x3, clockwork porter x2, fuse sprite x1.
-- **Built on what exists** (`shared/plains.ts`): the eel is the mole's pop-up from a fixed spot; the cricket's leap
+- The Metro 1: tunnel rat. The Metro 2: tunnel rat x3, lamp moth x2. The Metro 3: track cricket x2, rust centipede
+  x1. The Metro 4: rust centipede x3, clockwork porter x2, fuse sprite x1.
+- **Drain eels are outside the counted list** (Fable on #959): `monstersFor` sizes a map's list by its ground and
+  head-count, so half of The Metro 3's 12 to 24 being eels would mean 6 to 12 eels for its grates. Instead each drain
+  holds one eel, which comes back to its own grate the usual spawn time after it is beaten: The Metro 2's three
+  drains and The Metro 3's four. A monster tied to a spot is new code (spawn, respawn, a spot of its own); the pace
+  test counts the listed monsters only, as an eel is hit only after its lunge.
+- **Built on what exists** (`shared/plains.ts`): the eel's lunge is the mole's pop-up, from its grate; the cricket's leap
   is a lunge with a ring; the porter's trolley is the bull's charge; the moth's dust is `chilledUntil`; the sprite's
   jump is new, a second hit to those near the first. New gaits: scurry, flutter, leap, march, zip, and the
   centipede's speed by ground.
 - **Starting numbers**: HP for 7.5 average basic hits at the monster's own level with the best weapon you can hold
-  (the Lv. 70 weapon from the Metro 2 on), checked by `plainsDamageCurve.test.ts`; EXP is `monsterExp` (1,670 at
+  (Sunforged below Lv. 70, so the lamp moth and the drain eel; the Lv. 70 weapon from the track cricket on), checked by `plainsDamageCurve.test.ts`; EXP is `monsterExp` (1,670 at
   Lv. 66 up to 3,152 at Lv. 75); touch carries on The Caverns' line, about 2 a level.
 - **Art**: a standing and a defeated picture and a spoil for each, 21; with the boss, four fields, a train, a
   carriage, a signal, a drain, a lever and a buffer stop, about **35 pictures**, as The Caverns took. Stand-ins first
@@ -140,9 +159,19 @@ by #872's rules for every boss: it comes 1 to 1.5 minutes after the room opens a
 2. **On the move it can't be hurt much** (it takes 25%). Standing in its lane, you are hit and thrown off.
 3. **It stops at the loop's corners to vent steam**: a ring round itself, 1.2 s. Stopped, it takes full damage.
 4. **It throws coal** at anyone far off: a ring where you stand, 0.9 s.
-5. **Throw a lever as it comes** (walk into it; the lever's spur flashes) and it runs off the loop into that siding
-   and hits the buffer stop: it is dazed for 4 s and takes double damage. Then it backs out and goes on. A lever
-   needs 10 s before it works again.
+5. **Throw a lever as it comes** and it runs off the loop into that siding and hits the buffer stop: it is dazed
+   for 4 s and takes double damage. Then it backs out and goes on. A lever needs 10 s before it works again.
+
+The details (Fable on #959):
+
+- **It laps the loop clockwise**, one lap about every 16 s, and stops at each of the four corners for 2.5 s: the
+  1.2 s vent ring, then a moment standing still, when every class can hit it at full damage from beside the track.
+- **A lever is thrown by standing on it for 0.5 s**, walking there yourself: a push onto it does nothing, as a gate
+  ignores pushes. Thrown, the points stay set for 5 s or until the engine passes that junction, whichever is first,
+  and the spur's red lane shows meanwhile. Thrown too early, it is wasted for 10 s.
+- **Someone standing on the spur** when the engine comes in is hit by it as by its lane, and thrown off.
+- **The way in**: past the barrier is a strip of platform 2.5 units wide before the loop's east side, so you don't
+  step straight from the gate onto its lane.
 
 One player can do it; friends make it quicker (one throws levers, the others hit).
 
@@ -154,17 +183,19 @@ Question 5 of round 1, with the cap's numbers in question 1.
   (width 12, gap 8; each price half as much again as the last): the Railsteel bow, dagger, greatsword and staff.
 - **A Lv. 70 armour set**, the Railsteel helmet (Defence 21, 390 coins) and plate (Defence 27, 520 coins), a step above
   Sunforged (18 and 23) as Sunforged was above Dragonscale; the helmet is one above the Crystal helmet's 20.
-- **One Metro-only prize**: the **Engineer's plate**, Lv. 75, from the Runaway Engine (its own 1 in 20 to the killer,
-  beside the usual 1 in 10 for a Lv. 70 piece), a little better than the Lv. 70 plate (Defence 29), never sold; it sells back for what Railsteel plate does. Other ways: no
-  prize of its own; or a helmet to go with it.
-- 2 coins a spoil, as from Lv. 30, and three quests a signpost. Where the Lv. 70 gear is sold is open: Wilfred at The
-  Lantern Camp, or a shop of its own (a later question, with a rest stop like The Lantern Camp if he wants one).
+- **One Metro-only prize**: the **Engineer's plate**, Lv. 75, from the Runaway Engine (its own 1 in 20 to the top damage dealer, as the Crystal helmet's `prize`,
+  beside the usual 1 in 10 for a Lv. 70 piece), a little better than the Lv. 70 plate (Defence 29), never sold; it sells back for what Railsteel plate does, and has a
+  look of its own (tier 12, a soot-black iron with brass), as the Crystal helmet took tier 10.
+- 2 coins a spoil, as from Lv. 30, and three quests a signpost. The Lv. 70 gear is sold where the Lv. 60 gear is
+  ("Picked" 2).
 
 ## Raising the cap to 75 (its own PR, before The Metro)
 
 - `MAX_LEVEL` 65 to 75. The EXP bar keeps its 9% a level from Lv. 30 (`TOP_GROWTH`): Lv. 65 to 75 is about **5.1
-  million EXP**, roughly **10 hours** of hunting by the pace model (Lv. 50 to 65 is 2.7 million and about 11 hours).
-  The build reruns the pace test (`PACED_UNTIL` to 75) and pins the total.
+  million EXP**, roughly **8.5 to 10 hours** on The Metro by the pace model (Lv. 50 to 65 is 2.7 million and about 11
+  hours). Until The Metro's maps come it is hunted on The Caverns 4, about 11.7 hours ("Picked" 6): PR 1 paces the
+  test to 75 that way, and each Metro map moves those levels onto itself. The damage curve test stays at the top of
+  the highest map's band (65) until then: past it no monster is of your level.
 - **Class points**: `jobPoints` gives 58 at Lv. 65 and 68 at Lv. 75. 60 points fill a class (three skills and their
   upgrades, ten ranks each), so from Lv. 67 points have nothing to buy. Either that is fine for now, or a class gets
   something new to spend them on: a separate design.
@@ -175,8 +206,9 @@ Question 5 of round 1, with the cap's numbers in question 1.
 
 - Each Metro map's trains: when the next one comes on which track. It is part of the map's room state like a boss's
   timers, sent as an event when a warning starts, so phones draw the lane and the train from one message.
-- A train's hit on a fighter or monster goes through `hurtWith`, as every push does, so the push and gate rules stay
-  the room's.
+- A train's hit is the room's own, not `hurtWith` (that is a monster's hit on a fighter, with death at 0 HP): it
+  takes the HP with the train's floor, spares the guards "Trains" lists, and throws by the walk grid. On a monster it
+  is a hit with no fighter, outside `target.damage`, and a kill goes through the same payout as `strike`'s.
 - Levers and the engine's place on its loop, for the boss.
 - Nothing calls Convex per train; the Metro sends Convex what every map does (milestones, batched).
 
@@ -191,7 +223,11 @@ As The Ruins, The Mountains, The Desert and The Caverns went (`caverns.md`, "Old
   way back west works as before, so nobody is stuck: the accepted gap of every new gate so far.
 - Trains, levers and the seven monsters exist only in Metro rooms, which older phones never join, so no new field or
   event reaches them.
-- The Lv. 70 armour and the Engineer's plate look like no armour to an older phone (`gearSeen`).
+- **The cap**: an older phone has `MAX_LEVEL` 65, and `settledProgress` clamps what it reads, so for someone past
+  Lv. 65 its bar reads "Top" and its Skills card counts 58 points. The HUD's level is the room's and right. Harmless:
+  the room and Convex keep the real level.
+- The Lv. 70 armour and the Engineer's plate look like no armour to an older phone, and a Railsteel weapon like the
+  Starter sword (`gearSeen`).
 - **Convex**: `travel` and `acceptClaim` read the maps from `PLAINS`; `world.places` returns four more counts. No
   function is removed or renamed.
 
@@ -204,10 +240,11 @@ None expected: places are strings (`convex/schema.ts`), gear and spoils are kept
 Agreed 15 Dec ("go for it"). One PR each, in order:
 
 1. The cap to 75 and the Lv. 70 gear.
-2. Trains on a test map, measured on the shared iPhone and on web, with the room's timetable.
-3. The Metro 1 and The Desert 3's gate.
-4. The Metro 2 and 3.
-5. The Metro 4 and the Runaway Engine.
+2. The Metro 1 with its trains, and The Desert 3's gate, measured on the shared iPhone and on web. (The first draft
+   had trains on a test map first, as The Caverns' dark had; with no flags and no closed lists a test map would be a
+   map everyone can enter and later lose, so The Metro 1, one line and one monster, is the test map.)
+3. The Metro 2 and 3.
+4. The Metro 4 and the Runaway Engine.
 
 ## Round 1: questions (15 Dec 2026)
 

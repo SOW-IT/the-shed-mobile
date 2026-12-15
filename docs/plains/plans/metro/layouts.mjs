@@ -91,7 +91,7 @@ export const METRO = [
       { x: 33.2, z: 17.5, side: "E", to: "The Metro 4" },
     ],
     signpost: { x: 3.6, z: 5 },
-    drains: [{ x: 15.5, z: 17 }, { x: 25, z: 2.5 }],
+    drains: [{ x: 15.5, z: 17 }, { x: 25, z: 2.5 }, { x: 8, z: 17.5 }, { x: 31, z: 6.5 }],
     paths: [
       [[0, 2.5], [8, 2.5], [17.5, 3.2], [17.5, 7], [16, 10], [16.5, 16.8], [22, 17.4], [28, 17.4], [34, 17.5]],
     ],
@@ -106,29 +106,29 @@ export const METRO = [
     w: 34,
     d: 20,
     blocks: [
-      { x: 12, z: 7.75, w: 10, d: 4.5 },
+      { x: 11, z: 7.75, w: 10, d: 4.5 },
       { x: 27, z: 0, w: 2, d: 7 },
       { x: 27, z: 13, w: 2, d: 7 },
     ],
-    loop: { x: 7.5, z: 3.5, w: 19, d: 13 },
+    loop: { x: 6.5, z: 3.5, w: 18, d: 13 },
     spurs: [
-      { dir: "x", at: 8.75, from: 0.6, to: 7.5, buffer: { x: 1, z: 10 } },
-      { dir: "z", at: 15.75, from: 0.6, to: 3.5, buffer: { x: 17, z: 1 } },
+      { dir: "x", at: 8.75, from: 0.6, to: 6.5, buffer: { x: 1, z: 10 } },
+      { dir: "z", at: 14.75, from: 0.6, to: 3.5, buffer: { x: 16, z: 1 } },
     ],
     tracks: [],
     gates: [{ x: 33.2, z: 10, side: "E", to: "The Metro 3" }],
     signpost: { x: 30.6, z: 6.4 },
     drains: [],
-    levers: [{ x: 4, z: 6 }, { x: 21.5, z: 1.8 }],
-    boss: { x: 17, z: 4.75, name: "The Runaway Engine" },
+    levers: [{ x: 3.5, z: 5.5 }, { x: 20.5, z: 1.8 }],
+    boss: { x: 15.5, z: 4.75, name: "The Runaway Engine" },
     paths: [
       [[34, 10], [30, 10], [27.5, 10], [25, 10]],
     ],
     labels: [
       { x: 30.5, z: 15.6, text: "Concourse" },
-      { x: 17, z: 10.4, text: "the old booking hall (solid)" },
+      { x: 16, z: 10.4, text: "the old booking hall (solid)" },
     ],
-    plays: "A dead end built for its boss: through the barrier from the concourse onto a loop of track round the old booking hall, with room to hunt all round it. The Runaway Engine circles the loop. Throw a lever as it comes and it runs into a siding's buffer stop.",
+    plays: "A dead end built for its boss: through the barrier from the concourse, over a strip of platform, onto a loop of track round the old booking hall, with room to hunt all round it. The Runaway Engine circles the loop. Throw a lever as it comes and it runs into a siding's buffer stop.",
   },
 ];
 
