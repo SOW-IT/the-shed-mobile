@@ -25,3 +25,13 @@ test("discard warmup and use actual intervals including a late final frame", () 
   for (let i = 0; i < 600; i++) expect(sample(3000 + i * 20)).toBeNull();
   expect(sample(15020)).toEqual({ fps: 49.9, meanMs: 20.03, p95Ms: 20, over33: 1 });
 });
+
+test("the Metro warns, passes and clears once per lap, with no train on other maps", () => {
+  const start = crowdView(0, false, "metro1");
+  const arrival = start.now + 2500;
+  expect(start.trains?.["0"]).toBe(arrival);
+  expect(crowdView(3000, true, "metro1").trains?.["0"]).toBe(arrival);
+  expect(crowdView(3500, true, "metro1").trains).toBeUndefined();
+  expect(crowdView(6000, false, "metro1").trains?.["0"]).toBe(arrival + 6000);
+  expect(crowdView(3000, true, "forest1").trains).toBeUndefined();
+});
