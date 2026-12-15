@@ -8,9 +8,11 @@ appId: au.org.sow.theshed
 # First, the opening: your first go places a flat stone for Bot, with no
 # piece to choose, and Bot's first places one of yours.
 - openLink: "theshedmobile://games/cafe?preview=stones-opening"
+# A new game opens How to play the first time, and on iOS that panel hides
+# the board's id from Maestro: wait for either.
 - extendedWaitUntil:
     visible:
-      id: cafe-board-stones
+      id: "cafe-board-stones|cafe-stones-how-to-close"
     timeout: 60000
 - runFlow:
     when:
