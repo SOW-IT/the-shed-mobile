@@ -1,4 +1,5 @@
 import { HIT_KNOCKBACK, HIT_STOP_MS, KNOCK_MS, knockFor, MONSTERS, moveLasts, moveSpecOf, slideStep, STEP_MS, type MonsterKind, type Move, type PlainsMap, type Push } from "../../../shared/plains";
+import type { CastSkill } from "../../../shared/plainsJobs";
 import type { SeenFighter, SeenMonster } from "../../../shared/plainsRoom";
 
 export const BEHIND_MS = 100;
@@ -169,6 +170,14 @@ export const stepStrike = (strike: Strike, seen: { x: number; z: number; pinnedU
   if (!caughtUp && now < next.expires) return next;
   return { ...next, push: null, release: { at: now, dx: next.x - seen.x, dz: next.z - seen.z } };
 };
+
+/**
+ * Hits the phone plays no knockback of its own for: their monster is drawn where the room holds it. The Arcane Beam
+ * ticks every 250 ms, so a knockback played for each tick held its monster where it was drawn until the beam ended,
+ * then slid it to where the room had it, often towards the Mage (Daniel, 15 Dec 2026: "teleporting towards the player").
+ * The room pushes it up the beam smoothly enough to show as it comes.
+ */
+export const drawnAsRoom = (skill: CastSkill) => skill === "arcanebeam";
 
 /** Where a struck monster shows: knocked back by your strike, except mid-move, when the room doesn't push it either (CodeRabbit on #787). */
 /** Whether a hit leaves it where it is: mid-move, stomping, in the air, or a steady boss that no hit pushes. */
