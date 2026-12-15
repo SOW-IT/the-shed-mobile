@@ -3225,8 +3225,10 @@ const strike = (field: Field, f: Fighter, target: Monster, struck: number, aimed
     target.stunUntil = Math.max(target.stunUntil, field.now + (hitStunOf(f.job, skill) ?? HIT_STUN_MS));
     // A pinned monster stays where it is: the hit stuns it and nothing more.
     // A tick of the Arcane Beam doesn't cut short a harder push it is already sliding from, as long as that one carries
-    // it away from the Mage too: one towards the Mage gives way to the tick's (Fable on #973).
-    const harder = skill === "arcanebeam" && target.push !== null && target.push.left >= push.left && target.push.x * push.x + target.push.z * push.z > 0;
+    // it along the beam and away from the Mage too: one towards the Mage gives way to the tick's (Fable on #973). Both,
+    // as a push slanting up the beam can still carry one beside the Mage nearer them (CodeRabbit on #973).
+    const kept = target.push;
+    const harder = skill === "arcanebeam" && kept !== null && kept.left >= push.left && kept.x * push.x + kept.z * push.z > 0 && (target.x - f.x) * kept.x + (target.z - f.z) * kept.z >= 0;
     if (!aloftSinceThen(field, target, seenAt) && !pinned(target, field.now) && !harder) target.push = push;
   }
   target.damage[f.id] = (target.damage[f.id] ?? 0) + damage;

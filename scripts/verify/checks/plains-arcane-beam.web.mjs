@@ -53,7 +53,7 @@ const RUNS = `${OUT}/.plains-arcane-beam-runs`;
 const run = existsSync(RUNS) ? Number(readFileSync(RUNS, "utf8")) || 0 : 0;
 writeFileSync(RUNS, String(run + 1));
 if (run >= BEAM_PEOPLE.length) {
-  console.log(`✘ run ${run + 1}: the seed has ${BEAM_PEOPLE.length} Arcane Beam Mages, one a run, and each has spent their meter now. Seed again for more runs.`);
+  console.log(`✘ run ${run + 1}: the seed has ${BEAM_PEOPLE.length} Arcane Beam Mages, one a run, and each has spent their meter now. Seed again and delete ${RUNS}, or pass a new --out, for more runs.`);
   process.exit(1);
 }
 const browser = await chromium.launch();

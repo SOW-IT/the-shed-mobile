@@ -130,16 +130,22 @@ describe("Arcane Beam holds and pushes back what it burns", () => {
 
   test("a harder push someone else gave it away from the Mage isn't cut short by a tick; one towards the Mage is", () => {
     const field = mage();
-    const [away, toward] = chasers(field, "slime", [{ x: 0, z: 2 }, { x: 0.3, z: 3 }], { chasing: null, restUntil: Infinity });
+    const [away, toward, slanted] = chasers(field, "slime", [{ x: 0, z: 2 }, { x: 0.3, z: 3 }, { x: 0.55, z: 0.4 }], { chasing: null, restUntil: Infinity });
+    // Touching the Mage, the one beside them would bump them off their spot.
+    field.fighters.me.guardUntil = Infinity;
     lockOn(field, "me", away.id);
     askCast(field, "me", "arcanebeam", "cast", { x: 0, z: 1 });
     advance(field, field.now + 200);
     away.push = { x: 0, z: 1, speed: 5, left: 1, wait: 0 };
     toward.push = { x: 0, z: -1, speed: 5, left: 1, wait: 0 };
+    // Up the beam, but in towards the Mage from beside them (CodeRabbit on #973): (0.55, 0.4) · (-0.9, 0.44) < 0. Slow, so it is still there at the tick.
+    slanted.push = { x: -0.9, z: 0.44, speed: 1, left: 1, wait: 0 };
     advance(field, field.now + 100);
     expect(away.push?.left ?? 0).toBeCloseTo(0.5, 6);
     expect(toward.push?.z ?? 0).toBeGreaterThan(0);
     expect(toward.z).toBeGreaterThan(2.5);
+    expect(slanted.push?.x ?? 1).toBeCloseTo(0, 6);
+    expect(slanted.push?.z ?? 0).toBeGreaterThan(0);
   });
 
   test("one just behind the Mage is pushed back the other way, never through them, and stays in the beam's tail", () => {
