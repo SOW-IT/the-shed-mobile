@@ -92,7 +92,10 @@ describe("The Metro 3, \"The Depot\" (docs/plains/plans/metro.md, build plan, 3)
     expect(SIDINGS[1].minZ).toBeGreaterThan(LINE.maxZ);
     expect(carriages).toHaveLength(4);
     for (const [i, carriage] of carriages.entries()) {
-      expect(SIDINGS.filter((siding) => carriage.minZ >= siding.minZ && carriage.maxZ <= siding.maxZ), `carriage ${i}`).toHaveLength(1);
+      // Each stands on a siding: its middle on the siding's middle, as deep as the rails are wide.
+      const middle = (carriage.minZ + carriage.maxZ) / 2;
+      expect(SIDINGS.filter((siding) => Math.abs((siding.minZ + siding.maxZ) / 2 - middle) < 0.01), `carriage ${i}`).toHaveLength(1);
+      expect(carriage.maxZ - carriage.minZ, `carriage ${i}`).toBeCloseTo(TRACK_WIDTH);
       expect(isBlocked(PLAINS.metro3.layout, { x: (carriage.minX + carriage.maxX) / 2, z: (carriage.minZ + carriage.maxZ) / 2 }), `carriage ${i}`).toBe(true);
     }
     // The line itself is clear edge to edge, as every Metro line is.
@@ -118,7 +121,7 @@ describe("The Metro 3, \"The Depot\" (docs/plains/plans/metro.md, build plan, 3)
   });
 
   test("a track cricket leaps at you from up to 5 units: a ring where you stand, then it lands there", () => {
-    const me = { x: LINE.minX + 10, z: LINE.minZ - 2.5 };
+    const me = { x: LINE.minX + 10, z: LINE.minZ - 5 };
     const field = depot(me);
     const cricket = put(field, "track-cricket", { x: me.x - 4, z: me.z });
     const events = wait(field, 2000);
@@ -142,9 +145,60 @@ describe("The Metro 3, \"The Depot\" (docs/plains/plans/metro.md, build plan, 3)
     expect(leapt).toEqual([]);
   });
 
+  test("every way round the carriages is 5 units or more (#927's rule; Fable on #976)", () => {
+    const { art } = PLAINS.metro3.layout;
+    const north = carriages.filter((c) => c.maxZ < LINE.minZ).sort((a, b) => a.minX - b.minX);
+    const south = carriages.filter((c) => c.minZ > LINE.maxZ).sort((a, b) => a.minX - b.minX);
+    expect([north.length, south.length]).toEqual([2, 2]);
+    // Behind each row, between the two of a row, and to each side wall.
+    const ways = [
+      ...north.map((c) => c.minZ - art.minZ),
+      ...south.map((c) => art.maxZ - c.maxZ),
+      north[1].minX - north[0].maxX,
+      south[1].minX - south[0].maxX,
+      ...[north[0], south[0]].map((c) => c.minX - art.minX),
+      ...[north[1], south[1]].map((c) => art.maxX - c.maxX),
+    ];
+    for (const [i, way] of ways.entries()) expect(way, `way ${i}`).toBeGreaterThanOrEqual(5);
+  });
+
+  test("a track cricket leaps at a fighter it touches too, so a melee fighter steps out of its ring through the fight", () => {
+    const me = { x: LINE.minX + 10, z: LINE.minZ - 5 };
+    const field = depot(me);
+    const cricket = put(field, "track-cricket", { x: me.x - 1, z: me.z });
+    expect(wait(field, 2000).some((e) => e.kind === "landed" && e.monster === cricket.id && e.move === "leap")).toBe(true);
+  });
+
+  test("a train passes under a track cricket in the air over the line, and still runs over one on the ground", () => {
+    // Across the line from each other, in the gap between the carriages: its leap carries it over the line.
+    const x = (carriages.filter((c) => c.maxZ < LINE.minZ).map((c) => c.maxX).sort((a, b) => a - b)[0] + carriages.filter((c) => c.maxZ < LINE.minZ).map((c) => c.minX).sort((a, b) => b - a)[0]) / 2;
+    const me = { x, z: LINE.maxZ + 0.6 };
+    const field = depot(me);
+    const cricket = put(field, "track-cricket", { x, z: LINE.minZ - 0.6 });
+    const windupMs = MONSTERS["track-cricket"].move?.windupMs ?? 0;
+    let sent = false;
+    const events: FieldEvent[] = [];
+    for (let t = 0; t < 3000 && !sent; t += STEP_MS) {
+      const move = cricket.move;
+      if (move?.kind === "leap" && field.now >= move.at + windupMs && inLane(LINE, cricket)) {
+        field.trains = [{ at: field.now }];
+        sent = true;
+      }
+      events.push(...wait(field, STEP_MS));
+    }
+    expect(sent).toBe(true);
+    expect(events.some((e) => e.kind === "run-over" && e.monster === cricket.id)).toBe(false);
+    // On the ground in the lane, the same train takes its 30%.
+    const field2 = depot(me);
+    const sitting = put(field2, "track-cricket", { x, z: (LINE.minZ + LINE.maxZ) / 2 });
+    sitting.chasing = null;
+    field2.trains = [{ at: field2.now }];
+    expect(wait(field2, STEP_MS).some((e) => e.kind === "run-over" && e.monster === sitting.id)).toBe(true);
+  });
+
   test("a rust centipede runs fast along the rails and slowly on the platform", () => {
     const onLine = { x: LINE.minX + 4, z: (LINE.minZ + LINE.maxZ) / 2 };
-    const onPlatform = { x: LINE.minX + 4, z: LINE.minZ - 2.5 };
+    const onPlatform = { x: LINE.minX + 4, z: LINE.minZ - 5 };
     expect([groundPace("metro3", { kind: "rust-centipede", ...onLine }), groundPace("metro3", { kind: "rust-centipede", ...onPlatform }), groundPace("metro3", { kind: "track-cricket", ...onLine })]).toEqual([1.8, 0.75, 1]);
     expect(groundPace("metro3", { kind: "rust-centipede", x: onLine.x, z: (SIDINGS[0].minZ + SIDINGS[0].maxZ) / 2 })).toBe(1.8);
     const ran = (from: Spot) => {
@@ -157,7 +211,7 @@ describe("The Metro 3, \"The Depot\" (docs/plains/plans/metro.md, build plan, 3)
   });
 
   test("a rust centipede bites twice: two short charges, one straight after the other", () => {
-    const me = { x: LINE.minX + 10, z: LINE.minZ - 2.5 };
+    const me = { x: LINE.minX + 10, z: LINE.minZ - 5 };
     const field = depot(me);
     const centipede = put(field, "rust-centipede", { x: me.x - 2, z: me.z });
     const events = wait(field, 2500);

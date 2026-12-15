@@ -381,7 +381,7 @@ export const METRO_THREE_PERSON = 278;
 export const METRO_THREE_IOS_PERSON = 279;
 export const METRO_THREE_LEVEL = 71;
 /** The Metro 3's arrival spot (PLAINS.metro3.start, which a test pins). */
-export const METRO_THREE_LAST = { lastPlace: "metro3", lastX: -14.4, lastZ: -1.5 };
+export const METRO_THREE_LAST = { lastPlace: "metro3", lastX: -14.4, lastZ: -5.5 };
 /** GEAR["sunforged-helmet"].price, which the test pins. */
 export const CAVE_CAMP_HELMET = 280;
 export const CAVE_CAMP_COINS = CAVE_CAMP_HELMET + (MAX_REPEAT - 1) * (CAVE_CAMP_HELMET - Math.floor(CAVE_CAMP_HELMET / 2));

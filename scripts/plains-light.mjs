@@ -57,13 +57,14 @@ try {
           wash(x, 352, 58, 72, "#FFEBAB", 0.43);
         }
       } else if (palette === "depot") {
-        // The Metro 3: a row of lights over each platform between a siding and the live line, clear of both (measured
-        // on field-metro-3.jpg, whose back wall takes its top: the line is at y 233 to 286 of this picture).
+        // The Metro 3: a row of lights over each wide platform, behind each row of carriages, clear of the sidings and the
+        // live line (measured on field-metro-3.jpg, whose back wall takes its top: the line is at y 233 to 286 of this
+        // picture, the north platform 74 to 166 and the south one 355 to 448).
         c.fillStyle = "#14385338";
         c.fillRect(0, 0, canvas.width, canvas.height);
         for (const x of [72, 196, 320, 448, 572, 696]) {
-          wash(x, 196, 62, 34, "#CDFAFF", 0.5);
-          wash(x, 322, 62, 30, "#FFEBAB", 0.43);
+          wash(x, 120, 62, 40, "#CDFAFF", 0.5);
+          wash(x, 402, 62, 40, "#FFEBAB", 0.43);
         }
       } else {
         c.scale(canvas.width / 1024, canvas.height / 572);

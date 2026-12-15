@@ -1147,7 +1147,8 @@ export const MONSTERS: Record<MonsterKind, MonsterSpec> = {
     chaseSpeed: WALK_SPEED * 0.75,
     spoil: { id: "cricket-wing", chance: 0.025 },
     gait: "leap",
-    move: { kind: "leap", windupMs: 900, flightMs: 450, gapMs: { min: 3000, max: 5000 }, triggerRange: 5, minRange: 2, reach: 5, radius: 1.1, damage: { min: 175, max: 195 }, knockback: 1.0 },
+    // No minRange: it leaps at touch range too, so a melee fighter steps out of its ring through the fight (Fable on #976).
+    move: { kind: "leap", windupMs: 900, flightMs: 450, gapMs: { min: 3000, max: 5000 }, triggerRange: 5, reach: 5, radius: 1.1, damage: { min: 175, max: 195 }, knockback: 1.0 },
   },
   // The Metro 3 and 4: fast along the rails and slow on the platforms (`rails`), so it comes at you down the line; it
   // bites twice (a short charge, then another).
@@ -1534,7 +1535,10 @@ const METRO_2 = drawnLayout({ round: 1, w: 34, d: 20, boxes: [[0, 16, 5, 4], [29
  * The Metro 3, "The Depot": one live line across the middle and a siding either side of it, two parked carriages on each
  * (solid, cover from a leap or a lunge), and four drain grates (docs/plains/plans/metro.md, "The maps").
  */
-const METRO_3 = drawnLayout({ round: 1, w: 34, d: 20, boxes: [[6, 2.1, 8, 2.3], [20, 2.1, 8, 2.3], [9, 15.1, 8, 2.3], [23, 15.1, 8, 2.3]] });
+// The carriages where docs/plains/plans/metro/layouts.mjs puts them, so every way round them is 5 units or more (#927;
+// Fable on #976): 5 behind the north pair, 5 behind the south, 5 between each pair and 5 or 6 to the side walls. The
+// carriages break the ground up, so it holds a few more monsters than its area gives (`crowd`), as the plan's spacing rule wants.
+const METRO_3 = drawnLayout({ round: 1, w: 34, d: 20, crowd: 1.1, boxes: [[6, 5, 9, 2.5], [20, 5, 9, 2.5], [5, 12.5, 9, 2.5], [19, 12.5, 9, 2.5]] });
 /** An oval of deep snow, `rx` across and `rz` up and down from its middle. */
 type SnowPatch = Spot & { rx: number; rz: number };
 type ShutGate = Spot & { title: string; note: string; closed: string };
@@ -2102,15 +2106,16 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     layout: METRO_3.layout,
     recommended: [70, 73],
     monsters: ["track-cricket", "track-cricket", "rust-centipede"],
-    start: METRO_3.at(2.6, 6.5),
+    start: METRO_3.at(2.6, 2.5),
     // Back west to The Metro 2. The way on east to The Metro 4 comes with it (docs/plains/plans/metro.md, "Build plan").
-    portals: [{ to: "metro2", ...METRO_3.at(0.8, 6.5), side: "W", title: "The Metro 2" }],
-    signpost: { ...METRO_3.at(4.4, 7.2), quests: "metro3" },
+    portals: [{ to: "metro2", ...METRO_3.at(0.8, 2.5), side: "W", title: "The Metro 2" }],
+    signpost: { ...METRO_3.at(5, 3.2), quests: "metro3" },
     trees: [],
     maxKillsPerMinute: 20,
     tracks: [trackAcross(METRO_3, 8.75)],
-    sidings: [trackAcross(METRO_3, 2), trackAcross(METRO_3, 15)],
-    drains: [METRO_3.at(14.5, 6.5), METRO_3.at(30, 6.5), METRO_3.at(5.5, 13), METRO_3.at(21, 13)],
+    sidings: [trackAcross(METRO_3, 5), trackAcross(METRO_3, 12.5)],
+    // Two on each wide platform, none on the rails (the plan's (31, 6.5) is on the north siding as built).
+    drains: [METRO_3.at(12, 2.5), METRO_3.at(25, 2.5), METRO_3.at(8, 17.5), METRO_3.at(24, 17)],
   },
 };
 
@@ -3823,6 +3828,14 @@ const throwOff = (track: Track, p: Spot & { heading: number }, map: PlainsMap): 
 const TRAIN_BLINK_MS = 300;
 const blinking = (f: Pick<Fighter, "blinkedAt">, now: number) => f.blinkedAt !== undefined && now - f.blinkedAt < TRAIN_BLINK_MS;
 
+/** A track cricket in the air, between its wind-up and landing: a train passes under it (Fable on #976). */
+const leaping = (m: Monster, now: number) => {
+  const spec = MONSTERS[m.kind].move;
+  if (spec?.kind !== "leap" || !m.move) return false;
+  const flying = now - m.move.at - spec.windupMs;
+  return flying >= 0 && flying < spec.flightMs;
+};
+
 const trainHits = (field: Field, track: Track, events: FieldEvent[]) => {
   for (const f of Object.values(field.fighters)) {
     // Dodge's and Blink's moment, Shadow Veil and a stalled link spare you; the guard after a bump doesn't.
@@ -3840,7 +3853,7 @@ const trainHits = (field: Field, track: Track, events: FieldEvent[]) => {
     if (damage > 0) events.push({ kind: "hurt", fighter: f.id, damage, train: true });
   }
   for (const m of [...field.monsters]) {
-    if (isBossKind(m.kind) || m.hp <= 0 || spawning(field, m) || unreachable(m, field.now) || !inLane(track, m)) continue;
+    if (isBossKind(m.kind) || m.hp <= 0 || spawning(field, m) || unreachable(m, field.now) || leaping(m, field.now) || !inLane(track, m)) continue;
     const damage = Math.round(MONSTERS[m.kind].hp * TRAIN_MONSTER_SHARE);
     const push = throwOff(track, m, field.map);
     m.hp -= damage;
