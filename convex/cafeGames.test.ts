@@ -1110,12 +1110,16 @@ describe("Tac", () => {
 
   test("turns away every kind of illegal move, and the board stays as it was", async () => {
     const { t, anna, ben, cara, gameId } = await startGame("stones");
-    expect(await play(anna, gameId, slide(3, 1, 1))).toEqual(refused("That stack isn't yours."));
+    // The opening: each first go puts down a flat stone of the other player's.
+    expect(await play(anna, gameId, slide(3, 1, 1))).toEqual(refused("First, place a flat stone for the other player."));
+    expect(await play(anna, gameId, place(3, "standing"))).toEqual(refused("Your first stone is the other player's, and it lies flat."));
+    expect(await play(anna, gameId, place(3, "cap"))).toEqual(refused("Your first stone is the other player's, and it lies flat."));
     expect(await play(ben, gameId, place(3))).toEqual(refused("It's not your turn."));
     expect(await play(cara, gameId, place(3))).toEqual(refused("That isn't your game."));
-    expect(await play(anna, gameId, place(10))).toEqual({ ok: true });
-    expect(await play(ben, gameId, place(10))).toEqual(refused("You can't go there."));
-    expect(await play(ben, gameId, place(3))).toEqual({ ok: true });
+    expect(await play(anna, gameId, place(3))).toEqual({ ok: true });
+    expect(await play(ben, gameId, place(3))).toEqual(refused("You can't go there."));
+    expect(await play(ben, gameId, slide(3, 1, 1))).toEqual(refused("First, place a flat stone for the other player."));
+    expect(await play(ben, gameId, place(10))).toEqual({ ok: true });
     // Anna's stone is on 10 and Ben's on 3.
     expect(await play(anna, gameId, place(3))).toEqual(refused("You can't go there."));
     expect(await play(anna, gameId, slide(3, 1, 1))).toEqual(refused("That stack isn't yours."));
@@ -1176,14 +1180,29 @@ describe("Tac", () => {
     if (next) expect((await boardOf(t, next._id)).board).toMatchObject({ turn: "a", cells: newBoard("stones").cells });
   });
 
-  test("a game begun when first goes placed the other player's stone carries on", async () => {
+  test("the first two goes place each other's stones, and every go after is your own", async () => {
+    const { t, anna, ben, gameId } = await startGame("stones");
+    expect(await play(anna, gameId, place(3))).toEqual({ ok: true });
+    expect(await play(ben, gameId, place(4))).toEqual({ ok: true });
+    expect(await play(anna, gameId, place(8))).toEqual({ ok: true });
+    expect((await boardOf(t, gameId)).board.cells.slice(3, 9).map((cell) => stackOf(cell).owners)).toEqual([[2], [1], [], [], [], [1]]);
+  });
+
+  test("a game begun before the opening, whose first go placed its own stone, carries on as it was", async () => {
     const { t, anna, ben, gameId } = await startGame("stones");
     await play(anna, gameId, place(3));
     const row = await boardOf(t, gameId);
-    // As the old rule left it: Anna's first go put down one of Ben's.
-    await t.run((ctx) => ctx.db.patch("cafeBoards", row._id, { board: { ...row.board, cells: row.board.cells.map((cell, square) => (square === 3 ? packStack({ owners: [2], top: "flat" }) : cell)) } }));
-    expect(await play(ben, gameId, place(4))).toEqual({ ok: true });
+    // As an app before the opening left it: Anna's first go put down her own stone.
+    await t.run((ctx) => ctx.db.patch("cafeBoards", row._id, { board: { ...row.board, cells: row.board.cells.map((cell, square) => (square === 3 ? packStack({ owners: [1], top: "flat" }) : cell)) } }));
+    expect(await play(ben, gameId, place(4, "standing"))).toEqual({ ok: true });
     expect(await play(anna, gameId, place(8))).toEqual({ ok: true });
-    expect((await boardOf(t, gameId)).board.cells.slice(3, 9).map((cell) => stackOf(cell).owners)).toEqual([[2], [2], [], [], [], [1]]);
+    expect((await boardOf(t, gameId)).board.cells.slice(3, 9).map((cell) => stackOf(cell))).toEqual([
+      { owners: [1], top: "flat" },
+      { owners: [2], top: "standing" },
+      { owners: [], top: "flat" },
+      { owners: [], top: "flat" },
+      { owners: [], top: "flat" },
+      { owners: [1], top: "flat" },
+    ]);
   });
 });

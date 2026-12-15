@@ -89,6 +89,7 @@ describe("previews", () => {
       "alike-last",
       "alike-end",
       "alike-draw",
+      "stones-opening",
       "stones",
       "stones-stacks",
       "stones-last",
@@ -149,10 +150,14 @@ describe("Tac offline", () => {
   });
 
   test("Bot answers a placed stone, and a rematch starts empty with the other player first", () => {
+    expect(previewGame("stones-opening")).toMatchObject({ kind: "stones", bot: "b", winner: null, board: { turn: "a", cells: newBoard("stones").cells } });
     const placed = playLocal(startLocal("stones", "a", "b"), 12);
+    expect(stackOf(placed.board.cells[12]).owners).toEqual([2]);
     expect(botsTurn(placed)).toBe(true);
     const answered = playBot(placed, () => 0.5);
     expect(botsTurn(answered)).toBe(false);
+    // Each first go put down the other player's stone.
+    expect(answered.board.cells.filter((cell) => cell !== 0).map((cell) => stackOf(cell).owners)).toEqual(expect.arrayContaining([[1], [2]]));
     expect(answered.board.cells.filter((cell) => cell !== 0)).toHaveLength(2);
     const ended = previewGame("stones-end");
     if (ended) expect(rematchLocal(ended)).toMatchObject({ winner: null, starter: "b", board: { turn: "b", cells: newBoard("stones").cells } });

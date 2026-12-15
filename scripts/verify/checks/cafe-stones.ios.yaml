@@ -5,6 +5,50 @@ appId: au.org.sow.theshed
 # path, with the board dragged round while a stack is in hand.
 # Then the other player's stack is looked through, and a standing stone shows
 # on a first tap, stays unplaced through a drag, and is placed by a second.
+# First, the opening: your first go places a flat stone for Bot, with no
+# piece to choose, and Bot's first places one of yours.
+- openLink: "theshedmobile://games/cafe?preview=stones-opening"
+# A new game opens How to play the first time, and on iOS that panel hides
+# the board's id from Maestro: wait for either.
+- extendedWaitUntil:
+    visible:
+      id: "cafe-board-stones|cafe-stones-how-to-close"
+    timeout: 60000
+- runFlow:
+    when:
+      visible:
+        id: cafe-stones-how-to-close
+    commands:
+      - tapOn:
+          id: cafe-stones-how-to-close
+- extendedWaitUntil:
+    visible: "Place a stone for Bot"
+    timeout: 5000
+- assertNotVisible:
+    id: cafe-stones-kind-standing
+- assertNotVisible:
+    id: cafe-stones-kind-cap
+- takeScreenshot: "${OUT}/check-cafe-stones-opening"
+- tapOn:
+    id: cafe-stones-table-square-12
+- extendedWaitUntil:
+    visible: "Tap again to place it"
+    timeout: 5000
+- takeScreenshot: "${OUT}/check-cafe-stones-opening-aimed"
+- tapOn:
+    id: cafe-stones-table-square-12
+- extendedWaitUntil:
+    visible: "Row 3, column 3, Theirs, flat stone"
+    timeout: 5000
+- extendedWaitUntil:
+    visible: "Place a piece, or tap your stack to move it"
+    timeout: 20000
+- assertVisible: ".*Yours, flat stone"
+- assertVisible:
+    id: cafe-stones-kind-standing
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: "${OUT}/check-cafe-stones-opening-answered"
 - openLink: "theshedmobile://games/cafe?preview=stones-last"
 - extendedWaitUntil:
     visible:
