@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.148] - 2026-12-15
+
+### Added
+- Games has its own entry in the menu, right under World, in the sidebar and the phone's menu, so signed-in people no longer need to tap the version number three times to find the games. The three taps still work.
+
 ## [2.17.147] - 2026-12-15
 
 ### Changed
