@@ -4,6 +4,7 @@ import {
   advance,
   arrivalSpot,
   gaitPace,
+  gaitTilt,
   inBounds,
   inLane,
   levelToEnter,
@@ -117,6 +118,10 @@ describe("The Metro 1 (docs/plains/plans/metro.md, build plan, 2)", () => {
     const paces = Array.from({ length: 1500 }, (_, ms) => gaitPace("tunnel-rat", 0, ms));
     expect(paces.filter((pace) => pace === 0).length / paces.length).toBeCloseTo(0.7, 1);
     expect(paces.reduce((a, b) => a + b, 0) / paces.length).toBeCloseTo(1, 1);
+    // It sniffs (tilts its head) only in the stop after its dashes, never mid-dash.
+    const tilts = Array.from({ length: 1500 }, (_, ms) => gaitTilt("tunnel-rat", 0, ms));
+    expect(tilts.slice(0, 600).every((tilt) => tilt === 0)).toBe(true);
+    expect(Math.max(...tilts.slice(600).map(Math.abs))).toBeGreaterThan(2);
     expect(questsOn("metro1")).toEqual(["mind-the-gap", "rat-run", "end-of-the-line"]);
   });
 });
