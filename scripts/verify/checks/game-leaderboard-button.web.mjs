@@ -28,7 +28,7 @@ const TIMEOUT_MS = 60_000;
 
 mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
-const page = await browser.newPage({ ...PINNED, viewport: { width: 430, height: 900 }, hasTouch: true });
+const page = await browser.newPage({ ...PINNED, viewport: { width: 430, height: 900 } });
 page.setDefaultTimeout(TIMEOUT_MS);
 
 const failures = [];
@@ -92,8 +92,11 @@ try {
   await expect("flappy: after Escape, Space starts the run", page.getByText(/to start/i).first().waitFor({ state: "hidden", timeout: 10_000 }).then(() => true, () => false));
   await expect("flappy: and doesn't open the board again", id("game-leaderboard-panel").count().then((n) => n === 0));
 
-  // Hop, mid-run.
-  await page.goto(`${BASE}/games/hop`);
+  // Hop, mid-run. Opened from the Games list, so the browser's back below is
+  // the app's own (a page loaded by goto would go back to another document).
+  await page.goto(`${BASE}/games`);
+  await id("games-open-hop").click();
+  await page.waitForURL(/\/games\/hop/);
   await id("game-play-area").waitFor();
   await page.getByText(/to start/i).first().waitFor();
   await page.keyboard.press(" ");
