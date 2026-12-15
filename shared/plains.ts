@@ -3224,8 +3224,9 @@ const strike = (field: Field, f: Fighter, target: Monster, struck: number, aimed
   if (!stomping) {
     target.stunUntil = Math.max(target.stunUntil, field.now + (hitStunOf(f.job, skill) ?? HIT_STUN_MS));
     // A pinned monster stays where it is: the hit stuns it and nothing more.
-    // A tick of the Arcane Beam doesn't cut short a harder push it is already sliding from.
-    const harder = skill === "arcanebeam" && target.push !== null && target.push.left >= push.left;
+    // A tick of the Arcane Beam doesn't cut short a harder push it is already sliding from, as long as that one carries
+    // it away from the Mage too: one towards the Mage gives way to the tick's (Fable on #973).
+    const harder = skill === "arcanebeam" && target.push !== null && target.push.left >= push.left && target.push.x * push.x + target.push.z * push.z > 0;
     if (!aloftSinceThen(field, target, seenAt) && !pinned(target, field.now) && !harder) target.push = push;
   }
   target.damage[f.id] = (target.damage[f.id] ?? 0) + damage;
@@ -4220,6 +4221,9 @@ const beginUltimate = (field: Field, f: Fighter, ask: CastAsk, skill: UltimateId
   events.push(castEvent(f, cast, from, { lasts: ultimateLastsMs(skill) }));
 };
 
+/** Where the beam starts, along it from the Mage: just behind them. */
+const BEAM_TAIL = -0.2;
+
 const beamTargets = <M extends Targetable>(now: number, from: Spot, heading: number, monsters: readonly M[]): M[] => {
   const dir = facing(heading);
   return monsters.filter((m) => {
@@ -4227,27 +4231,38 @@ const beamTargets = <M extends Targetable>(now: number, from: Spot, heading: num
     const dx = m.x - from.x;
     const dz = m.z - from.z;
     const along = dx * dir.x + dz * dir.z;
-    return along >= -0.2 && along <= BEAM.reach && Math.abs(dx * dir.z - dz * dir.x) <= BEAM.halfWidth;
+    return along >= BEAM_TAIL && along <= BEAM.reach && Math.abs(dx * dir.z - dz * dir.x) <= BEAM.halfWidth;
   });
 };
 
-/** How far inside the beam's end its push stops, so the next tick still reaches what it pushed there. */
+/** How far inside the beam's ends its push stops, so the next tick still reaches what it pushed there. */
 const BEAM_END_SLACK = 0.1;
 
 /**
- * The beam stops a move at the Mage before it lands: a lunge or a charge wherever it is, any other move while it still
- * winds up (a thrown rock already flying flies on). A boss keeps its moves; a monster in the air or under the ground is
- * out of the beam's reach anyway.
+ * The beam stops what a monster was about to do to the Mage: any move (a lunge, a charge or a burrow wherever it is,
+ * mid-flight too) and a stomp winding up. Only a throw already flying flies on: the rock has left its hand. A boss keeps
+ * its moves and stomps; a monster in the air or under the ground is out of the beam's reach anyway (Fable on #973).
  */
 const breakMove = (field: Field, m: Monster) => {
+  if (isBossKind(m.kind)) return;
+  const stomp = MONSTERS[m.kind].stomp;
+  if (stomp && m.stompAt !== undefined && m.stompAt !== null) {
+    m.stompAt = null;
+    delete m.stompAgain;
+    m.nextStompAt = field.now + gapAfter(stomp.gapMs, m.id, field.now);
+  }
   const move = m.move;
   const spec = move ? moveSpecOf(m.kind, move.kind) : undefined;
-  if (!move || !spec || isBossKind(m.kind)) return;
-  const winding = field.now < move.at + spec.windupMs;
-  if (!winding && markShape(move.kind) !== "lane") return;
+  if (!move || !spec) return;
+  if (move.kind === "throw" && field.now >= move.at + spec.windupMs) return;
   restAfterMove(field, m, spec.gapMs);
 };
 
+/**
+ * How far a tick pushes a monster `along` the beam: up it, to no further than just inside its end, or, one just behind
+ * the Mage, back the other way to no further than just inside the beam's tail, so it never goes through the Mage.
+ */
+const beamPushLeft = (along: number, left: number) => (along >= 0 ? Math.min(left, Math.max(0, BEAM.reach - BEAM_END_SLACK - along)) : Math.min(left, Math.max(0, along - BEAM_TAIL - BEAM_END_SLACK)));
 const beamTick = (field: Field, f: Fighter, on: UltimateOn, events: FieldEvent[]) => {
   if (!f.job) return;
   const basic = JOB_BASICS[f.job];
@@ -4263,11 +4278,13 @@ const beamTick = (field: Field, f: Fighter, on: UltimateOn, events: FieldEvent[]
       struck.push(hit.real);
       breakMove(field, hit.real);
       const before = hit.real.push;
-      // Up the beam, away from the Mage: from the Mage to the monster would push one near the Mage's side sideways.
-      strike(field, f, hit.real, damage, { ...up, speed: BEAM.knockback / (KNOCK_MS / 1000), left: BEAM.knockback, wait: HIT_STOP_MS }, events, "arcanebeam", crit, undefined, field.now - ledRewind(f));
-      // No further than the beam's end: pushed out of it, it would walk back in at the Mage between ticks.
+      const along = (hit.real.x - f.x) * up.x + (hit.real.z - f.z) * up.z;
+      // Along the beam, away from the Mage: from the Mage to the monster would push one near the Mage's side sideways.
+      const way = along >= 0 ? up : { x: -up.x, z: -up.z };
+      strike(field, f, hit.real, damage, { ...way, speed: BEAM.knockback / (KNOCK_MS / 1000), left: BEAM.knockback, wait: HIT_STOP_MS }, events, "arcanebeam", crit, undefined, field.now - ledRewind(f));
+      // No further than the beam's ends: pushed out of it, it would walk back in at the Mage between ticks.
       const pushed = hit.real.push;
-      if (pushed && pushed !== before) hit.real.push = { ...pushed, left: Math.min(pushed.left, Math.max(0, BEAM.reach - BEAM_END_SLACK - ((hit.real.x - f.x) * up.x + (hit.real.z - f.z) * up.z))) };
+      if (pushed && pushed !== before) hit.real.push = { ...pushed, left: beamPushLeft(along, pushed.left) };
     }
     followHits(field, f, struck);
   }

@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import { addFighter, advance, askCast, castKnockback, HIT_STOP_MS, hitPush, knockFor, newField, newFighter, type FieldEvent, type Monster, type MonsterKind } from "../../../shared/plains";
 import type { SeenMonster } from "../../../shared/plainsRoom";
 import { BEAM } from "../../../shared/plainsUltimates";
-import { drawnAsRoom, placedFor, startStrike, stepStrike, type Strike } from "./smooth";
+import { placedFor, skillKnock, startStrike, stepStrike, type Strike } from "./smooth";
 
 const T0 = 1_000_000;
 const FRAME_MS = 50;
@@ -33,9 +33,11 @@ const drawnBeam = (kind: MonsterKind, spots: { x: number; z: number }[]) => {
     seenAt.set(now, field.monsters.map((m) => ({ id: m.id, kind: m.kind, x: m.x, z: m.z, heading: m.heading, moving: m.moving, hp: m.hp, hitAt: m.hitAt, bornAt: m.bornAt, move: m.move ?? null })));
     for (const event of events) {
       const target = lastShown.get(event.kind === "hit" ? event.monster : -1);
-      if (event.kind !== "hit" || event.skill === undefined || drawnAsRoom(event.skill) || !target) continue;
-      const aimed = knockFor(event.pushedFrom ?? me, target, me.heading, castKnockback("arcanebeam"), HIT_STOP_MS);
-      const push = hitPush(aimed, me.level, target.kind, event.damage, "arcanebeam");
+      if (event.kind !== "hit" || event.skill === undefined || !target) continue;
+      // What usePlainsRoom plays for a hit of your own skill.
+      const knock = skillKnock({ skill: event.skill, pull: event.pull, pushedFrom: event.pushedFrom }, target, me, me.heading, HIT_STOP_MS);
+      if (!knock?.push) continue;
+      const push = hitPush(knock.push, me.level, target.kind, event.damage, event.skill);
       strikes.set(event.monster, { ...startStrike(me, target, now, 1000 + push.wait, push), ackAt: now });
     }
     const shownAt = now - BEHIND;
@@ -63,4 +65,14 @@ test.each(["slime", "snake", "bull", "mountain-goat"] as const)("the phone never
     const fromTick = distances.slice(BEAM.everyMs / FRAME_MS + BEHIND / FRAME_MS + 1);
     expect(worstJumpIn(fromTick)).toBeLessThan(0.15);
   }
+});
+
+test("the phone plays no knockback of its own for an Arcane Beam tick, and still does for other skills", () => {
+  const me = { x: 0, z: 0, heading: 0 };
+  const target = { x: 0, z: 2 };
+  expect(skillKnock({ skill: "arcanebeam" }, target, me, 0, HIT_STOP_MS)).toBeNull();
+  expect(skillKnock({ skill: "arcanebeam" }, undefined, null, 0, HIT_STOP_MS)).toBeNull();
+  expect(skillKnock({ skill: "fireball" }, target, me, 0, HIT_STOP_MS)).toEqual({ push: knockFor(me, target, 0, castKnockback("fireball"), HIT_STOP_MS) });
+  expect(skillKnock({ skill: "fireball" }, undefined, me, 0, HIT_STOP_MS)).toEqual({});
+  expect(skillKnock({ skill: "warp", pull: { x: 0, z: 0 } }, target, me, 0, HIT_STOP_MS)?.dragged).toBe(true);
 });

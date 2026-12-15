@@ -1,5 +1,5 @@
-import { HIT_KNOCKBACK, HIT_STOP_MS, KNOCK_MS, knockFor, MONSTERS, moveLasts, moveSpecOf, slideStep, STEP_MS, type MonsterKind, type Move, type PlainsMap, type Push } from "../../../shared/plains";
-import type { CastSkill } from "../../../shared/plainsJobs";
+import { castKnockback, dragFor, HIT_KNOCKBACK, HIT_STOP_MS, KNOCK_MS, knockFor, MONSTERS, moveLasts, moveSpecOf, slideStep, STEP_MS, type MonsterKind, type Move, type PlainsMap, type Push } from "../../../shared/plains";
+import { JOB_SKILL_TABLE, type CastSkill } from "../../../shared/plainsJobs";
 import type { SeenFighter, SeenMonster } from "../../../shared/plainsRoom";
 
 export const BEHIND_MS = 100;
@@ -177,7 +177,22 @@ export const stepStrike = (strike: Strike, seen: { x: number; z: number; pinnedU
  * then slid it to where the room had it, often towards the Mage (Daniel, 15 Dec 2026: "teleporting towards the player").
  * The room pushes it up the beam smoothly enough to show as it comes.
  */
-export const drawnAsRoom = (skill: CastSkill) => skill === "arcanebeam";
+const drawnAsRoom = (skill: CastSkill) => skill === "arcanebeam";
+
+type Spot = { x: number; z: number };
+type SkillHit = { skill: CastSkill; pull?: Spot; pushedFrom?: Spot };
+
+/**
+ * The knockback the phone plays for a hit of one of your own skills, from where the monster is drawn (`target`) and
+ * where you are (`from`): `null` for none at all (`drawnAsRoom`), an empty object for the default push, `dragged` for a
+ * wormhole's drag, which doesn't grow with the damage. `wait` is how long it holds before it slides.
+ */
+export const skillKnock = (hit: SkillHit, target: Spot | undefined, from: (Spot & { heading: number }) | null, heading: number, wait: number): { push?: Push; dragged?: true } | null => {
+  if (drawnAsRoom(hit.skill)) return null;
+  if (!target || !from) return {};
+  if (hit.pull) return { push: dragFor(hit.pull, target, JOB_SKILL_TABLE.warp.pull), dragged: true };
+  return { push: knockFor(hit.pushedFrom ?? from, target, heading, castKnockback(hit.skill), wait) };
+};
 
 /** Where a struck monster shows: knocked back by your strike, except mid-move, when the room doesn't push it either (CodeRabbit on #787). */
 /** Whether a hit leaves it where it is: mid-move, stomping, in the air, or a steady boss that no hit pushes. */
