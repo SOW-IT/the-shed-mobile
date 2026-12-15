@@ -60,6 +60,22 @@ const leftOf = (stacks: readonly StoneStack[], mark: StoneMark): StonesLeft => {
   return { stones: STONES_EACH - (placed - (1 - cap)), cap };
 };
 
+/**
+ * The opening: on each player's first turn they place one of the other
+ * player's stones, flat, on an empty square, and may do nothing else. It's an
+ * opening turn while the other player has no stone on the board: pieces are
+ * never taken off, so after both openings it never is again. A game begun
+ * before this rule, whose first player placed their own stone, has no opening
+ * left for the second player and carries on as it was.
+ */
+const opensOf = (stacks: readonly StoneStack[], mark: StoneMark) => !stacks.some((stack) => stack.owners.includes(otherMark(mark)));
+
+/** Whether `mark`'s move is an opening one: a flat stone of the other player's, on an empty square. */
+export const stonesOpening = (cells: readonly number[], mark: StoneMark) => opensOf(cells.map(stackOf), mark);
+
+/** Whose stone `mark` places this turn. */
+export const stonePlacedFor = (cells: readonly number[], mark: StoneMark): StoneMark => (stonesOpening(cells, mark) ? otherMark(mark) : mark);
+
 /** The pieces a player has yet to place. */
 export const stonesLeft = (cells: readonly number[], mark: StoneMark) => leftOf(cells.map(stackOf), mark);
 
@@ -147,18 +163,21 @@ const slide = (stacks: readonly StoneStack[], { from, direction, drops }: Extrac
   return next;
 };
 
-type Position = { stacks: readonly StoneStack[]; left: StonesLeft };
+/** The board as `mark` sees it: the stacks, whether this is their opening turn, and the pieces left of whoever's stone they place. */
+type Position = { stacks: readonly StoneStack[]; opening: boolean; left: StonesLeft };
 const positionOf = (cells: readonly number[], mark: StoneMark): Position => {
   const stacks = cells.map(stackOf);
-  return { stacks, left: leftOf(stacks, mark) };
+  const opening = opensOf(stacks, mark);
+  return { stacks, opening, left: leftOf(stacks, opening ? otherMark(mark) : mark) };
 };
 
-const makeMove = ({ stacks, left }: Position, mark: StoneMark, move: StoneMove): StoneStack[] | null => {
-  if (move.type === "slide") return ownerOf(stacks[move.from]) !== mark ? null : slide(stacks, move);
+const makeMove = ({ stacks, opening, left }: Position, mark: StoneMark, move: StoneMove): StoneStack[] | null => {
+  if (move.type === "slide") return opening || ownerOf(stacks[move.from]) !== mark ? null : slide(stacks, move);
   if (stacks[move.square].owners.length > 0) return null;
+  if (opening && move.kind !== "flat") return null;
   if ((move.kind === "cap" ? left.cap : left.stones) === 0) return null;
   const next = [...stacks];
-  next[move.square] = { owners: [mark], top: move.kind };
+  next[move.square] = { owners: [opening ? otherMark(mark) : mark], top: move.kind };
   return next;
 };
 
@@ -236,6 +255,10 @@ export const playStones = (cells: readonly number[], quiet: number, code: number
 export const stonesRefusal = (cells: readonly number[], code: number, mark: StoneMark) => {
   const move = readStoneMove(code);
   if (!move) return "You can't go there.";
+  if (stonesOpening(cells, mark)) {
+    if (move.type === "slide") return "First, place a flat stone for the other player.";
+    return cells[move.square] === 0 ? "Your first stone is the other player's, and it lies flat." : "You can't go there.";
+  }
   if (move.type === "slide") return ownerOf(stackOf(cells[move.from])) === mark ? "That stack can't go there." : "That stack isn't yours.";
   return cells[move.square] === 0 ? "You have none of those left." : "You can't go there.";
 };
@@ -281,15 +304,15 @@ const slidesOf = ({ stacks }: Pick<Position, "stacks">, mark: StoneMark): Slide[
   return slides;
 };
 
-const placesOf = ({ stacks, left }: Position): StoneMove[] => {
-  const kinds: StoneKind[] = [...(left.stones > 0 ? (["flat", "standing"] as const) : []), ...(left.cap > 0 ? (["cap"] as const) : [])];
+const placesOf = ({ stacks, opening, left }: Position): StoneMove[] => {
+  const kinds: StoneKind[] = opening ? ["flat"] : [...(left.stones > 0 ? (["flat", "standing"] as const) : []), ...(left.cap > 0 ? (["cap"] as const) : [])];
   return stacks.flatMap((stack, square) => (stack.owners.length > 0 ? [] : kinds.map((kind) => ({ type: "place" as const, square, kind }))));
 };
 
 /** Every move `mark` has. There's always one: the game stops when the board is full or someone has placed every piece. */
 export const stoneMoves = (cells: readonly number[], mark: StoneMark): number[] => {
   const at = positionOf(cells, mark);
-  return [...placesOf(at), ...slidesOf(at, mark)].map(packStoneMove);
+  return [...placesOf(at), ...(at.opening ? [] : slidesOf(at, mark))].map(packStoneMove);
 };
 
 // --- A move being made by hand, a tap at a time ---------------------------
@@ -452,7 +475,7 @@ const pickOf = <T>(list: readonly T[], random: () => number) => list[Math.min(li
 export const stonesBotMove = (cells: readonly number[], mark: StoneMark, random: () => number = Math.random): number | null => {
   const at = positionOf(cells, mark);
   const other = otherMark(mark);
-  const scored = [...placesOf(at), ...slidesOf(at, mark)].flatMap((move) => {
+  const scored = [...placesOf(at), ...(at.opening ? [] : slidesOf(at, mark))].flatMap((move) => {
     const stacks = makeMove(at, mark, move);
     return stacks ? [{ move, stacks, score: worth(stacks, mark) + random() }] : [];
   });
