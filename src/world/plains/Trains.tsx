@@ -12,6 +12,8 @@ const TRAIN = require("../../../assets/images/plains/metro-train.png") as ImageS
 const TRAIN_LONG = 14;
 const TRAIN_TALL = 3.2;
 const GROUND_DEPTH = -100_000;
+/** How much of an unlit lamp's colour still shows. */
+const UNLIT = 0.18;
 /** A signal stands this far in from its track's end, on the north side. */
 const SIGNAL_IN = 0.9;
 
@@ -82,8 +84,10 @@ const Signal = memo(function Signal({ cam, track, end, red, line }: { cam: Plain
   return (
     <View pointerEvents="none" style={[styles.origin, { zIndex: depthOf(at.z) }]} testID={`plains-signal-${line}-${end}-${red ? "red" : "green"}`}>
       <View style={[styles.post, { left: foot.x - 0.06 * cam.k, top: foot.y - post, width: 0.12 * cam.k, height: post }]} />
-      <View style={[styles.head, { left: foot.x - lamp * 0.75, top: foot.y - post - lamp * 1.1, width: lamp * 1.5, height: lamp * 1.5, borderRadius: lamp * 0.4 }]}>
-        <View style={{ width: lamp, height: lamp, borderRadius: lamp / 2, backgroundColor: red ? colours.signalRed : colours.signalGreen }} />
+      {/* Two lamps, red above green, only one lit: the warning reads from which lamp is on, not only its colour (Fable on #967). */}
+      <View style={[styles.head, { left: foot.x - lamp * 0.75, top: foot.y - post - lamp * 2.6, width: lamp * 1.5, height: lamp * 2.9, borderRadius: lamp * 0.4, gap: lamp * 0.2 }]}>
+        <View style={{ width: lamp, height: lamp, borderRadius: lamp / 2, backgroundColor: colours.signalRed, opacity: red ? 1 : UNLIT }} />
+        <View style={{ width: lamp, height: lamp, borderRadius: lamp / 2, backgroundColor: colours.signalGreen, opacity: red ? UNLIT : 1 }} />
       </View>
     </View>
   );

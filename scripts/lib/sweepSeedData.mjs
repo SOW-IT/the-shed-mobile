@@ -355,7 +355,12 @@ export const CAVE_CAMP_IOS_PERSON = 273;
 export const METRO_PERSON = 274;
 export const METRO_IOS_PERSON = 275;
 export const METRO_LEVEL = 66;
-/** Where the iOS fighter left the World: The Metro 1's arrival spot (PLAINS.metro1.start, which a test pins). */
+/** maxHp(METRO_LEVEL, "warrior"), which a test pins: the web check measures the train's fifth of it. */
+export const METRO_MAX_HP = 875;
+/**
+ * Where the iOS fighter left the World: The Metro 1's arrival spot (PLAINS.metro1.start, which a test pins). A field
+ * puts whoever comes back to it at its start (`arrivalSpot`), wherever they were saved, so it can't be put on the line.
+ */
 export const METRO_IOS_LAST = { lastPlace: "metro1", lastX: -6, lastZ: 5.6 };
 /** GEAR["sunforged-helmet"].price, which the test pins. */
 export const CAVE_CAMP_HELMET = 280;

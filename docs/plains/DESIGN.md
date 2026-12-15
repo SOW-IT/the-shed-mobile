@@ -2907,11 +2907,11 @@ where it differs.
   the line" (48). Drops Railsteel (`gearDropsAt`, Lv. 65 up).
 - **Trains** (`runTrains`, every step after the monsters move): one a track every 20 to 30 s (`nextTrainAt`, on the
   room's step), warned 2.5 s ahead and passing in 1 s. At the pass it hits once whoever stands in the lane: a fighter
-  loses 20% of their most HP but never the last 1, and is thrown straight out to open ground (`offTrack`) unless Rage
+  loses 20% of their most HP but never the last 1 (at 1 HP it takes nothing and shows no number, so a World map teleport isn't held), and is thrown straight out to open ground (`offTrack`) unless Rage
   or Fortress holds them; the dead, the away and anyone Dodging, Blinking or veiled are spared. A monster loses 30% and
   is pushed off; one it finishes pays its EXP and spoil to whoever hurt it most, as a kill by them would (`slay`, split
   out of `strike`), and its gear roll too. Bosses, monsters spawning and any under ground are spared.
-- **The phone**: a signal at each end of the line (green; red from the warning until the train has gone), the red lane
+- **The phone**: a signal at each end of the line, two lamps, red above green, one lit (green; red from the warning until the train has gone, so it reads without colour), the red lane
   filling over the warning as a lunge's does, and the train (`metro-train.png`) out of the west tunnel and into the
   east. The room sends `trains` (track to when the train comes out) only while one is warned of or passing, and a
   `run-over` event for a monster it hits (a damage number). A fighter's hit is the `hurt` event, with `train: true`.

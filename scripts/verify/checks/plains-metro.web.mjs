@@ -7,7 +7,7 @@ import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
 import { keysFor, teleport, toGarden, upIsMinusZ } from "../../lib/plainsBossCheck.mjs";
-import { METRO_PERSON, person } from "../../lib/sweepSeedData.mjs";
+import { METRO_MAX_HP, METRO_PERSON, person } from "../../lib/sweepSeedData.mjs";
 
 const arg = (name) => {
   const index = process.argv.indexOf(`--${name}`);
@@ -28,6 +28,10 @@ const STALL_MS = 2_000;
 const TRAIN_WITHIN_MS = 40_000;
 /** The warning (TRAIN_WARN_MS) and the pass (TRAIN_PASS_MS), and some over. */
 const PASSES_WITHIN_MS = 6_000;
+/** A train takes a fifth of the most HP (TRAIN_HURT_SHARE): 175 of the seeded Warrior's 875, more than a rat's bite. */
+const TRAIN_CUT = Math.round(METRO_MAX_HP * 0.2);
+/** How far before the train's moment the Warrior's last frame in the lane is looked for, and after it its first one off. */
+const HIT_FRAMES_MS = 700;
 /** Drinks a Grand Elixir below this, but never while waiting for the train, so the train's cut is what's measured. */
 const DRINK_BELOW_HP = 500;
 const POTION_KEY = "1";
@@ -38,14 +42,19 @@ console.log(`signed in as ${email}`);
 
 /** Keeps, from each frame the field draws, where the Warrior stands and its HP, the trains, and the map's ground. */
 const traceFrames = () => {
-  window.seen = { me: null, now: 0, trains: {}, kinds: [], ground: null };
+  window.seen = { me: null, now: 0, trains: {}, kinds: [], ground: null, history: [], trainHits: [] };
   window.plainsTrace = (frame, ground) => {
     const seen = window.seen;
     seen.ground = ground;
     seen.now = frame.now;
     seen.me = { x: frame.me.x, z: frame.me.z, hp: frame.me.hp, dead: frame.me.dead };
+    // The last few seconds of frames, to read the train's hit from the frames either side of its moment.
+    seen.history.push({ now: frame.now, x: frame.me.x, z: frame.me.z, hp: frame.me.hp });
+    if (seen.history.length > 400) seen.history.shift();
     seen.trains = frame.trains ?? {};
     seen.kinds = frame.monsters.map((m) => m.kind);
+    // Every train hit on the Warrior the phone has shown: its number (the hurt event's damage).
+    for (const effect of frame.effects) if (effect.kind === "damage" && effect.mine && effect.train && !seen.trainHits.some((hit) => hit.id === effect.id)) seen.trainHits.push({ id: effect.id, damage: Number(effect.text) });
   };
 };
 
@@ -141,22 +150,32 @@ try {
     .catch(() => false);
   await expect(page, "a train was warned of within 40 seconds", warned);
   if (warned) {
-    // Back onto the middle of the line if a rat pushed the Warrior off it while waiting, without drinking.
-    const { me } = await seen(page);
-    if (!inLane(track, me)) await stepWith(page, keysFor(middle.x - me.x, middle.z - me.z, NEAR / 2, minusZ), false);
+    const { trains, trainHits: earlier } = await seen(page);
+    const at = trains["0"];
     await page.getByTestId("plains-signal-0-start-red").waitFor({ state: "attached" });
     await page.getByTestId("plains-train-lane-0").waitFor({ state: "attached" });
     await page.screenshot({ path: `${OUT}/plains-metro-warning.png` });
-    const before = (await seen(page)).me.hp;
+    // On the line until the train comes, stepping back onto it (without drinking) whenever a rat knocks the Warrior off.
+    while ((await seen(page)).now < at) {
+      const { me } = await seen(page);
+      if (!inLane(track, me)) await stepWith(page, keysFor(middle.x - me.x, middle.z - me.z, 0.05, minusZ), false);
+      else await page.waitForFunction((t) => window.seen.now >= t, (await page.evaluate(() => window.seen.now)) + STEP_MS / 3).catch(() => {});
+    }
     await page.getByTestId("plains-train-0").waitFor({ state: "attached", timeout: PASSES_WITHIN_MS });
     await page.screenshot({ path: `${OUT}/plains-metro-train.png` });
     await page.waitForFunction(() => window.seen.trains["0"] === undefined, null, { timeout: PASSES_WITHIN_MS });
-    const after = await seen(page);
-    // How much it takes (a fifth of the most HP, never the last of it) is pinned by shared/plainsMetro.test.ts; a rat's
-    // bite in the same moment would blur it here.
-    await expect(page, `the train took HP (${before} to ${after.me.hp})`, after.me.hp < before);
-    await expect(page, "the Warrior is still standing", !after.me.dead && after.me.hp >= 1);
-    await expect(page, `the train threw the Warrior off the line (${after.me.x.toFixed(1)}, ${after.me.z.toFixed(1)})`, !inLane(track, after.me));
+    // The hit itself: the room's hurt event for a train (`train: true`), as the phone shows it, for exactly a fifth of the
+    // Warrior's most HP; standing in the lane just before the train's moment, and off the line after it.
+    await page.waitForFunction(() => window.seen.trainHits.length > 0, null, { timeout: PASSES_WITHIN_MS }).catch(() => {});
+    const { history, me } = await seen(page);
+    const trainHits = (await seen(page)).trainHits.slice(earlier.length);
+    const before = history.filter((f) => f.now < at && f.now >= at - HIT_FRAMES_MS).at(-1);
+    const after = history.find((f) => f.now >= at + HIT_FRAMES_MS) ?? history.at(-1);
+    await expect(page, `the train hit the Warrior once (${trainHits.length} hits)`, trainHits.length === 1);
+    await expect(page, `the train took a fifth of the Warrior's ${METRO_MAX_HP} HP, ${TRAIN_CUT} (took ${trainHits[0]?.damage})`, trainHits[0]?.damage === TRAIN_CUT);
+    await expect(page, `the Warrior stood in the lane just before the train (${before?.x.toFixed(1)}, ${before?.z.toFixed(1)})`, before !== undefined && inLane(track, before));
+    await expect(page, "the Warrior is still standing", !me.dead && me.hp >= 1);
+    await expect(page, `the train threw the Warrior off the line (${after.x.toFixed(1)}, ${after.z.toFixed(1)})`, !inLane(track, after));
     await page.getByTestId("plains-signal-0-start-green").waitFor({ state: "attached" });
     await page.screenshot({ path: `${OUT}/plains-metro-after.png` });
   }
@@ -172,5 +191,5 @@ try {
 }
 
 for (const failure of failures) console.log(`✘ ${failure}`);
-console.log(failures.length === 0 ? "Plains metro: The Desert 3's stairs lead down to The Metro 1, its signals go red and its lane shows as a train comes, the train crosses, takes no more than a fifth of a Warrior's HP, leaves them standing and throws them off the line, and the stairs lead back up." : `${failures.length} check(s) failed.`);
+console.log(failures.length === 0 ? "Plains metro: The Desert 3's stairs lead down to The Metro 1, its signals go red and its lane shows as a train comes, the train crosses, takes a fifth of the HP of a Warrior standing on the line, leaves them standing and throws them off it, and the stairs lead back up." : `${failures.length} check(s) failed.`);
 process.exit(failures.length === 0 ? 0 : 1);

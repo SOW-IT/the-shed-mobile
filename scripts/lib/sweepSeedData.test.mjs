@@ -77,6 +77,8 @@ import {
   CAVE_CAMP_IOS_PERSON,
   CAVE_CAMP_PERSON,
   METRO_IOS_LAST,
+  METRO_LEVEL,
+  METRO_MAX_HP,
   METRO_IOS_PERSON,
   METRO_PERSON,
   OUTPOST_WALKER,
@@ -229,6 +231,7 @@ describe("the backyard", () => {
 describe("the Plains checks' fighters", () => {
   test("the iOS Metro check's fighter was last at The Metro 1's arrival spot, and can wear everything it is seeded with", () => {
     expect({ x: METRO_IOS_LAST.lastX, z: METRO_IOS_LAST.lastZ }).toEqual(PLAINS.metro1.start);
+    expect(maxHp(METRO_LEVEL, "warrior")).toBe(METRO_MAX_HP);
     expect(rows().worldVisitors).toEqual([expect.objectContaining({ email: person(METRO_IOS_PERSON).email, ...METRO_IOS_LAST })]);
     for (const i of [METRO_PERSON, METRO_IOS_PERSON]) {
       const row = rows().plainsProfiles.find((profile) => profile.email === person(i).email);

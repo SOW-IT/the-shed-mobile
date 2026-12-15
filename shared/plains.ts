@@ -3613,14 +3613,15 @@ const trainHits = (field: Field, track: Track, events: FieldEvent[]) => {
     if (f.dead || f.away || isSafe(f, field.now) || !inLane(track, f)) continue;
     const damage = Math.max(0, Math.min(f.hp - 1, Math.round(maxHp(f.level, f.job) * TRAIN_HURT_SHARE)));
     f.hp -= damage;
-    f.hurtAt = field.now;
+    // At 1 HP the train takes nothing: no "0" over you, and the World map's teleport isn't held for it (Fable on #967).
+    if (damage > 0) f.hurtAt = field.now;
     f.contactSince = null;
     if (!standsFirm(f, field.now)) {
       f.input.walkTo = null;
       f.push = { ...throwOff(track, f, field.map), shoved: true };
     }
     if (f.portalSince !== null) f.portalSince = field.now;
-    events.push({ kind: "hurt", fighter: f.id, damage, train: true });
+    if (damage > 0) events.push({ kind: "hurt", fighter: f.id, damage, train: true });
   }
   for (const m of [...field.monsters]) {
     if (isBossKind(m.kind) || m.hp <= 0 || spawning(field, m) || unreachable(m, field.now) || !inLane(track, m)) continue;

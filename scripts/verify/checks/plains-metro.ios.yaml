@@ -4,8 +4,8 @@ appId: au.org.sow.theshed
 # warned of and crossing. The Metro 1 isn't on the World map yet and Maestro can't walk down The Desert 3's stairs
 # (inside a Plains map it finds nothing on iOS), so the check signs in as its own seeded Lv. 66 Warrior (person 275,
 # METRO_IOS_PERSON in scripts/lib/sweepSeedData.mjs; the e2e secret is verify.mjs's own), whom the seed last saw in The
-# Metro 1, and the World puts it back there as it opens. It photographs the map as it arrives and every 5 s for 35 s, so
-# one of a train's warning (2.5 s), and its pass, is caught: a train comes every 20 to 30 s. Then it leaves for the
+# Metro 1, and the World puts it back there as it opens. It photographs the map as it arrives and every 2.5 s for 35 s,
+# so a train's warning (2.5 s) and its pass are caught: a train comes every 20 to 30 s. Then it leaves for the
 # Garden and signs the admin in again, as the next check expects. A second run on the same backend starts in the Garden
 # (the fighter was saved there): it teleports to The Desert 3 instead and photographs the stairs down. Points are in
 # the phone's upright frame while the game runs sideways: the sideways top right button (89%, 9%) is (91%, 89%) here.
@@ -87,39 +87,74 @@ appId: au.org.sow.theshed
 - takeScreenshot: "${OUT}/check-plains-metro-1"
 - extendedWaitUntil:
     visible: "No screen says this"
-    timeout: 5000
+    timeout: 2500
     optional: true
-- takeScreenshot: "${OUT}/check-plains-metro-1-5s"
+- takeScreenshot: "${OUT}/check-plains-metro-1-025"
 - extendedWaitUntil:
     visible: "No screen says this"
-    timeout: 5000
+    timeout: 2500
     optional: true
-- takeScreenshot: "${OUT}/check-plains-metro-1-10s"
+- takeScreenshot: "${OUT}/check-plains-metro-1-050"
 - extendedWaitUntil:
     visible: "No screen says this"
-    timeout: 5000
+    timeout: 2500
     optional: true
-- takeScreenshot: "${OUT}/check-plains-metro-1-15s"
+- takeScreenshot: "${OUT}/check-plains-metro-1-075"
 - extendedWaitUntil:
     visible: "No screen says this"
-    timeout: 5000
+    timeout: 2500
     optional: true
-- takeScreenshot: "${OUT}/check-plains-metro-1-20s"
+- takeScreenshot: "${OUT}/check-plains-metro-1-100"
 - extendedWaitUntil:
     visible: "No screen says this"
-    timeout: 5000
+    timeout: 2500
     optional: true
-- takeScreenshot: "${OUT}/check-plains-metro-1-25s"
+- takeScreenshot: "${OUT}/check-plains-metro-1-125"
 - extendedWaitUntil:
     visible: "No screen says this"
-    timeout: 5000
+    timeout: 2500
     optional: true
-- takeScreenshot: "${OUT}/check-plains-metro-1-30s"
+- takeScreenshot: "${OUT}/check-plains-metro-1-150"
 - extendedWaitUntil:
     visible: "No screen says this"
-    timeout: 5000
+    timeout: 2500
     optional: true
-- takeScreenshot: "${OUT}/check-plains-metro-1-35s"
+- takeScreenshot: "${OUT}/check-plains-metro-1-175"
+- extendedWaitUntil:
+    visible: "No screen says this"
+    timeout: 2500
+    optional: true
+- takeScreenshot: "${OUT}/check-plains-metro-1-200"
+- extendedWaitUntil:
+    visible: "No screen says this"
+    timeout: 2500
+    optional: true
+- takeScreenshot: "${OUT}/check-plains-metro-1-225"
+- extendedWaitUntil:
+    visible: "No screen says this"
+    timeout: 2500
+    optional: true
+- takeScreenshot: "${OUT}/check-plains-metro-1-250"
+- extendedWaitUntil:
+    visible: "No screen says this"
+    timeout: 2500
+    optional: true
+- takeScreenshot: "${OUT}/check-plains-metro-1-275"
+- extendedWaitUntil:
+    visible: "No screen says this"
+    timeout: 2500
+    optional: true
+- takeScreenshot: "${OUT}/check-plains-metro-1-300"
+- extendedWaitUntil:
+    visible: "No screen says this"
+    timeout: 2500
+    optional: true
+- takeScreenshot: "${OUT}/check-plains-metro-1-325"
+- extendedWaitUntil:
+    visible: "No screen says this"
+    timeout: 2500
+    optional: true
+- takeScreenshot: "${OUT}/check-plains-metro-1-350"
 # Back to the Garden, so the fighter is saved there.
 - tapOn:
     point: "91%, 89%"

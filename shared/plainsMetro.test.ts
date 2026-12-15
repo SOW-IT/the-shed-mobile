@@ -167,7 +167,7 @@ describe("The Metro's trains (docs/plains/plans/metro.md, \"Trains\")", () => {
     expect(isBlocked(PLAINS.metro1.layout, me)).toBe(false);
   });
 
-  test("a train never takes your last point of HP, so it never kills you or costs you EXP", () => {
+  test("a train never takes your last point of HP, so it never kills you or costs you EXP; at 1 HP it only throws you off", () => {
     const field = station();
     const me = field.fighters.me;
     me.hp = 5;
@@ -175,11 +175,13 @@ describe("The Metro's trains (docs/plains/plans/metro.md, \"Trains\")", () => {
     expect(events.filter((e) => e.kind === "hurt")).toEqual([{ kind: "hurt", fighter: "me", damage: 4, train: true }]);
     expect(me.hp).toBe(1);
     me.hp = 1;
+    me.hurtAt = 0;
     Object.assign(me, ON_LINE, { push: null });
     field.trains = [{ at: field.now + 10_000 }];
     const again = toTrain(field);
-    expect(again.filter((e) => e.kind === "hurt")).toEqual([{ kind: "hurt", fighter: "me", damage: 0, train: true }]);
-    expect([me.hp, me.dead]).toEqual([1, false]);
+    // At 1 HP it takes nothing, so no "0" shows and the World map's teleport isn't held: it still throws you off.
+    expect(again.filter((e) => e.kind === "hurt")).toEqual([]);
+    expect([me.hp, me.dead, me.hurtAt, me.push !== null]).toEqual([1, false, 0, true]);
     expect(again.some((e) => e.kind === "died")).toBe(false);
   });
 
