@@ -39,7 +39,21 @@ const expect = (what, ok) => {
   if (!ok) failures.push(what);
 };
 
+// An invite or a knock left by an earlier check on the same backend (person-card leaves the admin holding an invite)
+// shows again on every page load, over the Garden's left side, where Wilfred stands: a tap meant for him then lands
+// on its Go and walks you home (#970). Put any such card away first.
+const putAwayCards = async (page) => {
+  for (const later of ["world-invite-later", "world-knock-later"]) {
+    const button = page.getByTestId(later).first();
+    if (await button.isVisible()) {
+      await button.click();
+      await button.waitFor({ state: "hidden" });
+    }
+  }
+};
+
 const tapMiddle = async (page, label) => {
+  await putAwayCards(page);
   const target = page.getByLabel(label, { exact: true }).first();
   await target.waitFor({ state: "attached" });
   const box = await target.boundingBox();
