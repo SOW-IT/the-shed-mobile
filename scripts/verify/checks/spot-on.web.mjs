@@ -1,8 +1,10 @@
 #!/usr/bin/env node
 // Spot On, driven on the web: its row in the Games list's Party games, the
 // setup in Everyone mode (one player can't start), a whole turn passed hand
-// to hand (the pass screen, the clue-giver's secret look, the cover once it's
-// hidden, the group dragging the needle, the reveal with the points), then
+// to hand (the pass screen with the spot covered, the clue-giver's secret
+// look, Hide it going straight to the dial with the "say your clue" banner,
+// the group turning the dial, Lock it in held for 3 seconds, the reveal with
+// the points; let go early and it asks for the whole 3 seconds), then
 // Teams mode: teams switched by their chips, the left-or-right call, the
 // reveal scoring both teams, a whole lap to the team scores, and the bonus
 // switched off skipping the call. Leaving a turn asks first.
@@ -92,28 +94,43 @@ const advance = async (page, testId) => {
   throw new Error(`${testId} didn't move the turn on`);
 };
 
-/** Drags the needle to `share` (0 to 1) of the scale's width, as a finger would. */
+/**
+ * Turns the dial to `share` (0 to 1) of the scale, as a finger would: from
+ * the top of the half circle round to that angle. The dial's hub sits at the
+ * middle of its area's foot.
+ */
 const dragTo = async (page, share) => {
   const box = await id(page, "spot-on-slider").boundingBox();
-  if (!box) throw new Error("no slider to drag");
-  const y = box.y + box.height / 2;
-  await page.mouse.move(box.x + box.width * 0.5, y);
+  if (!box) throw new Error("no dial to turn");
+  const hub = { x: box.x + box.width / 2, y: box.y + box.height - 2 };
+  const reach = Math.min(box.width / 2, box.height) * 0.6;
+  const at = (value) => {
+    const turn = (value / 100 - 0.5) * Math.PI;
+    return [hub.x + reach * Math.sin(turn), hub.y - reach * Math.cos(turn)];
+  };
+  await page.mouse.move(...at(50));
   await page.mouse.down();
-  await page.mouse.move(box.x + box.width * ((0.5 + share) / 2), y, { steps: 4 });
-  await page.mouse.move(box.x + box.width * share, y, { steps: 4 });
+  for (const value of [50 + (share * 100 - 50) / 3, 50 + ((share * 100 - 50) * 2) / 3, share * 100]) await page.mouse.move(...at(value), { steps: 3 });
   await page.mouse.up();
 };
 
-/** The needle's place on the scale, 0 to 100, from where it's drawn. */
+/** The needle's place on the scale, 0 to 100, from the angle it's drawn at (straight up is 50). */
 const needleAt = (page) =>
   page.evaluate(() => {
     const needle = document.querySelector('[data-testid="spot-on-needle"]');
-    const slider = document.querySelector('[data-testid="spot-on-slider"]') ?? document.querySelector('[data-testid="spot-on-dial"]');
-    if (!needle || !slider) return null;
-    const n = needle.getBoundingClientRect();
-    const s = slider.getBoundingClientRect();
-    return Math.round(((n.x + n.width / 2 - s.x) / s.width) * 100);
+    if (!needle) return null;
+    const [a, b] = new DOMMatrix(getComputedStyle(needle).transform).toFloat64Array();
+    return Math.round((Math.atan2(b, a) / Math.PI) * 100 + 50);
   });
+
+/** Holds Lock it in until the turn moves on: 3 seconds, then "Locked in!". */
+const holdLock = async (page) => {
+  const box = await id(page, "spot-on-lock").boundingBox();
+  if (!box) throw new Error("no Lock it in to hold");
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.waitForFunction(() => !document.querySelector('[data-testid="spot-on-step-guess"]'), null, { timeout: 10_000 }).finally(() => page.mouse.up());
+};
 
 /** One turn from the pass screen to the reveal, with a screenshot of each step under `tag`. */
 const playTurn = async (page, tag, { share, call } = { share: 0.7 }) => {
@@ -125,17 +142,17 @@ const playTurn = async (page, tag, { share, call } = { share: 0.7 }) => {
   await expect(page, `${tag}: with the clue rule`, shows(id(page, "spot-on-rule")));
   await page.screenshot({ path: `${OUT}/${tag}-2-secret.png` });
   await advance(page, "spot-on-hide");
-  await expect(page, `${tag}: Hide it covers the spot`, shows(id(page, "spot-on-say-clue")));
-  await expect(page, `${tag}: no bands once hidden`, gone(id(page, "spot-on-bands")));
-  await page.screenshot({ path: `${OUT}/${tag}-3-cover.png` });
-  await advance(page, "spot-on-start-guess");
-  await expect(page, `${tag}: the group guesses`, shows(id(page, "spot-on-step-guess")));
-  await expect(page, `${tag}: still no bands while guessing`, Promise.resolve((await id(page, "spot-on-bands").count()) === 0));
+  // No "Start guessing": Hide it goes straight to the dial, with the clue-giver's banner over it.
+  await expect(page, `${tag}: Hide it goes straight to the guess`, shows(id(page, "spot-on-step-guess")));
+  await expect(page, `${tag}: with the "say your clue" banner`, shows(id(page, "spot-on-say-clue")));
+  await expect(page, `${tag}: no bands once hidden`, Promise.resolve((await id(page, "spot-on-bands").count()) === 0));
+  await page.screenshot({ path: `${OUT}/${tag}-3-hidden.png` });
   await dragTo(page, share);
+  await expect(page, `${tag}: the banner goes once the dial moves`, gone(id(page, "spot-on-say-clue")));
   const at = await needleAt(page);
-  await expect(page, `${tag}: dragging moves the needle near ${Math.round(share * 100)} (at ${at})`, Promise.resolve(at !== null && Math.abs(at - share * 100) <= 3));
+  await expect(page, `${tag}: turning the dial moves the needle near ${Math.round(share * 100)} (at ${at})`, Promise.resolve(at !== null && Math.abs(at - share * 100) <= 3));
   await page.screenshot({ path: `${OUT}/${tag}-4-guess.png` });
-  await advance(page, "spot-on-lock");
+  await holdLock(page);
   if (call) {
     await expect(page, `${tag}: the other team is asked left or right`, shows(id(page, "spot-on-call-question")));
     await page.screenshot({ path: `${OUT}/${tag}-5-call.png` });
@@ -145,9 +162,9 @@ const playTurn = async (page, tag, { share, call } = { share: 0.7 }) => {
   await expect(page, `${tag}: the reveal shows the target`, shows(id(page, "spot-on-bands")));
   await settled(page, "spot-on-bands");
   const points = await text(page, "spot-on-result-points");
-  await expect(page, `${tag}: the reveal says the points (${points})`, Promise.resolve(/^(\+[234] points|No points)$/.test(points)));
+  await expect(page, `${tag}: the reveal says the points and whose (${points})`, Promise.resolve(points === "No points" || points === `+${points.match(/^\+(\d)/)?.[1]} points for ${who}`));
   await page.screenshot({ path: `${OUT}/${tag}-6-reveal.png` });
-  return { who, points: Number(points.replace(/\D/g, "") || 0) };
+  return { who, points: Number(points.match(/^\+(\d)/)?.[1] ?? 0) };
 };
 
 await run("everyone", { viewport: { width: 390, height: 844 } }, async (page) => {
@@ -169,12 +186,28 @@ await run("everyone", { viewport: { width: 390, height: 844 } }, async (page) =>
   await id(page, "spot-on-name-0").press("Enter");
   await id(page, "spot-on-name-1").fill("Ali");
   await id(page, "spot-on-name-1").press("Enter");
-  await expect(page, "two players can start, Sam first", shows(page.getByText("Start: Sam gives the first clue")));
+  await expect(page, "two players can start: the button says Start", shows(id(page, "spot-on-start").getByText("Start", { exact: true })));
   await id(page, "spot-on-name-1").blur();
   await page.mouse.move(195, 400);
   await page.mouse.wheel(0, -3000);
   await page.screenshot({ path: `${OUT}/setup-everyone.png`, fullPage: true });
 
+  await id(page, "spot-on-start").click();
+  // Lock it in let go early: it asks for the whole 3 seconds and the turn stays.
+  await advance(page, "spot-on-show");
+  await advance(page, "spot-on-hide");
+  const lock = await id(page, "spot-on-lock").boundingBox();
+  await page.mouse.move(lock.x + lock.width / 2, lock.y + lock.height / 2);
+  await page.mouse.down();
+  await page.waitForFunction((since) => performance.now() - since > 800, await page.evaluate(() => performance.now()));
+  await page.mouse.up();
+  await expect(page, "Lock it in let go early says to hold for 3 seconds", shows(page.getByText("Too quick! Hold for 3 seconds")));
+  await expect(page, "and the guess stays", shows(id(page, "spot-on-step-guess")));
+  await page.screenshot({ path: `${OUT}/everyone-too-quick.png` });
+  // Back to the start of that turn: closing it asks, and Leave and Start carry the lap on from it.
+  await id(page, "spot-on-close").click();
+  await button(page, "Leave").click();
+  await expect(page, "a lap left mid-turn carries on", shows(id(page, "spot-on-start").getByText("Carry on", { exact: true })));
   await id(page, "spot-on-start").click();
   const first = await playTurn(page, "everyone");
   await expect(page, "Sam gives the first clue", Promise.resolve(first.who === "Sam"));
@@ -218,12 +251,12 @@ await run("teams", { viewport: { width: 390, height: 844 }, hasTouch: true, isMo
   await id(page, "spot-on-team-1").click();
   await expect(page, "a team short of two can't start", shows(page.getByText("Team 2 needs at least 2 players")));
   await id(page, "spot-on-team-1").click();
-  await expect(page, "even teams can start", shows(page.getByText(/^Start: .* gives the first clue$/)));
+  await expect(page, "even teams can start", shows(id(page, "spot-on-start").getByText("Start", { exact: true })));
   await page.screenshot({ path: `${OUT}/setup-teams.png`, fullPage: true });
 
   await id(page, "spot-on-start").click();
   await expect(page, "the pass screen says the team", shows(id(page, "spot-on-team-badge-0")));
-  const turn = await playTurn(page, "teams", { share: 0.5, call: "left" });
+  const turn = await playTurn(page, "teams", { share: 0.42, call: "left" });
   await expect(page, "the reveal says how the call went", shows(id(page, "spot-on-call-result")));
   await expect(page, "and both teams' totals", shows(page.getByText(new RegExp(`^Team 1: ${turn.points}$`))));
   // Leaving the next turn and starting again carries the lap on from it.
@@ -233,7 +266,7 @@ await run("teams", { viewport: { width: 390, height: 844 }, hasTouch: true, isMo
   await id(page, "spot-on-close").click();
   await expect(page, "leaving a turn says the lap carries on", shows(page.getByText("This turn won't count. Start carries on the lap from it.")));
   await button(page, "Leave").click();
-  await expect(page, "the setup offers to carry on", shows(page.getByText(`Carry on: ${second} gives the next clue`)));
+  await expect(page, "the setup offers to carry on", shows(id(page, "spot-on-start").getByText("Carry on", { exact: true })));
   await id(page, "spot-on-start").click();
   await expect(page, "it carries on at clue 2", page.waitForFunction(() => document.querySelector('[data-testid="spot-on-turn-count"]')?.textContent?.trim() === "Clue 2 of 4").then(() => true, () => false));
   await expect(page, `with ${second} again`, Promise.resolve((await text(page, "spot-on-pass-name")) === second));
@@ -242,8 +275,7 @@ await run("teams", { viewport: { width: 390, height: 844 }, hasTouch: true, isMo
     if (n > 2) await advance(page, "spot-on-next");
     await advance(page, "spot-on-show");
     await advance(page, "spot-on-hide");
-    await advance(page, "spot-on-start-guess");
-    await advance(page, "spot-on-lock");
+    await holdLock(page);
     await advance(page, "spot-on-call-right");
     await id(page, "spot-on-step-reveal").waitFor();
   }
@@ -262,8 +294,7 @@ await run("teams", { viewport: { width: 390, height: 844 }, hasTouch: true, isMo
   await id(page, "spot-on-start").click();
   await advance(page, "spot-on-show");
   await advance(page, "spot-on-hide");
-  await advance(page, "spot-on-start-guess");
-  await advance(page, "spot-on-lock");
+  await holdLock(page);
   await expect(page, "with the bonus off, Lock it in goes straight to the reveal", shows(id(page, "spot-on-step-reveal")));
   await expect(page, "and no call result", Promise.resolve((await id(page, "spot-on-call-result").count()) === 0));
 });
@@ -285,7 +316,7 @@ for (const error of pageErrors) failures.push(`page error: ${error}`);
 for (const failure of failures) console.log(`✘ ${failure}`);
 console.log(
   failures.length === 0
-    ? "Spot On: the row opens it; one player can't start; a turn goes pass, secret, hidden, guess (dragged), reveal; a new pair once; leaving asks; Teams mode switches teams, calls left or right, scores a lap to a winner, and the bonus off skips the call."
+    ? "Spot On: the row opens it; one player can't start; a turn goes pass, secret, then straight to the dial (turned) with the clue banner, Lock it in held 3 seconds (let go early, it asks again), reveal; a new scale once; leaving asks; Teams mode switches teams, calls left or right, scores a lap to a winner, and the bonus off skips the call."
     : `${failures.length} check(s) failed.`
 );
 process.exit(failures.length === 0 ? 0 : 1);

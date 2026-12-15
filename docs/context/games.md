@@ -74,9 +74,17 @@ _Avoid_: category, pack
 **Spot On**:
 The party game where the clue-giver alone sees a secret spot on a scale
 between two words (Cold to Hot), hides it, says a clue and passes the phone;
-the others set the needle where they think the spot is. `spot-on` in ids,
-`spotOn` in code. Everyone plays together, or two teams take turns.
-_Avoid_: Wavelength (a board game's name), dial (in copy)
+the others turn the dial's needle to where they think the spot is, and hold
+Lock it in for 3 seconds. `spot-on` in ids, `spotOn` in code. Everyone plays
+together, or two teams take turns.
+_Avoid_: Wavelength (a board game's name)
+
+**Dial** (Spot On):
+The half circle the scale is drawn on, like a speedometer: the left word's
+end at the left foot, the right word's at the right, its words in coloured
+boxes under the two feet. The group turns its **needle** from the hub
+(Daniel, 15 Dec 2026: "make it a dial (semicircle)").
+_Avoid_: slider, wheel
 
 **Clue-giver** (Spot On):
 The player whose turn it is: the only one to see the spot. In Everyone mode
@@ -85,14 +93,15 @@ players take turns at its extra clues, so both teams give as many (Lap).
 _Avoid_: psychic, leader
 
 **Scale** (Spot On):
-The pair of words a turn is about, one at each end, and the bar between them
-from 0 to 100. About 80 bundled pairs; a pair doesn't come up twice in a
+The pair of words a turn is about, one at each end, and the dial between
+them from 0 to 100. About 80 bundled pairs; a pair doesn't come up twice in a
 sitting until every one has, and the clue-giver may swap it once a turn.
 _Avoid_: card, spectrum
 
 **Target** (Spot On):
-The bands round the secret spot: within 4 scores 4, within 12 scores 3,
-within 20 scores 2. Shown to the clue-giver, then hidden until the reveal.
+The bands round the secret spot: within 2 scores 4, within 7 scores 3,
+within 12 scores 2, five slices of 5 marks that cover a quarter of the dial.
+Shown to the clue-giver, then hidden until the reveal.
 _Avoid_: zone (in copy)
 
 **Lap** (Spot On):

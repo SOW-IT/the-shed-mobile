@@ -46,6 +46,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { FocusedStatusBar } from "./FocusedStatusBar";
 import { feel, partySoundStore } from "./partyFeel";
 import { SpotOnDial } from "./SpotOnDial";
+import { SpotOnHold } from "./SpotOnHold";
 import { spotOnColours as c } from "./spotOnColours";
 import { type BackGuard, useLeaveAsk } from "./useLeaveAsk";
 
@@ -77,8 +78,13 @@ const useStored = <T,>(store: { subscribe: (fn: () => void) => () => void; get: 
 /** How long a turn's new step ignores taps, so a double tap doesn't carry on through it. */
 const STEP_TAP_GUARD_MS = 600;
 
-/** Where a turn is: the hand-off to the clue-giver, their secret look, the cover, the guess, the other team's call, the reveal. */
-type TurnStep = "pass" | "secret" | "clue" | "guess" | "call" | "reveal";
+/**
+ * Where a turn is: the hand-off to the clue-giver, their secret look, the
+ * guess, the other team's call, the reveal. "Hide it" goes straight to the
+ * guess: the clue-giver says the clue and passes the phone, and the group
+ * turns the dial with no button between (Daniel, 15 Dec 2026).
+ */
+type TurnStep = "pass" | "secret" | "guess" | "call" | "reveal";
 
 type Turn = {
   kind: "turn";
@@ -89,7 +95,9 @@ type Turn = {
   spot: number;
   step: TurnStep;
   guess: number;
-  /** Whether this turn's one "New pair" has been used. */
+  /** Whether the dial has been turned this turn: until it is, the guess shows the clue-giver's "say your clue" banner. */
+  moved: boolean;
+  /** Whether this turn's one "New scale" has been used. */
   skipped: boolean;
   call: SpotOnCall | null;
   /** Once revealed: the points and whether the call was right. */
@@ -101,8 +109,8 @@ type Turn = {
 type Stage = { kind: "setup" } | Turn | { kind: "scores"; mode: SpotOnMode };
 
 /** Test builds only: Spot On opened on a still moment, for screenshots. */
-type SpotOnPreview = "secret" | "guess" | "call" | "reveal" | "scores" | "team-scores";
-const PREVIEWS: readonly SpotOnPreview[] = ["secret", "guess", "call", "reveal", "scores", "team-scores"];
+type SpotOnPreview = "pass" | "secret" | "hidden" | "guess" | "call" | "reveal" | "scores" | "team-scores";
+const PREVIEWS: readonly SpotOnPreview[] = ["pass", "secret", "hidden", "guess", "call", "reveal", "scores", "team-scores"];
 export const isSpotOnPreview = (value: string): value is SpotOnPreview => (PREVIEWS as readonly string[]).includes(value);
 
 const PREVIEW_PLAYERS: SpotOnPlayer[] = [
@@ -117,10 +125,10 @@ const previewStage = (preview: SpotOnPreview | undefined): Stage => {
   if (!preview) return { kind: "setup" };
   if (preview === "scores") return { kind: "scores", mode: "everyone" };
   if (preview === "team-scores") return { kind: "scores", mode: "teams" };
-  const step: TurnStep = preview;
-  // The reveal is a bullseye, to show its rings; the others any spot.
-  const guess = 58;
-  const spot = preview === "reveal" ? 60 : 64;
+  const step: TurnStep = preview === "hidden" ? "guess" : preview;
+  // The reveal is a bullseye; the others any spot.
+  const guess = preview === "hidden" ? 50 : 58;
+  const spot = preview === "reveal" ? 59 : 64;
   return {
     kind: "turn",
     order: [0, 1, 2, 3],
@@ -129,6 +137,7 @@ const previewStage = (preview: SpotOnPreview | undefined): Stage => {
     spot,
     step,
     guess,
+    moved: preview !== "hidden",
     skipped: false,
     call: preview === "reveal" ? "right" : null,
     result: preview === "reveal" ? { points: pointsFor(spot, guess), callRight: callIsRight(spot, guess, "right") } : null,
@@ -140,7 +149,7 @@ const previewStage = (preview: SpotOnPreview | undefined): Stage => {
  * Spot On: a party game for a room around one phone. The clue-giver alone
  * sees a secret spot on a scale between two words, hides it, says a clue
  * and passes the phone; the group sets the needle where they think the spot
- * is. Within 4 scores 4, within 12 scores 3, within 20 scores 2. Everyone
+ * is. Within 2 scores 4, within 7 scores 3, within 12 scores 2. Everyone
  * plays together, or two teams take turns, the other team calling left or
  * right for a point. Played without a connection: the pairs come with the app.
  */
@@ -185,7 +194,7 @@ export const SpotOnGame = ({ onExit, guard, preview }: { onExit: () => void; gua
     const last = SPOT_ON_PAIRS.find((pair) => pairKey(pair) === seen.at(-1));
     const pair = nextPair(SPOT_ON_PAIRS, seen, newSeed(), last);
     setUsed([...seen, pairKey(pair)]);
-    return { kind: "turn", order, at, pair, spot: secretSpot(newSeed()), step: "pass", guess: 50, skipped: false, call: null, result: null, mode: lapMode };
+    return { kind: "turn", order, at, pair, spot: secretSpot(newSeed()), step: "pass", guess: 50, moved: false, skipped: false, call: null, result: null, mode: lapMode };
   };
 
   const startLap = () => {
@@ -246,9 +255,8 @@ export const SpotOnGame = ({ onExit, guard, preview }: { onExit: () => void; gua
             setStage({ ...stage, pair, skipped: true });
           }}
           onShow={() => setStage({ ...stage, step: "secret" })}
-          onHide={() => setStage({ ...stage, step: "clue" })}
-          onGuessing={() => setStage({ ...stage, step: "guess" })}
-          onGuess={(guess) => setStage({ ...stage, guess })}
+          onHide={() => setStage({ ...stage, step: "guess" })}
+          onGuess={(guess) => setStage({ ...stage, guess, moved: true })}
           onLock={() => (stage.mode === "teams" && bonus ? setStage({ ...stage, step: "call" }) : reveal(stage, null))}
           onCall={(call) => reveal(stage, call)}
           onNext={() => afterTurn(stage)}
@@ -272,8 +280,7 @@ export const SpotOnGame = ({ onExit, guard, preview }: { onExit: () => void; gua
           onPlayers={changePlayers}
           onMode={changeMode}
           scored={scored}
-          resume={paused?.mode === mode ? (players[paused.order[paused.at]]?.name ?? null) : null}
-          next={players[lapOrder(players, mode, laps)[0] ?? 0]?.name ?? ""}
+          resume={paused?.mode === mode}
           onBonus={setBonus}
           onSound={setSound}
           onStart={startLap}
@@ -319,7 +326,6 @@ const Setup = ({
   onBack,
   scored,
   resume,
-  next,
 }: {
   players: SpotOnPlayer[];
   mode: SpotOnMode;
@@ -327,10 +333,8 @@ const Setup = ({
   sound: boolean;
   /** Whether anyone has points this sitting (a mode switch starts them again). */
   scored: boolean;
-  /** Who gives the next clue of a lap that was left mid-way, or null. */
-  resume: string | null;
-  /** Who gives the first clue of a new lap. */
-  next: string;
+  /** Whether Start carries on a lap that was left mid-way. */
+  resume: boolean;
   onPlayers: (players: SpotOnPlayer[]) => void;
   onMode: (mode: SpotOnMode) => void;
   onBonus: (on: boolean) => void;
@@ -359,7 +363,7 @@ const Setup = ({
             style={({ pressed }) => [styles.start, { backgroundColor: blocked ? t.ghost : t.primary }, pressed && styles.pressed]}
           >
             <Text style={[styles.startText, { color: blocked ? t.muted : t.onPrimary }]} numberOfLines={1}>
-              {blocked ?? (resume ? `Carry on: ${resume} gives the next clue` : `Start: ${next} gives the first clue`)}
+              {blocked ?? (resume ? "Carry on" : "Start")}
             </Text>
           </Pressable>
         </View>
@@ -368,10 +372,10 @@ const Setup = ({
       <View style={styles.page} testID="spot-on-setup">
         <View style={[styles.hero, { backgroundColor: c.play }]}>
           <Text style={styles.heroTitle}>How to play</Text>
-          <SpotOnDial pair={["Cold", "Hot"]} spot={66} guess={60} />
-          <HowLine n={1}>The clue-giver alone sees where the secret spot is, then hides it.</HowLine>
+          <SpotOnDial pair={["Cold", "Hot"]} spot={66} guess={64} small />
+          <HowLine n={1}>The clue-giver alone sees the secret spot, then hides it.</HowLine>
           <HowLine n={2}>They say a clue, like &quot;soup&quot;, and pass the phone.</HowLine>
-          <HowLine n={3}>Everyone else moves the needle to where they think the spot is. Closer scores more: 4, 3 or 2.</HowLine>
+          <HowLine n={3}>Everyone else turns the dial to the spot. Closer scores more: 4, 3 or 2.</HowLine>
         </View>
 
         <View style={[styles.segment, { backgroundColor: t.ghost }]} accessibilityRole="radiogroup">
@@ -596,7 +600,6 @@ const TurnScreen = ({
   onSkip,
   onShow,
   onHide,
-  onGuessing,
   onGuess,
   onLock,
   onCall,
@@ -612,7 +615,6 @@ const TurnScreen = ({
   onSkip: () => void;
   onShow: () => void;
   onHide: () => void;
-  onGuessing: () => void;
   onGuess: (guess: number) => void;
   onLock: () => void;
   onCall: (call: SpotOnCall) => void;
@@ -635,6 +637,15 @@ const TurnScreen = ({
     (...args: A) => {
       if (Date.now() - openedAt.current >= STEP_TAP_GUARD_MS) action(...args);
     };
+  // How far Lock it in has been held (the hold's bar and the dial's gold ring), and whether it is held now: the dial stays still under it.
+  const [progress] = useState(() => new Animated.Value(0));
+  const stepKey = `${turn.at}-${turn.step}`;
+  const [heldAt, setHeldAt] = useState<string | null>(null);
+  const holding = heldAt === stepKey;
+  const setHolding = (on: boolean) => setHeldAt(on ? stepKey : null);
+  useEffect(() => {
+    progress.setValue(0);
+  }, [stepKey, progress]);
   const giver = players[turn.order[turn.at]] ?? players[0];
   const name = giver?.name ?? "";
   const team = giver?.team ?? 0;
@@ -646,13 +657,11 @@ const TurnScreen = ({
       ? c.secret
       : turn.step === "pass"
         ? c.cover
-        : turn.step === "clue"
-          ? c.hidden
-          : teamsMode && turn.step === "guess"
-            ? c.teamDark[team]
-            : teamsMode && turn.step === "call"
-              ? c.teamDark[other]
-              : c.play;
+        : teamsMode && turn.step === "guess"
+          ? c.teamDark[team]
+          : teamsMode && turn.step === "call"
+            ? c.teamDark[other]
+            : c.play;
   const nextGiver = turn.at + 1 < turn.order.length ? players[turn.order[turn.at + 1]]?.name : undefined;
 
   const body = (() => {
@@ -667,18 +676,14 @@ const TurnScreen = ({
               </Text>
               {teamsMode ? <TeamBadge team={team} /> : null}
               <Text style={styles.note}>Only {name} looks at the next screen.</Text>
-              <View style={styles.pairCard}>
-                <Text style={styles.pairLabel}>This turn&apos;s scale</Text>
-                <Text style={styles.pairText} testID="spot-on-pair">
-                  {turn.pair[0]} ↔ {turn.pair[1]}
-                </Text>
-                {turn.skipped ? null : (
-                  <Pressable onPress={once(onSkip)} accessibilityRole="button" testID="spot-on-new-pair" style={({ pressed }) => [styles.pill, pressed && styles.pressed]}>
-                    <Ionicons name="refresh" size={16} color={c.word} />
-                    <Text style={styles.pillText}>New pair (once a turn)</Text>
-                  </Pressable>
-                )}
-              </View>
+              {/* This turn's scale, its words in their boxes, with the spot covered until they ask for it. */}
+              <SpotOnDial pair={turn.pair} spot={turn.spot} hidden />
+              {turn.skipped ? null : (
+                <Pressable onPress={once(onSkip)} accessibilityRole="button" testID="spot-on-new-pair" style={({ pressed }) => [styles.pill, pressed && styles.pressed]}>
+                  <Ionicons name="refresh" size={16} color={c.word} />
+                  <Text style={styles.pillText}>New scale (once a turn)</Text>
+                </Pressable>
+              )}
             </View>
             <BigButton label={`I'm ${name}: show me the spot`} icon="eye" onPress={once(onShow)} testID="spot-on-show" />
           </>
@@ -694,36 +699,40 @@ const TurnScreen = ({
               <Text style={styles.headline}>Give a clue for the 4</Text>
               <SpotOnDial pair={turn.pair} spot={turn.spot} tellSpot />
               <Text style={styles.rule} testID="spot-on-rule">
-                One word or short phrase. No numbers, no pointing, no words from the scale.
+                One word or a short phrase.{"\n"}No numbers, pointing or scale words.
               </Text>
             </View>
             <BigButton label="Hide it" icon="eye-off" onPress={once(onHide)} testID="spot-on-hide" />
-          </>
-        );
-      case "clue":
-        return (
-          <>
-            <View style={styles.middle}>
-              <Ionicons name="chatbubble-ellipses" size={64} color={c.button} />
-              <Text style={styles.headline} testID="spot-on-say-clue">
-                Say your clue, then pass the phone
-              </Text>
-              <Text style={styles.note}>{teamsMode ? `to ${TEAM_NAMES[team]}.` : "to everyone else."} The spot is hidden now.</Text>
-              <SpotOnDial pair={turn.pair} />
-            </View>
-            <BigButton label={teamsMode ? `${TEAM_NAMES[team]}: start guessing` : "Start guessing"} icon="hand-left" onPress={once(onGuessing)} testID="spot-on-start-guess" />
           </>
         );
       case "guess":
         return (
           <>
             <View style={styles.middle}>
-              {teamsMode ? <TeamBadge team={team} /> : <Text style={styles.kicker}>Everyone guesses</Text>}
-              <Text style={styles.headline}>Where is {name}&apos;s spot?</Text>
-              <SpotOnDial pair={turn.pair} guess={turn.guess} onGuess={onGuess} keys={!asking} />
-              <Text style={styles.note}>Drag the needle and agree on one spot. {name} stays quiet!</Text>
+              {teamsMode ? <TeamBadge team={team} /> : null}
+              {/* The banner and the question share one slot, so the dial doesn't move when the banner goes. */}
+              <View style={styles.slot}>
+                {turn.moved ? (
+                  <Text style={styles.headline} numberOfLines={2}>
+                    Where is {name}&apos;s spot?
+                  </Text>
+                ) : (
+                  <View style={styles.banner} testID="spot-on-say-clue">
+                    <Ionicons name="chatbubble" size={22} color={c.onButton} />
+                    <View style={styles.grow}>
+                      <Text style={styles.bannerTitle}>{name}: say your clue</Text>
+                      <Text style={styles.bannerText}>Then pass the phone{teamsMode ? ` to ${TEAM_NAMES[team]}` : ""}. This hides once the dial moves.</Text>
+                    </View>
+                  </View>
+                )}
+              </View>
+              <SpotOnDial pair={turn.pair} guess={turn.guess} onGuess={holding ? undefined : onGuess} keys={!asking && !holding} hold={progress} />
+              <Text style={styles.note}>
+                Turn the dial and agree on one spot.{"\n"}
+                {name} stays quiet!
+              </Text>
             </View>
-            <BigButton label="Lock it in" icon="lock-closed" onPress={once(onLock)} testID="spot-on-lock" />
+            <SpotOnHold key={turn.at} progress={progress} onLock={onLock} onHolding={setHolding} keys={!asking} />
           </>
         );
       case "call":
@@ -753,14 +762,11 @@ const TurnScreen = ({
                   {points === BULLSEYE ? "Spot on!" : points === 0 ? "Missed it" : points === 3 ? "So close!" : "Not bad!"}
                 </Text>
                 <Text style={styles.resultPoints} testID="spot-on-result-points">
-                  {points === 0 ? "No points" : `+${pointCount(points)}`}
+                  {points === 0 ? "No points" : `+${pointCount(points)} for ${name}`}
                 </Text>
               </Pop>
-              <Text style={styles.note}>
-                {name}&apos;s clue{teamsMode ? `, ${TEAM_NAMES[team]}'s guess` : ""}
-              </Text>
-              {/* Its own key, so it mounts afresh and the bands slide in: otherwise React keeps the guess step's dial. */}
-              <SpotOnDial key="reveal" pair={turn.pair} spot={turn.spot} guess={turn.guess} revealing celebrate={points === BULLSEYE} />
+              {/* Its own key, so it mounts afresh and the bands fade in: otherwise React keeps the guess step's dial. */}
+              <SpotOnDial key="reveal" pair={turn.pair} spot={turn.spot} guess={turn.guess} revealing />
               {turn.call ? (
                 <Text style={[styles.callResult, { color: turn.result?.callRight ? c.right : c.hint }]} testID="spot-on-call-result">
                   {TEAM_NAMES[other]} said {turn.call}.{" "}
@@ -1016,9 +1022,11 @@ const styles = StyleSheet.create({
   rule: { fontSize: 14, lineHeight: 20, fontWeight: "700", color: c.hint, textAlign: "center", paddingHorizontal: 12, paddingVertical: 10, borderRadius: 12, backgroundColor: c.chip, overflow: "hidden" },
   secretTag: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 14, backgroundColor: c.chip },
   secretTagText: { fontFamily: fonts.display, fontSize: 14, color: c.word },
-  pairCard: { alignSelf: "stretch", alignItems: "center", gap: 6, padding: 14, borderRadius: 18, backgroundColor: c.chip, marginTop: 8 },
-  pairLabel: { fontSize: 12.5, fontWeight: "700", color: c.faint, textTransform: "uppercase", letterSpacing: 0.6 },
-  pairText: { fontFamily: fonts.display, fontSize: 20, color: c.word, textAlign: "center" },
+  /** The guess's heading slot: the banner or the question, the same height either way. */
+  slot: { alignSelf: "stretch", minHeight: 76, justifyContent: "center" },
+  banner: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 76, paddingHorizontal: 16, paddingVertical: 10, borderRadius: 18, backgroundColor: c.button },
+  bannerTitle: { fontFamily: fonts.display, fontSize: 19, lineHeight: 23, color: c.onButton },
+  bannerText: { fontSize: 13.5, lineHeight: 18, fontWeight: "600", color: c.onButton },
   bigButton: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 10, minHeight: 60, paddingHorizontal: 20, borderRadius: 30, backgroundColor: c.button },
   bigButtonText: { flexShrink: 1, fontFamily: fonts.display, fontSize: 19, color: c.onButton },
   callRow: { flexDirection: "row", gap: 12 },
