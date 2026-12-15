@@ -10,14 +10,18 @@ import {
   planSweep,
   planRun,
   planVerification,
+  readFeatureMap,
   resolveRoutes,
   routeSlug,
   splitGlob,
   SWEEP_TOOLING,
   touchesNativeCode,
+  withPrefixedChecks,
 } from "./verifyPlan.mjs";
 
-const realMap = JSON.parse(readFileSync(new URL("../verify/feature-map.json", import.meta.url), "utf8"));
+// As written, and as verify reads it: each area's checkPrefixes filled in from the check files.
+const writtenMap = JSON.parse(readFileSync(new URL("../verify/feature-map.json", import.meta.url), "utf8"));
+const realMap = readFeatureMap();
 
 const map = {
   static: ["**/*.md", "**/*.test.ts"],
@@ -162,6 +166,55 @@ describe("splitGlob", () => {
   });
 });
 
+describe("checks an area takes by name", () => {
+  const areas = {
+    games: { files: [], routes: [], checks: ["hop"] },
+    plains: { files: [], routes: [], checks: ["person-card"], checkPrefixes: ["plains-"] },
+    world: { files: [], routes: [], checkPrefixes: ["plains-", "world-"] },
+  };
+  const resolved = withPrefixedChecks({ ...map, areas }, ["plains-ruins", "hop", "world-nap", "plains-beach", "person-card", "plainsong", "plains-beach"]);
+
+  test("come after the ones it lists, by name, once each", () => {
+    expect(resolved.areas.plains.checks).toEqual(["person-card", "plains-beach", "plains-ruins"]);
+    expect(resolved.areas.world.checks).toEqual(["plains-beach", "plains-ruins", "world-nap"]);
+  });
+
+  test("an area with no prefix keeps exactly its list", () => {
+    expect(resolved.areas.games).toBe(areas.games);
+  });
+
+  test("a check an area lists stays where the list has it", () => {
+    const listed = withPrefixedChecks({ ...map, areas: { plains: { ...areas.plains, checks: ["plains-ruins", "person-card"] } } }, ["plains-beach", "plains-ruins"]);
+    expect(listed.areas.plains.checks).toEqual(["plains-ruins", "person-card", "plains-beach"]);
+  });
+
+  test("the checked-in map: a new plains-* check joins the Plains and the World with no edit to the map", () => {
+    const files = readdirSync(new URL("../verify/checks/", import.meta.url));
+    const before = withPrefixedChecks(writtenMap, files.map((file) => file.split(".")[0]));
+    const after = withPrefixedChecks(writtenMap, [...files, "plains-not-written-yet.web.mjs"].map((file) => file.split(".")[0]));
+    for (const area of ["plains", "world"]) {
+      expect(before.areas[area].checks, area).not.toContain("plains-not-written-yet");
+      expect(after.areas[area].checks, area).toContain("plains-not-written-yet");
+    }
+    expect(before).toEqual(realMap);
+  });
+
+  test("the checked-in map lists no check that one of its area's prefixes already takes", () => {
+    // Listed too, the next PR copies the line and the two lists conflict again.
+    const twice = Object.entries(writtenMap.areas).flatMap(([name, area]) =>
+      (area.checks ?? []).filter((check) => (area.checkPrefixes ?? []).some((prefix) => check.startsWith(prefix))).map((check) => `${name}: ${check}`),
+    );
+    expect(twice).toEqual([]);
+  });
+
+  test("every check file is in some area of the map verify reads", () => {
+    const names = [...new Set(readdirSync(new URL("../verify/checks/", import.meta.url), { withFileTypes: true }).filter((entry) => entry.isFile()).map((entry) => entry.name.split(".")[0]))];
+    const placed = new Set(Object.values(realMap.areas).flatMap((area) => area.checks ?? []));
+    expect(names.length).toBeGreaterThan(100);
+    expect(names.filter((name) => !placed.has(name))).toEqual([]);
+  });
+});
+
 describe("the checked-in feature map", () => {
   test("an area narrows only areas that exist, and every game's check stays in some area", () => {
     for (const [name, area] of Object.entries(realMap.areas)) {
@@ -177,6 +230,7 @@ describe("the checked-in feature map", () => {
     }
     // The World still runs the Plains checks: a World change can break the way in.
     const plains = realMap.areas.plains.checks;
+    expect(plains.filter((name) => name.startsWith("plains-")).length).toBeGreaterThanOrEqual(60);
     expect(plains.filter((name) => !realMap.areas.world.checks.includes(name))).toEqual([]);
     expect(planVerification({ changed: ["src/world/Garden.tsx"], map: realMap }).areas).toEqual(["world"]);
     // The app's own images, fonts and sounds are still core.

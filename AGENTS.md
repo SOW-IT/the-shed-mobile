@@ -175,7 +175,10 @@ released app working: `CODING_STANDARDS.md`, "Released apps keep working".
 The nightly review looks back over the day's merges for what review missed,
 per `.claude/skills/review-retro/SKILL.md`: `node scripts/review-retro.mjs
 --days 1` lists big PRs merged unreviewed, fix PRs that went back over
-another recent PR's lines, and unanswered review threads. Patterns become gates (a CI check or lint rule) in one PR. The
+another recent PR's lines, and unanswered review threads. `node
+scripts/ci-retro.mjs --days 7` is the CI half: runner-minutes by job, the
+checks that failed on a commit that also passed them, what reruns cost, and
+the files that conflict when `main` is merged into a PR. Patterns become gates (a CI check or lint rule) in one PR. The
 first retro (#582 to #666) is how the CodeRabbit section above came about
 (#668), with a Backend first check that the joint release has since retired.
 

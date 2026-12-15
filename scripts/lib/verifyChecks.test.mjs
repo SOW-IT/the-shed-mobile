@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
 import { blocking, describeChecks, parseQuarantine, runChecks, verdictOf, warmUpFor } from "./verifyChecks.mjs";
+import { readFeatureMap } from "./verifyPlan.mjs";
 
 const checks = ["a", "b", "c"].map((name) => ({ name, file: `${name}.yaml` }));
 // A clock that moves on by `step` seconds each time it's read.
@@ -143,7 +144,7 @@ describe("warmUpFor", () => {
   });
 
   test("the real map builds the World for the checks that open it", () => {
-    const real = JSON.parse(readFileSync(new URL("../verify/feature-map.json", import.meta.url), "utf8"));
+    const real = readFeatureMap();
     for (const name of ["arcade-podium", "mahjong", "outfits"]) expect(warmUpFor(named(name), real).routes).toContain("/world");
   });
 });
