@@ -314,6 +314,28 @@ const GameCard = ({ card, style }: { card: Card; style?: object | null }) => {
   );
 };
 
+/**
+ * The party games, in the order they're listed: played by a room around one
+ * phone, offline. Each has its own screen at /games/<id>. A new one listed
+ * here shows in the Games list and the World's arcade alike.
+ */
+export const PARTY_GAMES = [
+  {
+    id: "guess",
+    icon: "chatbubbles",
+    title: "Guess!",
+    detail: "Hold the phone to your forehead while everyone gives clues. For a room, offline.",
+  },
+  {
+    id: "spot-on",
+    icon: "locate",
+    title: "Spot On",
+    detail: "One player hides a secret spot on a scale and gives a clue. Everyone else finds it. For a room, offline.",
+  },
+] as const satisfies readonly { id: string; icon: keyof typeof Ionicons.glyphMap; title: string; detail: string }[];
+
+export type PartyGame = (typeof PARTY_GAMES)[number]["id"];
+
 /** Pairs, for a grid of two a row; an odd last card keeps a gap beside it rather than stretching. */
 const pairs = <T,>(items: readonly T[]): T[][] =>
   items.reduce<T[][]>((rows, item, i) => (i % 2 === 0 ? [...rows, [item]] : [...rows.slice(0, -1), [...rows[rows.length - 1], item]]), []);
@@ -326,8 +348,7 @@ export const GameRows = ({
   onOpen,
   onGarden,
   onCafe,
-  onGuess,
-  onSpotOn,
+  onParty,
   online,
   nameOf = shortName,
   rowStyle,
@@ -336,10 +357,8 @@ export const GameRows = ({
   onGarden?: () => void;
   /** Opens Café Games (two players on one phone); left out over the World, whose Café has its own tables. */
   onCafe?: () => void;
-  /** Opens Guess!, the forehead word game for a room; left out over the World, like Café Games. */
-  onGuess?: () => void;
-  /** Opens Spot On, the party game of guessing a secret spot on a scale; left out with Guess!. */
-  onSpotOn?: () => void;
+  /** Opens a party game (Guess!, Spot On): in the Games list and the World's arcade, not where it's left out. */
+  onParty?: (game: PartyGame) => void;
   online?: number;
   /** How players' names show: the World's Names setting. */
   nameOf?: (name: string) => string;
@@ -392,32 +411,26 @@ export const GameRows = ({
           {row.length === 1 ? <View style={styles.cardSlot} /> : null}
         </View>
       ))}
-      {onGuess ? (
+      {onParty ? (
         // Party games get their own section: played by a room around one phone, offline, with no leaderboard.
         <Animated.View style={[styles.section, rowStyle?.(lead + cards.length)]}>
           <Text style={styles.sectionTitle} accessibilityRole="header" testID="games-party-header">
             Party games
           </Text>
-          <MenuRow
-            icon="chatbubbles"
-            title="Guess!"
-            detail="Hold the phone to your forehead while everyone gives clues. For a room, offline."
-            onPress={onGuess}
-            testID="games-open-guess"
-          />
-          {onSpotOn ? (
+          {PARTY_GAMES.map((party) => (
             <MenuRow
-              icon="locate"
-              title="Spot On"
-              detail="One player hides a secret spot on a scale and gives a clue. Everyone else finds it. For a room, offline."
-              onPress={onSpotOn}
-              testID="games-open-spot-on"
+              key={party.id}
+              icon={party.icon}
+              title={party.title}
+              detail={party.detail}
+              onPress={() => onParty(party.id)}
+              testID={`games-open-${party.id}`}
             />
-          ) : null}
+          ))}
         </Animated.View>
       ) : null}
       {waiting > 0 && !signedOut ? (
-        <Animated.View style={rowStyle?.(lead + cards.length + (onGuess ? 1 : 0))}>
+        <Animated.View style={rowStyle?.(lead + cards.length + (onParty ? 1 : 0))}>
           <Text style={styles.waiting}>
             {waiting === 1 ? "A score is" : `${waiting} scores are`} saved on this device, waiting to go on the leaderboard
             when you&apos;re online and signed in.
@@ -449,7 +462,7 @@ export const GamesMenu = ({
   board: heldBoard,
   onBoard,
 }: {
-  onOpen: (target: GameId | "cafe" | "guess" | "spot-on") => void;
+  onOpen: (target: GameId | "cafe" | PartyGame) => void;
   onBack?: () => void;
   intro?: ReactNode;
   /** Opens the World; left out where it can't open (offline). */
@@ -516,7 +529,7 @@ export const GamesMenu = ({
         {signedOut ? <GuestSignIn /> : null}
         <View style={[styles.panel, blurBehind]}>
           <GamesPanelHeader title="Games" />
-          <GameRows onOpen={onOpen} onGarden={garden} onCafe={() => onOpen("cafe")} onGuess={() => onOpen("guess")} onSpotOn={() => onOpen("spot-on")} online={online} nameOf={nameOf} />
+          <GameRows onOpen={onOpen} onGarden={garden} onCafe={() => onOpen("cafe")} onParty={onOpen} online={online} nameOf={nameOf} />
         </View>
       </ScrollView>
       <OnlineBanner />

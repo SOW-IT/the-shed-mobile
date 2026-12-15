@@ -73,6 +73,7 @@ import { DuelCard } from "./DuelCard";
 import { CoinsPanel, useCoins } from "./Coins";
 import { CoinCounter } from "@/components/games/CoinCounter";
 import { useAnyWayUp, useLandscape } from "@/components/games/landscape";
+import type { PartyGame } from "@/components/games/GamesMenu";
 import type { GameId } from "@shared/games";
 import { ArcadePanel, type ArcadeView } from "./ArcadePanel";
 import { arcadeStep, AWAY_FROM_ARCADE } from "./arcadeReach";
@@ -341,8 +342,8 @@ export const WorldScreen = ({
   leaveAsked?: boolean;
   onStay: () => void;
   onLeave: () => void;
-  /** Goes into a game picked from the arcade panel. */
-  onGame: (game: GameId) => void;
+  /** Goes into a game picked from the arcade panel: an arcade game or a party game. */
+  onGame: (game: GameId | PartyGame) => void;
   onCalendar: () => void;
   onPraise: () => void;
   /** Opens an app link (a notification's) over the World, which waits. */
