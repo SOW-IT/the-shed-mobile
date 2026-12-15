@@ -28,7 +28,14 @@ const TRAIN_WITHIN_MS = 40_000;
 /** The warning (TRAIN_WARN_MS) and the pass (TRAIN_PASS_MS), and some over. */
 const PASSES_WITHIN_MS = 6_000;
 /** A cricket leaps at whoever is 2 to 5 units off (its move's minRange and triggerRange), every 3 to 5 s. */
-const LEAP_WITHIN_MS = 30_000;
+const LEAP_WITHIN_MS = 45_000;
+/** Close enough to strike a cricket. */
+const STRIKE_FROM = 1.8;
+const STRIKE_MS = 600;
+/** Steps back after a strike, about 3 units at the Warrior's walk. */
+const BACK_OFF_STEPS = 5;
+/** After a strike, a leap within its gap (3 to 5 s) and wind-up. */
+const LEAP_AFTER_STRIKE_MS = 7_000;
 const IN_GRATE = 0.2;
 const DRINK_BELOW_HP = 500;
 const POTION_KEY = "1";
@@ -121,30 +128,47 @@ try {
   await expect(page, `an eel in each grate (${eels.length} eels)`, eels.length === 4 && ground.drains.every((drain) => eelBy(eels, drain, IN_GRATE)));
   await page.screenshot({ path: `${OUT}/plains-metro-3.png` });
 
-  // Toward the nearest cricket until one leaps (its ring on the ground, then it lands).
+  // A cricket only leaps at whoever it chases, so: up to the nearest one, strike it, and step back out to 2 to 5 units
+  // (its leap's minRange and triggerRange), where it leaps (its ring on the ground, then it lands).
+  const nearestCricket = (now) =>
+    now.monsters
+      .filter((m) => m.kind === "track-cricket")
+      .sort((a, b) => Math.hypot(a.x - now.me.x, a.z - now.me.z) - Math.hypot(b.x - now.me.x, b.z - now.me.z))[0];
   const until = (await seen(page)).now + LEAP_WITHIN_MS;
   let leapt = false;
   while (!leapt && (await seen(page)).now < until) {
     const now = await seen(page);
-    if (now.monsters.some((m) => m.move === "leap")) {
+    if (now.leapt.length > 0) {
       leapt = true;
-      await page.screenshot({ path: `${OUT}/plains-metro-3-leap.png` });
       break;
     }
-    const cricket = now.monsters
-      .filter((m) => m.kind === "track-cricket")
-      .sort((a, b) => Math.hypot(a.x - now.me.x, a.z - now.me.z) - Math.hypot(b.x - now.me.x, b.z - now.me.z))[0];
-    if (cricket && Math.hypot(cricket.x - now.me.x, cricket.z - now.me.z) > 4) await stepWith(page, keysFor(cricket.x - now.me.x, cricket.z - now.me.z, NEAR / 2, minusZ));
-    else await page.waitForFunction((t) => window.seen.now >= t, now.now + STEP_MS).catch(() => {});
+    const cricket = nearestCricket(now);
+    if (!cricket) {
+      await page.waitForFunction((t) => window.seen.now >= t, now.now + STEP_MS).catch(() => {});
+      continue;
+    }
+    const dx = cricket.x - now.me.x;
+    const dz = cricket.z - now.me.z;
+    const off = Math.hypot(dx, dz);
+    if (off > STRIKE_FROM) await stepWith(page, keysFor(dx, dz, NEAR / 2, minusZ));
+    else {
+      // Strike it, then back off the way it came at us.
+      await page.keyboard.down("Space");
+      await page.waitForFunction((t) => window.seen.now >= t, now.now + STRIKE_MS).catch(() => {});
+      await page.keyboard.up("Space");
+      for (let step = 0; step < BACK_OFF_STEPS && (await seen(page)).leapt.length === 0; step++) await stepWith(page, keysFor(-dx, -dz, NEAR / 2, minusZ));
+      await page.waitForFunction(() => window.seen.leapt.length > 0, null, { timeout: LEAP_AFTER_STRIKE_MS }).catch(() => {});
+    }
   }
+  if (leapt) await page.screenshot({ path: `${OUT}/plains-metro-3-leap.png` });
   await expect(page, "a track cricket leapt at the Warrior", leapt);
 
   // Back to the platform by the way in, off the line, for a train.
   await expect(page, "walked back to the way in", walkTo(page, { x: ground.gates[0].x + 2, z: ground.gates[0].z }, minusZ));
-  const warned = await page
-    .waitForFunction(() => window.seen.trains["0"] !== undefined, null, { timeout: TRAIN_WITHIN_MS })
-    .then(() => true)
-    .catch(() => false);
+  // The crickets it struck still chase it: it waits drinking (stepWith drinks under DRINK_BELOW_HP), not just waiting.
+  const trainBy = (await seen(page)).now + TRAIN_WITHIN_MS;
+  while ((await seen(page)).trains["0"] === undefined && (await seen(page)).now < trainBy && !(await seen(page)).me.dead) await stepWith(page, []);
+  const warned = (await seen(page)).trains["0"] !== undefined;
   await expect(page, "a train on the line was warned of within 40 seconds", warned);
   if (warned) {
     await page.getByTestId("plains-signal-0-start-red").waitFor({ state: "attached" });
@@ -153,6 +177,8 @@ try {
     await page.getByTestId("plains-train-0").waitFor({ state: "attached", timeout: PASSES_WITHIN_MS });
     await page.screenshot({ path: `${OUT}/plains-metro-3-train.png` });
   }
+  await page.waitForFunction(() => window.seen.trains["0"] === undefined, null, { timeout: PASSES_WITHIN_MS }).catch(() => {});
+  await expect(page, "the Warrior is still standing at the end (it drank while monsters chased it)", (await seen(page)).me.dead === false);
   // Ends here, in The Metro 3, so the World keeps the fighter here for the next run.
 } catch (error) {
   failures.push(failureLine(error));
