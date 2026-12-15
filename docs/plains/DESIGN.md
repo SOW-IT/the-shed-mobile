@@ -551,6 +551,13 @@ After round 5 the draw loop still called `setView` 60 times a second on the hook
 - A tree's fade is worked out in the scene and handed to the tree as a number, so a tree re-renders only when its fade changes.
 - The swoosh follows the swinger instead of staying where the swing began. Swinging locks movement, so it only differs when a push lands mid-swing.
 
+**Repeatable renderer comparison.** The E2E field plays the same walk and fight on each build. It uses the game’s field renderer with scripted positions and hit times. After three seconds of warmup it measures two six-second laps. The fight adds 16 moving monsters, 15 swings and a lock that moves every three swings. It excludes room traffic, input handling and the live HUD. Keep the fixture and driver identical on both builds.
+
+- On a production E2E web export, run `node scripts/plains-perf.mjs crowd --dir <export> --cpu 12 --runs 3 --out <folder>`. The browser runs at 844 × 390 with a 2× device scale. The CPU slowdown stresses JS and does not model a specific phone.
+- With the iPhone 17 Pro simulator already running the checkout through Metro, use `node scripts/plains-perf.mjs ios-crowd --udid <id> --runs 3 --out <folder>` under the simulator lock. Keep the build mode and settings the same. The process samples include development overhead. Peak sampled RSS is the largest once-a-second resident size, not GPU memory or the iOS memory footprint.
+- Compare the median and range of each scene’s FPS and 95th percentile frame interval in `crowd.json`. These are intervals between JS animation callbacks. They do not count GPU draws or prove how often the display presented a frame. Inspect the screenshots for the ring and arrow.
+- For a separate live-room check use `web --person beginner --shots --motion no-preference` on the stack below. It walks across the map and steers round obstacles. Discard samples marked `valid: false`. The first entry may include a cold room start. Compare it separately from later entries. Avoid `--profile` for timings because the sampler adds overhead.
+
 **Measured** on a production web export, headless Chrome on this Mac, script time per frame, mean of three runs each (dev builds are no guide here: React's development build captures a stack for every element, which hid most of the gain). `node scripts/plains-perf.mjs stack --port <first> --web` starts a throwaway local backend, room and production export, and `node scripts/plains-perf.mjs web --base <url>` measures it (the retro of 7 Dec 2026 first measured the dev build and read no gain where there was one).
 
 | | Before (#765) | After |
@@ -2893,6 +2900,23 @@ Daniel's "go for it" to its round 1, 15 Dec 1:02pm. No new map, monster or skill
   Sunforged and the Sunfire staff; the card and both badges (the HUD's and the menu's) read 60, the points it can spend.
   Its iOS half is the same flow on the same seed.
 
+## Quest coins down 30% again (15 Dec 2026, `feat/quest-coins`)
+
+Daniel, 15 Dec: "lower the amount of coins you get from quests by 30%". The 10 Dec cut (#887) had already taken every
+quest to 70%, rounded down.
+
+- **Every quest's coins** (`QUESTS[quest].coins`) are 70% of what they were, rounded down as on 10 Dec, but never
+  below 1 for a quest that pays: More snail trouble keeps its 1. The three first quests of The Plains still pay none.
+  All 72 quests pay 446 coins (684 before, 35% less). Some follow-ups now pay the same as the quest before them (The
+  Forest 1 pays 2 / 2 / 2); the area tests name each one.
+- **The class quest** (`CLASS_QUEST_COINS`) pays 11 (17 before).
+- **Not quests, unchanged**: spoils, games, the arcade's re-win, and gifts.
+- **Coins already paid stay paid**, and a claimed quest is never paid again (`claimQuestFor` checks `doneAt`). An app
+  from before this change shows the old amount on the quest card and the class tab until it takes the update; Convex
+  pays the new one, and the "+N coins" that rises on a claim shows what was paid.
+- **Tests**: `shared/plainsCoins.test.ts` keeps each quest's coins before 10 Dec, before 15 Dec and now, and checks
+  every quest pays its 15 Dec amount times 0.7, rounded down, at least 1.
+
 ## The Metro 1 and its trains as built (15 Dec 2026, `feat/plains-metro-1`)
 
 PR 2 of `docs/plains/plans/metro.md`'s build plan: one map, one monster and the trains. The plan's "As built" notes say
@@ -2904,7 +2928,7 @@ where it differs.
   area" over them below Lv. 65; The Metro 1's own way out is the same stairs, up. 20 kills a minute at most, no trees.
 - **The tunnel rat** (Lv. 66, 17,000 HP, touch 135-151, 1,670 EXP): scurries (`gait: "scurry"`, a dash, a pause, a
   shorter dash, a sniff) and bites. Spoil: the Chewed ticket. Quests "Mind the gap" (15), "Rat run" (30) and "End of
-  the line" (48). Drops Railsteel (`gearDropsAt`, Lv. 65 up).
+  the line" (48), paying The Caverns 4's 11, 12 and 12 coins (after #971's cut). Drops Railsteel (`gearDropsAt`, Lv. 65 up).
 - **Trains** (`runTrains`, every step after the monsters move): one a track every 20 to 30 s (`nextTrainAt`, on the
   room's step), warned 2.5 s ahead and passing in 1 s. At the pass it hits once whoever stands in the lane: a fighter
   loses 20% of their most HP but never the last 1 (at 1 HP it takes nothing and shows no number, so a World map teleport isn't held), and is thrown straight out to open ground (`offTrack`) unless Rage
@@ -2929,7 +2953,8 @@ where it differs.
 - **Schema**: none. No Convex function added, removed or renamed; `metro1` joins `PLACES` and `PORTALS`.
 - **Checks**: `plains-metro` (web) walks a Lv. 66 Warrior down The Desert 3's stairs, waits on the line for a train,
   and sees the signals go red, the lane, the train, the HP it took and the throw off the line, then walks back up. Its
-  iOS half starts in The Metro 1 (the seed last saw that fighter there) and photographs it every 5 s for 35 s.
+  iOS half starts in The Metro 1 (seeded there, then signed out from there each run) and photographs it every 2.5 s
+  for 35 s, failing if the World puts it anywhere else.
 
 ## Next agent: start here
 

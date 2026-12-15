@@ -436,9 +436,9 @@ describe("Desert quests and spoils", () => {
       for (const id of ids) expect(new Set(questTargets(id).map(([kind]) => kind))).toEqual(new Set(PLAINS[map].monsters));
     }
     expect(DESERT.map((map) => questsOn(map).map((id) => QUESTS[id].coins))).toEqual([
-      [14, 14, 16],
-      [14, 16, 16],
-      [16, 16, 18],
+      [9, 9, 11],
+      [9, 11, 11],
+      [11, 11, 12],
     ]);
     expect(DESERT.map((map) => questsOn(map).map(questExp))).toEqual([
       [19410, 23290, 27950],

@@ -8,6 +8,27 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.150] - 2026-12-15
+
+### Changed
+- Plains quests pay 30% fewer SOW coins, rounded down, and never under 1 for a quest that pays; the class quest pays 11 coins (was 17). Coins already paid stay paid.
+
+## [2.17.149] - 2026-12-15
+
+### Changed
+- The Garden has patches of sunlight, a deeper pond with shimmering reflections and a lit Arcade cabinet. The World map's labels and zoom buttons stand out against the island.
+- Walking around the Garden on iOS is smoother when several people are moving.
+
+## [2.17.148] - 2026-12-15
+
+### Added
+- Games has its own entry in the menu, right under World, in the sidebar and the phone's menu, so signed-in people no longer need to tap the version number three times to find the games. The three taps still work.
+
+## [2.17.147] - 2026-12-15
+
+### Changed
+- In The Plains, only the monster you lock onto now updates the target ring and arrow each frame.
+
 ## [2.17.146] - 2026-12-15
 
 ### Added

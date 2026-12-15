@@ -1,0 +1,83 @@
+appId: au.org.sow.theshed
+---
+# Games in the drawer, right under World (Daniel, 15 Dec), signed in as the
+# admin: the top bar's menu opens the drawer, Games is below World and Admin
+# (the admin's next entry) below Games, and tapping Games opens the games list.
+# Maestro's below: proves the order, not that nothing sits between: that's
+# navMenu.test.ts and the web check nav-games, which reads the entries in turn
+# and covers the wide screen's sidebar.
+# The route screens before it leave every game they opened on the stack, over
+# the tabs, and a link to People opens under them. So the app starts afresh
+# from Metro (verify passes DEV_CLIENT_URL), as verify's relaunch after a
+# failed check does (scripts/lib/iosRelaunch.mjs).
+- stopApp
+- openLink: "${DEV_CLIENT_URL}"
+# A link opened while the bundle loads does nothing: open People until its top
+# bar shows, with the menu button (signed in) or Sign in.
+- repeat:
+    while:
+      notVisible: "Open menu.*|Sign in"
+    times: 12
+    commands:
+      - openLink: "theshedmobile://org"
+      - waitForAnimationToEnd:
+          timeout: 5000
+# The bar shows Sign in until the saved session has loaded: give it time before
+# reading Sign in as signed out, or a sign-in mid-restore can leave the app
+# signed out (iosRelaunch.mjs, 12 Dec 2026).
+- extendedWaitUntil:
+    visible:
+      id: top-bar-menu
+    timeout: 15000
+    optional: true
+- runFlow:
+    when:
+      visible: "Sign in"
+    commands:
+      - openLink: "theshedmobile://e2e-auth?email=sweep.admin%40sow.org.au&secret=verify-only-secret"
+      - waitForAnimationToEnd:
+          timeout: 8000
+      - repeat:
+          while:
+            notVisible:
+              id: top-bar-menu
+          times: 3
+          commands:
+            - openLink: "theshedmobile://org"
+            - waitForAnimationToEnd:
+                timeout: 5000
+- extendedWaitUntil:
+    visible:
+      id: top-bar-menu
+    timeout: 30000
+- tapOn:
+    id: top-bar-menu
+- extendedWaitUntil:
+    visible:
+      id: nav-item-games
+    timeout: 10000
+- waitForAnimationToEnd:
+    timeout: 3000
+- assertVisible:
+    id: nav-item-games
+    below:
+      id: nav-item-garden
+- assertVisible:
+    id: nav-item-admin
+    below:
+      id: nav-item-games
+- takeScreenshot: "${OUT}/nav-games-drawer"
+- tapOn:
+    id: nav-item-games
+- extendedWaitUntil:
+    visible:
+      id: games-open-guess
+    timeout: 30000
+- takeScreenshot: "${OUT}/nav-games-list"
+# Back to People, where the drawer was opened: a link would open People under the list.
+- tapOn:
+    id: games-back
+- extendedWaitUntil:
+    visible:
+      id: top-bar-menu
+    timeout: 15000

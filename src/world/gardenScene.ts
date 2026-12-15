@@ -236,23 +236,45 @@ export const buildGarden = (cam: Camera): Scene => {
   const g = new Builder(cam, "g");
 
   // The lawn, its stripes, the paved circle and the stepping-stone paths.
-  g.groundDisc(0, -2, 34, 34, garden.lawn);
+  // The far slopes sit behind the lawn, outside the walkable courtyard.
+  g.groundDisc(-16, -12, 23, 29, garden.farHill);
+  g.groundDisc(17, -10, 22, 28, garden.nearHill);
+  g.groundDisc(0, -2, 34, 34, garden.meadow);
   for (let z = -16; z <= 10; z += 2) {
-    g.groundQuad([[-9, z - 0.5], [9, z - 0.5], [9, z + 0.5], [-9, z + 0.5]], garden.stripe);
+    g.groundQuad([[-9, z - 0.5], [9, z - 0.5], [9, z + 0.5], [-9, z + 0.5]], garden.sunlitGrass);
+  }
+  // Break the mowing stripes with pools of light through the trees.
+  for (const [x, z, size] of [[-2, -7, 1.8], [2, -5, 1.3], [1, 2, 2.4], [-2, 5, 1.7]]) {
+    g.groundDisc(x, z, size, size * 0.72, garden.sunshine);
+    g.groundDisc(x + size, z - 0.6, size * 0.32, size * 0.24, garden.sunshine);
   }
   // Soft shadows the hedges and trees throw back and to the left.
   const hedgeShadow = (x: number, z: number, w: number, d: number) =>
     g.groundQuad([[x - w / 2 - 0.5, z - d / 2 - 0.5], [x + w / 2 - 0.2, z - d / 2 - 0.5], [x + w / 2 - 0.2, z + d / 2 - 0.1], [x - w / 2 - 0.5, z + d / 2 - 0.1]], garden.shadow);
   hedgeShadow(-4.6, -6, 1.1, 8);
   hedgeShadow(4.6, -6, 1.1, 8);
+  g.groundDisc(-0.16, -2.5, 2.85, 2.85, garden.shadow);
   g.groundDisc(0, -2.4, 2.72, 2.72, garden.ink);
-  g.groundDisc(0, -2.4, 2.6, 2.6, garden.pave);
-  for (let z = 1; z <= 9.5; z += 1.15) g.groundDisc(-0.2 + Math.sin(z) * 0.4, z, 0.42, 0.36, garden.stone);
-  for (let z = -5.8; z >= -11; z -= 1.15) g.groundDisc(Math.sin(z) * 0.3, z, 0.42, 0.36, garden.stone);
+  g.groundDisc(0, -2.4, 2.62, 2.62, garden.sandstone);
+  g.groundDisc(0, -2.36, 2.52, 2.52, garden.pave);
+  g.groundDisc(0, -2.36, 2.23, 2.23, garden.stone);
+  g.groundDisc(0, -2.36, 2.16, 2.16, garden.pave);
+  const step = (x: number, z: number) => {
+    g.groundDisc(x - 0.04, z - 0.06, 0.44, 0.38, garden.shadow);
+    g.groundDisc(x, z, 0.42, 0.36, garden.stone);
+  };
+  for (let z = 1; z <= 9.5; z += 1.15) step(-0.2 + Math.sin(z) * 0.4, z);
+  for (let z = -5.8; z >= -11; z -= 1.15) step(Math.sin(z) * 0.3, z);
   // The pond with lily pads, front left.
   g.groundDisc(-2.9, 2.2, 2.16, 1.66, garden.pondRim);
   g.groundDisc(-2.9, 2.2, 1.95, 1.5, garden.pond);
-  for (const [x, z] of [[-3.4, 1.8], [-2.3, 2.7], [-3.1, 2.9]]) g.groundDisc(x, z, 0.26, 0.24, garden.pad);
+  g.groundDisc(-2.84, 2.3, 1.82, 1.35, garden.shallows);
+  g.groundDisc(-3.08, 2.1, 1.5, 1.07, garden.pond);
+  g.groundDisc(-3.35, 1.92, 1.13, 0.76, garden.pool);
+  for (const [x, z] of [[-3.4, 1.8], [-2.3, 2.7], [-3.1, 2.9]]) {
+    g.groundDisc(x - 0.05, z - 0.06, 0.3, 0.28, garden.shadow);
+    g.groundDisc(x, z, 0.26, 0.24, garden.canopySun);
+  }
   // The picnic blanket, front right.
   for (let i = 0; i < 4; i++) {
     for (let j = 0; j < 4; j++) {
@@ -262,6 +284,8 @@ export const buildGarden = (cam: Camera): Scene => {
     }
   }
   for (const [x, z, s] of TREES) g.groundDisc(x - 0.9 * s, z - 0.6 * s, 1.3 * s, 1.0 * s, garden.shadow);
+  const arcade = OBSTACLES.find((o) => o.id === "arcade")!;
+  g.groundDisc(arcade.x, arcade.z + 0.52, 0.56, 0.24, garden.sunshine);
   drawPads(g, "garden");
   const ground = g.take();
 
@@ -270,8 +294,8 @@ export const buildGarden = (cam: Camera): Scene => {
   const trees = [...TREES].sort((p, q) => depthOf(cam, p[0], p[1]) - depthOf(cam, q[0], q[1])).reverse();
   for (const [x, z, s] of trees) {
     b.cylinder(x, z, 0, 1.6 * s, 0.22 * s, 0.16 * s, garden.trunk);
-    b.ball([x, 2.2 * s, z], 1.15 * s, garden.canopy, { ink: 0.06 });
-    b.ball([x + 0.6 * s, 2.9 * s, z + 0.2], 0.75 * s, garden.canopyLight, { ink: 0.05 });
+    b.ball([x, 2.2 * s, z], 1.15 * s, garden.canopyShade, { ink: 0.06 });
+    b.ball([x + 0.6 * s, 2.9 * s, z + 0.2], 0.75 * s, garden.canopySun, { ink: 0.05 });
   }
   const hedges: [number, number, number, number, number][] = [
     [-3.2, -12, 3.6, 1.1, 1.1],
@@ -283,7 +307,7 @@ export const buildGarden = (cam: Camera): Scene => {
   ];
   const backParts: { depth: number; draw: () => void }[] = hedges.map(([x, z, w, d, h]) => ({
     depth: depthOf(cam, x, z + d / 2),
-    draw: () => b.box(x, h / 2, z, w, h, d, garden.hedge, 0.05),
+    draw: () => b.box(x, h / 2, z, w, h, d, garden.boxwood, 0.05),
   }));
   backParts.push({
     depth: depthOf(cam, 0, -11.9),
@@ -483,7 +507,6 @@ export const buildGarden = (cam: Camera): Scene => {
     "signpost"
   );
   prop("basket", 3.7, 2.1, (p) => p.cylinder(3.7, 2.1, 0, 0.32, 0.24, 0.3, garden.basket));
-  const arcade = OBSTACLES.find((o) => o.id === "arcade")!;
   prop(
     "arcade",
     arcade.x,
@@ -501,6 +524,9 @@ export const buildGarden = (cam: Camera): Scene => {
         [x - 0.28, 0.66, z + 0.305],
       ].map(([px, py, pz]) => cam.project([px, py, pz]));
       p.prims.push({ kind: "quad", key: `${p.prims.length}-screen`, pts: sp, fill: garden.arcadeScreen });
+      // A tiny sunrise on the glass and three marquee bulbs.
+      p.ball([x + 0.08, 0.85, z + 0.31], 0.09, garden.highlight);
+      for (const dx of [-0.22, 0, 0.22]) p.ball([x + dx, 1.25, z + 0.21], 0.05, garden.glint);
       p.ball([x - 0.15, 0.5, z + 0.32], 0.06, garden.arcadeTrim, { ink: 0.02 });
       p.ball([x + 0.12, 0.5, z + 0.32], 0.06, garden.markerMiddle, { ink: 0.02 });
     },

@@ -114,6 +114,7 @@ const CountBadge = ({ count }: { count: number }) => {
 };
 
 const NavItemRow = ({
+  navKey,
   icon,
   label,
   selected,
@@ -123,6 +124,7 @@ const NavItemRow = ({
   nested,
   onPress,
 }: {
+  navKey: NavKey;
   icon: { outline: AppIconName; filled: AppIconName };
   label: string;
   selected: boolean;
@@ -140,6 +142,7 @@ const NavItemRow = ({
       accessibilityRole="button"
       accessibilityState={{ selected }}
       accessibilityLabel={[label, note, badge > 0 ? `${badge} to action` : undefined].filter(Boolean).join(", ")}
+      testID={`nav-item-${navKey}`}
       style={({ pressed }) => [
         styles.item,
         sidebar ? styles.itemSidebar : styles.itemDrawer,
@@ -241,6 +244,7 @@ const NavGroupRows = ({
         ? items.map((key) => (
             <NavItemRow
               key={key}
+              navKey={key}
               icon={NAV_ICONS[key]}
               label={NAV_LABELS[key]}
               selected={key === active}
@@ -445,6 +449,7 @@ export const NavMenu = ({
           ) : (
             <NavItemRow
               key={entry.key}
+              navKey={entry.key}
               icon={NAV_ICONS[entry.key]}
               label={NAV_LABELS[entry.key]}
               selected={entry.key === active}

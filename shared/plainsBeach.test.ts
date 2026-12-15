@@ -218,8 +218,8 @@ describe("The Beach 1 and 2, a side road off The Forest 1 (Daniel, 7 Dec: the be
       }
       for (const id of ids) expect(new Set(questTargets(id).map(([kind]) => kind))).toEqual(new Set(PLAINS[map].monsters));
     }
-    expect(questsOn("beach1").map((id) => QUESTS[id].coins)).toEqual([4, 4, 5]);
-    expect(questsOn("beach2").map((id) => QUESTS[id].coins)).toEqual([4, 5, 6]);
+    expect(questsOn("beach1").map((id) => QUESTS[id].coins)).toEqual([2, 2, 3]);
+    expect(questsOn("beach2").map((id) => QUESTS[id].coins)).toEqual([2, 3, 4]);
     expect(questGoal("pinch-and-oink")).toBe("Beat 10 crabs and 5 pigs in The Beach 1");
     expect(questGoal("shore-thing")).toBe("Beat 32 ribboned pigs and 16 lobsters in The Beach 2");
   });

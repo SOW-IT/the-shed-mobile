@@ -67,7 +67,7 @@ import { animalFor, buildingFor, BUILDINGS } from "@shared/animals";
 import { animalAt, eggAt, GoodThumb, milkAt, PenAnimals, type Milking, type PenAnimal } from "./Animals";
 import { phaseFor, zoneOf, type PenCorners } from "./animalMotion";
 import { useGlide } from "./useGlide";
-import { Paddle, Sway, useSwayClock } from "./Sway";
+import { Paddle, PondLight, Sway, useSwayClock } from "./Sway";
 import { sameSwayFrame, type SwayFrame } from "./swayTransform";
 import { legsDepth, legsUnderTable, seatAt } from "./seats";
 import { isPending } from "./homeDecor";
@@ -159,13 +159,12 @@ const FOCUS = { x: 0, z: -2.6 };
 const FIRE = PLACE_OBSTACLES.campfire.find((o) => o.id === "fire")!;
 
 const Layer = memo(function Layer({ prims }: { prims: Prim[] }) {
-  return (
-    <>
-      {prims.map((prim) => (
-        <Shape key={prim.key} prim={prim} />
-      ))}
-    </>
-  );
+  const shapes = prims.map((prim) => <Shape key={prim.key} prim={prim} />);
+  // Keep static shapes together on iOS so inserting a moving character
+  // between props doesn't reorder hundreds of sibling views.
+  return Platform.OS === "ios" ? (
+    <View collapsable={false} style={StyleSheet.absoluteFill} pointerEvents="none">{shapes}</View>
+  ) : <>{shapes}</>;
 });
 
 const PropView = memo(function PropView({ prop }: { prop: Prop }) {
@@ -1357,6 +1356,7 @@ export const Garden = ({
       >
       <View style={StyleSheet.absoluteFill} pointerEvents="none">
         <Layer prims={scene.ground} />
+        {place === "garden" && cam && <PondLight cam={cam} clock={swayClock} />}
         <Layer prims={scene.backdrop} />
         {cam
           ? PORTALS[place]

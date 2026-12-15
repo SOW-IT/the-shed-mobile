@@ -593,6 +593,9 @@ describe("the Great Yeti (Q7, Q16)", () => {
   });
 });
 
+/** Quests that pay the same as the one before them (a first quest: as the map before's first): 15 Dec's 30% cut, rounded down, made them equal. */
+const SAME_COINS = new Set(["old-goats", "birds-of-prey", "big-foot"]);
+
 describe("Mountains quests and spoils", () => {
   test("three quests on each signpost, each after the one before, more coins each step and each map, carrying on from The Ruins", () => {
     let lastFirst: number = QUESTS["set-in-stone"].coins;
@@ -603,15 +606,19 @@ describe("Mountains quests and spoils", () => {
       expect(QUESTS[ids[1]]).toMatchObject({ after: ids[0] });
       expect(QUESTS[ids[2]]).toMatchObject({ after: ids[1] });
       const coins = ids.map((id) => QUESTS[id].coins);
-      expect(coins[1]).toBeGreaterThan(coins[0]);
-      expect(coins[2]).toBeGreaterThan(coins[1]);
-      expect(coins[0]).toBeGreaterThan(lastFirst);
+      // 15 Dec's 30% cut, rounded down, made some neighbours equal: each is named in SAME_COINS.
+      for (const i of [1, 2]) {
+        if (SAME_COINS.has(ids[i])) expect(coins[i], ids[i]).toBe(coins[i - 1]);
+        else expect(coins[i], ids[i]).toBeGreaterThan(coins[i - 1]);
+      }
+      if (SAME_COINS.has(ids[0])) expect(coins[0], ids[0]).toBe(lastFirst);
+      else expect(coins[0], ids[0]).toBeGreaterThan(lastFirst);
       lastFirst = coins[0];
       for (const id of ids) expect(QUESTS[id]).not.toHaveProperty("firstQuestExp");
     }
-    expect(questsOn("mountains1").map((id) => QUESTS[id].coins)).toEqual([11, 12, 13]);
-    expect(questsOn("mountains2").map((id) => QUESTS[id].coins)).toEqual([12, 13, 14]);
-    expect(questsOn("mountains3").map((id) => QUESTS[id].coins)).toEqual([13, 14, 15]);
+    expect(questsOn("mountains1").map((id) => QUESTS[id].coins)).toEqual([7, 8, 9]);
+    expect(questsOn("mountains2").map((id) => QUESTS[id].coins)).toEqual([8, 9, 9]);
+    expect(questsOn("mountains3").map((id) => QUESTS[id].coins)).toEqual([9, 9, 10]);
     expect(questExp("old-goats")).toBeGreaterThan(questExp("set-in-stone"));
     expect(questGoal("old-goats")).toBe("Beat 10 mountain goats and 5 wolves in The Mountains 1");
     expect(questGoal("peak-season")).toBe("Beat 32 eagles and 16 yetis in The Mountains 3");
