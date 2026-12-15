@@ -5,45 +5,30 @@ appId: au.org.sow.theshed
 # Admin, the entry after it for the admin, below Games, and tapping Games
 # opens the games list. The web check nav-games reads the entries' order
 # itself, and covers the wide screen's sidebar.
-- openLink: "theshedmobile://org"
-# A check run straight after the route screens can start with the World's
-# character editor open: close it first.
-- runFlow:
-    when:
-      visible:
-        id: world-editor-close
-    commands:
-      - tapOn:
-          id: world-editor-close
-# The route screens before it end on a game's leaderboard, opened over that
-# game, over the tabs, and a link to People opens under them: back out of the
-# board, the game and the Games list first.
-# Four rounds, each tapping whichever back button shows: a repeat's while
-# read the menu button as shown mid-way and stopped after one round.
+# The route screens before it leave every game they opened on the stack, over
+# the tabs, and a link to People opens under them. So the app starts afresh
+# from Metro (verify passes DEV_CLIENT_URL), as verify's relaunch after a
+# failed check does (scripts/lib/iosRelaunch.mjs), and opens People until its
+# menu button shows: a link opened while the bundle loads does nothing.
+- stopApp
+- openLink: "${DEV_CLIENT_URL}"
 - repeat:
-    times: 4
+    while:
+      notVisible:
+        id: top-bar-menu
+    times: 12
     commands:
-      - runFlow:
-          when:
-            visible:
-              id: leaderboard-back
-          commands:
-            - tapOn:
-                id: leaderboard-back
-      - runFlow:
-          when:
-            visible: "Back to the games"
-          commands:
-            - tapOn: "Back to the games"
-      - runFlow:
-          when:
-            visible:
-              id: games-back
-          commands:
-            - tapOn:
-                id: games-back
+      - openLink: "theshedmobile://org"
       - waitForAnimationToEnd:
-          timeout: 3000
+          timeout: 5000
+      # The saved session usually lasts the relaunch; if it didn't, sign the admin in again.
+      - runFlow:
+          when:
+            visible: "Sign in"
+          commands:
+            - openLink: "theshedmobile://e2e-auth?email=sweep.admin%40sow.org.au&secret=verify-only-secret"
+            - waitForAnimationToEnd:
+                timeout: 8000
 - extendedWaitUntil:
     visible:
       id: top-bar-menu
