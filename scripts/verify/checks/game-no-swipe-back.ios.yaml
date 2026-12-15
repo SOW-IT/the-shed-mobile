@@ -1,0 +1,97 @@
+appId: au.org.sow.theshed
+---
+# No swipe back out of a game: a swipe from the screen's left edge leaves the
+# game where it is, and its back button is the way out. Hop, mid-run (it
+# doesn't end on its own), and Spot On, a party game. On the way, Hop's
+# trophy shows its leaderboard over the game, and back closes it.
+- openLink: "theshedmobile://games"
+- extendedWaitUntil:
+    visible:
+      id: games-open-hop
+    timeout: 30000
+# Let the list settle first: a tap straight after it appears was lost (as in hop).
+- waitForAnimationToEnd:
+    timeout: 5000
+- tapOn:
+    id: games-open-hop
+- extendedWaitUntil:
+    visible: "Tap to start"
+    timeout: 30000
+# The trophy at the top: Hop's board over the game, and back to it.
+- tapOn:
+    id: game-leaderboard
+- extendedWaitUntil:
+    visible:
+      id: game-leaderboard-panel
+    timeout: 10000
+- takeScreenshot: "${OUT}/check-hop-leaderboard"
+- tapOn:
+    id: game-leaderboard-close
+- extendedWaitUntil:
+    notVisible:
+      id: game-leaderboard-panel
+    timeout: 5000
+- assertVisible: "Tap to start"
+# Into a run, then the swipe from the left edge.
+- tapOn:
+    id: game-play-area
+    retryTapIfNoChange: false
+- extendedWaitUntil:
+    notVisible: "Tap to start"
+    timeout: 5000
+- swipe:
+    start: "1%, 50%"
+    end: "85%, 50%"
+    duration: 400
+- waitForAnimationToEnd:
+    timeout: 3000
+- assertVisible:
+    id: game-play-area
+- assertNotVisible:
+    id: games-open-hop
+- assertNotVisible: "Leave this game\\?"
+- takeScreenshot: "${OUT}/check-hop-after-swipe"
+# The back button leaves, asking first during a run.
+- tapOn: "Back to the games"
+- extendedWaitUntil:
+    visible: "Leave this game\\?"
+    timeout: 5000
+- tapOn: "Leave game"
+- extendedWaitUntil:
+    visible:
+      id: games-open-hop
+    timeout: 20000
+# Spot On's setup: the swipe does nothing, and the back button leaves
+# (nothing to lose yet, so it doesn't ask). Its row is the list's last, under
+# the fold: scrolled to without centring (spot-on.ios.yaml).
+- waitForAnimationToEnd:
+    timeout: 5000
+- scrollUntilVisible:
+    element:
+      id: games-open-spot-on
+    direction: DOWN
+    visibilityPercentage: 100
+- tapOn:
+    id: games-open-spot-on
+- extendedWaitUntil:
+    visible:
+      id: spot-on-setup
+    timeout: 20000
+- swipe:
+    start: "1%, 50%"
+    end: "85%, 50%"
+    duration: 400
+- waitForAnimationToEnd:
+    timeout: 3000
+- assertVisible:
+    id: spot-on-setup
+- assertNotVisible: "Are you sure you want to leave\\?"
+- takeScreenshot: "${OUT}/check-spot-on-after-swipe"
+- tapOn:
+    id: spot-on-close
+- extendedWaitUntil:
+    visible:
+      id: games-open-spot-on
+    timeout: 20000
+- assertNotVisible:
+    id: spot-on-setup

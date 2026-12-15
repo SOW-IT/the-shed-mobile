@@ -1,5 +1,5 @@
 import { useGameScreens } from "@/components/games/gameLoads";
-import { useInGameLeaderboard } from "@/components/games/useInGameLeaderboard";
+import { BoardPeekProvider, useInGameLeaderboard } from "@/components/games/useInGameLeaderboard";
 import { useMarkPlaying } from "@/components/games/usePlayingNow";
 import { backOr } from "@/lib/goBack";
 import { LoadingState } from "@/components/ui";
@@ -115,7 +115,7 @@ export default function GameScreen() {
   if (!screens) return <LoadingState />;
   const Game = screens[game];
   return (
-    <>
+    <BoardPeekProvider value={leaderboard.peek}>
     <Game
       key={leaderboard.run}
       active={focused && !leaderboard.shown}
@@ -141,6 +141,6 @@ export default function GameScreen() {
       onLeaderboard={leaderboard.open}
     />
     {leaderboard.overlay}
-    </>
+    </BoardPeekProvider>
   );
 }
