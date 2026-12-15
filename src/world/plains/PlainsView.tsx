@@ -2495,7 +2495,7 @@ const textShadow = { textShadowColor: colours.textShadow, textShadowOffset: { wi
 
 const styles = StyleSheet.create({
   deepSnow: { position: "absolute", backgroundColor: colours.deepSnow, borderWidth: 1.5, borderColor: colours.deepSnowEdge },
-  fill: { flex: 1, overflow: "hidden", backgroundColor: garden.lawn },
+  fill: { flex: 1, overflow: "hidden", backgroundColor: colours.fieldSpot },
   hidden: { opacity: 0 },
   stickRing: { position: "absolute", width: STICK_RADIUS * 2, height: STICK_RADIUS * 2, borderRadius: STICK_RADIUS, backgroundColor: colours.well, borderWidth: 1.5, borderColor: colours.ring },
   stickKnob: { position: "absolute", width: 40, height: 40, borderRadius: 20, backgroundColor: colours.knob },
@@ -2605,7 +2605,7 @@ const styles = StyleSheet.create({
   expGain: { position: "absolute", width: 120, textAlign: "right", color: colours.exp, fontSize: 13, fontWeight: "800", ...textShadow },
   gold: { color: colours.exp, fontSize: 14 },
   minimapRow: { position: "absolute", alignItems: "flex-start", gap: 4 },
-  minimap: { overflow: "hidden", borderWidth: 2, borderColor: colours.rim, backgroundColor: garden.lawn },
+  minimap: { overflow: "hidden", borderWidth: 2, borderColor: colours.rim, backgroundColor: colours.fieldSpot },
   minimapView: { position: "absolute", borderWidth: 1, borderColor: colours.ring, borderRadius: 2 },
   dotPortal: { position: "absolute", width: 9, height: 9, borderRadius: 5, backgroundColor: colours.portal, borderWidth: 1.5, borderColor: garden.ink },
   dotCrystal: { position: "absolute", width: 7, height: 7, transform: [{ rotate: "45deg" }], backgroundColor: colours.glow, borderWidth: 1, borderColor: garden.ink },
