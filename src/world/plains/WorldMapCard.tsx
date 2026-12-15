@@ -11,7 +11,7 @@ import { PopIn } from "./PopIn";
 import { TapBox } from "./TapBox";
 import { unturnedTouches } from "./touches";
 import { CARD_PADDING, worldMapZoom } from "./hudLayout";
-import { HEIGHT, LOCKED_SPOTS, OPENING_HEIGHT, type MapPlace, peopleOn, REGIONS, regionOf, SPOTS, WIDTH } from "./worldMapLayout";
+import { HEIGHT, isMapPlace, LOCKED_SPOTS, OPENING_HEIGHT, type MapPlace, peopleOn, REGIONS, regionOf, SPOTS, WIDTH } from "./worldMapLayout";
 import {
   type Camera,
   canZoom,
@@ -53,7 +53,7 @@ const dotStyleOf = (id: Place) => regionOf(id)?.ground ?? "plains";
 
 const spots = (): Spot[] => [
   { id: "garden", title: "The Garden", level: null, ...SPOTS.garden },
-  ...PLAINS_MAPS.map((map) => ({ id: map, title: PLAINS[map].title, level: recommendedLabel(map), ...SPOTS[map] })),
+  ...PLAINS_MAPS.filter(isMapPlace).map((map) => ({ id: map, title: PLAINS[map].title, level: recommendedLabel(map), ...SPOTS[map] })),
 ];
 
 const ATTACKED_NOTICE = `You were hit just now. Teleport once nothing has hit you for ${TELEPORT_CALM_MS / 1000} seconds.`;
@@ -99,7 +99,8 @@ export const WorldMapCard = ({
   const startScale = worldMapZoom(whole.height, OPENING_HEIGHT);
   const window = { width: whole.width, height: whole.height };
   const range = zoomRange(window, startScale);
-  const hereAt = here ? SPOTS[here] : null;
+  // Somewhere not on the map yet (The Metro): the map opens as from nowhere, with no "You are here".
+  const hereAt = here && isMapPlace(here) ? SPOTS[here] : null;
   const frame = `${window.width}x${window.height}@${startScale}:${here ?? ""}`;
   const [view, setView] = useState<{ frame: string; camera: Camera } | null>(null);
   const camera = view?.frame === frame ? view.camera : openingCamera(startScale, hereAt, window);

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { PLAINS, PLAINS_MAPS } from "../../../shared/plains";
 import { PORTALS } from "../../../shared/world";
-import { HEIGHT, isUnderground, LOCKED_SPOTS, type MapPlace, peopleOn, REGIONS, regionOf, ROADS, SPOT_ABOVE, SPOT_BELOW, SPOT_HALF_WIDTH, SPOTS, WIDTH } from "./worldMapLayout";
+import { HEIGHT, isMapPlace, isUnderground, LOCKED_SPOTS, type MapPlace, OFF_MAP, peopleOn, REGIONS, regionOf, ROADS, SPOT_ABOVE, SPOT_BELOW, SPOT_HALF_WIDTH, SPOTS, WIDTH } from "./worldMapLayout";
 
 const places = Object.keys(SPOTS) as MapPlace[];
 type Box = { left: number; right: number; top: number; bottom: number };
@@ -20,8 +20,9 @@ const boxOf = (place: MapPlace) => box(place, SPOT_HALF_WIDTH, -SPOT_ABOVE, SPOT
 const apart = (a: Box, b: Box) => a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top;
 
 describe("the World map's layout", () => {
-  test("every map and the Garden has a spot, and no spot's dot, name, level or 'You are here' tag covers another's", () => {
-    expect(new Set(places)).toEqual(new Set(["garden", ...PLAINS_MAPS]));
+  test("every map and the Garden has a spot but The Metro 1, which waits for Daniel's word on its panel; and no spot's dot, name, level or 'You are here' tag covers another's", () => {
+    expect(OFF_MAP).toEqual(["metro1"]);
+    expect(new Set(places)).toEqual(new Set(["garden", ...PLAINS_MAPS.filter((map) => !(OFF_MAP as readonly string[]).includes(map))]));
     for (const a of places) {
       for (const b of places) {
         if (a === b) continue;
@@ -92,10 +93,15 @@ describe("the World map's layout", () => {
 });
 
 test("the map's roads are the gates: a road for every gate, each gate both ways, and no road without one, the Garden's too", () => {
-  const key = (a: MapPlace, b: MapPlace) => [a, b].sort().join(" ");
+  const key = (a: string, b: string) => [a, b].sort().join(" ");
   const gates = new Set<string>();
   for (const map of PLAINS_MAPS) {
     for (const portal of PLAINS[map].portals) {
+      // A gate to a place not on the map yet (The Metro 1) has no road to draw: its way back is checked below as well.
+      if (!isMapPlace(map) || !isMapPlace(portal.to)) {
+        expect(portal.to === "garden" || PLAINS[portal.to].portals.some((p) => p.to === map), `${portal.to} back to ${map}`).toBe(true);
+        continue;
+      }
       // The Garden isn't a field: its way back is its gate pad in the World (PORTALS in shared/world.ts).
       const back = portal.to === "garden" ? PORTALS.garden.some((pad) => pad.to === map) : PLAINS[portal.to].portals.some((p) => p.to === map);
       expect(back, `${portal.to} back to ${map}`).toBe(true);

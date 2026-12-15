@@ -81,9 +81,17 @@ boss map a loop of track, two `spurs` ending in buffer stops, and two `levers`.
 - **Tracks are walkable ground.** Standing on one is safe until its signal turns red. Monsters walk over them too.
 - **The Desert 3's end**: a stairway down at about (8, 0.6) of The Sink, between its north-west mesa and the road
   round the bowl. It is the map's second gate; The Sink keeps its shape.
-- **Teleport** needs Lv. 65, 67, 70 and 73 (`levelToEnter`, the first number of each band); a gate takes anyone.
+- **Teleport** needs Lv. 65, 67, 70 and 73 (`levelToEnter`, the first number of each band). So does a gate, as every
+  hunting map's has since 5 Dec (`tooLowFor`): The Desert 3's stairs read "Reach Lv. 65 to go through" below it. (This
+  line first said a gate takes anyone, which was wrong; corrected in PR 2.)
 - **The World map**: The Metro goes in the "Underground" inset The Caverns have, as a line of four stations with a
-  railway between them, joined to The Desert 3's spot.
+  railway between them, joined to The Desert 3's spot. **As built in PR 2 it isn't on the World map yet** (question
+  for Daniel in that PR): The Caverns' four maps and the camp fill the inset, and the board has no sea left the size of
+  another. The default offered was a second panel, The Metro's, along the top beside The Caverns', above The Desert,
+  with the island moved down 130 and the board 810 by 895; but the board is pinned near square (Daniel, 13 Dec), and
+  the whole map would then need the least zoom lowered from 0.345 to 0.298 to fit a 375-point phone held sideways,
+  where the marks crowd. Until he says, The Metro 1 is in `OFF_MAP` (`worldMapLayout.ts`): no spot, no teleport, and
+  you walk down from The Desert 3.
 - **Gates between Metro maps can look like a train's doors** (question 2): you step in, the doors close during the
   gate's usual 1.5 s wait, and you step out onto the next platform. Only the drawing changes; the room treats it as
   any gate.
@@ -123,7 +131,7 @@ of the middle, one of the hardest). None moves like a monster already in the gam
 
 | Monster | Lv. | Maps | How it moves | How it fights | Spoil |
 | --- | --- | --- | --- | --- | --- |
-| Tunnel rat | 66 | 1, 2 | Scurries along walls and platform edges in short dashes, stops to sniff. | Bites (touch). Runs from a train's lane late, so it is often caught. | Chewed ticket |
+| Tunnel rat | 66 | 1, 2 | Scurries along walls and platform edges in short dashes, stops to sniff. | Bites (touch). Runs from a train's lane late, so it is often caught (as built in PR 2 it doesn't run at all: it is caught when it wanders into the lane). | Chewed ticket |
 | Lamp moth | 68 | 2 | Flutters in loops round the platform lamps. | Shakes dust over you (a ring, 0.8 s): you walk slowly for 3 s (the Great Yeti's chill). | Moth dust |
 | Drain eel | 69 | 2, 3 | Lives in a drain grate, one to a grate; only its eyes show. | Lunges out at anyone within 3 units (a lane, 0.8 s), then flops on the floor for 2 s, which is when you hit it, and slides back. | Eel fin |
 | Track cricket | 71 | 3 | Leaps 4 to 5 units in an arc, chirps between leaps. | Lands on you (a ring where it will land, 0.9 s). Can't leap over a carriage. | Cricket wing |
@@ -243,6 +251,10 @@ Agreed 15 Dec ("go for it"). One PR each, in order:
 2. The Metro 1 with its trains, and The Desert 3's gate, measured on the shared iPhone and on web. (The first draft
    had trains on a test map first, as The Caverns' dark had; with no flags and no closed lists a test map would be a
    map everyone can enter and later lose, so The Metro 1, one line and one monster, is the test map.)
+   As built: the rat has 17,000 HP, not the 7.5 Railsteel hits first sketched (14,100), as at 14,100 Lv. 65 levelled
+   15% faster than Lv. 64 on The Caverns 4, past the pace rule's 10% (`plainsPace.test.ts`); at 17,000 each level
+   takes 0.98 to 1.09 times the one before. The Metro 1 is the highest main-road map from Lv. 65, so the 65 to 75 hunt
+   in the pace model moved there from The Caverns 4: about 9.5 to 11 hours.
 3. The Metro 2 and 3.
 4. The Metro 4 and the Runaway Engine.
 

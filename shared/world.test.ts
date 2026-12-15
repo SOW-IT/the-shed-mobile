@@ -460,7 +460,7 @@ describe("takeToken", () => {
 describe("places and the pads between them", () => {
   test("every place has a title, and only the listed ones are places", () => {
     for (const place of PLACES) expect(PLACE_TITLES[place]).toMatch(/^The /);
-    expect(PLACES.map(placeName)).toEqual(["Garden", "Chapel", "Campfire", "Café", "Beach", "Library", "Plains 1", "Plains 2", "Plains 3", "Forest 1", "Forest 2", "Forest 3", "Beach 1", "Beach 2", "Highlands 1", "Highlands 2", "Highlands 3", "Ruins 1", "Ruins 2", "Ruins 3", "Mountains 1", "Mountains 2", "Mountains 3", "Desert 1", "Desert 2", "Desert 3", "Outpost", "Caverns 1", "Caverns 2", "Caverns 3", "Caverns 4", "Lantern Camp"]);
+    expect(PLACES.map(placeName)).toEqual(["Garden", "Chapel", "Campfire", "Café", "Beach", "Library", "Plains 1", "Plains 2", "Plains 3", "Forest 1", "Forest 2", "Forest 3", "Beach 1", "Beach 2", "Highlands 1", "Highlands 2", "Highlands 3", "Ruins 1", "Ruins 2", "Ruins 3", "Mountains 1", "Mountains 2", "Mountains 3", "Desert 1", "Desert 2", "Desert 3", "Outpost", "Caverns 1", "Caverns 2", "Caverns 3", "Caverns 4", "Lantern Camp", "Metro 1"]);
     expect(placeName("home")).toBe("Home");
     expect(isPlace("chapel")).toBe(true);
     expect(isPlace("moon")).toBe(false);
@@ -514,13 +514,14 @@ describe("places and the pads between them", () => {
       mountains3: ["caverns1", "desert1", "mountains2"],
       desert1: ["desert2", "mountains3"],
       desert2: ["caverns2", "desert1", "desert3"],
-      desert3: ["desert2"],
+      desert3: ["desert2", "metro1"],
       outpost: ["highlands3", "mountains1", "ruins2"],
       caverns1: ["cavecamp", "mountains3"],
       caverns2: ["cavecamp", "caverns3", "desert2"],
       caverns3: ["caverns2", "caverns4"],
       caverns4: ["caverns3"],
       cavecamp: ["caverns1", "caverns2"],
+      metro1: ["desert3"],
     });
     for (const place of PLACES.filter((p) => p !== "beach")) {
       for (const pad of PORTALS[place]) expect(PORTALS[pad.to].some((back) => back.to === place)).toBe(true);
@@ -621,7 +622,7 @@ describe("places and the pads between them", () => {
         pairs++;
       }
     }
-    expect(pairs).toBe(66);
+    expect(pairs).toBe(68);
   });
 
   test("from the Campfire you land on the Chapel's Campfire pad on its right, facing west", () => {

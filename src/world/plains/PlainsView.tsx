@@ -67,6 +67,7 @@ import { api } from "../../../convex/_generated/api";
 
 import { FIELD_ART, MONSTER_ART as ART, SPOIL_ART, SPOIL_ASPECT } from "./plainsArt";
 import { moveAim, MoveMark, MoveShot, poseClock } from "./MoveFx";
+import { Trains } from "./Trains";
 import { BobbingSignpostMark } from "./SignpostMark";
 import { LEVEL_UP_MS, LevelUpBurst } from "./LevelUpBurst";
 import { CooldownPie, SkillTrail, TRAIL_MS } from "./SkillFx";
@@ -1619,6 +1620,7 @@ const Scene = ({ frames, size, bottomClear, map, look, mark, buttons, calm, dark
           </>
         )}
         <LiveMoves frames={frames} flat={flat} map={map} />
+        {PLAINS[map].tracks ? <Trains frames={frames} cam={flat} map={map} /> : null}
         {PLAINS[map].portals.map((portal) => (
           <FieldPortal key={`portal-${portal.to}`} frames={frames} size={size} bottomClear={bottomClear} flat={flat} portal={portal} buttons={buttons} />
         ))}

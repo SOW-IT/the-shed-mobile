@@ -137,7 +137,8 @@ export const MoveMark = ({ cam, map, kind, move, now, owner }: { cam: PlainsCame
   return <Lane cam={cam} from={move.from} to={move.to} radius={spec.radius} fill={fill} owner={owner} />;
 };
 
-const Lane = ({ cam, from, to, radius, fill, owner }: { cam: PlainsCamera; from: Spot; to: Spot; radius: number; fill: number; owner: number }) => {
+/** A lane on the ground, filling from its start as `fill` goes to 1: a monster's lunge, or a train's warning on The Metro (`testID` its own). */
+export const Lane = ({ cam, from, to, radius, fill, owner, testID = markId(owner) }: { cam: PlainsCamera; from: Spot; to: Spot; radius: number; fill: number; owner: number; testID?: string }) => {
   const a = cam.project([from.x, 0, from.z]);
   const b = cam.project([to.x, 0, to.z]);
   const { long, thick, angle } = laneOnScreen(a, b, radius, cam.k);
@@ -145,7 +146,7 @@ const Lane = ({ cam, from, to, radius, fill, owner }: { cam: PlainsCamera; from:
     <View
       pointerEvents="none"
       style={[styles.lane, { left: (a.x + b.x) / 2 - long / 2, top: (a.y + b.y) / 2 - thick / 2, width: long, height: thick, borderRadius: thick / 2, transform: [{ rotate: `${angle}rad` }] }]}
-      testID={markId(owner)}
+      testID={testID}
     >
       <View style={{ width: long * fill, height: thick, borderRadius: thick / 2, backgroundColor: colours.stompFill }} />
     </View>

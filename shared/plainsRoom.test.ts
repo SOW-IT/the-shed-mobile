@@ -2928,3 +2928,22 @@ describe("upgrades in the room (docs/adr/0026)", () => {
     });
   });
 });
+
+describe("The Metro's trains", () => {
+  test("a phone hears of a train from its warning until it has passed, by track, and of nothing on a map with no line", async () => {
+    const metro = setup({ map: "metro1", joined: () => ({ name: "Rider", look: LOOK, level: 66, exp: 0, batch: 3, spoils: {} }) });
+    await metro.join("a");
+    const first = metro.field().trains?.[0]?.at ?? 0;
+    expect(first).toBeGreaterThan(metro.field().now);
+    const heard = () => metro.to("a").flatMap((m) => (m.t === "state" && m.trains ? [m.trains] : []));
+    metro.step(Math.ceil((first - metro.field().now - 3000) / STEP_MS));
+    expect(heard()).toEqual([]);
+    metro.step(Math.ceil(4000 / STEP_MS));
+    expect(heard().length).toBeGreaterThan(0);
+    expect(heard().every((trains) => trains["0"] === first)).toBe(true);
+    const plains = setup();
+    await plains.join("b");
+    plains.step(BROADCAST_EVERY * 4);
+    expect(plains.to("b").some((m) => m.t === "state" && m.trains !== undefined)).toBe(false);
+  });
+});

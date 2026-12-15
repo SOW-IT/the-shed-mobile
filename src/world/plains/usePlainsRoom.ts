@@ -132,7 +132,8 @@ export type SkillsView = { learned: Learned; jobLearned: LearnedJobSkills; ready
  * places when the room is heard again.
  */
 /** `lit`: on a dark map, the crystals lit now and until when, on the room's clock (`now`). */
-export type FieldView = { now: number; shownAt: number; stalled: boolean; dim: number; me: SeenFighter; others: SeenFighter[]; monsters: SeenMonster[]; effects: Effect[]; bag: number; unsavedExp: number; potions: Potions; drinkReady: boolean; skills: SkillsView; lit?: Readonly<Record<string, number>> };
+/** `trains`: on The Metro, the trains warned of or passing, by track, and when each comes out of its tunnel, on the room's clock. */
+export type FieldView = { now: number; shownAt: number; stalled: boolean; dim: number; me: SeenFighter; others: SeenFighter[]; monsters: SeenMonster[]; effects: Effect[]; bag: number; unsavedExp: number; potions: Potions; drinkReady: boolean; skills: SkillsView; lit?: Readonly<Record<string, number>>; trains?: Readonly<Record<string, number>> };
 
 export type PartyAskShown = { from: string; name: string; kind: PartyAskKind; until: number };
 export type PartyNote = { text: string; at: number; with?: string };
@@ -241,6 +242,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
     let you: string | null = null;
     let snapshots: Snapshot[] = [];
     let lit: Readonly<Record<string, number>> = NONE_LIT;
+    let trains: Readonly<Record<string, number>> = NONE_LIT;
     let ahead: number | null = null;
     let strikes = new Map<number, Strike>();
     // When each swing of yours passed its impact frame with no word from the room yet.
@@ -361,6 +363,9 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         if (event.kind === "hit" && event.left !== undefined && (!known || stamp >= known.at)) hpKnown.set(event.monster, { hp: event.left, at: stamp });
         if (event.kind === "hit" && event.left !== undefined) leftNow.set(event.monster, Math.min(event.left, leftNow.get(event.monster) ?? event.left));
         if (event.kind === "hit") hitShown.set(event.monster, Math.max(stamp, hitShown.get(event.monster) ?? stamp));
+        // A train's hit (The Metro) drops the bar as a hit does, with nobody's swing to wait for.
+        if (event.kind === "run-over" && (hpKnown.get(event.monster)?.at ?? -Infinity) <= stamp) hpKnown.set(event.monster, { hp: event.left, at: stamp });
+        if (event.kind === "run-over") leftNow.set(event.monster, Math.min(event.left, leftNow.get(event.monster) ?? event.left));
         if (event.kind === "hit" && event.by === me && event.skill) {
           const target = lastShown.get(event.monster);
           const heading = localCast?.skill === event.skill ? localCast.heading : (aimFrom?.heading ?? 0);
@@ -726,10 +731,11 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         potions,
         drinkReady: local >= readyRef.current && drinkRef.current === null,
         lit,
+        trains,
         skills: { learned, jobLearned, readyAt, rejoins, charging: localCharge, charged: localCharged, aim: localCharge === null || seenMe.dead ? null : chargeAim(localCharged ?? "pierce", sentStick.current, aimingStick(aimStick.current, local), heldAim, me, lockTarget, jobLearned, now, map), aimLocked: lockHolds(lockTarget, now) },
       };
       frames.set(frame);
-      traceFrame(frame, { edges: edgesOf(map), gates: PLAINS[map].portals, crystals: PLAINS[map].cave?.crystals ?? [], art: PLAINS[map].layout.art, blocks: PLAINS[map].layout.blocks, round: PLAINS[map].layout.round, trees: treesOf(map) });
+      traceFrame(frame, { edges: edgesOf(map), gates: PLAINS[map].portals, crystals: PLAINS[map].cave?.crystals ?? [], tracks: PLAINS[map].tracks ?? [], art: PLAINS[map].layout.art, blocks: PLAINS[map].layout.blocks, round: PLAINS[map].layout.round, trees: treesOf(map) });
       seen.drawnAt = local;
     };
 
@@ -844,6 +850,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
             late = keepLate(late, ahead - sample);
             latestAck = message.ack ?? null;
             lit = message.lit ?? NONE_LIT;
+            trains = message.trains ?? NONE_LIT;
             snapshots = keepSnapshot(snapshots, { at: message.now, fighters, monsters: whole.monsters });
           }
           for (const [event, time] of timeShots(message.events, fighters, you, message.now, local + (ahead ?? 0), drawnBehind(shownBehind ?? 0), volleys, localCast)) shotTimes.set(event, time);
@@ -883,6 +890,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         lastFrame = null;
         snapshots = [];
         lit = NONE_LIT;
+        trains = NONE_LIT;
         ahead = null;
         strikes = new Map();
         awaiting = [];

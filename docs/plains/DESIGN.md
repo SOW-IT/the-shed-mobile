@@ -2893,6 +2893,40 @@ Daniel's "go for it" to its round 1, 15 Dec 1:02pm. No new map, monster or skill
   Sunforged and the Sunfire staff; the card and both badges (the HUD's and the menu's) read 60, the points it can spend.
   Its iOS half is the same flow on the same seed.
 
+## The Metro 1 and its trains as built (15 Dec 2026, `feat/plains-metro-1`)
+
+PR 2 of `docs/plains/plans/metro.md`'s build plan: one map, one monster and the trains. The plan's "As built" notes say
+where it differs.
+
+- **The map** (`metro1`, "The Metro 1", Lv. 65-67): a station platform 30 by 16 (`drawnLayout`, round 1), walls at two
+  corners, one line across it east to west (`tracks`, 2.5 wide at plan z 7). In by stairs at The Desert 3's north-west
+  (`SINK.at(8, 0.6)`), which open at Lv. 65 as any hunting map's gate does (`tooLowFor`); The Metro 1's own way out is
+  the same stairs, up. 20 kills a minute at most, no trees.
+- **The tunnel rat** (Lv. 66, 17,000 HP, touch 135-151, 1,670 EXP): scurries (`gait: "scurry"`, a dash, a pause, a
+  shorter dash, a sniff) and bites. Spoil: the Chewed ticket. Quests "Mind the gap" (15), "Rat run" (30) and "End of
+  the line" (48). Drops Railsteel (`gearDropsAt`, Lv. 65 up).
+- **Trains** (`runTrains`, every step after the monsters move): one a track every 20 to 30 s (`nextTrainAt`, on the
+  room's step), warned 2.5 s ahead and passing in 1 s. At the pass it hits once whoever stands in the lane: a fighter
+  loses 20% of their most HP but never the last 1, and is thrown straight out to open ground (`offTrack`) unless Rage
+  or Fortress holds them; the dead, the away and anyone Dodging, Blinking or veiled are spared. A monster loses 30% and
+  is pushed off; one it finishes pays its EXP and spoil to whoever hurt it most, as a kill by them would (`slay`, split
+  out of `strike`), and its gear roll too. Bosses, monsters spawning and any under ground are spared.
+- **The phone**: a signal at each end of the line (green; red from the warning until the train has gone), the red lane
+  filling over the warning as a lunge's does, and the train (`metro-train.png`) out of the west tunnel and into the
+  east. The room sends `trains` (track to when the train comes out) only while one is warned of or passing, and a
+  `run-over` event for a monster it hits (a damage number). A fighter's hit is the `hurt` event, with `train: true`.
+- **The World map**: The Metro 1 isn't on it yet (`OFF_MAP`): the board has no sea for a Metro panel. See the plan's
+  "The maps". The World map opens from The Metro 1 with no "You are here".
+- **Older apps** never reach it: their bundle has no `metro1`, so The Desert 3's stairs aren't drawn and can't be
+  walked through, and Convex's `world.travel` only takes them where their app can go. Nothing they're sent changes:
+  the room sends `trains` only on The Metro 1, and `run-over` only there.
+- **Stand-in art** (`scripts/plains-metro-art.mjs`, drawn, not painted): the field, the rat and its dying frame, the
+  Chewed ticket and the train.
+- **Schema**: none. No Convex function added, removed or renamed; `metro1` joins `PLACES` and `PORTALS`.
+- **Checks**: `plains-metro` (web) walks a Lv. 66 Warrior down The Desert 3's stairs, waits on the line for a train,
+  and sees the signals go red, the lane, the train, the HP it took and the throw off the line, then walks back up. Its
+  iOS half starts in The Metro 1 (the seed last saw that fighter there) and photographs it every 5 s for 35 s.
+
 ## Next agent: start here
 
 1. **PR 1 and PR 2 are fully decided** (rounds 1 to 4, 3 Dec 2026). Build from the statuses above, not the recommendations: where they differ, the status wins.

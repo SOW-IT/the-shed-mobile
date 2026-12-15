@@ -34,6 +34,7 @@ const AREA_DROP: Record<PlainsMap, 1 | 2 | null> = {
   caverns2: 2,
   caverns3: 2,
   caverns4: 2,
+  metro1: 2,
 };
 
 /** Each quest's coins before 10 Dec, and after: Math.floor(before * 0.7). */
@@ -112,6 +113,10 @@ const QUEST_COINS: Record<string, readonly [before: number, after: number]> = {
   "rolling-stones": [24, 16],
   "will-o-the-wisp": [26, 18],
   "the-spiders-hollow": [27, 18],
+  // The Metro 1 came after the cut: The Caverns 4's ladder beside it (docs/plains/plans/metro.md, "What you win").
+  "mind-the-gap": [24, 16],
+  "rat-run": [26, 18],
+  "end-of-the-line": [27, 18],
 };
 
 describe("Plains coins (Daniel, 10 Dec 2026)", () => {

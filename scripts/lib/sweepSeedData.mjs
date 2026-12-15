@@ -346,6 +346,17 @@ export const CAVERNS_FOUR_LEVEL = 62;
 // on #951). After UPGRADE_CHOOSERS' last (271).
 export const CAVE_CAMP_PERSON = 272;
 export const CAVE_CAMP_IOS_PERSON = 273;
+// The Metro check's fighters (plains-metro, web and iOS): Lv. 66 Warriors, high enough for The Desert 3's stairs down
+// to The Metro 1 (Lv. 65), in Sunforged with the Crystal helmet (Lv. 65) and Grand Elixirs, so a walk among tunnel rats
+// (a bite takes up to 151) and under a train (a fifth of their HP, never the last of it) doesn't end in a fall. The
+// Metro 1 isn't on the World map yet, so the web one teleports to The Desert 3 and walks down; the iOS one, which can't
+// walk there (Maestro finds nothing inside a Plains map), was last in The Metro 1 (METRO_IOS_LAST), so the World puts it
+// back there as it opens.
+export const METRO_PERSON = 274;
+export const METRO_IOS_PERSON = 275;
+export const METRO_LEVEL = 66;
+/** Where the iOS fighter left the World: The Metro 1's arrival spot (PLAINS.metro1.start, which a test pins). */
+export const METRO_IOS_LAST = { lastPlace: "metro1", lastX: -6, lastZ: 5.6 };
 /** GEAR["sunforged-helmet"].price, which the test pins. */
 export const CAVE_CAMP_HELMET = 280;
 export const CAVE_CAMP_COINS = CAVE_CAMP_HELMET + (MAX_REPEAT - 1) * (CAVE_CAMP_HELMET - Math.floor(CAVE_CAMP_HELMET / 2));
@@ -501,6 +512,7 @@ const plainsRows = (now) => [
   plainsRow(person(DESERT_PERSON).email, now, { kills: 900, level: 50, job: "warrior", gear: { "dragonslayer-greatsword": 1, "dragonscale-helmet": 1, "dragonscale-plate": 1 }, equipped: { sword: "dragonslayer-greatsword", helmet: "dragonscale-helmet", body: "dragonscale-plate" }, classQuest: { doneAt: 0 }, jobSince: now - DAY }),
   ...[CAVERNS_PERSON, CAVERNS_IOS_PERSON].map((i) => plainsRow(person(i).email, now, { kills: 900, ...BOSS_FIGHTER_POTIONS, level: CAVERNS_LEVEL, job: "warrior", ...CAVERNS_KIT, classQuest: { doneAt: 0 }, jobSince: now - DAY })),
   ...[CRYSTAL_SPIDER_FIGHTER, CAVERNS_FOUR_IOS_PERSON].map((i) => plainsRow(person(i).email, now, { kills: 900, ...BOSS_FIGHTER_POTIONS, level: CAVERNS_FOUR_LEVEL, job: "warrior", ...CAVERNS_FOUR_KIT, jobSkills: WARRIOR_MAXED, classQuest: { doneAt: 0 }, jobSince: now - DAY })),
+  ...[METRO_PERSON, METRO_IOS_PERSON].map((i) => plainsRow(person(i).email, now, { kills: 900, ...BOSS_FIGHTER_POTIONS, level: METRO_LEVEL, job: "warrior", gear: { "sunforged-greatsword": 1, "crystal-helmet": 1, "sunforged-plate": 1 }, equipped: { sword: "sunforged-greatsword", helmet: "crystal-helmet", body: "sunforged-plate" }, jobSkills: WARRIOR_MAXED, classQuest: { doneAt: 0 }, jobSince: now - DAY })),
   ...[CAVE_CAMP_PERSON, CAVE_CAMP_IOS_PERSON].map((i) => plainsRow(person(i).email, now, { kills: 900, ...BOSS_FIGHTER_POTIONS, level: 60, job: "warrior", gear: { "sunforged-greatsword": 1, "sunforged-plate": 1 }, equipped: { sword: "sunforged-greatsword", body: "sunforged-plate" }, classQuest: { doneAt: 0 }, jobSince: now - DAY })),
   ...[CAVERNS_DEEP_PERSON, CAVERNS_DEEP_IOS_PERSON].map((i) => plainsRow(person(i).email, now, { kills: 900, ...BOSS_FIGHTER_POTIONS, level: CAVERNS_DEEP_LEVEL, job: "warrior", ...CAVERNS_DEEP_KIT, classQuest: { doneAt: 0 }, jobSince: now - DAY })),
   plainsRow(person(OUTPOST_BUYER).email, now, { kills: 900, ...OUTPOST_LEVEL, jobSince: now - DAY }),
@@ -557,6 +569,8 @@ export const bulkRows = ({ now, year, hasTable = () => true, versionedBoards = t
       ...[staff, leader].map((email) => ({ email, emailVerificationTime: verified })),
     ],
     gameScores: scoreRows(now, versionedBoards),
+    // The iOS Metro check's fighter was last in The Metro 1, so the World puts it back there.
+    worldVisitors: [{ email: person(METRO_IOS_PERSON).email, name: person(METRO_IOS_PERSON).name, lastSeenAt: now - DAY, ...METRO_IOS_LAST }],
     worldLooks: [
       ...PODIUM_LOOKS.map((look, i) => ({ email: `sweep.player0${i + 1}@sow.org.au`, look, updatedAt: now - DAY })),
       ...PLAYING.map(({ i, look }) => ({ email: person(i).email, look, updatedAt: now - DAY })),
