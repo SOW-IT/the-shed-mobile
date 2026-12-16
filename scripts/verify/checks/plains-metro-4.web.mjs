@@ -30,8 +30,12 @@ const ENGINE_WITHIN_MS = 120_000;
 const CORNER_WITHIN_MS = 60_000;
 /** At the corner: the rest of its stop (CORNER_STOP_MS, 2.5 s), the run to the junction, the spur, and some over. */
 const BUFFER_WITHIN_MS = 12_000;
-/** Where the Warrior waits for the engine: this far from the lever, east of it, off every rail. */
-const WAIT_OFF = 1.2;
+/**
+ * Where the Warrior waits for the engine: this far from the lever, east of it, off every rail. Past its reach
+ * (LEVER_REACH, 0.8) by more than NEAR, so the walk can't stop on it and throw it early: a lever throws once a step on
+ * (Fable on #985), so an early throw would leave none for the corner.
+ */
+const WAIT_OFF = 2;
 /** How near the engine's middle is to the corner or the buffer to count as there. */
 const THERE = 0.6;
 const DRINK_BELOW_HP = 500;
@@ -151,6 +155,7 @@ try {
   });
   await expect(page, "the engine stood at the loop's north-west corner", atCorner);
   if (atCorner) {
+    await expect(page, "waiting off it, the north lever wasn't thrown before the engine came", (await seen(page)).levers[String(leverAt)] === undefined);
     await walkTo(page, lever, minusZ);
     const thrown = await waitUntil(page, 2_000, (now) => now.levers[String(leverAt)] !== undefined);
     await expect(page, "standing on the north lever threw it", thrown);
