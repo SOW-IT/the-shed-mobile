@@ -65,7 +65,7 @@ import { UpdateToPlay } from "./UpdateToPlay";
 import { useQuery } from "convex/react";
 import { api } from "../../../convex/_generated/api";
 
-import { FIELD_ART, FIELD_LIGHT, FOOT_SHADE, MONSTER_ART as ART, SPOIL_ART, SPOIL_ASPECT } from "./plainsArt";
+import { FIELD_ART, FOOT_SHADE, MONSTER_ART as ART, SPOIL_ART, SPOIL_ASPECT } from "./plainsArt";
 import { moveAim, MoveMark, MoveShot, poseClock } from "./MoveFx";
 import { Trains } from "./Trains";
 import { BobbingSignpostMark } from "./SignpostMark";
@@ -1487,14 +1487,8 @@ const FieldArt = memo(function FieldArt({ cam, map }: { cam: PlainsCamera; map: 
   const art = artOf(map);
   const topLeft = cam.project([art.minX, 0, art.minZ]);
   const bottomRight = cam.project([art.maxX, 0, art.maxZ]);
-  const light = FIELD_LIGHT[map];
   const box = { position: "absolute", zIndex: GROUND_DEPTH, left: topLeft.x, top: topLeft.y, width: bottomRight.x - topLeft.x, height: bottomRight.y - topLeft.y } as const;
-  return (
-    <>
-      <Image testID="plains-field-art" source={FIELD_ART[map]} style={box} />
-      {light ? <Image testID="plains-field-light" source={light} resizeMode="stretch" style={box} /> : null}
-    </>
-  );
+  return <Image testID="plains-field-art" source={FIELD_ART[map]} style={box} />;
 });
 
 /**
@@ -1808,26 +1802,31 @@ const LiveUnder = ({ frames, flat, look }: { frames: Frames<FieldView>; flat: Pl
   const view = useFrame(frames, (frame) => frame);
   if (!view) return null;
   const { now } = view;
+  const layers: Record<"corpse" | "trail" | "zone" | "shot", Effect[]> = { corpse: [], trail: [], zone: [], shot: [] };
+  for (const effect of view.effects) {
+    const kind = effect.kind;
+    if (kind === "corpse" || kind === "trail" || kind === "zone" || kind === "shot") layers[kind].push(effect);
+  }
   return (
     <>
-      {view.effects.map((e) => (e.kind === "corpse" && now - e.at <= corpseLasts(e) ? <CorpseView key={`c${e.id}`} cam={flat} corpse={e} now={now} /> : null))}
-      {view.effects.map((e) =>
+      {layers.corpse.map((e) => (e.kind === "corpse" && now - e.at <= corpseLasts(e) ? <CorpseView key={`c${e.id}`} cam={flat} corpse={e} now={now} /> : null))}
+      {layers.trail.map((e) =>
         e.kind === "trail" && now - e.at <= TRAIL_MS ? (
           <View key={`t${e.id}`} pointerEvents="none" style={[styles.origin, { zIndex: e.skill === "blink" ? GROUND_DEPTH + 2 : depthOf(Math.min(e.from.z, e.to.z)) - 1 }]}>
             <SkillTrail cam={flat} from={e.from} to={e.to} age={now - e.at} skill={e.skill} />
           </View>
         ) : null
       )}
-      {view.effects.map((e) =>
+      {layers.zone.map((e) =>
         e.kind === "zone" && isGroundZone(e.skill) && now >= e.at && now - e.at <= zoneLasts(e.skill, e.lasts) ? (
           <View key={`z${e.id}`} pointerEvents="none" style={[styles.origin, { zIndex: GROUND_DEPTH + 2 }]}>
             <ZoneFx cam={flat} skill={e.skill} at={e} heading={e.heading} size={e.size} lasts={e.lasts} age={now - e.at} />
           </View>
         ) : null
       )}
-      {view.effects.map((e) => {
+      {layers.shot.map((e) => {
         if (e.kind !== "shot" || e.shot !== "arrow" || now < e.at || now - e.at > SHOT_MS) return null;
-        const shooter = e.by === view.me.id ? { look, gear: view.me.gear } : view.others.find((f) => f.id === e.by);
+        const shooter = e.by === view.me.id ? { look, gear: view.me.gear } : othersById(view).get(e.by);
         return <FlyingArrow key={`a${e.id}`} cam={flat} from={e.from} to={e.to} rise={shotRise(view, e.monster, flat.k)} age={now - e.at} look={shooter?.look ?? null} size={weaponLook(gearSeen(shooter?.gear).sword).size} kneel={e.rolled ? ROLL_KNEEL : 0} heavy={e.heavy === true} />;
       })}
     </>
@@ -2207,7 +2206,7 @@ const Effects = ({ cam, view, bagAt }: { cam: PlainsCamera; view: FieldView; bag
         if (e.kind === "shot") return e.shot === "arrow" || age < 0 || age > SHOT_MS ? null : <ClawShot key={e.id} cam={cam} to={e.to} rise={shotRise(view, e.monster, cam.k)} age={age} crossed={(e.nth ?? 0) % 2 === 1} third={(e.nth ?? 0) === 2} />;
         if (e.kind === "zone") return age < 0 || age > zoneLasts(e.skill, e.lasts) || isGroundZone(e.skill) ? null : <ZoneFx key={e.id} cam={cam} skill={e.skill} at={zoneSpot(view, e)} heading={e.heading} size={e.size} lasts={e.lasts} age={age} />;
         if (e.kind === "levelup") {
-          const who = e.fighter === me.id ? me : view.others.find((f) => f.id === e.fighter);
+          const who = e.fighter === me.id ? me : othersById(view).get(e.fighter);
           if (!who || age < 0 || age > LEVEL_UP_MS) return null;
           return <LevelUpBurst key={e.id} cam={cam} at={who} level={e.level} age={age} />;
         }
@@ -2242,7 +2241,7 @@ const Effects = ({ cam, view, bagAt }: { cam: PlainsCamera; view: FieldView; bag
           ];
         }
         if (e.kind === "heal") {
-          const who = e.fighter === me.id ? me : view.others.find((f) => f.id === e.fighter);
+          const who = e.fighter === me.id ? me : othersById(view).get(e.fighter);
           if (!who || age > DAMAGE_MS) return null;
           const at = cam.project([who.x, 1.7, who.z]);
           return (
@@ -2283,7 +2282,7 @@ const Effects = ({ cam, view, bagAt }: { cam: PlainsCamera; view: FieldView; bag
           );
         }
         if (e.kind === "drop") {
-          const to = e.to === me.id ? me : view.others.find((f) => f.id === e.to);
+          const to = e.to === me.id ? me : othersById(view).get(e.to);
           if (!to || age > Math.max(LABEL_MS, SPOIL_FLY_MS + SPOIL_BAG_MS)) return null;
           const over = cam.project([to.x, 1.55, to.z]);
           const from = cam.project([e.x, 0.4, e.z]);
@@ -2340,10 +2339,28 @@ const fieldPoints = (cam: PlainsCamera, view: FieldView) =>
   });
 
 /** An overlay's opacity: faded over you or a snail, clear from a tile and a half away, gradual between (Daniel, 4 Dec). */
+// Chat and the minimap ask separately. A resize can change the projection within one frame.
+const overlayPoints = perFrame((view: FieldView) => {
+  const project = (cam: PlainsCamera) => {
+    const heights = [0, 0.8, 1.5];
+    const mine = heights.map((y) => cam.project([view.me.x, y, view.me.z]));
+    const monsters = view.monsters.flatMap((m) => {
+      const lift = hawkHeight(m, view.now);
+      return heights.map((y) => cam.project([m.x, y + lift, m.z]));
+    });
+    return { cam, mine, monsters };
+  };
+  let saved: ReturnType<typeof project> | undefined;
+  return (cam: PlainsCamera) => {
+    const old = saved?.cam;
+    if (!saved || !old || old.width !== cam.width || old.height !== cam.height || old.k !== cam.k || old.focus.x !== cam.focus.x || old.focus.z !== cam.focus.z) saved = project(cam);
+    return saved;
+  };
+});
+
 const overlayFade = (cam: PlainsCamera, view: FieldView, box: Box) => {
   const near = OVERLAY_NEAR * cam.k;
-  const mine = [0, 0.8, 1.5].map((y) => cam.project([view.me.x, y, view.me.z]));
-  const monsters = view.monsters.flatMap((m) => [0, 0.8, 1.5].map((y) => cam.project([m.x, y + hawkHeight(m, view.now), m.z])));
+  const { mine, monsters } = overlayPoints(view)(cam);
   return Math.min(fadeFor(mine, box, near), fadeFor(monsters, box, near, CROWD_FADED));
 };
 

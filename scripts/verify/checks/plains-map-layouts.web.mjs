@@ -149,7 +149,7 @@ try {
     await toGarden(page);
     await teleportTo(page, map, title);
     await page.waitForFunction((count) => window.seenGround?.blocks?.length === count, blocks);
-    await waitForPicture(page, "plains-field-light");
+    await waitForPicture(page, "plains-field-art");
     if (map === "forest1") await waitForPicture(page, "plains-tree-shadow");
     await page.screenshot({ path: `${OUT}/plains-map-layouts-${map}.png` });
     const drawn = await drawOverlay(page);

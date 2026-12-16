@@ -5,6 +5,7 @@ import { writeFileSync } from "node:fs";
 import { PNG } from "pngjs";
 import { chromium } from "playwright";
 import { PINNED } from "./lib/pinnedBrowser.mjs";
+import { bake } from "./lib/plainsBake.mjs";
 
 const browser = await chromium.launch();
 try {
@@ -141,6 +142,7 @@ try {
   await draw("forest-light", ["#063E56", "#CCF883", "#F4FFAC", 0.25]);
   await draw("frost-light", ["#4458A2", "#D8FFFF", "#FFFFFF", 0.13]);
   await draw("sand-light", ["#704D82", "#FFE1A0", "#FFFAD9", 0.14]);
+  await bake(page);
 } finally {
   await browser.close();
 }

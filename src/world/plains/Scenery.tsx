@@ -5,43 +5,9 @@ import { isBlocked } from "@shared/plainsGround";
 import type { MapBox, MapLayout } from "@shared/plainsLayout";
 import { garden, plains as colours } from "../palette";
 import { depthOf, flatPoint, inSight, type PlainsCamera, type Sight } from "./plainsCamera";
-import { BUTTERFLY_WING, butterfliesInSight, butterfliesOn, butterflyAt, type Butterfly as ButterflyHome, toWorld } from "./butterflies";
+import { BUTTERFLY_WING, butterfliesInSight, butterfliesOn, butterflyAt, type Butterfly as ButterflyHome } from "./butterflies";
 import { useTicked, type Ticking } from "./drawn";
-
-
-const MEADOWS = [
-  { left: 560, top: 150, width: 280, height: 190 },
-  { left: 150, top: 200, width: 200, height: 120 },
-  { left: 620, top: 500, width: 560, height: 220 },
-  { left: 1080, top: 320, width: 200, height: 220 },
-  { left: 60, top: 420, width: 260, height: 120 },
-  { left: 560, top: 600, width: 260, height: 150 },
-];
-
-const seeded = (seed: number) => {
-  let state = seed;
-  return () => {
-    state = (state * 1664525 + 1013904223) >>> 0;
-    return state / 4294967296;
-  };
-};
-
-type Plant = { id: string; x: number; z: number; kind: "tuft" | "flower"; tint: number; phase: number; size: number };
-
-const plantsOn = (art: MapBox): Plant[] => {
-  const random = seeded(42);
-  const plants: Plant[] = [];
-  MEADOWS.forEach((meadow, i) => {
-    const count = Math.round((meadow.width * meadow.height) / 5200);
-    for (let n = 0; n < count; n++) {
-      const at = toWorld(meadow.left + random() * meadow.width, meadow.top + random() * meadow.height, art);
-      const flower = (n + i) % 3 === 0;
-      plants.push({ id: `${i}-${n}`, ...at, kind: flower ? "flower" : "tuft", tint: Math.floor(random() * 4), phase: random() * Math.PI * 2, size: 0.8 + random() * 0.4 });
-    }
-  });
-  return plants;
-};
-
+import { plantsOn, seeded, type Plant } from "./meadow";
 
 const CLOUDS = [
   { id: "far", z: -6, width: 7, depth: 3.2, speed: 0.35, start: 0 },
@@ -55,7 +21,7 @@ const FLOCK = [0, 1, 2];
 const SWAY_STEP_MS = 100;
 const PLANT_GROUPS = 6;
 const groupedPlants = (layout: MapLayout) => {
-  const plants = plantsOn(layout.art).filter((plant) => !isBlocked(layout, plant));
+  const plants = plantsOn(layout.art).filter((plant, index) => index % 4 === 0 && !isBlocked(layout, plant));
   return Array.from({ length: PLANT_GROUPS }, (_, group) => ({ group, plants: plants.filter((_, index) => index % PLANT_GROUPS === group) }));
 };
 const BLADES = [-1, 0, 1] as const;

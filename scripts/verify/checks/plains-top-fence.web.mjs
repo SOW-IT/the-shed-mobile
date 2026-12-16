@@ -149,10 +149,10 @@ const walkUpToTheFence = async (page) => {
 const fieldTops = (page) =>
   page.evaluate(() => {
     const tops = (selector) => [...document.querySelectorAll(selector)].map((el) => el.getBoundingClientRect().top);
-    const posts = [...document.querySelectorAll('[data-testid="plains-fence-post"]')].map((el) => el.getBoundingClientRect().bottom);
+    const strips = [...document.querySelectorAll('[data-testid="plains-fence-section"]')].map((el) => el.getBoundingClientRect().bottom);
     return {
-      line: posts.length > 0 ? Math.max(...posts) : null,
-      posts: posts.length,
+      line: strips.length > 0 ? Math.max(...strips) : null,
+      strips: strips.length,
       me: tops('[data-testid="plains-me"]')[0] ?? null,
       trees: tops('[data-testid="plains-tree"]'),
       monsters: tops('[data-testid="plains-monster"], [data-testid="plains-monster-locked"]'),
@@ -191,7 +191,7 @@ try {
     await expect(page, `${title}: walking up comes to a stop`, stopped);
     const seen = await fieldTops(page);
     await page.screenshot({ path: `${OUT}/plains-top-fence-${map}-900.png` });
-    await expect(page, `${title}: the fence is drawn along the top (${seen.posts} posts)`, seen.posts >= 10 && seen.line !== null);
+    await expect(page, `${title}: the fence is drawn along the top (${seen.strips} painted strips)`, seen.strips >= 5 && seen.line !== null);
     const gap = seen.me !== null && seen.line !== null ? seen.me - seen.line : null;
     await expect(page, `${title}: you stop just in front of the fence, not in the sky (${gap} px below its foot)`, gap !== null && gap >= NEAREST_PX && gap <= FARTHEST_PX);
     await expect(page, `${title}: no tree stands on the fence line or above it`, seen.line !== null && seen.trees.every((top) => top > seen.line + NEAREST_PX));

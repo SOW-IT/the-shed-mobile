@@ -49,3 +49,21 @@ export const fenceLayout = (cam: PlainsCamera, art: MapBox, gates: readonly numb
   const shadow = { left, top: foot - (SHADOW_DEEP * k) / 2, width: right - left, height: SHADOW_DEEP * k };
   return { posts, rails, shadow, line: foot };
 };
+
+/** The painted strips share one post at each join. Never stretch a strip across a portal. */
+export const fenceSections = ({ posts, rails }: FenceLayout) => {
+  const ordered = [...posts].sort((a, b) => a.left - b.left);
+  const sections: (FenceBox & { spans: number })[] = [];
+  for (let i = 0; i < ordered.length;) {
+    const first = ordered[i];
+    let last = i;
+    while (last + 1 < ordered.length && last - i < 4) {
+      const mid = (ordered[last].left + ordered[last + 1].left + first.width) / 2;
+      if (!rails.some((rail) => mid >= rail.left && mid <= rail.left + rail.width)) break;
+      last++;
+    }
+    sections.push({ ...first, width: ordered[last].left - first.left + first.width, spans: last - i });
+    i = last - i === 4 && last + 1 < ordered.length ? last : last + 1;
+  }
+  return sections;
+};
