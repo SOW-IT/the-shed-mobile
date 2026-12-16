@@ -8,6 +8,12 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.166] - 2026-12-16
+
+### Changed
+- The Plains have sunlit meadows, weathered fences and a different palette in each area. Light filters through The Forest, snow drifts past in The Mountains, and gates and campfires light the ground around them.
+- Green, Blue and Red Snails have brighter spiral shells. The fields draw more of the scenery in one picture, leaving less work for the phone during a fight.
+
 ## [2.17.165] - 2026-12-16
 
 ### Changed
