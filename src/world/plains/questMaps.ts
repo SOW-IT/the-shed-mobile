@@ -1,4 +1,4 @@
-import { PLAINS_MAPS, questOpen, questReady, questsOn, tooLowFor, type Kills, type PlainsMap, type QuestId, type QuestState } from "../../../shared/plains";
+import { MONSTERS, PLAINS_MAPS, questOpen, questReady, questsOn, questTargets, tooLowFor, type Kills, type MonsterKind, type PlainsMap, type QuestId, type QuestState } from "../../../shared/plains";
 
 type Saved = Partial<Record<QuestId, QuestState>>;
 
@@ -32,3 +32,18 @@ export const openQuestMap = (groups: readonly QuestMapGroup[], here: PlainsMap |
   groups.find((group) => group.map === here)?.map ?? groups.find((group) => !group.locked)?.map ?? null;
 
 export const questsReadyIn = (saved: Saved, level: number, here: PlainsMap | null, unsaved: Kills) => questMaps(saved, level, here, unsaved).reduce((sum, group) => sum + group.ready, 0);
+
+/**
+ * What a claimed quest's row shows it took, per monster. A save keeps its kills (`killsBy`, or `kills` alone for a
+ * one-monster quest) capped at the goal and stops counting once the quest is ready, so a claim's count is its goal;
+ * the goal also stands in for a claim saved without them. A count over the goal, should a save ever hold one, shows.
+ */
+export const questDefeated = (id: QuestId, saved: QuestState): [MonsterKind, number][] => {
+  const targets = questTargets(id);
+  const stored = (kind: MonsterKind) => saved.killsBy?.[kind] ?? (targets.length === 1 ? saved.kills : 0);
+  return targets.map(([kind, goal]) => [kind, Math.max(goal, stored(kind))]);
+};
+
+const listed = (parts: string[]) => (parts.length < 2 ? parts.join("") : `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`);
+
+export const questDefeatedLabel = (defeated: readonly [MonsterKind, number][]) => `Claimed. Defeated ${listed(defeated.map(([kind, count]) => `${count} ${MONSTERS[kind].plural}`))}.`;

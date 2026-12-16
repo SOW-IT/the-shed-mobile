@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
-import { PLAINS_MAPS, questsOn } from "../../../shared/plains";
-import { openQuestMap, questMaps, questsReadyIn } from "./questMaps";
+import { MONSTERS, PLAINS_MAPS, questsOn } from "../../../shared/plains";
+import { openQuestMap, questDefeated, questDefeatedLabel, questMaps, questsReadyIn } from "./questMaps";
 
 const DAY = 86_400_000;
 
@@ -39,5 +39,32 @@ describe("the Quests tab's map groups", () => {
     const saved = { "snail-trouble": { kills: 12, acceptedAt: DAY }, "feeling-blue": { kills: 12, acceptedAt: DAY }, stumped: { kills: 2, acceptedAt: DAY } };
     expect(questsReadyIn(saved, 10, "plains3", {})).toBe(2);
     expect(questsReadyIn(saved, 10, "plains3", { stump: 8 })).toBe(3);
+  });
+});
+
+describe("a claimed quest's defeated monsters", () => {
+  test("shows the kills saved per monster", () => {
+    const defeated = questDefeated("into-the-woods", { kills: 15, killsBy: { mushroom: 10, slime: 5 }, acceptedAt: DAY, doneAt: DAY });
+    expect(defeated).toEqual([["mushroom", 10], ["slime", 5]]);
+    expect(questDefeatedLabel(defeated)).toBe("Claimed. Defeated 10 mushrooms and 5 slimes.");
+  });
+
+  test("shows a one-monster quest's saved kills", () => {
+    expect(questDefeated("snail-trouble", { kills: 12, acceptedAt: DAY, doneAt: DAY })).toEqual([["green-snail", 12]]);
+    expect(questDefeatedLabel(questDefeated("snail-trouble", { kills: 12, acceptedAt: DAY, doneAt: DAY }))).toBe("Claimed. Defeated 12 green snails.");
+  });
+
+  test("falls back to the goal for a claim saved without its kills per monster", () => {
+    expect(questDefeated("into-the-woods", { kills: 0, acceptedAt: DAY, doneAt: DAY })).toEqual([["mushroom", 10], ["slime", 5]]);
+    expect(questDefeated("snail-trouble", { kills: 0, acceptedAt: DAY, doneAt: DAY })).toEqual([["green-snail", 12]]);
+  });
+
+  test("never shows less than the goal, and shows more if a save holds more", () => {
+    expect(questDefeated("into-the-woods", { kills: 15, killsBy: { mushroom: 14, slime: 1 }, acceptedAt: DAY, doneAt: DAY })).toEqual([["mushroom", 14], ["slime", 5]]);
+    expect(questDefeated("snail-trouble", { kills: 13, acceptedAt: DAY, doneAt: DAY })).toEqual([["green-snail", 13]]);
+  });
+
+  test("lists three monsters with commas and an and", () => {
+    expect(questDefeatedLabel([["boulder-bug", 33], ["cave-wisp", 22], ["spiderling", 11]])).toBe(`Claimed. Defeated 33 ${MONSTERS["boulder-bug"].plural}, 22 ${MONSTERS["cave-wisp"].plural} and 11 ${MONSTERS.spiderling.plural}.`);
   });
 });

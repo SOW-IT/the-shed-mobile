@@ -408,6 +408,13 @@ export const QUEST_KILLER = 76;
 export const QUEST_KILLER_QUESTS = { "snail-trouble": { kills: 3 }, "feeling-blue": { kills: 5 }, "into-the-woods": { kills: 4, killsBy: { mushroom: 3, slime: 1 } } };
 export const KIT_PERSON = 77;
 export const KIT_BEGINNER = 78;
+// The Caverns 2's three quests, claimed (each three monsters): the Quests tab check reads the widest claimed row, The
+// Burrows' 24, 16 and 8 and "48 defeated", on a phone.
+const KIT_CAVERNS_CLAIMED = (now) => ({
+  molehills: { kills: 15, killsBy: { "glow-worm": 8, mole: 5, "pale-newt": 2 }, acceptedAt: now - DAY, doneAt: now - DAY },
+  "under-your-feet": { kills: 30, killsBy: { "glow-worm": 15, mole: 10, "pale-newt": 5 }, acceptedAt: now - DAY, doneAt: now - DAY },
+  "the-burrows": { kills: 48, killsBy: { "glow-worm": 24, mole: 16, "pale-newt": 8 }, acceptedAt: now - DAY, doneAt: now - DAY },
+});
 const KIT_ROW = {
   kills: 400,
   level: 15,
@@ -547,7 +554,7 @@ const plainsRows = (now) => [
   plainsRow(person(OUTPOST_WALKER).email, now, { kills: 900, ...OUTPOST_LEVEL, level: 28, spoils: {}, jobSince: now - DAY }),
   plainsRow(person(OUTPOST_IOS_PERSON).email, now, { kills: 900, ...OUTPOST_LEVEL, jobSince: now - DAY }),
   plainsRow(person(QUEST_KILLER).email, now, { kills: 70, ...FIGHTER_GEAR[2], quests: Object.fromEntries(Object.entries(QUEST_KILLER_QUESTS).map(([id, quest]) => [id, { ...quest, acceptedAt: now - DAY }])) }),
-  plainsRow(person(KIT_PERSON).email, now, { ...KIT_ROW, jobSince: now - DAY, quests: { "snail-trouble": { kills: 12, acceptedAt: now - DAY, doneAt: now - DAY }, "more-snail-trouble": { kills: 24, acceptedAt: now - DAY }, "feeling-blue": { kills: 5, acceptedAt: now - DAY } } }),
+  plainsRow(person(KIT_PERSON).email, now, { ...KIT_ROW, jobSince: now - DAY, quests: { "snail-trouble": { kills: 12, acceptedAt: now - DAY, doneAt: now - DAY }, "more-snail-trouble": { kills: 24, acceptedAt: now - DAY }, "feeling-blue": { kills: 5, acceptedAt: now - DAY }, stumped: { kills: 10, acceptedAt: now - DAY, doneAt: now - DAY }, "still-stumped": { kills: 30, killsBy: { stump: 20, "red-snail": 10 }, acceptedAt: now - DAY, doneAt: now - DAY }, ...KIT_CAVERNS_CLAIMED(now) } }),
   plainsRow(person(KIT_BEGINNER).email, now, { kills: 20, level: 3 }),
 ];
 // World looks for the top three of each board, so its podium shows their

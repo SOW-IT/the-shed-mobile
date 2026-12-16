@@ -38,6 +38,8 @@ const FRESH_MS = 15_000;
 const CLOCK_SLACK_MS = 100;
 const SWING_MS = 5_000;
 const GATE_MS = 20_000;
+/** A monster this close to the Warrior on a gate can touch it, and each touch starts the gate's count again. */
+const ON_GATE = 1.5;
 const STALL_MS = 2_000;
 const CRYSTALS = 3;
 /** Drinks a Grand Elixir (the seeded fighter's potion key) below this: a glow-worm's touch takes up to 116. */
@@ -51,7 +53,7 @@ console.log(`signed in as ${email}`);
 
 /** Keeps, from each frame the field draws, where the Warrior stands, which crystals are lit, the monsters and the map's ground. */
 const traceFrames = () => {
-  window.seen = { me: null, now: 0, lit: {}, kinds: [], ground: null };
+  window.seen = { me: null, now: 0, lit: {}, kinds: [], monsters: [], ground: null };
   window.plainsTrace = (frame, ground) => {
     const seen = window.seen;
     seen.ground = ground;
@@ -59,6 +61,7 @@ const traceFrames = () => {
     seen.me = { x: frame.me.x, z: frame.me.z, hp: frame.me.hp, dead: frame.me.dead };
     seen.lit = frame.lit ?? {};
     seen.kinds = frame.monsters.map((m) => m.kind);
+    seen.monsters = frame.monsters.filter((m) => m.hp > 0).map((m) => ({ x: m.x, z: m.z }));
   };
 };
 
@@ -97,7 +100,9 @@ const walkTo = async (page, to, minusZ) => {
 
 /**
  * Walks onto the gate to `to` and stands there until the map is `title`. A glow-worm's touch knocks the Warrior off a
- * gate and starts its count again (one CI run in three, #935), so while the map hasn't changed it walks back on.
+ * gate and starts its count again (one CI run in three, #935), so while the map hasn't changed it walks back on. A
+ * glow-worm that settles on the gate touches it again before every count ends (both runs of #979): while one is that
+ * close, the Warrior swings at it instead of standing still.
  */
 const throughGate = async (page, to, title, minusZ) => {
   const gate = (await seen(page)).ground.gates.find((g) => g.to === to);
@@ -115,6 +120,7 @@ const throughGate = async (page, to, title, minusZ) => {
         .catch(() => false);
     if (me.dead) return false;
     if (Math.hypot(gate.x - me.x, gate.z - me.z) > NEAR) await walkTo(page, gate, minusZ);
+    else if ((await seen(page)).monsters.some((m) => Math.hypot(m.x - me.x, m.z - me.z) < ON_GATE)) await stepWith(page, ["Space"]);
     // A step on the room's clock, or less if the clock stops: the map changing ends its frames.
     else await page.waitForFunction((at) => window.seen.now >= at, (await page.evaluate(() => window.seen.now)) + STEP_MS, { timeout: STALL_MS }).catch(() => {});
   }

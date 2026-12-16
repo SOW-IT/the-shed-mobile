@@ -650,7 +650,9 @@ give, a first quest pays at least 35% of the level's real bar and no quest more
 than one whole bar. A map with more than three quests pays no more coins all told
 than its three did. Reaching the kill goal
 makes the quest ready; stand at that map's signpost and claim it to receive its
-SOW coins and EXP once.
+SOW coins and EXP once. A claimed quest's row in the Quests list shows each
+monster it took and the total ("12 defeated"): the kills a quest counts stop at
+its goal, so that is the goal's numbers.
 _Avoid_: mission, task (in copy)
 
 **Signpost**:
