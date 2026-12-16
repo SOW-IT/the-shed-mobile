@@ -1,5 +1,7 @@
 import { useRestartHold } from "@/hooks/useRestartHold";
 import { offlineStatus } from "@/lib/games/offlineStatus";
+import { gameToReopen, saveId } from "@/lib/games/keptGame";
+import { allKept, noteReopened, reopenedSave } from "@/lib/games/keptGameStore";
 import { type Ref, useImperativeHandle, useState } from "react";
 import type { GameId } from "../../../shared/games";
 import type { LeaderboardView } from "@/lib/games/leaderboardMenu";
@@ -9,6 +11,14 @@ import { GamesMenu, GamesNotice } from "./GamesMenu";
 import { OnlineBanner } from "./OnlineBanner";
 import { BoardPeekProvider, useInGameLeaderboard } from "./useInGameLeaderboard";
 import { useMarkPlaying } from "./usePlayingNow";
+
+/** The game the app closed in, to open straight back into (once per save, as ReopenKeptGame does). */
+const reopenKept = () => {
+  const kept = gameToReopen(allKept(), Date.now(), reopenedSave());
+  if (!kept) return "menu";
+  noteReopened(saveId(kept));
+  return kept.kind;
+};
 
 /** Offline there's no navigation held back for a party game to let go of. */
 const nothingHeld = () => undefined;
@@ -35,7 +45,8 @@ export const OfflineGames = ({
    */
   backRef?: Ref<() => boolean>;
 }) => {
-  const [view, setView] = useState<GameId | "cafe" | "guess" | "spot-on" | "menu">("menu");
+  // Straight back into a game the app closed in (an update's restart, iOS closing it), as on a cold start online (ReopenKeptGame).
+  const [view, setView] = useState<GameId | "cafe" | "guess" | "spot-on" | "menu">(reopenKept);
   const toMenu = () => setView("menu");
   // The menu's leaderboard page, kept here: the menu unmounts under a game,
   // and back from a game played from a board lands on that board.
@@ -43,8 +54,8 @@ export const OfflineGames = ({
   const game = view === "menu" || view === "cafe" || view === "guess" || view === "spot-on" ? null : view;
   // Back online, a release may download and restart the app the moment it's
   // free (OtaAutoUpdate), which took players out of their game: it waits
-  // until they leave the games.
-  useRestartHold(true);
+  // until they leave the games (or, as for any game, a long time away).
+  useRestartHold(true, { game: true });
   const [seenOffline, setSeenOffline] = useState(!online);
   if (!online && !seenOffline) setSeenOffline(true);
   const status = offlineStatus({ online, seenOffline });

@@ -280,6 +280,44 @@ describe("automatic update", () => {
     expect(reloads).toBe(1);
   });
 
+  test("an open game holds the update until it's left, and saves itself just before the restart", async () => {
+    const saved: number[] = [];
+    hold.onBeforeRestart(() => saved.push(reloads));
+    const leaveGame = hold.holdRestart({ game: true });
+    ota.downloadUpdate(driver);
+    await settle();
+    ota.restartWhenFree(driver);
+    expect(reloads).toBe(0);
+    expect(ota.updatePhase()).toBe("ready");
+    expect(saved).toEqual([]);
+    leaveGame();
+    expect(reloads).toBe(1);
+    // Saved before the reload was asked for.
+    expect(saved).toEqual([0]);
+  });
+
+  test("back after a long time away, an open game gives way: it's saved and the update goes ahead", async () => {
+    const saved: string[] = [];
+    hold.onBeforeRestart(() => saved.push("game"));
+    hold.holdRestart({ game: true });
+    ota.downloadUpdate(driver);
+    await settle();
+    ota.restartWhenFree(driver, { awayLong: false });
+    expect(reloads).toBe(0);
+    ota.restartWhenFree(driver, { awayLong: true });
+    expect(saved).toEqual(["game"]);
+    expect(reloads).toBe(1);
+  });
+
+  test("a form being filled in holds the update however long the app was away", async () => {
+    hold.holdRestart();
+    hold.holdRestart({ game: true });
+    ota.downloadUpdate(driver);
+    await settle();
+    ota.restartWhenFree(driver, { awayLong: true });
+    expect(reloads).toBe(0);
+  });
+
   test("a tap restarts into a downloaded update straight away, even while held", () => {
     hold.holdRestart();
     ota.updateNow(driver, true);
@@ -294,6 +332,15 @@ describe("automatic update", () => {
     expect(fetches).toBe(1);
     await settle();
     expect(reloads).toBe(1);
+  });
+
+  test("a restart that fails lets games be left again", async () => {
+    reloadResult = () => Promise.reject(new Error("no"));
+    ota.downloadUpdate(driver);
+    await settle();
+    expect(reloads).toBe(1);
+    expect(ota.updatePhase()).toBe("failed");
+    expect(hold.restartStarted()).toBe(false);
   });
 
   test("a failed download shows the error and the next try downloads again", async () => {

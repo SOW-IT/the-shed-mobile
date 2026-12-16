@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import {
+  restoreLocal,
   cleanName,
   DEFAULT_NAMES,
   localResultWords,
@@ -96,3 +97,26 @@ describe("names", () => {
     expect(localResultWords("draw", names)).toBe("Draw");
   });
 });
+
+describe("a Café Games table kept on the phone", () => {
+  const through = (game: LocalCafeGame) => JSON.parse(JSON.stringify(game)) as unknown;
+
+  test("a game being played carries on from the phone, bot and all", () => {
+    const vsBot = playLocal(startLocal("ticTacToe", "a", "b"), 4);
+    expect(restoreLocal(through(vsBot))).toEqual(vsBot);
+    const memory = startLocal("memoryMatch");
+    expect(restoreLocal(through(memory))).toEqual(memory);
+  });
+
+  test("a finished game, or one this version can't read, starts afresh", () => {
+    const tac = startLocal("ticTacToe");
+    expect(restoreLocal(through({ ...tac, winner: "a" }))).toBeNull();
+    expect(restoreLocal({ ...tac, kind: "chess" })).toBeNull();
+    expect(restoreLocal({ ...tac, starter: "c" })).toBeNull();
+    expect(restoreLocal({ ...tac, bot: "c" })).toBeNull();
+    expect(restoreLocal({ kind: "ticTacToe", starter: "a", winner: null })).toBeNull();
+    expect(restoreLocal(null)).toBeNull();
+    expect(restoreLocal("ticTacToe")).toBeNull();
+  });
+});
+

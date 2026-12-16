@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  heldClock,
+  restoreGuessSitting,
   addPlayer,
   addScore,
   answer,
@@ -277,3 +279,42 @@ describe("the word's size", () => {
     expect(wordLayout("Hot dog", 800, 390).lines).toEqual(["Hot dog"]);
   });
 });
+
+describe("a sitting kept on the phone", () => {
+  const round = answer(startRound(["a", "b", "c"], [], 3), true);
+  const players = [
+    { name: "Sam", score: 2 },
+    { name: "Ali", score: 0 },
+  ];
+
+  it("a turn's clock comes back paused where it got to, not run on while the app was closed", () => {
+    // 20 s of play, kept at 30 s, opened again an hour later.
+    const clock = heldClock(startClock(10_000), 30_000, 3_630_000);
+    expect(clock.pausedAt).toBe(3_630_000);
+    expect(elapsedMs(clock, 3_700_000)).toBe(20_000);
+    // A clock already paused stays where it was paused.
+    expect(elapsedMs(heldClock(pauseClock(startClock(0), 5000), 40_000, 90_000), 95_000)).toBe(5000);
+  });
+
+  it("carries on the players, scores, whose turn and the turn itself", () => {
+    const state = { players, turn: 1, used: { animals: ["a"] }, stage: { kind: "round", round, clock: startClock(1000), flash: { tilt: "got", until: 2000 } } };
+    const back = restoreGuessSitting({ state: JSON.parse(JSON.stringify(state)), savedAt: 6000 }, 100_000);
+    expect(back?.players).toEqual(players);
+    expect(back?.turn).toBe(1);
+    expect(back?.used).toEqual({ animals: ["a"] });
+    expect(back?.stage).toEqual({ kind: "round", round, clock: { startedAt: 95_000, pausedAt: 100_000, pausedMs: 0 }, flash: null });
+    const summary = { players, turn: 0, used: {}, stage: { kind: "summary", round, player: 0 } };
+    expect(restoreGuessSitting({ state: summary, savedAt: 0 }, 1)?.stage).toEqual(summary.stage);
+    const setup = { players, turn: 0, used: {}, stage: { kind: "setup" } };
+    expect(restoreGuessSitting({ state: setup, savedAt: 0 }, 1)).toEqual(setup);
+  });
+
+  it("anything this version can't carry on starts afresh", () => {
+    expect(restoreGuessSitting(null, 1)).toBeNull();
+    expect(restoreGuessSitting({ state: { players, turn: 0, used: {} }, savedAt: 0 }, 1)).toBeNull();
+    expect(restoreGuessSitting({ state: { players, turn: 0, used: {}, stage: { kind: "round", round } }, savedAt: 0 }, 1)).toBeNull();
+    expect(restoreGuessSitting({ state: { players, turn: 0, used: {}, stage: { kind: "summary", round } }, savedAt: 0 }, 1)).toBeNull();
+    expect(restoreGuessSitting({ state: { players, turn: 0, used: {}, stage: { kind: "bonus" } }, savedAt: 0 }, 1)).toBeNull();
+  });
+});
+

@@ -14,9 +14,10 @@ export type BackGuard = { asks: number; onStay: () => void };
  * would have: out of a game to the picker, out of the picker to wherever it
  * was opened from.
  */
-export const useLeaveAsk = (guard: BackGuard | undefined) => {
+/** `askedAtStart`: opened on the question, as a game carried on after the app closed is (keptGame.ts). */
+export const useLeaveAsk = (guard: BackGuard | undefined, askedAtStart = false) => {
   const asks = guard?.asks ?? 0;
-  const [askedHere, setAskedHere] = useState(false);
+  const [askedHere, setAskedHere] = useState(askedAtStart);
   const [answered, setAnswered] = useState(asks);
   const asking = askedHere || asks !== answered;
   const ask = () => setAskedHere(true);

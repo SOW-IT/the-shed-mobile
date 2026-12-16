@@ -1,4 +1,4 @@
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
 import { AppState } from "react-native";
 import { otaUpdateDriver, otaUpdates } from "@/lib/otaUpdates";
 import {
@@ -12,6 +12,7 @@ import {
   subscribeBehind,
   type UpdateDriver,
 } from "@/lib/otaUpdateButton";
+import { wasAwayLong } from "@/lib/restartHold";
 
 type UpdatesModule = typeof import("expo-updates");
 
@@ -51,13 +52,28 @@ function AutoUpdate({
   }, [quiet, foundId, driver]);
 
   useEffect(() => {
-    if (!downloaded) return;
-    restartWhenFree(driver);
+    if (downloaded) restartWhenFree(driver);
+  }, [downloaded, driver]);
+
+  // Back in front, a downloaded update restarts the app unless something
+  // holds it. An open game does, unless the app was in the background a long
+  // while: then the game is saved, the update goes ahead, and the game
+  // carries on after the restart.
+  const downloadedNow = useRef(downloaded);
+  useEffect(() => {
+    downloadedNow.current = downloaded;
+  }, [downloaded]);
+  useEffect(() => {
+    let backgroundAt: number | null = null;
     const subscription = AppState.addEventListener("change", (next) => {
-      if (next === "active") restartWhenFree(driver);
+      if (next === "background") backgroundAt ??= Date.now();
+      if (next !== "active") return;
+      const awayLong = wasAwayLong(backgroundAt, Date.now());
+      backgroundAt = null;
+      if (downloadedNow.current) restartWhenFree(driver, { awayLong });
     });
     return () => subscription.remove();
-  }, [downloaded, driver]);
+  }, [driver]);
 
   useEffect(() => {
     if (!quiet || downloaded) return;

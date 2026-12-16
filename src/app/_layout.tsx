@@ -10,6 +10,7 @@ import { AppPresence } from "@/hooks/useAppPresence";
 import { LazyOfflineGames, usePreloadOfflineGames } from "@/components/games/LazyOfflineGames";
 import { OfflineScreen } from "@/components/games/OfflineScreen";
 import { OfflinePill } from "@/components/games/OfflinePill";
+import { ReopenKeptGame } from "@/components/games/ReopenKeptGame";
 import { AppSidebar } from "@/components/nav/AppSidebar";
 import { useAppChromeHidden } from "@/components/nav/appChrome";
 import { AppDrawer, NavDrawerProvider } from "@/components/nav/NavDrawer";
@@ -195,6 +196,7 @@ const RootStack = () => {
               }}
             />
           </Stack>
+          <ReopenKeptGame />
         </View>
       </View>
       <OfflinePill onPlay={() => setPlayingOffline(true)} />

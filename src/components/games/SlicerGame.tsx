@@ -28,6 +28,8 @@ import { Sideways, useSideways } from "./Sideways";
 const c = fixedColours.games.slicer;
 /** Until the frame has measured: an iPhone held sideways. */
 const PHONE_BOARD = { width: 760, height: GAME_VIEWS.slicer.size };
+/** A new run, to check a run kept on the phone against (useGameSession). */
+const FRESH_SLICER = () => newSlicer(PHONE_BOARD.width, PHONE_BOARD.height, 1);
 /** Haptics no closer together than this (ms), so a combo is a ripple, not a buzz. */
 const HAPTIC_GAP_MS = 45;
 
@@ -111,7 +113,7 @@ export const SlicerGame = ({
   /** Test builds only: a practice run that starts at this wave, logging how long its frames take. */
   slicerWave?: number;
 }) => {
-  const session = useGameSession<SlicerState>("slicer");
+  const session = useGameSession<SlicerState>("slicer", { fresh: FRESH_SLICER });
   const { stage: LoadedStage, failed: stageFailed, retry: retryStage } = useStageLoad();
   const { run, setRun, phase } = session;
   const [board, setBoard] = useState<Size | null>(null);

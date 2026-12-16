@@ -1,5 +1,5 @@
 import { compareVersions, isAppVersion, type OtaState, updateRouteFor } from "../../shared/appLinks";
-import { onRestartFree, restartHeld } from "./restartHold";
+import { onRestartFree, restartFailed, restartHeld, saveBeforeRestart } from "./restartHold";
 
 export const CHECK_INTERVAL_MS = 15 * 60_000;
 export const CHECK_TICK_MS = 60_000;
@@ -127,16 +127,24 @@ const reload = (driver: UpdateDriver) => {
   reloading = true;
   stopWaiting?.();
   stopWaiting = null;
+  // An open game saves itself first, and carries on after the restart.
+  saveBeforeRestart();
   setPhase("updating");
   driver.reload().catch(() => {
+    restartFailed();
     reloading = false;
     setPhase("failed");
   });
 };
 
-export const restartWhenFree = (driver: UpdateDriver): void => {
+/**
+ * Restarts into the downloaded update once nothing holds it back and the app
+ * is in front. `awayLong`: the app is just back from a long time in the
+ * background, so an open game (saved on the phone) doesn't hold it.
+ */
+export const restartWhenFree = (driver: UpdateDriver, { awayLong = false }: { awayLong?: boolean } = {}): void => {
   if (reloading) return;
-  if (!restartHeld() && driver.isActive()) {
+  if (!restartHeld({ awayLong }) && driver.isActive()) {
     reload(driver);
     return;
   }

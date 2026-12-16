@@ -4,6 +4,7 @@
 // with no screens: the round's clock, the words, the tilt and the scores.
 
 import { cleanName, defaultName, PLAYERS_MAX } from "./partyPlayers";
+import { fitsShape, type Kept } from "./keptGame";
 import { random } from "./random";
 
 /** How long a round lasts once the word is up. */
@@ -73,6 +74,16 @@ export const resumeClock = (clock: GuessClock, now: number): GuessClock =>
 
 export const elapsedMs = (clock: GuessClock, now: number): number =>
   Math.max(0, (clock.pausedAt ?? now) - clock.startedAt - clock.pausedMs);
+
+/**
+ * A turn's clock kept on the phone at `savedAt`, paused at `now` where it had
+ * got to: the time the app was closed isn't taken off the turn.
+ */
+export const heldClock = (clock: GuessClock, savedAt: number, now: number): GuessClock => ({
+  startedAt: now - elapsedMs(clock, Math.min(savedAt, now)),
+  pausedAt: now,
+  pausedMs: 0,
+});
 
 type GuessPhase =
   | { kind: "countdown"; count: number }
@@ -230,4 +241,34 @@ export const wordLayout = (word: string, width: number, height: number, charWidt
     if (fontSize > best.fontSize) best = { lines: two, fontSize };
   }
   return best;
+};
+
+/** A turn kept on the phone, with no answer flashing. */
+type KeptGuessStage =
+  | { kind: "setup" }
+  | { kind: "round"; round: GuessRound; clock: GuessClock; flash: null }
+  | { kind: "summary"; round: GuessRound; player: number };
+
+/** A sitting kept on the phone (keptGame.ts): the players and scores, whose turn, the words seen, and the screen. */
+type GuessSitting = { players: GuessPlayer[]; turn: number; used: Record<string, readonly string[]>; stage: KeptGuessStage };
+
+const SITTING_SHAPE: GuessSitting = { players: [], turn: 0, used: {}, stage: { kind: "setup" } };
+const ROUND_SHAPE = { kind: "round", round: startRound(["word"], [], 1), clock: startClock(0), flash: null } as const;
+const SUMMARY_SHAPE = { kind: "summary", round: ROUND_SHAPE.round, player: 0 } as const;
+
+/**
+ * The sitting the app last closed in (an update's restart, iOS closing it),
+ * when this version can carry it on. A turn's clock is paused where it had
+ * got to when it was kept.
+ */
+export const restoreGuessSitting = (kept: Pick<Kept<unknown>, "state" | "savedAt"> | null, now: number): GuessSitting | null => {
+  if (!kept || !fitsShape(kept.state, SITTING_SHAPE)) return null;
+  const sitting = kept.state as GuessSitting;
+  const { stage } = sitting;
+  if (stage.kind === "round") {
+    if (!fitsShape(stage, ROUND_SHAPE)) return null;
+    return { ...sitting, stage: { ...stage, clock: heldClock(stage.clock, kept.savedAt, now), flash: null } };
+  }
+  if (stage.kind === "summary") return fitsShape(stage, SUMMARY_SHAPE) ? sitting : null;
+  return stage.kind === "setup" ? sitting : null;
 };

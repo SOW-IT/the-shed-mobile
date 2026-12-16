@@ -42,6 +42,8 @@ import { Sideways, useSideways } from "./Sideways";
 const c = fixedColours.games.glider;
 const BOARD_WIDTH = GAME_VIEWS.glider.size;
 const PHONE_BOARD = { width: BOARD_WIDTH, height: 334 };
+/** A new run, to check a run kept on the phone against (useGameSession). */
+const FRESH_GLIDER = () => newGlider(1, PHONE_BOARD.width / PHONE_BOARD.height, 1);
 const HOLD_KEYS = new Set([" ", "ArrowDown", "s", "S"]);
 const START_HINT =
   Platform.OS === "web" ? "Hold the screen, or space, to start. Hold to dive, let go to fly." : "Hold to start";
@@ -658,7 +660,7 @@ export const GliderGame = ({
   scene?: GliderPreview;
   startScore?: number;
 }) => {
-  const session = useGameSession<GliderState>("glider");
+  const session = useGameSession<GliderState>("glider", { fresh: FRESH_GLIDER });
   const startWorld = startScore === undefined ? undefined : Math.min(startScore, LAST_PRACTICE_WORLD);
   const look = useGameLook("glider");
   const { run, setRun, phase } = session;

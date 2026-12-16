@@ -28,6 +28,8 @@ import { CharacterPicker, useGameLook } from "./GameCharacter";
 
 const c = worldColours.snakes;
 const PHONE_BOARD = { width: GAME_VIEWS.snakes.size, height: 640 };
+/** A new run, to check a run kept on the phone against (useGameSession). */
+const FRESH_SNAKES = () => newSnakes(1);
 
 const KEYS: Record<string, Dir> = {
   ArrowLeft: "left",
@@ -127,7 +129,7 @@ export const SnakesGame = ({
   /** Test builds only: a practice run that steers itself to this score, then into the hedge. */
   autoplay?: number;
 }) => {
-  const session = useGameSession<SnakesState>("snakes");
+  const session = useGameSession<SnakesState>("snakes", { fresh: FRESH_SNAKES });
   const look: Look | null = useGameLook("snakes");
   const { stage: LoadedStage, failed: stageFailed, retry: retryStage } = useStageLoad();
   const { run, setRun, phase, begin } = session;

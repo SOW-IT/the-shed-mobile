@@ -1,3 +1,5 @@
+import { restartFailed, saveBeforeRestart } from "./restartHold";
+
 export const STALE_RELOAD_KEY = "shed.staleReleaseReloadAt";
 export const STALE_RELOAD_WINDOW_MS = 60_000;
 
@@ -70,6 +72,15 @@ export const browserReloadHost = (): ReloadHost | null => {
     storage,
     online: typeof navigator === "undefined" || navigator.onLine !== false,
     now: () => Date.now(),
-    reload: () => window.location.reload(),
+    reload: () => {
+      // An open game saves itself first, and carries on after the reload.
+      saveBeforeRestart();
+      try {
+        window.location.reload();
+      } catch (error) {
+        restartFailed();
+        throw error;
+      }
+    },
   };
 };
