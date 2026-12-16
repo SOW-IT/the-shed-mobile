@@ -62,15 +62,15 @@ appId: au.org.sow.theshed
 - assertVisible: "Your guess, in the middle of .*"
 - takeScreenshot: "${OUT}/check-spot-on-hidden"
 # A finger turning the dial (on an iPhone 17 Pro its hub is at the middle of
-# its foot, about 62% down: the dial is centred on the screen, at the same
+# its foot, about 60% down: the wheel is centred on the screen, at the same
 # place on every step, and it reaches 20 pt from each side). This one
 # starts at the left foot, a finger's width from the screen's edge, and goes
 # up round to about 30: the needle follows the angle without setting off the
 # swipe back (whose leave question would cover the turn), and the banner goes
 # once it moves. "nearer" is new: before, the label said "in the middle".
 - swipe:
-    start: "9%, 61%"
-    end: "33%, 51%"
+    start: "9%, 59%"
+    end: "33%, 49%"
     duration: 800
 - assertNotVisible: "Are you sure you want to leave?"
 - extendedWaitUntil:
@@ -83,8 +83,8 @@ appId: au.org.sow.theshed
 # where it was, #950): the label goes from "nearer" to "right by", so the
 # needle moved.
 - swipe:
-    start: "50%, 51%"
-    end: "78%, 61%"
+    start: "50%, 49%"
+    end: "78%, 59%"
     duration: 800
 - extendedWaitUntil:
     visible: "Your guess, right by .*"

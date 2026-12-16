@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bandScale, dialHeight, dialRadius, DIAL_MAX_RADIUS, turnLayout } from "./spotOnLayout";
+import { bandOverflows, dialHeight, dialRadius, DIAL_MAX_RADIUS, turnLayout, wheelMiddle } from "./spotOnLayout";
 
 /** Screens the turn is laid out on: phones' points with their safe areas, and web windows (no insets). */
 const SCREENS = {
@@ -12,10 +12,9 @@ const SCREENS = {
 
 describe("Spot On's turn layout", () => {
   for (const [name, { screen, insets }] of Object.entries(SCREENS)) {
-    it(`centres the dial in the safe area on ${name}, with the bands above and below it`, () => {
+    it(`centres the wheel on the screen's middle on ${name}, with the bands above and below it`, () => {
       const { bar, top, dial, bottom } = turnLayout(screen, insets);
-      const middle = insets.top + (screen.height - insets.top - insets.bottom) / 2;
-      expect(Math.abs(dial.top + dial.height / 2 - middle)).toBeLessThanOrEqual(0.5);
+      expect(Math.abs(dial.top + wheelMiddle(dial.width) - screen.height / 2)).toBeLessThanOrEqual(0.5);
       expect(Math.abs(dial.left + dial.width / 2 - screen.width / 2)).toBeLessThanOrEqual(0.5);
       expect(Number.isInteger(dial.top)).toBe(true);
       // In order down the screen, none overlapping the next, all inside the safe area.
@@ -36,11 +35,21 @@ describe("Spot On's turn layout", () => {
     expect(dialHeight(520)).toBe(14 + 6 + DIAL_MAX_RADIUS + 2);
   });
 
-  it("shrinks a band's content only when it's taller than the band", () => {
-    expect(bandScale(100, 200)).toBe(1);
-    expect(bandScale(200.5, 200)).toBe(1);
-    expect(bandScale(300, 150)).toBe(0.5);
-    expect(bandScale(240, 200)).toBeCloseTo(200 / 240);
-    expect(bandScale(1000, 100)).toBe(0.5);
+  it("keeps the dial clear of the bar and the home bar on a screen too short to centre it", () => {
+    // A phone's browser turned sideways: the dial goes just under the bar, and the bands (scrolling) take what's left.
+    const { bar, top, dial, bottom } = turnLayout({ width: 844, height: 390 }, { top: 0, bottom: 0 });
+    expect(dial.top).toBeGreaterThanOrEqual(bar.top + bar.height);
+    expect(top.height).toBeGreaterThanOrEqual(0);
+    expect(bottom.top).toBeGreaterThanOrEqual(dial.top + dial.height);
+    expect(bottom.top + bottom.height).toBeLessThanOrEqual(390);
+    // Tall enough to centre: centred, whatever the insets.
+    const pro = turnLayout({ width: 402, height: 874 }, { top: 62, bottom: 34 });
+    expect(pro.dial.top + wheelMiddle(pro.dial.width)).toBe(437);
+  });
+
+  it("scrolls a band only when its content is taller than the band", () => {
+    expect(bandOverflows(100, 200)).toBe(false);
+    expect(bandOverflows(200.5, 200)).toBe(false);
+    expect(bandOverflows(240, 200)).toBe(true);
   });
 });

@@ -4,7 +4,9 @@
 // on the screen, so center the scale and put the other statuses on top and
 // bottom"). Everything else goes in a band above it or below it, each as
 // tall as the screen leaves, so nothing a step says can push the dial. Worked
-// out from the screen's size alone, so it's the same on every step.
+// out from the screen's size alone, so it's the same on every step. A band
+// whose content doesn't fit (a short window, or large text on a small phone)
+// scrolls inside its own box: nothing ever spills over the dial or the bar.
 
 /** The dark ring round the dial. */
 export const DIAL_BEZEL = 6;
@@ -41,17 +43,21 @@ type TurnLayout = { bar: Box; top: Box; dial: Box; bottom: Box };
 
 /**
  * A turn's boxes on a screen `width` by `height` with the safe area's insets:
- * the dial centred in the safe area, a whole number of pixels down, the bar
- * and the top band above it, the bottom band under it.
+ * the bar and the top band above the dial, the bottom band under it. The
+ * wheel you see (the bezel's top to the hub's line, not the room above it
+ * for the hold's ring) is centred on the screen's own middle, a whole number
+ * of pixels down; only if that would put the dial under the bar or the home
+ * bar does it move just far enough to clear them.
  */
 export const turnLayout = (screen: { width: number; height: number }, insets: { top: number; bottom: number }): TurnLayout => {
   const width = Math.max(0, Math.min(screen.width, TURN_MAX_WIDTH) - TURN_SIDE * 2);
   const left = Math.round((screen.width - width) / 2);
   const dialH = dialHeight(width);
-  const middle = insets.top + (screen.height - insets.top - insets.bottom) / 2;
-  const dialTop = Math.round(middle - dialH / 2);
   const bar = { left, top: insets.top + BAR_GAP, width, height: BAR_HEIGHT };
   const topStart = bar.top + bar.height + BAND_GAP;
+  const centred = Math.round(screen.height / 2 - wheelMiddle(width));
+  const lowest = screen.height - insets.bottom - FOOT_GAP - BAND_GAP - dialH;
+  const dialTop = Math.max(topStart, Math.min(centred, lowest));
   const bottomStart = dialTop + dialH + BAND_GAP;
   return {
     bar,
@@ -61,5 +67,8 @@ export const turnLayout = (screen: { width: number; height: number }, insets: { 
   };
 };
 
-/** How much a band's content is shrunk to fit its band: never grown, not for a pixel's rounding, and no smaller than 0.5. */
-export const bandScale = (content: number, band: number): number => (content <= band + 1 || band <= 0 ? 1 : Math.max(0.5, band / content));
+/** How far down the dial's box the middle of the wheel you see is: the bezel's top to the hub's line. */
+export const wheelMiddle = (width: number): number => DIAL_TOP + (DIAL_BEZEL + dialRadius(width)) / 2;
+
+/** Whether a band's content is taller than its band, so it scrolls (not for a pixel's rounding). */
+export const bandOverflows = (content: number, band: number): boolean => content > band + 1;

@@ -63,22 +63,28 @@ const gone = (locator, timeout = 10_000) => locator.waitFor({ state: "hidden", t
 const text = async (page, testId) => ((await id(page, testId).textContent()) ?? "").trim();
 const button = (page, name) => page.getByRole("button", { name, exact: true }).last();
 
-/** The dial's frame on each screen of a turn, by run: every one must match the first to 1 px. */
+/**
+ * The dial on each screen of a turn, by run: its frame (the box the layout
+ * gives it) and the wheel drawn in it (the bezel's outer edge), so a dial
+ * moved inside a still frame fails too. Every one must match the first to 1 px.
+ */
 const frames = new Map();
 const frameOf = async (page, run, screen) => {
   const box = await id(page, "spot-on-dial-frame").boundingBox();
-  if (!box) throw new Error(`${run}: no dial on ${screen}`);
+  const wheel = await id(page, "spot-on-wheel").boundingBox();
+  if (!box || !wheel) throw new Error(`${run}: no dial on ${screen}`);
   if (!frames.has(run)) frames.set(run, []);
-  frames.get(run).push({ screen, box });
-  return box;
+  frames.get(run).push({ screen, box, wheel });
+  return { box, wheel };
 };
 const checkFrames = (run) => {
   const seen = frames.get(run) ?? [];
   const [first] = seen;
-  for (const { screen, box } of seen.slice(1)) {
-    const moved = Math.max(...["x", "y", "width", "height"].map((k) => Math.abs(box[k] - first.box[k])));
-    if (moved > 1) failures.push(`${run}: the dial moved ${moved.toFixed(1)} px from ${first.screen} to ${screen} (${JSON.stringify(first.box)} to ${JSON.stringify(box)})`);
-  }
+  for (const { screen, ...now } of seen.slice(1))
+    for (const part of ["box", "wheel"]) {
+      const moved = Math.max(...["x", "y", "width", "height"].map((k) => Math.abs(now[part][k] - first[part][k])));
+      if (moved > 1) failures.push(`${run}: the dial's ${part === "box" ? "frame" : "drawn wheel"} moved ${moved.toFixed(1)} px from ${first.screen} to ${screen} (${JSON.stringify(first[part])} to ${JSON.stringify(now[part])})`);
+    }
   return seen.length;
 };
 
@@ -155,6 +161,8 @@ const needleAt = (page) =>
  * left iOS's next tap unanswered.
  */
 const holdLock = async (page, { regrab = false, frame } = {}) => {
+  // A short window's bottom band scrolls: bring the button into it first.
+  await id(page, "spot-on-lock").scrollIntoViewIfNeeded();
   const box = await id(page, "spot-on-lock").boundingBox();
   if (!box) throw new Error("no Lock it in to hold");
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
@@ -423,36 +431,60 @@ await run("teams", { viewport: { width: 390, height: 844 }, hasTouch: true, isMo
 
 /**
  * The dial never moves (Daniel, 16 Dec 2026): one Teams turn with the
- * longest name, on a small phone, a large one, and a narrow and a wide
- * window. The dial's frame is the same on every screen of it, centred on the
- * screen, and each band's content (shrunk if need be) stays off the dial and
- * on the screen. A screenshot of each screen, to stack.
+ * longest name, on a small phone, a large one, a narrow and a wide window,
+ * the smallest phone (320 wide) and a phone's browser turned sideways. The
+ * dial (frame and drawn wheel) is the same on every screen of it, the wheel
+ * centred on the screen where the screen is tall enough, and each band stays
+ * in its own box, off the dial and on the screen: where it doesn't fit it
+ * scrolls, and the close button and the dial still take their touches. A
+ * screenshot of each screen, to stack.
  */
 const SIZES = [
+  // `overflows`: whether a band has to scroll for this turn's longest name (true), must never (false), or may (unset).
   { name: "se", viewport: { width: 375, height: 667 } },
-  { name: "pro", viewport: { width: 402, height: 874 } },
+  { name: "pro", viewport: { width: 402, height: 874 }, overflows: false },
   { name: "narrow", viewport: { width: 360, height: 640 } },
-  { name: "wide", viewport: { width: 1280, height: 720 } },
+  { name: "wide", viewport: { width: 1280, height: 720 }, overflows: false },
+  { name: "smallest", viewport: { width: 320, height: 568 }, overflows: true },
+  // Too short to centre: the dial sits just under the bar, and both bands scroll.
+  { name: "sideways", viewport: { width: 844, height: 390 }, overflows: true, centred: false },
 ];
-for (const { name, viewport } of SIZES) {
+for (const { name, viewport, overflows, centred = true } of SIZES) {
   await run(`fixed-${name}`, { viewport }, async (page) => {
     const tag = `fixed-${name}`;
+    let scrolled = false;
     const frame = async (screen) => {
-      const box = await frameOf(page, tag, screen);
-      const bands = await page.evaluate(() =>
-        ["spot-on-band-top", "spot-on-band-bottom"].map((tid) => {
-          const r = document.querySelector(`[data-testid="${tid}"]`)?.getBoundingClientRect();
-          return r ? { top: r.top, bottom: r.bottom, left: r.left, right: r.right } : null;
-        })
-      );
-      const [top, bottom] = bands;
+      const { box, wheel } = await frameOf(page, tag, screen);
+      const seen = await page.evaluate(() => {
+        const rect = (tid) => document.querySelector(`[data-testid="${tid}"]`)?.getBoundingClientRect() ?? null;
+        const scrolls = (tid) => {
+          const el = document.querySelector(`[data-testid="${tid}"]`);
+          return el ? el.scrollHeight > el.clientHeight + 1 : false;
+        };
+        // What a tap at a point lands on: the close button's middle, and a point on the wheel's face.
+        const hits = (x, y, tid) => Boolean(document.elementFromPoint(x, y)?.closest(`[data-testid="${tid}"]`));
+        const close = rect("spot-on-close");
+        const wheel = rect("spot-on-wheel");
+        return {
+          top: rect("spot-on-band-top"),
+          bottom: rect("spot-on-band-bottom"),
+          scrolls: scrolls("spot-on-band-top") || scrolls("spot-on-band-bottom"),
+          closeTaps: close ? hits(close.x + close.width / 2, close.y + close.height / 2, "spot-on-close") : false,
+          dialTaps: wheel ? hits(wheel.x + wheel.width / 2, wheel.y + wheel.height * 0.4, "spot-on-dial-frame") : false,
+        };
+      });
+      const { top, bottom } = seen;
+      scrolled ||= seen.scrolls;
       const off = [];
-      if (Math.abs(box.x + box.width / 2 - viewport.width / 2) > 1) off.push("not centred across");
-      if (Math.abs(box.y + box.height / 2 - viewport.height / 2) > 1) off.push("not centred down");
+      if (Math.abs(wheel.x + wheel.width / 2 - viewport.width / 2) > 1) off.push("not centred across");
+      // The wheel you see: from the bezel's top to the hub's line (its box runs a pixel past the line).
+      if (centred && Math.abs(wheel.y + (wheel.height - 1) / 2 - viewport.height / 2) > 1) off.push(`not centred down (${wheel.y + (wheel.height - 1) / 2} for ${viewport.height / 2})`);
       if (!top || top.bottom > box.y + 1) off.push(`the top band reaches the dial (${top?.bottom} past ${box.y})`);
       if (!bottom || bottom.top < box.y + box.height - 1) off.push(`the bottom band reaches the dial (${bottom?.top} above ${box.y + box.height})`);
       if (!bottom || bottom.bottom > viewport.height + 1) off.push(`the bottom band runs off the screen (${bottom?.bottom})`);
       if (!top || top.left < -1 || top.right > viewport.width + 1) off.push("the top band runs off the side");
+      if (!seen.closeTaps) off.push("a tap on the close button lands on something else");
+      if (!seen.dialTaps) off.push("a tap on the dial lands on something else");
       if (off.length > 0) failures.push(`${tag} ${screen}: ${off.join("; ")}`);
       await page.screenshot({ path: `${OUT}/${tag}-${String(frames.get(tag).length).padStart(2, "0")}-${screen.replace(/[ ,]+/g, "-")}.png` });
     };
@@ -491,6 +523,8 @@ for (const { name, viewport } of SIZES) {
     await frame("next pass");
     const screens = checkFrames(tag);
     await expect(page, `${tag}: the dial was read on all 10 screens of the turn (${screens})`, Promise.resolve(screens === 10));
+    // The sizes that can't fit a band must really have scrolled one, or they test nothing; a large phone and a wide window never need to.
+    if (overflows !== undefined) await expect(page, `${tag}: a band ${overflows ? "scrolls where it can't fit" : "never needs to scroll"}`, Promise.resolve(scrolled === overflows));
   });
 }
 
@@ -511,7 +545,7 @@ for (const error of pageErrors) failures.push(`page error: ${error}`);
 for (const failure of failures) console.log(`✘ ${failure}`);
 console.log(
   failures.length === 0
-    ? "Spot On: the dial holds still, centred, on every screen of a turn (pass, new scale, secret, hidden, turned, held, locked, call, reveal, next pass) on a small and a large phone and a narrow and a wide window; the row opens it; one player can't start; a turn goes pass, secret, then straight to the dial (turned) with the clue banner, Lock it in held 3 seconds (let go early, it asks again; a touch hold runs through the long press's contextmenu; a screen reader's click locks), reveal; a new scale once; leaving asks; Teams mode switches teams, calls left or right, scores a lap to a winner, and the bonus off skips the call."
+    ? "Spot On: the dial holds still, centred, on every screen of a turn (pass, new scale, secret, hidden, turned, held, locked, call, reveal, next pass) on a small and a large phone, the smallest, a narrow and a wide window and one turned sideways (bands scrolling in their own boxes, the close button and dial still taking taps); the row opens it; one player can't start; a turn goes pass, secret, then straight to the dial (turned) with the clue banner, Lock it in held 3 seconds (let go early, it asks again; a touch hold runs through the long press's contextmenu; a screen reader's click locks), reveal; a new scale once; leaving asks; Teams mode switches teams, calls left or right, scores a lap to a winner, and the bonus off skips the call."
     : `${failures.length} check(s) failed.`
 );
 process.exit(failures.length === 0 ? 0 : 1);

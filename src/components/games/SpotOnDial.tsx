@@ -74,7 +74,8 @@ const Rim = memo(function Rim({ cx, cy, radius }: { cx: number; cy: number; radi
     slices.push(<Slice key={from} cx={cx} cy={cy} radius={radius} from={from} to={from + RIM_STEP} colour={alongScale(from + RIM_STEP / 2)} />);
   return (
     <>
-      <View style={[halfDisc(cx, cy, radius + BEZEL), { backgroundColor: c.bezel }]} />
+      {/* The wheel's outer edge: what the turn's check reads to prove the dial never moves. */}
+      <View style={[halfDisc(cx, cy, radius + BEZEL), { backgroundColor: c.bezel }]} testID="spot-on-wheel" />
       {slices}
       <View style={[halfDisc(cx, cy, radius * RIM_IN), { backgroundColor: c.face }]} />
       {[10, 20, 30, 40, 50, 60, 70, 80, 90].map((tick) => (

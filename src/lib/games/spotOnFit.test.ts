@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { endSize, fitsAt, fitSize, textWidth } from "./spotOnFit";
+import { endSize, fitsAt, fitSize, nameSize, textWidth } from "./spotOnFit";
 import { SPOT_ON_PAIRS } from "./spotOnPairs";
 
 /** A scale's box on the smallest phone the app runs on (iPhone SE, 320 pt wide): half the row, less padding. */
@@ -52,5 +52,14 @@ describe("a scale word's size with the phone's text size", () => {
   it("fits every scale's words in the smallest box at the largest Larger Text step", () => {
     const tight = SPOT_ON_PAIRS.flat().filter((word) => !fitsAt(word, SMALLEST_BOX, endSize(word, SMALLEST_BOX, 1.35, false) * 1.35));
     expect(tight).toEqual([]);
+  });
+
+  it("fits the pass screen's name to its band: a short one at full size, the longest on two lines, never broken", () => {
+    expect(nameSize("Sam", 335)).toBe(52);
+    const long = "W".repeat(16);
+    const size = nameSize(long, 335);
+    expect(size).toBeLessThan(52);
+    expect(fitsAt(long, 335, size, 1) || fitsAt("WWWWWWWW WWWWWWWW", 335, size, 2) || size === 22).toBe(true);
+    expect(fitsAt("Grandma Josephine", 280, nameSize("Grandma Josephine", 280), 2)).toBe(true);
   });
 });
