@@ -1,5 +1,7 @@
 import { describe, expect, test } from "vitest";
+import { CAFE_GAME_ORDER } from "../../../shared/cafeGames";
 import {
+  restoreLocal,
   cleanName,
   DEFAULT_NAMES,
   localResultWords,
@@ -96,3 +98,49 @@ describe("names", () => {
     expect(localResultWords("draw", names)).toBe("Draw");
   });
 });
+
+describe("a Café Games table kept on the phone", () => {
+  const through = (game: LocalCafeGame) => JSON.parse(JSON.stringify(game)) as unknown;
+
+  test("a game being played carries on from the phone, bot and all", () => {
+    const vsBot = playLocal(startLocal("ticTacToe", "a", "b"), 4);
+    expect(restoreLocal(through(vsBot))).toEqual(vsBot);
+    const memory = startLocal("memoryMatch");
+    expect(restoreLocal(through(memory))).toEqual(memory);
+  });
+
+  test("every game, a few moves in, carries on", () => {
+    // The first move each turn that the game takes.
+    const firstMove = (game: LocalCafeGame) => {
+      for (let move = 0; move < 400; move++) {
+        const next = playLocal(game, move);
+        if (next !== game) return next;
+      }
+      return game;
+    };
+    for (const kind of CAFE_GAME_ORDER) {
+      let game = startLocal(kind);
+      for (let ply = 0; ply < 4 && game.winner === null; ply++) game = firstMove(game);
+      expect(game, kind).not.toEqual(startLocal(kind, "a", undefined, game.layout));
+      if (game.winner === null) expect(restoreLocal(through(game)), kind).toEqual(game);
+    }
+  });
+
+  test("a game with nothing where its board, or a part of it, must be isn't carried on", () => {
+    const tac = startLocal("ticTacToe");
+    expect(restoreLocal(JSON.parse(JSON.stringify({ ...tac, board: null })))).toBeNull();
+    expect(restoreLocal(JSON.parse(JSON.stringify({ ...tac, board: { ...tac.board, turn: null } })))).toBeNull();
+  });
+
+  test("a finished game, or one this version can't read, starts afresh", () => {
+    const tac = startLocal("ticTacToe");
+    expect(restoreLocal(through({ ...tac, winner: "a" }))).toBeNull();
+    expect(restoreLocal({ ...tac, kind: "chess" })).toBeNull();
+    expect(restoreLocal({ ...tac, starter: "c" })).toBeNull();
+    expect(restoreLocal({ ...tac, bot: "c" })).toBeNull();
+    expect(restoreLocal({ kind: "ticTacToe", starter: "a", winner: null })).toBeNull();
+    expect(restoreLocal(null)).toBeNull();
+    expect(restoreLocal("ticTacToe")).toBeNull();
+  });
+});
+

@@ -27,8 +27,11 @@ import {
   shuffleTeams,
   type SpotOnCall,
   type SpotOnMode,
-  type SpotOnPair,
   type SpotOnPlayer,
+  type SpotOnStage,
+  type SpotOnTurn,
+  type SpotOnTurnStep,
+  restoreSpotOnSitting,
   spotStandings,
   startBlock,
   switchTeam,
@@ -42,7 +45,7 @@ import { nameSize } from "@/lib/games/spotOnFit";
 import { bandOverflows, type Box, DIAL_BEZEL, dialRadius, turnLayout } from "@/lib/games/spotOnLayout";
 import { SPOT_ON_PAIRS } from "@/lib/games/spotOnPairs";
 import { fonts, typography, useAppTheme } from "@/theme";
-import { type ComponentRef, type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { type ComponentRef, type ReactNode, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Animated, type LayoutChangeEvent, Platform, Pressable, ScrollView, type StyleProp, StyleSheet, Text, TextInput, useWindowDimensions, View, type ViewStyle } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { FocusedStatusBar } from "./FocusedStatusBar";
@@ -51,6 +54,10 @@ import { SpotOnDial, SpotOnEnds } from "./SpotOnDial";
 import { SpotOnHold } from "./SpotOnHold";
 import { spotOnColours as c } from "./spotOnColours";
 import { type BackGuard, useLeaveAsk } from "./useLeaveAsk";
+import { useRestartHold } from "@/hooks/useRestartHold";
+import { dropKept, readKept } from "@/lib/games/keptGameStore";
+import { useKeepGame } from "./useKeptGame";
+import { UpdateWaitingNote } from "./UpdateWaitingNote";
 
 const playersStore = storedValue<readonly SpotOnPlayer[]>({
   key: "spotOnPlayers",
@@ -86,35 +93,9 @@ const TEXT_SCALE_MAX = 1.35;
 /** How long a turn's new step ignores taps, so a double tap doesn't carry on through it. */
 const STEP_TAP_GUARD_MS = 600;
 
-/**
- * Where a turn is: the hand-off to the clue-giver, their secret look, the
- * guess, the other team's call, the reveal. "Hide it" goes straight to the
- * guess: the clue-giver says the clue and passes the phone, and the group
- * turns the dial with no button between (Daniel, 15 Dec 2026).
- */
-type TurnStep = "pass" | "secret" | "guess" | "call" | "reveal";
-
-type Turn = {
-  kind: "turn";
-  /** The lap's clue-givers, as indexes into the players, and which of them is up. */
-  order: readonly number[];
-  at: number;
-  pair: SpotOnPair;
-  spot: number;
-  step: TurnStep;
-  guess: number;
-  /** Whether the dial has been turned this turn: until it is, the guess shows the clue-giver's "say your clue" banner. */
-  moved: boolean;
-  /** Whether this turn's one "New scale" has been used. */
-  skipped: boolean;
-  call: SpotOnCall | null;
-  /** Once revealed: the points and whether the call was right. */
-  result: { points: number; callRight: boolean } | null;
-  /** The mode the lap began in: it keeps its rules to the end, whatever the setup shows meanwhile. */
-  mode: SpotOnMode;
-};
-
-type Stage = { kind: "setup" } | Turn | { kind: "scores"; mode: SpotOnMode };
+type TurnStep = SpotOnTurnStep;
+type Turn = SpotOnTurn;
+type Stage = SpotOnStage;
 
 /** Test builds only: Spot On opened on a still moment, for screenshots. */
 type SpotOnPreview = "pass" | "secret" | "hidden" | "guess" | "call" | "reveal" | "scores" | "team-scores";
@@ -153,6 +134,13 @@ const previewStage = (preview: SpotOnPreview | undefined): Stage => {
   };
 };
 
+const keptSitting = () => {
+  const kept = readKept("spot-on");
+  const sitting = restoreSpotOnSitting(kept);
+  if (kept && !sitting) dropKept("spot-on");
+  return sitting;
+};
+
 /**
  * Spot On: a party game for a room around one phone. The clue-giver alone
  * sees a secret spot on a scale between two words, hides it, says a clue
@@ -166,20 +154,35 @@ export const SpotOnGame = ({ onExit, guard, preview }: { onExit: () => void; gua
   const [storedMode, setMode] = useStored(modeStore);
   const [bonus, setBonus] = useStored(bonusStore);
   const [sound, setSound] = useStored(partySoundStore);
-  const mode: SpotOnMode = preview === "team-scores" || preview === "call" || preview === "reveal" ? "teams" : preview === "scores" ? "everyone" : storedMode;
   // The saved names until this sitting changes them or plays a turn: on a cold
   // launch they arrive a moment after the first render.
-  const [sitting, setSitting] = useState<SpotOnPlayer[] | null>(preview ? PREVIEW_PLAYERS : null);
+  // Or the sitting the app last closed in, carried on.
+  const [kept] = useState(() => (preview ? null : keptSitting()));
+  const [sitting, setSitting] = useState<SpotOnPlayer[] | null>(preview ? PREVIEW_PLAYERS : (kept?.players ?? null));
   const players = sitting ?? saved.map((p) => ({ ...p, score: 0 }));
-  const [calls, setCalls] = useState<CallScores>(preview ? PREVIEW_CALLS : NO_CALLS);
+  const [calls, setCalls] = useState<CallScores>(preview ? PREVIEW_CALLS : (kept?.calls ?? NO_CALLS));
   const teams = teamScores(players, calls);
   // Laps begun this sitting, so the extra clue of uneven teams moves round (lapOrder).
-  const [laps, setLaps] = useState(0);
+  const [laps, setLaps] = useState(kept?.laps ?? 0);
   // A lap left mid-turn: Start carries it on from that turn, while the same players are on the same teams.
-  const [paused, setPaused] = useState<{ order: readonly number[]; at: number; mode: SpotOnMode } | null>(null);
-  const [used, setUsed] = useState<readonly string[]>([]);
-  const [stage, setStage] = useState<Stage>(() => previewStage(preview));
+  const [paused, setPaused] = useState<{ order: readonly number[]; at: number; mode: SpotOnMode } | null>(kept?.paused ?? null);
+  // A lap left part way is played in its own mode: one carried on after the
+  // app closed is, before the saved mode has loaded, and Start carries it on.
+  // Changing the mode lets the lap go (changeMode).
+  const mode: SpotOnMode =
+    preview === "team-scores" || preview === "call" || preview === "reveal" ? "teams" : preview === "scores" ? "everyone" : (paused?.mode ?? storedMode);
+  const [used, setUsed] = useState<readonly string[]>(kept?.used ?? []);
+  const [stage, setStage] = useState<Stage>(() => kept?.stage ?? previewStage(preview));
   const leaveAsk = useLeaveAsk(guard);
+  // An update waits for Spot On to be left; a sitting with something to lose
+  // (a lap under way, or scores) is kept on the phone meanwhile.
+  useRestartHold(true, { game: true });
+  const keep = useMemo(() => {
+    // A lap played at all (even one where every guess missed) has its scales to keep from coming round again.
+    const underWay = stage.kind !== "setup" || paused !== null || laps > 0 || calls[0] + calls[1] > 0 || (sitting?.some((p) => p.score > 0) ?? false);
+    return sitting !== null && underWay ? { players: sitting, calls, laps, paused, used, stage } : null;
+  }, [sitting, calls, laps, paused, used, stage]);
+  useKeepGame("spot-on", preview ? null : keep);
 
   const changePlayers = (next: SpotOnPlayer[]) => {
     // A rename keeps the lap that was left; anyone added, taken off or moved starts a new one.
@@ -315,6 +318,7 @@ export const SpotOnGame = ({ onExit, guard, preview }: { onExit: () => void; gua
         }}
         onClose={leaveAsk.stay}
       />
+      <UpdateWaitingNote />
     </>
   );
 };

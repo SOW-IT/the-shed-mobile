@@ -12,6 +12,8 @@ import { useBoardReach } from "./boardReach";
 
 const c = fixedColours.games.shooter;
 const PHONE_BOARD = { width: 390, height: GAME_VIEWS.shooter.size };
+/** A new run, to check a run kept on the phone against (useGameSession). */
+const FRESH_SHOOTER = () => newShooter(PHONE_BOARD.width, PHONE_BOARD.height, 1);
 /** Arrow keys move the plane this many points a second. */
 const KEY_SPEED = 340;
 
@@ -142,7 +144,7 @@ export const ShooterGame = ({
   guard?: LeaveGuard;
   startScore?: number;
 }) => {
-  const session = useGameSession<ShooterState>("shooter");
+  const session = useGameSession<ShooterState>("shooter", { fresh: FRESH_SHOOTER });
   const { run, setRun, phase } = session;
   const [board, setBoard] = useState<Size | null>(null);
   const { width, height } = board ?? PHONE_BOARD;

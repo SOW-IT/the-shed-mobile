@@ -646,6 +646,15 @@
         "spot-on"
       ]
     },
+    "games-kept": {
+      "narrows": ["games"],
+      "files": [
+        "src/lib/games/keptGame*.ts",
+        "src/components/games/{useKeptGame,ReopenKeptGame,UpdateWaitingNote}.ts*"
+      ],
+      "routes": ["/games/stack", "/games/cafe"],
+      "checks": ["games-keep-progress"]
+    },
     "games-stack": {
       "narrows": [
         "games"
