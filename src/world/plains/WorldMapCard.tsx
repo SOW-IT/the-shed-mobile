@@ -31,6 +31,7 @@ import {
   isFit,
   markScale,
   openingCamera,
+  pairTap,
   pastSlop,
   revealSpot,
   REGION_TITLE_FONT,
@@ -41,7 +42,6 @@ import {
   regionTitleScale,
   shortName,
   stepCamera,
-  tapsTogether,
   wheelCamera,
   zoomRange,
 } from "./worldMapView";
@@ -146,8 +146,8 @@ export const WorldMapCard = ({
     [],
   );
   const live = useRef({ camera, window, range, frame, turned });
-  // Where a double tap's first tap went down, on the page: the second must land near it (tapsTogether).
-  const firstTap = useRef<{ x: number; y: number } | null>(null);
+  // The web's last single tap on the map, on the page, and when: a second near it soon after is a double tap (pairTap).
+  const lastTap = useRef<{ x: number; y: number; at: number } | null>(null);
   useEffect(() => {
     live.current = { camera, window, range, frame, turned };
   });
@@ -282,15 +282,20 @@ export const WorldMapCard = ({
     // A double tap zooms in a step where it lands. The system's own double tap, not one worked out from the fingers'
     // touches: on iOS a second tap 100 ms after the first never zoomed that way.
     // A finger that moves past the slop is a drag, not a tap: without the limit two quick drags zoomed in as a double tap.
-    const doubleTap = Gesture.Tap()
+    // On the web the handler's own double tap measures each tap from its own touch-down, so two taps far apart made one,
+    // and a far second tap spent the pair: there single taps are paired here instead (pairTap). iOS keeps the system's.
+    const twoTaps = Platform.OS === "web" ? Gesture.Tap() : Gesture.Tap().numberOfTaps(2);
+    const doubleTap = twoTaps
       .runOnJS(true)
-      .numberOfTaps(2)
       .maxDistance(DRAG_SLOP)
-      .onBegin((event) => {
-        firstTap.current = { x: event.absoluteX, y: event.absoluteY };
-      })
       .onEnd((event, done) => {
-        if (!done || !tapsTogether(firstTap.current, { x: event.absoluteX, y: event.absoluteY })) return;
+        if (!done) return;
+        if (Platform.OS === "web") {
+          // eslint-disable-next-line react-hooks/purity -- runs when a tap ends, never while rendering (as the refs above)
+          const paired = pairTap(lastTap.current, { x: event.absoluteX, y: event.absoluteY, at: Date.now() });
+          lastTap.current = paired.last;
+          if (!paired.zoom) return;
+        }
         const view = live.current;
         // As with the fingers: iOS gives the map's own turned frame, the web the page's.
         const box = Platform.OS === "web" ? domNode(board.current)?.getBoundingClientRect() : undefined;

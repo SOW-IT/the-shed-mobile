@@ -21,6 +21,7 @@ import {
   panCamera,
   pastSlop,
   doubleTapCamera,
+  DOUBLE_TAP_MS,
   DOUBLE_TAP_REACH,
   DRAG_SLOP,
   fingersCamera,
@@ -36,6 +37,7 @@ import {
   regionTitlesFar,
   shortName,
   spotBoxes,
+  pairTap,
   stepCamera,
   tapsTogether,
   touchBox,
@@ -361,6 +363,22 @@ describe("the World map's camera", () => {
       expect(tapsTogether({ x: 300, y: 130 }, { x: 300 + DOUBLE_TAP_REACH + 1, y: 130 })).toBe(false);
       // The world-map-zoom check's The Forest 1, then The Metro 1, on the whole map (16 Dec).
       expect(tapsTogether({ x: 210, y: 240 }, { x: 600, y: 60 })).toBe(false);
+    });
+
+    test("on the web, single taps pair into a double tap: near and soon after, and a far tap starts a new pair", () => {
+      const a = { x: 210, y: 240, at: 1000 };
+      expect(pairTap(null, a)).toEqual({ zoom: false, last: a });
+      expect(pairTap(a, { x: 220, y: 245, at: 1300 })).toEqual({ zoom: true, last: null });
+      // Too late: the first of a new pair.
+      const late = { x: 215, y: 240, at: 1000 + DOUBLE_TAP_MS + 1 };
+      expect(pairTap(a, late)).toEqual({ zoom: false, last: late });
+      // Tap A, tap B far off, tap B again: B's two taps zoom (Fable on #988).
+      const b = { x: 600, y: 60, at: 1200 };
+      const afterB = pairTap(pairTap(null, a).last, b);
+      expect(afterB).toEqual({ zoom: false, last: b });
+      expect(pairTap(afterB.last, { x: 602, y: 61, at: 1450 }).zoom).toBe(true);
+      // A third tap straight after a double tap is the first of a new pair, not a second zoom.
+      expect(pairTap(null, { ...a, at: 1400 }).zoom).toBe(false);
     });
 
     test("a double tap zooms in a step round where it landed", () => {
