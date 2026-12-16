@@ -22,6 +22,16 @@ export const restartHeld = ({ awayLong = false }: { awayLong?: boolean } = {}): 
 /** Whether a game is open: an update waiting for it says so in the game (UpdateWaitingNote). */
 export const gameHoldsRestart = (): boolean => gameHolds > 0;
 
+/**
+ * Tells the listeners nothing holds the restart now, once the code that let
+ * go has finished. A game screen closing lets go of its hold in one cleanup
+ * and lets go of its save in another, after it: told at once, the restart
+ * would save the game it's leaving (saveBeforeRestart) and open it again.
+ */
+const tellFree = () => {
+  if (holds === 0 && gameHolds === 0) [...freeListeners].forEach((listener) => listener());
+};
+
 export function holdRestart({ game = false }: { game?: boolean } = {}): () => void {
   if (game) gameHolds += 1;
   else holds += 1;
@@ -31,7 +41,7 @@ export function holdRestart({ game = false }: { game?: boolean } = {}): () => vo
     released = true;
     if (game) gameHolds -= 1;
     else holds -= 1;
-    if (holds === 0 && gameHolds === 0) [...freeListeners].forEach((listener) => listener());
+    if (holds === 0 && gameHolds === 0) queueMicrotask(tellFree);
   };
 }
 
@@ -79,10 +89,33 @@ export const saveBeforeRestart = (): void => {
   });
 };
 
+/** How soon after a screen throws its closing counts as the error screen's doing, not the player's. */
+const FAILED_CLOSE_MS = 1000;
+let failedAt = Number.NEGATIVE_INFINITY;
+
+/** A screen threw while drawing, and the error screen takes the app's place (ErrorBoundary). */
+export const screenFailed = (now = Date.now()): void => {
+  failedAt = now;
+};
+
+/** Whether a screen closing now was closed by one that threw, not left by the player. */
+export const closedByFailure = (now = Date.now()): boolean => now >= failedAt && now - failedAt < FAILED_CLOSE_MS;
+
 /** The restart didn't happen after all (the reload failed): closing a game is leaving it again. */
 export const restartFailed = (): void => {
   restarting = false;
 };
+
+/**
+ * Back from a long time away, the update is usually found and downloaded
+ * only after the app is in front again: one that's ready this soon after
+ * coming back goes ahead as if it had been waiting.
+ */
+export const BACK_FROM_AWAY_MS = 2 * 60_000;
+
+/** Whether an update ready now comes soon enough after a long time away (`backAt`: when the app came back from it). */
+export const justBackFromAway = (backAt: number | null, now: number): boolean =>
+  backAt !== null && now >= backAt && now - backAt <= BACK_FROM_AWAY_MS;
 
 /** Whether the app was away long enough for a game's hold to give way. */
 export const wasAwayLong = (backgroundAt: number | null, now: number): boolean =>

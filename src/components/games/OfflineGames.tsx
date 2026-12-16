@@ -13,9 +13,10 @@ import { BoardPeekProvider, useInGameLeaderboard } from "./useInGameLeaderboard"
 import { useMarkPlaying } from "./usePlayingNow";
 
 /** The game the app closed in, to open straight back into (once per save, as ReopenKeptGame does). */
-const reopenKept = () => {
-  const kept = gameToReopen(allKept(), Date.now(), reopenedSave());
-  if (!kept) return "menu";
+const reopenKept = (): GameId | "cafe" | "guess" | "spot-on" | "menu" => {
+  // The World isn't among the offline games: its café game waits for the World, online.
+  const kept = gameToReopen(allKept().filter((one) => one.kind !== "world-cafe"), Date.now(), reopenedSave());
+  if (!kept || kept.kind === "world-cafe") return "menu";
   noteReopened(saveId(kept));
   return kept.kind;
 };

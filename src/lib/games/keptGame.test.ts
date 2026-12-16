@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { CURRENT_GAME_VERSION } from "../../../shared/games";
 import { newChase, stepChase } from "./chase";
 import { newCrossing, stepCrossing } from "./crossing";
 import { newFlappy, stepFlappy } from "./flappy";
@@ -10,7 +11,10 @@ import {
   fitsShape,
   gameToReopen,
   isKeptKind,
+  keptAfterFailure,
   keptRoute,
+  keptVersion,
+  WORLD_CAFE_WITHIN_MS,
   REOPEN_WITHIN_MS,
   runIsFor,
   saveId,
@@ -23,7 +27,7 @@ import { newSlicer, stepSlicer } from "./slicer";
 import { advanceTo, newSnakes } from "./snakes";
 import { newStack, stepStack } from "./stack";
 
-const kept = <T>(kind: KeptKind, state: T, savedAt = 1000): Kept<T> => ({ format: 1, kind, owner: null, savedAt, state });
+const kept = <T>(kind: KeptKind, state: T, savedAt = 1000): Kept<T> => ({ format: 1, kind, version: keptVersion(kind), owner: null, savedAt, state });
 
 /** Plays `frames` steps of 1/60 s, stopping at game over. */
 const play = <S extends { over: boolean }>(state: S, step: (state: S, dt: number) => S, frames = 240): S => {
@@ -81,6 +85,21 @@ describe("a kept game", () => {
     expect(decodeKept(JSON.stringify({ ...kept("stack", {}), savedAt: "now" }), "stack")).toBeNull();
     expect(decodeKept(JSON.stringify({ ...kept("stack", {}), state: null }), "stack")).toBeNull();
     expect(decodeKept(good, "stack")?.state).toEqual({ over: false });
+  });
+
+  test("an arcade run kept under another version of its game, or with none, isn't carried on; the others have no version", () => {
+    expect(keptVersion("glider")).toBe(CURRENT_GAME_VERSION.glider);
+    expect(keptVersion("cafe")).toBeNull();
+    expect(keptVersion("guess")).toBeNull();
+    const run = kept("glider", { over: false });
+    expect(decodeKept(encodeKept(run), "glider")?.version).toBe(CURRENT_GAME_VERSION.glider);
+    expect(decodeKept(encodeKept({ ...run, version: CURRENT_GAME_VERSION.glider - 1 }), "glider")).toBeNull();
+    expect(decodeKept(encodeKept({ ...run, version: CURRENT_GAME_VERSION.glider + 1 }), "glider")).toBeNull();
+    const { version: _none, ...unversioned } = run;
+    expect(decodeKept(JSON.stringify(unversioned), "glider")).toBeNull();
+    const table = kept("cafe", { kind: "ticTacToe" });
+    expect(decodeKept(encodeKept(table), "cafe")?.state).toEqual({ kind: "ticTacToe" });
+    expect(decodeKept(encodeKept({ ...table, version: 2 }), "cafe")).toBeNull();
   });
 });
 
@@ -140,5 +159,32 @@ describe("opening a kept game again", () => {
     expect(runIsFor("a@sow.org.au", null)).toBe(false);
     expect(runIsFor(null, "b@sow.org.au")).toBe(true);
     expect(runIsFor("a@sow.org.au", "unknown")).toBe(true);
+  });
+});
+
+describe("a game closed by a screen that threw", () => {
+  test("is kept as it last drew, once: not again if it was carried on that way and threw before being kept anew", () => {
+    expect(keptAfterFailure(true, false)).toBe(true);
+    expect(keptAfterFailure(true, true)).toBe(false);
+    expect(keptAfterFailure(false, false)).toBe(false);
+  });
+
+  test("the mark of a rescued save reads back, and a save without it has none", () => {
+    const saved = { ...kept("stack", { over: false }), rescued: true as const };
+    expect(decodeKept(encodeKept(saved), "stack")?.rescued).toBe(true);
+    expect(decodeKept(encodeKept(kept("stack", { over: false })), "stack")).not.toHaveProperty("rescued");
+  });
+});
+
+describe("a game at a World café table", () => {
+  test("opens the World again, only while the server still keeps the game", () => {
+    const now = 10_000_000;
+    expect(keptRoute("world-cafe")).toBe("/world");
+    expect(isKeptKind("world-cafe")).toBe(true);
+    expect(keptVersion("world-cafe")).toBeNull();
+    expect(gameToReopen([{ kind: "world-cafe", savedAt: now - WORLD_CAFE_WITHIN_MS }], now)?.kind).toBe("world-cafe");
+    expect(gameToReopen([{ kind: "world-cafe", savedAt: now - WORLD_CAFE_WITHIN_MS - 1 }], now)).toBeNull();
+    // An older café game in the World is gone; a game kept on the phone before it still opens.
+    expect(gameToReopen([{ kind: "stack", savedAt: now - 10 * 60_000 }, { kind: "world-cafe", savedAt: now - 5 * 60_000 }], now)?.kind).toBe("stack");
   });
 });

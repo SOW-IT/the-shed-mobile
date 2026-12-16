@@ -1,14 +1,18 @@
 import { describe, expect, test } from "vitest";
 import {
   AWAY_LONG_MS,
+  BACK_FROM_AWAY_MS,
+  closedByFailure,
   gameHoldsRestart,
   holdRestart,
+  justBackFromAway,
   onBeforeRestart,
   onRestartFree,
   restartFailed,
   restartHeld,
   restartStarted,
   saveBeforeRestart,
+  screenFailed,
   wasAwayLong,
   withRestartHeld,
 } from "./restartHold";
@@ -26,7 +30,7 @@ describe("restartHold", () => {
     expect(restartHeld()).toBe(false);
   });
 
-  test("an open draft holds it until every hold is let go, and says so once", () => {
+  test("an open draft holds it until every hold is let go, and says so once", async () => {
     let freed = 0;
     const stop = onRestartFree(() => (freed += 1));
     const releaseDraft = holdRestart();
@@ -38,13 +42,15 @@ describe("restartHold", () => {
     expect(freed).toBe(0);
     releaseSheet();
     expect(restartHeld()).toBe(false);
+    await Promise.resolve();
     expect(freed).toBe(1);
     stop();
     holdRestart()();
+    await Promise.resolve();
     expect(freed).toBe(1);
   });
 
-  test("an open game holds it, unless the app was away a long while; a form holds it regardless", () => {
+  test("an open game holds it, unless the app was away a long while; a form holds it regardless", async () => {
     let freed = 0;
     const stop = onRestartFree(() => (freed += 1));
     const leaveGame = holdRestart({ game: true });
@@ -59,8 +65,33 @@ describe("restartHold", () => {
     leaveGame();
     expect(gameHoldsRestart()).toBe(false);
     expect(restartHeld()).toBe(false);
+    await Promise.resolve();
     expect(freed).toBe(1);
     stop();
+  });
+
+  test("says it's free only once the code letting go has finished, and only if nothing took a hold meanwhile", async () => {
+    let freed = 0;
+    const stop = onRestartFree(() => (freed += 1));
+    // A game screen closing: its hold's cleanup runs, then its save's.
+    let saveLetGo = false;
+    const sawSave: boolean[] = [];
+    const stopWatching = onRestartFree(() => sawSave.push(saveLetGo));
+    holdRestart({ game: true })();
+    expect(freed).toBe(0);
+    saveLetGo = true;
+    await Promise.resolve();
+    expect(freed).toBe(1);
+    expect(sawSave).toEqual([true]);
+    stopWatching();
+    // Straight from one game to another: never free in between.
+    holdRestart({ game: true })();
+    const next = holdRestart({ game: true });
+    await Promise.resolve();
+    expect(freed).toBe(1);
+    next();
+    stop();
+    await Promise.resolve();
   });
 
   test("every open game saves before a restart, even when one of them fails", () => {
@@ -90,5 +121,23 @@ describe("restartHold", () => {
     expect(wasAwayLong(null, 10 * AWAY_LONG_MS)).toBe(false);
     expect(wasAwayLong(1000, 1000 + AWAY_LONG_MS - 1)).toBe(false);
     expect(wasAwayLong(1000, 1000 + AWAY_LONG_MS)).toBe(true);
+  });
+
+  test("an update ready in the first couple of minutes back from a long time away counts as waiting through it", () => {
+    expect(justBackFromAway(null, 5000)).toBe(false);
+    expect(justBackFromAway(5000, 5000)).toBe(true);
+    expect(justBackFromAway(5000, 5000 + BACK_FROM_AWAY_MS)).toBe(true);
+    expect(justBackFromAway(5000, 5000 + BACK_FROM_AWAY_MS + 1)).toBe(false);
+    // A clock that went back says nothing.
+    expect(justBackFromAway(5000, 4000)).toBe(false);
+  });
+
+  test("a screen closed just after one threw was closed by the error screen, not left", () => {
+    expect(closedByFailure(1_000_000)).toBe(false);
+    screenFailed(1_000_000);
+    expect(closedByFailure(1_000_000)).toBe(true);
+    expect(closedByFailure(1_000_999)).toBe(true);
+    expect(closedByFailure(1_001_000)).toBe(false);
+    expect(closedByFailure(999_999)).toBe(false);
   });
 });

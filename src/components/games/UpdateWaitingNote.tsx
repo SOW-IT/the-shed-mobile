@@ -2,7 +2,7 @@ import { subscribeUpdatePhase, updatePhase } from "@/lib/otaUpdateButton";
 import { radius, spacing, typography, useAppTheme } from "@/theme";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { AccessibilityInfo, Platform, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 const SHOW_MS = 5000;
@@ -27,6 +27,8 @@ export const UpdateWaitingNote = () => {
   }
   useEffect(() => {
     if (!waiting) return;
+    // The live region below is read out on Android and the web; VoiceOver needs telling.
+    if (Platform.OS === "ios") AccessibilityInfo.announceForAccessibilityWithOptions(UPDATE_WAITING_WORDS, { queue: true });
     const timer = setTimeout(() => setHidden(true), SHOW_MS);
     return () => clearTimeout(timer);
   }, [waiting]);

@@ -123,7 +123,8 @@ export const GuessGame = ({
     () => (sitting !== null && (stage.kind !== "setup" || scoredSoFar) ? { players: sitting, turn, used, stage } : null),
     [sitting, stage, scoredSoFar, turn, used]
   );
-  useKeepGame("guess", frozen ? null : keep);
+  // A turn's clock runs between answers: kept as it goes, a turn carried on after a crash gets no time back.
+  useKeepGame("guess", frozen ? null : keep, null, { ticking: stage.kind === "round" });
 
   // Names are kept on the phone for next time; scores are only for now.
   const changePlayers = (next: GuessPlayer[]) => {

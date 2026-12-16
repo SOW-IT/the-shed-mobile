@@ -30,8 +30,9 @@ appId: au.org.sow.theshed
 - extendedWaitUntil:
     visible: "Game paused"
     timeout: 120000
-- assertVisible:
-    id: game-score
+# The card over a run carried on (the score behind it is hidden from
+# accessibility while it's up), not a new run's start card.
+- assertVisible: "Leave game"
 - assertNotVisible: "Tap to start"
 - takeScreenshot: "${OUT}/check-kept-stack-cold-start"
 - tapOn: "Leave game"

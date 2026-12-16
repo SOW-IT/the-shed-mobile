@@ -41,8 +41,20 @@ try {
   // Stack: start a run and drop a bale, then reload mid-run.
   await page.goto(`${BASE}/games/stack`);
   await id("game-score").waitFor();
+  // Space starts the run, then drops bales until one has landed: a score of
+  // 0 would match a fresh game's, so the score after the reload says nothing.
   await page.keyboard.press("Space");
-  await page.keyboard.press("Space");
+  await expect(
+    "Stack: a bale lands",
+    (async () => {
+      for (let tries = 0; tries < 3; tries++) {
+        await page.keyboard.press("Space");
+        const landed = await page.waitForFunction(() => document.querySelector('[data-testid="game-score"]')?.textContent?.trim() !== "0", undefined, { timeout: 2_000 }).then(() => true, () => false);
+        if (landed) return true;
+      }
+      return false;
+    })()
+  );
   await expect("Stack: the run in progress is kept on the phone", kept("stack"));
   const score = await text("game-score");
   await page.screenshot({ path: `${OUT}/stack-playing.png` });

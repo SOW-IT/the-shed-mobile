@@ -253,6 +253,7 @@ describe("automatic update", () => {
     ota.restartWhenFree(driver);
     expect(reloads).toBe(0);
     release();
+    await settle();
     expect(reloads).toBe(1);
     expect(ota.updatePhase()).toBe("updating");
   });
@@ -263,6 +264,7 @@ describe("automatic update", () => {
     await settle();
     active = false;
     release();
+    await settle();
     expect(reloads).toBe(0);
     expect(ota.updatePhase()).toBe("ready");
     active = true;
@@ -277,6 +279,7 @@ describe("automatic update", () => {
     ota.restartWhenFree(driver);
     expect(reloads).toBe(0);
     release();
+    await settle();
     expect(reloads).toBe(1);
   });
 
@@ -291,9 +294,30 @@ describe("automatic update", () => {
     expect(ota.updatePhase()).toBe("ready");
     expect(saved).toEqual([]);
     leaveGame();
+    await settle();
     expect(reloads).toBe(1);
     // Saved before the reload was asked for.
     expect(saved).toEqual([0]);
+  });
+
+  test("a game left with an update waiting isn't saved on the way out: leaving lets it go", async () => {
+    const saved: string[] = [];
+    let state: string | null = "score 12";
+    const stopSaving = hold.onBeforeRestart(() => {
+      if (state !== null) saved.push(state);
+    });
+    const leaveGame = hold.holdRestart({ game: true });
+    ota.downloadUpdate(driver);
+    await settle();
+    ota.restartWhenFree(driver);
+    expect(reloads).toBe(0);
+    // The screen closes: React runs the hold's cleanup, then the save's (useKeepGame drops it and stops saving).
+    leaveGame();
+    state = null;
+    stopSaving();
+    await settle();
+    expect(reloads).toBe(1);
+    expect(saved).toEqual([]);
   });
 
   test("back after a long time away, an open game gives way: it's saved and the update goes ahead", async () => {

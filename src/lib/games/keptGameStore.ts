@@ -3,7 +3,7 @@
 // restarts for an update, and a game screen opens on its kept state at once.
 import { File, Paths } from "expo-file-system";
 import { Platform } from "react-native";
-import { decodeKept, encodeKept, KEPT_KINDS, type Kept, type KeptKind } from "./keptGame";
+import { decodeKept, encodeKept, KEPT_KINDS, keptVersion, type Kept, type KeptKind } from "./keptGame";
 
 const onWeb = () => Platform.OS === "web" && typeof window !== "undefined";
 
@@ -37,12 +37,18 @@ const write = (slot: Slot, value: string): void => {
   }
 };
 
-export const readKept = (kind: KeptKind): Kept<unknown> | null => decodeKept(read(kind), kind);
+/** The game kept for `kind`; one this version can't carry on (decodeKept) is let go. */
+export const readKept = (kind: KeptKind): Kept<unknown> | null => {
+  const saved = read(kind);
+  const kept = decodeKept(saved, kind);
+  if (saved !== null && kept === null) dropKept(kind);
+  return kept;
+};
 
-export const keepGame = <T>(kind: KeptKind, state: T, owner: string | null = null): void =>
-  write(kind, encodeKept({ format: 1, kind, owner, savedAt: Date.now(), state }));
+export const keepGame = <T>(kind: KeptKind, state: T, owner: string | null = null, { rescued = false } = {}): void =>
+  write(kind, encodeKept({ format: 1, kind, version: keptVersion(kind), owner, savedAt: Date.now(), state, ...(rescued ? { rescued } : {}) }));
 
-export const dropKept = (kind: KeptKind): void => {
+export function dropKept(kind: KeptKind): void {
   try {
     if (onWeb()) {
       window.localStorage.removeItem(keyFor(kind));
@@ -53,7 +59,7 @@ export const dropKept = (kind: KeptKind): void => {
   } catch {
     return;
   }
-};
+}
 
 /** Every game kept on this phone, for the one to open on a cold start. */
 export const allKept = (): Kept<unknown>[] => KEPT_KINDS.flatMap((kind) => readKept(kind) ?? []);

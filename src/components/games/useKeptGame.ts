@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AppState, Platform } from "react-native";
-import type { KeptKind } from "@/lib/games/keptGame";
-import { dropKept, keepGame } from "@/lib/games/keptGameStore";
-import { onBeforeRestart, restartStarted } from "@/lib/restartHold";
+import { keptAfterFailure, type KeptKind } from "@/lib/games/keptGame";
+import { dropKept, keepGame, readKept } from "@/lib/games/keptGameStore";
+import { closedByFailure, onBeforeRestart, restartStarted } from "@/lib/restartHold";
 
 /**
  * How often a game in play is written to the phone. It's also written the
@@ -15,9 +15,25 @@ const KEEP_EVERY_MS = 3000;
  * Keeps a game in progress on the phone (keptGame.ts): `state` while there's
  * something to lose, null when there isn't (not started, or over). Leaving
  * the game (the screen closing) lets it go; an update's restart, iOS closing
- * the app or a crash doesn't, so the game opens on it again.
+ * the app or a crash doesn't, so the game opens on it again. A screen that
+ * throws (the error screen closes the game) keeps the game as it last drew
+ * it, once (keptAfterFailure).
  */
-export const useKeepGame = <T>(kind: KeptKind, state: T | null, owner: string | null = null): void => {
+export const useKeepGame = <T>(
+  kind: KeptKind,
+  state: T | null,
+  owner: string | null = null,
+  {
+    ticking = false,
+  }: {
+    /**
+     * A clock runs in the game without its state changing (a Guess! turn):
+     * it's written every KEEP_EVERY_MS all the same, so the time it was kept
+     * at (what the clock is held at when it carries on) keeps up.
+     */
+    ticking?: boolean;
+  } = {}
+): void => {
   const latest = useRef<{ state: T | null; owner: string | null }>({ state, owner });
   // Whether this screen has kept anything: only then is it its to let go.
   const kept = useRef(false);
@@ -57,6 +73,14 @@ export const useKeepGame = <T>(kind: KeptKind, state: T | null, owner: string | 
   }, [state, owner, write]);
 
   useEffect(() => {
+    if (!ticking) return;
+    const timer = setInterval(() => {
+      if (latest.current.state !== null) write();
+    }, KEEP_EVERY_MS);
+    return () => clearInterval(timer);
+  }, [ticking, write]);
+
+  useEffect(() => {
     // Out of the front, iOS may close the app at any time.
     const subscription = AppState.addEventListener("change", (next) => {
       if (next !== "active") write();
@@ -77,6 +101,12 @@ export const useKeepGame = <T>(kind: KeptKind, state: T | null, owner: string | 
       // Closed by the app restarting for an update, not left: it carries on after.
       if (!kept.current || restartStarted()) return;
       kept.current = false;
+      if (closedByFailure()) {
+        const { state: last, owner: by } = latest.current;
+        if (keptAfterFailure(last !== null, readKept(kind)?.rescued === true)) keepGame(kind, last, by, { rescued: true });
+        else dropKept(kind);
+        return;
+      }
       dropKept(kind);
     },
     [kind]

@@ -2,10 +2,16 @@
 // loses it: an update that restarts the app, iOS closing it in the
 // background, a crash. Opening the game again carries on from it, paused, and
 // a cold start lands back in it. Pure: the storage is keptGameStore.ts.
-import type { GameId } from "../../../shared/games";
+import { CAFE_AWAY_GRACE_MS } from "../../../shared/cafeGames";
+import { CURRENT_GAME_VERSION, isScoreGameId, type GameId } from "../../../shared/games";
+import { PRESENCE_TTL_MS } from "../../../shared/world";
 
-/** What can be kept: an arcade game's run, a Café Games table, or a party game's sitting. */
-export type KeptKind = GameId | "cafe" | "guess" | "spot-on";
+/**
+ * What can be kept: an arcade game's run, a Café Games table, a party game's
+ * sitting, or that there's a game on at a café table in the World
+ * ("world-cafe": the game itself is the server's).
+ */
+export type KeptKind = GameId | "cafe" | "guess" | "spot-on" | "world-cafe";
 
 export const KEPT_KINDS: readonly KeptKind[] = [
   "shooter",
@@ -21,6 +27,7 @@ export const KEPT_KINDS: readonly KeptKind[] = [
   "cafe",
   "guess",
   "spot-on",
+  "world-cafe",
 ];
 
 export const isKeptKind = (value: string): value is KeptKind => (KEPT_KINDS as readonly string[]).includes(value);
@@ -32,15 +39,32 @@ export const isKeptKind = (value: string): value is KeptKind => (KEPT_KINDS as r
  */
 export const REOPEN_WITHIN_MS = 24 * 60 * 60_000;
 
+/**
+ * A World café game is only there to come back to while the server still
+ * keeps the player at the table: a phone that stops answering is taken out
+ * of the World once its presence runs out (PRESENCE_TTL_MS), and the game
+ * goes to the other player CAFE_AWAY_GRACE_MS after that.
+ */
+export const WORLD_CAFE_WITHIN_MS = PRESENCE_TTL_MS + CAFE_AWAY_GRACE_MS;
+
+const reopenWithin = (kind: KeptKind) => (kind === "world-cafe" ? WORLD_CAFE_WITHIN_MS : REOPEN_WITHIN_MS);
+
 const FORMAT = 1;
 
 export type Kept<T> = {
   format: typeof FORMAT;
   kind: KeptKind;
+  /** An arcade run's leaderboard version (keptVersion); null for the others. */
+  version: number | null;
   /** The account that played it (an arcade run's score is theirs), or null signed out. */
   owner: string | null;
   savedAt: number;
   state: T;
+  /**
+   * Kept through a screen that threw (useKeepGame): carried on, but if it
+   * closes the same way again before the game is kept anew, it's let go.
+   */
+  rescued?: true;
 };
 
 // JSON turns Infinity and NaN into null, and the games use Infinity for
@@ -58,20 +82,30 @@ const reviver = (_key: string, value: unknown) => {
   return tagged === "Infinity" ? Infinity : tagged === "-Infinity" ? -Infinity : NaN;
 };
 
+/**
+ * The leaderboard version a run of `kind` is played under now, or null for a
+ * game with no leaderboard. A run kept under another version isn't carried
+ * on: it would finish on this version's board with points scored under the
+ * old rules (an update that makes Swoop harder starts a fresh board). It's
+ * lost, as the best scores are when a version moves on.
+ */
+export const keptVersion = (kind: KeptKind): number | null => (isScoreGameId(kind) ? CURRENT_GAME_VERSION[kind] : null);
+
 export const encodeKept = <T>(kept: Kept<T>): string => JSON.stringify(kept, replacer);
 
-/** The kept game in `saved`, or null when it isn't one this app can read. */
+/** The kept game in `saved`, or null when it isn't one this app can read, or was kept under another version of its game. */
 export const decodeKept = (saved: string | null, kind: KeptKind): Kept<unknown> | null => {
   if (saved === null) return null;
   try {
     const parsed: unknown = JSON.parse(saved, reviver);
     if (typeof parsed !== "object" || parsed === null) return null;
-    const { format, kind: savedKind, owner, savedAt, state } = parsed as Record<string, unknown>;
+    const { format, kind: savedKind, version = null, owner, savedAt, state, rescued } = parsed as Record<string, unknown>;
     if (format !== FORMAT || savedKind !== kind) return null;
+    if (version !== keptVersion(kind)) return null;
     if (owner !== null && typeof owner !== "string") return null;
     if (typeof savedAt !== "number" || !Number.isFinite(savedAt)) return null;
     if (state === undefined || state === null) return null;
-    return { format: FORMAT, kind, owner, savedAt, state };
+    return { format: FORMAT, kind, version: keptVersion(kind), owner, savedAt, state, ...(rescued === true ? { rescued } : {}) };
   } catch {
     return null;
   }
@@ -104,14 +138,22 @@ export const fitsShape = (kept: unknown, fresh: unknown): boolean => {
 
 /** Where a kept game is played, to open it again on a cold start. */
 export const keptRoute = (kind: KeptKind): string =>
-  kind === "cafe" ? "/games/cafe" : kind === "guess" ? "/games/guess" : kind === "spot-on" ? "/games/spot-on" : `/games/${kind}`;
+  kind === "world-cafe"
+    ? "/world"
+    : kind === "cafe"
+      ? "/games/cafe"
+      : kind === "guess"
+        ? "/games/guess"
+        : kind === "spot-on"
+          ? "/games/spot-on"
+          : `/games/${kind}`;
 
 /** Which save of which game: what a cold start notes it has opened once. */
 export const saveId = (kept: Pick<Kept<unknown>, "kind" | "savedAt">): string => `${kept.kind} ${kept.savedAt}`;
 
 /**
  * The game to open again on a cold start: the one kept last, if it was kept
- * lately, and not the very save the last cold start opened (`reopened`): a
+ * lately (a World café game: while the server still has it), and not the very save the last cold start opened (`reopened`): a
  * game that closed the app again before saving once more could be what
  * closes it, and opening it every time would never let the app start.
  */
@@ -122,11 +164,20 @@ export const gameToReopen = (
 ): Pick<Kept<unknown>, "kind" | "savedAt"> | null => {
   let newest: Pick<Kept<unknown>, "kind" | "savedAt"> | null = null;
   for (const one of kept) {
-    if (now - one.savedAt > REOPEN_WITHIN_MS || one.savedAt > now + 60_000) continue;
+    if (now - one.savedAt > reopenWithin(one.kind) || one.savedAt > now + 60_000) continue;
     if (!newest || one.savedAt > newest.savedAt) newest = one;
   }
   return newest && saveId(newest) !== reopened ? newest : null;
 };
+
+/**
+ * Whether a game closed by a screen that threw is kept, as it last drew (the
+ * state of the last render that went through: one that threw never got
+ * there). Not when it was itself carried on from a game kept that way and
+ * hasn't been kept anew since: then it could be what throws, and keeping it
+ * would open the error screen every time the game is.
+ */
+export const keptAfterFailure = (hasState: boolean, keptWasRescued: boolean): boolean => hasState && !keptWasRescued;
 
 /**
  * Whether an arcade run kept by `owner` is for the player now on the phone:
