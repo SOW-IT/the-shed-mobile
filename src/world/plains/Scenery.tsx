@@ -1,5 +1,5 @@
 import { memo, useMemo } from "react";
-import { StyleSheet, View } from "react-native";
+import { Image, StyleSheet, View, type ImageSourcePropType } from "react-native";
 import Reanimated, { useAnimatedStyle, type SharedValue } from "react-native-reanimated";
 import { isBlocked } from "@shared/plainsGround";
 import type { MapBox, MapLayout } from "@shared/plainsLayout";
@@ -7,8 +7,11 @@ import { garden, plains as colours } from "../palette";
 import { depthOf, flatPoint, inSight, type PlainsCamera, type Sight } from "./plainsCamera";
 import { BUTTERFLY_WING, butterfliesInSight, butterfliesOn, butterflyAt, type Butterfly as ButterflyHome } from "./butterflies";
 import { useTicked, type Ticking } from "./drawn";
-import { plantsOn, seeded, type Plant } from "./meadow";
+import { plantsOn, type Plant } from "./meadow";
 
+const CLOUD = require("../../../assets/images/plains/lit/cloud.png") as ImageSourcePropType;
+const FAR = require("../../../assets/images/plains/lit/far.png") as ImageSourcePropType;
+const NEAR = require("../../../assets/images/plains/lit/near.png") as ImageSourcePropType;
 const CLOUDS = [
   { id: "far", z: -6, width: 7, depth: 3.2, speed: 0.35, start: 0 },
   { id: "middle", z: 2, width: 9, depth: 4, speed: 0.25, start: 14 },
@@ -103,7 +106,7 @@ const Cloud = ({ cam, art, cloud, now }: { cam: PlainsCamera; art: MapBox; cloud
     const x = from + ((start + (now.value / 1000) * speed) % span);
     return { transform: [{ translateX: origin + (x - width / 2) * k }] };
   });
-  return <Reanimated.View style={[styles.abs, { left: 0, top: near, width: width * k, height: far - near, borderRadius: 999, backgroundColor: colours.cloudShadow }, drift]} testID="plains-cloud" />;
+  return <Reanimated.Image source={CLOUD} resizeMode="stretch" style={[styles.abs, { left: 0, top: near, width: width * k, height: far - near }, drift]} testID="plains-cloud" />;
 };
 
 export const Ground = memo(function Ground({ cam, art, now }: { cam: PlainsCamera; art: MapBox; now: Clock }) {
@@ -166,35 +169,29 @@ export const Butterflies = memo(function Butterflies({ cam, art, sight, now }: {
   );
 });
 
-/** A snowflake's home on a screen-sized tile: across and down as shares of the screen, its size and how much it sways. */
-type Flake = { id: number; x: number; y: number; size: number; sway: number };
-const FLAKE_FALL = 0.09;
-const flakesFor = (count: number): Flake[] => {
-  const random = seeded(7);
-  return Array.from({ length: count }, (_, id) => ({ id, x: random(), y: random(), size: 2 + random() * 3, sway: random() * Math.PI * 2 }));
-};
+type SnowProps = { width: number; height: number; now: Clock; count: number };
 
-/**
- * Snow falling over the screen (The Mountains). Cheap on purpose: the flakes are plain Views laid out once on two
- * screen-sized tiles, one above the other, and one animated style slides the pair down and sways it, so a frame costs
- * one transform however many flakes fall. Still while the field is calm (`now` stays 0).
- */
-export const Snowfall = memo(function Snowfall({ width, height, now, count }: { width: number; height: number; now: Clock; count: number }) {
-  const flakes = flakesFor(count);
+// Two copies of each tile wrap together. The existing field clock freezes both in calm mode.
+const SnowLayer = ({ width, height, now, count, near }: SnowProps & { near: boolean }) => {
   const fall = useAnimatedStyle(() => {
     const t = now.value / 1000;
-    return { transform: [{ translateX: Math.sin(t * 0.7) * 6 }, { translateY: ((t * FLAKE_FALL * height) % height) - height }] };
+    const speed = near ? 0.104 : 0.046;
+    return { transform: [{ translateX: Math.sin(t * speed * 8) * 6 }, { translateY: ((t * speed) % 1 - 1) * height }] };
   });
-  const tile = (top: number) =>
-    flakes.map((f) => (
-      <View key={`${top}-${f.id}`} style={[styles.abs, { left: f.x * width + Math.sin(f.sway) * 8, top: top + f.y * height, width: f.size, height: f.size, borderRadius: f.size / 2, backgroundColor: colours.flake }]} />
-    ));
+  return (
+    <Reanimated.View style={[styles.abs, { left: -6, top: 0, width: width + 12, height: height * 2, opacity: Math.sqrt(count / 30) }, fall]}>
+      {[0, 1].map((i) => (
+        <Image key={i} source={near ? NEAR : FAR} resizeMode="stretch" testID={near ? "plains-snow-near" : "plains-snow-far"} style={[styles.abs, { left: 0, top: i * height, width: width + 12, height }]} />
+      ))}
+    </Reanimated.View>
+  );
+};
+
+export const Snowfall = memo(function Snowfall(props: SnowProps) {
   return (
     <View pointerEvents="none" style={[StyleSheet.absoluteFill, { overflow: "hidden" }]} testID="plains-snowfall">
-      <Reanimated.View style={[styles.abs, { left: 0, top: 0, width, height: height * 2 }, fall]}>
-        {tile(0)}
-        {tile(height)}
-      </Reanimated.View>
+      <SnowLayer {...props} near={false} />
+      <SnowLayer {...props} near />
     </View>
   );
 });

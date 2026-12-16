@@ -3,7 +3,7 @@ import { Image, StyleSheet, View } from "react-native";
 import Reanimated, { useAnimatedStyle, type SharedValue } from "react-native-reanimated";
 import type { TreeKind } from "@shared/plains";
 import { fadeFor } from "./fade";
-import { FOOT_SHADE, TREE_ART } from "./plainsArt";
+import { TREE_ART } from "./plainsArt";
 import { depthOf, type PlainsCamera } from "./plainsCamera";
 
 type Spot = { x: number; z: number };
@@ -24,11 +24,6 @@ export const treeTall = (kind: TreeKind) => tallness(kind);
  * shared/plains.ts), its canopy isn't, and it fades as you or a snail come
  * near it or go behind it, gradually, like the minimap.
  */
-const TreeShadow = memo(function TreeShadow({ k, kind }: { k: number; kind: TreeKind }) {
-  const width = 2.25 * halfWidth(kind) * k;
-  return <Image testID="plains-tree-shadow" source={FOOT_SHADE} resizeMode="stretch" style={[styles.at, { left: -width * 0.57, top: -0.31 * k, width, height: 0.68 * k }]} />;
-});
-
 export const treeFade = (cam: PlainsCamera, at: Spot, near: readonly { x: number; y: number }[], kind: TreeKind) => {
   const foot = cam.project([at.x, 0, at.z]);
   const k = cam.k;
@@ -45,9 +40,8 @@ export const Tree = memo(function Tree({ cam, at, kind, opacity }: { cam: Plains
   const height = tallness(kind) * k;
   return (
     <View pointerEvents="none" style={[styles.at, { left: foot.x, top: foot.y, zIndex: depthOf(at.z) }]} testID="plains-tree">
-      <TreeShadow k={k} kind={kind} />
       <Reanimated.View style={[styles.at, { left: -width / 2, top: -height, width, height }, faded]}>
-        <Image source={TREE_ART[kind].source} style={styles.art} resizeMode="stretch" />
+        <Image testID="plains-canopy" source={TREE_ART[kind].source} style={styles.art} resizeMode="stretch" />
       </Reanimated.View>
     </View>
   );

@@ -150,7 +150,7 @@ try {
     await teleportTo(page, map, title);
     await page.waitForFunction((count) => window.seenGround?.blocks?.length === count, blocks);
     await waitForPicture(page, "plains-field-art");
-    if (map === "forest1") await waitForPicture(page, "plains-tree-shadow");
+    if (map === "forest1") await waitForPicture(page, "plains-canopy");
     await page.screenshot({ path: `${OUT}/plains-map-layouts-${map}.png` });
     const drawn = await drawOverlay(page);
     await expect(page, `${title}: the page traced its layout and the field picture is on screen`, drawn !== null);

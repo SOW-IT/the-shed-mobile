@@ -258,7 +258,20 @@ try {
   await page.getByTestId("plains-keeper-wilfred-camp").waitFor({ state: "attached" });
   await page.getByTestId("plains-minimap-portal-caverns1").waitFor({ state: "attached" });
   await page.getByTestId("plains-minimap-portal-caverns2").waitFor({ state: "attached" });
-  await expect(page, "the underground Lantern Camp has no daylight layer", (await page.getByTestId("plains-field-light").count()) === 0);
+  // The fire at (0, -2.6) lights its patch of floor. The southern wall stays cool and dark.
+  const [fire, wall] = await page.getByTestId("plains-field-art").locator("img").evaluate(async (img) => {
+    await img.decode();
+    const canvas = document.createElement("canvas");
+    canvas.width = img.naturalWidth;
+    canvas.height = img.naturalHeight;
+    const ctx = canvas.getContext("2d");
+    ctx.drawImage(img, 0, 0);
+    return [-2.6, 3.26].map((z) => {
+      const [red, , blue] = ctx.getImageData(canvas.width / 2, (z + 12) * canvas.height / 20.3, 1, 1).data;
+      return red - blue;
+    });
+  });
+  await expect(page, "the Lantern Camp has a warm fire and cool shade beyond its reach", fire > 170 && wall < -10);
   await page.screenshot({ path: `${OUT}/plains-cave-camp.png` });
 
   await openShop(page);

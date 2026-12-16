@@ -410,10 +410,10 @@ const CACTUS_ASPECT = 384 / 560;
 type TreeArt = { source: ImageSourcePropType; half: number; aspect: number };
 
 export const TREE_ART: Record<TreeKind, TreeArt> = {
-  round: { source: require("../../../assets/images/plains/tree-round.png") as ImageSourcePropType, half: 1.25, aspect: 384 / 507 },
-  autumn: { source: require("../../../assets/images/plains/tree-autumn.png") as ImageSourcePropType, half: 1.25, aspect: 384 / 537 },
-  pine: { source: require("../../../assets/images/plains/tree-pine.png") as ImageSourcePropType, half: 1, aspect: 384 / 993 },
-  palm: { source: require("../../../assets/images/plains/tree-palm.png") as ImageSourcePropType, half: 1.3, aspect: 384 / 680 },
-  cactus: { source: require("../../../assets/images/plains/tree-cactus.png") as ImageSourcePropType, half: 0.9, aspect: CACTUS_ASPECT },
+  round: { source: require("../../../assets/images/plains/lit/tree-round.png") as ImageSourcePropType, half: 1.25, aspect: 384 / 507 },
+  autumn: { source: require("../../../assets/images/plains/lit/tree-autumn.png") as ImageSourcePropType, half: 1.25, aspect: 384 / 537 },
+  pine: { source: require("../../../assets/images/plains/lit/tree-pine.png") as ImageSourcePropType, half: 1, aspect: 384 / 993 },
+  palm: { source: require("../../../assets/images/plains/lit/tree-palm.png") as ImageSourcePropType, half: 1.3, aspect: 384 / 680 },
+  cactus: { source: require("../../../assets/images/plains/lit/tree-cactus.png") as ImageSourcePropType, half: 0.9, aspect: CACTUS_ASPECT },
   stalagmite: { source: require("../../../assets/images/plains/dark-stalagmite.png") as ImageSourcePropType, half: 0.8, aspect: 300 / 384 },
 };

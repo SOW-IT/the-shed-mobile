@@ -10,7 +10,7 @@ const MEADOWS = [
   { left: 560, top: 600, width: 260, height: 150 },
 ];
 
-export const seeded = (seed: number) => {
+const seeded = (seed: number) => {
   let state = seed;
   return () => {
     state = (state * 1664525 + 1013904223) >>> 0;
