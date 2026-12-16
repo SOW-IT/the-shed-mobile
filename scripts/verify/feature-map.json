@@ -377,6 +377,15 @@
       "routes": ["/games/spot-on", "/games/spot-on?preview=pass", "/games/spot-on?preview=secret", "/games/spot-on?preview=hidden", "/games/spot-on?preview=guess", "/games/spot-on?preview=call", "/games/spot-on?preview=reveal", "/games/spot-on?preview=scores", "/games/spot-on?preview=team-scores"],
       "checks": ["spot-on"]
     },
+    "games-kept": {
+      "narrows": ["games"],
+      "files": [
+        "src/lib/games/keptGame*.ts",
+        "src/components/games/{useKeptGame,ReopenKeptGame,UpdateWaitingNote}.ts*"
+      ],
+      "routes": ["/games/stack", "/games/cafe"],
+      "checks": ["games-keep-progress"]
+    },
     "games-stack": {
       "narrows": ["games"],
       "files": [

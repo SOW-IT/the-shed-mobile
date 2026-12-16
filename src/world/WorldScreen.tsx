@@ -73,6 +73,7 @@ import { DuelCard } from "./DuelCard";
 import { CoinsPanel, useCoins } from "./Coins";
 import { CoinCounter } from "@/components/games/CoinCounter";
 import { useAnyWayUp, useLandscape } from "@/components/games/landscape";
+import { useKeepGame } from "@/components/games/useKeptGame";
 import type { PartyGame } from "@/components/games/GamesMenu";
 import type { GameId } from "@shared/games";
 import { ArcadePanel, type ArcadeView } from "./ArcadePanel";
@@ -368,6 +369,11 @@ export const WorldScreen = ({
   const world = useWorld(active, awayKind === "arcade", arrival, awayKind === "devotional");
   const wallet = useCoins();
   const cafe = useCafe(world);
+  // A game at a café table is the server's: what's kept on the phone is only
+  // that there's one on, so the app opens on the World again for it after an
+  // update's restart or iOS closing it (keptGame.ts, WORLD_CAFE_WITHIN_MS).
+  const liveCafeGame = cafe.game !== null && !cafe.game.result ? cafe.game.id : null;
+  useKeepGame("world-cafe", useMemo(() => (liveCafeGame ? { gameId: liveCafeGame } : null), [liveCafeGame]));
   const mahjong = useMahjong(world);
   const [mahjongWatch, setMahjongWatch] = useState<Id<"mahjongTables"> | null>(null);
   const inBackyard = world.place === "backyard" && world.status === "in";

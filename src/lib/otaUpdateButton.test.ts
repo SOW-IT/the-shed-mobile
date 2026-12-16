@@ -253,6 +253,7 @@ describe("automatic update", () => {
     ota.restartWhenFree(driver);
     expect(reloads).toBe(0);
     release();
+    await settle();
     expect(reloads).toBe(1);
     expect(ota.updatePhase()).toBe("updating");
   });
@@ -263,6 +264,7 @@ describe("automatic update", () => {
     await settle();
     active = false;
     release();
+    await settle();
     expect(reloads).toBe(0);
     expect(ota.updatePhase()).toBe("ready");
     active = true;
@@ -277,7 +279,94 @@ describe("automatic update", () => {
     ota.restartWhenFree(driver);
     expect(reloads).toBe(0);
     release();
+    await settle();
     expect(reloads).toBe(1);
+  });
+
+  test("an open game holds the update until it's left, and saves itself just before the restart", async () => {
+    const saved: number[] = [];
+    hold.onBeforeRestart(() => saved.push(reloads) > 0);
+    const leaveGame = hold.holdRestart({ game: true });
+    ota.downloadUpdate(driver);
+    await settle();
+    ota.restartWhenFree(driver);
+    expect(reloads).toBe(0);
+    expect(ota.updatePhase()).toBe("ready");
+    expect(saved).toEqual([]);
+    leaveGame();
+    await settle();
+    expect(reloads).toBe(1);
+    // Saved before the reload was asked for.
+    expect(saved).toEqual([0]);
+  });
+
+  test("a game left with an update waiting isn't saved on the way out: leaving lets it go", async () => {
+    const saved: string[] = [];
+    let state: string | null = "score 12";
+    const stopSaving = hold.onBeforeRestart(() => {
+      if (state !== null) saved.push(state);
+      return true;
+    });
+    const leaveGame = hold.holdRestart({ game: true });
+    ota.downloadUpdate(driver);
+    await settle();
+    ota.restartWhenFree(driver);
+    expect(reloads).toBe(0);
+    // The screen closes: React runs the hold's cleanup, then the save's (useKeepGame drops it and stops saving).
+    leaveGame();
+    state = null;
+    stopSaving();
+    await settle();
+    expect(reloads).toBe(1);
+    expect(saved).toEqual([]);
+  });
+
+  test("back after a long time away, an open game gives way: it's saved and the update goes ahead", async () => {
+    const saved: string[] = [];
+    hold.onBeforeRestart(() => saved.push("game") > 0);
+    hold.holdRestart({ game: true });
+    ota.downloadUpdate(driver);
+    await settle();
+    ota.restartWhenFree(driver, { awayLong: false });
+    expect(reloads).toBe(0);
+    ota.restartWhenFree(driver, { awayLong: true });
+    expect(saved).toEqual(["game"]);
+    expect(reloads).toBe(1);
+  });
+
+  test("back after a long time away, a game that can't be saved still holds the update; a tap on Update still restarts", async () => {
+    let writes = false;
+    hold.onBeforeRestart(() => writes);
+    const leaveGame = hold.holdRestart({ game: true });
+    ota.downloadUpdate(driver);
+    await settle();
+    ota.restartWhenFree(driver, { awayLong: true });
+    expect(reloads).toBe(0);
+    expect(ota.updatePhase()).toBe("ready");
+    // Not left half-restarted: closing the game now is leaving it.
+    expect(hold.restartStarted()).toBe(false);
+    // Saved the next time: it goes ahead.
+    writes = true;
+    ota.restartWhenFree(driver, { awayLong: true });
+    expect(reloads).toBe(1);
+    leaveGame();
+  });
+
+  test("the player's own tap restarts even when a game can't be saved", async () => {
+    hold.onBeforeRestart(() => false);
+    hold.holdRestart({ game: true });
+    ota.updateNow(driver, false);
+    await settle();
+    expect(reloads).toBe(1);
+  });
+
+  test("a form being filled in holds the update however long the app was away", async () => {
+    hold.holdRestart();
+    hold.holdRestart({ game: true });
+    ota.downloadUpdate(driver);
+    await settle();
+    ota.restartWhenFree(driver, { awayLong: true });
+    expect(reloads).toBe(0);
   });
 
   test("a tap restarts into a downloaded update straight away, even while held", () => {
@@ -294,6 +383,15 @@ describe("automatic update", () => {
     expect(fetches).toBe(1);
     await settle();
     expect(reloads).toBe(1);
+  });
+
+  test("a restart that fails lets games be left again", async () => {
+    reloadResult = () => Promise.reject(new Error("no"));
+    ota.downloadUpdate(driver);
+    await settle();
+    expect(reloads).toBe(1);
+    expect(ota.updatePhase()).toBe("failed");
+    expect(hold.restartStarted()).toBe(false);
   });
 
   test("a failed download shows the error and the next try downloads again", async () => {

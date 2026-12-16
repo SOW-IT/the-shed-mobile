@@ -27,6 +27,8 @@ import type { Look } from "@shared/world";
 const c = fixedColours.games.flappy;
 const g = fixedColours.games.glider;
 const PHONE_BOARD = { width: GAME_VIEWS.flappy.size, height: 700 };
+/** A new run, to check a run kept on the phone against (useGameSession). */
+const FRESH_FLAPPY = () => newFlappy(PHONE_BOARD.width, PHONE_BOARD.height, 1);
 const GRASS_HEIGHT = 14;
 const FLAP_KEYS = new Set([" ", "ArrowUp", "w", "W"]);
 const CLOUDS = [
@@ -181,7 +183,7 @@ export const FlappyGame = ({
   guard?: LeaveGuard;
   startScore?: number;
 }) => {
-  const session = useGameSession<FlappyState>("flappy");
+  const session = useGameSession<FlappyState>("flappy", { fresh: FRESH_FLAPPY });
   const look = useGameLook("flappy");
   const { run, setRun, phase } = session;
   const [board, setBoard] = useState<Size | null>(null);

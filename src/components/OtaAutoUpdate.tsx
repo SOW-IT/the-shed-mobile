@@ -1,4 +1,4 @@
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
 import { AppState } from "react-native";
 import { otaUpdateDriver, otaUpdates } from "@/lib/otaUpdates";
 import {
@@ -12,6 +12,7 @@ import {
   subscribeBehind,
   type UpdateDriver,
 } from "@/lib/otaUpdateButton";
+import { justBackFromAway, wasAwayLong } from "@/lib/restartHold";
 
 type UpdatesModule = typeof import("expo-updates");
 
@@ -50,14 +51,33 @@ function AutoUpdate({
     downloadUpdate(driver);
   }, [quiet, foundId, driver]);
 
+  // Back in front, a downloaded update restarts the app unless something
+  // holds it. An open game does, unless the app was in the background a long
+  // while: then the game is saved, the update goes ahead, and the game
+  // carries on after the restart. That's so for an update found on coming
+  // back, too, once it's downloaded (BACK_FROM_AWAY_MS).
+  const backFromAwayAt = useRef<number | null>(null);
   useEffect(() => {
-    if (!downloaded) return;
-    restartWhenFree(driver);
+    if (downloaded) restartWhenFree(driver, { awayLong: justBackFromAway(backFromAwayAt.current, Date.now()) });
+  }, [downloaded, driver]);
+
+  const downloadedNow = useRef(downloaded);
+  useEffect(() => {
+    downloadedNow.current = downloaded;
+  }, [downloaded]);
+  useEffect(() => {
+    let backgroundAt: number | null = null;
     const subscription = AppState.addEventListener("change", (next) => {
-      if (next === "active") restartWhenFree(driver);
+      if (next === "background") backgroundAt ??= Date.now();
+      if (next !== "active") return;
+      const now = Date.now();
+      const awayLong = wasAwayLong(backgroundAt, now);
+      backgroundAt = null;
+      if (awayLong) backFromAwayAt.current = now;
+      if (downloadedNow.current) restartWhenFree(driver, { awayLong });
     });
     return () => subscription.remove();
-  }, [downloaded, driver]);
+  }, [driver]);
 
   useEffect(() => {
     if (!quiet || downloaded) return;

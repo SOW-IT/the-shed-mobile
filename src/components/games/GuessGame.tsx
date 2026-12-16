@@ -13,6 +13,7 @@ import {
   PLAYERS_MAX,
   removePlayer,
   renamePlayer,
+  restoreGuessSitting,
   restorePlayers,
   ROUND_SECONDS,
   roundScore,
@@ -26,13 +27,17 @@ import {
 import { GUESS_DECKS, guessDeck, type GuessDeckId, isGuessDeckId } from "@/lib/games/guessDecks";
 import { newSeed } from "@/lib/games/random";
 import { fonts, typography, useAppTheme } from "@/theme";
-import { useState, useSyncExternalStore } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { guessColours as c } from "./guessColours";
 import { RoundScreen, type RoundStage } from "./GuessRound";
 import { feel, partySoundStore } from "./partyFeel";
 import { type BackGuard, useLeaveAsk } from "./useLeaveAsk";
+import { useRestartHold } from "@/hooks/useRestartHold";
+import { dropKept, readKept } from "@/lib/games/keptGameStore";
+import { useKeepGame } from "./useKeptGame";
+import { UpdateWaitingNote } from "./UpdateWaitingNote";
 
 
 const namesStore = storedValue<string[]>({
@@ -70,6 +75,13 @@ const previewStage = (preview: GuessPreview | undefined): Stage => {
 };
 
 
+const keptSitting = () => {
+  const kept = readKept("guess");
+  const sitting = restoreGuessSitting(kept, Date.now());
+  if (kept && !sitting) dropKept("guess");
+  return sitting;
+};
+
 /**
  * Guess!: a party game for a room. One player holds the phone to their
  * forehead, screen out; the others give clues for the word without saying
@@ -94,13 +106,26 @@ export const GuessGame = ({
   const [sound, setSound] = useStored(partySoundStore);
   // The saved names until this sitting changes them or plays a turn: on a cold
   // launch they arrive a moment after the first render.
-  const [sitting, setPlayers] = useState<GuessPlayer[] | null>(null);
+  // Or the sitting the app last closed in, carried on (a turn opens paused, on the leave question).
+  const [kept] = useState(() => (preview ? null : keptSitting()));
+  const [sitting, setPlayers] = useState<GuessPlayer[] | null>(kept?.players ?? null);
   const players = sitting ?? names.map((name) => ({ name, score: 0 }));
-  const [turn, setTurn] = useState(0);
-  const [used, setUsed] = useState<Record<string, readonly string[]>>({});
-  const [stage, setStage] = useState<Stage>(() => previewStage(preview));
-  const leaveAsk = useLeaveAsk(guard);
+  const [turn, setTurn] = useState(kept?.turn ?? 0);
+  const [used, setUsed] = useState<Record<string, readonly string[]>>(kept?.used ?? {});
+  const [stage, setStage] = useState<Stage>(() => kept?.stage ?? previewStage(preview));
+  const leaveAsk = useLeaveAsk(guard, kept?.stage.kind === "round");
   const frozen = preview !== undefined;
+  // An update waits for Guess! to be left; a sitting with something to lose
+  // (a turn, or scores) is kept on the phone meanwhile.
+  useRestartHold(true, { game: true });
+  // Played at all: a score, a turn gone by (even one scoring nothing), or words seen.
+  const playedSoFar = sitting !== null && (sitting.some((p) => p.score > 0) || turn > 0 || Object.values(used).some((words) => words.length > 0));
+  const keep = useMemo(
+    () => (sitting !== null && (stage.kind !== "setup" || playedSoFar) ? { players: sitting, turn, used, stage } : null),
+    [sitting, stage, playedSoFar, turn, used]
+  );
+  // A turn's clock runs between answers: kept as it goes, a turn carried on after a crash gets no time back.
+  useKeepGame("guess", frozen ? null : keep, null, { ticking: stage.kind === "round" });
 
   // Names are kept on the phone for next time; scores are only for now.
   const changePlayers = (next: GuessPlayer[]) => {
@@ -200,6 +225,8 @@ export const GuessGame = ({
         onConfirm={leave}
         onClose={leaveAsk.stay}
       />
+      {/* Not over a turn: the phone is on someone's forehead. */}
+      {stage.kind !== "round" ? <UpdateWaitingNote /> : null}
     </>
   );
 };

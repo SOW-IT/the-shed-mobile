@@ -29,6 +29,8 @@ import { CharacterPicker, useAvatarArt, useGameLook } from "./GameCharacter";
 
 const c = worldColours.crossing;
 const PHONE_BOARD = { width: GAME_VIEWS.crossing.size, height: 700 };
+/** A new run, to check a run kept on the phone against (useGameSession). */
+const FRESH_CROSSING = () => newCrossing(1);
 
 const KEYS: Record<string, Move> = {
   ArrowLeft: "left",
@@ -147,7 +149,7 @@ export const CrossingGame = ({
   /** Test builds only: a practice run that plays itself to this score, then stands still for Josh. */
   autoplay?: number;
 }) => {
-  const session = useGameSession<CrossingState>("crossing");
+  const session = useGameSession<CrossingState>("crossing", { fresh: FRESH_CROSSING });
   const picked = useGameLook("crossing");
   const look = picked ?? ORIGINAL_GARDENER;
   const art = useAvatarArt(true);

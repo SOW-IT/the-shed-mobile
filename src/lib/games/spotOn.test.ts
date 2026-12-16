@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  restoreSpotOnSitting,
   addSpotPlayer,
   BANDS,
   callIsRight,
@@ -250,3 +251,53 @@ describe("Spot On pairs", () => {
     }
   });
 });
+
+describe("a sitting kept on the phone", () => {
+  const players = [
+    { name: "Sam", team: 0 as const, score: 4 },
+    { name: "Ali", team: 1 as const, score: 2 },
+  ];
+  const turn = {
+    kind: "turn" as const,
+    order: [0, 1],
+    at: 1,
+    pair: ["Cold", "Hot"] as const,
+    spot: 64,
+    step: "guess" as const,
+    guess: 40,
+    moved: true,
+    skipped: false,
+    call: null,
+    result: null,
+    mode: "teams" as const,
+  };
+  const sitting = { players, calls: [1, 0] as const, laps: 1, paused: null, used: ["Cold|Hot"], stage: turn };
+
+  it("carries on the players, scores, lap and the turn where it was", () => {
+    expect(restoreSpotOnSitting({ state: JSON.parse(JSON.stringify(sitting)) })).toEqual(sitting);
+    const scores = { ...sitting, stage: { kind: "scores", mode: "teams" } };
+    expect(restoreSpotOnSitting({ state: scores })).toEqual(scores);
+    const setup = { ...sitting, paused: { order: [0, 1], at: 1, mode: "teams" }, stage: { kind: "setup" } };
+    expect(restoreSpotOnSitting({ state: setup })).toEqual(setup);
+  });
+
+  it("a turn kept on the clue-giver's secret opens on passing the phone again", () => {
+    const back = restoreSpotOnSitting({ state: { ...sitting, stage: { ...turn, step: "secret" } } });
+    expect(back?.stage).toEqual({ ...turn, step: "pass" });
+  });
+
+  it("anything this version can't carry on starts afresh", () => {
+    expect(restoreSpotOnSitting(null)).toBeNull();
+    expect(restoreSpotOnSitting({ state: { ...sitting, calls: undefined } })).toBeNull();
+    expect(restoreSpotOnSitting({ state: { ...sitting, stage: { ...turn, spot: undefined } } })).toBeNull();
+    expect(restoreSpotOnSitting({ state: { ...sitting, stage: { kind: "bonus" } } })).toBeNull();
+    // Nothing where a part must be: it would break the game on opening.
+    expect(restoreSpotOnSitting({ state: { ...sitting, stage: null } })).toBeNull();
+    expect(restoreSpotOnSitting({ state: { ...sitting, players: null } })).toBeNull();
+    expect(restoreSpotOnSitting({ state: { ...sitting, calls: null } })).toBeNull();
+    expect(restoreSpotOnSitting({ state: { ...sitting, stage: { ...turn, pair: null } } })).toBeNull();
+    // A part that can be empty still can.
+    expect(restoreSpotOnSitting({ state: { ...sitting, paused: null } })).not.toBeNull();
+  });
+});
+

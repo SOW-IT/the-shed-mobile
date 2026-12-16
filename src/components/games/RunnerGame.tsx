@@ -32,6 +32,8 @@ import { Sideways, useSideways } from "./Sideways";
 
 const c = fixedColours.games.runner;
 const PHONE_BOARD = { width: GAME_VIEWS.runner.size, height: 340 };
+/** A new run, to check a run kept on the phone against (useGameSession). */
+const FRESH_RUNNER = () => newRunner(PHONE_BOARD.width, 1);
 const GROUND = 48;
 /**
  * A touch moving this far up or down is a swipe. Short, so the big jump and
@@ -223,7 +225,7 @@ export const RunnerGame = ({
   preview?: readonly PatternKind[];
   startScore?: number;
 }) => {
-  const session = useGameSession<RunnerState>("runner");
+  const session = useGameSession<RunnerState>("runner", { fresh: FRESH_RUNNER });
   const look = useGameLook("runner");
   const { run, setRun, phase } = session;
   const { turned, insets } = useSideways(active);
