@@ -50,8 +50,9 @@ const BIRD_TRIES = 3;
 // each take-off; its distance only from each bird's `settleMs` (its climb or dart out from beside the Warrior isn't
 // circling yet). A bat dives again 0.05 to 1.65 s after it takes off (its gap less its time on the ground), so its
 // circling is gathered over several dives: watch for two full turns across the dives.
-// With 1.95 s on the ground per bite, 45 s yielded only 5.2 s of eligible flight on CI.
-const CIRCLE_WAIT_MS = 90_000;
+// CI saw 7.9 s of eligible bat flight in 90 s. Allow the full 12 s sample even with repeated bites.
+const CIRCLE_WAIT_MS = 45_000;
+const BAT_CIRCLE_WAIT_MS = 150_000;
 const DIVE_WAIT_MS = 20_000;
 // Both dive after MOVE_WINDUP_MS of winding up (shared/plains.ts). The dive is photographed this share of the way
 // through its flight, when the bird is near the Warrior (the eagle sets off from 6 or more away, off the screen).
@@ -354,7 +355,7 @@ const watchCircling = async (page, id, { settleMs, circleMs, turnsWanted = 0, lo
         };
         requestAnimationFrame(tick);
       }),
-    { id, circleMs, turnsWanted, longestMs, waitMs: CIRCLE_WAIT_MS, minLeg: MIN_LEG, settleMs, takeoffMs: TAKEOFF_MS },
+    { id, circleMs, turnsWanted, longestMs, waitMs: turnsWanted ? BAT_CIRCLE_WAIT_MS : CIRCLE_WAIT_MS, minLeg: MIN_LEG, settleMs, takeoffMs: TAKEOFF_MS },
   );
 
 try {
