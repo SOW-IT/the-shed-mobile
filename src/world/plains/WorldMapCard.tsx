@@ -245,6 +245,8 @@ export const WorldMapCard = ({
         } else follow(now);
         if (now.length > 1 && !held.dragging) {
           held.dragging = true;
+          // A pinch between two taps parts them: no double tap across it (CodeRabbit on #988).
+          lastTap.current = null;
           manager.activate();
         }
       })
@@ -254,6 +256,8 @@ export const WorldMapCard = ({
         if (!held.dragging && pastSlop(held.down, now)) {
           // From where the finger went down, so the map point it landed on stays under it.
           held.dragging = true;
+          // A drag between two taps parts them too.
+          lastTap.current = null;
           manager.activate();
         }
         if (held.dragging) followSoon(now);
@@ -277,6 +281,7 @@ export const WorldMapCard = ({
         const held = hold.current;
         if (held.dragging) settle();
         held.down = [];
+        lastTap.current = null;
         manager.fail();
       });
     // A double tap zooms in a step where it lands. The system's own double tap, not one worked out from the fingers'
