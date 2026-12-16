@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { MONSTERS } from "../../../shared/plains";
-import { burrowPose, chargePose, divePose, diveStyleOf, flutterPose, lungePose, movePoseOf, stompPose, stoopPose, THROW_FOLLOW_MS, THROW_SNAP_AT, throwPose } from "./monsterPose";
+import { burrowPose, chargePose, divePose, diveStyleOf, flutterPose, leapPose, lungePose, movePoseOf, stompPose, stoopPose, THROW_FOLLOW_MS, THROW_SNAP_AT, throwPose } from "./monsterPose";
 
 const MONKEY_FLIGHT_MS = MONSTERS.monkey.move?.flightMs ?? 550;
 
@@ -123,6 +123,19 @@ describe("other monster move poses", () => {
     expect(movePoseOf(null, null, null, 0, null)).toEqual({ lean: 0, sx: 1, sy: 1, shiftX: 0, lift: 0 });
     expect(movePoseOf("throw", 1, 0, MONKEY_FLIGHT_MS, null)).toEqual(throwPose(1, 0, MONKEY_FLIGHT_MS));
     expect(movePoseOf(null, null, null, 0, 0.75)).toEqual(stompPose(0.75));
+  });
+});
+
+describe("leapPose (the track cricket)", () => {
+  test("it crouches as it winds up, springs up in an arc highest halfway, and is back on the ground when it lands", () => {
+    expect(leapPose(0, 0)).toEqual({ lean: 0, sx: 1, sy: 1, shiftX: 0, lift: 0 });
+    expect(leapPose(0.8, 0).sy).toBeLessThan(1);
+    expect(leapPose(0.8, 0).lift).toBe(0);
+    const lifts = [0.1, 0.3, 0.5, 0.7, 0.9].map((flown) => leapPose(1, flown).lift);
+    expect(Math.max(...lifts)).toBe(lifts[2]);
+    expect(lifts.every((lift) => lift > 0)).toBe(true);
+    expect(leapPose(1, 1)).toEqual({ lean: 0, sx: 1, sy: 1, shiftX: 0, lift: 0 });
+    expect(movePoseOf("leap", 1, 0.5, 450, null)).toEqual(leapPose(1, 0.5));
   });
 });
 

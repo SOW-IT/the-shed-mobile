@@ -71,7 +71,7 @@ const besideDrain = (drain: number, away: number) => ({ x: DRAINS[drain].x - awa
 describe("The Metro 2, \"The Junction\" (docs/plains/plans/metro.md, build plan, 3)", () => {
   test("in from The Metro 1's east gate on its west, Lv. 67-70, teleport from Lv. 67; you arrive on open ground off both lines", () => {
     expect(PLAINS.metro1.portals.find((p) => p.to === "metro2")).toMatchObject({ side: "E", title: "The Metro 2" });
-    expect(PLAINS.metro2.portals).toEqual([expect.objectContaining({ to: "metro1", side: "W", title: "The Metro 1" })]);
+    expect(PLAINS.metro2.portals).toEqual([expect.objectContaining({ to: "metro1", side: "W", title: "The Metro 1" }), expect.objectContaining({ to: "metro3", side: "E", title: "The Metro 3" })]);
     expect(recommendedLabel("metro2")).toBe("Lv. 67-70");
     expect(levelToEnter("metro2")).toBe(67);
     for (const [map, from] of [["metro2", "metro1"], ["metro1", "metro2"]] as const) {

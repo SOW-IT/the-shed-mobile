@@ -311,6 +311,18 @@ export const MONSTER_ART: Record<MonsterKind, MonsterArt> = {
     aspect: 1,
     width: 1.6,
   },
+  "track-cricket": {
+    source: require("../../../assets/images/plains/track-cricket.png") as ImageSourcePropType,
+    dying: require("../../../assets/images/plains/track-cricket-dying.png") as ImageSourcePropType,
+    aspect: 1,
+    width: 1.5,
+  },
+  "rust-centipede": {
+    source: require("../../../assets/images/plains/rust-centipede.png") as ImageSourcePropType,
+    dying: require("../../../assets/images/plains/rust-centipede-dying.png") as ImageSourcePropType,
+    aspect: 1,
+    width: 1.8,
+  },
 };
 
 export const SPOIL_ASPECT = 139 / 160;
@@ -355,6 +367,8 @@ export const SPOIL_ART: Record<SpoilId, ImageSourcePropType> = {
   "chewed-ticket": require("../../../assets/images/plains/chewed-ticket.png") as ImageSourcePropType,
   "moth-dust": require("../../../assets/images/plains/moth-dust.png") as ImageSourcePropType,
   "eel-fin": require("../../../assets/images/plains/eel-fin.png") as ImageSourcePropType,
+  "cricket-wing": require("../../../assets/images/plains/cricket-wing.png") as ImageSourcePropType,
+  "rusty-segment": require("../../../assets/images/plains/rusty-segment.png") as ImageSourcePropType,
 };
 
 export const FOOT_SHADE = require("../../../assets/images/plains/foot-shade.png") as ImageSourcePropType;
@@ -377,6 +391,7 @@ export const FIELD_LIGHT: Record<PlainsMap, ImageSourcePropType | null> = {
   outpost: frost, cavecamp: null,
   metro1: require("../../../assets/images/plains/station-light.png") as ImageSourcePropType,
   metro2: require("../../../assets/images/plains/junction-light.png") as ImageSourcePropType,
+  metro3: require("../../../assets/images/plains/depot-light.png") as ImageSourcePropType,
   caverns1: null, caverns2: null, caverns3: null, caverns4: null,
 };
 
@@ -409,6 +424,7 @@ export const FIELD_ART: Record<PlainsMap, ImageSourcePropType> = {
   cavecamp: require("../../../assets/images/plains/field-cave-camp.jpg") as ImageSourcePropType,
   metro1: require("../../../assets/images/plains/field-metro-1.jpg") as ImageSourcePropType,
   metro2: require("../../../assets/images/plains/field-metro-2.jpg") as ImageSourcePropType,
+  metro3: require("../../../assets/images/plains/field-metro-3.jpg") as ImageSourcePropType,
 };
 
 const CACTUS_ASPECT = 384 / 560;
