@@ -34,9 +34,9 @@ import { ClawShot, CritSpark, FireballShot, RainCharge, SHOT_MS, StompDust, STOM
 import { SanctuaryAim } from "./MageFx";
 import { PinMark, StarAim } from "./ArcherFx";
 import { DazedStars } from "./WarriorFx";
-import { chirpAge } from "./chirp";
+import { CHIRP_MS, chirpAge } from "./chirp";
 import { ChirpMarks } from "./ChirpMarks";
-import { doorsShut, isTrainDoor } from "./trainDoors";
+import { doorsShut, isTrainDoor, type DoorWaits } from "./trainDoors";
 import { TrainDoors, TrainDoorway } from "./TrainDoorArt";
 import { aimsCircle } from "@shared/plainsGroundAim";
 import { ROLL_KNEEL } from "./classPoses";
@@ -1654,7 +1654,8 @@ const FieldPortal = ({ frames, size, bottomClear, flat, portal, buttons, map }: 
 
 /** A train's doors closing in front of whoever waits in the doorway (`doorsShut`), drawn just in front of the gate. */
 const FieldTrainDoors = ({ frames, flat, map, portal }: { frames: Frames<FieldView>; flat: PlainsCamera; map: PlainsMap; portal: Portal }) => {
-  const shut = useFrame(frames, (view) => (view ? doorsShut(map, portal, [view.me, ...view.others], view.now) : 0));
+  const waits = useRef<DoorWaits>(new Map()).current;
+  const shut = useFrame(frames, (view) => (view ? doorsShut(map, portal, [view.me, ...view.others], view.now, waits) : 0));
   return (
     <View pointerEvents="none" style={[styles.origin, { zIndex: depthOf(portal.z + DOORS_FRONT) }]}>
       <TrainDoors cam={flat} at={portal} shut={shut} />
@@ -2102,10 +2103,7 @@ const monsterLook = (k: number, view: FieldView | null, id: number) => {
   const dazeLeft = monster.dazedUntil !== undefined && tick < monster.dazedUntil ? monster.dazedUntil - tick : null;
   // Over its head: a hawk in the air is its flight's height up, and drawn wider (CodeRabbit on #867).
   const dazeHigh = dazeLeft === null ? 0 : dazeHeight(monster.kind, flying) + (flying ? hawkHeight(monster, tick) : 0);
-  // A track cricket chirping, standing between leaps: beside its head.
-  const chirp = chirpAge(monster, tick);
-  const chirpHigh = chirp === null ? 0 : dazeHeight(monster.kind, false) * 0.75;
-  return { k, kind: monster.kind, chirp, chirpHigh, right, hit: view.now - monster.hitAt < 160, hp: monster.hp, stomp, state: monsterState(monster, tick, dazeLeft !== null), ...(clock ? { moveKind: clock.kind, flightMs: clock.flightMs } : {}), flying, dust, pinLeft: pinnedFor?.left ?? null, pinAge: pinnedFor?.age ?? null, dazeLeft, dazeAt: dazeLeft === null ? 0 : tick, dazeHigh, locked: view.me.lockedOn === monster.id };
+  return { k, kind: monster.kind, right, hit: view.now - monster.hitAt < 160, hp: monster.hp, stomp, state: monsterState(monster, tick, dazeLeft !== null), ...(clock ? { moveKind: clock.kind, flightMs: clock.flightMs } : {}), flying, dust, pinLeft: pinnedFor?.left ?? null, pinAge: pinnedFor?.age ?? null, dazeLeft, dazeAt: dazeLeft === null ? 0 : tick, dazeHigh, locked: view.me.lockedOn === monster.id };
 };
 
 const sameLook = <T extends object>(a: T | null, b: T | null) => (a === null || b === null ? a === b : sameEntries(a, b));
@@ -2123,16 +2121,29 @@ const FieldMonster = ({ frames, flat, id, dark }: { frames: Frames<FieldView>; f
   const art = useFrame(frames, (view) => monsterLook(flat.k, view, id), sameLook);
   const style = useAnimatedStyle(() => placed(place));
   if (!art) return null;
-  const { dust, pinLeft, pinAge, dazeLeft, dazeAt, dazeHigh, chirp, chirpHigh, ...still } = art;
+  const { dust, pinLeft, pinAge, dazeLeft, dazeAt, dazeHigh, ...still } = art;
   return (
     <Reanimated.View pointerEvents="none" style={[styles.origin, style]} testID={art.locked ? "plains-monster-locked" : art.state === "buried" ? "plains-monster-buried" : "plains-monster"}>
       <MovingMonsterArt {...still} pale={dark !== null} eyes={dark?.eyes ?? false} motion={place} />
       {dust !== null ? <StompDust cam={flat} at={FOOT} age={dust} front /> : null}
       {pinLeft !== null && pinAge !== null ? <PinMark cam={flat} at={FOOT} left={pinLeft} age={pinAge} /> : null}
       {dazeLeft !== null ? <DazedStars cam={flat} at={FOOT} left={dazeLeft} now={dazeAt} height={dazeHigh} /> : null}
-      {chirp !== null ? <ChirpMarks cam={flat} at={FOOT} age={chirp} height={chirpHigh} /> : null}
+      {MONSTERS[art.kind].chirps ? <FieldChirp frames={frames} flat={flat} id={id} kind={art.kind} /> : null}
     </Reanimated.View>
   );
+};
+
+/** Not chirping: ChirpMarks draws nothing. */
+const NO_CHIRP = { u: -1 };
+
+/** A track cricket's chirp, between leaps (`chirpAge`), through an animated value: a chirp redraws nothing through React. */
+const FieldChirp = ({ frames, flat, id, kind }: { frames: Frames<FieldView>; flat: PlainsCamera; id: number; kind: SeenMonster["kind"] }) => {
+  const chirp = useDrawn(frames, (view) => {
+    const monster = monsterIn(view, id);
+    const age = view && monster ? chirpAge(monster, stepped(view.now, ART_STEP_MS)) : null;
+    return age === null ? NO_CHIRP : { u: age / CHIRP_MS };
+  });
+  return <ChirpMarks cam={flat} at={FOOT} chirp={chirp} height={dazeHeight(kind, false) * 0.75} />;
 };
 
 const fighterIn = (view: FieldView | null, id: string) => (!view ? null : view.me.id === id ? view.me : (othersById(view).get(id) ?? null));

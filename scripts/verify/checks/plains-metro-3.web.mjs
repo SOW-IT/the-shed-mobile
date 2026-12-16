@@ -148,14 +148,19 @@ try {
   await page.waitForFunction(() => window.seen.trains["0"] === undefined, null, { timeout: PASSES_WITHIN_MS }).catch(() => {});
 
   // A cricket chirping, standing between legs of its wander (nothing has struck one yet, so none chases).
-  // On screen: one of its arcs inside the window, pictured at once (a chirp shows for under half a second).
+  // Showing (each cricket's marks are always there, drawn clear between chirps) and on screen: one of its arcs inside
+  // the window, pictured at once (a chirp shows for under half a second).
   const chirped = await page
     .waitForFunction(
       () =>
-        [...document.querySelectorAll('[data-testid="plains-chirp"] > div')].some((arc) => {
-          const box = arc.getBoundingClientRect();
-          return box.width > 0 && box.left >= 0 && box.top >= 0 && box.right <= window.innerWidth && box.bottom <= window.innerHeight;
-        }),
+        [...document.querySelectorAll('[data-testid="plains-chirp"]')].some(
+          (marks) =>
+            Number(getComputedStyle(marks).opacity) > 0.5 &&
+            [...marks.children].some((arc) => {
+              const box = arc.getBoundingClientRect();
+              return box.width > 0 && box.left >= 0 && box.top >= 0 && box.right <= window.innerWidth && box.bottom <= window.innerHeight;
+            }),
+        ),
       null,
       { timeout: CHIRP_WITHIN_MS, polling: 50 },
     )

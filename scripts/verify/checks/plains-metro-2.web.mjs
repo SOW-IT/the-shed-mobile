@@ -189,7 +189,7 @@ try {
   /** On by a step of the room's clock. */
   const nextStep = async () => page.waitForFunction((t) => window.seen.now >= t, (await seen(page)).now + STEP_MS);
   const near = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
-  await expect(page, `The Metro 2 has twelve platform lamps (${ground.lamps.length})`, ground.lamps.length === 12);
+  await expect(page, `The Metro 2 has eight platform lamps (${ground.lamps.length})`, ground.lamps.length === 8);
   const atLamp = async () => {
     const now = await seen(page);
     for (const moth of now.monsters.filter((m) => m.kind === "lamp-moth" && near(m, now.me) > MOTH_CLEAR)) {

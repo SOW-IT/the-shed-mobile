@@ -16,16 +16,35 @@ export const DOORS_SHUT_AT = 0.8;
 /** Drawn in steps of this, so a frame redraws the doors only when they have moved. */
 const STEP = 0.05;
 
+/** A wait that has run this much past PORTAL_STAND_MS without its fighter going: stalled, so the doors open again. */
+const OVERRUN_MS = 300;
+
+/**
+ * Who is waiting on a gate and since when their first wait there began, kept by the phone between frames: the room
+ * starts the wait again each PORTAL_STAND_MS for whoever stays on the gate, and that isn't a trip.
+ */
+export type DoorWaits = Map<string, number>;
+
 /**
  * How shut a train's doors are, 0 open to 1 shut: they close as the gate's wait (PORTAL_STAND_MS) runs for whoever has
- * waited longest on it, shut at DOORS_SHUT_AT of the wait, and open again the moment nobody waits.
+ * waited longest on it, shut at DOORS_SHUT_AT of the wait, and open again the moment nobody waits. Only a fighter's
+ * first wait since stepping on counts, and only until it overruns, so someone who stalls mid-wait or stays on the gate
+ * (Fable on #989) leaves them open rather than shut, or shutting every 1.5 s. `waits` is the phone's memory of first
+ * waits (`DoorWaits`), brought up to date here.
  */
-export const doorsShut = (map: PlainsMap, gate: Gate, fighters: readonly Pick<SeenFighter, "x" | "z" | "portalSince" | "dead">[], now: number) => {
+export const doorsShut = (map: PlainsMap, gate: Gate, fighters: readonly Pick<SeenFighter, "id" | "x" | "z" | "portalSince" | "dead">[], now: number, waits: DoorWaits) => {
+  const on = new Set<string>();
   let waited = 0;
   for (const f of fighters) {
     if (f.dead || f.portalSince === null || portalAt(map, f) !== gate) continue;
-    waited = Math.max(waited, now - f.portalSince);
+    on.add(f.id);
+    const first = waits.get(f.id) ?? f.portalSince;
+    waits.set(f.id, first);
+    const ran = now - f.portalSince;
+    if (f.portalSince !== first || ran > PORTAL_STAND_MS + OVERRUN_MS) continue;
+    waited = Math.max(waited, ran);
   }
+  for (const id of [...waits.keys()]) if (!on.has(id)) waits.delete(id);
   const shut = Math.min(1, Math.max(0, waited / (PORTAL_STAND_MS * DOORS_SHUT_AT)));
   return Math.round(shut / STEP) * STEP;
 };

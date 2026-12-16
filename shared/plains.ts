@@ -2267,8 +2267,9 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     // Two lines crossing in the middle; their trains take turns (`runTrains`).
     tracks: [trackAcross(METRO_2, 8.75), trackDown(METRO_2, 15.75)],
     drains: [METRO_2.at(9, 15), METRO_2.at(25, 4.5), METRO_2.at(24, 15.5)],
-    // junction-light's pools (x 72 to 696, y 100 and 352 of 768 by 452, 22.6 px a unit), clear of both lines.
-    lamps: [3.2, 8.05, 12.9, 21.05, 25.9, 30.8].flatMap((x) => [METRO_2.at(x, 4.4), METRO_2.at(x, 15.6)]),
+    // junction-light's pools (x 182 to 586, y 100 and 352 of 768 by 452, 22.6 px a unit), clear of both lines. Not the
+    // four corner pools: a loop round one runs into the corner blocks and over where you arrive (Fable on #989).
+    lamps: [8.05, 12.9, 21.05, 25.9].flatMap((x) => [METRO_2.at(x, 4.4), METRO_2.at(x, 15.6)]),
   },
   metro3: {
     title: "The Metro 3",

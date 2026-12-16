@@ -10,6 +10,7 @@ import {
   inBounds,
   inLane,
   LAMP_LOOP_STEP,
+  TOUCH_RANGE,
   levelToEnter,
   MONSTERS,
   monstersFor,
@@ -280,20 +281,25 @@ describe("The Metro 2, \"The Junction\" (docs/plains/plans/metro.md, build plan,
 describe("The lamp moth flutters in loops round The Metro 2's lamps (docs/plains/plans/metro.md, \"Monsters\")", () => {
   const LAMPS = PLAINS.metro2.lamps ?? [];
 
-  test("its lamps are on open platform, clear of both lines with room to loop round", () => {
-    expect(LAMPS).toHaveLength(12);
+  test("its lamps have room to loop round: every loop on open platform, in bounds, off both lines and clear of where you arrive (Fable on #989)", () => {
+    expect(LAMPS).toHaveLength(8);
+    const arrivals = [PLAINS.metro2.start, ...PLAINS.metro2.portals.map((p) => arrivalSpot("metro2", p.to)), ...PLAINS.metro2.portals];
     for (const lamp of LAMPS) {
-      expect(isBlocked(PLAINS.metro2.layout, lamp)).toBe(false);
-      for (let n = 0; n < 12; n++) {
-        const angle = (n / 12) * 2 * Math.PI;
-        const round = { x: lamp.x + Math.sin(angle) * 2, z: lamp.z + Math.cos(angle) * 2 };
-        expect(inAnyLane(round), `${lamp.x},${lamp.z} at ${n}`).toBe(false);
-      }
+      // The loop and a little either side of it, as a moth wobbles a little on its way round.
+      for (const out of [1.6, 2, 2.4])
+        for (let n = 0; n < 36; n++) {
+          const angle = (n / 36) * 2 * Math.PI;
+          const round = { x: lamp.x + Math.sin(angle) * out, z: lamp.z + Math.cos(angle) * out };
+          const at = `lamp ${lamp.x},${lamp.z}, ${out} out at ${n * 10} degrees`;
+          expect(isBlocked(PLAINS.metro2.layout, round), at).toBe(false);
+          expect(inBounds(round, "metro2"), at).toEqual(round);
+          expect(inAnyLane(round), at).toBe(false);
+          for (const spot of arrivals) expect(Math.hypot(round.x - spot.x, round.z - spot.z), `${at}, by ${spot.x},${spot.z}`).toBeGreaterThan(TOUCH_RANGE + 1);
+        }
     }
   });
 
-  test("left to wander, it goes round and round its lamp, one way, never stopping", () => {
-    const lamp = LAMPS.reduce((best, l) => (Math.hypot(l.x, l.z) < Math.hypot(best.x, best.z) ? l : best));
+  test.each(LAMPS.map((lamp, n) => [n, lamp] as const))("left to wander, it goes round and round lamp %i, one way, never stopping", (_, lamp) => {
     const field = junction(PLAINS.metro2.start);
     field.fighters.me.away = true;
     const moth: Monster = { id: field.nextId++, kind: "lamp-moth", x: lamp.x + 2, z: lamp.z, heading: 0, moving: false, hp: MONSTERS["lamp-moth"].hp, chasing: null, farSince: null, wanderTo: null, restUntil: 0, damage: {}, hitAt: 0, stunUntil: 0, push: null, bornAt: START - 10_000 };
@@ -309,6 +315,7 @@ describe("The lamp moth flutters in loops round The Metro 2's lamps (docs/plains
       field.owed = [];
       if (!moth.moving) stood++;
       expect(Math.hypot(moth.x - lamp.x, moth.z - lamp.z)).toBeLessThan(2.2);
+      if (t > 1000) expect(Math.hypot(moth.x - lamp.x, moth.z - lamp.z)).toBeGreaterThan(1.5);
       const now = angleOf();
       const step = Math.atan2(Math.sin(now - was), Math.cos(now - was));
       expect(step).toBeLessThanOrEqual(1e-6);

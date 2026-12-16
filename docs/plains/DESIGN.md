@@ -3207,8 +3207,9 @@ The three things docs/plains/plans/metro.md agreed and the four map PRs left out
   chirps for CHIRP_MS (450) every CHIRP_EVERY_MS (1,500), each on its own beat from its id (`chirpAge`,
   `src/world/plains/chirp.ts`): short arcs either side of it, over its back (`ChirpMarks`). Drawn only; the room knows nothing
   of it.
-- **The moth's lamps.** The Metro 2's `lamps`, the twelve pools of `junction-light` (two rows of six over the platforms,
-  clear of both lines with 2 units to loop round). The lamp moth is `drawnToLight`, as the cave wisp is: wandering, it
+- **The moth's lamps.** The Metro 2's `lamps`, eight of the twelve pools of `junction-light` (the middle four of each
+  row over the platforms, clear of both lines with 2 units to loop round). Not the four corner pools: a loop round one
+  ran into the corner blocks and over where you arrive from The Metro 1 and 3, so a moth there bumped you (Fable on #989). The lamp moth is `drawnToLight`, as the cave wisp is: wandering, it
   heads for the nearest light within 10 (a lit crystal or a lamp, `lightNear`). Round a lamp it goes on round from
   where it is, LAMP_LOOP_STEP (a seventh of a turn) a leg, clockwise from above, 2 out, and doesn't stand between legs;
   the wisp still drifts and rests round its crystals as before. A moth chasing someone is as it was.

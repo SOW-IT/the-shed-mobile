@@ -7,7 +7,7 @@ const gate = (map: PlainsMap, to: PlainsMap) => {
   if (!found) throw new Error(`no gate from ${map} to ${to}`);
   return found;
 };
-const waiting = (at: { x: number; z: number }, since: number | null, dead = false) => ({ x: at.x, z: at.z, portalSince: since, dead });
+const waiting = (at: { x: number; z: number }, since: number | null, dead = false, id = "me") => ({ id, x: at.x, z: at.z, portalSince: since, dead });
 
 describe("the gates between Metro maps are a train's doors (docs/plains/plans/metro.md, \"The maps\")", () => {
   test("every gate from one Metro map to the next, both ways; the stairs up to The Desert 3 stay a gate", () => {
@@ -25,24 +25,40 @@ describe("the gates between Metro maps are a train's doors (docs/plains/plans/me
   test("they close as the gate's wait runs for whoever has waited longest, shut before it ends, and open when nobody waits", () => {
     const door = gate("metro2", "metro3");
     const now = 100_000;
-    expect(doorsShut("metro2", door, [], now)).toBe(0);
-    expect(doorsShut("metro2", door, [waiting(door, null)], now)).toBe(0);
-    expect(doorsShut("metro2", door, [waiting(door, now)], now)).toBe(0);
-    expect(doorsShut("metro2", door, [waiting(door, now - (PORTAL_STAND_MS * DOORS_SHUT_AT) / 2)], now)).toBeCloseTo(0.5);
-    expect(doorsShut("metro2", door, [waiting(door, now - PORTAL_STAND_MS * DOORS_SHUT_AT)], now)).toBe(1);
-    expect(doorsShut("metro2", door, [waiting(door, now - PORTAL_STAND_MS)], now)).toBe(1);
+    expect(doorsShut("metro2", door, [], now, new Map())).toBe(0);
+    expect(doorsShut("metro2", door, [waiting(door, null)], now, new Map())).toBe(0);
+    expect(doorsShut("metro2", door, [waiting(door, now)], now, new Map())).toBe(0);
+    expect(doorsShut("metro2", door, [waiting(door, now - (PORTAL_STAND_MS * DOORS_SHUT_AT) / 2)], now, new Map())).toBeCloseTo(0.5);
+    expect(doorsShut("metro2", door, [waiting(door, now - PORTAL_STAND_MS * DOORS_SHUT_AT)], now, new Map())).toBe(1);
+    expect(doorsShut("metro2", door, [waiting(door, now - PORTAL_STAND_MS)], now, new Map())).toBe(1);
     expect(DOORS_SHUT_AT).toBeLessThan(1);
     // The longest wait sets them; the dead and anyone on the other gate don't.
-    expect(doorsShut("metro2", door, [waiting(door, now - 100), waiting(door, now - (PORTAL_STAND_MS * DOORS_SHUT_AT) / 2)], now)).toBeCloseTo(0.5);
-    expect(doorsShut("metro2", door, [waiting(door, now - PORTAL_STAND_MS, true)], now)).toBe(0);
-    expect(doorsShut("metro2", door, [waiting(gate("metro2", "metro1"), now - PORTAL_STAND_MS)], now)).toBe(0);
+    expect(doorsShut("metro2", door, [waiting(door, now - 100, false, "a"), waiting(door, now - (PORTAL_STAND_MS * DOORS_SHUT_AT) / 2, false, "b")], now, new Map())).toBeCloseTo(0.5);
+    expect(doorsShut("metro2", door, [waiting(door, now - PORTAL_STAND_MS, true)], now, new Map())).toBe(0);
+    expect(doorsShut("metro2", door, [waiting(gate("metro2", "metro1"), now - PORTAL_STAND_MS)], now, new Map())).toBe(0);
+  });
+
+  test("a wait that overruns (a stalled fighter) or starts again (someone staying on the gate) leaves them open (Fable on #989)", () => {
+    const door = gate("metro2", "metro3");
+    const start = 100_000;
+    const waits = new Map<string, number>();
+    // The first wait closes them, as it runs.
+    expect(doorsShut("metro2", door, [waiting(door, start)], start + PORTAL_STAND_MS, waits)).toBe(1);
+    // Stalled: the room keeps the old start; once it has overrun, they open.
+    expect(doorsShut("metro2", door, [waiting(door, start)], start + PORTAL_STAND_MS + 1000, new Map([["me", start]]))).toBe(0);
+    // Staying on: the room starts the wait again; that one doesn't close them.
+    expect(doorsShut("metro2", door, [waiting(door, start + PORTAL_STAND_MS + 50)], start + PORTAL_STAND_MS + 1000, waits)).toBe(0);
+    // Off the gate and back on: a first wait again.
+    expect(doorsShut("metro2", door, [waiting({ x: door.x + 3, z: door.z }, null)], start + 5000, waits)).toBe(0);
+    expect(waits.size).toBe(0);
+    expect(doorsShut("metro2", door, [waiting(door, start + 6000)], start + 6000 + PORTAL_STAND_MS, waits)).toBe(1);
   });
 
   test("drawn in steps of a twentieth, so a frame redraws them only when they have moved", () => {
     const door = gate("metro3", "metro4");
     const now = 100_000;
     for (let waited = 0; waited <= PORTAL_STAND_MS; waited += 7) {
-      const shut = doorsShut("metro3", door, [waiting(door, now - waited)], now);
+      const shut = doorsShut("metro3", door, [waiting(door, now - waited)], now, new Map());
       expect(Math.abs(shut * 20 - Math.round(shut * 20))).toBeLessThan(1e-9);
     }
   });
