@@ -954,6 +954,8 @@ export const plains = {
   tooLow: "#E0514F",
   tuft: "#5E9E4E",
   tuftLight: "#7DBA62",
+  frostTuft: "#7387AB",
+  frostTuftLight: "#C3D6F4",
   stem: "#4E8A44",
   petals: ["#F49AC1", "#F6D365", "#FFFFFF", "#B9A6F0"],
   flowerHeart: "#F2B33D",

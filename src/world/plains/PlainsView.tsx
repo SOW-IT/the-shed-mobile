@@ -1604,7 +1604,7 @@ const Scene = ({ frames, size, bottomClear, map, look, mark, buttons, calm, dark
       <FieldTooLow frames={frames} size={size} bottomClear={bottomClear} map={map} buttons={buttons} />
       <FieldShutNote frames={frames} size={size} bottomClear={bottomClear} map={map} buttons={buttons} />
       {calm || dark || !hasSky(map) ? null : <FieldBirds frames={frames} size={size} now={artNow} />}
-      {PLAINS[map].snowfall ? <Snowfall width={size.width} height={size.height} now={artNow} count={PLAINS[map].snowfall} /> : null}
+      {PLAINS[map].snowfall ? <Snowfall k={flat.k} height={size.height} now={artNow} count={PLAINS[map].snowfall} /> : null}
     </View>
   );
 };
@@ -1619,7 +1619,7 @@ const useSight = (frames: Frames<FieldView>, size: Stage, bottomClear: number) =
 
 const FieldPlants = ({ frames, size, bottomClear, flat, calm }: { frames: Frames<FieldView>; size: Stage; bottomClear: number; flat: PlainsCamera; calm: boolean }) => {
   const sight = useSight(frames, size, bottomClear);
-  return <Plants cam={flat} layout={PLAINS[size.map].layout} sight={sight} clock={calm ? STILL : frames} />;
+  return <Plants frost={size.map === "outpost" || !!PLAINS[size.map].snowfall} cam={flat} layout={PLAINS[size.map].layout} sight={sight} clock={calm ? STILL : frames} />;
 };
 
 const FieldPortal = ({ frames, size, bottomClear, flat, portal, buttons }: { frames: Frames<FieldView>; size: Stage; bottomClear: number; flat: PlainsCamera; portal: Portal; buttons: ButtonRow }) => {

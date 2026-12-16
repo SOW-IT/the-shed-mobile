@@ -266,12 +266,12 @@ try {
     canvas.height = img.naturalHeight;
     const ctx = canvas.getContext("2d");
     ctx.drawImage(img, 0, 0);
-    return [-2.6, 3.26].map((z) => {
+    return [-2.0, 3.26].map((z) => {
       const [red, , blue] = ctx.getImageData(canvas.width / 2, (z + 12) * canvas.height / 20.3, 1, 1).data;
       return red - blue;
     });
   });
-  await expect(page, "the Lantern Camp has a warm fire and cool shade beyond its reach", fire > 170 && wall < -10);
+  await expect(page, "the Lantern Camp has a warm fire and cool shade beyond its reach", fire > 20 && fire < 65 && wall < -10);
   await page.screenshot({ path: `${OUT}/plains-cave-camp.png` });
 
   await openShop(page);

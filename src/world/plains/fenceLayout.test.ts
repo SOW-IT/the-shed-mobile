@@ -81,3 +81,15 @@ test("painted strips stop at each north gate and share a post at joins", () => {
     expect(sections.every((s) => x < s.left || x > s.left + s.width)).toBe(true);
   }
 });
+
+test("a gate four spans from the edge ends its strip without a duplicate cap", () => {
+  const cam = originCamera(900, 700);
+  const layout = fenceLayout(cam, { ...artOf("plains1"), minX: -6, maxX: 6 }, [0]);
+  expect(fenceSections(layout).map((section) => section.spans)).toEqual([4, 4]);
+  const offset = fenceLayout(cam, artOf("plains1"), [0.35, 7.6]);
+  for (const strip of fenceSections(offset)) {
+    const pitch = (strip.width - offset.posts[0].width) / strip.spans / cam.k;
+    expect(pitch).toBeGreaterThan(1);
+    expect(pitch).toBeLessThan(1.4);
+  }
+});

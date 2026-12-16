@@ -253,7 +253,12 @@ try {
   for (const layer of ["near", "far"]) {
     const tiles = page.getByTestId("plains-snow-" + layer);
     await tiles.first().locator("img").evaluate((img) => img.decode());
-    await expect(page, "snow wraps across two " + layer + " tiles", await tiles.count() === 2);
+    const coverage = await tiles.first().evaluate((tile) => {
+      const viewport = tile.closest('[data-testid="plains-snowfall"]').getBoundingClientRect();
+      const { width, height } = tile.getBoundingClientRect();
+      return width >= viewport.width + 12 && height > 0 && tile.parentElement.childElementCount === Math.ceil(viewport.height / height) + 1;
+    });
+    await expect(page, layer + " snow covers the viewport with one extra row to wrap", coverage);
   }
   await page.getByTestId("plains-monster").or(page.getByTestId("plains-monster-locked")).first().waitFor({ state: "attached" });
   await page.screenshot({ path: `${OUT}/plains-mountains-3.png` });

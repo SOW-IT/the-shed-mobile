@@ -15,7 +15,7 @@ type FenceBox = { left: number; top: number; width: number; height: number };
 type FenceLayout = { posts: FenceBox[]; rails: FenceBox[]; shadow: FenceBox; line: number };
 
 export const fencePostXs = ({ minX, maxX }: Pick<MapBox, "minX" | "maxX">): number[] => {
-  const count = Math.round((maxX - minX) / POST_GAP);
+  const count = Math.max(1, Math.round((maxX - minX) / POST_GAP));
   return Array.from({ length: count + 1 }, (_, i) => minX + (i * (maxX - minX)) / count);
 };
 
@@ -35,7 +35,13 @@ export const fenceLayout = (cam: PlainsCamera, art: MapBox, gates: readonly numb
     if (last && gap.from <= last.to) last.to = Math.max(last.to, gap.to);
     else gaps.push(gap);
   }
-  const standing = [...fencePostXs(art).filter((x) => gaps.every((gap) => x < gap.from || x > gap.to)), ...gaps.flatMap((gap) => [gap.from, gap.to])];
+  // Space each uninterrupted run independently so a gate never squeezes its last span.
+  const standing = gaps.flatMap((gap, i) => {
+    const minX = gaps[i - 1]?.to ?? art.minX;
+    return minX === gap.from ? [minX] : fencePostXs({ minX, maxX: gap.from });
+  });
+  const minX = gaps.at(-1)?.to ?? art.minX;
+  standing.push(...(minX === art.maxX ? [minX] : fencePostXs({ minX, maxX: art.maxX })));
   const posts = standing.map((x) => {
     const at = cam.project([x, 0, FENCE_Z]).x;
     return { left: at - (POST_WIDE * k) / 2, top, width: POST_WIDE * k, height: foot - top };
@@ -54,16 +60,17 @@ export const fenceLayout = (cam: PlainsCamera, art: MapBox, gates: readonly numb
 export const fenceSections = ({ posts, rails }: FenceLayout) => {
   const ordered = [...posts].sort((a, b) => a.left - b.left);
   const sections: (FenceBox & { spans: number })[] = [];
+  const joined = (i: number) => {
+    if (i + 1 >= ordered.length) return false;
+    const mid = (ordered[i].left + ordered[i + 1].left + ordered[i].width) / 2;
+    return rails.some((rail) => mid >= rail.left && mid <= rail.left + rail.width);
+  };
   for (let i = 0; i < ordered.length;) {
     const first = ordered[i];
     let last = i;
-    while (last + 1 < ordered.length && last - i < 4) {
-      const mid = (ordered[last].left + ordered[last + 1].left + first.width) / 2;
-      if (!rails.some((rail) => mid >= rail.left && mid <= rail.left + rail.width)) break;
-      last++;
-    }
+    while (last - i < 4 && joined(last)) last++;
     sections.push({ ...first, width: ordered[last].left - first.left + first.width, spans: last - i });
-    i = last - i === 4 && last + 1 < ordered.length ? last : last + 1;
+    i = joined(last) ? last : last + 1;
   }
   return sections;
 };

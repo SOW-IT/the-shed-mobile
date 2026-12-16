@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 // Rebuild from the original paintings each time. Never re-encode the previous bake.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -21,7 +22,10 @@ const grades = {
   desert: ["sand", "#994b54", "#ffc25c"],
 };
 
-export async function bake(page) {
+const digest = (data) => createHash("sha256").update(data).digest("hex");
+
+export async function fieldHashes(page) {
+  const hashes = {};
   const { PLAINS, hasMeadow } = await load("shared/plains.ts");
   const { HEALING_SPOTS } = await load("shared/plainsFountain.ts");
   const { isBlocked } = await load("shared/plainsGround.ts");
@@ -38,8 +42,15 @@ export async function bake(page) {
       map, region, grade, art, plants, base: url(name), light: mask && url(mask + "-light.png"),
       portals: field.portals, trees: field.trees, snow: field.snow ?? [], fire: HEALING_SPOTS.find((spot) => spot.place === map),
     };
-    save("lit/" + name, await page.evaluate(paint, input));
+    if (page) save("lit/" + name, await page.evaluate(paint, input));
+    hashes[map] = { input: digest(JSON.stringify(input)), image: digest(readFileSync(asset("lit/" + name))) };
   }
+  return hashes;
+}
+
+export async function bake(page) {
+  const hashes = await fieldHashes(page);
+  writeFileSync(new URL("./plainsBake.json", import.meta.url), JSON.stringify(hashes, null, 2) + "\n");
   const snails = ["green", "blue", "red"].flatMap((colour) => [colour + "-snail", colour + "-snail-dying"]);
   for (const name of [...snails, "tree-round", "tree-pine", "tree-autumn", "tree-palm", "tree-cactus", "portal"]) {
     save("lit/" + name + ".png", await page.evaluate(relight, { name, src: url(name + ".png") }));
@@ -206,8 +217,8 @@ async function paint({ map, region, grade, art, plants, base, light, portals, tr
     pool(x(gate.x), y(gate.z), unit * 1.52, deep * 1.22, "#ffe479c9");
     pool(x(gate.x), y(gate.z), unit, deep * 0.65, "#fffacff5");
   }
-  if (fire) pool(x(fire.x), y(fire.z), unit * fire.reach, deep * fire.reach, "#ffad39ee");
-  return canvas.toDataURL("image/jpeg", 0.94);
+  if (fire) pool(x(fire.x), y(fire.z), unit * fire.reach, deep * fire.reach, "#ffad394d");
+  return canvas.toDataURL("image/jpeg", 0.85);
 }
 
 // Sections overlap at the terminal post. A zero-span piece caps an isolated gate.

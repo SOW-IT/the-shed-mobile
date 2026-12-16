@@ -7,7 +7,7 @@ import { garden, plains as colours } from "../palette";
 import { depthOf, flatPoint, inSight, type PlainsCamera, type Sight } from "./plainsCamera";
 import { BUTTERFLY_WING, butterfliesInSight, butterfliesOn, butterflyAt, type Butterfly as ButterflyHome } from "./butterflies";
 import { useTicked, type Ticking } from "./drawn";
-import { plantsOn, type Plant } from "./meadow";
+import { plantsOn, type Plant as MeadowPlant } from "./meadow";
 
 const CLOUD = require("../../../assets/images/plains/lit/cloud.png") as ImageSourcePropType;
 const FAR = require("../../../assets/images/plains/lit/far.png") as ImageSourcePropType;
@@ -23,8 +23,9 @@ const FLOCK = [0, 1, 2];
 
 const SWAY_STEP_MS = 100;
 const PLANT_GROUPS = 6;
-const groupedPlants = (layout: MapLayout) => {
-  const plants = plantsOn(layout.art).filter((plant, index) => index % 4 === 0 && !isBlocked(layout, plant));
+type Plant = MeadowPlant & { frost: boolean };
+const groupedPlants = (layout: MapLayout, frost: boolean) => {
+  const plants = plantsOn(layout.art).filter((plant, index) => index % 4 === 0 && !isBlocked(layout, plant)).map((plant) => ({ ...plant, frost }));
   return Array.from({ length: PLANT_GROUPS }, (_, group) => ({ group, plants: plants.filter((_, index) => index % PLANT_GROUPS === group) }));
 };
 const BLADES = [-1, 0, 1] as const;
@@ -43,7 +44,7 @@ const Blade = ({ k, plant, side }: { k: number; plant: Plant; side: (typeof BLAD
           top: -height * (side === 0 ? 1 : 0.8),
           width: 0.05 * k,
           height: height * (side === 0 ? 1 : 0.8),
-          backgroundColor: side === 0 ? colours.tuftLight : colours.tuft,
+          backgroundColor: plant.frost ? (side === 0 ? colours.frostTuftLight : colours.frostTuft) : side === 0 ? colours.tuftLight : colours.tuft,
           transformOrigin: "50% 100%",
           transform: [{ rotate: `${side * 18}deg` }],
         },
@@ -71,7 +72,7 @@ const FlowerArt = memo(function FlowerArt({ k, plant, t }: { k: number; plant: P
   const turn = useAnimatedStyle(() => ({ transform: [{ rotate: `${Math.sin(t.value * 1.3 + phase) * 9}deg` }] }));
   return (
     <Reanimated.View style={[styles.abs, { transformOrigin: "0px 0px" }, turn]}>
-      <View style={[styles.abs, { left: -0.015 * k, top: -stem, width: 0.03 * k, height: stem, backgroundColor: colours.stem }]} />
+      <View style={[styles.abs, { left: -0.015 * k, top: -stem, width: 0.03 * k, height: stem, backgroundColor: plant.frost ? colours.frostTuft : colours.stem }]} />
       <View style={[styles.abs, styles.petals, { left: -head / 2, top: -stem - head / 2, width: head, height: head, borderRadius: head, backgroundColor: colours.petals[plant.tint] }]} />
       <View style={[styles.abs, { left: -head / 5, top: -stem - head / 5, width: head / 2.5, height: head / 2.5, borderRadius: head, backgroundColor: colours.flowerHeart }]} />
     </Reanimated.View>
@@ -121,8 +122,8 @@ export const Ground = memo(function Ground({ cam, art, now }: { cam: PlainsCamer
 
 const PLANT_REACH = 0.6;
 
-export const Plants = memo(function Plants({ cam, layout, sight, clock }: { cam: PlainsCamera; layout: MapLayout; sight: Sight; clock: Ticking<{ now: number }> }) {
-  const grouped = useMemo(() => groupedPlants(layout), [layout]);
+export const Plants = memo(function Plants({ frost, cam, layout, sight, clock }: { frost: boolean; cam: PlainsCamera; layout: MapLayout; sight: Sight; clock: Ticking<{ now: number }> }) {
+  const grouped = useMemo(() => groupedPlants(layout, frost), [layout, frost]);
   return (
     <>
       {grouped.map(({ group, plants }) => (
@@ -169,19 +170,21 @@ export const Butterflies = memo(function Butterflies({ cam, art, sight, now }: {
   );
 });
 
-type SnowProps = { width: number; height: number; now: Clock; count: number };
+type SnowProps = { k: number; height: number; now: Clock; count: number };
 
-// Two copies of each tile wrap together. The existing field clock freezes both in calm mode.
-const SnowLayer = ({ width, height, now, count, near }: SnowProps & { near: boolean }) => {
+// A 20.4-unit tile covers even the widest camera plus horizontal drift. The existing field clock freezes both in calm mode.
+const SnowLayer = ({ k, height, now, count, near }: SnowProps & { near: boolean }) => {
+  const tile = 10.2 * k;
+  const rows = Math.ceil(height / tile) + 1;
   const fall = useAnimatedStyle(() => {
     const t = now.value / 1000;
     const speed = near ? 0.104 : 0.046;
-    return { transform: [{ translateX: Math.sin(t * speed * 8) * 6 }, { translateY: ((t * speed) % 1 - 1) * height }] };
+    return { transform: [{ translateX: Math.sin(t * speed * 8) * 6 }, { translateY: ((t * speed) % 1 - 1) * tile }] };
   });
   return (
-    <Reanimated.View style={[styles.abs, { left: -6, top: 0, width: width + 12, height: height * 2, opacity: Math.sqrt(count / 30) }, fall]}>
-      {[0, 1].map((i) => (
-        <Image key={i} source={near ? NEAR : FAR} resizeMode="stretch" testID={near ? "plains-snow-near" : "plains-snow-far"} style={[styles.abs, { left: 0, top: i * height, width: width + 12, height }]} />
+    <Reanimated.View style={[styles.abs, { left: -6, top: 0, width: tile * 2, height: rows * tile, opacity: Math.sqrt(count / 30) }, fall]}>
+      {Array.from({ length: rows }, (_, i) => (
+        <Image key={i} source={near ? NEAR : FAR} resizeMode="stretch" testID={near ? "plains-snow-near" : "plains-snow-far"} style={[styles.abs, { left: 0, top: i * tile, width: tile * 2, height: tile }]} />
       ))}
     </Reanimated.View>
   );
