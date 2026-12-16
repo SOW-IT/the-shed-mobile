@@ -91,3 +91,6 @@ export const SPOT_ON_PAIRS: readonly SpotOnPair[] = [
   ["Bad job", "Dream job"],
   ["Bad pet", "Great pet"],
 ];
+
+/** The scale "How to play" and the preview screens show: Daniel's model of a good one, a judgement to argue over. */
+export const SPOT_ON_EXAMPLE: SpotOnPair = ["Bad thing to bring to church", "Good thing to bring to church"];

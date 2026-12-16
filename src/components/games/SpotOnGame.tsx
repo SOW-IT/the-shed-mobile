@@ -38,7 +38,7 @@ import {
   teamTotal,
   winningTeam,
 } from "@/lib/games/spotOn";
-import { SPOT_ON_PAIRS } from "@/lib/games/spotOnPairs";
+import { SPOT_ON_EXAMPLE, SPOT_ON_PAIRS } from "@/lib/games/spotOnPairs";
 import { fonts, typography, useAppTheme } from "@/theme";
 import { type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Animated, type LayoutChangeEvent, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
@@ -135,7 +135,7 @@ const previewStage = (preview: SpotOnPreview | undefined): Stage => {
     kind: "turn",
     order: [0, 1, 2, 3],
     at: 0,
-    pair: ["Cold", "Hot"],
+    pair: SPOT_ON_EXAMPLE,
     spot,
     step,
     guess,
@@ -374,9 +374,9 @@ const Setup = ({
       <View style={styles.page} testID="spot-on-setup">
         <View style={[styles.hero, { backgroundColor: c.play }]}>
           <Text style={styles.heroTitle}>How to play</Text>
-          <SpotOnDial pair={["Cold", "Hot"]} spot={66} guess={64} small />
+          <SpotOnDial pair={SPOT_ON_EXAMPLE} spot={66} guess={64} small />
           <HowLine n={1}>The clue-giver alone sees the secret spot, then hides it.</HowLine>
-          <HowLine n={2}>They say a clue, like &quot;soup&quot;, and pass the phone.</HowLine>
+          <HowLine n={2}>They say a clue, like &quot;a guitar&quot;, and pass the phone.</HowLine>
           <HowLine n={3}>Everyone else turns the dial to the spot. Closer scores more: 4, 3 or 2.</HowLine>
         </View>
 
