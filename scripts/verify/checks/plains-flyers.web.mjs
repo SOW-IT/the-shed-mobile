@@ -48,8 +48,8 @@ const POTION_KEY = "1";
 const BIRD_TRIES = 3;
 // Circling watched for each bird's `circleMs` of the room's time, aloft and not diving, to count its turns, from TAKEOFF_MS after
 // each take-off; its distance only from each bird's `settleMs` (its climb or dart out from beside the Warrior isn't
-// circling yet). A bat dives again 0.7 to 1.9 s after it takes off (its gap less its time on the ground), so its
-// circling is gathered over several dives: 6 s of it, some 6 dives, holds 2 or more whole legs.
+// circling yet). A bat dives again 0.05 to 1.65 s after it takes off (its gap less its time on the ground), so its
+// circling is gathered over several dives: watch for two full turns across the dives.
 const CIRCLE_WAIT_MS = 45_000;
 const DIVE_WAIT_MS = 20_000;
 // Both dive after MOVE_WINDUP_MS of winding up (shared/plains.ts). The dive is photographed this share of the way

@@ -189,7 +189,7 @@ describe("the bat darts in and out (Q5: \"bats dart in/out like the hawk dive\")
     expect(m.push).toBeNull();
   });
 
-  test("it dives once nextMoveAt passes: a ring where the target stands, landing 850 ms later, hurting a fighter beside it and not one further off, then low for 1.3 s", () => {
+  test("it dives once nextMoveAt passes: a ring where the target stands, landing 850 ms later, hurting a fighter beside it and not one further off, then low for 1.95 s", () => {
     if (!bat) throw new Error("expected a dive");
     const m = monster("bat", { x: 2.4, z: 0 }, "target", { aloftSince: START - 1000, nextMoveAt: START + 500 });
     const field = fieldWith("ruins1", [{ id: "target", at: { x: 0, z: 0 } }, { id: "near", at: { x: 0, z: 0.8 } }, { id: "far", at: { x: 0, z: -1.3 } }], m);
@@ -204,7 +204,7 @@ describe("the bat darts in and out (Q5: \"bats dart in/out like the hawk dive\")
     expect(field.fighters.near.hp).toBeLessThan(maxHp(LEVEL));
     expect(field.fighters.far.hp).toBe(maxHp(LEVEL));
     expect(m.aloftSince).toBeNull();
-    expect(m.lowUntil).toBe(field.now + 1300);
+    expect(m.lowUntil).toBe(field.now + 1950);
     expect(m.nextMoveAt).toBe(field.now + gapAfter(bat.gapMs, 7, field.now));
   });
 

@@ -1,8 +1,8 @@
 import { Image, StyleSheet, View, type ImageSourcePropType } from "react-native";
-import { avalancheLanes, BOULDER_RADIUS, breathMarkCorners, boulderZ, edgesOf, artOf, markShape, moveSpecOf, shotAt, starMarks, windupOf, type MonsterKind, type Move, type MoveKind, type MoveSpec, type PlainsMap } from "@shared/plains";
+import { avalancheLanes, BOULDER_RADIUS, divePush, MOTH_DUST_CORE, breathMarkCorners, boulderZ, edgesOf, artOf, markShape, moveSpecOf, shotAt, starMarks, windupOf, type MonsterKind, type Move, type MoveKind, type MoveSpec, type PlainsMap } from "@shared/plains";
 import { plains as colours } from "../palette";
 import { THROW_FOLLOW_MS } from "./monsterPose";
-import { MONSTER_ART } from "./plainsArt";
+import { MONSTER_ART, SPOIL_ART } from "./plainsArt";
 import { depthOf, laneOnScreen, TILT, type PlainsCamera } from "./plainsCamera";
 
 type Spot = { x: number; z: number };
@@ -77,13 +77,53 @@ export const poseClock = (monsterKind: MonsterKind, move: Move, now: number): { 
 /** Where a monster mid-move looks: where its latest coconut goes, or where the move lands. */
 export const moveAim = (move: Move): Spot => move.shots?.at(-1)?.to ?? move.to;
 
-const Ring = ({ cam, at: spot, radius, fill, owner }: { cam: PlainsCamera; at: Spot; radius: number; fill: number; owner: number }) => {
+// Keep the outside edge on the room's hit radius. The symbols sit near the rim so
+// a fighter standing in the middle cannot hide the warning, even with the bird offscreen.
+const FlyerWarning = ({ kind, move, r, k, fill }: { kind: MonsterKind; move: Move; r: number; k: number; fill: number }) => {
+  const push = divePush(kind, move);
+  if (push) {
+    const size = r * 0.25;
+    const angle = Math.atan2(push.z * TILT, push.x);
+    return (
+      <View style={[styles.centre, { transform: [{ rotate: `${angle}rad` }] }]}>
+        {[0.58, 0.82].map((part) => (
+          <View key={part} style={{ position: "absolute", left: part * r * Math.hypot(push.x, push.z * TILT) - size / 2, top: -size / 2, width: size, height: size, borderTopWidth: 3, borderRightWidth: 3, borderColor: colours.stompRing, transform: [{ rotate: "45deg" }] }} />
+        ))}
+      </View>
+    );
+  }
+  if (kind === "bat") {
+    return (
+      <View style={styles.centre}>
+        {[-1, 1].map((side) => (
+          <View key={side} style={{ position: "absolute", left: r * (side * 0.48 - 0.12), top: -r * TILT * 0.86, borderLeftWidth: r * 0.12, borderRightWidth: r * 0.12, borderTopWidth: r * (0.27 + fill * 0.18), borderColor: "transparent", borderTopColor: colours.stompRing }} />
+        ))}
+      </View>
+    );
+  }
+  if (kind === "eagle" || kind === "lamp-moth") {
+    const inner = kind === "eagle" ? r * (0.95 - fill * 0.58) : k * MOTH_DUST_CORE;
+    return <View style={{ position: "absolute", width: inner * 2, height: inner * 2 * TILT, borderRadius: inner, borderWidth: 2, borderColor: kind === "eagle" ? colours.stompRing : colours.starCore, backgroundColor: kind === "lamp-moth" ? colours.starFill : "transparent" }} />;
+  }
+  if (kind !== "cave-wisp") return null;
+  return (
+    <View style={styles.centre}>
+      {[0, 1, 2, 3].map((i) => {
+        const a = (i + fill) * Math.PI / 2;
+        return <View key={i} style={{ position: "absolute", left: (Math.cos(a) * 0.8 - 0.09) * r, top: (Math.sin(a) * 0.8 * TILT - 0.09) * r, width: r * 0.18, height: r * 0.18, borderRadius: r, backgroundColor: colours.glow }} />;
+      })}
+    </View>
+  );
+};
+
+const Ring = ({ cam, at: spot, radius, fill, owner, kind, move }: { kind?: MonsterKind; move?: Move; cam: PlainsCamera; at: Spot; radius: number; fill: number; owner: number }) => {
   const at = cam.project([spot.x, 0, spot.z]);
   const width = radius * 2 * cam.k;
   const height = width * TILT;
   return (
     <View pointerEvents="none" style={[styles.ring, { left: at.x - width / 2, top: at.y - height / 2, width, height, borderRadius: width / 2 }]} testID={markId(owner)}>
       <View style={{ width: width * fill, height: height * fill, borderRadius: width / 2, backgroundColor: colours.stompFill }} />
+      {kind && move ? <FlyerWarning kind={kind} move={move} r={width / 2} k={cam.k} fill={fill} /> : null}
     </View>
   );
 };
@@ -123,7 +163,7 @@ export const MoveMark = ({ cam, map, kind, move, now, owner }: { cam: PlainsCame
   }
   const shape = markShape(move.kind);
   if (shape === "none") return null;
-  if (shape === "ring") return <Ring cam={cam} at={move.to} radius={spec.radius} fill={fill} owner={owner} />;
+  if (shape === "ring") return <Ring kind={kind} move={move} cam={cam} at={move.to} radius={spec.radius} fill={fill} owner={owner} />;
   if (shape === "cone") return <Cone cam={cam} move={move} spec={spec} fill={fill} owner={owner} />;
   if (shape === "lanes") {
     return (
@@ -257,6 +297,27 @@ export const MoveShot = ({ cam, map, kind, move, now }: { cam: PlainsCamera; map
       </>
     );
   }
+  if (kind === "cave-wisp" || kind === "lamp-moth") {
+    if (flown <= 0 || flown >= 1) return null;
+    const x = move.from.x + (move.to.x - move.from.x) * flown;
+    const z = move.from.z + (move.to.z - move.from.z) * flown;
+    const at = cam.project([x, (1 - flown) * 0.95, z]);
+    const k = cam.k;
+    return (
+      <View pointerEvents="none" testID="plains-move-shot" style={[styles.centre, { left: at.x, top: at.y, zIndex: depthOf(z) + 1 }]}>
+        {kind === "cave-wisp" ? (
+          <Image source={SPOIL_ART["wisp-ember"]} style={{ position: "absolute", left: -0.28 * k, top: -0.28 * k, width: 0.56 * k, height: 0.56 * k }} />
+        ) : (
+          [0, 1, 2, 3, 4, 5, 6].map((i) => {
+            const angle = i * 2.4;
+            const d = k * spec.radius * flown * Math.sqrt(i / 7);
+            const size = k * (0.12 + 0.12 * flown);
+            return <View key={i} style={{ position: "absolute", left: Math.cos(angle) * d - size / 2, top: Math.sin(angle) * d * TILT - size / 2, width: size, height: size, borderRadius: size, backgroundColor: i % 2 ? colours.starGlow : colours.starCore }} />;
+          })
+        )}
+      </View>
+    );
+  }
   return <Coconut cam={cam} from={move.from} to={move.to} flown={flown} scale={scale} art={art} />;
 };
 
@@ -340,6 +401,7 @@ const Coconut = ({ cam, from, to, flown, scale, art }: { cam: PlainsCamera; from
 };
 
 const styles = StyleSheet.create({
+  centre: { position: "absolute", width: 0, height: 0 },
   ring: { position: "absolute", borderWidth: 2.5, borderColor: colours.stompRing, alignItems: "center", justifyContent: "center" },
   lane: { position: "absolute", borderWidth: 2.5, borderColor: colours.stompRing, justifyContent: "center", overflow: "hidden" },
   shot: { position: "absolute", left: 0, top: 0 },

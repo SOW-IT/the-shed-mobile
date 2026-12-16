@@ -191,6 +191,28 @@ describe("the cave wisp", () => {
     expect(events.some((e) => e.kind === "landed" && e.monster === wisp.id && e.move === "throw")).toBe(true);
   });
 
+  test("a spark leads a walker once and the wisp blinks away after impact", () => {
+    const field = quiet();
+    const at = on("caverns4", 28, 10);
+    fighter(field, "me", { x: at.x - 3, z: at.z });
+    const me = field.fighters.me;
+    me.input.stick = { x: 1, z: 0 };
+    const wisp = { ...monster("cave-wisp", at), chasing: "me", nextBlinkAt: Infinity, nextMoveAt: 0 };
+    field.monsters = [wisp];
+    run(field, STEP_MS);
+    const mark = wisp.move?.to;
+    expect(mark?.x).toBeCloseTo(me.x + 0.9);
+    me.input.stick = null;
+    const events = run(field, 1250);
+    expect(events).toContainEqual(expect.objectContaining({ kind: "landed", move: "throw", ...mark }));
+    expect(wisp.blinkAt).toBeUndefined();
+    const from = { x: wisp.x, z: wisp.z };
+    run(field, STEP_MS);
+    expect(wisp.blinkAt).toBe(field.now);
+    expect(clearWay(PLAINS.caverns4.layout, from, wisp)).toBe(true);
+    expect(distance(me, wisp)).toBeGreaterThan(1);
+  });
+
   test("it is a light: seen in the dark, and it lights what is near it", () => {
     const field = quiet();
     const wisp = monster("cave-wisp", on("caverns4", 28, 10));
