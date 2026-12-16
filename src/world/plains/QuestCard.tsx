@@ -4,12 +4,12 @@ import { useRef, useState, type ReactNode } from "react";
 import { Image, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View, type ScrollViewInstance } from "react-native";
 import { api } from "../../../convex/_generated/api";
 import { GoldCoin } from "@/components/games/GoldCoin";
-import { levelToEnter, MONSTERS, PLAINS, PLAINS_MAPS, progressTotal, questCount, questExp, questGoal, questOpen, questProgress, questProgressText, questReady, QUESTS, questsOn, questTargets, recommendedLabel, settledProgress, type Kills, type PlainsMap, type QuestId, type QuestState } from "@shared/plains";
+import { levelToEnter, MONSTERS, PLAINS, PLAINS_MAPS, progressTotal, questCount, questExp, questGoal, questOpen, questProgress, questProgressText, questReady, QUESTS, questsOn, questTargets, recommendedLabel, settledProgress, type Kills, type MonsterKind, type PlainsMap, type QuestId, type QuestState } from "@shared/plains";
 import { garden, hud, plains as colours } from "../palette";
 import { FloatNote } from "./FloatNote";
 import { PanelFrame, PanelTitle } from "./MenuPanel";
 import { MONSTER_ART } from "./plainsArt";
-import { openQuestMap, questMaps, type QuestMapGroup } from "./questMaps";
+import { openQuestMap, questDefeated, questDefeatedLabel, questMaps, type QuestMapGroup } from "./questMaps";
 import { TapBox } from "./TapBox";
 
 const WIDE = 640;
@@ -249,8 +249,9 @@ const QuestRow = ({ id, saved, unsaved, ready, here, grouped, canClaim, claiming
   const done = saved?.doneAt !== undefined;
   const readyToClaim = questReady(id, saved, unsaved);
   const targets = questTargets(id);
-  const hasActions = readyToClaim || (progress !== null && targets.length > 1);
-  const goalLabel = `${questGoal(id)}. ${done ? "Claimed." : progress === null ? "" : `${questProgressText(id, progress)}.`}`.trim();
+  const hasActions = readyToClaim || (!done && progress !== null && targets.length > 1);
+  const goalLabel = `${questGoal(id)}. ${progress === null ? "" : `${questProgressText(id, progress)}.`}`.trim();
+  const defeated = saved && done ? questDefeated(id, saved) : null;
   return (
     <View style={[styles.quest, readyToClaim ? styles.questReady : done ? styles.questDone : null, grouped ? styles.questFlat : null]} testID={`quest-${id}`}>
       <View style={styles.questTop}>
@@ -273,17 +274,9 @@ const QuestRow = ({ id, saved, unsaved, ready, here, grouped, canClaim, claiming
       {progress === null ? (
         <View style={styles.offer}>
           <View style={styles.chips} accessible accessibilityLabel={goalLabel}>
-            {targets.map(([kind, goal]) => {
-              const art = MONSTER_ART[kind];
-              return (
-                <View key={kind} style={styles.chip}>
-                  <View style={styles.chipArt}>
-                    <Image source={art.source} style={{ width: 22, height: 22 * art.aspect }} resizeMode="contain" accessibilityLabel={MONSTERS[kind].plural} />
-                  </View>
-                  <Text style={styles.chipCount}>{`×${goal}`}</Text>
-                </View>
-              );
-            })}
+            {targets.map(([kind, goal]) => (
+              <MonsterChip key={kind} kind={kind} count={goal} />
+            ))}
           </View>
           {here ? (
             <TapBox box={styles.acceptBox} look={styles.accept} dim={!ready} accessibilityRole="button" accessibilityLabel={`Accept ${quest.title}`} disabled={!ready} onPress={() => onAccept(id)} testID={`quest-accept-${id}`}>
@@ -296,8 +289,20 @@ const QuestRow = ({ id, saved, unsaved, ready, here, grouped, canClaim, claiming
             </View>
           )}
         </View>
+      ) : defeated ? (
+        <View style={styles.offer} accessible accessibilityLabel={questDefeatedLabel(defeated)} testID={`quest-defeated-${id}`}>
+          <View style={styles.chips}>
+            {defeated.map(([kind, count]) => (
+              <MonsterChip key={kind} kind={kind} count={count} finished />
+            ))}
+          </View>
+          <View style={styles.defeatedTotal}>
+            <Ionicons name="checkmark-circle" size={14} color={hud.primary} />
+            <Text style={styles.count} testID={`quest-defeated-total-${id}`}>{`${defeated.reduce((sum, [, n]) => sum + n, 0)} defeated`}</Text>
+          </View>
+        </View>
       ) : (
-      <View style={styles.targets} accessible accessibilityLabel={goalLabel} testID={!done && !readyToClaim && targets.length > 1 ? `quest-progress-by-${id}` : undefined}>
+      <View style={styles.targets} accessible accessibilityLabel={goalLabel} testID={!readyToClaim && targets.length > 1 ? `quest-progress-by-${id}` : undefined}>
         {targets.map(([kind, goal]) => {
           const art = MONSTER_ART[kind];
           const got = progress[kind] ?? 0;
@@ -310,7 +315,7 @@ const QuestRow = ({ id, saved, unsaved, ready, here, grouped, canClaim, claiming
                 <View style={[styles.fill, got >= goal ? styles.fillDone : null, { width: `${(100 * got) / goal}%` }]} />
               </View>
               <Text style={styles.targetCount} testID={targets.length === 1 ? `quest-progress-${id}` : undefined}>
-                {done ? "Claimed" : `${got} / ${goal}`}
+                {`${got} / ${goal}`}
               </Text>
             </View>
           );
@@ -332,16 +337,28 @@ const QuestRow = ({ id, saved, unsaved, ready, here, grouped, canClaim, claiming
             </View>
           )
         ) : null}
-        {progress === null || targets.length === 1 ? null : (
-          <View style={[styles.total, done ? styles.totalDone : null]}>
-            {done ? <Ionicons name="checkmark-circle" size={14} color={hud.primary} /> : null}
+        {done || progress === null || targets.length === 1 ? null : (
+          <View style={styles.total}>
             <Text style={styles.count} testID={`quest-progress-${id}`}>
-              {done ? "Claimed" : `${progressTotal(progress)} / ${count}`}
+              {`${progressTotal(progress)} / ${count}`}
             </Text>
           </View>
         )}
       </View>
       ) : null}
+    </View>
+  );
+};
+
+const MonsterChip = ({ kind, count, finished = false }: { kind: MonsterKind; count: number; finished?: boolean }) => {
+  const art = MONSTER_ART[kind];
+  return (
+    <View style={styles.chip}>
+      <View style={styles.chipArt}>
+        <Image source={art.source} style={{ width: 22, height: 22 * art.aspect }} resizeMode="contain" accessibilityLabel={MONSTERS[kind].plural} />
+      </View>
+      <Text style={styles.chipCount}>{`×${count}`}</Text>
+      {finished ? <Ionicons name="checkmark" size={12} color={hud.primary} /> : null}
     </View>
   );
 };
@@ -406,7 +423,7 @@ const styles = StyleSheet.create({
   wherePill: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 10, height: 26, borderRadius: 13, backgroundColor: hud.primarySoft },
   whereText: { color: hud.primary, fontSize: 12, fontWeight: "800" },
   total: { flexDirection: "row", alignItems: "center", gap: 4, marginLeft: "auto" },
-  totalDone: { opacity: 0.9 },
+  defeatedTotal: { flexDirection: "row", alignItems: "center", gap: 4, flexShrink: 0 },
   acceptBox: { alignSelf: "center" },
   accept: { flexDirection: "row", alignItems: "center", gap: 6, justifyContent: "center", minWidth: 96, height: 38, paddingHorizontal: 16, borderRadius: 999, backgroundColor: hud.accent },
   acceptText: { color: hud.onAccent, fontWeight: "800" },

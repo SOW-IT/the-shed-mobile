@@ -547,7 +547,7 @@ const plainsRows = (now) => [
   plainsRow(person(OUTPOST_WALKER).email, now, { kills: 900, ...OUTPOST_LEVEL, level: 28, spoils: {}, jobSince: now - DAY }),
   plainsRow(person(OUTPOST_IOS_PERSON).email, now, { kills: 900, ...OUTPOST_LEVEL, jobSince: now - DAY }),
   plainsRow(person(QUEST_KILLER).email, now, { kills: 70, ...FIGHTER_GEAR[2], quests: Object.fromEntries(Object.entries(QUEST_KILLER_QUESTS).map(([id, quest]) => [id, { ...quest, acceptedAt: now - DAY }])) }),
-  plainsRow(person(KIT_PERSON).email, now, { ...KIT_ROW, jobSince: now - DAY, quests: { "snail-trouble": { kills: 12, acceptedAt: now - DAY, doneAt: now - DAY }, "more-snail-trouble": { kills: 24, acceptedAt: now - DAY }, "feeling-blue": { kills: 5, acceptedAt: now - DAY } } }),
+  plainsRow(person(KIT_PERSON).email, now, { ...KIT_ROW, jobSince: now - DAY, quests: { "snail-trouble": { kills: 12, acceptedAt: now - DAY, doneAt: now - DAY }, "more-snail-trouble": { kills: 24, acceptedAt: now - DAY }, "feeling-blue": { kills: 5, acceptedAt: now - DAY }, stumped: { kills: 10, acceptedAt: now - DAY, doneAt: now - DAY }, "still-stumped": { kills: 30, killsBy: { stump: 20, "red-snail": 10 }, acceptedAt: now - DAY, doneAt: now - DAY } } }),
   plainsRow(person(KIT_BEGINNER).email, now, { kills: 20, level: 3 }),
 ];
 // World looks for the top three of each board, so its podium shows their

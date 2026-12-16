@@ -85,7 +85,19 @@ try {
   await expect(page, "tapping The Plains 1 opens it", (await expanded(page, "plains1")) === "true");
   await expect(page, "the claimed and ready quests show under The Plains 1", (await page.getByTestId("quest-snail-trouble").count()) === 1);
   await expect(page, "the ready quest says to claim it at the signpost", (await page.getByTestId("quest-ready-more-snail-trouble").count()) === 1);
+  const claimed = page.getByTestId("quest-defeated-snail-trouble");
+  await expect(page, "the claimed quest shows the snails it took", (await claimed.getAttribute("aria-label")) === "Claimed. Defeated 12 green snails.");
+  await expect(page, "the claimed quest totals its kills", (await page.getByTestId("quest-defeated-total-snail-trouble").textContent()) === "12 defeated");
   await page.screenshot({ path: `${OUT}/plains-quest-maps-plains1.png` });
+
+  await page.getByTestId("quest-map-plains3").click();
+  await page.getByTestId("quest-defeated-still-stumped").waitFor();
+  await expect(page, "a claimed two-monster quest shows each monster's kills", (await page.getByTestId("quest-defeated-still-stumped").getAttribute("aria-label")) === "Claimed. Defeated 20 stumps and 10 red snails.");
+  await expect(page, "a claimed two-monster quest totals both", (await page.getByTestId("quest-defeated-total-still-stumped").textContent()) === "30 defeated");
+  const title = await page.getByTestId("quest-still-stumped").locator("div[dir=auto]").first().evaluate((node) => node.scrollWidth <= node.clientWidth);
+  await expect(page, "the claimed quest's title fits on a phone", title);
+  await page.getByTestId("quest-map-done-plains3").scrollIntoViewIfNeeded();
+  await page.screenshot({ path: `${OUT}/plains-quest-maps-claimed.png` });
 
   await page.getByTestId(`quest-map-${HERE}`).click();
   await page.getByTestId("quest-into-the-woods").waitFor({ state: "detached" });
@@ -113,5 +125,5 @@ try {
 }
 
 for (const failure of failures) console.log(`✘ ${failure}`);
-console.log(failures.length === 0 ? "Plains Quests tab: maps from the highest down, the map you're on open and in view, done counts, a ready badge, and maps that open and close." : `${failures.length} check(s) failed.`);
+console.log(failures.length === 0 ? "Plains Quests tab: maps from the highest down, the map you're on open and in view, done counts, a ready badge, claimed quests' kills, and maps that open and close." : `${failures.length} check(s) failed.`);
 process.exit(failures.length === 0 ? 0 : 1);
