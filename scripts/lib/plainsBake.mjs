@@ -24,20 +24,20 @@ const grades = {
 
 const digest = (data) => createHash("sha256").update(data).digest("hex");
 
-export async function fieldHashes(page) {
+async function fieldHashes(page) {
   const hashes = {};
   const { PLAINS, hasMeadow } = await load("shared/plains.ts");
   const { HEALING_SPOTS } = await load("shared/plainsFountain.ts");
   const { isBlocked } = await load("shared/plainsGround.ts");
-  const { plantsOn } = await load("src/world/plains/meadow.ts");
-  mkdirSync(asset("lit"), { recursive: true });
+  const { bakedPlant, plantsOn } = await load("src/world/plains/meadow.ts");
   for (const [map, field] of Object.entries(PLAINS)) {
     const region = map.replace(/\d+$/, "");
     const name = "field-" + (map === "cavecamp" ? "cave-camp" : map.replace(/(\d+)$/, "-$1")) + ".jpg";
     const grade = grades[region];
     const mask = grade?.[0] ?? ({ metro1: "station", metro2: "junction", metro3: "depot" })[map];
     const art = field.layout.art;
-    const plants = grade && hasMeadow(map) ? plantsOn(art).filter((p, i) => i % 4 && !isBlocked(field.layout, p)) : [];
+    const plants = hasMeadow(map) ? plantsOn(art).filter((p, i) => bakedPlant(map, i) && !isBlocked(field.layout, p)) : [];
+    if (plants.length && !grade) throw new Error("Missing meadow palette for " + map);
     const input = {
       map, region, grade, art, plants, base: url(name), light: mask && url(mask + "-light.png"),
       portals: field.portals, trees: field.trees, snow: field.snow ?? [], fire: HEALING_SPOTS.find((spot) => spot.place === map),
@@ -48,15 +48,33 @@ export async function fieldHashes(page) {
   return hashes;
 }
 
+const snails = ["green", "blue", "red"].flatMap((colour) => [colour + "-snail", colour + "-snail-dying"]);
+const sprites = [...snails, "tree-round", "tree-pine", "tree-autumn", "tree-palm", "tree-cactus", "portal"];
+const skies = ["cloud", "near", "far"];
+const spans = [0, 1, 2, 3, 4];
+
+export async function bakeHashes(page) {
+  const fields = await fieldHashes(page);
+  const outputs = [...sprites, ...skies, ...spans.map((count) => "fence-" + count)];
+  const pngHashes = (names, dir) => Object.fromEntries(names.map((name) => [name, digest(readFileSync(asset(dir + name + ".png")))]));
+  return {
+    ...fields,
+    recipe: digest(readFileSync(new URL(import.meta.url))),
+    sources: pngHashes(sprites, ""),
+    scenery: pngHashes(outputs, "lit/"),
+  };
+}
+
 export async function bake(page) {
-  const hashes = await fieldHashes(page);
-  writeFileSync(new URL("./plainsBake.json", import.meta.url), JSON.stringify(hashes, null, 2) + "\n");
-  const snails = ["green", "blue", "red"].flatMap((colour) => [colour + "-snail", colour + "-snail-dying"]);
-  for (const name of [...snails, "tree-round", "tree-pine", "tree-autumn", "tree-palm", "tree-cactus", "portal"]) {
+  mkdirSync(asset("lit"), { recursive: true });
+  for (const name of sprites) {
     save("lit/" + name + ".png", await page.evaluate(relight, { name, src: url(name + ".png") }));
   }
-  for (const name of ["cloud", "near", "far"]) save("lit/" + name + ".png", await page.evaluate(weather, name));
-  for (let count = 0; count <= 4; count++) save("lit/fence-" + count + ".png", await page.evaluate(fence, count));
+  for (const name of skies) save("lit/" + name + ".png", await page.evaluate(weather, name));
+  for (const count of spans) save("lit/fence-" + count + ".png", await page.evaluate(fence, count));
+  // Publish the manifest only once all scenery and fields have been written.
+  const hashes = await bakeHashes(page);
+  writeFileSync(new URL("./plainsBake.json", import.meta.url), JSON.stringify(hashes, null, 2) + "\n");
 }
 
 async function paint({ map, region, grade, art, plants, base, light, portals, trees, snow, fire }) {

@@ -20,6 +20,10 @@ const seeded = (seed: number) => {
 
 export type Plant = { id: string; x: number; z: number; kind: "tuft" | "flower"; tint: number; phase: number; size: number };
 
+// Underground fields have no painted meadow. Keep every visible plant live there.
+export const bakedPlant = (map: string, index: number) =>
+  !map.startsWith("cave") && !map.startsWith("metro") && index % 4 !== 0;
+
 export const plantsOn = (art: MapBox): Plant[] => {
   const random = seeded(42);
   const plants: Plant[] = [];

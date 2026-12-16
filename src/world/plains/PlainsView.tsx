@@ -1619,7 +1619,7 @@ const useSight = (frames: Frames<FieldView>, size: Stage, bottomClear: number) =
 
 const FieldPlants = ({ frames, size, bottomClear, flat, calm }: { frames: Frames<FieldView>; size: Stage; bottomClear: number; flat: PlainsCamera; calm: boolean }) => {
   const sight = useSight(frames, size, bottomClear);
-  return <Plants frost={size.map === "outpost" || !!PLAINS[size.map].snowfall} cam={flat} layout={PLAINS[size.map].layout} sight={sight} clock={calm ? STILL : frames} />;
+  return <Plants map={size.map} cam={flat} sight={sight} clock={calm ? STILL : frames} />;
 };
 
 const FieldPortal = ({ frames, size, bottomClear, flat, portal, buttons }: { frames: Frames<FieldView>; size: Stage; bottomClear: number; flat: PlainsCamera; portal: Portal; buttons: ButtonRow }) => {

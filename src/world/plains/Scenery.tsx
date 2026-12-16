@@ -1,13 +1,14 @@
+import { PLAINS, type PlainsMap } from "@shared/plains";
 import { memo, useMemo } from "react";
 import { Image, StyleSheet, View, type ImageSourcePropType } from "react-native";
 import Reanimated, { useAnimatedStyle, type SharedValue } from "react-native-reanimated";
 import { isBlocked } from "@shared/plainsGround";
-import type { MapBox, MapLayout } from "@shared/plainsLayout";
+import type { MapBox } from "@shared/plainsLayout";
 import { garden, plains as colours } from "../palette";
 import { depthOf, flatPoint, inSight, type PlainsCamera, type Sight } from "./plainsCamera";
 import { BUTTERFLY_WING, butterfliesInSight, butterfliesOn, butterflyAt, type Butterfly as ButterflyHome } from "./butterflies";
 import { useTicked, type Ticking } from "./drawn";
-import { plantsOn, type Plant as MeadowPlant } from "./meadow";
+import { bakedPlant, plantsOn, type Plant as MeadowPlant } from "./meadow";
 
 const CLOUD = require("../../../assets/images/plains/lit/cloud.png") as ImageSourcePropType;
 const FAR = require("../../../assets/images/plains/lit/far.png") as ImageSourcePropType;
@@ -24,8 +25,10 @@ const FLOCK = [0, 1, 2];
 const SWAY_STEP_MS = 100;
 const PLANT_GROUPS = 6;
 type Plant = MeadowPlant & { frost: boolean };
-const groupedPlants = (layout: MapLayout, frost: boolean) => {
-  const plants = plantsOn(layout.art).filter((plant, index) => index % 4 === 0 && !isBlocked(layout, plant)).map((plant) => ({ ...plant, frost }));
+const groupedPlants = (map: PlainsMap) => {
+  const { layout, snowfall } = PLAINS[map];
+  const frost = map === "outpost" || !!snowfall;
+  const plants = plantsOn(layout.art).filter((plant, index) => !bakedPlant(map, index) && !isBlocked(layout, plant)).map((plant) => ({ ...plant, frost }));
   return Array.from({ length: PLANT_GROUPS }, (_, group) => ({ group, plants: plants.filter((_, index) => index % PLANT_GROUPS === group) }));
 };
 const BLADES = [-1, 0, 1] as const;
@@ -122,8 +125,8 @@ export const Ground = memo(function Ground({ cam, art, now }: { cam: PlainsCamer
 
 const PLANT_REACH = 0.6;
 
-export const Plants = memo(function Plants({ frost, cam, layout, sight, clock }: { frost: boolean; cam: PlainsCamera; layout: MapLayout; sight: Sight; clock: Ticking<{ now: number }> }) {
-  const grouped = useMemo(() => groupedPlants(layout, frost), [layout, frost]);
+export const Plants = memo(function Plants({ map, cam, sight, clock }: { map: PlainsMap; cam: PlainsCamera; sight: Sight; clock: Ticking<{ now: number }> }) {
+  const grouped = useMemo(() => groupedPlants(map), [map]);
   return (
     <>
       {grouped.map(({ group, plants }) => (
