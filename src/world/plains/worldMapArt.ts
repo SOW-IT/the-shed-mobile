@@ -1,6 +1,6 @@
 import { PLAINS } from "../../../shared/plains";
 import { mapArt as c } from "../palette";
-import { HEIGHT, isUnderground, LOCKED_SPOTS, type MapPlace, REGIONS, ROADS, SPOTS, UNDERGROUND, WIDTH } from "./worldMapLayout";
+import { HEIGHT, isUnderground, LOCKED_SPOTS, type MapPlace, METRO_PANEL, REGIONS, ROADS, SPOTS, UNDERGROUND, WIDTH } from "./worldMapLayout";
 import { type Box, MIN_SCALE, regionTitleBox, spotBoxes } from "./worldMapView";
 
 type P = { x: number; y: number };
@@ -73,8 +73,8 @@ const toRoad = (p: P, a: P, b: P) => {
   return Math.hypot(p.x - a.x - along * dx, p.y - a.y - along * dy);
 };
 
-/** The island's areas and roads: The Caverns, in their inset, make no land. */
-const ISLAND = REGIONS.filter((region) => region.ground !== "caverns");
+/** The island's areas and roads: The Caverns and The Metro, in their panels, make no land. */
+const ISLAND = REGIONS.filter((region) => region.ground !== "caverns" && region.ground !== "metro");
 const ISLAND_ROADS = ROADS.filter(([a, b]) => !isUnderground(a) && !isUnderground(b));
 
 const ROADS_IN = new Map(ISLAND.map((region) => [region, ROADS.filter(([a, b]) => region.places.includes(a) && region.places.includes(b))]));
@@ -347,6 +347,7 @@ const compass = ({ x, y }: P, r: number) =>
 
 const DENSITY: Record<Ground, { kind: string; per10k: number; r: number }[]> = {
   caverns: [],
+  metro: [],
   garden: [
     { kind: "bush", per10k: 2.4, r: 6 },
     { kind: "flower", per10k: 9, r: 2 },
@@ -479,12 +480,13 @@ export const placeDecor = (rand: () => number, roads: readonly Road[]): Decor[] 
 /** In the open sea below the inset, which The Caverns 4 took the compass's old spot for. */
 export const COMPASS = { x: 66, y: 205, r: 30 };
 export const CLOUDS: readonly (P & { size: number })[] = [
-  { x: 580, y: 16, size: 1.5 },
-  { x: 40, y: 330, size: 1.2 },
-  { x: 92, y: 272, size: 1.1 },
-  { x: 745, y: 300, size: 1.4 },
-  { x: 735, y: 38, size: 1.1 },
-  { x: 440, y: 728, size: 1.2 },
+  { x: 40, y: 460, size: 1.2 },
+  { x: 92, y: 402, size: 1.1 },
+  { x: 745, y: 430, size: 1.4 },
+  { x: 440, y: 858, size: 1.2 },
+  // Over the sea the island left when it moved down, between the two panels and the coast.
+  { x: 300, y: 196, size: 1.3 },
+  { x: 180, y: 250, size: 1.1 },
 ];
 
 /** A bezier from `from` to `to` with set controls, as a road. */
@@ -498,24 +500,43 @@ const curve = (from: P, c1: P, c2: P, to: P): Road => {
 };
 
 /**
- * The ways down to The Caverns, dashed tunnels to the inset: from The Mountains 3's cave mouth to The Caverns 1, and
- * from The Desert 2's sinkhole to The Caverns 2, along the north coast. Bent by set amounts and not by a draw of the
+ * The ways down, dashed tunnels to the panels: from The Mountains 3's cave mouth to The Caverns 1, from The Desert 2's
+ * sinkhole to The Caverns 2, along the north coast, and The Desert 3's stairway to The Metro 1. Bent by set amounts and not by a draw of the
  * island's numbers, so nothing else on the map moves for them.
  */
-const tunnelsOf = (): Road[] => {
+/** The middle of the gap between The Caverns' panel and The Metro's, where The Desert 2's tunnel climbs. */
+const GAP_X = (UNDERGROUND.right + METRO_PANEL.left) / 2;
+/** Where The Desert 3's stairway climbs The Metro's panel: east of The Metro 1's name (37 either side), short of its frame. */
+const STAIR_X = METRO_PANEL.right - 6;
+
+export const tunnelsOf = (): Road[] => {
   const mountains = SPOTS.mountains3;
   const first = SPOTS.caverns1;
   const desert = SPOTS.desert2;
   const second = SPOTS.caverns2;
+  // The Desert 3's stairway down to The Metro 1, up into The Metro's panel.
+  const sink = SPOTS.desert3;
+  const metro = SPOTS.metro1;
   return [
-    curve(mountains, { x: mountains.x - 70, y: mountains.y - 20 }, { x: first.x + 90, y: first.y + 70 }, first),
-    curve(desert, { x: desert.x - 60, y: desert.y - 90 }, { x: second.x + 40, y: second.y - 80 }, second),
+    // Up from below, west of the gap between the panels, where The Desert 2's tunnel climbs (16 Dec 2026).
+    curve(mountains, { x: mountains.x - 70, y: mountains.y - 20 }, { x: first.x + 10, y: first.y + 150 }, first),
+    // Up the gap between the two panels and along The Caverns' top into The Caverns 2, under no place's name: up through
+    // the panel it ran under The Lantern Camp's name, or The Caverns 2's own (Fable on #980). Over The Caverns 1's top, it
+    // no longer crosses The Mountains 3's tunnel.
+    curve(desert, { x: desert.x - 120, y: desert.y - 30 }, { x: GAP_X, y: UNDERGROUND.bottom + 80 }, { x: GAP_X, y: UNDERGROUND.bottom }),
+    curve({ x: GAP_X, y: UNDERGROUND.bottom }, { x: GAP_X, y: 100 }, { x: GAP_X, y: 40 }, { x: GAP_X, y: 12 }),
+    curve({ x: GAP_X, y: 12 }, { x: GAP_X - 60, y: 4 }, { x: second.x + 53, y: 4 }, second),
+    // Up the east edge of The Metro's panel and in to The Metro 1 from above its name, not through it (Fable on #980).
+    curve(sink, { x: sink.x + 50, y: sink.y - 70 }, { x: STAIR_X, y: METRO_PANEL.bottom + 60 }, { x: STAIR_X, y: METRO_PANEL.bottom }),
+    curve({ x: STAIR_X, y: METRO_PANEL.bottom }, { x: STAIR_X, y: 80 }, { x: STAIR_X, y: 36 }, metro),
   ];
 };
 
+const inMetro = (place: MapPlace) => REGIONS.some((region) => region.ground === "metro" && region.places.includes(place));
+
 /** The paths between The Caverns' own maps, inside the inset: set, like the tunnels. */
 const caveRoadsOf = (): Road[] =>
-  ROADS.filter(([a, b]) => isUnderground(a) && isUnderground(b)).map(([a, b]) => {
+  ROADS.filter(([a, b]) => isUnderground(a) && isUnderground(b) && !inMetro(a)).map(([a, b]) => {
     const from = SPOTS[a];
     const to = SPOTS[b];
     const third = { x: (to.x - from.x) / 3, y: (to.y - from.y) / 3 };
@@ -546,6 +567,29 @@ const underground = () => {
   ].join("");
 };
 
+/** The Metro's framed panel: a tunnel seen in section, its tiled wall under an arched roof, and the railway its stations sit on. */
+const metroPanel = () => {
+  const { left, top, right, bottom } = METRO_PANEL;
+  const w = right - left;
+  const tiles = Array.from({ length: 14 }, (_, i) => `<rect x="${n(left + 12 + i * ((w - 24) / 14))}" y="${n(top + 24)}" width="${n((w - 24) / 14 - 3)}" height="10" rx="2" fill="${c.metroTile}"/>`);
+  const arch = `<path d="M${n(left + 6)} ${n(top + 20)}Q${n(left + w / 2)} ${n(top - 8)} ${n(right - 6)} ${n(top + 20)}" fill="none" stroke="${c.metroShade}" stroke-width="6"/>`;
+  return [
+    `<rect x="${n(left + 2)}" y="${n(top + 4)}" width="${n(w)}" height="${n(bottom - top)}" rx="12" fill="${c.seaDeep}" opacity="0.8"/>`,
+    `<rect x="${n(left)}" y="${n(top)}" width="${n(w)}" height="${n(bottom - top)}" rx="12" fill="${c.metro}" stroke="${c.ink}" stroke-width="1.6"/>`,
+    arch,
+    ...tiles,
+    `<rect x="${n(left + 5)}" y="${n(top + 5)}" width="${n(w - 10)}" height="${n(bottom - top - 10)}" rx="8" fill="none" stroke="${c.canvas}" stroke-width="1" stroke-dasharray="3 3" opacity="0.6"/>`,
+  ].join("");
+};
+
+/** The railway between The Metro's stations: two rails on sleepers, straight along the panel. */
+const railwayOf = () =>
+  ROADS.filter(([a, b]) => inMetro(a) && inMetro(b)).map(([a, b]) => {
+    const [from, to] = [SPOTS[a], SPOTS[b]].sort((p, q) => p.x - q.x);
+    const sleepers = Array.from({ length: Math.floor((to.x - from.x) / 8) }, (_, i) => `<rect x="${n(from.x + 2 + i * 8)}" y="${n(from.y - 5)}" width="3" height="10" fill="${c.sleeper}"/>`);
+    return [...sleepers, ...[-2.5, 2.5].map((dy) => `<path d="M${n(from.x)} ${n(from.y + dy)}H${n(to.x)}" stroke="${c.rail}" stroke-width="1.6"/>`)].join("");
+  });
+
 const seaDecor = (rand: () => number): string => {
   const waves: P[] = [];
   for (let tries = 0; tries < 4000 && waves.length < 90; tries++) {
@@ -575,8 +619,8 @@ export const worldMapSvg = (): string => {
   const caveRoads = caveRoadsOf();
   // Placed as before the tunnel, then cleared off it: placing round it would take other draws and move everything.
   const decor = placeDecor(rand, roads).filter((item) => [0, 0.5, 1].every((up) => roadGap({ x: item.at.x, y: item.at.y - item.tall * up }, tunnels) >= item.r + ROAD_CLEAR / 2));
-  const fills: Record<Ground, string> = { garden: c.garden, plains: c.plains, forest: c.forest, beach: c.beach, highlands: c.highlands, ruins: c.ruins, outpost: c.outpost, mountains: c.mountains, desert: c.desert, caverns: c.caverns };
-  const shades: Record<Ground, string> = { garden: c.gardenShade, plains: c.plainsShade, forest: c.forestShade, beach: c.beachShade, highlands: c.highlandsShade, ruins: c.ruinsShade, outpost: c.outpostShade, mountains: c.mountainsShade, desert: c.desertShade, caverns: c.cavernsShade };
+  const fills: Record<Ground, string> = { garden: c.garden, plains: c.plains, forest: c.forest, beach: c.beach, highlands: c.highlands, ruins: c.ruins, outpost: c.outpost, mountains: c.mountains, desert: c.desert, caverns: c.caverns, metro: c.metro };
+  const shades: Record<Ground, string> = { garden: c.gardenShade, plains: c.plainsShade, forest: c.forestShade, beach: c.beachShade, highlands: c.highlandsShade, ruins: c.ruinsShade, outpost: c.outpostShade, mountains: c.mountainsShade, desert: c.desertShade, caverns: c.cavernsShade, metro: c.metroShade };
   const meadows = Array.from({ length: 90 }, () => ({ x: rand() * WIDTH, y: rand() * HEIGHT, w: 14 + rand() * 20 }))
     .map((p) => ({ ...p, ...nearest(p) }))
     .filter((p) => onLand(p, p.w + RIM) && p.gap > p.w)
@@ -601,6 +645,8 @@ export const worldMapSvg = (): string => {
     `</g>`,
     `<path d="${coast}" fill="none" stroke="${c.ink}" stroke-width="1.6" stroke-linejoin="round"/>`,
     underground(),
+    metroPanel(),
+    ...railwayOf(),
     ...caveRoads.map((road) => `<path d="${road.d}" fill="none" stroke="${c.ink}" stroke-width="5.4" stroke-linecap="round" opacity="0.35"/>`),
     ...caveRoads.map((road) => `<path d="${road.d}" fill="none" stroke="${c.tunnel}" stroke-width="3.6" stroke-linecap="round"/>`),
     ...tunnels.map((tunnel) => `<path d="${tunnel.d}" fill="none" stroke="${c.ink}" stroke-width="4.6" stroke-dasharray="2.5 5.5" stroke-linecap="round" opacity="0.35"/>`),

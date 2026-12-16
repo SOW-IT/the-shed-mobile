@@ -41,6 +41,44 @@ const signIn = async (email) => {
   return page;
 };
 
+// What was wrong with the minimap in 2.17.159 (Daniel, 16 Dec): the panel didn't start at the screen's corner, the
+// picture's sky left a pale band at the top of the board and cut the path at the bottom, and the camera's rectangle
+// and the dots ran off its edges. Lists each such fault; none is a pass. `turned`: the field is drawn a quarter turn
+// clockwise (Sideways.tsx), as on Daniel's phone, so each box is read back into the field's own directions first.
+const minimapDrawn = ({ turned, span }) => {
+  const across = window.innerWidth;
+  const own = (r) => (turned ? { left: r.top, right: r.bottom, top: across - r.right, bottom: across - r.left, width: r.height, height: r.width } : r);
+  const rect = (id) => {
+    const r = document.querySelector(`[data-testid="${id}"]`)?.getBoundingClientRect();
+    return r && own(r);
+  };
+  const panel = rect("plains-minimap-panel");
+  const board = rect("plains-minimap-board");
+  const art = rect("plains-minimap-art");
+  if (!panel || !board || !art) return [`missing ${[!panel && "panel", !board && "board", !art && "art"].filter(Boolean).join(", ")}`];
+  const faults = [];
+  const inside = (what, r) => {
+    if (r.width === 0 && r.height === 0) return;
+    if (r.left < board.left - 0.5 || r.top < board.top - 0.5 || r.right > board.right + 0.5 || r.bottom > board.bottom + 0.5)
+      faults.push(`${what} runs off the board (${Math.round(r.left)},${Math.round(r.top)} to ${Math.round(r.right)},${Math.round(r.bottom)})`);
+  };
+  if (Math.abs(panel.left) > 0.5 || Math.abs(panel.top) > 0.5) faults.push(`the panel starts at ${panel.left},${panel.top}, not the corner`);
+  if (board.right > panel.right + 0.5 || board.bottom > panel.bottom + 0.5) faults.push("the board runs past its panel");
+  if (art.left > board.left + 0.5 || art.right < board.right - 0.5) faults.push("the picture leaves a band at a side of the board");
+  if (art.top > board.top + 0.5) faults.push("the picture leaves a band at the top of the board");
+  // The sky (about 2.6 units over the fence's strip, 1.6 down the screen) is above the board, not on it: at least half
+  // a unit of picture is cut off the top. A picture laid level with the board's top would show it as a pale band again.
+  // With MAP_SPAN (24) for The Plains 2's 31.2 units this asks a little more than half a unit; its sky is 2.5 times it.
+  const half = board.width / span / 2;
+  if (board.top - art.top < half) faults.push(`only ${Math.round(board.top - art.top)} px of the picture is above the board, so its sky shows (half a unit is ${Math.round(half)} px)`);
+  if (Math.abs(art.bottom - board.bottom) > 0.5) faults.push(`the picture ends ${Math.round(art.bottom - board.bottom)} px off the board's bottom`);
+  // The sky goes above the board, cut off: no more than the picture's own top strip.
+  if (board.top - art.top > art.height * 0.2) faults.push(`${Math.round(board.top - art.top)} px of the picture is cut off the top`);
+  inside("the camera's rectangle", rect("plains-minimap-sight"));
+  for (const dot of document.querySelectorAll('[data-testid^="plains-minimap-portal-"], [data-testid="plains-minimap-me"]')) inside(dot.dataset.testid, own(dot.getBoundingClientRect()));
+  return faults;
+};
+
 const PORTAL_CLEAR = 4;
 const MAP_SPAN = 24;
 
@@ -138,7 +176,7 @@ try {
   await watching.screenshot({ path: `${OUT}/world-map-counts-1-arrived.png` });
 
   // Let the HUD finish resizing before measuring the board and the actual chat gap.
-  for (const [width, expected] of [[622, 184], [650, 212], [900, 220]]) {
+  for (const [width, expected] of [[622, 184], [650, 212], [900, 250]]) {
     await going.setViewportSize({ width, height: 430 });
     // The right-anchored buttons move with CSS before React receives the new stage width.
     await going.waitForFunction((boardWidth) => {
@@ -154,6 +192,8 @@ try {
     await expect(going, `at ${width} px the ${expected} px board meets both edges (got ${corner.width} at ${corner.x}, ${corner.y})`,
       Math.abs(corner.x) < 1 && Math.abs(corner.y) < 1 && Math.abs(corner.width - expected) < 1);
     await expect(going, `at ${width} px chat fits between the minimap and the buttons`, corner.clear);
+    const drawn = await going.evaluate(minimapDrawn, { turned: false, span: MAP_SPAN });
+    await expect(going, `at ${width} px the minimap's drawing fills its board and everything on it stays inside: ${drawn.join("; ")}`, drawn.length === 0);
   }
   await going.screenshot({ path: `${OUT}/world-map-counts-minimap.png` });
   // A tap here missed the old map, which started 8 px in and 14 px down.
@@ -167,6 +207,33 @@ try {
   await expect(watching, `${MAP}'s badge goes back to ${before} when they leave`, countBecomes(watching, MAP, before));
   if (before === 0) await expect(watching, `${MAP} shows no badge once it's empty again`, (await watching.getByTestId(`world-map-count-${MAP}`).count()) === 0);
   await watching.screenshot({ path: `${OUT}/world-map-counts-3-left.png` });
+
+  // Daniel's phone (16 Dec): held sideways with the window still upright, so the field is drawn turned, the game's left
+  // edge along the phone's top. A touch screen held upright draws it so on the web too. Same traveller, so the desktop
+  // tab closes first (a second tab would replace it in the room), and the check ends with them in the Garden again.
+  const signedIn = await going.context().storageState();
+  await going.context().close();
+  const phone = await (await browser.newContext({ ...PINNED, storageState: signedIn, viewport: { width: 402, height: 874 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true })).newPage();
+  phone.setDefaultTimeout(TIMEOUT_MS);
+  await phone.goto(`${BASE}/world`);
+  await phone.getByTestId("world-me").waitFor({ state: "attached" });
+  await openMapInGarden(phone);
+  await phone.getByTestId(`world-map-spot-${MAP}`).click();
+  await phone.getByTestId("teleport-yes").click();
+  await phone.getByTestId("plains-me").waitFor({ state: "attached" });
+  await phone.getByTestId("plains-connecting").waitFor({ state: "detached" });
+  await phone.getByTestId("plains-minimap-board").waitFor();
+  const turnedDrawn = await phone.evaluate(minimapDrawn, { turned: true, span: MAP_SPAN });
+  // Turned, the panel's corner is the screen's top right.
+  const corner = await phone.getByTestId("plains-minimap-panel").evaluate((element) => {
+    const panel = element.getBoundingClientRect();
+    return { right: window.innerWidth - panel.right, top: panel.top, tall: panel.height > panel.width };
+  });
+  await expect(phone, `on an upright phone the field is drawn turned, with the minimap's panel in the screen's top right (${JSON.stringify(corner)})`,
+    Math.abs(corner.right) < 1 && Math.abs(corner.top) < 1 && corner.tall);
+  await expect(phone, `drawn turned, the minimap's drawing fills its board and everything on it stays inside: ${turnedDrawn.join("; ")}`, turnedDrawn.length === 0);
+  await phone.screenshot({ path: `${OUT}/world-map-counts-minimap-turned.png` });
+  await toGarden(phone);
 } catch (error) {
   failures.push(failureLine(error));
   for (const [i, context] of browser.contexts().entries())

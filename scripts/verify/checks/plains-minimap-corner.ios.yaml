@@ -1,0 +1,115 @@
+appId: au.org.sow.theshed
+---
+# The Plains minimap in the top-left corner of a phone held sideways (Daniel, 16 Dec: "the latest release for minimap
+# still looks quite broken"). Its backing runs from the screen's corner, under the island; the picture, the camera's
+# rectangle, the dots and the map's name stay inside the safe area; the picture fills the board, sky left out; and no
+# status bar is drawn over it. Inside a Plains map Maestro finds nothing on iOS, so the screenshot is for a reviewer to
+# look at. The layout is asserted by hudLayout.test.ts (every map, the iPhone drawn turned and in landscape) and the
+# web check world-map-counts (the page itself, drawn turned on an upright touch phone as on Daniel's, and wide).
+# Signs in as the map-layouts checks' seeded Lv. 57 Warrior (flows/plains-map-sign-in.yaml) and teleports to The
+# Caverns 1: you arrive at its east mouth, clear of the minimap, where at The Plains 1's Garden gate you stand under it
+# and it fades to show you. The teleport and the leaving are flows/plains-map-visit.yaml's.
+# No turn to the other side: on 16 Dec, after Maestro's setOrientation, every way of leaving the field (the visit
+# flow's taps, their mirror images, taps in the turned frame, a fresh launch) failed in four runs. iOS gives landscape
+# the same inset on both sides, and the simulator's shots don't draw the island.
+- runFlow:
+    file: flows/plains-map-sign-in.yaml
+- waitForAnimationToEnd:
+    timeout: 5000
+- tapOn:
+    id: world-map-open
+    waitToSettleTimeoutMs: 2000
+- extendedWaitUntil:
+    visible:
+      id: world-map-window
+    timeout: 8000
+    optional: true
+- runFlow:
+    when:
+      notVisible:
+        id: world-map-window
+    commands:
+      - tapOn:
+          id: world-map-open
+          waitToSettleTimeoutMs: 2000
+- extendedWaitUntil:
+    visible:
+      id: world-map-window
+    timeout: 15000
+- tapOn:
+    id: world-map-fit
+    waitToSettleTimeoutMs: 2000
+- repeat:
+    times: 8
+    while:
+      notVisible:
+        id: world-map-spot-caverns1
+    commands:
+      - swipe:
+          from:
+            id: world-map-window
+          direction: RIGHT
+          duration: 600
+      - waitForAnimationToEnd:
+          timeout: 2000
+# Still out of sight: it lies the other way (The Forest and The Beach are east of The Plains).
+- repeat:
+    times: 16
+    while:
+      notVisible:
+        id: world-map-spot-caverns1
+    commands:
+      - swipe:
+          from:
+            id: world-map-window
+          direction: LEFT
+          duration: 600
+      - waitForAnimationToEnd:
+          timeout: 2000
+- tapOn:
+    id: world-map-spot-caverns1
+    waitToSettleTimeoutMs: 2000
+- tapOn:
+    id: teleport-yes
+- extendedWaitUntil:
+    notVisible:
+      id: teleport-yes
+    timeout: 30000
+# Wait for the field to draw. On 14 Dec The Plains 2 and 3 were shot 5 s after the teleport while the screen was still
+# dark, and the check passed: Maestro can't see the field on iOS, so nothing failed. The card that shows until you
+# have joined is waited out if Maestro can read it, then 8 s more go by (a wait for a label nothing has).
+- extendedWaitUntil:
+    notVisible: "Joining the field…"
+    timeout: 30000
+- extendedWaitUntil:
+    visible:
+      id: plains-map-visit-never-shown
+    timeout: 8000
+    optional: true
+- takeScreenshot: "${OUT}/check-plains-minimap-corner"
+# Leave, and again if the Garden doesn't come: on 14 Dec the first tap on Leave went nowhere on every map, just after
+# the screenshot (taken while the field was perhaps still coming). The wait inside is short so that a lost tap costs
+# 6 s, not 20 (each iOS check has 300 s).
+- repeat:
+    times: 4
+    while:
+      notVisible:
+        id: world-title
+    commands:
+      - tapOn:
+          point: "91%, 89%"
+      - waitForAnimationToEnd:
+          timeout: 3000
+      - tapOn:
+          point: "56%, 50%"
+      - extendedWaitUntil:
+          visible:
+            id: world-title
+          timeout: 6000
+          optional: true
+- extendedWaitUntil:
+    visible:
+      id: world-title
+    timeout: 30000
+- runFlow:
+    file: flows/plains-map-sign-out.yaml

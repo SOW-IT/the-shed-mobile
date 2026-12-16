@@ -8,6 +8,22 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.163] - 2026-12-16
+
+### Fixed
+- The Plains minimap's panel runs from the very corner of the screen, with the map itself, the camera's box, the dots and the map's name inside the safe area, clear of the island.
+- The minimap's map fills its panel: the strip of sky over the fence is gone, and gates and dots on the map's edge show whole, as does the camera's box.
+- No status bar over the Plains field, so it no longer covers the minimap when the field is drawn on its side.
+- A monster behind the minimap no longer shows through it; only your own fighter under it still fades it.
+
+## [2.17.162] - 2026-12-16
+
+### Added
+- The Metro is on the World map: a panel of its own along the top beside The Caverns', its stations on a railway, with a stairway down from The Desert 3. You can teleport to The Metro 1, 2 and 3 once you reach their level.
+
+### Changed
+- The World map is taller, with the island moved down to make room for The Metro's panel. On the smallest phone held sideways the whole map shows a little smaller, so it still fits.
+
 ## [2.17.161] - 2026-12-16
 
 ### Added

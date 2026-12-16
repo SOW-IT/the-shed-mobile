@@ -4,6 +4,7 @@ import { Image, Platform, Pressable, StyleSheet, Text, View, type GestureRespond
 import { Gesture, GestureDetector, type GestureTouchEvent } from "react-native-gesture-handler";
 import Reanimated, { useAnimatedStyle, type AnimatedStyle, type SharedValue } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { FocusedStatusBar } from "@/components/games/FocusedStatusBar";
 import { Sideways, useSideways } from "@/components/games/Sideways";
 import { GoldCoin } from "@/components/games/GoldCoin";
 import { coinCount } from "@shared/coins";
@@ -47,7 +48,7 @@ import { MonsterArt, type MonsterState, MovingMonsterArt } from "./MonsterArt";
 import { THROW_FOLLOW_MS } from "./monsterPose";
 import { TapBox } from "./TapBox";
 import { PopIn } from "./PopIn";
-import { ATTACK_EDGE, ATTACK_SIZE, BAG_BOTTOM, BAG_BOX, BAG_HEIGHT, BARS_BOTTOM, BARS_CLEAR, barsSpan, fitSpots, LABEL_HEIGHT, LABEL_WIDTH, labelSpot, MAP_NAME_HEIGHT, MINIMAP_GAP, minimapLayout, NOTICE_GAP, noticeSpot, portalInView, POTION_RING_SIZE, SHOP_EDGE, SKILL_BOX_SIZE, SKILL_ICON_SIZE, SKILL_RING_SIZE, SKILL_RINGS, ULTIMATE_KEY, ULTIMATE_SIZE, type ButtonRow, type HudScreen } from "./hudLayout";
+import { ATTACK_EDGE, ATTACK_SIZE, BAG_BOTTOM, BAG_BOX, BAG_HEIGHT, BARS_BOTTOM, BARS_CLEAR, barsSpan, fitSpots, LABEL_HEIGHT, LABEL_WIDTH, labelSpot, dotInBoard, MAP_NAME_HEIGHT, MINIMAP_CORNER, MINIMAP_RIM, minimapLayout, NOTICE_GAP, noticeSpot, portalInView, POTION_RING_SIZE, SHOP_EDGE, SKILL_BOX_SIZE, SKILL_ICON_SIZE, SKILL_RING_SIZE, SKILL_RINGS, ULTIMATE_KEY, ULTIMATE_SIZE, sightInBoard, type ButtonRow, type HudScreen } from "./hudLayout";
 import { HudEditor } from "./HudEditor";
 import { UltimateButton } from "./UltimateButton";
 import { ultimateOf } from "@shared/plainsUltimates";
@@ -162,6 +163,10 @@ export const PlainsView = (props: Props) => {
   const sideways = useSideways(true);
   return (
     <Sideways turned={sideways.turned}>
+      {/* No status bar over a phone's field, where it would lie over the minimap's corner: drawn turned, an upright
+          one ran down the minimap's side with its icons on their sides (Daniel, 16 Dec). An iPad keeps its own: the
+          minimap's board starts below it. */}
+      <FocusedStatusBar hidden={sideways.turned || !(Platform.OS === "ios" && Platform.isPad)} animated />
       <PlainsField {...props} sideways={sideways} />
     </Sideways>
   );
@@ -792,7 +797,8 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
   /* eslint-enable react-hooks/refs */
 
   const buttonRow: ButtonRow = useMemo(() => ({ left: size.width - (14 + insets.right + TOP_BUTTONS * 44 + (TOP_BUTTONS - 1) * 8), bottom: 14 + insets.top + 44 }), [size.width, insets.right, insets.top]);
-  const { mapBox, chat } = minimapLayout(size.width, insets, buttonRow, minimapSize, artOf(map));
+  const minimapAt = minimapLayout(size.width, insets, buttonRow, minimapSize, artOf(map));
+  const { chat } = minimapAt;
   const level = myLevel ?? 1;
   const noticeDue = progress ? classNoticeDue({ level: myLevel ?? settledProgress(progress).level, job: myJob, classQuest: progress.classQuest }) : false;
   const noticeBottom = BARS_CLEAR + LEVEL_CHIP_RISE + insets.bottom + (party ? PARTY_PANEL_HEIGHT : 0) + NOTICE_GAP;
@@ -822,7 +828,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
         </View>
       </GestureDetector>
 
-      <Minimap frames={frames} stage={size} bottomClear={bottomClear} map={map} box={mapBox} onPress={() => setMapOpen(true)} />
+      <Minimap frames={frames} stage={size} bottomClear={bottomClear} map={map} at={minimapAt} onPress={() => setMapOpen(true)} />
       {/* Hidden, not unmounted, under an open shop: its glass would show the lines through the header (Daniel, 10 Dec). */}
       <View style={[StyleSheet.absoluteFill, shop ? styles.hidden : null]} pointerEvents={shop ? "none" : "box-none"}>
         <FadingChat frames={frames} stage={size} bottomClear={bottomClear} {...chat}>
@@ -2318,29 +2324,31 @@ const fieldPoints = (cam: PlainsCamera, view: FieldView) =>
     return [0, 0.8, 1.5].map((y) => cam.project([thing.x, y + raised, thing.z]));
   });
 
-// Chat and the minimap ask separately. A resize can change the projection within one frame.
-const overlayPoints = perFrame((view: FieldView) => {
-  const project = (cam: PlainsCamera) => {
-    const heights = [0, 0.8, 1.5];
-    const mine = heights.map((y) => cam.project([view.me.x, y, view.me.z]));
-    const monsters = view.monsters.flatMap((m) => {
-      const lift = hawkHeight(m, view.now);
-      return heights.map((y) => cam.project([m.x, y + lift, m.z]));
-    });
-    return { cam, mine, monsters };
-  };
-  let saved: ReturnType<typeof project> | undefined;
+// Chat and the map share the fighter projection. A resize can change the camera within a frame.
+// Only chat needs monster positions, so reading the fighter alone never projects a crowd.
+const fighterPoints = perFrame((view: FieldView) => {
+  const project = (cam: PlainsCamera) => [0, 0.8, 1.5].map((y) => cam.project([view.me.x, y, view.me.z]));
+  let saved: { cam: PlainsCamera; points: ReturnType<typeof project> } | undefined;
   return (cam: PlainsCamera) => {
-    const old = saved?.cam;
-    if (!saved || !old || old.width !== cam.width || old.height !== cam.height || old.k !== cam.k || old.focus.x !== cam.focus.x || old.focus.z !== cam.focus.z) saved = project(cam);
-    return saved;
+    if (saved) {
+      const old = saved.cam;
+      if (old.width === cam.width && old.height === cam.height && old.k === cam.k && old.focus.x === cam.focus.x && old.focus.z === cam.focus.z) return saved.points;
+    }
+    saved = { cam, points: project(cam) };
+    return saved.points;
   };
 });
 
+const ownFade = (cam: PlainsCamera, view: FieldView, box: Box) =>
+  fadeFor(fighterPoints(view)(cam), box, OVERLAY_NEAR * cam.k);
+
 const overlayFade = (cam: PlainsCamera, view: FieldView, box: Box) => {
   const near = OVERLAY_NEAR * cam.k;
-  const { mine, monsters } = overlayPoints(view)(cam);
-  return Math.min(fadeFor(mine, box, near), fadeFor(monsters, box, near, CROWD_FADED));
+  const monsters = view.monsters.flatMap((m) => {
+    const lift = hawkHeight(m, view.now);
+    return [0, 0.8, 1.5].map((y) => cam.project([m.x, y + lift, m.z]));
+  });
+  return Math.min(ownFade(cam, view, box), fadeFor(monsters, box, near, CROWD_FADED));
 };
 
 const monsterTapSpot = (cam: PlainsCamera, m: SeenMonster, now: number) => {
@@ -2368,25 +2376,28 @@ const sameDotsIn = (a: Readonly<Record<string, Dot>>, b: Readonly<Record<string,
 const sameMinimapDots = (a: MinimapDots, b: MinimapDots) => (a.step === b.step && a.k === b.k && a.sight.width === b.sight.width && a.sight.height === b.sight.height) || (sameEntries(a.sight, b.sight) && sameDot(a.me, b.me) && sameDotsIn(a.monsters, b.monsters) && sameDotsIn(a.others, b.others));
 const sameMinimapRoster = (a: MinimapRoster, b: MinimapRoster) => sameList(a.monsters, b.monsters) && sameList(a.bosses, b.bosses) && sameList(a.others, b.others);
 
-const minimapScale = (size: number, art: MapBox) => size / (art.maxX - art.minX);
-const minimapDot = (k: number, art: MapBox, x: number, z: number): Dot => ({ left: (x - art.minX) * k, top: (z - art.minZ) * k * TILT });
+const minimapScale = (size: number, area: MapBox) => size / (area.maxX - area.minX);
+const minimapDot = (k: number, area: MapBox, x: number, z: number): Dot => ({ left: (x - area.minX) * k, top: (z - area.minZ) * k * TILT });
+type Board = { width: number; height: number };
+/** A dot on the board, kept whole inside it: a gate on the map's edge showed cut in half. */
+const boardDot = (k: number, area: MapBox, board: Board, x: number, z: number): Dot => dotInBoard(minimapDot(k, area, x, z), board.width, board.height);
 
 const NO_DOTS: MinimapDots = { step: Number.NaN, k: 0, sight: { left: 0, top: 0, width: 0, height: 0 }, me: { left: 0, top: 0 }, monsters: {}, others: {} };
 const NO_MINIMAP_ROSTER: MinimapRoster = { monsters: [], bosses: [], others: [] };
 
-const minimapDotsOf = (cam: PlainsCamera | null, view: FieldView | null, size: number, art: MapBox): MinimapDots => {
+const minimapDotsOf = (cam: PlainsCamera | null, view: FieldView | null, board: Board, area: MapBox): MinimapDots => {
   if (!cam || !view) return NO_DOTS;
-  const k = minimapScale(size, art);
+  const k = minimapScale(board.width, area);
   const seen = plainsSight(cam.width, cam.height);
   const sight = { width: seen.across, depth: seen.deep };
-  const sightAt = minimapDot(k, art, cam.focus.x - sight.width / 2, cam.focus.z - sight.depth / 2);
+  const sightAt = minimapDot(k, area, cam.focus.x - sight.width / 2, cam.focus.z - sight.depth / 2);
   return {
     step: Math.floor(view.now / MINIMAP_STEP_MS),
     k,
-    sight: { ...sightAt, width: sight.width * k, height: sight.depth * k * TILT },
-    me: minimapDot(k, art, view.me.x, view.me.z),
-    monsters: Object.fromEntries(view.monsters.map((m) => [String(m.id), minimapDot(k, art, m.x, m.z)])),
-    others: Object.fromEntries(view.others.map((f) => [f.id, minimapDot(k, art, f.x, f.z)])),
+    sight: sightInBoard({ ...sightAt, width: sight.width * k, height: sight.depth * k * TILT }, board.width, board.height),
+    me: boardDot(k, area, board, view.me.x, view.me.z),
+    monsters: Object.fromEntries(view.monsters.map((m) => [String(m.id), boardDot(k, area, board, m.x, m.z)])),
+    others: Object.fromEntries(view.others.map((f) => [f.id, boardDot(k, area, board, f.x, f.z)])),
   };
 };
 
@@ -2408,50 +2419,51 @@ const minimapFade = (stage: Stage, bottomClear: number, box: Box) => {
     const now = Math.floor(view.now / MINIMAP_STEP_MS);
     if (now !== step) {
       step = now;
-      fade = overlayFade(cam, view, box);
+      // Only your own fighter fades it: a monster behind left its "Lv." label showing through the map (Daniel, 16 Dec).
+      fade = ownFade(cam, view, box);
     }
     return fade;
   };
 };
 
-const Minimap = ({ frames, stage, bottomClear, map, box, onPress }: { frames: Frames<FieldView>; stage: Stage; bottomClear: number; map: PlainsMap; box: Box; onPress: () => void }) => {
-  const { left, top, width: artWidth, height: artHeight } = box;
+const Minimap = ({ frames, stage, bottomClear, map, at, onPress }: { frames: Frames<FieldView>; stage: Stage; bottomClear: number; map: PlainsMap; at: ReturnType<typeof minimapLayout>; onPress: () => void }) => {
+  const { area, panel, mapBox: board, picture, name } = at;
   const joined = useFrame(frames, (view) => view !== null && stage.width > 0);
-  const art = artOf(map);
   const roster = useFrame(frames, minimapRosterOf, sameMinimapRoster);
-  const dots = useDrawn(frames, (view) => minimapDotsOf(camFor(stage, view, bottomClear), view, artWidth, art), sameMinimapDots);
-  const k = minimapScale(artWidth, art);
-  const fadeAt = useMemo(() => minimapFade(stage, bottomClear, { left, top, width: artWidth, height: artHeight + MINIMAP_GAP + MAP_NAME_HEIGHT }), [stage, bottomClear, left, top, artWidth, artHeight]);
+  const dots = useDrawn(frames, (view) => minimapDotsOf(camFor(stage, view, bottomClear), view, board, area), sameMinimapDots);
+  const k = minimapScale(board.width, area);
+  const fadeAt = useMemo(() => minimapFade(stage, bottomClear, { left: 0, top: 0, width: panel.width, height: name.top + MAP_NAME_HEIGHT }), [stage, bottomClear, panel.width, name.top]);
   const opacity = useEasedFrame(frames, fadeAt);
   const faded = useAnimatedStyle(() => ({ opacity: opacity.value }));
   const sight = useAnimatedStyle(() => dots.value.sight);
   const shut = PLAINS[map].shut;
-  const shutDot = shut ? minimapDot(k, art, shut.x, shut.z) : null;
+  const shutDot = shut ? boardDot(k, area, board, shut.x, shut.z) : null;
   if (!joined) return null;
   return (
-    <Reanimated.View pointerEvents="box-none" style={[styles.minimapRow, { top, left, width: artWidth }, faded]} testID="plains-minimap">
-      {/* Only the backing reaches under the island. Keep the art, dots, label and touch target in the safe rectangle. */}
-      {left > 0 ? <View pointerEvents="none" style={[styles.minimapEdge, { left: -left, width: left, height: artHeight }]} /> : null}
-      <Pressable style={[styles.minimap, left > 0 && styles.minimapJoined, { width: artWidth, height: artHeight }]} accessibilityRole="button" accessibilityLabel="World map" onPress={onPress} testID="plains-minimap-board">
-        <Image source={FIELD_ART[map]} style={{ position: "absolute", left: 0, top: 0, width: artWidth, height: artHeight }} />
-        <Reanimated.View style={[styles.minimapView, sight]} />
-        {PLAINS[map].portals.map((p) => {
-          const at = minimapDot(k, art, p.x, p.z);
-          return <View key={p.to} style={[styles.dotPortal, { left: at.left - 4.5, top: at.top - 4.5 }]} testID={`plains-minimap-portal-${p.to}`} />;
-        })}
-        {shutDot ? <View style={[styles.dotPortal, styles.dotShut, { left: shutDot.left - 4.5, top: shutDot.top - 4.5 }]} testID="plains-minimap-shut" /> : null}
-        {/* A cave's crystals, so you can find one in the dark to light it. */}
-        {(PLAINS[map].cave?.crystals ?? []).map((crystal) => {
-          const at = minimapDot(k, art, crystal.x, crystal.z);
-          return <View key={crystal.id} style={[styles.dotCrystal, { left: at.left - 3.5, top: at.top - 3.5 }]} testID={`plains-minimap-crystal-${crystal.id}`} />;
-        })}
-        {roster.monsters.map((id, n) => (roster.bosses[n] ? <MinimapDot key={id} dots={dots} group="monsters" id={id} look={styles.dotBoss} half={5} /> : <MinimapDot key={id} dots={dots} group="monsters" id={id} look={styles.dotMonster} half={3} />))}
-        {roster.others.map((id) => (
-          <MinimapDot key={id} dots={dots} group="others" id={id} look={styles.dotOther} half={4} />
-        ))}
-        <MinimapDot dots={dots} group="me" id="" look={styles.dotMe} half={5} testID="plains-minimap-me" />
-      </Pressable>
-      <View pointerEvents="none" style={styles.mapName}>
+    <Reanimated.View pointerEvents="box-none" style={[styles.minimapRow, { width: panel.width, height: name.top + MAP_NAME_HEIGHT }, faded]} testID="plains-minimap">
+      {/* The backing runs from the screen's corner; the board (drawing, camera, dots and tap target) sits in the safe area. */}
+      <View pointerEvents="box-none" style={[styles.minimapPanel, { width: panel.width, height: panel.height }]} testID="plains-minimap-panel">
+        <Pressable style={[styles.minimap, { left: board.left, top: board.top, width: board.width, height: board.height }]} accessibilityRole="button" accessibilityLabel="World map" onPress={onPress} testID="plains-minimap-board">
+          <Image source={FIELD_ART[map]} style={[styles.minimapArt, picture]} testID="plains-minimap-art" />
+          <Reanimated.View style={[styles.minimapView, sight]} testID="plains-minimap-sight" />
+          {PLAINS[map].portals.map((p) => {
+            const dot = boardDot(k, area, board, p.x, p.z);
+            return <View key={p.to} style={[styles.dotPortal, { left: dot.left - 4.5, top: dot.top - 4.5 }]} testID={`plains-minimap-portal-${p.to}`} />;
+          })}
+          {shutDot ? <View style={[styles.dotPortal, styles.dotShut, { left: shutDot.left - 4.5, top: shutDot.top - 4.5 }]} testID="plains-minimap-shut" /> : null}
+          {/* A cave's crystals, so you can find one in the dark to light it. */}
+          {(PLAINS[map].cave?.crystals ?? []).map((crystal) => {
+            const dot = boardDot(k, area, board, crystal.x, crystal.z);
+            return <View key={crystal.id} style={[styles.dotCrystal, { left: dot.left - 3.5, top: dot.top - 3.5 }]} testID={`plains-minimap-crystal-${crystal.id}`} />;
+          })}
+          {roster.monsters.map((id, n) => (roster.bosses[n] ? <MinimapDot key={id} dots={dots} group="monsters" id={id} look={styles.dotBoss} half={5} /> : <MinimapDot key={id} dots={dots} group="monsters" id={id} look={styles.dotMonster} half={3} />))}
+          {roster.others.map((id) => (
+            <MinimapDot key={id} dots={dots} group="others" id={id} look={styles.dotOther} half={4} />
+          ))}
+          <MinimapDot dots={dots} group="me" id="" look={styles.dotMe} half={5} testID="plains-minimap-me" />
+        </Pressable>
+      </View>
+      <View pointerEvents="none" style={[styles.mapName, { left: name.left, top: name.top, maxWidth: board.width }]}>
         <Text style={styles.mapNameText} numberOfLines={1}>
           {PLAINS[map].title}
         </Text>
@@ -2494,7 +2506,7 @@ const styles = StyleSheet.create({
   barStack: { flex: 1, gap: 4 },
   barLine: { flexDirection: "row", alignItems: "center", gap: 5 },
   barNumber: { color: hud.card, fontSize: 11, fontWeight: "800", fontVariant: ["tabular-nums"], minWidth: 50, textAlign: "right", ...textShadow },
-  mapName: { flexDirection: "row", alignItems: "center", gap: 6, maxWidth: "100%", paddingHorizontal: 8, height: MAP_NAME_HEIGHT, borderRadius: 10, backgroundColor: colours.pill },
+  mapName: { position: "absolute", flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 8, height: MAP_NAME_HEIGHT, borderRadius: 10, backgroundColor: colours.pill },
   mapNameText: { flexShrink: 1, color: hud.card, fontSize: 11, fontWeight: "800" },
   mapLevel: { color: gold.light, fontSize: 10, fontWeight: "900" },
   small: { color: hud.card, fontSize: 11, fontWeight: "800", ...textShadow },
@@ -2582,10 +2594,10 @@ const styles = StyleSheet.create({
   chat: { position: "absolute" },
   expGain: { position: "absolute", width: 120, textAlign: "right", color: colours.exp, fontSize: 13, fontWeight: "800", ...textShadow },
   gold: { color: colours.exp, fontSize: 14 },
-  minimapRow: { position: "absolute", alignItems: "flex-start", gap: MINIMAP_GAP },
-  minimap: { overflow: "hidden", borderRadius: 12, borderTopLeftRadius: 0, borderWidth: 2, borderColor: colours.rim, backgroundColor: colours.fieldSpot },
-  minimapEdge: { position: "absolute", top: 0, borderWidth: 2, borderRightWidth: 0, borderBottomLeftRadius: 12, borderColor: colours.rim, backgroundColor: colours.fieldSpot },
-  minimapJoined: { borderBottomLeftRadius: 0, borderLeftColor: colours.fieldSpot },
+  minimapRow: { position: "absolute", left: 0, top: 0 },
+  minimapPanel: { position: "absolute", left: 0, top: 0, borderRightWidth: MINIMAP_RIM, borderBottomWidth: MINIMAP_RIM, borderBottomRightRadius: MINIMAP_CORNER + MINIMAP_RIM, borderColor: colours.rim, backgroundColor: colours.fieldSpot },
+  minimap: { position: "absolute", overflow: "hidden", borderBottomRightRadius: MINIMAP_CORNER, backgroundColor: colours.fieldSpot },
+  minimapArt: { position: "absolute" },
   minimapView: { position: "absolute", borderWidth: 1, borderColor: colours.ring, borderRadius: 2 },
   dotPortal: { position: "absolute", width: 9, height: 9, borderRadius: 5, backgroundColor: colours.portal, borderWidth: 1.5, borderColor: garden.ink },
   dotCrystal: { position: "absolute", width: 7, height: 7, transform: [{ rotate: "45deg" }], backgroundColor: colours.glow, borderWidth: 1, borderColor: garden.ink },
