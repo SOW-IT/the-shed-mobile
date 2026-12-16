@@ -49,10 +49,10 @@ const CANARY_AREA = "home";
  * the planner thought it was about 10.
  */
 const CHECK_SECONDS = {
-  chase: 216, hop: 193, "mahjong-landscape": 168, mahjong: 145, "plains-golem-king": 131, "plains-great-yeti": 128,
+  chase: 216, hop: 193, "mahjong-landscape": 168, mahjong: 145, "spot-on": 133, "plains-golem-king": 131, "plains-great-yeti": 128,
   "plains-crystal-spider": 220, "plains-cave-camp": 80, "plains-metro": 110, "plains-metro-2": 110, "plains-metro-3": 110,
   "game-over-back": 123, "plains-flyers": 106, "plains-giant-monkey": 105, "arcade-crowd": 104, slicer: 101,
-  "plains-giant-bull": 98, "backyard-chat": 94, "spot-on": 90, "cafe-stones": 85, "plains-outpost": 83, "cafe-alike": 83,
+  "plains-giant-bull": 98, "backyard-chat": 94, "cafe-stones": 85, "plains-outpost": 83, "cafe-alike": 83,
   "plains-skill-tree": 75, "guest-games": 75, "plains-caverns-deep": 75, "plains-desert": 71, "garden-chairs": 70,
   crossing: 70, "plains-top-fence": 66, "plains-mountains": 66, "world-idle-commits": 63, "leaderboard-hub": 61,
   "world-nap": 59, "plains-beach": 58, "game-interrupts": 58, "plains-ruins": 57, "plains-dark": 55, "coins-rewin": 54,
