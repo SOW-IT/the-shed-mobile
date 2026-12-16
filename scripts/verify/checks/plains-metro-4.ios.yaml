@@ -1,0 +1,180 @@
+appId: au.org.sow.theshed
+---
+# The Metro 4 on a phone (docs/plains/plans/metro.md, build plan, 4): the terminus, the Runaway Engine's loop round the
+# booking hall with a spur west and a spur north to their buffer stops and a lever by each, rust centipedes, clockwork
+# porters and a fuse sprite, and the engine itself once it comes (1 to 1.5 minutes after the room opens) with its red
+# lane ahead. Maestro can't walk there (inside a Plains map it finds nothing on iOS), so the check signs in as its own
+# seeded Lv. 74 Warrior (person 321, METRO_FOUR_IOS_PERSON in scripts/lib/sweepSeedData.mjs; the e2e secret is
+# verify.mjs's own), whom the seed last saw in The Metro 4, and the World puts it back there as it opens. It photographs
+# the map as it arrives and every 5 s for 100 s, so the engine is caught coming and lapping. Then it signs out from there,
+# so the World keeps the fighter there for the next run, and signs the admin in again, as the next check expects.
+# Sign out first, as verify.mjs's route flow does: a sign-in link alone keeps whoever is signed in.
+- openLink: "theshedmobile://e2e-auth?signout=1"
+- waitForAnimationToEnd:
+    timeout: 8000
+# The sign-out screen stays up until signOut() resolves, and a sign-in link that lands while it is still up only
+# updates its params, which it doesn't read again: wait until signed out shows (CodeRabbit on #880).
+- openLink: "theshedmobile://org"
+- extendedWaitUntil:
+    visible: "Sign in"
+    timeout: 30000
+    optional: true
+# Run straight after plains-dark, the first sign-out link once didn't take (13 Dec, still signed in on People): send
+# it again, then insist.
+- runFlow:
+    when:
+      notVisible: "Sign in"
+    commands:
+      - openLink: "theshedmobile://e2e-auth?signout=1"
+      - waitForAnimationToEnd:
+          timeout: 8000
+      - openLink: "theshedmobile://org"
+- extendedWaitUntil:
+    visible: "Sign in"
+    timeout: 30000
+- openLink: "theshedmobile://e2e-auth?email=sweep.person321%40sow.org.au&secret=verify-only-secret"
+- waitForAnimationToEnd:
+    timeout: 8000
+# A sign-in link signs in in the background: wait as verify.mjs's route flow does, on a screen that asks for it.
+- openLink: "theshedmobile://org"
+- extendedWaitUntil:
+    notVisible: "Sign in"
+    timeout: 15000
+- openLink: "theshedmobile://world"
+# The World puts the fighter back in The Metro 4, where the seed (first run) or the last run's sign-out (every run
+# after) left it. The World's own screen showing instead means it isn't there, and the join or reconnect screen that it
+# hasn't got there yet, and an error card (outdated, denied, unavailable, replaced) that it never will: the check fails rather than photograph somewhere else (CodeRabbit on #967 and #975). The wait is a text no screen shows, so the field has time to draw.
+- extendedWaitUntil:
+    visible: "No screen says this"
+    timeout: 15000
+    optional: true
+- assertNotVisible:
+    id: "world-title|world-editor-close|world-between|plains-connecting|plains-outdated|plains-denied|plains-unavailable|plains-replaced"
+# From here the check takes screenshots to look at rather than asserting. The wait is a text no screen shows, waited
+# for in full.
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: "${OUT}/check-plains-metro-4"
+- extendedWaitUntil:
+    visible: "No screen says this"
+    timeout: 5000
+    optional: true
+- takeScreenshot: "${OUT}/check-plains-metro-4-005"
+- extendedWaitUntil:
+    visible: "No screen says this"
+    timeout: 5000
+    optional: true
+- takeScreenshot: "${OUT}/check-plains-metro-4-010"
+- extendedWaitUntil:
+    visible: "No screen says this"
+    timeout: 5000
+    optional: true
+- takeScreenshot: "${OUT}/check-plains-metro-4-015"
+- extendedWaitUntil:
+    visible: "No screen says this"
+    timeout: 5000
+    optional: true
+- takeScreenshot: "${OUT}/check-plains-metro-4-020"
+- extendedWaitUntil:
+    visible: "No screen says this"
+    timeout: 5000
+    optional: true
+- takeScreenshot: "${OUT}/check-plains-metro-4-025"
+- extendedWaitUntil:
+    visible: "No screen says this"
+    timeout: 5000
+    optional: true
+- takeScreenshot: "${OUT}/check-plains-metro-4-030"
+- extendedWaitUntil:
+    visible: "No screen says this"
+    timeout: 5000
+    optional: true
+- takeScreenshot: "${OUT}/check-plains-metro-4-035"
+- extendedWaitUntil:
+    visible: "No screen says this"
+    timeout: 5000
+    optional: true
+- takeScreenshot: "${OUT}/check-plains-metro-4-040"
+- extendedWaitUntil:
+    visible: "No screen says this"
+    timeout: 5000
+    optional: true
+- takeScreenshot: "${OUT}/check-plains-metro-4-045"
+- extendedWaitUntil:
+    visible: "No screen says this"
+    timeout: 5000
+    optional: true
+- takeScreenshot: "${OUT}/check-plains-metro-4-050"
+- extendedWaitUntil:
+    visible: "No screen says this"
+    timeout: 5000
+    optional: true
+- takeScreenshot: "${OUT}/check-plains-metro-4-055"
+- extendedWaitUntil:
+    visible: "No screen says this"
+    timeout: 5000
+    optional: true
+- takeScreenshot: "${OUT}/check-plains-metro-4-060"
+- extendedWaitUntil:
+    visible: "No screen says this"
+    timeout: 5000
+    optional: true
+- takeScreenshot: "${OUT}/check-plains-metro-4-065"
+- extendedWaitUntil:
+    visible: "No screen says this"
+    timeout: 5000
+    optional: true
+- takeScreenshot: "${OUT}/check-plains-metro-4-070"
+- extendedWaitUntil:
+    visible: "No screen says this"
+    timeout: 5000
+    optional: true
+- takeScreenshot: "${OUT}/check-plains-metro-4-075"
+- extendedWaitUntil:
+    visible: "No screen says this"
+    timeout: 5000
+    optional: true
+- takeScreenshot: "${OUT}/check-plains-metro-4-080"
+- extendedWaitUntil:
+    visible: "No screen says this"
+    timeout: 5000
+    optional: true
+- takeScreenshot: "${OUT}/check-plains-metro-4-085"
+- extendedWaitUntil:
+    visible: "No screen says this"
+    timeout: 5000
+    optional: true
+- takeScreenshot: "${OUT}/check-plains-metro-4-090"
+- extendedWaitUntil:
+    visible: "No screen says this"
+    timeout: 5000
+    optional: true
+- takeScreenshot: "${OUT}/check-plains-metro-4-095"
+- extendedWaitUntil:
+    visible: "No screen says this"
+    timeout: 5000
+    optional: true
+- takeScreenshot: "${OUT}/check-plains-metro-4-100"
+# Signed out from The Metro 4 itself, not from the Garden: the World saves the fighter where it is, so the next run on
+# this backend starts in The Metro 4 again. Wait for the sign-out to show before the admin's sign-in link, which
+# otherwise can land while the World is still closing (both runs here, 10 Dec).
+- openLink: "theshedmobile://e2e-auth?signout=1"
+- waitForAnimationToEnd:
+    timeout: 8000
+- openLink: "theshedmobile://org"
+- extendedWaitUntil:
+    visible: "Sign in"
+    timeout: 30000
+- openLink: "theshedmobile://e2e-auth?email=sweep.admin%40sow.org.au&secret=verify-only-secret"
+- waitForAnimationToEnd:
+    timeout: 8000
+# A sign-in link signs in in the background: wait as verify.mjs's route flow does, on a screen that asks for it.
+- openLink: "theshedmobile://org"
+- extendedWaitUntil:
+    notVisible: "Sign in"
+    timeout: 30000
+- openLink: "theshedmobile://world"
+- extendedWaitUntil:
+    visible:
+      id: world-title
+    timeout: 60000

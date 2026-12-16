@@ -42,6 +42,8 @@ import { CharacterPicker, useAvatarArt, useGameLook } from "./GameCharacter";
 
 const c = fixedColours.games.chase;
 const PHONE_BOARD = { width: GAME_VIEWS.chase.size, height: 700 };
+/** A new run, to check a run kept on the phone against (useGameSession). */
+const FRESH_CHASE = () => newChase(1);
 /** How long a clean turn's cue stays up, and its flash over the board. */
 const CLEAN_CUE_SECONDS = 0.9;
 const CLEAN_FLASH_SECONDS = 0.3;
@@ -285,7 +287,7 @@ export const ChaseGame = ({
   /** Test builds only: the less-animation scene (the World's battery saver), whatever the setting. */
   chaseCalm?: boolean;
 }) => {
-  const session = useGameSession<ChaseState>("chase");
+  const session = useGameSession<ChaseState>("chase", { fresh: FRESH_CHASE });
   const picked = useGameLook("chase");
   const look = picked ?? ORIGINAL_RUNNER;
   const art = useAvatarArt(true);

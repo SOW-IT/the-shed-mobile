@@ -2,7 +2,11 @@ import { Btn, hapticSelect } from "@/components/ui";
 import { SharpScrollView } from "@/components/ui/SharpScrollView";
 import { useOffline } from "@/hooks/useOffline";
 import { useRestartHold } from "@/hooks/useRestartHold";
-import { useAccountEmail, useBests, recordRun } from "@/lib/games/gameStorage";
+import { useAccountEmail, useBests, useGamePlayer, recordRun } from "@/lib/games/gameStorage";
+import { fitsShape, runIsFor } from "@/lib/games/keptGame";
+import { dropKept, readKept } from "@/lib/games/keptGameStore";
+import { useKeepGame } from "./useKeptGame";
+import { UpdateWaitingNote } from "./UpdateWaitingNote";
 import { OnlineBanner } from "./OnlineBanner";
 import { FocusedStatusBar, useScreenInFront } from "./FocusedStatusBar";
 import { CoinGain } from "./CoinGain";
@@ -66,8 +70,28 @@ type Run = { over: boolean; score: number; time: number };
  * it's over. Saves the score on the device when a run ends. The run pauses
  * when the app stops being in front, unless `waits`: a game where nothing
  * moves until the player does has nothing to pause.
+ *
+ * With `fresh` (a new run's state, to check a kept one against), a run in
+ * progress is kept on the phone (useKeepGame): after an update's restart, or
+ * iOS closing the app, the game opens on it again, paused.
  */
-export const useGameSession = <S extends Run>(game: GameId, { waits = false }: { waits?: boolean } = {}) => {
+export const useGameSession = <S extends Run>(
+  game: GameId,
+  {
+    waits = false,
+    fresh,
+    carryOn,
+  }: {
+    waits?: boolean;
+    fresh?: () => S;
+    /**
+     * A run kept on the phone, made ready to carry on: what the game holds
+     * outside the run (a clock, its simulation) set from it, and anything
+     * held down when it was kept (a finger, a key) let go.
+     */
+    carryOn?: (kept: S) => S;
+  } = {}
+) => {
   const [run, setRun] = useState<S | null>(null);
   const [bestAtStart, setBestAtStart] = useState(0);
   const best = useBests()[game];
@@ -82,9 +106,9 @@ export const useGameSession = <S extends Run>(game: GameId, { waits = false }: {
   const [practising, setPractising] = useState(false);
   const phase: Phase = run === null ? "ready" : run.over ? "over" : "playing";
   if (best > bestAtStart && (phase === "playing" || (phase === "over" && run !== null && best > run.score))) setBestAtStart(best);
-  // An update waiting to install restarts the app when it comes back from
-  // the background; never in the middle of a run.
-  useRestartHold(phase === "playing");
+  // An update waiting to install restarts the app when it's free; never
+  // while a game is open, from its start card to its game-over card.
+  useRestartHold(true, { game: true });
 
   useEffect(() => {
     if (!run?.over || recorded.current === generation.current) return;
@@ -118,6 +142,38 @@ export const useGameSession = <S extends Run>(game: GameId, { waits = false }: {
     [best]
   );
   const restart = useCallback(() => setRun(null), []);
+
+  // The run kept on the phone, while there's one to lose. Practice runs (the
+  // test builds' autoplay and previews) aren't kept.
+  const keeps = fresh !== undefined;
+  // A run carried on stays its player's while the account is still loading
+  // (offline at start): it isn't kept again as nobody's.
+  const [restoredOwner, setRestoredOwner] = useState<string | null>(null);
+  useKeepGame(game, keeps && phase === "playing" && !practising ? run : null, account ?? restoredOwner);
+  // A kept run carries on, paused, once it's known whose it is.
+  const player = useGamePlayer();
+  const restoreTried = useRef(false);
+  const freshRun = useLatest(fresh);
+  const carryOnRun = useLatest(carryOn);
+  useEffect(() => {
+    const makeFresh = freshRun.current;
+    if (!makeFresh || restoreTried.current || player === "waiting") return;
+    restoreTried.current = true;
+    if (run !== null) return;
+    const kept = readKept(game);
+    if (!kept) return;
+    const state = kept.state as S;
+    // Someone else's run (a shared phone) isn't carried on, and there's room for one.
+    if (!runIsFor(kept.owner, player) || !fitsShape(state, makeFresh()) || state.over) {
+      dropKept(game);
+      return;
+    }
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the run comes from the phone's storage, once the account it belongs to is known
+    setRestoredOwner(kept.owner);
+    begin(carryOnRun.current ? carryOnRun.current(state) : state);
+    setPause({ on: true, away: true });
+  }, [player, run, game, begin, freshRun, carryOnRun]);
+
   const canRestartByKey = useCallback(() => Date.now() - overAt.current > RESTART_LOCK_MS, []);
   const askToLeave = useCallback(() => setPause({ on: true, away: false }), []);
   const keepPlaying = useCallback(() => setPause((current) => ({ ...current, on: false })), []);
@@ -473,6 +529,7 @@ export const GameFrame = ({
       </View>
       </View>
       <OnlineBanner />
+      <UpdateWaitingNote />
       {/* A sheet is drawn over every screen, so not while a link has opened one on top of the game. */}
       <LeaveGameDialog visible={session.paused && screenInFront && !peek?.view} away={session.pausedAway} onLeave={leave} onContinue={stay} inline={!!insets} />
       {peek?.view ? (

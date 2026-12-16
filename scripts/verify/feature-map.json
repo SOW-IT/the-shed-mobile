@@ -1,167 +1,191 @@
 {
   "static": [
     "**/*.md",
-    "docs/**",
-    ".agents/**",
-    ".claude/**",
-    "convex/_generated/ai/**",
-    ".cursor/**",
-    ".github/**",
-    ".vscode/**",
-    "LICENSE",
-    ".gitattributes",
-    ".prettierignore",
-    "eslint.config.js",
-    ".coderabbit.yaml",
-    ".greptile/**",
-    "knip.jsonc",
-    "plains-server/.gitignore",
-    "eslint-suppressions.json",
-    "skills-lock.json",
-    "vitest.config.ts",
-    "test/**",
+    "**/*.test.mjs",
     "**/*.test.ts",
     "**/*.test.tsx",
-    "**/*.test.mjs",
-    "scripts/**",
+    ".agents/**",
+    ".claude/**",
+    ".coderabbit.yaml",
+    ".cursor/**",
+    ".gitattributes",
+    ".github/**",
+    ".greptile/**",
+    ".prettierignore",
+    ".vscode/**",
+    "LICENSE",
+    "convex/_generated/ai/**",
+    "convex/cleanup.ts",
     "convex/storageBackup.ts",
-    "convex/cleanup.ts"
+    "docs/**",
+    "eslint-suppressions.json",
+    "eslint.config.js",
+    "knip.jsonc",
+    "plains-server/.gitignore",
+    "scripts/**",
+    "skills-lock.json",
+    "test/**",
+    "vitest.config.ts"
   ],
   "core": [
-    "package.json",
-    "package-lock.json",
     ".gitignore",
-    "app.json",
     "app.config.js",
-    "babel.config.js",
-    "fingerprint.config.js",
-    "modules/**",
-    "src/lib/skia.ts",
-    "src/lib/sound.ts",
-    "metro.config.js",
-    "eas.json",
-    "store.config.json",
-    "tsconfig.json",
-    "vercel.json",
+    "app.json",
     "assets/fonts/**",
-    "assets/sounds/**",
     "assets/images/*",
-    "web/**",
-    "web/.vercelignore",
-    "web/.well-known/**",
-    "web-dev/.well-known/**",
-    "src/app/_layout.tsx",
+    "assets/sounds/**",
+    "babel.config.js",
+    "convex/_generated/**",
+    "convex/env.d.ts",
+    "convex/shared/**",
+    "convex/tsconfig.json",
+    "convex/{environment,schema,auth,auth.config,http,crons,model,pagination,googleAuth,appleIdentity,appleRevoke,userLink,emails,comments,history,presence,actingAs,actingAsData,profile}.ts",
+    "eas.json",
+    "fingerprint.config.js",
+    "metro.config.js",
+    "modules/**",
+    "package-lock.json",
+    "package.json",
+    "shared/{datetime,dateFormat,numbers,deepLinks,appLinks,typedConfirm,staffOnly,actingAs,appPresence}.ts",
+    "shared/{sheetSwipe,modalTouches}.ts",
     "src/app/(tabs)/_layout.tsx",
     "src/app/(tabs)/index.tsx",
     "src/app/+html.tsx",
     "src/app/+not-found.tsx",
+    "src/app/_layout.tsx",
     "src/app/e2e-auth.tsx",
     "src/components/nav/**",
     "src/components/ui/**",
-    "shared/{sheetSwipe,modalTouches}.ts",
     "src/components/{ErrorBoundary,ErrorReporter,AppUpdatePrompt,OtaAutoUpdate,ChromeScreen,PagerScreen,PagerCarousel,PagerCarousel.native,GroupedList,FilterChips,DateInputs,DateInputs.web,ReorderableList,HistoryTimeline,CommentsSheet,CommentThreadSheet,SignInPrompt,CampusMark}.tsx",
     "src/components/{useTopBarCollapse,dateTimeDisplay}.ts",
-    "src/theme.ts",
-    "src/fonts.ts",
     "src/env.ts",
-    "src/types/**",
-    "src/lib/{listKeys,errorReporting,appErrorKinds,staleRelease,restartHold,otaUpdates,otaUpdateButton,deviceStorage,navMenu,screenHeader,goBack,footerClearance,swipePage,sydneyTime,visibleColour,externalLinks,openExternalLink,notify,imageCacheKey,uploadLocalFile,csv,csvDownload,pdfWriter,universityLogos,webOnly}.ts",
-    "src/lib/pdfLibBundle.d.ts",
+    "src/fonts.ts",
     "src/hooks/{useRowIds,useKeyboardInset,keyboardOverlap,useRestartHold,useReportAppVersion,useAppUpdate,useAppPresence,useHeldValue,useDebouncedValue,useMinuteTick,usePagedQuery,useListTopOnChange,useNavGroupOpen,useLandingTab,useCachedImageUri,useGoogleSignIn,useAppleSignIn,useBadgeSync,useStaffWaitingBadge}.ts",
-    "convex/_generated/**",
-    "convex/shared/**",
-    "convex/tsconfig.json",
-    "convex/env.d.ts",
-    "convex/{environment,schema,auth,auth.config,http,crons,model,pagination,googleAuth,appleIdentity,appleRevoke,userLink,emails,comments,history,presence,actingAs,actingAsData,profile}.ts",
-    "shared/{datetime,dateFormat,numbers,deepLinks,appLinks,typedConfirm,staffOnly,actingAs,appPresence}.ts"
+    "src/lib/pdfLibBundle.d.ts",
+    "src/lib/skia.ts",
+    "src/lib/sound.ts",
+    "src/lib/{listKeys,errorReporting,appErrorKinds,staleRelease,restartHold,otaUpdates,otaUpdateButton,deviceStorage,navMenu,screenHeader,goBack,footerClearance,swipePage,sydneyTime,visibleColour,externalLinks,openExternalLink,notify,imageCacheKey,uploadLocalFile,csv,csvDownload,pdfWriter,universityLogos,webOnly}.ts",
+    "src/theme.ts",
+    "src/types/**",
+    "store.config.json",
+    "tsconfig.json",
+    "vercel.json",
+    "web-dev/.well-known/**",
+    "web/**",
+    "web/.vercelignore",
+    "web/.well-known/**"
   ],
-  "smoke": ["/", "/org"],
+  "smoke": [
+    "/",
+    "/org"
+  ],
   "areas": {
     "home": {
       "files": [
+        "convex/{homeContent,homeData,waitingOnMe}.ts",
+        "shared/homeContent.ts",
         "src/app/(tabs)/home.tsx",
         "src/app/edit-home.tsx",
-        "src/components/home/**",
-        "convex/{homeContent,homeData,waitingOnMe}.ts",
-        "shared/homeContent.ts"
+        "src/components/home/**"
       ],
-      "routes": ["/home", "/edit-home"]
+      "routes": [
+        "/edit-home",
+        "/home"
+      ]
     },
     "reimbursements": {
       "files": [
+        "convex/{requests,categoryPeople,stepTiming,reminders}.ts",
+        "shared/{flow,money,reminders}.ts",
         "src/app/request/**",
         "src/app/{review,all,finance-settings}.tsx",
-        "src/components/{AllRequestsList,MyRequests,PastRequests,RequestCard,RequestTimeline,ReviewList,StepTrack,ReceiptFilesNote,ReceiptRecipientList,ExportRequestsCard}.tsx",
         "src/components/finance/**",
-        "src/lib/{requestsCsv,emailParts}.ts",
+        "src/components/{AllRequestsList,MyRequests,PastRequests,RequestCard,RequestTimeline,ReviewList,StepTrack,ReceiptFilesNote,ReceiptRecipientList,ExportRequestsCard}.tsx",
         "src/hooks/useReimbursementsBadge.ts",
-        "src/hooks/useRequestUnreadCounts.ts",
         "src/hooks/useRequestStepActors.ts",
-        "convex/{requests,categoryPeople,stepTiming,reminders}.ts",
-        "shared/{flow,money,reminders}.ts"
+        "src/hooks/useRequestUnreadCounts.ts",
+        "src/lib/{requestsCsv,emailParts}.ts"
       ],
-      "routes": ["/review", "/all", "/finance-settings"],
-      "checks": ["small-targets"]
+      "routes": [
+        "/all",
+        "/finance-settings",
+        "/review"
+      ],
+      "checks": [
+        "small-targets"
+      ]
     },
     "design-requests": {
       "files": [
+        "convex/designRequest*.ts",
+        "shared/{designRequests,forms}.ts",
         "src/app/(tabs)/design-requests.tsx",
         "src/app/design-requests/**",
         "src/components/design/**",
         "src/components/forms/**",
         "src/lib/designRequestPdf.ts",
-        "src/lib/requestPdfs.ts",
-        "convex/designRequest*.ts",
-        "shared/{designRequests,forms}.ts"
+        "src/lib/requestPdfs.ts"
       ],
-      "routes": ["/design-requests", "/design-requests/new"]
+      "routes": [
+        "/design-requests",
+        "/design-requests/new"
+      ]
     },
     "event-requests": {
       "files": [
+        "convex/{eventRequest*,eventSubForms,teams,teamJobs}.ts",
+        "shared/{eventRequests,forms,teams}.ts",
         "src/app/(tabs)/event-requests.tsx",
         "src/app/event-requests/**",
         "src/components/events/**",
         "src/components/forms/**",
         "src/lib/eventRequest*.ts",
-        "src/lib/requestPdfs.ts",
-        "convex/{eventRequest*,eventSubForms,teams,teamJobs}.ts",
-        "shared/{eventRequests,forms,teams}.ts"
+        "src/lib/requestPdfs.ts"
       ],
-      "routes": ["/event-requests", "/event-requests/new"]
+      "routes": [
+        "/event-requests",
+        "/event-requests/new"
+      ]
     },
     "grievances": {
       "files": [
+        "convex/grievance*.ts",
+        "shared/grievances.ts",
         "src/app/(tabs)/grievances.tsx",
         "src/app/grievances/**",
         "src/components/grievances/**",
-        "src/hooks/useGrievancesBadge.ts",
-        "convex/grievance*.ts",
-        "shared/grievances.ts"
+        "src/hooks/useGrievancesBadge.ts"
       ],
-      "routes": ["/grievances", "/grievances/new", "/grievances?tab=settings"]
+      "routes": [
+        "/grievances",
+        "/grievances/new",
+        "/grievances?tab=settings"
+      ]
     },
     "praise-list": {
       "files": [
+        "convex/{musicRequests,musicReleaseDates,spotify,spotifyConnections,spotifyCrypto,youtube}.ts",
+        "shared/praiseList.ts",
         "src/app/(tabs)/music.tsx",
         "src/app/spotify-callback.tsx",
         "src/components/music/**",
-        "src/hooks/useMusicRequestsBadge.ts",
-        "convex/{musicRequests,musicReleaseDates,spotify,spotifyConnections,spotifyCrypto,youtube}.ts",
-        "shared/praiseList.ts"
+        "src/hooks/useMusicRequestsBadge.ts"
       ],
-      "routes": ["/music"]
+      "routes": [
+        "/music"
+      ]
     },
     "attendance": {
       "files": [
+        "convex/{attendance*,events,eventGuests,checkIn,memberCount,memberPairSuggestions,memberRoles,mergeSuggestions,rollCallOrder,rosterHistory,staffMembers,twigAbsences}.ts",
+        "shared/{rollcall*,attendanceMemberMeta,attendanceTags,checkIn*,eventGuests,memberMerge,memberRole,mergeSuggestions,rollCallLikelihood,twigAbsence}.ts",
         "src/app/(tabs)/attendance.tsx",
         "src/app/attendance/**",
         "src/app/checkin/**",
-        "src/components/attendance/**",
         "src/components/AttendanceRow.tsx",
-        "src/lib/{attendanceCsv,checkInDevice,rollCallColumns}.ts",
+        "src/components/attendance/**",
         "src/hooks/useAttendanceSubgroup.ts",
-        "convex/{attendance*,events,eventGuests,checkIn,memberCount,memberPairSuggestions,memberRoles,mergeSuggestions,rollCallOrder,rosterHistory,staffMembers,twigAbsences}.ts",
-        "shared/{rollcall*,attendanceMemberMeta,attendanceTags,checkIn*,eventGuests,memberMerge,memberRole,mergeSuggestions,rollCallLikelihood,twigAbsence}.ts"
+        "src/lib/{attendanceCsv,checkInDevice,rollCallColumns}.ts"
       ],
       "routes": [
         "/attendance",
@@ -172,290 +196,679 @@
         "/attendance?absences=new",
         "/checkin/{checkInToken}"
       ],
-      "checks": ["small-targets", "merge-suggestions", "twig-absence"]
+      "checks": [
+        "merge-suggestions",
+        "small-targets",
+        "twig-absence"
+      ]
     },
     "insights": {
       "files": [
-        "src/app/(tabs)/insights.tsx",
-        "src/components/attendance/{GeneralMetricsTab,InsightsBlocks,InsightsSelectors,MetricsCharts,MetricsTab,WeeklyBlocks}.tsx",
         "convex/{attendanceMetrics,generalMetrics,metricsData,sowInsights,weeklyInsights,weeklyInsightsData}.ts",
-        "shared/{attendanceMetrics,attendanceMetricsView,generalMetricsView,sowInsights,sowInsightsView,weeklyInsights,weeklyInsightsView}.ts"
+        "shared/{attendanceMetrics,attendanceMetricsView,generalMetricsView,sowInsights,sowInsightsView,weeklyInsights,weeklyInsightsView}.ts",
+        "src/app/(tabs)/insights.tsx",
+        "src/components/attendance/{GeneralMetricsTab,InsightsBlocks,InsightsSelectors,MetricsCharts,MetricsTab,WeeklyBlocks}.tsx"
       ],
-      "routes": ["/insights?tab=general", "/insights?tab=attendance"]
+      "routes": [
+        "/insights?tab=attendance",
+        "/insights?tab=general"
+      ]
     },
     "calendar": {
       "files": [
+        "convex/{calendar,calendarAudit,calendarData,googleCalendar}.ts",
+        "shared/{calendar,calendarAudit}.ts",
         "src/app/(tabs)/calendar.tsx",
         "src/app/calendar-history.tsx",
-        "src/components/calendar/**",
         "src/components/SavingOffline.tsx",
-        "src/hooks/useWhileOpen.ts",
+        "src/components/calendar/**",
         "src/hooks/useCalendarView.ts",
-        "convex/{calendar,calendarAudit,calendarData,googleCalendar}.ts",
-        "shared/{calendar,calendarAudit}.ts"
+        "src/hooks/useWhileOpen.ts"
       ],
-      "routes": ["/calendar", "/calendar?view=week", "/calendar-history"],
-      "checks": ["small-targets", "dropped-connection"]
+      "routes": [
+        "/calendar",
+        "/calendar-history",
+        "/calendar?view=week"
+      ],
+      "checks": [
+        "dropped-connection",
+        "small-targets"
+      ]
     },
     "announcements": {
       "files": [
+        "convex/{announcements,announcementData}.ts",
+        "shared/announcements.ts",
         "src/app/(tabs)/announcements.tsx",
         "src/app/announcements/**",
-        "src/components/announcements/**",
-        "convex/{announcements,announcementData}.ts",
-        "shared/announcements.ts"
+        "src/components/announcements/**"
       ],
-      "routes": ["/announcements"]
+      "routes": [
+        "/announcements"
+      ]
     },
     "notifications": {
       "files": [
+        "convex/{notifications,push}.ts",
         "src/app/notifications.tsx",
-        "src/hooks/usePushRegistration.ts",
-        "convex/{notifications,push}.ts"
+        "src/hooks/usePushRegistration.ts"
       ],
-      "routes": ["/notifications"]
+      "routes": [
+        "/notifications"
+      ]
     },
     "org": {
       "files": [
+        "convex/{directory,directorySync,staffLeavers,admins,contact,orgSearch}.ts",
+        "shared/orgChart.ts",
         "src/app/(tabs)/org.tsx",
         "src/app/person/**",
         "src/components/{EarlierYears,OrgSearchResults}.tsx",
-        "src/hooks/useGroupedProfiles.ts",
-        "convex/{directory,directorySync,staffLeavers,admins,contact,orgSearch}.ts",
-        "shared/orgChart.ts"
+        "src/hooks/useGroupedProfiles.ts"
       ],
-      "routes": ["/org", "/"]
+      "routes": [
+        "/",
+        "/org"
+      ]
     },
     "churches": {
       "files": [
-        "src/app/(tabs)/churches.tsx",
-        "src/components/{ChurchMap,ChurchMap.native,ChurchPicker,ChurchesView}.tsx",
-        "src/components/churchPins.ts",
         "convex/churches.ts",
-        "shared/churches.ts"
+        "shared/churches.ts",
+        "src/app/(tabs)/churches.tsx",
+        "src/components/churchPins.ts",
+        "src/components/{ChurchMap,ChurchMap.native,ChurchPicker,ChurchesView}.tsx"
       ],
-      "routes": ["/churches"]
+      "routes": [
+        "/churches"
+      ]
     },
     "profile": {
       "files": [
+        "convex/{account,bankAccounts,avatars,photo}.ts",
         "src/app/(tabs)/profile.tsx",
         "src/components/{ProfileView,DeleteAccountCard,BankTab}.tsx",
-        "src/lib/shrinkPhotoForUpload.ts",
         "src/hooks/useDeleteAccount.ts",
-        "convex/{account,bankAccounts,avatars,photo}.ts"
+        "src/lib/shrinkPhotoForUpload.ts"
       ],
-      "routes": ["/profile"],
-      "checks": ["small-targets"]
+      "routes": [
+        "/profile"
+      ],
+      "checks": [
+        "small-targets"
+      ]
     },
     "admin": {
       "files": [
+        "convex/{admin,appErrors,appInstalls}.ts",
+        "shared/userActivity.ts",
         "src/app/(tabs)/admin.tsx",
         "src/components/admin/**",
-        "src/hooks/useAdminMutations.ts",
-        "convex/{admin,appErrors,appInstalls}.ts",
-        "shared/userActivity.ts"
+        "src/hooks/useAdminMutations.ts"
       ],
-      "routes": ["/admin", "/admin?tab=teams", "/admin?tab=system"]
+      "routes": [
+        "/admin",
+        "/admin?tab=system",
+        "/admin?tab=teams"
+      ]
     },
     "mentoring": {
       "files": [
-        "src/app/(tabs)/mentoring.tsx",
-        "src/components/mentoring/**",
         "convex/mentoring.ts",
-        "shared/mentoring.ts"
+        "shared/mentoring.ts",
+        "src/app/(tabs)/mentoring.tsx",
+        "src/components/mentoring/**"
       ],
-      "routes": ["/mentoring"]
+      "routes": [
+        "/mentoring"
+      ]
     },
     "games": {
       "files": [
+        "convex/{gameScores,gameScoreData,gameCharacters,gamePlayers}.ts",
+        "shared/{games,gameCharacters,names,leaderboard,cafeGames,cafeReversi,cafeMancala,cafeMemory,cafeAlike,cafeStones}.ts",
         "src/app/games/**",
         "src/components/games/**",
-        "src/lib/games/**",
         "src/hooks/{useOffline,useNoSwipeBack,useSignedOut}.ts",
-        "convex/{gameScores,gameScoreData,gameCharacters,gamePlayers}.ts",
-        "shared/{games,gameCharacters,names,leaderboard,cafeGames,cafeReversi,cafeMancala,cafeMemory,cafeAlike,cafeStones}.ts"
+        "src/lib/games/**"
       ],
-      "routes": ["/games", "/games/cafe", "/games/guess", "/games/spot-on", "/games/shooter", "/games/runner", "/games/flappy", "/games/glider", "/games/hop", "/games/chase", "/games/crossing", "/games/snakes", "/games/doubles", "/games/stack", "/games/slicer", "/games/leaderboard", "/games/leaderboard?game=runner", "/games/leaderboard?game=glider", "/games/leaderboard?game=hop", "/games/leaderboard?game=chase", "/games/leaderboard?game=crossing", "/games/leaderboard?game=snakes", "/games/leaderboard?game=slicer"],
-      "checks": ["arcade-podium", "arcade-cards", "arcade-party-games", "game-over-back", "leaderboard-link-tab", "leaderboard-hub", "leaderboard-in-game", "status-bar-after-game", "coins-rewin", "games-landscape", "offline-back-online", "dropped-connection", "game-interrupts", "guest-games", "game-leaderboard-button", "game-no-swipe-back", "nav-games"]
+      "routes": [
+        "/games",
+        "/games/cafe",
+        "/games/chase",
+        "/games/crossing",
+        "/games/doubles",
+        "/games/flappy",
+        "/games/glider",
+        "/games/guess",
+        "/games/hop",
+        "/games/leaderboard",
+        "/games/leaderboard?game=chase",
+        "/games/leaderboard?game=crossing",
+        "/games/leaderboard?game=glider",
+        "/games/leaderboard?game=hop",
+        "/games/leaderboard?game=runner",
+        "/games/leaderboard?game=slicer",
+        "/games/leaderboard?game=snakes",
+        "/games/runner",
+        "/games/shooter",
+        "/games/slicer",
+        "/games/snakes",
+        "/games/spot-on",
+        "/games/stack"
+      ],
+      "checks": [
+        "arcade-cards",
+        "arcade-party-games",
+        "arcade-podium",
+        "coins-rewin",
+        "dropped-connection",
+        "game-interrupts",
+        "game-leaderboard-button",
+        "game-no-swipe-back",
+        "game-over-back",
+        "games-landscape",
+        "guest-games",
+        "leaderboard-hub",
+        "leaderboard-in-game",
+        "leaderboard-link-tab",
+        "nav-games",
+        "offline-back-online",
+        "status-bar-after-game"
+      ]
     },
     "games-cafe": {
-      "narrows": ["games"],
+      "narrows": [
+        "games"
+      ],
       "files": [
+        "shared/cafeBots/**",
+        "shared/{cafeGames,cafeReversi,cafeMancala,cafeMemory,cafeAlike,cafeStones}.ts",
         "src/app/games/cafe.tsx",
         "src/components/games/CafeTableGames.tsx",
         "src/components/games/cafe/**",
-        "src/lib/games/{cafe*,table3d}.ts",
-        "shared/{cafeGames,cafeReversi,cafeMancala,cafeMemory,cafeAlike,cafeStones}.ts",
-        "shared/cafeBots/**"
+        "src/lib/games/{cafe*,table3d}.ts"
       ],
-      "routes": ["/games/cafe", "/games/cafe?preview=reversi", "/games/cafe?preview=reversi-pass", "/games/cafe?preview=reversi-end", "/games/cafe?preview=mancala", "/games/cafe?preview=mancala-again", "/games/cafe?preview=mancala-capture", "/games/cafe?preview=mancala-end", "/games/cafe?preview=memory", "/games/cafe?preview=memory-pair", "/games/cafe?preview=memory-miss", "/games/cafe?preview=memory-end", "/games/cafe?preview=alike", "/games/cafe?preview=alike-end", "/games/cafe?preview=alike-draw", "/games/cafe?preview=stones-opening", "/games/cafe?preview=stones", "/games/cafe?preview=stones-stacks", "/games/cafe?preview=stones-end", "/games/cafe?preview=stones-count", "/games/cafe?preview=fourInARow-bot", "/games/cafe?preview=ticTacToe-bot", "/games/cafe?preview=dotsAndBoxes-bot", "/games/cafe?preview=fiveInARow-bot"],
-      "checks": ["cafe-back-confirm", "cafe-reversi", "cafe-mancala", "cafe-memory", "cafe-alike", "cafe-stones", "cafe-bot"]
+      "routes": [
+        "/games/cafe",
+        "/games/cafe?preview=alike",
+        "/games/cafe?preview=alike-draw",
+        "/games/cafe?preview=alike-end",
+        "/games/cafe?preview=dotsAndBoxes-bot",
+        "/games/cafe?preview=fiveInARow-bot",
+        "/games/cafe?preview=fourInARow-bot",
+        "/games/cafe?preview=mancala",
+        "/games/cafe?preview=mancala-again",
+        "/games/cafe?preview=mancala-capture",
+        "/games/cafe?preview=mancala-end",
+        "/games/cafe?preview=memory",
+        "/games/cafe?preview=memory-end",
+        "/games/cafe?preview=memory-miss",
+        "/games/cafe?preview=memory-pair",
+        "/games/cafe?preview=reversi",
+        "/games/cafe?preview=reversi-end",
+        "/games/cafe?preview=reversi-pass",
+        "/games/cafe?preview=stones",
+        "/games/cafe?preview=stones-count",
+        "/games/cafe?preview=stones-end",
+        "/games/cafe?preview=stones-opening",
+        "/games/cafe?preview=stones-stacks",
+        "/games/cafe?preview=ticTacToe-bot"
+      ],
+      "checks": [
+        "cafe-alike",
+        "cafe-back-confirm",
+        "cafe-bot",
+        "cafe-mancala",
+        "cafe-memory",
+        "cafe-reversi",
+        "cafe-stones"
+      ]
     },
     "games-runner": {
-      "narrows": ["games"],
+      "narrows": [
+        "games"
+      ],
       "files": [
         "src/components/games/{RunnerGame,MysticMan}.tsx",
         "src/lib/games/runner*.ts"
       ],
-      "routes": ["/games/runner", "/games/runner?preview=double", "/games/runner?preview=tall", "/games/runner?preview=wide", "/games/runner?preview=hang"]
+      "routes": [
+        "/games/runner",
+        "/games/runner?preview=double",
+        "/games/runner?preview=hang",
+        "/games/runner?preview=tall",
+        "/games/runner?preview=wide"
+      ]
     },
     "games-glider": {
-      "narrows": ["games"],
+      "narrows": [
+        "games"
+      ],
       "files": [
         "src/components/games/GliderGame.tsx",
         "src/lib/games/{glider,gliderTuning,gliderTestPilots}.ts"
       ],
-      "routes": ["/games/glider", "/games/glider?preview=dive", "/games/glider?preview=launch", "/games/glider?preview=high", "/games/glider?preview=world", "/games/glider?preview=world3", "/games/glider?preview=world6", "/games/glider?preview=night"],
-      "checks": ["swoop-letterbox"]
+      "routes": [
+        "/games/glider",
+        "/games/glider?preview=dive",
+        "/games/glider?preview=high",
+        "/games/glider?preview=launch",
+        "/games/glider?preview=night",
+        "/games/glider?preview=world",
+        "/games/glider?preview=world3",
+        "/games/glider?preview=world6"
+      ],
+      "checks": [
+        "swoop-letterbox"
+      ]
     },
     "games-hop": {
-      "narrows": ["games"],
+      "narrows": [
+        "games"
+      ],
       "files": [
         "src/components/games/HopGame.tsx",
         "src/lib/games/{hop,hopTuning,hopSteer}.ts"
       ],
-      "routes": ["/games/hop", "/games/hop?preview=opening", "/games/hop?preview=clouds", "/games/hop?preview=dusk", "/games/hop?preview=night", "/games/hop?preview=aurora", "/games/hop?preview=climb1k", "/games/hop?preview=climb5k", "/games/hop?preview=climb10k", "/games/hop?preview=climb15k", "/games/hop?preview=best", "/games/hop?preview=crossed", "/games/hop?preview=break", "/games/hop?preview=onebounce", "/games/hop?preview=spring", "/games/hop?preview=propeller", "/games/hop?preview=propellerleft", "/games/hop?preview=jetpack", "/games/hop?preview=drop", "/games/hop?preview=high", "/games/hop?preview=summit", "/games/hop?preview=at4500", "/games/hop?preview=at6500"],
-      "checks": ["hop", "hop-scroll"]
+      "routes": [
+        "/games/hop",
+        "/games/hop?preview=at4500",
+        "/games/hop?preview=at6500",
+        "/games/hop?preview=aurora",
+        "/games/hop?preview=best",
+        "/games/hop?preview=break",
+        "/games/hop?preview=climb10k",
+        "/games/hop?preview=climb15k",
+        "/games/hop?preview=climb1k",
+        "/games/hop?preview=climb5k",
+        "/games/hop?preview=clouds",
+        "/games/hop?preview=crossed",
+        "/games/hop?preview=drop",
+        "/games/hop?preview=dusk",
+        "/games/hop?preview=high",
+        "/games/hop?preview=jetpack",
+        "/games/hop?preview=night",
+        "/games/hop?preview=onebounce",
+        "/games/hop?preview=opening",
+        "/games/hop?preview=propeller",
+        "/games/hop?preview=propellerleft",
+        "/games/hop?preview=spring",
+        "/games/hop?preview=summit"
+      ],
+      "checks": [
+        "hop",
+        "hop-scroll"
+      ]
     },
     "games-chase": {
-      "narrows": ["games"],
+      "narrows": [
+        "games"
+      ],
       "files": [
         "src/components/games/ChaseGame.tsx",
         "src/lib/games/{chase,chaseTuning,chaseCorners,chaseCharts,chaseTouch,frameMeter}.ts",
         "src/world/{ChaseStage.tsx,ChaseSkiaStage.tsx,chaseScene.ts,chaseFigurePose.ts}"
       ],
-      "routes": ["/games/chase", "/games/chase?preview=start", "/games/chase?preview=stumble", "/games/chase?preview=jump", "/games/chase?preview=slide", "/games/chase?preview=corner", "/games/chase?preview=dusk", "/games/chase?preview=night", "/games/chase?preview=caught", "/games/chase?preview=pit", "/games/chase?preview=fell", "/games/chase?preview=clean", "/games/chase?preview=fork", "/games/chase?preview=threeway", "/games/chase?preview=turning", "/games/chase?preview=late", "/games/chase?preview=missed", "/games/chase?preview=fast", "/games/chase?preview=forest", "/games/chase?preview=farm", "/games/chase?preview=chain", "/games/chase?preview=fence", "/games/chase?preview=fence-night", "/games/chase?preview=overhead", "/games/chase?preview=overhead-night"],
-      "checks": ["chase", "chase-skia", "chase-frames"]
+      "routes": [
+        "/games/chase",
+        "/games/chase?preview=caught",
+        "/games/chase?preview=chain",
+        "/games/chase?preview=clean",
+        "/games/chase?preview=corner",
+        "/games/chase?preview=dusk",
+        "/games/chase?preview=farm",
+        "/games/chase?preview=fast",
+        "/games/chase?preview=fell",
+        "/games/chase?preview=fence",
+        "/games/chase?preview=fence-night",
+        "/games/chase?preview=forest",
+        "/games/chase?preview=fork",
+        "/games/chase?preview=jump",
+        "/games/chase?preview=late",
+        "/games/chase?preview=missed",
+        "/games/chase?preview=night",
+        "/games/chase?preview=overhead",
+        "/games/chase?preview=overhead-night",
+        "/games/chase?preview=pit",
+        "/games/chase?preview=slide",
+        "/games/chase?preview=start",
+        "/games/chase?preview=stumble",
+        "/games/chase?preview=threeway",
+        "/games/chase?preview=turning"
+      ],
+      "checks": [
+        "chase",
+        "chase-frames",
+        "chase-skia"
+      ]
     },
     "games-crossing": {
-      "narrows": ["games"],
+      "narrows": [
+        "games"
+      ],
       "files": [
         "src/components/games/CrossingGame.tsx",
         "src/lib/games/{crossing,crossingTuning}.ts",
         "src/world/CrossingStage.tsx"
       ],
-      "routes": ["/games/crossing", "/games/crossing?preview=start", "/games/crossing?preview=road", "/games/crossing?preview=water", "/games/crossing?preview=warning", "/games/crossing?preview=coming", "/games/crossing?preview=far", "/games/crossing?preview=caught", "/games/crossing?preview=over"],
-      "checks": ["crossing"]
+      "routes": [
+        "/games/crossing",
+        "/games/crossing?preview=caught",
+        "/games/crossing?preview=coming",
+        "/games/crossing?preview=far",
+        "/games/crossing?preview=over",
+        "/games/crossing?preview=road",
+        "/games/crossing?preview=start",
+        "/games/crossing?preview=warning",
+        "/games/crossing?preview=water"
+      ],
+      "checks": [
+        "crossing"
+      ]
     },
     "games-snakes": {
-      "narrows": ["games"],
+      "narrows": [
+        "games"
+      ],
       "files": [
         "src/components/games/SnakesGame.tsx",
         "src/lib/games/{snakes,snakesTuning}.ts",
         "src/world/SnakesStage.tsx"
       ],
-      "routes": ["/games/snakes", "/games/snakes?preview=long"],
-      "checks": ["snakes"]
+      "routes": [
+        "/games/snakes",
+        "/games/snakes?preview=long"
+      ],
+      "checks": [
+        "snakes"
+      ]
     },
     "games-doubles": {
-      "narrows": ["games"],
+      "narrows": [
+        "games"
+      ],
       "files": [
         "src/components/games/{DoublesGame,DoublesBoard}.tsx",
         "src/lib/games/{doubles,doublesTuning}.ts"
       ],
-      "routes": ["/games/doubles", "/games/leaderboard?game=doubles", "/games/doubles?drill=tiles"],
-      "checks": ["doubles"]
+      "routes": [
+        "/games/doubles",
+        "/games/doubles?drill=tiles",
+        "/games/leaderboard?game=doubles"
+      ],
+      "checks": [
+        "doubles"
+      ]
     },
     "games-guess": {
-      "narrows": ["games"],
+      "narrows": [
+        "games"
+      ],
       "files": [
+        "assets/games/guess/**",
         "src/app/games/guess.tsx",
         "src/components/games/{GuessGame.tsx,GuessRound.tsx,useGuessTilt.ts,guessColours.ts,partyFeel.ts}",
-        "src/lib/games/{guess,guessDecks,partyPlayers}.ts",
-        "assets/games/guess/**"
+        "src/lib/games/{guess,guessDecks,partyPlayers}.ts"
       ],
-      "routes": ["/games/guess", "/games/guess?preview=play", "/games/guess?preview=got", "/games/guess?preview=summary"],
-      "checks": ["guess", "guest-games"]
+      "routes": [
+        "/games/guess",
+        "/games/guess?preview=got",
+        "/games/guess?preview=play",
+        "/games/guess?preview=summary"
+      ],
+      "checks": [
+        "guess",
+        "guest-games"
+      ]
     },
     "games-spot-on": {
-      "narrows": ["games"],
+      "narrows": [
+        "games"
+      ],
       "files": [
         "src/app/games/spot-on.tsx",
         "src/components/games/{SpotOnGame.tsx,SpotOnDial.tsx,SpotOnHold.tsx,spotOnColours.ts,partyFeel.ts}",
         "src/lib/games/{spotOn,spotOnFit,spotOnLayout,spotOnPairs,partyPlayers}.ts"
       ],
-      "routes": ["/games/spot-on", "/games/spot-on?preview=pass", "/games/spot-on?preview=secret", "/games/spot-on?preview=hidden", "/games/spot-on?preview=guess", "/games/spot-on?preview=call", "/games/spot-on?preview=reveal", "/games/spot-on?preview=scores", "/games/spot-on?preview=team-scores"],
-      "checks": ["spot-on"]
+      "routes": [
+        "/games/spot-on",
+        "/games/spot-on?preview=call",
+        "/games/spot-on?preview=guess",
+        "/games/spot-on?preview=hidden",
+        "/games/spot-on?preview=pass",
+        "/games/spot-on?preview=reveal",
+        "/games/spot-on?preview=scores",
+        "/games/spot-on?preview=secret",
+        "/games/spot-on?preview=team-scores"
+      ],
+      "checks": [
+        "spot-on"
+      ]
+    },
+    "games-kept": {
+      "narrows": [
+        "games"
+      ],
+      "files": [
+        "src/components/games/{useKeptGame,ReopenKeptGame,UpdateWaitingNote}.ts*",
+        "src/lib/games/keptGame*.ts"
+      ],
+      "routes": [
+        "/games/cafe",
+        "/games/stack"
+      ],
+      "checks": [
+        "games-keep-progress"
+      ]
     },
     "games-stack": {
-      "narrows": ["games"],
+      "narrows": [
+        "games"
+      ],
       "files": [
         "src/components/games/StackGame.tsx",
         "src/lib/games/{stack,stackTuning}.ts"
       ],
-      "routes": ["/games/stack", "/games/leaderboard?game=stack", "/games/stack?autoplay=40"],
-      "checks": ["stack"]
+      "routes": [
+        "/games/leaderboard?game=stack",
+        "/games/stack",
+        "/games/stack?autoplay=40"
+      ],
+      "checks": [
+        "stack"
+      ]
     },
     "games-slicer": {
-      "narrows": ["games"],
+      "narrows": [
+        "games"
+      ],
       "files": [
         "src/components/games/SlicerGame.tsx",
         "src/lib/games/slicer.ts",
         "src/world/SlicerStage.tsx"
       ],
-      "routes": ["/games/slicer", "/games/slicer?preview=start", "/games/slicer?preview=midwave", "/games/slicer?preview=combo", "/games/slicer?preview=hazard", "/games/slicer?preview=late", "/games/slicer?preview=over"],
-      "checks": ["slicer"]
+      "routes": [
+        "/games/slicer",
+        "/games/slicer?preview=combo",
+        "/games/slicer?preview=hazard",
+        "/games/slicer?preview=late",
+        "/games/slicer?preview=midwave",
+        "/games/slicer?preview=over",
+        "/games/slicer?preview=start"
+      ],
+      "checks": [
+        "slicer"
+      ]
     },
     "world": {
       "files": [
-        "src/app/world.tsx",
-        "src/hooks/useNoSwipeBack.ts",
-        "src/app/world-calendar.tsx",
-        "src/app/world-praise.tsx",
-        "src/app/world-devotionals.tsx",
-        "src/worldColours.ts",
-        "src/components/games/{GamesMenu,CoinCounter}.tsx",
-        "src/world/**",
-        "src/hooks/useWorldOnline.ts",
         "convex/{world,worldData,worldHome,worldNotices,coins,coinsBackfill,coinsGift,cafeGames,cafeGamesData,farm,farmData,animals,versus,plains,plainsCombatData,plainsHudData,plainsParty,plainsRest,plainsServer}.ts",
         "plains-server/**",
-        "shared/{world,worldPath,worldNotices,home,coins,ball,names,cafeGames,cafeReversi,cafeMancala,farm,animals,nap,plains,plainsCombat,plainsDelta,plainsClassNotice,plainsFountain,plainsGear,plainsHud,plainsJobs,plainsParty,plainsPotions,plainsRoom,plainsSkills,plainsSignature,plainsToken,plainsVisits}.ts"
+        "shared/{world,worldPath,worldNotices,home,coins,ball,names,cafeGames,cafeReversi,cafeMancala,farm,animals,nap,plains,plainsCombat,plainsDelta,plainsClassNotice,plainsFountain,plainsGear,plainsHud,plainsJobs,plainsParty,plainsPotions,plainsRoom,plainsSkills,plainsSignature,plainsToken,plainsVisits}.ts",
+        "src/app/world-calendar.tsx",
+        "src/app/world-devotionals.tsx",
+        "src/app/world-praise.tsx",
+        "src/app/world.tsx",
+        "src/components/games/{GamesMenu,CoinCounter}.tsx",
+        "src/hooks/useNoSwipeBack.ts",
+        "src/hooks/useWorldOnline.ts",
+        "src/world/**",
+        "src/worldColours.ts"
       ],
-      "routes": ["/world", "/world?sheet=character", "/world?sheet=poke", "/world?sheet=arcade", "/world?preview=chat-older", "/world?preview=chat-start", "/world?preview=arcade-crowd", "/world?preview=garden-table", "/games", "/games/runner", "/games/flappy", "/games/glider", "/games/hop", "/games/chase", "/games/crossing", "/games/slicer", "/games/snakes", "/games/doubles", "/games/stack", "/world-calendar", "/world-praise", "/world-devotionals"],
-      "checks": ["farm-help-notices", "farm-animals", "farm-chat-over-prices", "chapel-pews", "arcade-podium", "arcade-cards", "arcade-party-games", "coins-podium", "rps-ask", "person-card", "backyard-chat", "world-chat-scroll", "world-chat-paging", "outfits", "eye-shapes", "character-camera", "steps-drag", "mahjong", "mahjong-landscape", "mahjong-landscape-option", "mahjong-landscape-popup", "mahjong-landscape-look", "world-fullscreen", "home-furniture", "world-idle-commits", "arcade-crowd", "garden-chairs", "world-nap", "fountain-aura", "wilfred-potions", "world-map-counts", "world-map-zoom", "world-map-gestures"],
-      "checkPrefixes": ["plains-"]
+      "routes": [
+        "/games",
+        "/games/chase",
+        "/games/crossing",
+        "/games/doubles",
+        "/games/flappy",
+        "/games/glider",
+        "/games/hop",
+        "/games/runner",
+        "/games/slicer",
+        "/games/snakes",
+        "/games/stack",
+        "/world",
+        "/world-calendar",
+        "/world-devotionals",
+        "/world-praise",
+        "/world?preview=arcade-crowd",
+        "/world?preview=chat-older",
+        "/world?preview=chat-start",
+        "/world?preview=garden-table",
+        "/world?sheet=arcade",
+        "/world?sheet=character",
+        "/world?sheet=poke"
+      ],
+      "checks": [
+        "arcade-cards",
+        "arcade-crowd",
+        "arcade-party-games",
+        "arcade-podium",
+        "backyard-chat",
+        "chapel-pews",
+        "character-camera",
+        "coins-podium",
+        "eye-shapes",
+        "farm-animals",
+        "farm-chat-over-prices",
+        "farm-help-notices",
+        "fountain-aura",
+        "garden-chairs",
+        "home-furniture",
+        "mahjong",
+        "mahjong-landscape",
+        "mahjong-landscape-look",
+        "mahjong-landscape-option",
+        "mahjong-landscape-popup",
+        "outfits",
+        "person-card",
+        "rps-ask",
+        "steps-drag",
+        "wilfred-potions",
+        "world-chat-paging",
+        "world-chat-scroll",
+        "world-fullscreen",
+        "world-idle-commits",
+        "world-map-counts",
+        "world-map-gestures",
+        "world-map-zoom",
+        "world-nap"
+      ],
+      "checkPrefixes": [
+        "plains-"
+      ]
     },
     "plains": {
-      "narrows": ["world"],
+      "narrows": [
+        "world"
+      ],
       "files": [
-        "src/app/e2e-plains-dark.tsx",
-        "src/world/plains/**",
         "assets/images/plains/**",
         "convex/plains*.ts",
         "plains-server/**",
-        "shared/plains*.ts"
+        "shared/plains*.ts",
+        "src/app/e2e-plains-dark.tsx",
+        "src/world/plains/**"
       ],
-      "routes": ["/world", "/world?sheet=character"],
-      "checks": ["person-card", "fountain-aura", "wilfred-potions", "world-map-counts", "world-map-zoom", "world-map-gestures"],
-      "checkPrefixes": ["plains-"]
+      "routes": [
+        "/world",
+        "/world?sheet=character"
+      ],
+      "checks": [
+        "fountain-aura",
+        "person-card",
+        "wilfred-potions",
+        "world-map-counts",
+        "world-map-gestures",
+        "world-map-zoom"
+      ],
+      "checkPrefixes": [
+        "plains-"
+      ]
     },
     "mahjong": {
       "files": [
-        "shared/mahjong/**",
         "convex/{mahjong,mahjongData}.ts",
+        "shared/mahjong/**",
         "src/world/mahjong/**"
       ],
-      "routes": ["/world", "/world?sheet=arcade"],
-      "checks": ["mahjong", "mahjong-landscape", "mahjong-landscape-option", "mahjong-landscape-popup", "mahjong-landscape-look"]
+      "routes": [
+        "/world",
+        "/world?sheet=arcade"
+      ],
+      "checks": [
+        "mahjong",
+        "mahjong-landscape",
+        "mahjong-landscape-look",
+        "mahjong-landscape-option",
+        "mahjong-landscape-popup"
+      ]
     },
     "devotionals": {
       "files": [
+        "convex/{devotionals,devotionalGroups,devotionalGroupData}.ts",
+        "shared/{bible,devotionals,devotionalStore,devotionalGroups,devotionalEditor,devotionalAutosave}.ts",
         "src/app/(tabs)/devotionals.tsx",
         "src/app/devotionals/**",
         "src/components/devotionals/**",
-        "src/lib/devotionalStorage.ts",
-        "convex/{devotionals,devotionalGroups,devotionalGroupData}.ts",
-        "shared/{bible,devotionals,devotionalStore,devotionalGroups,devotionalEditor,devotionalAutosave}.ts"
+        "src/lib/devotionalStorage.ts"
       ],
-      "routes": ["/devotionals", "/devotionals?tab=groups", "/devotionals/groups/{devotionalGroupId}", "/devotionals/{devotionalDate}", "/devotionals/{devotionalEmptyDate}", "/devotionals/{devotionalMultiDate}"],
-      "checks": ["passage-picker-close", "passage-multi", "devotional-invite"]
+      "routes": [
+        "/devotionals",
+        "/devotionals/groups/{devotionalGroupId}",
+        "/devotionals/{devotionalDate}",
+        "/devotionals/{devotionalEmptyDate}",
+        "/devotionals/{devotionalMultiDate}",
+        "/devotionals?tab=groups"
+      ],
+      "checks": [
+        "devotional-invite",
+        "passage-multi",
+        "passage-picker-close"
+      ]
     },
     "app-update": {
-      "files": ["scripts/verify/checks/update-blocker.*"],
-      "routes": ["/calendar"],
-      "checks": ["update-blocker"]
+      "files": [
+        "scripts/verify/checks/update-blocker.*"
+      ],
+      "routes": [
+        "/calendar"
+      ],
+      "checks": [
+        "update-blocker"
+      ]
     }
   },
-  "nativeFiles": ["**/*.native.ts", "**/*.native.tsx", "**/*.ios.ts", "**/*.ios.tsx", "src/hooks/useNoSwipeBack.ts"],
-  "fullOnlyRoutes": ["/checkin/not-a-real-link", "/no-such-page"]
+  "nativeFiles": [
+    "**/*.ios.ts",
+    "**/*.ios.tsx",
+    "**/*.native.ts",
+    "**/*.native.tsx",
+    "src/hooks/useNoSwipeBack.ts"
+  ],
+  "fullOnlyRoutes": [
+    "/checkin/not-a-real-link",
+    "/no-such-page"
+  ]
 }

@@ -1,0 +1,81 @@
+appId: au.org.sow.theshed
+---
+# A game in progress survives iOS closing the app in the background: the next
+# start, a cold one, lands straight back in it. Stack: a run under way opens
+# paused. Café Games against Bot: the board opens with both moves and Bot.
+# Each is left at the end, so nothing is kept for the next check.
+- openLink: "theshedmobile://games"
+- extendedWaitUntil:
+    visible:
+      id: games-open-runner
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 5000
+- openLink: "theshedmobile://games/stack"
+- extendedWaitUntil:
+    visible: "Tap to start"
+    timeout: 30000
+- tapOn:
+    id: game-play-area
+    retryTapIfNoChange: false
+    waitToSettleTimeoutMs: 100
+- extendedWaitUntil:
+    notVisible: "Tap to start"
+    timeout: 5000
+- takeScreenshot: "${OUT}/check-kept-stack-playing"
+# To the Home Screen (where the run is saved), then iOS closes the app.
+- pressKey: Home
+- stopApp
+- openLink: ${DEV_CLIENT_URL}
+- extendedWaitUntil:
+    visible: "Game paused"
+    timeout: 120000
+# The card over a run carried on (the score behind it is hidden from
+# accessibility while it's up), not a new run's start card.
+- assertVisible: "Leave game"
+- assertNotVisible: "Tap to start"
+- takeScreenshot: "${OUT}/check-kept-stack-cold-start"
+- tapOn: "Leave game"
+- extendedWaitUntil:
+    notVisible: "Game paused"
+    timeout: 5000
+# Café Games against Bot.
+- openLink: "theshedmobile://games/cafe"
+- extendedWaitUntil:
+    visible:
+      id: cafe-local-vs-bot
+    timeout: 20000
+- tapOn:
+    id: cafe-local-vs-bot
+- tapOn:
+    id: cafe-local-ticTacToe
+- extendedWaitUntil:
+    visible:
+      id: cafe-cell-4
+    timeout: 10000
+- tapOn:
+    id: cafe-cell-4
+- extendedWaitUntil:
+    visible: ".*theirs.*"
+    timeout: 10000
+- takeScreenshot: "${OUT}/check-kept-cafe-playing"
+- pressKey: Home
+- stopApp
+- openLink: ${DEV_CLIENT_URL}
+- extendedWaitUntil:
+    visible:
+      id: cafe-board-ticTacToe
+    timeout: 120000
+- assertVisible: "Row 2, column 2, yours"
+- assertVisible: ".*theirs.*"
+- assertVisible:
+    id: cafe-local-name-b
+    text: "Bot"
+- takeScreenshot: "${OUT}/check-kept-cafe-cold-start"
+# Leave the game, then the Café.
+- tapOn: "Go back"
+- tapOn: "Leave"
+- extendedWaitUntil:
+    visible:
+      id: cafe-local-picker-card
+    timeout: 5000

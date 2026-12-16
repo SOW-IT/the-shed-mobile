@@ -8,6 +8,31 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.169] - 2026-12-17
+
+### Changed
+- The verify map (`scripts/verify/feature-map.json`) keeps one name to a line, sorted, so two PRs adding to the same area merge without a conflict. `node scripts/feature-map-tidy.mjs` lays it out; a unit test fails until it is.
+- Verify web splits its checks by timings measured on 14-17 Dec, and `node scripts/check-seconds.mjs --days 3 --write` measures them again from recent runs.
+
+### Fixed
+- The World chat paging check no longer fails when someone says something while it scrolls back: it counts only the earlier lines that come in above.
+
+## [2.17.168] - 2026-12-17
+
+### Added
+- The Metro 4, "The Terminus" (Lv. 73-75), through a new gate on The Metro 3's south-east platform: clockwork porters that wind down after every third charge, fuse sprites whose shock jumps to anyone near, and three new quests.
+- The Runaway Engine, The Metro 4's boss: it laps a loop of track round the old booking hall, venting at each corner and throwing coal. Throw a lever as it comes and it runs into a buffer stop, dazed and taking double damage. It drops Railsteel armour and Lv. 70 weapons, and the Engineer's plate, a Lv. 75 body armour only it gives.
+- The Metro 4 on the World map, at the west end of The Metro's panel, with its teleport from Lv. 73.
+
+## [2.17.167] - 2026-12-17
+
+### Fixed
+- An update no longer restarts the app in the middle of a game. While any arcade game, Café Games table, Guess! or Spot On is open (playing, paused, between turns, on its start or game-over card) the update waits, and a small "Update ready: applies when you leave the game" note says so; it applies once you leave the game.
+- A game in progress is kept on the phone, so nothing the app does to itself loses it: after an update's restart, iOS closing the app in the background, or a crash, the app opens straight back into the game, paused, with its score, turn and timer where they were. Café Games against Bot keeps its board, and Spot On opens a turn kept on its secret on passing the phone again.
+- After half an hour or more in the background, an open game no longer holds an update back: it's saved first, and carries on after the restart.
+- A game at a café table in the World comes back too: if iOS closes the app, or it restarts for an update, opening it again within a couple of minutes goes straight back to the World and the same table and game.
+- An arcade run kept under an older version of its game (one with a new leaderboard) isn't carried on, so a run on the old rules can't finish on the new board.
+
 ## [2.17.166] - 2026-12-16
 
 ### Changed

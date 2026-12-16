@@ -71,7 +71,7 @@ const wait = (field: Field, ms: number) => {
 describe("The Metro 3, \"The Depot\" (docs/plains/plans/metro.md, build plan, 3)", () => {
   test("in from The Metro 2's east gate on its west, Lv. 70-73, teleport from Lv. 70; you arrive on open ground off the line", () => {
     expect(PLAINS.metro2.portals.find((p) => p.to === "metro3")).toMatchObject({ side: "E", title: "The Metro 3" });
-    expect(PLAINS.metro3.portals).toEqual([expect.objectContaining({ to: "metro2", side: "W", title: "The Metro 2" })]);
+    expect(PLAINS.metro3.portals).toEqual([expect.objectContaining({ to: "metro2", side: "W", title: "The Metro 2" }), expect.objectContaining({ to: "metro4", side: "E", title: "The Metro 4" })]);
     expect(recommendedLabel("metro3")).toBe("Lv. 70-73");
     expect(levelToEnter("metro3")).toBe(70);
     for (const [map, from] of [["metro3", "metro2"], ["metro2", "metro3"]] as const) {

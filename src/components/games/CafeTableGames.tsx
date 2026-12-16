@@ -18,6 +18,7 @@ import {
   playLocal,
   previewGame,
   rematchLocal,
+  restoreLocal,
   restoreNames,
   shownNames,
   startLocal,
@@ -31,6 +32,19 @@ import { CafeBoardView } from "./cafe/CafeBoards";
 import { GameGlyph, GameTiles, SideToken, useTurnColours } from "./cafe/CafeParts";
 import { useCafeTheme } from "./cafe/cafeTheme";
 import { type BackGuard, useLeaveAsk } from "./useLeaveAsk";
+import { useRestartHold } from "@/hooks/useRestartHold";
+import { dropKept, readKept } from "@/lib/games/keptGameStore";
+import { useKeepGame } from "./useKeptGame";
+import { UpdateWaitingNote } from "./UpdateWaitingNote";
+
+/** The game kept on the phone when the app last closed mid-game (keptGame.ts), if it can carry on. */
+const keptTable = (): LocalCafeGame | null => {
+  const kept = readKept("cafe");
+  if (!kept) return null;
+  const game = restoreLocal(kept.state);
+  if (!game) dropKept("cafe");
+  return game;
+};
 
 const namesStore = storedValue<LocalNames>({
   key: "cafeTableNames",
@@ -302,11 +316,17 @@ const Opponent = ({ vsBot, onChange }: { vsBot: boolean; onChange: (vsBot: boole
 export const CafeTableGames = ({ onExit, guard, preview }: { onExit: () => void; guard?: BackGuard; preview?: string }) => {
   const c = useCafeTheme();
   const [saved, setNames] = useNames();
-  const [game, setGame] = useState<LocalCafeGame | null>(() => previewGame(preview));
+  // A preview for the checks, or the game being played when the app last
+  // closed (an update's restart, iOS closing it in the background).
+  const [game, setGame] = useState<LocalCafeGame | null>(() => (preview ? previewGame(preview) : keptTable()));
   const [vsBot, setVsBot] = useState(() => game?.bot !== undefined);
   const [round, setRound] = useState(0);
   const leaveAsk = useLeaveAsk(guard);
   useBot(game, setGame, useReducedMotion());
+  // An update waits for the Café to be left, and a game being played is
+  // kept on the phone, so nothing the app does to itself ends it.
+  useRestartHold(true, { game: true });
+  useKeepGame("cafe", preview === undefined && game && game.winner === null ? game : null);
   const names = shownNames(game ?? (vsBot ? { bot: "b" } : null), saved);
   const rename = (side: Side, name: string) => setNames({ ...saved, [side]: name });
   const pick = (kind: string) => {
@@ -319,6 +339,7 @@ export const CafeTableGames = ({ onExit, guard, preview }: { onExit: () => void;
     else onExit();
   };
   return (
+    <>
     <Screen title="Café Games" onBack={leaveAsk.ask} maxWidth={480}>
       <ConfirmDialog
         visible={leaveAsk.asking}
@@ -355,6 +376,8 @@ export const CafeTableGames = ({ onExit, guard, preview }: { onExit: () => void;
         </View>
       )}
     </Screen>
+    <UpdateWaitingNote />
+    </>
   );
 };
 

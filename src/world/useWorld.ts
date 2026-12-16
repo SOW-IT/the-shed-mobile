@@ -36,6 +36,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Job } from "@shared/plainsJobs";
 import { api } from "../../convex/_generated/api";
 import { useHeldValue } from "@/hooks/useHeldValue";
+import { restartStarted } from "@/lib/restartHold";
 import { fillLoading, useDormant } from "./dormant";
 import { blendIn, headFor, rebaseLocalWalk, type LocalWalk } from "./blend";
 import { nextClockOffset, type ClockOffset } from "./clockSync";
@@ -391,6 +392,9 @@ export const useWorld = (
       if (timer.current) clearTimeout(timer.current);
       timer.current = null;
       counts.leave++;
+      // The app restarting for an update hasn't left: it comes straight back
+      // as the same member, at the same café table (keptGame.ts, "world-cafe").
+      if (restartStarted()) return;
       leaveM({}).catch(() => undefined);
     };
   }, [enabled, rejoin, joinM, leaveM, heard, trips]);

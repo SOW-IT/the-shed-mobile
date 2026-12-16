@@ -37,6 +37,7 @@ const AREA_DROP: Record<PlainsMap, 1 | 2 | null> = {
   metro1: 2,
   metro2: 2,
   metro3: 2,
+  metro4: 2,
 };
 
 /**
@@ -166,6 +167,9 @@ const QUEST_COINS: Record<string, readonly [before10Dec: number, before15Dec: nu
   "leap-of-faith": [29, 20, 14],
   "off-the-rails": [30, 21, 14],
   "shunting-yard": [31, 21, 14],
+  "lost-luggage": [32, 22, 15],
+  "blown-fuse": [32, 22, 15],
+  "end-of-the-road": [32, 22, 15],
 };
 
 describe("Plains coins (Daniel, 10 and 15 Dec 2026)", () => {
@@ -222,11 +226,11 @@ describe("Plains coins (Daniel, 10 and 15 Dec 2026)", () => {
     expect(QUEST_IDS.filter((id) => QUESTS[id].coins === 0)).toEqual(["snail-trouble", "feeling-blue", "stumped"]);
     const total = (at: 1 | 2) => QUEST_IDS.reduce((sum, id) => sum + QUEST_COINS[id][at], 0);
     // 684 and 446 at the cut (#971), with The Metro 1's three since (52 and 35), 15 Dec's eighteen fourth and fifth
-    // quests (304 and 205), The Metro 2's three (55 and 37) and The Metro 3's (62 and 42).
-    expect([total(1), total(2)]).toEqual([684 + 52 + 304 + 55 + 62, 446 + 35 + 205 + 37 + 42]);
-    // Paid now: the 446 + 35 + 37 + 42 of the first three on every signpost, less the 25 the spread rounds away. More quests,
+    // quests (304 and 205), The Metro 2's three (55 and 37), The Metro 3's (62 and 42) and The Metro 4's (66 and 45).
+    expect([total(1), total(2)]).toEqual([684 + 52 + 304 + 55 + 62 + 66, 446 + 35 + 205 + 37 + 42 + 45]);
+    // Paid now: the 446 + 35 + 37 + 42 + 45 of the first three on every signpost, less the 25 the spread rounds away. More quests,
     // no more coins.
-    expect(QUEST_IDS.reduce((sum, id) => sum + QUESTS[id].coins, 0)).toBe(446 + 35 + 37 + 42 - 25);
+    expect(QUEST_IDS.reduce((sum, id) => sum + QUESTS[id].coins, 0)).toBe(446 + 35 + 37 + 42 + 45 - 25);
     expect(CLASS_QUEST_COINS).toBe(questCoinCut(17));
     expect(CLASS_QUEST_COINS).toBe(11);
   });
