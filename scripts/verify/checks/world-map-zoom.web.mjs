@@ -117,7 +117,12 @@ try {
   const notice = page.getByTestId("world-map-notice");
   await notice.waitFor();
   await expect(page, "zoomed out, tapping the locked Forest 1 says what level it needs", ((await notice.textContent()) ?? "").includes("Reach Lv. 9 to go to The Forest 1."));
-  // The Metro has spots since its panel (Daniel, 16 Dec 2026), with the usual level rule.
+  // The Metro has spots since its panel (Daniel, 16 Dec 2026), with the usual level rule. From the whole map again: on a
+  // loaded Mac the taps before it once zoomed the map in, as a double tap, and panned its panel off screen (16 Dec).
+  if (await page.getByTestId("world-map-fit").isEnabled()) {
+    await page.getByTestId("world-map-fit").click();
+    await scaleBecomes(page, "fit");
+  }
   await page.getByTestId("world-map-spot-metro1").click();
   const metroNotice = page.getByTestId("world-map-notice").filter({ hasText: "Reach Lv. 65 to go to The Metro 1." });
   await expect(page, "zoomed out, tapping The Metro 1 in its panel says it needs Lv. 65", metroNotice.waitFor({ timeout: 5_000 }).then(() => true, () => false));
