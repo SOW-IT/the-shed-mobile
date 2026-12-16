@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.165] - 2026-12-16
+
+### Changed
+- Spot On: the dial stays in one place on every screen of a turn, centred on the screen. Headings, names and scores sit in a band above it, and the scale's words, notes and buttons sit in a band below it. Long text wraps or shrinks within its band and never moves the dial.
+
 ## [2.17.164] - 2026-12-16
 
 ### Changed
