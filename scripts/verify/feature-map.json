@@ -647,13 +647,20 @@
       ]
     },
     "games-kept": {
-      "narrows": ["games"],
-      "files": [
-        "src/lib/games/keptGame*.ts",
-        "src/components/games/{useKeptGame,ReopenKeptGame,UpdateWaitingNote}.ts*"
+      "narrows": [
+        "games"
       ],
-      "routes": ["/games/stack", "/games/cafe"],
-      "checks": ["games-keep-progress"]
+      "files": [
+        "src/components/games/{useKeptGame,ReopenKeptGame,UpdateWaitingNote}.ts*",
+        "src/lib/games/keptGame*.ts"
+      ],
+      "routes": [
+        "/games/cafe",
+        "/games/stack"
+      ],
+      "checks": [
+        "games-keep-progress"
+      ]
     },
     "games-stack": {
       "narrows": [
