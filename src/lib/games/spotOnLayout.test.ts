@@ -31,17 +31,29 @@ describe("Spot On's turn layout", () => {
 
   it("keeps A's size: never past the 170 radius, however wide the window", () => {
     expect(dialRadius(1400)).toBe(DIAL_MAX_RADIUS);
-    expect(turnLayout({ width: 1440, height: 900 }, { top: 0, bottom: 0 }).dial.width).toBe(520);
+    // The dial's box is as wide as A's dial and its bezel, centred in the 520 column.
+    expect(turnLayout({ width: 1440, height: 900 }, { top: 0, bottom: 0 }).dial.width).toBe(2 * (DIAL_MAX_RADIUS + 8));
     expect(dialHeight(520)).toBe(14 + 6 + DIAL_MAX_RADIUS + 2);
   });
 
-  it("keeps the dial clear of the bar and the home bar on a screen too short to centre it", () => {
-    // A phone's browser turned sideways: the dial goes just under the bar, and the bands (scrolling) take what's left.
-    const { bar, top, dial, bottom } = turnLayout({ width: 844, height: 390 }, { top: 0, bottom: 0 });
-    expect(dial.top).toBeGreaterThanOrEqual(bar.top + bar.height);
-    expect(top.height).toBeGreaterThanOrEqual(0);
-    expect(bottom.top).toBeGreaterThanOrEqual(dial.top + dial.height);
-    expect(bottom.top + bottom.height).toBeLessThanOrEqual(390);
+  for (const [name, screen] of Object.entries({ "a phone's browser sideways": { width: 844, height: 390 }, "a small phone's browser sideways": { width: 568, height: 320 } }))
+    it(`keeps a usable band above and below the dial on ${name}, drawing the dial smaller if it must`, () => {
+      const { bar, top, dial, bottom } = turnLayout(screen, { top: 0, bottom: 0 });
+      // A line of heading above, a button below: never a band of nothing (CodeRabbit on #982: 568x320 left the top band 0 high).
+      expect(top.top).toBeGreaterThanOrEqual(bar.top + bar.height);
+      expect(top.height).toBeGreaterThanOrEqual(60);
+      expect(bottom.height).toBeGreaterThanOrEqual(80);
+      expect(top.top + top.height).toBeLessThanOrEqual(dial.top);
+      expect(bottom.top).toBeGreaterThanOrEqual(dial.top + dial.height);
+      expect(bottom.top + bottom.height).toBeLessThanOrEqual(screen.height);
+      // The dial drawn in its box: the box's height is the drawing's, and it stays centred across.
+      expect(dial.height).toBe(dialHeight(dial.width));
+      expect(Math.abs(dial.left + dial.width / 2 - screen.width / 2)).toBeLessThanOrEqual(0.5);
+      expect(dialRadius(dial.width)).toBeLessThan(DIAL_MAX_RADIUS);
+    });
+
+  it("draws A's size wherever the screen holds it", () => {
+    for (const { screen, insets } of Object.values(SCREENS)) expect(dialRadius(turnLayout(screen, insets).dial.width)).toBe(dialRadius(Math.min(screen.width, 560) - 40));
     // Tall enough to centre: centred, whatever the insets.
     const pro = turnLayout({ width: 402, height: 874 }, { top: 62, bottom: 34 });
     expect(pro.dial.top + wheelMiddle(pro.dial.width)).toBe(437);

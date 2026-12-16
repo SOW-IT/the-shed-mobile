@@ -36,6 +36,15 @@ const BAR_HEIGHT = 44;
 const BAND_GAP = 8;
 /** The gap under the bottom band, above the safe area's foot. */
 const FOOT_GAP = 16;
+/**
+ * The least each band keeps, however short the screen: a line of heading
+ * above, and a button (with the scale's words scrolled past) below. Where the
+ * screen can't hold these round A's size, the dial is drawn smaller instead.
+ */
+const TOP_MIN = 60;
+const BOTTOM_MIN = 80;
+/** The smallest the dial is drawn on a very short screen. */
+const RADIUS_MIN = 60;
 
 export type Box = { left: number; top: number; width: number; height: number };
 
@@ -46,23 +55,30 @@ type TurnLayout = { bar: Box; top: Box; dial: Box; bottom: Box };
  * the bar and the top band above the dial, the bottom band under it. The
  * wheel you see (the bezel's top to the hub's line, not the room above it
  * for the hold's ring) is centred on the screen's own middle, a whole number
- * of pixels down; only if that would put the dial under the bar or the home
- * bar does it move just far enough to clear them.
+ * of pixels down; only if that would leave a band less than its least
+ * (TOP_MIN, BOTTOM_MIN) does it move just far enough to keep them, and if the
+ * screen is too short even for that, the dial is drawn smaller. All from the
+ * screen alone, never the step.
  */
 export const turnLayout = (screen: { width: number; height: number }, insets: { top: number; bottom: number }): TurnLayout => {
   const width = Math.max(0, Math.min(screen.width, TURN_MAX_WIDTH) - TURN_SIDE * 2);
   const left = Math.round((screen.width - width) / 2);
-  const dialH = dialHeight(width);
   const bar = { left, top: insets.top + BAR_GAP, width, height: BAR_HEIGHT };
   const topStart = bar.top + bar.height + BAND_GAP;
-  const centred = Math.round(screen.height / 2 - wheelMiddle(width));
-  const lowest = screen.height - insets.bottom - FOOT_GAP - BAND_GAP - dialH;
-  const dialTop = Math.max(topStart, Math.min(centred, lowest));
+  const highest = topStart + TOP_MIN;
+  const footLine = screen.height - insets.bottom - FOOT_GAP - BAND_GAP - BOTTOM_MIN;
+  // The room the dial has between the bands' least; a box narrow enough that the dial drawn in it fits that room.
+  const room = footLine - highest;
+  const radius = Math.max(RADIUS_MIN, Math.min(dialRadius(width), room - DIAL_TOP - DIAL_BEZEL - 2));
+  const dialW = Math.min(width, 2 * (radius + DIAL_BEZEL + 2));
+  const dialH = dialHeight(dialW);
+  const centred = Math.round(screen.height / 2 - wheelMiddle(dialW));
+  const dialTop = Math.max(highest, Math.min(centred, footLine - dialH));
   const bottomStart = dialTop + dialH + BAND_GAP;
   return {
     bar,
     top: { left, top: topStart, width, height: Math.max(0, dialTop - topStart) },
-    dial: { left, top: dialTop, width, height: dialH },
+    dial: { left: Math.round((screen.width - dialW) / 2), top: dialTop, width: dialW, height: dialH },
     bottom: { left, top: bottomStart, width, height: Math.max(0, screen.height - insets.bottom - FOOT_GAP - bottomStart) },
   };
 };

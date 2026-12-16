@@ -448,6 +448,8 @@ const SIZES = [
   { name: "smallest", viewport: { width: 320, height: 568 }, overflows: true },
   // Too short to centre: the dial sits just under the bar, and both bands scroll.
   { name: "sideways", viewport: { width: 844, height: 390 }, overflows: true, centred: false },
+  // Shorter still: the dial is drawn smaller so both bands keep room for a heading and a button.
+  { name: "sideways-small", viewport: { width: 568, height: 320 }, overflows: true, centred: false },
 ];
 for (const { name, viewport, overflows, centred = true } of SIZES) {
   await run(`fixed-${name}`, { viewport }, async (page) => {
@@ -545,7 +547,7 @@ for (const error of pageErrors) failures.push(`page error: ${error}`);
 for (const failure of failures) console.log(`✘ ${failure}`);
 console.log(
   failures.length === 0
-    ? "Spot On: the dial holds still, centred, on every screen of a turn (pass, new scale, secret, hidden, turned, held, locked, call, reveal, next pass) on a small and a large phone, the smallest, a narrow and a wide window and one turned sideways (bands scrolling in their own boxes, the close button and dial still taking taps); the row opens it; one player can't start; a turn goes pass, secret, then straight to the dial (turned) with the clue banner, Lock it in held 3 seconds (let go early, it asks again; a touch hold runs through the long press's contextmenu; a screen reader's click locks), reveal; a new scale once; leaving asks; Teams mode switches teams, calls left or right, scores a lap to a winner, and the bonus off skips the call."
+    ? "Spot On: the dial holds still, centred, on every screen of a turn (pass, new scale, secret, hidden, turned, held, locked, call, reveal, next pass) on a small and a large phone, the smallest, a narrow and a wide window and two turned sideways (bands scrolling in their own boxes, the close button and dial still taking taps); the row opens it; one player can't start; a turn goes pass, secret, then straight to the dial (turned) with the clue banner, Lock it in held 3 seconds (let go early, it asks again; a touch hold runs through the long press's contextmenu; a screen reader's click locks), reveal; a new scale once; leaving asks; Teams mode switches teams, calls left or right, scores a lap to a winner, and the bonus off skips the call."
     : `${failures.length} check(s) failed.`
 );
 process.exit(failures.length === 0 ? 0 : 1);
