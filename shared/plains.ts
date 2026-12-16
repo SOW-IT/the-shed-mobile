@@ -263,6 +263,8 @@ export type MoveSpec = {
   high?: number;
   /** A dive that stoops (the eagle): it holds its height most of the way, then drops steeply onto the mark. */
   stoop?: boolean;
+  /** The vulture banks the other way and brakes as it rakes the mark. */
+  glide?: { radius: number; pace: number };
   /**
    * A dive's zig-zag circle (the bat): every `everyMs` it turns back the other way round whoever it circles, and its
    * distance from them swings `depth` either side of its orbit. It heads for a spot `lead` radians along its circle, so
@@ -744,7 +746,7 @@ export const MONSTERS: Record<MonsterKind, MonsterSpec> = {
     chaseSpeed: WALK_SPEED * 0.85,
     spoil: { id: "bat-wing", chance: 0.025 },
     gait: "hop",
-    move: { kind: "dive", windupMs: MOVE_WINDUP_MS, flightMs: 250, gapMs: { min: 2000, max: 3200 }, triggerRange: 4.5, reach: 4.5, radius: 1.0, damage: { min: 61, max: 69 }, knockback: 0.8, lowMs: 1300, high: 1.5, weave: { depth: 0.6, everyMs: 800, lead: 0.5 }, retreat: { ms: 700, pace: 1.8 } },
+    move: { kind: "dive", windupMs: MOVE_WINDUP_MS, flightMs: 250, gapMs: { min: 2000, max: 3200 }, triggerRange: 4.5, reach: 4.5, radius: 1.0, damage: { min: 61, max: 69 }, knockback: 0.8, lowMs: 1300, high: 1.5, weave: { depth: 0.36, everyMs: 1050, lead: 0.5 }, retreat: { ms: 700, pace: 1.8 } },
   },
   skeleton: {
     name: "Skeleton",
@@ -908,7 +910,7 @@ export const MONSTERS: Record<MonsterKind, MonsterSpec> = {
     gait: "wiggle",
     move: { kind: "burrow", windupMs: 1000, flightMs: 500, gapMs: { min: 3500, max: 5500 }, triggerRange: 7, minRange: 2.5, reach: 7, radius: 1.3, damage: { min: 126, max: 142 }, knockback: 1.4 },
   },
-  // "Vultures (circle overhead, then dive like the hawk/eagle)": the hawk's dive, hitting harder and from further off.
+  // "Vultures (circle overhead, then dive like the hawk/eagle)": a broad reverse bank, then a braking rake.
   vulture: {
     name: "Vulture",
     plural: "vultures",
@@ -920,7 +922,7 @@ export const MONSTERS: Record<MonsterKind, MonsterSpec> = {
     chaseSpeed: WALK_SPEED * 0.9,
     spoil: { id: "vulture-talon", chance: 0.025 },
     gait: "hop",
-    move: { kind: "dive", windupMs: MOVE_WINDUP_MS, flightMs: 350, gapMs: { min: 2600, max: 4000 }, triggerRange: 6.5, reach: 6.5, radius: 1.1, damage: { min: 137, max: 154 }, knockback: 1.0, lowMs: 2200 },
+    move: { kind: "dive", windupMs: MOVE_WINDUP_MS, flightMs: 350, gapMs: { min: 2600, max: 4000 }, triggerRange: 6.5, reach: 6.5, radius: 1.1, damage: { min: 137, max: 154 }, knockback: 1.0, lowMs: 2200, high: 2.7, glide: { radius: 3.5, pace: 0.85 } },
   },
   // The Desert 3's boss: a thrash round itself up close, and from further off it burrows and bursts up under you, or
   // sends sand spouting up all round it. No hit stuns or pushes it.
@@ -1283,6 +1285,7 @@ export const gaitPace = (kind: MonsterKind, id: number, now: number) => {
   if (gait === "scuttle") return gaitPhase(SCUTTLE_MS, id, now) < SCUTTLE_ON ? 1 / SCUTTLE_ON : 0;
   if (gait === "inch") return gaitPhase(INCH_MS, id, now) < INCH_ON ? 1 / INCH_ON : 0;
   if (gait === "dart") return gaitPhase(DART_MS, id, now) < DART_ON ? 1 / DART_ON : 0;
+  if (gait === "flutter") return 1 + 0.45 * Math.sin(2 * Math.PI * gaitPhase(FLUTTER_MS, id, now));
   if (gait === "scurry") {
     const phase = gaitPhase(SCURRY_MS, id, now);
     return SCURRY_DASHES.some(([from, to]) => phase >= from && phase < to) ? 1 / SCURRY_ON : 0;
@@ -5031,7 +5034,10 @@ const stepMove = (field: Field, m: Monster, move: Move, spec: MoveSpec, events: 
   else if (field.now <= flyFrom) move.from = { x: m.x, z: m.z };
   if (runs && field.now >= flyFrom) {
     const was = { x: m.x, z: m.z };
-    const t = Math.min(1, (field.now - flyFrom) / spec.flightMs);
+    const elapsed = Math.min(1, (field.now - flyFrom) / spec.flightMs);
+    // Same telegraph and impact tick. The eagle gathers speed, the vulture flares to a stop.
+    // The bat drops low before a short burst through the middle of its skim.
+    const t = spec.stoop ? elapsed ** 2 : spec.glide ? elapsed * (2 - elapsed) : spec.weave ? elapsed ** 2 * (3 - 2 * elapsed) : elapsed;
     m.x = move.from.x + (move.to.x - move.from.x) * t;
     m.z = move.from.z + (move.to.z - move.from.z) * t;
     if (spec.kind === "charge") trample(field, m, was, move, spec, events);
@@ -5230,7 +5236,7 @@ const startMove = (field: Field, m: Monster, spec: MoveSpec, target: Spot & { id
   const dx = target.x - m.x;
   const dz = target.z - m.z;
   const distance = Math.hypot(dx, dz) || 1;
-  m.heading = Math.atan2(dx, dz);
+  if (!spec.weave) m.heading = Math.atan2(dx, dz);
   const runs = markShape(spec.kind) === "lane";
   const keep = keepOf(field, m);
   const ux = dx / distance;
@@ -5283,6 +5289,9 @@ export const hawkHeight = (m: Pick<Monster, "kind" | "aloftSince" | "move">, now
   const high = spec.high ?? HAWK_HIGH;
   if (m.move) {
     const flown = Math.max(0, Math.min(1, (now - m.move.at - spec.windupMs) / spec.flightMs));
+    // A bat folds low early and skims in. A vulture settles gradually while braking.
+    if (spec.weave) return high * (1 - flown) ** 3;
+    if (spec.glide) return high * (1 - flown) ** 2;
     // A stoop holds its height, then drops: steep at the end rather than a straight glide down.
     return high * (1 - (spec.stoop ? flown * flown * flown : flown));
   }
@@ -5298,6 +5307,13 @@ const land = (m: Monster) => {
 /** Lands, unless it is over a block: then it stays up, and `flies` brings it down at the nearest open ground. */
 const setDown = (field: Field, m: Monster) => {
   if (!isBlocked(PLAINS[field.map].layout, m)) land(m);
+};
+
+// Even a full reversal takes ten room steps. Use the shortest arc across ±π.
+const batHeading = (m: Monster, to: Spot, dt: number) => {
+  const diff = headingTo(m, to, m.heading) - m.heading;
+  const limit = 2 * Math.PI * dt;
+  return m.heading + clamp(Math.atan2(Math.sin(diff), Math.cos(diff)), -limit, limit);
 };
 
 const flies = (field: Field, m: Monster, spec: MoveSpec, target: Fighter | undefined, dt: number) => {
@@ -5356,7 +5372,7 @@ const flies = (field: Field, m: Monster, spec: MoveSpec, target: Fighter | undef
     return true;
   }
   const retreating = spec.retreat !== undefined && now - (m.aloftSince ?? now) < TAKEOFF_MS + spec.retreat.ms;
-  const speed = MONSTERS[m.kind].chaseSpeed * (retreating && spec.retreat ? spec.retreat.pace : 1);
+  const speed = MONSTERS[m.kind].chaseSpeed * (retreating && spec.retreat ? spec.retreat.pace : spec.glide?.pace ?? 1);
   const { orbit, turn } = orbitNow(spec, m.id, now);
   // A weaving flier heads for a spot well along its circle (`lead`, in radians), so each leg carries it round whoever
   // it circles rather than only in and out: with the lead a steady orbit uses, the in-and-out took most of each step
@@ -5364,7 +5380,11 @@ const flies = (field: Field, m: Monster, spec: MoveSpec, target: Fighter | undef
   const lead = spec.weave ? spec.weave.lead : (ORBIT_LEAD * speed * dt) / orbit;
   const angle = Math.atan2(m.x - target.x, m.z - target.z) + turn * lead;
   m.moving = true;
-  walkRound(m, orbitSpot(m, target, angle, orbit, field.map), speed * dt, field.map, true);
+  const spot = orbitSpot(m, target, angle, orbit, field.map);
+  if (spec.weave) {
+    const heading = batHeading(m, aroundTrees(m, spot, field.map), dt);
+    moveToward(m, { x: m.x + Math.sin(heading), z: m.z + Math.cos(heading) }, speed * dt, field.map, true);
+  } else walkRound(m, spot, speed * dt, field.map, true);
   return true;
 };
 
@@ -5374,6 +5394,7 @@ const flies = (field: Field, m: Monster, spec: MoveSpec, target: Fighter | undef
  * and the time, so it needs nothing stored and every flier weaves out of step with the others.
  */
 export const orbitNow = (spec: MoveSpec, id: number, now: number) => {
+  if (spec.glide) return { orbit: spec.glide.radius, turn: -1 };
   const orbit = spec.orbit ?? ORBIT_RADIUS;
   if (!spec.weave) return { orbit, turn: 1 };
   const leg = Math.floor(now / spec.weave.everyMs + id * 0.37);
@@ -5591,6 +5612,8 @@ const moveMonster = (field: Field, m: Monster, dt: number, events: FieldEvent[])
   const current = m.move ? moveSpecOf(m.kind, m.move.kind) : undefined;
   if (current && m.move) {
     if (current.kind === "throw") closeIn(field, m, target, dt);
+    // Face the fixed mark over the wind-up instead of snapping round on the first frame.
+    if (current.weave && field.now <= m.move.at + current.windupMs) m.heading = batHeading(m, m.move.to, dt);
     stepMove(field, m, m.move, current, events);
     return;
   }

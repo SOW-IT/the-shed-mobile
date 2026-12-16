@@ -88,7 +88,17 @@ const blend = <T extends Placed>(from: T | undefined, to: T, share: number, at: 
   // before the landing: keep the earlier snapshot's move, and let the mark and the coconut end it on their own clock
   // (CodeRabbit on #787).
   const kept = from?.move && !to.move && at < until ? { ...to, move: from.move, ...(from.aloftSince === undefined || moveOverBy(to, from.move, at) ? {} : { aloftSince: from.aloftSince }) } : to;
-  if (!from || Math.hypot(to.x - from.x, to.z - from.z) > JUMP) return kept;
+  if (!from) return kept;
+  if (Math.hypot(to.x - from.x, to.z - from.z) > JUMP) {
+    // A fast dive can cover more than JUMP between room updates. Blend only the same
+    // dive or its landing at the marked spot. Never extrapolate a burst past impact.
+    const dive = from.move as Move | undefined;
+    const next = to.move as Move | undefined;
+    if (share > 1 || dive?.kind !== "dive" || from.kind !== to.kind) return kept;
+    const continues = next?.kind === "dive" && next.at === dive.at;
+    const lands = !next && moveOverBy(to, dive, until) && Math.hypot(dive.to.x - to.x, dive.to.z - to.z) < 0.02;
+    if (!continues && !lands) return kept;
+  }
   return { ...kept, x: from.x + (to.x - from.x) * share, z: from.z + (to.z - from.z) * share };
 };
 

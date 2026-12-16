@@ -15,6 +15,20 @@ describe("drawing the room between its updates", () => {
     expect(sampleAt(buffer, monsters, 1175)[0].x).toBeCloseTo(1.75);
   });
 
+  test("a bat skims smoothly through 100 ms room updates at 60 fps, stopping at the mark", () => {
+    const dive = { kind: "dive" as const, at: 1000, from: { x: 4.5, z: 0 }, to: { x: 0, z: 0 } };
+    const bat = (x: number, landed = false): SeenMonster => ({ ...snail(7, x), kind: "bat", ...(landed ? { lowUntil: 3150 } : { move: dive, aloftSince: 100 }) });
+    const frames = [snap(1650, [bat(4.03)]), snap(1750, [bat(1.58)]), snap(1850, [bat(0, true)])];
+    const xs = Array.from({ length: 13 }, (_, i) => sampleAt(frames, monsters, 1650 + i * 1000 / 60)[0].x);
+    expect(xs[0]).toBe(4.03);
+    expect(xs.at(-1)).toBeCloseTo(0);
+    for (let i = 1; i < xs.length; i++) {
+      expect(xs[i - 1] - xs[i]).toBeGreaterThan(0);
+      expect(xs[i - 1] - xs[i]).toBeLessThan(0.42);
+    }
+    expect(sampleAt(frames, monsters, 1900)[0].x).toBe(0);
+  });
+
   test("past the newest update it carries on briefly, then holds", () => {
     expect(sampleAt(buffer, monsters, 1250)[0].x).toBeCloseTo(2.5);
     expect(sampleAt(buffer, monsters, 1200 + AHEAD_MAX_MS * 5)[0].x).toBeCloseTo(2 + AHEAD_MAX_MS / 100);

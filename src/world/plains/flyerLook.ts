@@ -9,14 +9,16 @@ import type { MonsterKind } from "@shared/plains";
  */
 type FlyerLook = { beatMs: number; depth: number; glideShare: number; flutter: number; hover: number; holdWings: boolean };
 
-/** The hawk's (and the vulture's): a steady beat, a gentle bob as it winds up. */
+/** The hawk's: a steady beat, a gentle bob as it winds up. */
 const HAWK_LOOK: FlyerLook = { beatMs: 45, depth: 0.075, glideShare: 0, flutter: 0, hover: 0.12, holdWings: false };
 
 const LOOKS: Partial<Record<MonsterKind, FlyerLook>> = {
   // Slow, deep beats between long glides; it hangs dead still as it winds up its stoop.
   eagle: { beatMs: 120, depth: 0.06, glideShare: 0.6, flutter: 0, hover: 0, holdWings: true },
-  // A fast, ragged flutter, bobbing all the time.
-  bat: { beatMs: 16, depth: 0.15, glideShare: 0, flutter: 0.12, hover: 0.05, holdWings: false },
+  // Long banks with a brief beat, then a shallow rocking hover before the rake.
+  vulture: { beatMs: 90, depth: 0.05, glideShare: 0.78, flutter: 0, hover: 0.06, holdWings: false },
+  // Quick shallow beats keep the bat readable through the reversal.
+  bat: { beatMs: 20, depth: 0.1, glideShare: 0, flutter: 0.085, hover: 0.03, holdWings: false },
 };
 
 /** A flier drawn still (no beat): its wings part-way down, as the beat used to start. */
