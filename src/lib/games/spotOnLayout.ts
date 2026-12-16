@@ -39,12 +39,12 @@ const FOOT_GAP = 16;
 /**
  * The least each band keeps, however short the screen: a line of heading
  * above, and a button (with the scale's words scrolled past) below. Where the
- * screen can't hold these round A's size, the dial is drawn smaller instead.
+ * screen can't hold these round A's size, the dial is drawn smaller instead
+ * (down to 280 px high; below about 250 the bar and the two bands alone fill
+ * the screen).
  */
 const TOP_MIN = 60;
 const BOTTOM_MIN = 80;
-/** The smallest the dial is drawn on a very short screen. */
-const RADIUS_MIN = 60;
 
 export type Box = { left: number; top: number; width: number; height: number };
 
@@ -69,7 +69,8 @@ export const turnLayout = (screen: { width: number; height: number }, insets: { 
   const footLine = screen.height - insets.bottom - FOOT_GAP - BAND_GAP - BOTTOM_MIN;
   // The room the dial has between the bands' least; a box narrow enough that the dial drawn in it fits that room.
   const room = footLine - highest;
-  const radius = Math.max(RADIUS_MIN, Math.min(dialRadius(width), room - DIAL_TOP - DIAL_BEZEL - 2));
+  // The bands' least always wins (a 60 px button needs its 80): on a screen shorter still, the dial only gets smaller. A radius of at least 1, as 0 means "not measured yet" to dialHeight.
+  const radius = Math.max(1, Math.min(dialRadius(width), room - DIAL_TOP - DIAL_BEZEL - 2));
   const dialW = Math.min(width, 2 * (radius + DIAL_BEZEL + 2));
   const dialH = dialHeight(dialW);
   const centred = Math.round(screen.height / 2 - wheelMiddle(dialW));

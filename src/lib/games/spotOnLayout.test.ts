@@ -36,7 +36,7 @@ describe("Spot On's turn layout", () => {
     expect(dialHeight(520)).toBe(14 + 6 + DIAL_MAX_RADIUS + 2);
   });
 
-  for (const [name, screen] of Object.entries({ "a phone's browser sideways": { width: 844, height: 390 }, "a small phone's browser sideways": { width: 568, height: 320 } }))
+  for (const [name, screen] of Object.entries({ "a phone's browser sideways": { width: 844, height: 390 }, "a small phone's browser sideways": { width: 568, height: 320 }, "a shorter window still": { width: 568, height: 280 } }))
     it(`keeps a usable band above and below the dial on ${name}, drawing the dial smaller if it must`, () => {
       const { bar, top, dial, bottom } = turnLayout(screen, { top: 0, bottom: 0 });
       // A line of heading above, a button below: never a band of nothing (CodeRabbit on #982: 568x320 left the top band 0 high).
