@@ -2434,7 +2434,9 @@ const Minimap = ({ frames, stage, bottomClear, map, box, onPress }: { frames: Fr
   if (!joined) return null;
   return (
     <Reanimated.View pointerEvents="box-none" style={[styles.minimapRow, { top, left, width: artWidth }, faded]} testID="plains-minimap">
-      <Pressable style={[styles.minimap, { width: artWidth, height: artHeight }]} accessibilityRole="button" accessibilityLabel="World map" onPress={onPress} testID="plains-minimap-board">
+      {/* Only the backing reaches under the island. Keep the art, dots, label and touch target in the safe rectangle. */}
+      {left > 0 ? <View pointerEvents="none" style={[styles.minimapEdge, { left: -left, width: left, height: artHeight }]} /> : null}
+      <Pressable style={[styles.minimap, left > 0 && styles.minimapJoined, { width: artWidth, height: artHeight }]} accessibilityRole="button" accessibilityLabel="World map" onPress={onPress} testID="plains-minimap-board">
         <Image source={FIELD_ART[map]} style={{ position: "absolute", left: 0, top: 0, width: artWidth, height: artHeight }} />
         <Reanimated.View style={[styles.minimapView, sight]} />
         {PLAINS[map].portals.map((p) => {
@@ -2587,6 +2589,8 @@ const styles = StyleSheet.create({
   gold: { color: colours.exp, fontSize: 14 },
   minimapRow: { position: "absolute", alignItems: "flex-start", gap: MINIMAP_GAP },
   minimap: { overflow: "hidden", borderRadius: 12, borderTopLeftRadius: 0, borderWidth: 2, borderColor: colours.rim, backgroundColor: colours.fieldSpot },
+  minimapEdge: { position: "absolute", top: 0, borderWidth: 2, borderRightWidth: 0, borderBottomLeftRadius: 12, borderColor: colours.rim, backgroundColor: colours.fieldSpot },
+  minimapJoined: { borderBottomLeftRadius: 0, borderLeftColor: colours.fieldSpot },
   minimapView: { position: "absolute", borderWidth: 1, borderColor: colours.ring, borderRadius: 2 },
   dotPortal: { position: "absolute", width: 9, height: 9, borderRadius: 5, backgroundColor: colours.portal, borderWidth: 1.5, borderColor: garden.ink },
   dotCrystal: { position: "absolute", width: 7, height: 7, transform: [{ rotate: "45deg" }], backgroundColor: colours.glow, borderWidth: 1, borderColor: garden.ink },

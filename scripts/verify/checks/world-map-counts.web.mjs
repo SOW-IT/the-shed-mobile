@@ -140,10 +140,11 @@ try {
   // Let the HUD finish resizing before measuring the board and the actual chat gap.
   for (const [width, expected] of [[622, 184], [650, 212], [900, 220]]) {
     await going.setViewportSize({ width, height: 430 });
-    await going.waitForFunction((stageWidth) => {
-      const buttons = document.querySelector('[data-testid="plains-chat-open"]');
-      return buttons && Math.abs(buttons.getBoundingClientRect().left - (stageWidth - 214)) < 1;
-    }, width);
+    // The right-anchored buttons move with CSS before React receives the new stage width.
+    await going.waitForFunction((boardWidth) => {
+      const board = document.querySelector('[data-testid="plains-minimap-board"]');
+      return board && Math.abs(board.getBoundingClientRect().width - boardWidth) < 1;
+    }, expected);
     const corner = await going.getByTestId("plains-minimap-board").evaluate((element) => {
       const board = element.getBoundingClientRect();
       const chat = document.querySelector('[data-testid="plains-chat"]').getBoundingClientRect();
