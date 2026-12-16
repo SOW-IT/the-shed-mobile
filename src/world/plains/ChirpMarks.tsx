@@ -11,7 +11,7 @@ const NEAR = 0.32;
 const GAP = 0.16;
 
 /**
- * A track cricket chirping (`chirpAge`): short arcs either side of its head, spreading out and fading over CHIRP_MS, as
+ * A track cricket chirping (`chirpAge`): short arcs either side of it, over its back, spreading out and fading over CHIRP_MS, as
  * sound is drawn in a comic. Drawn at `height` units up, over its head.
  */
 export const ChirpMarks = ({ cam, at, age, height }: { cam: PlainsCamera; at: Spot; age: number; height: number }) => {

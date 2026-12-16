@@ -3204,8 +3204,8 @@ The three things docs/plains/plans/metro.md agreed and the four map PRs left out
   (`doorsShut`): shut at 0.8 of PORTAL_STAND_MS, open again the moment nobody waits. Only the drawing changes; the
   room treats it as any gate. The stairs between The Desert 3 and The Metro 1 stay a gate. Stand-in art.
 - **The cricket's chirp.** `MonsterSpec.chirps` (the track cricket). Standing still, not mid-move and not dazed, it
-  chirps for CHIRP_MS (360) every CHIRP_EVERY_MS (1,500), each on its own beat from its id (`chirpAge`,
-  `src/world/plains/chirp.ts`): short arcs either side of its head (`ChirpMarks`). Drawn only; the room knows nothing
+  chirps for CHIRP_MS (450) every CHIRP_EVERY_MS (1,500), each on its own beat from its id (`chirpAge`,
+  `src/world/plains/chirp.ts`): short arcs either side of it, over its back (`ChirpMarks`). Drawn only; the room knows nothing
   of it.
 - **The moth's lamps.** The Metro 2's `lamps`, the twelve pools of `junction-light` (two rows of six over the platforms,
   clear of both lines with 2 units to loop round). The lamp moth is `drawnToLight`, as the cave wisp is: wandering, it

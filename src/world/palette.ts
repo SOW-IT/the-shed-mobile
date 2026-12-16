@@ -1062,7 +1062,7 @@ export const plains = {
   warCryShade: "rgba(120, 30, 10, 0.55)",
   /** A stunned monster's stars. */
   dazeStar: "#FFE066",
-  /** A track cricket's chirp: short arcs either side of its head. */
+  /** A track cricket's chirp: short arcs either side of it, over its back. */
   chirp: "#F4FFE0",
   /** A train's doors between Metro maps: the frame, the carriage behind, each door and its window. */
   doorFrame: "#2E3A44",

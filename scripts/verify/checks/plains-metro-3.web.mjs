@@ -148,7 +148,19 @@ try {
   await page.waitForFunction(() => window.seen.trains["0"] === undefined, null, { timeout: PASSES_WITHIN_MS }).catch(() => {});
 
   // A cricket chirping, standing between legs of its wander (nothing has struck one yet, so none chases).
-  const chirped = await page.getByTestId("plains-chirp").first().waitFor({ state: "attached", timeout: CHIRP_WITHIN_MS }).then(() => true).catch(() => false);
+  // On screen: one of its arcs inside the window, pictured at once (a chirp shows for under half a second).
+  const chirped = await page
+    .waitForFunction(
+      () =>
+        [...document.querySelectorAll('[data-testid="plains-chirp"] > div')].some((arc) => {
+          const box = arc.getBoundingClientRect();
+          return box.width > 0 && box.left >= 0 && box.top >= 0 && box.right <= window.innerWidth && box.bottom <= window.innerHeight;
+        }),
+      null,
+      { timeout: CHIRP_WITHIN_MS, polling: 50 },
+    )
+    .then(() => true)
+    .catch(() => false);
   await expect(page, "a track cricket chirped standing between leaps", chirped);
   if (chirped) await page.screenshot({ path: `${OUT}/plains-metro-3-chirp.png` });
 

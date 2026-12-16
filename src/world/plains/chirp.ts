@@ -2,7 +2,7 @@ import { MONSTERS } from "../../../shared/plains";
 import type { SeenMonster } from "../../../shared/plainsRoom";
 
 /** How long a chirp shows, and how often a track cricket chirps standing between leaps (docs/plains/plans/metro.md, "Monsters"). */
-export const CHIRP_MS = 360;
+export const CHIRP_MS = 450;
 export const CHIRP_EVERY_MS = 1500;
 /**
  * How far into a chirp a monster that chirps is at `now` (0 to CHIRP_MS), or null when it isn't chirping: only standing
