@@ -3,7 +3,10 @@
 // the seed last saw it (it isn't on the World map yet). Two lines crossing with a signal at each end of both, tunnel
 // rats and lamp moths about and a drain eel in each of the three grates; the eel by the first grate lunges out at the
 // Warrior standing beside it and slides back in; and a train on the north-south line, warned of and passing, then one
-// on the other line (they take turns). The run ends in The Metro 2, so the World keeps the fighter there for the next.
+// on the other line (they take turns). A lamp moth flutters in a loop round a platform lamp. Then through the train's
+// doors on the west gate, which close round the Warrior as it waits, to The Metro 1, and back through its doors (a Lv.
+// 68 Warrior can't go on to The Metro 3). The run ends in The Metro 2, so the World keeps the fighter there for the
+// next.
 import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
@@ -37,6 +40,18 @@ const BACK_IN_MS = 10_000;
 const OUT_OF_GRATE = 1;
 const IN_GRATE = 0.2;
 const DRINK_BELOW_HP = 500;
+/** A moth at a lamp loops round it LAMP_HOVER (2) out: within this of it all the while, watched this long. */
+const ROUND_A_LAMP = 2.4;
+const MOTH_WATCH_MS = 8_000;
+/** How far round its lamp it must go one way in that time (a loop is about 8 s at its pace): a quarter at least. */
+const MOTH_TURNS = Math.PI / 2;
+/** A moth this far from the Warrior isn't after it. */
+const MOTH_CLEAR = 6;
+/** The doors shut at 0.8 of a gate's 1.5 s wait: pictured this far in. */
+const DOORS_PICTURED_MS = 1_000;
+/** A gate's wait and the trip through. */
+const THROUGH_MS = 15_000;
+
 const POTION_KEY = "1";
 
 mkdirSync(OUT, { recursive: true });
@@ -53,6 +68,7 @@ const traceFrames = () => {
     seen.me = { x: frame.me.x, z: frame.me.z, hp: frame.me.hp, dead: frame.me.dead };
     seen.trains = frame.trains ?? {};
     seen.monsters = frame.monsters.map((m) => ({ id: m.id, kind: m.kind, x: m.x, z: m.z }));
+    seen.portalSince = frame.me.portalSince;
     for (const m of frame.monsters) if (!seen.kinds.includes(m.kind)) seen.kinds.push(m.kind);
   };
 };
@@ -168,6 +184,63 @@ try {
       await page.screenshot({ path: `${OUT}/plains-metro-2-train-across.png` });
     }
   }
+
+  // A lamp moth away from the Warrior, at a lamp: it goes round and round it, one way.
+  /** On by a step of the room's clock. */
+  const nextStep = async () => page.waitForFunction((t) => window.seen.now >= t, (await seen(page)).now + STEP_MS);
+  const near = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+  await expect(page, `The Metro 2 has twelve platform lamps (${ground.lamps.length})`, ground.lamps.length === 12);
+  const atLamp = async () => {
+    const now = await seen(page);
+    for (const moth of now.monsters.filter((m) => m.kind === "lamp-moth" && near(m, now.me) > MOTH_CLEAR)) {
+      const lamp = ground.lamps.find((l) => near(l, moth) <= ROUND_A_LAMP);
+      if (lamp) return { id: moth.id, lamp };
+    }
+    return null;
+  };
+  let watched = null;
+  for (let until = Date.now() + TRAIN_WITHIN_MS; !watched && Date.now() < until; ) {
+    watched = await atLamp();
+    if (!watched) await nextStep();
+  }
+  await expect(page, "a lamp moth came to a lamp away from the Warrior", watched !== null);
+  if (watched) {
+    const { lamp } = watched;
+    const angleOf = (m) => Math.atan2(m.x - lamp.x, m.z - lamp.z);
+    let was = null;
+    let turned = 0;
+    let strayed = false;
+    const until = (await seen(page)).now + MOTH_WATCH_MS;
+    while ((await seen(page)).now < until) {
+      const moth = (await seen(page)).monsters.find((m) => m.id === watched.id);
+      if (!moth) break;
+      if (near(moth, lamp) > ROUND_A_LAMP) strayed = true;
+      const angle = angleOf(moth);
+      if (was !== null) turned += Math.atan2(Math.sin(angle - was), Math.cos(angle - was));
+      was = angle;
+      await nextStep();
+    }
+    await expect(page, "the moth kept round its lamp", !strayed);
+    await expect(page, `the moth went round its lamp one way (${turned.toFixed(2)} rad)`, Math.abs(turned) >= MOTH_TURNS);
+    await page.screenshot({ path: `${OUT}/plains-metro-2-moth.png` });
+  }
+
+  // Through the train's doors on the west gate to The Metro 1, and back through The Metro 1's.
+  const through = async (to, name, from) => {
+    const gate = (await seen(page)).ground.gates.find((g) => g.to === to);
+    await expect(page, `the gate to ${name} is a train's doorway`, page.getByTestId("plains-train-doorway").first().isVisible());
+    await expect(page, `walked onto the doors to ${name}`, walkTo(page, gate, minusZ));
+    const closing = await page.getByTestId("plains-train-doors").waitFor({ state: "attached", timeout: 5_000 }).then(() => true).catch(() => false);
+    await expect(page, `the doors to ${name} closed round the Warrior as it waited`, closing);
+    const since = (await seen(page)).portalSince;
+    if (since !== null && since !== undefined) await page.waitForFunction((t) => window.seen.now >= t, since + DOORS_PICTURED_MS).catch(() => {});
+    await page.screenshot({ path: `${OUT}/plains-metro-2-doors-to-${to}.png` });
+    await page.getByTestId("plains-minimap").getByText(name, { exact: true }).waitFor({ timeout: THROUGH_MS });
+    // The room's frames are the new map's: its gates lead back.
+    await page.waitForFunction((map) => window.seen.ground?.gates?.some((g) => g.to === map), from);
+  };
+  await through("metro1", "The Metro 1", "metro2");
+  await through("metro2", "The Metro 2", "metro1");
   // Ends here, in The Metro 2, so the World keeps the fighter here for the next run.
 } catch (error) {
   failures.push(failureLine(error));
@@ -178,5 +251,5 @@ try {
 }
 
 for (const failure of failures) console.log(`✘ ${failure}`);
-console.log(failures.length === 0 ? "Plains metro 2: The Metro 2 has two crossing lines with their signals, rats, lamp moths and an eel in each of three drain grates; an eel lunges out at a Warrior beside its grate and slides back in; the two lines' trains take turns." : `${failures.length} check(s) failed.`);
+console.log(failures.length === 0 ? "Plains metro 2: The Metro 2 has two crossing lines with their signals, rats, lamp moths and an eel in each of three drain grates; an eel lunges out at a Warrior beside its grate and slides back in; the two lines' trains take turns; a moth loops round a lamp; the train's doors close round the Warrior to The Metro 1 and back." : `${failures.length} check(s) failed.`);
 process.exit(failures.length === 0 ? 0 : 1);

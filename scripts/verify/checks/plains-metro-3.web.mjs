@@ -2,7 +2,8 @@
 // The Metro 3 (docs/plains/plans/metro.md, build plan, 3): a Lv. 71 Warrior the World puts back in The Metro 3, where
 // the seed last saw it (it isn't on the World map yet). One live line with a signal at each end, a siding either side
 // with two carriages parked on each (solid), track crickets and rust centipedes about and a drain eel in each of the
-// four grates; a train on the line, warned of and passing; then a cricket leaps at the Warrior. The run ends in The
+// four grates; a train on the line, warned of and passing; a cricket chirps standing between leaps; then a cricket
+// leaps at the Warrior. The run ends in The
 // Metro 3, so the World keeps the fighter there for the next.
 import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
@@ -29,6 +30,8 @@ const TRAIN_WITHIN_MS = 40_000;
 const PASSES_WITHIN_MS = 6_000;
 /** A cricket leaps at whoever is 2 to 5 units off (its move's minRange and triggerRange), every 3 to 5 s. */
 const LEAP_WITHIN_MS = 45_000;
+/** A cricket left alone wanders and stands 1 to 3.5 s between legs, chirping every 1.5 s standing: this long to see one. */
+const CHIRP_WITHIN_MS = 20_000;
 /** Close enough to strike a cricket. */
 const STRIKE_FROM = 1.8;
 const STRIKE_MS = 600;
@@ -143,6 +146,11 @@ try {
     await page.screenshot({ path: `${OUT}/plains-metro-3-train.png` });
   }
   await page.waitForFunction(() => window.seen.trains["0"] === undefined, null, { timeout: PASSES_WITHIN_MS }).catch(() => {});
+
+  // A cricket chirping, standing between legs of its wander (nothing has struck one yet, so none chases).
+  const chirped = await page.getByTestId("plains-chirp").first().waitFor({ state: "attached", timeout: CHIRP_WITHIN_MS }).then(() => true).catch(() => false);
+  await expect(page, "a track cricket chirped standing between leaps", chirped);
+  if (chirped) await page.screenshot({ path: `${OUT}/plains-metro-3-chirp.png` });
 
   // Then a cricket's leap, last, so the crickets it strikes chase the Warrior only for the end of the run (with a melee
   // leap as well as their touch, a 40 s train wait among them beat it in CI on #976). A cricket only leaps at whoever it

@@ -9,6 +9,7 @@ import {
   gaitTilt,
   inBounds,
   inLane,
+  LAMP_LOOP_STEP,
   levelToEnter,
   MONSTERS,
   monstersFor,
@@ -273,5 +274,50 @@ describe("The Metro 2, \"The Junction\" (docs/plains/plans/metro.md, build plan,
     wait(field, 2 * STEP_MS);
     expect(eelAt(field, 1)).toMatchObject({ x: DRAINS[1].x, z: DRAINS[1].z, hp: MONSTERS["drain-eel"].hp });
     expect(field.monsters.filter((m) => m.kind === "drain-eel")).toHaveLength(3);
+  });
+});
+
+describe("The lamp moth flutters in loops round The Metro 2's lamps (docs/plains/plans/metro.md, \"Monsters\")", () => {
+  const LAMPS = PLAINS.metro2.lamps ?? [];
+
+  test("its lamps are on open platform, clear of both lines with room to loop round", () => {
+    expect(LAMPS).toHaveLength(12);
+    for (const lamp of LAMPS) {
+      expect(isBlocked(PLAINS.metro2.layout, lamp)).toBe(false);
+      for (let n = 0; n < 12; n++) {
+        const angle = (n / 12) * 2 * Math.PI;
+        const round = { x: lamp.x + Math.sin(angle) * 2, z: lamp.z + Math.cos(angle) * 2 };
+        expect(inAnyLane(round), `${lamp.x},${lamp.z} at ${n}`).toBe(false);
+      }
+    }
+  });
+
+  test("left to wander, it goes round and round its lamp, one way, never stopping", () => {
+    const lamp = LAMPS.reduce((best, l) => (Math.hypot(l.x, l.z) < Math.hypot(best.x, best.z) ? l : best));
+    const field = junction(PLAINS.metro2.start);
+    field.fighters.me.away = true;
+    const moth: Monster = { id: field.nextId++, kind: "lamp-moth", x: lamp.x + 2, z: lamp.z, heading: 0, moving: false, hp: MONSTERS["lamp-moth"].hp, chasing: null, farSince: null, wanderTo: null, restUntil: 0, damage: {}, hitAt: 0, stunUntil: 0, push: null, bornAt: START - 10_000 };
+    field.monsters.push(moth);
+    const angleOf = () => Math.atan2(moth.x - lamp.x, moth.z - lamp.z);
+    let was = angleOf();
+    let turned = 0;
+    let stood = 0;
+    for (let t = 0; t < 20_000; t += STEP_MS) {
+      advance(field, field.now + STEP_MS);
+      field.monsters = field.monsters.filter((m) => m === moth || m.kind === "drain-eel");
+      field.respawns = [];
+      field.owed = [];
+      if (!moth.moving) stood++;
+      expect(Math.hypot(moth.x - lamp.x, moth.z - lamp.z)).toBeLessThan(2.2);
+      const now = angleOf();
+      const step = Math.atan2(Math.sin(now - was), Math.cos(now - was));
+      expect(step).toBeLessThanOrEqual(1e-6);
+      turned += step;
+      was = now;
+    }
+    expect(stood).toBe(0);
+    // At least once right round, a leg of LAMP_LOOP_STEP at a time.
+    expect(turned).toBeLessThan(-2 * Math.PI);
+    expect(LAMP_LOOP_STEP).toBeCloseTo((2 * Math.PI) / 7);
   });
 });
