@@ -9,6 +9,8 @@ import {
   gaitTilt,
   inBounds,
   inLane,
+  LAMP_LOOP_STEP,
+  TOUCH_RANGE,
   levelToEnter,
   MONSTERS,
   monstersFor,
@@ -273,5 +275,56 @@ describe("The Metro 2, \"The Junction\" (docs/plains/plans/metro.md, build plan,
     wait(field, 2 * STEP_MS);
     expect(eelAt(field, 1)).toMatchObject({ x: DRAINS[1].x, z: DRAINS[1].z, hp: MONSTERS["drain-eel"].hp });
     expect(field.monsters.filter((m) => m.kind === "drain-eel")).toHaveLength(3);
+  });
+});
+
+describe("The lamp moth flutters in loops round The Metro 2's lamps (docs/plains/plans/metro.md, \"Monsters\")", () => {
+  const LAMPS = PLAINS.metro2.lamps ?? [];
+
+  test("its lamps have room to loop round: every loop on open platform, in bounds, off both lines and clear of where you arrive (Fable on #989)", () => {
+    expect(LAMPS).toHaveLength(8);
+    const arrivals = [PLAINS.metro2.start, ...PLAINS.metro2.portals.map((p) => arrivalSpot("metro2", p.to)), ...PLAINS.metro2.portals];
+    for (const lamp of LAMPS) {
+      // The loop and a little either side of it, as a moth wobbles a little on its way round.
+      for (const out of [1.6, 2, 2.4])
+        for (let n = 0; n < 36; n++) {
+          const angle = (n / 36) * 2 * Math.PI;
+          const round = { x: lamp.x + Math.sin(angle) * out, z: lamp.z + Math.cos(angle) * out };
+          const at = `lamp ${lamp.x},${lamp.z}, ${out} out at ${n * 10} degrees`;
+          expect(isBlocked(PLAINS.metro2.layout, round), at).toBe(false);
+          expect(inBounds(round, "metro2"), at).toEqual(round);
+          expect(inAnyLane(round), at).toBe(false);
+          for (const spot of arrivals) expect(Math.hypot(round.x - spot.x, round.z - spot.z), `${at}, by ${spot.x},${spot.z}`).toBeGreaterThan(TOUCH_RANGE + 1);
+        }
+    }
+  });
+
+  test.each(LAMPS.map((lamp, n) => [n, lamp] as const))("left to wander, it goes round and round lamp %i, one way, never stopping", (_, lamp) => {
+    const field = junction(PLAINS.metro2.start);
+    field.fighters.me.away = true;
+    const moth: Monster = { id: field.nextId++, kind: "lamp-moth", x: lamp.x + 2, z: lamp.z, heading: 0, moving: false, hp: MONSTERS["lamp-moth"].hp, chasing: null, farSince: null, wanderTo: null, restUntil: 0, damage: {}, hitAt: 0, stunUntil: 0, push: null, bornAt: START - 10_000 };
+    field.monsters.push(moth);
+    const angleOf = () => Math.atan2(moth.x - lamp.x, moth.z - lamp.z);
+    let was = angleOf();
+    let turned = 0;
+    let stood = 0;
+    for (let t = 0; t < 20_000; t += STEP_MS) {
+      advance(field, field.now + STEP_MS);
+      field.monsters = field.monsters.filter((m) => m === moth || m.kind === "drain-eel");
+      field.respawns = [];
+      field.owed = [];
+      if (!moth.moving) stood++;
+      expect(Math.hypot(moth.x - lamp.x, moth.z - lamp.z)).toBeLessThan(2.2);
+      if (t > 1000) expect(Math.hypot(moth.x - lamp.x, moth.z - lamp.z)).toBeGreaterThan(1.5);
+      const now = angleOf();
+      const step = Math.atan2(Math.sin(now - was), Math.cos(now - was));
+      expect(step).toBeLessThanOrEqual(1e-6);
+      turned += step;
+      was = now;
+    }
+    expect(stood).toBe(0);
+    // At least once right round, a leg of LAMP_LOOP_STEP at a time.
+    expect(turned).toBeLessThan(-2 * Math.PI);
+    expect(LAMP_LOOP_STEP).toBeCloseTo((2 * Math.PI) / 7);
   });
 });

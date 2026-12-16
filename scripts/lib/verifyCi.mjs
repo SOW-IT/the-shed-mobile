@@ -108,6 +108,21 @@ const unique = (items) => [...new Set(items)];
 const secondsOf = (name) => CHECK_SECONDS[name] ?? USUAL_CHECK_SECONDS;
 
 /**
+ * Checks that must run first in a verify run, on a backend nothing else has
+ * used yet: person-card's profile says the seeded admin, staff and leader have
+ * played no games against each other, and mahjong and the other game checks
+ * play games among the same three. On #989 a full run's shard ran mahjong
+ * just before it, twice, and "no games" never showed.
+ */
+const RUN_FIRST = ["person-card"];
+
+/** Checks in the order verify runs them: RUN_FIRST first, the rest as given. */
+export const runOrder = (checks) => {
+  const rank = (check) => (RUN_FIRST.includes(check.name ?? check) ? 0 : 1);
+  return checks.map((check, i) => ({ check, i })).sort((a, b) => rank(a.check) - rank(b.check) || a.i - b.i).map(({ check }) => check);
+};
+
+/**
  * Deals checks into shards of about `target` seconds each: the longest check
  * first, each into the shard with the least so far. Names keep their given
  * order inside a shard.

@@ -261,6 +261,8 @@ Agreed 15 Dec ("go for it"). One PR each, in order:
    too, and a train passes under one in the air. The carriages are where this plan's `layouts.mjs` puts them; two
    drains and the signpost moved off the north siding.
 4. The Metro 4 and the Runaway Engine.
+5. What the four left out (`DESIGN.md`, "The Metro finished"): the gates between Metro maps drawn as a train's doors,
+   the track cricket's chirp, and the lamp moth's loops round The Metro 2's lamps (which came with the lighting, #972).
 
 ## Round 1: questions (15 Dec 2026)
 

@@ -34,6 +34,10 @@ import { ClawShot, CritSpark, FireballShot, RainCharge, SHOT_MS, StompDust, STOM
 import { SanctuaryAim } from "./MageFx";
 import { PinMark, StarAim } from "./ArcherFx";
 import { DazedStars } from "./WarriorFx";
+import { CHIRP_MS, chirpAge } from "./chirp";
+import { ChirpMarks } from "./ChirpMarks";
+import { doorsShut, isTrainDoor, type DoorWaits } from "./trainDoors";
+import { TrainDoors, TrainDoorway } from "./TrainDoorArt";
 import { aimsCircle } from "@shared/plainsGroundAim";
 import { ROLL_KNEEL } from "./classPoses";
 import { GearThumb } from "./GearThumb";
@@ -1498,12 +1502,16 @@ const FieldArt = memo(function FieldArt({ cam, map }: { cam: PlainsCamera; map: 
   return <Image testID="plains-field-art" source={FIELD_ART[map]} style={box} />;
 });
 
-const PortalView = memo(function PortalView({ cam, portal, label }: { cam: PlainsCamera; portal: Portal; label: AnimatedStyle<ViewStyle> | null }) {
+const PortalView = memo(function PortalView({ cam, portal, label, door }: { cam: PlainsCamera; portal: Portal; label: AnimatedStyle<ViewStyle> | null; door: boolean }) {
   const at = cam.project([portal.x, 0, portal.z]);
   const width = 1.7 * cam.k;
   return (
     <View pointerEvents="none" style={[styles.origin, { zIndex: depthOf(portal.z - 0.5) }]}>
-      <Image source={PORTAL_ART} style={{ position: "absolute", left: at.x - width / 2, top: at.y - width * (223 / 320) * 0.8, width, height: width * (223 / 320) }} />
+      {door ? (
+        <TrainDoorway cam={cam} at={portal} />
+      ) : (
+        <Image source={PORTAL_ART} style={{ position: "absolute", left: at.x - width / 2, top: at.y - width * (223 / 320) * 0.8, width, height: width * (223 / 320) }} />
+      )}
       {label ? (
         <Reanimated.View style={[styles.portalLabel, styles.atOrigin, label]} testID={`plains-portal-${portal.to}`}>
           <Text style={styles.portalText} numberOfLines={1}>
@@ -1592,7 +1600,7 @@ const Scene = ({ frames, size, bottomClear, map, look, mark, buttons, calm, dark
         {PLAINS[map].tracks ? <Trains frames={frames} cam={flat} map={map} /> : null}
         {PLAINS[map].engine ? <EngineRails frames={frames} cam={flat} map={map} /> : null}
         {PLAINS[map].portals.map((portal) => (
-          <FieldPortal key={`portal-${portal.to}`} frames={frames} size={size} bottomClear={bottomClear} flat={flat} portal={portal} buttons={buttons} />
+          <FieldPortal key={`portal-${portal.to}`} frames={frames} size={size} bottomClear={bottomClear} flat={flat} portal={portal} buttons={buttons} map={map} />
         ))}
         {PLAINS[map].shut ? <FieldShutGate frames={frames} size={size} bottomClear={bottomClear} flat={flat} map={map} buttons={buttons} /> : null}
         {sign ? <SignpostView cam={flat} sign={sign} mark={mark} now={artNow} /> : null}
@@ -1624,7 +1632,8 @@ const FieldPlants = ({ frames, size, bottomClear, flat, calm }: { frames: Frames
   return <Plants map={size.map} cam={flat} sight={sight} clock={calm ? STILL : frames} />;
 };
 
-const FieldPortal = ({ frames, size, bottomClear, flat, portal, buttons }: { frames: Frames<FieldView>; size: Stage; bottomClear: number; flat: PlainsCamera; portal: Portal; buttons: ButtonRow }) => {
+const FieldPortal = ({ frames, size, bottomClear, flat, portal, buttons, map }: { frames: Frames<FieldView>; size: Stage; bottomClear: number; flat: PlainsCamera; portal: Portal; buttons: ButtonRow; map: PlainsMap }) => {
+  const door = isTrainDoor(map, portal);
   const labelOf = (view: FieldView | null) => {
     const cam = camFor(size, view, bottomClear);
     if (!cam || !portalInView(cam.project([portal.x, 0, portal.z]), 1.7 * cam.k, cam)) return null;
@@ -1635,8 +1644,27 @@ const FieldPortal = ({ frames, size, bottomClear, flat, portal, buttons }: { fra
   const shown = useFrame(frames, (view) => labelOf(view) !== null);
   const spot = useDrawn(frames, (view) => labelOf(view) ?? AT_ORIGIN);
   const at = useAnimatedStyle(() => ({ transform: [{ translateX: spot.value.left }, { translateY: spot.value.top }] }));
-  return <PortalView cam={flat} portal={portal} label={shown ? at : null} />;
+  return (
+    <>
+      <PortalView cam={flat} portal={portal} label={shown ? at : null} door={door} />
+      {door ? <FieldTrainDoors frames={frames} flat={flat} map={map} portal={portal} /> : null}
+    </>
+  );
 };
+
+/** A train's doors closing in front of whoever waits in the doorway (`doorsShut`), drawn just in front of the gate. */
+const FieldTrainDoors = ({ frames, flat, map, portal }: { frames: Frames<FieldView>; flat: PlainsCamera; map: PlainsMap; portal: Portal }) => {
+  const waits = useRef<DoorWaits>(new Map()).current;
+  const shut = useFrame(frames, (view) => (view ? doorsShut(map, portal, [view.me, ...view.others], view.now, waits) : 0));
+  return (
+    <View pointerEvents="none" style={[styles.origin, { zIndex: depthOf(portal.z + DOORS_FRONT) }]}>
+      <TrainDoors cam={flat} at={portal} shut={shut} />
+    </View>
+  );
+};
+
+/** In front of anyone a gate takes (within its reach, 0.8). */
+const DOORS_FRONT = 0.85;
 
 const AT_ORIGIN = { left: 0, top: 0 };
 
@@ -2100,8 +2128,22 @@ const FieldMonster = ({ frames, flat, id, dark }: { frames: Frames<FieldView>; f
       {dust !== null ? <StompDust cam={flat} at={FOOT} age={dust} front /> : null}
       {pinLeft !== null && pinAge !== null ? <PinMark cam={flat} at={FOOT} left={pinLeft} age={pinAge} /> : null}
       {dazeLeft !== null ? <DazedStars cam={flat} at={FOOT} left={dazeLeft} now={dazeAt} height={dazeHigh} /> : null}
+      {MONSTERS[art.kind].chirps ? <FieldChirp frames={frames} flat={flat} id={id} kind={art.kind} /> : null}
     </Reanimated.View>
   );
+};
+
+/** Not chirping: ChirpMarks draws nothing. */
+const NO_CHIRP = { u: -1 };
+
+/** A track cricket's chirp, between leaps (`chirpAge`), through an animated value: a chirp redraws nothing through React. */
+const FieldChirp = ({ frames, flat, id, kind }: { frames: Frames<FieldView>; flat: PlainsCamera; id: number; kind: SeenMonster["kind"] }) => {
+  const chirp = useDrawn(frames, (view) => {
+    const monster = monsterIn(view, id);
+    const age = view && monster ? chirpAge(monster, stepped(view.now, ART_STEP_MS)) : null;
+    return age === null ? NO_CHIRP : { u: age / CHIRP_MS };
+  });
+  return <ChirpMarks cam={flat} at={FOOT} chirp={chirp} height={dazeHeight(kind, false) * 0.75} />;
 };
 
 const fighterIn = (view: FieldView | null, id: string) => (!view ? null : view.me.id === id ? view.me : (othersById(view).get(id) ?? null));

@@ -25,6 +25,7 @@ import { formatHistory, historyEntry, REPORT_SCHEMA, runVerdict, summarizeHistor
 import { parseShard } from "./lib/sweepShards.mjs";
 import { runScreens } from "./lib/verifyPhase.mjs";
 import { reservePorts } from "./lib/verifyPorts.mjs";
+import { runOrder } from "./lib/verifyCi.mjs";
 import { classify, isVersionOnlyDiff, planRun, planVerification, readFeatureMap, resolveRoutes, routeSlug, touchesNativeCode, VERSION_FILES } from "./lib/verifyPlan.mjs";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url)).replace(/\/$/, "");
@@ -560,10 +561,12 @@ const appEnv = () => ({
 
 const CHECKS_DIR = join(ROOT, "scripts/verify/checks");
 const planChecks = (areas, extension, only = null) =>
-  [...new Set(areas.flatMap((name) => MAP.areas[name]?.checks ?? []))]
-    .filter((name) => !only || only.includes(name))
-    .map((name) => ({ name, file: join(CHECKS_DIR, `${name}.${extension}`) }))
-    .filter(({ file }) => existsSync(file));
+  runOrder(
+    [...new Set(areas.flatMap((name) => MAP.areas[name]?.checks ?? []))]
+      .filter((name) => !only || only.includes(name))
+      .map((name) => ({ name, file: join(CHECKS_DIR, `${name}.${extension}`) }))
+      .filter(({ file }) => existsSync(file)),
+  );
 const seedVariables = (seed) =>
   Object.entries(seed)
     .filter(([, value]) => typeof value === "string" || typeof value === "number")

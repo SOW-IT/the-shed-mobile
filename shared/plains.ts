@@ -390,8 +390,13 @@ type MonsterSpec = {
   blinks?: { gapMs: Gap; reach: number };
   /** It keeps its distance (the cave wisp): chasing, it stays about this far from whoever it chases, and throws. */
   keepsAway?: number;
-  /** Lit crystals draw it in close (the cave wisp): wandering, it heads for a lit crystal near it. */
+  /**
+   * Light draws it in close: wandering, it heads for a lit crystal (the cave wisp) or a platform lamp (the lamp moth,
+   * which flutters in loops round it) near it.
+   */
   drawnToLight?: true;
+  /** It chirps standing between leaps (the track cricket): only phones draw it (`chirpAge`, src/world/plains/chirp.ts). */
+  chirps?: true;
   /** It lowers itself from the roof on a thread as it comes (the spiderling): the phone draws it so. */
   fromRoof?: true;
   /** The Crystal Spider's lights out (docs/plains/plans/caverns.md, "The Crystal Spider", 4). */
@@ -1132,6 +1137,7 @@ export const MONSTERS: Record<MonsterKind, MonsterSpec> = {
     chaseSpeed: WALK_SPEED * 0.7,
     spoil: { id: "moth-dust", chance: 0.025 },
     gait: "flutter",
+    drawnToLight: true,
     move: { kind: "throw", windupMs: 800, flightMs: 300, gapMs: { min: 3500, max: 5500 }, triggerRange: 5, reach: 5, radius: 1.2, damage: { min: 130, max: 146 }, knockback: 0.4, chillMs: 3000 },
   },
   // The Metro 2 and 3: one in each drain grate, only its eyes showing. It lunges out at anyone within 3 units (a lane),
@@ -1164,6 +1170,7 @@ export const MONSTERS: Record<MonsterKind, MonsterSpec> = {
     chaseSpeed: WALK_SPEED * 0.75,
     spoil: { id: "cricket-wing", chance: 0.025 },
     gait: "leap",
+    chirps: true,
     // No minRange: it leaps at touch range too, so a melee fighter steps out of its ring through the fight (Fable on #976).
     move: { kind: "leap", windupMs: 900, flightMs: 450, gapMs: { min: 3000, max: 5000 }, triggerRange: 5, reach: 5, radius: 1.1, damage: { min: 175, max: 195 }, knockback: 1.0 },
   },
@@ -1546,6 +1553,11 @@ type MapSpec = {
   tracks?: readonly Track[];
   /** The Metro's drain grates, where drain eels live, one to each (docs/plains/plans/metro.md, "Monsters"). */
   drains?: readonly Spot[];
+  /**
+   * The Metro 2's platform lamps, always lit: lamp moths flutter in loops round them (docs/plains/plans/metro.md,
+   * "Monsters"). Where `scripts/plains-light.mjs` ("junction") pools their light.
+   */
+  lamps?: readonly Spot[];
   /** The Metro 3's sidings: rails no train runs on, where carriages stand. Drawn in the field; the rust centipede runs fast on them. */
   sidings?: readonly Track[];
   /** The Metro 4's rails for the Runaway Engine: its loop, spurs and levers (`EngineRails`). */
@@ -2255,6 +2267,9 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     // Two lines crossing in the middle; their trains take turns (`runTrains`).
     tracks: [trackAcross(METRO_2, 8.75), trackDown(METRO_2, 15.75)],
     drains: [METRO_2.at(9, 15), METRO_2.at(25, 4.5), METRO_2.at(24, 15.5)],
+    // junction-light's pools (x 182 to 586, y 100 and 352 of 768 by 452, 22.6 px a unit), clear of both lines. Not the
+    // four corner pools: a loop round one runs into the corner blocks and over where you arrive (Fable on #989).
+    lamps: [8.05, 12.9, 21.05, 25.9].flatMap((x) => [METRO_2.at(x, 4.4), METRO_2.at(x, 15.6)]),
   },
   metro3: {
     title: "The Metro 3",
@@ -5869,13 +5884,20 @@ const keepAway = (field: Field, m: Monster, target: Fighter, away: number, dt: n
 };
 const KEEP_AWAY_SLACK = 0.5;
 
-/** How far round a lit crystal a cave wisp drifts, and how far off it sees one. */
+/** How far round a lit crystal or a lamp a monster drawn to light drifts, and how far off it sees one. */
 const LAMP_HOVER = 2;
 const LAMP_SEEN = 10;
-const litCrystalNear = (field: Field, m: Monster) =>
-  PLAINS[field.map]
-    .cave?.crystals.filter((crystal) => (field.lit?.[crystal.id] ?? 0) > field.now && Math.hypot(crystal.x - m.x, crystal.z - m.z) <= LAMP_SEEN)
+/** How far round a lamp a lamp moth goes each leg of its loop (clockwise, seen from above): seven legs a loop. */
+export const LAMP_LOOP_STEP = (2 * Math.PI) / 7;
+/** The lit crystal (`crystal`) or the lamp nearest `m`, within LAMP_SEEN. */
+const lightNear = (field: Field, m: Monster) => {
+  const spec = PLAINS[field.map];
+  const lit = (spec.cave?.crystals ?? []).filter((crystal) => (field.lit?.[crystal.id] ?? 0) > field.now).map((crystal) => ({ x: crystal.x, z: crystal.z, crystal: true }));
+  const lamps = (spec.lamps ?? []).map((lamp) => ({ x: lamp.x, z: lamp.z, crystal: false }));
+  return [...lit, ...lamps]
+    .filter((light) => Math.hypot(light.x - m.x, light.z - m.z) <= LAMP_SEEN)
     .sort((a, b) => Math.hypot(a.x - m.x, a.z - m.z) - Math.hypot(b.x - m.x, b.z - m.z))[0];
+};
 
 /**
  * Blinks out and appears `reach` units off (the cave wisp), every `gapMs`: the way it goes is picked from the hash of
@@ -6138,16 +6160,20 @@ const moveMonster = (field: Field, m: Monster, dt: number, events: FieldEvent[])
   if (!m.wanderTo) {
     const angle = between(field, -Math.PI, Math.PI);
     const reach = between(field, 2, 5);
-    const lamp = spec.drawnToLight ? litCrystalNear(field, m) : undefined;
-    // Drawn in close to a lit crystal (the cave wisp): it drifts about just round it.
-    const from = lamp ? { x: lamp.x + Math.sin(angle) * LAMP_HOVER, z: lamp.z + Math.cos(angle) * LAMP_HOVER } : { x: m.x + Math.sin(angle) * reach, z: m.z + Math.cos(angle) * reach };
+    const lamp = spec.drawnToLight ? lightNear(field, m) : undefined;
+    // Drawn in close to a lit crystal (the cave wisp): it drifts about just round it. Round a lamp (the lamp moth) it
+    // flutters in a loop: each leg goes on round from where it is, and it doesn't stop between legs.
+    const looping = lamp !== undefined && !lamp.crystal;
+    const round = looping ? Math.atan2(m.x - lamp.x, m.z - lamp.z) - LAMP_LOOP_STEP : angle;
+    const from = lamp ? { x: lamp.x + Math.sin(round) * LAMP_HOVER, z: lamp.z + Math.cos(round) * LAMP_HOVER } : { x: m.x + Math.sin(angle) * reach, z: m.z + Math.cos(angle) * reach };
     m.wanderTo = inBounds(inKeep(keepOf(field, m), from), field.map);
   }
   m.moving = true;
   if (walkRound(m, m.wanderTo, spec.wanderSpeed * gaitPace(m.kind, m.id, field.now) * groundPace(field.map, m) * dt, field.map, false, keepOf(field, m))) {
     m.wanderTo = null;
-    m.moving = false;
-    m.restUntil = field.now + between(field, 1000, 3500);
+    const looping = spec.drawnToLight && lightNear(field, m)?.crystal === false;
+    m.moving = looping === true;
+    m.restUntil = looping ? field.now : field.now + between(field, 1000, 3500);
   }
 };
 
