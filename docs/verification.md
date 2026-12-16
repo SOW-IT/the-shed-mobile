@@ -127,6 +127,14 @@ rerun `verify`, which picks the tier from the updated map. Unattended runs
 (`--unattended`, or `CI` set) can't edit the map. They run the full tier and
 report the unmapped files, so the map gets fixed afterwards.
 
+**One name to a line, sorted.** Every list in the map keeps one name to a
+line, in sorted order: run `node scripts/feature-map-tidy.mjs` after editing
+it, and a unit test fails until you do. Two PRs adding to the same area then
+add lines in different places and git merges them. After #963, 9 merges of
+`main` into a PR from 9 to 16 Dec 2026 still conflicted in the map (8 of them
+nowhere else); replayed in this layout, 7 of those 8 merge by themselves,
+each to what was resolved by hand.
+
 Before running anything, the script prints the tier, the files that decided
 it, and the exact steps.
 
