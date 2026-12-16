@@ -89,6 +89,10 @@ import {
   METRO_THREE_LAST,
   METRO_THREE_LEVEL,
   METRO_THREE_PERSON,
+  METRO_FOUR_IOS_PERSON,
+  METRO_FOUR_LAST,
+  METRO_FOUR_LEVEL,
+  METRO_FOUR_PERSON,
   OUTPOST_WALKER,
   OUTPOST_IOS_PERSON,
   OUTPOST_SPARES,
@@ -237,7 +241,7 @@ describe("the backyard", () => {
 });
 
 describe("the Plains checks' fighters", () => {
-  test("the iOS Metro check's fighter was last at The Metro 1's arrival spot and both Metro 2 checks' at The Metro 2's and both Metro 3 checks' at The Metro 3's, and each can wear everything it is seeded with", () => {
+  test("the iOS Metro check's fighter was last at The Metro 1's arrival spot and both Metro 2 checks' at The Metro 2's and both Metro 3 checks' at The Metro 3's and both Metro 4 checks' at The Metro 4's, and each can wear everything it is seeded with", () => {
     expect({ x: METRO_IOS_LAST.lastX, z: METRO_IOS_LAST.lastZ }).toEqual(PLAINS.metro1.start);
     expect(maxHp(METRO_LEVEL, "warrior")).toBe(METRO_MAX_HP);
     expect({ x: METRO_TWO_LAST.lastX, z: METRO_TWO_LAST.lastZ }).toEqual(PLAINS.metro2.start);
@@ -247,19 +251,23 @@ describe("the Plains checks' fighters", () => {
     expect({ x: METRO_THREE_LAST.lastX, z: METRO_THREE_LAST.lastZ }).toEqual(PLAINS.metro3.start);
     expect(METRO_THREE_LEVEL).toBeGreaterThanOrEqual(PLAINS.metro3.recommended[0]);
     for (const i of [METRO_THREE_PERSON, METRO_THREE_IOS_PERSON]) expect(rows().plainsProfiles.find((profile) => profile.email === person(i).email).level).toBe(METRO_THREE_LEVEL);
+    expect({ x: METRO_FOUR_LAST.lastX, z: METRO_FOUR_LAST.lastZ }).toEqual(PLAINS.metro4.start);
+    expect(METRO_FOUR_LEVEL).toBeGreaterThanOrEqual(PLAINS.metro4.recommended[0]);
+    for (const i of [METRO_FOUR_PERSON, METRO_FOUR_IOS_PERSON]) expect(rows().plainsProfiles.find((profile) => profile.email === person(i).email).level).toBe(METRO_FOUR_LEVEL);
     expect(rows().worldVisitors).toEqual([
       expect.objectContaining({ email: person(METRO_IOS_PERSON).email, ...METRO_IOS_LAST }),
       ...[METRO_TWO_PERSON, METRO_TWO_IOS_PERSON].map((i) => expect.objectContaining({ email: person(i).email, ...METRO_TWO_LAST })),
       ...[METRO_THREE_PERSON, METRO_THREE_IOS_PERSON].map((i) => expect.objectContaining({ email: person(i).email, ...METRO_THREE_LAST })),
+      ...[METRO_FOUR_PERSON, METRO_FOUR_IOS_PERSON].map((i) => expect.objectContaining({ email: person(i).email, ...METRO_FOUR_LAST })),
     ]);
-    for (const i of [METRO_PERSON, METRO_IOS_PERSON, METRO_TWO_PERSON, METRO_TWO_IOS_PERSON, METRO_THREE_PERSON, METRO_THREE_IOS_PERSON]) {
+    for (const i of [METRO_PERSON, METRO_IOS_PERSON, METRO_TWO_PERSON, METRO_TWO_IOS_PERSON, METRO_THREE_PERSON, METRO_THREE_IOS_PERSON, METRO_FOUR_PERSON, METRO_FOUR_IOS_PERSON]) {
       const row = rows().plainsProfiles.find((profile) => profile.email === person(i).email);
       for (const id of Object.values(row.equipped)) expect(canEquip(id, row.level, row.job), id).toBe(true);
     }
   });
 
   test("each check signs in as its own fighter, so checks sharing one backend never move each other's gear, HP or potions", () => {
-    const fighters = [BAG_EQUIP_PERSON, ...BEACH_PEOPLE, HIGHLANDS_PERSON, FENCE_PERSON, CLASSED_PERSON, CREEP_ARCHER, POTION_PERSON, HP_WATCHER, ...HURT_PEOPLE, ...FOUNTAIN_PEOPLE, LEVEL_UP_WATCHER, ...LEVEL_UP_PEOPLE, MAP_ZOOM_PERSON, ...HEAL_PAIRS.flatMap(({ mage, friend }) => [mage, friend]), SKILLS_BEGINNER, SKILLS_CLASSED, SKILLS_SPENDER, SKILLS_MAXED, QUEST_KILLER, KIT_PERSON, KIT_BEGINNER, ...UPGRADE_CHOOSERS, UPGRADE_LOCKED, UPGRADE_CASTER, UPGRADE_WARPER, UPGRADE_NOVA, UPGRADE_TRIPLE, UPGRADE_PIERCER, UPGRADE_STABBER, UPGRADE_BACKSTABBER, UPGRADE_CRUSHER, UPGRADE_WHIRLER, BOSS_MONKEY_FIGHTER, BOSS_BULL_FIGHTER, RUINS_PERSON, BOSS_GOLEM_FIGHTER, RUINS_IOS_PERSON, MOUNTAINS_PERSON, BOSS_YETI_FIGHTER, MOUNTAINS_IOS_PERSON, TOP_GEAR_PERSON, TOP_GEAR_IOS_PERSON, DESERT_PERSON, CAVERNS_PERSON, CAVERNS_IOS_PERSON, OUTPOST_BUYER, OUTPOST_WALKER, OUTPOST_IOS_PERSON, ...FLYERS_PEOPLE, ...BONFIRE_PEOPLE, ...CHARGE_PEOPLE, CAVERNS_DEEP_PERSON, CAVERNS_DEEP_IOS_PERSON, CRYSTAL_SPIDER_FIGHTER, CAVERNS_FOUR_IOS_PERSON, MAP_LAYOUTS_PERSON, MAP_LAYOUTS_IOS_PERSON, CAVE_CAMP_PERSON, CAVE_CAMP_IOS_PERSON, METRO_PERSON, METRO_IOS_PERSON, METRO_TWO_PERSON, METRO_TWO_IOS_PERSON, METRO_THREE_PERSON, METRO_THREE_IOS_PERSON];
+    const fighters = [BAG_EQUIP_PERSON, ...BEACH_PEOPLE, HIGHLANDS_PERSON, FENCE_PERSON, CLASSED_PERSON, CREEP_ARCHER, POTION_PERSON, HP_WATCHER, ...HURT_PEOPLE, ...FOUNTAIN_PEOPLE, LEVEL_UP_WATCHER, ...LEVEL_UP_PEOPLE, MAP_ZOOM_PERSON, ...HEAL_PAIRS.flatMap(({ mage, friend }) => [mage, friend]), SKILLS_BEGINNER, SKILLS_CLASSED, SKILLS_SPENDER, SKILLS_MAXED, QUEST_KILLER, KIT_PERSON, KIT_BEGINNER, ...UPGRADE_CHOOSERS, UPGRADE_LOCKED, UPGRADE_CASTER, UPGRADE_WARPER, UPGRADE_NOVA, UPGRADE_TRIPLE, UPGRADE_PIERCER, UPGRADE_STABBER, UPGRADE_BACKSTABBER, UPGRADE_CRUSHER, UPGRADE_WHIRLER, BOSS_MONKEY_FIGHTER, BOSS_BULL_FIGHTER, RUINS_PERSON, BOSS_GOLEM_FIGHTER, RUINS_IOS_PERSON, MOUNTAINS_PERSON, BOSS_YETI_FIGHTER, MOUNTAINS_IOS_PERSON, TOP_GEAR_PERSON, TOP_GEAR_IOS_PERSON, DESERT_PERSON, CAVERNS_PERSON, CAVERNS_IOS_PERSON, OUTPOST_BUYER, OUTPOST_WALKER, OUTPOST_IOS_PERSON, ...FLYERS_PEOPLE, ...BONFIRE_PEOPLE, ...CHARGE_PEOPLE, CAVERNS_DEEP_PERSON, CAVERNS_DEEP_IOS_PERSON, CRYSTAL_SPIDER_FIGHTER, CAVERNS_FOUR_IOS_PERSON, MAP_LAYOUTS_PERSON, MAP_LAYOUTS_IOS_PERSON, CAVE_CAMP_PERSON, CAVE_CAMP_IOS_PERSON, METRO_PERSON, METRO_IOS_PERSON, METRO_TWO_PERSON, METRO_TWO_IOS_PERSON, METRO_THREE_PERSON, METRO_THREE_IOS_PERSON, METRO_FOUR_PERSON, METRO_FOUR_IOS_PERSON];
     expect(new Set(fighters).size).toBe(fighters.length);
   });
 

@@ -72,8 +72,8 @@ describe("basic hits to kill a monster around your level", () => {
   // To the top of the highest map's band, 73 with The Metro 3: the cap is 75 from 15 Dec, and each Metro map takes this
   // further by itself (docs/plains/plans/metro.md).
   const topBand = Math.max(...HUNTING_MAPS.map((map) => PLAINS[map].recommended[1] ?? 0));
-  test("at every level from 11 to the top of the highest map, 73, the average class kills a monster of its level in 5 to 10 basic hits", () => {
-    expect(topBand).toBe(73);
+  test("at every level from 11 to the top of the highest map, 75, the average class kills a monster of its level in 5 to 10 basic hits", () => {
+    expect(topBand).toBe(75);
     for (let level = JOB_MIN_LEVEL + 1; level <= topBand; level++) {
       const hits = averageHits(level, foeOf(level));
       expect(hits, `Lv. ${level}`).toBeGreaterThanOrEqual(5);
@@ -89,7 +89,7 @@ describe("basic hits to kill a monster around your level", () => {
       return Math.ceil(hp / ((min + max) / 2));
     };
     const bosses = (Object.keys(MONSTERS) as MonsterKind[]).filter((kind) => isBossKind(kind) && kind !== GIANT_SNAIL_KIND);
-    expect(Object.fromEntries(bosses.map((boss) => [boss, hits(boss)]))).toEqual({ "giant-monkey": 100, "giant-bull": 87, "golem-king": 67, "great-yeti": 52, "sand-wyrm": 59, "crystal-spider": 60 });
+    expect(Object.fromEntries(bosses.map((boss) => [boss, hits(boss)]))).toEqual({ "giant-monkey": 100, "giant-bull": 87, "golem-king": 67, "great-yeti": 52, "sand-wyrm": 59, "crystal-spider": 60, "runaway-engine": 52 });
     for (const boss of bosses) {
       expect(hits(boss), boss).toBeGreaterThanOrEqual(50);
       expect(hits(boss), boss).toBeLessThanOrEqual(100);

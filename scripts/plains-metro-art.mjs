@@ -14,6 +14,9 @@
 //                       parked on them (the room's blocks that stand on a siding) and its four drain grates.
 //   track-cricket*.png  the track cricket, standing and beaten; cricket-wing.png its spoil.
 //   rust-centipede*.png the rust centipede, standing and beaten; rusty-segment.png its spoil.
+//   field-metro-4.jpg   The Metro 4, "The Terminus": the engine's loop round the booking hall, two spurs to buffer stops.
+//   clockwork-porter*.png, fuse-sprite*.png, runaway-engine*.png  standing and beaten; brass-cog.png, spark-coil.png,
+//                       engine-whistle.png their spoils.
 //   node scripts/plains-metro-art.mjs
 import { writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -94,6 +97,32 @@ const metroField = (map) => {
     const stop = (x) => `<rect x="${x - 18}" y="${top + deep * 0.15}" width="36" height="${deep * 0.7}" rx="6" fill="#d9483b" stroke="${INK}" stroke-width="5"/><path d="M${x - 18} ${top + deep * 0.35} h36 M${x - 18} ${top + deep * 0.65} h36" stroke="#f4f1ea" stroke-width="8"/>`;
     return `<rect x="0" y="${top}" width="${W}" height="${deep}" fill="${BALLAST}" opacity="0.85"/>${sleepers}${rails}${stop(px(edges.minX) + 30)}${stop(px(edges.maxX) - 30)}`;
   });
+  // The Runaway Engine's rails (The Metro 4): a loop of track, a side at a time, and each spur with a buffer stop at its end.
+  const band = (track) => {
+    const left = px(track.minX);
+    const right = px(track.maxX);
+    const top = pz(track.minZ);
+    const bottom = pz(track.maxZ);
+    if (track.along === "x") {
+      const deep = bottom - top;
+      const sleepers = Array.from({ length: Math.ceil(track.maxX - track.minX) }, (_, n) => `<rect x="${px(track.minX + n + 0.35)}" y="${top + deep * 0.12}" width="${PICTURE_SCALE.across * 0.3}" height="${deep * 0.76}" fill="${SLEEPER}"/>`).join("");
+      const rails = [0.3, 0.7].map((share) => `<rect x="${left}" y="${top + deep * share - 4}" width="${right - left}" height="8" fill="${RAIL}" stroke="${INK}" stroke-width="2"/>`).join("");
+      return `<rect x="${left}" y="${top}" width="${right - left}" height="${deep}" fill="${BALLAST}"/>${sleepers}${rails}`;
+    }
+    const wide = right - left;
+    const sleepers = Array.from({ length: Math.ceil(track.maxZ - track.minZ) }, (_, n) => `<rect x="${left + wide * 0.12}" y="${pz(track.minZ + n + 0.35)}" width="${wide * 0.76}" height="${PICTURE_SCALE.down * 0.3}" fill="${SLEEPER}"/>`).join("");
+    const rails = [0.3, 0.7].map((share) => `<rect x="${left + wide * share - 4}" y="${top}" width="8" height="${bottom - top}" fill="${RAIL}" stroke="${INK}" stroke-width="2"/>`).join("");
+    return `<rect x="${left}" y="${top}" width="${wide}" height="${bottom - top}" fill="${BALLAST}"/>${sleepers}${rails}`;
+  };
+  const bufferStop = (spur) => {
+    const x = px(spur.buffer.x);
+    const y = pz(spur.buffer.z);
+    const across = spur.track.along === "x";
+    const [w, h] = across ? [36, (pz(spur.track.maxZ) - pz(spur.track.minZ)) * 0.7] : [(px(spur.track.maxX) - px(spur.track.minX)) * 0.7, 36];
+    const stripes = across ? `<path d="M${x - w / 2} ${y - h / 6} h${w} M${x - w / 2} ${y + h / 6} h${w}" stroke="#f4f1ea" stroke-width="8"/>` : `<path d="M${x - w / 6} ${y - h / 2} v${h} M${x + w / 6} ${y - h / 2} v${h}" stroke="#f4f1ea" stroke-width="8"/>`;
+    return `<rect x="${x - w / 2}" y="${y - h / 2}" width="${w}" height="${h}" rx="6" fill="#d9483b" stroke="${INK}" stroke-width="5"/>${stripes}`;
+  };
+  const engine = spec.engine ? [...spec.engine.spurs.map((spur) => band(spur.track)), ...spec.engine.lanes.map(band), ...spec.engine.spurs.map(bufferStop)].join("") : "";
   const onSiding = (block) => (spec.sidings ?? []).some((siding) => block.minZ >= siding.minZ - 0.01 && block.maxZ <= siding.maxZ + 0.01);
   // A parked carriage, seen from above: its roof, a red stripe down each side, vents along the middle.
   const carriages = blocks
@@ -148,7 +177,7 @@ const metroField = (map) => {
     .join("");
   // The x lines first, so a north-south line's rails cross over them where they meet.
   const drawn = [...lines.filter((_, i) => spec.tracks[i].along === "x"), ...lines.filter((_, i) => spec.tracks[i].along === "z")];
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}"><rect width="${W}" height="${H}" fill="${WALL_DARK}"/>${back}${ground}${sidings.join("")}${drawn.join("")}${drains}${stairs}${walls}${carriages}</svg>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}"><rect width="${W}" height="${H}" fill="${WALL_DARK}"/>${back}${ground}${sidings.join("")}${drawn.join("")}${engine}${drains}${stairs}${walls}${carriages}</svg>`;
   return { svg, width: W, height: H };
 };
 
@@ -220,6 +249,29 @@ const centipede = (beaten) => {
 };
 const segment = spoil(`<ellipse cx="80" cy="74" rx="56" ry="40" fill="#b8692f"/><path d="M40 60 Q80 40 120 60 M44 88 Q80 104 116 88" fill="none" stroke="#8a4824" stroke-width="6"/><circle cx="62" cy="66" r="5" fill="#d9a05a" stroke="none"/><circle cx="98" cy="80" r="4" fill="#d9a05a" stroke="none"/>`);
 
+// The Metro 4's monsters.
+const porter = (beaten) =>
+  sprite(
+    beaten
+      ? `<rect x="54" y="176" width="150" height="50" rx="10" fill="#b0894a"/><circle cx="80" cy="232" r="14" fill="#5b5048"/><circle cx="178" cy="232" r="14" fill="#5b5048"/><rect x="34" y="150" width="56" height="50" rx="10" fill="#c99a52"/>${shut(62, 174)}`
+      : `<rect x="86" y="96" width="92" height="104" rx="14" fill="#c99a52"/><rect x="98" y="36" width="68" height="60" rx="12" fill="#d9ae62"/><circle cx="118" cy="64" r="9" fill="#2b2740" stroke="none"/><circle cx="148" cy="64" r="9" fill="#2b2740" stroke="none"/><path d="M132 36 V14 M120 14 h24" stroke-width="6"/><circle cx="210" cy="126" r="22" fill="#b0894a"/><path d="M210 104 v44 M188 126 h44" stroke-width="5"/><path d="M86 140 L40 170 M178 140 L222 168" stroke-width="10"/><rect x="24" y="170" width="208" height="30" rx="6" fill="#8a6f52"/><circle cx="54" cy="214" r="16" fill="#5b5048"/><circle cx="202" cy="214" r="16" fill="#5b5048"/>`,
+  );
+const cog = spoil(`<circle cx="80" cy="70" r="40" fill="#d9ae62"/><circle cx="80" cy="70" r="14" fill="#8a6f52"/>${Array.from({ length: 8 }, (_, n) => { const a = (n * Math.PI) / 4; return `<rect x="${80 + Math.cos(a) * 46 - 9}" y="${70 + Math.sin(a) * 46 - 9}" width="18" height="18" rx="3" fill="#d9ae62" transform="rotate(${n * 45} ${80 + Math.cos(a) * 46} ${70 + Math.sin(a) * 46})"/>`; }).join("")}`);
+const fuse = (beaten) =>
+  sprite(
+    beaten
+      ? `<ellipse cx="128" cy="210" rx="44" ry="18" fill="#6aa7c9"/><path d="M100 196 l-14 -18 l16 4 l-6 -16" fill="none" stroke="#f4e04d" stroke-width="5"/>${shut(128, 206)}`
+      : `<circle cx="128" cy="112" r="46" fill="#9fd6f0"/><circle cx="128" cy="112" r="26" fill="#f4f8ff"/><circle cx="114" cy="106" r="7" fill="#2b2740" stroke="none"/><circle cx="142" cy="106" r="7" fill="#2b2740" stroke="none"/><path d="M60 70 l18 18 l-14 6 l20 18 M196 70 l-18 18 l14 6 l-20 18 M128 40 v-26 M84 168 l-20 24 M172 168 l20 24" fill="none" stroke="#f4e04d" stroke-width="6"/>`,
+  );
+const coil = spoil(`<path d="M30 70 ${Array.from({ length: 6 }, (_, n) => `q8 -34 16 0 q8 34 16 0`.replace(/^/, n === 0 ? "" : " ")).join("")}" fill="none" stroke="#c0733e" stroke-width="10"/><circle cx="26" cy="70" r="10" fill="#f4e04d"/><circle cx="134" cy="70" r="10" fill="#f4e04d"/>`);
+const engineArt = (beaten) =>
+  sprite(
+    beaten
+      ? `<rect x="20" y="150" width="216" height="70" rx="16" fill="#3a3533" transform="rotate(-8 128 185)"/><circle cx="64" cy="226" r="22" fill="#5b5048"/><circle cx="184" cy="216" r="22" fill="#5b5048"/><path d="M200 150 q10 -30 0 -50 q-12 -20 4 -40" fill="none" stroke="#9a9a9a" stroke-width="10"/>${shut(80, 176)}`
+      : `<rect x="40" y="96" width="150" height="100" rx="20" fill="#3a3533"/><rect x="150" y="60" width="70" height="136" rx="10" fill="#4a4441"/><rect x="164" y="76" width="42" height="34" rx="6" fill="#f4e04d"/><rect x="60" y="54" width="28" height="46" fill="#4a4441"/><path d="M74 54 q-10 -24 6 -40 q16 -12 6 -10" fill="none" stroke="#9a9a9a" stroke-width="10"/><circle cx="36" cy="146" r="18" fill="#e8b83a"/><path d="M28 196 h200" stroke="#b0894a" stroke-width="10"/><circle cx="76" cy="208" r="26" fill="#5b5048"/><circle cx="140" cy="208" r="26" fill="#5b5048"/><circle cx="196" cy="208" r="26" fill="#5b5048"/><path d="M76 208 L196 208" stroke="#b0894a" stroke-width="6"/><circle cx="24" cy="190" r="12" fill="#d9483b"/>`,
+  );
+const whistle = spoil(`<rect x="44" y="40" width="40" height="70" rx="8" fill="#d9ae62"/><rect x="84" y="56" width="50" height="22" rx="6" fill="#b0894a"/><path d="M64 40 V20 M50 20 h28" stroke-width="6"/><path d="M50 60 h20 M50 80 h20" stroke="#8a6f52" stroke-width="5"/>`);
+
 const PICTURES = [
   { name: "field-metro-1.jpg", ...metroField("metro1") },
   { name: "tunnel-rat.png", svg: rat(false), width: 256, height: 256 },
@@ -242,6 +294,16 @@ const PICTURES = [
   { name: "rust-centipede.png", svg: centipede(false), width: 256, height: 256 },
   { name: "rust-centipede-dying.png", svg: centipede(true), width: 256, height: 256 },
   { name: "rusty-segment.png", svg: segment, width: 160, height: 139 },
+  { name: "field-metro-4.jpg", ...metroField("metro4") },
+  { name: "clockwork-porter.png", svg: porter(false), width: 256, height: 256 },
+  { name: "clockwork-porter-dying.png", svg: porter(true), width: 256, height: 256 },
+  { name: "brass-cog.png", svg: cog, width: 160, height: 139 },
+  { name: "fuse-sprite.png", svg: fuse(false), width: 256, height: 256 },
+  { name: "fuse-sprite-dying.png", svg: fuse(true), width: 256, height: 256 },
+  { name: "spark-coil.png", svg: coil, width: 160, height: 139 },
+  { name: "runaway-engine.png", svg: engineArt(false), width: 256, height: 256 },
+  { name: "runaway-engine-dying.png", svg: engineArt(true), width: 256, height: 256 },
+  { name: "engine-whistle.png", svg: whistle, width: 160, height: 139 },
 ];
 // `--only name,name` draws just those, so a new map's pictures don't redraw (and change the bytes of) the ones already in.
 const only = process.argv.includes("--only") ? process.argv[process.argv.indexOf("--only") + 1].split(",") : null;

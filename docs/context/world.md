@@ -348,6 +348,31 @@ within 3 units, lies on the floor for 2 seconds, then slides back in. A beaten
 eel comes back to its own grate, and eels aren't counted among a map's monsters.
 _Avoid_: drain, sewer, vent
 
+**Runaway Engine**:
+The Metro 4's boss: an engine with no driver that laps the **loop** round the
+booking hall. It stops at each corner, venting steam that hurts anyone near,
+and throws coal at anyone 5 to 12 units off. Running, it takes a quarter of a
+hit; standing, all of it; dazed at a **buffer stop**, twice. Anyone in its lane
+near it is run over and thrown off the rails.
+_Avoid_: train (that runs on a **line**), locomotive, the boss train
+
+**Spur**:
+Rails off The Metro 4's **loop** to a **buffer stop**, one west and one north,
+each with a **lever** beside it. The **Runaway Engine** goes out along a spur
+only while its lever's points are set.
+_Avoid_: siding (The Metro 3's, where carriages stand), branch
+
+**Lever**:
+What sets a **spur**'s points: stand on it half a second, having walked there
+yourself (a push onto it doesn't count). The points stay set for 5 seconds or
+until the engine takes them, and the lever can't be thrown again for 10.
+_Avoid_: switch, button, points (what the lever sets)
+
+**Buffer stop**:
+The end of a **spur**. The **Runaway Engine** sent along a spur hits it, stands
+dazed for 4 seconds taking twice the damage of a hit, then backs out.
+_Avoid_: bumper, end stop
+
 **Sinkhole**:
 The Desert 2's way down to The Caverns 2, a gate on the south edge of its east
 basin. Below, it lets a little daylight into The Caverns 2's middle chamber.

@@ -6,9 +6,9 @@ export const GEAR_SLOTS: readonly GearSlot[] = ["sword", "helmet", "body"];
 type Range = { min: number; max: number };
 /**
  * `unsold`: no shop sells it and no monster drops it at random; one boss gives it (the Crystal helmet, the Crystal
- * Spider's own prize). It still sells back, for `price` halved, as anything does.
+ * Spider's own prize; the Engineer's plate, the Runaway Engine's). It still sells back, for `price` halved, as anything does.
  */
-export type GearSpec = { slot: GearSlot; name: string; level: number; price: number; tier: 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11; damage?: Range; defence?: number; job?: Job; unsold?: true };
+export type GearSpec = { slot: GearSlot; name: string; level: number; price: number; tier: 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12; damage?: Range; defence?: number; job?: Job; unsold?: true };
 export type GearCatalogue = Readonly<Record<string, GearSpec>>;
 
 export const GEAR = {
@@ -70,6 +70,9 @@ export const GEAR = {
   "dragonscale-plate": { slot: "body", name: "Dragonscale plate", level: 50, price: 260, tier: 8, defence: 19 },
   "sunforged-plate": { slot: "body", name: "Sunforged plate", level: 60, price: 370, tier: 9, defence: 23 },
   "railsteel-plate": { slot: "body", name: "Railsteel plate", level: 70, price: 520, tier: 11, defence: 27 },
+  // The Runaway Engine's own prize (docs/plains/plans/metro.md, "What you win"): a little better than Railsteel plate,
+  // never sold; it sells back for what Railsteel plate does, and has a look of its own (tier 12, soot-black iron).
+  "engineers-plate": { slot: "body", name: "Engineer's plate", level: 75, price: 520, tier: 12, defence: 29, unsold: true },
 } as const satisfies Record<string, GearSpec>;
 
 export type GearId = keyof typeof GEAR;

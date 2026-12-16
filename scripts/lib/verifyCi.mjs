@@ -50,20 +50,21 @@ const CANARY_AREA = "home";
  * was about 10. By 17 Dec the 12-14 Dec table was a median 62 s off a
  * shard's checks (plains-map-layouts, at the usual 30, took 173-189).
  */
-// Measured: each check's median of its newest 10 passing runs in 159 PR runs since 2026-12-13 (13002 rows), node scripts/check-seconds.mjs.
+// Measured: each check's median of its newest 10 passing runs in 159 PR runs since 2026-12-13 (13002 rows); plains-metro-4 (new in #985, no single runs yet) kept at #985's 240; node scripts/check-seconds.mjs.
 export const CHECK_SECONDS = {
-  chase: 228, "plains-golem-king": 216, "plains-great-yeti": 216, "plains-map-layouts": 193, "spot-on": 177, hop: 176,
-  "mahjong-landscape": 164, mahjong: 158, "plains-crystal-spider": 142, "game-over-back": 122, slicer: 115,
-  "plains-giant-monkey": 109, "arcade-crowd": 108, "cafe-stones": 108, "plains-giant-bull": 107, "backyard-chat": 100,
-  "plains-flyers": 96, "guest-games": 88, "cafe-alike": 86, "plains-outpost": 86, "plains-skill-tree": 77,
-  "plains-top-fence": 76, crossing: 75, "garden-chairs": 75, "plains-beach": 73, "plains-caverns-deep": 73,
-  "world-idle-commits": 67, "plains-skills-hud": 65, "plains-desert": 61, "plains-metro": 61, "plains-party": 61,
-  "plains-ruins": 60, "game-interrupts": 59, "leaderboard-hub": 59, "twig-absence": 59, doubles: 58, "world-nap": 57,
-  "coins-rewin": 56, "plains-mountains": 55, guess: 54, "plains-archer-upgrades": 53, "plains-dark": 52, snakes: 52,
-  "plains-warrior-upgrades": 51, "plains-cave-camp": 50, "arcade-podium": 48, "cafe-memory": 48, "plains-metro-2": 47,
-  "cafe-bot": 45, "farm-help-notices": 45, "arcade-party-games": 14, "passage-picker-close": 14, "plains-teleport": 14,
-  "coins-podium": 13, "devotional-invite": 13, "world-map-zoom": 13, "leaderboard-link-tab": 12, "plains-class-hud": 12,
-  "merge-suggestions": 10, "offline-back-online": 10, "update-blocker": 9, "hop-scroll": 6,
+  "plains-metro-4": 240, chase: 228, "plains-golem-king": 216, "plains-great-yeti": 216, "plains-map-layouts": 193,
+  "spot-on": 177, hop: 176, "mahjong-landscape": 164, mahjong: 158, "plains-crystal-spider": 142, "game-over-back": 122,
+  slicer: 115, "plains-giant-monkey": 109, "arcade-crowd": 108, "cafe-stones": 108, "plains-giant-bull": 107,
+  "backyard-chat": 100, "plains-flyers": 96, "guest-games": 88, "cafe-alike": 86, "plains-outpost": 86,
+  "plains-skill-tree": 77, "plains-top-fence": 76, crossing: 75, "garden-chairs": 75, "plains-beach": 73,
+  "plains-caverns-deep": 73, "world-idle-commits": 67, "plains-skills-hud": 65, "plains-desert": 61, "plains-metro": 61,
+  "plains-party": 61, "plains-ruins": 60, "game-interrupts": 59, "leaderboard-hub": 59, "twig-absence": 59, doubles: 58,
+  "world-nap": 57, "coins-rewin": 56, "plains-mountains": 55, guess: 54, "plains-archer-upgrades": 53,
+  "plains-dark": 52, snakes: 52, "plains-warrior-upgrades": 51, "plains-cave-camp": 50, "arcade-podium": 48,
+  "cafe-memory": 48, "plains-metro-2": 47, "cafe-bot": 45, "farm-help-notices": 45, "arcade-party-games": 14,
+  "passage-picker-close": 14, "plains-teleport": 14, "coins-podium": 13, "devotional-invite": 13, "world-map-zoom": 13,
+  "leaderboard-link-tab": 12, "plains-class-hud": 12, "merge-suggestions": 10, "offline-back-online": 10,
+  "update-blocker": 9, "hop-scroll": 6,
 };
 export const USUAL_CHECK_SECONDS = 30;
 /**
