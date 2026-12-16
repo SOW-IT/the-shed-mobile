@@ -33,6 +33,18 @@ it; one played signed out goes to the first person who signs in and opens
 Doubles, after any board of their own.
 _Avoid_: save slot, paused game
 
+**Kept game**:
+A game in progress saved on the phone while it's open: an arcade run, a Café
+Games table, or a Guess! or Spot On sitting. Nothing the app does to itself
+loses it: an update's restart, iOS closing the app in the background, or a
+crash opens straight back into it, paused, with its score, turn and timer
+where they were (a cold start at the home screen opens the game it closed
+in, if it was kept within the day). Leaving the game lets it go. An open game
+holds an update back until it's left, or until the app has been in the
+background half an hour, when the game is kept first. Not the Doubles saved
+board, which outlives leaving.
+_Avoid_: save, autosave, resume (in copy)
+
 **Perfect drop**:
 A Stack bale dropped square on the one below, so nothing is cut off. It's
 worth twice a plain drop, and every third in a row makes the bale wider again.
