@@ -122,12 +122,18 @@ try {
   const metroNotice = page.getByTestId("world-map-notice").filter({ hasText: "Reach Lv. 65 to go to The Metro 1." });
   await expect(page, "zoomed out, tapping The Metro 1 in its panel says it needs Lv. 65", metroNotice.waitFor({ timeout: 5_000 }).then(() => true, () => false));
 
-  // Four taps (0.3, 0.45, 0.67, 1, 1.51) from the whole map to closer than it opened: three ended at 1.006, a hair past
-  // the opening 1 since the board grew to 895 high.
-  for (let tap = 0, at = fit; tap < 4; tap++, at = await scaleOf(page)) {
+  // Zoom in from the whole map, a tap at a time, until closer than it opened: how many taps that takes depends on the
+  // fit, which the board's height sets (from 0.42 at 895 high, three: 0.63, 0.94, 1.41). Each tap must zoom in, and it
+  // stops once past the opening, at most one tap after 1.5 a tap should have got there (a fourth tap past 1.41 found
+  // Zoom in off, 16 Dec).
+  const taps = Math.ceil(Math.log(opening / fit) / Math.log(1.5)) + 1;
+  const scales = [fit];
+  for (let tap = 0, at = fit; tap < taps && at <= opening; tap++, at = await scaleOf(page)) {
     await page.getByTestId("world-map-zoom-in").click();
     await scaleBecomes(page, { above: at + 0.01, below: 0 });
+    scales.push(await scaleOf(page));
   }
+  console.log(`zoom in: ${scales.map((scale) => scale.toFixed(3)).join(" > ")}`);
   const closer = await scaleOf(page);
   await expect(page, `Zoom in goes past the opening scale (${closer.toFixed(2)})`, closer > opening);
   await expect(page, "zoomed in round where you are, 'You are here' stays in the window", inside(await boxOf(page, "world-map-here"), await boxOf(page, "world-map-window")));
