@@ -41,6 +41,7 @@ import {
   regionTitleScale,
   shortName,
   stepCamera,
+  tapsTogether,
   wheelCamera,
   zoomRange,
 } from "./worldMapView";
@@ -145,6 +146,8 @@ export const WorldMapCard = ({
     [],
   );
   const live = useRef({ camera, window, range, frame, turned });
+  // Where a double tap's first tap went down, on the page: the second must land near it (tapsTogether).
+  const firstTap = useRef<{ x: number; y: number } | null>(null);
   useEffect(() => {
     live.current = { camera, window, range, frame, turned };
   });
@@ -283,8 +286,11 @@ export const WorldMapCard = ({
       .runOnJS(true)
       .numberOfTaps(2)
       .maxDistance(DRAG_SLOP)
+      .onBegin((event) => {
+        firstTap.current = { x: event.absoluteX, y: event.absoluteY };
+      })
       .onEnd((event, done) => {
-        if (!done) return;
+        if (!done || !tapsTogether(firstTap.current, { x: event.absoluteX, y: event.absoluteY })) return;
         const view = live.current;
         // As with the fingers: iOS gives the map's own turned frame, the web the page's.
         const box = Platform.OS === "web" ? domNode(board.current)?.getBoundingClientRect() : undefined;

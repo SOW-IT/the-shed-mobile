@@ -140,6 +140,16 @@ export const pastSlop = (down: readonly Finger[], now: readonly Finger[]) =>
     return from !== undefined && Math.hypot(f.x - from.x, f.y - from.y) > DRAG_SLOP;
   });
 
+/**
+ * How near its first tap a double tap's second must land, in points: about a fingertip, as iOS allows. The web's tap
+ * recognizer measures each tap from its own touch-down, so a tap on one place and a quick tap on another far off zoomed
+ * the map in round the second (the world-map-zoom check: The Forest 1, then The Metro 1, 16 Dec).
+ */
+export const DOUBLE_TAP_REACH = 45;
+
+/** Whether a double tap's second tap, at `second`, landed near enough its first, at `first`, to be one (DOUBLE_TAP_REACH). */
+export const tapsTogether = (first: Point | null, second: Point) => first === null || Math.hypot(second.x - first.x, second.y - first.y) <= DOUBLE_TAP_REACH;
+
 /** A double tap zooms in one step round where it landed. */
 export const doubleTapCamera = (camera: Camera, at: Point, window: Size, range: ZoomRange): Camera => zoomAt(camera, camera.scale * ZOOM_STEP, at, window, range);
 
