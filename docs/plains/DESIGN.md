@@ -3142,14 +3142,19 @@ Lv. 70 prizes and the Engineer's plate.
   `runEngine` moves it, not the chase. It laps clockwise at 3.25 a second (the loop is 52 round, 16 s of running) and
   stands 2.5 s at each corner (`CORNER_STOP_MS`), venting as it stops (its stomp: 1.2 s, radius 2.8, 220-245). The plan's
   "a lap about every 16 s" is its running; the stops come on top, about 26 s a lap. It throws coal at the nearest
-  fighter 5 to 12 off (a `throw`, 0.9 s, radius 1.3, 185-205) every 3 to 6 s, from its rails. Running it takes a quarter
+  fighter 5 to 12 off (a `throw`, 0.9 s, radius 1.3, 185-205) every 3 to 6 s, from its rails, never at anyone east of
+  the barrier (`EngineRails.concourse`), so you arrive, read the signpost and leave in peace (Fable on #985). Running it takes a quarter
   of a hit (`engineTakes`, `ENGINE_RUNNING_TAKES`), standing all, dazed twice (`ENGINE_DAZED_TAKES`); a hit while it
   runs shows as a shell's. Only a buffer stop dazes it: a skill's daze doesn't (`daze`). Anyone in the band it is on
-  within 1.7 of its middle is run over (its touch) and thrown off the band (`throwOff`); it is never hurt by touch
+  within 1.7 of its middle is run over (its touch) and thrown off the band (`throwOff`), once a pass (`runOverAt`, 2 s).
+  As by a train, Dodge's and Blink's moment and Shadow Veil spare you; the guard after a bump doesn't, so a porter's
+  bump doesn't let you stand in its lane (Fable on #985). It is never hurt by touch
   (`touches` passes it by). 52 average weapon hits at its level (the test's 50 to 100).
 - **Levers** (`throwLevers`, `Field.levers`): stand within 0.8 for 0.5 s (`LEVER_STAND_MS`), having walked there: a push
   onto one never starts it (`Fighter.leverSince`, as `portalSince`). Thrown, its spur's points are set for 5 s
-  (`POINTS_SET_MS`) or until the engine takes them, and it can't be thrown again for 10 s (`LEVER_GAP_MS`). A set
+  (`POINTS_SET_MS`) or until the engine takes them, and it can't be thrown again for 10 s (`LEVER_GAP_MS`). One throw a
+  step on: to throw it again you step off and back on, so parking on a lever doesn't set its points every 10 s without
+  timing (Fable on #985). A set
   junction it reaches takes it out along the spur to the buffer stop (a "buffer" event), where it stands dazed 4 s
   (`BUFFER_DAZE_MS`), then backs out at 2 a second, still facing the buffer, and goes on round. Phones get the set
   levers in the snapshot (`levers`, like `trains`, left out when none are) and draw each lever thrown, its spur's lane
@@ -3165,7 +3170,8 @@ Lv. 70 prizes and the Engineer's plate.
 - **Prizes**: Railsteel helmet and plate at the boss's odds (`RUNAWAY_ENGINE_DROPS`, `BOSS_DROP_CHANCE`), Lv. 70
   weapons (`weaponLevel` 70), and the Engineer's plate (`engineers-plate`: body, Lv. 75, Defence 29 against Railsteel
   plate's 27, tier 12, soot-black iron `#2B2724`, `unsold`; it sells back for what Railsteel plate does), its own 1 in 20
-  to the top damage dealer (`ENGINEERS_PLATE_PRIZE`). Spoil: Engine whistle (1 in 5).
+  to the top damage dealer (`ENGINEERS_PLATE_PRIZE`). Spoil: Engine whistle (1 in 5), 2 coins: the first spoil only a
+  boss drops, so spoil prices now read the map's boss too (`mapMonsterKinds`; it sold for 1 before, Fable on #985).
 - **Quests** at its signpost: "Lost luggage" (10 centipedes, 6 porters, 3 sprites), "Blown fuse" (20, 12, 6) and "End
   of the road" (32, 20, 10), 15 coins each, EXP 255,075, 306,085 and 367,305. Three: it spans 3 levels.
 - **Pace**: The Metro 4 is the main road from Lv. 73 to the cap. Lv. 70 to 75 is 5 hours (5.1 with The Metro 3 the

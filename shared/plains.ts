@@ -1489,8 +1489,16 @@ const DRAIN_KIND: MonsterKind = "drain-eel";
  * so an eel's fin and EXP count like the rest (Fable on #975).
  */
 const kindsOn = (map: PlainsMap): readonly MonsterKind[] => (PLAINS[map].drains?.length ? [...PLAINS[map].monsters, DRAIN_KIND] : PLAINS[map].monsters);
+/**
+ * `kindsOn` and the map's boss: every kind a kill there can be. A claim's kills by kind and spoil prices read this, so a
+ * spoil only a boss drops (the Engine whistle) prices with its map (Fable on #985).
+ */
+const mapMonsterKinds = (map: PlainsMap): readonly MonsterKind[] => {
+  const boss = PLAINS[map].boss;
+  return boss ? [...kindsOn(map), boss.kind] : kindsOn(map);
+};
 const spoilPriceOn = (map: PlainsMap) => (PLAINS[map].recommended[0] < SPOIL_PRICE_FROM_LEVEL ? 1 : 2);
-export const spoilPrice = (id: SpoilId) => Math.max(1, ...PLAINS_MAPS.filter((map) => kindsOn(map).some((kind) => MONSTERS[kind].spoil.id === id)).map(spoilPriceOn));
+export const spoilPrice = (id: SpoilId) => Math.max(1, ...PLAINS_MAPS.filter((map) => mapMonsterKinds(map).some((kind) => MONSTERS[kind].spoil.id === id)).map(spoilPriceOn));
 
 type Spot = { x: number; z: number };
 /** `side`: which side of the map it is on, for where you arrive. None on the first layout, whose gates are in its corners. */
@@ -1616,7 +1624,10 @@ const trackDown = (drawn: { at: (x: number, z: number) => Spot; layout: MapLayou
  */
 export type Spur = { junction: Spot; buffer: Spot; track: Track };
 export type EngineLever = Spot & { spur: number };
-export type EngineRails = { loop: readonly Spot[]; lanes: readonly Track[]; spurs: readonly Spur[]; levers: readonly EngineLever[] };
+/** `concourse`: the ground east of the barrier, where you arrive and the signpost stands. No coal lands on anyone in it (Fable on #985). */
+export type EngineRails = { loop: readonly Spot[]; lanes: readonly Track[]; spurs: readonly Spur[]; levers: readonly EngineLever[]; concourse: Box };
+type Box = { minX: number; maxX: number; minZ: number; maxZ: number };
+const inBox = (box: Box, p: Spot) => p.x >= box.minX && p.x <= box.maxX && p.z >= box.minZ && p.z <= box.maxZ;
 
 /** A loop of track round a box of a drawn map (`x`, `z`, `w`, `d` as layouts.mjs gives it), its rails TRACK_WIDTH wide inside the box's edge. */
 const loopRails = (drawn: { at: (x: number, z: number) => Spot }, box: { x: number; z: number; w: number; d: number }) => {
@@ -1680,6 +1691,8 @@ const METRO_4_RAILS: EngineRails = {
   ...METRO_4_LOOP,
   spurs: [spurRails(METRO_4, { dir: "x", at: 8.75, from: 0.6, to: 6.5, junction: 7.75 }), spurRails(METRO_4, { dir: "z", at: 14.75, from: 0.6, to: 3.5, junction: 4.75 })],
   levers: [{ ...METRO_4.at(3.5, 5.5), spur: 0 }, { ...METRO_4.at(20.5, 1.8), spur: 1 }],
+  // From the barrier (x 27) to the east wall.
+  concourse: { minX: METRO_4.at(27, 0).x, maxX: METRO_4.at(34, 20).x, minZ: METRO_4.at(27, 0).z, maxZ: METRO_4.at(34, 20).z },
 };
 /** An oval of deep snow, `rx` across and `rz` up and down from its middle. */
 type SnowPatch = Spot & { rx: number; rz: number };
@@ -2397,7 +2410,9 @@ export type Fighter = {
   /** A monster's push put it where it stands, and it hasn't moved itself since: a gate there doesn't count down (`standOnPortal`). */
   shoved: boolean;
   /** The Metro 4: the lever it stands on and since when (`throwLevers`); a push onto one never starts it, as at a gate. */
-  leverSince?: { n: number; at: number };
+  leverSince?: { n: number; at: number; thrown?: true };
+  /** When the Runaway Engine last ran you over, so it hits once a pass (`runOver`). The room's own; not sent to phones. */
+  runOverAt?: number;
   dead: boolean;
   gear: Equipped;
   reportsTouch: boolean;
@@ -4165,20 +4180,31 @@ const throwLevers = (field: Field, events: FieldEvent[]) => {
     }
     if (f.leverSince?.n !== n) f.leverSince = { n, at: field.now };
     const lever = field.levers[n];
-    if (field.now - f.leverSince.at < LEVER_STAND_MS || field.now < lever.readyAt) continue;
+    // One throw a step on: staying there doesn't throw it again when its gap is over (Fable on #985).
+    if (f.leverSince.thrown || field.now - f.leverSince.at < LEVER_STAND_MS || field.now < lever.readyAt) continue;
+    f.leverSince.thrown = true;
     lever.setUntil = field.now + POINTS_SET_MS;
     lever.readyAt = field.now + LEVER_GAP_MS;
     events.push({ kind: "lever", lever: n, by: f.id });
   }
 };
 
-/** Anyone in the Runaway Engine's band near its middle is run over: its touch, thrown off the band (guards as a stomp's). */
+/** Longer than the engine takes to pass you, backing out (2 * ENGINE_HALF at ENGINE_BACK_SPEED, 1.7 s): one hit a pass. */
+const ENGINE_PASS_MS = 2000;
+
+/**
+ * Anyone in the Runaway Engine's band near its middle is run over: its touch, thrown off the band. As a train: Dodge's and
+ * Blink's moment and Shadow Veil spare you, the guard after a bump doesn't, so nobody stands in its lane on a porter's
+ * bump (Fable on #985). Once a pass (`runOverAt`).
+ */
 const runOver = (field: Field, m: Monster, lane: Track, heading: number, events: FieldEvent[]) => {
   const ux = Math.sin(heading);
   const uz = Math.cos(heading);
   for (const f of Object.values(field.fighters)) {
-    if (f.dead || f.away || field.now < f.guardUntil || isSafe(f, field.now) || !fightsWith(f, m) || !inLane(lane, f)) continue;
+    if (f.dead || f.away || isSafe(f, field.now) || blinking(f, field.now) || !fightsWith(f, m) || !inLane(lane, f)) continue;
     if (Math.abs((f.x - m.x) * ux + (f.z - m.z) * uz) > ENGINE_HALF) continue;
+    if (f.runOverAt !== undefined && field.now - f.runOverAt < ENGINE_PASS_MS) continue;
+    f.runOverAt = field.now;
     hurtWith(field, f, m, touchRoll(f, m), KNOCKBACK, events);
     if (!f.dead && f.push) f.push = { ...throwOff(lane, f, field.map), shoved: true };
   }
@@ -4247,7 +4273,7 @@ const runEngine = (field: Field, m: Monster, dt: number, events: FieldEvent[]) =
   // Coal at anyone in reach, when it isn't dazed or already throwing.
   if (m.move || dazed(m, field.now) || spawning(field, m) || field.now < (m.nextMoveAt ?? 0)) return;
   const target = Object.values(field.fighters)
-    .filter((f) => !f.dead && !f.away && fightsWith(f, m))
+    .filter((f) => !f.dead && !f.away && fightsWith(f, m) && !inBox(rails.concourse, f))
     .map((f) => ({ f, distance: Math.hypot(f.x - m.x, f.z - m.z) }))
     .sort((a, b) => a.distance - b.distance)
     .find(({ f, distance }) => pickMove(m, f, distance, field.now, field.map) !== undefined);
@@ -6245,10 +6271,6 @@ type Saved = Progress & { credit: number; creditAt: number; batch: number };
 
 const CREDIT_MAX_MINUTES = 10;
 export const START_CREDIT_MINUTES = 1;
-const mapMonsterKinds = (map: PlainsMap) => {
-  const boss = PLAINS[map].boss;
-  return boss ? [...kindsOn(map), boss.kind] : kindsOn(map);
-};
 /**
  * A map's old best EXP a kill, kept as its claim ceiling while rooms on the old numbers finish (Convex deploys before
  * the room). Needed only when a change lowers a map's best: the levelling review lowered none, so #785's `forest1: 30`

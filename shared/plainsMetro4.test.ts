@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { GEAR, sellPrice } from "./plainsGear";
 import {
+  acceptClaim,
   addFighter,
   advance,
   alongOf,
@@ -24,10 +25,12 @@ import {
   newFighter,
   onLoop,
   PLAINS,
+  PLAINS_MAPS,
   POINTS_SET_MS,
   questsOn,
   recommendedLabel,
   RUNAWAY_ENGINE_KIND,
+  spoilPrice,
   STEP_MS,
   type Field,
   type FieldEvent,
@@ -40,7 +43,7 @@ type Spot = { x: number; z: number };
 
 const START = 50_000;
 const LEVEL = 74;
-const RAILS = PLAINS.metro4.engine ?? { loop: [], lanes: [], spurs: [], levers: [] };
+const RAILS = PLAINS.metro4.engine ?? { loop: [], lanes: [], spurs: [], levers: [], concourse: { minX: 0, maxX: 0, minZ: 0, maxZ: 0 } };
 const [NW, NE] = RAILS.loop;
 const NORTH_SPUR = 1;
 const NORTH_LEVER = RAILS.levers.findIndex((lever) => lever.spur === NORTH_SPUR);
@@ -71,6 +74,18 @@ const engineAt = (field: Field, along: number) => {
   const m = put(field, RUNAWAY_ENGINE_KIND, onLoop(RAILS.loop, along).spot);
   m.nextMoveAt = START + 10_000_000;
   return m;
+};
+
+/** Swings at `target`, held standing, until a hit lands on it; that hit. */
+const swingUntilHit = (field: Field, target: Monster) => {
+  for (let t = 0; t < 4000; t += STEP_MS) {
+    field.fighters.me.input = { stick: null, walkTo: null, attack: true };
+    target.moving = false;
+    target.nextMoveAt = field.now + 10_000;
+    const hit = advance(field, field.now + STEP_MS).find((e): e is Extract<FieldEvent, { kind: "hit" }> => e.kind === "hit" && e.monster === target.id);
+    if (hit) return hit;
+  }
+  return undefined;
 };
 
 /** Steps on with everyone standing still, nobody new coming; `keep` runs after each step. */
@@ -168,11 +183,17 @@ describe("The Metro 4, \"The Terminus\" (docs/plains/plans/metro.md, build plan,
     events = wait(field, STEP_MS * 3);
     expect(events.filter((e) => e.kind === "lever")).toEqual([{ kind: "lever", lever: NORTH_LEVER, by: "me" }]);
     expect(Object.keys(leversSeen(field) ?? {})).toEqual([String(NORTH_LEVER)]);
-    // Still standing on it: the points run out, and it can't be thrown again until its gap is over.
+    // Still standing on it: the points run out, and staying there never throws it again, gap or no (Fable on #985).
     events = wait(field, POINTS_SET_MS + 100);
     expect(leversSeen(field)).toBeNull();
+    events = wait(field, LEVER_GAP_MS * 2);
     expect(events.filter((e) => e.kind === "lever")).toEqual([]);
-    events = wait(field, LEVER_GAP_MS - POINTS_SET_MS);
+    // Off and on again throws it.
+    field.fighters.me.x += 2;
+    wait(field, STEP_MS * 2);
+    field.fighters.me.x = lever.x;
+    field.fighters.me.z = lever.z;
+    events = wait(field, LEVER_STAND_MS + STEP_MS * 2);
     expect(events.filter((e) => e.kind === "lever")).toHaveLength(1);
   });
 
@@ -233,6 +254,109 @@ describe("The Metro 4, \"The Terminus\" (docs/plains/plans/metro.md, build plan,
     expect(Math.abs(engine.z - NW.z)).toBeLessThan(0.01);
   });
 
+  test("no coal for anyone east of the barrier: you arrive and read the signpost in peace (Fable on #985)", () => {
+    const sign = PLAINS.metro4.signpost ?? PLAINS.metro4.start;
+    expect(sign.x).toBeGreaterThanOrEqual(RAILS.concourse.minX);
+    for (const spot of [PLAINS.metro4.start, sign]) {
+      const field = terminus(spot);
+      // Down the east side of its loop, 5 to 12 from you all the while.
+      const engine = engineAt(field, alongOf(RAILS.loop, NE) + 5);
+      engine.nextMoveAt = 0;
+      const events = wait(field, 3000);
+      expect(events.filter((e) => e.kind === "landed" && e.monster === engine.id && e.move === "throw")).toEqual([]);
+    }
+    // On the strip west of the barrier it throws.
+    const field = terminus(plan(26, 1));
+    const engine = engineAt(field, alongOf(RAILS.loop, NE) + 5);
+    engine.nextMoveAt = 0;
+    const events = wait(field, 3000);
+    expect(events.some((e) => e.kind === "landed" && e.monster === engine.id && e.move === "throw")).toBe(true);
+  });
+
+  test("a bump's guard doesn't let you stand in its lane, Blink's moment does, and it hits you once a pass (Fable on #985)", () => {
+    const me = { x: NW.x + 6, z: NW.z };
+    const field = terminus(me);
+    engineAt(field, 2);
+    let events = wait(field, 2500, () => {
+      // Bumped all the while, and back in its lane each step: the guard is up the whole pass.
+      field.fighters.me.guardUntil = field.now + 1000;
+      Object.assign(field.fighters.me, me);
+    });
+    expect(events.filter((e) => e.kind === "hurt" && e.fighter === "me")).toHaveLength(1);
+    const blinker = terminus(me);
+    engineAt(blinker, 2);
+    events = wait(blinker, 2500, () => {
+      blinker.fighters.me.blinkedAt = blinker.now;
+    });
+    expect(events.filter((e) => e.kind === "hurt" && e.fighter === "me")).toEqual([]);
+  });
+
+  test("it runs you over on a spur, going out and backing in", () => {
+    const spur = RAILS.spurs[NORTH_SPUR];
+    const lever = RAILS.levers[NORTH_LEVER];
+    const mid = { x: (spur.junction.x + spur.buffer.x) / 2, z: (spur.junction.z + spur.buffer.z) / 2 };
+    const hurtBy = (field: Field, onSpur: () => boolean) => {
+      for (let t = 0; t < 10_000; t += STEP_MS) {
+        const me = field.fighters.me;
+        me.input = { stick: null, walkTo: null, attack: false };
+        if (onSpur()) Object.assign(me, mid);
+        const events = advance(field, field.now + STEP_MS);
+        field.respawns = [];
+        if (events.some((e) => e.kind === "hurt" && e.fighter === "me")) return true;
+        if (!onSpur()) Object.assign(me, { x: lever.x + 3, z: lever.z });
+      }
+      return false;
+    };
+    // Out: on the spur from the moment the lever is thrown.
+    const out = terminus(lever);
+    const engine = engineAt(out, 0.5);
+    wait(out, LEVER_STAND_MS + 200);
+    expect(leversSeen(out)).not.toBeNull();
+    expect(hurtBy(out, () => true)).toBe(true);
+    expect(engine.rail?.spur?.back).toBe(false);
+    // Back: off it until the engine has hit the buffer stop, then onto it.
+    const back = terminus(lever);
+    const engine2 = engineAt(back, 0.5);
+    wait(back, LEVER_STAND_MS + 200);
+    expect(hurtBy(back, () => engine2.rail?.spur?.back === true)).toBe(true);
+  });
+
+  test("a real hit on it running, coal in the air, is a quarter's and drawn as a shell's; standing, it is whole", () => {
+    const field = terminus({ x: NW.x + 6, z: NW.z + 1.4 });
+    const me = field.fighters.me;
+    // Someone 5 to 12 off wherever it is, to throw coal at.
+    for (const [i, at] of [plan(4, 1.5), plan(26, 1), plan(4, 18.5), plan(26, 18.5)].entries()) addFighter(field, newFighter(`far${i}`, { level: LEVEL, exp: 0 }, at, field.now));
+    const engine = engineAt(field, 6);
+    engine.nextMoveAt = 0;
+    const middle = { x: (RAILS.loop[0].x + RAILS.loop[2].x) / 2, z: (RAILS.loop[0].z + RAILS.loop[2].z) / 2 };
+    let hit: { shell: boolean; moving: boolean } | undefined;
+    for (let t = 0; t < 30_000 && !hit; t += STEP_MS) {
+      const coal = engine.move !== undefined && engine.move !== null;
+      // Alongside it, just off its lane on the loop's inside, swinging only while its coal is in the air.
+      const side = { x: Math.cos(engine.heading), z: -Math.sin(engine.heading) };
+      const inward = side.x * (middle.x - engine.x) + side.z * (middle.z - engine.z) > 0 ? 1 : -1;
+      Object.assign(me, { x: engine.x + side.x * 1.4 * inward, z: engine.z + side.z * 1.4 * inward, hp: maxHp(LEVEL) });
+      me.input = { stick: null, walkTo: null, attack: coal };
+      for (const f of Object.values(field.fighters)) f.hp = maxHp(LEVEL);
+      for (const e of advance(field, field.now + STEP_MS)) if (e.kind === "hit" && e.monster === engine.id && coal && engine.moving) hit = { shell: e.shell === true, moving: engine.moving };
+      field.respawns = [];
+    }
+    expect(hit).toEqual({ shell: true, moving: true });
+    const stand = terminus({ x: NW.x + 6, z: NW.z + 1.4 });
+    const standing = engineAt(stand, 6);
+    expect(swingUntilHit(stand, standing)?.shell).toBeUndefined();
+  });
+
+  test("a claim on The Metro 4 keeps an Engineer's plate, a Runaway Engine kill and its Engine whistle", () => {
+    const saved = { level: LEVEL, exp: 0, credit: 30, creditAt: START, batch: 0 };
+    const exp = MONSTERS[RUNAWAY_ENGINE_KIND].exp;
+    const after = acceptClaim("metro4", saved, { batch: 1, exp, kills: 1, killsBy: { [RUNAWAY_ENGINE_KIND]: 1 }, spoils: { "engine-whistle": 1 }, gear: { "engineers-plate": 1 }, died: false }, START);
+    expect(after.killsBy).toEqual({ [RUNAWAY_ENGINE_KIND]: 1 });
+    expect(after.gear).toEqual({ "engineers-plate": 1 });
+    expect(after.spoils).toEqual({ "engine-whistle": 1 });
+    expect(after.gained).toBe(exp);
+  });
+
   test("its prizes: Railsteel helmet and plate at the boss's odds, Lv. 70 weapons, and the Engineer's plate, 1 in 20 to the top damage dealer", () => {
     expect(PLAINS.metro4.boss).toMatchObject({ kind: RUNAWAY_ENGINE_KIND, drops: ["railsteel-helmet", "railsteel-plate"], weaponLevel: 70, prize: { item: "engineers-plate", chance: 1 / 20 } });
     expect(GEAR["engineers-plate"]).toMatchObject({ slot: "body", level: 75, tier: 12, defence: 29, unsold: true });
@@ -270,5 +394,21 @@ describe("The Metro 4's monsters", () => {
     expect(arcs.length).toBeGreaterThan(0);
     expect(arcs.every((e) => e.kind === "arc" && e.from === "me" && e.to === "near")).toBe(true);
     expect(events.some((e) => e.kind === "hurt" && e.fighter === "far")).toBe(false);
+  });
+});
+
+describe("spoil prices", () => {
+  test("every spoil sells as the dearest map it drops on says, a boss's too: the Engine whistle for 2 (Fable on #985)", () => {
+    const priced = new Map<string, number>();
+    for (const map of PLAINS_MAPS) {
+      const spec = PLAINS[map];
+      const kinds: MonsterKind[] = [...spec.monsters, ...(spec.drains?.length ? (["drain-eel"] as const) : []), ...(spec.boss ? [spec.boss.kind] : [])];
+      for (const kind of kinds) {
+        const id = MONSTERS[kind].spoil.id;
+        priced.set(id, Math.max(priced.get(id) ?? 1, spec.recommended[0] < 30 ? 1 : 2));
+      }
+    }
+    for (const [id, price] of priced) expect(spoilPrice(id as Parameters<typeof spoilPrice>[0]), id).toBe(price);
+    expect(spoilPrice("engine-whistle")).toBe(2);
   });
 });
