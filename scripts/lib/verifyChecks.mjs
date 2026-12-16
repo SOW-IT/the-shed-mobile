@@ -42,8 +42,12 @@ export const runChecks = async (checks, runOne, { platform, repeat = 1, quaranti
   return results;
 };
 
-/** The results that fail the run: anything short of a pass, unless the check is quarantined. */
-export const blocking = (results) => results.filter((result) => result.verdict !== "pass" && !result.quarantine);
+/**
+ * The results that fail the run: anything short of a pass, unless the check is quarantined. A quarantine with
+ * `firstRunCounts` covers only the runs after the first: coins-rewin's runs 2 and 3 on one backend replay run 1's
+ * payouts, and with all three let off it failed every run for 9 runs, unseen, when #968 moved Swoop's board (Fable on #988).
+ */
+export const blocking = (results) => results.filter((result) => result.verdict !== "pass" && (!result.quarantine || (result.quarantine.firstRunCounts === true && result.runs[0]?.ok === false)));
 
 const tally = (result) => (result.runs.length > 1 ? ` (${result.runs.filter((run) => run.ok).length} of ${result.runs.length} runs passed)` : "");
 
@@ -52,7 +56,7 @@ export const describeChecks = (results, limitSeconds = CHECK_LIMIT_SECONDS) => {
   if (results.length === 0) return "";
   const passed = results.filter((result) => result.verdict === "pass").map((result) => result.name);
   const bad = blocking(results);
-  const quarantined = results.filter((result) => result.quarantine);
+  const quarantined = results.filter((result) => result.quarantine && !bad.includes(result));
   const slow = results.filter((result) => result.nearLimit);
   const parts = [
     passed.length > 0 && `checks passed: ${passed.join(", ")}`,
@@ -88,10 +92,11 @@ export const parseQuarantine = (json, checkExists) => {
     if (!PLATFORMS.includes(entry.platform)) throw new Error(`${where}: platform is "web" or "ios"`);
     if (!DAY.test(entry.since)) throw new Error(`${where}: since is a YYYY-MM-DD date`);
     if (!checkExists(entry.check, entry.platform)) throw new Error(`${where}: no ${entry.platform} check named "${entry.check}"`);
+    if (entry.firstRunCounts !== undefined && typeof entry.firstRunCounts !== "boolean") throw new Error(`${where}: firstRunCounts is true or false`);
     const key = `${entry.check}.${entry.platform}`;
     if (seen.has(key)) throw new Error(`${where}: ${key} is quarantined twice`);
     seen.add(key);
-    return { check: entry.check, platform: entry.platform, owner: entry.owner, reason: entry.reason, since: entry.since };
+    return { check: entry.check, platform: entry.platform, owner: entry.owner, reason: entry.reason, since: entry.since, ...(entry.firstRunCounts === undefined ? {} : { firstRunCounts: entry.firstRunCounts }) };
   });
 };
 
