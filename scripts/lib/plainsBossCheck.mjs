@@ -59,6 +59,71 @@ const CORNER = 0.5;
 const OUT_OF_CORNER = 5.4;
 const OUT_OF_CORNER_STEPS = 14;
 const QUIET_FRAMES = 6;
+// The ground each boss keeps to (shared/plains.ts, PLAINS[map].boss.keep; plainsBossCheck.test.mjs keeps the two
+// equal). Its moves come only at someone on it: off it, the breath and the avalanche never start and the boss gives
+// up after GIVE_UP_MS. Backing straight off the boss walked the Warrior to that ground's edge or a fence and held it
+// there, inside stomp range, where it saw stomps and no far move for the whole run (8 of the great-yeti's, 3 of the
+// golem-king's and 7 of the crystal-spider's CI failures, 13 to 16 Dec).
+export const BOSS_KEEPS = {
+  ruins3: { minX: 3, maxX: 17, minZ: -8, maxZ: 6 },
+  mountains3: { minX: -4, maxX: 13, minZ: -8, maxZ: 10 },
+  caverns4: { minX: -17, maxX: 2, minZ: -8, maxZ: 12 },
+};
+// How far inside its ground (and the fence) a step away must land: a step at walking speed covers about 0.3, and a
+// knock up to 1.8.
+const KEEP_MARGIN = 0.8;
+const STEP_LOOK = 0.5;
+// The eight ways the arrow keys walk, as (dx, dz) on the ground.
+const KEY_WAYS = [-1, 0, 1].flatMap((dx) => [-1, 0, 1].filter((dz) => dx !== 0 || dz !== 0).map((dz) => ({ dx: dx / Math.hypot(dx, dz), dz: dz / Math.hypot(dx, dz) })));
+
+/**
+ * Out of a corner of `box` (where wayAway finds no way further off): the way along an edge, one of the four the arrow
+ * keys walk straight, with the most room ahead before the box ends, clear of `gates`; null when none has a step of
+ * room. The Warrior keeps to it for a few steps (OUT_OF_CORNER_STEPS): one step at a time, the way back into the corner
+ * gains room again and it would only rock there (Fable on #988).
+ */
+export const wayOutOfCorner = (me, box, gates) => {
+  const ahead = (way) => (way.dx > 0 ? box.maxX - me.x : way.dx < 0 ? me.x - box.minX : way.dz > 0 ? box.maxZ - me.z : me.z - box.minZ);
+  const ways = [
+    { dx: 1, dz: 0 },
+    { dx: -1, dz: 0 },
+    { dx: 0, dz: 1 },
+    { dx: 0, dz: -1 },
+  ].filter((way) => ahead(way) >= STEP_LOOK && !gates.some((gate) => Math.hypot(me.x + way.dx * STEP_LOOK - gate.x, me.z + way.dz * STEP_LOOK - gate.z) < GATE_CLEAR));
+  return ways.length === 0 ? null : ways.reduce((a, b) => (ahead(b) > ahead(a) ? b : a));
+};
+
+/** The box a fighter holds off in: the boss's ground, inside the map's fence, KEEP_MARGIN in from both. */
+export const holdBox = (edges, keep) => {
+  const box = keep ?? edges;
+  return {
+    minX: Math.max(edges.minX, box.minX) + KEEP_MARGIN,
+    maxX: Math.min(edges.maxX, box.maxX) - KEEP_MARGIN,
+    minZ: Math.max(edges.minZ, box.minZ) + KEEP_MARGIN,
+    maxZ: Math.min(edges.maxZ, box.maxZ) - KEEP_MARGIN,
+  };
+};
+
+/**
+ * Which way (one of the arrow keys' eight) steps the Warrior at `me` furthest from the boss at `boss` while it stays in
+ * `box` and clear of `gates`; null when every way leaves the box, nears a gate or brings it no further off. Off the box
+ * already, the way that brings it back in nearest to straight away.
+ */
+export const wayAway = (me, boss, box, gates) => {
+  const inBox = (p) => p.x >= box.minX && p.x <= box.maxX && p.z >= box.minZ && p.z <= box.maxZ;
+  const outBy = (p) => Math.max(0, box.minX - p.x, p.x - box.maxX, box.minZ - p.z, p.z - box.maxZ);
+  const now = Math.hypot(me.x - boss.x, me.z - boss.z);
+  let best = null;
+  for (const way of KEY_WAYS) {
+    const next = { x: me.x + way.dx * STEP_LOOK, z: me.z + way.dz * STEP_LOOK };
+    if (gates.some((gate) => Math.hypot(next.x - gate.x, next.z - gate.z) < GATE_CLEAR)) continue;
+    const off = Math.hypot(next.x - boss.x, next.z - boss.z);
+    // Outside the box, only a way that brings it nearer in counts; then the most room from the boss.
+    const score = inBox(me) ? (inBox(next) && off > now ? off : null) : outBy(next) < outBy(me) ? off - 10 * outBy(next) : null;
+    if (score !== null && (best === null || score > best.score)) best = { ...way, score };
+  }
+  return best && { dx: best.dx, dz: best.dz };
+};
 const ROOMY = { width: 900, height: 700 };
 
 /**
@@ -289,8 +354,11 @@ const leaveCorner = async (page, minusZ, look) => {
   return true;
 };
 
-/** Keeps the Warrior FAR_BAND off the boss: a step away when closer, toward when further. Whether it stepped. `look`: see leaveCorner. */
-const holdOff = async (page, minusZ, look) => {
+/**
+ * Keeps the Warrior FAR_BAND off the boss and on its ground (`keep`): a step away when closer, by whichever way keeps
+ * it on that ground (wayAway), toward when further. Whether it stepped. `look`: see leaveCorner.
+ */
+const holdOff = async (page, minusZ, look, keep) => {
   if (await leaveCorner(page, minusZ, look)) return true;
   if (await clearGate(page, minusZ)) return true;
   const at = await page.evaluate(() => (window.seen.boss && window.seen.me ? { me: window.seen.me, boss: window.seen.boss } : null));
@@ -299,10 +367,31 @@ const holdOff = async (page, minusZ, look) => {
   const dz = at.boss.z - at.me.z;
   const distance = Math.hypot(dx, dz);
   if (distance >= FAR_BAND.min && distance <= FAR_BAND.max) return false;
-  const sign = distance < FAR_BAND.min ? -1 : 1;
-  const next = { x: at.me.x + sign * Math.sign(dx) * 0.5, z: at.me.z + sign * Math.sign(dz) * 0.5 };
-  if (gateNear(await groundOf(page), next)) return false;
-  await stepWith(page, keysFor(sign * dx, sign * dz, 0.3, minusZ));
+  const ground = await groundOf(page);
+  if (distance < FAR_BAND.min) {
+    const box = holdBox(ground.edges, keep);
+    const way = wayAway(at.me, at.boss, box, ground.gates);
+    if (way) {
+      await stepWith(page, keysFor(way.dx, way.dz, 0.3, minusZ));
+      return true;
+    }
+    // Backed into a corner of its ground, where every step further off leaves it: out along the edge with the most room.
+    const out = wayOutOfCorner(at.me, box, ground.gates);
+    if (!out) return false;
+    for (let step = 0; step < OUT_OF_CORNER_STEPS; step++) {
+      const me = await page.evaluate(() => window.seen.me);
+      if (!me || me.dead || wayOutOfCorner(me, box, ground.gates) === null) break;
+      if (!keysFor(out.dx, out.dz, 0.3, minusZ).length) break;
+      const next = { x: me.x + out.dx * STEP_LOOK, z: me.z + out.dz * STEP_LOOK };
+      if (next.x < box.minX || next.x > box.maxX || next.z < box.minZ || next.z > box.maxZ) break;
+      await stepWith(page, keysFor(out.dx, out.dz, 0.3, minusZ));
+      await look();
+    }
+    return true;
+  }
+  const next = { x: at.me.x + Math.sign(dx) * 0.5, z: at.me.z + Math.sign(dz) * 0.5 };
+  if (gateNear(ground, next)) return false;
+  await stepWith(page, keysFor(dx, dz, 0.3, minusZ));
   return true;
 };
 
@@ -399,7 +488,7 @@ export const meetBoss = async ({ base, who, name, map, title, kind, label, banne
         if (provoked && left.some((move) => farMoves.includes(move))) {
           if (attacking) await page.keyboard.up("Space");
           attacking = false;
-          if (await holdOff(page, minusZ, look)) {
+          if (await holdOff(page, minusZ, look, BOSS_KEEPS[map])) {
             // A step blocked by a tree still counts as steering, and a barrage can come and go over a few of them:
             // look for a move after each (CodeRabbit on #874).
             await look();

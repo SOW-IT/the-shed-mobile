@@ -332,7 +332,10 @@ is a broken check. Verify treats it as one:
   but don't fail the run, each with its platform, an owner, a reason and the
   date it went in. There is no rerun-until-green: the only way past a broken
   check is to fix it or quarantine it, by name, in a reviewed PR. A unit
-  test fails when an entry names a check that doesn't exist.
+  test fails when an entry names a check that doesn't exist. An entry with
+  `"firstRunCounts": true` lets off only the runs after the first: a check
+  that can't run twice on one backend (coins-rewin) still fails the job
+  when its first run fails, so a real break can't hide behind it (#988).
 - Every run writes `report.json` (the commit, whether the tree had
   uncommitted changes, the plan, each step's status and time, each check's
   runs with their timings and failure reasons, and the verdict), and a copy

@@ -13,7 +13,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
-import { CLASSED_PERSON, person } from "../../lib/sweepSeedData.mjs";
+import { ADMIN_FIGHTER_LEVEL, CLASSED_PERSON, person } from "../../lib/sweepSeedData.mjs";
 
 const arg = (name) => {
   const index = process.argv.indexOf(`--${name}`);
@@ -185,15 +185,21 @@ try {
   await asker.screenshot({ path: `${OUT}/invite-asker.png` });
   await asker.getByTestId("world-invite-later").click();
 
-  // More: the profile, with no games against them.
+  // More: the profile, with its games against them. Mostly none, but a check before this one on the same backend can
+  // have seated the two together (mahjong does: "Mahjong, played 1" on #988's CI, run 49882250950), so the card has
+  // come in when it shows either its "haven't played" line or a game's row.
   await tapPerson(asker, ownerEmail);
   await asker.getByTestId("world-hud-more").click();
   await asker.getByTestId("world-profile").waitFor();
-  await asker.getByTestId("world-h2h-none").waitFor({ timeout: 15_000 });
+  await asker.getByTestId("world-person-h2h").getByTestId(/^world-h2h-/).first().waitFor({ timeout: 15_000 });
   await settled(asker.getByTestId("world-profile"));
   await asker.screenshot({ path: `${OUT}/profile-more-no-games.png` });
   const ownerFighter = await fighterOf(asker, "fighter-more");
+  // The seed gives the leader and the admin fighters (the admin's an upgrade chooser's, since #854); staff has never
+  // been in the fields. Run 2 (staff asks the admin) expected none for the admin and failed whenever the check ran three
+  // times in a row (#988's CI, run 49893804526).
   if (ownerRole === "leader") await expect(asker, `the leader's profile shows Lv. 6 (got ${ownerFighter.level})`, ownerFighter.level === "Lv. 6");
+  else if (ownerRole === "admin") await expect(asker, `the admin's profile shows Lv. ${ADMIN_FIGHTER_LEVEL} (got ${ownerFighter.level})`, ownerFighter.level === `Lv. ${ADMIN_FIGHTER_LEVEL}`);
   else await expect(asker, `the ${ownerRole}, never in the fields, says so in one line`, ownerFighter.none && ownerFighter.level === null && ownerFighter.sword === null);
   const visit = asker.getByTestId("world-profile-visit");
   await expect(asker, "holding their invite, the profile's door says Go", (await visit.innerText()).includes("Go"));

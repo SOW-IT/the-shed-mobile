@@ -18,11 +18,26 @@ appId: au.org.sow.theshed
     visible:
       id: "world-title|world-editor-close"
     timeout: 60000
+# After the route screens the character editor can be sliding in over the World (?sheet=character): a tap on its X
+# then can land before it's in place, and on #988 the editor stayed open 2 runs of 3. So the tap waits for it to come
+# to rest, and a second tap follows if it is still up.
 - runFlow:
     when:
       visible:
         id: world-editor-close
     commands:
+      - waitForAnimationToEnd:
+          timeout: 3000
+      - tapOn:
+          id: world-editor-close
+          waitToSettleTimeoutMs: 2000
+- runFlow:
+    when:
+      visible:
+        id: world-editor-close
+    commands:
+      - waitForAnimationToEnd:
+          timeout: 3000
       - tapOn:
           id: world-editor-close
           waitToSettleTimeoutMs: 2000
