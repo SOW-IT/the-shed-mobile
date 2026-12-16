@@ -278,6 +278,40 @@ describe("The Metro 4, \"The Terminus\" (docs/plains/plans/metro.md, build plan,
     expect(events.some((e) => e.kind === "landed" && e.monster === engine.id && e.move === "throw")).toBe(true);
   });
 
+  test("coal landing by the barrier's gap hurts nobody east of the barrier (CodeRabbit on #985)", () => {
+    const me = plan(26.4, 12.5);
+    const field = terminus(me);
+    const them = plan(27.3, 12.5);
+    const { concourse } = RAILS;
+    expect(them.x >= concourse.minX && them.x <= concourse.maxX && them.z >= concourse.minZ && them.z <= concourse.maxZ).toBe(true);
+    expect(Math.hypot(them.x - me.x, them.z - me.z)).toBeLessThan(MONSTERS[RUNAWAY_ENGINE_KIND].move?.radius ?? 0);
+    addFighter(field, newFighter("them", { level: LEVEL, exp: 0 }, them, field.now));
+    const engine = engineAt(field, alongOf(RAILS.loop, NE));
+    engine.nextMoveAt = 0;
+    const events = wait(field, 3000, () => {
+      Object.assign(field.fighters.me, me);
+      Object.assign(field.fighters.them, them);
+    });
+    expect(events.some((e) => e.kind === "landed" && e.monster === engine.id && e.move === "throw")).toBe(true);
+    expect(events.some((e) => e.kind === "hurt" && e.fighter === "me")).toBe(true);
+    expect(events.filter((e) => e.kind === "hurt" && e.fighter === "them")).toEqual([]);
+  });
+
+  test("a steady fighter walking along its lane under it is hit once, however long it stays under it (CodeRabbit on #985)", () => {
+    const me = { x: NW.x + 6, z: NW.z };
+    const field = terminus(me);
+    const engine = engineAt(field, 2);
+    // Fortress: never pushed, walking east at 2.2 while it comes on at 3.25, so under it for 3 s.
+    const start = field.now;
+    Object.assign(field.fighters.me, { x: engine.x + 1.5 });
+    const events = wait(field, 3000, () => {
+      const under = field.fighters.me;
+      under.push = null;
+      Object.assign(under, { x: engine.x + 1.5 - (1.05 * (field.now - start)) / 1000, z: me.z });
+    });
+    expect(events.filter((e) => e.kind === "hurt" && e.fighter === "me")).toHaveLength(1);
+  });
+
   test("a bump's guard doesn't let you stand in its lane, Blink's moment does, and it hits you once a pass (Fable on #985)", () => {
     const me = { x: NW.x + 6, z: NW.z };
     const field = terminus(me);
@@ -355,7 +389,13 @@ describe("The Metro 4, \"The Terminus\" (docs/plains/plans/metro.md, build plan,
     expect(hit).toEqual({ shell: true, moving: true });
     const stand = terminus({ x: NW.x + 6, z: NW.z + 1.4 });
     const standing = engineAt(stand, 6);
-    expect(swingUntilHit(stand, standing)?.shell).toBeUndefined();
+    // Held at a stop, as at a corner, so it stands by you rather than lapping away (CodeRabbit on #985).
+    standing.rail = { along: 6, stopUntil: START + 10_000_000 };
+    // Facing it, north: a swing the other way misses.
+    stand.fighters.me.heading = Math.PI;
+    const standingHit = swingUntilHit(stand, standing);
+    expect(standingHit).toBeDefined();
+    expect(standingHit?.shell).toBeUndefined();
   });
 
   test("a claim on The Metro 4 keeps an Engineer's plate, a Runaway Engine kill and its Engine whistle", () => {

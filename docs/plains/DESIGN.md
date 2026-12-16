@@ -3143,10 +3143,10 @@ Lv. 70 prizes and the Engineer's plate.
   stands 2.5 s at each corner (`CORNER_STOP_MS`), venting as it stops (its stomp: 1.2 s, radius 2.8, 220-245). The plan's
   "a lap about every 16 s" is its running; the stops come on top, about 26 s a lap. It throws coal at the nearest
   fighter 5 to 12 off (a `throw`, 0.9 s, radius 1.3, 185-205) every 3 to 6 s, from its rails, never at anyone east of
-  the barrier (`EngineRails.concourse`), so you arrive, read the signpost and leave in peace (Fable on #985). Running it takes a quarter
+  the barrier (`EngineRails.concourse`), so you arrive, read the signpost and leave in peace (Fable on #985); nor does coal landing by the gap hurt anyone there (CodeRabbit on #985). Running it takes a quarter
   of a hit (`engineTakes`, `ENGINE_RUNNING_TAKES`), standing all, dazed twice (`ENGINE_DAZED_TAKES`); a hit while it
   runs shows as a shell's. Only a buffer stop dazes it: a skill's daze doesn't (`daze`). Anyone in the band it is on
-  within 1.7 of its middle is run over (its touch) and thrown off the band (`throwOff`), once a pass (`runOverAt`, 2 s).
+  within 1.7 of its middle is run over (its touch) and thrown off the band (`throwOff`), once a pass: not again until you and it have parted (`underEngine`), however long a steady Warrior walking along its lane stays under it (CodeRabbit on #985).
   As by a train, Dodge's and Blink's moment and Shadow Veil spare you, and a Rogue's lunge, as from any monster
   (`piercing`, CodeRabbit on #985); the guard after a bump doesn't, so a porter's
   bump doesn't let you stand in its lane (Fable on #985). It is never hurt by touch

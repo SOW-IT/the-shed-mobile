@@ -2411,8 +2411,8 @@ export type Fighter = {
   shoved: boolean;
   /** The Metro 4: the lever it stands on and since when (`throwLevers`); a push onto one never starts it, as at a gate. */
   leverSince?: { n: number; at: number; thrown?: true };
-  /** When the Runaway Engine last ran you over, so it hits once a pass (`runOver`). The room's own; not sent to phones. */
-  runOverAt?: number;
+  /** The Runaway Engine ran you over and you are still under it, so it hits once a pass (`runOver`). The room's own; not sent to phones. */
+  underEngine?: true;
   dead: boolean;
   gear: Equipped;
   reportsTouch: boolean;
@@ -4189,23 +4189,26 @@ const throwLevers = (field: Field, events: FieldEvent[]) => {
   }
 };
 
-/** Longer than the engine takes to pass you, backing out (2 * ENGINE_HALF at ENGINE_BACK_SPEED, 1.7 s): one hit a pass. */
-const ENGINE_PASS_MS = 2000;
-
 /**
  * Anyone in the Runaway Engine's band near its middle is run over: its touch, thrown off the band. As a train: Dodge's and
  * Blink's moment and Shadow Veil spare you, the guard after a bump doesn't, so nobody stands in its lane on a porter's
- * bump (Fable on #985). Once a pass (`runOverAt`).
+ * bump (Fable on #985). Once a pass: it hits you as it reaches you, and not again until you and it have parted
+ * (`underEngine`), however long that takes; a steady Warrior walking along its lane stays under it for more than 2 s
+ * (CodeRabbit on #985). Standing, it hits nobody, but still notes who has stepped out from under it.
  */
 const runOver = (field: Field, m: Monster, lane: Track, heading: number, events: FieldEvent[]) => {
   const ux = Math.sin(heading);
   const uz = Math.cos(heading);
   for (const f of Object.values(field.fighters)) {
+    const under = !f.dead && !f.away && inLane(lane, f) && Math.abs((f.x - m.x) * ux + (f.z - m.z) * uz) <= ENGINE_HALF;
+    if (!under) {
+      delete f.underEngine;
+      continue;
+    }
+    if (f.underEngine || !m.moving) continue;
     // A Rogue's lunge (`piercing`) spares you, as from every other monster's harm (CodeRabbit on #985).
-    if (f.dead || f.away || isSafe(f, field.now) || blinking(f, field.now) || piercing(field, f) || !fightsWith(f, m) || !inLane(lane, f)) continue;
-    if (Math.abs((f.x - m.x) * ux + (f.z - m.z) * uz) > ENGINE_HALF) continue;
-    if (f.runOverAt !== undefined && field.now - f.runOverAt < ENGINE_PASS_MS) continue;
-    f.runOverAt = field.now;
+    if (isSafe(f, field.now) || blinking(f, field.now) || piercing(field, f) || !fightsWith(f, m)) continue;
+    f.underEngine = true;
     hurtWith(field, f, m, touchRoll(f, m), KNOCKBACK, events);
     if (!f.dead && f.push) f.push = { ...throwOff(lane, f, field.map), shoved: true };
   }
@@ -4270,7 +4273,7 @@ const runEngine = (field: Field, m: Monster, dt: number, events: FieldEvent[]) =
   m.z = now.spot.z;
   // Backing out of a spur, it still faces the buffer stop.
   m.heading = now.heading;
-  if (m.moving) runOver(field, m, now.lane, now.heading, events);
+  runOver(field, m, now.lane, now.heading, events);
   // Coal at anyone in reach, when it isn't dazed or already throwing.
   if (m.move || dazed(m, field.now) || spawning(field, m) || field.now < (m.nextMoveAt ?? 0)) return;
   const target = Object.values(field.fighters)
@@ -5517,8 +5520,10 @@ const stepMove = (field: Field, m: Monster, move: Move, spec: MoveSpec, events: 
   }
   // Stuck after its snap (the crystal crab): it can't walk or turn, so whoever gets behind it is past its shell.
   if (spec.recoverMs !== undefined) m.stunUntil = Math.max(m.stunUntil, field.now + spec.recoverMs);
+  // The Runaway Engine's coal lands on nobody east of its barrier, wherever it lands (CodeRabbit on #985).
+  const concourse = MONSTERS[m.kind].engine ? PLAINS[field.map].engine?.concourse : undefined;
   for (const f of Object.values(field.fighters)) {
-    if (!hurtByMove(field, f, m) || !inMoveMark(move, spec.radius, f)) continue;
+    if (!hurtByMove(field, f, m) || !inMoveMark(move, spec.radius, f) || (concourse && inBox(concourse, f))) continue;
     hurtWith(field, f, m, moveRoll(f, m, spec.damage), spec.knockback, events);
     // A web (the spiderling's, the Crystal Spider's) slows whoever it catches, as the Great Yeti's breath does.
     if (spec.chillMs !== undefined && !f.dead) f.chilledUntil = field.now + spec.chillMs;
