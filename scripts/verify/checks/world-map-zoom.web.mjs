@@ -15,10 +15,10 @@ const OUT = arg("out") ?? "check-world-map-zoom";
 const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
 const TIMEOUT_MS = 60_000;
 // HEIGHT in src/world/plains/worldMapLayout.ts.
-const BOARD_HEIGHT = 765;
+const BOARD_HEIGHT = 895;
 const LEAST_LABEL_PX = 10;
 // The areas of more than one place (REGIONS in src/world/plains/worldMapLayout.ts), as the whole map names them.
-const AREAS = ["Plains", "Forest", "Beach", "Highlands", "Ruins", "Mountains", "Desert", "Caverns"];
+const AREAS = ["Plains", "Forest", "Beach", "Highlands", "Ruins", "Mountains", "Desert", "Caverns", "Metro"];
 const QUIET_FRAMES = 6;
 
 mkdirSync(OUT, { recursive: true });
@@ -117,9 +117,14 @@ try {
   const notice = page.getByTestId("world-map-notice");
   await notice.waitFor();
   await expect(page, "zoomed out, tapping the locked Forest 1 says what level it needs", ((await notice.textContent()) ?? "").includes("Reach Lv. 9 to go to The Forest 1."));
+  // The Metro has spots since its panel (Daniel, 16 Dec 2026), with the usual level rule.
+  await page.getByTestId("world-map-spot-metro1").click();
+  const metroNotice = page.getByTestId("world-map-notice").filter({ hasText: "Reach Lv. 65 to go to The Metro 1." });
+  await expect(page, "zoomed out, tapping The Metro 1 in its panel says it needs Lv. 65", metroNotice.waitFor({ timeout: 5_000 }).then(() => true, () => false));
 
-  // Three taps (0.35, 0.52, 0.79, 1.18) from the whole map to closer than it opened.
-  for (let tap = 0, at = fit; tap < 3; tap++, at = await scaleOf(page)) {
+  // Four taps (0.3, 0.45, 0.67, 1, 1.51) from the whole map to closer than it opened: three ended at 1.006, a hair past
+  // the opening 1 since the board grew to 895 high.
+  for (let tap = 0, at = fit; tap < 4; tap++, at = await scaleOf(page)) {
     await page.getByTestId("world-map-zoom-in").click();
     await scaleBecomes(page, { above: at + 0.01, below: 0 });
   }
@@ -157,6 +162,18 @@ try {
 
   await page.getByTestId("world-map-close").click();
   await page.getByTestId("world-map").waitFor({ state: "detached" });
+
+  // A 402-point phone held sideways (an iPhone 16 Pro) as well as the 375 one: the whole map fits it too, The Metro's
+  // panel with it (Daniel, 16 Dec 2026).
+  await page.setViewportSize({ width: 874, height: 402 });
+  await page.getByTestId("world-map-open").click();
+  await page.getByTestId("world-map").waitFor();
+  await page.getByTestId("world-map-fit").click();
+  await scaleBecomes(page, "fit");
+  await expect(page, "on a 402-high screen the whole board fits in the window", inside(await boxOf(page, "world-map-board"), await boxOf(page, "world-map-window")));
+  await expect(page, "on a 402-high screen The Metro 3's spot shows", inside(await boxOf(page, "world-map-spot-metro3"), await boxOf(page, "world-map-window")));
+  await settledTop(page, "world-map-window");
+  await page.screenshot({ path: `${OUT}/world-map-zoom-3-whole-map-402.png` });
 } catch (error) {
   failures.push(failureLine(error));
   for (const [i, context] of browser.contexts().entries())

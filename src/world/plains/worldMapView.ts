@@ -7,8 +7,8 @@ type ZoomRange = { least: number; most: number };
 type Detail = "full" | "compact";
 export type Box = { left: number; right: number; top: number; bottom: number };
 
-/** The whole board in the smallest phone's window: 267 high on a 375-point screen held sideways. */
-export const MIN_SCALE = 0.345;
+/** The whole board in the smallest phone's window: 267 high on a 375-point screen held sideways (0.345 before The Metro's panel made the board 895 high). */
+export const MIN_SCALE = 0.298;
 const REGION_TITLES_FROM = 0.6;
 export const MAX_SCALE = 2;
 export const ZOOM_STEP = 1.5;

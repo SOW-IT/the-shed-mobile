@@ -3091,3 +3091,28 @@ The rest of PR 3 of `docs/plains/plans/metro.md`'s build plan, after The Metro 2
 - Colyseus: [colyseus.io/pricing](https://colyseus.io/pricing/)
 - Nakama: [crux.supercraft.host](https://crux.supercraft.host/blog/nakama-open-source-vs-managed-backend/)
 - Photon: [photonengine.com/realtime/pricing](https://www.photonengine.com/realtime/pricing), [doc.photonengine.com](https://doc.photonengine.com/photon/current/pricing)
+
+## The Metro on the World map (16 Dec 2026, `feat/plains-metro-worldmap`)
+
+Daniel, 16 Dec, to the question on #967 of where The Metro goes on the World map: "Second box, map bigger".
+
+- **The panel** (`METRO_PANEL`, `worldMapLayout.ts`): 446 to 810 across the top, 150 deep, beside The Caverns' (0 to
+  434), above The Desert. Drawn as a tunnel in section (`metroPanel`, `worldMapArt.ts`): a tiled wall under an arched
+  roof, in the station's greys. Its places make no land, as The Caverns' don't (`isUnderground` takes both).
+- **The stations**: The Metro 1 to 3 in a line at y 58, 96 apart (a name is 74 wide), The Metro 1 at the east end,
+  over The Desert 3, with x 474 kept for The Metro 4. A railway, two rails on sleepers, runs between them
+  (`railwayOf`), and a dashed stairway goes down from The Desert 3 to The Metro 1, as the tunnels to The Caverns do.
+  The stations sit high in the panel so that The Metro's name fits under them zoomed far out.
+- **The island** moved down 130 (`ISLAND_DOWN`) and the board is 810 by 895. The Desert 2's tunnel to The Caverns 2
+  now runs under The Metro's panel and along the coast, not across it. Two clouds that sat where the panel is went to
+  the new sea under the panels.
+- **The least zoom** went from 0.345 to 0.298, so the whole board still fits a 375-point phone held sideways (267 high).
+  The compact marks keep shrinking with the board below 0.43, so a dot is 14.6 px there (it was 16); text stays 10 px.
+  Holding the dot at 16 made the Garden's marks cover The Ruins 3's. At 0.298 two pairs touched by 0.9 px, so The Plains
+  2 moved 4 south and The Outpost 4 west. The far-out area names were re-placed for the new floor, each the nearest
+  spot on its own ground (or in its own panel) clear of every mark and name at every far zoom.
+- **The test's zooms** now take in the two where the marks change (0.6, where area names get their label paper back,
+  and 0.9) as well as 40 evenly spaced: spaced zooms stepped over 0.60 to 0.61, where The Caverns' name touched The
+  Lantern Camp's (so that name moved 4 west).
+- **Teleports**: `OFF_MAP` is empty, so The Metro 1 to 3 have spots and teleports with the usual level rule ("Reach
+  Lv. 65 to go to The Metro 1.").

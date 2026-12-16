@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
 import { CLOUDS, COMPASS, keepOut, onLand, placeDecor, random, regionAt, worldMapSvg } from "./worldMapArt";
-import { HEIGHT, isUnderground, LOCKED_SPOTS, type MapPlace, regionOf, SPOT_ABOVE, SPOT_BELOW, SPOT_HALF_WIDTH, SPOTS, UNDERGROUND, WIDTH } from "./worldMapLayout";
+import { HEIGHT, isUnderground, LOCKED_SPOTS, type MapPlace, METRO_PANEL, regionOf, SPOT_ABOVE, SPOT_BELOW, SPOT_HALF_WIDTH, SPOTS, UNDERGROUND, WIDTH } from "./worldMapLayout";
 
 const REDRAW = "run `node scripts/world-map-art.mjs` and commit the SVG and PNG it writes";
 const places = Object.keys(SPOTS) as MapPlace[];
@@ -25,22 +25,31 @@ describe("the World map's art", () => {
     for (let x = 0; x <= WIDTH; x += 5) for (const y of [0, 4, HEIGHT - 4, HEIGHT]) expect(onLand({ x, y }), `${x}, ${y}`).toBe(false);
     for (let y = 0; y <= HEIGHT; y += 5) for (const x of [0, 4, WIDTH - 4, WIDTH]) expect(onLand({ x, y }), `${x}, ${y}`).toBe(false);
     expect(onLand({ x: 150, y: 100 })).toBe(false);
-    expect(onLand({ x: 700, y: 268 })).toBe(false);
+    expect(onLand({ x: 700, y: 398 })).toBe(false);
   });
 
   test("every spot stands on its own region's ground", () => {
     for (const place of places.filter((place) => !isUnderground(place))) expect(regionAt(SPOTS[place]), place).toBe(regionOf(place));
   });
 
-  test("The Caverns sit off the island, in their framed inset in the north-west sea, with every mark inside it", () => {
-    const underground = places.filter(isUnderground);
-    expect(underground).toEqual(["caverns1", "cavecamp", "caverns2", "caverns3", "caverns4"]);
-    const { left, top, right, bottom } = UNDERGROUND;
-    for (let x = left; x <= right; x += 5) for (let y = top; y <= bottom; y += 5) expect(onLand({ x, y }), `${x}, ${y}`).toBe(false);
-    for (const place of underground) {
-      const { x, y } = SPOTS[place];
-      expect(x - SPOT_HALF_WIDTH >= left && x + SPOT_HALF_WIDTH <= right && y - SPOT_ABOVE >= top && y + SPOT_BELOW <= bottom, place).toBe(true);
+  test("The Caverns and The Metro sit off the island, in their framed panels along the north, with every mark inside its own", () => {
+    expect(places.filter(isUnderground)).toEqual(["caverns1", "cavecamp", "caverns2", "caverns3", "caverns4", "metro1", "metro2", "metro3"]);
+    expect(UNDERGROUND.right).toBeLessThan(METRO_PANEL.left);
+    for (const [panel, inside] of [[UNDERGROUND, ["caverns1", "cavecamp", "caverns2", "caverns3", "caverns4"]], [METRO_PANEL, ["metro1", "metro2", "metro3"]]] as const) {
+      const { left, top, right, bottom } = panel;
+      for (let x = left; x <= right; x += 5) for (let y = top; y <= bottom; y += 5) expect(onLand({ x, y }), `${x}, ${y}`).toBe(false);
+      for (const place of inside) {
+        const { x, y } = SPOTS[place];
+        expect(x - SPOT_HALF_WIDTH >= left && x + SPOT_HALF_WIDTH <= right && y - SPOT_ABOVE >= top && y + SPOT_BELOW <= bottom, place).toBe(true);
+      }
     }
+  });
+
+  test("The Metro's stations stand in a line, east to west from The Metro 1, nearest The Desert 3's stairway down", () => {
+    expect([SPOTS.metro1.y, SPOTS.metro2.y, SPOTS.metro3.y]).toEqual([SPOTS.metro1.y, SPOTS.metro1.y, SPOTS.metro1.y]);
+    expect(SPOTS.metro1.x).toBeGreaterThan(SPOTS.metro2.x);
+    expect(SPOTS.metro2.x).toBeGreaterThan(SPOTS.metro3.x);
+    expect(Math.abs(SPOTS.metro1.x - SPOTS.desert3.x)).toBeLessThan(Math.abs(SPOTS.metro3.x - SPOTS.desert3.x));
   });
 
   test("trees, rocks and the rest stay on land, in their own region, and clear of every spot's marks and region's name", () => {

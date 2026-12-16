@@ -50,7 +50,11 @@ const titleOf = (place: MapPlace) => (place === "garden" ? "The Garden" : PLAINS
 const TOUCH = 0.5;
 const apart = (a: Box, b: Box) => a.right <= b.left + TOUCH || b.right <= a.left + TOUCH || a.bottom <= b.top + TOUCH || b.bottom <= a.top + TOUCH;
 const at = (b: Box, point: { x: number; y: number }): Box => ({ left: b.left + point.x, right: b.right + point.x, top: b.top + point.y, bottom: b.bottom + point.y });
-const scales = Array.from({ length: 40 }, (_, i) => MIN_SCALE + ((MAX_SCALE - MIN_SCALE) * i) / 39);
+// The zooms where the marks change, as well as 40 between the least and the most: the names are at their largest for
+// the marks just as they get their label paper back (0.6), and spaced zooms stepped over it, where The Caverns' name
+// touched The Lantern Camp's.
+const TITLES_NEAR_FROM = 0.6;
+const scales = [...Array.from({ length: 40 }, (_, i) => MIN_SCALE + ((MAX_SCALE - MIN_SCALE) * i) / 39), TITLES_NEAR_FROM, COMPACT_BELOW].sort((a, b) => a - b);
 
 describe("the World map's camera", () => {
   test("opens at the given scale centred on where you are, and never leaves the board's edge inside the window", () => {
@@ -65,9 +69,9 @@ describe("the World map's camera", () => {
   });
 
   test("a board smaller than the window sits in its middle, with sea round it", () => {
-    const small = clampCamera({ scale: 0.5, x: -300, y: 40 }, TABLET);
-    expect(small.x).toBe((TABLET.width - WIDTH * 0.5) / 2);
-    expect(small.y).toBe((TABLET.height - HEIGHT * 0.5) / 2);
+    const small = clampCamera({ scale: 0.4, x: -300, y: 40 }, TABLET);
+    expect(small.x).toBe((TABLET.width - WIDTH * 0.4) / 2);
+    expect(small.y).toBe((TABLET.height - HEIGHT * 0.4) / 2);
   });
 
   test("zooming keeps the point under the fingers or pointer where it was", () => {
@@ -376,9 +380,10 @@ describe("the World map's marks as you zoom", () => {
     expect(detailAt(COMPACT_BELOW)).toBe("full");
     expect(detailAt(COMPACT_BELOW - 0.01)).toBe("compact");
     expect(markScale(0.5)).toBe(COMPACT_MARK);
-    // On the smallest phones the marks shrink a little more: a dot is still 16 px or more, and text stays 10.
+    // On the smallest phones the marks shrink a little more: a dot is still 14 px or more (16 until The Metro's panel made
+    // the board 895 high, and a 375-point phone held sideways fits it at 0.298), and text stays 10.
     expect(markScale(MIN_SCALE)).toBeLessThan(COMPACT_MARK);
-    expect(DOT * markScale(MIN_SCALE)).toBeGreaterThanOrEqual(16);
+    expect(DOT * markScale(MIN_SCALE)).toBeGreaterThanOrEqual(14);
     expect(COMPACT_LABEL_SIZE).toBeGreaterThanOrEqual(10);
     expect(12 * COMPACT_BELOW).toBeGreaterThanOrEqual(10);
     expect(shortName("The Plains 3")).toBe("3");
@@ -419,6 +424,7 @@ describe("the World map's marks as you zoom", () => {
   test("region names never drop below the smallest readable size, and lose their label paper zoomed far out", () => {
     for (const scale of scales) expect(REGION_TITLE_FONT * regionTitleScale(scale), scale.toFixed(2)).toBeGreaterThanOrEqual(COMPACT_LABEL_SIZE);
     expect(regionTitlesFar(MIN_SCALE)).toBe(true);
+    expect([regionTitlesFar(TITLES_NEAR_FROM - 0.001), regionTitlesFar(TITLES_NEAR_FROM)]).toEqual([true, false]);
     expect(regionTitlesFar(1)).toBe(false);
   });
 
@@ -430,7 +436,7 @@ describe("the World map's marks as you zoom", () => {
         expect(where === null, region.title).toBe(region.places.length === 1);
         return where ? [{ region, title: at(regionTitleBox(scale, region.title), onScreen(camera, where)) }] : [];
       });
-      expect(named).toHaveLength(8);
+      expect(named).toHaveLength(9);
       for (const { region, title } of named) {
         expect(title.left >= 0 && title.top >= 0 && title.right <= WIDTH * scale && title.bottom <= HEIGHT * scale, `${region.title} inside the board at ${scale.toFixed(2)}`).toBe(true);
         for (const other of named) if (other.region !== region) expect(apart(title, other.title), `${region.title} over ${other.region.title} at ${scale.toFixed(2)}`).toBe(true);
