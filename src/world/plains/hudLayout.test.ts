@@ -1,6 +1,8 @@
 import { describe, expect, test } from "vitest";
 import { OPENING_HEIGHT } from "./worldMapLayout";
-import { ULTIMATE_SIZE, ATTACK_BOTTOM, ATTACK_NUDGE, ATTACK_SIZE, barsHalfWidth, barsSpan, clashes, minimapLayout, NOTICE_HEIGHT, NOTICE_MIN_WIDTH, noticeSpan, noticeSpot, defaultSpots, fitSpots, HUD_GRID, HUD_PIECES, LABEL_WIDTH, labelSpot, POTION_BOTTOM, POTION_RING_SIZE, POTIONS_LIFT, placeSpot, POTIONS_RIGHT, shownSpots, potionsLifted, portalInView, SKILL_BOX_SIZE, snapSpot, spotBounds, spotOf, type HudLayout, type HudScreen, SKILL_EDGE, SKILL_RING_SIZE, SKILL_RINGS, worldMapZoom } from "./hudLayout";
+import { TILT } from "./plainsCamera";
+import { artOf, PLAINS, PLAINS_MAPS } from "../../../shared/plains";
+import { ULTIMATE_SIZE, ATTACK_BOTTOM, ATTACK_NUDGE, ATTACK_SIZE, barsHalfWidth, barsSpan, clashes, dotInBoard, MINIMAP_DOT_EDGE, MINIMAP_RIM, minimapArea, minimapLayout, sightInBoard, NOTICE_HEIGHT, NOTICE_MIN_WIDTH, noticeSpan, noticeSpot, defaultSpots, fitSpots, HUD_GRID, HUD_PIECES, LABEL_WIDTH, labelSpot, POTION_BOTTOM, POTION_RING_SIZE, POTIONS_LIFT, placeSpot, POTIONS_RIGHT, shownSpots, potionsLifted, portalInView, SKILL_BOX_SIZE, snapSpot, spotBounds, spotOf, type HudLayout, type HudScreen, SKILL_EDGE, SKILL_RING_SIZE, SKILL_RINGS, worldMapZoom } from "./hudLayout";
 
 test("the potion slot goes up above the bars only where it would cover them and the Bag", () => {
   expect(potionsLifted(667, 24)).toBe(true);
@@ -59,7 +61,8 @@ describe("the minimap and chat", () => {
         expect(mapBox.left).toBe(left);
         expect(mapBox.top).toBe(0);
         expect(mapBox.width).toBe(setting === "big" ? 220 : 150);
-        expect(mapBox.height / mapBox.width).toBeCloseTo(768 / 1376);
+        const area = minimapArea(art);
+        expect(mapBox.height / mapBox.width).toBeCloseTo(((area.maxZ - area.minZ) / 21.6) * (768 / 1376));
         expect(chat.left).toBeGreaterThan(mapBox.left + mapBox.width);
         expect(chat.left + chat.width).toBeLessThan(row.left);
         expect(chat.width).toBeGreaterThanOrEqual(200);
@@ -85,11 +88,83 @@ describe("the minimap and chat", () => {
       const row = buttons(width);
       const { mapBox, chat } = minimapLayout(width, insets, row, "big", art);
       expect(mapBox.top).toBe(insets.top);
-      expect(mapBox.width).toBe(Math.min(220, row.left - 8));
+      expect(mapBox.width).toBe(Math.min(220, row.left - 8 - MINIMAP_RIM));
       expect(chat.top).toBeGreaterThan(mapBox.top + mapBox.height + 8 + 20);
       expect(chat.left + chat.width).toBeLessThanOrEqual(width / 2);
     }
     expect(minimapLayout(375, insets, buttons(375), "small", art).mapBox.width).toBe(150);
+  });
+
+  // Daniel, 16 Dec, on 2.17.159: "the latest release for minimap still looks quite broken". The status bar sat over
+  // the panel, the picture's sky left a pale band along its top with the path cut off at the bottom, and dots and the
+  // camera's rectangle ran off its edges. Every map, on each screen the field is drawn on.
+  const screens = [
+    // An iPhone 17 Pro upright with the field drawn turned: the island and status bar run down the game's left.
+    { name: "iPhone turned", width: 874, insets: { left: 62, top: 0, right: 34 } },
+    // Turned to landscape by the app, the island on either side: the safe area is the same both ways.
+    { name: "iPhone landscape", width: 874, insets: { left: 62, top: 0, right: 62 } },
+    { name: "phone browser", width: 844, insets: { left: 0, top: 0, right: 0 } },
+    { name: "desktop", width: 1280, insets: { left: 0, top: 0, right: 0 } },
+    // A status bar kept over the top of a landscape screen.
+    { name: "status bar", width: 874, insets: { left: 62, top: 24, right: 62 } },
+    { name: "upright", width: 390, insets: { left: 0, top: 47, right: 0 } },
+  ];
+
+  test.each(screens)("the drawing fills the board and the board sits inside the safe area ($name)", ({ width, insets }) => {
+    for (const map of PLAINS_MAPS) {
+      for (const setting of ["big", "small"] as const) {
+        const { panel, mapBox: board, picture, name } = minimapLayout(width, insets, buttons(width, insets.right), setting, artOf(map));
+        const where = `${map}, ${setting}`;
+        // The backing meets the screen's own corner, and its rim lies outside the board.
+        expect({ left: panel.left, top: panel.top }, where).toEqual({ left: 0, top: 0 });
+        expect(board.left + board.width + MINIMAP_RIM, where).toBeCloseTo(panel.width, 6);
+        expect(board.top + board.height + MINIMAP_RIM, where).toBeCloseTo(panel.height, 6);
+        // Everything drawn is inside the safe area: clear of the island and the status bar.
+        expect(board.left, where).toBeGreaterThanOrEqual(insets.left);
+        expect(board.top, where).toBeGreaterThanOrEqual(insets.top);
+        expect(name.left, where).toBeGreaterThanOrEqual(insets.left);
+        expect(name.top, where).toBeGreaterThanOrEqual(panel.height);
+        // The picture covers the whole board, with nothing above the fence strip showing and nothing cut at the bottom.
+        const area = minimapArea(artOf(map));
+        const k = board.width / (area.maxX - area.minX);
+        expect(picture.left, where).toBe(0);
+        expect(picture.width, where).toBe(board.width);
+        expect(picture.top, where).toBeLessThanOrEqual(0);
+        expect(picture.top + picture.height, where).toBeCloseTo(board.height, 6);
+        expect(-picture.top, where).toBeCloseTo((area.minZ - artOf(map).minZ) * k * TILT, 6);
+        // Every gate, closed gate and crystal shows whole on the board.
+        const spots = [...PLAINS[map].portals, ...(PLAINS[map].shut ? [PLAINS[map].shut] : []), ...(PLAINS[map].cave?.crystals ?? [])];
+        for (const spot of spots) {
+          const dot = dotInBoard({ left: (spot.x - area.minX) * k, top: (spot.z - area.minZ) * k * TILT }, board.width, board.height);
+          expect(dot.left - MINIMAP_DOT_EDGE, where).toBeGreaterThanOrEqual(0);
+          expect(dot.top - MINIMAP_DOT_EDGE, where).toBeGreaterThanOrEqual(0);
+          expect(dot.left + MINIMAP_DOT_EDGE, where).toBeLessThanOrEqual(board.width);
+          expect(dot.top + MINIMAP_DOT_EDGE, where).toBeLessThanOrEqual(board.height);
+        }
+      }
+    }
+  });
+
+  test("the minimap draws from the fence strip down, without the sky over it", () => {
+    for (const map of PLAINS_MAPS) {
+      const art = artOf(map);
+      const area = minimapArea(art);
+      expect(area.minZ, map).toBeGreaterThan(art.minZ);
+      // The fence and a gate in it stay on the board.
+      expect(area.minZ, map).toBeLessThan(-8.5 - 0.5);
+      expect({ ...area, minZ: 0 }).toEqual({ ...art, minZ: 0 });
+    }
+  });
+
+  test("a dot on the board's edge moves in to show whole, and one inside stays put", () => {
+    expect(dotInBoard({ left: 50, top: 40 }, 220, 110)).toEqual({ left: 50, top: 40 });
+    expect(dotInBoard({ left: -3, top: 112 }, 220, 110)).toEqual({ left: MINIMAP_DOT_EDGE, top: 110 - MINIMAP_DOT_EDGE });
+  });
+
+  test("the camera's rectangle is cut to the board so all four sides show", () => {
+    expect(sightInBoard({ left: 20, top: 10, width: 100, height: 50 }, 220, 110)).toEqual({ left: 20, top: 10, width: 100, height: 50 });
+    expect(sightInBoard({ left: -10, top: 80, width: 100, height: 50 }, 220, 110)).toEqual({ left: 0, top: 80, width: 90, height: 30 });
+    expect(sightInBoard({ left: 200, top: -20, width: 100, height: 50 }, 220, 110)).toEqual({ left: 200, top: 0, width: 20, height: 30 });
   });
 });
 

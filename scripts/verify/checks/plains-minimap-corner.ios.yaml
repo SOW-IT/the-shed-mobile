@@ -1,0 +1,133 @@
+appId: au.org.sow.theshed
+onFlowComplete:
+  - setOrientation: PORTRAIT
+---
+# The Plains minimap in the top-left corner of a phone held sideways, the island on each side (Daniel, 16 Dec: "the
+# latest release for minimap still looks quite broken"). Its backing runs from the screen's corner; the picture, the
+# camera's rectangle, the dots and the map's name stay inside the safe area; the picture fills the board, sky left
+# out; and no status bar is drawn over it. Inside a Plains map Maestro finds nothing on iOS, so the screenshots are
+# for a reviewer to look at (the layout itself is pinned by hudLayout.test.ts and the web check world-map-counts).
+# Signs in as the map-layouts checks' seeded Lv. 57 Warrior (flows/plains-map-sign-in.yaml), teleports to The Plains 1,
+# shoots it the way the app turned, then with the island on the left and on the right, and leaves for the Garden
+# (the teleport and the leaving are flows/plains-map-visit.yaml's), signing the admin in again at the end.
+- runFlow:
+    file: flows/plains-map-sign-in.yaml
+- waitForAnimationToEnd:
+    timeout: 5000
+- tapOn:
+    id: world-map-open
+    waitToSettleTimeoutMs: 2000
+- extendedWaitUntil:
+    visible:
+      id: world-map-window
+    timeout: 8000
+    optional: true
+- runFlow:
+    when:
+      notVisible:
+        id: world-map-window
+    commands:
+      - tapOn:
+          id: world-map-open
+          waitToSettleTimeoutMs: 2000
+- extendedWaitUntil:
+    visible:
+      id: world-map-window
+    timeout: 15000
+- tapOn:
+    id: world-map-fit
+    waitToSettleTimeoutMs: 2000
+- repeat:
+    times: 8
+    while:
+      notVisible:
+        id: world-map-spot-plains1
+    commands:
+      - swipe:
+          from:
+            id: world-map-window
+          direction: RIGHT
+          duration: 600
+      - waitForAnimationToEnd:
+          timeout: 2000
+# Still out of sight: it lies the other way (The Forest and The Beach are east of The Plains).
+- repeat:
+    times: 16
+    while:
+      notVisible:
+        id: world-map-spot-plains1
+    commands:
+      - swipe:
+          from:
+            id: world-map-window
+          direction: LEFT
+          duration: 600
+      - waitForAnimationToEnd:
+          timeout: 2000
+- tapOn:
+    id: world-map-spot-plains1
+    waitToSettleTimeoutMs: 2000
+- tapOn:
+    id: teleport-yes
+- extendedWaitUntil:
+    notVisible:
+      id: teleport-yes
+    timeout: 30000
+# Wait for the field to draw. On 14 Dec The Plains 2 and 3 were shot 5 s after the teleport while the screen was still
+# dark, and the check passed: Maestro can't see the field on iOS, so nothing failed. The card that shows until you
+# have joined is waited out if Maestro can read it, then 8 s more go by (a wait for a label nothing has).
+- extendedWaitUntil:
+    notVisible: "Joining the field…"
+    timeout: 30000
+- extendedWaitUntil:
+    visible:
+      id: plains-map-visit-never-shown
+    timeout: 8000
+    optional: true
+- takeScreenshot: "${OUT}/check-plains-minimap-corner-as-turned"
+# The island on the left, then on the right: the app is locked to landscape either way, so it follows the phone. The
+# simulator keeps its status bar in landscape; the field hides it, so none should show over the minimap.
+- setOrientation: LANDSCAPE_LEFT
+- extendedWaitUntil:
+    visible:
+      id: plains-minimap-never-shown
+    timeout: 4000
+    optional: true
+- takeScreenshot: "${OUT}/check-plains-minimap-corner-landscape-left"
+- setOrientation: LANDSCAPE_RIGHT
+- extendedWaitUntil:
+    visible:
+      id: plains-minimap-never-shown
+    timeout: 4000
+    optional: true
+- takeScreenshot: "${OUT}/check-plains-minimap-corner-landscape-right"
+# Upright again, as it started, so the taps below land where the visit flow's do.
+- setOrientation: PORTRAIT
+- waitForAnimationToEnd:
+    timeout: 3000
+# Leave, and again if the Garden doesn't come: on 14 Dec the first tap on Leave went nowhere on every map, just after
+# the screenshot (taken while the field was perhaps still coming). The wait inside is short so that a lost tap costs
+# 6 s, not 20 (each iOS check has 300 s).
+- repeat:
+    times: 4
+    while:
+      notVisible:
+        id: world-title
+    commands:
+      - tapOn:
+          point: "91%, 89%"
+      - waitForAnimationToEnd:
+          timeout: 3000
+      - tapOn:
+          point: "56%, 50%"
+      - extendedWaitUntil:
+          visible:
+            id: world-title
+          timeout: 6000
+          optional: true
+- extendedWaitUntil:
+    visible:
+      id: world-title
+    timeout: 30000
+- runFlow:
+    file: flows/plains-map-sign-out.yaml

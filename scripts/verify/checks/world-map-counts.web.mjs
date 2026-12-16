@@ -41,6 +41,33 @@ const signIn = async (email) => {
   return page;
 };
 
+// What was wrong with the minimap in 2.17.159 (Daniel, 16 Dec): the panel didn't start at the screen's corner, the
+// picture's sky left a pale band at the top of the board and cut the path at the bottom, and the camera's rectangle
+// and the dots ran off its edges. Lists each such fault; none is a pass.
+const minimapDrawn = () => {
+  const rect = (id) => document.querySelector(`[data-testid="${id}"]`)?.getBoundingClientRect();
+  const panel = rect("plains-minimap-panel");
+  const board = rect("plains-minimap-board");
+  const art = rect("plains-minimap-art");
+  if (!panel || !board || !art) return [`missing ${[!panel && "panel", !board && "board", !art && "art"].filter(Boolean).join(", ")}`];
+  const faults = [];
+  const inside = (what, r) => {
+    if (r.width === 0 && r.height === 0) return;
+    if (r.left < board.left - 0.5 || r.top < board.top - 0.5 || r.right > board.right + 0.5 || r.bottom > board.bottom + 0.5)
+      faults.push(`${what} runs off the board (${Math.round(r.left)},${Math.round(r.top)} to ${Math.round(r.right)},${Math.round(r.bottom)})`);
+  };
+  if (Math.abs(panel.left) > 0.5 || Math.abs(panel.top) > 0.5) faults.push(`the panel starts at ${panel.left},${panel.top}, not the corner`);
+  if (board.right > panel.right + 0.5 || board.bottom > panel.bottom + 0.5) faults.push("the board runs past its panel");
+  if (art.left > board.left + 0.5 || art.right < board.right - 0.5) faults.push("the picture leaves a band at a side of the board");
+  if (art.top > board.top + 0.5) faults.push("the picture leaves a band at the top of the board");
+  if (Math.abs(art.bottom - board.bottom) > 0.5) faults.push(`the picture ends ${Math.round(art.bottom - board.bottom)} px off the board's bottom`);
+  // The sky goes above the board, cut off: no more than the picture's own top strip.
+  if (board.top - art.top > art.height * 0.2) faults.push(`${Math.round(board.top - art.top)} px of the picture is cut off the top`);
+  inside("the camera's rectangle", rect("plains-minimap-sight"));
+  for (const dot of document.querySelectorAll('[data-testid^="plains-minimap-portal-"], [data-testid="plains-minimap-me"]')) inside(dot.dataset.testid, dot.getBoundingClientRect());
+  return faults;
+};
+
 const PORTAL_CLEAR = 4;
 const MAP_SPAN = 24;
 
@@ -154,6 +181,8 @@ try {
     await expect(going, `at ${width} px the ${expected} px board meets both edges (got ${corner.width} at ${corner.x}, ${corner.y})`,
       Math.abs(corner.x) < 1 && Math.abs(corner.y) < 1 && Math.abs(corner.width - expected) < 1);
     await expect(going, `at ${width} px chat fits between the minimap and the buttons`, corner.clear);
+    const drawn = await going.evaluate(minimapDrawn);
+    await expect(going, `at ${width} px the minimap's drawing fills its board and everything on it stays inside: ${drawn.join("; ")}`, drawn.length === 0);
   }
   await going.screenshot({ path: `${OUT}/world-map-counts-minimap.png` });
   // A tap here missed the old map, which started 8 px in and 14 px down.
