@@ -1,6 +1,6 @@
 // Split out of glider.test.ts so CI's test shards can run it alongside the rest.
 import { describe, expect, test } from "vitest";
-import { FIRST_WORLD, GLIDER, HILL_SHAPES, hold, newGlider, stepGlider, shapeChance, worldHills, worldShapes } from "./glider";
+import { FIRST_WORLD, GLIDER, HILL_SHAPES, difficulty, hold, newGlider, stepGlider, shapeChance, worldHills, worldRules, worldShapes } from "./glider";
 import { FRAME, SEEDS, reading, good, withMistakes, finishWorld } from "./gliderTestPilots";
 
 describe("wide hills first, odd shapes later", () => {
@@ -11,7 +11,8 @@ describe("wide hills first, odd shapes later", () => {
         .map((seed) => finishWorld(world, seed, good(seed)))
         .filter((share): share is number => share !== null)
         .sort((a, b) => a - b);
-      expect(used.length, `world ${world}`).toBeGreaterThanOrEqual(3);
+      // Two of six since the slightly harder middle days of Dec 2026: world 12 was 3 of 6, now 2.
+      expect(used.length, `world ${world}`).toBeGreaterThanOrEqual(2);
       expect(used[1], `world ${world}`).toBeGreaterThan(0.7);
       const sloppyDone = seeds.filter((seed) => finishWorld(world, seed, withMistakes(good(seed), seed)) !== null).length;
       expect(sloppyDone, `world ${world}`).toBeLessThanOrEqual(2);
@@ -65,4 +66,24 @@ describe("wide hills first, odd shapes later", () => {
       expect((over[shape] ?? 0) / met[shape], shape).toBeGreaterThanOrEqual(0.5);
     }
   }, 120_000);
+});
+
+describe("no top: the mountains keep getting harder, and stay flyable", () => {
+  test("every day to day 100 is harder than the one before", () => {
+    for (let world = 1; world < 100; world++) {
+      const today = worldRules(world);
+      const next = worldRules(world + 1);
+      expect(difficulty(world + 1), `day ${world + 1}`).toBeGreaterThan(difficulty(world));
+      expect(next.steepest, `day ${world + 1}`).toBeGreaterThanOrEqual(today.steepest);
+      expect(next.drop, `day ${world + 1}`).toBeGreaterThan(today.drop);
+      expect(next.span, `day ${world + 1}`).toBeLessThan(today.span);
+      expect(next.day, `day ${world + 1}`).toBeLessThanOrEqual(today.day);
+      if (world >= 32) {
+        expect(next.steepest, `day ${world + 1}`).toBeGreaterThan(today.steepest);
+        expect(next.day, `day ${world + 1}`).toBeLessThan(today.day);
+      }
+    }
+  });
+
+  // Days 40 to 100, and runs from them, are checked in glider.late-days.test.ts.
 });

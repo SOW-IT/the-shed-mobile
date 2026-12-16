@@ -67,18 +67,20 @@ export const GAME_INFO: Record<ScoreGameId, { title: string; blurb: string }> = 
   },
 };
 
-export const GAME_VERSIONS = [1, 2, 3] as const;
+export const GAME_VERSIONS = [1, 2, 3, 4] as const;
 export type GameVersion = (typeof GAME_VERSIONS)[number];
 
 /**
- * Current playable version for each mini-game, as stored: Swoop moved to v3,
- * and so did Hop (players call it Hop v2, VERSION_NAMES); others stay on v2.
+ * Current playable version for each mini-game, as stored: Swoop moved to v3
+ * and then v4 (Dec 2026: the mountains keep getting harder past Day 32, on a
+ * fresh board), Hop to v3 (players call it Hop v2, VERSION_NAMES); others
+ * stay on v2.
  */
 export const CURRENT_GAME_VERSION: Record<ScoreGameId, GameVersion> = {
   shooter: 2,
   runner: 2,
   flappy: 2,
-  glider: 3,
+  glider: 4,
   hop: 3,
   // Garden Dash starts on a v2 board, so its coins wait for 10 players (PAYOUT_MIN_ENTRIES).
   chase: 2,
@@ -99,7 +101,7 @@ export const BOARD_VERSIONS: Record<ScoreGameId, readonly GameVersion[]> = {
   shooter: [2, 1],
   runner: [2, 1],
   flappy: [2, 1],
-  glider: [3, 2],
+  glider: [4, 3],
   hop: [3, 2],
   chase: [2],
   crossing: [2],
@@ -223,6 +225,22 @@ export const SCORE_LIMITS: Record<GameVersion, Record<ScoreGameId, { perSecond: 
     // Nor Doubles.
     doubles: { perSecond: 0, max: 0 },
     // Nor Stack.
+    stack: { perSecond: 0, max: 0 },
+  },
+  4: {
+    // Swoop v4 is v3's bird and scoring on harder late days (shorter days and
+    // steeper hills only take points away), so v3's bound still holds.
+    glider: { perSecond: 3000, max: 2_000_000 },
+    // No other game has a v4.
+    shooter: { perSecond: 0, max: 0 },
+    runner: { perSecond: 0, max: 0 },
+    flappy: { perSecond: 0, max: 0 },
+    hop: { perSecond: 0, max: 0 },
+    chase: { perSecond: 0, max: 0 },
+    crossing: { perSecond: 0, max: 0 },
+    slicer: { perSecond: 0, max: 0 },
+    snakes: { perSecond: 0, max: 0 },
+    doubles: { perSecond: 0, max: 0 },
     stack: { perSecond: 0, max: 0 },
   },
 };

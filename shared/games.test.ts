@@ -105,8 +105,8 @@ describe("versions", () => {
     expect(SCORE_LIMITS[2].runner.perSecond).toBeGreaterThan(SCORE_LIMITS[1].runner.perSecond);
   });
 
-  test("Swoop uses v3 and v2 (legacy), while the other games stay on v2 and v1 (legacy)", () => {
-    expect(CURRENT_GAME_VERSION).toEqual({ shooter: 2, runner: 2, flappy: 2, glider: 3, hop: 3, chase: 2, crossing: 2, slicer: 2, snakes: 2, doubles: 2, stack: 2 });
+  test("Swoop uses v4 and v3 (legacy), while the other games stay on v2 and v1 (legacy)", () => {
+    expect(CURRENT_GAME_VERSION).toEqual({ shooter: 2, runner: 2, flappy: 2, glider: 4, hop: 3, chase: 2, crossing: 2, slicer: 2, snakes: 2, doubles: 2, stack: 2 });
     // Garden Dash starts on v2 with no legacy board.
     expect(BOARD_VERSIONS.chase).toEqual([2]);
     expect(BOARD_VERSIONS.slicer).toEqual([2]);
@@ -124,12 +124,17 @@ describe("versions", () => {
     expect(scoreProblem(entry({ game: "snakes", version: 2, score: 120 }), NOW)).toBeNull();
     expect(scoreProblem(entry({ game: "snakes", version: 1 }), NOW)).toMatch(/over the game.s limit/);
     expect(scoreProblem(entry({ game: "snakes", version: 3 }), NOW)).toMatch(/isn't a version/);
-    expect(BOARD_VERSIONS.glider).toEqual([3, 2]);
+    expect(BOARD_VERSIONS.glider).toEqual([4, 3]);
     expect(BOARD_VERSIONS.runner).toEqual([2, 1]);
-    expect(BOARD_VERSIONS.glider.map((v) => versionLabel("glider", v))).toEqual(["v3", "v2 (legacy)"]);
+    expect(BOARD_VERSIONS.glider.map((v) => versionLabel("glider", v))).toEqual(["v4", "v3 (legacy)"]);
     expect(BOARD_VERSIONS.runner.map((v) => versionLabel("runner", v))).toEqual(["v2", "v1 (legacy)"]);
+    expect(scoreProblem(entry({ game: "glider", version: 4 }), NOW)).toBeNull();
+    // Apps from before v4 still send v3 runs: they go on the v3 board, on v3's limits.
     expect(scoreProblem(entry({ game: "glider", version: 3 }), NOW)).toBeNull();
+    expect(SCORE_LIMITS[4].glider).toEqual(SCORE_LIMITS[3].glider);
     expect(scoreProblem(entry({ game: "runner", version: 3 }), NOW)).toMatch(/isn't a version/);
+    expect(scoreProblem(entry({ game: "hop", version: 4 }), NOW)).toMatch(/isn't a version/);
+    expect(Object.entries(SCORE_LIMITS[4]).filter(([, limit]) => limit.max > 0).map(([game]) => game)).toEqual(["glider"]);
     // Hop v2 is out, so no game takes scores ahead of the version phones play.
     expect(NEWEST_SCORED_VERSION).toEqual(CURRENT_GAME_VERSION);
   });
@@ -142,7 +147,7 @@ describe("versions", () => {
     expect(BOARD_VERSIONS.hop).toEqual([3, 2]);
     expect(BOARD_VERSIONS.hop.map((v) => versionLabel("hop", v))).toEqual(["v2", "v1 (legacy)"]);
     // Every other game's tabs read their stored numbers, as before.
-    expect(versionLabel("glider", 3)).toBe("v3");
+    expect(versionLabel("glider", 4)).toBe("v4");
     expect(versionLabel("shooter", 1)).toBe("v1 (legacy)");
     expect(scoreProblem(entry({ game: "hop", version: 3, score: 900 }), NOW)).toBeNull();
     // Launch Hop runs still waiting on a phone go on the legacy board.
@@ -283,6 +288,12 @@ describe("local bests", () => {
     expect(parseBests(stringifyBests(saved))).toEqual(saved);
     const beforeLastReset = JSON.stringify({ ...saved, resets: { runner: SCORES_RESET_AT.runner! - 1 }, versions: CURRENT_GAME_VERSION });
     expect(parseBests(beforeLastReset)).toEqual({ ...saved, runner: 0 });
+  });
+
+  test("moving to Swoop v4: a v3 best saved on the phone no longer counts, so Swoop starts from nothing", () => {
+    const beforeV4 = JSON.stringify({ ...NO_BESTS, shooter: 50, glider: 9_000, resets: SCORES_RESET_AT, versions: { ...CURRENT_GAME_VERSION, glider: 3 } });
+    expect(parseBests(beforeV4)).toEqual({ ...NO_BESTS, shooter: 50 });
+    expect(parseBests(stringifyBests({ ...NO_BESTS, glider: 1_200 })).glider).toBe(1_200);
   });
 
   test("moving to Hop v2: a launch Hop best stays on its legacy board, and Hop v2 starts from nothing", () => {
