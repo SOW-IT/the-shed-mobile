@@ -14,20 +14,20 @@ const SNAIL_ASPECT = 229 / 256;
 
 export const MONSTER_ART: Record<MonsterKind, MonsterArt> = {
   "green-snail": {
-    source: require("../../../assets/images/plains/green-snail.png") as ImageSourcePropType,
-    dying: require("../../../assets/images/plains/green-snail-dying.png") as ImageSourcePropType,
+    source: require("../../../assets/images/plains/lit/green-snail.png") as ImageSourcePropType,
+    dying: require("../../../assets/images/plains/lit/green-snail-dying.png") as ImageSourcePropType,
     aspect: SNAIL_ASPECT,
     width: 0.8,
   },
   "blue-snail": {
-    source: require("../../../assets/images/plains/blue-snail.png") as ImageSourcePropType,
-    dying: require("../../../assets/images/plains/blue-snail-dying.png") as ImageSourcePropType,
+    source: require("../../../assets/images/plains/lit/blue-snail.png") as ImageSourcePropType,
+    dying: require("../../../assets/images/plains/lit/blue-snail-dying.png") as ImageSourcePropType,
     aspect: SNAIL_ASPECT,
     width: 0.85,
   },
   "red-snail": {
-    source: require("../../../assets/images/plains/red-snail.png") as ImageSourcePropType,
-    dying: require("../../../assets/images/plains/red-snail-dying.png") as ImageSourcePropType,
+    source: require("../../../assets/images/plains/lit/red-snail.png") as ImageSourcePropType,
+    dying: require("../../../assets/images/plains/lit/red-snail-dying.png") as ImageSourcePropType,
     aspect: SNAIL_ASPECT,
     width: 0.9,
   },

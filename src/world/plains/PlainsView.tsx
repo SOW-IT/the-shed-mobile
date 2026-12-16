@@ -2311,7 +2311,6 @@ const Effects = ({ cam, view, bagAt }: { cam: PlainsCamera; view: FieldView; bag
 
 type Box = { left: number; top: number; width: number; height: number };
 
-/** Whether you or a monster (feet, middle or head) is under a box of the HUD, which then fades so they show through. */
 /** You and the snails, as points on screen (feet, middle, head), for fading what's over them. */
 const fieldPoints = (cam: PlainsCamera, view: FieldView) =>
   [view.me, ...view.monsters].flatMap((thing) => {
@@ -2319,7 +2318,6 @@ const fieldPoints = (cam: PlainsCamera, view: FieldView) =>
     return [0, 0.8, 1.5].map((y) => cam.project([thing.x, y + raised, thing.z]));
   });
 
-/** An overlay's opacity: faded over you or a snail, clear from a tile and a half away, gradual between (Daniel, 4 Dec). */
 // Chat and the minimap ask separately. A resize can change the projection within one frame.
 const overlayPoints = perFrame((view: FieldView) => {
   const project = (cam: PlainsCamera) => {

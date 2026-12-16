@@ -12,7 +12,7 @@ const save = (name, data) => writeFileSync(asset(name), Buffer.from(data.split("
 // Light mask, shade, sunlight. Keep the midtones quiet for the actors.
 const grades = {
   plains: ["meadow", "#407970", "#ffe481"],
-  forest: ["forest", "#064d56", "#c1ef79"],
+  forest: ["forest", "#073952", "#8fe483"],
   beach: ["sand", "#028e9e", "#ffedb8"],
   highlands: ["meadow", "#466890", "#edeb95"],
   ruins: ["sand", "#574371", "#ffc078"],
@@ -40,7 +40,8 @@ export async function bake(page) {
     };
     save("lit/" + name, await page.evaluate(paint, input));
   }
-  for (const name of ["tree-round", "tree-pine", "tree-autumn", "tree-palm", "tree-cactus", "portal"]) {
+  const snails = ["green", "blue", "red"].flatMap((colour) => [colour + "-snail", colour + "-snail-dying"]);
+  for (const name of [...snails, "tree-round", "tree-pine", "tree-autumn", "tree-palm", "tree-cactus", "portal"]) {
     save("lit/" + name + ".png", await page.evaluate(relight, { name, src: url(name + ".png") }));
   }
   for (const name of ["cloud", "near", "far"]) save("lit/" + name + ".png", await page.evaluate(weather, name));
@@ -80,8 +81,14 @@ async function paint({ map, region, grade, art, plants, base, light, portals, tr
     const high = rgb(warm);
     for (let i = 0; i < data.length; i += 4) {
       const t = (data[i] + 2 * data[i + 1] + data[i + 2]) / 1020;
+      // Keep the lagoon turquoise and the dry sand warm.
+      if (region === "beach" && data[i + 2] > data[i] + 12) {
+        data[i] *= 0.57;
+        data[i + 1] *= 1.08;
+        continue;
+      }
       const shade = Math.min(1, (1 - t) ** 2 * 1.65);
-      const mix = region === "forest" ? 0.38 : 0.25;
+      const mix = region === "forest" ? 0.42 : 0.25;
       for (let j = 0; j < 3; j++) {
         const pigment = low[j] * shade + high[j] * (1 - shade);
         data[i + j] = data[i + j] * (1 - mix) + pigment * mix + (t - 0.64) * 66;
@@ -132,10 +139,10 @@ async function paint({ map, region, grade, art, plants, base, light, portals, tr
     const a = x(tree.x);
     const b = y(tree.z);
     const size = tree.kind === "pine" ? 1.6 : 1.15;
-    pool(a + unit * 0.72, b + deep * 0.58, unit * size, deep * 0.92, "#22376288", 0.43);
+    pool(a + unit * 0.62, b + deep * 0.52, unit * size, deep * 1.07, "#22376270", 0.43);
     pool(a, b, unit * 0.97, deep * 0.48, "#0e343b9c");
     for (let i = 0; i < 12; i++) {
-      pool(a + unit * (0.6 + random()), b + deep * random(), unit * 0.42, deep * 0.35, "#2734652b");
+      pool(a + unit * (0.6 + random()), b + deep * random(), unit * 0.42, deep * 0.35, "#27346517");
     }
   }
   for (const patch of snow) {
@@ -159,6 +166,40 @@ async function paint({ map, region, grade, art, plants, base, light, portals, tr
     c.strokeStyle = "#919dd6";
     c.lineWidth = 0.05;
     c.stroke();
+    c.restore();
+  }
+  if (region === "forest") {
+    // Sun shafts widen toward the ground. Leave the centre quiet for moving actors.
+    c.save();
+    c.globalCompositeOperation = "screen";
+    c.scale(w, h);
+    for (const [a, b, radius] of [[0.29, 0.7, 0.041], [0.51, 0.94, 0.017], [0.69, 0.84, 0.06], [0.75, 0.77, 0.014], [0.96, 0.63, 0.035]]) {
+      c.save();
+      c.translate(a, 0);
+      c.transform(1, 0, -0.39, 1, 0, 0);
+      for (let i = 0; i < 10; i++) {
+        const r = radius * (1 - i / 11);
+        const glow = c.createLinearGradient(0, 0, 0, b);
+        glow.addColorStop(0, "#fffadb00");
+        glow.addColorStop(0.27, "#fff9b60b");
+        glow.addColorStop(0.74, "#ffe48607");
+        glow.addColorStop(1, "#ffe48600");
+        c.fillStyle = glow;
+        c.beginPath();
+        c.moveTo(-r * 0.28, 0);
+        c.lineTo(r * 0.28, 0);
+        c.lineTo(r, b);
+        c.lineTo(-r, b);
+        c.fill();
+      }
+      for (let i = 0; i < 28; i++) {
+        const px = (random() - 0.5) * radius * 1.7;
+        const py = (0.18 + random() * 0.75) * b;
+        pool(px, py, 0.005, 0.009, "#fff8a795");
+        oval(px, py, 0.0009, 0.0016, "#ffffcde6");
+      }
+      c.restore();
+    }
     c.restore();
   }
   for (const gate of portals) {
@@ -221,23 +262,53 @@ function relight({ name, src }) {
       c.drawImage(image, 0, 0);
       c.globalCompositeOperation = "source-atop";
       const light = c.createLinearGradient(0, 0, w * 0.45, h);
-      light.addColorStop(0, "#ffed9399");
+      light.addColorStop(0, name.includes("-snail") ? "#ffed9312" : "#ffed9399");
       light.addColorStop(0.4, "#ffde730d");
-      light.addColorStop(0.86, "#193c6d66");
+      light.addColorStop(0.86, name.includes("-snail") ? "#193c6d38" : "#193c6d66");
       c.fillStyle = light;
       c.fillRect(0, 0, w, h);
       let seed = 48;
       const random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
+      if (name.includes("-snail")) {
+        // The three 256 × 229 snails share the same shell in both poses.
+        const tint = name.startsWith("red") ? "#ffbe65" : name.startsWith("blue") ? "#75edf5" : "#c6f578";
+        const glaze = c.createRadialGradient(144, 56, 4, 163, 93, 90);
+        glaze.addColorStop(0, tint + "93");
+        glaze.addColorStop(0.63, tint + "00");
+        glaze.addColorStop(1, "#12285868");
+        c.fillStyle = glaze;
+        c.beginPath();
+        c.ellipse(170, 97, 73, 80, 0.23, 0, Math.PI * 2);
+        c.fill();
+        c.lineCap = "round";
+        const pearl = new Path2D("M136 116 C139 60 202 42 217 86 C233 139 166 163 166 116 C166 88 201 88 192 111");
+        c.lineWidth = 8;
+        c.strokeStyle = tint;
+        c.stroke(pearl);
+        c.lineWidth = 2;
+        c.strokeStyle = "#fffbc6";
+        c.stroke(pearl);
+        for (const [a, b, r] of [[112, 84, 5], [125, 70, 3], [151, 47, 4], [166, 41, 2], [209, 49, 5], [226, 64, 3], [211, 141, 3], [201, 150, 2]]) {
+          c.fillStyle = "#fff5bdcc";
+          c.beginPath();
+          c.ellipse(a, b, r, r * 0.8, -0.5, 0, Math.PI * 2);
+          c.fill();
+        }
+        c.fillStyle = "#fffce5";
+        c.fill(new Path2D("M128 31 Q129 45 140 46 Q129 48 128 60 Q126 48 116 46 Q126 44 128 31"));
+      }
       if (name.startsWith("tree-")) {
         const pine = name === "tree-pine";
         for (let i = 0; i < 70; i++) {
           const a = random() * w;
           const b = random() * h * (pine ? 0.89 : 0.67);
-          const tint = a / w + b / h < 0.92 ? "#fff69575" : "#12355352";
+          const tint = a / w + b / h < 0.92 ? "#fff6954d" : "#12355330";
+          const lean = random() * 1.4 - 0.7;
+          const size = 0.45 + random() * 0.8;
           for (let j = -1; j <= 1; j++) {
             c.fillStyle = tint;
             c.beginPath();
-            c.ellipse(a + j * 13, b + Math.abs(j) * 7, pine ? 5 : 12, pine ? 15 : 6, j * 0.56, 0, Math.PI * 2);
+            c.ellipse(a + j * 11, b + j * lean * 9, size * (pine ? 5 : 12), size * (pine ? 15 : 6), lean + j * 0.48, 0, Math.PI * 2);
             c.fill();
           }
         }

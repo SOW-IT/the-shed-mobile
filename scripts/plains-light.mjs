@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// node scripts/plains-light.mjs. Paint light separately from the grounds so
-// replacing a map picture never loses its lighting or moves the paths.
+// node scripts/plains-light.mjs. Rebuild the masks, then composite from the original
+// field and sprite paintings into assets/images/plains/lit. Run after changing a layout or replacing art.
 import { writeFileSync } from "node:fs";
 import { PNG } from "pngjs";
 import { chromium } from "playwright";

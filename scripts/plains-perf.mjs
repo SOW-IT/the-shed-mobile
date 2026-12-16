@@ -42,7 +42,7 @@ const USAGE = `node scripts/plains-perf.mjs <command> [options]
       [--taps 0]                then tap attack this many times next to a monster and time each hit's
                                 answer against the swing's impact frame
   crowd --dir <web export>      fixed walk and 16-monster fight, or --base <url> [--runs 3] [--cpu 4] [--out dir]
-       [--maps forest1,metro1,caverns3,ruins3] also for ios-crowd, default ruins3
+       [--maps plains1,forest1,beach1,mountains3,metro1,caverns3,ruins3] also for ios-crowd, default ruins3
   dark --base <url>             the Caverns' dark on its test map (/e2e-plains-dark): style writes a second by the
        [--seconds 10]           nearest testID, script and task time, standing and walking, for the same scene unlit,
        [--cpu 1]                with your light alone (the crystals out), with six lights, and with six hard-edged ones
@@ -759,7 +759,7 @@ const monsterIds = /^plains-monster(?:-locked|-buried)?$/;
 const crowdScenes = () => {
   const maps = option("maps")?.split(",") ?? [null];
   return maps.flatMap((map) => {
-    if (map !== null && !["forest1", "metro1", "caverns3", "ruins3"].includes(map)) throw new Error(`Unsupported crowd map: ${map}`);
+    if (map !== null && !["plains1", "forest1", "beach1", "mountains3", "metro1", "caverns3", "ruins3"].includes(map)) throw new Error(`Unsupported crowd map: ${map}`);
     return ["walk", "fight"].map((scene) => map ? `${scene}-${map}` : scene);
   });
 };
