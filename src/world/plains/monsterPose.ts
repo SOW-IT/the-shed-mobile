@@ -124,7 +124,7 @@ export const flutterPose = (wound: number, flown: number): MovePose => {
 };
 
 /** The vulture banks through its warning, then flares both wings as it brakes above the mark. */
-export const rakePose = (wound: number, flown: number): MovePose => {
+const rakePose = (wound: number, flown: number): MovePose => {
   "worklet";
   const w = clamp01(wound);
   const f = clamp01(flown);
