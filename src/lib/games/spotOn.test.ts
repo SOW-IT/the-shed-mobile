@@ -230,8 +230,15 @@ describe("Spot On pairs", () => {
       expect(left.trim()).toBe(left);
       expect(right.trim()).toBe(right);
       expect(left.toLowerCase()).not.toBe(right.toLowerCase());
-      expect(left.length + right.length).toBeLessThanOrEqual(56);
+      // Each end has its own box on the dial (spotOnFit.test.ts checks it fits).
+      expect(left.length).toBeLessThanOrEqual(30);
+      expect(right.length).toBeLessThanOrEqual(30);
     }
+  });
+
+  it("never uses one end in two pairs", () => {
+    const ends = SPOT_ON_PAIRS.flat().map((end) => end.toLowerCase());
+    expect(ends.filter((end, at) => ends.indexOf(end) !== at)).toEqual([]);
   });
 
   it("picks a pair not yet up, then any but the one on screen once all have been", () => {
