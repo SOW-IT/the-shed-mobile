@@ -99,8 +99,9 @@ describe("restartHold", () => {
     const stopBroken = onBeforeRestart(() => {
       throw new Error("disk full");
     });
-    const stopStack = onBeforeRestart(() => saves.push("stack"));
-    saveBeforeRestart();
+    const stopStack = onBeforeRestart(() => saves.push("stack") > 0);
+    // One that throws doesn't stop the other saving, and the restart hears it failed.
+    expect(saveBeforeRestart()).toBe(false);
     expect(saves).toEqual(["stack"]);
     stopStack();
     stopBroken();

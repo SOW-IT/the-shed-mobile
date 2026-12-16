@@ -77,7 +77,20 @@ type Run = { over: boolean; score: number; time: number };
  */
 export const useGameSession = <S extends Run>(
   game: GameId,
-  { waits = false, fresh }: { waits?: boolean; fresh?: () => S } = {}
+  {
+    waits = false,
+    fresh,
+    carryOn,
+  }: {
+    waits?: boolean;
+    fresh?: () => S;
+    /**
+     * A run kept on the phone, made ready to carry on: what the game holds
+     * outside the run (a clock, its simulation) set from it, and anything
+     * held down when it was kept (a finger, a key) let go.
+     */
+    carryOn?: (kept: S) => S;
+  } = {}
 ) => {
   const [run, setRun] = useState<S | null>(null);
   const [bestAtStart, setBestAtStart] = useState(0);
@@ -133,11 +146,15 @@ export const useGameSession = <S extends Run>(
   // The run kept on the phone, while there's one to lose. Practice runs (the
   // test builds' autoplay and previews) aren't kept.
   const keeps = fresh !== undefined;
-  useKeepGame(game, keeps && phase === "playing" && !practising ? run : null, account);
+  // A run carried on stays its player's while the account is still loading
+  // (offline at start): it isn't kept again as nobody's.
+  const [restoredOwner, setRestoredOwner] = useState<string | null>(null);
+  useKeepGame(game, keeps && phase === "playing" && !practising ? run : null, account ?? restoredOwner);
   // A kept run carries on, paused, once it's known whose it is.
   const player = useGamePlayer();
   const restoreTried = useRef(false);
   const freshRun = useLatest(fresh);
+  const carryOnRun = useLatest(carryOn);
   useEffect(() => {
     const makeFresh = freshRun.current;
     if (!makeFresh || restoreTried.current || player === "waiting") return;
@@ -152,9 +169,10 @@ export const useGameSession = <S extends Run>(
       return;
     }
     // eslint-disable-next-line react-hooks/set-state-in-effect -- the run comes from the phone's storage, once the account it belongs to is known
-    begin(state);
+    setRestoredOwner(kept.owner);
+    begin(carryOnRun.current ? carryOnRun.current(state) : state);
     setPause({ on: true, away: true });
-  }, [player, run, game, begin, freshRun]);
+  }, [player, run, game, begin, freshRun, carryOnRun]);
 
   const canRestartByKey = useCallback(() => Date.now() - overAt.current > RESTART_LOCK_MS, []);
   const askToLeave = useCallback(() => setPause({ on: true, away: false }), []);

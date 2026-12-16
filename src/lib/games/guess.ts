@@ -262,13 +262,13 @@ const SUMMARY_SHAPE = { kind: "summary", round: ROUND_SHAPE.round, player: 0 } a
  * got to when it was kept.
  */
 export const restoreGuessSitting = (kept: Pick<Kept<unknown>, "state" | "savedAt"> | null, now: number): GuessSitting | null => {
-  if (!kept || !fitsShape(kept.state, SITTING_SHAPE)) return null;
+  if (!kept || !fitsShape(kept.state, SITTING_SHAPE, { strict: true })) return null;
   const sitting = kept.state as GuessSitting;
   const { stage } = sitting;
   if (stage.kind === "round") {
-    if (!fitsShape(stage, ROUND_SHAPE)) return null;
+    if (!fitsShape(stage, ROUND_SHAPE, { strict: true })) return null;
     return { ...sitting, stage: { ...stage, clock: heldClock(stage.clock, kept.savedAt, now), flash: null } };
   }
-  if (stage.kind === "summary") return fitsShape(stage, SUMMARY_SHAPE) ? sitting : null;
+  if (stage.kind === "summary") return fitsShape(stage, SUMMARY_SHAPE, { strict: true }) ? sitting : null;
   return stage.kind === "setup" ? sitting : null;
 };

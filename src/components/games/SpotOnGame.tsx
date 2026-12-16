@@ -154,7 +154,6 @@ export const SpotOnGame = ({ onExit, guard, preview }: { onExit: () => void; gua
   const [storedMode, setMode] = useStored(modeStore);
   const [bonus, setBonus] = useStored(bonusStore);
   const [sound, setSound] = useStored(partySoundStore);
-  const mode: SpotOnMode = preview === "team-scores" || preview === "call" || preview === "reveal" ? "teams" : preview === "scores" ? "everyone" : storedMode;
   // The saved names until this sitting changes them or plays a turn: on a cold
   // launch they arrive a moment after the first render.
   // Or the sitting the app last closed in, carried on.
@@ -167,6 +166,11 @@ export const SpotOnGame = ({ onExit, guard, preview }: { onExit: () => void; gua
   const [laps, setLaps] = useState(kept?.laps ?? 0);
   // A lap left mid-turn: Start carries it on from that turn, while the same players are on the same teams.
   const [paused, setPaused] = useState<{ order: readonly number[]; at: number; mode: SpotOnMode } | null>(kept?.paused ?? null);
+  // A lap left part way is played in its own mode: one carried on after the
+  // app closed is, before the saved mode has loaded, and Start carries it on.
+  // Changing the mode lets the lap go (changeMode).
+  const mode: SpotOnMode =
+    preview === "team-scores" || preview === "call" || preview === "reveal" ? "teams" : preview === "scores" ? "everyone" : (paused?.mode ?? storedMode);
   const [used, setUsed] = useState<readonly string[]>(kept?.used ?? []);
   const [stage, setStage] = useState<Stage>(() => kept?.stage ?? previewStage(preview));
   const leaveAsk = useLeaveAsk(guard);
@@ -174,7 +178,8 @@ export const SpotOnGame = ({ onExit, guard, preview }: { onExit: () => void; gua
   // (a lap under way, or scores) is kept on the phone meanwhile.
   useRestartHold(true, { game: true });
   const keep = useMemo(() => {
-    const underWay = stage.kind !== "setup" || paused !== null || calls[0] + calls[1] > 0 || (sitting?.some((p) => p.score > 0) ?? false);
+    // A lap played at all (even one where every guess missed) has its scales to keep from coming round again.
+    const underWay = stage.kind !== "setup" || paused !== null || laps > 0 || calls[0] + calls[1] > 0 || (sitting?.some((p) => p.score > 0) ?? false);
     return sitting !== null && underWay ? { players: sitting, calls, laps, paused, used, stage } : null;
   }, [sitting, calls, laps, paused, used, stage]);
   useKeepGame("spot-on", preview ? null : keep);

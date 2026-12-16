@@ -118,10 +118,11 @@ export const GuessGame = ({
   // An update waits for Guess! to be left; a sitting with something to lose
   // (a turn, or scores) is kept on the phone meanwhile.
   useRestartHold(true, { game: true });
-  const scoredSoFar = sitting !== null && sitting.some((p) => p.score > 0);
+  // Played at all: a score, a turn gone by (even one scoring nothing), or words seen.
+  const playedSoFar = sitting !== null && (sitting.some((p) => p.score > 0) || turn > 0 || Object.values(used).some((words) => words.length > 0));
   const keep = useMemo(
-    () => (sitting !== null && (stage.kind !== "setup" || scoredSoFar) ? { players: sitting, turn, used, stage } : null),
-    [sitting, stage, scoredSoFar, turn, used]
+    () => (sitting !== null && (stage.kind !== "setup" || playedSoFar) ? { players: sitting, turn, used, stage } : null),
+    [sitting, stage, playedSoFar, turn, used]
   );
   // A turn's clock runs between answers: kept as it goes, a turn carried on after a crash gets no time back.
   useKeepGame("guess", frozen ? null : keep, null, { ticking: stage.kind === "round" });

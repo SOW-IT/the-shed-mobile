@@ -113,7 +113,19 @@ export const SlicerGame = ({
   /** Test builds only: a practice run that starts at this wave, logging how long its frames take. */
   slicerWave?: number;
 }) => {
-  const session = useGameSession<SlicerState>("slicer", { fresh: FRESH_SLICER });
+  // The run itself, changed in place; `run` is a fresh shallow copy each frame, so the board draws it.
+  const sim = useRef<SlicerState | null>(null);
+  // Haptics on a slice and on a hazard, where the phone has them.
+  const felt = useRef({ sliced: 0, hazards: 0, at: 0 });
+  const session = useGameSession<SlicerState>("slicer", {
+    fresh: FRESH_SLICER,
+    // A run carried on is the simulation again, and what it's sliced so far isn't felt again.
+    carryOn: (kept) => {
+      sim.current = kept;
+      felt.current = { sliced: kept.sliced, hazards: kept.hazardsHit, at: 0 };
+      return { ...kept };
+    },
+  });
   const { stage: LoadedStage, failed: stageFailed, retry: retryStage } = useStageLoad();
   const { run, setRun, phase } = session;
   const [board, setBoard] = useState<Size | null>(null);
@@ -123,13 +135,9 @@ export const SlicerGame = ({
   // Played sideways, like Mystic Man: an iPhone turns to landscape, elsewhere it's drawn turned.
   const { turned, insets } = useSideways(active);
   const preview = useMemo(() => previewSlicer(slicerScene ?? "start", width, height), [slicerScene, width, height]);
-  // The run itself, changed in place; `run` is a fresh shallow copy each frame, so the board draws it.
-  const sim = useRef<SlicerState | null>(null);
   const scene = run ?? preview;
   const running = phase === "playing" && active && !session.paused;
 
-  // Haptics on a slice and on a hazard, where the phone has them.
-  const felt = useRef({ sliced: 0, hazards: 0, at: 0 });
   const feel = useCallback((state: SlicerState) => {
     const last = felt.current;
     const slicedNow = state.sliced > last.sliced;

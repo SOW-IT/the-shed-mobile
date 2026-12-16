@@ -123,16 +123,21 @@ export const decodeKept = (saved: string | null, kind: KeptKind): Kept<unknown> 
  * dropped. null on either side matches anything, for a part that's sometimes
  * empty. Lists are checked as lists only: their items can be of several
  * kinds, and an empty list in the fresh state says nothing about them.
+ *
+ * `strict`: null in the kept state fits only where the fresh one has null,
+ * for a shape written out with every part that can be empty as null (the
+ * party games' and Café Games' sittings), so a part that can't be is there.
  */
-export const fitsShape = (kept: unknown, fresh: unknown): boolean => {
-  if (fresh === null || fresh === undefined || kept === null) return true;
+export const fitsShape = (kept: unknown, fresh: unknown, { strict = false }: { strict?: boolean } = {}): boolean => {
+  if (fresh === null || fresh === undefined) return true;
+  if (kept === null) return !strict;
   if (Array.isArray(fresh)) return Array.isArray(kept);
   if (typeof fresh !== "object") return typeof kept === typeof fresh;
   if (typeof kept !== "object" || Array.isArray(kept)) return false;
   const freshFields = fresh as Record<string, unknown>;
   const keptFields = kept as Record<string, unknown>;
   return Object.keys(freshFields).every(
-    (key) => freshFields[key] === undefined || (key in keptFields && fitsShape(keptFields[key], freshFields[key]))
+    (key) => freshFields[key] === undefined || (key in keptFields && fitsShape(keptFields[key], freshFields[key], { strict }))
   );
 };
 
@@ -147,6 +152,17 @@ export const keptRoute = (kind: KeptKind): string =>
         : kind === "spot-on"
           ? "/games/spot-on"
           : `/games/${kind}`;
+
+/** Where the app starts when it isn't opened by a link. */
+const START_PATHS = new Set(["/", "/home"]);
+
+/**
+ * Whether the app opened where it always starts (ReopenKeptGame opens the
+ * kept game then), and not by a link to the home screen (`/?tab=review&focus=…`,
+ * from a notification): that link's screen is what the player asked for.
+ */
+export const plainStart = (pathname: string, params: Readonly<Record<string, unknown>>): boolean =>
+  START_PATHS.has(pathname) && Object.keys(params).length === 0;
 
 /** Which save of which game: what a cold start notes it has opened once. */
 export const saveId = (kept: Pick<Kept<unknown>, "kind" | "savedAt">): string => `${kept.kind} ${kept.savedAt}`;

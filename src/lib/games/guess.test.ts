@@ -315,6 +315,12 @@ describe("a sitting kept on the phone", () => {
     expect(restoreGuessSitting({ state: { players, turn: 0, used: {}, stage: { kind: "round", round } }, savedAt: 0 }, 1)).toBeNull();
     expect(restoreGuessSitting({ state: { players, turn: 0, used: {}, stage: { kind: "summary", round } }, savedAt: 0 }, 1)).toBeNull();
     expect(restoreGuessSitting({ state: { players, turn: 0, used: {}, stage: { kind: "bonus" } }, savedAt: 0 }, 1)).toBeNull();
+    // Nothing where a part must be: it would break the game on opening.
+    expect(restoreGuessSitting({ state: { players, turn: 0, used: {}, stage: null }, savedAt: 0 }, 1)).toBeNull();
+    expect(restoreGuessSitting({ state: { players: null, turn: 0, used: {}, stage: { kind: "setup" } }, savedAt: 0 }, 1)).toBeNull();
+    expect(restoreGuessSitting({ state: { players, turn: 0, used: null, stage: { kind: "setup" } }, savedAt: 0 }, 1)).toBeNull();
+    expect(restoreGuessSitting({ state: { players, turn: 0, used: {}, stage: { kind: "round", round: null, clock: startClock(0), flash: null } }, savedAt: 0 }, 1)).toBeNull();
+    expect(restoreGuessSitting({ state: { players, turn: 0, used: {}, stage: { kind: "round", round, clock: null, flash: null } }, savedAt: 0 }, 1)).toBeNull();
   });
 });
 

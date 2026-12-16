@@ -129,7 +129,17 @@ export const SnakesGame = ({
   /** Test builds only: a practice run that steers itself to this score, then into the hedge. */
   autoplay?: number;
 }) => {
-  const session = useGameSession<SnakesState>("snakes", { fresh: FRESH_SNAKES });
+  // The run's clock, in seconds. A frame only adds to it; a step happens
+  // (and the board redraws) only when one falls due.
+  const clock = useRef(0);
+  // A run carried on goes on from its own time, not from a clock at 0.
+  const session = useGameSession<SnakesState>("snakes", {
+    fresh: FRESH_SNAKES,
+    carryOn: (kept) => {
+      clock.current = kept.time;
+      return kept;
+    },
+  });
   const look: Look | null = useGameLook("snakes");
   const { stage: LoadedStage, failed: stageFailed, retry: retryStage } = useStageLoad();
   const { run, setRun, phase, begin } = session;
@@ -145,9 +155,6 @@ export const SnakesGame = ({
   const running = phase === "playing" && active && !session.paused;
   const step = useMemo(() => (autoplay ? autoTick(autoplay) : tick), [autoplay]);
 
-  // The run's clock, in seconds. A frame only adds to it; a step happens
-  // (and the board redraws) only when one falls due.
-  const clock = useRef(0);
   const runRef = useLatest(run);
   useGameLoop(running, (dt) => {
     clock.current += dt;

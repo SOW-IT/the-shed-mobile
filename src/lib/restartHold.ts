@@ -10,7 +10,8 @@ export const AWAY_LONG_MS = 30 * 60_000;
 let holds = 0;
 let gameHolds = 0;
 const freeListeners = new Set<() => void>();
-const savers = new Set<() => void>();
+/** Each open game's save: false when it couldn't be written. */
+const savers = new Set<() => boolean>();
 
 /**
  * Whether something holds back a restart now. `awayLong`: the app is coming
@@ -61,8 +62,8 @@ export function onRestartFree(listener: () => void): () => void {
   };
 }
 
-/** Called, synchronously, just before the app restarts: an open game saves itself. */
-export function onBeforeRestart(save: () => void): () => void {
+/** Called, synchronously, just before the app restarts: an open game saves itself, and says whether it could. */
+export function onBeforeRestart(save: () => boolean): () => void {
   savers.add(save);
   return () => {
     savers.delete(save);
@@ -78,15 +79,22 @@ let restarting = false;
  */
 export const restartStarted = (): boolean => restarting;
 
-export const saveBeforeRestart = (): void => {
+/**
+ * Saves every open game, just before a restart. False when one couldn't be
+ * saved: a restart the player didn't ask for then waits (otaUpdateButton).
+ */
+export const saveBeforeRestart = (): boolean => {
   restarting = true;
+  let saved = true;
   [...savers].forEach((save) => {
     try {
-      save();
+      if (!save()) saved = false;
     } catch {
-      // One game failing to save doesn't stop another, or the update.
+      // One game failing to save doesn't stop another saving.
+      saved = false;
     }
   });
+  return saved;
 };
 
 /** How soon after a screen throws its closing counts as the error screen's doing, not the player's. */

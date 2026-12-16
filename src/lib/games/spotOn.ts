@@ -280,11 +280,11 @@ const TURN_SHAPE: SpotOnTurn = {
  * passing the phone again: whoever holds it now may not be the clue-giver.
  */
 export const restoreSpotOnSitting = (kept: Pick<Kept<unknown>, "state"> | null): SpotOnSitting | null => {
-  if (!kept || !fitsShape(kept.state, SITTING_SHAPE)) return null;
+  if (!kept || !fitsShape(kept.state, SITTING_SHAPE, { strict: true })) return null;
   const sitting = kept.state as SpotOnSitting;
   const { stage } = sitting;
   if (stage.kind === "turn") {
-    if (!fitsShape(stage, TURN_SHAPE)) return null;
+    if (!fitsShape(stage, TURN_SHAPE, { strict: true })) return null;
     return stage.step === "secret" ? { ...sitting, stage: { ...stage, step: "pass" } } : sitting;
   }
   return stage.kind === "setup" || stage.kind === "scores" ? sitting : null;

@@ -14,6 +14,7 @@ import {
   keptAfterFailure,
   keptRoute,
   keptVersion,
+  plainStart,
   WORLD_CAFE_WITHIN_MS,
   REOPEN_WITHIN_MS,
   runIsFor,
@@ -186,5 +187,16 @@ describe("a game at a World café table", () => {
     expect(gameToReopen([{ kind: "world-cafe", savedAt: now - WORLD_CAFE_WITHIN_MS - 1 }], now)).toBeNull();
     // An older café game in the World is gone; a game kept on the phone before it still opens.
     expect(gameToReopen([{ kind: "stack", savedAt: now - 10 * 60_000 }, { kind: "world-cafe", savedAt: now - 5 * 60_000 }], now)?.kind).toBe("stack");
+  });
+});
+
+describe("plainStart", () => {
+  test("a start at home opens the kept game; a link, even one to home, opens what it's for", () => {
+    expect(plainStart("/", {})).toBe(true);
+    expect(plainStart("/home", {})).toBe(true);
+    expect(plainStart("/", { tab: "review" })).toBe(false);
+    expect(plainStart("/", { tab: "review", focus: "x", thread: "1" })).toBe(false);
+    expect(plainStart("/notifications", {})).toBe(false);
+    expect(plainStart("/games/stack", {})).toBe(false);
   });
 });

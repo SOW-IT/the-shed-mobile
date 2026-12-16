@@ -36,7 +36,7 @@ export const restoreLocal = (kept: unknown): LocalCafeGame | null => {
   const { kind, starter, bot, winner } = kept as Record<string, unknown>;
   if (typeof kind !== "string" || !isCafeGameKind(kind) || !isSide(starter) || winner !== null) return null;
   if (bot !== undefined && !isSide(bot)) return null;
-  return fitsShape(kept, startLocal(kind, starter, bot)) ? (kept as LocalCafeGame) : null;
+  return fitsShape(kept, startLocal(kind, starter, bot), { strict: true }) ? (kept as LocalCafeGame) : null;
 };
 
 export const playLocal = (game: LocalCafeGame, move: number): LocalCafeGame => {

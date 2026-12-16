@@ -291,6 +291,13 @@ describe("a sitting kept on the phone", () => {
     expect(restoreSpotOnSitting({ state: { ...sitting, calls: undefined } })).toBeNull();
     expect(restoreSpotOnSitting({ state: { ...sitting, stage: { ...turn, spot: undefined } } })).toBeNull();
     expect(restoreSpotOnSitting({ state: { ...sitting, stage: { kind: "bonus" } } })).toBeNull();
+    // Nothing where a part must be: it would break the game on opening.
+    expect(restoreSpotOnSitting({ state: { ...sitting, stage: null } })).toBeNull();
+    expect(restoreSpotOnSitting({ state: { ...sitting, players: null } })).toBeNull();
+    expect(restoreSpotOnSitting({ state: { ...sitting, calls: null } })).toBeNull();
+    expect(restoreSpotOnSitting({ state: { ...sitting, stage: { ...turn, pair: null } } })).toBeNull();
+    // A part that can be empty still can.
+    expect(restoreSpotOnSitting({ state: { ...sitting, paused: null } })).not.toBeNull();
   });
 });
 

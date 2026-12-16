@@ -43,16 +43,19 @@ export const useKeepGame = <T>(
   const [openedAt] = useState(() => Date.now());
   const writtenAt = useRef(openedAt);
 
-  const write = useCallback(() => {
+  // Whether the game is kept now: false only when it couldn't be written.
+  const write = useCallback((): boolean => {
     const { state: now, owner: by } = latest.current;
     writtenAt.current = Date.now();
     if (now !== null) {
       kept.current = true;
-      keepGame(kind, now, by);
-    } else if (kept.current) {
+      return keepGame(kind, now, by);
+    }
+    if (kept.current) {
       kept.current = false;
       dropKept(kind);
     }
+    return true;
   }, [kind]);
 
   useEffect(() => {

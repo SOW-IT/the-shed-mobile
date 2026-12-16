@@ -660,7 +660,8 @@ export const GliderGame = ({
   scene?: GliderPreview;
   startScore?: number;
 }) => {
-  const session = useGameSession<GliderState>("glider", { fresh: FRESH_GLIDER });
+  // A run carried on is light until the screen is held again.
+  const session = useGameSession<GliderState>("glider", { fresh: FRESH_GLIDER, carryOn: (kept) => hold(kept, false) });
   const startWorld = startScore === undefined ? undefined : Math.min(startScore, LAST_PRACTICE_WORLD);
   const look = useGameLook("glider");
   const { run, setRun, phase } = session;

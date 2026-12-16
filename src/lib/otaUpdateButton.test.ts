@@ -285,7 +285,7 @@ describe("automatic update", () => {
 
   test("an open game holds the update until it's left, and saves itself just before the restart", async () => {
     const saved: number[] = [];
-    hold.onBeforeRestart(() => saved.push(reloads));
+    hold.onBeforeRestart(() => saved.push(reloads) > 0);
     const leaveGame = hold.holdRestart({ game: true });
     ota.downloadUpdate(driver);
     await settle();
@@ -305,6 +305,7 @@ describe("automatic update", () => {
     let state: string | null = "score 12";
     const stopSaving = hold.onBeforeRestart(() => {
       if (state !== null) saved.push(state);
+      return true;
     });
     const leaveGame = hold.holdRestart({ game: true });
     ota.downloadUpdate(driver);
@@ -322,7 +323,7 @@ describe("automatic update", () => {
 
   test("back after a long time away, an open game gives way: it's saved and the update goes ahead", async () => {
     const saved: string[] = [];
-    hold.onBeforeRestart(() => saved.push("game"));
+    hold.onBeforeRestart(() => saved.push("game") > 0);
     hold.holdRestart({ game: true });
     ota.downloadUpdate(driver);
     await settle();
@@ -330,6 +331,32 @@ describe("automatic update", () => {
     expect(reloads).toBe(0);
     ota.restartWhenFree(driver, { awayLong: true });
     expect(saved).toEqual(["game"]);
+    expect(reloads).toBe(1);
+  });
+
+  test("back after a long time away, a game that can't be saved still holds the update; a tap on Update still restarts", async () => {
+    let writes = false;
+    hold.onBeforeRestart(() => writes);
+    const leaveGame = hold.holdRestart({ game: true });
+    ota.downloadUpdate(driver);
+    await settle();
+    ota.restartWhenFree(driver, { awayLong: true });
+    expect(reloads).toBe(0);
+    expect(ota.updatePhase()).toBe("ready");
+    // Not left half-restarted: closing the game now is leaving it.
+    expect(hold.restartStarted()).toBe(false);
+    // Saved the next time: it goes ahead.
+    writes = true;
+    ota.restartWhenFree(driver, { awayLong: true });
+    expect(reloads).toBe(1);
+    leaveGame();
+  });
+
+  test("the player's own tap restarts even when a game can't be saved", async () => {
+    hold.onBeforeRestart(() => false);
+    hold.holdRestart({ game: true });
+    ota.updateNow(driver, false);
+    await settle();
     expect(reloads).toBe(1);
   });
 

@@ -716,7 +716,8 @@ export const HopGame = ({
   /** Test builds only: a practice run that plays itself to this score, then falls off. */
   autoplay?: number;
 }) => {
-  const session = useGameSession<HopState>("hop", { fresh: FRESH_HOP });
+  // A run carried on steers only once a side is held again.
+  const session = useGameSession<HopState>("hop", { fresh: FRESH_HOP, carryOn: (kept) => withSteer(kept, 0) });
   const look = useGameLook("hop");
   const { run, setRun, phase } = session;
   const [board, setBoard] = useState<Size | null>(null);

@@ -23,17 +23,20 @@ const read = (slot: Slot): string | null => {
   }
 };
 
-const write = (slot: Slot, value: string): void => {
+/** Whether it was written. */
+const write = (slot: Slot, value: string): boolean => {
   try {
     if (onWeb()) {
       window.localStorage.setItem(keyFor(slot), value);
-      return;
+      return true;
     }
     const file = fileFor(slot);
     if (!file.exists) file.create();
     file.writeSync(value);
+    return true;
   } catch {
     // Nothing kept: the game goes on, as it did before games were kept.
+    return false;
   }
 };
 
@@ -45,7 +48,8 @@ export const readKept = (kind: KeptKind): Kept<unknown> | null => {
   return kept;
 };
 
-export const keepGame = <T>(kind: KeptKind, state: T, owner: string | null = null, { rescued = false } = {}): void =>
+/** Keeps a game on the phone; false when it couldn't be written. */
+export const keepGame = <T>(kind: KeptKind, state: T, owner: string | null = null, { rescued = false } = {}): boolean =>
   write(kind, encodeKept({ format: 1, kind, version: keptVersion(kind), owner, savedAt: Date.now(), state, ...(rescued ? { rescued } : {}) }));
 
 export function dropKept(kind: KeptKind): void {
@@ -71,4 +75,6 @@ export const allKept = (): Kept<unknown>[] => KEPT_KINDS.flatMap((kind) => readK
  */
 export const reopenedSave = (): string | null => read("reopened");
 
-export const noteReopened = (save: string): void => write("reopened", save);
+export const noteReopened = (save: string): void => {
+  write("reopened", save);
+};
