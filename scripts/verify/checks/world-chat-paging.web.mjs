@@ -91,6 +91,16 @@ const watchAnchor = () =>
     changed.observe(el.firstElementChild, { childList: true });
   }, LINES);
 const anchorBefore = () => page.evaluate(() => window.__chatAnchor?.anchor ?? null);
+// Marks the lines shown now, so a scroll's page is counted as the lines that came in above them. A join or leave
+// line from another check on the same backend can land at the bottom while the log pages in: scroll 3 once counted
+// 26 lines, not 25, with "New messages" showing (#959's CI, run 49671153047).
+const markShown = () => page.getByTestId("world-chat-log").evaluate((el, selector) => el.querySelectorAll(selector).forEach((node) => node.setAttribute("data-paging-shown", "")), LINES);
+const cameInAbove = () =>
+  page.getByTestId("world-chat-log").evaluate((el, selector) => {
+    const lines = [...el.querySelectorAll(selector)];
+    const first = lines.findIndex((node) => node.hasAttribute("data-paging-shown"));
+    return first === -1 ? lines.length : first;
+  }, LINES);
 // Up a wheel notch at a time over the log, each let to finish, until it's
 // reached its top, as a person scrolling up stops there: no notch is still
 // moving when the page comes in. Once the page is coming in (or has, and
@@ -138,8 +148,10 @@ try {
   expect(`the log changed height scrolling up and back down (${atNewest}px, ${readingBack}px, then ${backAtNewest}px)`, readingBack === atNewest && backAtNewest === atNewest);
   console.log(`the log stays ${atNewest}px tall at the newest line and reading back`);
 
+  const added = [];
   for (let round = 1; round <= SCROLLS; round++) {
     const shown = counts[counts.length - 1];
+    await markShown();
     await watchAnchor();
     await toTop(shown);
     await page
@@ -149,16 +161,16 @@ try {
     await page.getByTestId("world-chat-loading").waitFor({ state: "detached", timeout: 10_000 }).catch(() => {});
     await frames();
     counts.push(await lineCount());
+    added.push(await cameInAbove());
     // The line you were reading stays where it was: the page came in above it.
     const reading = await anchorBefore();
     const after = reading?.label ? await where(reading.label, reading.from) : null;
     expect(`scroll ${round}: the line at the top moved from ${reading?.from}px to ${after}px when the page came in`, reading !== null && after !== null && Math.abs(after - reading.from) <= 24);
     await shot(`scroll-${round}`);
   }
-  const added = counts.slice(1).map((count, i) => count - counts[i]);
   expect(`three scrolls to the top didn't bring in ${SCROLLS * PAGE} earlier lines (lines shown: ${counts.join(", ")})`, counts[SCROLLS] - counts[0] >= SCROLLS * PAGE);
   for (const [i, more] of added.entries()) expect(`scroll ${i + 1} to the top brought in ${more} lines, not ${PAGE}`, more === PAGE);
-  console.log(`lines shown: ${counts.join(", ")}`);
+  console.log(`lines shown: ${counts.join(", ")}; came in above: ${added.join(", ")}`);
 } catch (error) {
   failures.push(failureLine(error));
   await shot("failed").catch(() => {});
