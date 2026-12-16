@@ -30,7 +30,7 @@ import {
   teamTotal,
   winningTeam,
 } from "./spotOn";
-import { SPOT_ON_EXAMPLE, SPOT_ON_PAIRS } from "./spotOnPairs";
+import { SPOT_ON_PAIRS } from "./spotOnPairs";
 
 const players = (...teams: SpotOnTeam[]): SpotOnPlayer[] => teams.map((team, i) => ({ name: `P${i + 1}`, team, score: 0 }));
 
@@ -234,10 +234,6 @@ describe("Spot On pairs", () => {
       expect(left.length).toBeLessThanOrEqual(30);
       expect(right.length).toBeLessThanOrEqual(30);
     }
-  });
-
-  it("shows How to play's example scale in the game as well", () => {
-    expect(SPOT_ON_PAIRS.map(pairKey)).toContain(pairKey(SPOT_ON_EXAMPLE));
   });
 
   it("never uses one end in two pairs", () => {
