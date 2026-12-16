@@ -40,30 +40,34 @@ export const VERIFY_TOOLING = [
 const CANARY_AREA = "home";
 
 /**
- * Seconds a check takes in a CI job: the median of its passing runs in 42
- * PR runs of 12-14 Dec 2026 (1,887 rows of Verify web's summary table).
- * Only the ones well off the usual are listed. Only the split uses them: a
- * wrong number makes one shard slower, never skips a check. The first table
- * (1-3 Dec) had 22 checks and no Plains ones; by 13 Dec half the Plains
- * checks took 50-130 s, so a full plan's slowest shard ran 15-19 min while
- * the planner thought it was about 10.
+ * Seconds a check takes in a CI job: the median of its passing runs in
+ * recent PR runs' Verify web reports. `node scripts/check-seconds.mjs --days 3
+ * --write` measures them again and rewrites this table. Only the ones well
+ * off the usual are listed. Only the split uses them: a wrong number makes
+ * one shard slower, never skips a check. The first table (1-3 Dec) had 22
+ * checks and no Plains ones; by 13 Dec half the Plains checks took 50-130 s,
+ * so a full plan's slowest shard ran 15-19 min while the planner thought it
+ * was about 10. By 17 Dec the 12-14 Dec table was a median 62 s off a
+ * shard's checks (plains-map-layouts, at the usual 30, took 173-189).
  */
-const CHECK_SECONDS = {
-  chase: 216, hop: 193, "mahjong-landscape": 168, mahjong: 145, "spot-on": 133, "plains-golem-king": 131, "plains-great-yeti": 128,
-  "plains-crystal-spider": 220, "plains-cave-camp": 80, "plains-metro": 110, "plains-metro-2": 110, "plains-metro-3": 110,
-  "game-over-back": 123, "plains-flyers": 106, "plains-giant-monkey": 105, "arcade-crowd": 104, slicer: 101,
-  "plains-giant-bull": 98, "backyard-chat": 94, "cafe-stones": 85, "plains-outpost": 83, "cafe-alike": 83,
-  "plains-skill-tree": 75, "guest-games": 75, "plains-caverns-deep": 75, "plains-desert": 71, "garden-chairs": 70,
-  crossing: 70, "plains-top-fence": 66, "plains-mountains": 66, "world-idle-commits": 63, "leaderboard-hub": 61,
-  "world-nap": 59, "plains-beach": 58, "game-interrupts": 58, "plains-ruins": 57, "plains-dark": 55, "coins-rewin": 54,
-  "plains-archer-upgrades": 52, "plains-skills-hud": 52, "plains-party": 50, doubles: 50, guess: 49,
-  "arcade-podium": 48, "plains-warrior-upgrades": 48, snakes: 48, "person-card": 45, "home-furniture": 45,
-  "plains-ranged-creep": 15, "plains-key-aim": 15, "dropped-connection": 15, "plains-bag-equip": 14,
-  "passage-picker-close": 13, "world-map-zoom": 12, "plains-teleport": 12, "coins-podium": 11, "plains-class-hud": 11,
-  "devotional-invite": 11, "leaderboard-link-tab": 10, "offline-back-online": 9, "merge-suggestions": 8,
-  "update-blocker": 8, "hop-scroll": 6,
+// Measured: the median passing run of 155 PR runs since 2026-12-13 (12644 rows), node scripts/check-seconds.mjs.
+export const CHECK_SECONDS = {
+  chase: 229, "plains-map-layouts": 186, hop: 175, "mahjong-landscape": 173, mahjong: 148, "plains-great-yeti": 144,
+  "plains-golem-king": 142, "plains-crystal-spider": 138, "game-over-back": 123, "plains-giant-monkey": 111,
+  slicer: 109, "arcade-crowd": 105, "cafe-stones": 104, "plains-giant-bull": 103, "plains-flyers": 99,
+  "backyard-chat": 97, "plains-outpost": 87, "guest-games": 84, "plains-skill-tree": 77, crossing: 74,
+  "garden-chairs": 74, "cafe-alike": 70, "plains-beach": 66, "plains-caverns-deep": 66, "plains-top-fence": 66,
+  "plains-desert": 63, "world-idle-commits": 63, "plains-metro": 60, "spot-on": 60, "game-interrupts": 58,
+  "leaderboard-hub": 58, "plains-mountains": 58, "plains-ruins": 58, "world-nap": 57, "coins-rewin": 55,
+  "plains-skills-hud": 55, "twig-absence": 55, "plains-archer-upgrades": 54, "plains-party": 53, guess: 52,
+  "plains-dark": 52, doubles: 51, snakes: 50, "plains-cave-camp": 48, "plains-metro-2": 48,
+  "plains-warrior-upgrades": 47, "arcade-podium": 46, "cafe-bot": 45, "game-leaderboard-button": 15,
+  "plains-bag-equip": 15, "plains-key-aim": 15, "plains-ranged-creep": 15, "passage-picker-close": 14,
+  "arcade-party-games": 13, "plains-class-hud": 13, "plains-teleport": 13, "devotional-invite": 12,
+  "world-map-zoom": 12, "coins-podium": 11, "leaderboard-link-tab": 11, "offline-back-online": 10,
+  "merge-suggestions": 9, "update-blocker": 9, "hop-scroll": 6,
 };
-const USUAL_CHECK_SECONDS = 30;
+export const USUAL_CHECK_SECONDS = 30;
 /**
  * What one shard's checks should add up to, in those seconds. A check job
  * spends about 4.5 min before its first check (setup, the backend, Metro and

@@ -83,7 +83,11 @@ const watchAnchor = () =>
       if (!watch.anchor) watch.last = note();
     };
     el.addEventListener("scroll", onScroll);
-    const changed = new MutationObserver(() => {
+    // Only lines coming in above the ones shown (markShown) start the page: a line said meanwhile lands below them.
+    const firstShown = el.querySelector('[data-shown-before="1"]');
+    const above = (node) => firstShown === null || (node.compareDocumentPosition(firstShown) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+    const changed = new MutationObserver((records) => {
+      if (!records.some((record) => [...record.addedNodes].some(above))) return;
       watch.anchor = watch.last;
       changed.disconnect();
       el.removeEventListener("scroll", onScroll);
@@ -91,14 +95,28 @@ const watchAnchor = () =>
     changed.observe(el.firstElementChild, { childList: true });
   }, LINES);
 const anchorBefore = () => page.evaluate(() => window.__chatAnchor?.anchor ?? null);
+// A page of earlier lines comes in above the lines shown, while a line said meanwhile comes in below them: on CI's
+// shared backend another check's fighter leaving the Garden did, mid-scroll ("New messages", 26 lines, not 25, on two
+// branches in the week to 16 Dec, #976 one of them). So the lines shown are marked before each scroll, and the page is what lands above
+// the first marked one, not every new line.
+const markShown = () =>
+  page.evaluate((selector) => {
+    for (const node of document.querySelectorAll(selector)) node.dataset.shownBefore = "1";
+  }, LINES);
+const earlierCount = () =>
+  page.evaluate((selector) => {
+    const nodes = [...document.querySelectorAll(selector)];
+    const first = nodes.findIndex((node) => node.dataset.shownBefore === "1");
+    return first === -1 ? nodes.length : first;
+  }, LINES);
 // Up a wheel notch at a time over the log, each let to finish, until it's
 // reached its top, as a person scrolling up stops there: no notch is still
 // moving when the page comes in. Once the page is coming in (or has, and
 // the log has moved down by it), that's this scroll done.
-const toTop = async (shown) => {
+const toTop = async () => {
   const box = await page.getByTestId("world-chat-log").boundingBox();
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-  const coming = async () => (await lineCount()) !== shown || (await page.getByTestId("world-chat-loading").count()) > 0;
+  const coming = async () => (await earlierCount()) > 0 || (await page.getByTestId("world-chat-loading").count()) > 0;
   for (let i = 0; i < 80 && (await scrollTop()) > TOP_SLACK && !(await coming()); i++) {
     await page.mouse.wheel(0, -Math.min(100, (await scrollTop()) - TOP_SLACK / 2));
     await settled();
@@ -114,6 +132,7 @@ try {
   await page.waitForFunction((selector) => document.querySelectorAll(selector).length >= 20, LINES, { timeout: 15_000 }).catch(() => {});
   await frames();
   const counts = [await lineCount()];
+  const added = [];
   expect(`the log didn't open on the newest page of ${PAGE} (lines shown: ${counts[0]})`, counts[0] >= PAGE);
   expect("the log still has an 'earlier chat' button to tap", (await page.getByTestId("world-chat-earlier").count()) === 0);
   await shot("newest");
@@ -139,26 +158,35 @@ try {
   console.log(`the log stays ${atNewest}px tall at the newest line and reading back`);
 
   for (let round = 1; round <= SCROLLS; round++) {
-    const shown = counts[counts.length - 1];
+    await markShown();
     await watchAnchor();
-    await toTop(shown);
+    await toTop();
     await page
-      .waitForFunction((args) => document.querySelectorAll(args.selector).length >= args.shown + args.page, { selector: LINES, shown, page: PAGE }, { timeout: 10_000 })
+      .waitForFunction(
+        (args) => {
+          const nodes = [...document.querySelectorAll(args.selector)];
+          const first = nodes.findIndex((node) => node.dataset.shownBefore === "1");
+          return (first === -1 ? nodes.length : first) >= args.page;
+        },
+        { selector: LINES, page: PAGE },
+        { timeout: 10_000 },
+      )
       .catch(() => {});
     // The "older lines…" row has gone, and the log has scrolled to hold your place.
     await page.getByTestId("world-chat-loading").waitFor({ state: "detached", timeout: 10_000 }).catch(() => {});
     await frames();
     counts.push(await lineCount());
+    added.push(await earlierCount());
     // The line you were reading stays where it was: the page came in above it.
     const reading = await anchorBefore();
     const after = reading?.label ? await where(reading.label, reading.from) : null;
     expect(`scroll ${round}: the line at the top moved from ${reading?.from}px to ${after}px when the page came in`, reading !== null && after !== null && Math.abs(after - reading.from) <= 24);
     await shot(`scroll-${round}`);
   }
-  const added = counts.slice(1).map((count, i) => count - counts[i]);
-  expect(`three scrolls to the top didn't bring in ${SCROLLS * PAGE} earlier lines (lines shown: ${counts.join(", ")})`, counts[SCROLLS] - counts[0] >= SCROLLS * PAGE);
+  const earlier = added.reduce((sum, more) => sum + more, 0);
+  expect(`three scrolls to the top didn't bring in ${SCROLLS * PAGE} earlier lines (${earlier}; lines shown: ${counts.join(", ")})`, earlier >= SCROLLS * PAGE);
   for (const [i, more] of added.entries()) expect(`scroll ${i + 1} to the top brought in ${more} lines, not ${PAGE}`, more === PAGE);
-  console.log(`lines shown: ${counts.join(", ")}`);
+  console.log(`lines shown: ${counts.join(", ")}; earlier lines each scroll brought in: ${added.join(", ")}`);
 } catch (error) {
   failures.push(failureLine(error));
   await shot("failed").catch(() => {});
