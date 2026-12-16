@@ -140,20 +140,33 @@ describe("Swoop's hills", () => {
 });
 
 describe("each world is harder than the last", () => {
-  test("difficulty follows a logarithmic curve with no top: an eighth harder than before, and still rising past day 32", () => {
+  test("difficulty follows a logarithmic curve with no top: harder than before from day 2, and still rising past day 32", () => {
     const steps = (pick: (world: number) => number, from: number, to: number) =>
       Array.from({ length: to - from }, (_, i) => pick(from + i + 1) - pick(from + i));
     const diffs = steps(difficulty, 1, 200);
     expect(diffs.every((d) => d > 0)).toBe(true);
     // Logarithmic: strictly positive and strictly decreasing increments, with no plateau.
     for (let i = 1; i < diffs.length; i++) expect(diffs[i]).toBeLessThan(diffs[i - 1]);
-    // Until Dec 2026 day 8 was 9 steps and day 32 the top, at 27; "slightly harder" is an eighth more.
-    expect(difficulty(8) - difficulty(1)).toBeCloseTo(9 * 1.125, 1);
-    expect(difficulty(32) - difficulty(1)).toBeCloseTo(27 * 1.125, 0);
-    expect(difficulty(100) - difficulty(32)).toBeGreaterThan(20);
+    // Until Dec 2026 day 8 was 9 steps, day 16 16.5 and day 32 the top, at 27. This PR's first cut
+    // made them 10.1, 18.5 and 30.4, with 56.1 at day 100; Daniel (16 Dec) asked for days 8 and 16
+    // clearly harder than that and about 8 more steps by day 100, with days 1 to 3 still gentle.
+    const at = (world: number) => difficulty(world) - difficulty(1);
+    expect(at(3)).toBeLessThan(4);
+    expect(at(8)).toBeGreaterThan(10.1 + 1);
+    expect(at(16)).toBeGreaterThan(18.5 + 2);
+    expect(at(32)).toBeCloseTo(34, 0);
+    expect(at(100)).toBeGreaterThan(56.1 + 6);
+    expect(at(100) - at(32)).toBeGreaterThan(20);
+    // What that does on days 8 and 16 against the first cut: a tighter landing window, narrower valleys, deeper drops.
+    expect(worldRules(8).tolerance).toBeLessThan((10 * Math.PI) / 180);
+    expect(worldRules(8).span).toBeLessThan(180);
+    expect(worldRules(16).drop).toBeGreaterThan(415);
+    // And no dip after them: day 9 and day 17 are no easier.
+    for (const world of [8, 16]) expect(at(world + 1)).toBeGreaterThan(at(world));
     expect(harshness(1)).toBe(0);
     expect(harshness(HARDEST_WORLD)).toBeCloseTo(1, 6);
-    expect(harshness(32)).toBeCloseTo(3, 6);
+    // Exactly 3 on the old curve (logScale chosen for it); 3.02 since the curve was reshaped to make days 8 and 16 harder.
+    expect(harshness(32)).toBeCloseTo(3, 1);
     expect(levelSwing(8)).toBeGreaterThan(levelSwing(1));
     expect(levelSwing(32)).toBeGreaterThan(levelSwing(16));
     for (const pick of [
@@ -197,7 +210,7 @@ describe("each world is harder than the last", () => {
     expect(worldRules(0)).toEqual(worldRules(1));
   });
 
-  test("the day starts at 35 s, hits 20 s at day 8, curves logarithmically down to 15 s at day 32, then keeps shortening towards 12 s", () => {
+  test("the day starts at 35 s, hits 20 s at day 8, curves logarithmically down to 15 s at day 32, then keeps shortening, slowly, towards 14.8 s", () => {
     const days = Array.from({ length: 200 }, (_, i) => dayLength(i + 1));
     expect(days[0]).toBe(35);
     expect(FLOOR_DAY).toBe(15);
@@ -209,12 +222,10 @@ describe("each world is harder than the last", () => {
     expect(days[99]).toBeLessThan(days[59]);
     expect(days[199]).toBeLessThan(days[99]);
     expect(Math.min(...days)).toBeGreaterThan(GLIDER_V3.day.lateSeconds);
-    // Daniel, 16 Dec 2026: the late days tail off to 12 s. Slowly: Day 100 still has the daylight its hardest courses need.
-    expect(GLIDER_V3.day.lateSeconds).toBe(12);
-    expect(days[59]).toBeCloseTo(14.6, 1);
-    expect(days[99]).toBeCloseTo(14.3, 1);
-    expect(days[199]).toBeCloseTo(13.9, 1);
-    expect(dayLength(100_000)).toBeLessThan(12.5);
+    // Daniel, 16 Dec 2026: more steps, with the late days kept at about 15 s.
+    expect(GLIDER_V3.day.lateSeconds).toBe(14.8);
+    for (const world of [60, 100, 200]) expect(days[world - 1]).toBeGreaterThan(14.9);
+    expect(dayLength(100_000)).toBeLessThan(14.85);
     for (let world = 2; world <= 200; world++) expect(days[world - 1]).toBeLessThanOrEqual(days[world - 2]);
     expect(days[0] - days[1]).toBeGreaterThan(days[9] - days[10]);
     expect(days[1]).toBeCloseTo(29.3, 1);

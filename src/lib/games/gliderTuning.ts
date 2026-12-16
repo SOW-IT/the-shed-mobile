@@ -50,11 +50,13 @@ export const GLIDER_V3 = {
     maxAbovePeaks: 1360,
   },
   /**
-   * Logarithmic difficulty with no top: 0 steps at Day 1, about 10 at Day 8,
-   * 30 at Day 32 and 56 at Day 100. Until Dec 2026 it was an eighth gentler
-   * (scale 25.77) and stopped at Day 32.
+   * Logarithmic difficulty with no top: 0 steps at Day 1, 3.6 at Day 3, 11.3
+   * at Day 8, 20.7 at Day 16, 34 at Day 32 and 63 at Day 100. Until Dec 2026
+   * it was gentler (scale 25.77: 9 at Day 8, 16.5 at Day 16) and stopped at
+   * Day 32 (27). Daniel, 16 Dec: about 8 more steps by Day 100 than this PR's
+   * first cut (56), and Days 8 and 16 clearly harder.
    */
-  difficulty: { a: 1, scale: 29, logScale: 16.748005107468288 },
+  difficulty: { a: 1, scale: 33, logScale: 17.2 },
   hardestWorld: 8,
   /**
    * Once a knob with a `late` value reaches its limit, it closes in on the
@@ -65,11 +67,12 @@ export const GLIDER_V3 = {
   /**
    * Past Day 32 the day still shortens towards lateSeconds, on a slower clock
    * than the hills (lateSteps rather than late.steps), while the world stays
-   * as long as Day 32's: 14.6 s on Day 60, 14.3 s on Day 100, 13.9 s on Day 200.
-   * Closing in on 12 s faster than that left Day 100 unfinishable on seeds the
-   * test pilots tried (glider.late-days.test.ts).
+   * as long as Day 32's: 14.97 s on Day 60, 14.95 s on Day 100, 14.92 s on Day
+   * 200, so it stays about 15 s (Daniel, 16 Dec: more steps rather than a
+   * shorter day; with these steps, a day heading to 12 s left Day 100
+   * unfinishable on seeds the test pilots tried).
    */
-  day: { firstSeconds: 35, floorSeconds: 15, floorWorld: 32, lateSeconds: 12, lateSteps: 100, curve: Math.log(0.25) / Math.log(0.4) },
+  day: { firstSeconds: 35, floorSeconds: 15, floorWorld: 32, lateSeconds: 14.8, lateSteps: 100, curve: Math.log(0.25) / Math.log(0.4) },
   pace: { first: 375, perWorld: 34, limit: 530 },
   latePace: { first: 495, perWorld: -7, limit: 340 },
   span: { first: 370, perWorld: -18, limit: 156, late: 135 },

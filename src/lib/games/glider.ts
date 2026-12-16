@@ -127,8 +127,8 @@ export const FLOOR_DAY = V2.day.floorSeconds;
 const wholeWorld = (world: number) => Math.max(1, Math.floor(world));
 
 /**
- * Logarithmic terrain difficulty with no top: 0 steps at Day 1, about 10 at
- * Day 8, 30 at Day 32, and still rising after, more slowly every day.
+ * Logarithmic terrain difficulty with no top: 0 steps at Day 1, about 11 at
+ * Day 8, 34 at Day 32, and still rising after, more slowly every day.
  */
 export const difficulty = (world: number) => V2.difficulty.a + curveSteps(world);
 
