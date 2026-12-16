@@ -3193,3 +3193,26 @@ Lv. 70 prizes and the Engineer's plate.
   the porter, the sprite and the engine (standing and beaten), Brass cog, Spark coil and Engine whistle. The levers are
   drawn by the app.
 - **Schema**: none. `metro4` joins `PLACES`, `FIELD_PLACES` and `PORTALS`.
+
+## The Metro finished (17 Dec 2026, `feat/plains-metro-finish`)
+
+The three things docs/plains/plans/metro.md agreed and the four map PRs left out.
+
+- **Train doors.** A gate between two Metro maps (`isTrainDoor`, `src/world/plains/trainDoors.ts`) is drawn as a
+  carriage's doorway (`TrainDoorway`, behind whoever stands in it) instead of the gate's swirl, with two doors
+  (`TrainDoors`, in front) that slide together as the gate's wait runs for whoever has waited longest on it
+  (`doorsShut`): shut at 0.8 of PORTAL_STAND_MS, open again the moment nobody waits. Only the drawing changes; the
+  room treats it as any gate. The stairs between The Desert 3 and The Metro 1 stay a gate. Stand-in art.
+- **The cricket's chirp.** `MonsterSpec.chirps` (the track cricket). Standing still, not mid-move and not dazed, it
+  chirps for CHIRP_MS (360) every CHIRP_EVERY_MS (1,500), each on its own beat from its id (`chirpAge`,
+  `src/world/plains/chirp.ts`): short arcs either side of its head (`ChirpMarks`). Drawn only; the room knows nothing
+  of it.
+- **The moth's lamps.** The Metro 2's `lamps`, the twelve pools of `junction-light` (two rows of six over the platforms,
+  clear of both lines with 2 units to loop round). The lamp moth is `drawnToLight`, as the cave wisp is: wandering, it
+  heads for the nearest light within 10 (a lit crystal or a lamp, `lightNear`). Round a lamp it goes on round from
+  where it is, LAMP_LOOP_STEP (a seventh of a turn) a leg, clockwise from above, 2 out, and doesn't stand between legs;
+  the wisp still drifts and rests round its crystals as before. A moth chasing someone is as it was.
+- **Checks.** `plains-metro-2` (web) also watches a moth loop round a lamp away from the Warrior (a quarter turn one way
+  in 8 s, never more than 2.4 from it), and takes the Warrior through the west gate's doors to The Metro 1 and back,
+  each time seeing the doors close round it (`plains-train-doors`). `plains-metro-3` (web) waits for a cricket's chirp
+  (`plains-chirp`) before it strikes one. The frame trace hands checks the map's `lamps`.
