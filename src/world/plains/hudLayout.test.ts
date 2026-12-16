@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { OPENING_HEIGHT } from "./worldMapLayout";
-import { ULTIMATE_SIZE, ATTACK_BOTTOM, ATTACK_NUDGE, ATTACK_SIZE, barsHalfWidth, barsSpan, clashes, minimapFit, NOTICE_HEIGHT, NOTICE_MIN_WIDTH, noticeSpan, noticeSpot, defaultSpots, fitSpots, HUD_GRID, HUD_PIECES, LABEL_WIDTH, labelSpot, POTION_BOTTOM, POTION_RING_SIZE, POTIONS_LIFT, placeSpot, POTIONS_RIGHT, shownSpots, potionsLifted, portalInView, SKILL_BOX_SIZE, snapSpot, spotBounds, spotOf, type HudLayout, type HudScreen, SKILL_EDGE, SKILL_RING_SIZE, SKILL_RINGS, worldMapZoom } from "./hudLayout";
+import { ULTIMATE_SIZE, ATTACK_BOTTOM, ATTACK_NUDGE, ATTACK_SIZE, barsHalfWidth, barsSpan, clashes, minimapLayout, NOTICE_HEIGHT, NOTICE_MIN_WIDTH, noticeSpan, noticeSpot, defaultSpots, fitSpots, HUD_GRID, HUD_PIECES, LABEL_WIDTH, labelSpot, POTION_BOTTOM, POTION_RING_SIZE, POTIONS_LIFT, placeSpot, POTIONS_RIGHT, shownSpots, potionsLifted, portalInView, SKILL_BOX_SIZE, snapSpot, spotBounds, spotOf, type HudLayout, type HudScreen, SKILL_EDGE, SKILL_RING_SIZE, SKILL_RINGS, worldMapZoom } from "./hudLayout";
 
 test("the potion slot goes up above the bars only where it would cover them and the Bag", () => {
   expect(potionsLifted(667, 24)).toBe(true);
@@ -47,13 +47,50 @@ test("the default HUD keeps clear of the bars wherever they sit", () => {
   }
 });
 
-test("the minimap narrows where it would reach under the top-right buttons", () => {
-  const buttons = (width: number) => ({ left: width - (14 + 4 * 44 + 3 * 8), bottom: 58 });
-  expect(minimapFit(176, 8, buttons(1280))).toBe(176);
-  expect(minimapFit(176, 8, buttons(667))).toBe(176);
-  expect(minimapFit(176, 8, buttons(390))).toBe(160);
-  expect(minimapFit(176, 8, buttons(375))).toBe(145);
-  expect(minimapFit(120, 8, buttons(375))).toBe(120);
+describe("the minimap and chat", () => {
+  const art = { minX: -12, maxX: 12, minZ: -10.8, maxZ: 10.8 };
+  const buttons = (width: number, right = 0) => ({ left: width - right - (14 + 4 * 44 + 3 * 8), bottom: 58 });
+
+  test("both settings meet the safe corner and leave chat beside the map", () => {
+    for (const [width, left, right] of [[667, 0, 0], [874, 62, 62], [1280, 0, 0], [2560, 0, 0]]) {
+      const row = buttons(width, right);
+      for (const setting of ["big", "small"] as const) {
+        const { mapBox, chat } = minimapLayout(width, { left, top: 0 }, row, setting, art);
+        expect(mapBox.left).toBe(left);
+        expect(mapBox.top).toBe(0);
+        expect(mapBox.width).toBe(setting === "big" ? 220 : 150);
+        expect(mapBox.height / mapBox.width).toBeCloseTo(768 / 1376);
+        expect(chat.left).toBeGreaterThan(mapBox.left + mapBox.width);
+        expect(chat.left + chat.width).toBeLessThan(row.left);
+        expect(chat.width).toBeGreaterThanOrEqual(200);
+        expect(chat.width).toBeLessThanOrEqual(520);
+      }
+    }
+  });
+
+  test("chat stays beside a flexible large board on phone browsers", () => {
+    for (const [width, expected] of [[622, 184], [650, 212], [657, 219], [658, 220]]) {
+      const row = buttons(width);
+      const { mapBox, chat } = minimapLayout(width, { left: 0, top: 0 }, row, "big", art);
+      expect(mapBox.width).toBe(expected);
+      expect(chat.width).toBe(200);
+      expect(chat.left).toBeGreaterThan(mapBox.width);
+      expect(chat.left + chat.width).toBeLessThan(row.left);
+    }
+  });
+
+  test("on narrow screens the map clears the buttons and chat starts below the name", () => {
+    const insets = { left: 0, top: 48 };
+    for (const width of [320, 375, 390, 430, 568]) {
+      const row = buttons(width);
+      const { mapBox, chat } = minimapLayout(width, insets, row, "big", art);
+      expect(mapBox.top).toBe(insets.top);
+      expect(mapBox.width).toBe(Math.min(220, row.left - 8));
+      expect(chat.top).toBeGreaterThan(mapBox.top + mapBox.height + 8 + 20);
+      expect(chat.left + chat.width).toBeLessThanOrEqual(width / 2);
+    }
+    expect(minimapLayout(375, insets, buttons(375), "small", art).mapBox.width).toBe(150);
+  });
 });
 
 test("a portal label stays on screen and below the top-right buttons", () => {

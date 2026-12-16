@@ -47,7 +47,7 @@ import { MonsterArt, type MonsterState, MovingMonsterArt } from "./MonsterArt";
 import { THROW_FOLLOW_MS } from "./monsterPose";
 import { TapBox } from "./TapBox";
 import { PopIn } from "./PopIn";
-import { ATTACK_EDGE, ATTACK_SIZE, BAG_BOTTOM, BAG_BOX, BAG_HEIGHT, BARS_BOTTOM, BARS_CLEAR, barsSpan, fitSpots, LABEL_HEIGHT, LABEL_WIDTH, labelSpot, minimapFit, NOTICE_GAP, noticeSpot, portalInView, POTION_RING_SIZE, SKILL_BOX_SIZE, SKILL_ICON_SIZE, SKILL_RING_SIZE, SKILL_RINGS, ULTIMATE_KEY, ULTIMATE_SIZE, type ButtonRow, type HudScreen } from "./hudLayout";
+import { ATTACK_EDGE, ATTACK_SIZE, BAG_BOTTOM, BAG_BOX, BAG_HEIGHT, BARS_BOTTOM, BARS_CLEAR, barsSpan, fitSpots, LABEL_HEIGHT, LABEL_WIDTH, labelSpot, MAP_NAME_HEIGHT, MINIMAP_GAP, minimapLayout, NOTICE_GAP, noticeSpot, portalInView, POTION_RING_SIZE, SHOP_EDGE, SKILL_BOX_SIZE, SKILL_ICON_SIZE, SKILL_RING_SIZE, SKILL_RINGS, ULTIMATE_KEY, ULTIMATE_SIZE, type ButtonRow, type HudScreen } from "./hudLayout";
 import { HudEditor } from "./HudEditor";
 import { UltimateButton } from "./UltimateButton";
 import { ultimateOf } from "@shared/plainsUltimates";
@@ -108,19 +108,9 @@ const LEVEL_CHIP_RISE = 8;
 const LEVEL_CHIP_PAD = 6;
 const LEVEL_CHIP_HEADROOM = LEVEL_CHIP_RISE + (44 - 16) / 2;
 const LABEL_MS = 1500;
-const MINIMAP = 176;
-const MINIMAP_EDGE = 8;
-const CHAT_MAX_WIDTH = 520;
-const CHAT_GAP = 12;
-/** The chat log's top beside the minimap: a shop opened over the field starts there and covers it. */
-const SHOP_EDGE = 10;
-const CHAT_MIN_WIDTH = 200;
 const TOP_BUTTONS = 4;
-const MINIMAP_SMALL = 120;
-const MINIMAP_LABEL = 20;
 /** How many tiles off an overlay starts to fade as you (or a snail) come near it. */
 const OVERLAY_NEAR = 1.5;
-const AnimatedPressable = Reanimated.createAnimatedComponent(Pressable);
 /** How far up from the bottom edge the HP and EXP bars reach: the camera keeps the player above them. */
 const CORPSE_MS = 700;
 const MONSTER_REACH = 1;
@@ -300,7 +290,6 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
       return "ok";
     },
   };
-  const minimapWant = minimapSize === "small" ? MINIMAP_SMALL : MINIMAP;
   const sign = PLAINS[map].signpost;
   const signMark: QuestMark = sign && progress ? questMark(progress.quests ?? {}, sign.quests, game.kills.unsavedBy) : null;
   const rightEdge = Platform.OS === "ios" ? (insets.right + ATTACK_EDGE) / 2 : insets.right + ATTACK_EDGE;
@@ -802,17 +791,8 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
   }, [stage, pressSkill, releaseSkill, markOff]);
   /* eslint-enable react-hooks/refs */
 
-  // Inside the safe area on every phone (Daniel, 14 Dec: "the minimap on top left, it clips on the phone border"): on
-  // iOS it sat 8 points from the edge, so held sideways it ran under the screen's rounded corner and the status bar.
-  const minimapLeft = MINIMAP_EDGE + insets.left;
   const buttonRow: ButtonRow = useMemo(() => ({ left: size.width - (14 + insets.right + TOP_BUTTONS * 44 + (TOP_BUTTONS - 1) * 8), bottom: 14 + insets.top + 44 }), [size.width, insets.right, insets.top]);
-  const minimap = minimapFit(minimapWant, minimapLeft, buttonRow);
-  const chatFrom = minimapLeft + minimap + CHAT_GAP;
-  const chatTo = buttonRow.left - CHAT_GAP;
-  const besideMinimap = chatTo - chatFrom >= CHAT_MIN_WIDTH;
-  const chatWidth = besideMinimap ? Math.min(CHAT_MAX_WIDTH, chatTo - chatFrom) : Math.min(CHAT_MAX_WIDTH, Math.max(0, chatTo - minimapLeft));
-  const chatLeft = besideMinimap ? chatFrom + (chatTo - chatFrom - chatWidth) / 2 : minimapLeft;
-  const chatTop = besideMinimap ? SHOP_EDGE + insets.top : 14 + insets.top + minimap + CHAT_GAP;
+  const { mapBox, chat } = minimapLayout(size.width, insets, buttonRow, minimapSize, artOf(map));
   const level = myLevel ?? 1;
   const noticeDue = progress ? classNoticeDue({ level: myLevel ?? settledProgress(progress).level, job: myJob, classQuest: progress.classQuest }) : false;
   const noticeBottom = BARS_CLEAR + LEVEL_CHIP_RISE + insets.bottom + (party ? PARTY_PANEL_HEIGHT : 0) + NOTICE_GAP;
@@ -842,10 +822,10 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
         </View>
       </GestureDetector>
 
-      <Minimap frames={frames} stage={size} bottomClear={bottomClear} map={map} size={minimap} top={14 + insets.top} left={minimapLeft} onPress={() => setMapOpen(true)} />
+      <Minimap frames={frames} stage={size} bottomClear={bottomClear} map={map} box={mapBox} onPress={() => setMapOpen(true)} />
       {/* Hidden, not unmounted, under an open shop: its glass would show the lines through the header (Daniel, 10 Dec). */}
       <View style={[StyleSheet.absoluteFill, shop ? styles.hidden : null]} pointerEvents={shop ? "none" : "box-none"}>
-        <FadingChat frames={frames} stage={size} bottomClear={bottomClear} top={chatTop} left={chatLeft} width={chatWidth}>
+        <FadingChat frames={frames} stage={size} bottomClear={bottomClear} {...chat}>
           {chatLog}
         </FadingChat>
       </View>
@@ -993,7 +973,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
       {editingHud ? (
         <HudEditor
           screen={hudScreen}
-          left={minimapLeft}
+          left={insets.left + 8}
           turned={sideways.turned}
           learned={learned}
           slots={hudSlots}
@@ -2438,15 +2418,14 @@ const minimapFade = (stage: Stage, bottomClear: number, box: Box) => {
   };
 };
 
-const Minimap = ({ frames, stage, bottomClear, map, size, top, left, onPress }: { frames: Frames<FieldView>; stage: Stage; bottomClear: number; map: PlainsMap; size: number; top: number; left: number; onPress: () => void }) => {
+const Minimap = ({ frames, stage, bottomClear, map, box, onPress }: { frames: Frames<FieldView>; stage: Stage; bottomClear: number; map: PlainsMap; box: Box; onPress: () => void }) => {
+  const { left, top, width: artWidth, height: artHeight } = box;
   const joined = useFrame(frames, (view) => view !== null && stage.width > 0);
   const art = artOf(map);
   const roster = useFrame(frames, minimapRosterOf, sameMinimapRoster);
-  const dots = useDrawn(frames, (view) => minimapDotsOf(camFor(stage, view, bottomClear), view, size, art), sameMinimapDots);
-  const k = minimapScale(size, art);
-  const artWidth = size;
-  const artHeight = (art.maxZ - art.minZ) * k * TILT;
-  const fadeAt = useMemo(() => minimapFade(stage, bottomClear, { left, top, width: artWidth, height: artHeight + MINIMAP_LABEL }), [stage, bottomClear, left, top, artWidth, artHeight]);
+  const dots = useDrawn(frames, (view) => minimapDotsOf(camFor(stage, view, bottomClear), view, artWidth, art), sameMinimapDots);
+  const k = minimapScale(artWidth, art);
+  const fadeAt = useMemo(() => minimapFade(stage, bottomClear, { left, top, width: artWidth, height: artHeight + MINIMAP_GAP + MAP_NAME_HEIGHT }), [stage, bottomClear, left, top, artWidth, artHeight]);
   const opacity = useEasedFrame(frames, fadeAt);
   const faded = useAnimatedStyle(() => ({ opacity: opacity.value }));
   const sight = useAnimatedStyle(() => dots.value.sight);
@@ -2454,8 +2433,10 @@ const Minimap = ({ frames, stage, bottomClear, map, size, top, left, onPress }: 
   const shutDot = shut ? minimapDot(k, art, shut.x, shut.z) : null;
   if (!joined) return null;
   return (
-    <AnimatedPressable style={[styles.minimapRow, { top, left }, faded]} accessibilityRole="button" accessibilityLabel="World map" onPress={onPress} testID="plains-minimap">
-      <View style={[styles.minimap, { width: artWidth, height: artHeight, borderRadius: 12 }]}>
+    <Reanimated.View pointerEvents="box-none" style={[styles.minimapRow, { top, left, width: artWidth }, faded]} testID="plains-minimap">
+      {/* Only the backing reaches under the island. Keep the art, dots, label and touch target in the safe rectangle. */}
+      {left > 0 ? <View pointerEvents="none" style={[styles.minimapEdge, { left: -left, width: left, height: artHeight }]} /> : null}
+      <Pressable style={[styles.minimap, left > 0 && styles.minimapJoined, { width: artWidth, height: artHeight }]} accessibilityRole="button" accessibilityLabel="World map" onPress={onPress} testID="plains-minimap-board">
         <Image source={FIELD_ART[map]} style={{ position: "absolute", left: 0, top: 0, width: artWidth, height: artHeight }} />
         <Reanimated.View style={[styles.minimapView, sight]} />
         {PLAINS[map].portals.map((p) => {
@@ -2473,14 +2454,14 @@ const Minimap = ({ frames, stage, bottomClear, map, size, top, left, onPress }: 
           <MinimapDot key={id} dots={dots} group="others" id={id} look={styles.dotOther} half={4} />
         ))}
         <MinimapDot dots={dots} group="me" id="" look={styles.dotMe} half={5} testID="plains-minimap-me" />
-      </View>
-      <View style={styles.mapName}>
+      </Pressable>
+      <View pointerEvents="none" style={styles.mapName}>
         <Text style={styles.mapNameText} numberOfLines={1}>
           {PLAINS[map].title}
         </Text>
         <Text style={styles.mapLevel}>{recommendedLabel(map)}</Text>
       </View>
-    </AnimatedPressable>
+    </Reanimated.View>
   );
 };
 
@@ -2518,8 +2499,8 @@ const styles = StyleSheet.create({
   barStack: { flex: 1, gap: 4 },
   barLine: { flexDirection: "row", alignItems: "center", gap: 5 },
   barNumber: { color: hud.card, fontSize: 11, fontWeight: "800", fontVariant: ["tabular-nums"], minWidth: 50, textAlign: "right", ...textShadow },
-  mapName: { flexDirection: "row", alignItems: "center", gap: 6, alignSelf: "flex-start", marginTop: 4, paddingHorizontal: 8, height: 20, borderRadius: 10, backgroundColor: colours.pill },
-  mapNameText: { color: hud.card, fontSize: 11, fontWeight: "800" },
+  mapName: { flexDirection: "row", alignItems: "center", gap: 6, maxWidth: "100%", paddingHorizontal: 8, height: MAP_NAME_HEIGHT, borderRadius: 10, backgroundColor: colours.pill },
+  mapNameText: { flexShrink: 1, color: hud.card, fontSize: 11, fontWeight: "800" },
   mapLevel: { color: gold.light, fontSize: 10, fontWeight: "900" },
   small: { color: hud.card, fontSize: 11, fontWeight: "800", ...textShadow },
   hpTrack: { flex: 1, height: 8, borderRadius: 4, backgroundColor: colours.track, overflow: "hidden" },
@@ -2606,8 +2587,10 @@ const styles = StyleSheet.create({
   chat: { position: "absolute" },
   expGain: { position: "absolute", width: 120, textAlign: "right", color: colours.exp, fontSize: 13, fontWeight: "800", ...textShadow },
   gold: { color: colours.exp, fontSize: 14 },
-  minimapRow: { position: "absolute", alignItems: "flex-start", gap: 4 },
-  minimap: { overflow: "hidden", borderWidth: 2, borderColor: colours.rim, backgroundColor: colours.fieldSpot },
+  minimapRow: { position: "absolute", alignItems: "flex-start", gap: MINIMAP_GAP },
+  minimap: { overflow: "hidden", borderRadius: 12, borderTopLeftRadius: 0, borderWidth: 2, borderColor: colours.rim, backgroundColor: colours.fieldSpot },
+  minimapEdge: { position: "absolute", top: 0, borderWidth: 2, borderRightWidth: 0, borderBottomLeftRadius: 12, borderColor: colours.rim, backgroundColor: colours.fieldSpot },
+  minimapJoined: { borderBottomLeftRadius: 0, borderLeftColor: colours.fieldSpot },
   minimapView: { position: "absolute", borderWidth: 1, borderColor: colours.ring, borderRadius: 2 },
   dotPortal: { position: "absolute", width: 9, height: 9, borderRadius: 5, backgroundColor: colours.portal, borderWidth: 1.5, borderColor: garden.ink },
   dotCrystal: { position: "absolute", width: 7, height: 7, transform: [{ rotate: "45deg" }], backgroundColor: colours.glow, borderWidth: 1, borderColor: garden.ink },

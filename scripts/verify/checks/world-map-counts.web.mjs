@@ -137,7 +137,27 @@ try {
   await expect(watching, `${MAP}'s badge goes from ${before} to ${before + 1} when someone arrives`, countBecomes(watching, MAP, before + 1));
   await watching.screenshot({ path: `${OUT}/world-map-counts-1-arrived.png` });
 
-  await going.getByTestId("plains-minimap").click();
+  // Let the HUD finish resizing before measuring the board and the actual chat gap.
+  for (const [width, expected] of [[622, 184], [650, 212], [900, 220]]) {
+    await going.setViewportSize({ width, height: 430 });
+    // The right-anchored buttons move with CSS before React receives the new stage width.
+    await going.waitForFunction((boardWidth) => {
+      const board = document.querySelector('[data-testid="plains-minimap-board"]');
+      return board && Math.abs(board.getBoundingClientRect().width - boardWidth) < 1;
+    }, expected);
+    const corner = await going.getByTestId("plains-minimap-board").evaluate((element) => {
+      const board = element.getBoundingClientRect();
+      const chat = document.querySelector('[data-testid="plains-chat"]').getBoundingClientRect();
+      const buttons = document.querySelector('[data-testid="plains-chat-open"]').getBoundingClientRect();
+      return { x: board.left, y: board.top, width: board.width, clear: board.right <= chat.left && chat.right <= buttons.left };
+    });
+    await expect(going, `at ${width} px the ${expected} px board meets both edges (got ${corner.width} at ${corner.x}, ${corner.y})`,
+      Math.abs(corner.x) < 1 && Math.abs(corner.y) < 1 && Math.abs(corner.width - expected) < 1);
+    await expect(going, `at ${width} px chat fits between the minimap and the buttons`, corner.clear);
+  }
+  await going.screenshot({ path: `${OUT}/world-map-counts-minimap.png` });
+  // A tap here missed the old map, which started 8 px in and 14 px down.
+  await going.mouse.click(4, 4);
   await going.getByTestId("world-map").waitFor();
   await expect(going, `the map opened from ${MAP}'s minimap counts its own player there`, countBecomes(going, MAP, before + 1));
   await going.screenshot({ path: `${OUT}/world-map-counts-2-from-the-plains.png` });

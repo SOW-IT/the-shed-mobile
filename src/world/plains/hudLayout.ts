@@ -1,4 +1,6 @@
 import type { HudSpot, HudSpots } from "@shared/plainsHud";
+import type { MapBox } from "@shared/plainsLayout";
+import { TILT } from "./plainsCamera";
 
 export type HudLayout = Required<HudSpots>;
 
@@ -73,14 +75,36 @@ export const labelSpot = (want: { left: number; top: number }, screen: { width: 
   return { left, top: Math.max(LABEL_EDGE, underButtons ? buttons.bottom + LABEL_EDGE : want.top) };
 };
 
-/** The minimap's least gap from the top-right buttons. */
-const MINIMAP_GAP = 8;
+export const MINIMAP_GAP = 8;
+export const MAP_NAME_HEIGHT = 20;
+const CHAT_GAP = 12;
+const CHAT_MIN_WIDTH = 200;
+const CHAT_MAX_WIDTH = 520;
+/** The shop starts level with the chat log so its header covers it. */
+export const SHOP_EDGE = 10;
 
 /**
- * How wide the minimap is: as the player set it, but narrower where it would reach under the top-right buttons, as
- * on a phone held upright (the large one ran 8 points under the Chat button on an iPhone 15 and 23 on an SE).
+ * The map meets the safe corner. Keep clear of the top buttons and the right half where players can put
+ * skill rings. When chat won't fit between the map and the buttons it sits below the map's name.
  */
-export const minimapFit = (want: number, left: number, buttons: ButtonRow) => Math.max(0, Math.min(want, buttons.left - MINIMAP_GAP - left));
+export const minimapLayout = (screenWidth: number, { left, top }: { left: number; top: number }, buttons: ButtonRow, setting: "big" | "small", art: MapBox) => {
+  const right = Math.min(buttons.left - MINIMAP_GAP, screenWidth / 2);
+  // Give chat its full width while the large board can still exceed its old 176 pt size.
+  const besideLimit = buttons.left - left - 2 * CHAT_GAP - CHAT_MIN_WIDTH;
+  const large = besideLimit >= 184 ? Math.min(220, besideLimit) : 220;
+  const width = Math.max(0, Math.min(setting === "small" ? 150 : large, right - left));
+  const height = width * (art.maxZ - art.minZ) * TILT / (art.maxX - art.minX);
+  const bottom = top + height + MINIMAP_GAP + MAP_NAME_HEIGHT;
+  const from = left + width + CHAT_GAP;
+  const room = buttons.left - CHAT_GAP - from;
+  const beside = room >= CHAT_MIN_WIDTH;
+  const chatWidth = beside ? Math.min(CHAT_MAX_WIDTH, room) : Math.max(0, right - left);
+  const chatLeft = beside ? from + (room - chatWidth) / 2 : left;
+  return {
+    mapBox: { left, top, width, height },
+    chat: { left: chatLeft, width: chatWidth, top: beside ? top + SHOP_EDGE : bottom + CHAT_GAP },
+  };
+};
 
 export const CARD_PADDING = 16;
 const WORLD_MAP_MAX_ZOOM = 1.4;

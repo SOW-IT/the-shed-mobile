@@ -118,7 +118,11 @@ appId: au.org.sow.theshed
 # whole map" at the bottom right of the field (the phone's bottom left) and the X at the top right (the phone's bottom
 # right), each inside the safe area. The field after the X, and the Garden at the end, prove it closed.
 - tapOn:
-    point: "88%, 14%"
+    point: "90%, 19%"
+- extendedWaitUntil:
+    visible:
+      id: world-map-window
+    timeout: 10000
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: "${OUT}/check-plains-caverns-world-map-sideways"
