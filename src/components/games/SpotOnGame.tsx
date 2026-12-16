@@ -38,14 +38,16 @@ import {
   teamTotal,
   winningTeam,
 } from "@/lib/games/spotOn";
+import { nameSize } from "@/lib/games/spotOnFit";
+import { bandOverflows, type Box, DIAL_BEZEL, dialRadius, turnLayout } from "@/lib/games/spotOnLayout";
 import { SPOT_ON_PAIRS } from "@/lib/games/spotOnPairs";
 import { fonts, typography, useAppTheme } from "@/theme";
-import { type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { Animated, type LayoutChangeEvent, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { type ComponentRef, type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { Animated, type LayoutChangeEvent, Platform, Pressable, ScrollView, type StyleProp, StyleSheet, Text, TextInput, useWindowDimensions, View, type ViewStyle } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { FocusedStatusBar } from "./FocusedStatusBar";
 import { feel, partySoundStore } from "./partyFeel";
-import { SpotOnDial } from "./SpotOnDial";
+import { SpotOnDial, SpotOnEnds } from "./SpotOnDial";
 import { SpotOnHold } from "./SpotOnHold";
 import { spotOnColours as c } from "./spotOnColours";
 import { type BackGuard, useLeaveAsk } from "./useLeaveAsk";
@@ -75,10 +77,14 @@ const bonusStore = storedValue<boolean>({
 const useStored = <T,>(store: { subscribe: (fn: () => void) => () => void; get: () => T; set: (value: T) => void }) =>
   [useSyncExternalStore(store.subscribe, store.get, store.get), store.set] as const;
 
+/**
+ * How far the phone's text size may grow a turn's words: further, and the
+ * bands round the fixed dial would have to scroll on most phones. The buttons
+ * keep their size; their labels shrink to fit them instead.
+ */
+const TEXT_SCALE_MAX = 1.35;
 /** How long a turn's new step ignores taps, so a double tap doesn't carry on through it. */
 const STEP_TAP_GUARD_MS = 600;
-/** The guess's heading slot's least height: the banner with a short name on one line. */
-const SLOT_MIN = 76;
 
 /**
  * Where a turn is: the hand-off to the clue-giver, their secret look, the
@@ -590,7 +596,9 @@ const PlayerRow = ({
   );
 };
 
-// A turn: full screen, its colour saying who should be looking.
+// A turn: full screen, its colour saying who should be looking. The dial
+// never moves (Daniel, 16 Dec 2026): it sits at one place, centred, on every
+// step, and what a step says goes in the band above it or the band below.
 
 const TurnScreen = ({
   turn,
@@ -623,13 +631,13 @@ const TurnScreen = ({
   onNext: () => void;
 }) => {
   const insets = useSafeAreaInsets();
+  // The screen's size: every box of the turn is worked out from it alone, so no step's words can move the dial.
+  const [screen, setScreen] = useState<{ width: number; height: number } | null>(null);
+  const layout = screen ? turnLayout(screen, insets) : null;
   // Each step's main button sits where the last one did: a double tap on Next
   // would open the next player's secret spot to the whole room, and one on
   // Hide it would land on Lock it in (VoiceOver's activate locks at once). So
   // a step ignores taps for a moment after it opens.
-  const [viewHeight, setViewHeight] = useState(0);
-  const [contentHeight, setContentHeight] = useState(0);
-  const overflows = viewHeight > 0 && contentHeight > viewHeight + 1;
   const openedAt = useRef(0);
   useEffect(() => {
     openedAt.current = Date.now();
@@ -648,9 +656,6 @@ const TurnScreen = ({
   useEffect(() => {
     progress.setValue(0);
   }, [stepKey, progress]);
-  // The banner's height this turn: the question takes its place at no less, so the dial doesn't move up when the banner goes (a long name wraps the banner past the slot's 76).
-  const [banner, setBanner] = useState<{ at: number; height: number } | null>(null);
-  const slotHeight = banner?.at === turn.at ? banner.height : 0;
   const giver = players[turn.order[turn.at]] ?? players[0];
   const name = giver?.name ?? "";
   const team = giver?.team ?? 0;
@@ -669,128 +674,149 @@ const TurnScreen = ({
             : c.play;
   const nextGiver = turn.at + 1 < turn.order.length ? players[turn.order[turn.at + 1]]?.name : undefined;
 
-  const body = (() => {
+  // The pass screen's name, as big as fits the band: a long one on two lines, smaller, not broken.
+  // Fitted in the room the phone's text size leaves, as the scale's words are (the size set is multiplied by it, up to TEXT_SCALE_MAX).
+  const { fontScale } = useWindowDimensions();
+  const passName = nameSize(name, (layout?.top.width ?? 0) / Math.min(TEXT_SCALE_MAX, Math.max(1, fontScale)));
+  // Each step: what goes above the dial, the dial, and what goes below it (the scale's words first, the step's button last).
+  const step = ((): { above: ReactNode; dial: ReactNode; below: ReactNode; button: ReactNode } => {
     switch (turn.step) {
       case "pass":
-        return (
-          <>
-            <View style={styles.middle}>
-              <Text style={styles.kicker}>Pass the phone to</Text>
-              <Text style={styles.bigName} numberOfLines={2} testID="spot-on-pass-name">
+        return {
+          above: (
+            <>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_MAX} style={styles.kicker}>Pass the phone to</Text>
+              <Text
+                maxFontSizeMultiplier={TEXT_SCALE_MAX}
+                style={[styles.bigName, { fontSize: passName, lineHeight: Math.round(passName * 1.12) }]}
+                numberOfLines={2}
+                testID="spot-on-pass-name"
+              >
                 {name}
               </Text>
               {teamsMode ? <TeamBadge team={team} /> : null}
-              <Text style={styles.note}>Only {name} looks at the next screen.</Text>
-              {/* This turn's scale, its words in their boxes, with the spot covered until they ask for it. */}
-              <SpotOnDial pair={turn.pair} spot={turn.spot} hidden />
-              {turn.skipped ? null : (
-                <Pressable onPress={once(onSkip)} accessibilityRole="button" testID="spot-on-new-pair" style={({ pressed }) => [styles.pill, pressed && styles.pressed]}>
-                  <Ionicons name="refresh" size={16} color={c.word} />
-                  <Text style={styles.pillText}>New scale (once a turn)</Text>
-                </Pressable>
-              )}
-            </View>
-            <BigButton label={`I'm ${name}: show me the spot`} icon="eye" onPress={once(onShow)} testID="spot-on-show" />
-          </>
-        );
+              <Text maxFontSizeMultiplier={TEXT_SCALE_MAX} style={styles.note}>Only {name} looks at the next screen.</Text>
+            </>
+          ),
+          // This turn's scale, its words in their boxes, with the spot covered until they ask for it.
+          dial: <SpotOnDial pair={turn.pair} spot={turn.spot} hidden ends={false} />,
+          below: turn.skipped ? null : (
+            <Pressable onPress={once(onSkip)} accessibilityRole="button" testID="spot-on-new-pair" style={({ pressed }) => [styles.pill, pressed && styles.pressed]}>
+              <Ionicons name="refresh" size={16} color={c.word} />
+              <Text maxFontSizeMultiplier={TEXT_SCALE_MAX} style={styles.pillText}>New scale (once a turn)</Text>
+            </Pressable>
+          ),
+          button: <BigButton label={`I'm ${name}: show me the spot`} icon="eye" onPress={once(onShow)} testID="spot-on-show" />,
+        };
       case "secret":
-        return (
-          <>
-            <View style={styles.middle}>
+        return {
+          above: (
+            <>
               <View style={styles.secretTag}>
                 <Ionicons name="lock-closed" size={14} color={c.word} />
-                <Text style={styles.secretTagText}>Only {name} should see this</Text>
+                <Text maxFontSizeMultiplier={TEXT_SCALE_MAX} style={styles.secretTagText}>Only {name} should see this</Text>
               </View>
-              <Text style={styles.headline}>Give a clue for the 4</Text>
-              <SpotOnDial pair={turn.pair} spot={turn.spot} tellSpot />
-              <Text style={styles.rule} testID="spot-on-rule">
-                One word or a short phrase.{"\n"}No numbers, pointing or scale words.
-              </Text>
-            </View>
-            <BigButton label="Hide it" icon="eye-off" onPress={once(onHide)} testID="spot-on-hide" />
-          </>
-        );
+              <Text maxFontSizeMultiplier={TEXT_SCALE_MAX} style={styles.headline}>Give a clue for the 4</Text>
+            </>
+          ),
+          dial: <SpotOnDial pair={turn.pair} spot={turn.spot} tellSpot ends={false} />,
+          below: (
+            <Text maxFontSizeMultiplier={TEXT_SCALE_MAX} style={styles.rule} testID="spot-on-rule">
+              One word or a short phrase.{"\n"}No numbers, pointing or scale words.
+            </Text>
+          ),
+          button: <BigButton label="Hide it" icon="eye-off" onPress={once(onHide)} testID="spot-on-hide" />,
+        };
       case "guess":
-        return (
-          <>
-            <View style={styles.middle}>
+        return {
+          above: (
+            <>
               {teamsMode ? <TeamBadge team={team} /> : null}
-              {/* The banner and the question share one slot, so the dial doesn't move when the banner goes. */}
-              <View style={[styles.slot, { minHeight: Math.max(SLOT_MIN, slotHeight) }]}>
-                {turn.moved ? (
-                  <Text style={styles.headline} numberOfLines={2}>
-                    Where is {name}&apos;s spot?
-                  </Text>
-                ) : (
-                  <View style={styles.banner} testID="spot-on-say-clue" onLayout={(event: LayoutChangeEvent) => setBanner({ at: turn.at, height: event.nativeEvent.layout.height })}>
-                    <Ionicons name="chatbubble" size={22} color={c.onButton} />
-                    <View style={styles.grow}>
-                      <Text style={styles.bannerTitle}>{name}: say your clue</Text>
-                      <Text style={styles.bannerText}>Then pass the phone{teamsMode ? ` to ${TEAM_NAMES[team]}` : ""}. This hides once the dial moves.</Text>
-                    </View>
+              {turn.moved ? (
+                <Text maxFontSizeMultiplier={TEXT_SCALE_MAX} style={styles.headline} numberOfLines={2}>
+                  Where is {name}&apos;s spot?
+                </Text>
+              ) : (
+                <View style={styles.banner} testID="spot-on-say-clue">
+                  <Ionicons name="chatbubble" size={22} color={c.onButton} />
+                  <View style={styles.grow}>
+                    <Text maxFontSizeMultiplier={TEXT_SCALE_MAX} style={styles.bannerTitle}>{name}: say your clue</Text>
+                    <Text maxFontSizeMultiplier={TEXT_SCALE_MAX} style={styles.bannerText}>Then pass the phone{teamsMode ? ` to ${TEAM_NAMES[team]}` : ""}. This hides once the dial moves.</Text>
                   </View>
-                )}
-              </View>
-              <SpotOnDial pair={turn.pair} guess={turn.guess} onGuess={holding ? undefined : onGuess} keys={!asking && !holding} hold={progress} />
-              <Text style={styles.note}>
-                Turn the dial and agree on one spot.{"\n"}
-                {name} stays quiet!
-              </Text>
-            </View>
-            <SpotOnHold key={turn.at} progress={progress} onLock={onLock} onHolding={setHolding} keys={!asking} canActivate={() => Date.now() - openedAt.current >= STEP_TAP_GUARD_MS} />
-          </>
-        );
+                </View>
+              )}
+            </>
+          ),
+          dial: <SpotOnDial pair={turn.pair} guess={turn.guess} onGuess={holding ? undefined : onGuess} keys={!asking && !holding} hold={progress} ends={false} />,
+          below: (
+            <Text maxFontSizeMultiplier={TEXT_SCALE_MAX} style={styles.note}>
+              Turn the dial and agree on one spot.{"\n"}
+              {name} stays quiet!
+            </Text>
+          ),
+          button: <SpotOnHold key={turn.at} progress={progress} onLock={onLock} onHolding={setHolding} keys={!asking} canActivate={() => Date.now() - openedAt.current >= STEP_TAP_GUARD_MS} />,
+        };
       case "call":
-        return (
-          <>
-            <View style={styles.middle}>
+        return {
+          above: (
+            <>
               <TeamBadge team={other} />
-              <Text style={styles.headline} testID="spot-on-call-question">
+              <Text maxFontSizeMultiplier={TEXT_SCALE_MAX} style={styles.headline} testID="spot-on-call-question">
                 Is the spot left or right of their guess?
               </Text>
-              <SpotOnDial pair={turn.pair} guess={turn.guess} />
-              <Text style={styles.note}>Correct call: +{CALL_POINTS} for {TEAM_NAMES[other]}.</Text>
-            </View>
+            </>
+          ),
+          dial: <SpotOnDial pair={turn.pair} guess={turn.guess} ends={false} />,
+          below: (
+            <Text maxFontSizeMultiplier={TEXT_SCALE_MAX} style={styles.note}>
+              Correct call: +{CALL_POINTS} for {TEAM_NAMES[other]}.
+            </Text>
+          ),
+          button: (
             <View style={styles.callRow}>
               <BigButton label="Left" icon="arrow-back" onPress={once(() => onCall("left"))} testID="spot-on-call-left" flex />
               <BigButton label="Right" icon="arrow-forward" onPress={once(() => onCall("right"))} testID="spot-on-call-right" flex iconAfter />
             </View>
-          </>
-        );
+          ),
+        };
       case "reveal": {
         const points = turn.result?.points ?? 0;
-        return (
-          <>
-            <View style={styles.middle}>
+        return {
+          above: (
+            <>
               <Pop>
-                <Text style={styles.resultTitle} testID="spot-on-result">
+                <Text maxFontSizeMultiplier={TEXT_SCALE_MAX} style={styles.resultTitle} testID="spot-on-result">
                   {points === BULLSEYE ? "Spot on!" : points === 0 ? "Missed it" : points === 3 ? "So close!" : "Not bad!"}
                 </Text>
-                <Text style={styles.resultPoints} testID="spot-on-result-points">
+                <Text maxFontSizeMultiplier={TEXT_SCALE_MAX} style={styles.resultPoints} testID="spot-on-result-points">
                   {points === 0 ? "No points" : `+${pointCount(points)} for ${name}`}
                 </Text>
               </Pop>
-              {/* Its own key, so it mounts afresh and the bands fade in: otherwise React keeps the guess step's dial. */}
-              <SpotOnDial key="reveal" pair={turn.pair} spot={turn.spot} guess={turn.guess} revealing />
               {turn.call ? (
-                <Text style={[styles.callResult, { color: turn.result?.callRight ? c.right : c.hint }]} testID="spot-on-call-result">
+                <Text maxFontSizeMultiplier={TEXT_SCALE_MAX} style={[styles.callResult, { color: turn.result?.callRight ? c.right : c.hint }]} testID="spot-on-call-result">
                   {TEAM_NAMES[other]} said {turn.call}.{" "}
                   {turn.result?.callRight ? `Correct call, +${CALL_POINTS}!` : points === BULLSEYE ? "No side to call on a bullseye." : "Wrong call."}
                 </Text>
               ) : null}
-              {teamsMode ? <Text style={styles.tallyLabel}>Scores so far</Text> : null}
-              {teamsMode ? (
-                <View style={styles.tally}>
-                  {([0, 1] as const).map((tm) => (
-                    <View key={tm} style={[styles.tallyChip, { backgroundColor: c.teams[tm] }]}>
-                      <Text style={styles.tallyText}>
-                        {TEAM_NAMES[tm]}: {teamTotal(teams[tm])}
-                      </Text>
-                    </View>
-                  ))}
-                </View>
-              ) : null}
-            </View>
+            </>
+          ),
+          // Its own key, so it mounts afresh and the bands fade in: otherwise React keeps the guess step's dial.
+          dial: <SpotOnDial key="reveal" pair={turn.pair} spot={turn.spot} guess={turn.guess} revealing ends={false} />,
+          below: teamsMode ? (
+            <>
+              <Text maxFontSizeMultiplier={TEXT_SCALE_MAX} style={styles.tallyLabel}>Scores so far</Text>
+              <View style={styles.tally}>
+                {([0, 1] as const).map((tm) => (
+                  <View key={tm} style={[styles.tallyChip, { backgroundColor: c.teams[tm] }]}>
+                    <Text maxFontSizeMultiplier={TEXT_SCALE_MAX} style={styles.tallyText}>
+                      {TEAM_NAMES[tm]}: {teamTotal(teams[tm])}
+                    </Text>
+                  </View>
+                ))}
+              </View>
+            </>
+          ) : null,
+          button: (
             <BigButton
               label={nextGiver ? `Next: pass to ${nextGiver}` : "See the scores"}
               icon={nextGiver ? "arrow-forward" : "trophy"}
@@ -798,39 +824,86 @@ const TurnScreen = ({
               testID="spot-on-next"
               iconAfter={nextGiver !== undefined}
             />
-          </>
-        );
+          ),
+        };
       }
     }
   })();
 
   return (
-    <View style={[styles.turn, { backgroundColor: background }]} testID={`spot-on-step-${turn.step}`}>
+    <View
+      style={[styles.turn, { backgroundColor: background }]}
+      testID={`spot-on-step-${turn.step}`}
+      onLayout={(event: LayoutChangeEvent) => {
+        const { width, height } = event.nativeEvent.layout;
+        if (screen?.width !== width || screen?.height !== height) setScreen({ width, height });
+      }}
+    >
       <FocusedStatusBar style="light" />
-      <ScrollView
-        contentContainerStyle={[styles.turnPage, { paddingTop: insets.top + 8, paddingBottom: insets.bottom + 16 }]}
-        // The guess step holds still so a drag moves the needle, not the page,
-        // unless its content is taller than the screen (large text on a small
-        // phone): then it scrolls, so Lock it in can always be reached. Never
-        // while Lock it in is held: a thumb drifting in those 3 seconds would
-        // start a scroll and take the hold away ("Too quick!").
-        scrollEnabled={(turn.step !== "guess" || overflows) && !holding}
-        onLayout={(e) => setViewHeight(e.nativeEvent.layout.height)}
-        onContentSizeChange={(_, height) => setContentHeight(height)}
-        keyboardShouldPersistTaps="handled"
-      >
-        <View style={styles.turnBar}>
-          <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Go back" testID="spot-on-close" hitSlop={10} style={({ pressed }) => [styles.chip, pressed && styles.pressed]}>
-            <Ionicons name="close" size={22} color={c.word} />
-          </Pressable>
-          <Text style={styles.turnCount} testID="spot-on-turn-count">
-            Clue {turn.at + 1} of {turn.order.length}
-          </Text>
-          <View style={styles.chipSpace} />
-        </View>
-        {body}
-      </ScrollView>
+      {layout ? (
+        <>
+          <View style={[styles.turnBar, at(layout.bar)]}>
+            <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Go back" testID="spot-on-close" hitSlop={10} style={({ pressed }) => [styles.chip, pressed && styles.pressed]}>
+              <Ionicons name="close" size={22} color={c.word} />
+            </Pressable>
+            <Text maxFontSizeMultiplier={TEXT_SCALE_MAX} style={styles.turnCount} testID="spot-on-turn-count">
+              Clue {turn.at + 1} of {turn.order.length}
+            </Text>
+            <View style={styles.chipSpace} />
+          </View>
+          <Band box={layout.top} testID="spot-on-band-top" style={styles.bandTop}>
+            {step.above}
+          </Band>
+          <View style={at(layout.dial)} testID="spot-on-dial-frame">
+            {step.dial}
+          </View>
+          <Band box={layout.bottom} testID="spot-on-band-bottom" style={styles.bandBottom} still={holding}>
+            {/* The words as wide as the dial, each under its foot. */}
+            <View style={{ width: Math.min(layout.dial.width, 2 * (dialRadius(layout.dial.width) + DIAL_BEZEL)) }}>
+              <SpotOnEnds pair={turn.pair} />
+            </View>
+            <View style={styles.bandMiddle}>{step.below}</View>
+            <View style={styles.buttonSlot}>{step.button}</View>
+          </Band>
+        </>
+      ) : null}
     </View>
+  );
+};
+
+/** A box of the turn's layout as an absolute place on the screen. */
+const at = (box: Box) => ({ position: "absolute", left: box.left, top: box.top, width: box.width, height: box.height }) as const;
+
+/**
+ * One of the turn's bands: its own fixed box, above or below the dial. Its
+ * content wraps inside it; if it's still taller (a short window, or large
+ * text on a small phone), the band scrolls inside its box, cut to it, so it
+ * never covers the dial or the close button or takes their touches. Never
+ * while `still` (Lock it in held): a thumb drifting would start a scroll and
+ * take the hold away.
+ */
+const Band = ({ box, style, testID, still = false, children }: { box: Box; style: StyleProp<ViewStyle>; testID: string; still?: boolean; children: ReactNode }) => {
+  const [content, setContent] = useState(0);
+  const scrolls = bandOverflows(content, box.height);
+  // Flashed once it overflows, so it's plain there's more to see.
+  const scroller = useRef<ComponentRef<typeof ScrollView>>(null);
+  useEffect(() => {
+    if (scrolls) scroller.current?.flashScrollIndicators();
+  }, [scrolls]);
+  return (
+    <ScrollView
+      ref={scroller}
+      style={at(box)}
+      contentContainerStyle={[styles.bandContent, style, { minHeight: box.height }]}
+      onContentSizeChange={(_, height) => setContent(height)}
+      scrollEnabled={scrolls && !still}
+      showsVerticalScrollIndicator={scrolls}
+      bounces={false}
+      keyboardShouldPersistTaps="handled"
+      testID={testID}
+    >
+      {children}
+    </ScrollView>
   );
 };
 
@@ -871,7 +944,7 @@ const BigButton = ({
 }) => (
   <Pressable onPress={onPress} accessibilityRole="button" testID={testID} style={({ pressed }) => [styles.bigButton, flex && styles.grow, pressed && styles.pressed]}>
     {iconAfter ? null : <Ionicons name={icon} size={22} color={c.onButton} />}
-    <Text style={styles.bigButtonText} numberOfLines={1}>
+    <Text style={styles.bigButtonText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} maxFontSizeMultiplier={TEXT_SCALE_MAX}>
       {label}
     </Text>
     {iconAfter ? <Ionicons name={icon} size={22} color={c.onButton} /> : null}
@@ -1015,12 +1088,18 @@ const styles = StyleSheet.create({
   teamCardHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   teamTotal: { fontFamily: fonts.display, fontSize: 40, fontVariant: ["tabular-nums"] },
   turn: { flex: 1 },
-  turnPage: { flexGrow: 1, width: "100%", maxWidth: 560, alignSelf: "center", paddingHorizontal: 20, gap: 16 },
   turnBar: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", minHeight: 44 },
   chip: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", backgroundColor: c.chip },
   chipSpace: { width: 44 },
   turnCount: { fontFamily: fonts.display, fontSize: 15, color: c.hint },
-  middle: { flex: 1, alignItems: "center", justifyContent: "center", gap: 14 },
+  /** A band's content: as tall as its band at least, scrolling inside it when taller. */
+  bandContent: { flexGrow: 1, alignItems: "center", gap: 12 },
+  /** Above the dial: the step's heading, centred in the band. */
+  bandTop: { justifyContent: "center", gap: 8 },
+  /** Below the dial: the scale's words at the top, the step's button at the foot, and its note between. */
+  bandBottom: { justifyContent: "space-between" },
+  buttonSlot: { alignSelf: "stretch" },
+  bandMiddle: { flex: 1, alignSelf: "stretch", alignItems: "center", justifyContent: "center", gap: 12 },
   kicker: { fontFamily: fonts.display, fontSize: 18, color: c.hint, textAlign: "center" },
   bigName: { fontFamily: fonts.display, fontSize: 52, lineHeight: 58, color: c.word, textAlign: "center" },
   headline: { fontFamily: fonts.display, fontSize: 28, lineHeight: 34, color: c.word, textAlign: "center" },
@@ -1029,14 +1108,12 @@ const styles = StyleSheet.create({
   rule: { fontSize: 14, lineHeight: 20, fontWeight: "700", color: c.hint, textAlign: "center", paddingHorizontal: 12, paddingVertical: 10, borderRadius: 12, backgroundColor: c.chip, overflow: "hidden" },
   secretTag: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 14, backgroundColor: c.chip },
   secretTagText: { fontFamily: fonts.display, fontSize: 14, color: c.word },
-  /** The guess's heading slot: the banner or the question, the same height either way. */
-  slot: { alignSelf: "stretch", minHeight: SLOT_MIN, justifyContent: "center" },
-  banner: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: SLOT_MIN, paddingHorizontal: 16, paddingVertical: 10, borderRadius: 18, backgroundColor: c.button },
+  banner: { alignSelf: "stretch", flexDirection: "row", alignItems: "center", gap: 12, minHeight: 76, paddingHorizontal: 16, paddingVertical: 10, borderRadius: 18, backgroundColor: c.button },
   bannerTitle: { fontFamily: fonts.display, fontSize: 19, lineHeight: 23, color: c.onButton },
   bannerText: { fontSize: 13.5, lineHeight: 18, fontWeight: "600", color: c.onButton },
   bigButton: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 10, minHeight: 60, paddingHorizontal: 20, borderRadius: 30, backgroundColor: c.button },
   bigButtonText: { flexShrink: 1, fontFamily: fonts.display, fontSize: 19, color: c.onButton },
-  callRow: { flexDirection: "row", gap: 12 },
+  callRow: { alignSelf: "stretch", flexDirection: "row", gap: 12 },
   teamBadge: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 14 },
   teamBadgeText: { fontFamily: fonts.display, fontSize: 15, color: c.onTeam },
   resultTitle: { fontFamily: fonts.display, fontSize: 44, lineHeight: 50, color: c.button, textAlign: "center" },

@@ -61,3 +61,14 @@ export const endSize = (word: string, room: number, fontScale: number, small: bo
   const scale = fontScale > 0 ? fontScale : 1;
   return fitSize(word, room / scale, { max: small ? 18 : 22, min: 13 / scale });
 };
+
+/**
+ * The pass screen's name, as big as fits the band `width` px wide: on one
+ * line from 52 down to 30, then on two lines from 40 down to 14, so a long
+ * name never breaks mid-word and leaves room for the rest of the band: the
+ * longest name of the widest letter (16 Ws) fits a 280 px band at 17.
+ */
+export const nameSize = (name: string, width: number): number => {
+  const one = fitSize(name, width, { max: 52, min: 30, lines: 1 });
+  return fitsAt(name, width, one, 1) ? one : fitSize(name, width, { max: 40, min: 14, lines: 2 });
+};

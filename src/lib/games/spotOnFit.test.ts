@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { endSize, fitsAt, fitSize, textWidth } from "./spotOnFit";
+import { endSize, fitsAt, fitSize, nameSize, textWidth } from "./spotOnFit";
+import { NAME_MAX } from "./partyPlayers";
 import { SPOT_ON_PAIRS } from "./spotOnPairs";
 
 /** A scale's box on the smallest phone the app runs on (iPhone SE, 320 pt wide): half the row, less padding. */
@@ -53,4 +54,17 @@ describe("a scale word's size with the phone's text size", () => {
     const tight = SPOT_ON_PAIRS.flat().filter((word) => !fitsAt(word, SMALLEST_BOX, endSize(word, SMALLEST_BOX, 1.35, false) * 1.35));
     expect(tight).toEqual([]);
   });
+
+  it("fits the pass screen's name to its band: a short one at full size, the longest whole, never broken", () => {
+    expect(nameSize("Sam", 335)).toBe(52);
+    // Every name up to the longest, of the widest letter, on the bands of the phones and windows the turn runs on (320 wide less margins is 280).
+    for (const width of [280, 320, 335, 362, 520])
+      for (const name of ["W".repeat(NAME_MAX), "W".repeat(8), "Grandma Josephine", `${"W".repeat(7)} ${"W".repeat(8)}`]) {
+        const size = nameSize(name, width);
+        expect(fitsAt(name, width, size, 2)).toBe(true);
+        expect(size).toBeGreaterThan(14);
+      }
+    expect(nameSize("W".repeat(NAME_MAX), 335)).toBeLessThan(52);
+  });
+
 });
