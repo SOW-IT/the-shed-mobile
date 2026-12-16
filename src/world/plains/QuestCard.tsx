@@ -13,6 +13,9 @@ import { openQuestMap, questDefeated, questDefeatedLabel, questMaps, type QuestM
 import { TapBox } from "./TapBox";
 
 const WIDE = 640;
+// A row of monster chips read as one label. On web a div's aria-label needs a role some screen readers will name it by,
+// and "img" is the one that reads the label in place of what's inside (Fable on #979); iOS groups it as it is.
+const LABELLED = Platform.OS === "web" ? "img" : undefined;
 
 const HOW_TO_PLAY: { icon: keyof typeof Ionicons.glyphMap; text: string }[] = [
   { icon: "move", text: Platform.OS === "web" ? "Move with WASD or the arrow keys, or drag in the bottom left." : "Drag in the bottom left to move." },
@@ -273,7 +276,7 @@ const QuestRow = ({ id, saved, unsaved, ready, here, grouped, canClaim, claiming
       </View>
       {progress === null ? (
         <View style={styles.offer}>
-          <View style={styles.chips} accessible accessibilityLabel={goalLabel}>
+          <View style={styles.chips} accessible role={LABELLED} accessibilityLabel={goalLabel}>
             {targets.map(([kind, goal]) => (
               <MonsterChip key={kind} kind={kind} count={goal} />
             ))}
@@ -290,7 +293,7 @@ const QuestRow = ({ id, saved, unsaved, ready, here, grouped, canClaim, claiming
           )}
         </View>
       ) : defeated ? (
-        <View style={styles.offer} accessible accessibilityLabel={questDefeatedLabel(defeated)} testID={`quest-defeated-${id}`}>
+        <View style={styles.offer} accessible role={LABELLED} accessibilityLabel={questDefeatedLabel(defeated)} testID={`quest-defeated-${id}`}>
           <View style={styles.chips}>
             {defeated.map(([kind, count]) => (
               <MonsterChip key={kind} kind={kind} count={count} finished />
@@ -302,7 +305,7 @@ const QuestRow = ({ id, saved, unsaved, ready, here, grouped, canClaim, claiming
           </View>
         </View>
       ) : (
-      <View style={styles.targets} accessible accessibilityLabel={goalLabel} testID={!readyToClaim && targets.length > 1 ? `quest-progress-by-${id}` : undefined}>
+      <View style={styles.targets} accessible role={LABELLED} accessibilityLabel={goalLabel} testID={!readyToClaim && targets.length > 1 ? `quest-progress-by-${id}` : undefined}>
         {targets.map(([kind, goal]) => {
           const art = MONSTER_ART[kind];
           const got = progress[kind] ?? 0;
