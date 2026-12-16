@@ -3091,3 +3091,33 @@ The rest of PR 3 of `docs/plains/plans/metro.md`'s build plan, after The Metro 2
 - Colyseus: [colyseus.io/pricing](https://colyseus.io/pricing/)
 - Nakama: [crux.supercraft.host](https://crux.supercraft.host/blog/nakama-open-source-vs-managed-backend/)
 - Photon: [photonengine.com/realtime/pricing](https://www.photonengine.com/realtime/pricing), [doc.photonengine.com](https://doc.photonengine.com/photon/current/pricing)
+
+## The Metro on the World map (16 Dec 2026, `feat/plains-metro-worldmap`)
+
+Daniel, 16 Dec, to the question on #967 of where The Metro goes on the World map: "Second box, map bigger".
+
+- **The panel** (`METRO_PANEL`, `worldMapLayout.ts`): 446 to 810 across the top, 150 deep, beside The Caverns' (0 to
+  434), above The Desert. Drawn as a tunnel in section (`metroPanel`, `worldMapArt.ts`): a tiled wall under an arched
+  roof, in the station's greys. Its places make no land, as The Caverns' don't (`isUnderground` takes both).
+- **The stations**: The Metro 1 to 3 in a line at y 58, 90 apart (a name is 74 wide), The Metro 1 at the east end
+  (760), over The Desert 3, and 491 left for The Metro 4: a spot keeps 45 inside its panel, so 474, as first kept,
+  didn't fit (Fable on #980). A railway, two rails on sleepers, runs between them (`railwayOf`). The stations sit high
+  in the panel so that The Metro's name fits under them zoomed far out.
+- **The ways down** (`tunnelsOf`): a dashed stairway climbs the east edge of The Metro's panel from The Desert 3 and
+  comes in to The Metro 1 above its name. The Desert 2's tunnel climbs the gap between the panels and runs along The
+  Caverns' top into The Caverns 2. Both first came up from below, through The Metro 1's name and under The Lantern
+  Camp's (Fable on #980); a test now holds every way clear of other places' marks and names and of the area names, at
+  every zoom. The Mountains 3's tunnel now comes up west of the gap, and the two no longer cross.
+- **The island** moved down 130 (`ISLAND_DOWN`) and the board is 810 by 895. Two clouds that sat where the panel is went
+  to the new sea under the panels.
+- **The least zoom** is the whole board on a 375-point phone held sideways, 375 / 895, about 0.419 (`MIN_SCALE`): the
+  map has filled the screen since 14 Dec, so the 0.345 worked out for a 267-high window was stale (Fable on #980). The
+  whole map on that phone is 15% smaller than on the 765 board (0.49). The compact marks shrink with the board below
+  0.43, so a dot is 20.5 px there (21 before); text stays 10 px. The Plains 2 moved 4 south and The Outpost 4 west, for
+  room at the lower floor first tried. The far-out area names were re-placed, each clear of every mark and name at
+  every far zoom, and The Caverns' and The Metro's inside their own panels (a test holds them there).
+- **The test's zooms** now take in the two where the marks change (0.6, where area names get their label paper back,
+  and 0.9) as well as 40 evenly spaced: spaced zooms stepped over 0.60 to 0.61, where The Caverns' name touched The
+  Lantern Camp's (so that name moved 4 west).
+- **Teleports**: `OFF_MAP` is empty, so The Metro 1 to 3 have spots and teleports with the usual level rule ("Reach
+  Lv. 65 to go to The Metro 1.").

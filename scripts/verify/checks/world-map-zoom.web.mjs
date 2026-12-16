@@ -15,10 +15,10 @@ const OUT = arg("out") ?? "check-world-map-zoom";
 const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
 const TIMEOUT_MS = 60_000;
 // HEIGHT in src/world/plains/worldMapLayout.ts.
-const BOARD_HEIGHT = 765;
+const BOARD_HEIGHT = 895;
 const LEAST_LABEL_PX = 10;
 // The areas of more than one place (REGIONS in src/world/plains/worldMapLayout.ts), as the whole map names them.
-const AREAS = ["Plains", "Forest", "Beach", "Highlands", "Ruins", "Mountains", "Desert", "Caverns"];
+const AREAS = ["Plains", "Forest", "Beach", "Highlands", "Ruins", "Mountains", "Desert", "Caverns", "Metro"];
 const QUIET_FRAMES = 6;
 
 mkdirSync(OUT, { recursive: true });
@@ -117,12 +117,28 @@ try {
   const notice = page.getByTestId("world-map-notice");
   await notice.waitFor();
   await expect(page, "zoomed out, tapping the locked Forest 1 says what level it needs", ((await notice.textContent()) ?? "").includes("Reach Lv. 9 to go to The Forest 1."));
+  // The Metro has spots since its panel (Daniel, 16 Dec 2026), with the usual level rule. From the whole map again: on a
+  // loaded Mac the taps before it once zoomed the map in, as a double tap, and panned its panel off screen (16 Dec).
+  if (await page.getByTestId("world-map-fit").isEnabled()) {
+    await page.getByTestId("world-map-fit").click();
+    await scaleBecomes(page, "fit");
+  }
+  await page.getByTestId("world-map-spot-metro1").click();
+  const metroNotice = page.getByTestId("world-map-notice").filter({ hasText: "Reach Lv. 65 to go to The Metro 1." });
+  await expect(page, "zoomed out, tapping The Metro 1 in its panel says it needs Lv. 65", metroNotice.waitFor({ timeout: 5_000 }).then(() => true, () => false));
 
-  // Three taps (0.35, 0.52, 0.79, 1.18) from the whole map to closer than it opened.
-  for (let tap = 0, at = fit; tap < 3; tap++, at = await scaleOf(page)) {
+  // Zoom in from the whole map, a tap at a time, until closer than it opened: how many taps that takes depends on the
+  // fit, which the board's height sets (from 0.42 at 895 high, three: 0.63, 0.94, 1.41). Each tap must zoom in, and it
+  // stops once past the opening, at most one tap after 1.5 a tap should have got there (a fourth tap past 1.41 found
+  // Zoom in off, 16 Dec).
+  const taps = Math.ceil(Math.log(opening / fit) / Math.log(1.5)) + 1;
+  const scales = [fit];
+  for (let tap = 0, at = fit; tap < taps && at <= opening; tap++, at = await scaleOf(page)) {
     await page.getByTestId("world-map-zoom-in").click();
     await scaleBecomes(page, { above: at + 0.01, below: 0 });
+    scales.push(await scaleOf(page));
   }
+  console.log(`zoom in: ${scales.map((scale) => scale.toFixed(3)).join(" > ")}`);
   const closer = await scaleOf(page);
   await expect(page, `Zoom in goes past the opening scale (${closer.toFixed(2)})`, closer > opening);
   await expect(page, "zoomed in round where you are, 'You are here' stays in the window", inside(await boxOf(page, "world-map-here"), await boxOf(page, "world-map-window")));
@@ -157,6 +173,18 @@ try {
 
   await page.getByTestId("world-map-close").click();
   await page.getByTestId("world-map").waitFor({ state: "detached" });
+
+  // A 402-point phone held sideways (an iPhone 16 Pro) as well as the 375 one: the whole map fits it too, The Metro's
+  // panel with it (Daniel, 16 Dec 2026).
+  await page.setViewportSize({ width: 874, height: 402 });
+  await page.getByTestId("world-map-open").click();
+  await page.getByTestId("world-map").waitFor();
+  await page.getByTestId("world-map-fit").click();
+  await scaleBecomes(page, "fit");
+  await expect(page, "on a 402-high screen the whole board fits in the window", inside(await boxOf(page, "world-map-board"), await boxOf(page, "world-map-window")));
+  await expect(page, "on a 402-high screen The Metro 3's spot shows", inside(await boxOf(page, "world-map-spot-metro3"), await boxOf(page, "world-map-window")));
+  await settledTop(page, "world-map-window");
+  await page.screenshot({ path: `${OUT}/world-map-zoom-3-whole-map-402.png` });
 } catch (error) {
   failures.push(failureLine(error));
   for (const [i, context] of browser.contexts().entries())

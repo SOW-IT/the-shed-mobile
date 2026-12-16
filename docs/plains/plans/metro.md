@@ -83,14 +83,12 @@ boss map a loop of track, two `spurs` ending in buffer stops, and two `levers`.
   round the bowl. It is the map's second gate; The Sink keeps its shape.
 - **Teleport** needs Lv. 65, 67, 70 and 73 (`levelToEnter`, the first number of each band); a gate takes anyone
   (Daniel, 6 Dec, Q89), with "Your level is too low for this area" over it below Lv. 65.
-- **The World map**: The Metro goes in the "Underground" inset The Caverns have, as a line of four stations with a
-  railway between them, joined to The Desert 3's spot. **As built in PR 2 it isn't on the World map yet** (question
-  for Daniel in that PR): The Caverns' four maps and the camp fill the inset, and the board has no sea left the size of
-  another. The default offered was a second panel, The Metro's, along the top beside The Caverns', above The Desert,
-  with the island moved down 130 and the board 810 by 895; but the board is pinned near square (Daniel, 13 Dec), and
-  the whole map would then need the least zoom lowered from 0.345 to 0.298 to fit a 375-point phone held sideways,
-  where the marks crowd. Until he says, The Metro 1 is in `OFF_MAP` (`worldMapLayout.ts`): no spot, no teleport, and
-  you walk down from The Desert 3.
+- **The World map**: The Metro has a framed panel of its own along the top beside The Caverns', above The Desert,
+  its stations in a line with a railway between them, The Metro 1 at the east end joined to The Desert 3 by a dashed
+  stairway (Daniel, 16 Dec 2026, to the question on PR 2: "Second box, map bigger"). The island moved down 130 and the
+  board is 810 by 895; the least zoom is the whole board on a 375-point phone held sideways (375 / 895, about 0.419).
+  `OFF_MAP` (`worldMapLayout.ts`) is empty: every Metro map has a spot and a teleport, with the usual level rule. Until
+  then (PRs 1 to 3) The Metro was off the World map and you walked down from The Desert 3.
 - **Gates between Metro maps can look like a train's doors** (question 2): you step in, the doors close during the
   gate's usual 1.5 s wait, and you step out onto the next platform. Only the drawing changes; the room treats it as
   any gate.
