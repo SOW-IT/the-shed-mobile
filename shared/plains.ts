@@ -4201,7 +4201,8 @@ const runOver = (field: Field, m: Monster, lane: Track, heading: number, events:
   const ux = Math.sin(heading);
   const uz = Math.cos(heading);
   for (const f of Object.values(field.fighters)) {
-    if (f.dead || f.away || isSafe(f, field.now) || blinking(f, field.now) || !fightsWith(f, m) || !inLane(lane, f)) continue;
+    // A Rogue's lunge (`piercing`) spares you, as from every other monster's harm (CodeRabbit on #985).
+    if (f.dead || f.away || isSafe(f, field.now) || blinking(f, field.now) || piercing(field, f) || !fightsWith(f, m) || !inLane(lane, f)) continue;
     if (Math.abs((f.x - m.x) * ux + (f.z - m.z) * uz) > ENGINE_HALF) continue;
     if (f.runOverAt !== undefined && field.now - f.runOverAt < ENGINE_PASS_MS) continue;
     f.runOverAt = field.now;
@@ -5247,7 +5248,7 @@ const hurt = (field: Field, f: Fighter, m: Monster, events: FieldEvent[]) => {
   const arcs = MONSTERS[m.kind].arcs;
   if (!arcs) return;
   for (const o of Object.values(field.fighters)) {
-    if (o === f || o.dead || o.away || field.now < o.guardUntil || isSafe(o, field.now) || !fightsWith(o, m)) continue;
+    if (o === f || o.dead || o.away || field.now < o.guardUntil || isSafe(o, field.now) || piercing(field, o) || !fightsWith(o, m)) continue;
     if (Math.hypot(o.x - f.x, o.z - f.z) > arcs) continue;
     events.push({ kind: "arc", monster: m.id, from: f.id, to: o.id });
     hurtWith(field, o, m, touchRoll(o, m), KNOCKBACK, events, f);
@@ -6335,17 +6336,25 @@ export const acceptClaim = (map: PlainsMap, saved: Saved, claim: Claim, now: num
   const gear: Partial<Record<GearId, number>> = {};
   let gearRoom = kills;
   const drops = mapGearDrops(map);
+  const killsBy = killsByOf(map, claim, kills);
+  // A boss's prize (the Crystal helmet, the Engineer's plate) rolls apart from its ordinary drop, so one kill can bring
+  // both: each boss kill makes room for one prize on top of the one gear a kill (CodeRabbit on #985).
+  const boss = PLAINS[map].boss;
+  let prizeRoom = boss?.prize ? (killsBy[boss.kind] ?? 0) : 0;
   for (const [id, count] of Object.entries(claim.gear ?? {})) {
     if (!isGearId(id) || !drops.has(id)) continue;
-    const taken = Math.max(0, Math.min(Math.floor(count ?? 0), gearRoom));
+    const wanted = Math.max(0, Math.floor(count ?? 0));
+    const prized = id === boss?.prize?.item ? Math.min(wanted, prizeRoom) : 0;
+    prizeRoom -= prized;
+    const taken = prized + Math.min(wanted - prized, gearRoom);
     if (taken > 0) gear[id] = taken;
-    gearRoom -= taken;
+    gearRoom -= taken - prized;
   }
   // Leaving early costs nothing any more, by any way out (Daniel, 4 Dec: "leaving back to the garden shouldn't
   // lose any exp"): `fled` still comes from older apps and rooms, and is only a reason to save at once.
   const gained = gainExp(saved, exp);
   const after = claim.died ? deathPenalty(gained) : { level: gained.level, exp: gained.exp, lost: 0 };
-  return { level: after.level, exp: after.exp, lost: after.lost, kills, killsBy: killsByOf(map, claim, kills), gained: exp, spoils, gear, potions: potionsOf(claim.potions), credit: credit - kills, creditAt: now };
+  return { level: after.level, exp: after.exp, lost: after.lost, kills, killsBy, gained: exp, spoils, gear, potions: potionsOf(claim.potions), credit: credit - kills, creditAt: now };
 };
 
 export const CHECKPOINT_MS = 60_000;

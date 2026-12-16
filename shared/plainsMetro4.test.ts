@@ -76,6 +76,11 @@ const engineAt = (field: Field, along: number) => {
   return m;
 };
 
+/** Holds "me" mid-lunge (Pierce's moment, `piercing`) through every step. */
+const lunging = (field: Field) => () => {
+  field.fighters.me.cast = { skill: "pierce", at: field.now, heading: 0, level: 1, landed: true };
+};
+
 /** Swings at `target`, held standing, until a hit lands on it; that hit. */
 const swingUntilHit = (field: Field, target: Monster) => {
   for (let t = 0; t < 4000; t += STEP_MS) {
@@ -289,6 +294,12 @@ describe("The Metro 4, \"The Terminus\" (docs/plains/plans/metro.md, build plan,
       blinker.fighters.me.blinkedAt = blinker.now;
     });
     expect(events.filter((e) => e.kind === "hurt" && e.fighter === "me")).toEqual([]);
+    // Nor does it run over a Rogue mid-lunge, as no monster hurts one (CodeRabbit on #985).
+    const rogue = terminus(me);
+    engineAt(rogue, 2);
+    lunging(rogue)();
+    events = wait(rogue, 2500, lunging(rogue));
+    expect(events.filter((e) => e.kind === "hurt" && e.fighter === "me")).toEqual([]);
   });
 
   test("it runs you over on a spur, going out and backing in", () => {
@@ -355,6 +366,17 @@ describe("The Metro 4, \"The Terminus\" (docs/plains/plans/metro.md, build plan,
     expect(after.gear).toEqual({ "engineers-plate": 1 });
     expect(after.spoils).toEqual({ "engine-whistle": 1 });
     expect(after.gained).toBe(exp);
+    // Its ordinary drop and the plate can both land on one kill: both are kept (CodeRabbit on #985).
+    const both = acceptClaim("metro4", saved, { batch: 1, exp, kills: 1, killsBy: { [RUNAWAY_ENGINE_KIND]: 1 }, spoils: {}, gear: { "railsteel-plate": 1, "engineers-plate": 1 }, died: false }, START);
+    expect(both.gear).toEqual({ "railsteel-plate": 1, "engineers-plate": 1 });
+    // The same for the Crystal Spider's helmet in The Caverns 4.
+    const spider = PLAINS.caverns4.boss;
+    if (!spider?.prize) throw new Error("The Caverns 4 has its prize");
+    const both4 = acceptClaim("caverns4", saved, { batch: 1, exp: 1, kills: 1, killsBy: { [spider.kind]: 1 }, spoils: {}, gear: { [spider.drops[0]]: 1, [spider.prize.item]: 1 }, died: false }, START);
+    expect(both4.gear).toEqual({ [spider.drops[0]]: 1, [spider.prize.item]: 1 });
+    // A porter's kill still keeps one gear.
+    const porter = acceptClaim("metro4", saved, { batch: 1, exp: MONSTERS["clockwork-porter"].exp, kills: 1, killsBy: { "clockwork-porter": 1 }, spoils: {}, gear: { "railsteel-plate": 1, "engineers-plate": 1 }, died: false }, START);
+    expect(Object.values(porter.gear).reduce((sum, n) => sum + (n ?? 0), 0)).toBe(1);
   });
 
   test("its prizes: Railsteel helmet and plate at the boss's odds, Lv. 70 weapons, and the Engineer's plate, 1 in 20 to the top damage dealer", () => {
@@ -394,6 +416,16 @@ describe("The Metro 4's monsters", () => {
     expect(arcs.length).toBeGreaterThan(0);
     expect(arcs.every((e) => e.kind === "arc" && e.from === "me" && e.to === "near")).toBe(true);
     expect(events.some((e) => e.kind === "hurt" && e.fighter === "far")).toBe(false);
+  });
+
+  test("its shock passes by someone mid-lunge (CodeRabbit on #985)", () => {
+    const field = terminus(plan(31, 4.5));
+    addFighter(field, newFighter("hit", { level: LEVEL, exp: 0 }, plan(31, 3), field.now));
+    put(field, "fuse-sprite", plan(31.5, 2.6)).chasing = "hit";
+    lunging(field)();
+    const events = wait(field, 3000, lunging(field));
+    expect(events.some((e) => e.kind === "hurt" && e.fighter === "hit")).toBe(true);
+    expect(events.filter((e) => e.kind === "arc")).toEqual([]);
   });
 });
 

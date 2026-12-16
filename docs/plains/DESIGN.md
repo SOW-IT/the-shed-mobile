@@ -3147,7 +3147,8 @@ Lv. 70 prizes and the Engineer's plate.
   of a hit (`engineTakes`, `ENGINE_RUNNING_TAKES`), standing all, dazed twice (`ENGINE_DAZED_TAKES`); a hit while it
   runs shows as a shell's. Only a buffer stop dazes it: a skill's daze doesn't (`daze`). Anyone in the band it is on
   within 1.7 of its middle is run over (its touch) and thrown off the band (`throwOff`), once a pass (`runOverAt`, 2 s).
-  As by a train, Dodge's and Blink's moment and Shadow Veil spare you; the guard after a bump doesn't, so a porter's
+  As by a train, Dodge's and Blink's moment and Shadow Veil spare you, and a Rogue's lunge, as from any monster
+  (`piercing`, CodeRabbit on #985); the guard after a bump doesn't, so a porter's
   bump doesn't let you stand in its lane (Fable on #985). It is never hurt by touch
   (`touches` passes it by). 52 average weapon hits at its level (the test's 50 to 100).
 - **Levers** (`throwLevers`, `Field.levers`): stand within 0.8 for 0.5 s (`LEVER_STAND_MS`), having walked there: a push
@@ -3165,13 +3166,16 @@ Lv. 70 prizes and the Engineer's plate.
   written, it made one charge a fight and never wound down against a fighter it touched. Spoil: Brass cog.
 - **The fuse sprite** (Lv. 75, 29,500 HP, touch 153-169, 3,152 EXP): `gait: "zip"` (quick darts, off the ground). Its
   shock jumps to everyone within 2 units of the one it hurts (`MonsterSpec.arcs`, an "arc" event), so a party spreads
-  out. Spoil: Spark coil.
+  out. It passes by a Rogue mid-lunge, as all harm does (CodeRabbit on #985). Spoil: Spark coil.
 - **The map's monsters**: three rust centipedes, two porters and a fuse sprite.
 - **Prizes**: Railsteel helmet and plate at the boss's odds (`RUNAWAY_ENGINE_DROPS`, `BOSS_DROP_CHANCE`), Lv. 70
   weapons (`weaponLevel` 70), and the Engineer's plate (`engineers-plate`: body, Lv. 75, Defence 29 against Railsteel
   plate's 27, tier 12, soot-black iron `#2B2724`, `unsold`; it sells back for what Railsteel plate does), its own 1 in 20
   to the top damage dealer (`ENGINEERS_PLATE_PRIZE`). Spoil: Engine whistle (1 in 5), 2 coins: the first spoil only a
   boss drops, so spoil prices now read the map's boss too (`mapMonsterKinds`; it sold for 1 before, Fable on #985).
+  The plate and the ordinary drop roll apart and can land on one kill: a claim keeps one prize a boss kill on top of
+  its one gear a kill (`acceptClaim`), which also saves a Crystal helmet that came with a Crystal Spider's drop (it was
+  cut before; CodeRabbit on #985).
 - **Quests** at its signpost: "Lost luggage" (10 centipedes, 6 porters, 3 sprites), "Blown fuse" (20, 12, 6) and "End
   of the road" (32, 20, 10), 15 coins each, EXP 255,075, 306,085 and 367,305. Three: it spans 3 levels.
 - **Pace**: The Metro 4 is the main road from Lv. 73 to the cap. Lv. 70 to 75 is 5 hours (5.1 with The Metro 3 the
