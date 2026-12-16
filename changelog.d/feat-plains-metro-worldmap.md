@@ -4,4 +4,4 @@
 
 ### Changed
 
-- The World map is taller, with the island moved down to make room for The Metro's panel, and zooms out a little further so the whole map still fits the smallest phone held sideways.
+- The World map is taller, with the island moved down to make room for The Metro's panel. On the smallest phone held sideways the whole map shows a little smaller, so it still fits.

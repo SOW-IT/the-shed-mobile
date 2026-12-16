@@ -86,7 +86,7 @@ boss map a loop of track, two `spurs` ending in buffer stops, and two `levers`.
 - **The World map**: The Metro has a framed panel of its own along the top beside The Caverns', above The Desert,
   its stations in a line with a railway between them, The Metro 1 at the east end joined to The Desert 3 by a dashed
   stairway (Daniel, 16 Dec 2026, to the question on PR 2: "Second box, map bigger"). The island moved down 130 and the
-  board is 810 by 895; the least zoom went from 0.345 to 0.298 so the whole map fits a 375-point phone held sideways.
+  board is 810 by 895; the least zoom is the whole board on a 375-point phone held sideways (375 / 895, about 0.419).
   `OFF_MAP` (`worldMapLayout.ts`) is empty: every Metro map has a spot and a teleport, with the usual level rule. Until
   then (PRs 1 to 3) The Metro was off the World map and you walked down from The Desert 3.
 - **Gates between Metro maps can look like a train's doors** (question 2): you step in, the doors close during the

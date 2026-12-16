@@ -504,7 +504,12 @@ const curve = (from: P, c1: P, c2: P, to: P): Road => {
  * sinkhole to The Caverns 2, along the north coast, and The Desert 3's stairway to The Metro 1. Bent by set amounts and not by a draw of the
  * island's numbers, so nothing else on the map moves for them.
  */
-const tunnelsOf = (): Road[] => {
+/** The middle of the gap between The Caverns' panel and The Metro's, where The Desert 2's tunnel climbs. */
+const GAP_X = (UNDERGROUND.right + METRO_PANEL.left) / 2;
+/** Where The Desert 3's stairway climbs The Metro's panel: east of The Metro 1's name (37 either side), short of its frame. */
+const STAIR_X = METRO_PANEL.right - 6;
+
+export const tunnelsOf = (): Road[] => {
   const mountains = SPOTS.mountains3;
   const first = SPOTS.caverns1;
   const desert = SPOTS.desert2;
@@ -513,10 +518,17 @@ const tunnelsOf = (): Road[] => {
   const sink = SPOTS.desert3;
   const metro = SPOTS.metro1;
   return [
-    curve(mountains, { x: mountains.x - 70, y: mountains.y - 20 }, { x: first.x + 90, y: first.y + 70 }, first),
-    // Under The Metro's panel and along the coast, so it never crosses that panel.
-    curve(desert, { x: desert.x - 210, y: desert.y - 70 }, { x: second.x + 70, y: second.y + 150 }, second),
-    curve(sink, { x: sink.x + 20, y: sink.y - 70 }, { x: metro.x, y: metro.y + 90 }, metro),
+    // Up from below, west of the gap between the panels, where The Desert 2's tunnel climbs (16 Dec 2026).
+    curve(mountains, { x: mountains.x - 70, y: mountains.y - 20 }, { x: first.x + 10, y: first.y + 150 }, first),
+    // Up the gap between the two panels and along The Caverns' top into The Caverns 2, under no place's name: up through
+    // the panel it ran under The Lantern Camp's name, or The Caverns 2's own (Fable on #980). Over The Caverns 1's top, it
+    // no longer crosses The Mountains 3's tunnel.
+    curve(desert, { x: desert.x - 120, y: desert.y - 30 }, { x: GAP_X, y: UNDERGROUND.bottom + 80 }, { x: GAP_X, y: UNDERGROUND.bottom }),
+    curve({ x: GAP_X, y: UNDERGROUND.bottom }, { x: GAP_X, y: 100 }, { x: GAP_X, y: 40 }, { x: GAP_X, y: 12 }),
+    curve({ x: GAP_X, y: 12 }, { x: GAP_X - 60, y: 4 }, { x: second.x + 53, y: 4 }, second),
+    // Up the east edge of The Metro's panel and in to The Metro 1 from above its name, not through it (Fable on #980).
+    curve(sink, { x: sink.x + 50, y: sink.y - 70 }, { x: STAIR_X, y: METRO_PANEL.bottom + 60 }, { x: STAIR_X, y: METRO_PANEL.bottom }),
+    curve({ x: STAIR_X, y: METRO_PANEL.bottom }, { x: STAIR_X, y: 80 }, { x: STAIR_X, y: 36 }, metro),
   ];
 };
 

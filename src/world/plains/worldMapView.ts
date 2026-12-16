@@ -1,5 +1,8 @@
 import { HEIGHT, WIDTH } from "./worldMapLayout";
 
+/** The shortest screen the map has to fit whole: a 375-point phone held sideways. The map is the whole screen (14 Dec). */
+const SMALLEST_PHONE_SIDEWAYS = 375;
+
 type Size = { width: number; height: number };
 type Point = { x: number; y: number };
 export type Camera = { scale: number; x: number; y: number };
@@ -7,8 +10,12 @@ type ZoomRange = { least: number; most: number };
 type Detail = "full" | "compact";
 export type Box = { left: number; right: number; top: number; bottom: number };
 
-/** The whole board in the smallest phone's window: 267 high on a 375-point screen held sideways (0.345 before The Metro's panel made the board 895 high). */
-export const MIN_SCALE = 0.298;
+/**
+ * The whole board on the smallest phone held sideways, and no further: 375 / 895, about 0.419, since The Metro's panel made
+ * the board 895 high (0.345 before, from when the map sat in a window 267 high; it has filled the screen since 14 Dec,
+ * Fable on #980). A shorter browser window shows the map at this zoom and pans.
+ */
+export const MIN_SCALE = SMALLEST_PHONE_SIDEWAYS / HEIGHT;
 const REGION_TITLES_FROM = 0.6;
 export const MAX_SCALE = 2;
 export const ZOOM_STEP = 1.5;

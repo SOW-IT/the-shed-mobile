@@ -64,11 +64,12 @@ export const SPOTS: Record<MapPlace, At> = {
   caverns3: { x: 131, y: 102 },
   caverns4: { x: 45, y: 40 },
   // The Metro's stations in a line along its panel, The Metro 1 at the east end, nearest The Desert 3's stairs down.
-  // 96 apart, as a name is 74 wide; high in the panel, so The Metro's name fits under them zoomed far out. The Metro 4
-  // takes the west end, at 474.
-  metro1: { x: 762, y: 58 },
-  metro2: { x: 666, y: 58 },
-  metro3: { x: 570, y: 58 },
+  // 90 apart, as a name is 74 wide, so The Metro 4 fits at the west end, at 491: a spot keeps SPOT_HALF_WIDTH (45)
+  // inside its panel (Fable on #980). The Metro 1 is 50 from the panel's east edge, so The Desert 3's stairway can come
+  // up beside its name. High in the panel, so The Metro's name fits under them zoomed far out.
+  metro1: { x: 760, y: 58 },
+  metro2: { x: 670, y: 58 },
+  metro3: { x: 580, y: 58 },
 };
 export const ROADS: readonly (readonly [MapPlace, MapPlace])[] = [
   ["garden", "plains1"],
@@ -115,11 +116,11 @@ export const REGIONS: readonly Region[] = [
   { title: "The Mountains", places: ["mountains1", "mountains2", "mountains3"], titleAt: { x: 415, y: 270 + ISLAND_DOWN }, farTitleAt: { x: 339, y: 170 + ISLAND_DOWN }, ground: "mountains" },
   { title: "The Desert", places: ["desert1", "desert2", "desert3"], titleAt: { x: 640, y: 160 + ISLAND_DOWN }, farTitleAt: { x: 630, y: 40 + ISLAND_DOWN }, ground: "desert" },
   // Off the island, in the inset (UNDERGROUND).
-  { title: "The Caverns", places: ["caverns1", "caverns2", "caverns3", "caverns4"], titleAt: { x: 211, y: 137 }, farTitleAt: { x: 426, y: 110 }, ground: "caverns" },
+  { title: "The Caverns", places: ["caverns1", "caverns2", "caverns3", "caverns4"], titleAt: { x: 211, y: 137 }, farTitleAt: { x: 218, y: 118 }, ground: "caverns" },
   // Underground too, so in the inset; a place of its own, whose name says it.
   { title: "The Lantern Camp", places: ["cavecamp"], titleAt: null, farTitleAt: null, ground: "caverns" },
   // Off the island too, in its own panel (METRO_PANEL): a stairway goes down from The Desert 3.
-  { title: "The Metro", places: ["metro1", "metro2", "metro3"], titleAt: { x: 666, y: 124 }, farTitleAt: { x: 666, y: 128 }, ground: "metro" },
+  { title: "The Metro", places: ["metro1", "metro2", "metro3"], titleAt: { x: 626, y: 124 }, farTitleAt: { x: 626, y: 120 }, ground: "metro" },
 ];
 
 /**

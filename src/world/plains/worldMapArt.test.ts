@@ -1,13 +1,51 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
-import { CLOUDS, COMPASS, keepOut, onLand, placeDecor, random, regionAt, worldMapSvg } from "./worldMapArt";
-import { HEIGHT, isUnderground, LOCKED_SPOTS, type MapPlace, METRO_PANEL, regionOf, SPOT_ABOVE, SPOT_BELOW, SPOT_HALF_WIDTH, SPOTS, UNDERGROUND, WIDTH } from "./worldMapLayout";
+import { CLOUDS, COMPASS, keepOut, onLand, placeDecor, random, regionAt, tunnelsOf, worldMapSvg } from "./worldMapArt";
+import { PLAINS } from "../../../shared/plains";
+import { MAX_SCALE, MIN_SCALE, regionTitleBox, regionTitlesFar, spotBoxes } from "./worldMapView";
+import { HEIGHT, isUnderground, LOCKED_SPOTS, type MapPlace, METRO_PANEL, REGIONS, regionOf, SPOT_ABOVE, SPOT_BELOW, SPOT_HALF_WIDTH, SPOTS, UNDERGROUND, WIDTH } from "./worldMapLayout";
 
 const REDRAW = "run `node scripts/world-map-art.mjs` and commit the SVG and PNG it writes";
 const places = Object.keys(SPOTS) as MapPlace[];
 const overlaps = (box: { left: number; right: number; top: number; bottom: number }, at: { x: number; y: number }, r: number, tall = r) => at.x + r > box.left && at.x - r < box.right && at.y + r > box.top && at.y - tall < box.bottom;
 
+const titleOf = (place: MapPlace) => (place === "garden" ? "The Garden" : PLAINS[place].title);
+
 describe("the World map's art", () => {
+  // The Desert 2's tunnel once ran under The Lantern Camp's name, and The Desert 3's stairway through The Metro 1's (Fable
+  // on #980). Those two come into their ends from the side, clear of their names as well; The Mountains 3's tunnel still
+  // joins The Caverns 1 from below, through its name, as on main.
+  const SIDE_ENTRY: readonly MapPlace[] = ["caverns2", "metro1"];
+  test("the dashed ways down pass under no other place's dot or names and no area's name, at any zoom", () => {
+    const ends = (p: { x: number; y: number }) => (Object.keys(SPOTS) as MapPlace[]).find((place) => SPOTS[place].x === p.x && SPOTS[place].y === p.y);
+    // A way may be drawn in several curves: each curve's own ends are what it may start or finish on.
+    const tunnels = tunnelsOf();
+    for (const scale of [MIN_SCALE, 0.5, 0.6, 0.75, 0.9, 1, 1.4, MAX_SCALE]) {
+      const titles = REGIONS.flatMap((region) => {
+        const where = regionTitlesFar(scale) ? region.farTitleAt : region.titleAt;
+        return where ? [{ name: region.title, box: regionTitleBox(scale, region.title), at: where }] : [];
+      });
+      for (const tunnel of tunnels) {
+        // Between each two of its points as well, every 2 units or less.
+        const along = tunnel.points.flatMap((p, i) => {
+          const next = tunnel.points[i + 1];
+          if (!next) return [p];
+          const steps = Math.ceil(Math.hypot(next.x - p.x, next.y - p.y) / 2);
+          return Array.from({ length: steps }, (_, k) => ({ x: p.x + ((next.x - p.x) * k) / steps, y: p.y + ((next.y - p.y) * k) / steps }));
+        });
+        const under = (box: { left: number; right: number; top: number; bottom: number }, at: { x: number; y: number }) =>
+          along.some((p) => p.x * scale > box.left + at.x * scale && p.x * scale < box.right + at.x * scale && p.y * scale > box.top + at.y * scale && p.y * scale < box.bottom + at.y * scale);
+        for (const place of Object.keys(SPOTS) as MapPlace[]) {
+          const marks = spotBoxes(scale, titleOf(place));
+          const end = ends(tunnel.points[0]) === place || ends(tunnel.points[tunnel.points.length - 1]) === place;
+          if (end && !SIDE_ENTRY.includes(place)) continue;
+          for (const box of end ? marks.labels : [marks.dot, ...marks.labels]) expect(under(box, SPOTS[place]), `${tunnel.d.slice(0, 24)} under ${place} at ${scale.toFixed(2)}`).toBe(false);
+        }
+        for (const title of titles) expect(under(title.box, title.at), `${tunnel.d.slice(0, 24)} under ${title.name} at ${scale.toFixed(2)}`).toBe(false);
+      }
+    }
+  });
+
   test(`is drawn from the layout as it is now (else ${REDRAW})`, () => {
     const svg = worldMapSvg();
     expect(worldMapSvg()).toBe(svg);

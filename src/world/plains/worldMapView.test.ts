@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { PLAINS } from "../../../shared/plains";
-import { HEIGHT, type MapPlace, REGIONS, SPOTS, WIDTH } from "./worldMapLayout";
+import { HEIGHT, type MapPlace, METRO_PANEL, REGIONS, SPOTS, UNDERGROUND, WIDTH } from "./worldMapLayout";
 import {
   type Box,
   canZoom,
@@ -43,7 +43,8 @@ import {
   zoomRange,
 } from "./worldMapView";
 
-const PHONE = { width: 619, height: 267 };
+// The smallest phone held sideways, whose whole screen the map fills (since 14 Dec; 619x267 was the card it sat in before).
+const PHONE = { width: 667, height: 375 };
 const TABLET = { width: 852, height: 389 };
 const places = Object.keys(SPOTS) as MapPlace[];
 const titleOf = (place: MapPlace) => (place === "garden" ? "The Garden" : PLAINS[place].title);
@@ -380,10 +381,9 @@ describe("the World map's marks as you zoom", () => {
     expect(detailAt(COMPACT_BELOW)).toBe("full");
     expect(detailAt(COMPACT_BELOW - 0.01)).toBe("compact");
     expect(markScale(0.5)).toBe(COMPACT_MARK);
-    // On the smallest phones the marks shrink a little more: a dot is still 14 px or more (16 until The Metro's panel made
-    // the board 895 high, and a 375-point phone held sideways fits it at 0.298), and text stays 10.
+    // On the smallest phone held sideways the marks shrink a little more: a dot is still 20 px or more, and text stays 10.
     expect(markScale(MIN_SCALE)).toBeLessThan(COMPACT_MARK);
-    expect(DOT * markScale(MIN_SCALE)).toBeGreaterThanOrEqual(14);
+    expect(DOT * markScale(MIN_SCALE)).toBeGreaterThanOrEqual(20);
     expect(COMPACT_LABEL_SIZE).toBeGreaterThanOrEqual(10);
     expect(12 * COMPACT_BELOW).toBeGreaterThanOrEqual(10);
     expect(shortName("The Plains 3")).toBe("3");
@@ -439,6 +439,10 @@ describe("the World map's marks as you zoom", () => {
       expect(named).toHaveLength(9);
       for (const { region, title } of named) {
         expect(title.left >= 0 && title.top >= 0 && title.right <= WIDTH * scale && title.bottom <= HEIGHT * scale, `${region.title} inside the board at ${scale.toFixed(2)}`).toBe(true);
+        // Zoomed far out a panel's name stays in its own panel: "Caverns" once hung over The Metro's and "Metro" past its
+        // bottom (Fable on #980). Closer in, The Caverns' name sits on its label paper across the panel's bottom edge.
+        const panel = !regionTitlesFar(scale) ? null : region.ground === "caverns" ? UNDERGROUND : region.ground === "metro" ? METRO_PANEL : null;
+        if (panel) expect(title.left >= panel.left * scale && title.top >= panel.top * scale && title.right <= panel.right * scale && title.bottom <= panel.bottom * scale, `${region.title} inside its panel at ${scale.toFixed(2)}`).toBe(true);
         for (const other of named) if (other.region !== region) expect(apart(title, other.title), `${region.title} over ${other.region.title} at ${scale.toFixed(2)}`).toBe(true);
         for (const place of places) {
           const boxes = spotBoxes(scale, titleOf(place));
