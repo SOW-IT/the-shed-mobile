@@ -1,5 +1,5 @@
 import type { HudSpot, HudSpots } from "@shared/plainsHud";
-import type { MapBox } from "@shared/plainsLayout";
+import { FENCE_Z, type MapBox } from "../../../shared/plainsLayout";
 import { TILT } from "./plainsCamera";
 
 export type HudLayout = Required<HudSpots>;
@@ -75,7 +75,7 @@ export const labelSpot = (want: { left: number; top: number }, screen: { width: 
   return { left, top: Math.max(LABEL_EDGE, underButtons ? buttons.bottom + LABEL_EDGE : want.top) };
 };
 
-export const MINIMAP_GAP = 8;
+const MINIMAP_GAP = 8;
 export const MAP_NAME_HEIGHT = 20;
 const CHAT_GAP = 12;
 const CHAT_MIN_WIDTH = 200;
@@ -83,25 +83,84 @@ const CHAT_MAX_WIDTH = 520;
 /** The shop starts level with the chat log so its header covers it. */
 export const SHOP_EDGE = 10;
 
+/** The rim along the minimap panel's inner edges, outside the board. */
+export const MINIMAP_RIM = 2;
+/** The largest dot's half width: every dot's middle stays this far inside the board, so none shows cut in half. */
+export const MINIMAP_DOT_EDGE = 5;
+/** The board's rounded bottom-right corner. */
+export const MINIMAP_CORNER = 12;
+/**
+ * The board's widths. #977's were 220 and 150 with the sky in the picture; without it they are wider by as much, so the
+ * board is as tall as #977's and the map drawn bigger (Daniel: "a bit bigger overall").
+ */
+export const MINIMAP_WIDTH = { big: 250, small: 170 } as const;
+/**
+ * How far over the fence the minimap's drawing starts: the strip the fence stands in. The field pictures carry about
+ * 2.5 units of sky (or cave roof, or wall) above that, which on the minimap was a pale band with nothing in it
+ * (Daniel, 16 Dec: "the latest release for minimap still looks quite broken").
+ */
+const MINIMAP_OVER_FENCE = 0.9;
+
+/** The part of a map's field picture the minimap draws: all of it but the sky over the fence. */
+export const minimapArea = (art: MapBox): MapBox => ({ ...art, minZ: Math.max(art.minZ, FENCE_Z - MINIMAP_OVER_FENCE) });
+
+type Rect = { left: number; top: number; width: number; height: number };
+
+/**
+ * A dot on a `width` by `height` board, moved in just far enough that all of it shows: off the straight edges, and in
+ * the rounded bottom-right corner, back inside the curve.
+ */
+export const dotInBoard = (dot: { left: number; top: number }, width: number, height: number) => {
+  const left = Math.min(Math.max(dot.left, MINIMAP_DOT_EDGE), width - MINIMAP_DOT_EDGE);
+  const top = Math.min(Math.max(dot.top, MINIMAP_DOT_EDGE), height - MINIMAP_DOT_EDGE);
+  const middle = { left: width - MINIMAP_CORNER, top: height - MINIMAP_CORNER };
+  const out = { left: left - middle.left, top: top - middle.top };
+  const reach = Math.hypot(out.left, out.top);
+  const most = MINIMAP_CORNER - MINIMAP_DOT_EDGE;
+  if (out.left <= 0 || out.top <= 0 || reach <= most) return { left, top };
+  return { left: middle.left + (out.left * most) / reach, top: middle.top + (out.top * most) / reach };
+};
+
+/** The camera's rectangle cut to the board, so all four of its sides show even where the camera sees past the map. */
+export const sightInBoard = (sight: Rect, width: number, height: number): Rect => {
+  const left = Math.min(Math.max(sight.left, 0), width);
+  const top = Math.min(Math.max(sight.top, 0), height);
+  return { left, top, width: Math.max(0, Math.min(sight.left + sight.width, width) - left), height: Math.max(0, Math.min(sight.top + sight.height, height) - top) };
+};
+
 /**
  * The map meets the safe corner. Keep clear of the top buttons and the right half where players can put
  * skill rings. When chat won't fit between the map and the buttons it sits below the map's name.
+ *
+ * `panel` is the backing: it runs from the screen's own corner, round the island (Daniel on #977:
+ * "To the very edge"), with its rim outside the board. `mapBox` is the board, where the drawing, the camera's
+ * rectangle, the dots and the tap target go: inside the safe area, and the drawing fills it exactly.
  */
 export const minimapLayout = (screenWidth: number, { left, top }: { left: number; top: number }, buttons: ButtonRow, setting: "big" | "small", art: MapBox) => {
+  const area = minimapArea(art);
   const right = Math.min(buttons.left - MINIMAP_GAP, screenWidth / 2);
   // Give chat its full width while the large board can still exceed its old 176 pt size.
   const besideLimit = buttons.left - left - 2 * CHAT_GAP - CHAT_MIN_WIDTH;
-  const large = besideLimit >= 184 ? Math.min(220, besideLimit) : 220;
-  const width = Math.max(0, Math.min(setting === "small" ? 150 : large, right - left));
-  const height = width * (art.maxZ - art.minZ) * TILT / (art.maxX - art.minX);
-  const bottom = top + height + MINIMAP_GAP + MAP_NAME_HEIGHT;
+  const large = besideLimit >= 184 ? Math.min(MINIMAP_WIDTH.big, besideLimit) : MINIMAP_WIDTH.big;
+  const width = Math.max(0, Math.min(setting === "small" ? MINIMAP_WIDTH.small : large, right - left - MINIMAP_RIM));
+  const height = width * (area.maxZ - area.minZ) * TILT / (area.maxX - area.minX);
+  const panel = { left: 0, top: 0, width: left + width + MINIMAP_RIM, height: top + height + MINIMAP_RIM };
+  // The whole field picture at the board's scale, raised so its sky sits above the board's top edge, cut off.
+  const k = width / (area.maxX - area.minX);
+  const picture = { left: 0, top: (art.minZ - area.minZ) * k * TILT, width, height: (art.maxZ - art.minZ) * k * TILT };
+  const name = { left, top: panel.height + MINIMAP_GAP };
+  const bottom = name.top + MAP_NAME_HEIGHT;
   const from = left + width + CHAT_GAP;
   const room = buttons.left - CHAT_GAP - from;
   const beside = room >= CHAT_MIN_WIDTH;
   const chatWidth = beside ? Math.min(CHAT_MAX_WIDTH, room) : Math.max(0, right - left);
   const chatLeft = beside ? from + (room - chatWidth) / 2 : left;
   return {
+    area,
+    panel,
     mapBox: { left, top, width, height },
+    picture,
+    name,
     chat: { left: chatLeft, width: chatWidth, top: beside ? top + SHOP_EDGE : bottom + CHAT_GAP },
   };
 };
