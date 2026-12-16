@@ -50,7 +50,7 @@ import { drawnLayout, FENCE_Z, FIELD_TOP, FIRST_LAYOUT, INWARD, type GateSide, t
 import { clampToBox, clearWay, glide, groundShare, isBlocked, outOfBlocks, reachPastBlocks, wayRound } from "./plainsGround";
 import { FOUNTAIN_EVERY_MS, healingSpotAt, healPerTick } from "./plainsFountain";
 
-export const PLAINS_MAPS = ["plains1", "plains2", "plains3", "forest1", "forest2", "forest3", "beach1", "beach2", "highlands1", "highlands2", "highlands3", "ruins1", "ruins2", "ruins3", "mountains1", "mountains2", "mountains3", "desert1", "desert2", "desert3", "outpost", "caverns1", "caverns2", "caverns3", "caverns4", "cavecamp", "metro1", "metro2", "metro3"] as const;
+export const PLAINS_MAPS = ["plains1", "plains2", "plains3", "forest1", "forest2", "forest3", "beach1", "beach2", "highlands1", "highlands2", "highlands3", "ruins1", "ruins2", "ruins3", "mountains1", "mountains2", "mountains3", "desert1", "desert2", "desert3", "outpost", "caverns1", "caverns2", "caverns3", "caverns4", "cavecamp", "metro1", "metro2", "metro3", "metro4"] as const;
 export type PlainsMap = (typeof PLAINS_MAPS)[number];
 export const isPlainsMap = (place: unknown): place is PlainsMap => (PLAINS_MAPS as readonly unknown[]).includes(place);
 
@@ -168,7 +168,7 @@ const MOST_MONSTERS = 24;
 /** `ground`: the map's walkable ground against the first layout's (`groundShare`), so monsters stand as near each other on a map of any size. */
 export const monsterCount = (people: number, ground = 1) => Math.min(MOST_MONSTERS, Math.round(Math.min(MAX_MONSTERS, 6 + 2 * Math.max(1, people)) * ground));
 
-export type MonsterKind = "green-snail" | "blue-snail" | "red-snail" | "stump" | "mushroom" | "slime" | "giant-snail" | "horned-mushroom" | "blue-slime" | "monkey" | "snake" | "crab" | "pig" | "ribboned-pig" | "lobster" | "deer" | "boar" | "hawk" | "bull" | "giant-monkey" | "giant-bull" | "bat" | "skeleton" | "mummy" | "stone-golem" | "golem-king" | "mountain-goat" | "wolf" | "eagle" | "yeti" | "great-yeti" | "scorpion" | "sand-worm" | "vulture" | "sand-wyrm" | "glow-worm" | "mole" | "pale-newt" | "crystal-crab" | "boulder-bug" | "cave-wisp" | "spiderling" | "crystal-spider" | "tunnel-rat" | "lamp-moth" | "drain-eel" | "track-cricket" | "rust-centipede";
+export type MonsterKind = "green-snail" | "blue-snail" | "red-snail" | "stump" | "mushroom" | "slime" | "giant-snail" | "horned-mushroom" | "blue-slime" | "monkey" | "snake" | "crab" | "pig" | "ribboned-pig" | "lobster" | "deer" | "boar" | "hawk" | "bull" | "giant-monkey" | "giant-bull" | "bat" | "skeleton" | "mummy" | "stone-golem" | "golem-king" | "mountain-goat" | "wolf" | "eagle" | "yeti" | "great-yeti" | "scorpion" | "sand-worm" | "vulture" | "sand-wyrm" | "glow-worm" | "mole" | "pale-newt" | "crystal-crab" | "boulder-bug" | "cave-wisp" | "spiderling" | "crystal-spider" | "tunnel-rat" | "lamp-moth" | "drain-eel" | "track-cricket" | "rust-centipede" | "clockwork-porter" | "fuse-sprite" | "runaway-engine";
 export const GIANT_SNAIL_KIND: MonsterKind = "giant-snail";
 export const GIANT_MONKEY_KIND: MonsterKind = "giant-monkey";
 export const GIANT_BULL_KIND: MonsterKind = "giant-bull";
@@ -176,7 +176,8 @@ export const GOLEM_KING_KIND: MonsterKind = "golem-king";
 export const GREAT_YETI_KIND: MonsterKind = "great-yeti";
 export const SAND_WYRM_KIND: MonsterKind = "sand-wyrm";
 export const CRYSTAL_SPIDER_KIND: MonsterKind = "crystal-spider";
-const BOSS_KINDS: ReadonlySet<MonsterKind> = new Set([GIANT_SNAIL_KIND, GIANT_MONKEY_KIND, GIANT_BULL_KIND, GOLEM_KING_KIND, GREAT_YETI_KIND, SAND_WYRM_KIND, CRYSTAL_SPIDER_KIND]);
+export const RUNAWAY_ENGINE_KIND: MonsterKind = "runaway-engine";
+const BOSS_KINDS: ReadonlySet<MonsterKind> = new Set([GIANT_SNAIL_KIND, GIANT_MONKEY_KIND, GIANT_BULL_KIND, GOLEM_KING_KIND, GREAT_YETI_KIND, SAND_WYRM_KIND, CRYSTAL_SPIDER_KIND, RUNAWAY_ENGINE_KIND]);
 export const isBossKind = (kind: MonsterKind) => BOSS_KINDS.has(kind);
 /**
  * The bosses a phone knows only when it says so in its hello (`bosses`), not by its version: the number this release
@@ -198,6 +199,7 @@ export const GOLEM_KING_BANNER = "Stone grinds on stone in The Ruins 3...";
 export const GREAT_YETI_BANNER = "A roar shakes the snow in The Mountains 3...";
 export const SAND_WYRM_BANNER = "The sand shifts in The Desert 3...";
 export const CRYSTAL_SPIDER_BANNER = "Something skitters in the dark of The Caverns 4...";
+export const RUNAWAY_ENGINE_BANNER = "A whistle echoes down the tunnels of The Metro 4...";
 const BOSS_DROP_CHANCE = 1 / 10;
 export const GIANT_SNAIL_DROPS = ["steel-helmet", "steel-plate"] as const satisfies readonly GearId[];
 const GIANT_MONKEY_DROPS = ["gilded-helmet", "gilded-plate"] as const satisfies readonly GearId[];
@@ -209,6 +211,10 @@ const SAND_WYRM_DROPS = ["sunforged-helmet", "sunforged-plate"] as const satisfi
 const CRYSTAL_SPIDER_DROPS = SAND_WYRM_DROPS;
 /** "Picked", 7: 1 in 20 to the killer (the top damage dealer, whom a boss's drops follow), beside the usual 1 in 10. */
 const CRYSTAL_HELMET_PRIZE = { item: "crystal-helmet", chance: 1 / 20 } as const satisfies { item: GearId; chance: number };
+/** The Runaway Engine's armour: the Lv. 70 set, as every boss drops the set of its level (docs/plains/plans/metro.md, "What you win"). */
+const RUNAWAY_ENGINE_DROPS = ["railsteel-helmet", "railsteel-plate"] as const satisfies readonly GearId[];
+/** Its own prize, as the Crystal helmet is the Crystal Spider's: 1 in 20 to the top damage dealer, beside the 1 in 10. */
+const ENGINEERS_PLATE_PRIZE = { item: "engineers-plate", chance: 1 / 20 } as const satisfies { item: GearId; chance: number };
 export const STOMP_GAP_MS = { min: 2000, max: 5000 } as const;
 export const STOMP_WINDUP_MS = 1200;
 export const STOMP_RADIUS = 2.4;
@@ -219,8 +225,8 @@ export const STOMP_RADIUS = 2.4;
  */
 type StompSpec = { windupMs: number; radius: number; triggerRange: number; damage: { min: number; max: number }; knockback: number; gapMs: { min: number; max: number }; again?: { windupMs: number } };
 export const classQuestExp = () => Math.round(questBar(10) / 2);
-export type SpoilId = "green-snail-shell" | "blue-snail-shell" | "red-snail-shell" | "tree-branch" | "mushroom-cap" | "slime-gel" | "mushroom-horn" | "blue-slime-gel" | "banana" | "snake-skin" | "crab-claw" | "truffle" | "pink-ribbon" | "lobster-tail" | "antler" | "boar-tusk" | "hawk-feather" | "bull-horn" | "bat-wing" | "old-bone" | "linen-wrap" | "golem-core" | "goat-horn" | "wolf-pelt" | "eagle-talon" | "yeti-fur" | "scorpion-stinger" | "worm-tooth" | "vulture-talon" | "glow-sac" | "mole-claw" | "newt-tail" | "crystal-shard" | "bug-plate" | "wisp-ember" | "spider-silk" | "chewed-ticket" | "moth-dust" | "eel-fin" | "cricket-wing" | "rusty-segment";
-type Gait = "glide" | "hop" | "bounce" | "leap" | "slither" | "scuttle" | "trot" | "wiggle" | "bound" | "inch" | "dart" | "float" | "scurry" | "flutter";
+export type SpoilId = "green-snail-shell" | "blue-snail-shell" | "red-snail-shell" | "tree-branch" | "mushroom-cap" | "slime-gel" | "mushroom-horn" | "blue-slime-gel" | "banana" | "snake-skin" | "crab-claw" | "truffle" | "pink-ribbon" | "lobster-tail" | "antler" | "boar-tusk" | "hawk-feather" | "bull-horn" | "bat-wing" | "old-bone" | "linen-wrap" | "golem-core" | "goat-horn" | "wolf-pelt" | "eagle-talon" | "yeti-fur" | "scorpion-stinger" | "worm-tooth" | "vulture-talon" | "glow-sac" | "mole-claw" | "newt-tail" | "crystal-shard" | "bug-plate" | "wisp-ember" | "spider-silk" | "chewed-ticket" | "moth-dust" | "eel-fin" | "cricket-wing" | "rusty-segment" | "brass-cog" | "spark-coil" | "engine-whistle";
+type Gait = "glide" | "hop" | "bounce" | "leap" | "slither" | "scuttle" | "trot" | "wiggle" | "bound" | "inch" | "dart" | "float" | "scurry" | "flutter" | "march" | "zip";
 
 /**
  * A monster's special move (Daniel, 6 Dec, Q83 and Q84): it stops for `windupMs` with a red mark on the ground where
@@ -403,6 +409,15 @@ type MonsterSpec = {
    * concrete").
    */
   rails?: { on: number; off: number };
+  /**
+   * It winds down (the clockwork porter): after every `every`th move it stands still for `ms`, dazed, and does nothing
+   * (docs/plains/plans/metro.md, "Monsters": "After every third move it winds down and stands still for 2.5 s").
+   */
+  windsDown?: { every: number; ms: number };
+  /** Its touch jumps (the fuse sprite): everyone within `arcs` units of the one it hurts is hurt as well, so a party spreads out. */
+  arcs?: number;
+  /** It runs on the map's `engine` rails and nowhere else (the Runaway Engine): `runEngine` moves it, not the chase. */
+  engine?: true;
 };
 /**
  * About every `everyMs` it screeches (`screech`, its wind-up the screech): every lit crystal goes dark, everyone's own
@@ -435,6 +450,8 @@ const GREAT_YETI_EXP = 2420;
 const SAND_WYRM_EXP = 7600;
 /** The spiderling's EXP per HP, as the Sand Wyrm pays the vulture's. */
 const CRYSTAL_SPIDER_EXP = 8600;
+/** The rust centipede's EXP per HP, the Metro 4's commonest monster. */
+const RUNAWAY_ENGINE_EXP = 14400;
 const BOSS_MOVE_GAP_MS = { min: 3000, max: 6000 } as const;
 /**
  * From Lv. 20 each level's monsters give 2.5% less than the 10% more a level would (10 Dec 2026). Weapons hit 5% harder
@@ -1166,6 +1183,58 @@ export const MONSTERS: Record<MonsterKind, MonsterSpec> = {
     rails: { on: 1.8, off: 0.75 },
     move: { kind: "charge", windupMs: 700, flightMs: 250, gapMs: { min: 3000, max: 5000 }, triggerRange: 2.8, reach: 2.5, radius: 0.7, damage: { min: 120, max: 135 }, knockback: 0.8, recoverMs: 400, chain: { count: 2, windupMs: 300 } },
   },
+  // The Metro 4: a stiff march; it pushes a luggage trolley down a long lane (the bull's charge, a 1 s wind-up), and
+  // after every third push it winds down and stands still for 2.5 s, the time to hit it.
+  "clockwork-porter": {
+    name: "Clockwork porter",
+    plural: "clockwork porters",
+    level: 74,
+    hp: 28000,
+    touch: { min: 151, max: 167 },
+    exp: monsterExp(74),
+    wanderSpeed: WALK_SPEED * 0.35,
+    chaseSpeed: WALK_SPEED * 0.55,
+    spoil: { id: "brass-cog", chance: 0.025 },
+    gait: "march",
+    // No least range: touching you it still charges, so every third move (and its wind-down) comes in melee too (as Fable
+    // found the cricket's leap did not, on #976).
+    move: { kind: "charge", windupMs: 1000, flightMs: 600, gapMs: { min: 2500, max: 4500 }, triggerRange: 6, reach: 6, radius: 0.85, damage: { min: 180, max: 200 }, knockback: 1.6, recoverMs: 500 },
+    windsDown: { every: 3, ms: 2500 },
+  },
+  // The Metro 4: it zips about in quick darts, off the ground; its shock jumps to everyone within 2 units of the one it
+  // hurts (`arcs`), so a party spreads out.
+  "fuse-sprite": {
+    name: "Fuse sprite",
+    plural: "fuse sprites",
+    level: 75,
+    hp: 29500,
+    touch: { min: 153, max: 169 },
+    exp: monsterExp(75),
+    wanderSpeed: WALK_SPEED * 0.5,
+    chaseSpeed: WALK_SPEED * 0.8,
+    spoil: { id: "spark-coil", chance: 0.025 },
+    gait: "zip",
+    arcs: 2,
+  },
+  // The Metro 4's boss (docs/plains/plans/metro.md, "The Runaway Engine"): it laps its loop clockwise and stops at each
+  // corner to vent steam (its stomp), throws coal at anyone far off, and a lever thrown as it comes runs it into a
+  // buffer stop. Running it takes ENGINE_RUNNING_TAKES of a hit, stopped all of it, dazed at a buffer twice.
+  "runaway-engine": {
+    name: "Runaway Engine",
+    plural: "runaway engines",
+    level: 76,
+    hp: 150000,
+    touch: { min: 190, max: 210 },
+    exp: RUNAWAY_ENGINE_EXP,
+    wanderSpeed: 0,
+    chaseSpeed: 0,
+    spoil: { id: "engine-whistle", chance: 0.2 },
+    gait: "glide",
+    steady: true,
+    engine: true,
+    stomp: { windupMs: 1200, radius: 2.8, triggerRange: 0, damage: { min: 220, max: 245 }, knockback: 1.7, gapMs: BOSS_MOVE_GAP_MS },
+    move: { kind: "throw", windupMs: 900, flightMs: 550, gapMs: BOSS_MOVE_GAP_MS, triggerRange: 12, minRange: 5, reach: 12, radius: 1.3, damage: { min: 185, max: 205 }, knockback: 0.7 },
+  },
 };
 
 /** Every special move a monster picks from: a boss's list, or the one move of a monster that has one. */
@@ -1265,11 +1334,18 @@ const SCURRY_SNIFF = 3;
 /** A flutter (the lamp moth): it bobs up and down quickly in the air, rocking side to side. */
 const FLUTTER_MS = 520;
 const FLUTTER_ROCK = 6;
+/** A march (the clockwork porter): stiff steps with a stop between, rocking side to side like a toy. */
+const MARCH_MS = 900;
+const MARCH_ON = 0.7;
+const MARCH_ROCK = 5;
+/** A zip (the fuse sprite): a quick dart, a hover, another dart, off the ground the whole time. */
+const ZIP_MS = 1000;
+const ZIP_ON = 0.35;
 
 const gaitPhase = (period: number, id: number, now: number) => (((now + id * 173) % period) + period) % period / period;
 
 /** Whether a spot is on a map's rails: a line or a siding. */
-const onRails = (map: PlainsMap, p: Spot) => [...(PLAINS[map].tracks ?? []), ...(PLAINS[map].sidings ?? [])].some((t) => p.x >= t.minX && p.x <= t.maxX && p.z >= t.minZ && p.z <= t.maxZ);
+const onRails = (map: PlainsMap, p: Spot) => [...(PLAINS[map].tracks ?? []), ...(PLAINS[map].sidings ?? []), ...(PLAINS[map].engine?.lanes ?? []), ...(PLAINS[map].engine?.spurs.map((spur) => spur.track) ?? [])].some((t) => p.x >= t.minX && p.x <= t.maxX && p.z >= t.minZ && p.z <= t.maxZ);
 /** How a monster's ground changes its walk (`MonsterSpec.rails`): 1 for any without. */
 export const groundPace = (map: PlainsMap, m: Pick<Monster, "kind" | "x" | "z">) => {
   const rails = MONSTERS[m.kind].rails;
@@ -1283,6 +1359,8 @@ export const gaitPace = (kind: MonsterKind, id: number, now: number) => {
   if (gait === "scuttle") return gaitPhase(SCUTTLE_MS, id, now) < SCUTTLE_ON ? 1 / SCUTTLE_ON : 0;
   if (gait === "inch") return gaitPhase(INCH_MS, id, now) < INCH_ON ? 1 / INCH_ON : 0;
   if (gait === "dart") return gaitPhase(DART_MS, id, now) < DART_ON ? 1 / DART_ON : 0;
+  if (gait === "march") return gaitPhase(MARCH_MS, id, now) < MARCH_ON ? 1 / MARCH_ON : 0;
+  if (gait === "zip") return gaitPhase(ZIP_MS, id, now) < ZIP_ON ? 1 / ZIP_ON : 0;
   if (gait === "scurry") {
     const phase = gaitPhase(SCURRY_MS, id, now);
     return SCURRY_DASHES.some(([from, to]) => phase >= from && phase < to) ? 1 / SCURRY_ON : 0;
@@ -1316,6 +1394,8 @@ export const gaitLift = (kind: MonsterKind, id: number, now: number) => {
   if (gait === "float") return 0.6 + 0.4 * Math.sin(2 * Math.PI * gaitPhase(FLOAT_MS, id, now));
   // A flutter: up off the ground and bobbing quickly (the lamp moth).
   if (gait === "flutter") return 0.9 + 0.3 * Math.sin(2 * Math.PI * gaitPhase(FLUTTER_MS, id, now));
+  // A zip: it hovers, dipping a little at the end of each dart.
+  if (gait === "zip") return 0.8 + 0.2 * Math.cos(2 * Math.PI * gaitPhase(ZIP_MS, id, now));
   return gait === "inch" ? inchStretch(id, now) : 0;
 };
 
@@ -1327,6 +1407,8 @@ export const gaitTilt = (kind: MonsterKind, id: number, now: number) => {
   }
   if (gait === "wiggle") return WIGGLE_SWAY * Math.sin(2 * Math.PI * gaitPhase(WIGGLE_MS, id, now));
   if (gait === "flutter") return FLUTTER_ROCK * Math.sin(2 * Math.PI * gaitPhase(FLUTTER_MS * 2, id, now));
+  // A march: tick, tock, one side then the other each step.
+  if (gait === "march") return MARCH_ROCK * Math.sign(Math.sin(2 * Math.PI * gaitPhase(MARCH_MS * 2, id, now)));
   if (gait === "scurry") {
     const phase = gaitPhase(SCURRY_MS, id, now);
     const last = SCURRY_DASHES.at(-1)?.[1] ?? 0;
@@ -1378,6 +1460,9 @@ export const SPOILS: Record<SpoilId, { name: string }> = {
   "eel-fin": { name: "Eel fin" },
   "cricket-wing": { name: "Cricket wing" },
   "rusty-segment": { name: "Rusty segment" },
+  "brass-cog": { name: "Brass cog" },
+  "spark-coil": { name: "Spark coil" },
+  "engine-whistle": { name: "Engine whistle" },
   "vulture-talon": { name: "Vulture talon" },
 };
 export const SPOIL_NAMES = Object.fromEntries(Object.entries(SPOILS).map(([id, spoil]) => [id, spoil.name])) as Record<SpoilId, string>;
@@ -1455,6 +1540,8 @@ type MapSpec = {
   drains?: readonly Spot[];
   /** The Metro 3's sidings: rails no train runs on, where carriages stand. Drawn in the field; the rust centipede runs fast on them. */
   sidings?: readonly Track[];
+  /** The Metro 4's rails for the Runaway Engine: its loop, spurs and levers (`EngineRails`). */
+  engine?: EngineRails;
 };
 
 /**
@@ -1522,6 +1609,48 @@ const trackDown = (drawn: { at: (x: number, z: number) => Spot; layout: MapLayou
 };
 
 /**
+ * The Runaway Engine's rails (docs/plains/plans/metro.md, "The Runaway Engine"). `loop`: the corners of the middle of
+ * its track, clockwise from the north-west, which it laps and stops at. `lanes`: the loop's four sides as walkable
+ * bands, north, east, south, west. `spurs`: each from a junction on the loop's middle to a buffer stop, along its own
+ * band. `levers`: each sets the points of one spur.
+ */
+export type Spur = { junction: Spot; buffer: Spot; track: Track };
+export type EngineLever = Spot & { spur: number };
+export type EngineRails = { loop: readonly Spot[]; lanes: readonly Track[]; spurs: readonly Spur[]; levers: readonly EngineLever[] };
+
+/** A loop of track round a box of a drawn map (`x`, `z`, `w`, `d` as layouts.mjs gives it), its rails TRACK_WIDTH wide inside the box's edge. */
+const loopRails = (drawn: { at: (x: number, z: number) => Spot }, box: { x: number; z: number; w: number; d: number }) => {
+  const half = TRACK_WIDTH / 2;
+  const [west, east, north, south] = [box.x + half, box.x + box.w - half, box.z + half, box.z + box.d - half];
+  const loop = [drawn.at(west, north), drawn.at(east, north), drawn.at(east, south), drawn.at(west, south)];
+  const from = drawn.at(box.x, box.z);
+  const to = drawn.at(box.x + box.w, box.z + box.d);
+  const lanes: Track[] = [
+    { along: "x", minX: from.x, maxX: to.x, minZ: from.z, maxZ: from.z + TRACK_WIDTH },
+    { along: "z", minX: to.x - TRACK_WIDTH, maxX: to.x, minZ: from.z, maxZ: to.z },
+    { along: "x", minX: from.x, maxX: to.x, minZ: to.z - TRACK_WIDTH, maxZ: to.z },
+    { along: "z", minX: from.x, maxX: from.x + TRACK_WIDTH, minZ: from.z, maxZ: to.z },
+  ];
+  return { loop, lanes };
+};
+
+/**
+ * A spur off a loop: its band's near edge `at` (as layouts.mjs gives it), running `dir` from `from` to `to`, its
+ * buffer stop at the far end and its junction on the middle of the loop's side it leaves.
+ */
+const spurRails = (drawn: { at: (x: number, z: number) => Spot }, spur: { dir: "x" | "z"; at: number; from: number; to: number; junction: number }): Spur => {
+  const middle = spur.at + TRACK_WIDTH / 2;
+  if (spur.dir === "x") {
+    const a = drawn.at(spur.from, spur.at);
+    const b = drawn.at(spur.to, spur.at + TRACK_WIDTH);
+    return { junction: drawn.at(spur.junction, middle), buffer: drawn.at(spur.from + 0.4, middle), track: { along: "x", minX: a.x, maxX: b.x, minZ: a.z, maxZ: b.z } };
+  }
+  const a = drawn.at(spur.at, spur.from);
+  const b = drawn.at(spur.at + TRACK_WIDTH, spur.to);
+  return { junction: drawn.at(middle, spur.junction), buffer: drawn.at(middle, spur.from + 0.4), track: { along: "z", minX: a.x, maxX: b.x, minZ: a.z, maxZ: b.z } };
+};
+
+/**
  * The Metro 1, "The Sunken Platform", as docs/plains/plans/metro/layouts.mjs draws it: a platform north and south of one
  * line across the middle, a wall in two corners. You come down from The Desert 3 onto the south platform.
  */
@@ -1539,6 +1668,19 @@ const METRO_2 = drawnLayout({ round: 1, w: 34, d: 20, boxes: [[0, 16, 5, 4], [29
 // Fable on #976): 5 behind the north pair, 5 behind the south, 5 between each pair and 5 or 6 to the side walls. The
 // carriages break the ground up, so it holds a few more monsters than its area gives (`crowd`), as the plan's spacing rule wants.
 const METRO_3 = drawnLayout({ round: 1, w: 34, d: 20, crowd: 1.1, boxes: [[6, 5, 9, 2.5], [20, 5, 9, 2.5], [5, 12.5, 9, 2.5], [19, 12.5, 9, 2.5]] });
+
+/**
+ * The Metro 4, "The Terminus", as docs/plains/plans/metro/layouts.mjs draws it: the concourse in the east, through the
+ * barrier (two blocks with a 6-unit way between), a strip of platform 2.5 wide, then a loop of track round the old
+ * booking hall (solid), with a spur west and a spur north to buffer stops and a lever by each.
+ */
+const METRO_4 = drawnLayout({ round: 1, w: 34, d: 20, boxes: [[11, 7.75, 10, 4.5], [27, 0, 2, 7], [27, 13, 2, 7]] });
+const METRO_4_LOOP = loopRails(METRO_4, { x: 6.5, z: 3.5, w: 18, d: 13 });
+const METRO_4_RAILS: EngineRails = {
+  ...METRO_4_LOOP,
+  spurs: [spurRails(METRO_4, { dir: "x", at: 8.75, from: 0.6, to: 6.5, junction: 7.75 }), spurRails(METRO_4, { dir: "z", at: 14.75, from: 0.6, to: 3.5, junction: 4.75 })],
+  levers: [{ ...METRO_4.at(3.5, 5.5), spur: 0 }, { ...METRO_4.at(20.5, 1.8), spur: 1 }],
+};
 /** An oval of deep snow, `rx` across and `rz` up and down from its middle. */
 type SnowPatch = Spot & { rx: number; rz: number };
 type ShutGate = Spot & { title: string; note: string; closed: string };
@@ -2107,8 +2249,11 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     recommended: [70, 73],
     monsters: ["track-cricket", "track-cricket", "rust-centipede"],
     start: METRO_3.at(2.6, 2.5),
-    // Back west to The Metro 2. The way on east to The Metro 4 comes with it (docs/plains/plans/metro.md, "Build plan").
-    portals: [{ to: "metro2", ...METRO_3.at(0.8, 2.5), side: "W", title: "The Metro 2" }],
+    // Back west to The Metro 2, and on east to The Metro 4 from the south-east platform.
+    portals: [
+      { to: "metro2", ...METRO_3.at(0.8, 2.5), side: "W", title: "The Metro 2" },
+      { to: "metro4", ...METRO_3.at(33.2, 17.5), side: "E", title: "The Metro 4" },
+    ],
     signpost: { ...METRO_3.at(5, 3.2), quests: "metro3" },
     trees: [],
     maxKillsPerMinute: 20,
@@ -2116,6 +2261,21 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     sidings: [trackAcross(METRO_3, 5), trackAcross(METRO_3, 12.5)],
     // Two on each wide platform, none on the rails (the plan's (31, 6.5) is on the north siding as built).
     drains: [METRO_3.at(12, 2.5), METRO_3.at(25, 2.5), METRO_3.at(8, 17.5), METRO_3.at(24, 17)],
+  },
+  metro4: {
+    title: "The Metro 4",
+    layout: METRO_4.layout,
+    recommended: [73, 75],
+    monsters: ["rust-centipede", "rust-centipede", "rust-centipede", "clockwork-porter", "clockwork-porter", "fuse-sprite"],
+    start: METRO_4.at(31.5, 10),
+    // A dead end: the way back is through the concourse's gate in the east (layouts.mjs).
+    portals: [{ to: "metro3", ...METRO_4.at(33.2, 10), side: "E", title: "The Metro 3" }],
+    signpost: { ...METRO_4.at(30.6, 7.2), quests: "metro4" },
+    trees: [],
+    maxKillsPerMinute: 20,
+    // No trains: the boss is the train.
+    engine: METRO_4_RAILS,
+    boss: { kind: RUNAWAY_ENGINE_KIND, banner: RUNAWAY_ENGINE_BANNER, drops: RUNAWAY_ENGINE_DROPS, dropChance: BOSS_DROP_CHANCE, weaponLevel: 70, at: METRO_4.at(15.5, 4.75), prize: ENGINEERS_PLATE_PRIZE },
   },
 };
 
@@ -2236,6 +2396,8 @@ export type Fighter = {
   portalSince: number | null;
   /** A monster's push put it where it stands, and it hasn't moved itself since: a gate there doesn't count down (`standOnPortal`). */
   shoved: boolean;
+  /** The Metro 4: the lever it stands on and since when (`throwLevers`); a push onto one never starts it, as at a gate. */
+  leverSince?: { n: number; at: number };
   dead: boolean;
   gear: Equipped;
   reportsTouch: boolean;
@@ -2359,6 +2521,13 @@ export type Monster = {
   /** When it next blinks (`MonsterSpec.blinks`), and when it last did: phones fade it out and in round that. */
   nextBlinkAt?: number;
   blinkAt?: number;
+  /** How many moves it has made (`MonsterSpec.windsDown`, the clockwork porter). The room's own. */
+  wound?: number;
+  /**
+   * The Runaway Engine on its rails (`runEngine`), the room's own: how far it is round its loop clockwise from the first
+   * corner, until when it stands at a corner, and the spur it is out on, how far along and whether it is backing out.
+   */
+  rail?: { along: number; stopUntil: number; spur?: { n: number; out: number; back: boolean } };
 };
 
 export const pinned = (m: Pick<Monster, "pinnedUntil">, now: number) => m.pinnedUntil !== undefined && now < m.pinnedUntil;
@@ -2399,6 +2568,12 @@ export type FieldEvent =
   | { kind: "hurt"; fighter: string; damage: number; blocked?: number; /** A scorpion's poison, not a hit: phones show it green. */ poison?: true; /** A train's, on The Metro: it took TRAIN_HURT_SHARE and threw you off the line. */ train?: true }
   /** A train ran a monster over (The Metro): TRAIN_MONSTER_SHARE of its most HP, by nobody; `left` is what it has after. */
   | { kind: "run-over"; monster: number; damage: number; x: number; z: number; left: number }
+  /** A lever on The Metro 4 thrown: its spur's points are set for POINTS_SET_MS. */
+  | { kind: "lever"; lever: number; by: string }
+  /** The Runaway Engine hit a buffer stop: dazed, it takes ENGINE_DAZED_TAKES of a hit for BUFFER_DAZE_MS. */
+  | { kind: "buffer"; monster: number; x: number; z: number }
+  /** A fuse sprite's shock jumped from the one it hurt to another near them (`MonsterSpec.arcs`). */
+  | { kind: "arc"; monster: number; from: string; to: string }
   /** `to` and `wait`: where the lethal hit's knockback ends and its hit-stop, so phones play it before the fade (added 5 Dec; older rooms leave them out). */
   | { kind: "kill"; monster: number; monsterKind: MonsterKind; x: number; z: number; exp: Record<string, number>; to?: Spot; wait?: number }
   | { kind: "spoil"; item: SpoilId; to: string; x: number; z: number }
@@ -2437,7 +2612,11 @@ export type Field = {
   trains?: Train[];
   /** The Metro's drains, by their place in `MapSpec.drains`: when each one's eel comes back, null while it is out. */
   drainEels?: (number | null)[];
+  /** The Metro 4's levers, by their place in `EngineRails.levers`: until when its points are set, and when it can be thrown again. */
+  levers?: Lever[];
 };
+
+export type Lever = { setUntil: number | null; readyAt: number };
 
 export type Train = { at: number; struck?: true };
 
@@ -3048,6 +3227,8 @@ export const newField = (map: PlainsMap, now: number, seed: number): Field => {
   }
   const drains = PLAINS[map].drains;
   if (drains) field.drainEels = drains.map(() => now);
+  const engine = PLAINS[map].engine;
+  if (engine) field.levers = engine.levers.map(() => ({ setUntil: null, readyAt: now }));
   return field;
 };
 
@@ -3492,7 +3673,11 @@ const rallyPack = (field: Field, leader: Monster, fighter: string) => {
 const strike = (field: Field, f: Fighter, target: Monster, struck: number, aimed: Push, events: FieldEvent[], skill?: CastSkill, crit = false, from?: Spot, seenAt = field.now - f.rewind) => {
   const spec = MONSTERS[target.kind];
   const shell = shellTakes(target, from ?? f);
-  const damage = shell ? Math.max(1, Math.round(struck * (1 - SHELL_TAKES))) : struck;
+  const shelled = shell ? Math.max(1, Math.round(struck * (1 - SHELL_TAKES))) : struck;
+  // The Runaway Engine running takes a quarter, standing all, dazed at a buffer twice (`engineTakes`); drawn as a shell's while it runs.
+  const engine = spec.engine === true;
+  const damage = engine ? Math.max(1, Math.round(shelled * engineTakes(target, field.now))) : shelled;
+  const armoured = shell || (engine && engineTakes(target, field.now) < 1);
   const push = hitPush(aimed, f.level, target.kind, damage, skill);
   // A steady boss (the Giant Monkey, the Giant Bull) is never stunned or pushed by a hit, as a monster mid-move isn't.
   const stomping = (target.stompAt !== undefined && target.stompAt !== null) || moving(target) || spec.steady === true;
@@ -3526,7 +3711,7 @@ const strike = (field: Field, f: Fighter, target: Monster, struck: number, aimed
     delete target.hunting;
     if (starts) rallyPack(field, target, f.id);
   }
-  events.push({ kind: "hit", monster: target.id, by: f.id, damage, x: target.x, z: target.z, at: field.now, ...(skill ? { skill } : {}), left: Math.max(0, target.hp), ...(crit ? { crit: true } : {}), ...(shell ? { shell: true } : {}), ...(from ? { from: { x: from.x, z: from.z } } : {}) });
+  events.push({ kind: "hit", monster: target.id, by: f.id, damage, x: target.x, z: target.z, at: field.now, ...(skill ? { skill } : {}), left: Math.max(0, target.hp), ...(crit ? { crit: true } : {}), ...(armoured ? { shell: true } : {}), ...(from ? { from: { x: from.x, z: from.z } } : {}) });
   if (target.hp > 0) return dealt;
   slay(field, target, f.id, push, events);
   return dealt;
@@ -3887,6 +4072,192 @@ export const trainsSeen = (field: Pick<Field, "trains" | "now">): Record<string,
   if (!field.trains) return null;
   const seen = field.trains.flatMap((train, i) => (field.now >= train.at - TRAIN_WARN_MS ? [[String(i), train.at] as const] : []));
   return seen.length > 0 ? Object.fromEntries(seen) : null;
+};
+
+/** The Runaway Engine's pace round its loop and backing out of a spur, in units a second. */
+export const ENGINE_SPEED = 3.25;
+const ENGINE_BACK_SPEED = 2;
+/** How long it stands at each corner: its vent (its stomp, 1.2 s), then a moment standing still. */
+export const CORNER_STOP_MS = 2500;
+/** How long a buffer stop dazes it, when it takes ENGINE_DAZED_TAKES of a hit. */
+export const BUFFER_DAZE_MS = 4000;
+export const ENGINE_RUNNING_TAKES = 0.25;
+export const ENGINE_DAZED_TAKES = 2;
+/** Half its length: anyone in its lane this near its middle, along its way, is run over. */
+const ENGINE_HALF = 1.7;
+/** How far from its lever's middle you stand on it, how long you stand to throw it, how long its points stay set, and when it can be thrown again. */
+export const LEVER_REACH = 0.8;
+export const LEVER_STAND_MS = 500;
+export const POINTS_SET_MS = 5000;
+export const LEVER_GAP_MS = 10_000;
+
+/** What share of a hit the Runaway Engine takes: twice dazed at a buffer, a quarter running, all of it standing. */
+export const engineTakes = (m: Pick<Monster, "moving" | "dazedUntil">, now: number) => (dazed(m, now) ? ENGINE_DAZED_TAKES : m.moving ? ENGINE_RUNNING_TAKES : 1);
+
+const sides = (loop: readonly Spot[]) => loop.map((from, i) => ({ from, to: loop[(i + 1) % loop.length], length: Math.hypot(loop[(i + 1) % loop.length].x - from.x, loop[(i + 1) % loop.length].z - from.z) }));
+export const loopLength = (loop: readonly Spot[]) => sides(loop).reduce((sum, side) => sum + side.length, 0);
+/** How far round the loop each corner is, clockwise from the first. */
+export const cornerAlongs = (loop: readonly Spot[]) => {
+  const out: number[] = [];
+  let sum = 0;
+  for (const side of sides(loop)) {
+    out.push(sum);
+    sum += side.length;
+  }
+  return out;
+};
+/** The spot `along` round the loop, the side it is on and the way it faces there. */
+export const onLoop = (loop: readonly Spot[], along: number) => {
+  const all = sides(loop);
+  const total = loopLength(loop);
+  let left = ((along % total) + total) % total;
+  let i = 0;
+  while (i < all.length - 1 && left > all[i].length) left -= all[i++].length;
+  const side = all[i];
+  const t = side.length > 0 ? Math.min(1, left / side.length) : 0;
+  return { spot: { x: side.from.x + (side.to.x - side.from.x) * t, z: side.from.z + (side.to.z - side.from.z) * t }, side: i, heading: Math.atan2(side.to.x - side.from.x, side.to.z - side.from.z) };
+};
+/** How far round the loop the point of it nearest `p` is. */
+export const alongOf = (loop: readonly Spot[], p: Spot) => {
+  let best = { along: 0, off: Number.POSITIVE_INFINITY };
+  let sum = 0;
+  for (const side of sides(loop)) {
+    const t = side.length > 0 ? clamp(((p.x - side.from.x) * (side.to.x - side.from.x) + (p.z - side.from.z) * (side.to.z - side.from.z)) / (side.length * side.length), 0, 1) : 0;
+    const off = Math.hypot(side.from.x + (side.to.x - side.from.x) * t - p.x, side.from.z + (side.to.z - side.from.z) * t - p.z);
+    if (off < best.off) best = { along: sum + t * side.length, off };
+    sum += side.length;
+  }
+  return best.along;
+};
+/** Where the Runaway Engine is on its rails: its spot, the way it faces and the band it is on (to throw anyone in it off). */
+const engineAt = (rails: EngineRails, rail: NonNullable<Monster["rail"]>) => {
+  if (rail.spur) {
+    const spur = rails.spurs[rail.spur.n];
+    const length = Math.hypot(spur.buffer.x - spur.junction.x, spur.buffer.z - spur.junction.z);
+    const t = length > 0 ? rail.spur.out / length : 0;
+    return { spot: { x: spur.junction.x + (spur.buffer.x - spur.junction.x) * t, z: spur.junction.z + (spur.buffer.z - spur.junction.z) * t }, heading: Math.atan2(spur.buffer.x - spur.junction.x, spur.buffer.z - spur.junction.z), lane: spur.track, length };
+  }
+  const at = onLoop(rails.loop, rail.along);
+  return { spot: at.spot, heading: at.heading, lane: rails.lanes[at.side], length: 0 };
+};
+
+/** The levers whose points are set now, and until when: phones draw the lever thrown and its spur's lane red. Null on a map without. */
+export const leversSeen = (field: Pick<Field, "levers" | "now">): Record<string, number> | null => {
+  if (!field.levers) return null;
+  const set = Object.fromEntries(field.levers.flatMap((lever, n) => (lever.setUntil !== null && field.now < lever.setUntil ? [[String(n), lever.setUntil]] : [])));
+  return Object.keys(set).length > 0 ? set : null;
+};
+
+/**
+ * A lever is thrown by standing on it for LEVER_STAND_MS, having walked there yourself: a push onto it never starts
+ * the wait, as at a gate. Thrown, its spur's points are set for POINTS_SET_MS or until the engine takes them, and it
+ * can't be thrown again for LEVER_GAP_MS (docs/plains/plans/metro.md, "The Runaway Engine").
+ */
+const throwLevers = (field: Field, events: FieldEvent[]) => {
+  const rails = PLAINS[field.map].engine;
+  if (!rails || !field.levers) return;
+  for (const lever of field.levers) if (lever.setUntil !== null && field.now >= lever.setUntil) lever.setUntil = null;
+  for (const f of Object.values(field.fighters)) {
+    const n = f.dead || f.away ? -1 : rails.levers.findIndex((l) => Math.hypot(f.x - l.x, f.z - l.z) <= LEVER_REACH);
+    if (n < 0 || (f.leverSince?.n !== n && f.shoved)) {
+      delete f.leverSince;
+      continue;
+    }
+    if (f.leverSince?.n !== n) f.leverSince = { n, at: field.now };
+    const lever = field.levers[n];
+    if (field.now - f.leverSince.at < LEVER_STAND_MS || field.now < lever.readyAt) continue;
+    lever.setUntil = field.now + POINTS_SET_MS;
+    lever.readyAt = field.now + LEVER_GAP_MS;
+    events.push({ kind: "lever", lever: n, by: f.id });
+  }
+};
+
+/** Anyone in the Runaway Engine's band near its middle is run over: its touch, thrown off the band (guards as a stomp's). */
+const runOver = (field: Field, m: Monster, lane: Track, heading: number, events: FieldEvent[]) => {
+  const ux = Math.sin(heading);
+  const uz = Math.cos(heading);
+  for (const f of Object.values(field.fighters)) {
+    if (f.dead || f.away || field.now < f.guardUntil || isSafe(f, field.now) || !fightsWith(f, m) || !inLane(lane, f)) continue;
+    if (Math.abs((f.x - m.x) * ux + (f.z - m.z) * uz) > ENGINE_HALF) continue;
+    hurtWith(field, f, m, touchRoll(f, m), KNOCKBACK, events);
+    if (!f.dead && f.push) f.push = { ...throwOff(lane, f, field.map), shoved: true };
+  }
+};
+
+/**
+ * The Runaway Engine (docs/plains/plans/metro.md, "The Runaway Engine"): it laps its loop clockwise at ENGINE_SPEED and
+ * stands CORNER_STOP_MS at each corner, venting (its stomp) as it stops. A junction whose lever is set takes it out
+ * along that spur to the buffer stop, where it is dazed for BUFFER_DAZE_MS; then it backs out and goes on round. Running
+ * (out or back) it runs over anyone in its band near it. Standing or running, it throws coal (its `move`) at anyone in
+ * reach, every 3 to 6 s.
+ */
+const runEngine = (field: Field, m: Monster, dt: number, events: FieldEvent[]) => {
+  const rails = PLAINS[field.map].engine;
+  if (!rails) return;
+  const rail = (m.rail ??= { along: alongOf(rails.loop, m), stopUntil: 0 });
+  const was = engineAt(rails, rail);
+  m.moving = false;
+  if (!spawning(field, m) && !dazed(m, field.now) && field.now >= rail.stopUntil && (m.stompAt === undefined || m.stompAt === null)) {
+    m.moving = true;
+    const spur = rail.spur;
+    if (spur && !spur.back) {
+      spur.out = Math.min(was.length, spur.out + ENGINE_SPEED * dt);
+      if (spur.out >= was.length) {
+        spur.back = true;
+        m.moving = false;
+        m.dazedUntil = field.now + BUFFER_DAZE_MS;
+        const at = engineAt(rails, rail).spot;
+        events.push({ kind: "buffer", monster: m.id, x: round2(at.x), z: round2(at.z) });
+      }
+    } else if (spur) {
+      spur.out = Math.max(0, spur.out - ENGINE_BACK_SPEED * dt);
+      if (spur.out <= 0) delete rail.spur;
+    } else {
+      const total = loopLength(rails.loop);
+      const from = rail.along;
+      const to = from + ENGINE_SPEED * dt;
+      // The first corner or set junction it reaches this step, if any: a mark at or before `from` was this lap's or done.
+      const ahead = (mark: number) => {
+        const next = mark > from ? mark : mark + total;
+        return next <= to ? next : null;
+      };
+      const corner = Math.min(...cornerAlongs(rails.loop).map((c) => ahead(c) ?? Number.POSITIVE_INFINITY));
+      const set = (n: number) => rails.levers.some((lever, i) => lever.spur === n && field.now < (field.levers?.[i]?.setUntil ?? 0));
+      // Junctions are far apart, so at most one is passed in a step.
+      const junction = rails.spurs.map((s, n) => ({ n, at: ahead(alongOf(rails.loop, s.junction)) })).find((j): j is { n: number; at: number } => j.at !== null && set(j.n));
+      if (junction && junction.at < corner) {
+        rail.along = junction.at % total;
+        rail.spur = { n: junction.n, out: 0, back: false };
+        // The points take it: they go back once it is through.
+        for (const [i, lever] of rails.levers.entries()) if (lever.spur === junction.n && field.levers?.[i]) field.levers[i].setUntil = null;
+      } else if (corner < Number.POSITIVE_INFINITY) {
+        rail.along = corner % total;
+        rail.stopUntil = field.now + CORNER_STOP_MS;
+        m.stompAt = field.now;
+        m.moving = false;
+      } else rail.along = to % total;
+    }
+  }
+  const now = engineAt(rails, rail);
+  m.x = now.spot.x;
+  m.z = now.spot.z;
+  // Backing out of a spur, it still faces the buffer stop.
+  m.heading = now.heading;
+  if (m.moving) runOver(field, m, now.lane, now.heading, events);
+  // Coal at anyone in reach, when it isn't dazed or already throwing.
+  if (m.move || dazed(m, field.now) || spawning(field, m) || field.now < (m.nextMoveAt ?? 0)) return;
+  const target = Object.values(field.fighters)
+    .filter((f) => !f.dead && !f.away && fightsWith(f, m))
+    .map((f) => ({ f, distance: Math.hypot(f.x - m.x, f.z - m.z) }))
+    .sort((a, b) => a.distance - b.distance)
+    .find(({ f, distance }) => pickMove(m, f, distance, field.now, field.map) !== undefined);
+  if (!target) return;
+  const coal = pickMove(m, target.f, target.distance, field.now, field.map);
+  if (!coal) return;
+  const running = m.moving;
+  startMove(field, m, coal, target.f);
+  m.heading = now.heading;
+  m.moving = running;
 };
 
 const landSwing = (field: Field, f: Fighter, events: FieldEvent[]) => {
@@ -4268,6 +4639,8 @@ const loseChasers = (field: Field, f: Fighter, until: number) => {
  * is stunned for `boss` of that: Stunning Charge never stuns one, Charge for half as long.
  */
 const daze = (field: Field, m: Monster, ms: number, boss = 0) => {
+  // Only a buffer stop dazes the Runaway Engine: a skill's daze would be its double damage for nothing.
+  if (MONSTERS[m.kind].engine) return;
   const lasts = isBossKind(m.kind) ? Math.round(ms * boss) : ms;
   if (lasts <= 0 || !field.monsters.includes(m)) return;
   m.dazedUntil = Math.max(m.dazedUntil ?? 0, field.now + lasts);
@@ -4844,6 +5217,15 @@ const hurt = (field: Field, f: Fighter, m: Monster, events: FieldEvent[]) => {
   hurtWith(field, f, m, touchRoll(f, m), KNOCKBACK, events);
   const poison = MONSTERS[m.kind].poison;
   if (poison && !f.dead) f.poison = { monster: m.id, kind: m.kind, left: poison.ticks, next: field.now + poison.everyMs };
+  // A fuse sprite's shock jumps to everyone near the one it hurt, knocking them out from them.
+  const arcs = MONSTERS[m.kind].arcs;
+  if (!arcs) return;
+  for (const o of Object.values(field.fighters)) {
+    if (o === f || o.dead || o.away || field.now < o.guardUntil || isSafe(o, field.now) || !fightsWith(o, m)) continue;
+    if (Math.hypot(o.x - f.x, o.z - f.z) > arcs) continue;
+    events.push({ kind: "arc", monster: m.id, from: f.id, to: o.id });
+    hurtWith(field, o, m, touchRoll(o, m), KNOCKBACK, events, f);
+  }
 };
 
 const poisonRoll = (fighter: Pick<Fighter, "id" | "level">, poisoned: Poisoned) => {
@@ -4915,11 +5297,12 @@ const touches = (field: Field, events: FieldEvent[]) => {
       continue;
     }
     // A pale newt asleep in the light fights only once hit: walking into it doesn't hurt (CodeRabbit on #938).
-    if (reported && !spawning(field, reported) && !moving(reported) && !dazed(reported, field.now) && !reported.asleep && touchedLately(field, f, reported)) {
+    if (reported && !MONSTERS[reported.kind].engine && !spawning(field, reported) && !moving(reported) && !dazed(reported, field.now) && !reported.asleep && touchedLately(field, f, reported)) {
       hurt(field, f, reported, events);
       continue;
     }
-    const near = field.monsters.find((m) => !spawning(field, m) && !moving(m) && !dazed(m, field.now) && !m.asleep && !outOfReach(m, field.now) && hittable(field, f, m) && Math.hypot(f.x - m.x, f.z - m.z) < TOUCH_RANGE);
+    // The Runaway Engine hurts by running you over (`runOver`), not by touch.
+    const near = field.monsters.find((m) => !MONSTERS[m.kind].engine && !spawning(field, m) && !moving(m) && !dazed(m, field.now) && !m.asleep && !outOfReach(m, field.now) && hittable(field, f, m) && Math.hypot(f.x - m.x, f.z - m.z) < TOUCH_RANGE);
     if (!near) {
       f.contactSince = null;
       continue;
@@ -4971,6 +5354,16 @@ const trample = (field: Field, m: Monster, from: Spot, move: Move, spec: MoveSpe
 const restAfterMove = (field: Field, m: Monster, gap: Gap) => {
   m.move = null;
   m.nextMoveAt = field.now + gapAfter(gap, m.id, field.now);
+  // The clockwork porter winds down after every third move: it stands still and harmless, dazed, the time to hit it.
+  const winds = MONSTERS[m.kind].windsDown;
+  if (winds) {
+    m.wound = (m.wound ?? 0) + 1;
+    if (m.wound % winds.every === 0) {
+      m.dazedUntil = field.now + winds.ms;
+      m.stunUntil = Math.max(m.stunUntil, m.dazedUntil);
+      m.nextMoveAt = Math.max(m.nextMoveAt, m.dazedUntil);
+    }
+  }
   if (MONSTERS[m.kind].stomp && MONSTERS[m.kind].moves) m.nextStompAt = Math.max(m.nextStompAt ?? 0, m.nextMoveAt);
 };
 
@@ -5590,7 +5983,9 @@ const moveMonster = (field: Field, m: Monster, dt: number, events: FieldEvent[])
   }
   const current = m.move ? moveSpecOf(m.kind, m.move.kind) : undefined;
   if (current && m.move) {
-    if (current.kind === "throw") closeIn(field, m, target, dt);
+    // The Runaway Engine keeps to its rails while its coal flies; anything else throwing comes on.
+    if (spec.engine) runEngine(field, m, dt, events);
+    else if (current.kind === "throw") closeIn(field, m, target, dt);
     stepMove(field, m, m.move, current, events);
     return;
   }
@@ -5621,6 +6016,10 @@ const moveMonster = (field: Field, m: Monster, dt: number, events: FieldEvent[])
       m.nextStompAt = field.now + gapAfter(stomp.gapMs, m.id, field.now);
       if (spec.moves) m.nextMoveAt = Math.max(m.nextMoveAt ?? 0, m.nextStompAt);
     }
+    return;
+  }
+  if (spec.engine) {
+    runEngine(field, m, dt, events);
     return;
   }
   if (slide(m, dt, field.map)) {
@@ -5814,6 +6213,7 @@ const tick = (field: Field, dt: number, events: FieldEvent[]) => {
   // eel off its grate after its own step (CodeRabbit on #975).
   for (const m of field.monsters) if (MONSTERS[m.kind].drain) outOfItsGrate(field, m);
   for (const f of Object.values(field.fighters)) if (!f.dead && !f.away) standOnPortal(field, f, events);
+  throwLevers(field, events);
   keepTrail(field);
 };
 
@@ -6043,6 +6443,9 @@ export const QUESTS = {
   "leap-of-faith": { title: "Leap of faith", map: "metro3", goal: { "track-cricket": 10, "rust-centipede": 5 }, coins: 14 },
   "off-the-rails": { title: "Off the rails", map: "metro3", goal: { "track-cricket": 20, "rust-centipede": 10 }, coins: 14, after: "leap-of-faith" },
   "shunting-yard": { title: "Shunting yard", map: "metro3", goal: { "track-cricket": 32, "rust-centipede": 16 }, coins: 14, after: "off-the-rails" },
+  "lost-luggage": { title: "Lost luggage", map: "metro4", goal: { "rust-centipede": 10, "clockwork-porter": 6, "fuse-sprite": 3 }, coins: 15 },
+  "blown-fuse": { title: "Blown fuse", map: "metro4", goal: { "rust-centipede": 20, "clockwork-porter": 12, "fuse-sprite": 6 }, coins: 15, after: "lost-luggage" },
+  "end-of-the-road": { title: "End of the road", map: "metro4", goal: { "rust-centipede": 32, "clockwork-porter": 20, "fuse-sprite": 10 }, coins: 15, after: "blown-fuse" },
   // Three kinds: today's totals (15, 30, 48) in the map's own mix, three of the easiest to one of the hardest; the
   // coins are The Desert 2's and 3's beside them (docs/plains/plans/caverns.md, "What you win").
   molehills: { title: "Molehills", map: "caverns2", goal: { "glow-worm": 8, mole: 5, "pale-newt": 2 }, coins: 5 },

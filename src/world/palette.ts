@@ -890,8 +890,8 @@ export const plains = {
   /** A hit a shell took some of (the crystal crab, the boulder bug curled up). */
   shellHit: "#B7BCC6",
   grip: "#5E3A26",
-  /** Leather, bronze, iron, steel, mithril (Lv. 15), gilded (Lv. 20), runed (Lv. 30), obsidian (Lv. 40), dragonscale (Lv. 50), sunforged (Lv. 60), crystal (the Crystal helmet, Lv. 65: a pale cyan), railsteel (Lv. 70: a blued steel). */
-  tierMetal: ["#8A5A3A", "#B87333", "#8C969E", "#D6DEE4", "#8FD3E8", "#E8B83A", "#8A5FD1", "#4A4360", "#C0453A", "#F2B632", "#BFF4F7", "#4F6F8F"],
+  /** Leather, bronze, iron, steel, mithril (Lv. 15), gilded (Lv. 20), runed (Lv. 30), obsidian (Lv. 40), dragonscale (Lv. 50), sunforged (Lv. 60), crystal (the Crystal helmet, Lv. 65: a pale cyan), railsteel (Lv. 70: a blued steel), engineer's (the Engineer's plate, Lv. 75: a soot-black iron). */
+  tierMetal: ["#8A5A3A", "#B87333", "#8C969E", "#D6DEE4", "#8FD3E8", "#E8B83A", "#8A5FD1", "#4A4360", "#C0453A", "#F2B632", "#BFF4F7", "#4F6F8F", "#2B2724"],
   tunic: "#B89B72",
   blades: [
     { blade: "#D9E6EE", guard: "#8A5A3A" },
@@ -997,6 +997,8 @@ export const plains = {
   signalGreen: "#5FD068",
   signalRed: "#FF4B3E",
   signalPost: "#2E3340",
+  /** A Metro 4 lever's knob while its points aren't set. */
+  leverKnob: "#E8B83A",
   bossBannerBg: "rgba(24, 34, 30, 0.88)",
   bossBannerRim: "#F6D365",
   bossDot: "#F6D365",

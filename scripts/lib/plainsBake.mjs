@@ -34,7 +34,7 @@ async function fieldHashes(page) {
     const region = map.replace(/\d+$/, "");
     const name = "field-" + (map === "cavecamp" ? "cave-camp" : map.replace(/(\d+)$/, "-$1")) + ".jpg";
     const grade = grades[region];
-    const mask = grade?.[0] ?? ({ metro1: "station", metro2: "junction", metro3: "depot" })[map];
+    const mask = grade?.[0] ?? ({ metro1: "station", metro2: "junction", metro3: "depot", metro4: "terminus" })[map];
     const art = field.layout.art;
     const plants = hasMeadow(map) ? plantsOn(art).filter((p, i) => bakedPlant(map, i) && !isBlocked(field.layout, p)) : [];
     if (plants.length && !grade) throw new Error("Missing meadow palette for " + map);
