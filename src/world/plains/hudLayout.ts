@@ -89,7 +89,10 @@ export const SHOP_EDGE = 10;
  */
 export const minimapLayout = (screenWidth: number, { left, top }: { left: number; top: number }, buttons: ButtonRow, setting: "big" | "small", art: MapBox) => {
   const right = Math.min(buttons.left - MINIMAP_GAP, screenWidth / 2);
-  const width = Math.max(0, Math.min(setting === "small" ? 150 : 220, right - left));
+  // Give chat its full width while the large board can still exceed its old 176 pt size.
+  const besideLimit = buttons.left - left - 2 * CHAT_GAP - CHAT_MIN_WIDTH;
+  const large = besideLimit >= 184 ? Math.min(220, besideLimit) : 220;
+  const width = Math.max(0, Math.min(setting === "small" ? 150 : large, right - left));
   const height = width * (art.maxZ - art.minZ) * TILT / (art.maxX - art.minX);
   const bottom = top + height + MINIMAP_GAP + MAP_NAME_HEIGHT;
   const from = left + width + CHAT_GAP;

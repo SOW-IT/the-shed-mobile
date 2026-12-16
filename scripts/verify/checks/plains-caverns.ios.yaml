@@ -119,6 +119,10 @@ appId: au.org.sow.theshed
 # right), each inside the safe area. The field after the X, and the Garden at the end, prove it closed.
 - tapOn:
     point: "90%, 19%"
+- extendedWaitUntil:
+    visible:
+      id: world-map-window
+    timeout: 10000
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: "${OUT}/check-plains-caverns-world-map-sideways"

@@ -137,15 +137,23 @@ try {
   await expect(watching, `${MAP}'s badge goes from ${before} to ${before + 1} when someone arrives`, countBecomes(watching, MAP, before + 1));
   await watching.screenshot({ path: `${OUT}/world-map-counts-1-arrived.png` });
 
-  // The 900 × 430 page has no safe insets. Measure the board itself, excluding its label.
-  const corner = await going.getByTestId("plains-minimap-me").evaluate((dot) => {
-    const board = dot.parentElement.getBoundingClientRect();
-    const chat = document.querySelector('[data-testid="plains-chat"]').getBoundingClientRect();
-    const buttons = document.querySelector('[data-testid="plains-chat-open"]').getBoundingClientRect();
-    return { x: board.left, y: board.top, width: board.width, clear: board.right <= chat.left && chat.right <= buttons.left };
-  });
-  await expect(going, `the 220 px minimap meets the top and left edges (got ${corner.width} at ${corner.x}, ${corner.y})`, corner.x === 0 && corner.y === 0 && corner.width === 220);
-  await expect(going, "chat fits between the minimap and the buttons", corner.clear);
+  // Let the HUD finish resizing before measuring the board and the actual chat gap.
+  for (const [width, expected] of [[622, 184], [650, 212], [900, 220]]) {
+    await going.setViewportSize({ width, height: 430 });
+    await going.waitForFunction((stageWidth) => {
+      const buttons = document.querySelector('[data-testid="plains-chat-open"]');
+      return buttons && Math.abs(buttons.getBoundingClientRect().left - (stageWidth - 214)) < 1;
+    }, width);
+    const corner = await going.getByTestId("plains-minimap-board").evaluate((element) => {
+      const board = element.getBoundingClientRect();
+      const chat = document.querySelector('[data-testid="plains-chat"]').getBoundingClientRect();
+      const buttons = document.querySelector('[data-testid="plains-chat-open"]').getBoundingClientRect();
+      return { x: board.left, y: board.top, width: board.width, clear: board.right <= chat.left && chat.right <= buttons.left };
+    });
+    await expect(going, `at ${width} px the ${expected} px board meets both edges (got ${corner.width} at ${corner.x}, ${corner.y})`,
+      Math.abs(corner.x) < 1 && Math.abs(corner.y) < 1 && Math.abs(corner.width - expected) < 1);
+    await expect(going, `at ${width} px chat fits between the minimap and the buttons`, corner.clear);
+  }
   await going.screenshot({ path: `${OUT}/world-map-counts-minimap.png` });
   // A tap here missed the old map, which started 8 px in and 14 px down.
   await going.mouse.click(4, 4);

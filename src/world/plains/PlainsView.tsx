@@ -111,7 +111,6 @@ const LABEL_MS = 1500;
 const TOP_BUTTONS = 4;
 /** How many tiles off an overlay starts to fade as you (or a snail) come near it. */
 const OVERLAY_NEAR = 1.5;
-const AnimatedPressable = Reanimated.createAnimatedComponent(Pressable);
 /** How far up from the bottom edge the HP and EXP bars reach: the camera keeps the player above them. */
 const CORPSE_MS = 700;
 const MONSTER_REACH = 1;
@@ -2434,8 +2433,8 @@ const Minimap = ({ frames, stage, bottomClear, map, box, onPress }: { frames: Fr
   const shutDot = shut ? minimapDot(k, art, shut.x, shut.z) : null;
   if (!joined) return null;
   return (
-    <AnimatedPressable style={[styles.minimapRow, { top, left, width: artWidth }, faded]} accessibilityRole="button" accessibilityLabel="World map" onPress={onPress} testID="plains-minimap">
-      <View style={[styles.minimap, { width: artWidth, height: artHeight }]}>
+    <Reanimated.View pointerEvents="box-none" style={[styles.minimapRow, { top, left, width: artWidth }, faded]} testID="plains-minimap">
+      <Pressable style={[styles.minimap, { width: artWidth, height: artHeight }]} accessibilityRole="button" accessibilityLabel="World map" onPress={onPress} testID="plains-minimap-board">
         <Image source={FIELD_ART[map]} style={{ position: "absolute", left: 0, top: 0, width: artWidth, height: artHeight }} />
         <Reanimated.View style={[styles.minimapView, sight]} />
         {PLAINS[map].portals.map((p) => {
@@ -2453,14 +2452,14 @@ const Minimap = ({ frames, stage, bottomClear, map, box, onPress }: { frames: Fr
           <MinimapDot key={id} dots={dots} group="others" id={id} look={styles.dotOther} half={4} />
         ))}
         <MinimapDot dots={dots} group="me" id="" look={styles.dotMe} half={5} testID="plains-minimap-me" />
-      </View>
-      <View style={styles.mapName}>
+      </Pressable>
+      <View pointerEvents="none" style={styles.mapName}>
         <Text style={styles.mapNameText} numberOfLines={1}>
           {PLAINS[map].title}
         </Text>
         <Text style={styles.mapLevel}>{recommendedLabel(map)}</Text>
       </View>
-    </AnimatedPressable>
+    </Reanimated.View>
   );
 };
 

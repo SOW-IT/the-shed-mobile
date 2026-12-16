@@ -68,6 +68,17 @@ describe("the minimap and chat", () => {
     }
   });
 
+  test("chat stays beside a flexible large board on phone browsers", () => {
+    for (const [width, expected] of [[622, 184], [650, 212], [657, 219], [658, 220]]) {
+      const row = buttons(width);
+      const { mapBox, chat } = minimapLayout(width, { left: 0, top: 0 }, row, "big", art);
+      expect(mapBox.width).toBe(expected);
+      expect(chat.width).toBe(200);
+      expect(chat.left).toBeGreaterThan(mapBox.width);
+      expect(chat.left + chat.width).toBeLessThan(row.left);
+    }
+  });
+
   test("on narrow screens the map clears the buttons and chat starts below the name", () => {
     const insets = { left: 0, top: 48 };
     for (const width of [320, 375, 390, 430, 568]) {
