@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.170] - 2026-12-17
+
+### Fixed
+- On the web, the World map no longer zooms in when you tap one place and then, quickly, another far off: only two taps in the same spot are a double tap.
+
 ## [2.17.169] - 2026-12-17
 
 ### Changed
