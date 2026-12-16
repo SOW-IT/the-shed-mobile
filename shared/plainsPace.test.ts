@@ -141,10 +141,10 @@ describe("the levelling pace, hunting on the right map", () => {
     expect(total(DESERT_FROM, DESERT_TO) / 60).toBeLessThan(12);
   });
 
-  test("Lv. 65 to 75 is hunted on The Metro 1 to Lv. 67, The Metro 2 to Lv. 70, then The Metro 3 until The Metro 4 comes: about 10 hours, each level at most 3% quicker and 10% longer than the last (Daniel, 15 Dec: \"go for it\"; docs/plains/plans/metro.md, \"Picked\" 6)", () => {
-    expect([TOP_BAND, MAX_LEVEL]).toEqual([73, 75]);
+  test("Lv. 65 to 75 is hunted on The Metro 1 to Lv. 67, The Metro 2 to Lv. 70, The Metro 3 to Lv. 73 and The Metro 4 to the cap: about 10 hours, each level at most 3% quicker and 10% longer than the last (Daniel, 15 Dec: \"go for it\"; docs/plains/plans/metro.md, \"Picked\" 6)", () => {
+    expect([TOP_BAND, MAX_LEVEL]).toEqual([75, 75]);
     for (let level = DESERT_TO; level < MAX_LEVEL; level++) {
-      expect(mapFor(level), `Lv. ${level}`).toBe(level < 67 ? "metro1" : level < 70 ? "metro2" : "metro3");
+      expect(mapFor(level), `Lv. ${level}`).toBe(level < 67 ? "metro1" : level < 70 ? "metro2" : level < 73 ? "metro3" : "metro4");
       expect(growth(level), `Lv. ${level}`).toBeGreaterThanOrEqual(0.97);
       expect(growth(level), `Lv. ${level}`).toBeLessThanOrEqual(1.1);
     }
@@ -202,7 +202,8 @@ describe("the levelling pace, hunting on the right map", () => {
     const hours = [1, 10, 20, 30, 40, 50, 60, 70].map((from) => Math.round((total(from, Math.min(from === 1 ? 10 : from + 10, PACED_UNTIL)) / 60) * 10) / 10);
     // Lv. 60 to 65 was 4.4 before The Caverns 4 took over the main road from Lv. 62; from Lv. 65 The Metro 1 is the main
     // road (it was The Caverns 4, 9.6 and 6.4 hours, from 15 Dec until it came), and from Lv. 67 The Metro 2 (with The
-    // Metro 1 alone, 9 and 5.5), and from Lv. 70 The Metro 3 (with The Metro 2 the last, 5.3), until The Metro 4 comes.
-    expect(hours).toEqual([0.7, 2.4, 3.7, 4.9, 5.8, 6.9, 8.9, 5.1]);
+    // Metro 1 alone, 9 and 5.5), from Lv. 70 The Metro 3 (with The Metro 2 the last, 5.3), and from Lv. 73 The Metro 4
+    // (with The Metro 3 the last, 5.1).
+    expect(hours).toEqual([0.7, 2.4, 3.7, 4.9, 5.8, 6.9, 8.9, 5]);
   });
 });

@@ -112,10 +112,14 @@
     "image": "3bff556cf617af7ba6e508fbad7451ddcde085ae01e94a724e07d515bdc58276"
   },
   "metro3": {
-    "input": "59106bd0ea3de333d450ada2b1b650e8812ee29f1ca06929d71d3ccc3cc67bd7",
-    "image": "47e032835c26e9e37a8b477fdb278bd8cdafc5578a41debfed809f877e0caa1f"
+    "input": "eab39061c93463604aaa068e6ee6697418d656bb91e126f41c2178c7d0bc4614",
+    "image": "9a032d646244f2968e965382b66487fc32fa1f1767abdb27b80a945fa57fcaad"
   },
-  "recipe": "9b3bfc3e87c5188a0157e8cb9442377170113a4e110bf1703d3cd66aac03224c",
+  "metro4": {
+    "input": "641f59fee996198f66e681659548d3e3c356351da64a64844c4987bac8b3a9b5",
+    "image": "53e3437a63e2fbaa8ad66ca36ddf1ef5bacfc5ec206860177ab3f99d2ff90530"
+  },
+  "recipe": "88e9f92071cd84e3c597479baaf3b634cedddf3f7855fc2e7d8d05dd3c59295a",
   "sources": {
     "green-snail": "07b04a8e80e2f9d5bf41a13260d960576ca3a6b5620d031d4a9fd818beb9d786",
     "green-snail-dying": "c73bc3b3063b27e43ee65e95212831d0c2cfee29de5e6331b46d53cd4595c5a9",

@@ -70,6 +70,7 @@ export const SPOTS: Record<MapPlace, At> = {
   metro1: { x: 760, y: 58 },
   metro2: { x: 670, y: 58 },
   metro3: { x: 580, y: 58 },
+  metro4: { x: 491, y: 58 },
 };
 export const ROADS: readonly (readonly [MapPlace, MapPlace])[] = [
   ["garden", "plains1"],
@@ -103,6 +104,7 @@ export const ROADS: readonly (readonly [MapPlace, MapPlace])[] = [
   ["desert3", "metro1"],
   ["metro1", "metro2"],
   ["metro2", "metro3"],
+  ["metro3", "metro4"],
 ];
 export const LOCKED_SPOTS: readonly LockedSpot[] = [];
 export const REGIONS: readonly Region[] = [
@@ -120,7 +122,7 @@ export const REGIONS: readonly Region[] = [
   // Underground too, so in the inset; a place of its own, whose name says it.
   { title: "The Lantern Camp", places: ["cavecamp"], titleAt: null, farTitleAt: null, ground: "caverns" },
   // Off the island too, in its own panel (METRO_PANEL): a stairway goes down from The Desert 3.
-  { title: "The Metro", places: ["metro1", "metro2", "metro3"], titleAt: { x: 626, y: 124 }, farTitleAt: { x: 626, y: 120 }, ground: "metro" },
+  { title: "The Metro", places: ["metro1", "metro2", "metro3", "metro4"], titleAt: { x: 626, y: 124 }, farTitleAt: { x: 626, y: 120 }, ground: "metro" },
 ];
 
 /**

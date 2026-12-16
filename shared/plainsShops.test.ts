@@ -5,11 +5,11 @@ import { fieldKeeperIn, gearSellerOf, gearSoldBy, GEAR_KEEPERS, keeperFirstName,
 import { DANIEL_KIM, WILFRED_CAMP } from "./world";
 
 describe("who sells what (Daniel, 8 Dec, Q11 and Q15)", () => {
-  test("Daniel Kim sells every piece from Lv. 30 and Wilfred Teh every piece below it, and nobody sells the Starter sword, nor the Crystal helmet only the Crystal Spider gives", () => {
+  test("Daniel Kim sells every piece from Lv. 30 and Wilfred Teh every piece below it, and nobody sells the Starter sword, nor the boss prizes (the Crystal helmet, the Engineer's plate) only a boss gives", () => {
     for (const id of GEAR_IDS) {
       const high = GEAR[id].level >= 30;
       expect(gearSellerOf(id), id).toBe(high ? "danielkim" : "wilfred");
-      expect(sellsGear("danielkim", id), id).toBe(high && id !== "crystal-helmet");
+      expect(sellsGear("danielkim", id), id).toBe(high && !("unsold" in GEAR[id]));
       expect(sellsGear("wilfred", id), id).toBe(!high && id !== STARTER_SWORD);
     }
   });
@@ -32,7 +32,7 @@ describe("who sells what (Daniel, 8 Dec, Q11 and Q15)", () => {
     expect(gearSoldBy("wilfredcamp", "sword")).toEqual(["sunstrike-bow", "sunfang-dagger", "sunforged-greatsword", "sunfire-staff", "railsteel-bow", "railsteel-dagger", "railsteel-greatsword", "railsteel-staff"]);
     expect(gearSoldBy("wilfredcamp", "helmet")).toEqual(["sunforged-helmet", "railsteel-helmet"]);
     expect(gearSoldBy("wilfredcamp", "body")).toEqual(["sunforged-plate", "railsteel-plate"]);
-    for (const id of GEAR_IDS) expect(sellsGear("wilfredcamp", id), id).toBe(GEAR[id].level >= 60 && id !== "crystal-helmet");
+    for (const id of GEAR_IDS) expect(sellsGear("wilfredcamp", id), id).toBe(GEAR[id].level >= 60 && !("unsold" in GEAR[id]));
     expect(potionsSoldBy("wilfredcamp")).toEqual(potionsSoldBy("wilfred"));
   });
 
