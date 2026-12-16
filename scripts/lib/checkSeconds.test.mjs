@@ -15,6 +15,13 @@ describe("checkMedians", () => {
     expect(checkMedians(reports)).toEqual({ hop: 200 });
   });
 
+  test("only the newest rows count: a check that got slower moves at once", () => {
+    // Newest first: three slow runs today, then a week of fast ones.
+    const reports = [...[180, 175, 170].map((s) => ({ checks: [pass("spot-on", s)] })), ...Array.from({ length: 10 }, () => ({ checks: [pass("spot-on", 60)] }))];
+    expect(checkMedians(reports, { recent: 3 })).toEqual({ "spot-on": 175 });
+    expect(checkMedians(reports)).toEqual({ "spot-on": 60 });
+  });
+
   test("leaves out failures and a changed check's three runs", () => {
     const reports = [1, 2, 3].map(() => ({
       checks: [

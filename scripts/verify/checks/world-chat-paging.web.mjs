@@ -123,7 +123,17 @@ const toTop = async () => {
   }
 };
 
+// Someone else in the World, who says a line during scroll 2: it comes in below the lines shown while the older page
+// comes in above, the case that failed on CI (Fable on #987: the counting fix needs a run that has it every time).
+const SAID = `A line said mid-scroll, ${Date.now()}`;
+const speaker = await (await browser.newContext({ ...PINNED, viewport: { width: 430, height: 900 } })).newPage();
+speaker.setDefaultTimeout(TIMEOUT_MS);
+
 try {
+  await speaker.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(seed.people.finance)}&secret=${encodeURIComponent(SECRET)}`);
+  await speaker.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
+  await speaker.goto(`${BASE}/world`);
+  await speaker.getByTestId("world-chat-input").waitFor();
   await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(seed.people.staff)}&secret=${encodeURIComponent(SECRET)}`);
   await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
   await page.goto(`${BASE}/world`);
@@ -160,6 +170,17 @@ try {
   for (let round = 1; round <= SCROLLS; round++) {
     await markShown();
     await watchAnchor();
+    if (round === 2) {
+      await speaker.getByTestId("world-chat-input").fill(SAID);
+      await speaker.getByTestId("world-send").click();
+      const heard = await page
+        .waitForFunction((text) => [...document.querySelectorAll('[data-testid="world-chat-line"]')].some((line) => (line.getAttribute("aria-label") ?? "").includes(text)), SAID, { timeout: 15_000 })
+        .then(() => true, () => false);
+      expect("scroll 2: the line said meanwhile never reached the log, so this run doesn't test a late line", heard);
+      const cue = await page.getByTestId("world-chat-new").waitFor({ timeout: 5000 }).then(() => true, () => false);
+      expect("scroll 2: reading back, the line said meanwhile didn't bring the New messages cue", cue);
+      await shot("said-meanwhile");
+    }
     await toTop();
     await page
       .waitForFunction(

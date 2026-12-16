@@ -10,15 +10,18 @@ export const median = (values) => {
 };
 
 /**
- * Each check's median seconds in Verify web reports (report.json's `checks`): passing rows of a check run once, so a
- * failure's timeout or a changed check's three runs don't count. Only checks with at least `minRows` rows.
+ * Each check's median seconds in Verify web reports (report.json's `checks`), `reports` newest first: passing rows of a
+ * check run once, so a failure's timeout or a changed check's three runs don't count. Only its newest `recent` rows
+ * count, so a check that got slower moves within a day: over a 3-day window spot-on still read 60 s on 17 Dec, a day
+ * after it went to 133-181 (Fable on #987). Only checks with at least `minRows` rows.
  */
-export const checkMedians = (reports, { minRows = 3 } = {}) => {
+export const checkMedians = (reports, { minRows = 3, recent = 10 } = {}) => {
   const rows = new Map();
   for (const report of reports) {
     for (const check of report.checks ?? []) {
       if (check.verdict !== "pass" || check.runs?.length !== 1 || !Number.isFinite(check.slowestSeconds)) continue;
-      rows.set(check.name, [...(rows.get(check.name) ?? []), check.slowestSeconds]);
+      const seen = rows.get(check.name) ?? [];
+      if (seen.length < recent) rows.set(check.name, [...seen, check.slowestSeconds]);
     }
   }
   return Object.fromEntries([...rows].filter(([, seconds]) => seconds.length >= minRows).map(([name, seconds]) => [name, median(seconds)]));

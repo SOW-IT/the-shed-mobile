@@ -7,7 +7,7 @@
 //
 // Read-only on GitHub: it lists runs and downloads one small artifact (about 8 KB) from each.
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { checkMedians, formatTable, replaceTable, shardError, tableEntries } from "./lib/checkSeconds.mjs";
@@ -44,13 +44,16 @@ try {
   rmSync(dir, { recursive: true, force: true });
 }
 
+// `gh run list` gives the newest run first, so the reports are newest first, as checkMedians wants.
 const medians = checkMedians(reports);
-const fresh = Object.fromEntries(tableEntries(medians, { usual: USUAL_CHECK_SECONDS }));
+// Only checks that still have a file: a deleted or renamed one leaves the table.
+const exists = new Set(readdirSync(new URL("./verify/checks/", import.meta.url)).filter((file) => file.endsWith(".web.mjs")).map((file) => file.replace(/\.web\.mjs$/, "")));
+const fresh = Object.fromEntries(tableEntries(medians, { usual: USUAL_CHECK_SECONDS }).filter(([name]) => exists.has(name)));
 // A check with too few rows here keeps its old number rather than falling back to the usual.
-const kept = Object.fromEntries(Object.entries(CHECK_SECONDS).filter(([name]) => !(name in medians)));
+const kept = Object.fromEntries(Object.entries(CHECK_SECONDS).filter(([name]) => !(name in medians) && exists.has(name)));
 const table = { ...kept, ...fresh };
 const rows = reports.reduce((sum, report) => sum + (report.checks ?? []).length, 0);
-const block = formatTable(tableEntries(table, { usual: USUAL_CHECK_SECONDS, off: 0 }), { measured: `the median passing run of ${reports.length} PR runs since ${since} (${rows} rows), node scripts/check-seconds.mjs` });
+const block = formatTable(tableEntries(table, { usual: USUAL_CHECK_SECONDS, off: 0 }), { measured: `each check's median of its newest 10 passing runs in ${reports.length} PR runs since ${since} (${rows} rows), node scripts/check-seconds.mjs` });
 console.log(block);
 console.error(`a shard's checks against the table's sum, median: ${shardError(reports, CHECK_SECONDS, USUAL_CHECK_SECONDS)} s off now, ${shardError(reports, table, USUAL_CHECK_SECONDS)} s with this table`);
 if (process.argv.includes("--write")) {
