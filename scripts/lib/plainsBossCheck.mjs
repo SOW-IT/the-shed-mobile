@@ -76,6 +76,23 @@ const STEP_LOOK = 0.5;
 // The eight ways the arrow keys walk, as (dx, dz) on the ground.
 const KEY_WAYS = [-1, 0, 1].flatMap((dx) => [-1, 0, 1].filter((dz) => dx !== 0 || dz !== 0).map((dz) => ({ dx: dx / Math.hypot(dx, dz), dz: dz / Math.hypot(dx, dz) })));
 
+/**
+ * Out of a corner of `box` (where wayAway finds no way further off): the way along an edge, one of the four the arrow
+ * keys walk straight, with the most room ahead before the box ends, clear of `gates`; null when none has a step of
+ * room. The Warrior keeps to it for a few steps (OUT_OF_CORNER_STEPS): one step at a time, the way back into the corner
+ * gains room again and it would only rock there (Fable on #988).
+ */
+export const wayOutOfCorner = (me, box, gates) => {
+  const ahead = (way) => (way.dx > 0 ? box.maxX - me.x : way.dx < 0 ? me.x - box.minX : way.dz > 0 ? box.maxZ - me.z : me.z - box.minZ);
+  const ways = [
+    { dx: 1, dz: 0 },
+    { dx: -1, dz: 0 },
+    { dx: 0, dz: 1 },
+    { dx: 0, dz: -1 },
+  ].filter((way) => ahead(way) >= STEP_LOOK && !gates.some((gate) => Math.hypot(me.x + way.dx * STEP_LOOK - gate.x, me.z + way.dz * STEP_LOOK - gate.z) < GATE_CLEAR));
+  return ways.length === 0 ? null : ways.reduce((a, b) => (ahead(b) > ahead(a) ? b : a));
+};
+
 /** The box a fighter holds off in: the boss's ground, inside the map's fence, KEEP_MARGIN in from both. */
 export const holdBox = (edges, keep) => {
   const box = keep ?? edges;
@@ -352,9 +369,24 @@ const holdOff = async (page, minusZ, look, keep) => {
   if (distance >= FAR_BAND.min && distance <= FAR_BAND.max) return false;
   const ground = await groundOf(page);
   if (distance < FAR_BAND.min) {
-    const way = wayAway(at.me, at.boss, holdBox(ground.edges, keep), ground.gates);
-    if (!way) return false;
-    await stepWith(page, keysFor(way.dx, way.dz, 0.3, minusZ));
+    const box = holdBox(ground.edges, keep);
+    const way = wayAway(at.me, at.boss, box, ground.gates);
+    if (way) {
+      await stepWith(page, keysFor(way.dx, way.dz, 0.3, minusZ));
+      return true;
+    }
+    // Backed into a corner of its ground, where every step further off leaves it: out along the edge with the most room.
+    const out = wayOutOfCorner(at.me, box, ground.gates);
+    if (!out) return false;
+    for (let step = 0; step < OUT_OF_CORNER_STEPS; step++) {
+      const me = await page.evaluate(() => window.seen.me);
+      if (!me || me.dead || wayOutOfCorner(me, box, ground.gates) === null) break;
+      if (!keysFor(out.dx, out.dz, 0.3, minusZ).length) break;
+      const next = { x: me.x + out.dx * STEP_LOOK, z: me.z + out.dz * STEP_LOOK };
+      if (next.x < box.minX || next.x > box.maxX || next.z < box.minZ || next.z > box.maxZ) break;
+      await stepWith(page, keysFor(out.dx, out.dz, 0.3, minusZ));
+      await look();
+    }
     return true;
   }
   const next = { x: at.me.x + Math.sign(dx) * 0.5, z: at.me.z + Math.sign(dz) * 0.5 };
