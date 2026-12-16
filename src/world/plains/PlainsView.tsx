@@ -66,7 +66,7 @@ import { UpdateToPlay } from "./UpdateToPlay";
 import { useQuery } from "convex/react";
 import { api } from "../../../convex/_generated/api";
 
-import { FIELD_ART, FIELD_LIGHT, FOOT_SHADE, MONSTER_ART as ART, SPOIL_ART, SPOIL_ASPECT } from "./plainsArt";
+import { FIELD_ART, FOOT_SHADE, MONSTER_ART as ART, SPOIL_ART, SPOIL_ASPECT } from "./plainsArt";
 import { moveAim, MoveMark, MoveShot, poseClock } from "./MoveFx";
 import { Trains } from "./Trains";
 import { BobbingSignpostMark } from "./SignpostMark";
@@ -97,7 +97,7 @@ import { currentBindings, keyCapturing, keyLabel, keyName, SKILL_ACTIONS } from 
 import { useKeyBindings } from "../useKeyBindings";
 import { ShopArea, ShopTraded } from "../shopArea";
 
-const PORTAL_ART = require("../../../assets/images/plains/portal.png") as ImageSourcePropType;
+const PORTAL_ART = require("../../../assets/images/plains/lit/portal.png") as ImageSourcePropType;
 
 const STICK_RADIUS = 50;
 const TAP_SLOP = 10;
@@ -1493,32 +1493,8 @@ const FieldArt = memo(function FieldArt({ cam, map }: { cam: PlainsCamera; map: 
   const art = artOf(map);
   const topLeft = cam.project([art.minX, 0, art.minZ]);
   const bottomRight = cam.project([art.maxX, 0, art.maxZ]);
-  const light = FIELD_LIGHT[map];
   const box = { position: "absolute", zIndex: GROUND_DEPTH, left: topLeft.x, top: topLeft.y, width: bottomRight.x - topLeft.x, height: bottomRight.y - topLeft.y } as const;
-  return (
-    <>
-      <Image testID="plains-field-art" source={FIELD_ART[map]} style={box} />
-      {light ? <Image testID="plains-field-light" source={light} resizeMode="stretch" style={box} /> : null}
-    </>
-  );
-});
-
-/**
- * The map's deep snow (The Mountains), on the ground under everything: ovals you walk through more slowly. Each is a
- * circle `rx` across squashed to `rz` (and the ground's tilt) up and down, so it is the same ellipse `snowPatchAt`
- * slows you in: a box with rounded corners would be a capsule, wider at its ends than the snow (CodeRabbit on #880).
- */
-const DeepSnow = memo(function DeepSnow({ cam, map }: { cam: PlainsCamera; map: PlainsMap }) {
-  return (
-    <View pointerEvents="none" style={[styles.origin, { zIndex: GROUND_DEPTH + 1 }]}>
-      {(PLAINS[map].snow ?? []).map((patch) => {
-        const at = cam.project([patch.x, 0, patch.z]);
-        const width = patch.rx * 2 * cam.k;
-        const squash = (patch.rz * TILT) / patch.rx;
-        return <View key={`${patch.x},${patch.z}`} style={[styles.deepSnow, { left: at.x - width / 2, top: at.y - width / 2, width, height: width, borderRadius: width / 2, transform: [{ scaleY: squash }] }]} testID="plains-deep-snow" />;
-      })}
-    </View>
-  );
+  return <Image testID="plains-field-art" source={FIELD_ART[map]} style={box} />;
 });
 
 const PortalView = memo(function PortalView({ cam, portal, label }: { cam: PlainsCamera; portal: Portal; label: AnimatedStyle<ViewStyle> | null }) {
@@ -1603,7 +1579,6 @@ const Scene = ({ frames, size, bottomClear, map, look, mark, buttons, calm, dark
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
       <Reanimated.View style={[StyleSheet.absoluteFill, sliding]} testID="plains-world">
         {dark ? <DarkGround frames={frames} cam={flat} sight={(view) => camFor(size, view, bottomClear)} dark={dark} depth={GROUND_DEPTH} /> : <FieldArt cam={flat} map={map} />}
-        {PLAINS[map].snow ? <DeepSnow cam={flat} map={map} /> : null}
         {dark ? null : (
           <>
             <Fence cam={flat} art={art} portals={PLAINS[map].portals} />
@@ -1629,7 +1604,7 @@ const Scene = ({ frames, size, bottomClear, map, look, mark, buttons, calm, dark
       <FieldTooLow frames={frames} size={size} bottomClear={bottomClear} map={map} buttons={buttons} />
       <FieldShutNote frames={frames} size={size} bottomClear={bottomClear} map={map} buttons={buttons} />
       {calm || dark || !hasSky(map) ? null : <FieldBirds frames={frames} size={size} now={artNow} />}
-      {PLAINS[map].snowfall ? <Snowfall width={size.width} height={size.height} now={artNow} count={PLAINS[map].snowfall} /> : null}
+      {PLAINS[map].snowfall ? <Snowfall k={flat.k} height={size.height} now={artNow} count={PLAINS[map].snowfall} /> : null}
     </View>
   );
 };
@@ -1644,7 +1619,7 @@ const useSight = (frames: Frames<FieldView>, size: Stage, bottomClear: number) =
 
 const FieldPlants = ({ frames, size, bottomClear, flat, calm }: { frames: Frames<FieldView>; size: Stage; bottomClear: number; flat: PlainsCamera; calm: boolean }) => {
   const sight = useSight(frames, size, bottomClear);
-  return <Plants cam={flat} layout={PLAINS[size.map].layout} sight={sight} clock={calm ? STILL : frames} />;
+  return <Plants map={size.map} cam={flat} sight={sight} clock={calm ? STILL : frames} />;
 };
 
 const FieldPortal = ({ frames, size, bottomClear, flat, portal, buttons }: { frames: Frames<FieldView>; size: Stage; bottomClear: number; flat: PlainsCamera; portal: Portal; buttons: ButtonRow }) => {
@@ -1814,26 +1789,31 @@ const LiveUnder = ({ frames, flat, look }: { frames: Frames<FieldView>; flat: Pl
   const view = useFrame(frames, (frame) => frame);
   if (!view) return null;
   const { now } = view;
+  const layers: Record<"corpse" | "trail" | "zone" | "shot", Effect[]> = { corpse: [], trail: [], zone: [], shot: [] };
+  for (const effect of view.effects) {
+    const kind = effect.kind;
+    if (kind === "corpse" || kind === "trail" || kind === "zone" || kind === "shot") layers[kind].push(effect);
+  }
   return (
     <>
-      {view.effects.map((e) => (e.kind === "corpse" && now - e.at <= corpseLasts(e) ? <CorpseView key={`c${e.id}`} cam={flat} corpse={e} now={now} /> : null))}
-      {view.effects.map((e) =>
+      {layers.corpse.map((e) => (e.kind === "corpse" && now - e.at <= corpseLasts(e) ? <CorpseView key={`c${e.id}`} cam={flat} corpse={e} now={now} /> : null))}
+      {layers.trail.map((e) =>
         e.kind === "trail" && now - e.at <= TRAIL_MS ? (
           <View key={`t${e.id}`} pointerEvents="none" style={[styles.origin, { zIndex: e.skill === "blink" ? GROUND_DEPTH + 2 : depthOf(Math.min(e.from.z, e.to.z)) - 1 }]}>
             <SkillTrail cam={flat} from={e.from} to={e.to} age={now - e.at} skill={e.skill} />
           </View>
         ) : null
       )}
-      {view.effects.map((e) =>
+      {layers.zone.map((e) =>
         e.kind === "zone" && isGroundZone(e.skill) && now >= e.at && now - e.at <= zoneLasts(e.skill, e.lasts) ? (
           <View key={`z${e.id}`} pointerEvents="none" style={[styles.origin, { zIndex: GROUND_DEPTH + 2 }]}>
             <ZoneFx cam={flat} skill={e.skill} at={e} heading={e.heading} size={e.size} lasts={e.lasts} age={now - e.at} />
           </View>
         ) : null
       )}
-      {view.effects.map((e) => {
+      {layers.shot.map((e) => {
         if (e.kind !== "shot" || e.shot !== "arrow" || now < e.at || now - e.at > SHOT_MS) return null;
-        const shooter = e.by === view.me.id ? { look, gear: view.me.gear } : view.others.find((f) => f.id === e.by);
+        const shooter = e.by === view.me.id ? { look, gear: view.me.gear } : othersById(view).get(e.by);
         return <FlyingArrow key={`a${e.id}`} cam={flat} from={e.from} to={e.to} rise={shotRise(view, e.monster, flat.k)} age={now - e.at} look={shooter?.look ?? null} size={weaponLook(gearSeen(shooter?.gear).sword).size} kneel={e.rolled ? ROLL_KNEEL : 0} heavy={e.heavy === true} />;
       })}
     </>
@@ -2213,7 +2193,7 @@ const Effects = ({ cam, view, bagAt }: { cam: PlainsCamera; view: FieldView; bag
         if (e.kind === "shot") return e.shot === "arrow" || age < 0 || age > SHOT_MS ? null : <ClawShot key={e.id} cam={cam} to={e.to} rise={shotRise(view, e.monster, cam.k)} age={age} crossed={(e.nth ?? 0) % 2 === 1} third={(e.nth ?? 0) === 2} />;
         if (e.kind === "zone") return age < 0 || age > zoneLasts(e.skill, e.lasts) || isGroundZone(e.skill) ? null : <ZoneFx key={e.id} cam={cam} skill={e.skill} at={zoneSpot(view, e)} heading={e.heading} size={e.size} lasts={e.lasts} age={age} />;
         if (e.kind === "levelup") {
-          const who = e.fighter === me.id ? me : view.others.find((f) => f.id === e.fighter);
+          const who = e.fighter === me.id ? me : othersById(view).get(e.fighter);
           if (!who || age < 0 || age > LEVEL_UP_MS) return null;
           return <LevelUpBurst key={e.id} cam={cam} at={who} level={e.level} age={age} />;
         }
@@ -2248,7 +2228,7 @@ const Effects = ({ cam, view, bagAt }: { cam: PlainsCamera; view: FieldView; bag
           ];
         }
         if (e.kind === "heal") {
-          const who = e.fighter === me.id ? me : view.others.find((f) => f.id === e.fighter);
+          const who = e.fighter === me.id ? me : othersById(view).get(e.fighter);
           if (!who || age > DAMAGE_MS) return null;
           const at = cam.project([who.x, 1.7, who.z]);
           return (
@@ -2289,7 +2269,7 @@ const Effects = ({ cam, view, bagAt }: { cam: PlainsCamera; view: FieldView; bag
           );
         }
         if (e.kind === "drop") {
-          const to = e.to === me.id ? me : view.others.find((f) => f.id === e.to);
+          const to = e.to === me.id ? me : othersById(view).get(e.to);
           if (!to || age > Math.max(LABEL_MS, SPOIL_FLY_MS + SPOIL_BAG_MS)) return null;
           const over = cam.project([to.x, 1.55, to.z]);
           const from = cam.project([e.x, 0.4, e.z]);
@@ -2337,7 +2317,6 @@ const Effects = ({ cam, view, bagAt }: { cam: PlainsCamera; view: FieldView; bag
 
 type Box = { left: number; top: number; width: number; height: number };
 
-/** Whether you or a monster (feet, middle or head) is under a box of the HUD, which then fades so they show through. */
 /** You and the snails, as points on screen (feet, middle, head), for fading what's over them. */
 const fieldPoints = (cam: PlainsCamera, view: FieldView) =>
   [view.me, ...view.monsters].flatMap((thing) => {
@@ -2345,13 +2324,30 @@ const fieldPoints = (cam: PlainsCamera, view: FieldView) =>
     return [0, 0.8, 1.5].map((y) => cam.project([thing.x, y + raised, thing.z]));
   });
 
-/** An overlay's opacity: faded over you or a snail, clear from a tile and a half away, gradual between (Daniel, 4 Dec). */
+// Chat and the map share the fighter projection. A resize can change the camera within a frame.
+// Only chat needs monster positions, so reading the fighter alone never projects a crowd.
+const fighterPoints = perFrame((view: FieldView) => {
+  const project = (cam: PlainsCamera) => [0, 0.8, 1.5].map((y) => cam.project([view.me.x, y, view.me.z]));
+  let saved: { cam: PlainsCamera; points: ReturnType<typeof project> } | undefined;
+  return (cam: PlainsCamera) => {
+    if (saved) {
+      const old = saved.cam;
+      if (old.width === cam.width && old.height === cam.height && old.k === cam.k && old.focus.x === cam.focus.x && old.focus.z === cam.focus.z) return saved.points;
+    }
+    saved = { cam, points: project(cam) };
+    return saved.points;
+  };
+});
+
 const ownFade = (cam: PlainsCamera, view: FieldView, box: Box) =>
-  fadeFor([0, 0.8, 1.5].map((y) => cam.project([view.me.x, y, view.me.z])), box, OVERLAY_NEAR * cam.k);
+  fadeFor(fighterPoints(view)(cam), box, OVERLAY_NEAR * cam.k);
 
 const overlayFade = (cam: PlainsCamera, view: FieldView, box: Box) => {
   const near = OVERLAY_NEAR * cam.k;
-  const monsters = view.monsters.flatMap((m) => [0, 0.8, 1.5].map((y) => cam.project([m.x, y + hawkHeight(m, view.now), m.z])));
+  const monsters = view.monsters.flatMap((m) => {
+    const lift = hawkHeight(m, view.now);
+    return [0, 0.8, 1.5].map((y) => cam.project([m.x, y + lift, m.z]));
+  });
   return Math.min(ownFade(cam, view, box), fadeFor(monsters, box, near, CROWD_FADED));
 };
 
@@ -2489,7 +2485,6 @@ const STOMP_FX_MS = 400;
 const textShadow = { textShadowColor: colours.textShadow, textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 2 };
 
 const styles = StyleSheet.create({
-  deepSnow: { position: "absolute", backgroundColor: colours.deepSnow, borderWidth: 1.5, borderColor: colours.deepSnowEdge },
   fill: { flex: 1, overflow: "hidden", backgroundColor: colours.fieldSpot },
   hidden: { opacity: 0 },
   stickRing: { position: "absolute", width: STICK_RADIUS * 2, height: STICK_RADIUS * 2, borderRadius: STICK_RADIUS, backgroundColor: colours.well, borderWidth: 1.5, borderColor: colours.ring },

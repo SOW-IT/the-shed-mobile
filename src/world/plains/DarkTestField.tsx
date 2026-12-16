@@ -16,7 +16,7 @@ import { FieldStage } from "./PlainsView";
 import { SettingsTab } from "./SettingsTab";
 import type { FieldView } from "./usePlainsRoom";
 
-const BENCH_MAPS = ["forest1", "metro1", "caverns3", "ruins3"] as const;
+const BENCH_MAPS = ["plains1", "forest1", "beach1", "mountains3", "metro1", "caverns3", "ruins3"] as const;
 const GROUND_ART = require("../../../assets/images/plains/dark-ground.jpg") as ImageSourcePropType;
 
 const nothing = () => undefined;
@@ -32,7 +32,9 @@ export const DarkTestField = ({ asked, light, walking, unlit, hard, lampsOut }: 
   const [result, setResult] = useState("");
   const scene = darkSceneOf(asked);
   const sideways = useSideways(true);
-  const [size, setSize] = useState({ width: 0, height: 0, map });
+  // A new scene at the same dimensions won't send another layout event.
+  const [bounds, setBounds] = useState({ width: 0, height: 0 });
+  const size = useMemo(() => ({ ...bounds, map }), [bounds, map]);
   const ready = !bench || (size.width > 0 && size.height > 0);
   const [frames] = useState(() => newFrames<FieldView>());
   const calm = useBatterySaver();
@@ -83,7 +85,7 @@ export const DarkTestField = ({ asked, light, walking, unlit, hard, lampsOut }: 
   return (
     <>
       <Sideways turned={sideways.turned}>
-        <View style={styles.fill} onLayout={(e) => setSize({ width: e.nativeEvent.layout.width, height: e.nativeEvent.layout.height, map })} testID="plains-dark-test">
+        <View style={styles.fill} onLayout={(e) => setBounds({ width: e.nativeEvent.layout.width, height: e.nativeEvent.layout.height })} testID="plains-dark-test">
           <FieldStage frames={frames} covered={false} size={size} bottomClear={0} bagX={0} map={map} look={STAND_IN_LOOK} mark={null} buttons={NO_BUTTONS} calm={calm} dark={dark} />
           {scene === "settings" ? (
             <MenuPanel tab="settings" onTab={nothing} skillsWaiting={0} questsReady={0} onClose={nothing}>

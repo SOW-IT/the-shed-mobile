@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { artOf, FENCE_Z, FIELD_TOP } from "../../../shared/plains";
-import { fenceLayout, fencePostXs } from "./fenceLayout";
+import { fenceLayout, fencePostXs, fenceSections } from "./fenceLayout";
 import { originCamera } from "./plainsCamera";
 
 describe("the fence along the top of a map", () => {
@@ -66,4 +66,30 @@ describe("the fence along the top of a map", () => {
   test("someone at the walkable top stands in front of the fence on screen", () => {
     expect(cam.project([0, 0, FIELD_TOP]).y).toBeGreaterThan(fence.line);
   });
+});
+
+test("painted strips stop at each north gate and share a post at joins", () => {
+  const cam = originCamera(900, 700);
+  const layout = fenceLayout(cam, artOf("plains1"), [-6, 5]);
+  const sections = fenceSections(layout);
+  expect(sections.length).toBeLessThan(layout.posts.length);
+  for (const post of layout.posts) {
+    expect(sections.some((s) => s.left <= post.left && s.left + s.width >= post.left + post.width - 0.001)).toBe(true);
+  }
+  for (const gate of [-6, 5]) {
+    const x = cam.project([gate, 0, FENCE_Z]).x;
+    expect(sections.every((s) => x < s.left || x > s.left + s.width)).toBe(true);
+  }
+});
+
+test("a gate four spans from the edge ends its strip without a duplicate cap", () => {
+  const cam = originCamera(900, 700);
+  const layout = fenceLayout(cam, { ...artOf("plains1"), minX: -6, maxX: 6 }, [0]);
+  expect(fenceSections(layout).map((section) => section.spans)).toEqual([4, 4]);
+  const offset = fenceLayout(cam, artOf("plains1"), [0.35, 7.6]);
+  for (const strip of fenceSections(offset)) {
+    const pitch = (strip.width - offset.posts[0].width) / strip.spans / cam.k;
+    expect(pitch).toBeGreaterThan(1);
+    expect(pitch).toBeLessThan(1.4);
+  }
 });

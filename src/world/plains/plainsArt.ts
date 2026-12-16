@@ -14,20 +14,20 @@ const SNAIL_ASPECT = 229 / 256;
 
 export const MONSTER_ART: Record<MonsterKind, MonsterArt> = {
   "green-snail": {
-    source: require("../../../assets/images/plains/green-snail.png") as ImageSourcePropType,
-    dying: require("../../../assets/images/plains/green-snail-dying.png") as ImageSourcePropType,
+    source: require("../../../assets/images/plains/lit/green-snail.png") as ImageSourcePropType,
+    dying: require("../../../assets/images/plains/lit/green-snail-dying.png") as ImageSourcePropType,
     aspect: SNAIL_ASPECT,
     width: 0.8,
   },
   "blue-snail": {
-    source: require("../../../assets/images/plains/blue-snail.png") as ImageSourcePropType,
-    dying: require("../../../assets/images/plains/blue-snail-dying.png") as ImageSourcePropType,
+    source: require("../../../assets/images/plains/lit/blue-snail.png") as ImageSourcePropType,
+    dying: require("../../../assets/images/plains/lit/blue-snail-dying.png") as ImageSourcePropType,
     aspect: SNAIL_ASPECT,
     width: 0.85,
   },
   "red-snail": {
-    source: require("../../../assets/images/plains/red-snail.png") as ImageSourcePropType,
-    dying: require("../../../assets/images/plains/red-snail-dying.png") as ImageSourcePropType,
+    source: require("../../../assets/images/plains/lit/red-snail.png") as ImageSourcePropType,
+    dying: require("../../../assets/images/plains/lit/red-snail-dying.png") as ImageSourcePropType,
     aspect: SNAIL_ASPECT,
     width: 0.9,
   },
@@ -373,58 +373,36 @@ export const SPOIL_ART: Record<SpoilId, ImageSourcePropType> = {
 
 export const FOOT_SHADE = require("../../../assets/images/plains/foot-shade.png") as ImageSourcePropType;
 
-const meadow = require("../../../assets/images/plains/meadow-light.png") as ImageSourcePropType;
-const forest = require("../../../assets/images/plains/forest-light.png") as ImageSourcePropType;
-const frost = require("../../../assets/images/plains/frost-light.png") as ImageSourcePropType;
-const sand = require("../../../assets/images/plains/sand-light.png") as ImageSourcePropType;
-
-// The Caverns have their own moving lights. Keep the daylight layer out
-// of both the unlit ground and the windows cut into it.
-export const FIELD_LIGHT: Record<PlainsMap, ImageSourcePropType | null> = {
-  plains1: meadow, plains2: meadow, plains3: meadow,
-  forest1: forest, forest2: forest, forest3: forest,
-  beach1: sand, beach2: sand,
-  highlands1: meadow, highlands2: meadow, highlands3: meadow,
-  ruins1: sand, ruins2: sand, ruins3: sand,
-  mountains1: frost, mountains2: frost, mountains3: frost,
-  desert1: sand, desert2: sand, desert3: sand,
-  outpost: frost, cavecamp: null,
-  metro1: require("../../../assets/images/plains/station-light.png") as ImageSourcePropType,
-  metro2: require("../../../assets/images/plains/junction-light.png") as ImageSourcePropType,
-  metro3: require("../../../assets/images/plains/depot-light.png") as ImageSourcePropType,
-  caverns1: null, caverns2: null, caverns3: null, caverns4: null,
-};
-
 export const FIELD_ART: Record<PlainsMap, ImageSourcePropType> = {
-  plains1: require("../../../assets/images/plains/field-plains-1.jpg") as ImageSourcePropType,
-  plains2: require("../../../assets/images/plains/field-plains-2.jpg") as ImageSourcePropType,
-  plains3: require("../../../assets/images/plains/field-plains-3.jpg") as ImageSourcePropType,
-  forest1: require("../../../assets/images/plains/field-forest-1.jpg") as ImageSourcePropType,
-  forest2: require("../../../assets/images/plains/field-forest-2.jpg") as ImageSourcePropType,
-  forest3: require("../../../assets/images/plains/field-forest-3.jpg") as ImageSourcePropType,
-  beach1: require("../../../assets/images/plains/field-beach-1.jpg") as ImageSourcePropType,
-  beach2: require("../../../assets/images/plains/field-beach-2.jpg") as ImageSourcePropType,
-  highlands1: require("../../../assets/images/plains/field-highlands-1.jpg") as ImageSourcePropType,
-  highlands2: require("../../../assets/images/plains/field-highlands-2.jpg") as ImageSourcePropType,
-  highlands3: require("../../../assets/images/plains/field-highlands-3.jpg") as ImageSourcePropType,
-  ruins1: require("../../../assets/images/plains/field-ruins-1.jpg") as ImageSourcePropType,
-  ruins2: require("../../../assets/images/plains/field-ruins-2.jpg") as ImageSourcePropType,
-  ruins3: require("../../../assets/images/plains/field-ruins-3.jpg") as ImageSourcePropType,
-  mountains1: require("../../../assets/images/plains/field-mountains-1.jpg") as ImageSourcePropType,
-  mountains2: require("../../../assets/images/plains/field-mountains-2.jpg") as ImageSourcePropType,
-  mountains3: require("../../../assets/images/plains/field-mountains-3.jpg") as ImageSourcePropType,
-  desert1: require("../../../assets/images/plains/field-desert-1.jpg") as ImageSourcePropType,
-  desert2: require("../../../assets/images/plains/field-desert-2.jpg") as ImageSourcePropType,
-  desert3: require("../../../assets/images/plains/field-desert-3.jpg") as ImageSourcePropType,
-  outpost: require("../../../assets/images/plains/field-outpost.jpg") as ImageSourcePropType,
-  caverns1: require("../../../assets/images/plains/field-caverns-1.jpg") as ImageSourcePropType,
-  caverns2: require("../../../assets/images/plains/field-caverns-2.jpg") as ImageSourcePropType,
-  caverns3: require("../../../assets/images/plains/field-caverns-3.jpg") as ImageSourcePropType,
-  caverns4: require("../../../assets/images/plains/field-caverns-4.jpg") as ImageSourcePropType,
-  cavecamp: require("../../../assets/images/plains/field-cave-camp.jpg") as ImageSourcePropType,
-  metro1: require("../../../assets/images/plains/field-metro-1.jpg") as ImageSourcePropType,
-  metro2: require("../../../assets/images/plains/field-metro-2.jpg") as ImageSourcePropType,
-  metro3: require("../../../assets/images/plains/field-metro-3.jpg") as ImageSourcePropType,
+  plains1: require("../../../assets/images/plains/lit/field-plains-1.jpg") as ImageSourcePropType,
+  plains2: require("../../../assets/images/plains/lit/field-plains-2.jpg") as ImageSourcePropType,
+  plains3: require("../../../assets/images/plains/lit/field-plains-3.jpg") as ImageSourcePropType,
+  forest1: require("../../../assets/images/plains/lit/field-forest-1.jpg") as ImageSourcePropType,
+  forest2: require("../../../assets/images/plains/lit/field-forest-2.jpg") as ImageSourcePropType,
+  forest3: require("../../../assets/images/plains/lit/field-forest-3.jpg") as ImageSourcePropType,
+  beach1: require("../../../assets/images/plains/lit/field-beach-1.jpg") as ImageSourcePropType,
+  beach2: require("../../../assets/images/plains/lit/field-beach-2.jpg") as ImageSourcePropType,
+  highlands1: require("../../../assets/images/plains/lit/field-highlands-1.jpg") as ImageSourcePropType,
+  highlands2: require("../../../assets/images/plains/lit/field-highlands-2.jpg") as ImageSourcePropType,
+  highlands3: require("../../../assets/images/plains/lit/field-highlands-3.jpg") as ImageSourcePropType,
+  ruins1: require("../../../assets/images/plains/lit/field-ruins-1.jpg") as ImageSourcePropType,
+  ruins2: require("../../../assets/images/plains/lit/field-ruins-2.jpg") as ImageSourcePropType,
+  ruins3: require("../../../assets/images/plains/lit/field-ruins-3.jpg") as ImageSourcePropType,
+  mountains1: require("../../../assets/images/plains/lit/field-mountains-1.jpg") as ImageSourcePropType,
+  mountains2: require("../../../assets/images/plains/lit/field-mountains-2.jpg") as ImageSourcePropType,
+  mountains3: require("../../../assets/images/plains/lit/field-mountains-3.jpg") as ImageSourcePropType,
+  desert1: require("../../../assets/images/plains/lit/field-desert-1.jpg") as ImageSourcePropType,
+  desert2: require("../../../assets/images/plains/lit/field-desert-2.jpg") as ImageSourcePropType,
+  desert3: require("../../../assets/images/plains/lit/field-desert-3.jpg") as ImageSourcePropType,
+  outpost: require("../../../assets/images/plains/lit/field-outpost.jpg") as ImageSourcePropType,
+  caverns1: require("../../../assets/images/plains/lit/field-caverns-1.jpg") as ImageSourcePropType,
+  caverns2: require("../../../assets/images/plains/lit/field-caverns-2.jpg") as ImageSourcePropType,
+  caverns3: require("../../../assets/images/plains/lit/field-caverns-3.jpg") as ImageSourcePropType,
+  caverns4: require("../../../assets/images/plains/lit/field-caverns-4.jpg") as ImageSourcePropType,
+  cavecamp: require("../../../assets/images/plains/lit/field-cave-camp.jpg") as ImageSourcePropType,
+  metro1: require("../../../assets/images/plains/lit/field-metro-1.jpg") as ImageSourcePropType,
+  metro2: require("../../../assets/images/plains/lit/field-metro-2.jpg") as ImageSourcePropType,
+  metro3: require("../../../assets/images/plains/lit/field-metro-3.jpg") as ImageSourcePropType,
 };
 
 const CACTUS_ASPECT = 384 / 560;
@@ -432,10 +410,10 @@ const CACTUS_ASPECT = 384 / 560;
 type TreeArt = { source: ImageSourcePropType; half: number; aspect: number };
 
 export const TREE_ART: Record<TreeKind, TreeArt> = {
-  round: { source: require("../../../assets/images/plains/tree-round.png") as ImageSourcePropType, half: 1.25, aspect: 384 / 507 },
-  autumn: { source: require("../../../assets/images/plains/tree-autumn.png") as ImageSourcePropType, half: 1.25, aspect: 384 / 537 },
-  pine: { source: require("../../../assets/images/plains/tree-pine.png") as ImageSourcePropType, half: 1, aspect: 384 / 993 },
-  palm: { source: require("../../../assets/images/plains/tree-palm.png") as ImageSourcePropType, half: 1.3, aspect: 384 / 680 },
-  cactus: { source: require("../../../assets/images/plains/tree-cactus.png") as ImageSourcePropType, half: 0.9, aspect: CACTUS_ASPECT },
+  round: { source: require("../../../assets/images/plains/lit/tree-round.png") as ImageSourcePropType, half: 1.25, aspect: 384 / 507 },
+  autumn: { source: require("../../../assets/images/plains/lit/tree-autumn.png") as ImageSourcePropType, half: 1.25, aspect: 384 / 537 },
+  pine: { source: require("../../../assets/images/plains/lit/tree-pine.png") as ImageSourcePropType, half: 1, aspect: 384 / 993 },
+  palm: { source: require("../../../assets/images/plains/lit/tree-palm.png") as ImageSourcePropType, half: 1.3, aspect: 384 / 680 },
+  cactus: { source: require("../../../assets/images/plains/lit/tree-cactus.png") as ImageSourcePropType, half: 0.9, aspect: CACTUS_ASPECT },
   stalagmite: { source: require("../../../assets/images/plains/dark-stalagmite.png") as ImageSourcePropType, half: 0.8, aspect: 300 / 384 },
 };

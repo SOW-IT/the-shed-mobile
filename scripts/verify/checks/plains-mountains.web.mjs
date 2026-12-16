@@ -238,10 +238,28 @@ try {
   // The Mountains lead on to The Desert (Daniel, 10 Dec).
   await page.getByTestId("plains-minimap-portal-desert1").waitFor({ state: "attached" });
   await expect(page, "The Mountains 3 has no shut gate", (await page.getByTestId("plains-minimap-shut").count()) === 0);
-  // Deep snow is drawn on the ground whether or not it is in sight, so both of The Mountains 3's patches, one at each end
-  // of the Great Yeti's shelf, are there.
-  await expect(page, "The Mountains 3 draws its two patches of deep snow", (await page.getByTestId("plains-deep-snow").count()) === 2);
-  await expect(page, "snow falls in The Mountains 3", (await page.getByTestId("plains-snowfall").count()) === 1);
+  // Sample both drifts in the actual field image. The summit shelf runs from (-13.6,-12) to (13.6,10.3).
+  const drifts = await page.getByTestId("plains-field-art").locator("img").evaluate(async (img) => {
+    await img.decode();
+    const canvas = document.createElement("canvas");
+    canvas.width = img.naturalWidth;
+    canvas.height = img.naturalHeight;
+    const ctx = canvas.getContext("2d");
+    ctx.drawImage(img, 0, 0);
+    const red = (z) => ctx.getImageData((8 + 13.6) * canvas.width / 27.2, (z + 12) * canvas.height / 22.3, 1, 1).data[0];
+    return [-5.4, 7.4].map((z) => red(z - 0.3) - red(z + 1.26));
+  });
+  await expect(page, "both Great Yeti shelf drifts have a bright crest above their blue lip", drifts.every((contrast) => contrast > 35));
+  for (const layer of ["near", "far"]) {
+    const tiles = page.getByTestId("plains-snow-" + layer);
+    await tiles.first().locator("img").evaluate((img) => img.decode());
+    const coverage = await tiles.first().evaluate((tile) => {
+      const viewport = tile.closest('[data-testid="plains-snowfall"]').getBoundingClientRect();
+      const { width, height } = tile.getBoundingClientRect();
+      return width >= viewport.width + 12 && height > 0 && tile.parentElement.childElementCount === Math.ceil(viewport.height / height) + 1;
+    });
+    await expect(page, layer + " snow covers the viewport with one extra row to wrap", coverage);
+  }
   await page.getByTestId("plains-monster").or(page.getByTestId("plains-monster-locked")).first().waitFor({ state: "attached" });
   await page.screenshot({ path: `${OUT}/plains-mountains-3.png` });
 
