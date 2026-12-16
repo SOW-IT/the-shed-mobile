@@ -127,8 +127,8 @@ export const FLOOR_DAY = V2.day.floorSeconds;
 const wholeWorld = (world: number) => Math.max(1, Math.floor(world));
 
 /**
- * Logarithmic terrain difficulty with no top: 0 steps at Day 1, about 11 at
- * Day 8, 34 at Day 32, and still rising after, more slowly every day.
+ * Terrain difficulty with no top: 0 steps at Day 1, about 14 at Day 8, 63 at
+ * Day 32, and the same 2 more every day after.
  */
 export const difficulty = (world: number) => V2.difficulty.a + curveSteps(world);
 
@@ -136,19 +136,26 @@ const steps = (world: number) => difficulty(world) - difficulty(1);
 
 export const harshness = (world: number) => steps(world) / steps(HARDEST_WORLD);
 
-/** Seconds of daylight: down to FLOOR_DAY at Day 32 on a log curve, then on towards lateSeconds. */
-export const dayLength = (world: number) => {
+/** The day a world is sized for: down to FLOOR_DAY at Day 32 on a log curve, rounded to a tenth, then FLOOR_DAY. */
+const plannedDay = (world: number) => {
   const left = Math.max(0, 1 - Math.log(wholeWorld(world)) / Math.log(V2.day.floorWorld));
-  const early = FLOOR_DAY + (V2.day.firstSeconds - FLOOR_DAY) * left ** V2.day.curve;
-  // Rounded to a tenth to Day 32; the late part isn't, so every day after is a little shorter than the last.
-  return Math.round(early * 10) / 10 - (FLOOR_DAY - V2.day.lateSeconds) * lateShare(steps(world), steps(V2.day.floorWorld), V2.day.lateSteps);
+  return Math.round((FLOOR_DAY + (V2.day.firstSeconds - FLOOR_DAY) * left ** V2.day.curve) * 10) / 10;
 };
 
-/** Past Day 32 the day shortens and the world doesn't, so the bird must fly faster. */
+/**
+ * Seconds of daylight: the planned day, less a part that grows with the
+ * difficulty steps from tailWorld on, towards lateSeconds. The world isn't
+ * shortened with it, so from tailWorld the bird must fly faster, and more so
+ * every day, with no top.
+ */
+export const dayLength = (world: number) =>
+  plannedDay(world) - (FLOOR_DAY - V2.day.lateSeconds) * lateShare(steps(world), steps(V2.day.tailWorld), V2.day.lateSteps);
+
+/** A world is as long as its planned day at its pace; from Day 32 it stays as long as Day 32's. */
 export const worldLength = (world: number) => {
   const whole = Math.min(wholeWorld(world), V2.day.floorWorld);
   const n = whole - 1;
-  return Math.round((dayLength(whole) * Math.min(ramp(V2.pace, n), ramp(V2.latePace, n))) / 100) * 100;
+  return Math.round((plannedDay(whole) * Math.min(ramp(V2.pace, n), ramp(V2.latePace, n))) / 100) * 100;
 };
 
 export const worldRules = (world: number): WorldRules => {

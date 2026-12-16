@@ -6,11 +6,8 @@
  */
 type Ramp = { readonly first: number; readonly perWorld: number; readonly limit: number; readonly late?: number };
 
-/** Difficulty steps from Day 1 to Day n, on the log curve (glider.ts, difficulty). */
-export const curveSteps = (world: number) => {
-  const { scale, logScale } = GLIDER_V3.difficulty;
-  return scale * Math.log(1 + (Math.max(1, Math.floor(world)) - 1) / logScale);
-};
+/** Difficulty steps from Day 1 to Day n (glider.ts, difficulty): the same number every day, with no top. */
+export const curveSteps = (world: number) => GLIDER_V3.difficulty.perWorld * (Math.max(1, Math.floor(world)) - 1);
 
 /** How far a knob has gone from its limit towards its late value: 0 until `from` steps, then rising towards 1, `over` steps to go about two thirds of the way. */
 export const lateShare = (steps: number, from: number, over: number = GLIDER_V3.late.steps) =>
@@ -50,29 +47,29 @@ export const GLIDER_V3 = {
     maxAbovePeaks: 1360,
   },
   /**
-   * Logarithmic difficulty with no top: 0 steps at Day 1, 3.6 at Day 3, 11.3
-   * at Day 8, 20.7 at Day 16, 34 at Day 32 and 63 at Day 100. Until Dec 2026
-   * it was gentler (scale 25.77: 9 at Day 8, 16.5 at Day 16) and stopped at
-   * Day 32 (27). Daniel, 16 Dec: about 8 more steps by Day 100 than this PR's
-   * first cut (56), and Days 8 and 16 clearly harder.
+   * The same steps every day, with no top: 4.1 at Day 3, 14.2 at Day 8, 30.5
+   * at Day 16, 63 at Day 32 and 2 more every day after. Until Dec 2026 it was
+   * a log curve (9 at Day 8, 16.5 at Day 16) that stopped at Day 32 (27).
+   * Daniel, 16 Dec: Day 32 almost impossible, as hard as this PR's Day 100 had
+   * been (63), and after Day 32 "harder at the same rate as before".
    */
-  difficulty: { a: 1, scale: 33, logScale: 17.2 },
+  difficulty: { a: 1, perWorld: 63 / 31 },
   hardestWorld: 8,
   /**
    * Once a knob with a `late` value reaches its limit, it closes in on the
    * late value: 1 - e^(-steps since / 40). Steepness reaches its limit on
-   * Day 8 and is about a third of the way on by Day 32 and two thirds by Day 100.
+   * Day 6 and is most of the way on by Day 32; past about Day 100 the hills
+   * are at what a bird can fly, and only the day keeps getting shorter.
    */
   late: { steps: 40 },
   /**
-   * Past Day 32 the day still shortens towards lateSeconds, on a slower clock
-   * than the hills (lateSteps rather than late.steps), while the world stays
-   * as long as Day 32's: 14.97 s on Day 60, 14.95 s on Day 100, 14.92 s on Day
-   * 200, so it stays about 15 s (Daniel, 16 Dec: more steps rather than a
-   * shorter day; with these steps, a day heading to 12 s left Day 100
-   * unfinishable on seeds the test pilots tried).
+   * From tailWorld the day loses time the course doesn't (glider.ts,
+   * dayLength), more with every difficulty step, towards lateSeconds:
+   * 14.25 s on Day 32 (on a course sized for 15 s), 13.2 s on Day 60, 12.1 s
+   * on Day 100. That is what makes Day 32 almost impossible: the hills there
+   * are already near what a bird can fly. The world stays as long as Day 32's.
    */
-  day: { firstSeconds: 35, floorSeconds: 15, floorWorld: 32, lateSeconds: 14.8, lateSteps: 100, curve: Math.log(0.25) / Math.log(0.4) },
+  day: { firstSeconds: 35, floorSeconds: 15, floorWorld: 32, tailWorld: 16, lateSeconds: 10, lateSteps: 200, curve: Math.log(0.25) / Math.log(0.4) },
   pace: { first: 375, perWorld: 34, limit: 530 },
   latePace: { first: 495, perWorld: -7, limit: 340 },
   span: { first: 370, perWorld: -18, limit: 156, late: 135 },
