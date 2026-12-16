@@ -148,6 +148,8 @@ export const WorldMapCard = ({
   const live = useRef({ camera, window, range, frame, turned });
   // The web's last single tap on the map, on the page, and when: a second near it soon after is a double tap (pairTap).
   const lastTap = useRef<{ x: number; y: number; at: number } | null>(null);
+  // The most fingers down at once in the touch now (or the last one): a pinch is never one of a double tap's taps.
+  const mostFingers = useRef(0);
   useEffect(() => {
     live.current = { camera, window, range, frame, turned };
   });
@@ -235,6 +237,7 @@ export const WorldMapCard = ({
         const still = held.down.filter((d) => now.some((f) => f.id === d.id));
         if (still.length === 0) held.dragging = false;
         held.down = [...still, ...now.filter((f) => !still.some((d) => d.id === f.id))];
+        mostFingers.current = still.length === 0 ? held.down.length : Math.max(mostFingers.current, held.down.length);
         // Until it is a drag the grip is where the finger went down, so the map point under it stays under it. A second
         // finger takes hold where both are now: the first one's wander inside the slop moved nothing, so it can't count.
         if (!held.dragging) {
@@ -297,6 +300,11 @@ export const WorldMapCard = ({
       .onEnd((event, done) => {
         if (!done) return;
         if (Platform.OS === "web") {
+          // A short pinch can end as a tap on the web: it neither zooms nor counts as a first tap (CodeRabbit on #988).
+          if (mostFingers.current > 1) {
+            lastTap.current = null;
+            return;
+          }
           // eslint-disable-next-line react-hooks/purity -- runs when a tap ends, never while rendering (as the refs above)
           const paired = pairTap(lastTap.current, { x: event.absoluteX, y: event.absoluteY, at: Date.now() });
           lastTap.current = paired.last;
