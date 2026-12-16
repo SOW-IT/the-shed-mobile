@@ -474,6 +474,8 @@ const SKILLS_MAXED_ROW = { level: 30, job: "mage", jobSkills: [{ id: "twinclaw",
 const MAGE_KIT = { job: "mage", gear: { "apprentice-staff": 1 }, equipped: { sword: "apprentice-staff" }, classQuest: { doneAt: 0 } };
 // Lv. 20 has 13 class points: 10 in Twin Claw leaves 3 to choose and raise an upgrade with.
 const UPGRADE_CHOOSER_ROW = { level: 20, ...MAGE_KIT, jobSkills: [{ id: "twinclaw", level: 10 }] };
+/** The admin's fighter is an upgrade chooser's (below): person-card's profile of the admin shows its level. */
+export const ADMIN_FIGHTER_LEVEL = UPGRADE_CHOOSER_ROW.level;
 const UPGRADE_LOCKED_ROW = { level: 14, ...MAGE_KIT, jobSkills: [{ id: "twinclaw", level: 4 }] };
 const UPGRADE_CASTER_ROW = { level: 20, ...MAGE_KIT, jobSkills: [{ id: "twinclaw", level: 10 }], jobUpgrades: [{ id: "fireball", level: 3 }] };
 const MAGE_MAXED = [{ id: "twinclaw", level: 10 }, { id: "blink", level: 10 }, { id: "groupheal", level: 10 }];
