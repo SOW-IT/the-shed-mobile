@@ -372,7 +372,7 @@
       "files": [
         "src/app/games/spot-on.tsx",
         "src/components/games/{SpotOnGame.tsx,SpotOnDial.tsx,SpotOnHold.tsx,spotOnColours.ts,partyFeel.ts}",
-        "src/lib/games/{spotOn,spotOnFit,spotOnPairs,partyPlayers}.ts"
+        "src/lib/games/{spotOn,spotOnFit,spotOnLayout,spotOnPairs,partyPlayers}.ts"
       ],
       "routes": ["/games/spot-on", "/games/spot-on?preview=pass", "/games/spot-on?preview=secret", "/games/spot-on?preview=hidden", "/games/spot-on?preview=guess", "/games/spot-on?preview=call", "/games/spot-on?preview=reveal", "/games/spot-on?preview=scores", "/games/spot-on?preview=team-scores"],
       "checks": ["spot-on"]

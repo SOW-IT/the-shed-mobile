@@ -1,6 +1,7 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { BANDS, clampGuess, SCALE_MAX, type SpotOnPair } from "@/lib/games/spotOn";
 import { endSize } from "@/lib/games/spotOnFit";
+import { DIAL_BEZEL as BEZEL, DIAL_TOP as TOP, dialHeight, dialRadius } from "@/lib/games/spotOnLayout";
 import { fonts } from "@/theme";
 import * as Haptics from "expo-haptics";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
@@ -14,10 +15,6 @@ import { spotOnColours as c } from "./spotOnColours";
 // a thin triangle from the hub, turned to its place. The scale runs round
 // the top from the left word (0) to the right word (SCALE_MAX).
 
-/** The dark ring round the dial. */
-const BEZEL = 6;
-/** Room above the dial for the hold's gold ring. */
-const TOP = 14;
 /** Where the coloured rim starts, and the face inside it ends, as a share of the radius. */
 const RIM_IN = 0.84;
 /** Where the bands start, under the hub. */
@@ -25,9 +22,6 @@ const BAND_IN = 0.2;
 /** Where the bands' numbers sit, between BAND_IN and the rim. */
 const NUMBER_AT = 0.66;
 const HUB = 0.17;
-/** The dial's biggest radius: A's size, not the edge-to-edge wheel (Daniel, 15 Dec). */
-const MAX_RADIUS = 170;
-const SMALL_RADIUS = 130;
 /** The rim's colour in slices of this many marks; the gold hold ring in HOLD_SLICES. */
 const RIM_STEP = 2;
 const HOLD_SLICES = 50;
@@ -99,7 +93,8 @@ const Rim = memo(function Rim({ cx, cy, radius }: { cx: number; cy: number; radi
  * `onGuess` the group drags anywhere on it to turn the needle, a tick every
  * 10 marks; VoiceOver and the web's arrow keys move it too. `hidden` covers
  * the face ("Spot hidden"); `hold` fills a gold ring round the top as Lock
- * it in is held.
+ * it in is held. A turn draws the words itself (`ends={false}` and
+ * SpotOnEnds), below the dial in its bottom band.
  */
 export const SpotOnDial = ({
   pair,
@@ -112,6 +107,7 @@ export const SpotOnDial = ({
   hidden = false,
   hold,
   small = false,
+  ends = true,
 }: {
   pair: SpotOnPair;
   spot?: number | null;
@@ -129,10 +125,12 @@ export const SpotOnDial = ({
   hold?: Animated.Value;
   /** The setup's smaller picture of it. */
   small?: boolean;
+  /** Whether the pair's words are drawn under it. */
+  ends?: boolean;
 }) => {
   const calm = useReducedMotion();
   const [width, setWidth] = useState(0);
-  const radius = Math.max(0, Math.min(small ? SMALL_RADIUS : MAX_RADIUS, width / 2 - BEZEL - 2));
+  const radius = dialRadius(width, small);
   const cx = width / 2;
   const cy = TOP + BEZEL + radius;
   const [show] = useState(() => new Animated.Value(revealing && !calm ? 0 : 1));
@@ -275,7 +273,7 @@ export const SpotOnDial = ({
   return (
     <View style={styles.dial} testID="spot-on-dial">
       <View
-        style={[styles.area, { height: radius > 0 ? cy + 2 : small ? SMALL_RADIUS : MAX_RADIUS }]}
+        style={[styles.area, { height: dialHeight(width, small) }]}
         onLayout={(event: LayoutChangeEvent) => setWidth(event.nativeEvent.layout.width)}
         accessible={tellSpot && spot != null}
         accessibilityLabel={tellSpot && spot != null ? `The secret spot: ${nearer(spot, pair)}, at ${spot} of ${SCALE_MAX}` : undefined}
@@ -307,13 +305,18 @@ export const SpotOnDial = ({
           </GestureDetector>
         ) : null}
       </View>
-      <View style={styles.ends} testID="spot-on-pair">
-        <End word={pair[0]} side="left" small={small} />
-        <End word={pair[1]} side="right" small={small} />
-      </View>
+      {ends ? <SpotOnEnds pair={pair} small={small} /> : null}
     </View>
   );
 };
+
+/** The pair's words in their coloured boxes, the left word under the dial's left foot and the right under its right. */
+export const SpotOnEnds = ({ pair, small = false }: { pair: SpotOnPair; small?: boolean }) => (
+  <View style={styles.ends} testID="spot-on-pair">
+    <End word={pair[0]} side="left" small={small} />
+    <End word={pair[1]} side="right" small={small} />
+  </View>
+);
 
 /**
  * One of the pair's words in its coloured box, as big as fits without
@@ -371,7 +374,7 @@ const styles = StyleSheet.create({
   needleArm: { position: "absolute", alignItems: "center", transformOrigin: "50% 100%" },
   needleShade: { position: "absolute", top: 0, width: 0, height: 0, borderLeftColor: "transparent", borderRightColor: "transparent", borderBottomColor: c.needleShade },
   needle: { position: "absolute", top: 4, width: 0, height: 0, borderLeftColor: "transparent", borderRightColor: "transparent", borderBottomColor: c.needle },
-  ends: { flexDirection: "row", gap: 10 },
+  ends: { alignSelf: "stretch", flexDirection: "row", gap: 10 },
   end: { flex: 1, minWidth: 0, minHeight: 60, alignItems: "center", justifyContent: "center", paddingHorizontal: END_PADDING, paddingVertical: 8, borderRadius: 16 },
   endSmall: { minHeight: 48, borderRadius: 14 },
   endText: { fontFamily: fonts.display, color: c.onEnd, textAlign: "center" },

@@ -9,7 +9,11 @@
 // reveal scoring both teams, a whole lap to the team scores, and the bonus
 // switched off skipping the call. Leaving a turn asks first. One hold is a
 // touch through the browser's long-press contextmenu, and one lock is a
-// screen reader's activate.
+// screen reader's activate. The dial never moves: its frame is read on every
+// screen of a turn (pass, a new scale, secret, hidden, turned, held, locked,
+// the call, the reveal, the next pass) and must stay within 1 px, centred,
+// with the bands above and below it, on a small phone, a large one and wide
+// and narrow windows.
 import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
@@ -58,6 +62,25 @@ const shows = (locator, timeout = 10_000) => locator.waitFor({ timeout }).then((
 const gone = (locator, timeout = 10_000) => locator.waitFor({ state: "hidden", timeout }).then(() => true, () => false);
 const text = async (page, testId) => ((await id(page, testId).textContent()) ?? "").trim();
 const button = (page, name) => page.getByRole("button", { name, exact: true }).last();
+
+/** The dial's frame on each screen of a turn, by run: every one must match the first to 1 px. */
+const frames = new Map();
+const frameOf = async (page, run, screen) => {
+  const box = await id(page, "spot-on-dial-frame").boundingBox();
+  if (!box) throw new Error(`${run}: no dial on ${screen}`);
+  if (!frames.has(run)) frames.set(run, []);
+  frames.get(run).push({ screen, box });
+  return box;
+};
+const checkFrames = (run) => {
+  const seen = frames.get(run) ?? [];
+  const [first] = seen;
+  for (const { screen, box } of seen.slice(1)) {
+    const moved = Math.max(...["x", "y", "width", "height"].map((k) => Math.abs(box[k] - first.box[k])));
+    if (moved > 1) failures.push(`${run}: the dial moved ${moved.toFixed(1)} px from ${first.screen} to ${screen} (${JSON.stringify(first.box)} to ${JSON.stringify(box)})`);
+  }
+  return seen.length;
+};
 
 /** Waits for an element to finish fading in: every layer up to the page fully opaque, and still. */
 const settled = (page, testId) =>
@@ -131,7 +154,7 @@ const needleAt = (page) =>
  * for the finger to lift: the reveal taking the button away under a finger
  * left iOS's next tap unanswered.
  */
-const holdLock = async (page, { regrab = false } = {}) => {
+const holdLock = async (page, { regrab = false, frame } = {}) => {
   const box = await id(page, "spot-on-lock").boundingBox();
   if (!box) throw new Error("no Lock it in to hold");
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
@@ -145,8 +168,13 @@ const holdLock = async (page, { regrab = false } = {}) => {
   await page.mouse.down();
   let held;
   try {
+    if (frame) {
+      await page.getByText(/^Keep holding/).first().waitFor({ timeout: 5_000 });
+      await frame("holding");
+    }
     await id(page, "spot-on-lock").getByText("Locked in!", { exact: true }).waitFor({ timeout: 10_000 });
     held = Date.now() - since;
+    if (frame) await frame("locked");
     // Still held after "Locked in!": the turn waits for the finger.
     await page.waitForFunction((at) => performance.now() - at > 800, await page.evaluate(() => performance.now()));
     await expect(page, "Lock it in waits for the finger to lift before the turn moves on", shows(id(page, "spot-on-step-guess")));
@@ -188,34 +216,43 @@ const touchHoldLock = async (page) => {
   await page.waitForFunction(() => !document.querySelector('[data-testid="spot-on-step-guess"]'), null, { timeout: 5_000 });
 };
 
-/** One turn from the pass screen to the reveal, with a screenshot of each step under `tag`. */
-const playTurn = async (page, tag, { share, call } = { share: 0.7 }) => {
+/** One turn from the pass screen to the reveal, with a screenshot of each step under `tag`, and the dial's frame read on each. */
+const playTurn = async (page, tag, { share, call, newScale = false } = { share: 0.7 }) => {
+  const frame = (screen) => frameOf(page, tag, screen);
   await expect(page, `${tag}: the pass screen names who's up`, shows(id(page, "spot-on-step-pass")));
   const who = await text(page, "spot-on-pass-name");
+  await frame("pass");
   await page.screenshot({ path: `${OUT}/${tag}-1-pass.png` });
+  if (newScale) {
+    const pair = await text(page, "spot-on-pair");
+    await advance(page, "spot-on-new-pair");
+    await page.waitForFunction((was) => document.querySelector('[data-testid="spot-on-pair"]')?.textContent?.trim() !== was, pair);
+    await frame("pass, new scale");
+  }
   await advance(page, "spot-on-show");
   await expect(page, `${tag}: the clue-giver sees the target`, shows(id(page, "spot-on-bands")));
   await expect(page, `${tag}: with the clue rule`, shows(id(page, "spot-on-rule")));
+  await frame("secret");
   await page.screenshot({ path: `${OUT}/${tag}-2-secret.png` });
   await advance(page, "spot-on-hide");
   // No "Start guessing": Hide it goes straight to the dial, with the clue-giver's banner over it.
   await expect(page, `${tag}: Hide it goes straight to the guess`, shows(id(page, "spot-on-step-guess")));
   await expect(page, `${tag}: with the "say your clue" banner`, shows(id(page, "spot-on-say-clue")));
   await expect(page, `${tag}: no bands once hidden`, Promise.resolve((await id(page, "spot-on-bands").count()) === 0));
+  await frame("hidden");
   await page.screenshot({ path: `${OUT}/${tag}-3-hidden.png` });
-  const dialBefore = (await id(page, "spot-on-dial").boundingBox())?.y;
   await dragTo(page, share);
   await expect(page, `${tag}: the banner goes once the dial moves`, gone(id(page, "spot-on-say-clue")));
-  // The question takes the banner's place at its height: the dial doesn't jump under the finger (a long name wraps the banner).
-  const dialAfter = (await id(page, "spot-on-dial").boundingBox())?.y;
-  await expect(page, `${tag}: the dial stays put as the banner goes (${dialBefore} to ${dialAfter})`, Promise.resolve(dialBefore != null && dialAfter != null && Math.abs(dialAfter - dialBefore) < 1));
+  // The question takes the banner's place: the dial doesn't jump under the finger (a long name wraps the banner).
+  await frame("turned");
   const at = await needleAt(page);
   await expect(page, `${tag}: turning the dial moves the needle near ${Math.round(share * 100)} (at ${at})`, Promise.resolve(at !== null && Math.abs(at - share * 100) <= 3));
   await page.screenshot({ path: `${OUT}/${tag}-4-guess.png` });
-  const held = await holdLock(page);
+  const held = await holdLock(page, { frame });
   await expect(page, `${tag}: Lock it in only locks after the whole 3 seconds (${held} ms)`, Promise.resolve(held >= 3000));
   if (call) {
     await expect(page, `${tag}: the other team is asked left or right`, shows(id(page, "spot-on-call-question")));
+    await frame("call");
     await page.screenshot({ path: `${OUT}/${tag}-5-call.png` });
     await advance(page, `spot-on-call-${call}`);
   }
@@ -224,6 +261,7 @@ const playTurn = async (page, tag, { share, call } = { share: 0.7 }) => {
   await settled(page, "spot-on-bands");
   const points = await text(page, "spot-on-result-points");
   await expect(page, `${tag}: the reveal says the points and whose (${points})`, Promise.resolve(points === "No points" || points === `+${points.match(/^\+(\d)/)?.[1]} points for ${who}`));
+  await frame("reveal");
   await page.screenshot({ path: `${OUT}/${tag}-6-reveal.png` });
   return { who, points: Number(points.match(/^\+(\d)/)?.[1] ?? 0) };
 };
@@ -288,6 +326,8 @@ await run("everyone", { viewport: { width: 390, height: 844 } }, async (page) =>
   await page.mouse.dblclick(next.x + next.width / 2, next.y + next.height / 2);
   await expect(page, "a double tap on Next stops at the pass screen", shows(id(page, "spot-on-step-pass")));
   await expect(page, "and doesn't show the next spot", Promise.resolve((await id(page, "spot-on-step-secret").count()) === 0));
+  await frameOf(page, "everyone", "next pass");
+  checkFrames("everyone");
 
   // Ali's turn: a new pair once, then leaving asks, and Stay keeps the turn.
   await id(page, "spot-on-step-pass").waitFor();
@@ -303,6 +343,7 @@ await run("everyone", { viewport: { width: 390, height: 844 } }, async (page) =>
   await expect(page, "Stay keeps the turn", shows(id(page, "spot-on-step-pass")));
 
   const second = await playTurn(page, "everyone-ali", { share: 0.3 });
+  checkFrames("everyone-ali");
   await advance(page, "spot-on-next");
   await expect(page, "a lap of two ends in the scores", shows(id(page, "spot-on-scores")));
   await expect(page, "the scores say the group's total", Promise.resolve((await text(page, "spot-on-scores-title")) === `Together you scored ${first.points + second.points} point${first.points + second.points === 1 ? "" : "s"}`));
@@ -330,6 +371,7 @@ await run("teams", { viewport: { width: 390, height: 844 }, hasTouch: true, isMo
   const turn = await playTurn(page, "teams", { share: 0.42, call: "left" });
   await expect(page, "the reveal says how the call went", shows(id(page, "spot-on-call-result")));
   await expect(page, "and both teams' totals", shows(page.getByText(new RegExp(`^Team 1: ${turn.points}$`))));
+  checkFrames("teams");
   // Leaving the next turn and starting again carries the lap on from it.
   await advance(page, "spot-on-next");
   await id(page, "spot-on-step-pass").waitFor();
@@ -379,6 +421,79 @@ await run("teams", { viewport: { width: 390, height: 844 }, hasTouch: true, isMo
   await expect(page, "and no call result", Promise.resolve((await id(page, "spot-on-call-result").count()) === 0));
 });
 
+/**
+ * The dial never moves (Daniel, 16 Dec 2026): one Teams turn with the
+ * longest name, on a small phone, a large one, and a narrow and a wide
+ * window. The dial's frame is the same on every screen of it, centred on the
+ * screen, and each band's content (shrunk if need be) stays off the dial and
+ * on the screen. A screenshot of each screen, to stack.
+ */
+const SIZES = [
+  { name: "se", viewport: { width: 375, height: 667 } },
+  { name: "pro", viewport: { width: 402, height: 874 } },
+  { name: "narrow", viewport: { width: 360, height: 640 } },
+  { name: "wide", viewport: { width: 1280, height: 720 } },
+];
+for (const { name, viewport } of SIZES) {
+  await run(`fixed-${name}`, { viewport }, async (page) => {
+    const tag = `fixed-${name}`;
+    const frame = async (screen) => {
+      const box = await frameOf(page, tag, screen);
+      const bands = await page.evaluate(() =>
+        ["spot-on-band-top", "spot-on-band-bottom"].map((tid) => {
+          const r = document.querySelector(`[data-testid="${tid}"]`)?.getBoundingClientRect();
+          return r ? { top: r.top, bottom: r.bottom, left: r.left, right: r.right } : null;
+        })
+      );
+      const [top, bottom] = bands;
+      const off = [];
+      if (Math.abs(box.x + box.width / 2 - viewport.width / 2) > 1) off.push("not centred across");
+      if (Math.abs(box.y + box.height / 2 - viewport.height / 2) > 1) off.push("not centred down");
+      if (!top || top.bottom > box.y + 1) off.push(`the top band reaches the dial (${top?.bottom} past ${box.y})`);
+      if (!bottom || bottom.top < box.y + box.height - 1) off.push(`the bottom band reaches the dial (${bottom?.top} above ${box.y + box.height})`);
+      if (!bottom || bottom.bottom > viewport.height + 1) off.push(`the bottom band runs off the screen (${bottom?.bottom})`);
+      if (!top || top.left < -1 || top.right > viewport.width + 1) off.push("the top band runs off the side");
+      if (off.length > 0) failures.push(`${tag} ${screen}: ${off.join("; ")}`);
+      await page.screenshot({ path: `${OUT}/${tag}-${String(frames.get(tag).length).padStart(2, "0")}-${screen.replace(/[ ,]+/g, "-")}.png` });
+    };
+    await page.goto(`${BASE}/games/spot-on`);
+    await id(page, "spot-on-setup").waitFor();
+    await id(page, "spot-on-mode-teams").click();
+    // The longest name: the pass screen's name and the guess's banner wrap.
+    await id(page, "spot-on-name-0").fill("W".repeat(16));
+    await id(page, "spot-on-name-0").press("Enter");
+    if (!(await page.getByRole("switch", { name: "Left or right bonus", checked: true }).count())) await id(page, "spot-on-bonus").click();
+    await id(page, "spot-on-start").click();
+    await id(page, "spot-on-step-pass").waitFor();
+    await frame("pass");
+    const pair = await text(page, "spot-on-pair");
+    await advance(page, "spot-on-new-pair");
+    await page.waitForFunction((was) => document.querySelector('[data-testid="spot-on-pair"]')?.textContent?.trim() !== was, pair);
+    await frame("pass, new scale");
+    await advance(page, "spot-on-show");
+    await settled(page, "spot-on-bands");
+    await frame("secret");
+    await advance(page, "spot-on-hide");
+    await id(page, "spot-on-say-clue").waitFor();
+    await frame("hidden");
+    await dragTo(page, 0.35);
+    await gone(id(page, "spot-on-say-clue"));
+    await frame("turned");
+    await holdLock(page, { frame });
+    await id(page, "spot-on-call-question").waitFor();
+    await frame("call");
+    await advance(page, "spot-on-call-right");
+    await id(page, "spot-on-step-reveal").waitFor();
+    await settled(page, "spot-on-bands");
+    await frame("reveal");
+    await advance(page, "spot-on-next");
+    await id(page, "spot-on-step-pass").waitFor();
+    await frame("next pass");
+    const screens = checkFrames(tag);
+    await expect(page, `${tag}: the dial was read on all 10 screens of the turn (${screens})`, Promise.resolve(screens === 10));
+  });
+}
+
 await run("stills", { viewport: { width: 390, height: 844 } }, async (page) => {
   // Test builds open on a still moment: a bullseye's reveal, with its rings, and the team scores.
   await page.goto(`${BASE}/games/spot-on?preview=reveal`);
@@ -396,7 +511,7 @@ for (const error of pageErrors) failures.push(`page error: ${error}`);
 for (const failure of failures) console.log(`✘ ${failure}`);
 console.log(
   failures.length === 0
-    ? "Spot On: the row opens it; one player can't start; a turn goes pass, secret, then straight to the dial (turned) with the clue banner, Lock it in held 3 seconds (let go early, it asks again; a touch hold runs through the long press's contextmenu; a screen reader's click locks), reveal; a new scale once; leaving asks; Teams mode switches teams, calls left or right, scores a lap to a winner, and the bonus off skips the call."
+    ? "Spot On: the dial holds still, centred, on every screen of a turn (pass, new scale, secret, hidden, turned, held, locked, call, reveal, next pass) on a small and a large phone and a narrow and a wide window; the row opens it; one player can't start; a turn goes pass, secret, then straight to the dial (turned) with the clue banner, Lock it in held 3 seconds (let go early, it asks again; a touch hold runs through the long press's contextmenu; a screen reader's click locks), reveal; a new scale once; leaving asks; Teams mode switches teams, calls left or right, scores a lap to a winner, and the bonus off skips the call."
     : `${failures.length} check(s) failed.`
 );
 process.exit(failures.length === 0 ? 0 : 1);
