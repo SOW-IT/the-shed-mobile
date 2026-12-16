@@ -185,11 +185,13 @@ try {
   await asker.screenshot({ path: `${OUT}/invite-asker.png` });
   await asker.getByTestId("world-invite-later").click();
 
-  // More: the profile, with no games against them.
+  // More: the profile, with its games against them. Mostly none, but a check before this one on the same backend can
+  // have seated the two together (mahjong does: "Mahjong, played 1" on #988's CI, run 49882250950), so the card has
+  // come in when it shows either its "haven't played" line or a game's row.
   await tapPerson(asker, ownerEmail);
   await asker.getByTestId("world-hud-more").click();
   await asker.getByTestId("world-profile").waitFor();
-  await asker.getByTestId("world-h2h-none").waitFor({ timeout: 15_000 });
+  await asker.getByTestId("world-person-h2h").getByTestId(/^world-h2h-/).first().waitFor({ timeout: 15_000 });
   await settled(asker.getByTestId("world-profile"));
   await asker.screenshot({ path: `${OUT}/profile-more-no-games.png` });
   const ownerFighter = await fighterOf(asker, "fighter-more");
