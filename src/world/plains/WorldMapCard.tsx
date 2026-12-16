@@ -281,7 +281,8 @@ export const WorldMapCard = ({
         const held = hold.current;
         if (held.dragging) settle();
         held.down = [];
-        lastTap.current = null;
+        // Not lastTap: this gesture fails after every plain tap, and on the web that lands here after the tap's own end,
+        // so clearing it here undid every first tap (world-map-gestures on #988's CI). A drag or pinch clears it above.
         manager.fail();
       });
     // A double tap zooms in a step where it lands. The system's own double tap, not one worked out from the fingers'
