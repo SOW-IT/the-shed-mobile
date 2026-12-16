@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { OPENING_HEIGHT } from "./worldMapLayout";
 import { TILT } from "./plainsCamera";
 import { artOf, PLAINS, PLAINS_MAPS } from "../../../shared/plains";
-import { ULTIMATE_SIZE, ATTACK_BOTTOM, ATTACK_NUDGE, ATTACK_SIZE, barsHalfWidth, barsSpan, clashes, dotInBoard, MINIMAP_DOT_EDGE, MINIMAP_RIM, minimapArea, minimapLayout, sightInBoard, NOTICE_HEIGHT, NOTICE_MIN_WIDTH, noticeSpan, noticeSpot, defaultSpots, fitSpots, HUD_GRID, HUD_PIECES, LABEL_WIDTH, labelSpot, POTION_BOTTOM, POTION_RING_SIZE, POTIONS_LIFT, placeSpot, POTIONS_RIGHT, shownSpots, potionsLifted, portalInView, SKILL_BOX_SIZE, snapSpot, spotBounds, spotOf, type HudLayout, type HudScreen, SKILL_EDGE, SKILL_RING_SIZE, SKILL_RINGS, worldMapZoom } from "./hudLayout";
+import { ULTIMATE_SIZE, ATTACK_BOTTOM, ATTACK_NUDGE, ATTACK_SIZE, barsHalfWidth, barsSpan, clashes, dotInBoard, MINIMAP_CORNER, MINIMAP_DOT_EDGE, MINIMAP_RIM, MINIMAP_WIDTH, minimapArea, minimapLayout, sightInBoard, NOTICE_HEIGHT, NOTICE_MIN_WIDTH, noticeSpan, noticeSpot, defaultSpots, fitSpots, HUD_GRID, HUD_PIECES, LABEL_WIDTH, labelSpot, POTION_BOTTOM, POTION_RING_SIZE, POTIONS_LIFT, placeSpot, POTIONS_RIGHT, shownSpots, potionsLifted, portalInView, SKILL_BOX_SIZE, snapSpot, spotBounds, spotOf, type HudLayout, type HudScreen, SKILL_EDGE, SKILL_RING_SIZE, SKILL_RINGS, worldMapZoom } from "./hudLayout";
 
 test("the potion slot goes up above the bars only where it would cover them and the Bag", () => {
   expect(potionsLifted(667, 24)).toBe(true);
@@ -60,7 +60,7 @@ describe("the minimap and chat", () => {
         const { mapBox, chat } = minimapLayout(width, { left, top: 0 }, row, setting, art);
         expect(mapBox.left).toBe(left);
         expect(mapBox.top).toBe(0);
-        expect(mapBox.width).toBe(setting === "big" ? 220 : 150);
+        expect(mapBox.width).toBe(setting === "big" ? Math.min(MINIMAP_WIDTH.big, row.left - left - 24 - 200) : MINIMAP_WIDTH.small);
         const area = minimapArea(art);
         expect(mapBox.height / mapBox.width).toBeCloseTo(((area.maxZ - area.minZ) / 21.6) * (768 / 1376));
         expect(chat.left).toBeGreaterThan(mapBox.left + mapBox.width);
@@ -88,11 +88,11 @@ describe("the minimap and chat", () => {
       const row = buttons(width);
       const { mapBox, chat } = minimapLayout(width, insets, row, "big", art);
       expect(mapBox.top).toBe(insets.top);
-      expect(mapBox.width).toBe(Math.min(220, row.left - 8 - MINIMAP_RIM));
+      expect(mapBox.width).toBe(Math.min(MINIMAP_WIDTH.big, row.left - 8 - MINIMAP_RIM));
       expect(chat.top).toBeGreaterThan(mapBox.top + mapBox.height + 8 + 20);
       expect(chat.left + chat.width).toBeLessThanOrEqual(width / 2);
     }
-    expect(minimapLayout(375, insets, buttons(375), "small", art).mapBox.width).toBe(150);
+    expect(minimapLayout(375, insets, buttons(375), "small", art).mapBox.width).toBe(Math.min(MINIMAP_WIDTH.small, buttons(375).left - 8 - MINIMAP_RIM));
   });
 
   // Daniel, 16 Dec, on 2.17.159: "the latest release for minimap still looks quite broken". The status bar sat over
@@ -156,9 +156,25 @@ describe("the minimap and chat", () => {
     }
   });
 
+  test("with the sky left out, the board is still at least as big as #977's (Daniel: \"a bit bigger overall\")", () => {
+    // #977 on The Plains 1: 220 by 123 and 150 by 84, the picture's own shape.
+    const old = { big: 220, small: 150 };
+    for (const setting of ["big", "small"] as const) {
+      const { mapBox } = minimapLayout(874, { left: 62, top: 0 }, buttons(874, 62), setting, artOf("plains1"));
+      expect(mapBox.width).toBeGreaterThanOrEqual(old[setting]);
+      expect(mapBox.height).toBeGreaterThanOrEqual((old[setting] * 768) / 1376 - 0.5);
+    }
+  });
+
   test("a dot on the board's edge moves in to show whole, and one inside stays put", () => {
     expect(dotInBoard({ left: 50, top: 40 }, 220, 110)).toEqual({ left: 50, top: 40 });
-    expect(dotInBoard({ left: -3, top: 112 }, 220, 110)).toEqual({ left: MINIMAP_DOT_EDGE, top: 110 - MINIMAP_DOT_EDGE });
+    expect(dotInBoard({ left: -3, top: 40 }, 220, 110)).toEqual({ left: MINIMAP_DOT_EDGE, top: 40 });
+    expect(dotInBoard({ left: 50, top: 112 }, 220, 110)).toEqual({ left: 50, top: 110 - MINIMAP_DOT_EDGE });
+    // In the rounded bottom-right corner, it goes back inside the curve: all of the dot within the corner's circle.
+    const corner = dotInBoard({ left: 230, top: 120 }, 220, 110);
+    expect(Math.hypot(corner.left - (220 - MINIMAP_CORNER), corner.top - (110 - MINIMAP_CORNER)) + MINIMAP_DOT_EDGE).toBeLessThanOrEqual(MINIMAP_CORNER + 1e-9);
+    // Along the bottom edge, short of the corner, it is not moved further in.
+    expect(dotInBoard({ left: 200, top: 120 }, 220, 110)).toEqual({ left: 200, top: 110 - MINIMAP_DOT_EDGE });
   });
 
   test("the camera's rectangle is cut to the board so all four sides show", () => {

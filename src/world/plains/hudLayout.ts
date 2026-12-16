@@ -87,6 +87,13 @@ export const SHOP_EDGE = 10;
 export const MINIMAP_RIM = 2;
 /** The largest dot's half width: every dot's middle stays this far inside the board, so none shows cut in half. */
 export const MINIMAP_DOT_EDGE = 5;
+/** The board's rounded bottom-right corner. */
+export const MINIMAP_CORNER = 12;
+/**
+ * The board's widths. #977's were 220 and 150 with the sky in the picture; without it they are wider by as much, so the
+ * board is as tall as #977's and the map drawn bigger (Daniel: "a bit bigger overall").
+ */
+export const MINIMAP_WIDTH = { big: 250, small: 170 } as const;
 /**
  * How far over the fence the minimap's drawing starts: the strip the fence stands in. The field pictures carry about
  * 2.5 units of sky (or cave roof, or wall) above that, which on the minimap was a pale band with nothing in it
@@ -99,11 +106,20 @@ export const minimapArea = (art: MapBox): MapBox => ({ ...art, minZ: Math.max(ar
 
 type Rect = { left: number; top: number; width: number; height: number };
 
-/** A dot on a `width` by `height` board, moved in just far enough that all of it shows. */
-export const dotInBoard = (dot: { left: number; top: number }, width: number, height: number) => ({
-  left: Math.min(Math.max(dot.left, MINIMAP_DOT_EDGE), width - MINIMAP_DOT_EDGE),
-  top: Math.min(Math.max(dot.top, MINIMAP_DOT_EDGE), height - MINIMAP_DOT_EDGE),
-});
+/**
+ * A dot on a `width` by `height` board, moved in just far enough that all of it shows: off the straight edges, and in
+ * the rounded bottom-right corner, back inside the curve.
+ */
+export const dotInBoard = (dot: { left: number; top: number }, width: number, height: number) => {
+  const left = Math.min(Math.max(dot.left, MINIMAP_DOT_EDGE), width - MINIMAP_DOT_EDGE);
+  const top = Math.min(Math.max(dot.top, MINIMAP_DOT_EDGE), height - MINIMAP_DOT_EDGE);
+  const middle = { left: width - MINIMAP_CORNER, top: height - MINIMAP_CORNER };
+  const out = { left: left - middle.left, top: top - middle.top };
+  const reach = Math.hypot(out.left, out.top);
+  const most = MINIMAP_CORNER - MINIMAP_DOT_EDGE;
+  if (out.left <= 0 || out.top <= 0 || reach <= most) return { left, top };
+  return { left: middle.left + (out.left * most) / reach, top: middle.top + (out.top * most) / reach };
+};
 
 /** The camera's rectangle cut to the board, so all four of its sides show even where the camera sees past the map. */
 export const sightInBoard = (sight: Rect, width: number, height: number): Rect => {
@@ -125,8 +141,8 @@ export const minimapLayout = (screenWidth: number, { left, top }: { left: number
   const right = Math.min(buttons.left - MINIMAP_GAP, screenWidth / 2);
   // Give chat its full width while the large board can still exceed its old 176 pt size.
   const besideLimit = buttons.left - left - 2 * CHAT_GAP - CHAT_MIN_WIDTH;
-  const large = besideLimit >= 184 ? Math.min(220, besideLimit) : 220;
-  const width = Math.max(0, Math.min(setting === "small" ? 150 : large, right - left - MINIMAP_RIM));
+  const large = besideLimit >= 184 ? Math.min(MINIMAP_WIDTH.big, besideLimit) : MINIMAP_WIDTH.big;
+  const width = Math.max(0, Math.min(setting === "small" ? MINIMAP_WIDTH.small : large, right - left - MINIMAP_RIM));
   const height = width * (area.maxZ - area.minZ) * TILT / (area.maxX - area.minX);
   const panel = { left: 0, top: 0, width: left + width + MINIMAP_RIM, height: top + height + MINIMAP_RIM };
   // The whole field picture at the board's scale, raised so its sky sits above the board's top edge, cut off.

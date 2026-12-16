@@ -48,7 +48,7 @@ import { MonsterArt, type MonsterState, MovingMonsterArt } from "./MonsterArt";
 import { THROW_FOLLOW_MS } from "./monsterPose";
 import { TapBox } from "./TapBox";
 import { PopIn } from "./PopIn";
-import { ATTACK_EDGE, ATTACK_SIZE, BAG_BOTTOM, BAG_BOX, BAG_HEIGHT, BARS_BOTTOM, BARS_CLEAR, barsSpan, fitSpots, LABEL_HEIGHT, LABEL_WIDTH, labelSpot, dotInBoard, MAP_NAME_HEIGHT, MINIMAP_RIM, minimapLayout, NOTICE_GAP, noticeSpot, portalInView, POTION_RING_SIZE, SHOP_EDGE, SKILL_BOX_SIZE, SKILL_ICON_SIZE, SKILL_RING_SIZE, SKILL_RINGS, ULTIMATE_KEY, ULTIMATE_SIZE, sightInBoard, type ButtonRow, type HudScreen } from "./hudLayout";
+import { ATTACK_EDGE, ATTACK_SIZE, BAG_BOTTOM, BAG_BOX, BAG_HEIGHT, BARS_BOTTOM, BARS_CLEAR, barsSpan, fitSpots, LABEL_HEIGHT, LABEL_WIDTH, labelSpot, dotInBoard, MAP_NAME_HEIGHT, MINIMAP_CORNER, MINIMAP_RIM, minimapLayout, NOTICE_GAP, noticeSpot, portalInView, POTION_RING_SIZE, SHOP_EDGE, SKILL_BOX_SIZE, SKILL_ICON_SIZE, SKILL_RING_SIZE, SKILL_RINGS, ULTIMATE_KEY, ULTIMATE_SIZE, sightInBoard, type ButtonRow, type HudScreen } from "./hudLayout";
 import { HudEditor } from "./HudEditor";
 import { UltimateButton } from "./UltimateButton";
 import { ultimateOf } from "@shared/plainsUltimates";
@@ -163,9 +163,10 @@ export const PlainsView = (props: Props) => {
   const sideways = useSideways(true);
   return (
     <Sideways turned={sideways.turned}>
-      {/* No status bar over the field, as at the Mahjong table: drawn turned, an upright one ran down the minimap's
-          side with its icons on their sides (Daniel, 16 Dec). */}
-      <FocusedStatusBar hidden animated />
+      {/* No status bar over a phone's field, where it would lie over the minimap's corner: drawn turned, an upright
+          one ran down the minimap's side with its icons on their sides (Daniel, 16 Dec). An iPad keeps its own: the
+          minimap's board starts below it. */}
+      <FocusedStatusBar hidden={sideways.turned || !(Platform.OS === "ios" && Platform.isPad)} animated />
       <PlainsField {...props} sideways={sideways} />
     </Sideways>
   );
@@ -2599,8 +2600,8 @@ const styles = StyleSheet.create({
   expGain: { position: "absolute", width: 120, textAlign: "right", color: colours.exp, fontSize: 13, fontWeight: "800", ...textShadow },
   gold: { color: colours.exp, fontSize: 14 },
   minimapRow: { position: "absolute", left: 0, top: 0 },
-  minimapPanel: { position: "absolute", left: 0, top: 0, borderRightWidth: MINIMAP_RIM, borderBottomWidth: MINIMAP_RIM, borderBottomRightRadius: 12 + MINIMAP_RIM, borderColor: colours.rim, backgroundColor: colours.fieldSpot },
-  minimap: { position: "absolute", overflow: "hidden", borderBottomRightRadius: 12, backgroundColor: colours.fieldSpot },
+  minimapPanel: { position: "absolute", left: 0, top: 0, borderRightWidth: MINIMAP_RIM, borderBottomWidth: MINIMAP_RIM, borderBottomRightRadius: MINIMAP_CORNER + MINIMAP_RIM, borderColor: colours.rim, backgroundColor: colours.fieldSpot },
+  minimap: { position: "absolute", overflow: "hidden", borderBottomRightRadius: MINIMAP_CORNER, backgroundColor: colours.fieldSpot },
   minimapArt: { position: "absolute" },
   minimapView: { position: "absolute", borderWidth: 1, borderColor: colours.ring, borderRadius: 2 },
   dotPortal: { position: "absolute", width: 9, height: 9, borderRadius: 5, backgroundColor: colours.portal, borderWidth: 1.5, borderColor: garden.ink },

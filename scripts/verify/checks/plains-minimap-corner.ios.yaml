@@ -7,9 +7,10 @@ onFlowComplete:
 # camera's rectangle, the dots and the map's name stay inside the safe area; the picture fills the board, sky left
 # out; and no status bar is drawn over it. Inside a Plains map Maestro finds nothing on iOS, so the screenshots are
 # for a reviewer to look at (the layout itself is pinned by hudLayout.test.ts and the web check world-map-counts).
-# Signs in as the map-layouts checks' seeded Lv. 57 Warrior (flows/plains-map-sign-in.yaml), teleports to The Plains 1,
-# shoots it the way the app turned, then with the island on the left and on the right, and leaves for the Garden
-# (the teleport and the leaving are flows/plains-map-visit.yaml's), signing the admin in again at the end.
+# Signs in as the map-layouts checks' seeded Lv. 57 Warrior (flows/plains-map-sign-in.yaml) and teleports to The
+# Caverns 1 (the teleport is flows/plains-map-visit.yaml's): you arrive at its east mouth, clear of the minimap, where
+# at The Plains 1's Garden gate you stand under it and it fades to show you. Shoots it the way the app turned, then
+# with the island on the right and on the left, and signs the admin in again.
 - runFlow:
     file: flows/plains-map-sign-in.yaml
 - waitForAnimationToEnd:
@@ -41,7 +42,7 @@ onFlowComplete:
     times: 8
     while:
       notVisible:
-        id: world-map-spot-plains1
+        id: world-map-spot-caverns1
     commands:
       - swipe:
           from:
@@ -55,7 +56,7 @@ onFlowComplete:
     times: 16
     while:
       notVisible:
-        id: world-map-spot-plains1
+        id: world-map-spot-caverns1
     commands:
       - swipe:
           from:
@@ -65,7 +66,7 @@ onFlowComplete:
       - waitForAnimationToEnd:
           timeout: 2000
 - tapOn:
-    id: world-map-spot-plains1
+    id: world-map-spot-caverns1
     waitToSettleTimeoutMs: 2000
 - tapOn:
     id: teleport-yes
@@ -85,15 +86,9 @@ onFlowComplete:
     timeout: 8000
     optional: true
 - takeScreenshot: "${OUT}/check-plains-minimap-corner-as-turned"
-# The island on the left, then on the right: the app is locked to landscape either way, so it follows the phone. The
-# simulator keeps its status bar in landscape; the field hides it, so none should show over the minimap.
-- setOrientation: LANDSCAPE_LEFT
-- extendedWaitUntil:
-    visible:
-      id: plains-minimap-never-shown
-    timeout: 4000
-    optional: true
-- takeScreenshot: "${OUT}/check-plains-minimap-corner-landscape-left"
+# The island on each side: the app is locked to landscape either way, so it follows the phone. The field hides the
+# status bar, so none should show over the minimap. The simulator's shots don't draw the island: on either side the
+# board starts at the same safe-area inset (iOS gives landscape the same inset left and right).
 - setOrientation: LANDSCAPE_RIGHT
 - extendedWaitUntil:
     visible:
@@ -101,33 +96,18 @@ onFlowComplete:
     timeout: 4000
     optional: true
 - takeScreenshot: "${OUT}/check-plains-minimap-corner-landscape-right"
-# Upright again, as it started, so the taps below land where the visit flow's do.
-- setOrientation: PORTRAIT
-- waitForAnimationToEnd:
-    timeout: 3000
-# Leave, and again if the Garden doesn't come: on 14 Dec the first tap on Leave went nowhere on every map, just after
-# the screenshot (taken while the field was perhaps still coming). The wait inside is short so that a lost tap costs
-# 6 s, not 20 (each iOS check has 300 s).
-- repeat:
-    times: 4
-    while:
-      notVisible:
-        id: world-title
-    commands:
-      - tapOn:
-          point: "91%, 89%"
-      - waitForAnimationToEnd:
-          timeout: 3000
-      - tapOn:
-          point: "56%, 50%"
-      - extendedWaitUntil:
-          visible:
-            id: world-title
-          timeout: 6000
-          optional: true
+- setOrientation: LANDSCAPE_LEFT
 - extendedWaitUntil:
     visible:
-      id: world-title
-    timeout: 30000
+      id: plains-minimap-never-shown
+    timeout: 4000
+    optional: true
+- takeScreenshot: "${OUT}/check-plains-minimap-corner-landscape-left"
+# Upright again, as it started. Taps on Leave land elsewhere once Maestro has turned the phone (16 Dec, twice, both
+# orders), so the app starts afresh instead: the fighter stays saved in The Caverns 1, and the sign-in flow leaves it
+# for the Garden at the start of its next check.
+- setOrientation: PORTRAIT
+- stopApp
+- launchApp
 - runFlow:
     file: flows/plains-map-sign-out.yaml
