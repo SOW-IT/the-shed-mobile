@@ -10,11 +10,11 @@ const SHOW_MS = 5000;
 const UPDATE_WAITING_WORDS = "Update ready: applies when you leave the game";
 
 /**
- * A small note at the top of a game for a few seconds when an update has
- * downloaded and waits for the game to be left (an open game holds back the
- * restart). It never takes a touch and never stops the game.
+ * A small note at the foot of a game (clear of its header: back, score) for
+ * a few seconds when an update has downloaded and waits for the game to be
+ * left (an open game holds back the restart). It never takes a touch and never stops the game.
  */
-export const UpdateWaitingNote = ({ top }: { top?: number }) => {
+export const UpdateWaitingNote = () => {
   const t = useAppTheme();
   const insets = useSafeAreaInsets();
   const waiting = useSyncExternalStore(subscribeUpdatePhase, updatePhase, updatePhase) === "ready";
@@ -32,7 +32,7 @@ export const UpdateWaitingNote = ({ top }: { top?: number }) => {
   }, [waiting]);
   if (!waiting || hidden) return null;
   return (
-    <View style={[styles.wrap, { top: top ?? insets.top + spacing.xs }]} pointerEvents="none">
+    <View style={[styles.wrap, { bottom: insets.bottom + spacing.lg }]} pointerEvents="none">
       <View
         style={[styles.pill, t.shadowFloat, { backgroundColor: t.card }]}
         accessibilityLiveRegion="polite"

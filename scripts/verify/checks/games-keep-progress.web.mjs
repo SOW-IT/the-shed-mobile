@@ -102,7 +102,7 @@ try {
   await page.screenshot({ path: `${OUT}/spot-on-after-reload.png` });
 
   // An update waiting: a game says so, briefly.
-  await page.goto(`${BASE}/games/snakes?otaPreview=ready`);
+  await page.goto(`${BASE}/games/stack?otaPreview=ready`);
   await expect("An update waiting: the game says it applies when you leave", shows(page.getByText("Update ready: applies when you leave the game").first()));
   await page.screenshot({ path: `${OUT}/update-waiting-note.png` });
   await page.close();
