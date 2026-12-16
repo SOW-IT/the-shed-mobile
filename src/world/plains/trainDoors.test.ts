@@ -54,7 +54,23 @@ describe("the gates between Metro maps are a train's doors (docs/plains/plans/me
     expect(doorsShut("metro2", door, [waiting(door, start + 6000)], start + 6000 + PORTAL_STAND_MS, waits)).toBe(1);
   });
 
-  test("drawn in steps of a twentieth, so a frame redraws them only when they have moved", () => {
+  test("still on the gate between waits, the next isn't a first; a playout shift of the same wait is still it (CodeRabbit on #989)", () => {
+    const door = gate("metro2", "metro3");
+    const start = 100_000;
+    const waits = new Map<string, number>();
+    expect(doorsShut("metro2", door, [waiting(door, start)], start + PORTAL_STAND_MS * DOORS_SHUT_AT, waits)).toBe(1);
+    // The frame the room ends the wait: on the gate, no wait.
+    expect(doorsShut("metro2", door, [waiting(door, null)], start + PORTAL_STAND_MS, waits)).toBe(0);
+    expect(waits.get("me")).toBe(start);
+    // The next wait, still on the gate: open.
+    expect(doorsShut("metro2", door, [waiting(door, start + PORTAL_STAND_MS + 50)], start + PORTAL_STAND_MS + 50 + PORTAL_STAND_MS * DOORS_SHUT_AT, waits)).toBe(0);
+    // Someone else's wait, shifted 20 ms by the phone's playout from one frame to the next: the same wait, closing.
+    const other = new Map<string, number>();
+    expect(doorsShut("metro2", door, [waiting(door, start + 100)], start + 600, other)).toBeCloseTo(0.4);
+    expect(doorsShut("metro2", door, [waiting(door, start + 120)], start + 1100, other)).toBeCloseTo(0.8);
+  });
+
+    test("drawn in steps of a twentieth, so a frame redraws them only when they have moved", () => {
     const door = gate("metro3", "metro4");
     const now = 100_000;
     for (let waited = 0; waited <= PORTAL_STAND_MS; waited += 7) {

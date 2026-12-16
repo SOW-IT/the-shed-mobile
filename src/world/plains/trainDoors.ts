@@ -18,6 +18,12 @@ const STEP = 0.05;
 
 /** A wait that has run this much past PORTAL_STAND_MS without its fighter going: stalled, so the doors open again. */
 const OVERRUN_MS = 300;
+/**
+ * A wait that starts this long after the first is the room starting it again (it does so PORTAL_STAND_MS after the
+ * first), not the same wait: the phone shifts others' `portalSince` by its playout offset, which drifts by tens of
+ * milliseconds from frame to frame (CodeRabbit on #989).
+ */
+const RESTARTED_MS = PORTAL_STAND_MS / 2;
 
 /**
  * Who is waiting on a gate and since when their first wait there began, kept by the phone between frames: the room
@@ -36,12 +42,15 @@ export const doorsShut = (map: PlainsMap, gate: Gate, fighters: readonly Pick<Se
   const on = new Set<string>();
   let waited = 0;
   for (const f of fighters) {
-    if (f.dead || f.portalSince === null || portalAt(map, f) !== gate) continue;
+    if (f.dead || portalAt(map, f) !== gate) continue;
+    // Remembered while they stand on the gate, through the frame the room ends a wait and before it starts the next
+    // (`portalSince` null), so the next isn't taken for a first wait (CodeRabbit on #989).
     on.add(f.id);
+    if (f.portalSince === null) continue;
     const first = waits.get(f.id) ?? f.portalSince;
     waits.set(f.id, first);
     const ran = now - f.portalSince;
-    if (f.portalSince !== first || ran > PORTAL_STAND_MS + OVERRUN_MS) continue;
+    if (f.portalSince - first >= RESTARTED_MS || ran > PORTAL_STAND_MS + OVERRUN_MS) continue;
     waited = Math.max(waited, ran);
   }
   for (const id of [...waits.keys()]) if (!on.has(id)) waits.delete(id);

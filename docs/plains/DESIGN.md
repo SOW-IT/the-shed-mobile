@@ -3202,7 +3202,11 @@ The three things docs/plains/plans/metro.md agreed and the four map PRs left out
   carriage's doorway (`TrainDoorway`, behind whoever stands in it) instead of the gate's swirl, with two doors
   (`TrainDoors`, in front) that slide together as the gate's wait runs for whoever has waited longest on it
   (`doorsShut`): shut at 0.8 of PORTAL_STAND_MS, open again the moment nobody waits. Only the drawing changes; the
-  room treats it as any gate. The stairs between The Desert 3 and The Metro 1 stay a gate. Stand-in art.
+  room treats it as any gate. The stairs between The Desert 3 and The Metro 1 stay a gate. Stand-in art. Only a
+  fighter's first wait since stepping on closes them, and only until it runs 300 ms over (`DoorWaits`, the phone's
+  memory while they stand on the gate): a stalled fighter or one staying on leaves them open (Fable on #989). A wait
+  starting half a wait or more after the first is the room's restart; less is the phone's playout shift of the same
+  wait (CodeRabbit on #989).
 - **The cricket's chirp.** `MonsterSpec.chirps` (the track cricket). Standing still, not mid-move and not dazed, it
   chirps for CHIRP_MS (450) every CHIRP_EVERY_MS (1,500), each on its own beat from its id (`chirpAge`,
   `src/world/plains/chirp.ts`): short arcs either side of it, over its back (`ChirpMarks`). Drawn only; the room knows nothing
