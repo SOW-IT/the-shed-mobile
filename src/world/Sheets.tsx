@@ -132,7 +132,7 @@ export const PersonSheet = ({
           {person ? <HeadToHead who={{ memberId: person.memberId }} name={name} testID="world-person-h2h" /> : null}
           {person ? <CafeStats who={{ memberId: person.memberId }} name={name} testID="world-person-record" /> : null}
           {onSpectate ? (
-            <Btn title="Spectate" icon="eye-outline" onPress={onSpectate} />
+            <Btn title="Watch" icon="eye-outline" onPress={onSpectate} />
           ) : onPlay ? (
             <Btn
               title="Play a game"

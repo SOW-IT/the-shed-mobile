@@ -1863,7 +1863,7 @@ export const WorldScreen = ({
   const gameAction: HudAction[] = !selected
     ? []
     : selectedGame
-      ? [{ id: "spectate", label: "Spectate", hint: `Spectate ${selectedName}'s game`, icon: "eye-outline", onPress: () => spectate(selectedGame) }]
+      ? [{ id: "spectate", label: "Watch", hint: `Watch ${selectedName}'s game`, icon: "eye-outline", onPress: () => spectate(selectedGame) }]
       : world.place === "cafe"
         ? [{ id: "play", label: "Play", hint: `Play a game with ${selectedName}`, emoji: "🎲", onPress: () => openPicker(selected.memberId, selected.name) }]
         : [];
