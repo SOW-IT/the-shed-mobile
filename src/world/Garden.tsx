@@ -351,7 +351,7 @@ export const Garden = ({
   ball?: Ball | null;
   onKick?: (dirX: number, dirZ: number) => void;
   paused?: boolean;
-  /** Something opaque covers the whole stage (the mahjong table): on web it isn't drawn, as Chrome otherwise re-layers its 3D floor every frame (night-perf-1215: 149 to 64 ms of main-thread work a second at the table). */
+  /** Something opaque covers the whole stage (the mahjong table, the World map): on web it isn't drawn, as Chrome otherwise re-layers its 3D floor every frame (night-perf-1215: 149 to 64 ms of main-thread work a second at the table). */
   covered?: boolean;
   farm?: GardenFarm | null;
   fountain?: FountainRest | null;
