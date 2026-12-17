@@ -123,16 +123,24 @@ try {
   console.log(`hurt player's own HUD: ${JSON.stringify(before)}`);
   await expect(hurtPage, `the hurt player starts short of full HP (got ${JSON.stringify(before)})`, before !== null && before.hp <= HURT_HP && before.hp < before.top);
 
-  await hurtPage.keyboard.down("d");
+  // The watcher steps on east until the two stand apart; the hurt player stays where they came in. They come in west
+  // of the watcher, so walking them east took them past the watcher and on into The Plains 1's snails, and at 24 HP
+  // three bumps put them down before the drink (CI on #972, 15 Dec: "You were defeated" over a timeout here).
+  await watching.keyboard.down("d");
   await watching.waitForFunction(
     ({ name, apart }) => {
       const me = document.querySelector('[data-testid="plains-me"]')?.getBoundingClientRect();
       const other = [...document.querySelectorAll('[data-testid="plains-other"]')].find((el) => el.textContent?.includes(name))?.getBoundingClientRect();
-      return Boolean(me && other && Math.abs(other.x - me.x) > apart);
+      return Boolean(me && other && other.x < me.x - apart);
     },
     { name: hurt.name, apart: APART_PX }
   );
-  await hurtPage.keyboard.up("d");
+  await watching.keyboard.up("d");
+  // The watcher stands in the field from here to the end, for all three runs of a session: a snail that wore them down
+  // would fail what follows for another reason. Their defeat card stays up until tapped, so one look here and one at the
+  // end cover the whole check.
+  const standing = async () => (await watching.getByTestId("plains-defeated").count()) === 0;
+  await expect(watching, "the watcher is still standing where they stepped to", standing());
 
   await matchesOwn(watching, hurtPage, hurt.name);
   const seen = await watching.evaluate(barOf, hurt.name);
@@ -158,6 +166,7 @@ try {
   await hurtPage.getByTestId("plains-leave-garden").click();
   await watching.waitForFunction((name) => ![...document.querySelectorAll('[data-testid="plains-other"]')].some((el) => el.textContent?.includes(name)), hurt.name);
   await expect(watching, "no bar is left behind for a player who went to the Garden", !(await watching.evaluate(barOf, hurt.name)).seen);
+  await expect(watching, "the watcher is still standing at the end", standing());
   await watching.screenshot({ path: `${OUT}/plains-player-hp-left.png` });
 } catch (error) {
   failures.push(failureLine(error));
