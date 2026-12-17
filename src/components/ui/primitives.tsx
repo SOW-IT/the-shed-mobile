@@ -287,7 +287,11 @@ const spinnerImage = (dark: boolean): ImageSourcePropType =>
 const WebSpinner = ({ size = 64, onDark }: SpinnerProps) => {
   const t = useAppTheme();
   return (
-    <View style={[{ width: size, height: size }, webMotion.spin]} accessibilityLabel="Loading">
+    <View
+      style={[{ width: size, height: size }, webMotion.spin]}
+      accessibilityRole="progressbar"
+      accessibilityLabel="Loading"
+    >
       <Image source={spinnerImage(onDark ?? t.dark)} style={{ width: size, height: size }} resizeMode="contain" />
     </View>
   );
@@ -315,6 +319,8 @@ const NativeSpinner = ({ size = 64, onDark }: SpinnerProps) => {
       source={spinnerImage(dark)}
       style={animatedStyle}
       resizeMode="contain"
+      accessible
+      accessibilityRole="progressbar"
       accessibilityLabel="Loading"
     />
   );
