@@ -50,6 +50,9 @@ const FAR_BAND = { min: 4, max: 6.5 };
 // Yeti's 31 moves in 3 runs (17 Dec) all began 0.8 to 3.4 units off, 30 of them stomps.
 const HOLD_AT = (FAR_BAND.min + FAR_BAND.max) / 2;
 const HOLD_STEP_MS = 600;
+// A held step that moves the Warrior less than STUCK_MOVE in a STEP_MS is against a tree (wayAway doesn't know them): it
+// ends there, and the step away tries the next best way, at most HOLD_TRIES ways in all.
+const HOLD_TRIES = 3;
 // What the watch gives back when the boss came inside FAR_BAND rather than a move showing.
 const NEARER = "nearer";
 // A boss gives up on whoever stays more than 8 units off for 5 s (shared/plains.ts, GIVE_UP_DISTANCE and GIVE_UP_MS),
@@ -116,14 +119,15 @@ export const holdBox = (edges, keep) => {
 /**
  * Which way (one of the arrow keys' eight) steps the Warrior at `me` furthest from the boss at `boss` while it stays in
  * `box` and clear of `gates`; null when every way leaves the box, nears a gate or brings it no further off. Off the box
- * already, the way that brings it back in nearest to straight away.
+ * already, the way that brings it back in nearest to straight away. `except`: ways a tree just stopped, left out.
  */
-export const wayAway = (me, boss, box, gates) => {
+export const wayAway = (me, boss, box, gates, except = []) => {
   const inBox = (p) => p.x >= box.minX && p.x <= box.maxX && p.z >= box.minZ && p.z <= box.maxZ;
   const outBy = (p) => Math.max(0, box.minX - p.x, p.x - box.maxX, box.minZ - p.z, p.z - box.maxZ);
   const now = Math.hypot(me.x - boss.x, me.z - boss.z);
   let best = null;
   for (const way of KEY_WAYS) {
+    if (except.some((other) => other.dx === way.dx && other.dz === way.dz)) continue;
     const next = { x: me.x + way.dx * STEP_LOOK, z: me.z + way.dz * STEP_LOOK };
     if (gates.some((gate) => Math.hypot(next.x - gate.x, next.z - gate.z) < GATE_CLEAR)) continue;
     const off = Math.hypot(next.x - boss.x, next.z - boss.z);
@@ -174,10 +178,12 @@ const traceFrames = ({ kind, starMarks }) => {
     seen.now = frame.now;
     seen.me = { x: frame.me.x, z: frame.me.z, hp: frame.me.hp, dead: frame.me.dead };
     const boss = frame.monsters.find((m) => m.kind === kind);
+    // By when each began, not by a frame with none between: a move can follow another, and the second stomp the first,
+    // with no such frame (Fable on #990).
     if (boss) {
       const off = Math.hypot(boss.x - frame.me.x, boss.z - frame.me.z).toFixed(1);
-      if ((boss.stompAt ?? null) !== null && (seen.boss?.stompAt ?? null) === null) seen.begun.push(`stomp ${off}`);
-      if (boss.move && !seen.boss?.move) seen.begun.push(`${boss.move.kind} ${off}`);
+      if ((boss.stompAt ?? null) !== null && boss.stompAt !== seen.boss?.stompAt) seen.begun.push(`${boss.stompAgain ? "second-stomp" : "stomp"} ${off}`);
+      if (boss.move && boss.move.at !== seen.boss?.move?.at) seen.begun.push(`${boss.move.kind} ${off}`);
     }
     seen.boss = boss ? { id: boss.id, x: boss.x, z: boss.z, hp: boss.hp, move: boss.move ?? null, stompAt: boss.stompAt ?? null, stompAgain: boss.stompAgain === true } : null;
     for (const effect of frame.effects) if (effect.kind === "banner" && !seen.banners.includes(effect.text)) seen.banners.push(effect.text);
@@ -370,24 +376,38 @@ const leaveCorner = async (page, minusZ, look) => {
 };
 
 /**
- * Holds `keys` (walking `way`, from wayAway) until, on the page's frames, the boss is HOLD_AT off, the next STEP_LOOK
- * would leave `box` or come near a gate, one of the moves `left` shows (to photograph it), or HOLD_STEP_MS has gone.
+ * Holds the keys that walk `way` until, on the page's frames: the boss is HOLD_AT off; the next STEP_LOOK would leave
+ * `box` (or, for a Warrior that started off it, it is back on); it would come near a gate; one of the moves `left` shows
+ * (to photograph it); it has gone less than STUCK_MOVE in a STEP_MS (a tree); or `maxMs` of the room's time has gone.
+ * Why it stopped: "stuck" for a tree, else "done".
  */
-const stepAway = async (page, keys, way, box, gates, left) => {
+const holdWay = async (page, minusZ, way, box, gates, left, maxMs) => {
   await drinkIfHurt(page);
-  const endAt = (await page.evaluate(() => window.seen.now)) + HOLD_STEP_MS;
+  const keys = keysFor(way.dx, way.dz, 0.3, minusZ);
+  const from = await page.evaluate(() => window.seen.me && { x: window.seen.me.x, z: window.seen.me.z, now: window.seen.now });
+  if (!from || keys.length === 0) return "done";
+  const inBox = (p) => p.x >= box.minX && p.x <= box.maxX && p.z >= box.minZ && p.z <= box.maxZ;
   for (const key of keys) await page.keyboard.down(key);
   try {
-    await page.waitForFunction(
-      ({ way, box, gates, left, holdAt, gateClear, look, endAt }) => {
+    const why = await page.waitForFunction(
+      ({ way, box, gates, left, holdAt, gateClear, look, endAt, onBox, stepMs, stuckMove, sample }) => {
         const { me, boss } = window.seen;
-        if (!me || !boss || me.dead || window.seen.now >= endAt || Math.hypot(boss.x - me.x, boss.z - me.z) >= holdAt) return true;
+        if (!me || !boss || me.dead || window.seen.now >= endAt || Math.hypot(boss.x - me.x, boss.z - me.z) >= holdAt) return "done";
+        const inside = (p) => p.x >= box.minX && p.x <= box.maxX && p.z >= box.minZ && p.z <= box.maxZ;
         const next = { x: me.x + way.dx * look, z: me.z + way.dz * look };
-        if (next.x < box.minX || next.x > box.maxX || next.z < box.minZ || next.z > box.maxZ) return true;
-        return gates.some((gate) => Math.hypot(next.x - gate.x, next.z - gate.z) < gateClear) || left.some((move) => window.bossShows[move]());
+        // Started off the box: walk until back on it, not until the next step would leave it (Fable on #990).
+        if (onBox ? !inside(next) : inside(me)) return "done";
+        if (gates.some((gate) => Math.hypot(next.x - gate.x, next.z - gate.z) < gateClear) || left.some((move) => window.bossShows[move]())) return "done";
+        const last = (window.holdSample ??= { ...sample });
+        if (last.key !== sample.key) Object.assign(last, sample);
+        if (window.seen.now - last.now < stepMs) return null;
+        if (Math.hypot(me.x - last.x, me.z - last.z) < stuckMove) return "stuck";
+        Object.assign(last, { x: me.x, z: me.z, now: window.seen.now });
+        return null;
       },
-      { way, box, gates, left, holdAt: HOLD_AT, gateClear: GATE_CLEAR, look: STEP_LOOK, endAt },
+      { way, box, gates, left, holdAt: HOLD_AT, gateClear: GATE_CLEAR, look: STEP_LOOK, endAt: from.now + maxMs, onBox: inBox(from), stepMs: STEP_MS, stuckMove: STUCK_MOVE, sample: { ...from, key: `${from.now}:${way.dx}:${way.dz}` } },
     );
+    return await why.jsonValue();
   } finally {
     for (const key of keys) await page.keyboard.up(key);
   }
@@ -395,7 +415,7 @@ const stepAway = async (page, keys, way, box, gates, left) => {
 
 /**
  * Keeps the Warrior FAR_BAND off the boss and on its ground (`keep`): a step away when closer, by whichever way keeps
- * it on that ground (wayAway), held until it is HOLD_AT off (stepAway), toward when further. Whether it stepped. `look`:
+ * it on that ground (wayAway), held until it is HOLD_AT off (holdWay), toward when further. Whether it stepped. `look`:
  * see leaveCorner. `left`: the moves not seen yet.
  */
 const holdOff = async (page, minusZ, look, keep, left) => {
@@ -410,23 +430,20 @@ const holdOff = async (page, minusZ, look, keep, left) => {
   const ground = await groundOf(page);
   if (distance < FAR_BAND.min) {
     const box = holdBox(ground.edges, keep);
-    const way = wayAway(at.me, at.boss, box, ground.gates);
-    if (way) {
-      await stepAway(page, keysFor(way.dx, way.dz, 0.3, minusZ), way, box, ground.gates, left);
-      return true;
+    const blocked = [];
+    for (let tries = 0; tries < HOLD_TRIES; tries++) {
+      const me = tries === 0 ? at.me : await page.evaluate(() => window.seen.me);
+      const way = me && !me.dead ? wayAway(me, at.boss, box, ground.gates, blocked) : null;
+      if (!way) break;
+      if ((await holdWay(page, minusZ, way, box, ground.gates, left, HOLD_STEP_MS)) !== "stuck") return true;
+      blocked.push(way);
     }
-    // Backed into a corner of its ground, where every step further off leaves it: out along the edge with the most room.
+    if (blocked.length > 0) return true;
+    // Backed into a corner of its ground, where every step further off leaves it: out along the edge with the most room,
+    // held as one walk, as far as OUT_OF_CORNER_STEPS steps used to take it.
     const out = wayOutOfCorner(at.me, box, ground.gates);
     if (!out) return false;
-    for (let step = 0; step < OUT_OF_CORNER_STEPS; step++) {
-      const me = await page.evaluate(() => window.seen.me);
-      if (!me || me.dead || wayOutOfCorner(me, box, ground.gates) === null) break;
-      if (!keysFor(out.dx, out.dz, 0.3, minusZ).length) break;
-      const next = { x: me.x + out.dx * STEP_LOOK, z: me.z + out.dz * STEP_LOOK };
-      if (next.x < box.minX || next.x > box.maxX || next.z < box.minZ || next.z > box.maxZ) break;
-      await stepWith(page, keysFor(out.dx, out.dz, 0.3, minusZ));
-      await look();
-    }
+    await holdWay(page, minusZ, out, box, ground.gates, left, OUT_OF_CORNER_STEPS * STEP_MS);
     return true;
   }
   const next = { x: at.me.x + Math.sign(dx) * 0.5, z: at.me.z + Math.sign(dz) * 0.5 };
@@ -502,7 +519,10 @@ export const meetBoss = async ({ base, who, name, map, title, kind, label, banne
       }
       // Close up, its name and level are over its head. A walk that doesn't get there (the Warrior beaten on the way,
       // 10 Dec) ends the round like a fall: the next comes back from the Garden.
-      if (!(await walkUpTo(page, minusZ, until))) continue;
+      if (!(await walkUpTo(page, minusZ, until))) {
+        console.log(`round ${round}: the walk up didn't get there; moves begun (units off): ${(await page.evaluate(() => window.seen.begun.splice(0))).join(", ") || "none"}`);
+        continue;
+      }
       if (!walkedUp) await expect(page, `"${label}" shows over it`, page.getByText(label, { exact: true }).first().waitFor({ state: "attached", timeout: 5000 }).then(() => true, () => false));
       walkedUp = true;
       // A boss makes moves only at whoever it chases, and it chases whoever hit it (shared/plains.ts): so a hit first.
