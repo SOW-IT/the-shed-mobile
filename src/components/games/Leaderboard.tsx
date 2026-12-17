@@ -102,7 +102,7 @@ const Board = ({ game, version }: { game: GameId; version: GameVersion }) => {
         </Card>
       ) : null}
       {ranked.length === 0 ? (
-        <EmptyState icon="trophy-outline" title="No scores yet" />
+        <EmptyState icon="trophy-outline" title="No scores yet" message="Play a run to be first on the board." />
       ) : (
         <Card style={styles.list}>
           {ranked.map((row, index) => {
