@@ -1234,7 +1234,7 @@ export const WorldScreen = ({
     if (settled.kept.length !== watchedAsks.length) {
       setWatchedAsks(settled.kept);
       const [first] = settled.notTakenUp;
-      if (first !== undefined) setNote(`Your request to visit ${worldName(first)}'s home wasn't taken up this time.`);
+      if (first !== undefined) setNote(`${worldName(first)} didn't invite you over this time.`);
     }
   }
   const askEnds = nextExpiry(watchedAsks, visits);
