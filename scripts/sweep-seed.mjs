@@ -100,7 +100,7 @@ const HOUR = 60 * 60 * 1000;
 // than a table: load only what the tree being seeded has.
 const schema = readFileSync("convex/schema.ts", "utf8");
 const hasTable = (table) => new RegExp(`^\\s*${table}: defineTable\\(`, "m").test(schema);
-importTables(bulkRows({ now, year, hasTable, versionedBoards: schema.includes("by_game_and_version_and_score") }), "--replace-all");
+importTables(bulkRows({ now, year, hasTable, versionedBoards: schema.includes("by_game_and_version_and_score"), classRanks: schema.includes("classRanks:") }), "--replace-all");
 
 run("admin:seed", { adminEmail: admin });
 run("admin:upsertDepartment", { year, name: "Marketing", division: "Engagement", headEmail: staff }, admin);

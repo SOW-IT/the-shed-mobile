@@ -1,7 +1,7 @@
 appId: au.org.sow.theshed
 ---
 # The skill tree's second row on a phone (SkillsCard.tsx): the admin is
-# seeded as a Lv. 20 Mage with Twin Claw at rank 10 and class points left
+# seeded as a Lv. 20 Mage with Twin Claw at rank 5 and class points left
 # (scripts/lib/sweepSeedData.mjs), so both of Twin Claw's upgrades are ready
 # to choose. The check reads Fireball, opens the one-path warning and
 # cancels: choosing is for good, and cancelling leaves the admin as the next

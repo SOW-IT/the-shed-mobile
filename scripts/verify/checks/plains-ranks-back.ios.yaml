@@ -1,0 +1,133 @@
+appId: au.org.sow.theshed
+---
+# The points that came back when class skills went to rank 5 (docs/adr/0027), on a phone: the check signs in as its own
+# seeded Lv. 30 Warrior saved in the old ranks (person 380, RANKS_BACK_IOS_PERSON in scripts/lib/sweepSeedData.mjs,
+# apart from the web check's), opens the Skills window, reads the notice and each skill at 5 of 5, taps Got it, and
+# opens the window again to see the notice gone. Then it signs the admin in again, as the next check expects. The web
+# check of the same name also reloads and counts the points.
+# Sign out first, as verify.mjs's route flow does: a sign-in link alone keeps whoever is signed in.
+- openLink: "theshedmobile://e2e-auth?signout=1"
+- waitForAnimationToEnd:
+    timeout: 8000
+# The sign-out screen stays up until signOut() resolves, and a sign-in link that lands while it is still up only
+# updates its params, which it doesn't read again: wait until signed out shows (CodeRabbit on #880).
+- openLink: "theshedmobile://org"
+- extendedWaitUntil:
+    visible: "Sign in"
+    timeout: 30000
+    optional: true
+# As in plains-caverns: a first sign-out link that didn't take is sent again, then insisted on.
+- runFlow:
+    when:
+      notVisible: "Sign in"
+    commands:
+      - openLink: "theshedmobile://e2e-auth?signout=1"
+      - waitForAnimationToEnd:
+          timeout: 8000
+      - openLink: "theshedmobile://org"
+- extendedWaitUntil:
+    visible: "Sign in"
+    timeout: 30000
+- openLink: "theshedmobile://e2e-auth?email=sweep.person380%40sow.org.au&secret=verify-only-secret"
+- waitForAnimationToEnd:
+    timeout: 8000
+# A sign-in link signs in in the background: wait as verify.mjs's route flow does, on a screen that asks for it.
+- openLink: "theshedmobile://org"
+- extendedWaitUntil:
+    notVisible: "Sign in"
+    timeout: 15000
+- openLink: "theshedmobile://world"
+# The route screens end on the character editor (/world?sheet=character), and the plain link doesn't shut it: wait
+# for either, then close the editor. This Warrior was never in The Plains, so the World opens in the Garden.
+- extendedWaitUntil:
+    visible:
+      id: "world-title|world-editor-close"
+    timeout: 60000
+- runFlow:
+    when:
+      visible:
+        id: world-editor-close
+    commands:
+      - tapOn:
+          id: world-editor-close
+          waitToSettleTimeoutMs: 2000
+- extendedWaitUntil:
+    visible:
+      id: world-title
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 5000
+- runFlow: flows/open-world-menu.yaml
+- tapOn:
+    id: world-menu-skills
+    waitToSettleTimeoutMs: 2000
+# The notice, once the profile has loaded: 11 points (Cleave and Charge from 10, Iron Wall from 6), and every skill
+# at its new top.
+- extendedWaitUntil:
+    visible:
+      id: plains-ranks-back
+    timeout: 30000
+- assertVisible: ".*11 class points came back.*"
+- assertVisible:
+    id: plains-skill-level-cleave
+    text: "5/5"
+- assertVisible:
+    id: plains-skill-level-rush
+    text: "5/5"
+- assertVisible:
+    id: plains-skill-level-ironwall
+    text: "5/5"
+- takeScreenshot: "${OUT}/check-plains-ranks-back-notice"
+- tapOn:
+    id: plains-ranks-back-ok
+    waitToSettleTimeoutMs: 2000
+- extendedWaitUntil:
+    notVisible:
+      id: plains-ranks-back
+    timeout: 15000
+- takeScreenshot: "${OUT}/check-plains-ranks-back-dismissed"
+# Opened again, the notice stays gone.
+- tapOn:
+    id: plains-skills-close
+    waitToSettleTimeoutMs: 2000
+- extendedWaitUntil:
+    notVisible:
+      id: plains-skills-card
+    timeout: 10000
+- runFlow: flows/open-world-menu.yaml
+- tapOn:
+    id: world-menu-skills
+    waitToSettleTimeoutMs: 2000
+- extendedWaitUntil:
+    visible:
+      id: plains-skill-level-cleave
+      text: "5/5"
+    timeout: 30000
+- assertNotVisible:
+    id: plains-ranks-back
+- takeScreenshot: "${OUT}/check-plains-ranks-back-again"
+- tapOn:
+    id: plains-skills-close
+    waitToSettleTimeoutMs: 2000
+- openLink: "theshedmobile://e2e-auth?signout=1"
+- waitForAnimationToEnd:
+    timeout: 8000
+# Signed out from the Garden, the World tidies up as it closes: wait for the sign-out to show before the admin's
+# sign-in link, which otherwise can land while it is still going.
+- openLink: "theshedmobile://org"
+- extendedWaitUntil:
+    visible: "Sign in"
+    timeout: 30000
+- openLink: "theshedmobile://e2e-auth?email=sweep.admin%40sow.org.au&secret=verify-only-secret"
+- waitForAnimationToEnd:
+    timeout: 8000
+# A sign-in link signs in in the background: wait as verify.mjs's route flow does, on a screen that asks for it.
+- openLink: "theshedmobile://org"
+- extendedWaitUntil:
+    notVisible: "Sign in"
+    timeout: 30000
+- openLink: "theshedmobile://world"
+- extendedWaitUntil:
+    visible:
+      id: world-title
+    timeout: 60000
