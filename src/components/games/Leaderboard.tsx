@@ -102,7 +102,12 @@ const Board = ({ game, version }: { game: GameId; version: GameVersion }) => {
         </Card>
       ) : null}
       {ranked.length === 0 ? (
-        <EmptyState icon="trophy-outline" title="No scores yet" message="Play a run to be first on the board." />
+        version === CURRENT_GAME_VERSION[game] ? (
+          <EmptyState icon="trophy-outline" title="No scores yet" message="Play a run to be first on the board." />
+        ) : (
+          // An older version's board takes no more runs.
+          <EmptyState icon="trophy-outline" title="No scores" message="Nobody scored on this version of the game." />
+        )
       ) : (
         <Card style={styles.list}>
           {ranked.map((row, index) => {
