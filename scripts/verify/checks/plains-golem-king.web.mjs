@@ -3,7 +3,8 @@
 // once a Lv. 50 Warrior has hit it, it chases. The Warrior keeps 4 to 6.5 units off until one of its far moves
 // (boulders or a star) draws its red marks, then closes in for its slam; each move seen is photographed. It passes on
 // one far move: the Warrior falls on most runs and can fall before the slam comes round (the slam came in every run
-// on 9 to 10 Dec), so the slam is photographed when it comes, not required (CodeRabbit on #874).
+// on 9 to 10 Dec), so the slam is photographed when it comes, not required (CodeRabbit on #874). Within its stomp range
+// (3) when a move falls due it stomps instead, so a step away walks on until it is 5.25 off (plainsBossCheck.mjs, HOLD_AT).
 import { meetBoss } from "../../lib/plainsBossCheck.mjs";
 import { BOSS_GOLEM_FIGHTER } from "../../lib/sweepSeedData.mjs";
 

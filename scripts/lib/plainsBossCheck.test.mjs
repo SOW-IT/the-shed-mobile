@@ -39,6 +39,23 @@ describe("wayAway", () => {
     expect(Math.abs(way.dx)).toBeGreaterThan(0);
   });
 
+  test("a way a tree stopped is left out, and the next best taken", () => {
+    const me = { x: 4, z: 1 };
+    const boss = { x: 6, z: 1 };
+    const straight = wayAway(me, boss, box, []);
+    const next = wayAway(me, boss, box, [], [straight]);
+    expect(next).not.toEqual(straight);
+    expect(off(me, next, boss)).toBeGreaterThan(2);
+    expect(wayAway(me, boss, box, [], [straight, next])).not.toEqual(next);
+  });
+
+  test("off its ground, it steps back on", () => {
+    // Knocked 1.5 past the edge, with the boss just inside: the way it takes brings it nearer the ground.
+    const me = { x: box.minX - 1.5, z: 1 };
+    const way = wayAway(me, { x: box.minX + 1, z: 1 }, box, []);
+    expect(way.dx).toBeGreaterThan(0);
+  });
+
   test("it never steps toward a gate", () => {
     const me = { x: 4, z: 1 };
     const boss = { x: 6, z: 1 };

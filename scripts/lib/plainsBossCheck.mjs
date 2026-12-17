@@ -43,6 +43,20 @@ const SPOT_MARGIN_PX = 28;
 // Where the Warrior stands for moves made only from further off (the Golem King's boulders, 3 to 7 units): up close a
 // boss with a stomp always stomps once it can (shared/plains.ts, the stomp before pickMove), so those never come.
 const FAR_BAND = { min: 4, max: 6.5 };
+// A step away holds its keys until the boss is the band's middle off, judged on the page's own frames, for at most
+// HOLD_STEP_MS before it picks its way again. A boss chases at about a unit a second (0.42 to 0.5 of walking pace), and
+// a 150 ms step with the page reads round it gained no more than that: it came inside its stomp range (3 to 3.2) by the
+// time each move fell due, so every move was a stomp. With the page's CPU slowed 4 times, as on a CI runner, the Great
+// Yeti's 31 moves in 3 runs (17 Dec) all began 0.8 to 3.4 units off, 30 of them stomps.
+const HOLD_AT = (FAR_BAND.min + FAR_BAND.max) / 2;
+const HOLD_STEP_MS = 600;
+// A held step that moves the Warrior less than STUCK_MOVE in a STEP_MS is against a tree (wayAway doesn't know them): it
+// ends there, and the step away tries the next best way, at most HOLD_TRIES ways in all.
+const HOLD_TRIES = 3;
+// See traceFrames' `begun`.
+const BEGUN_APART_MS = 300;
+// What the watch gives back when the boss came inside FAR_BAND rather than a move showing.
+const NEARER = "nearer";
 // A boss gives up on whoever stays more than 8 units off for 5 s (shared/plains.ts, GIVE_UP_DISTANCE and GIVE_UP_MS),
 // and the room doesn't tell phones whom it chases. Held off behind The Caverns 4's rock, the Warrior lost the Crystal
 // Spider so and watched it for the rest of the run, no web and no lights out (#951's CI). So with no move begun for
@@ -107,14 +121,15 @@ export const holdBox = (edges, keep) => {
 /**
  * Which way (one of the arrow keys' eight) steps the Warrior at `me` furthest from the boss at `boss` while it stays in
  * `box` and clear of `gates`; null when every way leaves the box, nears a gate or brings it no further off. Off the box
- * already, the way that brings it back in nearest to straight away.
+ * already, the way that brings it back in nearest to straight away. `except`: ways a tree just stopped, left out.
  */
-export const wayAway = (me, boss, box, gates) => {
+export const wayAway = (me, boss, box, gates, except = []) => {
   const inBox = (p) => p.x >= box.minX && p.x <= box.maxX && p.z >= box.minZ && p.z <= box.maxZ;
   const outBy = (p) => Math.max(0, box.minX - p.x, p.x - box.maxX, box.minZ - p.z, p.z - box.maxZ);
   const now = Math.hypot(me.x - boss.x, me.z - boss.z);
   let best = null;
   for (const way of KEY_WAYS) {
+    if (except.some((other) => other.dx === way.dx && other.dz === way.dz)) continue;
     const next = { x: me.x + way.dx * STEP_LOOK, z: me.z + way.dz * STEP_LOOK };
     if (gates.some((gate) => Math.hypot(next.x - gate.x, next.z - gate.z) < GATE_CLEAR)) continue;
     const off = Math.hypot(next.x - boss.x, next.z - boss.z);
@@ -131,8 +146,9 @@ const ROOMY = { width: 900, height: 700 };
  * banners; and `window.bossShows[move]()`, whether that move is on screen now: the room's move on the boss, and the
  * marks the phone drew for it.
  */
-const traceFrames = ({ kind, starMarks }) => {
-  window.seen = { me: null, boss: null, banners: [], now: 0, ground: null };
+const traceFrames = ({ kind, starMarks, beganApartMs }) => {
+  // `begun`: each move the boss began, and how far off the Warrior stood then, for the round's log line.
+  window.seen = { me: null, boss: null, banners: [], now: 0, ground: null, begun: [] };
   // The boss's own marks only: an eagle's dive ring in The Mountains 3 is a mark too (CodeRabbit on #880).
   const marks = () => (window.seen.boss ? document.querySelectorAll(`[data-testid="plains-move-mark-${window.seen.boss.id}"]`).length : 0);
   const telegraph = () => document.querySelector('[data-testid="plains-stomp-telegraph"]') !== null;
@@ -164,6 +180,15 @@ const traceFrames = ({ kind, starMarks }) => {
     seen.now = frame.now;
     seen.me = { x: frame.me.x, z: frame.me.z, hp: frame.me.hp, dead: frame.me.dead };
     const boss = frame.monsters.find((m) => m.kind === kind);
+    // By when each began, not by a frame with none between: a move can follow another, and the second stomp the first,
+    // with no such frame (Fable on #990). The phone's times for a move shift a little from frame to frame, so a start
+    // counts as new only BEGUN_APART_MS or more from the last (every windup is longer).
+    if (boss) {
+      const off = Math.hypot(boss.x - frame.me.x, boss.z - frame.me.z).toFixed(1);
+      const apart = (at, before) => before === null || before === undefined || Math.abs(at - before) >= beganApartMs;
+      if ((boss.stompAt ?? null) !== null && apart(boss.stompAt, seen.boss?.stompAt)) seen.begun.push(`${boss.stompAgain ? "second-stomp" : "stomp"} ${off}`);
+      if (boss.move && apart(boss.move.at, seen.boss?.move?.at)) seen.begun.push(`${boss.move.kind} ${off}`);
+    }
     seen.boss = boss ? { id: boss.id, x: boss.x, z: boss.z, hp: boss.hp, move: boss.move ?? null, stompAt: boss.stompAt ?? null, stompAgain: boss.stompAgain === true } : null;
     for (const effect of frame.effects) if (effect.kind === "banner" && !seen.banners.includes(effect.text)) seen.banners.push(effect.text);
   };
@@ -355,10 +380,49 @@ const leaveCorner = async (page, minusZ, look) => {
 };
 
 /**
- * Keeps the Warrior FAR_BAND off the boss and on its ground (`keep`): a step away when closer, by whichever way keeps
- * it on that ground (wayAway), toward when further. Whether it stepped. `look`: see leaveCorner.
+ * Holds the keys that walk `way` until, on the page's frames: the boss is HOLD_AT off; the next STEP_LOOK would leave
+ * `box` (or, for a Warrior that started off it, it is back on); it would come near a gate; one of the moves `left` shows
+ * (to photograph it); it has gone less than STUCK_MOVE in a STEP_MS (a tree); or `maxMs` of the room's time has gone.
+ * Why it stopped: "stuck" for a tree, else "done".
  */
-const holdOff = async (page, minusZ, look, keep) => {
+const holdWay = async (page, minusZ, way, box, gates, left, maxMs) => {
+  await drinkIfHurt(page);
+  const keys = keysFor(way.dx, way.dz, 0.3, minusZ);
+  const from = await page.evaluate(() => window.seen.me && { x: window.seen.me.x, z: window.seen.me.z, now: window.seen.now });
+  if (!from || keys.length === 0) return "done";
+  const inBox = (p) => p.x >= box.minX && p.x <= box.maxX && p.z >= box.minZ && p.z <= box.maxZ;
+  for (const key of keys) await page.keyboard.down(key);
+  try {
+    const why = await page.waitForFunction(
+      ({ way, box, gates, left, holdAt, gateClear, look, endAt, onBox, stepMs, stuckMove, sample }) => {
+        const { me, boss } = window.seen;
+        if (!me || !boss || me.dead || window.seen.now >= endAt || Math.hypot(boss.x - me.x, boss.z - me.z) >= holdAt) return "done";
+        const inside = (p) => p.x >= box.minX && p.x <= box.maxX && p.z >= box.minZ && p.z <= box.maxZ;
+        const next = { x: me.x + way.dx * look, z: me.z + way.dz * look };
+        // Started off the box: walk until back on it, not until the next step would leave it (Fable on #990).
+        if (onBox ? !inside(next) : inside(me)) return "done";
+        if (gates.some((gate) => Math.hypot(next.x - gate.x, next.z - gate.z) < gateClear) || left.some((move) => window.bossShows[move]())) return "done";
+        const last = (window.holdSample ??= { ...sample });
+        if (last.key !== sample.key) Object.assign(last, sample);
+        if (window.seen.now - last.now < stepMs) return null;
+        if (Math.hypot(me.x - last.x, me.z - last.z) < stuckMove) return "stuck";
+        Object.assign(last, { x: me.x, z: me.z, now: window.seen.now });
+        return null;
+      },
+      { way, box, gates, left, holdAt: HOLD_AT, gateClear: GATE_CLEAR, look: STEP_LOOK, endAt: from.now + maxMs, onBox: inBox(from), stepMs: STEP_MS, stuckMove: STUCK_MOVE, sample: { ...from, key: `${from.now}:${way.dx}:${way.dz}` } },
+    );
+    return await why.jsonValue();
+  } finally {
+    for (const key of keys) await page.keyboard.up(key);
+  }
+};
+
+/**
+ * Keeps the Warrior FAR_BAND off the boss and on its ground (`keep`): a step away when closer, by whichever way keeps
+ * it on that ground (wayAway), held until it is HOLD_AT off (holdWay), toward when further. Whether it stepped. `look`:
+ * see leaveCorner. `left`: the moves not seen yet.
+ */
+const holdOff = async (page, minusZ, look, keep, left) => {
   if (await leaveCorner(page, minusZ, look)) return true;
   if (await clearGate(page, minusZ)) return true;
   const at = await page.evaluate(() => (window.seen.boss && window.seen.me ? { me: window.seen.me, boss: window.seen.boss } : null));
@@ -370,23 +434,20 @@ const holdOff = async (page, minusZ, look, keep) => {
   const ground = await groundOf(page);
   if (distance < FAR_BAND.min) {
     const box = holdBox(ground.edges, keep);
-    const way = wayAway(at.me, at.boss, box, ground.gates);
-    if (way) {
-      await stepWith(page, keysFor(way.dx, way.dz, 0.3, minusZ));
-      return true;
+    const blocked = [];
+    for (let tries = 0; tries < HOLD_TRIES; tries++) {
+      const me = tries === 0 ? at.me : await page.evaluate(() => window.seen.me);
+      const way = me && !me.dead ? wayAway(me, at.boss, box, ground.gates, blocked) : null;
+      if (!way) break;
+      if ((await holdWay(page, minusZ, way, box, ground.gates, left, HOLD_STEP_MS)) !== "stuck") return true;
+      blocked.push(way);
     }
-    // Backed into a corner of its ground, where every step further off leaves it: out along the edge with the most room.
+    if (blocked.length > 0) return true;
+    // Backed into a corner of its ground, where every step further off leaves it: out along the edge with the most room,
+    // held as one walk, as far as OUT_OF_CORNER_STEPS steps used to take it.
     const out = wayOutOfCorner(at.me, box, ground.gates);
     if (!out) return false;
-    for (let step = 0; step < OUT_OF_CORNER_STEPS; step++) {
-      const me = await page.evaluate(() => window.seen.me);
-      if (!me || me.dead || wayOutOfCorner(me, box, ground.gates) === null) break;
-      if (!keysFor(out.dx, out.dz, 0.3, minusZ).length) break;
-      const next = { x: me.x + out.dx * STEP_LOOK, z: me.z + out.dz * STEP_LOOK };
-      if (next.x < box.minX || next.x > box.maxX || next.z < box.minZ || next.z > box.maxZ) break;
-      await stepWith(page, keysFor(out.dx, out.dz, 0.3, minusZ));
-      await look();
-    }
+    await holdWay(page, minusZ, out, box, ground.gates, left, OUT_OF_CORNER_STEPS * STEP_MS);
     return true;
   }
   const next = { x: at.me.x + Math.sign(dx) * 0.5, z: at.me.z + Math.sign(dz) * 0.5 };
@@ -412,7 +473,7 @@ export const meetBoss = async ({ base, who, name, map, title, kind, label, banne
   };
   try {
     const context = await browser.newContext({ ...PINNED, viewport: ROOMY, deviceScaleFactor: 2 });
-    await context.addInitScript(traceFrames, { kind, starMarks });
+    await context.addInitScript(traceFrames, { kind, starMarks, beganApartMs: BEGUN_APART_MS });
     const page = await context.newPage();
     page.setDefaultTimeout(TIMEOUT_MS);
     const email = person(who).email;
@@ -462,7 +523,10 @@ export const meetBoss = async ({ base, who, name, map, title, kind, label, banne
       }
       // Close up, its name and level are over its head. A walk that doesn't get there (the Warrior beaten on the way,
       // 10 Dec) ends the round like a fall: the next comes back from the Garden.
-      if (!(await walkUpTo(page, minusZ, until))) continue;
+      if (!(await walkUpTo(page, minusZ, until))) {
+        console.log(`round ${round}: the walk up didn't get there; moves begun (units off): ${(await page.evaluate(() => window.seen.begun.splice(0))).join(", ") || "none"}`);
+        continue;
+      }
       if (!walkedUp) await expect(page, `"${label}" shows over it`, page.getByText(label, { exact: true }).first().waitFor({ state: "attached", timeout: 5000 }).then(() => true, () => false));
       walkedUp = true;
       // A boss makes moves only at whoever it chases, and it chases whoever hit it (shared/plains.ts): so a hit first.
@@ -475,6 +539,7 @@ export const meetBoss = async ({ base, who, name, map, title, kind, label, banne
         await drinkIfHurt(page);
         const { hp, moving } = await page.evaluate(() => ({ hp: window.seen.boss?.hp ?? null, moving: window.seen.boss?.move != null || window.seen.boss?.stompAt != null }));
         if (moving) lastMoveAt = Date.now();
+        if (!provoked && hp < fullHp) await page.evaluate(() => window.seen.begun.push("(hit)"));
         provoked ||= hp < fullHp;
         if (provoked && !attacking && Date.now() - lastMoveAt > QUIET_MS) {
           console.log(`no move for ${QUIET_MS / 1000} s while holding off: walking back up to hit it again`);
@@ -485,10 +550,11 @@ export const meetBoss = async ({ base, who, name, map, title, kind, label, banne
         }
         // Once hit, far moves first, kept FAR_BAND off and not attacking, while the Warrior is still whole: up close
         // the boss's touch and slam beat it sooner. Then the attack held, so it closes in.
-        if (provoked && left.some((move) => farMoves.includes(move))) {
+        const holding = provoked && left.some((move) => farMoves.includes(move));
+        if (holding) {
           if (attacking) await page.keyboard.up("Space");
           attacking = false;
-          if (await holdOff(page, minusZ, look, BOSS_KEEPS[map])) {
+          if (await holdOff(page, minusZ, look, BOSS_KEEPS[map], left)) {
             // A step blocked by a tree still counts as steering, and a barrage can come and go over a few of them:
             // look for a move after each (CodeRabbit on #874).
             await look();
@@ -498,9 +564,23 @@ export const meetBoss = async ({ base, who, name, map, title, kind, label, banne
           await page.keyboard.down("Space");
           attacking = true;
         }
+        // Held off in the band, the watch ends too once the boss comes inside it, so the step away starts then and not up
+        // to a slice (about a unit of its walk) later. Only from in the band: a Warrior with no way further off would
+        // otherwise go round this loop with no wait at all.
+        const near = holding && (await page.evaluate(() => (window.seen.me && window.seen.boss ? Math.hypot(window.seen.boss.x - window.seen.me.x, window.seen.boss.z - window.seen.me.z) : 0))) >= FAR_BAND.min;
         const found = await page
-          .waitForFunction((names) => names.find((move) => window.bossShows[move]()) ?? null, left, { timeout: WATCH_SLICE_MS, polling: 50 })
+          .waitForFunction(
+            ({ names, near, nearer }) => {
+              const shown = names.find((move) => window.bossShows[move]());
+              if (shown || near === null) return shown ?? null;
+              const { me, boss } = window.seen;
+              return me && boss && Math.hypot(boss.x - me.x, boss.z - me.z) < near ? nearer : null;
+            },
+            { names: left, near: near ? FAR_BAND.min : null, nearer: NEARER },
+            { timeout: WATCH_SLICE_MS, polling: 50 },
+          )
           .then((handle) => handle.jsonValue(), () => null);
+        if (found === NEARER) continue;
         if (found) {
           seen.add(found);
           await page.screenshot({ path: `${out}/${name}-${found}.png` });
@@ -509,6 +589,8 @@ export const meetBoss = async ({ base, who, name, map, title, kind, label, banne
       await page.keyboard.up("Space");
       const ended = await page.evaluate(() => (window.seen.me?.dead === true ? "the Warrior fell" : window.seen.boss === null ? "the boss went" : "watched"));
       console.log(`round ${round}: ${ended}, ${Math.max(0, Math.round((until - Date.now()) / 1000))} s left, moves seen so far: ${[...seen].join(", ") || "none"}`);
+      // Each move begun this round and how far off the Warrior was then: far moves come only from outside stomp range.
+      console.log(`round ${round}: moves begun (units off): ${(await page.evaluate(() => window.seen.begun.splice(0))).join(", ") || "none"}`);
     }
     await expect(page, `walked up to the ${name}`, walkedUp);
     // On a slow runner the Warrior can fall before every move has come round: one move on screen is the floor.

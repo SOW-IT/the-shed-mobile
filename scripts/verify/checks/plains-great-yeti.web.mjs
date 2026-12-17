@@ -2,7 +2,8 @@
 // The Great Yeti in The Mountains 3 (docs/plains/DESIGN.md, "The Mountains 1 to 3 and the Great Yeti as built"): it
 // comes with its banner, and once it chases a Lv. 50 Warrior it makes its moves: two stomps in a row, each with its red
 // ring, up close, and from further off its ice breath (a cone) or its avalanche (a warning lane for each boulder). It
-// fails unless at least one far move comes; the others are photographed when they do.
+// fails unless at least one far move comes; the others are photographed when they do. The Warrior holds off for them
+// outside its stomp range (scripts/lib/plainsBossCheck.mjs, HOLD_AT): within it when a move falls due, the Yeti stomps.
 import { meetBoss } from "../../lib/plainsBossCheck.mjs";
 import { BOSS_YETI_FIGHTER } from "../../lib/sweepSeedData.mjs";
 
