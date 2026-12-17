@@ -37,12 +37,10 @@ without Daniel)** so he can change it. Where the rounds below differ from this l
 **Damage and monsters**
 - A hit is **(weapon + 2 a level) x 1.05 a level from Lv. 1** (round 3 Q1), about 9,700 at Lv. 75. No bonus for being
   above a monster (round 3 Q2).
-- **Daniel's "let the lvl 30 kill in 2 hits"**: not reached for every class within his answers. A Lv. 30's basic
-  attack takes, on a Lv. 16 lobster: Warrior 1.7 hits, Mage 2.3, Archer 2.3, Rogue 2.6 (3 swings for all but the
-  Warrior; today 2.0, 2.6, 2.7, 3.1). Skills count, in the model's average, it is 1.7. n doesn't change it (monsters
-  follow the curve). Reaching 2 basic hits for all four needs one of: monster HP up to Lv. 20 about 25% lower (fights
-  there 25% shorter), or a small over-level bonus (+2.5% a level, 35% at 14 levels). **Open: for Daniel.**
-- Monsters above you no longer take 5% less a level or hit 8% harder a level (round 2 Q3).
+- **Daniel's "let the lvl 30 kill in 2 hits"**: settled as is (Daniel, 7:18pm: "just leave it as is"). With n = +2,
+  5% a level, no over-level bonus and no change to low monsters' HP, a Lv. 30's basic attack takes, on a Lv. 16
+  lobster: Warrior 1.7 hits, Mage 2.3, Archer 2.3, Rogue 2.6 (today 2.0, 2.6, 2.7, 3.1). A bigger n barely moves it
+  (+5 gives 1.7 to 2.6 too), since monsters follow the curve.
 - **Monster HP** = today's HP x (the new hit / today's hit, at the monster's level) x the tree's power at that level, so
   same-level fights stay as long as today (round 2 Q4). The tree's power is the average class's best damage a second
   with the skills that exist then, over today's: 1.15 at Lv. 20, 1.30 at 30, 1.40 at 45, 1.42 at 75 once all ten PRs are
