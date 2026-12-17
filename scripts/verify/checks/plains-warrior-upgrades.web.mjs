@@ -62,7 +62,7 @@ const traceFrames = () => {
     seen.charging = frame.skills.charging;
     for (const effect of frame.effects) {
       if (effect.kind === "zone" && !seen.zones.some((zone) => zone.id === effect.id)) seen.zones.push({ id: effect.id, skill: effect.skill, x: effect.x, z: effect.z, size: effect.size });
-      if (effect.kind === "trail" && !seen.trails.some((trail) => trail.id === effect.id)) seen.trails.push({ id: effect.id, skill: effect.skill });
+      if (effect.kind === "trail" && !seen.trails.some((trail) => trail.id === effect.id)) seen.trails.push({ id: effect.id, skill: effect.skill, from: effect.from, to: effect.to });
     }
     for (const id of ["plains-zone-crushingblow", "plains-zone-whirlwind", "plains-zone-warcry", "plains-fortress", "plains-iron-wall", "plains-dazed", "plains-cleave-area", "plains-whirlwind-area"]) if (document.querySelector(`[data-testid="${id}"]`)) seen.ids[id] = true;
   };
@@ -143,13 +143,25 @@ const holdAndLetGo = async (page, key, ms, shot) => {
   await page.screenshot({ path: shot });
   await page.keyboard.up(key);
 };
-/** Presses `key` and waits for the Warrior to have moved at least `far` from where they stood, within `ms`. */
-const movesOn = async (page, key, far, ms = 3000) => {
-  const from = await page.evaluate(() => ({ ...window.seen.me }));
+/**
+ * Presses `key` for a rush and reads the run the room sent (its rush trail, from where the run began to where it ends),
+ * then waits for the Warrior to reach the end of it, within `ms`. Measured from where the run began, not from where the
+ * Warrior stood at the press: Whirlwind's sweep sets the snails it hit chasing the Warrior, and a bump between the press
+ * and the run knocked them 0.5 back first (HIT_KNOCKBACK), so CI read 4.22 less 0.5 and failed "Trample rushes the
+ * Warrior on about 4.22 units" (on #971 and #960, 15 Dec; both runs went straight east, the full reach, at 415 of 425 HP).
+ */
+const rushes = async (page, key, ms = 3000) => {
+  const before = await page.evaluate(() => window.seen.trails.filter((trail) => trail.skill === "rush").length);
   await page.keyboard.press(key);
-  const to = await page.waitForFunction(({ from, far }) => (Math.hypot(window.seen.me.x - from.x, window.seen.me.z - from.z) >= far ? { ...window.seen.me } : null), { from, far }, { timeout: ms }).then((me) => me.jsonValue(), () => null);
-  return { from, to };
+  const trail = await page.waitForFunction((before) => window.seen.trails.filter((trail) => trail.skill === "rush")[before] ?? null, before, { timeout: ms }).then((handle) => handle.jsonValue(), () => null);
+  if (!trail) return { trail: null, reached: false };
+  const reached = await page.waitForFunction(({ to, near }) => Math.hypot(window.seen.me.x - to.x, window.seen.me.z - to.z) <= near, { to: trail.to, near: RUSH_END_NEAR }, { timeout: ms }).then(() => true, () => false);
+  return { trail, reached };
 };
+// Spots come from the room rounded to 0.01, so a run's two ends are each up to 0.005 off on both axes.
+const RUN_SLACK = 0.05;
+// How near the end of a run the Warrior must come, as the phone draws them.
+const RUSH_END_NEAR = 0.3;
 // A monster in its first second (SPAWN_MS in shared/plains.ts) can't be targeted: a charge passes over it.
 const SPAWN_MS = 1000;
 
@@ -220,10 +232,12 @@ try {
   if (whirl) await expect(whirler, `the sweep is ${WHIRL_UNITS} units round (got ${whirl.size})`, Math.abs(whirl.size - WHIRL_UNITS) < 0.05);
   await expect(whirler, "the sweep is drawn", drew(whirler, "plains-zone-whirlwind"));
 
-  const run = await movesOn(whirler, await ringKey(whirler, "Trample"), TRAMPLE_UNITS - 0.3);
+  const run = await rushes(whirler, await ringKey(whirler, "Trample"));
   await whirler.screenshot({ path: `${OUT}/plains-warrior-upgrades-10-trample.png` });
-  await expect(whirler, `Trample rushes the Warrior on about ${TRAMPLE_UNITS} units (${run.to ? gap(run.to, run.from).toFixed(2) : "no"} units)`, run.to !== null);
-  await expect(whirler, "Trample leaves a rush trail", whirler.evaluate(() => window.seen.trails.some((trail) => trail.skill === "rush")));
+  await expect(whirler, "Trample leaves a rush trail", run.trail !== null);
+  const ran = run.trail ? gap(run.trail.to, run.trail.from) : null;
+  await expect(whirler, `Trample's run is ${TRAMPLE_UNITS} units long (${ran === null ? "no run" : `${ran.toFixed(2)} units`})`, ran !== null && Math.abs(ran - TRAMPLE_UNITS) < RUN_SLACK);
+  await expect(whirler, `Trample takes the Warrior to the end of its run (within ${RUSH_END_NEAR} units)`, run.reached);
   // Leave the map, so the next check's sign-in starts from the Garden.
   await backToGarden(whirler);
 } catch (error) {
