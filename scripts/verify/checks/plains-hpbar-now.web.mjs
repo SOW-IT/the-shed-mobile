@@ -185,8 +185,15 @@ try {
     window.plainsLag = false;
   });
 
-  await page.getByTestId("plains-leave").click();
-  await page.getByTestId("plains-leave-garden").click();
+  // Back to the Garden. The bars are checked by now; a long fight can leave the Lv. 2 down (snails touch 15% harder
+  // since 17 Dec 2026, 1 run in 3 on CI), and then the defeat card's button is the way back.
+  const defeated = page.getByTestId("plains-defeated");
+  if ((await defeated.count()) > 0) {
+    await defeated.getByRole("button", { name: "Back to the Garden" }).click();
+  } else {
+    await page.getByTestId("plains-leave").click();
+    await page.getByTestId("plains-leave-garden").click();
+  }
   await page.getByTestId("world-me").waitFor({ state: "attached" });
 } catch (error) {
   failures.push(failureLine(error));
