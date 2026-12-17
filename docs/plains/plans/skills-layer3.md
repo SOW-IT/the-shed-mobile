@@ -11,9 +11,21 @@ without Daniel)** so he can change it. Where the rounds below differ from this l
 **Ranks and points**
 - Every skill, upgrade and layer 3 tops out at **rank 5**, 1 point a rank. Rank r is today's rank 2r; rank 5 also gets
   10% more damage (heal, guard, shield) and a 10% shorter cooldown than today's rank 10 (round 1 Q1).
-- **The refund**: every rank above 5 drops to 5 and comes back as a point, done once when a new app first loads the
-  profile, in new optional fields; the old fields stay in today's units for older apps. A one-time notice says how many
-  points came back (round 1 Q2).
+- **The refund**: every rank above 5 drops to 5 and comes back as a point (round 1 Q2). How (**decided without
+  Daniel**, after Fable's review):
+  - Nothing runs over the table. Convex and the room read a profile that has only the old fields as if converted:
+    each rank capped at 5, so it plays at the new ranks and its points are free to spend from the first release, on any
+    app. Its saved fields don't change until it is saved again.
+  - The first save in ranks 1 to 5 (a skill raised, or the notice dismissed on a new app) writes `classRanks` and, in
+    the same patch, a copy of the old two lists as they were (`ranksBefore`), so the refund can be checked or undone.
+    `jobSkills` and `jobUpgrades` are rewritten as `classRanks` in old units (rank r as 2r) for older apps.
+  - A profile no new app has loaded keeps its old fields as they are; it is converted the same way whenever it is read.
+  - A new app shows the notice once: "Skills now go to rank 5. Your skills kept their strength, and N class points came
+    back for the skills still to come." (nothing new to spend them on until PR 3).
+- **Older phones after PR 1** need no minimum version: the room decides every hit, and it sends them each rank as 2r, so
+  below rank 5 their numbers match the room's exactly. At rank 5 an older phone shows today's rank-10 cooldown, 10%
+  longer than the room's, so it casts a little later than it could, and its numbers lack the 10%. Nothing it does is
+  wrong for the room (**decided without Daniel**).
 - **Gates**: an upgrade opens at its class skill's rank 5, a layer 3 at its upgrade's rank 5, with no level gate; the
   fourth skill opens at Lv. 20 (rounds 1 and 2).
 - **Paths**: one layer 3 under each upgrade. Switching costs 50 coins for a layer 3 and 100 for an upgrade with its layer 3,
@@ -21,31 +33,59 @@ without Daniel)** so he can change it. Where the rounds below differ from this l
 
 **Damage and monsters**
 - A hit is **(weapon + 2 a level) x 1.05 a level from Lv. 1** (round 3 Q1), about 9,700 at Lv. 75. No bonus for being
-  above a monster: a Lv. 30 kills a Lv. 16 in about 2 hits (1.7 in the model) (round 3 Q2).
+  above a monster (round 3 Q2).
+- **Daniel's "let the lvl 30 kill in 2 hits"**: not reached for every class within his answers. A Lv. 30's basic
+  attack takes, on a Lv. 16 lobster: Warrior 1.7 hits, Mage 2.3, Archer 2.3, Rogue 2.6 (3 swings for all but the
+  Warrior; today 2.0, 2.6, 2.7, 3.1). Skills count, in the model's average, it is 1.7. n doesn't change it (monsters
+  follow the curve). Reaching 2 basic hits for all four needs one of: monster HP up to Lv. 20 about 25% lower (fights
+  there 25% shorter), or a small over-level bonus (+2.5% a level, 35% at 14 levels). **Open: for Daniel.**
 - Monsters above you no longer take 5% less a level or hit 8% harder a level (round 2 Q3).
 - **Monster HP** = today's HP x (the new hit / today's hit, at the monster's level) x the tree's power at that level, so
-  same-level fights stay as long as today (round 2 Q4). Monster touches and moves hit 15% harder; player HP and Defence
-  unchanged (round 2 Q5).
+  same-level fights stay as long as today (round 2 Q4). The tree's power is the average class's best damage a second
+  with the skills that exist then, over today's: 1.15 at Lv. 20, 1.30 at 30, 1.40 at 45, 1.42 at 75 once all ten PRs are
+  in (section 5's best one-monster builds average +42%). Examples, all ten PRs in: lobster 385 → 1,141, mummy 1,120 → 5,051, yeti
+  3,700 → 18,994, fuse sprite 29,500 → 147,390, Golem King 12,000 → 64,575, Runaway Engine 150,000 → 751,167.
+- **Phased** (**decided without Daniel**): each PR sets the tree's power for what players have after it. PR 2 counts the
+  rank-5 bonus only; each layer-3 and fourth-skill PR raises monster HP by its class's gain over four, re-pinning the
+  pace test. So no PR leaves monsters ahead of the skills that answer them.
+- Monster touches and moves hit 15% harder; player HP and Defence unchanged (round 2 Q5).
 - Damage numbers of **10,000 and above show as K** ("12.4K"), one decimal under 100K, none from 100K ("640K"); 1M and up
   as "1.2M" (round 3 Q3; the format below 10,000 and the M step **decided without Daniel**).
-- The room sends each monster's top HP; the minimum app version goes up when PR 2 merges, since older apps would draw HP
-  bars against today's HP (round 2 Q8).
+- The room sends each monster's top HP, and older apps would draw HP bars against today's HP, so PR 2 raises the minimum
+  app version (round 2 Q8), **after** its release is live, not the day it merges (**decided without Daniel**): once EAS
+  Update has published that release, wait until the versions phones report (`appInstalls`) show it on at least 90% of the
+  phones seen in The Plains over the last 7 days, and at least 2 days, then raise it. Until then an older phone's bars
+  just sit fuller than they are.
 
-**Layer 3** (section 3): the 24 skills there, numbers as drafted, with Sanctuary's now **Hallowed Ground**, a wider
-circle that heals players and burns monsters (round 3 Q8). The other 23 names and numbers, and trimming the Warrior's
-Tempest and Thornwall in the Warrior PR to keep his pack build within 15%, are **decided without Daniel**.
+**Layer 3** (section 3): the 24 skills there, with Sanctuary's now **Hallowed Ground**, a wider circle that heals
+players and burns monsters (round 3 Q8). A layer 3 carries the rank-5 bonus of the upgrade it grows from at every rank
+(10% more, 10% shorter cooldown on top of the numbers in section 3), so its rank 1 beats its upgrade at the new rank 5
+in a cast and over a fight. Deadeye stays a tap, and Battering Ram's carried monsters take 75%, to keep the Warrior's
+pack build within 15%. The other 23 names and numbers are **decided without Daniel**. **Path switching** (50 and 100
+coins at Wilfred) ships with the first layer-3 PR (PR 3).
 
 **The fourth skill** (section 4), on the F ring:
 - Mage **Arcane Orb**: Meteor Orb → Meteor Shower; Orb Explosion → Chain Reaction (2:34pm, round 3 Q6, Q7).
 - Archer **Hawk Companion**: pecks the monster you hit last; Raptor → Sky Hunter; Scout Hawk → Eagle Eye (round 3 Q5).
-- Rogue **Shadow Clone**: clones that copy a rising share of your hits, always on the monsters you hit; Twin Fang →
-  Shadow Dance; Split Shade → Shadow Army (round 3 Q4).
+- Rogue **Shadow Clone**: clones that copy a rising share of your hits, always on the monsters you hit (round 3 Q4).
+  Twin Fang → Shadow Dance copy your hits on your target only, at a bigger share (the one-monster path); Split Shade →
+  Shadow Army are two and three clones that copy every hit you land, area hits too, at a smaller share each (the pack
+  path) (**decided without Daniel**).
 - Warrior **Leap**: Earthquake → Aftershock; Guardian Leap → Last Stand (round 2 Q6).
 - Their upgrade and layer-3 numbers, and the Warrior's two upgrades, are **decided without Daniel**.
 
-**The build**, one PR at a time, each off `main` (round 1 Q8): 1 ranks and refund; 2 the damage curve, monster HP and
-strength, K numbers, top HP sent, minimum app version; 3 to 6 layer 3, one class each (Mage, Archer, Rogue, Warrior);
-7 to 10 the fourth skill, one class each. Each PR lists what it decided without Daniel.
+**The build**, one PR at a time, each off `main` (round 1 Q8): 1 ranks and refund; 2 the damage curve, monster HP (for
+the rank-5 bonus) and strength, K numbers, top HP sent, then the minimum app version once live; 3 to 6 layer 3, one class
+each (Mage, Archer, Rogue, Warrior), PR 3 also path switching; 7 to 10 the fourth skill, one class each. PRs 3 to 10 each
+raise monster HP for their class. Each PR lists what it decided without Daniel.
+
+**The 15% rule**, rechecked with the rank-5 bonus (section 5): measured against the strongest build after PR 1, not
+today's, since the bonus lifts every class on purpose. Layer 3's strongest one-monster build is 14% over it, and the
+strongest pack builds 15% (Archer) and 15% (Warrior).
+
+Fable's review of this design (17 Dec 2026) changed: the layer-3 balance against the new rank 5, the tree's power, the
+phasing of monster HP, the refund's snapshot, the minimum version's timing, Deadeye, Battering Ram, and the clone
+paths. Numbers in the rounds below are as they were asked; this list and sections 3 to 5 are current.
 
 ## Round 3 (asked 17 Dec 2026, answered 6:35pm)
 
@@ -593,8 +633,10 @@ The HUD needs no new button: the fourth skill takes the F ring, empty for every 
 
 ## 3. Layer 3: one under each upgrade
 
-Numbers are rank 1 → rank 5, as the Skills window would show them; cooldowns already include `longerCooldown`. Each
-rank 1 beats its upgrade at today's rank 10 in one cast and over a fight (checked in the model, section 5). Each keeps
+Numbers are rank 1 → rank 5 before the rank-5 bonus of the upgrade each grows from, which a layer 3 carries at every
+rank: the Skills window shows each with 10% more damage (heal, guard, shield) and a 10% shorter cooldown. Cooldowns
+already include `longerCooldown`. With that, each rank 1 beats its upgrade at the new rank 5 (today's rank 10 plus the
+bonus) in one cast and over a fight (checked in the model, section 5). Each keeps
 its upgrade's press: held stays held, pressed stays pressed, so an older phone's press of the parent casts it
 (ADR 0026). **Bosses** take every hit but are never stunned, pinned, frozen, lured or carried. The path's flavour
 (damage or group) follows the upgrade it comes from.
@@ -603,7 +645,7 @@ its upgrade's press: held stays held, pressed stays pressed, so an older phone's
 
 | From | Layer 3 | In the game's words | Rank 1 → 5 | On screen |
 | --- | --- | --- | --- | --- |
-| Triple Claw | **Claw Barrage** | Four claw swipes at your locked or closest monster in reach. | 4 x 130% → 4 x 140%; 5.1 s → 4.9 s | Four claws, alternating sides; the fourth gold and bigger |
+| Triple Claw | **Claw Barrage** | Four claw swipes at your locked or closest monster in reach. | 4 x 122% → 4 x 130%; 5.1 s → 4.9 s | Four claws, alternating sides; the fourth gold and bigger |
 | Fireball | **Pyroblast** | A great ball of fire that bursts on the monster it hits and leaves it burning. | 440% + burn 3 x 15%, 260% to others within 2.2 → 480% + 3 x 20%, 280% within 2.4; 5.5 s | A bigger ball with a flame trail; small flames on the target for 3 s |
 | Warp | **Singularity** | Blink and leave a deeper wormhole: it drags harder and collapses with a bang. | 7 pulses of 20% in 2.4, pull 0.8, collapse 60% → 7 x 22%, collapse 100%; 6.9 s | Warp's ring, darker, spiralling in; a white flash and ring outwards at the end |
 | Nova Step | **Shock Step** | Blink and burst where you land, stunning every monster around you. | 260% in 2.2, stun 1.2 s, 0.7 s untouchable → 300% in 2.6, stun 2 s; 6.9 s | Nova's burst with blue sparks; stars over each stunned monster |
@@ -614,7 +656,7 @@ its upgrade's press: held stays held, pressed stays pressed, so an older phone's
 
 | From | Layer 3 | In the game's words | Rank 1 → 5 | On screen |
 | --- | --- | --- | --- | --- |
-| Triple Shot | **Deadeye** | Hold to draw, let go for three arrows; at full draw they fly further and the last is a sure critical hit. | 3 x 165%, reach 7 at full draw (0.8 s) → 3 x 175%; 5.1 s | The bow drawn back with a narrowing white aim line; the last arrow gold |
+| Triple Shot | **Deadeye** | Three arrows that fly further than Triple Shot's; the last is a sure critical hit. A tap, like Triple Shot. | 3 x 150%, reach 7 → 3 x 155%; 5.8 s | The bow's three arrows in white, the last one gold |
 | Piercing Arrow | **Ballista Bolt** | A great bolt through every monster in its line, knocking the first one back. | 400% first, 260% behind, reach 7, knockback 1.5 → 440%, 290%; 5.5 s | A thick bolt with a shock ring where it first hits |
 | Pinning Shot | **Nailing Shot** | Roll back and nail your target down: your arrows hit it harder while it's held. | 230%, pinned 3 s, your hits on it +6% → 250%, 3.5 s, +10%; 6.9 s. A boss is never pinned but takes the bonus for the time | Pinning Shot's mark, with a red ring while the bonus lasts |
 | Scatter Shot | **Suppressing Fire** | Roll back loosing three arrows; the monsters they hit can't start a move for a while. | 210% each at up to 3, no moves 2 s → 230%, 3 s; 6.9 s | A grey "!" struck through over each one held |
@@ -639,20 +681,20 @@ its upgrade's press: held stays held, pressed stays pressed, so an older phone's
 | Crushing Blow | **Stagger Blow** | Hold, then one great blow that breaks the monster's move: a boss too. | up to 660%, its move cancelled and none for 2 s (a boss 1 s) → 700%, 3 s (1.5 s); 9.5 s | Crushing Blow's crack; the struck monster's wind-up ring shatters |
 | Whirlwind | **Tempest** | Hold to keep spinning, hitting everything around you as you walk. | a hit all round every 0.4 s for up to 2 s, 105% each in 3.8, walking at half pace; 9.5 s | Rings of orange round you, one per hit ([sketch](skills-layer3/sketches.svg)) |
 | Stunning Charge | **Juggernaut** | Rush into a monster, stun it, and your next swing on it within 2 s is a sure critical hit. | 440%, stunned 3 s → 500%, 3.5 s; 8.2 s | Charge's aura and stars; the greatsword glows until the swing |
-| Trample | **Battering Ram** | Rush through the monsters in your way and carry them with you to where you stop. | 370% each, up to 4 carried, 5 units → 390%, 6 carried, 5.5 units; 8.2 s | Trample's trail; carried monsters slide ahead of you and land in a heap |
+| Trample | **Battering Ram** | Rush through the monsters in your way and carry them with you to where you stop. | the first 370%, each carried 75% of that, up to 4 carried, 5 units → 390%, 6 carried, 5.5 units; 8.2 s | Trample's trail; carried monsters slide ahead of you and land in a heap |
 | Fortress | **Thornwall** | Brace harder than ever: nothing knocks you back, and whatever hits you is hurt. | 62% less for 14 s, each touch hurts its monster 12% of a swing → 66% for 16 s, 18%; 20.2 s | Fortress's shell with spikes; a small red flash on each monster that touches you |
 | War Cry | **Rallying Cry** | A great shout: you and everyone near you take less, and the others hit harder and move quicker. | you 55%, others 45% less, +10% damage and pace, 4.5 units, 12 s → others 50%, +15%, 5 units; 20.2 s | War Cry's rings; a red banner icon over each player who has it |
 
 ## 4. The fourth class skill
 
 Each opens at Lv. 20 on the F ring, with two upgrades at its rank 5 and a layer 3 under each at the upgrade's rank 5.
-Picks from round 2 Q6 and Daniel's 2:34pm message; round 3 Q4 to Q7 settle the Hawk, the Clone and Arcane Orb's upgrades. Hunter's Trap and Poison Blade move to the spare list (round 2 Q6).
+Picks from round 2 Q6 and Daniel's 2:34pm message; round 3 Q4 to Q7 settle the Hawk, the Clone and Arcane Orb's upgrades. Hunter's Trap and Poison Blade move to the spare list (round 2 Q6). Numbers are before the rank-5 bonus; as in section 3, the upgrades and layer 3s carry it at every rank.
 
 | Class | Skill (layer 1) | Upgrade A → its layer 3 | Upgrade B → its layer 3 |
 | --- | --- | --- | --- |
 | Mage | **Arcane Orb**: a slow orb 5 units ahead at 4 a second, hitting each monster it passes 3 times. 3 x 40% → 3 x 60%; 11 s → 10 s | **Meteor Orb**: aim a spot up to 6 units away; 0.6 s later it falls there as a burning star, 200% → 240% in 2; 9 s → **Meteor Shower**: three fall 0.3 s apart, 3 x 85% → 3 x 95% in 1.5; 10 s | **Orb Explosion**: each monster it touches bursts, 40% → 50% within 1.5 (as well as its 3 x 60%); 9 s → **Chain Reaction**: bursts 50% → 55%, and a monster a burst kills bursts again (100%), once each |
 | Archer | **Hawk Companion**: for 10 s a hawk pecks the monster you hit last once a second, 25% → 35% of a weapon hit; 20 s | **Raptor**: 12 s, 40% → **Sky Hunter**: every 4th peck a dive, 70% and stunned 0.5 s (a boss not); 22 s | **Scout Hawk**: 12 s, 30%; what it pecks takes 10% more from everyone → **Eagle Eye**: 14 s; marks the last three monsters you hit, 10% more from everyone for 4 s each |
-| Rogue | **Shadow Clone**: for 6 s a clone beside you mirrors every hit you land, on the same monster, at a share that rises across its life: 10% → 15% at rank 1, 10% → 23% at rank 5; 20 s | **Twin Fang**: 7 s, 12% → 25% → **Shadow Dance**: 8 s, 12% → 28%, copying crits as crits | **Split Shade**: two clones for 6 s, each 6% → 16% → **Shadow Army**: three clones for 7 s, each 4% → 11% |
+| Rogue | **Shadow Clone**: for 6 s a clone beside you mirrors every hit you land, on the same monster, at a share that rises across its life: 10% → 15% at rank 1, 10% → 23% at rank 5; 20 s | **Twin Fang**: copies your hits on your target only, 7 s, 14% → 30% → **Shadow Dance**: 8 s, 16% → 34%, copying crits as crits | **Split Shade**: two clones copying every hit you land, area hits too, 7 s, each 4% → 10% → **Shadow Army**: three clones, 8 s, each 3% → 8% |
 | Warrior | **Leap**: hold and aim up to 4 units, leap (0.6 s, unhurt in the air), 150% → 180% in 1.8, knockback 1; 13 s → 12 s | **Earthquake**: 230% → 260% in 2.4, stunned 0.8 s; 11 s → **Aftershock**: a second ring 0.6 s later, 120% → 140% in 3.2 | **Guardian Leap**: onto the party member in most trouble within 6 (else where you aim), 200%; monsters within 3 of them turn on you 4 s → **Last Stand**: on landing they take 40% → 50% less for 5 s and you are steady 5 s |
 
 Each class keeps its own: the Mage's orbs and stars, the Archer's hawk, the Rogue's shadows, the Warrior's
@@ -664,26 +706,31 @@ landing's; the Archer's knockback lane is a wall, the Warrior's War Cry a taunt)
 A model, not a room run: the class's damage a second in weapon hits (`sustainedDps`'s formula, every skill at its top,
 basic attacks lost to casts counted, crits averaged), each class's best build. "Pack": a Metro 3 crowd of three (two
 track crickets and a rust centipede) bunched within 2 units, each area skill reaching all three. Shadow Step's primed
-crit isn't counted (`sustainedDps` doesn't), nor Ultimates or the over-level bonus (same level). Q1's rank-5 bonus is
-not in these figures: it adds about 10% to every column but "today".
+crit isn't counted (`sustainedDps` doesn't), nor Ultimates. "Rank 5" is after PR 1: today's tree with every skill at the
+new rank 5 (the 10% bonus). The later columns carry the bonus too, and layer 3 and the fourth skill carry it at every
+rank (sections 3 and 4).
 
-| Class | One monster: today | + layer 3 | + layer 3 and fourth skill | Pack: today | + layer 3 | + both |
-| --- | --- | --- | --- | --- | --- | --- |
-| Mage | 2.09 | 2.46 (+18%) | 2.69 (+29%) | 3.61 | 4.50 (+24%) | 5.51 (+52%) |
-| Archer | 2.27 | 2.60 (+15%) | 2.87 (+26%) | 4.10 | 4.71 (+15%) | 4.96 (+21%) |
-| Rogue | 2.57 | 2.90 (+13%) | 3.12 (+22%) | 3.32 | 4.01 (+21%) | 4.33 (+30%) |
-| Warrior | 2.20 | 2.49 (+13%) | 2.76 (+25%) | 4.45 | 5.25 (+18%) | 6.13 (+38%) |
+| Class | One monster: today | rank 5 | + layer 3 | + layer 3 and fourth skill | Pack: today | rank 5 | + layer 3 | + both |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Mage | 2.09 | 2.36 (+13%) | 2.71 (+30%) | 3.01 (+44%) | 3.61 | 4.22 (+17%) | 5.30 (+47%) | 6.54 (+81%) |
+| Archer | 2.27 | 2.62 (+16%) | 3.03 (+34%) | 3.36 (+48%) | 4.10 | 4.86 (+18%) | 5.60 (+36%) | 5.91 (+44%) |
+| Rogue | 2.57 | 2.78 (+8%) | 3.17 (+24%) | 3.52 (+37%) | 3.32 | 3.69 (+11%) | 4.55 (+37%) | 4.98 (+50%) |
+| Warrior | 2.20 | 2.41 (+9%) | 2.76 (+25%) | 3.09 (+40%) | 4.45 | 4.87 (+9%) | 5.58 (+26%) | 6.69 (+50%) |
 
-- **The 15% rule.** The strongest build today is the Rogue on one monster (2.57) and the Warrior on a pack (4.45).
-  With layer 3, the strongest is the Rogue at 2.90 (+13% over 2.57) and the Warrior's pack at 5.25 (+18% over 4.45,
-  3 points over the rule: Tempest or Thornwall come down a little in the Warrior's PR). The fourth skill goes past it on
-  purpose, and Q4's monster HP takes that back.
-- **Order** on one monster stays Rogue, then Archer and Warrior close, then Mage; on a pack Warrior, Archer, Mage, Rogue.
+- **The 15% rule**, with the rank-5 bonus: after PR 1 the strongest build is the Rogue's on one monster (2.78) and the
+  Warrior's on a pack (4.87). With layer 3 the strongest is the Rogue's 3.17 (+14%) and, on a pack, the Archer's 5.60
+  and the Warrior's 5.58 (+15%, after Battering Ram's carried monsters went to 75%). Against today's builds, before the
+  bonus, every column is about 10% higher: the bonus is Daniel's (round 1 Q1) and lifts everyone, so the rule is held
+  against the build after it. The fourth skill goes past it on purpose, and monster HP takes that back (phased, per PR).
+- **Every layer 3 at rank 1 beats its upgrade at the new rank 5**, in one cast and over a fight: by 0.7% (Claw Barrage)
+  and 0.8% (Battering Ram) to 8.6% (Juggernaut) over a fight.
+- **Order** on one monster: Rogue, Archer, Warrior, Mage (Claw Barrage trimmed so the Mage stays last); on a pack Archer
+  and Warrior, Mage, Rogue.
 - **Today's best builds**: Mage Triple Claw + Nova Step; Archer Triple Shot + Pinning Shot + Falling Star (Piercing +
   Scatter + Falling Star on a pack); Rogue Triple Stab + Blade Storm; Warrior Crushing Blow + Stunning Charge (Whirlwind
   + Trample on a pack).
 
-**Time to kill, solo, at Lv. 75 in Railsteel** (weapon hit 2,752; today's monster HP, so before Q4):
+**Time to kill, solo, at Lv. 75 in Railsteel** (weapon hit 2,752; today's monster HP, so before Q4; worked out before the rank-5 bonus, which takes about a tenth off the later columns):
 
 | Class | Runaway Engine (150,000 HP; a hit while it runs counts a quarter: about 54% of a lap's damage lands): today / + layer 3 / + both | Metro 3 crowd (76,500 HP in all): today / + layer 3 / + both |
 | --- | --- | --- |
