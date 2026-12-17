@@ -22,12 +22,12 @@ appId: au.org.sow.theshed
 # Picker: the back button asks, Stay keeps it.
 - tapOn: "Go back"
 - extendedWaitUntil:
-    visible: "Are you sure you want to leave\\?"
+    visible: "Leave this game\\?"
     timeout: 5000
 - takeScreenshot: "${OUT}/check-cafe-picker-question"
 - tapOn: "Stay"
 - extendedWaitUntil:
-    notVisible: "Are you sure you want to leave\\?"
+    notVisible: "Leave this game\\?"
     timeout: 5000
 - assertVisible:
     id: cafe-local-picker-card
@@ -38,7 +38,7 @@ appId: au.org.sow.theshed
     duration: 400
 - waitForAnimationToEnd:
     timeout: 3000
-- assertNotVisible: "Are you sure you want to leave\\?"
+- assertNotVisible: "Leave this game\\?"
 - assertVisible:
     id: cafe-local-picker-card
 - takeScreenshot: "${OUT}/check-cafe-picker-after-swipe"
@@ -55,11 +55,11 @@ appId: au.org.sow.theshed
 - extendedWaitUntil:
     visible: "This game ends if you leave."
     timeout: 5000
-- assertVisible: "Are you sure you want to leave\\?"
+- assertVisible: "Leave this game\\?"
 - takeScreenshot: "${OUT}/check-cafe-mid-game-question"
 - tapOn: "Stay"
 - extendedWaitUntil:
-    notVisible: "Are you sure you want to leave\\?"
+    notVisible: "Leave this game\\?"
     timeout: 5000
 - assertVisible:
     id: cafe-local-game
@@ -102,20 +102,20 @@ appId: au.org.sow.theshed
     timeout: 5000
 - tapOn: "Go back"
 - extendedWaitUntil:
-    visible: "Are you sure you want to leave\\?"
+    visible: "Leave this game\\?"
     timeout: 5000
 - assertNotVisible: "This game ends if you leave."
 - takeScreenshot: "${OUT}/check-cafe-game-over-question"
 - tapOn: "Stay"
 - extendedWaitUntil:
-    notVisible: "Are you sure you want to leave\\?"
+    notVisible: "Leave this game\\?"
     timeout: 5000
 - assertVisible:
     id: cafe-local-result
 # Out: Leave from the game, then Leave from the picker reaches the Games list.
 - tapOn: "Go back"
 - extendedWaitUntil:
-    visible: "Are you sure you want to leave\\?"
+    visible: "Leave this game\\?"
     timeout: 5000
 - tapOn: "Leave"
 - extendedWaitUntil:
@@ -124,7 +124,7 @@ appId: au.org.sow.theshed
     timeout: 5000
 - tapOn: "Go back"
 - extendedWaitUntil:
-    visible: "Are you sure you want to leave\\?"
+    visible: "Leave this game\\?"
     timeout: 5000
 - tapOn: "Leave"
 - extendedWaitUntil:

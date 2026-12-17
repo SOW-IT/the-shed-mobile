@@ -99,6 +99,14 @@ const Name = ({ side, names, onRename, align, fixed }: { side: Side; names: Loca
   );
 };
 
+/**
+ * The narrowest window where each word fits on a plate beside its score,
+ * measured on the web: the word gets 44 px at 360 wide, 51 at 375 and 57 at
+ * 390; "Your turn" is 57 px and "Thinking…" 66.
+ */
+const ROOMY_YOUR_TURN = 390;
+const ROOMY_THINKING = 412;
+
 const Plate = ({
   kind,
   side,
@@ -125,9 +133,10 @@ const Plate = ({
   const c = useCafeTheme();
   const turnColours = useTurnColours(kind, side);
   const end = side === "b";
-  // On a narrow phone (an iPhone SE) a score and "Your go" don't both fit
-  // beside the name; the lit plate and the turn bar already say whose go it is.
-  const roomy = useWindowDimensions().width >= 360 || boxes === null;
+  // Beside a score the word needs a wide enough phone, or it's cut off
+  // ("Your t…" on an iPhone SE): there the lit plate and the turn bar already
+  // say whose turn it is, so the word is left out.
+  const roomy = useWindowDimensions().width >= (bot ? ROOMY_THINKING : ROOMY_YOUR_TURN) || boxes === null;
   const lit = useSharedValue(active || winner ? 1 : 0);
   useEffect(() => {
     const to = active || winner ? 1 : 0;
@@ -151,7 +160,7 @@ const Plate = ({
           ) : null}
           {active && roomy ? (
             <Text style={[styles.yourGo, { color: turnColours.words }]} numberOfLines={1}>
-              {bot ? "Thinking" : "Your go"}
+              {bot ? "Thinking…" : "Your turn"}
             </Text>
           ) : null}
         </View>
@@ -343,7 +352,7 @@ export const CafeTableGames = ({ onExit, guard, preview }: { onExit: () => void;
     <Screen title="Café Games" onBack={leaveAsk.ask} maxWidth={480}>
       <ConfirmDialog
         visible={leaveAsk.asking}
-        title="Are you sure you want to leave?"
+        title="Leave this game?"
         message={game && game.winner === null ? "This game ends if you leave." : undefined}
         confirmLabel="Leave"
         cancelLabel="Stay"

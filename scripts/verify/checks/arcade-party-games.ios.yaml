@@ -54,7 +54,7 @@ onFlowComplete:
     waitToSettleTimeoutMs: 300
     retryTapIfNoChange: false
 - extendedWaitUntil:
-    visible: "Are you sure you want to leave?"
+    visible: "Leave this game?"
     timeout: 5000
 # Leaving the turn turns the screen upright: a retry, seeing it still
 # turning, would tap whatever is behind.
@@ -70,7 +70,7 @@ onFlowComplete:
     timeout: 10000
 - tapOn: "Go back"
 - extendedWaitUntil:
-    visible: "Are you sure you want to leave?"
+    visible: "Leave this game?"
     timeout: 5000
 - tapOn:
     text: "Leave"
