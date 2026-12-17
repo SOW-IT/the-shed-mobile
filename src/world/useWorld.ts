@@ -368,7 +368,7 @@ export const useWorld = (
         if (cancelled) return;
         joining.current = false;
         arrivalRef.current ??= asked;
-        setError(e instanceof ConvexError ? String(e.data) : "Couldn't open the World. Check your connection and try again.");
+        setError(e instanceof ConvexError ? String(e.data) : "Couldn't open the World. Close it and open it again.");
       });
     return () => {
       cancelled = true;
@@ -444,7 +444,7 @@ export const useWorld = (
         .catch((e: unknown) => {
           if (sentIn !== visit.current) return;
           joining.current = false;
-          setError(e instanceof ConvexError ? String(e.data) : "Couldn't open the World. Check your connection and try again.");
+          setError(e instanceof ConvexError ? String(e.data) : "Couldn't open the World. Close it and open it again.");
         });
     },
     [joinM, heard]
@@ -887,7 +887,7 @@ export const useWorld = (
       } catch (e) {
         if (sentIn !== visit.current || standing() !== "current") return TRIP_CANCELLED;
         if (leftGarden(e)) recover(session.memberId);
-        return e instanceof ConvexError ? String(e.data) : "Couldn't get there. Check your connection and try again.";
+        return e instanceof ConvexError ? String(e.data) : "Couldn't get there. Try again.";
       } finally {
         trips.finish(thisTrip);
       }
@@ -1006,7 +1006,7 @@ export const useWorld = (
         const reply = await saveLookM({ look });
         return reply.ok ? null : "Saved a moment ago. Try again in a few seconds.";
       } catch (e) {
-        return e instanceof ConvexError ? String(e.data) : "Check your connection and try again.";
+        return e instanceof ConvexError ? String(e.data) : "Try again.";
       }
     },
     [saveLookM]
