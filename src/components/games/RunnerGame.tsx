@@ -48,7 +48,7 @@ const DUCK_KEYS = new Set(["ArrowDown", "s", "S"]);
 
 const START_HINT =
   Platform.OS === "web"
-    ? "Tap or press ↑ to start. Keys: ↑ or space to hop, hold for a big jump, ↓ to duck."
+    ? "Tap, or press ↑, to start. Then ↑ or space hops (hold it for a big jump) and ↓ ducks."
     : "Tap to start";
 
 const ObstacleView = ({ o, groundY }: { o: Obstacle; groundY: number }) => {
