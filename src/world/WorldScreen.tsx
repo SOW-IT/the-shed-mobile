@@ -84,7 +84,7 @@ import { DRAFT_KEY, isPending, PENDING_PREFIX, showMove, showPlace, showRemove }
 import { TABLE_PREVIEW } from "./gardenTable";
 import { sameFurniture, seatsTaken } from "./seats";
 import { InviteCard, KnockCard } from "./InviteCard";
-import { nextExpiry, settleWatched, visitButton, visitStateOf, type Watched } from "./visitAsk";
+import { nextExpiry, notTakenUpNote, settleWatched, visitButton, visitStateOf, type Watched } from "./visitAsk";
 import { ShopPanel } from "./Shop";
 import { KEEPER_JOB, KEEPERS, type Keeper } from "./shopTabs";
 import { fieldKeeperIdIn, fieldKeeperIn } from "@shared/plainsShops";
@@ -1234,7 +1234,7 @@ export const WorldScreen = ({
     if (settled.kept.length !== watchedAsks.length) {
       setWatchedAsks(settled.kept);
       const [first] = settled.notTakenUp;
-      if (first !== undefined) setNote(`${worldName(first)} didn't invite you over this time.`);
+      if (first !== undefined) setNote(notTakenUpNote(first, worldName));
     }
   }
   const askEnds = nextExpiry(watchedAsks, visits);
