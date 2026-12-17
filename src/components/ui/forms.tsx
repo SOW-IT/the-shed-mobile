@@ -1,6 +1,6 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Animated, Easing, Platform, Pressable, ScrollView, StyleProp, StyleSheet, Text, TextInput, type TextInputInstance, View, ViewStyle } from "react-native";
+import { Animated, Easing, Platform, Pressable, ScrollView, StyleProp, StyleSheet, Switch, type SwitchProps, Text, TextInput, type TextInputInstance, View, ViewStyle } from "react-native";
 import { togglePicked } from "@shared/churches";
 import { USE_NATIVE_DRIVER, spacing, typography, useAppTheme, fixedColours } from "@/theme";
 import { fieldTestID } from "./fieldTestID";
@@ -133,6 +133,27 @@ export const Field = ({
   );
 };
 
+/**
+ * iOS draws the native switch. On web it's a 40×20 box, so a transparent
+ * 44pt box around it takes the click instead (the switch ignores the pointer,
+ * so a click toggles once); Tab and Space still reach the switch itself.
+ */
+export const ToggleSwitch = (props: SwitchProps) => {
+  if (Platform.OS !== "web") return <Switch {...props} />;
+  const { value, onValueChange, disabled } = props;
+  return (
+    <Pressable
+      accessible={false}
+      focusable={false}
+      disabled={disabled}
+      onPress={() => onValueChange?.(!value)}
+      style={styles.switchTarget}
+    >
+      <Switch {...props} style={styles.switchOnWeb} />
+    </Pressable>
+  );
+};
+
 export const SearchField = ({
   value,
   onChangeText,
@@ -172,15 +193,12 @@ export const SearchField = ({
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={clearLabel}
-          hitSlop={8}
           onPress={() => onChangeText("")}
-          style={({ pressed }) => [
-            styles.searchClear,
-            { backgroundColor: t.ghost },
-            pressed && { opacity: 0.7 },
-          ]}
+          style={({ pressed }) => [styles.searchClearTarget, pressed && { opacity: 0.7 }]}
         >
-          <Ionicons name="close" size={16} color={t.ghostText} />
+          <View style={[styles.searchClear, { backgroundColor: t.ghost }]}>
+            <Ionicons name="close" size={16} color={t.ghostText} />
+          </View>
         </Pressable>
       ) : null}
     </View>
@@ -248,17 +266,15 @@ export const OptionSheet = ({
               </Text>
               <Pressable
                 onPress={onClose}
-                hitSlop={8}
+                hitSlop={2}
                 accessibilityRole="button"
                 accessibilityLabel="Close"
                 testID="sheet-close"
-                style={({ pressed }) => [
-                  styles.optionSheetClose,
-                  { backgroundColor: t.ghost },
-                  pressed && { opacity: 0.6 },
-                ]}
+                style={({ pressed }) => [styles.optionSheetCloseTarget, pressed && { opacity: 0.6 }]}
               >
-                <Ionicons name="close" size={20} color={t.ghostText} />
+                <View style={[styles.optionSheetClose, { backgroundColor: t.ghost }]}>
+                  <Ionicons name="close" size={20} color={t.ghostText} />
+                </View>
               </Pressable>
             </View>
             <ScrollView
