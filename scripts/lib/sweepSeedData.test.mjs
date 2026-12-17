@@ -308,7 +308,7 @@ describe("the Plains checks' fighters", () => {
     for (const id of Object.values(FLYERS_ROW.equipped)) expect(canEquip(id, FLYERS_ROW.level, FLYERS_ROW.job), id).toBe(true);
   });
 
-  test("the HP bar check's fighter is Lv. 2 with Lv. 1 armour, so a green snail's touch, 15% harder since 17 Dec, is no harder than its 8 to 10 bare before", () => {
+  test("the HP bar check's fighter is Lv. 2 with Lv. 1 armour and red potions to drink, so a green snail's touch, 15% harder since 17 Dec, is no harder than its 8 to 10 bare before", () => {
     const row = rows().plainsProfiles.find((profile) => profile.email === person(HPBAR_PERSON).email);
     expect(row).toMatchObject({ level: 2, ...HPBAR_ARMOUR });
     const defence = defenceOf(gearSeen(row.equipped));
