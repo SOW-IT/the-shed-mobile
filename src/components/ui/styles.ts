@@ -236,6 +236,18 @@ export const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  // A 44pt box around the web's 40×20 switch. Its margins take back exactly
+  // what it adds (2pt a side, 12pt above and below), so the switch stays on
+  // the content edge; -12 all round hung it 10pt into the card's padding.
+  switchTarget: {
+    minWidth: 44,
+    minHeight: 44,
+    marginHorizontal: -2,
+    marginVertical: -12,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  switchOnWeb: { pointerEvents: "none" },
   optionList: { paddingHorizontal: spacing.md, paddingBottom: spacing.lg, gap: 2 },
   confirmContent: {
     paddingHorizontal: spacing.xl,

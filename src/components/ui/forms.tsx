@@ -1,6 +1,6 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Animated, Easing, Platform, Pressable, ScrollView, StyleProp, StyleSheet, Text, TextInput, type TextInputInstance, View, ViewStyle } from "react-native";
+import { Animated, Easing, Platform, Pressable, ScrollView, StyleProp, StyleSheet, Switch, type SwitchProps, Text, TextInput, type TextInputInstance, View, ViewStyle } from "react-native";
 import { togglePicked } from "@shared/churches";
 import { USE_NATIVE_DRIVER, spacing, typography, useAppTheme, fixedColours } from "@/theme";
 import { fieldTestID } from "./fieldTestID";
@@ -130,6 +130,27 @@ export const Field = ({
         ) : null}
       </View>
     </View>
+  );
+};
+
+/**
+ * iOS draws the native switch. On web it's a 40×20 box, so a transparent
+ * 44pt box around it takes the click instead (the switch ignores the pointer,
+ * so a click toggles once); Tab and Space still reach the switch itself.
+ */
+export const ToggleSwitch = (props: SwitchProps) => {
+  if (Platform.OS !== "web") return <Switch {...props} />;
+  const { value, onValueChange, disabled } = props;
+  return (
+    <Pressable
+      accessible={false}
+      focusable={false}
+      disabled={disabled}
+      onPress={() => onValueChange?.(!value)}
+      style={styles.switchTarget}
+    >
+      <Switch {...props} style={styles.switchOnWeb} />
+    </Pressable>
   );
 };
 

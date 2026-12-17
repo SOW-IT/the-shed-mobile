@@ -1,4 +1,4 @@
-import { ErrorBanner, Muted, Sheet, Txt, errorMessage } from "@/components/ui";
+import { ErrorBanner, Muted, Sheet, ToggleSwitch, Txt, errorMessage } from "@/components/ui";
 import { radius, spacing, typography, useAppTheme } from "@/theme";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import {
@@ -9,7 +9,7 @@ import {
 } from "@shared/devotionalGroups";
 import { useMutation, useQuery } from "convex/react";
 import { type ComponentProps, useState } from "react";
-import { Pressable, StyleSheet, Switch, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { api } from "../../../convex/_generated/api";
 
 const LEVEL_ICONS: Record<DevotionalSharingLevel, ComponentProps<typeof Ionicons>["name"]> = {
@@ -103,7 +103,7 @@ export const SharingSettingsSheet = ({
               <Txt style={{ fontWeight: "600" }}>Devotional reminders</Txt>
               <Muted>8 pm reminder if you haven&apos;t done today&apos;s devotional.</Muted>
             </View>
-            <Switch
+            <ToggleSwitch
               accessibilityLabel="Devotional reminders"
               value={profile.devotionalReminders}
               onValueChange={(enabled) => {
