@@ -4,7 +4,7 @@ Status: **draft, rounds 1 and 2 answered, round 3 asked** (17 Dec 2026). Nothing
 
 ## Round 3 (asked 17 Dec 2026)
 
-Draft PR #991, `docs/plains/plans/skills-layer3.md`. This round is short: seven questions, each with a recommendation,
+Draft PR #991, `docs/plains/plans/skills-layer3.md`. This round is short: eight questions, each with a recommendation,
 so "yes" accepts it. If nothing new comes out of it, the design is settled and PR 1 (ranks and refund) is next.
 
 ### Round 2 as answered (Daniel, 2:32pm), and how I read it
@@ -148,7 +148,31 @@ would muddle the tree, the chat's "learned Falling Star" and older phones, which
 **Recommend: Meteor Orb, with Meteor Shower under it.** Other options: Falling Orb / Starfall Orb, or Comet / Comet Rain.
 
 
-If these seven are yes, the design is settled and I'll write it up as final in #991.
+### Q8. The heal that also burns: Sanctuary's layer 3
+
+Your 2:36pm message: the heal can grow into a bigger area that damages monsters in it and heals you and other players
+in it. Sanctuary already lays a circle, so it fits as the layer 3 under Sanctuary, in place of round 1's Haven (a wider
+circle where everyone takes less damage). Guardian Light is a single burst with a shield, not an area that lasts, and
+taking an upgrade's place would leave Group Heal's tree with no pure heal.
+
+**Recommend: Sanctuary → Hallowed Ground**, with these numbers:
+
+| | Sanctuary (upgrade, rank 5) | **Hallowed Ground** (layer 3), rank 1 → 5 |
+| --- | --- | --- |
+| Radius | 4.0 units | 5.0 → 6.0 units |
+| Heals a second, for 6 s | you 24, others 48 | you 28 → 36, others 56 → 72 |
+| Damages a second, every monster in it | none | 15% → 25% of a weapon hit (about 2,400 at Lv. 75) |
+| Cooldown | 10.5 s | 13.7 s |
+| On screen | the green circle | the circle in gold, with rising sparks, and a small flare on each monster it hurts |
+
+It drops Haven's "takes 20% less damage": the burn replaces it.
+
+Balance (Lv. 75, the model above): the Mage's best one-monster build goes from 2.37 to 2.46 with it, still last
+(Warrior 2.49). On a pack it goes from 4.18 to 4.50, 1% over today's strongest pack (Warrior 4.45), inside the 15% rule.
+With the fourth skill too: 2.69 one monster, 5.51 pack. Standing in a Metro 3 pair, a Mage in it lasts about 10 s, Haven's
+11.2 s without the damage cut, but the pair is burning the whole time.
+
+If these eight are yes, the design is settled and I'll write it up as final in #991.
 
 ## Round 2 (asked 17 Dec 2026, answered 2:32pm: see round 3's first section)
 
@@ -536,7 +560,7 @@ its upgrade's press: held stays held, pressed stays pressed, so an older phone's
 | Fireball | **Pyroblast** | A great ball of fire that bursts on the monster it hits and leaves it burning. | 440% + burn 3 x 15%, 260% to others within 2.2 → 480% + 3 x 20%, 280% within 2.4; 5.5 s | A bigger ball with a flame trail; small flames on the target for 3 s |
 | Warp | **Singularity** | Blink and leave a deeper wormhole: it drags harder and collapses with a bang. | 7 pulses of 20% in 2.4, pull 0.8, collapse 60% → 7 x 22%, collapse 100%; 6.9 s | Warp's ring, darker, spiralling in; a white flash and ring outwards at the end |
 | Nova Step | **Shock Step** | Blink and burst where you land, stunning every monster around you. | 260% in 2.2, stun 1.2 s, 0.7 s untouchable → 300% in 2.6, stun 2 s; 6.9 s | Nova's burst with blue sparks; stars over each stunned monster |
-| Sanctuary | **Haven** | A wider healing circle that heals more, and everyone in it takes less damage. | you 28 / others 56 a second for 6 s, 4.5 units, 10% less damage → 36 / 72, 5.0 units, 20% less; 13.7 s | Sanctuary's circle with a pale gold dome over it |
+| Sanctuary | **Hallowed Ground** (round 3 Q8; was Haven) | A wider circle that heals everyone in it and burns every monster in it. | you 28 / others 56 a second for 6 s, 5.0 units, monsters 15% of a weapon hit a second → 36 / 72, 6.0 units, 25%; 13.7 s | Sanctuary's circle in gold with rising sparks; a small flare on each monster it hurts |
 | Guardian Light | **Lifeward** | Heal and shield everyone around you; anyone it covers who would fall is saved instead. | heal you 100 / others 200, shield 60 for 6 s, saved within 8 s at 1 HP and healed 20% → 120 / 240, shield 90, 12 s, 35%; 13.7 s | Gold wings over each covered player while the ward lasts; a burst of feathers on a save |
 
 ### Archer
@@ -598,7 +622,7 @@ not in these figures: it adds about 10% to every column but "today".
 
 | Class | One monster: today | + layer 3 | + layer 3 and fourth skill | Pack: today | + layer 3 | + both |
 | --- | --- | --- | --- | --- | --- | --- |
-| Mage | 2.09 | 2.37 (+13%) | 2.60 (+25%) | 3.61 | 4.18 (+16%) | 5.19 (+44%) |
+| Mage | 2.09 | 2.46 (+18%) | 2.69 (+29%) | 3.61 | 4.50 (+24%) | 5.51 (+52%) |
 | Archer | 2.27 | 2.60 (+15%) | 2.87 (+26%) | 4.10 | 4.71 (+15%) | 4.96 (+21%) |
 | Rogue | 2.57 | 2.90 (+13%) | 3.12 (+22%) | 3.32 | 4.01 (+21%) | 4.36 (+31%) |
 | Warrior | 2.20 | 2.49 (+13%) | 2.76 (+25%) | 4.45 | 5.25 (+18%) | 6.13 (+38%) |
@@ -627,7 +651,7 @@ once):
 
 | Class (Lv. 75 HP) | Today's best guard | Seconds | With layer 3 | Seconds |
 | --- | --- | --- | --- | --- |
-| Mage (632) | Sanctuary | 9.1 | Haven | 11.2 |
+| Mage (632) | Sanctuary | 9.1 | Hallowed Ground | about 10 (no damage cut, but the pair burns) |
 | Mage | Guardian Light | 8.0 | Lifeward (one save) | 11.1 |
 | Archer (672) | none (lives by distance) | 7.9 | Storm Wall's knockback, not modelled | about 10 |
 | Rogue (672) | Shadow Step or Smoke Bomb, 35% of the time untouchable | 12.2 | Twin Shadows | 12.2 (gains damage, not time) |
