@@ -71,7 +71,7 @@ const GamesUnavailable = ({ onRetry, onLeave }: { onRetry: () => void; onLeave: 
           They need a connection the first time. Try again once you&apos;re back online.
         </Text>
         <Btn title="Try again" icon="refresh-outline" variant="tonal" onPress={onRetry} />
-        <Btn title="Back" variant="ghost" onPress={onLeave} />
+        <Btn title="Go back" variant="ghost" onPress={onLeave} />
       </View>
     </SafeAreaView>
   );

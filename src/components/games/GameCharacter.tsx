@@ -80,7 +80,7 @@ export const PICKER_WIDTH = CHARACTERS.length * OPTION_WIDTH + (CHARACTERS.lengt
 const LABELS: Record<Character, string> = { mine: "You", sij: "Sij", original: "Original" };
 const A11Y: Record<Character, string> = {
   mine: "Your World character",
-  sij: "Sij from the Cafe",
+  sij: "Sij from the Café",
   original: "The original",
 };
 
