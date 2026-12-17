@@ -99,6 +99,14 @@ const Name = ({ side, names, onRename, align, fixed }: { side: Side; names: Loca
   );
 };
 
+/**
+ * The narrowest window where each word fits on a plate beside its score,
+ * measured on the web: the word gets 44 px at 360 wide, 51 at 375 and 57 at
+ * 390; "Your turn" is 57 px and "Thinking…" 66.
+ */
+const ROOMY_YOUR_TURN = 390;
+const ROOMY_THINKING = 412;
+
 const Plate = ({
   kind,
   side,
@@ -125,9 +133,10 @@ const Plate = ({
   const c = useCafeTheme();
   const turnColours = useTurnColours(kind, side);
   const end = side === "b";
-  // On a narrow phone (an iPhone SE) a score and "Your turn" don't both fit
-  // beside the name; the lit plate and the turn bar already say whose go it is.
-  const roomy = useWindowDimensions().width >= 360 || boxes === null;
+  // Beside a score the word needs a wide enough phone, or it's cut off
+  // ("Your t…" on an iPhone SE): there the lit plate and the turn bar already
+  // say whose turn it is, so the word is left out.
+  const roomy = useWindowDimensions().width >= (bot ? ROOMY_THINKING : ROOMY_YOUR_TURN) || boxes === null;
   const lit = useSharedValue(active || winner ? 1 : 0);
   useEffect(() => {
     const to = active || winner ? 1 : 0;
