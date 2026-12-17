@@ -1,8 +1,156 @@
 # Plan: the skills and combat rework (layer 3, a fourth class skill, rank 5, a new damage curve)
 
-Status: **draft, round 1 answered, round 2 asked** (17 Dec 2026). Nothing is built. Words: `docs/context/world.md` (Rank, Upgrade, Path, Skill tree).
+Status: **draft, rounds 1 and 2 answered, round 3 asked** (17 Dec 2026). Nothing is built. Words: `docs/context/world.md` (Rank, Upgrade, Path, Skill tree).
 
-## Round 2 (asked 17 Dec 2026)
+## Round 3 (asked 17 Dec 2026)
+
+Draft PR #991, `docs/plains/plans/skills-layer3.md`. This round is short: seven questions, each with a recommendation,
+so "yes" accepts it. If nothing new comes out of it, the design is settled and PR 1 (ranks and refund) is next.
+
+### Round 2 as answered (Daniel, 2:32pm), and how I read it
+
+- **Q1/Q2, the curve**: a hit grows by +n and 5% a level, compounding from Lv. 1 (not +1 and 10%). Monsters follow the
+  same curve through Q4's rule.
+- **Q3**: monsters above you no longer take 5% less a level, and no longer hit 8% harder a level. A monster's numbers
+  are its own level's, whoever fights it.
+- **Q4, Q5, Q7, Q8**: yes (monster HP matched to the player's power, skills included; touches and moves 15% harder;
+  50 coins to reset a layer 3, 100 for a layer 2 with its layer 3; send top HP and raise the minimum app version with
+  PR 2).
+- **Q6, the fourth skills**: Leap (Warrior) as drafted. Arcane Orb (Mage) with your 2:34pm upgrades (Q6 and Q7 below). Hawk Companion (Archer) and Shadow Clone
+  (Rogue) redrawn your way, below.
+
+Tell me if any of that is wrong.
+
+### What the new curve does
+
+The model is the same as round 2's: today's weapon of each level, the average class, monster HP by Q4's rule.
+
+| Level | A hit today | +2 and 5% | +3 and 5% |
+| --- | --- | --- | --- |
+| 10 | 36 | 70 | 84 |
+| 20 | 56 | 188 | 236 |
+| 30 | 125 | 436 | 556 |
+| 45 | 357 | 1,279 | 1,656 |
+| 60 | 1,081 | 3,780 | 4,830 |
+| 75 | 2,751 | 9,690 | 12,426 |
+
+Monster HP with +2: slime 220 → 466, lobster 385 → 1,141, mummy 1,120 → 5,033, yeti 3,700 → 18,654, fuse sprite
+29,500 → 125,559, Golem King 12,000 → 64,575, Runaway Engine 150,000 → 639,908.
+
+**Hits to kill** (basic-attack hits, skills counted as round 2 did), monster 14 levels below / 5 below / same / 3 above:
+
+| Level | Today | +2 and 5% | +2 and 5%, plus 5% a level over the monster |
+| --- | --- | --- | --- |
+| 10 | 0.6 / 1.6 / 5.3 / 7.6 | 0.3 / 1.3 / 5.5 / 8.0 | 0.2 / 1.0 / 5.5 / 8.0 |
+| 20 | 1.6 / 5.2 / 9.3 / 7.6 | 0.7 / 3.7 / 9.1 / 6.7 | 0.4 / 3.0 / 9.1 / 6.7 |
+| 30 | 2.6 / 6.4 / 7.4 / 11.6 | 1.7 / 6.3 / 7.4 / 9.8 | 1.0 / 5.3 / 7.4 / 9.8 |
+| 45 | 2.6 / 6.0 / 9.1 / 10.6 | 2.4 / 6.1 / 8.8 / 9.8 | 1.4 / 5.3 / 8.8 / 9.8 |
+| 60 | 2.8 / 5.9 / 10.0 / 12.7 | 3.2 / 6.1 / 9.5 / 10.7 | 1.9 / 5.1 / 9.5 / 10.7 |
+| 75 | 3.7 / 7.6 / 8.9 / 8.9 | 3.9 / 7.5 / 8.9 / 8.9 | 2.3 / 6.2 / 8.9 / 8.9 |
+
+Two things the numbers show:
+
+1. **n hardly matters.** With +3 every row is within 0.1 of +2's, because the monsters grow with the player. n only
+   changes how big the numbers on screen are.
+2. **A Lv. 30 takes 1.7 hits on a Lv. 16 lobster**, not "almost one". 5% a level grows a hit about 2x over 14 levels,
+   and today's grows about 1.5x. Most of today's 2.6 hits is the monster's HP, which grows nearly as fast as the hit.
+   One hit needs a bonus for being above the monster: +5% a level over it gives 0.99 hits at Lv. 30, 1.4 at Lv. 45 and
+   2.3 at Lv. 75. A same-level fight doesn't change.
+
+### Q1. n = 2?
+
+**Recommend: +2.** It is your number, and n doesn't change how long fights take. A Lv. 75 hit is about 9,700 (12,400
+with +3) and the Runaway Engine has about 640,000 HP.
+
+### Q2. +5% damage for each level you are above the monster, up to 20 levels (+100%)?
+
+You answered round 2's Q2 "as above", which I read as "the +n and 5% instead". The table shows it doesn't reach your
+Lv. 30 goal on its own: 1.7 hits on the lobster.
+
+**Recommend: yes, +5% a level above, capped at 20 levels.** Without it the goal fails. With it, an over-level monster
+dies in about one hit at Lv. 30, and an even fight is the same as without. The cap keeps a Lv. 75 from deleting a Lv. 30
+boss in Plains 2 that a party is fighting. (Without the cap, the Lv. 76 Runaway Engine isn't affected anyway: it is above
+every player.)
+
+### Q3. Show big numbers as 12.4K?
+
+With +2 the biggest hit is about 9,700 and a crit about 19,000, so damage pop-ups would hit 5 digits only at the top.
+
+**Recommend: K only at 10,000 and above** ("9,690", then "12.4K"). The HP bar has no number, so monster HP needs nothing.
+
+### Q4. Shadow Clone: does its damage grow over its life, or with rank?
+
+You said the clone hits at a lower rate first, "then increase as it becomes higher". I read it as growing while it
+lasts.
+
+**Recommend: both.** The clone appears beside you and, each time you deal damage, deals a share of it to the same monster.
+The share climbs across its life (it fades in, then fights at full strength). Its rank raises where it ends.
+
+| | Lasts | Share of your damage, at its start → at its end | Cooldown |
+| --- | --- | --- | --- |
+| **Shadow Clone** (layer 1), rank 1 → 5 | 6 s | 10% → 15%, rising to 23% at rank 5 | 20 s |
+| **Twin Fang** (upgrade A) | 7 s | 12% → 25% | 20 s |
+| → **Shadow Dance** (its layer 3) | 8 s | 12% → 28%; it copies your crits as crits | 20 s |
+| **Split Shade** (upgrade B, packs) | 7 s | 8% → 16%; it strikes the monster nearest it, not yours | 20 s |
+| → **Shadow Army** (its layer 3) | 8 s | two clones, each 6% → 14% on the monster nearest it | 20 s |
+
+It copies skill hits too, so a Rogue who saves Assassinate or Blade Storm for the clone's last seconds gets the most out of
+it. It can't be hit and monsters ignore it. The Rogue's best build gains 8% on one monster (3.12, against 3.14 with
+round 2's Poison Blade). A pack gains 31%.
+
+### Q5. Hawk Companion: a share of the weapon, on the monster you last hit?
+
+You said it hits the monsters you are hitting and leaves after a time limit. To keep it apart from the clone, the hawk
+doesn't copy your damage. It pecks a share of your weapon hit once a second, always on the monster you hit last, so it
+follows you from target to target.
+
+**Recommend: yes, as below, leaving only when its time is up.** You don't lose it by stopping to dodge.
+
+| | Lasts | Each peck (once a second) | Cooldown |
+| --- | --- | --- | --- |
+| **Hawk Companion** (layer 1), rank 1 → 5 | 10 s | 25% → 35% of a weapon hit | 20 s |
+| **Raptor** (upgrade A) | 12 s | 40% | 20 s |
+| → **Sky Hunter** (its layer 3) | 12 s | 40%, and every 4th peck is a dive: 70%, stunning 0.5 s (a boss not) | 22 s |
+| **Scout Hawk** (upgrade B, parties) | 12 s | 30%; the monster it pecks takes 10% more from everyone | 20 s |
+| → **Eagle Eye** (its layer 3) | 14 s | 30%; it marks each of the last three monsters you hit, 10% more from everyone, 4 s each | 20 s |
+
+The Archer's best build reaches 2.87 on one monster (2.86 with Hunter's Trap). It stays behind the Rogue (3.12). On a pack it
+reaches 5.01 (5.50 with the traps): the hawk is a one-target skill, so packs stay the traps' job, and the traps move to the
+spare list.
+
+### Q6. Arcane Orb's upgrades: a falling star and Orb Explosion
+
+Your 2:34pm message: Arcane Orb can become a falling star, or an orb that explodes around each monster it touches.
+They replace Frost Orb and Chaos Orb.
+
+**Arcane Orb** (layer 1, as drafted): a slow orb 5 units ahead at 4 units a second, hitting each monster it passes 3
+times. 3 x 40% → 3 x 60%, cooldown 11 s → 10 s.
+
+**Recommend:**
+
+| | What it does | Damage (rank 1 → 5) | Cooldown |
+| --- | --- | --- | --- |
+| **Meteor Orb** (upgrade A, a falling star) | Aim a spot up to 6 units away. 0.6 s later the orb falls on it as a burning star and hits everything within 2 units | 200% → 240% | 9 s |
+| → **Meteor Shower** (its layer 3) | Three orbs fall on the spot 0.3 s apart, each hitting everything within 1.5 units | 3 x 85% → 3 x 95% | 10 s |
+| **Orb Explosion** (upgrade B) | The orb travels as Arcane Orb's does, and each monster it touches sets off a burst that hits everything within 1.5 units of it, the touched monster too | 3 x 60% to the touched monster, bursts 40% → 50% | 9 s |
+| → **Chain Reaction** (its layer 3) | As Orb Explosion, and a monster a burst kills bursts again (100%, 1.5 units), once per monster | bursts 50% → 55% | 9 s |
+
+Meteor Orb is the one-monster pick: it hits harder and lands where you aim, after a short warning circle on the ground.
+Orb Explosion is the pack pick: bunched monsters each catch every burst near them. The Mage's best build is 2.60 on one
+monster with Meteor Shower (2.65 with round 2's Orb Storm), and 5.19 on a pack with Chain Reaction (5.11). It stays last on
+one monster.
+
+### Q7. The falling star's name
+
+The Archer already has an upgrade called Falling Star (Arrow Rain's, with Starfall under it). Two skills of one name
+would muddle the tree, the chat's "learned Falling Star" and older phones, which are told an upgrade by its name.
+
+**Recommend: Meteor Orb, with Meteor Shower under it.** Other options: Falling Orb / Starfall Orb, or Comet / Comet Rain.
+
+
+If these seven are yes, the design is settled and I'll write it up as final in #991.
+
+## Round 2 (asked 17 Dec 2026, answered 2:32pm: see round 3's first section)
 
 ### Round 1 as answered (Daniel, 1:23pm)
 
@@ -363,7 +511,10 @@ the tree 60.
 - **When points arrive** (1 a level from 3 at Lv. 10): a first layer 3 at rank 1 as early as Lv. 18 (11 points down one
   path); three skills at rank 5 by Lv. 22; their upgrades at 5 by Lv. 37; the fourth skill and its upgrade at 5 by
   Lv. 47; all four layer 3s at 5 by Lv. 67; 8 points left at Lv. 75.
-- **Switching paths**: 50 coins a layer at Wilfred (round 2 Q7).
+- **Switching paths**: 50 coins to reset a layer 3, 100 for an upgrade with its layer 3, at Wilfred (round 2 Q7).
+- **The damage curve** (round 2): a hit is (weapon + 2 a level) x 1.05 a level from Lv. 1, about 9,700 at Lv. 75
+  (round 3 Q1). Monster HP is today's x (new hit / today's hit at its level) x the tree's power at that level; touches and
+  moves 15% harder; no more 5% less / 8% more for a monster above you. Round 3 Q2 asks for +5% a level over the monster.
 
 The HUD needs no new button: the fourth skill takes the F ring, empty for every class today.
 
@@ -424,16 +575,16 @@ its upgrade's press: held stays held, pressed stays pressed, so an older phone's
 ## 4. The fourth class skill
 
 Each opens at Lv. 20 on the F ring, with two upgrades at its rank 5 and a layer 3 under each at the upgrade's rank 5.
-These are the recommended picks; round 2 Q6 lists three more per class to choose from.
+Picks from round 2 Q6 and Daniel's 2:34pm message; round 3 Q4 to Q7 settle the Hawk, the Clone and Arcane Orb's upgrades. Hunter's Trap and Poison Blade move to the spare list (round 2 Q6).
 
 | Class | Skill (layer 1) | Upgrade A → its layer 3 | Upgrade B → its layer 3 |
 | --- | --- | --- | --- |
-| Mage | **Arcane Orb**: a slow orb 5 units ahead at 4 a second, hitting each monster it passes 3 times. 3 x 40% → 3 x 60%; 11 s → 10 s | **Frost Orb**: 3 x 60% → 70%; monsters it touches walk 40% slower for 3 s (a boss 20%); 9 s → **Glacier**: at its end everything within 1.5 is frozen 1.5 s → 2 s (a boss slowed) | **Chaos Orb**: 3 x 75% → 85%, then bounces to 2 more monsters at 60%; 9 s → **Orb Storm**: splits in three at its end, 95% each on its own monster |
-| Archer | **Hunter's Trap**: a trap at your feet (2 out at once, 30 s each); the first monster on it takes 150% → 200% and is pinned 1 s → 1.5 s; 13 s → 12 s | **Explosive Trap**: 230% → 260% in 2 units; 11 s → **Cluster Trap**: three traps thrown in a line 1.5 apart, 260% → 290% each | **Net Trap**: pins up to 4 within 2 units 2 s → 3 s, 200% → 220%; 11 s → **Steel Net**: held 4 s; a boss walks 30% slower for 4 s |
-| Rogue | **Poison Blade**: for 8 s each stab poisons for 3 s, up to 3 stacks, 10% → 15% a second a stack; 17 s → 16 s | **Venom**: up to 5 stacks, 15% → 18% → **Virulence**: a poisoned monster that dies passes its stacks to everyone within 2 | **Paralytic**: three stacks stun 1 s → 1.5 s, once a coat (a boss slowed 30%) → **Nerve Strike**: stun 1.5 s → 2 s, and stabs on a stunned monster crit 25 points more often |
+| Mage | **Arcane Orb**: a slow orb 5 units ahead at 4 a second, hitting each monster it passes 3 times. 3 x 40% → 3 x 60%; 11 s → 10 s | **Meteor Orb**: aim a spot up to 6 units away; 0.6 s later it falls there as a burning star, 200% → 240% in 2; 9 s → **Meteor Shower**: three fall 0.3 s apart, 3 x 85% → 3 x 95% in 1.5; 10 s | **Orb Explosion**: each monster it touches bursts, 40% → 50% within 1.5 (as well as its 3 x 60%); 9 s → **Chain Reaction**: bursts 50% → 55%, and a monster a burst kills bursts again (100%), once each |
+| Archer | **Hawk Companion**: for 10 s a hawk pecks the monster you hit last once a second, 25% → 35% of a weapon hit; 20 s | **Raptor**: 12 s, 40% → **Sky Hunter**: every 4th peck a dive, 70% and stunned 0.5 s (a boss not); 22 s | **Scout Hawk**: 12 s, 30%; what it pecks takes 10% more from everyone → **Eagle Eye**: 14 s; marks the last three monsters you hit, 10% more from everyone for 4 s each |
+| Rogue | **Shadow Clone**: for 6 s a clone beside you deals a share of every hit you land, on the same monster, rising across its life: 10% → 15% at rank 1, 10% → 23% at rank 5; 20 s | **Twin Fang**: 7 s, 12% → 25% → **Shadow Dance**: 8 s, 12% → 28%, copying crits as crits | **Split Shade**: 7 s, 8% → 16%, on the monster nearest it → **Shadow Army**: two clones, 8 s, each 6% → 14% on the monster nearest it |
 | Warrior | **Leap**: hold and aim up to 4 units, leap (0.6 s, unhurt in the air), 150% → 180% in 1.8, knockback 1; 13 s → 12 s | **Earthquake**: 230% → 260% in 2.4, stunned 0.8 s; 11 s → **Aftershock**: a second ring 0.6 s later, 120% → 140% in 3.2 | **Guardian Leap**: onto the party member in most trouble within 6 (else where you aim), 200%; monsters within 3 of them turn on you 4 s → **Last Stand**: on landing they take 40% → 50% less for 5 s and you are steady 5 s |
 
-Each class keeps its own: the Mage's slows and freezes, the Archer's traps and pins, the Rogue's poison, the Warrior's
+Each class keeps its own: the Mage's orbs and stars, the Archer's hawk, the Rogue's shadows, the Warrior's
 weight and guarding. No skill above copies another class's (the Mage's stun is a burst's, the Warrior's a charge's or
 landing's; the Archer's knockback lane is a wall, the Warrior's War Cry a taunt).
 
@@ -447,9 +598,9 @@ not in these figures: it adds about 10% to every column but "today".
 
 | Class | One monster: today | + layer 3 | + layer 3 and fourth skill | Pack: today | + layer 3 | + both |
 | --- | --- | --- | --- | --- | --- | --- |
-| Mage | 2.09 | 2.37 (+13%) | 2.65 (+27%) | 3.61 | 4.18 (+16%) | 5.11 (+41%) |
-| Archer | 2.27 | 2.60 (+15%) | 2.86 (+26%) | 4.10 | 4.71 (+15%) | 5.50 (+34%) |
-| Rogue | 2.57 | 2.90 (+13%) | 3.14 (+22%) | 3.32 | 4.01 (+21%) | 4.47 (+35%) |
+| Mage | 2.09 | 2.37 (+13%) | 2.60 (+25%) | 3.61 | 4.18 (+16%) | 5.19 (+44%) |
+| Archer | 2.27 | 2.60 (+15%) | 2.87 (+26%) | 4.10 | 4.71 (+15%) | 4.96 (+21%) |
+| Rogue | 2.57 | 2.90 (+13%) | 3.12 (+22%) | 3.32 | 4.01 (+21%) | 4.36 (+31%) |
 | Warrior | 2.20 | 2.49 (+13%) | 2.76 (+25%) | 4.45 | 5.25 (+18%) | 6.13 (+38%) |
 
 - **The 15% rule.** The strongest build today is the Rogue on one monster (2.57) and the Warrior on a pack (4.45).
