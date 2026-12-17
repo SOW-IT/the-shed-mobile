@@ -68,6 +68,7 @@ export function MusicActionsMenu({ onEdit, onDelete }: Props) {
           <Pressable
             style={StyleSheet.absoluteFill}
             onPress={() => setOpen(false)}
+            accessibilityRole="button"
             accessibilityLabel="Close song options"
           />
 
@@ -82,6 +83,7 @@ export function MusicActionsMenu({ onEdit, onDelete }: Props) {
             ]}
           >
             <Pressable
+              accessibilityRole="button"
               style={styles.option}
               onPress={() => {
                 setOpen(false);
@@ -100,6 +102,7 @@ export function MusicActionsMenu({ onEdit, onDelete }: Props) {
             />
 
             <Pressable
+              accessibilityRole="button"
               style={styles.option}
               onPress={() => {
                 setOpen(false);
