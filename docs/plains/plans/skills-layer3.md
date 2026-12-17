@@ -11,6 +11,9 @@ without Daniel)** so he can change it. Where the rounds below differ from this l
 **Ranks and points**
 - Every skill, upgrade and layer 3 tops out at **rank 5**, 1 point a rank. Rank r is today's rank 2r; rank 5 also gets
   10% more damage (heal, guard, shield) and a 10% shorter cooldown than today's rank 10 (round 1 Q1).
+- An **upgrade** carries its skill's rank-5 bonus at every rank, so its rank 1 still beats that skill at rank 5 over a
+  fight; without it Triple Claw's rank 1 fell 5% short of Twin Claw's rank 5, and Fireball's 6% (found building PR 1;
+  **decided without Daniel**). Layer 3 does the same (section 3).
 - **The refund**: every rank above 5 drops to 5 and comes back as a point (round 1 Q2). How (**decided without
   Daniel**, after Fable's review):
   - Nothing runs over the table. Convex and the room read a profile that has only the old fields as if converted:
