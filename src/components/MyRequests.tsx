@@ -4,7 +4,7 @@ import * as DocumentPicker from "expo-document-picker";
 import * as ImagePicker from "expo-image-picker";
 import { withRestartHeld } from "@/lib/restartHold";
 import { useEffect, useRef, useState } from "react";
-import { Alert, Image, Platform, Pressable, StyleSheet, Switch, Text, View } from "react-native";
+import { Alert, Image, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import {
   DIRECTOR_APPROVAL_THRESHOLD,
   requestCompleted,
@@ -38,6 +38,7 @@ import {
   toCents,
   EmptyState,
   ErrorBanner,
+  ToggleSwitch,
   errorMessage,
   FadeInView,
   Grid,
@@ -384,7 +385,8 @@ const SaveAccountToggle = ({
       <Text style={[{ color: t.text, fontSize: 14, flex: 1 }]}>
         Save account details for future use
       </Text>
-      <Switch
+      <ToggleSwitch
+        accessibilityLabel="Save account details for future use"
         value={recipient.saveAccount}
         onValueChange={onToggle}
         trackColor={{ false: t.ghost, true: t.primarySoft }}
