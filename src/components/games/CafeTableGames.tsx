@@ -125,7 +125,7 @@ const Plate = ({
   const c = useCafeTheme();
   const turnColours = useTurnColours(kind, side);
   const end = side === "b";
-  // On a narrow phone (an iPhone SE) a score and "Your go" don't both fit
+  // On a narrow phone (an iPhone SE) a score and "Your turn" don't both fit
   // beside the name; the lit plate and the turn bar already say whose go it is.
   const roomy = useWindowDimensions().width >= 360 || boxes === null;
   const lit = useSharedValue(active || winner ? 1 : 0);
@@ -151,7 +151,7 @@ const Plate = ({
           ) : null}
           {active && roomy ? (
             <Text style={[styles.yourGo, { color: turnColours.words }]} numberOfLines={1}>
-              {bot ? "Thinking" : "Your go"}
+              {bot ? "Thinking…" : "Your turn"}
             </Text>
           ) : null}
         </View>
