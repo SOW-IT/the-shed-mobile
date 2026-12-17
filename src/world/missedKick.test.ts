@@ -11,11 +11,10 @@ const msTo = (distance: number) => (distance / WALK_SPEED) * 1000;
 describe("missedTouch", () => {
   test("a walk that passed through the ball while the stage stood still reaches it on the way", () => {
     const hit = missedTouch(THROUGH, BALL, 0, msTo(6));
-    expect(hit).not.toBeNull();
-    // It's caught as it comes within reach, before the ball, not past it.
-    expect(hit!.me.z).toBeLessThan(0);
-    expect(hit!.me.z).toBeGreaterThan(-KICK_TOUCH - 0.2);
-    expect(hit!.me.heading).toBeCloseTo(0);
+    // It's caught as it comes within reach, before the ball, not past it, heading on through it.
+    expect(hit?.me.z).toBeLessThan(0);
+    expect(hit?.me.z).toBeGreaterThan(-KICK_TOUCH - 0.2);
+    expect(hit?.me.heading).toBeCloseTo(0);
   });
 
   test("a walk that never comes within reach misses", () => {
