@@ -283,16 +283,17 @@ type SpinnerProps = { size?: number; onDark?: boolean };
 const spinnerImage = (dark: boolean): ImageSourcePropType =>
   dark ? (require("../../../assets/images/spinner-dark.png") as ImageSourcePropType) : (require("../../../assets/images/spinner.png") as ImageSourcePropType);
 
-/** On web the turn is a CSS animation, so a spinner left on screen costs no JavaScript. */
+/**
+ * On web the turn is a CSS animation, so a spinner left on screen costs no
+ * JavaScript. The label is on the outer box, which doesn't turn.
+ */
 const WebSpinner = ({ size = 64, onDark }: SpinnerProps) => {
   const t = useAppTheme();
   return (
-    <View
-      style={[{ width: size, height: size }, webMotion.spin]}
-      accessibilityRole="progressbar"
-      accessibilityLabel="Loading"
-    >
-      <Image source={spinnerImage(onDark ?? t.dark)} style={{ width: size, height: size }} resizeMode="contain" />
+    <View style={{ width: size, height: size }} accessibilityRole="progressbar" accessibilityLabel="Loading">
+      <View style={[{ width: size, height: size }, webMotion.spin]}>
+        <Image source={spinnerImage(onDark ?? t.dark)} style={{ width: size, height: size }} resizeMode="contain" />
+      </View>
     </View>
   );
 };
@@ -315,14 +316,15 @@ const NativeSpinner = ({ size = 64, onDark }: SpinnerProps) => {
     transform: [{ rotate: `${rotation.value}deg` }],
   }));
   return (
-    <ReanimatedImage
-      source={spinnerImage(dark)}
-      style={animatedStyle}
-      resizeMode="contain"
+    // The label sits on a box that doesn't turn, so VoiceOver's focus box stays still.
+    <View
+      style={{ width: size, height: size }}
       accessible
       accessibilityRole="progressbar"
       accessibilityLabel="Loading"
-    />
+    >
+      <ReanimatedImage source={spinnerImage(dark)} style={animatedStyle} resizeMode="contain" />
+    </View>
   );
 };
 
