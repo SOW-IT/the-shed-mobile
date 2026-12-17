@@ -16,8 +16,8 @@ export const alertSowAccountRequired = (appleAvailable: boolean) =>
   notify(
     "SOW account required",
     appleAvailable
-      ? "Only SOW organisation accounts can sign in here. To browse as a guest, tap “Sign in with Apple” instead."
-      : "Only SOW organisation accounts can sign in here."
+      ? "Only SOW organisation accounts can sign in here. Try again with your SOW Google account, or tap “Sign in with Apple” to browse as a guest."
+      : "Only SOW organisation accounts can sign in here. Try again with your SOW Google account."
   );
 
 export const SignInMenu = ({
