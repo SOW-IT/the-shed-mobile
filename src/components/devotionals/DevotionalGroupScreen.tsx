@@ -798,7 +798,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     minHeight: 40,
   },
-  calendarCard: { gap: spacing.sm },
+  // 12pt sides, not the card's 18pt, so each day is 44pt+ on a 375pt phone
+  // too (iPhone SE, mini), not just on a 390pt one.
+  calendarCard: { gap: spacing.sm, paddingHorizontal: spacing.md },
   monthHeader: {
     flexDirection: "row",
     alignItems: "center",
@@ -807,7 +809,7 @@ const styles = StyleSheet.create({
   },
   monthTitle: { flex: 1, textAlign: "center" },
   // No gap between the days: each one's 2pt clear edge makes the 4pt gap, so
-  // the tap target is the whole seventh of the row (44pt+ on a 390pt phone).
+  // the tap target is the whole seventh of the row (45pt on a 375pt phone).
   weekRow: { flexDirection: "row" },
   weekday: { flex: 1, textAlign: "center", fontWeight: "700", paddingHorizontal: 2 },
   grid: { gap: 4 },

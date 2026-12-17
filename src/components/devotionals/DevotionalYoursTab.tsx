@@ -368,7 +368,9 @@ const styles = StyleSheet.create({
   },
   periodText: { flex: 1, alignItems: "center" },
   periodTitle: { textAlign: "center" },
-  monthCard: { gap: spacing.xs },
+  // The card's usual 18pt sides leave each day 43.6pt wide on a 375pt phone
+  // (iPhone SE, mini); 12pt sides give every day a 44pt+ target.
+  monthCard: { gap: spacing.xs, paddingHorizontal: spacing.md },
   weekRow: { flexDirection: "row" },
   weekday: { flex: 1, textAlign: "center", fontWeight: "700", paddingBottom: spacing.xs },
   cell: {
