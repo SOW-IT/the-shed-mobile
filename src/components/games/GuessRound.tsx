@@ -227,7 +227,7 @@ export const RoundScreen = ({
 };
 
 /**
- * "Are you sure you want to leave?" over the turn, drawn in place as the
+ * "Leave this game?" over the turn, drawn in place as the
  * sideways arcade games' is (LeaveGameDialog): a modal is a window of its
  * own, upright, and on an iPhone it didn't show over the turn at all.
  */
@@ -237,7 +237,7 @@ const LeaveQuestion = ({ onStay, onLeave }: { onStay: () => void; onLeave: () =>
     <View style={[StyleSheet.absoluteFill, styles.askScreen]} accessibilityViewIsModal>
       <Pressable style={[StyleSheet.absoluteFill, { backgroundColor: t.overlay }]} onPress={onStay} accessibilityLabel="Stay" />
       <View style={[styles.askCard, { backgroundColor: t.card }]} accessibilityRole="alert" testID="guess-leave-question">
-        <Text style={[typography.headline, { color: t.text }]}>Are you sure you want to leave?</Text>
+        <Text style={[typography.headline, { color: t.text }]}>Leave this game?</Text>
         <Muted>This round ends, and its words won&apos;t count.</Muted>
         <Row spread>
           <Btn title="Stay" variant="ghost" onPress={onStay} />

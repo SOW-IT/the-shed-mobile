@@ -26,7 +26,7 @@ const arg = (name) => {
 const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
 const OUT = arg("out") ?? "check-spot-on";
 const TIMEOUT_MS = 60_000;
-const QUESTION = "Are you sure you want to leave?";
+const QUESTION = "Leave this game?";
 
 mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();

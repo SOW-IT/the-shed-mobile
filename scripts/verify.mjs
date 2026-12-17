@@ -855,7 +855,7 @@ const runMaestro = (args, opts) => new Promise((resolve, reject) => {
  * A flow run before each iOS check: the device to landscape and back, so
  * Maestro reads the screen size afresh, then a wait for the turn to settle (a
  * tap straight after it was lost). It doesn't open a screen: leaving one can
- * ask "Are you sure you want to leave?", and that would block every check
+ * ask "Leave this game?", and that would block every check
  * after it.
  */
 const orientationReset = (work) => {

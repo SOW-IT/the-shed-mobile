@@ -343,7 +343,7 @@ export const CafeTableGames = ({ onExit, guard, preview }: { onExit: () => void;
     <Screen title="Café Games" onBack={leaveAsk.ask} maxWidth={480}>
       <ConfirmDialog
         visible={leaveAsk.asking}
-        title="Are you sure you want to leave?"
+        title="Leave this game?"
         message={game && game.winner === null ? "This game ends if you leave." : undefined}
         confirmLabel="Leave"
         cancelLabel="Stay"

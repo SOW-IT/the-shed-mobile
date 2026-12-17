@@ -218,7 +218,7 @@ export const GuessGame = ({
       {/* The turn asks in place (GuessRound): a modal is an upright window of its own, and doesn't show over it on an iPhone. */}
       <ConfirmDialog
         visible={leaveAsk.asking && stage.kind !== "round"}
-        title="Are you sure you want to leave?"
+        title="Leave this game?"
         message={stage.kind === "setup" && scored ? "The scores start again when you come back." : undefined}
         confirmLabel="Leave"
         cancelLabel="Stay"

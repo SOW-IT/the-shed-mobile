@@ -300,7 +300,7 @@ export const SpotOnGame = ({ onExit, guard, preview }: { onExit: () => void; gua
       )}
       <ConfirmDialog
         visible={leaveAsk.asking}
-        title="Are you sure you want to leave?"
+        title="Leave this game?"
         message={
           stage.kind === "turn"
             ? stage.step === "reveal"
