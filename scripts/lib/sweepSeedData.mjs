@@ -468,7 +468,7 @@ export const OUTPOST_SPARES = ["iron-helmet", "bronze-helmet", "leather-cap", "s
 export const OUTPOST_SOLD_SPARE = "leather-cap";
 const OUTPOST_LEVEL = { level: 30, job: "warrior", gear: { "knight-greatsword": 1, ...Object.fromEntries(OUTPOST_SPARES.map((id) => [id, 1])) }, equipped: { sword: "knight-greatsword" }, spoils: Object.fromEntries(OUTPOST_SPOILS.map((id) => [id, 2])), classQuest: { doneAt: 0 } };
 const BEACH_LEVEL = { level: 15, job: "warrior", gear: { "apprentice-greatsword": 1 }, equipped: { sword: "apprentice-greatsword" }, classQuest: { doneAt: 0 } };
-// The Group Heal pair's HP: room for one full heal each (25 of the Mage's 28, 50 of the friend's 60), and otherwise as
+// The Group Heal pair's HP: room for one full heal each (28 of the Mage's 28, 56 of the friend's 60), and otherwise as
 // much as they can have. At 5 HP a snail felled the Mage before the heal (#885's CI shard), and then the friend while
 // the Mage charged (run 48945541314, 12 Dec 2026).
 const HEAL_HP = 100;
