@@ -6,6 +6,7 @@ import {
   jobCooldownOf,
   jobDamageShare,
   jobDistance,
+  jobSkillsWaiting,
   OLD_JOB_SKILL_MAX,
   oldRankOf,
   oldUnits,
@@ -48,7 +49,7 @@ describe("what a class learned, saved two ways", () => {
   const OLD_UPGRADES = [{ id: "tripleclaw", level: 6 }];
 
   test("old lists in ranks 1 to 10 cap each rank at 5; the ranks above 5 come back", () => {
-    expect(classLearnedOf(OLD_SKILLS, OLD_UPGRADES, "mage")).toEqual([
+    expect(classLearnedOf(OLD_SKILLS, OLD_UPGRADES, "mage", undefined)).toEqual([
       { id: "twinclaw", level: 5 },
       { id: "blink", level: 5 },
       { id: "groupheal", level: 3 },
@@ -58,7 +59,7 @@ describe("what a class learned, saved two ways", () => {
   });
 
   test("in the old lists an upgrade counts only with its skill at the old top, 10", () => {
-    expect(classLearnedOf([{ id: "twinclaw", level: 9 }], [{ id: "tripleclaw", level: 3 }], "mage")).toEqual([{ id: "twinclaw", level: 5 }]);
+    expect(classLearnedOf([{ id: "twinclaw", level: 9 }], [{ id: "tripleclaw", level: 3 }], "mage", undefined)).toEqual([{ id: "twinclaw", level: 5 }]);
   });
 
   test("classRanks, once saved, wins over the old lists: ranks 1 to 5, an upgrade only with its skill at 5, no points back", () => {
@@ -76,5 +77,13 @@ describe("what a class learned, saved two ways", () => {
     });
     expect([1, 2, 3, 4, 5].map(oldRankOf)).toEqual([2, 4, 6, 8, 10]);
     expect([1, 2, 3, 9, 10].map(rankFromOld)).toEqual([1, 1, 2, 5, 5]);
+  });
+
+  test("a saved profile counts its points from classRanks: its old lists alone would read Cleave 2 as old rank 4 (the World's badge, Fable on #994)", () => {
+    const classRanks = [{ id: "cleave", level: 2 }, { id: "rush", level: 1 }];
+    const { jobSkills, jobUpgrades } = oldUnits(classRanks);
+    // Lv. 12 has 5 class points; 3 are spent.
+    expect(jobSkillsWaiting(12, "warrior", classLearnedOf(jobSkills, jobUpgrades, "warrior", classRanks))).toBe(2);
+    expect(jobSkillsWaiting(12, "warrior", classLearnedOf(jobSkills, jobUpgrades, "warrior", undefined))).toBe(0);
   });
 });

@@ -151,7 +151,7 @@ describe("which skills are upgrades", () => {
 describe("how upgrades are saved (ADR 0026)", () => {
   test("upgrades are read from their own field, after the class skills", () => {
     // The old lists are in old ranks: Twin Claw at 10 reads as 5, Triple Claw at 4 as 4.
-    expect(classLearnedOf(OLD_MAXED, [{ id: "tripleclaw", level: 4 }], "mage")).toEqual([...MAXED, { id: "tripleclaw", level: 4 }]);
+    expect(classLearnedOf(OLD_MAXED, [{ id: "tripleclaw", level: 4 }], "mage", undefined)).toEqual([...MAXED, { id: "tripleclaw", level: 4 }]);
     // classRanks keeps both kinds in one list; the class skills still come first.
     expect(classLearnedOf(undefined, undefined, "mage", [{ id: "tripleclaw", level: 4 }, ...MAXED])).toEqual([...MAXED, { id: "tripleclaw", level: 4 }]);
     expect(savedLearned([...MAXED, { id: "blink", level: 2 }, { id: "tripleclaw", level: 4 }])).toEqual({ jobSkills: [...MAXED, { id: "blink", level: 2 }], jobUpgrades: [{ id: "tripleclaw", level: 4 }] });
@@ -160,18 +160,18 @@ describe("how upgrades are saved (ADR 0026)", () => {
 
   test("a saved upgrade counts only for its class, with its skill at its top rank (5, or 10 in the old lists), and one for each skill", () => {
     // Old rank 9 is above 5, so the skill reads as 5, but its upgrade never opened.
-    expect(classLearnedOf([{ id: "twinclaw", level: 9 }], [{ id: "tripleclaw", level: 1 }], "mage")).toEqual([{ id: "twinclaw", level: 5 }]);
+    expect(classLearnedOf([{ id: "twinclaw", level: 9 }], [{ id: "tripleclaw", level: 1 }], "mage", undefined)).toEqual([{ id: "twinclaw", level: 5 }]);
     expect(classLearnedOf(undefined, undefined, "mage", [{ id: "twinclaw", level: 4 }, { id: "tripleclaw", level: 1 }])).toEqual([{ id: "twinclaw", level: 4 }]);
-    expect(classLearnedOf(OLD_MAXED, [{ id: "tripleclaw", level: 1 }, { id: "fireball", level: 3 }], "mage")).toEqual(TRIPLE);
+    expect(classLearnedOf(OLD_MAXED, [{ id: "tripleclaw", level: 1 }, { id: "fireball", level: 3 }], "mage", undefined)).toEqual(TRIPLE);
     expect(classLearnedOf(undefined, undefined, "mage", [...TRIPLE, { id: "fireball", level: 3 }])).toEqual(TRIPLE);
-    expect(classLearnedOf(OLD_MAXED, [{ id: "tripleclaw", level: 1 }], "archer")).toEqual([]);
-    expect(classLearnedOf(OLD_MAXED, [{ id: "tripleclaw", level: 1 }], undefined)).toEqual([]);
-    expect(classLearnedOf(OLD_MAXED, [{ id: "tripleclaw", level: 99 }], "mage")).toEqual([...MAXED, { id: "tripleclaw", level: 5 }]);
+    expect(classLearnedOf(OLD_MAXED, [{ id: "tripleclaw", level: 1 }], "archer", undefined)).toEqual([]);
+    expect(classLearnedOf(OLD_MAXED, [{ id: "tripleclaw", level: 1 }], undefined, undefined)).toEqual([]);
+    expect(classLearnedOf(OLD_MAXED, [{ id: "tripleclaw", level: 99 }], "mage", undefined)).toEqual([...MAXED, { id: "tripleclaw", level: 5 }]);
     expect(classLearnedOf(undefined, undefined, "mage", [...MAXED, { id: "tripleclaw", level: 99 }])).toEqual([...MAXED, { id: "tripleclaw", level: 5 }]);
-    expect(classLearnedOf(OLD_MAXED, [{ id: "meteor", level: 1 }, { id: "blink", level: 2 }, null, "x"], "mage")).toEqual(MAXED);
-    expect(classLearnedOf(OLD_MAXED, "nonsense", "mage")).toEqual(MAXED);
+    expect(classLearnedOf(OLD_MAXED, [{ id: "meteor", level: 1 }, { id: "blink", level: 2 }, null, "x"], "mage", undefined)).toEqual(MAXED);
+    expect(classLearnedOf(OLD_MAXED, "nonsense", "mage", undefined)).toEqual(MAXED);
     // An upgrade id put in the class skills field isn't a class skill.
-    expect(classLearnedOf([...OLD_MAXED, { id: "fireball", level: 5 }], undefined, "mage")).toEqual(MAXED);
+    expect(classLearnedOf([...OLD_MAXED, { id: "fireball", level: 5 }], undefined, "mage", undefined)).toEqual(MAXED);
   });
 
   test("the upgrade takes its skill's slot, in the order the skills were learned", () => {

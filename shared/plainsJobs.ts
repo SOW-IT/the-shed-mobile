@@ -239,7 +239,10 @@ export const atRank = (scale: Scale | undefined, rank: number) => (scale ? round
  * bonus of the skill it grows from, so its rank 1 still beats that skill at its top.
  */
 const topBonus = (id: JobSkillId, rank: number) => isTopRank(rank) || isUpgrade(id);
-/** As `atRank`, with the top rank's 10% more (`topBonus`): for damage, heals, guards and shields. */
+/**
+ * As `atRank`, with the top rank's 10% more (`topBonus`): for damage, heals, guards (how much they cut and how long,
+ * as round 1 Q1's "Iron Wall 43% for 9.6 s" in docs/plains/plans/skills-layer3.md) and shields.
+ */
 const strongerAtRank = (id: JobSkillId, scale: Scale | undefined, rank: number) => round4(atRank(scale, rank) * (topBonus(id, rank) ? TOP_RANK_MORE : 1));
 
 export const jobCooldownOf = (id: JobSkillId, rank: number) => longerCooldown(atRank(jobSkillRow(id).cooldownMs, rank) * (topBonus(id, rank) ? TOP_RANK_COOLDOWN : 1));
@@ -482,7 +485,7 @@ const fromOldRanks = (rawSkills: unknown, rawUpgrades: unknown, job: Job): Learn
  * them. Saved in `classRanks` (one list, both kinds); a profile from before ranks went to 5 has only its two lists
  * in old ranks, read as `fromOldRanks` does. An upgrade counts only while the skill it comes from is at its top rank.
  */
-export const classLearnedOf = (rawSkills: unknown, rawUpgrades: unknown, job: Job | undefined, rawRanks?: unknown): LearnedJobSkills => {
+export const classLearnedOf = (rawSkills: unknown, rawUpgrades: unknown, job: Job | undefined, rawRanks: unknown): LearnedJobSkills => {
   if (!job) return [];
   if (Array.isArray(rawRanks)) {
     const all = learnedJobSkillsOf(rawRanks, job, { ...JOB_SKILLS, ...JOB_UPGRADES });
