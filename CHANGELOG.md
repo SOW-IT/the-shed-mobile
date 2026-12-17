@@ -8,6 +8,13 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.179] - 2026-12-18
+
+### Fixed
+- VoiceOver reads the "Save account details for future use" switch on a reimbursement by its name, and on web the whole 44pt area around it takes the click.
+- The Edit and Delete options in a song's menu, and the dimmed area that closes it, are announced as buttons.
+- In a full-screen attendance chart, VoiceOver reads each column's date and values and that it's a button, instead of only its axis label.
+
 ## [2.17.178] - 2026-12-18
 
 ### Changed
