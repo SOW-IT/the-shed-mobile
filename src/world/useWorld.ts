@@ -368,7 +368,7 @@ export const useWorld = (
         if (cancelled) return;
         joining.current = false;
         arrivalRef.current ??= asked;
-        setError(e instanceof ConvexError ? String(e.data) : "Couldn't open the garden.");
+        setError(e instanceof ConvexError ? String(e.data) : "Couldn't open the World. Check your connection and try again.");
       });
     return () => {
       cancelled = true;
@@ -444,7 +444,7 @@ export const useWorld = (
         .catch((e: unknown) => {
           if (sentIn !== visit.current) return;
           joining.current = false;
-          setError(e instanceof ConvexError ? String(e.data) : "Couldn't open the garden.");
+          setError(e instanceof ConvexError ? String(e.data) : "Couldn't open the World. Check your connection and try again.");
         });
     },
     [joinM, heard]

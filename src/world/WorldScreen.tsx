@@ -833,7 +833,7 @@ export const WorldScreen = ({
     const mine = latest.people.find((p) => p.isMe);
     const theirs = latest.people.find((p) => p.memberId === to);
     if (!mine?.walk || !theirs?.walk) {
-      setNote("They've left the garden.");
+      setNote("They're not here any more.");
       return false;
     }
     const drawn = posAt(mine.walk, at);
