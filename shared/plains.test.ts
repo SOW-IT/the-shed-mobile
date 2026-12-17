@@ -95,6 +95,7 @@ import {
   knockFor,
   hitPush,
   knockScale,
+  topHp,
   scaledPush,
   MAX_LEAD_MS,
   MAX_REWIND_MS,
@@ -1836,6 +1837,20 @@ describe("knockback scales with damage and level (Daniel, 7 Dec)", () => {
 
   test("a higher-level fighter pushes further", () => {
     expect(knockScale(5, "green-snail", hp * 0.2)).toBeLessThan(knockScale(9, "green-snail", hp * 0.2));
+  });
+
+  test("a room that sends no top HP is one from before 17 Dec 2026, so its monsters are read at the HP they had then (Fable on #1003)", () => {
+    expect(topHp("lobster", 1234)).toBe(1234);
+    for (const kind of Object.keys(MONSTERS) as MonsterKind[]) expect(topHp(kind, undefined), kind).toBe(MONSTERS_BEFORE[kind].hp);
+  });
+
+  test("the share is of the top HP the room sends, so a phone's guess follows the room when a release changes HP (Fable on #1003)", () => {
+    const lobster = MONSTERS.lobster.hp;
+    const hit = lobster * 0.1;
+    expect(knockScale(16, "lobster", hit, lobster)).toBe(knockScale(16, "lobster", hit));
+    // The room's lobster at twice this table's HP: the same hit is half the share, and pushes as that share does here.
+    expect(knockScale(16, "lobster", hit, lobster * 2)).toBe(knockScale(16, "lobster", hit / 2));
+    expect(knockScale(16, "lobster", hit, lobster * 2)).toBeLessThan(knockScale(16, "lobster", hit));
   });
 
   test("a monster above your level is pushed less than one at your level", () => {

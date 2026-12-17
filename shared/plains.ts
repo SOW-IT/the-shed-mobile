@@ -481,11 +481,13 @@ export const monsterExp = (level: number) =>
  * skills hit on one monster, with the points it has at that level, than before (docs/plains/plans/skills-layer3.md,
  * "Monster HP"). PR 2 counts the top rank's 10% alone ("Phased": the best build with it over the same build without),
  * so this is 1.11 once every skill a class has is at rank 5; each layer-3 and fourth-skill PR raises it for its class.
- * `shared/plainsTreePower.test.ts` works it out again from the skill table and fails when a skill changes it.
+ * It never goes over the plan's curve for all ten PRs ("no PR leaves monsters ahead of the skills"): from Lv. 12 to 17
+ * the top rank's 10% would, so there it is that curve, rounded down (1.05 at Lv. 16, the lobster's 1,141).
+ * `shared/plainsTreePower.test.ts` works it out again from the skill table and the plan, and fails when either changes.
  */
 const TREE_POWER_FROM = 10;
 const TREE_POWER: readonly number[] = [
-  1, 1, 1.05, 1.07, 1.06, 1.07, 1.08, 1.08, 1.08, 1.09, 1.09, 1.09, 1.1, 1.1, 1.1,
+  1, 1, 1.01, 1.02, 1.03, 1.04, 1.05, 1.07, 1.08, 1.09, 1.09, 1.09, 1.1, 1.1, 1.1,
   1.11,
 ];
 export const treePower = (level: number) => (level < TREE_POWER_FROM ? 1 : TREE_POWER[Math.min(TREE_POWER.length - 1, Math.floor(level) - TREE_POWER_FROM)]);
@@ -1267,6 +1269,12 @@ export const MONSTERS_BEFORE: Record<MonsterKind, MonsterSpec> = {
 export const MONSTERS = Object.fromEntries(
   (Object.entries(MONSTERS_BEFORE) as [MonsterKind, MonsterSpec][]).map(([kind, spec]) => [kind, { ...spec, hp: monsterHp(spec.level, spec.hp) }]),
 ) as Record<MonsterKind, MonsterSpec>;
+/**
+ * A monster's top HP as a phone should read it: the `top` the room sent, or with none the HP from before 17 Dec 2026,
+ * as only a room from before then sends none, and its monsters still have that HP. While prod web goes out before the
+ * room on a merge, a full monster's bar would otherwise read about a quarter full there (Fable on #1003).
+ */
+export const topHp = (kind: MonsterKind, top: number | undefined) => top ?? MONSTERS_BEFORE[kind].hp;
 
 /** Every special move a monster picks from: a boss's list, or the one move of a monster that has one. */
 const movesOf = (kind: MonsterKind): readonly MoveSpec[] => MONSTERS[kind].moves ?? (MONSTERS[kind].move ? [MONSTERS[kind].move] : []);
@@ -3513,17 +3521,22 @@ export const knockFor = (from: Spot, to: Spot, fallback: number, distance: numbe
 const KNOCK_PER_SHARE = 3;
 const KNOCK_PER_LEVEL = 0.06;
 
-export const knockScale = (fighterLevel: number, kind: MonsterKind, damage: number) => {
+/**
+ * How far a hit knocks a monster: further for a bigger share of its top HP, and for a fighter above it. `top` is the
+ * top HP the room sends (`SeenMonster.top`), so a phone's guess follows the room's HP when a later release changes it,
+ * where one from before 17 Dec 2026 divided the new hits by its own old table (Fable on #1003).
+ */
+export const knockScale = (fighterLevel: number, kind: MonsterKind, damage: number, top: number = MONSTERS[kind].hp) => {
   const spec = MONSTERS[kind];
-  const byDamage = Math.max(0.5, Math.min(1.5, 0.5 + (KNOCK_PER_SHARE * damage) / spec.hp));
+  const byDamage = Math.max(0.5, Math.min(1.5, 0.5 + (KNOCK_PER_SHARE * damage) / top));
   const byLevel = Math.max(0.4, Math.min(1.4, 1 + KNOCK_PER_LEVEL * (fighterLevel - spec.level)));
   return byDamage * byLevel;
 };
 
 export const scaledPush = (push: Push, by: number): Push => ({ ...push, speed: push.speed * by, left: push.left * by });
 
-export const hitPush = (aimed: Push, fighterLevel: number, kind: MonsterKind, damage: number, skill?: CastSkill) => {
-  const scale = knockScale(fighterLevel, kind, damage);
+export const hitPush = (aimed: Push, fighterLevel: number, kind: MonsterKind, damage: number, skill?: CastSkill, top?: number) => {
+  const scale = knockScale(fighterLevel, kind, damage, top);
   return scaledPush(aimed, isLungeStab(skill) ? Math.min(1, scale) : scale);
 };
 

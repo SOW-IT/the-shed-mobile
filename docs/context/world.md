@@ -554,7 +554,9 @@ as it did. Numbers from 10,000 float over a hit short: "12.4K", "640K",
 How much harder the average class's best skills hit on one monster at a
 level than before the skills rework (`treePower`). Monster HP is multiplied by
 it. It counts only the skills there are: 1.11 from about Lv. 25 with ranks to
-5 alone, raised by each layer-3 and fourth-skill release for its class.
+5 alone, raised by each layer-3 and fourth-skill release for its class. It
+never goes over the plan's curve for all of them (1.05 at Lv. 16, 1.15 at 20,
+1.42 at 75), so no release leaves the monsters ahead of the skills.
 
 **Map room**:
 One live copy of a map, holding the monsters and up to 20 people at that

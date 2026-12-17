@@ -38,6 +38,7 @@ import {
   PIERCE_MS,
   skillAim,
   stickPushed,
+  topHp,
   portalAt,
   spawning,
   swingMs,
@@ -353,7 +354,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
       const land = (monster: number, damage: number, aimed?: Push, skill?: CastSkill, dragged = false) => {
         if (stale) return;
         const target = lastShown.get(monster);
-        const push = aimed && target && !dragged ? hitPush(aimed, myLevel, target.kind, damage, skill) : aimed;
+        const push = aimed && target && !dragged ? hitPush(aimed, myLevel, target.kind, damage, skill, topHp(target.kind, target.top)) : aimed;
         // A pinned monster, or the one a Pinning Shot is pinning with this hit, isn't knocked anywhere.
         const held = skill === "pinningshot" || (target?.pinnedUntil !== undefined && now < target.pinnedUntil);
         if (target && aimFrom && !holdsGround(target) && !held) strikes.set(monster, { ...startStrike(aimFrom, target, now, STRIKE_KEEP_MS + (push?.wait ?? 0), push), ackAt: stamp });

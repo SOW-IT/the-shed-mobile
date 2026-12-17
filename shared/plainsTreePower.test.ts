@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
-import { MONSTERS, treePower, type MonsterKind } from "./plains";
+import { MONSTERS, MONSTERS_BEFORE, treePower, type MonsterKind } from "./plains";
+import { hitGrowth } from "./plainsGear";
 import { basicDpsOf, JOB_IDS, JOB_SKILL_MAX, jobPoints, jobSkillRow, OLD_JOB_SKILL_MAX, skillLineDps, skillsOfJob, upgradesOf, type Job, type JobSkillId, type RankReader } from "./plainsJobs";
 import { longerCooldown } from "./plainsSkills";
 
@@ -44,6 +45,26 @@ const bestDps = (job: Job, points: number, top: number, read?: RankReader) => {
   }
   return basic + Math.max(...best.values());
 };
+const HIGHEST = Math.max(...(Object.keys(MONSTERS) as MonsterKind[]).map((kind) => MONSTERS[kind].level));
+/** The plan's figures for the tree's power once all ten PRs are in (docs/plains/plans/skills-layer3.md, "Monster HP"). */
+const FINAL_FIGURES: readonly (readonly [number, number])[] = [[20, 1.15], [30, 1.3], [45, 1.4], [75, 1.42]];
+/** The plan's lobster (Lv. 16) with all ten PRs in: 385 → 1,141, which puts its curve at about 1.05 there. */
+const PLAN_LOBSTER = 1141;
+/**
+ * The plan's curve at every level: 1 until class skills (Lv. 10), then straight lines through the lobster's level and
+ * the plan's figures, holding at 1.42 past Lv. 75.
+ */
+const finalCurve = (level: number) => {
+  const lobster = MONSTERS_BEFORE.lobster;
+  const points: readonly (readonly [number, number])[] = [[10, 1], [lobster.level, PLAN_LOBSTER / (lobster.hp * hitGrowth(lobster.level))], ...FINAL_FIGURES];
+  if (level <= points[0][0]) return 1;
+  for (let i = 1; i < points.length; i++) {
+    const [from, at] = points[i - 1];
+    const [to, next] = points[i];
+    if (level <= to) return at + ((next - at) * (level - from)) / (to - from);
+  }
+  return points[points.length - 1][1];
+};
 const averageOver = (ratio: (job: Job) => number) => JOB_IDS.reduce((sum, job) => sum + ratio(job), 0) / JOB_IDS.length;
 
 describe("the tree's power", () => {
@@ -52,16 +73,22 @@ describe("the tree's power", () => {
     expect(at75).toEqual({ mage: [2.35, 2.09], archer: [2.62, 2.27], rogue: [2.77, 2.57], warrior: [2.41, 2.2] });
   });
 
-  test("PR 2 counts the top rank's 10% alone: at every level the table is the best build with it over the best without it", () => {
-    const highest = Math.max(...(Object.keys(MONSTERS) as MonsterKind[]).map((kind) => MONSTERS[kind].level));
-    for (let level = 1; level <= highest; level++) {
+  test("PR 2 counts the top rank's 10% alone: at every level the table is the best build with it over the best without it, held to the plan's final curve", () => {
+    for (let level = 1; level <= HIGHEST; level++) {
       const points = jobPoints(level);
       const power = points === 0 ? 1 : averageOver((job) => bestDps(job, points, JOB_SKILL_MAX) / bestDps(job, points, JOB_SKILL_MAX, WITHOUT_TOP_BONUS));
-      expect(treePower(level), `Lv. ${level}`).toBe(Math.round(power * 100) / 100);
+      expect(treePower(level), `Lv. ${level}`).toBe(Math.min(Math.round(power * 100) / 100, Math.floor(finalCurve(level) * 100) / 100));
     }
   });
 
-  test("no level's monsters grow past the doc's figures for all ten PRs (1.15 at Lv. 20, 1.30 at 30, 1.40 at 45, 1.42 at 75)", () => {
-    for (const [level, most] of [[20, 1.15], [30, 1.3], [45, 1.4], [75, 1.42]]) expect(treePower(level)).toBeLessThanOrEqual(most);
+  test("no level's monsters grow past the plan's curve for all ten PRs, at any level (Fable on #1003: Lv. 12 to 19 were over it)", () => {
+    for (let level = 1; level <= HIGHEST + 1; level++) expect(treePower(level), `Lv. ${level}`).toBeLessThanOrEqual(finalCurve(level));
+    expect(MONSTERS.lobster.hp, "the plan's lobster with all ten PRs in").toBeLessThanOrEqual(PLAN_LOBSTER);
+  });
+
+  test("the plan's curve goes through its own figures, and the cap bites only where the top rank's 10% runs ahead", () => {
+    for (const [level, power] of FINAL_FIGURES) expect(finalCurve(level), `Lv. ${level}`).toBeCloseTo(power, 6);
+    expect(finalCurve(MONSTERS_BEFORE.lobster.level)).toBeCloseTo(PLAN_LOBSTER / (MONSTERS_BEFORE.lobster.hp * hitGrowth(MONSTERS_BEFORE.lobster.level)), 6);
+    expect([12, 13, 14, 15, 16, 17].map(treePower)).toEqual([1.01, 1.02, 1.03, 1.04, 1.05, 1.07]);
   });
 });

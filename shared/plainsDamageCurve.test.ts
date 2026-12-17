@@ -34,7 +34,7 @@ const basicHit = (level: number, build: Build) => {
   return ((min + max) / 2) * basicShareOf(job) * (1 + critChanceOf(job) * (critMultiplierOf(job) - 1));
 };
 /** Each class's basic hits on the lobster at Lv. 30 (the doc had 1.7, 2.3, 2.3 and 2.6 for the tree of all ten PRs). */
-const LOBSTER_HITS = { mage: 2.3, archer: 2.3, rogue: 2.5, warrior: 1.7 };
+const LOBSTER_HITS = { mage: 2.2, archer: 2.2, rogue: 2.4, warrior: 1.7 };
 const fightHit = (level: number, build: Build) => basicHit(level, build) * treePower(level);
 
 const REGULAR = (Object.keys(MONSTERS) as MonsterKind[]).filter((kind) => !isBossKind(kind));
