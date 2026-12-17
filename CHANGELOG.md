@@ -8,6 +8,12 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.177] - 2026-12-18
+
+### Changed
+- Class skills in The Plains now go to rank 5 instead of 10. Each rank is worth two of the old ones, and rank 5 hits 10% harder with a 10% shorter cooldown than the old rank 10. Upgrades open at rank 5 and carry that bonus at every rank.
+- Any rank above 5 comes back as a class point, once, with a notice in the Skills window. The points wait for the new skills still to come.
+
 ## [2.17.176] - 2026-12-18
 
 ### Fixed
