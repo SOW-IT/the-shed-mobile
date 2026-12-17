@@ -393,6 +393,7 @@ const styles = StyleSheet.create({
   weekItem: {
     flexDirection: "row",
     alignItems: "center",
+    minHeight: 44,
     gap: spacing.md,
     paddingVertical: spacing.md,
     paddingHorizontal: spacing.sm,
