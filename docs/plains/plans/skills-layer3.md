@@ -1,8 +1,55 @@
 # Plan: the skills and combat rework (layer 3, a fourth class skill, rank 5, a new damage curve)
 
-Status: **draft, rounds 1 and 2 answered, round 3 asked** (17 Dec 2026). Nothing is built. Words: `docs/context/world.md` (Rank, Upgrade, Path, Skill tree).
+Status: **settled** (17 Dec 2026, 6:35pm). Nothing is built yet; the build follows the PR split below. Words: `docs/context/world.md` (Rank, Upgrade, Path, Skill tree).
 
-## Round 3 (asked 17 Dec 2026)
+## The settled design
+
+Three grill rounds with Daniel (answers 1:23pm, 2:32pm and 6:35pm, plus 2:34pm on Arcane Orb and 2:36pm on the heal).
+At 2:37pm he asked for no rounds after the third: anything still open was decided here, and is marked **(decided
+without Daniel)** so he can change it. Where the rounds below differ from this list, this list wins.
+
+**Ranks and points**
+- Every skill, upgrade and layer 3 tops out at **rank 5**, 1 point a rank. Rank r is today's rank 2r; rank 5 also gets
+  10% more damage (heal, guard, shield) and a 10% shorter cooldown than today's rank 10 (round 1 Q1).
+- **The refund**: every rank above 5 drops to 5 and comes back as a point, done once when a new app first loads the
+  profile, in new optional fields; the old fields stay in today's units for older apps. A one-time notice says how many
+  points came back (round 1 Q2).
+- **Gates**: an upgrade opens at its class skill's rank 5, a layer 3 at its upgrade's rank 5, with no level gate; the
+  fourth skill opens at Lv. 20 (rounds 1 and 2).
+- **Paths**: one layer 3 under each upgrade. Switching costs 50 coins for a layer 3 and 100 for an upgrade with its layer 3,
+  at Wilfred; the 200-coin class reset is unchanged (round 2 Q7).
+
+**Damage and monsters**
+- A hit is **(weapon + 2 a level) x 1.05 a level from Lv. 1** (round 3 Q1), about 9,700 at Lv. 75. No bonus for being
+  above a monster: a Lv. 30 kills a Lv. 16 in about 2 hits (1.7 in the model) (round 3 Q2).
+- Monsters above you no longer take 5% less a level or hit 8% harder a level (round 2 Q3).
+- **Monster HP** = today's HP x (the new hit / today's hit, at the monster's level) x the tree's power at that level, so
+  same-level fights stay as long as today (round 2 Q4). Monster touches and moves hit 15% harder; player HP and Defence
+  unchanged (round 2 Q5).
+- Damage numbers of **10,000 and above show as K** ("12.4K"), one decimal under 100K, none from 100K ("640K"); 1M and up
+  as "1.2M" (round 3 Q3; the format below 10,000 and the M step **decided without Daniel**).
+- The room sends each monster's top HP; the minimum app version goes up when PR 2 merges, since older apps would draw HP
+  bars against today's HP (round 2 Q8).
+
+**Layer 3** (section 3): the 24 skills there, numbers as drafted, with Sanctuary's now **Hallowed Ground**, a wider
+circle that heals players and burns monsters (round 3 Q8). The other 23 names and numbers, and trimming the Warrior's
+Tempest and Thornwall in the Warrior PR to keep his pack build within 15%, are **decided without Daniel**.
+
+**The fourth skill** (section 4), on the F ring:
+- Mage **Arcane Orb**: Meteor Orb → Meteor Shower; Orb Explosion → Chain Reaction (2:34pm, round 3 Q6, Q7).
+- Archer **Hawk Companion**: pecks the monster you hit last; Raptor → Sky Hunter; Scout Hawk → Eagle Eye (round 3 Q5).
+- Rogue **Shadow Clone**: clones that copy a rising share of your hits, always on the monsters you hit; Twin Fang →
+  Shadow Dance; Split Shade → Shadow Army (round 3 Q4).
+- Warrior **Leap**: Earthquake → Aftershock; Guardian Leap → Last Stand (round 2 Q6).
+- Their upgrade and layer-3 numbers, and the Warrior's two upgrades, are **decided without Daniel**.
+
+**The build**, one PR at a time, each off `main` (round 1 Q8): 1 ranks and refund; 2 the damage curve, monster HP and
+strength, K numbers, top HP sent, minimum app version; 3 to 6 layer 3, one class each (Mage, Archer, Rogue, Warrior);
+7 to 10 the fourth skill, one class each. Each PR lists what it decided without Daniel.
+
+## Round 3 (asked 17 Dec 2026, answered 6:35pm)
+
+Daniel, 6:35pm: "1. n=2 / 2. no need to do more damage for each level you're above the monster, just let the lvl 30 kill in 2 hits instead / 3. switch to K / 4. yes, except shadow clone and split shade should hit the same monster you hit [...] / 5. yes / 6. yes / 7. yes / 8. yes"
 
 Draft PR #991, `docs/plains/plans/skills-layer3.md`. This round is short: eight questions, each with a recommendation,
 so "yes" accepts it. If nothing new comes out of it, the design is settled and PR 1 (ranks and refund) is next.
@@ -538,7 +585,7 @@ the tree 60.
 - **Switching paths**: 50 coins to reset a layer 3, 100 for an upgrade with its layer 3, at Wilfred (round 2 Q7).
 - **The damage curve** (round 2): a hit is (weapon + 2 a level) x 1.05 a level from Lv. 1, about 9,700 at Lv. 75
   (round 3 Q1). Monster HP is today's x (new hit / today's hit at its level) x the tree's power at that level; touches and
-  moves 15% harder; no more 5% less / 8% more for a monster above you. Round 3 Q2 asks for +5% a level over the monster.
+  moves 15% harder; no more 5% less / 8% more for a monster above you; no bonus for being above a monster (round 3 Q2).
 
 The HUD needs no new button: the fourth skill takes the F ring, empty for every class today.
 
@@ -605,7 +652,7 @@ Picks from round 2 Q6 and Daniel's 2:34pm message; round 3 Q4 to Q7 settle the H
 | --- | --- | --- | --- |
 | Mage | **Arcane Orb**: a slow orb 5 units ahead at 4 a second, hitting each monster it passes 3 times. 3 x 40% → 3 x 60%; 11 s → 10 s | **Meteor Orb**: aim a spot up to 6 units away; 0.6 s later it falls there as a burning star, 200% → 240% in 2; 9 s → **Meteor Shower**: three fall 0.3 s apart, 3 x 85% → 3 x 95% in 1.5; 10 s | **Orb Explosion**: each monster it touches bursts, 40% → 50% within 1.5 (as well as its 3 x 60%); 9 s → **Chain Reaction**: bursts 50% → 55%, and a monster a burst kills bursts again (100%), once each |
 | Archer | **Hawk Companion**: for 10 s a hawk pecks the monster you hit last once a second, 25% → 35% of a weapon hit; 20 s | **Raptor**: 12 s, 40% → **Sky Hunter**: every 4th peck a dive, 70% and stunned 0.5 s (a boss not); 22 s | **Scout Hawk**: 12 s, 30%; what it pecks takes 10% more from everyone → **Eagle Eye**: 14 s; marks the last three monsters you hit, 10% more from everyone for 4 s each |
-| Rogue | **Shadow Clone**: for 6 s a clone beside you deals a share of every hit you land, on the same monster, rising across its life: 10% → 15% at rank 1, 10% → 23% at rank 5; 20 s | **Twin Fang**: 7 s, 12% → 25% → **Shadow Dance**: 8 s, 12% → 28%, copying crits as crits | **Split Shade**: 7 s, 8% → 16%, on the monster nearest it → **Shadow Army**: two clones, 8 s, each 6% → 14% on the monster nearest it |
+| Rogue | **Shadow Clone**: for 6 s a clone beside you mirrors every hit you land, on the same monster, at a share that rises across its life: 10% → 15% at rank 1, 10% → 23% at rank 5; 20 s | **Twin Fang**: 7 s, 12% → 25% → **Shadow Dance**: 8 s, 12% → 28%, copying crits as crits | **Split Shade**: two clones for 6 s, each 6% → 16% → **Shadow Army**: three clones for 7 s, each 4% → 11% |
 | Warrior | **Leap**: hold and aim up to 4 units, leap (0.6 s, unhurt in the air), 150% → 180% in 1.8, knockback 1; 13 s → 12 s | **Earthquake**: 230% → 260% in 2.4, stunned 0.8 s; 11 s → **Aftershock**: a second ring 0.6 s later, 120% → 140% in 3.2 | **Guardian Leap**: onto the party member in most trouble within 6 (else where you aim), 200%; monsters within 3 of them turn on you 4 s → **Last Stand**: on landing they take 40% → 50% less for 5 s and you are steady 5 s |
 
 Each class keeps its own: the Mage's orbs and stars, the Archer's hawk, the Rogue's shadows, the Warrior's
@@ -624,7 +671,7 @@ not in these figures: it adds about 10% to every column but "today".
 | --- | --- | --- | --- | --- | --- | --- |
 | Mage | 2.09 | 2.46 (+18%) | 2.69 (+29%) | 3.61 | 4.50 (+24%) | 5.51 (+52%) |
 | Archer | 2.27 | 2.60 (+15%) | 2.87 (+26%) | 4.10 | 4.71 (+15%) | 4.96 (+21%) |
-| Rogue | 2.57 | 2.90 (+13%) | 3.12 (+22%) | 3.32 | 4.01 (+21%) | 4.36 (+31%) |
+| Rogue | 2.57 | 2.90 (+13%) | 3.12 (+22%) | 3.32 | 4.01 (+21%) | 4.33 (+30%) |
 | Warrior | 2.20 | 2.49 (+13%) | 2.76 (+25%) | 4.45 | 5.25 (+18%) | 6.13 (+38%) |
 
 - **The 15% rule.** The strongest build today is the Rogue on one monster (2.57) and the Warrior on a pack (4.45).
@@ -674,4 +721,5 @@ round 1 Q2.
   full build stays within 15% of today's strongest, before the fourth skill.
 - The refund: a profile with ranks past 5 comes back capped with the right points, once; an older app's fields keep
   the old units.
-- The damage curve: round 1 Q3's table, and the pace test's same-level 5 to 10 hits at every band after Q4.
+- The damage curve: (weapon + 2 a level) x 1.05 a level; a Lv. 30 kills a Lv. 16 in under 2.5 hits; the pace test's
+  same-level 5 to 10 hits at every band with the new monster HP; damage of 10,000 and over shown as K.
