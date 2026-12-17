@@ -195,11 +195,14 @@ export const styles = StyleSheet.create({
   searchInput: { flex: 1, alignSelf: "stretch", fontSize: 15 },
   // The 26pt circle sits in a 44pt target whose negative margins keep the
   // bar's layout: react-native-web ignores hitSlop (26pt), and iOS's 8pt of
-  // it made 42pt.
+  // it made 42pt. Its left reaches only as far as the bar's 8pt gap, so it
+  // never covers the input or the spinner beside it.
   searchClearTarget: {
     width: 44,
     height: 44,
-    margin: -9,
+    marginVertical: -9,
+    marginLeft: -spacing.sm,
+    marginRight: -9,
     alignItems: "center",
     justifyContent: "center",
   },
