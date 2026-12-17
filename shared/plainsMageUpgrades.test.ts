@@ -19,6 +19,7 @@ import {
   jobSafeMs,
   jobSkillNumbers,
   jobSkillRow,
+  JOB_SKILL_TABLE,
   knownBefore,
   safeSeconds,
   sanctuaryCircle,
@@ -34,8 +35,8 @@ import {
 } from "./plainsJobs";
 
 const T0 = 1_000_000;
-const BLINK: LearnedJobSkills = [{ id: "blink", level: 10 }];
-const taking = (id: JobSkillId, level = 1): LearnedJobSkills => [{ id: upgradeFrom(id) ?? id, level: 10 }, { id, level }];
+const BLINK: LearnedJobSkills = [{ id: "blink", level: 5 }];
+const taking = (id: JobSkillId, level = 1): LearnedJobSkills => [{ id: upgradeFrom(id) ?? id, level: 5 }, { id, level }];
 
 const mage = (learned: LearnedJobSkills, level = 20) => {
   const field = newField("forest1", T0, 11);
@@ -104,58 +105,68 @@ describe("which skills are the Mage's upgrades", () => {
   });
 });
 
-describe("the numbers Daniel decided (8 Dec; rank 1 are his)", () => {
-  test("Warp: 5.0 units and 6 pulses of 10% in 1.6 units, to 5.5 units and 6 of 20% in 2.2, at Blink's rank-10 cooldown", () => {
-    expect(jobDistance("warp", 1)).toBe(5);
-    expect(jobDistance("warp", 10)).toBeCloseTo(5.5, 3);
-    expect(wormhole(1)).toMatchObject({ ticks: 6, share: 0.1, radius: 1.6, firstMs: 300, everyMs: 400, lastsMs: 2300 });
-    expect(wormhole(10).share).toBeCloseTo(0.2, 3);
-    expect(wormhole(10).radius).toBeCloseTo(2.2, 3);
-    for (let rank = 1; rank <= 10; rank++) expect(jobCooldownOf("warp", rank)).toBe(jobCooldownOf("blink", 10));
-    expect(jobSkillNumbers("warp", 1)).toBe("5.0 units, a wormhole of 6 pulses of 10% damage in 1.6 units, 6.9 s cooldown");
-    expect(jobSkillNumbers("warp", 10)).toBe("5.5 units, a wormhole of 6 pulses of 20% damage in 2.2 units, 6.9 s cooldown");
+describe("the numbers Daniel decided (8 Dec; rank 1 are his, written in the old ranks 1 to 10)", () => {
+  // Since 17 Dec ranks go to 5: rank r reads old rank 2r, and an upgrade carries its skill's top-rank 10% more and 10% shorter cooldown at every rank.
+  test("Warp: 5.06 units and 6 pulses of 12% in 1.67 units at rank 1 (old rank 2), to 5.5 units and 6 of 22% in 2.2 at rank 5, at Blink's rank-5 cooldown (Daniel's 5.0 units, 10% in 1.6)", () => {
+    expect(JOB_SKILL_TABLE.warp.distance).toEqual([5, 0.0556]);
+    expect(JOB_SKILL_TABLE.warp.damage[0]).toBe(0.1);
+    expect(JOB_SKILL_TABLE.warp.radius[0]).toBe(1.6);
+    expect(jobDistance("warp", 1)).toBe(5.0556);
+    expect(jobDistance("warp", 5)).toBeCloseTo(5.5, 3);
+    expect(wormhole(1)).toMatchObject({ ticks: 6, share: 0.1222, radius: 1.6667, firstMs: 300, everyMs: 400, lastsMs: 2300 });
+    expect(wormhole(5).share).toBeCloseTo(0.22, 9);
+    expect(wormhole(5).radius).toBeCloseTo(2.2, 3);
+    for (let rank = 1; rank <= 5; rank++) expect(jobCooldownOf("warp", rank)).toBe(jobCooldownOf("blink", 5));
+    expect(jobSkillNumbers("warp", 1)).toBe("5.1 units, a wormhole of 6 pulses of 12% damage in 1.7 units, 6.2 s cooldown");
+    expect(jobSkillNumbers("warp", 5)).toBe("5.5 units, a wormhole of 6 pulses of 22% damage in 2.2 units, 6.2 s cooldown");
   });
 
-  test("Nova Step: 5.0 units, 150% within 1.5 units and 0.4 s untouchable, to 5.5 units, 240% within 2.0 and 0.7 s", () => {
-    expect(jobDistance("novastep", 1)).toBe(5);
-    expect(jobDistance("novastep", 10)).toBeCloseTo(5.5, 3);
-    expect(jobDamageShare("novastep", 1)).toBe(1.5);
-    expect(jobDamageShare("novastep", 10)).toBeCloseTo(2.4, 9);
-    expect(jobRadius("novastep", 1)).toBe(1.5);
-    expect(jobRadius("novastep", 10)).toBeCloseTo(2, 3);
-    expect(jobSafeMs("novastep", 1)).toBe(400);
-    expect(jobSafeMs("novastep", 10)).toBeCloseTo(700, 2);
-    expect([1, 2, 3, 4, 10].map((rank) => safeSeconds("novastep", rank))).toEqual([0.4, 0.43, 0.47, 0.5, 0.7]);
-    for (let rank = 1; rank <= 10; rank++) expect(jobCooldownOf("novastep", rank)).toBe(jobCooldownOf("blink", 10));
-    expect(jobSkillNumbers("novastep", 1)).toBe("5.0 units, 150% damage in 1.5 units where you land, 0.4 s untouchable, 6.9 s cooldown");
-    expect(jobSkillNumbers("novastep", 10)).toBe("5.5 units, 240% damage in 2.0 units where you land, 0.7 s untouchable, 6.9 s cooldown");
+  test("Nova Step: 5.06 units, 176% within 1.56 units and 0.43 s untouchable at rank 1, to 5.5 units, 264% within 2.0 and 0.7 s (Daniel's 150% within 1.5, 0.4 s)", () => {
+    expect(JOB_SKILL_TABLE.novastep.damage).toEqual([1.5, 0.1]);
+    expect(JOB_SKILL_TABLE.novastep.safeMs).toEqual([400, 33.3333]);
+    expect(jobDistance("novastep", 1)).toBe(5.0556);
+    expect(jobDistance("novastep", 5)).toBeCloseTo(5.5, 3);
+    expect(jobDamageShare("novastep", 1)).toBe(1.76);
+    expect(jobDamageShare("novastep", 5)).toBeCloseTo(2.64, 9);
+    expect(jobRadius("novastep", 1)).toBe(1.5556);
+    expect(jobRadius("novastep", 5)).toBeCloseTo(2, 3);
+    expect(jobSafeMs("novastep", 1)).toBe(433.3333);
+    expect(jobSafeMs("novastep", 5)).toBeCloseTo(700, 2);
+    expect([1, 2, 3, 4, 5].map((rank) => safeSeconds("novastep", rank))).toEqual([0.43, 0.5, 0.57, 0.63, 0.7]);
+    for (let rank = 1; rank <= 5; rank++) expect(jobCooldownOf("novastep", rank)).toBe(jobCooldownOf("blink", 5));
+    expect(jobSkillNumbers("novastep", 1)).toBe("5.1 units, 176% damage in 1.6 units where you land, 0.43 s untouchable, 6.2 s cooldown");
+    expect(jobSkillNumbers("novastep", 5)).toBe("5.5 units, 264% damage in 2.0 units where you land, 0.7 s untouchable, 6.2 s cooldown");
     // The skills that give no safe moment say so.
-    expect(jobSafeMs("blink", 10)).toBe(0);
-    expect(jobSafeMs("dodge", 1)).toBe(400);
+    expect(jobSafeMs("blink", 5)).toBe(0);
+    expect(jobSafeMs("dodge", 1)).toBe(410);
   });
 
-  // Rank 10 was 20 and 40 in the plan: 24 and 48 is what the balance rule below needs ("about twice as long").
-  test("Sanctuary: you 12 and others 24 a second for 6 s in 3.4 units, up to 4.5 away, to 24 and 48 in 4.0", () => {
-    expect(sanctuaryCircle(1)).toMatchObject({ amount: 12, others: 24, radius: 3.4, ticks: 6, firstMs: 500, everyMs: 1000, lastsMs: 6000 });
-    expect(sanctuaryCircle(10)).toMatchObject({ amount: 24, others: 48, ticks: 6 });
-    expect(sanctuaryCircle(10).radius).toBeCloseTo(4, 3);
+  // Old rank 10 was 20 and 40 in the plan: 24 and 48 is what the balance rule below needed ("about twice as long").
+  test("Sanctuary: you 15 and others 30 a second for 6 s in 3.47 units at rank 1, up to 4.5 away, to 26 and 52 in 4.0 at rank 5 (Daniel's 12 and 24 in 3.4)", () => {
+    expect(JOB_SKILL_TABLE.sanctuary.heal).toEqual([12, 1.3333]);
+    expect(JOB_SKILL_TABLE.sanctuary.radius[0]).toBe(3.4);
+    expect(sanctuaryCircle(1)).toMatchObject({ amount: 15, others: 30, radius: 3.4667, ticks: 6, firstMs: 500, everyMs: 1000, lastsMs: 6000 });
+    expect(sanctuaryCircle(5)).toMatchObject({ amount: 26, others: 52, ticks: 6 });
+    expect(sanctuaryCircle(5).radius).toBeCloseTo(4, 3);
     expect(SANCTUARY_MS).toBe(6000);
     // Every heal lands while the circle is there.
     expect(sanctuaryCircle(1).firstMs + 5 * sanctuaryCircle(1).everyMs).toBeLessThan(SANCTUARY_MS);
-    for (let rank = 1; rank <= 10; rank++) {
-      expect(jobCooldownOf("sanctuary", rank)).toBe(jobCooldownOf("groupheal", 10));
+    for (let rank = 1; rank <= 5; rank++) {
+      expect(jobCooldownOf("sanctuary", rank)).toBe(jobCooldownOf("groupheal", 5));
       if (rank > 1) expect(sanctuaryCircle(rank).amount).toBeGreaterThanOrEqual(sanctuaryCircle(rank - 1).amount);
     }
-    expect(jobSkillNumbers("sanctuary", 1)).toBe("Heals you 12 HP and others 24 HP a second for 6 s in 3.4 units, up to 4.5 units away, 13.7 s cooldown");
-    expect(jobSkillNumbers("sanctuary", 10)).toBe("Heals you 24 HP and others 48 HP a second for 6 s in 4.0 units, up to 4.5 units away, 13.7 s cooldown");
+    expect(jobSkillNumbers("sanctuary", 1)).toBe("Heals you 15 HP and others 30 HP a second for 6 s in 3.5 units, up to 4.5 units away, 12.3 s cooldown");
+    expect(jobSkillNumbers("sanctuary", 5)).toBe("Heals you 26 HP and others 52 HP a second for 6 s in 4.0 units, up to 4.5 units away, 12.3 s cooldown");
   });
 
-  test("Guardian Light: you 56 and others 112 with a 20 HP shield for 5 s, to 92 and 184 with 50 HP", () => {
-    expect(guardianLight(1)).toEqual({ radius: 3.4, amount: 56, others: 112, shield: 20, shieldMs: 5000 });
-    expect(guardianLight(10)).toEqual({ radius: 3.4, amount: 92, others: 184, shield: 50, shieldMs: 5000 });
-    for (let rank = 1; rank <= 10; rank++) expect(jobCooldownOf("guardianlight", rank)).toBe(jobCooldownOf("groupheal", 10));
-    expect(jobSkillNumbers("guardianlight", 1)).toBe("Heals you 56 HP and others 112 HP in 3.4 units, with a 20 HP shield for 5 s, 13.7 s cooldown");
-    expect(jobSkillNumbers("guardianlight", 10)).toBe("Heals you 92 HP and others 184 HP in 3.4 units, with a 50 HP shield for 5 s, 13.7 s cooldown");
+  test("Guardian Light: you 66 and others 132 with a 26 HP shield for 5 s at rank 1, to 101 and 202 with 55 HP at rank 5 (Daniel's 56 and 112 with 20 HP)", () => {
+    expect(JOB_SKILL_TABLE.guardianlight.heal).toEqual([56, 4]);
+    expect(JOB_SKILL_TABLE.guardianlight.shield).toEqual([20, 3.3333]);
+    expect(guardianLight(1)).toEqual({ radius: 3.4, amount: 66, others: 132, shield: 26, shieldMs: 5000 });
+    expect(guardianLight(5)).toEqual({ radius: 3.4, amount: 101, others: 202, shield: 55, shieldMs: 5000 });
+    for (let rank = 1; rank <= 5; rank++) expect(jobCooldownOf("guardianlight", rank)).toBe(jobCooldownOf("groupheal", 5));
+    expect(jobSkillNumbers("guardianlight", 1)).toBe("Heals you 66 HP and others 132 HP in 3.4 units, with a 26 HP shield for 5 s, 12.3 s cooldown");
+    expect(jobSkillNumbers("guardianlight", 5)).toBe("Heals you 101 HP and others 202 HP in 3.4 units, with a 55 HP shield for 5 s, 12.3 s cooldown");
   });
 
   test("Sanctuary is aimed by the stick alone, and lands on you with the stick at rest", () => {
@@ -175,9 +186,9 @@ describe("the numbers Daniel decided (8 Dec; rank 1 are his)", () => {
 });
 
 /**
- * How long a party of two stands in a pack, for the rule "at rank 10 in The
+ * How long a party of two stands in a pack, for the rule "at the top rank in The
  * Highlands 3 a party of two stands in a pack about twice as long as with
- * today's rank-10 Group Heal". A model, as `sustainedDps` is one for damage:
+ * today's top-rank Group Heal" (rank 10 then, rank 5 since 17 Dec). A model, as `sustainedDps` is one for damage:
  * a Mage and one other, both Lv. 27 (where a first upgrade is maxed) in the
  * best armour that level wears, standing in the map's mix of two hawks to a
  * bull. Each takes one bump every `everyMs`, the two half a beat apart. The
@@ -238,42 +249,42 @@ const stands = ({ heal, rank }: Standing, everyMs: number, mate: "warrior" | "ar
 };
 
 describe("balance", () => {
-  const today = sustainedDps("mage", 10);
+  const today = sustainedDps("mage", 5);
 
-  test("Blink's upgrades go a little further than Blink at rank 10, from rank 1, and add what Blink never had", () => {
-    expect(jobDistance("blink", 10)).toBeCloseTo(4.85, 9);
+  test("Blink's upgrades go a little further than Blink at rank 5, from rank 1, and add what Blink never had", () => {
+    expect(jobDistance("blink", 5)).toBeCloseTo(4.85, 9);
     for (const id of upgradesOf("blink")) {
-      expect(jobDistance(id, 1)).toBeGreaterThan(jobDistance("blink", 10));
-      // Only a little: under half a unit more at rank 1, under one at rank 10.
-      expect(jobDistance(id, 1) - jobDistance("blink", 10)).toBeLessThan(0.5);
-      expect(jobDistance(id, 10) - jobDistance("blink", 10)).toBeLessThan(1);
+      expect(jobDistance(id, 1)).toBeGreaterThan(jobDistance("blink", 5));
+      // Only a little: under half a unit more at rank 1, under one at rank 5.
+      expect(jobDistance(id, 1) - jobDistance("blink", 5)).toBeLessThan(0.5);
+      expect(jobDistance(id, 5) - jobDistance("blink", 5)).toBeLessThan(1);
       // Blink does no damage: over a fight a Mage with either does more than today from rank 1, and more each rank.
-      expect(sustainedDps("mage", 10, { id, rank: 1 })).toBeGreaterThan(today);
-      for (let rank = 2; rank <= 10; rank++) expect(sustainedDps("mage", 10, { id, rank })).toBeGreaterThan(sustainedDps("mage", 10, { id, rank: rank - 1 }));
+      expect(sustainedDps("mage", 5, { id, rank: 1 })).toBeGreaterThan(today);
+      for (let rank = 2; rank <= 5; rank++) expect(sustainedDps("mage", 5, { id, rank })).toBeGreaterThan(sustainedDps("mage", 5, { id, rank: rank - 1 }));
     }
-    expect(jobSafeMs("novastep", 1)).toBeGreaterThan(jobSafeMs("blink", 10));
+    expect(jobSafeMs("novastep", 1)).toBeGreaterThan(jobSafeMs("blink", 5));
   });
 
-  test("the wormhole hurts only a little: a whole one at rank 10 is less than one Twin Claw", () => {
-    expect(wormhole(1).ticks * wormhole(1).share).toBeCloseTo(0.6, 9);
-    expect(wormhole(10).ticks * wormhole(10).share).toBeCloseTo(1.2, 3);
-    expect(wormhole(10).ticks * wormhole(10).share).toBeLessThan(2 * jobDamageShare("twinclaw", 10));
+  test("the wormhole hurts only a little: a whole one at rank 5 is less than one Twin Claw", () => {
+    expect(wormhole(1).ticks * wormhole(1).share).toBeCloseTo(0.7332, 9);
+    expect(wormhole(5).ticks * wormhole(5).share).toBeCloseTo(1.32, 9);
+    expect(wormhole(5).ticks * wormhole(5).share).toBeLessThan(2 * jobDamageShare("twinclaw", 5));
     // Triple Claw is still the Mage's main gain: neither of Blink's upgrades, maxed, lifts the Mage as much on one monster.
-    const main = sustainedDps("mage", 10, { id: "tripleclaw", rank: 10 });
-    for (const id of upgradesOf("blink")) expect(sustainedDps("mage", 10, { id, rank: 10 })).toBeLessThan(main);
+    const main = sustainedDps("mage", 5, { id: "tripleclaw", rank: 5 });
+    for (const id of upgradesOf("blink")) expect(sustainedDps("mage", 5, { id, rank: 5 })).toBeLessThan(main);
   });
 
-  test("Group Heal's upgrades heal more at rank 1 than Group Heal at rank 10, in one cast and over its cooldown", () => {
-    const was = healCircle(10, Infinity);
-    expect(was).toMatchObject({ amount: 52, others: 104 });
+  test("Group Heal's upgrades heal more at rank 1 than Group Heal at rank 5, in one cast and over its cooldown", () => {
+    const was = healCircle(5, Infinity);
+    expect(was).toMatchObject({ amount: 57, others: 114 });
     const circle = sanctuaryCircle(1);
     expect(circle.ticks * circle.amount).toBeGreaterThan(was.amount);
     expect(circle.ticks * circle.others).toBeGreaterThan(was.others);
     const light = guardianLight(1);
     expect(light.amount).toBeGreaterThan(was.amount);
     expect(light.others).toBeGreaterThan(was.others);
-    // The same cooldown as Group Heal at rank 10, with no second and a half of holding first.
-    for (const id of upgradesOf("groupheal")) expect(jobCooldownOf(id, 1)).toBe(jobCooldownOf("groupheal", 10));
+    // The same cooldown as Group Heal at rank 5, with no second and a half of holding first.
+    for (const id of upgradesOf("groupheal")) expect(jobCooldownOf(id, 1)).toBe(jobCooldownOf("groupheal", 5));
     // And they cover at least the ground Group Heal's full circle does.
     expect(circle.radius).toBeGreaterThanOrEqual(was.radius);
     expect(light.radius).toBeGreaterThanOrEqual(was.radius);
@@ -285,28 +296,29 @@ describe("balance", () => {
     expect(maxHp(PARTY_LEVEL, "warrior")).toBe(388);
   });
 
-  test("at rank 10 a party of two stands about twice as long in a Highlands 3 pack as with Group Heal at rank 10", () => {
+  test("at rank 5 a party of two stands two to four times as long in a Highlands 3 pack as with Group Heal at rank 5", () => {
     // A bump on each every 2.5 s: what a pack of three lands on two who stand still.
     const everyMs = 2500;
     const none = stands({ heal: "none", rank: 0 }, everyMs);
-    const groupHeal = stands({ heal: "groupheal", rank: 10 }, everyMs);
+    const groupHeal = stands({ heal: "groupheal", rank: 5 }, everyMs);
     expect(groupHeal).toBeGreaterThan(none);
     for (const heal of ["sanctuary", "guardianlight"] as const) {
-      const ten = stands({ heal, rank: 10 }, everyMs) / groupHeal;
-      expect(ten).toBeGreaterThan(1.6);
-      expect(ten).toBeLessThan(2.6);
-      // Rank 1 keeps them up at least as long as Group Heal at rank 10 (it heals more a cast, above; the model counts whole bumps), and each rank no shorter than the last.
+      const top = stands({ heal, rank: 5 }, everyMs) / groupHeal;
+      // About twice before the rank-5 bonus (17 Dec 2026): 10% more heal and shield, 10% more often, stretch it to 3 to 3.6.
+      expect(top).toBeGreaterThan(1.6);
+      expect(top).toBeLessThan(3.8);
+      // Rank 1 keeps them up at least as long as Group Heal at rank 5 (it heals more a cast, above; the model counts whole bumps), and each rank no shorter than the last.
       expect(stands({ heal, rank: 1 }, everyMs)).toBeGreaterThanOrEqual(groupHeal);
-      for (let rank = 2; rank <= 10; rank++) expect(stands({ heal, rank }, everyMs)).toBeGreaterThanOrEqual(stands({ heal, rank: rank - 1 }, everyMs));
+      for (let rank = 2; rank <= 5; rank++) expect(stands({ heal, rank }, everyMs)).toBeGreaterThanOrEqual(stands({ heal, rank: rank - 1 }, everyMs));
     }
   });
 
   test("the same holds beside an Archer, and in a thicker pack the upgrades still help but can't hold it", () => {
     for (const heal of ["sanctuary", "guardianlight"] as const) {
-      const beside = stands({ heal, rank: 10 }, 2500, "archer") / stands({ heal: "groupheal", rank: 10 }, 2500, "archer");
+      const beside = stands({ heal, rank: 5 }, 2500, "archer") / stands({ heal: "groupheal", rank: 5 }, 2500, "archer");
       expect(beside).toBeGreaterThan(1.6);
-      expect(beside).toBeLessThan(2.6);
-      const thick = stands({ heal, rank: 10 }, 1500) / stands({ heal: "groupheal", rank: 10 }, 1500);
+      expect(beside).toBeLessThan(3.3);
+      const thick = stands({ heal, rank: 5 }, 1500) / stands({ heal: "groupheal", rank: 5 }, 1500);
       expect(thick).toBeGreaterThan(1);
       expect(thick).toBeLessThan(1.6);
     }
@@ -314,13 +326,13 @@ describe("balance", () => {
 });
 
 describe("Warp in a map", () => {
-  test("you land 5 units on, and a wormhole opens where you left for six pulses, 400 ms apart", () => {
+  test("you land 5.06 units on at rank 1, and a wormhole opens where you left for six pulses, 400 ms apart", () => {
     const field = mage(taking("warp"));
     const [on, edge, off] = monsters(field, [{ x: 0.5, z: 0.5 }, { x: -1.5, z: 0 }, { x: 0, z: -2 }]);
     press(field, "warp");
     const cast = ofKind(run(field, STEP_MS), "cast");
-    expect(cast).toMatchObject([{ skill: "warp", x: 0, z: 0, to: { x: 0, z: 5 }, spot: { x: 0, z: 0 }, size: 1.6, lasts: 2300 }]);
-    expect(field.fighters.me).toMatchObject({ x: 0, z: 5 });
+    expect(cast).toMatchObject([{ skill: "warp", x: 0, z: 0, to: { x: 0, z: 5.0556 }, spot: { x: 0, z: 0 }, size: 1.6667, lasts: 2300 }]);
+    expect(field.fighters.me).toMatchObject({ x: 0, z: 5.0556 });
     expect(field.fighters.me.readyAt.warp).toBe(field.now + jobCooldownOf("warp", 1));
     // Nothing for the first 300 ms, then a pulse every 400 ms.
     expect(ofKind(run(field, 250), "hit")).toHaveLength(0);
@@ -332,7 +344,7 @@ describe("Warp in a map", () => {
       expect(hits.every((hit) => hit.skill === "warp" && hit.by === "me")).toBe(true);
       expect(hits.find((hit) => hit.monster === on.id)?.damage).toBe(jobSkillRoll(field.fighters.me, before, "warp", 1, n - 1));
     }
-    // The one outside its 1.6 units is never touched; the one on its edge is in it from the first pulse.
+    // The one outside its 1.67 units is never touched; the one on its edge is in it from the first pulse.
     expect(pulses.every((count) => count === 2)).toBe(true);
     expect(off.hp).toBe(5000);
     expect(edge.hp).toBeLessThan(5000);
@@ -352,7 +364,7 @@ describe("Warp in a map", () => {
     expect(far.push).toMatchObject({ x: -1, z: 0, left: 0.6 });
     expect(near.push?.x).toBe(-1);
     expect(near.push?.left).toBeCloseTo(0.3, 9);
-    // They turn on the Mage, 5 units off, and the wormhole keeps hauling them back: both are still on it when it closes.
+    // They turn on the Mage, 5.06 units off, and the wormhole keeps hauling them back: both are still on it when it closes.
     run(field, 2000);
     expect(gap(far, { x: 0, z: 0 })).toBeLessThan(1);
     expect(gap(near, { x: 0, z: 0 })).toBeLessThan(1);
@@ -393,7 +405,7 @@ describe("Warp in a map", () => {
     expect(boss.hp).toBeLessThan(5000);
   });
 
-  test("a wider wormhole at rank 10 reaches a monster a rank-1 one misses, and hurts more", () => {
+  test("a wider wormhole at rank 5 reaches a monster a rank-1 one misses, and hurts more", () => {
     const hurt = (level: number) => {
       const field = mage(taking("warp", level));
       const [wide] = monsters(field, [{ x: 2.1, z: 0 }]);
@@ -402,14 +414,14 @@ describe("Warp in a map", () => {
       return 5000 - wide.hp;
     };
     expect(hurt(1)).toBe(0);
-    expect(hurt(10)).toBeGreaterThan(0);
+    expect(hurt(5)).toBeGreaterThan(0);
   });
 
   test("pressing Blink casts the Warp you took, and Blink itself is gone", () => {
     const field = mage(taking("warp"));
     monsters(field, []);
     press(field, "blink");
-    expect(ofKind(run(field, STEP_MS), "cast")).toMatchObject([{ skill: "warp", to: { x: 0, z: 5 } }]);
+    expect(ofKind(run(field, STEP_MS), "cast")).toMatchObject([{ skill: "warp", to: { x: 0, z: 5.0556 } }]);
     expect(field.fighters.me.readyAt.blink).toBeUndefined();
     // Not taken: it can't be cast, whatever the phone sends.
     const plain = mage(BLINK);
@@ -420,12 +432,12 @@ describe("Warp in a map", () => {
 });
 
 describe("Nova Step in a map", () => {
-  test("you land 5 units on and burst there: every monster within 1.5 units takes 150%, the rest nothing", () => {
+  test("you land 5.06 units on and burst there: at rank 1 every monster within 1.56 units takes 176%, the rest nothing", () => {
     const field = mage(taking("novastep"));
     const [close, edge, out, behind] = monsters(field, [{ x: 0.5, z: 5 }, { x: 0, z: 6.4 }, { x: 1.7, z: 5 }, { x: 0, z: 0.5 }]);
     press(field, "novastep");
-    expect(ofKind(run(field, STEP_MS), "cast")).toMatchObject([{ skill: "novastep", x: 0, z: 0, to: { x: 0, z: 5 }, size: 1.5 }]);
-    expect(field.fighters.me).toMatchObject({ x: 0, z: 5 });
+    expect(ofKind(run(field, STEP_MS), "cast")).toMatchObject([{ skill: "novastep", x: 0, z: 0, to: { x: 0, z: 5.0556 }, size: 1.5556 }]);
+    expect(field.fighters.me).toMatchObject({ x: 0, z: 5.0556 });
     const was = { ...close };
     const hits = ofKind(run(field, 100), "hit");
     expect(hits.map((hit) => hit.monster).sort()).toEqual([close.id, edge.id]);
@@ -440,7 +452,7 @@ describe("Nova Step in a map", () => {
 
   test("the burst is where you landed, though you walk on before it lands (CodeRabbit on #859)", () => {
     const field = mage(taking("novastep"));
-    // 1.45 units behind the landing point, 1.75 behind where the Mage has walked to by the burst.
+    // 1.51 units behind the landing point, 1.75 behind where the Mage has walked to by the burst.
     const [behind, ahead] = monsters(field, [{ x: 0, z: 3.55 }, { x: 0, z: 6.9 }]);
     press(field, "novastep");
     run(field, STEP_MS);
@@ -452,13 +464,13 @@ describe("Nova Step in a map", () => {
     expect(ahead.hp).toBe(5000);
   });
 
-  test("nothing can touch you for 0.4 s after it, and then it can", () => {
+  test("nothing can touch you for 0.43 s after it at rank 1, and then it can", () => {
     const field = mage(taking("novastep"));
     // A monster right where the Mage lands, too tough to be pushed off by the burst.
     monsters(field, [{ x: 0, z: 5.2 }], "giant-snail", { nextStompAt: Infinity });
     press(field, "novastep");
     const first = [...run(field, STEP_MS), ...run(field, 300)];
-    expect(field.fighters.me.safe).toEqual({ from: T0 + STEP_MS, until: T0 + STEP_MS + 400 });
+    expect(field.fighters.me.safe).toEqual({ from: T0 + STEP_MS, until: T0 + STEP_MS + 433.3333 });
     expect(ofKind(first, "hurt")).toHaveLength(0);
     field.monsters[0].x = 0;
     field.monsters[0].z = 5.2;
@@ -476,25 +488,25 @@ describe("Nova Step in a map", () => {
 });
 
 describe("Sanctuary in a map", () => {
-  test("hold, aim and let go: a circle on that spot heals you 12 and others 24 each second, six times", () => {
+  test("hold, aim and let go: at rank 1 a circle on that spot heals you 15 and others 30 each second, six times", () => {
     const field = mage(taking("sanctuary"));
     monsters(field, []);
     field.fighters.me.hp = 10;
     const mate = friend(field, "mate", { x: 2, z: 3 }, 10);
     const away = friend(field, "away", { x: 2, z: 9 }, 10);
     const cast = ofKind(holdAndLetGo(field, "sanctuary", { x: 0, z: 3 }), "cast");
-    expect(cast).toMatchObject([{ skill: "sanctuary", spot: { x: 0, z: 3 }, size: 3.4, lasts: 6000 }]);
+    expect(cast).toMatchObject([{ skill: "sanctuary", spot: { x: 0, z: 3 }, size: 3.4667, lasts: 6000 }]);
     expect(field.fighters.me.readyAt.sanctuary).toBe(field.now + jobCooldownOf("sanctuary", 1));
     // The first heal half a second after it is laid, then one a second.
     expect(ofKind(run(field, 450), "heal")).toHaveLength(0);
     const heals: FieldEvent[] = [];
     for (let n = 0; n < 6; n++) heals.push(...run(field, n === 0 ? 50 : 1000));
     const by = (id: string) => ofKind(heals, "heal").filter((heal) => heal.fighter === id).map((heal) => heal.healed);
-    expect(by("me")).toEqual([12, 12, 12, 12, 12, 12]);
-    expect(by("mate")).toEqual([24, 24, 24, 24, 24, 24]);
+    expect(by("me")).toEqual([15, 15, 15, 15, 15, 15]);
+    expect(by("mate")).toEqual([30, 30, 30, 30, 30, 30]);
     expect(by("away")).toEqual([]);
-    expect(field.fighters.me.hp).toBe(82);
-    expect(mate.hp).toBe(154);
+    expect(field.fighters.me.hp).toBe(100);
+    expect(mate.hp).toBe(190);
     expect(away.hp).toBe(10);
     expect(ofKind(heals, "heal").every((heal) => heal.by === "me")).toBe(true);
     // Then it is gone.
@@ -509,13 +521,13 @@ describe("Sanctuary in a map", () => {
     const late = friend(field, "late", { x: 0, z: 12 }, 10);
     holdAndLetGo(field, "sanctuary", { x: 0, z: 3 });
     run(field, 1600);
-    expect(field.fighters.me.hp).toBe(34);
+    expect(field.fighters.me.hp).toBe(40);
     expect(late.hp).toBe(10);
     field.fighters.me.x = -8;
     late.z = 4;
     run(field, 4500);
-    expect(field.fighters.me.hp).toBe(34);
-    expect(late.hp).toBe(10 + 4 * 24);
+    expect(field.fighters.me.hp).toBe(40);
+    expect(late.hp).toBe(10 + 4 * 30);
   });
 
   test("it never heals past full HP, and a spot past 4.5 units is laid at 4.5", () => {
@@ -551,7 +563,7 @@ describe("Sanctuary in a map", () => {
     const events = holdAndLetGo(field, "groupheal");
     expect(ofKind(events, "cast")).toMatchObject([{ skill: "sanctuary", spot: { x: 0, z: 0 } }]);
     run(field, 600);
-    expect(field.fighters.me.hp).toBe(22);
+    expect(field.fighters.me.hp).toBe(25);
   });
 
   test("let go too soon it isn't laid, and it ends when the Mage falls", () => {
@@ -570,7 +582,7 @@ describe("Sanctuary in a map", () => {
     const events = run(fallen, 3000);
     expect(ofKind(events, "died").map((died) => died.fighter)).toContain("me");
     expect(fallen.fighters.me.haven).toBeNull();
-    expect(mate.hp).toBeLessThanOrEqual(10 + 24);
+    expect(mate.hp).toBeLessThanOrEqual(10 + 30);
   });
 
   test("a Mage whose phone has gone quiet still heals from the Sanctuary already laid", () => {
@@ -580,12 +592,12 @@ describe("Sanctuary in a map", () => {
     holdAndLetGo(field, "sanctuary", { x: 0, z: 1 });
     field.fighters.me.away = true;
     run(field, 1600);
-    expect(mate.hp).toBe(58);
+    expect(mate.hp).toBe(70);
   });
 });
 
 describe("Guardian Light in a map", () => {
-  test("one press heals you 56 and others 112 within 3.4 units, and shields everyone it reaches for 20 HP", () => {
+  test("at rank 1 one press heals you 66 and others 132 within 3.4 units, and shields everyone it reaches for 26 HP", () => {
     const field = mage(taking("guardianlight"));
     monsters(field, []);
     field.fighters.me.hp = 10;
@@ -594,30 +606,30 @@ describe("Guardian Light in a map", () => {
     press(field, "guardianlight");
     const events = run(field, STEP_MS);
     expect(ofKind(events, "cast")).toMatchObject([{ skill: "guardianlight", size: 3.4 }]);
-    expect(ofKind(events, "heal").map((heal) => [heal.fighter, heal.healed])).toEqual([["me", 56], ["mate", 112]]);
-    expect(field.fighters.me.hp).toBe(66);
-    expect(mate.hp).toBe(122);
+    expect(ofKind(events, "heal").map((heal) => [heal.fighter, heal.healed])).toEqual([["me", 66], ["mate", 132]]);
+    expect(field.fighters.me.hp).toBe(76);
+    expect(mate.hp).toBe(142);
     expect(away.hp).toBe(10);
-    expect([field.fighters.me, mate, away].map((f) => shieldLeft(f, field.now))).toEqual([20, 20, 0]);
+    expect([field.fighters.me, mate, away].map((f) => shieldLeft(f, field.now))).toEqual([26, 26, 0]);
     expect(field.fighters.me.readyAt.guardianlight).toBe(field.now + jobCooldownOf("guardianlight", 1));
   });
 
   test("the shield takes the hit before your HP does, says how much it took, and is used up", () => {
-    const field = mage(taking("guardianlight", 10), 27);
+    const field = mage(taking("guardianlight", 5), 27);
     field.fighters.me.hp = 100;
     press(field, "guardianlight");
     run(field, STEP_MS);
-    expect(field.fighters.me.hp).toBe(192);
-    expect(shieldLeft(field.fighters.me, field.now)).toBe(50);
-    // A bull beside the Mage bumps it: more than 50, so the shield takes 50 and the rest gets through.
+    expect(field.fighters.me.hp).toBe(201);
+    expect(shieldLeft(field.fighters.me, field.now)).toBe(55);
+    // A bull beside the Mage bumps it: more than 55, so the shield takes 55 and the rest gets through.
     monsters(field, [{ x: 0, z: 0.3 }], "bull", { nextMoveAt: Infinity });
     const [hurt] = ofKind(run(field, STEP_MS), "hurt");
-    expect(hurt.blocked).toBe(50);
+    expect(hurt.blocked).toBe(55);
     expect(hurt.damage).toBeGreaterThan(0);
-    expect(field.fighters.me.hp).toBe(192 - hurt.damage);
+    expect(field.fighters.me.hp).toBe(201 - hurt.damage);
     expect(shieldLeft(field.fighters.me, field.now)).toBe(0);
     expect(field.fighters.me.shield).toBeNull();
-    // The next bump lands whole.
+    // The next bump lands whole (its own roll: more than what got past the shield, nothing blocked).
     field.fighters.me.x = 0;
     field.fighters.me.z = 0;
     field.fighters.me.push = null;
@@ -625,11 +637,11 @@ describe("Guardian Light in a map", () => {
     field.monsters[0].z = 0.3;
     const [next] = ofKind(run(field, BUMP_GUARD_MS + STEP_MS), "hurt");
     expect(next.blocked).toBeUndefined();
-    expect(next.damage).toBe(hurt.damage + 50);
+    expect(next.damage).toBeGreaterThan(hurt.damage);
   });
 
   test("a small hit is taken whole by the shield: 0 damage, and the rest of the shield stays", () => {
-    const field = mage(taking("guardianlight", 10), 27);
+    const field = mage(taking("guardianlight", 5), 27);
     press(field, "guardianlight");
     run(field, STEP_MS);
     const top = field.fighters.me.hp;
@@ -639,7 +651,7 @@ describe("Guardian Light in a map", () => {
     expect(hurt.damage).toBe(0);
     expect(hurt.blocked).toBeGreaterThan(0);
     expect(field.fighters.me.hp).toBe(top);
-    expect(shieldLeft(field.fighters.me, field.now)).toBe(50 - (hurt.blocked ?? 0));
+    expect(shieldLeft(field.fighters.me, field.now)).toBe(55 - (hurt.blocked ?? 0));
   });
 
   test("the shield is gone after 5 s, and a second one replaces the first rather than adding to it", () => {
@@ -648,10 +660,10 @@ describe("Guardian Light in a map", () => {
     press(field, "guardianlight");
     run(field, STEP_MS);
     run(field, 4900);
-    expect(shieldLeft(field.fighters.me, field.now)).toBe(20);
+    expect(shieldLeft(field.fighters.me, field.now)).toBe(26);
     run(field, 100);
     expect(shieldLeft(field.fighters.me, field.now)).toBe(0);
-    // Cast again while one is up (as two Mages would): still 20, timed from the second.
+    // Cast again while one is up (as two Mages would): still 26, timed from the second.
     field.fighters.me.readyAt = {};
     press(field, "guardianlight");
     run(field, STEP_MS);
@@ -659,15 +671,15 @@ describe("Guardian Light in a map", () => {
     run(field, 2000);
     press(field, "guardianlight");
     run(field, STEP_MS);
-    expect(shieldLeft(field.fighters.me, field.now)).toBe(20);
+    expect(shieldLeft(field.fighters.me, field.now)).toBe(26);
     expect(field.fighters.me.shield?.until).toBe(field.now + 5000);
-    // A rank-10 Mage's 50 HP shield is replaced by a rank-1 cast's 20, not kept (CodeRabbit on #859).
+    // A rank-5 Mage's 55 HP shield is replaced by a rank-1 cast's 26, not kept (CodeRabbit on #859).
     field.fighters.me.readyAt = {};
     run(field, 1000);
-    field.fighters.me.shield = { until: field.now + 4000, left: 50 };
+    field.fighters.me.shield = { until: field.now + 4000, left: 55 };
     press(field, "guardianlight");
     run(field, STEP_MS);
-    expect(field.fighters.me.shield).toEqual({ until: field.now + 5000, left: 20 });
+    expect(field.fighters.me.shield).toEqual({ until: field.now + 5000, left: 26 });
     // A bump after its time is up finds no shield.
     run(field, 5000);
     monsters(field, [{ x: 0, z: 0.3 }]);
@@ -685,7 +697,7 @@ describe("Guardian Light in a map", () => {
     expect(field.fighters.me.charging).toBeNull();
     askCast(field, "me", "groupheal", "release", null, false, 400);
     expect(ofKind(run(field, STEP_MS), "cast")).toMatchObject([{ skill: "guardianlight" }]);
-    expect(field.fighters.me.hp).toBe(66);
+    expect(field.fighters.me.hp).toBe(76);
     // Letting go of nothing (a cancel) casts nothing, and it can't be cast again until its cooldown is over.
     askCast(field, "me", "groupheal", "cancel", null);
     askCast(field, "me", "groupheal", "release", null, false, 400);

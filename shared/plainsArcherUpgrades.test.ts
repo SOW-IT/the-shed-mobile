@@ -17,6 +17,7 @@ import {
   jobRadius,
   jobSkillNumbers,
   jobSplashShare,
+  JOB_SKILL_TABLE,
   knownBefore,
   pinMsOf,
   rainVolley,
@@ -31,7 +32,7 @@ import {
 
 const T0 = 1_000_000;
 const UPGRADES = ["tripleshot", "piercingarrow", "pinningshot", "scattershot", "arrowstorm", "fallingstar"] as const;
-const taking = (id: JobSkillId, level = 1): LearnedJobSkills => [{ id: upgradeFrom(id) ?? id, level: 10 }, { id, level }];
+const taking = (id: JobSkillId, level = 1): LearnedJobSkills => [{ id: upgradeFrom(id) ?? id, level: 5 }, { id, level }];
 
 const archer = (learned: LearnedJobSkills, level = 20) => {
   // The Plains 1 keeps the first layout: open ground round (0, 0), where The Forest 1 now has its thickets.
@@ -77,10 +78,10 @@ describe("which skills are the Archer's upgrades", () => {
     expect((["arrowstorm", "fallingstar", "tripleshot", "piercingarrow", "pinningshot", "scattershot"] as const).map(isChargeSkill)).toEqual([true, true, false, false, false, false]);
     for (const id of ["arrowstorm", "fallingstar"] as const) {
       expect(isGroundAimed(id)).toBe(true);
-      expect(groundAimOf(id, 10)).toEqual(groundAimOf("arrowrain", 10));
+      expect(groundAimOf(id, 5)).toEqual(groundAimOf("arrowrain", 5));
     }
     expect(jobDistance("pinningshot", 1)).toBe(2.5);
-    expect(jobDistance("scattershot", 10)).toBe(2.5);
+    expect(jobDistance("scattershot", 5)).toBe(2.5);
   });
 
   test("they came in a third round: a phone that knows the second round knows them by the skill they come from", () => {
@@ -99,89 +100,101 @@ describe("which skills are the Archer's upgrades", () => {
   });
 });
 
-describe("the numbers Daniel decided (8 Dec; rank 1 are his)", () => {
-  test("Triple Shot: 3 x 110% at 6 s, to 3 x 148% at 5.1 s (0.1 s less a rank)", () => {
-    expect(jobDamageShare("tripleshot", 1)).toBeCloseTo(1.1, 9);
-    expect(jobDamageShare("tripleshot", 10)).toBeCloseTo(1.48, 3);
-    expect([1, 2, 5, 10].map((rank) => jobSkillNumbers("tripleshot", rank).split(", ").at(-1))).toEqual(["6 s cooldown", "5.9 s cooldown", "5.6 s cooldown", "5.1 s cooldown"]);
-    expect(jobSkillNumbers("tripleshot", 1)).toBe("3 x 110% damage, 5.5 units away, 6 s cooldown");
-    expect(jobSkillNumbers("tripleshot", 10)).toBe("3 x 148% damage, 5.5 units away, 5.1 s cooldown");
+describe("the numbers Daniel decided (8 Dec; rank 1 are his, written in the old ranks 1 to 10)", () => {
+  // Since 17 Dec ranks go to 5: rank r reads old rank 2r, and an upgrade carries its skill's top-rank 10% more and 10% shorter cooldown at every rank.
+  test("Triple Shot: 3 x 126% at 5.3 s at rank 1 (old rank 2), to 3 x 163% at 4.6 s at rank 5 (Daniel's 3 x 110% at 6 s, to 148% at 5.1 s)", () => {
+    expect(JOB_SKILL_TABLE.tripleshot.damage).toEqual([1.1, 0.042222]);
+    expect(JOB_SKILL_TABLE.tripleshot.cooldownMs).toEqual([4615.4, -76.92]);
+    expect(jobDamageShare("tripleshot", 1)).toBeCloseTo(1.2564, 9);
+    expect(jobDamageShare("tripleshot", 5)).toBeCloseTo(1.628, 9);
+    expect([1, 2, 3, 4, 5].map((rank) => jobSkillNumbers("tripleshot", rank).split(", ").at(-1))).toEqual(["5.3 s cooldown", "5.1 s cooldown", "5 s cooldown", "4.8 s cooldown", "4.6 s cooldown"]);
+    expect(jobSkillNumbers("tripleshot", 1)).toBe("3 x 126% damage, 5.5 units away, 5.3 s cooldown");
+    expect(jobSkillNumbers("tripleshot", 5)).toBe("3 x 163% damage, 5.5 units away, 4.6 s cooldown");
   });
 
-  test("Piercing Arrow: 280% first and 110% behind, to 380% and 250%, at Double Shot's rank-10 cooldown", () => {
-    expect(jobDamageShare("piercingarrow", 1)).toBeCloseTo(2.8, 9);
-    expect(jobSplashShare("piercingarrow", 1)).toBeCloseTo(1.1, 9);
-    expect(jobDamageShare("piercingarrow", 10)).toBeCloseTo(3.8, 3);
-    expect(jobSplashShare("piercingarrow", 10)).toBeCloseTo(2.5, 3);
-    expect(jobSkillNumbers("piercingarrow", 1)).toBe("280% damage, 110% to those behind it in a line 5.5 units long, 5.5 s cooldown");
-    expect(jobSkillNumbers("piercingarrow", 10)).toBe("380% damage, 250% to those behind it in a line 5.5 units long, 5.5 s cooldown");
+  test("Piercing Arrow: 320% first and 138% behind at rank 1, to 418% and 275% at rank 5, at Double Shot's rank-5 cooldown (Daniel's 280% and 110%, to 380% and 250%)", () => {
+    expect(JOB_SKILL_TABLE.piercingarrow.damage).toEqual([2.8, 0.11111]);
+    expect(JOB_SKILL_TABLE.piercingarrow.splash).toEqual([1.1, 0.15556]);
+    expect(jobDamageShare("piercingarrow", 1)).toBeCloseTo(3.2022, 9);
+    expect(jobSplashShare("piercingarrow", 1)).toBeCloseTo(1.3812, 9);
+    expect(jobDamageShare("piercingarrow", 5)).toBeCloseTo(4.18, 9);
+    expect(jobSplashShare("piercingarrow", 5)).toBeCloseTo(2.75, 9);
+    expect(jobSkillNumbers("piercingarrow", 1)).toBe("320% damage, 138% to those behind it in a line 5.5 units long, 4.9 s cooldown");
+    expect(jobSkillNumbers("piercingarrow", 5)).toBe("418% damage, 275% to those behind it in a line 5.5 units long, 4.9 s cooldown");
   });
 
-  test("Pinning Shot: 140% and pinned 1.5 s, to 210% and 3 s; Scatter Shot: 130% each, to 190%; both at Roll Shot's rank-10 cooldown", () => {
-    expect(pinMsOf(1)).toBe(1500);
-    expect(pinMsOf(10)).toBe(3000);
-    expect(jobSkillNumbers("pinningshot", 1)).toBe("140% damage, 5.5 units away, pinned 1.5 s, 6.9 s cooldown");
-    expect(jobSkillNumbers("pinningshot", 10)).toBe("210% damage, 5.5 units away, pinned 3 s, 6.9 s cooldown");
-    expect(jobSkillNumbers("scattershot", 1)).toBe("130% damage each to up to 3 monsters, 5.5 units away, 6.9 s cooldown");
-    expect(jobSkillNumbers("scattershot", 10)).toBe("190% damage each to up to 3 monsters, 5.5 units away, 6.9 s cooldown");
-    for (const id of ["pinningshot", "scattershot"] as const) for (let rank = 1; rank <= 10; rank++) expect(jobCooldownOf(id, rank)).toBe(jobCooldownOf("rollshot", 10));
-    for (let rank = 1; rank <= 10; rank++) expect(jobCooldownOf("piercingarrow", rank)).toBe(jobCooldownOf("doubleshot", 10));
+  test("Pinning Shot: 163% and pinned 1.67 s at rank 1, to 231% and 3 s; Scatter Shot: 150% each, to 209%; both at Roll Shot's rank-5 cooldown (Daniel's 140% and 1.5 s, 130%)", () => {
+    expect(JOB_SKILL_TABLE.pinningshot.damage[0]).toBe(1.4);
+    expect(JOB_SKILL_TABLE.pinningshot.pinMs).toEqual([1500, 166.6667]);
+    expect(JOB_SKILL_TABLE.scattershot.damage[0]).toBe(1.3);
+    expect(pinMsOf(1)).toBe(1667);
+    expect(pinMsOf(5)).toBe(3000);
+    expect(jobSkillNumbers("pinningshot", 1)).toBe("163% damage, 5.5 units away, pinned 1.67 s, 6.2 s cooldown");
+    expect(jobSkillNumbers("pinningshot", 5)).toBe("231% damage, 5.5 units away, pinned 3 s, 6.2 s cooldown");
+    expect(jobSkillNumbers("scattershot", 1)).toBe("150% damage each to up to 3 monsters, 5.5 units away, 6.2 s cooldown");
+    expect(jobSkillNumbers("scattershot", 5)).toBe("209% damage each to up to 3 monsters, 5.5 units away, 6.2 s cooldown");
+    for (const id of ["pinningshot", "scattershot"] as const) for (let rank = 1; rank <= 5; rank++) expect(jobCooldownOf(id, rank)).toBe(jobCooldownOf("rollshot", 5));
+    for (let rank = 1; rank <= 5; rank++) expect(jobCooldownOf("piercingarrow", rank)).toBe(jobCooldownOf("doubleshot", 5));
   });
 
-  test("Arrow Storm: up to 8 volleys of 45% in 2.4 units, to 65% in 3.0; Falling Star: 400% in 1.6 units 0.8 s after, to 600% in 2.0", () => {
-    expect(rainVolley(1, Infinity, "arrowstorm")).toMatchObject({ ticks: 8, share: 0.45, radius: 2.4 });
+  test("Arrow Storm: up to 8 volleys of 52% in 2.47 units at rank 1, to 72% in 3.0; Falling Star: 464% in 1.64 units 0.8 s after, to 660% in 2.0 (Daniel's 45% in 2.4, 400% in 1.6)", () => {
+    expect(JOB_SKILL_TABLE.arrowstorm.damage[0]).toBe(0.45);
+    expect(JOB_SKILL_TABLE.arrowstorm.radius[0]).toBe(2.4);
+    expect(JOB_SKILL_TABLE.fallingstar.damage[0]).toBe(4);
+    expect(JOB_SKILL_TABLE.fallingstar.radius[0]).toBe(1.6);
+    expect(rainVolley(1, Infinity, "arrowstorm")).toMatchObject({ ticks: 8, share: 0.5194, radius: 2.4667 });
     expect(rainVolley(1, 300, "arrowstorm").ticks).toBe(2);
-    expect(rainVolley(10, Infinity, "arrowstorm").share).toBeCloseTo(0.65, 3);
-    expect(jobRadius("arrowstorm", 10)).toBeCloseTo(3, 3);
-    expect(fallingStar(1)).toEqual({ share: 4, radius: 1.6, landsMs: 800 });
-    expect(fallingStar(10).share).toBeCloseTo(6, 3);
-    expect(fallingStar(10).radius).toBeCloseTo(2, 3);
-    for (const id of ["arrowstorm", "fallingstar"] as const) for (let rank = 1; rank <= 10; rank++) expect(jobCooldownOf(id, rank)).toBe(jobCooldownOf("arrowrain", 10));
-    expect(jobSkillNumbers("arrowstorm", 1)).toBe("45% damage a volley, up to 8, in 2.4 units, 5.5 units away, 12.4 s cooldown");
-    expect(jobSkillNumbers("fallingstar", 10)).toBe("600% damage in 2.0 units, 5.5 units away, lands after 0.8 s, 12.4 s cooldown");
+    expect(rainVolley(5, Infinity, "arrowstorm").share).toBeCloseTo(0.715, 9);
+    expect(jobRadius("arrowstorm", 5)).toBeCloseTo(3, 9);
+    expect(fallingStar(1)).toEqual({ share: 4.6444, radius: 1.6444, landsMs: 800 });
+    expect(fallingStar(5).share).toBeCloseTo(6.6, 9);
+    expect(fallingStar(5).radius).toBeCloseTo(2, 9);
+    for (const id of ["arrowstorm", "fallingstar"] as const) for (let rank = 1; rank <= 5; rank++) expect(jobCooldownOf(id, rank)).toBe(jobCooldownOf("arrowrain", 5));
+    expect(jobSkillNumbers("arrowstorm", 1)).toBe("52% damage a volley, up to 8, in 2.5 units, 5.5 units away, 11.1 s cooldown");
+    expect(jobSkillNumbers("fallingstar", 5)).toBe("660% damage in 2.0 units, 5.5 units away, lands after 0.8 s, 11.1 s cooldown");
   });
 });
 
 describe("balance", () => {
-  const today = sustainedDps("archer", 10);
+  const today = sustainedDps("archer", 5);
 
-  test("rank 1 of each upgrade beats rank 10 of its parent in one cast and over a fight, and each rank beats the last", () => {
+  test("rank 1 of each upgrade beats rank 5 of its parent in one cast and over a fight, and each rank beats the last", () => {
     for (const id of UPGRADES) {
       const from = upgradeFrom(id) as JobSkillId;
-      expect(oneCast(id, 1), id).toBeGreaterThan(oneCast(from, 10));
-      expect(sustainedDps("archer", 10, { id, rank: 1 }), id).toBeGreaterThan(today);
-      for (let rank = 2; rank <= 10; rank++) expect(sustainedDps("archer", 10, { id, rank })).toBeGreaterThan(sustainedDps("archer", 10, { id, rank: rank - 1 }));
+      expect(oneCast(id, 1), id).toBeGreaterThan(oneCast(from, 5));
+      expect(sustainedDps("archer", 5, { id, rank: 1 }), id).toBeGreaterThan(today);
+      for (let rank = 2; rank <= 5; rank++) expect(sustainedDps("archer", 5, { id, rank })).toBeGreaterThan(sustainedDps("archer", 5, { id, rank: rank - 1 }));
     }
   });
 
   test("a maxed Triple Shot lifts the Archer about 25%: within 3 points", () => {
-    const gain = sustainedDps("archer", 10, { id: "tripleshot", rank: 10 }) / today - 1;
+    const gain = sustainedDps("archer", 5, { id: "tripleshot", rank: 5 }) / today - 1;
     expect(gain).toBeGreaterThan(0.22);
     expect(gain).toBeLessThan(0.28);
     // Triple Shot is the main gain on one monster: no other upgrade, maxed, lifts the Archer as much.
-    const main = sustainedDps("archer", 10, { id: "tripleshot", rank: 10 });
-    for (const id of UPGRADES.filter((upgrade) => upgrade !== "tripleshot")) expect(sustainedDps("archer", 10, { id, rank: 10 }), id).toBeLessThan(main);
+    const main = sustainedDps("archer", 5, { id: "tripleshot", rank: 5 });
+    for (const id of UPGRADES.filter((upgrade) => upgrade !== "tripleshot")) expect(sustainedDps("archer", 5, { id, rank: 5 }), id).toBeLessThan(main);
   });
 
   test("the area upgrades gain less on one monster on purpose: Piercing Arrow less than Triple Shot at every rank", () => {
-    for (let rank = 1; rank <= 10; rank++) expect(sustainedDps("archer", 10, { id: "piercingarrow", rank })).toBeLessThan(sustainedDps("archer", 10, { id: "tripleshot", rank }));
-    // On a line of three, one Piercing Arrow at rank 10 (380% + 2 x 250%) outdoes a Triple Shot (3 x 148%).
-    expect(jobDamageShare("piercingarrow", 10) + 2 * jobSplashShare("piercingarrow", 10)).toBeGreaterThan(oneCast("tripleshot", 10));
+    for (let rank = 1; rank <= 5; rank++) expect(sustainedDps("archer", 5, { id: "piercingarrow", rank })).toBeLessThan(sustainedDps("archer", 5, { id: "tripleshot", rank }));
+    // On a line of three, one Piercing Arrow at rank 5 (418% + 2 x 275%) outdoes a Triple Shot (3 x 163%).
+    expect(jobDamageShare("piercingarrow", 5) + 2 * jobSplashShare("piercingarrow", 5)).toBeGreaterThan(oneCast("tripleshot", 5));
   });
 
-  test("the order holds: maxed, the Archer stays ahead of the maxed Mage, within 3%; today's order is unchanged", () => {
-    const archerMaxed = sustainedDps("archer", 10, { id: "tripleshot", rank: 10 });
-    const mageMaxed = sustainedDps("mage", 10, { id: "tripleclaw", rank: 10 });
+  test("the order holds: maxed, the Archer stays ahead of the maxed Mage, within 7% (3% before the rank-5 bonus of 17 Dec 2026); today's order is unchanged", () => {
+    const archerMaxed = sustainedDps("archer", 5, { id: "tripleshot", rank: 5 });
+    const mageMaxed = sustainedDps("mage", 5, { id: "tripleclaw", rank: 5 });
     expect(archerMaxed).toBeGreaterThan(mageMaxed);
-    expect(archerMaxed / mageMaxed - 1).toBeLessThan(0.03);
-    expect(sustainedDps("rogue", 10)).toBeGreaterThan(sustainedDps("warrior", 10));
-    expect(sustainedDps("warrior", 10)).toBeGreaterThan(today);
-    expect(today).toBeGreaterThan(sustainedDps("mage", 10));
+    expect(archerMaxed / mageMaxed - 1).toBeLessThan(0.07);
+    expect(sustainedDps("rogue", 5)).toBeGreaterThan(sustainedDps("warrior", 5));
+    expect(sustainedDps("warrior", 5)).toBeGreaterThan(today);
+    expect(today).toBeGreaterThan(sustainedDps("mage", 5));
   });
 });
 
 describe("Triple Shot in a map", () => {
-  test("three arrows at the monster in reach, 200 ms apart, each for 110%", () => {
+  test("three arrows at the monster in reach, 200 ms apart, each for 126% at rank 1", () => {
     const field = archer(taking("tripleshot"));
     const [slime] = monsters(field, [{ x: 0, z: 3 }]);
     press(field, "tripleshot");
@@ -205,7 +218,7 @@ describe("Triple Shot in a map", () => {
 });
 
 describe("Piercing Arrow in a map", () => {
-  test("one arrow through the line: the first takes 280%, each behind it 110%, one off the line nothing", () => {
+  test("one arrow through the line: the first takes 320%, each behind it 138% at rank 1, one off the line nothing", () => {
     const field = archer(taking("piercingarrow"));
     const [first, second, third, aside] = monsters(field, [{ x: 0, z: 2 }, { x: 0.3, z: 3.5 }, { x: -0.2, z: 5 }, { x: 2, z: 3 }]);
     press(field, "piercingarrow");
@@ -234,7 +247,7 @@ describe("Piercing Arrow in a map", () => {
 });
 
 describe("Pinning Shot in a map", () => {
-  test("you roll back 2.5 units and the arrow pins its target for 1.5 s: it doesn't move, then it can", () => {
+  test("you roll back 2.5 units and the arrow pins its target for 1.67 s at rank 1: it doesn't move, then it can", () => {
     const field = archer(taking("pinningshot"));
     const [slime] = monsters(field, [{ x: 0, z: 3 }]);
     press(field, "pinningshot");
@@ -242,7 +255,7 @@ describe("Pinning Shot in a map", () => {
     const hits = ofKind(run(field, 400), "hit");
     expect(hits).toMatchObject([{ skill: "pinningshot", monster: slime.id }]);
     const pinnedAt = hits[0].at;
-    expect(slime.pinnedUntil).toBe(pinnedAt + 1500);
+    expect(slime.pinnedUntil).toBe(pinnedAt + 1667);
     expect(slime.push).toBeNull();
     // It chases the Archer, but not while pinned.
     slime.chasing = "me";
@@ -258,7 +271,7 @@ describe("Pinning Shot in a map", () => {
   });
 
   test("a pinned monster isn't knocked back by other hits either, and still hurts whoever stands beside it", () => {
-    const field = archer(taking("pinningshot", 10));
+    const field = archer(taking("pinningshot", 5));
     const [slime] = monsters(field, [{ x: 0, z: 3 }]);
     press(field, "pinningshot");
     run(field, STEP_MS);
@@ -287,7 +300,7 @@ describe("Pinning Shot in a map", () => {
   });
 
   test("the pin keeps the time it began through later hits, and both go when it runs out", () => {
-    const field = archer(taking("pinningshot", 10));
+    const field = archer(taking("pinningshot", 5));
     const [slime] = monsters(field, [{ x: 0, z: 3 }]);
     press(field, "pinningshot");
     run(field, STEP_MS);
@@ -305,7 +318,7 @@ describe("Pinning Shot in a map", () => {
   });
 
   test("a boss takes the hit and is never pinned", () => {
-    const field = archer(taking("pinningshot", 10));
+    const field = archer(taking("pinningshot", 5));
     const [boss] = monsters(field, [{ x: 0, z: 3 }], "giant-snail", { nextStompAt: Infinity });
     press(field, "pinningshot");
     run(field, STEP_MS);
@@ -345,18 +358,18 @@ describe("Scatter Shot in a map", () => {
 });
 
 describe("Arrow Storm in a map", () => {
-  test("a full hold rains eight volleys on the spot, 2.4 units wide, reaching what an Arrow Rain's circle wouldn't", () => {
+  test("a full hold rains eight volleys on the spot, 2.47 units wide at rank 1, reaching what an Arrow Rain's circle at rank 5 wouldn't", () => {
     const field = archer(taking("arrowstorm"));
     const [middle, wide] = monsters(field, [{ x: 0, z: 4 }, { x: 2.2, z: 4 }]);
     const cast = ofKind(holdAndLetGo(field, "arrowstorm", 1500, { x: 0, z: 4 }), "cast");
-    expect(cast).toMatchObject([{ skill: "arrowstorm", spot: { x: 0, z: 4 }, size: 2.4 }]);
+    expect(cast).toMatchObject([{ skill: "arrowstorm", spot: { x: 0, z: 4 }, size: 2.4667 }]);
     const hits = ofKind(run(field, 4000), "hit");
     expect(hits.filter((hit) => hit.monster === middle.id)).toHaveLength(8);
     // The one on the edge is in it from the first volley (the volleys push it about, out and back in).
     expect(hits[0].at).toBe(hits[1].at);
     expect(hits.filter((hit) => hit.monster === wide.id).length).toBeGreaterThan(4);
     expect(hits.every((hit) => hit.skill === "arrowstorm")).toBe(true);
-    expect(jobRadius("arrowrain", 10)).toBeLessThan(2.2);
+    expect(jobRadius("arrowrain", 5)).toBeLessThan(2.2);
   });
 
   test("a short hold is a short storm", () => {
@@ -368,11 +381,11 @@ describe("Arrow Storm in a map", () => {
 });
 
 describe("Falling Star in a map", () => {
-  test("one great arrow lands 0.8 s after you let go, on every monster within 1.6 units of the mark, and nothing before", () => {
+  test("one great arrow lands 0.8 s after you let go, on every monster within 1.64 units of the mark at rank 1, and nothing before", () => {
     const field = archer(taking("fallingstar"));
     const [middle, edge, out] = monsters(field, [{ x: 0, z: 4 }, { x: 1.4, z: 4 }, { x: 0, z: 6 }]);
     const cast = ofKind(holdAndLetGo(field, "fallingstar", 350, { x: 0, z: 4 }), "cast");
-    expect(cast).toMatchObject([{ skill: "fallingstar", spot: { x: 0, z: 4 }, size: 1.6, lasts: 800 }]);
+    expect(cast).toMatchObject([{ skill: "fallingstar", spot: { x: 0, z: 4 }, size: 1.6444, lasts: 800 }]);
     const was = { ...middle };
     expect(ofKind(run(field, 700), "hit")).toHaveLength(0);
     const hits = ofKind(run(field, 200), "hit");

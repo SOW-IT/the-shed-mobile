@@ -27,9 +27,9 @@ const SHOT_STEPS = 30;
 const CLEAR = "rgba(0, 0, 0, 0)";
 const RANK_ONE = {
   basic: /115% damage, 5\.5 units away, 7% critical hits for 150%, every 1\.5 s/,
-  doubleshot: /2 x 130% damage, 5\.5 units away, 7\.8 s cooldown/,
-  rollshot: /90% damage, 5\.5 units away, 10\.4 s cooldown/,
-  arrowrain: /40% damage a volley, up to 6, 5\.5 units away, 18\.2 s cooldown/,
+  doubleshot: /2 x 131% damage, 5\.5 units away, 7\.5 s cooldown/,
+  rollshot: /93% damage, 5\.5 units away, 10 s cooldown/,
+  arrowrain: /42% damage a volley, up to 6, 5\.5 units away, 17\.6 s cooldown/,
 };
 
 mkdirSync(OUT, { recursive: true });

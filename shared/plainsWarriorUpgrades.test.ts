@@ -15,6 +15,7 @@ import {
   isGuardSkill,
   isHeldSwing,
   isRushSkill,
+  JOB_SKILL_MAX,
   jobCooldownOf,
   jobDamageShare,
   jobDistance,
@@ -34,7 +35,7 @@ import {
 const T0 = 1_000_000;
 const UPGRADES = ["crushingblow", "whirlwind", "stunningcharge", "trample", "fortress", "warcry"] as const;
 const DAMAGING = ["crushingblow", "whirlwind", "stunningcharge", "trample"] as const;
-const taking = (id: JobSkillId, level = 1): LearnedJobSkills => [{ id: upgradeFrom(id) ?? id, level: 10 }, { id, level }];
+const taking = (id: JobSkillId, level = 1): LearnedJobSkills => [{ id: upgradeFrom(id) ?? id, level: JOB_SKILL_MAX }, { id, level }];
 
 const warrior = (learned: LearnedJobSkills, level = 20) => {
   const field = newField("forest1", T0, 11);
@@ -90,47 +91,57 @@ describe("which skills are the Warrior's upgrades", () => {
   });
 });
 
-describe("the numbers Daniel decided (8 Dec; rank 1 are his)", () => {
-  test("Crushing Blow: up to 440% at 10.4 s, to 630% at 9.5 s; Whirlwind: up to 350% within 3.0 units, to 480% within 3.6 (both 0.1 s less a rank)", () => {
-    expect([1, 2, 5, 10].map((rank) => jobCooldownOf("crushingblow", rank))).toEqual([10400, 10300, 10000, 9500]);
-    expect([1, 10].map((rank) => jobCooldownOf("whirlwind", rank))).toEqual([10400, 9500]);
-    expect(jobSkillNumbers("crushingblow", 1)).toBe("Up to 440% damage on one monster, 10.4 s cooldown");
-    expect(jobSkillNumbers("crushingblow", 10)).toBe("Up to 630% damage on one monster, 9.5 s cooldown");
-    expect(jobSkillNumbers("whirlwind", 1)).toBe("Up to 350% damage all round you in 3.0 units, 10.4 s cooldown");
-    expect(jobSkillNumbers("whirlwind", 10)).toBe("Up to 480% damage all round you in 3.6 units, 9.5 s cooldown");
+describe("the numbers Daniel decided (8 Dec; his rank 1 is old rank 1, before ranks went to 5)", () => {
+  test("Crushing Blow: up to 507% at 9.3 s at rank 1 (old rank 2, with an upgrade's 10%), to 693% at 8.6 s at rank 5; Whirlwind: up to 401% within 3.1 units, to 528% within 3.6", () => {
+    expect(jobSkillRow("crushingblow").damage?.[0]).toBe(4.4);
+    expect(jobSkillRow("whirlwind").damage?.[0]).toBe(3.5);
+    expect(jobSkillRow("whirlwind").radius?.[0]).toBe(3);
+    expect([1, 2, 3, 4, 5].map((rank) => jobCooldownOf("crushingblow", rank))).toEqual([9300, 9100, 8900, 8700, 8600]);
+    expect([1, 5].map((rank) => jobCooldownOf("whirlwind", rank))).toEqual([9300, 8600]);
+    expect(jobSkillNumbers("crushingblow", 1)).toBe("Up to 507% damage on one monster, 9.3 s cooldown");
+    expect(jobSkillNumbers("crushingblow", 5)).toBe("Up to 693% damage on one monster, 8.6 s cooldown");
+    expect(jobSkillNumbers("whirlwind", 1)).toBe("Up to 401% damage all round you in 3.1 units, 9.3 s cooldown");
+    expect(jobSkillNumbers("whirlwind", 5)).toBe("Up to 528% damage all round you in 3.6 units, 8.6 s cooldown");
     // The hold grows them as it grows Cleave: 60% of the blow at the shortest, and Whirlwind's circle from 1.8 units.
-    expect(heldSwing("crushingblow", 1, 300)).toEqual({ reach: 2.8, share: 2.64 });
-    expect(heldSwing("whirlwind", 1, 300)).toEqual({ reach: 1.8, share: 2.1 });
+    expect(heldSwing("crushingblow", 1, 300)).toEqual({ reach: 2.8, share: 3.0433 });
+    expect(heldSwing("whirlwind", 1, 300)).toEqual({ reach: 1.8, share: 2.4053 });
   });
 
-  test("Stunning Charge: 280% and stunned 1.5 s, to 400% and 3 s; Trample: 260% along 4 units, to 360% along 5; at Charge's rank-10 cooldown", () => {
-    expect(dazeMsOf(1)).toBe(1500);
-    expect(dazeMsOf(10)).toBe(3000);
-    expect(jobSkillNumbers("stunningcharge", 1)).toBe("280% damage, stunned 1.5 s, 8.2 s cooldown");
-    expect(jobSkillNumbers("stunningcharge", 10)).toBe("400% damage, stunned 3 s, 8.2 s cooldown");
-    expect(jobSkillNumbers("trample", 1)).toBe("260% damage to every monster along 4.0 units, 8.2 s cooldown");
-    expect(jobSkillNumbers("trample", 10)).toBe("360% damage to every monster along 5.0 units, 8.2 s cooldown");
-    for (const id of ["stunningcharge", "trample"] as const) for (let rank = 1; rank <= 10; rank++) expect(jobCooldownOf(id, rank)).toBe(jobCooldownOf("rush", 10));
+  test("Stunning Charge: 323% and stunned 1.67 s at rank 1 (old rank 2, with an upgrade's 10%), to 440% and 3 s; Trample: 298% along 4.1 units, to 396% along 5; at Charge's rank-5 cooldown", () => {
+    expect(jobSkillRow("stunningcharge").damage?.[0]).toBe(2.8);
+    expect(jobSkillRow("stunningcharge").dazeMs?.[0]).toBe(1500);
+    expect(jobSkillRow("trample").damage?.[0]).toBe(2.6);
+    expect(jobSkillRow("trample").distance?.[0]).toBe(4);
+    expect([1, 2, 3, 4, 5].map(dazeMsOf)).toEqual([1667, 2000, 2333, 2667, 3000]);
+    expect(jobSkillNumbers("stunningcharge", 1)).toBe("323% damage, stunned 1.67 s, 7.4 s cooldown");
+    expect(jobSkillNumbers("stunningcharge", 5)).toBe("440% damage, stunned 3 s, 7.4 s cooldown");
+    expect(jobSkillNumbers("trample", 1)).toBe("298% damage to every monster along 4.1 units, 7.4 s cooldown");
+    expect(jobSkillNumbers("trample", 5)).toBe("396% damage to every monster along 5.0 units, 7.4 s cooldown");
+    for (const id of ["stunningcharge", "trample"] as const) for (let rank = 1; rank <= 5; rank++) expect(jobCooldownOf(id, rank)).toBe(jobCooldownOf("rush", 5));
   });
 
-  test("Fortress: 45% less for 9 s, to 60% for 14 s, nothing knocks you back; War Cry: you 42% and others 25% within 3 units for 9 s, to 55%, 40%, 4 units and 12 s; at Iron Wall's rank-10 cooldown", () => {
-    expect(guardOf("fortress", 1)).toEqual({ cut: 0.45, ms: 9000, steady: true, others: 0, radius: 0 });
-    expect(guardOf("fortress", 10)).toMatchObject({ cut: 0.6, ms: 14000, steady: true });
-    expect(guardOf("warcry", 1)).toEqual({ cut: 0.42, ms: 9000, steady: false, others: 0.25, radius: 3 });
-    expect(guardOf("warcry", 10)).toMatchObject({ cut: 0.55, ms: 12000, others: 0.4, radius: 4 });
-    expect(jobSkillNumbers("fortress", 1)).toBe("45% less damage for 9 s, nothing knocks you back, 20.2 s cooldown");
-    expect(jobSkillNumbers("warcry", 10)).toBe("55% less damage for you and 40% for every player within 4.0 units for 12 s, and the monsters there turn on you, 20.2 s cooldown");
-    for (const id of ["fortress", "warcry"] as const) for (let rank = 1; rank <= 10; rank++) expect(jobCooldownOf(id, rank)).toBe(jobCooldownOf("ironwall", 10));
+  test("Fortress: 51% less for 10.5 s at rank 1 (old rank 2, with an upgrade's 10%), to 66% for 15.4 s, nothing knocks you back; War Cry: you 48% and others 29% within 3.1 units for 10.3 s, to 61%, 44%, 4 units and 13.2 s; at Iron Wall's rank-5 cooldown", () => {
+    expect(jobSkillRow("fortress").cut?.[0]).toBe(0.45);
+    expect(jobSkillRow("fortress").wallMs?.[0]).toBe(9000);
+    expect(jobSkillRow("warcry").cut?.[0]).toBe(0.42);
+    expect(jobSkillRow("warcry").othersCut?.[0]).toBe(0.25);
+    expect(guardOf("fortress", 1)).toEqual({ cut: 0.5134, ms: 10511, steady: true, others: 0, radius: 0 });
+    expect(guardOf("fortress", 5)).toMatchObject({ cut: 0.66, ms: 15400, steady: true });
+    expect(guardOf("warcry", 1)).toEqual({ cut: 0.4778, ms: 10267, steady: false, others: 0.2934, radius: 3.1111 });
+    expect(guardOf("warcry", 5)).toMatchObject({ cut: 0.605, ms: 13200, others: 0.44, radius: 4 });
+    expect(jobSkillNumbers("fortress", 1)).toBe("51% less damage for 10.511 s, nothing knocks you back, 18.1 s cooldown");
+    expect(jobSkillNumbers("warcry", 5)).toBe("61% less damage for you and 44% for every player within 4.0 units for 13.2 s, and the monsters there turn on you, 18.1 s cooldown");
+    for (const id of ["fortress", "warcry"] as const) for (let rank = 1; rank <= 5; rank++) expect(jobCooldownOf(id, rank)).toBe(jobCooldownOf("ironwall", 5));
   });
 });
 
 /**
- * How long a party of two stands in a pack, for the rule "at rank 10 in The
+ * How long a party of two stands in a pack, for the rule "at the top rank in The
  * Highlands 3 a party of two stands in a pack about twice as long as with
- * today's rank-10 Iron Wall". A model, as the Mage's is (plainsMageUpgrades
+ * Iron Wall at its top rank" (rank 10 when Daniel set it, 5 since). A model, as the Mage's is (plainsMageUpgrades
  * .test.ts): a Warrior and a Mage, both Lv. 27 in gilded armour, in the map's
  * mix of two hawks to a bull, bumped once each every `everyMs`, half a beat
- * apart. The Mage casts today's Group Heal at rank 10 whenever it is ready and
+ * apart. The Mage casts today's Group Heal at rank 5 whenever it is ready and
  * someone is down a third, and the Warrior casts their guard whenever it is
  * ready. While the Warrior holds the pack (`hold`, or a War Cry's taunt), every
  * bump lands on them. The party stands until its first member falls.
@@ -147,7 +158,7 @@ const stands = (guard: { id: "ironwall" | "fortress" | "warcry"; rank: number },
   const hp = { ...top };
   const walls: Record<"warrior" | "mage", { until: number; cut: number } | null> = { warrior: null, mage: null };
   const hit = packHit();
-  const heal = healCircle(10, Infinity);
+  const heal = healCircle(5, Infinity);
   const guarded = guardOf(guard.id, guard.rank);
   let guardAt = 0;
   let tauntUntil = 0;
@@ -177,59 +188,60 @@ const stands = (guard: { id: "ironwall" | "fortress" | "warcry"; rank: number },
     if (now >= healAt && hurt) {
       const lands = now + (jobSkillRow("groupheal").fullMs ?? 0);
       due.push(lands);
-      healAt = lands + jobCooldownOf("groupheal", 10);
+      healAt = lands + jobCooldownOf("groupheal", 5);
     }
   }
   return Infinity;
 };
 
 describe("balance", () => {
-  const today = sustainedDps("warrior", 10);
+  const today = sustainedDps("warrior", JOB_SKILL_MAX);
 
-  test("rank 1 of each damaging upgrade beats rank 10 of its parent in one cast and over a fight, and each rank beats the last", () => {
+  test("rank 1 of each damaging upgrade beats rank 5 of its parent in one cast and over a fight, and each rank beats the last", () => {
     for (const id of DAMAGING) {
       const from = upgradeFrom(id) as JobSkillId;
-      expect(oneCast(id, 1), id).toBeGreaterThan(oneCast(from, 10));
-      expect(sustainedDps("warrior", 10, { id, rank: 1 }), id).toBeGreaterThan(today);
-      for (let rank = 2; rank <= 10; rank++) expect(sustainedDps("warrior", 10, { id, rank })).toBeGreaterThan(sustainedDps("warrior", 10, { id, rank: rank - 1 }));
+      expect(oneCast(id, 1), id).toBeGreaterThan(oneCast(from, 5));
+      expect(sustainedDps("warrior", 5, { id, rank: 1 }), id).toBeGreaterThan(today);
+      for (let rank = 2; rank <= 5; rank++) expect(sustainedDps("warrior", 5, { id, rank })).toBeGreaterThan(sustainedDps("warrior", 5, { id, rank: rank - 1 }));
     }
   });
 
   test("a maxed Crushing Blow lifts the Warrior about 18% (Daniel: the Warrior needn't rise as much): within 3 points", () => {
-    const gain = sustainedDps("warrior", 10, { id: "crushingblow", rank: 10 }) / today - 1;
+    const gain = sustainedDps("warrior", 5, { id: "crushingblow", rank: 5 }) / today - 1;
     expect(gain).toBeGreaterThan(0.15);
     expect(gain).toBeLessThan(0.21);
     // Crushing Blow is the main gain on one monster: the area upgrades gain less there, on purpose.
-    const main = sustainedDps("warrior", 10, { id: "crushingblow", rank: 10 });
-    for (const id of DAMAGING.filter((upgrade) => upgrade !== "crushingblow")) expect(sustainedDps("warrior", 10, { id, rank: 10 }), id).toBeLessThan(main);
+    const main = sustainedDps("warrior", 5, { id: "crushingblow", rank: 5 });
+    for (const id of DAMAGING.filter((upgrade) => upgrade !== "crushingblow")) expect(sustainedDps("warrior", 5, { id, rank: 5 }), id).toBeLessThan(main);
   });
 
-  test("the order holds with every class's main upgrade maxed: Rogue, then the Warrior about 10% ahead of the Archer, the Mage and Archer close", () => {
+  test("the order holds with every class's main upgrade maxed: Rogue, then the Warrior ahead of the Archer, the Mage and Archer close", () => {
     const maxed = {
-      rogue: sustainedDps("rogue", 10, { id: "triplestab", rank: 10 }),
-      warrior: sustainedDps("warrior", 10, { id: "crushingblow", rank: 10 }),
-      archer: sustainedDps("archer", 10, { id: "tripleshot", rank: 10 }),
-      mage: sustainedDps("mage", 10, { id: "tripleclaw", rank: 10 }),
+      rogue: sustainedDps("rogue", 5, { id: "triplestab", rank: 5 }),
+      warrior: sustainedDps("warrior", 5, { id: "crushingblow", rank: 5 }),
+      archer: sustainedDps("archer", 5, { id: "tripleshot", rank: 5 }),
+      mage: sustainedDps("mage", 5, { id: "tripleclaw", rank: 5 }),
     };
     expect(maxed.rogue).toBeGreaterThan(maxed.warrior);
     expect(maxed.warrior).toBeGreaterThan(maxed.archer);
     expect(maxed.archer).toBeGreaterThan(maxed.mage);
     const lead = maxed.warrior / maxed.archer - 1;
-    expect(lead).toBeGreaterThan(0.07);
+    // About 10% before the rank-5 bonus (17 Dec 2026), which lifts the Archer most: about 3% now.
+    expect(lead).toBeGreaterThan(0.02);
     expect(lead).toBeLessThan(0.13);
-    expect(maxed.archer / maxed.mage - 1).toBeLessThan(0.05);
+    expect(maxed.archer / maxed.mage - 1).toBeLessThan(0.07);
     // Today's order is unchanged.
-    expect(sustainedDps("rogue", 10)).toBeGreaterThan(today);
-    expect(today).toBeGreaterThan(sustainedDps("archer", 10));
+    expect(sustainedDps("rogue", 5)).toBeGreaterThan(today);
+    expect(today).toBeGreaterThan(sustainedDps("archer", 5));
   });
 
-  test("Iron Wall's upgrades guard more at rank 1 than Iron Wall at rank 10, for longer", () => {
+  test("Iron Wall's upgrades guard more at rank 1 than Iron Wall at rank 5, for longer", () => {
     for (const id of ["fortress", "warcry"] as const) {
-      expect(guardOf(id, 1).cut).toBeGreaterThan(guardOf("ironwall", 10).cut);
-      expect(guardOf(id, 1).ms).toBeGreaterThan(guardOf("ironwall", 10).ms);
+      expect(guardOf(id, 1).cut).toBeGreaterThan(guardOf("ironwall", 5).cut);
+      expect(guardOf(id, 1).ms).toBeGreaterThan(guardOf("ironwall", 5).ms);
     }
     // Fortress is the biggest guard, at every rank.
-    for (let rank = 1; rank <= 10; rank++) expect(guardOf("fortress", rank).cut).toBeGreaterThan(guardOf("warcry", rank).cut);
+    for (let rank = 1; rank <= 5; rank++) expect(guardOf("fortress", rank).cut).toBeGreaterThan(guardOf("warcry", rank).cut);
   });
 
   test("the pack's bump in The Highlands 3 on a Lv. 27 in gilded armour is 37 HP", () => {
@@ -237,20 +249,21 @@ describe("balance", () => {
     expect(maxHp(PARTY_LEVEL, "warrior")).toBe(388);
   });
 
-  test("at rank 10 the party stands about twice as long in a Highlands 3 pack as with Iron Wall at rank 10", () => {
+  test("at rank 5 the party stands two to three times as long in a Highlands 3 pack as with Iron Wall at rank 5", () => {
     // Fortress is the Warrior's alone: the Warrior holds the pack. War Cry guards both, and turns the pack on the Warrior.
-    const holding = stands({ id: "ironwall", rank: 10 }, 2500, true);
-    const split = stands({ id: "ironwall", rank: 10 }, 2500, false);
-    const fortress = stands({ id: "fortress", rank: 10 }, 2500, true) / holding;
-    const warCry = stands({ id: "warcry", rank: 10 }, 2500, false) / split;
+    const holding = stands({ id: "ironwall", rank: 5 }, 2500, true);
+    const split = stands({ id: "ironwall", rank: 5 }, 2500, false);
+    const fortress = stands({ id: "fortress", rank: 5 }, 2500, true) / holding;
+    const warCry = stands({ id: "warcry", rank: 5 }, 2500, false) / split;
+    // About twice before the rank-5 bonus (17 Dec 2026): 10% more guard, 10% more often, stretch it to about 3.
     for (const ratio of [fortress, warCry]) {
       expect(ratio).toBeGreaterThan(1.6);
-      expect(ratio).toBeLessThan(2.6);
+      expect(ratio).toBeLessThan(3.3);
     }
-    // Rank 1 keeps them up at least as long as Iron Wall at rank 10.
+    // Rank 1 keeps them up at least as long as Iron Wall at rank 5.
     expect(stands({ id: "fortress", rank: 1 }, 2500, true)).toBeGreaterThanOrEqual(holding);
     expect(stands({ id: "warcry", rank: 1 }, 2500, false)).toBeGreaterThanOrEqual(split);
-    for (let rank = 2; rank <= 10; rank++) expect(stands({ id: "fortress", rank }, 2500, true)).toBeGreaterThanOrEqual(stands({ id: "fortress", rank: rank - 1 }, 2500, true));
+    for (let rank = 2; rank <= 5; rank++) expect(stands({ id: "fortress", rank }, 2500, true)).toBeGreaterThanOrEqual(stands({ id: "fortress", rank: rank - 1 }, 2500, true));
   });
 });
 
@@ -268,7 +281,7 @@ describe("Crushing Blow in a map", () => {
       expect([near.hp, behind.hp]).toEqual([5000, 5000]);
       return { damage: hits[0].damage, full: jobSkillRoll(field.fighters.me, was, "crushingblow", 1, 1) };
     };
-    // At the longest hold the blow is the full 440% roll (or its critical hit); at the shortest, 60% of that.
+    // At the longest hold the blow is the full 507% roll (or its critical hit); at the shortest, 60% of that.
     const long = blow(1200);
     expect([long.full, Math.round(long.full * JOBS.warrior.critMultiplier)]).toContain(long.damage);
     expect(blow(300).damage).toBeLessThan(long.damage);
@@ -288,7 +301,7 @@ describe("Whirlwind in a map", () => {
     const field = warrior(taking("whirlwind"));
     const [front, back, side, out] = monsters(field, [{ x: 0, z: 2 }, { x: 0, z: -2.5 }, { x: 2.8, z: 0 }, { x: 0, z: 3.3 }]);
     const events = [...holdAndLetGo(field, "whirlwind", 1200), ...run(field, 500)];
-    expect(ofKind(events, "cast")).toMatchObject([{ skill: "whirlwind", size: 3 }]);
+    expect(ofKind(events, "cast")).toMatchObject([{ skill: "whirlwind", size: 3.0667 }]);
     const hits = ofKind(events, "hit");
     expect(hits.map((hit) => hit.monster).sort()).toEqual([front.id, back.id, side.id]);
     expect(hits.every((hit) => hit.skill === "whirlwind")).toBe(true);
@@ -305,7 +318,7 @@ describe("Whirlwind in a map", () => {
 });
 
 describe("Stunning Charge in a map", () => {
-  test("rush into the first monster: it alone is hit, and it can't move or hurt anyone it touches for 1.5 s", () => {
+  test("rush into the first monster: it alone is hit, and it can't move or hurt anyone it touches for 1.67 s", () => {
     const field = warrior(taking("stunningcharge"));
     const [first, beside] = monsters(field, [{ x: 0, z: 1.5 }, { x: 0.8, z: 1.3 }], "slime", { chasing: "me", restUntil: 0 });
     press(field, "stunningcharge");
@@ -314,7 +327,7 @@ describe("Stunning Charge in a map", () => {
     expect(cast).toMatchObject([{ skill: "stunningcharge", target: first.id }]);
     expect(ofKind(events, "hit").map((hit) => hit.monster)).toEqual([first.id]);
     expect(beside.hp).toBe(5000);
-    expect(first.dazedUntil).toBe(cast[0].at + 1500);
+    expect(first.dazedUntil).toBe(cast[0].at + 1667);
     // Stand right against it: no bump while it is stunned.
     run(field, 600);
     const me = field.fighters.me;
@@ -327,7 +340,7 @@ describe("Stunning Charge in a map", () => {
   });
 
   test("a boss takes the hit and is never stunned", () => {
-    const field = warrior(taking("stunningcharge", 10));
+    const field = warrior(taking("stunningcharge", 5));
     const [boss] = monsters(field, [{ x: 0, z: 1.5 }], "giant-snail", { nextStompAt: Infinity });
     press(field, "stunningcharge");
     expect(ofKind(run(field, STEP_MS), "hit")).toMatchObject([{ monster: boss.id, skill: "stunningcharge" }]);
@@ -344,19 +357,19 @@ describe("Stunning Charge in a map", () => {
 });
 
 describe("Trample in a map", () => {
-  test("rush 4 units on, right through the pack: every monster on the way is hit once, none off it, and no bump hurts", () => {
+  test("rush 4.1 units on, right through the pack: every monster on the way is hit once, none off it, and no bump hurts", () => {
     const field = warrior(taking("trample"));
     const [a, b, c, off, past] = monsters(field, [{ x: 0, z: 1 }, { x: 0.6, z: 2.2 }, { x: -0.5, z: 3.6 }, { x: 2.5, z: 2 }, { x: 0, z: 6.5 }]);
     press(field, "trample");
     const events = [...run(field, STEP_MS), ...run(field, 600)];
-    expect(ofKind(events, "cast")).toMatchObject([{ skill: "trample", to: { x: 0, z: 4 } }]);
+    expect(ofKind(events, "cast")).toMatchObject([{ skill: "trample", to: { x: 0, z: 4.1111 } }]);
     const hits = ofKind(events, "hit");
     expect(hits.map((hit) => hit.monster).sort()).toEqual([a.id, b.id, c.id]);
     expect(hits.every((hit) => hit.skill === "trample")).toBe(true);
     expect([off.hp, past.hp]).toEqual([5000, 5000]);
-    expect(field.fighters.me.z).toBeCloseTo(4, 5);
+    expect(field.fighters.me.z).toBeCloseTo(4.1111, 5);
     expect(ofKind(events, "hurt")).toEqual([]);
-    expect(jobDistance("trample", 10)).toBeCloseTo(5, 3);
+    expect(jobDistance("trample", 5)).toBeCloseTo(5, 3);
   });
 });
 
@@ -391,7 +404,7 @@ describe("Trample's run (CodeRabbit on #867)", () => {
 
   test("the way is 1 unit wide all along, its end too: no more, measured to the way itself", () => {
     const field = warrior(taking("trample"));
-    // The run is from (0, 0) to (0, 4).
+    // The run is from (0, 0) to (0, 4.11).
     const [wide, inside] = monsters(field, [{ x: 1, z: 4.8 }, { x: 0.6, z: 4.6 }]);
     press(field, "trample");
     const hits = ofKind([...run(field, STEP_MS), ...run(field, 600)], "hit");
@@ -401,14 +414,14 @@ describe("Trample's run (CodeRabbit on #867)", () => {
 });
 
 describe("Fortress in a map", () => {
-  test("the guard cuts every bump by 45%, and nothing knocks the Warrior back while it lasts", () => {
+  test("the guard cuts every bump by 51%, and nothing knocks the Warrior back while it lasts", () => {
     const field = warrior(taking("fortress"));
     monsters(field, []);
     press(field, "fortress");
     const cast = ofKind(run(field, STEP_MS), "cast");
-    expect(cast).toMatchObject([{ skill: "fortress", lasts: 9000 }]);
+    expect(cast).toMatchObject([{ skill: "fortress", lasts: 10511 }]);
     const me = field.fighters.me;
-    expect(me.wall).toEqual({ until: cast[0].at + 9000, cut: 0.45, steady: true });
+    expect(me.wall).toEqual({ until: cast[0].at + 10511, cut: 0.5134, steady: true });
     me.hp = 300;
     monsters(field, [{ x: 0, z: 0.2 }]);
     const hurt = ofKind(run(field, STEP_MS), "hurt");
@@ -418,7 +431,7 @@ describe("Fortress in a map", () => {
   });
 
   test("Iron Wall still lets a bump knock you back", () => {
-    const field = warrior([{ id: "ironwall", level: 10 }]);
+    const field = warrior([{ id: "ironwall", level: 5 }]);
     monsters(field, []);
     press(field, "ironwall");
     run(field, STEP_MS);
@@ -436,15 +449,15 @@ describe("War Cry in a map", () => {
     return field;
   };
 
-  test("you and every player within 3 units are guarded; those further aren't", () => {
+  test("you and every player within 3.1 units are guarded; those further aren't", () => {
     const field = withMates();
     monsters(field, []);
     press(field, "warcry");
     const cast = ofKind(run(field, STEP_MS), "cast");
-    expect(cast).toMatchObject([{ skill: "warcry", lasts: 9000, size: 3 }]);
-    const until = cast[0].at + 9000;
-    expect(field.fighters.me.wall).toEqual({ until, cut: 0.42 });
-    expect(field.fighters.near.wall).toEqual({ until, cut: 0.25 });
+    expect(cast).toMatchObject([{ skill: "warcry", lasts: 10267, size: 3.1111 }]);
+    const until = cast[0].at + 10267;
+    expect(field.fighters.me.wall).toEqual({ until, cut: 0.4778 });
+    expect(field.fighters.near.wall).toEqual({ until, cut: 0.2934 });
     expect(field.fighters.far.wall).toBeNull();
   });
 
@@ -465,7 +478,7 @@ describe("War Cry in a map", () => {
     press(field, "warcry");
     const cast = ofKind(run(field, STEP_MS), "cast")[0];
     expect([slime.chasing, boss.chasing, out.chasing]).toEqual(["me", "me", "near"]);
-    expect(slime.taunt).toEqual({ fighter: "me", until: cast.at + 9000 });
+    expect(slime.taunt).toEqual({ fighter: "me", until: cast.at + 10267 });
     // The Mage hits it: it stays on the Warrior.
     field.fighters.near.x = slime.x;
     field.fighters.near.z = slime.z - 1;
@@ -475,12 +488,12 @@ describe("War Cry in a map", () => {
     field.fighters.near.input.attack = false;
     expect(hits.length).toBeGreaterThan(0);
     expect(slime.chasing).toBe("me");
-    run(field, 7200);
+    run(field, 8400);
     expect(slime.taunt).toBeUndefined();
   });
 
   test("a monster held by the cry chases the Warrior however far they run, until the cry is over (CodeRabbit on #867)", () => {
-    const field = warrior(taking("warcry", 10));
+    const field = warrior(taking("warcry", 5));
     const [slime] = monsters(field, [{ x: 1, z: 1 }], "slime", { chasing: null, restUntil: 0 });
     press(field, "warcry");
     run(field, STEP_MS);

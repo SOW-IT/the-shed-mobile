@@ -1,4 +1,4 @@
-// Upgrades: the two stronger skills a class skill opens at rank 10 (Daniel,
+// Upgrades: the two stronger skills a class skill opens at its top rank (Daniel,
 // 8 Dec 2026; docs/plains/DESIGN.md "Plan: upgrades", docs/adr/0026). This PR
 // has the Mage's first pair, Triple Claw and Fireball, from Twin Claw.
 import { describe, expect, test } from "vitest";
@@ -35,7 +35,9 @@ import {
 } from "./plainsJobs";
 
 const T0 = 1_000_000;
-const MAXED: LearnedJobSkills = [{ id: "twinclaw", level: 10 }];
+const MAXED: LearnedJobSkills = [{ id: "twinclaw", level: JOB_SKILL_MAX }];
+/** Twin Claw at its top rank as the saved lists from before ranks went to 5 have it. */
+const OLD_MAXED: LearnedJobSkills = [{ id: "twinclaw", level: 10 }];
 const TRIPLE: LearnedJobSkills = [...MAXED, { id: "tripleclaw", level: 1 }];
 
 const mage = (learned: LearnedJobSkills, level = 20) => {
@@ -71,8 +73,9 @@ describe("which skills are upgrades", () => {
     }
   });
 
-  test("an upgrade is locked until its skill is at rank 10, then open, then one is taken and the other closed for good", () => {
-    expect(upgradeState([{ id: "twinclaw", level: 9 }], "tripleclaw")).toBe("locked");
+  test("an upgrade is locked until its skill is at rank 5, then open, then one is taken and the other closed for good", () => {
+    expect(JOB_SKILL_MAX).toBe(5);
+    expect(upgradeState([{ id: "twinclaw", level: 4 }], "tripleclaw")).toBe("locked");
     expect(upgradeState([], "fireball")).toBe("locked");
     expect(upgradeState(MAXED, "tripleclaw")).toBe("open");
     expect(upgradeState(MAXED, "fireball")).toBe("open");
@@ -82,85 +85,93 @@ describe("which skills are upgrades", () => {
   });
 
   test("taking an upgrade costs a class point, as does each rank after; the other of the pair can never be raised", () => {
-    // Lv. 17 has 10 points, all in Twin Claw: nothing left to take an upgrade with.
-    expect(jobPoints(17)).toBe(10);
-    expect(canRaiseJobSkill(17, "mage", MAXED, "tripleclaw")).toBe(false);
-    expect(canRaiseJobSkill(18, "mage", MAXED, "tripleclaw")).toBe(true);
-    expect(canRaiseJobSkill(18, "mage", MAXED, "fireball")).toBe(true);
-    expect(canRaiseJobSkill(30, "mage", [{ id: "twinclaw", level: 9 }], "tripleclaw")).toBe(false);
-    expect(canRaiseJobSkill(18, "warrior", MAXED, "tripleclaw")).toBe(false);
+    // Lv. 12 has 5 points, all in Twin Claw: nothing left to take an upgrade with.
+    expect(jobPoints(12)).toBe(5);
+    expect(canRaiseJobSkill(12, "mage", MAXED, "tripleclaw")).toBe(false);
+    expect(canRaiseJobSkill(13, "mage", MAXED, "tripleclaw")).toBe(true);
+    expect(canRaiseJobSkill(13, "mage", MAXED, "fireball")).toBe(true);
+    expect(canRaiseJobSkill(30, "mage", [{ id: "twinclaw", level: 4 }], "tripleclaw")).toBe(false);
+    expect(canRaiseJobSkill(13, "warrior", MAXED, "tripleclaw")).toBe(false);
     const taken = raisedJobSkill(MAXED, "tripleclaw");
     expect(taken).toEqual(TRIPLE);
-    expect(jobPointsSpent(taken)).toBe(11);
-    expect(jobPointsLeft(18, taken)).toBe(0);
+    expect(jobPointsSpent(taken)).toBe(6);
+    expect(jobPointsLeft(13, taken)).toBe(0);
     expect(canRaiseJobSkill(30, "mage", taken, "fireball")).toBe(false);
     expect(canRaiseJobSkill(30, "mage", taken, "tripleclaw")).toBe(true);
-    // Ten ranks: one upgrade maxed is 20 points, Lv. 27.
+    // Five ranks: one upgrade maxed is 10 points, Lv. 17.
     const full: LearnedJobSkills = [...MAXED, { id: "tripleclaw", level: JOB_SKILL_MAX }];
-    expect(jobPointsSpent(full)).toBe(20);
-    expect(jobPoints(27)).toBe(20);
+    expect(jobPointsSpent(full)).toBe(10);
+    expect(jobPoints(17)).toBe(10);
     expect(canRaiseJobSkill(30, "mage", full, "tripleclaw")).toBe(false);
   });
 
-  test("the skills badge counts class points only while some class skill or upgrade can still take one (the cap at 50 leaves points over)", () => {
+  test("the skills badge counts class points only while some class skill or upgrade can still take one (the level cap leaves points over)", () => {
     // A Warrior's go into its upgrades (the fifth round), until the points run out.
     const warriorMaxed: LearnedJobSkills = skillsOfJob("warrior").map((id) => ({ id, level: JOB_SKILL_MAX }));
-    expect(jobPointsLeft(38, warriorMaxed)).toBe(1);
-    expect(jobSkillsWaiting(38, "warrior", warriorMaxed)).toBe(1);
-    expect(jobSkillsWaiting(38, "warrior", warriorMaxed.slice(0, 2))).toBe(11);
+    expect(jobPointsLeft(23, warriorMaxed)).toBe(1);
+    expect(jobSkillsWaiting(23, "warrior", warriorMaxed)).toBe(1);
+    expect(jobSkillsWaiting(23, "warrior", warriorMaxed.slice(0, 2))).toBe(6);
     // With an upgrade taken from each skill and every one at the top rank, the points left have nowhere to go.
     const warriorDone: LearnedJobSkills = [...warriorMaxed, ...(["crushingblow", "trample", "fortress"] as const).map((id) => ({ id, level: JOB_SKILL_MAX }))];
     expect(jobSkillsWaiting(50, "warrior", warriorDone)).toBe(0);
     // An Archer's go into its upgrades (the third round), until the points run out.
     const archerMaxed: LearnedJobSkills = skillsOfJob("archer").map((id) => ({ id, level: JOB_SKILL_MAX }));
-    expect(jobSkillsWaiting(38, "archer", archerMaxed)).toBe(1);
-    expect(jobSkillsWaiting(50, "archer", archerMaxed)).toBe(13);
-    expect(jobSkillsWaiting(50, "archer", [...archerMaxed, { id: "tripleshot", level: JOB_SKILL_MAX }, { id: "pinningshot", level: 3 }])).toBe(0);
+    expect(jobSkillsWaiting(23, "archer", archerMaxed)).toBe(1);
+    // At Lv. 50 (43 points, 28 left) only the three upgrades' 15 ranks can be bought.
+    expect(jobSkillsWaiting(50, "archer", archerMaxed)).toBe(15);
+    expect(jobSkillsWaiting(30, "archer", [...archerMaxed, { id: "tripleshot", level: JOB_SKILL_MAX }, { id: "pinningshot", level: 3 }])).toBe(0);
     const mageSkills: LearnedJobSkills = skillsOfJob("mage").map((id) => ({ id, level: JOB_SKILL_MAX }));
-    expect(jobSkillsWaiting(41, "mage", mageSkills)).toBe(4);
-    const mageHalfway: LearnedJobSkills = [...mageSkills, { id: "tripleclaw", level: 5 }];
-    expect(jobSkillsWaiting(50, "mage", mageHalfway)).toBe(8);
+    expect(jobSkillsWaiting(26, "mage", mageSkills)).toBe(4);
+    const mageHalfway: LearnedJobSkills = [...mageSkills, { id: "tripleclaw", level: 2 }];
+    expect(jobSkillsWaiting(32, "mage", mageHalfway)).toBe(8);
     const mageDone: LearnedJobSkills = [...mageSkills, { id: "tripleclaw", level: JOB_SKILL_MAX }];
-    expect(jobPointsLeft(50, mageDone)).toBe(3);
+    expect(jobPointsLeft(30, mageDone)).toBe(3);
     // Blink's and Group Heal's upgrades (the second round) can still take the Mage's last points.
-    expect(jobSkillsWaiting(50, "mage", mageDone)).toBe(3);
-    expect(jobSkillsWaiting(50, "mage", [...mageDone, { id: "warp", level: 3 }])).toBe(0);
-    expect(jobSkillsWaiting(39, "mage", mageDone)).toBe(0);
+    expect(jobSkillsWaiting(30, "mage", mageDone)).toBe(3);
+    expect(jobSkillsWaiting(30, "mage", [...mageDone, { id: "warp", level: 3 }])).toBe(0);
+    expect(jobSkillsWaiting(27, "mage", mageDone)).toBe(0);
   });
 
-  test("Lv. 65 gives 58 class points, two short of filling three skills and an upgrade of each; the cap at 75 gives 68, so from Lv. 67 points have nothing to buy and nothing says they wait (The Metro's plan, \"Picked\" 1)", () => {
-    expect([jobPoints(50), jobPoints(65), jobPoints(67), jobPoints(MAX_LEVEL)]).toEqual([43, 58, 60, 68]);
+  test("filling three skills and an upgrade of each takes 30 class points: Lv. 35 gives 28, two short, and Lv. 37 fills them; the cap at 75 gives 68, so from Lv. 37 points have nothing to buy and nothing says they wait (The Metro's plan, \"Picked\" 1, before ranks went to 5)", () => {
+    expect([jobPoints(35), jobPoints(37), jobPoints(MAX_LEVEL)]).toEqual([28, 30, 68]);
     const full: LearnedJobSkills = [...skillsOfJob("mage"), ...(["tripleclaw", "warp", "guardianlight"] as const)].map((id) => ({ id, level: JOB_SKILL_MAX }));
-    expect(jobPointsSpent(full) - jobPoints(65)).toBe(2);
-    expect(jobPointsLeft(MAX_LEVEL, full)).toBe(8);
-    // The 8 spare points show nowhere: not on the badge, not on the Skills card's pill (Fable on #960).
+    expect(jobPointsSpent(full) - jobPoints(35)).toBe(2);
+    expect(jobPointsLeft(MAX_LEVEL, full)).toBe(38);
+    // The 38 spare points show nowhere: not on the badge, not on the Skills card's pill (Fable on #960).
     expect(jobSkillsWaiting(MAX_LEVEL, "mage", full)).toBe(0);
     expect(jobPointsToSpend(MAX_LEVEL, "mage", full)).toBe(0);
-    expect(jobPointsToSpend(MAX_LEVEL, "mage", [])).toBe(60);
-    expect(jobPointsToSpend(65, "mage", [])).toBe(58);
+    expect(jobPointsToSpend(MAX_LEVEL, "mage", [])).toBe(30);
+    expect(jobPointsToSpend(35, "mage", [])).toBe(28);
     const mageSkills: LearnedJobSkills = skillsOfJob("mage").map((id) => ({ id, level: JOB_SKILL_MAX }));
-    expect(jobSkillsWaiting(65, "mage", mageSkills)).toBe(28);
-    expect(jobSkillsWaiting(MAX_LEVEL, "mage", mageSkills)).toBe(30);
+    expect(jobSkillsWaiting(35, "mage", mageSkills)).toBe(13);
+    expect(jobSkillsWaiting(MAX_LEVEL, "mage", mageSkills)).toBe(15);
   });
 });
 
 describe("how upgrades are saved (ADR 0026)", () => {
   test("upgrades are read from their own field, after the class skills", () => {
-    expect(classLearnedOf(MAXED, [{ id: "tripleclaw", level: 4 }], "mage")).toEqual([...MAXED, { id: "tripleclaw", level: 4 }]);
+    // The old lists are in old ranks: Twin Claw at 10 reads as 5, Triple Claw at 4 as 4.
+    expect(classLearnedOf(OLD_MAXED, [{ id: "tripleclaw", level: 4 }], "mage")).toEqual([...MAXED, { id: "tripleclaw", level: 4 }]);
+    // classRanks keeps both kinds in one list; the class skills still come first.
+    expect(classLearnedOf(undefined, undefined, "mage", [{ id: "tripleclaw", level: 4 }, ...MAXED])).toEqual([...MAXED, { id: "tripleclaw", level: 4 }]);
     expect(savedLearned([...MAXED, { id: "blink", level: 2 }, { id: "tripleclaw", level: 4 }])).toEqual({ jobSkills: [...MAXED, { id: "blink", level: 2 }], jobUpgrades: [{ id: "tripleclaw", level: 4 }] });
     expect(savedLearned(MAXED)).toEqual({ jobSkills: MAXED, jobUpgrades: [] });
   });
 
-  test("a saved upgrade counts only for its class, with its skill at rank 10, and one for each skill", () => {
-    expect(classLearnedOf([{ id: "twinclaw", level: 9 }], [{ id: "tripleclaw", level: 1 }], "mage")).toEqual([{ id: "twinclaw", level: 9 }]);
-    expect(classLearnedOf(MAXED, [{ id: "tripleclaw", level: 1 }, { id: "fireball", level: 3 }], "mage")).toEqual(TRIPLE);
-    expect(classLearnedOf(MAXED, [{ id: "tripleclaw", level: 1 }], "archer")).toEqual([]);
-    expect(classLearnedOf(MAXED, [{ id: "tripleclaw", level: 1 }], undefined)).toEqual([]);
-    expect(classLearnedOf(MAXED, [{ id: "tripleclaw", level: 99 }], "mage")).toEqual([...MAXED, { id: "tripleclaw", level: 10 }]);
-    expect(classLearnedOf(MAXED, [{ id: "meteor", level: 1 }, { id: "blink", level: 2 }, null, "x"], "mage")).toEqual(MAXED);
-    expect(classLearnedOf(MAXED, "nonsense", "mage")).toEqual(MAXED);
+  test("a saved upgrade counts only for its class, with its skill at its top rank (5, or 10 in the old lists), and one for each skill", () => {
+    // Old rank 9 is above 5, so the skill reads as 5, but its upgrade never opened.
+    expect(classLearnedOf([{ id: "twinclaw", level: 9 }], [{ id: "tripleclaw", level: 1 }], "mage")).toEqual([{ id: "twinclaw", level: 5 }]);
+    expect(classLearnedOf(undefined, undefined, "mage", [{ id: "twinclaw", level: 4 }, { id: "tripleclaw", level: 1 }])).toEqual([{ id: "twinclaw", level: 4 }]);
+    expect(classLearnedOf(OLD_MAXED, [{ id: "tripleclaw", level: 1 }, { id: "fireball", level: 3 }], "mage")).toEqual(TRIPLE);
+    expect(classLearnedOf(undefined, undefined, "mage", [...TRIPLE, { id: "fireball", level: 3 }])).toEqual(TRIPLE);
+    expect(classLearnedOf(OLD_MAXED, [{ id: "tripleclaw", level: 1 }], "archer")).toEqual([]);
+    expect(classLearnedOf(OLD_MAXED, [{ id: "tripleclaw", level: 1 }], undefined)).toEqual([]);
+    expect(classLearnedOf(OLD_MAXED, [{ id: "tripleclaw", level: 99 }], "mage")).toEqual([...MAXED, { id: "tripleclaw", level: 5 }]);
+    expect(classLearnedOf(undefined, undefined, "mage", [...MAXED, { id: "tripleclaw", level: 99 }])).toEqual([...MAXED, { id: "tripleclaw", level: 5 }]);
+    expect(classLearnedOf(OLD_MAXED, [{ id: "meteor", level: 1 }, { id: "blink", level: 2 }, null, "x"], "mage")).toEqual(MAXED);
+    expect(classLearnedOf(OLD_MAXED, "nonsense", "mage")).toEqual(MAXED);
     // An upgrade id put in the class skills field isn't a class skill.
-    expect(classLearnedOf([...MAXED, { id: "fireball", level: 5 }], undefined, "mage")).toEqual(MAXED);
+    expect(classLearnedOf([...OLD_MAXED, { id: "fireball", level: 5 }], undefined, "mage")).toEqual(MAXED);
   });
 
   test("the upgrade takes its skill's slot, in the order the skills were learned", () => {
@@ -185,76 +196,79 @@ describe("how upgrades are saved (ADR 0026)", () => {
 });
 
 describe("Triple Claw and Fireball's numbers (rank 1 are Daniel's, 8 Dec)", () => {
-  test("Triple Claw: three claws of 110% at 6 s, to 155% at 5.1 s, 0.1 s less each rank", () => {
+  test("Triple Claw: three claws of 126.5% at 5.3 s at rank 1 (old rank 2's 115% at 5.9 s, with an upgrade's 10%), to 170.5% at 4.6 s at rank 5", () => {
     expect(jobSkillRow("tripleclaw").hitsAtMs).toHaveLength(3);
-    expect(jobDamageShare("tripleclaw", 1)).toBe(1.1);
-    expect(jobDamageShare("tripleclaw", 10)).toBe(1.55);
-    for (let rank = 1; rank <= 10; rank++) expect(jobCooldownOf("tripleclaw", rank)).toBe(6000 - 100 * (rank - 1));
-    expect(jobSkillNumbers("tripleclaw", 1)).toBe("3 x 110% damage, 4.5 units away, 6 s cooldown");
-    expect(jobSkillNumbers("tripleclaw", 10)).toBe("3 x 155% damage, 4.5 units away, 5.1 s cooldown");
+    // Daniel's rank 1 (old ranks): 110%, 5 points a rank.
+    expect(jobSkillRow("tripleclaw").damage).toEqual([1.1, 0.05]);
+    expect([1, 2, 3, 4, 5].map((rank) => jobDamageShare("tripleclaw", rank))).toEqual([1.265, 1.375, 1.485, 1.595, 1.705]);
+    expect([1, 2, 3, 4, 5].map((rank) => jobCooldownOf("tripleclaw", rank))).toEqual([5300, 5100, 5000, 4800, 4600]);
+    expect(jobSkillNumbers("tripleclaw", 1)).toBe("3 x 126% damage, 4.5 units away, 5.3 s cooldown");
+    expect(jobSkillNumbers("tripleclaw", 5)).toBe("3 x 171% damage, 4.5 units away, 4.6 s cooldown");
   });
 
-  test("Fireball: 310% on its target and 120% within 1.5 units, to 410% and 260% within 2.0, at 5.5 s", () => {
-    expect(jobDamageShare("fireball", 1)).toBe(3.1);
-    expect(jobSplashShare("fireball", 1)).toBe(1.2);
-    expect(jobRadius("fireball", 1)).toBe(1.5);
-    expect(jobDamageShare("fireball", 10)).toBeCloseTo(4.1, 3);
-    expect(jobSplashShare("fireball", 10)).toBeCloseTo(2.6, 3);
-    expect(jobRadius("fireball", 10)).toBeCloseTo(2, 3);
-    for (let rank = 1; rank <= 10; rank++) {
-      expect(jobCooldownOf("fireball", rank)).toBe(5500);
+  test("Fireball: 353% on its target and 149% within 1.56 units at rank 1 (old rank 2, with an upgrade's 10%), to 451% and 286% within 2.0 at rank 5, at 4.9 s", () => {
+    // Daniel's rank 1 (old ranks): 310%, 120% within 1.5 units.
+    expect(jobSkillRow("fireball").damage?.[0]).toBe(3.1);
+    expect(jobSkillRow("fireball").splash?.[0]).toBe(1.2);
+    expect(jobSkillRow("fireball").radius?.[0]).toBe(1.5);
+    expect(jobDamageShare("fireball", 1)).toBe(3.5322);
+    expect(jobSplashShare("fireball", 1)).toBe(1.4912);
+    expect(jobRadius("fireball", 1)).toBe(1.5556);
+    expect(jobDamageShare("fireball", 5)).toBe(4.5099);
+    expect(jobSplashShare("fireball", 5)).toBe(2.8604);
+    expect(jobRadius("fireball", 5)).toBe(2.0004);
+    for (let rank = 1; rank <= 5; rank++) {
+      expect(jobCooldownOf("fireball", rank)).toBe(4900);
       // The monsters around the target always take less than it does, and more each rank.
       expect(jobSplashShare("fireball", rank)).toBeLessThan(jobDamageShare("fireball", rank));
       if (rank > 1) expect(jobSplashShare("fireball", rank)).toBeGreaterThan(jobSplashShare("fireball", rank - 1));
     }
-    expect(jobSkillNumbers("fireball", 1)).toBe("310% damage, 120% to others within 1.5 units, 4.5 units away, 5.5 s cooldown");
-    expect(jobSkillNumbers("fireball", 10)).toBe("410% damage, 260% to others within 2.0 units, 4.5 units away, 5.5 s cooldown");
+    expect(jobSkillNumbers("fireball", 1)).toBe("353% damage, 149% to others within 1.6 units, 4.5 units away, 4.9 s cooldown");
+    expect(jobSkillNumbers("fireball", 5)).toBe("451% damage, 286% to others within 2.0 units, 4.5 units away, 4.9 s cooldown");
   });
 });
 
-describe("balance (Daniel, 8 Dec: \"lvl1 of both is higher dmg than lvl10 of twin claw\")", () => {
-  const today = sustainedDps("mage", 10);
+describe("balance (Daniel, 8 Dec: \"lvl1 of both is higher dmg than lvl10 of twin claw\"; now its top rank, 5)", () => {
+  const today = sustainedDps("mage", JOB_SKILL_MAX);
 
-  test("rank 1 of each upgrade does more in one cast than Twin Claw at rank 10", () => {
-    expect(aCast("twinclaw", 10)).toBeCloseTo(2.9, 9);
-    expect(aCast("tripleclaw", 1)).toBeCloseTo(3.3, 9);
-    expect(aCast("fireball", 1)).toBeCloseTo(3.1, 9);
-    for (const id of upgradesOf("twinclaw")) expect(aCast(id, 1)).toBeGreaterThan(aCast("twinclaw", 10));
+  test("rank 1 of each upgrade does more in one cast than Twin Claw at rank 5", () => {
+    expect(aCast("twinclaw", 5)).toBeCloseTo(3.19, 9);
+    expect(aCast("tripleclaw", 1)).toBeCloseTo(3.795, 9);
+    expect(aCast("fireball", 1)).toBeCloseTo(3.5322, 9);
+    for (const id of upgradesOf("twinclaw")) expect(aCast(id, 1)).toBeGreaterThan(aCast("twinclaw", JOB_SKILL_MAX));
   });
 
-  test("over a fight Fireball at rank 1 is ahead, and Triple Claw level: the tie Daniel accepted (\"start at 330% 6s\")", () => {
-    const fire = sustainedDps("mage", 10, { id: "fireball", rank: 1 });
-    expect(fire).toBeGreaterThan(today);
-    const triple = sustainedDps("mage", 10, { id: "tripleclaw", rank: 1 });
-    // Level, not behind: within a tenth of a percent of Twin Claw at rank 10 (the third claw costs a basic attack's time).
-    expect(Math.abs(triple / today - 1)).toBeLessThan(0.001);
-    // And the two upgrades start level with each other on one monster, within a fifth of a percent.
-    expect(Math.abs(fire / triple - 1)).toBeLessThan(0.002);
-    // From rank 2 it is ahead, and each rank is more than the last.
-    for (let rank = 2; rank <= 10; rank++) {
-      expect(sustainedDps("mage", 10, { id: "tripleclaw", rank })).toBeGreaterThan(today);
-      expect(sustainedDps("mage", 10, { id: "tripleclaw", rank })).toBeGreaterThan(sustainedDps("mage", 10, { id: "tripleclaw", rank: rank - 1 }));
-      expect(sustainedDps("mage", 10, { id: "fireball", rank })).toBeGreaterThan(sustainedDps("mage", 10, { id: "fireball", rank: rank - 1 }));
+  test("over a fight both upgrades at rank 1 are ahead of Twin Claw at rank 5 (Triple Claw 2.5%, Fireball 2.0%), and level with each other", () => {
+    const fire = sustainedDps("mage", 5, { id: "fireball", rank: 1 });
+    expect(fire / today - 1).toBeCloseTo(0.0203, 4);
+    const triple = sustainedDps("mage", 5, { id: "tripleclaw", rank: 1 });
+    expect(triple / today - 1).toBeCloseTo(0.025, 4);
+    // And the two upgrades start level with each other on one monster, within half a percent.
+    expect(Math.abs(fire / triple - 1)).toBeLessThan(0.005);
+    // Each rank is more than the last.
+    for (let rank = 2; rank <= 5; rank++) {
+      expect(sustainedDps("mage", 5, { id: "tripleclaw", rank })).toBeGreaterThan(sustainedDps("mage", 5, { id: "tripleclaw", rank: rank - 1 }));
+      expect(sustainedDps("mage", 5, { id: "fireball", rank })).toBeGreaterThan(sustainedDps("mage", 5, { id: "fireball", rank: rank - 1 }));
     }
   });
 
   test("a maxed Triple Claw lifts the Mage about 25% (Daniel: \"make all the gains around 25%\"): within 3 points", () => {
-    const gain = sustainedDps("mage", 10, { id: "tripleclaw", rank: 10 }) / today - 1;
+    const gain = sustainedDps("mage", 5, { id: "tripleclaw", rank: 5 }) / today - 1;
     expect(gain).toBeGreaterThan(0.22);
     expect(gain).toBeLessThan(0.28);
   });
 
-  test("Fireball gains less on one monster than Triple Claw from rank 2: its extra is the burst", () => {
-    for (let rank = 1; rank <= 10; rank++) {
-      if (rank > 1) expect(sustainedDps("mage", 10, { id: "fireball", rank })).toBeLessThan(sustainedDps("mage", 10, { id: "tripleclaw", rank }));
+  test("Fireball gains less on one monster than Triple Claw at every rank: its extra is the burst", () => {
+    for (let rank = 1; rank <= 5; rank++) {
+      expect(sustainedDps("mage", 5, { id: "fireball", rank })).toBeLessThan(sustainedDps("mage", 5, { id: "tripleclaw", rank }));
       // On a pack of three it is ahead of Triple Claw from rank 1.
       expect(aCast("fireball", rank) + 2 * jobSplashShare("fireball", rank)).toBeGreaterThan(aCast("tripleclaw", rank));
     }
   });
 
   test("an upgrade only changes the class it belongs to, and no upgrade leaves today's numbers as they were", () => {
-    expect(sustainedDps("archer", 10, { id: "tripleclaw", rank: 10 })).toBe(sustainedDps("archer", 10));
-    expect(sustainedDps("mage", 10, { id: "twinclaw", rank: 1 })).toBe(today);
+    expect(sustainedDps("archer", 5, { id: "tripleclaw", rank: 5 })).toBe(sustainedDps("archer", 5));
+    expect(sustainedDps("mage", 5, { id: "twinclaw", rank: 1 })).toBe(today);
   });
 });
 
@@ -360,7 +374,7 @@ describe("Fireball in a map", () => {
     field.fighters.me.lockedOn = target.id;
     askCast(field, "me", "fireball", "cast", null);
     run(field, 500);
-    // Both step 0.25 the same way just before it lands: still 1.375 apart, inside the 1.5 burst.
+    // Both step 0.25 the same way just before it lands: still 1.375 apart, inside the 1.56 burst.
     target.x += 0.25;
     near.x += 0.25;
     const hits = ofKind(run(field, 100), "hit");
@@ -382,7 +396,7 @@ describe("Fireball in a map", () => {
     const on = (m: Monster) => hits.find((hit) => hit.monster === m.id);
     expect(on(target)?.damage).toBe(jobSkillRoll(field.fighters.me, was[0], "fireball", 1, 1));
     // The burst is drawn as wide as it reaches, from the hit on the target; the smaller hits fly from nowhere.
-    expect(on(target)).toMatchObject({ skill: "fireball", burst: 1.5 });
+    expect(on(target)).toMatchObject({ skill: "fireball", burst: 1.5556 });
     expect(on(target)?.from).toBeDefined();
     for (const beside of [near, edge]) {
       expect(on(beside)?.from).toBeUndefined();
@@ -394,7 +408,7 @@ describe("Fireball in a map", () => {
     expect(ofKind(run(field, 600), "hit")).toHaveLength(0);
   });
 
-  test("the smaller hit is its rank's share of a weapon hit: about 120% at rank 1 and 260% at rank 10 of what 100% does", () => {
+  test("the smaller hit is its rank's share of a weapon hit: about 149% at rank 1 and 286% at rank 5 of what 100% does", () => {
     const share = (level: number) => {
       const field = mage([...MAXED, { id: "fireball", level }]);
       const [target, near] = slimes(field, [{ x: 4, z: 0 }, { x: 4, z: 1 }]);
@@ -404,7 +418,7 @@ describe("Fireball in a map", () => {
       return { target: hits.find((hit) => hit.monster === target.id)?.damage ?? 0, near: hits.find((hit) => hit.monster === near.id)?.damage ?? 0 };
     };
     const one = share(1);
-    const ten = share(10);
+    const ten = share(5);
     // A Lv. 20 Mage's bare weapon roll is 20 to 24 or so: the shares hold within the roll's spread.
     expect(one.near / one.target).toBeGreaterThan(0.25);
     expect(one.near / one.target).toBeLessThan(0.55);

@@ -66,7 +66,7 @@ import {
   SAID_BOSSES,
 } from "./plains";
 import { GEAR, gearSeen, STARTER_SWORD, type Equipped, type GearSpec } from "./plainsGear";
-import { classLearnedOf, isCastSkill, isJobSkillId, jobOf, jobSkillLevel, knownBefore, savedLearned, UPGRADE_SET, type CastSkill, type Job, type LearnedJobSkills } from "./plainsJobs";
+import { classLearnedOf, isCastSkill, isJobSkillId, jobOf, jobSkillLevel, knownBefore, oldRankOf, oldUnits, UPGRADE_SET, type CastSkill, type Job, type LearnedJobSkills } from "./plainsJobs";
 import { afterDrinking, isPotionId, potionsOf, type Potions } from "./plainsPotions";
 import { savedUpTo, type VisitSaved } from "./plainsVisits";
 import { learnedOf, type Learned } from "./plainsSkills";
@@ -101,7 +101,7 @@ const USUAL_SLIP_MS = 50;
 const PENDING_CAP = 2 * ROOM_CAP;
 export const BROADCAST_EVERY = 2;
 
-export type Joined = { name: string; look: Look; member?: string; level: number; exp: number; batch: number; spoils: Record<string, number>; gear?: Record<string, number>; equipped?: Equipped; potions?: Record<string, number>; hp?: number; skills?: unknown; job?: Job; jobSkills?: unknown; jobUpgrades?: unknown; jobSince?: number; hud?: unknown; quests?: Record<string, QuestState>; visit?: number; visits?: VisitSaved[]; party?: PartyView | null; combat?: unknown };
+export type Joined = { name: string; look: Look; member?: string; level: number; exp: number; batch: number; spoils: Record<string, number>; gear?: Record<string, number>; equipped?: Equipped; potions?: Record<string, number>; hp?: number; skills?: unknown; job?: Job; jobSkills?: unknown; jobUpgrades?: unknown; classRanks?: unknown; jobSince?: number; hud?: unknown; quests?: Record<string, QuestState>; visit?: number; visits?: VisitSaved[]; party?: PartyView | null; combat?: unknown };
 export type Saved = { level: number; exp: number; batch: number; lost: number; spoils: Record<string, number>; gear?: Record<string, number>; quests?: Record<string, QuestState>; replaced?: boolean };
 export type PartyAsked = { op: "of"; userId: string } | { op: "join"; host: string; guest: string };
 export type PartyAnswer = { party: PartyView | null } | { refused: PartyRefusal };
@@ -159,6 +159,7 @@ export type SeenFighter = Pick<Fighter, "id" | "x" | "z" | "heading" | "walking"
     cast?: Pick<Cast, "skill" | "at" | "heading" | "moveMs"> | null;
     charging?: number | null;
     charged?: CastSkill;
+    /** The charged skill's rank as older apps count it, 1 to 10 (`oldRankOf`). */
     chargedRank?: number;
     wallUntil?: number;
     /** Fortress: nothing knocks them back while their guard lasts. */
@@ -182,7 +183,7 @@ export type SentFighter = Omit<SeenFighter, keyof Profile> & Partial<Profile>;
 export type SeenMonster = Pick<Monster, "id" | "kind" | "x" | "z" | "heading" | "moving" | "hp" | "hitAt" | "bornAt"> & { stompAt?: number | null; /** The stomp it winds up is its second in a row (the Giant Bull). */ stompAgain?: boolean; move?: Move | null; aloftSince?: number | null; lowUntil?: number; /** Until when a Pinning Shot holds it where it is, and since when. */ pinnedUntil?: number; pinnedAt?: number; /** Until when a Stunning Charge stuns it (or a crystal dazzles the Crystal Spider). */ dazedUntil?: number; /** A pale newt asleep in the light. */ asleep?: true; /** When a cave wisp last blinked: phones fade it out and in round it. */ blinkAt?: number };
 
 export type ServerMessage =
-  | { t: "welcome"; you: string; now: number; bag: number; potions?: Potions; skills?: Learned; jobSkills?: LearnedJobSkills; jobUpgrades?: LearnedJobSkills; slots?: Slots; readyAt?: ReadyAt }
+  | { t: "welcome"; you: string; now: number; bag: number; potions?: Potions; skills?: Learned; jobSkills?: LearnedJobSkills; jobUpgrades?: LearnedJobSkills; /** In ranks 1 to 5; `jobSkills` and `jobUpgrades` are its copy in old ranks for older apps. */ classRanks?: LearnedJobSkills; slots?: Slots; readyAt?: ReadyAt }
   | { t: "full" }
   | { t: "denied" }
   /** This map has changed shape since the phone's app was published: it must update before it can play here. */
@@ -194,7 +195,7 @@ export type ServerMessage =
   | { t: "state"; d: 1; now: number; fighters: Delta[]; monsters: Delta[]; events: FieldEvent[]; ack?: number; lit?: Record<string, number>; trains?: Record<string, number>; levers?: Record<string, number> }
   | { t: "saved"; level: number; exp: number; bag: number; batchExp: number; batchKills: number; batchKillsBy?: Kills; batchSpoils?: Claim["spoils"]; batchGear?: Claim["gear"] }
   | { t: "pong"; at: number }
-  | { t: "skills"; skills: Learned; jobSkills?: LearnedJobSkills; jobUpgrades?: LearnedJobSkills; slots?: Slots; potions?: Potions }
+  | { t: "skills"; skills: Learned; jobSkills?: LearnedJobSkills; jobUpgrades?: LearnedJobSkills; classRanks?: LearnedJobSkills; slots?: Slots; potions?: Potions }
   | { t: "claimed"; quest: string; ok: boolean; coins?: number; exp?: number; level?: number }
   /** `why: "level"`: the map is above your level (tooLowFor); older apps read it as any refusal. */
   | { t: "teleport"; to: string; ok: boolean; why?: "level" }
@@ -475,7 +476,7 @@ export class PlainsRoom<Conn> {
     const potions = queued.reduce((held, sent) => afterDrinking(held, sent.potions ?? {}), potionsOf(joined.potions));
     const skills = learnedOf(joined.skills);
     const job = classFor(appVersion, joined.job);
-    const jobSkills = classLearnedOf(joined.jobSkills, joined.jobUpgrades, job);
+    const jobSkills = classLearnedOf(joined.jobSkills, joined.jobUpgrades, job, joined.classRanks);
     const stood = this.lost.get(userId);
     this.lost.delete(userId);
     const again = back && stood && now - stood.at < KEEP_LOST_MS ? stood : null;
@@ -675,7 +676,7 @@ export class PlainsRoom<Conn> {
     if (!joined) return;
     const skills = learnedOf(joined.skills);
     const job = classFor(player.appVersion, joined.job);
-    const jobSkills = classLearnedOf(joined.jobSkills, joined.jobUpgrades, job);
+    const jobSkills = classLearnedOf(joined.jobSkills, joined.jobUpgrades, job, joined.classRanks);
     setSkills(this.field, player.id, skills);
     setJob(this.field, player.id, job, jobSkills, joined.equipped === undefined ? undefined : gearSeen(joined.equipped));
     const potions = settled ? this.heldPotions(player, joined) : undefined;
@@ -887,7 +888,7 @@ export class PlainsRoom<Conn> {
         cast: f.cast ? { skill: f.cast.skill, at: f.cast.at, heading: f.cast.heading, ...(f.cast.moveMs === undefined ? {} : { moveMs: f.cast.moveMs }) } : null,
         charging: f.charging,
         ...(f.charging !== null && f.charged !== null && f.charged !== "pierce" ? { charged: f.charged } : {}),
-        ...(f.charging !== null && f.charged !== null && isJobSkillId(f.charged) ? { chargedRank: Math.max(1, jobSkillLevel(f.jobSkills ?? [], f.charged)) } : {}),
+        ...(f.charging !== null && f.charged !== null && isJobSkillId(f.charged) ? { chargedRank: oldRankOf(Math.max(1, jobSkillLevel(f.jobSkills ?? [], f.charged))) } : {}),
         ...(f.wall && f.wall.until > field.now ? { wallUntil: f.wall.until, ...(f.wall.steady ? { steady: true as const } : {}) } : {}),
         ...(f.shield && shieldLeft(f, field.now) > 0 ? { shieldUntil: f.shield.until } : {}),
         ...(f.primed && field.now < f.primed.until ? { primedUntil: f.primed.until } : {}),
@@ -1107,10 +1108,14 @@ export const filterStateFor = (
 const upgradeSetOf = (said: unknown) => (typeof said === "number" && Number.isFinite(said) ? Math.max(1, Math.floor(said)) : 1);
 
 /** What a learned list is sent as: the class skills every app knows, and beside them the upgrades this phone can draw (`set`: its round, 0 for none). */
-const learnedFields = (learned: LearnedJobSkills, set: number): { jobSkills: LearnedJobSkills; jobUpgrades?: LearnedJobSkills } => {
-  const { jobSkills, jobUpgrades } = savedLearned(learned);
-  const drawn = jobUpgrades.filter((entry) => isCastSkill(entry.id) && knownBefore(entry.id, set) === entry.id);
-  return { jobSkills, ...(drawn.length > 0 ? { jobUpgrades: drawn } : {}) };
+/**
+ * What a class learned, for a phone that can draw upgrades up to round `set`: `classRanks` in ranks 1 to 5, and
+ * `jobSkills` and `jobUpgrades`, its copy in old ranks (1 to 10) that apps from before ranks went to 5 read.
+ */
+const learnedFields = (learned: LearnedJobSkills, set: number): { jobSkills: LearnedJobSkills; jobUpgrades?: LearnedJobSkills; classRanks: LearnedJobSkills } => {
+  const drawn = learned.filter((entry) => isCastSkill(entry.id) && knownBefore(entry.id, set) === entry.id);
+  const { jobSkills, jobUpgrades } = oldUnits(drawn);
+  return { jobSkills, ...(jobUpgrades.length > 0 ? { jobUpgrades } : {}), classRanks: drawn };
 };
 
 /**

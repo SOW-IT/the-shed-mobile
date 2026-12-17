@@ -109,7 +109,7 @@ describe("beginner and job skill points", () => {
     ]);
     expect(learnedJobSkillsOf(raw, "rogue", catalogue)).toEqual([{ id: "backstab", level: 2 }]);
     expect(learnedJobSkillsOf(raw, undefined, catalogue)).toEqual([]);
-    expect(learnedJobSkillsOf(raw, "mage")).toEqual([{ id: "blink", level: 9 }]);
+    expect(learnedJobSkillsOf(raw, "mage")).toEqual([{ id: "blink", level: 5 }]);
     const learned = learnedJobSkillsOf(raw, "mage", catalogue);
     expect(jobPointsSpent(learned)).toBe(4);
     expect(jobPointsLeft(10, learned)).toBe(0);

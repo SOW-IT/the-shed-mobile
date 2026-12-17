@@ -73,11 +73,11 @@ describe("partial charges (Daniel, 7 Dec)", () => {
 
   test("class charges start from their floor at the minimum hold and grow to full", () => {
     expect(healCircle(1, 300)).toEqual(healCircle(1, 0));
-    expect(healCircle(1, 900)).toEqual({ radius: 1.85, amount: 18, others: 36 });
-    expect(healCircle(1, 1500)).toEqual({ radius: 2.5, amount: 25, others: 50 });
-    expect(cleaveArea(1, 300)).toEqual({ reach: 1.8, share: 1.32 });
-    expect(cleaveArea(1, 750)).toEqual({ reach: 2.3, share: 1.76 });
-    expect(cleaveArea(1, 1200)).toEqual({ reach: 2.8, share: 2.2 });
+    expect(healCircle(1, 900)).toEqual({ radius: 1.9, amount: 20, others: 40 });
+    expect(healCircle(1, 1500)).toEqual({ radius: 2.6, amount: 28, others: 56 });
+    expect(cleaveArea(1, 300)).toEqual({ reach: 1.8, share: 1.38 });
+    expect(cleaveArea(1, 750)).toEqual({ reach: 2.34, share: 1.84 });
+    expect(cleaveArea(1, 1200)).toEqual({ reach: 2.88, share: 2.3 });
     expect([rainVolley(1, 300).ticks, rainVolley(1, 900).ticks, rainVolley(1, 1500).ticks]).toEqual([2, 4, 6]);
     expect(chargeGrowth("twinstab", 350)).toBe(1);
   });
@@ -86,8 +86,8 @@ describe("partial charges (Daniel, 7 Dec)", () => {
     expect(chargeHeldMs("pierce", 400, 380)).toBe(380);
     expect(chargeHeldMs("pierce", 400, 900)).toBe(550);
     expect(chargeHeldMs("pierce", 450, undefined)).toBe(PIERCE_CHARGE_MS);
-    expect(cleaveArea(1, chargeHeldMs("cleave", 600, undefined)).reach).toBe(2.3);
-    expect(healCircle(1, legacyGrowthHold("groupheal", 750)).radius).toBe(1.85);
+    expect(cleaveArea(1, chargeHeldMs("cleave", 600, undefined)).reach).toBe(2.34);
+    expect(healCircle(1, legacyGrowthHold("groupheal", 750)).radius).toBe(1.9);
     expect(rainVolley(1, legacyGrowthHold("arrowrain", 750)).ticks).toBe(4);
   });
 });

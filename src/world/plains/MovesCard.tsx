@@ -1,6 +1,6 @@
 import { memo, useCallback, useMemo, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
-import { basicNumbers, JOB_BASIC_BLURBS, JOB_BASICS, JOB_SKILL_TABLE, jobSkillNumbers, upgradeFrom, type Job } from "@shared/plainsJobs";
+import { basicNumbers, JOB_BASIC_BLURBS, JOB_BASICS, JOB_SKILL_MAX, JOB_SKILL_TABLE, jobSkillNumbers, upgradeFrom, type Job } from "@shared/plainsJobs";
 import { glass, hud } from "../palette";
 import { movesOf, nextPlaying, stillAt, type MoveId, type Playing } from "./moveTimeline";
 import { PreviewBox, stepped, usePreviewClock, usePreviewsRun } from "./PreviewBox";
@@ -63,7 +63,7 @@ export const MovesCard = ({ job }: { job: Job }) => {
                 <Text style={styles.title} accessibilityRole="header">
                   Upgrades
                 </Text>
-                <Text style={styles.headNote}>Each skill opens two at rank 10. You choose one.</Text>
+                <Text style={styles.headNote}>{`Each skill opens two at rank ${JOB_SKILL_MAX}. You choose one.`}</Text>
               </View>
             ) : null}
             <MoveRow job={job} move={move} index={index} t={playing && shown ? Math.max(0, now - shown.startedAt) : stills[index]} playing={playing} still={!running} onPlay={play} />

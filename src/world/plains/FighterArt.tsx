@@ -1,7 +1,7 @@
 import { memo, useMemo, useState } from "react";
 import { Platform, StyleSheet, Text, View } from "react-native";
 import { castLasts, chargeNeeds, HIT_AT_MS, PIERCE_CHARGE_MS, PIERCE_MS, SWING_MS } from "@shared/plains";
-import { healCircle, heldSwing, isJobSkillId, isLungeStab, isRushSkill, jobDistance, jobSkillRow, type CastSkill } from "@shared/plainsJobs";
+import { healCircle, heldSwing, isJobSkillId, isLungeStab, isRushSkill, jobDistance, jobSkillRow, rankFromOld, type CastSkill } from "@shared/plainsJobs";
 import { gearSeen } from "@shared/plainsGear";
 import type { SeenFighter } from "@shared/plainsRoom";
 import type { Look } from "@shared/world";
@@ -63,7 +63,7 @@ export const sameFighterArt = (a: FighterArtProps, b: FighterArtProps) =>
   a.fighter.cast?.moveMs === b.fighter.cast?.moveMs;
 
 export const FighterArt = memo(function FighterArt({ cam, fighter, look: plainLook, now, name, rank: myRank, aim, bare = false, mate = false, pale = false }: FighterArtProps) {
-  const rank = myRank ?? fighter.chargedRank ?? 1;
+  const rank = myRank ?? (fighter.chargedRank === undefined ? 1 : rankFromOld(fighter.chargedRank));
   const gear = gearSeen(fighter.gear);
   const { look, capColour } = useMemo(() => gearedLook(plainLook, { body: gear.body, helmet: gear.helmet }), [plainLook, gear.body, gear.helmet]);
   const [deadAt, setDeadAt] = useState<number | null>(null);
