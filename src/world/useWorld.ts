@@ -126,7 +126,7 @@ const newStats = (): WorldStats => ({
 const turnedAwayText = (reply: { reason?: string; retryInMs?: number }) =>
   reply.retryInMs !== undefined
     ? `Slow down a little. Try again in ${Math.ceil(reply.retryInMs / 1000)}s.`
-    : (reply.reason ?? "That didn't work.");
+    : (reply.reason ?? "That didn't work. Try again.");
 
 const leftGarden = (e: unknown) => e instanceof ConvexError && /left the garden/.test(String(e.data));
 
@@ -773,7 +773,7 @@ export const useWorld = (
         return reply.ok ? null : `Slow down a little. Try again in ${Math.ceil(reply.retryInMs / 1000)}s.`;
       } catch (e) {
         if (leftGarden(e)) recover(sessionRef.current?.memberId);
-        return e instanceof ConvexError ? String(e.data) : "That didn't send.";
+        return e instanceof ConvexError ? String(e.data) : "That didn't send. Try again.";
       }
     },
     [sayM, typingM, heard, recover]
@@ -791,7 +791,7 @@ export const useWorld = (
         return reply.ok ? null : turnedAwayText(reply);
       } catch (e) {
         if (leftGarden(e)) recover(sessionRef.current?.memberId);
-        return e instanceof ConvexError ? String(e.data) : "That didn't send.";
+        return e instanceof ConvexError ? String(e.data) : "That didn't send. Try again.";
       }
     },
     [actM, heard, recover, spendAct]
@@ -810,7 +810,7 @@ export const useWorld = (
         return turnedAwayText(reply);
       } catch (e) {
         if (leftGarden(e)) recover(sessionRef.current?.memberId);
-        return e instanceof ConvexError ? String(e.data) : "That didn't send.";
+        return e instanceof ConvexError ? String(e.data) : "That didn't send. Try again.";
       }
     },
     [askM, heard, recover, spendAct]
@@ -828,7 +828,7 @@ export const useWorld = (
         return turnedAwayText(reply);
       } catch (e) {
         if (leftGarden(e)) recover(sessionRef.current?.memberId);
-        return e instanceof ConvexError ? String(e.data) : "That didn't send.";
+        return e instanceof ConvexError ? String(e.data) : "That didn't send. Try again.";
       }
     },
     [acceptM, heard, recover, spendAct]
@@ -887,7 +887,7 @@ export const useWorld = (
       } catch (e) {
         if (sentIn !== visit.current || standing() !== "current") return TRIP_CANCELLED;
         if (leftGarden(e)) recover(session.memberId);
-        return e instanceof ConvexError ? String(e.data) : "Couldn't get there.";
+        return e instanceof ConvexError ? String(e.data) : "Couldn't get there. Check your connection and try again.";
       } finally {
         trips.finish(thisTrip);
       }
@@ -928,7 +928,7 @@ export const useWorld = (
         const reply = await duelPickM({ duelId, round, pick });
         return reply.ok ? null : reply.reason;
       } catch (e) {
-        return e instanceof ConvexError ? String(e.data) : "That didn't send.";
+        return e instanceof ConvexError ? String(e.data) : "That didn't send. Try again.";
       }
     },
     [duelPickM]
@@ -961,7 +961,7 @@ export const useWorld = (
         return turnedAwayText(reply);
       } catch (e) {
         if (leftGarden(e)) recover(sessionRef.current?.memberId);
-        return e instanceof ConvexError ? String(e.data) : "That didn't send.";
+        return e instanceof ConvexError ? String(e.data) : "That didn't send. Try again.";
       }
     },
     [inviteM, recover]
@@ -977,7 +977,7 @@ export const useWorld = (
         return reply.invite ? { invite: reply.invite } : { sentAt: reply.serverNow };
       } catch (e) {
         if (leftGarden(e)) recover(sessionRef.current?.memberId);
-        return { problem: e instanceof ConvexError ? String(e.data) : "That didn't send." };
+        return { problem: e instanceof ConvexError ? String(e.data) : "That didn't send. Try again." };
       }
     },
     [knockM, recover]
@@ -992,7 +992,7 @@ export const useWorld = (
         return turnedAwayText(reply);
       } catch (e) {
         if (leftGarden(e)) recover(sessionRef.current?.memberId);
-        return e instanceof ConvexError ? String(e.data) : "That didn't send.";
+        return e instanceof ConvexError ? String(e.data) : "That didn't send. Try again.";
       }
     },
     [answerKnockM, recover]
@@ -1006,7 +1006,7 @@ export const useWorld = (
         const reply = await saveLookM({ look });
         return reply.ok ? null : "Saved a moment ago. Try again in a few seconds.";
       } catch (e) {
-        return e instanceof ConvexError ? String(e.data) : "That didn't save.";
+        return e instanceof ConvexError ? String(e.data) : "Check your connection and try again.";
       }
     },
     [saveLookM]

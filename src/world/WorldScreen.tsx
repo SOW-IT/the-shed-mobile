@@ -1143,7 +1143,7 @@ export const WorldScreen = ({
       .then((reply) => {
         if (!reply.ok) setNote(`Slow down a little. Try again in ${Math.ceil((reply.retryInMs ?? 1000) / 1000)}s.`);
       })
-      .catch((e: unknown) => setNote(said(e, "That didn't save.")));
+      .catch((e: unknown) => setNote(said(e, "That didn't save. Try again.")));
   const pendingCount = useRef(0);
   /** Saves a piece taken from the tray where it now stands: the one write for it. */
   const putDown = (piece: Placed) => {
@@ -1159,7 +1159,7 @@ export const WorldScreen = ({
       })
       .catch((e: unknown) => {
         setChosenItem((was) => (was === key ? null : was));
-        setNote(said(e, "That didn't fit."));
+        setNote(said(e, "That didn't fit. Try again."));
       });
   };
   const placeNew = (item: FurnitureId) => {

@@ -103,7 +103,7 @@ export const NoticeBoardPanel = ({
       onNote(sent.id ? "Notice updated." : "Notice pinned up.");
       setDraft((current) => draftAfterSave(current, sent));
     } catch (error) {
-      onNote(problemOf(error, "That notice didn't save."));
+      onNote(problemOf(error, "That notice didn't save. Try again."));
     } finally {
       setSaving(false);
     }
@@ -115,7 +115,7 @@ export const NoticeBoardPanel = ({
       await remove({ id });
       onNote("Notice taken down.");
     } catch (error) {
-      onNote(problemOf(error, "That notice is still up."));
+      onNote(problemOf(error, "That notice is still up. Try again."));
     }
   };
 

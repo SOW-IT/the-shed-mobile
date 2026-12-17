@@ -188,7 +188,7 @@ export const MahjongLayer = ({
     setBusy(true);
     void playM({ move: m })
       .then((reply) => say(reply.ok ? null : reply.reason))
-      .catch(() => onNote("That didn't send."))
+      .catch(() => onNote("That didn't send. Try again."))
       .finally(() => setBusy(false));
   };
   return (
@@ -321,7 +321,7 @@ export const MahjongLayer = ({
           onAgain={() =>
             void againM({})
               .then((r) => say(r.ok ? null : r.reason))
-              .catch(() => onNote("That didn't send."))
+              .catch(() => onNote("That didn't send. Try again."))
           }
           onLeave={() => void mahjong.leave(mine.giveUpCost).then(say)}
         />

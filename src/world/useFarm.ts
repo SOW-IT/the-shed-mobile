@@ -46,31 +46,31 @@ export const useFarm = ({ roomId, inBackyard }: { roomId: Id<"worldRooms"> | nul
     if (current) store.setQuery(api.farm.bag, {}, { ...current, reminders: on });
   });
 
-  const water = useCallback((plot: number) => attempt(() => waterM({ plot }), "That didn't water."), [waterM]);
-  const plant = useCallback((plot: number, crop: string) => attempt(() => plantM({ plot, crop }), "That didn't plant."), [plantM]);
+  const water = useCallback((plot: number) => attempt(() => waterM({ plot }), "That didn't water. Try again."), [waterM]);
+  const plant = useCallback((plot: number, crop: string) => attempt(() => plantM({ plot, crop }), "That didn't plant. Try again."), [plantM]);
   const harvest = useCallback(async (plot: number) => {
     try {
       const reply = await harvestM({ plot });
       return reply.ok ? { crop: reply.crop, wilts: reply.wilts } : reply.reason;
     } catch (e) {
-      return said(e, "That didn't harvest.");
+      return said(e, "That didn't harvest. Try again.");
     }
   }, [harvestM]);
-  const clear = useCallback((plot: number) => attempt(() => clearM({ plot }), "That didn't clear."), [clearM]);
-  const buyPlot = useCallback((plot: number) => attempt(async () => ({ ok: (await buyPlotM({ plot })).plots > 0 }), "That didn't go through."), [buyPlotM]);
-  const buySeeds = useCallback((crop: string, count: number) => attempt(async () => ({ ok: (await buySeedsM({ crop, count })).seeds > 0 }), "That didn't go through."), [buySeedsM]);
+  const clear = useCallback((plot: number) => attempt(() => clearM({ plot }), "That didn't clear. Try again."), [clearM]);
+  const buyPlot = useCallback((plot: number) => attempt(async () => ({ ok: (await buyPlotM({ plot })).plots > 0 }), "That didn't go through. Try again."), [buyPlotM]);
+  const buySeeds = useCallback((crop: string, count: number) => attempt(async () => ({ ok: (await buySeedsM({ crop, count })).seeds > 0 }), "That didn't go through. Try again."), [buySeedsM]);
   const sell = useCallback(async (stack?: string): Promise<{ coins: number } | string> => {
     try {
       const reply = await sellM(stack === undefined ? { goods: true } : { stack, goods: true });
       return { coins: reply.coins };
     } catch (e) {
-      return said(e, "That didn't sell.");
+      return said(e, "That didn't sell. Try again.");
     }
   }, [sellM]);
   const setReminders = useCallback((on: boolean) => attempt(async () => {
     await remindersM({ on });
     return { ok: true };
-  }, "That didn't save."), [remindersM]);
+  }, "That didn't save. Try again."), [remindersM]);
 
   return { view: inBackyard ? here : undefined, bag, water, plant, harvest, clear, buyPlot, buySeeds, sell, setReminders };
 };
@@ -92,7 +92,7 @@ export const useAnimals = ({ roomId, inBackyard }: { roomId: Id<"worldRooms"> | 
       const reply = await feedM({ animalId });
       return reply.ok ? reply.serverNow : reply.reason;
     } catch (e) {
-      return said(e, "That didn't feed.");
+      return said(e, "That didn't feed. Try again.");
     }
   }, [feedM]);
   const collect = useCallback(async (animalId: string) => {
@@ -100,12 +100,12 @@ export const useAnimals = ({ roomId, inBackyard }: { roomId: Id<"worldRooms"> | 
       const reply = await collectM({ animalId });
       return reply.ok ? { good: reply.good, serverNow: reply.serverNow } : reply.reason;
     } catch (e) {
-      return said(e, "That didn't work.");
+      return said(e, "That didn't work. Try again.");
     }
   }, [collectM]);
-  const buyBuilding = useCallback((kind: string) => attempt(async () => ({ ok: (await buyBuildingM({ kind })).balance >= 0 }), "That didn't go through."), [buyBuildingM]);
-  const buyAnimal = useCallback((kind: string, name: string) => attempt(async () => ({ ok: (await buyAnimalM({ kind, name })).balance >= 0 }), "That didn't go through."), [buyAnimalM]);
-  const rename = useCallback((animalId: string, name: string) => attempt(async () => ({ ok: (await renameM({ animalId, name })).name.length > 0 }), "That didn't rename."), [renameM]);
+  const buyBuilding = useCallback((kind: string) => attempt(async () => ({ ok: (await buyBuildingM({ kind })).balance >= 0 }), "That didn't go through. Try again."), [buyBuildingM]);
+  const buyAnimal = useCallback((kind: string, name: string) => attempt(async () => ({ ok: (await buyAnimalM({ kind, name })).balance >= 0 }), "That didn't go through. Try again."), [buyAnimalM]);
+  const rename = useCallback((animalId: string, name: string) => attempt(async () => ({ ok: (await renameM({ animalId, name })).name.length > 0 }), "That didn't rename. Try again."), [renameM]);
   const settle = useCallback(async (): Promise<string[]> => {
     try {
       return await settleM({});
@@ -113,8 +113,8 @@ export const useAnimals = ({ roomId, inBackyard }: { roomId: Id<"worldRooms"> | 
       return [];
     }
   }, [settleM]);
-  const buyFeed = useCallback((feedId: string, count: number) => attempt(async () => ({ ok: (await buyFeedM({ feed: feedId, count })).feed > 0 }), "That didn't go through."), [buyFeedM]);
-  const buyNameTag = useCallback(() => attempt(async () => ({ ok: (await buyNameTagM({})).nameTags > 0 }), "That didn't go through."), [buyNameTagM]);
+  const buyFeed = useCallback((feedId: string, count: number) => attempt(async () => ({ ok: (await buyFeedM({ feed: feedId, count })).feed > 0 }), "That didn't go through. Try again."), [buyFeedM]);
+  const buyNameTag = useCallback(() => attempt(async () => ({ ok: (await buyNameTagM({})).nameTags > 0 }), "That didn't go through. Try again."), [buyNameTagM]);
 
   return { view: inBackyard ? here : undefined, feed, collect, buyBuilding, buyAnimal, rename, settle, buyFeed, buyNameTag };
 };
