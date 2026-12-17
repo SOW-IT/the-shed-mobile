@@ -136,6 +136,11 @@ try {
     { name: hurt.name, apart: APART_PX }
   );
   await watching.keyboard.up("d");
+  // The watcher stands in the field from here to the end, for all three runs of a session: a snail that wore them down
+  // would fail what follows for another reason. Their defeat card stays up until tapped, so one look here and one at the
+  // end cover the whole check.
+  const standing = async () => (await watching.getByTestId("plains-defeated").count()) === 0;
+  await expect(watching, "the watcher is still standing where they stepped to", standing());
 
   await matchesOwn(watching, hurtPage, hurt.name);
   const seen = await watching.evaluate(barOf, hurt.name);
@@ -161,6 +166,7 @@ try {
   await hurtPage.getByTestId("plains-leave-garden").click();
   await watching.waitForFunction((name) => ![...document.querySelectorAll('[data-testid="plains-other"]')].some((el) => el.textContent?.includes(name)), hurt.name);
   await expect(watching, "no bar is left behind for a player who went to the Garden", !(await watching.evaluate(barOf, hurt.name)).seen);
+  await expect(watching, "the watcher is still standing at the end", standing());
   await watching.screenshot({ path: `${OUT}/plains-player-hp-left.png` });
 } catch (error) {
   failures.push(failureLine(error));
