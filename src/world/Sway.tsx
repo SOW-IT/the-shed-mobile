@@ -4,6 +4,7 @@ import Animated, { type SharedValue, useAnimatedStyle, useFrameCallback, useShar
 import type { Camera } from "./camera";
 import { garden } from "./palette";
 import { AMBIENT_FRAME_MS } from "./frameClock";
+import { paddleAlong } from "./paddleClock";
 import { swayTransform, type SwayFrame } from "./swayTransform";
 
 /**
@@ -83,9 +84,9 @@ const ambientSeconds = (at: number) => (Math.floor(at / AMBIENT_FRAME_MS) * AMBI
 /**
  * Something in the water moving in place: someone paddling (their arms
  * stroke) or the beach ball floating (it bobs). It moves on a clock of its
- * own, at the ambient rate, so only it draws again, not the stage. While
- * `live` is off (walking, rolling, or the World is still) it draws at the
- * stage's `t`.
+ * own, at the ambient rate and shared with everything else paddling, so only
+ * they draw again, not the stage. While `live` is off (walking, rolling, or
+ * the World is still) it draws at the stage's `t`.
  */
 export const Paddle = ({ live, t, serverNow, children }: { live: boolean; t: number; serverNow: () => number; children: (t: number) => ReactNode }) => {
   const [own, setOwn] = useState(() => ambientSeconds(serverNow()));
@@ -95,10 +96,6 @@ export const Paddle = ({ live, t, serverNow, children }: { live: boolean; t: num
     setWasLive(live);
     if (live) setOwn(ambientSeconds(serverNow()));
   }
-  useEffect(() => {
-    if (!live) return;
-    const id = setInterval(() => setOwn(ambientSeconds(serverNow())), AMBIENT_FRAME_MS);
-    return () => clearInterval(id);
-  }, [live, serverNow]);
+  useEffect(() => (live ? paddleAlong(() => setOwn(ambientSeconds(serverNow()))) : undefined), [live, serverNow]);
   return children(live ? own : t);
 };
