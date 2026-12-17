@@ -69,15 +69,11 @@ appId: au.org.sow.theshed
       id: plains-ranks-back
     timeout: 30000
 - assertVisible: ".*11 class points came back.*"
-- assertVisible:
-    id: plains-skill-level-cleave
-    text: "5/5"
-- assertVisible:
-    id: plains-skill-level-rush
-    text: "5/5"
-- assertVisible:
-    id: plains-skill-level-ironwall
-    text: "5/5"
+# Each skill's row reads its rank aloud ("Cleave, rank 5 of 5, on 1"): on iOS its 5/5 badge sits inside that one
+# accessible row, so Maestro finds the row's words, not the badge's.
+- assertVisible: "Cleave, rank 5 of 5.*"
+- assertVisible: "Charge, rank 5 of 5.*"
+- assertVisible: "Iron Wall, rank 5 of 5.*"
 - takeScreenshot: "${OUT}/check-plains-ranks-back-notice"
 - tapOn:
     id: plains-ranks-back-ok
@@ -100,9 +96,7 @@ appId: au.org.sow.theshed
     id: world-menu-skills
     waitToSettleTimeoutMs: 2000
 - extendedWaitUntil:
-    visible:
-      id: plains-skill-level-cleave
-      text: "5/5"
+    visible: "Cleave, rank 5 of 5.*"
     timeout: 30000
 - assertNotVisible:
     id: plains-ranks-back
