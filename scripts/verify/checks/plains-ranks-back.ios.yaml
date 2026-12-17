@@ -1,8 +1,9 @@
 appId: au.org.sow.theshed
 ---
 # The points that came back when class skills went to rank 5 (docs/adr/0027), on a phone: the check signs in as its own
-# seeded Lv. 30 Warrior saved in the old ranks (person 380, RANKS_BACK_IOS_PERSON in scripts/lib/sweepSeedData.mjs,
-# apart from the web check's), opens the Skills window, reads the notice and each skill at 5 of 5, taps Got it, and
+# seeded Lv. 30 Warrior saved in the old ranks, one a run, since dismissing is for good: run n (ATTEMPT, "01" to "20",
+# from verify.mjs) is person 400 + n (RANKS_BACK_IOS_PEOPLE in scripts/lib/sweepSeedData.mjs, apart from the web
+# check's). It opens the Skills window, reads the notice and each skill at 5 of 5, taps Got it, and
 # opens the window again to see the notice gone. Then it signs the admin in again, as the next check expects. The web
 # check of the same name also reloads and counts the points.
 # Sign out first, as verify.mjs's route flow does: a sign-in link alone keeps whoever is signed in.
@@ -28,7 +29,7 @@ appId: au.org.sow.theshed
 - extendedWaitUntil:
     visible: "Sign in"
     timeout: 30000
-- openLink: "theshedmobile://e2e-auth?email=sweep.person380%40sow.org.au&secret=verify-only-secret"
+- openLink: "theshedmobile://e2e-auth?email=sweep.person4${ATTEMPT}%40sow.org.au&secret=verify-only-secret"
 - waitForAnimationToEnd:
     timeout: 8000
 # A sign-in link signs in in the background: wait as verify.mjs's route flow does, on a screen that asks for it.

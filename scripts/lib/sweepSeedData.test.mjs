@@ -18,7 +18,7 @@ import {
   HEAL_PAIRS,
   HIGHLANDS_PERSON,
   bulkRows,
-  RANKS_BACK_IOS_PERSON,
+  RANKS_BACK_IOS_PEOPLE,
   RANKS_BACK_PEOPLE,
   RANKS_BACK_POINTS,
   CLASSED_PERSON,
@@ -472,10 +472,14 @@ describe("the Plains checks' fighters", () => {
     expect(states(UPGRADE_WHIRLER)).toEqual({ job: "warrior", crushingblow: "closed", whirlwind: "taken", stunningcharge: "closed", trample: "taken", fortress: "closed", warcry: "taken", ranks: [2, 2, 2] });
   });
 
-  test("the ranks-back check's Warriors (one a run, and one for the iPhone) are saved in the old ranks, with points to come back", () => {
+  test("the ranks-back check's Warriors (one a run on web, and one a run on the iPhone) are saved in the old ranks, with points to come back", () => {
     expect(RANKS_BACK_PEOPLE).toHaveLength(MAX_REPEAT);
-    expect(readFileSync("scripts/verify/checks/plains-ranks-back.ios.yaml", "utf8")).toContain(`email=sweep.person${RANKS_BACK_IOS_PERSON}%40sow.org.au`);
-    for (const i of [...RANKS_BACK_PEOPLE, RANKS_BACK_IOS_PERSON]) {
+    // The iOS check's run n signs in as "sweep.person4" + ATTEMPT, n written as two digits (verify.mjs).
+    expect(MAX_REPEAT).toBeLessThan(100);
+    expect(readFileSync("scripts/verify/checks/plains-ranks-back.ios.yaml", "utf8")).toContain("email=sweep.person4${ATTEMPT}%40sow.org.au");
+    expect(readFileSync("scripts/verify.mjs", "utf8")).toContain('"-e", `ATTEMPT=${String(attempt).padStart(2, "0")}`');
+    expect(RANKS_BACK_IOS_PEOPLE).toEqual(Array.from({ length: MAX_REPEAT }, (_, i) => Number(`4${String(i + 1).padStart(2, "0")}`)));
+    for (const i of [...RANKS_BACK_PEOPLE, ...RANKS_BACK_IOS_PEOPLE]) {
       const row = rows().plainsProfiles.find((profile) => profile.email === person(i).email);
       expect(row, `person ${i}`).toMatchObject({ level: 30, job: "warrior", jobSkills: [{ id: "cleave", level: 10 }, { id: "rush", level: 10 }, { id: "ironwall", level: 6 }] });
       expect(row.classRanks, `person ${i}`).toBeUndefined();
@@ -490,7 +494,7 @@ describe("the Plains checks' fighters", () => {
     const before = caster({ classRanks: false });
     expect(before).toMatchObject({ jobSkills: [{ id: "twinclaw", level: 10 }], jobUpgrades: [{ id: "fireball", level: 6 }] });
     expect(before.classRanks).toBeUndefined();
-    const saved = rows().plainsProfiles.filter((profile) => profile.job !== undefined && !RANKS_BACK_PEOPLE.concat(RANKS_BACK_IOS_PERSON).some((i) => person(i).email === profile.email));
+    const saved = rows().plainsProfiles.filter((profile) => profile.job !== undefined && !RANKS_BACK_PEOPLE.concat(RANKS_BACK_IOS_PEOPLE).some((i) => person(i).email === profile.email));
     for (const row of saved) expect(ranksBackOf(row.jobSkills, row.jobUpgrades, row.job, row.classRanks), row.email).toBe(0);
   });
 

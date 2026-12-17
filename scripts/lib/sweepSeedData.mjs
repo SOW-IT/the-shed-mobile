@@ -241,10 +241,11 @@ export const SKILLS_SPENDER = 74;
 export const SKILLS_MAXED = 75;
 // The ranks-back check (plains-ranks-back): Lv. 30 Warriors saved before class skills went to rank 5 (17 Dec 2026),
 // in the old ranks 1 to 10 with no `classRanks`, so 11 points come back (RANKS_BACK_POINTS) and the Skills window says
-// so once. Dismissing it is for good, so one a run, enough for verify's most runs (MAX_REPEAT), and one more to open
-// by hand on the iPhone (RANKS_BACK_IOS_PERSON).
+// so once. Dismissing it is for good, so one a run on each platform, enough for verify's most runs (MAX_REPEAT). The
+// iOS check's run n (verify.mjs passes it as ATTEMPT, "01" to "20") signs in as person 400 + n: "sweep.person4${ATTEMPT}"
+// (CodeRabbit on #994: one Warrior for every iOS run saw no notice from the second).
 export const RANKS_BACK_PEOPLE = Array.from({ length: MAX_REPEAT }, (_, i) => 360 + i);
-export const RANKS_BACK_IOS_PERSON = 360 + MAX_REPEAT;
+export const RANKS_BACK_IOS_PEOPLE = Array.from({ length: MAX_REPEAT }, (_, i) => 401 + i);
 export const RANKS_BACK_POINTS = 11;
 // The skill tree check (plains-skill-tree): Mages at each stage of Twin Claw's
 // pair of upgrades. Choosing is for good, so there's one chooser a run, enough
@@ -576,7 +577,7 @@ const plainsRows = (now) => [
   ...[CRYSTAL_SPIDER_FIGHTER, CAVERNS_FOUR_IOS_PERSON].map((i) => plainsRow(person(i).email, now, { kills: 900, ...BOSS_FIGHTER_POTIONS, level: CAVERNS_FOUR_LEVEL, job: "warrior", ...CAVERNS_FOUR_KIT, jobSkills: WARRIOR_MAXED, classQuest: { doneAt: 0 }, jobSince: now - DAY })),
   ...[METRO_PERSON, METRO_IOS_PERSON].map((i) => plainsRow(person(i).email, now, { kills: 900, ...BOSS_FIGHTER_POTIONS, level: METRO_LEVEL, job: "warrior", gear: { "sunforged-greatsword": 1, "crystal-helmet": 1, "sunforged-plate": 1 }, equipped: { sword: "sunforged-greatsword", helmet: "crystal-helmet", body: "sunforged-plate" }, jobSkills: WARRIOR_MAXED, classQuest: { doneAt: 0 }, jobSince: now - DAY })),
   ...[METRO_TWO_PERSON, METRO_TWO_IOS_PERSON].map((i) => plainsRow(person(i).email, now, { kills: 900, ...BOSS_FIGHTER_POTIONS, level: METRO_TWO_LEVEL, job: "warrior", gear: { "sunforged-greatsword": 1, "crystal-helmet": 1, "sunforged-plate": 1 }, equipped: { sword: "sunforged-greatsword", helmet: "crystal-helmet", body: "sunforged-plate" }, jobSkills: WARRIOR_MAXED, classQuest: { doneAt: 0 }, jobSince: now - DAY })),
-  ...[...RANKS_BACK_PEOPLE, RANKS_BACK_IOS_PERSON].map((i) => plainsRow(person(i).email, now, { level: 30, ...WARRIOR_KIT, oldRanks: true, jobSkills: [{ id: "cleave", level: 10 }, { id: "rush", level: 10 }, { id: "ironwall", level: 6 }], jobSince: now - DAY })),
+  ...[...RANKS_BACK_PEOPLE, ...RANKS_BACK_IOS_PEOPLE].map((i) => plainsRow(person(i).email, now, { level: 30, ...WARRIOR_KIT, oldRanks: true, jobSkills: [{ id: "cleave", level: 10 }, { id: "rush", level: 10 }, { id: "ironwall", level: 6 }], jobSince: now - DAY })),
   ...[METRO_FOUR_PERSON, METRO_FOUR_IOS_PERSON].map((i) => plainsRow(person(i).email, now, { kills: 1000, ...BOSS_FIGHTER_POTIONS, level: METRO_FOUR_LEVEL, job: "warrior", gear: { "railsteel-greatsword": 1, "railsteel-helmet": 1, "railsteel-plate": 1 }, equipped: { sword: "railsteel-greatsword", helmet: "railsteel-helmet", body: "railsteel-plate" }, jobSkills: WARRIOR_MAXED, classQuest: { doneAt: 0 }, jobSince: now - DAY })),
   ...[METRO_THREE_PERSON, METRO_THREE_IOS_PERSON].map((i) => plainsRow(person(i).email, now, { kills: 1000, ...BOSS_FIGHTER_POTIONS, level: METRO_THREE_LEVEL, job: "warrior", gear: { "railsteel-greatsword": 1, "railsteel-helmet": 1, "railsteel-plate": 1 }, equipped: { sword: "railsteel-greatsword", helmet: "railsteel-helmet", body: "railsteel-plate" }, jobSkills: WARRIOR_MAXED, classQuest: { doneAt: 0 }, jobSince: now - DAY })),
   ...[CAVE_CAMP_PERSON, CAVE_CAMP_IOS_PERSON].map((i) => plainsRow(person(i).email, now, { kills: 900, ...BOSS_FIGHTER_POTIONS, level: 60, job: "warrior", gear: { "sunforged-greatsword": 1, "sunforged-plate": 1 }, equipped: { sword: "sunforged-greatsword", body: "sunforged-plate" }, classQuest: { doneAt: 0 }, jobSince: now - DAY })),
