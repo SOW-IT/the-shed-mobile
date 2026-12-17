@@ -238,7 +238,7 @@ const LeaveQuestion = ({ onStay, onLeave }: { onStay: () => void; onLeave: () =>
       <Pressable style={[StyleSheet.absoluteFill, { backgroundColor: t.overlay }]} onPress={onStay} accessibilityLabel="Stay" />
       <View style={[styles.askCard, { backgroundColor: t.card }]} accessibilityRole="alert" testID="guess-leave-question">
         <Text style={[typography.headline, { color: t.text }]}>Leave this game?</Text>
-        <Muted>This round ends, and its words won&apos;t count.</Muted>
+        <Muted>This turn ends, and its words won&apos;t count.</Muted>
         <Row spread>
           <Btn title="Stay" variant="ghost" onPress={onStay} />
           <Btn title="Leave" variant="danger" onPress={onLeave} />

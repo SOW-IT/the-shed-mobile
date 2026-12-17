@@ -469,7 +469,7 @@ const Summary = ({
             {player} got {wordCount(got)}
           </Text>
           {round.answers.length === 0 ? (
-            <Text style={[typography.body, { color: t.muted }]}>No words this time.</Text>
+            <Text style={[typography.body, { color: t.muted }]}>No words this turn.</Text>
           ) : (
             <View style={styles.answers}>
               {round.answers.map((a, i) => (

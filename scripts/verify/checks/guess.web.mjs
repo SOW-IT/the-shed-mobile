@@ -130,7 +130,7 @@ await run("play", { viewport: { width: 430, height: 900 } }, async (page) => {
   await expect(page, "Player 2's count", shows(page.getByText("Player 2, put it on your forehead"), 3_000));
   await id(page, "guess-close").click();
   await expect(page, "close asks before leaving the round", shows(page.getByText(QUESTION)));
-  await expect(page, "the question says the round ends", shows(page.getByText("This round ends, and its words won't count.")));
+  await expect(page, "the question says the turn ends", shows(page.getByText("This turn ends, and its words won't count.")));
   await settled(page);
   await page.screenshot({ path: `${OUT}/guess-leave-question.png` });
   await button(page, "Stay").click();
