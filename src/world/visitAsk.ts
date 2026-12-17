@@ -45,7 +45,7 @@ export const visitButton = (state: VisitState, name: string): VisitButton => {
 export type Watched = { memberId: string; at: number };
 
 /** An ask that ended with no invite: they said Not now, or it ran out unanswered. */
-export type NotTakenUp = { name: string; declined: boolean };
+type NotTakenUp = { name: string; declined: boolean };
 
 /** What the asker is told: a Not now and an ask nobody answered read differently. */
 export const notTakenUpNote = ({ name, declined }: NotTakenUp, nameOf: (name: string) => string) =>
