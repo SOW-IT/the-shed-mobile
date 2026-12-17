@@ -9,7 +9,6 @@ import {
   OBSTACLES,
   SIGNPOST,
   PLACE_OBSTACLES,
-  PLACE_TITLES,
   placeName,
   standIn,
   pingBars,
@@ -114,6 +113,7 @@ import { classNpcMark, jobOf, jobSkillsWaiting, classLearnedOf } from "@shared/p
 import { inLobbyAt, playingAtTable, useSatIn } from "./mahjong/sat";
 import { mahjongTags, mahjongTap, tableToWatch, takeoverSeats } from "./mahjong/tap";
 import { useMahjong } from "./mahjong/useMahjong";
+import { placeInSentence } from "./view";
 
 const PLAINS_CHAT_LINES = 3;
 
@@ -1088,7 +1088,7 @@ export const WorldScreen = ({
           return;
         }
         setArriving({ to, at: Date.now() });
-        announce(to === "home" ? (invite ? "You're at their home." : "You're home.") : to === "backyard" ? "You're in the backyard." : `You're in ${PLACE_TITLES[to]}.`);
+        announce(to === "home" ? (invite ? "You're at their home." : "You're home.") : to === "backyard" ? "You're in the backyard." : `You're in ${placeInSentence(to)}.`);
         onArrived?.();
       });
   };
@@ -2633,7 +2633,7 @@ export const WorldScreen = ({
             preview={chatPreview}
             status={
               world.status === "joining"
-                ? `Opening ${PLACE_TITLES[world.place].toLowerCase()}…`
+                ? `Opening ${placeInSentence(world.place)}…`
                 : world.status === "error"
                   ? world.error
                   : null
