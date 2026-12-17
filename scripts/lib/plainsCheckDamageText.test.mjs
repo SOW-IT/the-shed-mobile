@@ -17,6 +17,14 @@ describe("the Plains checks read damage numbers as the app writes them", () => {
     for (const text of ["Blocked", "🛡12", "0"]) expect(pattern.test(text), text).toBe(false);
   });
 
+  test("plains-caverns-deep's pattern takes a shell's hit, the shield and the number, in every form", () => {
+    const found = /getByText\((\/\^🛡.+?\$\/)\)/u.exec(sourceOf("plains-caverns-deep"));
+    expect(found, "plains-caverns-deep: no shell-number pattern").not.toBeNull();
+    const pattern = new RegExp(found[1].slice(1, -1), "u");
+    for (const damage of SAMPLES) expect(pattern.test(`🛡${damageNumber(damage)}`), damageNumber(damage)).toBe(true);
+    expect(pattern.test(damageNumber(640)), "a hit with no shield").toBe(false);
+  });
+
   test("plains-group-heal reads a hurt of 1,000 or more as its number", () => {
     expect(sourceOf("plains-group-heal")).toContain('Number(effect.text.replace(/,/g, ""))');
     expect(Number(damageNumber(1_234).replace(/,/g, ""))).toBe(1_234);
