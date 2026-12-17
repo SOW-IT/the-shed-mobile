@@ -1,6 +1,176 @@
 # Plan: the skills and combat rework (layer 3, a fourth class skill, rank 5, a new damage curve)
 
-Status: **draft, round 1 asked** (17 Dec 2026). Nothing is built. Words: `docs/context/world.md` (Rank, Upgrade, Path, Skill tree).
+Status: **draft, round 1 answered, round 2 asked** (17 Dec 2026). Nothing is built. Words: `docs/context/world.md` (Rank, Upgrade, Path, Skill tree).
+
+## Round 2 (asked 17 Dec 2026)
+
+### Round 1 as answered (Daniel, 1:23pm)
+
+Word for word: "instead make it plus + 1 and plus 10% per level and scale the mobs to be like that as well (not just
+from lv 20) / scale the monsters to match the power scaling of skills and the attack / it unlocks when the previous
+layer's skill has been maxed / the fourth skill can be unlocked from lv 20 and give me drafts of what these would look
+like with other skill suggestions / for switching paths, it can be 50 coins for each layer"
+
+Read as:
+
+- **Q1 (rank 5), Q2 (the refund) and Q8 (the split): yes**, unchanged.
+- **Q3: no over-level bonus.** A hit grows +1 and 10% a level, compounding from Lv. 1 (today: +1, and 5% from Lv. 20).
+  Monsters grow the same way.
+- **Q4: no fixed bands.** Monster HP follows the players' power, skills and tree included (Q4 below).
+- **Q5: no level gate.** A layer opens when the skill above it is at rank 5.
+- **Q6: the fourth skill opens at Lv. 20**, and you pick it from drafts (Q6 below).
+- **Q7: 50 coins a layer** (how it counts: Q7 below).
+
+If any reading is wrong, say so with your answers.
+
+Numbers come from the code on `main` (2.17.171) and the balance model in `docs/plains/plans/skills-layer3.md`.
+
+---
+
+❓ **Q1** - **Big numbers**: +10% a level from Lv. 1 makes a hit 1.1^74, about 1,160 times bigger at Lv. 75 than its
+base. A hit with the weapon of your level, today → new: Lv. 10: 36 → 85; Lv. 20: 56 → 339; Lv. 30: 125 → 1,221; Lv. 45:
+357 → 6,991; Lv. 60: 1,081 → 42,489; Lv. 75: 2,751 → 217,378. Monster HP follows (Q4): a Lv. 75 fuse sprite has about
+2.8 million, the Runaway Engine about 15 million. **The numbers over hits, the HP bars' labels and the Skills window
+show them short: 1,221; 42.5K; 217K; 2.8M** (full numbers up to 9,999).
+
+➡️ Yes: +1 and x1.1 a level from Lv. 1, numbers from 10,000 shown as K and M.
+
+---
+
+❓ **Q2** - **Your goal holds at Lv. 30**: with the curve and Q4's monsters, a Lv. 30 kills a Lv. 16 lobster in **0.9
+hits**. Hits of an average class's basic attack, the weapon of your level, your tree at your level:
+
+| You | Monster 14 below | 5 below | same level | 3 above |
+| --- | --- | --- | --- | --- |
+| Lv. 10 | 0.2 (today 0.6) | 1.0 (1.6) | 5.6 (5.3) | 8.7 (7.6) |
+| Lv. 20 | 0.4 (1.6) | 2.9 (5.2) | 9.4 (9.3) | 7.5 (7.6) |
+| Lv. 30 | **0.9** (2.6) | 5.1 (6.4) | 7.4 (7.4) | 11.6 (11.6) |
+| Lv. 45 | 1.2 (2.6) | 5.4 (6.0) | 9.1 (9.1) | 10.6 (10.6) |
+| Lv. 60 | 1.6 (2.8) | 5.0 (5.9) | 9.9 (10.0) | 12.2 (12.7) |
+| Lv. 75 | 2.0 (3.7) | 6.3 (7.6) | 8.9 (8.9) | 8.9 (8.9) |
+
+Past Lv. 45 a monster 14 below takes more than one hit again (1.6 at Lv. 60, 2.0 at Lv. 75), because the Lv. 47 to 75
+monsters were made tougher for their level than the low ones. The smallest fix, if you want one hit there too: **+5%
+damage a level you are above the monster** (Lv. 60: 1.0, Lv. 75: 1.2; Lv. 30: 0.5). Without it, the curve is all you
+asked for.
+
+➡️ Yes: the curve alone; no over-level bonus.
+
+---
+
+❓ **Q3** - **Monsters above you**: today you deal 5% less a level a monster is above you (down to 40%). Under the new
+curve a monster 3 above you already has about a third more HP, so keeping the 5% makes it 14.4 hits at Lv. 30 (today
+11.6). **Drop the 5% less; keep taking 8% more a level from a monster above you.** The table in Q2 is without it.
+
+➡️ Yes: drop "5% less a level above", keep "8% more taken".
+
+---
+
+❓ **Q4** - **The monster rule**: every monster's HP = **today's HP x (the new hit at its level / today's hit at its
+level) x (how much stronger a fighter of its level is with the new tree)**. The last part, average class, one monster,
+points spent layer by layer on the strongest path (rank 5 = today's rank 10 plus 10%; the fourth skill from Lv. 20):
+
+| Level | 10 | 15 | 20 | 25 | 30 | 37 | 45 | 50 | 60 | 67 | 75 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Tree power, new / today | 1.01 | 1.05 | 1.15 | 1.22 | 1.29 | 1.53 | 1.38 | 1.30 | 1.26 | 1.21 | 1.21 |
+
+So same-level fights stay as long as today (the Q2 table's third column), which the pace test pins (5 to 10 basic hits,
+Lv. 65 to 75 about 10 hours). Examples, today → new HP: green snail 24 → 24; slime (Lv. 11) 220 → 585; lobster (16) 385
+→ 1,689; mummy (30) 1,120 → 14,089; yeti (46) 3,700 → 106,382; cave wisp (61) 12,300 → 641,650; fuse sprite (75) 29,500
+→ 2,816,803. Bosses by the same rule: Giant Snail 1,050 → 2,512; Golem King 12,000 → 231,408; Sand Wyrm 75,000 →
+4,215,962; Runaway Engine 150,000 → 15,004,762. The bump at Lv. 37 is where rank-5 upgrades are full and today's are
+still filling; the rule follows it, so nothing there gets easier.
+
+➡️ Yes: this rule for every monster and boss, re-pinned by the pace and damage curve tests.
+
+---
+
+❓ **Q5** - **Monster strength**: your HP stays 50 + 10 a level (Warrior x1.25, Mage x0.8 ...), so a touch growing 10% a
+level would kill a Lv. 75 in one bump. **Touches and moves keep their share of your HP as today, plus 15% ("more
+strength").** A track cricket's touch 145-161 → 167-185 on a Lv. 75's 790 HP (Warrior 988). Your armour's Defence stays.
+
+➡️ Yes: touch and moves +15% everywhere; your HP and Defence as now.
+
+---
+
+❓ **Q6** - **The fourth skill: pick one per class.** Sketches: `docs/plains/plans/skills-layer3/fourth-skill-candidates.svg`.
+Each has two upgrades (one damage, one group or control) and a layer 3 under each. On the F ring from Lv. 20.
+
+![The fourth-skill candidates](skills-layer3/fourth-skill-candidates.svg)
+
+**Mage**
+- **A. Arcane Orb** (recommended): a slow orb that hits each monster it passes three times. Frost Orb (slows what it
+  touches) → Glacier (freezes everything at its end). Chaos Orb (bounces to two more) → Orb Storm (splits in three).
+- **B. Chain Lightning**: a bolt that jumps between up to three monsters. Storm Chain (five jumps) → Thunderstorm
+  (bolts keep striking near you for 4 s). Static Field (monsters it hits shock when they touch a player) → Overload
+  (the shock spreads).
+- **C. Mirror Image**: two images of you appear and draw the monsters near them for 3 s. Phantasm (the images claw too)
+  → Legion (four images). Displacement (swap places with an image) → Mirror Gate (party members can swap too).
+- **D. Time Warp**: a bubble where monsters move and attack 40% slower for 4 s. Stasis (one monster frozen 3 s) → Time
+  Stop (everything in the bubble frozen 2 s). Haste Field (players inside move and cast 20% faster) → Chrono Surge
+  (cooldowns run 50% faster inside).
+
+**Archer**
+- **A. Hunter's Trap**: a trap at your feet that pins the first monster on it. Explosive Trap → Cluster Trap (three in a
+  line). Net Trap (pins up to four) → Steel Net (holds longer, slows a boss).
+- **B. Hawk Companion** (recommended): for 12 s your hawk dives at your target every 4 s. Raptor (two hawks) → Sky
+  Hunters (dives stun). Scout Hawk (its target takes 10% more from everyone) → Eagle Eye (marks three).
+- **C. Grappling Arrow**: shoot a line up to 6 units and zip along it. Leap Shot (three arrows down as you fly) →
+  Skyfall (a Falling Star where you land). Rescue Line (pull a party member to you) → Lifeline (they land shielded).
+- **D. Camouflage**: stand still 1 s to vanish; your first arrow from hiding does double. Sniper's Nest (longer reach
+  hidden) → Ghillie (stay hidden after the first shot). Decoy Cloak (leave a decoy that draws monsters) → Smoke Cloak
+  (the party near you vanishes too).
+
+**Rogue**
+- **A. Poison Blade** (recommended): for 8 s your stabs poison. Venom (more stacks) → Virulence (spreads when it kills).
+  Paralytic (three stacks stun) → Nerve Strike (longer stun, more crits on it).
+- **B. Shuriken**: a star that bounces between three monsters and comes back. Ricochet (five bounces) → Blade Ring
+  (three stars circle you for 4 s). Bleeding Star (bleeds 4 s) → Hemorrhage (crits on a bleeding monster hit harder).
+- **C. Shadow Clone**: a clone copies your stabs at 40% for 6 s. Twin Fang (60%) → Shadow Army (two clones). Bait Clone
+  (it draws the monsters) → Mirror Trick (it bursts when it falls).
+- **D. Caltrops**: spikes on the ground for 6 s that slow and hurt what walks in. Razor Spikes → Blade Field (wider,
+  harder). Tripwire (the first three to cross fall 1.5 s) → Snare Field (wider, longer).
+
+**Warrior**
+- **A. Leap** (recommended): hold and aim, leap up to 4 units and land on them. Earthquake (wider, stuns) → Aftershock
+  (a second ring). Guardian Leap (onto the friend in most trouble, monsters turn on you) → Last Stand (they take half
+  damage for 5 s).
+- **B. Ground Slam**: a stomp that hits all round and knocks back. Fissure (a crack 6 units ahead) → Rift (it erupts
+  again). Shockwave (stuns all round 1 s) → Seismic Wave (rolls outwards twice).
+- **C. Iron Chain**: throw a chain up to 6 units and drag a monster to you. Hook (drag and stun) → Drag Down (two at
+  once). Shackles (chain up to three to you for 4 s) → Chain Gang (they take more from your swings).
+- **D. Battle Banner**: plant a banner for 8 s: players near it deal 10% more. War Banner (and heal 2% a second) →
+  Warlord's Standard (bigger, longer). Iron Banner (players near it take 15% less) → Bastion Standard (and nothing
+  knocks them back).
+
+The ones not picked can come later as more skills. Each pick gets numbers in its class's PR, balanced as layer 3 is.
+
+➡️ Yes: Arcane Orb, Hawk Companion, Poison Blade, Leap.
+
+---
+
+❓ **Q7** - **Switching paths, 50 coins a layer**: at Wilfred you can reset one skill's **layer 3 for 50 coins** (its
+points back; choose it again or leave it), or its **layer 2 for 100 coins**: the upgrade and the layer 3 under it, 50 a
+layer, so you can take the other path. Layer 1 has no choice, so it isn't reset alone; the class reset (200 coins, every
+rank and the class) stays as it is.
+
+➡️ Yes: 50 for a layer 3, 100 for a layer 2 with its layer 3; the class reset unchanged.
+
+---
+
+❓ **Q8** - **Older apps and the new HP**: an older phone draws a monster's HP bar against the HP in its own copy of the
+game (`MonsterArt.tsx`, `hpShare(hp, spec.hp)`), so after PR 2 its bars would sit full for most of a fight (a cave wisp
+at 641,650 HP shows a full bar until it is under 12,300), and its own knockback guess runs off. Damage and kills are the
+room's, so nothing is lost. **PR 2 sends each monster's top HP with it to phones that know it, and asks older apps to
+update (the update prompt's minimum version) the day it merges.** The ranks PR (1) needs no minimum: older apps keep
+working there (round 1 Q2).
+
+➡️ Yes: top HP in the room's message, and a minimum app version with PR 2.
+
+
+---
+
+## Round 1 (asked 17 Dec 2026, answered 1:23pm: see round 2's first section)
 
 
 Daniel, 12:57pm: "draft more skills for a third layer". 1:01pm: max rank 5 instead of 10, refund ranks past 5, rank 5 at
@@ -189,10 +359,11 @@ the tree 60.
   Claw and Claw Barrage. 4 skills x 2 paths = 16 builds a class.
 - **On the ring.** Each layer replaces the one above it on its ring, as upgrades do today: Q holds Twin Claw, then
   Fireball, then Pyroblast.
-- **Gates** (round 1 Q5, Q6): the fourth skill from Lv. 30; a layer 3 from its upgrade's rank 5 and Lv. 45.
-- **When points arrive** (1 a level from 3 at Lv. 10): three skills at rank 5 by Lv. 22; their upgrades at 5 by Lv. 37;
-  the fourth skill and its upgrade at 5 by Lv. 47; all four layer 3s at 5 by Lv. 67; 8 points left at Lv. 75.
-- **Switching paths**: the 60-coin branch reset (round 1 Q7).
+- **Gates** (round 1 answers): a layer opens when the skill above it is at rank 5, with no level gate; the fourth skill opens at Lv. 20.
+- **When points arrive** (1 a level from 3 at Lv. 10): a first layer 3 at rank 1 as early as Lv. 18 (11 points down one
+  path); three skills at rank 5 by Lv. 22; their upgrades at 5 by Lv. 37; the fourth skill and its upgrade at 5 by
+  Lv. 47; all four layer 3s at 5 by Lv. 67; 8 points left at Lv. 75.
+- **Switching paths**: 50 coins a layer at Wilfred (round 2 Q7).
 
 The HUD needs no new button: the fourth skill takes the F ring, empty for every class today.
 
@@ -252,7 +423,8 @@ its upgrade's press: held stays held, pressed stays pressed, so an older phone's
 
 ## 4. The fourth class skill
 
-Each opens at Lv. 30 on the F ring, with two upgrades at its rank 5 and a layer 3 under each from Lv. 45.
+Each opens at Lv. 20 on the F ring, with two upgrades at its rank 5 and a layer 3 under each at the upgrade's rank 5.
+These are the recommended picks; round 2 Q6 lists three more per class to choose from.
 
 | Class | Skill (layer 1) | Upgrade A → its layer 3 | Upgrade B → its layer 3 |
 | --- | --- | --- | --- |
