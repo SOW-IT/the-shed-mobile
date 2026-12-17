@@ -6,11 +6,11 @@ export const clock = (at: number) =>
   new Date(at).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
 
 /**
- * A place's name inside a sentence: "the Café" and "the backyard", as the
+ * A place's name inside a sentence: "the Café", "home" and "the backyard", as the
  * glossary writes them. A map keeps its own "The", as in The Plains 1.
  */
 export const placeInSentence = (place: Place) =>
-  isPrivatePlace(place) ? `the ${place}` : isPlainsMap(place) ? PLACE_TITLES[place] : PLACE_TITLES[place].replace(/^The /, "the ");
+  place === "home" ? "home" : isPrivatePlace(place) ? `the ${place}` : isPlainsMap(place) ? PLACE_TITLES[place] : PLACE_TITLES[place].replace(/^The /, "the ");
 
 export const lineWhere = (line: { here: boolean; place?: string }) =>
   line.here ? null : line.place && isPlace(line.place) ? PLACE_TITLES[line.place] : "elsewhere";

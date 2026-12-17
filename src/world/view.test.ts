@@ -40,7 +40,7 @@ test("system lines and spoken labels follow the World's name style", () => {
 test("a place inside a sentence keeps its capital, and only a map keeps its capital The", () => {
   expect(placeInSentence("cafe")).toBe("the Café");
   expect(placeInSentence("garden")).toBe("the Garden");
-  expect(placeInSentence("home")).toBe("the home");
+  expect(placeInSentence("home")).toBe("home");
   expect(placeInSentence("backyard")).toBe("the backyard");
   expect(placeInSentence("plains1")).toBe("The Plains 1");
   expect(placeInSentence("cavecamp")).toBe("The Lantern Camp");
