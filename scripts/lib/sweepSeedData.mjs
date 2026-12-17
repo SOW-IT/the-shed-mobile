@@ -291,7 +291,7 @@ export const RUINS_IOS_PERSON = 97;
 // Mountains 3. The Great Yeti check's (plains-great-yeti): a Lv. 50 one, as the Golem King's.
 export const MOUNTAINS_PERSON = 105;
 export const BOSS_YETI_FIGHTER = 106;
-// The flyers check's fighters (plains-flyers): Lv. 50 Warriors with the Starter sword, a pair a run, one to watch a bat
+// The flyers check's fighters (plains-flyers): Lv. 45 Warriors with the Starter sword, a pair a run, one to watch a bat
 // in The Ruins 1 and one an eagle in The Mountains 2. Each starts from full HP, since each takes a dive every few
 // seconds while it watches (about 300 HP a bat run), and the HP stays down for the next run on the same backend: a
 // third run on the same pair fell before the bat dived (#886's CI). Enough pairs for verify's most runs of a check
@@ -459,8 +459,10 @@ export const BOSS_FIGHTER_POTIONS = { potions: { "grand-elixir": 100 }, potionSl
 // The flyers check hits a bat once and needs it alive to fly: with the Golem King fighter's Champion greatsword a
 // critical (5%) did 905 to 984 of its 680 HP. And a roll is a hash of the fighter, the monster's id and its HP, so going
 // back for the same unhurt bat rolled the same critical again (#918's CI, run 48987807720). The Starter sword's critical
-// does 566 at most. Dragonscale and potions (the check drinks them) keep the Warrior up through the dives.
-export const FLYERS_ROW = { level: 50, job: "warrior", gear: { "dragonscale-helmet": 1, "dragonscale-plate": 1 }, equipped: { sword: "starter-sword", helmet: "dragonscale-helmet", body: "dragonscale-plate" }, ...BOSS_FIGHTER_POTIONS, classQuest: { doneAt: 0 } };
+// does 566 at most. Obsidian and potions (the check drinks them) keep the Warrior up through the dives. Lv. 45, high
+// enough for The Mountains 2: since the 17 Dec curve a Lv. 50's hardest critical, 2,631, would kill a bat (2,615 HP);
+// a Lv. 45's is 1,868 at most.
+export const FLYERS_ROW = { level: 45, job: "warrior", gear: { "obsidian-helmet": 1, "obsidian-plate": 1 }, equipped: { sword: "starter-sword", helmet: "obsidian-helmet", body: "obsidian-plate" }, ...BOSS_FIGHTER_POTIONS, classQuest: { doneAt: 0 } };
 // The Outpost buyer sells a spare Leather cap to Daniel Kim a run and buys it back from Wilfred before the check ends.
 // It also sells one spoil stack, which nothing in the app can buy back: verify runs a check up to three times on one
 // backend (--repeat asks for more), and five stacks keep five runs' sales real.

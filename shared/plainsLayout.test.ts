@@ -41,7 +41,9 @@ const replay = (map: PlainsMap) => {
 
 /** What each map did before it had a layout of its own (main at 2.17.108). A map's line goes when its shape changes: with The Desert redrawn, only The Plains 1, which keeps its shape, is left. */
 const BEFORE: Partial<Record<PlainsMap, string>> = {
-  plains1: "78254fed",
+  // Re-pinned on 17 Dec 2026 for the damage curve and monster HP (docs/plains/plans/skills-layer3.md, PR 2): the same
+  // hunt, with the Lv. 50 Archer's hits and the monsters' HP grown, and their touches 15% harder. It was 78254fed.
+  plains1: "b1bafa21",
 };
 
 describe("a map's own layout (docs/plains/plans/map-layouts.md)", () => {

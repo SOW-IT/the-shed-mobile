@@ -14,6 +14,7 @@ import {
   GIANT_SNAIL_KIND,
   layoutRound,
   MONSTERS,
+  MONSTERS_BEFORE,
   newField,
   newFighter,
   PLAINS,
@@ -43,7 +44,8 @@ const ofKind = <K extends FieldEvent["kind"]>(events: readonly FieldEvent[], kin
 describe("Giant Snail in The Plains 3", () => {
   test("stats match a Lv. 10 mini boss, a bit harder since 9 Dec (Daniel: \"giant snail was a bit too easy\"), and The Plains 3's boss", () => {
     expect(MONSTERS[GIANT_SNAIL_KIND].level).toBe(10);
-    expect(MONSTERS[GIANT_SNAIL_KIND].hp).toBe(1050);
+    // The HP as agreed; MONSTERS grows it with the 17 Dec curve (`monsterHp`).
+    expect(MONSTERS_BEFORE[GIANT_SNAIL_KIND].hp).toBe(1050);
     expect(MONSTERS[GIANT_SNAIL_KIND].touch).toEqual({ min: 27, max: 32 });
     expect(MONSTERS[GIANT_SNAIL_KIND].stomp?.damage).toEqual({ min: 40, max: 48 });
     // The same EXP per HP as before the raise (150 for 840).

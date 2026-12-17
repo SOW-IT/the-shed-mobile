@@ -288,7 +288,7 @@ describe("the Plains checks' fighters", () => {
     expect(FLYERS_PEOPLE.length).toBe(2 * MAX_REPEAT);
     const flyers = rows().plainsProfiles.filter((profile) => FLYERS_PEOPLE.some((i) => person(i).email === profile.email));
     expect(flyers).toHaveLength(FLYERS_PEOPLE.length);
-    for (const row of flyers) expect(row).toMatchObject({ level: 50, job: "warrior", kills: 0, deaths: 0 });
+    for (const row of flyers) expect(row).toMatchObject({ level: 45, job: "warrior", kills: 0, deaths: 0 });
   });
 
   test("the Caverns checks' Warriors wear what they're seeded with: each piece is for their level, so joining keeps it on", () => {

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { basicDps, GIANT_SNAIL_KIND, HUNTING_MAPS, isBossKind, MONSTERS, PLAINS, type MonsterKind } from "./plains";
+import { basicDps, GIANT_SNAIL_KIND, HUNTING_MAPS, isBossKind, MONSTERS, PLAINS, treePower, type MonsterKind } from "./plains";
 import { BARE, GEAR, GEAR_IDS, swordDamage, type GearId, type GearSpec } from "./plainsGear";
 import { basicShareOf, critChanceOf, critMultiplierOf, JOB_IDS, JOB_MIN_LEVEL, type Job } from "./plainsJobs";
 
@@ -12,7 +12,9 @@ import { basicShareOf, critChanceOf, critMultiplierOf, JOB_IDS, JOB_MIN_LEVEL, t
  * have to be between 5-10"): the average class is held to it, each class and a monster 3 below to 4 to 12.
  *
  * The average build: the best sword a shop sells for your level (from Lv. 10, your class's), the class's basic attack
- * with its expected critical hits; before Lv. 10 a Beginner's swing. A monster "of your level" is the toughest
+ * with its expected critical hits; before Lv. 10 a Beginner's swing. From 17 Dec 2026 monster HP also grows with the
+ * tree's power (`treePower`, docs/plains/plans/skills-layer3.md), which the skills make up: a "hit" here is a basic hit
+ * times the tree's power at your level, what a basic hit was worth in a fight before. A monster "of your level" is the toughest
  * regular one (no bosses) of the highest level at or below yours.
  */
 type Build = Job | "beginner";
@@ -31,6 +33,9 @@ const basicHit = (level: number, build: Build) => {
   const job = build === "beginner" ? undefined : build;
   return ((min + max) / 2) * basicShareOf(job) * (1 + critChanceOf(job) * (critMultiplierOf(job) - 1));
 };
+/** Each class's basic hits on the lobster at Lv. 30 (the doc had 1.7, 2.3, 2.3 and 2.6 for the tree of all ten PRs). */
+const LOBSTER_HITS = { mage: 2.3, archer: 2.3, rogue: 2.5, warrior: 1.7 };
+const fightHit = (level: number, build: Build) => basicHit(level, build) * treePower(level);
 
 const REGULAR = (Object.keys(MONSTERS) as MonsterKind[]).filter((kind) => !isBossKind(kind));
 const foeOf = (level: number): MonsterKind =>
@@ -40,7 +45,7 @@ const foeOf = (level: number): MonsterKind =>
   });
 
 const buildsAt = (level: number): Build[] => (level < JOB_MIN_LEVEL ? ["beginner"] : [...JOB_IDS]);
-const hitsToKill = (level: number, build: Build, foe: MonsterKind) => Math.ceil(MONSTERS[foe].hp / basicHit(level, build));
+const hitsToKill = (level: number, build: Build, foe: MonsterKind) => Math.ceil(MONSTERS[foe].hp / fightHit(level, build));
 const averageHits = (level: number, foe: MonsterKind) => {
   const builds = buildsAt(level);
   return builds.reduce((sum, build) => sum + hitsToKill(level, build, foe), 0) / builds.length;
@@ -86,7 +91,8 @@ describe("basic hits to kill a monster around your level", () => {
     const hits = (boss: MonsterKind) => {
       const { level, hp } = MONSTERS[boss];
       const { min, max } = swordDamage(level, bestWeapon(level, "warrior"));
-      return Math.ceil(hp / ((min + max) / 2));
+      // Less a hundredth: the Giant Monkey sat at 100.0 hits, and its HP grown and rounded is 100.003.
+      return Math.ceil(hp / (((min + max) / 2) * treePower(level)) - 0.01);
     };
     const bosses = (Object.keys(MONSTERS) as MonsterKind[]).filter((kind) => isBossKind(kind) && kind !== GIANT_SNAIL_KIND);
     expect(Object.fromEntries(bosses.map((boss) => [boss, hits(boss)]))).toEqual({ "giant-monkey": 100, "giant-bull": 87, "golem-king": 67, "great-yeti": 52, "sand-wyrm": 59, "crystal-spider": 60, "runaway-engine": 52 });
@@ -97,7 +103,7 @@ describe("basic hits to kill a monster around your level", () => {
   });
 
   test("the Sand Wyrm at Lv. 63 on basic attacks that all land: 30 to 75 seconds alone, about 12 for a party of one of each class", () => {
-    const dps = JOB_IDS.map((job) => basicDps({ level: 63, job, gear: { ...BARE, sword: bestWeapon(63, job) } }));
+    const dps = JOB_IDS.map((job) => basicDps({ level: 63, job, gear: { ...BARE, sword: bestWeapon(63, job) } }) * treePower(63));
     const { hp } = MONSTERS["sand-wyrm"];
     for (const each of dps) {
       expect(hp / each).toBeGreaterThan(30);
@@ -107,10 +113,28 @@ describe("basic hits to kill a monster around your level", () => {
     expect(hp / dps.reduce((a, b) => a + b, 0)).toBeLessThan(14);
   });
 
-  test("Daniel's own case: at Lv. 50 a basic hit on a Lv. 47 scorpion is about 500 to 850, not 100 to 200", () => {
+  test("the curve: a hit is (weapon + 2 a level) x 1.05 a level from Lv. 1 (round 3 Q1), so Lv. 75's weapon hits about 9,700", () => {
+    const { min, max } = GEAR["starter-sword"].damage ?? { min: 0, max: 0 };
+    expect(swordDamage(1)).toEqual({ min, max });
+    const warlord = GEAR["warlord-greatsword"].damage ?? { min: 0, max: 0 };
+    expect(swordDamage(40, "warlord-greatsword")).toEqual({ min: Math.round((warlord.min + 2 * 39) * 1.05 ** 39), max: Math.round((warlord.max + 2 * 39) * 1.05 ** 39) });
+    const top = swordDamage(75, bestWeapon(75, "warrior"));
+    expect((top.min + top.max) / 2).toBeGreaterThan(9000);
+    expect((top.min + top.max) / 2).toBeLessThan(10500);
+  });
+
+  test("Daniel's case, the Lv. 30 against the Lv. 16 lobster (\"let the lvl 30 kill in 2 hits\", settled as it is at 7:18pm): basic attacks alone, under 2.5 hits for the average class", () => {
+    const hits = Object.fromEntries(JOB_IDS.map((job) => [job, Math.round((MONSTERS.lobster.hp / basicHit(30, job)) * 10) / 10]));
+    expect(hits).toEqual(LOBSTER_HITS);
+    expect(Object.values(hits).reduce((a, b) => a + b, 0) / JOB_IDS.length).toBeLessThan(2.5);
+  });
+
+  test("Daniel's own case from 10 Dec, a Lv. 50 on a Lv. 47 scorpion, at the new curve: a basic hit of about 2,000 to 3,500, and the scorpion still 5 to 10 hits", () => {
     for (const job of JOB_IDS) {
-      expect(basicHit(50, job), job).toBeGreaterThan(500);
-      expect(basicHit(50, job), job).toBeLessThan(850);
+      expect(basicHit(50, job), job).toBeGreaterThan(2000);
+      expect(basicHit(50, job), job).toBeLessThan(3500);
+      expect(MONSTERS.scorpion.hp / fightHit(50, job), job).toBeGreaterThan(4);
+      expect(MONSTERS.scorpion.hp / fightHit(50, job), job).toBeLessThan(12);
     }
   });
 });

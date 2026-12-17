@@ -530,15 +530,31 @@ weapons, and level 60, about as long as 59 for the same reason (the levelling re
 Never an area.
 
 **Monster level**:
-The level shown over a monster. Monsters above your level take 5% less damage
-from you for each level they are above you (never under 40%) and hit you 8%
-harder a level (`dealtMultiplier`, `takenMultiplier`; 10% and 15%, floor 20%,
-until 8 Dec 2026). Being above a monster gives no bonus. A monster's EXP comes from its level alone
+The level shown over a monster. A monster's numbers are its own level's,
+whoever fights it: since 17 Dec 2026 a monster above you no longer takes 5%
+less a level or hits 8% harder a level, and being above one gives no bonus.
+Its HP grows with the hit of its level and the tree's power there
+(`monsterHp`, **Damage curve**), and its touches and moves hit 15% harder than
+its table says (`MONSTER_STRENGTH`). A monster's EXP comes from its level alone
 (`monsterExp`): 4 at level 1, about 23% more for each level up to 25 at level
 10 (rounded: 4, 6, 9, 13, 20 at levels 1, 3, 5, 7, 9), then 10% more for each
 level above. Your own level never changes it. Your hits knock a monster
 back further the more of its health they take and the higher your level is
 above it, and less when it is above you (`knockScale`).
+
+**Damage curve**:
+How a hit grows with your level: (weapon + 2 a level) x 1.05 a level from
+Lv. 1 (`swordDamage`, 17 Dec 2026; before, +1 a level and 5% a level from
+Lv. 20). A monster's HP grows by as much at its level (`hitGrowth`), times the
+**Tree's power** there, so a fight with a monster of your level lasts as long
+as it did. Numbers from 10,000 float over a hit short: "12.4K", "640K",
+"1.2M" (`damageNumber`).
+
+**Tree's power**:
+How much harder the average class's best skills hit on one monster at a
+level than before the skills rework (`treePower`). Monster HP is multiplied by
+it. It counts only the skills there are: 1.11 from about Lv. 25 with ranks to
+5 alone, raised by each layer-3 and fourth-skill release for its class.
 
 **Map room**:
 One live copy of a map, holding the monsters and up to 20 people at that

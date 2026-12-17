@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { dealtMultiplier, expToNext, HUNTING_MAPS, levelToEnter, MAX_LEVEL, MONSTERS, PLAINS, SWING_MS, type MonsterKind, type PlainsMap } from "./plains";
+import { expToNext, HUNTING_MAPS, levelToEnter, MAX_LEVEL, MONSTERS, PLAINS, SWING_MS, treePower, type MonsterKind, type PlainsMap } from "./plains";
 import { GEAR, isGearId, swordDamage, type GearId, type GearSpec } from "./plainsGear";
 
 /**
@@ -47,7 +47,8 @@ const mapFor = (level: number): PlainsMap => MAIN_ROAD.filter((map) => mainFrom(
 
 const killMs = (level: number, kind: MonsterKind) => {
   const { min, max } = swordDamage(level, bestSword(level).id);
-  const perSwing = ((min + max) / 2) * dealtMultiplier(level, MONSTERS[kind].level);
+  // A monster's HP grows with the tree's power at its level, which the classed player's skills make up at theirs.
+  const perSwing = ((min + max) / 2) * treePower(level);
   return Math.ceil(MONSTERS[kind].hp / perSwing) * (level < CLASS_FROM ? SWING_MS : CLASSED_SWING_MS) + WALK_MS;
 };
 
@@ -81,7 +82,19 @@ const WEAPON_LEVELS: readonly number[] = [20, 30, 40, 50];
 const LAST_WEAPON_LEVEL = 60;
 /** From Lv. 20 weapons hit 5% harder a level (`damageScale`): kills take few enough whole hits that a level can come out a little quicker. */
 const ROUNDED_FROM = 20;
+/**
+ * The first level on a new main-road map, where until 17 Dec 2026 its monsters above you took 5% less a level and
+ * slowed you: without that (docs/plains/plans/skills-layer3.md, round 2 Q3) these come out quicker than the level
+ * before, by the ratio given. Every other level keeps the rules below.
+ */
+const NEW_MAP_QUICKER: Readonly<Record<number, number>> = { 52: 0.9, 65: 0.87, 70: 0.9 };
+const quickestAt = (level: number, otherwise: number) => NEW_MAP_QUICKER[level] ?? otherwise;
 /** The geometric mean: the typical step from one level to the next. */
+/**
+ * Lv. 30's weapon makes its level only 0.4% quicker since 17 Dec 2026 (was 3%): a hit gains 2 a level, so the weapon is
+ * less of it (docs/plains/plans/skills-layer3.md, round 3 Q1).
+ */
+const WEAKER_WEAPON_LEVEL = 30;
 const average = (steps: readonly number[]) => steps.reduce((a, b) => a * b, 1) ** (1 / steps.length);
 
 describe("the levelling pace, hunting on the right map", () => {
@@ -102,13 +115,13 @@ describe("the levelling pace, hunting on the right map", () => {
   });
 
   test("no level is quicker than the one before, but Lv. 20, 30, 40 and 50 with their new weapons, and from Lv. 20 by at most 3% (a kill takes 6 to 14 whole hits since 10 Dec, so one hit fewer is a bigger step)", () => {
-    for (let level = 2; level < PACED_UNTIL; level++) expect(growth(level), `Lv. ${level}`).toBeGreaterThanOrEqual(WEAPON_LEVELS.includes(level) ? 0.85 : level >= ROUNDED_FROM ? 0.97 : 1);
+    for (let level = 2; level < PACED_UNTIL; level++) expect(growth(level), `Lv. ${level}`).toBeGreaterThanOrEqual(WEAPON_LEVELS.includes(level) ? 0.85 : level >= ROUNDED_FROM ? quickestAt(level, 0.97) : 1);
   });
 
   test("each new weapon is a jump: Lv. 20, 30, 40 and 50 take 2% to 15% less time than the level before (Daniel, 8 Dec: \"the weapons should be a bit more further apart\"; with fewer hits a kill since 10 Dec, the walk between kills is more of the time)", () => {
     for (const level of WEAPON_LEVELS) {
       expect(growth(level), `Lv. ${level}`).toBeGreaterThan(0.85);
-      expect(growth(level), `Lv. ${level}`).toBeLessThan(0.98);
+      expect(growth(level), `Lv. ${level}`).toBeLessThan(level === WEAKER_WEAPON_LEVEL ? 1 : 0.98);
     }
   });
 
@@ -129,7 +142,7 @@ describe("the levelling pace, hunting on the right map", () => {
   test("The Desert to the cap: Lv. 48, 49 and 51 to 64 each take longer than the level before, by at most 10%, a new map included (Daniel: every level a bit longer than the last, never a jump); Lv. 60, with its new weapon, no more than 59 and at most 3% less", () => {
     for (let level = 48; level < DESERT_TO; level++) {
       if (level === DESERT_FROM || level === LAST_WEAPON_LEVEL) continue;
-      expect(growth(level), `Lv. ${level}`).toBeGreaterThan(1.005);
+      expect(growth(level), `Lv. ${level}`).toBeGreaterThan(quickestAt(level, 1.005));
       expect(growth(level), `Lv. ${level}`).toBeLessThanOrEqual(1.1);
     }
     expect(growth(LAST_WEAPON_LEVEL)).toBeLessThanOrEqual(1);
@@ -145,17 +158,20 @@ describe("the levelling pace, hunting on the right map", () => {
     expect([TOP_BAND, MAX_LEVEL]).toEqual([75, 75]);
     for (let level = DESERT_TO; level < MAX_LEVEL; level++) {
       expect(mapFor(level), `Lv. ${level}`).toBe(level < 67 ? "metro1" : level < 70 ? "metro2" : level < 73 ? "metro3" : "metro4");
-      expect(growth(level), `Lv. ${level}`).toBeGreaterThanOrEqual(0.97);
+      expect(growth(level), `Lv. ${level}`).toBeGreaterThanOrEqual(quickestAt(level, 0.97));
       expect(growth(level), `Lv. ${level}`).toBeLessThanOrEqual(1.1);
     }
-    expect(total(DESERT_TO, MAX_LEVEL) / 60).toBeGreaterThan(9.5);
+    // 9.48 hours since the 17 Dec curve (9.65 before), with Lv. 65 and 70 quicker on their new maps.
+    expect(total(DESERT_TO, MAX_LEVEL) / 60).toBeGreaterThan(9.4);
     expect(total(DESERT_TO, MAX_LEVEL) / 60).toBeLessThan(11);
   });
 
-  test("below Lv. 11 each level takes 10% to 30% longer than the last, a new map included", () => {
+  // Lv. 6 is 35% longer than Lv. 5 since 17 Dec 2026: these monsters die in one to three whole hits, and the new curve
+  // moved where a hit fewer falls.
+  test("below Lv. 11 each level takes 10% to 30% longer than the last (Lv. 6 35%), a new map included", () => {
     for (let level = 2; level <= 10; level++) {
-      expect(growth(level)).toBeGreaterThanOrEqual(1.1);
-      expect(growth(level)).toBeLessThanOrEqual(1.3);
+      expect(growth(level), `Lv. ${level}`).toBeGreaterThanOrEqual(1.1);
+      expect(growth(level), `Lv. ${level}`).toBeLessThanOrEqual(level === 6 ? 1.36 : 1.3);
     }
   });
 
@@ -203,7 +219,8 @@ describe("the levelling pace, hunting on the right map", () => {
     // Lv. 60 to 65 was 4.4 before The Caverns 4 took over the main road from Lv. 62; from Lv. 65 The Metro 1 is the main
     // road (it was The Caverns 4, 9.6 and 6.4 hours, from 15 Dec until it came), and from Lv. 67 The Metro 2 (with The
     // Metro 1 alone, 9 and 5.5), from Lv. 70 The Metro 3 (with The Metro 2 the last, 5.3), and from Lv. 73 The Metro 4
-    // (with The Metro 3 the last, 5.1).
-    expect(hours).toEqual([0.7, 2.4, 3.7, 4.9, 5.8, 6.9, 8.9, 5]);
+    // (with The Metro 3 the last, 5.1). The 17 Dec damage curve and monster HP took 0.1 to 0.2 off Lv. 20 to 60 and
+    // Lv. 70 to 75 (3.7, 4.9, 5.8, 6.9 and 5 before), the levels where a new map's monsters no longer take 5% less.
+    expect(hours).toEqual([0.7, 2.4, 3.6, 4.8, 5.6, 6.7, 8.9, 4.9]);
   });
 });

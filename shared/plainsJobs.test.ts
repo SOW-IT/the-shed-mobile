@@ -292,7 +292,7 @@ describe("rogue swing speed and walk speed", () => {
   });
 });
 
-describe("deploy safety: beginner fight replay matches the 7 Dec numbers (damage-scaled knockback, 1.3x skill cooldowns) byte-for-byte, with Dash at 2.5 units over 300 ms", () => {
+describe("deploy safety: beginner fight replay matches the 7 Dec numbers (damage-scaled knockback, 1.3x skill cooldowns) byte-for-byte, with Dash at 2.5 units over 300 ms, and the snails' touches 15% harder since 17 Dec", () => {
   test("a fighter with no job produces identical positions, stats and events", () => {
     const start = 10_000;
     const field = newField("plains1", start, 42);
@@ -346,7 +346,7 @@ describe("deploy safety: beginner fight replay matches the 7 Dec numbers (damage
     });
     const preChange = JSON.stringify({
       afterEast: { x: 0.88, z: 0, heading: 1.5707963267948966 },
-      me: { x: 2.284893709789312, z: 1.979563203196524, heading: 0, level: 1, exp: 70, hp: 42, dead: false, nextSwingAt: 14850, potions: { "red-potion": 1 } },
+      me: { x: 2.284893709789312, z: 1.979563203196524, heading: 0, level: 1, exp: 70, hp: 41, dead: false, nextSwingAt: 14850, potions: { "red-potion": 1 } },
       monsters: [
         { id: 1, kind: "green-snail", x: 0.858186107136081, z: -0.2109948823884547, hp: 2 },
         { id: 2, kind: "green-snail", x: 1.0889060570369906, z: -0.20651041406009293, hp: 7 },
@@ -360,13 +360,13 @@ describe("deploy safety: beginner fight replay matches the 7 Dec numbers (damage
       events: [
         { kind: "hit", monster: 1, by: "me", damage: 6, x: 0, z: 1, at: 11200, left: 18 },
         { kind: "hit", monster: 2, by: "me", damage: 8, x: 0.4, z: 1.3, at: 12000, left: 16 },
-        { kind: "hurt", fighter: "me", damage: 9 },
+        { kind: "hurt", fighter: "me", damage: 10 },
         { kind: "hit", monster: 1, by: "me", damage: 8, x: 1.234343463895049e-17, z: 0.6041999999999995, at: 12800, left: 10 },
         { kind: "miss", fighter: "me" },
-        { kind: "drink", fighter: "me", potion: "red-potion", healed: 9, left: 1 },
+        { kind: "drink", fighter: "me", potion: "red-potion", healed: 10, left: 1 },
         { kind: "hit", monster: 1, by: "me", damage: 8, x: 2.0788614275705903e-17, z: 0.3333999999999992, at: 14400, left: 2 },
         { kind: "cast", fighter: "me", skill: "heavy", at: 14450, x: 5.894161563318949e-17, z: -0.89, heading: 0.2984989315861793 },
-        { kind: "hurt", fighter: "me", damage: 8 },
+        { kind: "hurt", fighter: "me", damage: 9 },
         { kind: "hit", monster: 2, by: "me", damage: 9, x: 0.03511591140384934, z: -0.730572442292003, at: 15000, skill: "heavy", left: 7 },
         { kind: "cast", fighter: "me", skill: "dash", at: 15650, x: -0.21510629021068745, z: -1.8665906429573218, heading: 1.5707963267948966, to: { x: 2.2848937097893125, z: -1.8665906429573216 } },
         { kind: "cast", fighter: "me", skill: "pierce", at: 16450, x: 2.284893709789312, z: -1.8665906429573218, heading: 0, to: { x: 2.284893709789312, z: 2.1334093570426784 }, target: null },

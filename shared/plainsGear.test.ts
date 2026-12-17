@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { BARE, canEquip, classLockOf, classOnlyLabel, compareToWorn, defenceOf, equippedFor, GEAR, GEAR_DROP_CHANCE, GEAR_IDS, gearDropAt, gearDropsAt, gearOfSlot, gearSeen, hitTaken, isGearId, needsConfirm, ownedCount, sellPrice, statOf, swordDamage, damageScale, weaponKindOf, type GearCatalogue, type GearId, type GearSpec } from "./plainsGear";
+import { BARE, canEquip, classLockOf, classOnlyLabel, compareToWorn, defenceOf, equippedFor, GEAR, GEAR_DROP_CHANCE, GEAR_IDS, gearDropAt, gearDropsAt, gearOfSlot, gearSeen, hitTaken, isGearId, needsConfirm, ownedCount, sellPrice, statOf, swordDamage, damageScale, hitGrowth, weaponKindOf, type GearCatalogue, type GearId, type GearSpec } from "./plainsGear";
 import { isBossKind, MAX_LEVEL, MONSTERS, type MonsterKind } from "./plains";
 
 /** The shops' gear: all but what only a boss gives (the Crystal helmet). */
@@ -183,19 +183,24 @@ describe("Wilfred's catalogue", () => {
 });
 
 describe("damage and Defence", () => {
-  test("a sword's damage gains 1 a level, as before, and from Lv. 20 5% more a level on top (Daniel, 10 Dec 2026)", () => {
+  // The 17 Dec curve's numbers at three levels, worked out by hand: (min + 2 x 19) x 1.05^19 and so on.
+  const SWORDS_AT = { knight: { min: 179, max: 197 }, dragonslayer: { min: 1857, max: 1966 }, railsteel: { min: 9468, max: 9912 } };
+  test("a sword's damage gains 2 a level, and 5% more a level from Lv. 1 on top (Daniel, 17 Dec 2026: docs/plains/plans/skills-layer3.md, round 3 Q1)", () => {
     expect(swordDamage(1)).toEqual({ min: 6, max: 9 });
-    expect(swordDamage(3, "bronze-sword")).toEqual({ min: 11, max: 14 });
-    expect(swordDamage(9, "steel-sword")).toEqual({ min: 26, max: 31 });
-    expect(swordDamage(20, "knight-greatsword")).toEqual({ min: 52, max: 59 });
-    expect(damageScale(19)).toBe(1);
-    expect(damageScale(20)).toBe(1);
-    expect(damageScale(21)).toBeCloseTo(1.05, 10);
-    expect(damageScale(50)).toBeCloseTo(1.05 ** 30, 10);
-    expect(swordDamage(21, "knight-greatsword")).toEqual({ min: 56, max: 63 });
-    expect(swordDamage(47, "warlord-greatsword")).toEqual({ min: 385, max: 418 });
-    expect(swordDamage(50, "dragonslayer-greatsword")).toEqual({ min: 523, max: 566 });
-    expect(swordDamage(60, "sunforged-greatsword")).toEqual({ min: 1042, max: 1119 });
+    expect(damageScale(1)).toBe(1);
+    expect(damageScale(2)).toBeCloseTo(1.05, 10);
+    expect(damageScale(50)).toBeCloseTo(1.05 ** 49, 10);
+    expect(swordDamage(3, "bronze-sword")).toEqual({ min: Math.round(13 * 1.05 ** 2), max: Math.round(16 * 1.05 ** 2) });
+    expect(swordDamage(20, "knight-greatsword")).toEqual(SWORDS_AT.knight);
+    expect(swordDamage(50, "dragonslayer-greatsword")).toEqual(SWORDS_AT.dragonslayer);
+    expect(swordDamage(75, "railsteel-greatsword")).toEqual(SWORDS_AT.railsteel);
+  });
+
+  test("a hit grows as much as its level's monsters do: `hitGrowth` is the shop's best weapon now over before, 1 at Lv. 1", () => {
+    expect(hitGrowth(1)).toBe(1);
+    expect(hitGrowth(20)).toBeGreaterThan(3);
+    expect(hitGrowth(75)).toBeGreaterThan(3.4);
+    expect(hitGrowth(75)).toBeLessThan(3.6);
   });
 
   test("Defence comes off each hit taken, never below 1", () => {

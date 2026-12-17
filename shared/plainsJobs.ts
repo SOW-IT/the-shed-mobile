@@ -384,7 +384,36 @@ const hitsOnOne = (id: JobSkillId, rank: number) => {
   return (jobSkillRow(id).hitsAtMs?.length ?? 0) + lunge;
 };
 
-const fullShare = (id: JobSkillId, rank: number) => (isHeldSwing(id) ? heldSwing(id, rank, Infinity).share : jobDamageShare(id, rank));
+/** How a skill's numbers are read at a rank: today's ranks 1 to 5 (`RANKS_NOW`), or a model's other ranks. */
+export type RankReader = { share: (id: JobSkillId, rank: number) => number; cooldownMs: (id: JobSkillId, rank: number) => number; critChance: (id: JobSkillId, rank: number) => number | undefined };
+const RANKS_NOW: RankReader = {
+  // A held swing at its full hold does its whole share (`heldSwing`).
+  share: jobDamageShare,
+  cooldownMs: jobCooldownOf,
+  critChance: (id, rank) => (jobSkillRow(id).critChance ? atRank(jobSkillRow(id).critChance, rank) : undefined),
+};
+
+/** A class's basic attacks a second on one monster, in weapon hits, crits averaged, when it never casts. */
+export const basicDpsOf = (job: Job) => {
+  const spec = JOBS[job];
+  const basic = JOB_BASICS[job];
+  return ((basic.share * 1000 * spec.swingSpeed) / basic.ms) * (1 + spec.critChance * (spec.critMultiplier - 1));
+};
+
+/**
+ * One class skill (or the upgrade in its place) at `rank`, on one monster: its damage a second in weapon hits, and the
+ * share of the time it keeps the fighter from swinging. A skill with no damage gives neither.
+ */
+export const skillLineDps = (job: Job, id: JobSkillId, rank: number, read: RankReader = RANKS_NOW) => {
+  const spec = JOBS[job];
+  const row = jobSkillRow(id);
+  if (!row.damage) return { dps: 0, busy: 0 };
+  const hold = row.charge ? (row.fullMs ?? 0) : 0;
+  const everyMs = read.cooldownMs(id, rank) + hold;
+  // A skill with its own critical chance (Backstab) crits that often instead of the class's.
+  const crits = 1 + (read.critChance(id, rank) ?? spec.critChance) * (spec.critMultiplier - 1);
+  return { dps: (read.share(id, rank) * hitsOnOne(id, rank) * crits * 1000) / everyMs, busy: (hold + row.lastsMs) / everyMs };
+};
 
 /**
  * Damage a second on one monster, in weapon hits, with every class skill at
@@ -392,25 +421,15 @@ const fullShare = (id: JobSkillId, rank: number) => (isHeldSwing(id) ? heldSwing
  * comes from.
  */
 export const sustainedDps = (job: Job, rank: number, taken?: { id: JobSkillId; rank: number }) => {
-  const spec = JOBS[job];
-  const basic = JOB_BASICS[job];
   let fromSkills = 0;
   let busyShare = 0;
   for (const skill of skillsOfJob(job)) {
     const swapped = taken !== undefined && upgradeFrom(taken.id) === skill;
-    const id = swapped ? taken.id : skill;
-    const at = swapped ? taken.rank : rank;
-    const row = jobSkillRow(id);
-    if (!row.damage) continue;
-    const hold = row.charge ? (row.fullMs ?? 0) : 0;
-    const everyMs = jobCooldownOf(id, at) + hold;
-    // A skill with its own critical chance (Backstab) crits that often instead of the class's.
-    const crits = 1 + (row.critChance ? atRank(row.critChance, at) : spec.critChance) * (spec.critMultiplier - 1);
-    fromSkills += (fullShare(id, at) * hitsOnOne(id, at) * crits * 1000) / everyMs;
-    busyShare += (hold + row.lastsMs) / everyMs;
+    const line = skillLineDps(job, swapped ? taken.id : skill, swapped ? taken.rank : rank);
+    fromSkills += line.dps;
+    busyShare += line.busy;
   }
-  const fromBasic = (basic.share * (1 - busyShare) * 1000 * spec.swingSpeed) / basic.ms;
-  return fromBasic * (1 + spec.critChance * (spec.critMultiplier - 1)) + fromSkills;
+  return basicDpsOf(job) * (1 - busyShare) + fromSkills;
 };
 
 export const castName = (skill: CastSkill) => (isUltimateId(skill) ? ULTIMATES[skill].name : isJobSkillId(skill) ? JOB_SKILL_TABLE[skill].name : SKILLS[skill].name);

@@ -48,7 +48,8 @@ const traceFrames = () => {
     window.hpFrames.push({
       t: performance.now(),
       monsters: frame.monsters.map((m) => ({ id: m.id, hp: m.hp, x: m.x, z: m.z })),
-      numbers: frame.effects.filter((e) => e.kind === "damage" && !e.mine && /^[1-9]\d*$/.test(e.text)).map((e) => ({ id: e.id, x: e.x, z: e.z })),
+      // A hit's number, as src/world/plains/damageNumber.ts writes it: "640", "9,690", "12.4K", "1.2M".
+      numbers: frame.effects.filter((e) => e.kind === "damage" && !e.mine && /^[1-9][\d,]*(\.\d)?[KM]?$/.test(e.text)).map((e) => ({ id: e.id, x: e.x, z: e.z })),
     });
     if (window.hpFrames.length > KEEP) window.hpFrames.splice(0, window.hpFrames.length - KEEP);
   };

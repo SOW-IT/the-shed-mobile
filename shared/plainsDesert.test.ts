@@ -15,6 +15,7 @@ import {
   MAX_LEVEL,
   maxHp,
   MONSTERS,
+  MONSTERS_BEFORE,
   monsterExp,
   moveSpecOf,
   newField,
@@ -139,7 +140,8 @@ describe("The Desert 1 to 3 (Daniel, 9 Dec: \"a new area to go from the highland
 
   test("the ladder: scorpion 47, sand worm 52, vulture 57, each with more HP, touching harder and paying monsterExp of its level", () => {
     expect(KINDS.map((kind) => MONSTERS[kind].level)).toEqual([47, 52, 57]);
-    expect(KINDS.map((kind) => MONSTERS[kind].hp)).toEqual([4100, 4800, 8700]);
+    // The HP as agreed; MONSTERS grows it with the 17 Dec curve (`monsterHp`).
+    expect(KINDS.map((kind) => MONSTERS_BEFORE[kind].hp)).toEqual([4100, 4800, 8700]);
     expect(KINDS.map((kind) => MONSTERS[kind].touch)).toEqual([
       { min: 99, max: 112 },
       { min: 109, max: 123 },
@@ -183,8 +185,9 @@ describe("the scorpion's poison (\"a hit leaves a short damage-over-time\")", ()
     expect(ticks).toHaveLength(4);
     for (const tick of ticks) {
       expect(tick.poison).toBe(true);
-      expect(tick.damage).toBeGreaterThanOrEqual(14);
-      expect(tick.damage).toBeLessThanOrEqual(17);
+      // 14 to 17, 15% harder since 17 Dec 2026 (`MONSTER_STRENGTH`).
+      expect(tick.damage).toBeGreaterThanOrEqual(16);
+      expect(tick.damage).toBeLessThanOrEqual(20);
     }
     expect(me.hp).toBe(hp - ticks.reduce((sum, tick) => sum + tick.damage, 0));
     expect(me.push).toBeNull();
@@ -313,10 +316,12 @@ describe("the Sand Wyrm, The Desert 3's boss", () => {
   const wyrm = MONSTERS[SAND_WYRM_KIND];
 
   test("Lv. 63, one above The Desert 3, with the vulture's EXP per HP; it comes to The Desert 3 with its banner", () => {
-    expect([wyrm.level, wyrm.hp, wyrm.touch]).toEqual([63, 75000, { min: 137, max: 154 }]);
+    // The HP as agreed; MONSTERS grows it with the 17 Dec curve (`monsterHp`).
+    const agreed = MONSTERS_BEFORE[SAND_WYRM_KIND];
+    expect([wyrm.level, agreed.hp, wyrm.touch]).toEqual([63, 75000, { min: 137, max: 154 }]);
     expect(wyrm.level).toBe((PLAINS.desert3.recommended[1] ?? 0) + 1);
-    expect(wyrm.exp).toBe(Math.round((wyrm.hp * MONSTERS.vulture.exp) / MONSTERS.vulture.hp / 100) * 100);
-    expect(wyrm.hp / MONSTERS.vulture.hp).toBeCloseTo(MONSTERS["golem-king"].hp / MONSTERS["stone-golem"].hp, 0);
+    expect(wyrm.exp).toBe(Math.round((agreed.hp * MONSTERS_BEFORE.vulture.exp) / MONSTERS_BEFORE.vulture.hp / 100) * 100);
+    expect(agreed.hp / MONSTERS_BEFORE.vulture.hp).toBeCloseTo(MONSTERS_BEFORE["golem-king"].hp / MONSTERS_BEFORE["stone-golem"].hp, 0);
     expect(wyrm.steady).toBe(true);
     expect(isBossKind(SAND_WYRM_KIND)).toBe(true);
     expect(wyrm.spoil).toEqual({ id: "worm-tooth", chance: 0.2 });
