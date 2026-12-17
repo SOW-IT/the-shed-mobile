@@ -103,7 +103,7 @@ const AuthGate = () => {
   }, [error, clearError]);
   useEffect(() => {
     if (!rejected || typeof window === "undefined") return;
-    notify("SOW account required", "Only SOW organisation accounts can sign in here.");
+    notify("SOW account required", "Only SOW organisation accounts can sign in here. Try again with your SOW Google account.");
     clearRejected();
   }, [rejected, clearRejected]);
   // Allow Spotify OAuth callbacks to render immediately.

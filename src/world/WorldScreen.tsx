@@ -9,7 +9,6 @@ import {
   OBSTACLES,
   SIGNPOST,
   PLACE_OBSTACLES,
-  PLACE_TITLES,
   placeName,
   standIn,
   pingBars,
@@ -85,7 +84,7 @@ import { DRAFT_KEY, isPending, PENDING_PREFIX, showMove, showPlace, showRemove }
 import { TABLE_PREVIEW } from "./gardenTable";
 import { sameFurniture, seatsTaken } from "./seats";
 import { InviteCard, KnockCard } from "./InviteCard";
-import { nextExpiry, settleWatched, visitButton, visitStateOf, type Watched } from "./visitAsk";
+import { nextExpiry, notTakenUpNote, settleWatched, visitButton, visitStateOf, type Watched } from "./visitAsk";
 import { ShopPanel } from "./Shop";
 import { KEEPER_JOB, KEEPERS, type Keeper } from "./shopTabs";
 import { fieldKeeperIdIn, fieldKeeperIn } from "@shared/plainsShops";
@@ -114,6 +113,7 @@ import { classNpcMark, jobOf, jobSkillsWaiting, classLearnedOf } from "@shared/p
 import { inLobbyAt, playingAtTable, useSatIn } from "./mahjong/sat";
 import { mahjongTags, mahjongTap, tableToWatch, takeoverSeats } from "./mahjong/tap";
 import { useMahjong } from "./mahjong/useMahjong";
+import { placeInSentence } from "./view";
 
 const PLAINS_CHAT_LINES = 3;
 
@@ -833,7 +833,7 @@ export const WorldScreen = ({
     const mine = latest.people.find((p) => p.isMe);
     const theirs = latest.people.find((p) => p.memberId === to);
     if (!mine?.walk || !theirs?.walk) {
-      setNote("They've left the garden.");
+      setNote("They're not here any more.");
       return false;
     }
     const drawn = posAt(mine.walk, at);
@@ -1088,7 +1088,7 @@ export const WorldScreen = ({
           return;
         }
         setArriving({ to, at: Date.now() });
-        announce(to === "home" ? (invite ? "You're at their home." : "You're home.") : to === "backyard" ? "You're in the backyard." : `You're in ${PLACE_TITLES[to]}.`);
+        announce(to === "home" ? (invite ? "You're at their home." : "You're home.") : to === "backyard" ? "You're in the backyard." : `You're in ${placeInSentence(to)}.`);
         onArrived?.();
       });
   };
@@ -1143,7 +1143,7 @@ export const WorldScreen = ({
       .then((reply) => {
         if (!reply.ok) setNote(`Slow down a little. Try again in ${Math.ceil((reply.retryInMs ?? 1000) / 1000)}s.`);
       })
-      .catch((e: unknown) => setNote(said(e, "That didn't save.")));
+      .catch((e: unknown) => setNote(said(e, "That didn't save. Try again.")));
   const pendingCount = useRef(0);
   /** Saves a piece taken from the tray where it now stands: the one write for it. */
   const putDown = (piece: Placed) => {
@@ -1159,7 +1159,7 @@ export const WorldScreen = ({
       })
       .catch((e: unknown) => {
         setChosenItem((was) => (was === key ? null : was));
-        setNote(said(e, "That didn't fit."));
+        setNote(said(e, "That didn't fit. Try again."));
       });
   };
   const placeNew = (item: FurnitureId) => {
@@ -1234,7 +1234,7 @@ export const WorldScreen = ({
     if (settled.kept.length !== watchedAsks.length) {
       setWatchedAsks(settled.kept);
       const [first] = settled.notTakenUp;
-      if (first !== undefined) setNote(`Your request to visit ${worldName(first)}'s home wasn't taken up this time.`);
+      if (first !== undefined) setNote(notTakenUpNote(first, worldName));
     }
   }
   const askEnds = nextExpiry(watchedAsks, visits);
@@ -1863,7 +1863,7 @@ export const WorldScreen = ({
   const gameAction: HudAction[] = !selected
     ? []
     : selectedGame
-      ? [{ id: "spectate", label: "Spectate", hint: `Spectate ${selectedName}'s game`, icon: "eye-outline", onPress: () => spectate(selectedGame) }]
+      ? [{ id: "spectate", label: "Watch", hint: `Watch ${selectedName}'s game`, icon: "eye-outline", onPress: () => spectate(selectedGame) }]
       : world.place === "cafe"
         ? [{ id: "play", label: "Play", hint: `Play a game with ${selectedName}`, emoji: "🎲", onPress: () => openPicker(selected.memberId, selected.name) }]
         : [];
@@ -2633,7 +2633,7 @@ export const WorldScreen = ({
             preview={chatPreview}
             status={
               world.status === "joining"
-                ? `Opening ${PLACE_TITLES[world.place].toLowerCase()}…`
+                ? `Opening ${placeInSentence(world.place)}…`
                 : world.status === "error"
                   ? world.error
                   : null

@@ -44,6 +44,13 @@ export const visitButton = (state: VisitState, name: string): VisitButton => {
 /** A request this phone sent and is watching for an answer. */
 export type Watched = { memberId: string; at: number };
 
+/** An ask that ended with no invite: they said Not now, or it ran out unanswered. */
+type NotTakenUp = { name: string; declined: boolean };
+
+/** What the asker is told: a Not now and an ask nobody answered read differently. */
+export const notTakenUpNote = ({ name, declined }: NotTakenUp, nameOf: (name: string) => string) =>
+  declined ? `${nameOf(name)} said not now.` : `${nameOf(name)} didn't answer in time.`;
+
 /**
  * Settles the requests being watched against the latest `visits`: one that
  * turned into an invite, or vanished, ends quietly (the invite card shows);
@@ -51,12 +58,12 @@ export type Watched = { memberId: string; at: number };
  */
 export const settleWatched = (watched: readonly Watched[], visits: Visits, now: number) => {
   const kept: Watched[] = [];
-  const notTakenUp: string[] = [];
+  const notTakenUp: NotTakenUp[] = [];
   for (const w of watched) {
     if (visits.invited.some((row) => row.memberId === w.memberId)) continue;
     const row = visits.asked.find((r) => r.memberId === w.memberId && r.at === w.at);
     if (!row) continue;
-    if (row.declined || now >= row.expiresAt) notTakenUp.push(row.name);
+    if (row.declined || now >= row.expiresAt) notTakenUp.push({ name: row.name, declined: row.declined === true });
     else kept.push(w);
   }
   return { kept, notTakenUp };

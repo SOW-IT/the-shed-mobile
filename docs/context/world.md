@@ -107,8 +107,9 @@ Others come in only when invited.
 **Ask to visit**:
 The door button on someone in the World: asks them to invite you to their
 home, wherever they are. They answer **Invite** (you get the usual invite) or
-Not now (you're told it wasn't taken up). One open ask per pair, ten minutes
-before asking the same person again, and none between blocked people.
+Not now (you're told they said not now; an ask nobody answers in time says
+so instead). One open ask per pair, ten minutes before asking the same
+person again, and none between blocked people.
 _Avoid_: knock (in copy), request (that's a reimbursement Request)
 _Avoid_: room, house (in copy)
 

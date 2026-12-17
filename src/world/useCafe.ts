@@ -17,7 +17,7 @@ const attempt = async (send: () => Promise<Reply>) => {
   try {
     return wordsFor(await send());
   } catch (e) {
-    return e instanceof ConvexError ? String(e.data) : "That didn't send.";
+    return e instanceof ConvexError ? String(e.data) : "That didn't send. Try again.";
   }
 };
 

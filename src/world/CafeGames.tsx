@@ -198,7 +198,7 @@ export const HeadToHead = ({ who, name, testID }: { who: PersonRef; name: string
     <View style={[styles.stats, { backgroundColor: c.sheet, borderColor: c.sheetEdge }]} testID={testID}>
       <Text style={[styles.statTitle, { color: c.text }]} accessibilityRole="header">{`Your games against ${name}`}</Text>
       {rows.length === 0 ? (
-        <Text style={[styles.statNote, { color: c.muted }]} testID="world-h2h-none">{`You haven't played ${name} yet.`}</Text>
+        <Text style={[styles.statNote, { color: c.muted }]} testID="world-h2h-none">{`You haven't played ${name} yet. Sit at a Café table with them to play.`}</Text>
       ) : (
         <View>
           <View style={styles.statRow} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">

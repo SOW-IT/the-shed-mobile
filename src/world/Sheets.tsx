@@ -95,7 +95,7 @@ export const PersonSheet = ({
       {reporting ? (
         <View style={styles.stack}>
           <Muted>
-            Tell the leaders what happened. Your report keeps the garden&apos;s last few lines, so they can see them
+            Tell the leaders what happened. Your report keeps the chat&apos;s last few lines, so they can see them
             after the chat is cleared. {name} won&apos;t see who reported them.
           </Muted>
           <Field label="What happened" value={reason} onChangeText={setReason} multiline maxLength={500} autoCapitalize="sentences" testID="world-report-reason" />
@@ -132,7 +132,7 @@ export const PersonSheet = ({
           {person ? <HeadToHead who={{ memberId: person.memberId }} name={name} testID="world-person-h2h" /> : null}
           {person ? <CafeStats who={{ memberId: person.memberId }} name={name} testID="world-person-record" /> : null}
           {onSpectate ? (
-            <Btn title="Spectate" icon="eye-outline" onPress={onSpectate} />
+            <Btn title="Watch" icon="eye-outline" onPress={onSpectate} />
           ) : onPlay ? (
             <Btn
               title="Play a game"
@@ -180,7 +180,7 @@ export const PersonSheet = ({
               close();
             }}
           />
-          <Muted>Muting hides their bubbles until you leave the garden.</Muted>
+          <Muted>Muting hides their bubbles until you leave the World.</Muted>
           <Btn
             title="Block"
             icon="ban-outline"
@@ -188,7 +188,7 @@ export const PersonSheet = ({
             loading={busy}
             onPress={() => void run(() => block({ memberId: person!.memberId }).then(() => onBlocked?.()), `${name} is blocked.`)}
           />
-          <Muted>Blocking hides you from each other in the garden, every visit. You can unblock from People here.</Muted>
+          <Muted>Blocking hides you from each other in the World, every visit. You can unblock from People here.</Muted>
           <Btn title="Report" icon="flag-outline" variant="danger" onPress={() => setReporting(true)} />
           {error ? <Text style={[typography.caption, { color: t.danger }]}>{error}</Text> : null}
         </View>

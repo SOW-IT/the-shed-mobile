@@ -180,7 +180,7 @@ export const ShopPanel = ({
       onBought(`${labelOf(id)} bought.`);
       setPicked(null);
     } catch (e) {
-      setError(e instanceof ConvexError ? String(e.data) : "That didn't go through.");
+      setError(e instanceof ConvexError ? String(e.data) : "That didn't go through. Try again.");
     } finally {
       setBusy(false);
     }
