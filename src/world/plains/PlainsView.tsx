@@ -256,7 +256,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
   const stalled = useFrame(frames, (view) => view?.stalled ?? false);
   const learned = learnedOf(progress?.skills);
   const classed = jobOf(progress?.job);
-  const jobLearned = classLearnedOf(progress?.jobSkills, progress?.jobUpgrades, classed);
+  const jobLearned = classLearnedOf(progress?.jobSkills, progress?.jobUpgrades, classed, progress?.classRanks);
   const savedHud = progress && "hud" in progress ? progress.hud : undefined;
   const slotPotion = slotPotionOf(progress?.potionSlot);
   const hudSlots = slotsFor(learned, savedHud);

@@ -968,7 +968,7 @@ const runIos = async (label, tree, work, routes, smoke, out, udid, checks = [], 
         }
         const checkOutput = join(work, "maestro", `check-${name}${attempt > 1 ? `-${attempt}` : ""}`);
         rmSync(checkOutput, { recursive: true, force: true });
-        const check = await runMaestro(["--device", udid, "test", ...maestroTestFlags(PORTS.maestroDriver), file, "--test-output-dir", checkOutput, ...seedVariables(seed), "-e", `OUT=${SHOTS_FOLDER}`, "-e", `DEV_CLIENT_URL=${devClientUrl}`], {
+        const check = await runMaestro(["--device", udid, "test", ...maestroTestFlags(PORTS.maestroDriver), file, "--test-output-dir", checkOutput, ...seedVariables(seed), "-e", `OUT=${SHOTS_FOLDER}`, "-e", `DEV_CLIENT_URL=${devClientUrl}`, "-e", `ATTEMPT=${String(attempt).padStart(2, "0")}`], {
           cwd: work, env: maestroEnv, timeout: CHECK_LIMIT_SECONDS * 1000,
         });
         collectShots(checkOutput, join(out, "checks"));

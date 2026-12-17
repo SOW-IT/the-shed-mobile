@@ -435,7 +435,7 @@ export const WorldScreen = ({
   const skillsWaiting = !fieldsProgress
     ? 0
     : fieldsJob
-      ? jobSkillsWaiting(settledProgress(fieldsProgress).level, fieldsJob, classLearnedOf(fieldsProgress.jobSkills, fieldsProgress.jobUpgrades, fieldsJob))
+      ? jobSkillsWaiting(settledProgress(fieldsProgress).level, fieldsJob, classLearnedOf(fieldsProgress.jobSkills, fieldsProgress.jobUpgrades, fieldsJob, fieldsProgress.classRanks))
       : allMaxed(fieldsLearned)
         ? 0
         : pointsLeft(settledProgress(fieldsProgress).level, fieldsLearned);

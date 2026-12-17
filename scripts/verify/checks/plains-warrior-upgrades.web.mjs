@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // The Warrior's six upgrades, cast in The Plains 1 (docs/plains/DESIGN.md
 // "Plan: upgrades"; shared/plainsWarriorUpgrades.test.ts has the rules). Two
-// seeded Warriors, each at rank 3 of what they took:
+// seeded Warriors, each at rank 2 of what they took:
 //  - Fortress: the heavier guard is drawn on the Warrior.
 //  - Crushing Blow: holding shows the blow's reach, letting go brings it down.
 //  - Stunning Charge: in The Ruins 2, whose skeletons and mummies live through the charge, the Warrior lines up on one,
@@ -27,15 +27,15 @@ const OUT = arg("out") ?? "check-plains-warrior-upgrades";
 const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
 const TIMEOUT_MS = 60_000;
 const WIDE = { width: 900, height: 430 };
-// Rank 3 (JOB_SKILL_TABLE in shared/plainsJobs.ts): Crushing Blow's reach, Whirlwind's circle at the longest hold,
+// Rank 2 (JOB_SKILL_TABLE in shared/plainsJobs.ts): Crushing Blow's reach, Whirlwind's circle at the longest hold,
 // War Cry's reach and Trample's run.
 const CRUSH_UNITS = 2.8;
-const WHIRL_UNITS = 3.13;
-const CRY_UNITS = 3.22;
-const TRAMPLE_UNITS = 4.22;
+const WHIRL_UNITS = 3.2;
+const CRY_UNITS = 3.33;
+const TRAMPLE_UNITS = 4.33;
 // Cleave's upgrades grow to their full size in 1.2 s of holding.
 const FULL_HOLD_MS = 1200;
-// Charge's rush hits the first monster straight ahead (pierceTarget in shared/plains.ts): at rank 3 up to 1.2 units
+// Charge's rush hits the first monster straight ahead (pierceTarget in shared/plains.ts): at rank 2 up to 1.2 units
 // on and PIERCE_STOP (0.55) past that, and no more than PIERCE_WIDTH (0.6) to the side.
 const CHARGE_AHEAD = { min: 0.7, max: 1.6 };
 const CHARGE_SIDE = 0.35;
@@ -85,13 +85,13 @@ const signIn = async (who) => {
   return page;
 };
 const labelOf = (page, skill) => page.getByTestId(`plains-skill-row-${skill}`).getAttribute("aria-label");
-/** The Skills window: `taken` are at rank 3, `closed` weren't chosen. */
+/** The Skills window: `taken` are at rank 2, `closed` weren't chosen. */
 const readTree = async (page, who, taken, closed) => {
   await page.getByTestId("world-title").click();
   await page.getByTestId("world-menu").waitFor();
   await page.getByTestId("world-menu-skills").click();
   await page.getByTestId("plains-skill-board").waitFor();
-  for (const skill of taken) await expect(page, `${who}'s ${skill} is at rank 3 (got "${await labelOf(page, skill)}")`, /rank 3 of 10/.test((await labelOf(page, skill)) ?? ""));
+  for (const skill of taken) await expect(page, `${who}'s ${skill} is at rank 2 (got "${await labelOf(page, skill)}")`, /rank 2 of 5/.test((await labelOf(page, skill)) ?? ""));
   for (const skill of closed) await expect(page, `${who}'s ${skill} is marked not chosen (got "${await labelOf(page, skill)}")`, /not chosen/.test((await labelOf(page, skill)) ?? ""));
   await page.getByTestId(`plains-skill-row-${taken[0]}`).click();
   await page.getByTestId("plains-skill-detail").waitFor();

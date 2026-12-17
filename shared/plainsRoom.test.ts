@@ -1375,12 +1375,13 @@ describe("the map room", () => {
     const { room, join, step, to, field } = setup({
       joined: (id) =>
         id === "mage"
-          ? { name: "Sweep mage", look: LOOK, level: 12, exp: 0, batch: 0, spoils: {}, skills: [{ id: "dash", level: 3 }], job: "mage", jobSkills: [{ id: "groupheal", level: 2 }, { id: "fireball", level: 1 }] }
+          ? { name: "Sweep mage", look: LOOK, level: 12, exp: 0, batch: 0, spoils: {}, skills: [{ id: "dash", level: 3 }], job: "mage", classRanks: [{ id: "groupheal", level: 1 }, { id: "fireball", level: 1 }] }
           : { name: `Sweep ${id}`, look: LOOK, level: 12, exp: 0, batch: 0, spoils: {} },
     });
     await join("mage", "mage", CLASS_MIN_APP_VERSION);
     await join("friend", "friend", CLASS_MIN_APP_VERSION);
-    expect(to("mage")[0]).toMatchObject({ t: "welcome", skills: [{ id: "dash", level: 3 }], jobSkills: [{ id: "groupheal", level: 2 }] });
+    // Older apps read `jobSkills` in the old ranks (rank r as 2r); `classRanks` is ranks 1 to 5.
+    expect(to("mage")[0]).toMatchObject({ t: "welcome", skills: [{ id: "dash", level: 3 }], jobSkills: [{ id: "groupheal", level: 2 }], classRanks: [{ id: "groupheal", level: 1 }] });
     expect(to("friend")[0]).not.toHaveProperty("jobSkills");
     field().monsters = [];
     field().respawns = Array.from({ length: 30 }, () => Infinity);
@@ -1421,7 +1422,7 @@ describe("the map room", () => {
     step(BROADCAST_EVERY);
     const events = to("a").flatMap((m) => (m.t === "state" ? m.events : []));
     expect(events.filter((e) => e.kind === "fizzle").map((e) => e.kind === "fizzle" && e.skill)).toEqual(["blink", "ironwall"]);
-    expect(events.filter((e) => e.kind === "cast")).toMatchObject([{ skill: "ironwall", lasts: 6000 }]);
+    expect(events.filter((e) => e.kind === "cast")).toMatchObject([{ skill: "ironwall", lasts: 6300 }]);
     const seen = to("a").flatMap((m) => (m.t === "state" ? m.fighters : [])).at(-1);
     expect(seen?.wallUntil).toBe(field().fighters.a.wall?.until);
     expect(room.ticking).toBe(true);
@@ -1441,7 +1442,7 @@ describe("the map room", () => {
     for (const id of ["archer", "warrior", "mage", "fresh"]) await join(id, id, CLASS_MIN_APP_VERSION);
     await join("old", "old", "2.15.6");
     expect(to("old")[0]).not.toHaveProperty("jobSkills");
-    expect(to("mage")[0]).toMatchObject({ jobSkills: [{ id: "groupheal", level: 1 }] });
+    expect(to("mage")[0]).toMatchObject({ jobSkills: [{ id: "groupheal", level: 2 }], classRanks: [{ id: "groupheal", level: 1 }] });
     const spots = { archer: { x: 0, z: 0 }, mage: { x: 0, z: 3 }, warrior: { x: 0, z: -3 }, old: { x: -3, z: 0 }, fresh: { x: -3, z: 1 } };
     for (const [id, at] of Object.entries(spots)) Object.assign(field().fighters[id], at, { heading: 0 });
     field().fighters.mage.hp = 20;
@@ -2426,6 +2427,8 @@ describe("upgrades in the room (docs/adr/0026)", () => {
   const MAGE: Joined = { name: "Mage A", look: LOOK, level: 20, exp: 0, batch: 1, spoils: {}, job: "mage", jobSkills: [{ id: "twinclaw", level: 10 }], jobUpgrades: [{ id: "tripleclaw", level: 2 }], jobSince: 900_000 };
   const WATCHER: Joined = { name: "Watcher", look: LOOK, level: 20, exp: 0, batch: 1, spoils: {} };
   const statesOf = (messages: WholeServerMessage[]) => messages.filter((m): m is State => m.t === "state");
+  // A profile saved before ranks went to 5 keeps its ranks up to 5; the room sends them to every phone in the old ranks, r as 2r.
+  const inOldRanks = (learned: unknown) => (Array.isArray(learned) ? learned.map(({ id, level }: { id: string; level: number }) => ({ id, level: level * 2 })) : undefined);
   const slime = (id: number, x: number): Monster => ({ id, kind: "slime", x, z: 0, heading: 0, moving: false, hp: 5000, chasing: null, farSince: null, wanderTo: null, restUntil: Infinity, damage: {}, hitAt: 0, stunUntil: 0, push: null, bornAt: -Infinity });
   // A phone that knows upgrades says so in its hello; one from before them doesn't. On The Plains 1, which keeps the
   // first layout, as a phone that old has no layout round and a redrawn map turns it away.
@@ -2449,7 +2452,7 @@ describe("upgrades in the room (docs/adr/0026)", () => {
     const { room, to } = setup({ joined: () => MAGE });
     await hello(room, "a", true);
     const welcome = to("a").find((m) => m.t === "welcome");
-    expect(welcome).toMatchObject({ jobSkills: [{ id: "twinclaw", level: 10 }], jobUpgrades: [{ id: "tripleclaw", level: 2 }] });
+    expect(welcome).toMatchObject({ jobSkills: [{ id: "twinclaw", level: 10 }], jobUpgrades: [{ id: "tripleclaw", level: 4 }], classRanks: [{ id: "twinclaw", level: 5 }, { id: "tripleclaw", level: 2 }] });
   });
 
   test("a class with no upgrade is sent no upgrades field", async () => {
@@ -2557,7 +2560,7 @@ describe("upgrades in the room (docs/adr/0026)", () => {
         const { room, to } = setup({ joined: () => BLINKER });
         await says(room, "a", extra);
         const welcome = to("a").find((m) => m.t === "welcome");
-        expect(welcome, JSON.stringify(extra)).toMatchObject({ jobSkills: BLINKER.jobSkills, jobUpgrades: upgrades });
+        expect(welcome, JSON.stringify(extra)).toMatchObject({ jobSkills: BLINKER.jobSkills, jobUpgrades: inOldRanks(upgrades) });
       }
       // A round without `upgrades` is a phone from before them.
       const { room, to } = setup({ joined: () => BLINKER });
@@ -2610,10 +2613,10 @@ describe("upgrades in the room (docs/adr/0026)", () => {
       expect(skillsSeen(made.to("old")).casts).toEqual(["blink", "groupheal"]);
       expect(field.fighters.old.readyAt.warp).toBeGreaterThan(0);
       expect(field.fighters.old.readyAt.guardianlight).toBeGreaterThan(0);
-      expect(field.fighters.old.hp).toBe(50 + 56);
+      expect(field.fighters.old.hp).toBe(50 + 66);
       expect(made.sent.filter((s) => s.conn === "old").some((s) => /warp|guardianlight/.test(JSON.stringify(s.message)))).toBe(false);
       // Its own Triple Claw, from the round it knows, it is still told by name.
-      expect(made.to("old").find((m) => m.t === "welcome")).toMatchObject({ jobUpgrades: [{ id: "tripleclaw", level: 2 }] });
+      expect(made.to("old").find((m) => m.t === "welcome")).toMatchObject({ jobUpgrades: [{ id: "tripleclaw", level: 4 }] });
     });
 
     test("a cooldown already running on an upgrade is told to an older phone on the skill it comes from", async () => {
@@ -2717,7 +2720,7 @@ describe("upgrades in the room (docs/adr/0026)", () => {
         await says(room, "a", extra);
         const welcome = to("a").find((m) => m.t === "welcome");
         expect(welcome, JSON.stringify(extra)).toMatchObject({ jobSkills: ARCHER.jobSkills });
-        expect(welcome && "jobUpgrades" in welcome ? welcome.jobUpgrades : undefined, JSON.stringify(extra)).toEqual(upgrades);
+        expect(welcome && "jobUpgrades" in welcome ? welcome.jobUpgrades : undefined, JSON.stringify(extra)).toEqual(inOldRanks(upgrades));
       }
     });
 
@@ -2810,7 +2813,7 @@ describe("upgrades in the room (docs/adr/0026)", () => {
         await says(room, "a", extra);
         const welcome = to("a").find((m) => m.t === "welcome");
         expect(welcome, JSON.stringify(extra)).toMatchObject({ jobSkills: ROGUE.jobSkills });
-        expect(welcome && "jobUpgrades" in welcome ? welcome.jobUpgrades : undefined, JSON.stringify(extra)).toEqual(upgrades);
+        expect(welcome && "jobUpgrades" in welcome ? welcome.jobUpgrades : undefined, JSON.stringify(extra)).toEqual(inOldRanks(upgrades));
       }
     });
 
@@ -2883,7 +2886,7 @@ describe("upgrades in the room (docs/adr/0026)", () => {
         await says(room, "a", extra);
         const welcome = to("a").find((m) => m.t === "welcome");
         expect(welcome, JSON.stringify(extra)).toMatchObject({ jobSkills: WARRIOR.jobSkills });
-        expect(welcome && "jobUpgrades" in welcome ? welcome.jobUpgrades : undefined, JSON.stringify(extra)).toEqual(upgrades);
+        expect(welcome && "jobUpgrades" in welcome ? welcome.jobUpgrades : undefined, JSON.stringify(extra)).toEqual(inOldRanks(upgrades));
       }
     });
 

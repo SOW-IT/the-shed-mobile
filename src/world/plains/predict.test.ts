@@ -404,10 +404,10 @@ describe("auto-lock facing after a kill", () => {
 
 describe("Nova Step's untouchable moment on the phone", () => {
   test("starts at the press and lasts what the room gives at that rank; Blink and Warp give none", () => {
-    expect(safeAfterCast("novastep", 1, 10_000, 0)).toBe(10_400);
-    expect(safeAfterCast("novastep", 10, 10_000, 0)).toBeCloseTo(10_700, 1);
-    expect(safeAfterCast("blink", 10, 10_000, 123)).toBe(123);
-    expect(safeAfterCast("warp", 10, 10_000, 123)).toBe(123);
+    expect(safeAfterCast("novastep", 1, 10_000, 0)).toBeCloseTo(10_433.3, 1);
+    expect(safeAfterCast("novastep", 5, 10_000, 0)).toBeCloseTo(10_700, 1);
+    expect(safeAfterCast("blink", 5, 10_000, 123)).toBe(123);
+    expect(safeAfterCast("warp", 5, 10_000, 123)).toBe(123);
     // A beginner skill gives none either.
     expect(safeAfterCast("dash", 3, 10_000, 123)).toBe(123);
   });

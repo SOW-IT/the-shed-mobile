@@ -48,7 +48,14 @@ export const jobPoints = (level: number) => {
   return at >= JOB_MIN_LEVEL ? 3 + (at - JOB_MIN_LEVEL) : 0;
 };
 
-export const JOB_SKILL_MAX = 10;
+/** A class skill's top rank. Until 17 Dec 2026 it was 10: rank r is worth that old rank 2r (`OLD_RANKS_A_RANK`). */
+export const JOB_SKILL_MAX = 5;
+/** The top rank before ranks went to 5, which saved lists older apps read are still written in (`oldUnits`). */
+export const OLD_JOB_SKILL_MAX = 10;
+const OLD_RANKS_A_RANK = OLD_JOB_SKILL_MAX / JOB_SKILL_MAX;
+/** At the top rank a skill does 10% more (damage, heal, guard, shield) and its cooldown is 10% shorter than the old rank 10's. */
+const TOP_RANK_MORE = 1.1;
+const TOP_RANK_COOLDOWN = 0.9;
 const JOB_SKILL_SLOTS = 4;
 
 type Scale = readonly [number, number];
@@ -127,6 +134,7 @@ type JobSkillRow = {
 const RANGED_STUN_MS = 300;
 const RAIN_STUN_MS = 200;
 
+/** Each row's numbers are written in the old ranks 1 to 10 (rank r reads old rank 2r: `atRank`); the comments in it count those. */
 export const JOB_SKILL_TABLE = {
   twinclaw: { job: "mage", name: "Twin Claw", blurb: "Two quick claw swipes at your locked or closest monster in reach.", charge: false, cooldownMs: [6000, -200], lastsMs: 600, hitsAtMs: [200, 420], damage: [1, 0.05], reach: [JOB_BASICS.mage.reach, 0], knockback: 0.1, stunMs: RANGED_STUN_MS },
   // Cooldowns are stored before `longerCooldown`'s 1.3: 4615.4 falling 76.92 a rank shows 6 s at rank 1 and 0.1 s less each rank, 5.1 s at rank 10; 4200 shows 5.5 s.
@@ -222,14 +230,27 @@ export const skillsOfJob = (job: Job) => JOB_SKILL_IDS.filter((id) => JOB_SKILL_
 export const upgradesOf = (id: JobSkillId) => JOB_SKILL_IDS.filter((upgrade) => upgradeFrom(upgrade) === id);
 
 const rankOf = (rank: number) => Math.min(JOB_SKILL_MAX, Math.max(1, Math.floor(rank)));
-export const atRank = (scale: Scale | undefined, rank: number) => (scale ? Math.round((scale[0] + scale[1] * (rankOf(rank) - 1)) * 10000) / 10000 : 0);
+const isTopRank = (rank: number) => rankOf(rank) === JOB_SKILL_MAX;
+const round4 = (n: number) => Math.round(n * 10000) / 10000;
+/** A skill's number at `rank`: the tables are written in the old ranks 1 to 10, and rank r reads old rank 2r. */
+export const atRank = (scale: Scale | undefined, rank: number) => (scale ? round4(scale[0] + scale[1] * (rankOf(rank) * OLD_RANKS_A_RANK - 1)) : 0);
+/**
+ * Whether `id` at `rank` has the top rank's bonus: a class skill at rank 5, and an upgrade at every rank, carrying the
+ * bonus of the skill it grows from, so its rank 1 still beats that skill at its top.
+ */
+const topBonus = (id: JobSkillId, rank: number) => isTopRank(rank) || isUpgrade(id);
+/**
+ * As `atRank`, with the top rank's 10% more (`topBonus`): for damage, heals, guards (how much they cut and how long,
+ * as round 1 Q1's "Iron Wall 43% for 9.6 s" in docs/plains/plans/skills-layer3.md) and shields.
+ */
+const strongerAtRank = (id: JobSkillId, scale: Scale | undefined, rank: number) => round4(atRank(scale, rank) * (topBonus(id, rank) ? TOP_RANK_MORE : 1));
 
-export const jobCooldownOf = (id: JobSkillId, rank: number) => longerCooldown(atRank(jobSkillRow(id).cooldownMs, rank));
-export const jobDamageShare = (id: JobSkillId, rank: number) => atRank(jobSkillRow(id).damage, rank);
+export const jobCooldownOf = (id: JobSkillId, rank: number) => longerCooldown(atRank(jobSkillRow(id).cooldownMs, rank) * (topBonus(id, rank) ? TOP_RANK_COOLDOWN : 1));
+export const jobDamageShare = (id: JobSkillId, rank: number) => strongerAtRank(id, jobSkillRow(id).damage, rank);
 export const jobDistance = (id: JobSkillId, rank: number) => atRank(jobSkillRow(id).distance, rank);
 export const jobReach = (id: JobSkillId, rank: number) => atRank(jobSkillRow(id).reach, rank);
 export const jobRadius = (id: JobSkillId, rank: number) => atRank(jobSkillRow(id).radius, rank);
-export const jobSplashShare = (id: JobSkillId, rank: number) => atRank(jobSkillRow(id).splash, rank);
+export const jobSplashShare = (id: JobSkillId, rank: number) => strongerAtRank(id, jobSkillRow(id).splash, rank);
 export const dodgeSafeMs = (rank: number) => atRank(JOB_SKILL_TABLE.dodge.safeMs, rank);
 /** How long nothing can touch you after casting `id`: Dodge and its upgrades, Nova Step, and Backstab for its stab; 0 for the rest. */
 export const jobSafeMs = (id: JobSkillId, rank: number) => atRank(jobSkillRow(id).safeMs, rank);
@@ -245,7 +266,7 @@ export const ironWallOf = (rank: number) => {
  */
 export const guardOf = (id: GuardSkill, rank: number) => {
   const row = jobSkillRow(id);
-  return { cut: atRank(row.cut, rank), ms: Math.round(atRank(row.wallMs, rank)), steady: row.steady === true, others: atRank(row.othersCut, rank), radius: atRank(row.radius, rank) };
+  return { cut: strongerAtRank(id, row.cut, rank), ms: Math.round(strongerAtRank(id, row.wallMs, rank)), steady: row.steady === true, others: strongerAtRank(id, row.othersCut, rank), radius: atRank(row.radius, rank) };
 };
 /** How long a Stunning Charge stuns the monster it hits, in ms. */
 export const dazeMsOf = (rank: number) => Math.round(atRank(JOB_SKILL_TABLE.stunningcharge.dazeMs, rank));
@@ -276,7 +297,7 @@ const HEAL_OTHERS_TIMES = 2;
 export const healCircle = (rank: number, heldMs: number) => {
   const row = JOB_SKILL_TABLE.groupheal;
   const grown = chargeGrowth("groupheal", heldMs);
-  const most = atRank(row.heal, rank);
+  const most = strongerAtRank("groupheal", row.heal, rank);
   const amount = Math.round(between(most * row.weakest, most, grown));
   return { radius: between(row.smallest, atRank(row.radius, rank), grown), amount, others: amount * HEAL_OTHERS_TIMES };
 };
@@ -319,15 +340,15 @@ export const SANCTUARY_MS = 6000;
 /** Sanctuary's circle: it stays 6 s and heals six times, a second apart, the first half a second after it is laid. */
 export const sanctuaryCircle = (rank: number) => {
   const row = JOB_SKILL_TABLE.sanctuary;
-  const amount = Math.round(atRank(row.heal, rank));
+  const amount = Math.round(strongerAtRank("sanctuary", row.heal, rank));
   return { radius: jobRadius("sanctuary", rank), amount, others: amount * HEAL_OTHERS_TIMES, ticks: row.pulses, firstMs: SANCTUARY_FIRST_MS, everyMs: SANCTUARY_EVERY_MS, lastsMs: SANCTUARY_MS };
 };
 
 /** Guardian Light: one heal around you, and a shield on everyone it reaches. */
 export const guardianLight = (rank: number) => {
   const row = JOB_SKILL_TABLE.guardianlight;
-  const amount = Math.round(atRank(row.heal, rank));
-  return { radius: jobRadius("guardianlight", rank), amount, others: amount * HEAL_OTHERS_TIMES, shield: Math.round(atRank(row.shield, rank)), shieldMs: row.shieldMs };
+  const amount = Math.round(strongerAtRank("guardianlight", row.heal, rank));
+  return { radius: jobRadius("guardianlight", rank), amount, others: amount * HEAL_OTHERS_TIMES, shield: Math.round(strongerAtRank("guardianlight", row.shield, rank)), shieldMs: row.shieldMs };
 };
 
 /**
@@ -338,7 +359,7 @@ export const guardianLight = (rank: number) => {
 export const heldSwing = (id: HeldSwing, rank: number, heldMs: number) => {
   const row = jobSkillRow(id);
   const grown = chargeGrowth(id, heldMs);
-  const most = atRank(row.damage, rank);
+  const most = strongerAtRank(id, row.damage, rank);
   const full = id === "whirlwind" ? atRank(row.radius, rank) : atRank(row.reach, rank);
   return { reach: row.smallest === undefined ? full : between(row.smallest, full, grown), share: between(most * (row.weakest ?? 1), most, grown) };
 };
@@ -413,9 +434,11 @@ export const castAs = (f: { jobSkills?: LearnedJobSkills }, skill: CastSkill): C
 export const knownBefore = (skill: CastSkill, set = 0): CastSkill => (isJobSkillId(skill) && upgradeSetOf(skill) > set ? (upgradeFrom(skill) ?? skill) : skill);
 
 export type JobSkillSpec = { job: Job; maxLevel: number };
-const catalogueOf = (ids: readonly JobSkillId[]): Readonly<Record<string, JobSkillSpec>> => Object.fromEntries(ids.map((id) => [id, { job: JOB_SKILL_TABLE[id].job, maxLevel: JOB_SKILL_MAX }]));
-const JOB_SKILLS = catalogueOf(JOB_SKILL_IDS.filter((id) => !isUpgrade(id)));
-const JOB_UPGRADES = catalogueOf(JOB_SKILL_IDS.filter(isUpgrade));
+const catalogueOf = (ids: readonly JobSkillId[], maxLevel: number): Readonly<Record<string, JobSkillSpec>> => Object.fromEntries(ids.map((id) => [id, { job: JOB_SKILL_TABLE[id].job, maxLevel }]));
+const JOB_SKILLS = catalogueOf(JOB_SKILL_IDS.filter((id) => !isUpgrade(id)), JOB_SKILL_MAX);
+const JOB_UPGRADES = catalogueOf(JOB_SKILL_IDS.filter(isUpgrade), JOB_SKILL_MAX);
+const OLD_JOB_SKILLS = catalogueOf(JOB_SKILL_IDS.filter((id) => !isUpgrade(id)), OLD_JOB_SKILL_MAX);
+const OLD_JOB_UPGRADES = catalogueOf(JOB_SKILL_IDS.filter(isUpgrade), OLD_JOB_SKILL_MAX);
 export type LearnedJobSkills = { id: string; level: number }[];
 
 export const learnedJobSkillsOf = (
@@ -436,27 +459,57 @@ export const learnedJobSkillsOf = (
   return out;
 };
 
-/**
- * Everything a class has learned, as one list: its class skills (`jobSkills`)
- * and then the upgrades taken from them (`jobUpgrades`, saved beside them:
- * docs/adr/0026). An upgrade counts only while the skill it comes from is at
- * its top rank, and one for each skill: the first saved wins.
- */
-export const classLearnedOf = (rawSkills: unknown, rawUpgrades: unknown, job: Job | undefined): LearnedJobSkills => {
-  const skills = learnedJobSkillsOf(rawSkills, job);
-  const upgrades: LearnedJobSkills = [];
-  for (const entry of learnedJobSkillsOf(rawUpgrades, job, JOB_UPGRADES)) {
+/** Class skills, then the upgrades that count: one for each skill (the first saved wins), only while that skill is at `top`. */
+const withUpgrades = (skills: LearnedJobSkills, upgrades: LearnedJobSkills, top: number): LearnedJobSkills => {
+  const kept: LearnedJobSkills = [];
+  for (const entry of upgrades) {
     const from = isJobSkillId(entry.id) ? upgradeFrom(entry.id) : undefined;
-    if (from === undefined || jobSkillLevel(skills, from) < JOB_SKILL_MAX) continue;
-    if (upgrades.some((kept) => isJobSkillId(kept.id) && upgradeFrom(kept.id) === from)) continue;
-    upgrades.push(entry);
+    if (from === undefined || jobSkillLevel(skills, from) < top) continue;
+    if (kept.some((other) => isJobSkillId(other.id) && upgradeFrom(other.id) === from)) continue;
+    kept.push(entry);
   }
-  return [...skills, ...upgrades];
+  return [...skills, ...kept];
 };
 
 const isUpgradeEntry = (entry: { id: string }) => isJobSkillId(entry.id) && isUpgrade(entry.id);
+
+/**
+ * What a class learned before ranks went to 5, from the two lists in old ranks (`jobSkills`, `jobUpgrades`:
+ * docs/adr/0026): every rank above 5 drops to 5, and comes back as a class point (`ranksBackOf`).
+ */
+const fromOldRanks = (rawSkills: unknown, rawUpgrades: unknown, job: Job): LearnedJobSkills =>
+  withUpgrades(learnedJobSkillsOf(rawSkills, job, OLD_JOB_SKILLS), learnedJobSkillsOf(rawUpgrades, job, OLD_JOB_UPGRADES), OLD_JOB_SKILL_MAX);
+
+/**
+ * Everything a class has learned, as one list in ranks 1 to 5: its class skills and then the upgrades taken from
+ * them. Saved in `classRanks` (one list, both kinds); a profile from before ranks went to 5 has only its two lists
+ * in old ranks, read as `fromOldRanks` does. An upgrade counts only while the skill it comes from is at its top rank.
+ */
+export const classLearnedOf = (rawSkills: unknown, rawUpgrades: unknown, job: Job | undefined, rawRanks: unknown): LearnedJobSkills => {
+  if (!job) return [];
+  if (Array.isArray(rawRanks)) {
+    const all = learnedJobSkillsOf(rawRanks, job, { ...JOB_SKILLS, ...JOB_UPGRADES });
+    return withUpgrades(all.filter((entry) => !isUpgradeEntry(entry)), all.filter(isUpgradeEntry), JOB_SKILL_MAX);
+  }
+  return fromOldRanks(rawSkills, rawUpgrades, job).map(({ id, level }) => ({ id, level: Math.min(JOB_SKILL_MAX, level) }));
+};
+
+/** The class points a profile from before ranks went to 5 gets back: every rank it had above 5. None once `classRanks` is saved. */
+export const ranksBackOf = (rawSkills: unknown, rawUpgrades: unknown, job: Job | undefined, rawRanks?: unknown) =>
+  !job || Array.isArray(rawRanks) ? 0 : fromOldRanks(rawSkills, rawUpgrades, job).reduce((sum, { level }) => sum + Math.max(0, level - JOB_SKILL_MAX), 0);
+
 /** A learned list back into the two fields it is saved in. */
 export const savedLearned = (learned: LearnedJobSkills) => ({ jobSkills: learned.filter((entry) => !isUpgradeEntry(entry)), jobUpgrades: learned.filter(isUpgradeEntry) });
+
+/**
+ * A learned list as older apps read it: `jobSkills` and `jobUpgrades` in the old ranks (rank r as 2r), so an app from
+ * before ranks went to 5 shows a skill at 5 at its top, and its upgrades open.
+ */
+export const oldUnits = (learned: LearnedJobSkills) => savedLearned(learned.map(({ id, level }) => ({ id, level: oldRankOf(level) })));
+/** A rank as older apps count it (1 to 10), for what the room sends every phone (`chargedRank`). */
+export const oldRankOf = (rank: number) => rank * OLD_RANKS_A_RANK;
+/** A rank older apps count (1 to 10) in ranks 1 to 5. */
+export const rankFromOld = (old: number) => Math.ceil(old / OLD_RANKS_A_RANK);
 
 export const jobPointsSpent = (learned: LearnedJobSkills) => learned.reduce((sum, s) => sum + s.level, 0);
 export const jobPointsLeft = (level: number, learned: LearnedJobSkills) => Math.max(0, jobPoints(level) - jobPointsSpent(learned));
@@ -546,7 +599,7 @@ export const canRaiseJobSkill = (level: number, job: Job | undefined, learned: L
 };
 /**
  * Ranks a class can still buy: each class skill to the top, and one of its upgrades (the one taken, or either) to the
- * top. Past Lv. 67 a class has more points than this (60 fill one), so the badge and the Skills card count only what can be spent.
+ * top. Past Lv. 37 a class has more points than this (30 fill one), so the badge and the Skills card count only what can be spent.
  */
 const jobRanksLeft = (job: Job, learned: LearnedJobSkills) =>
   skillsOfJob(job).reduce((sum, id) => {

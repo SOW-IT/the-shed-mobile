@@ -629,6 +629,15 @@ export default defineSchema({
     jobSkills: v.optional(v.array(v.object({ id: v.string(), level: v.number() }))),
     /** The upgrades taken from class skills at their top rank, saved beside `jobSkills` so older apps still read that list (docs/adr/0026). */
     jobUpgrades: v.optional(v.array(v.object({ id: v.string(), level: v.number() }))),
+    /**
+     * Everything the class learned, skills and upgrades, in ranks 1 to 5 (17 Dec 2026). Once it is saved, `jobSkills` and
+     * `jobUpgrades` are its copy in the old ranks 1 to 10 for older apps; a profile without it is read from them.
+     */
+    classRanks: v.optional(v.array(v.object({ id: v.string(), level: v.number() }))),
+    /** The class points that came back when ranks went to 5, until the app has shown the notice. */
+    ranksBack: v.optional(v.number()),
+    /** `jobSkills` and `jobUpgrades` as they were in the old ranks, saved when `classRanks` was first written, so the refund can be checked. */
+    ranksBefore: v.optional(v.object({ jobSkills: v.optional(v.array(v.object({ id: v.string(), level: v.number() }))), jobUpgrades: v.optional(v.array(v.object({ id: v.string(), level: v.number() }))) })),
     jobSince: v.optional(v.number()),
     classQuest: v.optional(
       v.object({

@@ -66,6 +66,7 @@ export const SkillsBody = ({ onLearned }: { onLearned?: (() => void) | undefined
   const bindings = useKeyBindings();
   const learn = useMutation(api.plains.learnSkill);
   const learnJob = useMutation(api.plains.learnJobSkill);
+  const sawRanksBack = useMutation(api.plains.sawRanksBack);
   const panel = usePanelSize();
   const wide = panel.wide;
   const short = wide && panel.height < SHORT_MAX;
@@ -107,8 +108,9 @@ export const SkillsBody = ({ onLearned }: { onLearned?: (() => void) | undefined
   const level = mine ? settledProgress(mine).level : 1;
   const left = pointsLeft(level, learned);
   const job = jobOf(mine?.job);
-  const jobLearned = classLearnedOf(mine?.jobSkills, mine?.jobUpgrades, job);
+  const jobLearned = classLearnedOf(mine?.jobSkills, mine?.jobUpgrades, job, mine?.classRanks);
   const savedForJobs = jobPointsLeft(level, jobLearned);
+  const ranksBack = mine && "ranksBack" in mine ? mine.ranksBack : undefined;
   const slots: (CastSkill | null)[] = job ? jobSlotsOf(jobLearned) : slotsFor(learned, mine && "hud" in mine ? mine.hud : undefined);
   // A class past Lv. 67 holds more points than it has ranks to buy: the pill counts only what can be spent.
   const unassigned = job ? jobPointsToSpend(level, job, jobLearned) : left;
@@ -185,6 +187,7 @@ export const SkillsBody = ({ onLearned }: { onLearned?: (() => void) | undefined
           <Text style={[styles.pointsWord, unassigned > 0 ? styles.pointsBigOn : null]}>pts</Text>
         </Animated.View>
       </View>
+      {job && ranksBack ? <RanksBack points={ranksBack} onDone={() => void sawRanksBack({}).catch(() => undefined)} /> : null}
       {job && !compact ? <BasicNode job={job} selected={shown === "basic"} onPress={() => pick("basic")} /> : null}
       {job ? (
         <View style={[styles.rail, short && hasPairs ? styles.railShort : null]} pointerEvents="none">
@@ -334,6 +337,16 @@ export const SkillsBody = ({ onLearned }: { onLearned?: (() => void) | undefined
   );
 };
 
+/** Once, after ranks went to 5 (17 Dec 2026): the class points that came back. */
+const RanksBack = ({ points, onDone }: { points: number; onDone: () => void }) => (
+  <View style={styles.ranksBack} testID="plains-ranks-back">
+    <Text style={styles.ranksBackText}>{`Skills now go to rank 5. Your skills kept their strength, and ${points} class ${points === 1 ? "point" : "points"} came back for the skills still to come.`}</Text>
+    <Pressable onPress={onDone} accessibilityRole="button" testID="plains-ranks-back-ok" style={({ pressed }) => [styles.ranksBackOk, pressed && styles.pressed]}>
+      <Text style={styles.ranksBackOkText}>Got it</Text>
+    </Pressable>
+  </View>
+);
+
 const BasicNode = ({ job, selected, onPress }: { job: Job; selected: boolean; onPress: () => void }) => (
   <Pressable
     onPress={onPress}
@@ -465,6 +478,10 @@ const styles = StyleSheet.create({
   boardLevel: { color: colours.skillBadge, fontSize: 11, fontWeight: "900", paddingHorizontal: 6, paddingVertical: 1, borderRadius: 6, overflow: "hidden", backgroundColor: colours.skillLineOn },
   basicInTop: { flex: 1, alignItems: "center", marginTop: -4 },
   saved: { color: gold.light, fontSize: 11, fontWeight: "800" },
+  ranksBack: { alignSelf: "stretch", flexDirection: "row", alignItems: "center", gap: 8, marginTop: 8, padding: 8, borderRadius: 10, backgroundColor: colours.skillLineOn },
+  ranksBackText: { flex: 1, color: hud.cream, fontSize: 12, fontWeight: "700" },
+  ranksBackOk: { minHeight: 44, justifyContent: "center", paddingHorizontal: 12, borderRadius: 10, backgroundColor: gold.light },
+  ranksBackOkText: { color: colours.skillBadge, fontSize: 12, fontWeight: "900" },
   basic: { flexDirection: "row", alignItems: "center", gap: 5, minHeight: 44, marginTop: 4, paddingHorizontal: 14, borderRadius: 22, borderWidth: 2, borderColor: colours.skillLineOn, backgroundColor: colours.skillTile },
   basicOn: { borderColor: hud.cream, borderWidth: 3 },
   basicTag: { color: hud.cream, fontSize: 10, fontWeight: "800", paddingHorizontal: 6, paddingVertical: 1, borderRadius: 6, overflow: "hidden", backgroundColor: colours.skillBadge },

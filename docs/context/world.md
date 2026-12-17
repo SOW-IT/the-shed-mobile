@@ -880,24 +880,27 @@ whoever is still in it. A hit doesn't stop it.
 _Avoid_: stomp (for a golem; a boss stomps)
 
 **Class skill**:
-One of a job's three skills, each with ranks 1 to 10 bought with class points
+One of a job's three skills, each with ranks 1 to 5 bought with class points
 (3 at Lv. 10, one a level after). Mage: Twin Claw, Blink, Group Heal. Archer:
 Double Shot, Roll Shot, Arrow Rain. Rogue: Twin Stab, Dodge, Fan of Knives.
 Warrior: Cleave, Charge, Iron Wall. Once you have a job, Heavy attack, Dash and
 Pierce no longer work.
 
 **Rank**:
-One step of a **Class skill** or an **Upgrade**, from 1 to 10. Rank 10 is the
-top rank.
+One step of a **Class skill** or an **Upgrade**, from 1 to 5. Rank 5 is the
+top rank, and does 10% more with a 10% shorter cooldown. Until 17 Dec 2026 ranks
+went to 10; rank r is worth that old rank 2r, and ranks above 5 came back as
+class points.
 _Avoid_: level, skill level (a level is yours or a monster's; beginner skills
 keep "skill level", 1 to 3)
 
 **Upgrade**:
-One of the two stronger skills a **Class skill** opens at **Rank** 10, such as
+One of the two stronger skills a **Class skill** opens at **Rank** 5, such as
 Triple Claw or Fireball from Twin Claw. You choose one for good and the other
 stays locked; the one you choose takes the place of the skill it came from in
-its **Skill slot**. Rank 1 of an upgrade does more than rank 10 of the skill
-it came from, in one use and over a fight.
+its **Skill slot**. An upgrade carries its skill's rank-5 bonus at every rank,
+and its rank 1 does more than rank 5 of the skill it came from, in one use and
+over a fight.
 _Avoid_: evolution, advanced skill, tier 2, second job
 
 **Path**:
@@ -940,8 +943,8 @@ The golden mark an Archer's Falling Star puts on the ground where it will land,
 _Avoid_: target, reticle (the Archer's own aim ring while holding)
 
 **Primed stab**:
-A Rogue's next basic stab soon after a Shadow Step (within 1.2 seconds at
-rank 1, up to 2 at rank 10): a sure critical hit with extra damage. The
+A Rogue's next basic stab soon after a Shadow Step (within 1.3 seconds at
+rank 1, up to 2 at rank 5): a sure critical hit with extra damage. The
 dagger glows while it lasts.
 _Avoid_: charged stab (a charge is a held skill)
 

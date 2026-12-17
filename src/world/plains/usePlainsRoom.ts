@@ -64,7 +64,7 @@ import { barHp, cachedBehind, drawnBehind, drawnLater, glide, holdsGround, keepL
 import type { GearId } from "../../../shared/plainsGear";
 import { DRINK_GAP_MS, POTIONS, type PotionId, type Potions } from "../../../shared/plainsPotions";
 import type { Learned } from "../../../shared/plainsSkills";
-import { basicKnockbackOf, castCooldownOf, castLevelOf, isChargeSkill, isDodgeSkill, isJobSkillId, isLungeStab, isRollSkill, isRushSkill, isTeleportSkill, jobSkillLevel, UPGRADE_SET, type CastSkill, type LearnedJobSkills } from "../../../shared/plainsJobs";
+import { basicKnockbackOf, castCooldownOf, castLevelOf, isChargeSkill, isDodgeSkill, isJobSkillId, isLungeStab, isRollSkill, isRushSkill, isTeleportSkill, jobSkillLevel, rankFromOld, UPGRADE_SET, type CastSkill, type LearnedJobSkills } from "../../../shared/plainsJobs";
 import { killsAfterEvents, killsAfterSave, NO_KILLS, type KillCount } from "./killCount";
 import { bagShown, lootAfter, lootSaved, NO_LOOT, type Loot } from "./unsavedLoot";
 import { aimsCircle } from "../../../shared/plainsGroundAim";
@@ -75,6 +75,9 @@ import { effectsOf, flightMs, keptFor, trailOf } from "./fieldEffects";
 import { timeShots, type ShotTime, type Volleys } from "./shotTiming";
 import { afterStall, firstCopy, linkStalled, newKnownState, retryWait, roomStalled, STALL_MS, wholeState, withProfiles } from "./roomWire";
 
+/** What the room says this class learned, in ranks 1 to 5: `classRanks`, or from a room before ranks went to 5, its old ranks halved. */
+const learnedSent = (message: { jobSkills?: LearnedJobSkills; jobUpgrades?: LearnedJobSkills; classRanks?: LearnedJobSkills }): LearnedJobSkills =>
+  message.classRanks ?? [...(message.jobSkills ?? []), ...(message.jobUpgrades ?? [])].map(({ id, level }) => ({ id, level: rankFromOld(level) }));
 const EFFECT_MS = 1600;
 const NONE_LIT: Readonly<Record<string, number>> = {};
 export const BANNER_MS = 5000;
@@ -770,7 +773,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
           bag = message.bag;
           heldRef.current = message.potions ?? {};
           learned = message.skills ?? [];
-          jobLearned = [...(message.jobSkills ?? []), ...(message.jobUpgrades ?? [])];
+          jobLearned = learnedSent(message);
           readyAt = message.readyAt ?? {};
           drinkRef.current = null;
           unsavedExp = 0;
@@ -791,7 +794,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
           setStatus(message.t);
         } else if (message.t === "skills") {
           learned = message.skills;
-          jobLearned = [...(message.jobSkills ?? []), ...(message.jobUpgrades ?? [])];
+          jobLearned = learnedSent(message);
           if (message.potions) heldRef.current = message.potions;
         } else if (message.t === "claimed") {
           const answer = claimAnswers.current.get(message.quest);

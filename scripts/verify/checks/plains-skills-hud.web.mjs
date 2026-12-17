@@ -79,14 +79,14 @@ try {
 
   const warrior = await openSkills(SKILLS_CLASSED, WIDE);
   await expect(warrior, "a Warrior's Skills card has no beginner skills", (await warrior.getByTestId("plains-skill-row-heavy").count()) === 0);
-  for (const [skill, rank] of [["cleave", "4/10"], ["rush", "2/10"], ["ironwall", "0/10"]]) {
+  for (const [skill, rank] of [["cleave", "4/5"], ["rush", "2/5"], ["ironwall", "0/5"]]) {
     const shown = await rankOf(warrior, skill);
     await expect(warrior, `the Warrior's ${skill} badge reads ${rank} (got "${shown}")`, shown === rank);
     await expect(warrior, `${skill}'s "+" is on screen in landscape`, inView(warrior, `plains-skill-learn-${skill}`, WIDE));
   }
   await warrior.getByTestId("plains-skill-row-ironwall").click();
   const detail = (await warrior.getByTestId("plains-skill-detail").textContent()) ?? "";
-  await expect(warrior, `tapping Iron Wall shows its details (got "${detail}")`, /Iron Wall/.test(detail) && /30%/.test(detail) && /26s/.test(detail));
+  await expect(warrior, `tapping Iron Wall shows its details (got "${detail}")`, /Iron Wall/.test(detail) && /31%/.test(detail) && /25\.4s/.test(detail));
   await warrior.getByTestId("plains-skill-basic").click();
   const basic = (await warrior.getByTestId("plains-skill-detail").textContent()) ?? "";
   await expect(warrior, `tapping the basic attack shows Greatsword arc (got "${basic}")`, /Greatsword arc/.test(basic) && /150%/.test(basic));
@@ -94,17 +94,17 @@ try {
 
   const rogue = await openSkills(SKILLS_SPENDER, WIDE);
   const ranks = await Promise.all(ROGUE_SKILLS.map((skill) => rankOf(rogue, skill)));
-  const target = ROGUE_SKILLS.find((_, i) => !/^10\//.test(ranks[i] ?? "")) ?? null;
+  const target = ROGUE_SKILLS.find((_, i) => !/^5\//.test(ranks[i] ?? "")) ?? null;
   await expect(rogue, `the Rogue has a skill left to raise (${ranks.join(", ")})`, target !== null);
   if (target !== null) {
     const before = Number(/^(\d+)\//.exec((await rankOf(rogue, target)) ?? "")?.[1] ?? NaN);
     const points = await pointsOf(rogue);
     await rogue.getByTestId(`plains-skill-learn-${target}`).click();
     await rogue.getByTestId("plains-skill-confirm").waitFor();
-    await expect(rogue, `the rank stays ${before} until the spend is confirmed`, (await rankOf(rogue, target)) === `${before}/10`);
+    await expect(rogue, `the rank stays ${before} until the spend is confirmed`, (await rankOf(rogue, target)) === `${before}/5`);
     await rogue.screenshot({ path: `${OUT}/plains-skills-hud-confirm.png` });
     await rogue.getByTestId("plains-skill-confirm-yes").click();
-    await waitForRank(rogue, target, `${before + 1}/10`);
+    await waitForRank(rogue, target, `${before + 1}/5`);
     await rogue.getByTestId("plains-skill-confirm").waitFor({ state: "detached" });
     const after = await pointsOf(rogue);
     await expect(rogue, `spending a point leaves ${points - 1} (got ${after})`, after === points - 1);
@@ -113,7 +113,7 @@ try {
 
   const mage = await openSkills(SKILLS_MAXED, PORTRAIT);
   for (const skill of ["twinclaw", "blink"]) {
-    await expect(mage, `${skill} reads 10/10`, (await rankOf(mage, skill)) === "10/10");
+    await expect(mage, `${skill} reads 5/5`, (await rankOf(mage, skill)) === "5/5");
     await expect(mage, `a maxed ${skill} has no "+"`, (await mage.getByTestId(`plains-skill-learn-${skill}`).count()) === 0);
   }
   await expect(mage, "the Mage has no points left", (await pointsOf(mage)) === 0);

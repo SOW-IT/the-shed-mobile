@@ -40,7 +40,7 @@ export const FighterCard = ({ fighter, mine = false, party, onProfile, onClose }
   // A classed fighter fights with class skills, so those are the ones listed (CodeRabbit on #776).
   const job = jobOf(card?.job);
   // An upgrade stands in for the skill it came from, as it does in the skill slots.
-  const classLearned = classLearnedOf(card?.jobSkills, card?.jobUpgrades, job);
+  const classLearned = classLearnedOf(card?.jobSkills, card?.jobUpgrades, job, card?.classRanks);
   const skills: { id: CastSkill; name: string; level: number }[] = job
     ? jobSlotsOf(classLearned).map((id) => ({ id, name: jobSkillRow(id).name, level: jobSkillLevel(classLearned, id) }))
     : learnedOf(card?.skills).map((s) => ({ id: s.id, name: SKILLS[s.id].name, level: s.level }));
