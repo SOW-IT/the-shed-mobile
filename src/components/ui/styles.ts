@@ -193,6 +193,16 @@ export const styles = StyleSheet.create({
   // The bar's full height inside its border, 44pt, so the whole bar takes the
   // tap (the text alone was 18pt).
   searchInput: { flex: 1, alignSelf: "stretch", fontSize: 15 },
+  // The 26pt circle sits in a 44pt target whose negative margins keep the
+  // bar's layout: react-native-web ignores hitSlop (26pt), and iOS's 8pt of
+  // it made 42pt.
+  searchClearTarget: {
+    width: 44,
+    height: 44,
+    margin: -9,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   searchClear: {
     width: 26,
     height: 26,

@@ -172,15 +172,12 @@ export const SearchField = ({
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={clearLabel}
-          hitSlop={8}
           onPress={() => onChangeText("")}
-          style={({ pressed }) => [
-            styles.searchClear,
-            { backgroundColor: t.ghost },
-            pressed && { opacity: 0.7 },
-          ]}
+          style={({ pressed }) => [styles.searchClearTarget, pressed && { opacity: 0.7 }]}
         >
-          <Ionicons name="close" size={16} color={t.ghostText} />
+          <View style={[styles.searchClear, { backgroundColor: t.ghost }]}>
+            <Ionicons name="close" size={16} color={t.ghostText} />
+          </View>
         </Pressable>
       ) : null}
     </View>
