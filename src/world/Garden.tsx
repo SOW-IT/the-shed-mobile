@@ -1211,7 +1211,8 @@ export const Garden = ({
     const front = Math.min(a ? cam.project([a.x, 0, a.z]).depth : at.depth, b ? cam.project([b.x, 0, b.z]).depth : at.depth);
     actors.push({ depth: front - 0.01, key: `touch-${c.i}-${c.j}`, node: <Spark x={at.x} y={at.y} size={at.scale * 0.55} t={saver ? 0 : t} /> });
   }
-  // The tap marker: a spinning flower with a bobbing pin, until you arrive.
+  // The tap marker: a spinning flower with a bobbing pin, until you arrive. Still while the stage is (you don't arrive
+  // then, and its loops would draw it every frame on web for as long as, say, the World map stays open).
   if (target && placed && Math.hypot(placed.x - target.x, placed.z - target.z) > 0.05) {
     const base = cam.project([target.x, 0, target.z]);
     const pinLow = cam.project([target.x, 0.75, target.z]);
@@ -1219,7 +1220,7 @@ export const Garden = ({
     actors.push({
       depth: base.depth,
       key: "marker",
-      node: <Marker x={base.x} y={base.y} scale={base.scale} pinY={(pinLow.y + pinHigh.y) / 2} pinBob={(pinLow.y - pinHigh.y) / 2} calm={saver} />,
+      node: <Marker x={base.x} y={base.y} scale={base.scale} pinY={(pinLow.y + pinHigh.y) / 2} pinBob={(pinLow.y - pinHigh.y) / 2} calm={saver || paused} />,
     });
   }
   const layered = layerOrder(actors);
