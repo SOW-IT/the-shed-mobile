@@ -21,7 +21,7 @@ import type {
   TrendPoint,
 } from "../../../shared/attendanceMetrics";
 import { shortDate } from "../../../shared/datetime";
-import { chartColumnLabel } from "@/lib/chartColumnLabel";
+import { chartColumnA11y } from "@/lib/chartColumnLabel";
 
 const BAR_MIN = 3;
 const CHART_HEIGHT = 120;
@@ -226,17 +226,13 @@ function LineSeriesChart({
                   <Pressable
                     key={key}
                     pointerEvents={fullscreen ? "auto" : "none"}
-                    accessible={fullscreen}
-                    accessibilityRole={fullscreen ? "button" : undefined}
-                    accessibilityLabel={
-                      fullscreen
-                        ? chartColumnLabel(
-                            tooltipLabelFor(i),
-                            shown.map((s) => ({ label: s.label ?? s.key, value: s.value }))
-                          )
-                        : undefined
-                    }
-                    accessibilityState={fullscreen ? { selected: selectedIdx === i } : undefined}
+                    {...chartColumnA11y({
+                      fullscreen,
+                      selected: selectedIdx === i,
+                      title: tooltipLabelFor(i),
+                      rows: shown.map((s) => ({ label: s.label ?? s.key, value: s.value })),
+                      web: Platform.OS === "web",
+                    })}
                     onPress={
                       fullscreen
                         ? () => setSelectedIdx(selectedIdx === i ? null : i)
@@ -857,12 +853,13 @@ function BarFrame({
                 return (
                   <Pressable
                     key={keyOf(i)}
-                    accessible={fullscreen}
-                    accessibilityRole={fullscreen ? "button" : undefined}
-                    accessibilityLabel={
-                      fullscreen ? chartColumnLabel(tooltipTitle(i), tooltipRows(i)) : undefined
-                    }
-                    accessibilityState={fullscreen ? { selected: selectedIdx === i } : undefined}
+                    {...chartColumnA11y({
+                      fullscreen,
+                      selected: selectedIdx === i,
+                      title: tooltipTitle(i),
+                      rows: fullscreen ? tooltipRows(i) : [],
+                      web: Platform.OS === "web",
+                    })}
                     onPress={
                       fullscreen
                         ? () => setSelectedIdx(selectedIdx === i ? null : i)
