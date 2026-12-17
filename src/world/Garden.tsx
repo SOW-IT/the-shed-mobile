@@ -66,6 +66,7 @@ import { BUILDING_IDS, FREE_PLOTS, PEN_INSET, PENS, PLOT_SIZE, PLOTS, plotPrice,
 import { animalFor, buildingFor, BUILDINGS } from "@shared/animals";
 import { animalAt, eggAt, GoodThumb, milkAt, PenAnimals, type Milking, type PenAnimal } from "./Animals";
 import { phaseFor, zoneOf, type PenCorners } from "./animalMotion";
+import { missedTouch } from "./missedKick";
 import { useGlide } from "./useGlide";
 import { Paddle, PondLight, Sway, useSwayClock } from "./Sway";
 import { sameSwayFrame, type SwayFrame } from "./swayTransform";
@@ -567,19 +568,37 @@ export const Garden = ({
   const rolled = place === BALL_PLACE ? ballAt(ball ?? restingBall(), now) : null;
   const meTouching = rolled !== null && placed !== null && placed.walking && Math.hypot(placed.x - rolled.x, placed.z - rolled.z) < KICK_TOUCH;
   const kickRef = useRef(onKick);
-  const kickFrom = useRef({ me: placed, ball: rolled });
+  const myWalk = me >= 0 ? people[me].walk : null;
+  const kickFrom = useRef({ me: placed, ball: rolled, walk: myWalk, kicked: place === BALL_PLACE ? (ball ?? restingBall()) : null, now });
   const keptAt = useRef(0);
   useEffect(() => {
     kickRef.current = onKick;
-    kickFrom.current = { me: placed, ball: rolled };
+    kickFrom.current = { me: placed, ball: rolled, walk: myWalk, kicked: place === BALL_PLACE ? (ball ?? restingBall()) : null, now };
   });
-  useEffect(() => {
-    const { me: at, ball: there } = kickFrom.current;
-    if (!meTouching || !at || !there || Date.now() - keptAt.current < KICK_GAP_MS) return;
+  const kick = (at: { x: number; z: number; heading: number }, there: { x: number; z: number }) => {
+    if (Date.now() - keptAt.current < KICK_GAP_MS) return;
     keptAt.current = Date.now();
     const dir = kickDirection(at, there, { x: Math.sin(at.heading), z: Math.cos(at.heading) });
     kickRef.current?.(dir.x, dir.z);
+  };
+  useEffect(() => {
+    const { me: at, ball: there } = kickFrom.current;
+    if (meTouching && at && there) kick(at, there);
   }, [meTouching]);
+  // Standing still (under the World map or the editor), the stage draws no frames, so a walk that reached the ball
+  // meanwhile never touched it above: when it moves again, the kick goes as it would have.
+  const stillFrom = useRef<number | null>(null);
+  useEffect(() => {
+    const { walk, kicked, now: at } = kickFrom.current;
+    if (paused) {
+      if (stillFrom.current === null) stillFrom.current = at;
+      return;
+    }
+    const from = stillFrom.current;
+    stillFrom.current = null;
+    const hit = from !== null && walk && kicked ? missedTouch(walk, kicked, from, at) : null;
+    if (hit) kick(hit.me, hit.ball);
+  }, [paused]);
   const swimmers = people.map((p, i) => {
     const pose = poses[i];
     return pose ? !sitting[i] && !p.away && inWater(place, pose) : false;
