@@ -53,6 +53,8 @@ const HOLD_STEP_MS = 600;
 // A held step that moves the Warrior less than STUCK_MOVE in a STEP_MS is against a tree (wayAway doesn't know them): it
 // ends there, and the step away tries the next best way, at most HOLD_TRIES ways in all.
 const HOLD_TRIES = 3;
+// See traceFrames' `begun`.
+const BEGUN_APART_MS = 300;
 // What the watch gives back when the boss came inside FAR_BAND rather than a move showing.
 const NEARER = "nearer";
 // A boss gives up on whoever stays more than 8 units off for 5 s (shared/plains.ts, GIVE_UP_DISTANCE and GIVE_UP_MS),
@@ -144,7 +146,7 @@ const ROOMY = { width: 900, height: 700 };
  * banners; and `window.bossShows[move]()`, whether that move is on screen now: the room's move on the boss, and the
  * marks the phone drew for it.
  */
-const traceFrames = ({ kind, starMarks }) => {
+const traceFrames = ({ kind, starMarks, beganApartMs }) => {
   // `begun`: each move the boss began, and how far off the Warrior stood then, for the round's log line.
   window.seen = { me: null, boss: null, banners: [], now: 0, ground: null, begun: [] };
   // The boss's own marks only: an eagle's dive ring in The Mountains 3 is a mark too (CodeRabbit on #880).
@@ -179,11 +181,13 @@ const traceFrames = ({ kind, starMarks }) => {
     seen.me = { x: frame.me.x, z: frame.me.z, hp: frame.me.hp, dead: frame.me.dead };
     const boss = frame.monsters.find((m) => m.kind === kind);
     // By when each began, not by a frame with none between: a move can follow another, and the second stomp the first,
-    // with no such frame (Fable on #990).
+    // with no such frame (Fable on #990). The phone's times for a move shift a little from frame to frame, so a start
+    // counts as new only BEGUN_APART_MS or more from the last (every windup is longer).
     if (boss) {
       const off = Math.hypot(boss.x - frame.me.x, boss.z - frame.me.z).toFixed(1);
-      if ((boss.stompAt ?? null) !== null && boss.stompAt !== seen.boss?.stompAt) seen.begun.push(`${boss.stompAgain ? "second-stomp" : "stomp"} ${off}`);
-      if (boss.move && boss.move.at !== seen.boss?.move?.at) seen.begun.push(`${boss.move.kind} ${off}`);
+      const apart = (at, before) => before === null || before === undefined || Math.abs(at - before) >= beganApartMs;
+      if ((boss.stompAt ?? null) !== null && apart(boss.stompAt, seen.boss?.stompAt)) seen.begun.push(`${boss.stompAgain ? "second-stomp" : "stomp"} ${off}`);
+      if (boss.move && apart(boss.move.at, seen.boss?.move?.at)) seen.begun.push(`${boss.move.kind} ${off}`);
     }
     seen.boss = boss ? { id: boss.id, x: boss.x, z: boss.z, hp: boss.hp, move: boss.move ?? null, stompAt: boss.stompAt ?? null, stompAgain: boss.stompAgain === true } : null;
     for (const effect of frame.effects) if (effect.kind === "banner" && !seen.banners.includes(effect.text)) seen.banners.push(effect.text);
@@ -469,7 +473,7 @@ export const meetBoss = async ({ base, who, name, map, title, kind, label, banne
   };
   try {
     const context = await browser.newContext({ ...PINNED, viewport: ROOMY, deviceScaleFactor: 2 });
-    await context.addInitScript(traceFrames, { kind, starMarks });
+    await context.addInitScript(traceFrames, { kind, starMarks, beganApartMs: BEGUN_APART_MS });
     const page = await context.newPage();
     page.setDefaultTimeout(TIMEOUT_MS);
     const email = person(who).email;
