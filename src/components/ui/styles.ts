@@ -210,6 +210,15 @@ export const styles = StyleSheet.create({
     paddingTop: spacing.lg,
     paddingBottom: spacing.sm,
   },
+  // The 32pt circle sits in a 44pt target, its negative margins keeping the
+  // header's layout: react-native-web ignores hitSlop, so the web had 32pt.
+  optionSheetCloseTarget: {
+    width: 44,
+    height: 44,
+    margin: -6,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   optionSheetClose: {
     width: 32,
     height: 32,

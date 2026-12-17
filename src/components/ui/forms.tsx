@@ -248,17 +248,15 @@ export const OptionSheet = ({
               </Text>
               <Pressable
                 onPress={onClose}
-                hitSlop={8}
+                hitSlop={2}
                 accessibilityRole="button"
                 accessibilityLabel="Close"
                 testID="sheet-close"
-                style={({ pressed }) => [
-                  styles.optionSheetClose,
-                  { backgroundColor: t.ghost },
-                  pressed && { opacity: 0.6 },
-                ]}
+                style={({ pressed }) => [styles.optionSheetCloseTarget, pressed && { opacity: 0.6 }]}
               >
-                <Ionicons name="close" size={20} color={t.ghostText} />
+                <View style={[styles.optionSheetClose, { backgroundColor: t.ghost }]}>
+                  <Ionicons name="close" size={20} color={t.ghostText} />
+                </View>
               </Pressable>
             </View>
             <ScrollView
