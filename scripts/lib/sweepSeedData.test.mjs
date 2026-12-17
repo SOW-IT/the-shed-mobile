@@ -4,8 +4,8 @@ import { life } from "../../shared/animals";
 import { monthGrid } from "../../shared/calendar";
 import { growth } from "../../shared/farm";
 import { memberNameMatch, nameMatch, nameWords } from "../../shared/mergeSuggestions";
-import { gainExp, MAX_LEVEL, maxHp, MONSTERS, PLAINS, settledProgress } from "../../shared/plains";
-import { canEquip, GEAR, sellPrice, swordDamage } from "../../shared/plainsGear";
+import { gainExp, MAX_LEVEL, maxHp, MONSTER_STRENGTH, MONSTERS, PLAINS, settledProgress } from "../../shared/plains";
+import { canEquip, defenceOf, GEAR, gearSeen, hitTaken, sellPrice, swordDamage } from "../../shared/plainsGear";
 import { basicShareOf, classLearnedOf, critMultiplierOf, healCircle, jobPoints, jobPointsLeft, ranksBackOf, upgradeState } from "../../shared/plainsJobs";
 import { POTION_CARRY_MAX, POTIONS } from "../../shared/plainsPotions";
 import { pointsLeft } from "../../shared/plainsSkills";
@@ -72,6 +72,8 @@ import {
   BOSS_FIGHTER_POTIONS,
   FLYERS_PEOPLE,
   FLYERS_ROW,
+  HPBAR_ARMOUR,
+  HPBAR_PERSON,
   MOUNTAINS_IOS_PERSON,
   DESERT_PERSON,
   OUTPOST_BUYER,
@@ -304,6 +306,16 @@ describe("the Plains checks' fighters", () => {
     const hardest = Math.round(Math.round(max * basicShareOf(FLYERS_ROW.job)) * critMultiplierOf(FLYERS_ROW.job));
     for (const kind of ["bat", "eagle"]) expect(hardest, kind).toBeLessThan(MONSTERS[kind].hp);
     for (const id of Object.values(FLYERS_ROW.equipped)) expect(canEquip(id, FLYERS_ROW.level, FLYERS_ROW.job), id).toBe(true);
+  });
+
+  test("the HP bar check's fighter is Lv. 2 with Lv. 1 armour, so a green snail's touch, 15% harder since 17 Dec, is no harder than its 8 to 10 bare before", () => {
+    const row = rows().plainsProfiles.find((profile) => profile.email === person(HPBAR_PERSON).email);
+    expect(row).toMatchObject({ level: 2, ...HPBAR_ARMOUR });
+    const defence = defenceOf(gearSeen(row.equipped));
+    const { min, max } = MONSTERS["green-snail"].touch;
+    expect(hitTaken(min, MONSTER_STRENGTH, defence)).toBeLessThanOrEqual(min);
+    expect(hitTaken(max, MONSTER_STRENGTH, defence)).toBeLessThanOrEqual(max);
+    for (const id of Object.values(row.equipped)) expect(canEquip(id, row.level, undefined), id).toBe(true);
   });
 
   test("the ranged creep check's Archer is Lv. 1 with the Starter sword, so a green snail lives through a few arrows", () => {
