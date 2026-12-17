@@ -527,6 +527,9 @@ times a level to 16,437 at level 30, and 1.09 times a level to 84,515 at level 4
 still pay what they did on the old bar). Hunting on the right map, each level takes a bit longer than
 the last, except levels 20, 30, 40 and 50, quicker than the one before because of their new class
 weapons, and level 60, about as long as 59 for the same reason (the levelling review, 6 Dec 2026; the weapon tier spread, 8 Dec 2026).
+Since 17 Dec 2026 the first level on a new map of the main road is also quicker than the one before:
+Lv. 52 by about 10%, 65 by 12% and 70 by 9%. Its higher monsters had slowed it by taking 5% less a level
+above you, and that rule went with the skills rework (docs/plains/plans/skills-layer3.md, round 2 Q3).
 Never an area.
 
 **Monster level**:

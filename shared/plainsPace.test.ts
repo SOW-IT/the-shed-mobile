@@ -114,7 +114,7 @@ describe("the levelling pace, hunting on the right map", () => {
     expect(total(10, 30) / 60).toBeLessThan(7);
   });
 
-  test("no level is quicker than the one before, but Lv. 20, 30, 40 and 50 with their new weapons, and from Lv. 20 by at most 3% (a kill takes 6 to 14 whole hits since 10 Dec, so one hit fewer is a bigger step)", () => {
+  test("no level is quicker than the one before, but Lv. 20, 30, 40 and 50 with their new weapons, from Lv. 20 by at most 3% (a kill takes 6 to 14 whole hits since 10 Dec, so one hit fewer is a bigger step), and since 17 Dec the first level on a new map by at most `NEW_MAP_QUICKER` (Lv. 52 10%, 65 13%, 70 10%)", () => {
     for (let level = 2; level < PACED_UNTIL; level++) expect(growth(level), `Lv. ${level}`).toBeGreaterThanOrEqual(WEAPON_LEVELS.includes(level) ? 0.85 : level >= ROUNDED_FROM ? quickestAt(level, 0.97) : 1);
   });
 
@@ -139,7 +139,7 @@ describe("the levelling pace, hunting on the right map", () => {
     expect(total(30, 35) / 60).toBeLessThan(3.5);
   });
 
-  test("The Desert to the cap: Lv. 48, 49 and 51 to 64 each take longer than the level before, by at most 10%, a new map included (Daniel: every level a bit longer than the last, never a jump); Lv. 60, with its new weapon, no more than 59 and at most 3% less", () => {
+  test("The Desert to the cap: Lv. 48, 49 and 51 to 64 each take longer than the level before, by at most 10% (Daniel: every level a bit longer than the last, never a jump), but Lv. 52, the first on The Desert 2, at most 10% quicker since 17 Dec; Lv. 60, with its new weapon, no more than 59 and at most 3% less", () => {
     for (let level = 48; level < DESERT_TO; level++) {
       if (level === DESERT_FROM || level === LAST_WEAPON_LEVEL) continue;
       expect(growth(level), `Lv. ${level}`).toBeGreaterThan(quickestAt(level, 1.005));
@@ -154,7 +154,7 @@ describe("the levelling pace, hunting on the right map", () => {
     expect(total(DESERT_FROM, DESERT_TO) / 60).toBeLessThan(12);
   });
 
-  test("Lv. 65 to 75 is hunted on The Metro 1 to Lv. 67, The Metro 2 to Lv. 70, The Metro 3 to Lv. 73 and The Metro 4 to the cap: about 10 hours, each level at most 3% quicker and 10% longer than the last (Daniel, 15 Dec: \"go for it\"; docs/plains/plans/metro.md, \"Picked\" 6)", () => {
+  test("Lv. 65 to 75 is hunted on The Metro 1 to Lv. 67, The Metro 2 to Lv. 70, The Metro 3 to Lv. 73 and The Metro 4 to the cap: about 10 hours, each level at most 3% quicker and 10% longer than the last (Daniel, 15 Dec: \"go for it\"; docs/plains/plans/metro.md, \"Picked\" 6), but Lv. 65 and 70, the first on The Metro 1 and 2, at most 13% and 10% quicker since 17 Dec", () => {
     expect([TOP_BAND, MAX_LEVEL]).toEqual([75, 75]);
     for (let level = DESERT_TO; level < MAX_LEVEL; level++) {
       expect(mapFor(level), `Lv. ${level}`).toBe(level < 67 ? "metro1" : level < 70 ? "metro2" : level < 73 ? "metro3" : "metro4");
