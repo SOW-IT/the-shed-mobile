@@ -5555,7 +5555,12 @@ const die = (field: Field, f: Fighter, events: FieldEvent[]) => {
 };
 
 /** Rage, and Fortress while it lasts: nothing knocks you back, a train included. */
-const standsFirm = (f: Fighter, now: number) => raging(f, now) || (f.wall?.steady === true && now < f.wall.until);
+/**
+ * Flurry stands firm while its stabs are still to land: its small push keeps the monster close, touching the Rogue,
+ * and a touch's shove would carry them out of reach of the last three. A touch still hurts.
+ */
+const flurrying = (f: Fighter) => f.cast?.skill === "flurry" && (f.cast.hitsAt?.length ?? 0) > 0;
+const standsFirm = (f: Fighter, now: number) => raging(f, now) || (f.wall?.steady === true && now < f.wall.until) || flurrying(f);
 
 const hurtWith = (field: Field, f: Fighter, m: Monster, rolled: number, knockback: number, events: FieldEvent[], knockFrom: Spot = m, fallback = m.heading) => {
   const rage = raging(f, field.now);
