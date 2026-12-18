@@ -61,6 +61,8 @@ import {
   TELEPORT_CALM_MS,
   monsterCount,
   MONSTER_STRENGTH,
+  GENTLE_UP_TO,
+  strengthOf,
   MONSTERS,
   MONSTERS_BEFORE,
   newField,
@@ -323,6 +325,24 @@ describe("levels and EXP", () => {
       expect(hit).toBeGreaterThanOrEqual(Math.round(min * MONSTER_STRENGTH));
       expect(hit).toBeLessThanOrEqual(Math.round(max * MONSTER_STRENGTH));
     }
+  });
+
+  test("monsters up to Lv. 3 hit as hard as their table says, as before 17 Dec; from the red snail on, 15% harder (Daniel, 18 Dec)", () => {
+    expect(GENTLE_UP_TO).toBe(3);
+    const kinds = Object.keys(MONSTERS) as MonsterKind[];
+    const gentle = kinds.filter((kind) => MONSTERS[kind].level <= GENTLE_UP_TO);
+    expect(gentle).toEqual(["green-snail", "blue-snail"]);
+    for (const kind of kinds) expect(strengthOf(kind)).toBe(gentle.includes(kind) ? 1 : MONSTER_STRENGTH);
+    expect(strengthOf("red-snail")).toBe(1.15);
+    // A bare Lv. 1 takes exactly the table's range from either snail: what a new player's first minutes always felt like.
+    for (const kind of gentle) {
+      const { min, max } = MONSTERS_BEFORE[kind].touch;
+      const hits = Array.from({ length: 60 }, (_, id) => touchRoll({ id: `new${id}`, level: 1, hp: maxHp(1), gear: BARE }, { id, kind }));
+      expect(Math.min(...hits)).toBe(min);
+      expect(Math.max(...hits)).toBe(max);
+    }
+    // Every monster on Plains 1 is one of them.
+    expect(PLAINS.plains1.monsters.every((kind) => gentle.includes(kind))).toBe(true);
   });
 
   test("the portal shows the map's recommended levels", () => {

@@ -2380,6 +2380,14 @@ export const SIGNPOST_REACH = 2;
  * monster above you took 5% less a level and hit 8% harder a level (round 2 Q3, round 3 Q2).
  */
 export const MONSTER_STRENGTH = 1.15;
+/**
+ * The highest monster level that keeps its old strength (Daniel, 18 Dec 2026: "Keep Plains 1 easy": monsters up to about
+ * Lv. 3 hit as before, so a new player's first minutes feel the same, and the curve takes over after that). The green
+ * (Lv. 1) and blue (Lv. 3) snails; the red snail (Lv. 5) is the first monster 15% harder.
+ */
+export const GENTLE_UP_TO = 3;
+/** How much harder than its table a monster of `kind` hits: 1 up to Lv. `GENTLE_UP_TO`, `MONSTER_STRENGTH` above. */
+export const strengthOf = (kind: MonsterKind) => (MONSTERS[kind].level <= GENTLE_UP_TO ? 1 : MONSTER_STRENGTH);
 
 /**
  * How long after a snail last hurt you a map teleport is refused (Daniel, 4 Dec: "can't click on a place to tp
@@ -2777,19 +2785,19 @@ export const swordRoll = (fighter: Pick<Fighter, "id" | "level"> & Armed, monste
 export const touchRoll = (fighter: Pick<Fighter, "id" | "level" | "hp"> & Armed, monster: Pick<Monster, "id" | "kind">) => {
   const spec = MONSTERS[monster.kind];
   const roll = rollBetween(hashShare(`touch:${fighter.id}:${monster.id}:${fighter.hp}`), spec.touch.min, spec.touch.max);
-  return hitTaken(roll, MONSTER_STRENGTH, defenceOf(gearSeen(fighter.gear)));
+  return hitTaken(roll, strengthOf(monster.kind), defenceOf(gearSeen(fighter.gear)));
 };
 
 const stompRoll = (fighter: Pick<Fighter, "id" | "level" | "hp"> & Armed, monster: Pick<Monster, "id" | "kind">) => {
   const spec = MONSTERS[monster.kind];
   const damage = spec.stomp?.damage ?? { min: 0, max: 0 };
   const roll = rollBetween(hashShare(`stomp:${fighter.id}:${monster.id}:${fighter.hp}`), damage.min, damage.max);
-  return hitTaken(roll, MONSTER_STRENGTH, defenceOf(gearSeen(fighter.gear)));
+  return hitTaken(roll, strengthOf(monster.kind), defenceOf(gearSeen(fighter.gear)));
 };
 
 const moveRoll = (fighter: Pick<Fighter, "id" | "level" | "hp"> & Armed, monster: Pick<Monster, "id" | "kind">, damage: { min: number; max: number }) => {
   const roll = rollBetween(hashShare(`move:${fighter.id}:${monster.id}:${fighter.hp}`), damage.min, damage.max);
-  return hitTaken(roll, MONSTER_STRENGTH, defenceOf(gearSeen(fighter.gear)));
+  return hitTaken(roll, strengthOf(monster.kind), defenceOf(gearSeen(fighter.gear)));
 };
 
 const bossOf = (kind: MonsterKind): BossSpec | undefined => PLAINS_MAPS.map((map) => PLAINS[map].boss).find((boss) => boss?.kind === kind);
@@ -5315,7 +5323,7 @@ const hurt = (field: Field, f: Fighter, m: Monster, events: FieldEvent[]) => {
 const poisonRoll = (fighter: Pick<Fighter, "id" | "level">, poisoned: Poisoned) => {
   const spec = MONSTERS[poisoned.kind];
   const damage = spec.poison?.damage ?? { min: 0, max: 0 };
-  return Math.max(1, Math.round(rollBetween(hashShare(`poison:${fighter.id}:${poisoned.monster}:${poisoned.left}:${poisoned.next}`), damage.min, damage.max) * MONSTER_STRENGTH));
+  return Math.max(1, Math.round(rollBetween(hashShare(`poison:${fighter.id}:${poisoned.monster}:${poisoned.left}:${poisoned.next}`), damage.min, damage.max) * strengthOf(poisoned.kind)));
 };
 
 /**

@@ -538,7 +538,9 @@ whoever fights it: since 17 Dec 2026 a monster above you no longer takes 5%
 less a level or hits 8% harder a level, and being above one gives no bonus.
 Its HP grows with the hit of its level and the tree's power there
 (`monsterHp`, **Damage curve**), and its touches and moves hit 15% harder than
-its table says (`MONSTER_STRENGTH`). A monster's EXP comes from its level alone
+its table says (`MONSTER_STRENGTH`), except up to level 3 (`GENTLE_UP_TO`:
+the green and blue snails), which hit as before so a new player's first
+minutes feel the same (Daniel, 18 Dec 2026). A monster's EXP comes from its level alone
 (`monsterExp`): 4 at level 1, about 23% more for each level up to 25 at level
 10 (rounded: 4, 6, 9, 13, 20 at levels 1, 3, 5, 7, 9), then 10% more for each
 level above. Your own level never changes it. Your hits knock a monster

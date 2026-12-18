@@ -27,7 +27,7 @@ const CLEAR_OF_GATE = 4;
 const IN_REACH = 1.2;
 const HITS = 4;
 // The Lv. 2 drinks a red potion (30 HP) below this of its 60: its HP carries from one `--repeat` run to the next, and
-// snails touching 15% harder (17 Dec 2026) felled it mid-check on #1003's CI.
+// a long fight felled it mid-check on #1003's CI (while snails touched 15% harder, before Lv. 1-3 monsters were let off).
 const DRINK_BELOW_HP = 30;
 const POTION_KEY = "1";
 
@@ -191,8 +191,8 @@ try {
     window.plainsLag = false;
   });
 
-  // Back to the Garden. The bars are checked by now; a long fight can leave the Lv. 2 down (snails touch 15% harder
-  // since 17 Dec 2026, 1 run in 3 on CI), and then the defeat card's button is the way back.
+  // Back to the Garden. The bars are checked by now; a long fight can leave the Lv. 2 down (1 run in 3 on #1003's
+  // CI, HP carrying between runs), and then the defeat card's button is the way back.
   const defeated = page.getByTestId("plains-defeated");
   if ((await defeated.count()) > 0) {
     await defeated.getByRole("button", { name: "Back to the Garden" }).click();

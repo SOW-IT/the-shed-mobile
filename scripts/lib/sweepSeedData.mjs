@@ -419,8 +419,8 @@ export const OUTPOST_WALKER = 101;
 export const OUTPOST_IOS_PERSON = 102;
 // The HP bar check (plains-hpbar-now): a level-2 fighter, so a snail takes a few hits and its bar drops more than
 // once. They have a fields row from the list above and play no other part, with Lv. 1 armour and red potions
-// (`HPBAR_ARMOUR`): since monster touches hit 15% harder (17 Dec 2026) the snails killed a bare Lv. 2 before the check
-// was done, and HP lost in one of `--repeat`'s runs is still gone in the next (CI on #1003). The check drinks when low.
+// (`HPBAR_ARMOUR`): HP lost in one of `--repeat`'s runs is still gone in the next, and the snails killed a bare Lv. 2
+// before the check was done (CI on #1003, while they touched 15% harder). The check drinks when low.
 export const HPBAR_PERSON = 21;
 export const HPBAR_ARMOUR = {
   gear: { "leather-cap": 1, "padded-tunic": 1 },
