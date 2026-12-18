@@ -23,7 +23,8 @@ const WITHOUT_TOP_BONUS = readerOf((scale, rank) => (scale ? round4(scale[0] + s
 /** Before 17 Dec 2026: ranks 1 to 10 read the table as written, upgrades opening at 10. */
 const RANKS_TO_10 = readerOf((scale, rank) => (scale ? round4(scale[0] + scale[1] * (rank - 1)) : 0));
 
-const bestDps = (job: Job, points: number, top: number, read?: RankReader) => {
+/** `layer3`: whether the class's layer 3s (one under each upgrade, opened at its rank 5) may be bought, where it has them. */
+const bestDps = (job: Job, points: number, top: number, read?: RankReader, layer3 = true) => {
   const basic = basicDpsOf(job);
   // What a skill adds: its own damage, less the swings it costs.
   const adds = (id: JobSkillId, rank: number) => {
@@ -34,7 +35,11 @@ const bestDps = (job: Job, points: number, top: number, read?: RankReader) => {
   for (const skill of skillsOfJob(job)) {
     const choices: [number, number][] = [[0, 0]];
     for (let rank = 1; rank <= top; rank++) choices.push([rank, adds(skill, rank)]);
-    for (const upgrade of upgradesOf(skill)) for (let rank = 1; rank <= top; rank++) choices.push([top + rank, adds(upgrade, rank)]);
+    for (const upgrade of upgradesOf(skill)) {
+      for (let rank = 1; rank <= top; rank++) choices.push([top + rank, adds(upgrade, rank)]);
+      // A layer 3 takes its upgrade's place on the ring: what it adds is its own line, not the upgrade's too.
+      if (layer3) for (const third of upgradesOf(upgrade)) for (let rank = 1; rank <= top; rank++) choices.push([2 * top + rank, adds(third, rank)]);
+    }
     const next = new Map<number, number>();
     for (const [spent, sum] of best) {
       for (const [cost, more] of choices) {
@@ -69,14 +74,14 @@ const averageOver = (ratio: (job: Job) => number) => JOB_IDS.reduce((sum, job) =
 
 describe("the tree's power", () => {
   test("the model gives section 5's rank-5 column at Lv. 75, today's tree with every skill at the new rank 5 over the old rank 10", () => {
-    const at75 = Object.fromEntries(JOB_IDS.map((job) => [job, [bestDps(job, jobPoints(75), JOB_SKILL_MAX), bestDps(job, jobPoints(75), OLD_JOB_SKILL_MAX, RANKS_TO_10)].map((dps) => Math.round(dps * 100) / 100)]));
+    const at75 = Object.fromEntries(JOB_IDS.map((job) => [job, [bestDps(job, jobPoints(75), JOB_SKILL_MAX, undefined, false), bestDps(job, jobPoints(75), OLD_JOB_SKILL_MAX, RANKS_TO_10, false)].map((dps) => Math.round(dps * 100) / 100)]));
     expect(at75).toEqual({ mage: [2.35, 2.09], archer: [2.62, 2.27], rogue: [2.77, 2.57], warrior: [2.41, 2.2] });
   });
 
-  test("PR 2 counts the top rank's 10% alone: at every level the table is the best build with it over the best without it, held to the plan's final curve", () => {
+  test("PRs 2 and 3: at every level the table is the best build with the top rank's 10% and the Mage's layer 3 over the best of the tree before either, held to the plan's final curve", () => {
     for (let level = 1; level <= HIGHEST; level++) {
       const points = jobPoints(level);
-      const power = points === 0 ? 1 : averageOver((job) => bestDps(job, points, JOB_SKILL_MAX) / bestDps(job, points, JOB_SKILL_MAX, WITHOUT_TOP_BONUS));
+      const power = points === 0 ? 1 : averageOver((job) => bestDps(job, points, JOB_SKILL_MAX) / bestDps(job, points, JOB_SKILL_MAX, WITHOUT_TOP_BONUS, false));
       expect(treePower(level), `Lv. ${level}`).toBe(Math.min(Math.round(power * 100) / 100, Math.floor(finalCurve(level) * 100) / 100));
     }
   });
@@ -86,9 +91,20 @@ describe("the tree's power", () => {
     expect(MONSTERS.lobster.hp, "the plan's lobster with all ten PRs in").toBeLessThanOrEqual(PLAN_LOBSTER);
   });
 
+  test("the Mage's layer 3 (PR 3) adds a quarter of the Mage's gain: about 14% for the Mage at Lv. 75, so 1.11 there goes to 1.15", () => {
+    const points = jobPoints(75);
+    const mageGain = bestDps("mage", points, JOB_SKILL_MAX) / bestDps("mage", points, JOB_SKILL_MAX, undefined, false);
+    expect(Math.round(mageGain * 100) / 100).toBe(1.14);
+    for (const job of ["archer", "rogue", "warrior"] as const) expect(bestDps(job, points, JOB_SKILL_MAX), job).toBe(bestDps(job, points, JOB_SKILL_MAX, undefined, false));
+    const before = averageOver((job) => bestDps(job, points, JOB_SKILL_MAX, undefined, false) / bestDps(job, points, JOB_SKILL_MAX, WITHOUT_TOP_BONUS, false));
+    expect(Math.round(before * 100) / 100).toBe(1.11);
+    expect(treePower(75)).toBe(1.15);
+  });
+
   test("the plan's curve goes through its own figures, and the cap bites only where the top rank's 10% runs ahead", () => {
     for (const [level, power] of FINAL_FIGURES) expect(finalCurve(level), `Lv. ${level}`).toBeCloseTo(power, 6);
     expect(finalCurve(MONSTERS_BEFORE.lobster.level)).toBeCloseTo(PLAN_LOBSTER / (MONSTERS_BEFORE.lobster.hp * hitGrowth(MONSTERS_BEFORE.lobster.level)), 6);
     expect([12, 13, 14, 15, 16, 17].map(treePower)).toEqual([1.01, 1.02, 1.03, 1.04, 1.05, 1.07]);
   });
 });
+

@@ -167,6 +167,8 @@ export type SeenFighter = Pick<Fighter, "id" | "x" | "z" | "heading" | "walking"
     steady?: true;
     /** Until when Guardian Light's shield is on them, while it still has HP left to soak up. */
     shieldUntil?: number;
+    /** Until when Lifeward's ward keeps them from falling, while it hasn't saved them yet: gold wings over them. */
+    wardUntil?: number;
     /** Until when the Great Yeti's ice breath slows them (or a web does). */
     chilledUntil?: number;
     /** Until when the Crystal Spider's lights out dims their own light. */
@@ -892,6 +894,7 @@ export class PlainsRoom<Conn> {
         ...(f.charging !== null && f.charged !== null && isJobSkillId(f.charged) ? { chargedRank: oldRankOf(Math.max(1, jobSkillLevel(f.jobSkills ?? [], f.charged))) } : {}),
         ...(f.wall && f.wall.until > field.now ? { wallUntil: f.wall.until, ...(f.wall.steady ? { steady: true as const } : {}) } : {}),
         ...(f.shield && shieldLeft(f, field.now) > 0 ? { shieldUntil: f.shield.until } : {}),
+        ...(f.ward && field.now < f.ward.until ? { wardUntil: f.ward.until } : {}),
         ...(f.primed && field.now < f.primed.until ? { primedUntil: f.primed.until } : {}),
         ...(f.chilledUntil !== undefined && field.now < f.chilledUntil ? { chilledUntil: f.chilledUntil } : {}),
         ...(f.dimmedUntil !== undefined && field.now < f.dimmedUntil ? { dimmedUntil: f.dimmedUntil } : {}),
@@ -1174,13 +1177,14 @@ const withoutClassSkills = (event: FieldEvent): FieldEvent | null => {
 
 const fighterWithoutClassSkills = (f: SentFighter): SentFighter => {
   const classCast = f.cast !== undefined && f.cast !== null && isJobSkillId(f.cast.skill);
-  if (!classCast && f.charged === undefined && f.wallUntil === undefined && f.shieldUntil === undefined && f.primedUntil === undefined && f.steady === undefined) return f;
+  if (!classCast && f.charged === undefined && f.wallUntil === undefined && f.shieldUntil === undefined && f.wardUntil === undefined && f.primedUntil === undefined && f.steady === undefined) return f;
   const plain: SentFighter = { ...f };
   delete plain.charged;
   delete plain.chargedRank;
   delete plain.wallUntil;
   delete plain.steady;
   delete plain.shieldUntil;
+  delete plain.wardUntil;
   delete plain.primedUntil;
   if (classCast) plain.cast = null;
   if (f.charged !== undefined && isJobSkillId(f.charged)) plain.charging = null;

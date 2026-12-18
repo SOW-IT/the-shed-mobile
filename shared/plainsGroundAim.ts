@@ -13,6 +13,7 @@ const GROUND_AIMED: Partial<Record<CastSkill, { lockWins: boolean; bearingOnly: 
   fallingstar: { lockWins: true, bearingOnly: false, rest: "ahead" },
   galearrow: { lockWins: false, bearingOnly: true, rest: "ahead" },
   sanctuary: { lockWins: false, bearingOnly: false, rest: "here" },
+  hallowedground: { lockWins: false, bearingOnly: false, rest: "here" },
 };
 
 export const GROUND_AIM_NEAR = 1;
