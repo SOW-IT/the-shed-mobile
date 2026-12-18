@@ -317,6 +317,8 @@ export class PlainsRoom<Conn> {
   private timer: unknown = null;
   private steps = 0;
   private events: FieldEvent[] = [];
+  /** The monsters on the field at the last broadcast, by id: a hit on one that left since still has its kind (filterStateFor). */
+  private kindsSent = new Map<number, MonsterKind>();
   private readonly players = new Map<Conn, Player>();
   private readonly waiting = new Set<Conn>();
   private readonly admitting = new Set<Conn>();
@@ -808,6 +810,7 @@ export class PlainsRoom<Conn> {
     this.field = null;
     this.events = [];
     this.steps = 0;
+    this.kindsSent = new Map();
   }
 
   tick() {
@@ -847,8 +850,11 @@ export class PlainsRoom<Conn> {
     if (this.steps % BROADCAST_EVERY !== 0 && this.events.length === 0) return;
     const fighters = this.seenFighters(field);
     const monsters = field.monsters.map(seenMonster);
-    const monsterKinds = new Map<number, MonsterKind>();
-    for (const m of field.monsters) monsterKinds.set(m.id, m.kind);
+    const monsterKinds = new Map<number, MonsterKind>(this.kindsSent);
+    const kindsNow = new Map<number, MonsterKind>();
+    for (const m of field.monsters) kindsNow.set(m.id, m.kind);
+    this.kindsSent = kindsNow;
+    for (const [id, kind] of kindsNow) monsterKinds.set(id, kind);
     for (const e of this.events) if (e.kind === "kill") monsterKinds.set(e.monster, e.monsterKind);
     const texts: FieldTexts = new WeakMap();
     const lit = litCrystals(field);
@@ -1067,11 +1073,18 @@ const splitAfterDeath = (events: readonly FieldEvent[], me: string): (readonly F
 
 type StateMessage = Extract<ServerMessage, { t: "state"; monsters: SeenMonster[] }>;
 
-/** A hit's or a train's `left` (the HP it left), as `hpKnownBefore` sends an older app the monster's HP. */
+/**
+ * A hit's or a train's `left` (the HP it left), as `hpKnownBefore` sends an older app the monster's HP. A monster whose
+ * kind the room no longer knows (gone from the field since the last broadcast, with no kill) is sent no `left` on a hit, never
+ * one in the wrong scale: `left` is optional, and the phone then keeps the HP it was last sent (Fable on #1016).
+ */
 const leftKnownBefore = (event: FieldEvent, monsterKinds: ReadonlyMap<number, MonsterKind>): FieldEvent => {
   if ((event.kind !== "hit" && event.kind !== "run-over") || event.left === undefined) return event;
   const kind = monsterKinds.get(event.monster);
-  return kind === undefined ? event : { ...event, left: hpKnownBefore(kind, event.left) };
+  if (kind !== undefined) return { ...event, left: hpKnownBefore(kind, event.left) };
+  if (event.kind === "run-over") return event; // A train runs over monsters on the field, whose kinds the room knows.
+  const { left: _unscaled, ...rest } = event;
+  return rest;
 };
 
 export const filterStateFor = (

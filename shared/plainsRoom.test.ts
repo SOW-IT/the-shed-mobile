@@ -2305,6 +2305,9 @@ describe("monster HP bars, on the states the room sends (Daniel, 18 Dec 2026: th
           const shareOf = (m: SeenMonster) => m.hp / (conn === "current" ? topHp(m.kind, m.top) : MONSTERS_BEFORE[m.kind].hp);
           const [full, half] = [0, 1].map((h) => monsters.find((m) => m.id === 10_000 + 2 * kinds.indexOf(kind) + h));
           if (!full || !half) throw new Error(`${conn} was sent no ${kind}`);
+          // The top each app is sent, not just one `topHp` would fall back to: a current app's own table goes stale at the next HP retune (Fable on #1016).
+          for (const m of [full, half]) expect(m.top, `${conn} ${kind}`).toBe(conn === "current" ? MONSTERS[kind].hp : MONSTERS_BEFORE[kind].hp);
+          if (conn === "current") expect(full.hp, kind).toBe(MONSTERS[kind].hp);
           expect(shareOf(full), `${conn} ${kind}`).toBe(1);
           expect(Math.abs(shareOf(half) - 0.5), `${conn} ${kind}`).toBeLessThanOrEqual(1 / MONSTERS_BEFORE[kind].hp);
         }
@@ -2321,6 +2324,31 @@ describe("monster HP bars, on the states the room sends (Daniel, 18 Dec 2026: th
     expect(left(TOP_HP_MIN_APP_VERSION)).toEqual([hit.left, train.left]);
     expect(left("2.17.182")).toEqual([hpKnownBefore("boar", hit.left ?? 0), hpKnownBefore("boar", train.left)]);
     expect(Math.abs((hpKnownBefore("boar", hit.left ?? 0) / MONSTERS_BEFORE.boar.hp) - 0.25)).toBeLessThan(0.01);
+  });
+
+  test("a hit on a monster whose kind the room no longer knows is sent to an app from before top HP with no HP left, never one in the wrong scale (Fable on #1016)", () => {
+    const hit: FieldEvent = { kind: "hit", monster: 8, by: "a", damage: 100, x: 0, z: 0, at: 0, left: 1000 };
+    const state = { t: "state" as const, now: 0, fighters: [], monsters: [], events: [hit] };
+    const [older] = filterStateFor("2.17.182", state, new Map()).events;
+    expect(older).toEqual({ kind: "hit", monster: 8, by: "a", damage: 100, x: 0, z: 0, at: 0 });
+    expect(filterStateFor(TOP_HP_MIN_APP_VERSION, state, new Map()).events).toEqual([hit]);
+  });
+
+  test("the room keeps a monster's kind from its last broadcast, so a hit on one that left the field since is still scaled for an app from before top HP", async () => {
+    const { room, sent, step, field } = setup();
+    room.open("older");
+    await room.message("older", JSON.stringify({ t: "hello", token: "ok:older", appVersion: "2.17.182", layout: layoutRound("plains1") }));
+    step(BROADCAST_EVERY);
+    const gone = field().monsters[0];
+    field().monsters = field().monsters.slice(1);
+    // A hit that lands as it leaves: pushed into the room's events for the next broadcast, as `advance` does.
+    const events: unknown = Reflect.get(room, "events");
+    if (!Array.isArray(events)) throw new Error("expected the room's events");
+    events.push({ kind: "hit", monster: gone.id, by: "older", damage: 1, x: 0, z: 0, at: 0, left: MONSTERS[gone.kind].hp });
+    const from = sent.length;
+    step(1);
+    const hits = sent.slice(from).flatMap((s) => (s.message.t === "state" ? s.message.events : [])).filter((e) => e.kind === "hit" && e.monster === gone.id);
+    expect(hits).toEqual([expect.objectContaining({ left: MONSTERS_BEFORE[gone.kind].hp })]);
   });
 });
 
