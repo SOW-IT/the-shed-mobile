@@ -28,20 +28,31 @@ export const UPRIGHT_STEPS = ["- setOrientation: LANDSCAPE_LEFT", "- setOrientat
  * virtual touchscreen twice ("unknown digitizer" in its system log), drops the
  * finger's lift, and cancels the touch when that touchscreen goes, so the
  * button sees a press and no tap. On 18 Dec 2026 that happened to 6 of 104
- * drivers' first taps and 1 of their 2,120 later ones. One driver lasts the
- * whole route pass and every check after it, and the route pass taps nothing,
- * so the first tap was the first check's: in the World's checks, the character
- * editor's close (the route pass ends on /world?sheet=character). Lost, the
- * editor stayed open and the check failed 30 s later on "world-title is
- * visible": plains-skill-tree in 2 of 9 runs that day, world-map-gestures 2 of
- * 4 on 17 Dec.
+ * drivers' first taps and 1 of their 2,120 later ones. A driver starts with
+ * the route pass, which taps nothing, and lasts until verify restarts it with
+ * the app after a hung reset (after world-map-gestures, every run). So the
+ * first tap was a check's: in the World's checks, the character editor's close
+ * (the route pass ends on /world?sheet=character). Lost, the editor stayed
+ * open and the check failed 30 s later on "world-title is visible":
+ * plains-skill-tree in 2 of 9 runs that day (devotional-invite lost its first
+ * tap the same way). On a fresh driver after a hung reset, the fault landed on
+ * this tap instead (22:30, run 1 of #1015's checks) and the check passed.
  *
- * Only where the status bar shows (the Org screen): iOS takes the tap there and
- * the app gets no touch. The Plains field, mahjong and a game in play hide it,
+ * Only where the status bar shows (the Org screen, or the app's first screen
+ * after a relaunch): SpringBoard takes the tap there and the app gets no touch. The Plains field, mahjong and a game in play hide it,
  * and the tap would land on them. Retry is off, so a tap that changes nothing
  * isn't sent again.
  */
 export const WARM_UP_TAP = ["- tapOn:", '    point: "15%,2%"', "    retryTapIfNoChange: false", "    waitToSettleTimeoutMs: 500"];
+
+/**
+ * The reset verify.mjs runs before each check: UPRIGHT_STEPS, and the warm-up
+ * tap only for a driver it has just restarted along with the app (the app is
+ * then on its first screen, with the status bar). An ordinary reset has no tap:
+ * the check before can have ended where the status bar is hidden.
+ * @param {boolean} freshDriver
+ */
+export const resetSteps = (freshDriver) => [...UPRIGHT_STEPS, ...(freshDriver ? WARM_UP_TAP : [])];
 
 /** How many times the flow opens the Games list while the app loads. */
 export const RELAUNCH_TRIES = 12;

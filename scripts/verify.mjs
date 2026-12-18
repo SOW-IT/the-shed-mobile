@@ -15,7 +15,7 @@ import { maestroDrivers, strayMaestro } from "./lib/strayMaestro.mjs";
 import { collectShots, findShot, SHOTS_FOLDER } from "./lib/maestroShots.mjs";
 import { findJavaHome } from "./lib/javaHome.mjs";
 import { DEFAULT_DEVICE, pickSimulator } from "./lib/simulatorPick.mjs";
-import { UPRIGHT_STEPS, WARM_UP_TAP, relaunchFlow, relaunchTracker } from "./lib/iosRelaunch.mjs";
+import { WARM_UP_TAP, relaunchFlow, relaunchTracker, resetSteps } from "./lib/iosRelaunch.mjs";
 import { schemeApprovals } from "./lib/iosSchemeApproval.mjs";
 import { acquire, currentHolder, ownRecord, release, tryAcquire } from "./lib/verifyLock.mjs";
 import { blocking, CHECK_LIMIT_SECONDS, describeChecks, MAX_REPEAT, parseQuarantine, runChecks, warmUpFor } from "./lib/verifyChecks.mjs";
@@ -859,12 +859,11 @@ const runMaestro = (args, opts) => new Promise((resolve, reject) => {
  * tap straight after it was lost). It doesn't open a screen: leaving one can
  * ask "Leave this game?", and that would block every check
  * after it. After a hung reset restarts the driver and the app, the reset also
- * takes the new driver's first tap (WARM_UP_TAP): the app has just opened on
- * its first screen, which shows the status bar.
+ * takes the new driver's first tap (resetSteps).
  */
 const orientationReset = (work, freshDriver = false) => {
   const file = join(work, "orientation-reset.yaml");
-  writeFileSync(file, [`appId: ${BUNDLE_ID}`, "---", ...UPRIGHT_STEPS, ...(freshDriver ? WARM_UP_TAP : []), ""].join("\n"));
+  writeFileSync(file, [`appId: ${BUNDLE_ID}`, "---", ...resetSteps(freshDriver), ""].join("\n"));
   return file;
 };
 
