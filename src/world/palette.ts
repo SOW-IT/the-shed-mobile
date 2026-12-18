@@ -876,6 +876,8 @@ export const plains = {
   glassLight: "rgba(129, 235, 218, 0.65)",
   keyWell: "rgba(14, 43, 47, 0.58)",
   hpShine: "#FFABA0",
+  /** The part of your own HP bar a hit just took, kept faded for a moment before it drains. */
+  hpLost: "rgba(255, 171, 160, 0.55)",
   expShine: "#FFF5B1",
   labelLight: "#FFF8DE",
   attack: "rgba(196, 72, 40, 0.95)",
