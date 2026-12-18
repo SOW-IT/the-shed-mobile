@@ -1149,11 +1149,12 @@ const styles = StyleSheet.create({
   closeTap: { margin: -5, borderRadius: 22 },
   close: { width: 34, height: 34, borderRadius: 17, alignItems: "center", justifyContent: "center" },
   tabs: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
-  // Four to a row. Each pill (38pt at the default text size) has 3pt of tap
-  // box above and below, given back by its margins: a 44pt tap, and the rows
-  // stay 6pt apart, boxes touching, at any text size.
+  // Four to a row. Each pill is at least 38pt tall (its line's height differs
+  // by font: 37pt on Linux Chrome without the floor) and has 3pt of tap box
+  // above and below, given back by its margins: a 44pt tap, and the rows stay
+  // 6pt apart, boxes touching, at any text size.
   tabTap: { flexGrow: 1, flexBasis: "22%", borderRadius: 22, paddingVertical: 3, marginVertical: -3 },
-  tab: { alignItems: "center", paddingHorizontal: 4, paddingVertical: 11, borderRadius: 999, backgroundColor: hud.primarySoft },
+  tab: { minHeight: 38, alignItems: "center", justifyContent: "center", paddingHorizontal: 4, paddingVertical: 8, borderRadius: 999, backgroundColor: hud.primarySoft },
   sectionRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   nudgeRow: { flexDirection: "row", alignItems: "center", gap: spacing.xs },
   nudgeName: { width: 58 },
