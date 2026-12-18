@@ -2692,6 +2692,32 @@ describe("nudge", () => {
   });
 });
 
+describe("nudge, as the Head's own delegate", () => {
+  test("a requester who covers the Head their request waits on nudges the Head, never themselves", async () => {
+    const t = await setup();
+    await asUser(t, ADMIN).mutation(api.admin.addDelegation, { year: YEAR, fromEmail: HENRY, toEmail: RACHEL });
+    const requestId = await pendingRequest(t);
+    const rachel = asUser(t, RACHEL);
+    expect(await rachel.query(api.requests.canNudge, { requestId })).toMatchObject({ onCooldown: false });
+    const nudged = async (email: string) =>
+      (await asUser(t, email).query(api.notifications.feed, FIRST_PAGE))!.page.filter((n) => n.title === "You've been nudged");
+    await rachel.mutation(api.requests.nudge, { requestId });
+    expect(await nudged(HENRY)).toHaveLength(1);
+    expect(await nudged(RACHEL)).toEqual([]);
+  });
+});
+
+describe("a request by a link that isn't one", () => {
+  test("a malformed id reads as no request, and signed out the trail is hidden", async () => {
+    const t = await setup();
+    const requestId = await pendingRequest(t);
+    expect(await asUser(t, RACHEL).query(api.requests.get, { requestId: "not-a-request" })).toBeNull();
+    expect(await asUser(t, RACHEL).query(api.requests.get, { requestId })).not.toBeNull();
+    expect(await t.query(api.requests.auditTrail, { requestId })).toBeNull();
+    expect(await t.query(api.requests.canNudge, { requestId })).toBeNull();
+  });
+});
+
 describe("reviewed leaves out what is still waiting on the caller", () => {
   test("a request ready to pay shows once, under Ready to Pay, until it is paid", async () => {
     const t = await setup();
