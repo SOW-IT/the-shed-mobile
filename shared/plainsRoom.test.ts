@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
-import { acceptClaim, advance, arrivalSpot, layoutRound, AWAY_MS, CHECKPOINT_MS, CHAT_MIN_APP_VERSION, supports, BOSS_FIRST_MAX_MS, BOSS_FIRST_MIN_MS, HIT_AT_MS, maxHp, TELEPORT_CALM_MS, MONSTERS, PLAINS, PORTAL_STAND_MS, portalAt, PRESS_KEEP_MS, SIGNPOST_REACH, STEP_MS, SWING_MS, TOUCH_TRUST_MS, type Claim, type FieldEvent, type Monster, type PlainsMap, type QuestId } from "./plains";
+import { acceptClaim, advance, hpKnownBefore, MONSTERS_BEFORE, topHp, TOP_HP_MIN_APP_VERSION, type MonsterKind, arrivalSpot, layoutRound, AWAY_MS, CHECKPOINT_MS, CHAT_MIN_APP_VERSION, supports, BOSS_FIRST_MAX_MS, BOSS_FIRST_MIN_MS, HIT_AT_MS, maxHp, TELEPORT_CALM_MS, MONSTERS, PLAINS, PORTAL_STAND_MS, portalAt, PRESS_KEEP_MS, SIGNPOST_REACH, STEP_MS, SWING_MS, TOUCH_TRUST_MS, type Claim, type FieldEvent, type Monster, type PlainsMap, type QuestId } from "./plains";
 import { CLASS_MIN_APP_VERSION, JOB_BASICS } from "./plainsJobs";
 import { DRINK_GAP_MS } from "./plainsPotions";
 import { randomLook } from "./world";
 import { mergeDelta, NO_KEYS, PROFILE_KEYS, type KnownFields } from "./plainsDelta";
-import { BROADCAST_EVERY, filterStateFor, isWhole, type WholeServerMessage, KEEP_LOST_MS, STALE_PRESS_MS, MAX_COPY, parseRoomPath, PlainsRoom, ROOM_CAP, roomPath, SAVE_TRIES, SILENT_MS, SKILLS_GAP_MS, withoutUltimates, type Claimed, type Joined, type ServerMessage } from "./plainsRoom";
+import { BROADCAST_EVERY, filterStateFor, isWhole, type WholeServerMessage, KEEP_LOST_MS, STALE_PRESS_MS, MAX_COPY, parseRoomPath, PlainsRoom, ROOM_CAP, roomPath, SAVE_TRIES, SILENT_MS, SKILLS_GAP_MS, withoutUltimates, type Claimed, type Joined, type ServerMessage, type SeenMonster } from "./plainsRoom";
 
 type Conn = string;
 
@@ -2270,6 +2270,85 @@ describe("the map room", () => {
       expect(reads).toBe(refused);
       expect(field().fighters.a.gear).toEqual({ sword: "bronze-sword", helmet: null, body: null });
     });
+  });
+});
+
+describe("monster HP bars, on the states the room sends (Daniel, 18 Dec 2026: the bar showed only the last 20-30% of a monster's HP)", () => {
+  test("every monster's bar reads full at full HP and half at half, on an app that reads top HP and on one from before it", async () => {
+    const { room, sent, step, field } = setup();
+    const phones = [
+      { conn: "current", appVersion: TOP_HP_MIN_APP_VERSION },
+      { conn: "older", appVersion: "2.17.182" },
+    ];
+    for (const { conn, appVersion } of phones) {
+      room.open(conn);
+      await room.message(conn, JSON.stringify({ t: "hello", token: `ok:${conn}`, appVersion, delta: true, bosses: true, layout: layoutRound("plains1") }));
+    }
+    step(1);
+    const kinds = Object.keys(MONSTERS) as MonsterKind[];
+    const like = field().monsters[0];
+    const far = Date.now() + 3_600_000_000;
+    field().monsters = kinds.flatMap((kind, n) =>
+      [1, 0.5].map((share, half): Monster => ({ ...like, id: 10_000 + 2 * n + half, kind, hp: Math.round(MONSTERS[kind].hp * share), stunUntil: far, restUntil: far, chasing: null, wanderTo: null, move: null })),
+    );
+    const from = sent.length;
+    step(BROADCAST_EVERY);
+    for (const { conn } of phones) {
+      const known: KnownFields = new Map();
+      const states = sent.slice(from).filter((s) => s.conn === conn && s.message.t === "state").map((s) => s.message);
+      expect(states.length, conn).toBeGreaterThan(0);
+      for (const state of states) {
+        if (state.t !== "state" || !("d" in state)) throw new Error("expected a state of changes");
+        const monsters = mergeDelta<SeenMonster>(known, state.monsters, NO_KEYS);
+        for (const kind of kinds) {
+          // An app from 2.17.183 on reads `topHp`; an older one its own table, from before 17 Dec 2026.
+          const shareOf = (m: SeenMonster) => m.hp / (conn === "current" ? topHp(m.kind, m.top) : MONSTERS_BEFORE[m.kind].hp);
+          const [full, half] = [0, 1].map((h) => monsters.find((m) => m.id === 10_000 + 2 * kinds.indexOf(kind) + h));
+          if (!full || !half) throw new Error(`${conn} was sent no ${kind}`);
+          // The top each app is sent, not just one `topHp` would fall back to: a current app's own table goes stale at the next HP retune (Fable on #1016).
+          for (const m of [full, half]) expect(m.top, `${conn} ${kind}`).toBe(conn === "current" ? MONSTERS[kind].hp : MONSTERS_BEFORE[kind].hp);
+          if (conn === "current") expect(full.hp, kind).toBe(MONSTERS[kind].hp);
+          expect(shareOf(full), `${conn} ${kind}`).toBe(1);
+          expect(Math.abs(shareOf(half) - 0.5), `${conn} ${kind}`).toBeLessThanOrEqual(1 / MONSTERS_BEFORE[kind].hp);
+        }
+      }
+    }
+  });
+
+  test("a hit's HP left is sent to an app from before top HP as a share of the HP it knows, and as it is to a current one", () => {
+    const hit: FieldEvent = { kind: "hit", monster: 7, by: "a", damage: 100, x: 0, z: 0, at: 0, left: Math.round(MONSTERS.boar.hp / 4) };
+    const train: FieldEvent = { kind: "run-over", monster: 7, damage: 100, x: 0, z: 0, left: Math.round(MONSTERS.boar.hp / 4) };
+    const state = { t: "state" as const, now: 0, fighters: [], monsters: [], events: [hit, train] };
+    const kinds = new Map<number, MonsterKind>([[7, "boar"]]);
+    const left = (version: string) => filterStateFor(version, state, kinds).events.map((e) => (e.kind === "hit" || e.kind === "run-over" ? e.left : null));
+    expect(left(TOP_HP_MIN_APP_VERSION)).toEqual([hit.left, train.left]);
+    expect(left("2.17.182")).toEqual([hpKnownBefore("boar", hit.left ?? 0), hpKnownBefore("boar", train.left)]);
+    expect(Math.abs((hpKnownBefore("boar", hit.left ?? 0) / MONSTERS_BEFORE.boar.hp) - 0.25)).toBeLessThan(0.01);
+  });
+
+  test("a hit on a monster whose kind the room no longer knows is sent to an app from before top HP with no HP left, never one in the wrong scale (Fable on #1016)", () => {
+    const hit: FieldEvent = { kind: "hit", monster: 8, by: "a", damage: 100, x: 0, z: 0, at: 0, left: 1000 };
+    const state = { t: "state" as const, now: 0, fighters: [], monsters: [], events: [hit] };
+    const [older] = filterStateFor("2.17.182", state, new Map()).events;
+    expect(older).toEqual({ kind: "hit", monster: 8, by: "a", damage: 100, x: 0, z: 0, at: 0 });
+    expect(filterStateFor(TOP_HP_MIN_APP_VERSION, state, new Map()).events).toEqual([hit]);
+  });
+
+  test("the room keeps a monster's kind from its last broadcast, so a hit on one that left the field since is still scaled for an app from before top HP", async () => {
+    const { room, sent, step, field } = setup();
+    room.open("older");
+    await room.message("older", JSON.stringify({ t: "hello", token: "ok:older", appVersion: "2.17.182", layout: layoutRound("plains1") }));
+    step(BROADCAST_EVERY);
+    const gone = field().monsters[0];
+    field().monsters = field().monsters.slice(1);
+    // A hit that lands as it leaves: pushed into the room's events for the next broadcast, as `advance` does.
+    const events: unknown = Reflect.get(room, "events");
+    if (!Array.isArray(events)) throw new Error("expected the room's events");
+    events.push({ kind: "hit", monster: gone.id, by: "older", damage: 1, x: 0, z: 0, at: 0, left: MONSTERS[gone.kind].hp });
+    const from = sent.length;
+    step(1);
+    const hits = sent.slice(from).flatMap((s) => (s.message.t === "state" ? s.message.events : [])).filter((e) => e.kind === "hit" && e.monster === gone.id);
+    expect(hits).toEqual([expect.objectContaining({ left: MONSTERS_BEFORE[gone.kind].hp })]);
   });
 });
 

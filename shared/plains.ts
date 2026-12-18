@@ -1277,11 +1277,24 @@ export const MONSTERS = Object.fromEntries(
   (Object.entries(MONSTERS_BEFORE) as [MonsterKind, MonsterSpec][]).map(([kind, spec]) => [kind, { ...spec, hp: monsterHp(spec.level, spec.hp) }]),
 ) as Record<MonsterKind, MonsterSpec>;
 /**
- * A monster's top HP as a phone should read it: the `top` the room sent, or with none the HP from before 17 Dec 2026,
- * as only a room from before then sends none, and its monsters still have that HP. While prod web goes out before the
- * room on a merge, a full monster's bar would otherwise read about a quarter full there (Fable on #1003).
+ * A monster's top HP as a phone should read it: the `top` the room sent, or with none the HP the room spawns it with
+ * now. Every room has sent `top` since 2.17.183, so none is left to read at the HP from before 17 Dec 2026.
  */
-export const topHp = (kind: MonsterKind, top: number | undefined) => top ?? MONSTERS_BEFORE[kind].hp;
+export const topHp = (kind: MonsterKind, top: number | undefined) => top ?? MONSTERS[kind].hp;
+
+/**
+ * The first app that draws a monster's HP bar against the `top` the room sends (#1003). An older one draws it against
+ * its own copy of the table from before 17 Dec 2026, about a quarter of the HP from Lv. 21 up, so the room sends it
+ * `hpKnownBefore` instead.
+ */
+export const TOP_HP_MIN_APP_VERSION = "2.17.183";
+
+/**
+ * A monster's HP as the room sends it to an app from before TOP_HP_MIN_APP_VERSION: the same share of the HP that app
+ * knows, so its bar shows what is left. Sent as it is, the bar stayed full until the last quarter and then fell fast
+ * (Daniel, 18 Dec 2026). A live monster keeps at least 1.
+ */
+export const hpKnownBefore = (kind: MonsterKind, hp: number) => (hp <= 0 ? hp : Math.max(1, Math.round((hp * MONSTERS_BEFORE[kind].hp) / MONSTERS[kind].hp)));
 
 /** Every special move a monster picks from: a boss's list, or the one move of a monster that has one. */
 const movesOf = (kind: MonsterKind): readonly MoveSpec[] => MONSTERS[kind].moves ?? (MONSTERS[kind].move ? [MONSTERS[kind].move] : []);
@@ -1323,7 +1336,7 @@ export const stompWindupOf = (kind: MonsterKind, again: boolean | undefined) => 
 };
 
 /** `upgrades` has no version: a phone says so itself in its hello, and the room asks that (docs/adr/0026). */
-export type PlainsCapability = MonsterKind | "class-weapons" | "class-skills" | "quest-claim" | "party" | "chat" | "upgrades";
+export type PlainsCapability = MonsterKind | "class-weapons" | "class-skills" | "quest-claim" | "party" | "chat" | "upgrades" | "top-hp";
 
 export const CHAT_MIN_APP_VERSION = "2.16.20";
 
@@ -1335,6 +1348,8 @@ const KNOWN_SINCE: Partial<Record<PlainsCapability, string>> = {
   "quest-claim": CLASS_MIN_APP_VERSION,
   party: PARTY_MIN_APP_VERSION,
   chat: CHAT_MIN_APP_VERSION,
+  /** Draws a monster's HP bar against the `top` the room sends; an older app is sent `hpKnownBefore`. */
+  "top-hp": TOP_HP_MIN_APP_VERSION,
 };
 
 export const supports = (version: string | undefined, capability: PlainsCapability): boolean => {
