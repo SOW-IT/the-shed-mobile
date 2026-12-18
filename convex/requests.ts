@@ -306,7 +306,7 @@ const notifyNextActor = async (
       actor,
       subject: `Your reimbursement request of $${formatAmount(request.amount)} has been approved`,
       pushTitle: "Request approved",
-      body: `Your request has been fully approved. Open it in The SHED and tap Submit receipt so Finance can pay you.\n\n${requestSummary(request)}`,
+      body: `Your request has been fully approved. Open it in The SHED and tap Add receipt so Finance can pay you.\n\n${requestSummary(request)}`,
       url: requestUrl(request.requesterEmail, request),
       requestId: request._id,
     });

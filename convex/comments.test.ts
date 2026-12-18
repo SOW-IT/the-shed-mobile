@@ -134,7 +134,7 @@ describe("add", () => {
         requestId: id,
         body: "x".repeat(2001),
       })
-    ).rejects.toThrow("That comment is too long. Keep it to 2,000 characters.");
+    ).rejects.toThrow("That comment is too long. Shorten it and send it again.");
 
     await asUser(t, RACHEL).mutation(api.comments.add, { requestId: id, body: "  hi  " });
     await t.run(async (ctx) => {

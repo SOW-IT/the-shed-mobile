@@ -159,10 +159,8 @@ const COMMENT_MAX = 2000;
 export const commentBody = (raw: string): string => {
   const body = raw.trim();
   if (!body) throw new ConvexError("Write a comment first.");
-  if (body.length > COMMENT_MAX) {
-    const limit = String(COMMENT_MAX).replace(/\B(?=(\d{3})+$)/g, ",");
-    throw new ConvexError(`That comment is too long. Keep it to ${limit} characters.`);
-  }
+  // body.length counts UTF-16 units (an emoji can be two), so the error names no number.
+  if (body.length > COMMENT_MAX) throw new ConvexError("That comment is too long. Shorten it and send it again.");
   return body;
 };
 
