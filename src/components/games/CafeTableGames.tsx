@@ -405,9 +405,10 @@ const styles = StyleSheet.create({
   plateTextEnd: { alignItems: "flex-end" },
   name: { fontFamily: fonts.display, fontSize: 15, letterSpacing: -0.2 },
   nameInput: { alignSelf: "stretch", fontFamily: fonts.display, fontSize: 15, paddingVertical: 3, paddingHorizontal: 6, borderRadius: 8, borderWidth: 1 },
-  // The name is the Rename button: 44pt tall for a finger (react-native-web ignores hitSlop), pulled in by its
-  // margins so the plate keeps its height. The line under it lets taps through to it.
-  nameTarget: { alignSelf: "stretch", minHeight: 44, marginVertical: -13, justifyContent: "center" },
+  // The name is the Rename button: 44pt tall for a finger at the default text size (react-native-web ignores
+  // hitSlop), pulled in by its margins so the plate keeps its height. Padding, not a fixed height, so larger
+  // text grows the plate rather than spilling over the line under it, which lets taps through to the name.
+  nameTarget: { alignSelf: "stretch", paddingVertical: 13, marginVertical: -13 },
   alignEnd: { textAlign: "right" },
   subRow: { flexDirection: "row", alignItems: "center", gap: 6, height: 18 },
   subRowEnd: { flexDirection: "row-reverse" },
