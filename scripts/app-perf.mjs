@@ -44,7 +44,8 @@ const USAGE = `node scripts/app-perf.mjs --base <url> [options]
     jsKB, jsFiles       JavaScript fetched for that page load (compressed size isn't served
                         locally, so this is the bytes on the wire uncompressed)
     convexKB, queries   Convex query results received from navigation to settled (the JSON of each
-                        result, as the sync socket carries it) and how many queries sent one;
+                        result, as the sync socket carries it, TransitionChunk parts joined) and
+                        how many queries sent one;
                         perf.json lists them by function (convexKBByFunction)
     standing            commits a second, script ms a second, while nobody touches it
     scroll              frames over 25 ms and the p95 frame while the main list is wheel-scrolled
@@ -242,9 +243,20 @@ try {
             if (change.type === "Add") convex.byQuery.set(change.queryId, change.udfPath);
           }
         });
+        // A large transition comes as TransitionChunk frames: join their parts,
+        // as the Convex client does, and count the whole transition.
+        let parts = [];
         socket.on("framereceived", ({ payload }) => {
-          if (!convex.counting || typeof payload !== "string" || !payload.includes('"Transition"')) return;
-          for (const change of JSON.parse(payload).modifications ?? []) {
+          if (typeof payload !== "string") return;
+          let message = JSON.parse(payload);
+          if (message.type === "TransitionChunk") {
+            parts.push(message.chunk);
+            if (parts.length < message.totalParts) return;
+            message = JSON.parse(parts.join(""));
+            parts = [];
+          }
+          if (!convex.counting || message.type !== "Transition") return;
+          for (const change of message.modifications ?? []) {
             if (change.type !== "QueryUpdated") continue;
             const name = convex.byQuery.get(change.queryId) ?? "?";
             convex.byFunction.set(name, (convex.byFunction.get(name) ?? 0) + JSON.stringify(change.value).length);
