@@ -149,9 +149,12 @@ export const SkillsBody = ({ onLearned }: { onLearned?: (() => void) | undefined
   };
   const thirds = pairs.flat().flatMap((up) => thirdOf(up) ?? []);
   // A short landscape phone has no room under the pair for names: the tiles alone, named in the detail beside them.
-  const pairSize = short ? 36 : wide ? 40 : 44;
-  // Each upgrade's layer 3 hangs under it, a size smaller, as the third tier of the tree.
-  const thirdSize = short ? 30 : wide ? 34 : 38;
+  // Each upgrade's layer 3 hangs under it, a size smaller, as the third tier of the tree. On a short landscape phone
+  // the three tiers fit only a size smaller all through (`tight`): the board doesn't scroll there.
+  const tight = short && thirds.length > 0;
+  const pairSize = tight ? 32 : short ? 36 : wide ? 40 : 44;
+  const skillSize = tight ? 48 : tileSize;
+  const thirdSize = tight ? 24 : wide ? 34 : 38;
   // A short landscape phone has no height for a row of its own for the class and level: the basic attack sits
   // between the class badge and the points, so the three rows of the tree fit without scrolling.
   const compact = job !== undefined && short && hasPairs;
@@ -190,7 +193,7 @@ export const SkillsBody = ({ onLearned }: { onLearned?: (() => void) | undefined
   const pillScale = pillPulse.interpolate({ inputRange: [0, 1], outputRange: [1, 1.16] });
   const pointWord = `${job ? "class " : "skill "}${unassigned === 1 ? "point" : "points"}`;
   const board = (
-    <View style={styles.board} testID="plains-skill-board">
+    <View style={[styles.board, tight ? styles.boardTight : null]} testID="plains-skill-board">
       <View style={styles.boardTop}>
         {job ? <JobBadge job={job} size={22} /> : <Ionicons name="leaf" size={16} color={colours.skillLineOn} />}
         {compact ? (
@@ -213,7 +216,7 @@ export const SkillsBody = ({ onLearned }: { onLearned?: (() => void) | undefined
       {job && ranksBack ? <RanksBack points={ranksBack} onDone={() => void sawRanksBack({}).catch(() => undefined)} /> : null}
       {job && !compact ? <BasicNode job={job} selected={shown === "basic"} onPress={() => pick("basic")} /> : null}
       {job ? (
-        <View style={[styles.rail, short && hasPairs ? styles.railShort : null]} pointerEvents="none">
+        <View style={[styles.rail, short && hasPairs ? styles.railShort : null, tight ? styles.railTight : null]} pointerEvents="none">
           <View style={styles.trunk} />
           <View style={[styles.railBar, rows.some((row) => row.at > 0) ? styles.lineOn : null]} />
           <View style={styles.stubs}>
@@ -236,7 +239,7 @@ export const SkillsBody = ({ onLearned }: { onLearned?: (() => void) | undefined
                 at={row.at}
                 max={row.max}
                 state={state}
-                size={tileSize}
+                size={skillSize}
                 selected={shown === row.id}
                 slotKey={key}
                 pop={pop.id === row.id ? pop.n : 0}
@@ -269,14 +272,14 @@ export const SkillsBody = ({ onLearned }: { onLearned?: (() => void) | undefined
         })}
       </View>
       {hasPairs ? (
-        <View style={[styles.pairs, short ? styles.pairsShort : null]} testID="plains-skill-upgrades">
+        <View style={[styles.pairs, short ? styles.pairsShort : null, tight ? styles.pairsTight : null]} testID="plains-skill-upgrades">
           {rows.map((row, n) => {
             const pair = pairs[n];
             return (
               <View key={row.id} style={styles.column}>
                 {pair.length > 0 ? (
                   <>
-                    <View style={styles.fork} pointerEvents="none">
+                    <View style={[styles.fork, tight ? styles.forkTight : null]} pointerEvents="none">
                       <View style={[styles.forkStem, row.at >= row.max ? styles.lineOn : null]} />
                       <View style={[styles.forkBar, row.at >= row.max ? styles.lineOn : null]} />
                     </View>
@@ -401,7 +404,7 @@ const ThirdNode = ({ row, size, short, selected, pop, onPress }: { row: Row; siz
   return (
     <>
       {/* The line grows to the tallest name above, so every layer 3 in the row sits level. */}
-      <View style={[styles.thirdDrop, state === "taken" || state === "open" ? styles.lineOn : null]} pointerEvents="none" />
+      <View style={[styles.thirdDrop, short ? styles.thirdDropTight : null, state === "taken" || state === "open" ? styles.lineOn : null]} pointerEvents="none" />
       <SkillTile
         icon={SKILL_ICONS[row.id]}
         at={row.at}
@@ -571,6 +574,11 @@ const styles = StyleSheet.create({
   pairs: { flexDirection: "row", alignSelf: "stretch", justifyContent: "space-around", marginTop: 2 },
   pairsShort: { marginTop: -6 },
   railShort: { height: 14 },
+  railTight: { height: 10 },
+  boardTight: { paddingTop: 4, paddingBottom: 4 },
+  pairsTight: { marginTop: -8 },
+  thirdDropTight: { minHeight: 2 },
+  forkTight: { height: 8 },
   fork: { alignSelf: "stretch", height: 10, alignItems: "center" },
   forkStem: { width: 2, height: 6, backgroundColor: colours.skillLine },
   forkBar: { position: "absolute", top: 6, left: "25%", right: "25%", height: 2, backgroundColor: colours.skillLine },
