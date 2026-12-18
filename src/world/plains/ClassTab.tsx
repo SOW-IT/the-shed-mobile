@@ -196,6 +196,7 @@ export const ClassTab = ({
                     accessibilityRole="button"
                     accessibilityLabel={`Reset ${pathWords(path.gone)} for ${path.coins} coins`}
                     testID={`class-path-${path.id}`}
+                    box={styles.pathBox}
                     look={styles.pathRow}
                     dim={busy || balance < path.coins}
                   >
@@ -371,7 +372,8 @@ const styles = StyleSheet.create({
   soft: { height: 34, paddingHorizontal: 14, borderRadius: 17, alignItems: "center", justifyContent: "center", backgroundColor: glass.rowPressed },
   softText: { color: glass.text, fontWeight: "800", fontSize: 13 },
   paths: { gap: 6 },
-  pathRow: { minHeight: 36, paddingHorizontal: 12, borderRadius: 12, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8, backgroundColor: glass.rowPressed },
+  pathBox: { alignSelf: "stretch" },
+  pathRow: { alignSelf: "stretch", minHeight: 36, paddingHorizontal: 12, borderRadius: 12, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8, backgroundColor: glass.rowPressed },
   pathName: { flex: 1, color: glass.text, fontWeight: "700", fontSize: 13 },
   error: { color: glass.error, fontSize: 12.5, textAlign: "center" },
   confirmScrim: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0, alignItems: "center", justifyContent: "center", backgroundColor: colours.confirmScrim, borderRadius: 24 },

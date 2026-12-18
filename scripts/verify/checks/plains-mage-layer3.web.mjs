@@ -192,6 +192,8 @@ try {
   await claw.screenshot({ path: `${OUT}/plains-mage-layer3-2-wilfred-paths.png` });
   await claw.getByTestId("class-path-tripleclaw").click();
   await claw.getByTestId("class-path-confirm").waitFor();
+  // The card pops in: a trial click waits for its button to stop moving, so the screenshot shows it settled.
+  await claw.getByTestId("class-path-ok").click({ trial: true });
   const asked = (await claw.getByTestId("class-path-confirm").textContent()) ?? "";
   await expect(claw, `Wilfred asks before resetting both, with the coins after (got "${asked}")`, /Reset Triple Claw and Claw Barrage\?/.test(asked) && asked.includes(String(LAYER3_COINS - UPGRADE_PRICE)));
   await claw.screenshot({ path: `${OUT}/plains-mage-layer3-3-wilfred-confirm.png` });
