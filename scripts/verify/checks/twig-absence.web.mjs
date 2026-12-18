@@ -5,7 +5,11 @@
 // Attendance's absences button, its pop-up (no requests yet), the process
 // behind the info icon, the form pop-up (next Monday, a reason), the request
 // waiting for HR, and the old form link. As HR, through the notification's
-// old link: the request to review, its sheet, and Approve. Then the seed's two
+// old link: the request to review, its sheet, Approve, and the decided
+// request's sheet with no buttons (a decision is final). The leader's side:
+// the approved request is final, a second Monday that HR declined offers
+// asking again, and asking again marks it; HR sees the repeat with the
+// declined request beside it. Then the seed's two
 // other campus leaders ask about last week's TWIG (one approved, one
 // declined), and as the admin: Insights → TWIG's absences at each TWIG, with
 // one leader in each group. Cleanup puts the seed back, even after
@@ -75,6 +79,7 @@ const isTwigTag = (t) => t.name === "TWIG" && (t.list ?? "events") === "events";
 const hadTag = tagsOf().some(isTwigTag);
 const created = { eventId: null, memberId: null };
 let monday;
+let mondays = [];
 
 const cleanUp = () => {
   const undo = (what, step) => {
@@ -125,7 +130,8 @@ const setUp = () => {
   );
   created.memberId = run("attendanceMembers:create", { name: "Twig Sweep" }, admin);
   run("attendance:signIn", { eventId: created.eventId, memberId: created.memberId }, admin);
-  monday = (run("twigAbsences:options", {}, leader)?.mondays ?? [])[0];
+  mondays = run("twigAbsences:options", {}, leader)?.mondays ?? [];
+  monday = mondays[0];
 };
 
 // "Mon 14 Dec 2026", as the form labels it.
@@ -211,6 +217,51 @@ try {
   expect("the request is still to decide", await text("To decide").waitFor({ state: "hidden", timeout: 15_000 }).then(() => true, () => false));
   expect("nothing is Approved", await shown(text("Approved")));
   await shot("hr-approved");
+  // A decided request opens read-only: HR's decision is final.
+  await page.getByRole("button", { name: /TWIG on .*Approved/ }).first().click();
+  expect("the decided request's sheet doesn't open", await shown(text("Mid-semester exam that evening.")));
+  expect("the decided request doesn't say it's final", await shown(page.getByText(/This decision is final/)));
+  for (const button of ["Approve", "Decline"]) {
+    expect(`a decided request still has ${button}`, (await page.getByRole("button", { name: button, exact: true }).count()) === 0);
+  }
+  expect("a decided request still asks for a note", !(await shown(page.getByLabel("Note to them (optional)"), 1_000)));
+  await shot("hr-decided");
+
+  // The leader's side of a decision. A second Monday, declined by HR: its
+  // sheet offers asking again; the approved one says only that it's final.
+  const again = mondays[1];
+  expect("no second Monday to ask about", again !== undefined);
+  run("twigAbsences:decide", { id: run("twigAbsences:submit", { day: again, reason: "Camp that weekend." }, leader), approve: false, note: "Please come if you can." }, HR);
+  await signIn(leader);
+  await page.goto(`${BASE}/attendance?absences=mine`);
+  await page.getByRole("button", { name: `TWIG on ${dayLabel(monday)}, Approved`, exact: true }).click();
+  expect("the leader's approved request doesn't say it's final", await shown(text("HR's decision is final.")));
+  expect("an approved request offers asking again", !(await shown(page.getByText(/Request absence again/), 1_000)));
+  await shot("leader-approved");
+  await page.getByRole("button", { name: "Close", exact: true }).last().click();
+  await text("HR's decision is final.").waitFor({ state: "hidden", timeout: 15_000 });
+  await page.getByRole("button", { name: `TWIG on ${dayLabel(again)}, Declined`, exact: true }).click();
+  expect("a declined request doesn't offer asking again", await shown(page.getByText(/Request absence again for this day/)));
+  await shot("leader-declined");
+  await page.getByRole("button", { name: "Close", exact: true }).last().click();
+  await page.getByText(/Request absence again for this day/).waitFor({ state: "hidden", timeout: 15_000 });
+  await page.getByRole("button", { name: "Request absence", exact: true }).click();
+  await page.getByRole("radio", { name: `${dayLabel(again)}, No TWIG event yet` }).click();
+  await page.getByLabel("Why can't you come?").fill("Camp moved; I can be back by 7.");
+  await page.getByRole("button", { name: "Send to HR", exact: true }).click();
+  expect("asking again didn't close the form", await text("Which TWIG?").waitFor({ state: "hidden", timeout: 15_000 }).then(() => true, () => false));
+  expect("the declined request isn't marked asked again", await shown(page.getByText(/Asked again/)));
+  await shot("leader-asked-again");
+
+  // HR decides the repeat with the declined request in view.
+  await signIn(HR);
+  await page.goto(`${BASE}/attendance/twig-absence?tab=review`);
+  await page.getByRole("button", { name: /TWIG on .*Pending/ }).first().click();
+  expect("the repeat doesn't show its new reason", await shown(text("Camp moved; I can be back by 7.")));
+  expect("the repeat doesn't show what was asked before", await shown(page.getByText(/^Asked before: Declined by/)));
+  expect("the repeat doesn't show the earlier reason", await shown(text("Camp that weekend.")));
+  expect("the repeat doesn't show HR's earlier note", await shown(text("Note: Please come if you can.")));
+  await shot("hr-repeat");
 
   // Last week's TWIG: Abel approved, Bree declined, the leader no request.
   const past = run("twigAbsences:options", {}, ABEL)?.recent?.find((e) => e.eventId === created.eventId);
@@ -254,7 +305,7 @@ try {
 for (const failure of failures) console.log(`✘ ${failure}`);
 console.log(
   failures.length === 0
-    ? "TWIG absence: from Attendance's absences button the leader requests an absence for a Monday with a reason, HR sees it, approves it, and Insights → TWIG lists last week's TWIG with one leader approved, one declined and one with no request."
+    ? "TWIG absence: from Attendance's absences button the leader requests an absence for a Monday with a reason, HR sees it, approves it, the decided request opens with no buttons, a declined request is asked again and HR sees the earlier one, and Insights → TWIG lists last week's TWIG with one leader approved, one declined and one with no request."
     : `${failures.length} step(s) failed.`
 );
 process.exit(failures.length === 0 ? 0 : 1);
