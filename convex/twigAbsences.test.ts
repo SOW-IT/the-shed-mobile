@@ -270,19 +270,25 @@ describe("TWIG absence access", () => {
     const { t } = await setup();
     const id = await asUser(t, LEE).mutation(api.twigAbsences.submit, { day: "2027-02-01", reason: "Private reason" });
     expect(await asUser(t, UMA).query(api.twigAbsences.mine, {})).toEqual([]);
-    for (const signedOut of [t, asUser(t, "stranger@example.com")]) {
+    const refuses = async (signedOut: Pick<T, "query" | "mutation">, refused: RegExp) => {
       expect(await signedOut.query(api.twigAbsences.viewer, {})).toBeNull();
       expect(await signedOut.query(api.twigAbsences.options, {})).toBeNull();
       expect(await signedOut.query(api.twigAbsences.mine, {})).toBeNull();
       expect(await signedOut.query(api.twigAbsences.toReview, {})).toBeNull();
-      await expect(signedOut.mutation(api.twigAbsences.decide, { id, approve: true })).rejects.toThrow();
-      await expect(signedOut.mutation(api.twigAbsences.withdraw, { id })).rejects.toThrow();
-      await expect(signedOut.mutation(api.twigAbsences.submit, { day: "2027-02-08", reason: "Away" })).rejects.toThrow();
-    }
+      await expect(signedOut.mutation(api.twigAbsences.decide, { id, approve: true })).rejects.toThrow(refused);
+      await expect(signedOut.mutation(api.twigAbsences.withdraw, { id })).rejects.toThrow(refused);
+      await expect(signedOut.mutation(api.twigAbsences.submit, { day: "2027-02-08", reason: "Away" })).rejects.toThrow(refused);
+    };
+    await refuses(t, /Please sign in/);
+    await refuses(asUser(t, "stranger@example.com"), /doesn't have a role or department/);
     expect(got(await asUser(t, LEE).query(api.twigAbsences.mine, {})).map((r) => r.status)).toEqual(["PENDING"]);
+    expect(await t.run((ctx) => ctx.db.query("twigAbsences").collect())).toHaveLength(1);
   });
 
-  test("deciding the same way again changes nothing the leader hears; changing the decision tells them", async () => {
+  // Documents current behaviour, not a decision: deciding the same way again
+  // rewrites the note silently (asked of Daniel on #1006). Change this test if
+  // the leader should hear about a changed note.
+  test("current behaviour: deciding the same way again tells the leader nothing, even with a new note; changing the decision tells them", async () => {
     const { t } = await setup();
     const id = await asUser(t, LEE).mutation(api.twigAbsences.submit, { day: "2027-02-01", reason: "Exam" });
     const decide = (approve: boolean, note?: string) =>

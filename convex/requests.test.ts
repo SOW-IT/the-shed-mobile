@@ -3182,8 +3182,10 @@ describe("cleanup.purgeOldReceiptFiles", () => {
       );
       return { id, storageId: file.storageId };
     };
-    const old = await paidWithFile(lastYearStart - 1, "two years ago");
-    const kept = await paidWithFile(lastYearStart, "last year");
+    // A day clear of the cutoff either way: pinClock's clock keeps running
+    // (20 ms ticks), so a request made 1 ms before it could land after it.
+    const old = await paidWithFile(lastYearStart - DAY, "two years ago");
+    const kept = await paidWithFile(lastYearStart + DAY, "last year");
     vi.setSystemTime(PINNED_NOW);
     await t.mutation(internal.cleanup.purgeOldReceiptFiles, {});
 
