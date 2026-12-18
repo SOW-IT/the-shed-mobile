@@ -8,6 +8,12 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.180] - 2026-12-18
+
+### Changed
+- The World map is smoother: the Garden behind it stands still while it's open and isn't drawn on web, since the map covers it.
+- People paddling in the Garden's pond move together on one clock, so the Garden draws them in one update instead of one each.
+
 ## [2.17.179] - 2026-12-18
 
 ### Fixed
