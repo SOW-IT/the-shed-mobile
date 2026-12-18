@@ -4,6 +4,7 @@
 //
 // Unlike the other games, y grows upward here: it's the height above the
 // bottom of the world. The scene turns it over when it draws.
+import { GLIDER_PREVIEWS, isGliderPreview, type GliderPreview } from "./previewNames";
 import { random } from "./random";
 import { GLIDER_V3, curveSteps, lateShare, ramp } from "./gliderTuning";
 
@@ -1147,11 +1148,7 @@ export const colourAt = (stops: readonly (readonly [number, string])[], at: numb
  */
 export const autoHold = (state: GliderState): boolean => groundAt(state.hills, state.x).slope < 0;
 
-export const GLIDER_PREVIEWS = ["dive", "launch", "high", "world", "world3", "world6", "night"] as const;
-export type GliderPreview = (typeof GLIDER_PREVIEWS)[number];
-
-export const isGliderPreview = (value: string): value is GliderPreview =>
-  (GLIDER_PREVIEWS as readonly string[]).includes(value);
+export { GLIDER_PREVIEWS, isGliderPreview, type GliderPreview };
 
 const previewDone: Record<GliderPreview, (state: GliderState, before: GliderState) => boolean> = {
   dive: (state) => state.grounded && state.heavy && state.speed > 650 && groundAt(state.hills, state.x).slope < -0.4,

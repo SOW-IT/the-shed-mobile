@@ -7,6 +7,7 @@
 // here is pure: a step takes a state and returns the next, so the tests can
 // replay a run.
 
+import { CHASE_PREVIEWS, isChasePreview, type ChasePreview } from "./previewNames";
 import { LOOK_VERSION, type Look } from "../../../shared/world";
 import { between, random } from "./random";
 import { CLEAN_TURN, cleanWindow, readSideways, turnQuality } from "./chaseCorners";
@@ -1011,34 +1012,7 @@ export const skyAt = (distance: number) => {
 
 // Still moments, for screenshots in test builds (?preview=).
 
-export const CHASE_PREVIEWS = [
-  "start",
-  "stumble",
-  "jump",
-  "slide",
-  "pit",
-  "fell",
-  "corner",
-  "clean",
-  "fork",
-  "threeway",
-  "turning",
-  "late",
-  "missed",
-  "fast",
-  "dusk",
-  "night",
-  "caught",
-  "forest",
-  "farm",
-  "chain",
-  "fence",
-  "fence-night",
-  "overhead",
-  "overhead-night",
-] as const;
-export type ChasePreview = (typeof CHASE_PREVIEWS)[number];
-export const isChasePreview = (value: string): value is ChasePreview => (CHASE_PREVIEWS as readonly string[]).includes(value);
+export { CHASE_PREVIEWS, isChasePreview, type ChasePreview };
 
 const PREVIEW_SEED = 2026;
 /** The "fast" preview's speed: past where the old game topped out. */

@@ -5,6 +5,7 @@
 // the next, and everything that moves is where the clock says it is, so the
 // solver and the tests can replay a run.
 
+import { CROSSING_PREVIEWS, isCrossingPreview, type CrossingPreview } from "./previewNames";
 import { LOOK_VERSION, type Look } from "../../../shared/world";
 import { CROSSING as C, levelAt, rampAt, VEHICLE_KINDS, VEHICLES, type VehicleKind } from "./crossingTuning";
 import { between, random } from "./random";
@@ -753,9 +754,7 @@ export const autoStepTo = (target: number) => {
 
 // Still moments, for screenshots in test builds (?preview=).
 
-export const CROSSING_PREVIEWS = ["start", "road", "water", "warning", "coming", "far", "caught", "over"] as const;
-export type CrossingPreview = (typeof CROSSING_PREVIEWS)[number];
-export const isCrossingPreview = (value: string): value is CrossingPreview => (CROSSING_PREVIEWS as readonly string[]).includes(value);
+export { CROSSING_PREVIEWS, isCrossingPreview, type CrossingPreview };
 
 const PREVIEW_SEED = 2026;
 const PREVIEW_DT = 1 / 60;

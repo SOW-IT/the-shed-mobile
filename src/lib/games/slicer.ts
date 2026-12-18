@@ -8,6 +8,7 @@
 // made once per run, so a frame allocates nothing. Every step is a function
 // of the state and its seed, so tests can replay a run.
 
+import { SLICER_PREVIEWS, type SlicerPreview } from "./previewNames";
 import { random } from "./random";
 
 export type ProduceKind = "lettuce" | "tomato" | "carrot" | "strawberry" | "pumpkin" | "watermelon";
@@ -1037,9 +1038,7 @@ export const hangingStart = (state: SlicerState): SlicerState => {
 
 // ---------------------------------------------------------------- previews
 
-export const SLICER_PREVIEWS = ["start", "midwave", "combo", "hazard", "late", "over"] as const;
-export type SlicerPreview = (typeof SLICER_PREVIEWS)[number];
-export const isSlicerPreview = (value: string): value is SlicerPreview => (SLICER_PREVIEWS as readonly string[]).includes(value);
+export { SLICER_PREVIEWS, type SlicerPreview };
 
 const place = (state: SlicerState, kind: ItemKind, x: number, y: number, required = true) => {
   const item = launch(state, { kind, x: x * state.width, vx: 0, vy: -100, required });

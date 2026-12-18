@@ -3581,6 +3581,21 @@ describe("browsing past years", () => {
     ]);
   });
 
+  test("requestYears reads one earlier request to know there is a Past, not all of them", async () => {
+    const t = await setupWithHistory(
+      Array.from({ length: 30 }, (_, i) => ({ email: RACHEL, year: YEAR - 2, description: `paid ${i}` }))
+    );
+    const read = await asUser(t, RACHEL).run(async (ctx) => {
+      const before = await ctx.meta.getTransactionMetrics();
+      const value = await ctx.runQuery(api.requests.requestYears, {});
+      const after = await ctx.meta.getTransactionMetrics();
+      return { value, documents: after.documentsRead.used - before.documentsRead.used };
+    });
+    expect(read.value).toEqual({ reviewedBefore: false, hasPast: true });
+    // It read all 30 earlier requests (31 documents, 7.8 KB); now the newest answers it (take(1)).
+    expect(read.documents).toBeLessThan(5);
+  });
+
   test("an open request from last year that Mine's 200 leaves out is on Past", async () => {
     const t = await setupWithHistory([
       { email: DAN, year: YEAR - 1, description: "dan's oldest open", open: true },

@@ -5,7 +5,7 @@ import { E2E_BUILD } from "@/env";
 
 const E2E_ENABLED = __DEV__ || E2E_BUILD;
 
-const DarkTestField = lazy(() => import("@/world/plains/DarkTestField").then((m) => ({ default: m.DarkTestField })));
+const DarkTestField = lazy(() => import("@/world/worldLoad").then((m) => ({ default: m.DarkTestField })));
 
 /**
  * The Caverns' dark on a map that exists only here, for checks, screenshots and speed readings. In a build people use,

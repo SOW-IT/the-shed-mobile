@@ -3,6 +3,7 @@
 // state and returns the next, with no clock, network or React. Altitude goes
 // up (the board turns it over to draw it), and x wraps around the board's
 // sides.
+import { HEIGHT_PREVIEW, HOP_PREVIEWS, isHopPreview, type HopPreview } from "./previewNames";
 import { CURRENT_GAME_VERSION, SCORE_LIMITS } from "../../../shared/games";
 import { blend } from "./glider";
 import { HOP, HOP_CURVE, HOP_EXTRAS, HOP_LEVELS, HOP_MIN_WIDTH, HOP_SPEED_TONES, HOP_STAGES } from "./hopTuning";
@@ -814,40 +815,7 @@ export const pagePoints = (state: Pick<HopState, "camera" | "height">) => points
 
 // Still moments, for screenshots in test builds.
 
-export const HOP_PREVIEWS = [
-  "opening",
-  "clouds",
-  "dusk",
-  "night",
-  "aurora",
-  "climb1k",
-  "climb5k",
-  "climb10k",
-  "climb15k",
-  "best",
-  "crossed",
-  "break",
-  "onebounce",
-  "spring",
-  "propeller",
-  "propellerleft",
-  "jetpack",
-  "drop",
-  "high",
-  "summit",
-] as const;
-/**
- * The page at any height, `at` and the points it's coloured for (at4500 is
- * part way from dusk to night), with every dashed thing on it: a one-bounce
- * platform, a sliding one on its track, and the BEST line.
- */
-type HeightPreview = `at${number}`;
-export type HopPreview = (typeof HOP_PREVIEWS)[number] | HeightPreview;
-
-const HEIGHT_PREVIEW = /^at(\d{1,6})$/;
-
-export const isHopPreview = (value: string): value is HopPreview =>
-  (HOP_PREVIEWS as readonly string[]).includes(value) || HEIGHT_PREVIEW.test(value);
+export { HOP_PREVIEWS, isHopPreview, type HopPreview };
 
 const PREVIEW_POINTS: Record<(typeof HOP_PREVIEWS)[number], number> = {
   opening: 0,

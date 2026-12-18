@@ -765,9 +765,17 @@ const requesterRequestsBefore = (ctx: QueryCtx, email: string, year: number) =>
     )
     .order("desc");
 
+// The newest earlier request nearly always answers it (one that isn't still
+// open from last year is on Past): reading all of them (up to 201) to say yes
+// cost every staff member opening Reimbursements a few KB a run, and reran it
+// whenever one changed. Only when the newest is carried into Mine does it read
+// the rest. Both reads have a limit, so neither streams an unbounded range.
 const hasPastRequests = async (ctx: QueryCtx, email: string, year: number) => {
-  const newest = await requesterRequestsBefore(ctx, email, year).take(MINE_PER_YEAR_LIMIT + 1);
-  return newest.some((request, at) => at >= MINE_PER_YEAR_LIMIT || !carriedIntoMine(request, year));
+  const [newest] = await requesterRequestsBefore(ctx, email, year).take(1);
+  if (!newest) return false;
+  if (!carriedIntoMine(newest, year)) return true;
+  const rest = await requesterRequestsBefore(ctx, email, year).take(MINE_PER_YEAR_LIMIT + 1);
+  return rest.some((request, at) => at >= MINE_PER_YEAR_LIMIT || !carriedIntoMine(request, year));
 };
 
 const carriedIdsOnMine = async (ctx: QueryCtx, email: string, year: number) =>

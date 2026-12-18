@@ -1,3 +1,4 @@
+import { isDoublesDrill, type DoublesDrill } from "./previewNames";
 import { random } from "./random";
 import { CELLS, DOUBLES } from "./doublesTuning";
 
@@ -230,15 +231,13 @@ const rows = (text: string) => text.trim().split(/\s+/).map(Number);
 
 const DRILL_SEED = 1;
 
-export const DOUBLES_DRILLS = {
+export const DOUBLES_DRILLS: Record<DoublesDrill, number[]> = {
   merge: rows("2 2 0 0  4 0 0 0  8 0 0 0  0 0 0 0"),
   last: rows("2 2 8 16  32 64 128 256  512 1024 4 8  16 32 64 128"),
   milestone: rows("1024 1024 0 0  0 0 0 0  0 0 0 0  0 0 0 2"),
   tiles: rows("2 4 8 16  256 128 64 32  512 1024 2048 4096  65536 32768 16384 8192"),
-} as const;
+};
 
-export type DoublesDrill = keyof typeof DOUBLES_DRILLS;
-
-export const isDoublesDrill = (value: string): value is DoublesDrill => Object.hasOwn(DOUBLES_DRILLS, value);
+export { isDoublesDrill, type DoublesDrill };
 
 export const drillDoubles = (name: DoublesDrill): DoublesState => stateFromGrid(DOUBLES_DRILLS[name], DRILL_SEED);
