@@ -47,6 +47,9 @@ export const GuessLibrary = () => {
   const addedIds = new Set(added.map((deck) => deck.publicId));
   const mineIds = new Set(mine.flatMap((deck) => (deck.publicId ? [deck.publicId] : [])));
   const others = (shared ?? []).filter((deck) => !deck.mine && !mineIds.has(deck.id));
+  // Decks you added that the shared list doesn't show (offline, or hidden for now): kept here, so they can still be opened.
+  const listedIds = new Set<string>(others.map((deck) => deck.id));
+  const addedOnly = added.filter((deck) => !listedIds.has(deck.publicId));
   // Your public decks shared from another phone or the web: listed so you can take them over here.
   const elsewhere = (myPublic ?? []).filter((deck) => !mineIds.has(deck.id));
   const builtIn = choices.filter((choice) => choice.kind === "built-in");
@@ -72,7 +75,7 @@ export const GuessLibrary = () => {
               />
             ))}
             {(sharedMatches ?? [])
-              .filter((deck) => !addedIds.has(deck.id) && !deck.mine)
+              .filter((deck) => !addedIds.has(deck.id) && !mineIds.has(deck.id))
               .flatMap((deck) =>
                 deck.words.map((word) => (
                   <Row
@@ -83,6 +86,8 @@ export const GuessLibrary = () => {
                   />
                 ))
               )}
+            {/* The server's search index matches whole words and the start of the last one, not the middle of a word. */}
+            <Text style={[typography.caption, { color: t.muted }]}>Other people&apos;s shared decks are searched by the start of each word.</Text>
           </View>
         ) : (
           <>
@@ -142,7 +147,18 @@ export const GuessLibrary = () => {
             ) : null}
 
             <Section title="Shared decks">
-              {shared === undefined ? null : others.length === 0 ? (
+              {addedOnly.map((deck) => (
+                <Row
+                  key={deck.id}
+                  title={deck.name}
+                  detail={deck.paused ? "Hidden after reports, for now" : `Shared by ${deck.ownerName}`}
+                  note={wordCountLabel(deck.words.length)}
+                  badge="Added"
+                  onPress={() => router.push(deckHref(deck.id))}
+                  testID={`guess-library-shared-${deck.publicId}`}
+                />
+              ))}
+              {shared === undefined ? null : others.length === 0 && addedOnly.length === 0 ? (
                 <Text style={[typography.body, { color: t.muted }]}>Nobody has shared a deck yet.</Text>
               ) : (
                 others.map((deck) => (

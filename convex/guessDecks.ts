@@ -6,6 +6,7 @@
 // private leaves it here for admins, and a deck like it shared again waits
 // for an admin.
 import { ConvexError, v } from "convex/values";
+import { assignmentsOf, MEMBER } from "../shared/flow";
 import {
   deckNameProblem,
   deckWordsProblem,
@@ -19,7 +20,6 @@ import {
 import type { Doc, Id } from "./_generated/dataModel";
 import { mutation, query, type MutationCtx } from "./_generated/server";
 import { type Ctx, isAdminProfile, optionalEmail, profileForCurrentYear, requireEmail, resolveName } from "./model";
-import { isAssigned } from "./staffMembers";
 
 /** Shared decks the library lists, newest first. */
 const LIST_MAX = 200;
@@ -38,7 +38,8 @@ const access = async (ctx: Ctx) => {
   const email = await optionalEmail(ctx);
   if (!email) return null;
   const caller = await profileForCurrentYear(ctx, email);
-  const leader = caller !== null && isAssigned(caller.profile);
+  // Staff and campus leaders: a profile whose only role is Member doesn't count.
+  const leader = caller !== null && assignmentsOf(caller.profile).some((a) => a.role !== MEMBER);
   const admin = caller !== null && (await isAdminProfile(ctx, caller.profile));
   return { email, year: caller?.year ?? null, leader, admin };
 };

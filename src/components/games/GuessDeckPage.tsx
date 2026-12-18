@@ -254,6 +254,7 @@ const MyDeckPage = ({ id }: { id: string }) => {
               placeholder="One word, or a list: commas or new lines between"
               placeholderTextColor={t.faint}
               multiline
+              editable={!busy}
               accessibilityLabel="Words to add"
               testID="guess-deck-add-input"
               style={[styles.input, styles.multi, { color: t.text, backgroundColor: t.card, borderColor: t.border }]}
@@ -295,6 +296,7 @@ const MyDeckPage = ({ id }: { id: string }) => {
             onChangeText={(draft) => setEditing((current) => (current ? { ...current, draft } : current))}
             maxLength={WORD_MAX}
             autoFocus
+            editable={!busy}
             accessibilityLabel="Word"
             testID="guess-deck-word-input"
             style={[styles.input, { color: t.text, backgroundColor: t.card, borderColor: t.border }]}

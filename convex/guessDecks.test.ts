@@ -43,6 +43,11 @@ describe("Guess! public decks", () => {
     await expect(t.mutation(api.guessDecks.publish, { name: "Camp", words: WORDS })).rejects.toThrow("Sign in");
     await expect(guest.mutation(api.guessDecks.publish, { name: "Camp", words: WORDS })).rejects.toThrow("Only Staff and campus leaders");
 
+    // A profile whose only role is Member doesn't make someone a Leader.
+    await t.run((ctx) => ctx.db.insert("staffProfiles", { email: GUEST, year: YEAR, assignments: [{ role: "Member" }] }));
+    expect(await guest.query(api.guessDecks.viewer, {})).toEqual({ canPublish: false, isAdmin: false });
+    await expect(guest.mutation(api.guessDecks.publish, { name: "Camp", words: WORDS })).rejects.toThrow("Only Staff and campus leaders");
+
     const { id, status } = await staff.mutation(api.guessDecks.publish, { name: "  Camp  ", words: WORDS.map((w) => ` ${w} `) });
     expect(status).toBe("public");
     await leader.mutation(api.guessDecks.publish, { name: "Uni life", words: OTHER_WORDS });
