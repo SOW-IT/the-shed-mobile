@@ -186,6 +186,7 @@ try {
 
   await openWilfred(claw);
   await claw.getByTestId("class-paths").waitFor();
+  await claw.getByTestId("class-paths").scrollIntoViewIfNeeded();
   await expect(claw, `Claw Barrage alone is ${LAYER3_PRICE} coins (got ${await priceOf(claw, "clawbarrage")})`, (await priceOf(claw, "clawbarrage")) === LAYER3_PRICE);
   await expect(claw, `Triple Claw with Claw Barrage is ${UPGRADE_PRICE} coins (got ${await priceOf(claw, "tripleclaw")})`, (await priceOf(claw, "tripleclaw")) === UPGRADE_PRICE);
   await claw.screenshot({ path: `${OUT}/plains-mage-layer3-2-wilfred-paths.png` });
