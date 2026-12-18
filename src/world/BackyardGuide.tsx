@@ -2,12 +2,13 @@ import { fonts } from "@/theme";
 import { SharpScrollView } from "@/components/ui/SharpScrollView";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import type { ReactNode } from "react";
-import { Animated, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { Animated, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { AnimalThumb, FeedThumb, GoodThumb } from "./Animals";
 import { GUIDE, type GuidePart } from "./backyardTips";
 import { CropThumb, PlantView, SeedCluster } from "./Farm";
 import { blurBehind, itemStyle, popStyle, useOverlayClock } from "./Overlays";
 import { glass, hud } from "./palette";
+import { TapBox } from "./plains/TapBox";
 
 const ART = 52;
 
@@ -146,9 +147,9 @@ export const BackyardGuide = ({
           How to farm
         </Text>
         <View style={styles.grow} />
-        <Pressable onPress={onClose} hitSlop={8} accessibilityRole="button" accessibilityLabel="Close how to farm" testID="world-backyard-guide-close" style={({ pressed }) => [styles.close, pressed && styles.pressed]}>
+        <TapBox onPress={onClose} accessibilityRole="button" accessibilityLabel="Close how to farm" testID="world-backyard-guide-close" look={styles.close} box={styles.closeTap}>
           <Ionicons name="close" size={18} color={glass.text} />
-        </Pressable>
+        </TapBox>
       </Animated.View>
       <SharpScrollView style={styles.scroll} contentContainerStyle={styles.body}>
         {GUIDE.map((tip, i) => (
@@ -173,8 +174,9 @@ const styles = StyleSheet.create({
   icon: { width: 34, height: 34, borderRadius: 17, alignItems: "center", justifyContent: "center", backgroundColor: hud.accent },
   title: { fontFamily: fonts.display, fontSize: 19, color: glass.text, flexShrink: 1 },
   grow: { flex: 1 },
+  // The 30pt circle in a 44pt tap box; the margins hand back what the box adds, so the header keeps its height.
+  closeTap: { margin: -7, borderRadius: 22 },
   close: { width: 30, height: 30, borderRadius: 15, alignItems: "center", justifyContent: "center", backgroundColor: glass.row },
-  pressed: { opacity: 0.7 },
   scroll: { flexGrow: 0 },
   body: { paddingHorizontal: 12, paddingBottom: 14, gap: 8 },
   tip: { gap: 4, padding: 10, borderRadius: 16, backgroundColor: glass.row },
