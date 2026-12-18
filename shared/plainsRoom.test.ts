@@ -2273,6 +2273,58 @@ describe("the map room", () => {
   });
 });
 
+// Daniel, 19 Dec 2026: every flier its own attack (#984). A phone from before draws only the fliers' old dives.
+describe("the fliers' own attacks, on the states the room sends", () => {
+  test("a phone that says it draws them is sent every move; one that doesn't is sent no move for a strafe, bones or a burst's later bites, no landing for them or for the eagle's wave", async () => {
+    const { room, sent, step, field } = setup();
+    for (const conn of ["new", "old"]) {
+      room.open(conn);
+      await room.message(conn, JSON.stringify({ t: "hello", token: `ok:${conn}`, appVersion: TOP_HP_MIN_APP_VERSION, delta: true, bosses: true, ...(conn === "new" ? { flyers: true } : {}), layout: layoutRound("plains1") }));
+    }
+    step(1);
+    expect(field().fighters.new.flyersBefore).toBeUndefined();
+    expect(field().fighters.old.flyersBefore).toBe(true);
+    const like = field().monsters[0];
+    const far = Date.now() + 3_600_000_000;
+    // Moves that start far off, on a fighter still there, so none ends while the states are sent.
+    const at = far;
+    const flier = (id: number, kind: MonsterKind, move: Monster["move"]): Monster => ({ ...like, id, kind, x: 30, z: 30, stunUntil: far, restUntil: far, chasing: "new", wanderTo: null, move: move && { ...move, chases: "new" } });
+    const spot = { x: 30, z: 30 };
+    field().monsters = [
+      flier(20_001, "hawk", { kind: "charge", at, from: spot, to: spot }),
+      flier(20_002, "vulture", { kind: "barrage", at, from: spot, to: spot, shots: [] }),
+      flier(20_003, "bat", { kind: "dive", at, from: spot, to: spot }),
+      flier(20_004, "bat", { kind: "dive", at, from: spot, to: spot, step: 1 }),
+      flier(20_005, "eagle", { kind: "dive", at, from: spot, to: spot }),
+    ];
+    const from = sent.length;
+    step(BROADCAST_EVERY);
+    const moves = (conn: string) => {
+      const known: KnownFields = new Map();
+      const shown = new Map<number, string | undefined>();
+      for (const state of sent.slice(from).filter((s) => s.conn === conn && s.message.t === "state").map((s) => s.message)) {
+        if (state.t !== "state" || !("d" in state)) throw new Error("expected a state of changes");
+        for (const m of mergeDelta<SeenMonster>(known, state.monsters, NO_KEYS)) if (m.id > 20_000) shown.set(m.id, m.move ? `${m.move.kind}${m.move.step ? `:${m.move.step}` : ""}` : undefined);
+      }
+      return Object.fromEntries(shown);
+    };
+    expect(moves("new")).toEqual({ 20001: "charge", 20002: "barrage", 20003: "dive", 20004: "dive:1", 20005: "dive" });
+    expect(moves("old")).toEqual({ 20001: undefined, 20002: undefined, 20003: "dive", 20004: undefined, 20005: "dive" });
+  });
+
+  test("landings: an older phone keeps the eagle's ring landing and the bat's, and loses the eagle's wave, a strafe's end and the vulture's bones", () => {
+    const eagle = MONSTERS.eagle.move;
+    if (!eagle?.wave) throw new Error("expected the eagle's wave");
+    const landed = (monster: number, move: FieldEvent extends infer E ? (E extends { kind: "landed"; move: infer K } ? K : never) : never, radius: number): FieldEvent => ({ kind: "landed", monster, move, x: 0, z: 0, radius });
+    const events = [landed(1, "dive", eagle.radius), landed(1, "dive", eagle.wave.radius), landed(2, "charge", 0.75), landed(3, "barrage", 0.95)];
+    const kinds = new Map<number, MonsterKind>([[1, "eagle"], [2, "hawk"], [3, "vulture"]]);
+    const state = { t: "state" as const, now: 0, fighters: [], monsters: [], events };
+    const shown = (flyers: boolean) => filterStateFor(TOP_HP_MIN_APP_VERSION, state, kinds, (version, capability) => (capability === "flyers" ? flyers : supports(version, capability))).events;
+    expect(shown(true)).toEqual(events);
+    expect(shown(false)).toEqual([events[0]]);
+  });
+});
+
 describe("monster HP bars, on the states the room sends (Daniel, 18 Dec 2026: the bar showed only the last 20-30% of a monster's HP)", () => {
   test("every monster's bar reads full at full HP and half at half, on an app that reads top HP and on one from before it", async () => {
     const { room, sent, step, field } = setup();

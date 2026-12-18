@@ -53,7 +53,7 @@ const poseOf = (gait: Gait, moveKind: MoveKind | null, flightMs: number, k: numb
   const gaitBob = posing || gait === "inch" ? 0 : gait === "glide" || gait === "slither" ? motion.glide * k : gaitLiftNow * (gait === "hop" || gait === "leap" || gait === "bound" ? 0.45 : 0.16) * k;
   const bob = raised + gaitBob + move.lift * k;
   const bounce = gait === "bounce" && !posing ? 0.14 * (1 - gaitLiftNow) : 0;
-  const diving = moveKind === "dive" && flown !== null && flown > 0 && flown < 1;
+  const diving = (moveKind === "dive" || moveKind === "charge") && flown !== null && flown > 0 && flown < 1;
   // `flap`: how tall the body is drawn as the wings beat (its own rhythm for each flier, flyerLook.ts).
   const flapScale = flying && !diving ? motion.flap : 1;
   // An inch: long and low as it reaches forward, back to its own shape as it pulls its tail up.

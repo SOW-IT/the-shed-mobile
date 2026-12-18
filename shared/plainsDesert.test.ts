@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import {
   acceptClaim,
+  hawkHeight,
   bossDropFor,
   addFighter,
   advance,
@@ -288,27 +289,86 @@ describe("the sand worm burrows (\"burrow and burst up under a player after a wa
   });
 });
 
-describe("the vulture circles, then dives (\"circle overhead, then dive like the hawk/eagle\")", () => {
-  test("the hawk's dive, from further off, hitting harder than its touch", () => {
-    const vulture = moveSpecOf("vulture", "dive");
-    const hawk = moveSpecOf("hawk", "dive");
-    if (!vulture || !hawk) throw new Error("expected dives");
-    expect(vulture.triggerRange).toBeGreaterThan(hawk.triggerRange);
-    expect(vulture.reach).toBeGreaterThan(hawk.reach);
-    expect(vulture.damage.min).toBeGreaterThan(MONSTERS.vulture.touch.max);
+// "Vultures (circle overhead, then dive like the hawk/eagle)"; since Daniel, 19 Dec 2026 ("have more different flying
+// patterns and attack patterns based on the monster's type"), it drops bones on you from its circle instead.
+describe("the vulture circles high and drops bones on you", () => {
+  const bones = moveSpecOf("vulture", "barrage");
+
+  test("three bones from further off than the hawk strafes, all three together hurting more than its touch, then it comes down", () => {
+    if (!bones?.shots) throw new Error("expected bones");
+    expect(bones).toMatchObject({ windupMs: 600, flightMs: 550, shots: { count: 3, everyMs: 450 }, high: 2.7, lowMs: 2800, passes: 4 });
+    expect(bones.triggerRange).toBeGreaterThan(moveSpecOf("hawk", "charge")?.triggerRange ?? Infinity);
+    expect(bones.damage.min).toBeLessThan(MONSTERS.vulture.touch.min);
+    expect(3 * bones.damage.max).toBeGreaterThan(MONSTERS.vulture.touch.max);
     expect(MONSTERS.vulture.gait).toBe("hop");
   });
 
-  test("it takes off when it chases, circles, and dives on where you stand once its wait is over", () => {
-    const m = monster("vulture", { x: 2.4, z: 0 }, "target", { aloftSince: START - 1000, nextMoveAt: START + 500 });
+  test("it takes off when it chases and, once its wait is over, lets three bones go as it glides on over you, each at where you stand then and from where it is then; then it lands beside the last, low", () => {
+    if (!bones?.shots) throw new Error("expected bones");
+    const m = monster("vulture", { x: 3.5, z: 0 }, "target", { aloftSince: START - 1000, nextMoveAt: START + 500 });
     const field = fieldWith("desert2", [{ id: "target", at: { x: 0, z: 0 } }], m);
     field.fighters.target.hp = 10_000;
     stepTo(field, START + 500);
-    expect(m.move).toMatchObject({ kind: "dive", to: { x: 0, z: 0 } });
-    const events = stepTo(field, START + 2000);
-    expect(ofKind(events, "landed")).toHaveLength(1);
+    const began = m.move?.at ?? 0;
+    expect(m.move).toMatchObject({ kind: "barrage", chases: "target" });
+    stepTo(field, began + bones.windupMs);
+    const first = m.move?.shots?.[0];
+    expect(first?.to).toEqual({ x: 0, z: 0 });
+    // It keeps gliding as it drops them, high up: nothing has landed on anyone yet.
+    field.fighters.target.x = 1;
+    stepTo(field, began + bones.windupMs + bones.shots.everyMs);
+    const second = m.move?.shots?.[1];
+    expect(second?.to).toEqual({ x: 1, z: 0 });
+    expect(distance(second?.from ?? m, first?.from ?? m)).toBeGreaterThan(0.3);
+    expect(hawkHeight(m, field.now)).toBeCloseTo(bones.high ?? 0);
+    expect(field.fighters.target.hp).toBe(10_000);
+    // The first lands where they stood, not on them now: a step aside is a dodge.
+    const landed = ofKind(stepTo(field, began + bones.windupMs + bones.flightMs), "landed");
+    expect(landed).toEqual([{ kind: "landed", monster: 7, move: "barrage", x: 0, z: 0, radius: bones.radius }]);
+    expect(field.fighters.target.hp).toBe(10_000);
+    const end = began + bones.windupMs + 2 * bones.shots.everyMs + bones.flightMs;
+    stepTo(field, end - STEP_MS);
     expect(field.fighters.target.hp).toBeLessThan(10_000);
-    expect(m.lowUntil).toBeGreaterThan(START + 2000);
+    expect(m.aloftSince).not.toBeNull();
+    expect(hawkHeight(m, field.now)).toBeLessThan(0.5);
+    stepTo(field, end);
+    expect(m.move ?? null).toBeNull();
+    expect(m.aloftSince).toBeNull();
+    expect(m.lowUntil).toBe(end + (bones.lowMs ?? 0));
+    // Beside the last bone, near enough to hit, not off on its pass.
+    expect(distance(m, { x: 1, z: 0 })).toBeLessThan(0.6);
+  });
+
+  test("between drops it glides in straight passes back and forth over you, never round and round", () => {
+    const m = monster("vulture", { x: 3.5, z: 0 }, "target", { aloftSince: START - 1000, nextMoveAt: START + 60_000 });
+    const field = fieldWith("desert2", [{ id: "target", at: { x: 0, z: 0 } }], m);
+    const bearings: number[] = [];
+    let near = Infinity;
+    while (field.now < START + 12_000) {
+      advance(field, field.now + STEP_MS);
+      field.fighters.target.x = 0;
+      field.fighters.target.z = 0;
+      near = Math.min(near, Math.hypot(m.x, m.z));
+      // Right over you the bearing means little: judge it from 1 unit out.
+      // And from its second pass: it starts off its line, where it took off.
+      if (Math.hypot(m.x, m.z) > 1 && field.now > START + 4000) bearings.push(Math.atan2(m.x, m.z));
+    }
+    // It flies right over you, and its bearing from you only ever flips across: it never sweeps round you.
+    expect(near).toBeLessThan(0.6);
+    const along = Math.atan2(Math.sin(7 * 2.4), Math.cos(7 * 2.4));
+    const offLine = bearings.map((b) => Math.abs(Math.sin(b - along)));
+    expect(offLine.filter((off) => off > 0.5).length / offLine.length).toBeLessThan(0.15);
+  });
+
+  test("its bones never hurt a phone from before 19 Dec, which is sent the vulture gliding and no bones", () => {
+    const m = monster("vulture", { x: 3.5, z: 0 }, "old", { aloftSince: START - 1000, nextMoveAt: START + 500 });
+    const field = fieldWith("desert2", [{ id: "old", at: { x: 0, z: 0 } }], m);
+    field.fighters.old.hp = 10_000;
+    field.fighters.old.flyersBefore = true;
+    // Up to the step before it lands beside its last bone (from then on its touch hurts as ever).
+    stepTo(field, START + 500 + 600 + 2 * 450 + 550 - STEP_MS);
+    expect(m.move?.kind).toBe("barrage");
+    expect(field.fighters.old.hp).toBe(10_000);
   });
 });
 

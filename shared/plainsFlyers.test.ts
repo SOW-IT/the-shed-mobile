@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
+import { clearWay } from "./plainsGround";
 import { WALK_SPEED } from "./world";
-import { addFighter, advance, flyHigh, gaitPace, HAWK_HIGH, hawkHeight, MONSTERS, MONSTERS_BEFORE, moveSpecOf, newField, newFighter, ORBIT_RADIUS, orbitNow, STEP_MS, TAKEOFF_MS, type Field, type Monster, type MonsterKind, type PlainsMap } from "./plains";
+import { addFighter, advance, flightOf, flyHigh, gaitPace, HAWK_HIGH, hawkHeight, markShape, MONSTERS, MONSTERS_BEFORE, moveSpecOf, newField, newFighter, ORBIT_RADIUS, orbitNow, STEP_MS, TAKEOFF_MS, type Field, PLAINS, type FieldEvent, type Monster, type MonsterKind, type PlainsMap } from "./plains";
 
 // Daniel, 10 Dec: "also the eagle and the bat should have slightly different moves and animations to the highlands hawk".
 
@@ -42,31 +43,34 @@ const stepTo = (field: Field, until: number, each?: () => void) => {
   }
 };
 
+/** A flier's own move, the one it circles and attacks with (`flightOf`). */
 const dive = (kind: MonsterKind) => {
-  const spec = moveSpecOf(kind, "dive");
-  if (!spec) throw new Error(`expected ${kind} to dive`);
+  const spec = flightOf(kind);
+  if (!spec) throw new Error(`expected ${kind} to fly`);
   return spec;
 };
 
 describe("the eagle and the bat fly their own way, not the hawk's", () => {
-  test("the hawk keeps its height, timing and steady circle before banking", () => {
+  test("the hawk keeps its height and steady circle, and strafes from where it hangs", () => {
     const hawk = dive("hawk");
-    expect(hawk).toMatchObject({ flightMs: 350, triggerRange: 6, lowMs: 2500 });
-    expect(hawk.high ?? hawk.stoop ?? hawk.weave ?? hawk.retreat).toBeUndefined();
+    expect(hawk).toMatchObject({ kind: "charge", flightMs: 600, triggerRange: 6, lowMs: 2500, high: HAWK_HIGH });
+    expect(hawk.stoop ?? hawk.weave ?? hawk.retreat ?? hawk.glide ?? hawk.orbit).toBeUndefined();
     expect(flyHigh("hawk")).toBe(HAWK_HIGH);
     expect(orbitNow(hawk, 7, START)).toEqual({ orbit: ORBIT_RADIUS, turn: 1 });
   });
 
-  test("the bat trades bite damage for healing and keeps its HP and reach", () => {
-    expect(dive("eagle")).toMatchObject({ windupMs: 600, flightMs: 500, gapMs: { min: 3000, max: 4600 }, triggerRange: 7, radius: 1.1, damage: { min: 102, max: 115 }, lowMs: 2500, orbit: 6 });
-    expect(dive("bat")).toMatchObject({ windupMs: 600, gapMs: { min: 2000, max: 3600 }, radius: 1.0, damage: { min: 61, max: 65 } });
+  test("the eagle keeps its stoop and adds a shock wave; the bat bites three times for less, healing; both keep their HP", () => {
+    expect(dive("eagle")).toMatchObject({ windupMs: 600, flightMs: 500, gapMs: { min: 3000, max: 4600 }, triggerRange: 7, radius: 1.1, damage: { min: 102, max: 115 }, lowMs: 2500, orbit: 6, wave: { ms: 250, radius: 2.4 } });
+    expect(dive("bat")).toMatchObject({ windupMs: 600, gapMs: { min: 2200, max: 3800 }, radius: 0.9, damage: { min: 28, max: 31 }, chain: { count: 3, windupMs: 300 }, drains: 1 / 4 });
     // The HP as agreed; MONSTERS grows it with the 17 Dec curve (`monsterHp`).
     expect([MONSTERS_BEFORE.eagle.hp, MONSTERS_BEFORE.bat.hp]).toEqual([2560, 680]);
   });
 
   test("the eagle circles higher than the hawk, then stoops: it holds its height most of the dive and drops steeply at the end", () => {
     const eagle = dive("eagle");
-    const hawk = dive("hawk");
+    // The hawk's old dive, which a room from before 19 Dec still sends and phones still draw: a straight glide down.
+    const hawk = moveSpecOf("hawk", "dive");
+    if (!hawk) throw new Error("expected the hawk's old dive");
     expect(flyHigh("eagle")).toBeGreaterThan(flyHigh("hawk"));
     expect(hawkHeight({ kind: "eagle", aloftSince: 0 }, 5000)).toBe(flyHigh("eagle"));
     const at = (kind: MonsterKind, share: number) => {
@@ -164,14 +168,19 @@ describe("flight paths in room steps", () => {
     const dx = field.fighters.target.x - m.x;
     const dz = field.fighters.target.z - m.z;
     expect(Math.cos(m.heading - Math.atan2(dx, dz))).toBeCloseTo(1, 6);
-    const landing = field.now + dive("bat").flightMs;
-    const retreat = landing + (dive("bat").lowMs ?? 0) + TAKEOFF_MS;
+    // On through its burst of bites to its landing, then the dart out once it takes off again.
+    stepTo(field, field.now + 2000, () => {
+      checkTurn();
+      // Use the longest legal gap so a second burst cannot cut the dart short.
+      if (m.move === null && m.aloftSince === null && m.lowUntil !== undefined) m.nextMoveAt = Math.max(m.nextMoveAt ?? 0, field.now + dive("bat").gapMs.max);
+      last = { ...m };
+    });
+    expect(m.move ?? null).toBeNull();
+    const retreat = (m.lowUntil ?? field.now) + TAKEOFF_MS;
     let fastest = 0;
     stepTo(field, retreat + 650, () => {
-      // Use the longest legal gap so a second dive cannot cut the dart short.
-      if (field.now === landing) m.nextMoveAt = landing + dive("bat").gapMs.max;
       checkTurn();
-      if (field.now >= retreat) {
+      if (field.now >= retreat + STEP_MS) {
         const ratio = Math.hypot(m.x - last.x, m.z - last.z) / step;
         expect(ratio).toBeLessThanOrEqual(1.8 + 1e-9);
         fastest = Math.max(fastest, ratio);
@@ -182,56 +191,129 @@ describe("flight paths in room steps", () => {
     expect(peak * 180 / Math.PI).toBeCloseTo(18, 6);
   });
 
-  test("a vulture banks the opposite way, wider and more slowly than a hawk", () => {
-    const vulture = dive("vulture");
-    const { orbit, turn } = orbitNow(vulture, 7, START);
-    expect(turn).toBe(-1);
-    expect(orbit).toBeGreaterThan(ORBIT_RADIUS);
-    const m = monster("vulture", { x: orbit, z: 0 }, "target", { aloftSince: START - 2000, nextMoveAt: START + 5000 });
-    const field = fieldWith("desert2", m, { x: 0, z: 0 });
-    stepTo(field, START + 500);
-    expect(m.z).toBeGreaterThan(0.5);
-    expect(Math.hypot(m.x - orbit, m.z)).toBeLessThan(MONSTERS.hawk.chaseSpeed * 0.5);
+  // Daniel, 19 Dec 2026 7:18am: "there's like swooping and attacking in a straight line instead of a circle, etc.".
+  test("only the eagle circles: the hawk hangs off to one side, the bat zig-zags back and forth, the vulture glides over in passes", () => {
+    const swept = (kind: MonsterKind, map: PlainsMap, at: { x: number; z: number }, off: number) => {
+      const m = monster(kind, { x: at.x + off, z: at.z }, "target", { aloftSince: START - 2000, nextMoveAt: START + 60_000 });
+      const field = fieldWith(map, m, at);
+      let last = Math.atan2(m.x - at.x, m.z - at.z);
+      let net = 0;
+      stepTo(field, START + 8000, () => {
+        field.fighters.target.x = at.x;
+        field.fighters.target.z = at.z;
+        const angle = Math.atan2(m.x - at.x, m.z - at.z);
+        // Passing right over the fighter flips the bearing by about pi: that is crossing, not going round.
+        const step = Math.atan2(Math.sin(angle - last), Math.cos(angle - last));
+        if (Math.abs(step) < 2) net += step;
+        last = angle;
+      });
+      return Math.abs(net);
+    };
+    // In 8 s the eagle goes a third of the way round, always the same way; the others go back and forth and end up
+    // where they started, give or take.
+    expect(swept("eagle", "mountains2", { x: 0, z: 4.2 }, 6)).toBeGreaterThan(1.5);
+    expect(swept("hawk", "highlands2", { x: 0, z: 0 }, 3)).toBeLessThan(0.1);
+    expect(swept("bat", "ruins1", { x: 0, z: -2 }, ORBIT_RADIUS)).toBeLessThan(0.6);
+    expect(swept("vulture", "desert2", { x: 0, z: 0 }, 3.5)).toBeLessThan(0.6);
   });
 
-  test.each(["hawk", "bat", "eagle", "vulture"] as const)("%s stays within the old client's blend distance on both broadcast phases", (kind) => {
+  // Each attack runs from as far off as the flier starts it, at a fighter who stands still.
+  // On its own map, on open ground with open ground along the way in.
+  const GROUND = { hawk: { map: "highlands2", at: { x: 0, z: 0 }, off: 5.95 }, bat: { map: "ruins1", at: { x: 0, z: -2 }, off: 4.45 }, eagle: { map: "mountains2", at: { x: 0, z: 4.2 }, off: 6 }, vulture: { map: "desert2", at: { x: 0, z: 0 }, off: 6.45 } } as const;
+  const attack = (kind: "hawk" | "bat" | "eagle" | "vulture") => {
     const spec = dive(kind);
-    const from = { x: spec.triggerRange / 2, z: -2 };
-    const to = { x: -from.x, z: -2 };
-    const move = { kind: "dive" as const, at: START, from, to, chases: "target" };
-    const m = monster(kind, from, "target", { move, aloftSince: START - 2000 });
-    const field = fieldWith("ruins1", m, to);
-    const points = [from];
-    stepTo(field, START + spec.windupMs + spec.flightMs, () => {
-      const was = points.at(-2);
-      if (was) expect(Math.hypot(m.x - was.x, m.z - was.z)).toBeLessThan(1.48);
-      points.push({ x: m.x, z: m.z });
-    });
-    expect(m.x).toBeCloseTo(to.x);
-    expect(m.z).toBeCloseTo(to.z);
-    expect(m.lowUntil).toBe(field.now + (spec.lowMs ?? 0));
-    if (kind === "hawk") expect(Math.max(...points.map((p) => p.z))).toBeGreaterThan(to.z + 0.7);
-    if (kind === "eagle") expect(points.slice(-5).every((p) => Math.abs(p.x - to.x) < 0.001)).toBe(true);
-    if (kind === "vulture") expect(Math.min(...points.map((p) => p.x))).toBeCloseTo(to.x - 0.5);
-    if (kind === "bat") expect(hawkHeight({ kind, move }, START + spec.windupMs + 100)).toBeLessThan(0.25 * flyHigh(kind));
-  });
-
-  test.each(["hawk", "bat", "eagle", "vulture"] as const)("%s hits only on landing and applies its own effect", (kind) => {
-    const spec = dive(kind);
-    const from = { x: 2, z: -2 };
-    const to = { x: 0, z: -2 };
-    const move = { kind: "dive" as const, at: START, from, to, chases: "target" };
-    const m = monster(kind, from, "target", { move, hp: 100, aloftSince: START - 2000 });
-    const field = fieldWith("ruins1", m, to);
+    const { map, at, off } = GROUND[kind];
+    const m = monster(kind, { x: at.x + off, z: at.z }, "target", { aloftSince: START - 2000, nextMoveAt: START, hp: 100 });
+    const field = fieldWith(map, m, at);
     const f = field.fighters.target;
-    const hp = f.hp;
-    stepTo(field, START + spec.windupMs + spec.flightMs - STEP_MS);
-    expect(f.hp).toBe(hp);
-    advance(field, field.now + STEP_MS);
-    expect(f.hp).toBeLessThan(hp);
-    expect(m.hp).toBe(kind === "bat" ? 100 + Math.floor((hp - f.hp) / 40) : 100);
-    if (kind === "hawk") expect(f.push?.z).toBeCloseTo(-1);
-    if (kind === "vulture") expect(f.push?.x).toBeCloseTo(1);
+    f.hp = 100_000;
+    const points = [{ x: m.x, z: m.z }];
+    const events: FieldEvent[] = [];
+    while (field.now < START + 6000 && (field.now === START || m.move)) {
+      events.push(...advance(field, field.now + STEP_MS));
+      // The fighter stands still: no knockback carries them out of the next bite.
+      f.x = at.x;
+      f.z = at.z;
+      f.push = null;
+      points.push({ x: m.x, z: m.z });
+    }
+    return { spec, m, f, points, events, hurts: events.filter((e) => e.kind === "hurt" && e.fighter === "target").length };
+  };
+
+  test.each(["hawk", "bat", "eagle", "vulture"] as const)("%s moves under the old phones' 1.5-unit snap in every 100 ms of its attack", (kind) => {
+    const { points, m } = attack(kind);
+    expect(m.move ?? null).toBeNull();
+    for (let i = 2; i < points.length; i++) expect(Math.hypot(points[i].x - points[i - 2].x, points[i].z - points[i - 2].z)).toBeLessThan(1.48);
+  });
+
+  // Daniel, 19 Dec 2026: "for #984, have more different flying patterns and attack patterns based on the monster's
+  // type / wisp is a good example of a different attacking pattern". No two fliers attack the same way.
+  test("every flier attacks its own way: the hawk a lane it strafes, the bat three bites that heal it, the eagle a ring and a wave, the vulture three bones as it glides over", () => {
+    const hawk = attack("hawk");
+    expect(markShape(hawk.spec.kind)).toBe("lane");
+    expect(hawk.hurts).toBe(1);
+    const bat = attack("bat");
+    expect(markShape(bat.spec.kind)).toBe("ring");
+    expect(bat.hurts).toBe(3);
+    expect(bat.m.hp).toBeGreaterThan(100);
+    const eagle = attack("eagle");
+    const landings = eagle.events.filter((e): e is Extract<FieldEvent, { kind: "landed" }> => e.kind === "landed").map((e) => e.radius);
+    expect(landings).toEqual([eagle.spec.radius, eagle.spec.wave?.radius]);
+    expect(eagle.hurts).toBe(1);
+    const vulture = attack("vulture");
+    expect(vulture.spec.kind).toBe("barrage");
+    expect(vulture.hurts).toBe(3);
+    const kinds = new Set([hawk, bat, eagle, vulture].map((a) => `${a.spec.kind}/${a.hurts}/${a.spec.wave ? "wave" : ""}`));
+    expect(kinds.size).toBe(4);
+    expect(new Set([MONSTERS["cave-wisp"].move?.kind, MONSTERS["lamp-moth"].move?.kind])).toEqual(new Set(["throw"]));
+  });
+
+  // A spot on The Metro 2 with `off` units of open ground in a straight line east of it.
+  const metroSpot = (off: number) => {
+    const { start, layout } = PLAINS.metro2;
+    const { minX, maxX } = layout.edges;
+    for (let dz = 0; dz < 12; dz += 0.5) {
+      for (let dx = 0; dx < 8; dx += 0.5) {
+        const at = { x: start.x + dx, z: start.z + dz };
+        if (at.x > minX + 1 && at.x + off < maxX - 1 && clearWay(layout, at, { x: at.x + off, z: at.z })) return at;
+      }
+    }
+    throw new Error("no open ground");
+  };
+
+  test("the lamp moth flutters in over its mark as it winds up, and shakes its dust down from right above it", () => {
+    const spec = MONSTERS["lamp-moth"].move;
+    if (!spec) throw new Error("expected dust");
+    const at = metroSpot(4.5);
+    const m = monster("lamp-moth", { x: at.x + 4.5, z: at.z }, "target", { nextMoveAt: START, restUntil: 0 });
+    const field = fieldWith("metro2", m, at);
+    const f = field.fighters.target;
+    f.hp = 100_000;
+    advance(field, START + STEP_MS);
+    expect(m.move).toMatchObject({ kind: "throw", to: at });
+    stepTo(field, START + STEP_MS + spec.windupMs, () => {
+      f.x = at.x;
+      f.z = at.z;
+    });
+    // At the end of its wind-up it hangs over the ring, so the dust falls from it rather than flying 4.5 units.
+    expect(Math.hypot(m.x - at.x, m.z - at.z)).toBeLessThan(0.3);
+    expect(Math.hypot((m.move?.from.x ?? 99) - at.x, (m.move?.from.z ?? 99) - at.z)).toBeLessThan(0.3);
+    stepTo(field, START + STEP_MS + spec.windupMs + spec.flightMs);
+    expect(f.hp).toBeLessThan(100_000);
+    expect(f.chilledUntil).toBe(field.now + (spec.chillMs ?? 0));
+  });
+
+  test("chasing, the lamp moth jinks off its line every 260 ms, an erratic zig-zag, and still closes in", () => {
+    const at = metroSpot(9);
+    const m = monster("lamp-moth", { x: at.x + 9, z: at.z }, "target", { nextMoveAt: START + 60_000, restUntil: 0 });
+    const field = fieldWith("metro2", m, at);
+    const headings: number[] = [];
+    stepTo(field, START + 2600, () => {
+      if (m.moving) headings.push(m.heading);
+    });
+    const turns = headings.slice(1).filter((h, i) => Math.abs(Math.atan2(Math.sin(h - headings[i]), Math.cos(h - headings[i]))) > 0.25);
+    expect(turns.length).toBeGreaterThanOrEqual(4);
+    expect(Math.hypot(m.x - at.x, m.z - at.z)).toBeLessThan(8);
   });
 
   test("the moth pulses at the same mean pace and dusts a wider patch than the blinking wisp", () => {

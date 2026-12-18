@@ -347,19 +347,33 @@ describe("the eagle dives from much further than the hawk (Daniel, 9 Dec, 5:31pm
     expect(distance(from, field.fighters.target)).toBeGreaterThan(4.5);
   });
 
-  test("from 6 units off it dives to where its target stands and hurts whoever is still in the ring, then stays low", () => {
-    if (!eagle) throw new Error("expected a dive");
+  test("from 6 units off it dives to where its target stands and hurts whoever is still in the ring; its shock wave then throws out whoever stood near, and it stays low", () => {
+    if (!eagle?.wave) throw new Error("expected a dive with a shock wave");
     // Under the spur, where The Mountains 2's road bends round (its middle is rock).
     const at = { x: 0, z: 4.2 };
     const m = monster("eagle", { x: at.x + 6, z: at.z }, "target", { aloftSince: START - 1000, nextMoveAt: START + 100 });
-    const field = fieldWith("mountains2", [{ id: "target", at }, { id: "far", at: { x: at.x - 1.5, z: at.z - 1 } }], [m]);
+    const near = { x: at.x - 1.5, z: at.z - 1 };
+    const field = fieldWith("mountains2", [{ id: "target", at }, { id: "near", at: near }, { id: "clear", at: { x: at.x - 2.6, z: at.z + 0.4 } }], [m]);
     stepTo(field, START + 100);
     expect(m.move).toMatchObject({ kind: "dive", to: at });
     expect(distance(m.move?.from ?? m, at)).toBeGreaterThan(5.5);
-    const events = stepTo(field, START + 100 + eagle.windupMs + eagle.flightMs);
+    const landing = START + 100 + eagle.windupMs + eagle.flightMs;
+    const events = stepTo(field, landing);
     expect(ofKind(events, "landed")).toEqual([{ kind: "landed", monster: 7, move: "dive", x: at.x, z: at.z, radius: eagle.radius }]);
-    expect(field.fighters.target.hp).toBeLessThan(maxHp(LEVEL));
-    expect(field.fighters.far.hp).toBe(maxHp(LEVEL));
+    const hit = field.fighters.target.hp;
+    expect(hit).toBeLessThan(maxHp(LEVEL));
+    expect(field.fighters.near.hp).toBe(maxHp(LEVEL));
+    // Not done yet: it waits on the mark for its wave, low and not taking off.
+    expect(m.move).not.toBeNull();
+    expect(m).toMatchObject({ x: at.x, z: at.z });
+    const wave = stepTo(field, landing + eagle.wave.ms);
+    expect(ofKind(wave, "landed")).toEqual([{ kind: "landed", monster: 7, move: "dive", x: at.x, z: at.z, radius: eagle.wave.radius }]);
+    expect(field.fighters.target.hp).toBe(hit);
+    expect(field.fighters.near.hp).toBeLessThan(maxHp(LEVEL));
+    const push = field.fighters.near.push;
+    expect((push?.x ?? 0) * (near.x - at.x) + (push?.z ?? 0) * (near.z - at.z)).toBeGreaterThan(0);
+    expect(field.fighters.clear.hp).toBe(maxHp(LEVEL));
+    expect(m.move).toBeNull();
     expect(m.lowUntil).toBe(field.now + (eagle.lowMs ?? 0));
   });
 });

@@ -284,6 +284,19 @@ export type MoveSpec = {
   weave?: { depth: number; everyMs: number; lead: number };
   /** A dive's quick retreat (the bat): for `ms` after it takes off again it flies at `pace` times its chase speed. */
   retreat?: { ms: number; pace: number };
+  /**
+   * A dive's shock wave (the eagle): `ms` after it lands, everyone outside its ring but within `radius` of the mark is
+   * hit for `damage` and thrown out from the middle.
+   */
+  wave?: { ms: number; radius: number; damage: { min: number; max: number }; knockback: number };
+  /** Its bites heal it (the bat): by this share of the HP they take. */
+  drains?: number;
+  /** A strafe (the hawk): its lane runs on this far past whoever it aims at, no further than `reach`. */
+  past?: number;
+  /** Between attacks it hangs in the air this far off whoever it chases, instead of circling (the hawk). */
+  hover?: number;
+  /** Between attacks it glides in straight passes over whoever it chases, this far out past them each way (the vulture). */
+  passes?: number;
   /** A charge that bounces (the boulder bug's roll): stopped short by a wall, it turns off it once and rolls on for what is left. */
   bounce?: true;
 };
@@ -345,8 +358,8 @@ export const inCone = (move: Pick<Move, "from" | "to">, spec: Pick<MoveSpec, "re
   const off = Math.abs(((Math.atan2(dx, dz) - aim + 3 * Math.PI) % (2 * Math.PI)) - Math.PI);
   return off <= (spec.cone ?? 0);
 };
-/** One coconut of a barrage: thrown at `at`, landing at `to`. */
-export type Shot = { at: number; to: Spot };
+/** One coconut of a barrage: thrown at `at`, landing at `to`. `from`: where a flier dropped it from (the vulture's bones). */
+export type Shot = { at: number; to: Spot; from?: Spot };
 /**
  * The move a monster is making: started at `at` (its wind-up), from where it stood to where it lands. `shots`: a
  * barrage's coconuts thrown so far. `step`: which charge of a chain this is, from 0. `landed`: (room only) how many of
@@ -508,6 +521,43 @@ export const treePower = (level: number) => (level < TREE_POWER_FROM ? 1 : TREE_
 export const monsterHp = (level: number, hpBefore: number) => Math.round(hpBefore * hitGrowth(level) * treePower(level));
 
 /** Each monster as it was before 17 Dec 2026: `MONSTERS` grows its HP (`monsterHp`). */
+/** How high a hawk circles; other fliers set their own `high`. */
+export const HAWK_HIGH = 2.2;
+/**
+ * Every flier its own flight and its own attack (Daniel, 16 and 19 Dec 2026: "I want all the flying monsters to have
+ * different methods of attack and flying", "wisp is a good example of a different attacking pattern").
+ *
+ * The hawk hangs in the air 3 units off you (no circling), then strafes: a low pass in a straight line through whoever it
+ * chases and 0.6 on past them, hitting everyone it flies through and shoving them out of its path (a lane, not a ring),
+ * and lands there, near enough to hit. At most 8 units in 600 ms keeps each 100 ms snapshot under the 1.5-unit snap of
+ * older phones.
+ */
+const HAWK_STRAFE: MoveSpec = { kind: "charge", windupMs: MOVE_WINDUP_MS, flightMs: 600, gapMs: { min: 2900, max: 4300 }, triggerRange: 6, reach: 8, past: 0.6, radius: 0.75, damage: { min: 58, max: 66 }, knockback: 0.5, lowMs: 2500, high: HAWK_HIGH, hover: 3 };
+/**
+ * The bat flits round you on a zig-zag, turning back every second, then bites in a burst: three quick swoops in a row,
+ * each curving in on an arc from alternate sides to where you stand then and pulling up after, the first with the usual wind-up and the next two with a short one. Each bite heals it by a third of the HP it
+ * takes, shown over it in green.
+ */
+const BAT_FLURRY: MoveSpec = { kind: "dive", windupMs: MOVE_WINDUP_MS, flightMs: 250, gapMs: { min: 2200, max: 3800 }, triggerRange: 4.5, reach: 4.5, radius: 0.9, damage: { min: 28, max: 31 }, knockback: 0.45, lowMs: 1950, high: 1.5, weave: { depth: 0.36, everyMs: 1050, lead: 0.5 }, retreat: { ms: 700, pace: 1.8 }, chain: { count: 3, windupMs: 300 }, drains: 1 / 4 };
+/**
+ * The eagle soars on its wide, high circle, stoops onto its mark and hits the ground so hard a shock wave runs out from
+ * it: whoever stood near the ring, not in it, is caught a moment later and thrown clear.
+ */
+const EAGLE_STOOP: MoveSpec = { kind: "dive", windupMs: MOVE_WINDUP_MS, flightMs: 500, gapMs: { min: 3000, max: 4600 }, triggerRange: 7, reach: 7, radius: 1.1, damage: { min: 102, max: 115 }, knockback: 1.05, lowMs: 2500, orbit: 6, high: 3.2, stoop: true, wave: { ms: 250, radius: 2.4, damage: { min: 44, max: 50 }, knockback: 1.5 } };
+/**
+ * The vulture glides high in long straight passes back and forth over you, and drops bones on you from up there: three,
+ * each at where you stand when it lets go, landing as it glides on. Then it comes down beside the last to pick at it, the time to hit it.
+ */
+const VULTURE_BONES: MoveSpec = { kind: "barrage", windupMs: MOVE_WINDUP_MS, flightMs: 550, gapMs: { min: 2650, max: 4050 }, triggerRange: 6.5, reach: 6.5, radius: 0.95, damage: { min: 41, max: 46 }, knockback: 0.3, shots: { count: 3, everyMs: 450 }, lowMs: 2800, high: 2.7, glide: { radius: 3.5, pace: 0.85 }, passes: 4 };
+/**
+ * The dive each of these fliers made before 19 Dec 2026, which older phones still draw. A room from before then still
+ * sends them, so a phone draws them from here until its room catches up (`moveSpecOf`); the room never makes them.
+ */
+const DIVES_BEFORE: Partial<Record<MonsterKind, MoveSpec>> = {
+  hawk: { kind: "dive", windupMs: MOVE_WINDUP_MS, flightMs: 350, gapMs: { min: 2900, max: 4300 }, triggerRange: 6, reach: 6, radius: 1.0, damage: { min: 60, max: 68 }, knockback: 0.97, lowMs: 2500 },
+  vulture: { kind: "dive", windupMs: MOVE_WINDUP_MS, flightMs: 350, gapMs: { min: 2650, max: 4050 }, triggerRange: 6.5, reach: 6.5, radius: 1.1, damage: { min: 140, max: 157 }, knockback: 1.09, lowMs: 2250, high: 2.7, glide: { radius: 3.5, pace: 0.85 } },
+};
+
 export const MONSTERS_BEFORE: Record<MonsterKind, MonsterSpec> = {
   "green-snail": {
     name: "Green snail",
@@ -717,7 +767,7 @@ export const MONSTERS_BEFORE: Record<MonsterKind, MonsterSpec> = {
     chaseSpeed: WALK_SPEED * 0.85,
     spoil: { id: "hawk-feather", chance: 0.025 },
     gait: "hop",
-    move: { kind: "dive", windupMs: MOVE_WINDUP_MS, flightMs: 350, gapMs: { min: 2900, max: 4300 }, triggerRange: 6, reach: 6, radius: 1.0, damage: { min: 60, max: 68 }, knockback: 0.97, lowMs: 2500 },
+    move: HAWK_STRAFE,
   },
   bull: {
     name: "Bull",
@@ -798,7 +848,7 @@ export const MONSTERS_BEFORE: Record<MonsterKind, MonsterSpec> = {
     chaseSpeed: WALK_SPEED * 0.85,
     spoil: { id: "bat-wing", chance: 0.025 },
     gait: "hop",
-    move: { kind: "dive", windupMs: MOVE_WINDUP_MS, flightMs: 250, gapMs: { min: 2000, max: 3600 }, triggerRange: 4.5, reach: 4.5, radius: 1.0, damage: { min: 61, max: 65 }, knockback: 0.8, lowMs: 1950, high: 1.5, weave: { depth: 0.36, everyMs: 1050, lead: 0.5 }, retreat: { ms: 700, pace: 1.8 } },
+    move: BAT_FLURRY,
   },
   skeleton: {
     name: "Skeleton",
@@ -898,7 +948,7 @@ export const MONSTERS_BEFORE: Record<MonsterKind, MonsterSpec> = {
     chaseSpeed: WALK_SPEED * 0.85,
     spoil: { id: "eagle-talon", chance: 0.025 },
     gait: "hop",
-    move: { kind: "dive", windupMs: MOVE_WINDUP_MS, flightMs: 500, gapMs: { min: 3000, max: 4600 }, triggerRange: 7, reach: 7, radius: 1.1, damage: { min: 102, max: 115 }, knockback: 1.05, lowMs: 2500, orbit: 6, high: 3.2, stoop: true },
+    move: EAGLE_STOOP,
   },
   yeti: {
     name: "Yeti",
@@ -974,7 +1024,7 @@ export const MONSTERS_BEFORE: Record<MonsterKind, MonsterSpec> = {
     chaseSpeed: WALK_SPEED * 0.9,
     spoil: { id: "vulture-talon", chance: 0.025 },
     gait: "hop",
-    move: { kind: "dive", windupMs: MOVE_WINDUP_MS, flightMs: 350, gapMs: { min: 2650, max: 4050 }, triggerRange: 6.5, reach: 6.5, radius: 1.1, damage: { min: 140, max: 157 }, knockback: 1.09, lowMs: 2250, high: 2.7, glide: { radius: 3.5, pace: 0.85 } },
+    move: VULTURE_BONES,
   },
   // The Desert 3's boss: a thrash round itself up close, and from further off it burrows and bursts up under you, or
   // sends sand spouting up all round it. No hit stuns or pushes it.
@@ -1304,15 +1354,15 @@ const movesOf = (kind: MonsterKind): readonly MoveSpec[] => MONSTERS[kind].moves
 /** The spec of the move a monster is making, found by the move's kind: the Crystal Spider's lights out too, which it never picks. */
 export const moveSpecOf = (kind: MonsterKind, moveKind: MoveKind): MoveSpec | undefined => {
   const lightsOut = MONSTERS[kind].lightsOut;
-  return movesOf(kind).find((spec) => spec.kind === moveKind) ?? (lightsOut ? [lightsOut.screech, lightsOut.drop].find((spec) => spec.kind === moveKind) : undefined);
+  return movesOf(kind).find((spec) => spec.kind === moveKind) ?? (lightsOut ? [lightsOut.screech, lightsOut.drop].find((spec) => spec.kind === moveKind) : undefined) ?? (moveKind === "dive" ? DIVES_BEFORE[kind] : undefined);
 };
 /** A move's wind-up: a chain's later steps have their own, shorter one. */
 export const windupOf = (spec: Pick<MoveSpec, "windupMs" | "chain">, move: Pick<Move, "step">) => ((move.step ?? 0) > 0 && spec.chain ? spec.chain.windupMs : spec.windupMs);
 /** When a barrage's `n`th coconut (from 0) is thrown. */
 export const shotAt = (spec: Pick<MoveSpec, "windupMs" | "shots">, move: Pick<Move, "at">, n: number) => move.at + spec.windupMs + n * (spec.shots?.everyMs ?? 0);
 /** How long a move lasts from the start of its wind-up to its last landing. */
-export const moveLasts = (spec: Pick<MoveSpec, "windupMs" | "flightMs" | "chain" | "shots">, move: Pick<Move, "step">) =>
-  windupOf(spec, move) + (spec.shots ? (spec.shots.count - 1) * spec.shots.everyMs : 0) + spec.flightMs;
+export const moveLasts = (spec: Pick<MoveSpec, "windupMs" | "flightMs" | "chain" | "shots" | "wave">, move: Pick<Move, "step">) =>
+  windupOf(spec, move) + (spec.shots ? (spec.shots.count - 1) * spec.shots.everyMs : 0) + spec.flightMs + (spec.wave?.ms ?? 0);
 /**
  * A star's rings: `rays.count` rays from where the monster stands, the first toward whoever it threw at (`move.to`),
  * a ring at each of `rays.at` units along each. Rings off the map or on a block are left out.
@@ -1338,8 +1388,8 @@ export const stompWindupOf = (kind: MonsterKind, again: boolean | undefined) => 
   return again && stomp?.again ? stomp.again.windupMs : (stomp?.windupMs ?? STOMP_WINDUP_MS);
 };
 
-/** `upgrades` has no version: a phone says so itself in its hello, and the room asks that (docs/adr/0026). */
-export type PlainsCapability = MonsterKind | "class-weapons" | "class-skills" | "quest-claim" | "party" | "chat" | "upgrades" | "top-hp";
+/** `upgrades` and `flyers` have no version: a phone says so itself in its hello, and the room asks that (docs/adr/0026). */
+export type PlainsCapability = MonsterKind | "class-weapons" | "class-skills" | "quest-claim" | "party" | "chat" | "upgrades" | "top-hp" | "flyers";
 
 export const CHAT_MIN_APP_VERSION = "2.16.20";
 
@@ -2468,6 +2518,10 @@ export type Fighter = {
   z: number;
   heading: number;
   walking: boolean;
+  /** (room only) Which way they last stepped while walking: lock-on can turn `heading` to face something else. */
+  strideHeading?: number;
+  /** (room only) Their phone is from before 19 Dec 2026 and draws only the fliers' old dives (`newFlierMove`). */
+  flyersBefore?: true;
   level: number;
   exp: number;
   hp: number;
@@ -2605,6 +2659,10 @@ export type Monster = {
   move?: Move | null;
   nextMoveAt?: number;
   aloftSince?: number | null;
+  /** The HP the bat's last bites drained (`drainFrom`): `hp` in all, from whom, the last at `at`. */
+  drained?: { at: number; hp: number; from: string[] };
+  /** (room only) Which end of its pass the vulture is gliding to (`glidePast`). */
+  passSide?: 1 | -1;
   lowUntil?: number;
   trampled?: string[];
   /** Until when a Pinning Shot holds it where it is: it can't walk, chase, be knocked back or start a move, but still hurts whoever touches it. */
@@ -3499,8 +3557,8 @@ const endDive = (field: Field, m: Monster, gap: Gap) => {
 export const removeFighter = (field: Field, id: string) => {
   delete field.fighters[id];
   for (const m of field.monsters) {
-    const dive = MONSTERS[m.kind].move;
-    if (dive?.kind === "dive" && m.move?.chases === id) endDive(field, m, dive.gapMs);
+    const dive = flightOf(m.kind);
+    if (dive && m.move?.chases === id) endDive(field, m, dive.gapMs);
     if (m.chasing === id) stopChasing(m);
   }
 };
@@ -5637,13 +5695,22 @@ const toSegment = (p: Spot, a: Spot, b: Spot) => {
 export const inMoveMark = (move: Pick<Move, "kind" | "from" | "to">, radius: number, p: Spot) =>
   markShape(move.kind) === "lane" ? toSegment(p, move.from, move.to) <= radius : Math.hypot(p.x - move.to.x, p.z - move.to.z) <= radius;
 
-const hurtByMove = (field: Field, f: Fighter, m: Monster) => !(f.dead || f.away || field.now < f.guardUntil || piercing(field, f) || isSafe(f, field.now) || !fightsWith(f, m));
+/**
+ * Whether a flier's move is one it makes since 19 Dec 2026: the hawk's strafe, the vulture's bones, the bat's later
+ * bites and the eagle's shock wave (`WAVE_MOVE`). A phone from before draws none of them.
+ */
+export const newFlierMove = (kind: MonsterKind, move: Pick<Move, "kind" | "step">) => flightOf(kind) !== undefined && (move.kind !== "dive" || (move.step ?? 0) > 0);
+/** Stands for the eagle's shock wave in `newFlierMove`. */
+const WAVE_MOVE: Pick<Move, "kind" | "step"> = { kind: "dive", step: 1 };
+/** Whether `f` can be hurt by `m`'s move: nobody is hurt by what their phone can't draw (`flyersBefore`). */
+const hurtByMove = (field: Field, f: Fighter, m: Monster, move: Pick<Move, "kind" | "step">, pastGuard = false) =>
+  !(f.dead || f.away || (!pastGuard && field.now < f.guardUntil) || piercing(field, f) || isSafe(f, field.now) || !fightsWith(f, m) || (f.flyersBefore === true && newFlierMove(m.kind, move)));
 
 const trample = (field: Field, m: Monster, from: Spot, move: Move, spec: MoveSpec, events: FieldEvent[]) => {
   const trampled = m.trampled ?? [];
   m.trampled = trampled;
   for (const f of Object.values(field.fighters)) {
-    if (trampled.includes(f.id) || !hurtByMove(field, f, m) || toSegment(f, from, m) > spec.radius) continue;
+    if (trampled.includes(f.id) || !hurtByMove(field, f, m, move) || toSegment(f, from, m) > spec.radius) continue;
     trampled.push(f.id);
     hurtWith(field, f, m, moveRoll(f, m, spec.damage), spec.knockback, events, nearestOn(f, move.from, move.to, false), m.heading + Math.PI / 2);
   }
@@ -5667,10 +5734,10 @@ const restAfterMove = (field: Field, m: Monster, gap: Gap) => {
 };
 
 /** Hits whoever is in a ring at `at` that a move landed in, knocking them out from its middle. */
-const ringLands = (field: Field, m: Monster, spec: MoveSpec, at: Spot, hit: Set<string>, events: FieldEvent[]) => {
+const ringLands = (field: Field, m: Monster, spec: MoveSpec, at: Spot, hit: Set<string>, events: FieldEvent[], pastGuard: (f: Fighter) => boolean = () => false) => {
   events.push({ kind: "landed", monster: m.id, move: spec.kind, x: at.x, z: at.z, radius: spec.radius });
   for (const f of Object.values(field.fighters)) {
-    if (hit.has(f.id) || !hurtByMove(field, f, m) || Math.hypot(f.x - at.x, f.z - at.z) > spec.radius) continue;
+    if (hit.has(f.id) || !hurtByMove(field, f, m, spec, pastGuard(f)) || Math.hypot(f.x - at.x, f.z - at.z) > spec.radius) continue;
     hit.add(f.id);
     hurtWith(field, f, m, moveRoll(f, m, spec.damage), spec.knockback, events, at);
   }
@@ -5681,21 +5748,27 @@ const ringLands = (field: Field, m: Monster, spec: MoveSpec, at: Spot, hit: Set<
  * where whoever it chases stands as it throws (where the last went, if they're gone), each landing `flightMs` later.
  */
 const stepBarrage = (field: Field, m: Monster, move: Move, spec: MoveSpec, events: FieldEvent[]) => {
-  m.moving = false;
+  // A flier (the vulture) glides on round its circle as it drops its bones (`circle`), each from where it is then.
+  const flier = flightOf(m.kind) === spec;
+  if (!flier) m.moving = false;
   const count = spec.shots?.count ?? 1;
   const shots = (move.shots ??= []);
   const target = field.fighters[move.chases ?? ""];
   while (shots.length < count && field.now >= shotAt(spec, move, shots.length)) {
     const aim = target && !target.dead ? inBounds({ x: target.x, z: target.z }, field.map) : (shots.at(-1)?.to ?? move.to);
-    shots.push({ at: shotAt(spec, move, shots.length), to: aim });
-    m.heading = headingTo(m, aim, m.heading);
+    shots.push({ at: shotAt(spec, move, shots.length), to: aim, ...(flier ? { from: { x: m.x, z: m.z } } : {}) });
+    if (!flier) m.heading = headingTo(m, aim, m.heading);
   }
   move.landed ??= 0;
   while (move.landed < shots.length && field.now >= shots[move.landed].at + spec.flightMs) {
-    ringLands(field, m, spec, shots[move.landed].to, new Set(), events);
+    // The vulture's bones are one attack: the guard an earlier bone of it left doesn't stop the next.
+    const earlier = shots.slice(0, move.landed).map((shot) => shot.at + spec.flightMs);
+    ringLands(field, m, spec, shots[move.landed].to, new Set(), events, (f) => flier && f.hurtAt !== null && earlier.includes(f.hurtAt));
     move.landed += 1;
   }
-  if (move.landed >= count) restAfterMove(field, m, spec.gapMs);
+  if (move.landed < count) return;
+  restAfterMove(field, m, spec.gapMs);
+  if (flier) landFlier(field, m, spec);
 };
 
 /** An avalanche's boulders, `share` of the way down the field: each hits whoever is in its lane where it rolls, once. */
@@ -5704,24 +5777,19 @@ const rollBoulders = (field: Field, m: Monster, move: Move, spec: MoveSpec, shar
   const trampled = (m.trampled ??= []);
   for (const lane of avalancheLanes(spec, move, field.map)) {
     for (const f of Object.values(field.fighters)) {
-      if (trampled.includes(f.id) || !hurtByMove(field, f, m) || !onItsGround(field, m, f) || Math.abs(f.x - lane) > spec.radius || Math.abs(f.z - z) > BOULDER_RADIUS) continue;
+      if (trampled.includes(f.id) || !hurtByMove(field, f, m, move) || !onItsGround(field, m, f) || Math.abs(f.x - lane) > spec.radius || Math.abs(f.z - z) > BOULDER_RADIUS) continue;
       trampled.push(f.id);
       hurtWith(field, f, m, moveRoll(f, m, spec.damage), spec.knockback, events, { x: lane, z: z - 1 }, 0);
     }
   }
 };
 
-/** The mark and the server agree on the direction of a wing swipe or talon pull. */
-export const divePush = (kind: MonsterKind, move: Pick<Move, "from" | "to">) => {
-  if (kind !== "hawk" && kind !== "vulture") return null;
-  const d = facing(headingTo(move.from, move.to, 0));
-  if (kind === "hawk") return { x: -d.z, z: d.x };
-  return { x: -d.x, z: -d.z };
-};
+/** How far off the straight line a bat's swoop bows, at its middle. */
+const SWOOP_BOW = 0.8;
 
 // The mark stays put throughout. Approach during the warning so even a max-range strike moves
 // less than the old phone's snap threshold (1.5 units in a 100 ms broadcast interval).
-const diveAt = (kind: MonsterKind, move: Move, left: number, map: PlainsMap) => {
+const diveAt = (kind: MonsterKind, move: Move, left: number) => {
   const dx = move.to.x - move.from.x;
   const dz = move.to.z - move.from.z;
   const distance = Math.hypot(dx, dz);
@@ -5732,23 +5800,43 @@ const diveAt = (kind: MonsterKind, move: Move, left: number, map: PlainsMap) => 
     return along(clamp(1 - (left - 200) / 600, 0, 1));
   }
   if (kind === "bat") {
-    // Drop low and dart through the middle of the bite. Stretch only long approaches.
+    // A swoop: it curves in on an arc to the bite, from one side and then the other in a burst, and pulls up after it.
+    // Stretch only long approaches.
     const t = Math.max(0, 1 - left / Math.max(250, distance * 105));
-    return along(t ** 2 * (3 - 2 * t));
+    const u = t ** 2 * (3 - 2 * t);
+    const at = along(u);
+    if (distance < 1e-6) return at;
+    const bow = SWOOP_BOW * Math.min(1, distance / 2) * Math.sin(Math.PI * u) * ((move.step ?? 0) % 2 === 0 ? 1 : -1);
+    return { x: at.x - (dz / distance) * bow, z: at.z + (dx / distance) * bow };
   }
-  if (kind === "vulture") {
-    // Overshoot the victim by half a unit, then rake back to the mark.
-    if (distance < 1e-6) return move.to;
-    const past = Math.min(0.5, distance / 2);
-    const share = left < 100 ? 1 + past * left / (100 * distance) : Math.max(0, 1 - (left - 100) / 550) * (1 + past / distance);
-    return inMap(along(share), map);
+  return along(Math.max(0, 1 - left / 500));
+};
+
+/** HP a bite drained shows over the bat (`drained`) this long after its last bite. */
+export const DRAIN_SHOWN_MS = 800;
+/** A bite heals the bat by `share` of the HP it took (after shields), up to its full HP, shown over it for a moment. */
+const drainFrom = (field: Field, m: Monster, f: Fighter, taken: number, share: number) => {
+  const healed = Math.min(MONSTERS[m.kind].hp - m.hp, Math.floor(taken * share));
+  if (healed <= 0) return;
+  m.hp += healed;
+  const showing = m.drained && field.now - m.drained.at < DRAIN_SHOWN_MS ? m.drained : undefined;
+  m.drained = { at: field.now, hp: (showing?.hp ?? 0) + healed, from: [...new Set([...(showing?.from ?? []), f.id])] };
+};
+
+/** Lands a flier after its attack: on the ground (if it isn't over a block) and low enough to hit for `lowMs`. */
+const landFlier = (field: Field, m: Monster, spec: MoveSpec) => {
+  m.aloftSince = null;
+  m.lowUntil = field.now + (spec.lowMs ?? 0);
+};
+
+/** The eagle's shock wave: whoever is outside its ring but within `wave.radius` of the mark, thrown out from the middle. */
+const waveLands = (field: Field, m: Monster, move: Move, wave: NonNullable<MoveSpec["wave"]>, inner: number, events: FieldEvent[]) => {
+  events.push({ kind: "landed", monster: m.id, move: move.kind, x: move.to.x, z: move.to.z, radius: wave.radius });
+  for (const f of Object.values(field.fighters)) {
+    const off = Math.hypot(f.x - move.to.x, f.z - move.to.z);
+    if (off <= inner || off > wave.radius || !hurtByMove(field, f, m, WAVE_MOVE)) continue;
+    hurtWith(field, f, m, moveRoll(f, m, wave.damage), wave.knockback, events, move.to);
   }
-  // Bank outside the ring and sweep sideways through its centre.
-  const t = Math.max(0, 1 - left / 500);
-  const at = along(t);
-  const push = divePush(kind, move);
-  const bank = Math.min(0.85, distance / 2) * Math.sin(Math.PI * t);
-  return push ? inMap({ x: at.x - push.x * bank, z: at.z - push.z * bank }, map) : at;
 };
 
 /** The move's wind-up and flight: a lunge carries the monster along its lane; whoever is in the mark when it lands is hit. */
@@ -5762,13 +5850,21 @@ const stepMove = (field: Field, m: Monster, move: Move, spec: MoveSpec, events: 
   if (spec.kind !== "throw") m.moving = false;
   else if (field.now <= flyFrom) move.from = { x: m.x, z: m.z };
   if (spec.kind === "dive") {
-    Object.assign(m, diveAt(m.kind, move, flyFrom + spec.flightMs - field.now, field.map));
+    Object.assign(m, diveAt(m.kind, move, flyFrom + spec.flightMs - field.now));
   } else if (runs && field.now >= flyFrom) {
     const was = { x: m.x, z: m.z };
     const t = Math.min(1, (field.now - flyFrom) / spec.flightMs);
     m.x = move.from.x + (move.to.x - move.from.x) * t;
     m.z = move.from.z + (move.to.z - move.from.z) * t;
     if (spec.kind === "charge") trample(field, m, was, move, spec, events);
+  }
+  // The eagle hit its ring as it landed (`landed`); its shock wave runs out `wave.ms` later, and then it is done.
+  if (spec.wave && move.landed === 1) {
+    if (field.now < flyFrom + spec.flightMs + spec.wave.ms) return;
+    waveLands(field, m, move, spec.wave, spec.radius, events);
+    restAfterMove(field, m, spec.gapMs);
+    landFlier(field, m, spec);
+    return;
   }
   if (spec.kind === "avalanche" && field.now >= flyFrom) rollBoulders(field, m, move, spec, (field.now - flyFrom) / spec.flightMs, events);
   if (field.now < flyFrom + spec.flightMs) return;
@@ -5781,7 +5877,7 @@ const stepMove = (field: Field, m: Monster, move: Move, spec: MoveSpec, events: 
     restAfterMove(field, m, spec.gapMs);
     events.push({ kind: "landed", monster: m.id, move: spec.kind, x: move.to.x, z: move.to.z, radius: spec.reach });
     for (const f of Object.values(field.fighters)) {
-      if (!hurtByMove(field, f, m) || !onItsGround(field, m, f) || !inCone(move, spec, f)) continue;
+      if (!hurtByMove(field, f, m, move) || !onItsGround(field, m, f) || !inCone(move, spec, f)) continue;
       hurtWith(field, f, m, moveRoll(f, m, spec.damage), spec.knockback, events, move.from);
       if (spec.chillMs !== undefined && !f.dead) f.chilledUntil = field.now + spec.chillMs;
     }
@@ -5797,8 +5893,11 @@ const stepMove = (field: Field, m: Monster, move: Move, spec: MoveSpec, events: 
     lightsOut(field, m, events);
     return;
   }
-  restAfterMove(field, m, spec.gapMs);
+  if (spec.wave) move.landed = 1;
+  else restAfterMove(field, m, spec.gapMs);
   events.push({ kind: "landed", monster: m.id, move: spec.kind, x: move.to.x, z: move.to.z, radius: spec.radius });
+  // The hawk touches down at the far end of its strafe.
+  if (spec === flightOf(m.kind) && spec.kind === "charge") landFlier(field, m, spec);
   if (spec.kind === "charge") {
     m.trampled = [];
     // A chain's next charge, aimed again at whoever it chases, straight after with its own short wind-up.
@@ -5817,10 +5916,11 @@ const stepMove = (field: Field, m: Monster, move: Move, spec: MoveSpec, events: 
     m.stunUntil = Math.max(m.stunUntil, field.now + (spec.recoverMs ?? 0));
     return;
   }
-  if (spec.kind === "dive") {
-    m.aloftSince = null;
-    m.lowUntil = field.now + (spec.lowMs ?? 0);
-  }
+  // The bat's burst: its next bite straight after, at where whoever it chases stands now, while they're in reach.
+  const step = (move.step ?? 0) + 1;
+  const chased = field.fighters[move.chases ?? ""];
+  const bitesOn = spec.kind === "dive" && spec.chain !== undefined && step < spec.chain.count && chased !== undefined && !chased.dead && fightsWith(chased, m) && Math.hypot(chased.x - m.x, chased.z - m.z) <= spec.reach;
+  if (spec.kind === "dive" && !spec.wave && !bitesOn) landFlier(field, m, spec);
   // The wisp slips away after the ember lands. The regular blink step respects pins, stuns and walls.
   if (m.kind === "cave-wisp") m.nextBlinkAt = field.now;
   // Down off the roof where the Crystal Spider dropped.
@@ -5836,18 +5936,25 @@ const stepMove = (field: Field, m: Monster, move: Move, spec: MoveSpec, events: 
   // The Runaway Engine's coal lands on nobody east of its barrier, wherever it lands (CodeRabbit on #985).
   const concourse = MONSTERS[m.kind].engine ? PLAINS[field.map].engine?.concourse : undefined;
   for (const f of Object.values(field.fighters)) {
-    if (!hurtByMove(field, f, m) || !inMoveMark(move, spec.radius, f) || (concourse && inBox(concourse, f))) continue;
-    const push = spec.kind === "dive" ? divePush(m.kind, move) : null;
+    // A burst is one attack in three bites: the guard its last bite left (in the step this bite began) doesn't stop the next.
+    const burst = spec.chain !== undefined && spec.kind === "dive" && (move.step ?? 0) > 0 && f.hurtAt === move.at;
+    if (!hurtByMove(field, f, m, move, burst) || !inMoveMark(move, spec.radius, f) || (concourse && inBox(concourse, f))) continue;
     const before = f.hp;
-    hurtWith(field, f, m, moveRoll(f, m, spec.damage), spec.knockback, events, push ? { x: f.x - push.x, z: f.z - push.z } : m);
-    // A bite restores a fortieth of the HP actually lost, after shields and capped at the bat's full HP.
-    if (m.kind === "bat") m.hp = Math.min(MONSTERS.bat.hp, m.hp + Math.floor((before - f.hp) / 40));
+    hurtWith(field, f, m, moveRoll(f, m, spec.damage), spec.knockback, events);
+    if (spec.drains !== undefined) drainFrom(field, m, f, before - f.hp, spec.drains);
     // A web (the spiderling's, the Crystal Spider's) slows whoever it catches, as the Great Yeti's breath does.
     if (spec.chillMs !== undefined && !f.dead) {
       const fringe = m.kind === "lamp-moth" && !inMoveMark(move, MOTH_DUST_CORE, f);
       f.chilledUntil = Math.max(f.chilledUntil ?? 0, field.now + (fringe ? 1000 : spec.chillMs));
     }
   }
+  if (!bitesOn) return;
+  if (chased.dead) {
+    landFlier(field, m, spec);
+    return;
+  }
+  startMove(field, m, spec, chased, step);
+  if (m.move) m.move.chases = chased.id;
 };
 
 /**
@@ -5974,8 +6081,9 @@ const bounceOff = (field: Field, m: Monster, move: Move, spec: MoveSpec) => {
 const startMove = (field: Field, m: Monster, spec: MoveSpec, target: Spot & { id?: string }, step = 0) => {
   // The wisp reads a stride once. Its marked spark never tracks the walker after wind-up begins.
   const walker = m.kind === "cave-wisp" && target.id ? field.fighters[target.id] : undefined;
-  if (walker?.walking) {
-    const lead = { x: walker.x + 0.9 * Math.sin(walker.heading), z: walker.z + 0.9 * Math.cos(walker.heading) };
+  // Along the way they last stepped, not the way they face: lock-on turns a strafing fighter to face what they fight.
+  if (walker?.walking && walker.strideHeading !== undefined) {
+    const lead = { x: walker.x + 0.9 * Math.sin(walker.strideHeading), z: walker.z + 0.9 * Math.cos(walker.strideHeading) };
     if (Math.hypot(lead.x - m.x, lead.z - m.z) <= spec.reach && clearWay(PLAINS[field.map].layout, walker, lead)) target = lead;
   }
   const dx = target.x - m.x;
@@ -5986,7 +6094,8 @@ const startMove = (field: Field, m: Monster, spec: MoveSpec, target: Spot & { id
   const keep = keepOf(field, m);
   const ux = dx / distance;
   const uz = dz / distance;
-  const reach = runs ? Math.min(reachInBox(m, ux, uz, spec.reach, keep ?? edgesOf(field.map)), reachPastTrees(m, ux, uz, spec.reach, field.map), reachPastBlocks(PLAINS[field.map].layout, m, ux, uz, spec.reach)) : 0;
+  const lane = spec.past === undefined ? spec.reach : Math.min(spec.reach, distance + spec.past);
+  const reach = runs ? Math.min(reachInBox(m, ux, uz, lane, keep ?? edgesOf(field.map)), reachPastTrees(m, ux, uz, spec.reach, field.map), reachPastBlocks(PLAINS[field.map].layout, m, ux, uz, spec.reach)) : 0;
   const to = spec.kind === "breath" ? { x: m.x + (dx / distance) * spec.reach, z: m.z + (dz / distance) * spec.reach } : runs ? inBounds({ x: m.x + (dx / distance) * reach, z: m.z + (dz / distance) * reach }, field.map) : inBounds(spec.kind === "burrow" ? inKeep(keep, target) : { x: target.x, z: target.z }, field.map);
   m.move = { kind: spec.kind, at: field.now, from: { x: m.x, z: m.z }, to, ...(step > 0 ? { step } : {}), ...(spec.kind === "barrage" && target.id !== undefined ? { chases: target.id } : {}) };
   m.moving = false;
@@ -6013,27 +6122,47 @@ const roofHeight = (m: Pick<Monster, "aloftSince" | "move">, spec: LightsOutSpec
 };
 /** How long a bird takes to get off the ground and fly out to `orbit` from whoever it circles. */
 export const climbMs = (kind: MonsterKind, orbit: number) => TAKEOFF_MS + (orbit / MONSTERS[kind].chaseSpeed) * 1000;
-export const HAWK_HIGH = 2.2;
 export const ORBIT_RADIUS = 2.4;
 const ORBIT_LEAD = 0.8;
 
 /** A War Cry still holds this monster on its Warrior: it doesn't give up the chase however far they get. */
 const tauntHolds = (field: Field, m: Monster) => m.taunt !== undefined && field.now < m.taunt.until && field.fighters[m.taunt.fighter]?.dead === false && m.chasing === m.taunt.fighter;
 
+/** A flier's move (the hawk, the bat, the eagle, the vulture): the one it circles and attacks with, high in the air. */
+export const flightOf = (kind: MonsterKind): MoveSpec | undefined => {
+  const spec = MONSTERS[kind].move;
+  return spec !== undefined && (spec.kind === "dive" || spec.high !== undefined) ? spec : undefined;
+};
+
 /** How high a flier circles: its own `high`, else HAWK_HIGH; 0 for anything that doesn't fly. */
 export const flyHigh = (kind: MonsterKind) => {
-  const spec = MONSTERS[kind].move;
-  return spec?.kind === "dive" ? (spec.high ?? HAWK_HIGH) : 0;
+  const spec = flightOf(kind);
+  return spec ? (spec.high ?? HAWK_HIGH) : 0;
 };
+
+/** How low a hawk skims on its strafing pass. */
+export const STRAFE_SKIM = 0.4;
+/** How high a bat hops up between the bites of its burst. */
+const NIP_HOP = 0.6;
+const share01 = (n: number) => Math.max(0, Math.min(1, n));
 
 export const hawkHeight = (m: Pick<Monster, "kind" | "aloftSince" | "move">, now: number) => {
   const lightsOut = MONSTERS[m.kind].lightsOut;
   if (lightsOut) return roofHeight(m, lightsOut, now);
-  const spec = MONSTERS[m.kind].move;
-  if (spec?.kind !== "dive") return 0;
-  const high = spec.high ?? HAWK_HIGH;
-  if (m.move) {
-    const flown = Math.max(0, Math.min(1, (now - m.move.at - spec.windupMs) / spec.flightMs));
+  const flight = flightOf(m.kind);
+  if (!flight) return 0;
+  const high = flight.high ?? HAWK_HIGH;
+  // The move's own spec: a room from before 19 Dec still sends the hawk's and the vulture's old dive (DIVES_BEFORE).
+  const spec = m.move ? moveSpecOf(m.kind, m.move.kind) : undefined;
+  if (m.move && spec) {
+    const wound = share01((now - m.move.at) / windupOf(spec, m.move));
+    const flown = share01((now - m.move.at - windupOf(spec, m.move)) / spec.flightMs);
+    // A strafe: it sinks to skimming height as it winds up, skims through and touches down at the far end.
+    if (spec.kind === "charge") return flown > 0 ? STRAFE_SKIM * (1 - flown ** 4) : high - (high - STRAFE_SKIM) * wound * wound;
+    // Bones: it holds its height until it lets the last go, then glides down after it.
+    if (spec.kind === "barrage" && spec.shots) return high * (1 - share01((now - shotAt(spec, m.move, spec.shots.count - 1)) / spec.flightMs)) ** 2;
+    // The bat's later bites: a little hop up off the last one, and down again.
+    if (spec.weave && (m.move.step ?? 0) > 0) return flown > 0 ? NIP_HOP * (1 - flown) ** 3 : NIP_HOP * share01(wound * 2);
     // A bat folds low early and skims in. A vulture settles gradually while braking.
     if (spec.weave) return high * (1 - flown) ** 3;
     if (spec.glide) return high * (1 - flown) ** 2;
@@ -6117,6 +6246,23 @@ const flies = (field: Field, m: Monster, spec: MoveSpec, target: Fighter | undef
     if (m.move) m.move.chases = target.id;
     return true;
   }
+  circle(field, m, spec, target, dt);
+  return true;
+};
+
+/** One step of a flier's circle round whoever it chases: its own orbit, pace and way round (`orbitNow`). */
+const circle = (field: Field, m: Monster, spec: MoveSpec, target: Spot, dt: number) => {
+  const now = field.now;
+  // Daniel, 19 Dec 2026 7:18am: "there's like swooping and attacking in a straight line instead of a circle, etc.".
+  // Only the eagle circles. The hawk hangs in the air off to one side of you, the vulture glides back and forth over you.
+  if (spec.hover !== undefined) {
+    hover(field, m, spec.hover, target, MONSTERS[m.kind].chaseSpeed * dt);
+    return;
+  }
+  if (spec.passes !== undefined) {
+    glidePast(field, m, spec.passes, target, MONSTERS[m.kind].chaseSpeed * (spec.glide?.pace ?? 1) * dt);
+    return;
+  }
   const retreating = spec.retreat !== undefined && now - (m.aloftSince ?? now) < TAKEOFF_MS + spec.retreat.ms;
   const speed = MONSTERS[m.kind].chaseSpeed * (retreating && spec.retreat ? spec.retreat.pace : spec.glide?.pace ?? 1);
   const { orbit, turn } = orbitNow(spec, m.id, now);
@@ -6131,7 +6277,33 @@ const flies = (field: Field, m: Monster, spec: MoveSpec, target: Fighter | undef
     const heading = batHeading(m, aroundTrees(m, spot, field.map), dt);
     moveToward(m, { x: m.x + Math.sin(heading), z: m.z + Math.cos(heading) }, speed * dt, field.map, true);
   } else walkRound(m, spot, speed * dt, field.map, true);
-  return true;
+};
+
+/**
+ * The hawk hangs in the air `off` from whoever it chases, on the side it is on, and keeps there as they move: no
+ * circling, only the slow drift a hovering kestrel makes, until it strafes.
+ */
+const hover = (field: Field, m: Monster, off: number, target: Spot, step: number) => {
+  const away = Math.hypot(m.x - target.x, m.z - target.z);
+  const out = away > 1e-6 ? { x: (m.x - target.x) / away, z: (m.z - target.z) / away } : facing(m.heading);
+  const spot = inBounds({ x: target.x + out.x * off, z: target.z + out.z * off }, field.map);
+  m.moving = Math.hypot(spot.x - m.x, spot.z - m.z) > 0.05;
+  if (m.moving) walkRound(m, spot, step, field.map, true);
+  // It keeps its eye on its prey, whichever way it drifts.
+  m.heading = headingTo(m, target, m.heading);
+};
+
+/**
+ * The vulture glides in long straight passes over whoever it chases, `half` out past them each way along its own line
+ * (from its id), turning back at each end: back and forth overhead rather than round and round.
+ */
+const glidePast = (field: Field, m: Monster, half: number, target: Spot, step: number) => {
+  const axis = m.id * 2.4;
+  const side = (m.passSide ??= 1);
+  const end = inBounds({ x: target.x + Math.sin(axis) * half * side, z: target.z + Math.cos(axis) * half * side }, field.map);
+  if (Math.hypot(end.x - m.x, end.z - m.z) < 0.6) m.passSide = side === 1 ? -1 : 1;
+  m.moving = true;
+  walkRound(m, end, step, field.map, true);
 };
 
 /**
@@ -6178,6 +6350,50 @@ const pickMove = (m: Monster, target: Spot, distance: number, now: number, map: 
   return can[Math.min(can.length - 1, Math.floor(hashShare(`pick:${m.id}:${now}`) * can.length))];
 };
 
+/** How far from its last bone the vulture lands, toward where it let it go. */
+const BESIDE_BONE = 0.5;
+/** The vulture's last bone is falling: it glides down after it, to land beside it as it lands. */
+const settleBy = (field: Field, m: Monster, move: Move, spec: MoveSpec, dt: number) => {
+  const last = move.shots?.at(-1);
+  if (!last || move.shots?.length !== spec.shots?.count || field.now < m.stunUntil || pinned(m, field.now)) return;
+  const from = last.from ?? m;
+  const off = Math.hypot(from.x - last.to.x, from.z - last.to.z);
+  const beside = off > BESIDE_BONE ? { x: last.to.x + ((from.x - last.to.x) * BESIDE_BONE) / off, z: last.to.z + ((from.z - last.to.z) * BESIDE_BONE) / off } : from;
+  const left = Math.max(STEP_MS, last.at + spec.flightMs - field.now);
+  const distance = Math.hypot(beside.x - m.x, beside.z - m.z);
+  m.moving = distance > 0.05;
+  if (m.moving) moveToward(m, inBounds(beside, field.map), (distance * dt * 1000) / left, field.map, true);
+};
+
+/** How often a lamp moth's flight jinks to a new angle, and how far off its way it can jink. */
+const FLIT_MS = 260;
+const FLIT_ANGLE = 0.75;
+/**
+ * Where a fluttering flier (the lamp moth) heads to get to `to`: off at an angle that jinks every FLIT_MS, so it comes
+ * at you in an erratic zig-zag (the bat's is a steady, controlled circle). From its id and the time, so nothing is stored.
+ */
+const flitToward = (m: Monster, to: Spot, now: number): Spot => {
+  if (MONSTERS[m.kind].gait !== "flutter") return to;
+  // The changing part first: FNV barely moves for a change in the last character alone.
+  const angle = FLIT_ANGLE * (2 * hashShare(`${Math.floor(now / FLIT_MS)}:flit:${m.id}`) - 1);
+  const dx = to.x - m.x;
+  const dz = to.z - m.z;
+  const cos = Math.cos(angle);
+  const sin = Math.sin(angle);
+  return { x: m.x + dx * cos + dz * sin, z: m.z - dx * sin + dz * cos };
+};
+
+/** The lamp moth's dust: over its wind-up it flutters in to hang right over its mark, there by the time it shakes it down. */
+const hoverOver = (field: Field, m: Monster, move: Move, spec: MoveSpec, dt: number) => {
+  m.moving = false;
+  if (field.now < m.stunUntil || m.push || pinned(m, field.now)) return;
+  const left = Math.max(STEP_MS, move.at + spec.windupMs - field.now);
+  const distance = Math.hypot(move.to.x - m.x, move.to.z - m.z);
+  if (distance < 0.05) return;
+  m.moving = true;
+  walkRound(m, move.to, (distance * dt * 1000) / left, field.map);
+};
+
 const closeIn = (field: Field, m: Monster, target: Fighter | undefined, dt: number) => {
   // A pinned monkey mid-throw stays put too; its coconut flies on (CodeRabbit on #864).
   if (!target || target.dead || field.now < m.stunUntil || m.push || pinned(m, field.now)) {
@@ -6192,7 +6408,7 @@ const closeIn = (field: Field, m: Monster, target: Fighter | undefined, dt: numb
   }
   const to = inKeep(keep, target);
   m.moving = Math.hypot(to.x - m.x, to.z - m.z) > TOUCH_RANGE * 0.6;
-  if (m.moving) walkRound(m, to, MONSTERS[m.kind].chaseSpeed * gaitPace(m.kind, m.id, field.now) * groundPace(field.map, m) * dt, field.map, false, keep);
+  if (m.moving) walkRound(m, flitToward(m, to, field.now), MONSTERS[m.kind].chaseSpeed * gaitPace(m.kind, m.id, field.now) * groundPace(field.map, m) * dt, field.map, false, keep);
   // A crystal crab scuttles sideways and keeps its shell to whoever it chases, walking or not.
   if (MONSTERS[m.kind].shell === "front" && Math.hypot(target.x - m.x, target.z - m.z) > 1e-6) m.heading = Math.atan2(target.x - m.x, target.z - m.z);
 };
@@ -6337,6 +6553,7 @@ const moveMonster = (field: Field, m: Monster, dt: number, events: FieldEvent[])
     delete m.pinnedAt;
   }
   if (m.dazedUntil !== undefined && field.now >= m.dazedUntil) delete m.dazedUntil;
+  if (m.drained !== undefined && field.now - m.drained.at >= DRAIN_SHOWN_MS) delete m.drained;
   if (m.nailed !== undefined && field.now >= m.nailed.until) delete m.nailed;
   if (m.hushedUntil !== undefined && field.now >= m.hushedUntil) delete m.hushedUntil;
   if (m.taunt !== undefined && (field.now >= m.taunt.until || field.fighters[m.taunt.fighter]?.dead !== false)) delete m.taunt;
@@ -6361,21 +6578,30 @@ const moveMonster = (field: Field, m: Monster, dt: number, events: FieldEvent[])
   if (m.chasing && target && !(hasLeft(field, m, target, Math.hypot(target.x - m.x, target.z - m.z)) && !tauntHolds(field, m))) m.farSince = null;
   const diveTarget = m.move?.chases === undefined ? m.chasing : m.move.chases;
   const diveTargetGone = !diveTarget || !field.fighters[diveTarget] || field.fighters[diveTarget].dead;
-  if (spec.move?.kind === "dive" && m.move && diveTargetGone) {
-    endDive(field, m, spec.move.gapMs);
+  const flight = flightOf(m.kind);
+  if (flight && m.move && diveTargetGone) {
+    endDive(field, m, flight.gapMs);
     return;
   }
   const current = m.move ? moveSpecOf(m.kind, m.move.kind) : undefined;
   if (current && m.move) {
     // The Runaway Engine keeps to its rails while its coal flies; anything else throwing comes on.
     if (spec.engine) runEngine(field, m, dt, events);
+    // A lamp moth flutters in over its mark while it winds up, and shakes its dust down from right above it.
+    else if (m.kind === "lamp-moth" && field.now <= m.move.at + current.windupMs) hoverOver(field, m, m.move, current, dt);
     else if (current.kind === "throw") closeIn(field, m, target, dt);
+    // The vulture glides on round its circle as it lets its bones go, then comes down beside the last to pick at it.
+    if (current === flight && current.kind === "barrage") {
+      const lastAt = shotAt(current, m.move, (current.shots?.count ?? 1) - 1);
+      if (field.now < lastAt && target && !target.dead) circle(field, m, current, target, dt);
+      else if (field.now >= lastAt) settleBy(field, m, m.move, current, dt);
+    }
     // Face the fixed mark over the wind-up instead of snapping round on the first frame.
-    if (current.weave && field.now <= m.move.at + current.windupMs) m.heading = batHeading(m, m.move.to, dt);
+    if (current.weave && field.now <= m.move.at + windupOf(current, m.move)) m.heading = batHeading(m, m.move.to, dt);
     stepMove(field, m, m.move, current, events);
     return;
   }
-  if (spec.move?.kind === "dive" && flies(field, m, spec.move, target, dt)) return;
+  if (flight && flies(field, m, flight, target, dt)) return;
   if (spec.lightsOut && onRoof(m, field.now)) {
     dropFromRoof(field, m, spec.lightsOut);
     return;
@@ -6588,7 +6814,11 @@ const tick = (field: Field, dt: number, events: FieldEvent[]) => {
       ultimateTick(field, f, events);
       continue;
     }
+    const was = { x: f.x, z: f.z };
     moveFighter(f, dt, field.map, field.now);
+    // Which way they last stepped, for the cave wisp's lead: lock-on can turn them to face something else.
+    if (f.walking && (was.x !== f.x || was.z !== f.z)) f.strideHeading = Math.atan2(f.x - was.x, f.z - was.z);
+    else delete f.strideHeading;
     faceLock(field, f);
     casting(field, f, events);
     ultimateTick(field, f, events);

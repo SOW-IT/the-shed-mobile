@@ -7,6 +7,7 @@ import {
   BOSS_FIRST_MIN_MS,
   bossDropFor,
   bossDrops,
+  DRAIN_SHOWN_MS,
   gapAfter,
   GOLEM_KING_BANNER,
   GOLEM_KING_KIND,
@@ -166,14 +167,11 @@ describe("The Ruins 1 to 3 (guide #862, work item 2a)", () => {
 describe("the bat darts in and out (Q5: \"bats dart in/out like the hawk dive\")", () => {
   const bat = moveSpecOf("bat", "dive");
 
-  test("it dives as the hawk does, but sooner, more often and up again sooner", () => {
-    const hawk = moveSpecOf("hawk", "dive");
-    if (!bat || !hawk) throw new Error("expected dives");
-    expect(bat.flightMs).toBeLessThan(hawk.flightMs);
-    expect(bat.gapMs.min).toBeLessThan(hawk.gapMs.min);
-    expect(bat.gapMs.max).toBeLessThan(hawk.gapMs.max);
-    expect(bat.lowMs ?? 0).toBeLessThan(hawk.lowMs ?? 0);
-    expect(bat.damage.min).toBeGreaterThan(MONSTERS.bat.touch.max);
+  // Daniel, 19 Dec 2026: "have more different flying patterns and attack patterns based on the monster's type".
+  test("it bites in bursts: three quick swoops in a row, the next two with a short wind-up, each healing it a quarter of what it takes", () => {
+    if (!bat) throw new Error("expected a dive");
+    expect(bat).toMatchObject({ windupMs: 600, flightMs: 250, chain: { count: 3, windupMs: 300 }, radius: 0.9, drains: 1 / 4 });
+    expect(bat.damage.min).toBeLessThan(MONSTERS.bat.touch.min);
   });
 
   test("a perched bat is hit by a swing and takes off as it is struck", () => {
@@ -191,23 +189,77 @@ describe("the bat darts in and out (Q5: \"bats dart in/out like the hawk dive\")
     expect(m.push).toBeNull();
   });
 
-  test("it dives once nextMoveAt passes: a ring where the target stands, landing 850 ms later, hurting a fighter beside it and not one further off, then low for 1.95 s", () => {
-    if (!bat) throw new Error("expected a dive");
-    const m = monster("bat", { x: 2.4, z: 0 }, "target", { aloftSince: START - 1000, nextMoveAt: START + 500 });
+  test("its burst: a ring where the target stands landing 850 ms after it starts, then two more, each at where they stand then and 550 ms apart; it heals, and then it is low for 1.95 s", () => {
+    if (!bat?.chain) throw new Error("expected a burst");
+    const m = monster("bat", { x: 2.4, z: 0 }, "target", { aloftSince: START - 1000, nextMoveAt: START + 500, hp: 100 });
     const field = fieldWith("ruins1", [{ id: "target", at: { x: 0, z: 0 } }, { id: "near", at: { x: 0, z: 0.8 } }, { id: "far", at: { x: 0, z: -1.3 } }], m);
+    for (const f of Object.values(field.fighters)) f.hp = 10_000;
     stepTo(field, START + 500);
     expect(m.move).toMatchObject({ kind: "dive", at: START + 500, to: { x: 0, z: 0 } });
     const began = START + 500;
     expect(ofKind(stepTo(field, began + bat.windupMs + bat.flightMs - STEP_MS), "landed")).toHaveLength(0);
     expect(outOfReach(m, field.now)).toBe(true);
-    const events = stepTo(field, began + bat.windupMs + bat.flightMs);
-    expect(bat.windupMs + bat.flightMs).toBe(850);
-    expect(ofKind(events, "landed")).toEqual([{ kind: "landed", monster: 7, move: "dive", x: 0, z: 0, radius: 1 }]);
-    expect(field.fighters.near.hp).toBeLessThan(maxHp(LEVEL));
-    expect(field.fighters.far.hp).toBe(maxHp(LEVEL));
+    const first = stepTo(field, began + bat.windupMs + bat.flightMs);
+    expect(ofKind(first, "landed")).toEqual([{ kind: "landed", monster: 7, move: "dive", x: 0, z: 0, radius: bat.radius }]);
+    expect(field.fighters.near.hp).toBeLessThan(10_000);
+    expect(field.fighters.far.hp).toBe(10_000);
+    const taken = 10_000 - field.fighters.target.hp + (10_000 - field.fighters.near.hp);
+    expect(m.hp).toBe(100 + Math.floor((10_000 - field.fighters.target.hp) / 4) + Math.floor((10_000 - field.fighters.near.hp) / 4));
+    expect(m.drained).toEqual({ at: field.now, hp: m.hp - 100, from: ["target", "near"] });
+    expect(taken).toBeGreaterThan(0);
+    // The next nip starts at once, at where the target stands now, with its short wind-up.
+    field.fighters.target.x = 0.5;
+    const second = field.now;
+    expect(m.move).toMatchObject({ kind: "dive", at: second, step: 1, chases: "target", to: { x: 0, z: 0 } });
+    stepTo(field, second + STEP_MS);
+    const third = second + bat.chain.windupMs + bat.flightMs;
+    const landings = ofKind(stepTo(field, third), "landed");
+    expect(landings).toHaveLength(1);
+    expect(m.move).toMatchObject({ step: 2, at: third });
+    expect(distance(m.move?.to ?? m, field.fighters.target)).toBeLessThan(0.1);
+    expect(m.move?.to).not.toEqual({ x: 0, z: 0 });
+    expect(m.aloftSince).not.toBeNull();
+    const aim = m.move?.to;
+    const last = ofKind(stepTo(field, third + bat.chain.windupMs + bat.flightMs), "landed");
+    expect(last).toEqual([{ kind: "landed", monster: 7, move: "dive", x: aim?.x, z: aim?.z, radius: bat.radius }]);
+    expect(m.move ?? null).toBeNull();
     expect(m.aloftSince).toBeNull();
     expect(m.lowUntil).toBe(field.now + 1950);
     expect(m.nextMoveAt).toBe(field.now + gapAfter(bat.gapMs, 7, field.now));
+    // The heal shows over it for DRAIN_SHOWN_MS after its last bite, then is forgotten.
+    expect(m.drained?.at).toBe(field.now);
+    stepTo(field, field.now + DRAIN_SHOWN_MS);
+    expect(m.drained).toBeUndefined();
+  });
+
+  test("its burst ends early when whoever it bites gets out of its reach", () => {
+    if (!bat) throw new Error("expected a dive");
+    const m = monster("bat", { x: 2.4, z: 0 }, "target", { aloftSince: START - 1000, nextMoveAt: START + 500 });
+    const field = fieldWith("ruins1", [{ id: "target", at: { x: 0, z: 0 } }], m);
+    field.fighters.target.hp = 10_000;
+    stepTo(field, START + 500 + bat.windupMs + bat.flightMs - STEP_MS);
+    field.fighters.target.x = bat.reach + 0.5;
+    stepTo(field, field.now + STEP_MS);
+    expect(m.move ?? null).toBeNull();
+    expect(m.lowUntil).toBe(field.now + 1950);
+  });
+
+  test("a phone from before 19 Dec is bitten by the first nip of a burst, which it draws, and not by the two after", () => {
+    if (!bat) throw new Error("expected a dive");
+    const m = monster("bat", { x: 2.4, z: 0 }, "target", { aloftSince: START - 1000, nextMoveAt: START + 500 });
+    const field = fieldWith("ruins1", [{ id: "target", at: { x: 0, z: 0 } }], m);
+    const me = field.fighters.target;
+    me.hp = 10_000;
+    me.flyersBefore = true;
+    stepTo(field, START + 500 + bat.windupMs + bat.flightMs);
+    const bitten = me.hp;
+    expect(bitten).toBeLessThan(10_000);
+    // Up to the step before its last nip lands: mid-burst its body touches nobody, so only a nip could hurt.
+    stepTo(field, field.now + 2 * (bat.chain?.windupMs ?? 0) + 2 * bat.flightMs - STEP_MS);
+    expect(m.move?.step).toBe(2);
+    expect(me.hp).toBe(bitten);
+    stepTo(field, field.now + STEP_MS);
+    expect(m.move ?? null).toBeNull();
   });
 
   test("a dive whose target falls mid-flight ends where the bat is: nobody standing at the old mark is hurt", () => {

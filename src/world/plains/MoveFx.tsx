@@ -1,5 +1,5 @@
 import { Image, StyleSheet, View, type ImageSourcePropType } from "react-native";
-import { avalancheLanes, BOULDER_RADIUS, divePush, MOTH_DUST_CORE, breathMarkCorners, boulderZ, edgesOf, artOf, markShape, moveSpecOf, shotAt, starMarks, windupOf, type MonsterKind, type Move, type MoveKind, type MoveSpec, type PlainsMap } from "@shared/plains";
+import { avalancheLanes, BOULDER_RADIUS, flyHigh, MOTH_DUST_CORE, breathMarkCorners, boulderZ, edgesOf, artOf, markShape, moveSpecOf, shotAt, starMarks, windupOf, type MonsterKind, type Move, type MoveKind, type MoveSpec, type PlainsMap, type Shot } from "@shared/plains";
 import { plains as colours } from "../palette";
 import { THROW_FOLLOW_MS } from "./monsterPose";
 import { MONSTER_ART, SPOIL_ART } from "./plainsArt";
@@ -61,6 +61,8 @@ const shotsInFlight = (spec: MoveSpec, move: Move, now: number) => (move.shots ?
 export const poseClock = (monsterKind: MonsterKind, move: Move, now: number): { kind: MoveKind; windup: number; flown: number; flightMs: number } | null => {
   const spec = moveSpecOf(monsterKind, move.kind);
   if (!spec) return null;
+  // The vulture lets its bones go as it glides: no throw, its wings held as they are (`hawkHeight` brings it down).
+  if (spec.kind === "barrage" && spec.high !== undefined) return { kind: "drop", windup: Math.max(0, Math.min(1, (now - move.at) / spec.windupMs)), flown: 0, flightMs: spec.flightMs };
   if (spec.kind === "barrage" && spec.shots) {
     const since = now - move.at - spec.windupMs;
     if (since < 0) return { kind: "throw", windup: Math.max(0, (now - move.at) / spec.windupMs), flown: 0, flightMs: spec.flightMs };
@@ -79,16 +81,15 @@ export const moveAim = (move: Move): Spot => move.shots?.at(-1)?.to ?? move.to;
 
 // Keep the outside edge on the room's hit radius. The symbols sit near the rim so
 // a fighter standing in the middle cannot hide the warning, even with the bird offscreen.
-const FlyerWarning = ({ kind, move, r, k, fill }: { kind: MonsterKind; move: Move; r: number; k: number; fill: number }) => {
-  const push = divePush(kind, move);
-  if (push) {
-    const size = r * 0.25;
-    const angle = Math.atan2(push.z * TILT, push.x);
+const FlyerWarning = ({ kind, spec, r, k, fill }: { kind: MonsterKind; spec: MoveSpec; r: number; k: number; fill: number }) => {
+  // The eagle's shock wave: a second, wider ring round its mark, where whoever isn't in the mark is caught after.
+  if (spec.wave) {
+    const inner = r * (0.95 - fill * 0.58);
+    const outer = spec.wave.radius * k;
     return (
-      <View style={[styles.centre, { transform: [{ rotate: `${angle}rad` }] }]}>
-        {[0.58, 0.82].map((part) => (
-          <View key={part} style={{ position: "absolute", left: part * r * Math.hypot(push.x, push.z * TILT) - size / 2, top: -size / 2, width: size, height: size, borderTopWidth: 3, borderRightWidth: 3, borderColor: colours.stompRing, transform: [{ rotate: "45deg" }] }} />
-        ))}
+      <View style={styles.centre}>
+        <View style={{ position: "absolute", left: -inner, top: -inner * TILT, width: inner * 2, height: inner * 2 * TILT, borderRadius: inner, borderWidth: 2, borderColor: colours.stompRing }} />
+        <View testID="plains-move-wave" style={{ position: "absolute", left: -outer, top: -outer * TILT, width: outer * 2, height: outer * 2 * TILT, borderRadius: outer, borderWidth: 2, borderStyle: "dashed", borderColor: colours.stompRing, opacity: 0.35 + 0.5 * fill }} />
       </View>
     );
   }
@@ -101,9 +102,9 @@ const FlyerWarning = ({ kind, move, r, k, fill }: { kind: MonsterKind; move: Mov
       </View>
     );
   }
-  if (kind === "eagle" || kind === "lamp-moth") {
-    const inner = kind === "eagle" ? r * (0.95 - fill * 0.58) : k * MOTH_DUST_CORE;
-    return <View style={{ position: "absolute", width: inner * 2, height: inner * 2 * TILT, borderRadius: inner, borderWidth: 2, borderColor: kind === "eagle" ? colours.stompRing : colours.starCore, backgroundColor: kind === "lamp-moth" ? colours.starFill : "transparent" }} />;
+  if (kind === "lamp-moth") {
+    const inner = k * MOTH_DUST_CORE;
+    return <View style={{ position: "absolute", width: inner * 2, height: inner * 2 * TILT, borderRadius: inner, borderWidth: 2, borderColor: colours.starCore, backgroundColor: colours.starFill }} />;
   }
   if (kind !== "cave-wisp") return null;
   return (
@@ -116,14 +117,14 @@ const FlyerWarning = ({ kind, move, r, k, fill }: { kind: MonsterKind; move: Mov
   );
 };
 
-const Ring = ({ cam, at: spot, radius, fill, owner, kind, move }: { kind?: MonsterKind; move?: Move; cam: PlainsCamera; at: Spot; radius: number; fill: number; owner: number }) => {
+const Ring = ({ cam, at: spot, radius, fill, owner, kind, spec }: { kind?: MonsterKind; spec?: MoveSpec; cam: PlainsCamera; at: Spot; radius: number; fill: number; owner: number }) => {
   const at = cam.project([spot.x, 0, spot.z]);
   const width = radius * 2 * cam.k;
   const height = width * TILT;
   return (
     <View pointerEvents="none" style={[styles.ring, { left: at.x - width / 2, top: at.y - height / 2, width, height, borderRadius: width / 2 }]} testID={markId(owner)}>
       <View style={{ width: width * fill, height: height * fill, borderRadius: width / 2, backgroundColor: colours.stompFill }} />
-      {kind && move ? <FlyerWarning kind={kind} move={move} r={width / 2} k={cam.k} fill={fill} /> : null}
+      {kind && spec ? <FlyerWarning kind={kind} spec={spec} r={width / 2} k={cam.k} fill={fill} /> : null}
     </View>
   );
 };
@@ -163,7 +164,7 @@ export const MoveMark = ({ cam, map, kind, move, now, owner }: { cam: PlainsCame
   }
   const shape = markShape(move.kind);
   if (shape === "none") return null;
-  if (shape === "ring") return <Ring kind={kind} move={move} cam={cam} at={move.to} radius={spec.radius} fill={fill} owner={owner} />;
+  if (shape === "ring") return <Ring kind={kind} spec={spec} cam={cam} at={move.to} radius={spec.radius} fill={fill} owner={owner} />;
   if (shape === "cone") return <Cone cam={cam} move={move} spec={spec} fill={fill} owner={owner} />;
   if (shape === "lanes") {
     return (
@@ -174,7 +175,30 @@ export const MoveMark = ({ cam, map, kind, move, now, owner }: { cam: PlainsCame
       </>
     );
   }
-  return <Lane cam={cam} from={move.from} to={move.to} radius={spec.radius} fill={fill} owner={owner} />;
+  return (
+    <>
+      <Lane cam={cam} from={move.from} to={move.to} radius={spec.radius} fill={fill} owner={owner} />
+      {spec.high !== undefined ? <StrafeArrows cam={cam} move={move} radius={spec.radius} fill={fill} /> : null}
+    </>
+  );
+};
+
+/** The hawk's strafe: chevrons down its lane, the way it will come, brighter as the wind-up runs. */
+const StrafeArrows = ({ cam, move, radius, fill }: { cam: PlainsCamera; move: Move; radius: number; fill: number }) => {
+  const a = cam.project([move.from.x, 0, move.from.z]);
+  const b = cam.project([move.to.x, 0, move.to.z]);
+  const angle = Math.atan2(b.y - a.y, b.x - a.x);
+  const size = radius * cam.k * 0.7;
+  return (
+    <View pointerEvents="none" style={styles.shot} testID="plains-strafe-arrows">
+      {[0.3, 0.5, 0.7, 0.9].map((part) => (
+        <View
+          key={part}
+          style={{ position: "absolute", left: a.x + (b.x - a.x) * part - size / 2, top: a.y + (b.y - a.y) * part - size / 2, width: size, height: size, borderTopWidth: 3, borderRightWidth: 3, borderColor: colours.stompRing, opacity: 0.3 + 0.7 * fill, transform: [{ rotate: `${angle + Math.PI / 4}rad` }] }}
+        />
+      ))}
+    </View>
+  );
 };
 
 /** A lane on the ground, filling from its start as `fill` goes to 1: a monster's lunge, or a train's warning on The Metro (`testID` its own). */
@@ -279,9 +303,13 @@ export const MoveShot = ({ cam, map, kind, move, now }: { cam: PlainsCamera; map
   if (spec.kind === "barrage") {
     return (
       <>
-        {shotsInFlight(spec, move, now).map((shot) => (
-          <Coconut key={shot.at} cam={cam} from={move.from} to={shot.to} flown={(now - shot.at) / spec.flightMs} scale={scale} art={art} />
-        ))}
+        {shotsInFlight(spec, move, now).map((shot) =>
+          shot.from ? (
+            <FallingBone key={shot.at} cam={cam} shot={shot} from={shot.from} high={flyHigh(kind)} flown={(now - shot.at) / spec.flightMs} />
+          ) : (
+            <Coconut key={shot.at} cam={cam} from={move.from} to={shot.to} flown={(now - shot.at) / spec.flightMs} scale={scale} art={art} />
+          ),
+        )}
       </>
     );
   }
@@ -319,6 +347,22 @@ export const MoveShot = ({ cam, map, kind, move, now }: { cam: PlainsCamera; map
     );
   }
   return <Coconut cam={cam} from={move.from} to={move.to} flown={flown} scale={scale} art={art} />;
+};
+
+const BONE = SPOIL_ART["old-bone"];
+const BONE_SIZE = 0.5;
+/** One of the vulture's bones: let go from where it glided, at its height, it falls tumbling onto its ring. */
+const FallingBone = ({ cam, shot, from, high, flown }: { cam: PlainsCamera; shot: Shot; from: Spot; high: number; flown: number }) => {
+  if (flown <= 0 || flown >= 1) return null;
+  const x = from.x + (shot.to.x - from.x) * flown;
+  const z = from.z + (shot.to.z - from.z) * flown;
+  const at = cam.project([x, high * (1 - flown * flown), z]);
+  const size = BONE_SIZE * cam.k;
+  return (
+    <View pointerEvents="none" style={[styles.shot, { zIndex: depthOf(z) + 1 }]} testID="plains-move-shot">
+      <Image source={BONE} style={{ position: "absolute", left: at.x - size / 2, top: at.y - size / 2, width: size, height: size, transform: [{ rotate: `${flown * 3 * Math.PI}rad` }] }} />
+    </View>
+  );
 };
 
 /** An avalanche's boulders, one a lane, rolling down the field from the fence once its wind-up is over. */
