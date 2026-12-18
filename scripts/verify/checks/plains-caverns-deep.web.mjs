@@ -205,7 +205,8 @@ const patrol = async (page, minusZ, { kind, near, route, attack, ms, done }) => 
 /** Whether a hit on a monster has been the shell's, drawn as a number with the shield, and how many hits were drawn. */
 const shellHit = async (page) => {
   const { hits, shells } = await seen(page);
-  return { shell: shells > 0 && (await page.getByText(/^🛡\d+$/).count()) > 0, hits, shells };
+  // The number as src/world/plains/damageNumber.ts writes it after the shield: "🛡640", "🛡1,234", "🛡12.4K".
+  return { shell: shells > 0 && (await page.getByText(/^🛡[1-9][\d,]*(\.\d)?[KM]?$/).count()) > 0, hits, shells };
 };
 
 try {

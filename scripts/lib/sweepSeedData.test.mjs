@@ -4,8 +4,8 @@ import { life } from "../../shared/animals";
 import { monthGrid } from "../../shared/calendar";
 import { growth } from "../../shared/farm";
 import { memberNameMatch, nameMatch, nameWords } from "../../shared/mergeSuggestions";
-import { gainExp, MAX_LEVEL, maxHp, MONSTERS, PLAINS, settledProgress } from "../../shared/plains";
-import { canEquip, GEAR, sellPrice, swordDamage } from "../../shared/plainsGear";
+import { gainExp, MAX_LEVEL, maxHp, MONSTERS, PLAINS, settledProgress, strengthOf } from "../../shared/plains";
+import { canEquip, defenceOf, GEAR, gearSeen, hitTaken, sellPrice, swordDamage } from "../../shared/plainsGear";
 import { basicShareOf, classLearnedOf, critMultiplierOf, healCircle, jobPoints, jobPointsLeft, ranksBackOf, upgradeState } from "../../shared/plainsJobs";
 import { POTION_CARRY_MAX, POTIONS } from "../../shared/plainsPotions";
 import { pointsLeft } from "../../shared/plainsSkills";
@@ -72,6 +72,8 @@ import {
   BOSS_FIGHTER_POTIONS,
   FLYERS_PEOPLE,
   FLYERS_ROW,
+  HPBAR_ARMOUR,
+  HPBAR_PERSON,
   MOUNTAINS_IOS_PERSON,
   DESERT_PERSON,
   OUTPOST_BUYER,
@@ -288,7 +290,7 @@ describe("the Plains checks' fighters", () => {
     expect(FLYERS_PEOPLE.length).toBe(2 * MAX_REPEAT);
     const flyers = rows().plainsProfiles.filter((profile) => FLYERS_PEOPLE.some((i) => person(i).email === profile.email));
     expect(flyers).toHaveLength(FLYERS_PEOPLE.length);
-    for (const row of flyers) expect(row).toMatchObject({ level: 50, job: "warrior", kills: 0, deaths: 0 });
+    for (const row of flyers) expect(row).toMatchObject({ level: 45, job: "warrior", kills: 0, deaths: 0 });
   });
 
   test("the Caverns checks' Warriors wear what they're seeded with: each piece is for their level, so joining keeps it on", () => {
@@ -304,6 +306,16 @@ describe("the Plains checks' fighters", () => {
     const hardest = Math.round(Math.round(max * basicShareOf(FLYERS_ROW.job)) * critMultiplierOf(FLYERS_ROW.job));
     for (const kind of ["bat", "eagle"]) expect(hardest, kind).toBeLessThan(MONSTERS[kind].hp);
     for (const id of Object.values(FLYERS_ROW.equipped)) expect(canEquip(id, FLYERS_ROW.level, FLYERS_ROW.job), id).toBe(true);
+  });
+
+  test("the HP bar check's fighter is Lv. 2 with Lv. 1 armour and red potions to drink, so a green snail's touch is no harder than its 8 to 10 bare", () => {
+    const row = rows().plainsProfiles.find((profile) => profile.email === person(HPBAR_PERSON).email);
+    expect(row).toMatchObject({ level: 2, ...HPBAR_ARMOUR });
+    const defence = defenceOf(gearSeen(row.equipped));
+    const { min, max } = MONSTERS["green-snail"].touch;
+    expect(hitTaken(min, strengthOf("green-snail"), defence)).toBeLessThanOrEqual(min);
+    expect(hitTaken(max, strengthOf("green-snail"), defence)).toBeLessThanOrEqual(max);
+    for (const id of Object.values(row.equipped)) expect(canEquip(id, row.level, undefined), id).toBe(true);
   });
 
   test("the ranged creep check's Archer is Lv. 1 with the Starter sword, so a green snail lives through a few arrows", () => {

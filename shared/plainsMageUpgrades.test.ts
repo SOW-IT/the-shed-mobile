@@ -342,7 +342,8 @@ describe("Warp in a map", () => {
       const hits = ofKind(run(field, n === 0 ? 50 : 400), "hit");
       pulses.push(hits.length);
       expect(hits.every((hit) => hit.skill === "warp" && hit.by === "me")).toBe(true);
-      expect(hits.find((hit) => hit.monster === on.id)?.damage).toBe(jobSkillRoll(field.fighters.me, before, "warp", 1, n - 1));
+      // Pulse n rolls as hit n (`warp:n`); n - 1 matched only while the old curve's narrow rolls rounded alike.
+      expect(hits.find((hit) => hit.monster === on.id)?.damage).toBe(jobSkillRoll(field.fighters.me, before, "warp", 1, n));
     }
     // The one outside its 1.67 units is never touched; the one on its edge is in it from the first pulse.
     expect(pulses.every((count) => count === 2)).toBe(true);

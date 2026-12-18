@@ -61,7 +61,8 @@ const traceFrames = () => {
     // Hits this fighter takes: a snail in The Plains 1 can bump the friend while the heal lands.
     for (const effect of frame.effects) {
       if (effect.kind !== "damage" || !effect.mine || seen.hurts.some((h) => h.id === effect.id)) continue;
-      seen.hurts.push({ id: effect.id, damage: Number(effect.text) || 0 });
+      // A hurt of 1,000 or more has a comma (src/world/plains/damageNumber.ts).
+      seen.hurts.push({ id: effect.id, damage: Number(effect.text.replace(/,/g, "")) || 0 });
     }
   };
 };

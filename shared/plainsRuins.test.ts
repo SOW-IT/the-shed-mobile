@@ -14,6 +14,7 @@ import {
   levelToEnter,
   maxHp,
   MONSTERS,
+  MONSTERS_BEFORE,
   monsterExp,
   moveSpecOf,
   newField,
@@ -136,7 +137,8 @@ describe("The Ruins 1 to 3 (guide #862, work item 2a)", () => {
 
   test("the ladder: bat 24, skeleton 26, mummy 30, stone golem 34, each with more HP, touching harder and paying monsterExp of its level", () => {
     expect(KINDS.map((kind) => MONSTERS[kind].level)).toEqual([24, 26, 30, 34]);
-    expect(KINDS.map((kind) => MONSTERS[kind].hp)).toEqual([680, 770, 1120, 1400]);
+    // The HP as agreed; MONSTERS grows it with the 17 Dec curve (`monsterHp`).
+    expect(KINDS.map((kind) => MONSTERS_BEFORE[kind].hp)).toEqual([680, 770, 1120, 1400]);
     for (let i = 0; i < KINDS.length; i++) {
       expect(MONSTERS[KINDS[i]].exp).toBe(monsterExp(MONSTERS[KINDS[i]].level));
       if (i === 0) continue;
@@ -265,9 +267,10 @@ describe("the Golem King (Q7, Q16)", () => {
   const king = MONSTERS[GOLEM_KING_KIND];
 
   test("Lv. 36, one above The Ruins 3, with the stone golem's EXP per HP; it comes to The Ruins 3 with its banner", () => {
-    expect([king.level, king.hp, king.touch]).toEqual([36, 12000, { min: 84, max: 95 }]);
+    // The HP as agreed; MONSTERS grows it with the 17 Dec curve (`monsterHp`).
+    expect([king.level, MONSTERS_BEFORE[GOLEM_KING_KIND].hp, king.touch]).toEqual([36, 12000, { min: 84, max: 95 }]);
     expect(king.level).toBe((PLAINS.ruins3.recommended[1] ?? 0) + 1);
-    expect(king.exp).toBe(Math.round((king.hp * MONSTERS["stone-golem"].exp) / MONSTERS["stone-golem"].hp / 10) * 10);
+    expect(king.exp).toBe(Math.round((MONSTERS_BEFORE[GOLEM_KING_KIND].hp * MONSTERS["stone-golem"].exp) / MONSTERS_BEFORE["stone-golem"].hp / 10) * 10);
     expect(king.hp).toBeGreaterThan(MONSTERS["giant-bull"].hp);
     expect(king.steady).toBe(true);
     expect(isBossKind(GOLEM_KING_KIND)).toBe(true);

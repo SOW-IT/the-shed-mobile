@@ -1032,15 +1032,18 @@ describe("a Mage or an Archer slows a monster but lets it get closer, only slowe
   ] as const)("a %s with every damaging skill at rank %i still lets a monster close the distance, only slower", (job, rank) => {
     for (const kind of KINDS) {
       const pace = creep(job, rank, kind, true);
-      // A Mage at rank 5 lets a monster come on at about 0.29 of its chase: the rank-5 cooldowns stun it a little more often.
-      expect(pace).toBeGreaterThan(0.28);
+      // A Mage at rank 5 lets a stump come on at about 0.24 of its chase (0.29 before the 17 Dec curve): the rank-5
+      // cooldowns stun it a little more often, and a Lv. 10's hits now take more of a low monster's HP, so knock it further.
+      expect(pace).toBeGreaterThan(0.2);
       expect(pace).toBeLessThan(0.8);
     }
   });
 
   test.each(["warrior", "rogue"] as const)("a %s's attacks still hold a monster where it is", (job) => {
     for (const kind of KINDS) {
-      expect(creep(job, 1, kind, false)).toBeLessThan(0.05);
+      // A horned mushroom, above a Lv. 10, creeps in at 0.08 of its chase on a Rogue's basic attack (-0.02 before the 17 Dec
+      // curve): its HP grew with its level's hit, which grows faster than a Lv. 10's below Lv. 20, so it is knocked less.
+      expect(creep(job, 1, kind, false)).toBeLessThan(0.1);
       expect(creep(job, 5, kind, true)).toBeLessThan(0.12);
     }
   });
