@@ -103,6 +103,7 @@ export default function CalendarHistoryScreen() {
         <EmptyState
           icon="time-outline"
           title="No changes yet"
+          message="Each time someone adds, edits or deletes a calendar entry, it shows up here."
         />
       ) : (
         <>

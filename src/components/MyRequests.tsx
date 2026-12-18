@@ -925,6 +925,7 @@ export const MyRequests = ({
         <EmptyState
           icon="receipt-outline"
           title={onShowPast ? "Nothing this year yet" : "No requests yet"}
+          message="Bought something for SOW? Tap Make request to be paid back."
           action={onShowPast ? { label: "See past requests", onPress: onShowPast } : undefined}
         />
       ) : (

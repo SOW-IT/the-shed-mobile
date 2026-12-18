@@ -102,6 +102,7 @@ export const PastRequests = ({
       <EmptyState
         icon="time-outline"
         title="No past requests"
+        message="Requests from earlier staff years show up here."
       />
     );
   }
