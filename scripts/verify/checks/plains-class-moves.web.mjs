@@ -123,12 +123,13 @@ const closeShop = async (page) => {
   await page.getByTestId("world-shop").waitFor({ state: "detached" });
 };
 
-// The basic attack, the three skills and their six upgrades (docs/plains/DESIGN.md, "Plan: upgrades", item 7).
-const ROWS = 10;
+// The basic attack, the three skills and their six upgrades (docs/plains/DESIGN.md, "Plan: upgrades", item 7), then a
+// layer 3 under each upgrade for the classes that have them (docs/plains/plans/skills-layer3.md): the Archer from PR 4.
+const ROWS = { archer: 16, rogue: 10 };
 
 const rowsOf = async (page, job) => {
   const rows = await page.locator(`[data-testid="class-moves-${job}"] [data-testid^="class-move-preview-"]`).count();
-  expect(`the ${job} Moves card has ${rows} previews, not ${ROWS}`, rows === ROWS);
+  expect(`the ${job} Moves card has ${rows} previews, not ${ROWS[job]}`, rows === ROWS[job]);
   expect(`the ${job} Moves card has no Upgrades heading`, (await page.getByTestId(`class-moves-upgrades-${job}`).count()) === 1);
 };
 
