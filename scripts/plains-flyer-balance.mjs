@@ -24,7 +24,7 @@ const markOn = (m, f, now) => {
   const off = Math.hypot(f.x - on.x, f.z - on.z) || 1;
   const dx = off > 0.01 ? (f.x - on.x) / off : 1;
   const dz = off > 0.01 ? (f.z - on.z) / off : 0;
-  return { x: on.x + dx * (reach + 1), z: on.z + dz * (reach + 1) };
+  return { x: on.x + dx * (reach + 0.8), z: on.z + dz * (reach + 0.8) };
 };
 const flyers = ["hawk", "bat", "eagle", "vulture", "lamp-moth", "cave-wisp"];
 console.log("map kind level weapon kills deaths killSeconds damagePerDuel hitsPerSecond damagePerSecond");
@@ -57,7 +57,10 @@ for (const [map, spec] of Object.entries(PLAINS)) {
       while (!f.dead && field.monsters.includes(m) && field.now - start < 60000) {
         lockOn(field, f.id, m.id);
         const away = dodge ? markOn(m, f, field.now) : null;
-        steer(field, f.id, away ? { walkTo: away, attack: false } : { walkTo: { x: m.x, z: m.z }, attack: true });
+        // Back in after a dodge, it walks up before it swings: lock-on swings from just past a Warrior's reach, and each
+        // swing roots it, so it would whiff from there for a whole low window.
+        const near = !dodge || Math.hypot(m.x - f.x, m.z - f.z) < 1.6;
+        steer(field, f.id, away ? { walkTo: away, attack: false } : { walkTo: { x: m.x, z: m.z }, attack: near });
         for (const e of advance(field, field.now + STEP_MS)) {
           if (e.kind === "hurt" && !e.train) {
             hits++;
