@@ -1,6 +1,38 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
-import { RELAUNCH_TRIES, SIGN_IN_RETRIES, UPRIGHT_STEPS, relaunchFlow, relaunchTracker } from "./iosRelaunch.mjs";
+import { RELAUNCH_TRIES, SIGN_IN_RETRIES, UPRIGHT_STEPS, WARM_UP_TAP, relaunchFlow, relaunchTracker, resetSteps } from "./iosRelaunch.mjs";
+
+describe("WARM_UP_TAP", () => {
+  test("is one tap on the status bar, sent once", () => {
+    expect(WARM_UP_TAP).toEqual(["- tapOn:", '    point: "15%,2%"', "    retryTapIfNoChange: false", "    waitToSettleTimeoutMs: 500"]);
+  });
+
+  test("is in the reset before a check only when the driver was just restarted", () => {
+    expect(resetSteps(false)).toEqual(UPRIGHT_STEPS);
+    expect(resetSteps(true)).toEqual([...UPRIGHT_STEPS, ...WARM_UP_TAP]);
+    const verify = readFileSync(new URL("../verify.mjs", import.meta.url), "utf8");
+    expect(verify).toContain("...resetSteps(freshDriver)");
+    // The first reset of each check takes no tap; only the one after stopDriver and a fresh launch does.
+    expect(verify).toContain("const resetOnce = (freshDriver = false) =>");
+    expect(verify.match(/resetOnce\([^)]*\)/g)).toEqual(["resetOnce()", "resetOnce(true)"]);
+    const restart = verify.indexOf("await stopDriver(udid);\n          spawnSync(\"xcrun\", [\"simctl\", \"terminate\"");
+    expect(restart).toBeGreaterThan(0);
+    expect(verify.indexOf("resetOnce(true)")).toBeGreaterThan(restart);
+  });
+
+  test("comes first in the route pass and the relaunch, on the Org screen", () => {
+    const verify = readFileSync(new URL("../verify.mjs", import.meta.url), "utf8");
+    const flow = verify.slice(verify.indexOf("const iosFlow ="), verify.indexOf("const startFrameServer"));
+    expect(flow.indexOf('- assertNotVisible: \\"Sign in\\"')).toBeGreaterThan(0);
+    expect(flow.indexOf("...WARM_UP_TAP")).toBeGreaterThan(flow.indexOf('- assertNotVisible: \\"Sign in\\"'));
+    expect(flow.indexOf("...WARM_UP_TAP")).toBeLessThan(flow.indexOf("visit(\"admin\""));
+    const relaunch = relaunchFlow({ bundleId: "b", scheme: "s", adminEmail: "a@example.org", secret: "x" }).split("\n");
+    const tap = relaunch.indexOf("- tapOn:");
+    expect(relaunch.filter((line) => line.startsWith("- tapOn:"))).toHaveLength(1);
+    expect(relaunch.findIndex((line) => line.startsWith("- assertVisible: \"Open menu"))).toBeGreaterThan(0);
+    expect(tap).toBeGreaterThan(relaunch.findIndex((line) => line.startsWith("- assertVisible: \"Open menu")));
+  });
+});
 
 describe("relaunchFlow", () => {
   const flow = relaunchFlow({ bundleId: "au.org.sow.theshed", scheme: "theshedmobile", adminEmail: "admin+verify@example.org", secret: "verify-only-secret" });

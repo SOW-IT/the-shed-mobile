@@ -1,0 +1,2 @@
+### Fixed
+- iOS checks in verify no longer fail now and then because the simulator dropped the first tap of a run: verify now makes that first tap itself, on the Org screen's status bar, so the touch the simulator sometimes loses is that one, not a check's. The World's checks lost the character editor's close this way and failed with the editor still open (plains-skill-tree 2 of 9 runs on 18 Dec).
