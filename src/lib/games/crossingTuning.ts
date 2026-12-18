@@ -110,13 +110,25 @@ export const RAMP = {
 
 type Level = { -readonly [K in keyof typeof RAMP]: number };
 
-/** Every setting of RAMP at a row. */
-export const levelAt = (row: number): Level => {
+/** Which stretch of RAMP_ROWS a row is in, and how far along it. */
+const rampSpan = (row: number) => {
   const last = RAMP_ROWS.length - 1;
   let i = 0;
   while (i < last - 1 && row > RAMP_ROWS[i + 1]) i++;
   const p = Math.min(1, Math.max(0, (row - RAMP_ROWS[i]) / (RAMP_ROWS[i + 1] - RAMP_ROWS[i])));
+  return { i, p };
+};
+
+/** Every setting of RAMP at a row. */
+export const levelAt = (row: number): Level => {
+  const { i, p } = rampSpan(row);
   const level = {} as Level;
   for (const key of Object.keys(RAMP) as (keyof typeof RAMP)[]) level[key] = RAMP[key][i] + (RAMP[key][i + 1] - RAMP[key][i]) * p;
   return level;
+};
+
+/** One setting of RAMP at a row: what levelAt(row)[key] is, without working out the rest (the creep is asked every step). */
+export const rampAt = (key: keyof typeof RAMP, row: number) => {
+  const { i, p } = rampSpan(row);
+  return RAMP[key][i] + (RAMP[key][i + 1] - RAMP[key][i]) * p;
 };
