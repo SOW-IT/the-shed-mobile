@@ -91,7 +91,7 @@ const Name = ({ side, names, onRename, align, fixed }: { side: Side; names: Loca
     );
   }
   return (
-    <Pressable onPress={() => setDraft(names[side])} accessibilityRole="button" accessibilityLabel={`${names[side]}. Rename`} testID={`cafe-local-name-${side}`} hitSlop={6}>
+    <Pressable onPress={() => setDraft(names[side])} accessibilityRole="button" accessibilityLabel={`${names[side]}. Rename`} testID={`cafe-local-name-${side}`} hitSlop={6} style={styles.nameTarget}>
       <Text style={[styles.name, { color: c.text }, end && styles.alignEnd]} numberOfLines={1} ellipsizeMode="tail">
         {names[side]}
       </Text>
@@ -152,7 +152,7 @@ const Plate = ({
       </View>
       <View style={[styles.plateText, end && styles.plateTextEnd]}>
         <Name side={side} names={names} onRename={onRename} align={end ? "end" : "start"} fixed={bot} />
-        <View style={[styles.subRow, end && styles.subRowEnd]}>
+        <View style={[styles.subRow, end && styles.subRowEnd]} pointerEvents="none">
           {boxes !== null ? (
             <View style={[styles.scorePill, { backgroundColor: c.scoreBg }]}>
               <Text style={[styles.scoreText, { color: c.text }]}>{boxes}</Text>
@@ -405,6 +405,9 @@ const styles = StyleSheet.create({
   plateTextEnd: { alignItems: "flex-end" },
   name: { fontFamily: fonts.display, fontSize: 15, letterSpacing: -0.2 },
   nameInput: { alignSelf: "stretch", fontFamily: fonts.display, fontSize: 15, paddingVertical: 3, paddingHorizontal: 6, borderRadius: 8, borderWidth: 1 },
+  // The name is the Rename button: 44pt tall for a finger (react-native-web ignores hitSlop), pulled in by its
+  // margins so the plate keeps its height. The line under it lets taps through to it.
+  nameTarget: { alignSelf: "stretch", minHeight: 44, marginVertical: -13, justifyContent: "center" },
   alignEnd: { textAlign: "right" },
   subRow: { flexDirection: "row", alignItems: "center", gap: 6, height: 18 },
   subRowEnd: { flexDirection: "row-reverse" },
