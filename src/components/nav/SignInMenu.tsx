@@ -61,13 +61,13 @@ export const SignInMenu = ({
       if (kind === "apple") {
         notify(
           "Use your SOW account",
-          "That looks like a SOW organisation account. Please tap “Sign in with your SOW account” to sign in with it."
+          "That looks like a SOW organisation account. Tap “Sign in with your SOW account” instead."
         );
       } else {
         alertSowAccountRequired(appleAvailable);
       }
     } else if (outcome === "error") {
-      notify("Sign-in didn't finish", "Please try again, and check your connection if it keeps happening.");
+      notify("Sign-in didn't finish", "Try again, and check your connection if it keeps happening.");
     }
   };
   return (

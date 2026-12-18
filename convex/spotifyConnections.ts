@@ -54,7 +54,7 @@ export const disconnect = mutation({
     const userId = await getAuthUserId(ctx);
 
     if (!userId) {
-      throw new ConvexError("Please sign in to do this.");
+      throw new ConvexError("Sign in to do this.");
     }
 
     const connections = await ctx.db
@@ -198,7 +198,7 @@ export const connect = action({
     const userId = await getAuthUserId(ctx);
 
     if (!userId) {
-      throw new ConvexError("Please sign in to do this.");
+      throw new ConvexError("Sign in to do this.");
     }
 
     if (!allowedRedirectUris.has(args.redirectUri)) {
@@ -298,7 +298,7 @@ export const importPlaylist = action({
     const userId = await getAuthUserId(ctx);
 
     if (!userId) {
-      throw new ConvexError("Please sign in to do this.");
+      throw new ConvexError("Sign in to do this.");
     }
 
     const id = playlistId(link);
@@ -377,7 +377,7 @@ export const importPlaylist = action({
 
       if (!updated) {
         throw new ConvexError(
-          "Your Spotify connection changed just now. Please try again.",
+          "Your Spotify connection changed just now. Try again.",
         );
       }
       encryptedAccessToken = refreshedCiphertext;

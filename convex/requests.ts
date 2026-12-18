@@ -420,7 +420,7 @@ export const submit = mutation({
       );
     }
     if (args.description.trim() === "") {
-      throw new ConvexError("Please describe what the request is for.");
+      throw new ConvexError("Say what the request is for.");
     }
 
     const roles = rolesOf(profile);
@@ -1256,7 +1256,7 @@ export const decline = mutation({
     const caller = await requireProfile(ctx);
     const reason = args.reason.trim();
     if (!reason) {
-      throw new ConvexError("Please give a reason for declining. The requester will be told it.");
+      throw new ConvexError("Give a reason for declining. The requester will be told it.");
     }
     const { request, approvers } = await authorizeStep(
       ctx,

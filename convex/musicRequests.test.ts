@@ -1298,12 +1298,12 @@ describe("Praise List details", () => {
     const t = await setup();
     await expect(
       t.action(api.spotify.getTrack, { link: SPOTIFY }),
-    ).rejects.toThrow("Please sign in to do this.");
+    ).rejects.toThrow("Sign in to do this.");
     await expect(
       t.action(api.youtube.importPlaylist, {
         link: "https://www.youtube.com/playlist?list=PL123",
       }),
-    ).rejects.toThrow("Please sign in to do this.");
+    ).rejects.toThrow("Sign in to do this.");
   });
 
 });

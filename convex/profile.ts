@@ -143,7 +143,7 @@ async function ownProfileWithoutEmail(ctx: QueryCtx, user: Doc<"users">) {
 async function requireOwnUser(ctx: MutationCtx): Promise<Doc<"users">> {
   const userId = await getAuthUserId(ctx);
   const user = userId === null ? null : await ctx.db.get("users", userId);
-  if (!user) throw new ConvexError("Please sign in to do this.");
+  if (!user) throw new ConvexError("Sign in to do this.");
   return user;
 }
 

@@ -488,7 +488,7 @@ export const NavMenu = ({
                 .catch(() => {
                   notify(
                     "Couldn't sign you out",
-                    "You're still signed in. Please try again, and check your connection if it keeps happening.",
+                    "You're still signed in. Try again, and check your connection if it keeps happening.",
                   );
                 });
             }}
