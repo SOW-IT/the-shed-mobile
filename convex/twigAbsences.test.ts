@@ -234,6 +234,70 @@ describe("TWIG absence requests", () => {
   });
 });
 
+describe("TWIG absence access", () => {
+  test("a Head of HR named only on the division, with no HR role, is HR; once replaced, they aren't", async () => {
+    const { t } = await setup();
+    const HELEN = "helen@sow.org.au";
+    const division = await t.run(async (ctx) => {
+      await ctx.db.insert("staffProfiles", {
+        email: HELEN,
+        year: 2027,
+        name: "Helen Head",
+        assignments: [{ role: "Staff", department: "Events" }],
+      });
+      const hr = await ctx.db
+        .query("divisions")
+        .withIndex("by_year_and_name", (q) => q.eq("year", 2027).eq("name", "Human Resources"))
+        .unique();
+      if (!hr) throw new Error("the seed has no Human Resources division");
+      await ctx.db.patch("divisions", hr._id, { headEmail: HELEN });
+      return hr._id;
+    });
+    const id = await asUser(t, LEE).mutation(api.twigAbsences.submit, { day: "2027-02-01", reason: "Exam" });
+    expect((await notificationsFor(t, HELEN)).map((n) => n.title)).toContain("TWIG absence request");
+    expect(got(await asUser(t, HELEN).query(api.twigAbsences.viewer, {}))).toMatchObject({ isHr: true, waiting: 1 });
+    await asUser(t, HELEN).mutation(api.twigAbsences.decide, { id, approve: true });
+
+    await t.run((ctx) => ctx.db.patch("divisions", division, { headEmail: HUGO }));
+    expect(got(await asUser(t, HELEN).query(api.twigAbsences.viewer, {}))).toMatchObject({ isHr: false, waiting: 0 });
+    expect(await asUser(t, HELEN).query(api.twigAbsences.toReview, {})).toBeNull();
+    await expect(asUser(t, HELEN).mutation(api.twigAbsences.decide, { id, approve: false })).rejects.toThrow(
+      /Only the Human Resources division/
+    );
+  });
+
+  test("a leader's list holds only their own requests, and signed out nothing is shown or changed", async () => {
+    const { t } = await setup();
+    const id = await asUser(t, LEE).mutation(api.twigAbsences.submit, { day: "2027-02-01", reason: "Private reason" });
+    expect(await asUser(t, UMA).query(api.twigAbsences.mine, {})).toEqual([]);
+    for (const signedOut of [t, asUser(t, "stranger@example.com")]) {
+      expect(await signedOut.query(api.twigAbsences.viewer, {})).toBeNull();
+      expect(await signedOut.query(api.twigAbsences.options, {})).toBeNull();
+      expect(await signedOut.query(api.twigAbsences.mine, {})).toBeNull();
+      expect(await signedOut.query(api.twigAbsences.toReview, {})).toBeNull();
+      await expect(signedOut.mutation(api.twigAbsences.decide, { id, approve: true })).rejects.toThrow();
+      await expect(signedOut.mutation(api.twigAbsences.withdraw, { id })).rejects.toThrow();
+      await expect(signedOut.mutation(api.twigAbsences.submit, { day: "2027-02-08", reason: "Away" })).rejects.toThrow();
+    }
+    expect(got(await asUser(t, LEE).query(api.twigAbsences.mine, {})).map((r) => r.status)).toEqual(["PENDING"]);
+  });
+
+  test("deciding the same way again changes nothing the leader hears; changing the decision tells them", async () => {
+    const { t } = await setup();
+    const id = await asUser(t, LEE).mutation(api.twigAbsences.submit, { day: "2027-02-01", reason: "Exam" });
+    const decide = (approve: boolean, note?: string) =>
+      asUser(t, HANA).mutation(api.twigAbsences.decide, { id, approve, note });
+    const titles = async () => (await notificationsFor(t, LEE)).map((n) => n.title);
+    await decide(true);
+    await decide(true, "Still fine");
+    expect(await titles()).toEqual(["TWIG absence approved: Mon 1 Feb 2027"]);
+    const [row] = got(await asUser(t, LEE).query(api.twigAbsences.mine, {}));
+    expect(row).toMatchObject({ status: "APPROVED", note: "Still fine" });
+    await decide(false);
+    expect((await titles()).sort()).toEqual(["TWIG absence approved: Mon 1 Feb 2027", "TWIG absence declined: Mon 1 Feb 2027"]);
+  });
+});
+
 describe("TWIG absence requests for an event", () => {
   test("the form lists TWIGs before and after today; a request can name one", async () => {
     const { t, twig, uma } = await setup();
