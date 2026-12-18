@@ -89,8 +89,22 @@ describe("the Archer's layer 3 in the tree", () => {
   });
 
   test("the Skills window's lines", () => {
-    expect(LAYER3.map((id) => jobSkillNumbers(id, 1))).toMatchSnapshot();
-    expect(LAYER3.map((id) => jobSkillNumbers(id, 5))).toMatchSnapshot();
+    expect(LAYER3.map((id) => jobSkillNumbers(id, 1))).toEqual([
+      "3 x 165% damage, 7 units away, the last always critical, 5.2 s cooldown",
+      "440% damage, 286% to those behind it in a line 7 units long, the first knocked back 1.5 units, 4.9 s cooldown",
+      "253% damage, 5.5 units away, pinned 3 s, your hits on it 7% more meanwhile, 6.2 s cooldown",
+      "231% damage each to up to 3 monsters, 5.5 units away, no moves for 2 s, 6.2 s cooldown",
+      "77% damage a volley, 8 volleys, on a wall 6.0 by 1.6 units, 5.5 units away, knocked back 0.8 units, 11.1 s cooldown",
+      "3 x 231% damage in 1.8 units, 0.5 s apart, 5.5 units away, the first after 0.8 s, 11.1 s cooldown",
+    ]);
+    expect(LAYER3.map((id) => jobSkillNumbers(id, 5))).toEqual([
+      "3 x 171% damage, 7 units away, the last always critical, 5.2 s cooldown",
+      "484% damage, 319% to those behind it in a line 7 units long, the first knocked back 1.5 units, 4.9 s cooldown",
+      "275% damage, 5.5 units away, pinned 3.5 s, your hits on it 11% more meanwhile, 6.2 s cooldown",
+      "253% damage each to up to 3 monsters, 5.5 units away, no moves for 3 s, 6.2 s cooldown",
+      "88% damage a volley, 8 volleys, on a wall 7.0 by 1.6 units, 5.5 units away, knocked back 0.8 units, 11.1 s cooldown",
+      "3 x 253% damage in 1.8 units, 0.5 s apart, 5.5 units away, the first after 0.8 s, 11.1 s cooldown",
+    ]);
   });
 
   test("a press of the class skill, or of the upgrade (an older phone's), casts the layer 3, which takes the ring", () => {
