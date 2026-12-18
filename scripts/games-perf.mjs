@@ -19,12 +19,14 @@ const USAGE = `node scripts/games-perf.mjs --base <url> [options]
 
   --base <url>         the stack's web export, e.g. http://127.0.0.1:3414
   --against <url>      a second export (main's, for a before number): each game is measured on both in turn,
-                       the order swapped each run, so the Mac's load drifting can't favour either
+                       the order swapped each run (AB, BA, AB, BA), so the Mac's load drifting can't favour
+                       either; give an even --runs (4 by default with --against) so each goes first as often
   --games a,b          only these (default: every one in GAMES below)
-  --runs 3             each game opened and played this many times; medians are reported
+  --runs 3             each game opened and played this many times; medians are reported (4 with --against)
   --seconds 10         how long each stretch of play is measured
   --cpu 1              slow the page's CPU this many times (4 is roughly a mid-range phone)
-  --soak <game>        then play this game for --soak-seconds, the heap after a GC every 30 s
+  --soak <game>        then play this game for --soak-seconds, the heap after a GC every 30 s; with --against,
+                       on both exports at once, in two pages side by side
   --soak-seconds 300
   --components         renders a second per component while playing (names need stack --no-minify)
   --profile            a CPU profile of each stretch of play: the 25 functions with the most self time
@@ -35,8 +37,12 @@ const USAGE = `node scripts/games-perf.mjs --base <url> [options]
   Per game:
     openMs     from navigation (a cold page, signed in) to the game's board shown, on the page's own clock
     settledMs  from navigation to the last React commit before a 1 s quiet spell
+  Every number of a stretch of play counts play only: frames, commits and renders while a game-over card is up
+  aren't counted, and main-thread time is summed over the spans between game overs (deaths says how many there
+  were; a game that doesn't play itself dies at random, and its card costs far less than play).
     fps, p95Ms, longPerSec   frames a second, the 95th-percentile frame gap, and frames over 25 ms a second
     commitsPerSec            React commits a second (the devtools hook)
+    scriptMsPerCommit        script time over commits: what one frame of the game costs, however long it ran
     scriptMsPerSec, taskMsPerSec, layoutMsPerSec, styleMsPerSec   main-thread time a second (CDP)
     heapMB                   the JS heap after a GC at the end of the stretch
 `;
@@ -128,7 +134,8 @@ const base = option("base").replace(/\/+$/, "");
 const against = option("against")?.replace(/\/+$/, "");
 const sites = against ? [{ label: "before", url: against }, { label: "after", url: base }] : [{ label: "this", url: base }];
 const out = resolve(option("out", join(ROOT, ".verify/games-perf")));
-const runs = Number(option("runs", 3));
+const runs = Number(option("runs", option("against") ? 4 : 3));
+if (against && runs % 2 === 1) console.warn(`--runs ${runs} is odd: "before" goes first one time more than "after"`);
 const seconds = Number(option("seconds", 10));
 const cpuRate = Number(option("cpu", 1));
 const components = flag("components");
@@ -158,6 +165,8 @@ const hook = ({ tally, ready }) => {
   window.__commits = 0;
   window.__lastCommit = 0;
   window.__renders = {};
+  // Frames and commits while an arcade game's game-over card is up aren't play.
+  const over = () => document.querySelector('[data-testid="game-over"]') !== null;
   const seen = new WeakMap();
   window.__REACT_DEVTOOLS_GLOBAL_HOOK__ = {
     supportsFiber: true,
@@ -167,8 +176,9 @@ const hook = ({ tally, ready }) => {
       return this.renderers.size;
     },
     onCommitFiberRoot(_id, root) {
-      window.__commits += 1;
       window.__lastCommit = performance.now();
+      if (over()) return;
+      window.__commits += 1;
       if (!tally) return;
       const named = (type) => (type && (type.displayName || type.name)) || (type && type.type && (type.type.displayName || type.type.name)) || (type && type.render && (type.render.displayName || type.render.name)) || null;
       const stack = [root.current];
@@ -194,9 +204,12 @@ const hook = ({ tally, ready }) => {
   };
   window.__deltas = [];
   let last = null;
+  let lastOver = false;
   const tick = (t) => {
-    if (last !== null) window.__deltas.push(t - last);
+    const nowOver = over();
+    if (last !== null && !nowOver && !lastOver) window.__deltas.push(t - last);
     last = t;
+    lastOver = nowOver;
     requestAnimationFrame(tick);
   };
   requestAnimationFrame(tick);
@@ -224,7 +237,7 @@ const hottest = ({ nodes, samples, timeDeltas }, span) => {
   };
 };
 
-const CORE = ["openMs", "fps", "p95Ms", "longPerSec", "commitsPerSec", "scriptMsPerSec", "taskMsPerSec", "heapMB"];
+const CORE = ["openMs", "fps", "p95Ms", "longPerSec", "commitsPerSec", "scriptMsPerSec", "scriptMsPerCommit", "taskMsPerSec", "deaths", "heapMB"];
 const coreOf = (rows) => Object.fromEntries(Object.entries(rows).map(([game, row]) => [game, Object.fromEntries(CORE.map((key) => [key, row[key]]))]));
 const browser = await chromium.launch();
 const results = { base, against, cpuRate, seconds, runs: [], medians: {}, change: {}, soak: null };
@@ -245,15 +258,13 @@ const openPage = async (storageState, ready) => {
   return { context, page, cdp, metrics, heapMB };
 };
 
+const ended = async (page, game) => game.arcade && (await page.getByTestId("game-over").count()) > 0;
 // A game that has ended is started again (after the restart lock), so the stretch stays play.
-const keepPlaying = async (page, game) => {
-  if (!game.arcade) return;
-  if (await page.getByTestId("game-over").count()) {
-    await hold(800);
-    await page.keyboard.press(" ");
-    await hold(150);
-    await game.start(page);
-  }
+const playAgain = async (page, game) => {
+  await hold(800);
+  await page.keyboard.press(" ");
+  await hold(150);
+  await game.start(page);
 };
 
 const measureGame = async (game, { url, storageState }, run) => {
@@ -284,18 +295,34 @@ const measureGame = async (game, { url, storageState }, run) => {
       window.__commits = 0;
       window.__renders = {};
     });
-    const before = await metrics();
+    // Main-thread time summed over the spans of play: each game over closes one, its restart opens the next.
+    const spent = {};
+    let playMs = 0;
+    let deaths = 0;
+    let from = await metrics();
+    let fromAt = Date.now();
+    const closeSpan = async () => {
+      const to = await metrics();
+      for (const name of Object.keys(to)) spent[name] = (spent[name] ?? 0) + (to[name] - (from[name] ?? 0));
+      playMs += Date.now() - fromAt;
+    };
     const started = Date.now();
     for (let n = 0; Date.now() - started < seconds * 1000; n++) {
       await game.play(page, n);
-      await keepPlaying(page, game);
+      if (await ended(page, game)) {
+        await closeSpan();
+        deaths++;
+        await playAgain(page, game);
+        from = await metrics();
+        fromAt = Date.now();
+      }
     }
-    const span = (Date.now() - started) / 1000;
-    const after = await metrics();
+    await closeSpan();
+    const span = playMs / 1000;
     const { deltas, commits, renders } = await page.evaluate(() => ({ deltas: window.__deltas, commits: window.__commits, renders: window.__renders }));
     const top = profile ? hottest((await cdp.send("Profiler.stop")).profile, span) : undefined;
     const sorted = [...deltas].sort((a, b) => a - b);
-    const perSec = (name) => round(((after[name] - before[name]) * 1000) / span);
+    const perSec = (name) => round(((spent[name] ?? 0) * 1000) / span);
     await page.screenshot({ path: join(out, `${game.name}-${run}${sites.length > 1 ? `-${url.split(":").at(-1)}` : ""}.png`) });
     return {
       openMs,
@@ -304,6 +331,9 @@ const measureGame = async (game, { url, storageState }, run) => {
       p95Ms: round(sorted[Math.floor(sorted.length * 0.95)] ?? null),
       longPerSec: round(deltas.filter((gap) => gap > 25).length / span, 2),
       commitsPerSec: round(commits / span),
+      scriptMsPerCommit: commits > 0 ? round(((spent.ScriptDuration ?? 0) * 1000) / commits, 2) : null,
+      deaths,
+      playSeconds: round(span),
       scriptMsPerSec: perSec("ScriptDuration"),
       taskMsPerSec: perSec("TaskDuration"),
       layoutMsPerSec: perSec("LayoutDuration"),
@@ -377,29 +407,32 @@ try {
   if (soakGame) {
     const game = GAMES.find((candidate) => candidate.name === soakGame);
     if (!game) throw new Error(`unknown --soak game ${soakGame}`);
-    const site = sites.at(-1);
-    const { context, page, heapMB } = await openPage(site.storageState, game.ready);
-    try {
-      await page.goto(`${site.url}${game.path}`);
-      await page.getByTestId(game.ready).first().waitFor({ timeout: 60_000 });
-      await game.start(page);
-      const samples = [{ at: 0, heapMB: await heapMB() }];
-      const started = Date.now();
-      let nextSample = 30;
-      for (let n = 0; Date.now() - started < soakSeconds * 1000; n++) {
-        await game.play(page, n);
-        await keepPlaying(page, game);
-        const at = (Date.now() - started) / 1000;
-        if (at >= nextSample) {
-          samples.push({ at: Math.round(at), heapMB: await heapMB() });
-          console.log(`soak ${game.name} ${Math.round(at)} s: ${samples.at(-1).heapMB} MB`);
-          nextSample += 30;
+    // Every export at once, a page each, so the same stretch of the Mac's load falls on both.
+    const soak = async (site) => {
+      const { context, page, heapMB } = await openPage(site.storageState, game.ready);
+      try {
+        await page.goto(`${site.url}${game.path}`);
+        await page.getByTestId(game.ready).first().waitFor({ timeout: 60_000 });
+        await game.start(page);
+        const samples = [{ at: 0, heapMB: await heapMB() }];
+        const started = Date.now();
+        let nextSample = 30;
+        for (let n = 0; Date.now() - started < soakSeconds * 1000; n++) {
+          await game.play(page, n);
+          if (await ended(page, game)) await playAgain(page, game);
+          const at = (Date.now() - started) / 1000;
+          if (at >= nextSample) {
+            samples.push({ at: Math.round(at), heapMB: await heapMB() });
+            console.log(`soak ${site.label} ${game.name} ${Math.round(at)} s: ${samples.at(-1).heapMB} MB`);
+            nextSample += 30;
+          }
         }
+        return [site.label, { samples, growthMB: round(samples.at(-1).heapMB - (samples[1]?.heapMB ?? samples[0].heapMB)) }];
+      } finally {
+        await context.close();
       }
-      results.soak = { game: game.name, seconds: soakSeconds, samples, growthMB: round(samples.at(-1).heapMB - samples[1]?.heapMB) };
-    } finally {
-      await context.close();
-    }
+    };
+    results.soak = { game: game.name, seconds: soakSeconds, ...Object.fromEntries(await Promise.all(sites.map(soak))) };
   }
 } finally {
   await browser.close();
@@ -418,5 +451,7 @@ if (against) {
   console.log("\nafter against before:");
   console.table(results.change);
 }
-if (results.soak) console.log(`soak ${results.soak.game}: ${results.soak.samples.map((sample) => `${sample.at}s ${sample.heapMB}MB`).join(", ")}`);
+for (const site of results.soak ? sites : []) {
+  console.log(`soak ${results.soak.game}, ${site.label}: ${results.soak[site.label].samples.map((sample) => `${sample.at}s ${sample.heapMB}MB`).join(", ")}`);
+}
 console.log(`\n${join(out, "results.json")}`);
