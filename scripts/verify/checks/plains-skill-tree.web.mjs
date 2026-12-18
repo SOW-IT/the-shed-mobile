@@ -32,6 +32,8 @@ const PORTRAIT = { width: 430, height: 900 };
 const WIDE = { width: 900, height: 430 };
 const SMALL = { width: 667, height: 375 };
 const PAIR = ["tripleclaw", "fireball"];
+// The Mage's layer 3s, one under each upgrade: the third tier of the tree, all of which must fit a small phone too.
+const LAYER3 = ["clawbarrage", "pyroblast", "singularity", "shockstep", "lifeward", "hallowedground"];
 // A Mage reaches 4.5 units: stop a little inside it, and not on top of the monster.
 const IN_REACH = 4;
 const TOO_CLOSE = 2;
@@ -274,7 +276,7 @@ try {
   const small = await openSkills(UPGRADE_LOCKED, SMALL);
   await small.getByTestId("plains-skill-upgrades").waitFor();
   // Before anything is tapped (a tap scrolls its tile into view): the whole tree at once, with the points on top.
-  for (const part of ["plains-skill-points", "plains-skill-basic", ...["twinclaw", "blink", "groupheal", ...PAIR].map((skill) => `plains-skill-row-${skill}`)]) await expect(small, `${part} fits a 667x375 phone without scrolling`, inView(small, part, SMALL));
+  for (const part of ["plains-skill-points", "plains-skill-basic", ...["twinclaw", "blink", "groupheal", ...PAIR, ...LAYER3].map((skill) => `plains-skill-row-${skill}`)]) await expect(small, `${part} fits a 667x375 phone without scrolling`, inView(small, part, SMALL));
   // How far the board runs past its pane, in points: 0 when it fits.
   const over = await small.getByTestId("plains-skill-board").evaluate((board) => { const pane = board.parentElement?.parentElement; return pane ? pane.scrollHeight - pane.clientHeight : Infinity; });
   await expect(small, `the tree's board is no taller than its window on a 667x375 phone (${over} points over)`, over <= 1);

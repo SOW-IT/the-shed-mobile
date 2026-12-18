@@ -2,7 +2,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { useMutation, useQuery } from "convex/react";
 import { ConvexError } from "convex/values";
 import { useEffect, useRef, useState } from "react";
-import { Animated, Platform, Pressable, ScrollView, StyleSheet, Text, View, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance } from "react-native";
+import { Animated, Platform, Pressable, ScrollView, StyleSheet, Text, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance } from "react-native";
 import { api } from "../../../convex/_generated/api";
 import { USE_NATIVE_DRIVER } from "@/theme";
 import { canRaise, learnedOf, pointsLeft, SKILL_IDS, SKILL_MAX, skillLevel, SKILLS } from "@shared/plainsSkills";
@@ -89,12 +89,30 @@ export const SkillsBody = ({ onLearned }: { onLearned?: (() => void) | undefined
   const track = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
     scrolled.current = event.nativeEvent.contentOffset.y;
   };
+  // On a phone upright the board and the detail share one scroll: a tap on a tile scrolls only as far as it takes to
+  // show the whole detail (its spend button last), and not at all when it shows already (Fable on #1019).
+  const viewHeight = useRef(0);
+  const detailBox = useRef({ y: 0, height: 0 });
+  const showDetail = () => {
+    if (wide || viewHeight.current === 0) return;
+    const bottom = detailBox.current.y + detailBox.current.height;
+    if (bottom > scrolled.current + viewHeight.current) scroller.current?.scrollTo({ y: bottom - viewHeight.current, animated: true });
+  };
   const [pickedAt, setPickedAt] = useState(0);
   useEffect(() => {
     if (reveal.current !== "detail") return;
-    reveal.current = null;
-    if (!wide) scroller.current?.scrollToEnd({ animated: true });
-  }, [pickedAt, wide]);
+    // After the new detail is laid out (`onDetailLayout` catches one that changes size later in the frame).
+    const frame = requestAnimationFrame(() => {
+      showDetail();
+      if (reveal.current === "detail") reveal.current = null;
+    });
+    return () => cancelAnimationFrame(frame);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- showDetail reads refs only; a tap (pickedAt) is what starts it
+  }, [pickedAt]);
+  const onDetailLayout = (event: LayoutChangeEvent) => {
+    detailBox.current = { y: event.nativeEvent.layout.y, height: event.nativeEvent.layout.height };
+    if (reveal.current === "detail") showDetail();
+  };
   const settle = () => {
     if (reveal.current === "confirm") scroller.current?.scrollToEnd({ animated: true });
     else if (reveal.current === "back") scroller.current?.scrollTo({ y: before.current, animated: true });
@@ -153,8 +171,9 @@ export const SkillsBody = ({ onLearned }: { onLearned?: (() => void) | undefined
   // the three tiers fit only a size smaller all through (`tight`): the board doesn't scroll there.
   const tight = short && thirds.length > 0;
   const pairSize = tight ? 32 : short ? 36 : wide ? 40 : 44;
-  const skillSize = tight ? 48 : tileSize;
-  const thirdSize = tight ? 24 : wide ? 34 : 38;
+  const skillSize = tight ? 44 : tileSize;
+  // On a short phone its tile is small, but what you tap is a full 44 points (`THIRD_BOX`), as the upgrade's above it is.
+  const thirdSize = tight ? 30 : wide ? 34 : 38;
   // A short landscape phone has no height for a row of its own for the class and level: the basic attack sits
   // between the class badge and the points, so the three rows of the tree fit without scrolling.
   const compact = job !== undefined && short && hasPairs;
@@ -171,8 +190,7 @@ export const SkillsBody = ({ onLearned }: { onLearned?: (() => void) | undefined
     setProblem(null);
     setPicked(id);
     setAsking(null);
-    // On a phone upright the tree's three tiers fill the screen: a tap on one scrolls its detail, and its spend
-    // button, into view under it.
+    // On a phone upright the tree's three tiers fill the screen: a tap on one brings its detail into view (`showDetail`).
     reveal.current = "detail";
     setPickedAt((n) => n + 1);
   };
@@ -289,7 +307,7 @@ export const SkillsBody = ({ onLearned }: { onLearned?: (() => void) | undefined
                         const third = thirds.find((one) => one.upgrade?.from === up.id);
                         // A layer 3 takes its upgrade's slot: the key shows on the upgrade's tile, where the path is.
                         const key = slotKey(Math.max(slots.indexOf(up.id), third ? slots.indexOf(third.id) : -1), bindings);
-                        const words = state === "locked" ? "locked" : state === "open" ? "ready to choose" : state === "closed" ? "not chosen" : `rank ${up.at} of ${up.max}`;
+                        const words = state === "locked" ? "locked" : state === "open" ? (up.open ? "ready to choose" : "needs a class point") : state === "closed" ? "not chosen" : `rank ${up.at} of ${up.max}`;
                         return (
                           <View key={up.id} style={styles.pairItem}>
                             <View style={[styles.forkDrop, state === "taken" ? styles.lineOn : null]} pointerEvents="none" />
@@ -310,7 +328,7 @@ export const SkillsBody = ({ onLearned }: { onLearned?: (() => void) | undefined
                             />
                             {short ? null : <PairName name={up.name} off={state === "closed"} />}
                             {state === "open" && !short ? <Text style={styles.choose} testID={`plains-skill-choose-tag-${up.id}`}>Choose</Text> : null}
-                            {third ? <ThirdNode row={third} size={thirdSize} short={short} selected={shown === third.id} pop={pop.id === third.id ? pop.n : 0} onPress={() => pick(third.id)} /> : null}
+                            {third ? <ThirdNode row={third} size={thirdSize} tight={tight} short={short} selected={shown === third.id} pop={pop.id === third.id ? pop.n : 0} onPress={() => pick(third.id)} /> : null}
                           </View>
                         );
                       })}
@@ -326,7 +344,7 @@ export const SkillsBody = ({ onLearned }: { onLearned?: (() => void) | undefined
   );
   const shownRow = shown === "basic" ? null : (everyRow.find((row) => row.id === shown) ?? null);
   const inspector = (
-    <View style={[styles.inspector, wide ? styles.inspectorWide : null]} testID="plains-skill-detail">
+    <View style={[styles.inspector, wide ? styles.inspectorWide : null]} onLayout={onDetailLayout} testID="plains-skill-detail">
       {job && shown === "basic" ? (
         <>
           <View style={styles.detailTop}>
@@ -359,7 +377,7 @@ export const SkillsBody = ({ onLearned }: { onLearned?: (() => void) | undefined
       </ScrollView>
     </View>
   ) : (
-    <ScrollView ref={scroller} contentContainerStyle={styles.body} onScroll={track} scrollEventThrottle={32} onContentSizeChange={settle}>
+    <ScrollView ref={scroller} contentContainerStyle={styles.body} onScroll={track} scrollEventThrottle={32} onContentSizeChange={settle} onLayout={(event) => (viewHeight.current = event.nativeEvent.layout.height)}>
       {board}
       {inspector}
     </ScrollView>
@@ -397,14 +415,15 @@ type DetailProps = { row: Row; job: Job | undefined; wide: boolean; asking: bool
  * An upgrade's layer 3, the tree's third tier, under it: faded while locked or off your path, bright once the upgrade
  * is at its top rank, as a locked upgrade is under its skill (Daniel, 19 Dec 2026: "show it as a faded skill like layer 2").
  */
-const ThirdNode = ({ row, size, short, selected, pop, onPress }: { row: Row; size: number; short: boolean; selected: boolean; pop: number; onPress: () => void }) => {
+const ThirdNode = ({ row, size, tight, short, selected, pop, onPress }: { row: Row; size: number; tight: boolean; short: boolean; selected: boolean; pop: number; onPress: () => void }) => {
   const state = row.upgrade?.state ?? "locked";
   const from = row.upgrade ? JOB_SKILL_TABLE[row.upgrade.from].name : "";
   const opens = state === "locked" ? `, max ${from} to open` : "";
   return (
     <>
-      {/* The line grows to the tallest name above, so every layer 3 in the row sits level. */}
-      <View style={[styles.thirdDrop, short ? styles.thirdDropTight : null, state === "taken" || state === "open" ? styles.lineOn : null]} pointerEvents="none" />
+      {/* The line grows to the tallest name above, so every layer 3 in the row sits level. On a short phone the two tap
+          boxes meet, and the line runs through their empty edges: it takes no height and can't be tapped. */}
+      <View style={[styles.thirdDrop, tight ? styles.thirdDropTight : null, state === "taken" || state === "open" ? styles.lineOn : null]} pointerEvents="none" />
       <SkillTile
         icon={SKILL_ICONS[row.id]}
         at={row.at}
@@ -415,6 +434,7 @@ const ThirdNode = ({ row, size, short, selected, pop, onPress }: { row: Row; siz
         slotKey={null}
         pop={pop}
         ranked={state === "taken"}
+        minBox={tight ? THIRD_BOX : 0}
         label={`${row.name}, layer 3, ${standing(row)}${opens}`}
         onPress={onPress}
         testID={`plains-skill-row-${row.id}`}
@@ -429,10 +449,14 @@ const ThirdNode = ({ row, size, short, selected, pop, onPress }: { row: Row; siz
   );
 };
 
+/** The least tap box of a layer 3 on a short phone, where its tile is drawn small. */
+const THIRD_BOX = 44;
+
 /** Where a linked skill stands, in a word or two: "rank 2 of 5", "locked". */
 const standing = (row: Row) => {
   const state = row.upgrade?.state;
-  return state === "taken" || state === undefined ? `rank ${row.at} of ${row.max}` : state === "open" ? (row.upgrade?.layer3 ? "ready to learn" : "ready to choose") : state === "closed" ? (row.upgrade?.layer3 ? "not on your path" : "not chosen") : "locked";
+  // Open, but no class point to spend on it yet: it says so, not "ready" (Fable on #1019).
+  return state === "taken" || state === undefined ? `rank ${row.at} of ${row.max}` : state === "open" ? (!row.open ? "needs a class point" : row.upgrade?.layer3 ? "ready to learn" : "ready to choose") : state === "closed" ? (row.upgrade?.layer3 ? "not on your path" : "not chosen") : "locked";
 };
 
 const Detail = ({ row, job, wide, asking, busy, problem, onAsk, onCancel, onConfirm }: DetailProps) => {
@@ -442,7 +466,7 @@ const Detail = ({ row, job, wide, asking, busy, problem, onAsk, onCancel, onConf
   const verb = choosing ? "Choose" : at === 0 ? "Learn" : "Raise";
   const from = upgrade ? JOB_SKILL_TABLE[upgrade.from] : null;
   const other = upgrade?.other ? JOB_SKILL_TABLE[upgrade.other].name : null;
-  const tag = upgrade?.state === "locked" ? "Locked" : upgrade?.state === "closed" ? (upgrade.layer3 ? "Not on your path" : "Not chosen") : choosing ? "Ready to choose" : at >= max ? "Max rank" : job ? `Rank ${at} → ${at + 1}` : `Skill level ${at} → ${at + 1}`;
+  const tag = upgrade?.state === "open" && !open ? "Needs a class point" : upgrade?.state === "locked" ? "Locked" : upgrade?.state === "closed" ? (upgrade.layer3 ? "Not on your path" : "Not chosen") : choosing ? "Ready to choose" : at >= max ? "Max rank" : job ? `Rank ${at} → ${at + 1}` : `Skill level ${at} → ${at + 1}`;
   const waiting = upgrade !== undefined && upgrade.state !== "taken";
   return (
     <>
@@ -575,9 +599,9 @@ const styles = StyleSheet.create({
   pairsShort: { marginTop: -6 },
   railShort: { height: 14 },
   railTight: { height: 10 },
-  boardTight: { paddingTop: 4, paddingBottom: 4 },
+  boardTight: { paddingTop: 2, paddingBottom: 4 },
   pairsTight: { marginTop: -8 },
-  thirdDropTight: { minHeight: 2 },
+  thirdDropTight: { minHeight: 14, marginTop: -6, marginBottom: -8, zIndex: -1 },
   forkTight: { height: 8 },
   fork: { alignSelf: "stretch", height: 10, alignItems: "center" },
   forkStem: { width: 2, height: 6, backgroundColor: colours.skillLine },
@@ -606,10 +630,6 @@ const styles = StyleSheet.create({
   tagline: { color: garden.ink, fontSize: 13 },
   previewRow: { flexDirection: "row", alignItems: "flex-start", gap: 10 },
   previewWords: { flex: 1, gap: 8 },
-  link: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: 44, paddingHorizontal: 8, borderRadius: 10, backgroundColor: colours.skillLinkFill },
-  linkWords: { flex: 1, minWidth: 0 },
-  linkKind: { color: garden.ink, fontSize: 10, fontWeight: "800", opacity: 0.7 },
-  linkName: { color: garden.ink, fontSize: 12, fontWeight: "800" },
   spendBox: { alignSelf: "stretch" },
   spend: { alignSelf: "stretch", flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, minHeight: 44, paddingHorizontal: 16, borderRadius: 999, backgroundColor: hud.accent },
   spendOff: { alignSelf: "stretch", flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, minHeight: 44, paddingHorizontal: 16, borderRadius: 999, backgroundColor: hud.primarySoft },

@@ -24,12 +24,17 @@ type Props = {
   levelTestID: string;
   /** An upgrade that isn't yours yet has no rank to show. */
   ranked?: boolean;
+  /** The least width and height of what can be tapped: a small tile (a layer 3 on a short phone) still takes a 44-point tap. */
+  minBox?: number;
 };
+
+/** Under this a tile is small: its rank pill and lock shrink to its corners, clear of its icon. */
+const SMALL_TILE = 34;
 
 const PUNCH_MS = 80;
 const BURST_MS = 750;
 
-export const SkillTile = ({ icon, at, max, state, size, selected, slotKey, pop, label, onPress, testID, levelTestID, ranked = true }: Props) => {
+export const SkillTile = ({ icon, at, max, state, size, selected, slotKey, pop, label, onPress, testID, levelTestID, ranked = true, minBox = 0 }: Props) => {
   const [punch] = useState(() => new Animated.Value(0));
   const [burst] = useState(() => new Animated.Value(0));
   useEffect(() => {
@@ -52,16 +57,18 @@ export const SkillTile = ({ icon, at, max, state, size, selected, slotKey, pop, 
   const tileLook = state === "maxed" ? styles.maxed : state === "learned" ? styles.learned : state === "learnable" ? styles.learnable : state === "closed" ? styles.closed : styles.locked;
   const iconColour = state === "maxed" ? gold.light : state === "locked" || state === "closed" ? colours.skillEdge : hud.cream;
   const radius = size * 0.24;
+  const box = Math.max(size + 12, minBox);
+  const small = size < SMALL_TILE;
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected }} testID={testID} style={({ pressed }) => [styles.box, { width: size + 12, height: size + 12 }, pressed && styles.pressed]}>
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected }} testID={testID} style={({ pressed }) => [styles.box, { width: box, height: box }, pressed && styles.pressed]}>
       <Animated.View style={[styles.lift, { transform: [{ scale }] }]}>
         <Animated.View pointerEvents="none" style={[styles.ring, { width: size + 8, height: size + 8, borderRadius: radius + 4, opacity: burst, transform: [{ scale: ringScale }] }]} />
         <View style={[styles.tile, tileLook, { width: size, height: size, borderRadius: radius }, selected && styles.selected]}>
           <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.glow, { borderRadius: radius, opacity: burst }]} />
           <Ionicons name={icon} size={Math.round(size * 0.46)} color={iconColour} />
           {state === "locked" ? (
-            <View style={styles.lock} pointerEvents="none">
-              <Ionicons name="lock-closed" size={10} color={hud.cream} />
+            <View style={small ? styles.lockSmall : styles.lock} pointerEvents="none">
+              <Ionicons name="lock-closed" size={small ? 7 : 10} color={hud.cream} />
             </View>
           ) : null}
           {ranked ? (
@@ -71,8 +78,8 @@ export const SkillTile = ({ icon, at, max, state, size, selected, slotKey, pop, 
           ) : null}
         </View>
         {ranked ? (
-          <View style={[styles.rank, state === "maxed" ? styles.rankMax : state === "learnable" ? styles.rankOpen : null]} pointerEvents="none">
-            <Text style={[styles.rankText, state === "maxed" ? styles.rankTextMax : null]} testID={levelTestID}>{`${at}/${max}`}</Text>
+          <View style={[styles.rank, small ? styles.rankSmall : null, small ? { top: (box - size) / 2 - 9, right: (box - size) / 2 - 12 } : null, state === "maxed" ? styles.rankMax : state === "learnable" ? styles.rankOpen : null]} pointerEvents="none">
+            <Text style={[styles.rankText, small ? styles.rankTextSmall : null, state === "maxed" ? styles.rankTextMax : null]} testID={levelTestID}>{`${at}/${max}`}</Text>
           </View>
         ) : null}
         {slotKey ? (
@@ -103,12 +110,16 @@ const styles = StyleSheet.create({
   selected: { borderColor: hud.cream, borderWidth: 3, borderStyle: "solid" },
   glow: { backgroundColor: colours.skillGlow },
   lock: { position: "absolute", left: 5, top: 5 },
+  lockSmall: { position: "absolute", left: 2, top: 1 },
   meter: { position: "absolute", left: 6, right: 6, bottom: 5, height: 4, borderRadius: 2, backgroundColor: colours.skillLine, overflow: "hidden" },
   meterAfterKey: { left: 18 },
   meterFill: { height: 4, borderRadius: 2, backgroundColor: colours.skillLineOn },
   meterMax: { backgroundColor: gold.light },
   rank: { position: "absolute", top: 0, right: 0, minWidth: 30, height: 20, paddingHorizontal: 5, borderRadius: 10, alignItems: "center", justifyContent: "center", backgroundColor: colours.skillBadge, borderWidth: 1.5, borderColor: colours.skillLineOn },
   rankOpen: { borderColor: gold.light },
+  // Off the small tile's top-right corner, so its icon shows (Fable on #1019).
+  rankSmall: { minWidth: 22, height: 14, paddingHorizontal: 3, borderRadius: 7, borderWidth: 1 },
+  rankTextSmall: { fontSize: 8 },
   rankMax: { backgroundColor: gold.light, borderColor: gold.light },
   rankText: { color: hud.cream, fontSize: 11, fontWeight: "900", fontVariant: ["tabular-nums"] },
   rankTextMax: { color: colours.skillBadge },

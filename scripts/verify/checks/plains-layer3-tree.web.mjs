@@ -21,8 +21,9 @@ const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
 const OUT = arg("out") ?? "check-plains-layer3-tree";
 const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
 const TIMEOUT_MS = 60_000;
-// A small phone on its side, where the tree has least height, then a laptop.
+// Two phones on their side, where the tree has least height (it doesn't scroll there), then a laptop.
 const LANDSCAPE = { width: 844, height: 390 };
+const SMALL = { width: 667, height: 375 };
 const WIDE = { width: 1280, height: 800 };
 /** What each layer 3's node in the tree says, before anything is learned. */
 const BEFORE = {
@@ -67,16 +68,45 @@ const openSkills = async (page) => {
   await page.getByTestId("plains-skill-level-tripleclaw").filter({ hasText: /^5\/5$/ }).waitFor();
 };
 
-/** Every layer 3's node is in the tree, in view, saying what `want` has for it. */
-const readTree = async (page, where, want) => {
+/** Whether an element's whole box is inside the window. */
+const inView = async (page, testId, viewport) => {
+  const box = await page.getByTestId(testId).boundingBox();
+  return box !== null && box.x >= 0 && box.y >= 0 && box.x + box.width <= viewport.width && box.y + box.height <= viewport.height;
+};
+
+/**
+ * Every layer 3's node is in the tree, saying what `want` has for it; on a phone on its side (`viewport`), where the
+ * board doesn't scroll, every node is wholly in the window and its tap box is at least 44 points.
+ */
+const readTree = async (page, where, want, viewport) => {
   for (const [skill, said] of Object.entries(want)) {
-    const node = page.getByTestId(`plains-skill-row-${skill}`);
-    const there = await node.waitFor({ timeout: 10_000 }).then(() => true, () => false);
+    const id = `plains-skill-row-${skill}`;
+    const there = await page.getByTestId(id).waitFor({ timeout: 10_000 }).then(() => true, () => false);
     await expect(page, `${where}: ${skill} is a node in the tree`, there);
     if (!there) continue;
     const label = await labelOf(page, skill);
     await expect(page, `${where}: ${skill}'s node says ${said} (got "${label}")`, said.test(label));
+    if (!viewport) continue;
+    await expect(page, `${where}: ${skill}'s node is in view without scrolling`, inView(page, id, viewport));
+    const box = await page.getByTestId(id).boundingBox();
+    await expect(page, `${where}: ${skill}'s node is at least 44 points to tap (got ${box ? `${box.width}x${box.height}` : "none"})`, box !== null && box.width >= 44 && box.height >= 44);
   }
+};
+
+/** Tapping a node brings up its detail with the spend button wholly in the window. */
+const spendInView = async (page, where, skill, viewport) => {
+  await page.getByTestId(`plains-skill-row-${skill}`).click();
+  await page.getByTestId("plains-skill-spend").waitFor();
+  await expect(page, `${where}: the spend button is on screen after tapping ${skill}`, inView(page, "plains-skill-spend", viewport));
+};
+
+/** A learned node's rank pill leaves its icon showing: the pill doesn't reach the node's middle, where the icon is. */
+const iconShows = async (page, where, skill) => {
+  const node = await page.getByTestId(`plains-skill-row-${skill}`).boundingBox();
+  const pill = await page.getByTestId(`plains-skill-level-${skill}`).boundingBox();
+  const middle = node ? { x: node.x + node.width / 2, y: node.y + node.height / 2 } : null;
+  const covers = middle !== null && pill !== null && pill.x <= middle.x && middle.x <= pill.x + pill.width && pill.y <= middle.y && middle.y <= pill.y + pill.height;
+  await expect(page, `${where}: ${skill}'s rank pill is clear of its icon (pill ${JSON.stringify(pill)}, node ${JSON.stringify(node)})`, node !== null && pill !== null && !covers);
 };
 
 try {
@@ -86,15 +116,15 @@ try {
   await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(email)}&secret=${encodeURIComponent(SECRET)}`);
   await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
 
-  // 1. On its side: locked, ready and off-path nodes, with nothing tapped, and the spend button still on screen.
+  // 1. On its side, two sizes: locked, ready and off-path nodes, with nothing tapped, and the spend button on screen.
   await openSkills(page);
-  await readTree(page, "landscape", BEFORE);
+  await readTree(page, "844x390", BEFORE, LANDSCAPE);
   await page.screenshot({ path: `${OUT}/plains-layer3-tree-1-landscape.png` });
-  await page.getByTestId("plains-skill-row-clawbarrage").click();
-  const spend = page.getByTestId("plains-skill-spend");
-  await spend.waitFor();
-  const box = await spend.boundingBox();
-  await expect(page, `the spend button is on screen (at ${JSON.stringify(box)})`, box !== null && box.y + box.height <= LANDSCAPE.height);
+  await spendInView(page, "844x390", "clawbarrage", LANDSCAPE);
+  await page.setViewportSize(SMALL);
+  await openSkills(page);
+  await readTree(page, "667x375", BEFORE, SMALL);
+  await spendInView(page, "667x375", "clawbarrage", SMALL);
 
   // 2. Wide: the same, then Claw Barrage learned from its node.
   await page.setViewportSize(WIDE);
@@ -111,9 +141,12 @@ try {
   await expect(page, `Claw Barrage's node reads rank 1 once learned (got "${learned}")`, /^Claw Barrage, layer 3, rank 1 of 5$/.test(learned));
   await page.screenshot({ path: `${OUT}/plains-layer3-tree-3-learned.png` });
 
-  // 3. Loaded again, from the saved profile: still at rank 1.
+  // 3. Loaded again, from the saved profile, on the small phone on its side: still at rank 1, its icon clear of its pill.
+  await page.setViewportSize(SMALL);
   await openSkills(page);
   await page.getByTestId("plains-skill-level-clawbarrage").filter({ hasText: /^1\/5$/ }).waitFor();
+  await iconShows(page, "667x375", "clawbarrage");
+  await page.screenshot({ path: `${OUT}/plains-layer3-tree-4-learned-small.png` });
   await page.getByTestId("plains-skills-close").click();
 } catch (error) {
   failures.push(failureLine(error));
