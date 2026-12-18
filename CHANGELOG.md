@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.181] - 2026-12-18
+
+### Fixed
+- VoiceOver can read the loading spinner as "Loading" (on iOS it was skipped), and on web screen readers read it as a progress indicator instead of ignoring its label.
+
 ## [2.17.180] - 2026-12-18
 
 ### Changed
