@@ -765,9 +765,16 @@ const requesterRequestsBefore = (ctx: QueryCtx, email: string, year: number) =>
     )
     .order("desc");
 
+// Stops at the first request that answers it, usually the newest: reading all
+// of someone's earlier requests (up to 201) to say yes cost every staff member
+// opening Reimbursements a few KB a run, and reran it whenever one changed.
 const hasPastRequests = async (ctx: QueryCtx, email: string, year: number) => {
-  const newest = await requesterRequestsBefore(ctx, email, year).take(MINE_PER_YEAR_LIMIT + 1);
-  return newest.some((request, at) => at >= MINE_PER_YEAR_LIMIT || !carriedIntoMine(request, year));
+  let at = 0;
+  for await (const request of requesterRequestsBefore(ctx, email, year)) {
+    if (at >= MINE_PER_YEAR_LIMIT || !carriedIntoMine(request, year)) return true;
+    at++;
+  }
+  return false;
 };
 
 const carriedIdsOnMine = async (ctx: QueryCtx, email: string, year: number) =>
