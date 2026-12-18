@@ -85,10 +85,16 @@ export const SkillsBody = ({ onLearned }: { onLearned?: (() => void) | undefined
   const scroller = useRef<ScrollViewInstance>(null);
   const scrolled = useRef(0);
   const before = useRef(0);
-  const reveal = useRef<"confirm" | "back" | null>(null);
+  const reveal = useRef<"confirm" | "back" | "detail" | null>(null);
   const track = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
     scrolled.current = event.nativeEvent.contentOffset.y;
   };
+  const [pickedAt, setPickedAt] = useState(0);
+  useEffect(() => {
+    if (reveal.current !== "detail") return;
+    reveal.current = null;
+    if (!wide) scroller.current?.scrollToEnd({ animated: true });
+  }, [pickedAt, wide]);
   const settle = () => {
     if (reveal.current === "confirm") scroller.current?.scrollToEnd({ animated: true });
     else if (reveal.current === "back") scroller.current?.scrollTo({ y: before.current, animated: true });
@@ -162,6 +168,10 @@ export const SkillsBody = ({ onLearned }: { onLearned?: (() => void) | undefined
     setProblem(null);
     setPicked(id);
     setAsking(null);
+    // On a phone upright the tree's three tiers fill the screen: a tap on one scrolls its detail, and its spend
+    // button, into view under it.
+    reveal.current = "detail";
+    setPickedAt((n) => n + 1);
   };
   const confirm = () => {
     if (!asking) return;
@@ -390,6 +400,7 @@ const ThirdNode = ({ row, size, short, selected, pop, onPress }: { row: Row; siz
   const opens = state === "locked" ? `, max ${from} to open` : "";
   return (
     <>
+      {/* The line grows to the tallest name above, so every layer 3 in the row sits level. */}
       <View style={[styles.thirdDrop, state === "taken" || state === "open" ? styles.lineOn : null]} pointerEvents="none" />
       <SkillTile
         icon={SKILL_ICONS[row.id]}
@@ -406,7 +417,11 @@ const ThirdNode = ({ row, size, short, selected, pop, onPress }: { row: Row; siz
         testID={`plains-skill-row-${row.id}`}
         levelTestID={`plains-skill-level-${row.id}`}
       />
-      {short ? null : <PairName name={row.name} off={state === "closed"} />}
+      {short ? null : (
+        <View style={styles.thirdName}>
+          <PairName name={row.name} off={state === "closed"} />
+        </View>
+      )}
     </>
   );
 };
@@ -560,9 +575,10 @@ const styles = StyleSheet.create({
   forkStem: { width: 2, height: 6, backgroundColor: colours.skillLine },
   forkBar: { position: "absolute", top: 6, left: "25%", right: "25%", height: 2, backgroundColor: colours.skillLine },
   forkDrop: { width: 2, height: 6, backgroundColor: colours.skillLine },
-  pair: { flexDirection: "row", alignSelf: "stretch", justifyContent: "space-around", marginTop: -4 },
+  pair: { flexDirection: "row", alignSelf: "stretch", justifyContent: "space-around", marginTop: -4, flexGrow: 1 },
   pairItem: { alignItems: "center", flex: 1, minWidth: 0 },
-  thirdDrop: { width: 2, height: 8, backgroundColor: colours.skillLine },
+  thirdDrop: { width: 2, minHeight: 6, flexGrow: 1, backgroundColor: colours.skillLine },
+  thirdName: { alignSelf: "stretch", minHeight: 2 * (PAIR_FONT + 4) + 4 },
   pairName: { color: hud.cream, fontSize: PAIR_FONT, fontWeight: "800", textAlign: "center", alignSelf: "stretch" },
   pairNameBox: { alignSelf: "stretch", marginTop: 4, paddingHorizontal: PAIR_NAME_PAD },
   pairNameOff: { opacity: 0.55 },
