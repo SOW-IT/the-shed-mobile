@@ -4,11 +4,25 @@ import { useState } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { addWords, DECK_NAME_MAX, PUBLISH_MIN, REPORT_REASON_MAX, splitWords, tidy, WORD_MAX, wordKey, wordsToPlay } from "@shared/guessWords";
 import { ConfirmDialog, ErrorBanner, errorMessage, InfoBanner, Screen, Sheet } from "@/components/ui";
+import { useOffline } from "@/hooks/useOffline";
 import { useSignedOut } from "@/hooks/useSignedOut";
 import { backOr } from "@/lib/goBack";
 import { GUESS_DECKS } from "@/lib/games/guessDecks";
 import { currentAddedDecks, currentMyDecks, setAddedDecks, setMyDecks, useAddedDecks, useMyDecks } from "@/lib/games/guessDeckStore";
-import { addedDeckId, canAddDeck, canMakeDeck, copyOf, isMyDeckId, type MyDeck, newMyDeckId, publicIdOf, sortedWords, wordCountLabel } from "@/lib/games/guessLibrary";
+import {
+  addedDeckId,
+  canAddDeck,
+  canMakeDeck,
+  copyOf,
+  isMyDeckId,
+  madePrivate,
+  type MyDeck,
+  newMyDeckId,
+  publicIdOf,
+  settledMyDeck,
+  sortedWords,
+  wordCountLabel,
+} from "@/lib/games/guessLibrary";
 import { fonts, typography, useAppTheme } from "@/theme";
 import { api } from "../../../convex/_generated/api";
 import type { Id } from "../../../convex/_generated/dataModel";
@@ -112,6 +126,7 @@ const MyDeckPage = ({ id }: { id: string }) => {
   const router = useRouter();
   const t = useAppTheme();
   const signedOut = useSignedOut();
+  const offline = useOffline();
   const [mine] = useMyDecks();
   const deck = mine.find((d) => d.id === id);
   const viewer = useQuery(api.guessDecks.viewer, signedOut ? "skip" : {});
@@ -127,10 +142,23 @@ const MyDeckPage = ({ id }: { id: string }) => {
   const [deleting, setDeleting] = useState(false);
   if (!deck) return <Missing />;
   const isPublic = deck.publicId !== undefined;
-  // A public deck lives on the server too: it's changed there first, so only while signed in.
-  const locked = isPublic && (signedOut || deck.status === "takenDown");
+  // A public deck lives on the server too: it's changed there first, so only while signed in and online.
+  const unreachable = isPublic && (signedOut || offline);
+  const locked = unreachable || deck.status === "takenDown";
 
   const replace = (next: MyDeck) => setMyDecks(currentMyDecks().map((d) => (d.id === next.id ? next : d)));
+
+  // Once the server has a change, the deck as the phone has it now, not as it was when tapped: words added while
+  // a change waited stay, and go to the server too.
+  const settle = async (base: MyDeck, sent: Pick<MyDeck, "name" | "words">, server: Partial<MyDeck>) => {
+    const done = settledMyDeck(currentMyDecks(), base, sent, server);
+    if (!done) return;
+    setMyDecks(done.decks);
+    const { deck: now } = done;
+    if (!done.resend || !now.publicId || now.status === "takenDown") return;
+    const editedAt = await update({ id: now.publicId as Id<"guessDecks">, name: now.name, words: now.words });
+    setMyDecks(currentMyDecks().map((d) => (d.id === now.id ? { ...d, editedAt } : d)));
+  };
 
   const save = async (next: MyDeck): Promise<boolean> => {
     setError(null);
@@ -138,10 +166,11 @@ const MyDeckPage = ({ id }: { id: string }) => {
       replace(next);
       return true;
     }
+    const base = deck;
     setBusy(true);
     try {
       const editedAt = await update({ id: next.publicId as Id<"guessDecks">, name: next.name, words: next.words });
-      replace({ ...next, editedAt });
+      await settle(base, next, { editedAt });
       return true;
     } catch (e) {
       setError(errorMessage(e));
@@ -186,10 +215,11 @@ const MyDeckPage = ({ id }: { id: string }) => {
 
   const makePublic = async () => {
     setError(null);
+    const base = deck;
     setBusy(true);
     try {
-      const shared = await publish({ name: deck.name, words: deck.words });
-      replace({ ...deck, publicId: shared.id, status: shared.status });
+      const shared = await publish({ name: base.name, words: base.words });
+      await settle(base, base, { publicId: shared.id, status: shared.status });
     } catch (e) {
       setError(errorMessage(e));
     } finally {
@@ -203,7 +233,7 @@ const MyDeckPage = ({ id }: { id: string }) => {
     setBusy(true);
     try {
       await unpublish({ id: deck.publicId as Id<"guessDecks"> });
-      replace({ id: deck.id, name: deck.name, words: deck.words });
+      setMyDecks(madePrivate(currentMyDecks(), deck.id));
       return true;
     } catch (e) {
       setError(errorMessage(e));
@@ -229,6 +259,7 @@ const MyDeckPage = ({ id }: { id: string }) => {
         <ErrorBanner message={error} />
         {status ? <InfoBanner message={status} /> : null}
         {isPublic && signedOut ? <InfoBanner message="Sign in to change this deck: it's public, so changes go to everyone." /> : null}
+        {isPublic && !signedOut && offline ? <InfoBanner message="You're offline: changes to a public deck wait until you're back online. You can still play it." /> : null}
 
         <Text style={[typography.label, { color: t.muted }]}>Name</Text>
         <TextInput
@@ -278,14 +309,16 @@ const MyDeckPage = ({ id }: { id: string }) => {
         <View style={styles.list}>
           {!isPublic && viewer?.canPublish ? (
             <>
-              <ActionButton title="Make public" onPress={() => void makePublic()} disabled={busy || deck.words.length < PUBLISH_MIN} testID="guess-deck-publish" />
+              <ActionButton title="Make public" onPress={() => void makePublic()} disabled={busy || offline || deck.words.length < PUBLISH_MIN} testID="guess-deck-publish" />
               <Text style={[typography.caption, { color: t.muted }]}>
-                Anyone could see it and add it, even without signing in, with your name on it. A public deck needs at least {PUBLISH_MIN} words.
+                {offline
+                  ? "You're offline: you can make it public once you're back online."
+                  : `Anyone could see it and add it, even without signing in, with your name on it. A public deck needs at least ${PUBLISH_MIN} words.`}
               </Text>
             </>
           ) : null}
-          {isPublic && !signedOut ? <ActionButton title="Make private" onPress={() => void makePrivate()} disabled={busy} testID="guess-deck-unpublish" /> : null}
-          <ActionButton title="Delete this deck" tone="danger" onPress={() => setDeleting(true)} disabled={busy || (isPublic && signedOut)} testID="guess-deck-delete" />
+          {isPublic && !signedOut ? <ActionButton title="Make private" onPress={() => void makePrivate()} disabled={busy || offline} testID="guess-deck-unpublish" /> : null}
+          <ActionButton title="Delete this deck" tone="danger" onPress={() => setDeleting(true)} disabled={busy || unreachable} testID="guess-deck-delete" />
         </View>
       </View>
 
@@ -365,7 +398,8 @@ const SharedDeckPage = ({ publicId }: { publicId: string }) => {
   const takeOver = () => {
     if (!live) return;
     const now = currentMyDecks();
-    const deck = { ...copyOf(name, words, now, newMyDeckId()), publicId, status: live.status, editedAt: live.editedAt };
+    // The server's name as it is: a " 2" added here would go to everyone on the next change.
+    const deck: MyDeck = { id: newMyDeckId(), name: live.name, words: [...live.words], publicId, status: live.status, editedAt: live.editedAt };
     setMyDecks([...now, deck]);
     router.replace({ pathname: "/games/guess-words/[deck]", params: { deck: deck.id } });
   };

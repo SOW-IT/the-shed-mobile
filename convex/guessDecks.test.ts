@@ -183,7 +183,10 @@ describe("Guess! public decks", () => {
     expect((await rows(t, id)).deck?.status).toBe("takenDown");
     // Taken down, it's still on the admins' list, so it can be put back.
     expect((await admin.query(api.guessDecks.forAdmins, {})).map((d) => [d.id, d.status])).toEqual([[id, "takenDown"]]);
-    expect((await guest.query(api.guessDecks.decksByIds, { decks: [{ id, editedAt: 0 }] })).decks).toEqual([{ id, state: "gone" }]);
+    // Anyone but the owner hears "removed", so a phone someone else signs in on keeps the owner's link.
+    expect((await guest.query(api.guessDecks.decksByIds, { decks: [{ id, editedAt: 0 }] })).decks).toEqual([{ id, state: "removed" }]);
+    expect((await t.query(api.guessDecks.decksByIds, { decks: [{ id, editedAt: 0 }] })).decks).toEqual([{ id, state: "removed" }]);
+    expect((await staff.query(api.guessDecks.decksByIds, { decks: [{ id, editedAt: 0 }] })).decks[0]).toMatchObject({ state: "live", mine: true, status: "takenDown" });
     await expect(guest.mutation(api.guessDecks.report, { id, reason: "Rude" })).rejects.toThrow("isn't shared any more");
     await expect(staff.mutation(api.guessDecks.update, { id, name: "Camp", words: WORDS })).rejects.toThrow("took this deck down");
 
@@ -205,6 +208,7 @@ describe("Guess! public decks", () => {
     expect(await rows(t, id)).toMatchObject({ deck: { status: "takenDown", ownerLeft: true }, reports: [{}, {}] });
     expect(await staff.query(api.guessDecks.mine, {})).toEqual([]);
     expect((await staff.query(api.guessDecks.decksByIds, { decks: [{ id, editedAt: 0 }] })).decks).toEqual([{ id, state: "gone" }]);
+    expect((await guest.query(api.guessDecks.decksByIds, { decks: [{ id, editedAt: 0 }] })).decks).toEqual([{ id, state: "removed" }]);
     expect(await staff.query(api.guessDecks.deck, { id })).toBeNull();
     expect((await admin.query(api.guessDecks.deck, { id }))?.ownerLeft).toBe(true);
     expect((await admin.query(api.guessDecks.forAdmins, {}))[0]).toMatchObject({ id, ownerLeft: true });

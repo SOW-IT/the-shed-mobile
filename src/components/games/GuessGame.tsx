@@ -26,7 +26,7 @@ import {
 } from "@/lib/games/guess";
 import { GUESS_DECKS, guessDeck } from "@/lib/games/guessDecks";
 import { useAddedDecks, useMyDecks } from "@/lib/games/guessDeckStore";
-import { type DeckChoice, deckChoices, playableChoice } from "@/lib/games/guessLibrary";
+import { type DeckChoice, deckChoices, fallbackNote, playableChoice } from "@/lib/games/guessLibrary";
 import { useSharedDeckSync } from "./useSharedDeckSync";
 import { newSeed } from "@/lib/games/random";
 import { fonts, typography, useAppTheme } from "@/theme";
@@ -214,6 +214,7 @@ export const GuessGame = ({
           turn={turn}
           choices={choices}
           deckId={deck.id}
+          deckNote={fallbackNote(deckId, choices)}
           sound={sound}
           onPlayers={changePlayers}
           onRemove={removeAt}
@@ -246,6 +247,7 @@ const Setup = ({
   turn,
   choices,
   deckId,
+  deckNote,
   sound,
   onPlayers,
   onRemove,
@@ -259,6 +261,8 @@ const Setup = ({
   turn: number;
   choices: readonly DeckChoice[];
   deckId: string;
+  /** Why the deck you picked isn't the one playing, when it isn't. */
+  deckNote: string | null;
   sound: boolean;
   onPlayers: (players: GuessPlayer[]) => void;
   onRemove: (index: number) => void;
@@ -345,17 +349,36 @@ const Setup = ({
         <Text style={[typography.section, { color: t.text }]} accessibilityRole="header">
           Deck
         </Text>
+        {/* Above the decks: with your own and added ones there can be a hundred tiles to scroll past. */}
+        <Pressable
+          onPress={() => router.push("/games/guess-words")}
+          accessibilityRole="button"
+          testID="guess-library"
+          style={({ pressed }) => [styles.addRow, { borderColor: t.border }, pressed && styles.pressed]}
+        >
+          <Ionicons name="book-outline" size={20} color={t.primary} />
+          <Text style={[styles.addText, { color: t.primary }]}>See the words, or make your own deck</Text>
+        </Pressable>
+        {deckNote ? (
+          <Text style={[typography.caption, { color: t.muted }]} testID="guess-deck-note">
+            {deckNote}
+          </Text>
+        ) : null}
         <View style={styles.decks} accessibilityRole="radiogroup">
           {choices.map((deck) => {
             const on = deck.id === deckId;
+            // One of yours too short to play opens its page, to add the words it needs. A shared one hidden for now can't be picked.
+            const toFill = !deck.playable && deck.kind === "mine";
             return (
               <Pressable
                 key={deck.id}
-                onPress={() => onDeck(deck.id)}
-                disabled={!deck.playable}
-                accessibilityRole="radio"
-                aria-checked={on}
-                aria-disabled={!deck.playable}
+                onPress={() =>
+                  toFill ? router.push({ pathname: "/games/guess-words/[deck]", params: { deck: deck.id } }) : onDeck(deck.id)
+                }
+                disabled={!deck.playable && !toFill}
+                accessibilityRole={toFill ? "button" : "radio"}
+                aria-checked={toFill ? undefined : on}
+                aria-disabled={!deck.playable && !toFill}
                 accessibilityLabel={`${deck.title}. ${deck.blurb}`}
                 testID={`guess-deck-${deck.id}`}
                 style={({ pressed }) => [
@@ -376,15 +399,6 @@ const Setup = ({
             );
           })}
         </View>
-        <Pressable
-          onPress={() => router.push("/games/guess-words")}
-          accessibilityRole="button"
-          testID="guess-library"
-          style={({ pressed }) => [styles.addRow, { borderColor: t.border }, pressed && styles.pressed]}
-        >
-          <Ionicons name="book-outline" size={20} color={t.primary} />
-          <Text style={[styles.addText, { color: t.primary }]}>See the words, or make your own deck</Text>
-        </Pressable>
 
         {/* The whole row is the switch: a big target, and the knob is drawn. */}
         <Pressable

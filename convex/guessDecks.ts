@@ -203,7 +203,12 @@ export const deck = query({
  * The shared decks a phone keeps (the ones it added, and its owner's own), as
  * they are now. Words come back only for a deck edited since `editedAt`, the
  * phone's copy, to keep reads down. A deck is:
- * - `gone`: deleted, made private, or taken down (an added copy goes);
+ * - `gone`: deleted or made private (an added copy goes, and so does the
+ *   link of the owner's own copy: only ever said to the owner, or of a deck
+ *   that's no longer on the server at all);
+ * - `removed`: taken down, or made private after a take-down, said to anyone
+ *   but its owner (an added copy goes; an owner's copy on a shared phone
+ *   keeps its link, as this isn't its owner's answer);
  * - `paused`: hidden after reports, for now (an added copy waits);
  * - `live`: public, or yours (`mine`, signed in only) in any state.
  */
@@ -216,7 +221,8 @@ export const decksByIds = query({
         const deckId = ctx.db.normalizeId("guessDecks", id);
         const found = deckId ? await ctx.db.get("guessDecks", deckId) : null;
         const mine = found !== null && email !== null && found.ownerEmail === email;
-        if (!found || (mine && found.ownerLeft) || (!mine && found.status === "takenDown")) return { id, state: "gone" as const };
+        if (!found || (mine && found.ownerLeft)) return { id, state: "gone" as const };
+        if (!mine && (found.status === "takenDown" || found.ownerLeft)) return { id, state: "removed" as const };
         if (!mine && found.status === "hidden") return { id, state: "paused" as const };
         const words = found.editedAt === editedAt ? undefined : ((await wordsRow(ctx, found._id))?.words ?? []);
         return {

@@ -8,7 +8,9 @@ import {
   canMakeDeck,
   copyOf,
   deckChoices,
+  fallbackNote,
   isMyDeckId,
+  madePrivate,
   type MyDeck,
   newDeckName,
   newMyDeckId,
@@ -17,6 +19,7 @@ import {
   restoreAddedDecks,
   restoreMyDecks,
   searchWords,
+  settledMyDeck,
   sortedWords,
   syncAsks,
   syncedAddedDecks,
@@ -65,6 +68,21 @@ describe("the built-in decks", () => {
     }
   });
 
+  // "Truck!" for "Fire truck": a guess that's half the word leaves the clue-giver to rule on it.
+  it("have no word that's a whole word of another in the same deck", () => {
+    const words = (word: string) => ` ${wordKey(word).replace(/[^\p{L}\p{N}]+/gu, " ").trim()} `;
+    for (const deck of GUESS_DECKS) {
+      for (const short of deck.words) {
+        const inside = deck.words.filter((long) => long !== short && words(long).includes(words(short)));
+        expect(inside, `${short} is inside ${inside.join(", ")} in ${deck.id}`).toEqual([]);
+      }
+    }
+  });
+
+  it("spell the Australian way", () => {
+    expect(GUESS_DECKS.find((deck) => deck.id === "sports")?.words).toContain("Bobsleigh");
+  });
+
   it("moved the sports out of Act it out into Sports, and have Daniel's examples", () => {
     const words = (id: string) => GUESS_DECKS.find((deck) => deck.id === id)?.words ?? [];
     for (const sport of ["Swimming", "Golf", "Soccer", "Karate"]) {
@@ -105,6 +123,16 @@ describe("the word library", () => {
     expect(playableChoice("animals", choices).id).toBe("animals");
     expect(playableChoice("my-b", choices).id).toBe("bible-people");
     expect(playableChoice("my-gone", choices).id).toBe("bible-people");
+  });
+
+  it("says when setup plays the first deck instead of your pick", () => {
+    const choices = deckChoices([mineDeck({ words: ["A", "B"] })], [addedDeck({ paused: true }), addedDeck({ id: addedDeckId("p2"), publicId: "p2" })]);
+    expect(fallbackNote(GUESS_DECKS[0].id, choices)).toBeNull();
+    expect(fallbackNote("sports", choices)).toBeNull();
+    expect(fallbackNote(addedDeckId("p2"), choices)).toBeNull();
+    expect(fallbackNote("my-a", choices)).toBe("Youth night can't be played right now, so this is Bible people.");
+    expect(fallbackNote(addedDeckId("p1"), choices)).toBe("Camp can't be played right now, so this is Bible people.");
+    expect(fallbackNote("my-gone", choices)).toBe("The deck you picked isn't here any more, so this is Bible people.");
   });
 
   it("finds words in any deck, case ignored, up to a limit", () => {
@@ -219,6 +247,37 @@ describe("shared decks kept on the phone", () => {
       mineDeck({ id: "my-c" }),
       mineDeck({ id: "my-d", publicId: "p4", status: "public", editedAt: 9, name: "Camp out", words: ["A", "B"] }),
     ]);
+  });
+
+  it("let go of a deck taken down for everyone else, but keep its owner's link on a shared phone", () => {
+    const added = [addedDeck({ editedAt: 5 })];
+    expect(syncedAddedDecks(added, [{ id: "p1", state: "removed" }])).toEqual([]);
+    const mine = [mineDeck({ publicId: "p1", status: "takenDown", editedAt: 5 })];
+    expect(syncedMyDecks(mine, [{ id: "p1", state: "removed" }])).toBeNull();
+  });
+
+  it("settle a change the server took late without putting old words back", () => {
+    const base = mineDeck({ words: ["One", "Two", "Three", "Four", "Five"] });
+    const sent = { name: base.name, words: [...base.words, "Six"] };
+    // Nothing changed meanwhile: the sent words and the server's fields.
+    expect(settledMyDeck([base], base, sent, { editedAt: 7 })).toEqual({ decks: [{ ...base, words: sent.words, editedAt: 7 }], deck: { ...base, words: sent.words, editedAt: 7 }, resend: false });
+    // Words added while it waited stay, and go up too.
+    const newer = { ...base, words: [...base.words, "Seven"] };
+    expect(settledMyDeck([newer], base, base, { publicId: "p9", status: "public" })).toEqual({
+      decks: [{ ...newer, publicId: "p9", status: "public" }],
+      deck: { ...newer, publicId: "p9", status: "public" },
+      resend: true,
+    });
+    // Moved on to exactly what was sent: nothing more to send.
+    expect(settledMyDeck([{ ...base, words: sent.words }], base, sent, { editedAt: 8 })?.resend).toBe(false);
+    // Deleted meanwhile.
+    expect(settledMyDeck([], base, sent, { editedAt: 7 })).toBeNull();
+    expect(settledMyDeck([{ ...base, name: "Renamed" }], base, base, { editedAt: 9 })?.resend).toBe(true);
+  });
+
+  it("make a deck private as the phone has it now", () => {
+    const now = mineDeck({ publicId: "p1", status: "public", editedAt: 4, words: ["A", "B", "C", "D", "E", "F"] });
+    expect(madePrivate([now, mineDeck({ id: "my-b" })], "my-a")).toEqual([{ id: "my-a", name: "Youth night", words: now.words }, mineDeck({ id: "my-b" })]);
   });
 
   it("cap the shared decks one phone adds", () => {

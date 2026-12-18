@@ -76,6 +76,18 @@ export const playableChoice = (id: string, choices: readonly DeckChoice[]): Deck
   return picked?.playable ? picked : choices[0];
 };
 
+/**
+ * Why setup isn't playing the deck you picked, when it isn't: it was deleted,
+ * is hidden for now, or is too short to play. Null when it plays your pick.
+ */
+export const fallbackNote = (id: string, choices: readonly DeckChoice[]): string | null => {
+  const first = choices[0];
+  if (id === first.id) return null;
+  const picked = choices.find((choice) => choice.id === id);
+  if (picked?.playable) return null;
+  return picked ? `${picked.title} can't be played right now, so this is ${first.title}.` : `The deck you picked isn't here any more, so this is ${first.title}.`;
+};
+
 /** A deck's words A-Z, as the library lists them. */
 export const sortedWords = (words: readonly string[]): string[] => [...words].sort((a, b) => a.localeCompare(b, "en", { sensitivity: "base" }));
 
@@ -176,6 +188,7 @@ export const restoreAddedDecks = (saved: string): AddedDeck[] | null => {
 /** A shared deck as the server has it now (guessDecks.decksByIds). Words only when it changed. */
 type FoundDeck =
   | { id: string; state: "gone" }
+  | { id: string; state: "removed" }
   | { id: string; state: "paused" }
   | { id: string; state: "live"; mine: boolean; name: string; ownerName: string; status: PublicStatus; editedAt: number; words?: string[] };
 
@@ -198,7 +211,7 @@ export const syncedAddedDecks = (added: readonly AddedDeck[], found: readonly Fo
   const next = added.flatMap((deck): AddedDeck[] => {
     const now = byId.get(deck.publicId);
     if (!now) return [deck];
-    if (now.state === "gone") {
+    if (now.state === "gone" || now.state === "removed") {
       changed = true;
       return [];
     }
@@ -226,7 +239,8 @@ export const syncedMyDecks = (mine: readonly MyDeck[], found: readonly FoundDeck
   let changed = false;
   const next = mine.map((deck): MyDeck => {
     const now = deck.publicId ? byId.get(deck.publicId) : undefined;
-    if (!now || now.state === "paused" || (now.state === "live" && !now.mine)) return deck;
+    // Paused, removed or live but not yours: an answer for someone else on this phone, which says nothing of your deck.
+    if (!now || now.state === "paused" || now.state === "removed" || (now.state === "live" && !now.mine)) return deck;
     if (now.state === "gone") {
       changed = true;
       return { id: deck.id, name: deck.name, words: deck.words };
@@ -237,3 +251,31 @@ export const syncedMyDecks = (mine: readonly MyDeck[], found: readonly FoundDeck
   });
   return changed ? next : null;
 };
+
+const sameDeck = (a: Pick<MyDeck, "name" | "words">, b: Pick<MyDeck, "name" | "words">): boolean =>
+  a.name === b.name && a.words.length === b.words.length && a.words.every((word, i) => word === b.words[i]);
+
+/**
+ * Your deck once the server has taken a change: `base` is the deck as it was
+ * when the change was asked for, `sent` the name and words it sent, `server`
+ * what the server set (its id, state, edit time). A change the server takes
+ * late (queued offline, say) must not put old words back: if the deck moved
+ * on meanwhile, its newer words stay, and `resend` says to send them too.
+ * Null when the deck has gone from the phone.
+ */
+export const settledMyDeck = (
+  mine: readonly MyDeck[],
+  base: MyDeck,
+  sent: Pick<MyDeck, "name" | "words">,
+  server: Partial<MyDeck>
+): { decks: MyDeck[]; deck: MyDeck; resend: boolean } | null => {
+  const current = mine.find((deck) => deck.id === base.id);
+  if (!current) return null;
+  const movedOn = !sameDeck(current, base);
+  const deck: MyDeck = movedOn ? { ...current, ...server } : { ...current, name: sent.name, words: [...sent.words], ...server };
+  return { decks: mine.map((d) => (d.id === deck.id ? deck : d)), deck, resend: movedOn && !sameDeck(current, sent) };
+};
+
+/** Your deck made private again, as it is now on the phone: its words kept, its link to the server let go. */
+export const madePrivate = (mine: readonly MyDeck[], id: string): MyDeck[] =>
+  mine.map((deck) => (deck.id === id ? { id: deck.id, name: deck.name, words: deck.words } : deck));
