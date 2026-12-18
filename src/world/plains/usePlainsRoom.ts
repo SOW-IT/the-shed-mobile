@@ -37,6 +37,7 @@ import {
   pushEnd,
   PIERCE_MS,
   skillAim,
+  isBossKind,
   stickPushed,
   topHp,
   portalAt,
@@ -358,7 +359,9 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         const target = lastShown.get(monster);
         const push = aimed && target && !dragged ? hitPush(aimed, myLevel, target.kind, damage, skill, topHp(target.kind, target.top)) : aimed;
         // A pinned monster, or the one a Pinning Shot (or a Nailing Shot) is pinning with this hit, isn't knocked anywhere.
-        const held = (skill !== undefined && isPinShot(skill)) || (target?.pinnedUntil !== undefined && now < target.pinnedUntil);
+        // A boss is never pinned, so the room knocks it as any hit (CodeRabbit on #1017).
+        const pinning = skill !== undefined && isPinShot(skill) && target !== undefined && !isBossKind(target.kind);
+        const held = pinning || (target?.pinnedUntil !== undefined && now < target.pinnedUntil);
         if (target && aimFrom && !holdsGround(target) && !held) strikes.set(monster, { ...startStrike(aimFrom, target, now, STRIKE_KEEP_MS + (push?.wait ?? 0), push), ackAt: stamp });
       };
       if (!stale) for (const monster of flashedBy(events, me, flown)) flashes.set(monster, { server: stamp, local: now, at: local });

@@ -22,6 +22,7 @@ import {
   starfall,
   starfallMarks,
   stormWall,
+  STORM_WALL_HITS,
   UPGRADE_SET,
   upgradeFrom,
   upgradesOf,
@@ -81,7 +82,7 @@ describe("the Archer's layer 3 in the tree", () => {
     expect([both("nailingshot", "damage"), both("nailingshot", "pinMs"), both("nailingshot", "nailed")]).toEqual([[2.3, 2.5], [3000, 3500], [0.06, 0.1]]);
     expect([both("suppressingfire", "damage"), both("suppressingfire", "hushMs"), jobSkillRow("suppressingfire").fan]).toEqual([[2.1, 2.3], [2000, 3000], 3]);
     // The plan's lane is 6 x 1.6 → 7 long: `radius` is half its depth.
-    expect([both("stormwall", "damage"), both("stormwall", "length"), both("stormwall", "radius"), jobSkillRow("stormwall").pulses, jobSkillRow("stormwall").knockback]).toEqual([[0.7, 0.8], [6, 7], [0.8, 0.8], 8, 0.8]);
+    expect([both("stormwall", "damage"), both("stormwall", "length"), both("stormwall", "radius"), jobSkillRow("stormwall").pulses, jobSkillRow("stormwall").knockback]).toEqual([[0.8, 0.9], [6, 7], [0.8, 0.8], 8, 0.15]);
     expect([both("starfall", "damage"), both("starfall", "radius"), jobSkillRow("starfall").pulses, jobSkillRow("starfall").gapMs]).toEqual([[2.1, 2.3], [1.8, 1.8], 3, 500]);
     // Cooldowns as the plan writes them (with `longerCooldown`), before the 10% shorter: Deadeye's 5.8 s, the rest their upgrade's at rank 5.
     expect([jobCooldownOf("deadeye", 1), jobCooldownOf("deadeye", 5)]).toEqual([5200, 5200]);
@@ -94,7 +95,7 @@ describe("the Archer's layer 3 in the tree", () => {
       "440% damage, 286% to those behind it in a line 7 units long, the first knocked back 1.5 units, 4.9 s cooldown",
       "253% damage, 5.5 units away, pinned 3 s, your hits on it 7% more meanwhile, 6.2 s cooldown",
       "231% damage each to up to 3 monsters, 5.5 units away, no moves for 2 s, 6.2 s cooldown",
-      "77% damage a volley, 8 volleys, on a wall 6.0 by 1.6 units, 5.5 units away, knocked back 0.8 units, 11.1 s cooldown",
+      "88% damage a volley, up to 8 volleys, on a wall 6.0 by 1.6 units, 5.5 units away, pushed 0.15 units away from you, 11.1 s cooldown",
       "3 x 231% damage in 1.8 units, 0.5 s apart, 5.5 units away, the first after 0.8 s, 11.1 s cooldown",
     ]);
     expect(LAYER3.map((id) => jobSkillNumbers(id, 5))).toEqual([
@@ -102,7 +103,7 @@ describe("the Archer's layer 3 in the tree", () => {
       "484% damage, 319% to those behind it in a line 7 units long, the first knocked back 1.5 units, 4.9 s cooldown",
       "275% damage, 5.5 units away, pinned 3.5 s, your hits on it 11% more meanwhile, 6.2 s cooldown",
       "253% damage each to up to 3 monsters, 5.5 units away, no moves for 3 s, 6.2 s cooldown",
-      "88% damage a volley, 8 volleys, on a wall 7.0 by 1.6 units, 5.5 units away, knocked back 0.8 units, 11.1 s cooldown",
+      "99% damage a volley, up to 8 volleys, on a wall 7.0 by 1.6 units, 5.5 units away, pushed 0.15 units away from you, 11.1 s cooldown",
       "3 x 253% damage in 1.8 units, 0.5 s apart, 5.5 units away, the first after 0.8 s, 11.1 s cooldown",
     ]);
   });
@@ -149,6 +150,8 @@ describe("Deadeye", () => {
       const hits = ofKind(run(field, 900), "hit").filter((hit) => hit.skill === "deadeye");
       expect(hits, `at ${far.z}`).toHaveLength(3);
       expect(hits[2].crit, `at ${far.z}`).toBe(true);
+      // The phone golds the sure crit alone, whatever the first two rolled (Fable on #1017).
+      expect(hits.map((hit) => hit.sure === true), `at ${far.z}`).toEqual([false, false, true]);
     }
   });
 
@@ -237,6 +240,31 @@ describe("Suppressing Fire", () => {
     }
   });
 
+  test("a monster already mid-move when held finishes it, then starts no other until the hold is over (Fable on #1017)", () => {
+    const field = archer(taking("suppressingfire"));
+    // Far enough that its charge is still under way when the arrow lands.
+    const [bull] = monsters(field, [{ x: 0, z: 5 }], "bull", { nextMoveAt: 0, chasing: "me" });
+    while (!bull.move && field.now < T0 + 5000) run(field, STEP_MS);
+    expect(bull.move, "the bull starts its charge").toBeTruthy();
+    const first = bull.move;
+    press(field, "suppressingfire");
+    run(field, 300);
+    expect(bull.hushedUntil ?? 0).toBeGreaterThan(field.now);
+    expect(bull.move, "the charge under way goes on").toBe(first);
+    // Stretched past any monster's own gap between moves (the bull's is 2 to 4.8 s), so only the hold can keep the next
+    // move back: the gap set when the charge ends would otherwise start it inside the hold.
+    bull.hushedUntil = field.now + 10_000;
+    const until = bull.hushedUntil;
+    // Its charge ends inside the hold: the next move's time it sets waits for the hold, and none starts before.
+    while (bull.move === first && field.now < until) run(field, STEP_MS);
+    expect(bull.move, "the charge ended inside the hold").not.toBe(first);
+    expect(bull.nextMoveAt ?? 0).toBeGreaterThanOrEqual(until);
+    while (field.now < until) {
+      run(field, STEP_MS);
+      expect(bull.move ?? null, `no move at ${field.now - T0} ms, inside the hold`).toBeNull();
+    }
+  });
+
   test("a bull chasing the Archer in reach of its charge doesn't start one while held, and can once it's over", () => {
     const field = archer(taking("suppressingfire"));
     // Its charge would be due just after the arrow lands (200 ms in).
@@ -266,7 +294,7 @@ describe("Suppressing Fire", () => {
 });
 
 describe("Storm Wall", () => {
-  test("eight volleys on a wall across the aim: what stands on it is hit each time and knocked back out on its own side; what's past its end isn't hit", () => {
+  test("eight volleys on a wall across the aim: what stands on it is hit and pushed away from the Archer; what's past its end isn't hit", () => {
     const field = archer(taking("stormwall"));
     // Aimed 4 ahead: the wall runs along x at z = 4, 6 long and 1.6 deep.
     const [onNear, onFar, pastEnd] = monsters(field, [{ x: 2, z: 3.6 }, { x: -2, z: 4.4 }, { x: 3.6, z: 4 }]);
@@ -276,11 +304,30 @@ describe("Storm Wall", () => {
     expect(hits.filter((hit) => hit.monster === pastEnd.id)).toHaveLength(0);
     expect(hits.some((hit) => hit.monster === onNear.id)).toBe(true);
     expect(hits.some((hit) => hit.monster === onFar.id)).toBe(true);
-    // Knocked out of the wall on their own side, from the wall's middle line (which the phone is told).
-    expect(onNear.z).toBeLessThan(3.6);
+    // Pushed away from the Archer (+z here) whichever side of the middle line they stand on, from a point on their
+    // Archer's side square to the wall (which the phone is told).
+    expect(onNear.z).toBeGreaterThan(3.6);
     expect(onFar.z).toBeGreaterThan(4.4);
     const first = hits.find((hit) => hit.monster === onNear.id);
-    expect(first?.pushedFrom?.z).toBeCloseTo(4, 6);
+    expect(first?.pushedFrom?.x).toBeCloseTo(2, 6);
+    expect(first?.pushedFrom?.z).toBeCloseTo(2.6, 6);
+  });
+
+  test("a monster walking at the Archer through the wall is held in it: a slime takes most of the volleys, a bull nearly all (Fable on #1017)", () => {
+    // What `STORM_WALL_HITS` (7) stands for: the room's count on a free monster, not a pinned one. Measured: a slime takes
+    // 5 to 7, a bull or a boar 7 or 8, wherever in the wall it starts.
+    const takes = (kind: MonsterKind, z: number) => {
+      const field = archer(taking("stormwall"));
+      const [m] = monsters(field, [{ x: 0.5, z }], kind, { chasing: "me", restUntil: 0, heading: Math.PI, nextMoveAt: Infinity, nextStompAt: Infinity });
+      const events = [...holdAndLetGo(field, "stormwall", 300, { x: 0, z: 4 }), ...run(field, stormWall(1).lastsMs + 200)];
+      return ofKind(events, "hit").filter((hit) => hit.monster === m.id && hit.skill === "stormwall").length;
+    };
+    const slimes = [4, 4.6, 5.5].map((z) => takes("slime", z));
+    const bulls = [4, 4.6, 5.5].map((z) => takes("bull", z));
+    for (const n of slimes) expect(n).toBeGreaterThanOrEqual(5);
+    for (const n of bulls) expect(n).toBeGreaterThanOrEqual(7);
+    const mean = [...slimes, ...bulls].reduce((sum, n) => sum + n, 0) / (slimes.length + bulls.length);
+    expect(Math.abs(mean - STORM_WALL_HITS)).toBeLessThanOrEqual(0.5);
   });
 
   test("one held on the wall takes all eight volleys", () => {

@@ -80,12 +80,15 @@ export const StormWallFx = ({ cam, at, heading, size, lasts, age }: { cam: Plain
   );
 };
 
-/** A held Storm Wall's aim, on the Archer's own screen: the lane it will rain on, square to the way from them to it. */
-export const StormWallAim = ({ cam, from, at, length, now }: { cam: PlainsCamera; from: Spot; at: Spot; length: number; now: number }) => {
+/**
+ * A held Storm Wall's aim, on the Archer's own screen: the lane it will rain on, square to the way from them to it, or
+ * to the way they face when it is on their own feet, as the room falls back (Fable on #1017).
+ */
+export const StormWallAim = ({ cam, from, at, length, now }: { cam: PlainsCamera; from: Spot & { heading: number }; at: Spot; length: number; now: number }) => {
   const beat = 0.5 + 0.5 * Math.sin(now / 140);
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill} testID="plains-wall-aim">
-      <Lane cam={cam} at={at} heading={headingFromTo(from, at, 0)} length={length} opacity={0.7 + 0.25 * beat} edge={2.5} />
+      <Lane cam={cam} at={at} heading={headingFromTo(from, at, from.heading)} length={length} opacity={0.7 + 0.25 * beat} edge={2.5} />
     </View>
   );
 };
@@ -122,10 +125,10 @@ export const StarfallFx = ({ cam, at, heading, size, lasts, age }: { cam: Plains
   );
 };
 
-/** A held Starfall's aim, on the Archer's own screen: the three marks, numbered, along the way from them to the spot. */
-export const StarfallAim = ({ cam, from, at, radius, now }: { cam: PlainsCamera; from: Spot; at: Spot; radius: number; now: number }) => (
+/** A held Starfall's aim, on the Archer's own screen: the three marks, numbered, along the way from them to the spot (or the way they face). */
+export const StarfallAim = ({ cam, from, at, radius, now }: { cam: PlainsCamera; from: Spot & { heading: number }; at: Spot; radius: number; now: number }) => (
   <View pointerEvents="none" style={StyleSheet.absoluteFill} testID="plains-starfall-aim">
-    {starfallMarks(at, headingFromTo(from, at, 0), JOB_SKILL_TABLE.starfall.pulses).map((mark, n) => (
+    {starfallMarks(at, headingFromTo(from, at, from.heading), JOB_SKILL_TABLE.starfall.pulses).map((mark, n) => (
       <View key={`${mark.x},${mark.z}`} style={StyleSheet.absoluteFill}>
         <StarAim cam={cam} at={mark} radius={radius} now={now} />
         <Numbered cam={cam} at={mark} n={n + 1} opacity={1} />
@@ -133,6 +136,19 @@ export const StarfallAim = ({ cam, from, at, radius, now }: { cam: PlainsCamera;
     ))}
   </View>
 );
+
+/** How long a stomp's wave (or a Ballista Bolt's shock ring) grows and fades. */
+const STOMP_FX_MS = 400;
+
+/** A stomp's wave, or a Ballista Bolt's shock ring where its first monster was hit: a ring that grows and fades. */
+export const StompWave = ({ cam, at, radius, age }: { cam: PlainsCamera; at: Spot; radius: number; age: number }) => {
+  if (age < 0 || age > STOMP_FX_MS) return null;
+  const share = age / STOMP_FX_MS;
+  const foot = cam.project([at.x, 0, at.z]);
+  const w = radius * 2 * cam.k * (0.6 + 0.55 * share);
+  const h = w * TILT;
+  return <View pointerEvents="none" style={[styles.stompWave, { left: foot.x - w / 2, top: foot.y - h / 2, width: w, height: h, borderRadius: w / 2, opacity: 1 - share }]} testID="plains-stomp-wave" />;
+};
 
 const MARK_OUT_MS = 300;
 
@@ -156,6 +172,7 @@ export const HushMark = ({ cam, at, left, height }: { cam: PlainsCamera; at: Spo
 };
 
 const styles = StyleSheet.create({
+  stompWave: { position: "absolute", borderWidth: 4, borderColor: colours.stompRing },
   number: { position: "absolute", textAlign: "center", fontWeight: "800", color: colours.starMark },
   hush: { position: "absolute", textAlign: "center", fontWeight: "900", color: colours.hushMark },
 });

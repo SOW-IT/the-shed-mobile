@@ -87,8 +87,8 @@ export const effectsOf = (
     const time = timed(event);
     const rolled = (event.kind === "hit" || event.kind === "shot") && event.skill !== undefined && isRollSkill(event.skill);
     const heavy = (event.kind === "shot" && isPierceSkill(event.skill)) || (event.kind === "hit" && event.skill === "pyroblast");
-    // Deadeye's sure critical hit flies gold.
-    const gold = event.kind === "hit" && event.skill === "deadeye" && event.crit === true;
+    // Deadeye's sure crit, its third arrow, alone: a lucky crit on the first two flies as any arrow (Fable on #1017).
+    const gold = event.kind === "hit" && event.sure === true;
     return { by, at: at + (time?.wait ?? 0), ...(time && time.nth > 0 ? { nth: time.nth } : {}), ...(rolled ? { rolled: true as const } : {}), ...(heavy ? { heavy: true as const } : {}), ...(gold ? { gold: true as const } : {}) };
   };
   // A stomp's or a special move's hurt shows when the landing is shown, not when the batch arrives.
@@ -105,8 +105,8 @@ export const effectsOf = (
       // A Piercing Arrow (or a Ballista Bolt) is one arrow however many it hits: its `shot` draws it, and each hit only waits for it.
       const shot = event.from && !isPierceSkill(event.skill) ? shotOf(event.skill, where(event.by)?.job) : null;
       // A burn's tick comes from no shooter: small flames on the monster with its number. A Ballista Bolt's first hit
-      // (`burst`) leaves a shock ring there.
-      const flare: Effect[] = event.burn === true ? [{ id: id(), kind: "flare", x: event.x, z: event.z, at }] : event.skill === "ballistabolt" && event.burst !== undefined ? [{ id: id(), kind: "stomp", x: event.x, z: event.z, radius: event.burst, at: at + ARROW_FLIGHT_MS }] : [];
+      // (`burst`) leaves a shock ring there, with its number: the hit is held until its arrow lands (CodeRabbit on #1017).
+      const flare: Effect[] = event.burn === true ? [{ id: id(), kind: "flare", x: event.x, z: event.z, at }] : event.skill === "ballistabolt" && event.burst !== undefined ? [{ id: id(), kind: "stomp", x: event.x, z: event.z, radius: event.burst, at }] : [];
       return shot && event.from ? [{ id: id(), kind: "shot", shot, from: event.from, to: { x: event.x, z: event.z }, monster: event.monster, ...shotAt(event, event.by), ...(event.burst === undefined ? {} : { burst: event.burst }) }, damage] : [...flare, damage];
     }
     // A train ran it over (The Metro): its number, as a hit's, though nobody struck it.

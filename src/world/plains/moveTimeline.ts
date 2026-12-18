@@ -1,4 +1,4 @@
-import { castKnockback, HIT_KNOCKBACK, hitAtMs, KNOCK_MS, SMOKE_RADIUS, swingMs, walkSpeed } from "../../../shared/plains";
+import { BALLISTA_RING, castKnockback, HIT_KNOCKBACK, hitAtMs, KNOCK_MS, SMOKE_RADIUS, swingMs, walkSpeed } from "../../../shared/plains";
 import { classWeaponOf, type Equipped } from "../../../shared/plainsGear";
 import {
   basicKnockbackOf,
@@ -127,6 +127,11 @@ const spot = (x: number, z = GROUND_Z): Spot => ({ x, z });
 const STILL: Spot = { x: 0, z: 0 };
 const stays = () => STILL;
 const scaled = (units: number) => units * PREVIEW_DISTANCE_SCALE;
+/**
+ * Storm Wall's length on the Moves card: scaled with the card's other distances, as its full 5.9 units doesn't fit the
+ * box. The held aim draws the same, so the lane doesn't shrink as the wall starts to rain (CodeRabbit on #1017).
+ */
+export const PREVIEW_WALL_LENGTH = scaled(stormWall(1).length);
 const hitsAt = (id: JobSkillId) => jobSkillRow(id).hitsAtMs ?? [];
 const knockOf = (id: JobSkillId) => scaled(castKnockback(id));
 const basicKnockOf = (job: Job) => scaled(basicKnockbackOf(job) ?? HIT_KNOCKBACK);
@@ -455,12 +460,12 @@ const archerScript = (id: JobSkillId): Script | null => {
     return rollScript(id, [spot(RANGED_SNAIL_X), spot(1.8, -0.4), spot(1.8, 0.95)], (hit) => [0, 1, 2].map((on) => ({ on, hushed: { at: hit, until: hit + hush } })), NAIL_SHOWN_MS);
   }
   if (id === "stormwall") {
-    // Aimed at the snail: the wall runs across the aim through it, and its first two volleys knock it out of the wall.
+    // Aimed at the snail: the wall runs across the aim through it, and each volley nudges it a little further away.
     const release = LEAD_MS + (row.minHoldMs ?? 0);
     const wall = stormWall(1);
-    // Nearer than the other ranged snails: its two knocks carry it 1.1 further, still inside the box.
+    // Nearer than the other ranged snails: its eight nudges carry it 0.8 further, still inside the box.
     const mark = spot(1);
-    const ticks = [0, 1].map((n) => release + wall.firstMs + n * wall.everyMs);
+    const ticks = Array.from({ length: wall.ticks }, (_, n) => release + wall.firstMs + n * wall.everyMs);
     return {
       home,
       snail: mark,
@@ -468,7 +473,7 @@ const archerScript = (id: JobSkillId): Script | null => {
       endMs: release + zoneLasts(id, wall.lastsMs) + SETTLE_MS,
       still: ticks[0] + 100,
       hits: ticks.map((at) => ({ at, knock: knockOf(id) })),
-      effects: [zone(1, id, mark, scaled(wall.length), wall.lastsMs, release)],
+      effects: [zone(1, id, mark, PREVIEW_WALL_LENGTH, wall.lastsMs, release)],
       pose: (t) => charge(id, LEAD_MS, release, t, cast(id, release)),
       moved: stays,
     };
@@ -506,7 +511,8 @@ const archerScript = (id: JobSkillId): Script | null => {
       still: release + ARROW_FLIGHT_MS / 2,
       // A Ballista Bolt throws the first well back; the one behind goes a Piercing Arrow's way.
       hits: snails.map((_, on) => ({ at: hit, knock: on === 0 ? knockOf(id) : knockOf("piercingarrow"), on })),
-      effects: [arrow(1, home, end, release, { heavy: true })],
+      // And leaves a shock ring where it hit the first, as on the field (CodeRabbit on #1017).
+      effects: [arrow(1, home, end, release, { heavy: true }), ...(id === "ballistabolt" ? [{ id: 2, kind: "stomp" as const, ...snails[0], radius: BALLISTA_RING, at: hit }] : [])],
       pose: castFrom(id, LEAD_MS),
       moved: stays,
     };

@@ -69,7 +69,7 @@ import {
   SAID_BOSSES,
 } from "./plains";
 import { GEAR, gearSeen, STARTER_SWORD, type Equipped, type GearSpec } from "./plainsGear";
-import { classLearnedOf, isCastSkill, isJobSkillId, isWormholeSkill, jobOf, jobSkillLevel, knownBefore, oldRankOf, oldUnits, starfall, UPGRADE_SET, type CastSkill, type Job, type LearnedJobSkills } from "./plainsJobs";
+import { classLearnedOf, isCastSkill, isJobSkillId, isWormholeSkill, jobOf, jobSkillLevel, knownBefore, oldRankOf, oldUnits, starfall, starfallMarks, UPGRADE_SET, type CastSkill, type Job, type LearnedJobSkills } from "./plainsJobs";
 import { afterDrinking, isPotionId, potionsOf, type Potions } from "./plainsPotions";
 import { savedUpTo, type VisitSaved } from "./plainsVisits";
 import { learnedOf, type Learned } from "./plainsSkills";
@@ -1159,9 +1159,13 @@ const eventKnownBefore = (event: FieldEvent, set: number): FieldEvent => {
   const known = { ...event, skill: knownBefore(event.skill, set) };
   if (known.kind === "cast") {
     // A Storm Wall's size is its length; told as a storm or a rain, that phone draws a circle of that radius: half of
-    // it covers the wall. A Starfall told as a Falling Star lands that phone's one star with the first of the three.
+    // it covers the wall. A Starfall told as a Falling Star lands that phone's one star with the first of the three,
+    // where the first lands: its first mark, nearest the Archer, not the spot aimed at (CodeRabbit on #1017).
     if (event.skill === "stormwall" && known.size !== undefined) return { ...known, size: known.size / 2 };
-    if (event.skill === "starfall" && known.skill === "fallingstar") return { ...known, lasts: starfall(1).landsMs };
+    if (event.skill === "starfall" && known.skill === "fallingstar") {
+      const first = known.spot ? starfallMarks(known.spot, known.heading, starfall(1).stars)[0] : undefined;
+      return { ...known, lasts: starfall(1).landsMs, ...(first ? { spot: first } : {}) };
+    }
     return known;
   }
   // A Singularity told as a Warp keeps its drag: that phone plays a wormhole's.

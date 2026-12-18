@@ -32,7 +32,7 @@ export const SKILL_TAGLINES: Record<CastSkill, string> = {
   ballistabolt: "A great bolt; the first flies far.",
   nailingshot: "Pin it, and your hits do more.",
   suppressingfire: "Roll back; three can't make moves.",
-  stormwall: "Rain a wall that knocks them back.",
+  stormwall: "A wall of arrows that holds them.",
   starfall: "Three great arrows, one by one.",
   twinstab: "Lunge in and stab twice.",
   dodge: "Sidestep. Nothing touches you.",

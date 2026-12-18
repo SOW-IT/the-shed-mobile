@@ -2664,7 +2664,7 @@ export const shellTakes = (m: Pick<Monster, "kind" | "x" | "z" | "heading" | "mo
 export const outOfReach = (m: Pick<Monster, "aloftSince">, at: number) => m.aloftSince !== undefined && m.aloftSince !== null && at >= m.aloftSince;
 
 export type FieldEvent =
-  | { kind: "hit"; monster: number; by: string; damage: number; x: number; z: number; at: number; skill?: CastSkill; left?: number; crit?: boolean; from?: Spot; /** Its shell took SHELL_TAKES of it (the crystal crab, the boulder bug curled up): drawn grey, with a small shield. */ shell?: true; /** How wide the burst around this hit is drawn (Fireball). */ burst?: number; /** Where this hit pushes its monster from, when that isn't the fighter: the middle of a burst. */ pushedFrom?: Spot; /** The spot this hit drags its monster toward, instead of knocking it back: the middle of a wormhole (Warp). */ pull?: Spot; /** A burn's tick (Pyroblast, Hallowed Ground): it neither stuns nor pushes its monster, so the phone plays no knockback for it. */ burn?: true }
+  | { kind: "hit"; monster: number; by: string; damage: number; x: number; z: number; at: number; skill?: CastSkill; left?: number; crit?: boolean; from?: Spot; /** Its shell took SHELL_TAKES of it (the crystal crab, the boulder bug curled up): drawn grey, with a small shield. */ shell?: true; /** How wide the burst around this hit is drawn (Fireball). */ burst?: number; /** Where this hit pushes its monster from, when that isn't the fighter: the middle of a burst. */ pushedFrom?: Spot; /** The spot this hit drags its monster toward, instead of knocking it back: the middle of a wormhole (Warp). */ pull?: Spot; /** A burn's tick (Pyroblast, Hallowed Ground): it neither stuns nor pushes its monster, so the phone plays no knockback for it. */ burn?: true; /** The sure crit of a skill that has one (Deadeye's third arrow): the phone draws its arrow gold, and a lucky crit plain. */ sure?: true }
   | { kind: "cast"; fighter: string; skill: CastSkill; at: number; x: number; z: number; heading: number; to?: Spot; target?: number | null; size?: number; lasts?: number; spot?: Spot }
   | { kind: "fizzle"; fighter: string; skill: CastSkill }
   | { kind: "heal"; fighter: string; by: string; healed: number; /** A healing spot's tick (The Outpost's bonfire), not a skill's. */ rest?: true; /** Lifeward's ward kept them from falling: `healed` counts the 1 HP they were left on. */ saved?: true }
@@ -2956,21 +2956,20 @@ const LINE_WIDTH = 0.45;
 /** How far either side of its line a Piercing Arrow reaches a monster. */
 const PIERCING_WIDTH = 0.6;
 /** How wide the shock ring is where a Ballista Bolt first hits, in units: drawn only. */
-const BALLISTA_RING = 0.9;
+export const BALLISTA_RING = 0.9;
 
 /** The chance of a crit a hit of `skill` gets: 1 for its sure one (Deadeye's third arrow, `prefix` ending in its number), else the class's. */
 const sureCritAt = (skill: JobSkillId, prefix: string) => {
   const sure = sureCritOf(skill);
   return sure !== undefined && prefix === `${skill}:${sure}` ? 1 : undefined;
 };
-
-/** The point of a Storm Wall's middle line nearest `to`, no further along than its ends. */
-export const wallLineNear = (centre: Spot, wall: { dx: number; dz: number; length: number }, to: Spot): Spot => {
-  // The wall runs square to the way from the Archer to its middle.
-  const along = { x: -wall.dz, z: wall.dx };
-  const t = Math.max(-wall.length / 2, Math.min(wall.length / 2, (to.x - centre.x) * along.x + (to.z - centre.z) * along.z));
-  return { x: centre.x + along.x * t, z: centre.z + along.z * t };
+/** Marks the hit just struck on `m` as its skill's sure crit, when it is one, so the phone golds that arrow alone (Fable on #1017). */
+const markSure = (events: FieldEvent[], m: Monster, skill: JobSkillId, prefix: string) => {
+  if (sureCritAt(skill, prefix) === undefined) return;
+  const landed = events.findLast((event) => event.kind === "hit" && event.monster === m.id);
+  if (landed?.kind === "hit") landed.sure = true;
 };
+
 /** Every monster on a Storm Wall: within half its depth of its middle line, between its ends (as `ringTargets`, by where it stands). */
 const wallTargets = <M extends Targetable>(now: number, centre: Spot, wall: { dx: number; dz: number; length: number; depth: number }, monsters: readonly M[]): M[] =>
   monsters.filter((m) => {
@@ -3488,7 +3487,7 @@ export const reportTouch = (field: Field, id: string, monster: number) => {
 
 const endDive = (field: Field, m: Monster, gap: Gap) => {
   m.move = null;
-  m.nextMoveAt = field.now + gapAfter(gap, m.id, field.now);
+  m.nextMoveAt = notHushed(m, field.now + gapAfter(gap, m.id, field.now));
   setDown(field, m);
 };
 
@@ -4729,6 +4728,7 @@ const landLineShot = (field: Field, f: Fighter, cast: Cast, skill: JobSkillId, p
   const { damage, crit } = weaponHit(f, hit.real, prefix, jobDamageShare(skill, cast.level), field.now, sureCritAt(skill, prefix));
   pin(field, cast, hit.real);
   strike(field, f, hit.real, damage, knockFor(f, hit, cast.heading, jobSkillRow(skill).knockback ?? HIT_KNOCKBACK, HIT_STOP_MS), events, skill, crit, f, field.now - ledRewind(f));
+  markSure(events, hit.real, skill, prefix);
   nail(field, f, cast, hit.real);
   followHits(field, f, [hit.real]);
 };
@@ -4758,6 +4758,13 @@ const nail = (field: Field, f: Fighter, cast: Cast, target: Monster) => {
  * Suppressing Fire: a monster an arrow hits can't start a move (or a stomp) until `ms` from now; one under way goes on.
  * A boss's moves are its fight, so it is never held.
  */
+/**
+ * When a monster may next start a move or a stomp, `at` at the soonest: never before a Suppressing Fire hold ends. Each
+ * place that sets the time afresh (a move, a dive or a stomp ending) goes through here, or a move under way when the
+ * arrow hit would end and start the next one early (Fable on #1017).
+ */
+const notHushed = (m: Monster, at: number) => Math.max(at, m.hushedUntil ?? 0);
+
 const hush = (field: Field, m: Monster, ms: number) => {
   if (isBossKind(m.kind) || !field.monsters.includes(m)) return;
   const until = field.now + ms;
@@ -5017,6 +5024,7 @@ const landJobHit = (field: Field, f: Fighter, cast: Cast, n: number, events: Fie
     const burstSeen = skill === "fireball" || skill === "pyroblast" ? seenBy(field, f, ledRewind(f)) : [];
     pin(field, cast, target);
     strike(field, f, target, damage, knockFor(f, target, cast.heading, knock, HIT_STOP_MS), events, skill, crit, stab ? undefined : f, field.now - ledRewind(f));
+    markSure(events, target, skill, prefix);
     nail(field, f, cast, target);
     if (skill === "fireball" || skill === "pyroblast") {
       const landed = events.findLast((event) => event.kind === "hit" && event.monster === target.id);
@@ -5091,8 +5099,9 @@ const rain = (field: Field, f: Fighter, events: FieldEvent[]) => {
       const { damage, crit } = weaponHit(f, m, `${skill}:${n}`, collapsing ? (volley.collapse ?? 0) : volley.share, field.now);
       struck.push(m);
       const pushed = m.push;
-      // A wall knocks what it hits back out on its own side: from the nearest point of the wall's middle line.
-      const knockedFrom = volley.wall ? wallLineNear(volley, volley.wall, m) : centre;
+      // A wall nudges what it hits away from the Archer, square to the wall, so a monster walking at them is held in it
+      // (Fable on #1017: thrown out on its own side, a free monster took one or two of the eight volleys).
+      const knockedFrom = volley.wall ? { x: m.x - volley.wall.dx, z: m.z - volley.wall.dz } : centre;
       strike(field, f, m, damage, knockFor(knockedFrom, m, volley.wall ? Math.atan2(volley.wall.dx, volley.wall.dz) : 0, castKnockback(skill), HIT_STOP_MS), events, skill, crit, undefined, field.now);
       if (volley.wall || volley.marks) {
         // The phone predicts its own skill's push from the caster: this one is from the wall or the star's mark.
@@ -5312,7 +5321,7 @@ const breakMove = (field: Field, m: Monster) => {
   if (stomp && m.stompAt !== undefined && m.stompAt !== null) {
     m.stompAt = null;
     delete m.stompAgain;
-    m.nextStompAt = field.now + gapAfter(stomp.gapMs, m.id, field.now);
+    m.nextStompAt = notHushed(m, field.now + gapAfter(stomp.gapMs, m.id, field.now));
   }
   const move = m.move;
   const spec = move ? moveSpecOf(m.kind, move.kind) : undefined;
@@ -5638,7 +5647,7 @@ const trample = (field: Field, m: Monster, from: Spot, move: Move, spec: MoveSpe
 /** After a move: when the next may start. A boss with a stomp as well waits as long before its next stomp. */
 const restAfterMove = (field: Field, m: Monster, gap: Gap) => {
   m.move = null;
-  m.nextMoveAt = field.now + gapAfter(gap, m.id, field.now);
+  m.nextMoveAt = notHushed(m, field.now + gapAfter(gap, m.id, field.now));
   // The clockwork porter winds down after every third move: it stands still and harmless, dazed, the time to hit it.
   const winds = MONSTERS[m.kind].windsDown;
   if (winds) {
@@ -5798,7 +5807,7 @@ const lightsOut = (field: Field, m: Monster, events: FieldEvent[]) => {
   for (const f of Object.values(field.fighters)) if (!f.dead) f.dimmedUntil = field.now + spec.dimMs;
   m.dazzledBy = [];
   m.aloftSince = field.now;
-  m.nextMoveAt = field.now + spec.roofMs;
+  m.nextMoveAt = notHushed(m, field.now + spec.roofMs);
 };
 
 /**
@@ -6004,7 +6013,7 @@ const flies = (field: Field, m: Monster, spec: MoveSpec, target: Fighter | undef
     // A pinned hawk stays on the ground it was pinned to.
     if (spawning(field, m) || pinned(m, now)) return false;
     m.aloftSince = now;
-    if ((m.nextMoveAt ?? 0) <= now) m.nextMoveAt = now + gapAfter(spec.gapMs, m.id, now) - (spec.lowMs ?? 0);
+    if ((m.nextMoveAt ?? 0) <= now) m.nextMoveAt = notHushed(m, now + gapAfter(spec.gapMs, m.id, now) - (spec.lowMs ?? 0));
     // A bird with its own wide orbit (the eagle) climbs back out to it before it dives again, so its dive always
     // comes from far off, not from where it landed (CodeRabbit on #877).
     if (spec.orbit !== undefined) m.nextMoveAt = Math.max(m.nextMoveAt ?? 0, now + climbMs(m.kind, spec.orbit));
@@ -6309,7 +6318,7 @@ const moveMonster = (field: Field, m: Monster, dt: number, events: FieldEvent[])
       }
       m.stompAt = null;
       delete m.stompAgain;
-      m.nextStompAt = field.now + gapAfter(stomp.gapMs, m.id, field.now);
+      m.nextStompAt = notHushed(m, field.now + gapAfter(stomp.gapMs, m.id, field.now));
       if (spec.moves) m.nextMoveAt = Math.max(m.nextMoveAt ?? 0, m.nextStompAt);
     }
     return;

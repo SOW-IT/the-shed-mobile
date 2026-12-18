@@ -1,9 +1,9 @@
 import { memo } from "react";
 import { StyleSheet, View } from "react-native";
 import { gearSeen } from "@shared/plainsGear";
-import { chargeGrowth, isHavenSkill, jobRadius, stormWall, type Job } from "@shared/plainsJobs";
+import { chargeGrowth, isHavenSkill, jobRadius, type Job } from "@shared/plainsJobs";
 import { PinMark, StarAim } from "./ArcherFx";
-import { HushMark, NailMark, StarfallAim, StormWallAim } from "./ArcherLayer3Fx";
+import { HushMark, NailMark, StarfallAim, StompWave, StormWallAim } from "./ArcherLayer3Fx";
 import { ClawShot, CritSpark, FireballShot, RainCharge, SHOT_MS, ZoneFx } from "./ClassFx";
 import { FIREBALL_BURST_MS, FIREBALL_FLIGHT_MS, isGroundZone, zoneLasts } from "./fieldEffects";
 import { artClock } from "./artClock";
@@ -12,7 +12,7 @@ import { FlyingArrow } from "./FlyingArrow";
 import { SanctuaryAim } from "./MageFx";
 import { BurnFlare, FLARE_MS } from "./MageLayer3Fx";
 import { MonsterArt } from "./MonsterArt";
-import { PREVIEW_FOCUS, PREVIEW_HEIGHT, PREVIEW_K, PREVIEW_WIDTH, previewFrame, STAND_IN_LOOK, type MoveId } from "./moveTimeline";
+import { PREVIEW_FOCUS, PREVIEW_HEIGHT, PREVIEW_K, PREVIEW_WALL_LENGTH, PREVIEW_WIDTH, previewFrame, STAND_IN_LOOK, type MoveId } from "./moveTimeline";
 import { MONSTER_ART } from "./plainsArt";
 import { depthOf, fixedCamera, TILT } from "./plainsCamera";
 import { weaponLook } from "./gearLook";
@@ -50,6 +50,13 @@ export const MovePreview = memo(function MovePreview({ job, move, t }: { job: Jo
         ) : null
       )}
       {effects.map((e) =>
+        e.kind === "stomp" ? (
+          <View key={`w${e.id}`} pointerEvents="none" style={[styles.origin, { zIndex: GROUND_DEPTH }]}>
+            <StompWave cam={FLAT} at={e} radius={e.radius} age={t - e.at} />
+          </View>
+        ) : null
+      )}
+      {effects.map((e) =>
         e.kind === "zone" && isGroundZone(e.skill) && t - e.at <= zoneLasts(e.skill, e.lasts) ? (
           <View key={`g${e.id}`} pointerEvents="none" style={[styles.origin, { zIndex: GROUND_DEPTH }]}>
             <ZoneFx cam={FLAT} skill={e.skill} at={e} heading={e.heading} size={e.size} lasts={e.lasts} age={t - e.at} />
@@ -65,7 +72,7 @@ export const MovePreview = memo(function MovePreview({ job, move, t }: { job: Jo
           ) : charged === "starfall" ? (
             <StarfallAim cam={FLAT} from={fighter} at={aim} radius={jobRadius("starfall", 1)} now={t} />
           ) : charged === "stormwall" ? (
-            <StormWallAim cam={FLAT} from={fighter} at={aim} length={stormWall(1).length} now={t} />
+            <StormWallAim cam={FLAT} from={fighter} at={aim} length={PREVIEW_WALL_LENGTH} now={t} />
           ) : charged === "arrowrain" || charged === "arrowstorm" ? (
             <RainCharge cam={FLAT} at={aim} radius={jobRadius(charged, 1)} share={chargeGrowth(charged, t - charging)} now={t} />
           ) : null}

@@ -190,7 +190,7 @@ export const JOB_SKILL_TABLE = {
   ballistabolt: { job: "archer", name: "Ballista Bolt", blurb: "A great bolt through every monster in its line. The first it hits is knocked well back, and those behind take a smaller hit.", from: "piercingarrow", set: 7, charge: false, cooldownMs: [4200, 0], lastsMs: 700, hitsAtMs: [450], damage: [3.95, 0.05], splash: [2.5625, 0.0375], reach: [7, 0], knockback: 1.5, stunMs: RANGED_STUN_MS },
   nailingshot: { job: "archer", name: "Nailing Shot", blurb: "Roll backwards and nail your target to the spot. While it's held, your own hits on it do more. A boss is never nailed down, but takes the extra all the same.", from: "pinningshot", set: 7, charge: false, cooldownMs: [5300, 0], lastsMs: 500, hitsAtMs: [200], damage: [2.275, 0.025], pinMs: [2937.5, 62.5], nailed: [0.055, 0.005], reach: [JOB_BASICS.archer.reach, 0], distance: [2.5, 0], moveMs: 500, knockback: 0.15, stunMs: RANGED_STUN_MS },
   suppressingfire: { job: "archer", name: "Suppressing Fire", blurb: "Roll backwards loosing three arrows, one each at up to three monsters in front of you. A monster they hit can't start a move for a while.", from: "scattershot", set: 7, charge: false, cooldownMs: [5300, 0], lastsMs: 500, hitsAtMs: [200], damage: [2.075, 0.025], fan: 3, hushMs: [1875, 125], reach: [JOB_BASICS.archer.reach, 0], distance: [2.5, 0], moveMs: 500, knockback: 0.15, stunMs: RANGED_STUN_MS },
-  stormwall: { job: "archer", name: "Storm Wall", blurb: "Hold and aim, let go to rain eight volleys of arrows along a wall across your aim. A monster walking into it is knocked back.", from: "arrowstorm", set: 7, charge: true, cooldownMs: [9500, 0], lastsMs: 300, damage: [0.6875, 0.0125], length: [5.875, 0.125], radius: [0.8, 0], reach: [JOB_BASICS.archer.reach, 0], fullMs: 300, minHoldMs: 300, pulses: 8, knockback: 0.8, stunMs: RAIN_STUN_MS },
+  stormwall: { job: "archer", name: "Storm Wall", blurb: "Hold and aim, let go to rain eight volleys of arrows along a wall across your aim. A monster walking into it is pushed back and held there.", from: "arrowstorm", set: 7, charge: true, cooldownMs: [9500, 0], lastsMs: 300, damage: [0.7875, 0.0125], length: [5.875, 0.125], radius: [0.8, 0], reach: [JOB_BASICS.archer.reach, 0], fullMs: 300, minHoldMs: 300, pulses: 8, knockback: 0.15, stunMs: RAIN_STUN_MS },
   starfall: { job: "archer", name: "Starfall", blurb: "Hold and aim, let go to call three great arrows down one after another, along your aim. Each lands on a mark everyone can see.", from: "fallingstar", set: 7, charge: true, cooldownMs: [9500, 0], lastsMs: 300, damage: [2.075, 0.025], radius: [1.8, 0], reach: [JOB_BASICS.archer.reach, 0], fullMs: 300, minHoldMs: 300, pulses: 3, landsMs: 800, gapMs: 500, knockback: 0.6, stunMs: RANGED_STUN_MS },
   doubleshot: { job: "archer", name: "Double Shot", blurb: "Two arrows in quick succession at your locked or closest monster in reach, or straight ahead when none is.", charge: false, cooldownMs: [6000, -200], lastsMs: 650, hitsAtMs: [250, 450], damage: [1.3, 0.005], reach: [JOB_BASICS.archer.reach, 0], knockback: 0.1, stunMs: RANGED_STUN_MS },
   rollshot: { job: "archer", name: "Roll Shot", blurb: "Roll backwards out of trouble while loosing an arrow at your locked or closest monster in reach, or straight ahead when none is.", charge: false, cooldownMs: [8000, -300], lastsMs: 500, hitsAtMs: [200], damage: [0.9, 0.03], reach: [JOB_BASICS.archer.reach, 0], distance: [2.5, 0], moveMs: 500, knockback: 0.15, stunMs: RANGED_STUN_MS },
@@ -400,12 +400,20 @@ export const sureCritOf = (skill: CastSkill) => (isJobSkillId(skill) ? jobSkillR
 
 /**
  * Storm Wall: `ticks` volleys a wall `length` long and `depth` deep, across the aim (square to the line from the Archer
- * to the spot), each knocking what it hits back out of the wall on its own side. A wall's volleys land as a storm's.
+ * to the spot), each nudging what it hits away from the Archer, so a monster walking at them through it is held in it.
+ * A wall's volleys land as a storm's.
  */
 export const stormWall = (rank: number) => {
   const row = JOB_SKILL_TABLE.stormwall;
   return { ticks: row.pulses, length: atRank(row.length, rank), depth: 2 * jobRadius("stormwall", rank), share: jobDamageShare("stormwall", rank), firstMs: RAIN_FIRST_MS, everyMs: RAIN_EVERY_MS, lastsMs: RAIN_FIRST_MS + (row.pulses - 1) * RAIN_EVERY_MS };
 };
+
+/**
+ * How many of Storm Wall's 8 volleys a monster in the wall takes, as the room plays it (`shared/plainsArcherLayer3.test.ts`
+ * counts them): each nudges it 0.15 away from the Archer, so a slime walking at them takes 5 to 7 and a bull or a boar 7
+ * or 8. At 0.8, the plan's first knock, it was thrown clear in one or two (Fable on #1017).
+ */
+export const STORM_WALL_HITS = 7;
 
 /** How far apart Starfall's marks are along the aim: close enough that a monster on the middle one takes all three. */
 const STARFALL_STEP = 1.5;
@@ -516,9 +524,9 @@ const moreOnOne = (id: JobSkillId, rank: number) => {
 
 const hitsOnOne = (id: JobSkillId, rank: number) => {
   if (isRainSkill(id)) return rainVolley(rank, Infinity, id).ticks;
-  // A monster standing in a Storm Wall takes all its volleys; one on Starfall's middle mark, all three stars.
-  // Pyroblast's pulses are its burn's, not its ball's.
+  // One on Starfall's middle mark takes all three stars. Pyroblast's pulses are its burn's, not its ball's.
   if (id === "pyroblast") return 1;
+  if (id === "stormwall") return STORM_WALL_HITS;
   const pulses = jobSkillRow(id).pulses;
   if (pulses !== undefined) return pulses;
   const lunge = isLungeStab(id) || isRushSkill(id) ? 1 : 0;
@@ -890,7 +898,7 @@ export const jobSkillNumbers = (id: JobSkillId, rank: number) => {
   if (id === "suppressingfire") return `${percent(jobDamageShare(id, rank))} damage each to up to ${JOB_SKILL_TABLE.suppressingfire.fan} monsters${reach}, no moves for ${hushMsOf(rank) / 1000} s, ${cooldown}`;
   if (id === "stormwall") {
     const wall = stormWall(rank);
-    return `${percent(wall.share)} damage a volley, ${wall.ticks} volleys, on a wall ${wall.length.toFixed(1)} by ${wall.depth.toFixed(1)} units${reach}, knocked back ${JOB_SKILL_TABLE.stormwall.knockback} units, ${cooldown}`;
+    return `${percent(wall.share)} damage a volley, up to ${wall.ticks} volleys, on a wall ${wall.length.toFixed(1)} by ${wall.depth.toFixed(1)} units${reach}, pushed ${JOB_SKILL_TABLE.stormwall.knockback} units away from you, ${cooldown}`;
   }
   if (id === "starfall") {
     const fall = starfall(rank);

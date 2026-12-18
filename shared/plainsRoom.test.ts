@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { acceptClaim, advance, hpKnownBefore, MONSTERS_BEFORE, topHp, TOP_HP_MIN_APP_VERSION, type MonsterKind, arrivalSpot, layoutRound, AWAY_MS, CHECKPOINT_MS, CHAT_MIN_APP_VERSION, supports, BOSS_FIRST_MAX_MS, BOSS_FIRST_MIN_MS, HIT_AT_MS, maxHp, TELEPORT_CALM_MS, MONSTERS, PLAINS, PORTAL_STAND_MS, portalAt, PRESS_KEEP_MS, SIGNPOST_REACH, STEP_MS, SWING_MS, TOUCH_TRUST_MS, type Claim, type FieldEvent, type Monster, type PlainsMap, type QuestId } from "./plains";
-import { CLASS_MIN_APP_VERSION, JOB_BASICS } from "./plainsJobs";
+import { CLASS_MIN_APP_VERSION, JOB_BASICS, starfallMarks } from "./plainsJobs";
 import { DRINK_GAP_MS } from "./plainsPotions";
 import { randomLook } from "./world";
 import { mergeDelta, NO_KEYS, PROFILE_KEYS, type KnownFields } from "./plainsDelta";
@@ -3152,6 +3152,9 @@ describe("upgrades in the room (docs/adr/0026)", () => {
       const [star] = casts(to("six"));
       expect([fall.skill, fall.lasts]).toEqual(["starfall", 1800]);
       expect([star.skill, star.lasts]).toEqual(["fallingstar", 800]);
+      // Its star shows on the first mark, nearest the Archer, where the first of the three lands (CodeRabbit on #1017).
+      expect(fall.kind === "cast" && fall.spot).toBeTruthy();
+      if (fall.kind === "cast" && fall.spot && star.kind === "cast") expect(star.spot).toEqual(starfallMarks(fall.spot, fall.heading, 3)[0]);
     });
   });
 });
