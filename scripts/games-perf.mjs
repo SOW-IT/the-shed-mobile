@@ -28,10 +28,12 @@ const USAGE = `node scripts/games-perf.mjs --base <url> [options]
   --soak-seconds 300
   --components         renders a second per component while playing (names need stack --no-minify)
   --profile            a CPU profile of each stretch of play: the 25 functions with the most self time
+  --watch a,b          with --profile, these functions' self time a second, wherever they rank (names need
+                       stack --no-minify)
   --out <dir>          results.json and a screenshot of each game mid-play (.verify/games-perf)
 
   Per game:
-    openMs     from navigation (a cold page, signed in) to the game's board shown
+    openMs     from navigation (a cold page, signed in) to the game's board shown, on the page's own clock
     settledMs  from navigation to the last React commit before a 1 s quiet spell
     fps, p95Ms, longPerSec   frames a second, the 95th-percentile frame gap, and frames over 25 ms a second
     commitsPerSec            React commits a second (the devtools hook)
@@ -132,6 +134,7 @@ const cpuRate = Number(option("cpu", 1));
 const components = flag("components");
 const profile = flag("profile");
 const only = option("games", "").split(",").filter(Boolean);
+const watch = option("watch", "").split(",").filter(Boolean);
 const soakGame = option("soak");
 const soakSeconds = Number(option("soak-seconds", 300));
 const picked = only.length > 0 ? GAMES.filter((game) => only.includes(game.name)) : GAMES;
@@ -145,7 +148,13 @@ const { PINNED } = await import("./lib/pinnedBrowser.mjs");
 const { SWEEP_PEOPLE } = await import("./lib/sweepSeedData.mjs");
 
 // The React DevTools hook app-perf.mjs uses: commits, and with --components which components rendered.
-const hook = ({ tally }) => {
+const hook = ({ tally, ready }) => {
+  // When the game's board first shows, on the page's clock (from navigation).
+  window.__readyAt = null;
+  const look = () => {
+    if (window.__readyAt === null && document.querySelector(`[data-testid="${ready}"]`)) window.__readyAt = performance.now();
+  };
+  new MutationObserver(look).observe(document, { childList: true, subtree: true });
   window.__commits = 0;
   window.__lastCommit = 0;
   window.__renders = {};
@@ -201,20 +210,28 @@ const round = (value, places = 1) => (value === null ? null : +value.toFixed(pla
 const hottest = ({ nodes, samples, timeDeltas }, span) => {
   const byId = new Map(nodes.map((node) => [node.id, node]));
   const self = new Map();
+  const watched = Object.fromEntries(watch.map((name) => [name, 0]));
   samples.forEach((id, n) => {
     const { callFrame } = byId.get(id);
+    const ms = (timeDeltas[n] ?? 0) / 1000;
     const name = `${callFrame.functionName || "(anonymous)"} ${callFrame.url.split("/").at(-1)}:${callFrame.lineNumber + 1}`;
-    self.set(name, (self.get(name) ?? 0) + (timeDeltas[n] ?? 0) / 1000);
+    self.set(name, (self.get(name) ?? 0) + ms);
+    if (callFrame.functionName in watched) watched[callFrame.functionName] += ms;
   });
-  return Object.fromEntries([...self].sort((a, b) => b[1] - a[1]).slice(0, 25).map(([name, ms]) => [name, round(ms / span)]));
+  return {
+    hottest: Object.fromEntries([...self].sort((a, b) => b[1] - a[1]).slice(0, 25).map(([name, ms]) => [name, round(ms / span)])),
+    watched: Object.fromEntries(Object.entries(watched).map(([name, ms]) => [name, round(ms / span, 2)])),
+  };
 };
 
+const CORE = ["openMs", "fps", "p95Ms", "longPerSec", "commitsPerSec", "scriptMsPerSec", "taskMsPerSec", "heapMB"];
+const coreOf = (rows) => Object.fromEntries(Object.entries(rows).map(([game, row]) => [game, Object.fromEntries(CORE.map((key) => [key, row[key]]))]));
 const browser = await chromium.launch();
 const results = { base, against, cpuRate, seconds, runs: [], medians: {}, change: {}, soak: null };
 
-const openPage = async (storageState) => {
+const openPage = async (storageState, ready) => {
   const context = await browser.newContext({ ...PINNED, storageState, viewport: { width: 390, height: 844 }, deviceScaleFactor: 3 });
-  await context.addInitScript(hook, { tally: components });
+  await context.addInitScript(hook, { tally: components, ready });
   const page = await context.newPage();
   page.setDefaultTimeout(60_000);
   const cdp = await context.newCDPSession(page);
@@ -240,12 +257,11 @@ const keepPlaying = async (page, game) => {
 };
 
 const measureGame = async (game, { url, storageState }, run) => {
-  const { context, page, cdp, metrics, heapMB } = await openPage(storageState);
+  const { context, page, cdp, metrics, heapMB } = await openPage(storageState, game.ready);
   try {
-    const t0 = Date.now();
     await page.goto(`${url}${game.path}`);
     await page.getByTestId(game.ready).first().waitFor({ timeout: 60_000 });
-    const openMs = Date.now() - t0;
+    const openMs = await page.evaluate(() => Math.round(window.__readyAt));
     // Settled: no commit for 1 s, at most 20 s.
     let settledMs = null;
     for (const deadline = Date.now() + 20_000; Date.now() < deadline; ) {
@@ -294,7 +310,10 @@ const measureGame = async (game, { url, storageState }, run) => {
       styleMsPerSec: perSec("RecalcStyleDuration"),
       heapMB: await heapMB(),
       ...(components ? { renders: Object.fromEntries(Object.entries(renders).sort((a, b) => b[1] - a[1]).slice(0, 25).map(([name, count]) => [name, round(count / span)])) } : {}),
-      ...(top ? { hottest: top } : {}),
+      ...(top ? { hottest: top.hottest } : {}),
+      // Flattened, so the medians and the comparison take them like any other number.
+      ...(top ? Object.fromEntries(Object.entries(top.watched).map(([name, ms]) => [`self:${name}`, ms])) : {}),
+      ...(components ? Object.fromEntries(Object.entries(renders).map(([name, count]) => [`renders:${name}`, round(count / span)])) : {}),
     };
   } finally {
     await context.close();
@@ -333,18 +352,24 @@ try {
     for (const game of picked) {
       const all = results.runs.map((thisRun) => thisRun[site.label][game.name]).filter((row) => row && !row.error);
       if (all.length === 0) continue;
-      const keys = Object.keys(all[0]).filter((key) => typeof all[0][key] === "number");
-      results.medians[site.label][game.name] = Object.fromEntries(keys.map((key) => [key, median(all.map((row) => row[key]))]));
+      const keys = [...new Set(all.flatMap((row) => Object.keys(row).filter((key) => typeof row[key] === "number")))];
+      // A component that didn't render in a run rendered 0 times a second there.
+      results.medians[site.label][game.name] = Object.fromEntries(keys.map((key) => [key, median(all.map((row) => row[key] ?? (key.startsWith("renders:") ? 0 : null)))]));
     }
   }
   if (against) {
+    const watchedKeys = watch.flatMap((name) => [`self:${name}`, `renders:${name}`]).filter((key) => picked.some((game) => results.medians.before[game.name]?.[key] !== undefined));
     // After against before, in per cent of before, for the numbers that say what a frame costs.
     for (const game of picked) {
       const was = results.medians.before[game.name];
       const now = results.medians.after[game.name];
       if (!was || !now) continue;
       results.change[game.name] = Object.fromEntries(
-        ["openMs", "fps", "longPerSec", "scriptMsPerSec", "taskMsPerSec", "heapMB"].map((key) => [key, was[key] ? `${now[key] >= was[key] ? "+" : ""}${round(((now[key] - was[key]) / was[key]) * 100, 0)}%` : `${was[key]} → ${now[key]}`])
+        [...CORE, ...watchedKeys].map((key) => {
+          const from = was[key] ?? 0;
+          const to = now[key] ?? 0;
+          return [key, from ? `${from} → ${to} (${to >= from ? "+" : ""}${round(((to - from) / from) * 100, 0)}%)` : `${from} → ${to}`];
+        })
       );
     }
   }
@@ -353,7 +378,7 @@ try {
     const game = GAMES.find((candidate) => candidate.name === soakGame);
     if (!game) throw new Error(`unknown --soak game ${soakGame}`);
     const site = sites.at(-1);
-    const { context, page, heapMB } = await openPage(site.storageState);
+    const { context, page, heapMB } = await openPage(site.storageState, game.ready);
     try {
       await page.goto(`${site.url}${game.path}`);
       await page.getByTestId(game.ready).first().waitFor({ timeout: 60_000 });
@@ -383,7 +408,11 @@ try {
 writeFileSync(join(out, "results.json"), JSON.stringify(results, null, 2));
 for (const site of sites) {
   console.log(`\nmedians, ${site.label} (${site.url}):`);
-  console.table(results.medians[site.label]);
+  console.table(coreOf(results.medians[site.label]));
+  const named = Object.fromEntries(
+    Object.entries(results.medians[site.label]).map(([game, row]) => [game, Object.fromEntries(Object.entries(row).filter(([key]) => watch.some((name) => key === `self:${name}` || key === `renders:${name}`)))])
+  );
+  if (watch.length > 0) console.table(named);
 }
 if (against) {
   console.log("\nafter against before:");
