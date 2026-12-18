@@ -8,11 +8,11 @@
 //    and asks before switching one. The check cancels, so nothing is spent.
 //  - In The Plains 1: Singularity opens its wormhole where the Mage left; Lifeward flashes and puts wings on the
 //    Mage; Shock Step bursts where the Mage lands; Hallowed Ground aims, lands on the Mage and heals.
-import { mkdirSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
-import { LAYER3_CLAW, LAYER3_COINS, LAYER3_PYRO, person } from "../../lib/sweepSeedData.mjs";
+import { LAYER3_CLAWS, LAYER3_COINS, LAYER3_PYROS, person } from "../../lib/sweepSeedData.mjs";
 
 const arg = (name) => {
   const index = process.argv.indexOf(`--${name}`);
@@ -31,6 +31,15 @@ const LAYER3_PRICE = 50;
 const UPGRADE_PRICE = 100;
 
 mkdirSync(OUT, { recursive: true });
+// Each run's heals leave its Mages higher, and leaving saves that, so a full Mage would be healed by nothing and fail
+// the heal steps: each run (verify --repeat, CI's x3) takes the next seeded pair (CodeRabbit on #1013).
+const RUNS = `${OUT}/.plains-mage-layer3-runs`;
+const run = existsSync(RUNS) ? Number(readFileSync(RUNS, "utf8")) || 0 : 0;
+writeFileSync(RUNS, String(run + 1));
+if (run >= LAYER3_CLAWS.length) {
+  console.log(`✘ run ${run + 1}: the seed has ${LAYER3_CLAWS.length} pairs of layer 3 Mages, one a run, and they've all been healed. Seed again for more runs.`);
+  process.exit(1);
+}
 const browser = await chromium.launch();
 const failures = [];
 const expect = async (page, what, ok) => {
@@ -178,7 +187,7 @@ const priceOf = async (page, skill) => {
 
 try {
   // 1. The Claw Mage: the tree, Claw Barrage's preview, Wilfred's paths, then Singularity and Lifeward.
-  const claw = await signIn(LAYER3_CLAW);
+  const claw = await signIn(LAYER3_CLAWS[run]);
   await readTree(claw, "the Claw Mage", ["tripleclaw", "warp", "guardianlight"], ["fireball", "novastep", "sanctuary"]);
   await previewDraws(claw, "tripleclaw", ["plains-shot-claw-gold"]);
   await claw.screenshot({ path: `${OUT}/plains-mage-layer3-1-tree-claw.png` });
@@ -224,7 +233,7 @@ try {
   await claw.context().close();
 
   // 2. The Pyroblast Mage: the tree, Pyroblast's preview, then Shock Step and Hallowed Ground.
-  const pyro = await signIn(LAYER3_PYRO);
+  const pyro = await signIn(LAYER3_PYROS[run]);
   await readTree(pyro, "the Pyroblast Mage", ["fireball", "novastep", "sanctuary"], ["tripleclaw", "warp", "guardianlight"]);
   await previewDraws(pyro, "fireball", ["plains-shot-pyroblast", "plains-flare"]);
   await pyro.screenshot({ path: `${OUT}/plains-mage-layer3-6-tree-pyro.png` });

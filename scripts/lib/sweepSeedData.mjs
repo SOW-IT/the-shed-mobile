@@ -276,9 +276,10 @@ export const UPGRADE_WHIRLER = 92;
 // The Mage's layer 3 (plains-mage-layer3): one on the Triple Claw, Warp and Guardian Light paths with Claw Barrage,
 // Singularity and Lifeward at rank 2, one on the others with Pyroblast, Shock Step and Hallowed Ground, so the check
 // casts the four that need no monster in The Plains 1 and plays the other two on the Skills window. The first holds
-// coins, so Wilfred's path rows can be tapped (the check cancels, so nothing is spent). HP low, for the heals.
-export const LAYER3_CLAW = 322;
-export const LAYER3_PYRO = 323;
+// coins, so Wilfred's path rows can be tapped (the check cancels, so nothing is spent). HP low, for the heals: the heals
+// leave them higher, and leaving saves it, so one pair a run, enough for verify's most runs (MAX_REPEAT; CodeRabbit on #1013).
+export const LAYER3_CLAWS = [322, ...Array.from({ length: MAX_REPEAT - 1 }, (_, i) => 421 + i)];
+export const LAYER3_PYROS = [323, ...Array.from({ length: MAX_REPEAT - 1 }, (_, i) => 421 + MAX_REPEAT - 1 + i)];
 export const LAYER3_COINS = 150;
 // The boss checks' Lv. 30 Warriors, one a boss: each waits out its boss's first coming and draws its moves.
 export const BOSS_MONKEY_FIGHTER = 93;
@@ -572,8 +573,8 @@ const plainsRows = (now) => [
   plainsRow(person(UPGRADE_CASTER).email, now, { kills: 600, ...UPGRADE_CASTER_ROW, jobSince: now - DAY }),
   plainsRow(person(UPGRADE_WARPER).email, now, { kills: 900, ...UPGRADE_WARPER_ROW, jobSince: now - DAY }),
   plainsRow(person(UPGRADE_NOVA).email, now, { kills: 900, ...UPGRADE_NOVA_ROW, jobSince: now - DAY }),
-  plainsRow(person(LAYER3_CLAW).email, now, { ...LAYER3_CLAW_ROW, jobSince: now - DAY }),
-  plainsRow(person(LAYER3_PYRO).email, now, { ...LAYER3_PYRO_ROW, jobSince: now - DAY }),
+  ...LAYER3_CLAWS.map((i) => plainsRow(person(i).email, now, { ...LAYER3_CLAW_ROW, jobSince: now - DAY })),
+  ...LAYER3_PYROS.map((i) => plainsRow(person(i).email, now, { ...LAYER3_PYRO_ROW, jobSince: now - DAY })),
   plainsRow(person(UPGRADE_TRIPLE).email, now, { kills: 900, ...UPGRADE_TRIPLE_ROW, jobSince: now - DAY }),
   plainsRow(person(UPGRADE_PIERCER).email, now, { kills: 900, ...UPGRADE_PIERCER_ROW, jobSince: now - DAY }),
   plainsRow(person(UPGRADE_STABBER).email, now, { kills: 900, ...UPGRADE_STABBER_ROW, jobSince: now - DAY }),
@@ -684,7 +685,7 @@ export const bulkRows = ({ now, year, hasTable = () => true, versionedBoards = t
     worldWallets: [
       { email: admin, balance: 150, earnedDay: "2000-01-01", earnedToday: 0, items: { chair: 2, beanbag: 1, sofa: 1, bed: 1 }, wallpapers: [] },
       ...[CAVE_CAMP_PERSON, CAVE_CAMP_IOS_PERSON].map((i) => ({ email: person(i).email, balance: CAVE_CAMP_COINS, earnedDay: "2000-01-01", earnedToday: 0, items: {}, wallpapers: [] })),
-      { email: person(LAYER3_CLAW).email, balance: LAYER3_COINS, earnedDay: "2000-01-01", earnedToday: 0, items: {}, wallpapers: [] },
+      ...LAYER3_CLAWS.map((i) => ({ email: person(i).email, balance: LAYER3_COINS, earnedDay: "2000-01-01", earnedToday: 0, items: {}, wallpapers: [] })),
     ],
     worldHomes: [seededHome(admin, now)],
     devotionals: devotionalRows(now),

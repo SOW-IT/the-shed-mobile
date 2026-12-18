@@ -90,7 +90,7 @@ export const MovePreview = memo(function MovePreview({ job, move, t }: { job: Jo
           const age = t - e.at;
           if (e.kind === "shot" && e.shot === "fireball" && age <= FIREBALL_FLIGHT_MS + FIREBALL_BURST_MS) return <FireballShot key={`f${e.id}`} cam={FLAT} from={e.from} to={e.to} rise={SNAIL_RISE} age={age} burst={e.burst ?? 0} big={e.heavy === true} />;
           if (e.kind === "shot" && e.shot === "claw" && age <= SHOT_MS) return <ClawShot key={`c${e.id}`} cam={FLAT} to={e.to} rise={SNAIL_RISE} age={age} crossed={(e.nth ?? 0) % 2 === 1} third={(e.nth ?? 0) === 2} gold={(e.nth ?? 0) === 3} />;
-          if (e.kind === "flare" && age >= 0 && age <= FLARE_MS) return <BurnFlare key={`b${e.id}`} cam={FLAT} at={e} rise={SNAIL_RISE} age={age} />;
+          if (e.kind === "flare" && age >= 0 && age <= FLARE_MS) return <BurnFlare key={`b${e.id}`} cam={FLAT} at={e} rise={SNAIL_TALL / 2} age={age} />;
           if (e.kind === "zone" && !isGroundZone(e.skill) && age <= zoneLasts(e.skill, e.lasts)) return <ZoneFx key={`z${e.id}`} cam={FLAT} skill={e.skill} at={e} heading={e.heading} size={e.size} lasts={e.lasts} age={age} />;
           return null;
         })}

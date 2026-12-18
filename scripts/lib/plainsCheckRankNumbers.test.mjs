@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
 import { guardianLight, healCircle, jobCooldownOf, jobDistance, jobPoints, jobPointsToSpend, jobRadius, jobReach, pathReset, sanctuaryCircle } from "../../shared/plainsJobs";
 import { MAX_LEVEL } from "../../shared/plains";
-import { bulkRows, LAYER3_CLAW, person, UPGRADE_WARPER } from "./sweepSeedData.mjs";
+import { bulkRows, LAYER3_CLAWS, person, UPGRADE_WARPER } from "./sweepSeedData.mjs";
 
 const sourceOf = (check) => readFileSync(new URL(`../verify/checks/${check}.web.mjs`, import.meta.url), "utf8");
 /** A top-level `const NAME = <number>;` in a check. */
@@ -31,7 +31,7 @@ describe("the Plains checks' rank-dependent numbers", () => {
   });
 
   test("plains-mage-layer3: what Wilfred asks the Claw Mage to switch Claw Barrage, and Triple Claw with it", () => {
-    const ranks = bulkRows({ now: 0, year: 2027 }).plainsProfiles.find((row) => row.email === person(LAYER3_CLAW).email).classRanks;
+    const ranks = bulkRows({ now: 0, year: 2027 }).plainsProfiles.find((row) => row.email === person(LAYER3_CLAWS[0]).email).classRanks;
     expect(constOf("plains-mage-layer3", "LAYER3_PRICE")).toBe(pathReset(ranks, "clawbarrage").coins);
     expect(constOf("plains-mage-layer3", "UPGRADE_PRICE")).toBe(pathReset(ranks, "tripleclaw").coins);
   });
