@@ -144,6 +144,8 @@ export const SkillsBody = ({ onLearned }: { onLearned?: (() => void) | undefined
   const thirds = pairs.flat().flatMap((up) => thirdOf(up) ?? []);
   // A short landscape phone has no room under the pair for names: the tiles alone, named in the detail beside them.
   const pairSize = short ? 36 : wide ? 40 : 44;
+  // Each upgrade's layer 3 hangs under it, a size smaller, as the third tier of the tree.
+  const thirdSize = short ? 30 : wide ? 34 : 38;
   // A short landscape phone has no height for a row of its own for the class and level: the basic attack sits
   // between the class badge and the points, so the three rows of the tree fit without scrolling.
   const compact = job !== undefined && short && hasPairs;
@@ -295,11 +297,7 @@ export const SkillsBody = ({ onLearned }: { onLearned?: (() => void) | undefined
                             />
                             {short ? null : <PairName name={up.name} off={state === "closed"} />}
                             {state === "open" && !short ? <Text style={styles.choose} testID={`plains-skill-choose-tag-${up.id}`}>Choose</Text> : null}
-                            {(() => {
-                              // A layer 3 ready to learn says so under its upgrade, as a pair ready to choose does.
-                              const third = thirds.find((one) => one.upgrade?.from === up.id);
-                              return third?.upgrade?.state === "open" && !short ? <Text style={styles.choose} testID={`plains-skill-layer3-tag-${up.id}`}>Layer 3</Text> : null;
-                            })()}
+                            {third ? <ThirdNode row={third} size={thirdSize} short={short} selected={shown === third.id} pop={pop.id === third.id ? pop.n : 0} onPress={() => pick(third.id)} /> : null}
                           </View>
                         );
                       })}
@@ -314,9 +312,6 @@ export const SkillsBody = ({ onLearned }: { onLearned?: (() => void) | undefined
     </View>
   );
   const shownRow = shown === "basic" ? null : (everyRow.find((row) => row.id === shown) ?? null);
-  // An upgrade's detail leads to its layer 3, and a layer 3's back to its upgrade: the board has no room for a third row.
-  const linkOf = (row: Row): Row | undefined =>
-    row.upgrade?.layer3 ? everyRow.find((one) => one.id === row.upgrade?.from) : thirds.find((one) => one.upgrade?.from === row.id);
   const inspector = (
     <View style={[styles.inspector, wide ? styles.inspectorWide : null]} testID="plains-skill-detail">
       {job && shown === "basic" ? (
@@ -333,8 +328,6 @@ export const SkillsBody = ({ onLearned }: { onLearned?: (() => void) | undefined
           row={shownRow}
           job={job}
           wide={wide}
-          link={linkOf(shownRow)}
-          onLink={pick}
           asking={asking === shownRow.id}
           busy={busy}
           problem={problem}
@@ -385,7 +378,38 @@ const BasicNode = ({ job, selected, onPress }: { job: Job; selected: boolean; on
   </Pressable>
 );
 
-type DetailProps = { row: Row; job: Job | undefined; wide: boolean; link: Row | undefined; onLink: (id: CastSkill) => void; asking: boolean; busy: boolean; problem: string | null; onAsk: () => void; onCancel: () => void; onConfirm: () => void };
+type DetailProps = { row: Row; job: Job | undefined; wide: boolean; asking: boolean; busy: boolean; problem: string | null; onAsk: () => void; onCancel: () => void; onConfirm: () => void };
+
+/**
+ * An upgrade's layer 3, the tree's third tier, under it: faded while locked or off your path, bright once the upgrade
+ * is at its top rank, as a locked upgrade is under its skill (Daniel, 19 Dec 2026: "show it as a faded skill like layer 2").
+ */
+const ThirdNode = ({ row, size, short, selected, pop, onPress }: { row: Row; size: number; short: boolean; selected: boolean; pop: number; onPress: () => void }) => {
+  const state = row.upgrade?.state ?? "locked";
+  const from = row.upgrade ? JOB_SKILL_TABLE[row.upgrade.from].name : "";
+  const opens = state === "locked" ? `, max ${from} to open` : "";
+  return (
+    <>
+      <View style={[styles.thirdDrop, state === "taken" || state === "open" ? styles.lineOn : null]} pointerEvents="none" />
+      <SkillTile
+        icon={SKILL_ICONS[row.id]}
+        at={row.at}
+        max={row.max}
+        state={state === "taken" ? tileState(row.at, row.max, row.open) : state === "open" ? "learnable" : state}
+        size={size}
+        selected={selected}
+        slotKey={null}
+        pop={pop}
+        ranked={state === "taken"}
+        label={`${row.name}, layer 3, ${standing(row)}${opens}`}
+        onPress={onPress}
+        testID={`plains-skill-row-${row.id}`}
+        levelTestID={`plains-skill-level-${row.id}`}
+      />
+      {short ? null : <PairName name={row.name} off={state === "closed"} />}
+    </>
+  );
+};
 
 /** Where a linked skill stands, in a word or two: "rank 2 of 5", "locked". */
 const standing = (row: Row) => {
@@ -393,7 +417,7 @@ const standing = (row: Row) => {
   return state === "taken" || state === undefined ? `rank ${row.at} of ${row.max}` : state === "open" ? (row.upgrade?.layer3 ? "ready to learn" : "ready to choose") : state === "closed" ? (row.upgrade?.layer3 ? "not on your path" : "not chosen") : "locked";
 };
 
-const Detail = ({ row, job, wide, link, onLink, asking, busy, problem, onAsk, onCancel, onConfirm }: DetailProps) => {
+const Detail = ({ row, job, wide, asking, busy, problem, onAsk, onCancel, onConfirm }: DetailProps) => {
   const { id, name, blurb, at, max, open, upgrade } = row;
   // A layer 3 has no pair to choose between: it is learned, as a skill is.
   const choosing = upgrade?.state === "open" && upgrade.layer3 !== true;
@@ -416,22 +440,6 @@ const Detail = ({ row, job, wide, link, onLink, asking, busy, problem, onAsk, on
             <Text style={styles.tagline} accessibilityHint={blurb}>
               {SKILL_TAGLINES[id]}
             </Text>
-            {link ? (
-              <TapBox
-                look={styles.link}
-                accessibilityRole="button"
-                accessibilityLabel={`${upgrade.layer3 ? "Grows from" : "Layer 3"}: ${link.name}, ${standing(link)}`}
-                onPress={() => onLink(link.id)}
-                testID={upgrade.layer3 ? `plains-skill-layer3-back-${id}` : `plains-skill-layer3-${link.id}`}
-              >
-                <Ionicons name={upgrade.layer3 ? "arrow-up" : SKILL_ICONS[link.id]} size={14} color={garden.ink} />
-                <View style={styles.linkWords}>
-                  <Text style={styles.linkKind} numberOfLines={1}>{`${upgrade.layer3 ? "Grows from" : "Layer 3"}, ${standing(link)}`}</Text>
-                  <Text style={styles.linkName} numberOfLines={1}>{link.name}</Text>
-                </View>
-                <Ionicons name="chevron-forward" size={14} color={garden.ink} />
-              </TapBox>
-            ) : null}
           </View>
         </View>
       ) : (
@@ -554,6 +562,7 @@ const styles = StyleSheet.create({
   forkDrop: { width: 2, height: 6, backgroundColor: colours.skillLine },
   pair: { flexDirection: "row", alignSelf: "stretch", justifyContent: "space-around", marginTop: -4 },
   pairItem: { alignItems: "center", flex: 1, minWidth: 0 },
+  thirdDrop: { width: 2, height: 8, backgroundColor: colours.skillLine },
   pairName: { color: hud.cream, fontSize: PAIR_FONT, fontWeight: "800", textAlign: "center", alignSelf: "stretch" },
   pairNameBox: { alignSelf: "stretch", marginTop: 4, paddingHorizontal: PAIR_NAME_PAD },
   pairNameOff: { opacity: 0.55 },

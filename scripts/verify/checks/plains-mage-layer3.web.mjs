@@ -87,11 +87,10 @@ const backToGarden = async (page) => {
 };
 /** Each upgrade and the layer 3 under it. */
 const UNDER = { tripleclaw: "clawbarrage", fireball: "pyroblast", warp: "singularity", novastep: "shockstep", guardianlight: "lifeward", sanctuary: "hallowedground" };
-/** The link in an upgrade's detail to its layer 3: what it says, or null when there is none. */
-const linkFrom = async (page, upgrade) => {
-  await page.getByTestId(`plains-skill-row-${upgrade}`).click();
-  const link = page.getByTestId(`plains-skill-layer3-${UNDER[upgrade]}`);
-  return (await link.waitFor({ timeout: 10_000 }).then(() => true, () => false)) ? link.getAttribute("aria-label") : null;
+/** The layer 3 node under an upgrade in the tree, shown without tapping anything: what it says, or null when there is none. */
+const nodeUnder = async (page, upgrade) => {
+  const node = page.getByTestId(`plains-skill-row-${UNDER[upgrade]}`);
+  return (await node.waitFor({ timeout: 10_000 }).then(() => true, () => false)) ? node.getAttribute("aria-label") : null;
 };
 /** The Skills window: the layer 3s under the upgrades `taken` are at rank 2, those under `other` off their path. */
 const readTree = async (page, who, taken, other) => {
@@ -100,20 +99,18 @@ const readTree = async (page, who, taken, other) => {
   await page.getByTestId("world-menu-skills").click();
   await page.getByTestId("plains-skill-board").waitFor();
   for (const upgrade of taken) {
-    const said = await linkFrom(page, upgrade);
-    await expect(page, `${who}'s ${upgrade} leads to ${UNDER[upgrade]} at rank 2 (got "${said}")`, said !== null && /^Layer 3: .*, rank 2 of 5$/.test(said));
+    const said = await nodeUnder(page, upgrade);
+    await expect(page, `${who}'s tree shows ${UNDER[upgrade]} under ${upgrade} at rank 2 (got "${said}")`, said !== null && /, layer 3, rank 2 of 5$/.test(said));
   }
   for (const upgrade of other) {
-    const said = await linkFrom(page, upgrade);
-    await expect(page, `${who}'s ${upgrade} leads to ${UNDER[upgrade]}, off their path (got "${said}")`, said !== null && /^Layer 3: .*, not on your path$/.test(said));
+    const said = await nodeUnder(page, upgrade);
+    await expect(page, `${who}'s tree shows ${UNDER[upgrade]} under ${upgrade}, off their path (got "${said}")`, said !== null && /, layer 3, not on your path$/.test(said));
   }
 };
-/** Follows an upgrade's link to its layer 3 and waits for the preview to draw `drawn` (each test id, at some frame). */
+/** Taps the layer 3 node under an upgrade and waits for the preview to draw `drawn` (each test id, at some frame). */
 const previewDraws = async (page, upgrade, drawn) => {
   const skill = UNDER[upgrade];
-  await page.getByTestId(`plains-skill-row-${upgrade}`).click();
-  await page.getByTestId(`plains-skill-layer3-${skill}`).click();
-  await expect(page, `${skill}'s detail leads back to ${upgrade}`, page.getByTestId(`plains-skill-layer3-back-${skill}`).waitFor({ timeout: 10_000 }).then(() => true, () => false));
+  await page.getByTestId(`plains-skill-row-${skill}`).click();
   const preview = `plains-skill-preview-${skill}`;
   await page.getByTestId(preview).waitFor();
   for (const id of drawn) {

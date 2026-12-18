@@ -1,0 +1,114 @@
+appId: au.org.sow.theshed
+---
+# The layer 3s in the Skills window's tree, on a phone (Daniel, 19 Dec 2026: "show it as a faded skill like layer 2
+# (as part of the tree)"): the check signs in as its own seeded Mage, Triple Claw and Warp at rank 5 and Guardian Light
+# at 3 with no layer 3 yet, one a run since learning is for good: run n (ATTEMPT, "01" to "20", from verify.mjs) is
+# person 500 + n (LAYER3_READY_IOS_PEOPLE in scripts/lib/sweepSeedData.mjs). Without tapping anything it reads each
+# layer 3's node under its upgrade, ready, locked or off the path, then learns Claw Barrage from its node. Then it signs
+# the admin in again, as the next check expects. The web check of the same name also reads it on a wide window.
+# Sign out first, as verify.mjs's route flow does: a sign-in link alone keeps whoever is signed in.
+- openLink: "theshedmobile://e2e-auth?signout=1"
+- waitForAnimationToEnd:
+    timeout: 8000
+# The sign-out screen stays up until signOut() resolves, and a sign-in link that lands while it is still up only
+# updates its params, which it doesn't read again: wait until signed out shows (CodeRabbit on #880).
+- openLink: "theshedmobile://org"
+- extendedWaitUntil:
+    visible: "Sign in"
+    timeout: 30000
+    optional: true
+# As in plains-caverns: a first sign-out link that didn't take is sent again, then insisted on.
+- runFlow:
+    when:
+      notVisible: "Sign in"
+    commands:
+      - openLink: "theshedmobile://e2e-auth?signout=1"
+      - waitForAnimationToEnd:
+          timeout: 8000
+      - openLink: "theshedmobile://org"
+- extendedWaitUntil:
+    visible: "Sign in"
+    timeout: 30000
+- openLink: "theshedmobile://e2e-auth?email=sweep.person5${ATTEMPT}%40sow.org.au&secret=verify-only-secret"
+- waitForAnimationToEnd:
+    timeout: 8000
+# A sign-in link signs in in the background: wait as verify.mjs's route flow does, on a screen that asks for it.
+- openLink: "theshedmobile://org"
+- extendedWaitUntil:
+    notVisible: "Sign in"
+    timeout: 15000
+- openLink: "theshedmobile://world"
+# The route screens end on the character editor (/world?sheet=character), and the plain link doesn't shut it: wait
+# for either, then close the editor. This Mage was never in The Plains, so the World opens in the Garden.
+- extendedWaitUntil:
+    visible:
+      id: "world-title|world-editor-close"
+    timeout: 60000
+- runFlow:
+    when:
+      visible:
+        id: world-editor-close
+    commands:
+      - tapOn:
+          id: world-editor-close
+          waitToSettleTimeoutMs: 2000
+- extendedWaitUntil:
+    visible:
+      id: world-title
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 5000
+- runFlow: flows/open-world-menu.yaml
+- tapOn:
+    id: world-menu-skills
+    waitToSettleTimeoutMs: 2000
+# Each node reads where it stands aloud, as the web check reads it: nothing is tapped to show a layer 3.
+- extendedWaitUntil:
+    visible: "Claw Barrage, layer 3, ready to learn"
+    timeout: 30000
+- assertVisible: "Singularity, layer 3, ready to learn"
+- assertVisible: "Lifeward, layer 3, locked, max Guardian Light to open"
+- assertVisible: "Pyroblast, layer 3, not on your path"
+- takeScreenshot: "${OUT}/check-plains-layer3-tree-before"
+- tapOn:
+    id: plains-skill-row-clawbarrage
+    waitToSettleTimeoutMs: 2000
+- tapOn:
+    id: plains-skill-spend
+    waitToSettleTimeoutMs: 2000
+- extendedWaitUntil:
+    visible:
+      id: plains-skill-confirm
+    timeout: 10000
+- tapOn:
+    id: plains-skill-confirm-yes
+    waitToSettleTimeoutMs: 2000
+- extendedWaitUntil:
+    visible: "Claw Barrage, layer 3, rank 1 of 5"
+    timeout: 30000
+- takeScreenshot: "${OUT}/check-plains-layer3-tree-learned"
+- tapOn:
+    id: plains-skills-close
+    waitToSettleTimeoutMs: 2000
+- openLink: "theshedmobile://e2e-auth?signout=1"
+- waitForAnimationToEnd:
+    timeout: 8000
+# Signed out from the Garden, the World tidies up as it closes: wait for the sign-out to show before the admin's
+# sign-in link, which otherwise can land while it is still going.
+- openLink: "theshedmobile://org"
+- extendedWaitUntil:
+    visible: "Sign in"
+    timeout: 30000
+- openLink: "theshedmobile://e2e-auth?email=sweep.admin%40sow.org.au&secret=verify-only-secret"
+- waitForAnimationToEnd:
+    timeout: 8000
+# A sign-in link signs in in the background: wait as verify.mjs's route flow does, on a screen that asks for it.
+- openLink: "theshedmobile://org"
+- extendedWaitUntil:
+    notVisible: "Sign in"
+    timeout: 30000
+- openLink: "theshedmobile://world"
+- extendedWaitUntil:
+    visible:
+      id: world-title
+    timeout: 60000
