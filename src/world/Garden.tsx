@@ -66,6 +66,7 @@ import { BUILDING_IDS, FREE_PLOTS, PEN_INSET, PENS, PLOT_SIZE, PLOTS, plotPrice,
 import { animalFor, buildingFor, BUILDINGS } from "@shared/animals";
 import { animalAt, eggAt, GoodThumb, milkAt, PenAnimals, type Milking, type PenAnimal } from "./Animals";
 import { phaseFor, zoneOf, type PenCorners } from "./animalMotion";
+import { missedTouch } from "./missedKick";
 import { useGlide } from "./useGlide";
 import { Paddle, PondLight, Sway, useSwayClock } from "./Sway";
 import { sameSwayFrame, type SwayFrame } from "./swayTransform";
@@ -351,7 +352,7 @@ export const Garden = ({
   ball?: Ball | null;
   onKick?: (dirX: number, dirZ: number) => void;
   paused?: boolean;
-  /** Something opaque covers the whole stage (the mahjong table): on web it isn't drawn, as Chrome otherwise re-layers its 3D floor every frame (night-perf-1215: 149 to 64 ms of main-thread work a second at the table). */
+  /** Something opaque covers the whole stage (the mahjong table, the World map): on web it isn't drawn, as Chrome otherwise re-layers its 3D floor every frame (night-perf-1215: 149 to 64 ms of main-thread work a second at the table). */
   covered?: boolean;
   farm?: GardenFarm | null;
   fountain?: FountainRest | null;
@@ -567,19 +568,37 @@ export const Garden = ({
   const rolled = place === BALL_PLACE ? ballAt(ball ?? restingBall(), now) : null;
   const meTouching = rolled !== null && placed !== null && placed.walking && Math.hypot(placed.x - rolled.x, placed.z - rolled.z) < KICK_TOUCH;
   const kickRef = useRef(onKick);
-  const kickFrom = useRef({ me: placed, ball: rolled });
+  const myWalk = me >= 0 ? people[me].walk : null;
+  const kickFrom = useRef({ me: placed, ball: rolled, walk: myWalk, kicked: place === BALL_PLACE ? (ball ?? restingBall()) : null, now });
   const keptAt = useRef(0);
   useEffect(() => {
     kickRef.current = onKick;
-    kickFrom.current = { me: placed, ball: rolled };
+    kickFrom.current = { me: placed, ball: rolled, walk: myWalk, kicked: place === BALL_PLACE ? (ball ?? restingBall()) : null, now };
   });
-  useEffect(() => {
-    const { me: at, ball: there } = kickFrom.current;
-    if (!meTouching || !at || !there || Date.now() - keptAt.current < KICK_GAP_MS) return;
+  const kick = (at: { x: number; z: number; heading: number }, there: { x: number; z: number }) => {
+    if (Date.now() - keptAt.current < KICK_GAP_MS) return;
     keptAt.current = Date.now();
     const dir = kickDirection(at, there, { x: Math.sin(at.heading), z: Math.cos(at.heading) });
     kickRef.current?.(dir.x, dir.z);
+  };
+  useEffect(() => {
+    const { me: at, ball: there } = kickFrom.current;
+    if (meTouching && at && there) kick(at, there);
   }, [meTouching]);
+  // Standing still (under the World map or the editor), the stage draws no frames, so a walk that reached the ball
+  // meanwhile never touched it above: when it moves again, the kick goes as it would have.
+  const stillFrom = useRef<number | null>(null);
+  useEffect(() => {
+    const { walk, kicked, now: at } = kickFrom.current;
+    if (paused) {
+      if (stillFrom.current === null) stillFrom.current = at;
+      return;
+    }
+    const from = stillFrom.current;
+    stillFrom.current = null;
+    const hit = from !== null && walk && kicked ? missedTouch(walk, kicked, from, at) : null;
+    if (hit) kick(hit.me, hit.ball);
+  }, [paused]);
   const swimmers = people.map((p, i) => {
     const pose = poses[i];
     return pose ? !sitting[i] && !p.away && inWater(place, pose) : false;
@@ -1211,7 +1230,8 @@ export const Garden = ({
     const front = Math.min(a ? cam.project([a.x, 0, a.z]).depth : at.depth, b ? cam.project([b.x, 0, b.z]).depth : at.depth);
     actors.push({ depth: front - 0.01, key: `touch-${c.i}-${c.j}`, node: <Spark x={at.x} y={at.y} size={at.scale * 0.55} t={saver ? 0 : t} /> });
   }
-  // The tap marker: a spinning flower with a bobbing pin, until you arrive.
+  // The tap marker: a spinning flower with a bobbing pin, until you arrive. Still while the stage is (you don't arrive
+  // then, and its loops would draw it every frame on web for as long as, say, the World map stays open).
   if (target && placed && Math.hypot(placed.x - target.x, placed.z - target.z) > 0.05) {
     const base = cam.project([target.x, 0, target.z]);
     const pinLow = cam.project([target.x, 0.75, target.z]);
@@ -1219,7 +1239,7 @@ export const Garden = ({
     actors.push({
       depth: base.depth,
       key: "marker",
-      node: <Marker x={base.x} y={base.y} scale={base.scale} pinY={(pinLow.y + pinHigh.y) / 2} pinBob={(pinLow.y - pinHigh.y) / 2} calm={saver} />,
+      node: <Marker x={base.x} y={base.y} scale={base.scale} pinY={(pinLow.y + pinHigh.y) / 2} pinBob={(pinLow.y - pinHigh.y) / 2} calm={saver || paused} />,
     });
   }
   const layered = layerOrder(actors);

@@ -1,8 +1,10 @@
 #!/usr/bin/env node
 // The World stays still in React while nothing changes. It measures the
-// admin's page on the page's own clock, in four scenes:
+// admin's page on the page's own clock, in five scenes:
 //   alone     the Garden with nobody else there, nobody touching it;
 //   crowd     three more people standing about in the Garden;
+//   map       the World map open over the Garden, with those three walking
+//             about behind it;
 //   walking   those three walking about (only with --scenes);
 //   mahjong   the admin seated at a Café table, playing with three bots
 //             (only with --scenes).
@@ -11,9 +13,14 @@
 // and the JS heap (allocated a second, and growth after a forced GC).
 //
 // It fails when the World commits more than IDLE_COMMITS_PER_S times a
-// second in the alone or crowd scenes: people standing about breathe and sway
-// on the UI thread, so React only renders when something changes. The other
-// scenes are measured and printed, not judged (people walking still render).
+// second in the alone, crowd or map scenes: people standing about breathe and
+// sway on the UI thread, so React only renders when something changes, and
+// the map covers the whole stage, so the Garden stands still under it and on
+// web isn't drawn (it was 41 commits a second with six walking, #996). The map
+// scene also sets off a walk of the admin's own as the map opens, and fails
+// unless the Garden is hidden and the admin held where they were while it's
+// open, and drawn and moved on once it closes. The other scenes are measured
+// and printed, not judged (people walking still render).
 //
 // `--seconds <n>` measures each scene for longer (10 s by default),
 // `--scenes alone,crowd` picks scenes, and `--profile` saves a CPU profile of
@@ -35,7 +42,7 @@ const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
 const SECONDS = Number(arg("seconds") ?? process.env.WORLD_IDLE_SECONDS ?? 10);
 // Walking and mahjong are measured only when asked for: they aren't judged, a game left at Table 1 by an
 // earlier run changes what sitting there opens, and the run has to fit verify's 5 minutes.
-const SCENES = (arg("scenes") ?? process.env.WORLD_IDLE_SCENES ?? "alone,crowd").split(",");
+const SCENES = (arg("scenes") ?? process.env.WORLD_IDLE_SCENES ?? "alone,crowd,map").split(",");
 const TIMEOUT_MS = 60_000;
 const FIRST_LOAD_MS = 180_000;
 /** The most React commits a second an idle World may make. */
@@ -184,6 +191,22 @@ const walkTo = async ({ page }, n) => {
   const [fx, fy] = SPOTS[n % SPOTS.length];
   await page.mouse.click(VIEWPORT.width * fx, VIEWPORT.height * fy);
 };
+/** Grass up the Garden's left, away from everything: from the path stone it's a walk of a few seconds. */
+const FAR_SPOT = [0.27, 0.42];
+/** The others walk from spot to spot until `going.walking` goes false. */
+const stroll = async (going) => {
+  for (let step = 1; going.walking; step++) {
+    for (const [n, who] of others.entries()) await walkTo(who, n + step).catch(() => {});
+    await hold(1_500);
+  }
+};
+/** Whether the stage is drawn, and where the admin is on it (laid out even while hidden). */
+const stageNow = ({ page }) =>
+  page.evaluate(() => {
+    const stage = document.querySelector('[data-testid="world-stage"]');
+    const me = document.querySelector('[data-testid="world-me"]')?.getBoundingClientRect();
+    return { visibility: stage ? getComputedStyle(stage).visibility : null, me: me ? `${Math.round(me.x)},${Math.round(me.y)}` : null };
+  });
 
 /** Measures `who`'s page for `seconds` while `during` runs. */
 const measure = async (who, scene, seconds, during = async () => {}) => {
@@ -295,7 +318,7 @@ try {
     if (alone.commitsPerS > IDLE_COMMITS_PER_S) failures.push(`alone in the Garden, the World commits ${alone.commitsPerS} times a second (at most ${IDLE_COMMITS_PER_S})`);
   }
 
-  if (SCENES.some((s) => s === "crowd" || s === "walking")) {
+  if (SCENES.some((s) => s === "crowd" || s === "walking" || s === "map")) {
     // The three come in at once: one after another takes most of verify's 5 minutes.
     const arrivals = await Promise.allSettled(
       ["staff", "leader", "finance"].map(async (name) => {
@@ -318,20 +341,56 @@ try {
     if (crowd.commitsPerS > IDLE_COMMITS_PER_S) failures.push(`with three people standing about, the World commits ${crowd.commitsPerS} times a second (at most ${IDLE_COMMITS_PER_S})`);
   }
 
+  if (SCENES.includes("map")) {
+    // Off up the Garden, and the map opens on the way.
+    await admin.page.mouse.click(VIEWPORT.width * FAR_SPOT[0], VIEWPORT.height * FAR_SPOT[1]);
+    await hold(300);
+    await admin.page.getByTestId("world-map-open").click();
+    await admin.page.getByTestId("world-map").waitFor();
+    const opened = await stageNow(admin);
+    const going = { walking: true };
+    const map = await measure(admin, "map", SECONDS, async () => {
+      const strolling = stroll(going);
+      await hold(SECONDS * 1000);
+      going.walking = false;
+      await strolling;
+    });
+    const held = await stageNow(admin);
+    await admin.page.screenshot({ path: `${OUT}/world-idle-map.png` });
+    if (map.commitsPerS > IDLE_COMMITS_PER_S) failures.push(`with the World map open and three people walking behind it, the World commits ${map.commitsPerS} times a second (at most ${IDLE_COMMITS_PER_S})`);
+    if (opened.visibility !== "hidden" || held.visibility !== "hidden") failures.push(`under the World map the Garden is still drawn (visibility ${opened.visibility}, then ${held.visibility})`);
+    if (opened.me === null || opened.me !== held.me) failures.push(`under the World map the Garden moved on: you went from ${opened.me} to ${held.me}`);
+    await admin.page.getByTestId("world-map-close").click();
+    await admin.page.getByTestId("world-map").waitFor({ state: "detached" });
+    // Closed, the Garden is drawn again and the walk goes on from now: you're no longer where the map found you.
+    const movedOn = await admin.page
+      .waitForFunction(
+        (was) => {
+          const stage = document.querySelector('[data-testid="world-stage"]');
+          const me = document.querySelector('[data-testid="world-me"]')?.getBoundingClientRect();
+          return stage && getComputedStyle(stage).visibility === "visible" && me && `${Math.round(me.x)},${Math.round(me.y)}` !== was;
+        },
+        held.me,
+        { timeout: 5_000 }
+      )
+      .then(
+        () => true,
+        () => false
+      );
+    const closed = await stageNow(admin);
+    if (!movedOn) failures.push(`with the World map closed the Garden didn't come back to life (visibility ${closed.visibility}; you're at ${closed.me}, where the map found you at ${held.me})`);
+    await toPathStone(admin);
+    await quiet(admin);
+  }
+
   if (SCENES.includes("walking")) {
-    let walking = true;
-    const stroll = async () => {
-      for (let step = 1; walking; step++) {
-        for (const [n, who] of others.entries()) await walkTo(who, n + step).catch(() => {});
-        await hold(1_500);
-      }
-    };
+    const going = { walking: true };
     if (PROFILE) await startProfile(admin);
     await measure(admin, "walking", SECONDS, async () => {
-      const going = stroll();
+      const strolling = stroll(going);
       await hold(SECONDS * 1000);
-      walking = false;
-      await going;
+      going.walking = false;
+      await strolling;
     });
     if (PROFILE) await stopProfile(admin, "walking");
     await admin.page.screenshot({ path: `${OUT}/world-walking.png` });

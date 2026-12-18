@@ -2548,8 +2548,9 @@ export const WorldScreen = ({
             ? { selected: chosenItem, onItem: chooseItem, onFloor: moveChosen, onDrop: dropItem, actions: itemActions, hudTop: insets.top + (coinsBeside ? 66 : 104) + 8 }
             : null
         }
-        paused={!foreground || editing}
-        covered={tableDrawn}
+        // The World map is opaque and covers the whole stage, so the stage stands still beneath it, as under the editor.
+        paused={!foreground || editing || worldMapOpen}
+        covered={tableDrawn || worldMapOpen}
         farm={inBackyard ? gardenFarm : null}
         yard={inBackyard ? gardenYard : null}
         onYardCardAt={setYardCardAt}
