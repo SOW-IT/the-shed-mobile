@@ -56,8 +56,6 @@ type Pick = CastSkill | "basic";
 const slotKey = (slot: number, bindings: Bindings) => (slot < 0 ? null : Platform.OS === "web" ? keyLabel(bindings[SKILL_ACTIONS[slot]]) : `${slot + 1}`);
 
 const PULSE_MS = 120;
-/** A layer 3's tile beside its upgrade's: a little smaller, hanging under it. */
-const THIRD_TILE = 0.85;
 const SHORT_MAX = 400;
 
 export const SkillsCard = ({ onClose, onLearned }: Props) => (
@@ -273,7 +271,9 @@ export const SkillsBody = ({ onLearned }: { onLearned?: (() => void) | undefined
                     <View style={styles.pair}>
                       {pair.map((up) => {
                         const state = up.upgrade?.state ?? "locked";
-                        const key = slotKey(slots.indexOf(up.id), bindings);
+                        const third = thirds.find((one) => one.upgrade?.from === up.id);
+                        // A layer 3 takes its upgrade's slot: the key shows on the upgrade's tile, where the path is.
+                        const key = slotKey(Math.max(slots.indexOf(up.id), third ? slots.indexOf(third.id) : -1), bindings);
                         const words = state === "locked" ? "locked" : state === "open" ? "ready to choose" : state === "closed" ? "not chosen" : `rank ${up.at} of ${up.max}`;
                         return (
                           <View key={up.id} style={styles.pairItem}>
@@ -295,34 +295,11 @@ export const SkillsBody = ({ onLearned }: { onLearned?: (() => void) | undefined
                             />
                             {short ? null : <PairName name={up.name} off={state === "closed"} />}
                             {state === "open" && !short ? <Text style={styles.choose} testID={`plains-skill-choose-tag-${up.id}`}>Choose</Text> : null}
-                            {thirds
-                              .filter((third) => third.upgrade?.from === up.id)
-                              .map((third) => {
-                                const thirdState = third.upgrade?.state ?? "locked";
-                                const thirdKey = slotKey(slots.indexOf(third.id), bindings);
-                                const said = thirdState === "locked" ? "locked" : thirdState === "open" ? "ready to learn" : thirdState === "closed" ? "not on your path" : `rank ${third.at} of ${third.max}`;
-                                return (
-                                  <View key={third.id} style={styles.thirdItem} testID={`plains-skill-layer3-${third.id}`}>
-                                    <View style={[styles.thirdDrop, thirdState === "taken" || thirdState === "open" ? styles.lineOn : null]} pointerEvents="none" />
-                                    <SkillTile
-                                      icon={SKILL_ICONS[third.id]}
-                                      at={third.at}
-                                      max={third.max}
-                                      state={thirdState === "taken" ? tileState(third.at, third.max, third.open) : thirdState === "open" ? "learnable" : thirdState}
-                                      size={Math.round(pairSize * THIRD_TILE)}
-                                      selected={shown === third.id}
-                                      slotKey={thirdKey}
-                                      pop={pop.id === third.id ? pop.n : 0}
-                                      ranked={thirdState === "taken"}
-                                      label={`${third.name}, ${said}${thirdKey ? `, on ${thirdKey}` : ""}`}
-                                      onPress={() => pick(third.id)}
-                                      testID={`plains-skill-row-${third.id}`}
-                                      levelTestID={`plains-skill-level-${third.id}`}
-                                    />
-                                    {short ? null : <PairName name={third.name} off={thirdState === "closed"} />}
-                                  </View>
-                                );
-                              })}
+                            {(() => {
+                              // A layer 3 ready to learn says so under its upgrade, as a pair ready to choose does.
+                              const third = thirds.find((one) => one.upgrade?.from === up.id);
+                              return third?.upgrade?.state === "open" && !short ? <Text style={styles.choose} testID={`plains-skill-layer3-tag-${up.id}`}>Layer 3</Text> : null;
+                            })()}
                           </View>
                         );
                       })}
@@ -337,6 +314,9 @@ export const SkillsBody = ({ onLearned }: { onLearned?: (() => void) | undefined
     </View>
   );
   const shownRow = shown === "basic" ? null : (everyRow.find((row) => row.id === shown) ?? null);
+  // An upgrade's detail leads to its layer 3, and a layer 3's back to its upgrade: the board has no room for a third row.
+  const linkOf = (row: Row): Row | undefined =>
+    row.upgrade?.layer3 ? everyRow.find((one) => one.id === row.upgrade?.from) : thirds.find((one) => one.upgrade?.from === row.id);
   const inspector = (
     <View style={[styles.inspector, wide ? styles.inspectorWide : null]} testID="plains-skill-detail">
       {job && shown === "basic" ? (
@@ -353,6 +333,8 @@ export const SkillsBody = ({ onLearned }: { onLearned?: (() => void) | undefined
           row={shownRow}
           job={job}
           wide={wide}
+          link={linkOf(shownRow)}
+          onLink={pick}
           asking={asking === shownRow.id}
           busy={busy}
           problem={problem}
@@ -403,9 +385,15 @@ const BasicNode = ({ job, selected, onPress }: { job: Job; selected: boolean; on
   </Pressable>
 );
 
-type DetailProps = { row: Row; job: Job | undefined; wide: boolean; asking: boolean; busy: boolean; problem: string | null; onAsk: () => void; onCancel: () => void; onConfirm: () => void };
+type DetailProps = { row: Row; job: Job | undefined; wide: boolean; link: Row | undefined; onLink: (id: CastSkill) => void; asking: boolean; busy: boolean; problem: string | null; onAsk: () => void; onCancel: () => void; onConfirm: () => void };
 
-const Detail = ({ row, job, wide, asking, busy, problem, onAsk, onCancel, onConfirm }: DetailProps) => {
+/** Where a linked skill stands, in a word or two: "rank 2 of 5", "locked". */
+const standing = (row: Row) => {
+  const state = row.upgrade?.state;
+  return state === "taken" || state === undefined ? `rank ${row.at} of ${row.max}` : state === "open" ? (row.upgrade?.layer3 ? "ready to learn" : "ready to choose") : state === "closed" ? (row.upgrade?.layer3 ? "not on your path" : "not chosen") : "locked";
+};
+
+const Detail = ({ row, job, wide, link, onLink, asking, busy, problem, onAsk, onCancel, onConfirm }: DetailProps) => {
   const { id, name, blurb, at, max, open, upgrade } = row;
   // A layer 3 has no pair to choose between: it is learned, as a skill is.
   const choosing = upgrade?.state === "open" && upgrade.layer3 !== true;
@@ -424,9 +412,27 @@ const Detail = ({ row, job, wide, asking, busy, problem, onAsk, onCancel, onConf
         // An upgrade plays what it does, as the Class tab's Moves card does, whether locked, ready or taken.
         <View style={styles.previewRow}>
           <LoopingPreview job={job} move={id} testID={`plains-skill-preview-${id}`} />
-          <Text style={[styles.tagline, styles.previewWords]} accessibilityHint={blurb}>
-            {SKILL_TAGLINES[id]}
-          </Text>
+          <View style={styles.previewWords}>
+            <Text style={styles.tagline} accessibilityHint={blurb}>
+              {SKILL_TAGLINES[id]}
+            </Text>
+            {link ? (
+              <TapBox
+                look={styles.link}
+                accessibilityRole="button"
+                accessibilityLabel={`${upgrade.layer3 ? "Grows from" : "Layer 3"}: ${link.name}, ${standing(link)}`}
+                onPress={() => onLink(link.id)}
+                testID={upgrade.layer3 ? `plains-skill-layer3-back-${id}` : `plains-skill-layer3-${link.id}`}
+              >
+                <Ionicons name={upgrade.layer3 ? "arrow-up" : SKILL_ICONS[link.id]} size={14} color={garden.ink} />
+                <View style={styles.linkWords}>
+                  <Text style={styles.linkKind} numberOfLines={1}>{`${upgrade.layer3 ? "Grows from" : "Layer 3"}, ${standing(link)}`}</Text>
+                  <Text style={styles.linkName} numberOfLines={1}>{link.name}</Text>
+                </View>
+                <Ionicons name="chevron-forward" size={14} color={garden.ink} />
+              </TapBox>
+            ) : null}
+          </View>
         </View>
       ) : (
         <Text style={styles.tagline} accessibilityHint={blurb}>
@@ -548,8 +554,6 @@ const styles = StyleSheet.create({
   forkDrop: { width: 2, height: 6, backgroundColor: colours.skillLine },
   pair: { flexDirection: "row", alignSelf: "stretch", justifyContent: "space-around", marginTop: -4 },
   pairItem: { alignItems: "center", flex: 1, minWidth: 0 },
-  thirdItem: { alignItems: "center", marginTop: 2 },
-  thirdDrop: { width: 2, height: 5, backgroundColor: colours.skillLine },
   pairName: { color: hud.cream, fontSize: PAIR_FONT, fontWeight: "800", textAlign: "center", alignSelf: "stretch" },
   pairNameBox: { alignSelf: "stretch", marginTop: 4, paddingHorizontal: PAIR_NAME_PAD },
   pairNameOff: { opacity: 0.55 },
@@ -568,7 +572,11 @@ const styles = StyleSheet.create({
   detailTag: { color: hud.primary, fontSize: 12, fontWeight: "800", opacity: 0.8 },
   tagline: { color: garden.ink, fontSize: 13 },
   previewRow: { flexDirection: "row", alignItems: "flex-start", gap: 10 },
-  previewWords: { flex: 1 },
+  previewWords: { flex: 1, gap: 8 },
+  link: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: 44, paddingHorizontal: 8, borderRadius: 10, backgroundColor: colours.skillLinkFill },
+  linkWords: { flex: 1, minWidth: 0 },
+  linkKind: { color: garden.ink, fontSize: 10, fontWeight: "800", opacity: 0.7 },
+  linkName: { color: garden.ink, fontSize: 12, fontWeight: "800" },
   spendBox: { alignSelf: "stretch" },
   spend: { alignSelf: "stretch", flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, minHeight: 44, paddingHorizontal: 16, borderRadius: 999, backgroundColor: hud.accent },
   spendOff: { alignSelf: "stretch", flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, minHeight: 44, paddingHorizontal: 16, borderRadius: 999, backgroundColor: hud.primarySoft },

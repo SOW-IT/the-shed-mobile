@@ -1078,6 +1078,8 @@ export const plains = {
   blink: "#B57CFF",
   blinkCore: "#F1E4FF",
   /** The Mage's layer 3: Claw Barrage's last claw, Singularity's darker well and collapse, Shock Step's sparks, Hallowed Ground's gold, Lifeward's wings. */
+  /** The Skills window's link from an upgrade to its layer 3, and back. */
+  skillLinkFill: "rgba(20, 60, 45, 0.08)",
   clawGold: "#FFD76E",
   clawGoldCore: "#FFF8DC",
   singularityShade: "rgba(10, 4, 26, 0.55)",

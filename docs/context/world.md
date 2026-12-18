@@ -945,8 +945,8 @@ _Avoid_: branch, build, spec
 
 **Skill tree**:
 The board in the Skills window: the basic attack on top, your class skills
-under it, under each of those its two **Upgrades**, and under each upgrade its
-**Layer 3**, shown even while locked.
+under it, and under each of those its two **Upgrades**, shown even while
+locked. An upgrade's detail leads to its **Layer 3**, and back.
 _Avoid_: skill board, talent tree
 
 **Wormhole**:

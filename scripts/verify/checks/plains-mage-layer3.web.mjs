@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // The Mage's layer 3 (docs/plains/plans/skills-layer3.md; shared/plainsMageLayer3.test.ts has the rules). Two seeded
 // Lv. 45 Mages, each with all three of one side's layer 3s at rank 2:
-//  - The Skills window hangs each layer 3 under its upgrade: theirs at rank 2, the other side's not on their path.
-//    Claw Barrage's preview draws its gold fourth claw, Pyroblast's its big ball and the burn's flames.
+//  - In the Skills window each upgrade's detail leads to its layer 3: theirs at rank 2, the other side's not on their
+//    path; the layer 3's detail leads back. Claw Barrage's preview draws its gold fourth claw, Pyroblast's its big
+//    ball and the burn's flames.
 //  - Wilfred lists the Claw Mage's paths with their prices (50 for a layer 3, 100 for an upgrade with its layer 3),
 //    and asks before switching one. The check cancels, so nothing is spent.
 //  - In The Plains 1: Singularity opens its wormhole where the Mage left; Lifeward flashes and puts wings on the
@@ -74,20 +75,35 @@ const backToGarden = async (page) => {
   await page.getByTestId("plains-leave-garden").click();
   await page.getByTestId("world-me").waitFor({ state: "attached" });
 };
-const labelOf = (page, skill) => page.getByTestId(`plains-skill-row-${skill}`).getAttribute("aria-label");
-/** The Skills window: `taken` are at rank 2, `other` hang under the paths not chosen. */
+/** Each upgrade and the layer 3 under it. */
+const UNDER = { tripleclaw: "clawbarrage", fireball: "pyroblast", warp: "singularity", novastep: "shockstep", guardianlight: "lifeward", sanctuary: "hallowedground" };
+/** The link in an upgrade's detail to its layer 3: what it says, or null when there is none. */
+const linkFrom = async (page, upgrade) => {
+  await page.getByTestId(`plains-skill-row-${upgrade}`).click();
+  const link = page.getByTestId(`plains-skill-layer3-${UNDER[upgrade]}`);
+  return (await link.waitFor({ timeout: 10_000 }).then(() => true, () => false)) ? link.getAttribute("aria-label") : null;
+};
+/** The Skills window: the layer 3s under the upgrades `taken` are at rank 2, those under `other` off their path. */
 const readTree = async (page, who, taken, other) => {
   await page.getByTestId("world-title").click();
   await page.getByTestId("world-menu").waitFor();
   await page.getByTestId("world-menu-skills").click();
   await page.getByTestId("plains-skill-board").waitFor();
-  for (const skill of [...taken, ...other]) await expect(page, `${who}'s ${skill} hangs under its upgrade`, page.getByTestId(`plains-skill-layer3-${skill}`).count().then((n) => n === 1));
-  for (const skill of taken) await expect(page, `${who}'s ${skill} is at rank 2 (got "${await labelOf(page, skill)}")`, /rank 2 of 5/.test((await labelOf(page, skill)) ?? ""));
-  for (const skill of other) await expect(page, `${who}'s ${skill} is off their path (got "${await labelOf(page, skill)}")`, /not on your path/.test((await labelOf(page, skill)) ?? ""));
+  for (const upgrade of taken) {
+    const said = await linkFrom(page, upgrade);
+    await expect(page, `${who}'s ${upgrade} leads to ${UNDER[upgrade]} at rank 2 (got "${said}")`, said !== null && /^Layer 3: .*, rank 2 of 5$/.test(said));
+  }
+  for (const upgrade of other) {
+    const said = await linkFrom(page, upgrade);
+    await expect(page, `${who}'s ${upgrade} leads to ${UNDER[upgrade]}, off their path (got "${said}")`, said !== null && /^Layer 3: .*, not on your path$/.test(said));
+  }
 };
-/** Picks a layer 3 in the Skills window and waits for its preview to draw `drawn` (each test id, at some frame). */
-const previewDraws = async (page, skill, drawn) => {
-  await page.getByTestId(`plains-skill-row-${skill}`).click();
+/** Follows an upgrade's link to its layer 3 and waits for the preview to draw `drawn` (each test id, at some frame). */
+const previewDraws = async (page, upgrade, drawn) => {
+  const skill = UNDER[upgrade];
+  await page.getByTestId(`plains-skill-row-${upgrade}`).click();
+  await page.getByTestId(`plains-skill-layer3-${skill}`).click();
+  await expect(page, `${skill}'s detail leads back to ${upgrade}`, page.getByTestId(`plains-skill-layer3-back-${skill}`).waitFor({ timeout: 10_000 }).then(() => true, () => false));
   const preview = `plains-skill-preview-${skill}`;
   await page.getByTestId(preview).waitFor();
   for (const id of drawn) {
@@ -142,6 +158,11 @@ const openWilfred = async (page) => {
   await wilfred.waitFor({ state: "attached" });
   const box = await wilfred.boundingBox();
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  // The chat log can lie over Wilfred at this width and take the click (18 Dec 2026): then his target, by keyboard.
+  if (!(await page.getByTestId("world-shop").waitFor({ timeout: 5000 }).then(() => true, () => false))) {
+    await wilfred.focus();
+    await page.keyboard.press("Enter");
+  }
   await page.getByTestId("world-shop").waitFor();
   await page.getByTestId("world-shop-tab-class").click();
   await page.getByTestId("class-current").waitFor();
@@ -154,8 +175,8 @@ const priceOf = async (page, skill) => {
 try {
   // 1. The Claw Mage: the tree, Claw Barrage's preview, Wilfred's paths, then Singularity and Lifeward.
   const claw = await signIn(LAYER3_CLAW);
-  await readTree(claw, "the Claw Mage", ["clawbarrage", "singularity", "lifeward"], ["pyroblast", "shockstep", "hallowedground"]);
-  await previewDraws(claw, "clawbarrage", ["plains-shot-claw-gold"]);
+  await readTree(claw, "the Claw Mage", ["tripleclaw", "warp", "guardianlight"], ["fireball", "novastep", "sanctuary"]);
+  await previewDraws(claw, "tripleclaw", ["plains-shot-claw-gold"]);
   await claw.screenshot({ path: `${OUT}/plains-mage-layer3-1-tree-claw.png` });
   await closeSkills(claw);
 
@@ -196,8 +217,8 @@ try {
 
   // 2. The Pyroblast Mage: the tree, Pyroblast's preview, then Shock Step and Hallowed Ground.
   const pyro = await signIn(LAYER3_PYRO);
-  await readTree(pyro, "the Pyroblast Mage", ["pyroblast", "shockstep", "hallowedground"], ["clawbarrage", "singularity", "lifeward"]);
-  await previewDraws(pyro, "pyroblast", ["plains-shot-pyroblast", "plains-flare"]);
+  await readTree(pyro, "the Pyroblast Mage", ["fireball", "novastep", "sanctuary"], ["tripleclaw", "warp", "guardianlight"]);
+  await previewDraws(pyro, "fireball", ["plains-shot-pyroblast", "plains-flare"]);
   await pyro.screenshot({ path: `${OUT}/plains-mage-layer3-6-tree-pyro.png` });
   await closeSkills(pyro);
   await intoPlains(pyro);
