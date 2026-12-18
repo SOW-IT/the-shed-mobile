@@ -338,9 +338,12 @@ export const submit = mutation({
       // without one would show nowhere.
       throw new ConvexError("Your staff profile isn't linked to an attendance member yet. Ask an admin to link it, then ask again.");
     }
+    // Once HR has decided, the leader can ask again with a new reason: the
+    // new request is the one HR decides and Insights goes by, and the
+    // decided one stays as history.
     const newest = await newestFor(ctx, caller.email, day);
-    if (newest && newest.status !== "DECLINED") {
-      throw new ConvexError(`You've already asked to miss the TWIG on ${absenceDayLabel(day)}.`);
+    if (newest?.status === "PENDING") {
+      throw new ConvexError(`You've already asked to miss the TWIG on ${absenceDayLabel(day)}. HR hasn't decided it yet.`);
     }
     const staffYear = staffYearOfDay(day);
     const id = await ctx.db.insert("twigAbsences", {
@@ -381,7 +384,8 @@ export const withdraw = mutation({
   },
 });
 
-// HR approves or declines; a decision can be changed later.
+// HR approves or declines, once: the decision is final. A leader who isn't
+// happy with it asks again (submit), and HR decides the new request.
 export const decide = mutation({
   args: { id: v.id("twigAbsences"), approve: v.boolean(), note: v.optional(v.string()) },
   returns: v.null(),
@@ -394,6 +398,9 @@ export const decide = mutation({
     if ((await newestFor(ctx, row.requesterEmail, row.day))?._id !== row._id) {
       throw new ConvexError("They asked again for this day. Decide the newer request instead.");
     }
+    if (row.status !== "PENDING") {
+      throw new ConvexError("HR has already decided this one. The leader can ask again.");
+    }
     const trimmed = note?.trim() ?? "";
     if (trimmed.length > MAX_DECISION_NOTE) {
       throw new ConvexError(`Keep the note under ${MAX_DECISION_NOTE} characters.`);
@@ -405,7 +412,6 @@ export const decide = mutation({
       decidedAt: Date.now(),
       note: trimmed || undefined,
     });
-    if (row.status === status) return null;
     const when = absenceDayLabel(row.day);
     await notify(ctx, {
       to: row.requesterEmail,

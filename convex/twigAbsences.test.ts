@@ -59,7 +59,7 @@ const addTwig = (t: T, twig: Id<"attendanceTags">, name: string, start: number, 
   });
 
 describe("TWIG absence requests", () => {
-  test("only campus leaders can ask, once per day unless declined", async () => {
+  test("only campus leaders can ask, once per day until HR decides", async () => {
     const { t } = await setup();
     await expect(
       asUser(t, STEVE).mutation(api.twigAbsences.submit, { day: "2027-02-01", reason: "Away" })
@@ -153,6 +153,51 @@ describe("TWIG absence requests", () => {
       ["2027-10-11", "PENDING"],
       ["2027-10-18", "APPROVED"],
     ]);
+  });
+
+  test("HR decides once: deciding again is refused, the same way or the other", async () => {
+    const { t } = await setup();
+    const id = await asUser(t, LEE).mutation(api.twigAbsences.submit, { day: "2027-02-01", reason: "Exam" });
+    const decide = (approve: boolean, note?: string) =>
+      asUser(t, HANA).mutation(api.twigAbsences.decide, { id, approve, note });
+    await decide(true, "Fine");
+    for (const approve of [true, false]) {
+      await expect(decide(approve, "Changed my mind")).rejects.toThrow(
+        "HR has already decided this one. The leader can ask again."
+      );
+    }
+    const [row] = got(await asUser(t, LEE).query(api.twigAbsences.mine, {}));
+    expect(row).toMatchObject({ status: "APPROVED", note: "Fine", decidedByName: "Hana Hr" });
+    expect((await notificationsFor(t, LEE)).map((n) => n.title)).toEqual(["TWIG absence approved: Mon 1 Feb 2027"]);
+  });
+
+  test("after a decision the leader asks again with a new reason; HR decides the new request", async () => {
+    const { t } = await setup();
+    const ask = (reason: string) => asUser(t, LEE).mutation(api.twigAbsences.submit, { day: "2027-02-01", reason });
+    const first = await ask("Exam");
+    await asUser(t, HANA).mutation(api.twigAbsences.decide, { id: first, approve: false, note: "Please come" });
+    const hrTitles = async () => (await notificationsFor(t, HANA)).map((n) => n.title);
+    expect(await hrTitles()).toEqual(["TWIG absence request"]);
+    const second = await ask("Exam moved to that evening");
+    expect(await hrTitles()).toEqual(["TWIG absence request", "TWIG absence request"]);
+    await expect(ask("Third time")).rejects.toThrow(/already asked.*HR hasn't decided it yet/);
+    expect(got(await asUser(t, HANA).query(api.twigAbsences.viewer, {}))).toMatchObject({ waiting: 1 });
+    await asUser(t, HANA).mutation(api.twigAbsences.decide, { id: second, approve: true });
+    expect((await notificationsFor(t, LEE)).map((n) => n.title).sort()).toEqual([
+      "TWIG absence approved: Mon 1 Feb 2027",
+      "TWIG absence declined: Mon 1 Feb 2027",
+    ]);
+    // An approval can be asked about again too; the older ones stay as history.
+    const third = await ask("Exam moved back");
+    const mine = got(await asUser(t, LEE).query(api.twigAbsences.mine, {}));
+    expect(mine.map((r) => [r._id, r.status, r.reason])).toEqual(
+      expect.arrayContaining([
+        [first, "DECLINED", "Exam"],
+        [second, "APPROVED", "Exam moved to that evening"],
+        [third, "PENDING", "Exam moved back"],
+      ])
+    );
+    expect(mine).toHaveLength(3);
   });
 
   test("a request the leader replaced can't be decided", async () => {
@@ -335,6 +380,26 @@ describe("TWIG Insights absences", () => {
     // Nobody but HR and the leader sees why.
     expect(JSON.stringify(view)).not.toMatch(/Sick|Busy/);
     expect(jan11).toBeDefined();
+  });
+
+  test("Insights goes by the leader's newest request for the TWIG", async () => {
+    const { t, twig, lee } = await setup();
+    // Lee came, so the TWIG has a roll; Uma asks to miss it.
+    await addTwig(t, twig, "TWIG 18 Jan", at7pm(2027, 1, 18), [lee]);
+    const ask = (reason: string) => asUser(t, UMA).mutation(api.twigAbsences.submit, { day: "2027-01-18", reason });
+    const decide = (id: Id<"twigAbsences">, approve: boolean) =>
+      asUser(t, HANA).mutation(api.twigAbsences.decide, { id, approve });
+    const umaReason = async () => {
+      const view = got(await asUser(t, ADMIN).query(api.sowInsights.view, { mode: "twig", staffYear: 2027 }));
+      const groups = pick(view.blocks, "twigAbsences")[0].twigs[0].groups;
+      return groups.flatMap((g) => g.people.filter((p) => p.name === "Uma Usyd").map((p) => [g.title, p.reason]));
+    };
+    await decide(await ask("Busy"), false);
+    expect(await umaReason()).toEqual([["Not approved", "Declined"]]);
+    const again = await ask("Sick, with a doctor's note");
+    expect(await umaReason()).toEqual([["Not approved", "Not decided before the TWIG"]]);
+    await decide(again, true);
+    expect(await umaReason()).toEqual([["Approved absence", "Approved"]]);
   });
 
   test("a pending request isn't flagged until the TWIG ends without an approval", async () => {

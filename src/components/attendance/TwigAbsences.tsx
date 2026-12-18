@@ -135,7 +135,7 @@ const AbsenceSheet = ({
             {row.note ? <Txt>{row.note}</Txt> : null}
           </View>
         ) : null}
-        {forHr ? (
+        {forHr && row.status === "PENDING" ? (
           <>
             <Field
               label="Note to them (optional)"
@@ -147,32 +147,32 @@ const AbsenceSheet = ({
             />
             <ErrorBanner message={error} />
             <View style={styles.buttons}>
-              {row.status !== "DECLINED" ? (
-                <Btn
-                  title="Decline"
-                  variant="danger"
-                  icon="close-outline"
-                  disabled={busy}
-                  onPress={() => void run(() => decide({ id: row._id, approve: false, note }))}
-                />
-              ) : null}
-              {row.status !== "APPROVED" ? (
-                <Btn
-                  title="Approve"
-                  variant="success"
-                  icon="checkmark-outline"
-                  disabled={busy}
-                  onPress={() => void run(() => decide({ id: row._id, approve: true, note }))}
-                />
-              ) : null}
+              <Btn
+                title="Decline"
+                variant="danger"
+                icon="close-outline"
+                disabled={busy}
+                onPress={() => void run(() => decide({ id: row._id, approve: false, note }))}
+              />
+              <Btn
+                title="Approve"
+                variant="success"
+                icon="checkmark-outline"
+                disabled={busy}
+                onPress={() => void run(() => decide({ id: row._id, approve: true, note }))}
+              />
             </View>
           </>
+        ) : forHr ? (
+          <Muted>This decision is final. If they ask again, the new request comes here to decide.</Muted>
         ) : row.status === "PENDING" ? (
           <>
             <ErrorBanner message={error} />
             <Btn title="Withdraw request" variant="ghost" icon="trash-outline" onPress={() => setConfirmWithdraw(true)} />
           </>
-        ) : null}
+        ) : (
+          <Muted>{"HR's decision is final. Not happy with it? Request absence again for this day with a different reason."}</Muted>
+        )}
       </View>
       {/* Inside the sheet, so iOS can present it over the sheet. */}
       <ConfirmDialog
@@ -198,7 +198,8 @@ const PROCESS_STEPS = [
   {
     icon: "people-outline" as const,
     title: "2. HR approves or declines it",
-    detail: "The Human Resources division decides. You get a notification and an email either way.",
+    detail:
+      "The Human Resources division decides, and its decision is final. You get a notification and an email either way. Not happy with it? Ask again with a different reason, and HR decides the new request.",
   },
   {
     icon: "flag-outline" as const,

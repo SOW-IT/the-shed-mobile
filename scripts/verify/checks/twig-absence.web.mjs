@@ -5,7 +5,8 @@
 // Attendance's absences button, its pop-up (no requests yet), the process
 // behind the info icon, the form pop-up (next Monday, a reason), the request
 // waiting for HR, and the old form link. As HR, through the notification's
-// old link: the request to review, its sheet, and Approve. Then the seed's two
+// old link: the request to review, its sheet, Approve, and the decided
+// request's sheet with no buttons (a decision is final). Then the seed's two
 // other campus leaders ask about last week's TWIG (one approved, one
 // declined), and as the admin: Insights → TWIG's absences at each TWIG, with
 // one leader in each group. Cleanup puts the seed back, even after
@@ -211,6 +212,15 @@ try {
   expect("the request is still to decide", await text("To decide").waitFor({ state: "hidden", timeout: 15_000 }).then(() => true, () => false));
   expect("nothing is Approved", await shown(text("Approved")));
   await shot("hr-approved");
+  // A decided request opens read-only: HR's decision is final.
+  await page.getByRole("button", { name: /TWIG on .*Approved/ }).first().click();
+  expect("the decided request's sheet doesn't open", await shown(text("Mid-semester exam that evening.")));
+  expect("the decided request doesn't say it's final", await shown(page.getByText(/This decision is final/)));
+  for (const button of ["Approve", "Decline"]) {
+    expect(`a decided request still has ${button}`, (await page.getByRole("button", { name: button, exact: true }).count()) === 0);
+  }
+  expect("a decided request still asks for a note", !(await shown(page.getByLabel("Note to them (optional)"), 1_000)));
+  await shot("hr-decided");
 
   // Last week's TWIG: Abel approved, Bree declined, the leader no request.
   const past = run("twigAbsences:options", {}, ABEL)?.recent?.find((e) => e.eventId === created.eventId);
@@ -254,7 +264,7 @@ try {
 for (const failure of failures) console.log(`✘ ${failure}`);
 console.log(
   failures.length === 0
-    ? "TWIG absence: from Attendance's absences button the leader requests an absence for a Monday with a reason, HR sees it, approves it, and Insights → TWIG lists last week's TWIG with one leader approved, one declined and one with no request."
+    ? "TWIG absence: from Attendance's absences button the leader requests an absence for a Monday with a reason, HR sees it, approves it, the decided request opens with no buttons, and Insights → TWIG lists last week's TWIG with one leader approved, one declined and one with no request."
     : `${failures.length} step(s) failed.`
 );
 process.exit(failures.length === 0 ? 0 : 1);
