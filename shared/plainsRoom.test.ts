@@ -2312,16 +2312,17 @@ describe("the fliers' own attacks, on the states the room sends", () => {
     expect(moves("old")).toEqual({ 20001: undefined, 20002: undefined, 20003: "dive", 20004: undefined, 20005: "dive" });
   });
 
-  test("landings: an older phone keeps the eagle's ring landing and the bat's, and loses the eagle's wave, a strafe's end and the vulture's bones", () => {
+  test("landings: an older phone keeps the eagle's ring landing and the bat's first bite, and loses the eagle's wave, the bat's later bites, a strafe's end and the vulture's bones", () => {
     const eagle = MONSTERS.eagle.move;
     if (!eagle?.wave) throw new Error("expected the eagle's wave");
     const landed = (monster: number, move: FieldEvent extends infer E ? (E extends { kind: "landed"; move: infer K } ? K : never) : never, radius: number): FieldEvent => ({ kind: "landed", monster, move, x: 0, z: 0, radius });
-    const events = [landed(1, "dive", eagle.radius), landed(1, "dive", eagle.wave.radius), landed(2, "charge", 0.75), landed(3, "barrage", 0.95)];
-    const kinds = new Map<number, MonsterKind>([[1, "eagle"], [2, "hawk"], [3, "vulture"]]);
+    const bat = MONSTERS.bat.move?.radius ?? 0;
+    const events = [landed(1, "dive", eagle.radius), landed(4, "dive", bat), landed(1, "dive", eagle.wave.radius), landed(2, "charge", 0.75), landed(3, "barrage", 0.95), { ...landed(4, "dive", bat), step: 1 }, { ...landed(4, "dive", bat), step: 2 }];
+    const kinds = new Map<number, MonsterKind>([[1, "eagle"], [2, "hawk"], [3, "vulture"], [4, "bat"]]);
     const state = { t: "state" as const, now: 0, fighters: [], monsters: [], events };
     const shown = (flyers: boolean) => filterStateFor(TOP_HP_MIN_APP_VERSION, state, kinds, (version, capability) => (capability === "flyers" ? flyers : supports(version, capability))).events;
     expect(shown(true)).toEqual(events);
-    expect(shown(false)).toEqual([events[0]]);
+    expect(shown(false)).toEqual([events[0], events[1]]);
   });
 });
 

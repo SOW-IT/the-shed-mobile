@@ -311,6 +311,11 @@ describe("the vulture circles high and drops bones on you", () => {
     stepTo(field, START + 500);
     const began = m.move?.at ?? 0;
     expect(m.move).toMatchObject({ kind: "barrage", chases: "target" });
+    // Its mark is on the ground from the start of the wind-up, and follows them until the first bone goes (Fable on #984).
+    field.fighters.target.x = 0.4;
+    stepTo(field, began + bones.windupMs / 2);
+    expect(m.move?.to).toEqual({ x: 0.4, z: 0 });
+    field.fighters.target.x = 0;
     stepTo(field, began + bones.windupMs);
     const first = m.move?.shots?.[0];
     expect(first?.to).toEqual({ x: 0, z: 0 });

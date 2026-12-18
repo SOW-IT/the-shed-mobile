@@ -221,7 +221,7 @@ describe("the bat darts in and out (Q5: \"bats dart in/out like the hawk dive\")
     expect(m.aloftSince).not.toBeNull();
     const aim = m.move?.to;
     const last = ofKind(stepTo(field, third + bat.chain.windupMs + bat.flightMs), "landed");
-    expect(last).toEqual([{ kind: "landed", monster: 7, move: "dive", x: aim?.x, z: aim?.z, radius: bat.radius }]);
+    expect(last).toEqual([{ kind: "landed", monster: 7, move: "dive", x: aim?.x, z: aim?.z, radius: bat.radius, step: 2 }]);
     expect(m.move ?? null).toBeNull();
     expect(m.aloftSince).toBeNull();
     expect(m.lowUntil).toBe(field.now + 2400);

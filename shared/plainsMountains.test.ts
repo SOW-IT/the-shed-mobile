@@ -49,7 +49,7 @@ import {
   type PlainsMap,
 } from "./plains";
 import { upgradeFrom } from "./plainsJobs";
-import { isPlace } from "./world";
+import { isPlace, WALK_SPEED } from "./world";
 
 const START = 50_000;
 const LEVEL = 43;
@@ -376,6 +376,26 @@ describe("the eagle dives from much further than the hawk (Daniel, 9 Dec, 5:31pm
     expect(m.move).toBeNull();
     expect(m.lowUntil).toBe(field.now + (eagle.lowMs ?? 0));
   });
+});
+
+// Fable on #984: from the ring's first frame, someone standing on the mark has to be able to get clear of the wave too.
+test("the eagle's shock wave can be outwalked: its target, setting off a quarter second after the ring shows, at deep snow's pace, is hurt by nothing", () => {
+  const eagle = MONSTERS.eagle.move;
+  if (!eagle?.wave) throw new Error("expected a dive with a shock wave");
+  const at = { x: 0, z: 4.2 };
+  const m = monster("eagle", { x: at.x + 6, z: at.z }, "target", { aloftSince: START - 1000, nextMoveAt: START + 100 });
+  const field = fieldWith("mountains2", [{ id: "target", at }], [m]);
+  stepTo(field, START + 100);
+  expect(m.move).toMatchObject({ kind: "dive", to: at });
+  const me = field.fighters.target;
+  const pace = 0.7 * WALK_SPEED;
+  const end = START + 100 + eagle.windupMs + eagle.flightMs + eagle.wave.ms;
+  while (field.now < end) {
+    advance(field, field.now + STEP_MS);
+    if (field.now >= START + 100 + 250) me.x -= (pace * STEP_MS) / 1000;
+  }
+  expect(distance(me, at)).toBeGreaterThan(eagle.wave.radius);
+  expect(me.hp).toBe(maxHp(LEVEL));
 });
 
 describe("the pack also answers a War Cry and the end of a Smoke Bomb (CodeRabbit on #877)", () => {

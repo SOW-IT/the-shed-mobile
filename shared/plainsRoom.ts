@@ -1105,7 +1105,7 @@ const leftKnownBefore = (event: FieldEvent, monsterKinds: ReadonlyMap<number, Mo
 const withoutMove = ({ move: _move, ...m }: SeenMonster): SeenMonster => m;
 /** A landing an older phone has no move for: the hawk's strafe, the vulture's bones, the eagle's shock wave, the bat's later bites. */
 const newFlierLanding = (kind: MonsterKind, event: Extract<FieldEvent, { kind: "landed" }>) =>
-  flightOf(kind) !== undefined && (event.move !== "dive" || event.radius !== flightOf(kind)?.radius || kind === "bat");
+  flightOf(kind) !== undefined && (event.move !== "dive" || event.radius !== flightOf(kind)?.radius || (event.step ?? 0) > 0);
 
 export const filterStateFor = (
   version: string | undefined,

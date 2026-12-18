@@ -1,5 +1,5 @@
 import { Image, StyleSheet, View, type ImageSourcePropType } from "react-native";
-import { avalancheLanes, BOULDER_RADIUS, flyHigh, MOTH_DUST_CORE, breathMarkCorners, boulderZ, edgesOf, artOf, markShape, moveSpecOf, shotAt, starMarks, windupOf, type MonsterKind, type Move, type MoveKind, type MoveSpec, type PlainsMap, type Shot } from "@shared/plains";
+import { avalancheLanes, BOULDER_RADIUS, flightOf, flyHigh, MOTH_DUST_CORE, breathMarkCorners, boulderZ, edgesOf, artOf, markShape, moveSpecOf, shotAt, starMarks, windupOf, type MonsterKind, type Move, type MoveKind, type MoveSpec, type PlainsMap, type Shot } from "@shared/plains";
 import { plains as colours } from "../palette";
 import { THROW_FOLLOW_MS } from "./monsterPose";
 import { MONSTER_ART, SPOIL_ART } from "./plainsArt";
@@ -142,6 +142,11 @@ export const MoveMark = ({ cam, map, kind, move, now, owner }: { cam: PlainsCame
   if (!spec) return null;
   if (spec.kind === "barrage") {
     const flying = shotsInFlight(spec, move, now);
+    // A flier's (the vulture's) first bone is marked from the start of its wind-up, where it will fall: the mark follows
+    // whoever it chases until the bone is let go (Fable on #984).
+    if (flying.length === 0 && flightOf(kind) === spec && !move.shots?.length && now < shotAt(spec, move, 0)) {
+      return <Ring cam={cam} at={move.to} radius={spec.radius} fill={Math.max(0.12, Math.min(1, (now - move.at) / spec.windupMs))} owner={owner} />;
+    }
     return flying.length === 0 ? null : (
       <>
         {flying.map((shot) => (
@@ -151,7 +156,9 @@ export const MoveMark = ({ cam, map, kind, move, now, owner }: { cam: PlainsCame
     );
   }
   const { wound, flown } = moveProgress(move, windupOf(spec, move), spec.flightMs, now);
-  if (flown >= 1) return null;
+  // The eagle's mark, its shock wave's dashed ring with it, stays until the wave lands (Fable on #984).
+  const waveLeft = spec.wave ? move.at + windupOf(spec, move) + spec.flightMs + spec.wave.ms - now : 0;
+  if (flown >= 1 && waveLeft <= 0) return null;
   const fill = Math.max(0.12, wound);
   if (spec.kind === "star") {
     return (

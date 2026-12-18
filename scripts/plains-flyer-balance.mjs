@@ -3,10 +3,29 @@ import { runnerImport } from "vite";
 
 // node scripts/plains-flyer-balance.mjs [checkout containing shared/]
 // Compare identical seeds in two checkouts. Kill times cover wins. Damage and rates include losses and timeouts.
-const load = async (name) => (await runnerImport(resolve(process.argv[2] ?? ".", "shared", name + ".ts"), { configFile: false, logLevel: "silent" })).module;
-const { PLAINS, levelToEnter, STEP_MS, inBounds, newField, newFighter, addFighter, advance, lockOn, steer } = await load("plains");
+// `--dodge`: the fighter walks out of a ring marked on it (a dive's, its shock wave's, a dropped bone's) and stays out
+// until it lands, from 250 ms after the ring shows, as a player who reacts would (Fable on #984: a fighter who never dodges can't show
+// whether an attack can be dodged).
+const load = async (name) => (await runnerImport(resolve(checkout ?? ".", "shared", name + ".ts"), { configFile: false, logLevel: "silent" })).module;
+const dodge = process.argv.includes("--dodge");
+const checkout = process.argv.slice(2).find((arg) => !arg.startsWith("--"));
+const { PLAINS, levelToEnter, STEP_MS, inBounds, newField, newFighter, addFighter, advance, lockOn, steer, moveSpecOf, markShape } = await load("plains");
 const { GEAR, BARE } = await load("plainsGear");
 const runs = 500;
+/** Where the fighter walks to get out of a ring marked on it, or null when none is. */
+const markOn = (m, f, now) => {
+  const spec = m.move && moveSpecOf(m.kind, m.move.kind);
+  if (!spec || now < m.move.at + 250) return null;
+  const marks = spec.kind === "barrage" ? (m.move.shots?.length ? m.move.shots.filter((shot) => now < shot.at + spec.flightMs).map((shot) => shot.to) : [m.move.to]) : markShape(m.move.kind) === "ring" ? [m.move.to] : [];
+  // Out past the ring and staying out until it lands, not back in to hit a flier that waits on its mark.
+  const reach = (spec.wave?.radius ?? spec.radius) + 0.3;
+  const on = marks.find((at) => Math.hypot(f.x - at.x, f.z - at.z) < reach + 0.6);
+  if (!on) return null;
+  const off = Math.hypot(f.x - on.x, f.z - on.z) || 1;
+  const dx = off > 0.01 ? (f.x - on.x) / off : 1;
+  const dz = off > 0.01 ? (f.z - on.z) / off : 0;
+  return { x: on.x + dx * (reach + 1), z: on.z + dz * (reach + 1) };
+};
 const flyers = ["hawk", "bat", "eagle", "vulture", "lamp-moth", "cave-wisp"];
 console.log("map kind level weapon kills deaths killSeconds damagePerDuel hitsPerSecond damagePerSecond");
 for (const [map, spec] of Object.entries(PLAINS)) {
@@ -37,7 +56,8 @@ for (const [map, spec] of Object.entries(PLAINS)) {
       f.z = at.z;
       while (!f.dead && field.monsters.includes(m) && field.now - start < 60000) {
         lockOn(field, f.id, m.id);
-        steer(field, f.id, { walkTo: { x: m.x, z: m.z }, attack: true });
+        const away = dodge ? markOn(m, f, field.now) : null;
+        steer(field, f.id, away ? { walkTo: away, attack: false } : { walkTo: { x: m.x, z: m.z }, attack: true });
         for (const e of advance(field, field.now + STEP_MS)) {
           if (e.kind === "hurt" && !e.train) {
             hits++;

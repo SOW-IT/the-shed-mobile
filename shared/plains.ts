@@ -535,7 +535,7 @@ export const HAWK_HIGH = 2.2;
 const HAWK_STRAFE: MoveSpec = { kind: "charge", windupMs: MOVE_WINDUP_MS, flightMs: 600, gapMs: { min: 2900, max: 4300 }, triggerRange: 6, reach: 8, past: 0.6, radius: 0.75, damage: { min: 58, max: 66 }, knockback: 0.5, lowMs: 2500, high: HAWK_HIGH, hover: 3 };
 /**
  * The bat flits round you on a zig-zag, turning back every second, then bites in a burst: three quick swoops in a row,
- * each curving in on an arc from alternate sides to where you stand then and pulling up after, the first with the usual wind-up and the next two with a short one. Each bite heals it by a third of the HP it
+ * each curving in on an arc from alternate sides to where you stand then and pulling up after, the first with the usual wind-up and the next two with a short one. Each bite heals it by a quarter of the HP it
  * takes, shown over it in green.
  */
 const BAT_FLURRY: MoveSpec = { kind: "dive", windupMs: MOVE_WINDUP_MS, flightMs: 250, gapMs: { min: 3050, max: 4650 }, triggerRange: 4.5, reach: 4.5, radius: 0.9, damage: { min: 34, max: 37 }, knockback: 0.45, lowMs: 2400, high: 1.5, weave: { depth: 0.36, everyMs: 1050, lead: 0.5 }, retreat: { ms: 700, pace: 1.8 }, chain: { count: 3, windupMs: 300 }, drains: 1 / 4 };
@@ -543,7 +543,7 @@ const BAT_FLURRY: MoveSpec = { kind: "dive", windupMs: MOVE_WINDUP_MS, flightMs:
  * The eagle soars on its wide, high circle, stoops onto its mark and hits the ground so hard a shock wave runs out from
  * it: whoever stood near the ring, not in it, is caught a moment later and thrown clear.
  */
-const EAGLE_STOOP: MoveSpec = { kind: "dive", windupMs: MOVE_WINDUP_MS, flightMs: 500, gapMs: { min: 3000, max: 4600 }, triggerRange: 7, reach: 7, radius: 1.1, damage: { min: 102, max: 115 }, knockback: 1.05, lowMs: 2500, orbit: 6, high: 3.2, stoop: true, wave: { ms: 250, radius: 2.4, damage: { min: 44, max: 50 }, knockback: 1.5 } };
+const EAGLE_STOOP: MoveSpec = { kind: "dive", windupMs: MOVE_WINDUP_MS, flightMs: 500, gapMs: { min: 3000, max: 4600 }, triggerRange: 7, reach: 7, radius: 1.1, damage: { min: 102, max: 115 }, knockback: 1.05, lowMs: 2500, orbit: 6, high: 3.2, stoop: true, wave: { ms: 600, radius: 2.0, damage: { min: 44, max: 50 }, knockback: 1.5 } };
 /**
  * The vulture glides high in long straight passes back and forth over you, and drops bones on you from up there: three,
  * each at where you stand when it lets go, landing as it glides on. Then it comes down beside the last to pick at it, the time to hit it.
@@ -2754,7 +2754,7 @@ export type FieldEvent =
   | { kind: "boss"; monsterKind: MonsterKind; message: string }
   | { kind: "stomp"; monster: number; x: number; z: number; radius: number }
   /** A monster's special move landed at (x, z): a coconut, or a snake's lunge ending there. */
-  | { kind: "landed"; monster: number; move: MoveKind; x: number; z: number; radius: number };
+  | { kind: "landed"; monster: number; move: MoveKind; x: number; z: number; radius: number; step?: number };
 
 export type Field = {
   map: PlainsMap;
@@ -5754,6 +5754,9 @@ const stepBarrage = (field: Field, m: Monster, move: Move, spec: MoveSpec, event
   const count = spec.shots?.count ?? 1;
   const shots = (move.shots ??= []);
   const target = field.fighters[move.chases ?? ""];
+  // Until it lets the first bone go, the vulture's mark (`move.to`, drawn from the start of the wind-up) follows
+  // whoever it chases: the first bone falls where the mark is then (Fable on #984: no warning before the bone fell).
+  if (flier && shots.length === 0 && target && !target.dead) move.to = inBounds({ x: target.x, z: target.z }, field.map);
   while (shots.length < count && field.now >= shotAt(spec, move, shots.length)) {
     const aim = target && !target.dead ? inBounds({ x: target.x, z: target.z }, field.map) : (shots.at(-1)?.to ?? move.to);
     shots.push({ at: shotAt(spec, move, shots.length), to: aim, ...(flier ? { from: { x: m.x, z: m.z } } : {}) });
@@ -5893,7 +5896,8 @@ const stepMove = (field: Field, m: Monster, move: Move, spec: MoveSpec, events: 
   }
   if (spec.wave) move.landed = 1;
   else restAfterMove(field, m, spec.gapMs);
-  events.push({ kind: "landed", monster: m.id, move: spec.kind, x: move.to.x, z: move.to.z, radius: spec.radius });
+  // Which bite of a burst landed (the bat's), so older phones can be sent the first, which they draw.
+  events.push({ kind: "landed", monster: m.id, move: spec.kind, x: move.to.x, z: move.to.z, radius: spec.radius, ...(move.step ? { step: move.step } : {}) });
   // The hawk touches down at the far end of its strafe.
   if (spec === flightOf(m.kind) && spec.kind === "charge") landFlier(field, m, spec);
   if (spec.kind === "charge") {
@@ -6239,7 +6243,8 @@ const flies = (field: Field, m: Monster, spec: MoveSpec, target: Fighter | undef
       return true;
     }
   } else m.farSince = null;
-  if (distance <= spec.triggerRange && now >= (m.nextMoveAt ?? 0)) {
+  // Not from over a block: a strafe from inside one goes nowhere and would land the flier in it (Fable on #984).
+  if (distance <= spec.triggerRange && now >= (m.nextMoveAt ?? 0) && !isBlocked(PLAINS[field.map].layout, m)) {
     startMove(field, m, spec, target);
     if (m.move) m.move.chases = target.id;
     return true;

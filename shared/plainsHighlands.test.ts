@@ -49,6 +49,7 @@ import {
   type PlainsMap,
 } from "./plains";
 import { filterStateFor, parseRoomPath, seenMonster } from "./plainsRoom";
+import { isBlocked } from "./plainsGround";
 import { isPlace } from "./world";
 
 const START = 50_000;
@@ -360,6 +361,25 @@ describe("the hawk dives", () => {
     };
     expect(rain(true)).toBeGreaterThan(0);
     expect(rain(false)).toBeGreaterThan(0);
+  });
+
+  // Fable on #984: a strafe from inside a block goes nowhere and would set the hawk down in it.
+  test("it never strafes from over a block: it waits until it is over open ground", () => {
+    const block = PLAINS.highlands2.layout.blocks[0];
+    const over = "minX" in block ? { x: (block.minX + block.maxX) / 2, z: (block.minZ + block.maxZ) / 2 } : { x: block.x, z: block.z };
+    const m = monster("hawk", over, "target", { aloftSince: START - 1000, nextMoveAt: START });
+    const field = fieldWith("highlands2", [{ id: "target", at: { x: over.x + 2, z: over.z } }], m);
+    // Past its wait and in range, over the block: it starts nothing, only drifts on.
+    for (let i = 0; i < 3; i++) {
+      advance(field, field.now + STEP_MS);
+      expect(isBlocked(PLAINS.highlands2.layout, m)).toBe(true);
+      expect(m.move ?? null).toBeNull();
+    }
+    // Shown over open ground the same way, it strafes at once.
+    const open = monster("hawk", { x: 0, z: 0 }, "target", { aloftSince: START - 1000, nextMoveAt: START });
+    const clear = fieldWith("highlands2", [{ id: "target", at: { x: 2, z: 0 } }], open);
+    advance(clear, clear.now + STEP_MS);
+    expect(open.move?.kind).toBe("charge");
   });
 
   // Daniel, 19 Dec 2026 7:18am: "there's like swooping and attacking in a straight line instead of a circle, etc.".
