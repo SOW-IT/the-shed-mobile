@@ -13,6 +13,7 @@ import { api } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
 import { blurBehind, Bust, connectionLabel, elsewhereLabel, GlassPill, itemStyle, placeLabel, popStyle, scrimStyle, SignalBars, useOverlayClock } from "./Overlays";
 import { glass, signal } from "./palette";
+import { TapBox } from "./plains/TapBox";
 import { useWorldName } from "./settings";
 import { problem, type AwayPerson } from "./Sheets";
 import type { WorldMember } from "./useWorld";
@@ -326,7 +327,7 @@ const OfflineList = ({ startOpen = false, onOpen }: { startOpen?: boolean; onOpe
         accessibilityState={{ expanded: open }}
         accessibilityLabel="Not here right now"
         testID="world-offline-toggle"
-        style={({ pressed }) => [styles.toggle, pressed && styles.pressed]}
+        style={({ pressed }) => [styles.toggle, styles.toggleTap, pressed && styles.pressed]}
       >
         <Ionicons name="moon-outline" size={16} color={glass.muted} />
         <Text style={[styles.section, styles.grow]}>Not here right now</Text>
@@ -458,9 +459,9 @@ export const PeoplePanel = ({
             <Text style={styles.onlineText}>{online} online</Text>
           </View>
           <View style={styles.grow} />
-          <Pressable onPress={onClose} hitSlop={8} accessibilityRole="button" accessibilityLabel="Close" testID="world-people-x" style={({ pressed }) => [styles.close, pressed && styles.pressed]}>
+          <TapBox onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" testID="world-people-x" look={styles.close} box={styles.closeTap}>
             <Ionicons name="close" size={18} color={glass.text} />
-          </Pressable>
+          </TapBox>
         </Animated.View>
         <SharpScrollView style={styles.scroll} contentContainerStyle={styles.stack}>
           <Animated.View style={itemStyle(overlay, 1)}>
@@ -528,7 +529,7 @@ export const PeoplePanel = ({
             <Animated.View style={[styles.stack, itemStyle(overlay, next())]}>
               <Section>Blocked</Section>
               {blocked.map((b) => (
-                <View key={b.id} style={styles.offlineHead}>
+                <View key={b.id} style={[styles.offlineHead, styles.blockedRow]}>
                   <Text style={[styles.name, styles.grow]}>{worldName(b.name)}</Text>
                   <GlassPill label="Unblock" onPress={() => void unblock({ blockId: b.id })} />
                 </View>
@@ -560,12 +561,15 @@ const styles = StyleSheet.create({
   online: { flexDirection: "row", alignItems: "center", gap: 5, paddingHorizontal: 8, height: 22, borderRadius: 11, backgroundColor: glass.row },
   onlineDot: { width: 7, height: 7, borderRadius: 3.5, backgroundColor: signal.good },
   onlineText: { color: glass.text, fontSize: 12, fontWeight: "700" },
+  // The 30pt circle in a 44pt tap box; the margins hand back what the box adds, so the header keeps its height.
+  closeTap: { margin: -7, borderRadius: 22 },
   close: { width: 30, height: 30, borderRadius: 15, alignItems: "center", justifyContent: "center", backgroundColor: glass.row },
   scroll: { flexGrow: 0 },
   stack: { gap: 8, paddingHorizontal: 12, paddingBottom: 14 },
   section: { color: glass.muted, fontSize: 12, fontWeight: "800", letterSpacing: 0.6, textTransform: "uppercase", marginTop: 4 },
   row: { flexDirection: "row", alignItems: "center", gap: 10, padding: 8, borderRadius: 16, backgroundColor: glass.row },
-  rowMain: { flex: 1, flexDirection: "row", alignItems: "center", gap: 10 },
+  // The row's name side takes the row's whole height (its padding included), so the tap is 44pt+ where the name and place alone are 34pt.
+  rowMain: { flex: 1, alignSelf: "stretch", marginVertical: -8, paddingVertical: 8, flexDirection: "row", alignItems: "center", gap: 10 },
   pressed: { opacity: 0.7 },
   grow: { flex: 1 },
   name: { color: glass.text, fontFamily: fonts.display, fontSize: 15 },
@@ -575,11 +579,16 @@ const styles = StyleSheet.create({
   error: { color: glass.error, fontSize: 13 },
   offline: { gap: 8 },
   toggle: { flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 6 },
+  // "Not here right now" opens and closes from a 44pt row (12pt above and below its line, not 6); the margins give the 6pt back, so the list keeps its spacing at any text size.
+  toggleTap: { paddingVertical: 12, marginVertical: -6 },
   offlineRow: { gap: 8, padding: 8, borderRadius: 16, backgroundColor: glass.row },
   offlineHead: { flexDirection: "row", alignItems: "center", gap: 10 },
   compose: { gap: 8 },
   pokeButtons: { flexDirection: "row", gap: 8 },
-  more: { alignItems: "center" },
+  // 5pt either side, so Show more's tap box ends where the next row's begins instead of reaching into it.
+  more: { alignItems: "center", paddingVertical: 5 },
+  // A blocked row is as tall as its Unblock pill: 36pt, not 30, so the pills' 44pt tap boxes meet across the 8pt gap instead of overlapping.
+  blockedRow: { minHeight: 36 },
   status: { flexDirection: "row", alignItems: "center", gap: 5, marginTop: 1 },
   inAppDot: { width: 7, height: 7, borderRadius: 3.5, backgroundColor: signal.fair },
 });

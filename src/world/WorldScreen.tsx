@@ -297,8 +297,9 @@ const PingBars = ({ ms, onPress }: { ms: number | null; onPress: () => void }) =
       accessibilityLabel={offline ? "You're offline" : ms === null ? "Your connection: measuring" : `Your connection: ${ms} milliseconds. ${connectionLabel(bars)}`}
       accessibilityHint="Opens settings"
       testID="world-ping"
-      hitSlop={10}
-      style={[styles.ping, offline && styles.offline]}
+      // The box is 44pt (14pt wider than the bars), so iOS reaches only 3pt past its sides now, as before.
+      hitSlop={{ top: 10, bottom: 10, left: 3, right: 3 }}
+      style={[styles.ping, offline ? styles.offline : showMs === "on" ? null : styles.pingBars]}
     >
       {offline ? <Text style={styles.pingText}>Offline</Text> : showMs === "on" ? (
         <Text style={styles.pingText} testID="world-ping-ms">
@@ -2872,7 +2873,10 @@ const styles = StyleSheet.create({
   left: { flexDirection: "row", alignItems: "center", gap: 8, flexShrink: 1 },
   coinsUnder: { position: "absolute", left: 14 },
   decorateRow: { flexDirection: "row", justifyContent: "flex-end" },
-  ping: { minWidth: 30, height: 44, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 4 },
+  ping: { minWidth: 30, height: 44, borderRadius: 22, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 4 },
+  // The bars alone are 30pt wide: a 44pt box on the web too (no hitSlop there), its 7pt margins handing back what it adds so the row doesn't move.
+  // With the milliseconds shown (or offline) the box is already wider than 44pt and keeps no margins.
+  pingBars: { minWidth: 44, marginHorizontal: -7 },
   offline: { paddingHorizontal: 8, borderRadius: 22, backgroundColor: hud.card },
   pingText: { fontSize: 12, fontWeight: "800", color: hud.forest, fontVariant: ["tabular-nums"] },
   overCafe: { zIndex: 2, elevation: 2 },

@@ -11,6 +11,7 @@ import { GoldCoin } from "@/components/games/GoldCoin";
 import { CropThumb, SeedCluster } from "./Farm";
 import { blurBehind, Bust, itemStyle, popStyle, scrimStyle, useOverlayClock } from "./Overlays";
 import { glass, gold, hud } from "./palette";
+import { TapBox } from "./plains/TapBox";
 import { FieldsBag } from "./plains/FieldsBag";
 
 type Bag = { seeds: Record<string, number>; crops: Record<string, number>; feed?: Record<string, number>; goods?: Record<string, number>; nameTags?: number };
@@ -51,9 +52,9 @@ const Panel = ({
 };
 
 const Close = ({ onPress }: { onPress: () => void }) => (
-  <Pressable onPress={onPress} hitSlop={8} accessibilityRole="button" accessibilityLabel="Close" style={({ pressed }) => [styles.close, pressed && styles.pressed]}>
+  <TapBox onPress={onPress} accessibilityRole="button" accessibilityLabel="Close" look={styles.close} box={styles.closeTap}>
     <Ionicons name="close" size={18} color={glass.text} />
-  </Pressable>
+  </TapBox>
 );
 
 const Count = ({ n }: { n: number }) => (
@@ -684,6 +685,8 @@ const styles = StyleSheet.create({
   icon: { width: 34, height: 34, borderRadius: 17, alignItems: "center", justifyContent: "center", backgroundColor: hud.accent },
   title: { fontFamily: fonts.display, fontSize: 19, color: glass.text, flexShrink: 1 },
   grow: { flex: 1 },
+  // The 30pt circle in a 44pt tap box; the margins hand back what the box adds, so the header keeps its height.
+  closeTap: { margin: -7, borderRadius: 22 },
   close: { width: 30, height: 30, borderRadius: 15, alignItems: "center", justifyContent: "center", backgroundColor: glass.row },
   pressed: { opacity: 0.7 },
   scroll: { flexGrow: 0 },

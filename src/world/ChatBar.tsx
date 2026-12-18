@@ -139,9 +139,9 @@ export const ChatBar = ({
             accessibilityRole="button"
             accessibilityLabel="Hide keyboard"
             testID="world-keyboard-close"
-            style={({ pressed }) => [styles.emo, pressed && styles.pressed]}
+            style={({ pressed }) => [styles.emoTap, pressed && styles.pressed]}
           >
-            <Ionicons name="close" size={20} color={hud.forest} />
+            <View style={styles.emo}><Ionicons name="close" size={20} color={hud.forest} /></View>
           </Pressable>
         ) : (
           <Pressable
@@ -149,9 +149,9 @@ export const ChatBar = ({
             accessibilityRole="button"
             accessibilityLabel="Emotes"
             testID="world-emotes"
-            style={({ pressed }) => [styles.emo, pressed && styles.pressed]}
+            style={({ pressed }) => [styles.emoTap, pressed && styles.pressed]}
           >
-            <Text style={styles.emoText}>🌸</Text>
+            <View style={styles.emo}><Text style={styles.emoText}>🌸</Text></View>
           </Pressable>
         )}
         <TextInput
@@ -191,9 +191,11 @@ export const ChatBar = ({
           accessibilityRole="button"
           accessibilityLabel="Send"
           testID="world-send"
-          style={({ pressed }) => [styles.send, pressed && styles.pressed]}
+          style={({ pressed }) => [styles.sendTap, pressed && styles.pressed]}
         >
-          <Ionicons name="arrow-up" size={20} color={hud.onAccent} />
+          <View style={styles.send}>
+            <Ionicons name="arrow-up" size={20} color={hud.onAccent} />
+          </View>
         </Pressable>
       </View>
     </>
@@ -231,8 +233,11 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 4 },
   },
   emo: { width: 38, height: 38, borderRadius: 19, backgroundColor: hud.accentSoft, alignItems: "center", justifyContent: "center" },
+  // The bar's round buttons take a 44pt tap (the web has no hitSlop); the margins give back what the box adds, so nothing moves.
+  emoTap: { width: 44, height: 44, borderRadius: 22, marginHorizontal: -3, alignItems: "center", justifyContent: "center" },
+  sendTap: { width: 44, height: 44, borderRadius: 22, marginHorizontal: -2, alignItems: "center", justifyContent: "center" },
   emoText: { fontSize: 20 },
-  input: { flex: 1, fontSize: 15.5, color: hud.forest, paddingVertical: 8 },
+  input: { flex: 1, minHeight: 44, fontSize: 15.5, color: hud.forest, paddingVertical: 8 },
   count: { fontSize: 11.5, fontWeight: "700", color: hud.placeholder, fontVariant: ["tabular-nums"] },
   countAtLimit: { color: hud.accent },
   send: {
