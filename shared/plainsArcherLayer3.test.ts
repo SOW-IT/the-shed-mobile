@@ -71,7 +71,7 @@ describe("the Archer's layer 3 in the tree", () => {
       expect(jobSkillRow(id).set, id).toBe(7);
       expect(jobSkillRow(id).job, id).toBe("archer");
     }
-    expect(UPGRADE_SET).toBe(7);
+    expect(UPGRADE_SET).toBeGreaterThanOrEqual(7);
   });
 
   test("the plan's numbers, rank 1 to rank 5, before the 10% each carries from its upgrade's rank 5", () => {

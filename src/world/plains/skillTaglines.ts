@@ -46,7 +46,7 @@ export const SKILL_TAGLINES: Record<CastSkill, string> = {
   flurry: "Lunge in and stab five times.",
   assassinate: "A kill makes it ready again.",
   twinshadows: "Sidestep, then two sure crits.",
-  smokescreen: "A cloud that hides your whole team.",
+  smokescreen: "A cloud that hides your team.",
   cyclone: "Walk and spin: five hits around.",
   barbedvolley: "Daggers whose barbs tear for more.",
   cleave: "Hold to widen a great swing.",
