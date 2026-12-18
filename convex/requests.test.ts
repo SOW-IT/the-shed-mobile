@@ -3158,6 +3158,43 @@ describe("cleanup.purgeOldReceiptFiles", () => {
     expect(request.receipt!.recipients[0].attachments![0].deleted).toBeUndefined();
   });
 
+  test("the nightly run keeps last staff year's files and purges the year before", async () => {
+    const t = newConvex();
+    const lastYearStart = staffYearStartMs(YEAR - 1);
+    const paidWithFile = async (createdAt: number, description: string) => {
+      vi.setSystemTime(createdAt);
+      const file = await storedReceipt(t);
+      const id = await t.run((ctx) =>
+        ctx.db.insert("requests", {
+          requesterEmail: RACHEL,
+          department: "Marketing",
+          description,
+          amount: 100,
+          approvedByHOD: "APPROVED",
+          approvedByBudgetManager: "APPROVED",
+          approvedByFinanceHead: "APPROVED",
+          receipt: {
+            totalAmount: 100,
+            recipients: [{ accountName: "R", bsb: "062000", accountNumber: "12345678", amount: 100, attachments: [file] }],
+          },
+          paid: true,
+        })
+      );
+      return { id, storageId: file.storageId };
+    };
+    const old = await paidWithFile(lastYearStart - 1, "two years ago");
+    const kept = await paidWithFile(lastYearStart, "last year");
+    vi.setSystemTime(PINNED_NOW);
+    await t.mutation(internal.cleanup.purgeOldReceiptFiles, {});
+
+    expect(await t.run((ctx) => ctx.storage.getUrl(old.storageId))).toBeNull();
+    expect(await t.run((ctx) => ctx.storage.getUrl(kept.storageId))).not.toBeNull();
+    const attachment = async (id: Id<"requests">) =>
+      (await t.run((ctx) => ctx.db.get("requests", id)))!.receipt!.recipients[0].attachments![0];
+    expect(await attachment(old.id)).toMatchObject({ deleted: true, name: "receipt.pdf" });
+    expect((await attachment(kept.id)).deleted).toBeUndefined();
+  });
+
   test("is idempotent: a second run does not error on already-purged files", async () => {
     const t = await setup();
     const { id } = await paidRequestWithFile(t);
