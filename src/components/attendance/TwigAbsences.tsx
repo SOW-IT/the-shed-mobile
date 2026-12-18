@@ -4,8 +4,10 @@ import type { FunctionReturnType } from "convex/server";
 import { useEffect, useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { api } from "../../../convex/_generated/api";
+import { sydneyToday } from "@shared/forms";
 import {
   ABSENCE_PAST_DAYS,
+  addDays,
   MAX_DECISION_NOTE,
   TWIG_ABSENCE_STATUS_LABELS,
   type TwigAbsenceStatus,
@@ -51,6 +53,30 @@ const AbsenceStatusPill = ({ status }: { status: TwigAbsenceStatus }) => (
 
 const twigLine = (row: AbsenceRow) => row.twigName ?? "No TWIG event on the calendar yet";
 
+// What a leader reads under a decided request of their own: only a declined
+// request that is still the newest for its day, within the form's 60 days,
+// can be asked about again (the server's rule, convex/twigAbsences.ts submit).
+const leaderDecidedLine = (row: AbsenceRow) => {
+  if (row.replaced) return "You asked again for this day. The newer request is the one that counts.";
+  if (row.status === "DECLINED" && row.day >= addDays(sydneyToday(), -ABSENCE_PAST_DAYS)) {
+    return "HR's decision is final. Not happy with it? Request absence again for this day with a different reason.";
+  }
+  return "HR's decision is final.";
+};
+
+// The request a repeat replaced, so HR decides with what came before in view.
+const EarlierRequest = ({ earlier }: { earlier: NonNullable<AbsenceRow["earlier"]> }) => {
+  const t = useAppTheme();
+  const decided = TWIG_ABSENCE_STATUS_LABELS[earlier.status];
+  return (
+    <View style={[styles.earlier, { borderColor: t.faint }]}>
+      <Muted>{earlier.decidedByName ? `Asked before: ${decided} by ${earlier.decidedByName}` : `Asked before: ${decided}`}</Muted>
+      <Txt>{earlier.reason}</Txt>
+      {earlier.note ? <Muted>{`Note: ${earlier.note}`}</Muted> : null}
+    </View>
+  );
+};
+
 const AbsenceListRow = ({ row, forHr, onPress }: { row: AbsenceRow; forHr: boolean; onPress: () => void }) => {
   const t = useAppTheme();
   return (
@@ -64,7 +90,7 @@ const AbsenceListRow = ({ row, forHr, onPress }: { row: AbsenceRow; forHr: boole
         <Text numberOfLines={1} style={[typography.headline, { color: t.text }]}>
           {forHr ? row.requesterName : row.dayLabel}
         </Text>
-        <Facts parts={[forHr ? row.dayLabel : null, twigLine(row)]} numberOfLines={1} />
+        <Facts parts={[forHr ? row.dayLabel : null, twigLine(row), row.replaced ? "Asked again" : null]} numberOfLines={1} />
         <Text numberOfLines={2} style={[typography.body, { color: t.muted }]}>
           {row.reason}
         </Text>
@@ -129,6 +155,7 @@ const AbsenceSheet = ({
           <Muted>Reason (only you and HR see it)</Muted>
           <Txt>{row.reason}</Txt>
         </View>
+        {row.earlier ? <EarlierRequest earlier={row.earlier} /> : null}
         {row.decidedByName ? (
           <View style={{ gap: 4 }}>
             <Muted>{`${TWIG_ABSENCE_STATUS_LABELS[row.status]} by ${row.decidedByName}`}</Muted>
@@ -164,14 +191,18 @@ const AbsenceSheet = ({
             </View>
           </>
         ) : forHr ? (
-          <Muted>This decision is final. If they ask again, the new request comes here to decide.</Muted>
+          <Muted>
+            {row.replaced
+              ? "They asked again for this day. Decide the newer request."
+              : "This decision is final. If they ask again after a decline, the new request comes here to decide."}
+          </Muted>
         ) : row.status === "PENDING" ? (
           <>
             <ErrorBanner message={error} />
             <Btn title="Withdraw request" variant="ghost" icon="trash-outline" onPress={() => setConfirmWithdraw(true)} />
           </>
         ) : (
-          <Muted>{"HR's decision is final. Not happy with it? Request absence again for this day with a different reason."}</Muted>
+          <Muted>{leaderDecidedLine(row)}</Muted>
         )}
       </View>
       {/* Inside the sheet, so iOS can present it over the sheet. */}
@@ -199,7 +230,7 @@ const PROCESS_STEPS = [
     icon: "people-outline" as const,
     title: "2. HR approves or declines it",
     detail:
-      "The Human Resources division decides, and its decision is final. You get a notification and an email either way. Not happy with it? Ask again with a different reason, and HR decides the new request.",
+      "The Human Resources division decides, and its decision is final. You get a notification and an email either way. If it's declined, you can ask again with a different reason, and HR decides the new request.",
   },
   {
     icon: "flag-outline" as const,
@@ -378,5 +409,6 @@ const styles = StyleSheet.create({
   },
   footer: { flexDirection: "row", alignItems: "center", gap: spacing.sm, marginTop: 2 },
   buttons: { flexDirection: "row", gap: spacing.sm, justifyContent: "flex-end" },
+  earlier: { gap: 4, borderLeftWidth: 3, paddingLeft: spacing.sm },
   sheetFooter: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
 });

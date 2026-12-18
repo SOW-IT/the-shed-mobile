@@ -179,8 +179,8 @@ TWIG, for a TWIG event or a day. **Approved leave** excuses the absence but
 isn't attendance. From 2027, a TWIG absence without approved leave is
 **flagged** ("absent without leave"), except that while a request is
 pending it reads **pending** until the TWIG ends; earlier ones are only
-noted. HR's decision is final: a leader who isn't happy with it asks again
+noted. HR's decision is final: a leader who was declined can ask again
 with a new reason, and HR decides that newer request, the one Insights goes
-by. A leader whose staff profile has no linked member can't ask. See
+by. An approval stands; it can't be asked about again. A leader whose staff profile has no linked member can't ask. See
 [sow-insights.md](../sow-insights.md), "Absences".
 _Avoid_: leave form, sick note, excuse
