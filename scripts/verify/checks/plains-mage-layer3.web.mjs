@@ -150,20 +150,20 @@ const myHeals = (page) => page.evaluate(() => window.seen.heals.filter((heal) =>
 
 /** Wilfred's Class tab, as a Mage sees it: their class, the paths to switch and the class reset. */
 const openWilfred = async (page) => {
-  for (const later of ["world-invite-later", "world-knock-later"]) {
-    const button = page.getByTestId(later).first();
-    if (await button.isVisible()) await button.click();
+  // Up to three taps, as plains-class-moves does: a card left by another check, or a Mage asleep after the Skills
+  // window ("You z z z", 18 Dec 2026), can take a tap. Before each, the cards are put away.
+  for (let attempt = 1; ; attempt++) {
+    for (const later of ["world-invite-later", "world-knock-later"]) {
+      const button = page.getByTestId(later).first();
+      if (await button.isVisible()) await button.click();
+    }
+    const wilfred = page.getByLabel("Wilfred Teh, gear shop", { exact: true }).first();
+    await wilfred.waitFor({ state: "attached" });
+    const box = await wilfred.boundingBox();
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    if (await page.getByTestId("world-shop").waitFor({ timeout: 15_000 }).then(() => true, () => false)) break;
+    if (attempt === 3) throw new Error("Wilfred's shop didn't open after three taps");
   }
-  const wilfred = page.getByLabel("Wilfred Teh, gear shop", { exact: true }).first();
-  await wilfred.waitFor({ state: "attached" });
-  const box = await wilfred.boundingBox();
-  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
-  // The chat log can lie over Wilfred at this width and take the click (18 Dec 2026): then his target, by keyboard.
-  if (!(await page.getByTestId("world-shop").waitFor({ timeout: 5000 }).then(() => true, () => false))) {
-    await wilfred.focus();
-    await page.keyboard.press("Enter");
-  }
-  await page.getByTestId("world-shop").waitFor();
   await page.getByTestId("world-shop-tab-class").click();
   await page.getByTestId("class-current").waitFor();
 };
