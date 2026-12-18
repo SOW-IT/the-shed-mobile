@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { PUBLIC_DECKS_MAX, PUBLISH_MIN } from "../shared/guessWords";
 import { api } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
@@ -227,6 +227,42 @@ describe("Guess! public decks", () => {
     await admin.mutation(api.guessDecks.restore, { id: again.id });
     expect((await rows(t, again.id)).deck).toMatchObject({ status: "public" });
     expect((await rows(t, again.id)).deck?.held).toBeUndefined();
+  });
+
+  test("a long history of decks made private hides no active deck and no take-down", async () => {
+    const { t, staff } = await setup();
+    // 60 decks reported, hidden and made private since: more than any one read used to take.
+    await t.run(async (ctx) => {
+      for (let i = 0; i < 60; i++) {
+        const deckId = await ctx.db.insert("guessDecks", {
+          ownerEmail: STAFF, ownerName: "A Leader", name: `Old ${i}`, wordCount: 10, status: "hidden", reportCount: 2, editedAt: i, ownerLeft: true,
+        });
+        await ctx.db.insert("guessDeckWords", { deckId, words: OTHER_WORDS.map((w) => `${w} ${i}`), text: "", status: "hidden" });
+      }
+    });
+    for (let i = 0; i < PUBLIC_DECKS_MAX; i++) await staff.mutation(api.guessDecks.publish, { name: `Deck ${i}`, words: WORDS.map((w) => `${w} ${i}`) });
+    expect(await staff.query(api.guessDecks.mine, {})).toHaveLength(PUBLIC_DECKS_MAX);
+    await expect(staff.mutation(api.guessDecks.publish, { name: "One more", words: OTHER_WORDS })).rejects.toThrow(`up to ${PUBLIC_DECKS_MAX}`);
+
+    // The newest deck taken down and made private, past the 60: its words shared again are still held.
+    const last = (await staff.query(api.guessDecks.mine, {})).find((deck) => deck.name === "Deck 9");
+    if (!last) throw new Error("Deck 9 should be listed");
+    await t.run((ctx) => ctx.db.patch("guessDecks", last.id, { status: "takenDown", ownerLeft: true }));
+    const again = await staff.mutation(api.guessDecks.publish, { name: "Again", words: WORDS.map((w) => `${w} 9`) });
+    expect(again.status).toBe("hidden");
+  });
+
+  test("each change moves a deck's edit time on, even two in one millisecond", async () => {
+    const { staff } = await setup();
+    const { id } = await staff.mutation(api.guessDecks.publish, { name: "Camp", words: WORDS });
+    const now = vi.spyOn(Date, "now").mockReturnValue(1_000);
+    try {
+      const first = await staff.mutation(api.guessDecks.update, { id, name: "Camp", words: [...WORDS, "One"] });
+      const second = await staff.mutation(api.guessDecks.update, { id, name: "Camp", words: [...WORDS, "Two"] });
+      expect(second).toBeGreaterThan(first);
+    } finally {
+      now.mockRestore();
+    }
   });
 
   test("decks are alike by name or half their words", () => {

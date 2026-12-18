@@ -203,6 +203,12 @@ describe("shared decks kept on the phone", () => {
     ]);
   });
 
+  it("ask once a deck, for its words again when two copies differ", () => {
+    const added = [addedDeck({ editedAt: 1 })];
+    expect(syncAsks([mineDeck({ publicId: "p1", editedAt: 1 })], added)).toEqual([{ id: "p1", editedAt: 1 }]);
+    expect(syncAsks([mineDeck({ publicId: "p1", editedAt: 2 })], added)).toEqual([{ id: "p1", editedAt: 0 }]);
+  });
+
   it("follow the server: edits come in, hidden ones wait and come back, gone ones leave", () => {
     const at = (publicId: string, fields: Partial<AddedDeck> = {}) => addedDeck({ id: addedDeckId(publicId), publicId, editedAt: 5, ...fields });
     const added = [at("p1"), at("p2"), at("p3"), at("p4"), at("p5", { paused: true }), at("p6", { paused: true })];

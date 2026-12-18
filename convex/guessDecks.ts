@@ -27,8 +27,6 @@ const LIST_MAX = 200;
 const BY_IDS_MAX = 100;
 const SEARCH_MAX = 20;
 const ADMIN_LIST_MAX = 100;
-/** An owner's rows read to count and compare: their public decks, and the ones they left behind. */
-const OWNER_ROWS_MAX = 50;
 /** Shown for an owner with no name on file: public reads never carry an email. */
 const NO_NAME = "A Leader";
 
@@ -75,11 +73,23 @@ const wordsRow = (ctx: Ctx, deckId: Id<"guessDecks">) =>
     .withIndex("by_deckId", (q) => q.eq("deckId", deckId))
     .unique();
 
-const ownerRows = (ctx: Ctx, email: string) =>
+/** An owner's decks still shared (not made private): PUBLIC_DECKS_MAX at most, so this reads them all. */
+const sharedBy = (ctx: Ctx, email: string) =>
   ctx.db
     .query("guessDecks")
-    .withIndex("by_ownerEmail", (q) => q.eq("ownerEmail", email))
-    .take(OWNER_ROWS_MAX);
+    .withIndex("by_ownerEmail_and_ownerLeft", (q) => q.eq("ownerEmail", email).eq("ownerLeft", undefined))
+    .take(PUBLIC_DECKS_MAX + 1);
+
+/**
+ * Every deck of an owner's that admins or reports acted on (hidden or taken
+ * down, made private since or not): all of them, read to compare a new deck
+ * against, so none can be got past by having more.
+ */
+async function* actedOn(ctx: Ctx, email: string) {
+  for (const status of ["hidden", "takenDown"] as const) {
+    yield* ctx.db.query("guessDecks").withIndex("by_ownerEmail_and_status", (q) => q.eq("ownerEmail", email).eq("status", status));
+  }
+}
 
 const ownDeck = async (ctx: MutationCtx, id: Id<"guessDecks">) => {
   const email = await requireEmail(ctx);
@@ -148,10 +158,8 @@ export const mine = query({
   handler: async (ctx) => {
     const email = await optionalEmail(ctx);
     if (!email) return [];
-    const rows = await ownerRows(ctx, email);
-    return rows
-      .filter((deck) => !deck.ownerLeft)
-      .map((deck) => ({ id: deck._id, name: deck.name, wordCount: deck.wordCount, status: deck.status }));
+    const rows = await sharedBy(ctx, email);
+    return rows.map((deck) => ({ id: deck._id, name: deck.name, wordCount: deck.wordCount, status: deck.status }));
   },
 });
 
@@ -275,13 +283,14 @@ export const publish = mutation({
   handler: async (ctx, args) => {
     const me = await requireLeaderAccess(ctx, "make a deck public");
     const { name, words } = cleanDeck(args.name, args.words);
-    const rows = await ownerRows(ctx, me.email);
-    if (rows.filter((row) => !row.ownerLeft).length >= PUBLIC_DECKS_MAX) throw new ConvexError(`You can have up to ${PUBLIC_DECKS_MAX} public decks. Make one private first.`);
+    if ((await sharedBy(ctx, me.email)).length >= PUBLIC_DECKS_MAX) throw new ConvexError(`You can have up to ${PUBLIC_DECKS_MAX} public decks. Make one private first.`);
     let held = false;
-    for (const row of rows) {
-      if (row.status === "public") continue;
+    for await (const row of actedOn(ctx, me.email)) {
       const old = await wordsRow(ctx, row._id);
-      if (alike({ name, words }, { name: row.name, words: old?.words ?? [] })) held = true;
+      if (alike({ name, words }, { name: row.name, words: old?.words ?? [] })) {
+        held = true;
+        break;
+      }
     }
     const now = Date.now();
     const status: Status = held ? "hidden" : "public";
@@ -308,7 +317,8 @@ export const update = mutation({
     await requireLeaderAccess(ctx, "change a public deck");
     if (found.status === "takenDown") throw new ConvexError("An admin took this deck down, so it can't be changed. You can still make it private.");
     const { name, words } = cleanDeck(args.name, args.words);
-    const editedAt = Date.now();
+    // Always past the last edit, even two in one millisecond: a phone gets words only when this moves.
+    const editedAt = Math.max(Date.now(), found.editedAt + 1);
     await ctx.db.patch("guessDecks", found._id, { name, wordCount: words.length, editedAt });
     const row = await wordsRow(ctx, found._id);
     if (row) await ctx.db.patch("guessDeckWords", row._id, { words, text: words.join(" ") });

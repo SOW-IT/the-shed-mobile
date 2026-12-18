@@ -193,11 +193,15 @@ type FoundDeck =
   | { id: string; state: "live"; mine: boolean; name: string; ownerName: string; status: PublicStatus; editedAt: number; words?: string[] };
 
 /** What the phone asks the server about: each shared deck it keeps, and the edit its copy has. */
-export const syncAsks = (mine: readonly MyDeck[], added: readonly AddedDeck[]): { id: string; editedAt: number }[] =>
-  [
-    ...added.map((deck) => ({ id: deck.publicId, editedAt: deck.editedAt ?? 0 })),
-    ...mine.flatMap((deck) => (deck.publicId ? [{ id: deck.publicId, editedAt: deck.editedAt ?? 0 }] : [])),
-  ].sort((a, b) => a.id.localeCompare(b.id));
+export const syncAsks = (mine: readonly MyDeck[], added: readonly AddedDeck[]): { id: string; editedAt: number }[] => {
+  // One ask a deck. Kept twice (added, then taken over after a change of account) at different edits, ask as if
+  // none were kept, so the words come back for both copies.
+  const asks = new Map<string, number>();
+  const ask = (id: string, editedAt: number) => asks.set(id, asks.has(id) && asks.get(id) !== editedAt ? 0 : editedAt);
+  for (const deck of added) ask(deck.publicId, deck.editedAt ?? 0);
+  for (const deck of mine) if (deck.publicId) ask(deck.publicId, deck.editedAt ?? 0);
+  return [...asks].map(([id, editedAt]) => ({ id, editedAt })).sort((a, b) => a.id.localeCompare(b.id));
+};
 
 /**
  * The shared decks you added, brought up to what the server has: changes come

@@ -843,7 +843,9 @@ export default defineSchema({
     ownerLeft: v.optional(v.boolean()),
   })
     .index("by_status", ["status"])
-    .index("by_ownerEmail", ["ownerEmail"])
+    // An owner's shared decks (ownerLeft unset), and their decks that admins acted on (hidden or taken down, made private since or not).
+    .index("by_ownerEmail_and_ownerLeft", ["ownerEmail", "ownerLeft"])
+    .index("by_ownerEmail_and_status", ["ownerEmail", "status"])
     .index("by_reportedAt", ["reportedAt"]),
 
   guessDeckWords: defineTable({

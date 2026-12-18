@@ -160,11 +160,19 @@ const MyDeckPage = ({ id }: { id: string }) => {
     setMyDecks(currentMyDecks().map((d) => (d.id === now.id ? { ...d, editedAt } : d)));
   };
 
+  // What can't reach the server now, for a change asked for before the page locked (a sheet left open, a name being typed).
+  const cantSend = (): string | null =>
+    signedOut ? "Sign in to change this deck." : offline ? "You're offline: try again once you're back online." : null;
+
   const save = async (next: MyDeck): Promise<boolean> => {
     setError(null);
     if (!next.publicId) {
       replace(next);
       return true;
+    }
+    if (locked) {
+      setError(cantSend() ?? "An admin took this deck down, so it can't be changed.");
+      return false;
     }
     const base = deck;
     setBusy(true);
@@ -230,6 +238,12 @@ const MyDeckPage = ({ id }: { id: string }) => {
   const makePrivate = async (): Promise<boolean> => {
     if (!deck.publicId) return true;
     setError(null);
+    // A taken-down deck can still be made private: only being unable to reach the server stops it.
+    const blocked = unreachable ? cantSend() : null;
+    if (blocked) {
+      setError(blocked);
+      return false;
+    }
     setBusy(true);
     try {
       await unpublish({ id: deck.publicId as Id<"guessDecks"> });
@@ -329,13 +343,13 @@ const MyDeckPage = ({ id }: { id: string }) => {
             onChangeText={(draft) => setEditing((current) => (current ? { ...current, draft } : current))}
             maxLength={WORD_MAX}
             autoFocus
-            editable={!busy}
+            editable={!busy && !locked}
             accessibilityLabel="Word"
             testID="guess-deck-word-input"
             style={[styles.input, { color: t.text, backgroundColor: t.card, borderColor: t.border }]}
           />
-          <ActionButton title="Save" tone="primary" onPress={() => void saveWord()} disabled={busy} testID="guess-deck-word-save" />
-          <ActionButton title="Delete word" tone="danger" onPress={() => void removeWord()} disabled={busy} testID="guess-deck-word-delete" />
+          <ActionButton title="Save" tone="primary" onPress={() => void saveWord()} disabled={busy || locked} testID="guess-deck-word-save" />
+          <ActionButton title="Delete word" tone="danger" onPress={() => void removeWord()} disabled={busy || locked} testID="guess-deck-word-delete" />
         </View>
       </Sheet>
       <ConfirmDialog
@@ -520,7 +534,7 @@ const styles = StyleSheet.create({
   page: { gap: 12, paddingBottom: 24 },
   list: { gap: 8 },
   words: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
-  word: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 14, borderWidth: 1, minHeight: 36, justifyContent: "center" },
+  word: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 14, borderWidth: 1, minHeight: 44, minWidth: 44, alignItems: "center", justifyContent: "center" },
   wordText: { fontSize: 15, fontWeight: "600" },
   input: { minHeight: 48, borderRadius: 14, borderWidth: 1, paddingHorizontal: 14, paddingVertical: 10, fontSize: 16 },
   multi: { minHeight: 88, textAlignVertical: "top" },
