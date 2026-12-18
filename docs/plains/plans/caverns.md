@@ -277,7 +277,8 @@ The Desert 2 (Lv. 52) and 3 (Lv. 57) opens by itself (`levelToEnter`).
   and the scorpion pass as they are.
   - Since 17 Dec 2026 (skills rework PR 2, #1003) the rule lets the first level on a new map be quicker: with the
     5% less a level above you gone, Lv. 52 is about 10% quicker than 51 (`NEW_MAP_QUICKER` in
-    `shared/plainsPace.test.ts`), and the sand worm's HP is left as it is.
+    `shared/plainsPace.test.ts`), and the sand worm's base HP stays 4,800, with no 5% raise. The curve still grows it,
+    as it grows every monster: 18,827 in the room (`monsterHp`).
 - `PACED_UNTIL` goes to 65. Add `60` to `WEAPON_LEVELS` with the Lv. 60 weapon, and pin the total for Lv. 50 to 65.
   The test "The Desert 1, as far as the cap lets anyone hunt there" loses its reason; The Desert 2 and 3 get the same
   1% to 10% a level check instead.
