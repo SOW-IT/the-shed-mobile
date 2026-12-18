@@ -324,7 +324,7 @@ describe("handling", () => {
     ).rejects.toThrow("Take the grievance on");
     await expect(
       asUser(t, HANA).mutation(api.grievances.close, { id, outcome: "NOT_PROCEEDING", note: "  " })
-    ).rejects.toThrow("Please add a note");
+    ).rejects.toThrow("Add a note for the person who raised it. They'll be emailed it.");
     await expect(
       asUser(t, HANA).mutation(api.grievances.close, {
         id,
