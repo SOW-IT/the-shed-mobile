@@ -23,6 +23,7 @@ const OUT = arg("out") ?? "check-plains-mage-layer3";
 const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
 const TIMEOUT_MS = 60_000;
 const WIDE = { width: 900, height: 430 };
+const WILFRED_VIEW = { width: 1280, height: 600 };
 // Further than this between two frames is a blink: a step or a bump goes nowhere near it.
 const JUMP_UNITS = 3;
 // What Wilfred asks (PATH_RESET_COINS in shared/plainsJobs.ts): 50 coins a layer.
@@ -150,8 +151,11 @@ const myHeals = (page) => page.evaluate(() => window.seen.heals.filter((heal) =>
 
 /** Wilfred's Class tab, as a Mage sees it: their class, the paths to switch and the class reset. */
 const openWilfred = async (page) => {
-  // Up to three taps, as plains-class-moves does: a card left by another check, or a Mage asleep after the Skills
-  // window ("You z z z", 18 Dec 2026), can take a tap. Before each, the cards are put away.
+  // The seed's people past its named 41 join as "sweep.person322…", and that line widens the chat log over Wilfred at
+  // 900 wide, where it took every tap (18 Dec 2026): a wider window puts him clear of it.
+  await page.setViewportSize(WILFRED_VIEW);
+  // Up to three taps, as plains-class-moves does: a card left by another check can take one. Before each, the cards
+  // are put away.
   for (let attempt = 1; ; attempt++) {
     for (const later of ["world-invite-later", "world-knock-later"]) {
       const button = page.getByTestId(later).first();
@@ -194,6 +198,7 @@ try {
   await claw.getByTestId("class-path-confirm").waitFor({ state: "detached" });
   await claw.getByTestId("world-shop-close").click({ position: { x: 8, y: 8 } });
   await claw.getByTestId("world-shop").waitFor({ state: "detached" });
+  await claw.setViewportSize(WIDE);
 
   await intoPlains(claw);
   await walkEast(claw);
