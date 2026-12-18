@@ -41,6 +41,7 @@ import { Platform, Pressable, StyleSheet, Text, useWindowDimensions, View, type 
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ColourPicker } from "./ColourPicker";
 import { garden, hexRgb, hud, isLight, lightToDark, people, rgbHex, shade } from "./palette";
+import { TapBox } from "./plains/TapBox";
 import { Avatar, figureTop } from "./Person";
 import {
   PREVIEW_AUTO_TURN,
@@ -494,7 +495,7 @@ const Swatches = ({
     onPick(customColour(hexRgb(colours[value] ?? colours[0])));
   };
   const swatches = (
-    <View style={styles.wrap}>
+    <View style={styles.swatches}>
       {shown.map((i, place) => (
         <Pressable
           key={`${label}${i}`}
@@ -503,9 +504,11 @@ const Swatches = ({
           accessibilityState={{ selected: i === value }}
           accessibilityLabel={i === 0 && firstLabel ? firstLabel : `${label} ${place + 1}`}
           testID={`world-editor-${label.toLowerCase().replace(" ", "-")}-${i}`}
-          style={[styles.swatch, { backgroundColor: colours[i] }, i === value && [styles.swatchOn, { borderColor: t.text }]]}
+          style={styles.swatchTap}
         >
-          {i === 0 && firstIcon ? <Ionicons name={firstIcon} size={16} color={hud.cream} style={styles.swatchIcon} /> : null}
+          <View style={[styles.swatch, { backgroundColor: colours[i] }, i === value && [styles.swatchOn, { borderColor: t.text }]]}>
+            {i === 0 && firstIcon ? <Ionicons name={firstIcon} size={16} color={hud.cream} style={styles.swatchIcon} /> : null}
+          </View>
         </Pressable>
       ))}
       {custom ? (
@@ -515,9 +518,11 @@ const Swatches = ({
           accessibilityState={{ selected: rgb !== null }}
           accessibilityLabel={`${label}: any colour`}
           testID={`world-editor-${id}-custom`}
-          style={[styles.swatch, styles.customSwatch, { backgroundColor: rgb !== null ? rgbHex(rgb) : hud.cream }, rgb !== null && [styles.swatchOn, { borderColor: t.text }]]}
+          style={styles.swatchTap}
         >
-          <Ionicons name="color-palette" size={18} color={rgb !== null && !isLight(rgbHex(rgb)) ? hud.cream : hud.forest} style={styles.swatchIcon} />
+          <View style={[styles.swatch, styles.customSwatch, { backgroundColor: rgb !== null ? rgbHex(rgb) : hud.cream }, rgb !== null && [styles.swatchOn, { borderColor: t.text }]]}>
+            <Ionicons name="color-palette" size={18} color={rgb !== null && !isLight(rgbHex(rgb)) ? hud.cream : hud.forest} style={styles.swatchIcon} />
+          </View>
         </Pressable>
       ) : null}
     </View>
@@ -929,11 +934,13 @@ export const CharacterEditor = ({
           accessibilityRole="tab"
           accessibilityState={{ selected: tab === name }}
           testID={`world-editor-tab-${name.toLowerCase()}`}
-          style={[styles.tab, tab === name && { backgroundColor: hud.primary }]}
+          style={styles.tabTap}
         >
-          <Text style={[typography.label, { color: tab === name ? hud.cream : hud.forest }]} numberOfLines={1}>
-            {TAB_LABELS[name] ?? name}
-          </Text>
+          <View style={[styles.tab, tab === name && { backgroundColor: hud.primary }]}>
+            <Text style={[typography.label, { color: tab === name ? hud.cream : hud.forest }]} numberOfLines={1}>
+              {TAB_LABELS[name] ?? name}
+            </Text>
+          </View>
         </Pressable>
       ))}
     </View>
@@ -1083,16 +1090,16 @@ export const CharacterEditor = ({
             <Text style={[typography.headline, styles.grow, { color: t.text }]} accessibilityRole="header">
               Your character
             </Text>
-            <Pressable
-              hitSlop={8}
+            <TapBox
               onPress={onClose}
               accessibilityRole="button"
               accessibilityLabel="Close without saving"
               testID="world-editor-close"
-              style={({ pressed }) => [styles.close, { backgroundColor: t.ghost }, pressed && styles.tilePressed]}
+              look={[styles.close, { backgroundColor: t.ghost }]}
+              box={styles.closeTap}
             >
               <Ionicons name="close" size={20} color={t.ghostText} />
-            </Pressable>
+            </TapBox>
           </View>
           {sideBySide ? (
             <View style={styles.sideBySide}>
@@ -1138,10 +1145,14 @@ const styles = StyleSheet.create({
   side: { width: "40%", gap: spacing.sm },
   pane: { flex: 1, gap: spacing.sm },
   header: { flexDirection: "row", alignItems: "center", gap: spacing.sm, paddingVertical: spacing.xs },
+  // The 34pt circle in a 44pt tap box; the margins keep the header's height.
+  closeTap: { margin: -5, borderRadius: 22 },
   close: { width: 34, height: 34, borderRadius: 17, alignItems: "center", justifyContent: "center" },
   tabs: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
-  // Four to a row.
-  tab: { flexGrow: 1, flexBasis: "22%", alignItems: "center", paddingHorizontal: 4, paddingVertical: 8, borderRadius: 999, backgroundColor: hud.primarySoft },
+  // Four to a row. Each pill is 38pt tall in a 44pt tap box; the 3pt margins
+  // meet in the 6pt gap between the rows, so the boxes touch but don't overlap.
+  tabTap: { flexGrow: 1, flexBasis: "22%", minHeight: 44, borderRadius: 22, marginVertical: -3, justifyContent: "center" },
+  tab: { alignItems: "center", paddingHorizontal: 4, paddingVertical: 11, borderRadius: 999, backgroundColor: hud.primarySoft },
   sectionRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   nudgeRow: { flexDirection: "row", alignItems: "center", gap: spacing.xs },
   nudgeName: { width: 58 },
@@ -1179,6 +1190,10 @@ const styles = StyleSheet.create({
     borderColor: hud.forest,
   },
   wrap: { flexDirection: "row", flexWrap: "wrap", gap: TILE_GAP },
+  // Each 34pt dot sits in a 44pt tap box, the boxes touching: the dots are
+  // 10pt apart where the tiles' 8pt gap used to be.
+  swatches: { flexDirection: "row", flexWrap: "wrap", marginHorizontal: -5, marginVertical: -5 },
+  swatchTap: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center" },
   swatch: { width: 34, height: 34, borderRadius: 17, borderWidth: 2, borderColor: hud.primarySoft },
   swatchOn: { borderWidth: 3.5 },
   customSwatch: { borderStyle: "dashed", borderColor: hud.forest },
