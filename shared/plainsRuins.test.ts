@@ -232,6 +232,37 @@ describe("the bat darts in and out (Q5: \"bats dart in/out like the hawk dive\")
     expect(m.drained).toBeUndefined();
   });
 
+  // CodeRabbit on #984: only the guard its own bite left lets the next bite through, not another monster's.
+  test("a guard another monster left in the same step stops the burst's next bite", () => {
+    if (!bat?.chain) throw new Error("expected a burst");
+    const m = monster("bat", { x: 2.4, z: 0 }, "target", { aloftSince: START - 1000, nextMoveAt: START + 500 });
+    const field = fieldWith("ruins1", [{ id: "target", at: { x: 0, z: 0 } }], m);
+    const me = field.fighters.target;
+    me.hp = 10_000;
+    stepTo(field, START + 500 + bat.windupMs + bat.flightMs);
+    const bitten = me.hp;
+    expect(bitten).toBeLessThan(10_000);
+    // Something else hits them just as the next bite starts: its guard is running, not the bat's.
+    me.guardUntil = field.now + 1000;
+    me.guardBy = 99;
+    me.hurtAt = m.move?.at ?? null;
+    stepTo(field, field.now + bat.chain.windupMs + bat.flightMs);
+    expect(me.hp).toBe(bitten);
+  });
+
+  test("a bite that a Lifeward saves them from still heals the bat what it took", () => {
+    if (!bat) throw new Error("expected a dive");
+    const m = monster("bat", { x: 2.4, z: 0 }, "target", { aloftSince: START - 1000, nextMoveAt: START + 500, hp: 100 });
+    const field = fieldWith("ruins1", [{ id: "target", at: { x: 0, z: 0 } }], m);
+    const me = field.fighters.target;
+    me.hp = 20;
+    me.ward = { until: START + 60_000, heal: 0.5, by: "mage" };
+    stepTo(field, START + 500 + bat.windupMs + bat.flightMs);
+    expect(me.dead).toBe(false);
+    expect(me.hp).toBeGreaterThan(20);
+    expect(m.hp).toBe(100 + Math.floor(20 * (bat.drains ?? 0)));
+  });
+
   test("its burst ends early when whoever it bites gets out of its reach", () => {
     if (!bat) throw new Error("expected a dive");
     const m = monster("bat", { x: 2.4, z: 0 }, "target", { aloftSince: START - 1000, nextMoveAt: START + 500 });

@@ -1,5 +1,5 @@
 import { Image, StyleSheet, View, type ImageSourcePropType } from "react-native";
-import { avalancheLanes, BOULDER_RADIUS, flightOf, flyHigh, MOTH_DUST_CORE, breathMarkCorners, boulderZ, edgesOf, artOf, markShape, moveSpecOf, shotAt, starMarks, windupOf, type MonsterKind, type Move, type MoveKind, type MoveSpec, type PlainsMap, type Shot } from "@shared/plains";
+import { avalancheLanes, BOULDER_RADIUS, flightOf, flyHigh, MOTH_DUST_CORE, breathMarkCorners, boulderZ, edgesOf, artOf, markShape, moveSpecFor, shotAt, starMarks, windupOf, type MonsterKind, type Move, type MoveKind, type MoveSpec, type PlainsMap, type Shot } from "@shared/plains";
 import { plains as colours } from "../palette";
 import { THROW_FOLLOW_MS } from "./monsterPose";
 import { MONSTER_ART, SPOIL_ART } from "./plainsArt";
@@ -59,7 +59,7 @@ const shotsInFlight = (spec: MoveSpec, move: Move, now: number) => (move.shots ?
  * flight. A barrage winds up once, then throws each coconut in turn: a quick follow-through and a quick cock between.
  */
 export const poseClock = (monsterKind: MonsterKind, move: Move, now: number): { kind: MoveKind; windup: number; flown: number; flightMs: number } | null => {
-  const spec = moveSpecOf(monsterKind, move.kind);
+  const spec = moveSpecFor(monsterKind, move);
   if (!spec) return null;
   // The vulture lets its bones go as it glides: no throw, its wings held as they are (`hawkHeight` brings it down).
   if (spec.kind === "barrage" && spec.high !== undefined) return { kind: "drop", windup: Math.max(0, Math.min(1, (now - move.at) / spec.windupMs)), flown: 0, flightMs: spec.flightMs };
@@ -138,7 +138,7 @@ const markId = (owner: number) => `plains-move-mark-${owner}`;
  * has a ring for each of its coconuts, and a barrage one for each coconut from when it is thrown until it lands.
  */
 export const MoveMark = ({ cam, map, kind, move, now, owner }: { cam: PlainsCamera; map: PlainsMap; kind: MonsterKind; move: Move; now: number; owner: number }) => {
-  const spec = moveSpecOf(kind, move.kind);
+  const spec = moveSpecFor(kind, move);
   if (!spec) return null;
   if (spec.kind === "barrage") {
     const flying = shotsInFlight(spec, move, now);
@@ -303,7 +303,7 @@ const RightTriangle = ({ corner, up, along, colour }: { corner: ScreenSpot; up: 
  * each of a star's rings, and each of a barrage's that is in the air.
  */
 export const MoveShot = ({ cam, map, kind, move, now }: { cam: PlainsCamera; map: PlainsMap; kind: MonsterKind; move: Move; now: number }) => {
-  const spec = moveSpecOf(kind, move.kind);
+  const spec = moveSpecFor(kind, move);
   if (!spec) return null;
   const scale = handScale(kind);
   const art = shotArtOf(kind);

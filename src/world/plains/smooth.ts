@@ -1,4 +1,4 @@
-import { castKnockback, dragFor, HIT_KNOCKBACK, HIT_STOP_MS, KNOCK_MS, knockFor, MONSTERS, moveLasts, moveSpecOf, slideStep, STEP_MS, type MonsterKind, type Move, type PlainsMap, type Push } from "../../../shared/plains";
+import { castKnockback, dragFor, HIT_KNOCKBACK, HIT_STOP_MS, KNOCK_MS, knockFor, MONSTERS, moveLasts, moveSpecFor, slideStep, STEP_MS, type MonsterKind, type Move, type PlainsMap, type Push } from "../../../shared/plains";
 import { isJobSkillId, JOB_SKILL_TABLE, jobSkillRow, type CastSkill } from "../../../shared/plainsJobs";
 import type { SeenFighter, SeenMonster } from "../../../shared/plainsRoom";
 
@@ -34,7 +34,7 @@ type Placed = { id: string | number; x: number; z: number; kind?: string; move?:
 
 const moveOverBy = (item: Placed, move: unknown, at: number) => {
   const made = move as Partial<Move> | undefined;
-  const spec = item.kind !== undefined && item.kind in MONSTERS && made?.kind !== undefined ? moveSpecOf(item.kind as MonsterKind, made.kind) : undefined;
+  const spec = item.kind !== undefined && item.kind in MONSTERS && made?.kind !== undefined ? moveSpecFor(item.kind as MonsterKind, { kind: made.kind, flyers: made.flyers }) : undefined;
   return spec !== undefined && made?.at !== undefined && at >= made.at + moveLasts(spec, made);
 };
 

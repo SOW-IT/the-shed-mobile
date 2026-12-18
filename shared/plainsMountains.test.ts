@@ -25,6 +25,7 @@ import {
   MOVE_WINDUP_MS,
   newField,
   newFighter,
+  removeFighter,
   ORBIT_RADIUS,
   PLAINS,
   PORTAL_STAND_MS,
@@ -376,6 +377,22 @@ describe("the eagle dives from much further than the hawk (Daniel, 9 Dec, 5:31pm
     expect(m.move).toBeNull();
     expect(m.lowUntil).toBe(field.now + (eagle.lowMs ?? 0));
   });
+});
+
+// CodeRabbit on #984: an eagle down on its mark still sends out its wave when whoever it dived at leaves.
+test("the eagle's shock wave still goes out once it has landed, when whoever it dived at leaves the map", () => {
+  const eagle = MONSTERS.eagle.move;
+  if (!eagle?.wave) throw new Error("expected a dive with a shock wave");
+  const at = { x: 0, z: 4.2 };
+  const m = monster("eagle", { x: at.x + 6, z: at.z }, "target", { aloftSince: START - 1000, nextMoveAt: START + 100 });
+  const field = fieldWith("mountains2", [{ id: "target", at }, { id: "near", at: { x: at.x - 1.5, z: at.z - 1 } }], [m]);
+  const landing = START + 100 + eagle.windupMs + eagle.flightMs;
+  stepTo(field, landing);
+  expect(m.move?.landed).toBe(1);
+  removeFighter(field, "target");
+  const wave = stepTo(field, landing + eagle.wave.ms);
+  expect(ofKind(wave, "landed")).toHaveLength(1);
+  expect(field.fighters.near.hp).toBeLessThan(maxHp(LEVEL));
 });
 
 // Fable on #984: from the ring's first frame, someone standing on the mark has to be able to get clear of the wave too.

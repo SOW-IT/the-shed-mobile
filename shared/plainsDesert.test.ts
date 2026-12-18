@@ -344,6 +344,39 @@ describe("the vulture circles high and drops bones on you", () => {
     expect(distance(m, { x: 1, z: 0 })).toBeLessThan(0.6);
   });
 
+  // CodeRabbit on #984: bones already falling land on whoever stands under them, even once the one it chased is gone.
+  test("once whoever it chases falls, it drops no more bones, the ones falling still land, and it comes down", () => {
+    if (!bones?.shots) throw new Error("expected bones");
+    const m = monster("vulture", { x: 3.5, z: 0 }, "target", { aloftSince: START - 1000, nextMoveAt: START + 500 });
+    const field = fieldWith("desert2", [{ id: "target", at: { x: 0, z: 0 } }, { id: "near", at: { x: 0, z: 0.3 } }], m);
+    for (const f of Object.values(field.fighters)) f.hp = 10_000;
+    stepTo(field, START + 500);
+    const began = m.move?.at ?? 0;
+    stepTo(field, began + bones.windupMs);
+    expect(m.move?.shots).toHaveLength(1);
+    field.fighters.target.dead = true;
+    const events = stepTo(field, began + bones.windupMs + bones.flightMs);
+    expect(ofKind(events, "landed")).toHaveLength(1);
+    expect(field.fighters.near.hp).toBeLessThan(10_000);
+    expect(m.move ?? null).toBeNull();
+    expect(m.aloftSince).toBeNull();
+  });
+
+  test("pinned while it drops its bones, it hangs where it is and they still land", () => {
+    if (!bones?.shots) throw new Error("expected bones");
+    const m = monster("vulture", { x: 3.5, z: 0 }, "target", { aloftSince: START - 1000, nextMoveAt: START + 500 });
+    const field = fieldWith("desert2", [{ id: "target", at: { x: 0, z: 0 } }], m);
+    field.fighters.target.hp = 10_000;
+    stepTo(field, START + 500 + bones.windupMs);
+    m.pinnedUntil = field.now + 1000;
+    const held = { x: m.x, z: m.z };
+    // On past the first bone's landing, 550 ms after it was let go.
+    const events = stepTo(field, field.now + bones.flightMs + STEP_MS);
+    expect({ x: m.x, z: m.z }).toEqual(held);
+    expect(m.moving).toBe(false);
+    expect(ofKind(events, "landed")).toHaveLength(1);
+  });
+
   test("between drops it glides in straight passes back and forth over you, never round and round", () => {
     const m = monster("vulture", { x: 3.5, z: 0 }, "target", { aloftSince: START - 1000, nextMoveAt: START + 60_000 });
     const field = fieldWith("desert2", [{ id: "target", at: { x: 0, z: 0 } }], m);

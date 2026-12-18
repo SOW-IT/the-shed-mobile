@@ -15,13 +15,15 @@ const runs = 500;
 /** Where the fighter walks to get out of a ring marked on it, or null when none is. */
 const markOn = (m, f, now) => {
   const spec = m.move && moveSpecOf(m.kind, m.move.kind);
-  if (!spec || now < m.move.at + 250) return null;
-  const marks = spec.kind === "barrage" ? (m.move.shots?.length ? m.move.shots.filter((shot) => now < shot.at + spec.flightMs).map((shot) => shot.to) : [m.move.to]) : markShape(m.move.kind) === "ring" ? [m.move.to] : [];
+  if (!spec) return null;
+  // Each ring with when it showed: the wind-up's from the move's start, each later bone's from when it was let go
+  // (CodeRabbit on #984), so the fighter reacts to every ring no sooner than 250 ms after it shows.
+  const shown = spec.kind === "barrage" ? (m.move.shots?.length ? m.move.shots.map((shot, n) => ({ at: shot.to, since: n === 0 ? m.move.at : shot.at, lands: shot.at + spec.flightMs })).filter((mark) => now < mark.lands) : [{ at: m.move.to, since: m.move.at }]) : markShape(m.move.kind) === "ring" ? [{ at: m.move.to, since: m.move.at }] : [];
   // Out past the ring and staying out until it lands, not back in to hit a flier that waits on its mark.
   const reach = (spec.wave?.radius ?? spec.radius) + 0.3;
-  const on = marks.find((at) => Math.hypot(f.x - at.x, f.z - at.z) < reach + 0.6);
+  const on = shown.find(({ at, since }) => now >= since + 250 && Math.hypot(f.x - at.x, f.z - at.z) < reach + 0.6)?.at;
   if (!on) return null;
-  const off = Math.hypot(f.x - on.x, f.z - on.z) || 1;
+  const off = Math.hypot(f.x - on.x, f.z - on.z);
   const dx = off > 0.01 ? (f.x - on.x) / off : 1;
   const dz = off > 0.01 ? (f.z - on.z) / off : 0;
   return { x: on.x + dx * (reach + 0.8), z: on.z + dz * (reach + 0.8) };

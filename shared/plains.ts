@@ -365,7 +365,18 @@ export type Shot = { at: number; to: Spot; from?: Spot };
  * barrage's coconuts thrown so far. `step`: which charge of a chain this is, from 0. `landed`: (room only) how many of
  * a barrage's coconuts have landed.
  */
-export type Move = { kind: MoveKind; at: number; from: Spot; to: Spot; chases?: string; shots?: Shot[]; step?: number; landed?: number };
+export type Move = {
+  kind: MoveKind;
+  at: number;
+  from: Spot;
+  to: Spot;
+  chases?: string;
+  shots?: Shot[];
+  step?: number;
+  landed?: number;
+  /** Set by a room that has the fliers' own attacks (#984): a phone draws an eagle's wave, or a bat's new ring, only then. */
+  flyers?: true;
+};
 
 type MonsterSpec = {
   name: string;
@@ -551,9 +562,12 @@ const EAGLE_STOOP: MoveSpec = { kind: "dive", windupMs: MOVE_WINDUP_MS, flightMs
 const VULTURE_BONES: MoveSpec = { kind: "barrage", windupMs: MOVE_WINDUP_MS, flightMs: 550, gapMs: { min: 2650, max: 4050 }, triggerRange: 6.5, reach: 6.5, radius: 0.95, damage: { min: 41, max: 46 }, knockback: 0.3, shots: { count: 3, everyMs: 450 }, lowMs: 2800, high: 2.7, glide: { radius: 3.5, pace: 0.85 }, passes: 4 };
 /**
  * The dive each of these fliers made before 19 Dec 2026, which older phones still draw. A room from before then still
- * sends them, so a phone draws them from here until its room catches up (`moveSpecOf`); the room never makes them.
+ * sends them, so a phone draws them from here until its room catches up (`moveSpecFor`); the room never makes them.
+ * The eagle's had no shock wave and the bat's ring was 1.0 (CodeRabbit on #984: draw only what the room will do).
  */
 const DIVES_BEFORE: Partial<Record<MonsterKind, MoveSpec>> = {
+  eagle: { kind: "dive", windupMs: MOVE_WINDUP_MS, flightMs: 500, gapMs: { min: 3000, max: 4600 }, triggerRange: 7, reach: 7, radius: 1.1, damage: { min: 102, max: 115 }, knockback: 1.05, lowMs: 2500, orbit: 6, high: 3.2, stoop: true },
+  bat: { kind: "dive", windupMs: MOVE_WINDUP_MS, flightMs: 250, gapMs: { min: 2000, max: 3200 }, triggerRange: 4.5, reach: 4.5, radius: 1.0, damage: { min: 61, max: 69 }, knockback: 0.8, lowMs: 1300, high: 1.5, weave: { depth: 0.6, everyMs: 800, lead: 0.5 }, retreat: { ms: 700, pace: 1.8 } },
   hawk: { kind: "dive", windupMs: MOVE_WINDUP_MS, flightMs: 350, gapMs: { min: 2900, max: 4300 }, triggerRange: 6, reach: 6, radius: 1.0, damage: { min: 60, max: 68 }, knockback: 0.97, lowMs: 2500 },
   vulture: { kind: "dive", windupMs: MOVE_WINDUP_MS, flightMs: 350, gapMs: { min: 2650, max: 4050 }, triggerRange: 6.5, reach: 6.5, radius: 1.1, damage: { min: 140, max: 157 }, knockback: 1.09, lowMs: 2250, high: 2.7, glide: { radius: 3.5, pace: 0.85 } },
 };
@@ -1356,6 +1370,12 @@ export const moveSpecOf = (kind: MonsterKind, moveKind: MoveKind): MoveSpec | un
   const lightsOut = MONSTERS[kind].lightsOut;
   return movesOf(kind).find((spec) => spec.kind === moveKind) ?? (lightsOut ? [lightsOut.screech, lightsOut.drop].find((spec) => spec.kind === moveKind) : undefined) ?? (moveKind === "dive" ? DIVES_BEFORE[kind] : undefined);
 };
+/**
+ * The spec to draw a move by: a flier's dive that a room from before 19 Dec sent (no `flyers` on it) is its old one,
+ * so a phone ahead of its room draws no eagle wave the room won't make and the bat's old ring (CodeRabbit on #984).
+ */
+export const moveSpecFor = (kind: MonsterKind, move: Pick<Move, "kind" | "flyers">): MoveSpec | undefined =>
+  (move.kind === "dive" && !move.flyers ? DIVES_BEFORE[kind] : undefined) ?? moveSpecOf(kind, move.kind);
 /** A move's wind-up: a chain's later steps have their own, shorter one. */
 export const windupOf = (spec: Pick<MoveSpec, "windupMs" | "chain">, move: Pick<Move, "step">) => ((move.step ?? 0) > 0 && spec.chain ? spec.chain.windupMs : spec.windupMs);
 /** When a barrage's `n`th coconut (from 0) is thrown. */
@@ -2542,6 +2562,8 @@ export type Fighter = {
   unseen?: readonly MonsterKind[];
   drinking: PotionId | null;
   guardUntil: number;
+  /** Which monster's burst or bones left the guard running now (`burstGuard`), so only its own next bite or bone passes it. */
+  guardBy?: number;
   lockedOn: number | null;
   facingHold: number | null;
   autoLock: boolean;
@@ -3554,11 +3576,17 @@ const endDive = (field: Field, m: Monster, gap: Gap) => {
   setDown(field, m);
 };
 
+/**
+ * A flier's attack that has already let go of what lands: an eagle waiting on its mark for its wave, or a vulture with
+ * bones falling. It still lands when whoever it chased is gone; only an attack not yet let go is called off.
+ */
+const committed = (m: Monster) => m.move !== null && m.move !== undefined && (m.move.landed === 1 || (m.move.shots?.length ?? 0) > 0);
+
 export const removeFighter = (field: Field, id: string) => {
   delete field.fighters[id];
   for (const m of field.monsters) {
     const dive = flightOf(m.kind);
-    if (dive && m.move?.chases === id) endDive(field, m, dive.gapMs);
+    if (dive && m.move?.chases === id && !committed(m)) endDive(field, m, dive.gapMs);
     if (m.chasing === id) stopChasing(m);
   }
 };
@@ -5549,14 +5577,18 @@ const die = (field: Field, f: Fighter, events: FieldEvent[]) => {
 /** Rage, and Fortress while it lasts: nothing knocks you back, a train included. */
 const standsFirm = (f: Fighter, now: number) => raging(f, now) || (f.wall?.steady === true && now < f.wall.until);
 
-const hurtWith = (field: Field, f: Fighter, m: Monster, rolled: number, knockback: number, events: FieldEvent[], knockFrom: Spot = m, fallback = m.heading) => {
+/** Hurts `f`, and returns the HP the hit took, before any Lifeward gives some back. `by`: the burst or bones it is part of. */
+const hurtWith = (field: Field, f: Fighter, m: Monster, rolled: number, knockback: number, events: FieldEvent[], knockFrom: Spot = m, fallback = m.heading, by?: number) => {
   const rage = raging(f, field.now);
   const walled = wallTaken(rolled, f.wall, field.now, rage);
   const steady = standsFirm(f, field.now);
   const blocked = shieldTakes(f, walled, field.now);
   const damage = walled - blocked;
+  const taken = Math.min(f.hp, damage);
   f.hp = Math.max(0, f.hp - damage);
   f.guardUntil = field.now + BUMP_GUARD_MS;
+  if (by === undefined) delete f.guardBy;
+  else f.guardBy = by;
   f.hurtAt = field.now;
   f.contactSince = null;
   if (!steady) {
@@ -5568,7 +5600,11 @@ const hurtWith = (field: Field, f: Fighter, m: Monster, rolled: number, knockbac
   if (f.portalSince !== null) f.portalSince = field.now;
   events.push({ kind: "hurt", fighter: f.id, damage, ...(blocked > 0 ? { blocked } : {}) });
   if (f.hp <= 0) die(field, f, events);
+  return taken;
 };
+
+/** A guard that the same monster's burst or bones left: the next bite or bone of it passes it (CodeRabbit on #984). */
+const burstGuard = (field: Field, f: Fighter, m: Monster) => field.now < f.guardUntil && f.guardBy === m.id;
 
 const hurt = (field: Field, f: Fighter, m: Monster, events: FieldEvent[]) => {
   hurtWith(field, f, m, touchRoll(f, m), KNOCKBACK, events);
@@ -5734,12 +5770,12 @@ const restAfterMove = (field: Field, m: Monster, gap: Gap) => {
 };
 
 /** Hits whoever is in a ring at `at` that a move landed in, knocking them out from its middle. */
-const ringLands = (field: Field, m: Monster, spec: MoveSpec, at: Spot, hit: Set<string>, events: FieldEvent[], pastGuard: (f: Fighter) => boolean = () => false) => {
+const ringLands = (field: Field, m: Monster, spec: MoveSpec, at: Spot, hit: Set<string>, events: FieldEvent[], burst = false) => {
   events.push({ kind: "landed", monster: m.id, move: spec.kind, x: at.x, z: at.z, radius: spec.radius });
   for (const f of Object.values(field.fighters)) {
-    if (hit.has(f.id) || !hurtByMove(field, f, m, spec, pastGuard(f)) || Math.hypot(f.x - at.x, f.z - at.z) > spec.radius) continue;
+    if (hit.has(f.id) || !hurtByMove(field, f, m, spec, burst && burstGuard(field, f, m)) || Math.hypot(f.x - at.x, f.z - at.z) > spec.radius) continue;
     hit.add(f.id);
-    hurtWith(field, f, m, moveRoll(f, m, spec.damage), spec.knockback, events, at);
+    hurtWith(field, f, m, moveRoll(f, m, spec.damage), spec.knockback, events, at, m.heading, burst ? m.id : undefined);
   }
 };
 
@@ -5757,7 +5793,9 @@ const stepBarrage = (field: Field, m: Monster, move: Move, spec: MoveSpec, event
   // Until it lets the first bone go, the vulture's mark (`move.to`, drawn from the start of the wind-up) follows
   // whoever it chases: the first bone falls where the mark is then (Fable on #984: no warning before the bone fell).
   if (flier && shots.length === 0 && target && !target.dead) move.to = inBounds({ x: target.x, z: target.z }, field.map);
-  while (shots.length < count && field.now >= shotAt(spec, move, shots.length)) {
+  // The vulture lets no more bones go once whoever it chases is gone, but those already falling still land.
+  const gone = flier && (!target || target.dead);
+  while (!gone && shots.length < count && field.now >= shotAt(spec, move, shots.length)) {
     const aim = target && !target.dead ? inBounds({ x: target.x, z: target.z }, field.map) : (shots.at(-1)?.to ?? move.to);
     shots.push({ at: shotAt(spec, move, shots.length), to: aim, ...(flier ? { from: { x: m.x, z: m.z } } : {}) });
     if (!flier) m.heading = headingTo(m, aim, m.heading);
@@ -5765,11 +5803,10 @@ const stepBarrage = (field: Field, m: Monster, move: Move, spec: MoveSpec, event
   move.landed ??= 0;
   while (move.landed < shots.length && field.now >= shots[move.landed].at + spec.flightMs) {
     // The vulture's bones are one attack: the guard an earlier bone of it left doesn't stop the next.
-    const earlier = shots.slice(0, move.landed).map((shot) => shot.at + spec.flightMs);
-    ringLands(field, m, spec, shots[move.landed].to, new Set(), events, (f) => flier && f.hurtAt !== null && earlier.includes(f.hurtAt));
+    ringLands(field, m, spec, shots[move.landed].to, new Set(), events, flier);
     move.landed += 1;
   }
-  if (move.landed < count) return;
+  if (move.landed < (gone ? shots.length : count)) return;
   restAfterMove(field, m, spec.gapMs);
   if (flier) landFlier(field, m, spec);
 };
@@ -5939,11 +5976,10 @@ const stepMove = (field: Field, m: Monster, move: Move, spec: MoveSpec, events: 
   const concourse = MONSTERS[m.kind].engine ? PLAINS[field.map].engine?.concourse : undefined;
   for (const f of Object.values(field.fighters)) {
     // A burst is one attack in three bites: the guard its last bite left (in the step this bite began) doesn't stop the next.
-    const burst = spec.chain !== undefined && spec.kind === "dive" && (move.step ?? 0) > 0 && f.hurtAt === move.at;
-    if (!hurtByMove(field, f, m, move, burst) || !inMoveMark(move, spec.radius, f) || (concourse && inBox(concourse, f))) continue;
-    const before = f.hp;
-    hurtWith(field, f, m, moveRoll(f, m, spec.damage), spec.knockback, events);
-    if (spec.drains !== undefined) drainFrom(field, m, f, before - f.hp, spec.drains);
+    const burst = spec.chain !== undefined && spec.kind === "dive";
+    if (!hurtByMove(field, f, m, move, burst && burstGuard(field, f, m)) || !inMoveMark(move, spec.radius, f) || (concourse && inBox(concourse, f))) continue;
+    const taken = hurtWith(field, f, m, moveRoll(f, m, spec.damage), spec.knockback, events, m, m.heading, burst ? m.id : undefined);
+    if (spec.drains !== undefined) drainFrom(field, m, f, taken, spec.drains);
     // A web (the spiderling's, the Crystal Spider's) slows whoever it catches, as the Great Yeti's breath does.
     if (spec.chillMs !== undefined && !f.dead) {
       const fringe = m.kind === "lamp-moth" && !inMoveMark(move, MOTH_DUST_CORE, f);
@@ -6099,7 +6135,7 @@ const startMove = (field: Field, m: Monster, spec: MoveSpec, target: Spot & { id
   const lane = spec.past === undefined ? spec.reach : Math.min(spec.reach, distance + spec.past);
   const reach = runs ? Math.min(reachInBox(m, ux, uz, lane, keep ?? edgesOf(field.map)), reachPastTrees(m, ux, uz, spec.reach, field.map), reachPastBlocks(PLAINS[field.map].layout, m, ux, uz, spec.reach)) : 0;
   const to = spec.kind === "breath" ? { x: m.x + (dx / distance) * spec.reach, z: m.z + (dz / distance) * spec.reach } : runs ? inBounds({ x: m.x + (dx / distance) * reach, z: m.z + (dz / distance) * reach }, field.map) : inBounds(spec.kind === "burrow" ? inKeep(keep, target) : { x: target.x, z: target.z }, field.map);
-  m.move = { kind: spec.kind, at: field.now, from: { x: m.x, z: m.z }, to, ...(step > 0 ? { step } : {}), ...(spec.kind === "barrage" && target.id !== undefined ? { chases: target.id } : {}) };
+  m.move = { kind: spec.kind, at: field.now, from: { x: m.x, z: m.z }, to, ...(step > 0 ? { step } : {}), ...(spec.kind === "barrage" && target.id !== undefined ? { chases: target.id } : {}), ...(flightOf(m.kind) === spec ? { flyers: true as const } : {}) };
   m.moving = false;
   if (spec.kind === "charge") m.trampled = [];
 };
@@ -6155,7 +6191,7 @@ export const hawkHeight = (m: Pick<Monster, "kind" | "aloftSince" | "move">, now
   if (!flight) return 0;
   const high = flight.high ?? HAWK_HIGH;
   // The move's own spec: a room from before 19 Dec still sends the hawk's and the vulture's old dive (DIVES_BEFORE).
-  const spec = m.move ? moveSpecOf(m.kind, m.move.kind) : undefined;
+  const spec = m.move ? moveSpecFor(m.kind, m.move) : undefined;
   if (m.move && spec) {
     const wound = share01((now - m.move.at) / windupOf(spec, m.move));
     const flown = share01((now - m.move.at - windupOf(spec, m.move)) / spec.flightMs);
@@ -6584,7 +6620,7 @@ const moveMonster = (field: Field, m: Monster, dt: number, events: FieldEvent[])
   const diveTarget = m.move?.chases === undefined ? m.chasing : m.move.chases;
   const diveTargetGone = !diveTarget || !field.fighters[diveTarget] || field.fighters[diveTarget].dead;
   const flight = flightOf(m.kind);
-  if (flight && m.move && diveTargetGone) {
+  if (flight && m.move && diveTargetGone && !committed(m)) {
     endDive(field, m, flight.gapMs);
     return;
   }
@@ -6598,7 +6634,9 @@ const moveMonster = (field: Field, m: Monster, dt: number, events: FieldEvent[])
     // The vulture glides on round its circle as it lets its bones go, then comes down beside the last to pick at it.
     if (current === flight && current.kind === "barrage") {
       const lastAt = shotAt(current, m.move, (current.shots?.count ?? 1) - 1);
-      if (field.now < lastAt && target && !target.dead) circle(field, m, current, target, dt);
+      // Pinned or stunned, it hangs where it is, and its bones already falling still land (CodeRabbit on #984).
+      if (field.now < m.stunUntil || pinned(m, field.now)) m.moving = false;
+      else if (field.now < lastAt && target && !target.dead) circle(field, m, current, target, dt);
       else if (field.now >= lastAt) settleBy(field, m, m.move, current, dt);
     }
     // Face the fixed mark over the wind-up instead of snapping round on the first frame.

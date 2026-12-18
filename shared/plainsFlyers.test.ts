@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { clearWay } from "./plainsGround";
 import { WALK_SPEED } from "./world";
-import { addFighter, advance, flightOf, flyHigh, gaitPace, HAWK_HIGH, hawkHeight, markShape, MONSTERS, MONSTERS_BEFORE, moveSpecOf, newField, newFighter, ORBIT_RADIUS, orbitNow, STEP_MS, TAKEOFF_MS, type Field, PLAINS, type FieldEvent, type Monster, type MonsterKind, type PlainsMap } from "./plains";
+import { addFighter, advance, flightOf, flyHigh, gaitPace, HAWK_HIGH, hawkHeight, markShape, MONSTERS, MONSTERS_BEFORE, moveSpecFor, moveSpecOf, newField, newFighter, ORBIT_RADIUS, orbitNow, STEP_MS, TAKEOFF_MS, type Field, PLAINS, type FieldEvent, type Monster, type MonsterKind, type PlainsMap } from "./plains";
 
 // Daniel, 10 Dec: "also the eagle and the bat should have slightly different moves and animations to the highlands hawk".
 
@@ -57,6 +57,21 @@ describe("the eagle and the bat fly their own way, not the hawk's", () => {
     expect(hawk.stoop ?? hawk.weave ?? hawk.retreat ?? hawk.glide ?? hawk.orbit).toBeUndefined();
     expect(flyHigh("hawk")).toBe(HAWK_HIGH);
     expect(orbitNow(hawk, 7, START)).toEqual({ orbit: ORBIT_RADIUS, turn: 1 });
+  });
+
+  // CodeRabbit on #984: a phone ahead of its room draws only what that room will do.
+  test("a flier's dive from a room before 19 Dec (no `flyers` on it) is drawn by its old spec: no eagle wave, the bat's ring at 1.0", () => {
+    expect(moveSpecFor("eagle", { kind: "dive" })?.wave).toBeUndefined();
+    expect(moveSpecFor("bat", { kind: "dive" })).toMatchObject({ radius: 1.0 });
+    expect(moveSpecFor("bat", { kind: "dive" })?.chain).toBeUndefined();
+    expect(moveSpecFor("eagle", { kind: "dive", flyers: true })).toBe(MONSTERS.eagle.move);
+    expect(moveSpecFor("bat", { kind: "dive", flyers: true })).toBe(MONSTERS.bat.move);
+    expect(moveSpecFor("hawk", { kind: "charge", flyers: true })).toBe(MONSTERS.hawk.move);
+    // The room marks every move a flier starts.
+    const m = monster("eagle", { x: 6, z: 4.2 }, "target", { aloftSince: START - 1000, nextMoveAt: START });
+    const field = fieldWith("mountains2", m, { x: 0, z: 4.2 });
+    stepTo(field, START + STEP_MS);
+    expect(m.move).toMatchObject({ kind: "dive", flyers: true });
   });
 
   test("the eagle keeps its stoop and adds a shock wave; the bat bites three times for less, healing; both keep their HP", () => {

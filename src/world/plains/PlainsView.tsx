@@ -9,7 +9,7 @@ import { Sideways, useSideways } from "@/components/games/Sideways";
 import { GoldCoin } from "@/components/games/GoldCoin";
 import { coinCount } from "@shared/coins";
 import { allMaxed, learnedOf, pointsLeft } from "@shared/plainsSkills";
-import { artOf, atSignpost, buried, DRAIN_SHOWN_MS, flightOf, flyHigh, onRoof, ROOF_HIGH, expToNext, facesCamera, galeLength, gaitLift, gaitTilt, hasMeadow, hasSky, hawkHeight, isBossKind, isPlainsMap, KNOCK_MS, MAX_LEVEL, maxHp, MONSTERS, PLAINS, PORTAL_STAND_MS, portalAt, questMark, questProgressText, QUESTS, recommendedLabel, settledProgress, shutGateAt, SPAWN_MS, STOMP_RADIUS, stompOf, stompWindupOf, moveLasts, moveSpecOf, swingMs, tooLowFor, treesOf, walksInAtAnyLevel, type PlainsMap, type QuestId, type QuestMark, type QuestState, type Signpost } from "@shared/plains";
+import { artOf, atSignpost, buried, DRAIN_SHOWN_MS, flightOf, flyHigh, onRoof, ROOF_HIGH, expToNext, facesCamera, galeLength, gaitLift, gaitTilt, hasMeadow, hasSky, hawkHeight, isBossKind, isPlainsMap, KNOCK_MS, MAX_LEVEL, maxHp, MONSTERS, PLAINS, PORTAL_STAND_MS, portalAt, questMark, questProgressText, QUESTS, recommendedLabel, settledProgress, shutGateAt, SPAWN_MS, STOMP_RADIUS, stompOf, stompWindupOf, moveLasts, moveSpecFor, swingMs, tooLowFor, treesOf, walksInAtAnyLevel, type PlainsMap, type QuestId, type QuestMark, type QuestState, type Signpost } from "@shared/plains";
 import type { MapBox } from "@shared/plainsLayout";
 import { castCooldownOf, castLevelOf, castName, chargeGrowth, isChargeSkill, isHavenSkill, isJobSkillId, jobOf, jobRadius, jobSkillsWaiting, jobSkillLevel, jobSlotsOf, classLearnedOf, stormWall, type CastSkill } from "@shared/plainsJobs";
 import { slotsFor } from "@shared/plainsHud";
@@ -1810,7 +1810,8 @@ const FieldButterflies = ({ frames, size, bottomClear, flat, calm }: { frames: F
 };
 
 const LiveMoves = ({ frames, flat, map }: { frames: Frames<FieldView>; flat: PlainsCamera; map: PlainsMap }) => {
-  const moving = useFrame(frames, (view) => view !== null && view.monsters.some((m) => m.move));
+  // A bat's last heal still fades out after its burst ends and its move is gone (CodeRabbit on #984).
+  const moving = useFrame(frames, (view) => view !== null && view.monsters.some((m) => m.move || m.drained));
   return moving ? <LiveMovesNow frames={frames} flat={flat} map={map} /> : null;
 };
 
@@ -1823,7 +1824,7 @@ const LiveMovesNow = ({ frames, flat, map }: { frames: Frames<FieldView>; flat: 
       <View pointerEvents="none" style={[styles.origin, { zIndex: GROUND_DEPTH + 2 }]}>
         {view.monsters.map((m) => (m.move ? <MoveMark key={`mark${m.id}`} cam={flat} map={map} kind={m.kind} move={m.move} now={now} owner={m.id} /> : null))}
       </View>
-      {view.monsters.map((m) => (m.drained ? <Drained key={`drain${m.id}`} view={view} cam={flat} monster={m} drained={m.drained} now={now} /> : null))}
+      {view.monsters.map((m) => (m.drained ? <Drained key={`drain${m.id}`} view={view} cam={flat} monster={m} drained={m.drained} now={now} shownAt={view.shownAt} /> : null))}
       {view.monsters.map((m) => (m.move ? <MoveShot key={`shot${m.id}`} cam={flat} map={map} kind={m.kind} move={m.move} now={now} /> : null))}
     </>
   );
@@ -1833,8 +1834,9 @@ const LiveMovesNow = ({ frames, flat, map }: { frames: Frames<FieldView>; flat: 
  * What the bat's bites drained (Fable on #984: a heal nobody sees isn't an attack): a red thread from each fighter it
  * bit to it, and the HP it got back over it in green, fading out DRAIN_SHOWN_MS after its last bite.
  */
-const Drained = ({ view, cam, monster, drained, now }: { view: FieldView; cam: PlainsCamera; monster: SeenMonster; drained: NonNullable<SeenMonster["drained"]>; now: number }) => {
-  const t = (now - drained.at) / DRAIN_SHOWN_MS;
+const Drained = ({ view, cam, monster, drained, now, shownAt }: { view: FieldView; cam: PlainsCamera; monster: SeenMonster; drained: NonNullable<SeenMonster["drained"]>; now: number; shownAt: number }) => {
+  // `drained.at` is in the room's time, not shifted for playout like a move's: age it on the room's time shown now.
+  const t = (shownAt - drained.at) / DRAIN_SHOWN_MS;
   if (t < 0 || t >= 1) return null;
   const bat = cam.project([monster.x, 0.55 + hawkHeight(monster, now), monster.z]);
   return (
@@ -2145,7 +2147,7 @@ const monsterLook = (k: number, view: FieldView | null, id: number) => {
   const throwing = clock !== null && clock.kind === "throw" && (clock.windup < 1 || clock.flown * clock.flightMs < THROW_FOLLOW_MS);
   const right = !facesCamera(monster.kind) && (throwing && monster.move ? moveAim(monster.move).x > monster.move.from.x : Math.sin(monster.heading) > 0);
   const flying = flightOf(monster.kind) !== undefined && hawkHeight(monster, tick) > 0;
-  const moveSpec = monster.move ? moveSpecOf(monster.kind, monster.move.kind) : undefined;
+  const moveSpec = monster.move ? moveSpecFor(monster.kind, monster.move) : undefined;
   const charging = monster.move !== null && monster.move !== undefined && monster.move.kind === "charge" && moveSpec !== undefined && tick < monster.move.at + moveLasts(moveSpec, monster.move);
   const dust = charging && monster.move ? (tick - monster.move.at) % STOMP_DUST_MS : null;
   // A Pinning Shot's pin: how long it has held (from the pin itself, not the latest hit), stepped as the art is, until it lets go.
