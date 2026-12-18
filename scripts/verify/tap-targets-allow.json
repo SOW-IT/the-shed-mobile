@@ -1,17 +1,5 @@
 [
   {
-    "role": "button",
-    "label": "Back to the games",
-    "routes": ["/games/shooter", "/games/runner", "/games/glider", "/games/runner?preview=double", "/games/runner?preview=tall", "/games/runner?preview=wide", "/games/runner?preview=hang", "/games/glider?preview=dive", "/games/glider?preview=launch", "/games/glider?preview=high", "/games/glider?preview=world", "/games/glider?preview=world3", "/games/glider?preview=world6", "/games/glider?preview=night", "/games/slicer", "/games/slicer?preview=start", "/games/slicer?preview=midwave", "/games/slicer?preview=combo", "/games/slicer?preview=hazard", "/games/slicer?preview=late", "/games/slicer?preview=over"],
-    "reason": "TODO: these games scale their whole frame, bar included, to fit the screen, so the back button's 44pt box shrinks with it on a phone. Lay the bar out outside the scaled frame."
-  },
-  {
-    "role": "button",
-    "label": "Open the leaderboard",
-    "routes": ["/games/shooter", "/games/runner", "/games/glider", "/games/runner?preview=double", "/games/runner?preview=tall", "/games/runner?preview=wide", "/games/runner?preview=hang", "/games/glider?preview=dive", "/games/glider?preview=launch", "/games/glider?preview=high", "/games/glider?preview=world", "/games/glider?preview=world3", "/games/glider?preview=world6", "/games/glider?preview=night", "/games/slicer", "/games/slicer?preview=start", "/games/slicer?preview=midwave", "/games/slicer?preview=combo", "/games/slicer?preview=hazard", "/games/slicer?preview=late", "/games/slicer?preview=over"],
-    "reason": "TODO: the trophy sits in the same bar as Back to the games, scaled with the game's whole frame to fit the screen, so its 44pt box shrinks the same way. Lay the bar out outside the scaled frame."
-  },
-  {
     "pattern": "^character-(mine|sij|original)$",
     "reason": "TODO: the game character picker's choices are 37pt wide."
   },
@@ -19,10 +7,6 @@
     "pattern": "^cafe-square-\\d+$",
     "routes": ["/games/cafe?preview=reversi", "/games/cafe?preview=reversi-pass", "/games/cafe?preview=reversi-end"],
     "reason": "Reversi's 64 squares can't each be 44pt on a phone (27pt on an iPhone SE). The board is one touch surface: a finger aims with a ghost disc and the discs it would turn, and the move is placed on lift, as in Five in a Row."
-  },
-  {
-    "pattern": "^(games-open-leaderboard|cafe-local-name-[ab])$",
-    "reason": "TODO: the games menu's Leaderboard button (36pt, 30pt in the World's arcade) and the Cafe's player names (18pt)."
   },
   {
     "pattern": "^world-",
