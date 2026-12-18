@@ -4,7 +4,8 @@
 // with its 3-2-1 count, a tap on the right half for got it and the left
 // arrow for a pass, the summary with the words and the scores, the next
 // player's round, the leave question (Stay, then Leave back to the setup
-// with the scores kept), and Guess! in the offline games. On a phone held
+// with the scores kept), the word library (a deck's words, a search, a deck
+// of your own made and played), and Guess! in the offline games. On a phone held
 // upright the round is drawn sideways.
 import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
@@ -154,7 +155,63 @@ await run("play", { viewport: { width: 430, height: 900 } }, async (page) => {
   await expect(page, "Leave from the setup goes to the Games list", shows(id(page, "games-open-guess"), 20_000));
 });
 
-await run("sideways", { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }, async (page) => {
+await run("library", { viewport: { width: 430, height: 900 } }, async (page) => {
+  // The word library, from the setup: a built-in deck's words, a search
+  // across decks, then a deck of your own, made, filled and played.
+  await page.goto(`${BASE}/games/guess?seconds=12`);
+  await id(page, "guess-setup").waitFor();
+  await expect(page, "the setup has the new decks", shows(id(page, "guess-deck-sports")));
+  await id(page, "guess-library").click();
+  await expect(page, "See the words opens the library", shows(id(page, "guess-library-screen")));
+  await expect(page, "signed out, the library says to sign in for shared decks", shows(page.getByText("Sign in to see the decks other people share.")));
+  await page.screenshot({ path: `${OUT}/guess-library.png`, fullPage: true });
+
+  await id(page, "guess-library-deck-sports").click();
+  await expect(page, "Sports opens on its words", shows(id(page, "guess-deck-words")));
+  await expect(page, "Sports lists its 60 words", Promise.resolve((await page.getByTestId("guess-deck-word").count()) === 60));
+  await expect(page, "Figure skating is in Sports", shows(page.getByText("Figure skating", { exact: true })));
+  await page.screenshot({ path: `${OUT}/guess-library-sports.png`, fullPage: true });
+  await page.getByRole("button", { name: "Go back", exact: true }).last().click();
+
+  await page.getByPlaceholder("Find a word in any deck").fill("dog");
+  await expect(page, "a search lists matches from each deck", shows(page.getByRole("button", { name: "Dog. Animals" })));
+  await expect(page, "a search finds a word inside a longer one", shows(page.getByRole("button", { name: "Hot dog. Food" })));
+  await page.screenshot({ path: `${OUT}/guess-library-search.png` });
+  await page.getByRole("button", { name: "Clear search" }).click();
+
+  // A deck of your own: too short to play at 4 words, playable at 5.
+  await id(page, "guess-library-new").click();
+  await page.waitForURL(/\/games\/guess-words\/my-/);
+  const deckId = decodeURIComponent(new URL(page.url()).pathname.split("/").pop() ?? "");
+  await id(page, "guess-deck-name").fill("Youth night");
+  await id(page, "guess-deck-name").press("Enter");
+  await id(page, "guess-deck-add-input").fill("Pastor Dan, Pastor Dan\nKaraoke; Bus ride");
+  await id(page, "guess-deck-add").click();
+  await expect(page, "a pasted list adds each word once", page.waitForFunction(() => document.querySelectorAll('[data-testid="guess-deck-word"]').length === 3).then(() => true, () => false));
+  await expect(page, "a repeat is named, not added", shows(page.getByText("Already in the deck: Pastor Dan.")));
+  await expect(page, "it says how many more words it needs", shows(page.getByText("Add 2 more words to play this deck.")));
+  await id(page, "guess-deck-add-input").fill("Ping pong, Pizza night");
+  await id(page, "guess-deck-add").click();
+  await expect(page, "the deck has 5 words", page.waitForFunction(() => document.querySelectorAll('[data-testid="guess-deck-word"]').length === 5).then(() => true, () => false));
+  await page.screenshot({ path: `${OUT}/guess-library-my-deck.png`, fullPage: true });
+
+  // Back on the setup, the deck is a tile; picked, a turn draws from it.
+  await page.getByRole("button", { name: "Go back", exact: true }).last().click();
+  await expect(page, "your deck is in the library", shows(page.getByRole("button", { name: "Youth night. Yours: 5 words" })));
+  await page.getByRole("button", { name: "Go back", exact: true }).last().click();
+  await expect(page, "back again is the setup", shows(id(page, "guess-setup")));
+  await id(page, `guess-deck-${deckId}`).click();
+  await expect(page, "your deck is picked", shows(page.getByRole("radio", { name: /^Youth night\./, checked: true })));
+  await page.screenshot({ path: `${OUT}/guess-setup-my-deck.png`, fullPage: true });
+  await id(page, "guess-start").click();
+  await expect(page, "a word comes up", shows(id(page, "guess-word"), 10_000));
+  // A long word is drawn on two lines.
+  const word = (await text(page, "guess-word")).replace(/\s+/g, " ");
+  await expect(page, "the word is from your deck", Promise.resolve(["Pastor Dan", "Karaoke", "Bus ride", "Ping pong", "Pizza night"].includes(word)));
+  await page.screenshot({ path: `${OUT}/guess-my-deck-word.png` });
+});
+
+await run("sideways",{ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }, async (page) => {
   // A phone browser held upright: the round is drawn turned: laid out wider than
   // it is tall, and taller than wide on screen. Either alone holds for a round that isn't turned.
   await page.goto(`${BASE}/games/guess?preview=play`);
@@ -226,7 +283,7 @@ for (const error of pageErrors) failures.push(`page error: ${error}`);
 for (const failure of failures) console.log(`✘ ${failure}`);
 console.log(
   failures.length === 0
-    ? "Guess!: the card opens it; players are renamed, added and taken off; a deck is picked; a round counts 3-2-1, a tap scores, an arrow passes, the summary lists both and the scores; the next player plays; leaving asks; it's drawn sideways on an upright phone and plays offline."
+    ? "Guess!: the card opens it; players are renamed, added and taken off; a deck is picked; a round counts 3-2-1, a tap scores, an arrow passes, the summary lists both and the scores; the next player plays; leaving asks; the word library lists a deck's words, searches every deck, and makes a deck of your own that a turn plays; it's drawn sideways on an upright phone and plays offline."
     : `${failures.length} check(s) failed.`
 );
 process.exit(failures.length === 0 ? 0 : 1);

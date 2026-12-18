@@ -24,9 +24,13 @@ import {
   wordCount,
   wordsUp,
 } from "@/lib/games/guess";
-import { GUESS_DECKS, guessDeck, type GuessDeckId, isGuessDeckId } from "@/lib/games/guessDecks";
+import { GUESS_DECKS, guessDeck } from "@/lib/games/guessDecks";
+import { useAddedDecks, useMyDecks } from "@/lib/games/guessDeckStore";
+import { type DeckChoice, deckChoices, playableChoice } from "@/lib/games/guessLibrary";
+import { useSharedDeckSync } from "./useSharedDeckSync";
 import { newSeed } from "@/lib/games/random";
 import { fonts, typography, useAppTheme } from "@/theme";
+import { useRouter } from "expo-router";
 import { useMemo, useState, useSyncExternalStore } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -47,10 +51,11 @@ const namesStore = storedValue<string[]>({
   serialize: (names) => JSON.stringify(names),
 });
 
-const deckStore = storedValue<GuessDeckId>({
+// A built-in deck's id, or one of your own (guessLibrary): one that's gone plays the first deck.
+const deckStore = storedValue<string>({
   key: "guessDeck",
   initial: GUESS_DECKS[0].id,
-  restore: (saved) => (isGuessDeckId(saved) ? saved : null),
+  restore: (saved) => (saved.length > 0 ? saved : null),
   serialize: (id) => id,
 });
 
@@ -103,6 +108,10 @@ export const GuessGame = ({
 }) => {
   const [names, setNames] = useStored(namesStore);
   const [deckId, setDeckId] = useStored(deckStore);
+  const [myDecks] = useMyDecks();
+  const [addedDecks] = useAddedDecks();
+  const choices = useMemo(() => deckChoices(myDecks, addedDecks), [myDecks, addedDecks]);
+  const deck = playableChoice(deckId, choices);
   const [sound, setSound] = useStored(partySoundStore);
   // The saved names until this sitting changes them or plays a turn: on a cold
   // launch they arrive a moment after the first render.
@@ -143,13 +152,13 @@ export const GuessGame = ({
   const begin = (player: number) => {
     setPlayers(players);
     setTurn(player);
-    setStage({ kind: "round", round: startRound(guessDeck(deckId).words, used[deckId] ?? [], newSeed()), clock: startClock(Date.now()), flash: null });
+    setStage({ kind: "round", round: startRound(deck.words, used[deck.id] ?? [], newSeed()), clock: startClock(Date.now()), flash: null });
   };
 
   // Words people have seen don't come up again this sitting, even when the turn is left.
   const retire = (round: RoundStage) => {
     const up = wordsUp(round, Date.now(), seconds);
-    setUsed((current) => ({ ...current, [deckId]: [...(current[deckId] ?? []), ...up] }));
+    setUsed((current) => ({ ...current, [deck.id]: [...(current[deck.id] ?? []), ...up] }));
   };
 
   const finish = (ended: RoundStage) => {
@@ -203,7 +212,8 @@ export const GuessGame = ({
         <Setup
           players={players}
           turn={turn}
-          deckId={deckId}
+          choices={choices}
+          deckId={deck.id}
           sound={sound}
           onPlayers={changePlayers}
           onRemove={removeAt}
@@ -234,6 +244,7 @@ export const GuessGame = ({
 const Setup = ({
   players,
   turn,
+  choices,
   deckId,
   sound,
   onPlayers,
@@ -246,12 +257,13 @@ const Setup = ({
 }: {
   players: GuessPlayer[];
   turn: number;
-  deckId: GuessDeckId;
+  choices: readonly DeckChoice[];
+  deckId: string;
   sound: boolean;
   onPlayers: (players: GuessPlayer[]) => void;
   onRemove: (index: number) => void;
   onTurn: (turn: number) => void;
-  onDeck: (id: GuessDeckId) => void;
+  onDeck: (id: string) => void;
   onSound: (on: boolean) => void;
   onStart: () => void;
   onBack: () => void;
@@ -259,6 +271,9 @@ const Setup = ({
   const t = useAppTheme();
   const up = players[turn]?.name ?? players[0]?.name ?? "";
   const insets = useSafeAreaInsets();
+  const router = useRouter();
+  // Shared decks you added, and your own public ones, brought up to date while online.
+  useSharedDeckSync();
   return (
     <Screen
       title="Guess!"
@@ -331,19 +346,23 @@ const Setup = ({
           Deck
         </Text>
         <View style={styles.decks} accessibilityRole="radiogroup">
-          {GUESS_DECKS.map((deck) => {
+          {choices.map((deck) => {
             const on = deck.id === deckId;
             return (
               <Pressable
                 key={deck.id}
                 onPress={() => onDeck(deck.id)}
+                disabled={!deck.playable}
                 accessibilityRole="radio"
                 aria-checked={on}
+                aria-disabled={!deck.playable}
                 accessibilityLabel={`${deck.title}. ${deck.blurb}`}
                 testID={`guess-deck-${deck.id}`}
                 style={({ pressed }) => [
                   styles.deck,
                   { backgroundColor: on ? c.pick : t.card, borderColor: on ? c.pick : t.border },
+                  deck.kind !== "built-in" && !on && styles.deckOwn,
+                  !deck.playable && styles.deckShort,
                   pressed && !on && styles.pressed,
                 ]}
               >
@@ -357,6 +376,15 @@ const Setup = ({
             );
           })}
         </View>
+        <Pressable
+          onPress={() => router.push("/games/guess-words")}
+          accessibilityRole="button"
+          testID="guess-library"
+          style={({ pressed }) => [styles.addRow, { borderColor: t.border }, pressed && styles.pressed]}
+        >
+          <Ionicons name="book-outline" size={20} color={t.primary} />
+          <Text style={[styles.addText, { color: t.primary }]}>See the words, or make your own deck</Text>
+        </Pressable>
 
         {/* The whole row is the switch: a big target, and the knob is drawn. */}
         <Pressable
@@ -538,6 +566,8 @@ const styles = StyleSheet.create({
   deck: { flexGrow: 1, flexBasis: "45%", minHeight: 72, gap: 2, padding: 12, borderRadius: 16, borderWidth: 1.5 },
   deckTitle: { fontFamily: fonts.display, fontSize: 16 },
   deckBlurb: { fontSize: 12.5, fontWeight: "600" },
+  deckOwn: { borderStyle: "dashed" },
+  deckShort: { opacity: 0.55 },
   soundRow: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 52, paddingHorizontal: 14, borderRadius: 16, borderWidth: 1 },
   track: { width: 46, height: 28, borderRadius: 14, padding: 3, justifyContent: "center" },
   knob: { width: 22, height: 22, borderRadius: 11 },

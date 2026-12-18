@@ -608,12 +608,17 @@
       ],
       "files": [
         "assets/games/guess/**",
+        "convex/guessDecks.ts",
+        "shared/guessWords.ts",
+        "src/app/games/guess-words/**",
         "src/app/games/guess.tsx",
-        "src/components/games/{GuessGame.tsx,GuessRound.tsx,useGuessTilt.ts,guessColours.ts,partyFeel.ts}",
-        "src/lib/games/{guess,guessDecks,partyPlayers}.ts"
+        "src/components/games/{GuessGame.tsx,GuessRound.tsx,GuessLibrary.tsx,GuessDeckPage.tsx,useSharedDeckSync.ts,useGuessTilt.ts,guessColours.ts,partyFeel.ts}",
+        "src/lib/games/{guess,guessDecks,guessLibrary,guessDeckStore,partyPlayers}.ts"
       ],
       "routes": [
         "/games/guess",
+        "/games/guess-words",
+        "/games/guess-words/sports",
         "/games/guess?preview=got",
         "/games/guess?preview=play",
         "/games/guess?preview=summary"

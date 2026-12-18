@@ -1,0 +1,228 @@
+import Ionicons from "@expo/vector-icons/Ionicons";
+import { useQuery } from "convex/react";
+import { type Href, useRouter } from "expo-router";
+import { useMemo, useState } from "react";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import { MY_DECKS_MAX } from "@shared/guessWords";
+import { Screen, SearchField } from "@/components/ui";
+import { useDebouncedValue } from "@/hooks/useDebouncedValue";
+import { useSignedOut } from "@/hooks/useSignedOut";
+import { backOr } from "@/lib/goBack";
+import { currentMyDecks, setMyDecks, useAddedDecks, useMyDecks } from "@/lib/games/guessDeckStore";
+import { addedDeckId, canMakeDeck, deckChoices, type DeckChoice, newDeckName, newMyDeckId, searchWords, wordCountLabel } from "@/lib/games/guessLibrary";
+import { fonts, typography, useAppTheme } from "@/theme";
+import { api } from "../../../convex/_generated/api";
+
+const deckHref = (id: string): Href => ({ pathname: "/games/guess-words/[deck]", params: { deck: id } });
+
+/**
+ * Guess!'s word library: every deck and its words, opened from the setup
+ * screen only, so it can't give a turn's words away. Your own decks are
+ * made and changed here; shared decks are found and added here.
+ */
+export const GuessLibrary = () => {
+  const t = useAppTheme();
+  const router = useRouter();
+  const signedOut = useSignedOut();
+  const [mine] = useMyDecks();
+  const [added] = useAddedDecks();
+  const [term, setTerm] = useState("");
+  const settled = useDebouncedValue(term.trim(), 250);
+  const choices = useMemo(() => deckChoices(mine, added), [mine, added]);
+  const viewer = useQuery(api.guessDecks.viewer, signedOut ? "skip" : {});
+  const shared = useQuery(api.guessDecks.listShared, signedOut ? "skip" : {});
+  const reported = useQuery(api.guessDecks.reported, viewer?.isAdmin ? {} : "skip");
+  const sharedMatches = useQuery(api.guessDecks.search, signedOut || settled.length < 2 ? "skip" : { term: settled });
+  const matches = useMemo(() => searchWords(settled, choices), [settled, choices]);
+
+  const makeDeck = () => {
+    const now = currentMyDecks();
+    if (!canMakeDeck(now)) return;
+    const deck = { id: newMyDeckId(), name: newDeckName(now), words: [] };
+    setMyDecks([...now, deck]);
+    router.push(deckHref(deck.id));
+  };
+
+  const addedIds = new Set(added.map((deck) => deck.publicId));
+  const mineIds = new Set(mine.flatMap((deck) => (deck.publicId ? [deck.publicId] : [])));
+  const others = (shared ?? []).filter((deck) => !deck.mine && !mineIds.has(deck.id));
+  const builtIn = choices.filter((choice) => choice.kind === "built-in");
+  const own = choices.filter((choice) => choice.kind === "mine");
+  const searching = settled.length > 0;
+
+  return (
+    <Screen title="Guess! words" onBack={() => backOr(router, "/games/guess")} maxWidth={560}>
+      <View style={styles.page} testID="guess-library-screen">
+        <SearchField value={term} onChangeText={setTerm} placeholder="Find a word in any deck" />
+        {searching ? (
+          <View style={styles.list} testID="guess-library-results">
+            {matches.length === 0 && (sharedMatches ?? []).length === 0 ? (
+              <Text style={[typography.body, { color: t.muted }]}>No deck has a word like that.</Text>
+            ) : null}
+            {matches.map((match, i) => (
+              <Row
+                key={`${match.deckId}:${match.word}`}
+                title={match.word}
+                detail={match.deckTitle}
+                onPress={() => router.push(deckHref(match.deckId))}
+                testID={`guess-library-match-${i}`}
+              />
+            ))}
+            {(sharedMatches ?? [])
+              .filter((deck) => !addedIds.has(deck.id) && !deck.mine)
+              .flatMap((deck) =>
+                deck.words.map((word) => (
+                  <Row
+                    key={`shared:${deck.id}:${word}`}
+                    title={word}
+                    detail={`In ${deck.name}, shared by ${deck.ownerName}`}
+                    onPress={() => router.push(deckHref(addedDeckId(deck.id)))}
+                  />
+                ))
+              )}
+          </View>
+        ) : (
+          <>
+            <Section title="Decks">
+              {builtIn.map((choice) => (
+                <DeckRow key={choice.id} choice={choice} onPress={() => router.push(deckHref(choice.id))} />
+              ))}
+            </Section>
+
+            <Section title="Your decks">
+              {own.length === 0 ? (
+                <Text style={[typography.body, { color: t.muted }]}>
+                  Make a deck of your own words. It&apos;s kept on this phone{viewer?.canPublish ? ", and you can share it with everyone" : ""}.
+                </Text>
+              ) : null}
+              {own.map((choice) => (
+                <DeckRow key={choice.id} choice={choice} onPress={() => router.push(deckHref(choice.id))} />
+              ))}
+              {canMakeDeck(mine) ? (
+                <Pressable
+                  onPress={makeDeck}
+                  accessibilityRole="button"
+                  testID="guess-library-new"
+                  style={({ pressed }) => [styles.newRow, { borderColor: t.border }, pressed && styles.pressed]}
+                >
+                  <Ionicons name="add" size={20} color={t.primary} />
+                  <Text style={[styles.newText, { color: t.primary }]}>New deck</Text>
+                </Pressable>
+              ) : (
+                <Text style={[typography.caption, { color: t.muted }]}>You have {MY_DECKS_MAX} decks, the most a phone keeps. Delete one to make another.</Text>
+              )}
+            </Section>
+
+            {viewer?.isAdmin && (reported ?? []).length > 0 ? (
+              <Section title="Reported">
+                {(reported ?? []).map((deck) => (
+                  <Row
+                    key={deck.id}
+                    title={deck.name}
+                    detail={`Shared by ${deck.ownerName}`}
+                    note={`${deck.hidden ? "Hidden" : "Still showing"}, ${deck.reportCount} ${deck.reportCount === 1 ? "report" : "reports"}`}
+                    onPress={() => router.push(deckHref(addedDeckId(deck.id)))}
+                    testID={`guess-library-reported-${deck.id}`}
+                  />
+                ))}
+              </Section>
+            ) : null}
+
+            <Section title="Shared decks">
+              {signedOut ? (
+                <Text style={[typography.body, { color: t.muted }]}>Sign in to see the decks other people share.</Text>
+              ) : shared === undefined ? null : others.length === 0 ? (
+                <Text style={[typography.body, { color: t.muted }]}>Nobody has shared a deck yet.</Text>
+              ) : (
+                others.map((deck) => (
+                  <Row
+                    key={deck.id}
+                    title={deck.name}
+                    detail={`Shared by ${deck.ownerName}`}
+                    note={wordCountLabel(deck.wordCount)}
+                    badge={addedIds.has(deck.id) ? "Added" : undefined}
+                    onPress={() => router.push(deckHref(addedDeckId(deck.id)))}
+                    testID={`guess-library-shared-${deck.id}`}
+                  />
+                ))
+              )}
+            </Section>
+          </>
+        )}
+      </View>
+    </Screen>
+  );
+};
+
+const Section = ({ title, children }: { title: string; children: React.ReactNode }) => {
+  const t = useAppTheme();
+  return (
+    <View style={styles.list}>
+      <Text style={[typography.section, { color: t.text }]} accessibilityRole="header">
+        {title}
+      </Text>
+      {children}
+    </View>
+  );
+};
+
+const DeckRow = ({ choice, onPress }: { choice: DeckChoice; onPress: () => void }) => (
+  <Row
+    title={choice.title}
+    detail={choice.blurb}
+    note={choice.kind === "built-in" ? wordCountLabel(choice.words.length) : undefined}
+    onPress={onPress}
+    testID={`guess-library-deck-${choice.id}`}
+  />
+);
+
+const Row = ({
+  title,
+  detail,
+  note,
+  badge,
+  onPress,
+  testID,
+}: {
+  title: string;
+  detail: string;
+  /** A second line under the detail. */
+  note?: string;
+  badge?: string;
+  onPress: () => void;
+  testID?: string;
+}) => {
+  const t = useAppTheme();
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={[title, detail, note].filter(Boolean).join(". ")}
+      testID={testID}
+      style={({ pressed }) => [styles.row, { backgroundColor: t.card, borderColor: t.border }, pressed && styles.pressed]}
+    >
+      <View style={styles.rowText}>
+        <Text style={[styles.rowTitle, { color: t.text }]} numberOfLines={1}>
+          {title}
+        </Text>
+        <Text style={[typography.caption, { color: t.muted }]} numberOfLines={2}>
+          {detail}
+        </Text>
+        {note ? <Text style={[typography.caption, { color: t.muted }]}>{note}</Text> : null}
+      </View>
+      {badge ? <Text style={[typography.caption, { color: t.primary }]}>{badge}</Text> : null}
+      <Ionicons name="chevron-forward" size={18} color={t.faint} />
+    </Pressable>
+  );
+};
+
+const styles = StyleSheet.create({
+  pressed: { opacity: 0.75 },
+  page: { gap: 18, paddingBottom: 24 },
+  list: { gap: 8 },
+  row: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 56, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 16, borderWidth: 1 },
+  rowText: { flex: 1, gap: 2 },
+  rowTitle: { fontFamily: fonts.display, fontSize: 16 },
+  newRow: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, minHeight: 48, borderRadius: 16, borderWidth: 1.5, borderStyle: "dashed" },
+  newText: { fontFamily: fonts.display, fontSize: 15 },
+});

@@ -10,9 +10,10 @@ onFlowComplete:
   - setOrientation: PORTRAIT
 ---
 # Guess! on the iPhone: the row in the Games list's Party games opens the
-# setup, Start turns the phone to landscape for the word, a tap on the right
-# half is got it (the green flash), and the turn's close button and the
-# setup's back button ask before leaving. The simulator has no
+# setup, the word library opens from it and shows a deck's words, Start
+# turns the phone to landscape for the word, a tap on the right half is got
+# it (the green flash), and the turn's close button and the setup's back
+# button ask before leaving. The simulator has no
 # accelerometer, so tilt is the phone's to try; the unit tests cover its
 # reading.
 - openLink: "theshedmobile://games"
@@ -43,6 +44,38 @@ onFlowComplete:
       id: guess-setup
     timeout: 20000
 - takeScreenshot: "${OUT}/check-guess-setup"
+# The word library, under the decks: Animals' words A-Z, then back to the
+# setup the way a player goes, for the round below.
+- scrollUntilVisible:
+    element:
+      id: guess-library
+    direction: DOWN
+    visibilityPercentage: 100
+- tapOn:
+    id: guess-library
+- extendedWaitUntil:
+    visible:
+      id: guess-library-screen
+    timeout: 10000
+- takeScreenshot: "${OUT}/check-guess-library"
+- tapOn:
+    id: guess-library-deck-animals
+- extendedWaitUntil:
+    visible:
+      id: guess-deck-words
+    timeout: 10000
+- assertVisible: "Ant"
+- takeScreenshot: "${OUT}/check-guess-library-animals"
+- tapOn: "Go back"
+- extendedWaitUntil:
+    visible:
+      id: guess-library-screen
+    timeout: 10000
+- tapOn: "Go back"
+- extendedWaitUntil:
+    visible:
+      id: guess-setup
+    timeout: 10000
 - tapOn:
     id: guess-start
 - setOrientation: LANDSCAPE_LEFT
