@@ -1,5 +1,6 @@
-// Guess! public decks: decks Leaders share with everyone signed in. Private
-// decks stay on the phone and never come here. Anyone signed in can report a
+// Guess! public decks: decks Leaders share with everyone, signed-out phones
+// included (Daniel, 19 Dec 2026: "everyone can see"). Private decks stay on
+// the phone and never come here. Anyone signed in can report a
 // public deck; REPORTS_TO_HIDE reports from different people hide it until an
 // admin takes it down or puts it back.
 import { ConvexError, v } from "convex/values";
@@ -87,12 +88,11 @@ export const viewer = query({
   },
 });
 
-/** Everyone's public decks, newest first: names and counts, not words. */
+/** Everyone's public decks, newest first: names and counts, not words. Signed out too. */
 export const listShared = query({
   args: {},
   handler: async (ctx) => {
     const email = await optionalEmail(ctx);
-    if (!email) return [];
     const decks = await ctx.db
       .query("guessDecks")
       .withIndex("by_status", (q) => q.eq("status", "public"))
@@ -108,7 +108,11 @@ export const listShared = query({
   },
 });
 
-const seenBy = (deck: Doc<"guessDecks">, email: string, admin: boolean) => deck.status === "public" || deck.ownerEmail === email || admin;
+type Access = Awaited<ReturnType<typeof access>>;
+
+/** Public decks are everyone's to see; a hidden or taken-down one only its owner's and admins'. */
+const seenBy = (deck: Doc<"guessDecks">, me: Access, { admins = true } = {}) =>
+  deck.status === "public" || (me !== null && (deck.ownerEmail === me.email || (admins && me.admin)));
 
 /** One shared deck with its words, for its library page. Null when it's gone or hidden from you. */
 export const deck = query({
@@ -116,11 +120,11 @@ export const deck = query({
   handler: async (ctx, { id }) => {
     const me = await access(ctx);
     const deckId = ctx.db.normalizeId("guessDecks", id);
-    if (!me || !deckId) return null;
+    if (!deckId) return null;
     const found = await ctx.db.get("guessDecks", deckId);
-    if (!found || !seenBy(found, me.email, me.admin)) return null;
+    if (!found || !seenBy(found, me)) return null;
     const words = await wordsRow(ctx, deckId);
-    const reported = found.reportCount > 0 && me.admin;
+    const reported = found.reportCount > 0 && me?.admin === true;
     const reasons = reported
       ? (
           await ctx.db
@@ -129,17 +133,19 @@ export const deck = query({
             .take(10)
         ).map((report) => report.reason)
       : [];
-    const myReport = await ctx.db
-      .query("guessDeckReports")
-      .withIndex("by_deckId_and_reporterEmail", (q) => q.eq("deckId", deckId).eq("reporterEmail", me.email))
-      .unique();
+    const myReport = me
+      ? await ctx.db
+          .query("guessDeckReports")
+          .withIndex("by_deckId_and_reporterEmail", (q) => q.eq("deckId", deckId).eq("reporterEmail", me.email))
+          .unique()
+      : null;
     return {
       id: found._id,
       name: found.name,
       ownerName: found.ownerName,
       words: words?.words ?? [],
       status: found.status,
-      mine: found.ownerEmail === me.email,
+      mine: found.ownerEmail === me?.email,
       reported: myReport !== null,
       reasons,
     };
@@ -155,12 +161,11 @@ export const decksByIds = query({
   args: { ids: v.array(v.string()) },
   handler: async (ctx, { ids }) => {
     const me = await access(ctx);
-    if (!me) return [];
     return await Promise.all(
       ids.slice(0, BY_IDS_MAX).map(async (id) => {
         const deckId = ctx.db.normalizeId("guessDecks", id);
         const found = deckId ? await ctx.db.get("guessDecks", deckId) : null;
-        if (!found || !seenBy(found, me.email, false)) return { id, live: false as const };
+        if (!found || !seenBy(found, me, { admins: false })) return { id, live: false as const };
         const words = await wordsRow(ctx, found._id);
         return {
           id,
@@ -175,13 +180,13 @@ export const decksByIds = query({
   },
 });
 
-/** Public decks with a word like `term`: each with up to 5 of its matching words. */
+/** Public decks with a word like `term`: each with up to 5 of its matching words. Signed out too. */
 export const search = query({
   args: { term: v.string() },
   handler: async (ctx, { term }) => {
     const email = await optionalEmail(ctx);
     const needle = wordKey(term);
-    if (!email || needle.length < 2) return [];
+    if (needle.length < 2) return [];
     const rows = await ctx.db
       .query("guessDeckWords")
       .withSearchIndex("search_text", (q) => q.search("text", needle).eq("status", "public"))

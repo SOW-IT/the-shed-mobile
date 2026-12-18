@@ -1,18 +1,17 @@
 import { useQuery } from "convex/react";
 import { useEffect, useMemo } from "react";
 import { api } from "../../../convex/_generated/api";
-import { useSignedOut } from "@/hooks/useSignedOut";
 import { currentAddedDecks, currentMyDecks, setAddedDecks, setMyDecks, useAddedDecks, useMyDecks } from "@/lib/games/guessDeckStore";
 import { syncedAddedDecks, syncedMyDecks } from "@/lib/games/guessLibrary";
 
 /**
- * Brings the phone's copies of shared decks up to date while it's signed in
- * and online: the ones you added from other people (a deck that's gone or
+ * Brings the phone's copies of shared decks up to date while it's online,
+ * signed in or not: the ones you added from other people (a deck that's gone or
  * hidden leaves your setup) and your own public ones (their state, such as
- * hidden after reports). Offline, or signed out, the copies play as they are.
+ * hidden after reports; signed out, the server can't tell they're yours).
+ * Offline, the copies play as they are.
  */
 export const useSharedDeckSync = (): void => {
-  const signedOut = useSignedOut();
   const [mine] = useMyDecks();
   const [added] = useAddedDecks();
   const ids = useMemo(
@@ -21,7 +20,7 @@ export const useSharedDeckSync = (): void => {
   );
   const key = ids.join(",");
   const stableIds = useMemo(() => (key ? key.split(",") : []), [key]);
-  const found = useQuery(api.guessDecks.decksByIds, signedOut || stableIds.length === 0 ? "skip" : { ids: stableIds });
+  const found = useQuery(api.guessDecks.decksByIds, stableIds.length === 0 ? "skip" : { ids: stableIds });
   useEffect(() => {
     if (!found) return;
     const nextAdded = syncedAddedDecks(currentAddedDecks(), found);

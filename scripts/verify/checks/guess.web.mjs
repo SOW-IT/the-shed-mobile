@@ -163,7 +163,8 @@ await run("library", { viewport: { width: 430, height: 900 } }, async (page) => 
   await expect(page, "the setup has the new decks", shows(id(page, "guess-deck-sports")));
   await id(page, "guess-library").click();
   await expect(page, "See the words opens the library", shows(id(page, "guess-library-screen")));
-  await expect(page, "signed out, the library says to sign in for shared decks", shows(page.getByText("Sign in to see the decks other people share.")));
+  // Shared decks show signed out too; the check's backend has none yet.
+  await expect(page, "signed out, the library has a Shared decks section", shows(page.getByText("Nobody has shared a deck yet.")));
   await page.screenshot({ path: `${OUT}/guess-library.png`, fullPage: true });
 
   await id(page, "guess-library-deck-sports").click();

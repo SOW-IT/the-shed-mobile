@@ -30,9 +30,9 @@ export const GuessLibrary = () => {
   const settled = useDebouncedValue(term.trim(), 250);
   const choices = useMemo(() => deckChoices(mine, added), [mine, added]);
   const viewer = useQuery(api.guessDecks.viewer, signedOut ? "skip" : {});
-  const shared = useQuery(api.guessDecks.listShared, signedOut ? "skip" : {});
+  const shared = useQuery(api.guessDecks.listShared, {});
   const reported = useQuery(api.guessDecks.reported, viewer?.isAdmin ? {} : "skip");
-  const sharedMatches = useQuery(api.guessDecks.search, signedOut || settled.length < 2 ? "skip" : { term: settled });
+  const sharedMatches = useQuery(api.guessDecks.search, settled.length < 2 ? "skip" : { term: settled });
   const matches = useMemo(() => searchWords(settled, choices), [settled, choices]);
 
   const makeDeck = () => {
@@ -129,9 +129,7 @@ export const GuessLibrary = () => {
             ) : null}
 
             <Section title="Shared decks">
-              {signedOut ? (
-                <Text style={[typography.body, { color: t.muted }]}>Sign in to see the decks other people share.</Text>
-              ) : shared === undefined ? null : others.length === 0 ? (
+              {shared === undefined ? null : others.length === 0 ? (
                 <Text style={[typography.body, { color: t.muted }]}>Nobody has shared a deck yet.</Text>
               ) : (
                 others.map((deck) => (

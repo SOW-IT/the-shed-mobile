@@ -322,7 +322,7 @@ const SharedDeckPage = ({ publicId }: { publicId: string }) => {
   const [added] = useAddedDecks();
   const [mine] = useMyDecks();
   const kept = added.find((deck) => deck.publicId === publicId);
-  const live = useQuery(api.guessDecks.deck, signedOut ? "skip" : { id: publicId });
+  const live = useQuery(api.guessDecks.deck, { id: publicId });
   const viewer = useQuery(api.guessDecks.viewer, signedOut ? "skip" : {});
   const report = useMutation(api.guessDecks.report);
   const takeDown = useMutation(api.guessDecks.takeDown);
@@ -335,7 +335,7 @@ const SharedDeckPage = ({ publicId }: { publicId: string }) => {
   const name = live?.name ?? kept?.name;
   const ownerName = live?.ownerName ?? kept?.ownerName ?? "";
   const words = live?.words ?? kept?.words;
-  if (live === undefined && !kept && !signedOut) return <Screen title="Guess! words" onBack={() => back(router)} maxWidth={560} />;
+  if (live === undefined && !kept) return <Screen title="Guess! words" onBack={() => back(router)} maxWidth={560} />;
   if (name === undefined || words === undefined) return <Missing />;
   const gone = live === null;
 
@@ -398,9 +398,10 @@ const SharedDeckPage = ({ publicId }: { publicId: string }) => {
           ) : null}
           {gone && kept ? <ActionButton title="Remove from my decks" onPress={toggleAdded} testID="guess-deck-toggle-added" /> : null}
           {canMakeDeck(mine) ? <ActionButton title="Make a copy" onPress={copy} testID="guess-deck-copy" /> : null}
-          {!gone && live && !live.mine && !live.reported && status !== "takenDown" ? (
+          {!gone && live && !live.mine && !live.reported && status !== "takenDown" && !signedOut ? (
             <ActionButton title="Report this deck" onPress={() => setReason("")} disabled={busy} testID="guess-deck-report" />
           ) : null}
+          {!gone && live && signedOut ? <Text style={[typography.caption, { color: t.muted }]}>Sign in to report a deck.</Text> : null}
           {live?.reported ? <Text style={[typography.caption, { color: t.muted }]}>You reported this deck.</Text> : null}
           {viewer?.isAdmin && live && status !== "takenDown" ? (
             <ActionButton
