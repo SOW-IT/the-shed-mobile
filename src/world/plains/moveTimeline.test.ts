@@ -63,9 +63,13 @@ const hitTimes = (job: Job, move: MoveId, on = 0) => {
 const effectTimes = (job: Job, move: MoveId, kind: string) => previewFrame(job, move, previewLoopMs(job, move)).effects.filter((e) => e.kind === kind).map((e) => e.at);
 
 describe("the Moves card's rows", () => {
-  test("each class shows its basic attack, its three skills, then each skill's two upgrades, in the Skills card's order", () => {
-    for (const job of JOB_IDS) expect(movesOf(job)).toEqual(["basic", ...skillsOfJob(job), ...skillsOfJob(job).flatMap((id) => upgradesOf(id))]);
-    expect(everyMove).toHaveLength(40);
+  test("each class shows its basic attack, its three skills, each skill's two upgrades, then each upgrade's layer 3, in the Skills card's order", () => {
+    for (const job of JOB_IDS) {
+      const upgrades = skillsOfJob(job).flatMap((id) => upgradesOf(id));
+      expect(movesOf(job)).toEqual(["basic", ...skillsOfJob(job), ...upgrades, ...upgrades.flatMap((id) => upgradesOf(id))]);
+    }
+    expect(movesOf("mage").slice(-6)).toEqual(["clawbarrage", "pyroblast", "singularity", "shockstep", "hallowedground", "lifeward"]);
+    expect(everyMove).toHaveLength(46);
   });
 
   test("every skill and upgrade in the table has a preview, so a new row can't be added without one", () => {

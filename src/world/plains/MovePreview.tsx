@@ -1,7 +1,7 @@
 import { memo } from "react";
 import { StyleSheet, View } from "react-native";
 import { gearSeen } from "@shared/plainsGear";
-import { chargeGrowth, jobRadius, type Job } from "@shared/plainsJobs";
+import { chargeGrowth, isHavenSkill, jobRadius, type Job } from "@shared/plainsJobs";
 import { PinMark, StarAim } from "./ArcherFx";
 import { ClawShot, CritSpark, FireballShot, RainCharge, SHOT_MS, ZoneFx } from "./ClassFx";
 import { FIREBALL_BURST_MS, FIREBALL_FLIGHT_MS, isGroundZone, zoneLasts } from "./fieldEffects";
@@ -9,6 +9,7 @@ import { artClock } from "./artClock";
 import { FighterArt } from "./FighterArt";
 import { FlyingArrow } from "./FlyingArrow";
 import { SanctuaryAim } from "./MageFx";
+import { BurnFlare, FLARE_MS } from "./MageLayer3Fx";
 import { MonsterArt } from "./MonsterArt";
 import { PREVIEW_FOCUS, PREVIEW_HEIGHT, PREVIEW_K, PREVIEW_WIDTH, previewFrame, STAND_IN_LOOK, type MoveId } from "./moveTimeline";
 import { MONSTER_ART } from "./plainsArt";
@@ -56,8 +57,8 @@ export const MovePreview = memo(function MovePreview({ job, move, t }: { job: Jo
       )}
       {charging !== null && aim !== null ? (
         <View pointerEvents="none" style={[styles.origin, { zIndex: GROUND_DEPTH }]}>
-          {charged === "sanctuary" ? (
-            <SanctuaryAim cam={FLAT} at={aim} radius={jobRadius("sanctuary", 1)} now={t} />
+          {charged !== null && isHavenSkill(charged) ? (
+            <SanctuaryAim cam={FLAT} at={aim} radius={jobRadius(charged, 1)} now={t} />
           ) : charged === "fallingstar" ? (
             <StarAim cam={FLAT} at={aim} radius={jobRadius("fallingstar", 1)} now={t} />
           ) : charged === "arrowrain" || charged === "arrowstorm" ? (
@@ -87,8 +88,9 @@ export const MovePreview = memo(function MovePreview({ job, move, t }: { job: Jo
       <View pointerEvents="none" style={[styles.origin, { zIndex: TOP_DEPTH }]}>
         {effects.map((e) => {
           const age = t - e.at;
-          if (e.kind === "shot" && e.shot === "fireball" && age <= FIREBALL_FLIGHT_MS + FIREBALL_BURST_MS) return <FireballShot key={`f${e.id}`} cam={FLAT} from={e.from} to={e.to} rise={SNAIL_RISE} age={age} burst={e.burst ?? 0} />;
-          if (e.kind === "shot" && e.shot === "claw" && age <= SHOT_MS) return <ClawShot key={`c${e.id}`} cam={FLAT} to={e.to} rise={SNAIL_RISE} age={age} crossed={(e.nth ?? 0) % 2 === 1} third={(e.nth ?? 0) === 2} />;
+          if (e.kind === "shot" && e.shot === "fireball" && age <= FIREBALL_FLIGHT_MS + FIREBALL_BURST_MS) return <FireballShot key={`f${e.id}`} cam={FLAT} from={e.from} to={e.to} rise={SNAIL_RISE} age={age} burst={e.burst ?? 0} big={e.heavy === true} />;
+          if (e.kind === "shot" && e.shot === "claw" && age <= SHOT_MS) return <ClawShot key={`c${e.id}`} cam={FLAT} to={e.to} rise={SNAIL_RISE} age={age} crossed={(e.nth ?? 0) % 2 === 1} third={(e.nth ?? 0) === 2} gold={(e.nth ?? 0) === 3} />;
+          if (e.kind === "flare" && age >= 0 && age <= FLARE_MS) return <BurnFlare key={`b${e.id}`} cam={FLAT} at={e} rise={SNAIL_RISE} age={age} />;
           if (e.kind === "zone" && !isGroundZone(e.skill) && age <= zoneLasts(e.skill, e.lasts)) return <ZoneFx key={`z${e.id}`} cam={FLAT} skill={e.skill} at={e} heading={e.heading} size={e.size} lasts={e.lasts} age={age} />;
           return null;
         })}

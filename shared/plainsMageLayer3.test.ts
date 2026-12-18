@@ -183,7 +183,8 @@ describe("casting them", () => {
       target.push = null;
       const events = run(field, 1000);
       ticks.push(...ofKind(events, "hit"));
-      expect(target.push === null || target.push.left === 0, `tick ${n}`).toBe(true);
+      const pushed = target.push as { left: number } | null;
+      expect(pushed === null || pushed.left === 0, `tick ${n}`).toBe(true);
     }
     expect(ticks.map((hit) => (hit.kind === "hit" ? [hit.monster, hit.skill] : null))).toEqual([[target.id, "pyroblast"], [target.id, "pyroblast"], [target.id, "pyroblast"]]);
     expect(field.fighters.me.burning).toBeNull();

@@ -11,7 +11,7 @@ import { coinCount } from "@shared/coins";
 import { allMaxed, learnedOf, pointsLeft } from "@shared/plainsSkills";
 import { artOf, atSignpost, buried, onRoof, ROOF_HIGH, expToNext, facesCamera, galeLength, gaitLift, gaitTilt, HAWK_HIGH, hasMeadow, hasSky, hawkHeight, isBossKind, isPlainsMap, KNOCK_MS, MAX_LEVEL, maxHp, MONSTERS, PLAINS, PORTAL_STAND_MS, portalAt, questMark, questProgressText, QUESTS, recommendedLabel, settledProgress, shutGateAt, SPAWN_MS, STOMP_RADIUS, stompOf, stompWindupOf, moveLasts, moveSpecOf, swingMs, tooLowFor, treesOf, walksInAtAnyLevel, type PlainsMap, type QuestId, type QuestMark, type QuestState, type Signpost } from "@shared/plains";
 import type { MapBox } from "@shared/plainsLayout";
-import { castCooldownOf, castLevelOf, castName, chargeGrowth, isChargeSkill, isJobSkillId, jobOf, jobRadius, jobSkillsWaiting, jobSkillLevel, jobSlotsOf, classLearnedOf, type CastSkill } from "@shared/plainsJobs";
+import { castCooldownOf, castLevelOf, castName, chargeGrowth, isChargeSkill, isHavenSkill, isJobSkillId, jobOf, jobRadius, jobSkillsWaiting, jobSkillLevel, jobSlotsOf, classLearnedOf, type CastSkill } from "@shared/plainsJobs";
 import { slotsFor } from "@shared/plainsHud";
 import type { SeenFighter, SeenMonster } from "@shared/plainsRoom";
 import type { EmoteId, Look } from "@shared/world";
@@ -32,6 +32,7 @@ import { weaponLook } from "./gearLook";
 import { GEAR, gearSeen } from "@shared/plainsGear";
 import { ClawShot, CritSpark, FireballShot, RainCharge, SHOT_MS, StompDust, STOMP_DUST_MS, ZoneFx } from "./ClassFx";
 import { SanctuaryAim } from "./MageFx";
+import { BurnFlare, FLARE_MS } from "./MageLayer3Fx";
 import { PinMark, StarAim } from "./ArcherFx";
 import { DazedStars } from "./WarriorFx";
 import { CHIRP_MS, chirpAge } from "./chirp";
@@ -69,6 +70,9 @@ import { Crystals, DarkGround, useDark, type Dark } from "./Dark";
 import { UpdateToPlay } from "./UpdateToPlay";
 import { useQuery } from "convex/react";
 import { api } from "../../../convex/_generated/api";
+
+/** How high on a monster a burn's flames start, in units. */
+const FLARE_RISE = 0.35;
 
 import { FIELD_ART, FOOT_SHADE, MONSTER_ART as ART, SPOIL_ART, SPOIL_ASPECT } from "./plainsArt";
 import { moveAim, MoveMark, MoveShot, poseClock } from "./MoveFx";
@@ -1858,8 +1862,8 @@ const LiveRain = ({ frames, flat }: { frames: Frames<FieldView>; flat: PlainsCam
   const rained = view.me.charged === "arrowstorm" ? "arrowstorm" : "arrowrain";
   return (
     <View pointerEvents="none" style={[styles.origin, { zIndex: GROUND_DEPTH + 2 }]}>
-      {view.me.charged === "sanctuary" ? (
-        <SanctuaryAim cam={flat} at={rainAim} radius={jobRadius("sanctuary", Math.max(1, jobSkillLevel(view.skills.jobLearned, "sanctuary")))} now={view.now} />
+      {isHavenSkill(view.me.charged) ? (
+        <SanctuaryAim cam={flat} at={rainAim} radius={jobRadius(view.me.charged, Math.max(1, jobSkillLevel(view.skills.jobLearned, view.me.charged)))} now={view.now} />
       ) : view.me.charged === "fallingstar" ? (
         <StarAim cam={flat} at={rainAim} radius={jobRadius("fallingstar", Math.max(1, jobSkillLevel(view.skills.jobLearned, "fallingstar")))} now={view.now} />
       ) : (
@@ -2233,8 +2237,9 @@ const Effects = ({ cam, view, bagAt }: { cam: PlainsCamera; view: FieldView; bag
           const h = w * TILT;
           return <View key={e.id} style={[styles.stompWave, { left: at.x - w / 2, top: at.y - h / 2, width: w, height: h, borderRadius: w / 2, opacity: 1 - share }]} testID="plains-stomp-wave" />;
         }
-        if (e.kind === "shot" && e.shot === "fireball") return age < 0 || age > FIREBALL_FLIGHT_MS + FIREBALL_BURST_MS ? null : <FireballShot key={e.id} cam={cam} from={e.from} to={e.to} rise={shotRise(view, e.monster, cam.k)} age={age} burst={e.burst ?? 0} />;
-        if (e.kind === "shot") return e.shot === "arrow" || age < 0 || age > SHOT_MS ? null : <ClawShot key={e.id} cam={cam} to={e.to} rise={shotRise(view, e.monster, cam.k)} age={age} crossed={(e.nth ?? 0) % 2 === 1} third={(e.nth ?? 0) === 2} />;
+        if (e.kind === "shot" && e.shot === "fireball") return age < 0 || age > FIREBALL_FLIGHT_MS + FIREBALL_BURST_MS ? null : <FireballShot key={e.id} cam={cam} from={e.from} to={e.to} rise={shotRise(view, e.monster, cam.k)} age={age} burst={e.burst ?? 0} big={e.heavy === true} />;
+        if (e.kind === "shot") return e.shot === "arrow" || age < 0 || age > SHOT_MS ? null : <ClawShot key={e.id} cam={cam} to={e.to} rise={shotRise(view, e.monster, cam.k)} age={age} crossed={(e.nth ?? 0) % 2 === 1} third={(e.nth ?? 0) === 2} gold={(e.nth ?? 0) === 3} />;
+        if (e.kind === "flare") return age < 0 || age > FLARE_MS ? null : <BurnFlare key={e.id} cam={cam} at={e} rise={FLARE_RISE} age={age} />;
         if (e.kind === "zone") return age < 0 || age > zoneLasts(e.skill, e.lasts) || isGroundZone(e.skill) ? null : <ZoneFx key={e.id} cam={cam} skill={e.skill} at={zoneSpot(view, e)} heading={e.heading} size={e.size} lasts={e.lasts} age={age} />;
         if (e.kind === "levelup") {
           const who = e.fighter === me.id ? me : othersById(view).get(e.fighter);

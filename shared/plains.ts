@@ -4565,7 +4565,7 @@ const beginJobCast = (field: Field, f: Fighter, ask: CastAsk, skill: JobSkillId,
   }
   if (isLightSkill(skill)) {
     const light = guardianLight(level, skill);
-    events.push(castEvent(f, cast, from, { size: light.radius, ...(light.wardMs === undefined ? {} : { lasts: light.wardMs }) }));
+    events.push(castEvent(f, cast, from, { size: light.radius }));
     healAround(field, f, from, light, events);
     shieldAround(field, from, light);
     if (light.wardMs !== undefined) wardAround(field, from, light.radius, { until: at + light.wardMs, heal: light.wardHeal ?? 0 });
