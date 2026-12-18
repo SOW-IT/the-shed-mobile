@@ -61,7 +61,7 @@ describe("the eagle and the bat fly their own way, not the hawk's", () => {
 
   test("the eagle keeps its stoop and adds a shock wave; the bat bites three times for less, healing; both keep their HP", () => {
     expect(dive("eagle")).toMatchObject({ windupMs: 600, flightMs: 500, gapMs: { min: 3000, max: 4600 }, triggerRange: 7, radius: 1.1, damage: { min: 102, max: 115 }, lowMs: 2500, orbit: 6, wave: { ms: 250, radius: 2.4 } });
-    expect(dive("bat")).toMatchObject({ windupMs: 600, gapMs: { min: 2200, max: 3800 }, radius: 0.9, damage: { min: 28, max: 31 }, chain: { count: 3, windupMs: 300 }, drains: 1 / 4 });
+    expect(dive("bat")).toMatchObject({ windupMs: 600, gapMs: { min: 3050, max: 4650 }, radius: 0.9, damage: { min: 34, max: 37 }, lowMs: 2400, chain: { count: 3, windupMs: 300 }, drains: 1 / 4 });
     // The HP as agreed; MONSTERS grows it with the 17 Dec curve (`monsterHp`).
     expect([MONSTERS_BEFORE.eagle.hp, MONSTERS_BEFORE.bat.hp]).toEqual([2560, 680]);
   });

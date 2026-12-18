@@ -538,7 +538,7 @@ const HAWK_STRAFE: MoveSpec = { kind: "charge", windupMs: MOVE_WINDUP_MS, flight
  * each curving in on an arc from alternate sides to where you stand then and pulling up after, the first with the usual wind-up and the next two with a short one. Each bite heals it by a third of the HP it
  * takes, shown over it in green.
  */
-const BAT_FLURRY: MoveSpec = { kind: "dive", windupMs: MOVE_WINDUP_MS, flightMs: 250, gapMs: { min: 2200, max: 3800 }, triggerRange: 4.5, reach: 4.5, radius: 0.9, damage: { min: 28, max: 31 }, knockback: 0.45, lowMs: 1950, high: 1.5, weave: { depth: 0.36, everyMs: 1050, lead: 0.5 }, retreat: { ms: 700, pace: 1.8 }, chain: { count: 3, windupMs: 300 }, drains: 1 / 4 };
+const BAT_FLURRY: MoveSpec = { kind: "dive", windupMs: MOVE_WINDUP_MS, flightMs: 250, gapMs: { min: 3050, max: 4650 }, triggerRange: 4.5, reach: 4.5, radius: 0.9, damage: { min: 34, max: 37 }, knockback: 0.45, lowMs: 2400, high: 1.5, weave: { depth: 0.36, everyMs: 1050, lead: 0.5 }, retreat: { ms: 700, pace: 1.8 }, chain: { count: 3, windupMs: 300 }, drains: 1 / 4 };
 /**
  * The eagle soars on its wide, high circle, stoops onto its mark and hits the ground so hard a shock wave runs out from
  * it: whoever stood near the ring, not in it, is caught a moment later and thrown clear.

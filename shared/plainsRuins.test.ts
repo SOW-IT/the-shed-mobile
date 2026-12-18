@@ -189,7 +189,7 @@ describe("the bat darts in and out (Q5: \"bats dart in/out like the hawk dive\")
     expect(m.push).toBeNull();
   });
 
-  test("its burst: a ring where the target stands landing 850 ms after it starts, then two more, each at where they stand then and 550 ms apart; it heals, and then it is low for 1.95 s", () => {
+  test("its burst: a ring where the target stands landing 850 ms after it starts, then two more, each at where they stand then and 550 ms apart; it heals, and then it is low for 2.4 s", () => {
     if (!bat?.chain) throw new Error("expected a burst");
     const m = monster("bat", { x: 2.4, z: 0 }, "target", { aloftSince: START - 1000, nextMoveAt: START + 500, hp: 100 });
     const field = fieldWith("ruins1", [{ id: "target", at: { x: 0, z: 0 } }, { id: "near", at: { x: 0, z: 0.8 } }, { id: "far", at: { x: 0, z: -1.3 } }], m);
@@ -224,7 +224,7 @@ describe("the bat darts in and out (Q5: \"bats dart in/out like the hawk dive\")
     expect(last).toEqual([{ kind: "landed", monster: 7, move: "dive", x: aim?.x, z: aim?.z, radius: bat.radius }]);
     expect(m.move ?? null).toBeNull();
     expect(m.aloftSince).toBeNull();
-    expect(m.lowUntil).toBe(field.now + 1950);
+    expect(m.lowUntil).toBe(field.now + 2400);
     expect(m.nextMoveAt).toBe(field.now + gapAfter(bat.gapMs, 7, field.now));
     // The heal shows over it for DRAIN_SHOWN_MS after its last bite, then is forgotten.
     expect(m.drained?.at).toBe(field.now);
@@ -241,7 +241,7 @@ describe("the bat darts in and out (Q5: \"bats dart in/out like the hawk dive\")
     field.fighters.target.x = bat.reach + 0.5;
     stepTo(field, field.now + STEP_MS);
     expect(m.move ?? null).toBeNull();
-    expect(m.lowUntil).toBe(field.now + 1950);
+    expect(m.lowUntil).toBe(field.now + 2400);
   });
 
   test("its burst ends when a bite fells whoever it bites: it lands there, low, and bites nobody else", () => {
