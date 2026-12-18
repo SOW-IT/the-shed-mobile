@@ -17,6 +17,8 @@ type JobSpec = {
 
 export const JOB_MIN_LEVEL = 10;
 export const JOB_RESET_COINS = 200;
+/** Switching paths at Wilfred (docs/plains/plans/skills-layer3.md, Q7): 50 coins for each layer reset. */
+export const PATH_RESET_COINS = 50;
 /** 25, then 17 (70%, rounded down, 10 Dec 2026), then 11 (70% of 17, rounded down, 15 Dec), with every quest's coins. */
 export const CLASS_QUEST_COINS = 11;
 export const CLASS_QUEST_LEDGER_ITEM = "class-quest";
@@ -218,7 +220,7 @@ export const isLayer3 = (id: JobSkillId) => {
   return from !== undefined && isUpgrade(from);
 };
 /** The class skill an upgrade or layer 3 grows from, at the top of its path; a class skill is its own. */
-export const rootOf = (id: JobSkillId): JobSkillId => {
+const rootOf = (id: JobSkillId): JobSkillId => {
   const from = upgradeFrom(id);
   return from === undefined ? id : rootOf(from);
 };
@@ -357,7 +359,7 @@ export const smokeMsOf = (rank: number) => Math.round(atRank(JOB_SKILL_TABLE.smo
 export const pinMsOf = (rank: number) => Math.round(atRank(JOB_SKILL_TABLE.pinningshot.pinMs, rank));
 
 /** Warp and Singularity: the wormhole a blink leaves. */
-export type WormholeSkill = "warp" | "singularity";
+type WormholeSkill = "warp" | "singularity";
 export const isWormholeSkill = (skill: CastSkill | undefined): skill is WormholeSkill => skill === "warp" || skill === "singularity";
 /**
  * A wormhole: Arrow Rain's pulses on the spot you left, each one dragging what it hits toward the middle. Singularity's
@@ -372,7 +374,7 @@ export const wormhole = (rank: number, id: WormholeSkill = "warp") => {
 };
 
 /** Pyroblast's burn on the monster it hit: `ticks` hits of `share` a second, the first a second after the ball lands. */
-export const BURN_EVERY_MS = 1000;
+const BURN_EVERY_MS = 1000;
 export const pyroblastBurn = (rank: number) => ({ share: strongerAtRank("pyroblast", JOB_SKILL_TABLE.pyroblast.burn, rank), ticks: JOB_SKILL_TABLE.pyroblast.pulses, everyMs: BURN_EVERY_MS });
 /** How long a Shock Step stuns each monster its burst hits, in ms (bosses are never stunned). */
 export const shockDazeMsOf = (rank: number) => Math.round(atRank(JOB_SKILL_TABLE.shockstep.dazeMs, rank));
@@ -382,7 +384,7 @@ const SANCTUARY_EVERY_MS = 1000;
 export const SANCTUARY_MS = 6000;
 
 /** Sanctuary and Hallowed Ground: a circle laid on the ground that heals. */
-export type HavenSkill = "sanctuary" | "hallowedground";
+type HavenSkill = "sanctuary" | "hallowedground";
 export const isHavenSkill = (skill: CastSkill | undefined): skill is HavenSkill => skill === "sanctuary" || skill === "hallowedground";
 /**
  * Sanctuary's circle: it stays 6 s and heals six times, a second apart, the first half a second after it is laid.
@@ -396,7 +398,7 @@ export const sanctuaryCircle = (rank: number, id: HavenSkill = "sanctuary") => {
 };
 
 /** Guardian Light and Lifeward: one heal around you, and a shield on everyone it reaches. */
-export type LightSkill = "guardianlight" | "lifeward";
+type LightSkill = "guardianlight" | "lifeward";
 export const isLightSkill = (skill: CastSkill | undefined): skill is LightSkill => skill === "guardianlight" || skill === "lifeward";
 /**
  * Guardian Light: one heal around you, and a shield on everyone it reaches. Lifeward's also wards them for `wardMs`:
@@ -715,6 +717,17 @@ const ranksLeftBelow = (learned: LearnedJobSkills, id: JobSkillId): number => {
 export const jobPointsToSpend = (level: number, job: Job, learned: LearnedJobSkills) => Math.min(jobPointsLeft(level, learned), jobRanksLeft(job, learned));
 /** The badge on the menu and the HUD: the points to spend, while some rank can be raised. */
 export const jobSkillsWaiting = (level: number, job: Job, learned: LearnedJobSkills) => (JOB_SKILL_IDS.some((id) => canRaiseJobSkill(level, job, learned, id)) ? jobPointsToSpend(level, job, learned) : 0);
+/**
+ * Switching a path at Wilfred: an upgrade goes with the layer 3 under it, a layer 3 alone; their ranks come back as
+ * points. 50 coins a layer that has ranks, so 100 for an upgrade with its layer 3. A class skill isn't a path: no reset
+ * (the class reset is for that). Null when there is nothing to reset.
+ */
+export const pathReset = (learned: LearnedJobSkills, id: JobSkillId): { learned: LearnedJobSkills; coins: number; points: number; gone: JobSkillId[] } | null => {
+  if (upgradeFrom(id) === undefined || jobSkillLevel(learned, id) === 0) return null;
+  const gone = [id, ...upgradesOf(id)].filter((one) => jobSkillLevel(learned, one) > 0);
+  const points = gone.reduce((sum, one) => sum + jobSkillLevel(learned, one), 0);
+  return { learned: learned.filter((entry) => !gone.some((one) => one === entry.id)), coins: PATH_RESET_COINS * gone.length, points, gone };
+};
 export const raisedJobSkill = (learned: LearnedJobSkills, id: JobSkillId): LearnedJobSkills =>
   learned.some((s) => s.id === id) ? learned.map((s) => (s.id === id ? { id, level: Math.min(JOB_SKILL_MAX, s.level + 1) } : s)) : [...learned, { id, level: 1 }];
 /** The class skills in the order learned, each with the upgrade taken from it in its place. */

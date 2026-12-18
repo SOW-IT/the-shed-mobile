@@ -45,14 +45,19 @@ import { useKeyBindings } from "../useKeyBindings";
 
 type Props = { onClose: () => void; onLearned?: () => void };
 
-/** `upgrade` is set on one of a pair: the skill it comes from, where it stands, and the other of the pair. */
-type Row = { id: CastSkill; name: string; blurb: string; at: number; max: number; open: boolean; upgrade?: { from: JobSkillId; fromAt: number; state: UpgradeState; other: JobSkillId | undefined } };
+/**
+ * `upgrade` is set on one of a pair: the skill it comes from, where it stands, and the other of the pair. A layer 3
+ * (`layer3`) has no other: it grows from one upgrade, and is closed only with it.
+ */
+type Row = { id: CastSkill; name: string; blurb: string; at: number; max: number; open: boolean; upgrade?: { from: JobSkillId; fromAt: number; state: UpgradeState; other: JobSkillId | undefined; layer3?: true } };
 
 type Pick = CastSkill | "basic";
 
 const slotKey = (slot: number, bindings: Bindings) => (slot < 0 ? null : Platform.OS === "web" ? keyLabel(bindings[SKILL_ACTIONS[slot]]) : `${slot + 1}`);
 
 const PULSE_MS = 120;
+/** A layer 3's tile beside its upgrade's: a little smaller, hanging under it. */
+const THIRD_TILE = 0.85;
 const SHORT_MAX = 400;
 
 export const SkillsCard = ({ onClose, onLearned }: Props) => (
@@ -131,12 +136,20 @@ export const SkillsBody = ({ onLearned }: { onLearned?: (() => void) | undefined
       : [];
   const pairs = rows.map((row) => pairOf(row.id));
   const hasPairs = pairs.some((pair) => pair.length > 0);
+  // Each upgrade's layer 3, under it (docs/plains/plans/skills-layer3.md): opened at the upgrade's top rank.
+  const thirdOf = (up: Row): Row | null => {
+    const id = job && isJobSkillId(up.id) ? upgradesOf(up.id)[0] : undefined;
+    if (!job || !id || !isJobSkillId(up.id)) return null;
+    const row = JOB_SKILL_TABLE[id];
+    return { id, name: row.name, blurb: row.blurb, at: jobSkillLevel(jobLearned, id), max: JOB_SKILL_MAX, open: mine !== undefined && canRaiseJobSkill(level, job, jobLearned, id), upgrade: { from: up.id, fromAt: up.at, state: upgradeState(jobLearned, id) ?? "locked", other: undefined, layer3: true } };
+  };
+  const thirds = pairs.flat().flatMap((up) => thirdOf(up) ?? []);
   // A short landscape phone has no room under the pair for names: the tiles alone, named in the detail beside them.
   const pairSize = short ? 36 : wide ? 40 : 44;
   // A short landscape phone has no height for a row of its own for the class and level: the basic attack sits
   // between the class badge and the points, so the three rows of the tree fit without scrolling.
   const compact = job !== undefined && short && hasPairs;
-  const everyRow = [...rows, ...pairs.flat()];
+  const everyRow = [...rows, ...pairs.flat(), ...thirds];
   const shown: Pick = picked === "basic" && job ? "basic" : (everyRow.find((row) => row.id === picked) ?? rows.find((row) => row.open) ?? rows[0]).id;
   const ask = (id: CastSkill) => {
     setProblem(null);
@@ -282,6 +295,34 @@ export const SkillsBody = ({ onLearned }: { onLearned?: (() => void) | undefined
                             />
                             {short ? null : <PairName name={up.name} off={state === "closed"} />}
                             {state === "open" && !short ? <Text style={styles.choose} testID={`plains-skill-choose-tag-${up.id}`}>Choose</Text> : null}
+                            {thirds
+                              .filter((third) => third.upgrade?.from === up.id)
+                              .map((third) => {
+                                const thirdState = third.upgrade?.state ?? "locked";
+                                const thirdKey = slotKey(slots.indexOf(third.id), bindings);
+                                const said = thirdState === "locked" ? "locked" : thirdState === "open" ? "ready to learn" : thirdState === "closed" ? "not on your path" : `rank ${third.at} of ${third.max}`;
+                                return (
+                                  <View key={third.id} style={styles.thirdItem} testID={`plains-skill-layer3-${third.id}`}>
+                                    <View style={[styles.thirdDrop, thirdState === "taken" || thirdState === "open" ? styles.lineOn : null]} pointerEvents="none" />
+                                    <SkillTile
+                                      icon={SKILL_ICONS[third.id]}
+                                      at={third.at}
+                                      max={third.max}
+                                      state={thirdState === "taken" ? tileState(third.at, third.max, third.open) : thirdState === "open" ? "learnable" : thirdState}
+                                      size={Math.round(pairSize * THIRD_TILE)}
+                                      selected={shown === third.id}
+                                      slotKey={thirdKey}
+                                      pop={pop.id === third.id ? pop.n : 0}
+                                      ranked={thirdState === "taken"}
+                                      label={`${third.name}, ${said}${thirdKey ? `, on ${thirdKey}` : ""}`}
+                                      onPress={() => pick(third.id)}
+                                      testID={`plains-skill-row-${third.id}`}
+                                      levelTestID={`plains-skill-level-${third.id}`}
+                                    />
+                                    {short ? null : <PairName name={third.name} off={thirdState === "closed"} />}
+                                  </View>
+                                );
+                              })}
                           </View>
                         );
                       })}
@@ -366,11 +407,12 @@ type DetailProps = { row: Row; job: Job | undefined; wide: boolean; asking: bool
 
 const Detail = ({ row, job, wide, asking, busy, problem, onAsk, onCancel, onConfirm }: DetailProps) => {
   const { id, name, blurb, at, max, open, upgrade } = row;
-  const choosing = upgrade?.state === "open";
+  // A layer 3 has no pair to choose between: it is learned, as a skill is.
+  const choosing = upgrade?.state === "open" && upgrade.layer3 !== true;
   const verb = choosing ? "Choose" : at === 0 ? "Learn" : "Raise";
   const from = upgrade ? JOB_SKILL_TABLE[upgrade.from] : null;
   const other = upgrade?.other ? JOB_SKILL_TABLE[upgrade.other].name : null;
-  const tag = upgrade?.state === "locked" ? "Locked" : upgrade?.state === "closed" ? "Not chosen" : choosing ? "Ready to choose" : at >= max ? "Max rank" : job ? `Rank ${at} → ${at + 1}` : `Skill level ${at} → ${at + 1}`;
+  const tag = upgrade?.state === "locked" ? "Locked" : upgrade?.state === "closed" ? (upgrade.layer3 ? "Not on your path" : "Not chosen") : choosing ? "Ready to choose" : at >= max ? "Max rank" : job ? `Rank ${at} → ${at + 1}` : `Skill level ${at} → ${at + 1}`;
   const waiting = upgrade !== undefined && upgrade.state !== "taken";
   return (
     <>
@@ -399,7 +441,7 @@ const Detail = ({ row, job, wide, asking, busy, problem, onAsk, onCancel, onConf
       {upgrade?.state === "locked" && from ? (
         <Text style={styles.note} testID="plains-skill-locked-note">{`Unlocks when ${from.name} reaches rank ${max} (you're at ${upgrade.fromAt}). The numbers show its rank 1 beside ${from.name} at rank ${max}.`}</Text>
       ) : upgrade?.state === "closed" && from ? (
-        <Text style={styles.note} testID="plains-skill-closed-note">{`You didn't choose this path${other ? `: you took ${other}` : ""}. Only one of the two can be learned.`}</Text>
+        <Text style={styles.note} testID="plains-skill-closed-note">{upgrade.layer3 ? `It grows from ${from.name}, the path you didn't choose. Wilfred can switch your path for coins.` : `You didn't choose this path${other ? `: you took ${other}` : ""}. Only one of the two can be learned.`}</Text>
       ) : at >= max ? null : asking ? (
         <PopIn style={[styles.confirm, wide ? styles.bottom : null]} testID="plains-skill-confirm">
           <Text style={styles.confirmText}>
@@ -506,6 +548,8 @@ const styles = StyleSheet.create({
   forkDrop: { width: 2, height: 6, backgroundColor: colours.skillLine },
   pair: { flexDirection: "row", alignSelf: "stretch", justifyContent: "space-around", marginTop: -4 },
   pairItem: { alignItems: "center", flex: 1, minWidth: 0 },
+  thirdItem: { alignItems: "center", marginTop: 2 },
+  thirdDrop: { width: 2, height: 5, backgroundColor: colours.skillLine },
   pairName: { color: hud.cream, fontSize: PAIR_FONT, fontWeight: "800", textAlign: "center", alignSelf: "stretch" },
   pairNameBox: { alignSelf: "stretch", marginTop: 4, paddingHorizontal: PAIR_NAME_PAD },
   pairNameOff: { opacity: 0.55 },

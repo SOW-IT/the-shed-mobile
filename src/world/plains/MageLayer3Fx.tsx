@@ -21,7 +21,7 @@ const Dot = ({ cam, at, height, size, colour, opacity }: { cam: PlainsCamera; at
 };
 
 /** How long Singularity's collapse flash shows, from its last pulse (`lasts` is when that lands). */
-export const COLLAPSE_MS = 300;
+const COLLAPSE_MS = 300;
 
 /** Singularity: Warp's wormhole, darker, then a white flash and a ring thrown outwards as it collapses. */
 export const SingularityFx = ({ cam, at, size, lasts, age }: Zone) => {

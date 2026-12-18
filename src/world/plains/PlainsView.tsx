@@ -71,9 +71,6 @@ import { UpdateToPlay } from "./UpdateToPlay";
 import { useQuery } from "convex/react";
 import { api } from "../../../convex/_generated/api";
 
-/** How high on a monster a burn's flames start, in units. */
-const FLARE_RISE = 0.35;
-
 import { FIELD_ART, FOOT_SHADE, MONSTER_ART as ART, SPOIL_ART, SPOIL_ASPECT } from "./plainsArt";
 import { moveAim, MoveMark, MoveShot, poseClock } from "./MoveFx";
 import { Trains } from "./Trains";
@@ -105,6 +102,9 @@ import { closeTopmost, drinksPotion, swallowsHeldPress, fighterPanelOf, keyOutco
 import { currentBindings, keyCapturing, keyLabel, keyName, SKILL_ACTIONS } from "../keyBindings";
 import { useKeyBindings } from "../useKeyBindings";
 import { ShopArea, ShopTraded } from "../shopArea";
+
+/** How high on a monster a burn's flames start, in units. */
+const FLARE_RISE = 0.35;
 
 const PORTAL_ART = require("../../../assets/images/plains/lit/portal.png") as ImageSourcePropType;
 
