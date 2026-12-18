@@ -306,7 +306,7 @@ const notifyNextActor = async (
       actor,
       subject: `Your reimbursement request of $${formatAmount(request.amount)} has been approved`,
       pushTitle: "Request approved",
-      body: `Your request has been fully approved. Please open The SHED and submit your receipt/invoice details.\n\n${requestSummary(request)}`,
+      body: `Your request has been fully approved. Open it in The SHED and tap Submit receipt so Finance can pay you.\n\n${requestSummary(request)}`,
       url: requestUrl(request.requesterEmail, request),
       requestId: request._id,
     });
@@ -1915,7 +1915,7 @@ export const submitReceipt = mutation({
           actor: email,
           subject: `A receipt for $${formatAmount(totalAmount)} is ready to pay`,
           pushTitle: "Receipt ready to pay",
-          body: `${requesterName} submitted their receipt (total $${formatAmount(totalAmount)}). Please pay the reimbursement in The SHED.\n\n${requestSummary(request)}`,
+          body: `${requesterName} submitted their receipt (total $${formatAmount(totalAmount)}). Pay it in The SHED.\n\n${requestSummary(request)}`,
           url: requestUrl(to, request),
           requestId: request._id,
         });
@@ -2024,7 +2024,7 @@ export const pay = mutation({
         actor: caller.email,
         subject: `Paid amount differs from requested amount ($${formatAmount(args.paidAmount)} vs $${formatAmount(request.amount)})`,
         pushTitle: "Paid amount changed",
-        body: `Please update the budget accordingly.\n\n${requestSummary(request)}`,
+        body: `Update the budget to match.\n\n${requestSummary(request)}`,
         url: yearApprovers.budgetManagerEmail
           ? requestUrl(yearApprovers.budgetManagerEmail, request)
           : undefined,
