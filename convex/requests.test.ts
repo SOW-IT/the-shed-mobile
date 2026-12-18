@@ -3592,7 +3592,7 @@ describe("browsing past years", () => {
       return { value, documents: after.documentsRead.used - before.documentsRead.used };
     });
     expect(read.value).toEqual({ reviewedBefore: false, hasPast: true });
-    // It read all 30 earlier requests (31 documents, 7.8 KB); now it stops at the newest (2 documents).
+    // It read all 30 earlier requests (31 documents, 7.8 KB); now the newest answers it (take(1)).
     expect(read.documents).toBeLessThan(5);
   });
 
