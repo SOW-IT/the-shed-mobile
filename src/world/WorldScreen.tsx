@@ -299,7 +299,7 @@ const PingBars = ({ ms, onPress }: { ms: number | null; onPress: () => void }) =
       testID="world-ping"
       // The box is 44pt (14pt wider than the bars), so iOS reaches only 3pt past its sides now, as before.
       hitSlop={{ top: 10, bottom: 10, left: 3, right: 3 }}
-      style={[styles.ping, offline && styles.offline]}
+      style={[styles.ping, offline ? styles.offline : showMs === "on" ? null : styles.pingBars]}
     >
       {offline ? <Text style={styles.pingText}>Offline</Text> : showMs === "on" ? (
         <Text style={styles.pingText} testID="world-ping-ms">
@@ -2873,10 +2873,11 @@ const styles = StyleSheet.create({
   left: { flexDirection: "row", alignItems: "center", gap: 8, flexShrink: 1 },
   coinsUnder: { position: "absolute", left: 14 },
   decorateRow: { flexDirection: "row", justifyContent: "flex-end" },
-  // A 44pt tap on the web too (no hitSlop there); the 7pt margins hand back what it adds to the 30pt bars, so the row doesn't move.
-  ping: { minWidth: 44, height: 44, borderRadius: 22, marginHorizontal: -7, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 4 },
-  // Offline the box is the card you see, already wider than 44pt: no margins to hand back.
-  offline: { marginHorizontal: 0, paddingHorizontal: 8, borderRadius: 22, backgroundColor: hud.card },
+  ping: { minWidth: 30, height: 44, borderRadius: 22, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 4 },
+  // The bars alone are 30pt wide: a 44pt box on the web too (no hitSlop there), its 7pt margins handing back what it adds so the row doesn't move.
+  // With the milliseconds shown (or offline) the box is already wider than 44pt and keeps no margins.
+  pingBars: { minWidth: 44, marginHorizontal: -7 },
+  offline: { paddingHorizontal: 8, borderRadius: 22, backgroundColor: hud.card },
   pingText: { fontSize: 12, fontWeight: "800", color: hud.forest, fontVariant: ["tabular-nums"] },
   overCafe: { zIndex: 2, elevation: 2 },
   logRow: { position: "absolute", left: 14, right: 14, maxWidth: 460, alignItems: "flex-start", gap: 8 },

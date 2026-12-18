@@ -529,7 +529,7 @@ export const PeoplePanel = ({
             <Animated.View style={[styles.stack, itemStyle(overlay, next())]}>
               <Section>Blocked</Section>
               {blocked.map((b) => (
-                <View key={b.id} style={styles.offlineHead}>
+                <View key={b.id} style={[styles.offlineHead, styles.blockedRow]}>
                   <Text style={[styles.name, styles.grow]}>{worldName(b.name)}</Text>
                   <GlassPill label="Unblock" onPress={() => void unblock({ blockId: b.id })} />
                 </View>
@@ -579,13 +579,16 @@ const styles = StyleSheet.create({
   error: { color: glass.error, fontSize: 13 },
   offline: { gap: 8 },
   toggle: { flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 6 },
-  // "Not here right now" opens and closes from a 44pt row; the margins keep the list where it was.
-  toggleTap: { minHeight: 44, marginVertical: -6 },
+  // "Not here right now" opens and closes from a 44pt row (12pt above and below its line, not 6); the margins give the 6pt back, so the list keeps its spacing at any text size.
+  toggleTap: { paddingVertical: 12, marginVertical: -6 },
   offlineRow: { gap: 8, padding: 8, borderRadius: 16, backgroundColor: glass.row },
   offlineHead: { flexDirection: "row", alignItems: "center", gap: 10 },
   compose: { gap: 8 },
   pokeButtons: { flexDirection: "row", gap: 8 },
-  more: { alignItems: "center" },
+  // 5pt either side, so Show more's tap box ends where the next row's begins instead of reaching into it.
+  more: { alignItems: "center", paddingVertical: 5 },
+  // A blocked row is as tall as its Unblock pill: 36pt, not 30, so the pills' 44pt tap boxes meet across the 8pt gap instead of overlapping.
+  blockedRow: { minHeight: 36 },
   status: { flexDirection: "row", alignItems: "center", gap: 5, marginTop: 1 },
   inAppDot: { width: 7, height: 7, borderRadius: 3.5, backgroundColor: signal.fair },
 });

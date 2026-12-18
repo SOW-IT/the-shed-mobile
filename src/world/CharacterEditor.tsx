@@ -1149,9 +1149,10 @@ const styles = StyleSheet.create({
   closeTap: { margin: -5, borderRadius: 22 },
   close: { width: 34, height: 34, borderRadius: 17, alignItems: "center", justifyContent: "center" },
   tabs: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
-  // Four to a row. Each pill is 38pt tall in a 44pt tap box; the 3pt margins
-  // meet in the 6pt gap between the rows, so the boxes touch but don't overlap.
-  tabTap: { flexGrow: 1, flexBasis: "22%", minHeight: 44, borderRadius: 22, marginVertical: -3, justifyContent: "center" },
+  // Four to a row. Each pill (38pt at the default text size) has 3pt of tap
+  // box above and below, given back by its margins: a 44pt tap, and the rows
+  // stay 6pt apart, boxes touching, at any text size.
+  tabTap: { flexGrow: 1, flexBasis: "22%", borderRadius: 22, paddingVertical: 3, marginVertical: -3 },
   tab: { alignItems: "center", paddingHorizontal: 4, paddingVertical: 11, borderRadius: 999, backgroundColor: hud.primarySoft },
   sectionRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   nudgeRow: { flexDirection: "row", alignItems: "center", gap: spacing.xs },
