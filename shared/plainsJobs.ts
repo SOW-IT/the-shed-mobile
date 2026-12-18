@@ -217,6 +217,11 @@ export const isLayer3 = (id: JobSkillId) => {
   const from = upgradeFrom(id);
   return from !== undefined && isUpgrade(from);
 };
+/** The class skill an upgrade or layer 3 grows from, at the top of its path; a class skill is its own. */
+export const rootOf = (id: JobSkillId): JobSkillId => {
+  const from = upgradeFrom(id);
+  return from === undefined ? id : rootOf(from);
+};
 /** The latest round of upgrades this build knows: what a phone says in its hello (`upgradeSet`). Round 6 is the Mage's layer 3. */
 export const UPGRADE_SET = 6;
 const upgradeSetOf = (id: JobSkillId) => jobSkillRow(id).set ?? 1;
@@ -483,14 +488,14 @@ export const skillLineDps = (job: Job, id: JobSkillId, rank: number, read: RankR
 
 /**
  * Damage a second on one monster, in weapon hits, with every class skill at
- * `rank`. `taken` puts one upgrade, at its own rank, in place of the skill it
- * comes from.
+ * `rank`. `taken` puts one upgrade or layer 3, at its own rank, in place of the
+ * skill it grows from.
  */
 export const sustainedDps = (job: Job, rank: number, taken?: { id: JobSkillId; rank: number }) => {
   let fromSkills = 0;
   let busyShare = 0;
   for (const skill of skillsOfJob(job)) {
-    const swapped = taken !== undefined && upgradeFrom(taken.id) === skill;
+    const swapped = taken !== undefined && taken.id !== skill && rootOf(taken.id) === skill;
     const line = skillLineDps(job, swapped ? taken.id : skill, swapped ? taken.rank : rank);
     fromSkills += line.dps;
     busyShare += line.busy;

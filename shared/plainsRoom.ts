@@ -67,7 +67,7 @@ import {
   SAID_BOSSES,
 } from "./plains";
 import { GEAR, gearSeen, STARTER_SWORD, type Equipped, type GearSpec } from "./plainsGear";
-import { classLearnedOf, isCastSkill, isJobSkillId, jobOf, jobSkillLevel, knownBefore, oldRankOf, oldUnits, UPGRADE_SET, type CastSkill, type Job, type LearnedJobSkills } from "./plainsJobs";
+import { classLearnedOf, isCastSkill, isJobSkillId, isWormholeSkill, jobOf, jobSkillLevel, knownBefore, oldRankOf, oldUnits, UPGRADE_SET, type CastSkill, type Job, type LearnedJobSkills } from "./plainsJobs";
 import { afterDrinking, isPotionId, potionsOf, type Potions } from "./plainsPotions";
 import { savedUpTo, type VisitSaved } from "./plainsVisits";
 import { learnedOf, type Learned } from "./plainsSkills";
@@ -1131,7 +1131,8 @@ const eventKnownBefore = (event: FieldEvent, set: number): FieldEvent => {
   if (event.kind !== "hit" && event.kind !== "cast" && event.kind !== "fizzle" && event.kind !== "shot") return event;
   if (event.skill === undefined || knownBefore(event.skill, set) === event.skill) return event;
   const known = { ...event, skill: knownBefore(event.skill, set) };
-  if (known.kind !== "hit" || known.pull === undefined) return known;
+  // A Singularity told as a Warp keeps its drag: that phone plays a wormhole's.
+  if (known.kind !== "hit" || known.pull === undefined || isWormholeSkill(known.skill)) return known;
   const { pull, ...hit } = known;
   return { ...hit, pushedFrom: { x: 2 * hit.x - pull.x, z: 2 * hit.z - pull.z } };
 };
