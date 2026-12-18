@@ -49,6 +49,8 @@ const ACTIONS_WIDTH = 200;
 const BAR_BUTTON = 36;
 const BAR_TARGET_MAX = BAR_BUTTON + spacing.sm * 2;
 const MIN_TARGET = 44;
+/** The most a bar button reaches on native, box and hitSlop together: 44 + 2 × 6. */
+const BAR_REACH = MIN_TARGET + 6 * 2;
 const MIN_TEXT_COLUMN = 180;
 const CARD_EDGE = 1;
 const WIDE_MIN_WIDTH =
@@ -368,6 +370,8 @@ export const GameFrame = ({
   // The bar is scaled with the board, so on a small phone its buttons' 44pt boxes come out at 39 to 42.
   // Each box grows by the scale (up to the bar's padding), so it's 44pt on screen again; the visible circle stays put.
   const barTarget = Math.min(BAR_TARGET_MAX, Math.max(MIN_TARGET, scale > 0 ? MIN_TARGET / scale : MIN_TARGET));
+  // On native hitSlop adds to the box: it shrinks as the box grows, so the reach stays inside the bar's padding (56pt at most, as before).
+  const barSlop = Math.max(0, (BAR_REACH - barTarget) / 2);
   const barTargetStyle = useMemo(() => ({ width: barTarget, height: barTarget, margin: -(barTarget - BAR_BUTTON) / 2 }), [barTarget]);
   useEffect(() => {
     if (measured) onScale?.(scale);
@@ -449,7 +453,7 @@ export const GameFrame = ({
       <View style={styles.bar}>
         <Pressable
           onPress={back}
-          hitSlop={6}
+          hitSlop={barSlop}
           accessibilityRole="button"
           accessibilityLabel="Back to the games"
           style={[styles.backTarget, barTargetStyle]}
@@ -471,7 +475,7 @@ export const GameFrame = ({
         {openBoard ? (
           <Pressable
             onPress={openBoard}
-            hitSlop={6}
+            hitSlop={barSlop}
             accessibilityRole="button"
             accessibilityLabel="Open the leaderboard"
             testID="game-leaderboard"
