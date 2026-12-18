@@ -2700,7 +2700,7 @@ describe("nudge, as the Head's own delegate", () => {
     const rachel = asUser(t, RACHEL);
     expect(await rachel.query(api.requests.canNudge, { requestId })).toMatchObject({ onCooldown: false });
     const nudged = async (email: string) =>
-      (await asUser(t, email).query(api.notifications.feed, FIRST_PAGE))!.page.filter((n) => n.title === "You've been nudged");
+      (await asUser(t, email).query(api.notifications.feed, FIRST_PAGE))?.page.filter((n) => n.title === "You've been nudged");
     await rachel.mutation(api.requests.nudge, { requestId });
     expect(await nudged(HENRY)).toHaveLength(1);
     expect(await nudged(RACHEL)).toEqual([]);
@@ -3190,9 +3190,9 @@ describe("cleanup.purgeOldReceiptFiles", () => {
     expect(await t.run((ctx) => ctx.storage.getUrl(old.storageId))).toBeNull();
     expect(await t.run((ctx) => ctx.storage.getUrl(kept.storageId))).not.toBeNull();
     const attachment = async (id: Id<"requests">) =>
-      (await t.run((ctx) => ctx.db.get("requests", id)))!.receipt!.recipients[0].attachments![0];
+      (await t.run((ctx) => ctx.db.get("requests", id)))?.receipt?.recipients[0].attachments?.[0];
     expect(await attachment(old.id)).toMatchObject({ deleted: true, name: "receipt.pdf" });
-    expect((await attachment(kept.id)).deleted).toBeUndefined();
+    expect(await attachment(kept.id)).toEqual({ storageId: kept.storageId, name: "receipt.pdf" });
   });
 
   test("is idempotent: a second run does not error on already-purged files", async () => {
