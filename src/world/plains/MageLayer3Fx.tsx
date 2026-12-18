@@ -119,6 +119,28 @@ export const BurnFlare = ({ cam, at, rise, age }: { cam: PlainsCamera; at: Spot;
   );
 };
 
+/**
+ * A Lifeward save (Fable on #1013: it looked like any heal, and the wings just vanished): the wings sweep up and out
+ * and fade, and gold feathers scatter off them. `age` from the save; it runs `span` ms.
+ */
+export const SaveBurst = ({ cam, at, age, span }: { cam: PlainsCamera; at: Spot; age: number; span: number }) => {
+  const u = clamp01(age / span);
+  const out = easeOut3(clamp01(age / (span * 0.4)));
+  const body = cam.project([at.x, 1.05, at.z]);
+  const reach = (0.55 + 0.45 * out) * cam.k;
+  const fade = 1 - u;
+  return (
+    <View pointerEvents="none" style={StyleSheet.absoluteFill} testID="plains-saved">
+      {([-1, 1] as const).map((side) => (
+        <Streak key={side} a={body} b={{ x: body.x + side * reach, y: body.y - reach * (0.45 + 0.35 * out) }} thick={Math.max(2.5, 0.13 * cam.k)} colour={colours.wardWing} opacity={fade} />
+      ))}
+      {[-0.5, -0.25, 0, 0.25, 0.5].map((side, n) => (
+        <Dot key={side} cam={cam} at={{ x: at.x + side * (0.4 + out), z: at.z }} height={1.1 + 0.6 * out + 0.1 * (n % 2)} size={0.1 * (1 - 0.5 * u)} colour={n % 2 === 0 ? colours.wardWing : colours.wardWingEdge} opacity={fade} />
+      ))}
+    </View>
+  );
+};
+
 /** Lifeward's ward on a player: a pair of gold wings over them while it lasts, beating slowly. `left`: ms of it to go. */
 export const WardWings = ({ cam, at, now, left }: { cam: PlainsCamera; at: Spot; now: number; left: number }) => {
   const beat = 0.12 * Math.sin(now / 260);

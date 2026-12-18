@@ -1049,10 +1049,11 @@ describe("a Mage or an Archer slows a monster but lets it get closer, only slowe
   });
 
   test("ranged hits knock back and stun for less; the Warrior's, the Rogue's and a beginner's are as they were", () => {
-    expect(JOB_SKILL_IDS.filter((id) => hitStunOf(JOB_SKILL_TABLE[id].job, id) !== undefined).sort()).toEqual(["arrowrain", "arrowstorm", "clawbarrage", "doubleshot", "fallingstar", "fireball", "piercingarrow", "pinningshot", "pyroblast", "rollshot", "scattershot", "singularity", "tripleclaw", "tripleshot", "twinclaw", "warp"]);
+    expect(JOB_SKILL_IDS.filter((id) => hitStunOf(JOB_SKILL_TABLE[id].job, id) !== undefined).sort()).toEqual(["arrowrain", "arrowstorm", "clawbarrage", "doubleshot", "fallingstar", "fireball", "hallowedground", "piercingarrow", "pinningshot", "pyroblast", "rollshot", "scattershot", "singularity", "tripleclaw", "tripleshot", "twinclaw", "warp"]);
     expect([hitStunOf("mage", undefined), hitStunOf("archer", undefined)]).toEqual([340, 400]);
     expect(hitStunOf("mage", "twinclaw")).toBe(300);
     expect(hitStunOf("archer", "arrowrain")).toBe(200);
+    expect(hitStunOf("mage", "hallowedground")).toBe(0);
     for (const job of ["warrior", "rogue", undefined] as const) expect(hitStunOf(job, undefined)).toBeUndefined();
     expect(hitStunOf(undefined, "heavy")).toBeUndefined();
     expect([basicKnockbackOf("mage"), basicKnockbackOf("archer"), basicKnockbackOf("warrior"), basicKnockbackOf("rogue")]).toEqual([0.15, 0.15, undefined, undefined]);

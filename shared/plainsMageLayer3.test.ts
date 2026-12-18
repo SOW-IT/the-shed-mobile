@@ -186,7 +186,7 @@ describe("casting them", () => {
       const pushed = target.push as { left: number } | null;
       expect(pushed === null || pushed.left === 0, `tick ${n}`).toBe(true);
     }
-    expect(ticks.map((hit) => (hit.kind === "hit" ? [hit.monster, hit.skill] : null))).toEqual([[target.id, "pyroblast"], [target.id, "pyroblast"], [target.id, "pyroblast"]]);
+    expect(ticks.map((hit) => (hit.kind === "hit" ? [hit.monster, hit.skill, hit.burn] : null))).toEqual([[target.id, "pyroblast", true], [target.id, "pyroblast", true], [target.id, "pyroblast", true]]);
     expect(field.fighters.me.burning).toBeNull();
   });
 
@@ -219,11 +219,15 @@ describe("casting them", () => {
     const cast = ofKind(run(field, STEP_MS), "cast");
     expect(cast).toMatchObject([{ skill: "singularity", spot: { x: 0, z: 0 }, size: 2.4, lasts: 3100 }]);
     const pulls: boolean[] = [];
+    let collapse: FieldEvent | undefined;
     for (let n = 0; n < 8; n++) {
       const hits = ofKind(run(field, n === 0 ? 300 : 400), "hit");
       expect(hits, `pulse ${n}`).toHaveLength(1);
       pulls.push(hits[0].kind === "hit" && hits[0].pull !== undefined);
+      collapse = hits[0];
     }
+    // The Mage has blinked 5 units off: the phone is told to push it from the hole, as the room does (Fable on #1013).
+    expect(collapse).toMatchObject({ skill: "singularity", pushedFrom: { x: 0, z: 0 } });
     expect(pulls).toEqual([true, true, true, true, true, true, true, false]);
     expect(field.fighters.me.volley).toBeNull();
     expect(on.hp).toBeLessThan(50_000);
@@ -259,6 +263,26 @@ describe("casting them", () => {
     expect(mate.hp).toBe(10 + 6 * 62);
   });
 
+  // Fable on #1013: each tick took the sword's 800 ms stun (the row had no `stunMs`), so every monster on the circle stood
+  // still 80% of its 6 s, and two Mages could hold a room. A burn only hurts.
+  test.each(["hallowedground", "pyroblast"] as const)("%s's burn doesn't stun its monsters", (id) => {
+    const field = mage(taking(id));
+    const [on] = monsters(field, [{ x: 0, z: 3 }]);
+    if (id === "hallowedground") {
+      askCast(field, "me", id, "charge", null);
+      run(field, 350);
+      askCast(field, "me", id, "release", { x: 0, z: 3 }, false, 350);
+    } else {
+      press(field, id);
+      run(field, 600);
+    }
+    const stunned = on.stunUntil;
+    const burns = ofKind(run(field, 6500), "hit").filter((hit) => hit.kind === "hit" && hit.burn === true);
+    expect(burns.length).toBe(id === "pyroblast" ? 3 : 6);
+    // Pyroblast's own hit stuns for a Mage's ranged 300 ms; none of its burns add to it.
+    expect(on.stunUntil).toBe(stunned);
+  });
+
   test("Lifeward: heals and shields like Guardian Light, and a hit that would fell someone it covered leaves them on 1 HP and heals 22%, once", () => {
     const field = mage(taking("lifeward"));
     monsters(field, []);
@@ -266,7 +290,7 @@ describe("casting them", () => {
     press(field, "lifeward");
     run(field, STEP_MS);
     expect(shieldLeft(me, field.now)).toBe(66);
-    expect(me.ward).toMatchObject({ heal: 0.22 });
+    expect(me.ward).toMatchObject({ heal: 0.22, by: "me" });
     // A bull's bump on a Mage with 1 HP and no shield.
     me.shield = null;
     me.hp = 1;
@@ -277,6 +301,21 @@ describe("casting them", () => {
     expect(me.hp).toBe(1 + Math.round(top * 0.22));
     expect(ofKind(events, "heal")).toMatchObject([{ fighter: "me", saved: true, healed: 1 + Math.round(top * 0.22) }]);
     expect(me.ward).toBeNull();
+  });
+
+  test("a save's heal is the Mage's who cast the ward, not the one it saved", () => {
+    const field = mage(taking("lifeward"));
+    monsters(field, []);
+    const mate = friend(field, "mate", { x: 1, z: 0 }, 50);
+    press(field, "lifeward");
+    run(field, STEP_MS);
+    mate.shield = null;
+    mate.hp = 1;
+    monsters(field, [{ x: 1, z: 0.3 }], "bull", { nextMoveAt: Infinity });
+    field.fighters.me.x = -20;
+    const saves = ofKind(run(field, STEP_MS), "heal").filter((heal) => heal.kind === "heal" && heal.saved === true);
+    expect(saves).toMatchObject([{ fighter: "mate", by: "me" }]);
+    expect(mate.dead).toBe(false);
   });
 
   test("the ward lasts 8 s at rank 1: after that a felling hit fells", () => {

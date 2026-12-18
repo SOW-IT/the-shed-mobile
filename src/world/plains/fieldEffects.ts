@@ -103,14 +103,14 @@ export const effectsOf = (
       // A Piercing Arrow is one arrow however many it hits: its `shot` draws it, and each hit only waits for it.
       const shot = event.from && event.skill !== "piercingarrow" ? shotOf(event.skill, where(event.by)?.job) : null;
       // A burn's tick comes from no shooter: small flames on the monster with its number.
-      const flare: Effect[] = !event.from && (event.skill === "pyroblast" || event.skill === "hallowedground") ? [{ id: id(), kind: "flare", x: event.x, z: event.z, at }] : [];
+      const flare: Effect[] = event.burn === true ? [{ id: id(), kind: "flare", x: event.x, z: event.z, at }] : [];
       return shot && event.from ? [{ id: id(), kind: "shot", shot, from: event.from, to: { x: event.x, z: event.z }, monster: event.monster, ...shotAt(event, event.by), ...(event.burst === undefined ? {} : { burst: event.burst }) }, damage] : [...flare, damage];
     }
     // A train ran it over (The Metro): its number, as a hit's, though nobody struck it.
     if (event.kind === "run-over") return [{ id: id(), kind: "damage", x: event.x, z: event.z, text: damageNumber(event.damage), at, mine: false }];
     if (event.kind === "miss" && event.from && event.to) return [{ id: id(), kind: "shot", shot: "arrow", from: event.from, to: event.to, ...shotAt(event, event.fighter) }];
     if (event.kind === "shot") return [{ id: id(), kind: "shot", shot: "arrow", from: event.from, to: event.to, ...shotAt(event, event.fighter) }];
-    if (event.kind === "heal" && event.healed > 0) return [{ id: id(), kind: "heal", fighter: event.fighter, amount: event.healed, at, ...(event.rest ? { rest: true as const } : {}) }];
+    if (event.kind === "heal" && event.healed > 0) return [{ id: id(), kind: "heal", fighter: event.fighter, amount: event.healed, at, ...(event.rest ? { rest: true as const } : {}), ...(event.saved ? { saved: true as const } : {}) }];
     if (event.kind === "hurt") {
       const spot = where(event.fighter);
       // A shield that took the whole hit shows that, not a 0.

@@ -1,6 +1,6 @@
 import { useMutation, useQuery } from "convex/react";
 import { ConvexError } from "convex/values";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { api } from "../../../convex/_generated/api";
 import { GoldCoin } from "@/components/games/GoldCoin";
@@ -75,7 +75,12 @@ export const ClassTab = ({
   const switching = confirm !== null && confirm !== "choose" && confirm !== "reset" ? (paths.find((path) => path.id === confirm) ?? null) : null;
   const pathWords = (gone: JobSkillId[]) => gone.map((id) => JOB_SKILL_TABLE[id].name).join(" and ");
 
+  // A second tap before `busy` re-renders would send the mutation again, and its refusal ("You haven't learned Claw
+  // Barrage.") would replace the first one's success (Fable on #1013): the ref holds it at once.
+  const pending = useRef(false);
   const run = async (work: () => Promise<string>) => {
+    if (pending.current) return;
+    pending.current = true;
     setBusy(true);
     setError(null);
     try {
@@ -83,6 +88,7 @@ export const ClassTab = ({
     } catch (e) {
       setError(failure(e));
     } finally {
+      pending.current = false;
       setBusy(false);
     }
   };

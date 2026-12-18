@@ -32,7 +32,7 @@ import { weaponLook } from "./gearLook";
 import { GEAR, gearSeen } from "@shared/plainsGear";
 import { ClawShot, CritSpark, FireballShot, RainCharge, SHOT_MS, StompDust, STOMP_DUST_MS, ZoneFx } from "./ClassFx";
 import { SanctuaryAim } from "./MageFx";
-import { BurnFlare, FLARE_MS } from "./MageLayer3Fx";
+import { BurnFlare, FLARE_MS, SaveBurst } from "./MageLayer3Fx";
 import { PinMark, StarAim } from "./ArcherFx";
 import { DazedStars } from "./WarriorFx";
 import { CHIRP_MS, chirpAge } from "./chirp";
@@ -2283,6 +2283,7 @@ const Effects = ({ cam, view, bagAt }: { cam: PlainsCamera; view: FieldView; bag
           return (
             <View key={e.id} pointerEvents="none" style={StyleSheet.absoluteFill}>
               {e.rest ? null : <DrinkAura cam={cam} at={who} age={age} potion={e.potion} />}
+              {e.saved ? <SaveBurst cam={cam} at={who} age={age} span={DAMAGE_MS} /> : null}
               <Text style={[styles.heal, { left: at.x - 40, top: at.y - 30 - (age / DAMAGE_MS) * 30, opacity: 1 - age / DAMAGE_MS }]} testID="plains-heal">
                 {`+${e.amount}`}
               </Text>

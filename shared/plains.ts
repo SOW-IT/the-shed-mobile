@@ -2507,7 +2507,7 @@ export type Fighter = {
   /** The monster this Mage's last Pyroblast left burning, while it burns. */
   burning?: Burning | null;
   /** Lifeward's ward: until when a hit that would fell this fighter leaves them at 1 HP and heals `heal` of their top HP instead, once. */
-  ward?: { until: number; heal: number } | null;
+  ward?: { until: number; heal: number; /** The Mage who cast it: a save's heal is theirs. */ by: string } | null;
   /** Shadow Step: until when the Rogue's next stab is a sure critical hit, and what it adds to the critical multiplier. */
   primed?: { until: number; bonus: number } | null;
   chilledUntil?: number;
@@ -2644,7 +2644,7 @@ export const shellTakes = (m: Pick<Monster, "kind" | "x" | "z" | "heading" | "mo
 export const outOfReach = (m: Pick<Monster, "aloftSince">, at: number) => m.aloftSince !== undefined && m.aloftSince !== null && at >= m.aloftSince;
 
 export type FieldEvent =
-  | { kind: "hit"; monster: number; by: string; damage: number; x: number; z: number; at: number; skill?: CastSkill; left?: number; crit?: boolean; from?: Spot; /** Its shell took SHELL_TAKES of it (the crystal crab, the boulder bug curled up): drawn grey, with a small shield. */ shell?: true; /** How wide the burst around this hit is drawn (Fireball). */ burst?: number; /** Where this hit pushes its monster from, when that isn't the fighter: the middle of a burst. */ pushedFrom?: Spot; /** The spot this hit drags its monster toward, instead of knocking it back: the middle of a wormhole (Warp). */ pull?: Spot }
+  | { kind: "hit"; monster: number; by: string; damage: number; x: number; z: number; at: number; skill?: CastSkill; left?: number; crit?: boolean; from?: Spot; /** Its shell took SHELL_TAKES of it (the crystal crab, the boulder bug curled up): drawn grey, with a small shield. */ shell?: true; /** How wide the burst around this hit is drawn (Fireball). */ burst?: number; /** Where this hit pushes its monster from, when that isn't the fighter: the middle of a burst. */ pushedFrom?: Spot; /** The spot this hit drags its monster toward, instead of knocking it back: the middle of a wormhole (Warp). */ pull?: Spot; /** A burn's tick (Pyroblast, Hallowed Ground): it neither stuns nor pushes its monster, so the phone plays no knockback for it. */ burn?: true }
   | { kind: "cast"; fighter: string; skill: CastSkill; at: number; x: number; z: number; heading: number; to?: Spot; target?: number | null; size?: number; lasts?: number; spot?: Spot }
   | { kind: "fizzle"; fighter: string; skill: CastSkill }
   | { kind: "heal"; fighter: string; by: string; healed: number; /** A healing spot's tick (The Outpost's bonfire), not a skill's. */ rest?: true; /** Lifeward's ward kept them from falling: `healed` counts the 1 HP they were left on. */ saved?: true }
@@ -3760,7 +3760,7 @@ const rallyPack = (field: Field, leader: Monster, fighter: string) => {
   }
 };
 
-const strike = (field: Field, f: Fighter, target: Monster, struck: number, aimed: Push, events: FieldEvent[], skill?: CastSkill, crit = false, from?: Spot, seenAt = field.now - f.rewind) => {
+const strike = (field: Field, f: Fighter, target: Monster, struck: number, aimed: Push, events: FieldEvent[], skill?: CastSkill, crit = false, from?: Spot, seenAt = field.now - f.rewind, burn = false) => {
   const spec = MONSTERS[target.kind];
   const shell = shellTakes(target, from ?? f);
   const shelled = shell ? Math.max(1, Math.round(struck * (1 - SHELL_TAKES))) : struck;
@@ -3776,7 +3776,9 @@ const strike = (field: Field, f: Fighter, target: Monster, struck: number, aimed
   if (skill === undefined || !isUltimateId(skill)) fillMeter(field, f, dealt);
   target.hp -= damage;
   target.hitAt = field.now;
-  if (!stomping) {
+  // A burn's tick only hurts: it doesn't stun its monster or stop a push under way (Fable on #1013: Hallowed Ground's
+  // ticks took the sword's 800 ms stun, holding every monster on the circle 80% of its 6 s).
+  if (!stomping && !burn) {
     target.stunUntil = Math.max(target.stunUntil, field.now + (hitStunOf(f.job, skill) ?? HIT_STUN_MS));
     // A pinned monster stays where it is: the hit stuns it and nothing more.
     // A tick of the Arcane Beam doesn't cut short a harder push it is already sliding from, as long as that one carries
@@ -3801,7 +3803,7 @@ const strike = (field: Field, f: Fighter, target: Monster, struck: number, aimed
     delete target.hunting;
     if (starts) rallyPack(field, target, f.id);
   }
-  events.push({ kind: "hit", monster: target.id, by: f.id, damage, x: target.x, z: target.z, at: field.now, ...(skill ? { skill } : {}), left: Math.max(0, target.hp), ...(crit ? { crit: true } : {}), ...(armoured ? { shell: true } : {}), ...(from ? { from: { x: from.x, z: from.z } } : {}) });
+  events.push({ kind: "hit", monster: target.id, by: f.id, damage, x: target.x, z: target.z, at: field.now, ...(skill ? { skill } : {}), left: Math.max(0, target.hp), ...(crit ? { crit: true } : {}), ...(armoured ? { shell: true } : {}), ...(from ? { from: { x: from.x, z: from.z } } : {}), ...(burn ? { burn: true as const } : {}) });
   if (target.hp > 0) return dealt;
   slay(field, target, f.id, push, events);
   return dealt;
@@ -4474,7 +4476,7 @@ const healAround = (field: Field, f: Fighter, at: Spot, circle: { radius: number
 };
 
 /** Lifeward's ward on everyone it reaches: a new one replaces the last, as shields do. */
-const wardAround = (field: Field, at: Spot, radius: number, ward: { until: number; heal: number }) => {
+const wardAround = (field: Field, at: Spot, radius: number, ward: { until: number; heal: number; by: string }) => {
   for (const other of Object.values(field.fighters)) {
     if (other.dead || Math.hypot(other.x - at.x, other.z - at.z) > radius) continue;
     other.ward = { ...ward };
@@ -4568,7 +4570,7 @@ const beginJobCast = (field: Field, f: Fighter, ask: CastAsk, skill: JobSkillId,
     events.push(castEvent(f, cast, from, { size: light.radius }));
     healAround(field, f, from, light, events);
     shieldAround(field, from, light);
-    if (light.wardMs !== undefined) wardAround(field, from, light.radius, { until: at + light.wardMs, heal: light.wardHeal ?? 0 });
+    if (light.wardMs !== undefined) wardAround(field, from, light.radius, { until: at + light.wardMs, heal: light.wardHeal ?? 0, by: f.id });
     return true;
   }
   if (isGuardSkill(skill)) {
@@ -4987,8 +4989,14 @@ const rain = (field: Field, f: Fighter, events: FieldEvent[]) => {
       struck.push(m);
       const pushed = m.push;
       strike(field, f, m, damage, knockFor(volley, m, 0, castKnockback(skill), HIT_STOP_MS), events, skill, crit, undefined, field.now);
-      // A collapse knocks outwards, as any burst: only the pulses before it drag.
-      if (volley.pull === undefined || collapsing || m.push === pushed) continue;
+      // A collapse knocks outwards from the hole, as any burst: the phone is told where from, as the Mage has blinked away
+      // (Fable on #1013). Only the pulses before it drag.
+      if (collapsing) {
+        const burst = events.findLast((event) => event.kind === "hit" && event.monster === m.id);
+        if (burst?.kind === "hit") burst.pushedFrom = { x: volley.x, z: volley.z };
+        continue;
+      }
+      if (volley.pull === undefined || m.push === pushed) continue;
       // The hit pushed it (it wasn't stomping, mid-move or in the air): a wormhole drags it in instead. A boss is never dragged.
       m.push = isBossKind(m.kind) ? pushed : pullFor(volley, m, volley.pull);
       const landed = events.findLast((event) => event.kind === "hit" && event.monster === m.id);
@@ -5012,7 +5020,7 @@ const shelter = (field: Field, f: Fighter, events: FieldEvent[]) => {
   if (haven.landed >= haven.ticks) f.haven = null;
 };
 
-/** A hit that pushes nothing: a burn's tick. */
+/** A burn's tick pushes nothing (`strike` with `burn`); its kill throws the monster nowhere either. */
 const STILL: Push = { x: 0, z: 0, speed: 0, left: 0, wait: 0 };
 
 /**
@@ -5023,10 +5031,7 @@ const scorch = (field: Field, f: Fighter, at: Spot, share: number, prefix: strin
   for (const m of ringTargets(field.now, at, field.monsters.filter((target) => hittable(field, f, target)), (at as Haven).radius)) {
     if (!field.monsters.includes(m)) continue;
     const { damage, crit } = weaponHit(f, m, prefix, share, field.now);
-    const pushed = m.push;
-    strike(field, f, m, damage, STILL, events, "hallowedground", crit, undefined, field.now);
-    // A knockback already under way carries on: a burn only hurts.
-    m.push = pushed;
+    strike(field, f, m, damage, STILL, events, "hallowedground", crit, undefined, field.now, true);
   }
 };
 
@@ -5040,10 +5045,7 @@ const burnOn = (field: Field, f: Fighter, events: FieldEvent[]) => {
     const m = field.monsters.find((target) => target.id === burning.monster);
     if (!m || !hittable(field, f, m) || spawning(field, m)) continue;
     const { damage, crit } = weaponHit(f, m, `pyroblast:burn:${n}`, burning.share, field.now);
-    const pushed = m.push;
-    strike(field, f, m, damage, STILL, events, "pyroblast", crit, undefined, field.now);
-    // A knockback already under way carries on: a burn only hurts.
-    m.push = pushed;
+    strike(field, f, m, damage, STILL, events, "pyroblast", crit, undefined, field.now, true);
   }
   if (burning.landed >= burning.ticks) f.burning = null;
 };
@@ -5325,8 +5327,9 @@ const die = (field: Field, f: Fighter, events: FieldEvent[]) => {
   if (f.ward && field.now < f.ward.until) {
     const healed = Math.max(0, Math.round(maxHp(f.level, f.job) * f.ward.heal));
     f.hp = 1 + healed;
+    const by = f.ward.by;
     f.ward = null;
-    events.push({ kind: "heal", fighter: f.id, by: f.id, healed: healed + 1, saved: true });
+    events.push({ kind: "heal", fighter: f.id, by, healed: healed + 1, saved: true });
     return;
   }
   f.dead = true;

@@ -101,6 +101,23 @@ describe("the tree's power", () => {
     expect(treePower(75)).toBe(1.15);
   });
 
+  // The plan's section 7 asks each build PR to keep every class's best full build within 15% of the strongest after PR 1
+  // (section 5, "The 15% rule"). One monster here; the plan's pack figures (Mage 5.30, the cap 5.60) come from its own
+  // crowd-of-three model, which the code doesn't carry (Fable on #1013).
+  test("the 15% rule: at every level, no class's best build with its layer 3 is over 15% past the strongest build without any", () => {
+    for (let level = 10; level <= HIGHEST; level++) {
+      const points = jobPoints(level);
+      const strongest = Math.max(...JOB_IDS.map((job) => bestDps(job, points, JOB_SKILL_MAX, undefined, false)));
+      for (const job of JOB_IDS) expect(bestDps(job, points, JOB_SKILL_MAX) / strongest, `${job} at Lv. ${level}`).toBeLessThanOrEqual(1.15);
+    }
+    // At Lv. 75 the Mage's 2.69 is 3% under the Rogue's 2.77, the strongest: until PRs 4 to 6 the Mage passes the Archer
+    // and the Warrior, who have no layer 3 yet.
+    const points = jobPoints(75);
+    const mage = bestDps("mage", points, JOB_SKILL_MAX);
+    expect(Math.round(mage * 100) / 100).toBe(2.69);
+    expect(mage).toBeLessThan(bestDps("rogue", points, JOB_SKILL_MAX));
+  });
+
   test("the plan's curve goes through its own figures, and the cap bites only where the top rank's 10% runs ahead", () => {
     for (const [level, power] of FINAL_FIGURES) expect(finalCurve(level), `Lv. ${level}`).toBeCloseTo(power, 6);
     expect(finalCurve(MONSTERS_BEFORE.lobster.level)).toBeCloseTo(PLAN_LOBSTER / (MONSTERS_BEFORE.lobster.hp * hitGrowth(MONSTERS_BEFORE.lobster.level)), 6);
