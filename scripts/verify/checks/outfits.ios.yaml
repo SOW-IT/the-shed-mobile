@@ -202,11 +202,14 @@ appId: au.org.sow.theshed
           waitToSettleTimeoutMs: 2000
 - assertVisible:
     id: world-editor-shirt-picker
-# The picker opens below the row, under the footer again; one swipe brings
-# its hex box up into the list (and, as above, never under the tabs).
+# The picker opens below the row, its hex box just under the footer; a short
+# swipe (a tenth of the screen) brings it up into the list. The list is only
+# about 260pt tall on an iPhone 17 Pro since the tabs took 44pt taps (#1012):
+# the long swipe above carried the box past the tabs, out of sight, and the
+# typing went nowhere.
 - swipe:
     start: "50%, 80%"
-    end: "50%, 58%"
+    end: "50%, 70%"
     duration: 400
     waitToSettleTimeoutMs: 2000
 - tapOn:
