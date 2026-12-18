@@ -306,7 +306,7 @@ const notifyNextActor = async (
       actor,
       subject: `Your reimbursement request of $${formatAmount(request.amount)} has been approved`,
       pushTitle: "Request approved",
-      body: `Your request has been fully approved. Please open The SHED and submit your receipt/invoice details.\n\n${requestSummary(request)}`,
+      body: `Your request has been fully approved. Open it in The SHED and tap Add receipt so Finance can pay you.\n\n${requestSummary(request)}`,
       url: requestUrl(request.requesterEmail, request),
       requestId: request._id,
     });
@@ -420,7 +420,7 @@ export const submit = mutation({
       );
     }
     if (args.description.trim() === "") {
-      throw new ConvexError("Please describe what the request is for.");
+      throw new ConvexError("Say what the request is for.");
     }
 
     const roles = rolesOf(profile);
@@ -1264,7 +1264,7 @@ export const decline = mutation({
     const caller = await requireProfile(ctx);
     const reason = args.reason.trim();
     if (!reason) {
-      throw new ConvexError("Please give a reason for declining. The requester will be told it.");
+      throw new ConvexError("Give a reason for declining. The requester will be told it.");
     }
     const { request, approvers } = await authorizeStep(
       ctx,
@@ -1821,7 +1821,7 @@ export const submitReceipt = mutation({
       throw new ConvexError("You can only submit receipts for your own requests.");
     }
     if (!requestFullyApproved(request)) {
-      throw new ConvexError("The request must be fully approved first.");
+      throw new ConvexError("Add your receipt once the request is fully approved.");
     }
     if (request.receipt !== undefined) {
       throw new ConvexError("A receipt has already been submitted.");
@@ -1923,7 +1923,7 @@ export const submitReceipt = mutation({
           actor: email,
           subject: `A receipt for $${formatAmount(totalAmount)} is ready to pay`,
           pushTitle: "Receipt ready to pay",
-          body: `${requesterName} submitted their receipt (total $${formatAmount(totalAmount)}). Please pay the reimbursement in The SHED.\n\n${requestSummary(request)}`,
+          body: `${requesterName} submitted their receipt (total $${formatAmount(totalAmount)}). Pay it in The SHED.\n\n${requestSummary(request)}`,
           url: requestUrl(to, request),
           requestId: request._id,
         });
@@ -2032,7 +2032,7 @@ export const pay = mutation({
         actor: caller.email,
         subject: `Paid amount differs from requested amount ($${formatAmount(args.paidAmount)} vs $${formatAmount(request.amount)})`,
         pushTitle: "Paid amount changed",
-        body: `Please update the budget accordingly.\n\n${requestSummary(request)}`,
+        body: `Update the budget to match.\n\n${requestSummary(request)}`,
         url: yearApprovers.budgetManagerEmail
           ? requestUrl(yearApprovers.budgetManagerEmail, request)
           : undefined,

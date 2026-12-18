@@ -377,7 +377,7 @@ export const importPlaylist = action({
 
       if (!updated) {
         throw new ConvexError(
-          "Your Spotify connection changed just now. Please try again.",
+          "Your Spotify connection changed just now. Try again.",
         );
       }
       encryptedAccessToken = refreshedCiphertext;

@@ -387,7 +387,7 @@ export const close = mutation({
     const actor = await requireHandler(ctx);
     const note = args.note.trim();
     if (!note) {
-      throw new ConvexError("Please add a note for the person who raised it. They'll be emailed it.");
+      throw new ConvexError("Add a note for the person who raised it. They'll be emailed it.");
     }
     if (note.length > MAX_GRIEVANCE_TEXT) {
       throw new ConvexError(`The note can be at most ${MAX_GRIEVANCE_TEXT} characters.`);

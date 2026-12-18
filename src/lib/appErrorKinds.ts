@@ -22,7 +22,7 @@ const NETWORK_MESSAGES = new Set([
 
 export const NETWORK_ERROR_TEXT =
   "Couldn't connect to The SHED. Check your internet connection and try again.";
-export const SERVER_ERROR_TEXT = "Something went wrong on our side. Please try again.";
+export const SERVER_ERROR_TEXT = "Something went wrong on our side. Try again.";
 export const RELOAD_NEEDED_TEXT =
   "This part of The SHED couldn't load. Check your connection, then reload the page.";
 

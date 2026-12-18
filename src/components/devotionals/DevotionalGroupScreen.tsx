@@ -357,7 +357,7 @@ export const DevotionalGroupScreen = ({
                 <Text style={[typography.caption, { color: todayAllDone ? t.success : t.muted }]}>
                   {todayAllDone
                     ? "Everyone is done today"
-                    : `${Math.round(todayRatio * 100)}% complete`}
+                    : `${Math.round(todayRatio * 100)}% done`}
                 </Text>
               </View>
               {todayAllDone ? (

@@ -154,10 +154,13 @@ export async function displayName(
 export const nameOf = (ctx: Ctx, email: string | undefined, year = currentStaffYear()) =>
   email ? displayName(ctx, email, year) : Promise.resolve(null);
 
+const COMMENT_MAX = 2000;
+
 export const commentBody = (raw: string): string => {
   const body = raw.trim();
   if (!body) throw new ConvexError("Write a comment first.");
-  if (body.length > 2000) throw new ConvexError("That comment is too long.");
+  // body.length counts UTF-16 units (an emoji can be two), so the error names no number.
+  if (body.length > COMMENT_MAX) throw new ConvexError("That comment is too long. Shorten it and send it again.");
   return body;
 };
 

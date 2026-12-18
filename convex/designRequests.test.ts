@@ -353,7 +353,7 @@ describe("approving, declining and completing", () => {
     const henry = asUser(t, HENRY);
     await expect(
       henry.mutation(api.designRequests.decline, { id, reason: " " })
-    ).rejects.toThrow(/give a reason/);
+    ).rejects.toThrow(/Give a reason/);
     await expect(
       henry.mutation(api.designRequests.decline, { id, reason: "x".repeat(5000) })
     ).rejects.toThrow(/at most/);

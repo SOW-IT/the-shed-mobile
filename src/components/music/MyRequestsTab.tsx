@@ -126,13 +126,13 @@ export const MyRequestsTab = ({
         filter === "ALL" ? (
           <EmptyState
             icon="musical-notes-outline"
-            title="No requests yet"
+            title="No song requests yet"
             message="Songs you request show here, and whether each one is approved."
           />
         ) : (
           <EmptyState
             icon="filter-outline"
-            title={`No ${filter.toLowerCase()} requests`}
+            title={`No ${filter.toLowerCase()} song requests`}
             message="Pick All to see every song you've asked for."
           />
         )

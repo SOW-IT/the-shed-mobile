@@ -425,7 +425,7 @@ export const withdraw = mutation({
   handler: async (ctx, { id }) => {
     const caller = await requireProfile(ctx);
     const row = await ctx.db.get("twigAbsences", id);
-    if (!row || row.requesterEmail !== caller.email) throw new ConvexError("That request isn't yours.");
+    if (!row || row.requesterEmail !== caller.email) throw new ConvexError("That absence request isn't yours.");
     if (row.status !== "PENDING") throw new ConvexError("HR has already decided this one.");
     await ctx.db.delete("twigAbsences", id);
     return null;
@@ -440,7 +440,7 @@ export const decide = mutation({
   handler: async (ctx, { id, approve, note }) => {
     const caller = await requireHr(ctx);
     const row = await ctx.db.get("twigAbsences", id);
-    if (!row) throw new ConvexError("That request was withdrawn.");
+    if (!row) throw new ConvexError("They withdrew that absence request, so there's nothing to decide.");
     // Insights goes by the newest request for a day, so an older one it
     // replaced can't be decided: the decision would show nowhere.
     if ((await newestFor(ctx, row.requesterEmail, row.day))?._id !== row._id) {

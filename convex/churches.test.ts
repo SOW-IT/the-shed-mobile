@@ -553,7 +553,7 @@ describe("your church in your Profile", () => {
 
     await t.run((ctx) => ctx.db.delete("churches", grace));
     await expect(sam.mutation(api.profile.setChurch, { churchId: grace })).rejects.toThrow(
-      "isn't in the list any more"
+      "That church isn't in the list any more. Pick another."
     );
   });
 });

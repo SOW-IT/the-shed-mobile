@@ -64,7 +64,7 @@ export const useAppleSignIn = () => {
         nonce: rawNonce,
       });
       if (!credential.identityToken) {
-        throw new Error("Apple didn't finish signing you in. Please try again.");
+        throw new Error("Apple didn't finish signing you in. Try again.");
       }
       const fullName = formatFullName(credential.fullName);
       await signIn("apple", {

@@ -178,7 +178,7 @@ try {
   await shot("button");
   // Each tab's footer carries the button (the pager keeps them all mounted).
   await absencesButton.first().click();
-  expect("the pop-up doesn't say there are no requests yet", await shown(text("No requests yet")));
+  expect("the pop-up doesn't say there are no absence requests yet", await shown(text("No absence requests yet")));
   await shot("leader-empty");
   await page.getByRole("button", { name: "How absence requests work", exact: true }).click();
   expect("the process doesn't start with sending a request", await shown(text("1. You send a request")));

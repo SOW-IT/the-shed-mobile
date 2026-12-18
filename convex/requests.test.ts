@@ -2247,7 +2247,7 @@ describe("submit validation", () => {
     ).rejects.toThrow(/above \$0/);
     await expect(
       asUser(t, RACHEL).mutation(api.requests.submit, { description: "   ", amount: 10 })
-    ).rejects.toThrow(/describe what the request/);
+    ).rejects.toThrow(/Say what the request/);
   });
 
   test("rejects non-finite and absurd amounts", async () => {
@@ -2877,7 +2877,7 @@ describe("submitReceipt validation", () => {
           },
         ],
       })
-    ).rejects.toThrow(/fully approved first/);
+    ).rejects.toThrow(/once the request is fully approved/);
   });
 });
 

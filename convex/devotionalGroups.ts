@@ -900,7 +900,7 @@ export const poke = mutation({
       .withIndex("by_email_and_date", (q) => q.eq("email", email).eq("date", today))
       .unique();
     if (!isDevotionalDone(myEntry)) {
-      throw new ConvexError("Finish today's devotional before poking the group.");
+      throw new ConvexError("Do today's devotional before poking the group.");
     }
 
     const checkedMessage = cleanPokeMessage(args.message);
@@ -933,7 +933,7 @@ export const poke = mutation({
     const nudgeable = await Promise.all(unfinished.map((other) => wantsDevotionalNudges(ctx, other)));
     const recipients = unfinished.filter((_, index) => nudgeable[index]);
     if (recipients.length === 0) {
-      throw new ConvexError("Everyone who hasn't finished has turned off devotional reminders.");
+      throw new ConvexError("Everyone who hasn't done today's devotional has turned off devotional reminders.");
     }
 
     await ctx.db.patch("devotionalGroups", group._id, { lastPokedAt: now });
