@@ -26,7 +26,7 @@ import { fixedColours, fonts, radius, spacing, typography } from "@/theme";
 import { worldColours } from "@/worldColours";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useConvexAuth } from "convex/react";
-import { ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   GestureResponderHandlers,
   LayoutChangeEvent,
@@ -227,14 +227,50 @@ const useStage = () => {
 };
 
 
-const Stat = ({ label, value, ink }: { label: string; value: number; ink: string }) => (
-  <View style={styles.stat}>
-    <Text style={[styles.statLabel, { color: ink }]}>{label}</Text>
-    <Text style={[styles.statValue, { color: ink }]} testID={`game-${label.toLowerCase()}`}>
-      {value.toLocaleString()}
-    </Text>
-  </View>
-);
+// The score bar's parts are memoized: the game around them redraws every
+// frame, and without it both buttons and both numbers (toLocaleString is
+// slow) were drawn again each time.
+const Stat = memo(function Stat({ label, value, ink }: { label: string; value: number; ink: string }) {
+  return (
+    <View style={styles.stat}>
+      <Text style={[styles.statLabel, { color: ink }]}>{label}</Text>
+      <Text style={[styles.statValue, { color: ink }]} testID={`game-${label.toLowerCase()}`}>
+        {value.toLocaleString()}
+      </Text>
+    </View>
+  );
+});
+
+/** A round button in the score bar. `onPress` should keep its identity between frames (useEvent). */
+const BarButton = memo(function BarButton({
+  onPress,
+  label,
+  icon,
+  size,
+  testID,
+}: {
+  onPress: () => void;
+  label: string;
+  icon: "chevron-back" | "trophy";
+  size: number;
+  testID?: string;
+}) {
+  return (
+    <Pressable onPress={onPress} hitSlop={6} accessibilityRole="button" accessibilityLabel={label} testID={testID} style={styles.backTarget}>
+      {({ pressed }) => (
+        <View style={[styles.back, pressed && { opacity: 0.6 }]}>
+          <Ionicons name={icon} size={size} color={g.text} />
+        </View>
+      )}
+    </Pressable>
+  );
+});
+
+/** A handler that keeps its identity, and always calls the latest `handler` (for memoized children). */
+const useEvent = <A extends unknown[]>(handler: (...args: A) => void) => {
+  const latest = useLatest(handler);
+  return useCallback((...args: A) => latest.current(...args), [latest]);
+};
 
 /**
  * A game's screen: the score bar, the stage that takes touches, the board,
@@ -304,12 +340,11 @@ export const GameFrame = ({
   // The leaderboard over the game, from the trophy at the top. A run pauses
   // under it and asks to Continue when it closes, so nothing happens unseen.
   const peek = useBoardPeek();
-  const openBoard = peek
-    ? () => {
-        session.pauseRun();
-        peek.open();
-      }
-    : null;
+  const onOpenBoard = useEvent(() => {
+    if (!peek) return;
+    session.pauseRun();
+    peek.open();
+  });
   const { phase, result, best, askToLeave, keepPlaying } = session;
   const playing = phase === "playing" && !savesRun;
   const onPlayingChange = guard?.onPlayingChange;
@@ -336,7 +371,7 @@ export const GameFrame = ({
     setSwitchTo(null);
     peek.playOther(switchTo);
   };
-  const back = () => (needsLeaveConfirm(phase) && !savesRun ? askToLeave() : onExit());
+  const onBack = useEvent(() => (needsLeaveConfirm(phase) && !savesRun ? askToLeave() : onExit()));
   const stay = () => {
     setSwitchTo(null);
     keepPlaying();
@@ -439,19 +474,7 @@ export const GameFrame = ({
       <FocusedStatusBar hidden={phase === "playing"} style={phase === "over" ? "light" : statusBar} animated />
       <View onLayout={onChromeLayout}>
       <View style={styles.bar}>
-        <Pressable
-          onPress={back}
-          hitSlop={6}
-          accessibilityRole="button"
-          accessibilityLabel="Back to the games"
-          style={styles.backTarget}
-        >
-          {({ pressed }) => (
-            <View style={[styles.back, pressed && { opacity: 0.6 }]}>
-              <Ionicons name="chevron-back" size={24} color={g.text} />
-            </View>
-          )}
-        </Pressable>
+        <BarButton onPress={onBack} label="Back to the games" icon="chevron-back" size={24} />
         <View style={styles.titleRow}>
           <Text style={[styles.title, { color: ink }]} numberOfLines={1}>
             {info.title}
@@ -460,22 +483,7 @@ export const GameFrame = ({
         </View>
         <Stat label="Score" value={score} ink={ink} />
         <Stat label="Best" value={result?.practice ? best : Math.max(best, result?.score ?? 0)} ink={ink} />
-        {openBoard ? (
-          <Pressable
-            onPress={openBoard}
-            hitSlop={6}
-            accessibilityRole="button"
-            accessibilityLabel="Open the leaderboard"
-            testID="game-leaderboard"
-            style={styles.backTarget}
-          >
-            {({ pressed }) => (
-              <View style={[styles.back, pressed && { opacity: 0.6 }]}>
-                <Ionicons name="trophy" size={19} color={g.text} />
-              </View>
-            )}
-          </Pressable>
-        ) : null}
+        {peek ? <BarButton onPress={onOpenBoard} label="Open the leaderboard" icon="trophy" size={19} testID="game-leaderboard" /> : null}
       </View>
       {underBar}
       </View>
