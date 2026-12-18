@@ -9,7 +9,7 @@ import { lazy, Suspense, useCallback, useMemo, useRef, useState } from "react";
 
 // Loaded when someone opens the garden, not at startup. On web it's its own
 // chunk; on iOS it's in the bundle but isn't run until now.
-const WorldScreen = lazy(() => import("@/world/WorldScreen").then((m) => ({ default: m.WorldScreen })));
+const WorldScreen = lazy(() => import("@/world/worldLoad").then((m) => ({ default: m.WorldScreen })));
 
 type AwayKind = "arcade" | "devotional" | "browse";
 
