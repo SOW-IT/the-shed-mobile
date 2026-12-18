@@ -138,7 +138,7 @@ export const searchTracks = action({
   handler: async (ctx, args) => {
     const userId = await getAuthUserId(ctx);
     if (!userId) {
-      throw new ConvexError("Sign in to do this.");
+      throw new ConvexError("Please sign in to do this.");
     }
     const query = args.query.trim();
     if (query.length < 2) return [];
@@ -179,7 +179,7 @@ export const getTrack = action({
   handler: async (ctx, args) => {
     // Our Spotify app's quota is for SHED users, not anyone with the URL.
     if (!(await getAuthUserId(ctx))) {
-      throw new ConvexError("Sign in to do this.");
+      throw new ConvexError("Please sign in to do this.");
     }
     const id = spotifyTrackId(args.link);
     if (!id) throw new ConvexError("That doesn't look like a Spotify song link.");

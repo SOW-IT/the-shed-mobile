@@ -386,7 +386,7 @@ describe("TWIG absence requests for an event", () => {
       asUser(t, HANA).mutation(api.twigAbsences.decide, { id, approve: true, note: "x".repeat(501) })
     ).rejects.toThrow(/under 500/);
     await asUser(t, LEE).mutation(api.twigAbsences.withdraw, { id });
-    await expect(asUser(t, HANA).mutation(api.twigAbsences.decide, { id, approve: true })).rejects.toThrow(/withdrawn/);
+    await expect(asUser(t, HANA).mutation(api.twigAbsences.decide, { id, approve: true })).rejects.toThrow(/withdrew/);
   });
 });
 

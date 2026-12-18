@@ -30,7 +30,7 @@ export const importPlaylist = action({
   handler: async (ctx, { link }) => {
     // Our YouTube API key's quota is for SHED users, not anyone with the URL.
     if (!(await getAuthUserId(ctx))) {
-      throw new ConvexError("Sign in to do this.");
+      throw new ConvexError("Please sign in to do this.");
     }
     const apiKey = env("YOUTUBE_API_KEY");
 

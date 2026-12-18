@@ -167,7 +167,7 @@ describe("spotify.searchTracks", () => {
     );
     await expect(
       newConvex().action(api.spotify.searchTracks, { query: "morning" }),
-    ).rejects.toThrow("Sign in to do this.");
+    ).rejects.toThrow("Please sign in to do this.");
     fetchMock.mockResolvedValueOnce(json({ access_token: "token" })).mockResolvedValueOnce(json({}, 429));
     await expect(t.action(api.spotify.searchTracks, { query: "morning" })).rejects.toThrow(
       "Spotify search isn't working right now.",

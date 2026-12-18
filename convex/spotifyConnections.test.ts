@@ -83,7 +83,7 @@ describe("Spotify connection", () => {
     expect(await as.query(api.spotifyConnections.getConnection, {})).toEqual({ connected: true });
 
     await expect(t.mutation(api.spotifyConnections.disconnect, {})).rejects.toThrow(
-      "Sign in to do this.",
+      "Please sign in to do this.",
     );
     expect(await as.mutation(api.spotifyConnections.disconnect, {})).toEqual({ success: true });
     expect(await storedConnection(t, userId)).toBeNull();
@@ -123,7 +123,7 @@ describe("Spotify connection", () => {
     const { t, userId, as } = await setup();
     const args = { code: "c", codeVerifier: "v", redirectUri: REDIRECT };
     await expect(t.action(api.spotifyConnections.connect, args)).rejects.toThrow(
-      "Sign in to do this.",
+      "Please sign in to do this.",
     );
     await expect(
       as.action(api.spotifyConnections.connect, { ...args, redirectUri: "https://evil.example" }),
@@ -263,7 +263,7 @@ describe("spotifyConnections.importPlaylist", () => {
     const run = () => as.action(api.spotifyConnections.importPlaylist, { link: PLAYLIST });
     await expect(
       t.action(api.spotifyConnections.importPlaylist, { link: PLAYLIST }),
-    ).rejects.toThrow("Sign in to do this.");
+    ).rejects.toThrow("Please sign in to do this.");
     for (const link of ["nope", "https://example.com/playlist/x", "https://open.spotify.com/track/x"]) {
       await expect(
         as.action(api.spotifyConnections.importPlaylist, { link }),

@@ -63,7 +63,7 @@ export async function optionalEmail(ctx: Ctx): Promise<string | null> {
 export async function requireEmail(ctx: Ctx): Promise<string> {
   const email = await optionalEmail(ctx);
   if (!email) {
-    throw new ConvexError("Sign in to do this.");
+    throw new ConvexError("Please sign in to do this.");
   }
   return email;
 }
