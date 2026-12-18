@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { acceptClaim, advance, hpKnownBefore, MONSTERS_BEFORE, topHp, TOP_HP_MIN_APP_VERSION, type MonsterKind, arrivalSpot, layoutRound, AWAY_MS, CHECKPOINT_MS, CHAT_MIN_APP_VERSION, supports, BOSS_FIRST_MAX_MS, BOSS_FIRST_MIN_MS, HIT_AT_MS, maxHp, TELEPORT_CALM_MS, MONSTERS, PLAINS, PORTAL_STAND_MS, portalAt, PRESS_KEEP_MS, SIGNPOST_REACH, STEP_MS, SWING_MS, TOUCH_TRUST_MS, type Claim, type FieldEvent, type Monster, type PlainsMap, type QuestId } from "./plains";
-import { CLASS_MIN_APP_VERSION, JOB_BASICS } from "./plainsJobs";
+import { CLASS_MIN_APP_VERSION, JOB_BASICS, starfallMarks } from "./plainsJobs";
 import { DRINK_GAP_MS } from "./plainsPotions";
 import { randomLook } from "./world";
 import { mergeDelta, NO_KEYS, PROFILE_KEYS, type KnownFields } from "./plainsDelta";
@@ -3076,6 +3076,85 @@ describe("upgrades in the room (docs/adr/0026)", () => {
       expect(named(to("one"), "cast")).toEqual(["blink"]);
       expect(hits("one").every((hit) => hit.pull === undefined)).toBe(true);
       expect(hits("one").some((hit) => hit.pushedFrom !== undefined)).toBe(true);
+    });
+  });
+  describe("the seventh round: the Archer's layer 3", () => {
+    // Double Shot, Piercing Arrow and Ballista Bolt; Arrow Rain, Arrow Storm and Storm Wall, and Falling Star's way too.
+    const ARCHER = (third: "stormwall" | "starfall"): Joined => ({ name: "Archer A", look: LOOK, level: 30, exp: 0, batch: 1, spoils: {}, job: "archer", classRanks: [{ id: "doubleshot", level: 5 }, { id: "arrowrain", level: 5 }, { id: "piercingarrow", level: 5 }, { id: third === "stormwall" ? "arrowstorm" : "fallingstar", level: 5 }, { id: "ballistabolt", level: 1 }, { id: third, level: 1 }], jobSince: 900_000 });
+    const says = async (room: PlainsRoom<Conn>, conn: Conn, extra: Record<string, unknown>) => {
+      room.open(conn);
+      await room.message(conn, JSON.stringify({ t: "hello", token: `ok:${conn}`, appVersion: CLASS_MIN_APP_VERSION, ...extra }));
+    };
+    const room7 = async (third: "stormwall" | "starfall" = "stormwall") => {
+      const made = setup({ map: "plains1", joined: (id) => (id === "a" ? ARCHER(third) : WATCHER) });
+      await says(made.room, "a", { upgrades: true, upgradeSet: 7 });
+      await says(made.room, "seven", { upgrades: true, upgradeSet: 7 });
+      await says(made.room, "six", { upgrades: true, upgradeSet: 6 });
+      await says(made.room, "none", {});
+      const field = made.field();
+      for (const id of ["a", "seven", "six", "none"]) Object.assign(field.fighters[id], { x: id === "a" ? 0 : -6, z: 0, hp: 9999 });
+      field.fighters.a.heading = Math.PI / 2;
+      field.monsters = [slime(900, 2), slime(901, 4)];
+      field.respawns = Array.from({ length: 30 }, () => Infinity);
+      return made;
+    };
+    const eventsOf = (messages: WholeServerMessage[]) => statesOf(messages).flatMap((state) => state.events);
+    const casts = (messages: WholeServerMessage[]) => eventsOf(messages).filter((e): e is Extract<typeof e, { kind: "cast" }> => e.kind === "cast");
+    const named = (messages: WholeServerMessage[], kind: "cast" | "hit") => [...new Set(eventsOf(messages).flatMap((e) => (e.kind === kind ? [e.skill] : [])))];
+    const LAYER3 = /deadeye|ballistabolt|nailingshot|suppressingfire|stormwall|starfall/;
+
+    test("the welcome lists a layer 3 only to a phone that knows the seventh round; others get the upgrade it grows from", async () => {
+      for (const [extra, upgrades] of [
+        [{ upgrades: true, upgradeSet: 7 }, ["piercingarrow", "arrowstorm", "ballistabolt", "stormwall"]],
+        [{ upgrades: true, upgradeSet: 6 }, ["piercingarrow", "arrowstorm"]],
+        [{}, undefined],
+      ] as const) {
+        const { room, to } = setup({ joined: () => ARCHER("stormwall") });
+        await says(room, "a", extra);
+        const welcome = to("a").find((m) => m.t === "welcome");
+        const sent = welcome && "jobUpgrades" in welcome ? welcome.jobUpgrades?.map((entry) => entry.id) : undefined;
+        expect(sent, JSON.stringify(extra)).toEqual(upgrades);
+      }
+    });
+
+    test("a Ballista Bolt pressed as Double Shot goes through both slimes, told as a Piercing Arrow to round 6 and as Double Shot before upgrades", async () => {
+      const { room, step, to } = await room7();
+      await room.message("a", JSON.stringify({ t: "skill", skill: "doubleshot", phase: "cast" }));
+      step(20);
+      for (const conn of ["a", "seven"]) expect([named(to(conn), "cast"), named(to(conn), "hit")], conn).toEqual([["ballistabolt"], ["ballistabolt"]]);
+      expect([named(to("six"), "cast"), named(to("six"), "hit")]).toEqual([["piercingarrow"], ["piercingarrow"]]);
+      expect([named(to("none"), "cast"), named(to("none"), "hit")]).toEqual([["doubleshot"], ["doubleshot"]]);
+      for (const conn of ["six", "none"]) expect(to(conn).some((m) => LAYER3.test(JSON.stringify(m))), conn).toBe(false);
+      expect(eventsOf(to("seven")).filter((e) => e.kind === "hit").map((e) => e.kind === "hit" && e.monster)).toEqual([900, 901]);
+    });
+
+    test("a Storm Wall told as an Arrow Storm is drawn as a circle half the wall's length across", async () => {
+      const { room, step, to } = await room7();
+      await room.message("a", JSON.stringify({ t: "skill", skill: "arrowrain", phase: "charge" }));
+      step(8);
+      // On the first slime, 2 ahead: the wall runs square to the aim through it.
+      await room.message("a", JSON.stringify({ t: "skill", skill: "arrowrain", phase: "release", heldMs: 400, spot: { x: 2, z: 0 } }));
+      step(70);
+      const [wall] = casts(to("seven"));
+      const [storm] = casts(to("six"));
+      expect([wall.skill, wall.size]).toEqual(["stormwall", 6]);
+      expect([storm.skill, storm.size]).toEqual(["arrowstorm", 3]);
+      expect(named(to("six"), "hit")).toEqual(["arrowstorm"]);
+    });
+
+    test("a Starfall told as a Falling Star lands that phone's one star with the first of the three", async () => {
+      const { room, step, to } = await room7("starfall");
+      await room.message("a", JSON.stringify({ t: "skill", skill: "arrowrain", phase: "charge" }));
+      step(8);
+      await room.message("a", JSON.stringify({ t: "skill", skill: "arrowrain", phase: "release", heldMs: 400, spot: { x: 3, z: 0 } }));
+      step(50);
+      const [fall] = casts(to("seven"));
+      const [star] = casts(to("six"));
+      expect([fall.skill, fall.lasts]).toEqual(["starfall", 1800]);
+      expect([star.skill, star.lasts]).toEqual(["fallingstar", 800]);
+      // Its star shows on the first mark, nearest the Archer, where the first of the three lands (CodeRabbit on #1017).
+      expect(fall.kind === "cast" && fall.spot).toBeTruthy();
+      if (fall.kind === "cast" && fall.spot && star.kind === "cast") expect(star.spot).toEqual(starfallMarks(fall.spot, fall.heading, 3)[0]);
     });
   });
 });

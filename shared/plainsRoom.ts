@@ -69,7 +69,7 @@ import {
   SAID_BOSSES,
 } from "./plains";
 import { GEAR, gearSeen, STARTER_SWORD, type Equipped, type GearSpec } from "./plainsGear";
-import { classLearnedOf, isCastSkill, isJobSkillId, isWormholeSkill, jobOf, jobSkillLevel, knownBefore, oldRankOf, oldUnits, UPGRADE_SET, type CastSkill, type Job, type LearnedJobSkills } from "./plainsJobs";
+import { classLearnedOf, isCastSkill, isJobSkillId, isWormholeSkill, jobOf, jobSkillLevel, knownBefore, oldRankOf, oldUnits, starfall, starfallMarks, UPGRADE_SET, type CastSkill, type Job, type LearnedJobSkills } from "./plainsJobs";
 import { afterDrinking, isPotionId, potionsOf, type Potions } from "./plainsPotions";
 import { savedUpTo, type VisitSaved } from "./plainsVisits";
 import { learnedOf, type Learned } from "./plainsSkills";
@@ -185,7 +185,7 @@ export type UltimateShown = { skill: UltimateId; at: number; until: number };
 export type Profile = { name: string; look: Look; gear?: Equipped; job?: Job; party?: string; partyable?: true; member?: string };
 /** A fighter as the state message carries it: the profile only the first time this phone sees them (or when it changes). */
 export type SentFighter = Omit<SeenFighter, keyof Profile> & Partial<Profile>;
-export type SeenMonster = Pick<Monster, "id" | "kind" | "x" | "z" | "heading" | "moving" | "hp" | "hitAt" | "bornAt"> & { /** Its top HP, which phones draw its HP bar against. An app from before it was sent draws against its own copy of the table, so it is sent `hp` as a share of that (`hpKnownBefore`). */ top?: number;  stompAt?: number | null; /** The stomp it winds up is its second in a row (the Giant Bull). */ stompAgain?: boolean; move?: Move | null; aloftSince?: number | null; lowUntil?: number; /** Until when a Pinning Shot holds it where it is, and since when. */ pinnedUntil?: number; pinnedAt?: number; /** Until when a Stunning Charge stuns it (or a crystal dazzles the Crystal Spider). */ dazedUntil?: number; /** A pale newt asleep in the light. */ asleep?: true; /** When a cave wisp last blinked: phones fade it out and in round it. */ blinkAt?: number };
+export type SeenMonster = Pick<Monster, "id" | "kind" | "x" | "z" | "heading" | "moving" | "hp" | "hitAt" | "bornAt"> & { /** Its top HP, which phones draw its HP bar against. An app from before it was sent draws against its own copy of the table, so it is sent `hp` as a share of that (`hpKnownBefore`). */ top?: number;  stompAt?: number | null; /** The stomp it winds up is its second in a row (the Giant Bull). */ stompAgain?: boolean; move?: Move | null; aloftSince?: number | null; lowUntil?: number; /** Until when a Pinning Shot holds it where it is, and since when. */ pinnedUntil?: number; pinnedAt?: number; /** Until when a Stunning Charge stuns it (or a crystal dazzles the Crystal Spider). */ dazedUntil?: number; /** Nailing Shot: until when the Archer's own hits on it do more (phones draw a red ring). */ nailedUntil?: number; /** Until when a Suppressing Fire arrow keeps it from starting a move. */ hushedUntil?: number; /** A pale newt asleep in the light. */ asleep?: true; /** When a cave wisp last blinked: phones fade it out and in round it. */ blinkAt?: number };
 
 export type ServerMessage =
   | { t: "welcome"; you: string; now: number; bag: number; potions?: Potions; skills?: Learned; jobSkills?: LearnedJobSkills; jobUpgrades?: LearnedJobSkills; /** In ranks 1 to 5; `jobSkills` and `jobUpgrades` are its copy in old ranks for older apps. */ classRanks?: LearnedJobSkills; slots?: Slots; readyAt?: ReadyAt }
@@ -1067,7 +1067,7 @@ const moveSeen = (move: Move): Move => ({
   ...(move.shots === undefined ? {} : { shots: move.shots.map((shot) => ({ at: shot.at, to: spot2(shot.to) })) }),
 });
 
-export const seenMonster = (m: Monster): SeenMonster => ({ id: m.id, kind: m.kind, x: round2(m.x), z: round2(m.z), heading: round2(m.heading), moving: m.moving, hp: m.hp, top: MONSTERS[m.kind].hp, hitAt: m.hitAt, bornAt: m.bornAt, ...(m.stompAt !== undefined && m.stompAt !== null ? { stompAt: m.stompAt, ...(m.stompAgain ? { stompAgain: true } : {}) } : {}), ...(m.move ? { move: moveSeen(m.move) } : {}), ...(m.aloftSince !== undefined && m.aloftSince !== null ? { aloftSince: m.aloftSince } : {}), ...(m.lowUntil !== undefined ? { lowUntil: m.lowUntil } : {}), ...(m.pinnedUntil !== undefined ? { pinnedUntil: m.pinnedUntil, ...(m.pinnedAt !== undefined ? { pinnedAt: m.pinnedAt } : {}) } : {}), ...(m.dazedUntil !== undefined ? { dazedUntil: m.dazedUntil } : {}), ...(m.asleep ? { asleep: true } : {}), ...(m.blinkAt !== undefined ? { blinkAt: m.blinkAt } : {}) });
+export const seenMonster = (m: Monster): SeenMonster => ({ id: m.id, kind: m.kind, x: round2(m.x), z: round2(m.z), heading: round2(m.heading), moving: m.moving, hp: m.hp, top: MONSTERS[m.kind].hp, hitAt: m.hitAt, bornAt: m.bornAt, ...(m.stompAt !== undefined && m.stompAt !== null ? { stompAt: m.stompAt, ...(m.stompAgain ? { stompAgain: true } : {}) } : {}), ...(m.move ? { move: moveSeen(m.move) } : {}), ...(m.aloftSince !== undefined && m.aloftSince !== null ? { aloftSince: m.aloftSince } : {}), ...(m.lowUntil !== undefined ? { lowUntil: m.lowUntil } : {}), ...(m.pinnedUntil !== undefined ? { pinnedUntil: m.pinnedUntil, ...(m.pinnedAt !== undefined ? { pinnedAt: m.pinnedAt } : {}) } : {}), ...(m.dazedUntil !== undefined ? { dazedUntil: m.dazedUntil } : {}), ...(m.nailed !== undefined ? { nailedUntil: m.nailed.until } : {}), ...(m.hushedUntil !== undefined ? { hushedUntil: m.hushedUntil } : {}), ...(m.asleep ? { asleep: true } : {}), ...(m.blinkAt !== undefined ? { blinkAt: m.blinkAt } : {}) });
 
 const splitAfterDeath = (events: readonly FieldEvent[], me: string): (readonly FieldEvent[])[] => {
   const after = events.findIndex((e) => e.kind === "died" && e.fighter === me) + 1;
@@ -1157,6 +1157,17 @@ const eventKnownBefore = (event: FieldEvent, set: number): FieldEvent => {
   if (event.kind !== "hit" && event.kind !== "cast" && event.kind !== "fizzle" && event.kind !== "shot") return event;
   if (event.skill === undefined || knownBefore(event.skill, set) === event.skill) return event;
   const known = { ...event, skill: knownBefore(event.skill, set) };
+  if (known.kind === "cast") {
+    // A Storm Wall's size is its length; told as a storm or a rain, that phone draws a circle of that radius: half of
+    // it covers the wall. A Starfall told as a Falling Star lands that phone's one star with the first of the three,
+    // where the first lands: its first mark, nearest the Archer, not the spot aimed at (CodeRabbit on #1017).
+    if (event.skill === "stormwall" && known.size !== undefined) return { ...known, size: known.size / 2 };
+    if (event.skill === "starfall" && known.skill === "fallingstar") {
+      const first = known.spot ? starfallMarks(known.spot, known.heading, starfall(1).stars)[0] : undefined;
+      return { ...known, lasts: starfall(1).landsMs, ...(first ? { spot: first } : {}) };
+    }
+    return known;
+  }
   // A Singularity told as a Warp keeps its drag: that phone plays a wormhole's.
   if (known.kind !== "hit" || known.pull === undefined || isWormholeSkill(known.skill)) return known;
   const { pull, ...hit } = known;

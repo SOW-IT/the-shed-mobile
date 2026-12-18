@@ -182,7 +182,8 @@ const drawnAsRoom = (skill: CastSkill) => skill === "arcanebeam";
 type Spot = { x: number; z: number };
 /** How far a wormhole's pulse drags: its own row's (Singularity's 0.8), Warp's for any other. */
 const pullOf = (skill: CastSkill) => (isJobSkillId(skill) ? jobSkillRow(skill).pull : undefined) ?? JOB_SKILL_TABLE.warp.pull;
-type SkillHit = { skill: CastSkill; pull?: Spot; pushedFrom?: Spot; burn?: true };
+/** `burst`: on a Ballista Bolt, set on its first hit alone, the one it throws well back. */
+type SkillHit = { skill: CastSkill; pull?: Spot; pushedFrom?: Spot; burn?: true; burst?: number };
 
 /**
  * The knockback the phone plays for a hit of one of your own skills, from where the monster is drawn (`target`) and
@@ -194,7 +195,9 @@ export const skillKnock = (hit: SkillHit, target: Spot | undefined, from: (Spot 
   if (drawnAsRoom(hit.skill) || hit.burn === true) return null;
   if (!target || !from) return {};
   if (hit.pull) return { push: dragFor(hit.pull, target, pullOf(hit.skill)), dragged: true };
-  return { push: knockFor(hit.pushedFrom ?? from, target, heading, castKnockback(hit.skill), wait) };
+  // Those behind a Ballista Bolt's first go only as far as a Piercing Arrow's, as in the room.
+  const knock = hit.skill === "ballistabolt" && hit.burst === undefined ? castKnockback("piercingarrow") : castKnockback(hit.skill);
+  return { push: knockFor(hit.pushedFrom ?? from, target, heading, knock, wait) };
 };
 
 /** Where a struck monster shows: knocked back by your strike, except mid-move, when the room doesn't push it either (CodeRabbit on #787). */

@@ -11,6 +11,8 @@ const GROUND_AIMED: Partial<Record<CastSkill, { lockWins: boolean; bearingOnly: 
   arrowrain: { lockWins: true, bearingOnly: false, rest: "ahead" },
   arrowstorm: { lockWins: true, bearingOnly: false, rest: "ahead" },
   fallingstar: { lockWins: true, bearingOnly: false, rest: "ahead" },
+  stormwall: { lockWins: true, bearingOnly: false, rest: "ahead" },
+  starfall: { lockWins: true, bearingOnly: false, rest: "ahead" },
   galearrow: { lockWins: false, bearingOnly: true, rest: "ahead" },
   sanctuary: { lockWins: false, bearingOnly: false, rest: "here" },
   hallowedground: { lockWins: false, bearingOnly: false, rest: "here" },

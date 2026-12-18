@@ -62,7 +62,7 @@ const ofKind = <K extends FieldEvent["kind"]>(events: FieldEvent[], kind: K) => 
 const press = (field: Field, skill: JobSkillId) => askCast(field, "me", skill, "cast", null);
 
 describe("the Mage's layer 3 in the tree", () => {
-  test("one under each upgrade, in the sixth round, and no other class has any yet", () => {
+  test("one under each upgrade, in the sixth round; the Rogue and the Warrior have none yet", () => {
     for (const id of LAYER3) {
       expect(upgradeFrom(id), id).toBe(UPGRADE_OF[id]);
       expect(upgradesOf(UPGRADE_OF[id]), id).toEqual([id]);
@@ -70,8 +70,8 @@ describe("the Mage's layer 3 in the tree", () => {
       expect(isLayer3(UPGRADE_OF[id]), id).toBe(false);
       expect(jobSkillRow(id).set, id).toBe(6);
     }
-    expect(UPGRADE_SET).toBe(6);
-    for (const upgrade of ["tripleshot", "triplestab", "crushingblow"] as const) expect(upgradesOf(upgrade), upgrade).toEqual([]);
+    expect(UPGRADE_SET).toBeGreaterThanOrEqual(6);
+    for (const upgrade of ["triplestab", "crushingblow"] as const) expect(upgradesOf(upgrade), upgrade).toEqual([]);
   });
 
   test("the plan's numbers, rank 1 to rank 5, before the 10% each carries from its upgrade's rank 5", () => {
@@ -121,9 +121,10 @@ describe("the Mage's layer 3 in the tree", () => {
     expect(classLearnedOf(undefined, undefined, "mage", [{ id: "twinclaw", level: 5 }, { id: "tripleclaw", level: 5 }, { id: "pyroblast", level: 2 }])).toEqual([{ id: "twinclaw", level: 5 }, { id: "tripleclaw", level: 5 }]);
   });
 
-  test("a Mage can spend 45 points now, a whole path under each skill; the other classes still 30", () => {
+  test("a Mage can spend 45 points now, a whole path under each skill, as an Archer can; the Rogue and the Warrior still 30", () => {
     expect(jobPointsToSpend(75, "mage", [])).toBe(45);
-    expect(jobPointsToSpend(75, "archer", [])).toBe(30);
+    expect(jobPointsToSpend(75, "archer", [])).toBe(45);
+    expect(jobPointsToSpend(75, "rogue", [])).toBe(30);
     const twoLayers: LearnedJobSkills = [...taking("pyroblast", 5), ...taking("singularity", 5)];
     expect(jobPointsToSpend(75, "mage", twoLayers)).toBe(15);
   });

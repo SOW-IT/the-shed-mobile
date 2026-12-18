@@ -122,6 +122,16 @@ type JobSkillRow = {
   /** Lifeward: how long it keeps each player it covers from falling, in ms, and the share of their top HP a save heals. */
   wardMs?: Scale;
   wardHeal?: Scale;
+  /** Which of its hits is always a critical one (Deadeye's third arrow), counted from 1. */
+  sureCrit?: number;
+  /** While its pin lasts, how much more the caster's own hits do on the monster (Nailing Shot), as a share. */
+  nailed?: Scale;
+  /** How long a monster it hits can't start a move (Suppressing Fire), in ms. */
+  hushMs?: Scale;
+  /** How long a wall of volleys runs across the aim (Storm Wall), in units: `radius` is half its depth. */
+  length?: Scale;
+  /** The time between one great arrow and the next (Starfall), in ms. */
+  gapMs?: number;
   /** The guard it gives every other player in its radius (War Cry). */
   othersCut?: Scale;
   heal?: Scale;
@@ -173,6 +183,15 @@ export const JOB_SKILL_TABLE = {
   scattershot: { job: "archer", name: "Scatter Shot", blurb: "Roll backwards while loosing a fan of three arrows, one each at up to three monsters in front of you.", from: "rollshot", set: 3, charge: false, cooldownMs: [5300, 0], lastsMs: 500, hitsAtMs: [200], damage: [1.3, 0.066667], fan: 3, reach: [JOB_BASICS.archer.reach, 0], distance: [2.5, 0], moveMs: 500, knockback: 0.15, stunMs: RANGED_STUN_MS },
   arrowstorm: { job: "archer", name: "Arrow Storm", blurb: "Hold to aim a wider volley, let go to rain arrows on the spot: the longer the hold, the longer the storm.", from: "arrowrain", set: 3, charge: true, cooldownMs: [9500, 0], lastsMs: 300, damage: [0.45, 0.022222], radius: [2.4, 0.066667], reach: [JOB_BASICS.archer.reach, 0], fullMs: 1500, minHoldMs: 300, pulses: 8, knockback: 0.1, stunMs: RAIN_STUN_MS },
   fallingstar: { job: "archer", name: "Falling Star", blurb: "Hold and aim, let go to call one great arrow down on the spot. It lands a moment later, on a mark everyone can see, and hits every monster there.", from: "arrowrain", set: 3, charge: true, cooldownMs: [9500, 0], lastsMs: 300, damage: [4, 0.222222], radius: [1.6, 0.044444], reach: [JOB_BASICS.archer.reach, 0], fullMs: 300, minHoldMs: 300, pulses: 1, landsMs: 800, knockback: 0.6, stunMs: RANGED_STUN_MS },
+  // The Archer's layer 3 (docs/plains/plans/skills-layer3.md, section 3), the seventh round, as the Mage's: rank 1 to 5 is
+  // old rank 2 to 10, so each scale is [rank 1 - step, step] with step = (rank 5 - rank 1) / 8. Deadeye's 5.8 s is
+  // 4461.54 before `longerCooldown`; the rest keep their upgrade's.
+  deadeye: { job: "archer", name: "Deadeye", blurb: "Three arrows at your locked or closest monster, from further off than Triple Shot. The last is always a critical hit.", from: "tripleshot", set: 7, charge: false, cooldownMs: [4461.54, 0], lastsMs: 850, hitsAtMs: [250, 450, 650], damage: [1.49375, 0.00625], reach: [7, 0], sureCrit: 3, knockback: 0.1, stunMs: RANGED_STUN_MS },
+  ballistabolt: { job: "archer", name: "Ballista Bolt", blurb: "A great bolt through every monster in its line. The first it hits is knocked well back, and those behind take a smaller hit.", from: "piercingarrow", set: 7, charge: false, cooldownMs: [4200, 0], lastsMs: 700, hitsAtMs: [450], damage: [3.95, 0.05], splash: [2.5625, 0.0375], reach: [7, 0], knockback: 1.5, stunMs: RANGED_STUN_MS },
+  nailingshot: { job: "archer", name: "Nailing Shot", blurb: "Roll backwards and nail your target to the spot. While it's held, your own hits on it do more. A boss is never nailed down, but takes the extra all the same.", from: "pinningshot", set: 7, charge: false, cooldownMs: [5300, 0], lastsMs: 500, hitsAtMs: [200], damage: [2.275, 0.025], pinMs: [2937.5, 62.5], nailed: [0.055, 0.005], reach: [JOB_BASICS.archer.reach, 0], distance: [2.5, 0], moveMs: 500, knockback: 0.15, stunMs: RANGED_STUN_MS },
+  suppressingfire: { job: "archer", name: "Suppressing Fire", blurb: "Roll backwards loosing three arrows, one each at up to three monsters in front of you. A monster they hit can't start a move for a while.", from: "scattershot", set: 7, charge: false, cooldownMs: [5300, 0], lastsMs: 500, hitsAtMs: [200], damage: [2.075, 0.025], fan: 3, hushMs: [1875, 125], reach: [JOB_BASICS.archer.reach, 0], distance: [2.5, 0], moveMs: 500, knockback: 0.15, stunMs: RANGED_STUN_MS },
+  stormwall: { job: "archer", name: "Storm Wall", blurb: "Hold and aim, let go to rain eight volleys of arrows along a wall across your aim. A monster walking into it is pushed back and held there.", from: "arrowstorm", set: 7, charge: true, cooldownMs: [9500, 0], lastsMs: 300, damage: [0.7875, 0.0125], length: [5.875, 0.125], radius: [0.8, 0], reach: [JOB_BASICS.archer.reach, 0], fullMs: 300, minHoldMs: 300, pulses: 8, knockback: 0.15, stunMs: RAIN_STUN_MS },
+  starfall: { job: "archer", name: "Starfall", blurb: "Hold and aim, let go to call three great arrows down one after another, along your aim. Each lands on a mark everyone can see.", from: "fallingstar", set: 7, charge: true, cooldownMs: [9500, 0], lastsMs: 300, damage: [2.075, 0.025], radius: [1.8, 0], reach: [JOB_BASICS.archer.reach, 0], fullMs: 300, minHoldMs: 300, pulses: 3, landsMs: 800, gapMs: 500, knockback: 0.6, stunMs: RANGED_STUN_MS },
   doubleshot: { job: "archer", name: "Double Shot", blurb: "Two arrows in quick succession at your locked or closest monster in reach, or straight ahead when none is.", charge: false, cooldownMs: [6000, -200], lastsMs: 650, hitsAtMs: [250, 450], damage: [1.3, 0.005], reach: [JOB_BASICS.archer.reach, 0], knockback: 0.1, stunMs: RANGED_STUN_MS },
   rollshot: { job: "archer", name: "Roll Shot", blurb: "Roll backwards out of trouble while loosing an arrow at your locked or closest monster in reach, or straight ahead when none is.", charge: false, cooldownMs: [8000, -300], lastsMs: 500, hitsAtMs: [200], damage: [0.9, 0.03], reach: [JOB_BASICS.archer.reach, 0], distance: [2.5, 0], moveMs: 500, knockback: 0.15, stunMs: RANGED_STUN_MS },
   arrowrain: { job: "archer", name: "Arrow Rain", blurb: "Hold to aim a volley, let go to rain arrows on the spot: the longer the hold, the longer the rain.", charge: true, cooldownMs: [14000, -500], lastsMs: 300, damage: [0.4, 0.015], radius: [1.6, 0.05], reach: [JOB_BASICS.archer.reach, 0], fullMs: 1500, minHoldMs: 300, knockback: 0.1, stunMs: RAIN_STUN_MS },
@@ -225,20 +244,34 @@ const rootOf = (id: JobSkillId): JobSkillId => {
   const from = upgradeFrom(id);
   return from === undefined ? id : rootOf(from);
 };
-/** The latest round of upgrades this build knows: what a phone says in its hello (`upgradeSet`). Round 6 is the Mage's layer 3. */
-export const UPGRADE_SET = 6;
+/** The latest round of upgrades this build knows: what a phone says in its hello (`upgradeSet`). Rounds 6 and 7 are the Mage's and the Archer's layer 3. */
+export const UPGRADE_SET = 7;
 const upgradeSetOf = (id: JobSkillId) => jobSkillRow(id).set ?? 1;
 /** Blink and its upgrades: you vanish and are at once where it lands. */
 const BLINKS: readonly CastSkill[] = ["blink", "warp", "novastep", "singularity", "shockstep"];
 export const isBlinkSkill = (skill: CastSkill) => BLINKS.includes(skill);
 /** Roll Shot and its upgrades: you roll backwards as the arrow leaves. */
-const ROLLS: readonly CastSkill[] = ["rollshot", "pinningshot", "scattershot"];
+const ROLLS: readonly CastSkill[] = ["rollshot", "pinningshot", "scattershot", "nailingshot", "suppressingfire"];
 export const isRollSkill = (skill: CastSkill) => ROLLS.includes(skill);
 /** Arrow Rain and Arrow Storm: volleys on a spot, more of them the longer the hold. */
 type RainSkill = "arrowrain" | "arrowstorm";
 export const isRainSkill = (skill: CastSkill): skill is RainSkill => skill === "arrowrain" || skill === "arrowstorm";
 /** One loose that can land on several monsters at once (Piercing Arrow, Scatter Shot): every hit of it is the same moment's. */
-export const loosesOnce = (skill: CastSkill) => skill === "piercingarrow" || skill === "scattershot";
+export const loosesOnce = (skill: CastSkill) => isPierceSkill(skill) || isFanShot(skill);
+/** Piercing Arrow and Ballista Bolt: one arrow through every monster in its line. */
+type PierceSkill = "piercingarrow" | "ballistabolt";
+export const isPierceSkill = (skill: CastSkill | undefined): skill is PierceSkill => skill === "piercingarrow" || skill === "ballistabolt";
+/** Scatter Shot and Suppressing Fire: a roll and three arrows, one each at up to three monsters in front. */
+type FanShot = "scattershot" | "suppressingfire";
+export const isFanShot = (skill: CastSkill | undefined): skill is FanShot => skill === "scattershot" || skill === "suppressingfire";
+/** Pinning Shot and Nailing Shot: a roll and an arrow that holds its target where it is. */
+type PinShot = "pinningshot" | "nailingshot";
+export const isPinShot = (skill: CastSkill | undefined): skill is PinShot => skill === "pinningshot" || skill === "nailingshot";
+/** Triple Shot and Deadeye: three arrows at one monster. */
+export const isTripleArrow = (skill: CastSkill | undefined): skill is "tripleshot" | "deadeye" => skill === "tripleshot" || skill === "deadeye";
+/** Falling Star and Starfall: great arrows called down on marks, landing a moment after the release. */
+type StarSkill = "fallingstar" | "starfall";
+export const isStarSkill = (skill: CastSkill | undefined): skill is StarSkill => skill === "fallingstar" || skill === "starfall";
 /** Twin Stab and Triple Stab: hold briefly, lunge into the first monster in the way and stab it. */
 type LungeStab = "twinstab" | "triplestab";
 export const isLungeStab = (skill: CastSkill | undefined): skill is LungeStab => skill === "twinstab" || skill === "triplestab";
@@ -356,8 +389,50 @@ export const shadowStepOf = (rank: number) => ({ ms: Math.round(atRank(JOB_SKILL
 /** How long Smoke Bomb's smoke hides you from the monsters that were chasing you, in ms. */
 export const smokeMsOf = (rank: number) => Math.round(atRank(JOB_SKILL_TABLE.smokebomb.lostMs, rank));
 
-/** How long a Pinning Shot holds its target, in ms. */
-export const pinMsOf = (rank: number) => Math.round(atRank(JOB_SKILL_TABLE.pinningshot.pinMs, rank));
+/** How long a Pinning Shot (or a Nailing Shot, `id`) holds its target, in ms. */
+export const pinMsOf = (rank: number, id: PinShot = "pinningshot") => Math.round(atRank(jobSkillRow(id).pinMs, rank));
+/** Nailing Shot: how much more the Archer's own hits do on the monster it holds, for as long as the pin (a boss is never held, but takes it as long). */
+export const nailOf = (rank: number) => ({ more: strongerAtRank("nailingshot", JOB_SKILL_TABLE.nailingshot.nailed, rank), ms: pinMsOf(rank, "nailingshot") });
+/** How long a monster a Suppressing Fire arrow hits can't start a move, in ms. */
+export const hushMsOf = (rank: number) => Math.round(atRank(JOB_SKILL_TABLE.suppressingfire.hushMs, rank));
+/** Which of a skill's hits is always a critical one, counted from 1 (Deadeye's third), if any. */
+export const sureCritOf = (skill: CastSkill) => (isJobSkillId(skill) ? jobSkillRow(skill).sureCrit : undefined);
+
+/**
+ * Storm Wall: `ticks` volleys a wall `length` long and `depth` deep, across the aim (square to the line from the Archer
+ * to the spot), each nudging what it hits away from the Archer, so a monster walking at them through it is held in it.
+ * A wall's volleys land as a storm's.
+ */
+export const stormWall = (rank: number) => {
+  const row = JOB_SKILL_TABLE.stormwall;
+  return { ticks: row.pulses, length: atRank(row.length, rank), depth: 2 * jobRadius("stormwall", rank), share: jobDamageShare("stormwall", rank), firstMs: RAIN_FIRST_MS, everyMs: RAIN_EVERY_MS, lastsMs: RAIN_FIRST_MS + (row.pulses - 1) * RAIN_EVERY_MS };
+};
+
+/**
+ * How many of Storm Wall's 8 volleys a monster in the wall takes, as the room plays it (`shared/plainsArcherLayer3.test.ts`
+ * counts them): each nudges it 0.15 away from the Archer, so a slime walking at them takes 5 to 7 and a bull or a boar 7
+ * or 8. At 0.8, the plan's first knock, it was thrown clear in one or two (Fable on #1017).
+ */
+export const STORM_WALL_HITS = 7;
+
+/** How far apart Starfall's marks are along the aim: close enough that a monster on the middle one takes all three. */
+const STARFALL_STEP = 1.5;
+/**
+ * Starfall: three great arrows on three marks along the aim, the middle one on the spot aimed at, the first nearest the
+ * Archer. The first lands `landsMs` after the release, as a Falling Star, the next ones `gapMs` apart.
+ */
+export const starfall = (rank: number) => {
+  const row = JOB_SKILL_TABLE.starfall;
+  return { stars: row.pulses, radius: jobRadius("starfall", rank), share: jobDamageShare("starfall", rank), landsMs: row.landsMs, gapMs: row.gapMs, step: STARFALL_STEP, lastsMs: row.landsMs + (row.pulses - 1) * row.gapMs };
+};
+/** The way from `from` to `spot` as a heading (0 is +z); aimed at the Archer's own feet, `fallback`. */
+export const headingFromTo = (from: { x: number; z: number }, spot: { x: number; z: number }, fallback: number) => (Math.hypot(spot.x - from.x, spot.z - from.z) > 1e-6 ? Math.atan2(spot.x - from.x, spot.z - from.z) : fallback);
+/** The marks of a Starfall on `spot`, aimed along `heading`: one step apart, the middle on the spot, the first nearest the Archer. */
+export const starfallMarks = (spot: { x: number; z: number }, heading: number, stars: number, step = STARFALL_STEP) => {
+  const middle = (stars - 1) / 2;
+  // `+ 0` turns a -0 (a mark square across from the spot) into 0.
+  return Array.from({ length: stars }, (_, n) => ({ x: round4(spot.x + Math.sin(heading) * step * (n - middle)) + 0, z: round4(spot.z + Math.cos(heading) * step * (n - middle)) + 0 }));
+};
 
 /** Warp and Singularity: the wormhole a blink leaves. */
 type WormholeSkill = "warp" | "singularity";
@@ -449,8 +524,9 @@ const moreOnOne = (id: JobSkillId, rank: number) => {
 
 const hitsOnOne = (id: JobSkillId, rank: number) => {
   if (isRainSkill(id)) return rainVolley(rank, Infinity, id).ticks;
-  // Pyroblast's pulses are its burn's, not its ball's.
+  // One on Starfall's middle mark takes all three stars. Pyroblast's pulses are its burn's, not its ball's.
   if (id === "pyroblast") return 1;
+  if (id === "stormwall") return STORM_WALL_HITS;
   const pulses = jobSkillRow(id).pulses;
   if (pulses !== undefined) return pulses;
   const lunge = isLungeStab(id) || isRushSkill(id) ? 1 : 0;
@@ -485,8 +561,13 @@ export const skillLineDps = (job: Job, id: JobSkillId, rank: number, read: RankR
   const everyMs = read.cooldownMs(id, rank) + hold;
   // A skill with its own critical chance (Backstab) crits that often instead of the class's.
   const crits = 1 + (read.critChance(id, rank) ?? spec.critChance) * (spec.critMultiplier - 1);
-  const hits = row.damage ? read.share(id, rank) * hitsOnOne(id, rank) : 0;
-  return { dps: ((hits + moreOnOne(id, rank)) * crits * 1000) / everyMs, busy: (hold + row.lastsMs) / everyMs };
+  const share = row.damage ? read.share(id, rank) : 0;
+  const hits = share * hitsOnOne(id, rank);
+  // A sure critical hit (Deadeye's third arrow) does the whole multiplier, where the rest average it.
+  const sure = row.sureCrit === undefined ? 0 : share * (spec.critMultiplier - crits);
+  // Nailing Shot's extra on the Archer's own hits while it holds: counted on the basic arrows of the pin's time alone.
+  const nailed = id === "nailingshot" ? nailOf(rank).more * basicDpsOf(job) * (nailOf(rank).ms / 1000) : 0;
+  return { dps: (((hits + moreOnOne(id, rank)) * crits + sure + nailed) * 1000) / everyMs, busy: (hold + row.lastsMs) / everyMs };
 };
 
 /**
@@ -808,7 +889,21 @@ export const jobSkillNumbers = (id: JobSkillId, rank: number) => {
   if (id === "trample") return `${percent(jobDamageShare(id, rank))} damage to every monster along ${jobDistance(id, rank).toFixed(1)} units, ${cooldown}`;
   const reach = id === "cleave" || !jobSkillRow(id).reach ? "" : `, ${jobReach(id, rank)} units away`;
   if (id === "twinclaw" || id === "doubleshot" || id === "twinstab") return `2 x ${percent(jobDamageShare(id, rank))} damage${reach}, ${cooldown}`;
-  if (id === "piercingarrow") return `${percent(jobDamageShare(id, rank))} damage, ${percent(jobSplashShare(id, rank))} to those behind it in a line ${jobReach(id, rank)} units long, ${cooldown}`;
+  if (isPierceSkill(id)) return `${percent(jobDamageShare(id, rank))} damage, ${percent(jobSplashShare(id, rank))} to those behind it in a line ${jobReach(id, rank)} units long${id === "ballistabolt" ? `, the first knocked back ${JOB_SKILL_TABLE.ballistabolt.knockback} units` : ""}, ${cooldown}`;
+  if (id === "deadeye") return `3 x ${percent(jobDamageShare(id, rank))} damage${reach}, the last always critical, ${cooldown}`;
+  if (id === "nailingshot") {
+    const nail = nailOf(rank);
+    return `${percent(jobDamageShare(id, rank))} damage${reach}, pinned ${Math.round(nail.ms / 10) / 100} s, your hits on it ${percent(nail.more)} more meanwhile, ${cooldown}`;
+  }
+  if (id === "suppressingfire") return `${percent(jobDamageShare(id, rank))} damage each to up to ${JOB_SKILL_TABLE.suppressingfire.fan} monsters${reach}, no moves for ${hushMsOf(rank) / 1000} s, ${cooldown}`;
+  if (id === "stormwall") {
+    const wall = stormWall(rank);
+    return `${percent(wall.share)} damage a volley, up to ${wall.ticks} volleys, on a wall ${wall.length.toFixed(1)} by ${wall.depth.toFixed(1)} units${reach}, pushed ${JOB_SKILL_TABLE.stormwall.knockback} units away from you, ${cooldown}`;
+  }
+  if (id === "starfall") {
+    const fall = starfall(rank);
+    return `${fall.stars} x ${percent(fall.share)} damage in ${fall.radius.toFixed(1)} units, ${fall.gapMs / 1000} s apart${reach}, the first after ${fall.landsMs / 1000} s, ${cooldown}`;
+  }
   if (id === "pinningshot") return `${percent(jobDamageShare(id, rank))} damage${reach}, pinned ${Math.round(pinMsOf(rank) / 10) / 100} s, ${cooldown}`;
   if (id === "scattershot") return `${percent(jobDamageShare(id, rank))} damage each to up to ${JOB_SKILL_TABLE.scattershot.fan} monsters${reach}, ${cooldown}`;
   if (id === "arrowstorm") return `${percent(jobDamageShare(id, rank))} damage a volley, up to ${rainVolley(rank, Infinity, id).ticks}, in ${jobRadius(id, rank).toFixed(1)} units${reach}, ${cooldown}`;

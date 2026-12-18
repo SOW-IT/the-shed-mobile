@@ -281,6 +281,11 @@ export const UPGRADE_WHIRLER = 92;
 export const LAYER3_CLAWS = [322, ...Array.from({ length: MAX_REPEAT - 1 }, (_, i) => 421 + i)];
 export const LAYER3_PYROS = [323, ...Array.from({ length: MAX_REPEAT - 1 }, (_, i) => 421 + MAX_REPEAT - 1 + i)];
 export const LAYER3_COINS = 150;
+// The Archer's layer 3 (plains-archer-layer3): one on the Triple Shot, Pinning Shot and Falling Star paths with Deadeye,
+// Nailing Shot and Starfall at rank 2, one on the others with Ballista Bolt, Suppressing Fire and Storm Wall. The check
+// casts Starfall and Storm Wall in The Plains 1, which leaves nothing behind, so one pair serves every run.
+export const LAYER3_DEADEYE = 324;
+export const LAYER3_WALLER = 325;
 // The boss checks' Lv. 30 Warriors, one a boss: each waits out its boss's first coming and draws its moves.
 export const BOSS_MONKEY_FIGHTER = 93;
 export const BOSS_BULL_FIGHTER = 94;
@@ -520,6 +525,8 @@ const WARRIOR_MAXED = [{ id: "cleave", level: 5 }, { id: "rush", level: 5 }, { i
 const UPGRADE_CRUSHER_ROW = { level: 30, ...WARRIOR_KIT, jobSkills: WARRIOR_MAXED, jobUpgrades: [{ id: "crushingblow", level: 2 }, { id: "stunningcharge", level: 2 }, { id: "fortress", level: 2 }] };
 const UPGRADE_WHIRLER_ROW = { level: 30, ...WARRIOR_KIT, jobSkills: WARRIOR_MAXED, jobUpgrades: [{ id: "whirlwind", level: 2 }, { id: "trample", level: 2 }, { id: "warcry", level: 2 }] };
 const LAYER3_CLAW_ROW = { level: 45, hp: 40, ...MAGE_KIT, jobSkills: MAGE_MAXED, jobUpgrades: [{ id: "tripleclaw", level: 5 }, { id: "warp", level: 5 }, { id: "guardianlight", level: 5 }, { id: "clawbarrage", level: 2 }, { id: "singularity", level: 2 }, { id: "lifeward", level: 2 }] };
+const LAYER3_DEADEYE_ROW = { level: 45, ...ARCHER_KIT, jobSkills: ARCHER_MAXED, jobUpgrades: [{ id: "tripleshot", level: 5 }, { id: "pinningshot", level: 5 }, { id: "fallingstar", level: 5 }, { id: "deadeye", level: 2 }, { id: "nailingshot", level: 2 }, { id: "starfall", level: 2 }] };
+const LAYER3_WALLER_ROW = { level: 45, ...ARCHER_KIT, jobSkills: ARCHER_MAXED, jobUpgrades: [{ id: "piercingarrow", level: 5 }, { id: "scattershot", level: 5 }, { id: "arrowstorm", level: 5 }, { id: "ballistabolt", level: 2 }, { id: "suppressingfire", level: 2 }, { id: "stormwall", level: 2 }] };
 const LAYER3_PYRO_ROW = { level: 45, hp: 40, ...MAGE_KIT, jobSkills: MAGE_MAXED, jobUpgrades: [{ id: "fireball", level: 5 }, { id: "novastep", level: 5 }, { id: "sanctuary", level: 5 }, { id: "pyroblast", level: 2 }, { id: "shockstep", level: 2 }, { id: "hallowedground", level: 2 }] };
 const UPGRADE_NOVA_ROW = { level: 30, hp: 40, ...MAGE_KIT, jobSkills: MAGE_MAXED, jobUpgrades: [{ id: "fireball", level: 2 }, { id: "novastep", level: 2 }, { id: "sanctuary", level: 2 }] };
 const FIGHTER_GEAR = [
@@ -575,6 +582,8 @@ const plainsRows = (now) => [
   plainsRow(person(UPGRADE_NOVA).email, now, { kills: 900, ...UPGRADE_NOVA_ROW, jobSince: now - DAY }),
   ...LAYER3_CLAWS.map((i) => plainsRow(person(i).email, now, { ...LAYER3_CLAW_ROW, jobSince: now - DAY })),
   ...LAYER3_PYROS.map((i) => plainsRow(person(i).email, now, { ...LAYER3_PYRO_ROW, jobSince: now - DAY })),
+  plainsRow(person(LAYER3_DEADEYE).email, now, { ...LAYER3_DEADEYE_ROW, jobSince: now - DAY }),
+  plainsRow(person(LAYER3_WALLER).email, now, { ...LAYER3_WALLER_ROW, jobSince: now - DAY }),
   plainsRow(person(UPGRADE_TRIPLE).email, now, { kills: 900, ...UPGRADE_TRIPLE_ROW, jobSince: now - DAY }),
   plainsRow(person(UPGRADE_PIERCER).email, now, { kills: 900, ...UPGRADE_PIERCER_ROW, jobSince: now - DAY }),
   plainsRow(person(UPGRADE_STABBER).email, now, { kills: 900, ...UPGRADE_STABBER_ROW, jobSince: now - DAY }),
