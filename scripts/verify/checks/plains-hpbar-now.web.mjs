@@ -26,6 +26,10 @@ const MAP_SPAN = 24;
 const CLEAR_OF_GATE = 4;
 const IN_REACH = 1.2;
 const HITS = 4;
+// The Lv. 2 drinks a red potion (30 HP) below this of its 60: its HP carries from one `--repeat` run to the next, and
+// a long fight felled it mid-check on #1003's CI (while snails touched 15% harder, before Lv. 1-3 monsters were let off).
+const DRINK_BELOW_HP = 30;
+const POTION_KEY = "1";
 
 mkdirSync(OUT, { recursive: true });
 const fighter = person(HPBAR_PERSON);
@@ -44,11 +48,12 @@ const traceFrames = () => {
   window.hpFrames = [];
   window.hpSeen = { me: null, monsters: [] };
   window.plainsTrace = (frame) => {
-    window.hpSeen = { me: { x: frame.me.x, z: frame.me.z }, monsters: frame.monsters.map((m) => ({ x: m.x, z: m.z })) };
+    window.hpSeen = { me: { x: frame.me.x, z: frame.me.z, hp: frame.me.hp, dead: frame.me.dead }, monsters: frame.monsters.map((m) => ({ x: m.x, z: m.z })) };
     window.hpFrames.push({
       t: performance.now(),
       monsters: frame.monsters.map((m) => ({ id: m.id, hp: m.hp, x: m.x, z: m.z })),
-      numbers: frame.effects.filter((e) => e.kind === "damage" && !e.mine && /^[1-9]\d*$/.test(e.text)).map((e) => ({ id: e.id, x: e.x, z: e.z })),
+      // A hit's number, as src/world/plains/damageNumber.ts writes it: "640", "9,690", "12.4K", "1.2M".
+      numbers: frame.effects.filter((e) => e.kind === "damage" && !e.mine && /^[1-9][\d,]*(\.\d)?[KM]?$/.test(e.text)).map((e) => ({ id: e.id, x: e.x, z: e.z })),
     });
     if (window.hpFrames.length > KEEP) window.hpFrames.splice(0, window.hpFrames.length - KEEP);
   };
@@ -125,6 +130,8 @@ const fightUntilTimed = async (page, since) => {
   const until = Date.now() + FIGHT_MS;
   while ((await page.evaluate((since) => window.hpLags(since).length, since)) < HITS) {
     if (Date.now() > until) throw new Error(`fewer than ${HITS} damage numbers could be matched to a monster in ${FIGHT_MS / 1000} s of fighting`);
+    const me = await page.evaluate(() => window.hpSeen.me);
+    if (me && !me.dead && me.hp < DRINK_BELOW_HP) await page.keyboard.press(POTION_KEY);
     const near = await page.evaluate(() => window.hpNearest());
     const close = near !== null && near.distance <= IN_REACH;
     const keys = close ? [" "] : near ? keysToward(near) : [];
@@ -184,8 +191,15 @@ try {
     window.plainsLag = false;
   });
 
-  await page.getByTestId("plains-leave").click();
-  await page.getByTestId("plains-leave-garden").click();
+  // Back to the Garden. The bars are checked by now; a long fight can leave the Lv. 2 down (1 run in 3 on #1003's
+  // CI, HP carrying between runs), and then the defeat card's button is the way back.
+  const defeated = page.getByTestId("plains-defeated");
+  if ((await defeated.count()) > 0) {
+    await defeated.getByRole("button", { name: "Back to the Garden" }).click();
+  } else {
+    await page.getByTestId("plains-leave").click();
+    await page.getByTestId("plains-leave-garden").click();
+  }
   await page.getByTestId("world-me").waitFor({ state: "attached" });
 } catch (error) {
   failures.push(failureLine(error));

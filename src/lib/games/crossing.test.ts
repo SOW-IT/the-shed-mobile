@@ -39,7 +39,7 @@ import {
   type RoadRow,
   type Row,
 } from "./crossing";
-import { CROSSING as C, levelAt, RAMP, RAMP_ROWS, VEHICLES } from "./crossingTuning";
+import { CROSSING as C, levelAt, RAMP, RAMP_ROWS, rampAt, VEHICLES } from "./crossingTuning";
 
 const DT = 1 / 60;
 
@@ -875,5 +875,14 @@ describe("previews and the original", () => {
 
   test("the Original gardener is a look the World can draw", () => {
     expect(isValidLook(ORIGINAL_GARDENER)).toBe(true);
+  });
+});
+
+describe("rampAt", () => {
+  test("is levelAt's setting, to the bit, without the rest", () => {
+    for (let row = -3; row <= 220; row += 0.5) {
+      const level = levelAt(row);
+      for (const key of Object.keys(RAMP) as (keyof typeof RAMP)[]) expect(rampAt(key, row)).toBe(level[key]);
+    }
   });
 });

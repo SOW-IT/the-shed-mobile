@@ -4,7 +4,8 @@
 // - Flap, before a run: the trophy opens Flap's board and takes focus off
 //   the trophy; Space then doesn't start a run behind it; Escape closes it,
 //   the start card is still there, and Space now starts the run (it once
-//   reopened the board, from the trophy still focused).
+//   reopened the board, from the trophy still focused). The run is left to
+//   end, so it isn't kept for Flap's next opening (#986).
 // - Hop, mid-run (it doesn't end on its own): the trophy pauses the run under
 //   Hop's board; its back arrow closes it to "Game paused", and Continue
 //   carries on with the same run. A tap beside the panel closes it too.
@@ -91,6 +92,10 @@ try {
   await page.keyboard.press(" ");
   await expect("flappy: after Escape, Space starts the run", page.getByText(/to start/i).first().waitFor({ state: "hidden", timeout: 10_000 }).then(() => true, () => false));
   await expect("flappy: and doesn't open the board again", id("game-leaderboard-panel").count().then((n) => n === 0));
+  // Unflapped, the bird falls and the run ends, which lets it go. A run still
+  // going when the page below loads is kept (#986), and Flap, opened from
+  // Hop's board at the end, would carry it on paused instead of starting fresh.
+  await expect("flappy: the run ends on its own", seen("game-over"));
 
   // Hop, mid-run. Opened from the Games list, so the browser's back below is
   // the app's own (a page loaded by goto would go back to another document).

@@ -5,6 +5,7 @@ import { isDodgeSkill, isLungeStab, isRollSkill, isRushSkill, isTeleportSkill, t
 import { GALE } from "../../../shared/plainsUltimates";
 import type { ShotTime } from "./shotTiming";
 import type { Effect, TrailSkill, ZoneSkill } from "./usePlainsRoom";
+import { damageNumber } from "./damageNumber";
 
 const TRAILS: readonly CastSkill[] = ["dash", "pierce", "blink", "dodge", "rollshot", "twinstab", "rush"] satisfies TrailSkill[];
 const ZONES: readonly CastSkill[] = ["groupheal", "arrowrain", "arrowstorm", "fallingstar", "fanofknives", "bladestorm", "daggervolley", "smokebomb", "cleave", "crushingblow", "whirlwind", "warcry", "warp", "novastep", "sanctuary", "guardianlight"] satisfies ZoneSkill[];
@@ -98,20 +99,20 @@ export const effectsOf = (
       return mine > 0 ? [...corpse, { id: id(), kind: "exp", amount: mine, x: event.x, z: event.z, at }] : corpse;
     }
     if (event.kind === "hit") {
-      const damage: Effect = { id: id(), kind: "damage", x: event.x, z: event.z, text: event.shell ? `🛡${event.damage}` : `${event.damage}`, at, mine: false, ...(event.crit ? { crit: true } : {}), ...(event.shell ? { shell: true as const } : {}) };
+      const damage: Effect = { id: id(), kind: "damage", x: event.x, z: event.z, text: event.shell ? `🛡${damageNumber(event.damage)}` : damageNumber(event.damage), at, mine: false, ...(event.crit ? { crit: true } : {}), ...(event.shell ? { shell: true as const } : {}) };
       // A Piercing Arrow is one arrow however many it hits: its `shot` draws it, and each hit only waits for it.
       const shot = event.from && event.skill !== "piercingarrow" ? shotOf(event.skill, where(event.by)?.job) : null;
       return shot && event.from ? [{ id: id(), kind: "shot", shot, from: event.from, to: { x: event.x, z: event.z }, monster: event.monster, ...shotAt(event, event.by), ...(event.burst === undefined ? {} : { burst: event.burst }) }, damage] : [damage];
     }
     // A train ran it over (The Metro): its number, as a hit's, though nobody struck it.
-    if (event.kind === "run-over") return [{ id: id(), kind: "damage", x: event.x, z: event.z, text: `${event.damage}`, at, mine: false }];
+    if (event.kind === "run-over") return [{ id: id(), kind: "damage", x: event.x, z: event.z, text: damageNumber(event.damage), at, mine: false }];
     if (event.kind === "miss" && event.from && event.to) return [{ id: id(), kind: "shot", shot: "arrow", from: event.from, to: event.to, ...shotAt(event, event.fighter) }];
     if (event.kind === "shot") return [{ id: id(), kind: "shot", shot: "arrow", from: event.from, to: event.to, ...shotAt(event, event.fighter) }];
     if (event.kind === "heal" && event.healed > 0) return [{ id: id(), kind: "heal", fighter: event.fighter, amount: event.healed, at, ...(event.rest ? { rest: true as const } : {}) }];
     if (event.kind === "hurt") {
       const spot = where(event.fighter);
       // A shield that took the whole hit shows that, not a 0.
-      const text = event.damage === 0 && (event.blocked ?? 0) > 0 ? "Blocked" : `${event.damage}`;
+      const text = event.damage === 0 && (event.blocked ?? 0) > 0 ? "Blocked" : damageNumber(event.damage);
       return spot ? [{ id: id(), kind: "damage", x: spot.x, z: spot.z, text, at: hurtAt, mine: event.fighter === me, ...(event.poison ? { poison: true as const } : {}), ...(event.train ? { train: true as const } : {}) }] : [];
     }
     if (event.kind === "spoil" && event.to === me) {

@@ -19,6 +19,7 @@ import {
   levelToEnter,
   maxHp,
   MONSTERS,
+  MONSTERS_BEFORE,
   monsterExp,
   moveSpecOf,
   MOVE_WINDUP_MS,
@@ -412,7 +413,8 @@ describe("the Great Yeti (Q7, Q16)", () => {
 
   test("Lv. 48, one above The Mountains 3, with the yeti's EXP per HP, harder than the Golem King; it comes to The Mountains 3 with its banner", () => {
     expect(yeti.level).toBe((PLAINS.mountains3.recommended[1] ?? 0) + 1);
-    expect(yeti.exp).toBe(Math.round((yeti.hp * MONSTERS.yeti.exp) / MONSTERS.yeti.hp / 10) * 10);
+    // The HP as agreed; MONSTERS grows it with the 17 Dec curve (`monsterHp`).
+    expect(yeti.exp).toBe(Math.round((MONSTERS_BEFORE[GREAT_YETI_KIND].hp * MONSTERS.yeti.exp) / MONSTERS_BEFORE.yeti.hp / 10) * 10);
     expect(yeti.hp).toBeGreaterThan(MONSTERS["golem-king"].hp);
     expect(yeti.touch.min).toBeGreaterThan(MONSTERS["golem-king"].touch.max);
     expect(yeti.steady).toBe(true);

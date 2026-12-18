@@ -324,12 +324,32 @@ export const segmentEnd = (seg: Pick<Segment, "x" | "z" | "heading" | "length">)
   return { x: seg.x + dx * seg.length, z: seg.z + dz * seg.length };
 };
 
+/**
+ * The way each whole quarter turn faces, and its right hand: every segment's
+ * heading is one, and the scene asks for them thousands of times a frame, so
+ * they're looked up, not worked out (the camera's, swinging through a corner,
+ * is in between and still is).
+ */
+const QUARTER_DIRS: readonly (readonly [number, number])[] = [0, 1, 2, 3].map((q) => {
+  const a = (q * Math.PI) / 2;
+  return Object.freeze([Math.sin(a), -Math.cos(a)] as const);
+});
+const QUARTER_RIGHTS: readonly (readonly [number, number])[] = [0, 1, 2, 3].map((q) => {
+  const a = (q * Math.PI) / 2;
+  return Object.freeze([Math.cos(a), Math.sin(a)] as const);
+});
+const quarter = (heading: number) => (Number.isInteger(heading) ? ((heading % 4) + 4) % 4 : -1);
+
 /** The way a heading faces on the ground, and its right hand. */
-export const headingDir = (heading: number): [number, number] => {
+export const headingDir = (heading: number): readonly [number, number] => {
+  const q = quarter(heading);
+  if (q >= 0) return QUARTER_DIRS[q];
   const a = (heading * Math.PI) / 2;
   return [Math.sin(a), -Math.cos(a)];
 };
-export const headingRight = (heading: number): [number, number] => {
+export const headingRight = (heading: number): readonly [number, number] => {
+  const q = quarter(heading);
+  if (q >= 0) return QUARTER_RIGHTS[q];
   const a = (heading * Math.PI) / 2;
   return [Math.cos(a), Math.sin(a)];
 };

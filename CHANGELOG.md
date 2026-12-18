@@ -8,6 +8,19 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.183] - 2026-12-18
+
+### Changed
+- The Plains: hits grow faster with your level, by 2 and 5% a level from Lv. 1 (about 9,700 at Lv. 75), and monsters' HP grows with them, so a fight with a monster of your level lasts about as long as before. Monster touches and moves hit 15% harder, except the green and blue snails (Lv. 1 and 3), which hit as before.
+- The Plains: a monster above your level no longer takes 5% less from you for each level, or hits you 8% harder.
+- The Plains: damage numbers of 10,000 and more float as "12.4K", "640K" or "1.2M".
+
+## [2.17.182] - 2026-12-18
+
+### Changed
+- New backend tests: HR's TWIG absence access (a Head named only on the division, signed-out callers), a delegate's nudge on their own request, a declined request that must never be chased, and the nightly receipt purge keeping last staff year's files.
+- The Sky Shooter dodging test runs about 3.6 times faster with the same moves, shortening the unit-test step.
+
 ## [2.17.181] - 2026-12-18
 
 ### Fixed

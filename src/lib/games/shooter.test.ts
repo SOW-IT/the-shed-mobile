@@ -59,14 +59,26 @@ const dodger = (state: ShooterState): ShooterState => {
     for (const pace of [1, 0.4]) {
       for (const way of DIRECTIONS) {
         if ((pace < 1 || hold < 1) && way.x === 0 && way.y === 0) continue;
+        const at = (frame: number) => {
+          const moved = Math.min(frame * FRAME, hold * HORIZON * FRAME) * DRAG_SPEED * pace;
+          return {
+            x: Math.min(state.width - half, Math.max(half, state.player.x + way.x * moved)),
+            y: Math.min(state.height - half, Math.max(half, state.player.y + way.y * moved)),
+          };
+        };
+        // The score's pull home depends only on where the move ends, and
+        // clear only shrinks, so a move stops being weighed once it can no
+        // longer beat the best: the same choice, a fraction of the work (this
+        // file was the unit tests' longest again, 165 s of CI's 12 min,
+        // 17 Dec 2026).
+        const end = at(HORIZON);
+        const pull = (Math.hypot(end.x - home.x, end.y - home.y) / state.height) * 20;
         let px = state.player.x;
         let py = state.player.y;
         let clear = Infinity;
-        for (let frame = STRIDE; frame <= HORIZON; frame += STRIDE) {
+        for (let frame = STRIDE; frame <= HORIZON && Math.min(clear, 60) - pull > bestScore; frame += STRIDE) {
           const t = frame * FRAME;
-          const moved = Math.min(t, hold * HORIZON * FRAME) * DRAG_SPEED * pace;
-          px = Math.min(state.width - half, Math.max(half, state.player.x + way.x * moved));
-          py = Math.min(state.height - half, Math.max(half, state.player.y + way.y * moved));
+          ({ x: px, y: py } = at(frame));
           const weight = 1 + frame / HORIZON;
           // Math.sqrt, not Math.hypot: this runs for every bullet, frame and
           // direction the dodger weighs, and hypot made this file the unit
@@ -84,7 +96,7 @@ const dodger = (state: ShooterState): ShooterState => {
             clear = Math.min(clear, gap * weight);
           }
         }
-        const score = Math.min(clear, 60) - (Math.hypot(px - home.x, py - home.y) / state.height) * 20;
+        const score = Math.min(clear, 60) - pull;
         if (score > bestScore) {
           bestScore = score;
           best = moveShooter(state, way.x * DRAG_SPEED * pace * FRAME, way.y * DRAG_SPEED * pace * FRAME);

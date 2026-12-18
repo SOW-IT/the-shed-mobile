@@ -51,6 +51,8 @@ import {
   type Row,
   type Segment,
   type Way,
+  headingDir,
+  headingRight,
 } from "./chase";
 import { CLEAN_TURN, cleanWindow, readSideways, turnQuality } from "./chaseCorners";
 import { CHASE } from "./chaseTuning";
@@ -1052,5 +1054,22 @@ describe("the chasers", () => {
   test("Wilfred and Josh Q. are looks the World can draw", () => {
     expect(isValidLook(WILFRED.look)).toBe(true);
     expect(isValidLook(JOSH_QUEK.look)).toBe(true);
+  });
+});
+
+describe("headings", () => {
+  test("a whole quarter turn is looked up, and faces the way the sum says", () => {
+    for (let heading = -9; heading <= 9; heading += 0.25) {
+      const a = (heading * Math.PI) / 2;
+      const [dx, dz] = headingDir(heading);
+      const [rx, rz] = headingRight(heading);
+      expect(dx).toBeCloseTo(Math.sin(a), 12);
+      expect(dz).toBeCloseTo(-Math.cos(a), 12);
+      expect(rx).toBeCloseTo(Math.cos(a), 12);
+      expect(rz).toBeCloseTo(Math.sin(a), 12);
+    }
+    // The same pair each time, nothing made: the scene asks thousands of times a frame.
+    expect(headingDir(1)).toBe(headingDir(5));
+    expect(headingRight(-1)).toBe(headingRight(3));
   });
 });

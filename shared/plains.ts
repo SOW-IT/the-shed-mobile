@@ -1,5 +1,5 @@
 import { compareVersions, isAppVersion } from "./appLinks";
-import { BARE, classWeaponAt, defenceOf, GEAR_DROP_CHANCE, gearDropAt, gearDropsAt, gearSeen, hitTaken, isGearId, swordDamage, type Equipped, type GearId } from "./plainsGear";
+import { BARE, classWeaponAt, defenceOf, GEAR_DROP_CHANCE, gearDropAt, gearDropsAt, gearSeen, hitGrowth, hitTaken, isGearId, swordDamage, type Equipped, type GearId } from "./plainsGear";
 import {
   basicKnockbackOf,
   basicShareOf,
@@ -476,7 +476,29 @@ export const monsterExp = (level: number) =>
     ),
   );
 
-export const MONSTERS: Record<MonsterKind, MonsterSpec> = {
+/**
+ * The tree's power at each level from Lv. 10 (the last entry holds above): how much harder the average class's best
+ * skills hit on one monster, with the points it has at that level, than before (docs/plains/plans/skills-layer3.md,
+ * "Monster HP"). PR 2 counts the top rank's 10% alone ("Phased": the best build with it over the same build without),
+ * so this is 1.11 once every skill a class has is at rank 5; each layer-3 and fourth-skill PR raises it for its class.
+ * It never goes over the plan's curve for all ten PRs ("no PR leaves monsters ahead of the skills"): from Lv. 12 to 17
+ * the top rank's 10% would, so there it is that curve, rounded down (1.05 at Lv. 16, the lobster's 1,141).
+ * `shared/plainsTreePower.test.ts` works it out again from the skill table and the plan, and fails when either changes.
+ */
+const TREE_POWER_FROM = 10;
+const TREE_POWER: readonly number[] = [
+  1, 1, 1.01, 1.02, 1.03, 1.04, 1.05, 1.07, 1.08, 1.09, 1.09, 1.09, 1.1, 1.1, 1.1,
+  1.11,
+];
+export const treePower = (level: number) => (level < TREE_POWER_FROM ? 1 : TREE_POWER[Math.min(TREE_POWER.length - 1, Math.floor(level) - TREE_POWER_FROM)]);
+/**
+ * A monster's HP: what it had before 17 Dec 2026, grown with the hit of its level (`hitGrowth`) and with the tree's
+ * power there, so a fight with a monster of your level lasts as long as it did (round 2 Q4).
+ */
+export const monsterHp = (level: number, hpBefore: number) => Math.round(hpBefore * hitGrowth(level) * treePower(level));
+
+/** Each monster as it was before 17 Dec 2026: `MONSTERS` grows its HP (`monsterHp`). */
+export const MONSTERS_BEFORE: Record<MonsterKind, MonsterSpec> = {
   "green-snail": {
     name: "Green snail",
     plural: "green snails",
@@ -1243,6 +1265,16 @@ export const MONSTERS: Record<MonsterKind, MonsterSpec> = {
     move: { kind: "throw", windupMs: 900, flightMs: 550, gapMs: BOSS_MOVE_GAP_MS, triggerRange: 12, minRange: 5, reach: 12, radius: 1.3, damage: { min: 185, max: 205 }, knockback: 0.7 },
   },
 };
+
+export const MONSTERS = Object.fromEntries(
+  (Object.entries(MONSTERS_BEFORE) as [MonsterKind, MonsterSpec][]).map(([kind, spec]) => [kind, { ...spec, hp: monsterHp(spec.level, spec.hp) }]),
+) as Record<MonsterKind, MonsterSpec>;
+/**
+ * A monster's top HP as a phone should read it: the `top` the room sent, or with none the HP from before 17 Dec 2026,
+ * as only a room from before then sends none, and its monsters still have that HP. While prod web goes out before the
+ * room on a merge, a full monster's bar would otherwise read about a quarter full there (Fable on #1003).
+ */
+export const topHp = (kind: MonsterKind, top: number | undefined) => top ?? MONSTERS_BEFORE[kind].hp;
 
 /** Every special move a monster picks from: a boss's list, or the one move of a monster that has one. */
 const movesOf = (kind: MonsterKind): readonly MoveSpec[] => MONSTERS[kind].moves ?? (MONSTERS[kind].move ? [MONSTERS[kind].move] : []);
@@ -2342,9 +2374,20 @@ export const arrivalSpot = (map: PlainsMap, from: unknown): Spot => {
 const PORTAL_REACH = 0.8;
 export const SIGNPOST_REACH = 2;
 
-const levelsAbove = (level: number, monsterLevel: number) => Math.max(0, monsterLevel - level);
-export const dealtMultiplier = (level: number, monsterLevel: number) => Math.max(0.4, 1 - 0.05 * levelsAbove(level, monsterLevel));
-export const takenMultiplier = (level: number, monsterLevel: number) => 1 + 0.08 * levelsAbove(level, monsterLevel);
+/**
+ * Monster touches and moves hit 15% harder than their table says (docs/plains/plans/skills-layer3.md, round 2 Q5), with
+ * your HP and Defence as they were. A monster's numbers are its own level's, whoever fights it: until 17 Dec 2026 a
+ * monster above you took 5% less a level and hit 8% harder a level (round 2 Q3, round 3 Q2).
+ */
+export const MONSTER_STRENGTH = 1.15;
+/**
+ * The highest monster level that keeps its old strength (Daniel, 18 Dec 2026: "Keep Plains 1 easy": monsters up to about
+ * Lv. 3 hit as before, so a new player's first minutes feel the same, and the curve takes over after that). The green
+ * (Lv. 1) and blue (Lv. 3) snails; the red snail (Lv. 5) is the first monster 15% harder.
+ */
+export const GENTLE_UP_TO = 3;
+/** How much harder than its table a monster of `kind` hits: 1 up to Lv. `GENTLE_UP_TO`, `MONSTER_STRENGTH` above. */
+export const strengthOf = (kind: MonsterKind) => (MONSTERS[kind].level <= GENTLE_UP_TO ? 1 : MONSTER_STRENGTH);
 
 /**
  * How long after a snail last hurt you a map teleport is refused (Daniel, 4 Dec: "can't click on a place to tp
@@ -2719,7 +2762,7 @@ type Armed = { gear?: unknown; job?: Job };
 const weaponRoll = (fighter: Pick<Fighter, "id" | "level"> & Armed, monster: Pick<Monster, "id" | "kind" | "hp">, prefix: string, share: number) => {
   const { min, max } = swordDamage(fighter.level, gearSeen(fighter.gear).sword);
   const roll = rollBetween(hashShare(`${prefix}:${fighter.id}:${monster.id}:${monster.hp}`), min, max);
-  return Math.max(1, Math.round(roll * share * dealtMultiplier(fighter.level, MONSTERS[monster.kind].level)));
+  return Math.max(1, Math.round(roll * share));
 };
 
 /** `own`: a skill's own chance (Backstab), in place of the class's; Shadow Veil's is higher still. */
@@ -2742,20 +2785,19 @@ export const swordRoll = (fighter: Pick<Fighter, "id" | "level"> & Armed, monste
 export const touchRoll = (fighter: Pick<Fighter, "id" | "level" | "hp"> & Armed, monster: Pick<Monster, "id" | "kind">) => {
   const spec = MONSTERS[monster.kind];
   const roll = rollBetween(hashShare(`touch:${fighter.id}:${monster.id}:${fighter.hp}`), spec.touch.min, spec.touch.max);
-  return hitTaken(roll, takenMultiplier(fighter.level, spec.level), defenceOf(gearSeen(fighter.gear)));
+  return hitTaken(roll, strengthOf(monster.kind), defenceOf(gearSeen(fighter.gear)));
 };
 
 const stompRoll = (fighter: Pick<Fighter, "id" | "level" | "hp"> & Armed, monster: Pick<Monster, "id" | "kind">) => {
   const spec = MONSTERS[monster.kind];
   const damage = spec.stomp?.damage ?? { min: 0, max: 0 };
   const roll = rollBetween(hashShare(`stomp:${fighter.id}:${monster.id}:${fighter.hp}`), damage.min, damage.max);
-  return hitTaken(roll, takenMultiplier(fighter.level, spec.level), defenceOf(gearSeen(fighter.gear)));
+  return hitTaken(roll, strengthOf(monster.kind), defenceOf(gearSeen(fighter.gear)));
 };
 
 const moveRoll = (fighter: Pick<Fighter, "id" | "level" | "hp"> & Armed, monster: Pick<Monster, "id" | "kind">, damage: { min: number; max: number }) => {
-  const spec = MONSTERS[monster.kind];
   const roll = rollBetween(hashShare(`move:${fighter.id}:${monster.id}:${fighter.hp}`), damage.min, damage.max);
-  return hitTaken(roll, takenMultiplier(fighter.level, spec.level), defenceOf(gearSeen(fighter.gear)));
+  return hitTaken(roll, strengthOf(monster.kind), defenceOf(gearSeen(fighter.gear)));
 };
 
 const bossOf = (kind: MonsterKind): BossSpec | undefined => PLAINS_MAPS.map((map) => PLAINS[map].boss).find((boss) => boss?.kind === kind);
@@ -3487,17 +3529,22 @@ export const knockFor = (from: Spot, to: Spot, fallback: number, distance: numbe
 const KNOCK_PER_SHARE = 3;
 const KNOCK_PER_LEVEL = 0.06;
 
-export const knockScale = (fighterLevel: number, kind: MonsterKind, damage: number) => {
+/**
+ * How far a hit knocks a monster: further for a bigger share of its top HP, and for a fighter above it. `top` is the
+ * top HP the room sends (`SeenMonster.top`), so a phone's guess follows the room's HP when a later release changes it,
+ * where one from before 17 Dec 2026 divided the new hits by its own old table (Fable on #1003).
+ */
+export const knockScale = (fighterLevel: number, kind: MonsterKind, damage: number, top: number = MONSTERS[kind].hp) => {
   const spec = MONSTERS[kind];
-  const byDamage = Math.max(0.5, Math.min(1.5, 0.5 + (KNOCK_PER_SHARE * damage) / spec.hp));
+  const byDamage = Math.max(0.5, Math.min(1.5, 0.5 + (KNOCK_PER_SHARE * damage) / top));
   const byLevel = Math.max(0.4, Math.min(1.4, 1 + KNOCK_PER_LEVEL * (fighterLevel - spec.level)));
   return byDamage * byLevel;
 };
 
 export const scaledPush = (push: Push, by: number): Push => ({ ...push, speed: push.speed * by, left: push.left * by });
 
-export const hitPush = (aimed: Push, fighterLevel: number, kind: MonsterKind, damage: number, skill?: CastSkill) => {
-  const scale = knockScale(fighterLevel, kind, damage);
+export const hitPush = (aimed: Push, fighterLevel: number, kind: MonsterKind, damage: number, skill?: CastSkill, top?: number) => {
+  const scale = knockScale(fighterLevel, kind, damage, top);
   return scaledPush(aimed, isLungeStab(skill) ? Math.min(1, scale) : scale);
 };
 
@@ -5276,7 +5323,7 @@ const hurt = (field: Field, f: Fighter, m: Monster, events: FieldEvent[]) => {
 const poisonRoll = (fighter: Pick<Fighter, "id" | "level">, poisoned: Poisoned) => {
   const spec = MONSTERS[poisoned.kind];
   const damage = spec.poison?.damage ?? { min: 0, max: 0 };
-  return Math.max(1, Math.round(rollBetween(hashShare(`poison:${fighter.id}:${poisoned.monster}:${poisoned.left}:${poisoned.next}`), damage.min, damage.max) * takenMultiplier(fighter.level, spec.level)));
+  return Math.max(1, Math.round(rollBetween(hashShare(`poison:${fighter.id}:${poisoned.monster}:${poisoned.left}:${poisoned.next}`), damage.min, damage.max) * strengthOf(poisoned.kind)));
 };
 
 /**

@@ -49,7 +49,8 @@ without Daniel)** so he can change it. Where the rounds below differ from this l
 - **Phased** (**decided without Daniel**): each PR sets the tree's power for what players have after it. PR 2 counts the
   rank-5 bonus only; each layer-3 and fourth-skill PR raises monster HP by its class's gain over four, re-pinning the
   pace test. So no PR leaves monsters ahead of the skills that answer them.
-- Monster touches and moves hit 15% harder; player HP and Defence unchanged (round 2 Q5).
+- Monster touches and moves hit 15% harder; player HP and Defence unchanged (round 2 Q5). Monsters up to Lv. 3 (the green
+  and blue snails) keep their old strength, so Plains 1 stays easy (Daniel, 18 Dec, on #1003).
 - Damage numbers of **10,000 and above show as K** ("12.4K"), one decimal under 100K, none from 100K ("640K"); 1M and up
   as "1.2M" (round 3 Q3; the format below 10,000 and the M step **decided without Daniel**).
 - The room sends each monster's top HP, and older apps would draw HP bars against today's HP, so PR 2 raises the minimum

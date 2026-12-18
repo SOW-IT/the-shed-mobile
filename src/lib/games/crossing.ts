@@ -6,7 +6,7 @@
 // solver and the tests can replay a run.
 
 import { LOOK_VERSION, type Look } from "../../../shared/world";
-import { CROSSING as C, levelAt, VEHICLE_KINDS, VEHICLES, type VehicleKind } from "./crossingTuning";
+import { CROSSING as C, levelAt, rampAt, VEHICLE_KINDS, VEHICLES, type VehicleKind } from "./crossingTuning";
 import { between, random } from "./random";
 
 /**
@@ -128,7 +128,7 @@ const mod = (value: number, by: number) => ((value % by) + by) % by;
 const pick = <T,>(rng: Rng, from: readonly T[]): T => from[Math.floor(random(rng) * from.length)];
 
 /** Rows a second the camera creeps forward, at a row. */
-export const creepAt = (row: number) => levelAt(row).creep;
+export const creepAt = (row: number) => rampAt("creep", row);
 
 /** Where a mover's left end is at a time. Squares, like `x`: a mover `length` long covers left to left + length. */
 export const moverLeft = (lane: Lane, mover: Mover, time: number) =>

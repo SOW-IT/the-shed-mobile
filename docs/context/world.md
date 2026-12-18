@@ -528,18 +528,41 @@ times a level to 16,437 at level 30, and 1.09 times a level to 84,515 at level 4
 still pay what they did on the old bar). Hunting on the right map, each level takes a bit longer than
 the last, except levels 20, 30, 40 and 50, quicker than the one before because of their new class
 weapons, and level 60, about as long as 59 for the same reason (the levelling review, 6 Dec 2026; the weapon tier spread, 8 Dec 2026).
+Since 17 Dec 2026 the first level on a new map of the main road is also quicker than the one before:
+Lv. 52 by about 10%, 65 by 12% and 70 by 9%. Its higher monsters had slowed it by taking 5% less a level
+above you, and that rule went with the skills rework (docs/plains/plans/skills-layer3.md, round 2 Q3).
 Never an area.
 
 **Monster level**:
-The level shown over a monster. Monsters above your level take 5% less damage
-from you for each level they are above you (never under 40%) and hit you 8%
-harder a level (`dealtMultiplier`, `takenMultiplier`; 10% and 15%, floor 20%,
-until 8 Dec 2026). Being above a monster gives no bonus. A monster's EXP comes from its level alone
+The level shown over a monster. A monster's numbers are its own level's,
+whoever fights it: since 17 Dec 2026 a monster above you no longer takes 5%
+less a level or hits 8% harder a level, and being above one gives no bonus.
+Its HP grows with the hit of its level and the tree's power there
+(`monsterHp`, **Damage curve**), and its touches and moves hit 15% harder than
+its table says (`MONSTER_STRENGTH`), except up to level 3 (`GENTLE_UP_TO`:
+the green and blue snails), which hit as before so a new player's first
+minutes feel the same (Daniel, 18 Dec 2026). A monster's EXP comes from its level alone
 (`monsterExp`): 4 at level 1, about 23% more for each level up to 25 at level
 10 (rounded: 4, 6, 9, 13, 20 at levels 1, 3, 5, 7, 9), then 10% more for each
 level above. Your own level never changes it. Your hits knock a monster
 back further the more of its health they take and the higher your level is
 above it, and less when it is above you (`knockScale`).
+
+**Damage curve**:
+How a hit grows with your level: (weapon + 2 a level) x 1.05 a level from
+Lv. 1 (`swordDamage`, 17 Dec 2026; before, +1 a level and 5% a level from
+Lv. 20). A monster's HP grows by as much at its level (`hitGrowth`), times the
+**Tree's power** there, so a fight with a monster of your level lasts as long
+as it did. Numbers from 10,000 float over a hit short: "12.4K", "640K",
+"1.2M" (`damageNumber`).
+
+**Tree's power**:
+How much harder the average class's best skills hit on one monster at a
+level than before the skills rework (`treePower`). Monster HP is multiplied by
+it. It counts only the skills there are: 1.11 from about Lv. 25 with ranks to
+5 alone, raised by each layer-3 and fourth-skill release for its class. It
+never goes over the plan's curve for all of them (1.05 at Lv. 16, 1.15 at 20,
+1.42 at 75), so no release leaves the monsters ahead of the skills.
 
 **Map room**:
 One live copy of a map, holding the monsters and up to 20 people at that
