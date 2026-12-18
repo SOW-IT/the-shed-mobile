@@ -5805,9 +5805,10 @@ const diveAt = (kind: MonsterKind, move: Move, left: number) => {
     const t = Math.max(0, 1 - left / Math.max(250, distance * 105));
     const u = t ** 2 * (3 - 2 * t);
     const at = along(u);
-    if (distance < 1e-6) return at;
+    // Shorter swoops bow less, and one with no way to go (it is on the mark already) not at all.
     const bow = SWOOP_BOW * Math.min(1, distance / 2) * Math.sin(Math.PI * u) * ((move.step ?? 0) % 2 === 0 ? 1 : -1);
-    return { x: at.x - (dz / distance) * bow, z: at.z + (dx / distance) * bow };
+    const across = distance || 1;
+    return { x: at.x - (dz / across) * bow, z: at.z + (dx / across) * bow };
   }
   return along(Math.max(0, 1 - left / 500));
 };

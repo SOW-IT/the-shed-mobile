@@ -244,6 +244,18 @@ describe("the bat darts in and out (Q5: \"bats dart in/out like the hawk dive\")
     expect(m.lowUntil).toBe(field.now + 1950);
   });
 
+  test("its burst ends when a bite fells whoever it bites: it lands there, low, and bites nobody else", () => {
+    if (!bat) throw new Error("expected a dive");
+    const m = monster("bat", { x: 2.4, z: 0 }, "target", { aloftSince: START - 1000, nextMoveAt: START + 500 });
+    const field = fieldWith("ruins1", [{ id: "target", at: { x: 0, z: 0 } }], m);
+    field.fighters.target.hp = 1;
+    stepTo(field, START + 500 + bat.windupMs + bat.flightMs);
+    expect(field.fighters.target.dead).toBe(true);
+    expect(m.move ?? null).toBeNull();
+    expect(m.aloftSince).toBeNull();
+    expect(m.lowUntil).toBe(field.now + (bat.lowMs ?? 0));
+  });
+
   test("a phone from before 19 Dec is bitten by the first nip of a burst, which it draws, and not by the two after", () => {
     if (!bat) throw new Error("expected a dive");
     const m = monster("bat", { x: 2.4, z: 0 }, "target", { aloftSince: START - 1000, nextMoveAt: START + 500 });
