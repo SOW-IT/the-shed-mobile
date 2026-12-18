@@ -1,15 +1,25 @@
 #!/usr/bin/env node
 // What the app outside The Plains costs on web: start-up, then opening
-// Calendar, the games hub and Praise List, standing on each, and scrolling it.
+// Calendar, the games hub, Praise List, Devotionals and the org chart,
+// standing on each, and scrolling it.
 // Runs against a production web export served by `plains-perf.mjs stack --web`
 // (a local Convex backend with the sweep seed), so it never touches dev or prod.
-import { mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { loadavg } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { gzipSync } from "node:zlib";
+import { bytesBySource, packageOf } from "./lib/sourceMapSizes.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const USAGE = `node scripts/app-perf.mjs --base <url> [options]
+       node scripts/app-perf.mjs --bundle <web export dir>
+
+  --bundle <dir>        no browser: the JavaScript every page loads first (entry and __common, raw and
+                        gzipped), each other file's size, and, when the export has source maps
+                        (npx expo export --platform web --source-maps), the 30 files and packages that
+                        put the most into __common. The World or a game's rules showing up there means
+                        two lazily loaded parts share them (#905, perf/app-1218).
 
   First: node scripts/plains-perf.mjs stack --port <first> --web   (the export is served on <first>+4;
   --tree <dir> runs another checkout for a before number; --no-minify keeps component names)
@@ -23,14 +33,19 @@ const USAGE = `node scripts/app-perf.mjs --base <url> [options]
   --profile             a CPU profile of each open: self time by script file and the 25 hottest functions,
                         and the 40 with the most time including what they call (names need --no-minify);
                         each profile is saved as <screen>-<run>.cpuprofile (open it in Chrome's DevTools)
-  --components          count renders per component while standing and opening (needs --no-minify)
+  --components          count renders per component while opening, standing and scrolling (needs --no-minify)
+  --screens a=/x,b=/y   the screens to open, name=path (default: the list below)
 
-  Per screen (start = the app opening at / from a cold page; then /calendar, /games, /music):
+  Per screen (start = the app opening at / from a cold page; then /calendar, /games, /music,
+  /devotionals, /org):
     settledMs           from navigation to the last React commit before a 1.5 s quiet spell
     scriptMs, taskMs    main-thread script and task time from navigation to settled
     commits             React commits from navigation to settled
     jsKB, jsFiles       JavaScript fetched for that page load (compressed size isn't served
                         locally, so this is the bytes on the wire uncompressed)
+    convexKB, queries   Convex query results received from navigation to settled (the JSON of each
+                        result, as the sync socket carries it) and how many queries sent one;
+                        perf.json lists them by function (convexKBByFunction)
     standing            commits a second, script ms a second, while nobody touches it
     scroll              frames over 25 ms and the p95 frame while the main list is wheel-scrolled
 `;
@@ -41,6 +56,29 @@ const option = (name, fallback) => {
   return index === -1 ? fallback : args[index + 1];
 };
 const flag = (name) => args.includes(`--${name}`);
+if (option("bundle")) {
+  const dir = join(resolve(option("bundle")), "_expo/static/js/web");
+  const files = readdirSync(dir).filter((name) => name.endsWith(".js"));
+  const kb = (bytes) => Math.round(bytes / 1024);
+  const sized = files.map((name) => {
+    const code = readFileSync(join(dir, name));
+    return { name, first: /^(entry|__common)-/.test(name), rawKB: kb(code.length), gzipKB: kb(gzipSync(code, { level: 9 }).length) };
+  });
+  const first = sized.filter((file) => file.first);
+  console.log(`Every page first: ${first.reduce((sum, file) => sum + file.rawKB, 0)} KB raw, ${first.reduce((sum, file) => sum + file.gzipKB, 0)} KB gzipped`);
+  console.table(sized.sort((a, b) => b.rawKB - a.rawKB).slice(0, 15));
+  const common = files.find((name) => name.startsWith("__common-"));
+  if (common && existsSync(join(dir, `${common}.map`))) {
+    const sizes = bytesBySource(readFileSync(join(dir, common), "utf8"), JSON.parse(readFileSync(join(dir, `${common}.map`), "utf8")));
+    const grouped = new Map();
+    for (const [source, bytes] of sizes) grouped.set(packageOf(source), (grouped.get(packageOf(source)) ?? 0) + bytes);
+    console.log("In __common (KB, minified):");
+    for (const [name, bytes] of [...grouped].sort((a, b) => b[1] - a[1]).slice(0, 30)) console.log(`${String(kb(bytes)).padStart(6)}  ${name}`);
+  } else {
+    console.log("No source map for __common: export with --source-maps to see what's in it.");
+  }
+  process.exit(0);
+}
 if (flag("help") || !option("base")) {
   console.log(USAGE);
   process.exit(option("base") ? 0 : 64);
@@ -59,12 +97,19 @@ const { SWEEP_PEOPLE } = await import("./lib/sweepSeedData.mjs");
 const email = option("person", SWEEP_PEOPLE.leader);
 mkdirSync(out, { recursive: true });
 
-const SCREENS = [
-  { name: "start", path: "/" },
-  { name: "calendar", path: "/calendar" },
-  { name: "games", path: "/games" },
-  { name: "praise", path: "/music" },
-];
+const SCREENS = option("screens")
+  ? option("screens").split(",").map((pair) => {
+      const [name, path] = pair.split("=");
+      return { name, path };
+    })
+  : [
+      { name: "start", path: "/" },
+      { name: "calendar", path: "/calendar" },
+      { name: "games", path: "/games" },
+      { name: "praise", path: "/music" },
+      { name: "devotionals", path: "/devotionals" },
+      { name: "people", path: "/org" },
+    ];
 
 // The same React DevTools hook plains-perf.mjs uses: commits, and with
 // --components which components rendered in each.
@@ -187,6 +232,25 @@ try {
         js.files += 1;
         js.bytes += encodedDataLength;
       });
+      // Convex query results: the sync socket's Transition messages, matched to
+      // their function by the ModifyQuerySet that added each query.
+      const convex = { byQuery: new Map(), byFunction: new Map(), counting: true };
+      page.on("websocket", (socket) => {
+        socket.on("framesent", ({ payload }) => {
+          if (typeof payload !== "string" || !payload.includes('"ModifyQuerySet"')) return;
+          for (const change of JSON.parse(payload).modifications ?? []) {
+            if (change.type === "Add") convex.byQuery.set(change.queryId, change.udfPath);
+          }
+        });
+        socket.on("framereceived", ({ payload }) => {
+          if (!convex.counting || typeof payload !== "string" || !payload.includes('"Transition"')) return;
+          for (const change of JSON.parse(payload).modifications ?? []) {
+            if (change.type !== "QueryUpdated") continue;
+            const name = convex.byQuery.get(change.queryId) ?? "?";
+            convex.byFunction.set(name, (convex.byFunction.get(name) ?? 0) + JSON.stringify(change.value).length);
+          }
+        });
+      });
       if (profile) {
         await cdp.send("Profiler.enable");
         await cdp.send("Profiler.setSamplingInterval", { interval: 200 });
@@ -212,6 +276,8 @@ try {
         }
       }
       const atSettle = await metrics();
+      convex.counting = false;
+      const convexBytes = [...convex.byFunction.values()].reduce((sum, bytes) => sum + bytes, 0);
       const cpuProfile = profile ? (await cdp.send("Profiler.stop")).profile : null;
       if (cpuProfile) writeFileSync(join(out, `${screen.name}-${run}.cpuprofile`), JSON.stringify(cpuProfile));
       const hot = cpuProfile ? selfTime(cpuProfile) : null;
@@ -223,6 +289,9 @@ try {
         taskMs: Math.round((atSettle.TaskDuration - before.TaskDuration) * 1000),
         jsKB: Math.round(js.bytes / 1024),
         jsFiles: js.files,
+        convexKB: +(convexBytes / 1024).toFixed(1),
+        queries: convex.byFunction.size,
+        convexKBByFunction: Object.fromEntries([...convex.byFunction].sort((a, b) => b[1] - a[1]).map(([name, bytes]) => [name, +(bytes / 1024).toFixed(1)])),
         heapMB: +(atSettle.JSHeapUsedSize / 1024 / 1024).toFixed(1),
         wallMs: Date.now() - started,
         ...(components ? { renders: topRenders(settled.renders, 1) } : {}),
@@ -262,6 +331,7 @@ try {
         await page.mouse.move(box.x, box.y);
         await page.evaluate(() => {
           window.__commits = 0;
+          window.__renders = {};
           window.__deltas = [];
         });
         const scrollBefore = await metrics();
@@ -272,7 +342,7 @@ try {
         }
         const scrollSeconds = (Date.now() - scrollStart) / 1000;
         const scrollAfter = await metrics();
-        const { deltas, commits } = await page.evaluate(() => ({ deltas: window.__deltas, commits: window.__commits }));
+        const { deltas, commits, renders } = await page.evaluate(() => ({ deltas: window.__deltas, commits: window.__commits, renders: window.__renders }));
         const frames = [...deltas].sort((a, b) => a - b);
         scroll = {
           travelPx: box.travel,
@@ -280,6 +350,7 @@ try {
           frameP95Ms: frames.length === 0 ? null : +frames[Math.floor(frames.length * 0.95)].toFixed(1),
           commits,
           scriptMsPerSec: +(((scrollAfter.ScriptDuration - scrollBefore.ScriptDuration) * 1000) / scrollSeconds).toFixed(1),
+          ...(components ? { renders: topRenders(renders, 1) } : {}),
         };
       }
       thisRun[screen.name] = { open, standing, scroll, macLoad: +loadavg()[0].toFixed(1) };
@@ -300,6 +371,8 @@ for (const { name } of SCREENS) {
     taskMs: of((r) => r.open.taskMs),
     jsKB: of((r) => r.open.jsKB),
     jsFiles: of((r) => r.open.jsFiles),
+    convexKB: of((r) => r.open.convexKB),
+    queries: of((r) => r.open.queries),
     heapMB: of((r) => r.open.heapMB),
     standingCommitsPerSec: of((r) => r.standing.commitsPerSec),
     standingScriptMsPerSec: of((r) => r.standing.scriptMsPerSec),
