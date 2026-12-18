@@ -45,6 +45,12 @@ const g = fixedColours.games;
 const SHORT_STAGE = 440;
 const NO_REACH = { left: 0, top: 0, right: 0, bottom: 0 };
 const ACTIONS_WIDTH = 200;
+/** The bar's round buttons, and the most their touch box grows to: as far as the bar's padding, clear of the stage and the title. */
+const BAR_BUTTON = 36;
+const BAR_TARGET_MAX = BAR_BUTTON + spacing.sm * 2;
+const MIN_TARGET = 44;
+/** The most a bar button reaches on native, box and hitSlop together: 44 + 2 × 6. */
+const BAR_REACH = MIN_TARGET + 6 * 2;
 const MIN_TEXT_COLUMN = 180;
 const CARD_EDGE = 1;
 const WIDE_MIN_WIDTH =
@@ -248,15 +254,21 @@ const BarButton = memo(function BarButton({
   icon,
   size,
   testID,
+  target,
 }: {
   onPress: () => void;
   label: string;
   icon: "chevron-back" | "trophy";
   size: number;
   testID?: string;
+  /** The touch box's side, in the bar's own units: at least 44pt on screen (see barTarget). */
+  target: number;
 }) {
+  // The margins keep the bar's layout as it was. On native hitSlop adds to the box, so it shrinks as the box
+  // grows: the reach stays inside the bar's padding (56pt at most, as before).
+  const box = { width: target, height: target, margin: -(target - BAR_BUTTON) / 2 };
   return (
-    <Pressable onPress={onPress} hitSlop={6} accessibilityRole="button" accessibilityLabel={label} testID={testID} style={styles.backTarget}>
+    <Pressable onPress={onPress} hitSlop={Math.max(0, (BAR_REACH - target) / 2)} accessibilityRole="button" accessibilityLabel={label} testID={testID} style={[styles.backTarget, box]}>
       {({ pressed }) => (
         <View style={[styles.back, pressed && { opacity: 0.6 }]}>
           <Ionicons name={icon} size={size} color={g.text} />
@@ -396,6 +408,9 @@ export const GameFrame = ({
   const area = room && chrome && shown ? fitPlayArea(room, shown, chrome.height) : null;
   const scale = area?.scale ?? 1;
   const measured = area !== null;
+  // The bar is scaled with the board, so on a small phone its buttons' 44pt boxes come out at 39 to 42.
+  // Each box grows by the scale (up to the bar's padding), so it's 44pt on screen again; the visible circle stays put.
+  const barTarget = Math.min(BAR_TARGET_MAX, Math.max(MIN_TARGET, scale > 0 ? MIN_TARGET / scale : MIN_TARGET));
   useEffect(() => {
     if (measured) onScale?.(scale);
   }, [measured, scale, onScale]);
@@ -474,7 +489,7 @@ export const GameFrame = ({
       <FocusedStatusBar hidden={phase === "playing"} style={phase === "over" ? "light" : statusBar} animated />
       <View onLayout={onChromeLayout}>
       <View style={styles.bar}>
-        <BarButton onPress={onBack} label="Back to the games" icon="chevron-back" size={24} />
+        <BarButton onPress={onBack} label="Back to the games" icon="chevron-back" size={24} target={barTarget} />
         <View style={styles.titleRow}>
           <Text style={[styles.title, { color: ink }]} numberOfLines={1}>
             {info.title}
@@ -483,7 +498,7 @@ export const GameFrame = ({
         </View>
         <Stat label="Score" value={score} ink={ink} />
         <Stat label="Best" value={result?.practice ? best : Math.max(best, result?.score ?? 0)} ink={ink} />
-        {peek ? <BarButton onPress={onOpenBoard} label="Open the leaderboard" icon="trophy" size={19} testID="game-leaderboard" /> : null}
+        {peek ? <BarButton onPress={onOpenBoard} label="Open the leaderboard" icon="trophy" size={19} testID="game-leaderboard" target={barTarget} /> : null}
       </View>
       {underBar}
       </View>
@@ -605,13 +620,13 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.sm,
   },
   // react-native-web ignores hitSlop, so the 36pt circle sits in a
-  // transparent 44pt box; the margins keep the bar's layout as it was.
-  // Native's reach is unchanged: 44 + 2 × 6 = 36 + 2 × 10.
-  backTarget: { width: 44, height: 44, margin: -4, alignItems: "center", justifyContent: "center" },
+  // transparent box, at least 44pt on screen (BarButton's target); the margins
+  // keep the bar's layout as it was.
+  backTarget: { alignItems: "center", justifyContent: "center" },
   back: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: BAR_BUTTON,
+    height: BAR_BUTTON,
+    borderRadius: BAR_BUTTON / 2,
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: g.panel,

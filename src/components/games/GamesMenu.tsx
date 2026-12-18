@@ -52,10 +52,14 @@ const LeaderboardButton = ({ onPress, glassy }: { onPress: () => void; glassy: b
     accessibilityRole="button"
     accessibilityLabel="Leaderboard"
     testID="games-open-leaderboard"
-    style={({ pressed }) => [glassy ? styles.glassRound : [styles.chip, styles.chipWide], pressed && styles.pressed]}
+    style={glassy ? styles.glassTarget : styles.chipTarget}
   >
-    <Ionicons name="trophy" size={glassy ? 16 : 17} color={glassy ? gold.light : hud.accent} />
-    {glassy ? null : <Text style={styles.chipText}>Leaderboard</Text>}
+    {({ pressed }) => (
+      <View style={[glassy ? styles.glassRound : [styles.chip, styles.chipWide], pressed && styles.pressed]}>
+        <Ionicons name="trophy" size={glassy ? 16 : 17} color={glassy ? gold.light : hud.accent} />
+        {glassy ? null : <Text style={styles.chipText}>Leaderboard</Text>}
+      </View>
+    )}
   </Pressable>
 );
 
@@ -555,6 +559,10 @@ const styles = StyleSheet.create({
   glassCoins: { flexDirection: "row", alignItems: "center", gap: 5, height: 30, paddingLeft: 6, paddingRight: 10, borderRadius: 15, backgroundColor: glass.row },
   glassCoinsText: { fontFamily: fonts.display, fontSize: 14, color: glass.text, fontVariant: ["tabular-nums"] },
   chipWide: { height: 36, paddingHorizontal: 12, borderRadius: 18 },
+  // react-native-web ignores hitSlop, so the Leaderboard button's 36pt chip (30pt glass in the World's arcade)
+  // sits in a 44pt-tall box, pulled in by its margin so the bar keeps its height.
+  chipTarget: { minHeight: 44, marginVertical: -4, justifyContent: "center" },
+  glassTarget: { minWidth: 44, minHeight: 44, margin: -7, alignItems: "center", justifyContent: "center" },
   back: { width: 44, height: 44, borderRadius: 22 },
   chipText: { fontFamily: fonts.display, fontSize: 15, color: hud.forest },
   pressed: { opacity: 0.75 },
