@@ -27,9 +27,9 @@ const SHOT_STEPS = 30;
 const CLEAR = "rgba(0, 0, 0, 0)";
 const RANK_ONE = {
   basic: /115% damage, 5\.5 units away, 7% critical hits for 150%, every 1\.5 s/,
-  doubleshot: /2 x 130% damage, 5\.5 units away, 7\.8 s cooldown/,
-  rollshot: /90% damage, 5\.5 units away, 10\.4 s cooldown/,
-  arrowrain: /40% damage a volley, up to 6, 5\.5 units away, 18\.2 s cooldown/,
+  doubleshot: /2 x 131% damage, 5\.5 units away, 7\.5 s cooldown/,
+  rollshot: /93% damage, 5\.5 units away, 10 s cooldown/,
+  arrowrain: /42% damage a volley, up to 6, 5\.5 units away, 17\.6 s cooldown/,
 };
 
 mkdirSync(OUT, { recursive: true });
@@ -123,12 +123,13 @@ const closeShop = async (page) => {
   await page.getByTestId("world-shop").waitFor({ state: "detached" });
 };
 
-// The basic attack, the three skills and their six upgrades (docs/plains/DESIGN.md, "Plan: upgrades", item 7).
-const ROWS = 10;
+// The basic attack, the three skills and their six upgrades (docs/plains/DESIGN.md, "Plan: upgrades", item 7), then a
+// layer 3 under each upgrade for the classes that have them (docs/plains/plans/skills-layer3.md): the Archer from PR 4.
+const ROWS = { archer: 16, rogue: 10 };
 
 const rowsOf = async (page, job) => {
   const rows = await page.locator(`[data-testid="class-moves-${job}"] [data-testid^="class-move-preview-"]`).count();
-  expect(`the ${job} Moves card has ${rows} previews, not ${ROWS}`, rows === ROWS);
+  expect(`the ${job} Moves card has ${rows} previews, not ${ROWS[job]}`, rows === ROWS[job]);
   expect(`the ${job} Moves card has no Upgrades heading`, (await page.getByTestId(`class-moves-upgrades-${job}`).count()) === 1);
 };
 

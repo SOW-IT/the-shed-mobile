@@ -158,6 +158,7 @@ export default function NotificationsScreen() {
         <EmptyState
           icon="notifications-outline"
           title="No notifications"
+          message="When something needs you, or something you sent moves on, it shows up here."
         />
       ) : (
         <>

@@ -34,7 +34,7 @@ async function checkedEntry(_ctx: Ctx, args: Omit<Doc<"calendarEntries">, "_id" 
 async function requireEditableEntry(ctx: MutationCtx, id: Id<"calendarEntries">) {
   const caller = await requireProfile(ctx);
   const entry = await ctx.db.get("calendarEntries", id);
-  if (!entry) throw new ConvexError("That calendar entry no longer exists.");
+  if (!entry) throw new ConvexError("We couldn't find that calendar entry. It may have been deleted.");
   if (entry.eventRequestId) {
     throw new ConvexError("This comes from an event request, so change it there.");
   }

@@ -15,9 +15,9 @@ try {
       const canvas = document.createElement("canvas");
       const outdoor = Array.isArray(palette);
       const halo = palette === "halo";
-      const indoor = palette === "station" || palette === "junction" || palette === "depot";
+      const indoor = palette === "station" || palette === "junction" || palette === "depot" || palette === "terminus";
       canvas.width = outdoor ? 384 : indoor ? 768 : 128;
-      canvas.height = outdoor ? 215 : palette === "station" ? 429 : palette === "junction" || palette === "depot" ? 452 : 48;
+      canvas.height = outdoor ? 215 : palette === "station" ? 429 : palette === "junction" || palette === "depot" || palette === "terminus" ? 452 : 48;
       const c = canvas.getContext("2d");
       let seed = 385;
       const random = () => ((seed = (1664525 * seed + 1013904223) >>> 0) / 4294967296);
@@ -67,6 +67,16 @@ try {
           wash(x, 120, 62, 40, "#CDFAFF", 0.5);
           wash(x, 402, 62, 40, "#FFEBAB", 0.43);
         }
+      } else if (palette === "terminus") {
+        // The Metro 4: lamps over the platforms round the engine's loop, clear of its rails and spurs, and a warm row over
+        // the concourse east of the barrier (measured on field-metro-4.jpg: the loop is x 155 to 548 and y 139 to 381 of
+        // this picture, the north spur x 335 to 389, the west spur y 237 to 283, the barrier x 602 to 646).
+        c.fillStyle = "#14385338";
+        c.fillRect(0, 0, canvas.width, canvas.height);
+        for (const [x, y] of [[70, 130], [70, 380], [230, 100], [480, 100], [260, 420], [450, 420]]) wash(x, y, 56, 36, "#CDFAFF", 0.5);
+        // The strip between the loop and the barrier is narrow: a smaller lamp, so it doesn't light the rails.
+        wash(575, 260, 30, 44, "#CDFAFF", 0.5);
+        for (const y of [110, 250, 390]) wash(710, y, 56, 40, "#FFEBAB", 0.45);
       } else {
         c.scale(canvas.width / 1024, canvas.height / 572);
         const [cool, warm, fleck, strength] = palette;
@@ -137,6 +147,7 @@ try {
   await draw("station-light", "station");
   await draw("junction-light", "junction");
   await draw("depot-light", "depot");
+  await draw("terminus-light", "terminus");
   await draw("foot-shade", null);
   await draw("meadow-light", ["#006C68", "#FFEB87", "#FFFFD8", 0.21]);
   await draw("forest-light", ["#063E56", "#CCF883", "#F4FFAC", 0.25]);

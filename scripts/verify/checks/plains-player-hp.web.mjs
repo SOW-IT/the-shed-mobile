@@ -75,6 +75,27 @@ const barOf = (name) => {
   return { seen: true, share: fill.getBoundingClientRect().width / track.getBoundingClientRect().width };
 };
 
+/** Another fighter's bar: how many parts its track draws (a fill alone: their bar has no faded part, Daniel 18 Dec 2026). */
+const barParts = (name) => {
+  const fighter = [...document.querySelectorAll('[data-testid="plains-other"]')].find((el) => el.textContent?.includes(name));
+  return fighter?.querySelector('[data-testid="plains-fighter-hp"]')?.childElementCount ?? null;
+};
+
+/** From now on, the widest your own bar's faded part gets (as a share of its track), and how many frames it was there to read. */
+const watchLost = () => {
+  window.lostWatch = { frames: 0, widest: 0 };
+  const look = () => {
+    const lost = document.querySelector('[data-testid="plains-hp-lost"]');
+    const track = lost?.parentElement?.getBoundingClientRect().width ?? 0;
+    if (lost && track > 0) {
+      window.lostWatch.frames += 1;
+      window.lostWatch.widest = Math.max(window.lostWatch.widest, lost.getBoundingClientRect().width / track);
+    }
+    requestAnimationFrame(look);
+  };
+  requestAnimationFrame(look);
+};
+
 const shareShows = (page, name, share, timeout) =>
   page.waitForFunction(
     ({ name, share, near }) => {
@@ -123,31 +144,46 @@ try {
   console.log(`hurt player's own HUD: ${JSON.stringify(before)}`);
   await expect(hurtPage, `the hurt player starts short of full HP (got ${JSON.stringify(before)})`, before !== null && before.hp <= HURT_HP && before.hp < before.top);
 
-  await hurtPage.keyboard.down("d");
+  // The watcher steps on east until the two stand apart; the hurt player stays where they came in. They come in west
+  // of the watcher, so walking them east took them past the watcher and on into The Plains 1's snails, and at 24 HP
+  // three bumps put them down before the drink (CI on #972, 15 Dec: "You were defeated" over a timeout here).
+  await watching.keyboard.down("d");
   await watching.waitForFunction(
     ({ name, apart }) => {
       const me = document.querySelector('[data-testid="plains-me"]')?.getBoundingClientRect();
       const other = [...document.querySelectorAll('[data-testid="plains-other"]')].find((el) => el.textContent?.includes(name))?.getBoundingClientRect();
-      return Boolean(me && other && Math.abs(other.x - me.x) > apart);
+      return Boolean(me && other && other.x < me.x - apart);
     },
     { name: hurt.name, apart: APART_PX }
   );
-  await hurtPage.keyboard.up("d");
+  await watching.keyboard.up("d");
+  // The watcher stands in the field from here to the end, for all three runs of a session: a snail that wore them down
+  // would fail what follows for another reason. Their defeat card stays up until tapped, so one look here and one at the
+  // end cover the whole check.
+  const standing = async () => (await watching.getByTestId("plains-defeated").count()) === 0;
+  await expect(watching, "the watcher is still standing where they stepped to", standing());
 
   await matchesOwn(watching, hurtPage, hurt.name);
   const seen = await watching.evaluate(barOf, hurt.name);
   console.log(`watcher sees ${hurt.name}'s bar at ${seen.share}`);
   await watching.screenshot({ path: `${OUT}/plains-player-hp-hurt.png` });
   await expect(watching, `the watcher's bar for the hurt player is part full (got ${seen.share})`, seen.share !== null && seen.share < 0.95);
+  const parts = await watching.evaluate(barParts, hurt.name);
+  await expect(watching, `another player's bar is its fill alone, with no faded part (got ${parts} parts)`, parts === 1);
   await expect(watching, "the watcher has no bar over their own head", (await watching.locator('[data-testid="plains-me"] [data-testid="plains-fighter-hp"]').count()) === 0);
   await hurtPage.screenshot({ path: `${OUT}/plains-player-hp-hurt-own-hud.png` });
 
+  await hurtPage.evaluate(watchLost);
   await hurtPage.getByTestId("plains-potions").getByRole("button").first().click();
   await hurtPage.waitForFunction((hp) => {
     const label = [...(document.querySelector('[data-testid="plains-bars"]')?.querySelectorAll("*") ?? [])].find((el) => /^\d+ \/ \d+$/.test(el.textContent ?? ""));
     return label !== undefined && Number(label.textContent.split(" / ")[0]) > hp;
   }, before.hp);
   const after = await matchesOwn(watching, hurtPage, hurt.name);
+  const lost = await hurtPage.evaluate(() => window.lostWatch);
+  console.log(`own bar's faded part while drinking: ${JSON.stringify(lost)}`);
+  await expect(hurtPage, `your own bar's faded part was there to read while you drank (got ${lost.frames} frames)`, lost.frames > 0);
+  await expect(hurtPage, `a heal shows no faded part on your own bar (widest ${lost.widest})`, lost.widest < 0.01);
   console.log(`after a red potion: ${JSON.stringify(after)}`);
   const healed = await watching.evaluate(barOf, hurt.name);
   console.log(`watcher sees ${hurt.name}'s bar at ${healed.share}`);
@@ -158,6 +194,7 @@ try {
   await hurtPage.getByTestId("plains-leave-garden").click();
   await watching.waitForFunction((name) => ![...document.querySelectorAll('[data-testid="plains-other"]')].some((el) => el.textContent?.includes(name)), hurt.name);
   await expect(watching, "no bar is left behind for a player who went to the Garden", !(await watching.evaluate(barOf, hurt.name)).seen);
+  await expect(watching, "the watcher is still standing at the end", standing());
   await watching.screenshot({ path: `${OUT}/plains-player-hp-left.png` });
 } catch (error) {
   failures.push(failureLine(error));

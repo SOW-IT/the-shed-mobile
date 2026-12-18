@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import { planSweep, readFeatureMap } from "./verifyPlan.mjs";
-import { ciSummaryMarkdown, formatCiPlan, mergeReports, packChecks, planCiVerify, readShardReports, sweepVerdict, VERIFY_TOOLING } from "./verifyCi.mjs";
+import { ciSummaryMarkdown, formatCiPlan, mergeReports, packChecks, planCiVerify, readShardReports, runOrder, sweepVerdict, VERIFY_TOOLING } from "./verifyCi.mjs";
 
 const realMap = readFeatureMap();
 const realChecks = readdirSync(new URL("../verify/checks/", import.meta.url))
@@ -25,6 +25,15 @@ const map = {
 const webChecks = ["hop", "coins", "mahjong", "pews"];
 const plan = (changed) => planCiVerify({ changed, map, webChecks });
 const argsOf = (result, id) => result.shards.find((shard) => shard.id === id)?.args;
+
+describe("runOrder", () => {
+  test("person-card runs first, before any game check could give its people games (#989); the rest keep their order", () => {
+    const names = ["backyard-chat", "chapel-pews", "mahjong", "person-card", "steps-drag"];
+    expect(runOrder(names)).toEqual(["person-card", "backyard-chat", "chapel-pews", "mahjong", "steps-drag"]);
+    expect(runOrder(names.map((name) => ({ name })))).toEqual(["person-card", "backyard-chat", "chapel-pews", "mahjong", "steps-drag"].map((name) => ({ name })));
+    expect(runOrder(["mahjong", "steps-drag"])).toEqual(["mahjong", "steps-drag"]);
+  });
+});
 
 describe("packChecks", () => {
   test("no checks, no shards", () => {

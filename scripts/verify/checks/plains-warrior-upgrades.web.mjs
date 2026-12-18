@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // The Warrior's six upgrades, cast in The Plains 1 (docs/plains/DESIGN.md
 // "Plan: upgrades"; shared/plainsWarriorUpgrades.test.ts has the rules). Two
-// seeded Warriors, each at rank 3 of what they took:
+// seeded Warriors, each at rank 2 of what they took:
 //  - Fortress: the heavier guard is drawn on the Warrior.
 //  - Crushing Blow: holding shows the blow's reach, letting go brings it down.
 //  - Stunning Charge: in The Ruins 2, whose skeletons and mummies live through the charge, the Warrior lines up on one,
@@ -27,15 +27,15 @@ const OUT = arg("out") ?? "check-plains-warrior-upgrades";
 const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
 const TIMEOUT_MS = 60_000;
 const WIDE = { width: 900, height: 430 };
-// Rank 3 (JOB_SKILL_TABLE in shared/plainsJobs.ts): Crushing Blow's reach, Whirlwind's circle at the longest hold,
+// Rank 2 (JOB_SKILL_TABLE in shared/plainsJobs.ts): Crushing Blow's reach, Whirlwind's circle at the longest hold,
 // War Cry's reach and Trample's run.
 const CRUSH_UNITS = 2.8;
-const WHIRL_UNITS = 3.13;
-const CRY_UNITS = 3.22;
-const TRAMPLE_UNITS = 4.22;
+const WHIRL_UNITS = 3.2;
+const CRY_UNITS = 3.33;
+const TRAMPLE_UNITS = 4.33;
 // Cleave's upgrades grow to their full size in 1.2 s of holding.
 const FULL_HOLD_MS = 1200;
-// Charge's rush hits the first monster straight ahead (pierceTarget in shared/plains.ts): at rank 3 up to 1.2 units
+// Charge's rush hits the first monster straight ahead (pierceTarget in shared/plains.ts): at rank 2 up to 1.2 units
 // on and PIERCE_STOP (0.55) past that, and no more than PIERCE_WIDTH (0.6) to the side.
 const CHARGE_AHEAD = { min: 0.7, max: 1.6 };
 const CHARGE_SIDE = 0.35;
@@ -85,13 +85,13 @@ const signIn = async (who) => {
   return page;
 };
 const labelOf = (page, skill) => page.getByTestId(`plains-skill-row-${skill}`).getAttribute("aria-label");
-/** The Skills window: `taken` are at rank 3, `closed` weren't chosen. */
+/** The Skills window: `taken` are at rank 2, `closed` weren't chosen. */
 const readTree = async (page, who, taken, closed) => {
   await page.getByTestId("world-title").click();
   await page.getByTestId("world-menu").waitFor();
   await page.getByTestId("world-menu-skills").click();
   await page.getByTestId("plains-skill-board").waitFor();
-  for (const skill of taken) await expect(page, `${who}'s ${skill} is at rank 3 (got "${await labelOf(page, skill)}")`, /rank 3 of 10/.test((await labelOf(page, skill)) ?? ""));
+  for (const skill of taken) await expect(page, `${who}'s ${skill} is at rank 2 (got "${await labelOf(page, skill)}")`, /rank 2 of 5/.test((await labelOf(page, skill)) ?? ""));
   for (const skill of closed) await expect(page, `${who}'s ${skill} is marked not chosen (got "${await labelOf(page, skill)}")`, /not chosen/.test((await labelOf(page, skill)) ?? ""));
   await page.getByTestId(`plains-skill-row-${taken[0]}`).click();
   await page.getByTestId("plains-skill-detail").waitFor();
@@ -143,13 +143,68 @@ const holdAndLetGo = async (page, key, ms, shot) => {
   await page.screenshot({ path: shot });
   await page.keyboard.up(key);
 };
-/** Presses `key` and waits for the Warrior to have moved at least `far` from where they stood, within `ms`. */
-const movesOn = async (page, key, far, ms = 3000) => {
-  const from = await page.evaluate(() => ({ ...window.seen.me }));
-  await page.keyboard.press(key);
-  const to = await page.waitForFunction(({ from, far }) => (Math.hypot(window.seen.me.x - from.x, window.seen.me.z - from.z) >= far ? { ...window.seen.me } : null), { from, far }, { timeout: ms }).then((me) => me.jsonValue(), () => null);
-  return { from, to };
+/**
+ * What the room tells this page about its own fighter, read off the room's socket: who it is (welcome), the casts it
+ * made (cast events, with where each began and the run's end) and where the room has it, each state. The phone draws
+ * its own rush from its prediction (usePlainsRoom's own trail, and fieldEffects skips its own cast events), so only
+ * these say what the room did.
+ */
+const watchRoom = (page) => {
+  const room = { me: null, casts: [], spots: [], waiters: new Set() };
+  page.on("websocket", (socket) =>
+    socket.on("framereceived", ({ payload }) => {
+      if (typeof payload !== "string" || !payload.startsWith('{"t":')) return;
+      const message = JSON.parse(payload);
+      if (message.t === "welcome") room.me = message.you;
+      if (message.t !== "state" || room.me === null) return;
+      for (const event of message.events ?? []) if (event.kind === "cast" && event.fighter === room.me) room.casts.push(event);
+      const mine = message.fighters.find((fighter) => fighter.id === room.me);
+      if (mine && (mine.x !== undefined || mine.z !== undefined)) {
+        const last = room.spots.at(-1);
+        room.spots.push({ now: message.now, x: mine.x ?? last?.x, z: mine.z ?? last?.z });
+      }
+      for (const waiter of room.waiters) waiter();
+    })
+  );
+  return room;
 };
+/** Resolves with `test(room)` once it is truthy after a frame from the room, or null after `ms`. */
+const roomShows = (room, test, ms) =>
+  new Promise((done) => {
+    const check = () => {
+      const value = test(room);
+      if (!value) return;
+      room.waiters.delete(check);
+      clearTimeout(deadline);
+      done(value);
+    };
+    const deadline = setTimeout(() => {
+      room.waiters.delete(check);
+      done(null);
+    }, ms);
+    room.waiters.add(check);
+    check();
+  });
+/**
+ * Presses `key` for a rush and reads the run the room made of it: the room's cast event says where the run began and
+ * where it ends, and the room's own spots for the Warrior must reach that end. Measured from where the run began, not
+ * from where the Warrior stood at the press. Whirlwind's sweep sets the snails it hit chasing the Warrior, and a snail's
+ * bump knocks a fighter back by up to KNOCKBACK (1 unit): a bump just before the run (a press can wait while Whirlwind's
+ * cast is busy) came off the measure. CI read about 3.6 and failed "Trample rushes the Warrior on about 4.22 units"
+ * (on #971 and #960, 15 Dec; both runs went straight east, at 415 of 425 HP).
+ */
+const rushes = async (page, room, skill, key, ms = 3000) => {
+  const before = room.casts.length;
+  await page.keyboard.press(key);
+  const cast = await roomShows(room, () => room.casts.slice(before).find((event) => event.skill === skill && event.to), ms);
+  if (!cast) return { cast: null, reached: false };
+  const reached = await roomShows(room, () => room.spots.some((spot) => spot.now >= cast.at && Math.hypot(spot.x - cast.to.x, spot.z - cast.to.z) <= RUSH_END_NEAR), ms);
+  return { cast, reached: reached === true };
+};
+// Spots come from the room rounded to 0.01, so a run's two ends are each up to 0.005 off on both axes.
+const RUN_SLACK = 0.05;
+// How near the end of its run the room must have the Warrior (the room sends spots rounded to 0.01).
+const RUSH_END_NEAR = 0.05;
 // A monster in its first second (SPAWN_MS in shared/plains.ts) can't be targeted: a charge passes over it.
 const SPAWN_MS = 1000;
 
@@ -197,6 +252,7 @@ try {
 
   // 2. War Cry, Whirlwind and Trample.
   const whirler = await signIn(UPGRADE_WHIRLER);
+  const whirlerRoom = watchRoom(whirler);
   await readTree(whirler, "the Whirlwind Warrior", ["whirlwind", "trample", "warcry"], ["crushingblow", "stunningcharge", "fortress"]);
   await whirler.screenshot({ path: `${OUT}/plains-warrior-upgrades-6-tree-whirler.png` });
   await intoPlains(whirler);
@@ -220,9 +276,12 @@ try {
   if (whirl) await expect(whirler, `the sweep is ${WHIRL_UNITS} units round (got ${whirl.size})`, Math.abs(whirl.size - WHIRL_UNITS) < 0.05);
   await expect(whirler, "the sweep is drawn", drew(whirler, "plains-zone-whirlwind"));
 
-  const run = await movesOn(whirler, await ringKey(whirler, "Trample"), TRAMPLE_UNITS - 0.3);
+  const run = await rushes(whirler, whirlerRoom, "trample", await ringKey(whirler, "Trample"));
   await whirler.screenshot({ path: `${OUT}/plains-warrior-upgrades-10-trample.png` });
-  await expect(whirler, `Trample rushes the Warrior on about ${TRAMPLE_UNITS} units (${run.to ? gap(run.to, run.from).toFixed(2) : "no"} units)`, run.to !== null);
+  await expect(whirler, "the room casts Trample", run.cast !== null);
+  const ran = run.cast ? gap(run.cast.to, run.cast) : null;
+  await expect(whirler, `the room's Trample run is ${TRAMPLE_UNITS} units long (${ran === null ? "no run" : `${ran.toFixed(2)} units`})`, ran !== null && Math.abs(ran - TRAMPLE_UNITS) < RUN_SLACK);
+  await expect(whirler, `the room takes the Warrior to the end of the run (within ${RUSH_END_NEAR} units)`, run.reached);
   await expect(whirler, "Trample leaves a rush trail", whirler.evaluate(() => window.seen.trails.some((trail) => trail.skill === "rush")));
   // Leave the map, so the next check's sign-in starts from the Garden.
   await backToGarden(whirler);

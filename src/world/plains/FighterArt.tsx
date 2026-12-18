@@ -1,7 +1,7 @@
 import { memo, useMemo, useState } from "react";
 import { Platform, StyleSheet, Text, View } from "react-native";
 import { castLasts, chargeNeeds, HIT_AT_MS, PIERCE_CHARGE_MS, PIERCE_MS, SWING_MS } from "@shared/plains";
-import { healCircle, heldSwing, isJobSkillId, isLungeStab, isRushSkill, jobDistance, jobSkillRow, type CastSkill } from "@shared/plainsJobs";
+import { healCircle, heldSwing, isJobSkillId, isLungeStab, isRushSkill, jobDistance, jobSkillRow, rankFromOld, type CastSkill } from "@shared/plainsJobs";
 import { gearSeen } from "@shared/plainsGear";
 import type { SeenFighter } from "@shared/plainsRoom";
 import type { Look } from "@shared/world";
@@ -14,6 +14,7 @@ import { BLINK_MS } from "./artClock";
 import { gearedLook, weaponLook, type WeaponLook } from "./gearLook";
 import { Bow, CleaveCharge, HealCharge, IronWallGlow, RushAura, StompDust, Weapon } from "./ClassFx";
 import { ShieldBubble } from "./MageFx";
+import { WardWings } from "./MageLayer3Fx";
 import { PrimedGlow } from "./RogueFx";
 import { FortressGlow, WhirlCharge } from "./WarriorFx";
 import { AT_REST, bowPose, mixPose, motionOf, stompDrop, stompSquash, type BowDraw, type Pose } from "./classPoses";
@@ -48,6 +49,7 @@ export const sameFighterArt = (a: FighterArtProps, b: FighterArtProps) =>
   a.fighter.wallUntil === b.fighter.wallUntil &&
   a.fighter.steady === b.fighter.steady &&
   a.fighter.shieldUntil === b.fighter.shieldUntil &&
+  a.fighter.wardUntil === b.fighter.wardUntil &&
   a.fighter.primedUntil === b.fighter.primedUntil &&
   a.fighter.ultimate?.skill === b.fighter.ultimate?.skill &&
   a.fighter.ultimate?.until === b.fighter.ultimate?.until &&
@@ -63,7 +65,7 @@ export const sameFighterArt = (a: FighterArtProps, b: FighterArtProps) =>
   a.fighter.cast?.moveMs === b.fighter.cast?.moveMs;
 
 export const FighterArt = memo(function FighterArt({ cam, fighter, look: plainLook, now, name, rank: myRank, aim, bare = false, mate = false, pale = false }: FighterArtProps) {
-  const rank = myRank ?? fighter.chargedRank ?? 1;
+  const rank = myRank ?? (fighter.chargedRank === undefined ? 1 : rankFromOld(fighter.chargedRank));
   const gear = gearSeen(fighter.gear);
   const { look, capColour } = useMemo(() => gearedLook(plainLook, { body: gear.body, helmet: gear.helmet }), [plainLook, gear.body, gear.helmet]);
   const [deadAt, setDeadAt] = useState<number | null>(null);
@@ -106,6 +108,7 @@ export const FighterArt = memo(function FighterArt({ cam, fighter, look: plainLo
   const heldFor = charging === null ? 0 : now - charging;
   const walled = fighter.wallUntil !== undefined && now < fighter.wallUntil && !fighter.dead;
   const shielded = fighter.shieldUntil !== undefined && now < fighter.shieldUntil && !fighter.dead ? fighter.shieldUntil - now : null;
+  const warded = fighter.wardUntil !== undefined && now < fighter.wardUntil && !fighter.dead ? fighter.wardUntil - now : null;
   const primed = fighter.primedUntil !== undefined && now < fighter.primedUntil && !fighter.dead ? fighter.primedUntil - now : null;
   const ultimate = fighter.ultimate && now < fighter.ultimate.until && !fighter.dead ? fighter.ultimate.skill : null;
   // Awakening, the Warrior's ultimate: the stronger form stands taller, from the feet.
@@ -131,6 +134,7 @@ export const FighterArt = memo(function FighterArt({ cam, fighter, look: plainLo
       {!name && charging !== null && isLungeStab(charged) ? <PierceAim cam={cam} at={HERE} heading={previewHeading} since={charging} now={now} fullMs={chargeFull} length={lungeAimLength(heldFor, chargeNeeds(charged), jobDistance(charged, rank), jobDistance(charged, rank))} /> : null}
       {walled ? fighter.steady ? <FortressGlow cam={cam} at={HERE} now={now} /> : <IronWallGlow cam={cam} at={HERE} now={now} /> : null}
       {shielded !== null ? <ShieldBubble cam={cam} at={HERE} now={now} left={shielded} /> : null}
+      {warded !== null ? <WardWings cam={cam} at={HERE} now={now} left={warded} /> : null}
       {ultimate === "rage" ? <RageAura cam={cam} now={now} behind /> : null}
       {ultimate === "shadowveil" ? <VeilSmoke cam={cam} now={now} age={now - (fighter.ultimate?.at ?? now)} /> : null}
       {rush !== null ? <RushAura cam={cam} share={rush} now={now} side={side} /> : null}

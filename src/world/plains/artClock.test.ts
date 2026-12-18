@@ -35,6 +35,13 @@ describe("the clock a fighter is drawn at", () => {
     expect(artClock(shielded, 6000)).toBe(artClock(fighter(), 6000));
   });
 
+  // CodeRabbit on #1013: Lifeward's ward outlasts its shield, and its wings were frozen gone once the shield ended.
+  test("under Lifeward's ward every frame is drawn, after its shield is over too, so its wings last as long as it does", () => {
+    const warded = fighter({ shieldUntil: 6000, wardUntil: 7500 });
+    expect(artClock(warded, 7000)).toBe(7000);
+    expect(artClock(warded, 7500)).toBe(artClock(fighter(), 7500));
+  });
+
   test("walking, every frame is drawn", () => {
     expect(artClock(fighter({ walking: true }), 1016)).toBe(1016);
   });

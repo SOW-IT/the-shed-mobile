@@ -44,6 +44,8 @@ const CHALK = c.page.night.ink;
 const SPEED_TONES = { slow: c.moving, mid: c.movingMid, fast: c.movingFast };
 const toneFor = (speed: number) => speedTone(speed, SPEED_TONES);
 const PHONE_BOARD = { width: GAME_VIEWS.hop.size, height: 700 };
+/** A new run, to check a run kept on the phone against (useGameSession). */
+const FRESH_HOP = () => newHop(PHONE_BOARD.width, PHONE_BOARD.height, 1);
 const LEFT_KEYS = new Set(["ArrowLeft", "a", "A"]);
 const RIGHT_KEYS = new Set(["ArrowRight", "d", "D"]);
 const GRID = 26;
@@ -714,7 +716,8 @@ export const HopGame = ({
   /** Test builds only: a practice run that plays itself to this score, then falls off. */
   autoplay?: number;
 }) => {
-  const session = useGameSession<HopState>("hop");
+  // A run carried on steers only once a side is held again.
+  const session = useGameSession<HopState>("hop", { fresh: FRESH_HOP, carryOn: (kept) => withSteer(kept, 0) });
   const look = useGameLook("hop");
   const { run, setRun, phase } = session;
   const [board, setBoard] = useState<Size | null>(null);

@@ -10,6 +10,7 @@ import { api } from "../../convex/_generated/api";
 import { GoldCoin } from "@/components/games/GoldCoin";
 import { blurBehind, Bust, itemStyle, NameAnimalDialog, popStyle, scrimStyle, useOverlayClock } from "./Overlays";
 import { glass, gold, hud } from "./palette";
+import { TapBox } from "./plains/TapBox";
 import { useShopArea } from "./shopArea";
 import { FurnitureThumb, WallpaperSwatch } from "./Thumb";
 import { bagStacks, CROP_IDS, CROPS, MAX_SEED_BUY, sellAllTotal, stackLabel, wiltLine, type CropId } from "@shared/farm";
@@ -180,7 +181,7 @@ export const ShopPanel = ({
       onBought(`${labelOf(id)} bought.`);
       setPicked(null);
     } catch (e) {
-      setError(e instanceof ConvexError ? String(e.data) : "That didn't go through.");
+      setError(e instanceof ConvexError ? String(e.data) : "That didn't go through. Try again.");
     } finally {
       setBusy(false);
     }
@@ -201,9 +202,9 @@ export const ShopPanel = ({
             <GoldCoin size={18} />
             <Text style={styles.balanceText}>{balance}</Text>
           </View>
-          <Pressable onPress={onClose} hitSlop={8} accessibilityRole="button" accessibilityLabel="Close" style={({ pressed }) => [styles.close, pressed && styles.pressed]}>
+          <TapBox onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" look={styles.close} box={styles.closeTap}>
             <Ionicons name="close" size={18} color={glass.text} />
-          </Pressable>
+          </TapBox>
         </Animated.View>
         <Animated.View style={[styles.tabs, itemStyle(overlay, 1)]}>
           {SHOP_TABS[keeper].map((t) => (
@@ -583,6 +584,8 @@ const styles = StyleSheet.create({
   grow: { flex: 1 },
   balance: { flexDirection: "row", alignItems: "center", gap: 4, height: 28, paddingHorizontal: 8, borderRadius: 14, backgroundColor: glass.row },
   balanceText: { color: gold.light, fontFamily: fonts.display, fontSize: 14 },
+  // The 30pt circle in a 44pt tap box; the margins hand back what the box adds, so the header keeps its height.
+  closeTap: { margin: -7, borderRadius: 22 },
   close: { width: 30, height: 30, borderRadius: 15, alignItems: "center", justifyContent: "center", backgroundColor: glass.row },
   pressed: { opacity: 0.7 },
   tabs: { flexDirection: "row", gap: 6, paddingHorizontal: 12, paddingBottom: 8 },

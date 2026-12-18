@@ -13,6 +13,7 @@ import { GoodThumb } from "./Animals";
 import { CropThumb } from "./Farm";
 import { FurnitureThumb } from "./Thumb";
 import { gold, hud } from "./palette";
+import { TapBox } from "./plains/TapBox";
 import { popShadow } from "./popShadow";
 import { useBatterySaver } from "./settings";
 
@@ -169,9 +170,9 @@ export const CoinsPanel = ({
           <FurnitureThumb item="sofa" size={40} />
         </View>
         </SharpScrollView>
-        <Pressable onPress={onClose} hitSlop={8} accessibilityRole="button" accessibilityLabel="Close" testID="world-coins-close" style={({ pressed }) => [styles.close, pressed && styles.pressed]}>
+        <TapBox onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" testID="world-coins-close" look={styles.close} box={styles.closeTap}>
           <Ionicons name="close" size={18} color={hud.forest} />
-        </Pressable>
+        </TapBox>
       </Animated.View>
     </View>
   );
@@ -194,8 +195,9 @@ const styles = StyleSheet.create({
     borderColor: hud.forest,
     ...popShadow(5),
   },
-  close: { position: "absolute", top: 10, right: 10, width: 30, height: 30, borderRadius: 15, alignItems: "center", justifyContent: "center", backgroundColor: hud.primarySoft },
-  pressed: { opacity: 0.7 },
+  // A 44pt tap box around the 30pt circle, which still sits 10pt in from the corner.
+  closeTap: { position: "absolute", top: 3, right: 3, borderRadius: 22 },
+  close: { width: 30, height: 30, borderRadius: 15, alignItems: "center", justifyContent: "center", backgroundColor: hud.primarySoft },
   hero: { width: 120, height: 76, alignItems: "center", justifyContent: "center" },
   spark: { position: "absolute", color: gold.text },
   balance: { fontFamily: fonts.display, fontSize: 30, color: hud.forest, marginTop: 2 },

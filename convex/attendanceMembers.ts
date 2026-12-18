@@ -610,7 +610,7 @@ export const staffForEmail = query({
 
 async function checkedChurch(ctx: Ctx, churchId: Id<"churches"> | null | undefined) {
   if (churchId && !(await ctx.db.get("churches", churchId))) {
-    throw new ConvexError("That church isn't in the list any more.");
+    throw new ConvexError("That church isn't in the list any more. Pick another.");
   }
   return churchId;
 }

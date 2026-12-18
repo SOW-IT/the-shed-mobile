@@ -9,7 +9,6 @@ import {
   OBSTACLES,
   SIGNPOST,
   PLACE_OBSTACLES,
-  PLACE_TITLES,
   placeName,
   standIn,
   pingBars,
@@ -73,6 +72,7 @@ import { DuelCard } from "./DuelCard";
 import { CoinsPanel, useCoins } from "./Coins";
 import { CoinCounter } from "@/components/games/CoinCounter";
 import { useAnyWayUp, useLandscape } from "@/components/games/landscape";
+import { useKeepGame } from "@/components/games/useKeptGame";
 import type { PartyGame } from "@/components/games/GamesMenu";
 import type { GameId } from "@shared/games";
 import { ArcadePanel, type ArcadeView } from "./ArcadePanel";
@@ -84,7 +84,7 @@ import { DRAFT_KEY, isPending, PENDING_PREFIX, showMove, showPlace, showRemove }
 import { TABLE_PREVIEW } from "./gardenTable";
 import { sameFurniture, seatsTaken } from "./seats";
 import { InviteCard, KnockCard } from "./InviteCard";
-import { nextExpiry, settleWatched, visitButton, visitStateOf, type Watched } from "./visitAsk";
+import { nextExpiry, notTakenUpNote, settleWatched, visitButton, visitStateOf, type Watched } from "./visitAsk";
 import { ShopPanel } from "./Shop";
 import { KEEPER_JOB, KEEPERS, type Keeper } from "./shopTabs";
 import { fieldKeeperIdIn, fieldKeeperIn } from "@shared/plainsShops";
@@ -113,6 +113,7 @@ import { classNpcMark, jobOf, jobSkillsWaiting, classLearnedOf } from "@shared/p
 import { inLobbyAt, playingAtTable, useSatIn } from "./mahjong/sat";
 import { mahjongTags, mahjongTap, tableToWatch, takeoverSeats } from "./mahjong/tap";
 import { useMahjong } from "./mahjong/useMahjong";
+import { placeInSentence } from "./view";
 
 const PLAINS_CHAT_LINES = 3;
 
@@ -233,6 +234,7 @@ const PLACE_MARKS: Record<Place, keyof typeof Ionicons.glyphMap> = {
   metro1: "train",
   metro2: "train",
   metro3: "train",
+  metro4: "train",
   home: "home",
   backyard: "flower",
 };
@@ -295,8 +297,9 @@ const PingBars = ({ ms, onPress }: { ms: number | null; onPress: () => void }) =
       accessibilityLabel={offline ? "You're offline" : ms === null ? "Your connection: measuring" : `Your connection: ${ms} milliseconds. ${connectionLabel(bars)}`}
       accessibilityHint="Opens settings"
       testID="world-ping"
-      hitSlop={10}
-      style={[styles.ping, offline && styles.offline]}
+      // The box is 44pt (14pt wider than the bars), so iOS reaches only 3pt past its sides now, as before.
+      hitSlop={{ top: 10, bottom: 10, left: 3, right: 3 }}
+      style={[styles.ping, offline ? styles.offline : showMs === "on" ? null : styles.pingBars]}
     >
       {offline ? <Text style={styles.pingText}>Offline</Text> : showMs === "on" ? (
         <Text style={styles.pingText} testID="world-ping-ms">
@@ -368,6 +371,11 @@ export const WorldScreen = ({
   const world = useWorld(active, awayKind === "arcade", arrival, awayKind === "devotional");
   const wallet = useCoins();
   const cafe = useCafe(world);
+  // A game at a café table is the server's: what's kept on the phone is only
+  // that there's one on, so the app opens on the World again for it after an
+  // update's restart or iOS closing it (keptGame.ts, WORLD_CAFE_WITHIN_MS).
+  const liveCafeGame = cafe.game !== null && !cafe.game.result ? cafe.game.id : null;
+  useKeepGame("world-cafe", useMemo(() => (liveCafeGame ? { gameId: liveCafeGame } : null), [liveCafeGame]));
   const mahjong = useMahjong(world);
   const [mahjongWatch, setMahjongWatch] = useState<Id<"mahjongTables"> | null>(null);
   const inBackyard = world.place === "backyard" && world.status === "in";
@@ -428,7 +436,7 @@ export const WorldScreen = ({
   const skillsWaiting = !fieldsProgress
     ? 0
     : fieldsJob
-      ? jobSkillsWaiting(settledProgress(fieldsProgress).level, fieldsJob, classLearnedOf(fieldsProgress.jobSkills, fieldsProgress.jobUpgrades, fieldsJob))
+      ? jobSkillsWaiting(settledProgress(fieldsProgress).level, fieldsJob, classLearnedOf(fieldsProgress.jobSkills, fieldsProgress.jobUpgrades, fieldsJob, fieldsProgress.classRanks))
       : allMaxed(fieldsLearned)
         ? 0
         : pointsLeft(settledProgress(fieldsProgress).level, fieldsLearned);
@@ -826,7 +834,7 @@ export const WorldScreen = ({
     const mine = latest.people.find((p) => p.isMe);
     const theirs = latest.people.find((p) => p.memberId === to);
     if (!mine?.walk || !theirs?.walk) {
-      setNote("They've left the garden.");
+      setNote("They're not here any more.");
       return false;
     }
     const drawn = posAt(mine.walk, at);
@@ -1081,7 +1089,7 @@ export const WorldScreen = ({
           return;
         }
         setArriving({ to, at: Date.now() });
-        announce(to === "home" ? (invite ? "You're at their home." : "You're home.") : to === "backyard" ? "You're in the backyard." : `You're in ${PLACE_TITLES[to]}.`);
+        announce(to === "home" ? (invite ? "You're at their home." : "You're home.") : to === "backyard" ? "You're in the backyard." : `You're in ${placeInSentence(to)}.`);
         onArrived?.();
       });
   };
@@ -1136,7 +1144,7 @@ export const WorldScreen = ({
       .then((reply) => {
         if (!reply.ok) setNote(`Slow down a little. Try again in ${Math.ceil((reply.retryInMs ?? 1000) / 1000)}s.`);
       })
-      .catch((e: unknown) => setNote(said(e, "That didn't save.")));
+      .catch((e: unknown) => setNote(said(e, "That didn't save. Try again.")));
   const pendingCount = useRef(0);
   /** Saves a piece taken from the tray where it now stands: the one write for it. */
   const putDown = (piece: Placed) => {
@@ -1152,7 +1160,7 @@ export const WorldScreen = ({
       })
       .catch((e: unknown) => {
         setChosenItem((was) => (was === key ? null : was));
-        setNote(said(e, "That didn't fit."));
+        setNote(said(e, "That didn't fit. Try again."));
       });
   };
   const placeNew = (item: FurnitureId) => {
@@ -1227,7 +1235,7 @@ export const WorldScreen = ({
     if (settled.kept.length !== watchedAsks.length) {
       setWatchedAsks(settled.kept);
       const [first] = settled.notTakenUp;
-      if (first !== undefined) setNote(`Your request to visit ${worldName(first)}'s home wasn't taken up this time.`);
+      if (first !== undefined) setNote(notTakenUpNote(first, worldName));
     }
   }
   const askEnds = nextExpiry(watchedAsks, visits);
@@ -1856,7 +1864,7 @@ export const WorldScreen = ({
   const gameAction: HudAction[] = !selected
     ? []
     : selectedGame
-      ? [{ id: "spectate", label: "Spectate", hint: `Spectate ${selectedName}'s game`, icon: "eye-outline", onPress: () => spectate(selectedGame) }]
+      ? [{ id: "spectate", label: "Watch", hint: `Watch ${selectedName}'s game`, icon: "eye-outline", onPress: () => spectate(selectedGame) }]
       : world.place === "cafe"
         ? [{ id: "play", label: "Play", hint: `Play a game with ${selectedName}`, emoji: "🎲", onPress: () => openPicker(selected.memberId, selected.name) }]
         : [];
@@ -2541,8 +2549,9 @@ export const WorldScreen = ({
             ? { selected: chosenItem, onItem: chooseItem, onFloor: moveChosen, onDrop: dropItem, actions: itemActions, hudTop: insets.top + (coinsBeside ? 66 : 104) + 8 }
             : null
         }
-        paused={!foreground || editing}
-        covered={tableDrawn}
+        // The World map is opaque and covers the whole stage, so the stage stands still beneath it, as under the editor.
+        paused={!foreground || editing || worldMapOpen}
+        covered={tableDrawn || worldMapOpen}
         farm={inBackyard ? gardenFarm : null}
         yard={inBackyard ? gardenYard : null}
         onYardCardAt={setYardCardAt}
@@ -2626,7 +2635,7 @@ export const WorldScreen = ({
             preview={chatPreview}
             status={
               world.status === "joining"
-                ? `Opening ${PLACE_TITLES[world.place].toLowerCase()}…`
+                ? `Opening ${placeInSentence(world.place)}…`
                 : world.status === "error"
                   ? world.error
                   : null
@@ -2864,7 +2873,10 @@ const styles = StyleSheet.create({
   left: { flexDirection: "row", alignItems: "center", gap: 8, flexShrink: 1 },
   coinsUnder: { position: "absolute", left: 14 },
   decorateRow: { flexDirection: "row", justifyContent: "flex-end" },
-  ping: { minWidth: 30, height: 44, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 4 },
+  ping: { minWidth: 30, height: 44, borderRadius: 22, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 4 },
+  // The bars alone are 30pt wide: a 44pt box on the web too (no hitSlop there), its 7pt margins handing back what it adds so the row doesn't move.
+  // With the milliseconds shown (or offline) the box is already wider than 44pt and keeps no margins.
+  pingBars: { minWidth: 44, marginHorizontal: -7 },
   offline: { paddingHorizontal: 8, borderRadius: 22, backgroundColor: hud.card },
   pingText: { fontSize: 12, fontWeight: "800", color: hud.forest, fontVariant: ["tabular-nums"] },
   overCafe: { zIndex: 2, elevation: 2 },

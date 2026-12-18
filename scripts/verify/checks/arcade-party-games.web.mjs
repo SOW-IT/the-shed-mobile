@@ -17,7 +17,7 @@ const OUT = arg("out") ?? "check-arcade-party-games";
 const seed = JSON.parse(readFileSync(arg("seed") ?? "sweep-seed.json", "utf8"));
 const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
 const TIMEOUT_MS = 60_000;
-const QUESTION = "Are you sure you want to leave?";
+const QUESTION = "Leave this game?";
 const PARTY = [
   { game: "guess", name: "Guess!", setup: "guess-setup" },
   { game: "spot-on", name: "Spot On", setup: "spot-on-setup" },

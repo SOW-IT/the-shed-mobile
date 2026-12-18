@@ -16,8 +16,8 @@ export const alertSowAccountRequired = (appleAvailable: boolean) =>
   notify(
     "SOW account required",
     appleAvailable
-      ? "Only SOW organisation accounts can sign in here. To browse as a guest, tap “Sign in with Apple” instead."
-      : "Only SOW organisation accounts can sign in here."
+      ? "Only SOW organisation accounts can sign in here. Try again with your SOW Google account, or tap “Sign in with Apple” to browse as a guest."
+      : "Only SOW organisation accounts can sign in here. Try again with your SOW Google account."
   );
 
 export const SignInMenu = ({
@@ -61,13 +61,13 @@ export const SignInMenu = ({
       if (kind === "apple") {
         notify(
           "Use your SOW account",
-          "That looks like a SOW organisation account. Please tap “Sign in with your SOW account” to sign in with it."
+          "That looks like a SOW organisation account. Tap “Sign in with your SOW account” instead."
         );
       } else {
         alertSowAccountRequired(appleAvailable);
       }
     } else if (outcome === "error") {
-      notify("Sign-in didn't finish", "Please try again, and check your connection if it keeps happening.");
+      notify("Sign-in didn't finish", "Try again, and check your connection if it keeps happening.");
     }
   };
   return (

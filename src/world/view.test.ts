@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { shortName } from "../../shared/names";
-import { lineWhere, saidLabel, systemLine } from "./view";
+import { lineWhere, placeInSentence, saidLabel, systemLine } from "./view";
 
 test("a line from another place says where it was said, for screen readers too", () => {
   const base = { isMe: false, name: "Ben", text: "hi" };
@@ -35,4 +35,13 @@ test("system lines and spoken labels follow the World's name style", () => {
   expect(saidLabel(line, "initials")).toBe("BS said hi");
   expect(saidLabel(line, "full")).toBe("Ben Smith said hi");
   expect(systemLine({ ...line, text: "left", kind: "leave" }, "full")).toBe("Ben Smith left");
+});
+
+test("a place inside a sentence keeps its capital, and only a map keeps its capital The", () => {
+  expect(placeInSentence("cafe")).toBe("the Café");
+  expect(placeInSentence("garden")).toBe("the Garden");
+  expect(placeInSentence("home")).toBe("home");
+  expect(placeInSentence("backyard")).toBe("the backyard");
+  expect(placeInSentence("plains1")).toBe("The Plains 1");
+  expect(placeInSentence("cavecamp")).toBe("The Lantern Camp");
 });

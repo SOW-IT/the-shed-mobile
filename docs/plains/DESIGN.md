@@ -3121,3 +3121,103 @@ Daniel, 16 Dec, to the question on #967 of where The Metro goes on the World map
   Lantern Camp's (so that name moved 4 west).
 - **Teleports**: `OFF_MAP` is empty, so The Metro 1 to 3 have spots and teleports with the usual level rule ("Reach
   Lv. 65 to go to The Metro 1.").
+
+## The Metro 4 as built (16 Dec 2026, `feat/plains-metro-4`)
+
+PR 4 of `docs/plains/plans/metro.md`'s build plan, the last: The Metro 4, the Runaway Engine, its levers and spurs, the
+Lv. 70 prizes and the Engineer's plate.
+
+- **The map** (`metro4`, "The Metro 4", "The Terminus", Lv. 73-75): 34 by 20 (`drawnLayout`, round 1), as
+  `plans/metro/layouts.mjs` draws it. The concourse in the east, through the barrier (two blocks, plan x 27 to 29, with a
+  6-unit way between), a strip of platform 2.5 wide, then the engine's loop of track (`loopRails`, plan box 6.5 to 24.5
+  by 3.5 to 16.5) round the old booking hall, which is solid (plan 11 to 21 by 7.75 to 12.25). A spur runs west to a
+  buffer stop and one north (`spurRails`), with a lever by each. In from The Metro 3's new east gate on its south-east
+  platform (plan (33.2, 17.5)), arriving at plan (31.5, 10), by the signpost (30.6, 7.2): the plan's (6.4) was 3.7 from
+  where you arrive, past the 3.5 a signpost may be. A dead end; no trains (the boss is the train); 20 kills a minute.
+- **The rails** (`MapSpec.engine`, `EngineRails`): `loop`, the middle of the track's four corners clockwise from the
+  north-west; `lanes`, its four sides as bands; `spurs`, each a junction on the loop, a buffer stop and its band;
+  `levers`, each naming its spur. The centipede runs fast on all of them (`onRails`).
+- **The Runaway Engine** (Lv. 76, 150,000 HP, touch 190-210, 14,400 EXP, the rust centipede's EXP per HP): a boss
+  (`RUNAWAY_ENGINE_KIND`, banner "A whistle echoes down the tunnels of The Metro 4..."), `steady`, and `engine`, so
+  `runEngine` moves it, not the chase. It laps clockwise at 3.25 a second (the loop is 52 round, 16 s of running) and
+  stands 2.5 s at each corner (`CORNER_STOP_MS`), venting as it stops (its stomp: 1.2 s, radius 2.8, 220-245). The plan's
+  "a lap about every 16 s" is its running; the stops come on top, about 26 s a lap. It throws coal at the nearest
+  fighter 5 to 12 off (a `throw`, 0.9 s, radius 1.3, 185-205) every 3 to 6 s, from its rails, never at anyone east of
+  the barrier (`EngineRails.concourse`), so you arrive, read the signpost and leave in peace (Fable on #985); nor does coal landing by the gap hurt anyone there (CodeRabbit on #985). Running it takes a quarter
+  of a hit (`engineTakes`, `ENGINE_RUNNING_TAKES`), standing all, dazed twice (`ENGINE_DAZED_TAKES`); a hit while it
+  runs shows as a shell's. Only a buffer stop dazes it: a skill's daze doesn't (`daze`). Anyone in the band it is on
+  within 1.7 of its middle is run over (its touch) and thrown off the band (`throwOff`), once a pass: not again until you and it have parted (`underEngine`), however long a steady Warrior walking along its lane stays under it (CodeRabbit on #985).
+  As by a train, Dodge's and Blink's moment and Shadow Veil spare you, and a Rogue's lunge, as from any monster
+  (`piercing`, CodeRabbit on #985); the guard after a bump doesn't, so a porter's
+  bump doesn't let you stand in its lane (Fable on #985). It is never hurt by touch
+  (`touches` passes it by). 52 average weapon hits at its level (the test's 50 to 100).
+- **Levers** (`throwLevers`, `Field.levers`): stand within 0.8 for 0.5 s (`LEVER_STAND_MS`), having walked there: a push
+  onto one never starts it (`Fighter.leverSince`, as `portalSince`). Thrown, its spur's points are set for 5 s
+  (`POINTS_SET_MS`) or until the engine takes them, and it can't be thrown again for 10 s (`LEVER_GAP_MS`). One throw a
+  step on: to throw it again you step off and back on, so parking on a lever doesn't set its points every 10 s without
+  timing (Fable on #985). A set
+  junction it reaches takes it out along the spur to the buffer stop (a "buffer" event), where it stands dazed 4 s
+  (`BUFFER_DAZE_MS`), then backs out at 2 a second, still facing the buffer, and goes on round. Phones get the set
+  levers in the snapshot (`levers`, like `trains`, left out when none are) and draw each lever thrown, its spur's lane
+  red, and the red lane ahead of the engine round the loop, two seconds of its run (`EngineRails.tsx`).
+- **The clockwork porter** (Lv. 74, 28,000 HP, touch 151-167, 2,938 EXP): `gait: "march"` (stiff steps, tick-tock). A
+  trolley charge (1 s wind-up, 6 long, 180-200), with no least range, so it charges in melee too; after every third
+  move it winds down, dazed 2.5 s (`MonsterSpec.windsDown`, `restAfterMove`). With a least range of 1.5, as first
+  written, it made one charge a fight and never wound down against a fighter it touched. Spoil: Brass cog.
+- **The fuse sprite** (Lv. 75, 29,500 HP, touch 153-169, 3,152 EXP): `gait: "zip"` (quick darts, off the ground). Its
+  shock jumps to everyone within 2 units of the one it hurts (`MonsterSpec.arcs`, an "arc" event), so a party spreads
+  out. It passes by a Rogue mid-lunge, as all harm does (CodeRabbit on #985). Spoil: Spark coil.
+- **The map's monsters**: three rust centipedes, two porters and a fuse sprite.
+- **Prizes**: Railsteel helmet and plate at the boss's odds (`RUNAWAY_ENGINE_DROPS`, `BOSS_DROP_CHANCE`), Lv. 70
+  weapons (`weaponLevel` 70), and the Engineer's plate (`engineers-plate`: body, Lv. 75, Defence 29 against Railsteel
+  plate's 27, tier 12, soot-black iron `#2B2724`, `unsold`; it sells back for what Railsteel plate does), its own 1 in 20
+  to the top damage dealer (`ENGINEERS_PLATE_PRIZE`). Spoil: Engine whistle (1 in 5), 2 coins: the first spoil only a
+  boss drops, so spoil prices now read the map's boss too (`mapMonsterKinds`; it sold for 1 before, Fable on #985).
+  The plate and the ordinary drop roll apart and can land on one kill: a claim keeps one prize a boss kill on top of
+  its one gear a kill (`acceptClaim`), which also saves a Crystal helmet that came with a Crystal Spider's drop (it was
+  cut before; CodeRabbit on #985).
+- **Quests** at its signpost: "Lost luggage" (10 centipedes, 6 porters, 3 sprites), "Blown fuse" (20, 12, 6) and "End
+  of the road" (32, 20, 10), 15 coins each, EXP 255,075, 306,085 and 367,305. Three: it spans 3 levels.
+- **Pace**: The Metro 4 is the main road from Lv. 73 to the cap. Lv. 70 to 75 is 5 hours (5.1 with The Metro 3 the
+  last), and every level from 65 to 75 stays within 3% quicker and 10% longer than the last.
+- **Light**: `terminus-light.png` (`scripts/plains-light.mjs`, "terminus"), lamps over the platforms round the loop,
+  clear of its rails and spurs, a narrow one on the strip, and a warm row over the concourse. Baked into `lit/field-metro-4.jpg`
+  with the other maps' light (`plainsBake.mjs` takes "terminus" as its mask).
+- **World map**: The Metro 4's spot is at x 491, the west end of The Metro's panel, kept for it on #980, with a
+  railway from The Metro 3. Teleports follow the usual rule ("Reach Lv. 73 to go to The Metro 4.").
+- **Older apps**: their bundle has no `metro4`, so The Metro 3's east gate isn't drawn for them and their `portalAt`
+  never travels through it. The engine, levers, `levers` in the snapshot, the porter and the sprite live only in Metro 4
+  rooms, which they never join. Someone in the Engineer's plate is drawn with no body armour (`gearSeen`), as the
+  Crystal helmet is.
+- **Stand-in art** (`scripts/plains-metro-art.mjs --only ...`): the field (the loop and spurs with their buffer stops),
+  the porter, the sprite and the engine (standing and beaten), Brass cog, Spark coil and Engine whistle. The levers are
+  drawn by the app.
+- **Schema**: none. `metro4` joins `PLACES`, `FIELD_PLACES` and `PORTALS`.
+
+## The Metro finished (17 Dec 2026, `feat/plains-metro-finish`)
+
+The three things docs/plains/plans/metro.md agreed and the four map PRs left out.
+
+- **Train doors.** A gate between two Metro maps (`isTrainDoor`, `src/world/plains/trainDoors.ts`) is drawn as a
+  carriage's doorway (`TrainDoorway`, behind whoever stands in it) instead of the gate's swirl, with two doors
+  (`TrainDoors`, in front) that slide together as the gate's wait runs for whoever has waited longest on it
+  (`doorsShut`): shut at 0.8 of PORTAL_STAND_MS, open again the moment nobody waits. Only the drawing changes; the
+  room treats it as any gate. The stairs between The Desert 3 and The Metro 1 stay a gate. Stand-in art. Only a
+  fighter's first wait since stepping on closes them, and only until it runs 300 ms over (`DoorWaits`, the phone's
+  memory while they stand on the gate): a stalled fighter or one staying on leaves them open (Fable on #989). A wait
+  starting half a wait or more after the first is the room's restart; less is the phone's playout shift of the same
+  wait (CodeRabbit on #989).
+- **The cricket's chirp.** `MonsterSpec.chirps` (the track cricket). Standing still, not mid-move and not dazed, it
+  chirps for CHIRP_MS (450) every CHIRP_EVERY_MS (1,500), each on its own beat from its id (`chirpAge`,
+  `src/world/plains/chirp.ts`): short arcs either side of it, over its back (`ChirpMarks`). Drawn only; the room knows nothing
+  of it.
+- **The moth's lamps.** The Metro 2's `lamps`, eight of the twelve pools of `junction-light` (the middle four of each
+  row over the platforms, clear of both lines with 2 units to loop round). Not the four corner pools: a loop round one
+  ran into the corner blocks and over where you arrive from The Metro 1 and 3, so a moth there bumped you (Fable on #989). The lamp moth is `drawnToLight`, as the cave wisp is: wandering, it
+  heads for the nearest light within 10 (a lit crystal or a lamp, `lightNear`). Round a lamp it goes on round from
+  where it is, LAMP_LOOP_STEP (a seventh of a turn) a leg, clockwise from above, 2 out, and doesn't stand between legs;
+  the wisp still drifts and rests round its crystals as before. A moth chasing someone is as it was.
+- **Checks.** `plains-metro-2` (web) also watches a moth loop round a lamp away from the Warrior (a quarter turn one way
+  in 8 s, never more than 2.4 from it), and takes the Warrior through the west gate's doors to The Metro 1 and back,
+  each time seeing the doors close round it (`plains-train-doors`). `plains-metro-3` (web) waits for a cricket's chirp
+  (`plains-chirp`) before it strikes one. The frame trace hands checks the map's `lamps`.

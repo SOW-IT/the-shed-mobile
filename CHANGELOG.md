@@ -8,6 +8,201 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.194] - 2026-12-19
+
+### Added
+- The Plains: the Archer's layer 3. Each upgrade opens one more skill at its top rank: Deadeye (three arrows from further off, the last always a critical hit), Ballista Bolt (a great bolt through a whole line, throwing the first monster well back), Nailing Shot (pin a monster and your own hits on it do more), Suppressing Fire (three arrows, and the monsters they hit can't start a move for a while), Storm Wall (rain arrows along a wall that holds back the monsters walking into it) and Starfall (three great arrows on three marks, one after another). They show under each upgrade in the Skills window and play on the Moves card, and switch at Wilfred as the Mage's do.
+
+### Changed
+- The Plains: monsters from Lv. 30 have about 1% more HP, rising to 3.5% more from Lv. 52, as the Archer's layer 3 makes the average class's skills hit harder.
+
+## [2.17.193] - 2026-12-19
+
+### Fixed
+- The Plains: a monster's HP bar goes down with every hit again on an app that hasn't taken the 18 December update yet. There it stayed full until the monster was down to its last quarter, then emptied fast, because that app still had the old, smaller monster HP.
+
+## [2.17.192] - 2026-12-19
+
+### Fixed
+- iOS checks in verify no longer fail now and then because the simulator dropped the first tap of a run: verify now makes that first tap itself, on the Org screen's status bar, so the touch the simulator sometimes loses is that one, not a check's. The World's checks lost the character editor's close this way and failed with the editor still open (plains-skill-tree 2 of 9 runs on 18 Dec).
+
+## [2.17.191] - 2026-12-19
+
+### Added
+- The Plains: the Mage's layer 3. Each upgrade opens one more skill at its top rank: Claw Barrage (four claws, the last a big gold one), Pyroblast (a great fireball that leaves the monster burning), Singularity (a deeper wormhole that collapses with a bang), Shock Step (blink and stun everything where you land), Hallowed Ground (a wide circle that heals players and burns monsters) and Lifeward (heal and shield, and anyone it covers who would fall is saved instead). They show under each upgrade in the Skills window and play on the Moves card.
+- The Plains: switch paths at Wilfred. A layer 3 resets for 50 coins, or an upgrade with its layer 3 for 100, and their points come back to spend again.
+
+### Changed
+- The Plains: monsters from Lv. 18 have up to 1% more HP, and from Lv. 29 up to 4% more (from Lv. 47), as the Mage's layer 3 makes the average class's skills hit harder.
+
+## [2.17.190] - 2026-12-18
+
+### Fixed
+- **The World's top and bottom bars take a full 44pt tap.** The connection bars, the coins chip, the emote button, the chat field and Send were 30 to 40pt on the web. They look and sit exactly as before.
+- **Every World panel's close button takes a 44pt tap**: People, Settings, the arcade, coins, the shop, the farm panels, How to farm, the notice board and the character editor. They were 30 to 34pt on the web and 46 to 50pt on iPhone; nothing moves.
+- **People's Poke, invite and Show more buttons take a 44pt tap**, as do each person's name and "Not here right now". The pills were 30pt tall on the web.
+- **World settings' switches and choices take a 44pt tap.** The switches were 30pt tall and the name and name tag choices 28pt, on the web. This also covers the mahjong table's options.
+- **The character editor's tabs and colour swatches are easier to tap.** The tabs are 6pt taller, with a 44pt tap each, and each swatch takes 44pt with its dots a little further apart.
+
+## [2.17.189] - 2026-12-18
+
+### Changed
+- The Plains: a monster's HP bar now slides down with each hit instead of jumping straight to its new value, and its corpse's bar drains to empty on every kill. Other players' bars over their heads slide down the same way.
+- The Plains: when a hit takes your health, the part you lost stays faded on your HP bar for a moment and then drains away. Heals still fill straight up, and with Reduce Motion on, bars change at once.
+
+## [2.17.188] - 2026-12-18
+
+### Changed
+- Empty screens say what shows there and how to start: Requests ("Bought something for SOW? Tap Make request to be paid back."), Past requests, Notifications, Calendar history and TWIG absences.
+- TWIG absence requests and song requests are named in full on their empty screens and in their errors, so "request" alone always means a reimbursement Request.
+- Errors and Request emails say what to do next in the app's one voice, without "Please": a long comment says the limit, a receipt sent too early says when to send it, a deleted church says to pick another, and the approved email says to tap Submit receipt (no more "receipt/invoice").
+- Devotional groups say "done", not "finished" or "complete" (for example "60% done").
+
+## [2.17.187] - 2026-12-18
+
+### Changed
+- **The web app downloads about a quarter less before it shows its first screen.** The World and The Plains had come back into the file every page loads first. They now load again only when you open the World, and the Swoop, Hop and Mystic Man rules only when a game opens. The JavaScript every page loads first is about 330 KB smaller compressed (1.38 MB to 1.05 MB).
+- **Opening Reimbursements reads less from the database.** To decide whether to show the Past tab, it read every request you made in earlier years; now it stops at the first one that settles it.
+
+## [2.17.186] - 2026-12-18
+
+### Fixed
+- An arcade game's back and leaderboard buttons are easier to hit on a small iPhone: their touch area stays 44pt even when the game is scaled down to fit (it was 39 to 42pt on an iPhone SE).
+- The Leaderboard button at the top of the Games list, and the World arcade's trophy, take a full-size tap.
+- In Café Games, tapping a player's name to rename them takes a full-size tap, not just the 18pt line of text.
+
+## [2.17.185] - 2026-12-18
+
+### Changed
+- HR's decision on a TWIG absence request is final: a decided request opens without Approve or Decline, and the server refuses a second decision. A leader whose request was declined can ask again for the same day with a different reason; HR decides the new request and sees the earlier reason, decision and note beside it. An approved request can't be asked about again.
+
+## [2.17.184] - 2026-12-18
+
+### Changed
+- **The arcade games' score bar is no longer redrawn on every frame.** Its back and leaderboard buttons, and its score and best, were drawn again on every frame of a run; now they're drawn again only when something on them changes.
+- **Garden Dash and Crossing work out less on every frame.** Garden Dash looks up which way each stretch of path faces rather than working it out thousands of times a frame, and Crossing reads only the one difficulty setting it needs each step.
+
+## [2.17.183] - 2026-12-18
+
+### Changed
+- The Plains: hits grow faster with your level, by 2 and 5% a level from Lv. 1 (about 9,700 at Lv. 75), and monsters' HP grows with them, so a fight with a monster of your level lasts about as long as before. Monster touches and moves hit 15% harder, except the green and blue snails (Lv. 1 and 3), which hit as before.
+- The Plains: a monster above your level no longer takes 5% less from you for each level, or hits you 8% harder.
+- The Plains: damage numbers of 10,000 and more float as "12.4K", "640K" or "1.2M".
+
+## [2.17.182] - 2026-12-18
+
+### Changed
+- New backend tests: HR's TWIG absence access (a Head named only on the division, signed-out callers), a delegate's nudge on their own request, a declined request that must never be chased, and the nightly receipt purge keeping last staff year's files.
+- The Sky Shooter dodging test runs about 3.6 times faster with the same moves, shortening the unit-test step.
+
+## [2.17.181] - 2026-12-18
+
+### Fixed
+- VoiceOver can read the loading spinner as "Loading" (on iOS it was skipped), and on web screen readers read it as a progress indicator instead of ignoring its label.
+
+## [2.17.180] - 2026-12-18
+
+### Changed
+- The World map is smoother: the Garden behind it stands still while it's open and isn't drawn on web, since the map covers it.
+- People paddling in the Garden's pond move together on one clock, so the Garden draws them in one update instead of one each.
+
+## [2.17.179] - 2026-12-18
+
+### Fixed
+- VoiceOver reads the "Save account details for future use" switch on a reimbursement by its name, and on web the whole 44pt area around it takes the click.
+- The Edit and Delete options in a song's menu, and the dimmed area that closes it, are announced as buttons.
+- In a full-screen attendance chart, VoiceOver reads each column's date and values and that it's a button, instead of only its axis label.
+
+## [2.17.178] - 2026-12-18
+
+### Changed
+- The World's errors say to try again: "That didn't send." is now "That didn't send. Try again.", and "Couldn't open the garden." is now "Couldn't open the World. Close it and open it again."
+- The World calls itself the World, not the garden, in the mute, block and report notes, and says "They're not here any more." when the person you walk over to has gone.
+- Place names keep their capitals mid-sentence: "Opening the café…" is now "Opening the Café…", and VoiceOver says "You're in the Café." rather than "You're in The Café."
+- The button on someone playing a Café game says Watch, not Spectate.
+- An ask to visit that wasn't taken up says "Sam said not now." or, when nobody answered, "Sam didn't answer in time.", in place of "Your request to visit Sam's home wasn't taken up this time."
+- Head to head with someone you haven't played says how to start: "Sit at a Café table with them to play."
+- Signing in with an account outside SOW says to try again with your SOW Google account.
+
+## [2.17.177] - 2026-12-18
+
+### Changed
+- Class skills in The Plains now go to rank 5 instead of 10. Each rank is worth two of the old ones, and rank 5 hits 10% harder with a 10% shorter cooldown than the old rank 10. Upgrades open at rank 5 and carry that bonus at every rank.
+- Any rank above 5 comes back as a class point, once, with a notice in the Skills window. The points wait for the new skills still to come.
+
+## [2.17.176] - 2026-12-18
+
+### Fixed
+- **Devotional calendar days are easier to tap on a small phone.** On an iPhone SE or mini each day was just under the 44pt minimum, in Your devotionals and in a group's calendar. The calendars now use a little more of the card's width, so every day meets it.
+- **Devotionals' Week view rows are at least 44pt tall.** Days with no passage were 42pt.
+- **The calendar's colour swatches take a full 44pt tap.** They look and sit exactly as before.
+- **A picker sheet's close button is easier to hit.** The X on the church picker, the Year picker and every other list picker took a 32pt tap on the web. It now takes 44pt, with no change to how it looks.
+- **The search field's clear button takes a 44pt tap**, on People and every other search, where it was 26pt on the web and 42pt on iPhone.
+- **The devotional reminders switch in Sharing and reminders takes a 44pt tap on the web**, as it already did on Profile, and Profile's switches line up with the edge of the card's content instead of hanging into its margin.
+
+## [2.17.175] - 2026-12-17
+
+### Added
+- The settled design for the next round of class skills in The Plains: a third layer under every upgrade, a fourth class skill for each class (Arcane Orb, Hawk Companion, Shadow Clone, Leap), skills topping out at rank 5 with the extra points given back, and damage and monster HP that grow faster with level. Nothing changes in the game yet.
+
+## [2.17.174] - 2026-12-17
+
+### Fixed
+- The Plains player HP check no longer fails now and then with the hurt player down before their drink. They came in beside the Garden's gate, west of the watcher, and walked east until well past them, through The Plains 1's snails, at 24 HP. They now stay where they came in, and the watcher, at full HP, steps away instead. The check also says so plainly if the watcher is ever defeated.
+- The Warrior upgrades check no longer fails now and then with "Trample rushes the Warrior on about 4.22 units". The snails Whirlwind hits chase the Warrior, and a bump just before Trample knocked them back (up to a unit), which the check counted against the run. It now reads Trample's run as the room made it, from where the run began: it must be 4.22 units long, and the room must take the Warrior to its end.
+
+## [2.17.173] - 2026-12-17
+
+### Changed
+- Every game asks "Leave this game?" before you leave: Café Games, Guess! and Spot On asked "Are you sure you want to leave?".
+- Guess! calls a player's minute a turn throughout: leaving mid-turn says "This turn ends", and an empty summary says "No words this turn."
+- An empty leaderboard says how to get on it: "Play a run to be first on the board." An empty older-version tab says "Nobody scored on this version of the game." instead.
+- Café Games' name plates say "Your turn" (not "Your go") and "Thinking…", like the turn bar. Beside a score on a narrow phone the word is left out rather than cut off; the turn bar still says whose turn it is.
+- Shooter's and Mystic Man's start hints on the web read like the other games'.
+- The games' "didn't load" screen says "Go back", and the character picker reads "Sij from the Café" with its accent.
+
+## [2.17.172] - 2026-12-17
+
+### Fixed
+- The Great Yeti, Golem King and Crystal Spider checks no longer fail now and then with only stomps seen. Holding off for the boss's far moves, the Warrior stepped away in short steps that gained no more than the boss's own walk, so the boss was back inside its stomp range each time a move came due and always stomped (on a runner as slow as CI's, the Great Yeti check failed 2 of 3 runs). It now keeps walking until the boss is well off and starts away as soon as the boss comes close, and each round's log says how far off each move began.
+
+## [2.17.171] - 2026-12-17
+
+### Added
+- The gates between Metro maps are a train's doors: they close round you as you wait in them, and you step out on the next platform. The stairs up to The Desert 3 stay a gate.
+- Track crickets chirp, standing between leaps.
+- Lamp moths flutter in loops round The Metro 2's platform lamps.
+
+## [2.17.170] - 2026-12-17
+
+### Fixed
+- On the web, the World map no longer zooms in when you tap one place and then, quickly, another far off: only two taps in the same spot are a double tap.
+
+## [2.17.169] - 2026-12-17
+
+### Changed
+- The verify map (`scripts/verify/feature-map.json`) keeps one name to a line, sorted, so two PRs adding to the same area merge without a conflict. `node scripts/feature-map-tidy.mjs` lays it out; a unit test fails until it is.
+- Verify web splits its checks by timings measured on 14-17 Dec, and `node scripts/check-seconds.mjs --days 3 --write` measures them again from recent runs.
+
+### Fixed
+- The World chat paging check no longer fails when someone says something while it scrolls back: it counts only the earlier lines that come in above.
+
+## [2.17.168] - 2026-12-17
+
+### Added
+- The Metro 4, "The Terminus" (Lv. 73-75), through a new gate on The Metro 3's south-east platform: clockwork porters that wind down after every third charge, fuse sprites whose shock jumps to anyone near, and three new quests.
+- The Runaway Engine, The Metro 4's boss: it laps a loop of track round the old booking hall, venting at each corner and throwing coal. Throw a lever as it comes and it runs into a buffer stop, dazed and taking double damage. It drops Railsteel armour and Lv. 70 weapons, and the Engineer's plate, a Lv. 75 body armour only it gives.
+- The Metro 4 on the World map, at the west end of The Metro's panel, with its teleport from Lv. 73.
+
+## [2.17.167] - 2026-12-17
+
+### Fixed
+- An update no longer restarts the app in the middle of a game. While any arcade game, Café Games table, Guess! or Spot On is open (playing, paused, between turns, on its start or game-over card) the update waits, and a small "Update ready: applies when you leave the game" note says so; it applies once you leave the game.
+- A game in progress is kept on the phone, so nothing the app does to itself loses it: after an update's restart, iOS closing the app in the background, or a crash, the app opens straight back into the game, paused, with its score, turn and timer where they were. Café Games against Bot keeps its board, and Spot On opens a turn kept on its secret on passing the phone again.
+- After half an hour or more in the background, an open game no longer holds an update back: it's saved first, and carries on after the restart.
+- A game at a café table in the World comes back too: if iOS closes the app, or it restarts for an update, opening it again within a couple of minutes goes straight back to the World and the same table and game.
+- An arcade run kept under an older version of its game (one with a new leaderboard) isn't carried on, so a run on the old rules can't finish on the new board.
+
 ## [2.17.166] - 2026-12-16
 
 ### Changed

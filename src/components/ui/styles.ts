@@ -193,6 +193,19 @@ export const styles = StyleSheet.create({
   // The bar's full height inside its border, 44pt, so the whole bar takes the
   // tap (the text alone was 18pt).
   searchInput: { flex: 1, alignSelf: "stretch", fontSize: 15 },
+  // The 26pt circle sits in a 44pt target whose negative margins keep the
+  // bar's layout: react-native-web ignores hitSlop (26pt), and iOS's 8pt of
+  // it made 42pt. Its left reaches only as far as the bar's 8pt gap, so it
+  // never covers the input or the spinner beside it.
+  searchClearTarget: {
+    width: 44,
+    height: 44,
+    marginVertical: -9,
+    marginLeft: -spacing.sm,
+    marginRight: -9,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   searchClear: {
     width: 26,
     height: 26,
@@ -210,6 +223,15 @@ export const styles = StyleSheet.create({
     paddingTop: spacing.lg,
     paddingBottom: spacing.sm,
   },
+  // The 32pt circle sits in a 44pt target, its negative margins keeping the
+  // header's layout: react-native-web ignores hitSlop, so the web had 32pt.
+  optionSheetCloseTarget: {
+    width: 44,
+    height: 44,
+    margin: -6,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   optionSheetClose: {
     width: 32,
     height: 32,
@@ -217,6 +239,18 @@ export const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  // A 44pt box around the web's 40×20 switch. Its margins take back exactly
+  // what it adds (2pt a side, 12pt above and below), so the switch stays on
+  // the content edge; -12 all round hung it 10pt into the card's padding.
+  switchTarget: {
+    minWidth: 44,
+    minHeight: 44,
+    marginHorizontal: -2,
+    marginVertical: -12,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  switchOnWeb: { pointerEvents: "none" },
   optionList: { paddingHorizontal: spacing.md, paddingBottom: spacing.lg, gap: 2 },
   confirmContent: {
     paddingHorizontal: spacing.xl,

@@ -12,6 +12,8 @@ export const artClock = (fighter: SeenFighter, now: number) => {
   const shielded = (fighter.shieldUntil !== undefined && now < fighter.shieldUntil) || (fighter.primedUntil !== undefined && now < fighter.primedUntil);
   const travelling = fighter.portalSince !== null;
   const empowered = fighter.ultimate !== undefined && now < fighter.ultimate.until;
-  if (fighter.dead || fighter.walking || swinging || casting || charging || walled || shielded || travelling || empowered) return now;
+  // Lifeward's wings beat for the whole ward, which outlasts its shield (CodeRabbit on #1013).
+  const warded = fighter.wardUntil !== undefined && now < fighter.wardUntil;
+  if (fighter.dead || fighter.walking || swinging || casting || charging || walled || shielded || travelling || empowered || warded) return now;
   return now < fighter.guardUntil ? Math.floor(now / BLINK_MS) * BLINK_MS : SETTLED;
 };

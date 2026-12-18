@@ -389,16 +389,19 @@ describe("class skills", () => {
     });
     await t.mutation(internal.plains.setJobFor, { email: ANNA, job: "mage" });
     await expect(anna.mutation(api.plains.learnJobSkill, { skill: "cleave" })).rejects.toThrow("Cleave is a Warrior skill.");
-    expect(await anna.mutation(api.plains.learnJobSkill, { skill: "blink" })).toEqual([{ id: "blink", level: 1 }]);
+    // It returns the class skills as older apps read them, in the old ranks (rank r as 2r).
+    expect(await anna.mutation(api.plains.learnJobSkill, { skill: "blink" })).toEqual([{ id: "blink", level: 2 }]);
     await anna.mutation(api.plains.learnJobSkill, { skill: "twinclaw" });
     await anna.mutation(api.plains.learnJobSkill, { skill: "blink" });
     await expect(anna.mutation(api.plains.learnJobSkill, { skill: "groupheal" })).rejects.toThrow("You have no class points left");
-    expect(await anna.query(api.plains.mine, {})).toMatchObject({ job: "mage", jobSkills: [{ id: "blink", level: 2 }, { id: "twinclaw", level: 1 }] });
-    expect(await t.query(internal.plains.joinFor, { userId, map: "plains1" })).toMatchObject({ jobSkills: [{ id: "blink", level: 2 }, { id: "twinclaw", level: 1 }] });
+    const learned = { jobSkills: [{ id: "blink", level: 4 }, { id: "twinclaw", level: 2 }], classRanks: [{ id: "blink", level: 2 }, { id: "twinclaw", level: 1 }] };
+    expect(await anna.query(api.plains.mine, {})).toMatchObject({ job: "mage", ...learned });
+    expect(await t.query(internal.plains.joinFor, { userId, map: "plains1" })).toMatchObject(learned);
+    expect((await profileRow(t))?.classRanks).toEqual(learned.classRanks);
     await expect(t.mutation(api.plains.learnJobSkill, { skill: "blink" })).rejects.toThrow();
   });
 
-  test("an upgrade is refused until its skill is at rank 10, then one of the pair is chosen for a class point and the other is closed for good", async () => {
+  test("an upgrade is refused until its skill is at rank 5, then one of the pair is chosen for a class point and the other is closed for good", async () => {
     const { t, anna, save, userId } = await inThePlains();
     await save(claim(1, { exp: 2, kills: 1 }));
     const patch = async (fields: Partial<Doc<"plainsProfiles">>) =>
@@ -406,66 +409,74 @@ describe("class skills", () => {
         const row = await ctx.db.query("plainsProfiles").unique();
         if (row) await ctx.db.patch("plainsProfiles", row._id, fields);
       });
-    await patch({ level: 20, job: "mage", jobSkills: [{ id: "twinclaw", level: 9 }] });
-    await expect(anna.mutation(api.plains.learnJobSkill, { skill: "tripleclaw" })).rejects.toThrow("Triple Claw unlocks when Twin Claw reaches rank 10.");
+    await patch({ level: 15, job: "mage", jobSkills: [], classRanks: [{ id: "twinclaw", level: 4 }] });
+    await expect(anna.mutation(api.plains.learnJobSkill, { skill: "tripleclaw" })).rejects.toThrow("Triple Claw unlocks when Twin Claw reaches rank 5.");
     await anna.mutation(api.plains.learnJobSkill, { skill: "twinclaw" });
-    // Choosing returns the class skills, which don't change; the upgrade is saved beside them.
+    // Choosing returns the class skills (in the old ranks), which don't change; the upgrade is saved beside them.
     expect(await anna.mutation(api.plains.learnJobSkill, { skill: "tripleclaw" })).toEqual([{ id: "twinclaw", level: 10 }]);
-    expect(await profileRow(t)).toMatchObject({ jobSkills: [{ id: "twinclaw", level: 10 }], jobUpgrades: [{ id: "tripleclaw", level: 1 }] });
+    expect(await profileRow(t)).toMatchObject({ classRanks: [{ id: "twinclaw", level: 5 }, { id: "tripleclaw", level: 1 }], jobSkills: [{ id: "twinclaw", level: 10 }], jobUpgrades: [{ id: "tripleclaw", level: 2 }] });
     await expect(anna.mutation(api.plains.learnJobSkill, { skill: "fireball" })).rejects.toThrow("You chose the other path from Twin Claw. Fireball stays locked.");
     await anna.mutation(api.plains.learnJobSkill, { skill: "tripleclaw" });
-    // Lv. 20 has 13 class points: 10 in Twin Claw, 2 in Triple Claw, 1 left.
+    // Lv. 15 has 8 class points: 5 in Twin Claw, 2 in Triple Claw, 1 left.
     await anna.mutation(api.plains.learnJobSkill, { skill: "blink" });
     await expect(anna.mutation(api.plains.learnJobSkill, { skill: "tripleclaw" })).rejects.toThrow("You have no class points left");
-    const learned = { jobSkills: [{ id: "twinclaw", level: 10 }, { id: "blink", level: 1 }], jobUpgrades: [{ id: "tripleclaw", level: 2 }] };
+    const learned = { jobSkills: [{ id: "twinclaw", level: 10 }, { id: "blink", level: 2 }], jobUpgrades: [{ id: "tripleclaw", level: 4 }], classRanks: [{ id: "twinclaw", level: 5 }, { id: "blink", level: 1 }, { id: "tripleclaw", level: 2 }] };
     expect(await anna.query(api.plains.mine, {})).toMatchObject(learned);
     expect(await t.query(internal.plains.joinFor, { userId, map: "plains1" })).toMatchObject(learned);
     expect(await anna.query(api.plains.fighterCard, { fighter: userId })).toMatchObject(learned);
   });
 
-  test("an upgrade stops at rank 10, and a class with none has no upgrades field", async () => {
+  test("an upgrade stops at rank 5, and a class with none has no upgrades field", async () => {
     const { t, anna, save } = await inThePlains();
     await save(claim(1, { exp: 2, kills: 1 }));
     await t.run(async (ctx) => {
       const row = await ctx.db.query("plainsProfiles").unique();
-      if (row) await ctx.db.patch("plainsProfiles", row._id, { level: 30, job: "mage", jobSkills: [{ id: "twinclaw", level: 10 }] });
+      if (row) await ctx.db.patch("plainsProfiles", row._id, { level: 30, job: "mage", jobSkills: [{ id: "twinclaw", level: 10 }], classRanks: [{ id: "twinclaw", level: 5 }] });
     });
     const before = await anna.query(api.plains.mine, {});
     expect(before && "jobUpgrades" in before).toBe(false);
     await t.run(async (ctx) => {
       const row = await ctx.db.query("plainsProfiles").unique();
-      if (row) await ctx.db.patch("plainsProfiles", row._id, { jobUpgrades: [{ id: "fireball", level: 10 }] });
+      if (row) await ctx.db.patch("plainsProfiles", row._id, { jobUpgrades: [{ id: "fireball", level: 10 }], classRanks: [{ id: "twinclaw", level: 5 }, { id: "fireball", level: 5 }] });
     });
     await expect(anna.mutation(api.plains.learnJobSkill, { skill: "fireball" })).rejects.toThrow("Fireball is already at its top rank.");
-    expect((await profileRow(t))?.jobUpgrades).toEqual([{ id: "fireball", level: 10 }]);
+    expect((await profileRow(t))?.classRanks).toEqual([{ id: "twinclaw", level: 5 }, { id: "fireball", level: 5 }]);
   });
 
-  test("a saved upgrade whose skill isn't at rank 10, or of another class, is not read back", async () => {
+  test("a saved upgrade whose skill isn't at its top rank, or of another class, is not read back", async () => {
     const { t, anna, save } = await inThePlains();
     await save(claim(1, { exp: 2, kills: 1 }));
     await t.run(async (ctx) => {
       const row = await ctx.db.query("plainsProfiles").unique();
       if (row) await ctx.db.patch("plainsProfiles", row._id, { level: 20, job: "mage", jobSkills: [{ id: "twinclaw", level: 4 }], jobUpgrades: [{ id: "fireball", level: 3 }] });
     });
+    // A list saved before ranks went to 5 is read in the old ranks: Twin Claw at 4 is short of 10, and rank 4 now.
     const mine = await anna.query(api.plains.mine, {});
-    expect(mine).toMatchObject({ jobSkills: [{ id: "twinclaw", level: 4 }] });
+    expect(mine).toMatchObject({ jobSkills: [{ id: "twinclaw", level: 8 }], classRanks: [{ id: "twinclaw", level: 4 }] });
     expect(mine && "jobUpgrades" in mine).toBe(false);
+    await t.run(async (ctx) => {
+      const row = await ctx.db.query("plainsProfiles").unique();
+      if (row) await ctx.db.patch("plainsProfiles", row._id, { classRanks: [{ id: "twinclaw", level: 4 }, { id: "fireball", level: 3 }] });
+    });
+    const after = await anna.query(api.plains.mine, {});
+    expect(after?.classRanks).toEqual([{ id: "twinclaw", level: 4 }]);
+    expect(after && "jobUpgrades" in after).toBe(false);
   });
 
-  test("a class skill stops at rank 10", async () => {
+  test("a class skill stops at rank 5", async () => {
     const { t, anna, save } = await inThePlains();
     await save(claim(1, { exp: 2, kills: 1 }));
     await t.run(async (ctx) => {
       const row = await ctx.db.query("plainsProfiles").unique();
-      if (row) await ctx.db.patch("plainsProfiles", row._id, { level: 15, job: "rogue", jobSkills: [{ id: "dodge", level: 7 }] });
+      if (row) await ctx.db.patch("plainsProfiles", row._id, { level: 15, job: "rogue", jobSkills: [{ id: "dodge", level: 6 }], classRanks: [{ id: "dodge", level: 3 }] });
     });
     expect(await anna.mutation(api.plains.learnJobSkill, { skill: "dodge" })).toEqual([{ id: "dodge", level: 8 }]);
     await t.run(async (ctx) => {
       const row = await ctx.db.query("plainsProfiles").unique();
-      if (row) await ctx.db.patch("plainsProfiles", row._id, { jobSkills: [{ id: "dodge", level: 10 }] });
+      if (row) await ctx.db.patch("plainsProfiles", row._id, { jobSkills: [{ id: "dodge", level: 10 }], classRanks: [{ id: "dodge", level: 5 }] });
     });
     await expect(anna.mutation(api.plains.learnJobSkill, { skill: "dodge" })).rejects.toThrow("Dodge is already at its top rank.");
-    expect((await profileRow(t))?.jobSkills).toEqual([{ id: "dodge", level: 10 }]);
+    expect((await profileRow(t))?.classRanks).toEqual([{ id: "dodge", level: 5 }]);
   });
 });
 

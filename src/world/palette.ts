@@ -876,6 +876,8 @@ export const plains = {
   glassLight: "rgba(129, 235, 218, 0.65)",
   keyWell: "rgba(14, 43, 47, 0.58)",
   hpShine: "#FFABA0",
+  /** The part of your own HP bar a hit just took, kept faded for a moment before it drains. */
+  hpLost: "rgba(255, 171, 160, 0.55)",
   expShine: "#FFF5B1",
   labelLight: "#FFF8DE",
   attack: "rgba(196, 72, 40, 0.95)",
@@ -890,8 +892,8 @@ export const plains = {
   /** A hit a shell took some of (the crystal crab, the boulder bug curled up). */
   shellHit: "#B7BCC6",
   grip: "#5E3A26",
-  /** Leather, bronze, iron, steel, mithril (Lv. 15), gilded (Lv. 20), runed (Lv. 30), obsidian (Lv. 40), dragonscale (Lv. 50), sunforged (Lv. 60), crystal (the Crystal helmet, Lv. 65: a pale cyan), railsteel (Lv. 70: a blued steel). */
-  tierMetal: ["#8A5A3A", "#B87333", "#8C969E", "#D6DEE4", "#8FD3E8", "#E8B83A", "#8A5FD1", "#4A4360", "#C0453A", "#F2B632", "#BFF4F7", "#4F6F8F"],
+  /** Leather, bronze, iron, steel, mithril (Lv. 15), gilded (Lv. 20), runed (Lv. 30), obsidian (Lv. 40), dragonscale (Lv. 50), sunforged (Lv. 60), crystal (the Crystal helmet, Lv. 65: a pale cyan), railsteel (Lv. 70: a blued steel), engineer's (the Engineer's plate, Lv. 75: a soot-black iron). */
+  tierMetal: ["#8A5A3A", "#B87333", "#8C969E", "#D6DEE4", "#8FD3E8", "#E8B83A", "#8A5FD1", "#4A4360", "#C0453A", "#F2B632", "#BFF4F7", "#4F6F8F", "#2B2724"],
   tunic: "#B89B72",
   blades: [
     { blade: "#D9E6EE", guard: "#8A5A3A" },
@@ -997,6 +999,8 @@ export const plains = {
   signalGreen: "#5FD068",
   signalRed: "#FF4B3E",
   signalPost: "#2E3340",
+  /** A Metro 4 lever's knob while its points aren't set. */
+  leverKnob: "#E8B83A",
   bossBannerBg: "rgba(24, 34, 30, 0.88)",
   bossBannerRim: "#F6D365",
   bossDot: "#F6D365",
@@ -1060,6 +1064,14 @@ export const plains = {
   warCryShade: "rgba(120, 30, 10, 0.55)",
   /** A stunned monster's stars. */
   dazeStar: "#FFE066",
+  /** A track cricket's chirp: short arcs either side of it, over its back. */
+  chirp: "#F4FFE0",
+  /** A train's doors between Metro maps: the frame, the carriage behind, each door and its window. */
+  doorFrame: "#2E3A44",
+  doorInside: "#11181F",
+  door: "#B9C6CF",
+  doorEdge: "#5C6B76",
+  doorWindow: "#8FD0F0",
   // The dark edge round each star, so it reads over grass and sky alike.
   dazeEdge: "#5B4500",
   dazeCore: "#FFFBE6",
@@ -1067,6 +1079,26 @@ export const plains = {
   critCore: "#FFF8D6",
   blink: "#B57CFF",
   blinkCore: "#F1E4FF",
+  /** The Mage's layer 3: Claw Barrage's last claw, Singularity's darker well and collapse, Shock Step's sparks, Hallowed Ground's gold, Lifeward's wings. */
+  /** The Skills window's link from an upgrade to its layer 3, and back. */
+  skillLinkFill: "rgba(20, 60, 45, 0.08)",
+  clawGold: "#FFD76E",
+  clawGoldCore: "#FFF8DC",
+  singularityShade: "rgba(10, 4, 26, 0.55)",
+  collapseFlash: "#FFFFFF",
+  shockSpark: "#7FD4FF",
+  shockCore: "#E6F7FF",
+  hallowedFill: "rgba(255, 215, 110, 0.16)",
+  hallowedRing: "rgba(255, 205, 96, 0.9)",
+  hallowedSpark: "#FFE9A8",
+  wardWing: "rgba(255, 224, 140, 0.85)",
+  wardWingEdge: "#E8B83A",
+  /** The Archer's layer 3: Nailing Shot's red ring, Suppressing Fire's struck-out "!", Storm Wall's lane. */
+  nailRing: "rgba(222, 52, 52, 0.95)",
+  nailGlow: "rgba(222, 52, 52, 0.22)",
+  hushMark: "#8A8F99",
+  hushStrike: "#D9DDE4",
+  wallFill: "rgba(118, 140, 196, 0.2)",
   dodge: "#9FE8B8",
   dodgeCore: "#E9FFF0",
   dust: "rgba(176, 138, 98, 0.85)",

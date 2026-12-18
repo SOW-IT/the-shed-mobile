@@ -1356,7 +1356,7 @@ describe("devotional group poke", () => {
 
     // Sender hasn't done today's devotional yet
     await expect(anna.mutation(api.devotionalGroups.poke, { groupId, today: TODAY })).rejects.toThrow(
-      /Finish today's devotional/
+      /Do today's devotional/
     );
 
     // Finish today's devotional for Anna
@@ -1625,7 +1625,7 @@ describe("devotional group poke", () => {
       /Invalid date/
     );
     await expect(anna.mutation(api.devotionalGroups.poke, { groupId, today: TODAY })).rejects.toThrow(
-      /Finish today's devotional/
+      /Do today's devotional/
     );
 
     expect(await anna.mutation(api.devotionalGroups.poke, { groupId, today: yesterday })).toEqual({

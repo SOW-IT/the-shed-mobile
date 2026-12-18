@@ -6,6 +6,7 @@
 // Every obstacle pattern is sized from the jump physics at the speed it
 // appears, so the right input always clears it (see `PATTERN_RULES` and the
 // clearability test).
+import { isPatternKind, PATTERN_KINDS, practiceStart, type PatternKind } from "./previewNames";
 import { between, random } from "./random";
 import { RUNNER_V2 } from "./runnerTuning";
 
@@ -46,7 +47,7 @@ export const RUNNER = {
 export const HIT_WIDTH = RUNNER.width - RUNNER.forgive * 2;
 
 export type ObstacleKind = "rock" | "tall" | "wide" | "beam" | "bar" | "hang";
-export type PatternKind = "rock" | "tall" | "wide" | "double" | "triple" | "stair" | "beam" | "bar" | "hang" | "twin";
+export type { PatternKind };
 
 export type Obstacle = {
   id: number;
@@ -259,10 +260,7 @@ const PHRASE_SHARE = RUNNER_V2.phraseShare;
 
 export const phrasesAt = (time: number) => PHRASES.filter((_, i) => time >= PHRASE_SECONDS[i]);
 
-export const practiceStart = (value: string | undefined) => {
-  const score = Number(value);
-  return Number.isInteger(score) && score > 0 && score <= 1_000_000 ? score : undefined;
-};
+export { practiceStart };
 
 export const runnerAt = (width: number, seed: number, score: number): RunnerState => {
   const time = timeAtScore(score);
@@ -587,8 +585,7 @@ const stepOnce = (previous: RunnerState, dt: number): RunnerState => {
   return state;
 };
 
-export const PATTERN_KINDS: readonly PatternKind[] = ["rock", "tall", "wide", "double", "triple", "stair", "beam", "bar", "hang", "twin"];
-export const isPatternKind = (value: string): value is PatternKind => (PATTERN_KINDS as readonly string[]).includes(value);
+export { PATTERN_KINDS, isPatternKind };
 
 /**
  * A still board showing the given patterns, sized as they'd be `time`

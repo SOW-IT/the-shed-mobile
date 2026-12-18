@@ -15,7 +15,7 @@ import { maestroDrivers, strayMaestro } from "./lib/strayMaestro.mjs";
 import { collectShots, findShot, SHOTS_FOLDER } from "./lib/maestroShots.mjs";
 import { findJavaHome } from "./lib/javaHome.mjs";
 import { DEFAULT_DEVICE, pickSimulator } from "./lib/simulatorPick.mjs";
-import { UPRIGHT_STEPS, relaunchFlow, relaunchTracker } from "./lib/iosRelaunch.mjs";
+import { WARM_UP_TAP, relaunchFlow, relaunchTracker, resetSteps } from "./lib/iosRelaunch.mjs";
 import { schemeApprovals } from "./lib/iosSchemeApproval.mjs";
 import { acquire, currentHolder, ownRecord, release, tryAcquire } from "./lib/verifyLock.mjs";
 import { blocking, CHECK_LIMIT_SECONDS, describeChecks, MAX_REPEAT, parseQuarantine, runChecks, warmUpFor } from "./lib/verifyChecks.mjs";
@@ -25,6 +25,7 @@ import { formatHistory, historyEntry, REPORT_SCHEMA, runVerdict, summarizeHistor
 import { parseShard } from "./lib/sweepShards.mjs";
 import { runScreens } from "./lib/verifyPhase.mjs";
 import { reservePorts } from "./lib/verifyPorts.mjs";
+import { runOrder } from "./lib/verifyCi.mjs";
 import { classify, isVersionOnlyDiff, planRun, planVerification, readFeatureMap, resolveRoutes, routeSlug, touchesNativeCode, VERSION_FILES } from "./lib/verifyPlan.mjs";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url)).replace(/\/$/, "");
@@ -560,10 +561,12 @@ const appEnv = () => ({
 
 const CHECKS_DIR = join(ROOT, "scripts/verify/checks");
 const planChecks = (areas, extension, only = null) =>
-  [...new Set(areas.flatMap((name) => MAP.areas[name]?.checks ?? []))]
-    .filter((name) => !only || only.includes(name))
-    .map((name) => ({ name, file: join(CHECKS_DIR, `${name}.${extension}`) }))
-    .filter(({ file }) => existsSync(file));
+  runOrder(
+    [...new Set(areas.flatMap((name) => MAP.areas[name]?.checks ?? []))]
+      .filter((name) => !only || only.includes(name))
+      .map((name) => ({ name, file: join(CHECKS_DIR, `${name}.${extension}`) }))
+      .filter(({ file }) => existsSync(file)),
+  );
 const seedVariables = (seed) =>
   Object.entries(seed)
     .filter(([, value]) => typeof value === "string" || typeof value === "number")
@@ -739,6 +742,8 @@ const iosFlow = (routes, smoke, adminEmail) => {
     "    notVisible: \"Sign in\"",
     "    timeout: 15000",
     "- assertNotVisible: \"Sign in\"",
+    // The driver's first tap, so no check's first tap is the one the simulator can lose (WARM_UP_TAP).
+    ...WARM_UP_TAP,
     ...routes.filter(({ route }) => !route.startsWith("/checkin/not-") && route !== "/no-such-page").flatMap((r) => visit("admin", r, true)),
   ];
   return `${lines.join("\n")}\n`;
@@ -852,12 +857,13 @@ const runMaestro = (args, opts) => new Promise((resolve, reject) => {
  * A flow run before each iOS check: the device to landscape and back, so
  * Maestro reads the screen size afresh, then a wait for the turn to settle (a
  * tap straight after it was lost). It doesn't open a screen: leaving one can
- * ask "Are you sure you want to leave?", and that would block every check
- * after it.
+ * ask "Leave this game?", and that would block every check
+ * after it. After a hung reset restarts the driver and the app, the reset also
+ * takes the new driver's first tap (resetSteps).
  */
-const orientationReset = (work) => {
+const orientationReset = (work, freshDriver = false) => {
   const file = join(work, "orientation-reset.yaml");
-  writeFileSync(file, [`appId: ${BUNDLE_ID}`, "---", ...UPRIGHT_STEPS, ""].join("\n"));
+  writeFileSync(file, [`appId: ${BUNDLE_ID}`, "---", ...resetSteps(freshDriver), ""].join("\n"));
   return file;
 };
 
@@ -939,7 +945,7 @@ const runIos = async (label, tree, work, routes, smoke, out, udid, checks = [], 
         // screen (#696). Turning the device to landscape and back makes it
         // look again, so each check starts from an upright screen. A reset
         // that fails fails the check, before it runs on a stale screen.
-        const resetOnce = () => runMaestro(["--device", udid, "test", ...maestroTestFlags(PORTS.maestroDriver), orientationReset(work)], {
+        const resetOnce = (freshDriver = false) => runMaestro(["--device", udid, "test", ...maestroTestFlags(PORTS.maestroDriver), orientationReset(work, freshDriver)], {
           cwd: work, env: maestroEnv, timeout: 60_000,
         });
         let reset = await resetOnce();
@@ -955,7 +961,7 @@ const runIos = async (label, tree, work, routes, smoke, out, udid, checks = [], 
           spawnSync("xcrun", ["simctl", "terminate", udid, BUNDLE_ID], { timeout: 20_000 });
           sh("xcrun", ["simctl", "openurl", udid, devClientUrl], { timeout: 60_000 });
           await sleep(15_000);
-          reset = await resetOnce();
+          reset = await resetOnce(true);
         }
         if (reset.status !== 0) {
           const resetLog = join(work, `logs/check-${name}-ios-reset${attempt > 1 ? `-${attempt}` : ""}.log`);
@@ -965,7 +971,7 @@ const runIos = async (label, tree, work, routes, smoke, out, udid, checks = [], 
         }
         const checkOutput = join(work, "maestro", `check-${name}${attempt > 1 ? `-${attempt}` : ""}`);
         rmSync(checkOutput, { recursive: true, force: true });
-        const check = await runMaestro(["--device", udid, "test", ...maestroTestFlags(PORTS.maestroDriver), file, "--test-output-dir", checkOutput, ...seedVariables(seed), "-e", `OUT=${SHOTS_FOLDER}`, "-e", `DEV_CLIENT_URL=${devClientUrl}`], {
+        const check = await runMaestro(["--device", udid, "test", ...maestroTestFlags(PORTS.maestroDriver), file, "--test-output-dir", checkOutput, ...seedVariables(seed), "-e", `OUT=${SHOTS_FOLDER}`, "-e", `DEV_CLIENT_URL=${devClientUrl}`, "-e", `ATTEMPT=${String(attempt).padStart(2, "0")}`], {
           cwd: work, env: maestroEnv, timeout: CHECK_LIMIT_SECONDS * 1000,
         });
         collectShots(checkOutput, join(out, "checks"));

@@ -4,10 +4,11 @@ import { menuBack } from "@/lib/games/leaderboardMenu";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { GAME_IDS, type GameId } from "@shared/games";
 import { useRef, type RefObject } from "react";
-import { Animated, Platform, Pressable, StyleSheet, useWindowDimensions, View, type ScrollViewInstance } from "react-native";
+import { Animated, Platform, StyleSheet, useWindowDimensions, View, type ScrollViewInstance } from "react-native";
 import { SharpScrollView } from "@/components/ui/SharpScrollView";
 import { blurBehind, itemStyle, popStyle, useOverlayClock } from "./Overlays";
 import { garden, glass } from "./palette";
+import { TapBox } from "./plains/TapBox";
 
 /**
  * The arcade's games as a panel over the World, like Settings. Nothing
@@ -64,16 +65,16 @@ export const ArcadePanel = ({
   const room = Math.max(0, height - top - bottom);
   const board = view !== "games" && view !== "hub";
   const close = (
-    <Pressable
+    <TapBox
       onPress={onClose}
-      hitSlop={8}
       accessibilityRole="button"
       accessibilityLabel="Close the arcade"
       testID="world-arcade-close"
-      style={({ pressed }) => [styles.close, pressed && styles.pressed]}
+      look={styles.close}
+      box={styles.closeTap}
     >
       <Ionicons name="close" size={18} color={glass.text} />
-    </Pressable>
+    </TapBox>
   );
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
@@ -153,8 +154,9 @@ const styles = StyleSheet.create({
     overflow: "hidden",
     transformOrigin: "top left",
   },
+  // The 30pt circle in a 44pt tap box; the margins hand back what the box adds, so the header keeps its height.
+  closeTap: { margin: -7, borderRadius: 22 },
   close: { width: 30, height: 30, borderRadius: 15, alignItems: "center", justifyContent: "center", backgroundColor: glass.row },
-  pressed: { opacity: 0.7 },
   scroll: { flexGrow: 0 },
   rows: { paddingBottom: 10 },
 });

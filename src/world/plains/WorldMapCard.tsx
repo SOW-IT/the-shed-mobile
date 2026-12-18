@@ -31,6 +31,7 @@ import {
   isFit,
   markScale,
   openingCamera,
+  pairTap,
   pastSlop,
   revealSpot,
   REGION_TITLE_FONT,
@@ -145,6 +146,10 @@ export const WorldMapCard = ({
     [],
   );
   const live = useRef({ camera, window, range, frame, turned });
+  // The web's last single tap on the map, on the page, and when: a second near it soon after is a double tap (pairTap).
+  const lastTap = useRef<{ x: number; y: number; at: number } | null>(null);
+  // The most fingers down at once in the touch now (or the last one): a pinch is never one of a double tap's taps.
+  const mostFingers = useRef(0);
   useEffect(() => {
     live.current = { camera, window, range, frame, turned };
   });
@@ -232,6 +237,7 @@ export const WorldMapCard = ({
         const still = held.down.filter((d) => now.some((f) => f.id === d.id));
         if (still.length === 0) held.dragging = false;
         held.down = [...still, ...now.filter((f) => !still.some((d) => d.id === f.id))];
+        mostFingers.current = still.length === 0 ? held.down.length : Math.max(mostFingers.current, held.down.length);
         // Until it is a drag the grip is where the finger went down, so the map point under it stays under it. A second
         // finger takes hold where both are now: the first one's wander inside the slop moved nothing, so it can't count.
         if (!held.dragging) {
@@ -242,6 +248,8 @@ export const WorldMapCard = ({
         } else follow(now);
         if (now.length > 1 && !held.dragging) {
           held.dragging = true;
+          // A pinch between two taps parts them: no double tap across it (CodeRabbit on #988).
+          lastTap.current = null;
           manager.activate();
         }
       })
@@ -251,6 +259,8 @@ export const WorldMapCard = ({
         if (!held.dragging && pastSlop(held.down, now)) {
           // From where the finger went down, so the map point it landed on stays under it.
           held.dragging = true;
+          // A drag between two taps parts them too.
+          lastTap.current = null;
           manager.activate();
         }
         if (held.dragging) followSoon(now);
@@ -274,17 +284,32 @@ export const WorldMapCard = ({
         const held = hold.current;
         if (held.dragging) settle();
         held.down = [];
+        // Not lastTap: this gesture fails after every plain tap, and on the web that lands here after the tap's own end,
+        // so clearing it here undid every first tap (world-map-gestures on #988's CI). A drag or pinch clears it above.
         manager.fail();
       });
     // A double tap zooms in a step where it lands. The system's own double tap, not one worked out from the fingers'
     // touches: on iOS a second tap 100 ms after the first never zoomed that way.
     // A finger that moves past the slop is a drag, not a tap: without the limit two quick drags zoomed in as a double tap.
-    const doubleTap = Gesture.Tap()
+    // On the web the handler's own double tap measures each tap from its own touch-down, so two taps far apart made one,
+    // and a far second tap spent the pair: there single taps are paired here instead (pairTap). iOS keeps the system's.
+    const twoTaps = Platform.OS === "web" ? Gesture.Tap() : Gesture.Tap().numberOfTaps(2);
+    const doubleTap = twoTaps
       .runOnJS(true)
-      .numberOfTaps(2)
       .maxDistance(DRAG_SLOP)
       .onEnd((event, done) => {
         if (!done) return;
+        if (Platform.OS === "web") {
+          // A short pinch can end as a tap on the web: it neither zooms nor counts as a first tap (CodeRabbit on #988).
+          if (mostFingers.current > 1) {
+            lastTap.current = null;
+            return;
+          }
+          // eslint-disable-next-line react-hooks/purity -- runs when a tap ends, never while rendering (as the refs above)
+          const paired = pairTap(lastTap.current, { x: event.absoluteX, y: event.absoluteY, at: Date.now() });
+          lastTap.current = paired.last;
+          if (!paired.zoom) return;
+        }
         const view = live.current;
         // As with the fingers: iOS gives the map's own turned frame, the web the page's.
         const box = Platform.OS === "web" ? domNode(board.current)?.getBoundingClientRect() : undefined;

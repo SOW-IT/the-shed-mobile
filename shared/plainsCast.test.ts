@@ -178,6 +178,8 @@ describe("Pierce", () => {
     const field = fieldWith();
     const me = field.fighters.me;
     const [near, beyond] = snails(field, [{ x: 2, z: 0.2 }, { x: 3.5, z: 0 }]);
+    // Since the 17 Dec curve a Lv. 5's Pierce kills a green snail outright; this one lives to be knocked back.
+    near.hp = 100;
     const before = { ...near };
     askCast(field, "me", "pierce", "charge", null);
     run(field, STEP_MS);

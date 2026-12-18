@@ -155,6 +155,80 @@ describe("TWIG absence requests", () => {
     ]);
   });
 
+  test("HR decides once: deciding again is refused, the same way or the other", async () => {
+    const { t } = await setup();
+    const id = await asUser(t, LEE).mutation(api.twigAbsences.submit, { day: "2027-02-01", reason: "Exam" });
+    const decide = (approve: boolean, note?: string) =>
+      asUser(t, HANA).mutation(api.twigAbsences.decide, { id, approve, note });
+    await decide(true, "Fine");
+    for (const approve of [true, false]) {
+      await expect(decide(approve, "Changed my mind")).rejects.toThrow(
+        "HR has already decided this one. If it was declined, the leader can ask again."
+      );
+    }
+    const [row] = got(await asUser(t, LEE).query(api.twigAbsences.mine, {}));
+    expect(row).toMatchObject({ status: "APPROVED", note: "Fine", decidedByName: "Hana Hr" });
+    expect((await notificationsFor(t, LEE)).map((n) => n.title)).toEqual(["TWIG absence approved: Mon 1 Feb 2027"]);
+  });
+
+  test("after a decline the leader asks again with a new reason; HR decides it with the earlier one in view", async () => {
+    const { t } = await setup();
+    const ask = (reason: string) => asUser(t, LEE).mutation(api.twigAbsences.submit, { day: "2027-02-01", reason });
+    const first = await ask("Exam");
+    await asUser(t, HANA).mutation(api.twigAbsences.decide, { id: first, approve: false, note: "Please come" });
+    const second = await ask("Exam moved to that evening");
+    // HUGO hears it's a repeat; a third ask while it waits is refused.
+    expect((await notificationsFor(t, HUGO)).map((n) => n.title)).toEqual([
+      "TWIG absence request",
+      "TWIG absence request",
+    ]);
+    expect((await notificationsFor(t, HUGO)).map((n) => n.body)).toContain(
+      "Lee Leader asked again to miss the TWIG on Mon 1 Feb 2027, after HR declined it, with a new reason. Approve or decline it in The SHED."
+    );
+    await expect(ask("Third time")).rejects.toThrow(/already asked.*HR hasn't decided it yet/);
+    const review = got(await asUser(t, HUGO).query(api.twigAbsences.toReview, {}));
+    expect(review.rows.map((r) => [r._id, r.status, r.replaced, r.earlier])).toEqual([
+      [second, "PENDING", false, { reason: "Exam", status: "DECLINED", note: "Please come", decidedByName: "Hana Hr" }],
+      [first, "DECLINED", true, null],
+    ]);
+    expect(got(await asUser(t, HANA).query(api.twigAbsences.viewer, {}))).toMatchObject({ waiting: 1 });
+    await asUser(t, HUGO).mutation(api.twigAbsences.decide, { id: second, approve: true });
+    expect((await notificationsFor(t, LEE)).map((n) => n.title).sort()).toEqual([
+      "TWIG absence approved: Mon 1 Feb 2027",
+      "TWIG absence declined: Mon 1 Feb 2027",
+    ]);
+    // An approval stands: no asking again. The declined one stays as history.
+    await expect(ask("Exam moved back")).rejects.toThrow(
+      "HR has already approved your absence from the TWIG on Mon 1 Feb 2027."
+    );
+    const mine = got(await asUser(t, LEE).query(api.twigAbsences.mine, {}));
+    expect(mine.map((r) => [r._id, r.status, r.replaced, r.earlier?.status ?? null])).toEqual([
+      [second, "APPROVED", false, "DECLINED"],
+      [first, "DECLINED", true, null],
+    ]);
+  });
+
+  test("withdrawing a repeat puts the earlier decision back; it stays decided", async () => {
+    const { t, twig, lee } = await setup();
+    await addTwig(t, twig, "TWIG 18 Jan", at7pm(2027, 1, 18), [lee]);
+    const first = await asUser(t, UMA).mutation(api.twigAbsences.submit, { day: "2027-01-18", reason: "Busy" });
+    await asUser(t, HANA).mutation(api.twigAbsences.decide, { id: first, approve: false });
+    const again = await asUser(t, UMA).mutation(api.twigAbsences.submit, { day: "2027-01-18", reason: "Sick" });
+    await asUser(t, UMA).mutation(api.twigAbsences.withdraw, { id: again });
+    const [row] = got(await asUser(t, UMA).query(api.twigAbsences.mine, {}));
+    expect(row).toMatchObject({ _id: first, status: "DECLINED", replaced: false, earlier: null });
+    const view = got(await asUser(t, ADMIN).query(api.sowInsights.view, { mode: "twig", staffYear: 2027 }));
+    const groups = pick(view.blocks, "twigAbsences")[0].twigs[0].groups;
+    expect(groups.flatMap((g) => g.people.map((p) => [g.title, p.name, p.reason]))).toEqual([
+      ["Not approved", "Uma Usyd", "Declined"],
+    ]);
+    await expect(asUser(t, HANA).mutation(api.twigAbsences.decide, { id: first, approve: true })).rejects.toThrow(
+      /already decided/
+    );
+    // And she can ask again, as after any decline.
+    await asUser(t, UMA).mutation(api.twigAbsences.submit, { day: "2027-01-18", reason: "Sick, with a note" });
+  });
+
   test("a request the leader replaced can't be decided", async () => {
     const { t } = await setup();
     const first = await asUser(t, LEE).mutation(api.twigAbsences.submit, { day: "2027-02-01", reason: "Exam" });
@@ -234,6 +308,58 @@ describe("TWIG absence requests", () => {
   });
 });
 
+describe("TWIG absence access", () => {
+  test("a Head of HR named only on the division, with no HR role, is HR; once replaced, they aren't", async () => {
+    const { t } = await setup();
+    const HELEN = "helen@sow.org.au";
+    const division = await t.run(async (ctx) => {
+      await ctx.db.insert("staffProfiles", {
+        email: HELEN,
+        year: 2027,
+        name: "Helen Head",
+        assignments: [{ role: "Staff", department: "Events" }],
+      });
+      const hr = await ctx.db
+        .query("divisions")
+        .withIndex("by_year_and_name", (q) => q.eq("year", 2027).eq("name", "Human Resources"))
+        .unique();
+      if (!hr) throw new Error("the seed has no Human Resources division");
+      await ctx.db.patch("divisions", hr._id, { headEmail: HELEN });
+      return hr._id;
+    });
+    const id = await asUser(t, LEE).mutation(api.twigAbsences.submit, { day: "2027-02-01", reason: "Exam" });
+    expect((await notificationsFor(t, HELEN)).map((n) => n.title)).toContain("TWIG absence request");
+    expect(got(await asUser(t, HELEN).query(api.twigAbsences.viewer, {}))).toMatchObject({ isHr: true, waiting: 1 });
+    await asUser(t, HELEN).mutation(api.twigAbsences.decide, { id, approve: true });
+
+    await t.run((ctx) => ctx.db.patch("divisions", division, { headEmail: HUGO }));
+    expect(got(await asUser(t, HELEN).query(api.twigAbsences.viewer, {}))).toMatchObject({ isHr: false, waiting: 0 });
+    expect(await asUser(t, HELEN).query(api.twigAbsences.toReview, {})).toBeNull();
+    await expect(asUser(t, HELEN).mutation(api.twigAbsences.decide, { id, approve: false })).rejects.toThrow(
+      /Only the Human Resources division/
+    );
+  });
+
+  test("a leader's list holds only their own requests, and signed out nothing is shown or changed", async () => {
+    const { t } = await setup();
+    const id = await asUser(t, LEE).mutation(api.twigAbsences.submit, { day: "2027-02-01", reason: "Private reason" });
+    expect(await asUser(t, UMA).query(api.twigAbsences.mine, {})).toEqual([]);
+    const refuses = async (signedOut: Pick<T, "query" | "mutation">, refused: RegExp) => {
+      expect(await signedOut.query(api.twigAbsences.viewer, {})).toBeNull();
+      expect(await signedOut.query(api.twigAbsences.options, {})).toBeNull();
+      expect(await signedOut.query(api.twigAbsences.mine, {})).toBeNull();
+      expect(await signedOut.query(api.twigAbsences.toReview, {})).toBeNull();
+      await expect(signedOut.mutation(api.twigAbsences.decide, { id, approve: true })).rejects.toThrow(refused);
+      await expect(signedOut.mutation(api.twigAbsences.withdraw, { id })).rejects.toThrow(refused);
+      await expect(signedOut.mutation(api.twigAbsences.submit, { day: "2027-02-08", reason: "Away" })).rejects.toThrow(refused);
+    };
+    await refuses(t, /Please sign in/);
+    await refuses(asUser(t, "stranger@example.com"), /doesn't have a role or department/);
+    expect(got(await asUser(t, LEE).query(api.twigAbsences.mine, {})).map((r) => r.status)).toEqual(["PENDING"]);
+    expect(await t.run((ctx) => ctx.db.query("twigAbsences").collect())).toHaveLength(1);
+  });
+});
+
 describe("TWIG absence requests for an event", () => {
   test("the form lists TWIGs before and after today; a request can name one", async () => {
     const { t, twig, uma } = await setup();
@@ -260,7 +386,7 @@ describe("TWIG absence requests for an event", () => {
       asUser(t, HANA).mutation(api.twigAbsences.decide, { id, approve: true, note: "x".repeat(501) })
     ).rejects.toThrow(/under 500/);
     await asUser(t, LEE).mutation(api.twigAbsences.withdraw, { id });
-    await expect(asUser(t, HANA).mutation(api.twigAbsences.decide, { id, approve: true })).rejects.toThrow(/withdrawn/);
+    await expect(asUser(t, HANA).mutation(api.twigAbsences.decide, { id, approve: true })).rejects.toThrow(/withdrew/);
   });
 });
 
@@ -335,6 +461,26 @@ describe("TWIG Insights absences", () => {
     // Nobody but HR and the leader sees why.
     expect(JSON.stringify(view)).not.toMatch(/Sick|Busy/);
     expect(jan11).toBeDefined();
+  });
+
+  test("Insights goes by the leader's newest request for the TWIG", async () => {
+    const { t, twig, lee } = await setup();
+    // Lee came, so the TWIG has a roll; Uma asks to miss it.
+    await addTwig(t, twig, "TWIG 18 Jan", at7pm(2027, 1, 18), [lee]);
+    const ask = (reason: string) => asUser(t, UMA).mutation(api.twigAbsences.submit, { day: "2027-01-18", reason });
+    const decide = (id: Id<"twigAbsences">, approve: boolean) =>
+      asUser(t, HANA).mutation(api.twigAbsences.decide, { id, approve });
+    const umaReason = async () => {
+      const view = got(await asUser(t, ADMIN).query(api.sowInsights.view, { mode: "twig", staffYear: 2027 }));
+      const groups = pick(view.blocks, "twigAbsences")[0].twigs[0].groups;
+      return groups.flatMap((g) => g.people.filter((p) => p.name === "Uma Usyd").map((p) => [g.title, p.reason]));
+    };
+    await decide(await ask("Busy"), false);
+    expect(await umaReason()).toEqual([["Not approved", "Declined"]]);
+    const again = await ask("Sick, with a doctor's note");
+    expect(await umaReason()).toEqual([["Not approved", "Not decided before the TWIG"]]);
+    await decide(again, true);
+    expect(await umaReason()).toEqual([["Approved absence", "Approved"]]);
   });
 
   test("a pending request isn't flagged until the TWIG ends without an approval", async () => {

@@ -18,6 +18,11 @@ appId: au.org.sow.theshed
     visible:
       id: "world-title|world-editor-close"
     timeout: 60000
+# The route screens end on the character editor (/world?sheet=character): close it, with one tap. On #988 the editor
+# stayed open 2 runs of 3, put down to the tap landing while it slid in, and a second tap was added. plains-skill-tree
+# failed the same way on 18 Dec, and the simulator's log showed why: it had cancelled the driver's first tap, this
+# one. Verify now takes that first tap on the status bar (WARM_UP_TAP, scripts/lib/iosRelaunch.mjs), so a second
+# tap here would only hide a close button that needs two.
 - runFlow:
     when:
       visible:

@@ -107,8 +107,9 @@ Others come in only when invited.
 **Ask to visit**:
 The door button on someone in the World: asks them to invite you to their
 home, wherever they are. They answer **Invite** (you get the usual invite) or
-Not now (you're told it wasn't taken up). One open ask per pair, ten minutes
-before asking the same person again, and none between blocked people.
+Not now (you're told they said not now; an ask nobody answers in time says
+so instead). One open ask per pair, ten minutes before asking the same
+person again, and none between blocked people.
 _Avoid_: knock (in copy), request (that's a reimbursement Request)
 _Avoid_: room, house (in copy)
 
@@ -348,6 +349,31 @@ within 3 units, lies on the floor for 2 seconds, then slides back in. A beaten
 eel comes back to its own grate, and eels aren't counted among a map's monsters.
 _Avoid_: drain, sewer, vent
 
+**Runaway Engine**:
+The Metro 4's boss: an engine with no driver that laps the **loop** round the
+booking hall. It stops at each corner, venting steam that hurts anyone near,
+and throws coal at anyone 5 to 12 units off. Running, it takes a quarter of a
+hit; standing, all of it; dazed at a **buffer stop**, twice. Anyone in its lane
+near it is run over and thrown off the rails.
+_Avoid_: train (that runs on a **line**), locomotive, the boss train
+
+**Spur**:
+Rails off The Metro 4's **loop** to a **buffer stop**, one west and one north,
+each with a **lever** beside it. The **Runaway Engine** goes out along a spur
+only while its lever's points are set.
+_Avoid_: siding (The Metro 3's, where carriages stand), branch
+
+**Lever**:
+What sets a **spur**'s points: stand on it half a second, having walked there
+yourself (a push onto it doesn't count). The points stay set for 5 seconds or
+until the engine takes them, and the lever can't be thrown again for 10.
+_Avoid_: switch, button, points (what the lever sets)
+
+**Buffer stop**:
+The end of a **spur**. The **Runaway Engine** sent along a spur hits it, stands
+dazed for 4 seconds taking twice the damage of a hit, then backs out.
+_Avoid_: bumper, end stop
+
 **Sinkhole**:
 The Desert 2's way down to The Caverns 2, a gate on the south edge of its east
 basin. Below, it lets a little daylight into The Caverns 2's middle chamber.
@@ -502,18 +528,41 @@ times a level to 16,437 at level 30, and 1.09 times a level to 84,515 at level 4
 still pay what they did on the old bar). Hunting on the right map, each level takes a bit longer than
 the last, except levels 20, 30, 40 and 50, quicker than the one before because of their new class
 weapons, and level 60, about as long as 59 for the same reason (the levelling review, 6 Dec 2026; the weapon tier spread, 8 Dec 2026).
+Since 17 Dec 2026 the first level on a new map of the main road is also quicker than the one before:
+Lv. 52 by about 10%, 65 by 12% and 70 by 9%. Its higher monsters had slowed it by taking 5% less a level
+above you, and that rule went with the skills rework (docs/plains/plans/skills-layer3.md, round 2 Q3).
 Never an area.
 
 **Monster level**:
-The level shown over a monster. Monsters above your level take 5% less damage
-from you for each level they are above you (never under 40%) and hit you 8%
-harder a level (`dealtMultiplier`, `takenMultiplier`; 10% and 15%, floor 20%,
-until 8 Dec 2026). Being above a monster gives no bonus. A monster's EXP comes from its level alone
+The level shown over a monster. A monster's numbers are its own level's,
+whoever fights it: since 17 Dec 2026 a monster above you no longer takes 5%
+less a level or hits 8% harder a level, and being above one gives no bonus.
+Its HP grows with the hit of its level and the tree's power there
+(`monsterHp`, **Damage curve**), and its touches and moves hit 15% harder than
+its table says (`MONSTER_STRENGTH`), except up to level 3 (`GENTLE_UP_TO`:
+the green and blue snails), which hit as before so a new player's first
+minutes feel the same (Daniel, 18 Dec 2026). A monster's EXP comes from its level alone
 (`monsterExp`): 4 at level 1, about 23% more for each level up to 25 at level
 10 (rounded: 4, 6, 9, 13, 20 at levels 1, 3, 5, 7, 9), then 10% more for each
 level above. Your own level never changes it. Your hits knock a monster
 back further the more of its health they take and the higher your level is
 above it, and less when it is above you (`knockScale`).
+
+**Damage curve**:
+How a hit grows with your level: (weapon + 2 a level) x 1.05 a level from
+Lv. 1 (`swordDamage`, 17 Dec 2026; before, +1 a level and 5% a level from
+Lv. 20). A monster's HP grows by as much at its level (`hitGrowth`), times the
+**Tree's power** there, so a fight with a monster of your level lasts as long
+as it did. Numbers from 10,000 float over a hit short: "12.4K", "640K",
+"1.2M" (`damageNumber`).
+
+**Tree's power**:
+How much harder the average class's best skills hit on one monster at a
+level than before the skills rework (`treePower`). Monster HP is multiplied by
+it. It counts only the skills there are: 1.11 from about Lv. 25 with ranks to
+5 alone, raised by each layer-3 and fourth-skill release for its class. It
+never goes over the plan's curve for all of them (1.05 at Lv. 16, 1.15 at 20,
+1.42 at 75), so no release leaves the monsters ahead of the skills.
 
 **Map room**:
 One live copy of a map, holding the monsters and up to 20 people at that
@@ -855,34 +904,50 @@ whoever is still in it. A hit doesn't stop it.
 _Avoid_: stomp (for a golem; a boss stomps)
 
 **Class skill**:
-One of a job's three skills, each with ranks 1 to 10 bought with class points
+One of a job's three skills, each with ranks 1 to 5 bought with class points
 (3 at Lv. 10, one a level after). Mage: Twin Claw, Blink, Group Heal. Archer:
 Double Shot, Roll Shot, Arrow Rain. Rogue: Twin Stab, Dodge, Fan of Knives.
 Warrior: Cleave, Charge, Iron Wall. Once you have a job, Heavy attack, Dash and
 Pierce no longer work.
 
 **Rank**:
-One step of a **Class skill** or an **Upgrade**, from 1 to 10. Rank 10 is the
-top rank.
+One step of a **Class skill** or an **Upgrade**, from 1 to 5. Rank 5 is the
+top rank, and does 10% more with a 10% shorter cooldown. Until 17 Dec 2026 ranks
+went to 10; rank r is worth that old rank 2r, and ranks above 5 came back as
+class points.
 _Avoid_: level, skill level (a level is yours or a monster's; beginner skills
 keep "skill level", 1 to 3)
 
 **Upgrade**:
-One of the two stronger skills a **Class skill** opens at **Rank** 10, such as
+One of the two stronger skills a **Class skill** opens at **Rank** 5, such as
 Triple Claw or Fireball from Twin Claw. You choose one for good and the other
 stays locked; the one you choose takes the place of the skill it came from in
-its **Skill slot**. Rank 1 of an upgrade does more than rank 10 of the skill
-it came from, in one use and over a fight.
+its **Skill slot**. An upgrade carries its skill's rank-5 bonus at every rank,
+and its rank 1 does more than rank 5 of the skill it came from, in one use and
+over a fight.
 _Avoid_: evolution, advanced skill, tier 2, second job
 
+**Layer 3**:
+The skill an **Upgrade** opens at its **Rank** 5, one under each upgrade, such
+as Claw Barrage under Triple Claw or Pyroblast under Fireball. Nothing to
+choose: learning it takes the upgrade's place in its **Skill slot**, and its
+rank 1 does more than the upgrade's rank 5. The Mage has six from 18 Dec 2026,
+the Archer six from 19 Dec 2026; the Rogue and the Warrior follow, one class a
+release. The upgrade is layer 2 and the
+class skill layer 1.
+_Avoid_: tier 3, third upgrade, ultimate (an Ultimate is the meter skill)
+
 **Path**:
-The **Upgrade** you chose from a pair. Only a class reset undoes it.
+The **Upgrade** you chose from a pair, with the **Layer 3** under it. Wilfred
+switches one: 50 coins for a layer 3 alone, 100 for an upgrade with its layer
+3, the ranks coming back as class points ("switching paths"). The class reset
+(200 coins) still undoes the lot.
 _Avoid_: branch, build, spec
 
 **Skill tree**:
 The board in the Skills window: the basic attack on top, your class skills
 under it, and under each of those its two **Upgrades**, shown even while
-locked.
+locked. An upgrade's detail leads to its **Layer 3**, and back.
 _Avoid_: skill board, talent tree
 
 **Wormhole**:
@@ -915,8 +980,8 @@ The golden mark an Archer's Falling Star puts on the ground where it will land,
 _Avoid_: target, reticle (the Archer's own aim ring while holding)
 
 **Primed stab**:
-A Rogue's next basic stab soon after a Shadow Step (within 1.2 seconds at
-rank 1, up to 2 at rank 10): a sure critical hit with extra damage. The
+A Rogue's next basic stab soon after a Shadow Step (within 1.3 seconds at
+rank 1, up to 2 at rank 5): a sure critical hit with extra damage. The
 dagger glows while it lasts.
 _Avoid_: charged stab (a charge is a held skill)
 

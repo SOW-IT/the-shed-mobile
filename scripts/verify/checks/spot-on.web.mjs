@@ -26,7 +26,7 @@ const arg = (name) => {
 const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
 const OUT = arg("out") ?? "check-spot-on";
 const TIMEOUT_MS = 60_000;
-const QUESTION = "Are you sure you want to leave?";
+const QUESTION = "Leave this game?";
 
 mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
@@ -414,8 +414,16 @@ await run("teams", { viewport: { width: 390, height: 844 }, hasTouch: true, isMo
 
   // The bonus off: no call.
   // Tapped until the setup opens, like the turn's buttons: one tap now and then went unanswered as the scores screen came in.
+  // A team's big number (its card's first line that is only a number) is its clues plus its calls, the setup's own test for scores. A lap can end 0 to 0 (the dial is
+  // left where it sits, and the secret spot is random): then there are no scores to start again, and no note (#988's CI,
+  // run 49907746440, drew 0 to 0).
+  const totals = await Promise.all([0, 1].map(async (tm) => Number((await id(page, `spot-on-team-score-${tm}`).innerText()).split("\n").map((l) => l.trim()).find((l) => /^\d+$/.test(l)))));
+  await expect(page, `the team totals read as numbers (${totals.join(", ")})`, Promise.resolve(totals.every((n) => Number.isInteger(n))));
+  const scoredLap = totals.some((n) => n > 0);
   await advance(page, "spot-on-change");
-  await expect(page, "with scores, the setup says a mode switch starts them again", shows(id(page, "spot-on-mode-resets")));
+  await id(page, "spot-on-start").waitFor();
+  if (scoredLap) await expect(page, "with scores, the setup says a mode switch starts them again", shows(id(page, "spot-on-mode-resets")));
+  else await expect(page, "with a 0 to 0 lap, the setup has no scores to start again", Promise.resolve((await id(page, "spot-on-mode-resets").count()) === 0));
   await id(page, "spot-on-bonus").click();
   await expect(page, "the bonus switches off", shows(page.getByRole("switch", { name: "Left or right bonus", checked: false })));
   await id(page, "spot-on-start").click();

@@ -50,7 +50,6 @@ import {
   BUMP_GUARD_MS,
   CHECKPOINT_MS,
   deathPenalty,
-  dealtMultiplier,
   gainExp,
   GIVE_UP_MS,
   HIT_AT_MS,
@@ -61,7 +60,11 @@ import {
   mayTeleport,
   TELEPORT_CALM_MS,
   monsterCount,
+  MONSTER_STRENGTH,
+  GENTLE_UP_TO,
+  strengthOf,
   MONSTERS,
+  MONSTERS_BEFORE,
   newField,
   newFighter,
   NOTHING_PENDING,
@@ -75,7 +78,6 @@ import {
   removeFighter,
   STEP_MS,
   SWING_MS,
-  takenMultiplier,
   type Field,
   type FieldEvent,
   type Monster,
@@ -95,6 +97,8 @@ import {
   knockFor,
   hitPush,
   knockScale,
+  topHp,
+  hpKnownBefore,
   scaledPush,
   MAX_LEAD_MS,
   MAX_REWIND_MS,
@@ -107,7 +111,7 @@ import {
   TOUCH_TRUST_MS,
   PIERCE_MS,
 } from "./plains";
-import { gearDropsAt } from "./plainsGear";
+import { BARE, gearDropsAt } from "./plainsGear";
 import { DRINK_GAP_MS, type Potions } from "./plainsPotions";
 import { WALK_SPEED } from "./world";
 
@@ -287,6 +291,9 @@ describe("levels and EXP", () => {
       "drain-eel": 2064,
       "track-cricket": 2377,
       "rust-centipede": 2551,
+      "clockwork-porter": 2938,
+      "fuse-sprite": 3152,
+      "runaway-engine": 14400,
     });
     expect(MONSTERS[GIANT_SNAIL_KIND].exp).toBeGreaterThan(5 * monsterExp(MONSTERS[GIANT_SNAIL_KIND].level));
   });
@@ -301,16 +308,42 @@ describe("levels and EXP", () => {
     expect(deathPenalty({ level: 2, exp: 0 })).toEqual({ level: 2, exp: 0, lost: 0 });
   });
 
-  test("a monster above you takes 5% less from you a level, never under 40%, and hits 8% harder; no bonus for outlevelling it (Daniel, 8 Dec)", () => {
-    expect(dealtMultiplier(1, 1)).toBe(1);
-    expect([1, 2, 3, 4].map((gap) => Math.round(100 * dealtMultiplier(10, 10 + gap)))).toEqual([95, 90, 85, 80]);
-    expect([1, 2, 3, 4].map((gap) => Math.round(100 * takenMultiplier(10, 10 + gap)))).toEqual([108, 116, 124, 132]);
-    expect(dealtMultiplier(10, 21)).toBeCloseTo(0.45);
-    expect(dealtMultiplier(1, 13)).toBeCloseTo(0.4);
-    expect(dealtMultiplier(1, 20)).toBe(0.4);
-    expect(takenMultiplier(1, 20)).toBeCloseTo(2.52);
-    expect(dealtMultiplier(5, 3)).toBe(1);
-    expect(takenMultiplier(5, 3)).toBe(1);
+  test("a monster's numbers are its own level's, whoever fights it: no 5% less a level on a monster above you, no 8% harder from it, no bonus for outlevelling it (docs/plains/plans/skills-layer3.md, round 2 Q3, round 3 Q2)", () => {
+    const fighter = (level: number) => ({ id: "me", level, hp: 100, gear: BARE });
+    // The same roll on a monster 10 levels above you as on one 10 below: the hash reads who, what and the monster's HP.
+    const above = { id: 7, kind: "slime" as const, hp: 300 };
+    const below = { id: 7, kind: "green-snail" as const, hp: 300 };
+    expect(swordRoll(fighter(1), above)).toBe(swordRoll(fighter(1), below));
+    expect(touchRoll(fighter(1), { id: 7, kind: "slime" })).toBe(touchRoll(fighter(21), { id: 7, kind: "slime" }));
+  });
+
+  test("monster touches and moves hit 15% harder than their table says; your Defence comes off after (round 2 Q5)", () => {
+    expect(MONSTER_STRENGTH).toBe(1.15);
+    const me = { id: "me", level: 30, hp: 90, gear: BARE };
+    const { min, max } = MONSTERS.slime.touch;
+    for (let id = 1; id <= 40; id++) {
+      const hit = touchRoll({ ...me, id: `me${id}` }, { id, kind: "slime" });
+      expect(hit).toBeGreaterThanOrEqual(Math.round(min * MONSTER_STRENGTH));
+      expect(hit).toBeLessThanOrEqual(Math.round(max * MONSTER_STRENGTH));
+    }
+  });
+
+  test("monsters up to Lv. 3 hit as hard as their table says, as before 17 Dec; from the red snail on, 15% harder (Daniel, 18 Dec)", () => {
+    expect(GENTLE_UP_TO).toBe(3);
+    const kinds = Object.keys(MONSTERS) as MonsterKind[];
+    const gentle = kinds.filter((kind) => MONSTERS[kind].level <= GENTLE_UP_TO);
+    expect(gentle).toEqual(["green-snail", "blue-snail"]);
+    for (const kind of kinds) expect(strengthOf(kind)).toBe(gentle.includes(kind) ? 1 : MONSTER_STRENGTH);
+    expect(strengthOf("red-snail")).toBe(1.15);
+    // A bare Lv. 1 takes exactly the table's range from either snail: what a new player's first minutes always felt like.
+    for (const kind of gentle) {
+      const { min, max } = MONSTERS_BEFORE[kind].touch;
+      const hits = Array.from({ length: 60 }, (_, id) => touchRoll({ id: `new${id}`, level: 1, hp: maxHp(1), gear: BARE }, { id, kind }));
+      expect(Math.min(...hits)).toBe(min);
+      expect(Math.max(...hits)).toBe(max);
+    }
+    // Every monster on Plains 1 is one of them.
+    expect(PLAINS.plains1.monsters.every((kind) => gentle.includes(kind))).toBe(true);
   });
 
   test("the portal shows the map's recommended levels", () => {
@@ -1050,7 +1083,7 @@ describe("what Convex accepts", () => {
 
   test("a room still on the numbers before the levelling review has its claims taken whole on every map (Convex deploys first)", () => {
     // Each map's best EXP a kill before the review: no map's went down, so no old-room ceiling is needed.
-    const before: Record<PlainsMap, number> = { plains1: 2, plains2: 7, plains3: 15, forest1: 22, forest2: 28, forest3: 40, beach1: 29, beach2: 35, highlands1: 57, highlands2: 69, highlands3: 92, ruins1: 115, ruins2: 168, ruins3: 2110, mountains1: 361, mountains2: 528, mountains3: 4600, desert1: 1369, desert2: 2205, desert3: 18900, outpost: 0, caverns1: 503, caverns2: 667, caverns3: 949, caverns4: 8600, cavecamp: 0, metro1: 1, metro2: 1, metro3: 1 };
+    const before: Record<PlainsMap, number> = { plains1: 2, plains2: 7, plains3: 15, forest1: 22, forest2: 28, forest3: 40, beach1: 29, beach2: 35, highlands1: 57, highlands2: 69, highlands3: 92, ruins1: 115, ruins2: 168, ruins3: 2110, mountains1: 361, mountains2: 528, mountains3: 4600, desert1: 1369, desert2: 2205, desert3: 18900, outpost: 0, caverns1: 503, caverns2: 667, caverns3: 949, caverns4: 8600, cavecamp: 0, metro1: 1, metro2: 1, metro3: 1, metro4: 1 };
     for (const map of PLAINS_MAPS) {
       const kills = 10;
       const after = acceptClaim(map, { level: 20, exp: 0, credit: kills, creditAt: T0, batch: 0 }, { batch: 1, exp: kills * before[map], kills, spoils: {}, died: false }, T0);
@@ -1195,6 +1228,7 @@ describe("quests", () => {
       metro1: [128010, 153615, 184340],
       metro2: [152090, 182510, 219010],
       metro3: [196965, 236355, 283625],
+      metro4: [255075, 306085, 367305],
     };
     for (const map of PLAINS_MAPS) expect(questsOn(map).map(questExp), map).toEqual(table[map]);
     expect(questBarShare(1)).toBeCloseTo(0.9, 6);
@@ -1276,9 +1310,10 @@ describe("quests", () => {
 
 describe("The Plains 2 and 3", () => {
   test("monsters have the agreed numbers, and spoils sell for 1 coin on maps under Lv. 30 and 2 from there (Daniel, 10 Dec: \"everything up to lvl 30 area should be 1 coin drops and from lvl 30 to 60 it should be 2 coins\")", () => {
-    expect(MONSTERS["blue-snail"]).toMatchObject({ level: 3, hp: 45, touch: { min: 11, max: 13 }, exp: 6 });
-    expect(MONSTERS["red-snail"]).toMatchObject({ level: 5, hp: 70, touch: { min: 15, max: 18 }, exp: 9 });
-    expect(MONSTERS.stump).toMatchObject({ level: 7, hp: 110, touch: { min: 20, max: 24 }, exp: 13 });
+    // The HP as agreed; MONSTERS grows it with the 17 Dec curve (`monsterHp`).
+    expect(MONSTERS_BEFORE["blue-snail"]).toMatchObject({ level: 3, hp: 45, touch: { min: 11, max: 13 }, exp: 6 });
+    expect(MONSTERS_BEFORE["red-snail"]).toMatchObject({ level: 5, hp: 70, touch: { min: 15, max: 18 }, exp: 9 });
+    expect(MONSTERS_BEFORE.stump).toMatchObject({ level: 7, hp: 110, touch: { min: 20, max: 24 }, exp: 13 });
     expect(MONSTERS.stump.chaseSpeed).toBeLessThan(MONSTERS["green-snail"].chaseSpeed);
     for (const id of ["green-snail-shell", "blue-snail-shell", "red-snail-shell", "tree-branch"] as const) expect(spoilPrice(id)).toBe(1);
     for (const spec of Object.values(MONSTERS)) expect(Object.hasOwn(SPOILS, spec.spoil.id)).toBe(true);
@@ -1475,8 +1510,8 @@ describe("potions", () => {
 
 describe("The Forest 1", () => {
   test("the mushroom and the slime have the agreed numbers, and their spoils sell for 1 coin", () => {
-    expect(MONSTERS.mushroom).toMatchObject({ level: 9, hp: 180, touch: { min: 24, max: 28 }, exp: 20, gait: "hop" });
-    expect(MONSTERS.slime).toMatchObject({ level: 11, hp: 220, touch: { min: 29, max: 34 }, exp: 28, gait: "hop" });
+    expect(MONSTERS_BEFORE.mushroom).toMatchObject({ level: 9, hp: 180, touch: { min: 24, max: 28 }, exp: 20, gait: "hop" });
+    expect(MONSTERS_BEFORE.slime).toMatchObject({ level: 11, hp: 220, touch: { min: 29, max: 34 }, exp: 28, gait: "hop" });
     expect(spoilPrice("mushroom-cap")).toBe(1);
     expect(spoilPrice("slime-gel")).toBe(1);
     expect(SPOILS["mushroom-cap"].name).toBe("Mushroom cap");
@@ -1492,23 +1527,22 @@ describe("The Forest 1", () => {
   });
 
   test("each monster is two levels above the last, green snail to slime (Daniel, 5 Dec: the stump-to-mushroom gap was too much)", () => {
-    const line = (["green-snail", "blue-snail", "red-snail", "stump", "mushroom", "slime"] as const).map((kind) => MONSTERS[kind]);
+    const kinds = ["green-snail", "blue-snail", "red-snail", "stump", "mushroom", "slime"] as const;
+    const line = kinds.map((kind) => MONSTERS[kind]);
     expect(line.map((m) => m.level)).toEqual([1, 3, 5, 7, 9, 11]);
     for (let i = 1; i < line.length; i++) {
       expect(line[i].hp).toBeGreaterThan(line[i - 1].hp);
       expect(line[i].touch.min).toBeGreaterThan(line[i - 1].touch.max - 5);
       expect(line[i].exp).toBeGreaterThan(line[i - 1].exp);
-      expect(line[i].hp / line[i - 1].hp).toBeLessThan(2);
+      // The agreed step; the 17 Dec curve grows each by its level's hit, which rises 5% a level from Lv. 1.
+      expect(MONSTERS_BEFORE[kinds[i]].hp / MONSTERS_BEFORE[kinds[i - 1]].hp).toBeLessThan(2);
     }
   });
 
-  test("a fair next step at Lv. 10: a mushroom takes full hits, a slime 95% and hits 8% harder", () => {
-    expect(dealtMultiplier(10, MONSTERS.mushroom.level)).toBeCloseTo(1);
-    expect(takenMultiplier(10, MONSTERS.mushroom.level)).toBeCloseTo(1);
-    expect(dealtMultiplier(10, MONSTERS.slime.level)).toBeCloseTo(0.95);
-    expect(takenMultiplier(10, MONSTERS.slime.level)).toBeCloseTo(1.08);
+  test("a fair next step at Lv. 10: a slime one level above touches you as hard as its table says, with the 15% every monster has", () => {
     const me = { id: "me", level: 10, hp: maxHp(10) };
-    expect(touchRoll(me, { id: 1, kind: "slime" })).toBeGreaterThanOrEqual(Math.round(29 * 1.08));
+    expect(touchRoll(me, { id: 1, kind: "slime" })).toBeGreaterThanOrEqual(Math.round(29 * MONSTER_STRENGTH));
+    expect(touchRoll(me, { id: 1, kind: "slime" })).toBeLessThanOrEqual(Math.round(34 * MONSTER_STRENGTH));
   });
 
   test("a mushroom hops: it moves only in the air, as far on average as gliding, and lands", () => {
@@ -1680,7 +1714,7 @@ test("every signpost offers as many quests as levels its area spans, never under
   expect(counts).toEqual({
     plains1: 3, plains2: 3, plains3: 3, forest1: 3, forest2: 3, forest3: 3, beach1: 3, beach2: 3, highlands1: 3, highlands2: 3, highlands3: 3,
     ruins1: 4, ruins2: 4, ruins3: 4, mountains1: 4, mountains2: 4, mountains3: 4, desert1: 5, desert2: 5, desert3: 5,
-    caverns1: 3, caverns2: 5, caverns3: 5, caverns4: 5, metro1: 3, metro2: 3, metro3: 3,
+    caverns1: 3, caverns2: 5, caverns3: 5, caverns4: 5, metro1: 3, metro2: 3, metro3: 3, metro4: 3,
   });
 });
 
@@ -1824,6 +1858,31 @@ describe("knockback scales with damage and level (Daniel, 7 Dec)", () => {
 
   test("a higher-level fighter pushes further", () => {
     expect(knockScale(5, "green-snail", hp * 0.2)).toBeLessThan(knockScale(9, "green-snail", hp * 0.2));
+  });
+
+  test("a phone reads a monster's top HP from the room, and with none at the HP the room spawns it with now, never the table from before 17 Dec 2026 (Daniel, 18 Dec 2026)", () => {
+    expect(topHp("lobster", 1234)).toBe(1234);
+    for (const kind of Object.keys(MONSTERS) as MonsterKind[]) expect(topHp(kind, undefined), kind).toBe(MONSTERS[kind].hp);
+  });
+
+  test("an app from before the room sent top HP is sent each monster's HP as the same share of the HP it knows: full is its full, half its half, and a live one at least 1", () => {
+    for (const kind of Object.keys(MONSTERS) as MonsterKind[]) {
+      const now = MONSTERS[kind].hp;
+      const before = MONSTERS_BEFORE[kind].hp;
+      expect(hpKnownBefore(kind, now), kind).toBe(before);
+      expect(Math.abs(hpKnownBefore(kind, Math.round(now / 2)) / before - 0.5), kind).toBeLessThanOrEqual(1 / before);
+      expect(hpKnownBefore(kind, 1), kind).toBe(1);
+      expect(hpKnownBefore(kind, 0), kind).toBe(0);
+    }
+  });
+
+  test("the share is of the top HP the room sends, so a phone's guess follows the room when a release changes HP (Fable on #1003)", () => {
+    const lobster = MONSTERS.lobster.hp;
+    const hit = lobster * 0.1;
+    expect(knockScale(16, "lobster", hit, lobster)).toBe(knockScale(16, "lobster", hit));
+    // The room's lobster at twice this table's HP: the same hit is half the share, and pushes as that share does here.
+    expect(knockScale(16, "lobster", hit, lobster * 2)).toBe(knockScale(16, "lobster", hit / 2));
+    expect(knockScale(16, "lobster", hit, lobster * 2)).toBeLessThan(knockScale(16, "lobster", hit));
   });
 
   test("a monster above your level is pushed less than one at your level", () => {

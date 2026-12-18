@@ -72,7 +72,7 @@ appId: au.org.sow.theshed
     start: "9%, 59%"
     end: "33%, 49%"
     duration: 800
-- assertNotVisible: "Are you sure you want to leave?"
+- assertNotVisible: "Leave this game?"
 - extendedWaitUntil:
     visible: "Your guess, nearer .*"
     timeout: 3000
@@ -122,7 +122,7 @@ appId: au.org.sow.theshed
 - tapOn:
     id: spot-on-close
 - extendedWaitUntil:
-    visible: "Are you sure you want to leave?"
+    visible: "Leave this game?"
     timeout: 5000
 - tapOn: "Leave"
 - extendedWaitUntil:

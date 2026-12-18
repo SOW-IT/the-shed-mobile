@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // The Warrior's Charge (Daniel, 11 Dec 2026: "make it so the warrior becomes invincible and the enemies are stunned
 // and the charge itself is longer, so bad i always get recoil"; shared/plainsCharge.test.ts has the rules). A seeded
-// Lv. 30 Warrior with Charge at rank 10, in The Ruins 2 (its skeletons and mummies live through a charge, so the stun
+// Lv. 30 Warrior with Charge at rank 5, in The Ruins 2 (its skeletons and mummies live through a charge, so the stun
 // shows), lines up on a monster further off than the old charge reached and charges it:
 //  - the rush runs on past the old charge's 1.2 units, as far as it could ever go;
 //  - stars circle the head of the monster it hits;

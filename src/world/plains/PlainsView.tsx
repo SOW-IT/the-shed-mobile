@@ -2,7 +2,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Image, Platform, Pressable, StyleSheet, Text, View, type GestureResponderEvent, type ImageSourcePropType, type StyleProp, type ViewStyle } from "react-native";
 import { Gesture, GestureDetector, type GestureTouchEvent } from "react-native-gesture-handler";
-import Reanimated, { useAnimatedStyle, type AnimatedStyle, type SharedValue } from "react-native-reanimated";
+import Reanimated, { useAnimatedStyle, useReducedMotion, type AnimatedStyle, type SharedValue } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { FocusedStatusBar } from "@/components/games/FocusedStatusBar";
 import { Sideways, useSideways } from "@/components/games/Sideways";
@@ -11,11 +11,14 @@ import { coinCount } from "@shared/coins";
 import { allMaxed, learnedOf, pointsLeft } from "@shared/plainsSkills";
 import { artOf, atSignpost, buried, onRoof, ROOF_HIGH, expToNext, facesCamera, galeLength, gaitLift, gaitTilt, HAWK_HIGH, hasMeadow, hasSky, hawkHeight, isBossKind, isPlainsMap, KNOCK_MS, MAX_LEVEL, maxHp, MONSTERS, PLAINS, PORTAL_STAND_MS, portalAt, questMark, questProgressText, QUESTS, recommendedLabel, settledProgress, shutGateAt, SPAWN_MS, STOMP_RADIUS, stompOf, stompWindupOf, moveLasts, moveSpecOf, swingMs, tooLowFor, treesOf, walksInAtAnyLevel, type PlainsMap, type QuestId, type QuestMark, type QuestState, type Signpost } from "@shared/plains";
 import type { MapBox } from "@shared/plainsLayout";
-import { castCooldownOf, castLevelOf, castName, chargeGrowth, isChargeSkill, isJobSkillId, jobOf, jobRadius, jobSkillsWaiting, jobSkillLevel, jobSlotsOf, classLearnedOf, type CastSkill } from "@shared/plainsJobs";
+import { castCooldownOf, castLevelOf, castName, chargeGrowth, isChargeSkill, isHavenSkill, isJobSkillId, jobOf, jobRadius, jobSkillsWaiting, jobSkillLevel, jobSlotsOf, classLearnedOf, stormWall, type CastSkill } from "@shared/plainsJobs";
 import { slotsFor } from "@shared/plainsHud";
 import type { SeenFighter, SeenMonster } from "@shared/plainsRoom";
 import type { EmoteId, Look } from "@shared/world";
 import { garden, gold, hud, plains as colours, tiles } from "../palette";
+import { HpBar, LABEL_TO_HP_BAR, useHpDrain } from "./HpBar";
+import { corpseShare, hurtShown, ownDrop, takeShare } from "./hpDrain";
+import { hpShare } from "./overheadHp";
 import { depthOf, inView, originCamera, plainsCamera, plainsSight, sightAround, sightCell, TILT, type PlainsCamera } from "./plainsCamera";
 import { useBatterySaver, useWorldSetting } from "../settings";
 import { FIREBALL_BURST_MS, FIREBALL_FLIGHT_MS, isGroundZone, zoneLasts } from "./fieldEffects";
@@ -32,8 +35,14 @@ import { weaponLook } from "./gearLook";
 import { GEAR, gearSeen } from "@shared/plainsGear";
 import { ClawShot, CritSpark, FireballShot, RainCharge, SHOT_MS, StompDust, STOMP_DUST_MS, ZoneFx } from "./ClassFx";
 import { SanctuaryAim } from "./MageFx";
+import { BurnFlare, FLARE_MS, SaveBurst } from "./MageLayer3Fx";
 import { PinMark, StarAim } from "./ArcherFx";
+import { HushMark, NailMark, StarfallAim, StompWave, StormWallAim } from "./ArcherLayer3Fx";
 import { DazedStars } from "./WarriorFx";
+import { CHIRP_MS, chirpAge } from "./chirp";
+import { ChirpMarks } from "./ChirpMarks";
+import { doorsShut, isTrainDoor, type DoorWaits } from "./trainDoors";
+import { TrainDoors, TrainDoorway } from "./TrainDoorArt";
 import { aimsCircle } from "@shared/plainsGroundAim";
 import { ROLL_KNEEL } from "./classPoses";
 import { GearThumb } from "./GearThumb";
@@ -69,6 +78,7 @@ import { api } from "../../../convex/_generated/api";
 import { FIELD_ART, FOOT_SHADE, MONSTER_ART as ART, SPOIL_ART, SPOIL_ASPECT } from "./plainsArt";
 import { moveAim, MoveMark, MoveShot, poseClock } from "./MoveFx";
 import { Trains } from "./Trains";
+import { EngineRails } from "./EngineRails";
 import { BobbingSignpostMark } from "./SignpostMark";
 import { LEVEL_UP_MS, LevelUpBurst } from "./LevelUpBurst";
 import { CooldownPie, SkillTrail, TRAIL_MS } from "./SkillFx";
@@ -96,6 +106,9 @@ import { closeTopmost, drinksPotion, swallowsHeldPress, fighterPanelOf, keyOutco
 import { currentBindings, keyCapturing, keyLabel, keyName, SKILL_ACTIONS } from "../keyBindings";
 import { useKeyBindings } from "../useKeyBindings";
 import { ShopArea, ShopTraded } from "../shopArea";
+
+/** How high on a monster a burn's flames start, in units. */
+const FLARE_RISE = 0.35;
 
 const PORTAL_ART = require("../../../assets/images/plains/lit/portal.png") as ImageSourcePropType;
 
@@ -251,7 +264,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
   const stalled = useFrame(frames, (view) => view?.stalled ?? false);
   const learned = learnedOf(progress?.skills);
   const classed = jobOf(progress?.job);
-  const jobLearned = classLearnedOf(progress?.jobSkills, progress?.jobUpgrades, classed);
+  const jobLearned = classLearnedOf(progress?.jobSkills, progress?.jobUpgrades, classed, progress?.classRanks);
   const savedHud = progress && "hud" in progress ? progress.hud : undefined;
   const slotPotion = slotPotionOf(progress?.potionSlot);
   const hudSlots = slotsFor(learned, savedHud);
@@ -1087,6 +1100,10 @@ const Bars = ({ frames, bottom, left, width, level, job, joined, onLevel }: { fr
   const exp = useFrame(frames, (view) => view?.me.exp ?? 0);
   const topHp = maxHp(level, job);
   const need = expToNext(level);
+  // Your own bar keeps what a hit took faded for a moment, then lets it drain (Daniel, 18 Dec 2026); a loss with no hit
+  // on you (a potion guess the room didn't confirm) snaps back.
+  const hurt = useFrame(frames, (view) => (view ? hurtShown(view.effects) : false));
+  const drained = useHpDrain(hpShare(hp, topHp), ownDrop(hurt));
   return (
     <View pointerEvents="box-none" style={[styles.barsRoom, { bottom, left, width }]}>
       <View pointerEvents="none" style={styles.bars} testID="plains-bars">
@@ -1094,7 +1111,8 @@ const Bars = ({ frames, bottom, left, width, level, job, joined, onLevel }: { fr
           <View style={styles.barLine}>
             <Ionicons name="heart" size={11} color={colours.hp} />
             <View style={styles.hpTrack}>
-              <View style={[styles.hpFill, { width: `${(100 * hp) / topHp}%` }]} />
+              <Reanimated.View style={[styles.hpFill, drained.fill]} />
+              <Reanimated.View style={[styles.hpLost, drained.lost]} testID="plains-hp-lost" />
             </View>
             <Text style={styles.barNumber}>{joined ? `${hp} / ${topHp}` : "…"}</Text>
           </View>
@@ -1497,12 +1515,16 @@ const FieldArt = memo(function FieldArt({ cam, map }: { cam: PlainsCamera; map: 
   return <Image testID="plains-field-art" source={FIELD_ART[map]} style={box} />;
 });
 
-const PortalView = memo(function PortalView({ cam, portal, label }: { cam: PlainsCamera; portal: Portal; label: AnimatedStyle<ViewStyle> | null }) {
+const PortalView = memo(function PortalView({ cam, portal, label, door }: { cam: PlainsCamera; portal: Portal; label: AnimatedStyle<ViewStyle> | null; door: boolean }) {
   const at = cam.project([portal.x, 0, portal.z]);
   const width = 1.7 * cam.k;
   return (
     <View pointerEvents="none" style={[styles.origin, { zIndex: depthOf(portal.z - 0.5) }]}>
-      <Image source={PORTAL_ART} style={{ position: "absolute", left: at.x - width / 2, top: at.y - width * (223 / 320) * 0.8, width, height: width * (223 / 320) }} />
+      {door ? (
+        <TrainDoorway cam={cam} at={portal} />
+      ) : (
+        <Image source={PORTAL_ART} style={{ position: "absolute", left: at.x - width / 2, top: at.y - width * (223 / 320) * 0.8, width, height: width * (223 / 320) }} />
+      )}
       {label ? (
         <Reanimated.View style={[styles.portalLabel, styles.atOrigin, label]} testID={`plains-portal-${portal.to}`}>
           <Text style={styles.portalText} numberOfLines={1}>
@@ -1589,8 +1611,9 @@ const Scene = ({ frames, size, bottomClear, map, look, mark, buttons, calm, dark
         )}
         <LiveMoves frames={frames} flat={flat} map={map} />
         {PLAINS[map].tracks ? <Trains frames={frames} cam={flat} map={map} /> : null}
+        {PLAINS[map].engine ? <EngineRails frames={frames} cam={flat} map={map} /> : null}
         {PLAINS[map].portals.map((portal) => (
-          <FieldPortal key={`portal-${portal.to}`} frames={frames} size={size} bottomClear={bottomClear} flat={flat} portal={portal} buttons={buttons} />
+          <FieldPortal key={`portal-${portal.to}`} frames={frames} size={size} bottomClear={bottomClear} flat={flat} portal={portal} buttons={buttons} map={map} />
         ))}
         {PLAINS[map].shut ? <FieldShutGate frames={frames} size={size} bottomClear={bottomClear} flat={flat} map={map} buttons={buttons} /> : null}
         {sign ? <SignpostView cam={flat} sign={sign} mark={mark} now={artNow} /> : null}
@@ -1622,7 +1645,8 @@ const FieldPlants = ({ frames, size, bottomClear, flat, calm }: { frames: Frames
   return <Plants map={size.map} cam={flat} sight={sight} clock={calm ? STILL : frames} />;
 };
 
-const FieldPortal = ({ frames, size, bottomClear, flat, portal, buttons }: { frames: Frames<FieldView>; size: Stage; bottomClear: number; flat: PlainsCamera; portal: Portal; buttons: ButtonRow }) => {
+const FieldPortal = ({ frames, size, bottomClear, flat, portal, buttons, map }: { frames: Frames<FieldView>; size: Stage; bottomClear: number; flat: PlainsCamera; portal: Portal; buttons: ButtonRow; map: PlainsMap }) => {
+  const door = isTrainDoor(map, portal);
   const labelOf = (view: FieldView | null) => {
     const cam = camFor(size, view, bottomClear);
     if (!cam || !portalInView(cam.project([portal.x, 0, portal.z]), 1.7 * cam.k, cam)) return null;
@@ -1633,8 +1657,27 @@ const FieldPortal = ({ frames, size, bottomClear, flat, portal, buttons }: { fra
   const shown = useFrame(frames, (view) => labelOf(view) !== null);
   const spot = useDrawn(frames, (view) => labelOf(view) ?? AT_ORIGIN);
   const at = useAnimatedStyle(() => ({ transform: [{ translateX: spot.value.left }, { translateY: spot.value.top }] }));
-  return <PortalView cam={flat} portal={portal} label={shown ? at : null} />;
+  return (
+    <>
+      <PortalView cam={flat} portal={portal} label={shown ? at : null} door={door} />
+      {door ? <FieldTrainDoors frames={frames} flat={flat} map={map} portal={portal} /> : null}
+    </>
+  );
 };
+
+/** A train's doors closing in front of whoever waits in the doorway (`doorsShut`), drawn just in front of the gate. */
+const FieldTrainDoors = ({ frames, flat, map, portal }: { frames: Frames<FieldView>; flat: PlainsCamera; map: PlainsMap; portal: Portal }) => {
+  const waits = useRef<DoorWaits>(new Map()).current;
+  const shut = useFrame(frames, (view) => (view ? doorsShut(map, portal, [view.me, ...view.others], view.now, waits) : 0));
+  return (
+    <View pointerEvents="none" style={[styles.origin, { zIndex: depthOf(portal.z + DOORS_FRONT) }]}>
+      <TrainDoors cam={flat} at={portal} shut={shut} />
+    </View>
+  );
+};
+
+/** In front of anyone a gate takes (within its reach, 0.8). */
+const DOORS_FRONT = 0.85;
 
 const AT_ORIGIN = { left: 0, top: 0 };
 
@@ -1814,7 +1857,7 @@ const LiveUnder = ({ frames, flat, look }: { frames: Frames<FieldView>; flat: Pl
       {layers.shot.map((e) => {
         if (e.kind !== "shot" || e.shot !== "arrow" || now < e.at || now - e.at > SHOT_MS) return null;
         const shooter = e.by === view.me.id ? { look, gear: view.me.gear } : othersById(view).get(e.by);
-        return <FlyingArrow key={`a${e.id}`} cam={flat} from={e.from} to={e.to} rise={shotRise(view, e.monster, flat.k)} age={now - e.at} look={shooter?.look ?? null} size={weaponLook(gearSeen(shooter?.gear).sword).size} kneel={e.rolled ? ROLL_KNEEL : 0} heavy={e.heavy === true} />;
+        return <FlyingArrow key={`a${e.id}`} cam={flat} from={e.from} to={e.to} rise={shotRise(view, e.monster, flat.k)} age={now - e.at} look={shooter?.look ?? null} size={weaponLook(gearSeen(shooter?.gear).sword).size} kneel={e.rolled ? ROLL_KNEEL : 0} heavy={e.heavy === true} gold={e.gold === true} />;
       })}
     </>
   );
@@ -1828,10 +1871,14 @@ const LiveRain = ({ frames, flat }: { frames: Frames<FieldView>; flat: PlainsCam
   const rained = view.me.charged === "arrowstorm" ? "arrowstorm" : "arrowrain";
   return (
     <View pointerEvents="none" style={[styles.origin, { zIndex: GROUND_DEPTH + 2 }]}>
-      {view.me.charged === "sanctuary" ? (
-        <SanctuaryAim cam={flat} at={rainAim} radius={jobRadius("sanctuary", Math.max(1, jobSkillLevel(view.skills.jobLearned, "sanctuary")))} now={view.now} />
+      {isHavenSkill(view.me.charged) ? (
+        <SanctuaryAim cam={flat} at={rainAim} radius={jobRadius(view.me.charged, Math.max(1, jobSkillLevel(view.skills.jobLearned, view.me.charged)))} now={view.now} />
       ) : view.me.charged === "fallingstar" ? (
         <StarAim cam={flat} at={rainAim} radius={jobRadius("fallingstar", Math.max(1, jobSkillLevel(view.skills.jobLearned, "fallingstar")))} now={view.now} />
+      ) : view.me.charged === "starfall" ? (
+        <StarfallAim cam={flat} from={view.me} at={rainAim} radius={jobRadius("starfall", Math.max(1, jobSkillLevel(view.skills.jobLearned, "starfall")))} now={view.now} />
+      ) : view.me.charged === "stormwall" ? (
+        <StormWallAim cam={flat} from={view.me} at={rainAim} length={stormWall(Math.max(1, jobSkillLevel(view.skills.jobLearned, "stormwall"))).length} now={view.now} />
       ) : (
         <RainCharge cam={flat} at={rainAim} radius={jobRadius(rained, Math.max(1, jobSkillLevel(view.skills.jobLearned, rained)))} share={chargeGrowth(rained, view.now - view.me.charging)} now={view.now} />
       )}
@@ -1909,6 +1956,11 @@ const corpseLasts = (corpse: Extract<Effect, { kind: "corpse" }>) => (corpse.to 
  */
 const CorpseView = ({ cam, corpse, now }: { cam: PlainsCamera; corpse: Extract<Effect, { kind: "corpse" }>; now: number }) => {
   const art = ART[corpse.monster];
+  // Its bar drains from what the monster's showed as it died, rather than starting empty, over DRAIN_MS from when the
+  // corpse is first drawn, whether or not the hit knocked it back (Fable on #1014).
+  const still = useReducedMotion();
+  const [bar] = useState(() => ({ from: takeShare(corpse.of), at: now }));
+  const barShare = corpseShare(bar.from, now - bar.at, still);
   const age = now - corpse.at;
   const wait = corpse.wait ?? 0;
   const knocked = corpse.to ? wait + KNOCK_MS : 0;
@@ -1920,7 +1972,7 @@ const CorpseView = ({ cam, corpse, now }: { cam: PlainsCamera; corpse: Extract<E
     const foot = cam.project([x, 0, z]);
     return (
       <View pointerEvents="none" style={[styles.origin, { zIndex: depthOf(z), transform: [{ translateX: foot.x }, { translateY: foot.y }] }]} testID="plains-corpse-knocked">
-        <MonsterArt k={cam.k} kind={corpse.monster} right={!facesCamera(corpse.monster) && corpse.to.x < corpse.x} hit lift={0} glide={0} hp={0} ring={null} stomp={null} />
+        <MonsterArt k={cam.k} kind={corpse.monster} right={!facesCamera(corpse.monster) && corpse.to.x < corpse.x} hit lift={0} glide={0} hp={barShare} top={1} barStill ring={null} stomp={null} />
       </View>
     );
   }
@@ -1928,12 +1980,16 @@ const CorpseView = ({ cam, corpse, now }: { cam: PlainsCamera; corpse: Extract<E
   const foot = cam.project([end.x, 0, end.z]);
   const width = art.width * cam.k;
   const height = width * art.aspect;
+  const opacity = 1 - (age - knocked) / CORPSE_MS;
   return (
-    <Image
-      source={art.dying}
-      style={{ position: "absolute", zIndex: depthOf(end.z), left: foot.x - width / 2, top: foot.y - height, width, height, opacity: 1 - (age - knocked) / CORPSE_MS }}
-      testID="plains-corpse"
-    />
+    <>
+      <Image source={art.dying} style={{ position: "absolute", zIndex: depthOf(end.z), left: foot.x - width / 2, top: foot.y - height, width, height, opacity }} testID="plains-corpse" />
+      {barShare > 0 ? (
+        <View pointerEvents="none" style={[styles.origin, { zIndex: depthOf(end.z), opacity, transform: [{ translateX: foot.x }, { translateY: foot.y }] }]}>
+          <HpBar k={cam.k} top={-height - 30 + LABEL_TO_HP_BAR} share={barShare} boss={isBossKind(corpse.monster)} still />
+        </View>
+      ) : null}
+    </>
   );
 };
 
@@ -2073,7 +2129,11 @@ const monsterLook = (k: number, view: FieldView | null, id: number) => {
   const dazeLeft = monster.dazedUntil !== undefined && tick < monster.dazedUntil ? monster.dazedUntil - tick : null;
   // Over its head: a hawk in the air is its flight's height up, and drawn wider (CodeRabbit on #867).
   const dazeHigh = dazeLeft === null ? 0 : dazeHeight(monster.kind, flying) + (flying ? hawkHeight(monster, tick) : 0);
-  return { k, kind: monster.kind, right, hit: view.now - monster.hitAt < 160, hp: monster.hp, stomp, state: monsterState(monster, tick, dazeLeft !== null), ...(clock ? { moveKind: clock.kind, flightMs: clock.flightMs } : {}), flying, dust, pinLeft: pinnedFor?.left ?? null, pinAge: pinnedFor?.age ?? null, dazeLeft, dazeAt: dazeLeft === null ? 0 : tick, dazeHigh, locked: view.me.lockedOn === monster.id };
+  // Nailing Shot's red ring, and Suppressing Fire's struck-out "!" over its head, while each lasts.
+  const nailLeft = monster.nailedUntil !== undefined && tick < monster.nailedUntil ? monster.nailedUntil - tick : null;
+  const hushLeft = monster.hushedUntil !== undefined && tick < monster.hushedUntil ? monster.hushedUntil - tick : null;
+  const hushHigh = hushLeft === null ? 0 : dazeHeight(monster.kind, flying) + (flying ? hawkHeight(monster, tick) : 0);
+  return { k, kind: monster.kind, nailLeft, hushLeft, hushHigh, barKey: id, right, hit: view.now - monster.hitAt < 160, hp: monster.hp, top: monster.top, stomp, state: monsterState(monster, tick, dazeLeft !== null), ...(clock ? { moveKind: clock.kind, flightMs: clock.flightMs } : {}), flying, dust, pinLeft: pinnedFor?.left ?? null, pinAge: pinnedFor?.age ?? null, dazeLeft, dazeAt: dazeLeft === null ? 0 : tick, dazeHigh, locked: view.me.lockedOn === monster.id };
 };
 
 const sameLook = <T extends object>(a: T | null, b: T | null) => (a === null || b === null ? a === b : sameEntries(a, b));
@@ -2091,15 +2151,31 @@ const FieldMonster = ({ frames, flat, id, dark }: { frames: Frames<FieldView>; f
   const art = useFrame(frames, (view) => monsterLook(flat.k, view, id), sameLook);
   const style = useAnimatedStyle(() => placed(place));
   if (!art) return null;
-  const { dust, pinLeft, pinAge, dazeLeft, dazeAt, dazeHigh, ...still } = art;
+  const { dust, pinLeft, pinAge, dazeLeft, dazeAt, dazeHigh, nailLeft, hushLeft, hushHigh, ...still } = art;
   return (
     <Reanimated.View pointerEvents="none" style={[styles.origin, style]} testID={art.locked ? "plains-monster-locked" : art.state === "buried" ? "plains-monster-buried" : "plains-monster"}>
       <MovingMonsterArt {...still} pale={dark !== null} eyes={dark?.eyes ?? false} motion={place} />
       {dust !== null ? <StompDust cam={flat} at={FOOT} age={dust} front /> : null}
       {pinLeft !== null && pinAge !== null ? <PinMark cam={flat} at={FOOT} left={pinLeft} age={pinAge} /> : null}
       {dazeLeft !== null ? <DazedStars cam={flat} at={FOOT} left={dazeLeft} now={dazeAt} height={dazeHigh} /> : null}
+      {nailLeft !== null ? <NailMark cam={flat} at={FOOT} left={nailLeft} /> : null}
+      {hushLeft !== null ? <HushMark cam={flat} at={FOOT} left={hushLeft} height={hushHigh} /> : null}
+      {MONSTERS[art.kind].chirps ? <FieldChirp frames={frames} flat={flat} id={id} kind={art.kind} /> : null}
     </Reanimated.View>
   );
+};
+
+/** Not chirping: ChirpMarks draws nothing. */
+const NO_CHIRP = { u: -1 };
+
+/** A track cricket's chirp, between leaps (`chirpAge`), through an animated value: a chirp redraws nothing through React. */
+const FieldChirp = ({ frames, flat, id, kind }: { frames: Frames<FieldView>; flat: PlainsCamera; id: number; kind: SeenMonster["kind"] }) => {
+  const chirp = useDrawn(frames, (view) => {
+    const monster = monsterIn(view, id);
+    const age = view && monster ? chirpAge(monster, stepped(view.now, ART_STEP_MS)) : null;
+    return age === null ? NO_CHIRP : { u: age / CHIRP_MS };
+  });
+  return <ChirpMarks cam={flat} at={FOOT} chirp={chirp} height={dazeHeight(kind, false) * 0.75} />;
 };
 
 const fighterIn = (view: FieldView | null, id: string) => (!view ? null : view.me.id === id ? view.me : (othersById(view).get(id) ?? null));
@@ -2181,16 +2257,10 @@ const Effects = ({ cam, view, bagAt }: { cam: PlainsCamera; view: FieldView; bag
             </View>
           );
         }
-        if (e.kind === "stomp") {
-          if (age < 0 || age > STOMP_FX_MS) return null;
-          const share = age / STOMP_FX_MS;
-          const at = cam.project([e.x, 0, e.z]);
-          const w = e.radius * 2 * cam.k * (0.6 + 0.55 * share);
-          const h = w * TILT;
-          return <View key={e.id} style={[styles.stompWave, { left: at.x - w / 2, top: at.y - h / 2, width: w, height: h, borderRadius: w / 2, opacity: 1 - share }]} testID="plains-stomp-wave" />;
-        }
-        if (e.kind === "shot" && e.shot === "fireball") return age < 0 || age > FIREBALL_FLIGHT_MS + FIREBALL_BURST_MS ? null : <FireballShot key={e.id} cam={cam} from={e.from} to={e.to} rise={shotRise(view, e.monster, cam.k)} age={age} burst={e.burst ?? 0} />;
-        if (e.kind === "shot") return e.shot === "arrow" || age < 0 || age > SHOT_MS ? null : <ClawShot key={e.id} cam={cam} to={e.to} rise={shotRise(view, e.monster, cam.k)} age={age} crossed={(e.nth ?? 0) % 2 === 1} third={(e.nth ?? 0) === 2} />;
+        if (e.kind === "stomp") return <StompWave key={e.id} cam={cam} at={e} radius={e.radius} age={age} />;
+        if (e.kind === "shot" && e.shot === "fireball") return age < 0 || age > FIREBALL_FLIGHT_MS + FIREBALL_BURST_MS ? null : <FireballShot key={e.id} cam={cam} from={e.from} to={e.to} rise={shotRise(view, e.monster, cam.k)} age={age} burst={e.burst ?? 0} big={e.heavy === true} />;
+        if (e.kind === "shot") return e.shot === "arrow" || age < 0 || age > SHOT_MS ? null : <ClawShot key={e.id} cam={cam} to={e.to} rise={shotRise(view, e.monster, cam.k)} age={age} crossed={(e.nth ?? 0) % 2 === 1} third={(e.nth ?? 0) === 2} gold={(e.nth ?? 0) === 3} />;
+        if (e.kind === "flare") return age < 0 || age > FLARE_MS ? null : <BurnFlare key={e.id} cam={cam} at={e} rise={FLARE_RISE} age={age} />;
         if (e.kind === "zone") return age < 0 || age > zoneLasts(e.skill, e.lasts) || isGroundZone(e.skill) ? null : <ZoneFx key={e.id} cam={cam} skill={e.skill} at={zoneSpot(view, e)} heading={e.heading} size={e.size} lasts={e.lasts} age={age} />;
         if (e.kind === "levelup") {
           const who = e.fighter === me.id ? me : othersById(view).get(e.fighter);
@@ -2234,6 +2304,7 @@ const Effects = ({ cam, view, bagAt }: { cam: PlainsCamera; view: FieldView; bag
           return (
             <View key={e.id} pointerEvents="none" style={StyleSheet.absoluteFill}>
               {e.rest ? null : <DrinkAura cam={cam} at={who} age={age} potion={e.potion} />}
+              {e.saved ? <SaveBurst cam={cam} at={who} age={age} span={DAMAGE_MS} /> : null}
               <Text style={[styles.heal, { left: at.x - 40, top: at.y - 30 - (age / DAMAGE_MS) * 30, opacity: 1 - age / DAMAGE_MS }]} testID="plains-heal">
                 {`+${e.amount}`}
               </Text>
@@ -2481,7 +2552,6 @@ const MinimapDot = ({ dots, group, id, look, half, testID }: { dots: SharedValue
   return <Reanimated.View style={[look, { left: -half, top: -half }, placedDot]} testID={testID} />;
 };
 
-const STOMP_FX_MS = 400;
 const textShadow = { textShadowColor: colours.textShadow, textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 2 };
 
 const styles = StyleSheet.create({
@@ -2512,6 +2582,7 @@ const styles = StyleSheet.create({
   small: { color: hud.card, fontSize: 11, fontWeight: "800", ...textShadow },
   hpTrack: { flex: 1, height: 8, borderRadius: 4, backgroundColor: colours.track, overflow: "hidden" },
   hpFill: { height: "100%", backgroundColor: colours.hp, borderTopWidth: 2, borderTopColor: colours.hpShine },
+  hpLost: { position: "absolute", top: 0, bottom: 0, backgroundColor: colours.hpLost },
   expTrack: { flex: 1, height: 6, borderRadius: 3, backgroundColor: colours.track, borderWidth: 1, borderColor: tiles.line, overflow: "hidden" },
   expFill: { height: "100%", backgroundColor: colours.exp, borderTopWidth: 1, borderTopColor: colours.expShine },
   bagBox: { position: "absolute" },
@@ -2576,7 +2647,6 @@ const styles = StyleSheet.create({
   signBoard: { position: "absolute", backgroundColor: colours.signBoard, borderWidth: 1.5, borderColor: garden.ink, alignItems: "center", justifyContent: "center", paddingHorizontal: 4 },
   signText: { color: garden.ink, fontWeight: "800" },
   portalText: { paddingHorizontal: 10, paddingVertical: 3, borderRadius: 999, overflow: "hidden", backgroundColor: colours.pill, color: hud.card, fontSize: 11, fontWeight: "700" },
-  stompWave: { position: "absolute", borderWidth: 4, borderColor: colours.stompRing },
   restRing: { position: "absolute", backgroundColor: "transparent" },
   bossBanner: { position: "absolute", alignSelf: "center", backgroundColor: colours.bossBannerBg, borderWidth: 1.5, borderColor: colours.bossBannerRim, borderRadius: 16, paddingHorizontal: 18, paddingVertical: 8 },
   bossBannerText: { color: colours.exp, fontSize: 14, fontWeight: "900", ...textShadow },

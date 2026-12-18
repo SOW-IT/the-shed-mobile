@@ -14,6 +14,7 @@ import { mkdirSync, readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
+import { freshGamesEachLoad } from "../../lib/freshGames.mjs";
 
 /** Each player's stones (shared/cafeStones.ts STONES_EACH). */
 const STONES_EACH = 21;
@@ -174,6 +175,8 @@ try {
   for (const [name, viewport] of SIZES) {
     const page = await browser.newPage({ ...PINNED, viewport, reducedMotion: "reduce" });
     page.setDefaultTimeout(TIMEOUT_MS);
+    // Each goto to the Café opens its picker, not the game left a step ago.
+    await freshGamesEachLoad(page);
     await signIn(page);
     const { id, shows, expect, says, whole, tap, open, down } = helpers(page);
     const big = async (what, testId) => {
@@ -226,6 +229,8 @@ try {
 
   const page = await browser.newPage({ ...PINNED, viewport: { width: 390, height: 844 }, reducedMotion: "no-preference" });
   page.setDefaultTimeout(TIMEOUT_MS);
+  // Each goto to the Café opens its picker, not the game left a step ago.
+  await freshGamesEachLoad(page);
   await signIn(page);
   const { id, shows, expect, says, label, labelled, centre, tap, marks, open, down } = helpers(page);
 
@@ -332,6 +337,8 @@ try {
 
   const phone = await (await browser.newContext({ ...PINNED, viewport: { width: 390, height: 844 }, hasTouch: true, reducedMotion: "reduce" })).newPage();
   phone.setDefaultTimeout(TIMEOUT_MS);
+  // Each goto to the Café opens its picker, not the game left a step ago.
+  await freshGamesEachLoad(phone);
   // A touch browser on a Mac looks like an iPad, which the web page sends on to the app once a session (src/app/+html.tsx).
   await phone.addInitScript(() => sessionStorage.setItem("shedAppBounce", "1"));
   await signIn(phone);

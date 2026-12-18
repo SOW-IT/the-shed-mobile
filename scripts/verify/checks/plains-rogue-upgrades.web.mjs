@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // The Rogue's six upgrades, cast in The Plains 1 (docs/plains/DESIGN.md
 // "Plan: upgrades"; shared/plainsRogueUpgrades.test.ts has the rules). Two
-// seeded Rogues, each at rank 3 of what they took:
+// seeded Rogues, each at rank 2 of what they took:
 //  - Triple Stab: holding shows the lunge's aim, letting go lunges ahead.
 //  - Shadow Step: the Rogue sidesteps and their dagger glows, primed.
 //  - Blade Storm: the spin is drawn all round the Rogue.
@@ -24,9 +24,9 @@ const OUT = arg("out") ?? "check-plains-rogue-upgrades";
 const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
 const TIMEOUT_MS = 60_000;
 const WIDE = { width: 900, height: 430 };
-// Rank 3 (JOB_SKILL_TABLE in shared/plainsJobs.ts): Blade Storm's circle and Dagger Volley's reach.
-const STORM_UNITS = 3.21;
-const VOLLEY_UNITS = 4.72;
+// Rank 2 (JOB_SKILL_TABLE in shared/plainsJobs.ts): Blade Storm's circle and Dagger Volley's reach.
+const STORM_UNITS = 3.27;
+const VOLLEY_UNITS = 4.83;
 // Smoke Bomb's cloud radius (SMOKE_RADIUS in shared/plains.ts).
 const SMOKE_UNITS = 1.6;
 
@@ -75,13 +75,13 @@ const signIn = async (who) => {
   return page;
 };
 const labelOf = (page, skill) => page.getByTestId(`plains-skill-row-${skill}`).getAttribute("aria-label");
-/** The Skills window: `taken` are at rank 3, `closed` weren't chosen. */
+/** The Skills window: `taken` are at rank 2, `closed` weren't chosen. */
 const readTree = async (page, who, taken, closed) => {
   await page.getByTestId("world-title").click();
   await page.getByTestId("world-menu").waitFor();
   await page.getByTestId("world-menu-skills").click();
   await page.getByTestId("plains-skill-board").waitFor();
-  for (const skill of taken) await expect(page, `${who}'s ${skill} is at rank 3 (got "${await labelOf(page, skill)}")`, /rank 3 of 10/.test((await labelOf(page, skill)) ?? ""));
+  for (const skill of taken) await expect(page, `${who}'s ${skill} is at rank 2 (got "${await labelOf(page, skill)}")`, /rank 2 of 5/.test((await labelOf(page, skill)) ?? ""));
   for (const skill of closed) await expect(page, `${who}'s ${skill} is marked not chosen (got "${await labelOf(page, skill)}")`, /not chosen/.test((await labelOf(page, skill)) ?? ""));
   await page.getByTestId(`plains-skill-row-${taken[0]}`).click();
   await page.getByTestId("plains-skill-detail").waitFor();
@@ -114,8 +114,8 @@ const walkEast = async (page) => {
 const LANE_AHEAD = 2;
 const LANE_SIDE = 0.9;
 const LUNGE_TRIES = 3;
-// Triple Stab's cooldown is at most about 5.6 s (SKILLS.triplestab in shared/plainsJobs.ts), plus a little.
-const TRIPLE_STAB_COOLDOWN_MS = 6000;
+// Triple Stab's cooldown at rank 2 is 6.4 s (jobCooldownOf in shared/plainsJobs.ts), plus a little.
+const TRIPLE_STAB_COOLDOWN_MS = 6800;
 /** Steps the Rogue up until no monster stands in the lane just east, and faces east again. Returns whether it cleared. */
 const laneBlocked = (page) => page.evaluate(({ ahead, side }) => window.seen.monsters.some((m) => m.x - window.seen.me.x >= -0.2 && m.x - window.seen.me.x <= ahead && Math.abs(m.z - window.seen.me.z) <= side), { ahead: LANE_AHEAD, side: LANE_SIDE });
 const clearLane = async (page) => {

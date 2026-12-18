@@ -3,6 +3,7 @@ import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from "
 
 import { isStaleReleaseError, RELOAD_NEEDED_TEXT } from "@/lib/appErrorKinds";
 import { reportError, staleReload } from "@/lib/errorReporting";
+import { screenFailed } from "@/lib/restartHold";
 import { useAppTheme } from "../theme";
 
 export class ErrorBoundary extends Component<
@@ -12,6 +13,8 @@ export class ErrorBoundary extends Component<
   override state = { error: null as Error | null, reloading: false };
 
   static getDerivedStateFromError(error: Error) {
+    // Before the screens under it close: a game closed by this keeps what it last drew (useKeepGame).
+    screenFailed();
     return { error, reloading: isStaleReleaseError(error) && staleReload.canReload() };
   }
 

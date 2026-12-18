@@ -1,6 +1,6 @@
 import { castLasts, HEAVY_HIT_MS, HEAVY_MS, hitAtMs, swingMs, ultimateHaste } from "../../../shared/plains";
 import { GALE, RAGE, type UltimateId } from "../../../shared/plainsUltimates";
-import { chargeGrowth, isHeldSwing, isJobSkillId, isLungeStab, isRollSkill, isRushSkill, jobSkillRow, type CastSkill, type Job } from "../../../shared/plainsJobs";
+import { chargeGrowth, isHeldSwing, isJobSkillId, isLungeStab, isPierceSkill, isRollSkill, isRushSkill, isTripleArrow, jobSkillRow, type CastSkill, type Job } from "../../../shared/plainsJobs";
 
 export type Pose = { hand: [number, number]; angle: number; lean: number; lunge: number };
 export type BowDraw = { raise: number; draw: number; nocked: boolean; sky: boolean };
@@ -170,7 +170,7 @@ const castMotion = (skill: CastSkill, at: number, now: number, lunged: number | 
   const row = jobSkillRow(skill);
   const hits = row.hitsAtMs ?? [];
   if (isHeldSwing(skill)) return { kind: "swing", at, ms: row.lastsMs, hitShare: hits[0] / row.lastsMs, big: true, stomp: true };
-  if (skill === "doubleshot" || skill === "tripleshot" || skill === "piercingarrow") return { kind: "bow", bow: bowDraw(age, row.lastsMs, hits) };
+  if (skill === "doubleshot" || isTripleArrow(skill) || isPierceSkill(skill)) return { kind: "bow", bow: bowDraw(age, row.lastsMs, hits) };
   if (isRollSkill(skill)) return { kind: "bow", bow: bowDraw(age, row.lastsMs, hits), roll: rollOf(age, row.lastsMs, hits[0]) };
   if (skill === "twinclaw" || skill === "tripleclaw" || skill === "fireball") return { kind: "pose", pose: keyed(age, keysOf("staff", row.lastsMs, hits, () => staffKeys(row.lastsMs, hits))) };
   const moveMs = lunged ?? row.moveMs ?? 0;
@@ -197,7 +197,7 @@ export const motionOf = (fighter: Moving, now: number): Motion => {
     const raised = ease(clamp01((now - fighter.charging) / BOW_RAISE_MS));
     return { kind: "bow", bow: { raise: raised, draw: raised, nocked: true, sky: false } };
   }
-  if (fighter.charging !== null && fighter.charging !== undefined && (fighter.charged === "arrowrain" || fighter.charged === "arrowstorm" || fighter.charged === "fallingstar")) {
+  if (fighter.charging !== null && fighter.charging !== undefined && (fighter.charged === "arrowrain" || fighter.charged === "arrowstorm" || fighter.charged === "stormwall" || fighter.charged === "fallingstar" || fighter.charged === "starfall")) {
     const share = chargeGrowth(fighter.charged, now - fighter.charging);
     return { kind: "bow", bow: { raise: ease(clamp01((now - fighter.charging) / BOW_RAISE_MS)), draw: share, nocked: true, sky: true } };
   }

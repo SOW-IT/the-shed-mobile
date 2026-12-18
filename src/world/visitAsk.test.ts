@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import type { Id } from "../../convex/_generated/dataModel";
-import { nextExpiry, settleWatched, visitButton, visitStateOf, type Visits } from "./visitAsk";
+import { nextExpiry, notTakenUpNote, settleWatched, visitButton, visitStateOf, type Visits } from "./visitAsk";
 
 const AGAIN = 10 * 60_000;
 const INVITE = "invite1" as Id<"worldInvites">;
@@ -49,8 +49,8 @@ describe("watching a request this phone sent", () => {
   });
 
   test("Not now, or running out unanswered: the asker is told", () => {
-    expect(settleWatched(watched, { invited: [], asked: [ask({ declined: true })] }, 2000)).toEqual({ kept: [], notTakenUp: ["Anna Lee"] });
-    expect(settleWatched(watched, { invited: [], asked: [ask()] }, 1000 + 120_000)).toEqual({ kept: [], notTakenUp: ["Anna Lee"] });
+    expect(settleWatched(watched, { invited: [], asked: [ask({ declined: true })] }, 2000)).toEqual({ kept: [], notTakenUp: [{ name: "Anna Lee", declined: true }] });
+    expect(settleWatched(watched, { invited: [], asked: [ask()] }, 1000 + 120_000)).toEqual({ kept: [], notTakenUp: [{ name: "Anna Lee", declined: false }] });
   });
 
   test("a newer request to the same person isn't the one being watched", () => {
@@ -63,4 +63,10 @@ describe("watching a request this phone sent", () => {
     expect(nextExpiry(watched, undefined)).toBeNull();
     expect(nextExpiry([], visits)).toBeNull();
   });
+});
+
+test("the asker reads Not now and a run-out ask differently", () => {
+  const short = (name: string) => name.split(" ")[0];
+  expect(notTakenUpNote({ name: "Anna Lee", declined: true }, short)).toBe("Anna said not now.");
+  expect(notTakenUpNote({ name: "Anna Lee", declined: false }, short)).toBe("Anna didn't answer in time.");
 });

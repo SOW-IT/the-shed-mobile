@@ -2,14 +2,14 @@
   {
     "role": "button",
     "label": "Back to the games",
-    "routes": ["/games/shooter", "/games/runner", "/games/glider", "/games/runner?preview=double", "/games/runner?preview=tall", "/games/runner?preview=wide", "/games/runner?preview=hang", "/games/glider?preview=dive", "/games/glider?preview=launch", "/games/glider?preview=high", "/games/glider?preview=world", "/games/glider?preview=world3", "/games/glider?preview=world6", "/games/glider?preview=night", "/games/slicer", "/games/slicer?preview=start", "/games/slicer?preview=midwave", "/games/slicer?preview=combo", "/games/slicer?preview=hazard", "/games/slicer?preview=late", "/games/slicer?preview=over"],
-    "reason": "TODO: these games scale their whole frame, bar included, to fit the screen, so the back button's 44pt box shrinks with it on a phone. Lay the bar out outside the scaled frame."
+    "routes": ["/games/runner", "/games/glider", "/games/runner?preview=double", "/games/runner?preview=tall", "/games/runner?preview=wide", "/games/runner?preview=hang", "/games/glider?preview=dive", "/games/glider?preview=launch", "/games/glider?preview=high", "/games/glider?preview=world", "/games/glider?preview=world3", "/games/glider?preview=world6", "/games/glider?preview=night", "/games/slicer", "/games/slicer?preview=start", "/games/slicer?preview=midwave", "/games/slicer?preview=combo", "/games/slicer?preview=hazard", "/games/slicer?preview=late", "/games/slicer?preview=over"],
+    "reason": "A sideways game in an upright browser window with no touch (the sweep's 390x844) isn't turned, so its frame, bar included, scales to about half and the bar's touch boxes can only grow to the bar's padding: 27pt in Mystic Man, 41pt in Slicer. Phones always show these games turned, at 44pt (#1008). Lay the bar out outside the scaled frame to fix it here too."
   },
   {
     "role": "button",
     "label": "Open the leaderboard",
-    "routes": ["/games/shooter", "/games/runner", "/games/glider", "/games/runner?preview=double", "/games/runner?preview=tall", "/games/runner?preview=wide", "/games/runner?preview=hang", "/games/glider?preview=dive", "/games/glider?preview=launch", "/games/glider?preview=high", "/games/glider?preview=world", "/games/glider?preview=world3", "/games/glider?preview=world6", "/games/glider?preview=night", "/games/slicer", "/games/slicer?preview=start", "/games/slicer?preview=midwave", "/games/slicer?preview=combo", "/games/slicer?preview=hazard", "/games/slicer?preview=late", "/games/slicer?preview=over"],
-    "reason": "TODO: the trophy sits in the same bar as Back to the games, scaled with the game's whole frame to fit the screen, so its 44pt box shrinks the same way. Lay the bar out outside the scaled frame."
+    "routes": ["/games/runner", "/games/glider", "/games/runner?preview=double", "/games/runner?preview=tall", "/games/runner?preview=wide", "/games/runner?preview=hang", "/games/glider?preview=dive", "/games/glider?preview=launch", "/games/glider?preview=high", "/games/glider?preview=world", "/games/glider?preview=world3", "/games/glider?preview=world6", "/games/glider?preview=night", "/games/slicer", "/games/slicer?preview=start", "/games/slicer?preview=midwave", "/games/slicer?preview=combo", "/games/slicer?preview=hazard", "/games/slicer?preview=late", "/games/slicer?preview=over"],
+    "reason": "The trophy shares the bar with Back to the games: the same upright-window scaling as above (#1008)."
   },
   {
     "pattern": "^character-(mine|sij|original)$",
@@ -21,17 +21,14 @@
     "reason": "Reversi's 64 squares can't each be 44pt on a phone (27pt on an iPhone SE). The board is one touch surface: a finger aims with a ghost disc and the discs it would turn, and the move is placed on lift, as in Five in a Row."
   },
   {
-    "pattern": "^(games-open-leaderboard|cafe-local-name-[ab])$",
-    "reason": "TODO: the games menu's Leaderboard button (36pt, 30pt in the World's arcade) and the Cafe's player names (18pt)."
+    "label": "world-chat-line",
+    "reason": "A chat log line is one line of text (19pt) that opens its speaker's profile, like a link in running text. The log stays compact; the same profile opens from the speaker in the World and from People."
   },
   {
-    "pattern": "^world-",
-    "reason": "TODO: the World's controls (ping, coins, emotes, chat, character editor, people, arcade) are 30-38pt. The World is a game canvas with its own layout; size them in a World pass."
-  },
-  {
-    "role": "button",
-    "pattern": "^(Poke .+|Show more)$",
-    "reason": "TODO: the World people list's Poke and Show more pills are 30pt tall."
+    "role": "slider",
+    "label": "world-editor-zoom",
+    "routes": ["/world?sheet=character"],
+    "reason": "The character editor's zoom is a slider dragged along its 160-175pt length; it is 34pt wide so it covers less of the preview, which zooms by pinch, wheel and keys as well."
   },
   {
     "role": "button",

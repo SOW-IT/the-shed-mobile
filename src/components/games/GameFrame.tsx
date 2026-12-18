@@ -2,7 +2,11 @@ import { Btn, hapticSelect } from "@/components/ui";
 import { SharpScrollView } from "@/components/ui/SharpScrollView";
 import { useOffline } from "@/hooks/useOffline";
 import { useRestartHold } from "@/hooks/useRestartHold";
-import { useAccountEmail, useBests, recordRun } from "@/lib/games/gameStorage";
+import { useAccountEmail, useBests, useGamePlayer, recordRun } from "@/lib/games/gameStorage";
+import { fitsShape, runIsFor } from "@/lib/games/keptGame";
+import { dropKept, readKept } from "@/lib/games/keptGameStore";
+import { useKeepGame } from "./useKeptGame";
+import { UpdateWaitingNote } from "./UpdateWaitingNote";
 import { OnlineBanner } from "./OnlineBanner";
 import { FocusedStatusBar, useScreenInFront } from "./FocusedStatusBar";
 import { CoinGain } from "./CoinGain";
@@ -22,7 +26,7 @@ import { fixedColours, fonts, radius, spacing, typography } from "@/theme";
 import { worldColours } from "@/worldColours";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useConvexAuth } from "convex/react";
-import { ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   GestureResponderHandlers,
   LayoutChangeEvent,
@@ -41,6 +45,12 @@ const g = fixedColours.games;
 const SHORT_STAGE = 440;
 const NO_REACH = { left: 0, top: 0, right: 0, bottom: 0 };
 const ACTIONS_WIDTH = 200;
+/** The bar's round buttons, and the most their touch box grows to: as far as the bar's padding, clear of the stage and the title. */
+const BAR_BUTTON = 36;
+const BAR_TARGET_MAX = BAR_BUTTON + spacing.sm * 2;
+const MIN_TARGET = 44;
+/** The most a bar button reaches on native, box and hitSlop together: 44 + 2 × 6. */
+const BAR_REACH = MIN_TARGET + 6 * 2;
 const MIN_TEXT_COLUMN = 180;
 const CARD_EDGE = 1;
 const WIDE_MIN_WIDTH =
@@ -66,8 +76,28 @@ type Run = { over: boolean; score: number; time: number };
  * it's over. Saves the score on the device when a run ends. The run pauses
  * when the app stops being in front, unless `waits`: a game where nothing
  * moves until the player does has nothing to pause.
+ *
+ * With `fresh` (a new run's state, to check a kept one against), a run in
+ * progress is kept on the phone (useKeepGame): after an update's restart, or
+ * iOS closing the app, the game opens on it again, paused.
  */
-export const useGameSession = <S extends Run>(game: GameId, { waits = false }: { waits?: boolean } = {}) => {
+export const useGameSession = <S extends Run>(
+  game: GameId,
+  {
+    waits = false,
+    fresh,
+    carryOn,
+  }: {
+    waits?: boolean;
+    fresh?: () => S;
+    /**
+     * A run kept on the phone, made ready to carry on: what the game holds
+     * outside the run (a clock, its simulation) set from it, and anything
+     * held down when it was kept (a finger, a key) let go.
+     */
+    carryOn?: (kept: S) => S;
+  } = {}
+) => {
   const [run, setRun] = useState<S | null>(null);
   const [bestAtStart, setBestAtStart] = useState(0);
   const best = useBests()[game];
@@ -82,9 +112,9 @@ export const useGameSession = <S extends Run>(game: GameId, { waits = false }: {
   const [practising, setPractising] = useState(false);
   const phase: Phase = run === null ? "ready" : run.over ? "over" : "playing";
   if (best > bestAtStart && (phase === "playing" || (phase === "over" && run !== null && best > run.score))) setBestAtStart(best);
-  // An update waiting to install restarts the app when it comes back from
-  // the background; never in the middle of a run.
-  useRestartHold(phase === "playing");
+  // An update waiting to install restarts the app when it's free; never
+  // while a game is open, from its start card to its game-over card.
+  useRestartHold(true, { game: true });
 
   useEffect(() => {
     if (!run?.over || recorded.current === generation.current) return;
@@ -118,6 +148,38 @@ export const useGameSession = <S extends Run>(game: GameId, { waits = false }: {
     [best]
   );
   const restart = useCallback(() => setRun(null), []);
+
+  // The run kept on the phone, while there's one to lose. Practice runs (the
+  // test builds' autoplay and previews) aren't kept.
+  const keeps = fresh !== undefined;
+  // A run carried on stays its player's while the account is still loading
+  // (offline at start): it isn't kept again as nobody's.
+  const [restoredOwner, setRestoredOwner] = useState<string | null>(null);
+  useKeepGame(game, keeps && phase === "playing" && !practising ? run : null, account ?? restoredOwner);
+  // A kept run carries on, paused, once it's known whose it is.
+  const player = useGamePlayer();
+  const restoreTried = useRef(false);
+  const freshRun = useLatest(fresh);
+  const carryOnRun = useLatest(carryOn);
+  useEffect(() => {
+    const makeFresh = freshRun.current;
+    if (!makeFresh || restoreTried.current || player === "waiting") return;
+    restoreTried.current = true;
+    if (run !== null) return;
+    const kept = readKept(game);
+    if (!kept) return;
+    const state = kept.state as S;
+    // Someone else's run (a shared phone) isn't carried on, and there's room for one.
+    if (!runIsFor(kept.owner, player) || !fitsShape(state, makeFresh()) || state.over) {
+      dropKept(game);
+      return;
+    }
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the run comes from the phone's storage, once the account it belongs to is known
+    setRestoredOwner(kept.owner);
+    begin(carryOnRun.current ? carryOnRun.current(state) : state);
+    setPause({ on: true, away: true });
+  }, [player, run, game, begin, freshRun, carryOnRun]);
+
   const canRestartByKey = useCallback(() => Date.now() - overAt.current > RESTART_LOCK_MS, []);
   const askToLeave = useCallback(() => setPause({ on: true, away: false }), []);
   const keepPlaying = useCallback(() => setPause((current) => ({ ...current, on: false })), []);
@@ -171,14 +233,56 @@ const useStage = () => {
 };
 
 
-const Stat = ({ label, value, ink }: { label: string; value: number; ink: string }) => (
-  <View style={styles.stat}>
-    <Text style={[styles.statLabel, { color: ink }]}>{label}</Text>
-    <Text style={[styles.statValue, { color: ink }]} testID={`game-${label.toLowerCase()}`}>
-      {value.toLocaleString()}
-    </Text>
-  </View>
-);
+// The score bar's parts are memoized: the game around them redraws every
+// frame, and without it both buttons and both numbers (toLocaleString is
+// slow) were drawn again each time.
+const Stat = memo(function Stat({ label, value, ink }: { label: string; value: number; ink: string }) {
+  return (
+    <View style={styles.stat}>
+      <Text style={[styles.statLabel, { color: ink }]}>{label}</Text>
+      <Text style={[styles.statValue, { color: ink }]} testID={`game-${label.toLowerCase()}`}>
+        {value.toLocaleString()}
+      </Text>
+    </View>
+  );
+});
+
+/** A round button in the score bar. `onPress` should keep its identity between frames (useEvent). */
+const BarButton = memo(function BarButton({
+  onPress,
+  label,
+  icon,
+  size,
+  testID,
+  target,
+}: {
+  onPress: () => void;
+  label: string;
+  icon: "chevron-back" | "trophy";
+  size: number;
+  testID?: string;
+  /** The touch box's side, in the bar's own units: at least 44pt on screen (see barTarget). */
+  target: number;
+}) {
+  // The margins keep the bar's layout as it was. On native hitSlop adds to the box, so it shrinks as the box
+  // grows: the reach stays inside the bar's padding (56pt at most, as before).
+  const box = { width: target, height: target, margin: -(target - BAR_BUTTON) / 2 };
+  return (
+    <Pressable onPress={onPress} hitSlop={Math.max(0, (BAR_REACH - target) / 2)} accessibilityRole="button" accessibilityLabel={label} testID={testID} style={[styles.backTarget, box]}>
+      {({ pressed }) => (
+        <View style={[styles.back, pressed && { opacity: 0.6 }]}>
+          <Ionicons name={icon} size={size} color={g.text} />
+        </View>
+      )}
+    </Pressable>
+  );
+});
+
+/** A handler that keeps its identity, and always calls the latest `handler` (for memoized children). */
+const useEvent = <A extends unknown[]>(handler: (...args: A) => void) => {
+  const latest = useLatest(handler);
+  return useCallback((...args: A) => latest.current(...args), [latest]);
+};
 
 /**
  * A game's screen: the score bar, the stage that takes touches, the board,
@@ -248,12 +352,11 @@ export const GameFrame = ({
   // The leaderboard over the game, from the trophy at the top. A run pauses
   // under it and asks to Continue when it closes, so nothing happens unseen.
   const peek = useBoardPeek();
-  const openBoard = peek
-    ? () => {
-        session.pauseRun();
-        peek.open();
-      }
-    : null;
+  const onOpenBoard = useEvent(() => {
+    if (!peek) return;
+    session.pauseRun();
+    peek.open();
+  });
   const { phase, result, best, askToLeave, keepPlaying } = session;
   const playing = phase === "playing" && !savesRun;
   const onPlayingChange = guard?.onPlayingChange;
@@ -280,7 +383,7 @@ export const GameFrame = ({
     setSwitchTo(null);
     peek.playOther(switchTo);
   };
-  const back = () => (needsLeaveConfirm(phase) && !savesRun ? askToLeave() : onExit());
+  const onBack = useEvent(() => (needsLeaveConfirm(phase) && !savesRun ? askToLeave() : onExit()));
   const stay = () => {
     setSwitchTo(null);
     keepPlaying();
@@ -305,6 +408,9 @@ export const GameFrame = ({
   const area = room && chrome && shown ? fitPlayArea(room, shown, chrome.height) : null;
   const scale = area?.scale ?? 1;
   const measured = area !== null;
+  // The bar is scaled with the board, so on a small phone its buttons' 44pt boxes come out at 39 to 42.
+  // Each box grows by the scale (up to the bar's padding), so it's 44pt on screen again; the visible circle stays put.
+  const barTarget = Math.min(BAR_TARGET_MAX, Math.max(MIN_TARGET, scale > 0 ? MIN_TARGET / scale : MIN_TARGET));
   useEffect(() => {
     if (measured) onScale?.(scale);
   }, [measured, scale, onScale]);
@@ -383,19 +489,7 @@ export const GameFrame = ({
       <FocusedStatusBar hidden={phase === "playing"} style={phase === "over" ? "light" : statusBar} animated />
       <View onLayout={onChromeLayout}>
       <View style={styles.bar}>
-        <Pressable
-          onPress={back}
-          hitSlop={6}
-          accessibilityRole="button"
-          accessibilityLabel="Back to the games"
-          style={styles.backTarget}
-        >
-          {({ pressed }) => (
-            <View style={[styles.back, pressed && { opacity: 0.6 }]}>
-              <Ionicons name="chevron-back" size={24} color={g.text} />
-            </View>
-          )}
-        </Pressable>
+        <BarButton onPress={onBack} label="Back to the games" icon="chevron-back" size={24} target={barTarget} />
         <View style={styles.titleRow}>
           <Text style={[styles.title, { color: ink }]} numberOfLines={1}>
             {info.title}
@@ -404,22 +498,7 @@ export const GameFrame = ({
         </View>
         <Stat label="Score" value={score} ink={ink} />
         <Stat label="Best" value={result?.practice ? best : Math.max(best, result?.score ?? 0)} ink={ink} />
-        {openBoard ? (
-          <Pressable
-            onPress={openBoard}
-            hitSlop={6}
-            accessibilityRole="button"
-            accessibilityLabel="Open the leaderboard"
-            testID="game-leaderboard"
-            style={styles.backTarget}
-          >
-            {({ pressed }) => (
-              <View style={[styles.back, pressed && { opacity: 0.6 }]}>
-                <Ionicons name="trophy" size={19} color={g.text} />
-              </View>
-            )}
-          </Pressable>
-        ) : null}
+        {peek ? <BarButton onPress={onOpenBoard} label="Open the leaderboard" icon="trophy" size={19} testID="game-leaderboard" target={barTarget} /> : null}
       </View>
       {underBar}
       </View>
@@ -473,6 +552,7 @@ export const GameFrame = ({
       </View>
       </View>
       <OnlineBanner />
+      <UpdateWaitingNote />
       {/* A sheet is drawn over every screen, so not while a link has opened one on top of the game. */}
       <LeaveGameDialog visible={session.paused && screenInFront && !peek?.view} away={session.pausedAway} onLeave={leave} onContinue={stay} inline={!!insets} />
       {peek?.view ? (
@@ -540,13 +620,13 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.sm,
   },
   // react-native-web ignores hitSlop, so the 36pt circle sits in a
-  // transparent 44pt box; the margins keep the bar's layout as it was.
-  // Native's reach is unchanged: 44 + 2 × 6 = 36 + 2 × 10.
-  backTarget: { width: 44, height: 44, margin: -4, alignItems: "center", justifyContent: "center" },
+  // transparent box, at least 44pt on screen (BarButton's target); the margins
+  // keep the bar's layout as it was.
+  backTarget: { alignItems: "center", justifyContent: "center" },
   back: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: BAR_BUTTON,
+    height: BAR_BUTTON,
+    borderRadius: BAR_BUTTON / 2,
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: g.panel,

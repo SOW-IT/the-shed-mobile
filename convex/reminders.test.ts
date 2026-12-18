@@ -186,6 +186,21 @@ describe("reimbursement reminders", () => {
     expect(await remindedPeople(t)).toEqual([]);
   });
 
+  test("a declined request is never reminded, though it stays unpaid", async () => {
+    const t = await setup();
+    const id = await submitRequest(t);
+    await approve(t, id, [[HENRY, "hod"]]);
+    await asUser(t, BELLA).mutation(api.requests.decline, { requestId: id, step: "budgetManager", reason: "No budget" });
+    await clearOutbox(t);
+
+    for (const day of [1.1, 4.2, 11.3]) {
+      atDay(day);
+      await run(t);
+    }
+    expect(await remindedPeople(t)).toEqual([]);
+    expect(await reminderCount(t, id)).toBe(0);
+  });
+
   test("nobody is reminded about payment when the year has no Finance Head", async () => {
     const t = await setup();
     const id = await submitRequest(t);

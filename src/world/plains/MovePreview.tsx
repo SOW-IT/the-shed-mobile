@@ -1,16 +1,18 @@
 import { memo } from "react";
 import { StyleSheet, View } from "react-native";
 import { gearSeen } from "@shared/plainsGear";
-import { chargeGrowth, jobRadius, type Job } from "@shared/plainsJobs";
+import { chargeGrowth, isHavenSkill, jobRadius, type Job } from "@shared/plainsJobs";
 import { PinMark, StarAim } from "./ArcherFx";
+import { HushMark, NailMark, StarfallAim, StompWave, StormWallAim } from "./ArcherLayer3Fx";
 import { ClawShot, CritSpark, FireballShot, RainCharge, SHOT_MS, ZoneFx } from "./ClassFx";
 import { FIREBALL_BURST_MS, FIREBALL_FLIGHT_MS, isGroundZone, zoneLasts } from "./fieldEffects";
 import { artClock } from "./artClock";
 import { FighterArt } from "./FighterArt";
 import { FlyingArrow } from "./FlyingArrow";
 import { SanctuaryAim } from "./MageFx";
+import { BurnFlare, FLARE_MS } from "./MageLayer3Fx";
 import { MonsterArt } from "./MonsterArt";
-import { PREVIEW_FOCUS, PREVIEW_HEIGHT, PREVIEW_K, PREVIEW_WIDTH, previewFrame, STAND_IN_LOOK, type MoveId } from "./moveTimeline";
+import { PREVIEW_FOCUS, PREVIEW_HEIGHT, PREVIEW_K, PREVIEW_WALL_LENGTH, PREVIEW_WIDTH, previewFrame, STAND_IN_LOOK, type MoveId } from "./moveTimeline";
 import { MONSTER_ART } from "./plainsArt";
 import { depthOf, fixedCamera, TILT } from "./plainsCamera";
 import { weaponLook } from "./gearLook";
@@ -48,6 +50,13 @@ export const MovePreview = memo(function MovePreview({ job, move, t }: { job: Jo
         ) : null
       )}
       {effects.map((e) =>
+        e.kind === "stomp" ? (
+          <View key={`w${e.id}`} pointerEvents="none" style={[styles.origin, { zIndex: GROUND_DEPTH }]}>
+            <StompWave cam={FLAT} at={e} radius={e.radius} age={t - e.at} />
+          </View>
+        ) : null
+      )}
+      {effects.map((e) =>
         e.kind === "zone" && isGroundZone(e.skill) && t - e.at <= zoneLasts(e.skill, e.lasts) ? (
           <View key={`g${e.id}`} pointerEvents="none" style={[styles.origin, { zIndex: GROUND_DEPTH }]}>
             <ZoneFx cam={FLAT} skill={e.skill} at={e} heading={e.heading} size={e.size} lasts={e.lasts} age={t - e.at} />
@@ -56,10 +65,14 @@ export const MovePreview = memo(function MovePreview({ job, move, t }: { job: Jo
       )}
       {charging !== null && aim !== null ? (
         <View pointerEvents="none" style={[styles.origin, { zIndex: GROUND_DEPTH }]}>
-          {charged === "sanctuary" ? (
-            <SanctuaryAim cam={FLAT} at={aim} radius={jobRadius("sanctuary", 1)} now={t} />
+          {charged !== null && isHavenSkill(charged) ? (
+            <SanctuaryAim cam={FLAT} at={aim} radius={jobRadius(charged, 1)} now={t} />
           ) : charged === "fallingstar" ? (
             <StarAim cam={FLAT} at={aim} radius={jobRadius("fallingstar", 1)} now={t} />
+          ) : charged === "starfall" ? (
+            <StarfallAim cam={FLAT} from={fighter} at={aim} radius={jobRadius("starfall", 1)} now={t} />
+          ) : charged === "stormwall" ? (
+            <StormWallAim cam={FLAT} from={fighter} at={aim} length={PREVIEW_WALL_LENGTH} now={t} />
           ) : charged === "arrowrain" || charged === "arrowstorm" ? (
             <RainCharge cam={FLAT} at={aim} radius={jobRadius(charged, 1)} share={chargeGrowth(charged, t - charging)} now={t} />
           ) : null}
@@ -73,6 +86,8 @@ export const MovePreview = memo(function MovePreview({ job, move, t }: { job: Jo
             <MonsterArt k={PREVIEW_K} kind={SNAIL} right={snail.right} hit={t - snail.hitAt < HIT_FLASH_MS} lift={0} glide={0} hp={1} ring={null} stomp={null} bare />
             {snail.pin ? <PinMark cam={FLAT} at={FOOT} left={snail.pin.left} age={snail.pin.age} /> : null}
             {snail.daze !== null ? <DazedStars cam={FLAT} at={FOOT} left={snail.daze} now={t} height={DAZE_HEIGHT} /> : null}
+            {snail.nail !== null ? <NailMark cam={FLAT} at={FOOT} left={snail.nail} /> : null}
+            {snail.hush !== null ? <HushMark cam={FLAT} at={FOOT} left={snail.hush} height={DAZE_HEIGHT} /> : null}
           </View>
         );
       })}
@@ -81,14 +96,15 @@ export const MovePreview = memo(function MovePreview({ job, move, t }: { job: Jo
       </View>
       {effects.map((e) =>
         e.kind === "shot" && e.shot === "arrow" && t >= e.at && t - e.at <= SHOT_MS ? (
-          <FlyingArrow key={`a${e.id}`} cam={FLAT} from={e.from} to={e.to} rise={SNAIL_RISE} age={t - e.at} look={STAND_IN_LOOK} size={size} kneel={e.rolled ? ROLL_KNEEL : 0} heavy={e.heavy === true} />
+          <FlyingArrow key={`a${e.id}`} cam={FLAT} from={e.from} to={e.to} rise={SNAIL_RISE} age={t - e.at} look={STAND_IN_LOOK} size={size} kneel={e.rolled ? ROLL_KNEEL : 0} heavy={e.heavy === true} gold={e.gold === true} />
         ) : null
       )}
       <View pointerEvents="none" style={[styles.origin, { zIndex: TOP_DEPTH }]}>
         {effects.map((e) => {
           const age = t - e.at;
-          if (e.kind === "shot" && e.shot === "fireball" && age <= FIREBALL_FLIGHT_MS + FIREBALL_BURST_MS) return <FireballShot key={`f${e.id}`} cam={FLAT} from={e.from} to={e.to} rise={SNAIL_RISE} age={age} burst={e.burst ?? 0} />;
-          if (e.kind === "shot" && e.shot === "claw" && age <= SHOT_MS) return <ClawShot key={`c${e.id}`} cam={FLAT} to={e.to} rise={SNAIL_RISE} age={age} crossed={(e.nth ?? 0) % 2 === 1} third={(e.nth ?? 0) === 2} />;
+          if (e.kind === "shot" && e.shot === "fireball" && age <= FIREBALL_FLIGHT_MS + FIREBALL_BURST_MS) return <FireballShot key={`f${e.id}`} cam={FLAT} from={e.from} to={e.to} rise={SNAIL_RISE} age={age} burst={e.burst ?? 0} big={e.heavy === true} />;
+          if (e.kind === "shot" && e.shot === "claw" && age <= SHOT_MS) return <ClawShot key={`c${e.id}`} cam={FLAT} to={e.to} rise={SNAIL_RISE} age={age} crossed={(e.nth ?? 0) % 2 === 1} third={(e.nth ?? 0) === 2} gold={(e.nth ?? 0) === 3} />;
+          if (e.kind === "flare" && age >= 0 && age <= FLARE_MS) return <BurnFlare key={`b${e.id}`} cam={FLAT} at={e} rise={SNAIL_TALL / 2} age={age} />;
           if (e.kind === "zone" && !isGroundZone(e.skill) && age <= zoneLasts(e.skill, e.lasts)) return <ZoneFx key={`z${e.id}`} cam={FLAT} skill={e.skill} at={e} heading={e.heading} size={e.size} lasts={e.lasts} age={age} />;
           return null;
         })}

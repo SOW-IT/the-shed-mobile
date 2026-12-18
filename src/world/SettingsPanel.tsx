@@ -7,6 +7,7 @@ import { useReducedMotion } from "react-native-reanimated";
 import { styledName } from "@shared/names";
 import { blurBehind, itemStyle, popStyle, scrimStyle, useOverlayClock, WifiBars } from "./Overlays";
 import { glass, hud } from "./palette";
+import { TapBox } from "./plains/TapBox";
 import { saverOn, useWorldSetting, type WorldSettingKey, type WorldSettingValue } from "./settings";
 
 export const Toggle = ({ on, label, hint, onChange, testID }: { on: boolean; label: string; hint?: string; onChange: (on: boolean) => void; testID: string }) => (
@@ -16,11 +17,12 @@ export const Toggle = ({ on, label, hint, onChange, testID }: { on: boolean; lab
     accessibilityState={{ checked: on }}
     accessibilityLabel={label}
     accessibilityHint={hint}
-    hitSlop={8}
     testID={testID}
-    style={[styles.toggle, on && styles.toggleOn]}
+    style={styles.toggleTap}
   >
-    <View style={[styles.knob, on && styles.knobOn]} />
+    <View style={[styles.toggle, on && styles.toggleOn]}>
+      <View style={[styles.knob, on && styles.knobOn]} />
+    </View>
   </Pressable>
 );
 
@@ -46,11 +48,13 @@ const Choice = <K extends WorldSettingKey>({
           accessibilityState={{ checked: value === option.value }}
           accessibilityLabel={option.hint}
           testID={`world-setting-${setting}-${option.value}`}
-          style={({ pressed }) => [styles.choice, fill && styles.choiceFill, value === option.value && styles.choiceOn, pressed && styles.pressed]}
+          style={({ pressed }) => [styles.choiceTap, fill && styles.choiceFill, pressed && styles.pressed]}
         >
-          <Text style={styles.choiceText} numberOfLines={1}>
-            {option.text}
-          </Text>
+          <View style={[styles.choice, value === option.value && styles.choiceOn]}>
+            <Text style={styles.choiceText} numberOfLines={1}>
+              {option.text}
+            </Text>
+          </View>
         </Pressable>
       ))}
     </View>
@@ -125,9 +129,9 @@ export const SettingsPanel = ({
             Settings
           </Text>
           <View style={styles.grow} />
-          <Pressable onPress={onClose} hitSlop={8} accessibilityRole="button" accessibilityLabel="Close" style={({ pressed }) => [styles.close, pressed && styles.pressed]}>
+          <TapBox onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" look={styles.close} box={styles.closeTap}>
             <Ionicons name="close" size={18} color={glass.text} />
-          </Pressable>
+          </TapBox>
         </Animated.View>
         <SharpScrollView style={styles.scroll} contentContainerStyle={styles.rows}>
           <Row icon="🕑" title="Chat times" note={times === "on" ? SAMPLE_TIME : undefined} style={itemStyle(overlay, 1)}>
@@ -191,6 +195,8 @@ const styles = StyleSheet.create({
   gear: { width: 34, height: 34, borderRadius: 17, alignItems: "center", justifyContent: "center", backgroundColor: hud.accent },
   title: { fontFamily: fonts.display, fontSize: 19, color: glass.text },
   grow: { flex: 1 },
+  // The 30pt circle in a 44pt tap box; the margins hand back what the box adds, so the header keeps its height.
+  closeTap: { margin: -7, borderRadius: 22 },
   close: { width: 30, height: 30, borderRadius: 15, alignItems: "center", justifyContent: "center", backgroundColor: glass.row },
   pressed: { opacity: 0.7 },
   scroll: { flexGrow: 0 },
@@ -200,11 +206,15 @@ const styles = StyleSheet.create({
   rowText: { flex: 1, gap: 2 },
   rowTitle: { fontFamily: fonts.display, fontSize: 15.5, color: glass.text },
   rowNote: { fontSize: 12, color: glass.muted, fontWeight: "600" },
+  // The 30pt switch in a 44pt tap box (the web has no hitSlop); the margins keep the row's height.
+  toggleTap: { minHeight: 44, marginVertical: -7, borderRadius: 22, justifyContent: "center" },
   toggle: { width: 50, height: 30, borderRadius: 15, padding: 3, backgroundColor: glass.rowPressed, borderWidth: 1.5, borderColor: glass.edge },
   toggleOn: { backgroundColor: hud.accent, borderColor: hud.accent },
   knob: { width: 21, height: 21, borderRadius: 10.5, backgroundColor: glass.text },
   knobOn: { transform: [{ translateX: 20 }] },
   choices: { flexDirection: "row", gap: 4, padding: 3, borderRadius: 16, backgroundColor: glass.scrim },
+  // Each 28pt chip takes a 44pt tap: its box reaches 5pt past the control's edge, into the row's padding.
+  choiceTap: { minHeight: 44, marginVertical: -8, borderRadius: 22, justifyContent: "center" },
   choice: { minWidth: 46, height: 28, paddingHorizontal: 10, borderRadius: 14, alignItems: "center", justifyContent: "center" },
   choiceOn: { backgroundColor: hud.accent },
   choicesFill: { alignSelf: "stretch" },

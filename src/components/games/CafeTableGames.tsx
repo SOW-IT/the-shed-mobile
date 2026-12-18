@@ -18,6 +18,7 @@ import {
   playLocal,
   previewGame,
   rematchLocal,
+  restoreLocal,
   restoreNames,
   shownNames,
   startLocal,
@@ -31,6 +32,19 @@ import { CafeBoardView } from "./cafe/CafeBoards";
 import { GameGlyph, GameTiles, SideToken, useTurnColours } from "./cafe/CafeParts";
 import { useCafeTheme } from "./cafe/cafeTheme";
 import { type BackGuard, useLeaveAsk } from "./useLeaveAsk";
+import { useRestartHold } from "@/hooks/useRestartHold";
+import { dropKept, readKept } from "@/lib/games/keptGameStore";
+import { useKeepGame } from "./useKeptGame";
+import { UpdateWaitingNote } from "./UpdateWaitingNote";
+
+/** The game kept on the phone when the app last closed mid-game (keptGame.ts), if it can carry on. */
+const keptTable = (): LocalCafeGame | null => {
+  const kept = readKept("cafe");
+  if (!kept) return null;
+  const game = restoreLocal(kept.state);
+  if (!game) dropKept("cafe");
+  return game;
+};
 
 const namesStore = storedValue<LocalNames>({
   key: "cafeTableNames",
@@ -77,13 +91,21 @@ const Name = ({ side, names, onRename, align, fixed }: { side: Side; names: Loca
     );
   }
   return (
-    <Pressable onPress={() => setDraft(names[side])} accessibilityRole="button" accessibilityLabel={`${names[side]}. Rename`} testID={`cafe-local-name-${side}`} hitSlop={6}>
+    <Pressable onPress={() => setDraft(names[side])} accessibilityRole="button" accessibilityLabel={`${names[side]}. Rename`} testID={`cafe-local-name-${side}`} hitSlop={6} style={styles.nameTarget}>
       <Text style={[styles.name, { color: c.text }, end && styles.alignEnd]} numberOfLines={1} ellipsizeMode="tail">
         {names[side]}
       </Text>
     </Pressable>
   );
 };
+
+/**
+ * The narrowest window where each word fits on a plate beside its score,
+ * measured on the web: the word gets 44 px at 360 wide, 51 at 375 and 57 at
+ * 390; "Your turn" is 57 px and "Thinking…" 66.
+ */
+const ROOMY_YOUR_TURN = 390;
+const ROOMY_THINKING = 412;
 
 const Plate = ({
   kind,
@@ -111,9 +133,10 @@ const Plate = ({
   const c = useCafeTheme();
   const turnColours = useTurnColours(kind, side);
   const end = side === "b";
-  // On a narrow phone (an iPhone SE) a score and "Your go" don't both fit
-  // beside the name; the lit plate and the turn bar already say whose go it is.
-  const roomy = useWindowDimensions().width >= 360 || boxes === null;
+  // Beside a score the word needs a wide enough phone, or it's cut off
+  // ("Your t…" on an iPhone SE): there the lit plate and the turn bar already
+  // say whose turn it is, so the word is left out.
+  const roomy = useWindowDimensions().width >= (bot ? ROOMY_THINKING : ROOMY_YOUR_TURN) || boxes === null;
   const lit = useSharedValue(active || winner ? 1 : 0);
   useEffect(() => {
     const to = active || winner ? 1 : 0;
@@ -129,7 +152,7 @@ const Plate = ({
       </View>
       <View style={[styles.plateText, end && styles.plateTextEnd]}>
         <Name side={side} names={names} onRename={onRename} align={end ? "end" : "start"} fixed={bot} />
-        <View style={[styles.subRow, end && styles.subRowEnd]}>
+        <View style={[styles.subRow, end && styles.subRowEnd]} pointerEvents="none">
           {boxes !== null ? (
             <View style={[styles.scorePill, { backgroundColor: c.scoreBg }]}>
               <Text style={[styles.scoreText, { color: c.text }]}>{boxes}</Text>
@@ -137,7 +160,7 @@ const Plate = ({
           ) : null}
           {active && roomy ? (
             <Text style={[styles.yourGo, { color: turnColours.words }]} numberOfLines={1}>
-              {bot ? "Thinking" : "Your go"}
+              {bot ? "Thinking…" : "Your turn"}
             </Text>
           ) : null}
         </View>
@@ -302,11 +325,17 @@ const Opponent = ({ vsBot, onChange }: { vsBot: boolean; onChange: (vsBot: boole
 export const CafeTableGames = ({ onExit, guard, preview }: { onExit: () => void; guard?: BackGuard; preview?: string }) => {
   const c = useCafeTheme();
   const [saved, setNames] = useNames();
-  const [game, setGame] = useState<LocalCafeGame | null>(() => previewGame(preview));
+  // A preview for the checks, or the game being played when the app last
+  // closed (an update's restart, iOS closing it in the background).
+  const [game, setGame] = useState<LocalCafeGame | null>(() => (preview ? previewGame(preview) : keptTable()));
   const [vsBot, setVsBot] = useState(() => game?.bot !== undefined);
   const [round, setRound] = useState(0);
   const leaveAsk = useLeaveAsk(guard);
   useBot(game, setGame, useReducedMotion());
+  // An update waits for the Café to be left, and a game being played is
+  // kept on the phone, so nothing the app does to itself ends it.
+  useRestartHold(true, { game: true });
+  useKeepGame("cafe", preview === undefined && game && game.winner === null ? game : null);
   const names = shownNames(game ?? (vsBot ? { bot: "b" } : null), saved);
   const rename = (side: Side, name: string) => setNames({ ...saved, [side]: name });
   const pick = (kind: string) => {
@@ -319,10 +348,11 @@ export const CafeTableGames = ({ onExit, guard, preview }: { onExit: () => void;
     else onExit();
   };
   return (
+    <>
     <Screen title="Café Games" onBack={leaveAsk.ask} maxWidth={480}>
       <ConfirmDialog
         visible={leaveAsk.asking}
-        title="Are you sure you want to leave?"
+        title="Leave this game?"
         message={game && game.winner === null ? "This game ends if you leave." : undefined}
         confirmLabel="Leave"
         cancelLabel="Stay"
@@ -355,6 +385,8 @@ export const CafeTableGames = ({ onExit, guard, preview }: { onExit: () => void;
         </View>
       )}
     </Screen>
+    <UpdateWaitingNote />
+    </>
   );
 };
 
@@ -373,6 +405,10 @@ const styles = StyleSheet.create({
   plateTextEnd: { alignItems: "flex-end" },
   name: { fontFamily: fonts.display, fontSize: 15, letterSpacing: -0.2 },
   nameInput: { alignSelf: "stretch", fontFamily: fonts.display, fontSize: 15, paddingVertical: 3, paddingHorizontal: 6, borderRadius: 8, borderWidth: 1 },
+  // The name is the Rename button: 44pt tall for a finger at the default text size (react-native-web ignores
+  // hitSlop), pulled in by its margins so the plate keeps its height. Padding, not a fixed height, so larger
+  // text grows the plate rather than spilling over the line under it, which lets taps through to the name.
+  nameTarget: { alignSelf: "stretch", paddingVertical: 13, marginVertical: -13 },
   alignEnd: { textAlign: "right" },
   subRow: { flexDirection: "row", alignItems: "center", gap: 6, height: 18 },
   subRowEnd: { flexDirection: "row-reverse" },

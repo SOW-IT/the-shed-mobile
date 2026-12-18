@@ -6,9 +6,9 @@ export const GEAR_SLOTS: readonly GearSlot[] = ["sword", "helmet", "body"];
 type Range = { min: number; max: number };
 /**
  * `unsold`: no shop sells it and no monster drops it at random; one boss gives it (the Crystal helmet, the Crystal
- * Spider's own prize). It still sells back, for `price` halved, as anything does.
+ * Spider's own prize; the Engineer's plate, the Runaway Engine's). It still sells back, for `price` halved, as anything does.
  */
-export type GearSpec = { slot: GearSlot; name: string; level: number; price: number; tier: 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11; damage?: Range; defence?: number; job?: Job; unsold?: true };
+export type GearSpec = { slot: GearSlot; name: string; level: number; price: number; tier: 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12; damage?: Range; defence?: number; job?: Job; unsold?: true };
 export type GearCatalogue = Readonly<Record<string, GearSpec>>;
 
 export const GEAR = {
@@ -70,6 +70,9 @@ export const GEAR = {
   "dragonscale-plate": { slot: "body", name: "Dragonscale plate", level: 50, price: 260, tier: 8, defence: 19 },
   "sunforged-plate": { slot: "body", name: "Sunforged plate", level: 60, price: 370, tier: 9, defence: 23 },
   "railsteel-plate": { slot: "body", name: "Railsteel plate", level: 70, price: 520, tier: 11, defence: 27 },
+  // The Runaway Engine's own prize (docs/plains/plans/metro.md, "What you win"): a little better than Railsteel plate,
+  // never sold; it sells back for what Railsteel plate does, and has a look of its own (tier 12, soot-black iron).
+  "engineers-plate": { slot: "body", name: "Engineer's plate", level: 75, price: 520, tier: 12, defence: 29, unsold: true },
 } as const satisfies Record<string, GearSpec>;
 
 export type GearId = keyof typeof GEAR;
@@ -162,19 +165,47 @@ export const gearSeen = (raw: unknown, catalogue: GearCatalogue = GEAR): Equippe
 };
 
 /**
- * From Lv. 20 a weapon hits 5% harder each level, on top of the 1 a level it always gained (Daniel, 10 Dec 2026: "the
- * attacks for when I'm higher level doesn't scale with the monster's health ... it should be around 5-10 hits instead
- * of 20"). Monster HP grows about 6.6% a level from Lv. 20 and the +1 alone fell behind: a Lv. 47 scorpion took 21 to
- * 36 basic hits. `shared/plainsDamageCurve.test.ts` holds a same-level kill to 5-10 basic hits.
+ * A hit is (weapon + 2 a level) x 1.05 a level from Lv. 1 (Daniel, 17 Dec 2026, docs/plains/plans/skills-layer3.md,
+ * round 3 Q1: "n=2"), about 9,700 at Lv. 75 with the weapon of that level. Until then it was (weapon + 1 a level) x 1.05
+ * a level from Lv. 20 (`hitBefore`). Monsters follow the same curve (`MONSTER_HP_GROWTH` in plains.ts), so a fight with
+ * a monster of your level lasts as long as it did; `shared/plainsDamageCurve.test.ts` holds it.
  */
 const DAMAGE_GROWTH = 1.05;
-const DAMAGE_GROWS_FROM = 20;
-export const damageScale = (level: number) => DAMAGE_GROWTH ** Math.max(0, Math.floor(level) - DAMAGE_GROWS_FROM);
+const DAMAGE_A_LEVEL = 2;
+export const damageScale = (level: number) => DAMAGE_GROWTH ** Math.max(0, Math.floor(level) - 1);
+const grown = (base: number, level: number) => Math.round((base + DAMAGE_A_LEVEL * (Math.floor(level) - 1)) * damageScale(level));
 
 export const swordDamage = (level: number, sword: GearId = STARTER_SWORD) => {
   const { min, max } = specOf(sword).damage ?? GEAR[STARTER_SWORD].damage;
-  const scale = damageScale(level);
-  return { min: Math.round((min + (level - 1)) * scale), max: Math.round((max + (level - 1)) * scale) };
+  return { min: grown(min, level), max: grown(max, level) };
+};
+
+/** The curve before 17 Dec 2026, rounded as `swordDamage` rounded it: +1 a level, and 5% a level from Lv. 20. Only `hitGrowth` reads it. */
+const HIT_BEFORE_GROWS_FROM = 20;
+const hitBefore = (base: number, level: number) => Math.round((base + (Math.floor(level) - 1)) * DAMAGE_GROWTH ** Math.max(0, Math.floor(level) - HIT_BEFORE_GROWS_FROM));
+
+const CLASS_WEAPONS_FROM = 10;
+/** The best weapon on sale for `level` (the starter sword at Lv. 1): a Beginner's before Lv. 10, then each class's own (all of a tier hit alike). */
+const shopSwordsAt = (level: number): GearId[] => {
+  const sold = GEAR_IDS.filter((id) => {
+    const spec: GearSpec = GEAR[id];
+    return spec.slot === "sword" && spec.level <= level && !spec.unsold && (level < CLASS_WEAPONS_FROM ? spec.job === undefined : spec.job !== undefined);
+  });
+  const top = Math.max(...sold.map((id) => GEAR[id].level));
+  return sold.filter((id) => GEAR[id].level === top);
+};
+/**
+ * How much harder a hit of `level` lands now than before the 17 Dec curve, with the shop's best weapon for that level
+ * averaged over the classes: monster HP grows by it (round 2 Q4).
+ */
+export const hitGrowth = (level: number) => {
+  const swords = shopSwordsAt(level);
+  const middle = (id: GearId, hit: (base: number, level: number) => number) => {
+    const { min, max } = specOf(id).damage ?? GEAR[STARTER_SWORD].damage;
+    return (hit(min, level) + hit(max, level)) / 2;
+  };
+  const now = swords.reduce((sum, id) => sum + middle(id, grown), 0);
+  return now / swords.reduce((sum, id) => sum + middle(id, hitBefore), 0);
 };
 
 const defenceOfPiece = (id: GearId | null) => (id === null ? 0 : (specOf(id).defence ?? 0));

@@ -335,7 +335,9 @@ describe("review fixes (CodeRabbit on #938)", () => {
     addFighter(field, newFighter("me", { level: 15, exp: 0 }, { x: at.x + 1.2, z: at.z }, field.now, undefined, {}, [], "warrior"));
     const me = field.fighters.me;
     me.heading = WEST;
-    field.monsters = [monster("crystal-crab", at, EAST)];
+    // At a fixed HP: a hit's critical roll reads the monster's HP, and a critical one would pass the cap below (its
+    // HP grew with the Mage's layer 3, PR 3 of the skills rework, and the roll turned critical).
+    field.monsters = [{ ...monster("crystal-crab", at, EAST), hp: 30_599 }];
     me.ult = 1;
     askCast(field, "me", "rage", "cast", null);
     advance(field, field.now + 600);

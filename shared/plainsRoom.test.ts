@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
-import { acceptClaim, advance, arrivalSpot, layoutRound, AWAY_MS, CHECKPOINT_MS, CHAT_MIN_APP_VERSION, supports, BOSS_FIRST_MAX_MS, BOSS_FIRST_MIN_MS, HIT_AT_MS, maxHp, TELEPORT_CALM_MS, MONSTERS, PLAINS, PORTAL_STAND_MS, portalAt, PRESS_KEEP_MS, SIGNPOST_REACH, STEP_MS, SWING_MS, TOUCH_TRUST_MS, type Claim, type FieldEvent, type Monster, type PlainsMap, type QuestId } from "./plains";
-import { CLASS_MIN_APP_VERSION, JOB_BASICS } from "./plainsJobs";
+import { acceptClaim, advance, hpKnownBefore, MONSTERS_BEFORE, topHp, TOP_HP_MIN_APP_VERSION, type MonsterKind, arrivalSpot, layoutRound, AWAY_MS, CHECKPOINT_MS, CHAT_MIN_APP_VERSION, supports, BOSS_FIRST_MAX_MS, BOSS_FIRST_MIN_MS, HIT_AT_MS, maxHp, TELEPORT_CALM_MS, MONSTERS, PLAINS, PORTAL_STAND_MS, portalAt, PRESS_KEEP_MS, SIGNPOST_REACH, STEP_MS, SWING_MS, TOUCH_TRUST_MS, type Claim, type FieldEvent, type Monster, type PlainsMap, type QuestId } from "./plains";
+import { CLASS_MIN_APP_VERSION, JOB_BASICS, starfallMarks } from "./plainsJobs";
 import { DRINK_GAP_MS } from "./plainsPotions";
 import { randomLook } from "./world";
 import { mergeDelta, NO_KEYS, PROFILE_KEYS, type KnownFields } from "./plainsDelta";
-import { BROADCAST_EVERY, filterStateFor, isWhole, type WholeServerMessage, KEEP_LOST_MS, STALE_PRESS_MS, MAX_COPY, parseRoomPath, PlainsRoom, ROOM_CAP, roomPath, SAVE_TRIES, SILENT_MS, SKILLS_GAP_MS, withoutUltimates, type Claimed, type Joined, type ServerMessage } from "./plainsRoom";
+import { BROADCAST_EVERY, filterStateFor, isWhole, type WholeServerMessage, KEEP_LOST_MS, STALE_PRESS_MS, MAX_COPY, parseRoomPath, PlainsRoom, ROOM_CAP, roomPath, SAVE_TRIES, SILENT_MS, SKILLS_GAP_MS, withoutUltimates, type Claimed, type Joined, type ServerMessage, type SeenMonster } from "./plainsRoom";
 
 type Conn = string;
 
@@ -1375,12 +1375,13 @@ describe("the map room", () => {
     const { room, join, step, to, field } = setup({
       joined: (id) =>
         id === "mage"
-          ? { name: "Sweep mage", look: LOOK, level: 12, exp: 0, batch: 0, spoils: {}, skills: [{ id: "dash", level: 3 }], job: "mage", jobSkills: [{ id: "groupheal", level: 2 }, { id: "fireball", level: 1 }] }
+          ? { name: "Sweep mage", look: LOOK, level: 12, exp: 0, batch: 0, spoils: {}, skills: [{ id: "dash", level: 3 }], job: "mage", classRanks: [{ id: "groupheal", level: 1 }, { id: "fireball", level: 1 }] }
           : { name: `Sweep ${id}`, look: LOOK, level: 12, exp: 0, batch: 0, spoils: {} },
     });
     await join("mage", "mage", CLASS_MIN_APP_VERSION);
     await join("friend", "friend", CLASS_MIN_APP_VERSION);
-    expect(to("mage")[0]).toMatchObject({ t: "welcome", skills: [{ id: "dash", level: 3 }], jobSkills: [{ id: "groupheal", level: 2 }] });
+    // Older apps read `jobSkills` in the old ranks (rank r as 2r); `classRanks` is ranks 1 to 5.
+    expect(to("mage")[0]).toMatchObject({ t: "welcome", skills: [{ id: "dash", level: 3 }], jobSkills: [{ id: "groupheal", level: 2 }], classRanks: [{ id: "groupheal", level: 1 }] });
     expect(to("friend")[0]).not.toHaveProperty("jobSkills");
     field().monsters = [];
     field().respawns = Array.from({ length: 30 }, () => Infinity);
@@ -1421,7 +1422,7 @@ describe("the map room", () => {
     step(BROADCAST_EVERY);
     const events = to("a").flatMap((m) => (m.t === "state" ? m.events : []));
     expect(events.filter((e) => e.kind === "fizzle").map((e) => e.kind === "fizzle" && e.skill)).toEqual(["blink", "ironwall"]);
-    expect(events.filter((e) => e.kind === "cast")).toMatchObject([{ skill: "ironwall", lasts: 6000 }]);
+    expect(events.filter((e) => e.kind === "cast")).toMatchObject([{ skill: "ironwall", lasts: 6300 }]);
     const seen = to("a").flatMap((m) => (m.t === "state" ? m.fighters : [])).at(-1);
     expect(seen?.wallUntil).toBe(field().fighters.a.wall?.until);
     expect(room.ticking).toBe(true);
@@ -1441,7 +1442,7 @@ describe("the map room", () => {
     for (const id of ["archer", "warrior", "mage", "fresh"]) await join(id, id, CLASS_MIN_APP_VERSION);
     await join("old", "old", "2.15.6");
     expect(to("old")[0]).not.toHaveProperty("jobSkills");
-    expect(to("mage")[0]).toMatchObject({ jobSkills: [{ id: "groupheal", level: 1 }] });
+    expect(to("mage")[0]).toMatchObject({ jobSkills: [{ id: "groupheal", level: 2 }], classRanks: [{ id: "groupheal", level: 1 }] });
     const spots = { archer: { x: 0, z: 0 }, mage: { x: 0, z: 3 }, warrior: { x: 0, z: -3 }, old: { x: -3, z: 0 }, fresh: { x: -3, z: 1 } };
     for (const [id, at] of Object.entries(spots)) Object.assign(field().fighters[id], at, { heading: 0 });
     field().fighters.mage.hp = 20;
@@ -2272,6 +2273,85 @@ describe("the map room", () => {
   });
 });
 
+describe("monster HP bars, on the states the room sends (Daniel, 18 Dec 2026: the bar showed only the last 20-30% of a monster's HP)", () => {
+  test("every monster's bar reads full at full HP and half at half, on an app that reads top HP and on one from before it", async () => {
+    const { room, sent, step, field } = setup();
+    const phones = [
+      { conn: "current", appVersion: TOP_HP_MIN_APP_VERSION },
+      { conn: "older", appVersion: "2.17.182" },
+    ];
+    for (const { conn, appVersion } of phones) {
+      room.open(conn);
+      await room.message(conn, JSON.stringify({ t: "hello", token: `ok:${conn}`, appVersion, delta: true, bosses: true, layout: layoutRound("plains1") }));
+    }
+    step(1);
+    const kinds = Object.keys(MONSTERS) as MonsterKind[];
+    const like = field().monsters[0];
+    const far = Date.now() + 3_600_000_000;
+    field().monsters = kinds.flatMap((kind, n) =>
+      [1, 0.5].map((share, half): Monster => ({ ...like, id: 10_000 + 2 * n + half, kind, hp: Math.round(MONSTERS[kind].hp * share), stunUntil: far, restUntil: far, chasing: null, wanderTo: null, move: null })),
+    );
+    const from = sent.length;
+    step(BROADCAST_EVERY);
+    for (const { conn } of phones) {
+      const known: KnownFields = new Map();
+      const states = sent.slice(from).filter((s) => s.conn === conn && s.message.t === "state").map((s) => s.message);
+      expect(states.length, conn).toBeGreaterThan(0);
+      for (const state of states) {
+        if (state.t !== "state" || !("d" in state)) throw new Error("expected a state of changes");
+        const monsters = mergeDelta<SeenMonster>(known, state.monsters, NO_KEYS);
+        for (const kind of kinds) {
+          // An app from 2.17.183 on reads `topHp`; an older one its own table, from before 17 Dec 2026.
+          const shareOf = (m: SeenMonster) => m.hp / (conn === "current" ? topHp(m.kind, m.top) : MONSTERS_BEFORE[m.kind].hp);
+          const [full, half] = [0, 1].map((h) => monsters.find((m) => m.id === 10_000 + 2 * kinds.indexOf(kind) + h));
+          if (!full || !half) throw new Error(`${conn} was sent no ${kind}`);
+          // The top each app is sent, not just one `topHp` would fall back to: a current app's own table goes stale at the next HP retune (Fable on #1016).
+          for (const m of [full, half]) expect(m.top, `${conn} ${kind}`).toBe(conn === "current" ? MONSTERS[kind].hp : MONSTERS_BEFORE[kind].hp);
+          if (conn === "current") expect(full.hp, kind).toBe(MONSTERS[kind].hp);
+          expect(shareOf(full), `${conn} ${kind}`).toBe(1);
+          expect(Math.abs(shareOf(half) - 0.5), `${conn} ${kind}`).toBeLessThanOrEqual(1 / MONSTERS_BEFORE[kind].hp);
+        }
+      }
+    }
+  });
+
+  test("a hit's HP left is sent to an app from before top HP as a share of the HP it knows, and as it is to a current one", () => {
+    const hit: FieldEvent = { kind: "hit", monster: 7, by: "a", damage: 100, x: 0, z: 0, at: 0, left: Math.round(MONSTERS.boar.hp / 4) };
+    const train: FieldEvent = { kind: "run-over", monster: 7, damage: 100, x: 0, z: 0, left: Math.round(MONSTERS.boar.hp / 4) };
+    const state = { t: "state" as const, now: 0, fighters: [], monsters: [], events: [hit, train] };
+    const kinds = new Map<number, MonsterKind>([[7, "boar"]]);
+    const left = (version: string) => filterStateFor(version, state, kinds).events.map((e) => (e.kind === "hit" || e.kind === "run-over" ? e.left : null));
+    expect(left(TOP_HP_MIN_APP_VERSION)).toEqual([hit.left, train.left]);
+    expect(left("2.17.182")).toEqual([hpKnownBefore("boar", hit.left ?? 0), hpKnownBefore("boar", train.left)]);
+    expect(Math.abs((hpKnownBefore("boar", hit.left ?? 0) / MONSTERS_BEFORE.boar.hp) - 0.25)).toBeLessThan(0.01);
+  });
+
+  test("a hit on a monster whose kind the room no longer knows is sent to an app from before top HP with no HP left, never one in the wrong scale (Fable on #1016)", () => {
+    const hit: FieldEvent = { kind: "hit", monster: 8, by: "a", damage: 100, x: 0, z: 0, at: 0, left: 1000 };
+    const state = { t: "state" as const, now: 0, fighters: [], monsters: [], events: [hit] };
+    const [older] = filterStateFor("2.17.182", state, new Map()).events;
+    expect(older).toEqual({ kind: "hit", monster: 8, by: "a", damage: 100, x: 0, z: 0, at: 0 });
+    expect(filterStateFor(TOP_HP_MIN_APP_VERSION, state, new Map()).events).toEqual([hit]);
+  });
+
+  test("the room keeps a monster's kind from its last broadcast, so a hit on one that left the field since is still scaled for an app from before top HP", async () => {
+    const { room, sent, step, field } = setup();
+    room.open("older");
+    await room.message("older", JSON.stringify({ t: "hello", token: "ok:older", appVersion: "2.17.182", layout: layoutRound("plains1") }));
+    step(BROADCAST_EVERY);
+    const gone = field().monsters[0];
+    field().monsters = field().monsters.slice(1);
+    // A hit that lands as it leaves: pushed into the room's events for the next broadcast, as `advance` does.
+    const events: unknown = Reflect.get(room, "events");
+    if (!Array.isArray(events)) throw new Error("expected the room's events");
+    events.push({ kind: "hit", monster: gone.id, by: "older", damage: 1, x: 0, z: 0, at: 0, left: MONSTERS[gone.kind].hp });
+    const from = sent.length;
+    step(1);
+    const hits = sent.slice(from).flatMap((s) => (s.message.t === "state" ? s.message.events : [])).filter((e) => e.kind === "hit" && e.monster === gone.id);
+    expect(hits).toEqual([expect.objectContaining({ left: MONSTERS_BEFORE[gone.kind].hp })]);
+  });
+});
+
 describe("a phone that asks for changes only", () => {
   test("puts together the same states a phone sent them whole sees, through a fight and a player coming and going", async () => {
     const { room, sent, join, step } = setup();
@@ -2426,6 +2506,8 @@ describe("upgrades in the room (docs/adr/0026)", () => {
   const MAGE: Joined = { name: "Mage A", look: LOOK, level: 20, exp: 0, batch: 1, spoils: {}, job: "mage", jobSkills: [{ id: "twinclaw", level: 10 }], jobUpgrades: [{ id: "tripleclaw", level: 2 }], jobSince: 900_000 };
   const WATCHER: Joined = { name: "Watcher", look: LOOK, level: 20, exp: 0, batch: 1, spoils: {} };
   const statesOf = (messages: WholeServerMessage[]) => messages.filter((m): m is State => m.t === "state");
+  // A profile saved before ranks went to 5 keeps its ranks up to 5; the room sends them to every phone in the old ranks, r as 2r.
+  const inOldRanks = (learned: unknown) => (Array.isArray(learned) ? learned.map(({ id, level }: { id: string; level: number }) => ({ id, level: level * 2 })) : undefined);
   const slime = (id: number, x: number): Monster => ({ id, kind: "slime", x, z: 0, heading: 0, moving: false, hp: 5000, chasing: null, farSince: null, wanderTo: null, restUntil: Infinity, damage: {}, hitAt: 0, stunUntil: 0, push: null, bornAt: -Infinity });
   // A phone that knows upgrades says so in its hello; one from before them doesn't. On The Plains 1, which keeps the
   // first layout, as a phone that old has no layout round and a redrawn map turns it away.
@@ -2449,7 +2531,7 @@ describe("upgrades in the room (docs/adr/0026)", () => {
     const { room, to } = setup({ joined: () => MAGE });
     await hello(room, "a", true);
     const welcome = to("a").find((m) => m.t === "welcome");
-    expect(welcome).toMatchObject({ jobSkills: [{ id: "twinclaw", level: 10 }], jobUpgrades: [{ id: "tripleclaw", level: 2 }] });
+    expect(welcome).toMatchObject({ jobSkills: [{ id: "twinclaw", level: 10 }], jobUpgrades: [{ id: "tripleclaw", level: 4 }], classRanks: [{ id: "twinclaw", level: 5 }, { id: "tripleclaw", level: 2 }] });
   });
 
   test("a class with no upgrade is sent no upgrades field", async () => {
@@ -2557,7 +2639,7 @@ describe("upgrades in the room (docs/adr/0026)", () => {
         const { room, to } = setup({ joined: () => BLINKER });
         await says(room, "a", extra);
         const welcome = to("a").find((m) => m.t === "welcome");
-        expect(welcome, JSON.stringify(extra)).toMatchObject({ jobSkills: BLINKER.jobSkills, jobUpgrades: upgrades });
+        expect(welcome, JSON.stringify(extra)).toMatchObject({ jobSkills: BLINKER.jobSkills, jobUpgrades: inOldRanks(upgrades) });
       }
       // A round without `upgrades` is a phone from before them.
       const { room, to } = setup({ joined: () => BLINKER });
@@ -2610,10 +2692,10 @@ describe("upgrades in the room (docs/adr/0026)", () => {
       expect(skillsSeen(made.to("old")).casts).toEqual(["blink", "groupheal"]);
       expect(field.fighters.old.readyAt.warp).toBeGreaterThan(0);
       expect(field.fighters.old.readyAt.guardianlight).toBeGreaterThan(0);
-      expect(field.fighters.old.hp).toBe(50 + 56);
+      expect(field.fighters.old.hp).toBe(50 + 66);
       expect(made.sent.filter((s) => s.conn === "old").some((s) => /warp|guardianlight/.test(JSON.stringify(s.message)))).toBe(false);
       // Its own Triple Claw, from the round it knows, it is still told by name.
-      expect(made.to("old").find((m) => m.t === "welcome")).toMatchObject({ jobUpgrades: [{ id: "tripleclaw", level: 2 }] });
+      expect(made.to("old").find((m) => m.t === "welcome")).toMatchObject({ jobUpgrades: [{ id: "tripleclaw", level: 4 }] });
     });
 
     test("a cooldown already running on an upgrade is told to an older phone on the skill it comes from", async () => {
@@ -2717,7 +2799,7 @@ describe("upgrades in the room (docs/adr/0026)", () => {
         await says(room, "a", extra);
         const welcome = to("a").find((m) => m.t === "welcome");
         expect(welcome, JSON.stringify(extra)).toMatchObject({ jobSkills: ARCHER.jobSkills });
-        expect(welcome && "jobUpgrades" in welcome ? welcome.jobUpgrades : undefined, JSON.stringify(extra)).toEqual(upgrades);
+        expect(welcome && "jobUpgrades" in welcome ? welcome.jobUpgrades : undefined, JSON.stringify(extra)).toEqual(inOldRanks(upgrades));
       }
     });
 
@@ -2810,7 +2892,7 @@ describe("upgrades in the room (docs/adr/0026)", () => {
         await says(room, "a", extra);
         const welcome = to("a").find((m) => m.t === "welcome");
         expect(welcome, JSON.stringify(extra)).toMatchObject({ jobSkills: ROGUE.jobSkills });
-        expect(welcome && "jobUpgrades" in welcome ? welcome.jobUpgrades : undefined, JSON.stringify(extra)).toEqual(upgrades);
+        expect(welcome && "jobUpgrades" in welcome ? welcome.jobUpgrades : undefined, JSON.stringify(extra)).toEqual(inOldRanks(upgrades));
       }
     });
 
@@ -2883,7 +2965,7 @@ describe("upgrades in the room (docs/adr/0026)", () => {
         await says(room, "a", extra);
         const welcome = to("a").find((m) => m.t === "welcome");
         expect(welcome, JSON.stringify(extra)).toMatchObject({ jobSkills: WARRIOR.jobSkills });
-        expect(welcome && "jobUpgrades" in welcome ? welcome.jobUpgrades : undefined, JSON.stringify(extra)).toEqual(upgrades);
+        expect(welcome && "jobUpgrades" in welcome ? welcome.jobUpgrades : undefined, JSON.stringify(extra)).toEqual(inOldRanks(upgrades));
       }
     });
 
@@ -2925,6 +3007,154 @@ describe("upgrades in the room (docs/adr/0026)", () => {
       await beginner.room.message("a", JSON.stringify({ t: "skill", skill: "ironwall", phase: "cast" }));
       beginner.step(4);
       expect(statesOf(beginner.to("old")).flatMap((state) => state.fighters).some((f) => f.id === "a" && (f.steady !== undefined || f.wallUntil !== undefined))).toBe(false);
+    });
+  });
+
+  describe("the sixth round: the Mage's layer 3", () => {
+    // Twin Claw, Fireball and Pyroblast; Blink, Warp and Singularity; all at rank 5 but the layer 3s at 1.
+    const PATHS: Joined = { name: "Mage M", look: LOOK, level: 30, exp: 0, batch: 1, spoils: {}, job: "mage", classRanks: [{ id: "twinclaw", level: 5 }, { id: "blink", level: 5 }, { id: "fireball", level: 5 }, { id: "warp", level: 5 }, { id: "pyroblast", level: 1 }, { id: "singularity", level: 1 }], jobSince: 900_000 };
+    const says = async (room: PlainsRoom<Conn>, conn: Conn, extra: Record<string, unknown>) => {
+      room.open(conn);
+      await room.message(conn, JSON.stringify({ t: "hello", token: `ok:${conn}`, appVersion: CLASS_MIN_APP_VERSION, ...extra }));
+    };
+    const room6 = async () => {
+      const made = setup({ map: "plains1", joined: (id) => (id === "a" ? PATHS : WATCHER) });
+      await says(made.room, "a", { upgrades: true, upgradeSet: 6 });
+      await says(made.room, "six", { upgrades: true, upgradeSet: 6 });
+      await says(made.room, "five", { upgrades: true, upgradeSet: 5 });
+      await says(made.room, "one", { upgrades: true });
+      await says(made.room, "none", {});
+      const field = made.field();
+      for (const id of ["a", "six", "five", "one", "none"]) Object.assign(field.fighters[id], { x: id === "a" ? 0 : -6, z: 0, hp: 9999 });
+      field.fighters.a.heading = Math.PI / 2;
+      field.monsters = [slime(900, 2), slime(901, 2.6)];
+      field.respawns = Array.from({ length: 30 }, () => Infinity);
+      return made;
+    };
+    const eventsOf = (messages: WholeServerMessage[]) => statesOf(messages).flatMap((state) => state.events);
+    const named = (messages: WholeServerMessage[], kind: "cast" | "hit") => [...new Set(eventsOf(messages).flatMap((e) => (e.kind === kind ? [e.skill] : [])))];
+    const LAYER3 = /clawbarrage|pyroblast|singularity|shockstep|hallowedground|lifeward/;
+
+    test("the welcome lists a layer 3 only to a phone that knows the sixth round; others get the upgrade it grows from", async () => {
+      for (const [extra, upgrades] of [
+        [{ upgrades: true, upgradeSet: 6 }, ["fireball", "warp", "pyroblast", "singularity"]],
+        [{ upgrades: true, upgradeSet: 5 }, ["fireball", "warp"]],
+        [{ upgrades: true }, ["fireball"]],
+        [{}, undefined],
+      ] as const) {
+        const { room, to } = setup({ joined: () => PATHS });
+        await says(room, "a", extra);
+        const welcome = to("a").find((m) => m.t === "welcome");
+        const sent = welcome && "jobUpgrades" in welcome ? welcome.jobUpgrades?.map((entry) => entry.id) : undefined;
+        expect(sent, JSON.stringify(extra)).toEqual(upgrades);
+      }
+    });
+
+    test("a Pyroblast pressed as Twin Claw lands with its burn, told as a Fireball to rounds 1 to 5 and as Twin Claw before upgrades", async () => {
+      const { room, step, to, field } = await room6();
+      await room.message("a", JSON.stringify({ t: "skill", skill: "twinclaw", phase: "cast" }));
+      // The ball lands 550 ms in, and the three burns a second apart after it.
+      step(90);
+      expect(field().fighters.a.readyAt.pyroblast).toBeGreaterThan(0);
+      for (const conn of ["a", "six"]) expect([named(to(conn), "cast"), named(to(conn), "hit")], conn).toEqual([["pyroblast"], ["pyroblast"]]);
+      for (const conn of ["five", "one"]) expect([named(to(conn), "cast"), named(to(conn), "hit")], conn).toEqual([["fireball"], ["fireball"]]);
+      expect([named(to("none"), "cast"), named(to("none"), "hit")], "none").toEqual([["twinclaw"], ["twinclaw"]]);
+      for (const conn of ["five", "one", "none"]) expect(to(conn).some((m) => LAYER3.test(JSON.stringify(m))), conn).toBe(false);
+      // The burn's ticks are hits on the first slime after the ball's: no shot is drawn for them.
+      const burns = eventsOf(to("six")).filter((e) => e.kind === "hit" && e.monster === 900);
+      expect(burns).toHaveLength(4);
+      expect(burns.map((e) => e.kind === "hit" && e.from !== undefined)).toEqual([true, false, false, false]);
+    });
+
+    test("a Singularity pressed as Blink keeps its drag for a phone that draws Warp's, and is a push from the far side before that", async () => {
+      const { room, step, to } = await room6();
+      await room.message("a", JSON.stringify({ t: "skill", skill: "blink", phase: "cast" }));
+      step(80);
+      const hits = (conn: Conn) => eventsOf(to(conn)).filter((e): e is Extract<typeof e, { kind: "hit" }> => e.kind === "hit");
+      expect(named(to("five"), "cast")).toEqual(["warp"]);
+      expect(hits("five").some((hit) => hit.pull !== undefined)).toBe(true);
+      expect(named(to("one"), "cast")).toEqual(["blink"]);
+      expect(hits("one").every((hit) => hit.pull === undefined)).toBe(true);
+      expect(hits("one").some((hit) => hit.pushedFrom !== undefined)).toBe(true);
+    });
+  });
+  describe("the seventh round: the Archer's layer 3", () => {
+    // Double Shot, Piercing Arrow and Ballista Bolt; Arrow Rain, Arrow Storm and Storm Wall, and Falling Star's way too.
+    const ARCHER = (third: "stormwall" | "starfall"): Joined => ({ name: "Archer A", look: LOOK, level: 30, exp: 0, batch: 1, spoils: {}, job: "archer", classRanks: [{ id: "doubleshot", level: 5 }, { id: "arrowrain", level: 5 }, { id: "piercingarrow", level: 5 }, { id: third === "stormwall" ? "arrowstorm" : "fallingstar", level: 5 }, { id: "ballistabolt", level: 1 }, { id: third, level: 1 }], jobSince: 900_000 });
+    const says = async (room: PlainsRoom<Conn>, conn: Conn, extra: Record<string, unknown>) => {
+      room.open(conn);
+      await room.message(conn, JSON.stringify({ t: "hello", token: `ok:${conn}`, appVersion: CLASS_MIN_APP_VERSION, ...extra }));
+    };
+    const room7 = async (third: "stormwall" | "starfall" = "stormwall") => {
+      const made = setup({ map: "plains1", joined: (id) => (id === "a" ? ARCHER(third) : WATCHER) });
+      await says(made.room, "a", { upgrades: true, upgradeSet: 7 });
+      await says(made.room, "seven", { upgrades: true, upgradeSet: 7 });
+      await says(made.room, "six", { upgrades: true, upgradeSet: 6 });
+      await says(made.room, "none", {});
+      const field = made.field();
+      for (const id of ["a", "seven", "six", "none"]) Object.assign(field.fighters[id], { x: id === "a" ? 0 : -6, z: 0, hp: 9999 });
+      field.fighters.a.heading = Math.PI / 2;
+      field.monsters = [slime(900, 2), slime(901, 4)];
+      field.respawns = Array.from({ length: 30 }, () => Infinity);
+      return made;
+    };
+    const eventsOf = (messages: WholeServerMessage[]) => statesOf(messages).flatMap((state) => state.events);
+    const casts = (messages: WholeServerMessage[]) => eventsOf(messages).filter((e): e is Extract<typeof e, { kind: "cast" }> => e.kind === "cast");
+    const named = (messages: WholeServerMessage[], kind: "cast" | "hit") => [...new Set(eventsOf(messages).flatMap((e) => (e.kind === kind ? [e.skill] : [])))];
+    const LAYER3 = /deadeye|ballistabolt|nailingshot|suppressingfire|stormwall|starfall/;
+
+    test("the welcome lists a layer 3 only to a phone that knows the seventh round; others get the upgrade it grows from", async () => {
+      for (const [extra, upgrades] of [
+        [{ upgrades: true, upgradeSet: 7 }, ["piercingarrow", "arrowstorm", "ballistabolt", "stormwall"]],
+        [{ upgrades: true, upgradeSet: 6 }, ["piercingarrow", "arrowstorm"]],
+        [{}, undefined],
+      ] as const) {
+        const { room, to } = setup({ joined: () => ARCHER("stormwall") });
+        await says(room, "a", extra);
+        const welcome = to("a").find((m) => m.t === "welcome");
+        const sent = welcome && "jobUpgrades" in welcome ? welcome.jobUpgrades?.map((entry) => entry.id) : undefined;
+        expect(sent, JSON.stringify(extra)).toEqual(upgrades);
+      }
+    });
+
+    test("a Ballista Bolt pressed as Double Shot goes through both slimes, told as a Piercing Arrow to round 6 and as Double Shot before upgrades", async () => {
+      const { room, step, to } = await room7();
+      await room.message("a", JSON.stringify({ t: "skill", skill: "doubleshot", phase: "cast" }));
+      step(20);
+      for (const conn of ["a", "seven"]) expect([named(to(conn), "cast"), named(to(conn), "hit")], conn).toEqual([["ballistabolt"], ["ballistabolt"]]);
+      expect([named(to("six"), "cast"), named(to("six"), "hit")]).toEqual([["piercingarrow"], ["piercingarrow"]]);
+      expect([named(to("none"), "cast"), named(to("none"), "hit")]).toEqual([["doubleshot"], ["doubleshot"]]);
+      for (const conn of ["six", "none"]) expect(to(conn).some((m) => LAYER3.test(JSON.stringify(m))), conn).toBe(false);
+      expect(eventsOf(to("seven")).filter((e) => e.kind === "hit").map((e) => e.kind === "hit" && e.monster)).toEqual([900, 901]);
+    });
+
+    test("a Storm Wall told as an Arrow Storm is drawn as a circle half the wall's length across", async () => {
+      const { room, step, to } = await room7();
+      await room.message("a", JSON.stringify({ t: "skill", skill: "arrowrain", phase: "charge" }));
+      step(8);
+      // On the first slime, 2 ahead: the wall runs square to the aim through it.
+      await room.message("a", JSON.stringify({ t: "skill", skill: "arrowrain", phase: "release", heldMs: 400, spot: { x: 2, z: 0 } }));
+      step(70);
+      const [wall] = casts(to("seven"));
+      const [storm] = casts(to("six"));
+      expect([wall.skill, wall.size]).toEqual(["stormwall", 6]);
+      expect([storm.skill, storm.size]).toEqual(["arrowstorm", 3]);
+      expect(named(to("six"), "hit")).toEqual(["arrowstorm"]);
+    });
+
+    test("a Starfall told as a Falling Star lands that phone's one star with the first of the three", async () => {
+      const { room, step, to } = await room7("starfall");
+      await room.message("a", JSON.stringify({ t: "skill", skill: "arrowrain", phase: "charge" }));
+      step(8);
+      await room.message("a", JSON.stringify({ t: "skill", skill: "arrowrain", phase: "release", heldMs: 400, spot: { x: 3, z: 0 } }));
+      step(50);
+      const [fall] = casts(to("seven"));
+      const [star] = casts(to("six"));
+      expect([fall.skill, fall.lasts]).toEqual(["starfall", 1800]);
+      expect([star.skill, star.lasts]).toEqual(["fallingstar", 800]);
+      // Its star shows on the first mark, nearest the Archer, where the first of the three lands (CodeRabbit on #1017).
+      expect(fall.kind === "cast" && fall.spot).toBeTruthy();
+      if (fall.kind === "cast" && fall.spot && star.kind === "cast") expect(star.spot).toEqual(starfallMarks(fall.spot, fall.heading, 3)[0]);
     });
   });
 });

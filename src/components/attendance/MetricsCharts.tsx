@@ -21,6 +21,7 @@ import type {
   TrendPoint,
 } from "../../../shared/attendanceMetrics";
 import { shortDate } from "../../../shared/datetime";
+import { chartColumnA11y } from "@/lib/chartColumnLabel";
 
 const BAR_MIN = 3;
 const CHART_HEIGHT = 120;
@@ -225,6 +226,13 @@ function LineSeriesChart({
                   <Pressable
                     key={key}
                     pointerEvents={fullscreen ? "auto" : "none"}
+                    {...chartColumnA11y({
+                      fullscreen,
+                      selected: selectedIdx === i,
+                      title: tooltipLabelFor(i),
+                      rows: shown.map((s) => ({ label: s.label ?? s.key, value: s.value })),
+                      web: Platform.OS === "web",
+                    })}
                     onPress={
                       fullscreen
                         ? () => setSelectedIdx(selectedIdx === i ? null : i)
@@ -845,6 +853,13 @@ function BarFrame({
                 return (
                   <Pressable
                     key={keyOf(i)}
+                    {...chartColumnA11y({
+                      fullscreen,
+                      selected: selectedIdx === i,
+                      title: tooltipTitle(i),
+                      rows: fullscreen ? tooltipRows(i) : [],
+                      web: Platform.OS === "web",
+                    })}
                     onPress={
                       fullscreen
                         ? () => setSelectedIdx(selectedIdx === i ? null : i)

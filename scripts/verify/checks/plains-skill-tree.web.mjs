@@ -2,7 +2,7 @@
 // The skill tree's second row (SkillsCard.tsx; docs/plains/DESIGN.md "Plan:
 // upgrades"): under a class skill that has them, its two upgrades.
 //  - A Mage with Twin Claw at rank 4 sees both locked, and can read them.
-//  - A Mage with Twin Claw at rank 10 sees both ready, is warned that the
+//  - A Mage with Twin Claw at rank 5 sees both ready, is warned that the
 //    other closes for good, can cancel, and then takes Triple Claw: it has a
 //    rank and the Q key, Fireball is grey and says it wasn't chosen.
 //  - A Mage who took Fireball casts it from the Q ring in The Plains 1.
@@ -202,7 +202,7 @@ try {
   await locked.getByTestId("plains-skill-row-fireball").click();
   await locked.getByTestId("plains-skill-locked-note").waitFor();
   const lockedDetail = await detailOf(locked);
-  await expect(locked, `a locked Fireball can be read: its name, why it's locked and its rank 1 damage (got "${lockedDetail}")`, /Fireball/.test(lockedDetail) && /Unlocks when Twin Claw reaches rank 10 \(you're at 4\)/.test(lockedDetail) && /310%/.test(lockedDetail));
+  await expect(locked, `a locked Fireball can be read: its name, why it's locked and its rank 1 damage (got "${lockedDetail}")`, /Fireball/.test(lockedDetail) && /Unlocks when Twin Claw reaches rank 5 \(you're at 4\)/.test(lockedDetail) && /353%/.test(lockedDetail));
   await expect(locked, `its tag says Locked (got "${await tagOf(locked)}")`, (await tagOf(locked)) === "Locked");
   await expect(locked, "a locked upgrade has nothing to spend a point on", (await locked.getByTestId("plains-skill-spend").count()) === 0);
   await expect(locked, "a locked Fireball's preview throws its ball", plays(locked, "fireball", "plains-shot-fireball"));
@@ -210,13 +210,13 @@ try {
   await locked.screenshot({ path: `${OUT}/plains-skill-tree-1-locked.png` });
   await shootPreviews(locked, { tripleclaw: "plains-shot-claw-third", warp: "plains-zone-warp", novastep: "plains-zone-novastep", sanctuary: "plains-zone-sanctuary", guardianlight: "plains-shield" });
 
-  // 2. Ready to choose: Twin Claw at rank 10, points to spend.
+  // 2. Ready to choose: Twin Claw at rank 5, points to spend.
   const chooser = await openSkills(UPGRADE_CHOOSERS[run], PORTRAIT);
   await chooser.getByTestId("plains-skill-upgrades").waitFor();
   const points = await pointsOf(chooser);
   for (const skill of PAIR) {
     const label = (await labelOf(chooser, skill)) ?? "";
-    await expect(chooser, `${skill} is ready to choose with Twin Claw at rank 10 (got "${label}")`, /ready to choose/.test(label));
+    await expect(chooser, `${skill} is ready to choose with Twin Claw at rank 5 (got "${label}")`, /ready to choose/.test(label));
     await expect(chooser, `${skill} carries a Choose tag`, (await chooser.getByTestId(`plains-skill-choose-tag-${skill}`).count()) === 1);
   }
   await chooser.screenshot({ path: `${OUT}/plains-skill-tree-2-ready.png` });
@@ -224,7 +224,7 @@ try {
   await chooser.getByTestId("plains-skill-detail-tag").filter({ hasText: "Ready to choose" }).waitFor();
   await expect(chooser, "Triple Claw's preview, ready to choose, lands its third claw", plays(chooser, "tripleclaw", "plains-shot-claw-third"));
   const offered = await detailOf(chooser);
-  await expect(chooser, `Triple Claw's rank 1 is shown beside Twin Claw's rank 10 (got "${offered}")`, /2×145%/.test(offered) && /3×110%/.test(offered));
+  await expect(chooser, `Triple Claw's rank 1 is shown beside Twin Claw's rank 5 (got "${offered}")`, /2×160%/.test(offered) && /3×126%/.test(offered));
   const windowTop = await settledTop(chooser, "plains-skills-close");
   await chooser.getByTestId("plains-skill-spend").click();
   await chooser.getByTestId("plains-skill-confirm").waitFor();
@@ -246,11 +246,11 @@ try {
   // Choose Triple Claw.
   await chooser.getByTestId("plains-skill-spend").click();
   await chooser.getByTestId("plains-skill-confirm-yes").click();
-  await chooser.getByTestId("plains-skill-level-tripleclaw").filter({ hasText: /^1\/10$/ }).waitFor();
+  await chooser.getByTestId("plains-skill-level-tripleclaw").filter({ hasText: /^1\/5$/ }).waitFor();
   await chooser.getByTestId("plains-skill-confirm").waitFor({ state: "detached" });
   const taken = (await labelOf(chooser, "tripleclaw")) ?? "";
   const closed = (await labelOf(chooser, "fireball")) ?? "";
-  await expect(chooser, `Triple Claw is at rank 1 and has taken Twin Claw's Q key (got "${taken}")`, /rank 1 of 10/.test(taken) && /on Q/.test(taken));
+  await expect(chooser, `Triple Claw is at rank 1 and has taken Twin Claw's Q key (got "${taken}")`, /rank 1 of 5/.test(taken) && /on Q/.test(taken));
   await expect(chooser, `Twin Claw no longer holds a key (got "${await labelOf(chooser, "twinclaw")}")`, !/on Q/.test((await labelOf(chooser, "twinclaw")) ?? ""));
   await expect(chooser, `Fireball is marked not chosen (got "${closed}")`, /not chosen/.test(closed));
   await expect(chooser, `choosing costs one class point (${points} before, ${await pointsOf(chooser)} after)`, (await pointsOf(chooser)) === points - 1);
@@ -268,7 +268,7 @@ try {
   const raise = (await chooser.getByTestId("plains-skill-confirm").textContent()) ?? "";
   await expect(chooser, `raising it asks the ordinary question, with no path warning (got "${raise}")`, /Raise Triple Claw for 1 class point/.test(raise) && !/for good/.test(raise));
   await chooser.getByTestId("plains-skill-confirm-yes").click();
-  await chooser.getByTestId("plains-skill-level-tripleclaw").filter({ hasText: /^2\/10$/ }).waitFor();
+  await chooser.getByTestId("plains-skill-level-tripleclaw").filter({ hasText: /^2\/5$/ }).waitFor();
 
   // 3. A small landscape phone fits the second row.
   const small = await openSkills(UPGRADE_LOCKED, SMALL);
@@ -296,7 +296,7 @@ try {
 
   // 5. The Mage who took Fireball casts it from the Q ring.
   const caster = await openSkills(UPGRADE_CASTER, WIDE);
-  await expect(caster, `the caster's Fireball is at rank 3 on Q (got "${await labelOf(caster, "fireball")}")`, /rank 3 of 10/.test((await labelOf(caster, "fireball")) ?? "") && /on Q/.test((await labelOf(caster, "fireball")) ?? ""));
+  await expect(caster, `the caster's Fireball is at rank 3 on Q (got "${await labelOf(caster, "fireball")}")`, /rank 3 of 5/.test((await labelOf(caster, "fireball")) ?? "") && /on Q/.test((await labelOf(caster, "fireball")) ?? ""));
   await caster.getByTestId("plains-skill-row-fireball").click();
   await expect(caster, "a taken Fireball's detail plays its preview too", plays(caster, "fireball", "plains-shot-fireball"));
   await caster.screenshot({ path: `${OUT}/plains-skill-tree-6-fireball-taken.png` });

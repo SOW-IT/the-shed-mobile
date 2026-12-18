@@ -71,9 +71,9 @@ describe("the World map's art", () => {
   });
 
   test("The Caverns and The Metro sit off the island, in their framed panels along the north, with every mark inside its own", () => {
-    expect(places.filter(isUnderground)).toEqual(["caverns1", "cavecamp", "caverns2", "caverns3", "caverns4", "metro1", "metro2", "metro3"]);
+    expect(places.filter(isUnderground)).toEqual(["caverns1", "cavecamp", "caverns2", "caverns3", "caverns4", "metro1", "metro2", "metro3", "metro4"]);
     expect(UNDERGROUND.right).toBeLessThan(METRO_PANEL.left);
-    for (const [panel, inside] of [[UNDERGROUND, ["caverns1", "cavecamp", "caverns2", "caverns3", "caverns4"]], [METRO_PANEL, ["metro1", "metro2", "metro3"]]] as const) {
+    for (const [panel, inside] of [[UNDERGROUND, ["caverns1", "cavecamp", "caverns2", "caverns3", "caverns4"]], [METRO_PANEL, ["metro1", "metro2", "metro3", "metro4"]]] as const) {
       const { left, top, right, bottom } = panel;
       for (let x = left; x <= right; x += 5) for (let y = top; y <= bottom; y += 5) expect(onLand({ x, y }), `${x}, ${y}`).toBe(false);
       for (const place of inside) {

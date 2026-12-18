@@ -10,6 +10,7 @@ import { api } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
 import { itemStyle, popStyle, scrimStyle, useOverlayClock } from "./Overlays";
 import { board } from "./palette";
+import { TapBox } from "./plains/TapBox";
 import { useWorldName } from "./settings";
 
 /** How many of your newest notifications the board shows; the rest are a tap away. */
@@ -103,7 +104,7 @@ export const NoticeBoardPanel = ({
       onNote(sent.id ? "Notice updated." : "Notice pinned up.");
       setDraft((current) => draftAfterSave(current, sent));
     } catch (error) {
-      onNote(problemOf(error, "That notice didn't save."));
+      onNote(problemOf(error, "That notice didn't save. Try again."));
     } finally {
       setSaving(false);
     }
@@ -115,7 +116,7 @@ export const NoticeBoardPanel = ({
       await remove({ id });
       onNote("Notice taken down.");
     } catch (error) {
-      onNote(problemOf(error, "That notice is still up."));
+      onNote(problemOf(error, "That notice is still up. Try again."));
     }
   };
 
@@ -149,9 +150,9 @@ export const NoticeBoardPanel = ({
               ) : null}
             </View>
             <View style={styles.grow} />
-            <Pressable onPress={onClose} hitSlop={8} accessibilityRole="button" accessibilityLabel="Close" testID="world-board-close" style={({ pressed }) => [styles.close, pressed && styles.pressed]}>
+            <TapBox onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" testID="world-board-close" look={styles.close} box={styles.closeTap}>
               <Ionicons name="close" size={18} color={board.ink} />
-            </Pressable>
+            </TapBox>
           </Animated.View>
           <SharpScrollView ref={scroll} style={styles.scroll} contentContainerStyle={styles.stack} keyboardShouldPersistTaps="handled">
             {loading ? <Text style={styles.chalk}>Pinning things up…</Text> : null}
@@ -366,6 +367,8 @@ const styles = StyleSheet.create({
   count: { minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 5, alignItems: "center", justifyContent: "center", backgroundColor: board.tag },
   countText: { color: board.onTag, fontSize: 12, fontWeight: "800" },
   grow: { flex: 1 },
+  // The 32pt plaque in a 44pt tap box; the margins keep the header as it was.
+  closeTap: { margin: -6, borderRadius: 22 },
   close: { width: 32, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center", backgroundColor: board.plaque, borderWidth: 2, borderColor: board.frameDark },
   pressed: { opacity: 0.6 },
   scroll: { flexGrow: 0 },

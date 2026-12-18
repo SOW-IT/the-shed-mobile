@@ -10,6 +10,7 @@ import { AppPresence } from "@/hooks/useAppPresence";
 import { LazyOfflineGames, usePreloadOfflineGames } from "@/components/games/LazyOfflineGames";
 import { OfflineScreen } from "@/components/games/OfflineScreen";
 import { OfflinePill } from "@/components/games/OfflinePill";
+import { ReopenKeptGame } from "@/components/games/ReopenKeptGame";
 import { AppSidebar } from "@/components/nav/AppSidebar";
 import { useAppChromeHidden } from "@/components/nav/appChrome";
 import { AppDrawer, NavDrawerProvider } from "@/components/nav/NavDrawer";
@@ -102,7 +103,7 @@ const AuthGate = () => {
   }, [error, clearError]);
   useEffect(() => {
     if (!rejected || typeof window === "undefined") return;
-    notify("SOW account required", "Only SOW organisation accounts can sign in here.");
+    notify("SOW account required", "Only SOW organisation accounts can sign in here. Try again with your SOW Google account.");
     clearRejected();
   }, [rejected, clearRejected]);
   // Allow Spotify OAuth callbacks to render immediately.
@@ -195,6 +196,7 @@ const RootStack = () => {
               }}
             />
           </Stack>
+          <ReopenKeptGame />
         </View>
       </View>
       <OfflinePill onPlay={() => setPlayingOffline(true)} />

@@ -40,16 +40,18 @@ describe("Charge's numbers", () => {
   test("about twice as far (2.5 units, was 1.2) and faster (5 units a second, was 3), so the Warrior is busy only 100 ms longer", () => {
     const row = jobSkillRow("rush");
     expect(jobDistance("rush", 1)).toBe(2.5);
-    expect(jobDistance("rush", 10)).toBe(2.5);
+    expect(jobDistance("rush", 5)).toBe(2.5);
     expect(row.moveMs).toBe(500);
     expect(row.lastsMs).toBe(500);
     expect(jobDistance("rush", 1) / ((row.moveMs ?? 0) / 1000)).toBeGreaterThan(1.2 / 0.4);
   });
 
-  test("stuns 1.5 s at rank 1, to 2 s at rank 10; a boss half that", () => {
-    expect([1, 5, 10].map(chargeDazeMsOf)).toEqual([1500, 1722, 2000]);
+  test("stuns 1.56 s at rank 1 (old rank 2, from Daniel's 1.5 s), to 2 s at rank 5; a boss half that", () => {
+    expect(jobSkillRow("rush").dazeMs?.[0]).toBe(1500);
+    expect([1, 2, 3, 4, 5].map(chargeDazeMsOf)).toEqual([1556, 1667, 1778, 1889, 2000]);
     expect(CHARGE_BOSS_DAZE).toBe(0.5);
-    expect(jobSkillNumbers("rush", 1)).toBe("150% damage, stunned 1.5 s, 11.7 s cooldown");
+    expect(jobSkillNumbers("rush", 1)).toBe("160% damage, stunned 1.56 s, 11.3 s cooldown");
+    expect(jobSkillNumbers("rush", 5)).toBe("264% damage, stunned 2 s, 7.4 s cooldown");
     expect(jobSkillRow("rush").blurb).toMatch(/unhurt/);
     expect(jobSkillRow("rush").blurb).toMatch(/stunning them/);
   });
@@ -74,15 +76,15 @@ describe("Charge in a map", () => {
     expect(ofKind(events, "hit").map((hit) => hit.monster)).toEqual([far.id]);
   });
 
-  test("every monster it hits, the first and those beside it, is stunned 1.5 s, and stunned ones don't bump", () => {
+  test("every monster it hits, the first and those beside it, is stunned 1.56 s at rank 1, and stunned ones don't bump", () => {
     const field = warrior();
     const [first, beside, away] = monsters(field, [{ x: 0, z: 2 }, { x: 0.8, z: 1.8 }, { x: -4, z: 0 }], "slime", { chasing: "me", restUntil: 0 });
     press(field);
     const events = run(field, STEP_MS);
     const cast = ofKind(events, "cast");
     expect(ofKind(events, "hit").map((hit) => hit.monster).sort()).toEqual([first.id, beside.id]);
-    expect(first.dazedUntil).toBe(cast[0].at + 1500);
-    expect(beside.dazedUntil).toBe(cast[0].at + 1500);
+    expect(first.dazedUntil).toBe(cast[0].at + 1556);
+    expect(beside.dazedUntil).toBe(cast[0].at + 1556);
     expect(away.dazedUntil).toBeUndefined();
     // Past the grace, stand right against the stunned one: it doesn't move or bump.
     run(field, RUSH_MS + RUSH_GRACE_MS);
@@ -95,8 +97,8 @@ describe("Charge in a map", () => {
     expect(first.dazedUntil).toBeUndefined();
   });
 
-  test("rank 10 stuns 2 s", () => {
-    const field = warrior([{ id: "rush", level: 10 }]);
+  test("rank 5 stuns 2 s", () => {
+    const field = warrior([{ id: "rush", level: 5 }]);
     const [first] = monsters(field, [{ x: 0, z: 1.5 }]);
     press(field);
     const cast = ofKind(run(field, STEP_MS), "cast");
@@ -109,7 +111,7 @@ describe("Charge in a map", () => {
     press(field);
     const events = run(field, STEP_MS);
     expect(ofKind(events, "hit")).toMatchObject([{ monster: boss.id, skill: "rush" }]);
-    expect(boss.dazedUntil).toBe(ofKind(events, "cast")[0].at + 750);
+    expect(boss.dazedUntil).toBe(ofKind(events, "cast")[0].at + 778);
   });
 });
 

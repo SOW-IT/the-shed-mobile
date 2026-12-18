@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // The Mage's upgrades from Blink and Group Heal, cast in The Plains 1
 // (docs/plains/DESIGN.md "Plan: upgrades"; shared/plainsMageUpgrades.test.ts
-// has the rules). Two seeded Mages, each at rank 3 of what they took:
+// has the rules). Two seeded Mages, each at rank 2 of what they took:
 //  - Warp: the Mage lands 5.1 units on and a wormhole opens where they left.
 //  - Guardian Light: one press heals the Mage 64 HP and puts a shield on
 //    them, which is gone 5 s later.
@@ -24,12 +24,12 @@ const OUT = arg("out") ?? "check-plains-mage-upgrades";
 const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
 const TIMEOUT_MS = 60_000;
 const WIDE = { width: 900, height: 430 };
-// Rank 3 of each (JOB_SKILL_TABLE in shared/plainsJobs.ts).
-const BLINK_UNITS = 5.11;
+// Rank 2 of each (JOB_SKILL_TABLE in shared/plainsJobs.ts), with the 10% an upgrade carries on its heals.
+const BLINK_UNITS = 5.17;
 // Further than this between two frames is a blink: a step or a bump goes nowhere near it.
 const JUMP_UNITS = 3;
-const LIGHT_HEAL = 64;
-const SANCTUARY_HEAL = 15;
+const LIGHT_HEAL = 75;
+const SANCTUARY_HEAL = 18;
 const SHIELD_MS = 5000;
 
 mkdirSync(OUT, { recursive: true });
@@ -86,13 +86,13 @@ const signIn = async (who) => {
   return page;
 };
 const labelOf = (page, skill) => page.getByTestId(`plains-skill-row-${skill}`).getAttribute("aria-label");
-/** The Skills window: `taken` are at rank 3, `closed` weren't chosen. */
+/** The Skills window: `taken` are at rank 2, `closed` weren't chosen. */
 const readTree = async (page, who, taken, closed) => {
   await page.getByTestId("world-title").click();
   await page.getByTestId("world-menu").waitFor();
   await page.getByTestId("world-menu-skills").click();
   await page.getByTestId("plains-skill-board").waitFor();
-  for (const skill of taken) await expect(page, `${who}'s ${skill} is at rank 3 (got "${await labelOf(page, skill)}")`, /rank 3 of 10/.test((await labelOf(page, skill)) ?? ""));
+  for (const skill of taken) await expect(page, `${who}'s ${skill} is at rank 2 (got "${await labelOf(page, skill)}")`, /rank 2 of 5/.test((await labelOf(page, skill)) ?? ""));
   for (const skill of closed) await expect(page, `${who}'s ${skill} is marked not chosen (got "${await labelOf(page, skill)}")`, /not chosen/.test((await labelOf(page, skill)) ?? ""));
   await page.getByTestId(`plains-skill-row-${taken[taken.length - 1]}`).click();
   await page.getByTestId("plains-skill-detail").waitFor();

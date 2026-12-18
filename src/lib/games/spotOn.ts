@@ -4,6 +4,7 @@
 // is. The closer, the more points. These are its rules, with no screens.
 
 import { cleanName, defaultName, NAME_MAX, PLAYERS_MAX } from "./partyPlayers";
+import { fitsShape, type Kept } from "./keptGame";
 import { random } from "./random";
 
 export { NAME_MAX, PLAYERS_MAX };
@@ -215,3 +216,76 @@ export const winningTeam = (teams: readonly [TeamScore, TeamScore]): SpotOnTeam 
 
 /** "1 point" or "3 points". */
 export const pointCount = (n: number) => `${n} ${n === 1 ? "point" : "points"}`;
+
+/**
+ * Where a turn is: the hand-off to the clue-giver, their secret look, the
+ * guess, the other team's call, the reveal. "Hide it" goes straight to the
+ * guess: the clue-giver says the clue and passes the phone, and the group
+ * turns the dial with no button between (Daniel, 15 Dec 2026).
+ */
+export type SpotOnTurnStep = "pass" | "secret" | "guess" | "call" | "reveal";
+
+export type SpotOnTurn = {
+  kind: "turn";
+  /** The lap's clue-givers, as indexes into the players, and which of them is up. */
+  order: readonly number[];
+  at: number;
+  pair: SpotOnPair;
+  spot: number;
+  step: SpotOnTurnStep;
+  guess: number;
+  /** Whether the dial has been turned this turn: until it is, the guess shows the clue-giver's "say your clue" banner. */
+  moved: boolean;
+  /** Whether this turn's one "New scale" has been used. */
+  skipped: boolean;
+  call: SpotOnCall | null;
+  /** Once revealed: the points and whether the call was right. */
+  result: { points: number; callRight: boolean } | null;
+  /** The mode the lap began in: it keeps its rules to the end, whatever the setup shows meanwhile. */
+  mode: SpotOnMode;
+};
+
+export type SpotOnStage = { kind: "setup" } | SpotOnTurn | { kind: "scores"; mode: SpotOnMode };
+
+/** A sitting kept on the phone (keptGame.ts): the players and scores, the lap, and the screen. */
+type SpotOnSitting = {
+  players: SpotOnPlayer[];
+  calls: CallScores;
+  laps: number;
+  /** A lap left mid-turn, that Start carries on. */
+  paused: { order: readonly number[]; at: number; mode: SpotOnMode } | null;
+  used: readonly string[];
+  stage: SpotOnStage;
+};
+
+const SITTING_SHAPE: SpotOnSitting = { players: [], calls: NO_CALLS, laps: 0, paused: null, used: [], stage: { kind: "setup" } };
+const TURN_SHAPE: SpotOnTurn = {
+  kind: "turn",
+  order: [],
+  at: 0,
+  pair: ["Cold", "Hot"],
+  spot: 50,
+  step: "pass",
+  guess: 50,
+  moved: false,
+  skipped: false,
+  call: null,
+  result: null,
+  mode: "everyone",
+};
+
+/**
+ * The sitting the app last closed in (an update's restart, iOS closing it),
+ * when this version can carry it on. A turn kept on its secret opens on
+ * passing the phone again: whoever holds it now may not be the clue-giver.
+ */
+export const restoreSpotOnSitting = (kept: Pick<Kept<unknown>, "state"> | null): SpotOnSitting | null => {
+  if (!kept || !fitsShape(kept.state, SITTING_SHAPE, { strict: true })) return null;
+  const sitting = kept.state as SpotOnSitting;
+  const { stage } = sitting;
+  if (stage.kind === "turn") {
+    if (!fitsShape(stage, TURN_SHAPE, { strict: true })) return null;
+    return stage.step === "secret" ? { ...sitting, stage: { ...stage, step: "pass" } } : sitting;
+  }
+  return stage.kind === "setup" || stage.kind === "scores" ? sitting : null;
+};

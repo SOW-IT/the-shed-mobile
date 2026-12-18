@@ -18,7 +18,7 @@ const seedFile = arg("seed");
 const seed = seedFile ? JSON.parse(readFileSync(seedFile, "utf8")) : null;
 const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
 const TIMEOUT_MS = 60_000;
-const QUESTION = "Are you sure you want to leave?";
+const QUESTION = "Leave this game?";
 
 mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();

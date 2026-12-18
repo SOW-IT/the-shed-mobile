@@ -40,6 +40,16 @@ describe("runChecks", () => {
     expect(blocking(results)).toEqual([]);
   });
 
+  test("a quarantine with firstRunCounts still blocks when the first run fails, but not when only later runs do", async () => {
+    const quarantine = [{ check: "a", platform: "web", owner: "o", reason: "r", since: "2026-11-29", firstRunCounts: true }];
+    const later = await runChecks(checks.slice(0, 1), async (_check, attempt) => (attempt === 1 ? null : "replayed"), { platform: "web", repeat: 3, quarantine, now: clock() });
+    expect(later[0].verdict).toBe("flaky");
+    expect(blocking(later)).toEqual([]);
+    const first = await runChecks(checks.slice(0, 1), async () => "no coin chip", { platform: "web", repeat: 3, quarantine, now: clock() });
+    expect(blocking(first).map((r) => r.name)).toEqual(["a"]);
+    expect(describeChecks(first)).toMatch(/^1 of 1 checks failed: a \(0 of 3 runs passed\)\na #1: no coin chip/);
+  });
+
   test("quarantine is per platform", async () => {
     const quarantine = [{ check: "a", platform: "ios", owner: "o", reason: "r", since: "2026-11-29" }];
     const results = await runChecks(checks.slice(0, 1), async () => "broke", { platform: "web", quarantine, now: clock() });
@@ -110,6 +120,11 @@ describe("parseQuarantine", () => {
     [{ ...entry, check: "mahjongg" }, /no web check named "mahjongg"/],
   ])("rejects %o", (bad, message) => {
     expect(() => parseQuarantine(JSON.stringify([bad]), exists)).toThrow(message);
+  });
+
+  test("keeps firstRunCounts, and takes only true or false", () => {
+    expect(parseQuarantine(JSON.stringify([{ ...entry, firstRunCounts: true }]), exists)).toEqual([{ ...entry, firstRunCounts: true }]);
+    expect(() => parseQuarantine(JSON.stringify([{ ...entry, firstRunCounts: "yes" }]), exists)).toThrow(/firstRunCounts is true or false/);
   });
 
   test("rejects the same check twice", () => {

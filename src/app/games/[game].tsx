@@ -4,14 +4,17 @@ import { useMarkPlaying } from "@/components/games/usePlayingNow";
 import { backOr } from "@/lib/goBack";
 import { LoadingState } from "@/components/ui";
 import { E2E_BUILD } from "@/env";
-import { isPatternKind, practiceStart } from "@/lib/games/runner";
-import { isGliderPreview } from "@/lib/games/glider";
-import { isHopPreview } from "@/lib/games/hop";
-import { isChasePreview } from "@/lib/games/chase";
-import { isCrossingPreview } from "@/lib/games/crossing";
-import { isSlicerPreview } from "@/lib/games/slicer";
-import { isSnakesPreview } from "@/lib/games/snakes";
-import { isDoublesDrill } from "@/lib/games/doubles";
+import {
+  isChasePreview,
+  isCrossingPreview,
+  isDoublesDrill,
+  isGliderPreview,
+  isHopPreview,
+  isPatternKind,
+  isSlicerPreview,
+  isSnakesPreview,
+  practiceStart,
+} from "@/lib/games/previewNames";
 import { isGameId } from "@shared/games";
 import { Redirect, useFocusEffect, useLocalSearchParams, useNavigation, useRouter, usePreventRemove } from "expo-router";
 import { useCallback, useRef, useState } from "react";

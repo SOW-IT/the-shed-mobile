@@ -13,6 +13,8 @@ import { useBoardReach } from "./boardReach";
 
 const c = worldColours.stack;
 const PHONE_BOARD = { width: GAME_VIEWS.stack.size, height: 700 };
+/** A new run, to check a run kept on the phone against (useGameSession). */
+const FRESH_STACK = () => newStack(PHONE_BOARD.width, PHONE_BOARD.height);
 const DROP_KEYS = new Set([" ", "ArrowDown", "Enter", "s", "S"]);
 const H = STACK.baleHeight;
 const PALLET = 12;
@@ -105,7 +107,7 @@ export const StackGame = ({
   /** Test builds only: a practice run that stacks itself perfectly to this score, then misses. */
   autoplay?: number;
 }) => {
-  const session = useGameSession<StackState>("stack");
+  const session = useGameSession<StackState>("stack", { fresh: FRESH_STACK });
   const { run, setRun, phase } = session;
   const [board, setBoard] = useState<Size | null>(null);
   const { width, height } = board ?? PHONE_BOARD;

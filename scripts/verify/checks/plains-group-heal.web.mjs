@@ -13,9 +13,10 @@ const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
 const OUT = arg("out") ?? "check-plains-group-heal";
 const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
 const TIMEOUT_MS = 60_000;
-// Group Heal at rank 1, held to full (1.5 s): 25 HP for the Mage, twice that for everyone else in the 2.5-unit circle.
-const SELF_HEAL = 25;
-const OTHERS_HEAL = 50;
+// Group Heal at rank 1 (the old rank 2), held to full (1.5 s): 28 HP for the Mage, twice that for everyone else in the
+// 2.6-unit circle (healCircle in shared/plainsJobs.ts).
+const SELF_HEAL = 28;
+const OTHERS_HEAL = 56;
 const FULL_HOLD_MS = 1700;
 const CLOSE_ENOUGH = 1.2;
 const OFF_THE_GATE = 3;
@@ -60,7 +61,8 @@ const traceFrames = () => {
     // Hits this fighter takes: a snail in The Plains 1 can bump the friend while the heal lands.
     for (const effect of frame.effects) {
       if (effect.kind !== "damage" || !effect.mine || seen.hurts.some((h) => h.id === effect.id)) continue;
-      seen.hurts.push({ id: effect.id, damage: Number(effect.text) || 0 });
+      // A hurt of 1,000 or more has a comma (src/world/plains/damageNumber.ts).
+      seen.hurts.push({ id: effect.id, damage: Number(effect.text.replace(/,/g, "")) || 0 });
     }
   };
 };
@@ -161,7 +163,7 @@ try {
   const selfWants = Math.min(SELF_HEAL, mageBefore.top - mageBefore.hp);
   const othersWants = Math.min(OTHERS_HEAL, friendBefore.top - friendBefore.hp);
   await expect(mage, `the Mage heals itself ${selfWants} HP (got ${mageSelf?.amount})`, mageSelf?.amount === selfWants);
-  await expect(friend, `the friend in the circle is healed ${othersWants} HP, twice the Mage's 25 (got ${friendSelf?.amount})`, friendSelf?.amount === othersWants && othersWants > SELF_HEAL);
+  await expect(friend, `the friend in the circle is healed ${othersWants} HP, twice the Mage's ${SELF_HEAL} (got ${friendSelf?.amount})`, friendSelf?.amount === othersWants && othersWants > SELF_HEAL);
   await expect(mage, `the Mage sees the friend's heal as ${othersWants} (got ${mageSawFriend?.amount})`, mageSawFriend?.amount === othersWants);
   // Less whatever hit the friend since its bar was read: a snail's 1 HP bump while the heal landed left the bar at
   // 54 of the 55 wanted (run 48712334833, 11 Dec 2026), with the heal itself right.
@@ -184,5 +186,5 @@ try {
 }
 
 for (const failure of failures) console.log(`✘ ${failure}`);
-console.log(failures.length === 0 ? "Plains Group Heal: a full hold heals the Mage 25 HP and the friend standing in the circle 50, twice as much." : `${failures.length} check(s) failed.`);
+console.log(failures.length === 0 ? `Plains Group Heal: a full hold heals the Mage ${SELF_HEAL} HP and the friend standing in the circle ${OTHERS_HEAL}, twice as much.` : `${failures.length} check(s) failed.`);
 process.exit(failures.length === 0 ? 0 : 1);

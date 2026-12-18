@@ -18,10 +18,11 @@ const LAST_STAFF = "sunfire-staff";
 const WORN = ["railsteel-helmet", "railsteel-plate"];
 const OWNED = ["sunforged-helmet", "sunforged-plate"];
 // The cap (MAX_LEVEL) and its class points (jobPoints): shared/plains.test.ts and plainsUpgrades.test.ts pin both. The
-// seeded Mage holds 68 but a class has 60 ranks to buy, so the card's pill and both badges say 60 (jobPointsToSpend).
+// seeded Mage holds 68 but has 45 ranks to buy (three skills, three upgrades and, since the skills rework's PR 3, three
+// layer 3s at rank 5), so the card's pill and both badges say 45 (jobPointsToSpend).
 const CAP = 75;
 const CAP_POINTS = 68;
-const TO_SPEND = 60;
+const TO_SPEND = 45;
 
 mkdirSync(OUT, { recursive: true });
 const email = person(TOP_GEAR_PERSON).email;
@@ -155,5 +156,5 @@ try {
 }
 
 for (const failure of failures) console.log(`✘ ${failure}`);
-console.log(failures.length === 0 ? "Plains top gear: a Lv. 75 Mage, at the top level, wore Railsteel and the Railsteel staff, then Sunforged and the Sunfire staff, all from the Bag in The Plains 1; has 68 class points, 60 of them to spend, on the card and both badges; and may teleport to The Desert 3." : `${failures.length} check(s) failed.`);
+console.log(failures.length === 0 ? `Plains top gear: a Lv. 75 Mage, at the top level, wore Railsteel and the Railsteel staff, then Sunforged and the Sunfire staff, all from the Bag in The Plains 1; has ${CAP_POINTS} class points, ${TO_SPEND} of them to spend, on the card and both badges; and may teleport to The Desert 3.` : `${failures.length} check(s) failed.`);
 process.exit(failures.length === 0 ? 0 : 1);

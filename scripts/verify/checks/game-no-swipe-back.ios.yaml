@@ -91,13 +91,13 @@ appId: au.org.sow.theshed
     timeout: 3000
 - assertVisible:
     id: spot-on-setup
-- assertNotVisible: "Are you sure you want to leave\\?"
+- assertNotVisible: "Leave this game\\?"
 - takeScreenshot: "${OUT}/check-spot-on-after-swipe"
 # The setup's back arrow (spot-on-close is the turns' close button).
 - tapOn: "Go back"
 - runFlow:
     when:
-      visible: "Are you sure you want to leave\\?"
+      visible: "Leave this game\\?"
     commands:
       - tapOn: "Leave"
 - extendedWaitUntil:
@@ -128,11 +128,11 @@ appId: au.org.sow.theshed
     timeout: 3000
 - assertVisible:
     id: guess-setup
-- assertNotVisible: "Are you sure you want to leave\\?"
+- assertNotVisible: "Leave this game\\?"
 - takeScreenshot: "${OUT}/check-guess-after-swipe"
 - tapOn: "Go back"
 - extendedWaitUntil:
-    visible: "Are you sure you want to leave\\?"
+    visible: "Leave this game\\?"
     timeout: 5000
 - tapOn: "Leave"
 - extendedWaitUntil:

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // The Archer's six upgrades, cast in The Plains 1 (docs/plains/DESIGN.md
 // "Plan: upgrades"; shared/plainsArcherUpgrades.test.ts has the rules). Two
-// seeded Archers, each at rank 3 of what they took:
+// seeded Archers, each at rank 2 of what they took:
 //  - Triple Shot: three arrows leave the bow.
 //  - Pinning Shot: the Archer rolls back and looses from a kneel.
 //  - Falling Star: holding shows its mark, letting go draws the mark on the
@@ -26,8 +26,8 @@ const OUT = arg("out") ?? "check-plains-archer-upgrades";
 const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
 const TIMEOUT_MS = 60_000;
 const WIDE = { width: 900, height: 430 };
-// Rank 3 (JOB_SKILL_TABLE in shared/plainsJobs.ts): Arrow Storm's circle, and Arrow Rain's at rank 10 for scale.
-const STORM_UNITS = 2.53;
+// Rank 2 (JOB_SKILL_TABLE in shared/plainsJobs.ts): Arrow Storm's circle, and Arrow Rain's at rank 5 for scale.
+const STORM_UNITS = 2.6;
 const RAIN_UNITS = 2.05;
 const ROLL_UNITS = 2.5;
 
@@ -76,13 +76,13 @@ const signIn = async (who) => {
   return page;
 };
 const labelOf = (page, skill) => page.getByTestId(`plains-skill-row-${skill}`).getAttribute("aria-label");
-/** The Skills window: `taken` are at rank 3, `closed` weren't chosen. */
+/** The Skills window: `taken` are at rank 2, `closed` weren't chosen. */
 const readTree = async (page, who, taken, closed) => {
   await page.getByTestId("world-title").click();
   await page.getByTestId("world-menu").waitFor();
   await page.getByTestId("world-menu-skills").click();
   await page.getByTestId("plains-skill-board").waitFor();
-  for (const skill of taken) await expect(page, `${who}'s ${skill} is at rank 3 (got "${await labelOf(page, skill)}")`, /rank 3 of 10/.test((await labelOf(page, skill)) ?? ""));
+  for (const skill of taken) await expect(page, `${who}'s ${skill} is at rank 2 (got "${await labelOf(page, skill)}")`, /rank 2 of 5/.test((await labelOf(page, skill)) ?? ""));
   for (const skill of closed) await expect(page, `${who}'s ${skill} is marked not chosen (got "${await labelOf(page, skill)}")`, /not chosen/.test((await labelOf(page, skill)) ?? ""));
   await page.getByTestId(`plains-skill-row-${taken[0]}`).click();
   await page.getByTestId("plains-skill-detail").waitFor();
@@ -206,7 +206,7 @@ try {
   await holdAndLetGo(piercer, await ringKey(piercer, "Arrow Storm"), 1500, `${OUT}/plains-archer-upgrades-10-arrow-storm-aim.png`);
   const storm = await zoneOf(piercer, "arrowstorm");
   await expect(piercer, "letting go brings the Arrow Storm", storm !== null);
-  if (storm) await expect(piercer, `the storm is ${STORM_UNITS} units wide, wider than a rank-10 Arrow Rain's ${RAIN_UNITS} (got ${storm.size})`, Math.abs(storm.size - STORM_UNITS) < 0.05);
+  if (storm) await expect(piercer, `the storm is ${STORM_UNITS} units wide, wider than a rank-5 Arrow Rain's ${RAIN_UNITS} (got ${storm.size})`, Math.abs(storm.size - STORM_UNITS) < 0.05);
   await expect(piercer, "the storm is drawn", drew(piercer, "plains-zone-arrowstorm"));
   await piercer.screenshot({ path: `${OUT}/plains-archer-upgrades-11-arrow-storm.png` });
   // Leave the map, so the next check's sign-in starts from the Garden.

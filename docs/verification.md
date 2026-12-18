@@ -127,6 +127,14 @@ rerun `verify`, which picks the tier from the updated map. Unattended runs
 (`--unattended`, or `CI` set) can't edit the map. They run the full tier and
 report the unmapped files, so the map gets fixed afterwards.
 
+**One name to a line, sorted.** Every list in the map keeps one name to a
+line, in sorted order: run `node scripts/feature-map-tidy.mjs` after editing
+it, and a unit test fails until you do. Two PRs adding to the same area then
+add lines in different places and git merges them. After #963, 9 merges of
+`main` into a PR from 9 to 16 Dec 2026 still conflicted in the map (8 of them
+nowhere else); replayed in this layout, 7 of those 8 merge by themselves,
+each to what was resolved by hand.
+
 Before running anything, the script prints the tier, the files that decided
 it, and the exact steps.
 
@@ -324,7 +332,10 @@ is a broken check. Verify treats it as one:
   but don't fail the run, each with its platform, an owner, a reason and the
   date it went in. There is no rerun-until-green: the only way past a broken
   check is to fix it or quarantine it, by name, in a reviewed PR. A unit
-  test fails when an entry names a check that doesn't exist.
+  test fails when an entry names a check that doesn't exist. An entry with
+  `"firstRunCounts": true` lets off only the runs after the first: a check
+  that can't run twice on one backend (coins-rewin) still fails the job
+  when its first run fails, so a real break can't hide behind it (#988).
 - Every run writes `report.json` (the commit, whether the tree had
   uncommitted changes, the plan, each step's status and time, each check's
   runs with their timings and failure reasons, and the verdict), and a copy

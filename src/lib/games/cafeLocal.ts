@@ -1,8 +1,9 @@
 import { CAFE_BOT_NAME, cafeBotMove } from "../../../shared/cafeBots";
-import { applyMove, newBoard, otherSide, type CafeBoard, type CafeGameKind, type Side, type Winner } from "../../../shared/cafeGames";
+import { applyMove, isCafeGameKind, newBoard, otherSide, type CafeBoard, type CafeGameKind, type Side, type Winner } from "../../../shared/cafeGames";
 import { lastSowing } from "../../../shared/cafeMancala";
 import { dealMemory, rememberFlip } from "../../../shared/cafeMemory";
 import { MEMORY_PEEK_MS, mismatchShown, sowingMs } from "./cafePick";
+import { fitsShape } from "./keptGame";
 
 /**
  * An offline game: two people passing the phone, or one against the bot
@@ -23,6 +24,20 @@ export const startLocal = (kind: CafeGameKind, starter: Side = "a", bot?: Side, 
   ...(bot ? { bot } : {}),
   ...(kind === "memoryMatch" ? { layout, seen: newBoard(kind).cells } : {}),
 });
+
+const isSide = (value: unknown): value is Side => value === "a" || value === "b";
+
+/**
+ * A game kept on the phone (keptGame.ts), when it's one still being played
+ * that this version of the app can carry on: null otherwise.
+ */
+export const restoreLocal = (kept: unknown): LocalCafeGame | null => {
+  if (typeof kept !== "object" || kept === null) return null;
+  const { kind, starter, bot, winner } = kept as Record<string, unknown>;
+  if (typeof kind !== "string" || !isCafeGameKind(kind) || !isSide(starter) || winner !== null) return null;
+  if (bot !== undefined && !isSide(bot)) return null;
+  return fitsShape(kept, startLocal(kind, starter, bot), { strict: true }) ? (kept as LocalCafeGame) : null;
+};
 
 export const playLocal = (game: LocalCafeGame, move: number): LocalCafeGame => {
   if (game.winner !== null) return game;

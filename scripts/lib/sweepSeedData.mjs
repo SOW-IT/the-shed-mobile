@@ -239,6 +239,14 @@ export const SKILLS_BEGINNER = 72;
 export const SKILLS_CLASSED = 73;
 export const SKILLS_SPENDER = 74;
 export const SKILLS_MAXED = 75;
+// The ranks-back check (plains-ranks-back): Lv. 30 Warriors saved before class skills went to rank 5 (17 Dec 2026),
+// in the old ranks 1 to 10 with no `classRanks`, so 11 points come back (RANKS_BACK_POINTS) and the Skills window says
+// so once. Dismissing it is for good, so one a run on each platform, enough for verify's most runs (MAX_REPEAT). The
+// iOS check's run n (verify.mjs passes it as ATTEMPT, "01" to "20") signs in as person 400 + n: "sweep.person4${ATTEMPT}"
+// (CodeRabbit on #994: one Warrior for every iOS run saw no notice from the second).
+export const RANKS_BACK_PEOPLE = Array.from({ length: MAX_REPEAT }, (_, i) => 360 + i);
+export const RANKS_BACK_IOS_PEOPLE = Array.from({ length: MAX_REPEAT }, (_, i) => 401 + i);
+export const RANKS_BACK_POINTS = 11;
 // The skill tree check (plains-skill-tree): Mages at each stage of Twin Claw's
 // pair of upgrades. Choosing is for good, so there's one chooser a run, enough
 // for verify's most runs of a check (MAX_REPEAT): three ran out on the fourth
@@ -265,6 +273,19 @@ export const UPGRADE_BACKSTABBER = 90;
 // and War Cry, each at rank 3, so the check casts all six in The Plains 1.
 export const UPGRADE_CRUSHER = 91;
 export const UPGRADE_WHIRLER = 92;
+// The Mage's layer 3 (plains-mage-layer3): one on the Triple Claw, Warp and Guardian Light paths with Claw Barrage,
+// Singularity and Lifeward at rank 2, one on the others with Pyroblast, Shock Step and Hallowed Ground, so the check
+// casts the four that need no monster in The Plains 1 and plays the other two on the Skills window. The first holds
+// coins, so Wilfred's path rows can be tapped (the check cancels, so nothing is spent). HP low, for the heals: the heals
+// leave them higher, and leaving saves it, so one pair a run, enough for verify's most runs (MAX_REPEAT; CodeRabbit on #1013).
+export const LAYER3_CLAWS = [322, ...Array.from({ length: MAX_REPEAT - 1 }, (_, i) => 421 + i)];
+export const LAYER3_PYROS = [323, ...Array.from({ length: MAX_REPEAT - 1 }, (_, i) => 421 + MAX_REPEAT - 1 + i)];
+export const LAYER3_COINS = 150;
+// The Archer's layer 3 (plains-archer-layer3): one on the Triple Shot, Pinning Shot and Falling Star paths with Deadeye,
+// Nailing Shot and Starfall at rank 2, one on the others with Ballista Bolt, Suppressing Fire and Storm Wall. The check
+// casts Starfall and Storm Wall in The Plains 1, which leaves nothing behind, so one pair serves every run.
+export const LAYER3_DEADEYE = 324;
+export const LAYER3_WALLER = 325;
 // The boss checks' Lv. 30 Warriors, one a boss: each waits out its boss's first coming and draws its moves.
 export const BOSS_MONKEY_FIGHTER = 93;
 export const BOSS_BULL_FIGHTER = 94;
@@ -283,13 +304,13 @@ export const RUINS_IOS_PERSON = 97;
 // Mountains 3. The Great Yeti check's (plains-great-yeti): a Lv. 50 one, as the Golem King's.
 export const MOUNTAINS_PERSON = 105;
 export const BOSS_YETI_FIGHTER = 106;
-// The flyers check's fighters (plains-flyers): Lv. 50 Warriors with the Starter sword, a pair a run, one to watch a bat
+// The flyers check's fighters (plains-flyers): Lv. 45 Warriors with the Starter sword, a pair a run, one to watch a bat
 // in The Ruins 1 and one an eagle in The Mountains 2. Each starts from full HP, since each takes a dive every few
 // seconds while it watches (about 300 HP a bat run), and the HP stays down for the next run on the same backend: a
 // third run on the same pair fell before the bat dived (#886's CI). Enough pairs for verify's most runs of a check
 // (MAX_REPEAT; CodeRabbit on #886). No kills, so they never reach a leaderboard. Their row is FLYERS_ROW, below.
 export const FLYERS_PEOPLE = Array.from({ length: 2 * MAX_REPEAT }, (_, i) => 107 + i);
-// The Charge check's fighters (plains-charge): Lv. 30 Warriors with Charge at rank 10 and no upgrade, who charge The
+// The Charge check's fighters (plains-charge): Lv. 30 Warriors with Charge at rank 5 and no upgrade, who charge The
 // Ruins 2's skeletons and mummies (they live through it, so the stun shows). Those hit back, and the HP stays down for
 // the next run: one Warrior fell before the fourth run's charge (#931). So one a run, enough for verify's most runs
 // (MAX_REPEAT), the rest after HEAL_PAIRS' numbers. No kills, so they never reach a leaderboard.
@@ -382,6 +403,14 @@ export const METRO_THREE_IOS_PERSON = 279;
 export const METRO_THREE_LEVEL = 71;
 /** The Metro 3's arrival spot (PLAINS.metro3.start, which a test pins). */
 export const METRO_THREE_LAST = { lastPlace: "metro3", lastX: -14.4, lastZ: -5.5 };
+// The Metro 4 check's fighters (plains-metro-4, web and iOS): Lv. 74 Warriors in the Lv. 70 kit, among rust centipedes,
+// clockwork porters and a fuse sprite, with the Runaway Engine lapping its loop; last in The Metro 4 (METRO_FOUR_LAST)
+// as The Metro 3's are in theirs, so the World puts them back there and each run ends there.
+export const METRO_FOUR_PERSON = 320;
+export const METRO_FOUR_IOS_PERSON = 321;
+export const METRO_FOUR_LEVEL = 74;
+/** The Metro 4's arrival spot (PLAINS.metro4.start, which a test pins). */
+export const METRO_FOUR_LAST = { lastPlace: "metro4", lastX: 14.5, lastZ: 2 };
 /** GEAR["sunforged-helmet"].price, which the test pins. */
 export const CAVE_CAMP_HELMET = 280;
 export const CAVE_CAMP_COINS = CAVE_CAMP_HELMET + (MAX_REPEAT - 1) * (CAVE_CAMP_HELMET - Math.floor(CAVE_CAMP_HELMET / 2));
@@ -402,8 +431,16 @@ export const OUTPOST_WALKER = 101;
 // serves both.
 export const OUTPOST_IOS_PERSON = 102;
 // The HP bar check (plains-hpbar-now): a level-2 fighter, so a snail takes a few hits and its bar drops more than
-// once. They have a fields row from the list above and play no other part.
+// once. They have a fields row from the list above and play no other part, with Lv. 1 armour and red potions
+// (`HPBAR_ARMOUR`): HP lost in one of `--repeat`'s runs is still gone in the next, and the snails killed a bare Lv. 2
+// before the check was done (CI on #1003, while they touched 15% harder). The check drinks when low.
 export const HPBAR_PERSON = 21;
+export const HPBAR_ARMOUR = {
+  gear: { "leather-cap": 1, "padded-tunic": 1 },
+  equipped: { sword: "starter-sword", helmet: "leather-cap", body: "padded-tunic" },
+  potions: { "red-potion": 60 },
+  potionSlot: "red-potion",
+};
 export const QUEST_KILLER = 76;
 export const QUEST_KILLER_QUESTS = { "snail-trouble": { kills: 3 }, "feeling-blue": { kills: 5 }, "into-the-woods": { kills: 4, killsBy: { mushroom: 3, slime: 1 } } };
 export const KIT_PERSON = 77;
@@ -443,8 +480,10 @@ export const BOSS_FIGHTER_POTIONS = { potions: { "grand-elixir": 100 }, potionSl
 // The flyers check hits a bat once and needs it alive to fly: with the Golem King fighter's Champion greatsword a
 // critical (5%) did 905 to 984 of its 680 HP. And a roll is a hash of the fighter, the monster's id and its HP, so going
 // back for the same unhurt bat rolled the same critical again (#918's CI, run 48987807720). The Starter sword's critical
-// does 566 at most. Dragonscale and potions (the check drinks them) keep the Warrior up through the dives.
-export const FLYERS_ROW = { level: 50, job: "warrior", gear: { "dragonscale-helmet": 1, "dragonscale-plate": 1 }, equipped: { sword: "starter-sword", helmet: "dragonscale-helmet", body: "dragonscale-plate" }, ...BOSS_FIGHTER_POTIONS, classQuest: { doneAt: 0 } };
+// does 566 at most. Obsidian and potions (the check drinks them) keep the Warrior up through the dives. Lv. 45, high
+// enough for The Mountains 2: since the 17 Dec curve a Lv. 50's hardest critical, 2,631, would kill a bat (2,615 HP);
+// a Lv. 45's is 1,868 at most.
+export const FLYERS_ROW = { level: 45, job: "warrior", gear: { "obsidian-helmet": 1, "obsidian-plate": 1 }, equipped: { sword: "starter-sword", helmet: "obsidian-helmet", body: "obsidian-plate" }, ...BOSS_FIGHTER_POTIONS, classQuest: { doneAt: 0 } };
 // The Outpost buyer sells a spare Leather cap to Daniel Kim a run and buys it back from Wilfred before the check ends.
 // It also sells one spoil stack, which nothing in the app can buy back: verify runs a check up to three times on one
 // backend (--repeat asks for more), and five stacks keep five runs' sales real.
@@ -453,7 +492,7 @@ export const OUTPOST_SPARES = ["iron-helmet", "bronze-helmet", "leather-cap", "s
 export const OUTPOST_SOLD_SPARE = "leather-cap";
 const OUTPOST_LEVEL = { level: 30, job: "warrior", gear: { "knight-greatsword": 1, ...Object.fromEntries(OUTPOST_SPARES.map((id) => [id, 1])) }, equipped: { sword: "knight-greatsword" }, spoils: Object.fromEntries(OUTPOST_SPOILS.map((id) => [id, 2])), classQuest: { doneAt: 0 } };
 const BEACH_LEVEL = { level: 15, job: "warrior", gear: { "apprentice-greatsword": 1 }, equipped: { sword: "apprentice-greatsword" }, classQuest: { doneAt: 0 } };
-// The Group Heal pair's HP: room for one full heal each (25 of the Mage's 28, 50 of the friend's 60), and otherwise as
+// The Group Heal pair's HP: room for one full heal each (28 of the Mage's 28, 56 of the friend's 60), and otherwise as
 // much as they can have. At 5 HP a snail felled the Mage before the heal (#885's CI shard), and then the friend while
 // the Mage charged (run 48945541314, 12 Dec 2026).
 const HEAL_HP = 100;
@@ -462,38 +501,56 @@ const CLASSED = { level: 12, job: "archer", jobSkills: [{ id: "doubleshot", leve
 const SKILLS_BEGINNER_ROW = { level: 6, skills: [{ id: "heavy", level: 2 }, { id: "dash", level: 1 }], gear: { "bronze-sword": 1 }, equipped: { sword: "bronze-sword" } };
 const SKILLS_CLASSED_ROW = { level: 16, job: "warrior", jobSkills: [{ id: "cleave", level: 4 }, { id: "rush", level: 2 }], gear: { "apprentice-greatsword": 1 }, equipped: { sword: "apprentice-greatsword" }, classQuest: { doneAt: 0 } };
 const SKILLS_SPENDER_ROW = { level: 20, job: "rogue", jobSkills: [{ id: "twinstab", level: 1 }], gear: { "apprentice-dagger": 1 }, equipped: { sword: "apprentice-dagger" }, classQuest: { doneAt: 0 } };
-const SKILLS_MAXED_ROW = { level: 30, job: "mage", jobSkills: [{ id: "twinclaw", level: 10 }, { id: "blink", level: 10 }, { id: "groupheal", level: 3 }], gear: { "apprentice-staff": 1 }, equipped: { sword: "apprentice-staff" }, classQuest: { doneAt: 0 } };
+// Lv. 20 has 13 class points, all spent.
+const SKILLS_MAXED_ROW = { level: 20, job: "mage", jobSkills: [{ id: "twinclaw", level: 5 }, { id: "blink", level: 5 }, { id: "groupheal", level: 3 }], gear: { "apprentice-staff": 1 }, equipped: { sword: "apprentice-staff" }, classQuest: { doneAt: 0 } };
 const MAGE_KIT = { job: "mage", gear: { "apprentice-staff": 1 }, equipped: { sword: "apprentice-staff" }, classQuest: { doneAt: 0 } };
-// Lv. 20 has 13 class points: 10 in Twin Claw leaves 3 to choose and raise an upgrade with.
-const UPGRADE_CHOOSER_ROW = { level: 20, ...MAGE_KIT, jobSkills: [{ id: "twinclaw", level: 10 }] };
+// Lv. 20 has 13 class points: 5 in Twin Claw leaves 8 to choose and raise an upgrade with.
+const UPGRADE_CHOOSER_ROW = { level: 20, ...MAGE_KIT, jobSkills: [{ id: "twinclaw", level: 5 }] };
+/** The admin's fighter is an upgrade chooser's (below): person-card's profile of the admin shows its level. */
+export const ADMIN_FIGHTER_LEVEL = UPGRADE_CHOOSER_ROW.level;
 const UPGRADE_LOCKED_ROW = { level: 14, ...MAGE_KIT, jobSkills: [{ id: "twinclaw", level: 4 }] };
-const UPGRADE_CASTER_ROW = { level: 20, ...MAGE_KIT, jobSkills: [{ id: "twinclaw", level: 10 }], jobUpgrades: [{ id: "fireball", level: 3 }] };
-const MAGE_MAXED = [{ id: "twinclaw", level: 10 }, { id: "blink", level: 10 }, { id: "groupheal", level: 10 }];
-const UPGRADE_WARPER_ROW = { level: 30, hp: 40, ...MAGE_KIT, jobSkills: MAGE_MAXED, jobUpgrades: [{ id: "tripleclaw", level: 3 }, { id: "warp", level: 3 }, { id: "guardianlight", level: 3 }] };
+const UPGRADE_CASTER_ROW = { level: 20, ...MAGE_KIT, jobSkills: [{ id: "twinclaw", level: 5 }], jobUpgrades: [{ id: "fireball", level: 3 }] };
+const MAGE_MAXED = [{ id: "twinclaw", level: 5 }, { id: "blink", level: 5 }, { id: "groupheal", level: 5 }];
+const UPGRADE_WARPER_ROW = { level: 30, hp: 40, ...MAGE_KIT, jobSkills: MAGE_MAXED, jobUpgrades: [{ id: "tripleclaw", level: 2 }, { id: "warp", level: 2 }, { id: "guardianlight", level: 2 }] };
 const ARCHER_KIT = { job: "archer", gear: { "apprentice-bow": 1 }, equipped: { sword: "apprentice-bow" }, classQuest: { doneAt: 0 } };
-const ARCHER_MAXED = [{ id: "doubleshot", level: 10 }, { id: "rollshot", level: 10 }, { id: "arrowrain", level: 10 }];
-const UPGRADE_TRIPLE_ROW = { level: 30, ...ARCHER_KIT, jobSkills: ARCHER_MAXED, jobUpgrades: [{ id: "tripleshot", level: 3 }, { id: "pinningshot", level: 3 }, { id: "fallingstar", level: 3 }] };
-const UPGRADE_PIERCER_ROW = { level: 30, ...ARCHER_KIT, jobSkills: ARCHER_MAXED, jobUpgrades: [{ id: "piercingarrow", level: 3 }, { id: "scattershot", level: 3 }, { id: "arrowstorm", level: 3 }] };
+const ARCHER_MAXED = [{ id: "doubleshot", level: 5 }, { id: "rollshot", level: 5 }, { id: "arrowrain", level: 5 }];
+const UPGRADE_TRIPLE_ROW = { level: 30, ...ARCHER_KIT, jobSkills: ARCHER_MAXED, jobUpgrades: [{ id: "tripleshot", level: 2 }, { id: "pinningshot", level: 2 }, { id: "fallingstar", level: 2 }] };
+const UPGRADE_PIERCER_ROW = { level: 30, ...ARCHER_KIT, jobSkills: ARCHER_MAXED, jobUpgrades: [{ id: "piercingarrow", level: 2 }, { id: "scattershot", level: 2 }, { id: "arrowstorm", level: 2 }] };
 const ROGUE_KIT = { job: "rogue", gear: { "apprentice-dagger": 1 }, equipped: { sword: "apprentice-dagger" }, classQuest: { doneAt: 0 } };
-const ROGUE_MAXED = [{ id: "twinstab", level: 10 }, { id: "dodge", level: 10 }, { id: "fanofknives", level: 10 }];
-const UPGRADE_STABBER_ROW = { level: 30, ...ROGUE_KIT, jobSkills: ROGUE_MAXED, jobUpgrades: [{ id: "triplestab", level: 3 }, { id: "shadowstep", level: 3 }, { id: "bladestorm", level: 3 }] };
-const UPGRADE_BACKSTABBER_ROW = { level: 30, ...ROGUE_KIT, jobSkills: ROGUE_MAXED, jobUpgrades: [{ id: "backstab", level: 3 }, { id: "smokebomb", level: 3 }, { id: "daggervolley", level: 3 }] };
+const ROGUE_MAXED = [{ id: "twinstab", level: 5 }, { id: "dodge", level: 5 }, { id: "fanofknives", level: 5 }];
+const UPGRADE_STABBER_ROW = { level: 30, ...ROGUE_KIT, jobSkills: ROGUE_MAXED, jobUpgrades: [{ id: "triplestab", level: 2 }, { id: "shadowstep", level: 2 }, { id: "bladestorm", level: 2 }] };
+const UPGRADE_BACKSTABBER_ROW = { level: 30, ...ROGUE_KIT, jobSkills: ROGUE_MAXED, jobUpgrades: [{ id: "backstab", level: 2 }, { id: "smokebomb", level: 2 }, { id: "daggervolley", level: 2 }] };
 const WARRIOR_KIT = { job: "warrior", gear: { "apprentice-greatsword": 1 }, equipped: { sword: "apprentice-greatsword" }, classQuest: { doneAt: 0 } };
-const WARRIOR_MAXED = [{ id: "cleave", level: 10 }, { id: "rush", level: 10 }, { id: "ironwall", level: 10 }];
-const UPGRADE_CRUSHER_ROW = { level: 30, ...WARRIOR_KIT, jobSkills: WARRIOR_MAXED, jobUpgrades: [{ id: "crushingblow", level: 3 }, { id: "stunningcharge", level: 3 }, { id: "fortress", level: 3 }] };
-const UPGRADE_WHIRLER_ROW = { level: 30, ...WARRIOR_KIT, jobSkills: WARRIOR_MAXED, jobUpgrades: [{ id: "whirlwind", level: 3 }, { id: "trample", level: 3 }, { id: "warcry", level: 3 }] };
-const UPGRADE_NOVA_ROW = { level: 30, hp: 40, ...MAGE_KIT, jobSkills: MAGE_MAXED, jobUpgrades: [{ id: "fireball", level: 3 }, { id: "novastep", level: 3 }, { id: "sanctuary", level: 3 }] };
+const WARRIOR_MAXED = [{ id: "cleave", level: 5 }, { id: "rush", level: 5 }, { id: "ironwall", level: 5 }];
+const UPGRADE_CRUSHER_ROW = { level: 30, ...WARRIOR_KIT, jobSkills: WARRIOR_MAXED, jobUpgrades: [{ id: "crushingblow", level: 2 }, { id: "stunningcharge", level: 2 }, { id: "fortress", level: 2 }] };
+const UPGRADE_WHIRLER_ROW = { level: 30, ...WARRIOR_KIT, jobSkills: WARRIOR_MAXED, jobUpgrades: [{ id: "whirlwind", level: 2 }, { id: "trample", level: 2 }, { id: "warcry", level: 2 }] };
+const LAYER3_CLAW_ROW = { level: 45, hp: 40, ...MAGE_KIT, jobSkills: MAGE_MAXED, jobUpgrades: [{ id: "tripleclaw", level: 5 }, { id: "warp", level: 5 }, { id: "guardianlight", level: 5 }, { id: "clawbarrage", level: 2 }, { id: "singularity", level: 2 }, { id: "lifeward", level: 2 }] };
+const LAYER3_DEADEYE_ROW = { level: 45, ...ARCHER_KIT, jobSkills: ARCHER_MAXED, jobUpgrades: [{ id: "tripleshot", level: 5 }, { id: "pinningshot", level: 5 }, { id: "fallingstar", level: 5 }, { id: "deadeye", level: 2 }, { id: "nailingshot", level: 2 }, { id: "starfall", level: 2 }] };
+const LAYER3_WALLER_ROW = { level: 45, ...ARCHER_KIT, jobSkills: ARCHER_MAXED, jobUpgrades: [{ id: "piercingarrow", level: 5 }, { id: "scattershot", level: 5 }, { id: "arrowstorm", level: 5 }, { id: "ballistabolt", level: 2 }, { id: "suppressingfire", level: 2 }, { id: "stormwall", level: 2 }] };
+const LAYER3_PYRO_ROW = { level: 45, hp: 40, ...MAGE_KIT, jobSkills: MAGE_MAXED, jobUpgrades: [{ id: "fireball", level: 5 }, { id: "novastep", level: 5 }, { id: "sanctuary", level: 5 }, { id: "pyroblast", level: 2 }, { id: "shockstep", level: 2 }, { id: "hallowedground", level: 2 }] };
+const UPGRADE_NOVA_ROW = { level: 30, hp: 40, ...MAGE_KIT, jobSkills: MAGE_MAXED, jobUpgrades: [{ id: "fireball", level: 2 }, { id: "novastep", level: 2 }, { id: "sanctuary", level: 2 }] };
 const FIGHTER_GEAR = [
   { level: 2, gear: {}, equipped: { sword: "starter-sword" } },
   { level: 4, gear: { "bronze-sword": 1, "leather-cap": 1 }, equipped: { sword: "bronze-sword", helmet: "leather-cap" } },
   { level: 7, gear: { "iron-sword": 1, "bronze-helmet": 1, "iron-mail": 1 }, equipped: { sword: "iron-sword", helmet: "bronze-helmet", body: "iron-mail" } },
 ];
+/** Each row's class ranks are written in ranks 1 to 5 except `oldRanks` rows', which are saved as before 17 Dec 2026. */
+const oldRanksOf = (list) => list.map(({ id, level }) => ({ id, level: 2 * level }));
+/**
+ * A profile as the app saves it since ranks went to 5 (docs/adr/0027): `classRanks`, and `jobSkills` and `jobUpgrades`
+ * as its copy in the old ranks for older apps. A tree from before `classRanks` (verify's base) gets the old lists only.
+ */
+const savedClass = ({ oldRanks, ...row }, classRanks) => {
+  if (oldRanks || row.jobSkills === undefined) return row;
+  const upgrades = row.jobUpgrades ?? [];
+  return { ...row, jobSkills: oldRanksOf(row.jobSkills), ...(upgrades.length > 0 ? { jobUpgrades: oldRanksOf(upgrades) } : {}), ...(classRanks ? { classRanks: [...row.jobSkills, ...upgrades] } : {}) };
+};
 const plainsRow = (email, now, extra) => ({ email, level: 1, exp: 0, kills: 0, deaths: 0, spoils: {}, batch: 0, credit: 0, creditAt: now, savedAt: now, visits: [{ visit: 1, batch: 0, map: "plains1", at: now - DAY }], ...extra });
 const plainsRows = (now) => [
   plainsRow(SWEEP_PEOPLE.leader, now, { level: 6, kills: 120, gear: { "iron-sword": 1, "bronze-helmet": 1, "iron-mail": 1 }, equipped: { sword: "iron-sword", helmet: "bronze-helmet", body: "iron-mail" } }),
   ...POKE_LIST.map((_, i) => i)
     .filter((i) => i >= 3 && i !== CLASSED_PERSON && i !== CREEP_ARCHER && i !== BEACH_PERSON && i !== HIGHLANDS_PERSON && !FOUNTAIN_PEOPLE.includes(i))
-    .map((i) => plainsRow(person(i).email, now, { kills: 10 * i, ...FIGHTER_GEAR[i % FIGHTER_GEAR.length], ...(i === POTION_PERSON ? { potions: POTION_PERSON_HOLDS } : {}), ...(HURT_PEOPLE.includes(i) ? { hp: HURT_HP, potions: { "red-potion": 2 } } : {}) })),
+    .map((i) => plainsRow(person(i).email, now, { kills: 10 * i, ...FIGHTER_GEAR[i % FIGHTER_GEAR.length], ...(i === HPBAR_PERSON ? HPBAR_ARMOUR : {}), ...(i === POTION_PERSON ? { potions: POTION_PERSON_HOLDS } : {}), ...(HURT_PEOPLE.includes(i) ? { hp: HURT_HP, potions: { "red-potion": 2 } } : {}) })),
   ...FOUNTAIN_PEOPLE.map((i) => plainsRow(person(i).email, now, { hp: 38 })),
   plainsRow(person(CLASSED_PERSON).email, now, { ...CLASSED, jobSince: now - DAY }),
   plainsRow(person(CREEP_ARCHER).email, now, { kills: 10 * CREEP_ARCHER, job: "archer", classQuest: { doneAt: 0 }, jobSince: now - DAY }),
@@ -523,6 +580,10 @@ const plainsRows = (now) => [
   plainsRow(person(UPGRADE_CASTER).email, now, { kills: 600, ...UPGRADE_CASTER_ROW, jobSince: now - DAY }),
   plainsRow(person(UPGRADE_WARPER).email, now, { kills: 900, ...UPGRADE_WARPER_ROW, jobSince: now - DAY }),
   plainsRow(person(UPGRADE_NOVA).email, now, { kills: 900, ...UPGRADE_NOVA_ROW, jobSince: now - DAY }),
+  ...LAYER3_CLAWS.map((i) => plainsRow(person(i).email, now, { ...LAYER3_CLAW_ROW, jobSince: now - DAY })),
+  ...LAYER3_PYROS.map((i) => plainsRow(person(i).email, now, { ...LAYER3_PYRO_ROW, jobSince: now - DAY })),
+  plainsRow(person(LAYER3_DEADEYE).email, now, { ...LAYER3_DEADEYE_ROW, jobSince: now - DAY }),
+  plainsRow(person(LAYER3_WALLER).email, now, { ...LAYER3_WALLER_ROW, jobSince: now - DAY }),
   plainsRow(person(UPGRADE_TRIPLE).email, now, { kills: 900, ...UPGRADE_TRIPLE_ROW, jobSince: now - DAY }),
   plainsRow(person(UPGRADE_PIERCER).email, now, { kills: 900, ...UPGRADE_PIERCER_ROW, jobSince: now - DAY }),
   plainsRow(person(UPGRADE_STABBER).email, now, { kills: 900, ...UPGRADE_STABBER_ROW, jobSince: now - DAY }),
@@ -547,6 +608,8 @@ const plainsRows = (now) => [
   ...[CRYSTAL_SPIDER_FIGHTER, CAVERNS_FOUR_IOS_PERSON].map((i) => plainsRow(person(i).email, now, { kills: 900, ...BOSS_FIGHTER_POTIONS, level: CAVERNS_FOUR_LEVEL, job: "warrior", ...CAVERNS_FOUR_KIT, jobSkills: WARRIOR_MAXED, classQuest: { doneAt: 0 }, jobSince: now - DAY })),
   ...[METRO_PERSON, METRO_IOS_PERSON].map((i) => plainsRow(person(i).email, now, { kills: 900, ...BOSS_FIGHTER_POTIONS, level: METRO_LEVEL, job: "warrior", gear: { "sunforged-greatsword": 1, "crystal-helmet": 1, "sunforged-plate": 1 }, equipped: { sword: "sunforged-greatsword", helmet: "crystal-helmet", body: "sunforged-plate" }, jobSkills: WARRIOR_MAXED, classQuest: { doneAt: 0 }, jobSince: now - DAY })),
   ...[METRO_TWO_PERSON, METRO_TWO_IOS_PERSON].map((i) => plainsRow(person(i).email, now, { kills: 900, ...BOSS_FIGHTER_POTIONS, level: METRO_TWO_LEVEL, job: "warrior", gear: { "sunforged-greatsword": 1, "crystal-helmet": 1, "sunforged-plate": 1 }, equipped: { sword: "sunforged-greatsword", helmet: "crystal-helmet", body: "sunforged-plate" }, jobSkills: WARRIOR_MAXED, classQuest: { doneAt: 0 }, jobSince: now - DAY })),
+  ...[...RANKS_BACK_PEOPLE, ...RANKS_BACK_IOS_PEOPLE].map((i) => plainsRow(person(i).email, now, { level: 30, ...WARRIOR_KIT, oldRanks: true, jobSkills: [{ id: "cleave", level: 10 }, { id: "rush", level: 10 }, { id: "ironwall", level: 6 }], jobSince: now - DAY })),
+  ...[METRO_FOUR_PERSON, METRO_FOUR_IOS_PERSON].map((i) => plainsRow(person(i).email, now, { kills: 1000, ...BOSS_FIGHTER_POTIONS, level: METRO_FOUR_LEVEL, job: "warrior", gear: { "railsteel-greatsword": 1, "railsteel-helmet": 1, "railsteel-plate": 1 }, equipped: { sword: "railsteel-greatsword", helmet: "railsteel-helmet", body: "railsteel-plate" }, jobSkills: WARRIOR_MAXED, classQuest: { doneAt: 0 }, jobSince: now - DAY })),
   ...[METRO_THREE_PERSON, METRO_THREE_IOS_PERSON].map((i) => plainsRow(person(i).email, now, { kills: 1000, ...BOSS_FIGHTER_POTIONS, level: METRO_THREE_LEVEL, job: "warrior", gear: { "railsteel-greatsword": 1, "railsteel-helmet": 1, "railsteel-plate": 1 }, equipped: { sword: "railsteel-greatsword", helmet: "railsteel-helmet", body: "railsteel-plate" }, jobSkills: WARRIOR_MAXED, classQuest: { doneAt: 0 }, jobSince: now - DAY })),
   ...[CAVE_CAMP_PERSON, CAVE_CAMP_IOS_PERSON].map((i) => plainsRow(person(i).email, now, { kills: 900, ...BOSS_FIGHTER_POTIONS, level: 60, job: "warrior", gear: { "sunforged-greatsword": 1, "sunforged-plate": 1 }, equipped: { sword: "sunforged-greatsword", body: "sunforged-plate" }, classQuest: { doneAt: 0 }, jobSince: now - DAY })),
   ...[CAVERNS_DEEP_PERSON, CAVERNS_DEEP_IOS_PERSON].map((i) => plainsRow(person(i).email, now, { kills: 900, ...BOSS_FIGHTER_POTIONS, level: CAVERNS_DEEP_LEVEL, job: "warrior", ...CAVERNS_DEEP_KIT, classQuest: { doneAt: 0 }, jobSince: now - DAY })),
@@ -586,10 +649,11 @@ export const seededHome = (owner, now) => ({
  * Every table the seed loads before anything else, as `{ table: rows }`.
  * `year` is the staff year, `hasTable` says whether the tree being seeded has
  * a table (verify seeds the base of a branch with this same script, and a
- * base may be older than a table), and `versionedBoards` whether its
+ * base may be older than a table), `classRanks` whether its Plains profiles
+ * save class ranks 1 to 5 (`savedClass`), and `versionedBoards` whether its
  * leaderboards keep a version.
  */
-export const bulkRows = ({ now, year, hasTable = () => true, versionedBoards = true }) => {
+export const bulkRows = ({ now, year, hasTable = () => true, versionedBoards = true, classRanks = true }) => {
   const { admin, staff, leader } = SWEEP_PEOPLE;
   const everyone = POKE_LIST.map((_, i) => person(i));
   // Accounts for the people a group can invite: the first six on the list,
@@ -610,6 +674,7 @@ export const bulkRows = ({ now, year, hasTable = () => true, versionedBoards = t
       { email: person(METRO_IOS_PERSON).email, name: person(METRO_IOS_PERSON).name, lastSeenAt: now - DAY, ...METRO_IOS_LAST },
       ...[METRO_TWO_PERSON, METRO_TWO_IOS_PERSON].map((i) => ({ email: person(i).email, name: person(i).name, lastSeenAt: now - DAY, ...METRO_TWO_LAST })),
       ...[METRO_THREE_PERSON, METRO_THREE_IOS_PERSON].map((i) => ({ email: person(i).email, name: person(i).name, lastSeenAt: now - DAY, ...METRO_THREE_LAST })),
+      ...[METRO_FOUR_PERSON, METRO_FOUR_IOS_PERSON].map((i) => ({ email: person(i).email, name: person(i).name, lastSeenAt: now - DAY, ...METRO_FOUR_LAST })),
     ],
     worldLooks: [
       ...PODIUM_LOOKS.map((look, i) => ({ email: `sweep.player0${i + 1}@sow.org.au`, look, updatedAt: now - DAY })),
@@ -629,6 +694,7 @@ export const bulkRows = ({ now, year, hasTable = () => true, versionedBoards = t
     worldWallets: [
       { email: admin, balance: 150, earnedDay: "2000-01-01", earnedToday: 0, items: { chair: 2, beanbag: 1, sofa: 1, bed: 1 }, wallpapers: [] },
       ...[CAVE_CAMP_PERSON, CAVE_CAMP_IOS_PERSON].map((i) => ({ email: person(i).email, balance: CAVE_CAMP_COINS, earnedDay: "2000-01-01", earnedToday: 0, items: {}, wallpapers: [] })),
+      ...LAYER3_CLAWS.map((i) => ({ email: person(i).email, balance: LAYER3_COINS, earnedDay: "2000-01-01", earnedToday: 0, items: {}, wallpapers: [] })),
     ],
     worldHomes: [seededHome(admin, now)],
     devotionals: devotionalRows(now),
@@ -639,7 +705,7 @@ export const bulkRows = ({ now, year, hasTable = () => true, versionedBoards = t
       { a: admin, b: leader, game: "mahjong", played: 5, aWins: 1, bWins: 2, draws: 1 },
     ],
     cafeVersus: [{ a: admin, b: leader, aWins: 3, bWins: 2, draws: 1 }],
-    plainsProfiles: plainsRows(now),
+    plainsProfiles: plainsRows(now).map((row) => savedClass(row, classRanks)),
     // Newest first on the board, so the first of the list is pinned last.
     worldNotices: NOTICES.map((notice, i) => ({ authorEmail: admin, authorName: admin, ...notice, _creationTime: now - (i + 1) * DAY })),
     ...backyardRows(now),

@@ -11,6 +11,7 @@ import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
+import { currentVersion } from "../../lib/gameVersions.mjs";
 
 const arg = (name) => {
   const index = process.argv.indexOf(`--${name}`);
@@ -27,7 +28,8 @@ const TIMEOUT_MS = 60_000;
 // How long a Swoop run left alone may take to end.
 const RUN_MS = 150_000;
 const GAME = "glider";
-const VERSION = 3;
+// The board the app's own run is scored on: seeding another leaves the run on a board where nobody was passed.
+const VERSION = currentVersion(GAME);
 
 const admin = seed.people.admin;
 const rival = "sweep.rewin.rival@sow.org.au";

@@ -14,6 +14,7 @@ import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { pauseClock } from "../../lib/pageClock.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
+import { freshGamesEachLoad } from "../../lib/freshGames.mjs";
 
 const arg = (name) => {
   const index = process.argv.indexOf(`--${name}`);
@@ -33,6 +34,8 @@ const failures = [];
 const run = async (label, viewport, steps, options = {}) => {
   const page = await browser.newPage({ ...PINNED, viewport, ...options });
   page.setDefaultTimeout(TIMEOUT_MS);
+  // freshRun goes to the game's address for a new run, not the one it left.
+  await freshGamesEachLoad(page);
   try {
     await steps(page);
   } catch (error) {

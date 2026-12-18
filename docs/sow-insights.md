@@ -82,8 +82,10 @@ the **Human Resources** division approves or declines it. Code:
   the old `/attendance/twig-absence` links redirect there): campus leaders only (a university role on their staff profile for the TWIG's staff
   year). They pick a TWIG event from the last 60 days or the next year, one of
   the next six Mondays that has no TWIG event yet, or another day, and give a
-  reason. One request per day, unless HR declined the last one. A pending
-  request can be withdrawn. A leader whose staff profile isn't linked to an
+  reason. One request per day at a time: while one is pending, or once one
+  is approved, they can't ask again. After a decline they can ask again for
+  that day with a new reason; HR decides the new request, and the declined
+  one stays in their list as history. A pending request can be withdrawn. A leader whose staff profile isn't linked to an
   attendance member can't ask (Insights couldn't show it). HR's list holds
   every request still to decide from last, this and next staff year, and the
   decided ones of the staff year picked, in the same pop-up (its button shows
@@ -93,9 +95,11 @@ the **Human Resources** division approves or declines it. Code:
   needs to run when the event is made).
 - **Deciding**: every member of the HR division: an assignment in it (its
   Head of Division), in one of its departments (People and Culture, Training
-  and Development), or its named head. A decision can be changed later,
-  except on a request the leader has since replaced with a newer one for the
-  same day: Insights goes by the newest, so only that one can be decided. Only
+  and Development), or its named head. A decision is final: a decided
+  request can't be decided again, and HR's sheet shows it read-only. A
+  repeat shows HR the request it replaced (its reason, decision and note).
+  Insights goes by a leader's newest request for the day, so an older one
+  it replaced can't be decided either. Only
   HR and the requester see the reason. The division's name is locked against
   renaming in Admin, as Chaplaincy is.
 - **Notifications**: each HR member gets an in-app and push notification for

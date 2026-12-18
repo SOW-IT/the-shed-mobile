@@ -25,15 +25,12 @@ export const ColourSwatches = ({
       accessibilityLabel={label}
       accessibilityState={{ selected }}
       onPress={onPress}
-      hitSlop={2}
-      style={({ pressed }) => [
-        styles.ring,
-        { borderColor: selected ? t.text : "transparent" },
-        pressed && { opacity: 0.7 },
-      ]}
+      style={({ pressed }) => [styles.target, pressed && { opacity: 0.7 }]}
     >
-      <View style={[styles.dot, { backgroundColor: hex }]}>
-        {selected ? <Ionicons name="checkmark" size={18} color={fixedColours.onColour} /> : null}
+      <View style={[styles.ring, { borderColor: selected ? t.text : "transparent" }]}>
+        <View style={[styles.dot, { backgroundColor: hex }]}>
+          {selected ? <Ionicons name="checkmark" size={18} color={fixedColours.onColour} /> : null}
+        </View>
       </View>
     </Pressable>
   );
@@ -53,7 +50,11 @@ export const ColourSwatches = ({
 };
 
 const styles = StyleSheet.create({
-  grid: { flexDirection: "row", flexWrap: "wrap", gap: 4 },
+  // Each dot's 44pt target touches the next, so the dots sit 44pt apart as
+  // they did with a 4pt gap between 40pt rings (hitSlop is ignored on web);
+  // the -2 margin keeps the rings where they were, and as many to a row.
+  grid: { flexDirection: "row", flexWrap: "wrap", margin: -2 },
+  target: { width: SWATCH + 12, height: SWATCH + 12, alignItems: "center", justifyContent: "center" },
   ring: {
     width: SWATCH + 8,
     height: SWATCH + 8,

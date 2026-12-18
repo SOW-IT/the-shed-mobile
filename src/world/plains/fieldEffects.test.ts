@@ -204,6 +204,27 @@ test("an arrow carries its shooter, waits for its loose, and Twin Claw's second 
   expect(effects[2]).toMatchObject({ by: "you", at: 1090, shot: "arrow" });
 });
 
+test("a Ballista Bolt's first hit leaves a shock ring with its number, the one behind none (CodeRabbit on #1017)", () => {
+  let next = 1;
+  const where = () => ({ x: 0, z: 0, job: "archer" as const });
+  const first: FieldEvent = { kind: "hit", monster: 1, by: "you", damage: 9, x: 3, z: 0, at: 900, from: { x: 0, z: 0 }, skill: "ballistabolt", burst: 0.9 };
+  const behind: FieldEvent = { ...first, monster: 2, x: 4, burst: undefined };
+  const effects = effectsOf([first, behind], "me", where, () => next++, 1000);
+  const rings = effects.filter((e) => e.kind === "stomp");
+  const numbers = effects.filter((e) => e.kind === "damage");
+  expect(rings).toHaveLength(1);
+  expect(rings.map((e) => e.at)).toEqual([numbers[0].at]);
+});
+
+test("only Deadeye's sure crit flies gold: a lucky crit on its first two arrows is a plain arrow (Fable on #1017)", () => {
+  let next = 1;
+  const where = () => ({ x: 0, z: 0, job: "archer" as const });
+  const lucky: FieldEvent = { kind: "hit", monster: 1, by: "you", damage: 9, x: 3, z: 0, at: 900, from: { x: 0, z: 0 }, skill: "deadeye", crit: true };
+  const sure: FieldEvent = { ...lucky, sure: true };
+  const shots = effectsOf([lucky, sure], "me", where, () => next++, 1000).filter((e) => e.kind === "shot");
+  expect(shots.map((e) => e.kind === "shot" && e.gold === true)).toEqual([false, true]);
+});
+
 test("a Roll Shot arrow says it leaves from the kneel", () => {
   let next = 1;
   const where = () => ({ x: 0, z: 0, job: "archer" as const });
@@ -335,4 +356,15 @@ test("the Warrior's upgrades: Charge's leave its trail, Cleave's are drawn as th
   expect(whirl).toMatchObject({ kind: "zone", skill: "whirlwind", at: 900, size: 3 });
   expect(cry).toMatchObject({ kind: "zone", skill: "warcry", size: 3, lasts: WAR_CRY_MS });
   expect((["crushingblow", "whirlwind", "warcry"] as const).map(isGroundZone)).toEqual([false, false, false]);
+});
+
+test("a Lifeward save draws its own burst, and a burn's tick its flames, from the room's flags alone", () => {
+  const effects = shown([
+    { kind: "heal", fighter: "you", by: "me", healed: 141, saved: true },
+    { kind: "heal", fighter: "you", by: "me", healed: 62 },
+    { kind: "hit", monster: 7, by: "me", damage: 40, x: 1, z: 2, at: 900, skill: "pyroblast", burn: true },
+    { kind: "hit", monster: 7, by: "me", damage: 400, x: 1, z: 2, at: 900, skill: "pyroblast" },
+  ]);
+  expect(effects.filter((e) => e.kind === "heal")).toEqual([expect.objectContaining({ amount: 141, saved: true }), expect.not.objectContaining({ saved: true })]);
+  expect(effects.filter((e) => e.kind === "flare")).toHaveLength(1);
 });

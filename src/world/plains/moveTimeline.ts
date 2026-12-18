@@ -1,4 +1,4 @@
-import { castKnockback, HIT_KNOCKBACK, hitAtMs, KNOCK_MS, SMOKE_RADIUS, swingMs, walkSpeed } from "../../../shared/plains";
+import { BALLISTA_RING, castKnockback, HIT_KNOCKBACK, hitAtMs, KNOCK_MS, SMOKE_RADIUS, swingMs, walkSpeed } from "../../../shared/plains";
 import { classWeaponOf, type Equipped } from "../../../shared/plainsGear";
 import {
   basicKnockbackOf,
@@ -13,9 +13,18 @@ import {
   jobRadius,
   jobReach,
   jobSkillRow,
+  hushMsOf,
+  isPinShot,
+  nailOf,
   pinMsOf,
   rainVolley,
+  starfall,
+  starfallMarks,
+  stormWall,
+  sureCritOf,
+  pyroblastBurn,
   sanctuaryCircle,
+  shockDazeMsOf,
   shadowStepOf,
   skillsOfJob,
   smokeMsOf,
@@ -31,12 +40,13 @@ import type { Effect } from "./usePlainsRoom";
 
 export type MoveId = "basic" | JobSkillId;
 type Spot = { x: number; z: number };
-type Pose = Pick<SeenFighter, "swingAt" | "cast" | "charging" | "charged" | "chargedRank" | "wallUntil" | "steady" | "shieldUntil" | "primedUntil" | "heading">;
+type Pose = Pick<SeenFighter, "swingAt" | "cast" | "charging" | "charged" | "chargedRank" | "wallUntil" | "steady" | "shieldUntil" | "wardUntil" | "primedUntil" | "heading">;
 /** `on`: which snail it lands on (0, the first, when not said); `dir`: the way it pushes the snail, +x when not said. */
 type Hit = { at: number; knock: number; on?: number; dir?: Spot; slideMs?: number; crit?: true };
 type Span = { at: number; until: number };
 /** What happens to one snail besides its hits: pinned, stunned, or turned the other way for a while. */
-type Mark = { on: number; facesRight?: true; turned?: Span; pinned?: Span; dazed?: Span };
+/** `nailed`: Nailing Shot's red ring; `hushed`: Suppressing Fire's struck-out "!". */
+type Mark = { on: number; facesRight?: true; turned?: Span; pinned?: Span; dazed?: Span; nailed?: Span; hushed?: Span };
 type Script = {
   home: Spot;
   snail: Spot;
@@ -53,7 +63,7 @@ type Script = {
   moved: (t: number) => Spot;
 };
 
-type SnailFrame = Spot & { hitAt: number; right: boolean; pin: { left: number; age: number } | null; daze: number | null };
+type SnailFrame = Spot & { hitAt: number; right: boolean; pin: { left: number; age: number } | null; daze: number | null; nail: number | null; hush: number | null };
 
 type PreviewFrame = {
   fighter: SeenFighter;
@@ -76,6 +86,8 @@ export const SHOWN_MS = 1500;
 const SETTLE_MS = 300;
 const LEAST_RETURN_MS = 400;
 const SHOT_SHOWN_MS = 340;
+/** How long Nailing Shot's ring or Suppressing Fire's "!" is shown after the hit, before the loop ends: the field's last 2 s and more. */
+const NAIL_SHOWN_MS = 900;
 /** How long after a pin lands its still frame waits, past the pin's fade-in (`PinMark`, 140 ms). */
 const PIN_SHOWN_MS = 250;
 const FACING = Math.PI / 2;
@@ -100,8 +112,11 @@ const GEAR_OF: Record<Job, Equipped> = {
   warrior: { sword: classWeaponOf("warrior"), helmet: null, body: null },
 };
 
-/** The Moves card's rows: the basic attack, the three skills, then each skill's two upgrades, in the Skills card's order. */
-export const movesOf = (job: Job): MoveId[] => ["basic", ...skillsOfJob(job), ...skillsOfJob(job).flatMap((id) => upgradesOf(id))];
+/** The Moves card's rows: the basic attack, the three skills, each skill's two upgrades, then each upgrade's layer 3, in the Skills card's order. */
+export const movesOf = (job: Job): MoveId[] => {
+  const upgrades = skillsOfJob(job).flatMap((id) => upgradesOf(id));
+  return ["basic", ...skillsOfJob(job), ...upgrades, ...upgrades.flatMap((id) => upgradesOf(id))];
+};
 
 const clamp01 = (k: number) => Math.min(1, Math.max(0, k));
 const easeOut = (k: number) => 1 - (1 - clamp01(k)) * (1 - clamp01(k));
@@ -112,6 +127,11 @@ const spot = (x: number, z = GROUND_Z): Spot => ({ x, z });
 const STILL: Spot = { x: 0, z: 0 };
 const stays = () => STILL;
 const scaled = (units: number) => units * PREVIEW_DISTANCE_SCALE;
+/**
+ * Storm Wall's length on the Moves card: scaled with the card's other distances, as its full 5.9 units doesn't fit the
+ * box. The held aim draws the same, so the lane doesn't shrink as the wall starts to rain (CodeRabbit on #1017).
+ */
+export const PREVIEW_WALL_LENGTH = scaled(stormWall(1).length);
 const hitsAt = (id: JobSkillId) => jobSkillRow(id).hitsAtMs ?? [];
 const knockOf = (id: JobSkillId) => scaled(castKnockback(id));
 const basicKnockOf = (job: Job) => scaled(basicKnockbackOf(job) ?? HIT_KNOCKBACK);
@@ -123,7 +143,7 @@ const away = (from: Spot, to: Spot): Spot => {
 };
 
 const claw = (id: number, home: Spot, snail: Spot, at: number, nth: number): Effect => ({ id, kind: "shot", shot: "claw", from: home, to: snail, at, by: BY, ...(nth > 0 ? { nth } : {}) });
-const arrow = (id: number, from: Spot, snail: Spot, at: number, extra: { rolled?: true; heavy?: true } = {}): Effect => ({ id, kind: "shot", shot: "arrow", from, to: snail, at, by: BY, ...extra });
+const arrow = (id: number, from: Spot, snail: Spot, at: number, extra: { rolled?: true; heavy?: true; gold?: true } = {}): Effect => ({ id, kind: "shot", shot: "arrow", from, to: snail, at, by: BY, ...extra });
 const zone = (id: number, skill: Extract<Effect, { kind: "zone" }>["skill"], at: Spot, size: number, lasts: number, when: number): Effect => ({ id, kind: "zone", skill, ...at, heading: FACING, size, lasts, at: when });
 const trail = (id: number, skill: Extract<Effect, { kind: "trail" }>["skill"], from: Spot, to: Spot, at: number): Effect => ({ id, kind: "trail", skill, from, to, at });
 
@@ -178,8 +198,9 @@ const volleyScript = (id: JobSkillId, shot: "claw" | "arrow"): Script => {
     snail,
     endMs: Math.max(LEAD_MS + row.lastsMs, lastOf(looses) + SHOT_SHOWN_MS) + SETTLE_MS,
     still: looses[0] + (shot === "arrow" ? ARROW_FLIGHT_MS / 2 : 90),
-    hits: looses.map((at) => ({ at: at + flight, knock: knockOf(id) })),
-    effects: looses.map((at, n) => (shot === "claw" ? claw(n + 1, home, snail, at, n) : arrow(n + 1, home, snail, at))),
+    // Deadeye's sure critical hit: a gold arrow, and a crit's spark.
+    hits: looses.map((at, n) => ({ at: at + flight, knock: knockOf(id), ...(sureCritOf(id) === n + 1 ? { crit: true as const } : {}) })),
+    effects: looses.map((at, n) => (shot === "claw" ? claw(n + 1, home, snail, at, n) : arrow(n + 1, home, snail, at, sureCritOf(id) === n + 1 ? { gold: true } : {}))),
     pose: castFrom(id, LEAD_MS),
     moved: stays,
   };
@@ -197,7 +218,7 @@ const rollScript = (id: JobSkillId, snails: Spot[], marks: (hit: number) => Mark
   const from = { x: start.x + moved(release).x, z: start.z };
   // A pin goes on before the arrow strikes and holds the snail where it stands, so it takes no push, and the still
   // frame waits for the pin to show: it's what tells Pinning Shot from Roll Shot.
-  const pins = id === "pinningshot";
+  const pins = isPinShot(id);
   return {
     home: start,
     snail: snails[0],
@@ -320,19 +341,23 @@ const guardScript = (id: "ironwall" | "fortress" | "warcry"): Script => {
   };
 };
 
-/** Blink and its upgrades: vanish and land ahead; Warp leaves its wormhole behind, Nova Step bursts where it lands. */
-const blinkScript = (id: "blink" | "warp" | "novastep"): Script => {
+/**
+ * Blink and its upgrades: vanish and land ahead; Warp and Singularity leave a wormhole behind (Singularity's collapses
+ * at the end, knocking out), Nova Step and Shock Step burst where they land (Shock Step's stuns).
+ */
+const blinkScript = (id: "blink" | "warp" | "novastep" | "singularity" | "shockstep"): Script => {
   const row = jobSkillRow(id);
   const far = scaled(jobDistance(id, 1));
   const pose = castFrom(id, LEAD_MS, row.moveMs);
-  if (id === "warp") {
+  if (id === "warp" || id === "singularity") {
     const home = spot(-1);
-    const hole = wormhole(1);
+    const hole = wormhole(1, id);
     const snail = spot(home.x + 1);
     const pull = scaled(hole.pull);
     const pulses = Array.from({ length: hole.ticks }, (_, n) => LEAD_MS + hole.firstMs + n * hole.everyMs);
-    // Each pulse drags the snail toward the middle, no further than the middle.
-    const hits = pulses.map((at, n) => ({ at, knock: Math.max(0, Math.min(pull, snail.x - home.x - n * pull)), dir: away(snail, home) }));
+    const dragged = (n: number) => Math.max(0, Math.min(pull, snail.x - home.x - n * pull));
+    // Each pulse drags the snail toward the middle, no further than the middle; a collapse knocks it back out.
+    const hits = pulses.map((at, n) => (hole.collapse !== undefined && n === hole.ticks - 1 ? { at, knock: knockOf(id) } : { at, knock: dragged(n), dir: away(snail, home) }));
     return {
       home,
       snail,
@@ -346,13 +371,15 @@ const blinkScript = (id: "blink" | "warp" | "novastep"): Script => {
   }
   const home = spot(HOME_X);
   const landed = { x: home.x + far, z: home.z };
-  if (id === "novastep") {
+  if (id === "novastep" || id === "shockstep") {
     const snail = spot(landed.x - 0.7);
     const hit = LEAD_MS + hitsAt(id)[0];
+    const marks: Mark[] = id === "shockstep" ? [{ on: 0, dazed: { at: hit, until: hit + shockDazeMsOf(1) } }] : [];
     return {
       home,
       snail,
-      endMs: LEAD_MS + Math.max(row.lastsMs, NOVA_MS) + SETTLE_MS,
+      marks,
+      endMs: LEAD_MS + Math.max(row.lastsMs, NOVA_MS, id === "shockstep" ? hitsAt(id)[0] + shockDazeMsOf(1) : 0) + SETTLE_MS,
       still: hit + 60,
       hits: [{ at: hit, knock: knockOf(id), dir: away(landed, snail) }],
       effects: [trail(1, "blink", home, landed, LEAD_MS), zone(2, id, landed, jobRadius(id, 1), NOVA_MS, LEAD_MS)],
@@ -366,25 +393,28 @@ const blinkScript = (id: "blink" | "warp" | "novastep"): Script => {
 const mageScript = (id: JobSkillId): Script | null => {
   const row = jobSkillRow(id);
   const home = spot(HOME_X);
-  if (id === "twinclaw" || id === "tripleclaw") return volleyScript(id, "claw");
-  if (id === "blink" || id === "warp" || id === "novastep") return blinkScript(id);
-  if (id === "fireball") {
+  if (id === "twinclaw" || id === "tripleclaw" || id === "clawbarrage") return volleyScript(id, "claw");
+  if (id === "blink" || id === "warp" || id === "novastep" || id === "singularity" || id === "shockstep") return blinkScript(id);
+  if (id === "fireball" || id === "pyroblast") {
     const snail = spot(1.3);
     const near = spot(2.1, -0.3);
     const release = LEAD_MS + hitsAt(id)[0];
     const hit = release + FIREBALL_FLIGHT_MS;
     const burst = jobRadius(id, 1);
+    // Pyroblast's burn: a hit a second on the first snail, which doesn't push it.
+    const burns = id === "pyroblast" ? Array.from({ length: pyroblastBurn(1).ticks }, (_, n) => ({ at: hit + (n + 1) * pyroblastBurn(1).everyMs, knock: 0 })) : [];
     return {
       home,
       snail,
       others: [near],
-      endMs: Math.max(LEAD_MS + row.lastsMs, hit + FIREBALL_BURST_MS) + SETTLE_MS,
+      endMs: Math.max(LEAD_MS + row.lastsMs, hit + FIREBALL_BURST_MS, ...burns.map((burn) => burn.at)) + SETTLE_MS,
       still: hit + 60,
       hits: [
         { at: hit, knock: knockOf(id) },
         { at: hit, knock: knockOf(id), on: 1, dir: away(snail, near) },
+        ...burns,
       ],
-      effects: [{ id: 1, kind: "shot", shot: "fireball", from: home, to: snail, at: release, by: BY, burst }],
+      effects: [{ id: 1, kind: "shot", shot: "fireball", from: home, to: snail, at: release, by: BY, burst, ...(id === "pyroblast" ? { heavy: true as const } : {}) }, ...burns.map((burn, n): Effect => ({ id: 2 + n, kind: "flare", ...snail, at: burn.at }))],
       pose: castFrom(id, LEAD_MS),
       moved: stays,
     };
@@ -394,15 +424,18 @@ const mageScript = (id: JobSkillId): Script | null => {
     const size = healCircle(1, row.fullMs ?? 0).radius;
     return { home, snail: spot(RANGED_SNAIL_X), endMs: release + ZONE_MS + SETTLE_MS, still: release + 150, hits: [], effects: [zone(1, id, home, size, ZONE_MS, release)], pose: (t) => charge(id, LEAD_MS, release, t, cast(id, release)), moved: stays };
   }
-  if (id === "sanctuary") {
+  if (id === "sanctuary" || id === "hallowedground") {
     const release = LEAD_MS + (row.fullMs ?? 0);
-    const circle = sanctuaryCircle(1);
+    const circle = sanctuaryCircle(1, id);
     const laid = spot(0.2);
-    return { home, snail: spot(RANGED_SNAIL_X), aim: laid, endMs: release + zoneLasts(id, circle.lastsMs) + SETTLE_MS, still: release + 400, hits: [], effects: [zone(1, id, laid, circle.radius, circle.lastsMs, release)], pose: (t) => charge(id, LEAD_MS, release, t, cast(id, release)), moved: stays };
+    // Hallowed Ground's burn: each heal also hits the snail standing in the circle, without a push.
+    const burns = circle.burn === undefined ? [] : Array.from({ length: circle.ticks }, (_, n) => ({ at: release + circle.firstMs + n * circle.everyMs, knock: 0 }));
+    return { home, snail: spot(RANGED_SNAIL_X), aim: laid, endMs: release + zoneLasts(id, circle.lastsMs) + SETTLE_MS, still: release + 400, hits: burns, effects: [zone(1, id, laid, circle.radius, circle.lastsMs, release), ...burns.map((burn, n): Effect => ({ id: 2 + n, kind: "flare", ...spot(RANGED_SNAIL_X), at: burn.at }))], pose: (t) => charge(id, LEAD_MS, release, t, cast(id, release)), moved: stays };
   }
-  if (id === "guardianlight") {
-    const light = guardianLight(1);
-    const shine = (t: number): Partial<Pose> => (t >= LEAD_MS ? { ...cast(id, LEAD_MS), shieldUntil: LEAD_MS + SHOWN_MS } : {});
+  if (id === "guardianlight" || id === "lifeward") {
+    const light = guardianLight(1, id);
+    const ward = light.wardMs === undefined ? {} : { wardUntil: LEAD_MS + SHOWN_MS };
+    const shine = (t: number): Partial<Pose> => (t >= LEAD_MS ? { ...cast(id, LEAD_MS), shieldUntil: LEAD_MS + SHOWN_MS, ...ward } : {});
     return { home, snail: spot(RANGED_SNAIL_X), endMs: LEAD_MS + SHOWN_MS + SETTLE_MS, still: LEAD_MS + 200, hits: [], effects: [zone(1, id, home, light.radius, ZONE_MS, LEAD_MS)], pose: shine, moved: stays };
   }
   return null;
@@ -411,15 +444,61 @@ const mageScript = (id: JobSkillId): Script | null => {
 const archerScript = (id: JobSkillId): Script | null => {
   const row = jobSkillRow(id);
   const home = spot(HOME_X);
-  if (id === "doubleshot" || id === "tripleshot") return volleyScript(id, "arrow");
+  if (id === "doubleshot" || id === "tripleshot" || id === "deadeye") return volleyScript(id, "arrow");
   if (id === "rollshot") return rollScript(id, [spot(RANGED_SNAIL_X)]);
   if (id === "pinningshot") {
     const pin = pinMsOf(1);
     return rollScript(id, [spot(RANGED_SNAIL_X)], (hit) => [{ on: 0, pinned: { at: hit, until: hit + pin } }], pin);
   }
   if (id === "scattershot") return rollScript(id, [spot(RANGED_SNAIL_X), spot(1.8, -0.4), spot(1.8, 0.95)]);
+  if (id === "nailingshot") {
+    const nail = nailOf(1);
+    return rollScript(id, [spot(RANGED_SNAIL_X)], (hit) => [{ on: 0, pinned: { at: hit, until: hit + nail.ms }, nailed: { at: hit, until: hit + nail.ms } }], NAIL_SHOWN_MS);
+  }
+  if (id === "suppressingfire") {
+    const hush = hushMsOf(1);
+    return rollScript(id, [spot(RANGED_SNAIL_X), spot(1.8, -0.4), spot(1.8, 0.95)], (hit) => [0, 1, 2].map((on) => ({ on, hushed: { at: hit, until: hit + hush } })), NAIL_SHOWN_MS);
+  }
+  if (id === "stormwall") {
+    // Aimed at the snail: the wall runs across the aim through it, and each volley nudges it a little further away.
+    const release = LEAD_MS + (row.minHoldMs ?? 0);
+    const wall = stormWall(1);
+    // Nearer than the other ranged snails: its eight nudges carry it 0.8 further, still inside the box.
+    const mark = spot(1);
+    const ticks = Array.from({ length: wall.ticks }, (_, n) => release + wall.firstMs + n * wall.everyMs);
+    return {
+      home,
+      snail: mark,
+      aim: mark,
+      endMs: release + zoneLasts(id, wall.lastsMs) + SETTLE_MS,
+      still: ticks[0] + 100,
+      hits: ticks.map((at) => ({ at, knock: knockOf(id) })),
+      effects: [zone(1, id, mark, PREVIEW_WALL_LENGTH, wall.lastsMs, release)],
+      pose: (t) => charge(id, LEAD_MS, release, t, cast(id, release)),
+      moved: stays,
+    };
+  }
+  if (id === "starfall") {
+    // Aimed at the snail: it stands on the middle mark, so all three land on it; the first and last push it from theirs.
+    const release = LEAD_MS + (row.minHoldMs ?? 0);
+    const fall = starfall(1);
+    const mark = spot(0.9);
+    const marks = starfallMarks(mark, FACING, fall.stars, fall.step);
+    const lands = marks.map((_, n) => release + fall.landsMs + n * fall.gapMs);
+    return {
+      home,
+      snail: mark,
+      aim: mark,
+      endMs: release + zoneLasts(id, fall.lastsMs) + SETTLE_MS,
+      still: lands[0] + 80,
+      hits: lands.map((at, n) => ({ at, knock: knockOf(id), dir: away(marks[n], mark) })),
+      effects: [zone(1, id, mark, fall.radius, fall.lastsMs, release)],
+      pose: (t) => charge(id, LEAD_MS, release, t, cast(id, release)),
+      moved: stays,
+    };
+  }
   if (id === "arrowrain" || id === "arrowstorm") return rainScript(id);
-  if (id === "piercingarrow") {
+  if (id === "piercingarrow" || id === "ballistabolt") {
     const release = LEAD_MS + hitsAt(id)[0];
     const hit = release + ARROW_FLIGHT_MS;
     const end = { x: home.x + scaled(jobReach(id, 1)), z: home.z };
@@ -430,8 +509,10 @@ const archerScript = (id: JobSkillId): Script | null => {
       others: snails.slice(1),
       endMs: Math.max(LEAD_MS + row.lastsMs, release + SHOT_SHOWN_MS) + SETTLE_MS,
       still: release + ARROW_FLIGHT_MS / 2,
-      hits: snails.map((_, on) => ({ at: hit, knock: knockOf(id), on })),
-      effects: [arrow(1, home, end, release, { heavy: true })],
+      // A Ballista Bolt throws the first well back; the one behind goes a Piercing Arrow's way.
+      hits: snails.map((_, on) => ({ at: hit, knock: on === 0 ? knockOf(id) : knockOf("piercingarrow"), on })),
+      // And leaves a shock ring where it hit the first, as on the field (CodeRabbit on #1017).
+      effects: [arrow(1, home, end, release, { heavy: true }), ...(id === "ballistabolt" ? [{ id: 2, kind: "stomp" as const, ...snails[0], radius: BALLISTA_RING, at: hit }] : [])],
       pose: castFrom(id, LEAD_MS),
       moved: stays,
     };
@@ -661,8 +742,10 @@ export const previewFrame = (job: Job, move: MoveId, t: number): PreviewFrame =>
     const mark = script.marks?.find((m) => m.on === on);
     const pinned = mark?.pinned && within(mark.pinned, at) ? { left: mark.pinned.until - at, age: at - mark.pinned.at } : null;
     const daze = mark?.dazed && within(mark.dazed, at) ? mark.dazed.until - at : null;
+    const nail = mark?.nailed && within(mark.nailed, at) ? mark.nailed.until - at : null;
+    const hush = mark?.hushed && within(mark.hushed, at) ? mark.hushed.until - at : null;
     const facesRight = mark?.facesRight === true;
-    return { ...snailAt(on), hitAt: landed.length > 0 ? landed[landed.length - 1].at : NEVER, right: within(mark?.turned, at) ? !facesRight : facesRight, pin: pinned, daze };
+    return { ...snailAt(on), hitAt: landed.length > 0 ? landed[landed.length - 1].at : NEVER, right: within(mark?.turned, at) ? !facesRight : facesRight, pin: pinned, daze, nail, hush };
   });
   const crits = script.hits.filter((hit) => hit.crit && hit.at <= at).map((hit) => {
     const on = hit.on ?? 0;

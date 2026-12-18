@@ -5,7 +5,11 @@ import {
   inBounds,
   layoutRound,
   litCrystals,
+  MONSTERS,
+  MONSTERS_BEFORE,
+  hpKnownBefore,
   trainsSeen,
+  leversSeen,
   askCast,
   askDrink,
   atSignpost,
@@ -65,7 +69,7 @@ import {
   SAID_BOSSES,
 } from "./plains";
 import { GEAR, gearSeen, STARTER_SWORD, type Equipped, type GearSpec } from "./plainsGear";
-import { classLearnedOf, isCastSkill, isJobSkillId, jobOf, jobSkillLevel, knownBefore, savedLearned, UPGRADE_SET, type CastSkill, type Job, type LearnedJobSkills } from "./plainsJobs";
+import { classLearnedOf, isCastSkill, isJobSkillId, isWormholeSkill, jobOf, jobSkillLevel, knownBefore, oldRankOf, oldUnits, starfall, starfallMarks, UPGRADE_SET, type CastSkill, type Job, type LearnedJobSkills } from "./plainsJobs";
 import { afterDrinking, isPotionId, potionsOf, type Potions } from "./plainsPotions";
 import { savedUpTo, type VisitSaved } from "./plainsVisits";
 import { learnedOf, type Learned } from "./plainsSkills";
@@ -100,7 +104,7 @@ const USUAL_SLIP_MS = 50;
 const PENDING_CAP = 2 * ROOM_CAP;
 export const BROADCAST_EVERY = 2;
 
-export type Joined = { name: string; look: Look; member?: string; level: number; exp: number; batch: number; spoils: Record<string, number>; gear?: Record<string, number>; equipped?: Equipped; potions?: Record<string, number>; hp?: number; skills?: unknown; job?: Job; jobSkills?: unknown; jobUpgrades?: unknown; jobSince?: number; hud?: unknown; quests?: Record<string, QuestState>; visit?: number; visits?: VisitSaved[]; party?: PartyView | null; combat?: unknown };
+export type Joined = { name: string; look: Look; member?: string; level: number; exp: number; batch: number; spoils: Record<string, number>; gear?: Record<string, number>; equipped?: Equipped; potions?: Record<string, number>; hp?: number; skills?: unknown; job?: Job; jobSkills?: unknown; jobUpgrades?: unknown; classRanks?: unknown; jobSince?: number; hud?: unknown; quests?: Record<string, QuestState>; visit?: number; visits?: VisitSaved[]; party?: PartyView | null; combat?: unknown };
 export type Saved = { level: number; exp: number; batch: number; lost: number; spoils: Record<string, number>; gear?: Record<string, number>; quests?: Record<string, QuestState>; replaced?: boolean };
 export type PartyAsked = { op: "of"; userId: string } | { op: "join"; host: string; guest: string };
 export type PartyAnswer = { party: PartyView | null } | { refused: PartyRefusal };
@@ -158,12 +162,15 @@ export type SeenFighter = Pick<Fighter, "id" | "x" | "z" | "heading" | "walking"
     cast?: Pick<Cast, "skill" | "at" | "heading" | "moveMs"> | null;
     charging?: number | null;
     charged?: CastSkill;
+    /** The charged skill's rank as older apps count it, 1 to 10 (`oldRankOf`). */
     chargedRank?: number;
     wallUntil?: number;
     /** Fortress: nothing knocks them back while their guard lasts. */
     steady?: true;
     /** Until when Guardian Light's shield is on them, while it still has HP left to soak up. */
     shieldUntil?: number;
+    /** Until when Lifeward's ward keeps them from falling, while it hasn't saved them yet: gold wings over them. */
+    wardUntil?: number;
     /** Until when the Great Yeti's ice breath slows them (or a web does). */
     chilledUntil?: number;
     /** Until when the Crystal Spider's lights out dims their own light. */
@@ -178,21 +185,22 @@ export type UltimateShown = { skill: UltimateId; at: number; until: number };
 export type Profile = { name: string; look: Look; gear?: Equipped; job?: Job; party?: string; partyable?: true; member?: string };
 /** A fighter as the state message carries it: the profile only the first time this phone sees them (or when it changes). */
 export type SentFighter = Omit<SeenFighter, keyof Profile> & Partial<Profile>;
-export type SeenMonster = Pick<Monster, "id" | "kind" | "x" | "z" | "heading" | "moving" | "hp" | "hitAt" | "bornAt"> & { stompAt?: number | null; /** The stomp it winds up is its second in a row (the Giant Bull). */ stompAgain?: boolean; move?: Move | null; aloftSince?: number | null; lowUntil?: number; /** Until when a Pinning Shot holds it where it is, and since when. */ pinnedUntil?: number; pinnedAt?: number; /** Until when a Stunning Charge stuns it (or a crystal dazzles the Crystal Spider). */ dazedUntil?: number; /** A pale newt asleep in the light. */ asleep?: true; /** When a cave wisp last blinked: phones fade it out and in round it. */ blinkAt?: number };
+export type SeenMonster = Pick<Monster, "id" | "kind" | "x" | "z" | "heading" | "moving" | "hp" | "hitAt" | "bornAt"> & { /** Its top HP, which phones draw its HP bar against. An app from before it was sent draws against its own copy of the table, so it is sent `hp` as a share of that (`hpKnownBefore`). */ top?: number;  stompAt?: number | null; /** The stomp it winds up is its second in a row (the Giant Bull). */ stompAgain?: boolean; move?: Move | null; aloftSince?: number | null; lowUntil?: number; /** Until when a Pinning Shot holds it where it is, and since when. */ pinnedUntil?: number; pinnedAt?: number; /** Until when a Stunning Charge stuns it (or a crystal dazzles the Crystal Spider). */ dazedUntil?: number; /** Nailing Shot: until when the Archer's own hits on it do more (phones draw a red ring). */ nailedUntil?: number; /** Until when a Suppressing Fire arrow keeps it from starting a move. */ hushedUntil?: number; /** A pale newt asleep in the light. */ asleep?: true; /** When a cave wisp last blinked: phones fade it out and in round it. */ blinkAt?: number };
 
 export type ServerMessage =
-  | { t: "welcome"; you: string; now: number; bag: number; potions?: Potions; skills?: Learned; jobSkills?: LearnedJobSkills; jobUpgrades?: LearnedJobSkills; slots?: Slots; readyAt?: ReadyAt }
+  | { t: "welcome"; you: string; now: number; bag: number; potions?: Potions; skills?: Learned; jobSkills?: LearnedJobSkills; jobUpgrades?: LearnedJobSkills; /** In ranks 1 to 5; `jobSkills` and `jobUpgrades` are its copy in old ranks for older apps. */ classRanks?: LearnedJobSkills; slots?: Slots; readyAt?: ReadyAt }
   | { t: "full" }
   | { t: "denied" }
   /** This map has changed shape since the phone's app was published: it must update before it can play here. */
   | { t: "outdated" }
   /** `lit`: a dark map's crystals lit now, and until when (left out when none are); older apps never go to one. */
   /** `trains`: The Metro's trains warned of or passing, by track, and when each comes out of its tunnel; older apps never go there. */
-  | { t: "state"; now: number; fighters: SentFighter[]; monsters: SeenMonster[]; events: FieldEvent[]; ack?: number; lit?: Record<string, number>; trains?: Record<string, number> }
-  | { t: "state"; d: 1; now: number; fighters: Delta[]; monsters: Delta[]; events: FieldEvent[]; ack?: number; lit?: Record<string, number>; trains?: Record<string, number> }
+  /** `levers`: The Metro 4's levers whose points are set, and until when (left out when none are); older apps never go there. */
+  | { t: "state"; now: number; fighters: SentFighter[]; monsters: SeenMonster[]; events: FieldEvent[]; ack?: number; lit?: Record<string, number>; trains?: Record<string, number>; levers?: Record<string, number> }
+  | { t: "state"; d: 1; now: number; fighters: Delta[]; monsters: Delta[]; events: FieldEvent[]; ack?: number; lit?: Record<string, number>; trains?: Record<string, number>; levers?: Record<string, number> }
   | { t: "saved"; level: number; exp: number; bag: number; batchExp: number; batchKills: number; batchKillsBy?: Kills; batchSpoils?: Claim["spoils"]; batchGear?: Claim["gear"] }
   | { t: "pong"; at: number }
-  | { t: "skills"; skills: Learned; jobSkills?: LearnedJobSkills; jobUpgrades?: LearnedJobSkills; slots?: Slots; potions?: Potions }
+  | { t: "skills"; skills: Learned; jobSkills?: LearnedJobSkills; jobUpgrades?: LearnedJobSkills; classRanks?: LearnedJobSkills; slots?: Slots; potions?: Potions }
   | { t: "claimed"; quest: string; ok: boolean; coins?: number; exp?: number; level?: number }
   /** `why: "level"`: the map is above your level (tooLowFor); older apps read it as any refusal. */
   | { t: "teleport"; to: string; ok: boolean; why?: "level" }
@@ -311,6 +319,8 @@ export class PlainsRoom<Conn> {
   private timer: unknown = null;
   private steps = 0;
   private events: FieldEvent[] = [];
+  /** The monsters on the field at the last broadcast, by id: a hit on one that left since still has its kind (filterStateFor). */
+  private kindsSent = new Map<number, MonsterKind>();
   private readonly players = new Map<Conn, Player>();
   private readonly waiting = new Set<Conn>();
   private readonly admitting = new Set<Conn>();
@@ -473,7 +483,7 @@ export class PlainsRoom<Conn> {
     const potions = queued.reduce((held, sent) => afterDrinking(held, sent.potions ?? {}), potionsOf(joined.potions));
     const skills = learnedOf(joined.skills);
     const job = classFor(appVersion, joined.job);
-    const jobSkills = classLearnedOf(joined.jobSkills, joined.jobUpgrades, job);
+    const jobSkills = classLearnedOf(joined.jobSkills, joined.jobUpgrades, job, joined.classRanks);
     const stood = this.lost.get(userId);
     this.lost.delete(userId);
     const again = back && stood && now - stood.at < KEEP_LOST_MS ? stood : null;
@@ -673,7 +683,7 @@ export class PlainsRoom<Conn> {
     if (!joined) return;
     const skills = learnedOf(joined.skills);
     const job = classFor(player.appVersion, joined.job);
-    const jobSkills = classLearnedOf(joined.jobSkills, joined.jobUpgrades, job);
+    const jobSkills = classLearnedOf(joined.jobSkills, joined.jobUpgrades, job, joined.classRanks);
     setSkills(this.field, player.id, skills);
     setJob(this.field, player.id, job, jobSkills, joined.equipped === undefined ? undefined : gearSeen(joined.equipped));
     const potions = settled ? this.heldPotions(player, joined) : undefined;
@@ -802,6 +812,7 @@ export class PlainsRoom<Conn> {
     this.field = null;
     this.events = [];
     this.steps = 0;
+    this.kindsSent = new Map();
   }
 
   tick() {
@@ -841,12 +852,16 @@ export class PlainsRoom<Conn> {
     if (this.steps % BROADCAST_EVERY !== 0 && this.events.length === 0) return;
     const fighters = this.seenFighters(field);
     const monsters = field.monsters.map(seenMonster);
-    const monsterKinds = new Map<number, MonsterKind>();
-    for (const m of field.monsters) monsterKinds.set(m.id, m.kind);
+    const monsterKinds = new Map<number, MonsterKind>(this.kindsSent);
+    const kindsNow = new Map<number, MonsterKind>();
+    for (const m of field.monsters) kindsNow.set(m.id, m.kind);
+    this.kindsSent = kindsNow;
+    for (const [id, kind] of kindsNow) monsterKinds.set(id, kind);
     for (const e of this.events) if (e.kind === "kill") monsterKinds.set(e.monster, e.monsterKind);
     const texts: FieldTexts = new WeakMap();
     const lit = litCrystals(field);
     const trains = trainsSeen(field);
+    const levers = leversSeen(field);
     for (const [conn, to] of this.players) {
       const sent = fighters.map(({ fighter, profile, key }): SentFighter => {
         if (to.known.get(fighter.id) === key) return fighter;
@@ -856,7 +871,7 @@ export class PlainsRoom<Conn> {
       // The position sent is at field.now; the phone's own walk at the same
       // point is its clock on the last move plus the time since the room heard it.
       const ack = to.ack ? Math.round(to.ack.at + field.now - to.ack.heard) : undefined;
-      const whole: StateMessage = { t: "state", now: field.now, fighters: sent, monsters, events: this.events, ...(ack === undefined ? {} : { ack }), ...(lit ? { lit } : {}), ...(trains ? { trains } : {}) };
+      const whole: StateMessage = { t: "state", now: field.now, fighters: sent, monsters, events: this.events, ...(ack === undefined ? {} : { ack }), ...(lit ? { lit } : {}), ...(trains ? { trains } : {}), ...(levers ? { levers } : {}) };
       const state = filterStateFor(to.appVersion, to.ultimates ? whole : withoutUltimates(whole), monsterKinds, (version, capability) => canDraw(to, version, capability), to.upgradeSet);
       this.deps.send(conn, to.delta ? { ...state, d: 1, fighters: deltaOf(to.delta.fighters, state.fighters, PROFILE_KEYS, texts), monsters: deltaOf(to.delta.monsters, state.monsters, NO_KEYS, texts) } : state);
     }
@@ -884,9 +899,10 @@ export class PlainsRoom<Conn> {
         cast: f.cast ? { skill: f.cast.skill, at: f.cast.at, heading: f.cast.heading, ...(f.cast.moveMs === undefined ? {} : { moveMs: f.cast.moveMs }) } : null,
         charging: f.charging,
         ...(f.charging !== null && f.charged !== null && f.charged !== "pierce" ? { charged: f.charged } : {}),
-        ...(f.charging !== null && f.charged !== null && isJobSkillId(f.charged) ? { chargedRank: Math.max(1, jobSkillLevel(f.jobSkills ?? [], f.charged)) } : {}),
+        ...(f.charging !== null && f.charged !== null && isJobSkillId(f.charged) ? { chargedRank: oldRankOf(Math.max(1, jobSkillLevel(f.jobSkills ?? [], f.charged))) } : {}),
         ...(f.wall && f.wall.until > field.now ? { wallUntil: f.wall.until, ...(f.wall.steady ? { steady: true as const } : {}) } : {}),
         ...(f.shield && shieldLeft(f, field.now) > 0 ? { shieldUntil: f.shield.until } : {}),
+        ...(f.ward && field.now < f.ward.until ? { wardUntil: f.ward.until } : {}),
         ...(f.primed && field.now < f.primed.until ? { primedUntil: f.primed.until } : {}),
         ...(f.chilledUntil !== undefined && field.now < f.chilledUntil ? { chilledUntil: f.chilledUntil } : {}),
         ...(f.dimmedUntil !== undefined && field.now < f.dimmedUntil ? { dimmedUntil: f.dimmedUntil } : {}),
@@ -1051,7 +1067,7 @@ const moveSeen = (move: Move): Move => ({
   ...(move.shots === undefined ? {} : { shots: move.shots.map((shot) => ({ at: shot.at, to: spot2(shot.to) })) }),
 });
 
-export const seenMonster = (m: Monster): SeenMonster => ({ id: m.id, kind: m.kind, x: round2(m.x), z: round2(m.z), heading: round2(m.heading), moving: m.moving, hp: m.hp, hitAt: m.hitAt, bornAt: m.bornAt, ...(m.stompAt !== undefined && m.stompAt !== null ? { stompAt: m.stompAt, ...(m.stompAgain ? { stompAgain: true } : {}) } : {}), ...(m.move ? { move: moveSeen(m.move) } : {}), ...(m.aloftSince !== undefined && m.aloftSince !== null ? { aloftSince: m.aloftSince } : {}), ...(m.lowUntil !== undefined ? { lowUntil: m.lowUntil } : {}), ...(m.pinnedUntil !== undefined ? { pinnedUntil: m.pinnedUntil, ...(m.pinnedAt !== undefined ? { pinnedAt: m.pinnedAt } : {}) } : {}), ...(m.dazedUntil !== undefined ? { dazedUntil: m.dazedUntil } : {}), ...(m.asleep ? { asleep: true } : {}), ...(m.blinkAt !== undefined ? { blinkAt: m.blinkAt } : {}) });
+export const seenMonster = (m: Monster): SeenMonster => ({ id: m.id, kind: m.kind, x: round2(m.x), z: round2(m.z), heading: round2(m.heading), moving: m.moving, hp: m.hp, top: MONSTERS[m.kind].hp, hitAt: m.hitAt, bornAt: m.bornAt, ...(m.stompAt !== undefined && m.stompAt !== null ? { stompAt: m.stompAt, ...(m.stompAgain ? { stompAgain: true } : {}) } : {}), ...(m.move ? { move: moveSeen(m.move) } : {}), ...(m.aloftSince !== undefined && m.aloftSince !== null ? { aloftSince: m.aloftSince } : {}), ...(m.lowUntil !== undefined ? { lowUntil: m.lowUntil } : {}), ...(m.pinnedUntil !== undefined ? { pinnedUntil: m.pinnedUntil, ...(m.pinnedAt !== undefined ? { pinnedAt: m.pinnedAt } : {}) } : {}), ...(m.dazedUntil !== undefined ? { dazedUntil: m.dazedUntil } : {}), ...(m.nailed !== undefined ? { nailedUntil: m.nailed.until } : {}), ...(m.hushedUntil !== undefined ? { hushedUntil: m.hushedUntil } : {}), ...(m.asleep ? { asleep: true } : {}), ...(m.blinkAt !== undefined ? { blinkAt: m.blinkAt } : {}) });
 
 const splitAfterDeath = (events: readonly FieldEvent[], me: string): (readonly FieldEvent[])[] => {
   const after = events.findIndex((e) => e.kind === "died" && e.fighter === me) + 1;
@@ -1059,6 +1075,20 @@ const splitAfterDeath = (events: readonly FieldEvent[], me: string): (readonly F
 };
 
 type StateMessage = Extract<ServerMessage, { t: "state"; monsters: SeenMonster[] }>;
+
+/**
+ * A hit's or a train's `left` (the HP it left), as `hpKnownBefore` sends an older app the monster's HP. A monster whose
+ * kind the room no longer knows (gone from the field since the last broadcast, with no kill) is sent no `left` on a hit, never
+ * one in the wrong scale: `left` is optional, and the phone then keeps the HP it was last sent (Fable on #1016).
+ */
+const leftKnownBefore = (event: FieldEvent, monsterKinds: ReadonlyMap<number, MonsterKind>): FieldEvent => {
+  if ((event.kind !== "hit" && event.kind !== "run-over") || event.left === undefined) return event;
+  const kind = monsterKinds.get(event.monster);
+  if (kind !== undefined) return { ...event, left: hpKnownBefore(kind, event.left) };
+  if (event.kind === "run-over") return event; // A train runs over monsters on the field, whose kinds the room knows.
+  const { left: _unscaled, ...rest } = event;
+  return rest;
+};
 
 export const filterStateFor = (
   version: string | undefined,
@@ -1071,12 +1101,16 @@ export const filterStateFor = (
   const hidden = new Set<number>();
   for (const [id, kind] of monsterKinds) if (!can(version, kind)) hidden.add(id);
   for (const m of state.monsters) if (!can(version, m.kind)) hidden.add(m.id);
-  const monsters = hidden.size === 0 ? state.monsters : state.monsters.filter((m) => can(version, m.kind));
+  const shown = hidden.size === 0 ? state.monsters : state.monsters.filter((m) => can(version, m.kind));
+  // An app from before `top` draws HP bars against its own older table: it is sent HP as a share of that (hpKnownBefore).
+  const topped = can(version, "top-hp");
+  const monsters = topped ? shown : shown.map((m) => ({ ...m, hp: hpKnownBefore(m.kind, m.hp), top: MONSTERS_BEFORE[m.kind].hp }));
   const classes = can(version, "class-skills");
   const events: FieldEvent[] = [];
   for (const sentEvent of state.events) {
-    const event = classes ? sentEvent : withoutClassSkills(sentEvent);
-    if (event === null) continue;
+    const skilled = classes ? sentEvent : withoutClassSkills(sentEvent);
+    if (skilled === null) continue;
+    const event = topped ? skilled : leftKnownBefore(skilled, monsterKinds);
     if (event.kind === "kill" || event.kind === "boss") {
       if (!can(version, event.monsterKind)) continue;
     } else if (event.kind === "hit" || event.kind === "run-over") {
@@ -1104,10 +1138,14 @@ export const filterStateFor = (
 const upgradeSetOf = (said: unknown) => (typeof said === "number" && Number.isFinite(said) ? Math.max(1, Math.floor(said)) : 1);
 
 /** What a learned list is sent as: the class skills every app knows, and beside them the upgrades this phone can draw (`set`: its round, 0 for none). */
-const learnedFields = (learned: LearnedJobSkills, set: number): { jobSkills: LearnedJobSkills; jobUpgrades?: LearnedJobSkills } => {
-  const { jobSkills, jobUpgrades } = savedLearned(learned);
-  const drawn = jobUpgrades.filter((entry) => isCastSkill(entry.id) && knownBefore(entry.id, set) === entry.id);
-  return { jobSkills, ...(drawn.length > 0 ? { jobUpgrades: drawn } : {}) };
+/**
+ * What a class learned, for a phone that can draw upgrades up to round `set`: `classRanks` in ranks 1 to 5, and
+ * `jobSkills` and `jobUpgrades`, its copy in old ranks (1 to 10) that apps from before ranks went to 5 read.
+ */
+const learnedFields = (learned: LearnedJobSkills, set: number): { jobSkills: LearnedJobSkills; jobUpgrades?: LearnedJobSkills; classRanks: LearnedJobSkills } => {
+  const drawn = learned.filter((entry) => isCastSkill(entry.id) && knownBefore(entry.id, set) === entry.id);
+  const { jobSkills, jobUpgrades } = oldUnits(drawn);
+  return { jobSkills, ...(jobUpgrades.length > 0 ? { jobUpgrades } : {}), classRanks: drawn };
 };
 
 /**
@@ -1119,7 +1157,19 @@ const eventKnownBefore = (event: FieldEvent, set: number): FieldEvent => {
   if (event.kind !== "hit" && event.kind !== "cast" && event.kind !== "fizzle" && event.kind !== "shot") return event;
   if (event.skill === undefined || knownBefore(event.skill, set) === event.skill) return event;
   const known = { ...event, skill: knownBefore(event.skill, set) };
-  if (known.kind !== "hit" || known.pull === undefined) return known;
+  if (known.kind === "cast") {
+    // A Storm Wall's size is its length; told as a storm or a rain, that phone draws a circle of that radius: half of
+    // it covers the wall. A Starfall told as a Falling Star lands that phone's one star with the first of the three,
+    // where the first lands: its first mark, nearest the Archer, not the spot aimed at (CodeRabbit on #1017).
+    if (event.skill === "stormwall" && known.size !== undefined) return { ...known, size: known.size / 2 };
+    if (event.skill === "starfall" && known.skill === "fallingstar") {
+      const first = known.spot ? starfallMarks(known.spot, known.heading, starfall(1).stars)[0] : undefined;
+      return { ...known, lasts: starfall(1).landsMs, ...(first ? { spot: first } : {}) };
+    }
+    return known;
+  }
+  // A Singularity told as a Warp keeps its drag: that phone plays a wormhole's.
+  if (known.kind !== "hit" || known.pull === undefined || isWormholeSkill(known.skill)) return known;
   const { pull, ...hit } = known;
   return { ...hit, pushedFrom: { x: 2 * hit.x - pull.x, z: 2 * hit.z - pull.z } };
 };
@@ -1165,13 +1215,14 @@ const withoutClassSkills = (event: FieldEvent): FieldEvent | null => {
 
 const fighterWithoutClassSkills = (f: SentFighter): SentFighter => {
   const classCast = f.cast !== undefined && f.cast !== null && isJobSkillId(f.cast.skill);
-  if (!classCast && f.charged === undefined && f.wallUntil === undefined && f.shieldUntil === undefined && f.primedUntil === undefined && f.steady === undefined) return f;
+  if (!classCast && f.charged === undefined && f.wallUntil === undefined && f.shieldUntil === undefined && f.wardUntil === undefined && f.primedUntil === undefined && f.steady === undefined) return f;
   const plain: SentFighter = { ...f };
   delete plain.charged;
   delete plain.chargedRank;
   delete plain.wallUntil;
   delete plain.steady;
   delete plain.shieldUntil;
+  delete plain.wardUntil;
   delete plain.primedUntil;
   if (classCast) plain.cast = null;
   if (f.charged !== undefined && isJobSkillId(f.charged)) plain.charging = null;

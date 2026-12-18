@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { WALK_SPEED } from "./world";
-import { addFighter, advance, flyHigh, gaitPace, HAWK_HIGH, hawkHeight, MONSTERS, moveSpecOf, newField, newFighter, ORBIT_RADIUS, orbitNow, STEP_MS, TAKEOFF_MS, type Field, type Monster, type MonsterKind, type PlainsMap } from "./plains";
+import { addFighter, advance, flyHigh, gaitPace, HAWK_HIGH, hawkHeight, MONSTERS, MONSTERS_BEFORE, moveSpecOf, newField, newFighter, ORBIT_RADIUS, orbitNow, STEP_MS, TAKEOFF_MS, type Field, type Monster, type MonsterKind, type PlainsMap } from "./plains";
 
 // Daniel, 10 Dec: "also the eagle and the bat should have slightly different moves and animations to the highlands hawk".
 
@@ -60,7 +60,8 @@ describe("the eagle and the bat fly their own way, not the hawk's", () => {
   test("the bat trades bite damage for healing and keeps its HP and reach", () => {
     expect(dive("eagle")).toMatchObject({ windupMs: 600, flightMs: 500, gapMs: { min: 3000, max: 4600 }, triggerRange: 7, radius: 1.1, damage: { min: 102, max: 115 }, lowMs: 2500, orbit: 6 });
     expect(dive("bat")).toMatchObject({ windupMs: 600, gapMs: { min: 2000, max: 3600 }, radius: 1.0, damage: { min: 61, max: 65 } });
-    expect([MONSTERS.eagle.hp, MONSTERS.bat.hp]).toEqual([2560, 680]);
+    // The HP as agreed; MONSTERS grows it with the 17 Dec curve (`monsterHp`).
+    expect([MONSTERS_BEFORE.eagle.hp, MONSTERS_BEFORE.bat.hp]).toEqual([2560, 680]);
   });
 
   test("the eagle circles higher than the hawk, then stoops: it holds its height most of the dive and drops steeply at the end", () => {

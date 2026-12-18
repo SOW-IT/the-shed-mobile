@@ -6,6 +6,7 @@
 // A square is a number, y * cols + x, so the body is a list of numbers
 // (head first) and nothing per square is an object.
 
+import { SNAKES_PREVIEWS, isSnakesPreview, type SnakesPreview } from "./previewNames";
 import { random } from "./random";
 import { CELLS, SNAKES } from "./snakesTuning";
 
@@ -456,9 +457,7 @@ export const autoTick = (target: number) => (state: SnakesState): SnakesState =>
 
 // Still moments, for screenshots (test builds only).
 
-export const SNAKES_PREVIEWS = ["start", "mid", "long", "obstacles", "golden", "over", "beads"] as const;
-export type SnakesPreview = (typeof SNAKES_PREVIEWS)[number];
-export const isSnakesPreview = (value: string): value is SnakesPreview => (SNAKES_PREVIEWS as readonly string[]).includes(value);
+export { SNAKES_PREVIEWS, isSnakesPreview, type SnakesPreview };
 
 /** How the body behind a character's face is drawn: one tube, or a line of beads (the other design tried). */
 export type Trail = "tube" | "beads";

@@ -2247,7 +2247,7 @@ describe("submit validation", () => {
     ).rejects.toThrow(/above \$0/);
     await expect(
       asUser(t, RACHEL).mutation(api.requests.submit, { description: "   ", amount: 10 })
-    ).rejects.toThrow(/describe what the request/);
+    ).rejects.toThrow(/Say what the request/);
   });
 
   test("rejects non-finite and absurd amounts", async () => {
@@ -2692,6 +2692,32 @@ describe("nudge", () => {
   });
 });
 
+describe("nudge, as the Head's own delegate", () => {
+  test("a requester who covers the Head their request waits on nudges the Head, never themselves", async () => {
+    const t = await setup();
+    await asUser(t, ADMIN).mutation(api.admin.addDelegation, { year: YEAR, fromEmail: HENRY, toEmail: RACHEL });
+    const requestId = await pendingRequest(t);
+    const rachel = asUser(t, RACHEL);
+    expect(await rachel.query(api.requests.canNudge, { requestId })).toMatchObject({ onCooldown: false });
+    const nudged = async (email: string) =>
+      (await asUser(t, email).query(api.notifications.feed, FIRST_PAGE))?.page.filter((n) => n.title === "You've been nudged");
+    await rachel.mutation(api.requests.nudge, { requestId });
+    expect(await nudged(HENRY)).toHaveLength(1);
+    expect(await nudged(RACHEL)).toEqual([]);
+  });
+});
+
+describe("a request by a link that isn't one", () => {
+  test("a malformed id reads as no request, and signed out the trail is hidden", async () => {
+    const t = await setup();
+    const requestId = await pendingRequest(t);
+    expect(await asUser(t, RACHEL).query(api.requests.get, { requestId: "not-a-request" })).toBeNull();
+    expect(await asUser(t, RACHEL).query(api.requests.get, { requestId })).not.toBeNull();
+    expect(await t.query(api.requests.auditTrail, { requestId })).toBeNull();
+    expect(await t.query(api.requests.canNudge, { requestId })).toBeNull();
+  });
+});
+
 describe("reviewed leaves out what is still waiting on the caller", () => {
   test("a request ready to pay shows once, under Ready to Pay, until it is paid", async () => {
     const t = await setup();
@@ -2851,7 +2877,7 @@ describe("submitReceipt validation", () => {
           },
         ],
       })
-    ).rejects.toThrow(/fully approved first/);
+    ).rejects.toThrow(/once the request is fully approved/);
   });
 });
 
@@ -3130,6 +3156,45 @@ describe("cleanup.purgeOldReceiptFiles", () => {
     expect(await t.run((ctx) => ctx.storage.getUrl(storageId))).not.toBeNull();
     const request = (await t.run((ctx) => ctx.db.get("requests", id)))!;
     expect(request.receipt!.recipients[0].attachments![0].deleted).toBeUndefined();
+  });
+
+  test("the nightly run keeps last staff year's files and purges the year before", async () => {
+    const t = newConvex();
+    const lastYearStart = staffYearStartMs(YEAR - 1);
+    const paidWithFile = async (createdAt: number, description: string) => {
+      vi.setSystemTime(createdAt);
+      const file = await storedReceipt(t);
+      const id = await t.run((ctx) =>
+        ctx.db.insert("requests", {
+          requesterEmail: RACHEL,
+          department: "Marketing",
+          description,
+          amount: 100,
+          approvedByHOD: "APPROVED",
+          approvedByBudgetManager: "APPROVED",
+          approvedByFinanceHead: "APPROVED",
+          receipt: {
+            totalAmount: 100,
+            recipients: [{ accountName: "R", bsb: "062000", accountNumber: "12345678", amount: 100, attachments: [file] }],
+          },
+          paid: true,
+        })
+      );
+      return { id, storageId: file.storageId };
+    };
+    // A day clear of the cutoff either way: pinClock's clock keeps running
+    // (20 ms ticks), so a request made 1 ms before it could land after it.
+    const old = await paidWithFile(lastYearStart - DAY, "two years ago");
+    const kept = await paidWithFile(lastYearStart + DAY, "last year");
+    vi.setSystemTime(PINNED_NOW);
+    await t.mutation(internal.cleanup.purgeOldReceiptFiles, {});
+
+    expect(await t.run((ctx) => ctx.storage.getUrl(old.storageId))).toBeNull();
+    expect(await t.run((ctx) => ctx.storage.getUrl(kept.storageId))).not.toBeNull();
+    const attachment = async (id: Id<"requests">) =>
+      (await t.run((ctx) => ctx.db.get("requests", id)))?.receipt?.recipients[0].attachments?.[0];
+    expect(await attachment(old.id)).toMatchObject({ deleted: true, name: "receipt.pdf" });
+    expect(await attachment(kept.id)).toEqual({ storageId: kept.storageId, name: "receipt.pdf" });
   });
 
   test("is idempotent: a second run does not error on already-purged files", async () => {
@@ -3514,6 +3579,21 @@ describe("browsing past years", () => {
       "still open from last year",
       "paid two years ago",
     ]);
+  });
+
+  test("requestYears reads one earlier request to know there is a Past, not all of them", async () => {
+    const t = await setupWithHistory(
+      Array.from({ length: 30 }, (_, i) => ({ email: RACHEL, year: YEAR - 2, description: `paid ${i}` }))
+    );
+    const read = await asUser(t, RACHEL).run(async (ctx) => {
+      const before = await ctx.meta.getTransactionMetrics();
+      const value = await ctx.runQuery(api.requests.requestYears, {});
+      const after = await ctx.meta.getTransactionMetrics();
+      return { value, documents: after.documentsRead.used - before.documentsRead.used };
+    });
+    expect(read.value).toEqual({ reviewedBefore: false, hasPast: true });
+    // It read all 30 earlier requests (31 documents, 7.8 KB); now the newest answers it (take(1)).
+    expect(read.documents).toBeLessThan(5);
   });
 
   test("an open request from last year that Mine's 200 leaves out is on Past", async () => {

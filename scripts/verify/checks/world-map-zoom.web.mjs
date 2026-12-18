@@ -126,6 +126,23 @@ try {
   await page.getByTestId("world-map-spot-metro1").click();
   const metroNotice = page.getByTestId("world-map-notice").filter({ hasText: "Reach Lv. 65 to go to The Metro 1." });
   await expect(page, "zoomed out, tapping The Metro 1 in its panel says it needs Lv. 65", metroNotice.waitFor({ timeout: 5_000 }).then(() => true, () => false));
+  // Two places tapped one right after the other are two taps, not a double tap: on the web the second zoomed the map
+  // in round it, and this check then found 'You are here' off screen (16 Dec).
+  if (await page.getByTestId("world-map-fit").isEnabled()) {
+    await page.getByTestId("world-map-fit").click();
+    await scaleBecomes(page, "fit");
+  }
+  // On main before the fix, The Forest 1 tapped just after the Metro's zoomed in round it, and the Metro went off screen:
+  // each tap is a short try, and the zoom is read after each.
+  const twoTapsFrom = await scaleOf(page);
+  const twoTapsScales = [];
+  for (const spot of ["forest1", "metro1"]) {
+    await page.getByTestId(`world-map-spot-${spot}`).click({ timeout: 5_000 }).catch(() => {});
+    await quiet(page);
+    twoTapsScales.push(await scaleOf(page));
+  }
+  const twoTapsAsked = await metroNotice.isVisible();
+  await expect(page, `two places tapped one right after the other leave the zoom alone, and the second says what it needs (scale ${twoTapsFrom.toFixed(2)}, then ${twoTapsScales.map((scale) => scale.toFixed(2)).join(", ")}; Metro notice ${twoTapsAsked ? "shown" : "not shown"})`, twoTapsAsked && twoTapsScales.every((scale) => Math.abs(scale - twoTapsFrom) < 0.01));
 
   // Zoom in from the whole map, a tap at a time, until closer than it opened: how many taps that takes depends on the
   // fit, which the board's height sets (from 0.42 at 895 high, three: 0.63, 0.94, 1.41). Each tap must zoom in, and it

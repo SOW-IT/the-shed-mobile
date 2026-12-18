@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { castKnockback, HIT_KNOCKBACK, hitAtMs, KNOCK_MS, SMOKE_RADIUS, swingMs } from "../../../shared/plains";
+import { BALLISTA_RING, castKnockback, HIT_KNOCKBACK, hitAtMs, KNOCK_MS, SMOKE_RADIUS, swingMs } from "../../../shared/plains";
 import {
   basicKnockbackOf,
   cleaveArea,
@@ -25,6 +25,7 @@ import {
   wormhole,
   type Job,
   type JobSkillId,
+  stormWall,
 } from "../../../shared/plainsJobs";
 import { ARROW_FLIGHT_MS, FIREBALL_FLIGHT_MS, NOVA_MS, WAR_CRY_MS } from "./fieldEffects";
 import {
@@ -35,6 +36,7 @@ import {
   PREVIEW_HEIGHT,
   PREVIEW_K,
   PREVIEW_REST_MS,
+  PREVIEW_WALL_LENGTH,
   PREVIEW_WIDTH,
   previewFrame,
   previewLoopMs,
@@ -63,9 +65,14 @@ const hitTimes = (job: Job, move: MoveId, on = 0) => {
 const effectTimes = (job: Job, move: MoveId, kind: string) => previewFrame(job, move, previewLoopMs(job, move)).effects.filter((e) => e.kind === kind).map((e) => e.at);
 
 describe("the Moves card's rows", () => {
-  test("each class shows its basic attack, its three skills, then each skill's two upgrades, in the Skills card's order", () => {
-    for (const job of JOB_IDS) expect(movesOf(job)).toEqual(["basic", ...skillsOfJob(job), ...skillsOfJob(job).flatMap((id) => upgradesOf(id))]);
-    expect(everyMove).toHaveLength(40);
+  test("each class shows its basic attack, its three skills, each skill's two upgrades, then each upgrade's layer 3, in the Skills card's order", () => {
+    for (const job of JOB_IDS) {
+      const upgrades = skillsOfJob(job).flatMap((id) => upgradesOf(id));
+      expect(movesOf(job)).toEqual(["basic", ...skillsOfJob(job), ...upgrades, ...upgrades.flatMap((id) => upgradesOf(id))]);
+    }
+    expect(movesOf("mage").slice(-6)).toEqual(["clawbarrage", "pyroblast", "singularity", "shockstep", "hallowedground", "lifeward"]);
+    expect(movesOf("archer").slice(-6)).toEqual(["deadeye", "ballistabolt", "nailingshot", "suppressingfire", "stormwall", "starfall"]);
+    expect(everyMove).toHaveLength(52);
   });
 
   test("every skill and upgrade in the table has a preview, so a new row can't be added without one", () => {
@@ -123,6 +130,17 @@ describe("the preview's timeline follows the room's tables", () => {
     expect(hitTimes("archer", "arrowrain")).toHaveLength(4);
   });
 
+  test("Ballista Bolt's preview leaves the room's shock ring where it hits the first snail, as it hits (CodeRabbit on #1017)", () => {
+    const end = previewFrame("archer", "ballistabolt", previewLoopMs("archer", "ballistabolt"));
+    const rings = end.effects.filter((e) => e.kind === "stomp");
+    expect(rings).toHaveLength(1);
+    const [ring] = rings;
+    if (ring.kind !== "stomp") throw new Error("not a ring");
+    expect(ring.radius).toBe(BALLISTA_RING);
+    expect(ring.at).toBe(hitTimes("archer", "ballistabolt")[0]);
+    expect(previewFrame("archer", "piercingarrow", previewLoopMs("archer", "piercingarrow")).effects.some((e) => e.kind === "stomp")).toBe(false);
+  });
+
   test("zones are the size the room makes them at rank 1", () => {
     const size = (job: Job, move: MoveId) => {
       const zone = previewFrame(job, move, previewLoopMs(job, move)).effects.find((e) => e.kind === "zone");
@@ -130,6 +148,10 @@ describe("the preview's timeline follows the room's tables", () => {
     };
     expect(size("mage", "groupheal")).toBe(healCircle(1, jobSkillRow("groupheal").fullMs ?? 0).radius);
     expect(size("warrior", "cleave")).toBe(cleaveArea(1, jobSkillRow("cleave").fullMs ?? 0).reach);
+    // Storm Wall's wall is too long for the card, so it is scaled with the card's distances; its held aim draws the
+    // same length (MovePreview), so the lane doesn't shrink on release (CodeRabbit on #1017).
+    expect(size("archer", "stormwall")).toBe(PREVIEW_WALL_LENGTH);
+    expect(PREVIEW_WALL_LENGTH).toBeCloseTo(stormWall(1).length * 0.7, 6);
   });
 
   test("a Mage's or an Archer's basic pushes the snail back less than a Warrior's, by the class's knockback", () => {

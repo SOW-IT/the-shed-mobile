@@ -7,6 +7,7 @@
 // here is pure: a step takes a state and returns the next, so the tests can
 // replay a run.
 
+import { CHASE_PREVIEWS, isChasePreview, type ChasePreview } from "./previewNames";
 import { LOOK_VERSION, type Look } from "../../../shared/world";
 import { between, random } from "./random";
 import { CLEAN_TURN, cleanWindow, readSideways, turnQuality } from "./chaseCorners";
@@ -324,12 +325,32 @@ export const segmentEnd = (seg: Pick<Segment, "x" | "z" | "heading" | "length">)
   return { x: seg.x + dx * seg.length, z: seg.z + dz * seg.length };
 };
 
+/**
+ * The way each whole quarter turn faces, and its right hand: every segment's
+ * heading is one, and the scene asks for them thousands of times a frame, so
+ * they're looked up, not worked out (the camera's, swinging through a corner,
+ * is in between and still is).
+ */
+const QUARTER_DIRS: readonly (readonly [number, number])[] = [0, 1, 2, 3].map((q) => {
+  const a = (q * Math.PI) / 2;
+  return Object.freeze([Math.sin(a), -Math.cos(a)] as const);
+});
+const QUARTER_RIGHTS: readonly (readonly [number, number])[] = [0, 1, 2, 3].map((q) => {
+  const a = (q * Math.PI) / 2;
+  return Object.freeze([Math.cos(a), Math.sin(a)] as const);
+});
+const quarter = (heading: number) => (Number.isInteger(heading) ? ((heading % 4) + 4) % 4 : -1);
+
 /** The way a heading faces on the ground, and its right hand. */
-export const headingDir = (heading: number): [number, number] => {
+export const headingDir = (heading: number): readonly [number, number] => {
+  const q = quarter(heading);
+  if (q >= 0) return QUARTER_DIRS[q];
   const a = (heading * Math.PI) / 2;
   return [Math.sin(a), -Math.cos(a)];
 };
-export const headingRight = (heading: number): [number, number] => {
+export const headingRight = (heading: number): readonly [number, number] => {
+  const q = quarter(heading);
+  if (q >= 0) return QUARTER_RIGHTS[q];
   const a = (heading * Math.PI) / 2;
   return [Math.cos(a), Math.sin(a)];
 };
@@ -991,34 +1012,7 @@ export const skyAt = (distance: number) => {
 
 // Still moments, for screenshots in test builds (?preview=).
 
-export const CHASE_PREVIEWS = [
-  "start",
-  "stumble",
-  "jump",
-  "slide",
-  "pit",
-  "fell",
-  "corner",
-  "clean",
-  "fork",
-  "threeway",
-  "turning",
-  "late",
-  "missed",
-  "fast",
-  "dusk",
-  "night",
-  "caught",
-  "forest",
-  "farm",
-  "chain",
-  "fence",
-  "fence-night",
-  "overhead",
-  "overhead-night",
-] as const;
-export type ChasePreview = (typeof CHASE_PREVIEWS)[number];
-export const isChasePreview = (value: string): value is ChasePreview => (CHASE_PREVIEWS as readonly string[]).includes(value);
+export { CHASE_PREVIEWS, isChasePreview, type ChasePreview };
 
 const PREVIEW_SEED = 2026;
 /** The "fast" preview's speed: past where the old game topped out. */

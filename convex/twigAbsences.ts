@@ -36,6 +36,8 @@ const MAX_REVIEW = 500;
 const MAX_DEPARTMENTS = 200;
 const MAX_PROFILES = 3000;
 const MAX_PER_DAY = 500;
+// A leader's requests for one day: the newest and the ones it replaced.
+const MAX_SAME_DAY = 20;
 
 const HOUR = 60 * 60 * 1000;
 export const ABSENCES_URL = "/attendance/twig-absence";
@@ -134,6 +136,14 @@ async function hrEmails(ctx: Ctx, year: number): Promise<string[]> {
 // The staff years HR can pick in its list; requests to decide come from all of them.
 const reviewYears = (year: number) => [year + 1, year, year - 1];
 
+// A leader's requests for a day, newest first.
+const sameDayRequests = (ctx: Ctx, email: string, day: string) =>
+  ctx.db
+    .query("twigAbsences")
+    .withIndex("by_requesterEmail_and_day", (q) => q.eq("requesterEmail", email).eq("day", day))
+    .order("desc")
+    .take(MAX_SAME_DAY);
+
 // The newest request a leader made for a day: the one Insights goes by.
 const newestFor = (ctx: Ctx, email: string, day: string) =>
   ctx.db
@@ -229,6 +239,15 @@ export const options = query({
   },
 });
 
+// The request a repeat replaced, so whoever reads the new one sees what
+// was asked and decided before.
+const earlierRequest = v.object({
+  reason: v.string(),
+  status: statusValidator,
+  note: v.union(v.string(), v.null()),
+  decidedByName: v.union(v.string(), v.null()),
+});
+
 const absenceRow = v.object({
   _id: v.id("twigAbsences"),
   _creationTime: v.number(),
@@ -243,9 +262,15 @@ const absenceRow = v.object({
   requesterName: v.string(),
   requesterEmail: v.string(),
   flagged: v.boolean(),
+  // The leader has asked again for this day since: this one no longer counts.
+  replaced: v.boolean(),
+  earlier: v.union(v.null(), earlierRequest),
 });
 
-async function toRow(rc: ReturnType<typeof rowContext>, r: Doc<"twigAbsences">) {
+// sameDay: the leader's requests for the row's day, newest first.
+async function toRow(rc: ReturnType<typeof rowContext>, r: Doc<"twigAbsences">, sameDay: Doc<"twigAbsences">[]) {
+  const at = sameDay.findIndex((o) => o._id === r._id);
+  const before = at === -1 ? undefined : sameDay[at + 1];
   const event = r.eventId ? await rc.event(r.eventId) : null;
   const twig = event ?? (await rc.twigsOnDay(r.day))[0] ?? null;
   return {
@@ -262,6 +287,15 @@ async function toRow(rc: ReturnType<typeof rowContext>, r: Doc<"twigAbsences">) 
     requesterName: await rc.name(r.requesterEmail, r.staffYear),
     requesterEmail: r.requesterEmail,
     flagged: isFlaggedTwigDay(r.day),
+    replaced: at > 0,
+    earlier: before
+      ? {
+          reason: before.reason,
+          status: before.status,
+          note: before.note ?? null,
+          decidedByName: before.decidedBy ? await rc.name(before.decidedBy, before.staffYear) : null,
+        }
+      : null,
   };
 }
 
@@ -277,8 +311,11 @@ export const mine = query({
       .withIndex("by_requesterEmail_and_day", (q) => q.eq("requesterEmail", caller.email))
       .order("desc")
       .take(MAX_MINE);
+    // Newest first within a day: the index orders by day, then creation.
+    const byDay = new Map<string, Doc<"twigAbsences">[]>();
+    for (const r of rows) byDay.set(r.day, [...(byDay.get(r.day) ?? []), r]);
     const rc = rowContext(ctx, await twigTagIds(ctx));
-    return await Promise.all(rows.map((r) => toRow(rc, r)));
+    return await Promise.all(rows.map((r) => toRow(rc, r, byDay.get(r.day) ?? [r])));
   },
 });
 
@@ -309,7 +346,12 @@ export const toReview = query({
     const decided = [...approved, ...declined].sort((a, b) => b.day.localeCompare(a.day));
     const rows = [...pending.sort((a, b) => a.day.localeCompare(b.day)), ...decided];
     const rc = rowContext(ctx, await twigTagIds(ctx));
-    return { year, years, rows: await Promise.all(rows.map((r) => toRow(rc, r))) };
+    const sameDay = memoAsync((email: string, day: string) => sameDayRequests(ctx, email, day));
+    return {
+      year,
+      years,
+      rows: await Promise.all(rows.map(async (r) => toRow(rc, r, await sameDay(r.requesterEmail, r.day)))),
+    };
   },
 });
 
@@ -338,9 +380,16 @@ export const submit = mutation({
       // without one would show nowhere.
       throw new ConvexError("Your staff profile isn't linked to an attendance member yet. Ask an admin to link it, then ask again.");
     }
+    // After a decline the leader can ask again with a new reason: the new
+    // request is the one HR decides and Insights goes by, and the declined
+    // one stays as history. An approval stands: asking again would drop it
+    // from Insights.
     const newest = await newestFor(ctx, caller.email, day);
-    if (newest && newest.status !== "DECLINED") {
-      throw new ConvexError(`You've already asked to miss the TWIG on ${absenceDayLabel(day)}.`);
+    if (newest?.status === "PENDING") {
+      throw new ConvexError(`You've already asked to miss the TWIG on ${absenceDayLabel(day)}. HR hasn't decided it yet.`);
+    }
+    if (newest?.status === "APPROVED") {
+      throw new ConvexError(`HR has already approved your absence from the TWIG on ${absenceDayLabel(day)}.`);
     }
     const staffYear = staffYearOfDay(day);
     const id = await ctx.db.insert("twigAbsences", {
@@ -356,9 +405,11 @@ export const submit = mutation({
       await notify(ctx, {
         to,
         actor: caller.email,
-        subject: `TWIG absence request from ${name}`,
+        subject: `TWIG absence request from ${name}${newest ? " (asked again)" : ""}`,
         pushTitle: "TWIG absence request",
-        body: `${name} can't come to the TWIG on ${absenceDayLabel(day)}. Approve or decline it in The SHED.`,
+        body: newest
+          ? `${name} asked again to miss the TWIG on ${absenceDayLabel(day)}, after HR declined it, with a new reason. Approve or decline it in The SHED.`
+          : `${name} can't come to the TWIG on ${absenceDayLabel(day)}. Approve or decline it in The SHED.`,
         url: `${ABSENCES_URL}?tab=review`,
         email: false,
       });
@@ -374,25 +425,29 @@ export const withdraw = mutation({
   handler: async (ctx, { id }) => {
     const caller = await requireProfile(ctx);
     const row = await ctx.db.get("twigAbsences", id);
-    if (!row || row.requesterEmail !== caller.email) throw new ConvexError("That request isn't yours.");
+    if (!row || row.requesterEmail !== caller.email) throw new ConvexError("That absence request isn't yours.");
     if (row.status !== "PENDING") throw new ConvexError("HR has already decided this one.");
     await ctx.db.delete("twigAbsences", id);
     return null;
   },
 });
 
-// HR approves or declines; a decision can be changed later.
+// HR approves or declines, once: the decision is final. A leader who was
+// declined can ask again (submit), and HR decides the new request.
 export const decide = mutation({
   args: { id: v.id("twigAbsences"), approve: v.boolean(), note: v.optional(v.string()) },
   returns: v.null(),
   handler: async (ctx, { id, approve, note }) => {
     const caller = await requireHr(ctx);
     const row = await ctx.db.get("twigAbsences", id);
-    if (!row) throw new ConvexError("That request was withdrawn.");
+    if (!row) throw new ConvexError("They withdrew that absence request, so there's nothing to decide.");
     // Insights goes by the newest request for a day, so an older one it
     // replaced can't be decided: the decision would show nowhere.
     if ((await newestFor(ctx, row.requesterEmail, row.day))?._id !== row._id) {
       throw new ConvexError("They asked again for this day. Decide the newer request instead.");
+    }
+    if (row.status !== "PENDING") {
+      throw new ConvexError("HR has already decided this one. If it was declined, the leader can ask again.");
     }
     const trimmed = note?.trim() ?? "";
     if (trimmed.length > MAX_DECISION_NOTE) {
@@ -405,7 +460,6 @@ export const decide = mutation({
       decidedAt: Date.now(),
       note: trimmed || undefined,
     });
-    if (row.status === status) return null;
     const when = absenceDayLabel(row.day);
     await notify(ctx, {
       to: row.requesterEmail,
