@@ -316,7 +316,7 @@ describe("calendar entries", () => {
     await expect(asUser(t, OTHER).mutation(api.calendar.removeEntry, { id })).rejects.toThrow("Only whoever");
     await asUser(t, STAFF).mutation(api.calendar.removeEntry, { id });
     await expect(asUser(t, STAFF).mutation(api.calendar.removeEntry, { id })).rejects.toThrow(
-      "That calendar entry no longer exists."
+      "We couldn't find that calendar entry. It may have been deleted."
     );
   });
 

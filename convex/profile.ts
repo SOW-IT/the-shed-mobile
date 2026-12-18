@@ -153,7 +153,7 @@ export const setChurch = mutation({
   handler: async (ctx, { churchId }) => {
     const user = await requireOwnUser(ctx);
     if (churchId && !(await ctx.db.get("churches", churchId))) {
-      throw new ConvexError("That church isn't in the list any more.");
+      throw new ConvexError("That church isn't in the list any more. Pick another.");
     }
     await ctx.db.patch("users", user._id, { churchId: churchId ?? undefined });
     return null;

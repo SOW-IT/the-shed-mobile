@@ -157,7 +157,7 @@ export const nameOf = (ctx: Ctx, email: string | undefined, year = currentStaffY
 export const commentBody = (raw: string): string => {
   const body = raw.trim();
   if (!body) throw new ConvexError("Write a comment first.");
-  if (body.length > 2000) throw new ConvexError("That comment is too long.");
+  if (body.length > 2000) throw new ConvexError("That comment is too long. Keep it to 2,000 characters.");
   return body;
 };
 

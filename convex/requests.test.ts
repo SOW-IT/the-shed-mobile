@@ -2877,7 +2877,7 @@ describe("submitReceipt validation", () => {
           },
         ],
       })
-    ).rejects.toThrow(/fully approved first/);
+    ).rejects.toThrow(/once the request is fully approved/);
   });
 });
 

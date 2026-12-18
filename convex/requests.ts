@@ -1813,7 +1813,7 @@ export const submitReceipt = mutation({
       throw new ConvexError("You can only submit receipts for your own requests.");
     }
     if (!requestFullyApproved(request)) {
-      throw new ConvexError("The request must be fully approved first.");
+      throw new ConvexError("Add your receipt once the request is fully approved.");
     }
     if (request.receipt !== undefined) {
       throw new ConvexError("A receipt has already been submitted.");
