@@ -1,5 +1,17 @@
 [
   {
+    "role": "button",
+    "label": "Back to the games",
+    "routes": ["/games/runner", "/games/glider", "/games/runner?preview=double", "/games/runner?preview=tall", "/games/runner?preview=wide", "/games/runner?preview=hang", "/games/glider?preview=dive", "/games/glider?preview=launch", "/games/glider?preview=high", "/games/glider?preview=world", "/games/glider?preview=world3", "/games/glider?preview=world6", "/games/glider?preview=night", "/games/slicer", "/games/slicer?preview=start", "/games/slicer?preview=midwave", "/games/slicer?preview=combo", "/games/slicer?preview=hazard", "/games/slicer?preview=late", "/games/slicer?preview=over"],
+    "reason": "A sideways game in an upright browser window with no touch (the sweep's 390x844) isn't turned, so its frame, bar included, scales to about half and the bar's touch boxes can only grow to the bar's padding: 27pt in Mystic Man, 41pt in Slicer. Phones always show these games turned, at 44pt (#1008). Lay the bar out outside the scaled frame to fix it here too."
+  },
+  {
+    "role": "button",
+    "label": "Open the leaderboard",
+    "routes": ["/games/runner", "/games/glider", "/games/runner?preview=double", "/games/runner?preview=tall", "/games/runner?preview=wide", "/games/runner?preview=hang", "/games/glider?preview=dive", "/games/glider?preview=launch", "/games/glider?preview=high", "/games/glider?preview=world", "/games/glider?preview=world3", "/games/glider?preview=world6", "/games/glider?preview=night", "/games/slicer", "/games/slicer?preview=start", "/games/slicer?preview=midwave", "/games/slicer?preview=combo", "/games/slicer?preview=hazard", "/games/slicer?preview=late", "/games/slicer?preview=over"],
+    "reason": "The trophy shares the bar with Back to the games: the same upright-window scaling as above (#1008)."
+  },
+  {
     "pattern": "^character-(mine|sij|original)$",
     "reason": "TODO: the game character picker's choices are 37pt wide."
   },
