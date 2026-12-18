@@ -8,6 +8,12 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.182] - 2026-12-18
+
+### Changed
+- New backend tests: HR's TWIG absence access (a Head named only on the division, signed-out callers), a delegate's nudge on their own request, a declined request that must never be chased, and the nightly receipt purge keeping last staff year's files.
+- The Sky Shooter dodging test runs about 3.6 times faster with the same moves, shortening the unit-test step.
+
 ## [2.17.181] - 2026-12-18
 
 ### Fixed
