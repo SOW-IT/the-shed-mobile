@@ -22,6 +22,27 @@
  */
 export const UPRIGHT_STEPS = ["- setOrientation: LANDSCAPE_LEFT", "- setOrientation: PORTRAIT", "- waitForAnimationToEnd:", "    timeout: 5000"];
 
+/**
+ * One tap on the status bar's clock, for a fresh Maestro driver's first tap.
+ * The first touch a driver sends can be lost: the simulator registers XCTest's
+ * virtual touchscreen twice ("unknown digitizer" in its system log), drops the
+ * finger's lift, and cancels the touch when that touchscreen goes, so the
+ * button sees a press and no tap. On 18 Dec 2026 that happened to 6 of 104
+ * drivers' first taps and 1 of their 2,120 later ones. One driver lasts the
+ * whole route pass and every check after it, and the route pass taps nothing,
+ * so the first tap was the first check's: in the World's checks, the character
+ * editor's close (the route pass ends on /world?sheet=character). Lost, the
+ * editor stayed open and the check failed 30 s later on "world-title is
+ * visible": plains-skill-tree in 2 of 9 runs that day, world-map-gestures 2 of
+ * 4 on 17 Dec.
+ *
+ * Only where the status bar shows (the Org screen): iOS takes the tap there and
+ * the app gets no touch. The Plains field, mahjong and a game in play hide it,
+ * and the tap would land on them. Retry is off, so a tap that changes nothing
+ * isn't sent again.
+ */
+export const WARM_UP_TAP = ["- tapOn:", '    point: "15%,2%"', "    retryTapIfNoChange: false", "    waitToSettleTimeoutMs: 500"];
+
 /** How many times the flow opens the Games list while the app loads. */
 export const RELAUNCH_TRIES = 12;
 
@@ -35,8 +56,8 @@ export const SIGN_IN_RETRIES = 3;
  * The Maestro flow run once the app has been stopped and opened again from
  * Metro: turn the device upright afresh (UPRIGHT_STEPS), open the Games list until its first tile shows (the app may still be
  * loading its bundle, and a link opened before it has loaded does nothing),
- * sign in as the admin, check on the Org screen that it worked, and end on the
- * Games list.
+ * sign in as the admin, check on the Org screen that it worked, tap its status
+ * bar (WARM_UP_TAP) and end on the Games list.
  *
  * It used to sign in first, while the app was starting and renewing the
  * session it had saved, and the sign-in sometimes didn't last: 2 of 9
@@ -81,6 +102,7 @@ export const relaunchFlow = ({ bundleId, scheme, adminEmail, secret, tries = REL
     "    commands:",
     ...signIn.map((line) => `      ${line}`),
     `- assertVisible: "${SIGNED_IN}"`,
+    ...WARM_UP_TAP,
     ...openGames,
     "",
   ].join("\n");
