@@ -525,15 +525,16 @@ export const GlassPill = ({
   <Pressable
     onPress={onPress}
     disabled={disabled}
-    hitSlop={6}
     accessibilityRole="button"
     accessibilityLabel={accessibilityLabel ?? label}
     accessibilityState={{ disabled }}
     testID={testID}
-    style={({ pressed }) => [styles.pill, tone === "accent" && styles.pillAccent, disabled && styles.pillDisabled, pressed && styles.rowPressed]}
+    style={({ pressed }) => [styles.pillTap, !label && styles.pillTapIcon, disabled && styles.pillDisabled, pressed && styles.rowPressed]}
   >
-    {icon ? <AppIcon name={icon} size={14} color={glass.text} /> : null}
-    {label ? <Text style={styles.pillText}>{label}</Text> : null}
+    <View style={[styles.pill, tone === "accent" && styles.pillAccent]}>
+      {icon ? <AppIcon name={icon} size={14} color={glass.text} /> : null}
+      {label ? <Text style={styles.pillText}>{label}</Text> : null}
+    </View>
   </Pressable>
 );
 
@@ -594,6 +595,10 @@ const styles = StyleSheet.create({
   placeTitle: { flex: 1, fontFamily: fonts.display, fontSize: 16, color: glass.text },
   placeStacked: { flex: 1, alignItems: "center", justifyContent: "center", gap: 3, height: 68, paddingHorizontal: 4, borderRadius: 16, backgroundColor: glass.row },
   placeTitleStacked: { fontFamily: fonts.display, fontSize: 13, color: glass.text, textAlign: "center" },
+  // The 30pt pill in a 44pt tap box (the web has no hitSlop); the margins hand back what the box adds, so rows keep their height.
+  pillTap: { minHeight: 44, marginVertical: -7, borderRadius: 22, justifyContent: "center" },
+  // An icon alone is a 40pt pill: its box is 44pt wide too.
+  pillTapIcon: { minWidth: 44, marginHorizontal: -2, alignItems: "center" },
   pill: { flexDirection: "row", alignItems: "center", gap: 4, height: 30, paddingHorizontal: 12, borderRadius: 15, backgroundColor: glass.row, borderWidth: 1, borderColor: glass.edge },
   pillAccent: { backgroundColor: hud.accent, borderColor: hud.accent },
   pillDisabled: { opacity: 0.45 },
