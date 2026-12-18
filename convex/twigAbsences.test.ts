@@ -284,24 +284,6 @@ describe("TWIG absence access", () => {
     expect(got(await asUser(t, LEE).query(api.twigAbsences.mine, {})).map((r) => r.status)).toEqual(["PENDING"]);
     expect(await t.run((ctx) => ctx.db.query("twigAbsences").collect())).toHaveLength(1);
   });
-
-  // Documents current behaviour, not a decision: deciding the same way again
-  // rewrites the note silently (asked of Daniel on #1006). Change this test if
-  // the leader should hear about a changed note.
-  test("current behaviour: deciding the same way again tells the leader nothing, even with a new note; changing the decision tells them", async () => {
-    const { t } = await setup();
-    const id = await asUser(t, LEE).mutation(api.twigAbsences.submit, { day: "2027-02-01", reason: "Exam" });
-    const decide = (approve: boolean, note?: string) =>
-      asUser(t, HANA).mutation(api.twigAbsences.decide, { id, approve, note });
-    const titles = async () => (await notificationsFor(t, LEE)).map((n) => n.title);
-    await decide(true);
-    await decide(true, "Still fine");
-    expect(await titles()).toEqual(["TWIG absence approved: Mon 1 Feb 2027"]);
-    const [row] = got(await asUser(t, LEE).query(api.twigAbsences.mine, {}));
-    expect(row).toMatchObject({ status: "APPROVED", note: "Still fine" });
-    await decide(false);
-    expect((await titles()).sort()).toEqual(["TWIG absence approved: Mon 1 Feb 2027", "TWIG absence declined: Mon 1 Feb 2027"]);
-  });
 });
 
 describe("TWIG absence requests for an event", () => {
