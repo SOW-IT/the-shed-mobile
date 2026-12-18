@@ -99,7 +99,7 @@ export const ToReviewTab = ({
           />
 
           <Text style={{ color: t.text, fontWeight: "700" }}>
-            {showingPending ? "All caught up" : "No declined requests"}
+            {showingPending ? "All caught up" : "No declined song requests"}
           </Text>
         </View>
       ) : (

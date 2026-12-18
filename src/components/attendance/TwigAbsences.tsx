@@ -332,8 +332,11 @@ const AbsencesSheetBody = ({
           icon="calendar-clear-outline"
           empty={
             forHr
-              ? { title: "No requests yet", message: `Nothing to decide, and nothing decided in staff year ${review?.year ?? ""}.` }
-              : { title: "No requests yet" }
+              ? { title: "No absence requests yet", message: `Nothing to decide, and nothing decided in staff year ${review?.year ?? ""}.` }
+              : {
+                  title: "No absence requests yet",
+                  message: canRequest ? "Can't make a TWIG? Tap Request absence to ask HR to excuse you." : undefined,
+                }
           }
           header={
             forHr && review ? (
