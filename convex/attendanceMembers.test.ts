@@ -566,10 +566,10 @@ describe("attendanceMembers.update", () => {
         name: "Churchgoer",
         churchId: gone,
       })
-    ).rejects.toThrow("That church isn't in the list any more.");
+    ).rejects.toThrow("That church isn't in the list any more. Pick another.");
     await expect(
       leader.mutation(api.attendanceMembers.create, { name: "Other", churchId: gone })
-    ).rejects.toThrow("That church isn't in the list any more.");
+    ).rejects.toThrow("That church isn't in the list any more. Pick another.");
   });
 });
 
