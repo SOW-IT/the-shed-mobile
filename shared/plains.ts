@@ -6243,8 +6243,10 @@ const flies = (field: Field, m: Monster, spec: MoveSpec, target: Fighter | undef
       return true;
     }
   } else m.farSince = null;
-  // Not from over a block: a strafe from inside one goes nowhere and would land the flier in it (Fable on #984).
-  if (distance <= spec.triggerRange && now >= (m.nextMoveAt ?? 0) && !isBlocked(PLAINS[field.map].layout, m)) {
+  // A strafe (the hawk's) never starts over a block: from inside one it goes nowhere and would land the hawk in it
+  // (Fable on #984). A dive lands where its target stands, so the eagle and the bat still strike from over one: the
+  // eagle circles wide over The Mountains' rock (the plains-flyers check, when this held every flier).
+  if (distance <= spec.triggerRange && now >= (m.nextMoveAt ?? 0) && (spec.kind !== "charge" || !isBlocked(PLAINS[field.map].layout, m))) {
     startMove(field, m, spec, target);
     if (m.move) m.move.chases = target.id;
     return true;
