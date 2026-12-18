@@ -2,7 +2,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Image, Platform, Pressable, StyleSheet, Text, View, type GestureResponderEvent, type ImageSourcePropType, type StyleProp, type ViewStyle } from "react-native";
 import { Gesture, GestureDetector, type GestureTouchEvent } from "react-native-gesture-handler";
-import Reanimated, { useAnimatedStyle, type AnimatedStyle, type SharedValue } from "react-native-reanimated";
+import Reanimated, { useAnimatedStyle, useReducedMotion, type AnimatedStyle, type SharedValue } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { FocusedStatusBar } from "@/components/games/FocusedStatusBar";
 import { Sideways, useSideways } from "@/components/games/Sideways";
@@ -16,8 +16,8 @@ import { slotsFor } from "@shared/plainsHud";
 import type { SeenFighter, SeenMonster } from "@shared/plainsRoom";
 import type { EmoteId, Look } from "@shared/world";
 import { garden, gold, hud, plains as colours, tiles } from "../palette";
-import { useHpDrain } from "./HpBar";
-import { takeShare } from "./hpDrain";
+import { HpBar, LABEL_TO_HP_BAR, useHpDrain } from "./HpBar";
+import { corpseShare, hurtShown, ownDrop, takeShare } from "./hpDrain";
 import { hpShare } from "./overheadHp";
 import { depthOf, inView, originCamera, plainsCamera, plainsSight, sightAround, sightCell, TILT, type PlainsCamera } from "./plainsCamera";
 import { useBatterySaver, useWorldSetting } from "../settings";
@@ -1095,8 +1095,10 @@ const Bars = ({ frames, bottom, left, width, level, job, joined, onLevel }: { fr
   const exp = useFrame(frames, (view) => view?.me.exp ?? 0);
   const topHp = maxHp(level, job);
   const need = expToNext(level);
-  // Your own bar keeps what a hit took faded for a moment, then lets it drain (Daniel, 18 Dec 2026).
-  const drained = useHpDrain(hpShare(hp, topHp), true);
+  // Your own bar keeps what a hit took faded for a moment, then lets it drain (Daniel, 18 Dec 2026); a loss with no hit
+  // on you (a potion guess the room didn't confirm) snaps back.
+  const hurt = useFrame(frames, (view) => (view ? hurtShown(view.effects) : false));
+  const drained = useHpDrain(hpShare(hp, topHp), ownDrop(hurt));
   return (
     <View pointerEvents="box-none" style={[styles.barsRoom, { bottom, left, width }]}>
       <View pointerEvents="none" style={styles.bars} testID="plains-bars">
@@ -1945,8 +1947,11 @@ const corpseLasts = (corpse: Extract<Effect, { kind: "corpse" }>) => (corpse.to 
  */
 const CorpseView = ({ cam, corpse, now }: { cam: PlainsCamera; corpse: Extract<Effect, { kind: "corpse" }>; now: number }) => {
   const art = ART[corpse.monster];
-  // Its bar drains from where the monster's was when the killing hit landed, rather than starting empty.
-  const [barFrom] = useState(() => takeShare(corpse.of));
+  // Its bar drains from what the monster's showed as it died, rather than starting empty, over DRAIN_MS from when the
+  // corpse is first drawn, whether or not the hit knocked it back (Fable on #1014).
+  const still = useReducedMotion();
+  const [bar] = useState(() => ({ from: takeShare(corpse.of), at: now }));
+  const barShare = corpseShare(bar.from, now - bar.at, still);
   const age = now - corpse.at;
   const wait = corpse.wait ?? 0;
   const knocked = corpse.to ? wait + KNOCK_MS : 0;
@@ -1958,7 +1963,7 @@ const CorpseView = ({ cam, corpse, now }: { cam: PlainsCamera; corpse: Extract<E
     const foot = cam.project([x, 0, z]);
     return (
       <View pointerEvents="none" style={[styles.origin, { zIndex: depthOf(z), transform: [{ translateX: foot.x }, { translateY: foot.y }] }]} testID="plains-corpse-knocked">
-        <MonsterArt k={cam.k} kind={corpse.monster} right={!facesCamera(corpse.monster) && corpse.to.x < corpse.x} hit lift={0} glide={0} hp={0} barFrom={barFrom} ring={null} stomp={null} />
+        <MonsterArt k={cam.k} kind={corpse.monster} right={!facesCamera(corpse.monster) && corpse.to.x < corpse.x} hit lift={0} glide={0} hp={barShare} top={1} barStill ring={null} stomp={null} />
       </View>
     );
   }
@@ -1966,12 +1971,16 @@ const CorpseView = ({ cam, corpse, now }: { cam: PlainsCamera; corpse: Extract<E
   const foot = cam.project([end.x, 0, end.z]);
   const width = art.width * cam.k;
   const height = width * art.aspect;
+  const opacity = 1 - (age - knocked) / CORPSE_MS;
   return (
-    <Image
-      source={art.dying}
-      style={{ position: "absolute", zIndex: depthOf(end.z), left: foot.x - width / 2, top: foot.y - height, width, height, opacity: 1 - (age - knocked) / CORPSE_MS }}
-      testID="plains-corpse"
-    />
+    <>
+      <Image source={art.dying} style={{ position: "absolute", zIndex: depthOf(end.z), left: foot.x - width / 2, top: foot.y - height, width, height, opacity }} testID="plains-corpse" />
+      {barShare > 0 ? (
+        <View pointerEvents="none" style={[styles.origin, { zIndex: depthOf(end.z), opacity, transform: [{ translateX: foot.x }, { translateY: foot.y }] }]}>
+          <HpBar k={cam.k} top={-height - 30 + LABEL_TO_HP_BAR} share={barShare} boss={isBossKind(corpse.monster)} still />
+        </View>
+      ) : null}
+    </>
   );
 };
 
