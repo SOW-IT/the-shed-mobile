@@ -3,6 +3,10 @@ import { DASH_DISTANCE, PIERCE_DISTANCE } from "../../../shared/plains";
 import { cooldownOf, damageShare, type SkillId } from "../../../shared/plainsSkills";
 import {
   backstabCritOf,
+  barbOf,
+  castPace,
+  smokeScreenOf,
+  stabCritOf,
   cleaveArea,
   chargeDazeMsOf,
   dazeMsOf,
@@ -46,7 +50,7 @@ import {
 } from "../../../shared/plainsJobs";
 import { BEAM, BEAM_TICKS, beamShare, GALE, galeShare, isUltimateId, RAGE, VEIL, type UltimateId } from "../../../shared/plainsUltimates";
 
-export type StatKind = "hp" | "damage" | "splash" | "behind" | "heal" | "healOthers" | "guard" | "guardOthers" | "steady" | "shield" | "pin" | "stun" | "lost" | "lasts" | "safe" | "crit" | "reach" | "area" | "distance" | "speed" | "cooldown" | "burn" | "collapse" | "ward" | "knock" | "nail" | "hush";
+export type StatKind = "hp" | "damage" | "splash" | "behind" | "heal" | "healOthers" | "guard" | "guardOthers" | "steady" | "shield" | "pin" | "stun" | "lost" | "lasts" | "safe" | "crit" | "reach" | "area" | "distance" | "speed" | "cooldown" | "burn" | "collapse" | "ward" | "knock" | "nail" | "hush" | "barb" | "again" | "pace";
 
 export type Stat = { kind: StatKind; value: string };
 
@@ -80,6 +84,9 @@ export const STAT_ICONS: Record<StatKind, keyof typeof Ionicons.glyphMap> = {
   knock: "return-up-back",
   nail: "hammer",
   hush: "ban",
+  barb: "add-circle",
+  again: "refresh",
+  pace: "walk",
 };
 
 export const STAT_TAGS: Record<StatKind, string> = {
@@ -110,6 +117,9 @@ export const STAT_TAGS: Record<StatKind, string> = {
   knock: "Knock",
   nail: "Yours",
   hush: "No moves",
+  barb: "Barb",
+  again: "Kill",
+  pace: "Walk",
 };
 
 export const STAT_NAMES: Record<StatKind, string> = {
@@ -140,6 +150,9 @@ export const STAT_NAMES: Record<StatKind, string> = {
   knock: "knocked back",
   nail: "more from your hits on it",
   hush: "can't start a move for",
+  barb: "more on the next hit from anyone",
+  again: "on a kill",
+  pace: "walking pace",
 };
 
 const percent = (share: number) => `${Math.round(share * 100)}%`;
@@ -186,6 +199,19 @@ const jobSkillStats = (id: JobSkillId, rank: number): Stat[] => {
   if (id === "smokebomb") return [{ kind: "safe", value: `${safeSeconds(id, rank)}s` }, { kind: "lost", value: seconds(smokeMsOf(rank)) }, cooldown];
   if (id === "backstab") return [{ kind: "damage", value: percent(jobDamageShare(id, rank)) }, { kind: "crit", value: percent(backstabCritOf(rank)) }, ...reach, cooldown];
   if (id === "bladestorm") return [{ kind: "damage", value: `3×${percent(jobDamageShare(id, rank))}` }, { kind: "area", value: units(jobRadius(id, rank)) }, cooldown];
+  // The Rogue's layer 3.
+  if (id === "flurry") return [{ kind: "damage", value: `5×${percent(jobDamageShare(id, rank))}` }, cooldown];
+  if (id === "assassinate") return [{ kind: "damage", value: percent(jobDamageShare(id, rank)) }, { kind: "crit", value: percent(stabCritOf(id, rank)) }, { kind: "again", value: "Ready" }, ...reach, cooldown];
+  if (id === "twinshadows") {
+    const step = shadowStepOf(rank, id);
+    return [{ kind: "safe", value: `${safeSeconds(id, rank)}s` }, { kind: "crit", value: `${step.stabs}× ×${Math.round((JOBS.rogue.critMultiplier + step.bonus) * 100) / 100}` }, { kind: "lasts", value: seconds(step.ms) }, cooldown];
+  }
+  if (id === "smokescreen") {
+    const cloud = smokeScreenOf(rank);
+    return [{ kind: "safe", value: `${safeSeconds(id, rank)}s` }, { kind: "lost", value: seconds(cloud.ms) }, { kind: "area", value: units(cloud.radius) }, cooldown];
+  }
+  if (id === "cyclone") return [{ kind: "damage", value: `${JOB_SKILL_TABLE.cyclone.hitsAtMs?.length ?? 0}×${percent(jobDamageShare(id, rank))}` }, { kind: "area", value: units(jobRadius(id, rank)) }, { kind: "pace", value: percent(castPace(id)) }, cooldown];
+  if (id === "barbedvolley") return [{ kind: "damage", value: percent(jobDamageShare(id, rank)) }, { kind: "barb", value: `+${percent(barbOf(rank).more)}` }, ...reach, cooldown];
   if (id === "ironwall") {
     const wall = ironWallOf(rank);
     return [{ kind: "guard", value: `-${percent(wall.cut)} ${seconds(wall.ms)}` }, cooldown];

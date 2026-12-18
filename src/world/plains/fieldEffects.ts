@@ -8,15 +8,15 @@ import type { Effect, TrailSkill, ZoneSkill } from "./usePlainsRoom";
 import { damageNumber } from "./damageNumber";
 
 const TRAILS: readonly CastSkill[] = ["dash", "pierce", "blink", "dodge", "rollshot", "twinstab", "rush"] satisfies TrailSkill[];
-const ZONES: readonly CastSkill[] = ["groupheal", "arrowrain", "arrowstorm", "fallingstar", "fanofknives", "bladestorm", "daggervolley", "smokebomb", "cleave", "crushingblow", "whirlwind", "warcry", "warp", "novastep", "sanctuary", "guardianlight", "singularity", "shockstep", "hallowedground", "lifeward", "stormwall", "starfall"] satisfies ZoneSkill[];
+const ZONES: readonly CastSkill[] = ["groupheal", "arrowrain", "arrowstorm", "fallingstar", "fanofknives", "bladestorm", "daggervolley", "smokebomb", "cleave", "crushingblow", "whirlwind", "warcry", "warp", "novastep", "sanctuary", "guardianlight", "singularity", "shockstep", "hallowedground", "lifeward", "stormwall", "starfall", "cyclone", "barbedvolley", "smokescreen"] satisfies ZoneSkill[];
 /** Zones that last as long as the room says and are timed by its clock, so what they show keeps step with what lands. */
-const TIMED_ZONES: readonly CastSkill[] = ["arrowrain", "arrowstorm", "fallingstar", "stormwall", "starfall", "bladestorm", "daggervolley", "smokebomb", "cleave", "crushingblow", "whirlwind", "warp", "sanctuary", "singularity", "hallowedground"];
-/** Zones drawn round their caster as they move: the room centres each of Blade Storm's hits on the Rogue where they are then. */
-const MOVING_ZONES: readonly CastSkill[] = ["bladestorm"];
+const TIMED_ZONES: readonly CastSkill[] = ["arrowrain", "arrowstorm", "fallingstar", "stormwall", "starfall", "bladestorm", "cyclone", "daggervolley", "barbedvolley", "smokebomb", "smokescreen", "cleave", "crushingblow", "whirlwind", "warp", "sanctuary", "singularity", "hallowedground"];
+/** Zones drawn round their caster as they move: the room centres each of Blade Storm's (and Cyclone's) hits on the Rogue where they are then. */
+const MOVING_ZONES: readonly CastSkill[] = ["bladestorm", "cyclone"];
 /** How long a Falling Star's strike shows after the arrow lands. */
 export const STAR_BURST_MS = 450;
 /** Zones that fade out after the room's time for them is up, rather than within it. */
-const FADING_ZONES: readonly CastSkill[] = ["arrowrain", "arrowstorm", "stormwall", "smokebomb", "warp", "sanctuary", "singularity", "hallowedground"];
+const FADING_ZONES: readonly CastSkill[] = ["arrowrain", "arrowstorm", "stormwall", "smokebomb", "smokescreen", "warp", "sanctuary", "singularity", "hallowedground"];
 /** How long Nova Step's burst shows where the Mage lands. */
 export const NOVA_MS = 450;
 /** How long War Cry's shout shows round the Warrior: its guard lasts far longer, and is drawn on each fighter it covers. */
@@ -106,7 +106,8 @@ export const effectsOf = (
       const shot = event.from && !isPierceSkill(event.skill) ? shotOf(event.skill, where(event.by)?.job) : null;
       // A burn's tick comes from no shooter: small flames on the monster with its number. A Ballista Bolt's first hit
       // (`burst`) leaves a shock ring there, with its number: the hit is held until its arrow lands (CodeRabbit on #1017).
-      const flare: Effect[] = event.burn === true ? [{ id: id(), kind: "flare", x: event.x, z: event.z, at }] : event.skill === "ballistabolt" && event.burst !== undefined ? [{ id: id(), kind: "stomp", x: event.x, z: event.z, radius: event.burst, at }] : [];
+      // A torn barb (Barbed Volley) is a red tear, not a burn's flames.
+      const flare: Effect[] = event.torn === true ? [{ id: id(), kind: "tear", x: event.x, z: event.z, at }] : event.burn === true ? [{ id: id(), kind: "flare", x: event.x, z: event.z, at }] : event.skill === "ballistabolt" && event.burst !== undefined ? [{ id: id(), kind: "stomp", x: event.x, z: event.z, radius: event.burst, at }] : [];
       return shot && event.from ? [{ id: id(), kind: "shot", shot, from: event.from, to: { x: event.x, z: event.z }, monster: event.monster, ...shotAt(event, event.by), ...(event.burst === undefined ? {} : { burst: event.burst }) }, damage] : [...flare, damage];
     }
     // A train ran it over (The Metro): its number, as a hit's, though nobody struck it.

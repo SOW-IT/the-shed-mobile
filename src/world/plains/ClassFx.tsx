@@ -280,6 +280,10 @@ export const ZoneFx = ({ cam, skill, at, heading, size, lasts, age }: { cam: Pla
   if (skill === "bladestorm") return <BladeStormFx cam={cam} at={at} size={size} lasts={lasts} age={age} />;
   if (skill === "daggervolley") return <DaggerVolleyFx cam={cam} at={at} heading={heading} half={JOB_SKILL_TABLE.daggervolley.halfAngle} size={size} lasts={lasts} age={age} />;
   if (skill === "smokebomb") return <SmokeBombFx cam={cam} at={at} size={size} lasts={lasts} age={age} />;
+  // The Rogue's layer 3 draw as their upgrades: Cyclone's ring has five hits, Smoke Screen's cloud stays and thins.
+  if (skill === "cyclone") return <BladeStormFx cam={cam} at={at} size={size} lasts={lasts} age={age} hits={JOB_SKILL_TABLE.cyclone.hitsAtMs ?? []} testID="plains-zone-cyclone" />;
+  if (skill === "barbedvolley") return <DaggerVolleyFx cam={cam} at={at} heading={heading} half={JOB_SKILL_TABLE.barbedvolley.halfAngle} size={size} lasts={lasts} age={age} />;
+  if (skill === "smokescreen") return <SmokeBombFx cam={cam} at={at} size={size} lasts={lasts} age={age} thins testID="plains-zone-smokescreen" />;
   if (skill === "crushingblow") return <CrushingBlowFx cam={cam} at={at} heading={heading} size={size} lasts={lasts} age={age} />;
   if (skill === "whirlwind") return <WhirlwindFx cam={cam} at={at} size={size} lasts={lasts} age={age} />;
   if (skill === "warcry") return <WarCryFx cam={cam} at={at} size={size} age={age} />;

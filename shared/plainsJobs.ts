@@ -132,6 +132,15 @@ type JobSkillRow = {
   length?: Scale;
   /** The time between one great arrow and the next (Starfall), in ms. */
   gapMs?: number;
+  /** How many stabs one cast primes (Twin Shadows), where Shadow Step primes one. */
+  primes?: number;
+  /** How long the smoke it leaves stays (Smoke Screen), in ms: every player in it is lost to the monsters chasing them. */
+  cloudMs?: Scale;
+  /** How fast you walk while it lasts (Cyclone), as a share of your pace. */
+  pace?: number;
+  /** The barb left in each monster it hits (Barbed Volley): what the next hit on it from anyone tears out, in weapon hits of the thrower, and how long it stays, in ms. */
+  barb?: Scale;
+  barbMs?: number;
   /** The guard it gives every other player in its radius (War Cry). */
   othersCut?: Scale;
   heal?: Scale;
@@ -195,6 +204,16 @@ export const JOB_SKILL_TABLE = {
   doubleshot: { job: "archer", name: "Double Shot", blurb: "Two arrows in quick succession at your locked or closest monster in reach, or straight ahead when none is.", charge: false, cooldownMs: [6000, -200], lastsMs: 650, hitsAtMs: [250, 450], damage: [1.3, 0.005], reach: [JOB_BASICS.archer.reach, 0], knockback: 0.1, stunMs: RANGED_STUN_MS },
   rollshot: { job: "archer", name: "Roll Shot", blurb: "Roll backwards out of trouble while loosing an arrow at your locked or closest monster in reach, or straight ahead when none is.", charge: false, cooldownMs: [8000, -300], lastsMs: 500, hitsAtMs: [200], damage: [0.9, 0.03], reach: [JOB_BASICS.archer.reach, 0], distance: [2.5, 0], moveMs: 500, knockback: 0.15, stunMs: RANGED_STUN_MS },
   arrowrain: { job: "archer", name: "Arrow Rain", blurb: "Hold to aim a volley, let go to rain arrows on the spot: the longer the hold, the longer the rain.", charge: true, cooldownMs: [14000, -500], lastsMs: 300, damage: [0.4, 0.015], radius: [1.6, 0.05], reach: [JOB_BASICS.archer.reach, 0], fullMs: 1500, minHoldMs: 300, knockback: 0.1, stunMs: RAIN_STUN_MS },
+  // The Rogue's layer 3 (docs/plains/plans/skills-layer3.md, section 3), the eighth round, as the Mage's and the
+  // Archer's. Flurry's 6.1 s to 5.9 s and Smoke Screen's 8 s to 6 s are 4692.31 to 4538.46 and 6153.85 to 4615.38
+  // before `longerCooldown`; the rest keep their upgrade's at rank 5. Twin Shadows' "+130% to +160%" is what each primed
+  // stab adds to a critical hit's multiplier, as Shadow Step's `primed`.
+  flurry: { job: "rogue", name: "Flurry", blurb: "Hold briefly, let go to lunge into the first monster in your way and stab it five times.", from: "triplestab", set: 8, charge: true, cooldownMs: [4711.54, -19.231], lastsMs: 750, hitsAtMs: [140, 280, 420, 560], damage: [1.0875, 0.0125], distance: [3, 0], fullMs: 350, minHoldMs: 350, moveMs: 200, knockback: 0.15 },
+  assassinate: { job: "rogue", name: "Assassinate", blurb: "Vanish and reappear behind your locked or closest monster in reach for one deadly stab, most likely a critical hit. If it kills, Assassinate is ready again at once.", from: "backstab", set: 8, charge: false, cooldownMs: [5300, 0], lastsMs: 450, hitsAtMs: [200], damage: [3.4375, 0.0625], critChance: [0.7375, 0.0125], reach: [4, 0], moveMs: 50, safeMs: [450, 0], knockback: 0.6 },
+  twinshadows: { job: "rogue", name: "Twin Shadows", blurb: "A quick sidestep that nothing can touch for a moment. Your next two stabs within a few seconds are sure critical hits, and hit harder still.", from: "shadowstep", set: 8, charge: false, cooldownMs: [1550, 0], lastsMs: 150, distance: [1.8, 0], safeMs: [687.5, 12.5], moveMs: 150, primeMs: [2150, 50], primed: [1.2625, 0.0375], primes: 2 },
+  smokescreen: { job: "rogue", name: "Smoke Screen", blurb: "A quick sidestep into a big cloud of smoke that stays. Every player inside it is lost to the monsters chasing them. A boss is never fooled.", from: "smokebomb", set: 8, charge: false, cooldownMs: [6346.15, -192.31], lastsMs: 150, distance: [1.8, 0], safeMs: [700, 0], moveMs: 150, radius: [2.875, 0.125], cloudMs: [3750, 250] },
+  cyclone: { job: "rogue", name: "Cyclone", blurb: "Spin with your knives out and keep moving, hitting every monster all around you five times.", from: "bladestorm", set: 8, charge: false, cooldownMs: [6300, 0], lastsMs: 1200, hitsAtMs: [150, 400, 650, 900, 1150], damage: [0.7875, 0.0125], radius: [3.8, 0], knockback: 0.1, pace: 0.6 },
+  barbedvolley: { job: "rogue", name: "Barbed Volley", blurb: "Throw a fan of barbed daggers far ahead of you. The next hit on each monster it struck, from anyone, tears the barb out for more.", from: "daggervolley", set: 8, charge: false, cooldownMs: [6300, 0], lastsMs: 450, hitsAtMs: [200], damage: [2.2625, 0.0375], reach: [5.5, 0], halfAngle: 0.6, knockback: 0.4, barb: [0.75, 0.04375], barbMs: 5000 },
   // The Rogue's upgrades, the fourth round. Triple Stab's cooldown falls 0.1 s a rank from 7.4 s (5692.3 shows 7.4 s, 5000 6.5 s). The rest keep their skill's rank-10 cooldown: 5300 shows 6.89 s, 1550 2.015 s, 6300 8.19 s.
   // Shadow Step (Daniel, 9 Dec 2026) is the exception: its cooldown starts at Dodge's rank 5 (2.6 s) and falls to Dodge's rank 10 (2 s), and its primed window grows from 1.2 s to 2 s.
   triplestab: { job: "rogue", name: "Triple Stab", blurb: "Hold briefly, let go to lunge into the first monster in your way and stab it three times.", from: "twinstab", set: 4, charge: true, cooldownMs: [5692.3, -76.92], lastsMs: 550, hitsAtMs: [150, 300], damage: [1.1, 0.064444], distance: [3, 0], fullMs: 350, minHoldMs: 350, moveMs: 200, knockback: 0.6 },
@@ -244,8 +263,8 @@ const rootOf = (id: JobSkillId): JobSkillId => {
   const from = upgradeFrom(id);
   return from === undefined ? id : rootOf(from);
 };
-/** The latest round of upgrades this build knows: what a phone says in its hello (`upgradeSet`). Rounds 6 and 7 are the Mage's and the Archer's layer 3. */
-export const UPGRADE_SET = 7;
+/** The latest round of upgrades this build knows: what a phone says in its hello (`upgradeSet`). Rounds 6 to 8 are the Mage's, the Archer's and the Rogue's layer 3. */
+export const UPGRADE_SET = 8;
 const upgradeSetOf = (id: JobSkillId) => jobSkillRow(id).set ?? 1;
 /** Blink and its upgrades: you vanish and are at once where it lands. */
 const BLINKS: readonly CastSkill[] = ["blink", "warp", "novastep", "singularity", "shockstep"];
@@ -272,14 +291,26 @@ export const isTripleArrow = (skill: CastSkill | undefined): skill is "triplesho
 /** Falling Star and Starfall: great arrows called down on marks, landing a moment after the release. */
 type StarSkill = "fallingstar" | "starfall";
 export const isStarSkill = (skill: CastSkill | undefined): skill is StarSkill => skill === "fallingstar" || skill === "starfall";
-/** Twin Stab and Triple Stab: hold briefly, lunge into the first monster in the way and stab it. */
-type LungeStab = "twinstab" | "triplestab";
-export const isLungeStab = (skill: CastSkill | undefined): skill is LungeStab => skill === "twinstab" || skill === "triplestab";
+/** Twin Stab, Triple Stab and Flurry: hold briefly, lunge into the first monster in the way and stab it. */
+type LungeStab = "twinstab" | "triplestab" | "flurry";
+export const isLungeStab = (skill: CastSkill | undefined): skill is LungeStab => skill === "twinstab" || skill === "triplestab" || skill === "flurry";
 /** Dodge and its upgrades: a sidestep that nothing can touch for a moment. */
-const DODGES: readonly CastSkill[] = ["dodge", "shadowstep", "smokebomb"];
+const DODGES: readonly CastSkill[] = ["dodge", "shadowstep", "smokebomb", "twinshadows", "smokescreen"];
 export const isDodgeSkill = (skill: CastSkill) => DODGES.includes(skill);
-/** Skills that put you somewhere else at once: Blink and its upgrades, and Backstab. */
-export const isTeleportSkill = (skill: CastSkill) => isBlinkSkill(skill) || skill === "backstab";
+/** How fast you walk while a cast of `skill` lasts, as a share of your pace: Cyclone's 60%, everything else that lets you walk 1. */
+export const castPace = (skill: CastSkill) => (isJobSkillId(skill) ? (jobSkillRow(skill).pace ?? 1) : 1);
+/** Backstab and Assassinate: reappear behind your target for one stab. */
+export const isBackstab = (skill: CastSkill | undefined): skill is "backstab" | "assassinate" => skill === "backstab" || skill === "assassinate";
+/** Shadow Step and Twin Shadows: a sidestep that primes the stabs after it. */
+export const isPrimeSkill = (skill: CastSkill | undefined): skill is "shadowstep" | "twinshadows" => skill === "shadowstep" || skill === "twinshadows";
+/** Smoke Bomb and Smoke Screen: a sidestep in smoke the monsters chasing you lose you in. */
+export const isSmokeSkill = (skill: CastSkill | undefined): skill is "smokebomb" | "smokescreen" => skill === "smokebomb" || skill === "smokescreen";
+/** Blade Storm and Cyclone: a spin hitting every monster all round you, wherever you are as each hit lands. */
+export const isBladeRing = (skill: CastSkill | undefined): skill is "bladestorm" | "cyclone" => skill === "bladestorm" || skill === "cyclone";
+/** Dagger Volley and Barbed Volley: a fan of daggers thrown ahead. */
+export const isDaggerFan = (skill: CastSkill | undefined): skill is "daggervolley" | "barbedvolley" => skill === "daggervolley" || skill === "barbedvolley";
+/** Skills that put you somewhere else at once: Blink and its upgrades, Backstab and Assassinate. */
+export const isTeleportSkill = (skill: CastSkill) => isBlinkSkill(skill) || isBackstab(skill);
 /** Charge and its upgrades: a rush ahead, hitting what it meets. */
 type RushSkill = "rush" | "stunningcharge" | "trample";
 export const isRushSkill = (skill: CastSkill | undefined): skill is RushSkill => skill === "rush" || skill === "stunningcharge" || skill === "trample";
@@ -383,11 +414,24 @@ export const rainVolley = (rank: number, heldMs: number, id: RainSkill = "arrowr
 export const fallingStar = (rank: number) => ({ radius: jobRadius("fallingstar", rank), share: jobDamageShare("fallingstar", rank), landsMs: JOB_SKILL_TABLE.fallingstar.landsMs });
 
 /** Backstab's chance of a critical hit. */
-export const backstabCritOf = (rank: number) => atRank(JOB_SKILL_TABLE.backstab.critChance, rank);
-/** Shadow Step: how long the next stab is primed, and what it adds to a critical hit's multiplier. */
-export const shadowStepOf = (rank: number) => ({ ms: Math.round(atRank(JOB_SKILL_TABLE.shadowstep.primeMs, rank) / 100) * 100, bonus: atRank(JOB_SKILL_TABLE.shadowstep.primed, rank) });
+/** Backstab's (or Assassinate's) own chance of a critical hit. */
+export const stabCritOf = (id: "backstab" | "assassinate", rank: number) => atRank(jobSkillRow(id).critChance, rank);
+export const backstabCritOf = (rank: number) => stabCritOf("backstab", rank);
+/**
+ * Shadow Step (or Twin Shadows, `id`): how long the stabs after it are primed, what each adds to a critical hit's
+ * multiplier, and how many it primes. Twin Shadows' bonus carries its upgrade's top-rank 10%, as a layer 3's damage does.
+ */
+export const shadowStepOf = (rank: number, id: "shadowstep" | "twinshadows" = "shadowstep") => ({
+  ms: Math.round(atRank(jobSkillRow(id).primeMs, rank) / 100) * 100,
+  bonus: id === "twinshadows" ? strongerAtRank(id, jobSkillRow(id).primed, rank) : atRank(jobSkillRow(id).primed, rank),
+  stabs: jobSkillRow(id).primes ?? 1,
+});
 /** How long Smoke Bomb's smoke hides you from the monsters that were chasing you, in ms. */
 export const smokeMsOf = (rank: number) => Math.round(atRank(JOB_SKILL_TABLE.smokebomb.lostMs, rank));
+/** Smoke Screen's cloud: how wide it is, in units, and how long it stays, in ms. */
+export const smokeScreenOf = (rank: number) => ({ radius: atRank(JOB_SKILL_TABLE.smokescreen.radius, rank), ms: Math.round(atRank(JOB_SKILL_TABLE.smokescreen.cloudMs, rank)) });
+/** Barbed Volley's barb: what tearing it out does, in weapon hits of the Rogue who threw it, and how long it stays, in ms. */
+export const barbOf = (rank: number) => ({ more: strongerAtRank("barbedvolley", JOB_SKILL_TABLE.barbedvolley.barb, rank), ms: JOB_SKILL_TABLE.barbedvolley.barbMs ?? 0 });
 
 /** How long a Pinning Shot (or a Nailing Shot, `id`) holds its target, in ms. */
 export const pinMsOf = (rank: number, id: PinShot = "pinningshot") => Math.round(atRank(jobSkillRow(id).pinMs, rank));
@@ -513,13 +557,15 @@ export const hitStunOf = (job: Job | undefined, skill: CastSkill | undefined) =>
 };
 
 /**
- * What a skill does on one monster beyond its hits of `damage`, in weapon hits: Pyroblast's burn and Singularity's
- * collapse (Hallowed Ground's burn is all it does, read the same way).
+ * What a skill does on one monster beyond its hits of `damage`, in weapon hits: Pyroblast's burn, Singularity's
+ * collapse and Barbed Volley's barb (Hallowed Ground's burn is all it does, read the same way).
  */
 const moreOnOne = (id: JobSkillId, rank: number) => {
   const row = jobSkillRow(id);
   const burn = row.burn ? strongerAtRank(id, row.burn, rank) * (row.pulses ?? 0) : 0;
-  return burn + (row.collapse ? strongerAtRank(id, row.collapse, rank) : 0);
+  // Barbed Volley's barb, torn out by the Rogue's own next hit when no one else's comes first.
+  const barb = row.barb ? strongerAtRank(id, row.barb, rank) : 0;
+  return burn + (row.collapse ? strongerAtRank(id, row.collapse, rank) : 0) + barb;
 };
 
 const hitsOnOne = (id: JobSkillId, rank: number) => {
@@ -875,6 +921,21 @@ export const jobSkillNumbers = (id: JobSkillId, rank: number) => {
   if (id === "smokebomb") return `${safeSeconds(id, rank)} s untouchable, monsters chasing you lose you for ${smokeMsOf(rank) / 1000} s, ${cooldown}`;
   if (id === "backstab") return `${percent(jobDamageShare(id, rank))} damage, ${percent(backstabCritOf(rank))} critical hits, ${jobReach(id, rank)} units away, ${cooldown}`;
   if (id === "bladestorm") return `3 x ${percent(jobDamageShare(id, rank))} damage in ${jobRadius(id, rank).toFixed(1)} units, ${cooldown}`;
+  if (id === "flurry") return `5 x ${percent(jobDamageShare(id, rank))} damage, ${cooldown}`;
+  if (id === "assassinate") return `${percent(jobDamageShare(id, rank))} damage, ${percent(stabCritOf(id, rank))} critical hits, ${jobReach(id, rank)} units away, ready again if it kills, ${cooldown}`;
+  if (id === "twinshadows") {
+    const step = shadowStepOf(rank, id);
+    return `${safeSeconds(id, rank)} s untouchable, your next ${step.stabs} stabs within ${step.ms / 1000} s sure critical hits for ${percent(JOBS.rogue.critMultiplier + step.bonus)}, ${cooldown}`;
+  }
+  if (id === "smokescreen") {
+    const cloud = smokeScreenOf(rank);
+    return `${safeSeconds(id, rank)} s untouchable, a cloud in ${cloud.radius.toFixed(1)} units for ${cloud.ms / 1000} s that hides every player in it from the monsters chasing them, ${cooldown}`;
+  }
+  if (id === "cyclone") return `${jobSkillRow(id).hitsAtMs?.length ?? 0} x ${percent(jobDamageShare(id, rank))} damage in ${jobRadius(id, rank).toFixed(1)} units as you walk at ${percent(castPace(id))}, ${cooldown}`;
+  if (id === "barbedvolley") {
+    const barb = barbOf(rank);
+    return `${percent(jobDamageShare(id, rank))} damage in a fan ${jobReach(id, rank).toFixed(1)} units long, the next hit on each from anyone within ${barb.ms / 1000} s tears its barb out for ${percent(barb.more)}, ${cooldown}`;
+  }
   if (id === "daggervolley") return `${percent(jobDamageShare(id, rank))} damage in a fan ${jobReach(id, rank).toFixed(1)} units long, ${cooldown}`;
   if (id === "ironwall") return `${percent(ironWallOf(rank).cut)} less damage for ${ironWallOf(rank).ms / 1000} s, ${cooldown}`;
   if (id === "fortress") return `${percent(guardOf(id, rank).cut)} less damage for ${guardOf(id, rank).ms / 1000} s, nothing knocks you back, ${cooldown}`;

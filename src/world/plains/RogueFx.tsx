@@ -46,14 +46,14 @@ const BLADE_GLINTS = Array.from({ length: 8 }, (_, n) => ({
   bright: n % 2 === 0,
 }));
 
-/** Blade Storm: the Rogue spins with knives out, three sweeps all round within `size` units, flashing at each hit. */
-export const BladeStormFx = ({ cam, at, size, lasts, age }: Zone) => {
+/** Blade Storm: the Rogue spins with knives out, three sweeps all round within `size` units, flashing at each hit (Cyclone's five, `hits`). */
+export const BladeStormFx = ({ cam, at, size, lasts, age, hits = BLADE_HITS_MS, testID = "plains-zone-bladestorm" }: Zone & { hits?: readonly number[]; testID?: string }) => {
   const fade = (0.35 + 0.65 * clamp01(age / 70)) * clamp01((lasts - age) / ZONE_FADE_MS);
   const open = 0.4 + 0.6 * easeOut3(clamp01(age / 120));
-  const pulse = BLADE_HITS_MS.reduce((best, t) => (age >= t ? Math.max(best, Math.exp(-(age - t) / 55)) : best), 0);
+  const pulse = hits.reduce((best, t) => (age >= t ? Math.max(best, Math.exp(-(age - t) / 55)) : best), 0);
   const spin = age * 0.024;
   return (
-    <View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: fade }]} testID="plains-zone-bladestorm">
+    <View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: fade }]} testID={testID}>
       <GroundRing cam={cam} at={at} radius={Math.max(0.05, size * open)} fill={colours.bladeGlow} edge={colours.bladeShadow} opacity={0.5 + 0.4 * pulse} width={2.2 + 1.8 * pulse} />
       <GroundRing cam={cam} at={at} radius={Math.max(0.05, size * 0.56 * open)} fill="transparent" edge={colours.bladeGlow} opacity={0.3 + 0.4 * pulse} width={1.4} />
       {BLADE_HITS_MS.map((hitMs) => {
@@ -209,16 +209,19 @@ const SMOKE_PUFFS = [
   { angle: 5.05, reach: 0.24, height: 1.12, rise: 0.26, size: 0.66, period: 1620, phase: 5.0, tone: "edge" },
 ] as const;
 
-/** Smoke Bomb: a cloud of grey smoke puffs where the Rogue vanished, bursting out then billowing for `lasts` before thinning over ZONE_FADE_MS. */
-export const SmokeBombFx = ({ cam, at, size, lasts, age }: Zone) => {
+/**
+ * Smoke Bomb: a cloud of grey smoke puffs where the Rogue vanished, bursting out then billowing for `lasts` before
+ * thinning over ZONE_FADE_MS. Smoke Screen's (`thins`) stays, and thins as its time runs out.
+ */
+export const SmokeBombFx = ({ cam, at, size, lasts, age, thins = false, testID = "plains-zone-smokebomb" }: Zone & { thins?: boolean; testID?: string }) => {
   const burst = easeOut3(clamp01(age / SMOKE_BURST_MS));
   const drift = clamp01(age / Math.max(1, lasts + ZONE_FADE_MS));
-  const fade = clamp01((lasts + ZONE_FADE_MS - age) / ZONE_FADE_MS);
+  const fade = clamp01((lasts + ZONE_FADE_MS - age) / ZONE_FADE_MS) * (thins ? 1 - 0.55 * drift : 1);
   const foot = cam.project([at.x, 0.02, at.z]);
   const pop = Math.max(0, 1 - age / 220);
   const grow = 0.32 + 0.68 * burst + 0.16 * drift;
   return (
-    <View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: fade }]} testID="plains-zone-smokebomb">
+    <View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: fade }]} testID={testID}>
       <Disc at={foot} size={2 * size * cam.k * (0.45 + 0.55 * burst + 0.08 * drift)} colour={colours.smokeShade} opacity={0.4} squash={TILT} />
       <Disc at={foot} size={1.25 * size * cam.k * (0.45 + 0.55 * burst)} colour={colours.smokeShade} opacity={0.35} squash={TILT} />
       <GroundRing cam={cam} at={at} radius={Math.max(0.05, size * (0.4 + 0.6 * burst))} fill={colours.smokeFill} edge={colours.smokeEdge} opacity={0.35} width={1.4} />
@@ -244,7 +247,7 @@ const PRIMED_MOTES = [
 ] as const;
 
 /** Shadow Step's primed dagger: a pulsing violet glow with orbiting motes on the Rogue's hand (`hand`, screen points) for `left` ms. */
-export const PrimedGlow = ({ cam, hand, now, left }: { cam: PlainsCamera; hand: { x: number; y: number }; now: number; left: number }) => {
+export const PrimedGlow = ({ cam, hand, now, left, stabs = 1 }: { cam: PlainsCamera; hand: { x: number; y: number }; now: number; left: number; /** Twin Shadows' two: a second glow up the blade, going out with the first stab. */ stabs?: number }) => {
   const fade = clamp01(left / 300);
   const box = 0.6 * cam.k;
   const center = { x: box / 2, y: box / 2 };
@@ -261,6 +264,12 @@ export const PrimedGlow = ({ cam, hand, now, left }: { cam: PlainsCamera; hand: 
       <Disc at={center} size={halo} colour={colours.primedGlow} opacity={0.62 + 0.28 * pulse} />
       <Disc at={center} size={mid} colour={colours.primedGlow} opacity={0.85} />
       <Disc at={center} size={core} colour={colours.primedCore} opacity={0.95} />
+      {stabs > 1 ? (
+        <View testID="plains-primed-second" style={StyleSheet.absoluteFill}>
+          <Disc at={{ x: center.x + box * 0.3, y: center.y - box * 0.36 }} size={mid * 0.8} colour={colours.primedGlow} opacity={0.85} />
+          <Disc at={{ x: center.x + box * 0.3, y: center.y - box * 0.36 }} size={core * 0.8} colour={colours.primedCore} opacity={0.95} />
+        </View>
+      ) : null}
       {PRIMED_MOTES.map((m) => {
         const theta = m.phase + now / 320;
         const reach = box * m.orbit;

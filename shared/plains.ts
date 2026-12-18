@@ -43,7 +43,7 @@ import {
   type JobSkillId,
   type LearnedJobSkills,
 } from "./plainsJobs";
-import { backstabCritOf, castAs, CHARGE_BOSS_DAZE, hushMsOf, isFanShot, isPierceSkill, isPinShot, isStarSkill, isTripleArrow, headingFromTo, nailOf, starfall, starfallMarks, stormWall, sureCritOf, chargeDazeMsOf, dazeMsOf, guardOf, heldSwing, isDodgeSkill, isGuardSkill, isHeldSwing, isLungeStab, isRushSkill, isTeleportSkill, jobSplashShare, RUSH_GRACE_MS, shadowStepOf, smokeMsOf } from "./plainsJobs";
+import { stabCritOf, barbOf, castAs, castPace, CHARGE_BOSS_DAZE, isBackstab, isBladeRing, isDaggerFan, isPrimeSkill, smokeScreenOf, hushMsOf, isFanShot, isPierceSkill, isPinShot, isStarSkill, isTripleArrow, headingFromTo, nailOf, starfall, starfallMarks, stormWall, sureCritOf, chargeDazeMsOf, dazeMsOf, guardOf, heldSwing, isDodgeSkill, isGuardSkill, isHeldSwing, isLungeStab, isRushSkill, isTeleportSkill, jobSplashShare, RUSH_GRACE_MS, shadowStepOf, smokeMsOf } from "./plainsJobs";
 import { GROUND_AIM_DEAD_ZONE, groundAimOf, groundAimSpot } from "./plainsGroundAim";
 import { BEAM, beamShare, damageCut, GALE, galeShare, isUltimateId, METER_FILL_SECONDS, meterAfter, meterFull, RAGE, ULTIMATES, ultimateLastsMs, VEIL, type UltimateId } from "./plainsUltimates";
 import { afterDrinking, DRINK_GAP_MS, POTIONS, potionsOf, type PotionId, type Potions } from "./plainsPotions";
@@ -487,16 +487,17 @@ export const monsterExp = (level: number) =>
  * "Monster HP"). PR 2 counted the top rank's 10% alone ("Phased": the best build with it over the same build without),
  * 1.11 once every skill a class has is at rank 5; each layer-3 and fourth-skill PR raises it for its class. PR 3 adds the
  * Mage's layer 3 (about 14% for the Mage at Lv. 75, so a quarter of that on the average): 1.15 from Lv. 47. PR 4 adds the
- * Archer's (about 11.5% for the Archer at Lv. 75): 1.19 from Lv. 52.
+ * Archer's (about 11.5% for the Archer at Lv. 75): 1.19 from Lv. 52. PR 5 adds the Rogue's (about 15% for the Rogue at
+ * Lv. 75): 1.23 from Lv. 52.
  * It never goes over the plan's curve for all ten PRs ("no PR leaves monsters ahead of the skills"): from Lv. 12 to 17
  * the top rank's 10% would, so there it is that curve, rounded down (1.05 at Lv. 16, the lobster's 1,141).
  * `shared/plainsTreePower.test.ts` works it out again from the skill table and the plan, and fails when either changes.
  */
 const TREE_POWER_FROM = 10;
 const TREE_POWER: readonly number[] = [
-  1, 1, 1.01, 1.02, 1.03, 1.04, 1.05, 1.07, 1.09, 1.09, 1.1, 1.1, 1.1, 1.1, 1.1,
-  1.11, 1.11, 1.11, 1.11, 1.12, 1.13, 1.13, 1.13, 1.13, 1.14, 1.14, 1.14, 1.15, 1.15, 1.16,
-  1.16, 1.16, 1.16, 1.16, 1.17, 1.17, 1.17, 1.17, 1.18, 1.18, 1.18, 1.18, 1.19,
+  1, 1, 1.01, 1.02, 1.03, 1.04, 1.05, 1.07, 1.09, 1.1, 1.11, 1.11, 1.11, 1.11, 1.11,
+  1.11, 1.11, 1.11, 1.12, 1.14, 1.15, 1.15, 1.16, 1.16, 1.17, 1.18, 1.18, 1.19, 1.19, 1.2,
+  1.2, 1.2, 1.2, 1.2, 1.21, 1.21, 1.21, 1.21, 1.22, 1.22, 1.22, 1.22, 1.23,
 ];
 export const treePower = (level: number) => (level < TREE_POWER_FROM ? 1 : TREE_POWER[Math.min(TREE_POWER.length - 1, Math.floor(level) - TREE_POWER_FROM)]);
 /**
@@ -2525,7 +2526,10 @@ export type Fighter = {
   /** Lifeward's ward: until when a hit that would fell this fighter leaves them at 1 HP and heals `heal` of their top HP instead, once. */
   ward?: { until: number; heal: number; /** The Mage who cast it: a save's heal is theirs. */ by: string } | null;
   /** Shadow Step: until when the Rogue's next stab is a sure critical hit, and what it adds to the critical multiplier. */
-  primed?: { until: number; bonus: number } | null;
+  /** `left`: how many stabs it still primes (Twin Shadows' two); one when not given. */
+  primed?: { until: number; bonus: number; left?: number } | null;
+  /** Smoke Screen's cloud, where the Rogue stepped from: every player in it is lost to the monsters chasing them until `until`. */
+  cloud?: Spot & { radius: number; until: number };
   chilledUntil?: number;
   /** Until when the Crystal Spider's lights out keeps their own light at DIMMED_SHARE of its reach. */
   dimmedUntil?: number;
@@ -2608,6 +2612,8 @@ export type Monster = {
   pinnedAt?: number;
   /** Nailing Shot: the Archer whose own hits on it do `more` more, until when. A boss too, though it is never pinned. */
   nailed?: { by: string; until: number; more: number };
+  /** Barbed Volley's barb, thrown by `by`: the next hit on it tears it out for `more` of their weapon hit (`tearBarb`). */
+  barb?: { by: string; prefix: string; more: number; until: number };
   /** Until when a Suppressing Fire arrow keeps it from starting a move. Never a boss. */
   hushedUntil?: number;
   /** Smoke Bomb: the fighter it lost, and until when. It chases them again then, or at once if they hit it. */
@@ -2664,7 +2670,7 @@ export const shellTakes = (m: Pick<Monster, "kind" | "x" | "z" | "heading" | "mo
 export const outOfReach = (m: Pick<Monster, "aloftSince">, at: number) => m.aloftSince !== undefined && m.aloftSince !== null && at >= m.aloftSince;
 
 export type FieldEvent =
-  | { kind: "hit"; monster: number; by: string; damage: number; x: number; z: number; at: number; skill?: CastSkill; left?: number; crit?: boolean; from?: Spot; /** Its shell took SHELL_TAKES of it (the crystal crab, the boulder bug curled up): drawn grey, with a small shield. */ shell?: true; /** How wide the burst around this hit is drawn (Fireball). */ burst?: number; /** Where this hit pushes its monster from, when that isn't the fighter: the middle of a burst. */ pushedFrom?: Spot; /** The spot this hit drags its monster toward, instead of knocking it back: the middle of a wormhole (Warp). */ pull?: Spot; /** A burn's tick (Pyroblast, Hallowed Ground): it neither stuns nor pushes its monster, so the phone plays no knockback for it. */ burn?: true; /** The sure crit of a skill that has one (Deadeye's third arrow): the phone draws its arrow gold, and a lucky crit plain. */ sure?: true }
+  | { kind: "hit"; monster: number; by: string; damage: number; x: number; z: number; at: number; skill?: CastSkill; left?: number; crit?: boolean; from?: Spot; /** Its shell took SHELL_TAKES of it (the crystal crab, the boulder bug curled up): drawn grey, with a small shield. */ shell?: true; /** How wide the burst around this hit is drawn (Fireball). */ burst?: number; /** Where this hit pushes its monster from, when that isn't the fighter: the middle of a burst. */ pushedFrom?: Spot; /** The spot this hit drags its monster toward, instead of knocking it back: the middle of a wormhole (Warp). */ pull?: Spot; /** A burn's tick (Pyroblast, Hallowed Ground): it neither stuns nor pushes its monster, so the phone plays no knockback for it. */ burn?: true; /** Barbed Volley's barb torn out (`tearBarb`): a red tear. */ torn?: true; /** Assassinate killed: it is ready again at once. */ again?: true; /** The sure crit of a skill that has one (Deadeye's third arrow): the phone draws its arrow gold, and a lucky crit plain. */ sure?: true }
   | { kind: "cast"; fighter: string; skill: CastSkill; at: number; x: number; z: number; heading: number; to?: Spot; target?: number | null; size?: number; lasts?: number; spot?: Spot }
   | { kind: "fizzle"; fighter: string; skill: CastSkill }
   | { kind: "heal"; fighter: string; by: string; healed: number; /** A healing spot's tick (The Outpost's bonfire), not a skill's. */ rest?: true; /** Lifeward's ward kept them from falling: `healed` counts the 1 HP they were left on. */ saved?: true }
@@ -2874,9 +2880,9 @@ export const castLasts = (skill: CastSkill) => (isUltimateId(skill) ? ULTIMATES[
 /** Skills aimed at one monster in reach, by the lock or the closest: the claws, the Fireball, and the Archer's shots and their upgrades. */
 const AIMED_SHOTS: readonly CastSkill[] = ["twinclaw", "tripleclaw", "fireball", "clawbarrage", "pyroblast", "doubleshot", "tripleshot", "piercingarrow", "rollshot", "pinningshot", "scattershot", "deadeye", "ballistabolt", "nailingshot", "suppressingfire"];
 /** The Mage's aimed skills, and Backstab: with no monster in reach there is nothing to cast at. */
-const NEEDS_TARGET: readonly CastSkill[] = ["twinclaw", "tripleclaw", "fireball", "clawbarrage", "pyroblast", "backstab"];
+const NEEDS_TARGET: readonly CastSkill[] = ["twinclaw", "tripleclaw", "fireball", "clawbarrage", "pyroblast", "backstab", "assassinate"];
 export const needsTarget = (skill: CastSkill) => NEEDS_TARGET.includes(skill);
-export const castRoots = (skill: CastSkill) => skill === "heavy" || NEEDS_TARGET.includes(skill) || skill === "doubleshot" || isTripleArrow(skill) || isPierceSkill(skill) || skill === "daggervolley" || isHeldSwing(skill) || skill === "galearrow";
+export const castRoots = (skill: CastSkill) => skill === "heavy" || NEEDS_TARGET.includes(skill) || skill === "doubleshot" || isTripleArrow(skill) || isPierceSkill(skill) || isDaggerFan(skill) || isHeldSwing(skill) || skill === "galearrow";
 const castHoldsFacing = (skill: CastSkill) => skill === "heavy" || skill === "pierce" || skill === "galearrow" || (isJobSkillId(skill) && !isBlinkSkill(skill) && !isDodgeSkill(skill) && !isGuardSkill(skill));
 const ultimateKnockback = (skill: UltimateId) => (skill === "galearrow" ? GALE.knockback : skill === "arcanebeam" ? BEAM.knockback : HIT_KNOCKBACK);
 export const castKnockback = (skill: CastSkill) => (isUltimateId(skill) ? ultimateKnockback(skill) : isJobSkillId(skill) ? (jobSkillRow(skill).knockback ?? HIT_KNOCKBACK) : skill === "pierce" ? PIERCE_KNOCKBACK : HEAVY_KNOCKBACK);
@@ -3069,7 +3075,7 @@ export const jobMotion = <M extends Targetable>(skill: JobSkillId, level: number
   const moveMs = row.moveMs ?? 0;
   const full = jobDistance(skill, level);
   if (isBlinkSkill(skill) || isDodgeSkill(skill)) return { heading: aimed, push: skillPush(aimed, full, moveMs), target: null, moveMs };
-  if (skill === "backstab") {
+  if (isBackstab(skill)) {
     const target = rangedTarget(now, from, monsters, jobReach(skill, level));
     return target ? { ...behind(from, target, aimed, moveMs), target, moveMs } : { heading: aimed, push: null, target: null, moveMs };
   }
@@ -3646,7 +3652,8 @@ const moveFighter = (f: Fighter, dt: number, map: PlainsMap, now: number) => {
     if (held === null && stick && push > STICK_DEAD_ZONE) f.heading = Math.atan2(stick.x, stick.z);
     return;
   }
-  const pace = walkPace(f, now);
+  // Cyclone's spin slows the walk to 60% while it lasts.
+  const pace = walkPace(f, now) * (f.cast !== null ? castPace(f.cast.skill) : 1);
   const walked = stick ? walkStep(f, stick, dt, map, f.job, pace) : null;
   if (stick && walked) {
     f.input.walkTo = null;
@@ -3803,7 +3810,7 @@ const rallyPack = (field: Field, leader: Monster, fighter: string) => {
   }
 };
 
-const strike = (field: Field, f: Fighter, target: Monster, struck: number, aimed: Push, events: FieldEvent[], skill?: CastSkill, crit = false, from?: Spot, seenAt = field.now - f.rewind, burn = false) => {
+const strike = (field: Field, f: Fighter, target: Monster, struck: number, aimed: Push, events: FieldEvent[], skill?: CastSkill, crit = false, from?: Spot, seenAt = field.now - f.rewind, burn = false, torn = false) => {
   const spec = MONSTERS[target.kind];
   const shell = shellTakes(target, from ?? f);
   // Nailed by this Archer: their own hits on it do more while it lasts, whatever the hit.
@@ -3849,8 +3856,12 @@ const strike = (field: Field, f: Fighter, target: Monster, struck: number, aimed
     delete target.hunting;
     if (starts) rallyPack(field, target, f.id);
   }
-  events.push({ kind: "hit", monster: target.id, by: f.id, damage, x: target.x, z: target.z, at: field.now, ...(skill ? { skill } : {}), left: Math.max(0, target.hp), ...(crit ? { crit: true } : {}), ...(armoured ? { shell: true } : {}), ...(from ? { from: { x: from.x, z: from.z } } : {}), ...(burn ? { burn: true as const } : {}) });
-  if (target.hp > 0) return dealt;
+  events.push({ kind: "hit", monster: target.id, by: f.id, damage, x: target.x, z: target.z, at: field.now, ...(skill ? { skill } : {}), left: Math.max(0, target.hp), ...(crit ? { crit: true } : {}), ...(armoured ? { shell: true } : {}), ...(from ? { from: { x: from.x, z: from.z } } : {}), ...(burn ? { burn: true as const } : {}), ...(torn ? { torn: true as const } : {}) });
+  if (target.hp > 0) {
+    // Any hit on a barbed monster, from anyone, tears Barbed Volley's barb out.
+    tearBarb(field, target, events);
+    return dealt;
+  }
   slay(field, target, f.id, push, events);
   return dealt;
 };
@@ -3975,8 +3986,8 @@ const landBasic = (field: Field, f: Fighter, job: Job, aimer: Spot & { heading: 
   for (const hit of targets) {
     if (!field.monsters.includes(hit.real)) continue;
     const { damage, crit } = primedStab(f, hit.real, basic.share, field.now) ?? weaponHit(f, hit.real, "sword", basic.share, field.now);
-    // The stab that lands spends the priming, primed or not by now.
-    if (f.primed) f.primed = null;
+    // The stab that lands spends the priming, primed or not by now; Twin Shadows' first of two leaves the second.
+    if (f.primed) f.primed = f.primed.left !== undefined && f.primed.left > 1 && field.now < f.primed.until ? { ...f.primed, left: f.primed.left - 1 } : null;
     struck.push(hit.real);
     dealt += strike(field, f, hit.real, damage, knockFor(aimer, hit, aimer.heading, knock, HIT_STOP_MS), events, undefined, crit, ranged ? aimer : undefined, field.now - rewind);
   }
@@ -4078,7 +4089,7 @@ const lightCrystalsInArea = (field: Field, f: Fighter, cast: Cast, skill: JobSki
   const crystals = PLAINS[field.map].cave?.crystals.map((crystal, id) => ({ id, x: crystal.x, z: crystal.z, bornAt: -Infinity, crystal }));
   if (!crystals) return;
   const lit =
-    skill === "fanofknives" || skill === "bladestorm" || skill === "novastep" || skill === "shockstep"
+    skill === "fanofknives" || isBladeRing(skill) || skill === "novastep" || skill === "shockstep"
       ? ringTargets(field.now, middle, crystals, jobRadius(skill, cast.level) + TREE_TRUNK)
       : skill === "whirlwind"
         ? ringTargets(field.now, middle, crystals, (cast.size ?? 0) + TREE_TRUNK)
@@ -4544,7 +4555,7 @@ const shieldAround = (field: Field, at: Spot, light: { radius: number; shield: n
  * stands.
  */
 const landBehindNow = <M extends Targetable>(field: Field, skill: JobSkillId, from: Spot, motion: JobMotion<M>): JobMotion<M> => {
-  if (skill !== "backstab" || !motion.target) return motion;
+  if (!isBackstab(skill) || !motion.target) return motion;
   const picked = motion.target;
   const live = field.monsters.find((m) => m.id === picked.id);
   return live ? { ...motion, ...behind(from, live, motion.heading + Math.PI, motion.moveMs) } : motion;
@@ -4580,10 +4591,19 @@ const beginJobCast = (field: Field, f: Fighter, ask: CastAsk, skill: JobSkillId,
     f.shoved = false;
   } else if (motion.push) f.push = motion.push;
   // Dodge's sidesteps, and Backstab for its stab: it lands touching the monster, which mustn't bump it off first.
-  if (isDodgeSkill(skill) || skill === "backstab") f.safe = { from: at, until: at + jobSafeMs(skill, level) };
-  if (skill === "shadowstep") {
-    const step = shadowStepOf(level);
-    f.primed = { until: at + step.ms, bonus: step.bonus };
+  if (isDodgeSkill(skill) || isBackstab(skill)) f.safe = { from: at, until: at + jobSafeMs(skill, level) };
+  if (isPrimeSkill(skill)) {
+    // Twin Shadows primes its two stabs: each that lands spends one (`primedStab`).
+    const step = shadowStepOf(level, skill);
+    f.primed = { until: at + step.ms, bonus: step.bonus, ...(step.stabs > 1 ? { left: step.stabs } : {}) };
+  }
+  if (skill === "smokescreen") {
+    // A cloud that stays where the Rogue stepped from: every player in it is lost to the monsters chasing them (`hideInSmoke`).
+    const cloud = smokeScreenOf(level);
+    f.cloud = { x: from.x, z: from.z, radius: cloud.radius, until: at + cloud.ms };
+    hideInSmoke(field);
+    events.push(castEvent(f, cast, from, { ...to, spot: from, size: cloud.radius, lasts: cloud.ms }));
+    return true;
   }
   if (skill === "smokebomb") {
     const lostMs = smokeMsOf(level);
@@ -4687,9 +4707,9 @@ const beginJobCast = (field: Field, f: Fighter, ask: CastAsk, skill: JobSkillId,
     trampleThrough(field, f, events);
     return true;
   }
-  if (skill === "daggervolley") cast.spot = { ...from };
-  // Blade Storm's spin and Dagger Volley's throw are drawn for as long as their cast lasts.
-  const size = skill === "fanofknives" ? { size: jobRadius(skill, level) } : skill === "bladestorm" ? { size: jobRadius(skill, level), lasts: row.lastsMs } : skill === "daggervolley" ? { size: jobReach(skill, level), lasts: row.lastsMs } : {};
+  if (isDaggerFan(skill)) cast.spot = { ...from };
+  // Blade Storm's (and Cyclone's) spin and Dagger Volley's throw are drawn for as long as their cast lasts.
+  const size = skill === "fanofknives" ? { size: jobRadius(skill, level) } : isBladeRing(skill) ? { size: jobRadius(skill, level), lasts: row.lastsMs } : isDaggerFan(skill) ? { size: jobReach(skill, level), lasts: row.lastsMs } : {};
   events.push(castEvent(f, cast, from, { ...to, ...size, ...(motion.target || isLungeStab(skill) || isRushSkill(skill) || isRollSkill(skill) ? { target: motion.target?.id ?? null } : {}) }));
   if (isLungeStab(skill) || isRushSkill(skill)) {
     cast.moveMs = motion.moveMs;
@@ -4839,8 +4859,58 @@ const landDaggerVolley = (field: Field, f: Fighter, cast: Cast, skill: JobSkillI
     const { damage, crit } = weaponHit(f, hit.real, prefix, jobDamageShare(skill, cast.level), field.now);
     struck.push(hit.real);
     strike(field, f, hit.real, damage, knockFor(origin, hit, cast.heading, castKnockback(skill), HIT_STOP_MS), events, skill, crit, undefined, field.now - ledRewind(f));
+    // Barbed Volley leaves its barb in what it hit and lives through it, after its own hit, so that hit doesn't tear it.
+    if (skill === "barbedvolley" && field.monsters.includes(hit.real)) {
+      const barb = barbOf(cast.level);
+      hit.real.barb = { by: f.id, prefix, more: barb.more, until: field.now + barb.ms };
+    }
   }
   followHits(field, f, struck);
+};
+
+/**
+ * Barbed Volley's barb: the next hit on its monster, from anyone, tears it out for `more` of a weapon hit of the Rogue
+ * who threw it, credited to them. Torn, it only hurts: no stun, no push, as a burn's tick. A barb outstays its 5 s unused.
+ */
+const tearBarb = (field: Field, target: Monster, events: FieldEvent[]) => {
+  const barb = target.barb;
+  if (!barb) return;
+  delete target.barb;
+  const thrower = field.fighters[barb.by];
+  if (field.now >= barb.until || !thrower || thrower.dead || !field.monsters.includes(target) || target.hp <= 0) return;
+  const { damage, crit } = weaponHit(thrower, target, barb.prefix, barb.more, field.now);
+  strike(field, thrower, target, damage, { x: 0, z: 0, speed: 0, left: 0, wait: HIT_STOP_MS }, events, "barbedvolley", crit, undefined, field.now, true, true);
+};
+
+/** Assassinate killed its target: it is ready again at once, and the hit tells the Rogue's phone so (`again`). */
+const readyAgain = (f: Fighter, skill: JobSkillId, target: Monster, events: FieldEvent[]) => {
+  f.readyAt[skill] = 0;
+  const landed = events.findLast((event) => event.kind === "hit" && event.monster === target.id && event.by === f.id);
+  if (landed?.kind === "hit") landed.again = true;
+};
+
+/** How long after a player steps out of Smoke Screen's cloud the monsters it hid them from take up the chase again, in ms. */
+const SMOKE_LINGER_MS = 500;
+/**
+ * Smoke Screen: while its cloud stays, every player in it is lost to the monsters chasing them (never a boss), as
+ * Smoke Bomb's Rogue is, until SMOKE_LINGER_MS after they step out of it or it clears.
+ */
+const hideInSmoke = (field: Field) => {
+  const clouds = Object.values(field.fighters).flatMap((owner) => {
+    if (!owner.cloud) return [];
+    if (field.now >= owner.cloud.until) {
+      delete owner.cloud;
+      return [];
+    }
+    return [owner.cloud];
+  });
+  if (clouds.length === 0) return;
+  for (const p of Object.values(field.fighters)) {
+    if (p.dead || p.away || !clouds.some((cloud) => Math.hypot(p.x - cloud.x, p.z - cloud.z) <= cloud.radius)) continue;
+    const until = field.now + SMOKE_LINGER_MS;
+    loseChasers(field, p, until);
+    for (const m of field.monsters) if (m.lost?.fighter === p.id && m.lost.until < until) m.lost.until = until;
+  }
 };
 
 /**
@@ -4951,7 +5021,7 @@ const turnOnMe = (field: Field, f: Fighter, at: Spot, radius: number, until: num
   }
 };
 
-const followUpTarget = (field: Field, f: Fighter, cast: Cast, skill: "twinclaw" | "tripleclaw" | "fireball" | "clawbarrage" | "pyroblast" | "doubleshot" | "tripleshot" | "deadeye" | "twinstab" | "triplestab"): Monster | undefined => {
+const followUpTarget = (field: Field, f: Fighter, cast: Cast, skill: "twinclaw" | "tripleclaw" | "fireball" | "clawbarrage" | "pyroblast" | "doubleshot" | "tripleshot" | "deadeye" | "twinstab" | "triplestab" | "flurry"): Monster | undefined => {
   if (cast.target === undefined || cast.target === null) return undefined;
   const seen = seenBy(field, f, ledRewind(f)).filter((m) => m.id !== cast.target);
   const stab = isLungeStab(skill);
@@ -5003,28 +5073,29 @@ const landJobHit = (field: Field, f: Fighter, cast: Cast, n: number, events: Fie
     landScatterShot(field, f, cast, skill, prefix, events);
     return;
   }
-  if (skill === "daggervolley") {
+  if (isDaggerFan(skill)) {
     landDaggerVolley(field, f, cast, skill, prefix, events);
     return;
   }
-  if (skill === "twinclaw" || skill === "tripleclaw" || skill === "fireball" || skill === "clawbarrage" || skill === "pyroblast" || skill === "doubleshot" || isTripleArrow(skill) || skill === "rollshot" || isPinShot(skill) || isLungeStab(skill) || skill === "backstab") {
+  if (skill === "twinclaw" || skill === "tripleclaw" || skill === "fireball" || skill === "clawbarrage" || skill === "pyroblast" || skill === "doubleshot" || isTripleArrow(skill) || skill === "rollshot" || isPinShot(skill) || isLungeStab(skill) || isBackstab(skill)) {
     const arrow = skill === "doubleshot" || isTripleArrow(skill) || skill === "rollshot" || isPinShot(skill);
     if (arrow && (cast.target ?? null) === null) {
       landLineShot(field, f, cast, skill, prefix, events);
       return;
     }
-    const target = field.monsters.find((m) => m.id === cast.target && !unreachable(m, field.now)) ?? (skill === "rollshot" || isPinShot(skill) || skill === "backstab" ? undefined : followUpTarget(field, f, cast, skill));
-    const stab = isLungeStab(skill) || skill === "backstab";
+    const target = field.monsters.find((m) => m.id === cast.target && !unreachable(m, field.now)) ?? (skill === "rollshot" || isPinShot(skill) || isBackstab(skill) ? undefined : followUpTarget(field, f, cast, skill));
+    const stab = isLungeStab(skill) || isBackstab(skill);
     const reach = stab ? TWIN_STAB_REACH : jobReach(skill, cast.level) + RANGED_SLACK;
     const from = isLungeStab(skill) ? pushEnd(f, f.push, field.map) : f;
     if (!target || spawning(field, target) || Math.hypot(target.x - from.x, target.z - from.z) > reach) return;
-    const { damage, crit } = weaponHit(f, target, prefix, jobDamageShare(skill, cast.level), field.now, skill === "backstab" ? backstabCritOf(cast.level) : sureCritAt(skill, prefix));
+    const { damage, crit } = weaponHit(f, target, prefix, jobDamageShare(skill, cast.level), field.now, isBackstab(skill) ? stabCritOf(skill, cast.level) : sureCritAt(skill, prefix));
     const burstAt = { x: target.x, z: target.z };
     // Where the caster saw every monster, read before the hit moves the target.
     const burstSeen = skill === "fireball" || skill === "pyroblast" ? seenBy(field, f, ledRewind(f)) : [];
     pin(field, cast, target);
     strike(field, f, target, damage, knockFor(f, target, cast.heading, knock, HIT_STOP_MS), events, skill, crit, stab ? undefined : f, field.now - ledRewind(f));
     markSure(events, target, skill, prefix);
+    if (skill === "assassinate" && target.hp <= 0) readyAgain(f, skill, target, events);
     nail(field, f, cast, target);
     if (skill === "fireball" || skill === "pyroblast") {
       const landed = events.findLast((event) => event.kind === "hit" && event.monster === target.id);
@@ -5048,7 +5119,7 @@ const landJobHit = (field: Field, f: Fighter, cast: Cast, n: number, events: Fie
     return;
   }
   const hits =
-    skill === "fanofknives" || skill === "bladestorm" || skill === "novastep" || skill === "shockstep"
+    skill === "fanofknives" || isBladeRing(skill) || skill === "novastep" || skill === "shockstep"
       ? ringTargets(field.now, middle, seen, jobRadius(skill, cast.level))
       : skill === "whirlwind"
         ? ringTargets(field.now, middle, seen, cast.size ?? 0)
@@ -6514,6 +6585,7 @@ const tick = (field: Field, dt: number, events: FieldEvent[]) => {
     swing(field, f, events);
     drink(field, f, events);
   }
+  hideInSmoke(field);
   for (const m of field.monsters) moveMonster(field, m, dt, events);
   // Trains after touches: a monster's bump in the same step would otherwise take the place of the train's throw and
   // leave you in the lane (CodeRabbit on #967).

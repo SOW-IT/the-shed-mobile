@@ -78,7 +78,7 @@ describe("the tree's power", () => {
     expect(at75).toEqual({ mage: [2.35, 2.09], archer: [2.62, 2.27], rogue: [2.77, 2.57], warrior: [2.41, 2.2] });
   });
 
-  test("PRs 2 to 4: at every level the table is the best build with the top rank's 10% and the Mage's and the Archer's layer 3 over the best of the tree before any, held to the plan's final curve", () => {
+  test("PRs 2 to 5: at every level the table is the best build with the top rank's 10% and the Mage's, the Archer's and the Rogue's layer 3 over the best of the tree before any, held to the plan's final curve", () => {
     for (let level = 1; level <= HIGHEST; level++) {
       const points = jobPoints(level);
       const power = points === 0 ? 1 : averageOver((job) => bestDps(job, points, JOB_SKILL_MAX) / bestDps(job, points, JOB_SKILL_MAX, WITHOUT_TOP_BONUS, false));
@@ -99,12 +99,19 @@ describe("the tree's power", () => {
     expect(Math.round(before * 100) / 100).toBe(1.11);
   });
 
-  test("the Archer's layer 3 (PR 4) adds about 11.5% for the Archer at Lv. 75, so 1.15 there goes to 1.19; the Rogue and the Warrior have none yet", () => {
+  test("the Archer's layer 3 (PR 4) adds about 11.5% for the Archer at Lv. 75", () => {
     const points = jobPoints(75);
     const archerGain = bestDps("archer", points, JOB_SKILL_MAX) / bestDps("archer", points, JOB_SKILL_MAX, undefined, false);
     expect(Math.round(archerGain * 1000) / 1000).toBe(1.115);
-    for (const job of ["rogue", "warrior"] as const) expect(bestDps(job, points, JOB_SKILL_MAX), job).toBe(bestDps(job, points, JOB_SKILL_MAX, undefined, false));
-    expect(treePower(75)).toBe(1.19);
+  });
+
+  test("the Rogue's layer 3 (PR 5) adds about 15% for the Rogue at Lv. 75 (the plan's 2.78 to 3.17 is 14%), so 1.19 there goes to 1.23; the Warrior has none yet", () => {
+    const points = jobPoints(75);
+    const rogueGain = bestDps("rogue", points, JOB_SKILL_MAX) / bestDps("rogue", points, JOB_SKILL_MAX, undefined, false);
+    expect(Math.round(rogueGain * 1000) / 1000).toBe(1.15);
+    expect(Math.round(bestDps("rogue", points, JOB_SKILL_MAX) * 100) / 100).toBe(3.19);
+    expect(bestDps("warrior", points, JOB_SKILL_MAX)).toBe(bestDps("warrior", points, JOB_SKILL_MAX, undefined, false));
+    expect(treePower(75)).toBe(1.23);
   });
 
   // The plan's section 7 asks each build PR to keep every class's best full build within 15% of the strongest after PR 1
@@ -116,15 +123,16 @@ describe("the tree's power", () => {
       const strongest = Math.max(...JOB_IDS.map((job) => bestDps(job, points, JOB_SKILL_MAX, undefined, false)));
       for (const job of JOB_IDS) expect(bestDps(job, points, JOB_SKILL_MAX) / strongest, `${job} at Lv. ${level}`).toBeLessThanOrEqual(1.15);
     }
-    // At Lv. 75 the Mage's 2.69 is 3% under the Rogue's 2.77, the strongest without; the Archer's 2.93 is 6% over it, and
-    // stays the strongest until the Rogue's layer 3 (PR 5). The Mage passes the Warrior, who has none yet.
+    // At Lv. 75 the Rogue's 3.19 with its layer 3 is the strongest, 15% (just under) past its own 2.77 without, the
+    // strongest without any. The Archer's 2.93 is 8% under it and the Mage's 2.69 16%. Its Flurry and Barbed Volley
+    // together are what reach the edge, from Lv. 37: the barb's +120% (before the top rank's 10%) is +115% to stay under.
     const points = jobPoints(75);
-    const mage = bestDps("mage", points, JOB_SKILL_MAX);
-    expect(Math.round(mage * 100) / 100).toBe(2.69);
-    expect(mage).toBeLessThan(bestDps("rogue", points, JOB_SKILL_MAX));
-    const archer = bestDps("archer", points, JOB_SKILL_MAX);
-    expect(Math.round(archer * 100) / 100).toBe(2.93);
-    expect(Math.round((archer / bestDps("rogue", points, JOB_SKILL_MAX)) * 100) / 100).toBe(1.06);
+    const rogue = bestDps("rogue", points, JOB_SKILL_MAX);
+    const strongestWithout = Math.max(...JOB_IDS.map((job) => bestDps(job, points, JOB_SKILL_MAX, undefined, false)));
+    expect(strongestWithout).toBe(bestDps("rogue", points, JOB_SKILL_MAX, undefined, false));
+    expect(Math.round((rogue / strongestWithout) * 1000) / 1000).toBe(1.15);
+    expect(Math.round(bestDps("mage", points, JOB_SKILL_MAX) * 100) / 100).toBe(2.69);
+    expect(Math.round(bestDps("archer", points, JOB_SKILL_MAX) * 100) / 100).toBe(2.93);
   });
 
   test("the plan's curve goes through its own figures, and the cap bites only where the top rank's 10% runs ahead", () => {
