@@ -8,7 +8,7 @@ import { useSignedOut } from "@/hooks/useSignedOut";
 import { backOr } from "@/lib/goBack";
 import { GUESS_DECKS } from "@/lib/games/guessDecks";
 import { currentAddedDecks, currentMyDecks, setAddedDecks, setMyDecks, useAddedDecks, useMyDecks } from "@/lib/games/guessDeckStore";
-import { addedDeckId, canMakeDeck, copyOf, isMyDeckId, type MyDeck, newMyDeckId, publicIdOf, sortedWords, wordCountLabel } from "@/lib/games/guessLibrary";
+import { addedDeckId, canAddDeck, canMakeDeck, copyOf, isMyDeckId, type MyDeck, newMyDeckId, publicIdOf, sortedWords, wordCountLabel } from "@/lib/games/guessLibrary";
 import { fonts, typography, useAppTheme } from "@/theme";
 import { api } from "../../../convex/_generated/api";
 import type { Id } from "../../../convex/_generated/dataModel";
@@ -103,9 +103,9 @@ const ActionButton = ({
 
 const statusNote = (deck: MyDeck): string | null => {
   if (!deck.publicId) return null;
-  if (deck.status === "hidden") return "Hidden after reports: nobody else sees it until an admin has looked.";
+  if (deck.status === "hidden") return "Hidden: nobody else sees it until an admin has looked, after reports or because a deck like it was taken down.";
   if (deck.status === "takenDown") return "An admin took this deck down. Only you see it, and you can still play it.";
-  return "Public: everyone signed in can see this deck and add it.";
+  return "Public: anyone can see this deck and add it, signed in or not.";
 };
 
 const MyDeckPage = ({ id }: { id: string }) => {
@@ -140,8 +140,8 @@ const MyDeckPage = ({ id }: { id: string }) => {
     }
     setBusy(true);
     try {
-      await update({ id: next.publicId as Id<"guessDecks">, name: next.name, words: next.words });
-      replace(next);
+      const editedAt = await update({ id: next.publicId as Id<"guessDecks">, name: next.name, words: next.words });
+      replace({ ...next, editedAt });
       return true;
     } catch (e) {
       setError(errorMessage(e));
@@ -188,8 +188,8 @@ const MyDeckPage = ({ id }: { id: string }) => {
     setError(null);
     setBusy(true);
     try {
-      const publicId = await publish({ name: deck.name, words: deck.words });
-      replace({ ...deck, publicId, status: "public" });
+      const shared = await publish({ name: deck.name, words: deck.words });
+      replace({ ...deck, publicId: shared.id, status: shared.status });
     } catch (e) {
       setError(errorMessage(e));
     } finally {
@@ -279,7 +279,7 @@ const MyDeckPage = ({ id }: { id: string }) => {
             <>
               <ActionButton title="Make public" onPress={() => void makePublic()} disabled={busy || deck.words.length < PUBLISH_MIN} testID="guess-deck-publish" />
               <Text style={[typography.caption, { color: t.muted }]}>
-                Everyone signed in could see it and add it, with your name on it. A public deck needs at least {PUBLISH_MIN} words.
+                Anyone could see it and add it, even without signing in, with your name on it. A public deck needs at least {PUBLISH_MIN} words.
               </Text>
             </>
           ) : null}
@@ -355,7 +355,17 @@ const SharedDeckPage = ({ publicId }: { publicId: string }) => {
   const toggleAdded = () => {
     const now = currentAddedDecks();
     if (kept) setAddedDecks(now.filter((deck) => deck.publicId !== publicId));
-    else setAddedDecks([...now, { id: addedDeckId(publicId), publicId, name, ownerName, words: [...words] }]);
+    else if (canAddDeck(now)) setAddedDecks([...now, { id: addedDeckId(publicId), publicId, name, ownerName, words: [...words], ...(live ? { editedAt: live.editedAt } : {}) }]);
+  };
+
+  // Your own public deck, shared from another phone or the web: kept here from now on, to change or make private.
+  const linked = mine.find((deck) => deck.publicId === publicId);
+  const takeOver = () => {
+    if (!live) return;
+    const now = currentMyDecks();
+    const deck = { ...copyOf(name, words, now, newMyDeckId()), publicId, status: live.status, editedAt: live.editedAt };
+    setMyDecks([...now, deck]);
+    router.replace({ pathname: "/games/guess-words/[deck]", params: { deck: deck.id } });
   };
 
   const copy = () => {
@@ -378,7 +388,10 @@ const SharedDeckPage = ({ publicId }: { publicId: string }) => {
         <ErrorBanner message={error} />
         {done ? <InfoBanner message={done} /> : null}
         {gone ? <InfoBanner message="This deck isn't shared any more. You can still keep a copy of its words." /> : null}
-        {status === "hidden" ? <InfoBanner message="Hidden after reports, until an admin has looked." /> : null}
+        {status === "hidden" ? (
+          <InfoBanner message={live?.held ? "Waiting for an admin: shared again by someone with a deck like it taken down." : "Hidden after reports, until an admin has looked."} />
+        ) : null}
+        {live?.ownerLeft ? <InfoBanner message="Its owner made this deck private: it can't go back up." /> : null}
         {status === "takenDown" ? <InfoBanner message="An admin took this deck down." /> : null}
         {viewer?.isAdmin && (live?.reasons ?? []).length > 0 ? (
           <View style={[styles.reasons, { backgroundColor: t.card, borderColor: t.border }]}>
@@ -393,7 +406,17 @@ const SharedDeckPage = ({ publicId }: { publicId: string }) => {
         ) : null}
 
         <View style={styles.list}>
-          {!gone && status === "public" && !live?.mine ? (
+          {live?.mine ? (
+            <>
+              <Text style={[typography.body, { color: t.muted }]}>This is your public deck.</Text>
+              {linked ? (
+                <ActionButton title="Open it to change it" tone="primary" onPress={() => router.replace({ pathname: "/games/guess-words/[deck]", params: { deck: linked.id } })} testID="guess-deck-open-mine" />
+              ) : canMakeDeck(mine) ? (
+                <ActionButton title="Keep it on this phone to change it" tone="primary" onPress={takeOver} testID="guess-deck-take-over" />
+              ) : null}
+            </>
+          ) : null}
+          {!gone && status === "public" && !live?.mine && (kept || canAddDeck(added)) ? (
             <ActionButton title={kept ? "Remove from my decks" : "Add to my decks"} tone={kept ? "plain" : "primary"} onPress={toggleAdded} testID="guess-deck-toggle-added" />
           ) : null}
           {gone && kept ? <ActionButton title="Remove from my decks" onPress={toggleAdded} testID="guess-deck-toggle-added" /> : null}
@@ -412,7 +435,15 @@ const SharedDeckPage = ({ publicId }: { publicId: string }) => {
               testID="guess-deck-take-down"
             />
           ) : null}
-          {viewer?.isAdmin && live && status !== "public" ? (
+          {viewer?.isAdmin && live && status === "public" && live.reportCount > 0 ? (
+            <ActionButton
+              title={`Clear ${live.reportCount === 1 ? "the report" : `the ${live.reportCount} reports`}`}
+              onPress={() => void run(() => restore({ id: publicId as Id<"guessDecks"> }), "Reports cleared.")}
+              disabled={busy}
+              testID="guess-deck-clear-reports"
+            />
+          ) : null}
+          {viewer?.isAdmin && live && status !== "public" && !live.ownerLeft ? (
             <ActionButton
               title="Put it back"
               onPress={() => void run(() => restore({ id: publicId as Id<"guessDecks"> }), "Back up for everyone, its reports cleared.")}

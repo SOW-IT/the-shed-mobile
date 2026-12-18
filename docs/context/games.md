@@ -98,7 +98,9 @@ _Avoid_: word list, dictionary
 A deck someone made on their phone: kept there, private, and playable once it
 has 5 words. A Leader can make theirs a **public deck**, which everyone sees in
 the word library, signed in or not ("Shared by" its owner), and can add to
-their setup or copy as a deck of their own. Anyone signed in can report one. Two reports hide a public deck
+their setup or copy as a deck of their own. Anyone signed in can report one.
+A take-down sticks: made private, a taken-down deck stays for admins, and a
+deck like it shared again waits for an admin. Two reports hide a public deck
 until an admin takes it down or puts it back.
 _Avoid_: custom deck, category (in copy)
 

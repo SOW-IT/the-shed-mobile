@@ -2,11 +2,13 @@ import { describe, expect, test } from "vitest";
 import { PUBLIC_DECKS_MAX, PUBLISH_MIN } from "../shared/guessWords";
 import { api } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
-import { ADMIN, asUser, campusSetup, LEADER, STAFF, type T } from "../test/convexFixture";
+import { alike } from "./guessDecks";
+import { ADMIN, asUser, type Caller, campusSetup, LEADER, STAFF, type T, YEAR } from "../test/convexFixture";
 
 const GUEST = "guest@example.com";
 const OTHER = "other@example.com";
 const WORDS = ["Tent", "Campfire", "Canoe", "Marshmallow", "Torch song", "Sleeping bag", "Billy can", "Bush walk", "Night sky", "Flying fox"];
+const OTHER_WORDS = ["Bus stop", "Lecture", "Library", "Group chat", "Coffee cart", "Exam week", "Lab coat", "Orientation", "Uni bar", "Tutorial"];
 
 const setup = async () => {
   const t = await campusSetup();
@@ -26,6 +28,11 @@ const rows = (t: T, id: Id<"guessDecks">) =>
       .collect(),
   }));
 
+const hideByReports = async (one: Caller, two: Caller, id: Id<"guessDecks">) => {
+  await one.mutation(api.guessDecks.report, { id, reason: "Rude word" });
+  await two.mutation(api.guessDecks.report, { id, reason: "Not for church" });
+};
+
 describe("Guess! public decks", () => {
   test("Leaders publish; Guests and signed-out phones can't, but everyone sees public decks", async () => {
     const { t, staff, leader, guest } = await setup();
@@ -36,22 +43,30 @@ describe("Guess! public decks", () => {
     await expect(t.mutation(api.guessDecks.publish, { name: "Camp", words: WORDS })).rejects.toThrow("Sign in");
     await expect(guest.mutation(api.guessDecks.publish, { name: "Camp", words: WORDS })).rejects.toThrow("Only Staff and campus leaders");
 
-    const id = await staff.mutation(api.guessDecks.publish, { name: "  Camp  ", words: WORDS.map((w) => ` ${w} `) });
-    await leader.mutation(api.guessDecks.publish, { name: "Uni life", words: WORDS });
+    const { id, status } = await staff.mutation(api.guessDecks.publish, { name: "  Camp  ", words: WORDS.map((w) => ` ${w} `) });
+    expect(status).toBe("public");
+    await leader.mutation(api.guessDecks.publish, { name: "Uni life", words: OTHER_WORDS });
     expect((await t.query(api.guessDecks.listShared, {})).map((d) => [d.name, d.mine])).toEqual([
       ["Uni life", false],
       ["Camp", false],
     ]);
-    expect((await guest.query(api.guessDecks.listShared, {})).map((d) => [d.name, d.wordCount, d.mine])).toEqual([
-      ["Uni life", 10, false],
-      ["Camp", 10, false],
+    expect((await guest.query(api.guessDecks.listShared, {})).map((d) => [d.name, d.wordCount])).toEqual([
+      ["Uni life", 10],
+      ["Camp", 10],
     ]);
     expect((await staff.query(api.guessDecks.listShared, {})).find((d) => d.id === id)?.mine).toBe(true);
-    const seen = await guest.query(api.guessDecks.deck, { id });
-    expect(seen).toMatchObject({ name: "Camp", words: WORDS, status: "public", mine: false, reported: false, reasons: [] });
-    expect(seen?.ownerName).toBeTruthy();
+    expect(await guest.query(api.guessDecks.deck, { id })).toMatchObject({ name: "Camp", words: WORDS, status: "public", mine: false, reported: false, reasons: [], reportCount: 0 });
     expect(await t.query(api.guessDecks.deck, { id })).toMatchObject({ name: "Camp", words: WORDS, mine: false, reported: false });
     expect(await guest.query(api.guessDecks.deck, { id: "not-an-id" })).toBeNull();
+  });
+
+  test("a public read never carries an email: an owner with no name on file is A Leader", async () => {
+    const { t, staff } = await setup();
+    const { id } = await staff.mutation(api.guessDecks.publish, { name: "Camp", words: WORDS });
+    expect((await t.query(api.guessDecks.deck, { id }))?.ownerName).toBe("A Leader");
+    await t.run((ctx) => ctx.db.insert("directoryUsers", { email: STAFF, name: "Sam Staff" }));
+    const named = await staff.mutation(api.guessDecks.publish, { name: "Uni", words: OTHER_WORDS });
+    expect((await t.query(api.guessDecks.listShared, {})).find((d) => d.id === named.id)?.ownerName).toBe("Sam Staff");
   });
 
   test("a public deck keeps the limits", async () => {
@@ -63,16 +78,17 @@ describe("Guess! public decks", () => {
     await expect(staff.mutation(api.guessDecks.publish, { name: "One more", words: WORDS })).rejects.toThrow(`up to ${PUBLIC_DECKS_MAX}`);
   });
 
-  test("only the owner changes or unpublishes it; a phone hears when it's gone", async () => {
+  test("only the owner, while still a Leader, changes it; the owner sees it from any device", async () => {
     const { t, staff, guest } = await setup();
-    const id = await staff.mutation(api.guessDecks.publish, { name: "Camp", words: WORDS });
+    const { id } = await staff.mutation(api.guessDecks.publish, { name: "Camp", words: WORDS });
+    expect(await staff.query(api.guessDecks.mine, {})).toEqual([{ id, name: "Camp", wordCount: 10, status: "public" }]);
+    expect(await guest.query(api.guessDecks.mine, {})).toEqual([]);
+    expect(await t.query(api.guessDecks.mine, {})).toEqual([]);
+    expect((await staff.query(api.guessDecks.deck, { id }))?.mine).toBe(true);
+
     await expect(guest.mutation(api.guessDecks.update, { id, name: "Mine now", words: WORDS })).rejects.toThrow("Only the person who shared");
-    await staff.mutation(api.guessDecks.update, { id, name: "Camp out", words: [...WORDS, "Billy tea"] });
-    expect(await guest.query(api.guessDecks.decksByIds, { ids: [id, "nonsense"] })).toEqual([
-      { id, live: true, name: "Camp out", ownerName: STAFF, status: "public", words: [...WORDS, "Billy tea"] },
-      { id: "nonsense", live: false },
-    ]);
-    expect((await t.query(api.guessDecks.decksByIds, { ids: [id] }))[0]).toMatchObject({ live: true, name: "Camp out" });
+    const editedAt = await staff.mutation(api.guessDecks.update, { id, name: "Camp out", words: [...WORDS, "Billy tea"] });
+    expect((await rows(t, id)).deck).toMatchObject({ name: "Camp out", wordCount: 11, editedAt });
 
     // A missing words row (never in practice) is written again on the next change.
     await t.run(async (ctx) => {
@@ -85,17 +101,50 @@ describe("Guess! public decks", () => {
     await staff.mutation(api.guessDecks.update, { id, name: "Camp out", words: WORDS });
     expect((await rows(t, id)).words?.words).toEqual(WORDS);
 
-    await guest.mutation(api.guessDecks.report, { id, reason: "Not sure about this one" });
-    await expect(guest.mutation(api.guessDecks.unpublish, { id })).rejects.toThrow("Only the person who shared");
+    // No longer a Leader: their deck stays up, but can't be changed, only made private.
+    await t.run(async (ctx) => {
+      const profile = await ctx.db
+        .query("staffProfiles")
+        .withIndex("by_email_and_year", (q) => q.eq("email", STAFF).eq("year", YEAR))
+        .unique();
+      if (profile) await ctx.db.delete("staffProfiles", profile._id);
+    });
+    await expect(staff.mutation(api.guessDecks.update, { id, name: "Camp", words: WORDS })).rejects.toThrow("Only Staff and campus leaders can change a public deck");
     await staff.mutation(api.guessDecks.unpublish, { id });
     expect(await rows(t, id)).toEqual({ deck: null, words: null, reports: [] });
-    expect(await guest.query(api.guessDecks.decksByIds, { ids: [id] })).toEqual([{ id, live: false }]);
     await expect(staff.mutation(api.guessDecks.unpublish, { id })).rejects.toThrow("isn't shared any more");
   });
 
-  test("two people's reports hide it until an admin takes it down or puts it back", async () => {
+  test("a phone hears what changed: words only when edited, hidden decks paused, gone ones gone", async () => {
+    const { t, staff, guest, other } = await setup();
+    const { id } = await staff.mutation(api.guessDecks.publish, { name: "Camp", words: WORDS });
+    const editedAt = (await rows(t, id)).deck?.editedAt ?? 0;
+    expect(await guest.query(api.guessDecks.decksByIds, { decks: [{ id, editedAt: 0 }, { id: "nonsense", editedAt: 0 }] })).toEqual({
+      signedIn: true,
+      decks: [
+        { id, state: "live", mine: false, name: "Camp", ownerName: "A Leader", status: "public", editedAt, words: WORDS },
+        { id: "nonsense", state: "gone" },
+      ],
+    });
+    // Up to date: no words sent.
+    const upToDate = await t.query(api.guessDecks.decksByIds, { decks: [{ id, editedAt }] });
+    expect(upToDate.signedIn).toBe(false);
+    expect(upToDate.decks[0]).not.toHaveProperty("words");
+
+    await hideByReports(guest, other, id);
+    expect((await guest.query(api.guessDecks.decksByIds, { decks: [{ id, editedAt }] })).decks).toEqual([{ id, state: "paused" }]);
+    // Signed out, the owner's hidden deck looks paused, never gone.
+    expect((await t.query(api.guessDecks.decksByIds, { decks: [{ id, editedAt }] })).decks).toEqual([{ id, state: "paused" }]);
+    expect((await staff.query(api.guessDecks.decksByIds, { decks: [{ id, editedAt }] })).decks[0]).toMatchObject({ state: "live", mine: true, status: "hidden" });
+
+    // A phone asks about at most 100.
+    const many = Array.from({ length: 120 }, (_, i) => ({ id: `x${i}`, editedAt: 0 }));
+    expect((await guest.query(api.guessDecks.decksByIds, { decks: many })).decks).toHaveLength(100);
+  });
+
+  test("two people's reports hide it; admins see it, clear one report, take down or put back", async () => {
     const { t, staff, guest, other, admin, leader } = await setup();
-    const id = await staff.mutation(api.guessDecks.publish, { name: "Camp", words: WORDS });
+    const { id } = await staff.mutation(api.guessDecks.publish, { name: "Camp", words: WORDS });
     await expect(staff.mutation(api.guessDecks.report, { id, reason: "Mine" })).rejects.toThrow("your own deck");
     await expect(guest.mutation(api.guessDecks.report, { id, reason: "  " })).rejects.toThrow("Say what's wrong");
     await expect(guest.mutation(api.guessDecks.report, { id, reason: "x".repeat(201) })).rejects.toThrow("200");
@@ -105,47 +154,86 @@ describe("Guess! public decks", () => {
     await guest.mutation(api.guessDecks.report, { id, reason: "Again" });
     expect((await rows(t, id)).deck).toMatchObject({ status: "public", reportCount: 1 });
     expect((await guest.query(api.guessDecks.deck, { id }))?.reported).toBe(true);
-    expect(await leader.query(api.guessDecks.reported, {})).toEqual([]);
-    expect(await admin.query(api.guessDecks.reported, {})).toEqual([{ id, name: "Camp", ownerName: STAFF, wordCount: 10, reportCount: 1, hidden: false }]);
+    expect(await leader.query(api.guessDecks.forAdmins, {})).toEqual([]);
+    expect(await admin.query(api.guessDecks.forAdmins, {})).toEqual([
+      { id, name: "Camp", ownerName: "A Leader", wordCount: 10, reportCount: 1, status: "public", held: false, ownerLeft: false },
+    ]);
+    // One report, unfounded: an admin clears it and the deck stays up.
+    expect((await admin.query(api.guessDecks.deck, { id }))?.reportCount).toBe(1);
+    await admin.mutation(api.guessDecks.restore, { id });
+    expect(await rows(t, id)).toMatchObject({ deck: { status: "public", reportCount: 0 }, reports: [] });
+    expect(await admin.query(api.guessDecks.forAdmins, {})).toEqual([]);
 
-    await other.mutation(api.guessDecks.report, { id, reason: "Not for church" });
-    const hidden = await rows(t, id);
-    expect(hidden.deck?.status).toBe("hidden");
-    expect(hidden.words?.status).toBe("hidden");
+    await hideByReports(guest, other, id);
+    expect(await rows(t, id)).toMatchObject({ deck: { status: "hidden" }, words: { status: "hidden" } });
     expect(await guest.query(api.guessDecks.listShared, {})).toEqual([]);
     expect(await leader.query(api.guessDecks.deck, { id })).toBeNull();
     expect(await t.query(api.guessDecks.deck, { id })).toBeNull();
-    expect(await t.query(api.guessDecks.decksByIds, { ids: [id] })).toEqual([{ id, live: false }]);
     expect((await staff.query(api.guessDecks.deck, { id }))?.status).toBe("hidden");
     expect((await admin.query(api.guessDecks.deck, { id }))?.reasons.sort()).toEqual(["Not for church", "Rude word"]);
-    expect((await admin.query(api.guessDecks.viewer, {}))?.isAdmin).toBe(true);
 
     await expect(leader.mutation(api.guessDecks.takeDown, { id })).rejects.toThrow("Only admins");
     await expect(leader.mutation(api.guessDecks.restore, { id })).rejects.toThrow("Only admins");
-    await admin.mutation(api.guessDecks.restore, { id });
-    expect(await rows(t, id)).toMatchObject({ deck: { status: "public", reportCount: 0 }, words: { status: "public" }, reports: [] });
-    expect((await rows(t, id)).deck?.reportedAt).toBeUndefined();
-
     await admin.mutation(api.guessDecks.takeDown, { id });
     expect((await rows(t, id)).deck?.status).toBe("takenDown");
-    expect(await admin.query(api.guessDecks.reported, {})).toEqual([]);
-    expect((await staff.query(api.guessDecks.decksByIds, { ids: [id] }))[0]).toMatchObject({ live: true, status: "takenDown" });
+    // Taken down, it's still on the admins' list, so it can be put back.
+    expect((await admin.query(api.guessDecks.forAdmins, {})).map((d) => [d.id, d.status])).toEqual([[id, "takenDown"]]);
+    expect((await guest.query(api.guessDecks.decksByIds, { decks: [{ id, editedAt: 0 }] })).decks).toEqual([{ id, state: "gone" }]);
     await expect(guest.mutation(api.guessDecks.report, { id, reason: "Rude" })).rejects.toThrow("isn't shared any more");
     await expect(staff.mutation(api.guessDecks.update, { id, name: "Camp", words: WORDS })).rejects.toThrow("took this deck down");
+
+    await admin.mutation(api.guessDecks.restore, { id });
+    expect(await rows(t, id)).toMatchObject({ deck: { status: "public", reportCount: 0 }, words: { status: "public" }, reports: [] });
+
+    // Gone from the server: nothing to take down or put back.
     await staff.mutation(api.guessDecks.unpublish, { id });
     await expect(admin.mutation(api.guessDecks.takeDown, { id })).rejects.toThrow("isn't shared any more");
     await expect(admin.mutation(api.guessDecks.restore, { id })).rejects.toThrow("isn't shared any more");
   });
 
-  test("search finds public decks' words for people signed in", async () => {
+  test("a take-down sticks: made private, it stays for admins, and a deck like it shared again waits", async () => {
+    const { t, staff, admin, guest, other } = await setup();
+    const { id } = await staff.mutation(api.guessDecks.publish, { name: "Camp", words: WORDS });
+    await hideByReports(guest, other, id);
+    await admin.mutation(api.guessDecks.takeDown, { id });
+    await staff.mutation(api.guessDecks.unpublish, { id });
+    expect(await rows(t, id)).toMatchObject({ deck: { status: "takenDown", ownerLeft: true }, reports: [{}, {}] });
+    expect(await staff.query(api.guessDecks.mine, {})).toEqual([]);
+    expect((await staff.query(api.guessDecks.decksByIds, { decks: [{ id, editedAt: 0 }] })).decks).toEqual([{ id, state: "gone" }]);
+    expect(await staff.query(api.guessDecks.deck, { id })).toBeNull();
+    expect((await admin.query(api.guessDecks.deck, { id }))?.ownerLeft).toBe(true);
+    expect((await admin.query(api.guessDecks.forAdmins, {}))[0]).toMatchObject({ id, ownerLeft: true });
+    await expect(admin.mutation(api.guessDecks.restore, { id })).rejects.toThrow("made this deck private");
+    await expect(staff.mutation(api.guessDecks.unpublish, { id })).rejects.toThrow("isn't shared any more");
+
+    // Mostly the same words under a new name: held, hidden, on the admins' list.
+    const again = await staff.mutation(api.guessDecks.publish, { name: "Camp again", words: [...WORDS.slice(0, 6), ...OTHER_WORDS.slice(0, 4)] });
+    expect(again.status).toBe("hidden");
+    expect(await guest.query(api.guessDecks.listShared, {})).toEqual([]);
+    expect((await admin.query(api.guessDecks.forAdmins, {}))[0]).toMatchObject({ id: again.id, status: "hidden", held: true });
+    expect((await admin.query(api.guessDecks.deck, { id: again.id }))?.held).toBe(true);
+    // Something else entirely goes up at once.
+    expect((await staff.mutation(api.guessDecks.publish, { name: "Uni", words: OTHER_WORDS })).status).toBe("public");
+    // An admin puts the held one up.
+    await admin.mutation(api.guessDecks.restore, { id: again.id });
+    expect((await rows(t, again.id)).deck).toMatchObject({ status: "public" });
+    expect((await rows(t, again.id)).deck?.held).toBeUndefined();
+  });
+
+  test("decks are alike by name or half their words", () => {
+    expect(alike({ name: "Camp", words: ["A"] }, { name: " camp ", words: ["B"] })).toBe(true);
+    expect(alike({ name: "One", words: ["A", "B", "C", "D"] }, { name: "Two", words: ["a", "b", "X", "Y"] })).toBe(true);
+    expect(alike({ name: "One", words: ["A", "B", "C", "D"] }, { name: "Two", words: ["a", "X", "Y", "Z"] })).toBe(false);
+  });
+
+  test("search finds public decks' words, signed out too", async () => {
     const { t, staff, guest, other } = await setup();
-    const id = await staff.mutation(api.guessDecks.publish, { name: "Camp", words: WORDS });
+    const { id } = await staff.mutation(api.guessDecks.publish, { name: "Camp", words: WORDS });
     expect((await t.query(api.guessDecks.search, { term: "camp" })).map((d) => d.words)).toEqual([["Campfire"]]);
     expect(await guest.query(api.guessDecks.search, { term: "c" })).toEqual([]);
-    expect(await guest.query(api.guessDecks.search, { term: "Campfire" })).toEqual([{ id, name: "Camp", ownerName: STAFF, words: ["Campfire"], mine: false }]);
+    expect(await guest.query(api.guessDecks.search, { term: "Campfire" })).toEqual([{ id, name: "Camp", ownerName: "A Leader", words: ["Campfire"], mine: false }]);
     expect(await guest.query(api.guessDecks.search, { term: "zebra" })).toEqual([]);
-    await guest.mutation(api.guessDecks.report, { id, reason: "Rude" });
-    await other.mutation(api.guessDecks.report, { id, reason: "Rude" });
+    await hideByReports(guest, other, id);
     expect(await guest.query(api.guessDecks.search, { term: "Campfire" })).toEqual([]);
   });
 });

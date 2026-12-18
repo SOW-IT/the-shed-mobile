@@ -1,8 +1,10 @@
 // Guess! public decks: decks Leaders share with everyone, signed-out phones
 // included (Daniel, 19 Dec 2026: "everyone can see"). Private decks stay on
-// the phone and never come here. Anyone signed in can report a
-// public deck; REPORTS_TO_HIDE reports from different people hide it until an
-// admin takes it down or puts it back.
+// the phone and never come here. Anyone signed in can report a public deck;
+// REPORTS_TO_HIDE reports from different people hide it until an admin takes
+// it down or puts it back. A take-down sticks: an owner who makes such a deck
+// private leaves it here for admins, and a deck like it shared again waits
+// for an admin.
 import { ConvexError, v } from "convex/values";
 import {
   deckNameProblem,
@@ -16,15 +18,19 @@ import {
 } from "../shared/guessWords";
 import type { Doc, Id } from "./_generated/dataModel";
 import { mutation, query, type MutationCtx } from "./_generated/server";
-import { type Ctx, displayName, isAdminProfile, optionalEmail, profileForCurrentYear, requireEmail } from "./model";
+import { type Ctx, isAdminProfile, optionalEmail, profileForCurrentYear, requireEmail, resolveName } from "./model";
 import { isAssigned } from "./staffMembers";
 
 /** Shared decks the library lists, newest first. */
 const LIST_MAX = 200;
-/** Shared decks one phone asks about at once (the ones it added, and its own). */
-const BY_IDS_MAX = 60;
+/** Shared decks one phone asks about at once: its own (MY_DECKS_MAX) and those it added (ADDED_DECKS_MAX) fit. */
+const BY_IDS_MAX = 100;
 const SEARCH_MAX = 20;
-const REPORTED_MAX = 100;
+const ADMIN_LIST_MAX = 100;
+/** An owner's rows read to count and compare: their public decks, and the ones they left behind. */
+const OWNER_ROWS_MAX = 50;
+/** Shown for an owner with no name on file: public reads never carry an email. */
+const NO_NAME = "A Leader";
 
 type Status = Doc<"guessDecks">["status"];
 
@@ -37,10 +43,19 @@ const access = async (ctx: Ctx) => {
   return { email, year: caller?.year ?? null, leader, admin };
 };
 
+type Access = Awaited<ReturnType<typeof access>>;
+
 const requireAdminAccess = async (ctx: Ctx) => {
   const me = await access(ctx);
   if (!me?.admin) throw new ConvexError("Only admins can do this.");
   return me;
+};
+
+const requireLeaderAccess = async (ctx: Ctx, doing: string) => {
+  const me = await access(ctx);
+  if (!me) throw new ConvexError(`Sign in to ${doing}.`);
+  if (!me.leader || me.year === null) throw new ConvexError(`Only Staff and campus leaders can ${doing}. You can still make your decks private.`);
+  return { ...me, year: me.year };
 };
 
 const cleanDeck = (name: string, words: readonly string[]) => {
@@ -59,10 +74,16 @@ const wordsRow = (ctx: Ctx, deckId: Id<"guessDecks">) =>
     .withIndex("by_deckId", (q) => q.eq("deckId", deckId))
     .unique();
 
+const ownerRows = (ctx: Ctx, email: string) =>
+  ctx.db
+    .query("guessDecks")
+    .withIndex("by_ownerEmail", (q) => q.eq("ownerEmail", email))
+    .take(OWNER_ROWS_MAX);
+
 const ownDeck = async (ctx: MutationCtx, id: Id<"guessDecks">) => {
   const email = await requireEmail(ctx);
   const deck = await ctx.db.get("guessDecks", id);
-  if (!deck) throw new ConvexError("That deck isn't shared any more.");
+  if (!deck || deck.ownerLeft) throw new ConvexError("That deck isn't shared any more.");
   if (deck.ownerEmail !== email) throw new ConvexError("Only the person who shared this deck can change it.");
   return deck;
 };
@@ -78,6 +99,18 @@ const deleteReports = async (ctx: MutationCtx, deckId: Id<"guessDecks">) => {
     await ctx.db.delete("guessDeckReports", report._id);
   }
 };
+
+/** Two decks are alike when they share a name, or half the words of the smaller. */
+export const alike = (a: { name: string; words: readonly string[] }, b: { name: string; words: readonly string[] }): boolean => {
+  if (wordKey(a.name) === wordKey(b.name)) return true;
+  const keys = new Set(a.words.map(wordKey));
+  const shared = b.words.filter((word) => keys.has(wordKey(word))).length;
+  return shared * 2 >= Math.min(a.words.length, b.words.length);
+};
+
+/** Public decks are everyone's to see; a hidden or taken-down one only its owner's and admins'. */
+const seenBy = (deck: Doc<"guessDecks">, me: Access) =>
+  deck.status === "public" || (me !== null && ((deck.ownerEmail === me.email && !deck.ownerLeft) || me.admin));
 
 /** What the signed-in person may do with shared decks; null when signed out. */
 export const viewer = query({
@@ -108,11 +141,18 @@ export const listShared = query({
   },
 });
 
-type Access = Awaited<ReturnType<typeof access>>;
-
-/** Public decks are everyone's to see; a hidden or taken-down one only its owner's and admins'. */
-const seenBy = (deck: Doc<"guessDecks">, me: Access, { admins = true } = {}) =>
-  deck.status === "public" || (me !== null && (deck.ownerEmail === me.email || (admins && me.admin)));
+/** Your own shared decks, whichever phone shared them, so another phone can take them over. */
+export const mine = query({
+  args: {},
+  handler: async (ctx) => {
+    const email = await optionalEmail(ctx);
+    if (!email) return [];
+    const rows = await ownerRows(ctx, email);
+    return rows
+      .filter((deck) => !deck.ownerLeft)
+      .map((deck) => ({ id: deck._id, name: deck.name, wordCount: deck.wordCount, status: deck.status }));
+  },
+});
 
 /** One shared deck with its words, for its library page. Null when it's gone or hidden from you. */
 export const deck = query({
@@ -124,15 +164,16 @@ export const deck = query({
     const found = await ctx.db.get("guessDecks", deckId);
     if (!found || !seenBy(found, me)) return null;
     const words = await wordsRow(ctx, deckId);
-    const reported = found.reportCount > 0 && me?.admin === true;
-    const reasons = reported
-      ? (
-          await ctx.db
-            .query("guessDeckReports")
-            .withIndex("by_deckId_and_reporterEmail", (q) => q.eq("deckId", deckId))
-            .take(10)
-        ).map((report) => report.reason)
-      : [];
+    const admin = me?.admin === true;
+    const reasons =
+      admin && found.reportCount > 0
+        ? (
+            await ctx.db
+              .query("guessDeckReports")
+              .withIndex("by_deckId_and_reporterEmail", (q) => q.eq("deckId", deckId))
+              .take(10)
+          ).map((report) => report.reason)
+        : [];
     const myReport = me
       ? await ctx.db
           .query("guessDeckReports")
@@ -145,38 +186,53 @@ export const deck = query({
       ownerName: found.ownerName,
       words: words?.words ?? [],
       status: found.status,
-      mine: found.ownerEmail === me?.email,
+      editedAt: found.editedAt,
+      mine: found.ownerEmail === me?.email && !found.ownerLeft,
       reported: myReport !== null,
       reasons,
+      // Admins only: what's on it for them to decide.
+      reportCount: admin ? found.reportCount : 0,
+      held: admin && found.held === true,
+      ownerLeft: admin && found.ownerLeft === true,
     };
   },
 });
 
 /**
  * The shared decks a phone keeps (the ones it added, and its owner's own), as
- * they are now. A deck that's gone, or no longer public to this person, comes
- * back with `live: false` and no words, so the phone can let it go.
+ * they are now. Words come back only for a deck edited since `editedAt`, the
+ * phone's copy, to keep reads down. A deck is:
+ * - `gone`: deleted, made private, or taken down (an added copy goes);
+ * - `paused`: hidden after reports, for now (an added copy waits);
+ * - `live`: public, or yours (`mine`, signed in only) in any state.
  */
 export const decksByIds = query({
-  args: { ids: v.array(v.string()) },
-  handler: async (ctx, { ids }) => {
-    const me = await access(ctx);
-    return await Promise.all(
-      ids.slice(0, BY_IDS_MAX).map(async (id) => {
+  args: { decks: v.array(v.object({ id: v.string(), editedAt: v.number() })) },
+  handler: async (ctx, { decks }) => {
+    const email = await optionalEmail(ctx);
+    const found = await Promise.all(
+      decks.slice(0, BY_IDS_MAX).map(async ({ id, editedAt }) => {
         const deckId = ctx.db.normalizeId("guessDecks", id);
         const found = deckId ? await ctx.db.get("guessDecks", deckId) : null;
-        if (!found || !seenBy(found, me, { admins: false })) return { id, live: false as const };
-        const words = await wordsRow(ctx, found._id);
+        const mine = found !== null && email !== null && found.ownerEmail === email;
+        if (!found || (mine && found.ownerLeft) || (!mine && found.status === "takenDown")) return { id, state: "gone" as const };
+        if (!mine && found.status === "hidden") return { id, state: "paused" as const };
+        const words = found.editedAt === editedAt ? undefined : ((await wordsRow(ctx, found._id))?.words ?? []);
         return {
           id,
-          live: true as const,
+          state: "live" as const,
+          mine,
           name: found.name,
           ownerName: found.ownerName,
           status: found.status,
-          words: words?.words ?? [],
+          editedAt: found.editedAt,
+          ...(words ? { words } : {}),
         };
       })
     );
+    // Whether this answer was for someone signed in: a phone only changes its
+    // own decks on one that was, since signed out a hidden deck of yours looks gone.
+    return { signedIn: email !== null, decks: found };
   },
 });
 
@@ -202,54 +258,71 @@ export const search = query({
   },
 });
 
-/** Makes one of your decks public: Leaders only. Returns its id on the server. */
+/**
+ * Makes one of your decks public: Leaders only. It goes up at once, unless
+ * you have a hidden or taken-down deck like it: then it waits, hidden, for an
+ * admin. Returns its id and state.
+ */
 export const publish = mutation({
   args: { name: v.string(), words: v.array(v.string()) },
   handler: async (ctx, args) => {
-    const me = await access(ctx);
-    if (!me) throw new ConvexError("Sign in to make a deck public.");
-    if (!me.leader || me.year === null) throw new ConvexError("Only Staff and campus leaders can make a deck public.");
+    const me = await requireLeaderAccess(ctx, "make a deck public");
     const { name, words } = cleanDeck(args.name, args.words);
-    const mine = await ctx.db
-      .query("guessDecks")
-      .withIndex("by_ownerEmail", (q) => q.eq("ownerEmail", me.email))
-      .take(PUBLIC_DECKS_MAX);
-    if (mine.length >= PUBLIC_DECKS_MAX) throw new ConvexError(`You can have up to ${PUBLIC_DECKS_MAX} public decks. Make one private first.`);
+    const rows = await ownerRows(ctx, me.email);
+    if (rows.filter((row) => !row.ownerLeft).length >= PUBLIC_DECKS_MAX) throw new ConvexError(`You can have up to ${PUBLIC_DECKS_MAX} public decks. Make one private first.`);
+    let held = false;
+    for (const row of rows) {
+      if (row.status === "public") continue;
+      const old = await wordsRow(ctx, row._id);
+      if (alike({ name, words }, { name: row.name, words: old?.words ?? [] })) held = true;
+    }
     const now = Date.now();
+    const status: Status = held ? "hidden" : "public";
     const deckId = await ctx.db.insert("guessDecks", {
       ownerEmail: me.email,
-      ownerName: await displayName(ctx, me.email, me.year),
+      ownerName: (await resolveName(ctx, me.email, me.year)) ?? NO_NAME,
       name,
       wordCount: words.length,
-      status: "public",
+      status,
       reportCount: 0,
       editedAt: now,
+      ...(held ? { held: true, reportedAt: now } : {}),
     });
-    await ctx.db.insert("guessDeckWords", { deckId, words, text: words.join(" "), status: "public" });
-    return deckId;
+    await ctx.db.insert("guessDeckWords", { deckId, words, text: words.join(" "), status });
+    return { id: deckId, status };
   },
 });
 
-/** Changes your public deck's name or words. Not once an admin has taken it down. */
+/** Changes your public deck's name or words: while you're still a Leader, and not once it's taken down. */
 export const update = mutation({
   args: { id: v.id("guessDecks"), name: v.string(), words: v.array(v.string()) },
   handler: async (ctx, args) => {
     const found = await ownDeck(ctx, args.id);
+    await requireLeaderAccess(ctx, "change a public deck");
     if (found.status === "takenDown") throw new ConvexError("An admin took this deck down, so it can't be changed. You can still make it private.");
     const { name, words } = cleanDeck(args.name, args.words);
-    await ctx.db.patch("guessDecks", found._id, { name, wordCount: words.length, editedAt: Date.now() });
+    const editedAt = Date.now();
+    await ctx.db.patch("guessDecks", found._id, { name, wordCount: words.length, editedAt });
     const row = await wordsRow(ctx, found._id);
     if (row) await ctx.db.patch("guessDeckWords", row._id, { words, text: words.join(" ") });
     else await ctx.db.insert("guessDeckWords", { deckId: found._id, words, text: words.join(" "), status: found.status });
-    return null;
+    return editedAt;
   },
 });
 
-/** Makes your public deck private again: it leaves the server, and everyone who added it. */
+/**
+ * Makes your public deck private again: it leaves everyone who added it. A
+ * public one leaves the server; a hidden or taken-down one stays, with its
+ * reports, for admins, and a deck like it shared again waits for them.
+ */
 export const unpublish = mutation({
   args: { id: v.id("guessDecks") },
   handler: async (ctx, { id }) => {
     const found = await ownDeck(ctx, id);
+    if (found.status !== "public") {
+      await ctx.db.patch("guessDecks", found._id, { ownerLeft: true });
+      return null;
+    }
     const row = await wordsRow(ctx, found._id);
     if (row) await ctx.db.delete("guessDeckWords", row._id);
     await deleteReports(ctx, found._id);
@@ -267,7 +340,7 @@ export const report = mutation({
     if (!reason) throw new ConvexError("Say what's wrong with the deck.");
     if (reason.length > REPORT_REASON_MAX) throw new ConvexError(`Keep the reason to ${REPORT_REASON_MAX} letters.`);
     const found = await ctx.db.get("guessDecks", args.id);
-    if (!found || found.status === "takenDown") throw new ConvexError("That deck isn't shared any more.");
+    if (!found || found.status === "takenDown" || found.ownerLeft) throw new ConvexError("That deck isn't shared any more.");
     if (found.ownerEmail === email) throw new ConvexError("You can't report your own deck. Change it or make it private instead.");
     const already = await ctx.db
       .query("guessDeckReports")
@@ -283,20 +356,37 @@ export const report = mutation({
   },
 });
 
-/** Admins: decks with reports nobody has dealt with, newest report first. */
-export const reported = query({
+const adminRow = (deck: Doc<"guessDecks">) => ({
+  id: deck._id,
+  name: deck.name,
+  ownerName: deck.ownerName,
+  wordCount: deck.wordCount,
+  reportCount: deck.reportCount,
+  status: deck.status,
+  held: deck.held === true,
+  ownerLeft: deck.ownerLeft === true,
+});
+
+/**
+ * Admins: decks waiting for them (reported, or held after a take-down), newest
+ * first, then the ones taken down, newest first, so a take-down can be undone.
+ */
+export const forAdmins = query({
   args: {},
   handler: async (ctx) => {
     const me = await access(ctx);
     if (!me?.admin) return [];
-    const decks = await ctx.db
+    const waiting = await ctx.db
       .query("guessDecks")
       .withIndex("by_reportedAt", (q) => q.gt("reportedAt", 0))
       .order("desc")
-      .take(REPORTED_MAX);
-    return decks
-      .filter((deck) => deck.status !== "takenDown")
-      .map((deck) => ({ id: deck._id, name: deck.name, ownerName: deck.ownerName, wordCount: deck.wordCount, reportCount: deck.reportCount, hidden: deck.status === "hidden" }));
+      .take(ADMIN_LIST_MAX);
+    const down = await ctx.db
+      .query("guessDecks")
+      .withIndex("by_status", (q) => q.eq("status", "takenDown"))
+      .order("desc")
+      .take(ADMIN_LIST_MAX);
+    return [...waiting.filter((deck) => deck.status !== "takenDown"), ...down].map(adminRow);
   },
 });
 
@@ -307,20 +397,25 @@ export const takeDown = mutation({
     await requireAdminAccess(ctx);
     const found = await ctx.db.get("guessDecks", id);
     if (!found) throw new ConvexError("That deck isn't shared any more.");
-    await setStatus(ctx, found, "takenDown", { reportedAt: undefined });
+    await setStatus(ctx, found, "takenDown", { reportedAt: undefined, held: undefined });
     return null;
   },
 });
 
-/** Admins: puts a reported or taken-down deck back, its reports cleared. */
+/**
+ * Admins: puts a deck up for everyone (reported, held or taken down), its
+ * reports cleared. On a public deck it clears the reports. Not one its owner
+ * made private.
+ */
 export const restore = mutation({
   args: { id: v.id("guessDecks") },
   handler: async (ctx, { id }) => {
     await requireAdminAccess(ctx);
     const found = await ctx.db.get("guessDecks", id);
     if (!found) throw new ConvexError("That deck isn't shared any more.");
+    if (found.ownerLeft) throw new ConvexError("Its owner made this deck private, so it can't go back up. You can still take it down.");
     await deleteReports(ctx, found._id);
-    await setStatus(ctx, found, "public", { reportCount: 0, reportedAt: undefined });
+    await setStatus(ctx, found, "public", { reportCount: 0, reportedAt: undefined, held: undefined });
     return null;
   },
 });

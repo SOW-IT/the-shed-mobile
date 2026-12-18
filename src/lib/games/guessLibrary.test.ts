@@ -4,6 +4,7 @@ import { GUESS_DECKS } from "./guessDecks";
 import {
   addedDeckId,
   type AddedDeck,
+  canAddDeck,
   canMakeDeck,
   copyOf,
   deckChoices,
@@ -17,6 +18,7 @@ import {
   restoreMyDecks,
   searchWords,
   sortedWords,
+  syncAsks,
   syncedAddedDecks,
   syncedMyDecks,
   wordCountLabel,
@@ -138,7 +140,7 @@ describe("the word library", () => {
   });
 
   it("reads back what it saved, and nothing it can't trust", () => {
-    const mine = [mineDeck(), mineDeck({ id: "my-b", publicId: "p2", status: "hidden" })];
+    const mine = [mineDeck(), mineDeck({ id: "my-b", publicId: "p2", status: "hidden", editedAt: 4 })];
     expect(restoreMyDecks(JSON.stringify(mine))).toEqual(mine);
     expect(restoreMyDecks(JSON.stringify([...mine, null, { id: "animals", name: "x", words: [] }, { id: "my-z", name: "z", words: [1] }, { ...mineDeck(), status: "odd" }]))).toEqual([
       ...mine,
@@ -146,7 +148,7 @@ describe("the word library", () => {
     ]);
     expect(restoreMyDecks("{}")).toBeNull();
     expect(restoreMyDecks("not json")).toBeNull();
-    const added = [addedDeck()];
+    const added = [addedDeck(), addedDeck({ editedAt: 3, paused: true })];
     expect(restoreAddedDecks(JSON.stringify(added))).toEqual(added);
     expect(restoreAddedDecks(JSON.stringify([7, { publicId: "p", name: "n", ownerName: "o" }]))).toEqual([]);
     expect(restoreAddedDecks("{}")).toBeNull();
@@ -155,31 +157,72 @@ describe("the word library", () => {
 });
 
 describe("shared decks kept on the phone", () => {
-  it("follow the server: changed words come in, gone or hidden decks leave", () => {
-    const added = [addedDeck(), addedDeck({ id: addedDeckId("p2"), publicId: "p2" }), addedDeck({ id: addedDeckId("p3"), publicId: "p3" }), addedDeck({ id: addedDeckId("p4"), publicId: "p4" })];
-    const now = { live: true as const, name: "Camp", ownerName: "Sam Lee", status: "public" as const, words: addedDeck().words };
-    expect(syncedAddedDecks(added, [{ id: "p1", ...now }])).toBeNull();
-    expect(
-      syncedAddedDecks(added, [
-        { id: "p1", ...now, words: ["New"] },
-        { id: "p2", live: false },
-        { id: "p3", ...now, status: "hidden" },
-      ])?.map((deck) => [deck.publicId, deck.words.length])
-    ).toEqual([
-      ["p1", 1],
-      ["p4", 5],
+  const live = (fields: Record<string, unknown> = {}) => ({
+    state: "live" as const,
+    mine: false,
+    name: "Camp",
+    ownerName: "Sam Lee",
+    status: "public" as const,
+    editedAt: 5,
+    ...fields,
+  });
+
+  it("asks about each one with the edit its copy has", () => {
+    expect(syncAsks([mineDeck(), mineDeck({ id: "my-b", publicId: "p9", editedAt: 3 })], [addedDeck({ editedAt: 5 }), addedDeck({ id: addedDeckId("p0"), publicId: "p0" })])).toEqual([
+      { id: "p0", editedAt: 0 },
+      { id: "p1", editedAt: 5 },
+      { id: "p9", editedAt: 3 },
     ]);
   });
 
-  it("keep your public decks' state, and turn private ones the server let go", () => {
-    const mine = [mineDeck(), mineDeck({ id: "my-b", publicId: "p2", status: "public" }), mineDeck({ id: "my-c", publicId: "p3", status: "public" })];
-    const live = { live: true as const, name: "n", ownerName: "o", words: [] };
-    expect(syncedMyDecks(mine, [{ id: "p2", ...live, status: "public" }])).toBeNull();
+  it("follow the server: edits come in, hidden ones wait and come back, gone ones leave", () => {
+    const at = (publicId: string, fields: Partial<AddedDeck> = {}) => addedDeck({ id: addedDeckId(publicId), publicId, editedAt: 5, ...fields });
+    const added = [at("p1"), at("p2"), at("p3"), at("p4"), at("p5", { paused: true }), at("p6", { paused: true })];
+    expect(syncedAddedDecks(added, [{ id: "p1", ...live() }, { id: "p5", state: "paused" }])).toBeNull();
+    const next = syncedAddedDecks(added, [
+      { id: "p1", ...live({ editedAt: 6, words: ["New"] }) },
+      { id: "p2", state: "gone" },
+      { id: "p3", state: "paused" },
+      { id: "p5", ...live() },
+      { id: "p6", ...live({ name: "Renamed", editedAt: 7 }) },
+    ]);
+    expect(next?.map((deck) => [deck.publicId, deck.name, deck.words.length, deck.editedAt, deck.paused ?? false])).toEqual([
+      ["p1", "Camp", 1, 6, false],
+      ["p3", "Camp", 5, 5, true],
+      ["p4", "Camp", 5, 5, false],
+      ["p5", "Camp", 5, 5, false],
+      ["p6", "Renamed", 5, 7, false],
+    ]);
+    const choices = deckChoices([], next ?? []);
+    expect(choices.find((choice) => choice.id === addedDeckId("p3"))).toMatchObject({ playable: false, blurb: "Hidden after reports, for now" });
+  });
+
+  it("keep your public decks' state, and turn private only what the server let go", () => {
+    const mine = [
+      mineDeck(),
+      mineDeck({ id: "my-b", publicId: "p2", status: "public", editedAt: 5 }),
+      mineDeck({ id: "my-c", publicId: "p3", status: "public", editedAt: 5 }),
+      mineDeck({ id: "my-d", publicId: "p4", status: "public", editedAt: 5 }),
+    ];
+    expect(syncedMyDecks(mine, [{ id: "p2", ...live({ mine: true }) }])).toBeNull();
+    // An answer that doesn't know they're yours (paused, or not mine) changes nothing.
+    expect(syncedMyDecks(mine, [{ id: "p2", state: "paused" }, { id: "p3", ...live() }])).toBeNull();
     expect(
       syncedMyDecks(mine, [
-        { id: "p2", ...live, status: "hidden" },
-        { id: "p3", live: false },
+        { id: "p2", ...live({ mine: true, status: "hidden" }) },
+        { id: "p3", state: "gone" },
+        { id: "p4", ...live({ mine: true, editedAt: 9, name: "Camp out", words: ["A", "B"] }) },
       ])
-    ).toEqual([mineDeck(), mineDeck({ id: "my-b", publicId: "p2", status: "hidden" }), mineDeck({ id: "my-c" })]);
+    ).toEqual([
+      mineDeck(),
+      mineDeck({ id: "my-b", publicId: "p2", status: "hidden", editedAt: 5, name: "Camp" }),
+      mineDeck({ id: "my-c" }),
+      mineDeck({ id: "my-d", publicId: "p4", status: "public", editedAt: 9, name: "Camp out", words: ["A", "B"] }),
+    ]);
+  });
+
+  it("cap the shared decks one phone adds", () => {
+    expect(canAddDeck(Array.from({ length: 59 }, () => addedDeck()))).toBe(true);
+    expect(canAddDeck(Array.from({ length: 60 }, () => addedDeck()))).toBe(false);
   });
 });

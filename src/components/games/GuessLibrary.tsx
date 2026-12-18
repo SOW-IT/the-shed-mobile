@@ -31,7 +31,8 @@ export const GuessLibrary = () => {
   const choices = useMemo(() => deckChoices(mine, added), [mine, added]);
   const viewer = useQuery(api.guessDecks.viewer, signedOut ? "skip" : {});
   const shared = useQuery(api.guessDecks.listShared, {});
-  const reported = useQuery(api.guessDecks.reported, viewer?.isAdmin ? {} : "skip");
+  const forAdmins = useQuery(api.guessDecks.forAdmins, viewer?.isAdmin ? {} : "skip");
+  const myPublic = useQuery(api.guessDecks.mine, signedOut ? "skip" : {});
   const sharedMatches = useQuery(api.guessDecks.search, settled.length < 2 ? "skip" : { term: settled });
   const matches = useMemo(() => searchWords(settled, choices), [settled, choices]);
 
@@ -46,6 +47,8 @@ export const GuessLibrary = () => {
   const addedIds = new Set(added.map((deck) => deck.publicId));
   const mineIds = new Set(mine.flatMap((deck) => (deck.publicId ? [deck.publicId] : [])));
   const others = (shared ?? []).filter((deck) => !deck.mine && !mineIds.has(deck.id));
+  // Your public decks shared from another phone or the web: listed so you can take them over here.
+  const elsewhere = (myPublic ?? []).filter((deck) => !mineIds.has(deck.id));
   const builtIn = choices.filter((choice) => choice.kind === "built-in");
   const own = choices.filter((choice) => choice.kind === "mine");
   const searching = settled.length > 0;
@@ -98,6 +101,16 @@ export const GuessLibrary = () => {
               {own.map((choice) => (
                 <DeckRow key={choice.id} choice={choice} onPress={() => router.push(deckHref(choice.id))} />
               ))}
+              {elsewhere.map((deck) => (
+                <Row
+                  key={deck.id}
+                  title={deck.name}
+                  detail="Public, shared from another phone or the web"
+                  note={adminState(deck.status, false, false, 0)}
+                  onPress={() => router.push(deckHref(addedDeckId(deck.id)))}
+                  testID={`guess-library-elsewhere-${deck.id}`}
+                />
+              ))}
               {canMakeDeck(mine) ? (
                 <Pressable
                   onPress={makeDeck}
@@ -113,16 +126,16 @@ export const GuessLibrary = () => {
               )}
             </Section>
 
-            {viewer?.isAdmin && (reported ?? []).length > 0 ? (
-              <Section title="Reported">
-                {(reported ?? []).map((deck) => (
+            {viewer?.isAdmin && (forAdmins ?? []).length > 0 ? (
+              <Section title="For admins">
+                {(forAdmins ?? []).map((deck) => (
                   <Row
                     key={deck.id}
                     title={deck.name}
-                    detail={`Shared by ${deck.ownerName}`}
-                    note={`${deck.hidden ? "Hidden" : "Still showing"}, ${deck.reportCount} ${deck.reportCount === 1 ? "report" : "reports"}`}
+                    detail={`Shared by ${deck.ownerName}${deck.ownerLeft ? ", made private since" : ""}`}
+                    note={adminState(deck.status, deck.held, true, deck.reportCount)}
                     onPress={() => router.push(deckHref(addedDeckId(deck.id)))}
-                    testID={`guess-library-reported-${deck.id}`}
+                    testID={`guess-library-admin-${deck.id}`}
                   />
                 ))}
               </Section>
@@ -150,6 +163,13 @@ export const GuessLibrary = () => {
       </View>
     </Screen>
   );
+};
+
+/** A shared deck's state in a line: for admins, with its reports. */
+const adminState = (status: "public" | "hidden" | "takenDown", held: boolean, withReports: boolean, reportCount: number): string => {
+  const state =
+    status === "takenDown" ? "Taken down" : status === "hidden" ? (held ? "Waiting: shared again after a take-down" : "Hidden after reports") : "Showing";
+  return withReports && reportCount > 0 ? `${state}, ${reportCount} ${reportCount === 1 ? "report" : "reports"}` : state;
 };
 
 const Section = ({ title, children }: { title: string; children: React.ReactNode }) => {

@@ -7,6 +7,8 @@ export const WORD_MAX = 32;
 export const DECK_WORDS_MAX = 300;
 /** Your own decks on one phone. */
 export const MY_DECKS_MAX = 30;
+/** Other people's shared decks one phone can add to its setup. */
+export const ADDED_DECKS_MAX = 60;
 /** Fewer words than this and a deck can't be played. */
 export const PLAY_MIN = 5;
 /** Fewer words than this and a deck can't be made public. */

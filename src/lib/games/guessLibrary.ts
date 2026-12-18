@@ -1,17 +1,21 @@
 // Guess!'s word library: the built-in decks, your own decks (kept on this
 // phone, and public when you've shared them) and the shared decks you've added
 // from other people. Everything here is pure; guessDeckStore keeps the lists.
-import { DECK_NAME_MAX, MY_DECKS_MAX, tidy, wordKey, wordsToPlay } from "../../../shared/guessWords";
+import { ADDED_DECKS_MAX, DECK_NAME_MAX, MY_DECKS_MAX, tidy, wordKey, wordsToPlay } from "../../../shared/guessWords";
 import { GUESS_DECKS } from "./guessDecks";
 
 /** A public deck's state on the server, as its owner sees it. */
 export type PublicStatus = "public" | "hidden" | "takenDown";
 
-/** A deck you made. With `publicId` it's also shared through the server. */
-export type MyDeck = { id: string; name: string; words: string[]; publicId?: string; status?: PublicStatus };
+/** A deck you made. With `publicId` it's also shared through the server, as of `editedAt` there. */
+export type MyDeck = { id: string; name: string; words: string[]; publicId?: string; status?: PublicStatus; editedAt?: number };
 
-/** Someone else's public deck you added to your setup, with its words kept for offline play. */
-export type AddedDeck = { id: string; publicId: string; name: string; ownerName: string; words: string[] };
+/**
+ * Someone else's public deck you added to your setup, with its words kept for
+ * offline play, as of `editedAt` on the server. `paused` while it's hidden
+ * after reports: it can't be played until an admin puts it back.
+ */
+export type AddedDeck = { id: string; publicId: string; name: string; ownerName: string; words: string[]; editedAt?: number; paused?: boolean };
 
 export type DeckKind = "built-in" | "mine" | "added";
 
@@ -59,10 +63,10 @@ export const deckChoices = (mine: readonly MyDeck[], added: readonly AddedDeck[]
   ...added.map((deck) => ({
     id: deck.id,
     title: deck.name,
-    blurb: `Shared by ${deck.ownerName}`,
+    blurb: deck.paused ? "Hidden after reports, for now" : `Shared by ${deck.ownerName}`,
     words: deck.words,
     kind: "added" as const,
-    playable: wordsToPlay(deck.words.length) === 0,
+    playable: !deck.paused && wordsToPlay(deck.words.length) === 0,
   })),
 ];
 
@@ -102,6 +106,7 @@ export const newDeckName = (mine: readonly MyDeck[]): string => {
 };
 
 export const canMakeDeck = (mine: readonly MyDeck[]): boolean => mine.length < MY_DECKS_MAX;
+export const canAddDeck = (added: readonly AddedDeck[]): boolean => added.length < ADDED_DECKS_MAX;
 
 /** A copy of someone's shared deck, as a private deck of your own. */
 export const copyOf = (name: string, words: readonly string[], mine: readonly MyDeck[], id: string): MyDeck => {
@@ -124,7 +129,7 @@ export const restoreMyDecks = (saved: string): MyDeck[] | null => {
     if (!Array.isArray(parsed)) return null;
     return parsed.flatMap((item: unknown): MyDeck[] => {
       if (typeof item !== "object" || item === null) return [];
-      const { id, name, words, publicId, status } = item as Record<string, unknown>;
+      const { id, name, words, publicId, status, editedAt } = item as Record<string, unknown>;
       if (typeof id !== "string" || !isMyDeckId(id) || typeof name !== "string" || !isStringArray(words)) return [];
       return [
         {
@@ -133,6 +138,7 @@ export const restoreMyDecks = (saved: string): MyDeck[] | null => {
           words,
           ...(typeof publicId === "string" ? { publicId } : {}),
           ...(STATUSES.includes(status as PublicStatus) ? { status: status as PublicStatus } : {}),
+          ...(typeof editedAt === "number" ? { editedAt } : {}),
         },
       ];
     });
@@ -148,26 +154,43 @@ export const restoreAddedDecks = (saved: string): AddedDeck[] | null => {
     if (!Array.isArray(parsed)) return null;
     return parsed.flatMap((item: unknown): AddedDeck[] => {
       if (typeof item !== "object" || item === null) return [];
-      const { publicId, name, ownerName, words } = item as Record<string, unknown>;
+      const { publicId, name, ownerName, words, editedAt, paused } = item as Record<string, unknown>;
       if (typeof publicId !== "string" || typeof name !== "string" || typeof ownerName !== "string" || !isStringArray(words)) return [];
-      return [{ id: addedDeckId(publicId), publicId, name, ownerName, words }];
+      return [
+        {
+          id: addedDeckId(publicId),
+          publicId,
+          name,
+          ownerName,
+          words,
+          ...(typeof editedAt === "number" ? { editedAt } : {}),
+          ...(paused === true ? { paused } : {}),
+        },
+      ];
     });
   } catch {
     return null;
   }
 };
 
-/** A shared deck as the server has it now (guessDecks.decksByIds). */
+/** A shared deck as the server has it now (guessDecks.decksByIds). Words only when it changed. */
 type FoundDeck =
-  | { id: string; live: false }
-  | { id: string; live: true; name: string; ownerName: string; status: PublicStatus; words: string[] };
+  | { id: string; state: "gone" }
+  | { id: string; state: "paused" }
+  | { id: string; state: "live"; mine: boolean; name: string; ownerName: string; status: PublicStatus; editedAt: number; words?: string[] };
 
-const sameWords = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((word, i) => word === b[i]);
+/** What the phone asks the server about: each shared deck it keeps, and the edit its copy has. */
+export const syncAsks = (mine: readonly MyDeck[], added: readonly AddedDeck[]): { id: string; editedAt: number }[] =>
+  [
+    ...added.map((deck) => ({ id: deck.publicId, editedAt: deck.editedAt ?? 0 })),
+    ...mine.flatMap((deck) => (deck.publicId ? [{ id: deck.publicId, editedAt: deck.editedAt ?? 0 }] : [])),
+  ].sort((a, b) => a.id.localeCompare(b.id));
 
 /**
- * The shared decks you added, brought up to what the server has: a deck
- * that's gone, or not public any more, is let go. Null when nothing changed.
- * A deck the server didn't answer for stays as it is.
+ * The shared decks you added, brought up to what the server has: changes come
+ * in, a deck hidden after reports waits (and comes back if an admin puts it
+ * back), and one that's gone or taken down is let go. Null when nothing
+ * changed. A deck the server didn't answer for stays as it is.
  */
 export const syncedAddedDecks = (added: readonly AddedDeck[], found: readonly FoundDeck[]): AddedDeck[] | null => {
   const byId = new Map(found.map((deck) => [deck.id, deck]));
@@ -175,34 +198,42 @@ export const syncedAddedDecks = (added: readonly AddedDeck[], found: readonly Fo
   const next = added.flatMap((deck): AddedDeck[] => {
     const now = byId.get(deck.publicId);
     if (!now) return [deck];
-    if (!now.live || now.status !== "public") {
+    if (now.state === "gone") {
       changed = true;
       return [];
     }
-    if (now.name === deck.name && now.ownerName === deck.ownerName && sameWords(now.words, deck.words)) return [deck];
+    if (now.state === "paused") {
+      if (deck.paused) return [deck];
+      changed = true;
+      return [{ ...deck, paused: true }];
+    }
+    const words = now.words ?? deck.words;
+    if (!deck.paused && now.name === deck.name && now.ownerName === deck.ownerName && now.editedAt === deck.editedAt) return [deck];
     changed = true;
-    return [{ ...deck, name: now.name, ownerName: now.ownerName, words: now.words }];
+    return [{ id: deck.id, publicId: deck.publicId, name: now.name, ownerName: now.ownerName, words, editedAt: now.editedAt }];
   });
   return changed ? next : null;
 };
 
 /**
- * Your decks, with each public one's state as the server has it. One the
- * server no longer has is private again, words kept. Null when nothing changed.
+ * Your decks, with each public one's state as the server has it. Only from an
+ * answer to you signed in: signed out, the server can't tell a deck is yours,
+ * and a hidden one would look gone. One the server no longer has for you is
+ * private again, words kept. Null when nothing changed.
  */
 export const syncedMyDecks = (mine: readonly MyDeck[], found: readonly FoundDeck[]): MyDeck[] | null => {
   const byId = new Map(found.map((deck) => [deck.id, deck]));
   let changed = false;
   const next = mine.map((deck): MyDeck => {
     const now = deck.publicId ? byId.get(deck.publicId) : undefined;
-    if (!now) return deck;
-    if (!now.live) {
+    if (!now || now.state === "paused" || (now.state === "live" && !now.mine)) return deck;
+    if (now.state === "gone") {
       changed = true;
       return { id: deck.id, name: deck.name, words: deck.words };
     }
-    if (now.status === deck.status) return deck;
+    if (now.status === deck.status && now.editedAt === deck.editedAt) return deck;
     changed = true;
-    return { ...deck, status: now.status };
+    return { ...deck, name: now.name, status: now.status, editedAt: now.editedAt, words: now.words ?? deck.words };
   });
   return changed ? next : null;
 };

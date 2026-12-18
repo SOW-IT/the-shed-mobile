@@ -827,13 +827,20 @@ export default defineSchema({
     ownerName: v.string(),
     name: v.string(),
     wordCount: v.number(),
-    // public: everyone signed in sees it. hidden: reported by REPORTS_TO_HIDE
-    // people, waiting for an admin. takenDown: an admin took it down.
+    // public: everyone sees it, signed out too. hidden: reported by
+    // REPORTS_TO_HIDE people, or shared again after a take-down (held),
+    // waiting for an admin. takenDown: an admin took it down.
     status: v.union(v.literal("public"), v.literal("hidden"), v.literal("takenDown")),
     reportCount: v.number(),
-    // Set while it has reports an admin hasn't dealt with.
+    // Set while it has reports, or a hold, an admin hasn't dealt with.
     reportedAt: v.optional(v.number()),
     editedAt: v.number(),
+    // Shared again by an owner with a hidden or taken-down deck like it:
+    // hidden until an admin puts it up.
+    held: v.optional(v.boolean()),
+    // Its owner made it private while it was hidden or taken down: kept, with
+    // its reports, for admins, and so a republish of it is held.
+    ownerLeft: v.optional(v.boolean()),
   })
     .index("by_status", ["status"])
     .index("by_ownerEmail", ["ownerEmail"])
