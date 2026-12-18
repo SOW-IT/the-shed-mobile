@@ -110,11 +110,13 @@ export type Effect =
   /** The glow a beaten glow-worm leaves (docs/plains/plans/caverns.md): a light on a dark map for `PUDDLE_MS`. */
   | { id: number; kind: "puddle"; x: number; z: number; at: number }
   | { id: number; kind: "exp"; amount: number; x: number; z: number; at: number }
-  | { id: number; kind: "heal"; fighter: string; amount: number; at: number; potion?: PotionId; /** A healing spot's tick: its aura is drawn the whole time you rest, so no burst. */ rest?: true }
+  | { id: number; kind: "heal"; fighter: string; amount: number; at: number; potion?: PotionId; /** A healing spot's tick: its aura is drawn the whole time you rest, so no burst. */ rest?: true; /** Lifeward's ward kept them from falling: its wings flare out and its feathers scatter. */ saved?: true }
   | { id: number; kind: "levelup"; fighter: string; level: number; at: number }
   | { id: number; kind: "claimReward"; coins: number; exp: number; at: number }
   | { id: number; kind: "trail"; skill: TrailSkill; from: { x: number; z: number }; to: { x: number; z: number }; at: number }
-  | { id: number; kind: "shot"; shot: "claw" | "arrow" | "fireball"; from: { x: number; z: number }; to: { x: number; z: number }; at: number; by: string; nth?: number; monster?: number; rolled?: true; /** A Piercing Arrow: drawn bigger, and it flies its whole line. */ heavy?: true; burst?: number }
+  | { id: number; kind: "shot"; shot: "claw" | "arrow" | "fireball"; from: { x: number; z: number }; to: { x: number; z: number }; at: number; by: string; nth?: number; monster?: number; rolled?: true; /** A Piercing Arrow: drawn bigger, and it flies its whole line. A Pyroblast: a bigger ball. */ heavy?: true; burst?: number }
+  /** A burn's tick on a monster (Pyroblast's, Hallowed Ground's): small flames where it was hit. */
+  | { id: number; kind: "flare"; x: number; z: number; at: number }
   /** `by`: the fighter a zone moves with (Blade Storm spins round the Rogue wherever they walk); the rest stay put. */
   | { id: number; kind: "zone"; skill: ZoneSkill; x: number; z: number; heading: number; size: number; lasts: number; at: number; by?: string }
   | { id: number; kind: "banner"; text: string; at: number }
@@ -122,7 +124,7 @@ export type Effect =
   | { id: number; kind: "gale"; from: { x: number; z: number }; to: { x: number; z: number }; heading: number; at: number };
 
 export type TrailSkill = "dash" | "pierce" | "blink" | "dodge" | "rollshot" | "twinstab" | "rush";
-export type ZoneSkill = "groupheal" | "arrowrain" | "arrowstorm" | "fallingstar" | "fanofknives" | "bladestorm" | "daggervolley" | "smokebomb" | "cleave" | "crushingblow" | "whirlwind" | "warcry" | "warp" | "novastep" | "sanctuary" | "guardianlight";
+export type ZoneSkill = "groupheal" | "arrowrain" | "arrowstorm" | "fallingstar" | "fanofknives" | "bladestorm" | "daggervolley" | "smokebomb" | "cleave" | "crushingblow" | "whirlwind" | "warcry" | "warp" | "novastep" | "sanctuary" | "guardianlight" | "singularity" | "shockstep" | "hallowedground" | "lifeward";
 
 type ChargeAim = { heading: number; spot: { x: number; z: number } | null };
 
@@ -373,12 +375,12 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         if (event.kind === "hit" && event.by === me && event.skill) {
           const heading = localCast?.skill === event.skill ? localCast.heading : (aimFrom?.heading ?? 0);
           const lunged = event.skill === "pierce" || isLungeStab(event.skill) || isRushSkill(event.skill);
-          const knock = skillKnock({ skill: event.skill, pull: event.pull, pushedFrom: event.pushedFrom }, lastShown.get(event.monster), aimFrom, heading, lunged ? Math.max(0, lungeUntil - now) : HIT_STOP_MS);
+          const knock = skillKnock({ skill: event.skill, pull: event.pull, pushedFrom: event.pushedFrom, burn: event.burn }, lastShown.get(event.monster), aimFrom, heading, lunged ? Math.max(0, lungeUntil - now) : HIT_STOP_MS);
           if (knock) land(event.monster, event.damage, knock.push, event.skill, knock.dragged);
         } else if (event.kind === "fizzle" && event.fighter === me) {
           readyAt = { ...readyAt, [event.skill]: 0 };
           if (localCast?.skill === event.skill) localCast = null;
-          if (isDodgeSkill(event.skill) || isRushSkill(event.skill) || event.skill === "pierce" || event.skill === "novastep" || event.skill === "backstab") safeUntil = 0;
+          if (isDodgeSkill(event.skill) || isRushSkill(event.skill) || event.skill === "pierce" || event.skill === "novastep" || event.skill === "shockstep" || event.skill === "backstab") safeUntil = 0;
           if (isUltimateId(event.skill)) localUlt = null;
           if (localCharged === event.skill || (localCharged === null && event.skill === "pierce")) charge(null, null);
         } else if ((event.kind === "hit" && event.by === me) || (event.kind === "miss" && event.fighter === me)) {

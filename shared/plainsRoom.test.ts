@@ -2930,6 +2930,75 @@ describe("upgrades in the room (docs/adr/0026)", () => {
       expect(statesOf(beginner.to("old")).flatMap((state) => state.fighters).some((f) => f.id === "a" && (f.steady !== undefined || f.wallUntil !== undefined))).toBe(false);
     });
   });
+
+  describe("the sixth round: the Mage's layer 3", () => {
+    // Twin Claw, Fireball and Pyroblast; Blink, Warp and Singularity; all at rank 5 but the layer 3s at 1.
+    const PATHS: Joined = { name: "Mage M", look: LOOK, level: 30, exp: 0, batch: 1, spoils: {}, job: "mage", classRanks: [{ id: "twinclaw", level: 5 }, { id: "blink", level: 5 }, { id: "fireball", level: 5 }, { id: "warp", level: 5 }, { id: "pyroblast", level: 1 }, { id: "singularity", level: 1 }], jobSince: 900_000 };
+    const says = async (room: PlainsRoom<Conn>, conn: Conn, extra: Record<string, unknown>) => {
+      room.open(conn);
+      await room.message(conn, JSON.stringify({ t: "hello", token: `ok:${conn}`, appVersion: CLASS_MIN_APP_VERSION, ...extra }));
+    };
+    const room6 = async () => {
+      const made = setup({ map: "plains1", joined: (id) => (id === "a" ? PATHS : WATCHER) });
+      await says(made.room, "a", { upgrades: true, upgradeSet: 6 });
+      await says(made.room, "six", { upgrades: true, upgradeSet: 6 });
+      await says(made.room, "five", { upgrades: true, upgradeSet: 5 });
+      await says(made.room, "one", { upgrades: true });
+      await says(made.room, "none", {});
+      const field = made.field();
+      for (const id of ["a", "six", "five", "one", "none"]) Object.assign(field.fighters[id], { x: id === "a" ? 0 : -6, z: 0, hp: 9999 });
+      field.fighters.a.heading = Math.PI / 2;
+      field.monsters = [slime(900, 2), slime(901, 2.6)];
+      field.respawns = Array.from({ length: 30 }, () => Infinity);
+      return made;
+    };
+    const eventsOf = (messages: WholeServerMessage[]) => statesOf(messages).flatMap((state) => state.events);
+    const named = (messages: WholeServerMessage[], kind: "cast" | "hit") => [...new Set(eventsOf(messages).flatMap((e) => (e.kind === kind ? [e.skill] : [])))];
+    const LAYER3 = /clawbarrage|pyroblast|singularity|shockstep|hallowedground|lifeward/;
+
+    test("the welcome lists a layer 3 only to a phone that knows the sixth round; others get the upgrade it grows from", async () => {
+      for (const [extra, upgrades] of [
+        [{ upgrades: true, upgradeSet: 6 }, ["fireball", "warp", "pyroblast", "singularity"]],
+        [{ upgrades: true, upgradeSet: 5 }, ["fireball", "warp"]],
+        [{ upgrades: true }, ["fireball"]],
+        [{}, undefined],
+      ] as const) {
+        const { room, to } = setup({ joined: () => PATHS });
+        await says(room, "a", extra);
+        const welcome = to("a").find((m) => m.t === "welcome");
+        const sent = welcome && "jobUpgrades" in welcome ? welcome.jobUpgrades?.map((entry) => entry.id) : undefined;
+        expect(sent, JSON.stringify(extra)).toEqual(upgrades);
+      }
+    });
+
+    test("a Pyroblast pressed as Twin Claw lands with its burn, told as a Fireball to rounds 1 to 5 and as Twin Claw before upgrades", async () => {
+      const { room, step, to, field } = await room6();
+      await room.message("a", JSON.stringify({ t: "skill", skill: "twinclaw", phase: "cast" }));
+      // The ball lands 550 ms in, and the three burns a second apart after it.
+      step(90);
+      expect(field().fighters.a.readyAt.pyroblast).toBeGreaterThan(0);
+      for (const conn of ["a", "six"]) expect([named(to(conn), "cast"), named(to(conn), "hit")], conn).toEqual([["pyroblast"], ["pyroblast"]]);
+      for (const conn of ["five", "one"]) expect([named(to(conn), "cast"), named(to(conn), "hit")], conn).toEqual([["fireball"], ["fireball"]]);
+      expect([named(to("none"), "cast"), named(to("none"), "hit")], "none").toEqual([["twinclaw"], ["twinclaw"]]);
+      for (const conn of ["five", "one", "none"]) expect(to(conn).some((m) => LAYER3.test(JSON.stringify(m))), conn).toBe(false);
+      // The burn's ticks are hits on the first slime after the ball's: no shot is drawn for them.
+      const burns = eventsOf(to("six")).filter((e) => e.kind === "hit" && e.monster === 900);
+      expect(burns).toHaveLength(4);
+      expect(burns.map((e) => e.kind === "hit" && e.from !== undefined)).toEqual([true, false, false, false]);
+    });
+
+    test("a Singularity pressed as Blink keeps its drag for a phone that draws Warp's, and is a push from the far side before that", async () => {
+      const { room, step, to } = await room6();
+      await room.message("a", JSON.stringify({ t: "skill", skill: "blink", phase: "cast" }));
+      step(80);
+      const hits = (conn: Conn) => eventsOf(to(conn)).filter((e): e is Extract<typeof e, { kind: "hit" }> => e.kind === "hit");
+      expect(named(to("five"), "cast")).toEqual(["warp"]);
+      expect(hits("five").some((hit) => hit.pull !== undefined)).toBe(true);
+      expect(named(to("one"), "cast")).toEqual(["blink"]);
+      expect(hits("one").every((hit) => hit.pull === undefined)).toBe(true);
+      expect(hits("one").some((hit) => hit.pushedFrom !== undefined)).toBe(true);
+    });
+  });
 });
 
 describe("The Metro's trains", () => {

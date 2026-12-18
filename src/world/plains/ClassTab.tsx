@@ -1,6 +1,6 @@
 import { useMutation, useQuery } from "convex/react";
 import { ConvexError } from "convex/values";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { api } from "../../../convex/_generated/api";
 import { GoldCoin } from "@/components/games/GoldCoin";
@@ -10,13 +10,20 @@ import { classQuestExp } from "@shared/plains";
 import { classWeaponOf, GEAR, statOf } from "@shared/plainsGear";
 import {
   CLASS_QUEST_COINS,
+  classLearnedOf,
   classNpcStatus,
+  isLayer3,
+  isJobSkillId,
+  JOB_SKILL_TABLE,
   JOB_DESCRIPTIONS,
   JOB_MIN_LEVEL,
   JOB_RESET_COINS,
   jobArticle,
   jobOf,
   JOBS,
+  pathReset,
+  upgradeFrom,
+  type JobSkillId,
 } from "@shared/plainsJobs";
 import { WILFRED } from "@shared/world";
 import { glass, gold, hud, plains as colours } from "../palette";
@@ -44,9 +51,10 @@ export const ClassTab = ({
   const acceptQuest = useMutation(api.plains.acceptClassQuest);
   const chooseClass = useMutation(api.plains.chooseClass);
   const resetJob = useMutation(api.plains.resetJob);
+  const resetPath = useMutation(api.plains.resetPath);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [confirm, setConfirm] = useState<"choose" | "reset" | null>(null);
+  const [confirm, setConfirm] = useState<"choose" | "reset" | JobSkillId | null>(null);
 
   const npcJob = KEEPER_JOB[keeper];
   const spec = JOBS[npcJob];
@@ -57,8 +65,22 @@ export const ClassTab = ({
   const status = classNpcStatus({ level, job: currentJob, classQuest: quest }, npcJob);
   const alreadyDone = quest?.doneAt !== undefined;
   const rewardExp = classQuestExp();
+  // The paths taken, each upgrade and each layer 3 (docs/plains/plans/skills-layer3.md, Q7): Wilfred switches them for 50 coins a layer.
+  const learned = classLearnedOf(mine?.jobSkills, mine?.jobUpgrades, currentJob, mine?.classRanks);
+  const paths = learned.flatMap(({ id }) => {
+    if (!isJobSkillId(id) || upgradeFrom(id) === undefined) return [];
+    const reset = pathReset(learned, id);
+    return reset ? [{ id, ...reset }] : [];
+  });
+  const switching = confirm !== null && confirm !== "choose" && confirm !== "reset" ? (paths.find((path) => path.id === confirm) ?? null) : null;
+  const pathWords = (gone: JobSkillId[]) => gone.map((id) => JOB_SKILL_TABLE[id].name).join(" and ");
 
+  // A second tap before `busy` re-renders would send the mutation again, and its refusal ("You haven't learned Claw
+  // Barrage.") would replace the first one's success (Fable on #1013): the ref holds it at once.
+  const pending = useRef(false);
   const run = async (work: () => Promise<string>) => {
+    if (pending.current) return;
+    pending.current = true;
     setBusy(true);
     setError(null);
     try {
@@ -66,6 +88,7 @@ export const ClassTab = ({
     } catch (e) {
       setError(failure(e));
     } finally {
+      pending.current = false;
       setBusy(false);
     }
   };
@@ -168,6 +191,30 @@ export const ClassTab = ({
                 <Text style={styles.detail}>{`Weapon: ${GEAR[classWeaponOf(currentJob)].name}`}</Text>
               </View>
             </View>
+            {keeper === "wilfred" && paths.length > 0 ? (
+              <View style={styles.paths} testID="class-paths">
+                <Text style={styles.detail}>Switch a path: its ranks come back as class points, and the other path opens.</Text>
+                {paths.map((path) => (
+                  <TapBox
+                    key={path.id}
+                    onPress={() => setConfirm(path.id)}
+                    disabled={busy || balance < path.coins}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Reset ${pathWords(path.gone)} for ${path.coins} coins`}
+                    testID={`class-path-${path.id}`}
+                    box={styles.pathBox}
+                    look={styles.pathRow}
+                    dim={busy || balance < path.coins}
+                  >
+                    <Text style={styles.pathName} numberOfLines={1}>{`${isLayer3(path.id) ? "Layer 3" : "Layer 2"}: ${pathWords(path.gone)}`}</Text>
+                    <View style={styles.price}>
+                      <GoldCoin size={14} />
+                      <Text style={styles.priceText}>{path.coins}</Text>
+                    </View>
+                  </TapBox>
+                ))}
+              </View>
+            ) : null}
             {keeper === "wilfred" ? (
               <TapBox
                 onPress={() => setConfirm("reset")}
@@ -263,6 +310,46 @@ export const ClassTab = ({
             </View>
           </PopIn>
         </View>
+      ) : switching ? (
+        <View style={styles.confirmScrim} testID="class-path-confirm">
+          <PopIn style={styles.confirmCard} accessibilityViewIsModal>
+            <Text style={styles.confirmTitle} accessibilityRole="header">{`Reset ${pathWords(switching.gone)}?`}</Text>
+            <Text style={styles.confirmBody}>
+              {`${switching.points} class ${switching.points === 1 ? "point comes" : "points come"} back to spend again.${isLayer3(switching.id) ? "" : ` The other path from ${JOB_SKILL_TABLE[upgradeFrom(switching.id) ?? switching.id].name} opens.`}`}
+            </Text>
+            <View style={styles.confirmLine}>
+              <Text style={styles.detail}>Price</Text>
+              <View style={styles.price}>
+                <GoldCoin size={14} />
+                <Text style={styles.priceText}>{switching.coins}</Text>
+              </View>
+            </View>
+            <View style={styles.confirmLine}>
+              <Text style={styles.detail}>Your coins after</Text>
+              <View style={styles.price}>
+                <GoldCoin size={14} />
+                <Text style={styles.priceText}>{balance - switching.coins}</Text>
+              </View>
+            </View>
+            <View style={styles.confirmButtons}>
+              <TapBox onPress={() => setConfirm(null)} accessibilityRole="button" accessibilityLabel="Cancel" testID="class-path-cancel" look={styles.soft}>
+                <Text style={styles.softText}>Cancel</Text>
+              </TapBox>
+              <TapBox
+                onPress={() => {
+                  setConfirm(null);
+                  void run(async () => (await resetPath({ skill: switching.id }), `${pathWords(switching.gone)} reset. Spend the points in Skills.`));
+                }}
+                accessibilityRole="button"
+                accessibilityLabel={`Reset ${pathWords(switching.gone)} for ${switching.coins} coins`}
+                testID="class-path-ok"
+                look={styles.primarySmall}
+              >
+                <Text style={styles.primaryText}>Reset</Text>
+              </TapBox>
+            </View>
+          </PopIn>
+        </View>
       ) : null}
     </>
   );
@@ -290,6 +377,10 @@ const styles = StyleSheet.create({
   primaryText: { color: hud.onAccent, fontWeight: "800", fontSize: 14 },
   soft: { height: 34, paddingHorizontal: 14, borderRadius: 17, alignItems: "center", justifyContent: "center", backgroundColor: glass.rowPressed },
   softText: { color: glass.text, fontWeight: "800", fontSize: 13 },
+  paths: { gap: 6 },
+  pathBox: { alignSelf: "stretch" },
+  pathRow: { alignSelf: "stretch", minHeight: 36, paddingHorizontal: 12, borderRadius: 12, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8, backgroundColor: glass.rowPressed },
+  pathName: { flex: 1, color: glass.text, fontWeight: "700", fontSize: 13 },
   error: { color: glass.error, fontSize: 12.5, textAlign: "center" },
   confirmScrim: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0, alignItems: "center", justifyContent: "center", backgroundColor: colours.confirmScrim, borderRadius: 24 },
   confirmCard: { width: 270, alignItems: "center", gap: 10, padding: 16, borderRadius: 20, backgroundColor: glass.panelSolid, borderWidth: 1, borderColor: glass.edge },

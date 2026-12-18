@@ -67,7 +67,7 @@ import {
   SAID_BOSSES,
 } from "./plains";
 import { GEAR, gearSeen, STARTER_SWORD, type Equipped, type GearSpec } from "./plainsGear";
-import { classLearnedOf, isCastSkill, isJobSkillId, jobOf, jobSkillLevel, knownBefore, oldRankOf, oldUnits, UPGRADE_SET, type CastSkill, type Job, type LearnedJobSkills } from "./plainsJobs";
+import { classLearnedOf, isCastSkill, isJobSkillId, isWormholeSkill, jobOf, jobSkillLevel, knownBefore, oldRankOf, oldUnits, UPGRADE_SET, type CastSkill, type Job, type LearnedJobSkills } from "./plainsJobs";
 import { afterDrinking, isPotionId, potionsOf, type Potions } from "./plainsPotions";
 import { savedUpTo, type VisitSaved } from "./plainsVisits";
 import { learnedOf, type Learned } from "./plainsSkills";
@@ -167,6 +167,8 @@ export type SeenFighter = Pick<Fighter, "id" | "x" | "z" | "heading" | "walking"
     steady?: true;
     /** Until when Guardian Light's shield is on them, while it still has HP left to soak up. */
     shieldUntil?: number;
+    /** Until when Lifeward's ward keeps them from falling, while it hasn't saved them yet: gold wings over them. */
+    wardUntil?: number;
     /** Until when the Great Yeti's ice breath slows them (or a web does). */
     chilledUntil?: number;
     /** Until when the Crystal Spider's lights out dims their own light. */
@@ -892,6 +894,7 @@ export class PlainsRoom<Conn> {
         ...(f.charging !== null && f.charged !== null && isJobSkillId(f.charged) ? { chargedRank: oldRankOf(Math.max(1, jobSkillLevel(f.jobSkills ?? [], f.charged))) } : {}),
         ...(f.wall && f.wall.until > field.now ? { wallUntil: f.wall.until, ...(f.wall.steady ? { steady: true as const } : {}) } : {}),
         ...(f.shield && shieldLeft(f, field.now) > 0 ? { shieldUntil: f.shield.until } : {}),
+        ...(f.ward && field.now < f.ward.until ? { wardUntil: f.ward.until } : {}),
         ...(f.primed && field.now < f.primed.until ? { primedUntil: f.primed.until } : {}),
         ...(f.chilledUntil !== undefined && field.now < f.chilledUntil ? { chilledUntil: f.chilledUntil } : {}),
         ...(f.dimmedUntil !== undefined && field.now < f.dimmedUntil ? { dimmedUntil: f.dimmedUntil } : {}),
@@ -1128,7 +1131,8 @@ const eventKnownBefore = (event: FieldEvent, set: number): FieldEvent => {
   if (event.kind !== "hit" && event.kind !== "cast" && event.kind !== "fizzle" && event.kind !== "shot") return event;
   if (event.skill === undefined || knownBefore(event.skill, set) === event.skill) return event;
   const known = { ...event, skill: knownBefore(event.skill, set) };
-  if (known.kind !== "hit" || known.pull === undefined) return known;
+  // A Singularity told as a Warp keeps its drag: that phone plays a wormhole's.
+  if (known.kind !== "hit" || known.pull === undefined || isWormholeSkill(known.skill)) return known;
   const { pull, ...hit } = known;
   return { ...hit, pushedFrom: { x: 2 * hit.x - pull.x, z: 2 * hit.z - pull.z } };
 };
@@ -1174,13 +1178,14 @@ const withoutClassSkills = (event: FieldEvent): FieldEvent | null => {
 
 const fighterWithoutClassSkills = (f: SentFighter): SentFighter => {
   const classCast = f.cast !== undefined && f.cast !== null && isJobSkillId(f.cast.skill);
-  if (!classCast && f.charged === undefined && f.wallUntil === undefined && f.shieldUntil === undefined && f.primedUntil === undefined && f.steady === undefined) return f;
+  if (!classCast && f.charged === undefined && f.wallUntil === undefined && f.shieldUntil === undefined && f.wardUntil === undefined && f.primedUntil === undefined && f.steady === undefined) return f;
   const plain: SentFighter = { ...f };
   delete plain.charged;
   delete plain.chargedRank;
   delete plain.wallUntil;
   delete plain.steady;
   delete plain.shieldUntil;
+  delete plain.wardUntil;
   delete plain.primedUntil;
   if (classCast) plain.cast = null;
   if (f.charged !== undefined && isJobSkillId(f.charged)) plain.charging = null;

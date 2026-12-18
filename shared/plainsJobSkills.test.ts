@@ -96,8 +96,8 @@ describe("the class skill table", () => {
     for (const job of ["mage", "archer", "rogue", "warrior"] as const) expect(skillsOfJob(job)).toHaveLength(3);
     const classSkills = (["mage", "archer", "rogue", "warrior"] as const).flatMap(skillsOfJob);
     expect(classSkills).toHaveLength(12);
-    // The rest are upgrades, which keep their own cooldown rules (shared/plainsUpgrades.test.ts).
-    expect(JOB_SKILL_IDS.filter((id) => !classSkills.includes(id)).sort()).toEqual(["arrowstorm", "backstab", "bladestorm", "crushingblow", "daggervolley", "fallingstar", "fireball", "fortress", "guardianlight", "novastep", "piercingarrow", "pinningshot", "sanctuary", "scattershot", "shadowstep", "smokebomb", "stunningcharge", "trample", "tripleclaw", "tripleshot", "triplestab", "warcry", "warp", "whirlwind"]);
+    // The rest are upgrades and the Mage's layer 3s, which keep their own cooldown rules (shared/plainsUpgrades.test.ts, shared/plainsMageLayer3.test.ts).
+    expect(JOB_SKILL_IDS.filter((id) => !classSkills.includes(id)).sort()).toEqual(["arrowstorm", "backstab", "bladestorm", "clawbarrage", "crushingblow", "daggervolley", "fallingstar", "fireball", "fortress", "guardianlight", "hallowedground", "lifeward", "novastep", "piercingarrow", "pinningshot", "pyroblast", "sanctuary", "scattershot", "shadowstep", "shockstep", "singularity", "smokebomb", "stunningcharge", "trample", "tripleclaw", "tripleshot", "triplestab", "warcry", "warp", "whirlwind"]);
     expect(JOB_SKILL_MAX).toBe(5);
     for (const id of classSkills) {
       for (let rank = 2; rank <= 5; rank++) expect(jobCooldownOf(id, rank)).toBeLessThanOrEqual(jobCooldownOf(id, rank - 1));
@@ -1049,10 +1049,11 @@ describe("a Mage or an Archer slows a monster but lets it get closer, only slowe
   });
 
   test("ranged hits knock back and stun for less; the Warrior's, the Rogue's and a beginner's are as they were", () => {
-    expect(JOB_SKILL_IDS.filter((id) => hitStunOf(JOB_SKILL_TABLE[id].job, id) !== undefined).sort()).toEqual(["arrowrain", "arrowstorm", "doubleshot", "fallingstar", "fireball", "piercingarrow", "pinningshot", "rollshot", "scattershot", "tripleclaw", "tripleshot", "twinclaw", "warp"]);
+    expect(JOB_SKILL_IDS.filter((id) => hitStunOf(JOB_SKILL_TABLE[id].job, id) !== undefined).sort()).toEqual(["arrowrain", "arrowstorm", "clawbarrage", "doubleshot", "fallingstar", "fireball", "hallowedground", "piercingarrow", "pinningshot", "pyroblast", "rollshot", "scattershot", "singularity", "tripleclaw", "tripleshot", "twinclaw", "warp"]);
     expect([hitStunOf("mage", undefined), hitStunOf("archer", undefined)]).toEqual([340, 400]);
     expect(hitStunOf("mage", "twinclaw")).toBe(300);
     expect(hitStunOf("archer", "arrowrain")).toBe(200);
+    expect(hitStunOf("mage", "hallowedground")).toBe(0);
     for (const job of ["warrior", "rogue", undefined] as const) expect(hitStunOf(job, undefined)).toBeUndefined();
     expect(hitStunOf(undefined, "heavy")).toBeUndefined();
     expect([basicKnockbackOf("mage"), basicKnockbackOf("archer"), basicKnockbackOf("warrior"), basicKnockbackOf("rogue")]).toEqual([0.15, 0.15, undefined, undefined]);

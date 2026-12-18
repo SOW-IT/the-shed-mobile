@@ -30,6 +30,11 @@ import {
   pinMsOf,
   rainVolley,
   sanctuaryCircle,
+  isHavenSkill,
+  isLightSkill,
+  isWormholeSkill,
+  pyroblastBurn,
+  shockDazeMsOf,
   wormhole,
   swingSpeedOf,
   walkMultiplier,
@@ -479,16 +484,18 @@ export const monsterExp = (level: number) =>
 /**
  * The tree's power at each level from Lv. 10 (the last entry holds above): how much harder the average class's best
  * skills hit on one monster, with the points it has at that level, than before (docs/plains/plans/skills-layer3.md,
- * "Monster HP"). PR 2 counts the top rank's 10% alone ("Phased": the best build with it over the same build without),
- * so this is 1.11 once every skill a class has is at rank 5; each layer-3 and fourth-skill PR raises it for its class.
+ * "Monster HP"). PR 2 counted the top rank's 10% alone ("Phased": the best build with it over the same build without),
+ * 1.11 once every skill a class has is at rank 5; each layer-3 and fourth-skill PR raises it for its class. PR 3 adds the
+ * Mage's layer 3 (about 14% for the Mage at Lv. 75, so a quarter of that on the average): 1.15 from Lv. 47.
  * It never goes over the plan's curve for all ten PRs ("no PR leaves monsters ahead of the skills"): from Lv. 12 to 17
  * the top rank's 10% would, so there it is that curve, rounded down (1.05 at Lv. 16, the lobster's 1,141).
  * `shared/plainsTreePower.test.ts` works it out again from the skill table and the plan, and fails when either changes.
  */
 const TREE_POWER_FROM = 10;
 const TREE_POWER: readonly number[] = [
-  1, 1, 1.01, 1.02, 1.03, 1.04, 1.05, 1.07, 1.08, 1.09, 1.09, 1.09, 1.1, 1.1, 1.1,
-  1.11,
+  1, 1, 1.01, 1.02, 1.03, 1.04, 1.05, 1.07, 1.09, 1.09, 1.1, 1.1, 1.1, 1.1, 1.1,
+  1.11, 1.11, 1.11, 1.11, 1.12, 1.12, 1.12, 1.13, 1.13, 1.14, 1.14, 1.14, 1.14, 1.14, 1.14,
+  1.14, 1.14, 1.14, 1.14, 1.14, 1.14, 1.14, 1.15,
 ];
 export const treePower = (level: number) => (level < TREE_POWER_FROM ? 1 : TREE_POWER[Math.min(TREE_POWER.length - 1, Math.floor(level) - TREE_POWER_FROM)]);
 /**
@@ -2497,6 +2504,10 @@ export type Fighter = {
   volley: Volley | null;
   /** The Sanctuary this Mage laid, while it heals. */
   haven?: Haven | null;
+  /** The monster this Mage's last Pyroblast left burning, while it burns. */
+  burning?: Burning | null;
+  /** Lifeward's ward: until when a hit that would fell this fighter leaves them at 1 HP and heals `heal` of their top HP instead, once. */
+  ward?: { until: number; heal: number; /** The Mage who cast it: a save's heal is theirs. */ by: string } | null;
   /** Shadow Step: until when the Rogue's next stab is a sure critical hit, and what it adds to the critical multiplier. */
   primed?: { until: number; bonus: number } | null;
   chilledUntil?: number;
@@ -2537,9 +2548,11 @@ export const CAST_PHASES: readonly CastPhase[] = ["cast", "charge", "release", "
 export type Cast = { skill: CastSkill; at: number; heading: number; level: number; landed: boolean; target?: number | null; hitsAt?: number[]; size?: number; share?: number; moveMs?: number; /** Where Nova Step landed, or Dagger Volley was thrown from: its burst or fan is there, wherever the caster has been moved since. */ spot?: Spot };
 type CastAsk = { skill: CastSkill; phase: CastPhase; aim: Spot | null; steered?: boolean; heldMs?: number; spot?: Spot; at: number };
 /** Pulses on a spot: Arrow Rain's volleys, or (`skill: "warp"`) a wormhole, whose pulses drag `pull` units toward its middle. */
-export type Volley = Spot & { at: number; every: number; ticks: number; landed: number; radius: number; share: number; skill?: JobSkillId; pull?: number };
-/** A healing circle that stays: heals everyone on it each `every` ms, `ticks` times. */
-export type Haven = Spot & { at: number; every: number; ticks: number; landed: number; radius: number; amount: number; others: number };
+export type Volley = Spot & { at: number; every: number; ticks: number; landed: number; radius: number; share: number; skill?: JobSkillId; pull?: number; /** Singularity: its last pulse is a collapse of this share, and drags nothing. */ collapse?: number };
+/** A healing circle that stays: heals everyone on it each `every` ms, `ticks` times. Hallowed Ground's also burns every monster on it for `burn` of a weapon hit. */
+export type Haven = Spot & { at: number; every: number; ticks: number; landed: number; radius: number; amount: number; others: number; burn?: number };
+/** Pyroblast's burn on the monster it hit: `share` of a weapon hit each `every` ms, `ticks` times. */
+export type Burning = { monster: number; at: number; every: number; ticks: number; landed: number; share: number };
 
 /** `shoved`: a monster's push on a fighter, not its own dash or lunge. */
 export type Push = { x: number; z: number; speed: number; left: number; wait: number; shoved?: boolean };
@@ -2631,10 +2644,10 @@ export const shellTakes = (m: Pick<Monster, "kind" | "x" | "z" | "heading" | "mo
 export const outOfReach = (m: Pick<Monster, "aloftSince">, at: number) => m.aloftSince !== undefined && m.aloftSince !== null && at >= m.aloftSince;
 
 export type FieldEvent =
-  | { kind: "hit"; monster: number; by: string; damage: number; x: number; z: number; at: number; skill?: CastSkill; left?: number; crit?: boolean; from?: Spot; /** Its shell took SHELL_TAKES of it (the crystal crab, the boulder bug curled up): drawn grey, with a small shield. */ shell?: true; /** How wide the burst around this hit is drawn (Fireball). */ burst?: number; /** Where this hit pushes its monster from, when that isn't the fighter: the middle of a burst. */ pushedFrom?: Spot; /** The spot this hit drags its monster toward, instead of knocking it back: the middle of a wormhole (Warp). */ pull?: Spot }
+  | { kind: "hit"; monster: number; by: string; damage: number; x: number; z: number; at: number; skill?: CastSkill; left?: number; crit?: boolean; from?: Spot; /** Its shell took SHELL_TAKES of it (the crystal crab, the boulder bug curled up): drawn grey, with a small shield. */ shell?: true; /** How wide the burst around this hit is drawn (Fireball). */ burst?: number; /** Where this hit pushes its monster from, when that isn't the fighter: the middle of a burst. */ pushedFrom?: Spot; /** The spot this hit drags its monster toward, instead of knocking it back: the middle of a wormhole (Warp). */ pull?: Spot; /** A burn's tick (Pyroblast, Hallowed Ground): it neither stuns nor pushes its monster, so the phone plays no knockback for it. */ burn?: true }
   | { kind: "cast"; fighter: string; skill: CastSkill; at: number; x: number; z: number; heading: number; to?: Spot; target?: number | null; size?: number; lasts?: number; spot?: Spot }
   | { kind: "fizzle"; fighter: string; skill: CastSkill }
-  | { kind: "heal"; fighter: string; by: string; healed: number; /** A healing spot's tick (The Outpost's bonfire), not a skill's. */ rest?: true }
+  | { kind: "heal"; fighter: string; by: string; healed: number; /** A healing spot's tick (The Outpost's bonfire), not a skill's. */ rest?: true; /** Lifeward's ward kept them from falling: `healed` counts the 1 HP they were left on. */ saved?: true }
   | { kind: "miss"; fighter: string; from?: Spot; to?: Spot }
   | { kind: "shot"; fighter: string; skill: CastSkill; from: Spot; to: Spot; /** When it was loosed on the room's clock, which a catch-up batch's stamp may be past: its hits carry the same. */ at?: number }
   /** `blocked`: how much of the hit a shield took (Guardian Light); `damage` is what got through, 0 when it took it all. */
@@ -2839,9 +2852,9 @@ export const jobSkillRoll = (fighter: Pick<Fighter, "id" | "level"> & Armed, mon
 
 export const castLasts = (skill: CastSkill) => (isUltimateId(skill) ? ULTIMATES[skill].castMs : isJobSkillId(skill) ? jobSkillRow(skill).lastsMs : skill === "heavy" ? HEAVY_MS : skill === "dash" ? DASH_MS : PIERCE_MS);
 /** Skills aimed at one monster in reach, by the lock or the closest: the claws, the Fireball, and the Archer's shots and their upgrades. */
-const AIMED_SHOTS: readonly CastSkill[] = ["twinclaw", "tripleclaw", "fireball", "doubleshot", "tripleshot", "piercingarrow", "rollshot", "pinningshot", "scattershot"];
+const AIMED_SHOTS: readonly CastSkill[] = ["twinclaw", "tripleclaw", "fireball", "clawbarrage", "pyroblast", "doubleshot", "tripleshot", "piercingarrow", "rollshot", "pinningshot", "scattershot"];
 /** The Mage's aimed skills, and Backstab: with no monster in reach there is nothing to cast at. */
-const NEEDS_TARGET: readonly CastSkill[] = ["twinclaw", "tripleclaw", "fireball", "backstab"];
+const NEEDS_TARGET: readonly CastSkill[] = ["twinclaw", "tripleclaw", "fireball", "clawbarrage", "pyroblast", "backstab"];
 export const needsTarget = (skill: CastSkill) => NEEDS_TARGET.includes(skill);
 export const castRoots = (skill: CastSkill) => skill === "heavy" || NEEDS_TARGET.includes(skill) || skill === "doubleshot" || skill === "tripleshot" || skill === "piercingarrow" || skill === "daggervolley" || isHeldSwing(skill) || skill === "galearrow";
 const castHoldsFacing = (skill: CastSkill) => skill === "heavy" || skill === "pierce" || skill === "galearrow" || (isJobSkillId(skill) && !isBlinkSkill(skill) && !isDodgeSkill(skill) && !isGuardSkill(skill));
@@ -3747,7 +3760,7 @@ const rallyPack = (field: Field, leader: Monster, fighter: string) => {
   }
 };
 
-const strike = (field: Field, f: Fighter, target: Monster, struck: number, aimed: Push, events: FieldEvent[], skill?: CastSkill, crit = false, from?: Spot, seenAt = field.now - f.rewind) => {
+const strike = (field: Field, f: Fighter, target: Monster, struck: number, aimed: Push, events: FieldEvent[], skill?: CastSkill, crit = false, from?: Spot, seenAt = field.now - f.rewind, burn = false) => {
   const spec = MONSTERS[target.kind];
   const shell = shellTakes(target, from ?? f);
   const shelled = shell ? Math.max(1, Math.round(struck * (1 - SHELL_TAKES))) : struck;
@@ -3763,7 +3776,9 @@ const strike = (field: Field, f: Fighter, target: Monster, struck: number, aimed
   if (skill === undefined || !isUltimateId(skill)) fillMeter(field, f, dealt);
   target.hp -= damage;
   target.hitAt = field.now;
-  if (!stomping) {
+  // A burn's tick only hurts: it doesn't stun its monster or stop a push under way (Fable on #1013: Hallowed Ground's
+  // ticks took the sword's 800 ms stun, holding every monster on the circle 80% of its 6 s).
+  if (!stomping && !burn) {
     target.stunUntil = Math.max(target.stunUntil, field.now + (hitStunOf(f.job, skill) ?? HIT_STUN_MS));
     // A pinned monster stays where it is: the hit stuns it and nothing more.
     // A tick of the Arcane Beam doesn't cut short a harder push it is already sliding from, as long as that one carries
@@ -3788,7 +3803,7 @@ const strike = (field: Field, f: Fighter, target: Monster, struck: number, aimed
     delete target.hunting;
     if (starts) rallyPack(field, target, f.id);
   }
-  events.push({ kind: "hit", monster: target.id, by: f.id, damage, x: target.x, z: target.z, at: field.now, ...(skill ? { skill } : {}), left: Math.max(0, target.hp), ...(crit ? { crit: true } : {}), ...(armoured ? { shell: true } : {}), ...(from ? { from: { x: from.x, z: from.z } } : {}) });
+  events.push({ kind: "hit", monster: target.id, by: f.id, damage, x: target.x, z: target.z, at: field.now, ...(skill ? { skill } : {}), left: Math.max(0, target.hp), ...(crit ? { crit: true } : {}), ...(armoured ? { shell: true } : {}), ...(from ? { from: { x: from.x, z: from.z } } : {}), ...(burn ? { burn: true as const } : {}) });
   if (target.hp > 0) return dealt;
   slay(field, target, f.id, push, events);
   return dealt;
@@ -4017,7 +4032,7 @@ const lightCrystalsInArea = (field: Field, f: Fighter, cast: Cast, skill: JobSki
   const crystals = PLAINS[field.map].cave?.crystals.map((crystal, id) => ({ id, x: crystal.x, z: crystal.z, bornAt: -Infinity, crystal }));
   if (!crystals) return;
   const lit =
-    skill === "fanofknives" || skill === "bladestorm" || skill === "novastep"
+    skill === "fanofknives" || skill === "bladestorm" || skill === "novastep" || skill === "shockstep"
       ? ringTargets(field.now, middle, crystals, jobRadius(skill, cast.level) + TREE_TRUNK)
       : skill === "whirlwind"
         ? ringTargets(field.now, middle, crystals, (cast.size ?? 0) + TREE_TRUNK)
@@ -4460,6 +4475,14 @@ const healAround = (field: Field, f: Fighter, at: Spot, circle: { radius: number
   }
 };
 
+/** Lifeward's ward on everyone it reaches: a new one replaces the last, as shields do. */
+const wardAround = (field: Field, at: Spot, radius: number, ward: { until: number; heal: number; by: string }) => {
+  for (const other of Object.values(field.fighters)) {
+    if (other.dead || Math.hypot(other.x - at.x, other.z - at.z) > radius) continue;
+    other.ward = { ...ward };
+  }
+};
+
 const shieldAround = (field: Field, at: Spot, light: { radius: number; shield: number; shieldMs: number }) => {
   for (const other of Object.values(field.fighters)) {
     if (other.dead || Math.hypot(other.x - at.x, other.z - at.z) > light.radius) continue;
@@ -4522,31 +4545,32 @@ const beginJobCast = (field: Field, f: Fighter, ask: CastAsk, skill: JobSkillId,
     events.push(castEvent(f, cast, from, { ...to, spot: from, size: SMOKE_RADIUS, lasts: lostMs }));
     return true;
   }
-  if (skill === "novastep") {
+  if (skill === "novastep" || skill === "shockstep") {
     f.safe = { from: at, until: at + jobSafeMs(skill, level) };
     cast.spot = { x: f.x, z: f.z };
     events.push(castEvent(f, cast, from, { ...to, size: jobRadius(skill, level) }));
     return true;
   }
-  if (skill === "warp") {
-    const hole = wormhole(level);
-    f.volley = { ...from, at: at + hole.firstMs, every: hole.everyMs, ticks: hole.ticks, landed: 0, radius: hole.radius, share: hole.share, skill, pull: hole.pull };
+  if (isWormholeSkill(skill)) {
+    const hole = wormhole(level, skill);
+    f.volley = { ...from, at: at + hole.firstMs, every: hole.everyMs, ticks: hole.ticks, landed: 0, radius: hole.radius, share: hole.share, skill, pull: hole.pull, ...(hole.collapse === undefined ? {} : { collapse: hole.collapse }) };
     events.push(castEvent(f, cast, from, { ...to, spot: from, size: hole.radius, lasts: hole.lastsMs }));
     return true;
   }
-  if (skill === "sanctuary") {
-    const circle = sanctuaryCircle(level);
+  if (isHavenSkill(skill)) {
+    const circle = sanctuaryCircle(level, skill);
     // A phone that can't aim it (one from before this upgrade, holding Group Heal) lays it where it stands.
     const spot = aimed ?? from;
-    f.haven = { ...spot, at: at + circle.firstMs, every: circle.everyMs, ticks: circle.ticks, landed: 0, radius: circle.radius, amount: circle.amount, others: circle.others };
+    f.haven = { ...spot, at: at + circle.firstMs, every: circle.everyMs, ticks: circle.ticks, landed: 0, radius: circle.radius, amount: circle.amount, others: circle.others, ...(circle.burn === undefined ? {} : { burn: circle.burn }) };
     events.push(castEvent(f, cast, from, { spot, size: circle.radius, lasts: circle.lastsMs }));
     return true;
   }
-  if (skill === "guardianlight") {
-    const light = guardianLight(level);
+  if (isLightSkill(skill)) {
+    const light = guardianLight(level, skill);
     events.push(castEvent(f, cast, from, { size: light.radius }));
     healAround(field, f, from, light, events);
     shieldAround(field, from, light);
+    if (light.wardMs !== undefined) wardAround(field, from, light.radius, { until: at + light.wardMs, heal: light.wardHeal ?? 0, by: f.id });
     return true;
   }
   if (isGuardSkill(skill)) {
@@ -4822,7 +4846,7 @@ const turnOnMe = (field: Field, f: Fighter, at: Spot, radius: number, until: num
   }
 };
 
-const followUpTarget = (field: Field, f: Fighter, cast: Cast, skill: "twinclaw" | "tripleclaw" | "fireball" | "doubleshot" | "tripleshot" | "twinstab" | "triplestab"): Monster | undefined => {
+const followUpTarget = (field: Field, f: Fighter, cast: Cast, skill: "twinclaw" | "tripleclaw" | "fireball" | "clawbarrage" | "pyroblast" | "doubleshot" | "tripleshot" | "twinstab" | "triplestab"): Monster | undefined => {
   if (cast.target === undefined || cast.target === null) return undefined;
   const seen = seenBy(field, f, ledRewind(f)).filter((m) => m.id !== cast.target);
   const stab = isLungeStab(skill);
@@ -4878,7 +4902,7 @@ const landJobHit = (field: Field, f: Fighter, cast: Cast, n: number, events: Fie
     landDaggerVolley(field, f, cast, skill, prefix, events);
     return;
   }
-  if (skill === "twinclaw" || skill === "tripleclaw" || skill === "fireball" || skill === "doubleshot" || skill === "tripleshot" || skill === "rollshot" || skill === "pinningshot" || isLungeStab(skill) || skill === "backstab") {
+  if (skill === "twinclaw" || skill === "tripleclaw" || skill === "fireball" || skill === "clawbarrage" || skill === "pyroblast" || skill === "doubleshot" || skill === "tripleshot" || skill === "rollshot" || skill === "pinningshot" || isLungeStab(skill) || skill === "backstab") {
     const arrow = skill === "doubleshot" || skill === "tripleshot" || skill === "rollshot" || skill === "pinningshot";
     if (arrow && (cast.target ?? null) === null) {
       landLineShot(field, f, cast, skill, prefix, events);
@@ -4892,12 +4916,16 @@ const landJobHit = (field: Field, f: Fighter, cast: Cast, n: number, events: Fie
     const { damage, crit } = weaponHit(f, target, prefix, jobDamageShare(skill, cast.level), field.now, skill === "backstab" ? backstabCritOf(cast.level) : undefined);
     const burstAt = { x: target.x, z: target.z };
     // Where the caster saw every monster, read before the hit moves the target.
-    const burstSeen = skill === "fireball" ? seenBy(field, f, ledRewind(f)) : [];
+    const burstSeen = skill === "fireball" || skill === "pyroblast" ? seenBy(field, f, ledRewind(f)) : [];
     pin(field, cast, target);
     strike(field, f, target, damage, knockFor(f, target, cast.heading, knock, HIT_STOP_MS), events, skill, crit, stab ? undefined : f, field.now - ledRewind(f));
-    if (skill === "fireball") {
+    if (skill === "fireball" || skill === "pyroblast") {
       const landed = events.findLast((event) => event.kind === "hit" && event.monster === target.id);
       if (landed?.kind === "hit") landed.burst = jobRadius(skill, cast.level);
+      if (skill === "pyroblast" && field.monsters.includes(target)) {
+        const burn = pyroblastBurn(cast.level);
+        f.burning = { monster: target.id, at: field.now + burn.everyMs, every: burn.everyMs, ticks: burn.ticks, landed: 0, share: burn.share };
+      }
       // A burst that kills its target leaves the lock on a monster it also hit, as any hit on several does.
       followHits(field, f, [target, ...burstAround(field, f, cast, target, burstAt, burstSeen, prefix, events)]);
       return;
@@ -4913,7 +4941,7 @@ const landJobHit = (field: Field, f: Fighter, cast: Cast, n: number, events: Fie
     return;
   }
   const hits =
-    skill === "fanofknives" || skill === "bladestorm" || skill === "novastep"
+    skill === "fanofknives" || skill === "bladestorm" || skill === "novastep" || skill === "shockstep"
       ? ringTargets(field.now, middle, seen, jobRadius(skill, cast.level))
       : skill === "whirlwind"
         ? ringTargets(field.now, middle, seen, cast.size ?? 0)
@@ -4927,6 +4955,8 @@ const landJobHit = (field: Field, f: Fighter, cast: Cast, n: number, events: Fie
     const { damage, crit } = weaponHit(f, hit.real, prefix, share, field.now);
     struck.push(hit.real);
     strike(field, f, hit.real, damage, knockFor(middle, hit, cast.heading, knock, HIT_STOP_MS), events, skill, crit, undefined, field.now - ledRewind(f));
+    // Shock Step's burst stuns what it hits and lives through it; a boss is never stunned.
+    if (skill === "shockstep") daze(field, hit.real, shockDazeMsOf(cast.level));
   }
   followHits(field, f, struck);
 };
@@ -4954,10 +4984,18 @@ const rain = (field: Field, f: Fighter, events: FieldEvent[]) => {
     const struck: Monster[] = [];
     for (const m of ringTargets(field.now, volley, field.monsters.filter((target) => hittable(field, f, target)), volley.radius)) {
       if (!field.monsters.includes(m)) continue;
-      const { damage, crit } = weaponHit(f, m, `${skill}:${n}`, volley.share, field.now);
+      const collapsing = volley.collapse !== undefined && n === volley.ticks - 1;
+      const { damage, crit } = weaponHit(f, m, `${skill}:${n}`, collapsing ? (volley.collapse ?? 0) : volley.share, field.now);
       struck.push(m);
       const pushed = m.push;
       strike(field, f, m, damage, knockFor(volley, m, 0, castKnockback(skill), HIT_STOP_MS), events, skill, crit, undefined, field.now);
+      // A collapse knocks outwards from the hole, as any burst: the phone is told where from, as the Mage has blinked away
+      // (Fable on #1013). Only the pulses before it drag.
+      if (collapsing) {
+        const burst = events.findLast((event) => event.kind === "hit" && event.monster === m.id);
+        if (burst?.kind === "hit") burst.pushedFrom = { x: volley.x, z: volley.z };
+        continue;
+      }
       if (volley.pull === undefined || m.push === pushed) continue;
       // The hit pushed it (it wasn't stomping, mid-move or in the air): a wormhole drags it in instead. A boss is never dragged.
       m.push = isBossKind(m.kind) ? pushed : pullFor(volley, m, volley.pull);
@@ -4974,10 +5012,42 @@ const shelter = (field: Field, f: Fighter, events: FieldEvent[]) => {
   const haven = f.haven;
   if (!haven) return;
   while (haven.landed < haven.ticks && field.now >= haven.at + haven.landed * haven.every) {
+    const n = haven.landed;
     haven.landed += 1;
     healAround(field, f, haven, haven, events);
+    if (haven.burn !== undefined) scorch(field, f, haven, haven.burn, `hallowedground:${n}`, events);
   }
   if (haven.landed >= haven.ticks) f.haven = null;
+};
+
+/** A burn's tick pushes nothing (`strike` with `burn`); its kill throws the monster nowhere either. */
+const STILL: Push = { x: 0, z: 0, speed: 0, left: 0, wait: 0 };
+
+/**
+ * Hallowed Ground's burn: every monster on the circle takes `share` of a weapon hit. A burn doesn't knock back or
+ * stop a monster, and it doesn't take the caster's lock.
+ */
+const scorch = (field: Field, f: Fighter, at: Spot, share: number, prefix: string, events: FieldEvent[]) => {
+  for (const m of ringTargets(field.now, at, field.monsters.filter((target) => hittable(field, f, target)), (at as Haven).radius)) {
+    if (!field.monsters.includes(m)) continue;
+    const { damage, crit } = weaponHit(f, m, prefix, share, field.now);
+    strike(field, f, m, damage, STILL, events, "hallowedground", crit, undefined, field.now, true);
+  }
+};
+
+/** Pyroblast's burn: the monster it hit takes a small hit each second while it lives and can be hit. */
+const burnOn = (field: Field, f: Fighter, events: FieldEvent[]) => {
+  const burning = f.burning;
+  if (!burning) return;
+  while (burning.landed < burning.ticks && field.now >= burning.at + burning.landed * burning.every) {
+    const n = burning.landed;
+    burning.landed += 1;
+    const m = field.monsters.find((target) => target.id === burning.monster);
+    if (!m || !hittable(field, f, m) || spawning(field, m)) continue;
+    const { damage, crit } = weaponHit(f, m, `pyroblast:burn:${n}`, burning.share, field.now);
+    strike(field, f, m, damage, STILL, events, "pyroblast", crit, undefined, field.now, true);
+  }
+  if (burning.landed >= burning.ticks) f.burning = null;
 };
 
 const casting = (field: Field, f: Fighter, events: FieldEvent[]) => {
@@ -4997,6 +5067,7 @@ const casting = (field: Field, f: Fighter, events: FieldEvent[]) => {
   trampleThrough(field, f, events);
   rain(field, f, events);
   shelter(field, f, events);
+  burnOn(field, f, events);
   if (f.cast && field.now >= f.cast.at + castLasts(f.cast.skill)) {
     f.cast = null;
     if (f.swingAt === null) releaseFacingHold(f);
@@ -5252,6 +5323,15 @@ const drink = (field: Field, f: Fighter, events: FieldEvent[]) => {
 };
 
 const die = (field: Field, f: Fighter, events: FieldEvent[]) => {
+  // Lifeward: saved at 1 HP and healed, once, while its ward lasts.
+  if (f.ward && field.now < f.ward.until) {
+    const healed = Math.max(0, Math.round(maxHp(f.level, f.job) * f.ward.heal));
+    f.hp = 1 + healed;
+    const by = f.ward.by;
+    f.ward = null;
+    events.push({ kind: "heal", fighter: f.id, by, healed: healed + 1, saved: true });
+    return;
+  }
   f.dead = true;
   f.hp = 0;
   f.poison = null;
@@ -5272,6 +5352,8 @@ const die = (field: Field, f: Fighter, events: FieldEvent[]) => {
   f.shield = null;
   f.volley = null;
   f.haven = null;
+  f.burning = null;
+  f.ward = null;
   f.asks = [];
   f.ult = 0;
   f.ultimate = null;
@@ -6299,6 +6381,7 @@ const tick = (field: Field, dt: number, events: FieldEvent[]) => {
       if (f.push) moveFighter(f, dt, field.map, field.now);
       rain(field, f, events);
       shelter(field, f, events);
+      burnOn(field, f, events);
       ultimateTick(field, f, events);
       continue;
     }

@@ -3,7 +3,7 @@ import type { Doc } from "./_generated/dataModel";
 import { internalMutation, internalQuery, mutation, query, type MutationCtx } from "./_generated/server";
 import { acceptClaim, classQuestExp, gainExp, GIANT_SNAIL_KIND, isPlainsMap, isQuestId, isSpoilId, maxHp, PLAINS, questBefore, questExp, questOpen, questReady, QUESTS, questsAfterKills, settledProgress, spoilPrice, START_CREDIT_MINUTES, type Claim, type QuestState, type SpoilId } from "../shared/plains";
 import { canEquip, classLockOf, classWeaponOf, equippedFor, GEAR, isGearId, ownedCount, sellPrice, STARTER_SWORD, type Equipped, type GearCatalogue, type GearSlot, type GearSpec } from "../shared/plainsGear";
-import { canChooseClassVersion, canRaiseJobSkill, CLASS_QUEST_COINS, CLASS_QUEST_LEDGER_ITEM, classLearnedOf, isJobSkillId, oldUnits, ranksBackOf, JOB_MIN_LEVEL, JOB_RESET_COINS, JOB_SKILL_MAX, JOB_SKILL_TABLE, jobArticle, jobOf, jobPointsLeft, JOBS, jobSkillLevel, raisedJobSkill, upgradeFrom, upgradeState, type Job, type LearnedJobSkills } from "../shared/plainsJobs";
+import { canChooseClassVersion, canRaiseJobSkill, CLASS_QUEST_COINS, CLASS_QUEST_LEDGER_ITEM, classLearnedOf, isJobSkillId, oldUnits, ranksBackOf, JOB_MIN_LEVEL, JOB_RESET_COINS, JOB_SKILL_MAX, JOB_SKILL_TABLE, jobArticle, jobOf, jobPointsLeft, JOBS, jobSkillLevel, pathReset, raisedJobSkill, upgradeFrom, upgradeState, type Job, type LearnedJobSkills } from "../shared/plainsJobs";
 import { afterDrinking, isPotionId, packPrice, packsThatFit, POTION_CARRY_MAX, POTIONS, potionsOf } from "../shared/plainsPotions";
 import { GEAR_KEEPER_NPCS, keeperFirstName, sellsGear, sellsPotion, soldElsewhere, type GearKeeper } from "../shared/plainsShops";
 import { hpNow, hpToKeep, restForCap } from "../shared/plainsFountain";
@@ -813,6 +813,35 @@ export const chooseClass = mutation({
     });
     await syncMemberJob(ctx, me.email, job);
     return { job, jobSince: now, level: before.level, exp: before.exp, expGained: 0, coins: 0, weapon: null, firstTime: false };
+  },
+});
+
+/**
+ * Switching paths at Wilfred (docs/plains/plans/skills-layer3.md, Q7): an upgrade with the layer 3 under it, or a
+ * layer 3 alone, goes, its ranks back as class points, for 50 coins a layer. The class and its skills stay.
+ */
+export const resetPath = mutation({
+  args: { skill: v.string() },
+  returns: traded,
+  handler: async (ctx, { skill }) => {
+    const me = await atKeeper(ctx);
+    if (!isJobSkillId(skill)) throw new ConvexError("There's no such class skill.");
+    const row = await profileOf(ctx, me.email);
+    const job = jobOf(row?.job);
+    if (!row || !job) throw new ConvexError("You don't have a class.");
+    const spec = JOB_SKILL_TABLE[skill];
+    if (spec.job !== job) throw new ConvexError(`${spec.name} is ${jobArticle(spec.job)} skill.`);
+    if (upgradeFrom(skill) === undefined) throw new ConvexError(`${spec.name} isn't a path. Reset your class to take it back.`);
+    const reset = pathReset(classLearnedOfRow(row, job), skill);
+    if (!reset) throw new ConvexError(`You haven't learned ${spec.name}.`);
+    const now = Date.now();
+    const wallet = await ensureWallet(ctx, me.email, now);
+    if (wallet.balance < reset.coins) throw new ConvexError(moreCoins(reset.coins - wallet.balance));
+    const balance = wallet.balance - reset.coins;
+    await ctx.db.patch("worldWallets", wallet._id, { balance });
+    await ctx.db.patch("plainsProfiles", row._id, classPatchOf(row, job, reset.learned));
+    await ctx.db.insert("coinLedger", { email: me.email, delta: -reset.coins, kind: "path-reset", item: skill, at: now });
+    return { balance, coins: -reset.coins };
   },
 });
 

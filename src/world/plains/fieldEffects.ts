@@ -8,15 +8,15 @@ import type { Effect, TrailSkill, ZoneSkill } from "./usePlainsRoom";
 import { damageNumber } from "./damageNumber";
 
 const TRAILS: readonly CastSkill[] = ["dash", "pierce", "blink", "dodge", "rollshot", "twinstab", "rush"] satisfies TrailSkill[];
-const ZONES: readonly CastSkill[] = ["groupheal", "arrowrain", "arrowstorm", "fallingstar", "fanofknives", "bladestorm", "daggervolley", "smokebomb", "cleave", "crushingblow", "whirlwind", "warcry", "warp", "novastep", "sanctuary", "guardianlight"] satisfies ZoneSkill[];
+const ZONES: readonly CastSkill[] = ["groupheal", "arrowrain", "arrowstorm", "fallingstar", "fanofknives", "bladestorm", "daggervolley", "smokebomb", "cleave", "crushingblow", "whirlwind", "warcry", "warp", "novastep", "sanctuary", "guardianlight", "singularity", "shockstep", "hallowedground", "lifeward"] satisfies ZoneSkill[];
 /** Zones that last as long as the room says and are timed by its clock, so what they show keeps step with what lands. */
-const TIMED_ZONES: readonly CastSkill[] = ["arrowrain", "arrowstorm", "fallingstar", "bladestorm", "daggervolley", "smokebomb", "cleave", "crushingblow", "whirlwind", "warp", "sanctuary"];
+const TIMED_ZONES: readonly CastSkill[] = ["arrowrain", "arrowstorm", "fallingstar", "bladestorm", "daggervolley", "smokebomb", "cleave", "crushingblow", "whirlwind", "warp", "sanctuary", "singularity", "hallowedground"];
 /** Zones drawn round their caster as they move: the room centres each of Blade Storm's hits on the Rogue where they are then. */
 const MOVING_ZONES: readonly CastSkill[] = ["bladestorm"];
 /** How long a Falling Star's strike shows after the arrow lands. */
 export const STAR_BURST_MS = 450;
 /** Zones that fade out after the room's time for them is up, rather than within it. */
-const FADING_ZONES: readonly CastSkill[] = ["arrowrain", "arrowstorm", "smokebomb", "warp", "sanctuary"];
+const FADING_ZONES: readonly CastSkill[] = ["arrowrain", "arrowstorm", "smokebomb", "warp", "sanctuary", "singularity", "hallowedground"];
 /** How long Nova Step's burst shows where the Mage lands. */
 export const NOVA_MS = 450;
 /** How long War Cry's shout shows round the Warrior: its guard lasts far longer, and is drawn on each fighter it covers. */
@@ -27,7 +27,7 @@ export const trailOf = (skill: CastSkill): TrailSkill | null =>
   isTeleportSkill(skill) ? "blink" : isRollSkill(skill) ? "rollshot" : isDodgeSkill(skill) ? "dodge" : isLungeStab(skill) ? "twinstab" : isRushSkill(skill) ? "rush" : isTrail(skill) ? skill : null;
 const isZone = (skill: CastSkill): skill is ZoneSkill => ZONES.includes(skill);
 /** Zones drawn on the ground, under everyone standing on them. */
-const GROUND_ZONES: readonly CastSkill[] = ["cleave", "warp", "novastep", "sanctuary", "guardianlight"];
+const GROUND_ZONES: readonly CastSkill[] = ["cleave", "warp", "novastep", "sanctuary", "guardianlight", "singularity", "shockstep", "hallowedground", "lifeward"];
 export const isGroundZone = (skill: ZoneSkill) => GROUND_ZONES.includes(skill);
 export const ZONE_MS = 600;
 export const ZONE_FADE_MS = 300;
@@ -52,8 +52,8 @@ export const FIREBALL_BURST_MS = 420;
 const ARROW_SKILLS: readonly CastSkill[] = ["doubleshot", "tripleshot", "piercingarrow", "rollshot", "pinningshot", "scattershot"];
 
 export const shotOf = (skill: CastSkill | undefined, job: Job | undefined): "claw" | "arrow" | "fireball" | null => {
-  if (skill === "fireball") return "fireball";
-  if (skill === "twinclaw" || skill === "tripleclaw" || (skill === undefined && job === "mage")) return "claw";
+  if (skill === "fireball" || skill === "pyroblast") return "fireball";
+  if (skill === "twinclaw" || skill === "tripleclaw" || skill === "clawbarrage" || (skill === undefined && job === "mage")) return "claw";
   if (skill !== undefined && ARROW_SKILLS.includes(skill)) return "arrow";
   if (skill === undefined && job === "archer") return "arrow";
   return null;
@@ -86,7 +86,7 @@ export const effectsOf = (
   const shotAt = (event: FieldEvent, by: string) => {
     const time = timed(event);
     const rolled = (event.kind === "hit" || event.kind === "shot") && event.skill !== undefined && isRollSkill(event.skill);
-    const heavy = event.kind === "shot" && event.skill === "piercingarrow";
+    const heavy = (event.kind === "shot" && event.skill === "piercingarrow") || (event.kind === "hit" && event.skill === "pyroblast");
     return { by, at: at + (time?.wait ?? 0), ...(time && time.nth > 0 ? { nth: time.nth } : {}), ...(rolled ? { rolled: true as const } : {}), ...(heavy ? { heavy: true as const } : {}) };
   };
   // A stomp's or a special move's hurt shows when the landing is shown, not when the batch arrives.
@@ -102,13 +102,15 @@ export const effectsOf = (
       const damage: Effect = { id: id(), kind: "damage", x: event.x, z: event.z, text: event.shell ? `🛡${damageNumber(event.damage)}` : damageNumber(event.damage), at, mine: false, ...(event.crit ? { crit: true } : {}), ...(event.shell ? { shell: true as const } : {}) };
       // A Piercing Arrow is one arrow however many it hits: its `shot` draws it, and each hit only waits for it.
       const shot = event.from && event.skill !== "piercingarrow" ? shotOf(event.skill, where(event.by)?.job) : null;
-      return shot && event.from ? [{ id: id(), kind: "shot", shot, from: event.from, to: { x: event.x, z: event.z }, monster: event.monster, ...shotAt(event, event.by), ...(event.burst === undefined ? {} : { burst: event.burst }) }, damage] : [damage];
+      // A burn's tick comes from no shooter: small flames on the monster with its number.
+      const flare: Effect[] = event.burn === true ? [{ id: id(), kind: "flare", x: event.x, z: event.z, at }] : [];
+      return shot && event.from ? [{ id: id(), kind: "shot", shot, from: event.from, to: { x: event.x, z: event.z }, monster: event.monster, ...shotAt(event, event.by), ...(event.burst === undefined ? {} : { burst: event.burst }) }, damage] : [...flare, damage];
     }
     // A train ran it over (The Metro): its number, as a hit's, though nobody struck it.
     if (event.kind === "run-over") return [{ id: id(), kind: "damage", x: event.x, z: event.z, text: damageNumber(event.damage), at, mine: false }];
     if (event.kind === "miss" && event.from && event.to) return [{ id: id(), kind: "shot", shot: "arrow", from: event.from, to: event.to, ...shotAt(event, event.fighter) }];
     if (event.kind === "shot") return [{ id: id(), kind: "shot", shot: "arrow", from: event.from, to: event.to, ...shotAt(event, event.fighter) }];
-    if (event.kind === "heal" && event.healed > 0) return [{ id: id(), kind: "heal", fighter: event.fighter, amount: event.healed, at, ...(event.rest ? { rest: true as const } : {}) }];
+    if (event.kind === "heal" && event.healed > 0) return [{ id: id(), kind: "heal", fighter: event.fighter, amount: event.healed, at, ...(event.rest ? { rest: true as const } : {}), ...(event.saved ? { saved: true as const } : {}) }];
     if (event.kind === "hurt") {
       const spot = where(event.fighter);
       // A shield that took the whole hit shows that, not a 0.
@@ -131,9 +133,10 @@ export const effectsOf = (
     const trailed = event.kind === "cast" && event.fighter !== me && event.to ? trailOf(event.skill) : null;
     const trail: Effect[] = event.kind === "cast" && event.to && trailed ? [{ id: id(), kind: "trail", skill: trailed, from: { x: event.x, z: event.z }, to: event.to, at: event.at + shown.behind }] : [];
     if (event.kind === "cast" && isZone(event.skill) && event.size !== undefined) {
-      // Nova Step bursts where the Mage lands; a wormhole, a rain or a Sanctuary where the room put it; the rest around the caster.
-      const spot = event.skill === "novastep" ? (event.to ?? { x: event.x, z: event.z }) : (event.spot ?? { x: event.x, z: event.z });
-      const lasts = event.skill === "warcry" ? WAR_CRY_MS : (event.lasts ?? (event.skill === "novastep" ? NOVA_MS : ZONE_MS));
+      // Nova Step and Shock Step burst where the Mage lands; a wormhole, a rain or a Sanctuary where the room put it; the rest around the caster.
+      const lands = event.skill === "novastep" || event.skill === "shockstep";
+      const spot = lands ? (event.to ?? { x: event.x, z: event.z }) : (event.spot ?? { x: event.x, z: event.z });
+      const lasts = event.skill === "warcry" ? WAR_CRY_MS : (event.lasts ?? (lands ? NOVA_MS : ZONE_MS));
       return [...trail, { id: id(), kind: "zone", skill: event.skill, ...spot, heading: event.heading, size: event.size, lasts, at: event.fighter !== me ? event.at + shown.behind : TIMED_ZONES.includes(event.skill) ? event.at : at, ...(MOVING_ZONES.includes(event.skill) ? { by: event.fighter } : {}) }];
     }
     if (event.kind === "cast" && event.skill === "galearrow" && event.fighter !== me && event.to) return [{ id: id(), kind: "gale", from: { x: event.x, z: event.z }, to: event.to, heading: event.heading, at: event.at + shown.behind }];

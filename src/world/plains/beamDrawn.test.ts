@@ -76,3 +76,16 @@ test("the phone plays no knockback of its own for an Arcane Beam tick, and still
   expect(skillKnock({ skill: "fireball" }, undefined, me, 0, HIT_STOP_MS)).toEqual({});
   expect(skillKnock({ skill: "warp", pull: { x: 0, z: 0 } }, target, me, 0, HIT_STOP_MS)?.dragged).toBe(true);
 });
+
+// Fable on #1013: the room holds a burning monster still, so the caster's phone played a jolt and a slide back on each tick.
+test("a burn's tick plays no knockback; a wormhole drags by its own row's pull; a collapse pushes from the hole", () => {
+  const me = { x: 0, z: 5, heading: 0 };
+  const target = { x: 0, z: 2 };
+  expect(skillKnock({ skill: "pyroblast", burn: true }, target, me, 0, HIT_STOP_MS)).toBeNull();
+  expect(skillKnock({ skill: "hallowedground", burn: true }, target, me, 0, HIT_STOP_MS)).toBeNull();
+  const hole = { x: 0, z: 0 };
+  expect(skillKnock({ skill: "singularity", pull: hole }, target, me, 0, HIT_STOP_MS)?.push?.left).toBeCloseTo(0.8);
+  expect(skillKnock({ skill: "warp", pull: hole }, target, me, 0, HIT_STOP_MS)?.push?.left).toBeCloseTo(0.6);
+  // Pushed from the hole at z 0, it goes further from it (up z), not toward it, as from the Mage at z 5 it would.
+  expect(skillKnock({ skill: "singularity", pushedFrom: hole }, target, me, 0, HIT_STOP_MS)?.push?.z).toBeGreaterThan(0);
+});

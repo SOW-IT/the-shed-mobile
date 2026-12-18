@@ -927,14 +927,26 @@ and its rank 1 does more than rank 5 of the skill it came from, in one use and
 over a fight.
 _Avoid_: evolution, advanced skill, tier 2, second job
 
+**Layer 3**:
+The skill an **Upgrade** opens at its **Rank** 5, one under each upgrade, such
+as Claw Barrage under Triple Claw or Pyroblast under Fireball. Nothing to
+choose: learning it takes the upgrade's place in its **Skill slot**, and its
+rank 1 does more than the upgrade's rank 5. The Mage has six from 18 Dec 2026;
+the other classes follow, one class a release. The upgrade is layer 2 and the
+class skill layer 1.
+_Avoid_: tier 3, third upgrade, ultimate (an Ultimate is the meter skill)
+
 **Path**:
-The **Upgrade** you chose from a pair. Only a class reset undoes it.
+The **Upgrade** you chose from a pair, with the **Layer 3** under it. Wilfred
+switches one: 50 coins for a layer 3 alone, 100 for an upgrade with its layer
+3, the ranks coming back as class points ("switching paths"). The class reset
+(200 coins) still undoes the lot.
 _Avoid_: branch, build, spec
 
 **Skill tree**:
 The board in the Skills window: the basic attack on top, your class skills
 under it, and under each of those its two **Upgrades**, shown even while
-locked.
+locked. An upgrade's detail leads to its **Layer 3**, and back.
 _Avoid_: skill board, talent tree
 
 **Wormhole**:

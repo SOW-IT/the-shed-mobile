@@ -18,11 +18,11 @@ const LAST_STAFF = "sunfire-staff";
 const WORN = ["railsteel-helmet", "railsteel-plate"];
 const OWNED = ["sunforged-helmet", "sunforged-plate"];
 // The cap (MAX_LEVEL) and its class points (jobPoints): shared/plains.test.ts and plainsUpgrades.test.ts pin both. The
-// seeded Mage holds 68 but a class has 30 ranks to buy (three skills and three upgrades at rank 5), so the card's pill
-// and both badges say 30 (jobPointsToSpend).
+// seeded Mage holds 68 but has 45 ranks to buy (three skills, three upgrades and, since the skills rework's PR 3, three
+// layer 3s at rank 5), so the card's pill and both badges say 45 (jobPointsToSpend).
 const CAP = 75;
 const CAP_POINTS = 68;
-const TO_SPEND = 30;
+const TO_SPEND = 45;
 
 mkdirSync(OUT, { recursive: true });
 const email = person(TOP_GEAR_PERSON).email;

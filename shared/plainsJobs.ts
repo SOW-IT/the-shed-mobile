@@ -17,6 +17,8 @@ type JobSpec = {
 
 export const JOB_MIN_LEVEL = 10;
 export const JOB_RESET_COINS = 200;
+/** Switching paths at Wilfred (docs/plains/plans/skills-layer3.md, Q7): 50 coins for each layer reset. */
+export const PATH_RESET_COINS = 50;
 /** 25, then 17 (70%, rounded down, 10 Dec 2026), then 11 (70% of 17, rounded down, 15 Dec), with every quest's coins. */
 export const CLASS_QUEST_COINS = 11;
 export const CLASS_QUEST_LEDGER_ITEM = "class-quest";
@@ -113,6 +115,13 @@ type JobSkillRow = {
   dazeMs?: Scale;
   /** Nothing knocks you back while its guard lasts (Fortress). */
   steady?: boolean;
+  /** What a burn does each second, in weapon hits: on the monster a Pyroblast hit (`pulses` times), or on every monster in a Hallowed Ground. */
+  burn?: Scale;
+  /** What a wormhole's last pulse does as it collapses (Singularity), in weapon hits. */
+  collapse?: Scale;
+  /** Lifeward: how long it keeps each player it covers from falling, in ms, and the share of their top HP a save heals. */
+  wardMs?: Scale;
+  wardHeal?: Scale;
   /** The guard it gives every other player in its radius (War Cry). */
   othersCut?: Scale;
   heal?: Scale;
@@ -147,6 +156,16 @@ export const JOB_SKILL_TABLE = {
   guardianlight: { job: "mage", name: "Guardian Light", blurb: "Heal you, and everyone else around you twice as much, at once, and put a shield on everyone it reaches.", from: "groupheal", set: 2, charge: false, cooldownMs: [10500, 0], lastsMs: 300, heal: [56, 4], radius: [3.4, 0], shield: [20, 3.3333], shieldMs: 5000 },
   blink: { job: "mage", name: "Blink", blurb: "Vanish and reappear a short way off, the way the stick points or you face.", charge: false, cooldownMs: [8000, -300], lastsMs: 50, distance: [3.5, 0.15], moveMs: 50 },
   groupheal: { job: "mage", name: "Group Heal", blurb: "Hold to grow a healing circle, let go to heal you, and everyone else inside it twice as much.", charge: true, cooldownMs: [15000, -500], lastsMs: 300, heal: [25, 3], radius: [2.5, 0.1], fullMs: 1500, minHoldMs: 300, smallest: 1.2, weakest: 0.4 },
+  // The Mage's layer 3 (docs/plains/plans/skills-layer3.md, section 3), the sixth round: one under each upgrade, opened at
+  // its upgrade's rank 5. Rank 1 to 5 is old rank 2 to 10, so each scale is [rank 1 - step, step] with step = (rank 5 - rank 1) / 8.
+  // Claw Barrage's cooldown falls from 5.1 s to 4.9 s (3923.1 to 3769.2 before `longerCooldown`); the rest keep their upgrade's.
+  // A burn's tick never stuns (`strike`'s `burn`); Hallowed Ground's `stunMs: 0` says so where its row is read (Fable on #1013).
+  clawbarrage: { job: "mage", name: "Claw Barrage", blurb: "Four claw swipes at your locked or closest monster in reach.", from: "tripleclaw", set: 6, charge: false, cooldownMs: [3942.31, -19.2308], lastsMs: 1000, hitsAtMs: [200, 420, 640, 860], damage: [1.21, 0.01], reach: [JOB_BASICS.mage.reach, 0], knockback: 0.1, stunMs: RANGED_STUN_MS },
+  pyroblast: { job: "mage", name: "Pyroblast", blurb: "A great ball of fire that bursts on the monster it hits and leaves it burning.", from: "fireball", set: 6, charge: false, cooldownMs: [4200, 0], lastsMs: 800, hitsAtMs: [550], damage: [4.35, 0.05], splash: [2.575, 0.025], radius: [2.175, 0.025], burn: [0.14375, 0.00625], pulses: 3, reach: [JOB_BASICS.mage.reach, 0], knockback: 0.3, stunMs: RANGED_STUN_MS },
+  singularity: { job: "mage", name: "Singularity", blurb: "Blink and leave a deeper wormhole: it drags harder and collapses with a bang.", from: "warp", set: 6, charge: false, cooldownMs: [5300, 0], lastsMs: 50, damage: [0.1975, 0.0025], collapse: [0.55, 0.05], radius: [2.4, 0], distance: [5, 0.0556], moveMs: 50, pulses: 7, pull: 0.8, stunMs: RANGED_STUN_MS },
+  shockstep: { job: "mage", name: "Shock Step", blurb: "Blink and burst where you land, stunning every monster around you.", from: "novastep", set: 6, charge: false, cooldownMs: [5300, 0], lastsMs: 250, hitsAtMs: [100], damage: [2.55, 0.05], radius: [2.15, 0.05], distance: [5, 0.0556], safeMs: [700, 0], dazeMs: [1100, 100], moveMs: 50, knockback: 0.6 },
+  hallowedground: { job: "mage", name: "Hallowed Ground", blurb: "Hold and aim with the stick, let go to lay a wide circle there. It heals everyone in it and burns every monster in it, each second, for 6 seconds.", from: "sanctuary", set: 6, charge: true, cooldownMs: [10500, 0], lastsMs: 300, heal: [27, 1], burn: [0.1375, 0.0125], radius: [4.875, 0.125], reach: [4.5, 0], fullMs: 300, minHoldMs: 300, pulses: 6, stunMs: 0 },
+  lifeward: { job: "mage", name: "Lifeward", blurb: "Heal and shield everyone around you. Anyone it covers who would fall is saved instead.", from: "guardianlight", set: 6, charge: false, cooldownMs: [10500, 0], lastsMs: 300, heal: [97.5, 2.5], radius: [3.4, 0], shield: [56.25, 3.75], shieldMs: 6000, wardMs: [7500, 500], wardHeal: [0.18125, 0.01875] },
   // The Archer's upgrades, the third round. Triple Shot's cooldown is Triple Claw's: 6 s at rank 1 and 0.1 s less each rank. The rest keep their skill's rank-10 cooldown: 4200 shows 5.46 s, 5300 6.89 s, 9500 12.35 s.
   tripleshot: { job: "archer", name: "Triple Shot", blurb: "Three arrows in quick succession at your locked or closest monster in reach, or straight ahead when none is.", from: "doubleshot", set: 3, charge: false, cooldownMs: [4615.4, -76.92], lastsMs: 850, hitsAtMs: [250, 450, 650], damage: [1.1, 0.042222], reach: [JOB_BASICS.archer.reach, 0], knockback: 0.1, stunMs: RANGED_STUN_MS },
   piercingarrow: { job: "archer", name: "Piercing Arrow", blurb: "One heavy arrow at your locked or closest monster in reach, or straight ahead when none is. It flies on through every monster in its line, and those behind the first take a smaller hit.", from: "doubleshot", set: 3, charge: false, cooldownMs: [4200, 0], lastsMs: 700, hitsAtMs: [450], damage: [2.8, 0.11111], splash: [1.1, 0.15556], reach: [JOB_BASICS.archer.reach, 0], knockback: 0.3, stunMs: RANGED_STUN_MS },
@@ -193,11 +212,24 @@ export const upgradeFrom = (id: JobSkillId): JobSkillId | undefined => {
   return from !== undefined && isJobSkillId(from) ? from : undefined;
 };
 const isUpgrade = (id: JobSkillId) => upgradeFrom(id) !== undefined;
-/** The latest round of upgrades this build knows: what a phone says in its hello (`upgradeSet`). */
-export const UPGRADE_SET = 5;
+/**
+ * A layer 3 (docs/plains/plans/skills-layer3.md): it grows from an upgrade, not a class skill, opens at that upgrade's
+ * top rank, and takes its place on the ring. Saved with the upgrades (`jobUpgrades`, `classRanks`).
+ */
+export const isLayer3 = (id: JobSkillId) => {
+  const from = upgradeFrom(id);
+  return from !== undefined && isUpgrade(from);
+};
+/** The class skill an upgrade or layer 3 grows from, at the top of its path; a class skill is its own. */
+const rootOf = (id: JobSkillId): JobSkillId => {
+  const from = upgradeFrom(id);
+  return from === undefined ? id : rootOf(from);
+};
+/** The latest round of upgrades this build knows: what a phone says in its hello (`upgradeSet`). Round 6 is the Mage's layer 3. */
+export const UPGRADE_SET = 6;
 const upgradeSetOf = (id: JobSkillId) => jobSkillRow(id).set ?? 1;
 /** Blink and its upgrades: you vanish and are at once where it lands. */
-const BLINKS: readonly CastSkill[] = ["blink", "warp", "novastep"];
+const BLINKS: readonly CastSkill[] = ["blink", "warp", "novastep", "singularity", "shockstep"];
 export const isBlinkSkill = (skill: CastSkill) => BLINKS.includes(skill);
 /** Roll Shot and its upgrades: you roll backwards as the arrow leaves. */
 const ROLLS: readonly CastSkill[] = ["rollshot", "pinningshot", "scattershot"];
@@ -226,7 +258,7 @@ type GuardSkill = "ironwall" | "fortress" | "warcry";
 export const isGuardSkill = (skill: CastSkill | undefined): skill is GuardSkill => skill === "ironwall" || skill === "fortress" || skill === "warcry";
 /** A job's three class skills, without their upgrades. */
 export const skillsOfJob = (job: Job) => JOB_SKILL_IDS.filter((id) => JOB_SKILL_TABLE[id].job === job && !isUpgrade(id));
-/** The two upgrades a class skill opens at its top rank; none for a skill that has no pair yet. */
+/** The two upgrades a class skill opens at its top rank (none for a skill that has no pair yet), or the one layer 3 an upgrade opens. */
 export const upgradesOf = (id: JobSkillId) => JOB_SKILL_IDS.filter((upgrade) => upgradeFrom(upgrade) === id);
 
 const rankOf = (rank: number) => Math.min(JOB_SKILL_MAX, Math.max(1, Math.floor(rank)));
@@ -327,28 +359,57 @@ export const smokeMsOf = (rank: number) => Math.round(atRank(JOB_SKILL_TABLE.smo
 /** How long a Pinning Shot holds its target, in ms. */
 export const pinMsOf = (rank: number) => Math.round(atRank(JOB_SKILL_TABLE.pinningshot.pinMs, rank));
 
-/** Warp's wormhole: Arrow Rain's pulses on the spot you left, each one dragging what it hits toward the middle. */
-export const wormhole = (rank: number) => {
-  const row = JOB_SKILL_TABLE.warp;
-  return { ticks: row.pulses, radius: jobRadius("warp", rank), share: jobDamageShare("warp", rank), pull: row.pull, firstMs: RAIN_FIRST_MS, everyMs: RAIN_EVERY_MS, lastsMs: RAIN_FIRST_MS + (row.pulses - 1) * RAIN_EVERY_MS };
+/** Warp and Singularity: the wormhole a blink leaves. */
+type WormholeSkill = "warp" | "singularity";
+export const isWormholeSkill = (skill: CastSkill | undefined): skill is WormholeSkill => skill === "warp" || skill === "singularity";
+/**
+ * A wormhole: Arrow Rain's pulses on the spot you left, each one dragging what it hits toward the middle. Singularity's
+ * collapses after its pulses: one more pulse (`ticks` counts it) that does `collapse` and drags nothing.
+ */
+export const wormhole = (rank: number, id: WormholeSkill = "warp") => {
+  const row = jobSkillRow(id);
+  const pulses = row.pulses ?? 0;
+  const collapse = row.collapse ? { collapse: strongerAtRank(id, row.collapse, rank) } : {};
+  const ticks = pulses + (row.collapse ? 1 : 0);
+  return { ticks, radius: jobRadius(id, rank), share: jobDamageShare(id, rank), pull: row.pull ?? 0, ...collapse, firstMs: RAIN_FIRST_MS, everyMs: RAIN_EVERY_MS, lastsMs: RAIN_FIRST_MS + (ticks - 1) * RAIN_EVERY_MS };
 };
+
+/** Pyroblast's burn on the monster it hit: `ticks` hits of `share` a second, the first a second after the ball lands. */
+const BURN_EVERY_MS = 1000;
+export const pyroblastBurn = (rank: number) => ({ share: strongerAtRank("pyroblast", JOB_SKILL_TABLE.pyroblast.burn, rank), ticks: JOB_SKILL_TABLE.pyroblast.pulses, everyMs: BURN_EVERY_MS });
+/** How long a Shock Step stuns each monster its burst hits, in ms (bosses are never stunned). */
+export const shockDazeMsOf = (rank: number) => Math.round(atRank(JOB_SKILL_TABLE.shockstep.dazeMs, rank));
 
 const SANCTUARY_FIRST_MS = 500;
 const SANCTUARY_EVERY_MS = 1000;
 export const SANCTUARY_MS = 6000;
 
-/** Sanctuary's circle: it stays 6 s and heals six times, a second apart, the first half a second after it is laid. */
-export const sanctuaryCircle = (rank: number) => {
-  const row = JOB_SKILL_TABLE.sanctuary;
-  const amount = Math.round(strongerAtRank("sanctuary", row.heal, rank));
-  return { radius: jobRadius("sanctuary", rank), amount, others: amount * HEAL_OTHERS_TIMES, ticks: row.pulses, firstMs: SANCTUARY_FIRST_MS, everyMs: SANCTUARY_EVERY_MS, lastsMs: SANCTUARY_MS };
+/** Sanctuary and Hallowed Ground: a circle laid on the ground that heals. */
+type HavenSkill = "sanctuary" | "hallowedground";
+export const isHavenSkill = (skill: CastSkill | undefined): skill is HavenSkill => skill === "sanctuary" || skill === "hallowedground";
+/**
+ * Sanctuary's circle: it stays 6 s and heals six times, a second apart, the first half a second after it is laid.
+ * Hallowed Ground's is wider, and each time it also burns every monster in it for `burn` of a weapon hit.
+ */
+export const sanctuaryCircle = (rank: number, id: HavenSkill = "sanctuary") => {
+  const row = jobSkillRow(id);
+  const amount = Math.round(strongerAtRank(id, row.heal, rank));
+  const burn = row.burn ? { burn: strongerAtRank(id, row.burn, rank) } : {};
+  return { radius: jobRadius(id, rank), amount, others: amount * HEAL_OTHERS_TIMES, ...burn, ticks: row.pulses ?? 0, firstMs: SANCTUARY_FIRST_MS, everyMs: SANCTUARY_EVERY_MS, lastsMs: SANCTUARY_MS };
 };
 
-/** Guardian Light: one heal around you, and a shield on everyone it reaches. */
-export const guardianLight = (rank: number) => {
-  const row = JOB_SKILL_TABLE.guardianlight;
-  const amount = Math.round(strongerAtRank("guardianlight", row.heal, rank));
-  return { radius: jobRadius("guardianlight", rank), amount, others: amount * HEAL_OTHERS_TIMES, shield: Math.round(strongerAtRank("guardianlight", row.shield, rank)), shieldMs: row.shieldMs };
+/** Guardian Light and Lifeward: one heal around you, and a shield on everyone it reaches. */
+type LightSkill = "guardianlight" | "lifeward";
+export const isLightSkill = (skill: CastSkill | undefined): skill is LightSkill => skill === "guardianlight" || skill === "lifeward";
+/**
+ * Guardian Light: one heal around you, and a shield on everyone it reaches. Lifeward's also wards them for `wardMs`:
+ * a hit that would fell one leaves them at 1 HP and heals `wardHeal` of their top HP instead, once.
+ */
+export const guardianLight = (rank: number, id: LightSkill = "guardianlight") => {
+  const row = jobSkillRow(id);
+  const amount = Math.round(strongerAtRank(id, row.heal, rank));
+  const ward = row.wardMs ? { wardMs: Math.round(atRank(row.wardMs, rank)), wardHeal: strongerAtRank(id, row.wardHeal, rank) } : {};
+  return { radius: jobRadius(id, rank), amount, others: amount * HEAL_OTHERS_TIMES, shield: Math.round(strongerAtRank(id, row.shield, rank)), shieldMs: row.shieldMs ?? 0, ...ward };
 };
 
 /**
@@ -376,8 +437,20 @@ export const hitStunOf = (job: Job | undefined, skill: CastSkill | undefined) =>
   return job ? basicOf(job).stunMs : undefined;
 };
 
+/**
+ * What a skill does on one monster beyond its hits of `damage`, in weapon hits: Pyroblast's burn and Singularity's
+ * collapse (Hallowed Ground's burn is all it does, read the same way).
+ */
+const moreOnOne = (id: JobSkillId, rank: number) => {
+  const row = jobSkillRow(id);
+  const burn = row.burn ? strongerAtRank(id, row.burn, rank) * (row.pulses ?? 0) : 0;
+  return burn + (row.collapse ? strongerAtRank(id, row.collapse, rank) : 0);
+};
+
 const hitsOnOne = (id: JobSkillId, rank: number) => {
   if (isRainSkill(id)) return rainVolley(rank, Infinity, id).ticks;
+  // Pyroblast's pulses are its burn's, not its ball's.
+  if (id === "pyroblast") return 1;
   const pulses = jobSkillRow(id).pulses;
   if (pulses !== undefined) return pulses;
   const lunge = isLungeStab(id) || isRushSkill(id) ? 1 : 0;
@@ -407,24 +480,25 @@ export const basicDpsOf = (job: Job) => {
 export const skillLineDps = (job: Job, id: JobSkillId, rank: number, read: RankReader = RANKS_NOW) => {
   const spec = JOBS[job];
   const row = jobSkillRow(id);
-  if (!row.damage) return { dps: 0, busy: 0 };
+  if (!row.damage && !row.burn) return { dps: 0, busy: 0 };
   const hold = row.charge ? (row.fullMs ?? 0) : 0;
   const everyMs = read.cooldownMs(id, rank) + hold;
   // A skill with its own critical chance (Backstab) crits that often instead of the class's.
   const crits = 1 + (read.critChance(id, rank) ?? spec.critChance) * (spec.critMultiplier - 1);
-  return { dps: (read.share(id, rank) * hitsOnOne(id, rank) * crits * 1000) / everyMs, busy: (hold + row.lastsMs) / everyMs };
+  const hits = row.damage ? read.share(id, rank) * hitsOnOne(id, rank) : 0;
+  return { dps: ((hits + moreOnOne(id, rank)) * crits * 1000) / everyMs, busy: (hold + row.lastsMs) / everyMs };
 };
 
 /**
  * Damage a second on one monster, in weapon hits, with every class skill at
- * `rank`. `taken` puts one upgrade, at its own rank, in place of the skill it
- * comes from.
+ * `rank`. `taken` puts one upgrade or layer 3, at its own rank, in place of the
+ * skill it grows from.
  */
 export const sustainedDps = (job: Job, rank: number, taken?: { id: JobSkillId; rank: number }) => {
   let fromSkills = 0;
   let busyShare = 0;
   for (const skill of skillsOfJob(job)) {
-    const swapped = taken !== undefined && upgradeFrom(taken.id) === skill;
+    const swapped = taken !== undefined && taken.id !== skill && rootOf(taken.id) === skill;
     const line = skillLineDps(job, swapped ? taken.id : skill, swapped ? taken.rank : rank);
     fromSkills += line.dps;
     busyShare += line.busy;
@@ -445,12 +519,17 @@ export const castLevelOf = (f: { job?: Job; skills: Learned; jobSkills?: Learned
  * The skill a press of `skill` casts: the upgrade you took from it, when you
  * took one. An app from before upgrades still presses the skill it knows.
  */
-export const castAs = (f: { jobSkills?: LearnedJobSkills }, skill: CastSkill): CastSkill => (isJobSkillId(skill) ? (upgradeTaken(f.jobSkills ?? [], skill) ?? skill) : skill);
+export const castAs = (f: { jobSkills?: LearnedJobSkills }, skill: CastSkill): CastSkill => (isJobSkillId(skill) ? deepestTaken(f.jobSkills ?? [], skill) : skill);
 /**
  * The name a phone knows a skill by, when the latest round of upgrades it can draw is `set` (0: none, an app from
  * before upgrades): an upgrade from a later round goes by the skill it comes from.
  */
-export const knownBefore = (skill: CastSkill, set = 0): CastSkill => (isJobSkillId(skill) && upgradeSetOf(skill) > set ? (upgradeFrom(skill) ?? skill) : skill);
+export const knownBefore = (skill: CastSkill, set = 0): CastSkill => {
+  if (!isJobSkillId(skill) || upgradeSetOf(skill) <= set) return skill;
+  const from = upgradeFrom(skill);
+  // A layer 3 goes by its upgrade, and that by its skill when the phone can't draw the upgrade either.
+  return from === undefined ? skill : knownBefore(from, set);
+};
 
 export type JobSkillSpec = { job: Job; maxLevel: number };
 const catalogueOf = (ids: readonly JobSkillId[], maxLevel: number): Readonly<Record<string, JobSkillSpec>> => Object.fromEntries(ids.map((id) => [id, { job: JOB_SKILL_TABLE[id].job, maxLevel }]));
@@ -481,9 +560,11 @@ export const learnedJobSkillsOf = (
 /** Class skills, then the upgrades that count: one for each skill (the first saved wins), only while that skill is at `top`. */
 const withUpgrades = (skills: LearnedJobSkills, upgrades: LearnedJobSkills, top: number): LearnedJobSkills => {
   const kept: LearnedJobSkills = [];
-  for (const entry of upgrades) {
+  // Upgrades first, then the layer 3s under the upgrades kept: each needs what it grows from at `top`.
+  const layered = (entry: { id: string }) => isJobSkillId(entry.id) && isLayer3(entry.id);
+  for (const entry of [...upgrades.filter((e) => !layered(e)), ...upgrades.filter(layered)]) {
     const from = isJobSkillId(entry.id) ? upgradeFrom(entry.id) : undefined;
-    if (from === undefined || jobSkillLevel(skills, from) < top) continue;
+    if (from === undefined || jobSkillLevel([...skills, ...kept], from) < top) continue;
     if (kept.some((other) => isJobSkillId(other.id) && upgradeFrom(other.id) === from)) continue;
     kept.push(entry);
   }
@@ -592,9 +673,14 @@ export const classNpcMark = (
 export const jobArticle = (job: Job) => (job === "archer" ? `an ${JOBS[job].name}` : `a ${JOBS[job].name}`);
 
 export const jobSkillLevel = (learned: LearnedJobSkills, id: JobSkillId) => learned.find((s) => s.id === id)?.level ?? 0;
-/** The upgrade taken from a class skill, if one was. */
+/** The upgrade taken from a class skill (or the layer 3 from an upgrade), if one was. */
 function upgradeTaken(learned: LearnedJobSkills, from: JobSkillId): JobSkillId | undefined {
   return upgradesOf(from).find((upgrade) => jobSkillLevel(learned, upgrade) > 0);
+}
+/** What fills a skill's place on the ring: the skill, or the upgrade taken from it, or that upgrade's layer 3 once taken. */
+function deepestTaken(learned: LearnedJobSkills, id: JobSkillId): JobSkillId {
+  const next = upgradeTaken(learned, id);
+  return next === undefined ? id : deepestTaken(learned, next);
 }
 
 /**
@@ -606,6 +692,8 @@ export type UpgradeState = "locked" | "open" | "taken" | "closed";
 export const upgradeState = (learned: LearnedJobSkills, id: JobSkillId): UpgradeState | null => {
   const from = upgradeFrom(id);
   if (from === undefined) return null;
+  // A layer 3 under the upgrade not chosen is closed with it.
+  if (isLayer3(id) && upgradeState(learned, from) === "closed") return "closed";
   const taken = upgradeTaken(learned, from);
   if (taken !== undefined) return taken === id ? "taken" : "closed";
   return jobSkillLevel(learned, from) >= JOB_SKILL_MAX ? "open" : "locked";
@@ -620,15 +708,27 @@ export const canRaiseJobSkill = (level: number, job: Job | undefined, learned: L
  * Ranks a class can still buy: each class skill to the top, and one of its upgrades (the one taken, or either) to the
  * top. Past Lv. 37 a class has more points than this (30 fill one), so the badge and the Skills card count only what can be spent.
  */
-const jobRanksLeft = (job: Job, learned: LearnedJobSkills) =>
-  skillsOfJob(job).reduce((sum, id) => {
-    const upgrade = upgradeTaken(learned, id);
-    return sum + JOB_SKILL_MAX - jobSkillLevel(learned, id) + (upgradesOf(id).length === 0 ? 0 : JOB_SKILL_MAX - (upgrade ? jobSkillLevel(learned, upgrade) : 0));
-  }, 0);
+const jobRanksLeft = (job: Job, learned: LearnedJobSkills) => skillsOfJob(job).reduce((sum, id) => sum + ranksLeftBelow(learned, id), 0);
+/** Ranks still to buy in `id` and down one path under it: the one taken, or either. */
+const ranksLeftBelow = (learned: LearnedJobSkills, id: JobSkillId): number => {
+  const next = upgradeTaken(learned, id) ?? upgradesOf(id)[0];
+  return JOB_SKILL_MAX - jobSkillLevel(learned, id) + (next === undefined ? 0 : ranksLeftBelow(learned, next));
+};
 /** Class points you can spend now: those left, but no more than the ranks still to buy. The Skills card's pill shows this. */
 export const jobPointsToSpend = (level: number, job: Job, learned: LearnedJobSkills) => Math.min(jobPointsLeft(level, learned), jobRanksLeft(job, learned));
 /** The badge on the menu and the HUD: the points to spend, while some rank can be raised. */
 export const jobSkillsWaiting = (level: number, job: Job, learned: LearnedJobSkills) => (JOB_SKILL_IDS.some((id) => canRaiseJobSkill(level, job, learned, id)) ? jobPointsToSpend(level, job, learned) : 0);
+/**
+ * Switching a path at Wilfred: an upgrade goes with the layer 3 under it, a layer 3 alone; their ranks come back as
+ * points. 50 coins a layer that has ranks, so 100 for an upgrade with its layer 3. A class skill isn't a path: no reset
+ * (the class reset is for that). Null when there is nothing to reset.
+ */
+export const pathReset = (learned: LearnedJobSkills, id: JobSkillId): { learned: LearnedJobSkills; coins: number; points: number; gone: JobSkillId[] } | null => {
+  if (upgradeFrom(id) === undefined || jobSkillLevel(learned, id) === 0) return null;
+  const gone = [id, ...upgradesOf(id)].filter((one) => jobSkillLevel(learned, one) > 0);
+  const points = gone.reduce((sum, one) => sum + jobSkillLevel(learned, one), 0);
+  return { learned: learned.filter((entry) => !gone.some((one) => one === entry.id)), coins: PATH_RESET_COINS * gone.length, points, gone };
+};
 export const raisedJobSkill = (learned: LearnedJobSkills, id: JobSkillId): LearnedJobSkills =>
   learned.some((s) => s.id === id) ? learned.map((s) => (s.id === id ? { id, level: Math.min(JOB_SKILL_MAX, s.level + 1) } : s)) : [...learned, { id, level: 1 }];
 /** The class skills in the order learned, each with the upgrade taken from it in its place. */
@@ -637,7 +737,7 @@ export const jobSlotsOf = (learned: LearnedJobSkills): JobSkillId[] =>
     .map((s) => s.id)
     .filter(isJobSkillId)
     .filter((id) => !isUpgrade(id))
-    .map((id) => upgradeTaken(learned, id) ?? id)
+    .map((id) => deepestTaken(learned, id))
     .slice(0, JOB_SKILL_SLOTS);
 
 export const JOB_BASIC_BLURBS: Record<Job, string> = {
@@ -670,14 +770,21 @@ export const jobSkillNumbers = (id: JobSkillId, rank: number) => {
     const hole = wormhole(rank);
     return `${jobDistance(id, rank).toFixed(1)} units, a wormhole of ${hole.ticks} pulses of ${percent(hole.share)} damage in ${hole.radius.toFixed(1)} units, ${cooldown}`;
   }
-  if (id === "novastep") return `${jobDistance(id, rank).toFixed(1)} units, ${percent(jobDamageShare(id, rank))} damage in ${jobRadius(id, rank).toFixed(1)} units where you land, ${safeSeconds(id, rank)} s untouchable, ${cooldown}`;
-  if (id === "sanctuary") {
-    const circle = sanctuaryCircle(rank);
-    return `Heals you ${circle.amount} HP and others ${circle.others} HP a second for ${circle.lastsMs / 1000} s in ${circle.radius.toFixed(1)} units, up to ${jobReach(id, rank)} units away, ${cooldown}`;
+  if (id === "singularity") {
+    const hole = wormhole(rank, id);
+    return `${jobDistance(id, rank).toFixed(1)} units, a wormhole of ${hole.ticks - 1} pulses of ${percent(hole.share)} damage in ${hole.radius.toFixed(1)} units, then a collapse of ${percent(hole.collapse ?? 0)}, ${cooldown}`;
   }
-  if (id === "guardianlight") {
-    const light = guardianLight(rank);
-    return `Heals you ${light.amount} HP and others ${light.others} HP in ${light.radius.toFixed(1)} units, with a ${light.shield} HP shield for ${light.shieldMs / 1000} s, ${cooldown}`;
+  if (id === "novastep") return `${jobDistance(id, rank).toFixed(1)} units, ${percent(jobDamageShare(id, rank))} damage in ${jobRadius(id, rank).toFixed(1)} units where you land, ${safeSeconds(id, rank)} s untouchable, ${cooldown}`;
+  if (id === "shockstep") return `${jobDistance(id, rank).toFixed(1)} units, ${percent(jobDamageShare(id, rank))} damage in ${jobRadius(id, rank).toFixed(1)} units where you land, stunned ${shockDazeMsOf(rank) / 1000} s, ${safeSeconds(id, rank)} s untouchable, ${cooldown}`;
+  if (isHavenSkill(id)) {
+    const circle = sanctuaryCircle(rank, id);
+    const burn = circle.burn === undefined ? "" : `, and burns monsters for ${percent(circle.burn)} damage a second`;
+    return `Heals you ${circle.amount} HP and others ${circle.others} HP a second for ${circle.lastsMs / 1000} s in ${circle.radius.toFixed(1)} units${burn}, up to ${jobReach(id, rank)} units away, ${cooldown}`;
+  }
+  if (isLightSkill(id)) {
+    const light = guardianLight(rank, id);
+    const ward = light.wardMs === undefined ? "" : `; for ${light.wardMs / 1000} s a hit that would fell them leaves 1 HP and heals ${percent(light.wardHeal ?? 0)}`;
+    return `Heals you ${light.amount} HP and others ${light.others} HP in ${light.radius.toFixed(1)} units, with a ${light.shield} HP shield for ${light.shieldMs / 1000} s${ward}, ${cooldown}`;
   }
   if (id === "dodge") return `${dodgeSafeMs(rank) / 1000} s untouchable, ${cooldown}`;
   if (id === "shadowstep") {
@@ -710,6 +817,11 @@ export const jobSkillNumbers = (id: JobSkillId, rank: number) => {
     return `${percent(star.share)} damage in ${star.radius.toFixed(1)} units${reach}, lands after ${star.landsMs / 1000} s, ${cooldown}`;
   }
   if (id === "tripleclaw" || id === "tripleshot" || id === "triplestab") return `3 x ${percent(jobDamageShare(id, rank))} damage${reach}, ${cooldown}`;
+  if (id === "clawbarrage") return `4 x ${percent(jobDamageShare(id, rank))} damage${reach}, ${cooldown}`;
+  if (id === "pyroblast") {
+    const burn = pyroblastBurn(rank);
+    return `${percent(jobDamageShare(id, rank))} damage and ${burn.ticks} x ${percent(burn.share)} burning, ${percent(jobSplashShare(id, rank))} to others within ${jobRadius(id, rank).toFixed(1)} units${reach}, ${cooldown}`;
+  }
   if (id === "fireball") return `${percent(jobDamageShare(id, rank))} damage, ${percent(jobSplashShare(id, rank))} to others within ${jobRadius(id, rank).toFixed(1)} units${reach}, ${cooldown}`;
   if (id === "arrowrain") return `${percent(jobDamageShare(id, rank))} damage a volley, up to ${rainVolley(rank, Infinity).ticks}${reach}, ${cooldown}`;
   if (id === "cleave") return `Up to ${percent(cleaveArea(rank, Infinity).share)} damage, ${cooldown}`;

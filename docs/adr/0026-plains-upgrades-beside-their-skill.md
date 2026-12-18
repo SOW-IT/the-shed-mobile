@@ -47,8 +47,14 @@ The Rogue's six (Triple Stab, Backstab, Shadow Step, Smoke Bomb, Blade Storm, Da
 
 The Warrior's six (Crushing Blow, Whirlwind, Stunning Charge, Trample, Fortress, War Cry) are round 5, and this build says `upgradeSet: 5`. A phone from before this build (round 4 or earlier) is told each by the skill it comes from. Each is pressed or held as its parent is: Cleave's two are held with the same shortest and longest hold, so an older phone's Cleave hold and release casts either. A stun travels on the monster (`dazedUntil`) and Fortress's no-knockback on the fighter (`steady`), which an older phone ignores; a War Cry's guard on other players is their `wallUntil`, which every phone with classes already draws. Tested in `shared/plainsRoom.test.ts` ("the fifth round of upgrades"): welcomes on rounds 5, 4, 1 and before upgrades, a Crushing Blow told to older phones as Cleave, a stun sent to every phone, and `steady` kept from a phone from before classes.
 
+## A sixth round: the Mage's layer 3 (18 Dec 2026, skills rework PR 3)
+
+The Mage's six layer 3s (Claw Barrage, Pyroblast, Singularity, Shock Step, Hallowed Ground, Lifeward) are round 6, and this build says `upgradeSet: 6`. Each grows from one upgrade (`from` is the upgrade), opens at that upgrade's top rank, and is saved in `classRanks`, with its old-rank copy in `jobUpgrades` beside the upgrades. A phone on round 5 or earlier is told each by its upgrade (Claw Barrage as Triple Claw), and one from before upgrades by the class skill (as Twin Claw): `knownBefore` steps back one layer at a time. `classRanks` and `jobUpgrades` are sent to an older phone without what it doesn't know, so its Skills window shows the points spent on a layer 3 as free, and Convex refuses the spend. A press of the skill or the upgrade casts the layer 3 (`deepestTaken`), so an older phone's press works. Pyroblast's and Hallowed Ground's burns are hits with no `from`, and Singularity's collapse is the wormhole's last pulse, so every phone draws them as damage numbers. Lifeward's ward travels on the fighter (`wardUntil`), stripped for phones from before classes, and a saved fall is a heal with `saved: true`, which an older phone shows as a heal. Tested in `shared/plainsRoom.test.ts` ("the sixth round: the Mage's layer 3") and `shared/plainsMageLayer3.test.ts`.
+
+Paths switch at Wilfred (`resetPath`): a layer 3 alone for 50 coins, or an upgrade with its layer 3 under it for 100, their ranks back as points. The class reset (200 coins) is unchanged. The coin ledger has a new kind, `path-reset`.
+
 ## Consequences
 
 - An older app's Skills window counts only `jobSkills`, so it shows the points spent on upgrades as free. Convex refuses the spend ("You have no class points left").
 - Points spent are the sum of both fields; a class reset clears both.
-- A third layer later is another entry in the same field, keyed by the upgrade it came from.
+- A third layer is another entry in the same field, keyed by the upgrade it came from (round 6, the Mage, 18 Dec 2026).

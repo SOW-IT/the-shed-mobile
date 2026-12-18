@@ -7,6 +7,7 @@ import { ARROW_FLIGHT_MS, FIREBALL_BURST_MS, FIREBALL_FLIGHT_MS, ZONE_FADE_MS, z
 import { GroundRing, Streak } from "./fxParts";
 import { ArrowStormFx, FallingStarFx } from "./ArcherFx";
 import { GuardianLightFx, NovaBurstFx, SanctuaryFx, WormholeFx } from "./MageFx";
+import { HallowedGroundFx, LifewardFx, ShockStepFx, SingularityFx } from "./MageLayer3Fx";
 import { BladeStormFx, DaggerVolleyFx, SmokeBombFx } from "./RogueFx";
 import { CrushingBlowFx, WarCryFx, WhirlwindFx } from "./WarriorFx";
 import type { WeaponLook } from "./gearLook";
@@ -70,6 +71,8 @@ export const ArrowShot = ({ cam, start, to, rise, age, heavy = false }: { cam: P
 /** How high above the ground a Fireball leaves the staff, in units. */
 const FIREBALL_FROM_HEIGHT = 1.15;
 const FIREBALL_SIZE = 0.42;
+/** How much bigger a Pyroblast's ball is than a Fireball's. */
+const PYROBLAST_SIZE = 1.4;
 /** How far the ball lifts off its straight line at the middle of its flight, in units. */
 const FIREBALL_ARC = 0.45;
 /** The trail: how far behind the ball each ember is, as a share of the flight. */
@@ -93,10 +96,11 @@ const FIREBALL_SMOKE = [
  * it hits, trailing embers, then a burst as wide as its smaller hit reaches
  * (`burst`, in units): a flash, a ring over the ground and embers thrown out.
  */
-export const FireballShot = ({ cam, from, to, rise, age, burst }: { cam: PlainsCamera; from: Spot; to: Spot; rise: number; age: number; burst: number }) => {
+/** `big`: a Pyroblast, a bigger ball with a longer trail. */
+export const FireballShot = ({ cam, from, to, rise, age, burst, big = false }: { cam: PlainsCamera; from: Spot; to: Spot; rise: number; age: number; burst: number; big?: boolean }) => {
   const start = cam.project([from.x, FIREBALL_FROM_HEIGHT, from.z]);
   const end = groundUnder(cam, to, rise);
-  const ball = FIREBALL_SIZE * cam.k;
+  const ball = FIREBALL_SIZE * cam.k * (big ? PYROBLAST_SIZE : 1);
   const disc = (look: StyleProp<ViewStyle>, at: { x: number; y: number }, size: number, opacity: number, squash = 1): StyleProp<ViewStyle> => [look, { left: at.x - size / 2, top: at.y - size / 2, width: size, height: size, borderRadius: size / 2, opacity, transform: [{ scaleY: squash }] }];
   if (age < FIREBALL_FLIGHT_MS) {
     const flown = Math.max(0, age) / FIREBALL_FLIGHT_MS;
@@ -117,7 +121,7 @@ export const FireballShot = ({ cam, from, to, rise, age, burst }: { cam: PlainsC
     const wakeTail = at(Math.max(0, flown - 0.15));
     const wakeJoint = at(Math.max(0, flown - 0.05));
     return (
-      <View pointerEvents="none" style={StyleSheet.absoluteFill} testID="plains-shot-fireball">
+      <View pointerEvents="none" style={StyleSheet.absoluteFill} testID={big ? "plains-shot-pyroblast" : "plains-shot-fireball"}>
         <View style={disc(styles.fireFill, under, ball * 2.7 * flicker, 0.85 * groundDim, TILT)} />
         <View style={disc(styles.fireGlow, under, ball * 1.25 * flicker, 0.18 * groundDim, TILT)} />
         {FIREBALL_TRAIL.map((back, n) => {
@@ -198,20 +202,23 @@ const clawPoint = (t: number, offset: number, mirror: number) => {
   return { x: mirror * (x - offset * Math.SQRT1_2), y: y + offset * Math.SQRT1_2 };
 };
 
-/** How much bigger Triple Claw's third claw is drawn than the two before it. */
+/** How much bigger Triple Claw's third claw is drawn than the two before it; Claw Barrage's fourth, gold, bigger again. */
 const THIRD_CLAW = 1.35;
+const GOLD_CLAW = 1.6;
 
-export const ClawShot = ({ cam, to, rise, age, crossed, third = false }: { cam: PlainsCamera; to: Spot; rise: number; age: number; crossed: boolean; third?: boolean }) => {
+/** `gold`: Claw Barrage's fourth claw, the finisher: drawn bigger, in gold. */
+export const ClawShot = ({ cam, to, rise, age, crossed, third = false, gold = false }: { cam: PlainsCamera; to: Spot; rise: number; age: number; crossed: boolean; third?: boolean; gold?: boolean }) => {
   const fade = Math.max(0, 1 - Math.max(0, age - CLAW_IN_MS) / (SHOT_MS - CLAW_IN_MS));
   const drawn = Math.min(1, age / CLAW_IN_MS);
   const centre = groundUnder(cam, to, rise);
-  const size = 0.5 * cam.k * (third ? THIRD_CLAW : 1);
+  const size = 0.5 * cam.k * (gold ? GOLD_CLAW : third ? THIRD_CLAW : 1);
   const mirror = crossed ? -1 : 1;
   const at = (t: number, offset: number) => {
     const p = clawPoint(t, offset, mirror);
     return { x: centre.x + p.x * size, y: centre.y + p.y * size };
   };
-  const weight = third ? 1.15 : 1;
+  const finisher = third || gold;
+  const weight = gold ? 1.3 : third ? 1.15 : 1;
   const glow = Math.max(3, 0.14 * cam.k) * weight;
   const core = Math.max(1.5, 0.05 * cam.k) * weight;
   // The finisher lands with a quick, crisp spark that fades as the claw finishes drawing.
@@ -219,8 +226,8 @@ export const ClawShot = ({ cam, to, rise, age, crossed, third = false }: { cam: 
   const spark = size * (0.55 + 0.45 * (1 - flash));
   const ray = Math.max(1.5, spark * 0.13);
   return (
-    <View pointerEvents="none" style={StyleSheet.absoluteFill} testID={third ? "plains-shot-claw-third" : crossed ? "plains-shot-claw-crossed" : "plains-shot-claw"}>
-      {third && flash > 0 ? (
+    <View pointerEvents="none" style={StyleSheet.absoluteFill} testID={gold ? "plains-shot-claw-gold" : third ? "plains-shot-claw-third" : crossed ? "plains-shot-claw-crossed" : "plains-shot-claw"}>
+      {finisher && flash > 0 ? (
         <View style={[styles.spark, { left: centre.x - spark / 2, top: centre.y - spark / 2, width: spark, height: spark, opacity: 0.8 * flash, transform: [{ rotate: `${mirror * 18}deg` }] }]}>
           <View style={[styles.clawHalo, { left: spark * 0.15, top: spark * 0.15, width: spark * 0.7, height: spark * 0.7, borderRadius: spark * 0.35 }]} />
           <View style={[styles.clawFlash, { left: 0, top: (spark - ray) / 2, width: spark, height: ray, borderRadius: ray / 2 }]} />
@@ -238,8 +245,8 @@ export const ClawShot = ({ cam, to, rise, age, crossed, third = false }: { cam: 
           const b = at(until, n * CLAW_GAP);
           return (
             <View key={`${n}-${step}`}>
-              <Streak a={a} b={b} thick={glow * taper} colour={colours.claw} opacity={0.7 * fade} />
-              <Streak a={a} b={b} thick={core * taper} colour={colours.clawCore} opacity={fade} />
+              <Streak a={a} b={b} thick={glow * taper} colour={gold ? colours.clawGold : colours.claw} opacity={0.7 * fade} />
+              <Streak a={a} b={b} thick={core * taper} colour={gold ? colours.clawGoldCore : colours.clawCore} opacity={fade} />
             </View>
           );
         })
@@ -258,6 +265,10 @@ export const ZoneFx = ({ cam, skill, at, heading, size, lasts, age }: { cam: Pla
   if (skill === "novastep") return <NovaBurstFx cam={cam} at={at} size={size} lasts={lasts} age={age} />;
   if (skill === "sanctuary") return <SanctuaryFx cam={cam} at={at} size={size} lasts={lasts} age={age} />;
   if (skill === "guardianlight") return <GuardianLightFx cam={cam} at={at} size={size} lasts={lasts} age={age} />;
+  if (skill === "singularity") return <SingularityFx cam={cam} at={at} size={size} lasts={lasts} age={age} />;
+  if (skill === "shockstep") return <ShockStepFx cam={cam} at={at} size={size} lasts={lasts} age={age} />;
+  if (skill === "hallowedground") return <HallowedGroundFx cam={cam} at={at} size={size} lasts={lasts} age={age} />;
+  if (skill === "lifeward") return <LifewardFx cam={cam} at={at} size={size} lasts={lasts} age={age} />;
   if (skill === "arrowstorm") return <ArrowStormFx cam={cam} at={at} size={size} lasts={lasts} age={age} />;
   if (skill === "fallingstar") return <FallingStarFx cam={cam} at={at} size={size} lasts={lasts} age={age} />;
   if (skill === "bladestorm") return <BladeStormFx cam={cam} at={at} size={size} lasts={lasts} age={age} />;

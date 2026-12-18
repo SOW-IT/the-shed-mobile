@@ -336,3 +336,14 @@ test("the Warrior's upgrades: Charge's leave its trail, Cleave's are drawn as th
   expect(cry).toMatchObject({ kind: "zone", skill: "warcry", size: 3, lasts: WAR_CRY_MS });
   expect((["crushingblow", "whirlwind", "warcry"] as const).map(isGroundZone)).toEqual([false, false, false]);
 });
+
+test("a Lifeward save draws its own burst, and a burn's tick its flames, from the room's flags alone", () => {
+  const effects = shown([
+    { kind: "heal", fighter: "you", by: "me", healed: 141, saved: true },
+    { kind: "heal", fighter: "you", by: "me", healed: 62 },
+    { kind: "hit", monster: 7, by: "me", damage: 40, x: 1, z: 2, at: 900, skill: "pyroblast", burn: true },
+    { kind: "hit", monster: 7, by: "me", damage: 400, x: 1, z: 2, at: 900, skill: "pyroblast" },
+  ]);
+  expect(effects.filter((e) => e.kind === "heal")).toEqual([expect.objectContaining({ amount: 141, saved: true }), expect.not.objectContaining({ saved: true })]);
+  expect(effects.filter((e) => e.kind === "flare")).toHaveLength(1);
+});
