@@ -98,6 +98,7 @@ import {
   hitPush,
   knockScale,
   topHp,
+  hpKnownBefore,
   scaledPush,
   MAX_LEAD_MS,
   MAX_REWIND_MS,
@@ -1859,9 +1860,20 @@ describe("knockback scales with damage and level (Daniel, 7 Dec)", () => {
     expect(knockScale(5, "green-snail", hp * 0.2)).toBeLessThan(knockScale(9, "green-snail", hp * 0.2));
   });
 
-  test("a room that sends no top HP is one from before 17 Dec 2026, so its monsters are read at the HP they had then (Fable on #1003)", () => {
+  test("a phone reads a monster's top HP from the room, and with none at the HP the room spawns it with now, never the table from before 17 Dec 2026 (Daniel, 18 Dec 2026)", () => {
     expect(topHp("lobster", 1234)).toBe(1234);
-    for (const kind of Object.keys(MONSTERS) as MonsterKind[]) expect(topHp(kind, undefined), kind).toBe(MONSTERS_BEFORE[kind].hp);
+    for (const kind of Object.keys(MONSTERS) as MonsterKind[]) expect(topHp(kind, undefined), kind).toBe(MONSTERS[kind].hp);
+  });
+
+  test("an app from before the room sent top HP is sent each monster's HP as the same share of the HP it knows: full is its full, half its half, and a live one at least 1", () => {
+    for (const kind of Object.keys(MONSTERS) as MonsterKind[]) {
+      const now = MONSTERS[kind].hp;
+      const before = MONSTERS_BEFORE[kind].hp;
+      expect(hpKnownBefore(kind, now), kind).toBe(before);
+      expect(Math.abs(hpKnownBefore(kind, Math.round(now / 2)) / before - 0.5), kind).toBeLessThanOrEqual(1 / before);
+      expect(hpKnownBefore(kind, 1), kind).toBe(1);
+      expect(hpKnownBefore(kind, 0), kind).toBe(0);
+    }
   });
 
   test("the share is of the top HP the room sends, so a phone's guess follows the room when a release changes HP (Fable on #1003)", () => {

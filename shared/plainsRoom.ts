@@ -6,6 +6,8 @@ import {
   layoutRound,
   litCrystals,
   MONSTERS,
+  MONSTERS_BEFORE,
+  hpKnownBefore,
   trainsSeen,
   leversSeen,
   askCast,
@@ -181,7 +183,7 @@ export type UltimateShown = { skill: UltimateId; at: number; until: number };
 export type Profile = { name: string; look: Look; gear?: Equipped; job?: Job; party?: string; partyable?: true; member?: string };
 /** A fighter as the state message carries it: the profile only the first time this phone sees them (or when it changes). */
 export type SentFighter = Omit<SeenFighter, keyof Profile> & Partial<Profile>;
-export type SeenMonster = Pick<Monster, "id" | "kind" | "x" | "z" | "heading" | "moving" | "hp" | "hitAt" | "bornAt"> & { /** Its top HP, which phones draw its HP bar against: an app from before it was sent draws against its own copy of the table. */ top?: number;  stompAt?: number | null; /** The stomp it winds up is its second in a row (the Giant Bull). */ stompAgain?: boolean; move?: Move | null; aloftSince?: number | null; lowUntil?: number; /** Until when a Pinning Shot holds it where it is, and since when. */ pinnedUntil?: number; pinnedAt?: number; /** Until when a Stunning Charge stuns it (or a crystal dazzles the Crystal Spider). */ dazedUntil?: number; /** A pale newt asleep in the light. */ asleep?: true; /** When a cave wisp last blinked: phones fade it out and in round it. */ blinkAt?: number };
+export type SeenMonster = Pick<Monster, "id" | "kind" | "x" | "z" | "heading" | "moving" | "hp" | "hitAt" | "bornAt"> & { /** Its top HP, which phones draw its HP bar against. An app from before it was sent draws against its own copy of the table, so it is sent `hp` as a share of that (`hpKnownBefore`). */ top?: number;  stompAt?: number | null; /** The stomp it winds up is its second in a row (the Giant Bull). */ stompAgain?: boolean; move?: Move | null; aloftSince?: number | null; lowUntil?: number; /** Until when a Pinning Shot holds it where it is, and since when. */ pinnedUntil?: number; pinnedAt?: number; /** Until when a Stunning Charge stuns it (or a crystal dazzles the Crystal Spider). */ dazedUntil?: number; /** A pale newt asleep in the light. */ asleep?: true; /** When a cave wisp last blinked: phones fade it out and in round it. */ blinkAt?: number };
 
 export type ServerMessage =
   | { t: "welcome"; you: string; now: number; bag: number; potions?: Potions; skills?: Learned; jobSkills?: LearnedJobSkills; jobUpgrades?: LearnedJobSkills; /** In ranks 1 to 5; `jobSkills` and `jobUpgrades` are its copy in old ranks for older apps. */ classRanks?: LearnedJobSkills; slots?: Slots; readyAt?: ReadyAt }
@@ -1065,6 +1067,13 @@ const splitAfterDeath = (events: readonly FieldEvent[], me: string): (readonly F
 
 type StateMessage = Extract<ServerMessage, { t: "state"; monsters: SeenMonster[] }>;
 
+/** A hit's or a train's `left` (the HP it left), as `hpKnownBefore` sends an older app the monster's HP. */
+const leftKnownBefore = (event: FieldEvent, monsterKinds: ReadonlyMap<number, MonsterKind>): FieldEvent => {
+  if ((event.kind !== "hit" && event.kind !== "run-over") || event.left === undefined) return event;
+  const kind = monsterKinds.get(event.monster);
+  return kind === undefined ? event : { ...event, left: hpKnownBefore(kind, event.left) };
+};
+
 export const filterStateFor = (
   version: string | undefined,
   state: StateMessage,
@@ -1076,12 +1085,16 @@ export const filterStateFor = (
   const hidden = new Set<number>();
   for (const [id, kind] of monsterKinds) if (!can(version, kind)) hidden.add(id);
   for (const m of state.monsters) if (!can(version, m.kind)) hidden.add(m.id);
-  const monsters = hidden.size === 0 ? state.monsters : state.monsters.filter((m) => can(version, m.kind));
+  const shown = hidden.size === 0 ? state.monsters : state.monsters.filter((m) => can(version, m.kind));
+  // An app from before `top` draws HP bars against its own older table: it is sent HP as a share of that (hpKnownBefore).
+  const topped = can(version, "top-hp");
+  const monsters = topped ? shown : shown.map((m) => ({ ...m, hp: hpKnownBefore(m.kind, m.hp), top: MONSTERS_BEFORE[m.kind].hp }));
   const classes = can(version, "class-skills");
   const events: FieldEvent[] = [];
   for (const sentEvent of state.events) {
-    const event = classes ? sentEvent : withoutClassSkills(sentEvent);
-    if (event === null) continue;
+    const skilled = classes ? sentEvent : withoutClassSkills(sentEvent);
+    if (skilled === null) continue;
+    const event = topped ? skilled : leftKnownBefore(skilled, monsterKinds);
     if (event.kind === "kill" || event.kind === "boss") {
       if (!can(version, event.monsterKind)) continue;
     } else if (event.kind === "hit" || event.kind === "run-over") {
