@@ -45,6 +45,10 @@ const g = fixedColours.games;
 const SHORT_STAGE = 440;
 const NO_REACH = { left: 0, top: 0, right: 0, bottom: 0 };
 const ACTIONS_WIDTH = 200;
+/** The bar's round buttons, and the most their touch box grows to: as far as the bar's padding, clear of the stage and the title. */
+const BAR_BUTTON = 36;
+const BAR_TARGET_MAX = BAR_BUTTON + spacing.sm * 2;
+const MIN_TARGET = 44;
 const MIN_TEXT_COLUMN = 180;
 const CARD_EDGE = 1;
 const WIDE_MIN_WIDTH =
@@ -361,6 +365,10 @@ export const GameFrame = ({
   const area = room && chrome && shown ? fitPlayArea(room, shown, chrome.height) : null;
   const scale = area?.scale ?? 1;
   const measured = area !== null;
+  // The bar is scaled with the board, so on a small phone its buttons' 44pt boxes come out at 39 to 42.
+  // Each box grows by the scale (up to the bar's padding), so it's 44pt on screen again; the visible circle stays put.
+  const barTarget = Math.min(BAR_TARGET_MAX, Math.max(MIN_TARGET, scale > 0 ? MIN_TARGET / scale : MIN_TARGET));
+  const barTargetStyle = useMemo(() => ({ width: barTarget, height: barTarget, margin: -(barTarget - BAR_BUTTON) / 2 }), [barTarget]);
   useEffect(() => {
     if (measured) onScale?.(scale);
   }, [measured, scale, onScale]);
@@ -444,7 +452,7 @@ export const GameFrame = ({
           hitSlop={6}
           accessibilityRole="button"
           accessibilityLabel="Back to the games"
-          style={styles.backTarget}
+          style={[styles.backTarget, barTargetStyle]}
         >
           {({ pressed }) => (
             <View style={[styles.back, pressed && { opacity: 0.6 }]}>
@@ -467,7 +475,7 @@ export const GameFrame = ({
             accessibilityRole="button"
             accessibilityLabel="Open the leaderboard"
             testID="game-leaderboard"
-            style={styles.backTarget}
+            style={[styles.backTarget, barTargetStyle]}
           >
             {({ pressed }) => (
               <View style={[styles.back, pressed && { opacity: 0.6 }]}>
@@ -597,13 +605,13 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.sm,
   },
   // react-native-web ignores hitSlop, so the 36pt circle sits in a
-  // transparent 44pt box; the margins keep the bar's layout as it was.
-  // Native's reach is unchanged: 44 + 2 × 6 = 36 + 2 × 10.
-  backTarget: { width: 44, height: 44, margin: -4, alignItems: "center", justifyContent: "center" },
+  // transparent box, at least 44pt on screen (barTargetStyle); the margins
+  // keep the bar's layout as it was.
+  backTarget: { alignItems: "center", justifyContent: "center" },
   back: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: BAR_BUTTON,
+    height: BAR_BUTTON,
+    borderRadius: BAR_BUTTON / 2,
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: g.panel,
