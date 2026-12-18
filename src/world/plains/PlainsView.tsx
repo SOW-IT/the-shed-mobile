@@ -16,6 +16,9 @@ import { slotsFor } from "@shared/plainsHud";
 import type { SeenFighter, SeenMonster } from "@shared/plainsRoom";
 import type { EmoteId, Look } from "@shared/world";
 import { garden, gold, hud, plains as colours, tiles } from "../palette";
+import { useHpDrain } from "./HpBar";
+import { takeShare } from "./hpDrain";
+import { hpShare } from "./overheadHp";
 import { depthOf, inView, originCamera, plainsCamera, plainsSight, sightAround, sightCell, TILT, type PlainsCamera } from "./plainsCamera";
 import { useBatterySaver, useWorldSetting } from "../settings";
 import { FIREBALL_BURST_MS, FIREBALL_FLIGHT_MS, isGroundZone, zoneLasts } from "./fieldEffects";
@@ -1092,6 +1095,8 @@ const Bars = ({ frames, bottom, left, width, level, job, joined, onLevel }: { fr
   const exp = useFrame(frames, (view) => view?.me.exp ?? 0);
   const topHp = maxHp(level, job);
   const need = expToNext(level);
+  // Your own bar keeps what a hit took faded for a moment, then lets it drain (Daniel, 18 Dec 2026).
+  const drained = useHpDrain(hpShare(hp, topHp), true);
   return (
     <View pointerEvents="box-none" style={[styles.barsRoom, { bottom, left, width }]}>
       <View pointerEvents="none" style={styles.bars} testID="plains-bars">
@@ -1099,7 +1104,8 @@ const Bars = ({ frames, bottom, left, width, level, job, joined, onLevel }: { fr
           <View style={styles.barLine}>
             <Ionicons name="heart" size={11} color={colours.hp} />
             <View style={styles.hpTrack}>
-              <View style={[styles.hpFill, { width: `${(100 * hp) / topHp}%` }]} />
+              <Reanimated.View style={[styles.hpFill, drained.fill]} />
+              <Reanimated.View style={[styles.hpLost, drained.lost]} testID="plains-hp-lost" />
             </View>
             <Text style={styles.barNumber}>{joined ? `${hp} / ${topHp}` : "…"}</Text>
           </View>
@@ -1939,6 +1945,8 @@ const corpseLasts = (corpse: Extract<Effect, { kind: "corpse" }>) => (corpse.to 
  */
 const CorpseView = ({ cam, corpse, now }: { cam: PlainsCamera; corpse: Extract<Effect, { kind: "corpse" }>; now: number }) => {
   const art = ART[corpse.monster];
+  // Its bar drains from where the monster's was when the killing hit landed, rather than starting empty.
+  const [barFrom] = useState(() => takeShare(corpse.of));
   const age = now - corpse.at;
   const wait = corpse.wait ?? 0;
   const knocked = corpse.to ? wait + KNOCK_MS : 0;
@@ -1950,7 +1958,7 @@ const CorpseView = ({ cam, corpse, now }: { cam: PlainsCamera; corpse: Extract<E
     const foot = cam.project([x, 0, z]);
     return (
       <View pointerEvents="none" style={[styles.origin, { zIndex: depthOf(z), transform: [{ translateX: foot.x }, { translateY: foot.y }] }]} testID="plains-corpse-knocked">
-        <MonsterArt k={cam.k} kind={corpse.monster} right={!facesCamera(corpse.monster) && corpse.to.x < corpse.x} hit lift={0} glide={0} hp={0} ring={null} stomp={null} />
+        <MonsterArt k={cam.k} kind={corpse.monster} right={!facesCamera(corpse.monster) && corpse.to.x < corpse.x} hit lift={0} glide={0} hp={0} barFrom={barFrom} ring={null} stomp={null} />
       </View>
     );
   }
@@ -2103,7 +2111,7 @@ const monsterLook = (k: number, view: FieldView | null, id: number) => {
   const dazeLeft = monster.dazedUntil !== undefined && tick < monster.dazedUntil ? monster.dazedUntil - tick : null;
   // Over its head: a hawk in the air is its flight's height up, and drawn wider (CodeRabbit on #867).
   const dazeHigh = dazeLeft === null ? 0 : dazeHeight(monster.kind, flying) + (flying ? hawkHeight(monster, tick) : 0);
-  return { k, kind: monster.kind, right, hit: view.now - monster.hitAt < 160, hp: monster.hp, top: monster.top, stomp, state: monsterState(monster, tick, dazeLeft !== null), ...(clock ? { moveKind: clock.kind, flightMs: clock.flightMs } : {}), flying, dust, pinLeft: pinnedFor?.left ?? null, pinAge: pinnedFor?.age ?? null, dazeLeft, dazeAt: dazeLeft === null ? 0 : tick, dazeHigh, locked: view.me.lockedOn === monster.id };
+  return { k, kind: monster.kind, barKey: id, right, hit: view.now - monster.hitAt < 160, hp: monster.hp, top: monster.top, stomp, state: monsterState(monster, tick, dazeLeft !== null), ...(clock ? { moveKind: clock.kind, flightMs: clock.flightMs } : {}), flying, dust, pinLeft: pinnedFor?.left ?? null, pinAge: pinnedFor?.age ?? null, dazeLeft, dazeAt: dazeLeft === null ? 0 : tick, dazeHigh, locked: view.me.lockedOn === monster.id };
 };
 
 const sameLook = <T extends object>(a: T | null, b: T | null) => (a === null || b === null ? a === b : sameEntries(a, b));
@@ -2556,6 +2564,7 @@ const styles = StyleSheet.create({
   small: { color: hud.card, fontSize: 11, fontWeight: "800", ...textShadow },
   hpTrack: { flex: 1, height: 8, borderRadius: 4, backgroundColor: colours.track, overflow: "hidden" },
   hpFill: { height: "100%", backgroundColor: colours.hp, borderTopWidth: 2, borderTopColor: colours.hpShine },
+  hpLost: { position: "absolute", top: 0, bottom: 0, backgroundColor: colours.hpLost },
   expTrack: { flex: 1, height: 6, borderRadius: 3, backgroundColor: colours.track, borderWidth: 1, borderColor: tiles.line, overflow: "hidden" },
   expFill: { height: "100%", backgroundColor: colours.exp, borderTopWidth: 1, borderTopColor: colours.expShine },
   bagBox: { position: "absolute" },

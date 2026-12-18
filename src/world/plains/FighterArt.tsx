@@ -152,7 +152,7 @@ export const FighterArt = memo(function FighterArt({ cam, fighter, look: plainLo
           </View>
         ) : null}
         {hpLeft !== null ? (
-          <HpBar k={cam.k} x={figure.foot.x} top={figure.foot.y - 1.9 * cam.k + LABEL_TO_HP_BAR} share={hpLeft} testID="plains-fighter-hp" />
+          <HpBar k={cam.k} x={figure.foot.x} top={figure.foot.y - 1.9 * cam.k + LABEL_TO_HP_BAR} share={hpLeft} trail testID="plains-fighter-hp" />
         ) : null}
       </View>
       {stomp ? <StompDust cam={cam} at={HERE} age={stomp.age - stomp.hitMs} front /> : null}
