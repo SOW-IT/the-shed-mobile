@@ -273,6 +273,13 @@ export const UPGRADE_BACKSTABBER = 90;
 // and War Cry, each at rank 3, so the check casts all six in The Plains 1.
 export const UPGRADE_CRUSHER = 91;
 export const UPGRADE_WHIRLER = 92;
+// The Mage's layer 3 (plains-mage-layer3): one on the Triple Claw, Warp and Guardian Light paths with Claw Barrage,
+// Singularity and Lifeward at rank 2, one on the others with Pyroblast, Shock Step and Hallowed Ground, so the check
+// casts the four that need no monster in The Plains 1 and plays the other two on the Skills window. The first holds
+// coins, so Wilfred's path rows can be tapped (the check cancels, so nothing is spent). HP low, for the heals.
+export const LAYER3_CLAW = 322;
+export const LAYER3_PYRO = 323;
+export const LAYER3_COINS = 150;
 // The boss checks' Lv. 30 Warriors, one a boss: each waits out its boss's first coming and draws its moves.
 export const BOSS_MONKEY_FIGHTER = 93;
 export const BOSS_BULL_FIGHTER = 94;
@@ -511,6 +518,8 @@ const WARRIOR_KIT = { job: "warrior", gear: { "apprentice-greatsword": 1 }, equi
 const WARRIOR_MAXED = [{ id: "cleave", level: 5 }, { id: "rush", level: 5 }, { id: "ironwall", level: 5 }];
 const UPGRADE_CRUSHER_ROW = { level: 30, ...WARRIOR_KIT, jobSkills: WARRIOR_MAXED, jobUpgrades: [{ id: "crushingblow", level: 2 }, { id: "stunningcharge", level: 2 }, { id: "fortress", level: 2 }] };
 const UPGRADE_WHIRLER_ROW = { level: 30, ...WARRIOR_KIT, jobSkills: WARRIOR_MAXED, jobUpgrades: [{ id: "whirlwind", level: 2 }, { id: "trample", level: 2 }, { id: "warcry", level: 2 }] };
+const LAYER3_CLAW_ROW = { level: 45, hp: 40, ...MAGE_KIT, jobSkills: MAGE_MAXED, jobUpgrades: [{ id: "tripleclaw", level: 5 }, { id: "warp", level: 5 }, { id: "guardianlight", level: 5 }, { id: "clawbarrage", level: 2 }, { id: "singularity", level: 2 }, { id: "lifeward", level: 2 }] };
+const LAYER3_PYRO_ROW = { level: 45, hp: 40, ...MAGE_KIT, jobSkills: MAGE_MAXED, jobUpgrades: [{ id: "fireball", level: 5 }, { id: "novastep", level: 5 }, { id: "sanctuary", level: 5 }, { id: "pyroblast", level: 2 }, { id: "shockstep", level: 2 }, { id: "hallowedground", level: 2 }] };
 const UPGRADE_NOVA_ROW = { level: 30, hp: 40, ...MAGE_KIT, jobSkills: MAGE_MAXED, jobUpgrades: [{ id: "fireball", level: 2 }, { id: "novastep", level: 2 }, { id: "sanctuary", level: 2 }] };
 const FIGHTER_GEAR = [
   { level: 2, gear: {}, equipped: { sword: "starter-sword" } },
@@ -563,6 +572,8 @@ const plainsRows = (now) => [
   plainsRow(person(UPGRADE_CASTER).email, now, { kills: 600, ...UPGRADE_CASTER_ROW, jobSince: now - DAY }),
   plainsRow(person(UPGRADE_WARPER).email, now, { kills: 900, ...UPGRADE_WARPER_ROW, jobSince: now - DAY }),
   plainsRow(person(UPGRADE_NOVA).email, now, { kills: 900, ...UPGRADE_NOVA_ROW, jobSince: now - DAY }),
+  plainsRow(person(LAYER3_CLAW).email, now, { ...LAYER3_CLAW_ROW, jobSince: now - DAY }),
+  plainsRow(person(LAYER3_PYRO).email, now, { ...LAYER3_PYRO_ROW, jobSince: now - DAY }),
   plainsRow(person(UPGRADE_TRIPLE).email, now, { kills: 900, ...UPGRADE_TRIPLE_ROW, jobSince: now - DAY }),
   plainsRow(person(UPGRADE_PIERCER).email, now, { kills: 900, ...UPGRADE_PIERCER_ROW, jobSince: now - DAY }),
   plainsRow(person(UPGRADE_STABBER).email, now, { kills: 900, ...UPGRADE_STABBER_ROW, jobSince: now - DAY }),
@@ -673,6 +684,7 @@ export const bulkRows = ({ now, year, hasTable = () => true, versionedBoards = t
     worldWallets: [
       { email: admin, balance: 150, earnedDay: "2000-01-01", earnedToday: 0, items: { chair: 2, beanbag: 1, sofa: 1, bed: 1 }, wallpapers: [] },
       ...[CAVE_CAMP_PERSON, CAVE_CAMP_IOS_PERSON].map((i) => ({ email: person(i).email, balance: CAVE_CAMP_COINS, earnedDay: "2000-01-01", earnedToday: 0, items: {}, wallpapers: [] })),
+      { email: person(LAYER3_CLAW).email, balance: LAYER3_COINS, earnedDay: "2000-01-01", earnedToday: 0, items: {}, wallpapers: [] },
     ],
     worldHomes: [seededHome(admin, now)],
     devotionals: devotionalRows(now),
