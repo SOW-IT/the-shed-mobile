@@ -65,7 +65,7 @@ import { barHp, cachedBehind, drawnBehind, drawnLater, glide, holdsGround, keepL
 import type { GearId } from "../../../shared/plainsGear";
 import { DRINK_GAP_MS, POTIONS, type PotionId, type Potions } from "../../../shared/plainsPotions";
 import type { Learned } from "../../../shared/plainsSkills";
-import { basicKnockbackOf, castCooldownOf, castLevelOf, isChargeSkill, isDodgeSkill, isJobSkillId, isLungeStab, isRollSkill, isRushSkill, isTeleportSkill, jobSkillLevel, rankFromOld, UPGRADE_SET, type CastSkill, type LearnedJobSkills } from "../../../shared/plainsJobs";
+import { basicKnockbackOf, castCooldownOf, castLevelOf, isChargeSkill, isDodgeSkill, isJobSkillId, isLungeStab, isPinShot, isRollSkill, isRushSkill, isTeleportSkill, jobSkillLevel, rankFromOld, UPGRADE_SET, type CastSkill, type LearnedJobSkills } from "../../../shared/plainsJobs";
 import { killsAfterEvents, killsAfterSave, NO_KILLS, type KillCount } from "./killCount";
 import { bagShown, lootAfter, lootSaved, NO_LOOT, type Loot } from "./unsavedLoot";
 import { aimsCircle } from "../../../shared/plainsGroundAim";
@@ -114,7 +114,7 @@ export type Effect =
   | { id: number; kind: "levelup"; fighter: string; level: number; at: number }
   | { id: number; kind: "claimReward"; coins: number; exp: number; at: number }
   | { id: number; kind: "trail"; skill: TrailSkill; from: { x: number; z: number }; to: { x: number; z: number }; at: number }
-  | { id: number; kind: "shot"; shot: "claw" | "arrow" | "fireball"; from: { x: number; z: number }; to: { x: number; z: number }; at: number; by: string; nth?: number; monster?: number; rolled?: true; /** A Piercing Arrow: drawn bigger, and it flies its whole line. A Pyroblast: a bigger ball. */ heavy?: true; burst?: number }
+  | { id: number; kind: "shot"; shot: "claw" | "arrow" | "fireball"; from: { x: number; z: number }; to: { x: number; z: number }; at: number; by: string; nth?: number; monster?: number; rolled?: true; /** A Piercing Arrow: drawn bigger, and it flies its whole line. A Pyroblast: a bigger ball. */ heavy?: true; /** Deadeye's sure critical hit: a gold arrow. */ gold?: true; burst?: number }
   /** A burn's tick on a monster (Pyroblast's, Hallowed Ground's): small flames where it was hit. */
   | { id: number; kind: "flare"; x: number; z: number; at: number }
   /** `by`: the fighter a zone moves with (Blade Storm spins round the Rogue wherever they walk); the rest stay put. */
@@ -124,7 +124,7 @@ export type Effect =
   | { id: number; kind: "gale"; from: { x: number; z: number }; to: { x: number; z: number }; heading: number; at: number };
 
 export type TrailSkill = "dash" | "pierce" | "blink" | "dodge" | "rollshot" | "twinstab" | "rush";
-export type ZoneSkill = "groupheal" | "arrowrain" | "arrowstorm" | "fallingstar" | "fanofknives" | "bladestorm" | "daggervolley" | "smokebomb" | "cleave" | "crushingblow" | "whirlwind" | "warcry" | "warp" | "novastep" | "sanctuary" | "guardianlight" | "singularity" | "shockstep" | "hallowedground" | "lifeward";
+export type ZoneSkill = "groupheal" | "arrowrain" | "arrowstorm" | "fallingstar" | "fanofknives" | "bladestorm" | "daggervolley" | "smokebomb" | "cleave" | "crushingblow" | "whirlwind" | "warcry" | "warp" | "novastep" | "sanctuary" | "guardianlight" | "singularity" | "shockstep" | "hallowedground" | "lifeward" | "stormwall" | "starfall";
 
 type ChargeAim = { heading: number; spot: { x: number; z: number } | null };
 
@@ -357,8 +357,8 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         if (stale) return;
         const target = lastShown.get(monster);
         const push = aimed && target && !dragged ? hitPush(aimed, myLevel, target.kind, damage, skill, topHp(target.kind, target.top)) : aimed;
-        // A pinned monster, or the one a Pinning Shot is pinning with this hit, isn't knocked anywhere.
-        const held = skill === "pinningshot" || (target?.pinnedUntil !== undefined && now < target.pinnedUntil);
+        // A pinned monster, or the one a Pinning Shot (or a Nailing Shot) is pinning with this hit, isn't knocked anywhere.
+        const held = (skill !== undefined && isPinShot(skill)) || (target?.pinnedUntil !== undefined && now < target.pinnedUntil);
         if (target && aimFrom && !holdsGround(target) && !held) strikes.set(monster, { ...startStrike(aimFrom, target, now, STRIKE_KEEP_MS + (push?.wait ?? 0), push), ackAt: stamp });
       };
       if (!stale) for (const monster of flashedBy(events, me, flown)) flashes.set(monster, { server: stamp, local: now, at: local });
@@ -375,7 +375,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         if (event.kind === "hit" && event.by === me && event.skill) {
           const heading = localCast?.skill === event.skill ? localCast.heading : (aimFrom?.heading ?? 0);
           const lunged = event.skill === "pierce" || isLungeStab(event.skill) || isRushSkill(event.skill);
-          const knock = skillKnock({ skill: event.skill, pull: event.pull, pushedFrom: event.pushedFrom, burn: event.burn }, lastShown.get(event.monster), aimFrom, heading, lunged ? Math.max(0, lungeUntil - now) : HIT_STOP_MS);
+          const knock = skillKnock({ skill: event.skill, pull: event.pull, pushedFrom: event.pushedFrom, burn: event.burn, burst: event.burst }, lastShown.get(event.monster), aimFrom, heading, lunged ? Math.max(0, lungeUntil - now) : HIT_STOP_MS);
           if (knock) land(event.monster, event.damage, knock.push, event.skill, knock.dragged);
         } else if (event.kind === "fizzle" && event.fighter === me) {
           readyAt = { ...readyAt, [event.skill]: 0 };
@@ -551,7 +551,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         const strike = strikes.get(m.id);
         const placed = placedFor(m, strike, now);
         const hp = barHp(m.hp, hpKnown.get(m.id), shownAt);
-        return { ...placed, hp, hitAt: strike ? Math.max(hitAt, strike.at) : hitAt, bornAt: m.bornAt + behind, ...(m.stompAt !== undefined && m.stompAt !== null ? { stompAt: m.stompAt + behind } : {}), ...(m.move ? { move: { ...m.move, at: m.move.at + behind, ...(m.move.shots ? { shots: m.move.shots.map((shot) => ({ ...shot, at: shot.at + behind })) } : {}) } } : {}), ...(m.aloftSince !== undefined && m.aloftSince !== null ? { aloftSince: m.aloftSince + behind } : {}), ...(m.lowUntil !== undefined ? { lowUntil: m.lowUntil + behind } : {}), ...(m.pinnedUntil !== undefined ? { pinnedUntil: m.pinnedUntil + behind } : {}), ...(m.pinnedAt !== undefined ? { pinnedAt: m.pinnedAt + behind } : {}), ...(m.dazedUntil !== undefined ? { dazedUntil: m.dazedUntil + behind } : {}), ...(m.blinkAt !== undefined ? { blinkAt: m.blinkAt + behind } : {}), moving: stalled ? false : placed.moving };
+        return { ...placed, hp, hitAt: strike ? Math.max(hitAt, strike.at) : hitAt, bornAt: m.bornAt + behind, ...(m.stompAt !== undefined && m.stompAt !== null ? { stompAt: m.stompAt + behind } : {}), ...(m.move ? { move: { ...m.move, at: m.move.at + behind, ...(m.move.shots ? { shots: m.move.shots.map((shot) => ({ ...shot, at: shot.at + behind })) } : {}) } } : {}), ...(m.aloftSince !== undefined && m.aloftSince !== null ? { aloftSince: m.aloftSince + behind } : {}), ...(m.lowUntil !== undefined ? { lowUntil: m.lowUntil + behind } : {}), ...(m.pinnedUntil !== undefined ? { pinnedUntil: m.pinnedUntil + behind } : {}), ...(m.pinnedAt !== undefined ? { pinnedAt: m.pinnedAt + behind } : {}), ...(m.dazedUntil !== undefined ? { dazedUntil: m.dazedUntil + behind } : {}), ...(m.nailedUntil !== undefined ? { nailedUntil: m.nailedUntil + behind } : {}), ...(m.hushedUntil !== undefined ? { hushedUntil: m.hushedUntil + behind } : {}), ...(m.blinkAt !== undefined ? { blinkAt: m.blinkAt + behind } : {}), moving: stalled ? false : placed.moving };
       });
       lastShown = new Map(shownMonsters.map((m) => [m.id, m]));
       const asked = lockRef.current;

@@ -12,6 +12,7 @@ import {
   guardOf,
   healCircle,
   heldSwing,
+  hushMsOf,
   ironWallOf,
   isJobSkillId,
   isHavenSkill,
@@ -27,6 +28,7 @@ import {
   jobReach,
   JOBS,
   jobSkillRow,
+  nailOf,
   pinMsOf,
   pyroblastBurn,
   rainVolley,
@@ -35,6 +37,8 @@ import {
   shadowStepOf,
   shockDazeMsOf,
   smokeMsOf,
+  starfall,
+  stormWall,
   wormhole,
   type CastSkill,
   type Job,
@@ -42,7 +46,7 @@ import {
 } from "../../../shared/plainsJobs";
 import { BEAM, BEAM_TICKS, beamShare, GALE, galeShare, isUltimateId, RAGE, VEIL, type UltimateId } from "../../../shared/plainsUltimates";
 
-export type StatKind = "hp" | "damage" | "splash" | "behind" | "heal" | "healOthers" | "guard" | "guardOthers" | "steady" | "shield" | "pin" | "stun" | "lost" | "lasts" | "safe" | "crit" | "reach" | "area" | "distance" | "speed" | "cooldown" | "burn" | "collapse" | "ward";
+export type StatKind = "hp" | "damage" | "splash" | "behind" | "heal" | "healOthers" | "guard" | "guardOthers" | "steady" | "shield" | "pin" | "stun" | "lost" | "lasts" | "safe" | "crit" | "reach" | "area" | "distance" | "speed" | "cooldown" | "burn" | "collapse" | "ward" | "knock" | "nail" | "hush";
 
 export type Stat = { kind: StatKind; value: string };
 
@@ -73,6 +77,9 @@ export const STAT_ICONS: Record<StatKind, keyof typeof Ionicons.glyphMap> = {
   burn: "bonfire",
   collapse: "planet",
   ward: "ribbon",
+  knock: "return-up-back",
+  nail: "hammer",
+  hush: "ban",
 };
 
 export const STAT_TAGS: Record<StatKind, string> = {
@@ -100,6 +107,9 @@ export const STAT_TAGS: Record<StatKind, string> = {
   burn: "Burn",
   collapse: "Collapse",
   ward: "Saved",
+  knock: "Knock",
+  nail: "Yours",
+  hush: "No moves",
 };
 
 export const STAT_NAMES: Record<StatKind, string> = {
@@ -127,6 +137,9 @@ export const STAT_NAMES: Record<StatKind, string> = {
   burn: "burning",
   collapse: "collapse",
   ward: "saved from falling for",
+  knock: "knocked back",
+  nail: "more from your hits on it",
+  hush: "can't start a move for",
 };
 
 const percent = (share: number) => `${Math.round(share * 100)}%`;
@@ -195,6 +208,22 @@ const jobSkillStats = (id: JobSkillId, rank: number): Stat[] => {
   if (id === "pyroblast") {
     const burn = pyroblastBurn(rank);
     return [{ kind: "damage", value: percent(jobDamageShare(id, rank)) }, { kind: "burn", value: `${burn.ticks}×${percent(burn.share)}` }, { kind: "splash", value: percent(jobSplashShare(id, rank)) }, { kind: "area", value: units(jobRadius(id, rank)) }, ...reach, cooldown];
+  }
+  // The Archer's layer 3.
+  if (id === "deadeye") return [{ kind: "damage", value: `3×${percent(jobDamageShare(id, rank))}` }, { kind: "crit", value: `3rd ${percent(1)}` }, ...reach, cooldown];
+  if (id === "ballistabolt") return [{ kind: "damage", value: percent(jobDamageShare(id, rank)) }, { kind: "behind", value: percent(jobSplashShare(id, rank)) }, { kind: "knock", value: units(JOB_SKILL_TABLE.ballistabolt.knockback) }, ...reach, cooldown];
+  if (id === "nailingshot") {
+    const nail = nailOf(rank);
+    return [{ kind: "damage", value: percent(jobDamageShare(id, rank)) }, { kind: "pin", value: `${Math.round(nail.ms / 10) / 100}s` }, { kind: "nail", value: `+${percent(nail.more)}` }, ...reach, cooldown];
+  }
+  if (id === "suppressingfire") return [{ kind: "damage", value: `${percent(jobDamageShare(id, rank))} ×${JOB_SKILL_TABLE.suppressingfire.fan}` }, { kind: "hush", value: seconds(hushMsOf(rank)) }, ...reach, cooldown];
+  if (id === "stormwall") {
+    const wall = stormWall(rank);
+    return [{ kind: "damage", value: `${wall.ticks}×${percent(wall.share)}` }, { kind: "area", value: `${units(wall.length)}×${units(wall.depth)}` }, { kind: "knock", value: units(JOB_SKILL_TABLE.stormwall.knockback) }, ...reach, cooldown];
+  }
+  if (id === "starfall") {
+    const fall = starfall(rank);
+    return [{ kind: "damage", value: `${fall.stars}×${percent(fall.share)}` }, { kind: "area", value: units(fall.radius) }, ...reach, cooldown];
   }
   // Those behind the first in its line, not around it (CodeRabbit on #864).
   if (id === "piercingarrow") return [{ kind: "damage", value: percent(jobDamageShare(id, rank)) }, { kind: "behind", value: percent(jobSplashShare(id, rank)) }, ...reach, cooldown];

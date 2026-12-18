@@ -1093,6 +1093,12 @@ export const plains = {
   hallowedSpark: "#FFE9A8",
   wardWing: "rgba(255, 224, 140, 0.85)",
   wardWingEdge: "#E8B83A",
+  /** The Archer's layer 3: Nailing Shot's red ring, Suppressing Fire's struck-out "!", Storm Wall's lane. */
+  nailRing: "rgba(222, 52, 52, 0.95)",
+  nailGlow: "rgba(222, 52, 52, 0.22)",
+  hushMark: "#8A8F99",
+  hushStrike: "#D9DDE4",
+  wallFill: "rgba(118, 140, 196, 0.2)",
   dodge: "#9FE8B8",
   dodgeCore: "#E9FFF0",
   dust: "rgba(176, 138, 98, 0.85)",

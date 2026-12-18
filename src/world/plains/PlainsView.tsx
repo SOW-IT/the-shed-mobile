@@ -11,7 +11,7 @@ import { coinCount } from "@shared/coins";
 import { allMaxed, learnedOf, pointsLeft } from "@shared/plainsSkills";
 import { artOf, atSignpost, buried, onRoof, ROOF_HIGH, expToNext, facesCamera, galeLength, gaitLift, gaitTilt, HAWK_HIGH, hasMeadow, hasSky, hawkHeight, isBossKind, isPlainsMap, KNOCK_MS, MAX_LEVEL, maxHp, MONSTERS, PLAINS, PORTAL_STAND_MS, portalAt, questMark, questProgressText, QUESTS, recommendedLabel, settledProgress, shutGateAt, SPAWN_MS, STOMP_RADIUS, stompOf, stompWindupOf, moveLasts, moveSpecOf, swingMs, tooLowFor, treesOf, walksInAtAnyLevel, type PlainsMap, type QuestId, type QuestMark, type QuestState, type Signpost } from "@shared/plains";
 import type { MapBox } from "@shared/plainsLayout";
-import { castCooldownOf, castLevelOf, castName, chargeGrowth, isChargeSkill, isHavenSkill, isJobSkillId, jobOf, jobRadius, jobSkillsWaiting, jobSkillLevel, jobSlotsOf, classLearnedOf, type CastSkill } from "@shared/plainsJobs";
+import { castCooldownOf, castLevelOf, castName, chargeGrowth, isChargeSkill, isHavenSkill, isJobSkillId, jobOf, jobRadius, jobSkillsWaiting, jobSkillLevel, jobSlotsOf, classLearnedOf, stormWall, type CastSkill } from "@shared/plainsJobs";
 import { slotsFor } from "@shared/plainsHud";
 import type { SeenFighter, SeenMonster } from "@shared/plainsRoom";
 import type { EmoteId, Look } from "@shared/world";
@@ -37,6 +37,7 @@ import { ClawShot, CritSpark, FireballShot, RainCharge, SHOT_MS, StompDust, STOM
 import { SanctuaryAim } from "./MageFx";
 import { BurnFlare, FLARE_MS, SaveBurst } from "./MageLayer3Fx";
 import { PinMark, StarAim } from "./ArcherFx";
+import { HushMark, NailMark, StarfallAim, StormWallAim } from "./ArcherLayer3Fx";
 import { DazedStars } from "./WarriorFx";
 import { CHIRP_MS, chirpAge } from "./chirp";
 import { ChirpMarks } from "./ChirpMarks";
@@ -1856,7 +1857,7 @@ const LiveUnder = ({ frames, flat, look }: { frames: Frames<FieldView>; flat: Pl
       {layers.shot.map((e) => {
         if (e.kind !== "shot" || e.shot !== "arrow" || now < e.at || now - e.at > SHOT_MS) return null;
         const shooter = e.by === view.me.id ? { look, gear: view.me.gear } : othersById(view).get(e.by);
-        return <FlyingArrow key={`a${e.id}`} cam={flat} from={e.from} to={e.to} rise={shotRise(view, e.monster, flat.k)} age={now - e.at} look={shooter?.look ?? null} size={weaponLook(gearSeen(shooter?.gear).sword).size} kneel={e.rolled ? ROLL_KNEEL : 0} heavy={e.heavy === true} />;
+        return <FlyingArrow key={`a${e.id}`} cam={flat} from={e.from} to={e.to} rise={shotRise(view, e.monster, flat.k)} age={now - e.at} look={shooter?.look ?? null} size={weaponLook(gearSeen(shooter?.gear).sword).size} kneel={e.rolled ? ROLL_KNEEL : 0} heavy={e.heavy === true} gold={e.gold === true} />;
       })}
     </>
   );
@@ -1874,6 +1875,10 @@ const LiveRain = ({ frames, flat }: { frames: Frames<FieldView>; flat: PlainsCam
         <SanctuaryAim cam={flat} at={rainAim} radius={jobRadius(view.me.charged, Math.max(1, jobSkillLevel(view.skills.jobLearned, view.me.charged)))} now={view.now} />
       ) : view.me.charged === "fallingstar" ? (
         <StarAim cam={flat} at={rainAim} radius={jobRadius("fallingstar", Math.max(1, jobSkillLevel(view.skills.jobLearned, "fallingstar")))} now={view.now} />
+      ) : view.me.charged === "starfall" ? (
+        <StarfallAim cam={flat} from={view.me} at={rainAim} radius={jobRadius("starfall", Math.max(1, jobSkillLevel(view.skills.jobLearned, "starfall")))} now={view.now} />
+      ) : view.me.charged === "stormwall" ? (
+        <StormWallAim cam={flat} from={view.me} at={rainAim} length={stormWall(Math.max(1, jobSkillLevel(view.skills.jobLearned, "stormwall"))).length} now={view.now} />
       ) : (
         <RainCharge cam={flat} at={rainAim} radius={jobRadius(rained, Math.max(1, jobSkillLevel(view.skills.jobLearned, rained)))} share={chargeGrowth(rained, view.now - view.me.charging)} now={view.now} />
       )}
@@ -2124,7 +2129,11 @@ const monsterLook = (k: number, view: FieldView | null, id: number) => {
   const dazeLeft = monster.dazedUntil !== undefined && tick < monster.dazedUntil ? monster.dazedUntil - tick : null;
   // Over its head: a hawk in the air is its flight's height up, and drawn wider (CodeRabbit on #867).
   const dazeHigh = dazeLeft === null ? 0 : dazeHeight(monster.kind, flying) + (flying ? hawkHeight(monster, tick) : 0);
-  return { k, kind: monster.kind, barKey: id, right, hit: view.now - monster.hitAt < 160, hp: monster.hp, top: monster.top, stomp, state: monsterState(monster, tick, dazeLeft !== null), ...(clock ? { moveKind: clock.kind, flightMs: clock.flightMs } : {}), flying, dust, pinLeft: pinnedFor?.left ?? null, pinAge: pinnedFor?.age ?? null, dazeLeft, dazeAt: dazeLeft === null ? 0 : tick, dazeHigh, locked: view.me.lockedOn === monster.id };
+  // Nailing Shot's red ring, and Suppressing Fire's struck-out "!" over its head, while each lasts.
+  const nailLeft = monster.nailedUntil !== undefined && tick < monster.nailedUntil ? monster.nailedUntil - tick : null;
+  const hushLeft = monster.hushedUntil !== undefined && tick < monster.hushedUntil ? monster.hushedUntil - tick : null;
+  const hushHigh = hushLeft === null ? 0 : dazeHeight(monster.kind, flying) + (flying ? hawkHeight(monster, tick) : 0);
+  return { k, kind: monster.kind, nailLeft, hushLeft, hushHigh, barKey: id, right, hit: view.now - monster.hitAt < 160, hp: monster.hp, top: monster.top, stomp, state: monsterState(monster, tick, dazeLeft !== null), ...(clock ? { moveKind: clock.kind, flightMs: clock.flightMs } : {}), flying, dust, pinLeft: pinnedFor?.left ?? null, pinAge: pinnedFor?.age ?? null, dazeLeft, dazeAt: dazeLeft === null ? 0 : tick, dazeHigh, locked: view.me.lockedOn === monster.id };
 };
 
 const sameLook = <T extends object>(a: T | null, b: T | null) => (a === null || b === null ? a === b : sameEntries(a, b));
@@ -2142,13 +2151,15 @@ const FieldMonster = ({ frames, flat, id, dark }: { frames: Frames<FieldView>; f
   const art = useFrame(frames, (view) => monsterLook(flat.k, view, id), sameLook);
   const style = useAnimatedStyle(() => placed(place));
   if (!art) return null;
-  const { dust, pinLeft, pinAge, dazeLeft, dazeAt, dazeHigh, ...still } = art;
+  const { dust, pinLeft, pinAge, dazeLeft, dazeAt, dazeHigh, nailLeft, hushLeft, hushHigh, ...still } = art;
   return (
     <Reanimated.View pointerEvents="none" style={[styles.origin, style]} testID={art.locked ? "plains-monster-locked" : art.state === "buried" ? "plains-monster-buried" : "plains-monster"}>
       <MovingMonsterArt {...still} pale={dark !== null} eyes={dark?.eyes ?? false} motion={place} />
       {dust !== null ? <StompDust cam={flat} at={FOOT} age={dust} front /> : null}
       {pinLeft !== null && pinAge !== null ? <PinMark cam={flat} at={FOOT} left={pinLeft} age={pinAge} /> : null}
       {dazeLeft !== null ? <DazedStars cam={flat} at={FOOT} left={dazeLeft} now={dazeAt} height={dazeHigh} /> : null}
+      {nailLeft !== null ? <NailMark cam={flat} at={FOOT} left={nailLeft} /> : null}
+      {hushLeft !== null ? <HushMark cam={flat} at={FOOT} left={hushLeft} height={hushHigh} /> : null}
       {MONSTERS[art.kind].chirps ? <FieldChirp frames={frames} flat={flat} id={id} kind={art.kind} /> : null}
     </Reanimated.View>
   );

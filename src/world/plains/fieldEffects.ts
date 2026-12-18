@@ -1,22 +1,22 @@
 import { type FieldEvent, MONSTERS, PUDDLE_MS, SPOIL_NAMES } from "../../../shared/plains";
 import { GEAR, type GearId } from "../../../shared/plainsGear";
 import { isPotionId } from "../../../shared/plainsPotions";
-import { isDodgeSkill, isLungeStab, isRollSkill, isRushSkill, isTeleportSkill, type CastSkill, type Job } from "../../../shared/plainsJobs";
+import { isDodgeSkill, isLungeStab, isPierceSkill, isRollSkill, isRushSkill, isStarSkill, isTeleportSkill, type CastSkill, type Job } from "../../../shared/plainsJobs";
 import { GALE } from "../../../shared/plainsUltimates";
 import type { ShotTime } from "./shotTiming";
 import type { Effect, TrailSkill, ZoneSkill } from "./usePlainsRoom";
 import { damageNumber } from "./damageNumber";
 
 const TRAILS: readonly CastSkill[] = ["dash", "pierce", "blink", "dodge", "rollshot", "twinstab", "rush"] satisfies TrailSkill[];
-const ZONES: readonly CastSkill[] = ["groupheal", "arrowrain", "arrowstorm", "fallingstar", "fanofknives", "bladestorm", "daggervolley", "smokebomb", "cleave", "crushingblow", "whirlwind", "warcry", "warp", "novastep", "sanctuary", "guardianlight", "singularity", "shockstep", "hallowedground", "lifeward"] satisfies ZoneSkill[];
+const ZONES: readonly CastSkill[] = ["groupheal", "arrowrain", "arrowstorm", "fallingstar", "fanofknives", "bladestorm", "daggervolley", "smokebomb", "cleave", "crushingblow", "whirlwind", "warcry", "warp", "novastep", "sanctuary", "guardianlight", "singularity", "shockstep", "hallowedground", "lifeward", "stormwall", "starfall"] satisfies ZoneSkill[];
 /** Zones that last as long as the room says and are timed by its clock, so what they show keeps step with what lands. */
-const TIMED_ZONES: readonly CastSkill[] = ["arrowrain", "arrowstorm", "fallingstar", "bladestorm", "daggervolley", "smokebomb", "cleave", "crushingblow", "whirlwind", "warp", "sanctuary", "singularity", "hallowedground"];
+const TIMED_ZONES: readonly CastSkill[] = ["arrowrain", "arrowstorm", "fallingstar", "stormwall", "starfall", "bladestorm", "daggervolley", "smokebomb", "cleave", "crushingblow", "whirlwind", "warp", "sanctuary", "singularity", "hallowedground"];
 /** Zones drawn round their caster as they move: the room centres each of Blade Storm's hits on the Rogue where they are then. */
 const MOVING_ZONES: readonly CastSkill[] = ["bladestorm"];
 /** How long a Falling Star's strike shows after the arrow lands. */
 export const STAR_BURST_MS = 450;
 /** Zones that fade out after the room's time for them is up, rather than within it. */
-const FADING_ZONES: readonly CastSkill[] = ["arrowrain", "arrowstorm", "smokebomb", "warp", "sanctuary", "singularity", "hallowedground"];
+const FADING_ZONES: readonly CastSkill[] = ["arrowrain", "arrowstorm", "stormwall", "smokebomb", "warp", "sanctuary", "singularity", "hallowedground"];
 /** How long Nova Step's burst shows where the Mage lands. */
 export const NOVA_MS = 450;
 /** How long War Cry's shout shows round the Warrior: its guard lasts far longer, and is drawn on each fighter it covers. */
@@ -35,8 +35,8 @@ export const ARROW_FLIGHT_MS = 160;
 
 const droppedNotice = (item: GearId) => `Dropped: ${GEAR[item].name}`;
 
-/** How long a zone is drawn: a Falling Star's `lasts` is the time until it lands, and its strike shows after that. */
-export const zoneLasts = (skill: ZoneSkill, lasts: number) => (skill === "fallingstar" ? lasts + STAR_BURST_MS : FADING_ZONES.includes(skill) ? lasts + ZONE_FADE_MS : lasts);
+/** How long a zone is drawn: a Falling Star's `lasts` is the time until it lands (a Starfall's, until its last lands), and its strike shows after that. */
+export const zoneLasts = (skill: ZoneSkill, lasts: number) => (isStarSkill(skill) ? lasts + STAR_BURST_MS : FADING_ZONES.includes(skill) ? lasts + ZONE_FADE_MS : lasts);
 
 const GALE_KEEP_MS = GALE.gatherMs + 2000;
 
@@ -49,7 +49,7 @@ export const FIREBALL_FLIGHT_MS = 220;
 export const FIREBALL_BURST_MS = 420;
 
 /** The Archer's skills whose hits arrive as arrows from the bow. */
-const ARROW_SKILLS: readonly CastSkill[] = ["doubleshot", "tripleshot", "piercingarrow", "rollshot", "pinningshot", "scattershot"];
+const ARROW_SKILLS: readonly CastSkill[] = ["doubleshot", "tripleshot", "piercingarrow", "rollshot", "pinningshot", "scattershot", "deadeye", "ballistabolt", "nailingshot", "suppressingfire"];
 
 export const shotOf = (skill: CastSkill | undefined, job: Job | undefined): "claw" | "arrow" | "fireball" | null => {
   if (skill === "fireball" || skill === "pyroblast") return "fireball";
@@ -86,8 +86,10 @@ export const effectsOf = (
   const shotAt = (event: FieldEvent, by: string) => {
     const time = timed(event);
     const rolled = (event.kind === "hit" || event.kind === "shot") && event.skill !== undefined && isRollSkill(event.skill);
-    const heavy = (event.kind === "shot" && event.skill === "piercingarrow") || (event.kind === "hit" && event.skill === "pyroblast");
-    return { by, at: at + (time?.wait ?? 0), ...(time && time.nth > 0 ? { nth: time.nth } : {}), ...(rolled ? { rolled: true as const } : {}), ...(heavy ? { heavy: true as const } : {}) };
+    const heavy = (event.kind === "shot" && isPierceSkill(event.skill)) || (event.kind === "hit" && event.skill === "pyroblast");
+    // Deadeye's sure critical hit flies gold.
+    const gold = event.kind === "hit" && event.skill === "deadeye" && event.crit === true;
+    return { by, at: at + (time?.wait ?? 0), ...(time && time.nth > 0 ? { nth: time.nth } : {}), ...(rolled ? { rolled: true as const } : {}), ...(heavy ? { heavy: true as const } : {}), ...(gold ? { gold: true as const } : {}) };
   };
   // A stomp's or a special move's hurt shows when the landing is shown, not when the batch arrives.
   const hurtAt = events.some((event) => event.kind === "stomp" || event.kind === "landed") ? stompShownAt : at;
@@ -100,10 +102,11 @@ export const effectsOf = (
     }
     if (event.kind === "hit") {
       const damage: Effect = { id: id(), kind: "damage", x: event.x, z: event.z, text: event.shell ? `🛡${damageNumber(event.damage)}` : damageNumber(event.damage), at, mine: false, ...(event.crit ? { crit: true } : {}), ...(event.shell ? { shell: true as const } : {}) };
-      // A Piercing Arrow is one arrow however many it hits: its `shot` draws it, and each hit only waits for it.
-      const shot = event.from && event.skill !== "piercingarrow" ? shotOf(event.skill, where(event.by)?.job) : null;
-      // A burn's tick comes from no shooter: small flames on the monster with its number.
-      const flare: Effect[] = event.burn === true ? [{ id: id(), kind: "flare", x: event.x, z: event.z, at }] : [];
+      // A Piercing Arrow (or a Ballista Bolt) is one arrow however many it hits: its `shot` draws it, and each hit only waits for it.
+      const shot = event.from && !isPierceSkill(event.skill) ? shotOf(event.skill, where(event.by)?.job) : null;
+      // A burn's tick comes from no shooter: small flames on the monster with its number. A Ballista Bolt's first hit
+      // (`burst`) leaves a shock ring there.
+      const flare: Effect[] = event.burn === true ? [{ id: id(), kind: "flare", x: event.x, z: event.z, at }] : event.skill === "ballistabolt" && event.burst !== undefined ? [{ id: id(), kind: "stomp", x: event.x, z: event.z, radius: event.burst, at: at + ARROW_FLIGHT_MS }] : [];
       return shot && event.from ? [{ id: id(), kind: "shot", shot, from: event.from, to: { x: event.x, z: event.z }, monster: event.monster, ...shotAt(event, event.by), ...(event.burst === undefined ? {} : { burst: event.burst }) }, damage] : [...flare, damage];
     }
     // A train ran it over (The Metro): its number, as a hit's, though nobody struck it.

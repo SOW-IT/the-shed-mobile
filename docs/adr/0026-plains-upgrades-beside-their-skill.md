@@ -53,8 +53,12 @@ The Mage's six layer 3s (Claw Barrage, Pyroblast, Singularity, Shock Step, Hallo
 
 Paths switch at Wilfred (`resetPath`): a layer 3 alone for 50 coins, or an upgrade with its layer 3 under it for 100, their ranks back as points. The class reset (200 coins) is unchanged. The coin ledger has a new kind, `path-reset`.
 
+## A seventh round: the Archer's layer 3 (19 Dec 2026, skills rework PR 4)
+
+The Archer's six (Deadeye, Ballista Bolt, Nailing Shot, Suppressing Fire, Storm Wall, Starfall) are round 7, and this build says `upgradeSet: 7`. They are saved and told to older phones as the Mage's are: a round-6 phone hears Deadeye as Triple Shot, one from before upgrades as Double Shot. Two casts change more than the name. A Storm Wall's `size` is the wall's length, so told as an Arrow Storm (or an Arrow Rain) it is halved, and that phone draws a circle across the wall. A Starfall told as a Falling Star has `lasts` of its first star's landing, so that phone's one star lands with the first. Storm Wall's and Starfall's casts carry the aim's heading (from the Archer to the spot), which the wall and the three marks are drawn from. Nailing Shot's bonus (`nailedUntil`) and Suppressing Fire's hold (`hushedUntil`) travel on the monster; an older phone ignores them. A Ballista Bolt's first hit carries `burst`, which this build draws as a shock ring and an older one ignores on an arrow. Tested in `shared/plainsRoom.test.ts` ("the seventh round: the Archer's layer 3") and `shared/plainsArcherLayer3.test.ts`.
+
 ## Consequences
 
 - An older app's Skills window counts only `jobSkills`, so it shows the points spent on upgrades as free. Convex refuses the spend ("You have no class points left").
 - Points spent are the sum of both fields; a class reset clears both.
-- A third layer is another entry in the same field, keyed by the upgrade it came from (round 6, the Mage, 18 Dec 2026).
+- A third layer is another entry in the same field, keyed by the upgrade it came from (round 6, the Mage, 18 Dec 2026; round 7, the Archer, 19 Dec 2026).

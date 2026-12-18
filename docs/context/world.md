@@ -931,8 +931,9 @@ _Avoid_: evolution, advanced skill, tier 2, second job
 The skill an **Upgrade** opens at its **Rank** 5, one under each upgrade, such
 as Claw Barrage under Triple Claw or Pyroblast under Fireball. Nothing to
 choose: learning it takes the upgrade's place in its **Skill slot**, and its
-rank 1 does more than the upgrade's rank 5. The Mage has six from 18 Dec 2026;
-the other classes follow, one class a release. The upgrade is layer 2 and the
+rank 1 does more than the upgrade's rank 5. The Mage has six from 18 Dec 2026,
+the Archer six from 19 Dec 2026; the Rogue and the Warrior follow, one class a
+release. The upgrade is layer 2 and the
 class skill layer 1.
 _Avoid_: tier 3, third upgrade, ultimate (an Ultimate is the meter skill)
 

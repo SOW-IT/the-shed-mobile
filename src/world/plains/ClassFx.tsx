@@ -1,3 +1,4 @@
+import { StarfallFx, StormWallFx } from "./ArcherLayer3Fx";
 import { memo } from "react";
 import { StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 import { JOB_SKILL_TABLE, type WeaponKind } from "@shared/plainsJobs";
@@ -48,8 +49,11 @@ const groundUnder = (cam: PlainsCamera, to: Spot, rise: number) => {
 /** How much longer and thicker a Piercing Arrow is drawn than an arrow. */
 const HEAVY_ARROW = 2.2;
 
-/** An arrow in flight. `heavy`: a Piercing Arrow, bigger and brighter, with a wake of light along the line it flew. */
-export const ArrowShot = ({ cam, start, to, rise, age, heavy = false }: { cam: PlainsCamera; start: { x: number; y: number }; to: Spot; rise: number; age: number; heavy?: boolean }) => {
+/**
+ * An arrow in flight. `heavy`: a Piercing Arrow (or a Ballista Bolt), bigger and brighter, with a wake of light along
+ * the line it flew. `gold`: Deadeye's sure critical hit, a gold shaft in a gold glow.
+ */
+export const ArrowShot = ({ cam, start, to, rise, age, heavy = false, gold = false }: { cam: PlainsCamera; start: { x: number; y: number }; to: Spot; rise: number; age: number; heavy?: boolean; gold?: boolean }) => {
   const fade = Math.max(0, 1 - Math.max(0, age - ARROW_FLIGHT_MS) / (SHOT_MS - ARROW_FLIGHT_MS));
   const end = groundUnder(cam, to, rise);
   const flown = Math.min(1, age / ARROW_FLIGHT_MS);
@@ -59,11 +63,11 @@ export const ArrowShot = ({ cam, start, to, rise, age, heavy = false }: { cam: P
   const head = { x: start.x + (end.x - start.x) * flown, y: start.y + (end.y - start.y) * flown };
   const tail = { x: start.x + (end.x - start.x) * back, y: start.y + (end.y - start.y) * back };
   return (
-    <View pointerEvents="none" style={StyleSheet.absoluteFill} testID={heavy ? "plains-shot-piercing" : "plains-shot-arrow"}>
+    <View pointerEvents="none" style={StyleSheet.absoluteFill} testID={heavy ? "plains-shot-piercing" : gold ? "plains-shot-gold" : "plains-shot-arrow"}>
       {heavy ? <Streak a={start} b={head} thick={Math.max(4, 0.16 * cam.k)} colour={colours.arrowGlow} opacity={0.5 * fade} /> : null}
       {heavy ? <Streak a={start} b={head} thick={Math.max(1.5, 0.045 * cam.k)} colour={colours.starCore} opacity={0.85 * fade} /> : null}
-      <Streak a={tail} b={head} thick={Math.max(3, 0.12 * cam.k) * big} colour={colours.arrowGlow} opacity={(heavy ? 0.8 : 0.6) * fade} />
-      <Streak a={tail} b={head} thick={Math.max(1.5, 0.05 * cam.k) * (heavy ? 1.7 : 1)} colour={colours.arrowShaft} opacity={fade} />
+      <Streak a={tail} b={head} thick={Math.max(3, 0.12 * cam.k) * big * (gold ? 1.4 : 1)} colour={gold ? colours.starGlow : colours.arrowGlow} opacity={(heavy || gold ? 0.8 : 0.6) * fade} />
+      <Streak a={tail} b={head} thick={Math.max(1.5, 0.05 * cam.k) * (heavy ? 1.7 : 1)} colour={gold ? colours.starMark : colours.arrowShaft} opacity={fade} />
     </View>
   );
 };
@@ -271,6 +275,8 @@ export const ZoneFx = ({ cam, skill, at, heading, size, lasts, age }: { cam: Pla
   if (skill === "lifeward") return <LifewardFx cam={cam} at={at} size={size} lasts={lasts} age={age} />;
   if (skill === "arrowstorm") return <ArrowStormFx cam={cam} at={at} size={size} lasts={lasts} age={age} />;
   if (skill === "fallingstar") return <FallingStarFx cam={cam} at={at} size={size} lasts={lasts} age={age} />;
+  if (skill === "stormwall") return <StormWallFx cam={cam} at={at} heading={heading} size={size} lasts={lasts} age={age} />;
+  if (skill === "starfall") return <StarfallFx cam={cam} at={at} heading={heading} size={size} lasts={lasts} age={age} />;
   if (skill === "bladestorm") return <BladeStormFx cam={cam} at={at} size={size} lasts={lasts} age={age} />;
   if (skill === "daggervolley") return <DaggerVolleyFx cam={cam} at={at} heading={heading} half={JOB_SKILL_TABLE.daggervolley.halfAngle} size={size} lasts={lasts} age={age} />;
   if (skill === "smokebomb") return <SmokeBombFx cam={cam} at={at} size={size} lasts={lasts} age={age} />;
