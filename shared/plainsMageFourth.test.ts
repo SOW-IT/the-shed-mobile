@@ -3,6 +3,7 @@
 // messages to older phones are in plainsRoom.test.ts ("the tenth round").
 import { describe, expect, test } from "vitest";
 import { addFighter, advance, askCast, newField, newFighter, STEP_MS, type Field, type FieldEvent } from "./plains";
+import { aimsCircle, groundAimOf } from "./plainsGroundAim";
 import {
   canRaiseJobSkill,
   jobCooldownOf,
@@ -126,6 +127,13 @@ describe("the orb", () => {
 });
 
 describe("the meteors", () => {
+  test("both are aimed on the ground as Falling Star and Starfall are: the phone draws the aim and sends its spot", () => {
+    for (const id of ["meteororb", "meteorshower"] as const) {
+      expect(aimsCircle(id), id).toBe(true);
+      expect(groundAimOf(id, 1), id).toEqual({ ...groundAimOf("fallingstar", 1), reach: 6 });
+    }
+  });
+
   test("Meteor Orb: a held aim, one star 2 units wide on the spot, 600 ms after the release", () => {
     const field = mage(withOrb("meteororb"));
     monsters(field, [{ x: 0, z: 4 }, { x: 0, z: 5.5 }, { x: 0, z: 7 }]);
