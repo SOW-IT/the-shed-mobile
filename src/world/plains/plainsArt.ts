@@ -288,6 +288,8 @@ export const MONSTER_ART: Record<MonsterKind, MonsterArt> = {
     dying: require("../../../assets/images/plains/crystal-spider-dying.png") as ImageSourcePropType,
     aspect: 1,
     width: 3.4,
+    // Measured from crystal-spider.png: its two big red eyes, low on the face under the crystals.
+    eyes: { x: 0.5, y: 0.68, gap: 0.064 },
   },
   // A stand-in drawn by scripts/plains-metro-art.mjs until The Metro's painted art comes.
   "tunnel-rat": {
