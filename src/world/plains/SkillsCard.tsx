@@ -275,6 +275,7 @@ export const SkillsBody = ({ onLearned }: { onLearned?: (() => void) | undefined
                 name={row.name}
                 bubble={edgeOf(n, rows.length)}
                 onHold={hold(row.id)}
+                ready={row.open}
                 onPress={() => pick(row.id)}
                 testID={`plains-skill-row-${row.id}`}
                 levelTestID={`plains-skill-level-${row.id}`}
@@ -305,7 +306,7 @@ export const SkillsBody = ({ onLearned }: { onLearned?: (() => void) | undefined
                         const third = thirds.find((one) => one.upgrade?.from === up.id);
                         // A layer 3 takes its upgrade's slot: the key shows on the upgrade's tile, where the path is.
                         const key = slotKey(Math.max(slots.indexOf(up.id), third ? slots.indexOf(third.id) : -1), bindings);
-                        const words = state === "locked" ? "locked" : state === "open" ? (up.open ? "ready to choose" : "needs a class point") : state === "closed" ? "not chosen" : `rank ${up.at} of ${up.max}`;
+                        const words = state === "locked" ? "locked" : state === "open" ? (up.open ? "ready to choose" : "needs a class point") : state === "closed" ? "not chosen" : `rank ${up.at} of ${up.max}${up.open && up.at < up.max ? ", ready to learn" : ""}`;
                         return (
                           <View key={up.id} style={[styles.pairItem, held === up.id || (third !== undefined && held === third.id) ? styles.onTop : null]}>
                             <View style={[styles.forkDrop, state === "taken" ? styles.lineOn : null]} pointerEvents="none" />
@@ -323,6 +324,7 @@ export const SkillsBody = ({ onLearned }: { onLearned?: (() => void) | undefined
                               name={up.name}
                               bubble={edgeOf(n * pair.length + k, rows.length * pair.length)}
                               onHold={hold(up.id)}
+                              ready={state === "taken" && up.open}
                               onPress={() => pick(up.id)}
                               testID={`plains-skill-row-${up.id}`}
                               levelTestID={`plains-skill-level-${up.id}`}
@@ -438,6 +440,7 @@ const ThirdNode = ({ row, size, tight, named, bubble, onHold, selected, pop, onP
         name={row.name}
         bubble={bubble}
         onHold={onHold}
+        ready={state === "taken" && row.open}
         onPress={onPress}
         testID={`plains-skill-row-${row.id}`}
         levelTestID={`plains-skill-level-${row.id}`}

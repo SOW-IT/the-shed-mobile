@@ -35,6 +35,8 @@ type Props = {
   bubble?: "start" | "center" | "end";
   /** Told when the tile is held and let go, so the tree can draw the held tile's column over its neighbours. */
   onHold?: (held: boolean) => void;
+  /** A learned skill a point can raise again: it keeps its green fill and takes the gold edge (CodeRabbit on #1022). */
+  ready?: boolean;
 };
 
 /** Under this a tile is small: its rank pill shrinks to its corner, clear of its icon. */
@@ -43,7 +45,7 @@ const SMALL_TILE = 34;
 const PUNCH_MS = 80;
 const BURST_MS = 750;
 
-export const SkillTile = ({ icon, at, max, state, size, selected, slotKey, pop, label, onPress, testID, levelTestID, ranked = true, minBox = 0, name, bubble = "center", onHold }: Props) => {
+export const SkillTile = ({ icon, at, max, state, size, selected, slotKey, pop, label, onPress, testID, levelTestID, ranked = true, minBox = 0, name, bubble = "center", onHold, ready = false }: Props) => {
   const [punch] = useState(() => new Animated.Value(0));
   const [burst] = useState(() => new Animated.Value(0));
   const [held, setHeld] = useState(false);
@@ -96,7 +98,7 @@ export const SkillTile = ({ icon, at, max, state, size, selected, slotKey, pop, 
         <Animated.View pointerEvents="none" style={[styles.ring, { width: size + 8, height: size + 8, borderRadius: radius + 4, opacity: burst, transform: [{ scale: ringScale }] }]} />
         {/* Outside the tile, on the board: it shows on a gold tile as well, where a cream edge didn't (Fable on #1022). */}
         {selected ? <View pointerEvents="none" style={[styles.selected, { width: size + 8, height: size + 8, borderRadius: radius + 4 }]} /> : null}
-        <View style={[styles.tile, tileLook, { width: size, height: size, borderRadius: radius }]}>
+        <View style={[styles.tile, tileLook, ready && state === "learned" ? styles.ready : null, { width: size, height: size, borderRadius: radius }]}>
           <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.glow, { borderRadius: radius, opacity: burst }]} />
           <Ionicons name={icon} size={Math.round(size * 0.44)} color={iconColour} />
         </View>
@@ -144,6 +146,7 @@ const styles = StyleSheet.create({
   // Faded, but still readable with no name under it on a phone on its side (Fable on #1022).
   closed: { backgroundColor: menu.well, borderColor: menu.edge, opacity: 0.7 },
   learned: { backgroundColor: menu.greenFill, borderColor: menu.green },
+  ready: { borderColor: gold.light, borderWidth: 1.5 },
   maxed: { backgroundColor: gold.light, borderColor: gold.light },
   selected: { position: "absolute", borderWidth: 2, borderColor: menu.ink },
   glow: { backgroundColor: colours.skillGlow },
