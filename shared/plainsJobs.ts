@@ -182,6 +182,22 @@ type JobSkillRow = {
   moveMs?: number;
   knockback?: number;
   stunMs?: number;
+  /**
+   * Hawk Companion (and its upgrades): how long the hawk stays once called, pecking the monster its Archer hit last
+   * once every `gapMs`. Its `lastsMs` is the call alone: the Archer shoots on meanwhile.
+   */
+  hawkMs?: number;
+  /** Sky Hunter: every `diveEvery`-th peck is a dive at this share instead, stunning `diveStunMs` (a steady boss not). */
+  dive?: Scale;
+  diveEvery?: number;
+  diveStunMs?: number;
+  /**
+   * Scout Hawk and Eagle Eye: a monster it marks takes this share more from everyone, for `markMs` from the mark. Scout
+   * Hawk marks what it pecks; Eagle Eye each of the last `marks` monsters its Archer hit.
+   */
+  spot?: number;
+  markMs?: number;
+  marks?: number;
 };
 
 const RANGED_STUN_MS = 300;
@@ -246,6 +262,13 @@ export const JOB_SKILL_TABLE = {
   batteringram: { job: "warrior", name: "Battering Ram", blurb: "Rush right through the monsters in your way and carry them along with you to where you stop.", from: "trample", set: 9, charge: false, cooldownMs: [6300, 0], lastsMs: 550, damage: [3.675, 0.025], distance: [4.9375, 0.0625], radius: [1, 0], moveMs: 500, knockback: 1.2, carry: [3.75, 0.25], carried: 0.75 },
   thornwall: { job: "warrior", name: "Thornwall", blurb: "Brace yourself harder than ever: take far less damage for a while, nothing knocks you back, and every monster that hurts you is hurt back.", from: "fortress", set: 9, charge: false, cooldownMs: [15500, 0], lastsMs: 300, cut: [0.615, 0.005], wallMs: [13750, 250], steady: true, thorns: [0.1125, 0.0075] },
   rallyingcry: { job: "warrior", name: "Rallying Cry", blurb: "A great shout: you, and every player near you, take less damage for a while, the others hit harder and walk quicker, and the monsters near you, a boss too, turn on you.", from: "warcry", set: 9, charge: false, cooldownMs: [15500, 0], lastsMs: 300, cut: [0.55, 0], othersCut: [0.44375, 0.00625], radius: [4.4375, 0.0625], wallMs: [12000, 0], rally: [0.09375, 0.00625] },
+  // The Archer's fourth skill (PR 8, docs/plains/plans/skills-layer3.md, section 4): Hawk Companion from Lv. 20, then
+  // Raptor and Scout Hawk, and a layer 3 under each. Its pecks don't push or stun (but Sky Hunter's dives).
+  hawkcompanion: { job: "archer", name: "Hawk Companion", blurb: "Call your hawk. For 10 seconds it pecks the monster you hit last once a second, following you from target to target.", set: 11, opensAt: 20, charge: false, cooldownMs: [15385, 0], lastsMs: 300, damage: [0.2375, 0.0125], hawkMs: 10000, gapMs: 1000, knockback: 0, stunMs: 0 },
+  raptor: { job: "archer", name: "Raptor", blurb: "A bigger hawk that stays longer and pecks harder, always at the monster you hit last.", from: "hawkcompanion", set: 11, charge: false, cooldownMs: [15385, 0], lastsMs: 300, damage: [0.3925, 0.0025], hawkMs: 12000, gapMs: 1000, knockback: 0, stunMs: 0 },
+  scouthawk: { job: "archer", name: "Scout Hawk", blurb: "Your hawk pecks the monster you hit last, and marks it: while marked it takes more damage from everyone.", from: "hawkcompanion", set: 11, charge: false, cooldownMs: [15385, 0], lastsMs: 300, damage: [0.295, 0.005], hawkMs: 12000, gapMs: 1000, knockback: 0, stunMs: 0, spot: 0.1, markMs: 1500 },
+  skyhunter: { job: "archer", name: "Sky Hunter", blurb: "Raptor's hawk, and every fourth peck is a dive: a heavy hit that stuns its monster for a moment. A steady boss isn't stunned.", from: "raptor", set: 11, charge: false, cooldownMs: [16923, 0], lastsMs: 300, damage: [0.4, 0.005], hawkMs: 12000, gapMs: 1000, knockback: 0, stunMs: 0, dive: [0.7, 0.005], diveEvery: 4, diveStunMs: 500 },
+  eagleeye: { job: "archer", name: "Eagle Eye", blurb: "Scout Hawk's hawk, staying longer, and every monster you hit is marked for 4 seconds, the last three at once: they take more damage from everyone.", from: "scouthawk", set: 11, charge: false, cooldownMs: [15385, 0], lastsMs: 300, damage: [0.295, 0.005], hawkMs: 14000, gapMs: 1000, knockback: 0, stunMs: 0, spot: 0.1, markMs: 4000, marks: 3 },
   // The Mage's fourth skill (PR 7, docs/plains/plans/skills-layer3.md, section 4): Arcane Orb from Lv. 20, then Meteor
   // Orb and Orb Explosion, and a layer 3 under each.
   arcaneorb: { job: "mage", name: "Arcane Orb", blurb: "A slow orb of arcane light rolls out ahead of you. Each monster it passes is hit three times.", set: 10, opensAt: 20, charge: false, cooldownMs: [8460, 0], lastsMs: 300, damage: [0.375, 0.025], radius: [0.9, 0], distance: [5, 0], speed: 4, pulses: 3, gapMs: 200, knockback: 0.1, stunMs: RANGED_STUN_MS },
@@ -315,9 +338,9 @@ export const rootOf = (id: JobSkillId): JobSkillId => {
 /**
  * The latest round of upgrades this build knows: what a phone says in its hello (`upgradeSet`). Rounds 6 to 9 are the
  * Mage's, the Archer's, the Rogue's and the Warrior's layer 3; round 10 the Mage's fourth skill, Arcane Orb, with its
- * upgrades and layer 3s.
+ * upgrades and layer 3s; round 11 the Archer's, Hawk Companion.
  */
-export const UPGRADE_SET = 10;
+export const UPGRADE_SET = 11;
 const upgradeSetOf = (id: JobSkillId) => jobSkillRow(id).set ?? 1;
 /** Blink and its upgrades: you vanish and are at once where it lands. */
 const BLINKS: readonly CastSkill[] = ["blink", "warp", "novastep", "singularity", "shockstep"];
@@ -517,6 +540,25 @@ export const orbOf = (rank: number, id: OrbSkill = "arcaneorb") => {
   return { share: jobDamageShare(id, rank), hits: row.pulses ?? 1, gapMs: row.gapMs ?? 0, radius: jobRadius(id, rank), length, speed: row.speed ?? 1, rollMs: Math.round((length / (row.speed ?? 1)) * 1000), burst: row.burst ? strongerAtRank(id, row.burst, rank) : 0, burstRadius: row.burstRadius ?? 0, chain: row.chain ?? 0 };
 };
 
+/** Hawk Companion and its upgrades: a hawk that stays a while, pecking the monster its Archer hit last. */
+export type HawkSkill = "hawkcompanion" | "raptor" | "scouthawk" | "skyhunter" | "eagleeye";
+export const isHawkSkill = (skill: CastSkill | undefined): skill is HawkSkill => skill === "hawkcompanion" || skill === "raptor" || skill === "scouthawk" || skill === "skyhunter" || skill === "eagleeye";
+/**
+ * Hawk Companion (or an upgrade) at `rank`: the hawk stays `ms`, pecking every `gapMs` at `share` within `reach` of its
+ * Archer; Sky Hunter's every `diveEvery`-th peck a dive at `dive`; Scout Hawk's and Eagle Eye's marks.
+ */
+/**
+ * How far from its Archer the hawk goes for the monster they hit last: a monster their arrow pushed past their own reach
+ * is still pecked, one they left behind isn't.
+ */
+export const HAWK_LEASH = 8;
+export const hawkOf = (rank: number, id: HawkSkill = "hawkcompanion") => {
+  const row: JobSkillRow = jobSkillRow(id);
+  const gapMs = row.gapMs ?? 1000;
+  const ms = row.hawkMs ?? 0;
+  return { ms, gapMs, pecks: Math.floor(ms / gapMs), share: jobDamageShare(id, rank), reach: HAWK_LEASH, dive: row.dive ? strongerAtRank(id, row.dive, rank) : 0, diveEvery: row.diveEvery ?? 0, diveStunMs: row.diveStunMs ?? 0, spot: row.spot ?? 0, markMs: row.markMs ?? 0, marks: row.marks ?? 0 };
+};
+
 /** A fourth class skill, or an upgrade or layer 3 under one: the level its skill opens at (Lv. 20), or 0 for the rest. */
 export const opensAtOf = (id: JobSkillId) => jobSkillRow(rootOf(id)).opensAt ?? 0;
 /**
@@ -694,6 +736,8 @@ const hitsOnOne = (id: JobSkillId, rank: number) => {
   // One on Starfall's middle mark takes all three stars. Pyroblast's pulses are its burn's, not its ball's.
   if (id === "pyroblast") return 1;
   if (id === "stormwall") return STORM_WALL_HITS;
+  // The hawk's pecks over its stay, all on the one monster.
+  if (isHawkSkill(id)) return hawkOf(rank, id).pecks;
   const pulses = jobSkillRow(id).pulses;
   if (pulses !== undefined) return pulses;
   const lunge = isLungeStab(id) || isRushSkill(id) ? 1 : 0;
@@ -748,7 +792,12 @@ export const skillLineDps = (job: Job, id: JobSkillId, rank: number, read: RankR
   // Juggernaut's sure critical swing on the monster it stunned: a basic swing doing the whole multiplier, where the rest
   // average it (counted, as Twin Shadows' primed stabs are: Fable on #1020).
   const swing = row.sureSwingMs === undefined ? 0 : JOB_BASICS[job].share * (spec.critMultiplier - crits);
-  return { dps: (((hits + moreOnOne(id, rank)) * crits + sure + nailed + swing) * 1000) / everyMs, busy: (hold + row.lastsMs) / everyMs };
+  // Sky Hunter's dives in place of every fourth peck, and Scout Hawk's and Eagle Eye's mark on the one monster: the
+  // Archer's basic arrows do its share more for the hawk's stay (counted as Nailing Shot's are; not the pecks or skills).
+  const hawk = isHawkSkill(id) ? hawkOf(rank, id) : null;
+  const dives = hawk && hawk.diveEvery > 0 ? Math.floor(hawk.pecks / hawk.diveEvery) * (hawk.dive - hawk.share) * crits : 0;
+  const marked = hawk ? hawk.spot * basicDpsOf(job) * (hawk.ms / 1000) : 0;
+  return { dps: (((hits + moreOnOne(id, rank)) * crits + sure + nailed + swing + dives + marked) * 1000) / everyMs, busy: (hold + row.lastsMs) / everyMs };
 };
 
 /**
@@ -1115,6 +1164,12 @@ export const jobSkillNumbers = (id: JobSkillId, rank: number) => {
   if (id === "stormwall") {
     const wall = stormWall(rank);
     return `${percent(wall.share)} damage a volley, up to ${wall.ticks} volleys, on a wall ${wall.length.toFixed(1)} by ${wall.depth.toFixed(1)} units${reach}, pushed ${JOB_SKILL_TABLE.stormwall.knockback} units away from you, ${cooldown}`;
+  }
+  if (isHawkSkill(id)) {
+    const hawk = hawkOf(rank, id);
+    const dive = hawk.diveEvery > 0 ? `; every ${hawk.diveEvery}th peck a dive for ${percent(hawk.dive)}, stunning ${hawk.diveStunMs / 1000} s` : "";
+    const mark = hawk.spot === 0 ? "" : hawk.marks > 0 ? `; the last ${hawk.marks} monsters you hit take ${percent(hawk.spot)} more from everyone, ${hawk.markMs / 1000} s each` : `; what it pecks takes ${percent(hawk.spot)} more from everyone`;
+    return `For ${hawk.ms / 1000} s, ${percent(hawk.share)} damage a peck once a second on the monster you hit last${dive}${mark}, ${cooldown}`;
   }
   if (isOrbSkill(id)) {
     const orb = orbOf(rank, id);

@@ -39,6 +39,9 @@ import {
   type JobSkillId,
   isOneStar,
   isOrbSkill,
+  isHawkSkill,
+  hawkOf,
+  type HawkSkill,
   isStarLine,
   orbOf,
 } from "../../../shared/plainsJobs";
@@ -55,7 +58,8 @@ type Hit = { at: number; knock: number; on?: number; dir?: Spot; slideMs?: numbe
 type Span = { at: number; until: number };
 /** What happens to one snail besides its hits: pinned, stunned, or turned the other way for a while. */
 /** `nailed`: Nailing Shot's red ring; `hushed`: Suppressing Fire's struck-out "!"; `barbed`: Barbed Volley's barb. */
-type Mark = { on: number; facesRight?: true; turned?: Span; pinned?: Span; dazed?: Span; nailed?: Span; hushed?: Span; barbed?: Span };
+/** `hawk`: an Archer's hawk circling over it while it pecks; `spotted`: Scout Hawk's and Eagle Eye's gold eye. */
+type Mark = { on: number; facesRight?: true; turned?: Span; pinned?: Span; dazed?: Span; nailed?: Span; hushed?: Span; barbed?: Span; hawk?: Span & { skill: HawkSkill }; spotted?: Span };
 type Script = {
   home: Spot;
   snail: Spot;
@@ -72,7 +76,7 @@ type Script = {
   moved: (t: number) => Spot;
 };
 
-type SnailFrame = Spot & { hitAt: number; right: boolean; pin: { left: number; age: number } | null; daze: number | null; nail: number | null; hush: number | null; barb: number | null };
+type SnailFrame = Spot & { hitAt: number; right: boolean; pin: { left: number; age: number } | null; daze: number | null; nail: number | null; hush: number | null; barb: number | null; hawk: { skill: HawkSkill; left: number } | null; spotted: number | null };
 
 type PreviewFrame = {
   fighter: SeenFighter;
@@ -93,6 +97,11 @@ export const RAIN_HOLD_MS = 750;
 /** How long a guard, a shield or a primed blade is shown on the stand-in: the field's last far longer than a loop. */
 export const SHOWN_MS = 1500;
 const SETTLE_MS = 300;
+/** The Moves card's hawk: it comes this long after the call, pecks `CARD_PECKS` times this far apart, and stays on after. */
+const HAWK_ARRIVES_MS = 500;
+const CARD_PECKS = 4;
+const CARD_PECK_MS = 450;
+const HAWK_STAYS_MS = 500;
 const LEAST_RETURN_MS = 400;
 const SHOT_SHOWN_MS = 340;
 /** How long Nailing Shot's ring or Suppressing Fire's "!" is shown after the hit, before the loop ends: the field's last 2 s and more. */
@@ -496,6 +505,27 @@ const archerScript = (id: JobSkillId): Script | null => {
     const nail = nailOf(1);
     return rollScript(id, [spot(RANGED_SNAIL_X)], (hit) => [{ on: 0, pinned: { at: hit, until: hit + nail.ms }, nailed: { at: hit, until: hit + nail.ms } }], NAIL_SHOWN_MS);
   }
+  if (isHawkSkill(id)) {
+    // The hawk comes on the call and pecks the snail, a peck at a time (quicker than the room's one a second, so the
+    // card isn't ten seconds long); Sky Hunter's fourth a dive that stuns, Scout Hawk's and Eagle Eye's marking it.
+    const hawk = hawkOf(1, id);
+    const snail = spot(RANGED_SNAIL_X);
+    const pecks = Array.from({ length: CARD_PECKS }, (_, n) => LEAD_MS + HAWK_ARRIVES_MS + n * CARD_PECK_MS);
+    const last = pecks[pecks.length - 1];
+    const dive = hawk.diveEvery > 0 ? last : null;
+    const gone = last + HAWK_STAYS_MS;
+    return {
+      home,
+      snail,
+      endMs: gone + SETTLE_MS,
+      still: pecks[0] + 60,
+      hits: pecks.map((at) => ({ at, knock: 0 })),
+      effects: [],
+      marks: [{ on: 0, hawk: { at: LEAD_MS, until: gone, skill: id }, ...(dive !== null ? { dazed: { at: dive, until: dive + hawk.diveStunMs } } : {}), ...(hawk.spot > 0 ? { spotted: { at: pecks[0], until: gone } } : {}) }],
+      pose: castFrom(id, LEAD_MS),
+      moved: stays,
+    };
+  }
   if (id === "suppressingfire") {
     const hush = hushMsOf(1);
     return rollScript(id, [spot(RANGED_SNAIL_X), spot(1.8, -0.4), spot(1.8, 0.95)], (hit) => [0, 1, 2].map((on) => ({ on, hushed: { at: hit, until: hit + hush } })), NAIL_SHOWN_MS);
@@ -836,8 +866,10 @@ export const previewFrame = (job: Job, move: MoveId, t: number): PreviewFrame =>
     const nail = mark?.nailed && within(mark.nailed, at) ? mark.nailed.until - at : null;
     const hush = mark?.hushed && within(mark.hushed, at) ? mark.hushed.until - at : null;
     const barb = mark?.barbed && within(mark.barbed, at) ? mark.barbed.until - at : null;
+    const hawk = mark?.hawk && within(mark.hawk, at) ? { skill: mark.hawk.skill, left: mark.hawk.until - at } : null;
+    const spotted = mark?.spotted && within(mark.spotted, at) ? mark.spotted.until - at : null;
     const facesRight = mark?.facesRight === true;
-    return { ...snailAt(on), hitAt: landed.length > 0 ? landed[landed.length - 1].at : NEVER, right: within(mark?.turned, at) ? !facesRight : facesRight, pin: pinned, daze, nail, hush, barb };
+    return { ...snailAt(on), hitAt: landed.length > 0 ? landed[landed.length - 1].at : NEVER, right: within(mark?.turned, at) ? !facesRight : facesRight, pin: pinned, daze, nail, hush, barb, hawk, spotted };
   });
   const crits = script.hits.filter((hit) => hit.crit && hit.at <= at).map((hit) => {
     const on = hit.on ?? 0;

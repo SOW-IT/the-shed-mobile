@@ -47,7 +47,8 @@ const withOrb = (id: JobSkillId, level = 1): LearnedJobSkills => {
 
 describe("the Mage's fourth skill in the tree", () => {
   test("Arcane Orb is a fourth class skill from Lv. 20, with a pair under it and one under each of those, in the tenth round", () => {
-    expect(UPGRADE_SET).toBe(10);
+    expect(jobSkillRow("arcaneorb").set).toBe(10);
+    expect(UPGRADE_SET).toBeGreaterThanOrEqual(10);
     expect(upgradesOf("arcaneorb")).toEqual(["meteororb", "orbexplosion"]);
     expect(upgradesOf("meteororb")).toEqual(["meteorshower"]);
     expect(upgradesOf("orbexplosion")).toEqual(["chainreaction"]);

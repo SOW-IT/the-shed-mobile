@@ -30,6 +30,8 @@ import {
   isRainSkill,
   isOneStar,
   isOrbSkill,
+  isHawkSkill,
+  hawkOf,
   isStarLine,
   orbOf,
   JOB_BASICS,
@@ -60,7 +62,7 @@ import {
 } from "../../../shared/plainsJobs";
 import { BEAM, BEAM_TICKS, beamShare, GALE, galeShare, isUltimateId, RAGE, VEIL, type UltimateId } from "../../../shared/plainsUltimates";
 
-export type StatKind = "hp" | "damage" | "splash" | "behind" | "heal" | "healOthers" | "guard" | "guardOthers" | "steady" | "shield" | "pin" | "stun" | "lost" | "lasts" | "safe" | "crit" | "reach" | "area" | "distance" | "speed" | "cooldown" | "burn" | "collapse" | "ward" | "knock" | "nail" | "hush" | "barb" | "again" | "pace" | "carry" | "thorns" | "rally" | "chain";
+export type StatKind = "hp" | "damage" | "splash" | "behind" | "heal" | "healOthers" | "guard" | "guardOthers" | "steady" | "shield" | "pin" | "stun" | "lost" | "lasts" | "safe" | "crit" | "reach" | "area" | "distance" | "speed" | "cooldown" | "burn" | "collapse" | "ward" | "knock" | "nail" | "hush" | "barb" | "again" | "pace" | "carry" | "thorns" | "rally" | "chain" | "dive" | "mark";
 
 export type Stat = { kind: StatKind; value: string };
 
@@ -101,6 +103,8 @@ export const STAT_ICONS: Record<StatKind, keyof typeof Ionicons.glyphMap> = {
   thorns: "nuclear",
   rally: "flag",
   chain: "git-network",
+  dive: "arrow-down-circle",
+  mark: "eye",
 };
 
 export const STAT_TAGS: Record<StatKind, string> = {
@@ -138,6 +142,8 @@ export const STAT_TAGS: Record<StatKind, string> = {
   thorns: "Thorns",
   rally: "Rally",
   chain: "Chain",
+  dive: "Dive",
+  mark: "Mark",
 };
 
 export const STAT_NAMES: Record<StatKind, string> = {
@@ -175,6 +181,8 @@ export const STAT_NAMES: Record<StatKind, string> = {
   thorns: "back on each monster that hurts you",
   rally: "harder hits and quicker walk for players near you",
   chain: "damage round a monster a burst kills, once each",
+  dive: "damage of every fourth peck, which stuns",
+  mark: "more damage from everyone on a monster it marks",
 };
 
 const percent = (share: number) => `${Math.round(share * 100)}%`;
@@ -286,6 +294,17 @@ const jobSkillStats = (id: JobSkillId, rank: number): Stat[] => {
   if (id === "stormwall") {
     const wall = stormWall(rank);
     return [{ kind: "damage", value: `${wall.ticks}×${percent(wall.share)}` }, { kind: "area", value: `${units(wall.length)}×${units(wall.depth)}` }, { kind: "knock", value: units(JOB_SKILL_TABLE.stormwall.knockback) }, ...reach, cooldown];
+  }
+  if (isHawkSkill(id)) {
+    // The Archer's fourth skill: a peck a second on what you hit last, for as long as the hawk stays.
+    const hawk = hawkOf(rank, id);
+    return [
+      { kind: "damage", value: `${percent(hawk.share)}/s` },
+      ...(hawk.diveEvery > 0 ? [{ kind: "dive" as const, value: percent(hawk.dive) }] : []),
+      ...(hawk.spot > 0 ? [{ kind: "mark" as const, value: `+${percent(hawk.spot)}` }] : []),
+      { kind: "lasts", value: seconds(hawk.ms) },
+      cooldown,
+    ];
   }
   if (isOrbSkill(id)) {
     // The Mage's fourth skill: its hits on each monster passed, the burst round each it touches, a kill's burst.

@@ -5,6 +5,9 @@ import {
   isStarLine,
   isOrbSkill,
   orbOf,
+  isHawkSkill,
+  hawkOf,
+  type HawkSkill,
   basicKnockbackOf,
   basicShareOf,
   castLevelOf,
@@ -520,6 +523,7 @@ export const monsterExp = (level: number) =>
  * Archer's (about 11.5% for the Archer at Lv. 75): 1.19 from Lv. 52. PR 5 adds the Rogue's (about 15% for the Rogue at
  * Lv. 75): 1.23 from Lv. 52. PR 6 adds the Warrior's (about 14% for the Warrior at Lv. 75): 1.26 from Lv. 51. PR 7
  * adds the Mage's fourth skill, Arcane Orb, from Lv. 20 (about 10.5% for the Mage at Lv. 75): 1.3 from Lv. 66.
+ * PR 8 adds the Archer's, Hawk Companion, from Lv. 20 (about 12% for the Archer at Lv. 75): 1.34 from Lv. 67.
  * It never goes over the plan's curve for all ten PRs ("no PR leaves monsters ahead of the skills"): from Lv. 12 to 17
  * the top rank's 10% would, so there it is that curve, rounded down (1.05 at Lv. 16, the lobster's 1,141).
  * Nor does it ever fall from one level to the next: where the model dips (Lv. 21 to 23) it holds the level below's.
@@ -527,10 +531,10 @@ export const monsterExp = (level: number) =>
  */
 const TREE_POWER_FROM = 10;
 const TREE_POWER: readonly number[] = [
-  1, 1, 1.01, 1.02, 1.03, 1.04, 1.05, 1.07, 1.1, 1.11, 1.12, 1.12, 1.12, 1.12, 1.12,
-  1.12, 1.12, 1.13, 1.14, 1.15, 1.16, 1.17, 1.18, 1.19, 1.2, 1.2, 1.21, 1.22, 1.23, 1.23,
-  1.24, 1.24, 1.25, 1.25, 1.25, 1.26, 1.26, 1.27, 1.27, 1.27, 1.28, 1.28, 1.29, 1.29, 1.29,
-  1.29, 1.29, 1.29, 1.29, 1.29, 1.29, 1.29, 1.29, 1.29, 1.29, 1.29, 1.3,
+  1, 1, 1.01, 1.02, 1.03, 1.04, 1.05, 1.07, 1.1, 1.11, 1.13, 1.13, 1.13, 1.13, 1.13,
+  1.13, 1.13, 1.14, 1.15, 1.16, 1.17, 1.18, 1.19, 1.2, 1.21, 1.21, 1.22, 1.23, 1.23, 1.24,
+  1.25, 1.26, 1.26, 1.27, 1.27, 1.28, 1.28, 1.29, 1.29, 1.3, 1.3, 1.31, 1.31, 1.31, 1.31,
+  1.32, 1.32, 1.32, 1.32, 1.32, 1.33, 1.33, 1.33, 1.33, 1.33, 1.33, 1.33, 1.34,
 ];
 export const treePower = (level: number) => (level < TREE_POWER_FROM ? 1 : TREE_POWER[Math.min(TREE_POWER.length - 1, Math.floor(level) - TREE_POWER_FROM)]);
 /**
@@ -2613,6 +2617,10 @@ export type Fighter = {
   paceBefore9?: true;
   /** Arcane Orb's orb, rolling (`orbRoll`). */
   orb?: OrbRolling | null;
+  /** Hawk Companion's hawk (or an upgrade's), while it stays (`hawkFly`). Undefined on a fighter saved before it. */
+  hawk?: HawkFlying | null;
+  /** The monsters this fighter hit last, newest first, three at most: what their hawk pecks, and Eagle Eye marks. */
+  lastHits?: number[];
   /** Guardian Light's shield: the HP it still soaks up, until it runs out or its time is up. */
   shield?: { until: number; left: number } | null;
   volley: Volley | null;
@@ -2680,6 +2688,12 @@ type CastAsk = { skill: CastSkill; phase: CastPhase; aim: Spot | null; steered?:
  * Arcane Orb's orb (or Orb Explosion's, Chain Reaction's): it rolls from (`x`, `z`) along `heading`, `rolled` units so
  * far of `length`. Each monster it has touched, when, and how many of its hits have landed on it.
  */
+/**
+ * Hawk Companion's hawk: it stays until `until`, its next peck at `next`, on the monster its Archer hit last (`on`, null
+ * while there is none in reach). `pecks` landed so far (Sky Hunter's every fourth a dive); Eagle Eye's marks, newest first.
+ */
+export type HawkFlying = { skill: HawkSkill; level: number; at: number; until: number; next: number; pecks: number; on: number | null; marked: number[] };
+
 export type OrbRolling = Spot & { skill: "arcaneorb" | "orbexplosion" | "chainreaction"; level: number; heading: number; at: number; length: number; rolled: number; touched: { id: number; at: number; landed: number }[] };
 
 export type Volley = Spot & { at: number; every: number; ticks: number; landed: number; radius: number; share: number; skill?: JobSkillId; pull?: number; /** Singularity: its last pulse is a collapse of this share, and drags nothing. */ collapse?: number; /** Storm Wall: its volleys land on a wall across the aim, `dx`/`dz` the way from the Archer to the spot, not on a circle. */ wall?: { dx: number; dz: number; length: number; depth: number }; /** Starfall: where each great arrow lands, one a tick, in place of the spot. */ marks?: Spot[] };
@@ -2732,6 +2746,8 @@ export type Monster = {
   pinnedAt?: number;
   /** Nailing Shot: the Archer whose own hits on it do `more` more, until when. A boss too, though it is never pinned. */
   nailed?: { by: string; until: number; more: number };
+  /** Scout Hawk's or Eagle Eye's mark: until then it takes `more` more from everyone's hits. */
+  spotted?: { by: string; until: number; more: number };
   /** Barbed Volley's barb, thrown by `by`: the next hit on it tears it out for `more` of their weapon hit (`tearBarb`). */
   barb?: { by: string; prefix: string; more: number; until: number };
   /** Until when a Suppressing Fire arrow keeps it from starting a move. Never a boss. */
@@ -2790,7 +2806,7 @@ export const shellTakes = (m: Pick<Monster, "kind" | "x" | "z" | "heading" | "mo
 export const outOfReach = (m: Pick<Monster, "aloftSince">, at: number) => m.aloftSince !== undefined && m.aloftSince !== null && at >= m.aloftSince;
 
 export type FieldEvent =
-  | { kind: "hit"; monster: number; by: string; damage: number; x: number; z: number; at: number; skill?: CastSkill; left?: number; crit?: boolean; from?: Spot; /** Its shell took SHELL_TAKES of it (the crystal crab, the boulder bug curled up): drawn grey, with a small shield. */ shell?: true; /** How wide the burst around this hit is drawn (Fireball). */ burst?: number; /** Where that burst is drawn, when not on this hit's monster: a Chain Reaction burst round a monster it killed. */ burstFrom?: Spot; /** Where this hit pushes its monster from, when that isn't the fighter: the middle of a burst. */ pushedFrom?: Spot; /** The spot this hit drags its monster toward, instead of knocking it back: the middle of a wormhole (Warp). */ pull?: Spot; /** A burn's tick (Pyroblast, Hallowed Ground): it neither stuns nor pushes its monster, so the phone plays no knockback for it. */ burn?: true; /** Barbed Volley's barb torn out (`tearBarb`): a red tear. */ torn?: true; /** Stagger Blow broke the move this monster was making, and it can't start another for a while: its wind-up ring shatters. */ staggered?: true; /** Battering Ram carries this monster: the room moves it, so the phone plays no knockback for it. */ carried?: true; /** Assassinate killed: it is ready again at once. */ again?: true; /** The sure crit of a skill that has one (Deadeye's third arrow): the phone draws its arrow gold, and a lucky crit plain. */ sure?: true }
+  | { kind: "hit"; monster: number; by: string; damage: number; x: number; z: number; at: number; skill?: CastSkill; left?: number; crit?: boolean; from?: Spot; /** Its shell took SHELL_TAKES of it (the crystal crab, the boulder bug curled up): drawn grey, with a small shield. */ shell?: true; /** How wide the burst around this hit is drawn (Fireball). */ burst?: number; /** Where that burst is drawn, when not on this hit's monster: a Chain Reaction burst round a monster it killed. */ burstFrom?: Spot; /** Where this hit pushes its monster from, when that isn't the fighter: the middle of a burst. */ pushedFrom?: Spot; /** The spot this hit drags its monster toward, instead of knocking it back: the middle of a wormhole (Warp). */ pull?: Spot; /** A burn's tick (Pyroblast, Hallowed Ground): it neither stuns nor pushes its monster, so the phone plays no knockback for it. */ burn?: true; /** Barbed Volley's barb torn out (`tearBarb`): a red tear. */ torn?: true; /** Stagger Blow broke the move this monster was making, and it can't start another for a while: its wind-up ring shatters. */ staggered?: true; /** Battering Ram carries this monster: the room moves it, so the phone plays no knockback for it. */ carried?: true; /** Assassinate killed: it is ready again at once. */ again?: true; /** The sure crit of a skill that has one (Deadeye's third arrow): the phone draws its arrow gold, and a lucky crit plain. */ sure?: true; /** Sky Hunter's dive: the hawk stoops from high up, and the monster is stunned a moment. */ dive?: true }
   | { kind: "cast"; fighter: string; skill: CastSkill; at: number; x: number; z: number; heading: number; to?: Spot; target?: number | null; size?: number; lasts?: number; spot?: Spot }
   | { kind: "fizzle"; fighter: string; skill: CastSkill }
   | { kind: "heal"; fighter: string; by: string; healed: number; /** A healing spot's tick (The Outpost's bonfire), not a skill's. */ rest?: true; /** Lifeward's ward kept them from falling: `healed` counts the 1 HP they were left on. */ saved?: true }
@@ -3585,6 +3601,8 @@ export const setJob = (field: Field, id: string, job: Job | undefined, jobSkills
   if (was !== job) {
     f.ult = 0;
     f.ultimate = null;
+    // A hawk is an Archer's: it leaves with the class.
+    f.hawk = null;
   }
   // A charge the new class doesn't grant could never be released: drop it (the phone cancels its own, usePlainsRoom).
   const held = chargedSkill(f);
@@ -3941,13 +3959,68 @@ const rallyPack = (field: Field, leader: Monster, fighter: string) => {
   }
 };
 
+/**
+ * `target` is the monster `f` hit last: first of their last three. With Eagle Eye's hawk up it is marked as well, and
+ * the oldest of the hawk's marks past three is let go.
+ */
+const hitLast = (field: Field, f: Fighter, target: Monster) => {
+  f.lastHits = [target.id, ...(f.lastHits ?? []).filter((id) => id !== target.id)].slice(0, 3);
+  const flying = f.hawk;
+  if (!flying || field.now >= flying.until) return;
+  const hawk = hawkOf(flying.level, flying.skill);
+  if (hawk.marks === 0) return;
+  markSpotted(target, f.id, hawk.spot, field.now + hawk.markMs);
+  flying.marked = [target.id, ...flying.marked.filter((id) => id !== target.id)];
+  for (const id of flying.marked.splice(hawk.marks)) {
+    const gone = field.monsters.find((m) => m.id === id);
+    if (gone?.spotted?.by === f.id) gone.spotted.until = Math.min(gone.spotted.until, field.now);
+  }
+};
+
+const markSpotted = (m: Monster, by: string, more: number, until: number) => {
+  const was = m.spotted;
+  m.spotted = was && was.by !== by && was.until > until ? was : { by, until, more: Math.max(more, was && was.until > until ? was.more : 0) };
+};
+
+/**
+ * The hawk, each tick: every `gapMs` it pecks the monster its Archer hit last, when that one is alive and within its
+ * leash of them; none that second when not. Sky Hunter's every fourth peck is a dive, stunning (a boss or a monster
+ * mid-move not); Scout Hawk marks what it pecks. It leaves when its time is up (or with its Archer's class: `setJob`).
+ */
+const hawkFly = (field: Field, f: Fighter, events: FieldEvent[]) => {
+  const flying = f.hawk;
+  if (!flying) return;
+  const hawk = hawkOf(flying.level, flying.skill);
+  const last = f.lastHits?.[0];
+  const target = last === undefined ? undefined : field.monsters.find((m) => m.id === last && m.hp > 0 && hittable(field, f, m) && !spawning(field, m) && Math.hypot(m.x - f.x, m.z - f.z) <= hawk.reach);
+  flying.on = target?.id ?? null;
+  while (flying.next <= Math.min(field.now, flying.until)) {
+    flying.next += hawk.gapMs;
+    if (!target || target.hp <= 0) continue;
+    flying.pecks += 1;
+    const dive = hawk.diveEvery > 0 && flying.pecks % hawk.diveEvery === 0;
+    const { damage, crit } = weaponHit(f, target, `${flying.skill}:${flying.pecks}`, dive ? hawk.dive : hawk.share, field.now);
+    strike(field, f, target, damage, knockFor(f, target, f.heading, 0), events, flying.skill, crit, undefined, field.now);
+    const landed = events.findLast((event) => event.kind === "hit" && event.monster === target.id);
+    if (landed?.kind === "hit" && dive) landed.dive = true;
+    if (dive && target.hp > 0 && !isBossKind(target.kind) && MONSTERS[target.kind].steady !== true && !moving(target) && (target.stompAt === undefined || target.stompAt === null)) {
+      target.stunUntil = Math.max(target.stunUntil, field.now + hawk.diveStunMs);
+    }
+    if (hawk.spot > 0 && hawk.marks === 0) markSpotted(target, f.id, hawk.spot, field.now + hawk.markMs);
+  }
+  if (field.now >= flying.until) f.hawk = null;
+};
+
 const strike = (field: Field, f: Fighter, target: Monster, struck: number, aimed: Push, events: FieldEvent[], skill?: CastSkill, crit = false, from?: Spot, seenAt = field.now - f.rewind, burn = false, torn = false) => {
   const spec = MONSTERS[target.kind];
   const shell = shellTakes(target, from ?? f);
   // Nailed by this Archer: their own hits on it do more while it lasts, whatever the hit.
   const nail = target.nailed !== undefined && target.nailed.by === f.id && field.now < target.nailed.until ? target.nailed.more : 0;
   const nailedHit = nail > 0 ? Math.max(1, Math.round(struck * (1 + nail))) : struck;
-  const shelled = shell ? Math.max(1, Math.round(nailedHit * (1 - SHELL_TAKES))) : nailedHit;
+  // Marked by a hawk (Scout Hawk, Eagle Eye): everyone's hits on it do more while it lasts.
+  const spot = target.spotted !== undefined && field.now < target.spotted.until ? target.spotted.more : 0;
+  const spottedHit = spot > 0 ? Math.max(1, Math.round(nailedHit * (1 + spot))) : nailedHit;
+  const shelled = shell ? Math.max(1, Math.round(spottedHit * (1 - SHELL_TAKES))) : spottedHit;
   // The Runaway Engine running takes a quarter, standing all, dazed at a buffer twice (`engineTakes`); drawn as a shell's while it runs.
   const engine = spec.engine === true;
   const damage = engine ? Math.max(1, Math.round(shelled * engineTakes(target, field.now))) : shelled;
@@ -3961,17 +4034,22 @@ const strike = (field: Field, f: Fighter, target: Monster, struck: number, aimed
   target.hp -= damage;
   target.hitAt = field.now;
   if (!burn) target.struck = { by: f.id, at: field.now };
+  // The Archer's own hit (not a burn's tick, a torn barb or their hawk's peck): their hawk goes for it next.
+  const peck = isHawkSkill(skill);
+  if (!burn && !torn && !peck) hitLast(field, f, target);
   // A burn's tick only hurts: it doesn't stun its monster or stop a push under way (Fable on #1013: Hallowed Ground's
   // ticks took the sword's 800 ms stun, holding every monster on the circle 80% of its 6 s).
   if (!stomping && !burn) {
-    target.stunUntil = Math.max(target.stunUntil, field.now + (hitStunOf(f.job, skill) ?? HIT_STUN_MS));
+    // A hawk's peck doesn't stun (Sky Hunter's dive does, on its own: `hawkFly`).
+    if (!peck) target.stunUntil = Math.max(target.stunUntil, field.now + (hitStunOf(f.job, skill) ?? HIT_STUN_MS));
     // A pinned monster stays where it is: the hit stuns it and nothing more.
     // A tick of the Arcane Beam doesn't cut short a harder push it is already sliding from, as long as that one carries
     // it along the beam and away from the Mage too: one towards the Mage gives way to the tick's (Fable on #973). Both,
     // as a push slanting up the beam can still carry one beside the Mage nearer them (CodeRabbit on #973).
     const kept = target.push;
     const harder = skill === "arcanebeam" && kept !== null && kept.left >= push.left && kept.x * push.x + kept.z * push.z > 0 && (target.x - f.x) * kept.x + (target.z - f.z) * kept.z >= 0;
-    if (!aloftSinceThen(field, target, seenAt) && !pinned(target, field.now) && !harder) target.push = push;
+    // A hawk's peck pushes nothing, nor cuts short a push under way.
+    if (!aloftSinceThen(field, target, seenAt) && !pinned(target, field.now) && !harder && !peck) target.push = push;
   }
   target.damage[f.id] = (target.damage[f.id] ?? 0) + damage;
   // A hit wakes a sleeping pale newt.
@@ -4826,6 +4904,13 @@ const beginJobCast = (field: Field, f: Fighter, ask: CastAsk, skill: JobSkillId,
     events.push(castEvent(f, cast, from, { spot, size: fall.radius, lasts: fall.lastsMs, heading: along }));
     return true;
   }
+  if (isHawkSkill(skill)) {
+    // The hawk comes at once and stays, pecking what the Archer hits (`hawkFly`), whatever they do meanwhile.
+    const hawk = hawkOf(level, skill);
+    f.hawk = { skill, level, at, until: at + hawk.ms, next: at + hawk.gapMs, pecks: 0, on: null, marked: [] };
+    events.push(castEvent(f, cast, from, { lasts: hawk.ms }));
+    return true;
+  }
   if (isOrbSkill(skill)) {
     // The orb rolls out ahead and hits what it passes (`orbRoll`), whatever the Mage does meanwhile.
     const orb = orbOf(level, skill);
@@ -5651,6 +5736,7 @@ const casting = (field: Field, f: Fighter, events: FieldEvent[]) => {
   rain(field, f, events);
   rain(field, f, events, "meteor");
   orbRoll(field, f, events);
+  hawkFly(field, f, events);
   shelter(field, f, events);
   burnOn(field, f, events);
   if (f.cast && field.now >= f.cast.at + castLasts(f.cast.skill)) {
@@ -5930,6 +6016,7 @@ const die = (field: Field, f: Fighter, events: FieldEvent[]) => {
   f.drinking = null;
   f.cast = null;
   f.orb = null;
+  f.hawk = null;
   letGo(f, field.now);
   f.safe = null;
   f.wall = null;
@@ -7237,6 +7324,8 @@ const tick = (field: Field, dt: number, events: FieldEvent[]) => {
       // A meteor and an orb already on their way land as they would: only new casts wait for the player (CodeRabbit on #1025).
       rain(field, f, events, "meteor");
       orbRoll(field, f, events);
+      // A hawk already called stays its time, pecking what its Archer hit last.
+      hawkFly(field, f, events);
       shelter(field, f, events);
       burnOn(field, f, events);
       ultimateTick(field, f, events);

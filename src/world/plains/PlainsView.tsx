@@ -38,6 +38,7 @@ import { SanctuaryAim } from "./MageFx";
 import { BurnFlare, FLARE_MS, SaveBurst } from "./MageLayer3Fx";
 import { PinMark, StarAim } from "./ArcherFx";
 import { HushMark, NailMark, StarfallAim, StompWave, StormWallAim } from "./ArcherLayer3Fx";
+import { CompanionHawk, SpotMark } from "./ArcherFourthFx";
 import { BarbMark, BarbTear, TEAR_MS } from "./RogueLayer3Fx";
 import { ShatterRing, STAGGER_MS, THORN_MS, ThornFlash } from "./WarriorLayer3Fx";
 import { DazedStars } from "./WarriorFx";
@@ -2165,7 +2166,13 @@ const monsterLook = (k: number, view: FieldView | null, id: number) => {
   // Barbed Volley's barb in its side, halfway up, until it is torn out or its time is up.
   const barbLeft = monster.barbedUntil !== undefined && tick < monster.barbedUntil ? monster.barbedUntil - tick : null;
   const barbHigh = barbLeft === null ? 0 : dazeHeight(monster.kind, flying) / 2 + (flying ? hawkHeight(monster, tick) : 0);
-  return { k, kind: monster.kind, nailLeft, hushLeft, hushHigh, barbLeft, barbHigh, barKey: id, right, hit: view.now - monster.hitAt < 160, hp: monster.hp, top: monster.top, stomp, state: monsterState(monster, tick, dazeLeft !== null), ...(clock ? { moveKind: clock.kind, flightMs: clock.flightMs } : {}), flying, dust, pinLeft: pinnedFor?.left ?? null, pinAge: pinnedFor?.age ?? null, dazeLeft, dazeAt: dazeLeft === null ? 0 : tick, dazeHigh, locked: view.me.lockedOn === monster.id };
+  // Scout Hawk's or Eagle Eye's gold eye over its head, and an Archer's hawk circling over it while it pecks it.
+  const spotLeft = monster.spottedUntil !== undefined && tick < monster.spottedUntil ? monster.spottedUntil - tick : null;
+  const overHead = dazeHeight(monster.kind, flying) + (flying ? hawkHeight(monster, tick) : 0);
+  const pecker = [view.me, ...view.others].find((f) => f.hawk !== undefined && f.hawk.on === id && tick < f.hawk.until && !f.dead);
+  const hawkSkill = pecker?.hawk?.skill ?? null;
+  const hawkLeft = pecker?.hawk ? pecker.hawk.until - tick : null;
+  return { k, kind: monster.kind, nailLeft, hushLeft, hushHigh, barbLeft, barbHigh, spotLeft, overHead, hawkSkill, hawkLeft, hawkNow: hawkSkill === null ? 0 : tick, barKey: id, right, hit: view.now - monster.hitAt < 160, hp: monster.hp, top: monster.top, stomp, state: monsterState(monster, tick, dazeLeft !== null), ...(clock ? { moveKind: clock.kind, flightMs: clock.flightMs } : {}), flying, dust, pinLeft: pinnedFor?.left ?? null, pinAge: pinnedFor?.age ?? null, dazeLeft, dazeAt: dazeLeft === null ? 0 : tick, dazeHigh, locked: view.me.lockedOn === monster.id };
 };
 
 const sameLook = <T extends object>(a: T | null, b: T | null) => (a === null || b === null ? a === b : sameEntries(a, b));
@@ -2183,7 +2190,7 @@ const FieldMonster = ({ frames, flat, id, dark }: { frames: Frames<FieldView>; f
   const art = useFrame(frames, (view) => monsterLook(flat.k, view, id), sameLook);
   const style = useAnimatedStyle(() => placed(place));
   if (!art) return null;
-  const { dust, pinLeft, pinAge, dazeLeft, dazeAt, dazeHigh, nailLeft, hushLeft, hushHigh, barbLeft, barbHigh, ...still } = art;
+  const { dust, pinLeft, pinAge, dazeLeft, dazeAt, dazeHigh, nailLeft, hushLeft, hushHigh, barbLeft, barbHigh, spotLeft, overHead, hawkSkill, hawkLeft, hawkNow, ...still } = art;
   return (
     <Reanimated.View pointerEvents="none" style={[styles.origin, style]} testID={art.locked ? "plains-monster-locked" : art.state === "buried" ? "plains-monster-buried" : "plains-monster"}>
       <MovingMonsterArt {...still} pale={dark !== null} eyes={dark?.eyes ?? false} motion={place} />
@@ -2193,6 +2200,8 @@ const FieldMonster = ({ frames, flat, id, dark }: { frames: Frames<FieldView>; f
       {nailLeft !== null ? <NailMark cam={flat} at={FOOT} left={nailLeft} /> : null}
       {hushLeft !== null ? <HushMark cam={flat} at={FOOT} left={hushLeft} height={hushHigh} /> : null}
       {barbLeft !== null ? <BarbMark cam={flat} at={FOOT} left={barbLeft} height={barbHigh} /> : null}
+      {spotLeft !== null ? <SpotMark cam={flat} at={FOOT} left={spotLeft} height={overHead + (hushLeft !== null ? 0.5 : 0)} /> : null}
+      {hawkSkill !== null && hawkLeft !== null ? <CompanionHawk cam={flat} at={FOOT} height={overHead + 0.6} skill={hawkSkill} left={hawkLeft} now={hawkNow} /> : null}
       {MONSTERS[art.kind].chirps ? <FieldChirp frames={frames} flat={flat} id={id} kind={art.kind} /> : null}
     </Reanimated.View>
   );

@@ -101,7 +101,17 @@ describe("the tree's power", () => {
     expect(Math.round(withOrb * 100) / 100).toBe(2.97);
     // Not before Lv. 20: at Lv. 19 the Mage's best is its layer 3 build alone.
     expect(bestDps("mage", jobPoints(19), JOB_SKILL_MAX, undefined, true, 19)).toBe(bestDps("mage", jobPoints(19), JOB_SKILL_MAX));
-    expect(treePower(75)).toBe(1.3);
+    // 1.3 then; PR 8's Hawk Companion takes it on to 1.34 (below).
+    expect(treePower(75)).toBeGreaterThanOrEqual(1.3);
+  });
+
+  test("the Archer's fourth skill (PR 8) adds about 12% for the Archer at Lv. 75, from Lv. 20: 1.3 there goes to 1.34", () => {
+    const points = jobPoints(75);
+    const withHawk = bestDps("archer", points, JOB_SKILL_MAX, undefined, true, 75);
+    expect(Math.round((withHawk / bestDps("archer", points, JOB_SKILL_MAX)) * 1000) / 1000).toBe(1.119);
+    expect(Math.round(withHawk * 100) / 100).toBe(3.28);
+    expect(bestDps("archer", jobPoints(19), JOB_SKILL_MAX, undefined, true, 19)).toBe(bestDps("archer", jobPoints(19), JOB_SKILL_MAX));
+    expect(treePower(75)).toBe(1.34);
   });
 
   test("monster HP never falls from one level to the next", () => {
