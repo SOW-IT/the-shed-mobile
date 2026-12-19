@@ -111,9 +111,11 @@ describe("which skills are upgrades", () => {
     expect(jobPointsLeft(23, warriorMaxed)).toBe(1);
     expect(jobSkillsWaiting(23, "warrior", warriorMaxed)).toBe(1);
     expect(jobSkillsWaiting(23, "warrior", warriorMaxed.slice(0, 2))).toBe(6);
-    // With an upgrade taken from each skill and every one at the top rank, the points left have nowhere to go.
-    const warriorDone: LearnedJobSkills = [...warriorMaxed, ...(["crushingblow", "trample", "fortress"] as const).map((id) => ({ id, level: JOB_SKILL_MAX }))];
-    expect(jobSkillsWaiting(50, "warrior", warriorDone)).toBe(0);
+    // With an upgrade taken from each skill, its layer 3 too, and every one at the top rank, the points left have nowhere to go.
+    const warriorUpgraded: LearnedJobSkills = [...warriorMaxed, ...(["crushingblow", "trample", "fortress"] as const).map((id) => ({ id, level: JOB_SKILL_MAX }))];
+    expect(jobSkillsWaiting(50, "warrior", warriorUpgraded)).toBe(13);
+    const warriorDone: LearnedJobSkills = [...warriorUpgraded, ...(["staggerblow", "batteringram", "thornwall"] as const).map((id) => ({ id, level: JOB_SKILL_MAX }))];
+    expect(jobSkillsWaiting(MAX_LEVEL, "warrior", warriorDone)).toBe(0);
     // A Rogue's go into its upgrades (the fourth round), until the points run out.
     const rogueMaxed: LearnedJobSkills = skillsOfJob("rogue").map((id) => ({ id, level: JOB_SKILL_MAX }));
     expect(jobSkillsWaiting(23, "rogue", rogueMaxed)).toBe(1);
@@ -132,19 +134,19 @@ describe("which skills are upgrades", () => {
     expect(jobSkillsWaiting(27, "mage", mageDone)).toBe(0);
   });
 
-  test("filling three skills and an upgrade of each takes 30 class points: Lv. 35 gives 28, two short, and Lv. 37 fills them; the cap at 75 gives 68, so from Lv. 37 points have nothing to buy and nothing says they wait (The Metro's plan, \"Picked\" 1, before ranks went to 5; the Warrior, as the other three classes have layer 3 to buy since PRs 3 to 5 of the skills rework)", () => {
+  test("filling three skills, an upgrade of each and its layer 3 takes 45 class points; the cap at 75 gives 68, so the 23 over have nothing to buy and nothing says they wait (The Metro's plan, \"Picked\" 1, before ranks went to 5; every class has its layer 3 since PR 6 of the skills rework)", () => {
     expect([jobPoints(35), jobPoints(37), jobPoints(MAX_LEVEL)]).toEqual([28, 30, 68]);
-    const full: LearnedJobSkills = [...skillsOfJob("warrior"), ...(["crushingblow", "trample", "fortress"] as const)].map((id) => ({ id, level: JOB_SKILL_MAX }));
-    expect(jobPointsSpent(full) - jobPoints(35)).toBe(2);
-    expect(jobPointsLeft(MAX_LEVEL, full)).toBe(38);
-    // The 38 spare points show nowhere: not on the badge, not on the Skills card's pill (Fable on #960).
+    const full: LearnedJobSkills = [...skillsOfJob("warrior"), ...(["crushingblow", "trample", "fortress", "staggerblow", "batteringram", "thornwall"] as const)].map((id) => ({ id, level: JOB_SKILL_MAX }));
+    expect(jobPointsSpent(full)).toBe(45);
+    expect(jobPointsLeft(MAX_LEVEL, full)).toBe(23);
+    // The 23 spare points show nowhere: not on the badge, not on the Skills card's pill (Fable on #960).
     expect(jobSkillsWaiting(MAX_LEVEL, "warrior", full)).toBe(0);
     expect(jobPointsToSpend(MAX_LEVEL, "warrior", full)).toBe(0);
-    expect(jobPointsToSpend(MAX_LEVEL, "warrior", [])).toBe(30);
+    expect(jobPointsToSpend(MAX_LEVEL, "warrior", [])).toBe(45);
     expect(jobPointsToSpend(35, "warrior", [])).toBe(28);
     const warriorSkills: LearnedJobSkills = skillsOfJob("warrior").map((id) => ({ id, level: JOB_SKILL_MAX }));
     expect(jobSkillsWaiting(35, "warrior", warriorSkills)).toBe(13);
-    expect(jobSkillsWaiting(MAX_LEVEL, "warrior", warriorSkills)).toBe(15);
+    expect(jobSkillsWaiting(MAX_LEVEL, "warrior", warriorSkills)).toBe(30);
   });
 });
 

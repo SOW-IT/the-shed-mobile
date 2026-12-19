@@ -66,7 +66,7 @@ import { barHp, cachedBehind, drawnBehind, drawnLater, glide, holdsGround, keepL
 import type { GearId } from "../../../shared/plainsGear";
 import { DRINK_GAP_MS, POTIONS, type PotionId, type Potions } from "../../../shared/plainsPotions";
 import type { Learned } from "../../../shared/plainsSkills";
-import { basicKnockbackOf, castCooldownOf, castPace, flurryFirmUntil, isBackstab, castLevelOf, isChargeSkill, isDodgeSkill, isJobSkillId, isLungeStab, isPinShot, isRollSkill, isRushSkill, isTeleportSkill, jobSkillLevel, rankFromOld, UPGRADE_SET, type CastSkill, type LearnedJobSkills } from "../../../shared/plainsJobs";
+import { basicKnockbackOf, castCooldownOf, castPace, heldPace, spinsWhileHeld, flurryFirmUntil, isBackstab, castLevelOf, isChargeSkill, isDodgeSkill, isJobSkillId, isLungeStab, isPinShot, isRollSkill, isRushSkill, isTeleportSkill, jobSkillLevel, rankFromOld, UPGRADE_SET, type CastSkill, type LearnedJobSkills } from "../../../shared/plainsJobs";
 import { killsAfterEvents, killsAfterSave, NO_KILLS, type KillCount } from "./killCount";
 import { bagShown, lootAfter, lootSaved, NO_LOOT, type Loot } from "./unsavedLoot";
 import { aimsCircle } from "../../../shared/plainsGroundAim";
@@ -120,6 +120,9 @@ export type Effect =
   | { id: number; kind: "flare"; x: number; z: number; at: number }
   /** Barbed Volley's barb torn out of a monster: a red tear. */
   | { id: number; kind: "tear"; x: number; z: number; at: number; /** The monster it was torn from: drawn at its side, up in the air if it flies. */ monster: number }
+  /** A Thornwall's thorn back on a monster that hurt the Warrior (a red flash), or a move Stagger Blow broke (its ring flying apart). */
+  | { id: number; kind: "thorn"; x: number; z: number; at: number; monster: number }
+  | { id: number; kind: "shatter"; x: number; z: number; at: number; monster: number }
   /** `by`: the fighter a zone moves with (Blade Storm spins round the Rogue wherever they walk); the rest stay put. */
   | { id: number; kind: "zone"; skill: ZoneSkill; x: number; z: number; heading: number; size: number; lasts: number; at: number; by?: string }
   | { id: number; kind: "banner"; text: string; at: number }
@@ -127,7 +130,7 @@ export type Effect =
   | { id: number; kind: "gale"; from: { x: number; z: number }; to: { x: number; z: number }; heading: number; at: number };
 
 export type TrailSkill = "dash" | "pierce" | "blink" | "dodge" | "rollshot" | "twinstab" | "rush";
-export type ZoneSkill = "groupheal" | "arrowrain" | "arrowstorm" | "fallingstar" | "fanofknives" | "bladestorm" | "daggervolley" | "smokebomb" | "cyclone" | "barbedvolley" | "smokescreen" | "cleave" | "crushingblow" | "whirlwind" | "warcry" | "warp" | "novastep" | "sanctuary" | "guardianlight" | "singularity" | "shockstep" | "hallowedground" | "lifeward" | "stormwall" | "starfall";
+export type ZoneSkill = "groupheal" | "arrowrain" | "arrowstorm" | "fallingstar" | "fanofknives" | "bladestorm" | "daggervolley" | "smokebomb" | "cyclone" | "barbedvolley" | "smokescreen" | "cleave" | "crushingblow" | "whirlwind" | "warcry" | "warp" | "novastep" | "sanctuary" | "guardianlight" | "singularity" | "shockstep" | "hallowedground" | "lifeward" | "stormwall" | "starfall" | "staggerblow" | "rallyingcry";
 
 type ChargeAim = { heading: number; spot: { x: number; z: number } | null };
 
@@ -380,7 +383,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         if (event.kind === "hit" && event.by === me && event.skill) {
           const heading = localCast?.skill === event.skill ? localCast.heading : (aimFrom?.heading ?? 0);
           const lunged = event.skill === "pierce" || isLungeStab(event.skill) || isRushSkill(event.skill);
-          const knock = skillKnock({ skill: event.skill, pull: event.pull, pushedFrom: event.pushedFrom, burn: event.burn, burst: event.burst }, lastShown.get(event.monster), aimFrom, heading, lunged ? Math.max(0, lungeUntil - now) : HIT_STOP_MS);
+          const knock = skillKnock({ skill: event.skill, pull: event.pull, pushedFrom: event.pushedFrom, burn: event.burn, burst: event.burst, carried: event.carried }, lastShown.get(event.monster), aimFrom, heading, lunged ? Math.max(0, lungeUntil - now) : HIT_STOP_MS);
           if (knock) land(event.monster, event.damage, knock.push, event.skill, knock.dragged);
           // Assassinate killed: the room has it ready again at once.
           if (event.again === true) readyAt = { ...readyAt, [event.skill]: 0 };
@@ -538,9 +541,13 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
       // The room stops your fighter once it hasn't heard from this phone for AWAY_MS, so the phone stops it then too.
       const spinning = localCast !== null && now < localCast.at + castLasts(localCast.skill);
       const rootedNow = spinning && localCast !== null && castRoots(localCast.skill);
-      // Cyclone walks at 60% while it spins, as the room has it.
+      // Cyclone walks at 60% while it spins, and Tempest at half while it is held, as the room has it.
       const castSlows = spinning && localCast !== null ? castPace(localCast.skill) : 1;
-      own = moveOwn(own, { map, stick: seenMe.dead || quietFor >= AWAY_MS ? null : sentStick.current, walkTo: null, swinging: (swingAt !== null && now < swingAt + swingDuration) || localCharge !== null || rootedNow, job: myJob, pace: walkPace({ ...ultNow, chilledUntil: newest.chilledUntil }, now) * castSlows }, local);
+      const heldSpin = localCharge !== null && spinsWhileHeld(localCharged);
+      const heldSlows = heldSpin ? heldPace(localCharged) : 1;
+      // Rallying Cry from another player: quicker while it lasts.
+      const rally = newest.rallyUntil !== undefined && newest.rally !== undefined ? { until: newest.rallyUntil, more: newest.rally } : null;
+      own = moveOwn(own, { map, stick: seenMe.dead || quietFor >= AWAY_MS ? null : sentStick.current, walkTo: null, swinging: (swingAt !== null && now < swingAt + swingDuration) || (localCharge !== null && !heldSpin) || rootedNow, job: myJob, pace: walkPace({ ...ultNow, chilledUntil: newest.chilledUntil, rally }, now) * castSlows * heldSlows }, local);
       const dt = Math.min(0.1, elapsed / 1000);
       for (const [monster, until] of gone) if (local > until) gone.delete(monster);
       for (const [monster, flash] of flashes) if (local - flash.at > FLASH_KEEP_MS) flashes.delete(monster);
@@ -646,6 +653,8 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
           const held = Math.round(now - localCharge);
           charge(null, null);
           if (held < chargeNeeds(skill) || ask.phase === "drop") {
+            // Tempest has spun from the moment it was held, so the room starts its cooldown however the hold ends.
+            if (spinsWhileHeld(skill)) readyAt = { ...readyAt, [skill]: now + castCooldownOf(skill, level) };
             put(ws0, { t: "skill", skill, phase: "cancel", ...timing(), at: Date.now() });
             continue;
           }

@@ -143,6 +143,19 @@ type JobSkillRow = {
   barbMs?: number;
   /** The guard it gives every other player in its radius (War Cry). */
   othersCut?: Scale;
+  /** How long a boss it hits can't start a move (Stagger Blow), as a share of `hushMs`: a boss's move is broken too. */
+  bossHush?: number;
+  /** Hits all round you every this many ms while you hold it (Tempest), `pulses` at most, walking at `pace`. */
+  spinMs?: number;
+  /** How many monsters it carries along to where you stop (Battering Ram), and each one's share of the first's hit. */
+  carry?: Scale;
+  carried?: number;
+  /** What each monster that hurts you while the guard lasts takes back (Thornwall), in weapon hits. */
+  thorns?: Scale;
+  /** How much harder every other player it covers hits, and how much quicker they walk, while it lasts (Rallying Cry). */
+  rally?: Scale;
+  /** The next swing on the monster it hits, within this many ms, is a sure critical hit (Juggernaut). */
+  sureSwingMs?: number;
   heal?: Scale;
   radius?: Scale;
   reach?: Scale;
@@ -166,6 +179,8 @@ export const MELEE_STUN_MS = 800;
 const FLURRY_STUN_MS = 300;
 /** Cyclone's stun a spin: its spins come every 250 ms, so a monster in the ring moves 100 ms between them (Fable on #1020). */
 const CYCLONE_STUN_MS = 150;
+/** Tempest's stun a hit: its hits come every 400 ms, so a monster in the ring moves 200 ms between them. */
+const TEMPEST_STUN_MS = 200;
 const RAIN_STUN_MS = 200;
 
 /** Each row's numbers are written in the old ranks 1 to 10 (rank r reads old rank 2r: `atRank`); the comments in it count those. */
@@ -210,6 +225,15 @@ export const JOB_SKILL_TABLE = {
   doubleshot: { job: "archer", name: "Double Shot", blurb: "Two arrows in quick succession at your locked or closest monster in reach, or straight ahead when none is.", charge: false, cooldownMs: [6000, -200], lastsMs: 650, hitsAtMs: [250, 450], damage: [1.3, 0.005], reach: [JOB_BASICS.archer.reach, 0], knockback: 0.1, stunMs: RANGED_STUN_MS },
   rollshot: { job: "archer", name: "Roll Shot", blurb: "Roll backwards out of trouble while loosing an arrow at your locked or closest monster in reach, or straight ahead when none is.", charge: false, cooldownMs: [8000, -300], lastsMs: 500, hitsAtMs: [200], damage: [0.9, 0.03], reach: [JOB_BASICS.archer.reach, 0], distance: [2.5, 0], moveMs: 500, knockback: 0.15, stunMs: RANGED_STUN_MS },
   arrowrain: { job: "archer", name: "Arrow Rain", blurb: "Hold to aim a volley, let go to rain arrows on the spot: the longer the hold, the longer the rain.", charge: true, cooldownMs: [14000, -500], lastsMs: 300, damage: [0.4, 0.015], radius: [1.6, 0.05], reach: [JOB_BASICS.archer.reach, 0], fullMs: 1500, minHoldMs: 300, knockback: 0.1, stunMs: RAIN_STUN_MS },
+  // The Warrior's layer 3 (docs/plains/plans/skills-layer3.md, section 3), the ninth round. Each keeps its upgrade's
+  // cooldown at rank 5 (9.5 s, 8.2 s and 20.2 s once `longerCooldown` has it). Tempest's 105% a hit grows to 115%: the
+  // plan gives no rank 5 (decided without Daniel).
+  staggerblow: { job: "warrior", name: "Stagger Blow", blurb: "Hold to gather your strength, let go for one great blow on a monster in front of you that breaks the move it is making, a boss's too: it can't start another for a while.", from: "crushingblow", set: 9, charge: true, cooldownMs: [7307.7, 0], lastsMs: 550, hitsAtMs: [250], damage: [6.55, 0.05], reach: [2.8, 0], fullMs: 1200, minHoldMs: 300, weakest: 0.6, knockback: 1, hushMs: [1875, 125], bossHush: 0.5 },
+  tempest: { job: "warrior", name: "Tempest", blurb: "Hold to keep spinning with your sword out, hitting every monster all around you as you walk. Let go to stop.", from: "whirlwind", set: 9, charge: true, cooldownMs: [7307.7, 0], lastsMs: 100, damage: [1.0375, 0.0125], radius: [3.8, 0], fullMs: 2000, minHoldMs: 400, pulses: 6, spinMs: 400, pace: 0.5, knockback: 0.1, stunMs: TEMPEST_STUN_MS },
+  juggernaut: { job: "warrior", name: "Juggernaut", blurb: "Rush ahead into the first monster in your way and stun it. Your next swing on it within 2 s is a sure critical hit. A boss takes the hit and is never stunned.", from: "stunningcharge", set: 9, charge: false, cooldownMs: [6300, 0], lastsMs: 400, damage: [4.325, 0.075], distance: [1.2, 0], moveMs: 400, dazeMs: [2937.5, 62.5], knockback: 0.4, sureSwingMs: 2000 },
+  batteringram: { job: "warrior", name: "Battering Ram", blurb: "Rush right through the monsters in your way and carry them along with you to where you stop.", from: "trample", set: 9, charge: false, cooldownMs: [6300, 0], lastsMs: 550, damage: [3.675, 0.025], distance: [4.9375, 0.0625], radius: [1, 0], moveMs: 500, knockback: 1.2, carry: [3.75, 0.25], carried: 0.75 },
+  thornwall: { job: "warrior", name: "Thornwall", blurb: "Brace yourself harder than ever: take far less damage for a while, nothing knocks you back, and every monster that hurts you is hurt back.", from: "fortress", set: 9, charge: false, cooldownMs: [15500, 0], lastsMs: 300, cut: [0.615, 0.005], wallMs: [13750, 250], steady: true, thorns: [0.1125, 0.0075] },
+  rallyingcry: { job: "warrior", name: "Rallying Cry", blurb: "A great shout: you, and every player near you, take less damage for a while, the others hit harder and walk quicker, and the monsters near you, a boss too, turn on you.", from: "warcry", set: 9, charge: false, cooldownMs: [15500, 0], lastsMs: 300, cut: [0.55, 0], othersCut: [0.44375, 0.00625], radius: [4.4375, 0.0625], wallMs: [12000, 0], rally: [0.09375, 0.00625] },
   // The Rogue's layer 3 (docs/plains/plans/skills-layer3.md, section 3), the eighth round, as the Mage's and the
   // Archer's. Flurry's 6.1 s to 5.9 s and Smoke Screen's 8 s to 6 s are 4692.31 to 4538.46 and 6153.85 to 4615.38
   // before `longerCooldown`; the rest keep their upgrade's at rank 5. Twin Shadows' "+130% to +160%" is what each primed
@@ -269,8 +293,8 @@ const rootOf = (id: JobSkillId): JobSkillId => {
   const from = upgradeFrom(id);
   return from === undefined ? id : rootOf(from);
 };
-/** The latest round of upgrades this build knows: what a phone says in its hello (`upgradeSet`). Rounds 6 to 8 are the Mage's, the Archer's and the Rogue's layer 3. */
-export const UPGRADE_SET = 8;
+/** The latest round of upgrades this build knows: what a phone says in its hello (`upgradeSet`). Rounds 6 to 9 are the Mage's, the Archer's, the Rogue's and the Warrior's layer 3. */
+export const UPGRADE_SET = 9;
 const upgradeSetOf = (id: JobSkillId) => jobSkillRow(id).set ?? 1;
 /** Blink and its upgrades: you vanish and are at once where it lands. */
 const BLINKS: readonly CastSkill[] = ["blink", "warp", "novastep", "singularity", "shockstep"];
@@ -320,15 +344,27 @@ export const isBladeRing = (skill: CastSkill | undefined): skill is "bladestorm"
 export const isDaggerFan = (skill: CastSkill | undefined): skill is "daggervolley" | "barbedvolley" => skill === "daggervolley" || skill === "barbedvolley";
 /** Skills that put you somewhere else at once: Blink and its upgrades, Backstab and Assassinate. */
 export const isTeleportSkill = (skill: CastSkill) => isBlinkSkill(skill) || isBackstab(skill);
-/** Charge and its upgrades: a rush ahead, hitting what it meets. */
-type RushSkill = "rush" | "stunningcharge" | "trample";
-export const isRushSkill = (skill: CastSkill | undefined): skill is RushSkill => skill === "rush" || skill === "stunningcharge" || skill === "trample";
-/** Cleave and its upgrades: hold to gather a great swing, let go to land it. */
-type HeldSwing = "cleave" | "crushingblow" | "whirlwind";
-export const isHeldSwing = (skill: CastSkill | undefined): skill is HeldSwing => skill === "cleave" || skill === "crushingblow" || skill === "whirlwind";
-/** Iron Wall and its upgrades: a guard that cuts the damage you take for a while. */
-type GuardSkill = "ironwall" | "fortress" | "warcry";
-export const isGuardSkill = (skill: CastSkill | undefined): skill is GuardSkill => skill === "ironwall" || skill === "fortress" || skill === "warcry";
+/** Charge and its upgrades and layer 3s: a rush ahead, hitting what it meets. */
+type RushSkill = "rush" | "stunningcharge" | "trample" | "juggernaut" | "batteringram";
+export const isRushSkill = (skill: CastSkill | undefined): skill is RushSkill => skill === "rush" || skill === "stunningcharge" || skill === "trample" || skill === "juggernaut" || skill === "batteringram";
+/** Stunning Charge and Juggernaut: a rush into the first monster in the way, stunning it. */
+export const isStunRush = (skill: CastSkill | undefined): skill is "stunningcharge" | "juggernaut" => skill === "stunningcharge" || skill === "juggernaut";
+/** Trample and Battering Ram: a rush right through every monster in the way, hitting each as it is reached. */
+export const isTrampleRun = (skill: CastSkill | undefined): skill is "trample" | "batteringram" => skill === "trample" || skill === "batteringram";
+/** Cleave and its upgrades, and Stagger Blow: hold to gather a great swing, let go to land it. */
+type HeldSwing = "cleave" | "crushingblow" | "whirlwind" | "staggerblow";
+export const isHeldSwing = (skill: CastSkill | undefined): skill is HeldSwing => skill === "cleave" || skill === "crushingblow" || skill === "whirlwind" || skill === "staggerblow";
+/** Crushing Blow and Stagger Blow: one great held blow on a monster in front. */
+export const isGreatBlow = (skill: CastSkill | undefined): skill is "crushingblow" | "staggerblow" => skill === "crushingblow" || skill === "staggerblow";
+/** Iron Wall and its upgrades and layer 3s: a guard that cuts the damage you take for a while. */
+type GuardSkill = "ironwall" | "fortress" | "warcry" | "thornwall" | "rallyingcry";
+export const isGuardSkill = (skill: CastSkill | undefined): skill is GuardSkill => skill === "ironwall" || skill === "fortress" || skill === "warcry" || skill === "thornwall" || skill === "rallyingcry";
+/** War Cry and Rallying Cry: a guard on every player near you, and the monsters near you turn on you. */
+export const isWarCry = (skill: CastSkill | undefined): skill is "warcry" | "rallyingcry" => skill === "warcry" || skill === "rallyingcry";
+/** A skill that hits all round you while you hold it, walking (Tempest), where every other held skill roots you until you let go. */
+export const spinsWhileHeld = (skill: CastSkill | null | undefined) => skill === "tempest";
+/** How fast you walk while you hold a skill that lets you (Tempest), as a share of your pace. */
+export const heldPace = (skill: CastSkill | null | undefined) => (spinsWhileHeld(skill) && skill && isJobSkillId(skill) ? (jobSkillRow(skill).pace ?? 1) : 1);
 /** A job's three class skills, without their upgrades. */
 export const skillsOfJob = (job: Job) => JOB_SKILL_IDS.filter((id) => JOB_SKILL_TABLE[id].job === job && !isUpgrade(id));
 /** The two upgrades a class skill opens at its top rank (none for a skill that has no pair yet), or the one layer 3 an upgrade opens. */
@@ -373,8 +409,26 @@ export const guardOf = (id: GuardSkill, rank: number) => {
   const row = jobSkillRow(id);
   return { cut: strongerAtRank(id, row.cut, rank), ms: Math.round(strongerAtRank(id, row.wallMs, rank)), steady: row.steady === true, others: strongerAtRank(id, row.othersCut, rank), radius: atRank(row.radius, rank) };
 };
-/** How long a Stunning Charge stuns the monster it hits, in ms. */
-export const dazeMsOf = (rank: number) => Math.round(atRank(JOB_SKILL_TABLE.stunningcharge.dazeMs, rank));
+/** How long a Stunning Charge (or Juggernaut) stuns the monster it hits, in ms. */
+export const dazeMsOf = (rank: number, id: "stunningcharge" | "juggernaut" = "stunningcharge") => Math.round(atRank(jobSkillRow(id).dazeMs, rank));
+/** Stagger Blow: how long the monster it hits can't start a move, in ms, and a boss. */
+export const staggerOf = (rank: number) => {
+  const ms = Math.round(atRank(JOB_SKILL_TABLE.staggerblow.hushMs, rank));
+  return { ms, boss: Math.round(ms * (JOB_SKILL_TABLE.staggerblow.bossHush ?? 0)) };
+};
+/** Tempest: a hit all round every `everyMs` while held, `hits` at most, each `share`, in `radius`, walking at `pace`. */
+export const tempestOf = (rank: number) => {
+  const row = JOB_SKILL_TABLE.tempest;
+  return { everyMs: row.spinMs ?? 0, hits: row.pulses ?? 0, share: strongerAtRank("tempest", row.damage, rank), radius: atRank(row.radius, rank), pace: row.pace ?? 1 };
+};
+/** Battering Ram: how many monsters it carries after the first, and each one's share of the first's hit. */
+export const carryOf = (rank: number) => ({ most: Math.round(atRank(JOB_SKILL_TABLE.batteringram.carry, rank)), share: JOB_SKILL_TABLE.batteringram.carried ?? 0 });
+/** Thornwall: what each monster that hurts you takes back, in weapon hits. */
+export const thornsOf = (rank: number) => strongerAtRank("thornwall", JOB_SKILL_TABLE.thornwall.thorns, rank);
+/** Rallying Cry: how much harder every other player it covers hits, and how much quicker they walk. */
+export const rallyOf = (rank: number) => strongerAtRank("rallyingcry", JOB_SKILL_TABLE.rallyingcry.rally, rank);
+/** Juggernaut: how long after it the next swing on its monster is a sure critical hit, in ms. */
+export const SURE_SWING_MS = JOB_SKILL_TABLE.juggernaut.sureSwingMs ?? 0;
 /** How long Charge stuns the monsters it hits, in ms; a boss for half as long (`CHARGE_BOSS_DAZE`). */
 export const chargeDazeMsOf = (rank: number) => Math.round(atRank(JOB_SKILL_TABLE.rush.dazeMs, rank));
 export const CHARGE_BOSS_DAZE = 0.5;
@@ -633,7 +687,10 @@ export const skillLineDps = (job: Job, id: JobSkillId, rank: number, read: RankR
   const sure = row.sureCrit === undefined ? 0 : share * (spec.critMultiplier - crits);
   // Nailing Shot's extra on the Archer's own hits while it holds: counted on the basic arrows of the pin's time alone.
   const nailed = id === "nailingshot" ? nailOf(rank).more * basicDpsOf(job) * (nailOf(rank).ms / 1000) : 0;
-  return { dps: (((hits + moreOnOne(id, rank)) * crits + sure + nailed) * 1000) / everyMs, busy: (hold + row.lastsMs) / everyMs };
+  // Juggernaut's sure critical swing on the monster it stunned: a basic swing doing the whole multiplier, where the rest
+  // average it (counted, as Twin Shadows' primed stabs are: Fable on #1020).
+  const swing = row.sureSwingMs === undefined ? 0 : JOB_BASICS[job].share * (spec.critMultiplier - crits);
+  return { dps: (((hits + moreOnOne(id, rank)) * crits + sure + nailed + swing) * 1000) / everyMs, busy: (hold + row.lastsMs) / everyMs };
 };
 
 /**
@@ -968,6 +1025,24 @@ export const jobSkillNumbers = (id: JobSkillId, rank: number) => {
   if (id === "rush") return `${percent(jobDamageShare(id, rank))} damage, stunned ${Math.round(chargeDazeMsOf(rank) / 10) / 100} s, ${cooldown}`;
   if (id === "stunningcharge") return `${percent(jobDamageShare(id, rank))} damage, stunned ${Math.round(dazeMsOf(rank) / 10) / 100} s, ${cooldown}`;
   if (id === "trample") return `${percent(jobDamageShare(id, rank))} damage to every monster along ${jobDistance(id, rank).toFixed(1)} units, ${cooldown}`;
+  if (id === "staggerblow") {
+    const stagger = staggerOf(rank);
+    return `Up to ${percent(heldSwing(id, rank, Infinity).share)} damage on one monster, its move broken and no other for ${stagger.ms / 1000} s (a boss ${stagger.boss / 1000} s), ${cooldown}`;
+  }
+  if (id === "tempest") {
+    const spin = tempestOf(rank);
+    return `A hit all round you every ${spin.everyMs / 1000} s while you hold it, up to ${spin.hits}, ${percent(spin.share)} each in ${spin.radius.toFixed(1)} units, walking at ${percent(spin.pace)}, ${cooldown}`;
+  }
+  if (id === "juggernaut") return `${percent(jobDamageShare(id, rank))} damage, stunned ${Math.round(dazeMsOf(rank, id) / 10) / 100} s, your next swing on it within ${SURE_SWING_MS / 1000} s a sure critical hit, ${cooldown}`;
+  if (id === "batteringram") {
+    const carry = carryOf(rank);
+    return `${percent(jobDamageShare(id, rank))} damage to the first monster, ${percent(carry.share)} of that to each after it, up to ${carry.most} carried along ${jobDistance(id, rank).toFixed(1)} units, ${cooldown}`;
+  }
+  if (id === "thornwall") return `${percent(guardOf(id, rank).cut)} less damage for ${guardOf(id, rank).ms / 1000} s, nothing knocks you back, each monster that hurts you takes ${percent(thornsOf(rank))}, ${cooldown}`;
+  if (id === "rallyingcry") {
+    const cry = guardOf(id, rank);
+    return `${percent(cry.cut)} less damage for you and ${percent(cry.others)} for every player within ${cry.radius.toFixed(1)} units for ${cry.ms / 1000} s, who also hit ${percent(rallyOf(rank))} harder and walk ${percent(rallyOf(rank))} quicker, and the monsters there turn on you, ${cooldown}`;
+  }
   const reach = id === "cleave" || !jobSkillRow(id).reach ? "" : `, ${jobReach(id, rank)} units away`;
   if (id === "twinclaw" || id === "doubleshot" || id === "twinstab") return `2 x ${percent(jobDamageShare(id, rank))} damage${reach}, ${cooldown}`;
   if (isPierceSkill(id)) return `${percent(jobDamageShare(id, rank))} damage, ${percent(jobSplashShare(id, rank))} to those behind it in a line ${jobReach(id, rank)} units long${id === "ballistabolt" ? `, the first knocked back ${JOB_SKILL_TABLE.ballistabolt.knockback} units` : ""}, ${cooldown}`;

@@ -39,6 +39,7 @@ import { BurnFlare, FLARE_MS, SaveBurst } from "./MageLayer3Fx";
 import { PinMark, StarAim } from "./ArcherFx";
 import { HushMark, NailMark, StarfallAim, StompWave, StormWallAim } from "./ArcherLayer3Fx";
 import { BarbMark, BarbTear, TEAR_MS } from "./RogueLayer3Fx";
+import { ShatterRing, STAGGER_MS, THORN_MS, ThornFlash } from "./WarriorLayer3Fx";
 import { DazedStars } from "./WarriorFx";
 import { CHIRP_MS, chirpAge } from "./chirp";
 import { ChirpMarks } from "./ChirpMarks";
@@ -2309,6 +2310,8 @@ const Effects = ({ cam, view, bagAt }: { cam: PlainsCamera; view: FieldView; bag
         if (e.kind === "shot") return e.shot === "arrow" || age < 0 || age > SHOT_MS ? null : <ClawShot key={e.id} cam={cam} to={e.to} rise={shotRise(view, e.monster, cam.k)} age={age} crossed={(e.nth ?? 0) % 2 === 1} third={(e.nth ?? 0) === 2} gold={(e.nth ?? 0) === 3} />;
         if (e.kind === "flare") return age < 0 || age > FLARE_MS ? null : <BurnFlare key={e.id} cam={cam} at={e} rise={FLARE_RISE} age={age} />;
         if (e.kind === "tear") return age < 0 || age > TEAR_MS ? null : <BarbTear key={e.id} cam={cam} at={e} rise={tearRise(view, e.monster)} age={age} />;
+        if (e.kind === "thorn") return age < 0 || age > THORN_MS ? null : <ThornFlash key={e.id} cam={cam} at={e} rise={tearRise(view, e.monster)} age={age} />;
+        if (e.kind === "shatter") return age < 0 || age > STAGGER_MS ? null : <ShatterRing key={e.id} cam={cam} at={e} rise={tearRise(view, e.monster)} age={age} />;
         if (e.kind === "zone") return age < 0 || age > zoneLasts(e.skill, e.lasts) || isGroundZone(e.skill) ? null : <ZoneFx key={e.id} cam={cam} skill={e.skill} at={zoneSpot(view, e)} heading={e.heading} size={e.size} lasts={e.lasts} age={age} />;
         if (e.kind === "levelup") {
           const who = e.fighter === me.id ? me : othersById(view).get(e.fighter);

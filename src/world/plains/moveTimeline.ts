@@ -1,6 +1,10 @@
 import { BALLISTA_RING, castKnockback, HIT_KNOCKBACK, hitAtMs, KNOCK_MS, SMOKE_RADIUS, swingMs, walkSpeed } from "../../../shared/plains";
 import { classWeaponOf, type Equipped } from "../../../shared/plainsGear";
 import {
+  SURE_SWING_MS,
+  isWarCry,
+  staggerOf,
+  tempestOf,
   basicKnockbackOf,
   chargeDazeMsOf,
   dazeMsOf,
@@ -41,7 +45,7 @@ import type { Effect } from "./usePlainsRoom";
 
 export type MoveId = "basic" | JobSkillId;
 type Spot = { x: number; z: number };
-type Pose = Pick<SeenFighter, "swingAt" | "cast" | "charging" | "charged" | "chargedRank" | "wallUntil" | "steady" | "shieldUntil" | "wardUntil" | "primedUntil" | "heading">;
+type Pose = Pick<SeenFighter, "swingAt" | "cast" | "charging" | "charged" | "chargedRank" | "wallUntil" | "steady" | "shieldUntil" | "wardUntil" | "primedUntil" | "heading" | "thorny" | "sureUntil">;
 /** `on`: which snail it lands on (0, the first, when not said); `dir`: the way it pushes the snail, +x when not said. */
 type Hit = { at: number; knock: number; on?: number; dir?: Spot; slideMs?: number; crit?: true };
 type Span = { at: number; until: number };
@@ -285,7 +289,7 @@ const sidestep = (id: JobSkillId) => {
 };
 
 /** Cleave and its upgrades: hold the whole charge, let go, the swing lands at the table's hit time. */
-const heldSwingScript = (id: "cleave" | "crushingblow" | "whirlwind", home: Spot, snails: Spot[]): Script => {
+const heldSwingScript = (id: "cleave" | "crushingblow" | "whirlwind" | "staggerblow", home: Spot, snails: Spot[]): Script => {
   const row = jobSkillRow(id);
   const release = LEAD_MS + (row.fullMs ?? 0);
   const hit = release + hitsAt(id)[0];
@@ -298,6 +302,8 @@ const heldSwingScript = (id: "cleave" | "crushingblow" | "whirlwind", home: Spot
     endMs: release + Math.max(row.lastsMs, ZONE_MS) + SETTLE_MS,
     still: hit,
     hits: snails.map((at, on) => ({ at: hit, knock: knockOf(id), on, dir: away(home, at) })),
+    // Stagger Blow: the snail starts no move for a while after it (the struck-out "!" over it).
+    ...(id === "staggerblow" ? { marks: [{ on: 0, hushed: { at: hit, until: hit + staggerOf(1).ms } }] } : {}),
     effects: [zone(1, id, home, reach, ZONE_MS, release)],
     pose: (t) => charge(id, LEAD_MS, release, t, cast(id, release)),
     moved: stays,
@@ -305,13 +311,13 @@ const heldSwingScript = (id: "cleave" | "crushingblow" | "whirlwind", home: Spot
 };
 
 /** Charge and its upgrades: the rush ahead, and its trail. */
-const rushScript = (id: "rush" | "stunningcharge"): Script => {
+const rushScript = (id: "rush" | "stunningcharge" | "juggernaut"): Script => {
   const row = jobSkillRow(id);
   const home = spot(HOME_X);
   const ahead = scaled(jobDistance(id, 1));
   const moveMs = row.moveMs ?? 0;
   // Both stun what they hit; Charge runs further, so its snail stands just past where it stops.
-  const daze = id === "rush" ? chargeDazeMsOf(1) : dazeMsOf(1);
+  const daze = id === "rush" ? chargeDazeMsOf(1) : dazeMsOf(1, id);
   return {
     home,
     snail: spot(HOME_X + Math.max(1.2, ahead + 0.3)),
@@ -320,16 +326,17 @@ const rushScript = (id: "rush" | "stunningcharge"): Script => {
     still: LEAD_MS + 200,
     hits: [{ at: LEAD_MS, knock: knockOf(id), slideMs: moveMs }],
     effects: [trail(1, "rush", home, { x: home.x + ahead, z: home.z }, LEAD_MS)],
-    pose: castFrom(id, LEAD_MS, moveMs),
+    // Juggernaut: the greatsword glows gold from the hit until the sure swing.
+    pose: (t) => ({ ...castFrom(id, LEAD_MS, moveMs)(t), ...(id === "juggernaut" && t >= LEAD_MS ? { sureUntil: LEAD_MS + moveMs + SURE_SWING_MS } : {}) }),
     moved: (t) => ({ x: ahead * easeOut((t - LEAD_MS) / moveMs), z: 0 }),
   };
 };
 
 /** Iron Wall and its upgrades: a guard shown for SHOWN_MS; War Cry's shout as well, and a snail turning to face it. */
-const guardScript = (id: "ironwall" | "fortress" | "warcry"): Script => {
+const guardScript = (id: "ironwall" | "fortress" | "warcry" | "thornwall" | "rallyingcry"): Script => {
   const home = spot(HOME_X);
-  const wall = (t: number): Partial<Pose> => (t >= LEAD_MS ? { ...cast(id, LEAD_MS), wallUntil: LEAD_MS + SHOWN_MS, ...(guardOf(id, 1).steady ? { steady: true as const } : {}) } : {});
-  if (id !== "warcry") return { home, snail: spot(RANGED_SNAIL_X), endMs: LEAD_MS + SHOWN_MS + SETTLE_MS, still: LEAD_MS + 400, hits: [], effects: [], pose: wall, moved: stays };
+  const wall = (t: number): Partial<Pose> => (t >= LEAD_MS ? { ...cast(id, LEAD_MS), wallUntil: LEAD_MS + SHOWN_MS, ...(guardOf(id, 1).steady ? { steady: true as const } : {}), ...(id === "thornwall" ? { thorny: true as const } : {}) } : {});
+  if (!isWarCry(id)) return { home, snail: spot(RANGED_SNAIL_X), endMs: LEAD_MS + SHOWN_MS + SETTLE_MS, still: LEAD_MS + 400, hits: [], effects: [], pose: wall, moved: stays };
   return {
     home,
     // Inside the shout: the room turns only the monsters within its rank-1 radius.
@@ -338,7 +345,7 @@ const guardScript = (id: "ironwall" | "fortress" | "warcry"): Script => {
     endMs: LEAD_MS + Math.max(SHOWN_MS, WAR_CRY_MS) + SETTLE_MS,
     still: LEAD_MS + 300,
     hits: [],
-    effects: [zone(1, "warcry", home, guardOf(id, 1).radius, WAR_CRY_MS, LEAD_MS)],
+    effects: [zone(1, id === "rallyingcry" ? "rallyingcry" : "warcry", home, guardOf(id, 1).radius, WAR_CRY_MS, LEAD_MS)],
     pose: wall,
     moved: stays,
   };
@@ -653,10 +660,48 @@ const rogueScript = (id: JobSkillId): Script | null => {
 const warriorScript = (id: JobSkillId): Script | null => {
   const row = jobSkillRow(id);
   const home = spot(HOME_X);
-  if (id === "cleave" || id === "crushingblow") return heldSwingScript(id, home, [spot(HOME_X + 1.6)]);
+  if (id === "cleave" || id === "crushingblow" || id === "staggerblow") return heldSwingScript(id, home, [spot(HOME_X + 1.6)]);
   if (id === "whirlwind") return heldSwingScript(id, spot(-0.3), [spot(0.9), spot(-1.4)]);
-  if (id === "rush" || id === "stunningcharge") return rushScript(id);
-  if (id === "ironwall" || id === "fortress" || id === "warcry") return guardScript(id);
+  if (id === "rush" || id === "stunningcharge" || id === "juggernaut") return rushScript(id);
+  if (id === "ironwall" || id === "fortress" || id === "warcry" || id === "thornwall" || id === "rallyingcry") return guardScript(id);
+  if (id === "tempest") {
+    // Held its whole time: a hit on both snails as it starts and every 0.4 s, the rings drawn round the Warrior.
+    const spin = tempestOf(1);
+    const holdMs = (spin.hits - 1) * spin.everyMs + 200;
+    const snails = [spot(0.9), spot(-1.4)];
+    const centre = spot(-0.3);
+    return {
+      home: centre,
+      snail: snails[0],
+      others: snails.slice(1),
+      marks: [{ on: 1, facesRight: true }],
+      endMs: LEAD_MS + holdMs + SETTLE_MS,
+      still: LEAD_MS + spin.everyMs * 2 + 60,
+      hits: Array.from({ length: spin.hits }, (_, nth) => snails.map((at, on) => ({ at: LEAD_MS + nth * spin.everyMs, knock: knockOf(id), on, dir: away(centre, at) }))).flat(),
+      effects: [],
+      pose: (t) => charge(id, LEAD_MS, LEAD_MS + holdMs, t, cast(id, LEAD_MS + holdMs)),
+      moved: stays,
+    };
+  }
+  if (id === "batteringram") {
+    // Two snails in the way, carried along to where the Warrior stops and left there just ahead of them.
+    const ahead = scaled(jobDistance(id, 1));
+    const moveMs = row.moveMs ?? 0;
+    const snails = [spot(-0.6, 0.1), spot(0.2, -0.1)];
+    const reached = (at: Spot) => LEAD_MS + Math.round(easeOutAt((at.x - home.x) / ahead) * moveMs);
+    const end = home.x + ahead;
+    return {
+      home,
+      snail: snails[0],
+      others: snails.slice(1),
+      endMs: LEAD_MS + row.lastsMs + SETTLE_MS + 100,
+      still: reached(snails[1]) + 60,
+      hits: snails.map((at, on) => ({ at: reached(at), knock: Math.max(0, end + 0.5 - on * 0.4 - at.x), on, dir: { x: 1, z: 0 }, slideMs: Math.max(1, LEAD_MS + moveMs - reached(at)) })),
+      effects: [trail(1, "rush", home, { x: end, z: home.z }, LEAD_MS)],
+      pose: castFrom(id, LEAD_MS, moveMs),
+      moved: (t) => ({ x: ahead * easeOut((t - LEAD_MS) / moveMs), z: 0 }),
+    };
+  }
   if (id === "trample") {
     const ahead = scaled(jobDistance(id, 1));
     const moveMs = row.moveMs ?? 0;
