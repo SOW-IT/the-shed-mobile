@@ -1123,6 +1123,10 @@ export const plains = {
   hushMark: "#8A8F99",
   hushStrike: "#D9DDE4",
   wallFill: "rgba(118, 140, 196, 0.2)",
+  /** The Rogue's layer 3: Barbed Volley's barb in a monster, and the red tear when it is pulled out. */
+  barbSpike: "#8C3A2B",
+  barbTip: "#E9D8C4",
+  barbTear: "rgba(214, 40, 40, 0.95)",
   dodge: "#9FE8B8",
   dodgeCore: "#E9FFF0",
   dust: "rgba(176, 138, 98, 0.85)",
