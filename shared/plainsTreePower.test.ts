@@ -78,7 +78,7 @@ describe("the tree's power", () => {
     expect(at75).toEqual({ mage: [2.35, 2.09], archer: [2.62, 2.27], rogue: [2.77, 2.57], warrior: [2.41, 2.2] });
   });
 
-  test("PRs 2 to 5: at every level the table is the best build with the top rank's 10% and the Mage's, the Archer's and the Rogue's layer 3 over the best of the tree before any, held to the plan's final curve", () => {
+  test("PRs 2 to 6: at every level the table is the best build with the top rank's 10% and every class's layer 3 over the best of the tree before any, held to the plan's final curve", () => {
     for (let level = 1; level <= HIGHEST; level++) {
       const points = jobPoints(level);
       const power = points === 0 ? 1 : averageOver((job) => bestDps(job, points, JOB_SKILL_MAX) / bestDps(job, points, JOB_SKILL_MAX, WITHOUT_TOP_BONUS, false));
@@ -105,13 +105,19 @@ describe("the tree's power", () => {
     expect(Math.round(archerGain * 1000) / 1000).toBe(1.115);
   });
 
-  test("the Rogue's layer 3 (PR 5) adds about 14.5% for the Rogue at Lv. 75 (the plan's 2.78 to 3.17 is 14%), so 1.19 there goes to 1.23; the Warrior has none yet", () => {
+  test("the Rogue's layer 3 (PR 5) adds about 14.5% for the Rogue at Lv. 75 (the plan's 2.78 to 3.17 is 14%)", () => {
     const points = jobPoints(75);
     const rogueGain = bestDps("rogue", points, JOB_SKILL_MAX) / bestDps("rogue", points, JOB_SKILL_MAX, undefined, false);
     expect(Math.round(rogueGain * 1000) / 1000).toBe(1.145);
     expect(Math.round(bestDps("rogue", points, JOB_SKILL_MAX) * 100) / 100).toBe(3.18);
-    expect(bestDps("warrior", points, JOB_SKILL_MAX)).toBe(bestDps("warrior", points, JOB_SKILL_MAX, undefined, false));
-    expect(treePower(75)).toBe(1.23);
+  });
+
+  test("the Warrior's layer 3 (PR 6) adds about 13.7% for the Warrior at Lv. 75 (the plan's 2.41 to 2.76 is 15%), so 1.23 there goes to 1.26", () => {
+    const points = jobPoints(75);
+    const warrior = bestDps("warrior", points, JOB_SKILL_MAX);
+    expect(Math.round((warrior / bestDps("warrior", points, JOB_SKILL_MAX, undefined, false)) * 1000) / 1000).toBe(1.137);
+    expect(Math.round(warrior * 100) / 100).toBe(2.74);
+    expect(treePower(75)).toBe(1.26);
   });
 
   // The plan's section 7 asks each build PR to keep every class's best full build within 15% of the strongest after PR 1

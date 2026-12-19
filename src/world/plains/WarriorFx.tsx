@@ -122,12 +122,12 @@ const CRY_RING_MS = 500;
 const CRY_LINES = 8;
 
 /** War Cry: a shout from the Warrior's head, three rings rolling out over the ground to `size`, everyone in them guarded. */
-export const WarCryFx = ({ cam, at, size, age }: { cam: PlainsCamera; at: Spot; size: number; age: number }) => {
+export const WarCryFx = ({ cam, at, size, age, testID = "plains-zone-warcry" }: { cam: PlainsCamera; at: Spot; size: number; age: number; testID?: string }) => {
   if (age < 0 || age > WAR_CRY_MS) return null;
   const mouth = cam.project([at.x, 1.45, at.z]);
   const shout = clamp01(age / 300);
   return (
-    <View pointerEvents="none" style={StyleSheet.absoluteFill} testID="plains-zone-warcry">
+    <View pointerEvents="none" style={StyleSheet.absoluteFill} testID={testID}>
       {CRY_RINGS.map((start) => {
         const u = clamp01((age - start) / CRY_RING_MS);
         if (age < start || u >= 1) return null;

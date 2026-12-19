@@ -2,6 +2,12 @@ import type Ionicons from "@expo/vector-icons/Ionicons";
 import { DASH_DISTANCE, PIERCE_DISTANCE } from "../../../shared/plains";
 import { cooldownOf, damageShare, type SkillId } from "../../../shared/plainsSkills";
 import {
+  carryOf,
+  rallyOf,
+  staggerOf,
+  SURE_SWING_MS,
+  tempestOf,
+  thornsOf,
   backstabCritOf,
   barbOf,
   castPace,
@@ -50,7 +56,7 @@ import {
 } from "../../../shared/plainsJobs";
 import { BEAM, BEAM_TICKS, beamShare, GALE, galeShare, isUltimateId, RAGE, VEIL, type UltimateId } from "../../../shared/plainsUltimates";
 
-export type StatKind = "hp" | "damage" | "splash" | "behind" | "heal" | "healOthers" | "guard" | "guardOthers" | "steady" | "shield" | "pin" | "stun" | "lost" | "lasts" | "safe" | "crit" | "reach" | "area" | "distance" | "speed" | "cooldown" | "burn" | "collapse" | "ward" | "knock" | "nail" | "hush" | "barb" | "again" | "pace";
+export type StatKind = "hp" | "damage" | "splash" | "behind" | "heal" | "healOthers" | "guard" | "guardOthers" | "steady" | "shield" | "pin" | "stun" | "lost" | "lasts" | "safe" | "crit" | "reach" | "area" | "distance" | "speed" | "cooldown" | "burn" | "collapse" | "ward" | "knock" | "nail" | "hush" | "barb" | "again" | "pace" | "carry" | "thorns" | "rally";
 
 export type Stat = { kind: StatKind; value: string };
 
@@ -87,6 +93,9 @@ export const STAT_ICONS: Record<StatKind, keyof typeof Ionicons.glyphMap> = {
   barb: "add-circle",
   again: "refresh",
   pace: "walk",
+  carry: "albums",
+  thorns: "nuclear",
+  rally: "flag",
 };
 
 export const STAT_TAGS: Record<StatKind, string> = {
@@ -120,6 +129,9 @@ export const STAT_TAGS: Record<StatKind, string> = {
   barb: "Barb",
   again: "Kill",
   pace: "Walk",
+  carry: "Carry",
+  thorns: "Thorns",
+  rally: "Rally",
 };
 
 export const STAT_NAMES: Record<StatKind, string> = {
@@ -153,6 +165,9 @@ export const STAT_NAMES: Record<StatKind, string> = {
   barb: "more on the next hit from anyone",
   again: "on a kill",
   pace: "walking pace",
+  carry: "monsters carried, and each one's share",
+  thorns: "back on each monster that hurts you",
+  rally: "harder hits and quicker walk for players near you",
 };
 
 const percent = (share: number) => `${Math.round(share * 100)}%`;
@@ -228,6 +243,24 @@ const jobSkillStats = (id: JobSkillId, rank: number): Stat[] => {
   if (id === "whirlwind") return [{ kind: "damage", value: percent(heldSwing(id, rank, Infinity).share) }, { kind: "area", value: units(heldSwing(id, rank, Infinity).reach) }, cooldown];
   if (id === "stunningcharge") return [{ kind: "damage", value: percent(jobDamageShare(id, rank)) }, { kind: "stun", value: `${Math.round(dazeMsOf(rank) / 10) / 100}s` }, { kind: "distance", value: units(jobDistance(id, rank)) }, cooldown];
   if (id === "trample") return [{ kind: "damage", value: percent(jobDamageShare(id, rank)) }, { kind: "distance", value: units(jobDistance(id, rank)) }, cooldown];
+  if (id === "staggerblow") return [{ kind: "damage", value: percent(heldSwing(id, rank, Infinity).share) }, { kind: "hush", value: seconds(staggerOf(rank).ms) }, { kind: "reach", value: units(heldSwing(id, rank, Infinity).reach) }, cooldown];
+  if (id === "tempest") {
+    const spin = tempestOf(rank);
+    return [{ kind: "damage", value: `${spin.hits}×${percent(spin.share)}` }, { kind: "speed", value: seconds(spin.everyMs) }, { kind: "area", value: units(spin.radius) }, { kind: "pace", value: percent(spin.pace) }, cooldown];
+  }
+  if (id === "juggernaut") return [{ kind: "damage", value: percent(jobDamageShare(id, rank)) }, { kind: "stun", value: `${Math.round(dazeMsOf(rank, id) / 10) / 100}s` }, { kind: "crit", value: `Next ${seconds(SURE_SWING_MS)}` }, cooldown];
+  if (id === "batteringram") {
+    const carry = carryOf(rank);
+    return [{ kind: "damage", value: percent(jobDamageShare(id, rank)) }, { kind: "carry", value: `${carry.most}×${percent(carry.share)}` }, { kind: "distance", value: units(jobDistance(id, rank)) }, cooldown];
+  }
+  if (id === "thornwall") {
+    const guard = guardOf(id, rank);
+    return [{ kind: "guard", value: `-${percent(guard.cut)} ${seconds(guard.ms)}` }, { kind: "thorns", value: percent(thornsOf(rank)) }, { kind: "steady", value: "Never" }, cooldown];
+  }
+  if (id === "rallyingcry") {
+    const cry = guardOf(id, rank);
+    return [{ kind: "guard", value: `-${percent(cry.cut)} ${seconds(cry.ms)}` }, { kind: "guardOthers", value: `-${percent(cry.others)}` }, { kind: "rally", value: `+${percent(rallyOf(rank))}` }, { kind: "area", value: units(cry.radius) }, cooldown];
+  }
   if (TWO_HITS.includes(id)) return [{ kind: "damage", value: `2×${percent(jobDamageShare(id, rank))}` }, ...reach, cooldown];
   if (id === "tripleclaw" || id === "tripleshot" || id === "triplestab") return [{ kind: "damage", value: `3×${percent(jobDamageShare(id, rank))}` }, ...reach, cooldown];
   if (id === "clawbarrage") return [{ kind: "damage", value: `4×${percent(jobDamageShare(id, rank))}` }, ...reach, cooldown];

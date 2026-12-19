@@ -73,7 +73,8 @@ describe("the Moves card's rows", () => {
     expect(movesOf("mage").slice(-6)).toEqual(["clawbarrage", "pyroblast", "singularity", "shockstep", "hallowedground", "lifeward"]);
     expect(movesOf("archer").slice(-6)).toEqual(["deadeye", "ballistabolt", "nailingshot", "suppressingfire", "stormwall", "starfall"]);
     expect(movesOf("rogue").slice(-6)).toEqual(["flurry", "assassinate", "twinshadows", "smokescreen", "cyclone", "barbedvolley"]);
-    expect(everyMove).toHaveLength(58);
+    expect(movesOf("warrior").slice(-6)).toEqual(["staggerblow", "tempest", "juggernaut", "batteringram", "thornwall", "rallyingcry"]);
+    expect(everyMove).toHaveLength(64);
   });
 
   test("every skill and upgrade in the table has a preview, so a new row can't be added without one", () => {

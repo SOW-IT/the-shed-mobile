@@ -287,6 +287,9 @@ export const ZoneFx = ({ cam, skill, at, heading, size, lasts, age }: { cam: Pla
   if (skill === "crushingblow") return <CrushingBlowFx cam={cam} at={at} heading={heading} size={size} lasts={lasts} age={age} />;
   if (skill === "whirlwind") return <WhirlwindFx cam={cam} at={at} size={size} lasts={lasts} age={age} />;
   if (skill === "warcry") return <WarCryFx cam={cam} at={at} size={size} age={age} />;
+  // The Warrior's layer 3 draw as their upgrades: Stagger Blow's crack is Crushing Blow's, Rallying Cry's rings War Cry's.
+  if (skill === "staggerblow") return <CrushingBlowFx cam={cam} at={at} heading={heading} size={size} lasts={lasts} age={age} />;
+  if (skill === "rallyingcry") return <WarCryFx cam={cam} at={at} size={size} age={age} testID="plains-zone-rallyingcry" />;
   if (skill === "cleave")
     return (
       <>
