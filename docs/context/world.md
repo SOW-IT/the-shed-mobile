@@ -89,10 +89,12 @@ Beach and The Beach 1 and 2 are different tracks.
 _Avoid_: soundtrack, BGM (in copy)
 
 **Boss music**:
-An area's tense version of its theme, played instead of it while a living
-boss is in sight. The area's theme comes back 4 s after the boss dies or is
-out of sight, and at once when you leave the map. Each of the eight areas
-with a boss has its own.
+An area's tense version of its theme, played instead of it once a living
+boss comes into sight. The area's theme comes back 4 s after the boss is
+beaten, 20 s after it's out of sight while still alive (longer than the
+Runaway Engine's lap takes it out of sight), and at once when you leave the
+map. It carries on from where it was when the fight began. Each of the eight
+areas with a boss has its own.
 _Avoid_: battle music, fight theme
 
 **Sound settings**:

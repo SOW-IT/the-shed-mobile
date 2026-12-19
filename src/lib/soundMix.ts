@@ -72,9 +72,22 @@ export const fadeToward = (level: number, target: number, dt: number, seconds = 
   return level < target ? Math.min(target, level + step) : Math.max(target, level - step);
 };
 
-/** The mix `dt` seconds later; a track that has faded right out leaves it. */
-export const stepLayers = <T>(layers: readonly Layer<T>[], dt: number, seconds = FADE_SECONDS): Layer<T>[] =>
-  layers.map((layer) => ({ ...layer, level: fadeToward(layer.level, layer.target, dt, seconds) })).filter((layer) => layer.level > 0 || layer.target > 0);
+/**
+ * The mix `dt` seconds later; a track that has faded right out leaves it.
+ * While a track fading in isn't `ready` to play yet (a browser still
+ * decoding it), nothing moves: the old track plays on at its level until the
+ * new one can take over, instead of fading out into a gap.
+ */
+export const stepLayers = <T>(layers: readonly Layer<T>[], dt: number, seconds = FADE_SECONDS, ready: (track: T) => boolean = () => true): Layer<T>[] => {
+  if (layers.some((layer) => layer.target > layer.level && !ready(layer.track))) return [...layers];
+  return layers.map((layer) => ({ ...layer, level: fadeToward(layer.level, layer.target, dt, seconds) })).filter((layer) => layer.level > 0 || layer.target > 0);
+};
+
+/** How long a track that stopped keeps its place: wanted again sooner (back from a fight, or a map away and back), it carries on from there. */
+export const RESUME_MS = 3 * 60 * 1000;
+
+/** Where a track wanted again starts: where it stopped, if that was less than `RESUME_MS` ago, else its beginning. */
+export const resumeFrom = (kept: { at: number; when: number } | undefined, now: number) => (kept && now - kept.when < RESUME_MS ? kept.at : 0);
 
 export const settled = <T>(layers: readonly Layer<T>[]) => layers.every((layer) => layer.level === layer.target);
 

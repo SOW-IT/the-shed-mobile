@@ -1,4 +1,5 @@
-import type { Place } from "@shared/world";
+import { isBossKind, type MonsterKind } from "../../shared/plains";
+import type { Place } from "../../shared/world";
 
 /** Each track by its file name under assets/sounds/music/ (scripts/sounds/music.mjs). */
 export type AreaTrack =
@@ -71,8 +72,24 @@ export const trackFor = (place: Place, boss: boolean): Track => {
   return (boss ? BOSS_TRACK[area] : undefined) ?? area;
 };
 
-/** How long a fight's music plays on once the boss is dead or out of sight, before the area's theme comes back. */
-export const BOSS_RELEASE_MS = 4000;
+/**
+ * Where the map's boss is, for its music: a living boss in sight (`near`),
+ * one alive elsewhere in the map (`away`: the Runaway Engine's loop takes it
+ * out of sight for about 12 s a lap), or none alive (`none`: beaten, or a map
+ * without one).
+ */
+export type BossSight = "near" | "away" | "none";
+
+export const bossSightOf = <M extends { kind: MonsterKind; hp: number }>(monsters: readonly M[], inSight: (monster: M) => boolean): BossSight => {
+  const alive = monsters.filter((m) => isBossKind(m.kind) && m.hp > 0);
+  if (alive.some(inSight)) return "near";
+  return alive.length > 0 ? "away" : "none";
+};
+
+/** How long a fight's music plays on once the boss is beaten, before the area's theme comes back. */
+export const BOSS_GONE_MS = 4000;
+/** How long it plays on while the boss is alive but out of sight: longer than any boss is out of sight in a fight (the engine's lap), so it doesn't flick back and forth. */
+export const BOSS_AWAY_MS = 20000;
 
 type Timers = { set: (run: () => void, ms: number) => unknown; clear: (handle: unknown) => void };
 
@@ -80,13 +97,14 @@ const realTimers: Timers = { set: (run, ms) => setTimeout(run, ms), clear: (hand
 
 /**
  * Whether a boss fight's music should play: on as soon as a living boss is in
- * sight, and off `releaseMs` after the last one is gone, so stepping back to
- * the screen's edge, or a boss's last hit, doesn't flick the music back and
- * forth.
+ * sight, and off `awayMs` after it's out of sight, or `goneMs` after it's
+ * beaten, so stepping back to the screen's edge doesn't flick the music back
+ * and forth.
  */
-export const bossNearStore = (releaseMs = BOSS_RELEASE_MS, timers: Timers = realTimers) => {
+export const bossNearStore = ({ goneMs = BOSS_GONE_MS, awayMs = BOSS_AWAY_MS, timers = realTimers }: { goneMs?: number; awayMs?: number; timers?: Timers } = {}) => {
   let near = false;
-  let seen = false;
+  let seen: BossSight = "none";
+  let map: string | null = null;
   let release: unknown = null;
   const heard = new Set<() => void>();
   const tell = (next: boolean) => {
@@ -98,6 +116,27 @@ export const bossNearStore = (releaseMs = BOSS_RELEASE_MS, timers: Timers = real
     if (release !== null) timers.clear(release);
     release = null;
   };
+  const see = (sight: BossSight) => {
+    if (sight === seen) return;
+    seen = sight;
+    stopRelease();
+    if (sight === "near") tell(true);
+    else if (near)
+      release = timers.set(
+        () => {
+          release = null;
+          tell(false);
+        },
+        sight === "away" ? awayMs : goneMs
+      );
+  };
+  /** Off at once: you've left the map. */
+  const reset = () => {
+    seen = "none";
+    map = null;
+    stopRelease();
+    tell(false);
+  };
   return {
     get: () => near,
     subscribe: (hear: () => void) => {
@@ -106,22 +145,15 @@ export const bossNearStore = (releaseMs = BOSS_RELEASE_MS, timers: Timers = real
         heard.delete(hear);
       };
     },
-    /** A boss is in sight (or not) now. */
-    see: (boss: boolean) => {
-      if (boss === seen) return;
-      seen = boss;
-      stopRelease();
-      if (boss) tell(true);
-      else if (near) release = timers.set(() => {
-        release = null;
-        tell(false);
-      }, releaseMs);
-    },
-    /** Off at once: you've left the map. */
-    reset: () => {
-      seen = false;
-      stopRelease();
-      tell(false);
+    see,
+    reset,
+    /** What the field in `map` sees now; a new map starts afresh, so a fight's music doesn't follow you out of its map. */
+    follow: (inMap: string, sight: BossSight) => {
+      if (inMap !== map) {
+        reset();
+        map = inMap;
+      }
+      see(sight);
     },
   };
 };
