@@ -265,6 +265,29 @@ export const reverb = ({ L, R }, { room = 0.84, damp = 0.3, wet = 1, loop = true
   return { L: run(L, 0), R: run(R, 23) };
 };
 
+/**
+ * An echo, each repeat duller (`lp`), and by default bouncing left and right.
+ * Run over the loop twice, like the reverb, so echoes wrap round the seam.
+ */
+export const delay = ({ L, R }, { time = 0.375, fb = 0.4, wet = 0.5, pingpong = true, lp = 3500, loop = true } = {}) => {
+  const n = L.length;
+  const xl = twice(L, loop), xr = twice(R, loop);
+  const d = Math.round(time * SR);
+  const ol = new Float32Array(xl.length), or = new Float32Array(xr.length);
+  const fl = onePoleLP(lp), fr = onePoleLP(lp);
+  for (let i = 0; i < xl.length; i++) {
+    const dl = i >= d ? ol[i - d] : 0, dr = i >= d ? or[i - d] : 0;
+    if (pingpong) {
+      ol[i] = fl((xl[i] + xr[i]) * 0.5 + dr * fb);
+      or[i] = fr(dl * fb);
+    } else {
+      ol[i] = fl(xl[i] + dl * fb);
+      or[i] = fr(xr[i] + dr * fb);
+    }
+  }
+  return { L: secondHalf(ol, n, loop).map((v) => v * wet), R: secondHalf(or, n, loop).map((v) => v * wet) };
+};
+
 export const sum = (n, ...parts) => {
   const L = new Float32Array(n), R = new Float32Array(n);
   for (const [p, g = 1] of parts) for (let i = 0; i < n; i++) { L[i] += p.L[i] * g; R[i] += p.R[i] * g; }
