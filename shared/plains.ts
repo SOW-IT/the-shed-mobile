@@ -527,10 +527,10 @@ export const monsterExp = (level: number) =>
  * Archer's (about 11.5% for the Archer at Lv. 75): 1.19 from Lv. 52. PR 5 adds the Rogue's (about 15% for the Rogue at
  * Lv. 75): 1.23 from Lv. 52. PR 6 adds the Warrior's (about 14% for the Warrior at Lv. 75): 1.26 from Lv. 51. PR 7
  * adds the Mage's fourth skill, Arcane Orb, from Lv. 20 (about 10.5% for the Mage at Lv. 75): 1.3 from Lv. 66.
- * PR 8 adds the Archer's, Hawk Companion, from Lv. 20. PR 9 adds the Rogue's, Shadow Clone (about 11.5% for the Rogue
+ * PR 8 adds the Archer's, Hawk Companion, from Lv. 20. PR 9 adds the Rogue's, Shadow Clone (about 12% for the Rogue
  * at Lv. 75), and counts what a hawk's mark and a Rogue's shadows ride on as the class's best three-skill damage, layer 3s
  * in (`topThreeDps`), where PR 8 counted the three skills alone: the Archer's gain is about 15% so, 3.37 against the
- * plan's 3.36. 1.38 from Lv. 64.
+ * plan's 3.36. 1.38 from Lv. 63.
  * It never goes over the plan's curve for all ten PRs ("no PR leaves monsters ahead of the skills"): from Lv. 12 to 17
  * the top rank's 10% would, so there it is that curve, rounded down (1.05 at Lv. 16, the lobster's 1,141).
  * Nor does it ever fall from one level to the next: where the model dips (Lv. 21 to 23) it holds the level below's.
@@ -539,9 +539,9 @@ export const monsterExp = (level: number) =>
 const TREE_POWER_FROM = 10;
 const TREE_POWER: readonly number[] = [
   1, 1, 1.01, 1.02, 1.03, 1.04, 1.05, 1.07, 1.1, 1.11, 1.14, 1.14, 1.14, 1.14, 1.14,
-  1.14, 1.14, 1.14, 1.16, 1.17, 1.18, 1.19, 1.21, 1.22, 1.22, 1.23, 1.24, 1.25, 1.25, 1.26,
-  1.27, 1.28, 1.29, 1.3, 1.3, 1.31, 1.31, 1.32, 1.32, 1.33, 1.33, 1.33, 1.34, 1.34, 1.34,
-  1.34, 1.34, 1.35, 1.36, 1.36, 1.36, 1.36, 1.37, 1.37, 1.38,
+  1.14, 1.14, 1.14, 1.16, 1.17, 1.19, 1.2, 1.21, 1.22, 1.23, 1.24, 1.25, 1.25, 1.26, 1.27,
+  1.28, 1.28, 1.29, 1.3, 1.31, 1.31, 1.32, 1.32, 1.33, 1.33, 1.33, 1.33, 1.34, 1.34, 1.34,
+  1.34, 1.35, 1.35, 1.36, 1.36, 1.36, 1.37, 1.37, 1.38,
 ];
 export const treePower = (level: number) => (level < TREE_POWER_FROM ? 1 : TREE_POWER[Math.min(TREE_POWER.length - 1, Math.floor(level) - TREE_POWER_FROM)]);
 /**
@@ -2709,7 +2709,16 @@ export type HawkFlying = { skill: HawkSkill; level: number; at: number; until: n
 /** Shadow Clone's shadows (or an upgrade's), while they stay (`shadowCopies`). */
 export type ShadowsOut = { skill: CloneSkill; level: number; at: number; until: number };
 /** A hit of the Rogue's the shadows copy once it is done (`shadowCopies`): its monster, and what it did before the monster's own cuts. */
-type Copied = { by: string; monster: Monster; struck: number; crit: boolean };
+type Copied = {
+  by: string;
+  monster: Monster;
+  struck: number;
+  crit: boolean;
+  /** The skill whose hit it copies (none, a basic stab): a copy that kills what Assassinate struck makes it ready again. */
+  skill?: CastSkill;
+  /** Whether Twin Fang's and Shadow Dance's shadows copy it: a hit on one monster always, an area's only on the target. */
+  onTarget: boolean;
+};
 
 export type OrbRolling = Spot & { skill: "arcaneorb" | "orbexplosion" | "chainreaction"; level: number; heading: number; at: number; length: number; rolled: number; touched: { id: number; at: number; landed: number }[] };
 
@@ -3981,9 +3990,12 @@ const rallyPack = (field: Field, leader: Monster, fighter: string) => {
 
 /**
  * Hits that land on whatever is in their circle or line over time, not on a monster the Archer aimed at: a rain, a
- * storm, a wall, a star, the Gale Arrow (Fable on #1026: each volley moved the hawk off the boss onto the adds).
+ * storm, a wall, a star, the Gale Arrow (Fable on #1026: each volley moved the hawk off the boss onto the adds); and the
+ * Rogue's rings round them, Fan of Knives and a spin's ticks (Fable on #1028: each tick moved Twin Fang's target).
  */
-const VOLLEY_HITS: ReadonlySet<CastSkill> = new Set<CastSkill>(["arrowrain", "arrowstorm", "stormwall", "fallingstar", "starfall", "galearrow"]);
+const VOLLEY_HITS: ReadonlySet<CastSkill> = new Set<CastSkill>(["arrowrain", "arrowstorm", "stormwall", "fallingstar", "starfall", "galearrow", "fanofknives", "bladestorm", "cyclone"]);
+/** The Rogue's hits that land on several monsters at once: with the rings above, Dagger Volley's and Barbed Volley's fans. */
+const SPREAD_HITS: ReadonlySet<CastSkill> = new Set<CastSkill>(["daggervolley", "barbedvolley"]);
 
 /**
  * `f` hit `target`. An aimed hit makes it the monster their hawk pecks, the first one a shot hits when it hits several
@@ -4119,8 +4131,17 @@ const strike = (field: Field, f: Fighter, target: Monster, struck: number, aimed
     // Any hit on a barbed monster, from anyone, tears Barbed Volley's barb out: once this fighter's own hit is done
     // (`tearBarbs`), so what their skill marks on its hit (Assassinate's `again`, a sure crit, a burst) marks that hit,
     // and a kill the barb makes isn't taken for theirs (CodeRabbit on #1020).
-    if (target.barb) (field.tears ??= []).push(target);
-    if (!peck && f.shadows && field.now < f.shadows.until) (field.copies ??= []).push({ by: f.id, monster: target, struck, crit });
+    // A shadow's copy doesn't tear it: with shadows out, the copy of the very hit that planted it would (Fable on #1028).
+    if (target.barb && !isCloneSkill(skill)) (field.tears ??= []).push(target);
+    // Not a burn's tick or a torn barb either: struck as the Rogue's own hit, a copy of a tear would turn the monster on
+    // them and find them in the smoke, as the tear itself doesn't (Fable on #1028).
+    if (!peck && !burn && !torn && f.shadows && field.now < f.shadows.until) {
+      // A hit on one monster is on the Rogue's target whatever they are locked on; an area's, only on the lock, else
+      // the monster they hit last (Fable on #1028: locked on a boss out of reach, stabs on the add were copied by none).
+      const area = skill !== undefined && (VOLLEY_HITS.has(skill) || SPREAD_HITS.has(skill));
+      const onTarget = !area || target.id === (f.lockedOn ?? f.lastHit?.id);
+      (field.copies ??= []).push({ by: f.id, monster: target, struck, crit, ...(skill === undefined ? {} : { skill }), onTarget });
+    }
     return dealt;
   }
   slay(field, target, f.id, push, events);
@@ -5191,7 +5212,7 @@ const tearBarb = (field: Field, target: Monster, events: FieldEvent[]) => {
 /**
  * The hits this step that a Rogue's shadows copy, struck once each is done: each shadow strikes the same monster for its
  * share of the hit (`cloneShare`), as it was before the monster's cuts, which the copy takes in its turn. Twin Fang's
- * and Shadow Dance's copy only hits on their Rogue's target (their lock, else the monster they hit last). A critical
+ * and Shadow Dance's copy only hits on their Rogue's target (`Copied.onTarget`). A critical
  * hit is copied as the hit it would have been, but by Shadow Dance, which copies it as one.
  */
 const shadowCopies = (field: Field, events: FieldEvent[]) => {
@@ -5203,14 +5224,15 @@ const shadowCopies = (field: Field, events: FieldEvent[]) => {
     const out = f?.shadows;
     if (!f || !out || f.dead || field.now >= out.until) continue;
     const clone = cloneOf(out.level, out.skill);
-    const target = f.lockedOn ?? f.lastHit?.id;
-    if (clone.onTarget && copy.monster.id !== target) continue;
+    if (clone.onTarget && !copy.onTarget) continue;
     const share = cloneShare(clone, field.now - out.at);
     const crit = copy.crit && clone.crits;
     const struck = copy.crit && !clone.crits ? copy.struck / critMultiplierOf(f.job) : copy.struck;
     for (let n = 0; n < clone.clones; n++) {
       if (!field.monsters.includes(copy.monster) || copy.monster.hp <= 0) break;
       strike(field, f, copy.monster, Math.max(1, Math.round(struck * share)), { x: 0, z: 0, speed: 0, left: 0, wait: HIT_STOP_MS }, events, out.skill, crit, undefined, field.now);
+      // The copy finished what Assassinate struck: it is ready again, as if the stab had (Fable on #1028).
+      if (copy.skill === "assassinate" && copy.monster.hp <= 0) readyAgain(f, "assassinate", copy.monster, events);
     }
   }
 };

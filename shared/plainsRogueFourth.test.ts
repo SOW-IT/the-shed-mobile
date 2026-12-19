@@ -88,15 +88,16 @@ describe("the Rogue's fourth skill in the tree", () => {
     for (const [low, high] of [["shadowclone", "twinfang"], ["shadowclone", "splitshade"], ["twinfang", "shadowdance"], ["splitshade", "shadowarmy"]] as const) expect(dps(high, 1), `${high} over ${low}`).toBeGreaterThan(dps(low, 5));
   });
 
-  test("the model counts the shadows' copies of all the Rogue's damage on the one monster, at their average share, crits as plain hits but Shadow Dance's", () => {
+  test("the model counts the shadows' copies of the Rogue's damage on the one monster, skills cast into their window, and keeps each line under 15% of it", () => {
     const all = topThreeDps("rogue");
     for (const id of FAMILY) {
       const clone = cloneOf(5, id);
       const line = skillLineDps("rogue", id, 5).dps;
-      const ratio = (line * jobCooldownOf(id, 5)) / (clone.clones * ((clone.from + clone.to) / 2) * clone.ms * all);
-      // Shadow Dance copies the whole of it; the rest what it would be without crits.
-      if (clone.crits) expect(ratio, id).toBeCloseTo(1, 9);
-      else expect(ratio, id).toBeLessThan(1);
+      // Spread evenly over the cooldown, crits copied whole: Flurry's and Assassinate's casts pressed with the shadows
+      // put more of them in the window than that (Fable on #1028), and a crit copied plain takes some off again.
+      const even = (clone.clones * ((clone.from + clone.to) / 2) * clone.ms * all) / jobCooldownOf(id, 5);
+      if (clone.crits) expect(line / even, id).toBeGreaterThan(1);
+      expect(line / all, id).toBeLessThan(0.15);
     }
   });
 });
@@ -131,7 +132,7 @@ describe("the shadows", () => {
     field.fighters.me.lockedOn = slime.id;
     // One hit of the Rogue's to copy, as `strike` queues it: a copy of it per shadow, three, and no more.
     Object.assign(slime, { stunUntil: 0, push: null });
-    field.copies = [{ by: "me", monster: slime, struck: 1000, crit: false }];
+    field.copies = [{ by: "me", monster: slime, struck: 1000, crit: false, onTarget: true }];
     const copies = hitsOf(run(field, 50)).filter((e) => e.skill === "shadowarmy");
     expect(copies).toHaveLength(3);
     expect([slime.stunUntil, slime.push]).toEqual([0, null]);
@@ -160,20 +161,136 @@ describe("the shadows", () => {
     expect(both.map((e) => e.monster).sort()).toEqual([100, 100, 101, 101]);
   });
 
-  test("Shadow Dance copies a critical hit as one; Twin Fang as the hit it would have been", () => {
+  test("a stab the Rogue lands is copied once by each shadow, for its share of the stab, in the same step, and the copies aren't copied again", () => {
+    const field = rogue(withShadow("shadowarmy"));
+    const [slime] = monsters(field, [{ x: 0, z: 1.2 }]);
+    askCast(field, "me", "shadowarmy", "cast", null);
+    run(field, 400);
+    const out = field.fighters.me.shadows;
+    const events = landStab(field, slime.id);
+    const own = hitsOf(events).find((e) => e.by === "me" && e.skill === undefined);
+    expect(own).toBeDefined();
+    const copies = hitsOf(events).filter((e) => e.skill === "shadowarmy");
+    expect(copies).toHaveLength(3);
+    const share = cloneShare(cloneOf(1, "shadowarmy"), (own?.at ?? 0) - (out?.at ?? 0));
+    const struck = own?.crit ? (own.damage / critMultiplierOf("rogue")) : (own?.damage ?? 0);
+    for (const copy of copies) {
+      expect([copy.at, copy.monster, copy.crit]).toEqual([own?.at, slime.id, undefined]);
+      expect(copy.damage).toBe(Math.max(1, Math.round(struck * share)));
+    }
+  });
+
+  test("Shadow Dance copies a critical stab as one; Twin Fang as the stab it would have been", () => {
     for (const id of ["shadowdance", "twinfang"] as const) {
       const field = rogue(withShadow(id));
       const [slime] = monsters(field, [{ x: 0, z: 1.2 }]);
       askCast(field, "me", id, "cast", null);
       run(field, 400);
-      field.fighters.me.lockedOn = slime.id;
       const out = field.fighters.me.shadows;
-      field.copies = [{ by: "me", monster: slime, struck: 1000, crit: true }];
-      const [copy] = hitsOf(run(field, 50)).filter((e) => e.skill === id);
-      const share = cloneShare(cloneOf(1, id), field.now - (out?.at ?? 0));
-      if (id === "shadowdance") expect([copy.crit, copy.damage]).toEqual([true, Math.round(1000 * share)]);
-      else expect([copy.crit, copy.damage]).toEqual([undefined, Math.round((1000 / critMultiplierOf("rogue")) * share)]);
+      // A Shadow Step's priming makes the next stab a sure critical hit, its multiplier and no more.
+      field.fighters.me.primed = { until: field.now + 5000, bonus: 0 };
+      const events = landStab(field, slime.id);
+      const own = hitsOf(events).find((e) => e.by === "me" && e.skill === undefined);
+      expect(own?.crit, id).toBe(true);
+      const [copy] = hitsOf(events).filter((e) => e.skill === id);
+      const share = cloneShare(cloneOf(1, id), (own?.at ?? 0) - (out?.at ?? 0));
+      const damage = own?.damage ?? 0;
+      if (id === "shadowdance") expect([copy.crit, copy.damage]).toEqual([true, Math.round(damage * share)]);
+      else expect([copy.crit, copy.damage]).toEqual([undefined, Math.round((damage / critMultiplierOf("rogue")) * share)]);
     }
+  });
+
+  test("a barb Barbed Volley plants stays with shadows out: a copy neither tears it nor is made of its tear, which leaves the monster on whoever tore it", () => {
+    const learned: LearnedJobSkills = [...withShadow("splitshade"), { id: "daggervolley", level: JOB_SKILL_MAX }, { id: "barbedvolley", level: 1 }];
+    const field = rogue(learned);
+    addFighter(field, newFighter("w", { level: 45, exp: 0 }, { x: 0, z: 2.6 }, field.now, undefined, {}, [], "warrior", [{ id: "cleave", level: 1 }]));
+    const [slime] = monsters(field, [{ x: 0, z: 1.4 }]);
+    askCast(field, "me", "splitshade", "cast", null);
+    run(field, 400);
+    field.fighters.me.heading = 0;
+    askCast(field, "me", "barbedvolley", "cast", null);
+    let planted: FieldEvent[] = [];
+    for (let n = 0; n < 40 && slime.barb === undefined; n++) planted = [...planted, ...run(field, 50)];
+    expect(slime.barb, "planted").toBeDefined();
+    // The volley's own hit was copied, and the copies left the barb in.
+    expect(hitsOf(planted).filter((e) => e.skill === "splitshade").length).toBeGreaterThan(0);
+    run(field, 50);
+    expect(slime.barb).toBeDefined();
+    // The Warrior's swing tears it: the tear is the Rogue's, the monster stays on the Warrior, and no shadow copies it.
+    slime.chasing = "w";
+    field.fighters.w.heading = Math.PI;
+    field.fighters.w.lockedOn = slime.id;
+    field.fighters.w.input.attack = true;
+    let torn: FieldEvent[] = [];
+    for (let n = 0; n < 80 && slime.barb !== undefined; n++) torn = [...torn, ...run(field, 50)];
+    field.fighters.w.input.attack = false;
+    const tear = hitsOf(torn).find((e) => e.torn === true);
+    expect(tear?.by).toBe("me");
+    expect(hitsOf(torn).filter((e) => e.skill === "splitshade" && e.at === tear?.at)).toHaveLength(0);
+    expect(slime.chasing).toBe("w");
+  });
+
+  test("Twin Fang copies a stab on the monster it lands on, even locked on one out of reach; an area hit, only on the target, which a ring doesn't move", () => {
+    // Locked on a boss-like slime 5 off, stabbing the one in between: each stab is copied.
+    const far = rogue(withShadow("twinfang"));
+    const [near] = monsters(far, [{ x: 0, z: 1.2 }, { x: 0, z: 5 }]);
+    askCast(far, "me", "twinfang", "cast", null);
+    run(far, 400);
+    // The lock held on the far one through each step (the room would move it to the one stabbed, which isn't the case
+    // here: a boss the Rogue keeps locked while an add walks in between).
+    far.fighters.me.input.attack = true;
+    let stabbed: FieldEvent[] = [];
+    for (let n = 0; n < 80 && !hitsOf(stabbed).some((e) => e.by === "me" && e.skill === undefined); n++) {
+      far.fighters.me.lockedOn = 101;
+      stabbed = run(far, 50);
+    }
+    far.fighters.me.input.attack = false;
+    const own = hitsOf(stabbed).find((e) => e.by === "me" && e.skill === undefined);
+    expect(own?.monster).toBe(near.id);
+    expect(hitsOf(stabbed).filter((e) => e.skill === "twinfang").map((e) => e.monster)).toEqual([near.id]);
+
+    // No lock: the monster stabbed last stays the target through a Fan of Knives on both, copied there alone.
+    const ring = rogue(withShadow("twinfang"));
+    monsters(ring, [{ x: 0.8, z: 1.2 }, { x: 0, z: 1.2 }]);
+    askCast(ring, "me", "twinfang", "cast", null);
+    run(ring, 400);
+    landStab(ring, 101);
+    ring.fighters.me.lockedOn = null;
+    expect(ring.fighters.me.lastHit?.id).toBe(101);
+    askCast(ring, "me", "fanofknives", "cast", null);
+    const fan = run(ring, 600);
+    expect(new Set(hitsOf(fan).filter((e) => e.skill === "fanofknives").map((e) => e.monster))).toEqual(new Set([100, 101]));
+    expect(hitsOf(fan).filter((e) => e.skill === "twinfang").map((e) => e.monster)).toEqual([101]);
+    expect(ring.fighters.me.lastHit?.id).toBe(101);
+  });
+
+  test("a copy that finishes what Assassinate struck makes it ready again, as the stab would have", () => {
+    const learned: LearnedJobSkills = [...withShadow("twinfang"), { id: "backstab", level: JOB_SKILL_MAX }, { id: "assassinate", level: 1 }];
+    // The same fight again and again, the monster's HP moved by what the stab left last time, until it leaves 1
+    // (Assassinate hits harder the lower its monster, so one try isn't enough).
+    const fight = (hp: number) => {
+      const field = rogue(learned);
+      const [slime] = monsters(field, [{ x: 0, z: 2 }]);
+      slime.hp = hp;
+      askCast(field, "me", "twinfang", "cast", null);
+      run(field, 400);
+      field.fighters.me.lockedOn = slime.id;
+      askCast(field, "me", "assassinate", "cast", null);
+      const events = run(field, 1500);
+      return { field, events, stab: hitsOf(events).find((e) => e.skill === "assassinate") };
+    };
+    let hp = 500_000;
+    let tried = fight(hp);
+    for (let n = 0; n < 30 && tried.stab?.left !== 1; n++) {
+      hp = tried.stab?.left ? hp - tried.stab.left + 1 : hp + 1;
+      tried = fight(hp);
+    }
+    const { field, events, stab } = tried;
+    expect(stab?.left).toBe(1);
+    const kill = hitsOf(events).find((e) => e.skill === "twinfang");
+    expect(kill?.left).toBe(0);
+    expect(kill?.again).toBe(true);
+    expect(field.fighters.me.readyAt.assassinate).toBe(0);
   });
 
   test("stay their time while the Rogue is away; leave when they die or stop being a Rogue", () => {
@@ -203,6 +320,16 @@ describe("the shadows", () => {
     expect(dies.fighters.me.shadows).toBeNull();
   });
 });
+
+/** Stabs `monster` (locked on) until one stab lands; that step's events and those before it. */
+const landStab = (field: Field, monster: number) => {
+  field.fighters.me.lockedOn = monster;
+  field.fighters.me.input.attack = true;
+  let events: FieldEvent[] = [];
+  for (let n = 0; n < 80 && !hitsOf(events).some((e) => e.by === "me" && e.skill === undefined); n++) events = run(field, 50);
+  field.fighters.me.input.attack = false;
+  return events;
+};
 
 /** The Rogue stabs on with no shadows called. */
 const callAndStabWithout = (field: Field, ms: number) => {
