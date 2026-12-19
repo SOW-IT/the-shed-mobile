@@ -1,5 +1,5 @@
 import { StyleSheet, Text, View } from "react-native";
-import { headingFromTo, JOB_SKILL_TABLE, starfallMarks } from "../../../shared/plainsJobs";
+import { headingFromTo, JOB_SKILL_TABLE, starfall, starfallMarks } from "../../../shared/plainsJobs";
 import { plains as colours } from "../palette";
 import { FallingStarFx, StarAim } from "./ArcherFx";
 import { ZONE_FADE_MS } from "./fieldEffects";
@@ -108,16 +108,16 @@ const Numbered = ({ cam, at, n, opacity }: { cam: PlainsCamera; at: Spot; n: num
  * Starfall: three Falling Stars on three marks along the aim (`starfallMarks`), the first nearest the Archer, each
  * numbered and landing `gapMs` after the one before; `lasts` is when the last lands.
  */
-export const StarfallFx = ({ cam, at, heading, size, lasts, age }: { cam: PlainsCamera; at: Spot; heading: number; size: number; lasts: number; age: number }) => {
-  const row = JOB_SKILL_TABLE.starfall;
-  const marks = starfallMarks(at, heading, row.pulses);
+export const StarfallFx = ({ cam, at, heading, size, lasts, age, skill = "starfall" }: { cam: PlainsCamera; at: Spot; heading: number; size: number; lasts: number; age: number; skill?: "starfall" | "meteorshower" }) => {
+  const row = JOB_SKILL_TABLE[skill];
+  const marks = starfallMarks(at, heading, row.pulses, starfall(1, skill).step);
   // Each lands `gapMs` after the one before; the last at `lasts`.
   const landsAt = (n: number) => lasts - (marks.length - 1 - n) * row.gapMs;
   return (
-    <View pointerEvents="none" style={StyleSheet.absoluteFill} testID="plains-zone-starfall">
+    <View pointerEvents="none" style={StyleSheet.absoluteFill} testID={`plains-zone-${skill}`}>
       {marks.map((mark, n) => (
         <View key={`${mark.x},${mark.z}`} style={StyleSheet.absoluteFill}>
-          <FallingStarFx cam={cam} at={mark} size={size} lasts={landsAt(n)} age={age} />
+          <FallingStarFx cam={cam} at={mark} size={size} lasts={landsAt(n)} age={age} meteor={skill === "meteorshower"} />
           <Numbered cam={cam} at={mark} n={n + 1} opacity={clamp01(age / 120) * clamp01((landsAt(n) - age) / 120 + 1)} />
         </View>
       ))}
@@ -126,9 +126,10 @@ export const StarfallFx = ({ cam, at, heading, size, lasts, age }: { cam: Plains
 };
 
 /** A held Starfall's aim, on the Archer's own screen: the three marks, numbered, along the way from them to the spot (or the way they face). */
-export const StarfallAim = ({ cam, from, at, radius, now }: { cam: PlainsCamera; from: Spot & { heading: number }; at: Spot; radius: number; now: number }) => (
+export const StarfallAim = ({ cam, from, at, radius, now, skill = "starfall" }: { cam: PlainsCamera; from: Spot & { heading: number }; at: Spot; radius: number; now: number; skill?: "starfall" | "meteorshower" }) => (
   <View pointerEvents="none" style={StyleSheet.absoluteFill} testID="plains-starfall-aim">
-    {starfallMarks(at, headingFromTo(from, at, from.heading), JOB_SKILL_TABLE.starfall.pulses).map((mark, n) => (
+    {/* Meteor Shower's three marks are closer together than Starfall's (`starfall(rank, id).step`). */}
+    {starfallMarks(at, headingFromTo(from, at, from.heading), JOB_SKILL_TABLE[skill].pulses, starfall(1, skill).step).map((mark, n) => (
       <View key={`${mark.x},${mark.z}`} style={StyleSheet.absoluteFill}>
         <StarAim cam={cam} at={mark} radius={radius} now={now} />
         <Numbered cam={cam} at={mark} n={n + 1} opacity={1} />

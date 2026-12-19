@@ -15,6 +15,7 @@ import {
   canMakeDeck,
   copyOf,
   isMyDeckId,
+  madeBy,
   madePrivate,
   type MyDeck,
   newMyDeckId,
@@ -433,7 +434,7 @@ const SharedDeckPage = ({ publicId }: { publicId: string }) => {
 
   const status = live?.status;
   return (
-    <Screen title={name} subtitle={`Shared by ${ownerName}`} onBack={() => back(router)} maxWidth={560}>
+    <Screen title={name} subtitle={madeBy(ownerName)} onBack={() => back(router)} maxWidth={560}>
       <View style={styles.page} testID="guess-deck-page">
         <ErrorBanner message={error} />
         {done ? <InfoBanner message={done} /> : null}

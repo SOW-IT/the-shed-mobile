@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { MONSTERS, MONSTERS_BEFORE, treePower, type MonsterKind } from "./plains";
 import { hitGrowth } from "./plainsGear";
-import { basicDpsOf, JOB_IDS, JOB_SKILL_MAX, jobPoints, jobSkillRow, OLD_JOB_SKILL_MAX, skillLineDps, skillsOfJob, upgradesOf, type Job, type JobSkillId, type RankReader } from "./plainsJobs";
+import { basicDpsOf, JOB_IDS, JOB_SKILL_MAX, jobPoints, jobSkillRow, OLD_JOB_SKILL_MAX, opensAtOf, skillLineDps, skillsOfJob, upgradesOf, type Job, type JobSkillId, type RankReader } from "./plainsJobs";
 import { longerCooldown } from "./plainsSkills";
 
 /**
@@ -24,7 +24,11 @@ const WITHOUT_TOP_BONUS = readerOf((scale, rank) => (scale ? round4(scale[0] + s
 const RANKS_TO_10 = readerOf((scale, rank) => (scale ? round4(scale[0] + scale[1] * (rank - 1)) : 0));
 
 /** `layer3`: whether the class's layer 3s (one under each upgrade, opened at its rank 5) may be bought, where it has them. */
-const bestDps = (job: Job, points: number, top: number, read?: RankReader, layer3 = true) => {
+/**
+ * `level`: the fighter's, when a fourth class skill (from Lv. 20, with its upgrades and layer 3s) may be bought as well;
+ * left out, it isn't, as for the 15% rule, which is held before the fourth skill (section 5).
+ */
+const bestDps = (job: Job, points: number, top: number, read?: RankReader, layer3 = true, level = 0) => {
   const basic = basicDpsOf(job);
   // What a skill adds: its own damage, less the swings it costs.
   const adds = (id: JobSkillId, rank: number) => {
@@ -32,7 +36,7 @@ const bestDps = (job: Job, points: number, top: number, read?: RankReader, layer
     return line.dps - basic * line.busy;
   };
   let best = new Map<number, number>([[0, 0]]);
-  for (const skill of skillsOfJob(job)) {
+  for (const skill of skillsOfJob(job).filter((id) => opensAtOf(id) === 0 || (layer3 && level >= opensAtOf(id)))) {
     const choices: [number, number][] = [[0, 0]];
     for (let rank = 1; rank <= top; rank++) choices.push([rank, adds(skill, rank)]);
     for (const upgrade of upgradesOf(skill)) {
@@ -78,12 +82,30 @@ describe("the tree's power", () => {
     expect(at75).toEqual({ mage: [2.35, 2.09], archer: [2.62, 2.27], rogue: [2.77, 2.57], warrior: [2.41, 2.2] });
   });
 
-  test("PRs 2 to 5: at every level the table is the best build with the top rank's 10% and the Mage's, the Archer's and the Rogue's layer 3 over the best of the tree before any, held to the plan's final curve", () => {
+  test("PRs 2 to 6: at every level the table is the best build with the top rank's 10% and every class's layer 3 over the best of the tree before any, held to the plan's final curve, and never below a lower level's", () => {
+    let highest = 1;
     for (let level = 1; level <= HIGHEST; level++) {
       const points = jobPoints(level);
-      const power = points === 0 ? 1 : averageOver((job) => bestDps(job, points, JOB_SKILL_MAX) / bestDps(job, points, JOB_SKILL_MAX, WITHOUT_TOP_BONUS, false));
-      expect(treePower(level), `Lv. ${level}`).toBe(Math.min(Math.round(power * 100) / 100, Math.floor(finalCurve(level) * 100) / 100));
+      const power = points === 0 ? 1 : averageOver((job) => bestDps(job, points, JOB_SKILL_MAX, undefined, true, level) / bestDps(job, points, JOB_SKILL_MAX, WITHOUT_TOP_BONUS, false));
+      // The model dips where a class can first afford a layer 3 and not yet much else (Lv. 21 to 23 with the Warrior's):
+      // a monster never gets lighter as the levels rise (Fable on #1023).
+      highest = Math.max(highest, Math.min(Math.round(power * 100) / 100, Math.floor(finalCurve(level) * 100) / 100));
+      expect(treePower(level), `Lv. ${level}`).toBe(highest);
     }
+  });
+
+  test("the Mage's fourth skill (PR 7) adds about 10.5% for the Mage at Lv. 75, from Lv. 20: 1.26 there goes to 1.3", () => {
+    const points = jobPoints(75);
+    const withOrb = bestDps("mage", points, JOB_SKILL_MAX, undefined, true, 75);
+    expect(Math.round((withOrb / bestDps("mage", points, JOB_SKILL_MAX)) * 1000) / 1000).toBe(1.105);
+    expect(Math.round(withOrb * 100) / 100).toBe(2.97);
+    // Not before Lv. 20: at Lv. 19 the Mage's best is its layer 3 build alone.
+    expect(bestDps("mage", jobPoints(19), JOB_SKILL_MAX, undefined, true, 19)).toBe(bestDps("mage", jobPoints(19), JOB_SKILL_MAX));
+    expect(treePower(75)).toBe(1.3);
+  });
+
+  test("monster HP never falls from one level to the next", () => {
+    for (let level = 2; level <= HIGHEST + 1; level++) expect(treePower(level), `Lv. ${level}`).toBeGreaterThanOrEqual(treePower(level - 1));
   });
 
   test("no level's monsters grow past the plan's curve for all ten PRs, at any level (Fable on #1003: Lv. 12 to 19 were over it)", () => {
@@ -105,13 +127,20 @@ describe("the tree's power", () => {
     expect(Math.round(archerGain * 1000) / 1000).toBe(1.115);
   });
 
-  test("the Rogue's layer 3 (PR 5) adds about 14.5% for the Rogue at Lv. 75 (the plan's 2.78 to 3.17 is 14%), so 1.19 there goes to 1.23; the Warrior has none yet", () => {
+  test("the Rogue's layer 3 (PR 5) adds about 14.5% for the Rogue at Lv. 75 (the plan's 2.78 to 3.17 is 14%)", () => {
     const points = jobPoints(75);
     const rogueGain = bestDps("rogue", points, JOB_SKILL_MAX) / bestDps("rogue", points, JOB_SKILL_MAX, undefined, false);
     expect(Math.round(rogueGain * 1000) / 1000).toBe(1.145);
     expect(Math.round(bestDps("rogue", points, JOB_SKILL_MAX) * 100) / 100).toBe(3.18);
-    expect(bestDps("warrior", points, JOB_SKILL_MAX)).toBe(bestDps("warrior", points, JOB_SKILL_MAX, undefined, false));
-    expect(treePower(75)).toBe(1.23);
+  });
+
+  test("the Warrior's layer 3 (PR 6) adds about 13.7% for the Warrior at Lv. 75 (the plan's 2.41 to 2.76 is 15%), so 1.23 there goes to 1.26", () => {
+    const points = jobPoints(75);
+    const warrior = bestDps("warrior", points, JOB_SKILL_MAX);
+    expect(Math.round((warrior / bestDps("warrior", points, JOB_SKILL_MAX, undefined, false)) * 1000) / 1000).toBe(1.137);
+    expect(Math.round(warrior * 100) / 100).toBe(2.74);
+    // 1.26 then; PR 7's Arcane Orb takes it on to 1.3 (below).
+    expect(treePower(75)).toBeGreaterThanOrEqual(1.26);
   });
 
   // The plan's section 7 asks each build PR to keep every class's best full build within 15% of the strongest after PR 1

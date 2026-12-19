@@ -80,7 +80,9 @@ const STAR_TICKS = [0, 1, 2, 3];
  * arrow comes down (`lasts`, the time until it lands), then the arrow's strike: a flash, a ring as wide as the hit,
  * sparks thrown out and the shaft left standing in the ground for a moment.
  */
-export const FallingStarFx = ({ cam, at, size, lasts, age }: Zone) => {
+/** `meteor`: the Mage's Meteor Orb (and each of Meteor Shower's): the same fall, burning orange. */
+export const FallingStarFx = ({ cam, at, size, lasts, age, meteor = false }: Zone & { meteor?: boolean }) => {
+  const glow = meteor ? colours.meteorGlow : colours.starGlow;
   const foot = cam.project([at.x, 0.02, at.z]);
   if (age < lasts) {
     const due = clamp01(age / Math.max(1, lasts));
@@ -94,7 +96,7 @@ export const FallingStarFx = ({ cam, at, size, lasts, age }: Zone) => {
     const blink = 0.75 + 0.25 * Math.sin(age / 45);
     const ball = 0.34 * cam.k;
     return (
-      <View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: shown }]} testID="plains-zone-fallingstar">
+      <View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: shown }]} testID={meteor ? "plains-zone-meteor" : "plains-zone-fallingstar"}>
         <GroundRing cam={cam} at={at} radius={size} fill={colours.starFill} edge={colours.starMark} opacity={0.55 + 0.4 * due} width={2.5} />
         <GroundRing cam={cam} at={at} radius={Math.max(0.12, size * (1 - 0.82 * easeOut2(due)))} fill="transparent" edge={colours.starCore} opacity={blink} width={2} />
         {STAR_TICKS.map((n) => {
@@ -105,11 +107,11 @@ export const FallingStarFx = ({ cam, at, size, lasts, age }: Zone) => {
         })}
         <Disc at={foot} size={ball * (0.5 + 2.2 * fallen)} colour={colours.rainShade} opacity={0.2 + 0.5 * fallen} squash={TILT} />
         {STAR_TRAIL.map((back, n) => (
-          <Disc key={back} at={tailOf(back)} size={ball * (0.8 - 0.14 * n)} colour={colours.starGlow} opacity={(0.5 - 0.1 * n) * due} />
+          <Disc key={back} at={tailOf(back)} size={ball * (0.8 - 0.14 * n)} colour={glow} opacity={(0.5 - 0.1 * n) * due} />
         ))}
-        <Streak a={tailOf(STAR_LENGTH)} b={head} thick={Math.max(5, 0.2 * cam.k)} colour={colours.starGlow} opacity={0.55} />
+        <Streak a={tailOf(STAR_LENGTH)} b={head} thick={Math.max(5, 0.2 * cam.k)} colour={glow} opacity={0.55} />
         <Streak a={tailOf(STAR_LENGTH)} b={head} thick={Math.max(2.5, 0.08 * cam.k)} colour={colours.arrowShaft} opacity={1} />
-        <Disc at={head} size={ball * 1.5} colour={colours.starGlow} opacity={0.5} />
+        <Disc at={head} size={ball * 1.5} colour={glow} opacity={0.5} />
         <Disc at={head} size={ball * 0.7} colour={colours.starCore} opacity={1} />
       </View>
     );
@@ -132,9 +134,9 @@ export const FallingStarFx = ({ cam, at, size, lasts, age }: Zone) => {
         const b = cam.project([at.x + Math.sin(angle) * reach, lift, at.z + Math.cos(angle) * reach]);
         return <Streak key={angle} a={a} b={b} thick={Math.max(2, 0.07 * cam.k * (1 - 0.6 * u))} colour={u < 0.5 ? colours.starCore : colours.starGlow} opacity={1 - u} />;
       })}
-      <Streak a={stuck} b={foot} thick={Math.max(5, 0.18 * cam.k)} colour={colours.starGlow} opacity={0.5 * (1 - u)} />
+      <Streak a={stuck} b={foot} thick={Math.max(5, 0.18 * cam.k)} colour={glow} opacity={0.5 * (1 - u)} />
       <Streak a={stuck} b={foot} thick={Math.max(2.5, 0.08 * cam.k)} colour={colours.arrowShaft} opacity={1 - u * u} />
-      <Disc at={foot} size={size * cam.k * (0.6 + 1.3 * out)} colour={colours.starGlow} opacity={0.75 * flash} squash={TILT} />
+      <Disc at={foot} size={size * cam.k * (0.6 + 1.3 * out)} colour={glow} opacity={0.75 * flash} squash={TILT} />
       <Disc at={foot} size={size * cam.k * (0.35 + 0.7 * out)} colour={colours.starCore} opacity={flash} squash={TILT} />
     </View>
   );

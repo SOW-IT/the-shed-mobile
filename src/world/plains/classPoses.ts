@@ -193,6 +193,13 @@ export const motionOf = (fighter: Moving, now: number): Motion => {
     const held = castMotion(fighter.ultimate.skill, fighter.ultimate.at, now, undefined);
     if (held) return held;
   }
+  // Tempest, held: a big swing all round for each of its hits, one after another, until its last.
+  if (fighter.charging !== null && fighter.charging !== undefined && fighter.charged === "tempest") {
+    const spin = jobSkillRow("tempest");
+    const every = spin.spinMs ?? 400;
+    const nth = Math.floor((now - fighter.charging) / every);
+    if (nth >= 0 && nth < (spin.pulses ?? 0)) return { kind: "swing", at: fighter.charging + nth * every, ms: every, hitShare: 0.05, big: true, stomp: false };
+  }
   if (fighter.charging !== null && fighter.charging !== undefined && fighter.charged === "galearrow") {
     const raised = ease(clamp01((now - fighter.charging) / BOW_RAISE_MS));
     return { kind: "bow", bow: { raise: raised, draw: raised, nocked: true, sky: false } };

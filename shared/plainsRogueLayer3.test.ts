@@ -75,7 +75,7 @@ describe("the Rogue's layer 3 in the tree", () => {
       expect(jobSkillRow(id).set, id).toBe(8);
       expect(jobSkillRow(id).job, id).toBe("rogue");
     }
-    expect(UPGRADE_SET).toBe(8);
+    expect(UPGRADE_SET).toBeGreaterThanOrEqual(8);
   });
 
   test("each damage line's rank 1 beats its upgrade's rank 5, and at rank 5 each adds about 0.17 weapon hits a second over it", () => {

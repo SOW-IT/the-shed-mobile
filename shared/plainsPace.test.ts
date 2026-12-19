@@ -229,6 +229,7 @@ describe("the levelling pace, hunting on the right map", () => {
     // Metro 1 alone, 9 and 5.5), from Lv. 70 The Metro 3 (with The Metro 2 the last, 5.3), and from Lv. 73 The Metro 4
     // (with The Metro 3 the last, 5.1). The 17 Dec damage curve and monster HP took 0.1 to 0.2 off Lv. 20 to 60 and
     // Lv. 70 to 75 (3.7, 4.9, 5.8, 6.9 and 5 before), the levels where a new map's monsters no longer take 5% less.
-    expect(hours).toEqual([0.7, 2.4, 3.6, 4.8, 5.6, 6.7, 8.9, 4.9]);
+    // The Mage's Arcane Orb (PR 7) moved the HP table's steps: Lv. 20 to 30 rounds to 3.5 (3.6), Lv. 60 to 70 to 9 (8.9).
+    expect(hours).toEqual([0.7, 2.4, 3.5, 4.8, 5.6, 6.7, 9, 4.9]);
   });
 });

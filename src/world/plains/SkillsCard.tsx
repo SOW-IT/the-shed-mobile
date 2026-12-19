@@ -1,7 +1,7 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useMutation, useQuery } from "convex/react";
 import { ConvexError } from "convex/values";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Animated, Platform, Pressable, ScrollView, StyleSheet, Text, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance } from "react-native";
 import { api } from "../../../convex/_generated/api";
 import { USE_NATIVE_DRIVER } from "@/theme";
@@ -19,6 +19,7 @@ import {
   JOBS,
   jobSkillLevel,
   jobSlotsOf,
+  opensAtOf,
   skillsOfJob,
   upgradesOf,
   upgradeState,
@@ -49,7 +50,7 @@ type Props = { onClose: () => void; onLearned?: () => void };
  * `upgrade` is set on one of a pair: the skill it comes from, where it stands, and the other of the pair. A layer 3
  * (`layer3`) has no other: it grows from one upgrade, and is closed only with it.
  */
-type Row = { id: CastSkill; name: string; blurb: string; at: number; max: number; open: boolean; upgrade?: { from: JobSkillId; fromAt: number; state: UpgradeState; other: JobSkillId | undefined; layer3?: true } };
+type Row = { id: CastSkill; name: string; blurb: string; at: number; max: number; open: boolean; /** A fourth class skill not yet open at the player's level: the level it opens at. */ opensAt?: number; upgrade?: { from: JobSkillId; fromAt: number; state: UpgradeState; other: JobSkillId | undefined; layer3?: true } };
 
 type Pick = CastSkill | "basic";
 
@@ -153,7 +154,7 @@ export const SkillsBody = ({ onLearned }: { onLearned?: (() => void) | undefined
   // A class past Lv. 67 holds more points than it has ranks to buy: the pill counts only what can be spent.
   const unassigned = job ? jobPointsToSpend(level, job, jobLearned) : left;
   const rows: Row[] = job
-    ? skillsOfJob(job).map((id) => ({ id, name: JOB_SKILL_TABLE[id].name, blurb: JOB_SKILL_TABLE[id].blurb, at: jobSkillLevel(jobLearned, id), max: JOB_SKILL_MAX, open: mine !== undefined && canRaiseJobSkill(level, job, jobLearned, id) }))
+    ? skillsOfJob(job).map((id) => ({ id, name: JOB_SKILL_TABLE[id].name, blurb: JOB_SKILL_TABLE[id].blurb, at: jobSkillLevel(jobLearned, id), max: JOB_SKILL_MAX, open: mine !== undefined && canRaiseJobSkill(level, job, jobLearned, id), ...(level < opensAtOf(id) ? { opensAt: opensAtOf(id) } : {}) }))
     : SKILL_IDS.map((id) => ({ id, name: SKILLS[id].name, blurb: SKILLS[id].blurb, at: skillLevel(learned, id), max: SKILL_MAX, open: mine !== undefined && canRaise(level, learned, id) }));
   const pairOf = (from: CastSkill): Row[] =>
     job && isJobSkillId(from)
@@ -189,6 +190,11 @@ export const SkillsBody = ({ onLearned }: { onLearned?: (() => void) | undefined
   // between the class badge and the points, so the three rows of the tree fit without scrolling.
   const compact = job !== undefined && !named && hasPairs;
   const everyRow = [...rows, ...pairs.flat(), ...thirds];
+  // A phone held upright has room for three columns of pairs, not four (the Mage's, with Arcane Orb): each pair's two
+  // tap boxes side by side, a gap either side. Past that the tree scrolls sideways, its tiles kept whole and apart
+  // (CodeRabbit on #1025). Null: it fits.
+  const pairBox = Math.max(pairSize + 12, 44);
+  const spread = !wide && rows.length > 3 ? rows.length * (2 * pairBox + 12) : null;
   const shown: Pick = picked === "basic" && job ? "basic" : (everyRow.find((row) => row.id === picked) ?? rows.find((row) => row.open) ?? rows[0]).id;
   const ask = (id: CastSkill) => {
     setProblem(null);
@@ -243,6 +249,7 @@ export const SkillsBody = ({ onLearned }: { onLearned?: (() => void) | undefined
       </View>
       {job && ranksBack ? <RanksBack points={ranksBack} onDone={() => void sawRanksBack({}).catch(() => undefined)} /> : null}
       {job && !compact ? <BasicNode job={job} selected={shown === "basic"} onPress={() => pick("basic")} /> : null}
+      <Spread width={spread}>
       {job ? (
         <View style={[styles.rail, !named && hasPairs ? styles.railShort : null, tight ? styles.railTight : null]} pointerEvents="none">
           <View style={styles.trunk} />
@@ -271,7 +278,7 @@ export const SkillsBody = ({ onLearned }: { onLearned?: (() => void) | undefined
                 selected={shown === row.id}
                 slotKey={key}
                 pop={pop.id === row.id ? pop.n : 0}
-                label={`${row.name}, ${job ? "rank" : "skill level"} ${row.at} of ${row.max}${row.open && row.at < row.max ? ", ready to learn" : ""}${key ? `, on ${key}` : ""}`}
+                label={`${row.name}, ${row.opensAt ? `opens at Lv. ${row.opensAt}` : `${job ? "rank" : "skill level"} ${row.at} of ${row.max}`}${row.open && row.at < row.max ? ", ready to learn" : ""}${key ? `, on ${key}` : ""}`}
                 name={row.name}
                 bubble={edgeOf(n, rows.length)}
                 onHold={hold(row.id)}
@@ -342,6 +349,7 @@ export const SkillsBody = ({ onLearned }: { onLearned?: (() => void) | undefined
           })}
         </View>
       ) : null}
+      </Spread>
     </View>
   );
   const shownRow = shown === "basic" ? null : (everyRow.find((row) => row.id === shown) ?? null);
@@ -410,6 +418,17 @@ const BasicNode = ({ job, selected, onPress }: { job: Job; selected: boolean; on
   </Pressable>
 );
 
+/** The tree's rows, scrolled sideways together when they are `width` wide (see `spread`); as they are otherwise. */
+const Spread = ({ width, children }: { width: number | null; children: ReactNode }) =>
+  width === null ? (
+    <>{children}</>
+  ) : (
+    // As wide as the board, not its content: centred in the board at its content's width, it would spill off both edges.
+    <ScrollView horizontal showsHorizontalScrollIndicator style={styles.spread} contentContainerStyle={{ width }} testID="plains-skill-tree-scroll">
+      <View style={{ width }}>{children}</View>
+    </ScrollView>
+  );
+
 type DetailProps = { row: Row; job: Job | undefined; wide: boolean; asking: boolean; busy: boolean; problem: string | null; onAsk: () => void; onCancel: () => void; onConfirm: () => void };
 
 /**
@@ -465,7 +484,7 @@ const standing = (row: Row) => {
 };
 
 const Detail = ({ row, job, wide, asking, busy, problem, onAsk, onCancel, onConfirm }: DetailProps) => {
-  const { id, name, blurb, at, max, open, upgrade } = row;
+  const { id, name, blurb, at, max, open, upgrade, opensAt } = row;
   // A layer 3 has no pair to choose between: it is learned, as a skill is.
   const choosing = upgrade?.state === "open" && upgrade.layer3 !== true;
   const verb = choosing ? "Choose" : at === 0 ? "Learn" : "Raise";
@@ -473,8 +492,8 @@ const Detail = ({ row, job, wide, asking, busy, problem, onAsk, onCancel, onConf
   const other = upgrade?.other ? JOB_SKILL_TABLE[upgrade.other].name : null;
   // A word or two each (19 Dec 2026): what it means in full is in the tile's screen-reader label.
   // Read out in full: "0 → 1" alone is bare numbers to a screen reader (Fable on #1022).
-  const said = upgrade?.state === "open" && !open ? "Needs a class point" : upgrade?.state === "locked" ? "Locked" : upgrade?.state === "closed" ? (upgrade.layer3 ? "Not on your path" : "Not chosen") : choosing ? "Ready to choose" : at >= max ? "Max rank" : `Rank ${at} to ${at + 1}`;
-  const tag = upgrade?.state === "open" && !open ? "Needs a point" : upgrade?.state === "locked" ? "Locked" : upgrade?.state === "closed" ? "Off path" : choosing ? "Pick one" : at >= max ? "Max" : `${at} → ${at + 1}`;
+  const said = opensAt ? `Opens at Lv. ${opensAt}` : upgrade?.state === "open" && !open ? "Needs a class point" : upgrade?.state === "locked" ? "Locked" : upgrade?.state === "closed" ? (upgrade.layer3 ? "Not on your path" : "Not chosen") : choosing ? "Ready to choose" : at >= max ? "Max rank" : `Rank ${at} to ${at + 1}`;
+  const tag = opensAt ? `Opens at Lv. ${opensAt}` : upgrade?.state === "open" && !open ? "Needs a point" : upgrade?.state === "locked" ? "Locked" : upgrade?.state === "closed" ? "Off path" : choosing ? "Pick one" : at >= max ? "Max" : `${at} → ${at + 1}`;
   const waiting = upgrade !== undefined && upgrade.state !== "taken";
   return (
     <>
@@ -502,7 +521,9 @@ const Detail = ({ row, job, wide, asking, busy, problem, onAsk, onCancel, onConf
       ) : (
         <ChangeChips changes={statChanges(id, at, max)} testID={`plains-skill-next-${id}`} />
       )}
-      {upgrade?.state === "locked" && from ? (
+      {opensAt ? (
+        <Text style={styles.note} testID="plains-skill-opens-note">{`Fourth skill, for the fourth button. Opens at Lv. ${opensAt}, with its paths.`}</Text>
+      ) : upgrade?.state === "locked" && from ? (
         <Text style={styles.note} testID="plains-skill-locked-note">{`Needs ${from.name} ${max}/${max}. Shown: its rank 1 beside ${from.name} ${max}/${max}.`}</Text>
       ) : upgrade?.state === "closed" && from ? (
         <Text style={styles.note} testID="plains-skill-closed-note">{upgrade.layer3 ? "Other path. Wilfred can switch it." : `You took ${other ?? "the other"}.`}</Text>
@@ -602,6 +623,7 @@ const styles = StyleSheet.create({
   tiles: { flexDirection: "row", alignSelf: "stretch", justifyContent: "space-around", marginTop: 2 },
   tilesAlone: { marginTop: 10 },
   column: { alignItems: "center", flex: 1, minWidth: 0 },
+  spread: { alignSelf: "stretch", flexGrow: 0 },
   pairs: { flexDirection: "row", alignSelf: "stretch", justifyContent: "space-around", marginTop: 2 },
   pairsShort: { marginTop: -2 },
   railShort: { height: 14 },

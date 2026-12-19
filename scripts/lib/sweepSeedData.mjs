@@ -296,6 +296,18 @@ export const LAYER3_WALLER = 325;
 // Cyclone and Smoke Screen in The Plains 1, which leave nothing behind, so one pair serves every run.
 export const LAYER3_CYCLONE = 346;
 export const LAYER3_SMOKE = 347;
+// The Warrior's layer 3 (plains-warrior-layer3): one on the Crushing Blow, Stunning Charge and Fortress paths with Stagger
+// Blow, Juggernaut and Thornwall at rank 2, one on the others with Tempest, Battering Ram and Rallying Cry. The check casts
+// Thornwall and Rallying Cry in The Plains 1, which leave nothing behind, so one pair serves every run.
+export const LAYER3_THORNS = 348;
+export const LAYER3_RALLY = 349;
+// The Mage's fourth skill (plains-mage-fourth): Lv. 45 Mages with Arcane Orb at rank 5, one on the Meteor Orb path with
+// Meteor Shower at rank 2, one on the Orb Explosion path with Chain Reaction at rank 2; and a Lv. 19 Mage, for whom Arcane
+// Orb is still shut. The check casts Meteor Shower and Chain Reaction in The Plains 1 and learns nothing, so one each
+// serves every run.
+export const FOURTH_METEOR = 350;
+export const FOURTH_CHAIN = 351;
+export const FOURTH_SHUT = 352;
 // The boss checks' Lv. 30 Warriors, one a boss: each waits out its boss's first coming and draws its moves.
 export const BOSS_MONKEY_FIGHTER = 93;
 export const BOSS_BULL_FIGHTER = 94;
@@ -533,6 +545,12 @@ const UPGRADE_BACKSTABBER_ROW = { level: 30, ...ROGUE_KIT, jobSkills: ROGUE_MAXE
 const WARRIOR_KIT = { job: "warrior", gear: { "apprentice-greatsword": 1 }, equipped: { sword: "apprentice-greatsword" }, classQuest: { doneAt: 0 } };
 const WARRIOR_MAXED = [{ id: "cleave", level: 5 }, { id: "rush", level: 5 }, { id: "ironwall", level: 5 }];
 const UPGRADE_CRUSHER_ROW = { level: 30, ...WARRIOR_KIT, jobSkills: WARRIOR_MAXED, jobUpgrades: [{ id: "crushingblow", level: 2 }, { id: "stunningcharge", level: 2 }, { id: "fortress", level: 2 }] };
+const MAGE_WITH_ORB = [...MAGE_MAXED, { id: "arcaneorb", level: 5 }];
+const FOURTH_METEOR_ROW = { level: 45, ...MAGE_KIT, jobSkills: MAGE_WITH_ORB, jobUpgrades: [{ id: "meteororb", level: 5 }, { id: "meteorshower", level: 2 }] };
+const FOURTH_CHAIN_ROW = { level: 45, ...MAGE_KIT, jobSkills: MAGE_WITH_ORB, jobUpgrades: [{ id: "orbexplosion", level: 5 }, { id: "chainreaction", level: 2 }] };
+const FOURTH_SHUT_ROW = { level: 19, ...MAGE_KIT, jobSkills: MAGE_MAXED };
+const LAYER3_THORNS_ROW = { level: 45, ...WARRIOR_KIT, jobSkills: WARRIOR_MAXED, jobUpgrades: [{ id: "crushingblow", level: 5 }, { id: "stunningcharge", level: 5 }, { id: "fortress", level: 5 }, { id: "staggerblow", level: 2 }, { id: "juggernaut", level: 2 }, { id: "thornwall", level: 2 }] };
+const LAYER3_RALLY_ROW = { level: 45, ...WARRIOR_KIT, jobSkills: WARRIOR_MAXED, jobUpgrades: [{ id: "whirlwind", level: 5 }, { id: "trample", level: 5 }, { id: "warcry", level: 5 }, { id: "tempest", level: 2 }, { id: "batteringram", level: 2 }, { id: "rallyingcry", level: 2 }] };
 const UPGRADE_WHIRLER_ROW = { level: 30, ...WARRIOR_KIT, jobSkills: WARRIOR_MAXED, jobUpgrades: [{ id: "whirlwind", level: 2 }, { id: "trample", level: 2 }, { id: "warcry", level: 2 }] };
 const LAYER3_READY_ROW = { level: 45, ...MAGE_KIT, jobSkills: MAGE_MAXED, jobUpgrades: [{ id: "tripleclaw", level: 5 }, { id: "warp", level: 5 }, { id: "guardianlight", level: 3 }] };
 const LAYER3_CLAW_ROW = { level: 45, hp: 40, ...MAGE_KIT, jobSkills: MAGE_MAXED, jobUpgrades: [{ id: "tripleclaw", level: 5 }, { id: "warp", level: 5 }, { id: "guardianlight", level: 5 }, { id: "clawbarrage", level: 2 }, { id: "singularity", level: 2 }, { id: "lifeward", level: 2 }] };
@@ -600,6 +618,11 @@ const plainsRows = (now) => [
   plainsRow(person(LAYER3_WALLER).email, now, { ...LAYER3_WALLER_ROW, jobSince: now - DAY }),
   plainsRow(person(LAYER3_CYCLONE).email, now, { ...LAYER3_CYCLONE_ROW, jobSince: now - DAY }),
   plainsRow(person(LAYER3_SMOKE).email, now, { ...LAYER3_SMOKE_ROW, jobSince: now - DAY }),
+  plainsRow(person(LAYER3_THORNS).email, now, { ...LAYER3_THORNS_ROW, jobSince: now - DAY }),
+  plainsRow(person(LAYER3_RALLY).email, now, { ...LAYER3_RALLY_ROW, jobSince: now - DAY }),
+  plainsRow(person(FOURTH_METEOR).email, now, { ...FOURTH_METEOR_ROW, jobSince: now - DAY }),
+  plainsRow(person(FOURTH_CHAIN).email, now, { ...FOURTH_CHAIN_ROW, jobSince: now - DAY }),
+  plainsRow(person(FOURTH_SHUT).email, now, { ...FOURTH_SHUT_ROW, jobSince: now - DAY }),
   plainsRow(person(UPGRADE_TRIPLE).email, now, { kills: 900, ...UPGRADE_TRIPLE_ROW, jobSince: now - DAY }),
   plainsRow(person(UPGRADE_PIERCER).email, now, { kills: 900, ...UPGRADE_PIERCER_ROW, jobSince: now - DAY }),
   plainsRow(person(UPGRADE_STABBER).email, now, { kills: 900, ...UPGRADE_STABBER_ROW, jobSince: now - DAY }),

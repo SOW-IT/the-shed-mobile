@@ -68,10 +68,10 @@ export const MovePreview = memo(function MovePreview({ job, move, t }: { job: Jo
         <View pointerEvents="none" style={[styles.origin, { zIndex: GROUND_DEPTH }]}>
           {charged !== null && isHavenSkill(charged) ? (
             <SanctuaryAim cam={FLAT} at={aim} radius={jobRadius(charged, 1)} now={t} />
-          ) : charged === "fallingstar" ? (
-            <StarAim cam={FLAT} at={aim} radius={jobRadius("fallingstar", 1)} now={t} />
-          ) : charged === "starfall" ? (
-            <StarfallAim cam={FLAT} from={fighter} at={aim} radius={jobRadius("starfall", 1)} now={t} />
+          ) : charged === "fallingstar" || charged === "meteororb" ? (
+            <StarAim cam={FLAT} at={aim} radius={jobRadius(charged, 1)} now={t} />
+          ) : charged === "starfall" || charged === "meteorshower" ? (
+            <StarfallAim cam={FLAT} from={fighter} at={aim} radius={jobRadius(charged, 1)} now={t} skill={charged} />
           ) : charged === "stormwall" ? (
             <StormWallAim cam={FLAT} from={fighter} at={aim} length={PREVIEW_WALL_LENGTH} now={t} />
           ) : charged === "arrowrain" || charged === "arrowstorm" ? (
