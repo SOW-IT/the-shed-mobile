@@ -4,4 +4,4 @@
 
 ### Changed
 
-- The Plains: monsters from Lv. 20 have a little more HP, about 1% more there and 2 to 3% more from Lv. 45, as the Rogue's fourth skill makes the average class's skills hit harder, and the Archer's hawk is now counted against everything the Archer does.
+- The Plains: monsters from Lv. 20 have a little more HP, about 1% more there and 2 to 4% more from Lv. 45, as the Rogue's fourth skill makes the average class's skills hit harder, and the Archer's hawk is now counted against everything the Archer does.
