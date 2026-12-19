@@ -77,6 +77,7 @@ import type * as googleAuth from "../googleAuth.js";
 import type * as googleCalendar from "../googleCalendar.js";
 import type * as grievanceData from "../grievanceData.js";
 import type * as grievances from "../grievances.js";
+import type * as guessDecks from "../guessDecks.js";
 import type * as history from "../history.js";
 import type * as homeContent from "../homeContent.js";
 import type * as homeData from "../homeData.js";
@@ -208,6 +209,7 @@ declare const fullApi: ApiFromModules<{
   googleCalendar: typeof googleCalendar;
   grievanceData: typeof grievanceData;
   grievances: typeof grievances;
+  guessDecks: typeof guessDecks;
   history: typeof history;
   homeContent: typeof homeContent;
   homeData: typeof homeData;

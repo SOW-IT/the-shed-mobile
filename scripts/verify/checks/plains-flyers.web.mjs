@@ -37,10 +37,8 @@ const STUCK_MOVE = 0.03;
 // never in toward a gate (a pad takes you after 1.5 s on it). Before, it walked straight at the bird and sidestepped
 // when a step went nowhere, each time to the other side, so a Warrior with a pine between it and the eagle stepped out
 // and back for the whole walk (#925); The Ruins 1's new walls and gates (#947) stopped it the same way.
-// The bird the Warrior goes for has no other monster this near it, and the Warrior swings only with none this near
-// itself: a swing that also caught a skeleton or the other bat (The Ruins 1 has two and a skeleton) brought them down
-// on the Warrior and felled it from full HP on #886's CI.
-const ALONE = 4;
+// Swing only when no other monster is this near the Warrior. Catching the skeleton or second bat in
+// The Ruins 1 drew them into the fight and felled the Warrior from full HP on #886's CI.
 const CLEAR_TO_SWING = 3;
 const TAKE_OFF_WAIT_MS = 15_000;
 // The Warrior drinks a grand elixir (400 HP) below this of its 675, as plainsBossCheck.mjs does, so dives never fell it.
@@ -50,9 +48,11 @@ const POTION_KEY = "1";
 const BIRD_TRIES = 3;
 // Circling watched for each bird's `circleMs` of the room's time, aloft and not diving, to count its turns, from TAKEOFF_MS after
 // each take-off; its distance only from each bird's `settleMs` (its climb or dart out from beside the Warrior isn't
-// circling yet). A bat dives again 0.7 to 1.9 s after it takes off (its gap less its time on the ground), so its
-// circling is gathered over several dives: 6 s of it, some 6 dives, holds 2 or more whole legs.
+// circling yet). A bat dives again 0.05 to 1.65 s after it takes off (its gap less its time on the ground), so its
+// circling is gathered over several dives: watch for two full turns across the dives.
+// CI saw 7.9 s of eligible bat flight in 90 s. Allow the full 12 s sample even with repeated bites.
 const CIRCLE_WAIT_MS = 45_000;
+const BAT_CIRCLE_WAIT_MS = 150_000;
 const DIVE_WAIT_MS = 20_000;
 // Both dive after MOVE_WINDUP_MS of winding up (shared/plains.ts). The dive is photographed this share of the way
 // through its flight, when the bird is near the Warrior (the eagle sets off from 6 or more away, off the screen).
@@ -65,8 +65,8 @@ const MIN_LEG = 0.35;
 const TAKEOFF_MS = 400;
 
 const BIRDS = [
-  // The bat: a zig-zag round you (shared/plains.ts weave: back the other way every 650 ms), near (its orbit 2.4,
-  // swinging 0.6 either side), keeping 1 or more off once settled (1.1 to 2.7 seen; it never sits on you). Its dart out after a dive (1.8 times its pace for 700 ms) is left to the room's test:
+  // The bat: a zig-zag round you (shared/plains.ts weave: back the other way every 1050 ms), near (its orbit 2.4,
+  // swinging 0.36 either side), keeping 1 or more off once settled (1.1 to 2.7 seen; it never sits on you). Its dart out after a dive (1.8 times its pace for 700 ms) is left to the room's test:
   // the drawn bat is too smoothed to time it. Its dives start each leg afresh, so when they come close together 6 s can
   // hold too few whole legs (1 turn counted on 12 Dec 2026): short of 2 turns it is watched on, for 12 s at most.
   { kind: "bat", plural: "bats", seat: 0, circleMs: 6_000, turnsWanted: 2, longestMs: 12_000, map: "ruins1", title: "The Ruins 1", weaves: true, flightMs: 250, settleMs: 1_100, near: 1.0, far: { min: 0, max: 3.6 } },
@@ -250,22 +250,23 @@ const walkUpToBird = async (page, minusZ) => {
   let walked = 0;
   const where = (spot) => `${spot.x.toFixed(1)}, ${spot.z.toFixed(1)}`;
   while (Date.now() < until) {
-    const at = await page.evaluate(({ alone, clear }) => {
+    const at = await page.evaluate((clear) => {
       const { me, ground } = window.seen;
-      const lonely = (b) => window.seen.others.every((o) => o.id === b.id || Math.hypot(o.x - b.x, o.z - b.z) >= alone);
       // A bird perched by a gate can't be reached without stepping near the gate: wait for one away from them.
       const reachable = (b) => (ground?.gates ?? []).every((g) => Math.hypot(b.x - g.x, b.z - g.z) >= clear);
-      const perched = window.seen.birds.filter((b) => !b.aloft && !b.move && b.hp > 0 && lonely(b) && reachable(b));
+      const perched = window.seen.birds.filter((b) => !b.aloft && !b.move && b.hp > 0 && reachable(b));
       if (!me || !ground || perched.length === 0) return { me, ground, none: window.seen.birds.map((b) => ({ id: b.id, aloft: b.aloft, hp: b.hp })) };
-      return { me, ground, perched };
-    }, { alone: ALONE, clear: GATE_CLEAR + NEAR });
+      return { me, ground, perched, others: window.seen.others };
+    }, GATE_CLEAR + NEAR);
     if (!at.me || at.me.dead || !at.ground || at.none) {
-      last = !at.me ? "no Warrior in the frame" : at.me.dead ? "the Warrior fell" : !at.ground ? "no ground in the frame" : `no perched bird with nothing else within ${ALONE} and clear of the gates (birds: ${JSON.stringify(at.none)})`;
-      hold(!at.me ? "no Warrior" : at.me.dead ? "fell" : !at.ground ? "no ground" : "no lone perched bird");
+      last = !at.me ? "no Warrior in the frame" : at.me.dead ? "the Warrior fell" : !at.ground ? "no ground in the frame" : `no perched bird clear of the gates (birds: ${JSON.stringify(at.none)})`;
+      hold(!at.me ? "no Warrior" : at.me.dead ? "fell" : !at.ground ? "no ground" : "no perched bird clear of gates");
       await waitClearOfGates(page, at.me, minusZ);
       continue;
     }
-    // The bird with the shortest way to it.
+    // Prefer a clear place to swing at the end of the walk. Waiting for an isolated eagle before taking
+    // even the first step left the Warrior stranded across the map for 45 s (#983). When all are crowded,
+    // close the distance while they wander. Check the Warrior's actual clearance again before swinging.
     const ways = at.perched.map((bird) => ({ bird, way: pathTo(at.ground, at.me, bird, { near: NEAR }) })).filter(({ way }) => way !== null);
     if (ways.length === 0) {
       last = `Warrior at ${where(at.me)}, no way to any of ${at.perched.length} perched birds`;
@@ -273,7 +274,11 @@ const walkUpToBird = async (page, minusZ) => {
       await waitClearOfGates(page, at.me, minusZ);
       continue;
     }
-    const { bird, way } = ways.reduce((a, b) => (b.way.length < a.way.length ? b : a));
+    const clear = ways.filter(({ bird, way }) => {
+      const end = way.at(-1);
+      return at.others.every((o) => o.id === bird.id || Math.hypot(o.x - end.x, o.z - end.z) >= CLEAR_TO_SWING);
+    });
+    const { bird, way } = (clear.length ? clear : ways).reduce((a, b) => (b.way.length < a.way.length ? b : a));
     if (way.length === 1) {
       const crowded = await page.evaluate(({ id, clear }) => window.seen.others.some((o) => o.id !== id && Math.hypot(o.x - window.seen.me.x, o.z - window.seen.me.z) < clear), { id: bird.id, clear: CLEAR_TO_SWING });
       if (!crowded) return bird.id;
@@ -350,7 +355,7 @@ const watchCircling = async (page, id, { settleMs, circleMs, turnsWanted = 0, lo
         };
         requestAnimationFrame(tick);
       }),
-    { id, circleMs, turnsWanted, longestMs, waitMs: CIRCLE_WAIT_MS, minLeg: MIN_LEG, settleMs, takeoffMs: TAKEOFF_MS },
+    { id, circleMs, turnsWanted, longestMs, waitMs: turnsWanted ? BAT_CIRCLE_WAIT_MS : CIRCLE_WAIT_MS, minLeg: MIN_LEG, settleMs, takeoffMs: TAKEOFF_MS },
   );
 
 try {

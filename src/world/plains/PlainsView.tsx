@@ -9,7 +9,7 @@ import { Sideways, useSideways } from "@/components/games/Sideways";
 import { GoldCoin } from "@/components/games/GoldCoin";
 import { coinCount } from "@shared/coins";
 import { allMaxed, learnedOf, pointsLeft } from "@shared/plainsSkills";
-import { artOf, atSignpost, buried, onRoof, ROOF_HIGH, expToNext, facesCamera, galeLength, gaitLift, gaitTilt, HAWK_HIGH, hasMeadow, hasSky, hawkHeight, isBossKind, isPlainsMap, KNOCK_MS, MAX_LEVEL, maxHp, MONSTERS, PLAINS, PORTAL_STAND_MS, portalAt, questMark, questProgressText, QUESTS, recommendedLabel, settledProgress, shutGateAt, SPAWN_MS, STOMP_RADIUS, stompOf, stompWindupOf, moveLasts, moveSpecOf, swingMs, tooLowFor, treesOf, walksInAtAnyLevel, type PlainsMap, type QuestId, type QuestMark, type QuestState, type Signpost } from "@shared/plains";
+import { artOf, atSignpost, buried, DRAIN_SHOWN_MS, flightOf, flyHigh, onRoof, ROOF_HIGH, expToNext, facesCamera, galeLength, gaitLift, gaitTilt, hasMeadow, hasSky, hawkHeight, isBossKind, isPlainsMap, KNOCK_MS, MAX_LEVEL, maxHp, MONSTERS, PLAINS, PORTAL_STAND_MS, portalAt, questMark, questProgressText, QUESTS, recommendedLabel, settledProgress, shutGateAt, SPAWN_MS, STOMP_RADIUS, stompOf, stompWindupOf, moveLasts, moveSpecFor, swingMs, tooLowFor, treesOf, walksInAtAnyLevel, type PlainsMap, type QuestId, type QuestMark, type QuestState, type Signpost } from "@shared/plains";
 import type { MapBox } from "@shared/plainsLayout";
 import { castCooldownOf, castLevelOf, castName, chargeGrowth, isChargeSkill, isHavenSkill, isJobSkillId, jobOf, jobRadius, jobSkillsWaiting, jobSkillLevel, jobSlotsOf, classLearnedOf, stormWall, type CastSkill } from "@shared/plainsJobs";
 import { slotsFor } from "@shared/plainsHud";
@@ -1764,7 +1764,7 @@ const NO_ROSTER: Roster = { monsters: [], others: [], me: "", under: false, rain
 
 const sameRoster = (a: Roster, b: Roster) => a.me === b.me && a.under === b.under && a.rain === b.rain && a.timer === b.timer && sameList(a.monsters, b.monsters) && sameList(a.others, b.others);
 
-const monsterInView = (cam: PlainsCamera, m: SeenMonster) => inView(cam, m, isBossKind(m.kind) ? (stompOf(m.kind)?.radius ?? STOMP_RADIUS) + 1 : MONSTER_REACH, isBossKind(m.kind) ? 3.4 : MONSTERS[m.kind].move?.kind === "dive" ? MONSTER_TALL + HAWK_HIGH : MONSTER_TALL);
+const monsterInView = (cam: PlainsCamera, m: SeenMonster) => inView(cam, m, isBossKind(m.kind) ? (stompOf(m.kind)?.radius ?? STOMP_RADIUS) + 1 : MONSTER_REACH, isBossKind(m.kind) ? 3.4 : flightOf(m.kind) ? MONSTER_TALL + flyHigh(m.kind) : MONSTER_TALL);
 
 /** Where a held Arrow Rain or Sanctuary is aimed: the circle drawn on the ground while you hold it. Gale Arrow is ground-aimed too, but draws its own line (`LiveGaleAim`). */
 const rainAimOf = (view: FieldView) => (view.me.charged !== undefined && aimsCircle(view.me.charged) ? (view.skills.aim?.spot ?? null) : null);
@@ -1811,7 +1811,8 @@ const FieldButterflies = ({ frames, size, bottomClear, flat, calm }: { frames: F
 };
 
 const LiveMoves = ({ frames, flat, map }: { frames: Frames<FieldView>; flat: PlainsCamera; map: PlainsMap }) => {
-  const moving = useFrame(frames, (view) => view !== null && view.monsters.some((m) => m.move));
+  // A bat's last heal still fades out after its burst ends and its move is gone (CodeRabbit on #984).
+  const moving = useFrame(frames, (view) => view !== null && view.monsters.some((m) => m.move || m.drained));
   return moving ? <LiveMovesNow frames={frames} flat={flat} map={map} /> : null;
 };
 
@@ -1824,8 +1825,35 @@ const LiveMovesNow = ({ frames, flat, map }: { frames: Frames<FieldView>; flat: 
       <View pointerEvents="none" style={[styles.origin, { zIndex: GROUND_DEPTH + 2 }]}>
         {view.monsters.map((m) => (m.move ? <MoveMark key={`mark${m.id}`} cam={flat} map={map} kind={m.kind} move={m.move} now={now} owner={m.id} /> : null))}
       </View>
+      {view.monsters.map((m) => (m.drained ? <Drained key={`drain${m.id}`} view={view} cam={flat} monster={m} drained={m.drained} now={now} shownAt={view.shownAt} /> : null))}
       {view.monsters.map((m) => (m.move ? <MoveShot key={`shot${m.id}`} cam={flat} map={map} kind={m.kind} move={m.move} now={now} /> : null))}
     </>
+  );
+};
+
+/**
+ * What the bat's bites drained (Fable on #984: a heal nobody sees isn't an attack): a red thread from each fighter it
+ * bit to it, and the HP it got back over it in green, fading out DRAIN_SHOWN_MS after its last bite.
+ */
+const Drained = ({ view, cam, monster, drained, now, shownAt }: { view: FieldView; cam: PlainsCamera; monster: SeenMonster; drained: NonNullable<SeenMonster["drained"]>; now: number; shownAt: number }) => {
+  // `drained.at` is in the room's time, not shifted for playout like a move's: age it on the room's time shown now.
+  const t = (shownAt - drained.at) / DRAIN_SHOWN_MS;
+  if (t < 0 || t >= 1) return null;
+  const bat = cam.project([monster.x, 0.55 + hawkHeight(monster, now), monster.z]);
+  return (
+    <View pointerEvents="none" style={[StyleSheet.absoluteFill, { zIndex: depthOf(monster.z) + 2, opacity: Math.min(1, (1 - t) * 3) }]} testID="plains-bat-drain">
+      {drained.from.map((id) => {
+        const victim = fighterIn(view, id);
+        if (!victim) return null;
+        const from = cam.project([victim.x, 1.1, victim.z]);
+        const dx = bat.x - from.x;
+        const dy = bat.y - from.y;
+        const width = Math.hypot(dx, dy) * Math.min(1, t * 4);
+        const angle = Math.atan2(dy, dx);
+        return <View key={id} style={[styles.drain, { left: from.x + (Math.cos(angle) * width) / 2 - width / 2, top: from.y + (Math.sin(angle) * width) / 2 - 1.5, width, transform: [{ rotate: `${angle}rad` }] }]} />;
+      })}
+      <Text style={[styles.heal, { left: bat.x - 40, top: bat.y - 48 - t * 28 }]}>{`+${drained.hp}`}</Text>
+    </View>
   );
 };
 
@@ -2081,7 +2109,7 @@ const monsterPlace = (cam: PlainsCamera, view: FieldView | null, id: number, dar
   const tick = stepped(view.now, ART_STEP_MS);
   const born = Math.max(0, Math.min(1, (tick - monster.bornAt) / SPAWN_MS));
   const stillWhenIdle = spec.gait === "hop" || spec.gait === "leap" || spec.gait === "bound" || spec.gait === "trot" || spec.gait === "wiggle" || spec.gait === "inch";
-  const aloft = spec.move?.kind === "dive" && hawkHeight(monster, tick) > 0;
+  const aloft = flightOf(monster.kind) !== undefined && hawkHeight(monster, tick) > 0;
   const stomp = monster.stompAt !== undefined && monster.stompAt !== null ? Math.max(0, Math.min(1, (view.now - monster.stompAt) / stompWindupOf(monster.kind, monster.stompAgain))) : null;
   const clock = monster.move ? poseClock(monster.kind, monster.move, view.now) : null;
   const windup = clock ? clock.windup : null;
@@ -2114,14 +2142,13 @@ const monsterState = (monster: SeenMonster, tick: number, dazed: boolean): Monst
 const monsterLook = (k: number, view: FieldView | null, id: number) => {
   const monster = monsterIn(view, id);
   if (!view || !monster) return null;
-  const spec = MONSTERS[monster.kind];
   const tick = stepped(view.now, ART_STEP_MS);
   const stomp = monster.stompAt !== undefined && monster.stompAt !== null ? Math.max(0, Math.min(1, (tick - monster.stompAt) / stompWindupOf(monster.kind, monster.stompAgain))) : null;
   const clock = monster.move ? poseClock(monster.kind, monster.move, tick) : null;
   const throwing = clock !== null && clock.kind === "throw" && (clock.windup < 1 || clock.flown * clock.flightMs < THROW_FOLLOW_MS);
   const right = !facesCamera(monster.kind) && (throwing && monster.move ? moveAim(monster.move).x > monster.move.from.x : Math.sin(monster.heading) > 0);
-  const flying = spec.move?.kind === "dive" && hawkHeight(monster, tick) > 0;
-  const moveSpec = monster.move ? moveSpecOf(monster.kind, monster.move.kind) : undefined;
+  const flying = flightOf(monster.kind) !== undefined && hawkHeight(monster, tick) > 0;
+  const moveSpec = monster.move ? moveSpecFor(monster.kind, monster.move) : undefined;
   const charging = monster.move !== null && monster.move !== undefined && monster.move.kind === "charge" && moveSpec !== undefined && tick < monster.move.at + moveLasts(moveSpec, monster.move);
   const dust = charging && monster.move ? (tick - monster.move.at) % STOMP_DUST_MS : null;
   // A Pinning Shot's pin: how long it has held (from the pin itself, not the latest hit), stepped as the art is, until it lets go.
@@ -2602,6 +2629,7 @@ const styles = StyleSheet.create({
   potionCount: { position: "absolute", right: -6, bottom: -4, minWidth: 18, paddingHorizontal: 3, borderRadius: 9, overflow: "hidden", backgroundColor: colours.pill, color: hud.card, fontSize: 11, fontWeight: "800", textAlign: "center" },
   drinkRing: { position: "absolute", borderWidth: 3 },
   drinkSpark: { position: "absolute" },
+  drain: { position: "absolute", height: 3, borderRadius: 2, backgroundColor: colours.stompRing },
   heal: { position: "absolute", width: 80, textAlign: "center", color: colours.heal, fontSize: 20, fontWeight: "900", textShadowColor: colours.damageShadow, textShadowOffset: { width: 0, height: 2 }, textShadowRadius: 2 },
   hiddenWhileEditing: { opacity: 0 },
   skillBox: { position: "absolute", width: SKILL_BOX_SIZE, height: SKILL_BOX_SIZE, alignItems: "center", justifyContent: "center" },

@@ -89,7 +89,7 @@ describe("other monster move poses", () => {
     expect(stoopPose(1, 1)).toEqual({ lean: 0, sx: 1, sy: 1, shiftX: 0, lift: 0 });
   });
 
-  test("the bat shivers from side to side as it winds up, dipping, then swoops and pulls out before it lands", () => {
+  test("the bat rocks from side to side as it winds up, dipping, then swoops and pulls out before it lands", () => {
     const sides = [0.5, 0.55, 0.6, 0.65, 0.7, 0.75, 0.8].map((w) => Math.sign(flutterPose(w, 0).shiftX));
     expect(new Set(sides)).toEqual(new Set([1, -1]));
     expect(flutterPose(0.8, 0).lift).toBeLessThan(0);
@@ -99,8 +99,16 @@ describe("other monster move poses", () => {
     expect(flutterPose(1, 1)).toEqual({ lean: 0, sx: 1, sy: 1, shiftX: 0, lift: 0 });
   });
 
+  test("the vulture banks, flares rather than tucking, and settles level", () => {
+    const rake = (w: number, f: number) => movePoseOf("dive", w, f, 350, null, "rake");
+    expect(rake(0.5, 0).lean).toBeLessThan(-20);
+    expect(rake(1, 0.5).sx).toBeGreaterThan(1.2);
+    expect(rake(1, 1).lean).toBeCloseTo(0);
+    expect(rake(1, 1).sx).toBeCloseTo(1);
+  });
+
   test("each flier dives in its own style, and movePoseOf picks it", () => {
-    expect([diveStyleOf(MONSTERS.hawk.move), diveStyleOf(MONSTERS.vulture.move), diveStyleOf(MONSTERS.eagle.move), diveStyleOf(MONSTERS.bat.move)]).toEqual(["glide", "glide", "stoop", "flutter"]);
+    expect([diveStyleOf(MONSTERS.hawk.move), diveStyleOf(MONSTERS.vulture.move), diveStyleOf(MONSTERS.eagle.move), diveStyleOf(MONSTERS.bat.move)]).toEqual(["glide", "rake", "stoop", "flutter"]);
     expect(movePoseOf("dive", 0.8, 0, 500, null, "stoop")).toEqual(stoopPose(0.8, 0));
     expect(movePoseOf("dive", 0.8, 0, 250, null, "flutter")).toEqual(flutterPose(0.8, 0));
     expect(movePoseOf("dive", 0.8, 0, 350, null)).toEqual(divePose(0.8, 0));

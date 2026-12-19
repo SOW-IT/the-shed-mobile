@@ -8,6 +8,29 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.197] - 2026-12-19
+
+### Changed
+- Each flying monster now moves and attacks its own way. Hawks hover beside you, then strafe through you in a straight line and shove you aside. Bats in The Ruins zig-zag under control, then swoop in three quick bites on curving arcs, healing a little each time (shown as a green +N). Only the eagle circles: it stoops from above and its landing sends out a shock wave. Vultures glide back and forth over you dropping three bones, then land beside the last one. Lamp moths jink as they chase and flutter over the spot before dusting it. Cave wisps aim ahead of where you are walking. Phones on an older app keep seeing the old dives and aren't hurt by attacks they can't draw.
+
+## [2.17.196] - 2026-12-19
+
+### Added
+- **Guess! word library.** "See the words" on the Guess! setup lists every deck's words A-Z, with a search across all of them. It opens from the setup only, so it never gives a turn's words away.
+- **Your own Guess! decks.** Make a deck in the library: name it, add words one at a time or paste a list, change or delete any word. It's kept on your phone and shows on the setup once it has 5 words.
+- **Public decks.** Staff and campus leaders can make a deck public, so everyone can see it, signed in or not, and add it to their setup ("Shared by" its owner) or make a private copy. Anyone signed in can report a deck. Two reports hide it until an admin takes it down or puts it back.
+- **Three new decks: Sports** (60, Figure skating among them), **Easy words** (60, for kids and first-timers: Aeroplane, Boat…) and **Everyday life** (60: Traffic jam, Bus stop, Monday morning…).
+
+### Changed
+- **Animals and Act it out have 70 words each.** Animals gained Cat, Dog and 18 more. Act it out gained 33 actions (Coughing, Sleeping, Hiccuping…), and its 10 sports moved to the Sports deck.
+
+## [2.17.195] - 2026-12-19
+
+### Changed
+- The Plains: each layer 3 is now in the Skills window's tree, under its upgrade, faded while locked and bright once
+  the upgrade is at rank 5. Before, it was reached from a link in the upgrade's detail, and on a phone on its side
+  nothing on the board said it was there.
+
 ## [2.17.194] - 2026-12-19
 
 ### Added

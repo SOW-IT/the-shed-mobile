@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import {
+  STRAFE_SKIM,
   acceptClaim,
   addFighter,
   advance,
@@ -48,6 +49,7 @@ import {
   type PlainsMap,
 } from "./plains";
 import { filterStateFor, parseRoomPath, seenMonster } from "./plainsRoom";
+import { isBlocked } from "./plainsGround";
 import { isPlace } from "./world";
 
 const START = 50_000;
@@ -302,7 +304,7 @@ describe("the hawk dives", () => {
     }
     expect(m.move ?? null).toBeNull();
     advance(field, field.now + STEP_MS);
-    expect(m.move?.kind).toBe("dive");
+    expect(m.move?.kind).toBe("charge");
   });
 
   test("a swing rewound to before takeoff that lands after it hurts the hawk but doesn't push it, so nothing slides it once it lands", () => {
@@ -361,39 +363,81 @@ describe("the hawk dives", () => {
     expect(rain(false)).toBeGreaterThan(0);
   });
 
-  test("aloft, it circles whoever it chases at about ORBIT_RADIUS", () => {
+  // Fable on #984: a strafe from inside a block goes nowhere and would set the hawk down in it.
+  test("it never strafes from over a block: it waits until it is over open ground", () => {
+    const block = PLAINS.highlands2.layout.blocks[0];
+    const over = "minX" in block ? { x: (block.minX + block.maxX) / 2, z: (block.minZ + block.maxZ) / 2 } : { x: block.x, z: block.z };
+    const m = monster("hawk", over, "target", { aloftSince: START - 1000, nextMoveAt: START });
+    const field = fieldWith("highlands2", [{ id: "target", at: { x: over.x + 2, z: over.z } }], m);
+    // Past its wait and in range, over the block: it starts nothing, only drifts on.
+    for (let i = 0; i < 3; i++) {
+      advance(field, field.now + STEP_MS);
+      expect(isBlocked(PLAINS.highlands2.layout, m)).toBe(true);
+      expect(m.move ?? null).toBeNull();
+    }
+    // Shown over open ground the same way, it strafes at once.
+    const open = monster("hawk", { x: 0, z: 0 }, "target", { aloftSince: START - 1000, nextMoveAt: START });
+    const clear = fieldWith("highlands2", [{ id: "target", at: { x: 2, z: 0 } }], open);
+    advance(clear, clear.now + STEP_MS);
+    expect(open.move?.kind).toBe("charge");
+  });
+
+  // Daniel, 19 Dec 2026 7:18am: "there's like swooping and attacking in a straight line instead of a circle, etc.".
+  test("aloft, it hangs 3 units off whoever it chases on the side it is on, eyes on them, and doesn't circle round", () => {
     const m = monster("hawk", { x: ORBIT_RADIUS, z: 0 }, "target", { aloftSince: START - 1000, nextMoveAt: START + 60_000 });
     const field = fieldWith("highlands2", [{ id: "target", at: { x: 0, z: 0 } }], m);
-    const angles: number[] = [];
-    while (field.now < START + 3000) {
-      advance(field, field.now + STEP_MS);
-      expect(distance(m, field.fighters.target)).toBeGreaterThanOrEqual(ORBIT_RADIUS - 0.5);
-      expect(distance(m, field.fighters.target)).toBeLessThanOrEqual(ORBIT_RADIUS + 0.5);
-      angles.push(Math.atan2(m.x, m.z));
-    }
-    expect(Math.abs(angles[angles.length - 1] - angles[0])).toBeGreaterThan(0.5);
+    stepTo(field, START + 3000);
+    expect(distance(m, field.fighters.target)).toBeCloseTo(moveOf("hawk").hover ?? 0, 1);
+    expect(Math.abs(Math.atan2(m.z, m.x))).toBeLessThan(0.05);
+    expect(Math.sin(m.heading)).toBeLessThan(-0.99);
+    // They walk off: it keeps the same distance, on the same side, following.
+    field.fighters.target.x = 0;
+    field.fighters.target.z = 2;
+    stepTo(field, START + 6000);
+    expect(distance(m, field.fighters.target)).toBeCloseTo(moveOf("hawk").hover ?? 0, 1);
     expect(field.fighters.target.hp).toBe(maxHp(LEVEL));
   });
 
-  test("it dives once nextMoveAt passes: a ring where the target stands, landing 950 ms later, hurting a fighter 0.8 from the middle and not one 1.3 away", () => {
-    const m = monster("hawk", { x: ORBIT_RADIUS, z: 0 }, "target", { aloftSince: START - 1000, nextMoveAt: START + 500 });
-    const field = fieldWith("highlands2", [{ id: "target", at: { x: 0, z: 0 } }, { id: "near", at: { x: 0, z: 0.8 } }, { id: "far", at: { x: 0, z: -1.3 } }], m);
+  // Daniel, 19 Dec 2026: "have more different flying patterns and attack patterns based on the monster's type".
+  test("it strafes once nextMoveAt passes: hangs where it is through the wind-up, then a low pass in a straight line through the target and 0.6 on, hurting whoever it flies through and shoving them out of its path", () => {
+    const m = monster("hawk", { x: ORBIT_RADIUS, z: 0 }, "target", { aloftSince: START - 1000, nextMoveAt: START });
+    const field = fieldWith("highlands2", [{ id: "target", at: { x: 0, z: 0 } }, { id: "near", at: { x: 1, z: 0.6 } }, { id: "far", at: { x: 0, z: -1.3 } }], m);
     const spec = moveOf("hawk");
-    stepTo(field, START + 500);
-    expect(m.move).toMatchObject({ kind: "dive", at: START + 500, to: { x: 0, z: 0 } });
-    const began = START + 500;
-    expect(ofKind(stepTo(field, began + spec.windupMs + spec.flightMs - STEP_MS), "landed")).toHaveLength(0);
-    expect(outOfReach(m, field.now)).toBe(true);
+    expect(spec).toMatchObject({ kind: "charge", windupMs: 600, flightMs: 600, reach: 8, past: 0.6, radius: 0.75 });
+    const began = START + STEP_MS;
+    stepTo(field, began);
+    expect(m.move).toMatchObject({ kind: "charge", at: began, from: { x: ORBIT_RADIUS, z: 0 } });
+    const to = m.move?.to ?? { x: 0, z: 0 };
+    expect(to.x).toBeCloseTo(-0.6);
+    expect(to.z).toBeCloseTo(0);
+    // The wind-up: it hangs in the air where it is, sinking to skim height, and nobody is hurt yet.
+    stepTo(field, began + spec.windupMs);
+    expect(m.x).toBeCloseTo(ORBIT_RADIUS);
+    expect(hawkHeight(m, field.now)).toBeCloseTo(STRAFE_SKIM);
+    expect(field.fighters.target.hp).toBe(maxHp(LEVEL));
+    // It reaches the target 2.4 of its 3 units in, and hurts it as it passes.
+    const hitTarget = ofKind(stepTo(field, began + spec.windupMs + 0.85 * spec.flightMs), "hurt").filter((hurt) => hurt.fighter === "target");
+    expect(hitTarget).toHaveLength(1);
+    expect(Math.abs(field.fighters.target.push?.z ?? 0)).toBeGreaterThan(Math.abs(field.fighters.target.push?.x ?? 0));
     const events = stepTo(field, began + spec.windupMs + spec.flightMs);
-    expect(spec.windupMs + spec.flightMs).toBe(950);
-    expect(ofKind(events, "landed")).toEqual([{ kind: "landed", monster: 7, move: "dive", x: 0, z: 0, radius: 1 }]);
+    expect(ofKind(events, "landed")).toEqual([{ kind: "landed", monster: 7, move: "charge", x: to.x, z: to.z, radius: spec.radius }]);
     expect(field.fighters.near.hp).toBeLessThan(maxHp(LEVEL));
+    expect(field.fighters.near.z).toBeGreaterThan(0.6);
     expect(field.fighters.far.hp).toBe(maxHp(LEVEL));
     expect(m.aloftSince).toBeNull();
     expect(m.lowUntil).toBe(field.now + 2500);
     expect(m.nextMoveAt).toBe(field.now + gapAfter(spec.gapMs, 7, field.now));
-    expect(m.x).toBeCloseTo(0);
-    expect(m.z).toBeCloseTo(0);
+    expect(m.x).toBeCloseTo(to.x);
+    expect(m.z).toBeCloseTo(to.z);
+  });
+
+  test("its strafe never hurts a phone from before 19 Dec, which is sent no move for it and so draws no lane", () => {
+    const m = monster("hawk", { x: ORBIT_RADIUS, z: 0 }, "target", { aloftSince: START - 1000, nextMoveAt: START + 500 });
+    const field = fieldWith("highlands2", [{ id: "target", at: { x: 0, z: 0 } }, { id: "old", at: { x: 0.2, z: 0 } }], m);
+    field.fighters.old.flyersBefore = true;
+    stepTo(field, START + 500 + 1200);
+    expect(field.fighters.target.hp).toBeLessThan(maxHp(LEVEL));
+    expect(field.fighters.old.hp).toBe(maxHp(LEVEL));
   });
 
   test("taking off after a dive keeps the gap picked when it landed", () => {
@@ -488,7 +532,7 @@ describe("the hawk dives", () => {
       const hitFrame = ofKind(stepTo(probe, START + 2000), "hit")[0].at;
       const landing = landsAt(hitFrame);
       const diveAt = landing - spec.windupMs - spec.flightMs;
-      const m = monster("hawk", { x: 0, z: 0.9 }, "hitter", { aloftSince: START - 1000, move: { kind: "dive", at: diveAt, from: { x: 0, z: 0.9 }, to: { x: 0, z: 0.9 } }, nextMoveAt: START + 60_000 });
+      const m = monster("hawk", { x: 0, z: 0.9 }, "hitter", { aloftSince: START - 1000, move: { kind: "charge", at: diveAt, from: { x: 0, z: 0.9 }, to: { x: 0, z: 0.9 } }, nextMoveAt: START + 60_000 });
       const field = fieldWith("highlands2", [{ id: "hitter", at: { x: 0, z: 1.9 } }], m);
       field.fighters.hitter.heading = Math.PI;
       field.fighters.hitter.rewind = rewind;
@@ -506,7 +550,7 @@ describe("the hawk dives", () => {
   test("a dive whose target falls mid-flight ends where the hawk is: no landing at the old mark, nobody standing there hurt", () => {
     const spec = moveOf("hawk");
     const mark = { x: 0, z: 0 };
-    const m = monster("hawk", { x: 4, z: 0 }, "target", { aloftSince: START - 1000, move: { kind: "dive", at: START, from: { x: 4, z: 0 }, to: mark }, nextMoveAt: START + 60_000 });
+    const m = monster("hawk", { x: 4, z: 0 }, "target", { aloftSince: START - 1000, move: { kind: "charge", at: START, from: { x: 4, z: 0 }, to: mark }, nextMoveAt: START + 60_000 });
     const field = fieldWith("highlands2", [{ id: "target", at: { x: 6, z: 0 } }, { id: "bystander", at: mark }], m);
     field.fighters.bystander.input.attack = false;
     stepTo(field, START + spec.windupMs + STEP_MS);
@@ -531,7 +575,7 @@ describe("the hawk dives", () => {
     const field = fieldWith("highlands2", [{ id: "target", at: mark }, { id: "other", at: { x: 8, z: 0 } }, { id: "bystander", at: { x: 0.3, z: 0 } }], m);
     m.nextMoveAt = START;
     advance(field, START + STEP_MS);
-    expect(m.move?.kind).toBe("dive");
+    expect(m.move?.kind).toBe("charge");
     stepTo(field, field.now + spec.windupMs);
     field.fighters.target.dead = true;
     m.chasing = "other";
@@ -590,7 +634,7 @@ describe("the hawk dives", () => {
     const m = monster("hawk", { x: 4, z: 0 }, "target", { aloftSince: START - 1000, nextMoveAt: START });
     const field = fieldWith("highlands2", [{ id: "target", at: mark }, { id: "bystander", at: { x: 0.3, z: 0 } }], m);
     advance(field, START + STEP_MS);
-    expect(m.move?.kind).toBe("dive");
+    expect(m.move?.kind).toBe("charge");
     stepTo(field, field.now + spec.windupMs);
     removeFighter(field, "target");
     expect(m.move ?? null).toBeNull();
@@ -609,7 +653,7 @@ describe("the hawk dives", () => {
     const m = monster("hawk", { x: 4, z: 0 }, "target", { aloftSince: START - 1000, nextMoveAt: START });
     const field = fieldWith("highlands2", [{ id: "target", at: mark }, { id: "other", at: { x: 8, z: 0 } }], m);
     advance(field, START + STEP_MS);
-    expect(m.move?.kind).toBe("dive");
+    expect(m.move?.kind).toBe("charge");
     stepTo(field, field.now + spec.windupMs);
     m.chasing = "other";
     field.fighters.other.dead = true;
@@ -709,7 +753,7 @@ describe("the Highlands and the fence along the top", () => {
     const field = fieldWith("highlands2", [{ id: "target", at: { x: 0, z: FIELD_TOP } }], m);
     field.fighters.target.z = FIELD_TOP - 1.5;
     advance(field, START + STEP_MS);
-    expect(m.move?.kind).toBe("dive");
+    expect(m.move?.kind).toBe("charge");
     expect(m.move?.to.z).toBeCloseTo(FIELD_TOP, 9);
     const landed = ofKind(stepTo(field, START + STEP_MS + spec.windupMs + spec.flightMs), "landed");
     expect(landed).toHaveLength(1);

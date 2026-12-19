@@ -138,6 +138,23 @@ describe("The Metro 2, \"The Junction\" (docs/plains/plans/metro.md, build plan,
     expect(questsOn("metro2")).toEqual(["moths-to-the-lamp", "change-here", "all-change"]);
   });
 
+  test.each([[0.6, 3000], [1, 1000], [1.4, 0]])("dust at %s units slows for %s ms", (distance, duration) => {
+    const to = besideDrain(0, 4);
+    const field = junction({ x: to.x + distance, z: to.z });
+    const me = field.fighters.me;
+    const moth = newField("metro2", START, 9);
+    addFighter(moth, newFighter("test", { level: LEVEL, exp: 0 }, to, START));
+    const source = moth.monsters.find((m) => m.kind === "lamp-moth");
+    if (!source) throw new Error("expected a lamp moth");
+    const from = { x: to.x - 2, z: to.z };
+    field.monsters = [{ ...source, ...from, bornAt: START - 5000, move: { kind: "throw", from, to, at: field.now } }];
+    field.respawns = Array<number>(30).fill(Infinity);
+    advance(field, field.now + 1050);
+    expect(me.chilledUntil).toBeUndefined();
+    advance(field, field.now + STEP_MS);
+    expect(me.chilledUntil).toBe(duration ? field.now + duration : undefined);
+  });
+
   test("the lamp moth (Lv. 68) flutters, and its dust is a ring where you stand that slows your walk for 3 s", () => {
     expect(MONSTERS["lamp-moth"]).toMatchObject({ level: 68, gait: "flutter", spoil: { id: "moth-dust" }, move: { kind: "throw", windupMs: 800, chillMs: 3000 } });
     const lifts = Array.from({ length: 520 }, (_, ms) => gaitLift("lamp-moth", 0, ms));
